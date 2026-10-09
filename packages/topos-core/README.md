@@ -109,7 +109,7 @@ user (身份、长期记忆、偏好)
 三条硬约束，任何一条被绕过，沙箱都会退化成摆设：
 
 - **`WorkspaceScope.root` 就是 `SandboxPolicy.workspaceRoot`。** 工作区切换即沙箱边界切换，全局只此一份事实。不允许在别处再存一份「沙箱根」配置——两份配置必然漂移，漂移的那一刻边界就失效。
-- **工作区根指向 `<wsid>/files/`，不是 `<wsid>/`。** 这是安全边界而非组织偏好：若取整个 `<wsid>/`，agent 就能改写插件私有资产、`memory/` 与 `sessions/*.jsonl`——直接击穿「会话日志是唯一真相来源」。日志、记忆与插件私有资产必须在 agent 可写范围之外。
+- **工作区根指向 `<wsid>/files/`，不是 `<wsid>/`。** 这是安全边界而非组织偏好：若取整个 `<wsid>/`，agent 就能改写插件私有数据目录与 `sessions/*.jsonl`——直接击穿「会话日志是唯一真相来源」。日志、记忆与插件私有资产必须在 agent 可写范围之外。
 - **会话的 cwd 不可变。** 否则 agent 只要 `cd` 一下就能让边界跟着走。类型层面全 `readonly` + `Object.freeze`，另有 `assertSessionCwd()` 在真正拿 cwd 去执行东西之前比对观测值——冻结挡得住改这个对象，挡不住某处「另算了一个 cwd」再传下去。
 
 **路径判定只是第一道防线，不是边界本身。** 判定与实际使用之间存在时间窗（TOCTOU），真正的强制必须靠内核机制（Landlock / Seatbelt / 受限令牌，见 P2 `topos-sandbox`）。任何「路径检查通过了所以安全」的推理都是错的。
@@ -207,7 +207,7 @@ createProcessContext({ home, sandboxTelemetry: (fields) => metrics.emit(fields) 
 <AGENT_HOME>/
   users/<uid>/
     profile.json
-    memory/*.jsonl
+    <plugin-data>/               # 插件经 dataDir(name) 申请的数据目录
     workspaces/<wsid>/
       workspace.json
       files/                      # ← 沙箱 workspace-write 的根，agent 只能写这里
@@ -215,7 +215,7 @@ createProcessContext({ home, sandboxTelemetry: (fields) => metrics.emit(fields) 
       workflows/<name>/WORKFLOW.md
       teams/<name>/TEAM.md
       experts/<name>.json
-      memory/*.jsonl
+      <plugin-data>/
       work/*.jsonl                # workspace 级工作项
       sessions/<sid>/
         events-00000.jsonl        # 事件分片
@@ -328,7 +328,7 @@ createProcessContext({
 | **Service Provider**   | 具体实现                 | `src/<domain>/local/`、`src/node/` |
 | **Consumer**           | 使用它（通常是模型工具） | 循环 / 工具层                      |
 
-回报：文件系统与子进程 provider 共享同一执行世界，把它们指向远程沙箱，Bash / PTY / LSP 一起跟过去，不需要 fork 任何 provider。已规划的 seam：`llm` / `workspaceFs` / `subprocess` / `sandbox` / `approval` / `memory` / `spill` / `subagent` / `store`。
+回报：文件系统与子进程 provider 共享同一执行世界，把它们指向远程沙箱，Bash / PTY / LSP 一起跟过去，不需要 fork 任何 provider。已规划的 seam：`llm` / `workspaceFs` / `subprocess` / `sandbox` / `approval` / `spill` / `subagent` / `store`。
 
 ### 加一个新接缝的步骤
 

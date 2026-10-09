@@ -2512,3 +2512,105 @@ Context 的两条锁事件。
 `plugin-catalog` / `gen` / `target`），按 Context 领域字节不分大小写扫描（包名、目录名、`compaction`、`context.pressure`、
 `context.usage`、`contextUsage`、`contextPressure`、`blob_read`、旧工具名单）；Core 里自带的 Context 归属自检
 （`context-tool-ownership.test.ts`）与 `@topos/ui` 的 `blob_read` 身份用例删除（前者由本门禁覆盖，后者已有合成工具的同款用例）。
+
+### 23.13 记忆设置页放置 UX 初稿（S-MEMORY-01，v1，2026-10-08，已裁决：方案 A）
+
+C2-7 把 App 的 `features/memory`（记忆设置页）迁入 `@topos/plugin-memory` 的隔离 surface 后，App 不得再
+写「记忆」这一格与「模型与记忆」组名。诊断（`diagnostics/hardcut-c2-memory.md` §4.5）给了两种放置，本节两种
+都画出对比，推荐方案 A；**用户已裁决采用方案 A**（见本节末「裁决记录」）。
+
+状态：**UX 初稿 v1 · 2026-10-08 · 已裁决（方案 A，2026-10-08 用户裁决）**。设计源 `assets/memory-settings-surface-v1.html`（`<link>` 真实
+`tokens.css`，零颜色字面量；`?frame=…&scheme=light|dark[&narrow=1]`），PNG 由 `assets/render-memory-settings.mjs`
+以无头 Chromium 在 1280×800（窄窗口 390×844@2x）下渲染。示例记忆、插件与模型名均为虚构。
+
+| 屏幕编号        | 内容                                                       | 图片（亮 / 暗；窄窗口仅亮）                                    |
+| --------------- | ---------------------------------------------------------- | -------------------------------------------------------------- |
+| S-MEMORY-01-A01 | 方案 A：设置弹窗一级导航「模型与能力 › 记忆」（缺省态）    | `assets/ux-memory-settings-v1-a-pane-{light,dark,narrow}.png`  |
+| S-MEMORY-01-A02 | 方案 A：编辑弹层只盖住 surface 区域，焦点进出路径          | `assets/ux-memory-settings-v1-a-edit-{light,dark,narrow}.png`  |
+| S-MEMORY-01-A03 | 方案 A：记忆插件停用后整格撤下、回落到「模型」并一次性提示 | `assets/ux-memory-settings-v1-a-disabled-{light,dark}.png`     |
+| S-MEMORY-01-A04 | 方案 A：surface 加载失败（平台通用失败态，三段式）         | `assets/ux-memory-settings-v1-a-failed-{light,dark}.png`       |
+| S-MEMORY-01-B01 | 方案 B：插件页「可配置的插件」组里的记忆卡 + 打开设置      | `assets/ux-memory-settings-v1-b-card-{light,dark}.png`         |
+| S-MEMORY-01-B02 | 方案 B：920px「记忆设置」弹窗                              | `assets/ux-memory-settings-v1-b-modal-{light,dark,narrow}.png` |
+| S-MEMORY-01-B03 | 方案 B：停用后卡片「已停用」、无打开设置                   | `assets/ux-memory-settings-v1-b-disabled-{light,dark}.png`     |
+| S-MEMORY-01-M01 | 编辑弹层三帧与减少动态效果（两方案相同）                   | `assets/ux-memory-settings-v1-motion-{light,dark}.png`         |
+
+![S-MEMORY-01-A01 亮色：方案 A](assets/ux-memory-settings-v1-a-pane-light.png)
+
+![S-MEMORY-01-A02 暗色：方案 A 编辑弹层](assets/ux-memory-settings-v1-a-edit-dark.png)
+
+![S-MEMORY-01-B01 亮色：方案 B 插件卡](assets/ux-memory-settings-v1-b-card-light.png)
+
+![S-MEMORY-01-B02 亮色：方案 B 设置弹窗](assets/ux-memory-settings-v1-b-modal-light.png)
+
+**两方案**
+
+- **方案 A（新增 `'pane'` 放置 + 平台分组）**：manifest settings surface 声明 `settingsPlacement: 'pane'` 与
+  `settingsGroup`（平台闭集 `'work-mode' | 'preferences' | 'model' | 'data-security'`）；App 用 surface 的
+  `title/description` 生成左栏一格，右栏表头由平台画、正文是通用 `PluginSurfaceHost`。分组标题「模型与记忆」改为
+  不含能力名的「模型与能力」。代价：契约新增一个放置值与一个分组字段（U16，硬切内唯一消费者）。
+- **方案 B（零新原语，沿用 `'plugin'`）**：照外观页先例，记忆卡移入插件页「可配置的插件」组，点「打开设置」进
+  920px 弹窗；设置弹窗左栏不再有「记忆」，「模型与记忆」组改名「模型」。代价：最常用的设置之一离开一级导航，
+  从设置弹窗进来的用户在原位置找不到它，要先知道它是「插件」。
+
+**推荐 A**，按 `rules/ux-design-principles.md` 的判据：
+
+1. 入口位置不变（§4.2 同一类东西用同一套视觉语言：记忆与「模型」同为「助理凭什么工作」的配置，B 把同组两格拆到
+   两个页面）；B 让一个用户每周都会去的入口多走一跳且换了心智模型（「设置」→「插件」）。
+2. 两方案的编辑弹层都只能盖住 iframe 自己的矩形（A02 / B02），iframe 约束不分高下；B 还多一层模态（插件页 →
+   设置弹窗 → 编辑弹层），关闭与焦点归还路径更长。
+3. 停用语义两方案都正确（缺省态不摆标记：A 整格撤下，B 卡片「已停用」无按钮）；A 的回落规则需平台多实现一条
+   「当前格消失时落到同组第一格」，成本小且通用。
+4. A 的契约成本是一个闭集枚举值 + 一个闭集分组，平台命名不含领域词；若裁 B，契约零改动，只保留本初稿。
+
+**交互约定（两方案共用）**：入口见上；主流程照现状 MemoryCenter（候选开关、待审核候选、全局 / 工作区记忆增改删、
+修订历史）原样搬入 surface，数据经 surface `bridge` 的 control 调用落到 owner `memory.*`；编辑弹层打开时焦点进
+「内容」，Esc / 取消 / 保存后回到触发行的「修改」按钮；加载中沿用通用 surface 加载态；加载失败见 A04（「重试」、
+仍失败去「设置 › 诊断」）；无工作区时「当前工作区记忆」段沿用现状空态文案；390px 下导航为顶部横条（现状
+`@media (max-width:640px)`），表单在 surface 高度内滚动。运动：遮罩 140 ms 线性淡入，弹层 200 ms
+`cubic-bezier(.2,0,0,1)` 自上方 8px 下移、内容延迟 50 ms 淡入；收起 160 ms `cubic-bezier(.4,0,1,1)`；减少动态效果
+下即时出现，被编辑的记录加 2px 左描边表明归属。
+
+**验收映射**：A01/B01–B02 → 「真实 catalog 下设置页（或插件卡）出现记忆入口，list/create/update/remove/
+proposals.*/settings.update 经 surface session 落到 owner control」；A03/B03 → 「停用后入口撤下，已打开的页面关闭并
+提示」；A04 → surface 失败态；M01 → 键盘焦点进出与减少动态效果；亮 / 暗、390px 各帧见上表。
+
+**裁决记录（2026-10-08，用户裁决）**：①采用**方案 A**（新增 `'pane'` 放置 + 平台闭集分组）；②组名定为
+「**模型与能力**」；③A03 停用一次性提示文案定为「记忆已停用，相关设置已从此处移除。如需重新使用，请在「插件」页
+启用。」（初稿源与 PNG 已按此文案重渲）。平台实现里该提示由 surface 标题拼出，不写能力名：
+「{标题}已停用，相关设置已从此处移除。如需重新使用，请在「插件」页启用。」本节无未决问题。
+
+**C2 落地记录（2026-10-08，与本初稿同片）**：C2-2 Memory 回放改产 `presented`——`tag`「参考记忆」、`title` 为
+「本轮参考了 N 条记忆」（降级时前置「记忆检索已降级，」）、文本块逐条为已采用记忆；App 诊断页与轨迹插件的
+`topos.memory.context` 特判删除。**偏差**：轨迹页空快照的摘要由「本轮没有可用记忆」变为与诊断页一致的「本轮参考了
+0 条记忆」（通用 `presented` 只有一份描述，两页取同一字段）。C2-5 只为 `memory_update/remove` 声明 `fields:['id']`；
+`memory_write/search` 的旧表键（`title`/`key`/`query`）从不在入参 schema 里、合法入参下从未出过摘要，故不声明，
+界面与现状逐字相同（若要为二者加 `text` 摘要，属可见变化，另走 UX）。
+
+**实现落地（2026-10-08）**：U16 契约与 App 通用一格见提交 `5e5685558`（契约 `settingsPlacement: 'pane'` +
+平台闭集 `settingsGroup` + 非空 `description`，pane 只许 runtime 生命周期；回落判据只在 `settledSettingsPane`
+一处）；Memory 设置页迁为 owner 隔离 surface `memory-settings`（`daa0d6770` / `3bbcb7f4f` / `963231c9a`），
+App 的 `features/memory` 与平台「记忆」格删除。会话事件同片改为插件命名空间 `plugin.<pluginKey>.context` 并内联
+封存模型投影与展示描述，owner 停用后回放由封存描述还原（`2419105a1`）。
+
+**实现验收（对照 A-01..A-04，标「实现验收」）**：截图由 `assets/render-memory-settings-impl.mjs` 生成——真实
+`AppSettings`（App `gallery/settings-pane-preview.html`，目录里一格合成 pane，标题 / 说明 / iframe 地址由查询参数
+递入，App 不写插件的字）里挂真实 owner 界面（`@topos/plugin-memory` 的 `vite.preview.config.ts`，假 surface
+client、虚构数据）。
+
+| 帧   | 实现验收图                                                         | 与初稿的差异                                                                                |
+| ---- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| A-01 | `assets/ux-memory-settings-v1-impl-a-pane-{light,dark,narrow}.png` | 无结构差异；记录卡片照现状 MemoryCenter（来源标签、时间、始终带入开关、修订号），初稿为示意 |
+| A-02 | `assets/ux-memory-settings-v1-impl-a-edit-{light,dark,narrow}.png` | 遮罩只盖 surface 矩形（与初稿一致）；弹层字段照现状（内容 / 标签 / 始终带入 + 说明）        |
+| A-03 | `assets/ux-memory-settings-v1-impl-a-disabled-{light,dark}.png`    | 无；提示文案为裁决文案（由 surface 标题拼出）                                               |
+| A-04 | `assets/ux-memory-settings-v1-impl-a-failed-{light,dark}.png`      | 标题为「记忆设置未能加载」（由 surface 标题拼出），正文同初稿                               |
+
+![A-01 实现验收（亮）](assets/ux-memory-settings-v1-impl-a-pane-light.png)
+
+![A-02 实现验收（暗）](assets/ux-memory-settings-v1-impl-a-edit-dark.png)
+
+![A-03 实现验收（暗）](assets/ux-memory-settings-v1-impl-a-disabled-dark.png)
+
+验收中发现并已修：①iframe 内 antd 无暗色算法与品牌主色，暗色下编辑弹层白底、主按钮默认蓝——改为经
+`appearance.tokens` 读平台配色写 `data-scheme`，antd 用对应算法、主色接 `--brand`；②一次性提示条被绝对定位收窄
+成两行——改 `width: max-content`。**已知偏差**：iframe 内的 token 是 owner 自带的一份（取值照 App `tokens.css`），
+主题包与用户字号不进入该页（与知识库等 surface 同一现状）；B 方案（插件页卡片）按裁决未实现。

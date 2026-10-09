@@ -1,5 +1,4 @@
 import {
-  PluginManifestError,
   type PluginCapabilityDeclaration,
   type PluginCatalogDeclaration,
   type PluginCliCommandDeclaration,
@@ -8,13 +7,19 @@ import {
   type PluginExpertDeclaration,
   type PluginExpertPackageMigrationDeclaration,
   type PluginProtocolVersion,
-  type PluginSurfaceDeclaration,
-  type PluginSurfaceLayout,
-  type PluginSurfaceLifecycle,
-  type PluginSurfaceSlot,
   type ToposPluginManifest,
 } from './types.js';
 import { parseDerivedSessionDeclarations } from './derived-session-declaration.js';
+import {
+  arrayOf,
+  fail,
+  memberOf,
+  objectOf,
+  packagePathOf,
+  rejectUnknown,
+  stringOf,
+} from './manifest-fields.js';
+import { surfacesOf } from './surface-declaration.js';
 import { parseLegacyCliCompatibilities } from './legacy-cli-compatibility.js';
 import { parsePluginMigrationDeclaration } from './migration-declaration.js';
 import { parseProcessCapabilityRequests } from './process-capability.js';
@@ -69,71 +74,10 @@ const CONTRIBUTION_KEYS = [
   'providedSlots',
   'consumedSlots',
 ] as const;
-const SURFACE_KEYS = [
-  'id',
-  'title',
-  'icon',
-  'slot',
-  'layout',
-  'entry',
-  'lifecycle',
-  'conversationVisibility',
-  'settingsPlacement',
-  'order',
-  'visibleWhen',
-] as const;
-const SURFACE_SLOTS = [
-  'route',
-  'settings',
-  'transcript-card',
-  'composer-addon',
-  'conversation-overlay',
-  'input-request',
-  'conversation-inspector',
-] as const;
-const SURFACE_VISIBILITIES = ['always', 'when-active'] as const;
-const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline', 'popover'] as const;
-const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
 const CLI_COMMAND_KEYS = ['id', 'title', 'description'] as const;
 const CATALOG_KEYS = ['id', 'projectionTarget'] as const;
 const EXPERT_KEYS = ['id'] as const;
 const EXPERT_PACKAGE_MIGRATION_KEYS = ['id', 'entry'] as const;
-
-function fail(message: string, cause?: unknown): never {
-  throw new PluginManifestError(message, cause === undefined ? undefined : { cause });
-}
-
-function objectOf(value: unknown, name: string): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return fail(`${name} 必须是对象。`);
-  }
-  return value as Record<string, unknown>;
-}
-
-function rejectUnknown(
-  value: Record<string, unknown>,
-  allowed: readonly string[],
-  name: string,
-): void {
-  const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
-  if (unknown.length > 0) {
-    fail(`${name} 含未知字段：${unknown.join('、')}。`);
-  }
-}
-
-function stringOf(value: unknown, name: string): string {
-  if (typeof value !== 'string' || value.trim() === '') {
-    return fail(`${name} 必须是非空字符串。`);
-  }
-  return value;
-}
-
-function arrayOf(value: unknown, name: string): readonly unknown[] {
-  if (!Array.isArray(value)) {
-    return fail(`${name} 必须是数组。`);
-  }
-  return Object.freeze([...value]);
-}
 
 function stringArrayOf(value: unknown, name: string): readonly string[] {
   const items = arrayOf(value, name);
@@ -176,116 +120,6 @@ function protocolOf(value: unknown): PluginProtocolVersion {
     return fail('toposPlugin.protocol 必须是 major.minor。');
   }
   return Object.freeze({ major: Number(match[1]), minor: Number(match[2]) });
-}
-
-function packagePathOf(value: unknown, name: string): string {
-  const path = stringOf(value, name);
-  const segments = path.split('/');
-  if (
-    path.startsWith('/') ||
-    path.includes('\\') ||
-    path.includes('\0') ||
-    /^[A-Za-z]:/u.test(path) ||
-    segments.some((segment) => segment === '' || segment === '.' || segment === '..')
-  ) {
-    return fail(`${name} 必须位于插件包根内。`);
-  }
-  return path;
-}
-
-function memberOf<const T extends readonly string[]>(
-  value: unknown,
-  values: T,
-  name: string,
-): T[number] {
-  const text = stringOf(value, name);
-  if (!values.includes(text)) {
-    return fail(`${name} 必须是 ${values.join('、')} 之一。`);
-  }
-  return text as T[number];
-}
-
-function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
-  const name = `toposPlugin.declares.surfaces[${index}]`;
-  const raw = objectOf(value, name);
-  rejectUnknown(raw, SURFACE_KEYS, name);
-  const slot = memberOf(raw.slot, SURFACE_SLOTS, `${name}.slot`) as PluginSurfaceSlot;
-  const layout = memberOf(raw.layout, SURFACE_LAYOUTS, `${name}.layout`) as PluginSurfaceLayout;
-  const lifecycle = memberOf(
-    raw.lifecycle,
-    SURFACE_LIFECYCLES,
-    `${name}.lifecycle`,
-  ) as PluginSurfaceLifecycle;
-  if (lifecycle === 'management' && slot !== 'settings') {
-    return fail(`${name} 的 management 生命周期只允许用于 settings 槽。`);
-  }
-  const conversationVisibility =
-    raw.conversationVisibility === undefined
-      ? undefined
-      : memberOf(
-          raw.conversationVisibility,
-          ['all', 'pinned'] as const,
-          `${name}.conversationVisibility`,
-        );
-  if (conversationVisibility !== undefined && slot !== 'conversation-overlay') {
-    return fail(`${name}.conversationVisibility 只允许用于 conversation-overlay 槽。`);
-  }
-  const settingsPlacement =
-    raw.settingsPlacement === undefined
-      ? undefined
-      : memberOf(
-          raw.settingsPlacement,
-          ['plugin', 'diagnostics'] as const,
-          `${name}.settingsPlacement`,
-        );
-  if (settingsPlacement !== undefined && slot !== 'settings') {
-    return fail(`${name}.settingsPlacement 只允许用于 settings 槽。`);
-  }
-  if ((slot === 'input-request' || slot === 'conversation-inspector') && layout !== 'inline') {
-    return fail(`${name} 的 ${slot} 槽只允许使用 inline 布局。`);
-  }
-  if (layout === 'popover' && slot !== 'composer-addon') {
-    return fail(`${name} 的 popover 布局只允许用于 composer-addon 槽。`);
-  }
-  const placement = inspectorPlacementOf(raw, slot, name);
-  return Object.freeze({
-    id: stringOf(raw.id, `${name}.id`),
-    title: stringOf(raw.title, `${name}.title`),
-    icon: stringOf(raw.icon, `${name}.icon`),
-    slot,
-    layout,
-    entry: packagePathOf(raw.entry, `${name}.entry`),
-    lifecycle,
-    ...(conversationVisibility === undefined ? {} : { conversationVisibility }),
-    ...(settingsPlacement === undefined ? {} : { settingsPlacement }),
-    ...placement,
-  });
-}
-
-/** 会话检视分区的排序键与占位判据：该槽必填，其它槽一律拒绝。 */
-function inspectorPlacementOf(
-  raw: Record<string, unknown>,
-  slot: PluginSurfaceSlot,
-  name: string,
-): Pick<PluginSurfaceDeclaration, 'order' | 'visibleWhen'> {
-  if (slot !== 'conversation-inspector') {
-    for (const key of ['order', 'visibleWhen'] as const) {
-      if (raw[key] !== undefined) {
-        fail(`${name}.${key} 只允许用于 conversation-inspector 槽。`);
-      }
-    }
-    return {};
-  }
-  const order = raw.order;
-  if (typeof order !== 'number' || !Number.isSafeInteger(order) || order < 0) {
-    return fail(`${name}.order 必须是非负整数。`);
-  }
-  const visibleWhen = memberOf(raw.visibleWhen, SURFACE_VISIBILITIES, `${name}.visibleWhen`);
-  return { order, visibleWhen };
-}
-
-function surfacesOf(value: unknown): readonly PluginSurfaceDeclaration[] {
-  return Object.freeze(arrayOf(value, 'toposPlugin.declares.surfaces').map(surfaceOf));
 }
 
 function capabilityOf(value: unknown, pluginId: string): PluginCapabilityDeclaration {

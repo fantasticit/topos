@@ -15,7 +15,7 @@ import { allowsWrite } from '../tools/guard.js';
  * `extraFlags`）。**留在这里反而是错的**：`assembleAgentPrompt` 里核心标志压过
  * 附加标志，于是一个已经搬走的块留在这张表里，它的判定恒为假且**压掉**插件自己给的
  * 那个真值——现象是"装了插件，提示词里那一节永远不出现"，而没有任何一处报错。
- * 流程、记忆（`memory`）、工作项（`work`）、
+ * 流程、记忆、工作项（`work`）、
  * 审批（`approval`）、子代理（`subagent`）、团队（`team` / `teamAdmin`）、
  * 产物与可复用指令能力搬出去时，都是照这条把自己那一行删掉的。
  *

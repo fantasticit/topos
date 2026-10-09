@@ -96,10 +96,6 @@ export {
 export { BACKGROUND_TOOL_NAMES, createBackgroundTools } from './background-tools.js';
 
 /*
- * 记忆三件套**搬去了 `@topos/plugin-memory`**，装配同样走 `toolExtensions`。
- */
-
-/*
  * 团队两套（黑板 / 管理面）、子代理三件套、工作项四件套**分别搬去了
  * `@topos/plugin-team` / `-subagent` / `-work`**，装配一律走 `toolExtensions`。
  * core 因此不再认识 `WorkStore`、`Blackboard`、`SubagentRegistry` 这几个类型。

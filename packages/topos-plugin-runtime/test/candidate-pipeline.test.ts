@@ -189,9 +189,9 @@ describe('统一插件候选管线', () => {
   });
 
   it('可选依赖缺席时消费方仍激活并报告 degraded', async () => {
-    const memoryManifest: ToposPluginManifest = {
+    const notesManifest: ToposPluginManifest = {
       ...manifest,
-      id: '@topos/plugin-memory',
+      id: '@fixture/plugin-notes',
       capability: {
         ...manifest.capability,
         dependencies: [{ id: '@topos/plugin-work', range: '^0.0.1', required: false }],
@@ -202,27 +202,27 @@ describe('统一插件候选管线', () => {
         consumedSlots: [{ id: '@topos/plugin-work.executors' }],
       },
     };
-    const memory: PluginCandidate = {
+    const notes: PluginCandidate = {
       ...candidate(vi.fn()),
-      manifest: memoryManifest,
+      manifest: notesManifest,
       load: async () => ({
         activate(registrar) {
-          registrar.register('consumed-slot', '@topos/plugin-work.executors', { memory: true });
+          registrar.register('consumed-slot', '@topos/plugin-work.executors', { notes: true });
         },
       }),
     };
 
-    const result = await activateCandidates([memory]);
+    const result = await activateCandidates([notes]);
 
     expect(result.outcomes).toEqual([
       expect.objectContaining({
-        pluginId: memoryManifest.id,
+        pluginId: notesManifest.id,
         state: 'degraded',
         code: 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
         contributionKeys: ['consumed-slot:@topos/plugin-work.executors'],
       }),
     ]);
-    expect(result.activation(memoryManifest.id)).toBeDefined();
+    expect(result.activation(notesManifest.id)).toBeDefined();
   });
 
   it('可选依赖存在时提供方先激活、消费方后激活，并物化槽贡献', async () => {
@@ -235,9 +235,9 @@ describe('统一插件候选管线', () => {
       version: '0.0.1',
       declares: { ...manifest.declares, controls: [], providedSlots: [{ id: slot }] },
     };
-    const memoryManifest: ToposPluginManifest = {
+    const notesManifest: ToposPluginManifest = {
       ...manifest,
-      id: '@topos/plugin-memory',
+      id: '@fixture/plugin-notes',
       capability: {
         ...manifest.capability,
         dependencies: [{ id: workManifest.id, range: '^0.0.1', required: false }],
@@ -264,24 +264,24 @@ describe('统一插件候选管线', () => {
         },
       }),
     };
-    const memory: PluginCandidate = {
+    const notes: PluginCandidate = {
       ...candidate(vi.fn()),
-      manifest: memoryManifest,
+      manifest: notesManifest,
       load: async () => ({
         activate(registrar) {
-          order.push('activate:memory');
-          registrar.register('consumed-slot', slot, { memory: true }, () => {
-            order.push('dispose:memory');
+          order.push('activate:notes');
+          registrar.register('consumed-slot', slot, { notes: true }, () => {
+            order.push('dispose:notes');
           });
         },
       }),
     };
 
-    const result = await activateCandidates([memory, work], { contributionSink: registry });
+    const result = await activateCandidates([notes, work], { contributionSink: registry });
 
-    expect(order).toEqual(['activate:work', 'activate:memory']);
+    expect(order).toEqual(['activate:work', 'activate:notes']);
     expect(result.outcomes).toEqual([
-      expect.objectContaining({ pluginId: memoryManifest.id, state: 'active' }),
+      expect.objectContaining({ pluginId: notesManifest.id, state: 'active' }),
       expect.objectContaining({ pluginId: workManifest.id, state: 'active' }),
     ]);
     expect(materializePluginSlots(registry)).toEqual([
@@ -289,12 +289,12 @@ describe('统一插件候选管线', () => {
         id: slot,
         owner: expect.objectContaining({ id: workManifest.id }),
         consumers: [
-          expect.objectContaining({ plugin: expect.objectContaining({ id: memoryManifest.id }) }),
+          expect.objectContaining({ plugin: expect.objectContaining({ id: notesManifest.id }) }),
         ],
       }),
     ]);
     await result.revoke();
-    expect(order).toEqual(['activate:work', 'activate:memory', 'dispose:memory', 'dispose:work']);
+    expect(order).toEqual(['activate:work', 'activate:notes', 'dispose:notes', 'dispose:work']);
   });
 
   it('通用注册表按 owner 暴露贡献，并在停用后先移除再执行插件清理', async () => {

@@ -188,7 +188,7 @@ describe('记忆插件控制面', () => {
       source: 'user',
     });
     await fixture.runtime.docs.write(
-      `${fixture.workspace.scope.paths.memory}/records/id-626164.json`,
+      `${fixture.workspace.scope.paths.dataDir('memory')}/records/id-626164.json`,
       '{',
     );
     const accepted = await persistence.proposals.create({
@@ -218,7 +218,7 @@ describe('记忆插件控制面', () => {
       },
     });
     await fixture.runtime.docs.write(
-      `${fixture.workspace.scope.paths.memory}/proposals/id-626164.json`,
+      `${fixture.workspace.scope.paths.dataDir('memory')}/proposals/id-626164.json`,
       '{',
     );
 
@@ -481,7 +481,7 @@ describe('记忆插件控制面', () => {
       text: 'alpha secondary command',
     });
     await fixture.runtime.docs.write(
-      `${fixture.workspace.scope.paths.memory}/records/id-626164.json`,
+      `${fixture.workspace.scope.paths.dataDir('memory')}/records/id-626164.json`,
       '{',
     );
 

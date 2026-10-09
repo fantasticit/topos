@@ -18,7 +18,6 @@ import {
   compactionStartedEvent,
   compactionSummaryEvent,
 } from '@topos/plugin-context';
-import { MEMORY_CONTEXT_EVENT, memoryContextEvent } from '@topos/plugin-memory';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
@@ -40,7 +39,7 @@ import {
 let plugins: OfficialPluginRuntimeFixture;
 
 beforeAll(async () => {
-  plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-memory']));
+  plugins = await startOfficialPluginRuntimeFixture(new Set<string>());
 });
 
 afterAll(async () => {
@@ -402,47 +401,6 @@ describe('session.replay', () => {
         inputs: [100, 5],
         turns: [1, 1],
         durations: [1_234, 1_234],
-      });
-    });
-  });
-
-  it('组合根把扩展层的最小化投影器显式递给回放，记忆正文可渐进披露', async () => {
-    await withHost(async (host) => {
-      await openWorkspace(host);
-      const memoryText = '发布之前先核对迁移脚本';
-      await writeSession(host, 'w1', 's1', [
-        { type: 'run.model', runId: 'r1', model: 'demo' },
-        memoryContextEvent({
-          text: `<topos-memory-context>${memoryText}</topos-memory-context>`,
-          query: '怎么发布',
-          runId: 'r1',
-          turnId: 'r1:0',
-          records: [
-            {
-              id: 'memory-1',
-              revision: 1,
-              scope: 'workspace',
-              recall: 'relevant',
-              text: memoryText,
-              source: 'user',
-              reasons: ['lexical'],
-            },
-          ],
-          budget: { limitTokens: 512, usedTokens: 20, truncated: false },
-          fallback: [],
-        }),
-        { type: 'run.settled', runId: 'r1', status: 'ok', usage: usageOf(1), steps: 1 },
-      ]);
-
-      const result = resultOf<ReplayResult>(await replay(host, { sessionId: 's1' }));
-      const entry = result.replay.runs[0]?.entries.find(
-        (candidate) => candidate.kind === 'other' && candidate.extType === MEMORY_CONTEXT_EVENT,
-      );
-
-      expect(entry).toMatchObject({ extType: MEMORY_CONTEXT_EVENT });
-      expect(entry?.kind === 'other' ? entry.extensionPayload : undefined).toEqual({
-        records: [{ text: memoryText }],
-        degraded: false,
       });
     });
   });

@@ -40,7 +40,6 @@ import {
   openWorkspaceContext,
   type Agent,
   type AgentConfig,
-  type MemoryScope,
   type ModelStreamChunk,
   type ModelTransport,
   type RunContext,
@@ -57,6 +56,7 @@ import {
   createMemoryRepositoryFor,
   memoryToolExtension,
   type MemoryContextEvent,
+  type MemoryScope,
 } from '@/index';
 
 import { makeAgentFixture, userInput, type AgentFixture } from './support/agent';
@@ -222,7 +222,7 @@ describe('集成：写入 → 检索 → 注入 一条链', () => {
     const proposals = createMemoryProposalRepository({
       docs: fixture.run.session.workspace.process.docs,
       repository,
-      dir: `${fixture.run.session.workspace.scope.paths.memory}/proposals`,
+      dir: `${fixture.run.session.workspace.scope.paths.dataDir('memory')}/proposals`,
     });
     expect(await proposals.list()).toMatchObject([
       {

@@ -136,20 +136,6 @@ describe('桌面状态经控制面写下去', () => {
     });
   });
 
-  it('记忆设置不再由桌面专用 RPC 或桌面配置托管', async () => {
-    await withHost(async (host, home) => {
-      await call(host, 'desktop.remember-composer-shortcut', { shortcut: 'enter' });
-      const refused = await call(host, 'desktop.remember-memory-proposals', { enabled: true });
-
-      const config = readDesktopConfig(home);
-      expect(config.composerSendShortcut).toBe('enter');
-      expect(config).not.toHaveProperty('memoryProposals');
-      expect('error' in refused).toBe(true);
-      const loaded = await call(host, 'desktop.settings');
-      expect('result' in loaded ? loaded.result : null).not.toHaveProperty('memoryProposals');
-    });
-  });
-
   it('不支持的发送快捷键会被拒绝，且不覆盖已保存的选择', async () => {
     await withHost(async (host, home) => {
       await call(host, 'desktop.remember-composer-shortcut', { shortcut: 'enter' });

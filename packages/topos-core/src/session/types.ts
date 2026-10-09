@@ -26,8 +26,8 @@ import type {
   UiPresentationV1,
 } from '../protocol/projection-materialization.js';
 /*
- * **只取类型**。`tools/` 与本模块此前互相值引过（`memory-tools.ts` 值引 `MEMORY_SCOPES`，
- * 那条边随记忆外置一起没了）；type-only 在编译后整条擦除，运行时不会再长出环。
+ * **只取类型**。`tools/` 与本模块此前互相值引过（那条边随能力块外置一起没了）；
+ * type-only 在编译后整条擦除，运行时不会再长出环。
  */
 import type { ToolAttachmentRef, ToolErrorCode } from '../tools/types.js';
 
@@ -161,19 +161,6 @@ export interface ToolResultEvent extends SessionEventBase {
   /** 将执行结果连接到审批摘要与中央安全审计。 */
   readonly approvalId?: string;
 }
-
-/**
- * 记忆的作用域。**四级**：运行 / 会话 / 工作区 / 用户。
- *
- * `run` 是 P8 补上的第四级——P1 只留了三级，而 spec 与 design §12 一直说的是四级。
- * 两个独立实施者各自撞到同一处后补齐：少了它，记忆表达不出运行级注入，
- * 而"这条记忆活到什么时候"就只能靠调用方自己记着。
- *
- * 寿命分两档：`user` / `workspace` 落盘长期存活且**只由显式写入产生**；
- * `session` / `run` 只活在对应作用域的生命周期里——它们的生存期就是那个作用域本身。
- */
-export const MEMORY_SCOPES = ['run', 'session', 'workspace', 'user'] as const;
-export type MemoryScope = (typeof MEMORY_SCOPES)[number];
 
 /** 工作项注入（todo 提醒等）。 */
 export interface WorkInjectedEvent extends SessionEventBase {

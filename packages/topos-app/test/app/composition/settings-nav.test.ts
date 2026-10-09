@@ -11,10 +11,10 @@ import {
   PANE_TITLES,
   SETTINGS_NAV,
   settingsNavOf,
-  type SettingsPane,
+  type PlatformSettingsPane,
 } from '@/app/composition/settings-nav.js';
 
-function groupIdOf(pane: SettingsPane): string | undefined {
+function groupIdOf(pane: PlatformSettingsPane): string | undefined {
   return SETTINGS_NAV.find((group) => group.panes.includes(pane))?.id;
 }
 
@@ -33,11 +33,12 @@ describe('设置弹窗的分组表', () => {
     expect(groupIdOf('archived')).not.toBe(groupIdOf('shortcuts'));
   });
 
-  it('偏好项同组、模型与记忆同组、治理与自检留在数据与安全', () => {
+  it('偏好项同组、模型类同组、治理与自检留在数据与安全', () => {
     expect(groupIdOf('user')).toBe('preferences');
     expect(groupIdOf('shortcuts')).toBe('preferences');
-    expect(groupIdOf('model')).toBe('model-memory');
-    expect(groupIdOf('memory')).toBe('model-memory');
+    expect(groupIdOf('model')).toBe('model');
+    // 模型与能力组里平台只剩模型一格；其余由插件经 pane 放置进来（design §23.13）。
+    expect(SETTINGS_NAV.find((group) => group.id === 'model')?.panes).toEqual(['model']);
     expect(groupIdOf('profile')).toBe('data-security');
     expect(groupIdOf('security')).toBe('data-security');
     expect(groupIdOf('diagnostics')).toBe('data-security');
@@ -55,12 +56,12 @@ describe('设置弹窗的分组表', () => {
   it('分组顺序固定，「已归档」整组排在最后', () => {
     /*
      * **「已归档」放最后**：五组里只有它是"平时不去、要找东西才去"的一组，夹在中间
-     * 会把「模型与记忆」与「数据与安全」这两组配置项劈开。
+     * 会把「模型与能力」与「数据与安全」这两组配置项劈开。
      */
     expect(SETTINGS_NAV.map((group) => group.id)).toEqual([
       'work-mode',
       'preferences',
-      'model-memory',
+      'model',
       'data-security',
       'archived',
     ]);
@@ -87,7 +88,10 @@ describe('端口缺席时的分组', () => {
 
   it('只剩零星几格时，剩下的那些照样各归各组', () => {
     expect(
-      settingsNavOf(['shortcuts', 'security']).map((group) => [group.id, [...group.panes]]),
+      settingsNavOf(['shortcuts', 'security']).map((group) => [
+        group.id,
+        group.items.map((item) => item.key),
+      ]),
     ).toEqual([
       ['preferences', ['shortcuts']],
       ['data-security', ['security']],
@@ -96,7 +100,9 @@ describe('端口缺席时的分组', () => {
 
   it('顺序只由分组表说了算，可用集合自己的顺序不作数', () => {
     expect(
-      settingsNavOf(['archived', 'diagnostics', 'user']).flatMap((group) => [...group.panes]),
+      settingsNavOf(['archived', 'diagnostics', 'user']).flatMap((group) =>
+        group.items.map((item) => item.key),
+      ),
     ).toEqual(['user', 'diagnostics', 'archived']);
   });
 });

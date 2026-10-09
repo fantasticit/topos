@@ -26,7 +26,13 @@ export interface PlacedRejections {
 export function settingsSurfaceOf(plugin: PluginCatalogRow): PluginCatalogSurface | null {
   return (
     plugin.surfaces.find(
-      (surface) => surface.slot === 'settings' && surface.settingsPlacement !== 'diagnostics',
+      /*
+       * 进诊断区与进设置弹窗一格的界面都不在插件页再出一张「打开设置」：同一份界面同一时刻
+       * 只有一个入口（design §23.13）。
+       */
+      (surface) =>
+        surface.slot === 'settings' &&
+        (surface.settingsPlacement === undefined || surface.settingsPlacement === 'plugin'),
     ) ?? null
   );
 }

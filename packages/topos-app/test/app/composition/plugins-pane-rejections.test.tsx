@@ -35,14 +35,14 @@ function capabilityRow(id: string, packageName: string, title: string): Capabili
 
 const NOTES = '@fixture/plugin-notes';
 const SCHEDULE = '@fixture/plugin-schedule';
-const MEMORY = '@fixture/plugin-memory';
+const MEMORY = '@fixture/plugin-recall';
 const PIPELINE = '@fixture/plugin-pipeline';
 const STRANGER = '@fixture/plugin-stranger';
 
 /** 知识库与定时任务只在目录组有卡；记忆、工作流只在能力组有卡。 */
 const CATALOG = [catalogRow(NOTES, '知识库'), catalogRow(SCHEDULE, '定时任务')];
 const CAPABILITIES = [
-  capabilityRow('memory', MEMORY, '记忆'),
+  capabilityRow('recall', MEMORY, '记忆'),
   capabilityRow('pipeline', PIPELINE, '工作流'),
 ];
 

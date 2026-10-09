@@ -24,6 +24,7 @@ export {
   type SurfacePlatformRequest,
 } from './surface-bridge.js';
 export {
+  PLUGIN_SETTINGS_GROUPS,
   PLUGIN_STATES,
   PluginManifestError,
   negotiatePluginProtocol,
@@ -49,6 +50,7 @@ export {
   type ProcessSignalV1,
   type PluginSessionPresentation,
   type PluginSurfaceDeclaration,
+  type PluginSettingsGroup,
   type PluginSettingsPlacement,
   type PluginSurfaceLayout,
   type PluginSurfaceLifecycle,

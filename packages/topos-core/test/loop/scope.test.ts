@@ -9,11 +9,10 @@
  *
  * ## 断言的对象必须选对，否则当场误红
  *
- * - `memory.injected` / `work.injected` 与历史摘要这几种**会话事件类型**
- *   P1 就已经有了，`session/derive.ts` 里也有对应的投影规则——design 明说
- *   「新增一种模型可见输入 = 新增一个会话事件」，类型面先行是刻意的。
- *   所以这里断言的**不是「这三个类型不存在」**，而是「本阶段没有任何**产生**它们的机制」：
- *   循环层不注入记忆、不注入工作项、不生成摘要，跑完一整次运行日志里一条都不会出现。
+ * - `work.injected` 与历史摘要这类**会话事件类型** P1 就已经有了——design 明说
+ *   「新增一种模型可见输入 = 新增一个会话事件」，类型面先行是刻意的。所以这里断言的
+ *   **不是「这些类型不存在」**，而是「core 没有任何**产生**它们的机制」：循环层不注入
+ *   工作项、不生成摘要，跑完一整次运行日志里一条都不会出现。
  *
  * - `trimHistory` 是 design D3「请求超限」的**机械裁剪**，不是 D8 说的压缩。
  *   两者的区别不是程度而是种类：裁剪只会丢掉消息，压缩会**造出**一条原本不存在的
@@ -46,16 +45,6 @@ import {
   userInput,
   type LoopFixture,
 } from './support';
-
-/**
- * 旧记忆机制留下的事件名。
- *
- * 逐阶段摘除，**每摘一条都要有落地的生产者**：历史摘要于 P4（如今是插件命名空间下
- * 内联判定的扩展事件，core 里连类型都没有）、`work.injected` 于 P5（`work/view.ts`）。剩下这一条随 v1 断代连类型一并删除
- * （design §23.3）；名单留着是为了下面那条源码扫描：当前记忆只使用扩展快照事件，
- * 循环层与审批层永远不该再认识这个名字。
- */
-const UNSTAGED_EVENT_TYPES = ['memory.injected'] as const;
 
 /**
  * **类型面留在 core、实现搬去插件**的那几种（`topos-pluggable-core` 协调裁决二）。
@@ -98,7 +87,6 @@ const LANDED_LATER: readonly string[] = ['topos.language.reminder', 'topos.failu
 const STAGED_MODEL_VISIBLE = ['system.prompt', 'user.message', 'assistant.message', 'tool.result'];
 
 /** 上面几份名单的宽类型视图：拿运行时字符串去比对时用它们，免得每处都强转。 */
-const UNSTAGED_NAMES: readonly string[] = UNSTAGED_EVENT_TYPES;
 const MOVED_NAMES: readonly string[] = MOVED_TO_PLUGINS;
 const MODEL_VISIBLE_NAMES: readonly string[] = MODEL_VISIBLE_EVENT_TYPES;
 
@@ -163,9 +151,8 @@ const SUBAGENT_ENTRY_EXPORTS = [
  * 处置方式仍是逐项列举，而不是把上面那条指纹正则改松——名单一旦写下来，
  * 多出一个没报备的导出照样会红。
  *
- * **这份名单里从此不许有记忆的东西。** 记忆整块搬去了 `@topos/plugin-memory`
- * （`createMemoryStore` / `injectMemories` / `searchMemory` / `MemoryError` …
- * 十几个符号一次性离开了 core 的公开面），下面另有一条用例把这件事正着断言——
+ * **这份名单里从此不许有记忆的东西。** 记忆整块搬去了插件
+ * （十几个符号一次性离开了 core 的公开面），下面另有一条用例把这件事正着断言——
  * 那是本次改造的**验收判据**：proposal 写得很清楚，「拆完 core 的 `index.ts`
  * 该变小；如果为了让扩展能用而变大，这次改造就是失败的」。
  *
@@ -209,17 +196,12 @@ const PLUGIN_ENTRY_EXPORTS = [
 ];
 
 /**
- * 五项能力全部落地之后，沾边的导出里**不是机器**的就剩这几个：一份词汇表、
+ * 五项能力全部落地之后，沾边的导出里**不是机器**的就剩这几个：
  * 一个数值区间、插件事件命名空间的前缀常量与它的形状判据（G1/U1，经
  * `@topos/core/protocol` 转出、纯字符串判定、不装载任何东西）。它们不在上面那份名单里
  * 单独列举，因为本用例对它们的断言更强——不只"报备过"，还要逐字钉住取值（见用例末尾）。
  */
-const NOT_MACHINERY_EXPORTS = [
-  'MEMORY_SCOPES',
-  'PLUGIN_EVENT_PREFIX',
-  'PLUGIN_ORDER_RANGE',
-  'isPluginEventType',
-];
+const NOT_MACHINERY_EXPORTS = ['PLUGIN_EVENT_PREFIX', 'PLUGIN_ORDER_RANGE', 'isPluginEventType'];
 
 /**
  * 包入口里合法的历史摘要相关导出：**一个都没有**。
@@ -230,9 +212,10 @@ const NOT_MACHINERY_EXPORTS = [
 const SUMMARY_ENTRY_EXPORTS: readonly string[] = [];
 
 /**
- * 包入口里合法的记忆相关导出：**只剩词汇表那一个**（`MEMORY_SCOPES`，
- * 由 `NOT_MACHINERY_EXPORTS` 单独钉住取值）。
+ * 包入口里合法的记忆相关导出：**一个都没有**。
  *
+ * 最后一个词汇表常量（记忆的作用域表）也已随 C2-1 归还插件（design §23）——core 不认识
+ * 记忆，作用域表的主人是记忆插件自己。
  * 与压缩同一条：`createMemoryStore` / `injectMemories` / `searchMemory` /
  * `MemoryError` 那十几个符号全部离开了 core。这份空表就是「记忆这块能力
  * 不再由 core 的公开面表达」这句话的机检形态。
@@ -309,38 +292,16 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     expect(hasCapabilityFingerprint('event.actionSummary + event.targetSummary')).toBe(false);
     expect(hasCapabilityFingerprint('actionSummary: summarize(messages)')).toBe(true);
     expect(hasCapabilityFingerprint('targetSummary: plugin.compact(messages)')).toBe(true);
-    expect(hasCapabilityFingerprint('const actionSummaryMemory = memory.read()')).toBe(true);
+    expect(hasCapabilityFingerprint('const actionSummaryMemory = store.read()')).toBe(true);
   });
 
-  /**
-   * **这条门禁被外置改了一次锚点，没被放松。**
-   *
-   * 当前快照只认新的插件扩展事件；旧 `memory.injected` 已随 v1 断代删除，
-   * 不再是任何会话事件。其余四种封闭事件的投影实现则已搬到对应插件。
-   *
-   * 放宽了吗？没有。下面那条源码扫描（循环层与审批层里这个名字一次都不许出现）
-   * 一字未动，而它才是这组用例真正的牙齿。
-   */
-  it('前提对齐：旧记忆事件不可见，插件事件不由 core 注册', () => {
+  /** 封闭事件的投影实现已搬到对应插件：core 的注册快照里一条都不许有。 */
+  it('前提对齐：插件事件不由 core 注册', () => {
     expect(MODEL_VISIBLE_EVENT_TYPES.filter((type) => MOVED_NAMES.includes(type))).toEqual([]);
-    expect(
-      UNSTAGED_EVENT_TYPES.some((type) => MODEL_VISIBLE_EVENT_TYPES.includes(type as never)),
-    ).toBe(false);
     // 注册快照的全集也是既成事实，本 change 一个都没加。
     expect([...MODEL_VISIBLE_EVENT_TYPES].sort()).toEqual(
       [...STAGED_MODEL_VISIBLE, ...LANDED_LATER].sort(),
     );
-  });
-
-  it('循环层与审批层的源码里，这三种事件的名字一次都没出现——没有产生方，投影规则永远空转', async () => {
-    const sources = await stageSources();
-    const offenders = sources.flatMap(([file, code]) =>
-      UNSTAGED_EVENT_TYPES.filter((type) => code.includes(type)).map((type) => `${file}: ${type}`),
-    );
-
-    expect(offenders).toEqual([]);
-    // 扫描确实覆盖到了东西：文件数塌成 0 会让上面那条断言变成空头支票。
-    expect(sources.length).toBeGreaterThanOrEqual(10);
   });
 
   it('循环层与审批层的源码里，五项能力的命名指纹一次都不出现', async () => {
@@ -410,7 +371,7 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     expect(result.status).toBe('ok');
     // 裁剪确实发生过（两次请求，第二次更短），但它只改了这一次请求，没改日志。
     expect(fixture.transport.requests.length).toBe(2);
-    expect(eventTypesOf(records).filter((type) => UNSTAGED_NAMES.includes(type))).toEqual([]);
+    expect(eventTypesOf(records).filter((type) => MOVED_NAMES.includes(type))).toEqual([]);
   });
 
   it('trimHistory 是截断不是摘要：输出恒为输入的子序列，不含任何新造的消息', () => {
@@ -454,14 +415,13 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
    * core 的 `index.ts` 该变小；如果为了让扩展能用而变大，这次改造就是失败的」。
    * 记忆与历史摘要这两块搬走之后，它们在包入口上的机器（`createMemoryStore` /
    * `injectMemories` …二十多个符号）必须**一个不剩**，
-   * 只留两个词汇表常量。这条用例就是那句验收判据的机检形态。
+   * 词汇表常量也不留。这条用例就是那句验收判据的机检形态。
    *
    * 留在核心的插件加载与授信门禁仍走逐项报备（`PLUGIN_ENTRY_EXPORTS`）：
    * 装载插件是运行时本身的能力，不是某一块可外置的业务。
    */
   it('两块能力外置之后，包入口里的记忆与压缩机器一个都不剩', () => {
     // 白名单逐项说明为什么允许存在：
-    //  - MEMORY_SCOPES：记忆事件的作用域枚举（词汇表，冻进 v1），core 里没有任何东西产生它；
     //  - PLUGIN_ORDER_RANGE：提示词分节给插件预留的 order 区间，是个冻结的数值区间，不是加载器。
     const landed = (name: string): boolean =>
       SUMMARY_FINGERPRINT.test(name) ||
@@ -471,7 +431,7 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     const others = fingerprintedExports(entry).filter((name) => !landed(name));
 
     expect(others).toEqual(NOT_MACHINERY_EXPORTS);
-    // **正着断言"搬空了"**：只剩词汇表那一个，机器一个不剩。
+    // **正着断言"搬空了"**：记忆相关的导出一个不剩，连词汇表也没有。
     expect(
       fingerprintedExports(entry).filter(
         (name) => /memor/i.test(name) && !NOT_MACHINERY_EXPORTS.includes(name),
@@ -491,10 +451,6 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     expect(fingerprintedExports(entry).filter((name) => SUMMARY_FINGERPRINT.test(name))).toEqual([
       ...SUMMARY_ENTRY_EXPORTS,
     ]);
-    // **四级，不是三级**：P1 留位时只写了三级，`topos-memory-plugins` 的 spec 明写
-    // 「作用域四级：用户 / 工作区 / 会话 / 运行」，落地时据此补上了 `run`。
-    // 顺序是从窄到宽，与 P1 留下的那三个一致——注入时越窄的越靠后，冲突时后说的赢。
-    expect([...entry.MEMORY_SCOPES]).toEqual(['run', 'session', 'workspace', 'user']);
     expect(entry.PLUGIN_EVENT_PREFIX).toBe('plugin.');
     expect(entry.PLUGIN_ORDER_RANGE).toEqual({ min: 50, max: 89 });
     expect(typeof entry.PLUGIN_ORDER_RANGE).not.toBe('function');

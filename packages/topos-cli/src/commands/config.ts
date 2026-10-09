@@ -41,7 +41,6 @@ export const ENV_KEYS = {
   usageScope: 'TOPOS_MODEL_USAGE_SCOPE',
   /* 以下能力环境门闩都走 `capabilityEnabled`：`0`/`false`/`off`/空串算关。 */
   subagent: 'TOPOS_SUBAGENT',
-  memory: 'TOPOS_MEMORY',
   externalAgent: 'TOPOS_EXTERNAL_AGENT',
   /**
    * `TOPOS_TEAM` 同时承载部署门闩与缺省团队名：false-like 值关闭插件，其他非空值是团队名；

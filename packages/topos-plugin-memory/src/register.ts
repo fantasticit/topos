@@ -32,7 +32,7 @@ import { attachMemoryOrganizer } from './organizer.js';
 import { MEMORY_MODEL_CONTEXT_KEY, type MemoryModelContext } from './run-contribution.js';
 
 /** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
-export const MEMORY_PLUGIN_ID = '@topos/plugin-memory';
+export { MEMORY_PLUGIN_ID } from './types.js';
 
 /** 兼容显式嵌入配置优先；否则消费 Memory owner 从通用运行事实投影的真实窗口。 */
 export function memoryContextWindowTokensOf(

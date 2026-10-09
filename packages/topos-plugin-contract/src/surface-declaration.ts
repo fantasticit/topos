@@ -1,0 +1,163 @@
+/** 清单里 `declares.surfaces` 的解析：槽、布局、生命周期与各槽专属放置字段。 */
+import {
+  PLUGIN_SETTINGS_GROUPS,
+  type PluginSettingsPlacement,
+  type PluginSurfaceDeclaration,
+  type PluginSurfaceLayout,
+  type PluginSurfaceLifecycle,
+  type PluginSurfaceSlot,
+} from './types.js';
+import {
+  arrayOf,
+  fail,
+  memberOf,
+  objectOf,
+  packagePathOf,
+  rejectUnknown,
+  stringOf,
+} from './manifest-fields.js';
+
+const SURFACE_KEYS = [
+  'id',
+  'title',
+  'icon',
+  'slot',
+  'layout',
+  'entry',
+  'lifecycle',
+  'conversationVisibility',
+  'settingsPlacement',
+  'settingsGroup',
+  'description',
+  'order',
+  'visibleWhen',
+] as const;
+const SURFACE_SLOTS = [
+  'route',
+  'settings',
+  'transcript-card',
+  'composer-addon',
+  'conversation-overlay',
+  'input-request',
+  'conversation-inspector',
+] as const;
+const SURFACE_VISIBILITIES = ['always', 'when-active'] as const;
+const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline', 'popover'] as const;
+const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
+function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
+  const name = `toposPlugin.declares.surfaces[${index}]`;
+  const raw = objectOf(value, name);
+  rejectUnknown(raw, SURFACE_KEYS, name);
+  const slot = memberOf(raw.slot, SURFACE_SLOTS, `${name}.slot`) as PluginSurfaceSlot;
+  const layout = memberOf(raw.layout, SURFACE_LAYOUTS, `${name}.layout`) as PluginSurfaceLayout;
+  const lifecycle = memberOf(
+    raw.lifecycle,
+    SURFACE_LIFECYCLES,
+    `${name}.lifecycle`,
+  ) as PluginSurfaceLifecycle;
+  if (lifecycle === 'management' && slot !== 'settings') {
+    return fail(`${name} 的 management 生命周期只允许用于 settings 槽。`);
+  }
+  const conversationVisibility =
+    raw.conversationVisibility === undefined
+      ? undefined
+      : memberOf(
+          raw.conversationVisibility,
+          ['all', 'pinned'] as const,
+          `${name}.conversationVisibility`,
+        );
+  if (conversationVisibility !== undefined && slot !== 'conversation-overlay') {
+    return fail(`${name}.conversationVisibility 只允许用于 conversation-overlay 槽。`);
+  }
+  const settingsPlacement =
+    raw.settingsPlacement === undefined
+      ? undefined
+      : memberOf(
+          raw.settingsPlacement,
+          ['plugin', 'diagnostics', 'pane'] as const,
+          `${name}.settingsPlacement`,
+        );
+  if (settingsPlacement !== undefined && slot !== 'settings') {
+    return fail(`${name}.settingsPlacement 只允许用于 settings 槽。`);
+  }
+  const pane = settingsPaneOf(raw, settingsPlacement, lifecycle, name);
+  if ((slot === 'input-request' || slot === 'conversation-inspector') && layout !== 'inline') {
+    return fail(`${name} 的 ${slot} 槽只允许使用 inline 布局。`);
+  }
+  if (layout === 'popover' && slot !== 'composer-addon') {
+    return fail(`${name} 的 popover 布局只允许用于 composer-addon 槽。`);
+  }
+  const placement = inspectorPlacementOf(raw, slot, name);
+  return Object.freeze({
+    id: stringOf(raw.id, `${name}.id`),
+    title: stringOf(raw.title, `${name}.title`),
+    icon: stringOf(raw.icon, `${name}.icon`),
+    slot,
+    layout,
+    entry: packagePathOf(raw.entry, `${name}.entry`),
+    lifecycle,
+    ...(conversationVisibility === undefined ? {} : { conversationVisibility }),
+    ...(settingsPlacement === undefined ? {} : { settingsPlacement }),
+    ...pane,
+    ...placement,
+  });
+}
+
+/**
+ * 设置弹窗一格（U16）：`pane` 放置必填平台闭集分组与非空说明，其它放置一律拒绝这两格。
+ * 只允许 runtime 生命周期——停用后整格撤下，不留一个点进去才报错的入口。
+ */
+function settingsPaneOf(
+  raw: Record<string, unknown>,
+  placement: PluginSettingsPlacement | undefined,
+  lifecycle: PluginSurfaceLifecycle,
+  name: string,
+): Pick<PluginSurfaceDeclaration, 'settingsGroup' | 'description'> {
+  if (placement !== 'pane') {
+    for (const key of ['settingsGroup', 'description'] as const) {
+      if (raw[key] !== undefined) {
+        fail(`${name}.${key} 只允许用于 settingsPlacement 为 pane 的设置界面。`);
+      }
+    }
+    return {};
+  }
+  if (lifecycle !== 'runtime') {
+    return fail(`${name} 的 pane 放置只允许 runtime 生命周期。`);
+  }
+  const settingsGroup = memberOf(
+    raw.settingsGroup,
+    PLUGIN_SETTINGS_GROUPS,
+    `${name}.settingsGroup`,
+  );
+  const description = stringOf(raw.description, `${name}.description`);
+  if (description.trim() === '') {
+    return fail(`${name}.description 不能为空。`);
+  }
+  return { settingsGroup, description };
+}
+
+/** 会话检视分区的排序键与占位判据：该槽必填，其它槽一律拒绝。 */
+function inspectorPlacementOf(
+  raw: Record<string, unknown>,
+  slot: PluginSurfaceSlot,
+  name: string,
+): Pick<PluginSurfaceDeclaration, 'order' | 'visibleWhen'> {
+  if (slot !== 'conversation-inspector') {
+    for (const key of ['order', 'visibleWhen'] as const) {
+      if (raw[key] !== undefined) {
+        fail(`${name}.${key} 只允许用于 conversation-inspector 槽。`);
+      }
+    }
+    return {};
+  }
+  const order = raw.order;
+  if (typeof order !== 'number' || !Number.isSafeInteger(order) || order < 0) {
+    return fail(`${name}.order 必须是非负整数。`);
+  }
+  const visibleWhen = memberOf(raw.visibleWhen, SURFACE_VISIBILITIES, `${name}.visibleWhen`);
+  return { order, visibleWhen };
+}
+
+export function surfacesOf(value: unknown): readonly PluginSurfaceDeclaration[] {
+  return Object.freeze(arrayOf(value, 'toposPlugin.declares.surfaces').map(surfaceOf));
+}

@@ -307,9 +307,9 @@ function twoRunLog() {
     { type: 'work.injected', text: '上次查到的东西' },
     assistantMessage({
       text: '我先查一下',
-      toolCalls: [toolCall('c1', 'memory_search', { q: 'a' })],
+      toolCalls: [toolCall('c1', 'Grep', { q: 'a' })],
     }),
-    toolResult({ callId: 'c1', name: 'memory_search' }),
+    toolResult({ callId: 'c1', name: 'Grep' }),
     turnEnded(at('2026-03-01T10:00:10Z')),
     runSettled({
       runId: 'r1',

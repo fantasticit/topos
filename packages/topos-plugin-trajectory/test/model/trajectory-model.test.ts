@@ -236,7 +236,7 @@ describe('轨迹投影', () => {
   it('把扩展登记的安全正文提升为账本摘要与详情内容', () => {
     const text = '回答与思考都使用用户提问所使用的语言。\n命令输出不作为语言参照。';
     const runtimeReplay: SessionReplay = {
-      events: 2,
+      events: 1,
       runs: [
         {
           runId: 'run-runtime',
@@ -250,19 +250,12 @@ describe('轨迹投影', () => {
               extType: 'topos.language.reminder',
               extensionPayload: { text },
             },
-            {
-              kind: 'other',
-              seq: 2,
-              eventType: 'extension',
-              extType: 'topos.memory.context',
-              extensionPayload: { records: [{ text: '第一条记忆' }, { text: '第二条记忆' }] },
-            },
           ],
         },
       ],
     };
 
-    const [record, memory] = trajectoryOf(runtimeReplay).records;
+    const [record] = trajectoryOf(runtimeReplay).records;
 
     expect(record?.summary).toBe('回答与思考都使用用户提问所使用的语言。 命令输出不作为语言参照。');
     expect(record?.detail).toMatchObject({
@@ -271,36 +264,6 @@ describe('轨迹投影', () => {
       projectionState: 'projected-extension',
       sourceMeaning: 'language-reminder',
     });
-    expect(memory?.summary).toBe('第一条记忆 第二条记忆');
-    expect(memory?.detail).toMatchObject({ text: '第一条记忆\n\n第二条记忆' });
-  });
-
-  it('把空记忆快照说明为正常空态，不回退到内部扩展标识', () => {
-    const emptyMemoryReplay: SessionReplay = {
-      events: 1,
-      runs: [
-        {
-          runId: 'run-memory',
-          turns: 1,
-          warnings: [],
-          entries: [
-            {
-              kind: 'other',
-              seq: 1,
-              eventType: 'extension',
-              extType: 'topos.memory.context',
-              extensionPayload: { records: [], degraded: false },
-            },
-          ],
-        },
-      ],
-    };
-
-    const record = trajectoryOf(emptyMemoryReplay).records[0];
-
-    expect(record?.title).toBe('记忆上下文');
-    expect(record?.summary).toBe('本轮没有可用记忆');
-    expect(record?.detail).toMatchObject({ text: '本轮没有可用记忆' });
   });
 
   it('把核心工具清单转成数量摘要与可读内容', () => {
@@ -437,5 +400,40 @@ describe('presented 条目（G2 / U5）', () => {
       projectionState: 'projected-extension',
       sourceMeaning: 'extension-event',
     });
+  });
+
+  it('描述没有摘要时，摘要退回文本块；一个文本块都没有时退回标题', () => {
+    const presented = (seq: number, blocks: readonly { kind: 'text'; text: string }[]) => ({
+      kind: 'presented' as const,
+      seq,
+      eventType: 'extension' as const,
+      extType: 'plugin.p_eA.card',
+      owner: 'p_eA',
+      display: { title: '本轮共 2 项', tag: '合成', blocks },
+    });
+    const replay: SessionReplay = {
+      events: 2,
+      runs: [
+        {
+          runId: 'run-presented',
+          turns: 1,
+          warnings: [],
+          entries: [
+            presented(1, [
+              { kind: 'text', text: '第一项' },
+              { kind: 'text', text: '第二项' },
+            ]),
+            presented(2, []),
+          ],
+        },
+      ],
+    };
+
+    const [withBlocks, empty] = trajectoryOf(replay).records;
+
+    expect(withBlocks).toMatchObject({ title: '合成', summary: '第一项 第二项' });
+    expect(withBlocks?.detail).toMatchObject({ text: '第一项\n\n第二项' });
+    expect(empty).toMatchObject({ title: '合成', summary: '本轮共 2 项' });
+    expect(empty?.detail).toMatchObject({ text: '本轮共 2 项' });
   });
 });

@@ -12,7 +12,7 @@ describe('记忆插件入口', () => {
       ['tool', 'memory_update'],
       ['tool', 'memory_remove'],
       ['prompt', 'memory'],
-      ['event', 'topos.memory.context'],
+      ['event', 'plugin.p_QHRvcG9zL3BsdWdpbi1tZW1vcnk.context'],
       ['interceptor', 'memory-injection'],
       ['interceptor', 'memory-organizer'],
       ['run', 'memory-model-context'],
@@ -29,9 +29,10 @@ describe('记忆插件入口', () => {
       ['control', 'memory.proposals.reject'],
       ['control', 'memory.settings.get'],
       ['control', 'memory.settings.update'],
+      ['surface', 'memory-settings'],
     ]);
     const context = register.mock.calls.find(
-      (call) => call[0] === 'event' && call[1] === 'topos.memory.context',
+      (call) => call[0] === 'event' && call[1] === 'plugin.p_QHRvcG9zL3BsdWdpbi1tZW1vcnk.context',
     )?.[2] as {
       replayEntry(value: unknown): unknown;
     };
@@ -40,10 +41,15 @@ describe('记忆插件入口', () => {
         payload: { records: [{ text: '只暴露正文' }], fallback: [] },
       }),
     ).toEqual({
-      kind: 'other',
+      kind: 'presented',
       eventType: 'extension',
-      extType: 'topos.memory.context',
-      extensionPayload: { records: [{ text: '只暴露正文' }], degraded: false },
+      extType: 'plugin.p_QHRvcG9zL3BsdWdpbi1tZW1vcnk.context',
+      owner: 'topos.memory',
+      display: {
+        tag: '参考记忆',
+        title: '本轮参考了 1 条记忆',
+        blocks: [{ kind: 'text', text: '只暴露正文', format: 'prose' }],
+      },
     });
   });
 });

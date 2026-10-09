@@ -319,8 +319,10 @@ export function AppWorkspace(props: AppProps) {
   const appearance = useMemo(() => appearanceSurfacePortOf(state, dispatch), [state, dispatch]);
   const diagnosticSurfaces = pluginDiagnosticsSurfacesOf(appearance, bridge, live.pluginCatalog);
   const conversationOverlays = useConversationOverlays(live.pluginCatalog, current, dispatch);
-  // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
+  // 安全、归档这几格与诊断一样由设置页按需读取。
   const settingsPorts = useSettingsPorts(bridge, workspaceId, liveDispatch, workspaces);
+  // 插件目录与平台端口：设置弹窗的插件格与输入框工具条共用同一份。
+  const pluginPlatform = { pluginCatalog: live.pluginCatalog, appearance, bridge };
 
   const liveAssets = useLaunchpadAssets(live.experts, workspaceId);
   const assets = live.connected ? liveAssets : (props.assets ?? []);
@@ -491,6 +493,7 @@ export function AppWorkspace(props: AppProps) {
                     onSaveComposerSendShortcut: composerShortcutSaver,
                     // 设置端口与名册整体递过去，避免新增一格就拉长这份贴着 500 行上限的文件。
                     ...settingsPorts,
+                    ...pluginPlatform,
                   })}
                 />
               ) : null}
@@ -589,9 +592,7 @@ export function AppWorkspace(props: AppProps) {
                 onSelectModel={handleSelectModel}
                 onSaveComposerSendShortcut={composerShortcutSaver}
                 toolbarAddons={pluginComposerToolbarOf(
-                  appearance,
-                  bridge,
-                  live.pluginCatalog,
+                  pluginPlatform,
                   current,
                   transcript.lastSeq,
                   workspaces.find((workspace) => workspace.id === state.workspaceId),

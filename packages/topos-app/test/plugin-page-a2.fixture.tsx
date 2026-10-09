@@ -30,7 +30,7 @@ document.body.style.background = 'hsl(var(--background))';
 const NOTES = '@fixture/plugin-notes';
 const SCHEDULE = '@fixture/plugin-schedule';
 const CHANNELS = '@fixture/plugin-channels';
-const MEMORY = '@fixture/plugin-memory';
+const MEMORY = '@fixture/plugin-recall';
 const PIPELINE = '@fixture/plugin-pipeline';
 const WORK = '@fixture/plugin-work';
 
@@ -89,7 +89,7 @@ const capabilities: CapabilityRow[] = [
   capability('schedule', SCHEDULE, '定时任务', '按计划在指定工作区中自动执行任务。', {
     icon: { kind: 'symbol', name: 'clock-countdown' },
   }),
-  capability('memory', MEMORY, '记忆', '在会话之间保留您确认过的偏好与事实，供后续任务参考。', {
+  capability('recall', MEMORY, '记忆', '在会话之间保留您确认过的偏好与事实，供后续任务参考。', {
     icon: { kind: 'symbol', name: 'brain' },
   }),
   capability(

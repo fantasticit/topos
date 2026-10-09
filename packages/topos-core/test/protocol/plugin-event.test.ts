@@ -27,7 +27,7 @@ describe('isPluginEventType', () => {
     'plugin..x',
     'plugin.p_x.y.z',
     'plugins.p_x.y',
-    'topos.memory.context',
+    'acme.notes.context',
   ])('%j 不是插件事件类型', (type) => {
     expect(isPluginEventType(type)).toBe(false);
   });

@@ -1011,7 +1011,18 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         一行说明截断不认 `@` 提及；用量浮层实现截图为肉眼对照、未逐像素。
 - [ ] 10.9 C3 Artifact：C3a Core/Host/CLI/插件间 control → C3b 转录文件块 → C3c 资料库页 owner
       surface（7–12 亿）。
-- [ ] 10.10 C2 Memory（2.5–4 亿）。
+- [x] 10.10 C2 Memory（2.5–4 亿）。台账行已关闭（证据见台账）。
+  - [x] UX 初稿 S-MEMORY-01 v1 与 design §23.13 就绪（两种放置对比，推荐方案 A）；**2026-10-08 用户裁决采用方案 A**，
+        组名「模型与能力」，停用提示文案见 design §23.13。
+  - [x] C2-1 Core 记忆作用域表与 `memoryDir`/`paths.memory` 删除（原子提交）；C2-2 回放 `presented`「参考记忆」；
+        C2-5 工具摘要规格；C2-8 非设置部分（CLI `TOPOS_MEMORY`、Host/CLI/Core/App/UI 点名用例与注释）；
+        验收领域字节门禁 `memory-platform-domain-bytes`（含只许缩的待迁出名单，变异三处各精确红 1 条）；
+        acceptance 补声明 `@topos/plugin-memory`、`@topos/plugin-context` devDependency。
+  - [x] C2-6 / C2-7 设置页迁 owner surface（S-MEMORY-01 方案 A，实现验收见 design §23.13）；门禁待迁出名单已清空，台账行已改「关闭」。
+  - [x] 记忆上下文事件改为 `plugin.<pluginKey>.context` 并内联封存模型投影与展示描述；owner 停用后回放由封存
+        描述还原（原已知口子关闭）。
+  - 已知口子：记忆设置 iframe 的主题 token 由 owner 自带一份，主题包与用户字号不进入该页（与知识库等 surface
+    同一现状）。
 - [ ] 10.11 C4 Work（2.5–4 亿）→ C5 Subagent（2–3.5 亿）；App 层 C4→C5→C6 串行。
   - 接口变化（G4 已落地）：C5.4 整体由 G4 完成。`childSessionIdOf` / `isChildSessionId` 已委托 core
     `derivedSessionIdOf` / `parseDerivedSessionId`，`session-id.ts` 新增 `SUBAGENT_PLUGIN_ID` / `SUBAGENT_SESSION_MARK`，
@@ -1036,15 +1047,14 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 
 - **G2 的 U6 `mark` 与 U7 `activity` 未开放**（G2 引入，待 UX 初稿）：通用条目行的五态记号与活动坞的通用活动条目
   都是现有卡片上没有的可见态，按规则须先出初稿；C4/C5/C6 迁移时若需要，先在本 change 补 §23.8 的初稿与裁决。
-- **`presented` 与命名空间键控 / 吸收暂无生产写入者**（G2 引入）：C1 Context 已是 `presented` 的首个生产**投影**者
-  （owner 在线时）；封存描述符的生产写入者仍待 C4/C5（Context 三条事件刻意封存 `none`），键控为 C4.4，Memory 归 C2。
+- **`presented` 与命名空间键控 / 吸收暂无生产写入者**（G2 引入）：C1 Context 与 C2 Memory 已是 `presented` 的生产
+  **投影**者（owner 在线时）；封存描述符的生产写入者仍待 C4/C5（Context 三条事件刻意封存 `none`），键控为 C4.4。
 - **CLI 终端只追加，键控替换与吸收工具卡不适用**（G2 偏差）：每一帧照实打一行，design §23.8 已记。
 - **派生会话隐藏按格式判，范围比此前略宽**（G4 引入）：此前只认 `--sub-` / `--member-`，现在任何
   `<会话>--<3–16 个小写字母>-<…>` 形状的标识都不进任务列表与对话计数，与有无插件登记无关。界面与 CLI 生成的会话
   标识是 uuid，不会撞上；手工指定的会话名若恰好是这个形状会被当成派生会话隐藏。
-- **U1 插件事件命名原语暂无生产调用者**（G1 引入）：`pluginEventType` / `parsePluginEventType` /
-  `isPluginEventType` 只有用例与验收一致性断言；首个 Wire 是 C 各片把仍在写入的领域事件迁成扩展事件，
-  以及 G2/G4 的 owner 解析。`extensionEventType` 是否删除仍归 D1。
+- **`extensionEventType` 是否删除仍归 D1**（G1 遗留）：U1 原语已有生产调用者（Context / Memory 写入，App、CLI、
+  core 回放解析），旧拼接出口仍在。
 - **运行级拦截器（agent extension 交出的那几条）不在验收包的座次展开快照里**：它们随派生运行装配，
   静态生成拿不到；座位由公示表数字集合断言与各 owner 自己的用例（如 subagent 的
   `agent-extension-wiring.test.ts`）守着。

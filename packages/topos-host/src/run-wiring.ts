@@ -252,7 +252,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    */
   await assertSummonCapable(input.host, summon.ref);
   /*
-   * **模型文档只读一次**：legacy、owner-bound 与记忆辅助端口共用同一快照。
+   * **模型文档只读一次**：同一轮装配里所有模型绑定共用同一快照。
    * 分开读取会让同一轮装配落在不同快照上。
    */
   const enabledPluginIds = pluginIdsForEnabledCapabilities(input.host, enabled);
@@ -411,7 +411,7 @@ function normalizedContextWindow(value: unknown): number | undefined {
 }
 
 /**
- * 插件配置与宿主内部的记忆候选调度器一次装配；Work 执行体统一由插件槽聚合。
+ * 插件配置一次装配；Work 执行体统一由插件槽聚合。
  */
 export async function runWiringOf(input: {
   readonly host: ToposHost;

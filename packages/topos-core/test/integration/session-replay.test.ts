@@ -52,7 +52,7 @@ let installed: Disposer[] = [];
  * 这份 jsonl 是 v2 的会话日志（v1 录制随协议断代重录，design §23.3），里面有
  * `work.injected`（1 条）：它的**类型**仍在 core（v2 的当前事件，待 C 阶段迁出），但投影
  * 规则随实现搬去了 `-work`——而 core 引不到它（那是反向依赖）。另有两条扩展事件
- * （`fixture.memory-note` 追加一条消息、`fixture.history-rewrite` 顶掉一段前缀），它们在写入时
+ * （`fixture.fact-note` 追加一条消息、`fixture.history-rewrite` 顶掉一段前缀），它们在写入时
  * 就内联封存了模型判定，不需要任何插件在场。
  *
  * 于是这里就地装上一条**与那个包逐字同形**的规则（一次纯搬运，见 `projectWorkInjected`），

@@ -249,37 +249,10 @@ function orphanDetail(entry: Extract<ReplayEntry, { kind: 'orphan-tool-result' }
  * 是一份由某个能力提供的记录，用户读到这一行时该知道去哪一块找它。
  */
 function otherDetail(entry: Extract<ReplayEntry, { kind: 'other' }>): string {
-  if (entry.extType === 'topos.memory.context') {
-    return memoryContextDetail(entry.extensionPayload);
-  }
   if (entry.extType !== undefined) {
     return `能力提供的记录 ${entry.extType}`;
   }
   return `未知记录类型 ${entry.eventType}`;
-}
-
-function memoryContextDetail(payload: Readonly<Record<string, unknown>> | undefined): string {
-  if (payload === undefined) {
-    return '本轮记忆记录暂不可用';
-  }
-  const records = Array.isArray(payload.records) ? payload.records : [];
-  if (payload.degraded === true) {
-    return `记忆检索已降级，本轮参考了 ${counted(records.length)} 条记忆`;
-  }
-  return `本轮参考了 ${counted(records.length)} 条记忆`;
-}
-
-function memoryContextTextsOf(entry: ReplayEntry): readonly string[] | undefined {
-  if (entry.kind !== 'other' || entry.extType !== 'topos.memory.context') {
-    return undefined;
-  }
-  const records = Array.isArray(entry.extensionPayload?.records)
-    ? entry.extensionPayload.records
-    : [];
-  return records.flatMap((record) => {
-    const text = (record as { text?: unknown }).text;
-    return typeof text === 'string' && text.trim() !== '' ? [text.trim()] : [];
-  });
 }
 
 /**
@@ -303,9 +276,7 @@ function labelOf(entry: ReplayEntry): string {
   if (entry.kind === 'presented') {
     return entry.display.tag ?? REPLAY_ENTRY_LABELS.presented;
   }
-  return entry.kind === 'other' && entry.extType === 'topos.memory.context'
-    ? '记忆'
-    : REPLAY_ENTRY_LABELS[entry.kind];
+  return REPLAY_ENTRY_LABELS[entry.kind];
 }
 
 /**
@@ -474,9 +445,9 @@ export interface ReplayBodyView {
  * 有正文可展开的那几档。
  *
  * **判据是"这一条自带一段模型真的读到过的长文本"**，不是"这一档看起来重不重要"。
- * 照这条判据，`system-prompt` 之外还有：记忆注入、子代理回报，以及 owner 解释得出来、
- * 描述里带文本块的 `presented` 条目（例如顶掉一整段对话的历史摘要——**那段原文此后再也
- * 没有别的地方能读到**，正文由 owner 写进描述的文本块）。
+ * 照这条判据，`system-prompt` 之外还有：子代理回报，以及 owner 解释得出来、描述里带文本块的
+ * `presented` 条目（例如顶掉一整段对话的历史摘要——**那段原文此后再也没有别的地方能读到**，
+ * 正文由 owner 写进描述的文本块）。
  *
  * 从前只开了 `system-prompt` 一档，理由写的是"这次修的是用户报的那一条"。用户随后
  * 报的正是下一条：「诊断里无法看摘要的详情」——摘要在列表里只剩开头那 96 字，
@@ -485,11 +456,7 @@ export interface ReplayBodyView {
 const BODY_KINDS = ['system-prompt', 'subagent-report'] as const;
 
 type BodyEntry = Extract<ReplayEntry, { kind: (typeof BODY_KINDS)[number] }>;
-type MemoryContextEntry = Extract<ReplayEntry, { kind: 'other' }> & {
-  readonly extType: 'topos.memory.context';
-};
-type BodyCapableEntry =
-  BodyEntry | MemoryContextEntry | Extract<ReplayEntry, { kind: 'presented' }>;
+type BodyCapableEntry = BodyEntry | Extract<ReplayEntry, { kind: 'presented' }>;
 
 /**
  * 一条条目展开之后摆什么。**没有正文时整个缺席**——给一个空折叠区只是碍事。
@@ -513,14 +480,6 @@ export function replayEntryBodyOf(entry: ReplayEntry): ReplayBodyView | undefine
       ? undefined
       : { text: presented, chars: presented.length, truncated: false };
   }
-  const memoryTexts = memoryContextTextsOf(entry);
-  if (memoryTexts !== undefined) {
-    if (memoryTexts.length === 0) {
-      return undefined;
-    }
-    const text = memoryTexts.join('\n\n');
-    return { text, chars: text.length, truncated: false };
-  }
   if (!isBodyEntry(entry) || entry.text === '') {
     return undefined;
   }
@@ -539,10 +498,6 @@ export function replayEntryHasBody(entry: ReplayEntry): entry is BodyCapableEntr
   const presented = presentedTextOf(entry);
   if (presented !== undefined) {
     return presented !== '';
-  }
-  const memoryTexts = memoryContextTextsOf(entry);
-  if (memoryTexts !== undefined) {
-    return memoryTexts.length > 0;
   }
   return isBodyEntry(entry) && entry.text !== '';
 }

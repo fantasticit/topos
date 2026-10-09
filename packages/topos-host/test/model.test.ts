@@ -116,10 +116,10 @@ describe('模型档案', () => {
             workspaces: [],
             models: {
               currentId: 'legacy',
-              bindings: { 'topos.memory:embedding': 'legacy' },
+              bindings: { 'acme.sample:embedding': 'legacy' },
               migrationClaims: {
                 legacy: {
-                  'topos.memory:embedding': {
+                  'acme.sample:embedding': {
                     purpose: 'embedding',
                     inputModalities: ['text'],
                     outputModalities: ['text'],

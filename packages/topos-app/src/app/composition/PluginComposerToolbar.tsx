@@ -190,9 +190,15 @@ export function PluginComposerToolbar(props: {
 
 /** 根组合只传会话与工作区事实；缺席分支在这里收口，与 `pluginComposerAddonsOf` 同形。 */
 export function pluginComposerToolbarOf(
-  appearance: AppearancePlatformPort,
-  bridge: ToolbarBridge | undefined,
-  catalog: readonly PluginCatalogRow[],
+  {
+    appearance,
+    bridge,
+    pluginCatalog: catalog,
+  }: Readonly<{
+    appearance: AppearancePlatformPort;
+    bridge: ToolbarBridge | undefined;
+    pluginCatalog: readonly PluginCatalogRow[];
+  }>,
   current:
     | { readonly sessionId: string; readonly title?: string | undefined; readonly phase: string }
     | undefined,

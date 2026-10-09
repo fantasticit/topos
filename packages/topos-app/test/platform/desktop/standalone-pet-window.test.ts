@@ -24,10 +24,10 @@ const SNAPSHOT: StandalonePetSnapshot = {
 
 describe('独立桌宠窗口桥', () => {
   it('用稳定 JSON 在两个 WebView 之间恢复桌宠状态', () => {
-    const memory = new Map<string, string>();
+    const stored = new Map<string, string>();
     const storage = {
-      getItem: (key: string) => memory.get(key) ?? null,
-      setItem: (key: string, value: string) => memory.set(key, value),
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => stored.set(key, value),
     };
     writeStandalonePetSnapshot(storage, SNAPSHOT);
     expect(readStandalonePetSnapshot(storage)).toEqual(SNAPSHOT);

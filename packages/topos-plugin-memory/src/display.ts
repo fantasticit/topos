@@ -2,12 +2,17 @@ import { extensionDisplayEvent } from '@topos/core/extension';
 import type { AgentEvent } from '@topos/core';
 
 import type { MemoryContextPayload } from './events.js';
-import { MEMORY_NAMESPACE } from './types.js';
+import { pluginKeyOf } from '@topos/plugin-node-api';
+
+import { MEMORY_PLUGIN_ID } from './types.js';
+
+/** 实时帧与会话事件同一个插件命名空间：`plugin.<pluginKey>`。 */
+const MEMORY_EVENT_OWNER = `plugin.${pluginKeyOf(MEMORY_PLUGIN_ID)}`;
 
 export const MEMORY_CONTEXT_DISPLAY_EVENT = 'context';
 
 export const MEMORY_CONTEXT_DISPLAY_TYPE = extensionDisplayEvent({
-  pluginId: MEMORY_NAMESPACE,
+  pluginId: MEMORY_EVENT_OWNER,
   name: MEMORY_CONTEXT_DISPLAY_EVENT,
   display: { title: '' },
 }).unknownType;
@@ -39,21 +44,11 @@ export function memoryContextShouldDisplay(payload: MemoryContextPayload): boole
   return payload.records.length > 0 || payload.fallback.length > 0;
 }
 
-/** 历史回放只拿呈现必需字段；查询、标识、修订、来源与预算数值仍只留在审计日志。 */
-export function memoryContextReplayPayload(
-  payload: MemoryContextPayload,
-): Readonly<Record<string, unknown>> {
-  return {
-    records: payload.records.map((record) => ({ text: record.text })),
-    degraded: payload.fallback.length > 0,
-  };
-}
-
 /** 会话里只展示已采用的记忆正文；完整召回证据留在会话事件中供诊断读取。 */
 export function memoryContextDisplayEvent(payload: MemoryContextPayload): AgentEvent {
   const content = userVisibleContent(payload);
   return extensionDisplayEvent({
-    pluginId: MEMORY_NAMESPACE,
+    pluginId: MEMORY_EVENT_OWNER,
     name: MEMORY_CONTEXT_DISPLAY_EVENT,
     display: {
       title: content.title,

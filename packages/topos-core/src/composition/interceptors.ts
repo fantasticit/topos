@@ -4,7 +4,7 @@
  * ## 为什么要有这张表
  *
  * 此前这份顺序是 `createAgent().start()` 里的一个数组字面量：
- * `outputCollector → spill → context → work → memory → subagent`。数组字面量当作
+ * `outputCollector → spill → context → work → 记忆注入 → subagent`。数组字面量当作
  * 定序机制有两个毛病，一个已经咬人了：
  *
  *  1. **能力块外置之后顺序会变成"谁先 import"**——那不是一个可以审查的东西；
