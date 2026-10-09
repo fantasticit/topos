@@ -1110,10 +1110,10 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
           spec `plugin-application-surface` 场景「External Agent 界面迁移的等价与新增可见态」同步到 v2。
           已裁决（2026-10-08）：用户 ②运行记录并入「任务监控」分区、⑤停用后 `@` 候选列表底部提示；主会话 ①宿主只回错误码 + 插件标识、
           文字由 App/CLI 按显示名拼、插件标题统一为「Agent 运行时」，③档案页为 External 自有 route，④「尚未发布」由平台推断，
-          ⑥未就绪禁用发送。设计层未决：无；待确认：实现项 5「确认删除 `NewEngineSession`」（本稿建议）。
+          ⑥未就绪禁用发送。设计层未决：无；实现项 5 已裁决：删除 `NewEngineSession` 与浮动 `taskCards`（用户裁决，2026-10-08）。
     - [ ] 10.13.3b 界面实现（Red → Green → Refactor → Wire），按 design §23.15「C8-6 实现项」：①宿主拒收只带错误码 + 归属插件标识；
           ②插件目录标题改「Agent 运行时」；③External 自有档案 route、撤 Team 的「Agent 运行时」页签（与 C6 协调）；④**回归修复**
-          「智能体 → Agent 运行时」页签自 `e584410b2` 起正文为空，补用例；⑤`NewEngineSession` 与浮动 `taskCards` 删除（待确认）；
+          「智能体 → Agent 运行时」页签自 `e584410b2` 起正文为空，补用例；⑤`NewEngineSession` 与浮动 `taskCards` 删除（用户裁决，2026-10-08）；
           ⑥首项「绑定动作即写入归属」。完成后补「实现验收」截图逐屏对照。
   - [ ] 10.13.4 C8-7 收口：删 `external-agent-runtime.ts` 门面、`legacy-external-process-scope.ts`、`plugin-data-scopes.ts`
         的 `external-agent.runtime` 能力、owner `ExternalRuntimePlatformPort`，Host/CLI 依赖与 alias、Desktop 测试，
