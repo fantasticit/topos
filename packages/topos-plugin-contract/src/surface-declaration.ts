@@ -31,6 +31,7 @@ const SURFACE_KEYS = [
   'description',
   'order',
   'visibleWhen',
+  'navPlacement',
 ] as const;
 const SURFACE_SLOTS = [
   'route',
@@ -42,6 +43,8 @@ const SURFACE_SLOTS = [
   'conversation-inspector',
 ] as const;
 const SURFACE_VISIBILITIES = ['always', 'when-active'] as const;
+/** 侧栏入口放置的闭集：只有「一级」这一档；缺省即进插件扩展组。 */
+const SURFACE_NAV_PLACEMENTS = ['primary'] as const;
 const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline', 'popover'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
 function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
@@ -87,7 +90,10 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
   if (layout === 'popover' && slot !== 'composer-addon') {
     return fail(`${name} 的 popover 布局只允许用于 composer-addon 槽。`);
   }
-  const placement = inspectorPlacementOf(raw, slot, name);
+  const placement =
+    slot === 'route' && raw.navPlacement !== undefined
+      ? routePlacementOf(raw, name)
+      : inspectorPlacementOf(raw, slot, name);
   return Object.freeze({
     id: stringOf(raw.id, `${name}.id`),
     title: stringOf(raw.title, `${name}.title`),
@@ -136,6 +142,25 @@ function settingsPaneOf(
   return { settingsGroup, description };
 }
 
+/**
+ * 侧栏一级入口（design §23.19 裁决 1）：route 槽声明 `navPlacement: 'primary'` 时 `order` 必填，
+ * 一级插件入口按 `order` 升序、同序按 (插件 id, surface id) 排在「新建任务」与「插件」之间。
+ */
+function routePlacementOf(
+  raw: Record<string, unknown>,
+  name: string,
+): Pick<PluginSurfaceDeclaration, 'order' | 'navPlacement'> {
+  if (raw.visibleWhen !== undefined) {
+    return fail(`${name}.visibleWhen 只允许用于 conversation-inspector 槽。`);
+  }
+  const navPlacement = memberOf(raw.navPlacement, SURFACE_NAV_PLACEMENTS, `${name}.navPlacement`);
+  const order = raw.order;
+  if (typeof order !== 'number' || !Number.isSafeInteger(order) || order < 0) {
+    return fail(`${name}.order 必须是非负整数（声明 navPlacement 时必填）。`);
+  }
+  return { navPlacement, order };
+}
+
 /** 会话检视分区的排序键与占位判据：该槽必填，其它槽一律拒绝。 */
 function inspectorPlacementOf(
   raw: Record<string, unknown>,
@@ -143,7 +168,7 @@ function inspectorPlacementOf(
   name: string,
 ): Pick<PluginSurfaceDeclaration, 'order' | 'visibleWhen'> {
   if (slot !== 'conversation-inspector') {
-    for (const key of ['order', 'visibleWhen'] as const) {
+    for (const key of ['order', 'visibleWhen', 'navPlacement'] as const) {
       if (raw[key] !== undefined) {
         fail(`${name}.${key} 只允许用于 conversation-inspector 槽。`);
       }

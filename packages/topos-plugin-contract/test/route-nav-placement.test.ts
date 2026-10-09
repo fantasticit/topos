@@ -1,0 +1,84 @@
+/**
+ * route 槽的侧栏一级入口放置（design §23.19 裁决 1）：闭集、只许 route 槽、声明时 order 必填。
+ */
+import { describe, expect, it } from 'vitest';
+
+import { PluginManifestError, parseToposPluginManifest } from '@/index.js';
+
+function manifestWith(surface: Readonly<Record<string, unknown>>): string {
+  return JSON.stringify({
+    name: '@fixture/inspector-owner',
+    version: '0.0.1',
+    toposPlugin: {
+      protocol: '1.0',
+      runtime: { entry: 'dist/plugin.js' },
+      capability: {
+        key: 'inspector-owner',
+        title: '夹具',
+        description: '会话检视分区槽夹具。',
+        defaultEnabled: true,
+        dependencies: [],
+        requires: [],
+        modelSlots: [],
+      },
+      declares: {
+        tools: [],
+        prompts: [],
+        controls: [],
+        topics: ['fixture.updates'],
+        surfaces: [surface],
+        appActions: [],
+        events: [],
+        interceptors: [],
+        backgroundServices: [],
+        providedSlots: [],
+        consumedSlots: [],
+      },
+    },
+  });
+}
+
+const ROUTE = {
+  id: 'files',
+  title: '夹具页',
+  icon: 'folder',
+  slot: 'route',
+  layout: 'page',
+  entry: 'dist/surface/index.html',
+  lifecycle: 'runtime',
+};
+
+describe('route 槽 navPlacement', () => {
+  it('缺省不放一级；primary + order 原样解析', () => {
+    expect(
+      parseToposPluginManifest(manifestWith(ROUTE)).declares.surfaces[0]?.navPlacement,
+    ).toBeUndefined();
+    expect(
+      parseToposPluginManifest(manifestWith({ ...ROUTE, navPlacement: 'primary', order: 100 }))
+        .declares.surfaces[0],
+    ).toMatchObject({ navPlacement: 'primary', order: 100 });
+  });
+
+  it.each([
+    ['闭集外的值', { ...ROUTE, navPlacement: 'top', order: 1 }],
+    ['缺 order', { ...ROUTE, navPlacement: 'primary' }],
+    ['负 order', { ...ROUTE, navPlacement: 'primary', order: -1 }],
+    ['route 槽只写 order', { ...ROUTE, order: 1 }],
+    [
+      'route 槽带 visibleWhen',
+      { ...ROUTE, navPlacement: 'primary', order: 1, visibleWhen: 'always' },
+    ],
+    [
+      '非 route 槽',
+      {
+        ...ROUTE,
+        slot: 'settings',
+        settingsPlacement: 'plugin',
+        navPlacement: 'primary',
+        order: 1,
+      },
+    ],
+  ])('%s整份拒收', (_label, surface) => {
+    expect(() => parseToposPluginManifest(manifestWith(surface))).toThrow(PluginManifestError);
+  });
+});

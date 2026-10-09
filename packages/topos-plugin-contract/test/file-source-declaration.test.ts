@@ -7,7 +7,11 @@ import { PluginManifestError, parseToposPluginManifest } from '@/index.js';
 
 const CONTROLS = ['files.list', 'files.read', 'files.thumbnail', 'files.explain', 'files.reveal'];
 
-function manifestWith(fileSources: unknown, controls: readonly string[] = CONTROLS): string {
+function manifestWith(
+  fileSources: unknown,
+  controls: readonly string[] = CONTROLS,
+  surfaces: readonly unknown[] = [],
+): string {
   return JSON.stringify({
     name: '@scope/example-plugin',
     version: '1.2.3',
@@ -27,7 +31,7 @@ function manifestWith(fileSources: unknown, controls: readonly string[] = CONTRO
         tools: [],
         prompts: [],
         controls,
-        surfaces: [],
+        surfaces,
         appActions: [],
         events: [],
         interceptors: [],
@@ -75,5 +79,37 @@ describe('declares.fileSources', () => {
     ['reveal', { ...SOURCE, reveal: 'files.other' }],
   ])('%s 指向本插件未声明的 control 即拒收', (_field, source) => {
     expect(() => parseToposPluginManifest(manifestWith([source]))).toThrow(PluginManifestError);
+  });
+});
+
+const ROUTE = {
+  id: 'files-page',
+  title: '示例页',
+  icon: 'folder',
+  slot: 'route',
+  layout: 'page',
+  entry: 'dist/surface/index.html',
+  lifecycle: 'runtime',
+};
+
+describe('declares.fileSources[].surface', () => {
+  it('指向本插件声明的 route 槽界面即收下', () => {
+    const parsed = parseToposPluginManifest(
+      manifestWith([{ ...SOURCE, surface: 'files-page' }], CONTROLS, [ROUTE]),
+    );
+    expect(parsed.declares.fileSources?.[0]?.surface).toBe('files-page');
+  });
+
+  it.each([
+    ['未声明的界面', [ROUTE], 'other-page'],
+    [
+      '非 route 槽的界面',
+      [{ ...ROUTE, slot: 'settings', settingsPlacement: 'plugin' }],
+      'files-page',
+    ],
+  ])('%s整份拒收', (_label, surfaces, surface) => {
+    expect(() =>
+      parseToposPluginManifest(manifestWith([{ ...SOURCE, surface }], CONTROLS, surfaces)),
+    ).toThrow(PluginManifestError);
   });
 });

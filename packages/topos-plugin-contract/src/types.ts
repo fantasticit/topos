@@ -153,10 +153,12 @@ export interface PluginSurfaceDeclaration {
   readonly settingsGroup?: PluginSettingsGroup | undefined;
   /** `settingsPlacement: 'pane'` 时必填：左栏这一格与右栏表头下的一行说明；其它放置不得声明。 */
   readonly description?: string | undefined;
-  /** 会话检视分区的排序键（升序）；仅 conversation-inspector 槽声明且必填。 */
+  /** 排序键（升序）：conversation-inspector 槽必填；route 槽声明 navPlacement 时必填。 */
   readonly order?: number | undefined;
   /** 会话检视分区何时占位；仅 conversation-inspector 槽声明且必填。 */
   readonly visibleWhen?: PluginSurfaceVisibility | undefined;
+  /** 侧栏入口放置（闭集，仅 route 槽）：`primary` 即进一级导航，此时 `order` 必填。 */
+  readonly navPlacement?: 'primary' | undefined;
 }
 
 /** CLI 宿主可发现的顶层命令；处理器只在受信 Node 入口激活后注册。 */
@@ -232,6 +234,8 @@ export interface PluginFileSourceDeclaration {
   readonly thumbnail?: string | undefined;
   readonly explain?: string | undefined;
   readonly reveal?: string | undefined;
+  /** 「在……中查看」打开的那个本插件 route 槽界面（缺省即不摆这个入口）。 */
+  readonly surface?: string | undefined;
 }
 
 export interface PluginContributionDeclarations {

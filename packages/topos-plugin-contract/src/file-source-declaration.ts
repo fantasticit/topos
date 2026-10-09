@@ -4,7 +4,16 @@ import { PluginManifestError, type PluginFileSourceDeclaration } from './types.j
 /** 来源标题上限：命令面板分组标题与筛选胶囊都放得下的长度。 */
 export const FILE_SOURCE_TITLE_LIMIT = 24;
 
-const DECLARATION_KEYS = ['id', 'title', 'list', 'read', 'thumbnail', 'explain', 'reveal'] as const;
+const DECLARATION_KEYS = [
+  'id',
+  'title',
+  'list',
+  'read',
+  'thumbnail',
+  'explain',
+  'reveal',
+  'surface',
+] as const;
 const OPTIONAL_METHODS = ['thumbnail', 'explain', 'reveal'] as const;
 const NAME = 'toposPlugin.declares.fileSources';
 
@@ -29,6 +38,7 @@ function declarationOf(
   value: unknown,
   index: number,
   controls: readonly string[],
+  routeSurfaces: readonly string[],
 ): PluginFileSourceDeclaration {
   const name = `${NAME}[${index}]`;
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -51,8 +61,15 @@ function declarationOf(
   ) {
     return fail(`${name}.title 必须是 1–${String(FILE_SOURCE_TITLE_LIMIT)} 个字符的非空文本。`);
   }
+  if (
+    raw.surface !== undefined &&
+    (typeof raw.surface !== 'string' || !routeSurfaces.includes(raw.surface))
+  ) {
+    return fail(`${name}.surface 必须是本插件 declares.surfaces 中声明过的 route 槽界面。`);
+  }
   return Object.freeze({
     id: raw.id,
+    ...(raw.surface === undefined ? {} : { surface: raw.surface }),
     title: raw.title,
     list: methodOf(raw, 'list', name, controls),
     read: methodOf(raw, 'read', name, controls),
@@ -73,11 +90,14 @@ function declarationOf(
 export function parseFileSourceDeclarations(
   value: unknown,
   controls: readonly string[],
+  routeSurfaces: readonly string[] = [],
 ): readonly PluginFileSourceDeclaration[] {
   if (!Array.isArray(value)) {
     return fail(`${NAME} 必须是数组。`);
   }
-  const declarations = value.map((item, index) => declarationOf(item, index, controls));
+  const declarations = value.map((item, index) =>
+    declarationOf(item, index, controls, routeSurfaces),
+  );
   if (new Set(declarations.map(({ id }) => id)).size !== declarations.length) {
     return fail(`${NAME} 的 id 不得重复。`);
   }

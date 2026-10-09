@@ -244,6 +244,9 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
           fileSources: parseFileSourceDeclarations(
             raw.fileSources,
             stringArrayOf(raw.controls, 'toposPlugin.declares.controls'),
+            surfacesOf(raw.surfaces)
+              .filter((surface) => surface.slot === 'route')
+              .map((surface) => surface.id),
           ),
         }),
     ...(raw.sessionInputs === undefined
