@@ -8,6 +8,7 @@
  * **一条文案与颜色都不断**（`topos/no-presentation-assertion`）：判据全部落在
  * `data-*` 与结构上。
  */
+import { memberWire } from '../../../fixtures/member-wire.js';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -1015,7 +1016,14 @@ describe('选中项详情', () => {
  */
 describe('点一下滚到转录对应行', () => {
   function frameOf(seq: number, event: object): ServerFrame {
-    return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event } as never as ServerFrame;
+    return {
+      v: 2,
+      runId: 'r1',
+      seq,
+      ts: seq,
+      kind: 'event',
+      event: memberWire(event),
+    } as never as ServerFrame;
   }
 
   /** 树先发一帧增量；`started` 里那几位随后各发一帧 `member.started`。 */

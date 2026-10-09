@@ -479,9 +479,8 @@ export * from './expert/index.js';
  * **各能力块已经不在这里了**：它们由各自的 owner 经公开扩展面把投影规则、拦截器、执行体与
  * 提示词节挂回来。宿主要装它们，应从目录激活贡献。
  *
- * 词汇表也陆续收回了 owner（硬切 C4 / C5：注入与报告事件是插件命名空间下的扩展事件，线上只有
- * owner 交出的通用描述符）。仍留在 core 的是 `MemberWakeupEvent` 这条会话事件的类型与
- * `@topos/core/protocol` 里成员的线上形状，待 C6 迁出。
+ * 词汇表也已全部收回 owner（硬切 C4 / C5 / C6：注入、报告与唤醒事件是插件命名空间下的扩展
+ * 事件，线上帧与卡片只有 owner 交出的命名空间类型与通用描述符）。
  */
 
 /*
@@ -526,6 +525,7 @@ export {
  */
 export type {
   AgentEventSink,
+  ClaimedEvent,
   ClaimSource,
   LoopRunResult,
   PreStepDecision,

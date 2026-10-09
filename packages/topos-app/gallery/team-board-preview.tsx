@@ -8,6 +8,7 @@
  * 三档一屏看全：跑着的那位（导轨在滚）、收场的那位（结论 + 导轨并排）、跑砸的那位
  * （收场原因排在最前）。亮暗两档在页面的 `data-scheme` 上切，与产品里同一条路径。
  */
+import { memberWire } from '../test/fixtures/member-wire.js';
 import { createRoot } from 'react-dom/client';
 
 import {
@@ -52,7 +53,7 @@ const ASSIGNMENT = [
 const REVIEW_ASSIGNMENT = '从代码侧定位 pptx 导入导出问题的根因与修复面';
 
 function frame(runId: string, seq: number, event: Record<string, unknown>): ServerFrame {
-  return { v: 2, runId, seq, ts: seq, kind: 'event', event } as never;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event: memberWire(event) } as never;
 }
 
 /** 成员执行那一侧发的一条具名消息（成员与 `@` 走的是同一种帧）。 */

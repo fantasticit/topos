@@ -4,7 +4,6 @@ import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { runCli } from '@cli/cli.js';
-import { ENV_KEYS } from '@cli/commands/config.js';
 import { createInProcessConnector } from '@cli/commands/connect.js';
 import {
   openProcess as openCliProcess,
@@ -76,7 +75,7 @@ describe('空插件目录', () => {
   it('CLI 把空目录视为权威输入，不回退安装任何官方插件', async () => {
     const temp = makeHome();
     try {
-      const env = temp.env({ [ENV_KEYS.team]: 'demo' });
+      const env = temp.env();
       const runtime = openCliProcess({ home: temp.home, env });
       try {
         const workspace = await openCliWorkspace(runtime, {

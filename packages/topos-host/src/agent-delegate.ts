@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { MemberExecutionRuntime } from '@topos/core/protocol';
-import type { AgentProfile, MemberDelegate } from '@topos/plugin-team';
+import type { AgentProfile, MemberDelegate, MemberExecutionRuntime } from '@topos/plugin-team';
 import { probeA2aAgent, type A2aFetcher } from '@topos/plugin-team/node';
 
 import { externalMemberDelegate, type MemberTaskRunner } from './member-external-delegate.js';

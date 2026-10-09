@@ -5,9 +5,8 @@
  * `src/tools/team-admin-tools.ts` + `src/composition/{member,member-claim,team,team-prompt}.ts`
  * + `src/node/team-source.ts` + `prompts/64-team-admin.md` + `prompts/68-team.md`
  * + `prompts/69-team-member.md`
- * + `assets/teams/`，一共九处。外置之后 core 那边留下的只有**词汇表**：
- * `MemberWakeupEvent`（会话事件，协议次版本 15）已经冻进 v1、已经写进历史会话日志；
- * 协议层的成员三帧同理留在 `@topos/core/protocol`——webview 引的正是它。
+ * + `assets/teams/`，一共九处。硬切 C6-1 之后 core 连**词汇表**也不留：成员四帧与唤醒事件
+ * 改走插件命名空间（`protocol/member-frames.ts`、`events.ts`），浏览器侧经 `./browser` 引用。
  *
  * **一条实现、一条投影规则、一个装配字段、一个提示词变量都没留下**：
  * `ToolSuiteConfig.team` / `teamAdmin`、`AgentConfig.members`、
@@ -219,7 +218,15 @@ export {
 } from './load.js';
 export { teamPromptVars, type TeamPromptVars } from './prompt.js';
 
-export { MEMBER_WAKEUP_EVENT, projectMemberWakeup } from './events.js';
+export {
+  MEMBER_WAKEUP_EVENT,
+  memberWakeupDisplayOf,
+  memberWakeupEventOf,
+  memberWakeupReplayEntry,
+  type MemberWakeupEvent,
+  type MemberWakeupPayload,
+} from './events.js';
+export * from './protocol/member-frames.js';
 export { createTeamWorkExecutorProvider } from './work-executor.js';
 
 export {

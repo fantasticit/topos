@@ -23,9 +23,17 @@
  * 而**兜底档只在真有无分类的卡时才出现**。
  */
 
-import type { MemberExecutionRuntime, SummonKind, SummonRef } from '@topos/core/protocol';
+import type { SummonKind, SummonRef } from '@topos/core/protocol';
 
 import { forgetAvatarsWithPrefix, type AvatarRef } from '../../../shared/lib/avatar-source.js';
+
+/**
+ * 名单上一位的运行环境（召唤目录读出来的事实，形状由提供目录的插件给，这里只防御性解码）。
+ */
+export type SummonPersonExecution =
+  | { readonly kind: 'topos' }
+  | { readonly kind: 'local-cli'; readonly provider: string }
+  | { readonly kind: 'a2a' };
 
 /** 名单上的一位。`lead` 是主理人标记，**它只有一个真相源**：清单三处点名的那位。 */
 export interface SummonPerson {
@@ -42,7 +50,7 @@ export interface SummonPerson {
    */
   readonly avatar?: AvatarRef | undefined;
   /** 团队目录读取时这位成员配置的运行环境。 */
-  readonly execution?: MemberExecutionRuntime | undefined;
+  readonly execution?: SummonPersonExecution | undefined;
 }
 
 /** 名单上一行的原始形状。`role` 是宿主给的主理人判定，**有它就以它为准**。 */
@@ -53,7 +61,7 @@ interface RawPerson {
   readonly role?: 'leader' | 'member';
   /** 这一位的头像，**相对包根**。取字节走 `summon.avatar`，见 `avatar-source.ts`。 */
   readonly avatar?: string;
-  readonly execution?: MemberExecutionRuntime;
+  readonly execution?: SummonPersonExecution;
 }
 
 export interface SummonCard {
@@ -200,7 +208,7 @@ function personOf(raw: Record<string, unknown>): RawPerson | undefined {
   };
 }
 
-function executionOf(value: unknown): MemberExecutionRuntime | undefined {
+function executionOf(value: unknown): SummonPersonExecution | undefined {
   if (typeof value !== 'object' || value === null) {
     return undefined;
   }

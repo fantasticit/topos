@@ -23,6 +23,7 @@ import { toolInputFieldsOf } from './tool-input.js';
 import { applyForeign } from './transcript-foreign.js';
 import { absorbedToolOf } from './transcript-namespaced.js';
 import { applyMember } from './transcript-member.js';
+import { memberFramePayloadOf } from '@topos/plugin-team/browser';
 import { insertRow } from './transcript-rows.js';
 import { seenWith } from './fold-batch.js';
 import { toolDetailKindOf } from '../../../../shared/lib/process-names.js';
@@ -191,14 +192,6 @@ const TOOL_EVENTS: ReadonlySet<string> = new Set([
   'tool.finished',
 ]);
 
-const MEMBER_EVENTS: ReadonlySet<string> = new Set([
-  'member.started',
-  'member.status',
-  'member.report',
-  // 进度（协议次版本 31）：外部 Agent 还在跑时"此刻在做什么"。归一键与那三帧相同。
-  'member.progress',
-]);
-
 function applyEvent(
   state: TranscriptState,
   seq: number,
@@ -230,7 +223,14 @@ function applyEvent(
    * `rowHasSurface` 滤掉——那正是"装了插件屏幕上什么都没有"的全部原因。
    */
   if (event.type === UNKNOWN_EVENT_TYPE) {
-    return applyForeign(state, seq, seen, event, runId);
+    /*
+     * **成员帧走自己的一支**（过渡期，C6-6 改为 owner 键控描述符后删除）：成员帧是团队插件
+     * 命名空间下的逃生舱帧，读端取自 owner 的浏览器安全入口。
+     */
+    const member = memberFramePayloadOf(event);
+    return member === undefined
+      ? applyForeign(state, seq, seen, event, runId)
+      : applyMember(state, seq, seen, member, runId);
   }
   if (TOOL_EVENTS.has(event.type)) {
     return upsertTool(state, seq, seen, event, runId);
@@ -239,10 +239,6 @@ function applyEvent(
    * 「一件事一张卡」的另一半由工作项 owner 自己守：派给能力块执行者的项开工即从清单卡上
    * 撤下（硬切 C4，工作项插件的展示生产者），转录这一侧不再替两个插件对账。
    */
-  // **成员走自己的一支**：成员是团里的长期身份，与插件交出的通用卡不是一回事。
-  if (MEMBER_EVENTS.has(event.type)) {
-    return applyMember(state, seq, seen, event, runId);
-  }
   return {
     lastSeq: seq,
     seen,

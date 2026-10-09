@@ -1,7 +1,7 @@
 import type { PluginRegistrar } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
-import { memberWakeupReplayEntry, projectMemberWakeup } from '@/events.js';
+import { MEMBER_WAKEUP_EVENT, memberWakeupReplayEntry } from '@/events.js';
 import plugin from '@/plugin.js';
 
 describe('团队插件入口', () => {
@@ -28,7 +28,7 @@ describe('团队插件入口', () => {
       'control:team.read',
       'control:team.remove',
       'control:team.save',
-      'event:member.wakeup',
+      `event:${MEMBER_WAKEUP_EVENT}`,
       'interceptor:team-agent-extension',
       'lifecycle:team-session',
       'prompt:teamAdmin',
@@ -42,8 +42,7 @@ describe('团队插件入口', () => {
       'tool:team_create',
       'tool:team_start',
     ]);
-    expect(contributions.get('event:member.wakeup')).toEqual({
-      project: projectMemberWakeup,
+    expect(contributions.get(`event:${MEMBER_WAKEUP_EVENT}`)).toEqual({
       replayEntry: memberWakeupReplayEntry,
     });
   });

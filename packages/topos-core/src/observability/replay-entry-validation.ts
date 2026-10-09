@@ -194,13 +194,6 @@ const entryValidators = {
         ruleActive: isBoolean,
       },
     ),
-  'member-wakeup': (record) =>
-    hasShape(record, {
-      text: isString,
-      member: isString,
-      workItemId: isString,
-      status: oneOf(['completed', 'failed', 'interrupted']),
-    }),
   notice: (record) =>
     hasShape(record, { level: oneOf(['info', 'warn']), message: isString }, { code: isString }),
   'orphan-tool-result': (record) =>
@@ -257,7 +250,6 @@ const entryFields = {
     'ruleScope',
     'ruleActive',
   ],
-  'member-wakeup': ['text', 'member', 'workItemId', 'status'],
   notice: ['level', 'message', 'code'],
   'orphan-tool-result': [
     'callId',

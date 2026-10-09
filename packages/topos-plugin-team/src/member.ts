@@ -39,17 +39,18 @@ import {
   type Tool,
 } from '@topos/core';
 import { lastAssistantText } from '@topos/core/extension';
+import { derivedSessionIdOf, parseDerivedSessionId } from '@topos/core/protocol';
+import { workStoreFor, type WorkId, type WorkItem } from '@topos/plugin-work';
+
 import {
-  derivedSessionIdOf,
+  memberFrameOf,
   memberProgressEvent,
   memberReportEvent,
   memberStartedEvent,
   memberStatusEvent,
   type MemberExecutionRuntime,
   type MemberTerminalStatus,
-  parseDerivedSessionId,
-} from '@topos/core/protocol';
-import { workStoreFor, type WorkId, type WorkItem } from '@topos/plugin-work';
+} from './protocol/member-frames.js';
 import { SUBAGENT_CONFIG_KEY, SUBAGENT_TOOL_NAMES } from '@topos/plugin-subagent';
 
 import { TEAM_ADMIN_TOOL_NAMES } from './admin-tools.js';
@@ -630,13 +631,15 @@ function beginMemberExecution(input: {
     });
     const agent = createAgent(run, input.config);
     input.emit(
-      memberStartedEvent({
-        member: input.name,
-        workItemId: input.item.id,
-        expert: input.member.expert,
-        task: taskOf(input.item),
-        execution: input.execution,
-      }),
+      memberFrameOf(
+        memberStartedEvent({
+          member: input.name,
+          workItemId: input.item.id,
+          expert: input.member.expert,
+          task: taskOf(input.item),
+          execution: input.execution,
+        }),
+      ),
     );
     return { ticket, run, agent };
   } catch (error) {
@@ -747,7 +750,9 @@ export function createMemberStarter(
              * 分两个出口只会让界面去关心"这两条流谁先到"。
              */
             onProgress: (note) => {
-              options.emit(memberProgressEvent({ member: name, workItemId: item.id, note }));
+              options.emit(
+                memberFrameOf(memberProgressEvent({ member: name, workItemId: item.id, note })),
+              );
             },
           });
           status = statusOf(true, ticket.signal.aborted);
@@ -780,17 +785,11 @@ export function createMemberStarter(
             reason,
           });
         }
-        options.emit(
-          memberStatusEvent({
-            member: name,
-            workItemId: item.id,
-            status,
-            ...(reason === undefined ? {} : { reason }),
-          }),
-        );
+        const settled = { member: name, workItemId: item.id, status };
+        options.emit(memberFrameOf(memberStatusEvent({ ...settled, reason })));
         // 两帧分开：前者答"怎么收的尾"，后者答"得出了什么"。中途接入的消费者
         // 可能只拿得到后者。
-        options.emit(memberReportEvent({ member: name, workItemId: item.id, status, summary }));
+        options.emit(memberFrameOf(memberReportEvent({ ...settled, summary })));
         run.dispose();
         session.dispose();
         /*

@@ -41,7 +41,6 @@
  *     是正常竞态，先落盘的那个说了算，后到的那份结局如实报成 `already-settled`
  *     ——不是失败，两边都没做错事（与 `subagent/registry.ts` 里"幂等的假，不是错误"同理）。
  */
-import type { MemberTerminalStatus } from '@topos/core/protocol';
 import type { AgentEventSink, BlobLocator } from '@topos/core';
 
 import { jobSettledDisplayEvent } from './display.js';
@@ -98,9 +97,11 @@ const SETTLED_MEMBER_STATUS: Record<MemberTerminalStatus, SettledWorkStatus> = {
  * 刻意**只写用得到的字段**（结构化匹配，`MemberOutcome` 原样传得进来）：直接 import
  * `composition/member.ts` 会让 `work/` 反过来依赖组合根，而组合根是唯一把接缝具体化的
  * 地方——那条依赖一旦成立，工作项这一层就再也不能独立于装配存在了。
- * 唯一从别处借来的是 `MemberTerminalStatus` 这个**闭集本身**（它住在 `protocol/`，
- * `work/approval.ts` 也是这么借的）：借它，成员加一种终态时这里编译不过。
+ * 终态闭集在本模块自己写一份（硬切 C6-1 起成员线上契约归 `@topos/plugin-team`，而本包是它的
+ * 依赖、引不回去）；团队插件把自己的终态交进来时由结构化匹配在编译期对账，多一种终态即编译不过。
  */
+export type MemberTerminalStatus = 'completed' | 'failed' | 'interrupted';
+
 export interface MemberSettlementInput {
   readonly status: MemberTerminalStatus;
   readonly reason?: string | undefined;

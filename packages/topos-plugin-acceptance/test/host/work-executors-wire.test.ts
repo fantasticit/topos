@@ -13,7 +13,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { applyWorkOperation, createWorkStore, workRootOf } from '@topos/plugin-work';
-import { openBlackboard } from '@topos/plugin-team';
+import {
+  MEMBER_FRAME_TYPES,
+  MEMBER_REPORT_FRAME,
+  MEMBER_STATUS_FRAME,
+  openBlackboard,
+} from '@topos/plugin-team';
 import { teamsDirOf } from '@topos/plugin-team/node';
 
 import type { ToposHost } from '@/host.js';
@@ -173,7 +178,11 @@ function memberFrameOf(envelope: unknown): Record<string, unknown> | undefined {
     type?: string;
     frame?: { kind?: string; event?: Record<string, unknown> };
   };
-  return one.type === 'frame' && one.frame?.kind === 'event' ? one.frame.event : undefined;
+  const event = one.type === 'frame' && one.frame?.kind === 'event' ? one.frame.event : undefined;
+  // 宿主信封里是线上原形（`{ type: <命名空间类型>, ...载荷 }`），解码器还没收进逃生舱。
+  return typeof event?.type === 'string' && MEMBER_FRAME_TYPES.includes(event.type)
+    ? event
+    : undefined;
 }
 
 /** 轮询到条件成立。**不睡固定时长**：那在慢机器上是 flaky、在快机器上是白等。 */
@@ -297,9 +306,9 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
          * 那次运行**的 runId 迟到，而团长早就不在了、没人去黑板取结论。
          * 收场条件改成「模型说完了**且**派出去的人都回来了」之后，这个顺序必须反过来。
          */
-        expect(marks.indexOf('frame:member.report')).toBeGreaterThan(-1);
+        expect(marks.indexOf(`frame:${MEMBER_REPORT_FRAME}`)).toBeGreaterThan(-1);
         expect(marks.lastIndexOf('status:idle')).toBeGreaterThan(
-          marks.indexOf('frame:member.report'),
+          marks.indexOf(`frame:${MEMBER_REPORT_FRAME}`),
         );
 
         const board = openBlackboard({
@@ -407,7 +416,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
         await waitIdle(host);
 
         const failure = await until(async () =>
-          frames.find((frame) => frame.type === 'member.status' && frame.status === 'failed'),
+          frames.find((frame) => frame.type === MEMBER_STATUS_FRAME && frame.status === 'failed'),
         );
 
         expect(failure).toMatchObject({ member: '撰稿', workItemId: 'w1' });

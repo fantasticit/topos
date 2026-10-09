@@ -8,6 +8,7 @@
  *
  * 判据是行的结构（kind / 成员名 / 专家 / 状态），不是文案。
  */
+import { memberWire } from '../../../../fixtures/member-wire.js';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -21,7 +22,7 @@ import { pluginEventType } from '@topos/plugin-contract';
 import { FIXTURE_OWNER, pluginFrameOf } from '../../../../fixtures/plugin-activity.js';
 
 function event(seq: number, body: Record<string, unknown>): ServerFrame {
-  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: memberWire(body) } as never;
 }
 
 /** 一张还在跑的中性插件卡。 */

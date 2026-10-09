@@ -215,6 +215,11 @@ describe('依赖与层边界', () => {
        * 断掉正是因为它没有唯一归属：造在运行时、解在界面自己拼的字符串里。
        */
       '@topos/plugin-team/member-ref',
+      /*
+       * 成员帧的线上契约（硬切 C6-1 迁出 core 后的读端）。**过渡**：C6-6 改为 owner 键控描述符后删除。
+       * 入口只依赖 `@topos/core/protocol` 与 `@topos/plugin-contract`（浏览器安全）。
+       */
+      '@topos/plugin-team/browser',
       /* 过渡窄入口，C6 删除（见上方运行时依赖白名单里工作项插件那一条）。 */
       '@topos/plugin-work/wire',
     ]);

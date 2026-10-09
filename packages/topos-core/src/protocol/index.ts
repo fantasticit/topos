@@ -19,7 +19,6 @@ export * from './frames.js';
 export * from './version.js';
 export * from './codec.js';
 export * from './seq.js';
-export * from './member.js';
 export * from './summon.js';
 export * from './security.js';
 export * from './local-page.js';

@@ -10,7 +10,7 @@
  * （`MemberExecutionRuntime` 的 `provider: string`），一个比界面新的宿主可以派出这里
  * 还不认识的一家。报它自己的名字比报「未知」有用——用户至少认得出那是什么。
  */
-import type { MemberExecutionRuntime } from '@topos/core/protocol';
+import type { MemberExecutionRuntime } from '@topos/plugin-team/browser';
 import {
   agentProductProviderOf,
   type AgentProductProvider,

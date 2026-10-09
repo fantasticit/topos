@@ -18,6 +18,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { openSessionLog } from '@topos/core';
+import { teamsDirOf } from '@topos/plugin-team/node';
 import { WORKFLOW_FILE_NAME, workflowRootOf } from '@topos/plugin-workflow/node';
 
 import { runCli } from '@cli/cli.js';
@@ -364,6 +365,22 @@ describe('团队要一个真的定义，不凭空造身份', () => {
   });
 });
 
+const DEMO_TEAM = `---
+name: demo
+description: 一个用来试手的两人团队
+leader: reviewer
+---
+
+## 团章
+
+目标：把交给这个团队的事做完，并说清楚做到了什么程度。
+
+## 成员
+
+- 审查: reviewer
+- 执行: builder [可写]
+`;
+
 describe('样例铺好之后，团队与专家真的用得上', () => {
   it('点名铺好的那个团队：黑板与团队那一节都在', async () => {
     const temp = home();
@@ -378,6 +395,10 @@ describe('样例铺好之后，团队与专家真的用得上', () => {
       });
       try {
         await scaffoldWorkspace(workspace);
+        // 团队配置由团队插件自己的目录承载，平台脚手架不再替它铺（硬切 C6-2），用例自带一份。
+        const team = path.join(teamsDirOf(workspace.scope.paths), 'demo');
+        await mkdir(team, { recursive: true });
+        await writeFile(path.join(team, 'TEAM.md'), DEMO_TEAM, 'utf8');
       } finally {
         workspace.dispose();
       }

@@ -1,7 +1,7 @@
 import { workItemIdOfRow } from '@/features/conversation/model/transcript/transcript-member.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { memberIdentityOf, type AgentIdentity } from '@/shared/lib/agent-identity.js';
-import type { MemberExecutionRuntime } from '@topos/core/protocol';
+import type { MemberExecutionRuntime } from '@topos/plugin-team/browser';
 
 /**
  * 黑板卡上的一位**团队成员**。

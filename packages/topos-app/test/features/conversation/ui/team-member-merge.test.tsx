@@ -16,6 +16,7 @@
  * **一个文案断言都没有**（`topos/no-presentation-assertion` 机检拦着）：读的全是
  * 结构与闭集属性。
  */
+import { memberWire } from '../../../fixtures/member-wire.js';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -44,7 +45,7 @@ const RUNNING = {
 
 /** 团长那一轮里派活留下的三帧之一。 */
 function frame(runId: string, seq: number, event: Record<string, unknown>): ServerFrame {
-  return { v: 2, runId, seq, ts: seq, kind: 'event', event } as never;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event: memberWire(event) } as never;
 }
 
 /** 成员执行那一侧发的一条具名消息（成员与 `@` 走的是同一种帧）。 */

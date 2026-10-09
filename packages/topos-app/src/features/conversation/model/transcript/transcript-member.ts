@@ -20,7 +20,12 @@
  */
 import { upsertNamed } from './transcript-rows.js';
 import { type GuiRow, type TranscriptState } from './transcript-types.js';
-import type { MemberExecutionRuntime } from '@topos/core/protocol';
+import {
+  MEMBER_PROGRESS_FRAME,
+  MEMBER_STARTED_FRAME,
+  MEMBER_STATUS_FRAME,
+  type MemberExecutionRuntime,
+} from '@topos/plugin-team/browser';
 
 const ROW_PREFIX = 'member::';
 
@@ -116,7 +121,7 @@ function mergedFields(existing: GuiRow | undefined, event: Record<string, unknow
     locator: existing?.locator,
     reason: existing?.reason,
   };
-  if (event.type === 'member.started') {
+  if (event.type === MEMBER_STARTED_FRAME) {
     /*
      * **开始帧描述的是更早的那一刻，不许把已经收场的那位打回运行中。**
      *
@@ -146,10 +151,10 @@ function mergedFields(existing: GuiRow | undefined, event: Record<string, unknow
       status: base.status ?? 'running',
     };
   }
-  if (event.type === 'member.progress') {
+  if (event.type === MEMBER_PROGRESS_FRAME) {
     return withProgress(base, stringOf(event.note));
   }
-  if (event.type === 'member.status') {
+  if (event.type === MEMBER_STATUS_FRAME) {
     /*
      * **收场原因只在这一帧上**（报告帧按协议根本没有这个字段），而它是一张写着「失败」
      * 的名册卡上唯一说得出"为什么"的东西。此前这里一个字都没读——原因就在事件里躺着，

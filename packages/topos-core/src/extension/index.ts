@@ -45,12 +45,6 @@
  */
 export type { ExtensionEvent, ExtensionMetric } from '../session/types.js';
 export { EXTENSION_METRIC_KEY_PATTERN } from '../session/sealed-facts.js';
-/**
- * **仍有当前写入方的那条会话事件的类型**（团队成员唤醒），给搬走了实现的那个包用。工作项注入与
- * 子代理报告已在 C4 / C5 迁成插件命名空间下的扩展事件。它暂留在 core 的理由：v2 的当前事件仍由
- * core 承载，待 C6 迁成 `plugin.<pluginKey>.*` 扩展事件后再删（design §23.3）。
- */
-export type { MemberWakeupEvent } from '../session/types.js';
 
 /**
  * 从一次派生运行自己的日志里取**最后一段助手文本**当作它的结论。

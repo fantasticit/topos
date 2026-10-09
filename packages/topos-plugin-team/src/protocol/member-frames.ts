@@ -1,5 +1,9 @@
 /**
- * 团队成员在**线上**的三类事件（协议次版本 12）：开始、状态变更、报告。
+ * 团队成员在**线上**的帧：开始、状态变更、报告、进度（硬切 C6-1 起由本插件拥有）。
+ *
+ * 线上类型一律走插件命名空间 `plugin.<pluginKey>.<local>`（contract `pluginEventType`，design §23.3）：
+ * core 不认识它们，解码器按 `$unknown` 逃生舱原样转发，owner 由平台从类型里解析。本文件只依赖
+ * `@topos/plugin-contract` 的纯函数，浏览器侧（`@topos/plugin-team/browser`）可直接引用。
  *
  * 成员是一个以 `role: 'member'` 身份跑起来的 agent——自己的会话日志、按它的专家
  * 白名单裁出来的工具面。它跑起来之后界面上必须看得见，否则它就是个黑盒：用户只看到
@@ -50,6 +54,32 @@
  * `topic` 是工作项标识）恰好就是本事件每一帧都带着的那两个字段，界面拿一帧报告
  * 就取得到它，因此这里**不需要**再加一个"黑板记录标识"。
  */
+
+import {
+  UNKNOWN_EVENT_TYPE,
+  unknownAgentEvent,
+  type UnknownAgentEvent,
+} from '@topos/core/protocol';
+import { pluginEventType } from '@topos/plugin-contract';
+
+/** 本插件的包名（与 `runtime.ts` 的 `TEAM_PLUGIN_ID` 同值；此处单列是为了不把运行时拖进浏览器侧）。 */
+const OWNER = '@topos/plugin-team';
+
+export const MEMBER_STARTED_FRAME = pluginEventType(OWNER, 'member-started');
+export const MEMBER_STATUS_FRAME = pluginEventType(OWNER, 'member-status');
+export const MEMBER_REPORT_FRAME = pluginEventType(OWNER, 'member-report');
+export const MEMBER_PROGRESS_FRAME = pluginEventType(OWNER, 'member-progress');
+
+/** 成员收场后把团长叫醒的那条会话事件（`events.ts`）。 */
+export const MEMBER_WAKEUP_EVENT = pluginEventType(OWNER, 'member-wakeup');
+
+/** 本插件写出的全部成员帧类型（父运行帧流，不落父日志）。 */
+export const MEMBER_FRAME_TYPES: readonly string[] = Object.freeze([
+  MEMBER_STARTED_FRAME,
+  MEMBER_STATUS_FRAME,
+  MEMBER_REPORT_FRAME,
+  MEMBER_PROGRESS_FRAME,
+]);
 
 /** 成员名。团内唯一，界面上的"谁在干"就是它。协议层不解释其结构。 */
 export type MemberViewName = string;
@@ -133,7 +163,7 @@ interface MemberRef {
  * 的状态，不改变任何既有判定。
  */
 export interface MemberStartedEvent extends MemberRef {
-  readonly type: 'member.started';
+  readonly type: typeof MEMBER_STARTED_FRAME;
   /**
    * 它的专家。**不透明字符串**：
    * 取值集合归专家模块所有，协议照抄一份两边迟早漂移；而部署方多配一个专家时，
@@ -163,7 +193,7 @@ export interface MemberStartedEvent extends MemberRef {
  * 就读 `status`；要结构化错误码，那是一条 `error` 事件的事。
  */
 export interface MemberStatusEvent extends MemberRef {
-  readonly type: 'member.status';
+  readonly type: typeof MEMBER_STATUS_FRAME;
   readonly status: MemberViewStatus;
   /** 非正常收尾的原因。正常收尾时没有可说的，就不写。 */
   readonly reason?: string;
@@ -185,7 +215,7 @@ export interface MemberStatusEvent extends MemberRef {
  * "它怎么收的尾"，这一帧回答"它得出了什么"，而中途接入的消费者可能只拿到后者。
  */
 export interface MemberReportEvent extends MemberRef {
-  readonly type: 'member.report';
+  readonly type: typeof MEMBER_REPORT_FRAME;
   readonly status: MemberTerminalStatus;
   /** 结论正文。 */
   readonly summary: string;
@@ -221,7 +251,7 @@ export interface MemberReportEvent extends MemberRef {
  * 的旧形态，不改变任何既有判定。
  */
 export interface MemberProgressEvent extends MemberRef {
-  readonly type: 'member.progress';
+  readonly type: typeof MEMBER_PROGRESS_FRAME;
   /**
    * 此刻在做什么，**一句给人读的话**。
    *
@@ -255,7 +285,7 @@ export interface MemberStartedInput {
 
 export function memberStartedEvent(input: MemberStartedInput): MemberStartedEvent {
   return {
-    type: 'member.started',
+    type: MEMBER_STARTED_FRAME,
     member: input.member,
     workItemId: input.workItemId,
     expert: input.expert,
@@ -273,7 +303,7 @@ export interface MemberStatusInput {
 
 export function memberStatusEvent(input: MemberStatusInput): MemberStatusEvent {
   return {
-    type: 'member.status',
+    type: MEMBER_STATUS_FRAME,
     member: input.member,
     workItemId: input.workItemId,
     status: input.status,
@@ -289,7 +319,7 @@ export interface MemberProgressInput {
 
 export function memberProgressEvent(input: MemberProgressInput): MemberProgressEvent {
   return {
-    type: 'member.progress',
+    type: MEMBER_PROGRESS_FRAME,
     member: input.member,
     workItemId: input.workItemId,
     note: input.note,
@@ -306,11 +336,35 @@ export interface MemberReportInput {
 
 export function memberReportEvent(input: MemberReportInput): MemberReportEvent {
   return {
-    type: 'member.report',
+    type: MEMBER_REPORT_FRAME,
     member: input.member,
     workItemId: input.workItemId,
     status: input.status,
     summary: input.summary,
     ...optional('locator', input.locator),
   };
+}
+
+/** 帧出口：成员帧按逃生舱形状交给父运行的事件出口（core 不认识它们，原样转发）。 */
+export function memberFrameOf(event: MemberEvent): UnknownAgentEvent {
+  return unknownAgentEvent(event.type, event);
+}
+
+/**
+ * 读端：一条 `$unknown` 帧若是本插件的成员帧，交出它的载荷（带 `type`）；否则 `undefined`。
+ * 只认类型，载荷字段由调用方按自己的需要防御性读取。
+ */
+export function memberFramePayloadOf(
+  event: { readonly type: string } & Readonly<Record<string, unknown>>,
+): ({ readonly type: string } & Readonly<Record<string, unknown>>) | undefined {
+  if (event.type !== UNKNOWN_EVENT_TYPE || typeof event.unknownType !== 'string') {
+    return undefined;
+  }
+  if (!MEMBER_FRAME_TYPES.includes(event.unknownType)) {
+    return undefined;
+  }
+  const payload = event.payload;
+  return typeof payload === 'object' && payload !== null && !Array.isArray(payload)
+    ? { ...(payload as Record<string, unknown>), type: event.unknownType }
+    : undefined;
 }

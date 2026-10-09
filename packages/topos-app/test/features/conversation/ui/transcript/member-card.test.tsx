@@ -13,6 +13,7 @@
  * 帧流里**两种都有**：只有成员时，"成员那张卡不是插件卡"在"压根没有插件卡"的情况下
  * 也成立，是一条假绿。插件卡用中性合成 owner。
  */
+import { memberWire } from '../../../../fixtures/member-wire.js';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -37,7 +38,7 @@ const WORK_ITEM_ID = 'wi-1391874d-6d2c';
 const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests: [] } as never;
 
 function event(seq: number, body: Record<string, unknown>): ServerFrame {
-  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: memberWire(body) } as never;
 }
 
 function transcript(): TranscriptState {

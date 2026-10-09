@@ -329,23 +329,6 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
     interruptedBy: 'scalar',
   }),
   /**
-   * 团队成员落终态之后把团长叫醒的那条通知（协议次版本 15）。
-   *
-   * `text` 是**进模型上下文的全文**（含"去黑板按 topic=… 取"那句包裹说明），与
-   * `tool.result.output` 同一档，走 `text`。它里面**没有成员的结论**——结论只在
-   * 黑板上（D5），这条只说"去哪儿取"。
-   *
-   * 另外三个都是标识：成员名与工作项标识是团队配置 / 模型给的名字，终态是闭集里的
-   * 一个枚举值。它们必须出现在现场里——少了它们，一条"某某回来了"就再也对不上是
-   * 哪条工作项，而那正是排查"团长为什么没去取结论"时第一个要看的东西。
-   */
-  'member.wakeup': eventMap({
-    text: 'text',
-    member: 'scalar',
-    workItemId: 'scalar',
-    status: 'scalar',
-  }),
-  /**
    * 能力块自带的会话事件（`topos-pluggable-core` D1/D4）。
    *
    * **一个键管全部扩展事件**，因为线上它们共用一个信封：`{ type: 'extension',

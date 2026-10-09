@@ -20,6 +20,13 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import {
+  MEMBER_REPORT_FRAME,
+  MEMBER_STARTED_FRAME,
+  MEMBER_STATUS_FRAME,
+} from '@/protocol/member-frames';
+import { memberFramesOf } from './support/member-frames';
+
 import { TEAM_ADMIN_TOOL_NAMES } from '@/admin-tools';
 import {
   EXTERNAL_HANDBACK_NOTE,
@@ -687,10 +694,10 @@ describe('成员执行体', () => {
     const { started, emitted } = await runMember('撰稿');
     await started.done;
 
-    const types = emitted.map((event) => event.type);
-    expect(types).toContain('member.started');
-    expect(types).toContain('member.status');
-    expect(types).toContain('member.report');
+    const types = memberFramesOf(emitted).map((event) => event.type);
+    expect(types).toContain(MEMBER_STARTED_FRAME);
+    expect(types).toContain(MEMBER_STATUS_FRAME);
+    expect(types).toContain(MEMBER_REPORT_FRAME);
   });
 
   it('开始帧记录宿主实际装配的运行环境', async () => {
@@ -701,7 +708,9 @@ describe('成员执行体', () => {
     });
     await started.done;
 
-    expect(emitted.find((event) => event.type === 'member.started')).toMatchObject({
+    expect(
+      memberFramesOf(emitted).find((event) => event.type === MEMBER_STARTED_FRAME),
+    ).toMatchObject({
       execution: { kind: 'local-cli', provider: 'claude' },
     });
   });
@@ -934,7 +943,7 @@ describe('前置结论去哪儿取：只进模型请求，不进看板', () => {
    * 要守的东西吞掉了。抛出去才能让这一组在事件缺席时如实红。
    */
   function startedTaskOf(emitted: readonly AgentEvent[]): string {
-    const started = emitted.find((event) => event.type === 'member.started');
+    const started = memberFramesOf(emitted).find((event) => event.type === MEMBER_STARTED_FRAME);
     const task = (started as { task?: string } | undefined)?.task;
     if (task === undefined || task === '') {
       throw new Error('这一次运行没有发出 member.started，或者它带的 task 是空的');

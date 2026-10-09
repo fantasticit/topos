@@ -25,6 +25,7 @@
  * **一个文案断言都没有**：`topos/no-presentation-assertion` 机检拦着，而且措辞会变、
  * 结构不会——读的全是段根上那几个闭集值。
  */
+import { memberWire } from '../../../fixtures/member-wire.js';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -50,7 +51,7 @@ const RUNNING = {
 } as never;
 
 function frame(runId: string, seq: number, body: Record<string, unknown>): ServerFrame {
-  return { v: 2, runId, seq, ts: seq, kind: 'event', event: body } as never;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event: memberWire(body) } as never;
 }
 
 /** 外部 Agent 那一侧发的一条具名消息（成员与 `@` 走的是同一种帧）。 */

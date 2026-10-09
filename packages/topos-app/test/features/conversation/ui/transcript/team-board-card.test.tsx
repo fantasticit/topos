@@ -15,6 +15,7 @@
  * 判据落在结构与状态属性上（`data-team-board` / `data-member-status` /
  * `data-board-topic`），不断言文案、不断言颜色。
  */
+import { memberWire } from '../../../../fixtures/member-wire.js';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -39,7 +40,7 @@ const MAN_WORK = 'wi-77ab04';
 const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests: [] } as never;
 
 function frame(seq: number, event: Record<string, unknown>): never {
-  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: memberWire(event) } as never;
 }
 
 function feed(...events: readonly Record<string, unknown>[]): TranscriptState {

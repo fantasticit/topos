@@ -33,7 +33,7 @@
  * **兜底没有消失，是换了主人**：用户按停（`cancelAll`）、成员自己的轮数预算、以及外部
  * 命令行那条路上任务自己的收场。上限这一格仍然接受显式赋值——谁需要谁给。
  */
-import type { MemberTerminalStatus } from '@topos/core/protocol';
+import type { MemberTerminalStatus } from './protocol/member-frames.js';
 import type { WorkId, WorkItem } from '@topos/plugin-work';
 
 import { sameTeamWorkAttempt } from './work-attempt.js';

@@ -5,3 +5,9 @@ export const AGENT_COLLABORATION_SURFACE = {
   icon: 'users-round',
   layout: 'page',
 } as const;
+
+/*
+ * 成员帧的线上契约（浏览器安全：只依赖 `@topos/core/protocol` 与 `@topos/plugin-contract`）。
+ * 过渡期给 App 的成员卡读帧用；C6-6 改为 owner 键控描述符后随之收窄。
+ */
+export * from './protocol/member-frames.js';

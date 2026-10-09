@@ -36,6 +36,7 @@ import artifactPlugin from '@test-plugin/artifact';
 import { applyWorkOperation, createWorkStore, workRootOf } from '@topos/plugin-work';
 import workPlugin from '@test-plugin/work';
 import teamPlugin from '@test-plugin/team';
+import { MEMBER_STARTED_FRAME } from '@topos/plugin-team';
 
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
@@ -215,7 +216,8 @@ async function runWithTeam(): Promise<Outcome> {
           type?: string;
           frame?: { event?: { type?: string; member?: string } };
         };
-        if (one.type === 'frame' && one.frame?.event?.type === 'member.started') {
+        // 宿主信封里是线上原形（`{ type: <命名空间类型>, ...载荷 }`）。
+        if (one.type === 'frame' && one.frame?.event?.type === MEMBER_STARTED_FRAME) {
           started.push(one.frame.event.member ?? '');
         }
       };

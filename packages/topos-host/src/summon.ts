@@ -51,12 +51,12 @@ import {
   type WorkspaceContext,
 } from '@topos/core';
 import type { SummonKind, SummonRef } from '@topos/core/protocol';
-import type { MemberExecutionRuntime } from '@topos/core/protocol';
 import { materializeExpertPackageProjection } from '@topos/plugin-runtime';
 import {
   teamDisplayOf,
   teamFromExpertPackage,
   type AgentProfile,
+  type MemberExecutionRuntime,
   type TeamConfig,
 } from '@topos/plugin-team';
 import {

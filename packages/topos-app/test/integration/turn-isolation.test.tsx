@@ -19,6 +19,7 @@
  *
  * 判据落在用户看得到的那一层：**哪一块里有什么**。不测标志位。
  */
+import { memberOnWire } from '../fixtures/member-wire.js';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -36,7 +37,7 @@ const SESSION = 's1';
 const CARD_EVENT = pluginEventType(FIXTURE_OWNER, 'card');
 
 function frame(runId: string, seq: number, event: object): ServerFrame {
-  return { v: 2, runId, seq, ts: seq, kind: 'event', event } as never;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event: memberOnWire(event) } as never;
 }
 
 /** 走真实那条路：帧进 reducer——用户那一句也是一帧（见下面的 `saidBy`）。 */

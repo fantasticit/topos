@@ -162,33 +162,8 @@ export interface ToolResultEvent extends SessionEventBase {
   readonly approvalId?: string;
 }
 
-/**
- * 团队成员落终态之后，把团长**叫醒**的那一条。
- *
- * **是通知，不是结论**：正文说的是"哪条工作项进了什么终态、去黑板按什么主题取"，
- * 结论本身仍然只在黑板上。把结论塞进这条路等于把 D5 禁掉的父子直连收件箱换个名字
- * 重开一遍（`topos-team-runtime` D5：成员的结论不走父子直连通道）。
- *
- * **专用事件而不是骑在 `user.message` 上**：那会让一条运行时通知在转录里长得像
- * 用户说的话，而按 `role === 'user'` 分块的界面会据此另起一块。也不骑在别的能力块的
- * 注入事件上——注入的幂等指纹取自"最近一条仍然可见的那类注入正文"，混进去会顶替它。
- *
- * `text` 是进模型上下文的**全文**：投影只做搬运，不拼任何东西（design §7）。
- */
-export interface MemberWakeupEvent extends SessionEventBase {
-  readonly type: 'member.wakeup';
-  readonly text: string;
-  readonly member: string;
-  readonly workItemId: string;
-  readonly status: 'completed' | 'failed' | 'interrupted';
-}
-
 export type ModelVisibleEvent =
-  | SystemPromptEvent
-  | UserMessageEvent
-  | AssistantMessageEvent
-  | ToolResultEvent
-  | MemberWakeupEvent;
+  SystemPromptEvent | UserMessageEvent | AssistantMessageEvent | ToolResultEvent;
 
 // ── 记账事件 ──────────────────────────────────────────────────────────────
 
