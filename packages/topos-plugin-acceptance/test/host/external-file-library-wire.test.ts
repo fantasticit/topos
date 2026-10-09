@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
 import type { ServerFrame } from '@topos/core/protocol';
+import { applyFrame, emptyTranscript, surfaceRows } from '@topos/app/transcript';
 import {
   createNodeProcessSupervisor,
   EXTERNAL_FILE_NOTICE_CODE,
@@ -100,6 +101,24 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
     });
     expect(JSON.stringify(replay)).toContain('tool.finished');
     expect(JSON.stringify(replay)).toContain(ARTIFACT_PUBLISHED_EVENT);
+
+    // 外部 Agent 的帧随会话日志封存（agent-events）：回放出来的文件块照样进 App 转录的
+    // 文件区，不查询资料库（硬切 C3b）。
+    // 这里收到的是宿主内部的帧（未经线上编码），直接折进转录。
+    const history = replay
+      .flatMap((envelope) => {
+        const value = envelope as { type?: string; frame?: ServerFrame; frames?: ServerFrame[] };
+        if (value.type === 'frames') {
+          return value.frames ?? [];
+        }
+        return value.frame === undefined ? [] : [value.frame];
+      })
+      .reduce(applyFrame, emptyTranscript());
+    expect(
+      surfaceRows(history.rows)
+        .filter((row) => row.kind === 'file')
+        .map((row) => [row.pluginOwner, row.fileId]),
+    ).toEqual([['@topos/plugin-artifact', entry.id]]);
     const result = (
       await (await externalRuntimeFor(host).openSession('workspace', 'parent')).log.records()
     ).find(({ value }) => value.type === 'extension' && value.extType === EXTERNAL_RESULT_EVENT)!;
