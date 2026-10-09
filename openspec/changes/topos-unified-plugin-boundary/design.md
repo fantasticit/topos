@@ -3253,3 +3253,56 @@ workspaceId?, updatedAt, removed? }`——`id` 不透明、`removed` 表示内�
 未落地（等待上面三项裁决）：「我的文件」页仍是 App 路由（`features/library/**` 与其外壳接线、验收台共 27 份留在
 门禁清单 `APP_RESIDUAL_C3C`）；`onOpenLibrary` / 折叠行「在我的文件中查看」仍指 App 路由；「添加到任务」仍走 App。
 台账 Artifact 行因此保持「待迁出」。
+
+#### 23.19 实现记录（第二段：「我的文件」迁入 owner 隔离界面，2026-10-09）
+
+按三项裁决（均选 A）落地：
+
+- **共享界面原语**：通用文件预览（`features/file-preview`）、`MarkdownBody` 一族、antd 主题 / 配色 / `use-scheme`、截断提示、分栏拖拽与几个
+  小工具迁到 `@topos/ui`，App 原路径留 `export *` 转接；`tokens.css` / `markdown.css` 真身仍在 App（数十条样式审计用例按那份读），
+  `@topos/ui` 以同深度相对路径 `@import` 转接，插件界面因此引到同一份 token。
+- **契约**：route 槽 `navPlacement`（闭集只 `primary`，须带 `order`；其它槽或闭集外的值整份拒收）；`fileSources[].surface`（必须是本插件
+  声明的 route 槽）；界面桥 `conversation.list`（只读 `{workspaceId, sessionId, title?}`）。侧栏一级插件入口排在「新建任务」之后、「插件」
+  之前，按 `order` → 插件 id → surface id；命令面板「前往」组同序。首帧提示一并记下放置，下次开机首帧即在原位。
+- **owner**：`plugin-artifact/src/surface` 承载页面，主体组件逐字迁入；数据全经本插件 control（`library.search-all` / `retrieve` /
+  `explain` / `reveal` / `delete` / `attach`），外观经 `appearance.tokens` 落到根上（配色、字号、字体平滑）。浮层（说明、删除确认）在 iframe
+  内渲染（裁决 2）；「添加到任务」存进当前工作区后经 `composer.insertText` 插入提及（裁决 3）。manifest 登记 `navPlacement: primary`、
+  `order: 100`、图标 `books`（App 图标闭集补这一名）。
+- **App**：删资料库路由 / 懒加载 / 空闲预取 / 宿主动作 / 实时补行 / DTO / 组合任务；`onOpenLibrary` 改为打开来源 `surface` 指向、且是该插件
+  此刻在运行的 route 槽界面（目录解码与路由判定两道闸）；插件停用时原位显示 S-APP-26c 说明与「前往「插件」页」。
+- **用例迁移**：页面、数据层、截断、壁纸样式与预览版面用例随页面迁入 owner（jsdom 27 份 + 真浏览器 6 条：预览居中、HTML 隔离、宿主短期
+  地址、固定宽适应、图片入场、PPTX 占满）；App 侧只留平台接线（一级入口排序、路由判定、文件来源）。
+
+**截图对照**（`assets/render-library-surface-impl.mjs`：本机服务按宿主同一份 CSP 供出界面产物，模拟承载方按 App 握手协议递端口、按方法名
+应答与整壳预览同一份数据，iframe 摆在 App 路由容器同一位置；`render-library-surface.mjs` 的 `IMPL=1` 截整壳三态）：页面主体与基线裁同一块
+逐像素比（每通道和差 > 6 计一像素）：亮 12、暗 32 像素（搜索框光标位与一枚图标的抗锯齿），390px 为 0；侧栏与基线比只差运行中图标的动画帧。
+
+![S-APP-25 实现：页面主体（亮）](assets/ux-library-surface-v1-impl-page-light.png)
+![S-APP-25 实现：页面主体（暗）](assets/ux-library-surface-v1-impl-page-dark.png)
+![S-APP-25 实现：页面主体 390px](assets/ux-library-surface-v1-impl-page-narrow-light.png)
+![S-APP-26a 实现：载入中（亮）](assets/ux-library-surface-v1-impl-loading-light.png)
+![S-APP-26a 实现：载入中（暗）](assets/ux-library-surface-v1-impl-loading-dark.png)
+![S-APP-26b 实现：打开失败（亮）](assets/ux-library-surface-v1-impl-failed-light.png)
+![S-APP-26b 实现：打开失败（暗）](assets/ux-library-surface-v1-impl-failed-dark.png)
+![S-APP-26c 实现：所属插件停用（亮）](assets/ux-library-surface-v1-impl-disabled-light.png)
+![S-APP-26c 实现：所属插件停用（暗）](assets/ux-library-surface-v1-impl-disabled-dark.png)
+![S-APP-26c 实现：所属插件停用 390px](assets/ux-library-surface-v1-impl-disabled-narrow-light.png)
+![平台缺陷：照搬宿主 CSP 时 antd 样式被拦下](assets/ux-library-surface-v1-impl-page-host-csp-light.png)
+
+**实测到的平台缺陷（不属本切片，另立任务）**：宿主 `/plugin-surface/` 响应的 CSP 是 `style-src 'self'`，antd 的运行时样式注入被逐条拦下
+（同一脚本 `HOST_CSP=1` 实测 55 条违规、整页无样式，见上最后一张）；且响应不带 `Access-Control-Allow-Origin`，而 iframe 是
+`sandbox="allow-scripts"` 的不透明源，vite 产出的 `crossorigin` 模块脚本与样式表按 CORS 取，缺这一格整页加载不出来（`NO_CORS=1` 实测）。
+这两条对**所有** vite 打包、用 antd 的隔离界面（记忆设置、知识库等）同样成立。上面的实现截图放开了这两格，模拟修好之后的样子；放开方式
+（每会话 nonce 交给界面配置 antd `csp`，或 `'unsafe-inline'`）是安全取舍，需裁决。
+
+**差异与偏差（如实记录）**：
+
+1. 页面内实时补行删除：页面开着时后台任务新产出的文件不再即时出现，进页或切类型时重拉才见（此前靠 App 收 owner 发布帧追加）。
+2. 首次安装后的第一次开机：入口在目录首轮拉取到达前不出现（此前是内置一格）；之后由首帧提示在原位预涂。
+3. 自定义主题包 / 壁纸档的配色与 `data-bg-image` 不进隔离界面（平台对所有插件界面都还没有这条通道）；缺省主题逐像素等价。
+4. 页内浮层的遮罩只盖页面区（裁决 2）；「添加到任务」落到「新建任务」页的输入框（裁决 3）。
+5. 页面的浏览器用例「勾选不做形变动画」改为守样式声明本身（owner 包不跑 App 的浏览器夹具）。
+
+**变异**（均逐字节还原）：manifest 不校验 `navPlacement` 闭集 contract 红 1；`navPlacement` 不限 route 槽 contract 红 1；`fileSources[].surface`
+不校验本插件 route 槽 contract 红 2；App 目录解码放过闭集外 `navPlacement` 红 1；「在……中查看」不核对界面属于来源插件（surface 导航打开未声明的
+路由）App 红 1；目录解码放过非本插件 route 的来源界面 App 红 1。

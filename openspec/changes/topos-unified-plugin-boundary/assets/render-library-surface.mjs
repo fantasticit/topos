@@ -87,10 +87,36 @@ async function baseline(browser) {
   await narrow.close();
 }
 
+/**
+ * 实现后的整壳：一级入口仍在原位（S-APP-25a），route 槽三态（S-APP-26a–c）。整壳预览没有宿主
+ * 替插件开界面会话，`?surface=pending` 演载入中、缺省演打开失败、`?filesPlugin=disabled` 演停用。
+ */
+async function implementation(browser) {
+  const states = [
+    ['loading', '&surface=pending'],
+    ['failed', ''],
+    ['disabled', '&filesPlugin=disabled'],
+  ];
+  for (const scheme of ['light', 'dark']) {
+    const suffix = scheme === 'dark' ? '&scheme=dark' : '';
+    for (const [name, query] of states) {
+      const page = await open(browser, `?route=library${query}${suffix}`, WIDE);
+      await page.waitForSelector('[data-surface-state]', { timeout: 15000 });
+      await page.screenshot({ path: out(`ux-library-surface-v1-impl-${name}-${scheme}.png`) });
+      await page.close();
+    }
+  }
+  const narrow = await open(browser, '?route=library&filesPlugin=disabled', NARROW);
+  await narrow.screenshot({ path: out('ux-library-surface-v1-impl-disabled-narrow-light.png') });
+  await narrow.close();
+}
+
 const browser = await chromium.launch({ headless: true });
 try {
   if (process.env.BASELINE === '1') {
     await baseline(browser);
+  } else if (process.env.IMPL === '1') {
+    await implementation(browser);
   } else {
     await design(browser);
   }
