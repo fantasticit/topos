@@ -2406,3 +2406,34 @@ interface ExtensionActivity {
 无状态无徽章、非法进度不出、「· 12/40」逐项进度、有依赖的同键只留依赖方、互不依赖同键两行都在、单插件超 12 行报数、
 停用插件行移除并出脚注与「管理插件」；单插件超 12 行的超出说明在面板内滚动区下方，截图未露出，由 App 用例
 （`active-dock.test.ts` 的上限与位置断言）守住。运动三帧与减少动态效果为 CSS 实现，未截图。
+
+#### 工具卡吸收（S-APP-09，UX 初稿，2026-10-08，状态：初稿）
+
+用户裁决（2026-10-08）：`work_update` / `work_waive` / `work_query` 的「标题 + 中文状态」摘要**用 G2 已有的吸收原语恢复**，
+不新增原语。owner 在这三件工具成功完成时发一张同键展示卡（`key: 'tool:<callId>'` + `absorbsToolCallId`，只吸收回执 owner
+同为工作项插件的那张工具卡），替换原工具卡；卡的外观尽量贴近现状工具卡。设计源 `packages/topos-app/gallery/tool-absorb-draft.html`
+（真实组件、不连宿主），PNG 由 `assets/render-tool-absorb.mjs` 渲染；内容为示例数据。
+
+![S-APP-09 现状：工作项工具卡（亮）](assets/ux-tool-absorb-draft-before-light.png)
+![S-APP-09 吸收后：同键展示卡（亮）](assets/ux-tool-absorb-draft-after-light.png)
+![S-APP-09 现状（暗）](assets/ux-tool-absorb-draft-before-dark.png)
+![S-APP-09 吸收后（暗）](assets/ux-tool-absorb-draft-after-dark.png)
+![S-APP-09 现状 390px（亮）](assets/ux-tool-absorb-draft-before-narrow-light.png)
+![S-APP-09 吸收后 390px（亮）](assets/ux-tool-absorb-draft-after-narrow-light.png)
+![S-APP-09 现状 390px（暗）](assets/ux-tool-absorb-draft-before-narrow-dark.png)
+![S-APP-09 吸收后 390px（暗）](assets/ux-tool-absorb-draft-after-narrow-dark.png)
+
+约定：
+
+- **卡的构成**：标题「任务列表」、图标与色调取工具 manifest 声明的同一份（`list-checks` / green）；摘要逐字沿用现状：
+  `work_update` 为「标题 → 中文状态词」（只改标题时只有标题、只改状态而查不到标题时不吸收），`work_waive` 为被豁免那一项的
+  标题，`work_query` 为所查状态的中文词，按 `id` 查询时为那一项的标题；中文状态词与清单卡条目同一张表。正文是一段纯文本块
+  ——工具交给模型的那段结果，缺省收起（与现状完成后的工具卡一致：收起时只有一行，可展开看结果）。
+- **何时不吸收**：工具失败、被拒、被取消；或回查不到标题（工作项已删除、不在本会话可见范围）而摘要又需要标题。此时不发卡，
+  原工具卡照常显示（只有标题「任务列表」，没有摘要）。
+- **吸收的安全闸**：只吸收同一轮里、回执 owner 与卡片 owner 相同的那张工具卡（G2 / U6 规则 1），跨 owner 一律不生效。
+- **回放**：这张卡写成会话扩展事件、**封存描述符**（`uiPresentation: descriptor`，`modelProjection: none`，不进模型），回放由封存
+  描述符还原，不查询在线插件；插件停用后回放仍显示吸收后的卡。
+- **终端**：CLI 只追加，按 G2 规则对带描述的帧打一行「任务列表 · 摘要」，工具行照常打印（吸收在终端不适用）。
+- **对照**：收起态宽窗口亮 / 暗逐像素一致（差异像素 0）；390px 下吸收卡比工具卡高 1px（摘要行盒高度取整差）。展开后的正文
+  不同：现状工具卡展开是入参 + 结果，吸收卡展开只有结果（入参是给模型的标识，不再摆给用户）。
