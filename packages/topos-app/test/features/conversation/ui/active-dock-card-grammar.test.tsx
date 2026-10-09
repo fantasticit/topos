@@ -9,8 +9,7 @@
  * `topos/no-presentation-assertion` 机检着这条）。措辞改动靠人读，不靠断言。
  *
  * 面板的老行为（空则不渲染、切会话不残留、点击导航、窄窗口折叠）在
- * `active-dock-panel.test.tsx` 里，那份一个字都没动；依赖与进度在
- * `active-dock-activity-panel.test.tsx` 里，同样没动。
+ * `active-dock-panel.test.tsx` 里；进度与上限在 `active-dock-activity-panel.test.tsx` 里。
  */
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -18,7 +17,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
 import { taskToneOf } from '@/shared/lib/agent-identity.js';
-import type { WorkItemView } from '@topos/core/protocol';
+
+import { activityRows, fixtureAnchorOf } from '../../../fixtures/plugin-activity.js';
 
 const WIDE_VIEWPORT = 1600;
 
@@ -57,11 +57,11 @@ function cardsOf(): readonly Element[] {
 }
 
 const threeKinds: readonly GuiRow[] = [
-  { id: 'task-t1', kind: 'task', seq: 1, frozen: false, preview: '注册插件', status: 'blocked' },
+  ...activityRows([{ key: 'a', status: 'blocked', detail: '需先完成一项前置' }]),
   {
     id: 'subagent-s1',
     kind: 'subagent',
-    seq: 2,
+    seq: 20,
     frozen: false,
     name: 'researcher',
     status: 'running',
@@ -69,7 +69,7 @@ const threeKinds: readonly GuiRow[] = [
   {
     id: 'member::侦查手::m1',
     kind: 'member',
-    seq: 3,
+    seq: 30,
     frozen: false,
     name: '侦查手',
     expert: 'researcher',
@@ -77,29 +77,22 @@ const threeKinds: readonly GuiRow[] = [
   },
 ];
 
-function itemOf(overrides: Partial<WorkItemView> & { readonly id: string }): WorkItemView {
-  return {
-    title: `工作项 ${overrides.id}`,
-    status: 'in_progress',
-    scope: 'session',
-    assignee: 'self',
-    ...overrides,
-  };
-}
+const subagentRow = threeKinds[1] as GuiRow;
+const memberRow = threeKinds[2] as GuiRow;
 
-describe('活动面板：三类共用一套卡片语法', () => {
+describe('活动面板：通用行与过渡期两类共用一套卡片语法', () => {
   it('三类各占一张卡，卡上标着自己是哪一类', () => {
     render(<ActiveDock rows={threeKinds} />);
     expect(cardsOf().map((card) => card.getAttribute('data-dock-kind'))).toEqual([
-      'task',
+      'activity',
       'subagent',
       'member',
     ]);
   });
 
   /**
-   * **这条是本轮的主断言。** 三类的槽位顺序必须逐字相同——身份章、主标题、类别、
-   * 状态。任何一类把状态挪到别处、或漏掉类别那一格，这里当场红。
+   * **主断言。** 三类的槽位顺序必须逐字相同——身份章、主标题、类别、状态。任何一类把状态
+   * 挪到别处、或漏掉类别那一格，这里当场红。
    */
   it('三类的槽位顺序完全一致，状态恒在同一处', () => {
     render(<ActiveDock rows={threeKinds} />);
@@ -116,7 +109,7 @@ describe('活动面板：三类共用一套卡片语法', () => {
   });
 
   it('执行者那枚徽章插在类别与状态之间，不打乱其余槽位', () => {
-    render(<ActiveDock rows={[{ ...(threeKinds[0] as GuiRow), assignee: 'job' }]} />);
+    render(<ActiveDock rows={[{ ...memberRow, assignee: 'job' }]} />);
     expect(slotOrderOf(cardsOf()[0] as Element)).toEqual([
       'data-dock-row-avatar',
       'data-dock-row-title',
@@ -127,38 +120,28 @@ describe('活动面板：三类共用一套卡片语法', () => {
   });
 
   /**
-   * 依赖与定位失败两格挂在卡的下半部分，**在那个可点按钮之后**——既有用例用
-   * `[data-dock-row=…] ~ [data-dock-row-missing]` 与 `parentElement` 查这层关系，
-   * 卡片化不许把它们挪进按钮里。
+   * 说明行与定位失败两格挂在卡的下半部分，**在那个可点按钮之后**——卡片化不许把它们挪进
+   * 按钮里。
    */
-  it('依赖与定位失败两格是可点按钮的后继兄弟，仍在同一张卡里', () => {
-    const tree = [
-      itemOf({ id: 't1', title: '收集资料', status: 'pending' }),
-      itemOf({ id: 't3', status: 'blocked', dependsOn: ['t1'] }),
-    ];
-    render(<ActiveDock rows={[]} tree={tree} />);
-    fireEvent.click(document.querySelector('[data-dock-row="task-t3"]') as HTMLElement);
+  it('说明行与定位失败两格是可点按钮的后继兄弟，仍在同一张卡里', () => {
+    render(<ActiveDock rows={threeKinds} />);
+    const selector = `[data-dock-row="${fixtureAnchorOf('a')}"]`;
+    fireEvent.click(document.querySelector(selector) as HTMLElement);
 
-    const card = document
-      .querySelector('[data-dock-row="task-t3"]')
-      ?.closest('[data-dock-kind]') as Element;
-    expect(card.querySelector('[data-dock-row="task-t3"]')).not.toBeNull();
+    const card = document.querySelector(selector)?.closest('[data-dock-kind]') as Element;
+    expect(card.querySelector(selector)).not.toBeNull();
     expect(card.querySelector('[data-dock-row] ~ [data-dock-row-depends]')).not.toBeNull();
     expect(card.querySelector('[data-dock-row] ~ [data-dock-row-missing]')).not.toBeNull();
   });
 });
 
-describe('活动面板：类别与执行者不说两遍同一句话', () => {
+describe('活动面板：过渡期两类的类别与执行者不说两遍同一句话', () => {
   /**
-   * 一条成员工作项的执行者恒为「团队成员」，与它的类别词逐字相同
-   * （`active-dock.ts` 的 `DOCK_KIND_LABELS` 特意让两处对得上）。同一张卡上把同一件事
-   * 说两遍，读者会去找那个并不存在的差别。
-   *
-   * **对拍两处渲染出的文本，不断言那个词本身**——措辞改了这条用例不该红。
+   * 成员行的执行者恒为「团队成员」，与它的类别词逐字相同。同一张卡上把同一件事说两遍，
+   * 读者会去找那个并不存在的差别。**对拍两处渲染出的文本，不断言那个词本身。**
    */
   it('执行者与类别说同一句话时，只留类别那一格', () => {
-    const tree = [itemOf({ id: 'm1', assignee: 'topos.team.member' })];
-    render(<ActiveDock rows={[]} tree={tree} />);
+    render(<ActiveDock rows={[{ ...memberRow, assignee: 'topos.team.member' }]} />);
     const card = cardsOf()[0] as Element;
     expect(card.getAttribute('data-dock-kind')).toBe('member');
     expect(card.querySelector('[data-dock-row-kind]')).not.toBeNull();
@@ -166,8 +149,7 @@ describe('活动面板：类别与执行者不说两遍同一句话', () => {
   });
 
   it('执行者说的是另一件事时，两格都在，且内容不同', () => {
-    const tree = [itemOf({ id: 't1', assignee: 'job' })];
-    render(<ActiveDock rows={[]} tree={tree} />);
+    render(<ActiveDock rows={[{ ...memberRow, assignee: 'job' }]} />);
     const card = cardsOf()[0] as Element;
     const kind = card.querySelector('[data-dock-row-kind]')?.textContent;
     const badge = card.querySelector('[data-dock-row-badge]')?.textContent;
@@ -176,16 +158,16 @@ describe('活动面板：类别与执行者不说两遍同一句话', () => {
     expect(badge).not.toBe(kind);
   });
 
-  /**
-   * 子代理那一档同样会撞（执行者恒为「子代理」）。分开写一条是因为两档走的是
-   * `ASSIGNEE_LABELS` 里不同的两行，其中一行漂了另一行不会跟着漂。
-   */
   it('子代理那一档同样只留一格', () => {
-    const tree = [itemOf({ id: 's1', assignee: 'topos.subagent' })];
-    render(<ActiveDock rows={[]} tree={tree} />);
+    render(<ActiveDock rows={[{ ...subagentRow, assignee: 'topos.subagent' }]} />);
     const card = cardsOf()[0] as Element;
     expect(card.getAttribute('data-dock-kind')).toBe('subagent');
     expect(card.querySelector('[data-dock-row-badge]')).toBeNull();
+  });
+
+  it('通用行没有执行者那一格——描述符里本来就没有这个字段', () => {
+    render(<ActiveDock rows={activityRows([{ key: 'a', status: 'running' }])} />);
+    expect(cardsOf()[0]?.querySelector('[data-dock-row-badge]')).toBeNull();
   });
 });
 
@@ -205,9 +187,9 @@ describe('活动面板：抬头与无障碍名', () => {
     expect((heading?.textContent ?? '').trim().length).toBeGreaterThan(0);
   });
 
-  /** 工作项树还没发来基线帧时进度那一格不摆，但抬头照样在——那一格答的不是进度。 */
+  /** 没有可数的进度时进度那一格不摆，但抬头照样在——那一格答的不是进度。 */
   it('没有进度可报时抬头仍然在', () => {
-    render(<ActiveDock rows={threeKinds} />);
+    render(<ActiveDock rows={[subagentRow, memberRow]} />);
     expect(document.querySelector('[data-dock-progress]')).toBeNull();
     expect(document.querySelector('[data-dock-heading]')).not.toBeNull();
   });
@@ -261,31 +243,22 @@ describe('活动面板：抬头与无障碍名', () => {
   });
 });
 
-describe('活动面板：状态徽章的色调按状态走', () => {
+describe('活动面板：过渡期两类的状态徽章色调按状态走', () => {
   /**
-   * **与转录里任务行同一个函数**（`taskToneOf`），面板不新建一张「状态 → 颜色」的表。
-   * 受阻要在一屏里跳出来，而「待办」落中性档——它本来就不该抢眼。
-   *
-   * **只列得出三档，不是漏了**：`taskToneOf` 另外两档（绿 = 已完成、红 = 失败）对应的
-   * 状态都是终态，而终态的条目根本不进面板（`isDoneStatus`）。列一条 `failed` 进来会
-   * 得到一张不存在的卡——那是在测一件这块界面上不会发生的事。
+   * 过渡期行的状态是工作项树的枚举，色调与转录卡同一个函数（`taskToneOf`）；通用行的色调
+   * 按闭集查表，由 `active-dock-panel.test.tsx` 钉住。
    */
-  it.each([
-    ['blocked', 'task-b'],
-    ['in_progress', 'task-r'],
-    ['pending', 'task-p'],
-  ])('status=%s 的卡片，状态徽章取 taskToneOf 的那一档', (status, id) => {
-    const row: GuiRow = { id, kind: 'task', seq: 1, frozen: false, preview: '一件事', status };
-    render(<ActiveDock rows={[row]} />);
-    const badge = document.querySelector(`[data-dock-row="${id}"] [data-dock-row-status]`);
-    expect(badge?.getAttribute('data-tone')).toBe(taskToneOf(status));
-    cleanup();
-  });
+  it.each(['blocked', 'in_progress', 'pending'])(
+    'status=%s 的卡片，状态徽章取 taskToneOf 的那一档',
+    (status) => {
+      render(<ActiveDock rows={[{ ...memberRow, status }]} />);
+      const badge = document.querySelector(
+        `[data-dock-row="${memberRow.id}"] [data-dock-row-status]`,
+      );
+      expect(badge?.getAttribute('data-tone')).toBe(taskToneOf(status));
+    },
+  );
 
-  /**
-   * 三档取值互不相同——否则「按状态取色」这句话本身没有区分力（一个恒返回同一档的
-   * 实现会让上面那组用例全绿）。
-   */
   it('这三种状态确实落在三个不同档位上', () => {
     expect(new Set(['blocked', 'in_progress', 'pending'].map(taskToneOf)).size).toBe(3);
   });

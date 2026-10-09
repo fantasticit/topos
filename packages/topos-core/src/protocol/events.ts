@@ -11,7 +11,6 @@ import type {
   MemberStatusEvent,
 } from './member.js';
 import type { SubagentReportEvent, SubagentStartedEvent, SubagentStatusEvent } from './subagent.js';
-import type { WorkDeltaEvent, WorkFocusEvent } from './work.js';
 
 /** 工具的粗粒度类别：宿主据此决定图标、危险度与折叠策略，无需认识具体工具名。 */
 export const TOOL_KINDS = ['read', 'write', 'exec', 'search', 'ask', 'other'] as const;
@@ -303,12 +302,7 @@ export type KnownAgentEvent =
   | ToolPendingEvent
   | ToolProgressEvent
   | ToolFinishedEvent
-  // 工作项的两个事件定义在 `./work.js`：协议层要**自己声明**一份工作项的线上形状
-  // （不引运行时的 `WorkItem`），那份形状连同增量语义的理由塞进本文件会撑破行数上限，
-  // 且它本就是一个独立的契约单元，与"发生了什么"这一层不是一回事。
-  | WorkDeltaEvent
-  | WorkFocusEvent
-  // 子代理的三个事件定义在 `./subagent.js`，分文件的理由与工作项那两个一字不差：
+  // 子代理的三个事件定义在 `./subagent.js`：
   // 协议层要**自己声明**一份子代理的线上形状（不引运行时的 `SubagentSpec` /
   // `SubagentReport`），那份形状连同"为什么中间过程一条都不上线"的理由塞进本文件
   // 会撑破行数上限，且它本就是一个独立的契约单元。
@@ -366,8 +360,6 @@ const KNOWN_EVENT_TYPES: Readonly<Record<KnownAgentEventType, true>> = {
   'tool.pending': true,
   'tool.progress': true,
   'tool.finished': true,
-  'work.delta': true,
-  'work.focus': true,
   'subagent.started': true,
   'subagent.status': true,
   'subagent.report': true,

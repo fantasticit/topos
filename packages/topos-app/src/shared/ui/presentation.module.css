@@ -90,3 +90,123 @@
   font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.55);
 }
+
+/*
+ * ── 带标记的条目块（U6 `mark`，design §23.9 S-APP-07）────────────────────────────
+ *
+ * 版式与现状的任务清单行逐项相同（`process-card.module.css` 的 `.task*`）：行高、内边距、
+ * 透明的 2px 左边框（聚焦时才着色，行不横向抖动）、13px 标记位。差别只在判据——这里按
+ * `data-mark`（闭集）取色与淡化，不读插件给的色调。
+ */
+.markedItems {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  container-type: inline-size;
+}
+
+.markedItem {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 5px 8px;
+  border-left: 2px solid transparent;
+  border-radius: var(--radius-chip);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  transition:
+    background var(--motion),
+    border-color var(--motion);
+}
+
+.markedItem:hover {
+  background: hsl(var(--foreground) / 0.04);
+}
+
+.markSlot {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  width: 13px;
+  color: hsl(var(--tone));
+}
+
+.markedItem[data-mark='stopped'] .markSlot {
+  color: hsl(var(--foreground) / 0.45);
+}
+
+.markedTitle {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+/* 标签与状态字是一组：不收缩、不截断，窄卡片时整组折到第二行。 */
+.markedTrail {
+  display: inline-flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.markedState {
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.55);
+}
+
+/* 受阻与失败是唯二需要人插手的两档，状态字跟着标记一起变色。 */
+.markedItem[data-mark='blocked'] .markedState,
+.markedItem[data-mark='failed'] .markedState {
+  color: hsl(var(--tone));
+}
+
+/* 终结的那几档标题淡下去；标记保留自己的颜色（已停止那一档本身就是前景 45%）。 */
+.markedFaded .markedTitle {
+  color: hsl(var(--foreground) / 0.45);
+}
+
+.markedItem[data-item-focus='true'] {
+  border-left-color: hsl(var(--tone));
+  background: hsl(var(--tone) / 0.06);
+}
+
+.markedItem[data-item-focus='true'] .markedTitle {
+  font-weight: 600;
+}
+
+/* 卡片宽度 < 420px：带标签的条目把标签与状态字整组折到第二行、与标题左缘对齐（已裁定接受）。 */
+@container (max-width: 419px) {
+  .markedItem:has(.markedTrail [data-presentation-chip]) {
+    flex-wrap: wrap;
+  }
+
+  .markedItem:has(.markedTrail [data-presentation-chip]) .markedTrail {
+    flex-basis: 100%;
+    padding-left: 21px;
+  }
+}
+
+/* 插件停用后卡上仍有未终结标记时的一行低对比脚注；不提供按钮、不执行插件代码。 */
+.stalledNote {
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.45);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

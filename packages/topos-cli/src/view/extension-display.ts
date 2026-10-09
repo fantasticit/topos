@@ -8,7 +8,8 @@
  *  - 其余未知事件维持「收到本端不认识的事件」那一行（由调用方给）。
  *
  * 键控替换与吸收工具卡在只追加的终端里不适用：已经打出去的行收不回来，这里每一帧
- * 照实打一行。
+ * 照实打一行。**只喂活动面板的描述符**（`placement: 'activity'`，U7，design §23.9）不是对话里
+ * 发生的一件事，终端没有活动面板，一律静默。
  */
 import { parsePluginEventType } from '@topos/plugin-contract';
 
@@ -43,6 +44,9 @@ export function extensionNoteOf(
   payload: Readonly<Record<string, unknown>> | undefined,
 ): ExtensionNote | undefined | null {
   const display = recordOf(payload?.display);
+  if (display?.placement === 'activity') {
+    return undefined;
+  }
   const title = lineOf(display?.title);
   if (display !== undefined && title !== undefined) {
     const text = [title, lineOf(display.summary), lineOf(display.state)]

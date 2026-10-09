@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { modelProjectionOf, uiPresentationOf } from '@/protocol/projection-materialization';
+import { DISPLAY_MARKS } from '@/protocol/presentation';
 
 describe('持久投影协议', () => {
   it('闭合解析四种模型操作与明确 none，并忽略同主版本的未知次要字段', () => {
@@ -84,11 +85,66 @@ describe('封存描述符的键控与吸收字段（G2 / U6）', () => {
     ['key 不是字符串', { key: 3 }],
     ['key 为空', { key: '' }],
     ['absorbsToolCallId 为空', { absorbsToolCallId: '' }],
-    ['含未开放的 activity', { activity: { kindLabel: '合成' } }],
-    [
-      '条目带未开放的 mark',
-      { blocks: [{ kind: 'items', items: [{ label: '一', mark: 'done' }] }] },
-    ],
+  ])('非法字段（%s）整份描述符拒收', (_label, extra) => {
+    expect(sealed({ title: '合成卡片', ...extra })).toBeUndefined();
+  });
+});
+
+describe('条目标记与活动摘要（U6 mark / U7 activity，design §23.9）', () => {
+  const sealed = (descriptor: Record<string, unknown>) =>
+    uiPresentationOf({ version: 1, kind: 'descriptor', descriptor });
+  const items = (...entries: readonly Record<string, unknown>[]) => ({
+    blocks: [{ kind: 'items', items: entries }],
+  });
+
+  it('闭集里的六个标记、≤2 枚标签、焦点与条目键原样封存', () => {
+    const descriptor = {
+      title: '清单',
+      ...items(
+        ...DISPLAY_MARKS.map((mark) => ({ label: mark, mark })),
+        { label: '带标签', tags: ['子代理', { label: '等待审批', tone: 'amber' }], focused: true },
+        { label: '带键', key: 'item:w1' },
+      ),
+    };
+
+    expect(DISPLAY_MARKS).toEqual(['done', 'running', 'pending', 'blocked', 'failed', 'stopped']);
+    expect(sealed(descriptor)).toEqual({ version: 1, kind: 'descriptor', descriptor });
+  });
+
+  it('活动摘要、身份章种子、关联键与活动放置原样封存', () => {
+    const descriptor = {
+      title: '复核安装包签名',
+      placement: 'activity',
+      avatar: { seed: 'researcher' },
+      correlation: { key: 'w-3' },
+      activity: {
+        kindLabel: '工作项',
+        status: 'blocked',
+        statusLabel: '受阻',
+        progress: { done: 2, total: 5 },
+        detail: '需先完成「核对三份发布说明的版本号」',
+        tags: ['后台作业', { label: '等待审批', tone: 'amber' }],
+      },
+    };
+
+    expect(sealed(descriptor)).toEqual({ version: 1, kind: 'descriptor', descriptor });
+  });
+
+  it.each([
+    ['闭集外的标记', items({ label: '一', mark: 'verifying' })],
+    ['三枚标签', items({ label: '一', tags: ['a', 'b', 'c'] })],
+    ['焦点不是布尔', items({ label: '一', focused: 'yes' })],
+    ['条目仍用旧的单枚 tag', items({ label: '一', tag: '旧' })],
+    ['活动缺类别词', { activity: { status: 'running' } }],
+    ['活动状态在闭集外', { activity: { kindLabel: '合成', status: 'verifying' } }],
+    ['活动带插件色调', { activity: { kindLabel: '合成', tone: 'rose' } }],
+    ['活动三枚标签', { activity: { kindLabel: '合成', tags: ['a', 'b', 'c'] } }],
+    ['进度分子大于分母', { activity: { kindLabel: '合成', progress: { done: 5, total: 3 } } }],
+    ['进度分母为 0', { activity: { kindLabel: '合成', progress: { done: 0, total: 0 } } }],
+    ['进度不是整数', { activity: { kindLabel: '合成', progress: { done: 0.5, total: 1 } } }],
+    ['身份章种子为空', { avatar: { seed: '' } }],
+    ['关联键为空', { correlation: { key: '' } }],
+    ['放置不在闭集内', { placement: 'sidebar' }],
   ])('非法字段（%s）整份描述符拒收', (_label, extra) => {
     expect(sealed({ title: '合成卡片', ...extra })).toBeUndefined();
   });

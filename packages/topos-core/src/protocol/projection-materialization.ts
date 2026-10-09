@@ -2,7 +2,7 @@ import {
   agentEventsPresentationOf,
   type AgentEventsPresentationV1,
 } from './agent-events-presentation.js';
-import type { ExtensionDisplay } from './presentation.js';
+import { DISPLAY_MARKS, DISPLAY_PLACEMENTS, type ExtensionDisplay } from './presentation.js';
 
 export type ProjectionContentBlock =
   | { readonly kind: 'text' | 'reasoning'; readonly text: string }
@@ -260,19 +260,100 @@ function displayBlockOf(value: unknown): boolean {
     });
   }
   if (kind === 'items' && onlyKeys(raw, ['kind', 'items']) && Array.isArray(own(raw, 'items'))) {
-    return (own(raw, 'items') as unknown[]).every((entry) => {
-      const item = ownRecord(entry);
-      return (
-        item !== undefined &&
-        onlyKeys(item, ['label', 'tone', 'state', 'tag']) &&
-        typeof own(item, 'label') === 'string' &&
-        ['tone', 'state', 'tag'].every(
-          (key) => own(item, key) === undefined || typeof own(item, key) === 'string',
-        )
-      );
-    });
+    return (own(raw, 'items') as unknown[]).every(displayItemOf);
   }
   return false;
+}
+
+function optional(raw: Raw, key: string, valid: (value: unknown) => boolean): boolean {
+  return own(raw, key) === undefined || valid(own(raw, key));
+}
+
+function isString(value: unknown): boolean {
+  return typeof value === 'string';
+}
+
+function inSet(set: readonly string[]): (value: unknown) => boolean {
+  return (value) => typeof value === 'string' && set.includes(value);
+}
+
+/** 条目标签：字符串，或只带 `label` / `tone` 的一枚。至多两枚（U6）。 */
+function displayTagOf(value: unknown): boolean {
+  if (typeof value === 'string') {
+    return true;
+  }
+  const tag = ownRecord(value);
+  return (
+    tag !== undefined &&
+    onlyKeys(tag, ['label', 'tone']) &&
+    isString(own(tag, 'label')) &&
+    optional(tag, 'tone', isString)
+  );
+}
+
+function tagsOf(value: unknown): boolean {
+  return Array.isArray(value) && value.length <= 2 && value.every(displayTagOf);
+}
+
+function displayItemOf(entry: unknown): boolean {
+  const item = ownRecord(entry);
+  return (
+    item !== undefined &&
+    onlyKeys(item, ['label', 'tone', 'state', 'tags', 'mark', 'focused', 'key']) &&
+    isString(own(item, 'label')) &&
+    ['tone', 'state'].every((key) => optional(item, key, isString)) &&
+    optional(item, 'tags', tagsOf) &&
+    optional(item, 'mark', inSet(DISPLAY_MARKS)) &&
+    optional(item, 'focused', (value) => typeof value === 'boolean') &&
+    optional(item, 'key', nonEmpty)
+  );
+}
+
+function progressOf(value: unknown): boolean {
+  const raw = ownRecord(value);
+  const done = raw === undefined ? undefined : own(raw, 'done');
+  const total = raw === undefined ? undefined : own(raw, 'total');
+  return (
+    raw !== undefined &&
+    onlyKeys(raw, ['done', 'total']) &&
+    Number.isSafeInteger(done) &&
+    Number.isSafeInteger(total) &&
+    Number(done) >= 0 &&
+    Number(total) >= 1 &&
+    Number(done) <= Number(total)
+  );
+}
+
+/** 活动摘要（U7）：类别词必填；状态在标记闭集内；插件不能给徽章上色（没有 `tone`）。 */
+function activityOf(value: unknown): boolean {
+  const raw = ownRecord(value);
+  return (
+    raw !== undefined &&
+    onlyKeys(raw, ['kindLabel', 'status', 'statusLabel', 'progress', 'detail', 'tags']) &&
+    optional(raw, 'tags', tagsOf) &&
+    nonEmpty(own(raw, 'kindLabel')) &&
+    optional(raw, 'status', inSet(DISPLAY_MARKS)) &&
+    ['statusLabel', 'detail'].every((key) => optional(raw, key, isString)) &&
+    optional(raw, 'progress', progressOf)
+  );
+}
+
+/** 只含一个非空字符串字段的小对象（身份章种子、关联键）。 */
+function singleKeyOf(field: string): (value: unknown) => boolean {
+  return (value) => {
+    const raw = ownRecord(value);
+    return raw !== undefined && onlyKeys(raw, [field]) && nonEmpty(own(raw, field));
+  };
+}
+
+/** 活动与身份那几格（U6 / U7，design §23.9）。 */
+function activityFieldsValid(raw: Raw): boolean {
+  return (
+    optional(raw, 'activity', activityOf) &&
+    optional(raw, 'avatar', singleKeyOf('seed')) &&
+    optional(raw, 'correlation', singleKeyOf('key')) &&
+    optional(raw, 'placement', inSet(DISPLAY_PLACEMENTS))
+  );
 }
 
 /** 键控两格（G2 / U6）：缺席或非空字符串。 */
@@ -297,9 +378,14 @@ function displayOf(value: unknown): ExtensionDisplay | undefined {
       'blocks',
       'key',
       'absorbsToolCallId',
+      'avatar',
+      'correlation',
+      'activity',
+      'placement',
     ]) ||
     !nonEmpty(own(raw, 'title')) ||
     !keyedValid(raw) ||
+    !activityFieldsValid(raw) ||
     ['icon', 'tone', 'tag', 'summary', 'state'].some(
       (key) => own(raw, key) !== undefined && typeof own(raw, key) !== 'string',
     ) ||

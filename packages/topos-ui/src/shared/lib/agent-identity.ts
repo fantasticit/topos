@@ -83,6 +83,12 @@ export const AGENT_ICON_KEYS = [
   'palette',
   'paintbrush',
   'type',
+  /*
+   * 两枚**状态图形**（硬切 C4，design §23.9）：清单类卡片的卡头沿用卡片级 `icon` 表达
+   * 「还在跑 / 都完了」，不由条目标记推导。`circle-notch` 在呈现卡片里随运动偏好旋转。
+   */
+  'circle-notch',
+  'check',
 ] as const;
 
 export type AgentIconKey = (typeof AGENT_ICON_KEYS)[number];

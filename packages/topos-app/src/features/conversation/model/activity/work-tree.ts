@@ -1,5 +1,9 @@
 /**
- * 界面手里那棵**工作项树**：`work.delta` 帧的完整折叠，按会话分开存。
+ * 界面手里那棵**工作项树**：工作项增量帧的完整折叠，按会话分开存。
+ *
+ * **过渡模块，C6 删除**（硬切 C4）：转录卡、活动面板与检视分区都已改由工作项插件自己出
+ * 描述符 / 界面；这棵树只剩团队活动面板在读，线上类型与合并语义经 `@topos/plugin-work/wire`
+ * 过渡窄入口取得。
  *
  * ## 为什么它不能由 `TranscriptState.rows` 顶替
  *
@@ -17,12 +21,18 @@
  *  1. **纯派生、只读。** 这是帧的折叠，不是第二份状态：没有任何一处写回，也不另订阅
  *     一遍帧（与 `active-dock.ts` 那条「内容是派生」同源）。
  *  2. **合并语义只有一份**——直接用协议自己的接收半边 `applyWorkDelta`
- *     （`@topos/core/protocol`）。那份文件的头一段就写着它为什么住在协议层：每个消费者
+ *     （工作项插件的 `./wire`）。那份文件的头一段就写着它为什么只有一份：每个消费者
  *     自己写一份 diff/apply，「未提及」不等于「被删除」这类语义就会长出几份互不相同的
  *     解释。这里再手写一遍 upsert，正是它点名要防的事。
  *  3. **失步不清空。** 见 `foldWorkFrame`。
  */
-import { applyWorkDelta, type ServerFrame, type WorkItemView } from '@topos/core/protocol';
+import { type ServerFrame } from '@topos/core/protocol';
+import {
+  WORK_DELTA_EVENT,
+  applyWorkDelta,
+  type WorkDeltaEvent,
+  type WorkItemView,
+} from '@topos/plugin-work/wire';
 
 /**
  * 每条会话一棵树。**与 `LiveState.transcripts` 同一个键空间**：切会话时换一份，
@@ -49,11 +59,15 @@ export function emptyWorkTrees(): WorkTrees {
  * 东西不静默吞掉，在控制台留一行——这一层没有事件出口，也不该为此新造一个。
  */
 export function foldWorkFrame(trees: WorkTrees, sessionId: string, frame: ServerFrame): WorkTrees {
-  if (frame.kind !== 'event' || frame.event.type !== 'work.delta') {
+  if (
+    frame.kind !== 'event' ||
+    frame.event.type !== '$unknown' ||
+    frame.event.unknownType !== WORK_DELTA_EVENT
+  ) {
     return trees;
   }
   const current = trees[sessionId] ?? [];
-  const applied = applyWorkDelta(current, frame.event);
+  const applied = applyWorkDelta(current, frame.event.payload as WorkDeltaEvent);
   if (!applied.ok) {
     // eslint-disable-next-line no-console
     console.warn(

@@ -25,7 +25,7 @@ import type { SummonPort } from '@/features/launchpad/application/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { cx } from '@/shared/lib/cx.js';
 import styles from '@/shared/ui/layout.module.css';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
@@ -39,6 +39,24 @@ import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js'
 import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { WorkbarOverlayAction } from '@/app/shell/AppWorkbar.js';
+import type { DockPluginInfo } from '@/features/conversation/index.js';
+import { PluginPresenceProvider } from '@/features/conversation/index.js';
+
+const NO_OWNERS: ReadonlySet<string> = new Set();
+
+/** 所属插件停用了哪些（插件转录卡停转与脚注用）。 */
+function disabledOwnersOf(
+  props: Pick<ConversationWorkspaceProps, 'overlays'>,
+): ReadonlySet<string> {
+  return props.overlays?.activity?.disabledOwners ?? NO_OWNERS;
+}
+
+function activityPluginsOf(props: Pick<ConversationWorkspaceProps, 'overlays'>): {
+  activityPlugins?: DockPluginInfo;
+} {
+  const plugins = props.overlays?.activity?.plugins;
+  return plugins === undefined ? {} : { activityPlugins: plugins };
+}
 
 export interface ConversationWorkspaceProps {
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
@@ -89,6 +107,10 @@ export interface ConversationWorkspaceProps {
         readonly bridge?: HostBridge | undefined;
         readonly surfaces: readonly PluginCatalogSurface[];
         readonly inspector?: Omit<InspectorSectionsInput, 'bridge' | 'conversation'> | undefined;
+        /** 插件转录卡与活动面板的处境：依赖图、停用态与插件名（design §23.9）。 */
+        readonly activity?:
+          | { readonly plugins: DockPluginInfo; readonly disabledOwners: ReadonlySet<string> }
+          | undefined;
       }
     | undefined;
   readonly externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
@@ -305,36 +327,40 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                       surface={overlays.surface}
                     >
                       <ThumbnailSourceProvider source={props.onThumbnail}>
-                        <TranscriptPane
-                          key={props.current?.sessionId ?? 'empty-transcript'}
-                          transcript={props.transcript}
-                          {...(props.historicalDurations === undefined
-                            ? {}
-                            : { historicalDurations: props.historicalDurations })}
-                          {...(props.historicalFinishedAts === undefined
-                            ? {}
-                            : { historicalFinishedAts: props.historicalFinishedAts })}
-                          {...(props.historicalRunIds === undefined
-                            ? {}
-                            : { historicalRunIds: props.historicalRunIds })}
-                          session={props.current}
-                          externalTurnActions={props.externalTurnActions}
-                          externalExecution={props.externalExecution}
-                          library={props.library}
-                          libraryOmitted={props.libraryOmitted}
-                          board={props.board}
-                          scrollPaneRef={view.setPane}
-                          onOpenLibrary={openLibrary}
-                          onOpenFile={openTranscriptArtifact}
-                          {...(visiblePreview === null ? {} : { sidePreviewId: visiblePreview.id })}
-                          onCloseSidePreview={closeTranscriptPreview}
-                          {...(props.onRetrieve === undefined
-                            ? {}
-                            : { onRetrieve: props.onRetrieve })}
-                          {...(props.subagentLog === undefined
-                            ? {}
-                            : { subagentLog: props.subagentLog })}
-                        />
+                        <PluginPresenceProvider disabledOwners={disabledOwnersOf(props)}>
+                          <TranscriptPane
+                            key={props.current?.sessionId ?? 'empty-transcript'}
+                            transcript={props.transcript}
+                            {...(props.historicalDurations === undefined
+                              ? {}
+                              : { historicalDurations: props.historicalDurations })}
+                            {...(props.historicalFinishedAts === undefined
+                              ? {}
+                              : { historicalFinishedAts: props.historicalFinishedAts })}
+                            {...(props.historicalRunIds === undefined
+                              ? {}
+                              : { historicalRunIds: props.historicalRunIds })}
+                            session={props.current}
+                            externalTurnActions={props.externalTurnActions}
+                            externalExecution={props.externalExecution}
+                            library={props.library}
+                            libraryOmitted={props.libraryOmitted}
+                            board={props.board}
+                            scrollPaneRef={view.setPane}
+                            onOpenLibrary={openLibrary}
+                            onOpenFile={openTranscriptArtifact}
+                            {...(visiblePreview === null
+                              ? {}
+                              : { sidePreviewId: visiblePreview.id })}
+                            onCloseSidePreview={closeTranscriptPreview}
+                            {...(props.onRetrieve === undefined
+                              ? {}
+                              : { onRetrieve: props.onRetrieve })}
+                            {...(props.subagentLog === undefined
+                              ? {}
+                              : { subagentLog: props.subagentLog })}
+                          />
+                        </PluginPresenceProvider>
                       </ThumbnailSourceProvider>
                     </ConversationOverlays>
                   ) : null}
@@ -384,6 +410,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                 onOpenExternally={props.onOpenExternally}
                 agentActivity={props.agentActivity}
                 sections={inspectorSectionsOf(props)}
+                {...activityPluginsOf(props)}
               />
             ) : null}
           </div>

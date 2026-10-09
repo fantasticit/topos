@@ -2,62 +2,59 @@ import { type GuiRow } from '@/features/conversation/model/transcript/transcript
 
 import { LIBRARY, row } from './fixtures.js';
 import { Pane, type Section } from './pane.js';
+import { previewRows } from './plugin-cards.js';
 
-const TASK_ROWS: readonly GuiRow[] = [
-  row('task', { id: 'task-1', preview: '读一遍 transcript-model 的投影分支', status: 'done' }),
-  row('task', {
-    id: 'task-2',
-    preview: '把各类行的渲染路径列成矩阵',
-    status: 'in_progress',
-    focused: true,
-    frozen: false,
-  }),
-  row('task', {
-    id: 'task-3',
-    preview: '变异检验：删掉 hasDetail 看红几条',
-    status: 'blocked',
-    blockedKind: 'awaiting-approval',
-    assignee: 'subagent',
-    frozen: false,
-  }),
-  row('task', {
-    id: 'task-4',
-    preview: '夜里跑一遍完整 e2e',
-    status: 'in_progress',
-    assignee: 'job',
-    frozen: false,
-  }),
-  row('task', {
-    id: 'task-5',
-    preview: '确认要不要补一条 replay 接线用例',
-    status: 'blocked',
-    blockedKind: 'awaiting-user',
-    assignee: 'user',
-    frozen: false,
-  }),
-  row('task', {
-    id: 'task-6',
-    preview: '把结论贴到团队黑板',
-    status: 'in_progress',
-    assignee: 'member',
-    frozen: false,
-  }),
-  row('task', { id: 'task-7', preview: '在 Windows 上复跑一遍命令工具', status: 'failed' }),
-  row('task', {
-    id: 'task-8',
-    preview: '等 topos-core 的 store 面改完',
-    status: 'blocked',
-    blockedKind: 'awaiting-dependency',
-    frozen: false,
-  }),
-  row('task', {
-    id: 'task-9',
-    preview: '认不出的分类原样显示',
-    status: 'in_progress',
-    assignee: 'auditor',
-    frozen: false,
-  }),
-];
+/**
+ * 清单卡：插件交出的通用条目描述符（带闭集标记、标签与焦点）。owner 是中性的合成插件，
+ * 形状与真实生产者同构（`plugin-cards.ts`）。
+ */
+const TASK_ROWS: readonly GuiRow[] = previewRows({
+  cards: [
+    {
+      key: 'run:gallery',
+      items: [
+        { id: '1', label: '读一遍 transcript-model 的投影分支', mark: 'done', state: '已完成' },
+        {
+          id: '2',
+          label: '把各类行的渲染路径列成矩阵',
+          mark: 'running',
+          state: '运行中',
+          focused: true,
+        },
+        {
+          id: '3',
+          label: '变异检验：删掉 hasDetail 看红几条',
+          mark: 'blocked',
+          state: '受阻',
+          tags: [
+            { label: '子代理', tone: 'violet' },
+            { label: '等待审批', tone: 'amber' },
+          ],
+        },
+        {
+          id: '4',
+          label: '夜里跑一遍完整 e2e',
+          mark: 'running',
+          state: '运行中',
+          tags: [{ label: '后台作业', tone: 'teal' }],
+        },
+        {
+          id: '5',
+          label: '确认要不要补一条 replay 接线用例',
+          mark: 'blocked',
+          state: '受阻',
+          tags: [
+            { label: '待处理', tone: 'amber' },
+            { label: '待回复', tone: 'amber' },
+          ],
+        },
+        { id: '6', label: '在 Windows 上复跑一遍命令工具', mark: 'failed', state: '失败' },
+        { id: '7', label: '整理待确认的变更项', mark: 'pending', state: '待办' },
+        { id: '8', label: '归档上一版的评审记录', mark: 'stopped', state: '已取消' },
+      ],
+    },
+  ],
+});
 
 const REQUEST_ROWS: readonly GuiRow[] = [
   row('request', {
@@ -106,10 +103,11 @@ export function cardSections(): readonly Section[] {
       title: '任务列表卡',
       note: (
         <>
-          连着的任务行收成<b>一张</b>卡，状态位是「已完成数/总数」。只要还有一项没干完就默认展开。
-          <code>self</code> 不标；<code>job</code> / <code>subagent</code> / <code>member</code> /
-          <code>user</code> 各一枚标签，受阻再加一枚说明卡在什么上。认不出的分类原样显示（末行的
-          <code>auditor</code>）。聚焦项加粗，干完的整行淡下去。
+          插件交出的<b>一张</b>
+          清单卡（通用条目描述符），状态位是「已收场数/总数」。只要还有一项没收场
+          就默认展开、卡头转圈。条目标记是闭集（已完成 / 运行中 / 待办 / 受阻 / 失败 /
+          已停止），图形与
+          色调由平台查表；至多两枚标签按序排在标题后。焦点项加粗并带色带，收场的标题淡下去。
         </>
       ),
       stages: [
@@ -118,15 +116,23 @@ export function cardSections(): readonly Section[] {
           label: '全部收尾（收起，3/3）',
           node: (
             <Pane
-              rows={[
-                row('task', { id: 'task-a', preview: '把各类行列成矩阵', status: 'done' }),
-                row('task', { id: 'task-b', preview: '跑一遍变异检验', status: 'done' }),
-                row('task', {
-                  id: 'task-c',
-                  preview: '写进 change 的已知口子',
-                  status: 'cancelled',
-                }),
-              ]}
+              rows={previewRows({
+                cards: [
+                  {
+                    key: 'run:settled',
+                    items: [
+                      { id: 'a', label: '把各类行列成矩阵', mark: 'done', state: '已完成' },
+                      { id: 'b', label: '跑一遍变异检验', mark: 'done', state: '已完成' },
+                      {
+                        id: 'c',
+                        label: '写进 change 的已知口子',
+                        mark: 'stopped',
+                        state: '已取消',
+                      },
+                    ],
+                  },
+                ],
+              })}
             />
           ),
         },

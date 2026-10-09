@@ -42,7 +42,6 @@ export const REPLAY_ENTRY_LABELS: Readonly<Record<ReplayEntryKind, string>> = {
   'session-forked': '会话派生',
   'system-prompt': '系统提示词',
   'run-tools': '工具清单',
-  work: '任务清单',
   user: '用户',
   assistant: '助手',
   'approval-requested': '审批请求',
@@ -190,11 +189,6 @@ function runToolsDetail(entry: Extract<ReplayEntry, { kind: 'run-tools' }>): str
   return `本轮启用 ${counted(entry.tools.length)} 个工具`;
 }
 
-function workDetail(entry: Extract<ReplayEntry, { kind: 'work' }>): string {
-  const count = entry.workIds?.length ?? 0;
-  return joined(clamp(entry.text), count === 0 ? '' : `${counted(count)} 项`);
-}
-
 function userDetail(entry: Extract<ReplayEntry, { kind: 'user' }>): string {
   const attached = entry.attachments === 0 ? '' : `含 ${counted(entry.attachments)} 份附件`;
   return joined(clamp(entry.text), attached) || '（无输出）';
@@ -306,8 +300,6 @@ function detailOf(entry: ReplayEntry): string {
       return systemPromptDetail(entry);
     case 'run-tools':
       return runToolsDetail(entry);
-    case 'work':
-      return workDetail(entry);
     case 'user':
       return userDetail(entry);
     case 'assistant':

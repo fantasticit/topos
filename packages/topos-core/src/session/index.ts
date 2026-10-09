@@ -46,7 +46,6 @@ export type {
   ToolResultEvent,
   ToolUseBlock,
   UserMessageEvent,
-  WorkInjectedEvent,
 } from './types.js';
 export {
   INVARIANT_MODES,

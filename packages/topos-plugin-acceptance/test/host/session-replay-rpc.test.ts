@@ -10,6 +10,7 @@ import { openSessionLog } from '@topos/core';
 import type { ModelStreamChunk, ModelTransport, SessionEvent, TransportRequest } from '@topos/core';
 import type { SessionReplay } from '@topos/core/observability';
 import { pluginKeyOf } from '@topos/plugin-contract';
+import { WORK_INJECTED_EVENT, workInjectedEvent } from '@topos/plugin-work';
 import {
   COMPACTION_FINISHED_EVENT,
   COMPACTION_STARTED_EVENT,
@@ -277,22 +278,27 @@ describe('session.replay', () => {
     }
   });
 
-  it('Work 回放只在 owner 活动时按 owner 解释，空 catalog 与撤销后降为通用条目', async () => {
+  it('Work 注入回放只在 owner 活动时出 presented，空 catalog 与撤销后降为通用条目', async () => {
     const workPlugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-work']));
+    const injected = workInjectedEvent({ text: '当前工作项', workIds: ['work-1', 'work-2'] });
     const events = [
       { type: 'run.model', runId: 'r1', model: 'demo' },
-      { type: 'work.injected', text: '当前工作项', workIds: ['work-1', 'work-2'] },
+      injected,
       { type: 'run.settled', runId: 'r1', status: 'ok', usage: usageOf(1), steps: 1 },
     ] as const satisfies readonly SessionEvent[];
+    const generic = {
+      kind: 'other',
+      seq: 2,
+      eventType: 'extension',
+      extType: WORK_INJECTED_EVENT,
+    };
     try {
       await platformWithHost(
         async (host) => {
           await openWorkspace(host);
           await writeSession(host, 'w1', 'work-empty', events);
           const empty = resultOf<ReplayResult>(await replay(host, { sessionId: 'work-empty' }));
-          expect(empty.replay.runs[0]?.entries).toEqual([
-            { kind: 'other', seq: 2, eventType: 'work.injected' },
-          ]);
+          expect(empty.replay.runs[0]?.entries).toEqual([generic]);
         },
         { pluginCatalog: [] },
       );
@@ -305,18 +311,23 @@ describe('session.replay', () => {
           const active = resultOf<ReplayResult>(await replay(host, { sessionId: 'work-replay' }));
           expect(active.replay.runs[0]?.entries).toEqual([
             {
-              kind: 'work',
+              kind: 'presented',
               seq: 2,
-              text: '当前工作项',
-              workIds: ['work-1', 'work-2'],
+              eventType: 'extension',
+              extType: WORK_INJECTED_EVENT,
+              owner: pluginKeyOf('@topos/plugin-work'),
+              display: {
+                title: '当前工作项',
+                tag: '任务清单',
+                state: '2 项',
+                blocks: [{ kind: 'text', text: '当前工作项', format: 'plain' }],
+              },
             },
           ]);
 
           await workPlugins.host.revoke();
           const revoked = resultOf<ReplayResult>(await replay(host, { sessionId: 'work-replay' }));
-          expect(revoked.replay.runs[0]?.entries).toEqual([
-            { kind: 'other', seq: 2, eventType: 'work.injected' },
-          ]);
+          expect(revoked.replay.runs[0]?.entries).toEqual([generic]);
         },
         {
           pluginCatalog: workPlugins.host.catalog,

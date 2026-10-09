@@ -300,6 +300,8 @@ function toolReceiptReplayEvents(
     toolPresentationReceiptEvent({
       callId: receipt.callId,
       uiPresentation: receipt.uiPresentation,
+      // owner 随已校验的持久回执回放：同 owner 吸收（U6）在回放里才对得上。
+      ...(receipt.owner === undefined ? {} : { owner: receipt.owner }),
     }),
   ];
 }

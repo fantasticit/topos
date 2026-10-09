@@ -204,7 +204,7 @@ interface ScanResult {
  *
  * ## 为什么问源码而不问运行时注册表
  *
- * core 单独跑用例时，进程里只有 core 自己的投影规则；`work.injected` 等
+ * core 单独跑用例时，进程里只有 core 自己的投影规则；`subagent.report` 等
  * 能力事件的投影器住在对应插件，而 core **引不到它们**（那是一条反向依赖）。
  * 问运行时的话，这条跳闸对"类型面留在 core、实现搬去插件"这件正常状态永远是红的，
  * 于是唯一的活路是把断言放宽——而放宽之后它就什么都不守了。
@@ -310,15 +310,14 @@ describe('跳闸：模型可见事件的类型面与注册表不许脱节', () =
     /*
      * core 自带规则是**字面量**注册，插件是 `registerModelVisibleEvent(常量, …)`。
      * 只认字面量的正则会让上面那条跳闸对插件永远视而不见——它不会红，它会漏。
-     * 这两个键正是只有解析了常量才拿得到的。
+     * 这个键正是只有解析了常量才拿得到的。
      */
     expect([...scanned.keys]).toContain('subagent.report');
-    expect([...scanned.keys]).toContain('work.injected');
   });
 
   it('反过来：这个进程的注册表里恰好就是 core 自带的那四条', () => {
     /*
-     * **只有 core 自己那几条。** 另外三种（`work.injected` / `subagent.report` /
+     * **只有 core 自己那几条。** 另外两种（`subagent.report` /
      * `member.wakeup`）的**类型**仍然留在 core
      * （它们已经冻进 v1、已经写进历史会话日志，搬走等于改线上契约），但**投影规则
      * 跟着实现搬走了**。于是"core 的类型面有几支"与"core 这个进程里注册了几条"
@@ -347,10 +346,10 @@ describe('跳闸：模型可见事件的类型面与注册表不许脱节', () =
 /**
  * **core 自己注册的**那四种事件的样本。字符串刻意写成一眼认得出来源的形状。
  *
- * 另外三种（`work.injected` / `subagent.report` / `member.wakeup`）**不在这里**：
- * 它们的投影器分别住在 `-work` / `-subagent` / `-team`，core 这个
+ * 另外两种（`subagent.report` / `member.wakeup`）**不在这里**：
+ * 它们的投影器分别住在 `-subagent` / `-team`，core 这个
  * 进程里根本取不到，留着只会让下面那条契约用例报"没有注册投影器"。D3 这条纪律在
- * 那三个键及各插件的扩展键上由**插件自己**守——`fabricatedStrings` 正是为此从
+ * 那两个键及各插件的扩展键上由**插件自己**守——`fabricatedStrings` 正是为此从
  * `@topos/core/extension` 转出去的（五个包的 `test/events.test.ts` 各有一条）。
  *
  * 少写一个样本 = 少检一条投影规则，因此紧跟着有一条用例把这张表与

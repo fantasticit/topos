@@ -97,7 +97,6 @@ describe('一条条目摊成界面要的形状', () => {
     const entries: readonly ReplayEntry[] = [
       { kind: 'system-prompt', seq: 1, text: 'x'.repeat(4_102) },
       { kind: 'run-tools', seq: 2, tools: [] },
-      { kind: 'work', seq: 3, text: '清单', workIds: ['w1', 'w2'] },
       userEntry('调研万科发展始末', 4),
       { kind: 'assistant', seq: 5, text: '我先查一下', toolCalls: [] },
       {

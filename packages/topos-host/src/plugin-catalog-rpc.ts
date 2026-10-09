@@ -50,6 +50,11 @@ export interface PluginCatalogRow {
   readonly controls: readonly string[];
   readonly topics: readonly string[];
   readonly surfaces: readonly PluginCatalogSurfaceRow[];
+  /**
+   * 声明依赖的插件 id（`capability.dependencies`，含可选依赖）。界面据它判「谁依赖谁」——
+   * 活动面板的跨插件去重只在依赖图上有向可达时合并、留依赖方（design §23.9）。
+   */
+  readonly dependencies: readonly string[];
 }
 
 /** 只投影跨进程所需的静态元数据；包路径与可执行入口永不发给 App。 */
@@ -68,6 +73,9 @@ export function listPluginCatalog(host: ToposHost): readonly PluginCatalogRow[] 
           icon: entry.manifest.capability.icon ?? null,
         }),
         controls: Object.freeze([...entry.manifest.declares.controls]),
+        dependencies: Object.freeze(
+          entry.manifest.capability.dependencies.map((dependency) => dependency.id),
+        ),
         topics: Object.freeze([...(entry.manifest.declares.topics ?? [])]),
         surfaces: Object.freeze(
           entry.manifest.declares.surfaces.map(({ entry: _entry, ...surface }) =>

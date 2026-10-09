@@ -59,7 +59,6 @@ import {
 import {
   dispatchToolIds,
   groupMembers,
-  groupTasks,
   isDurationOnly,
   mergeNotices,
 } from '@/features/conversation/model/transcript/transcript-groups.js';
@@ -76,9 +75,13 @@ import {
 } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TeamBoard } from '@/features/conversation/ui/activity/TeamBoard.js';
 import { RequestCard } from '@/features/conversation/ui/requests/RequestCard.js';
-import { PresentationCard } from '@/features/conversation/ui/transcript/PresentationCard.js';
+import { PluginViewCard } from '@/features/conversation/ui/transcript/PluginViewCard.js';
+import {
+  LatestCardsProvider,
+  latestCardArrivalOf,
+} from '@/features/conversation/ui/transcript/plugin-card-context.js';
+import { hasUnsettledMark } from '@/features/conversation/ui/transcript/PresentationItems.js';
 import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.js';
-import { TaskListCard } from '@/features/conversation/ui/transcript/TaskListCard.js';
 import { TurnProcessSummary } from '@/features/conversation/ui/transcript/TurnProcessSummary.js';
 import { ArtifactRow, ArtifactShelf } from '@/features/conversation/ui/transcript/ArtifactShelf.js';
 import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.js';
@@ -285,6 +288,10 @@ function TranscriptPaneView(props: {
   );
   const outcomes = props.session?.requestOutcomes ?? NO_OUTCOMES;
   const blockKeys = useMemo(() => blocks.map(blockKeyOf), [blocks]);
+  const latestCards = useMemo(
+    () => latestCardArrivalOf(props.transcript.rows),
+    [props.transcript.rows],
+  );
   const estimateTurnSize = useCallback(
     (index: number) =>
       blocks[index]?.kind === 'user' ? USER_TURN_ESTIMATE : ASSISTANT_TURN_ESTIMATE,
@@ -301,109 +308,111 @@ function TranscriptPaneView(props: {
     [scrollPaneRef, setPane],
   );
   return (
-    <section
-      data-view="transcript"
-      data-preview-open={String(preview !== null)}
-      className={styles.transcriptLayout}
-    >
-      <div
-        className={styles.conversationPane}
-        data-scroll-pane="true"
-        data-primary-scroll-region="true"
-        ref={setScrollPane}
+    <LatestCardsProvider latest={latestCards}>
+      <section
+        data-view="transcript"
+        data-preview-open={String(preview !== null)}
+        className={styles.transcriptLayout}
       >
-        <div className={styles.list}>
-          {/*
-           * **少显示了就得说出来，且要说在正文之前。**
-           *
-           * 这一份产物表是带上限拉回来的（`SESSION_LIBRARY_LIMIT`）。不说的话，
-           * 一条产出过六万份文件的会话在屏幕上看起来就是"产物少了一批"，而用户没有
-           * 任何办法分辨那是被截断了还是根本没生成。
-           */}
-          <LibraryTruncationNotice
-            surface="transcript"
-            shown={sessionArtifacts.length}
-            omitted={props.libraryOmitted ?? 0}
-          />
-          <div
-            className={styles.virtualCanvas}
-            data-transcript-virtual-canvas="true"
-            ref={virtual.setCanvas}
-            style={{ height: virtual.totalSize }}
-          >
-            {virtual.visibleItems.map((item) => {
-              const block = blocks[item.index];
-              if (block === undefined) {
-                return null;
-              }
-              return (
-                <VirtualTurn
-                  key={item.key}
-                  item={item}
-                  last={item.index === blocks.length - 1}
-                  measure={virtual.measureElement}
-                >
-                  {block.kind === 'user' ? (
-                    <UserTurn
-                      row={block.row}
-                      today={today}
-                      {...(onOpenFile === undefined ? {} : { onOpenFile })}
-                    />
-                  ) : (
-                    <AssistantTurn
-                      rows={block.rows}
-                      memberTurns={split.turns}
-                      ownedWorkItems={split.ownedWorkItems}
-                      externalTurnActions={props.externalTurnActions}
-                      externalExecution={props.externalExecution}
-                      today={today}
-                      phase={item.index === blocks.length - 1 ? phase : SETTLED}
-                      pendingIds={pendingIds}
-                      outcomes={outcomes}
-                      board={props.board ?? NO_BOARD}
-                      historicalDurationMs={firstDefined(block.rows, durationByRowId)}
-                      historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
-                      historicalArtifacts={artifactRowsByBlock.get(block.rows[0]?.id ?? '') ?? []}
-                      onOpenLibrary={onOpenLibrary}
-                      {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
-                      {...(onRetrieve === undefined ? {} : { onRetrieve })}
-                      {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
-                      onCloseSidePreview={closeSidePreview}
-                      {...(props.subagentLog === undefined
-                        ? {}
-                        : { subagentLog: props.subagentLog })}
-                    />
-                  )}
-                </VirtualTurn>
-              );
-            })}
+        <div
+          className={styles.conversationPane}
+          data-scroll-pane="true"
+          data-primary-scroll-region="true"
+          ref={setScrollPane}
+        >
+          <div className={styles.list}>
+            {/*
+             * **少显示了就得说出来，且要说在正文之前。**
+             *
+             * 这一份产物表是带上限拉回来的（`SESSION_LIBRARY_LIMIT`）。不说的话，
+             * 一条产出过六万份文件的会话在屏幕上看起来就是"产物少了一批"，而用户没有
+             * 任何办法分辨那是被截断了还是根本没生成。
+             */}
+            <LibraryTruncationNotice
+              surface="transcript"
+              shown={sessionArtifacts.length}
+              omitted={props.libraryOmitted ?? 0}
+            />
+            <div
+              className={styles.virtualCanvas}
+              data-transcript-virtual-canvas="true"
+              ref={virtual.setCanvas}
+              style={{ height: virtual.totalSize }}
+            >
+              {virtual.visibleItems.map((item) => {
+                const block = blocks[item.index];
+                if (block === undefined) {
+                  return null;
+                }
+                return (
+                  <VirtualTurn
+                    key={item.key}
+                    item={item}
+                    last={item.index === blocks.length - 1}
+                    measure={virtual.measureElement}
+                  >
+                    {block.kind === 'user' ? (
+                      <UserTurn
+                        row={block.row}
+                        today={today}
+                        {...(onOpenFile === undefined ? {} : { onOpenFile })}
+                      />
+                    ) : (
+                      <AssistantTurn
+                        rows={block.rows}
+                        memberTurns={split.turns}
+                        ownedWorkItems={split.ownedWorkItems}
+                        externalTurnActions={props.externalTurnActions}
+                        externalExecution={props.externalExecution}
+                        today={today}
+                        phase={item.index === blocks.length - 1 ? phase : SETTLED}
+                        pendingIds={pendingIds}
+                        outcomes={outcomes}
+                        board={props.board ?? NO_BOARD}
+                        historicalDurationMs={firstDefined(block.rows, durationByRowId)}
+                        historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
+                        historicalArtifacts={artifactRowsByBlock.get(block.rows[0]?.id ?? '') ?? []}
+                        onOpenLibrary={onOpenLibrary}
+                        {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
+                        {...(onRetrieve === undefined ? {} : { onRetrieve })}
+                        {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
+                        onCloseSidePreview={closeSidePreview}
+                        {...(props.subagentLog === undefined
+                          ? {}
+                          : { subagentLog: props.subagentLog })}
+                      />
+                    )}
+                  </VirtualTurn>
+                );
+              })}
+            </div>
+            {props.footer}
           </div>
-          {props.footer}
         </div>
-      </div>
-      <ConversationOutline
-        activeId={virtual.activeKey}
-        blocks={blocks}
-        onNavigate={virtual.scrollToKey}
-      />
-      {preview === null ? null : (
-        <div className={styles.transcriptPreview}>
-          <PreviewOverlay
-            item={preview}
-            metadata={props.library?.find((item) => item.id === preview.id)}
-            onClose={() => setPreview(null)}
-          />
-        </div>
-      )}
-      {explained === null ? null : (
-        <ExplainOverlay
-          explained={explained}
-          onClose={() => {
-            setExplained(null);
-          }}
+        <ConversationOutline
+          activeId={virtual.activeKey}
+          blocks={blocks}
+          onNavigate={virtual.scrollToKey}
         />
-      )}
-    </section>
+        {preview === null ? null : (
+          <div className={styles.transcriptPreview}>
+            <PreviewOverlay
+              item={preview}
+              metadata={props.library?.find((item) => item.id === preview.id)}
+              onClose={() => setPreview(null)}
+            />
+          </div>
+        )}
+        {explained === null ? null : (
+          <ExplainOverlay
+            explained={explained}
+            onClose={() => {
+              setExplained(null);
+            }}
+          />
+        )}
+      </section>
+    </LatestCardsProvider>
   );
 }
 
@@ -814,9 +823,7 @@ function AssistantTurn(props: {
     props.outcomes ?? {},
   );
   const summarized = processRows.length > 0;
-  const contentRows = summarized
-    ? props.rows.filter((row) => !TURN_PROCESS_KINDS.has(row.kind))
-    : props.rows;
+  const contentRows = summarized ? props.rows.filter((row) => !isProcessRow(row)) : props.rows;
   const surfaceView: SurfaceView = {
     replying: REPLYING_STATES.has(state),
     pendingIds: props.pendingIds,
@@ -960,7 +967,7 @@ function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly 
   const kept = rows.filter((row) => !dispatched.has(row.id));
   const nodes: ReactNode[] = [];
   const shown = kept.filter((row) => !isDurationOnly(row));
-  for (const entry of groupMembers(mergeNotices(groupTasks(shown)))) {
+  for (const entry of groupMembers(mergeNotices(shown))) {
     if (Array.isArray(entry)) {
       nodes.push(groupNode(entry as readonly GuiRow[], view));
       continue;
@@ -999,39 +1006,56 @@ function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly 
   return nodes;
 }
 
-/** 成段的行画成哪一张卡：一份任务清单，还是一次派活的黑板。 */
+/** 成段的行画成一次派活的黑板（连着的成员行）。 */
 function groupNode(rows: readonly GuiRow[], view: SurfaceView): ReactNode {
   const key = rows[0]?.id ?? 'group';
-  if (rows[0]?.kind === 'member') {
-    return (
-      <TeamBoard
-        key={key}
-        rows={rows}
-        board={view.board}
-        {...(view.memberTurns === undefined ? {} : { memberTurns: view.memberTurns })}
-        ownedWorkItems={view.ownedWorkItems}
-        /*
-         * **导轨的行怎么画，由这里递过去**：名册卡摆的是同一批行，画法必须与转录里
-         * 那一段逐像素相同（`rules/ux-design-principles.md` §4.2：同一类东西用同一套
-         * 视觉语言）。递函数而不是让 `TeamBoard` 自己 import：那会绕成一个环
-         * （`AppTranscript` → `TeamBoard` → `AppTranscript`）。
-         *
-         * 递归到自己是安全的：成员段里没有 `kind: 'member'` 的行——那是团长段才有的。
-         */
-        renderTrail={(trail) => assistantSurface(trail, { ...view, shelfless: true })}
-      />
-    );
-  }
-  return <TaskListCard key={key} rows={rows} />;
+  return (
+    <TeamBoard
+      key={key}
+      rows={rows}
+      board={view.board}
+      {...(view.memberTurns === undefined ? {} : { memberTurns: view.memberTurns })}
+      ownedWorkItems={view.ownedWorkItems}
+      /*
+       * **导轨的行怎么画，由这里递过去**：名册卡摆的是同一批行，画法必须与转录里
+       * 那一段逐像素相同（`rules/ux-design-principles.md` §4.2：同一类东西用同一套
+       * 视觉语言）。递函数而不是让 `TeamBoard` 自己 import：那会绕成一个环
+       * （`AppTranscript` → `TeamBoard` → `AppTranscript`）。
+       *
+       * 递归到自己是安全的：成员段里没有 `kind: 'member'` 的行——那是团长段才有的。
+       */
+      renderTrail={(trail) => assistantSurface(trail, { ...view, shelfless: true })}
+    />
+  );
 }
 
 /*
- * `task` 与 `member` 都不在里面：任务行走 `TaskListCard`（一份清单一张卡），
- * 成员行走 `TeamBoard`（一次派活一张卡，名册 + 黑板）。走到这里的成员行是漏网的，
- * 画成一张孤零零的过程卡只会让同一队人在屏幕上出现两次。
+ * `member` 不在里面：成员行走 `TeamBoard`（一次派活一张卡，名册 + 黑板）。走到这里的
+ * 成员行是漏网的，画成一张孤零零的过程卡只会让同一队人在屏幕上出现两次。
  */
 const PROCESS_KINDS = new Set(['think', 'tool', 'subagent']);
-const TURN_PROCESS_KINDS = new Set(['think', 'tool', 'task', 'subagent', 'member']);
+const TURN_PROCESS_KINDS = new Set(['think', 'tool', 'subagent', 'member']);
+
+/**
+ * 这一行算不算「过程」（轮次收场后收进过程摘要）。命名空间插件的转录卡（键控清单卡一类）
+ * 与工具卡同属过程；只喂活动面板的描述符根本不上屏，不在此列。
+ */
+function isProcessRow(row: GuiRow): boolean {
+  return (
+    TURN_PROCESS_KINDS.has(row.kind) ||
+    (row.kind === 'view' && row.pluginOwner !== undefined && row.view?.placement !== 'activity')
+  );
+}
+
+/** 过程还在走：未冻结的过程行，或插件卡上仍有未终结的条目标记。 */
+function isActiveProcess(row: GuiRow): boolean {
+  if (row.kind === 'view') {
+    return (row.view?.blocks ?? []).some(
+      (block) => block.kind === 'items' && hasUnsettledMark(block.items),
+    );
+  }
+  return row.frozen === false;
+}
 
 /**
  * 只有能确认成功、没有在飞过程、也没有待处理请求的轮次才能收进“已完成”。
@@ -1055,11 +1079,11 @@ function completedProcessRowsOf(
       row.kind === 'request' &&
       (pendingIds.includes(row.id) || (row.frozen === false && outcomes[row.id] === undefined)),
   );
-  const active = rows.some((row) => TURN_PROCESS_KINDS.has(row.kind) && row.frozen === false);
+  const active = rows.some((row) => isProcessRow(row) && isActiveProcess(row));
   if (unresolved || active) {
     return [];
   }
-  return rows.filter((row) => TURN_PROCESS_KINDS.has(row.kind));
+  return rows.filter(isProcessRow);
 }
 
 /**
@@ -1120,7 +1144,7 @@ const AssistantBodyRow = memo(function AssistantBodyRow(props: {
    * 只按块的种类选 DOM，一个字节的外来 JS 都不跑。
    */
   if (props.row.view !== undefined) {
-    return <PresentationCard view={props.row.view} />;
+    return <PluginViewCard row={props.row} view={props.row.view} />;
   }
   /*
    * **兜底是一行提示，不是 `null`。**

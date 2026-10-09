@@ -9,15 +9,6 @@
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 
 /**
- * 连着的任务行归到**同一张**任务列表卡。
- *
- * 它们本来就是一份清单的若干项，一项一张卡摆在转录里只是把清单拆碎。
- */
-export function groupTasks(rows: readonly GuiRow[]): readonly (GuiRow | readonly GuiRow[])[] {
-  return groupRuns(rows, 'task');
-}
-
-/**
  * 连着的成员行归到**同一张团队黑板卡**。
  *
  * 与任务列表同一条道理：一轮派出去的几个人是**一次派活**，一人一张卡摆在转录里
@@ -37,24 +28,6 @@ export function groupMembers(
     }
     if (Array.isArray(last) && (last as GuiRow[])[0]?.kind === 'member') {
       (last as GuiRow[]).push(row);
-    } else {
-      out.push([row]);
-    }
-  }
-  return out;
-}
-
-/** 连着的同类行并成一段。两处分组（任务、成员）本来就是同一件事，别写两遍。 */
-function groupRuns(rows: readonly GuiRow[], kind: string): readonly (GuiRow | readonly GuiRow[])[] {
-  const out: (GuiRow | GuiRow[])[] = [];
-  for (const row of rows) {
-    const last = out[out.length - 1];
-    if (row.kind !== kind) {
-      out.push(row);
-      continue;
-    }
-    if (Array.isArray(last)) {
-      last.push(row);
     } else {
       out.push([row]);
     }

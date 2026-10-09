@@ -108,8 +108,6 @@ export type ValuePolicy =
   | 'text'
   /** 协议不解释的载荷：降级为脱敏后的文本。 */
   | 'payload'
-  /** 标量数组。 */
-  | 'scalar-list'
   /**
    * 只留末段的名字数组。
    *
@@ -171,12 +169,12 @@ function applyRule(rule: FieldRule, value: unknown, redactor: Redactor): Redacte
       ? { value: undefined, omitted: 0 }
       : { value: redactor.payload(value), omitted: 0 };
   }
-  if (rule === 'scalar-list' || rule === 'name-list') {
+  if (rule === 'name-list') {
     if (!Array.isArray(value)) {
       return { value: undefined, omitted: 1 };
     }
     const items = value
-      .map((item) => scalarOf(rule === 'name-list' ? lastSegment(item) : item, redactor))
+      .map((item) => scalarOf(lastSegment(item), redactor))
       .filter((item) => item !== undefined);
     return { value: items, omitted: 0 };
   }
@@ -305,7 +303,6 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
       list: { locator: 'scalar', mediaType: 'scalar', bytes: 'scalar', name: 'text' },
     },
   }),
-  'work.injected': eventMap({ text: 'text', workIds: 'scalar-list' }),
   /*
    * 一次运行怎么收的场、烧了多少（协议次版本 14）。
    *

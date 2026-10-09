@@ -44,6 +44,7 @@ export function applyNamespaced(
     return { ...state, lastSeq: seq, seen };
   }
   const control = presentationControlOf(raw);
+  const arrival = state.rows.reduce((max, one) => Math.max(max, one.viewArrival ?? 0), 0) + 1;
   const id =
     control.key === undefined
       ? `${frame.runId === undefined ? '' : `${frame.runId}-`}foreign-${String(seq)}`
@@ -56,6 +57,8 @@ export function applyNamespaced(
     name: frame.type,
     view,
     pluginOwner: frame.owner.pluginId,
+    ...(control.key === undefined ? {} : { viewKey: control.key }),
+    viewArrival: arrival,
     ...(control.absorbsToolCallId === undefined
       ? {}
       : { absorbs: { callId: control.absorbsToolCallId, runId: frame.runId } }),

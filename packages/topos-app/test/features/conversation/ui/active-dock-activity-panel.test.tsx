@@ -1,154 +1,194 @@
 /**
- * **活动面板本体**：进度那一格、依赖那一格、以及"这条会话没见过的项"在面板上有一行。
+ * **活动面板本体**：总进度那一格、每插件上限的超出说明、停用脚注、过渡期两类的依赖那一格。
  *
- * 判据一律落在 `data-*` 与结构上，不断言文案、不断言样式（CLAUDE.md；措辞一改就红的
- * 用例是噪音，`topos/no-presentation-assertion` 机检着这条）。
- *
- * 面板的老行为（空则不渲染、切会话不残留、点击导航、窄窗口折叠）在
- * `active-dock-panel.test.tsx` 里，那份一个字都没动。
+ * 判据一律落在 `data-*` 与结构上，不断言文案、不断言样式（`topos/no-presentation-assertion`）。
+ * 通用行来自中性合成 owner 的活动描述符。
  */
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  DOCK_PER_OWNER_LIMIT,
+  type DockPlugins,
+} from '@/features/conversation/model/activity/active-dock.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
-import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import { ActiveDock, type DockPluginInfo } from '@/features/conversation/ui/activity/ActiveDock.js';
+import type { WorkItemView } from '@topos/plugin-work/wire';
+
+import { activityRows, FIXTURE_OWNER } from '../../../fixtures/plugin-activity.js';
 
 const WIDE_VIEWPORT = 1600;
-
-function setViewportWidth(width: number): void {
-  Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: width });
-}
+const OTHER_OWNER = '@fixture/other';
 
 beforeEach(() => {
-  setViewportWidth(WIDE_VIEWPORT);
+  Object.defineProperty(window, 'innerWidth', {
+    writable: true,
+    configurable: true,
+    value: WIDE_VIEWPORT,
+  });
 });
 
 afterEach(() => {
   cleanup();
 });
 
-function itemOf(overrides: Partial<WorkItemView> & { readonly id: string }): WorkItemView {
+function progressOf(): readonly (string | null | undefined)[] {
+  const node = document.querySelector('[data-dock-progress]');
+  return [node?.getAttribute('data-progress-done'), node?.getAttribute('data-progress-total')];
+}
+
+function infoOf(dock: Partial<DockPlugins> = {}, onManage?: () => void): DockPluginInfo {
   return {
-    title: `任务 ${overrides.id}`,
-    status: 'pending',
-    scope: 'session',
-    assignee: 'self',
-    ...overrides,
+    dock: { dependsOn: () => false, disabled: () => false, ...dock },
+    titleOf: (owner) => `插件 ${owner}`,
+    ...(onManage === undefined ? {} : { onManage }),
   };
 }
 
-const runningTask: GuiRow = {
-  id: 'task-t1',
-  kind: 'task',
-  seq: 1,
-  frozen: false,
-  preview: '注册插件',
-  status: 'in_progress',
-};
-
-function progressNode(): Element | null {
-  return document.querySelector('[data-dock-progress]');
-}
-
-describe('活动面板：全局进度', () => {
-  it('进度包含当前任务的关联子项，即使子项尚未建立转录行', () => {
-    const tree = [
-      itemOf({ id: 't1', status: 'in_progress' }),
-      itemOf({ id: 'w-1', parentId: 't1', scope: 'workspace', status: 'done' }),
-      itemOf({ id: 'w-2', parentId: 't1', scope: 'workspace', status: 'done' }),
-      itemOf({ id: 'w-3', parentId: 't1', scope: 'workspace', status: 'pending' }),
-    ];
-    render(<ActiveDock rows={[runningTask]} tree={tree} />);
-    expect([
-      progressNode()?.getAttribute('data-progress-done'),
-      progressNode()?.getAttribute('data-progress-total'),
-    ]).toEqual(['2', '4']);
+describe('活动面板：总进度', () => {
+  it('按活动条目汇总：终态离开列表但计入分母，done 才计分子', () => {
+    const rows = activityRows([
+      { key: 'a', status: 'done' },
+      { key: 'b', status: 'failed' },
+      { key: 'c', status: 'running' },
+    ]);
+    render(<ActiveDock rows={rows} />);
+    expect(progressOf()).toEqual(['1', '3']);
+    expect(document.querySelectorAll('[data-active-dock-list] [data-dock-row]')).toHaveLength(1);
   });
 
-  /**
-   * 基线帧要等这一轮第一次碰工作项才发，在那之前树是空的。那时报一个 0/0 的进度条
-   * 是在断言一件它答不上来的事。
-   */
-  it('树为空时不摆进度那一格，面板本身照常在', () => {
-    render(<ActiveDock rows={[runningTask]} />);
+  it('没有可数的状态时不摆进度那一格，面板本身照常在', () => {
+    render(<ActiveDock rows={activityRows([{ key: 'a' }])} />);
     expect(document.querySelector('[data-active-dock]')).not.toBeNull();
-    expect(progressNode()).toBeNull();
+    expect(document.querySelector('[data-dock-progress]')).toBeNull();
+  });
+
+  it('总进度有一个非空的读屏名', () => {
+    render(<ActiveDock rows={activityRows([{ key: 'a', status: 'running' }])} />);
+    expect(
+      (document.querySelector('[data-dock-progress]')?.getAttribute('aria-label') ?? '').length,
+    ).toBeGreaterThan(0);
   });
 
   /*
-   * **哨兵，不是区分力断言**：当前实现里没有任何一行代码会画出这几个标记，任何
-   * "不特意新增它们"的实现都会让这条绿——手工变异检验对它一处都杀不掉。留着是为了
-   * 钉住 D5 的两条裁决（不做「每位成员各自的 n/m」与「这位成员当前在做什么」，
-   * 参考图那格「0 消息」空着），真有人补上这几格时它才会红。
-   * **不要把它算进这次改动的变异检验成绩里。**
+   * **哨兵，不是区分力断言**：实现里没有任何代码会画出这几个标记；留着钉住 D5 的两条裁决
+   * （不做「每位成员各自的 n/m」与累计消息计数）。不要把它算进变异检验成绩。
    */
   it('不出现按成员分的进度、也不出现累计消息计数', () => {
-    const tree = [itemOf({ id: 'm1', status: 'in_progress', assignee: 'topos.team.member' })];
-    render(<ActiveDock rows={[]} tree={tree} />);
+    const member: GuiRow = {
+      id: 'member::侦查手::m1',
+      kind: 'member',
+      seq: 1,
+      frozen: false,
+      name: '侦查手',
+      status: 'running',
+    };
+    render(<ActiveDock rows={[member]} />);
     const panel = document.querySelector('[data-active-dock]');
     expect(panel?.querySelector('[data-dock-member-progress]')).toBeNull();
-    expect(panel?.querySelector('[data-dock-member-current]')).toBeNull();
     expect(panel?.querySelector('[data-dock-message-count]')).toBeNull();
   });
 });
 
-describe('活动面板：这条会话没见过的项', () => {
-  /**
-   * **换数据源的全部理由。** 这一项在 `TranscriptState.rows` 里一行都没有
-   * （`resetRows` 明写没见过的项不建行），此前它在面板上根本不存在。
-   */
-  it('与会话任务关联的跨会话项在面板上有自己的一行', () => {
-    const tree = [
-      itemOf({ id: 'root', status: 'done' }),
-      itemOf({ id: 'w-9', parentId: 'root', scope: 'workspace', status: 'in_progress' }),
-    ];
-    render(<ActiveDock rows={[]} tree={tree} />);
-    expect(document.querySelectorAll('[data-active-dock-list] [data-dock-row]')).toHaveLength(1);
-    expect(document.querySelector('[data-dock-row="task-w-9"]')).not.toBeNull();
+describe('活动面板：每插件上限与停用', () => {
+  it('超出上限的插件在它最后一行之后跟一条超出说明，别的插件后面没有', () => {
+    const many = Array.from({ length: DOCK_PER_OWNER_LIMIT + 3 }, (_, index) => ({
+      key: `a${String(index)}`,
+      status: 'running',
+    }));
+    const rows = activityRows([...many, { key: 'b', owner: OTHER_OWNER, status: 'running' }]);
+    render(<ActiveDock rows={rows} plugins={infoOf()} />);
+
+    const list = document.querySelector('[data-active-dock-list]');
+    const children = [...(list?.children ?? [])];
+    const notes = children.filter((node) => node.hasAttribute('data-dock-overflow'));
+    expect(list?.querySelectorAll('[data-dock-row]')).toHaveLength(DOCK_PER_OWNER_LIMIT + 1);
+    expect(notes).toHaveLength(1);
+    // 超出说明紧跟在该插件第 12 行之后、另一个插件的行之前。
+    expect(children.indexOf(notes[0] as Element)).toBe(DOCK_PER_OWNER_LIMIT);
+    expect(notes[0]?.textContent?.includes(String(3))).toBe(true);
   });
 
-  /**
-   * 点它落到降级链第③档——**那正是诚实的结果**：这一项确实不在这条对话里，
-   * 滚到一个不存在的位置才是错的（`data-dock-target` 那条锚点裁决继续有效）。
-   */
-  it('点它给出看得见的反馈，而不是静默无反应', () => {
-    const tree = [
-      itemOf({ id: 'root', status: 'done' }),
-      itemOf({ id: 'w-9', parentId: 'root', scope: 'workspace', status: 'in_progress' }),
-    ];
-    render(<ActiveDock rows={[]} tree={tree} />);
-    fireEvent.click(document.querySelector('[data-dock-row="task-w-9"]') as HTMLElement);
-    expect(document.querySelector('[data-dock-row-missing]')).not.toBeNull();
-  });
-
-  it('树上有行的那一项仍然滚到转录里它自己那一行', () => {
-    const target = document.createElement('div');
-    target.setAttribute('data-dock-target', 'task-t1');
-    document.body.appendChild(target);
-    const scrollIntoView = vi.fn();
-    target.scrollIntoView = scrollIntoView;
-
-    render(
-      <ActiveDock rows={[runningTask]} tree={[itemOf({ id: 't1', status: 'in_progress' })]} />,
+  it('徽章上的未完成数把超出上限没画出来的那几项也算上', () => {
+    Object.defineProperty(window, 'innerWidth', {
+      writable: true,
+      configurable: true,
+      value: 800,
+    });
+    const many = Array.from({ length: DOCK_PER_OWNER_LIMIT + 2 }, (_, index) => ({
+      key: `a${String(index)}`,
+      status: 'running',
+    }));
+    render(<ActiveDock rows={activityRows(many)} plugins={infoOf()} />);
+    expect(document.querySelector('[data-active-dock-count]')?.textContent).toBe(
+      String(DOCK_PER_OWNER_LIMIT + 2),
     );
-    fireEvent.click(document.querySelector('[data-dock-row="task-t1"]') as HTMLElement);
+  });
 
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
-    target.remove();
+  it('本次打开期间刚停用的插件：它的行移除，留一条脚注，「管理插件」走宿主给的去处', () => {
+    const rows = activityRows([
+      { key: 'a', status: 'running' },
+      { key: 'b', owner: OTHER_OWNER, status: 'running' },
+    ]);
+    const onManage = vi.fn();
+    const { rerender } = render(<ActiveDock rows={rows} plugins={infoOf({}, onManage)} />);
+    expect(document.querySelector('[data-dock-disabled]')).toBeNull();
+
+    const disabled = infoOf({ disabled: (owner) => owner === FIXTURE_OWNER }, onManage);
+    rerender(<ActiveDock rows={rows} plugins={disabled} />);
+
+    expect(document.querySelectorAll('[data-active-dock-list] [data-dock-row]')).toHaveLength(1);
+    const note = document.querySelector('[data-dock-disabled]');
+    expect(note).not.toBeNull();
+    fireEvent.click(note?.querySelector('button') as HTMLElement);
+    expect(onManage).toHaveBeenCalledTimes(1);
+  });
+
+  it('打开面板时就已停用的插件不留脚注——没见过它在用，就没有「刚停用」可说', () => {
+    const rows = activityRows([
+      { key: 'a', status: 'running' },
+      { key: 'b', owner: OTHER_OWNER, status: 'running' },
+    ]);
+    render(
+      <ActiveDock rows={rows} plugins={infoOf({ disabled: (owner) => owner === FIXTURE_OWNER })} />,
+    );
+    expect(document.querySelector('[data-dock-disabled]')).toBeNull();
   });
 });
 
-describe('活动面板：依赖的呈现', () => {
+describe('活动面板：过渡期成员行的依赖那一格', () => {
+  function itemOf(overrides: Partial<WorkItemView> & { readonly id: string }): WorkItemView {
+    return {
+      title: `任务 ${overrides.id}`,
+      status: 'pending',
+      scope: 'session',
+      assignee: 'topos.team.member',
+      ...overrides,
+    };
+  }
+
+  const member: GuiRow = {
+    id: 'member::侦查手::t3',
+    kind: 'member',
+    seq: 1,
+    frozen: false,
+    name: '侦查手',
+    status: 'running',
+  };
+
+  function dependsNode(): Element | null | undefined {
+    return document
+      .querySelector(`[data-dock-row="${member.id}"]`)
+      ?.parentElement?.querySelector('[data-dock-row-depends]');
+  }
+
   it('单前置画成一条连线，条数与还差几项都摆在结构上', () => {
     const tree = [
-      itemOf({ id: 't1', title: '收集资料', status: 'pending' }),
+      itemOf({ id: 't1', title: '收集资料' }),
       itemOf({ id: 't3', status: 'blocked', dependsOn: ['t1'] }),
     ];
-    render(<ActiveDock rows={[]} tree={tree} />);
-    const depends = document
-      .querySelector('[data-dock-row="task-t3"]')
-      ?.parentElement?.querySelector('[data-dock-row-depends]');
+    render(<ActiveDock rows={[member]} tree={tree} />);
+    const depends = dependsNode();
     expect([
       depends?.getAttribute('data-depends-shape'),
       depends?.getAttribute('data-depends-count'),
@@ -158,14 +198,12 @@ describe('活动面板：依赖的呈现', () => {
 
   it('多前置画成一次汇合', () => {
     const tree = [
-      itemOf({ id: 't1', title: '收集资料', status: 'pending' }),
-      itemOf({ id: 't2', title: '整理提纲', status: 'pending' }),
+      itemOf({ id: 't1', title: '收集资料' }),
+      itemOf({ id: 't2', title: '整理提纲' }),
       itemOf({ id: 't3', status: 'blocked', dependsOn: ['t1', 't2'] }),
     ];
-    render(<ActiveDock rows={[]} tree={tree} />);
-    const depends = document
-      .querySelector('[data-dock-row="task-t3"]')
-      ?.parentElement?.querySelector('[data-dock-row-depends]');
+    render(<ActiveDock rows={[member]} tree={tree} />);
+    const depends = dependsNode();
     expect([
       depends?.getAttribute('data-depends-shape'),
       depends?.getAttribute('data-depends-count'),
@@ -173,24 +211,10 @@ describe('活动面板：依赖的呈现', () => {
     ]).toEqual(['join', '2', '2']);
   });
 
-  it('前置全 done 的项不摆这一格', () => {
-    const tree = [
-      itemOf({ id: 't1', status: 'done' }),
-      itemOf({ id: 't3', status: 'in_progress', dependsOn: ['t1'] }),
-    ];
-    render(<ActiveDock rows={[]} tree={tree} />);
-    expect(document.querySelector('[data-dock-row-depends]')).toBeNull();
-  });
-
-  /**
-   * **不把不透明标识摆上屏。** 工作项标识按协议是不透明串，这个仓库为同款毛病修过
-   * 两次（「任务列表 cmsk-research」「等待专家 1391874d-…」）。悬空的前置解析不到
-   * 标题，那一句就少说一半，而不是退回去摆标识。
-   */
   it('悬空的前置照样摆这一格，但整块文字里不出现那个标识', () => {
-    const tree = [itemOf({ id: 't3', status: 'pending', dependsOn: ['op4qu3-not-on-tree'] })];
-    render(<ActiveDock rows={[]} tree={tree} />);
-    const depends = document.querySelector('[data-dock-row-depends]');
+    const tree = [itemOf({ id: 't3', dependsOn: ['op4qu3-not-on-tree'] })];
+    render(<ActiveDock rows={[member]} tree={tree} />);
+    const depends = dependsNode();
     expect(depends).not.toBeNull();
     expect(depends?.textContent?.includes('op4qu3-not-on-tree')).toBe(false);
     expect(depends?.getAttribute('title')?.includes('op4qu3-not-on-tree')).toBe(false);

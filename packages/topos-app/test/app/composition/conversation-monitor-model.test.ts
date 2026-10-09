@@ -38,7 +38,7 @@ describe('任务监控按当前会话事实组配模块', () => {
   it('只注册有内容的模块，并按任务、产出、团队排序', () => {
     const model = monitorModelOf({
       rows: [
-        row({ id: 'task-w1', kind: 'task', preview: '检查交付', status: 'in_progress' }),
+        row({ id: 'subagent-s1', kind: 'subagent', name: 'researcher', status: 'running' }),
         row({ id: 'tool-1', kind: 'tool', name: 'external__workspace__read_file' }),
       ],
       tree: [],

@@ -5,7 +5,6 @@ export type GuiRowKind =
   | 'text'
   | 'think'
   | 'tool'
-  | 'task'
   | 'subagent'
   /**
    * 团队成员的一次执行。**与 `subagent` 分开的一类**：子代理是一次性的上下文防火墙，
@@ -178,8 +177,7 @@ export interface GuiRow {
    */
   readonly supersedes?: string | undefined;
   /**
-   * 这件事**谁在干**：`self` / `job` / `subagent` / `member` / `user`
-   * （协议的 `WorkItemView.assignee`，不透明分类）。
+   * 这件事**谁在干**：执行者的不透明分类（过渡期子代理 / 成员行从工作项树上取）。
    *
    * 它必须一路带到界面：少了它，一条正在后台跑的作业和一条 agent 自己顺手记下的
    * 清单项在屏幕上长得一模一样——用户没有任何办法看出"有东西在背后跑着"。
@@ -197,29 +195,6 @@ export interface GuiRow {
    * 那行字连信息量都没有。
    */
   readonly argBytes?: number | undefined;
-  /**
-   * 受阻卡在什么上（协议的 `WorkBlockedView.kind`，同样不透明）。
-   *
-   * 只有 `status === 'blocked'` 时有意义。没有它，界面只能画一个灰掉的"受阻"，
-   * 说不出等的是人、是依赖，还是配额。
-   */
-  readonly blockedKind?: string | undefined;
-  /**
-   * 受阻时**去看哪个东西**（协议的 `WorkBlockedView.ref`）。
-   *
-   * 与 `blockedKind` 分开是因为它们是两个问题：那个答"为什么停着"（等依赖 / 等审批 /
-   * 等回复 / 等配额，闭集，界面据此分支），这个答"停在谁身上"（开集，一个可定位的
-   * 标识——等依赖时是被等那一项的 `id`，等回复时是那次请求的标识）。只留 `kind`
-   * 的后果是：一条「等待依赖」的项在屏幕上只是一个不动的标记，没有任何东西说得出
-   * 该去推树上的哪一项，而那正是用户此刻唯一需要知道的事。
-   *
-   * **它是内部标识，不是给人读的一句话**：界面拿它反查另一行、画依赖连线，屏幕上
-   * 露出的仍是那一行自己的标题（`rules/user-facing-copy.md`）。
-   *
-   * **缺席就是缺席**：上游没给标识时不写这个键，界面才判得出"没有可定位的对象"，
-   * 而不是拿一个空串去反查一条不存在的项。
-   */
-  readonly blockedRef?: string | undefined;
   /**
    * 这一条提示**连着重复了几次**。只有渲染层合并出来的行才有。
    *
@@ -241,6 +216,13 @@ export interface GuiRow {
   readonly toolOwner?: string | undefined;
   /** 命名空间卡片行：平台从事件类型解析出的 owner（插件标识），插件自报不算。 */
   readonly pluginOwner?: string | undefined;
+  /** 命名空间卡片行：描述符的键（键控替换与活动面板导航锚点都按 (owner, key) 生成）。 */
+  readonly viewKey?: string | undefined;
+  /**
+   * 命名空间卡片行的**到达次序**（本会话内单调递增）。帧序号按运行各自计数、跨运行不可比，
+   * 「该插件最新一张卡」这类判据（焦点只认最新那张）只能按它比。
+   */
+  readonly viewArrival?: number | undefined;
   /** 命名空间卡片行：它替哪一次工具调用说话（同一轮、同 owner 才生效）。 */
   readonly absorbs?: { readonly callId: string; readonly runId: string | undefined } | undefined;
 }

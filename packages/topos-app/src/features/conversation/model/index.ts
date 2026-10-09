@@ -1,5 +1,9 @@
 export type { BackgroundProcessPort } from '@/features/conversation/model/activity/background-processes.js';
-export { activeDockViewOf } from '@/features/conversation/model/activity/active-dock.js';
+export {
+  activeDockViewOf,
+  NO_DOCK_PLUGINS,
+  type DockPlugins,
+} from '@/features/conversation/model/activity/active-dock.js';
 export { conversationWorkTreeOf } from '@/features/conversation/model/activity/conversation-work-tree.js';
 export type { ConversationService } from '@/features/conversation/model/conversation-service.js';
 export {

@@ -61,7 +61,7 @@ describe('foldSessionReplay · 原生事件回放归声明 owner', () => {
   it('原生事件按在场 owner 的条目解释，core 不再抢先给 canonical 解释', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
-      { type: 'work.injected', text: '待办', workIds: ['w1', 'w2'] },
+      { type: 'extension', extType: 'plugin.p_Zml4dHVyZQ.injected', payload: { text: '待办' } },
       subagentReport({ subagentId: 'a1', expert: 'research', status: 'failed' }),
       {
         type: 'member.wakeup',
@@ -72,13 +72,17 @@ describe('foldSessionReplay · 原生事件回放归声明 owner', () => {
       },
       runSettled({ runId: 'r1' }),
     );
-    const workOwner = (event: SessionEvent) =>
-      event.type === 'work.injected'
-        ? ({ kind: 'work', text: `owner：${event.text}` } as const)
+    const owner = (event: SessionEvent) =>
+      event.type === 'extension' && event.extType === 'plugin.p_Zml4dHVyZQ.injected'
+        ? ({
+            kind: 'notice',
+            level: 'info',
+            message: `owner：${String(event.payload.text)}`,
+          } as const)
         : undefined;
 
-    expect(runAt(records, 0, undefined, workOwner).entries).toEqual([
-      { kind: 'work', seq: 2, text: 'owner：待办' },
+    expect(runAt(records, 0, undefined, owner).entries).toEqual([
+      { kind: 'notice', seq: 2, level: 'info', message: 'owner：待办' },
       { kind: 'other', seq: 3, eventType: 'subagent.report' },
       { kind: 'other', seq: 4, eventType: 'member.wakeup' },
     ]);
@@ -304,7 +308,11 @@ function twoRunLog() {
     runModel('r1', 'gpt-5'),
     turnStarted(at('2026-03-01T10:00:00Z')),
     userMessage('调研万科发展始末'),
-    { type: 'work.injected', text: '上次查到的东西' },
+    {
+      type: 'extension',
+      extType: 'plugin.p_Zml4dHVyZQ.injected',
+      payload: { text: '上次查到的东西' },
+    },
     assistantMessage({
       text: '我先查一下',
       toolCalls: [toolCall('c1', 'Grep', { q: 'a' })],
@@ -800,8 +808,8 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
       runModel('r1', 'gpt-5'),
       turnStarted(at('2026-03-01T10:00:00Z')),
       userMessage('嗨'),
-      { type: 'work.injected', text: 'm' },
-      { type: 'work.injected', text: 'w', workIds: ['w1'] },
+      { type: 'extension', extType: 'plugin.p_Zml4dHVyZQ.injected', payload: { text: 'm' } },
+      { type: 'extension', extType: 'plugin.p_Zml4dHVyZQ.injected', payload: { text: 'w' } },
       assistantMessage({ text: '在', toolCalls: [toolCall('c1', 'Read')] }),
       toolResult({ callId: 'c1', name: 'Read' }),
       subagentReport({ subagentId: 'a1', expert: 'research' }),
@@ -969,7 +977,7 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
   it('owner 缺席时平台消息保留自己的字段，原生插件事件降为通用条目', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
-      { type: 'work.injected', text: '待办', workIds: ['w1', 'w2'] },
+      { type: 'extension', extType: 'plugin.p_Zml4dHVyZQ.injected', payload: { text: '待办' } },
       {
         type: 'user.message',
         text: '看这张图',
@@ -981,7 +989,12 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
 
     const one = runAt(records, 0);
     expect(one.entries).toEqual([
-      { kind: 'other', seq: 2, eventType: 'work.injected' },
+      {
+        kind: 'other',
+        seq: 2,
+        eventType: 'extension',
+        extType: 'plugin.p_Zml4dHVyZQ.injected',
+      },
       { kind: 'user', seq: 3, text: '看这张图', attachments: 1 },
       { kind: 'other', seq: 4, eventType: 'subagent.report' },
     ]);

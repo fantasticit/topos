@@ -9,9 +9,14 @@ import {
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.js';
-import { TaskListCard } from '@/features/conversation/ui/transcript/TaskListCard.js';
 import { PROCESS_KIND_LABELS } from '@/shared/lib/process-names.js';
 import type { ServerFrame } from '@topos/core/protocol';
+
+import {
+  cardFrameOf,
+  rowsOfFrames,
+  type FixtureItem,
+} from '../../../../fixtures/plugin-activity.js';
 
 afterEach(cleanup);
 
@@ -358,86 +363,76 @@ describe('过程卡片详情走 markdown', () => {
   });
 });
 
-const taskRows: readonly GuiRow[] = [
-  {
-    id: 'task-t1',
-    kind: 'task',
-    seq: 1,
-    frozen: false,
-    preview: '注册插件',
-    status: 'in_progress',
-  },
-  { id: 'task-t2', kind: 'task', seq: 1, frozen: true, preview: '写测试', status: 'done' },
-];
+/** 中性合成 owner 的键控清单卡：转录里一张通用 `PresentationCard`（硬切 C4 之后的形态）。 */
+function cardRows(
+  cards: readonly { readonly items: readonly FixtureItem[]; readonly expanded?: boolean }[],
+) {
+  return rowsOfFrames(
+    cards.map((card, index) =>
+      cardFrameOf(index + 1, {
+        key: 'run:r1',
+        items: card.items,
+        ...(card.expanded === undefined ? {} : { initiallyExpanded: card.expanded }),
+      }),
+    ),
+  );
+}
 
-describe('任务列表卡片', () => {
-  it('多条任务归到同一张卡，每项一行', () => {
-    render(<TaskListCard rows={taskRows} />);
-    expect(document.querySelectorAll('[data-task-list]')).toHaveLength(1);
-    expect(document.querySelectorAll('[data-task-list] [data-row="task"]')).toHaveLength(2);
+function renderPane(rows: readonly GuiRow[]): void {
+  render(
+    <TranscriptPane
+      transcript={{ rows, lastSeq: rows.length, seen: new Set<string>() }}
+      session={undefined}
+    />,
+  );
+}
+
+describe('插件清单卡', () => {
+  it('同一把键后到的帧整张替换先到的那张，转录里只有一张卡', () => {
+    renderPane(
+      cardRows([
+        { items: [{ key: 'item:1', label: '注册插件', mark: 'running' }] },
+        {
+          items: [
+            { key: 'item:1', label: '注册插件', mark: 'done' },
+            { key: 'item:2', label: '写测试', mark: 'running' },
+          ],
+        },
+      ]),
+    );
+    expect(document.querySelectorAll('[data-dock-card-targets]')).toHaveLength(1);
+    expect(
+      [...document.querySelectorAll('[data-presentation-item]')].map((node) =>
+        node.getAttribute('data-mark'),
+      ),
+    ).toEqual(['done', 'running']);
   });
 
-  it('还有在跑的就展开，全干完了默认收起', async () => {
+  it('描述符要求初始收起时收起，点开后条目出现', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
-    const { unmount } = render(<TaskListCard rows={taskRows} />);
-    expect(document.querySelector('[data-process-content]')).not.toBeNull();
-    unmount();
-    render(<TaskListCard rows={[taskRows[1] as GuiRow]} />);
-    expect(document.querySelector('[data-process-content]')).toBeNull();
+    renderPane(
+      cardRows([{ items: [{ key: 'item:1', label: '写测试', mark: 'done' }], expanded: false }]),
+    );
+    expect(document.querySelector('[data-presentation-item]')).toBeNull();
     await user.click(document.querySelector('[data-process-toggle]') as HTMLElement);
-    expect(document.querySelectorAll('[data-task-list] [data-row="task"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-presentation-item]')).toHaveLength(1);
   });
 
-  it('每一项保留焦点标记与状态', () => {
-    render(<TaskListCard rows={[{ ...(taskRows[0] as GuiRow), focused: true }]} />);
-    const item = document.querySelector('[data-row="task"]');
-    expect(item?.getAttribute('data-work-focus')).toBe('true');
-    expect(item?.getAttribute('data-status')).toBe('in_progress');
-  });
-
-  it('转录里连着的任务行归到同一张任务列表卡', () => {
-    render(
-      <TranscriptPane
-        transcript={{ rows: taskRows, lastSeq: 1, seen: new Set<string>() }}
-        session={undefined}
-      />,
+  it('条目标题里的专家引用画成 mention 芯片，不是原文', () => {
+    renderPane(
+      cardRows([
+        {
+          items: [
+            { key: 'item:s1', label: '@expert{reviewer} 检查一个地铁牌', mark: 'pending' },
+            { key: 'item:e1', label: '@expert{writer} 华为调研', mark: 'pending' },
+          ],
+        },
+      ]),
     );
-    expect(document.querySelectorAll('[data-task-list]')).toHaveLength(1);
-    expect(document.querySelectorAll('[data-task-list] [data-row="task"]')).toHaveLength(2);
-  });
-
-  it('标题里的专家引用画成 mention 芯片，不是原文', () => {
-    render(
-      <TaskListCard
-        rows={[
-          {
-            id: 'task-s1',
-            kind: 'task',
-            seq: 1,
-            frozen: false,
-            preview: '@expert{reviewer} 检查一个地铁牌',
-            status: 'todo',
-          },
-          {
-            id: 'task-e1',
-            kind: 'task',
-            seq: 1,
-            frozen: false,
-            preview: '@expert{writer} 华为调研',
-            status: 'todo',
-          },
-        ]}
-      />,
+    const ids = [...document.querySelectorAll('[data-mention-kind="expert"]')].map((node) =>
+      node.getAttribute('data-mention-id'),
     );
-    expect(
-      document.querySelector(
-        '[data-task="task-s1"] [data-mention-kind="expert"][data-mention-id="reviewer"]',
-      ),
-    ).not.toBeNull();
-    expect(
-      document.querySelector(
-        '[data-task="task-e1"] [data-mention-kind="expert"][data-mention-id="writer"]',
-      ),
-    ).not.toBeNull();
+    expect(ids).toEqual(['reviewer', 'writer']);
+    expect(document.body.textContent?.includes('@expert{')).toBe(false);
   });
 });

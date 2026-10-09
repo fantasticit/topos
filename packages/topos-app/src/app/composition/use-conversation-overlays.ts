@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import type { AppAction } from '@/app/composition/app-state.js';
+import { disabledOwnersOf, dockPluginInfoOf } from '@/app/composition/plugin-activity-info.js';
 import { conversationOverlaySurfaces } from '@/app/composition/use-root-derivations.js';
 import {
   catalogInspectorSurfaces,
@@ -20,15 +21,17 @@ export function useConversationOverlays(
   dispatch: (action: AppAction) => void,
 ) {
   const pinned = current?.presentation?.pinned === true;
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    // 「插件」页缺省落在「插件」页签（AppPanes 的 defaultTab）。
+    const onManagePlugins = () => dispatch({ type: 'route', route: 'plugins' });
+    return {
       surfaces: conversationOverlaySurfaces(catalog, pinned),
-      inspector: {
-        surfaces: catalogInspectorSurfaces(catalog),
-        // 「插件」页缺省落在「插件」页签（AppPanes 的 defaultTab）。
-        onManagePlugins: () => dispatch({ type: 'route', route: 'plugins' }),
+      inspector: { surfaces: catalogInspectorSurfaces(catalog), onManagePlugins },
+      // 插件转录卡与活动面板的处境：依赖图、停用态与插件名（design §23.9）。
+      activity: {
+        plugins: dockPluginInfoOf(catalog, onManagePlugins),
+        disabledOwners: disabledOwnersOf(catalog),
       },
-    }),
-    [catalog, dispatch, pinned],
-  );
+    };
+  }, [catalog, dispatch, pinned]);
 }

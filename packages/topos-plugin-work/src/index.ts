@@ -4,10 +4,9 @@
  * 它此前是 `@topos/core` 的 `src/work/` + `src/tools/work-tools.ts` +
  * `src/composition/work-publish.ts` + `src/composition/work-dispatch.ts` +
  * `prompts/24-work.md` + `prompts/26-approval.md`，一共六处。外置之后 core 那边留下的
- * 只有**词汇表**：`WorkInjectedEvent` 已经冻进 v1、已经写进历史会话日志，搬走它等于改
- * 一次线上契约（协调裁决一）；协议层的 `WorkItemView` / `work.delta` / `work.focus`
- * 同理留在 `@topos/core/protocol`——`protocol/` 零运行时依赖是它存在的全部理由，
- * 而 webview 引的正是它。
+ * 只有**词汇表**；硬切 C4（design §23.3）之后连词汇表也收回本包：线上形状与增量
+ * 语义住在浏览器安全的 `./wire` 子入口，事件走插件命名空间 `plugin.<pluginKey>.*`，
+ * 注入事件改为内联封存模型投影的扩展事件。
  *
  * **一条实现、一条投影规则、一个装配字段都没留下**：`ToolSuiteConfig.work` /
  * `workExecutors`、`ToolSuite.workStore`、`Agent.workStore`、`prompt-flags.ts` 里那两行、
@@ -188,7 +187,13 @@ export {
 export { publishingWorkStore, workItemViewOf, type PublishingStoreOptions } from './publish.js';
 export { dispatchingWorkStore, type DispatchingStoreOptions } from './dispatch.js';
 
-export { WORK_INJECTED_EVENT, projectWorkInjected } from './events.js';
+export {
+  WORK_INJECTED_EVENT,
+  workInjectedEvent,
+  workInjectedTextOf,
+  type WorkInjectedEvent,
+  type WorkInjectedPayload,
+} from './events.js';
 
 export {
   APPROVAL_PROMPT_FLAG,
@@ -196,7 +201,6 @@ export {
   WORK_CONFIG_KEY,
   WORK_CATALOG_PROMPT_FLAG,
   WORK_INJECT_FAILED_CODE,
-  WORK_PLUGIN_ID,
   WORK_PROMPTS_DIR,
   WORK_PROMPT_FLAG,
   WorkGenerationSnapshotMismatchError,
@@ -225,3 +229,6 @@ export {
   jobSettledDisplayEvent,
   jobSettledDisplayOf,
 } from './display.js';
+
+/** 线上契约（浏览器安全的同一份，`@topos/plugin-work/wire` 是它的窄入口）。 */
+export * from './wire/index.js';

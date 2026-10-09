@@ -15,7 +15,7 @@
  * | 卡 | 抬头 | 正文 | 键值表 | 小标签 | 条目列表 |
  * |---|---|---|---|---|---|
  * | `ProcessCard` | 图标+色调+标题+摘要+标签+状态 | markdown / 普通正文 / 纯文本 | — | — | — |
- * | `TaskListCard` | 图标+标题+"3/7" | — | — | 归属 / 受阻 | 每项：标记+标题+标签+状态 |
+ * | 清单卡（硬切 C4 起由插件描述符画） | 图标+标题+"3/7" | — | — | 归属 / 受阻 | 每项：标记+标题+标签+状态 |
  * | `TeamBoard` | — | 留言正文 | — | — | 名册：图标+名字+专家+状态 |
  * | `ArtifactRow` | 图标+名字+大小 | — | — | — | — |
  * | `NoticeRow` | — | 一句话+码 | — | — | — |
@@ -41,6 +41,16 @@
 import { PRESENTATION_FIELD } from '@topos/core/protocol';
 
 import { iconKeyOf, toneOf, type AgentIconKey, type AgentTone } from './agent-identity.js';
+import {
+  activityOf,
+  avatarSeedOf,
+  correlationKeyOf,
+  markOf,
+  placementOf,
+  tokenOf,
+  type DisplayMark,
+  type PresentationActivity,
+} from './presentation-activity.js';
 
 /**
  * 事件里装呈现描述的那个字段名。**只此一处**——投影侧取它、插件那一端发它，
@@ -78,7 +88,13 @@ export interface PresentationItem {
   readonly label: string;
   readonly tone: AgentTone;
   readonly state?: string | undefined;
-  readonly tag?: string | undefined;
+  /** 至多两枚，按数组顺序（U6）。 */
+  readonly tags: readonly PresentationChip[];
+  /** 闭集标记；闭集外的值在这里已当作缺席。 */
+  readonly mark?: DisplayMark | undefined;
+  readonly focused?: boolean | undefined;
+  /** 条目键：活动面板的导航锚点由平台按 (owner, key) 生成。 */
+  readonly key?: string | undefined;
 }
 
 /**
@@ -111,6 +127,13 @@ export interface Presentation {
   /** 右侧那个状态词。**原样显示**：插件的状态枚举不由 app 翻译。 */
   readonly state?: string | undefined;
   readonly blocks: readonly PresentationBlock[];
+  /** 身份章种子（U7）：平台从它算头像与色调。 */
+  readonly avatarSeed?: string | undefined;
+  /** 跨插件去重键（U7）。 */
+  readonly correlationKey?: string | undefined;
+  readonly activity?: PresentationActivity | undefined;
+  /** `activity` 即只喂活动面板、不在转录里画卡。 */
+  readonly placement?: 'activity' | undefined;
 }
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
@@ -168,6 +191,19 @@ function chipOf(raw: unknown): PresentationChip | undefined {
   return { label, tone: toneOf(typeof raw === 'string' ? undefined : recordOf(raw)?.tone) };
 }
 
+/** 条目标签的长度上限（design §23.9：标签上限 16 字由解码器截）。 */
+const TAG_LIMIT = 16;
+/** 每条至多几枚标签。 */
+const TAG_COUNT_LIMIT = 2;
+
+function tagOf(raw: unknown): PresentationChip | undefined {
+  const label = lineOf(typeof raw === 'string' ? raw : recordOf(raw)?.label, TAG_LIMIT);
+  if (label === undefined) {
+    return undefined;
+  }
+  return { label, tone: toneOf(typeof raw === 'string' ? undefined : recordOf(raw)?.tone) };
+}
+
 function itemOf(raw: unknown): PresentationItem | undefined {
   const record = recordOf(raw);
   const label = lineOf(record?.label);
@@ -175,12 +211,16 @@ function itemOf(raw: unknown): PresentationItem | undefined {
     return undefined;
   }
   const state = lineOf(record.state);
-  const tag = lineOf(record.tag);
+  const mark = markOf(record.mark);
+  const key = tokenOf(record.key);
   return {
     label,
     tone: toneOf(record.tone),
     ...(state === undefined ? {} : { state }),
-    ...(tag === undefined ? {} : { tag }),
+    tags: kept(record.tags, tagOf).slice(0, TAG_COUNT_LIMIT),
+    ...(mark === undefined ? {} : { mark }),
+    ...(record.focused === true ? { focused: true } : {}),
+    ...(key === undefined ? {} : { key }),
   };
 }
 
@@ -275,6 +315,7 @@ export function presentationOf(value: unknown): Presentation | undefined {
   const initiallyExpanded =
     typeof record.initiallyExpanded === 'boolean' ? record.initiallyExpanded : undefined;
   return {
+    ...activityFieldsOf(record),
     title,
     icon: iconKeyOf(record.icon),
     tone: toneOf(record.tone),
@@ -283,5 +324,19 @@ export function presentationOf(value: unknown): Presentation | undefined {
     ...(summary === undefined ? {} : { summary }),
     ...(state === undefined ? {} : { state }),
     blocks: kept(record.blocks, blockOf).slice(0, BLOCK_LIMIT),
+  };
+}
+
+/** 活动与身份那几格（U7）。读不出的一律当缺席。 */
+function activityFieldsOf(record: Record<string, unknown>): Partial<Presentation> {
+  const avatarSeed = avatarSeedOf(record.avatar);
+  const correlationKey = correlationKeyOf(record.correlation);
+  const activity = activityOf(record.activity);
+  const placement = placementOf(record.placement);
+  return {
+    ...(avatarSeed === undefined ? {} : { avatarSeed }),
+    ...(correlationKey === undefined ? {} : { correlationKey }),
+    ...(activity === undefined ? {} : { activity }),
+    ...(placement === undefined ? {} : { placement }),
   };
 }

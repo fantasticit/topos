@@ -18,6 +18,7 @@ import { WORK_CONFIG_KEY, workStoreFor } from '@/index';
 import type { WorkStore } from '@/types';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { deltasOf } from './support/frames';
 
 let fixture: AgentFixture | undefined;
 
@@ -76,11 +77,11 @@ describe('递给贡献的工作项存储', () => {
     /*
      * 判据是**这次写入真的发了一帧、而且帧里有这一项**。
      *
-     * 不钉死是 `work.snapshot` 还是 `work.delta`：发布层的第一帧发基线、其后发增量，
+     * 不钉死是基线还是增量：发布层的第一帧发基线、其后发增量，
      * 而"这是本次装配的第几次写入"不是本用例要守的东西。递裸存储时这里是**零帧**，
      * 两种写法都杀得死；钉死帧型只会让将来动一次基线策略就误红。
      */
-    const workFrames = frames.filter((frame) => frame.type.startsWith('work.'));
+    const workFrames = deltasOf(frames);
     expect(workFrames).toHaveLength(1);
     expect(JSON.stringify(workFrames[0])).toContain('扩展落下来的一项');
   });

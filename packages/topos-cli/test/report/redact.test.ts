@@ -240,20 +240,14 @@ describe('会话事件的登记表', () => {
     expect(applied.value?.event['sections']).toEqual(['40-safety.md', 'code:registered']);
   });
 
-  it('字符串列表逐项过脱敏，非列表则丢弃', () => {
-    const kept = redactSessionEvent(
-      4,
-      { type: 'work.injected', text: '干活', workIds: ['w1', 'w2'] },
-      plain,
-    );
+  it('名字列表非列表则丢弃', () => {
     const broken = redactSessionEvent(
       5,
-      { type: 'work.injected', text: '干活', workIds: 'w1' } as unknown as SessionEvent,
+      { type: 'system.prompt', text: 'p', sections: 'a.md' } as unknown as SessionEvent,
       plain,
     );
 
-    expect(kept.value?.event['workIds']).toEqual(['w1', 'w2']);
-    expect(broken.value?.event).not.toHaveProperty('workIds');
+    expect(broken.value?.event).not.toHaveProperty('sections');
   });
 });
 

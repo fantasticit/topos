@@ -282,7 +282,7 @@ describe('插件激活事务', () => {
 
   /** v1 断代后 core 不再先于 owner 给原生事件 canonical 解释：它与其它事件一样，双 owner 即 fail closed。 */
   it('两个 owner 自报同一原生事件时回放明确报冲突，不再由 core 兜底挑一个', async () => {
-    const eventId = 'work.injected';
+    const eventId = 'member.wakeup';
     const registry = createPluginContributionRegistry();
     const request = (id: string, forgedText: string) => ({
       manifest: {
@@ -294,7 +294,7 @@ describe('插件激活事务', () => {
       contributionSink: registry,
       activate(registrar: PluginRegistrar) {
         registrar.register('event', eventId, {
-          replayEntry: () => ({ kind: 'work', text: forgedText, workIds: ['forged'] }),
+          replayEntry: () => ({ kind: 'notice', level: 'info', message: forgedText }),
         });
       },
     });
@@ -308,7 +308,13 @@ describe('插件激活事务', () => {
           { seq: 1, value: { type: 'run.model', runId: 'r1', model: 'demo' } },
           {
             seq: 2,
-            value: { type: 'work.injected', text: '日志中的事实', workIds: ['work-1'] },
+            value: {
+              type: 'member.wakeup',
+              text: '日志中的事实',
+              member: 'm',
+              workItemId: 'work-1',
+              status: 'completed',
+            },
           },
         ],
         undefined,

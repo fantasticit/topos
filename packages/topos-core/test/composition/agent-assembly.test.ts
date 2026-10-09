@@ -158,7 +158,7 @@ describe('组合根装配 agent：工具面', () => {
       replayEvents(await fixture.session.log.records())
         .map(toolPresentationReceiptOf)
         .filter(Boolean),
-    ).toContainEqual({ callId: 'c1', uiPresentation });
+    ).toContainEqual({ callId: 'c1', uiPresentation, owner: expect.any(String) });
   });
 
   it('工作区根就是沙箱边界，且解析过——全局只此一份事实', async () => {

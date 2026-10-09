@@ -43,7 +43,7 @@
     },
     {
       "role": "user",
-      "sourceType": "work.injected",
+      "sourceType": "fixture.todo-note",
       "seq": 16,
       "content": [
         {

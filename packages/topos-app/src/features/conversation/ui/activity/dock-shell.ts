@@ -38,18 +38,27 @@ function findRowAnchor(rowId: string): Element | null {
 }
 
 /**
- * 行级锚点找不到时的**卡级**兜底。只有 `task` 会走到这一档：`TaskListCard` 折叠时
- * 内部每一行的 `data-dock-target` 跟着卸载（`ProcessShell.tsx` 的
- * `{open ? content : null}`），但卡片自己的节点不卸载，`TaskListCard.tsx` 在它
- * 的外层节点上留了一份 `data-dock-card-tasks`（这张卡装着哪些行标识，逗号分隔）。
- * `subagent` 的锚点直接挂在卡片自己的节点上（折叠只影响卡片内部详情区，锚点在
- * 外层不受影响），`TeamBoard` 干脆不折叠——两者都不需要这一档。
+ * 行级锚点找不到时的**卡级**兜底。插件条目卡折叠时内部每一条的 `data-dock-target` 跟着
+ * 卸载（`ProcessShell.tsx` 的 `{open ? content : null}`），但卡片自己的节点不卸载，
+ * `PresentationCard` 在它的外层节点上留了一份 `data-dock-card-targets`（这张卡装着哪些
+ * 条目锚点，JSON 数组；锚点由平台按 (owner, key) 生成，可能含逗号，故不用分隔串）。
+ * `subagent` 的锚点直接挂在卡片自己的节点上，`TeamBoard` 干脆不折叠——都不需要这一档。
  */
+function targetsOf(card: Element): readonly string[] {
+  try {
+    const parsed: unknown = JSON.parse(card.getAttribute('data-dock-card-targets') ?? '[]');
+    return Array.isArray(parsed)
+      ? parsed.filter((one): one is string => typeof one === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 function findTaskCardAnchor(rowId: string): Element | null {
-  const cards = document.querySelectorAll('[data-dock-card-tasks]');
+  const cards = document.querySelectorAll('[data-dock-card-targets]');
   for (const card of cards) {
-    const ids = (card.getAttribute('data-dock-card-tasks') ?? '').split(',');
-    if (ids.includes(rowId)) {
+    if (targetsOf(card).includes(rowId)) {
       return card;
     }
   }

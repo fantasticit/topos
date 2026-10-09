@@ -55,7 +55,7 @@ import {
 import styles from '@/features/conversation/ui/activity/team-activity.module.css';
 import { mentionPlainText } from '@/shared/lib/mention.js';
 import type { SummonCard } from '@/features/launchpad/model/index.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 
 /**
  * 抬头那一行，也是这块界面在 `aria-label` 里的自称。

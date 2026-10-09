@@ -32,7 +32,7 @@
  * 「模型可见即已记录」是**单向**的（模型可见 ⇒ 已记录），因此它对 `display` 一无要求。
  * 反过来也不该把它写进会话日志：那会把一堆渲染细节变成不可变的已录事实，而它描述的
  * 那个事实本身另有落点（工具结果、能力块自己的会话事件）。**代价是重放一条历史会话
- * 时看不见这些卡片**——与 `work.delta` / `subagent.*` 今天的处境逐字相同，那些也都是
+ * 时看不见这些卡片**——与能力块的增量帧 / `subagent.*` 今天的处境逐字相同，那些也都是
  * 跑完就散的 agent 事件。
  */
 import { extensionEventType, unknownAgentEvent, type UnknownAgentEvent } from './events.js';
@@ -58,13 +58,71 @@ export interface DisplayChip {
   readonly tone?: string | undefined;
 }
 
+/**
+ * 条目标记（U6，design §23.9）。**闭集**：图形、色调、状态字颜色、标题是否淡化与读屏名
+ * 都由这一个值查表得出，插件**不能**指定标记的颜色。六档图形两两不同，减少动态效果下
+ * 也不只靠颜色区分。消费端把闭集外的值当作缺席（不画标记），封存时整份拒收。
+ */
+export const DISPLAY_MARKS = [
+  'done',
+  'running',
+  'pending',
+  'blocked',
+  'failed',
+  'stopped',
+] as const;
+export type DisplayMark = (typeof DISPLAY_MARKS)[number];
+
+/** 条目标签：字符串或带色调的一枚（色调认不出即落中性档）。 */
+export type DisplayTag = string | DisplayChip;
+
 /** 条目列表里的一条。 */
 export interface DisplayItem {
   readonly label: string;
+  /** 有 `mark` 时只作用于条目标签，不作用于标记、不画左侧色带。 */
   readonly tone?: string | undefined;
+  /** 状态字，**原样显示**。 */
   readonly state?: string | undefined;
-  readonly tag?: string | undefined;
+  /** 至多两枚，按数组顺序排在标题后（执行者在前、受阻原因在后）。取代旧的单枚 `tag`。 */
+  readonly tags?: readonly DisplayTag[] | undefined;
+  readonly mark?: DisplayMark | undefined;
+  /** 焦点。同一插件同一时刻至多一项：以该插件最新一张转录卡里文档序第一条为准。 */
+  readonly focused?: boolean | undefined;
+  /**
+   * 条目键（C4 实现补充，design §23.9「实现差异」）：活动面板的导航锚点。平台按
+   * (owner, key) 生成锚点；同 owner 的活动条目键与它相同时，点那一行滚到这一条。
+   */
+  readonly key?: string | undefined;
 }
+
+/**
+ * 活动摘要（U7，design §23.9）。带它的最新键控描述符由活动面板通用投影成一行。
+ * 徽章色调只由 `status`（与条目标记同一闭集）决定，插件不能给徽章上色。
+ */
+export interface ExtensionActivity {
+  /** 类别词，≤ 8 字（消费端截断）。 */
+  readonly kindLabel: string;
+  /** 决定徽章色调与是否留在面板（`done | failed | stopped` 即离开）。 */
+  readonly status?: DisplayMark | undefined;
+  /** 状态词，≤ 6 字；缺席时取闭集的缺省词。 */
+  readonly statusLabel?: string | undefined;
+  /** 非负整数、`done ≤ total`、`total ≥ 1`，否则整格不出。 */
+  readonly progress?: { readonly done: number; readonly total: number } | undefined;
+  /** 说明行，≤ 80 字、至多两行。 */
+  readonly detail?: string | undefined;
+  /**
+   * 类别词后面的标签，至多两枚（执行者在前、受阻原因在后，与条目 `tags` 同一规则）；与类别词
+   * 说同一句话的那一枚由平台省掉。
+   */
+  readonly tags?: readonly DisplayTag[] | undefined;
+}
+
+/**
+ * 描述符放在哪里（C4 实现补充，design §23.9「实现差异」）。缺省即转录卡；`activity` 表示
+ * 这张键控描述符**只喂活动面板**、不在转录里画卡（例如清单卡里每一项各自的活动行）。
+ */
+export const DISPLAY_PLACEMENTS = ['activity'] as const;
+export type DisplayPlacement = (typeof DISPLAY_PLACEMENTS)[number];
 
 /**
  * 正文块。**四种，不许递归**——块里不能再套块。
@@ -113,6 +171,15 @@ export interface ExtensionDisplay {
   readonly key?: string | undefined;
   /** 隐藏同一 owner 的这一次工具调用卡（卡片替它说话）。跨 owner 一律不生效。 */
   readonly absorbsToolCallId?: string | undefined;
+  /** 身份章：平台用现有身份算法从不透明种子算头像与色调，不认 Agent 名。 */
+  readonly avatar?: { readonly seed: string } | undefined;
+  /**
+   * 跨插件去重键：多个插件的活动带相同 key 时只留依赖方那一行；两插件间无依赖关系时
+   * 两行都保留（安全约束）。平台不解释 key 的含义。
+   */
+  readonly correlation?: { readonly key: string } | undefined;
+  readonly activity?: ExtensionActivity | undefined;
+  readonly placement?: DisplayPlacement | undefined;
 }
 
 export interface ExtensionDisplayEventInput {

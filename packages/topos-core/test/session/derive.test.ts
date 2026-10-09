@@ -28,7 +28,7 @@ import { createLocalEventStore } from '@/store/local/event-store';
 import type { Disposer } from '@/registry/disposer';
 import type { StoredRecord } from '@/store/types';
 
-/** 一条"某个能力块塞进来的正文"。形态与 `work.injected` 一样：user 角色的一段文本。 */
+/** 一条"某个能力块塞进来的正文"：user 角色的一段文本。 */
 const NOTE = 'topos-test.note';
 /** 一条"顶掉前缀"的摘要。形态与压缩摘要一样：`replace` + 一个遮蔽边界。 */
 const DIGEST = 'topos-test.digest';
@@ -128,10 +128,10 @@ const GOLDEN: readonly SessionEvent[] = [
   { type: 'session.notice', level: 'info', message: '沙箱后端 = seatbelt' },
   note('该项目的超时单位是毫秒。'),
   /*
-   * **第二条能力块注入**（形态与 `work.injected` 一模一样：user 角色的一段文本）。
+   * **第二条能力块注入**（user 角色的一段文本）。
    *
-   * 此前这里写的就是 `work.injected` 本身；工作项外置之后它的投影规则由能力 owner
-   * 注册，core 这个进程里取不到，留着会让它被当成记账事实静默跳过。
+   * 此前这里写的是工作项注入的原生事件；工作项外置之后它是 owner 的扩展事件，core 这个
+   * 进程里取不到它的投影规则，留着会让它被当成记账事实静默跳过。
    * 换成同形态的扩展事件之后，这条黄金用例测的东西一个字没变——它守的是**投影链**
    * （顺序、角色、出身戳），不是"工作项这块能力"。
    */

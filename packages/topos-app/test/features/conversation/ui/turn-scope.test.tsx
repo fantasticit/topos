@@ -9,9 +9,8 @@
  *  1. **产物根本不在转录里**。它从资料库按会话查出来（`sessionArtifactsOf`），再整批
  *     挂到最后一个助手块上——那按定义就是"永远跟着最新一轮"。而协议里明明有
  *     `artifact.published`（带 `origin.runId`），命令行早就消费了它，只有桌面端没接。
- *  2. **任务清单被基线帧挪走**。每次运行都新建一个发布器（`publishingWorkStore`），
- *     该轮第一次读写会发一帧 `reset` 基线；而投影在 `reset` 时把所有任务行删掉、
- *     再把新集合**追加到末尾**，于是整份清单跳到了最新一轮。
+ *  2. **任务清单被下一轮的帧挪走**。清单卡现在是 owner 的键控描述符（硬切 C4），
+ *     同键后到者原位替换、位置取首帧——下一轮再发一帧，卡也不该跳到最新一轮。
  */
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -25,9 +24,11 @@ import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscr
 import type { ServerFrame } from '@topos/core/protocol';
 import { publishedFileFrame } from '@/../test/fixtures/file-frames';
 
+import { cardFrameOf } from '../../../fixtures/plugin-activity.js';
+
 afterEach(cleanup);
 
-function frame(seq: number, event: Record<string, unknown>, runId = 'r1'): ServerFrame {
+function frame(seq: number, event: object, runId = 'r1'): ServerFrame {
   return { v: 2, runId, seq, ts: seq, kind: 'event', event } as never;
 }
 
@@ -258,48 +259,35 @@ describe('产物跟着轮次走', () => {
   });
 });
 
-describe('任务清单跟着轮次走', () => {
-  const item = (patch: Record<string, unknown> = {}) => ({
-    id: 'w1',
-    title: '把各类行列成矩阵',
-    status: 'in_progress',
-    ...patch,
-  });
+describe('插件清单卡跟着轮次走', () => {
+  /**
+   * 硬切 C4 之后，清单卡是 owner 的键控描述符：同 (owner, key) 后到者整张替换先到者、
+   * **位置取首帧**，跨运行同样生效。于是下一轮再来一帧同键的卡，卡不挪到最新一轮。
+   */
+  const items = (mark: string) => [{ key: 'item:w1', label: '把各类行列成矩阵', mark }];
 
-  it('新一轮的基线帧不把上一轮的清单挪到最新一轮', () => {
-    const state = fold([
+  function twoTurns(): TranscriptState {
+    return fold([
       frame(1, { type: 'message.delta', channel: 'answer', text: '开工' }),
-      frame(2, { type: 'work.delta', added: [item()] }),
+      cardFrameOf(2, { key: 'run:r1', items: items('running') }, 'r1'),
       frame(3, { type: 'notice', code: 'topos.replay.user', level: 'info', message: '接着做' }),
       frame(4, { type: 'message.delta', channel: 'answer', text: '继续' }, 'r2'),
-      // 新一轮第一次读工作项 → 发一帧基线（`publishingWorkStore` 的 `baselineSent`）
-      frame(5, { type: 'work.delta', reset: true, added: [item()] }, 'r2'),
+      cardFrameOf(5, { key: 'run:r1', items: items('done') }, 'r2'),
     ]);
+  }
 
-    render(<TranscriptPane transcript={state} session={undefined} />);
+  it('下一轮同键的那一帧不把卡挪到最新一轮', () => {
+    render(<TranscriptPane transcript={twoTurns()} session={undefined} />);
 
-    // 判据是**那张卡在哪一块**：清单本身是跨轮的活对象，会更新，但它不该换位置。
-    expect(turnAt(0)?.querySelector('[data-task-list]')).not.toBeNull();
-    expect(turnAt(1)?.querySelector('[data-task-list]')).toBeNull();
+    // 判据是**那张卡在哪一块**：卡本身是跨轮的活对象，会更新，但它不该换位置。
+    expect(turnAt(0)?.querySelector('[data-row="view"]')).not.toBeNull();
+    expect(turnAt(1)?.querySelector('[data-row="view"]')).toBeNull();
   });
 
-  it('基线帧仍然是基线：不在新集合里的项要消失', () => {
-    const state = fold([
-      frame(1, { type: 'work.delta', added: [item(), item({ id: 'w2', title: '跑变异检验' })] }),
-      frame(2, { type: 'work.delta', reset: true, added: [item()] }),
-    ]);
-
-    const ids = state.rows.filter((row) => row.kind === 'task').map((row) => row.id);
-    expect(ids).toEqual(['task-w1']);
-  });
-
-  it('基线帧带来的状态更新照旧生效——位置不动不等于内容不动', () => {
-    const state = fold([
-      frame(1, { type: 'work.delta', added: [item()] }),
-      frame(2, { type: 'work.delta', reset: true, added: [item({ status: 'done' })] }),
-    ]);
-
-    // 断言投影层：全部干完的清单在界面上是收起的，DOM 里本来就没有那一项。
-    expect(state.rows.find((row) => row.id === 'task-w1')?.status).toBe('done');
+  it('位置不动不等于内容不动：同键后到的整张替换先到的', () => {
+    const views = twoTurns().rows.filter((row) => row.kind === 'view');
+    expect(views).toHaveLength(1);
+    const block = views[0]?.view?.blocks[0];
+    expect(block?.kind === 'items' ? block.items.map((item) => item.mark) : []).toEqual(['done']);
   });
 });

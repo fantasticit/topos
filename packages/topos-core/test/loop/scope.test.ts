@@ -9,7 +9,7 @@
  *
  * ## 断言的对象必须选对，否则当场误红
  *
- * - `work.injected` 与历史摘要这类**会话事件类型** P1 就已经有了——design 明说
+ * - 工作项注入与历史摘要这类**会话事件** P1 就已经有了——design 明说
  *   「新增一种模型可见输入 = 新增一个会话事件」，类型面先行是刻意的。所以这里断言的
  *   **不是「这些类型不存在」**，而是「core 没有任何**产生**它们的机制」：循环层不注入
  *   工作项、不生成摘要，跑完一整次运行日志里一条都不会出现。
@@ -57,7 +57,7 @@ import {
  * "做完了，且做在别处"。往里加一条等于宣告又外置了一块能力——那必须是一次
  * 显式的设计决定，而不是某次搬家里多写的一行。
  */
-const MOVED_TO_PLUGINS = ['work.injected', 'subagent.report', 'member.wakeup'] as const;
+const MOVED_TO_PLUGINS = ['subagent.report', 'member.wakeup'] as const;
 
 /**
  * P4 之后落地、因而从"没有产生机制"名单里摘掉的那些。
@@ -67,8 +67,8 @@ const MOVED_TO_PLUGINS = ['work.injected', 'subagent.report', 'member.wakeup'] a
  * 自己写的，也没有外置——正是下面那段说的"由 core 的别的层生产"那一档，这个常量留着
  * 就是为了它。
  *
- * **其余几条仍然是空的，且这不是退化。** `work.injected` / `subagent.report` /
- * `member.wakeup` 三条确实落地了，但由各自的能力 owner 注册，因此它们都挪进了
+ * **其余几条仍然是空的，且这不是退化。** `subagent.report` / `member.wakeup` 两条确实落地了，
+ * 但由各自的能力 owner 注册，因此它们都挪进了
  * `MOVED_TO_PLUGINS`。core 的注册快照里于是只剩循环自己会写的那四种。
  *
  * 留着这个常量是为了让下面那条"注册快照的全集"断言的形状不变：**core 自己生产、
@@ -117,8 +117,11 @@ const SUMMARY_FINGERPRINT = /compact|summariz|summary/i;
  */
 const WORK_FINGERPRINT = /work[-_ ]?item|workitem/i;
 
-/** P5 之后包入口里合法的工作项相关导出（被上面那条指纹逮到的那些）。 */
-const WORK_ENTRY_EXPORTS = ['diffWorkItemViews'];
+/**
+ * 包入口里合法的工作项相关导出。**一个都没有**：硬切 C4 把最后一个（工作项增量的 diff 纯函数）
+ * 连同整份线上契约迁回了工作项插件的 `./wire` 子入口。
+ */
+const WORK_ENTRY_EXPORTS: readonly string[] = [];
 
 /**
  * 子代理那一份指纹，理由与压缩、工作项同：**P6 落地之后它在包入口里出现是合法的**。

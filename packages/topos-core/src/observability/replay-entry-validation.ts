@@ -156,7 +156,6 @@ const entryValidators = {
       { sections: isStringArray, promptHash: isString, inherited: isBoolean },
     ),
   'run-tools': (record) => hasShape(record, { tools: arrayOf(isRunToolDefinition) }),
-  work: (record) => hasShape(record, { text: isString }, { workIds: isStringArray }),
   user: (record) => hasShape(record, { text: isString, attachments: isNumber }),
   assistant: (record) =>
     hasShape(
@@ -244,7 +243,6 @@ const entryFields = {
   'session-forked': ['parentSessionId', 'parentSeq', 'seedCount'],
   'system-prompt': ['text', 'sections', 'promptHash', 'inherited'],
   'run-tools': ['tools'],
-  work: ['text', 'workIds'],
   user: ['text', 'attachments'],
   assistant: ['text', 'reasoning', 'toolCalls'],
   'approval-requested': [

@@ -1,5 +1,5 @@
 /**
- * `work.focus` 的**生产侧**（`topos-pluggable-core` tasks.md 那条「该接没接的线」）。
+ * 工作项焦点帧的**生产侧**（`topos-pluggable-core` tasks.md 那条「该接没接的线」）。
  *
  * 这条事件次版本 8 就上线了，消费侧完整且有用例（界面把焦点标在对应 task 行上），
  * **生产侧一条都没发过**——界面上那个焦点标记永远不亮。
@@ -28,6 +28,8 @@ import type { AgentConfig } from '@core/composition/agent';
 import { attachRunInterceptors } from '@core/composition/interceptors';
 import { AGENT_PRE_STEP } from '@core/loop/events';
 import type { AgentEvent } from '@core/protocol/events';
+
+import { focusesOf } from './support/frames';
 import {
   WORK_CONFIG_KEY,
   workInjectionInterceptor,
@@ -95,7 +97,7 @@ async function fireStep(runtime: ReturnType<typeof createProcessContext>): Promi
 }
 
 const focusIds = (events: readonly AgentEvent[]): readonly (string | undefined)[] =>
-  events.filter((event) => event.type === 'work.focus').map((event) => event.id);
+  focusesOf(events).map((event) => event.id);
 
 describe('工作项焦点的生产侧', () => {
   it('注入之后发一帧焦点，标的是模型这一步看到的「当前焦点」那一项', async () => {

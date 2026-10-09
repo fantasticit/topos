@@ -2336,6 +2336,129 @@ interface ExtensionActivity {
 
 本节当前无仍未决问题。
 
+**实现记录（硬切 C4 Work，2026-10-08）**。U6 `mark` 与 U7 `activity` 以工作项为首个生产者落地，API 以本节
+上方的修订为准，另补三格（下列「实现补充」），均领域中性。
+
+- **协议（core `protocol/presentation.ts`）**：`DISPLAY_MARKS = done | running | pending | blocked | failed | stopped`；
+  `DisplayItem { label; tone?; state?; tags?(≤2，string | {label, tone?}); mark?; focused?; key? }`（单枚 `tag` 删去）；
+  `ExtensionDisplay` 增 `avatar?: {seed}`、`correlation?: {key}`、`activity?: ExtensionActivity`、`placement?: 'activity'`；
+  `ExtensionActivity { kindLabel; status?: DisplayMark; statusLabel?; progress?: {done, total}; detail? }`（无 `tone`）。
+  封存校验（`projection-materialization.ts`）严格：闭集外的 `mark` / `status`、三枚标签、非布尔焦点、带 `tone` 的活动、
+  非法进度、空种子 / 空关联键、闭集外的放置一律整份拒收；App 解码器防御性读取（闭集外当缺席、截断加「…」、非法进度整格不出）。
+- **实现补充（不改变上方任何可见约定）**：①条目 `key`——活动面板导航锚点由平台按 (owner, key) 生成，同 owner 的活动行键与
+  条目键相同时点那一行滚到清单卡里那一条；卡片外层留 `data-dock-card-targets`（JSON）供折叠时卡级降级。②`placement: 'activity'`
+  ——这张键控描述符只喂活动面板、不在转录里画卡（清单卡里每一项各自的活动行就是这样）；同键改发一张不带 `activity` 的
+  `placement: 'activity'` 描述符即从转录撤下那张卡、也从面板移除那一行（键控替换无删除语义，这是唯一不新增字段的撤下方式）。
+  ③图标闭集增 `circle-notch` / `check` 两枚状态图形：清单卡卡头「还在跑 / 都收场了」沿用卡片级 `icon`（不由标记推导），
+  `circle-notch` 在呈现卡里随运动偏好旋转，所属插件停用即停转。
+- **焦点**：同一插件以「最新一张转录卡」（按到达次序 `viewArrival`，帧序号按运行计数、跨运行不可比）里文档序第一条为准；
+  只喂活动面板的描述符不算卡。owner 侧保证持有焦点的那张卡总是最后一个发。
+- **插件卡并入过程摘要**：命名空间插件的转录卡与工具卡同属「过程」，轮次收场后收进过程摘要；卡上仍有未终结标记时该轮
+  不收（与现状任务清单卡一致）。
+- **活动面板**：通用投影见 `active-dock.ts`；依赖图来自目录行新增的 `dependencies`（Host `plugin.list` 投影
+  `capability.dependencies` 的 id）。过渡期子代理 / 成员两类仍由 App 从转录行与工作项树算（`active-dock-legacy.ts`，C5 / C6
+  删除），与通用行同关联键时一律留过渡行、且仅在替下通用行时计进总进度。
+- **主会话裁定（2026-10-08）后的修正**：①活动行恢复执行者徽章——`ExtensionActivity` 增 `tags?`（≤2，执行者在前、受阻原因在后，
+  与条目 `tags` 同一规则，封存校验同严），平台把它画在类别词后、与类别词同字的那一枚省掉；工作项派给非自己的执行者时带
+  一枚（措辞与色调与清单卡条目的第一枚标签同一份）；身份章仍经 `avatar.seed`。②活动行离开补收起动效：内容淡出 80ms、高度
+  收起 160ms `cubic-bezier(.4,0,1,1)`，下方行上移补位（`dock-presence.ts` 把刚离开的行按原位留 240ms，期间不可交互、不进读屏
+  与 Tab 序列）；减少动态效果下即时移除、不留残影。
+- **`work_update` / `work_waive` / `work_query` 不出摘要（证据）**：旧摘要表三条都**不是任何入参字段的原文**——`work_update`
+  是「按入参 `id` 回查转录里那一项的标题」+「把入参 `status` 翻成中文状态词」拼成 `标题 → 已完成`，`work_waive` 是按 `id`
+  回查标题，`work_query` 是把 `status` 翻成中文（缺席才退回 `id`）。U4 的声明式规格只能逐字取入参顶层字符串字段
+  （`toolSubjectOf`），于是对合法入参 `{id: 'w-3', status: 'in_progress'}`，任何规格算出的都是 `w-3` 或 `in_progress`——
+  前者是给模型看的内部标识、后者是英文枚举，都违反 `rules/user-facing-copy.md`，且与现状逐字不一致。三件工具的入参 schema
+  确有 `id` / `status`（`test/display/tool-summary-manifest.test.ts` 钉着），问题不在字段缺席而在**现状摘要需要查表与翻译**，
+  超出 U4（G 文档 K2 与 U4「需要查表的摘要超出声明式能力」已预见）。因此这三件不声明规格、不出摘要；`work_create` 的
+  「标题」是入参原文，已由 manifest 声明 `summary: {from: 'input', fields: ['title']}` 逐字恢复。若要恢复另外三条，需要给 U4
+  增加「值翻译表」与「同 owner 键控回查」两种能力，属于新的平台原语，另行裁决。
+  **后续裁决（2026-10-08）**：不新增原语，改由 owner 发同键吸收卡恢复，见本节末「工具卡吸收」。
+- **实现差异（如实记录）**：终端（CLI）对 `placement: 'activity'` 帧静默，清单卡帧按 G2 规则每帧一行。
+- **会话检视列「任务」分区不迁 iframe（偏离 K9）**：G 文档 K9 裁定 C4 把该分区迁到 U12，前提是它是工作项的模块；U7 落地后
+  它渲染的是**通用活动投影**（任意插件的活动行 + 平台自己的后台进程），已无工作项词汇。迁成工作项插件的 iframe 会把通用
+  渲染复制一份到插件里，并丢掉其它插件的活动与后台进程。因此保留为 App 原生的通用分区（order 100 不变；主会话 2026-10-08 已接受），tasks §10 已知口子
+  「会话检视分区槽生产零插件贡献」顺延给 C3c / C6-5。
+- **可见文案变化（主会话 2026-10-08 已接受）**：工作项注入的回放条目改走通用 `presented`，诊断页标签沿用「任务清单」，轨迹页标题由「工作上下文」
+  变为同一个「任务清单」（同一份描述只有一个 `tag`，与 C2-2 记忆条目同一处境）；面板总进度读屏名改为「活动进度」（第二轮裁决 2）。
+
+实现验收截图（2026-10-08，`assets/render-activity-mark.mjs` 以 `MIGRATED=1` / `STATES=1` 截取
+`packages/topos-app/gallery/activity-mark-{migrated,states}.html`，真实组件、不连宿主、中性合成插件）：
+
+![S-APP-07b 实现：清单卡（亮）](assets/ux-activity-mark-v2-impl-cards-light.png)
+![S-APP-07b 实现：清单卡（暗）](assets/ux-activity-mark-v2-impl-cards-dark.png)
+![S-APP-08a 实现：活动面板（亮）](assets/ux-activity-mark-v2-impl-dock-light.png)
+![S-APP-08a 实现：活动面板（暗）](assets/ux-activity-mark-v2-impl-dock-dark.png)
+![S-APP-07c 实现：未知标记、插件停用、长文本与焦点（亮）](assets/ux-activity-mark-v2-impl-states-cards-light.png)
+![S-APP-07c 实现：未知标记、插件停用、长文本与焦点（暗）](assets/ux-activity-mark-v2-impl-states-cards-dark.png)
+![S-APP-08b/08c 实现：停用脚注、未知状态、无效进度、逐项进度、去重、超限（亮）](assets/ux-activity-mark-v2-impl-states-dock-light.png)
+![S-APP-08b/08c 实现：停用脚注、未知状态、无效进度、逐项进度、去重、超限（暗）](assets/ux-activity-mark-v2-impl-states-dock-dark.png)
+![S-APP-07/08 实现：390px 窄窗口清单卡（亮）](assets/ux-activity-mark-v2-impl-states-cards-narrow-light.png)
+![S-APP-07/08 实现：390px 窄窗口清单卡（暗）](assets/ux-activity-mark-v2-impl-states-cards-narrow-dark.png)
+![S-APP-08 实现：390px 窄窗口活动面板（亮）](assets/ux-activity-mark-v2-impl-states-dock-narrow-light.png)
+![S-APP-08 实现：390px 窄窗口活动面板（暗）](assets/ux-activity-mark-v2-impl-states-dock-narrow-dark.png)
+
+逐像素对照（同一份示例数据，现状基线 `ux-activity-mark-v1-baseline-*` vs 实现 `ux-activity-mark-v2-impl-{cards,dock}-*`）：
+清单卡亮 / 暗的差异像素只落在标记那一列的四行——卡头与「运行中」两枚旋转图形（截图时刻的旋转相位不同）、「待办」
+（静态虚线圆，07d 修正）与「已取消」（禁止圆，07d 修正）；其余（行高、内边距、焦点色带、两枚标签、状态字、淡化、
+子代理卡、无标记的通用条目块）逐像素一致。活动面板差异只在第一行标题末尾的省略号（07d 修正）；身份章、类别词、状态徽章、
+依赖说明行、总进度条与「1/4」逐像素一致（恢复执行者徽章后复核仍如此：示例数据里的工作项都是自己做的，不带徽章）。
+执行者徽章见降级 / 并存态图首行「夜里跑一遍完整 e2e · 工作项 · 后台作业」，版式与过渡期子代理 / 成员行的执行者徽章同一套样式。07c / 08b / 08c 与 390px 窄窗口为新增态，按本节交互约定逐项核对：闭集外标记留空
+且对齐、无标记块与现状相同、停用插件卡停转且有脚注、标题两行省略、窄卡标签与状态字整组折到第二行；面板未知状态中性档、
+无状态无徽章、非法进度不出、「· 12/40」逐项进度、有依赖的同键只留依赖方、互不依赖同键两行都在、单插件超 12 行报数、
+停用插件行移除并出脚注与「管理插件」；单插件超 12 行的超出说明在面板内滚动区下方，截图未露出，由 App 用例
+（`active-dock.test.ts` 的上限与位置断言）守住。运动三帧与减少动态效果为 CSS 实现，未截图。
+
+#### 工具卡吸收（S-APP-10，UX 初稿，2026-10-08，状态：已实现）
+
+用户裁决（2026-10-08）：`work_update` / `work_waive` / `work_query` 的「标题 + 中文状态」摘要**用 G2 已有的吸收原语恢复**，
+不新增原语。owner 在这三件工具成功完成时发一张同键展示卡（`key: 'tool:<callId>'` + `absorbsToolCallId`，只吸收回执 owner
+同为工作项插件的那张工具卡），替换原工具卡；卡的外观尽量贴近现状工具卡。设计源 `packages/topos-app/gallery/tool-absorb-draft.html`
+（真实组件、不连宿主），PNG 由 `assets/render-tool-absorb.mjs` 渲染；内容为示例数据。
+
+![S-APP-10 现状：工作项工具卡（亮）](assets/ux-tool-absorb-draft-before-light.png)
+![S-APP-10 吸收后：同键展示卡（亮）](assets/ux-tool-absorb-draft-after-light.png)
+![S-APP-10 现状（暗）](assets/ux-tool-absorb-draft-before-dark.png)
+![S-APP-10 吸收后（暗）](assets/ux-tool-absorb-draft-after-dark.png)
+![S-APP-10 现状 390px（亮）](assets/ux-tool-absorb-draft-before-narrow-light.png)
+![S-APP-10 吸收后 390px（亮）](assets/ux-tool-absorb-draft-after-narrow-light.png)
+![S-APP-10 现状 390px（暗）](assets/ux-tool-absorb-draft-before-narrow-dark.png)
+![S-APP-10 吸收后 390px（暗）](assets/ux-tool-absorb-draft-after-narrow-dark.png)
+
+约定：
+
+- **卡的构成**：标题「任务列表」、图标与色调取工具 manifest 声明的同一份（`list-checks` / green）；摘要逐字沿用现状：
+  `work_update` 为「标题 → 中文状态词」（只改标题时只有标题、只改状态而查不到标题时不吸收），`work_waive` 为被豁免那一项的
+  标题，`work_query` 为所查状态的中文词，按 `id` 查询时为那一项的标题；中文状态词与清单卡条目同一张表。正文是一段纯文本块
+  ——工具交给模型的那段结果，缺省收起（与现状完成后的工具卡一致：收起时只有一行，可展开看结果）。
+- **何时不吸收**：工具失败、被拒、被取消；或回查不到标题（工作项已删除、不在本会话可见范围）而摘要又需要标题。此时不发卡，
+  原工具卡照常显示（只有标题「任务列表」，没有摘要）。
+- **吸收的安全闸**：只吸收同一轮里、回执 owner 与卡片 owner 相同的那张工具卡（G2 / U6 规则 1），跨 owner 一律不生效。
+- **回放**：这张卡写成会话扩展事件、**封存描述符**（`uiPresentation: descriptor`，`modelProjection: none`，不进模型），回放由封存
+  描述符还原，不查询在线插件；插件停用后回放仍显示吸收后的卡。
+- **终端**：CLI 只追加，按 G2 规则对带描述的帧打一行「任务列表 · 摘要」，工具行照常打印（吸收在终端不适用）。
+- **对照**：收起态宽窗口亮 / 暗逐像素一致（差异像素 0）；390px 下吸收卡比工具卡高 1px（摘要行盒高度取整差）。展开后的正文
+  不同：现状工具卡展开是入参 + 结果，吸收卡展开只有结果（入参是给模型的标识，不再摆给用户）。
+
+**实现记录（2026-10-08）**：
+
+- **生产者**：`@topos/plugin-work` 的 `src/tool-cards.ts` 挂在 `TOOLS_POST_EXECUTE` 上（并进工作项注入拦截器的同一次挂载、
+  同一个撤销句柄，manifest 不变）；工具结局为 `ok` 时从本次运行那份工作项存储回查，给得出摘要才追加扩展事件
+  `plugin.<key>.tool-card`（封存描述符、`modelProjection: none`）并发同形实时帧；给不出就什么都不写。吸收卡只是一层呈现，
+  发卡失败被吞掉，不改变工具结局。
+- **回放补口**：G2 的展示回执只在实时帧带 `owner`，回放发出的回执丢了它，于是回放里任何吸收都对不上（G2 时吸收没有生产者，
+  这个口子没人踩到）。现由 `session/replay.ts` 让已校验的持久回执连同 `owner` 一起回放；回执本身经描述符摘要与目标事实摘要
+  双重校验，owner 不是新的信任来源。
+- **Wire**：验收包 `work-tool-absorb-wire`——真 catalog 激活工作项插件 → 真 Host 跑 `work_create` 再 `work_update` + 回查不到的
+  `work_query` → App `surfaceRows` 只剩吸收卡与那张未吸收的工具卡；撤销插件后 `replayHistoryInto` 回放，同样两条断言照旧成立。
+- **实现截图**（`gallery/tool-absorb-impl.html`：右列把实时线上的帧序喂给真实 `applyFrame`，由 `TranscriptPane` 现场算吸收，
+  末尾多一次回查不到标题的 `work_query`）：右列前三行与初稿逐像素一致（亮 / 暗 / 390px 四组差异像素 0）；第四行是不吸收的
+  原工具卡，只有标题「任务列表」。
+
+![S-APP-10 实现：吸收后（亮）](assets/ux-tool-absorb-impl-after-light.png)
+![S-APP-10 实现：吸收后（暗）](assets/ux-tool-absorb-impl-after-dark.png)
+![S-APP-10 实现：吸收后 390px（亮）](assets/ux-tool-absorb-impl-after-narrow-light.png)
+![S-APP-10 实现：吸收后 390px（暗）](assets/ux-tool-absorb-impl-after-narrow-dark.png)
+
 ### 23.10 派生会话身份 G4（U11，2026-10-08）
 
 合并设计见 G 文档 §1.3 U11 与 §3 G4；本节只记落地时的裁决与偏差。

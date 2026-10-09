@@ -41,7 +41,7 @@ import { rosterOf, type SummonCard, type SummonPerson } from '@/features/launchp
 import { taskToneOf, type AgentTone } from '@/shared/lib/agent-identity.js';
 import type { AvatarRef } from '@/shared/lib/avatar-source.js';
 import { processState } from '@/shared/lib/process-names.js';
-import type { WorkItemView, WorkViewStatus } from '@topos/core/protocol';
+import type { WorkItemView, WorkViewStatus } from '@topos/plugin-work/wire';
 
 /**
  * 一项工作在面板上的**档位**。

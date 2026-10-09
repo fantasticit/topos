@@ -94,7 +94,15 @@ const FULL_RUN = {
   warnings: [],
   entries: [
     { kind: 'system-prompt', seq: 1, text: 'x'.repeat(4_102) },
-    { kind: 'work', seq: 2, text: '记着这件事' },
+    // owner 解释得出来的扩展事件（硬切 C4 之后工作项注入也走这一档，回放里不再有专门的种类）。
+    {
+      kind: 'presented',
+      seq: 2,
+      eventType: 'extension',
+      extType: 'plugin.fixture~ledger.injected',
+      owner: 'fixture~ledger',
+      display: { title: '记着这件事' },
+    },
     { kind: 'user', seq: 3, text: '调研万科发展始末', attachments: 0 },
     {
       kind: 'assistant',

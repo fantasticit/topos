@@ -11,10 +11,9 @@
  * 存在的那一行会永远红，而它要守的性质半点没变。它的两端本来就分属两个包
  * （工作项在这边，压缩在那边），住在拥有压缩那一端才测得全。
  */
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
-import { registerModelVisibleEvent } from '@core/session/model-visible';
 
 import {
   WORK_CONFIG_KEY,
@@ -23,20 +22,13 @@ import {
   workStoreFor,
   workToolExtension,
 } from '@/index';
-import { WORK_INJECTED_EVENT, projectWorkInjected } from '@/events';
+import { workInjectedTextOf } from '@/events';
 import type { WorkStore } from '@/types';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 import { userInput } from './support/loop';
 
 let fixture: AgentFixture | undefined;
-let unregisterWorkProjection: (() => void) | undefined;
-
-beforeAll(() => {
-  unregisterWorkProjection = registerModelVisibleEvent(WORK_INJECTED_EVENT, projectWorkInjected);
-});
-
-afterAll(() => unregisterWorkProjection?.());
 
 afterEach(async () => {
   await fixture?.cleanup();
@@ -169,7 +161,9 @@ describe('集成：工作项面接在一次运行上', () => {
 
     // 注入的是**进模型上下文的那段文本**，不是某个内部对象。
     expect(transport.texts.join('\n')).toContain('把校验器修好');
-    expect((await fixture.records()).some((event) => event.type === 'work.injected')).toBe(true);
+    expect((await fixture.records()).some((event) => workInjectedTextOf(event) !== undefined)).toBe(
+      true,
+    );
   });
 
   it('树没变就不重复注入——每步灌一份一模一样的清单是纯粹的浪费', async () => {
@@ -197,7 +191,9 @@ describe('集成：工作项面接在一次运行上', () => {
     await agent.start({ input: userInput('第一次') });
     await agent.start({ input: userInput('第二次') });
 
-    const injected = (await fixture.records()).filter((event) => event.type === 'work.injected');
+    const injected = (await fixture.records()).filter(
+      (event) => workInjectedTextOf(event) !== undefined,
+    );
     expect(injected).toHaveLength(1);
   });
 });

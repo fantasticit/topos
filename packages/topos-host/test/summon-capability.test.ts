@@ -3,7 +3,7 @@
  *
  * 用户实测到的原话是模型自己说的：
  *
- * > 本运行时我的工具表里没有派活通道（无 `work_create` / `subagent_start`），
+ * > 本运行时我的工具表里没有派活通道（无派发类工具 / `subagent_start`），
  * > 按团章本应由成员瑞思（user-researcher）产出的这份研究，这次只能由我直接完成。
  *
  * 复现出来的链条是（`TOPOS_WORK=0`，实测）：`work` 关掉 → `requires` 把 `team`

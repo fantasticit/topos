@@ -1,5 +1,6 @@
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { callPluginControl } from '@/platform/host/plugin-control.js';
+import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
 import { monitorPort } from './monitor-port.js';
 import type { ContextPolicy } from '../model/monitor.js';
 import type {
@@ -37,7 +38,8 @@ export function createExternalAgentPort(
               }
               if (envelope.type === 'frame' && !envelope.replay) {
                 const frame = envelope.frame as { kind?: string; event?: { type?: string } } | null;
-                if (frame?.kind === 'event' && frame.event?.type === 'work.delta') {
+                // 过渡判据，C8 删除：外部 Agent 的任务挂在工作项树上，树一变就重读列表。
+                if (frame?.kind === 'event' && frame.event?.type === WORK_DELTA_EVENT) {
                   changed();
                 }
               }

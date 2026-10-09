@@ -26,12 +26,16 @@ import { emptyLive, reduceLive, type LiveState } from '@/app/composition/live-st
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import { REPLAY_NOTICE_CODES, type ServerFrame } from '@topos/core/protocol';
+import { pluginEventType } from '@topos/plugin-contract';
+
+import { cardDisplayOf, FIXTURE_OWNER } from '../fixtures/plugin-activity.js';
 
 afterEach(cleanup);
 
 const SESSION = 's1';
+const CARD_EVENT = pluginEventType(FIXTURE_OWNER, 'card');
 
-function frame(runId: string, seq: number, event: Record<string, unknown>): ServerFrame {
+function frame(runId: string, seq: number, event: object): ServerFrame {
   return { v: 2, runId, seq, ts: seq, kind: 'event', event } as never;
 }
 
@@ -114,27 +118,25 @@ describe('上一轮的迟到帧', () => {
     expect(turnAt(1)?.querySelector('[data-member-name="撰稿"]')).toBeNull();
   });
 
-  it('上一轮的人新建的工作项，归上一轮的清单，不在新一轮里冒出来', () => {
+  it('上一轮的插件迟到发来的新卡，归上一轮，不在新一轮里冒出来', () => {
     let live = feed(emptyLive(), [
-      frame('r1', 1, {
-        type: 'work.delta',
-        added: [{ id: 'w1', title: '查资料', status: 'in_progress' }],
-      }),
+      frame('r1', 1, { type: 'message.delta', channel: 'answer', text: '开工' }),
     ]);
     live = saidBy(live, '再帮我看一件事');
     live = feed(live, [
       frame('r2', 1, { type: 'message.delta', channel: 'answer', text: '好' }),
+      // 线上原形：命名空间扩展帧 `{ type, display }`，运行仍是上一轮的 r1。
       frame('r1', 2, {
-        type: 'work.delta',
-        added: [{ id: 'w2', title: '核对引文', status: 'pending' }],
+        type: CARD_EVENT,
+        display: cardDisplayOf({ key: 'late', items: [{ key: 'item:w2', label: '核对引文' }] }),
       }),
     ]);
 
     render(<TranscriptPane transcript={transcriptOf(live)} session={undefined} />);
     revealProcess(turnAt(0));
 
-    expect(turnAt(0)?.querySelector('[data-task="task-w2"]')).not.toBeNull();
-    expect(turnAt(1)?.querySelector('[data-task="task-w2"]')).toBeNull();
+    expect(turnAt(0)?.querySelector('[data-presentation-item="核对引文"]')).not.toBeNull();
+    expect(turnAt(1)?.querySelector('[data-presentation-item="核对引文"]')).toBeNull();
   });
 
   it('新一轮建的行照旧留在新一轮——归位不是"一律往回塞"', () => {
@@ -209,42 +211,5 @@ describe('用户抢在上一轮说完之前发了下一句', () => {
       .rows.filter((row) => row.kind === 'text' && row.role === 'assistant')
       .map((row) => row.text);
     expect(said).toEqual(['上一段', '新的一段还没说完']);
-  });
-});
-
-describe('工作项的基线帧', () => {
-  const item = (patch: Record<string, unknown> = {}) => ({
-    id: 'w-old',
-    title: '上一条会话没做完的事',
-    status: 'in_progress',
-    scope: 'workspace',
-    ...patch,
-  });
-
-  it('只对齐手里已有的行，不为没见过的项建行', () => {
-    // 全新会话的第一轮：树上早就有跨会话的项，那是**状态**，不是这一轮发生的事。
-    const live = feed(emptyLive(), [
-      frame('r1', 1, { type: 'message.delta', channel: 'answer', text: '开工' }),
-      frame('r1', 2, { type: 'work.delta', reset: true, added: [item()] }),
-    ]);
-
-    render(<TranscriptPane transcript={transcriptOf(live)} session={undefined} />);
-
-    expect(document.querySelector('[data-task="task-w-old"]')).toBeNull();
-  });
-
-  it('这一轮真的建出来的项照旧上屏——基线不建行不等于任务列表消失', () => {
-    const live = feed(emptyLive(), [
-      frame('r1', 1, { type: 'work.delta', reset: true, added: [item()] }),
-      frame('r1', 2, {
-        type: 'work.delta',
-        added: [{ id: 'w-new', title: '这一轮的活', status: 'pending' }],
-      }),
-    ]);
-
-    render(<TranscriptPane transcript={transcriptOf(live)} session={undefined} />);
-    revealProcess(turnAt(0));
-
-    expect(document.querySelector('[data-task="task-w-new"]')).not.toBeNull();
   });
 });
