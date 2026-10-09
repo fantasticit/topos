@@ -21,6 +21,7 @@ import {
   handleArtifactFileControl,
   isArtifactFileControlMethod,
 } from './library-files.js';
+import { FILE_SOURCE_LIST_METHOD, listFileSource } from './library-file-source.js';
 import { revealArtifact } from './library-reveal.js';
 import { thumbnailArtifact } from './library-thumbnail.js';
 
@@ -33,6 +34,7 @@ export const ARTIFACT_CONTROL_METHODS = [
   'library.attach',
   'library.reveal',
   'library.delete',
+  FILE_SOURCE_LIST_METHOD,
   ...ARTIFACT_FILE_CONTROL_METHODS,
 ] as const;
 
@@ -130,6 +132,9 @@ export async function handleArtifactControl(
 ): Promise<unknown> {
   if (method === 'library.search-all') {
     return searchAllLibraries(context, artifactQueryOf(params));
+  }
+  if (method === FILE_SOURCE_LIST_METHOD) {
+    return listFileSource(context, params);
   }
   if (isArtifactFileControlMethod(method)) {
     return handleArtifactFileControl(context, method, params);

@@ -1,0 +1,81 @@
+import { METRIC_KEY_GRAMMAR } from './metric-declaration.js';
+import { PluginManifestError, type PluginFileSourceDeclaration } from './types.js';
+
+/** 来源标题上限：命令面板分组标题与筛选胶囊都放得下的长度。 */
+export const FILE_SOURCE_TITLE_LIMIT = 24;
+
+const DECLARATION_KEYS = ['id', 'title', 'list', 'read', 'thumbnail'] as const;
+const NAME = 'toposPlugin.declares.fileSources';
+
+function fail(message: string): never {
+  throw new PluginManifestError(message);
+}
+
+function methodOf(
+  raw: Record<string, unknown>,
+  field: 'list' | 'read' | 'thumbnail',
+  name: string,
+  controls: readonly string[],
+): string {
+  const value = raw[field];
+  if (typeof value !== 'string' || !controls.includes(value)) {
+    return fail(`${name}.${field} 必须是本插件 declares.controls 中声明过的方法名。`);
+  }
+  return value;
+}
+
+function declarationOf(
+  value: unknown,
+  index: number,
+  controls: readonly string[],
+): PluginFileSourceDeclaration {
+  const name = `${NAME}[${index}]`;
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return fail(`${name} 必须是对象。`);
+  }
+  const raw = value as Record<string, unknown>;
+  const unknown = Object.keys(raw).filter(
+    (key) => !(DECLARATION_KEYS as readonly string[]).includes(key),
+  );
+  if (unknown.length > 0) {
+    return fail(`${name} 含未知字段：${unknown.join('、')}。`);
+  }
+  if (typeof raw.id !== 'string' || !METRIC_KEY_GRAMMAR.test(raw.id)) {
+    return fail(`${name}.id 必须以小写字母开头、只含小写字母数字与连字符、至多 32 个字符。`);
+  }
+  if (
+    typeof raw.title !== 'string' ||
+    raw.title.trim() === '' ||
+    raw.title.length > FILE_SOURCE_TITLE_LIMIT
+  ) {
+    return fail(`${name}.title 必须是 1–${String(FILE_SOURCE_TITLE_LIMIT)} 个字符的非空文本。`);
+  }
+  return Object.freeze({
+    id: raw.id,
+    title: raw.title,
+    list: methodOf(raw, 'list', name, controls),
+    read: methodOf(raw, 'read', name, controls),
+    ...(raw.thumbnail === undefined
+      ? {}
+      : { thumbnail: methodOf(raw, 'thumbnail', name, controls) }),
+  });
+}
+
+/**
+ * 解析插件登记的通用文件来源（U15，design §23.19）。平台只认这三个方法名与一个标题：
+ * 列举 / 取内容 / 缩略图都经本插件自己的 control，且必须是本插件已声明的方法——一份来源
+ * 不能借别家插件的 control 取内容。同一份 manifest 内 `id` 不得重复。
+ */
+export function parseFileSourceDeclarations(
+  value: unknown,
+  controls: readonly string[],
+): readonly PluginFileSourceDeclaration[] {
+  if (!Array.isArray(value)) {
+    return fail(`${NAME} 必须是数组。`);
+  }
+  const declarations = value.map((item, index) => declarationOf(item, index, controls));
+  if (new Set(declarations.map(({ id }) => id)).size !== declarations.length) {
+    return fail(`${NAME} 的 id 不得重复。`);
+  }
+  return Object.freeze(declarations);
+}

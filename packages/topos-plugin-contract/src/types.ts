@@ -219,6 +219,18 @@ export interface PluginMetricDeclaration {
   readonly title: string;
 }
 
+/**
+ * 插件登记的一种通用文件来源（U15，design §23.19）：命令面板、`@` 候选、会话检视与转录回放
+ * 只读这一种描述。三个字段都是本插件 `declares.controls` 里的方法名。
+ */
+export interface PluginFileSourceDeclaration {
+  readonly id: string;
+  readonly title: string;
+  readonly list: string;
+  readonly read: string;
+  readonly thumbnail?: string | undefined;
+}
+
 export interface PluginContributionDeclarations {
   readonly tools: readonly PluginToolDeclaration[];
   readonly prompts: readonly unknown[];
@@ -241,6 +253,7 @@ export interface PluginContributionDeclarations {
   readonly sessionPolicies?: readonly unknown[] | undefined;
   readonly derivedSessions?: readonly PluginDerivedSessionDeclaration[] | undefined;
   readonly metrics?: readonly PluginMetricDeclaration[] | undefined;
+  readonly fileSources?: readonly PluginFileSourceDeclaration[] | undefined;
   /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */
   readonly sessionInputs?: readonly unknown[] | undefined;
   readonly backgroundServices: readonly unknown[];

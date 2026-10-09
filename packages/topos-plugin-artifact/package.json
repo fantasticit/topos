@@ -91,6 +91,7 @@
         "library.attach",
         "library.reveal",
         "library.delete",
+        "library.file-list",
         "library.publish-file",
         "library.restore-versions",
         "library.fetch-reference"
@@ -105,6 +106,15 @@
           "id": "library",
           "title": "资料库",
           "description": "浏览当前或全部工作区的资料库"
+        }
+      ],
+      "fileSources": [
+        {
+          "id": "files",
+          "title": "我的文件",
+          "list": "library.file-list",
+          "read": "library.retrieve",
+          "thumbnail": "library.thumbnail"
         }
       ],
       "surfaces": [],
