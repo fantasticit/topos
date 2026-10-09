@@ -1,15 +1,22 @@
-import type { FileExplanation, RetrievedPayload } from '@/features/file-preview/model/index.js';
-import type { FileThumbnail } from '@/platform/host/contracts/file-thumbnail.js';
-import type { HostBridge } from '@/platform/host/host-bridge.js';
+/*
+ * 这一份只用相对路径：验收包跨包直接复用它去打真实宿主（与 `plugin-catalog.ts` 同一条理由）。
+ */
+import type { FileExplanation } from '../../file-preview/model/file-explanation.js';
+import type { RetrievedPayload } from '../../file-preview/model/file-preview.js';
+import type { FileThumbnail } from '../../../platform/host/contracts/file-thumbnail.js';
 import {
   filePageOf,
   sourceOfOwner,
   type FilePage,
   type FileRef,
   type FileSource,
-} from '@/features/file-sources/model/file-sources.js';
+} from '../model/file-sources.js';
 
-type SourceBridge = Pick<HostBridge, 'call'> & { readonly previewOrigin?: string | undefined };
+/** 宿主桥里这一层只用得上的两样（结构类型，不引桥本身）。 */
+interface SourceBridge {
+  call(method: string, params?: Record<string, unknown>): Promise<unknown>;
+  readonly previewOrigin?: string | undefined;
+}
 
 /**
  * **永远带着 owner 调用**：`plugin.call` 显式写 `pluginId`，不按方法名反查谁声明了它。

@@ -1,7 +1,7 @@
 import {
   catalogFileSourcesOf,
   type PluginCatalogFileSource,
-} from '@/features/capabilities/data/plugin-catalog-file-sources.js';
+} from './plugin-catalog-file-sources.js';
 
 /** 目录只需要一条只读调用；不引宿主桥类型，好让验收用例跨包复用这份解析。 */
 interface CatalogSource {
