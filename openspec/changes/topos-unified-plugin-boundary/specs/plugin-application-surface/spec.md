@@ -323,20 +323,26 @@ SHALL 与现状截图视觉等价，`S-APP-07d` 所列三处修正（`pending` �
 
 #### Scenario: External Agent 界面迁移的等价与新增可见态
 
-- **GIVEN** `S-APP-11` … `S-APP-17`（design §23.15，UX 初稿 v1，2026-10-08，状态：初稿；设计源
-  `assets/external-agent-surfaces-v1.html`，现状基线 `assets/ux-external-agent-surfaces-v1-baseline-*.png`）已先于 C8-6 界面代码提交
+- **GIVEN** `S-APP-11` … `S-APP-17`（含 `S-APP-11b`；design §23.15，UX 初稿 v2，2026-10-08，状态：初稿；设计源
+  `assets/external-agent-surfaces-v2.html`，现状基线 `assets/ux-external-agent-surfaces-v1-baseline-*.png`；v1 已被替代）已先于 C8-6 界面代码提交
 - **WHEN** 外部 Agent 的会话转录、输入框扩展、运行记录、档案页与上下文设置改由 owner 的隔离 surface 提供
-- **THEN** 迁移后的会话页、输入框与运行记录 SHALL 与现状基线视觉等价，App SHALL NOT import 外部 Agent 的组件、DTO、文案或实时帧事件名
+- **THEN** 迁移后的会话页、输入框与运行记录卡片 SHALL 与现状基线视觉等价，App SHALL NOT import 外部 Agent 的组件、DTO、文案或实时帧事件名
+- **AND** 运行记录 SHALL 作为「任务监控」页签里的 `conversation-inspector` 分区出现，检视列 SHALL NOT 再有独立的「Agent 活动」页签（`S-APP-11b`，用户裁决）
 - **AND** 固定执行引擎的会话 SHALL 使用通用输入框加 `composer-addon` 身份行（`S-APP-12`），绑定动作 SHALL 同时写入会话归属事实
-- **AND** 会话归属插件已停用或不在目录时，打开会话 SHALL 即禁用输入区并给出三段式提示（`S-APP-13a/b`），指向的下一步 SHALL 在界面上真实存在，插件名 SHALL 取界面上显示的标题
-- **AND** 归属插件已启用但尚未就绪时 SHALL 显示中性过渡态、保留草稿（`S-APP-13c`）
-- **AND** 宿主重启后、认领者尚未发布队列与运行记录前，App SHALL 显示恢复占位，SHALL NOT 显示空态文案或隐藏排队条（`S-APP-14`）
-- **AND** 加载中、失败、停用三态 SHALL 复用 §23.7 / §23.13 的通用实现（`S-APP-15`）；新建任务不复用已绑定会话 SHALL 与现状等价（`S-APP-16`）
+- **AND** 会话归属插件缺席时，宿主 SHALL 只返回错误码与归属插件标识；App SHALL 打开会话即禁用输入区，并按插件目录解析的显示名拼三段式提示，解析不到时 SHALL 用通用降级文字，SHALL NOT 显示包名或插件标识；不在目录时下一步 SHALL 为「新建任务」（`S-APP-13a/b`）
+- **AND** 归属插件已启用但尚未就绪时 SHALL 显示中性过渡态、保留草稿并禁用发送（`S-APP-13c`）
+- **AND** 本代认领者尚未发布过队列快照时，平台 SHALL 推断为「尚未发布」并显示恢复占位，SHALL NOT 显示空态文案或隐藏排队条（`S-APP-14`）
+- **AND** 档案页 SHALL 为 External 自有的 `route` 页面；加载中、失败、停用三态 SHALL 复用 §23.7 / §23.13 的通用实现（`S-APP-15`）；新建任务不复用已绑定会话 SHALL 与现状等价（`S-APP-16`）
+- **AND** 插件目录中存在已停用、且声明了 `@` 收件人扩展的插件时，`@` 候选列表底部 SHALL 显示一行含该插件显示名的提示，说明 `@` 将作为普通文字发送，并给出「前往「插件」页」；该提示 SHALL NOT 拦截发送或进入转录（`S-APP-17`，用户裁决）
 - **AND** 亮色、暗色、1280px、390px、键盘焦点、长文本与减少动态效果 SHALL 分别对照验证
 
-![S-APP-13a 归属插件已停用（亮）](../../assets/ux-external-agent-surfaces-v1-s13a-light.png)
+![S-APP-11b 运行记录并入「任务监控」（亮）](../../assets/ux-external-agent-surfaces-v2-s11b-light.png)
 
-![S-APP-14 宿主重启后的恢复占位（亮）](../../assets/ux-external-agent-surfaces-v1-s14-light.png)
+![S-APP-13a 归属插件已停用（亮）](../../assets/ux-external-agent-surfaces-v2-s13a-light.png)
+
+![S-APP-14 宿主重启后的恢复占位（亮）](../../assets/ux-external-agent-surfaces-v2-s14-light.png)
+
+![S-APP-17 @ 候选列表底部提示（亮）](../../assets/ux-external-agent-surfaces-v2-s17-light.png)
 
 #### Scenario: 消息通道 surface 行为等价迁移
 

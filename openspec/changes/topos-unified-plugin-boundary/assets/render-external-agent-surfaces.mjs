@@ -1,8 +1,8 @@
 /**
  * S-APP-11 … S-APP-17 外部 Agent 界面迁移 UX 初稿的确定性渲染。
  *
- * 用法：PLAYWRIGHT_MODULE=<playwright 模块目录> node render-external-agent-surfaces.mjs
- * 设计图：渲染同目录 external-agent-surfaces-v1.html（引真实 tokens.css）。
+ * 用法：PLAYWRIGHT_MODULE=<playwright 模块目录> [VERSION=v2] node render-external-agent-surfaces.mjs
+ * 设计图：渲染同目录 external-agent-surfaces-<VERSION>.html（引真实 tokens.css；缺省 v2，v1 为被替代的初稿）。
  * 现状基线另见 render-external-agent-surfaces-baseline.mjs。
  */
 import { createRequire } from 'node:module';
@@ -13,11 +13,21 @@ if (playwrightModule === undefined) {
   throw new Error('请通过 PLAYWRIGHT_MODULE 指定 Playwright 模块目录。');
 }
 const { chromium } = require(playwrightModule);
-const source = new URL('external-agent-surfaces-v1.html', import.meta.url);
+const version = process.env.VERSION ?? 'v2';
+const source = new URL(`external-agent-surfaces-${version}.html`, import.meta.url);
 const out = (name) => new URL(name, import.meta.url).pathname;
 
-const WIDE = ['s11', 's12', 's13a', 's13b', 's13c', 's14', 's15', 's16', 's17'];
-const NARROW = ['s11', 's12', 's13a', 's13c', 's14'];
+const V2_ONLY = version === 'v1' ? [] : ['s11b'];
+const WIDE = ['s11', ...V2_ONLY, 's12', 's13a', 's13b', 's13c', 's14', 's15', 's16', 's17'];
+const NARROW = [
+  's11',
+  ...V2_ONLY,
+  's12',
+  's13a',
+  's13c',
+  's14',
+  ...(version === 'v1' ? [] : ['s17']),
+];
 
 async function open(browser, frame, scheme, narrow, height) {
   const page = await browser.newPage({
@@ -36,7 +46,11 @@ async function open(browser, frame, scheme, narrow, height) {
 async function shoot(browser, frame, scheme, narrow) {
   const probe = await open(browser, frame, scheme, narrow, narrow ? 844 : 800);
   const overflow = await probe.evaluate(
-    () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
+    () =>
+      Math.max(
+        globalThis.document.documentElement.scrollWidth,
+        globalThis.document.body.scrollWidth,
+      ) > globalThis.innerWidth,
   );
   if (overflow) {
     throw new Error(`${frame}/${scheme}${narrow ? '/narrow' : ''}：设计稿出现横向溢出`);
@@ -51,7 +65,9 @@ async function shoot(browser, frame, scheme, narrow) {
   await probe.close();
   const page = await open(browser, frame, scheme, narrow, height);
   const suffix = narrow ? 'narrow' : scheme;
-  await page.screenshot({ path: out(`ux-external-agent-surfaces-v1-${frame}-${suffix}.png`) });
+  await page.screenshot({
+    path: out(`ux-external-agent-surfaces-${version}-${frame}-${suffix}.png`),
+  });
   await page.close();
 }
 

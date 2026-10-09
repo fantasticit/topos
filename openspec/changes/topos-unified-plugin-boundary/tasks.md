@@ -1105,14 +1105,16 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         `topos.external-agent.message`（App 按它画具名回复）、Host `legacy-external-session.ts`（`session.create.engine` /
         列表 `engine` / `hasExternalTasks` / `configureExternalSession`）、`external-agent-rpc.ts`、App 附注读回约定；插件停用时
         `@` 与固定引擎会话落主模型，需由界面说明。
-    - [x] 10.13.3a UX 初稿与 spec 就绪（2026-10-08，design §23.15，屏幕 S-APP-11 … S-APP-17，v1，状态：初稿，未经用户确认）：
-          设计源 `assets/external-agent-surfaces-v1.html`，PNG 9 屏 × 亮/暗 + 5 张 390px；现状基线 6 组（真实组件离线夹具）；
-          spec `plugin-application-surface` 增场景「External Agent 界面迁移的等价与新增可见态」。调查发现：「智能体 → Agent 运行时」
-          那一档自 `e584410b2` 起正文为空；`NewEngineSession` 与浮动 `taskCards` 零调用者。
-          未决（实现前裁决，详见 §23.15）：①13a/13b 文案与宿主 `SESSION_HOLDER_UNAVAILABLE_MESSAGE` 改写、「外部 Agent」与术语表
-          「Agent 运行时」不一致；②运行记录并入「任务监控」分区还是保留独立页签；③「Agent 运行时」档案页归 External `route`
-          还是 Team 页签（与 C6 协调）；④队列「未发布」态由契约上报还是平台推断；⑤停用后普通 `@` 提示方案 A/B；⑥13c 是否允许发送后排队。
-    - [ ] 10.13.3b 界面实现（Red → Green → Refactor → Wire），首项为「绑定动作即写入归属」；完成后补「实现验收」截图逐屏对照。
+    - [x] 10.13.3a UX 初稿与 spec 就绪（2026-10-08，design §23.15，屏幕 S-APP-11 … S-APP-17 + S-APP-11b，**v2**，状态：初稿）：
+          设计源 `assets/external-agent-surfaces-v2.html`，PNG 10 屏 × 亮/暗 + 7 张 390px；现状基线 6 组（真实组件离线夹具）；v1 被替代、留作历史。
+          spec `plugin-application-surface` 场景「External Agent 界面迁移的等价与新增可见态」同步到 v2。
+          已裁决（2026-10-08）：用户 ②运行记录并入「任务监控」分区、⑤停用后 `@` 候选列表底部提示；主会话 ①宿主只回错误码 + 插件标识、
+          文字由 App/CLI 按显示名拼、插件标题统一为「Agent 运行时」，③档案页为 External 自有 route，④「尚未发布」由平台推断，
+          ⑥未就绪禁用发送。设计层未决：无；待确认：实现项 5「确认删除 `NewEngineSession`」（本稿建议）。
+    - [ ] 10.13.3b 界面实现（Red → Green → Refactor → Wire），按 design §23.15「C8-6 实现项」：①宿主拒收只带错误码 + 归属插件标识；
+          ②插件目录标题改「Agent 运行时」；③External 自有档案 route、撤 Team 的「Agent 运行时」页签（与 C6 协调）；④**回归修复**
+          「智能体 → Agent 运行时」页签自 `e584410b2` 起正文为空，补用例；⑤`NewEngineSession` 与浮动 `taskCards` 删除（待确认）；
+          ⑥首项「绑定动作即写入归属」。完成后补「实现验收」截图逐屏对照。
   - [ ] 10.13.4 C8-7 收口：删 `external-agent-runtime.ts` 门面、`legacy-external-process-scope.ts`、`plugin-data-scopes.ts`
         的 `external-agent.runtime` 能力、owner `ExternalRuntimePlatformPort`，Host/CLI 依赖与 alias、Desktop 测试，
         `test/test-host.ts` 仍装真实 External 的 Host 用例迁出，删包终验。
