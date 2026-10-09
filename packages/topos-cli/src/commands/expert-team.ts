@@ -21,7 +21,7 @@ import {
   overlayTeams,
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
-import { createNodeTeamSource } from '@topos/plugin-team/node';
+import { createNodeTeamSource, teamsDirOf } from '@topos/plugin-team/node';
 
 import { ENV_KEYS, type EnvTable } from './config.js';
 import { EXPERT_PACKAGE_DEFAULTS } from './expert-package-defaults.js';
@@ -151,7 +151,7 @@ export async function teamSuiteOf(
    */
   const builtin = await builtinExpertsOf();
   const teams = overlayTeams(
-    createNodeTeamSource({ dir: workspace.scope.paths.teams }),
+    createNodeTeamSource({ dir: teamsDirOf(workspace.scope.paths) }),
     expertPackageTeams(builtin.packages.map((one) => one.roster)),
   );
   const config = await teams.load(name);
@@ -160,7 +160,7 @@ export async function teamSuiteOf(
     throw new Error(
       `没有名为 ${name} 的团队。${
         available.length === 0
-          ? `这个工作区里一个团队都没有登记（放在 ${workspace.scope.paths.teams} 下）。`
+          ? `这个工作区里一个团队都没有登记（放在 ${teamsDirOf(workspace.scope.paths)} 下）。`
           : `已登记的是：${available.join(' / ')}。`
       }`,
     );

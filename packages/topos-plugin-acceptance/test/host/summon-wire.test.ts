@@ -20,6 +20,7 @@
 import path from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { teamsDirOf } from '@topos/plugin-team/node';
 
 import type {
   ModelStreamChunk,
@@ -111,7 +112,7 @@ const TEAM_MD = [
 
 async function writeTeam(workspace: WorkspaceContext): Promise<void> {
   await workspace.process.docs.write(
-    path.join(workspace.scope.paths.teams, TEAM_NAME, 'TEAM.md'),
+    path.join(teamsDirOf(workspace.scope.paths), TEAM_NAME, 'TEAM.md'),
     TEAM_MD,
   );
 }

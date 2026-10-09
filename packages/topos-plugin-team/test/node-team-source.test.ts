@@ -19,7 +19,9 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { TEAM_FILE_NAME, createNodeTeamSource } from '@/node/source';
+import { createAgentHomeLayout } from '@topos/core';
+
+import { TEAM_FILE_NAME, createNodeTeamSource, teamsDirOf } from '@/node/source';
 import { TeamError, type TeamConfig } from '@/types';
 
 const TEAM = [
@@ -178,5 +180,13 @@ describe('Node 团队来源', () => {
     await source.save?.('t', { ...teamConfig('t'), charter: '短' });
 
     expect((await source.load('t'))?.charter).toBe('短');
+  });
+});
+
+describe('团队目录由本插件经工作区数据目录自己算', () => {
+  it('物理位置仍是 <ws>/teams（迁出 core 布局前后逐字节相同，零数据迁移）', () => {
+    const paths = createAgentHomeLayout(path.join(tmpdir(), 'h')).workspace('u1', 'w1');
+
+    expect(teamsDirOf(paths)).toBe(path.join(paths.dir, 'teams'));
   });
 });

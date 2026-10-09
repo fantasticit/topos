@@ -18,7 +18,7 @@
  * `teams: TeamSource` 硬字段等于让 core 为了一个插件的资产去认识它的类型。
  * 其他领域来源外置时已经走过同一条路：组合根不应保留第二份领域来源。
  *
- * **目录布局仍是 core 的**：`workspace.scope.paths.teams`（`<ws>/teams/`）是运行时的
+ * **目录布局仍是 core 的**：`teamsDirOf(workspace.scope.paths)`（`<ws>/teams/`）是运行时的
  * 地基，插件没装的时候那条路径照样存在。搬走的是"怎么解释这个目录"，不是"它在哪"。
  *
  * ## 为什么预制那一批按进程记一份、而 `teamSourceOf` 仍然是同步的
@@ -39,7 +39,7 @@ import {
   type TeamName,
   type TeamSource,
 } from '@topos/plugin-team';
-import { createNodeTeamSource, TEAM_FILE_NAME } from '@topos/plugin-team/node';
+import { createNodeTeamSource, TEAM_FILE_NAME, teamsDirOf } from '@topos/plugin-team/node';
 
 import { EXPERT_PACKAGE_DEFAULTS } from './expert-package-defaults.js';
 
@@ -107,7 +107,10 @@ export function teamSourceOf(workspace: WorkspaceContext): TeamSource {
   if (hit !== undefined) {
     return hit;
   }
-  const made = overlayTeams(createNodeTeamSource({ dir: workspace.scope.paths.teams }), BUILTIN);
+  const made = overlayTeams(
+    createNodeTeamSource({ dir: teamsDirOf(workspace.scope.paths) }),
+    BUILTIN,
+  );
   sources.set(workspace, made);
   return made;
 }

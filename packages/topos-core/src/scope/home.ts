@@ -8,7 +8,7 @@
  *     workspaces/<wsid>/
  *       workspace.json
  *       files/                  # ← 沙箱 workspace-write 的根
- *       teams/ experts/
+ *       experts/
  *       sessions-v2/<sid>/      # 目录名随协议主版本走，见 SESSIONS_DIRNAME
  *         events-00000.jsonl    # 分片
  *         spans.jsonl
@@ -121,7 +121,6 @@ export interface WorkspacePaths {
   readonly manifest: string;
   /** 沙箱 workspace-write 的根。 */
   readonly files: string;
-  readonly teams: string;
   readonly experts: string;
   readonly sessions: string;
   /** 工作区审批模式与一条规则一个文档的治理目录。 */
@@ -230,7 +229,6 @@ function buildWorkspacePaths(user: UserPaths, workspaceId: string): WorkspacePat
     dir,
     manifest: path.join(dir, 'workspace.json'),
     files: path.join(dir, 'files'),
-    teams: path.join(dir, 'teams'),
     experts: path.join(dir, 'experts'),
     sessions: path.join(dir, SESSIONS_DIRNAME),
     security: path.join(dir, 'security'),

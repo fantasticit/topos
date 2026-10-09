@@ -13,7 +13,6 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { parseExpertConfig } from '@topos/core';
-import { assertTeamExpertsExist, parseTeamConfig } from '@topos/plugin-team';
 
 import { openProcess, openWorkspace } from '@/commands/runtime.js';
 import { scaffoldWorkspace } from '@/commands/scaffold.js';
@@ -73,33 +72,14 @@ describe('铺下去的样例，core 真的读得出来', () => {
     expect(reviewer.tools).not.toContain('Bash');
     expect(builder.tools).toContain('Write');
   });
-
-  it('团队配置解析得过，且它引用的专家都真的在', async () => {
-    const { dir } = await scaffolded();
-
-    const team = parseTeamConfig(read(dir, 'teams/demo/TEAM.md'), 'demo');
-    const known = fs
-      .readdirSync(path.join(dir, 'experts'))
-      .map((name) => name.replace(/\.json$/u, ''));
-
-    // 引用了不存在的专家会让整个团队装不起来——样例绝不能是这样。
-    expect(() => {
-      assertTeamExpertsExist(team, known);
-    }).not.toThrow();
-    expect(team.members.length).toBeGreaterThan(0);
-  });
 });
 
 describe('铺设是幂等的', () => {
-  it('第一次只返回两个 Agent 与团队的精确路径', async () => {
+  it('第一次只返回两个 Agent 的精确路径', async () => {
     const { written } = await scaffolded();
 
     expect([...written].sort()).toEqual(
-      [
-        path.join('experts', 'reviewer.json'),
-        path.join('experts', 'builder.json'),
-        path.join('teams', 'demo', 'TEAM.md'),
-      ].sort(),
+      [path.join('experts', 'reviewer.json'), path.join('experts', 'builder.json')].sort(),
     );
   });
 

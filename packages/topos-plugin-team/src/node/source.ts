@@ -44,7 +44,7 @@ import { TeamError, type TeamConfig, type TeamName, type TeamSource } from '../t
 export const TEAM_FILE_NAME = 'TEAM.md';
 
 export interface NodeTeamSourceOptions {
-  /** 团队根目录，通常是 `WorkspacePaths.teams`。 */
+  /** 团队根目录，通常是 `teamsDirOf(workspace.scope.paths)`。 */
   readonly dir: string;
 }
 
@@ -120,4 +120,15 @@ export function createNodeTeamSource(options: NodeTeamSourceOptions): TeamSource
       );
     },
   });
+}
+
+/** 团队目录在工作区数据目录下的名字（物理位置 `<ws>/teams/`，与迁出 core 之前逐字节相同）。 */
+export const TEAMS_DATA_DIR = 'teams';
+
+/**
+ * 工作区里团队配置的根目录。**由本插件自己算**（`WorkspacePaths.dataDir`，design §23 / U3）：
+ * core 的工作区布局不再认识团队，旧字段 `WorkspacePaths.teams` 已删除。
+ */
+export function teamsDirOf(paths: { dataDir(name: string): string }): string {
+  return paths.dataDir(TEAMS_DATA_DIR);
 }

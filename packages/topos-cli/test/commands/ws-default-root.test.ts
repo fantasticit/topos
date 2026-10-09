@@ -97,11 +97,9 @@ describe('topos ws new', () => {
     const workspace = path.join(temp.home, 'users', 'local', 'workspaces', '我的空间');
     expect(code).toBe(0);
     expect(
-      [
-        path.join('experts', 'reviewer.json'),
-        path.join('experts', 'builder.json'),
-        path.join('teams', 'demo', 'TEAM.md'),
-      ].map((relative) => fs.existsSync(path.join(workspace, relative))),
-    ).toEqual([true, true, true]);
+      [path.join('experts', 'reviewer.json'), path.join('experts', 'builder.json')].map(
+        (relative) => fs.existsSync(path.join(workspace, relative)),
+      ),
+    ).toEqual([true, true]);
   });
 });

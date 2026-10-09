@@ -28,6 +28,7 @@
 import type { WorkspaceContext } from '@topos/core';
 import { SUMMON_KINDS, type SummonKind } from '@topos/core/protocol';
 import path from 'node:path';
+import { teamsDirOf } from '@topos/plugin-team/node';
 
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
@@ -107,8 +108,8 @@ async function removeSummon(
     );
   }
   await removeManagedDirectory(
-    workspace.scope.paths.teams,
-    path.join(workspace.scope.paths.teams, listing.id),
+    teamsDirOf(workspace.scope.paths),
+    path.join(teamsDirOf(workspace.scope.paths), listing.id),
   );
   return { id, kind, removed: true, restartRequired: false };
 }

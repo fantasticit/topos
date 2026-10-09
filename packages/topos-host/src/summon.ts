@@ -59,7 +59,11 @@ import {
   type AgentProfile,
   type TeamConfig,
 } from '@topos/plugin-team';
-import { createNodeAgentProfileSource, createNodeTeamSource } from '@topos/plugin-team/node';
+import {
+  createNodeAgentProfileSource,
+  createNodeTeamSource,
+  teamsDirOf,
+} from '@topos/plugin-team/node';
 
 import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
 import { readDisabledCapabilities } from './capability-state.js';
@@ -418,7 +422,7 @@ async function listingOf(host: ToposHost, pkg: LoadedExpertPackage): Promise<Sum
  */
 async function teamMdListings(workspace: WorkspaceContext): Promise<readonly SummonListing[]> {
   const teams = teamSourceOf(workspace);
-  const workspaceTeams = createNodeTeamSource({ dir: workspace.scope.paths.teams });
+  const workspaceTeams = createNodeTeamSource({ dir: teamsDirOf(workspace.scope.paths) });
   const removable = new Set(await workspaceTeams.list());
   const names = await teams.list();
   const executionByExpert = executionByExpertOf(await workspaceAgentProfiles(workspace));

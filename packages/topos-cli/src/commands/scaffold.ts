@@ -1,8 +1,8 @@
 /**
- * 新工作区的**预制样例**：一个只读专家、一个可写专家、一个团队。
+ * 新工作区的**预制样例**：一个只读专家、一个可写专家。
  *
- * 存在的理由很直接：子代理要一份专家配置回答“以什么身份去做”，团队要
- * `<ws>/teams/<名>/TEAM.md`。这两类既有样例继续维持首次使用路径。
+ * 存在的理由很直接：派生执行要一份专家配置回答“以什么身份去做”。
+ * 平台不替任何插件铺它自己的数据（插件目录由插件自己落地，design §23）。
  *
  * 三条纪律：
  *
@@ -10,7 +10,7 @@
  *     不该把它抹回去。判据是文件在不在，不是内容像不像。
  *  2. **样例必须真的解析得过。** 铺一份 owner 读不出来的样例比不铺更糟：
  *     用户会以为是运行时坏了。`test/commands/scaffold.test.ts` 用真正的
- *     `parseTeamConfig` / `parseExpertConfig` 验它们。
+ *     `parseExpertConfig` 验它们。
  *  3. **领域无关。** 这些文件会被当成模板抄改，带进任何业务词汇都会被抄进去。
  *
  * ## 为什么这里直接用 `node:fs` 而不是 `DocStore`
@@ -50,27 +50,6 @@ const BUILDER = {
   mode: 'workspace-write',
 };
 
-/**
- * 一个两人团队。**成员的专家必须真的存在**，否则装配时就会被拒——
- * 那条校验是刻意的：召集出来的团队少一个人，少的那个人负责的活会安静地没人干。
- */
-const TEAM = `---
-name: demo
-description: 一个用来试手的两人团队
-leader: reviewer
----
-
-## 团章
-
-目标：把交给这个团队的事做完，并说清楚做到了什么程度。
-验收标准：每个成员都给出结论，且没有留下未了结的阻断项。
-
-## 成员
-
-- 审查: reviewer
-- 执行: builder [可写]
-`;
-
 /** 铺一份，且**只在文件不存在时写**。返回真正写下去的相对路径。 */
 async function put(file: string, contents: string, written: string[], root: string): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true });
@@ -106,6 +85,5 @@ export async function scaffoldWorkspace(workspace: WorkspaceContext): Promise<re
       root,
     );
   }
-  await put(path.join(paths.teams, 'demo', 'TEAM.md'), TEAM, written, root);
   return written;
 }

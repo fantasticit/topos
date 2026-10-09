@@ -23,6 +23,7 @@ import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
 import { readSessionSummon } from '@/session-team.js';
+import { teamsDirOf } from '@topos/plugin-team/node';
 import { summonedPackageOf } from '@/summon.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
@@ -64,7 +65,10 @@ const GUIDED_TEAM_MD = [
 ].join('\n');
 
 async function writeTeam(workspace: WorkspaceContext, name: string, body: string): Promise<void> {
-  await workspace.process.docs.write(path.join(workspace.scope.paths.teams, name, 'TEAM.md'), body);
+  await workspace.process.docs.write(
+    path.join(teamsDirOf(workspace.scope.paths), name, 'TEAM.md'),
+    body,
+  );
 }
 
 function resultOf(reply: unknown): Record<string, unknown> {
@@ -126,7 +130,7 @@ describe('控制面：召唤', () => {
         removed: true,
         restartRequired: false,
       });
-      expect(existsSync(path.join(workspace.scope.paths.teams, 'review'))).toBe(false);
+      expect(existsSync(path.join(teamsDirOf(workspace.scope.paths), 'review'))).toBe(false);
       expect((listed.teams as { id: string }[]).map((one) => one.id)).not.toContain('review');
     });
   });

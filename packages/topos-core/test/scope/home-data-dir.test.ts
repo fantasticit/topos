@@ -92,9 +92,7 @@ describe('dataDir 名字 fail-closed', () => {
     const occupied = [user, workspace].flatMap((paths) =>
       Object.entries(paths)
         .filter(([key, value]) => key !== 'dir' && typeof value === 'string')
-        .map(([, value]) => path.relative(paths.dir, value as string))
-        // 插件专用的旧字段（C6 删除）不是平台自用名，`dataDir` 必须能拿到它。
-        .filter((name) => name !== 'teams'),
+        .map(([, value]) => path.relative(paths.dir, value as string)),
     );
 
     expect(occupied.length).toBeGreaterThan(0);
@@ -103,7 +101,16 @@ describe('dataDir 名字 fail-closed', () => {
     }
   });
 
-  it('保留表只列平台自用名，不含任何插件的目录名', () => {
-    expect(CORE_RESERVED_DATA_DIR_NAMES).not.toContain('teams');
+  it('保留表只列平台自用名：布局占用的名字之外只多上一代会话目录', () => {
+    const occupied = new Set(
+      [user, workspace].flatMap((paths) =>
+        Object.entries(paths)
+          .filter(([key, value]) => key !== 'dir' && typeof value === 'string')
+          .map(([, value]) => path.relative(paths.dir, value as string)),
+      ),
+    );
+    const extra = CORE_RESERVED_DATA_DIR_NAMES.filter((name) => !occupied.has(name));
+
+    expect(extra).toEqual(['sessions', 'blobs']);
   });
 });

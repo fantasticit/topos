@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { applyWorkOperation, createWorkStore, workRootOf } from '@topos/plugin-work';
 import { openBlackboard } from '@topos/plugin-team';
+import { teamsDirOf } from '@topos/plugin-team/node';
 
 import type { ToposHost } from '@/host.js';
 
@@ -232,7 +233,10 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
         await provisionModel(host);
         await openWorkspace(host);
         const workspace = await host.workspaceOf('w1');
-        await workspace.process.docs.write(`${workspace.scope.paths.teams}/solo/TEAM.md`, TEAM_MD);
+        await workspace.process.docs.write(
+          `${teamsDirOf(workspace.scope.paths)}/solo/TEAM.md`,
+          TEAM_MD,
+        );
         await host.createSession('s1', 'w1');
         // **订阅排在提交之前**：顺序判据要的是完整的一条流，漏掉开头就无从比较。
         const marks: string[] = [];
@@ -331,7 +335,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
         await openWorkspace(host);
         const workspace = await host.workspaceOf('w1');
         await workspace.process.docs.write(
-          `${workspace.scope.paths.teams}/solo/TEAM.md`,
+          `${teamsDirOf(workspace.scope.paths)}/solo/TEAM.md`,
           LOCAL_TEAM_MD,
         );
         await workspace.process.docs.write(
@@ -382,7 +386,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
         await openWorkspace(host);
         const workspace = await host.workspaceOf('w1');
         await workspace.process.docs.write(
-          `${workspace.scope.paths.teams}/solo/TEAM.md`,
+          `${teamsDirOf(workspace.scope.paths)}/solo/TEAM.md`,
           BROKEN_TEAM_MD,
         );
         await workspace.process.docs.write(
@@ -431,7 +435,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
         await openWorkspace(host);
         const workspace = await host.workspaceOf('w1');
         await workspace.process.docs.write(
-          `${workspace.scope.paths.teams}/solo/TEAM.md`,
+          `${teamsDirOf(workspace.scope.paths)}/solo/TEAM.md`,
           LOCAL_TEAM_MD,
         );
         await workspace.process.docs.write(

@@ -10,7 +10,7 @@ import {
 } from '@topos/core/plugin-control';
 
 import { parseAgentProfile, type AgentProfile } from '../agent-profile.js';
-import { createNodeTeamSource } from './source.js';
+import { createNodeTeamSource, teamsDirOf } from './source.js';
 import { createNodeAgentProfileSource, type AgentProfileSource } from './agent-profile-source.js';
 import { probeA2aAgent } from './a2a-agent.js';
 import { saveAgentAvatar } from './avatar-storage.js';
@@ -98,7 +98,7 @@ async function saveAgent(
 }
 
 async function teamsUsingExpert(workspace: WorkspaceContext, expert: string): Promise<string[]> {
-  const source = createNodeTeamSource({ dir: workspace.scope.paths.teams });
+  const source = createNodeTeamSource({ dir: teamsDirOf(workspace.scope.paths) });
   const names = await source.list();
   const referenced = await Promise.all(
     names.map(async (name) => {
