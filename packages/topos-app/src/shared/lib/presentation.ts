@@ -146,6 +146,8 @@ export interface Presentation {
   /** 跨插件去重键（U7）。 */
   readonly correlationKey?: string | undefined;
   readonly activity?: PresentationActivity | undefined;
+  /** 卡级状态（S-APP-11）：只管卡头状态字的色调档，不进活动面板；缺席时回落到活动摘要的状态。 */
+  readonly status?: DisplayMark | undefined;
   /** `activity` 即只喂活动面板、不在转录里画卡。 */
   readonly placement?: 'activity' | undefined;
 }
@@ -372,7 +374,9 @@ function activityFieldsOf(record: Record<string, unknown>): Partial<Presentation
   const correlationKey = correlationKeyOf(record.correlation);
   const activity = activityOf(record.activity);
   const placement = placementOf(record.placement);
+  const status = markOf(record.status);
   return {
+    ...(status === undefined ? {} : { status }),
     ...(avatarSeed === undefined ? {} : { avatarSeed }),
     ...(correlationKey === undefined ? {} : { correlationKey }),
     ...(activity === undefined ? {} : { activity }),

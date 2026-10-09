@@ -129,8 +129,9 @@ export function PresentationCard(props: { view: Presentation } & PresentationCar
       {...(pinned === undefined ? {} : { pinned })}
       attrs={{
         'data-row': 'view',
-        // 状态字的色调随活动摘要的闭集状态走（与过程卡同一套规则）；插件不能指定颜色。
-        'data-status': view.activity?.status,
+        // 状态字的色调随闭集状态走（与过程卡同一套规则）；插件不能指定颜色。卡级状态在时听它，
+        // 缺席才回落到活动摘要（S-APP-11）。
+        'data-status': view.status ?? view.activity?.status,
         // 身份章种子在时色调随身份走（与头像同一套算法），否则取描述符的色调。
         'data-tone':
           view.avatarSeed === undefined ? view.tone : expertIdentityOf(view.avatarSeed).tone,

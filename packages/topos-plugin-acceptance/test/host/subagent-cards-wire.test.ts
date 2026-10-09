@@ -213,7 +213,11 @@ describe('子代理卡的生产 Wire', () => {
           });
           const history = cardsOf(framesOf(replayed as AgentEnvelope[]), SUBAGENT_REPORT_EVENT);
           expect(history).toHaveLength(1);
-          expect(history[0]).toMatchObject({ avatar: { seed: EXPERT }, state: '已完成' });
+          expect(history[0]).toMatchObject({
+            avatar: { seed: EXPERT },
+            state: '已完成',
+            status: 'done',
+          });
           expect(history[0]?.activity).toBeUndefined();
         },
         {

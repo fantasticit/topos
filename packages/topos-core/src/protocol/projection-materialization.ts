@@ -367,6 +367,7 @@ function singleKeyOf(field: string): (value: unknown) => boolean {
 function activityFieldsValid(raw: Raw): boolean {
   return (
     optional(raw, 'activity', activityOf) &&
+    optional(raw, 'status', inSet(DISPLAY_MARKS)) &&
     optional(raw, 'avatar', singleKeyOf('seed')) &&
     optional(raw, 'correlation', singleKeyOf('key')) &&
     optional(raw, 'placement', inSet(DISPLAY_PLACEMENTS))
@@ -398,6 +399,7 @@ function displayOf(value: unknown): ExtensionDisplay | undefined {
       'avatar',
       'correlation',
       'activity',
+      'status',
       'placement',
     ]) ||
     !nonEmpty(own(raw, 'title')) ||

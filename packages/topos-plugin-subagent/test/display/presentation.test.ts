@@ -109,6 +109,15 @@ describe('实时卡', () => {
 });
 
 describe('历史卡', () => {
+  it('卡级状态按终态取闭集值（色调与实时卡一致），被叫停是「已停止」不是失败', () => {
+    const base = { id: 'sub-1', title: '课题研究员', expert: 'researcher', text: '报告' };
+    expect(
+      (['completed', 'failed', 'interrupted'] as const).map(
+        (status) => historyCardOf({ ...base, status }).status,
+      ),
+    ).toEqual(['done', 'failed', 'stopped']);
+  });
+
   it('只摆日志里记着的：名字、终态、全文与执行记录入口；不摆摘要、不带活动摘要', () => {
     const card = historyCardOf({
       id: 'sub-1',
@@ -124,6 +133,7 @@ describe('历史卡', () => {
       avatar: { seed: 'researcher' },
       tag: '子代理',
       state: '失败',
+      status: 'failed',
       key: 'sub-1',
       initiallyExpanded: false,
       blocks: [

@@ -110,6 +110,7 @@ describe('子代理报告事件', () => {
         avatar: { seed: 'researcher' },
         tag: '子代理',
         state: '已完成',
+        status: 'done',
         key: 's-1',
         initiallyExpanded: false,
         blocks: [

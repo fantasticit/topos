@@ -208,6 +208,12 @@ export interface ExtensionDisplay {
    */
   readonly correlation?: { readonly key: string } | undefined;
   readonly activity?: ExtensionActivity | undefined;
+  /**
+   * **卡级状态**（S-APP-11，design §23.15）：同一个六值闭集，平台只按它给卡头状态字着色。与
+   * `activity.status` 互不替代——它不进活动面板与总进度；缺席时卡头色调回落到 `activity.status`。
+   * 用于不该进活动面板、却有终态的卡（例如回放里的历史卡）。
+   */
+  readonly status?: DisplayMark | undefined;
   readonly placement?: DisplayPlacement | undefined;
 }
 

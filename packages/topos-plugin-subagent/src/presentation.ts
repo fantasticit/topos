@@ -157,7 +157,7 @@ export function liveCardOf(facts: LiveCardFacts): ExtensionDisplay {
 }
 
 /**
- * 历史卡：封存进报告事件。日志里的正文是**进模型上下文的全文**（含包裹说明，里面有不透明的子代理
+ * 历史卡：封存进报告事件。卡级 `status` 让卡头状态字按终态着色（与迁移前一致）。日志里的正文是**进模型上下文的全文**（含包裹说明，里面有不透明的子代理
  * 标识），所以标题栏不摆摘要——那一行会把标识常驻在屏幕上；全文只在用户主动展开时出现。
  */
 export function historyCardOf(
@@ -170,5 +170,6 @@ export function historyCardOf(
       : [{ kind: 'text' as const, text: facts.text, format: 'markdown' as const }]),
     ...logEntryOf(facts),
   ];
-  return { ...headOf(facts), initiallyExpanded: false, blocks };
+  // 卡级状态：卡头色调与实时卡同一套，但不带活动摘要（不进活动面板、不计总进度，S-APP-11）。
+  return { ...headOf(facts), status: STATUS_MARKS[facts.status], initiallyExpanded: false, blocks };
 }
