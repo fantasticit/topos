@@ -662,6 +662,26 @@ describe('扩展帧的通用渲染（G2 / U6）', () => {
     ).toBeUndefined();
   });
 
+  it('吸收工具卡的描述符在终端里照样打一行：终端只追加，吸收不适用，工具行另由工具事件打印', () => {
+    expect(
+      translateEvent(
+        unknown(NAMESPACED, {
+          display: {
+            title: '合成卡片',
+            key: 'tool:c1',
+            absorbsToolCallId: 'c1',
+            summary: '核对版本号 → 运行中',
+          },
+        }),
+      ),
+    ).toEqual({
+      kind: 'note',
+      level: 'info',
+      text: '合成卡片 · 核对版本号 → 运行中',
+      code: undefined,
+    });
+  });
+
   it('非命名空间且不带描述的未知事件维持现状', () => {
     expect(translateEvent(unknown('fixture.other', { message: '旧插件' }))).toEqual({
       kind: 'note',

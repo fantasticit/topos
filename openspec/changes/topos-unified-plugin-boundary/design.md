@@ -2372,6 +2372,7 @@ interface ExtensionActivity {
   超出 U4（G 文档 K2 与 U4「需要查表的摘要超出声明式能力」已预见）。因此这三件不声明规格、不出摘要；`work_create` 的
   「标题」是入参原文，已由 manifest 声明 `summary: {from: 'input', fields: ['title']}` 逐字恢复。若要恢复另外三条，需要给 U4
   增加「值翻译表」与「同 owner 键控回查」两种能力，属于新的平台原语，另行裁决。
+  **后续裁决（2026-10-08）**：不新增原语，改由 owner 发同键吸收卡恢复，见本节末「工具卡吸收」。
 - **实现差异（如实记录）**：终端（CLI）对 `placement: 'activity'` 帧静默，清单卡帧按 G2 规则每帧一行。
 - **会话检视列「任务」分区不迁 iframe（偏离 K9）**：G 文档 K9 裁定 C4 把该分区迁到 U12，前提是它是工作项的模块；U7 落地后
   它渲染的是**通用活动投影**（任意插件的活动行 + 平台自己的后台进程），已无工作项词汇。迁成工作项插件的 iframe 会把通用
@@ -2407,7 +2408,7 @@ interface ExtensionActivity {
 停用插件行移除并出脚注与「管理插件」；单插件超 12 行的超出说明在面板内滚动区下方，截图未露出，由 App 用例
 （`active-dock.test.ts` 的上限与位置断言）守住。运动三帧与减少动态效果为 CSS 实现，未截图。
 
-#### 工具卡吸收（S-APP-09，UX 初稿，2026-10-08，状态：初稿）
+#### 工具卡吸收（S-APP-09，UX 初稿，2026-10-08，状态：已实现）
 
 用户裁决（2026-10-08）：`work_update` / `work_waive` / `work_query` 的「标题 + 中文状态」摘要**用 G2 已有的吸收原语恢复**，
 不新增原语。owner 在这三件工具成功完成时发一张同键展示卡（`key: 'tool:<callId>'` + `absorbsToolCallId`，只吸收回执 owner
@@ -2437,3 +2438,23 @@ interface ExtensionActivity {
 - **终端**：CLI 只追加，按 G2 规则对带描述的帧打一行「任务列表 · 摘要」，工具行照常打印（吸收在终端不适用）。
 - **对照**：收起态宽窗口亮 / 暗逐像素一致（差异像素 0）；390px 下吸收卡比工具卡高 1px（摘要行盒高度取整差）。展开后的正文
   不同：现状工具卡展开是入参 + 结果，吸收卡展开只有结果（入参是给模型的标识，不再摆给用户）。
+
+**实现记录（2026-10-08）**：
+
+- **生产者**：`@topos/plugin-work` 的 `src/tool-cards.ts` 挂在 `TOOLS_POST_EXECUTE` 上（并进工作项注入拦截器的同一次挂载、
+  同一个撤销句柄，manifest 不变）；工具结局为 `ok` 时从本次运行那份工作项存储回查，给得出摘要才追加扩展事件
+  `plugin.<key>.tool-card`（封存描述符、`modelProjection: none`）并发同形实时帧；给不出就什么都不写。吸收卡只是一层呈现，
+  发卡失败被吞掉，不改变工具结局。
+- **回放补口**：G2 的展示回执只在实时帧带 `owner`，回放发出的回执丢了它，于是回放里任何吸收都对不上（G2 时吸收没有生产者，
+  这个口子没人踩到）。现由 `session/replay.ts` 让已校验的持久回执连同 `owner` 一起回放；回执本身经描述符摘要与目标事实摘要
+  双重校验，owner 不是新的信任来源。
+- **Wire**：验收包 `work-tool-absorb-wire`——真 catalog 激活工作项插件 → 真 Host 跑 `work_create` 再 `work_update` + 回查不到的
+  `work_query` → App `surfaceRows` 只剩吸收卡与那张未吸收的工具卡；撤销插件后 `replayHistoryInto` 回放，同样两条断言照旧成立。
+- **实现截图**（`gallery/tool-absorb-impl.html`：右列把实时线上的帧序喂给真实 `applyFrame`，由 `TranscriptPane` 现场算吸收，
+  末尾多一次回查不到标题的 `work_query`）：右列前三行与初稿逐像素一致（亮 / 暗 / 390px 四组差异像素 0）；第四行是不吸收的
+  原工具卡，只有标题「任务列表」。
+
+![S-APP-09 实现：吸收后（亮）](assets/ux-tool-absorb-impl-after-light.png)
+![S-APP-09 实现：吸收后（暗）](assets/ux-tool-absorb-impl-after-dark.png)
+![S-APP-09 实现：吸收后 390px（亮）](assets/ux-tool-absorb-impl-after-narrow-light.png)
+![S-APP-09 实现：吸收后 390px（暗）](assets/ux-tool-absorb-impl-after-narrow-dark.png)

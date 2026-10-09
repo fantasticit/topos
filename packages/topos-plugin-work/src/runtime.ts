@@ -66,6 +66,7 @@ import { createWorkTools } from './tools.js';
 import type { WorkAssigneeContribution, WorkOperationGate } from './tools.js';
 import { WORK_NAMESPACE } from './types.js';
 import type { WorkId, WorkItem, WorkStore } from './types.js';
+import { withWorkToolCards } from './tool-cards.js';
 import { injectWorkView } from './view.js';
 // 本包的 id 取自线上契约那一份：提示词目录的来源标识与事件类型用的是同一个字符串。
 import { WORK_PLUGIN_ID } from './wire/events.js';
@@ -637,7 +638,7 @@ function attachWorkInjection({ run, config }: RunInterceptorContext): Disposer |
 export const workInjectionInterceptor = Object.freeze({
   id: 'work-injection',
   order: RUN_INTERCEPTOR_ORDERS['inject-early'],
-  attach: attachWorkInjection,
+  attach: withWorkToolCards(attachWorkInjection, workStoreFor),
 });
 
 /**

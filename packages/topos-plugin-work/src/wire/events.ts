@@ -21,5 +21,7 @@ export const WORK_INJECTED_EVENT = pluginEventType(WORK_PLUGIN_ID, 'injected');
 export const WORK_CARD_EVENT = pluginEventType(WORK_PLUGIN_ID, 'card');
 /** 活动面板里每一项的那一行（键控描述符，`placement: 'activity'`，键 `item:<工作项标识>`）。 */
 export const WORK_ACTIVITY_EVENT = pluginEventType(WORK_PLUGIN_ID, 'activity');
+/** 吸收 `work_update / waive / query` 工具卡的那张展示卡（会话事件，封存描述符）。 */
+export const WORK_TOOL_CARD_EVENT = pluginEventType(WORK_PLUGIN_ID, 'tool-card');
 /** 后台作业收场时转录里那张卡。 */
 export const WORK_JOB_SETTLED_EVENT = pluginEventType(WORK_PLUGIN_ID, 'job-settled');

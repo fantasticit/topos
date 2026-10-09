@@ -996,6 +996,9 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         变异：旧执行者闸 4/2/1/1、封存闭集（mark/status/标签上限）各 1、App 标记闭集 2、owner 生产者（开工不撤/空卡不撤/基线建卡/焦点不排后）
         1/2/1/1、CLI 活动帧不静默 1，活动面板去重见下方已知口子前的记录；均逐字节还原。**Work 行未关闭**：App 仍经
         `@topos/plugin-work/wire` 过渡窄入口给团队活动面板（C6）与外部 Agent 任务列表刷新判据（C8）取类型，见已知口子。
+        追加（2026-10-08，用户裁决）：`work_update` / `work_waive` / `work_query` 摘要由 owner 同键吸收卡恢复（design §23.9「工具卡
+        吸收」），回放回执补带 `owner`；Wire：验收包 `work-tool-absorb-wire`（实时与撤销后回放）。变异：跨 owner 吸收放行 1、回查失败
+        仍吸收 2+1（验收）、回放不读封存描述符 2+1（验收）、回放回执丢 owner 1+1（验收），均逐字节还原。
 - [ ] 10.12 C6 Team（5–9 亿，含开放召唤；`TOPOS_TEAM` 删除）。
 - [ ] 10.13 C8 External Agent（5–9 亿，含 CLI `run --agent` 兼容轨删除与 owner 子命令）。
 - [ ] 10.14 C9 Desktop Pet —— **本轮延后**（design §23.4），保持已知欠账。
@@ -1012,11 +1015,12 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   折叠只剩这几个消费者。Work 归属门禁对这一个窄入口登记了允许项，依赖门禁同。Work 台账行因此未关闭。
 - **会话检视列「任务」分区保留为 App 原生的通用活动分区**（C4，偏离 G 文档 K9，主会话 2026-10-08 已接受）。
 - **清单卡归属只活在进程内存**（C4）：进程重启后再动的旧项落进新一轮的卡；转录卡本就不进会话日志。
-- **`work_update` / `work_waive` / `work_query` 无工具卡摘要**（C4，证据见 design §23.9：现状摘要要查表与翻译，超出 U4 声明式
-  能力）；恢复需要 U4 增值翻译表与同 owner 回查两种新原语，另行裁决。CLI 清单卡帧按 G2 规则每帧一行。
+- ~~`work_update` / `work_waive` / `work_query` 无工具卡摘要~~（C4）：已关闭（2026-10-08，用户裁决），由 owner 发同键吸收卡恢复，
+  不新增原语（design §23.9「工具卡吸收」）。CLI 清单卡帧与吸收卡帧按 G2 规则每帧一行。
 - **轨迹页工作项注入条目标题由「工作上下文」改为「任务清单」**（C4，主会话 2026-10-08 已接受）。
-- **命名空间吸收（`absorbsToolCallId`）与封存描述符型 `presented` 暂无生产写入者**（G2 引入）：键控已由 C4 清单卡、
-  `presented` 已由 C4 注入事件（owner 投影一级来源）首次生产；吸收与封存描述符二级来源仍只有 acceptance 合成插件覆盖，归 C1/C5。
+- **封存描述符型 `presented` 暂无生产写入者**（G2 引入）：键控已由 C4 清单卡、`presented` 已由 C4 注入事件（owner 投影一级
+  来源）、命名空间吸收（`absorbsToolCallId`）已由 C4 工具吸收卡首次生产（回放回执随之补带 `owner`）；封存描述符二级来源仍只有
+  acceptance 合成插件覆盖，归 C1/C5。
 - **CLI 终端只追加，键控替换与吸收工具卡不适用**（G2 偏差）：每一帧照实打一行，design §23.8 已记。
 - **U1 插件事件命名原语暂无生产调用者**（G1 引入）：`pluginEventType` / `parsePluginEventType` /
   `isPluginEventType` 只有用例与验收一致性断言；首个 Wire 是 C 各片把仍在写入的领域事件迁成扩展事件，
