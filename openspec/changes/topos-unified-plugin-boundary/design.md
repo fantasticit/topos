@@ -2838,3 +2838,50 @@ Host：直接提交在 `submitUserInput`（`requireModel` 之前）认领，队�
 作证不校验父会话 core 红 2；作证回落按本地标识认 core 红 1；回放有封存描述符仍先问在线插件 core 红 1（验收包只覆盖撤销后，
 0 红）；回放不读封存描述符 core 红 1 + 验收 Host 红 1 + CLI 红 1；活动面板去重方向反转 App 红 2；CLI 说明块不进行 红 1；
 计量卡按计量键后缀认领 Host 红 1（验收包真实目录只有一个登记者，0 红，故补合成双插件用例）。
+
+#### 卡级状态与派出 / 等待吸收卡（S-APP-11，UX 初稿，2026-10-09，状态：初稿）
+
+用户裁决（2026-10-09）解决上面两项待裁决差异。设计源 `packages/topos-app/gallery/derived-cards-draft.html`（真实组件、
+不连宿主、中性合成插件），PNG 由 `assets/render-derived-cards.mjs` 渲染；内容为示例数据。左列现状、右列目标。
+
+**① 卡级 `status`**：`ExtensionDisplay` 增 `status?`，取值沿用 §23.9 的六值闭集（`done | running | pending | blocked | failed |
+stopped`），封存校验与活动摘要同严；平台按它给卡头状态字着色（与实时卡同一套色：运行中蓝、受阻琥珀、失败失败色、完成次要
+文字色、停止半透明前景）。它与 `activity.status` **互不替代**：卡级 `status` 只管卡头色调、不进活动面板与总进度；卡片没有卡级
+`status` 时才回落到现状规则（随 `activity.status`）。子代理历史卡填写它（completed→done、failed→failed、interrupted→stopped），
+「已完成」「失败」「已中断」的色调回到切片前。草图右列用同值活动摘要模拟色调（两者着色规则相同）。
+
+![S-APP-11a 现状：历史卡（亮）](assets/ux-c5-history-draft-before-light.png)
+![S-APP-11a 目标：历史卡（亮）](assets/ux-c5-history-draft-after-light.png)
+![S-APP-11a 现状（暗）](assets/ux-c5-history-draft-before-dark.png)
+![S-APP-11a 目标（暗）](assets/ux-c5-history-draft-after-dark.png)
+![S-APP-11a 现状 390px（亮）](assets/ux-c5-history-draft-before-narrow-light.png)
+![S-APP-11a 目标 390px（亮）](assets/ux-c5-history-draft-after-narrow-light.png)
+![S-APP-11a 现状 390px（暗）](assets/ux-c5-history-draft-before-narrow-dark.png)
+![S-APP-11a 目标 390px（暗）](assets/ux-c5-history-draft-after-narrow-dark.png)
+
+**② 派出 / 等待吸收卡**：照 §23.9「工具卡吸收」，owner 在派出 / 等待两件工具成功完成时发同键展示卡（`key: 'tool:<callId>'` +
+`absorbsToolCallId`，只吸收回执 owner 同为子代理插件的那张工具卡），写成会话扩展事件、封存描述符（`modelProjection: none`），
+回放由封存描述符还原、不问在线插件。
+
+- **卡的构成**：标题、图标、色调取工具 manifest 的同一份（「派出 Agent」users-round / 「等待 Agent」hourglass，violet）；
+  摘要逐字沿用现状：派出为「专家称呼 · 任务首行」，等待为被等那一名的称呼、不点名时「全部」；称呼取专家配置的职业名
+  （与子代理卡同一个解析器），截到 80 字。正文两个纯文本块、缺省收起：**先是派出时的入参**（与现状工具卡折叠区同一份
+  JSON），再是工具结果——展开后入参与结果都看得到，比现状工具卡（有输出时只显示输出）多给入参，信息不丢。
+- **何时不吸收**：工具失败、被拒、被取消；或称呼解析不出（等待点了一个本插件不认识的标识）。此时不发卡，原工具卡照常显示
+  （只有标题，没有摘要；入参仍在折叠区）。
+- **派出那一张只落日志、不发实时帧**：实时那条链上派出工具卡已由子代理实时卡吸收（屏幕上本来就看不到它），再发一张会多出
+  一块；回放里实时卡不在，由封存的吸收卡接替原工具卡——与现状「历史里派出工具卡 + 历史卡」的布局一致。等待那一张实时与
+  日志都发。
+- **平台删除**：App `tool-input.ts` 的派出 / 等待两条摘要、`ToolNameLookup` 回查与用例中的两个工具名常量，平台领域字节清零。
+- **终端**：按 G2 规则对带描述的帧打一行（等待卡实时一行；派出卡只在 `topos replay` 里出现），工具行照常打印。
+
+收起态现状与目标逐像素一致（草图同一份数据）；展开态目标多出入参块。
+
+![S-APP-11b 现状：派出 / 等待工具卡（亮）](assets/ux-c5-tools-draft-before-light.png)
+![S-APP-11b 目标：同键吸收卡（亮）](assets/ux-c5-tools-draft-after-light.png)
+![S-APP-11b 现状（暗）](assets/ux-c5-tools-draft-before-dark.png)
+![S-APP-11b 目标（暗）](assets/ux-c5-tools-draft-after-dark.png)
+![S-APP-11b 现状 390px（亮）](assets/ux-c5-tools-draft-before-narrow-light.png)
+![S-APP-11b 目标 390px（亮）](assets/ux-c5-tools-draft-after-narrow-light.png)
+![S-APP-11b 现状 390px（暗）](assets/ux-c5-tools-draft-before-narrow-dark.png)
+![S-APP-11b 目标 390px（暗）](assets/ux-c5-tools-draft-after-narrow-dark.png)
