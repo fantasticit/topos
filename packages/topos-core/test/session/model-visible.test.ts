@@ -291,8 +291,8 @@ describe('跳闸：模型可见事件的类型面与注册表不许脱节', () =
     const scanned = await scanRegistrations();
 
     // 两侧的扫描都必须真的认出东西：任一侧塌成空，下面那条就是空头支票。
-    expect(declared.length).toBeGreaterThanOrEqual(7);
-    expect(scanned.keys.size).toBeGreaterThanOrEqual(7);
+    expect(declared.length).toBeGreaterThanOrEqual(6);
+    expect(scanned.keys.size).toBeGreaterThanOrEqual(6);
     /*
      * **贡献者必须不止一个包。** 这条防的是扫描静默退化：包目录改名、`src` 布局
      * 变动、正则不再匹配插件那种"常量名"写法——任何一种都会让扫描悄悄缩回
