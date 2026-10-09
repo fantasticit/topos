@@ -145,10 +145,20 @@ const FEATURE_DEPENDENCIES: Readonly<Record<string, readonly string[]>> = {
    * 方向与 `conversation → launchpad` 一致，仍然无环。
    */
   'external-agent': ['conversation', 'preferences', 'launchpad'],
-  conversation: ['preferences', 'workspaces', 'launchpad', 'models', 'library', 'diagnostics'],
+  conversation: [
+    'preferences',
+    'workspaces',
+    'launchpad',
+    'models',
+    'library',
+    'diagnostics',
+    'file-preview',
+  ],
   // 命令面板把已有的东西汇到一个输入框里：任务来自 conversation，键位来自 preferences。
   'command-palette': ['conversation', 'preferences'],
-  workspaces: ['launchpad', 'library'],
+  workspaces: ['launchpad', 'library', 'file-preview'],
+  // 通用文件预览（硬切 C3b 自资料库页迁出）：资料库页用同一份正文。
+  library: ['file-preview'],
 };
 
 // 仅允许已有的原生交互适配器：它们不访问宿主业务状态。

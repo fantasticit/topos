@@ -234,9 +234,9 @@ describe('活动面板：过渡期的子代理 / 成员行', () => {
     expect([view.items.length, view.progress.total]).toEqual([1, 0]);
   });
 
-  it('artifact 与 tool 不进面板', () => {
+  it('文件与 tool 不进面板', () => {
     const rows: readonly GuiRow[] = [
-      { id: 'artifact-1', kind: 'artifact', seq: 1, frozen: false, name: '报告.md' },
+      { id: 'file-1', kind: 'file', seq: 1, frozen: false, name: '报告.md' },
       { id: 'tool-1', kind: 'tool', seq: 2, frozen: false, name: 'Read' },
     ];
     expect(activeDockViewOf(rows, []).items).toEqual([]);

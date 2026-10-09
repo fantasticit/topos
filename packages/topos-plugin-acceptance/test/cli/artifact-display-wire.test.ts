@@ -1,8 +1,8 @@
 /**
  * **Wire**：资料库插件的两种命名空间帧在终端里只走 CLI 通用渲染（硬切 C3a）。
  *
- * CLI 源码不再认识产物事件：发布帧带 `display`，打一行「标题 · 摘要」；取代帧不带描述、
- * 带 `message`，按 `message` 打一行。两种帧都不再落成「收到本端不认识的事件」。
+ * CLI 源码不再认识产物事件：两种帧都带 `display`，正文是一个 `files` 文件块（硬切 C3b），
+ * 终端按通用规则打「标题 · 名称 · 大小」。两种帧都不再落成「收到本端不认识的事件」。
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -73,10 +73,10 @@ describe('CLI 按通用描述符渲染资料库插件的帧', () => {
     expect(first.split('\n').filter((line) => line.includes('report.md')).length).toBeGreaterThan(
       0,
     );
-    // 取代帧：只带两个标识，按 owner 的 message 打一行——两个标识都在同一行上。
-    expect(
-      second.split('\n').some((line) => (line.match(/[0-9a-f]{32}/gu) ?? []).length === 2),
-    ).toBe(true);
+    // 取代帧：文件块里是取代者那一份，同样以文件名打一行——这一轮发布与取代各一行。
+    expect(second.split('\n').filter((line) => /report\.md · \d/u.test(line))).toHaveLength(2);
+    // 文件块在终端只按通用渲染出：不印 owner 的内部标识。
+    expect(second).not.toMatch(/[0-9a-f]{32}/u);
     // 内部类型码不上屏：命名空间帧的类型串只写给机器。
     expect(output).not.toContain('plugin.p_');
   });

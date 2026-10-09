@@ -17,6 +17,7 @@ import {
   artifactPublishedEvent,
   artifactSupersededEvent,
 } from '../artifact/view.js';
+import type { Artifact } from '../artifact/types.js';
 import type { ArtifactLibrary } from '../library/library.js';
 import { libraryForControl, requiredId, workspaceIdOf } from './library-query.js';
 
@@ -62,10 +63,10 @@ function positiveLimit(params: Record<string, unknown>): number {
   return value;
 }
 
-function framesOf(id: string, published: AgentEvent, supersedes: string | undefined) {
-  return supersedes === undefined
+function framesOf(artifact: Artifact, published: AgentEvent) {
+  return artifact.supersedes === undefined
     ? [published]
-    : [published, artifactSupersededEvent(supersedes, id)];
+    : [published, artifactSupersededEvent(artifact.supersedes, artifact)];
 }
 
 /** 同一来源路径、同一轮、同一份字节：复用已有那一件，不新增版本。 */
@@ -90,7 +91,7 @@ async function reusable(
   return {
     id,
     ...(supersedes === undefined ? {} : { supersedes }),
-    frames: framesOf(id, artifactPublishedEvent(previous.artifact), supersedes),
+    frames: framesOf(previous.artifact, artifactPublishedEvent(previous.artifact)),
   };
 }
 
@@ -128,7 +129,7 @@ async function publishFile(
   return {
     id: artifact.id,
     ...(artifact.supersedes === undefined ? {} : { supersedes: artifact.supersedes }),
-    frames: framesOf(artifact.id, artifactPublishedEvent(artifact), artifact.supersedes),
+    frames: framesOf(artifact, artifactPublishedEvent(artifact)),
   };
 }
 
@@ -165,7 +166,7 @@ async function restoreVersions(
     return artifact.origin.tool === tool &&
       previous !== undefined &&
       !known.has(`${previous}:${artifact.id}`)
-      ? [artifactSupersededEvent(previous, artifact.id)]
+      ? [artifactSupersededEvent(previous, artifact)]
       : [];
   });
   return { frames };

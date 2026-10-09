@@ -11,7 +11,11 @@ export type GuiRowKind =
    * 成员是团里的长期身份、受编排权约束。并成一类，界面就再也说不出这一行是哪一种。
    */
   | 'member'
-  | 'artifact'
+  /**
+   * 一份文件：插件经通用 `files` 文件块（U14）交出来的那一份。由所在那一轮的文件区画，
+   * 不单独成行。平台不认识它从哪来——只有 owner、owner 给的不透明标识与名称。
+   */
+  | 'file'
   /**
    * **本端不认识的东西自己说的那张卡**（`transcript-foreign.ts`）。
    *
@@ -135,7 +139,7 @@ export interface GuiRow {
    */
   readonly reason?: string | undefined;
   /**
-   * 产物有多大（`artifact.published` 的 `bytes`）。
+   * 文件有多大（文件块里那一份的 `bytes`）。
    *
    * 与 `argBytes` 分开：那个是"入参正在传输"的一行状态，这个是一件已经落库的东西的
    * 大小。混用会让「接收入参 8.2 KB」和「这份文件 8.2 KB」变成同一个字段。
@@ -163,19 +167,24 @@ export interface GuiRow {
    */
   readonly runId?: string | undefined;
   /**
-   * 这一行代表的是**还有多少件产物没画出来**，而不是一件产物。
+   * 这一行代表的是**还有多少份文件没画出来**，而不是一份文件。
    *
-   * 一轮的交付物列表有上限（`transcript-artifacts.ts`）；超出的那些收进这一行，
-   * 点它去资料库。**只有折叠行有这一格**——它同时是"这一行不是文件"的判据。
+   * 一轮的文件列表有上限（`transcript-files.ts`）；超出的那些收进这一行，
+   * 点它去「我的文件」。**只有折叠行有这一格**——它同时是"这一行不是文件"的判据。
    */
   readonly overflow?: number | undefined;
   /**
-   * 这件产物**顶替了哪一件**（`artifact.superseded` 的 `id`，落在 `by` 那一行上）。
+   * 这份文件**顶替了同一 owner 的哪一份**（文件块里那一份的 `replaces`）。
    *
    * 有值即"这是一次修改"，没有即"这是新出现的一份"。同时是内嵌预览取「改前」那一版
-   * 的钥匙——它是产物标识，不是路径，界面凭它去资料库取旧内容。
+   * 的钥匙——它是 owner 给的不透明标识，不是路径，界面凭它取旧内容。
    */
   readonly supersedes?: string | undefined;
+  /**
+   * 文件行上 owner 给的那个不透明标识（文件块里的 `id`）。行标识另带 owner，
+   * 取内容、打开预览用的是这一格。
+   */
+  readonly fileId?: string | undefined;
   /**
    * 这件事**谁在干**：执行者的不透明分类（过渡期子代理 / 成员行从工作项树上取）。
    *

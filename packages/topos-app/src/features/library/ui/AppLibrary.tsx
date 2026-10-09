@@ -1,4 +1,4 @@
-import { LibraryTruncationNotice } from './LibraryTruncationNotice.js';
+import { FileTruncationNotice } from '@/shared/ui/FileTruncationNotice.js';
 import { useLibrarySelection } from './use-library-selection.js';
 import { Input, Select, Table } from 'antd';
 import { FileMagnifyingGlass, FunnelSimple, MagnifyingGlass } from '@phosphor-icons/react';
@@ -9,7 +9,7 @@ import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listin
 import { mentionPlainText } from '@/shared/lib/mention.js';
 import { foldLibraryDuplicates } from '../model/library-dedupe.js';
 import type { ArtifactExplanation } from '../model/library-explain.js';
-import { type RetrievedPayload } from '../model/library-preview.js';
+import { type RetrievedPayload } from '@/features/file-preview/index.js';
 import { isDirectoryNode, type LibraryTreeNode } from '../model/library-tree.js';
 import {
   buildLibraryHierarchy,
@@ -47,7 +47,7 @@ const KIND_OPTIONS = [
     label: <span data-kind-option={kind}>{KIND_LABELS[kind]}</span>,
   })),
 ];
-export type { RetrievedPayload } from '../model/library-preview.js';
+export type { RetrievedPayload } from '@/features/file-preview/index.js';
 
 export function LibraryPane(props: {
   onAddToTask?: ((rows: readonly LibraryRow[], signal: AbortSignal) => Promise<void>) | undefined;
@@ -234,11 +234,7 @@ export function LibraryPane(props: {
        * （`LIBRARY_PAGE_LIMIT`）：实测有工作区的资料库索引是 61,162 条 / 40 MB，
        * 不设上限时这一页拉一次就是几十兆过线、整页白屏。
        */}
-      <LibraryTruncationNotice
-        surface="library"
-        shown={items.length}
-        omitted={props.omitted ?? 0}
-      />
+      <FileTruncationNotice surface="library" shown={items.length} omitted={props.omitted ?? 0} />
       <header className={styles.toolbar}>
         <div className={styles.kindFilter} data-library-kind-filter="true">
           <FunnelSimple size={15} aria-hidden />

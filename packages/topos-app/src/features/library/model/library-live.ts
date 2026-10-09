@@ -1,6 +1,40 @@
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import type { ServerFrame } from '@topos/core/protocol';
-import { fileFrameOf, type PublishedFileView } from '@/shared/lib/artifact-frames.js';
+import { pluginEventType } from '@topos/plugin-contract';
+
+/**
+ * 资料库插件发布帧的**过渡读法**（硬切 C3a 起；C3b 起转录改读通用文件块，只剩这一处）。
+ * 资料库页的实时补行要的是 owner 自己那格 `artifact`（类别、摘要、创建时刻），通用文件块
+ * 里没有；C3c 资料库页迁入 owner 界面后随之删除。
+ */
+const PUBLISHED_FRAME_TYPE = pluginEventType('@topos/plugin-artifact', 'published');
+
+/** 发布帧里那份文件视图。字段一律防御性读取：线上来的东西不可信。 */
+interface PublishedFileView {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: string;
+  readonly mediaType: string;
+  readonly bytes: number;
+  readonly digest: string;
+  readonly createdAt: number;
+  readonly origin: { readonly runId: string };
+}
+
+function publishedViewOf(event: {
+  readonly type: string;
+  readonly unknownType?: unknown;
+  readonly payload?: unknown;
+}): PublishedFileView | undefined {
+  if (event.type !== '$unknown' || event.unknownType !== PUBLISHED_FRAME_TYPE) {
+    return undefined;
+  }
+  const payload = event.payload as { readonly artifact?: unknown } | null | undefined;
+  const view = payload?.artifact as { readonly id?: unknown } | null | undefined;
+  return typeof view === 'object' && view !== null && typeof view.id === 'string'
+    ? (view as PublishedFileView)
+    : undefined;
+}
 
 function libraryRowOfArtifact(
   artifact: PublishedFileView,
@@ -42,10 +76,10 @@ export function publishedLibraryRowOf(
   if (frame.kind !== 'event') {
     return undefined;
   }
-  const published = fileFrameOf(frame.event);
-  return published?.kind === 'published' && typeof published.file.id === 'string'
-    ? libraryRowOfArtifact(published.file as unknown as PublishedFileView, sessionId, workspaceId)
-    : undefined;
+  const published = publishedViewOf(frame.event);
+  return published === undefined
+    ? undefined
+    : libraryRowOfArtifact(published, sessionId, workspaceId);
 }
 
 /** 实时事件只补新条目；资料库 RPC 给出的清理状态、交付状态仍是当前事实。 */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { modelProjectionOf, uiPresentationOf } from '@/protocol/projection-materialization';
-import { DISPLAY_MARKS } from '@/protocol/presentation';
+import { DISPLAY_FILE_STATUSES, DISPLAY_MARKS } from '@/protocol/presentation';
 
 describe('持久投影协议', () => {
   it('闭合解析四种模型操作与明确 none，并忽略同主版本的未知次要字段', () => {
@@ -146,6 +146,49 @@ describe('条目标记与活动摘要（U6 mark / U7 activity，design §23.9）
     ['关联键为空', { correlation: { key: '' } }],
     ['放置不在闭集内', { placement: 'sidebar' }],
   ])('非法字段（%s）整份描述符拒收', (_label, extra) => {
+    expect(sealed({ title: '合成卡片', ...extra })).toBeUndefined();
+  });
+});
+
+describe('文件块（U14，硬切 C3b）', () => {
+  const sealed = (descriptor: Record<string, unknown>) =>
+    uiPresentationOf({ version: 1, kind: 'descriptor', descriptor });
+  const files = (...entries: readonly Record<string, unknown>[]) => ({
+    blocks: [{ kind: 'files', files: entries }],
+  });
+
+  it('标识、名称、大小、类型、定位符、状态与取代关系原样封存', () => {
+    const descriptor = {
+      title: '合成文件',
+      ...files(
+        { id: 'f1', name: 'a.txt' },
+        {
+          id: 'f2',
+          name: 'b.png',
+          bytes: 0,
+          mediaType: 'image/png',
+          locator: 'opaque://f2',
+          status: 'current',
+          replaces: 'f1',
+        },
+        { id: 'f3', name: 'c.md', status: 'superseded' },
+      ),
+    };
+
+    expect(DISPLAY_FILE_STATUSES).toEqual(['current', 'superseded']);
+    expect(sealed(descriptor)).toEqual({ version: 1, kind: 'descriptor', descriptor });
+  });
+
+  it.each([
+    ['缺标识', files({ name: 'a.txt' })],
+    ['名称为空', files({ id: 'f1', name: '' })],
+    ['大小为负', files({ id: 'f1', name: 'a', bytes: -1 })],
+    ['大小不是整数', files({ id: 'f1', name: 'a', bytes: 1.5 })],
+    ['状态在闭集外', files({ id: 'f1', name: 'a', status: 'deleted' })],
+    ['取代目标为空', files({ id: 'f1', name: 'a', replaces: '' })],
+    ['带下载地址', files({ id: 'f1', name: 'a', url: 'http://127.0.0.1/a' })],
+    ['块上多一格', { blocks: [{ kind: 'files', files: [], title: '多' }] }],
+  ])('非法文件块（%s）整份描述符拒收', (_label, extra) => {
     expect(sealed({ title: '合成卡片', ...extra })).toBeUndefined();
   });
 });

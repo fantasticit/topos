@@ -121,9 +121,10 @@ describe('Artifact owner 私有目录知识不侵入 Core', () => {
 /**
  * 硬切 C3a 的平台门禁：五个平台包按**领域字节**扫，而不只是包名。
  *
- * Core / Host / CLI / Desktop 一处都不许有；App 的产物卡片、资料库页与外壳接线归 C3b /
- * C3c，残留只许出现在下面这张逐文件清单里，而且是**棘轮**：清单里的文件不再命中就必须
- * 从清单删掉，清单外的文件一命中就红。C3b / C3c 各自删到零后，这张清单随之清空。
+ * Core / Host / CLI / Desktop 一处都不许有；App 的转录文件块已在 C3b 改读通用 `files`
+ * 文件块、清零。资料库页与外壳接线归 C3c，残留只许出现在下面这张逐文件清单里，而且是
+ * **棘轮**：清单里的文件不再命中就必须从清单删掉，清单外的文件一命中就红。C3c 删到零后，
+ * 这张清单随之清空。
  */
 const PLATFORM_PACKAGES = ['topos-core', 'topos-host', 'topos-app', 'topos-cli', 'topos-desktop'];
 const PLATFORM_SCAN_ROOTS = ['src', 'gallery', 'src-tauri/src'];
@@ -151,20 +152,6 @@ const ARTIFACT_DOMAIN_BYTES = new RegExp(
   ].join('|'),
   'u',
 );
-/** C3b：转录里的产物行与图片棚（换成通用 `files` 正文块后删除）。 */
-const APP_RESIDUAL_C3B = [
-  'src/features/conversation/model/transcript/transcript-artifacts.ts',
-  'src/features/conversation/model/transcript/transcript-images.ts',
-  'src/features/conversation/model/transcript/transcript-types.ts',
-  'src/features/conversation/ui/transcript/AppTranscript.tsx',
-  'src/features/conversation/ui/transcript/ArtifactShelf.tsx',
-  'src/features/conversation/ui/transcript/ImageArtifactGrid.tsx',
-  'src/features/conversation/ui/transcript/ImageArtifactTile.tsx',
-  'src/features/conversation/ui/transcript/inline-file-state.ts',
-  'src/features/conversation/ui/transcript/InlineFilePreview.tsx',
-  'src/features/conversation/ui/transcript/thumbnail-source.tsx',
-  'src/shared/lib/artifact-frames.ts',
-];
 /** C3c：资料库页、外壳接线与验收台（迁入 owner surface、改读通用文件来源后删除）。 */
 const APP_RESIDUAL_C3C = [
   'gallery/app-preview.tsx',
@@ -205,20 +192,15 @@ const APP_RESIDUAL_C3C = [
   'src/features/library/model/library-hierarchy.ts',
   'src/features/library/model/library-index.ts',
   'src/features/library/model/library-live.ts',
-  'src/features/library/model/library-preview-text.ts',
-  'src/features/library/model/library-preview.ts',
   'src/features/library/model/library-tree.ts',
-  'src/features/library/model/text-diff.ts',
   'src/features/library/ui/AppLibrary.tsx',
-  'src/features/library/ui/DiffView.tsx',
   'src/features/library/ui/library-columns.tsx',
   'src/features/library/ui/LibraryOverlays.tsx',
-  'src/features/library/ui/MonacoCodePreview.tsx',
   'src/features/library/ui/use-library-selection.tsx',
   'src/features/workspaces/ui/WorkspaceFileBrowser.tsx',
   'src/platform/host/contracts/artifact-listings.ts',
 ];
-const APP_RESIDUAL = new Set([...APP_RESIDUAL_C3B, ...APP_RESIDUAL_C3C]);
+const APP_RESIDUAL = new Set(APP_RESIDUAL_C3C);
 const SKIPPED = new Set(['node_modules', 'dist', 'target', 'plugin-catalog', 'gen', 'coverage']);
 
 function platformFilesOf(packageDir: string): readonly string[] {
@@ -262,7 +244,7 @@ describe('Artifact 领域字节不侵入五个平台包（硬切 C3a）', () => 
     expect(hits).toEqual([]);
   });
 
-  it('App 只在 C3b / C3c 的残留清单里命中，且清单是棘轮', () => {
+  it('App 只在 C3c 的残留清单里命中，且清单是棘轮（C3b 转录文件块已清零）', () => {
     const hits = artifactDomainHitsOf('topos-app');
     const unexpected = hits.filter((file) => !APP_RESIDUAL.has(file));
     const stale = [...APP_RESIDUAL].filter((file) => !hits.includes(file));

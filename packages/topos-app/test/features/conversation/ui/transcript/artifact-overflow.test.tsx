@@ -15,11 +15,12 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { transcriptFilesOf } from '@/features/conversation/model/session-files.js';
 import {
   applyFrame,
   emptyTranscript,
 } from '@/features/conversation/model/transcript/transcript-model.js';
-import { TURN_ARTIFACT_LIMIT } from '@/features/conversation/model/transcript/transcript-artifacts.js';
+import { TURN_FILE_LIMIT } from '@/features/conversation/model/transcript/transcript-files.js';
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import type { ServerFrame } from '@topos/core/protocol';
@@ -75,13 +76,13 @@ describe('一轮的产物列表有上限', () => {
   it('上千件产物时只画上限那么多行', () => {
     render(<TranscriptPane transcript={floodedTurn(1200)} session={undefined} />);
 
-    expect(cards()).toBe(TURN_ARTIFACT_LIMIT);
+    expect(cards()).toBe(TURN_FILE_LIMIT);
   });
 
   it('没画出来的那些有一行交代，且数得出还剩多少', () => {
     render(<TranscriptPane transcript={floodedTurn(1200)} session={undefined} />);
 
-    expect(overflowCount()).toBe(String(1200 - TURN_ARTIFACT_LIMIT));
+    expect(overflowCount()).toBe(String(1200 - TURN_FILE_LIMIT));
   });
 
   /*
@@ -108,7 +109,7 @@ describe('一轮的产物列表有上限', () => {
     render(<TranscriptPane transcript={floodedTurn(1200)} session={undefined} />);
 
     const shelf = document.querySelector('[data-turn-artifacts]');
-    expect(shelf?.getAttribute('data-turn-artifact-count')).toBe(String(TURN_ARTIFACT_LIMIT));
+    expect(shelf?.getAttribute('data-turn-artifact-count')).toBe(String(TURN_FILE_LIMIT));
   });
 
   it('产物没到上限时一行不折，也没有那条交代行', () => {
@@ -119,9 +120,9 @@ describe('一轮的产物列表有上限', () => {
   });
 
   it('刚好等于上限时全部画出来', () => {
-    render(<TranscriptPane transcript={floodedTurn(TURN_ARTIFACT_LIMIT)} session={undefined} />);
+    render(<TranscriptPane transcript={floodedTurn(TURN_FILE_LIMIT)} session={undefined} />);
 
-    expect(cards()).toBe(TURN_ARTIFACT_LIMIT);
+    expect(cards()).toBe(TURN_FILE_LIMIT);
     expect(overflowCount()).toBeUndefined();
   });
 
@@ -183,12 +184,12 @@ describe('一轮的产物列表有上限', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={library}
+        files={transcriptFilesOf(library, 's1')}
       />,
     );
 
-    expect(cards()).toBe(TURN_ARTIFACT_LIMIT);
-    expect(overflowCount()).toBe(String(count - TURN_ARTIFACT_LIMIT));
+    expect(cards()).toBe(TURN_FILE_LIMIT);
+    expect(overflowCount()).toBe(String(count - TURN_FILE_LIMIT));
   });
 
   /*
@@ -214,30 +215,33 @@ describe('一轮的产物列表有上限', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={[
-          {
-            id: 'a0',
-            name: 'out/dep-0.js',
-            kind: 'other',
-            status: 'available',
-            bytes: 1,
-            createdAt: 1,
-            mediaType: 'application/octet-stream',
-            sessionId: 's1',
-            runId: 'r1',
-          },
-          {
-            id: 'only-in-library',
-            name: 'out/report.md',
-            kind: 'document',
-            status: 'available',
-            bytes: 2,
-            createdAt: 2,
-            mediaType: 'text/markdown',
-            sessionId: 's1',
-            runId: 'r1',
-          },
-        ]}
+        files={transcriptFilesOf(
+          [
+            {
+              id: 'a0',
+              name: 'out/dep-0.js',
+              kind: 'other',
+              status: 'available',
+              bytes: 1,
+              createdAt: 1,
+              mediaType: 'application/octet-stream',
+              sessionId: 's1',
+              runId: 'r1',
+            },
+            {
+              id: 'only-in-library',
+              name: 'out/report.md',
+              kind: 'document',
+              status: 'available',
+              bytes: 2,
+              createdAt: 2,
+              mediaType: 'text/markdown',
+              sessionId: 's1',
+              runId: 'r1',
+            },
+          ],
+          's1',
+        )}
       />,
     );
 
@@ -281,19 +285,22 @@ describe('一轮的产物列表有上限', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={[
-          {
-            id: 'a0',
-            name: 'out/report.md',
-            kind: 'document',
-            status: 'available',
-            bytes: 12,
-            createdAt: 1,
-            mediaType: 'text/markdown',
-            sessionId: 's1',
-            runId: 'r1',
-          },
-        ]}
+        files={transcriptFilesOf(
+          [
+            {
+              id: 'a0',
+              name: 'out/report.md',
+              kind: 'document',
+              status: 'available',
+              bytes: 12,
+              createdAt: 1,
+              mediaType: 'text/markdown',
+              sessionId: 's1',
+              runId: 'r1',
+            },
+          ],
+          's1',
+        )}
       />,
     );
 
@@ -348,13 +355,13 @@ describe('一轮的产物列表有上限', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={library}
+        files={transcriptFilesOf(library, 's1')}
       />,
     );
 
     // 屏幕上认得出的仍是全部 20 件：画 10 行，剩下的 10 件在折叠行里。
-    expect(cards()).toBe(TURN_ARTIFACT_LIMIT);
-    expect(overflowCount()).toBe(String(count - TURN_ARTIFACT_LIMIT));
+    expect(cards()).toBe(TURN_FILE_LIMIT);
+    expect(overflowCount()).toBe(String(count - TURN_FILE_LIMIT));
   });
 
   /*
@@ -389,19 +396,25 @@ describe('一轮的产物列表有上限', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={library}
+        files={transcriptFilesOf(library, 's1')}
         historicalRunIds={['original-r1']}
       />,
     );
 
-    expect(cards()).toBe(TURN_ARTIFACT_LIMIT);
-    expect(overflowCount()).toBe(String(300 - TURN_ARTIFACT_LIMIT));
+    expect(cards()).toBe(TURN_FILE_LIMIT);
+    expect(overflowCount()).toBe(String(300 - TURN_FILE_LIMIT));
   });
 });
 
 it('被替代版本不会从滞后的资料库列表重新补回卡片', () => {
   let state = floodedTurn(2);
-  state = applyFrame(state, frame(9, supersededFileFrame('a0', 'a1')));
+  state = applyFrame(
+    state,
+    frame(
+      9,
+      supersededFileFrame('a0', { id: 'a1', name: 'pkg/node_modules/dep-1/index.js', bytes: 12 }),
+    ),
+  );
   const library = [
     {
       id: 'a0',
@@ -419,7 +432,7 @@ it('被替代版本不会从滞后的资料库列表重新补回卡片', () => {
     <TranscriptPane
       transcript={state}
       session={{ sessionId: 'session', phase: 'idle', pendingRequests: [] } as never}
-      library={library}
+      files={transcriptFilesOf(library, 'session')}
     />,
   );
   expect(document.querySelector('[data-artifact-card="a0"]')).toBeNull();

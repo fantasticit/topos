@@ -10,13 +10,13 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { ImageArtifactGrid } from '@/features/conversation/ui/transcript/ImageArtifactGrid.js';
+import { ImageFileGrid } from '@/features/conversation/ui/transcript/ImageFileGrid.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 
 afterEach(cleanup);
 
 function row(id: string): GuiRow {
-  return { id: `artifact-${id}`, kind: 'artifact', seq: 1, name: `${id}.png` } as GuiRow;
+  return { id: `file-${id}`, fileId: id, kind: 'file', seq: 1, name: `${id}.png` } as GuiRow;
 }
 
 /** 给这一节点安上一组几何读数。jsdom 里它们全是 0，而这段判断只看它们。 */
@@ -31,7 +31,7 @@ function layout(
 }
 
 it('滚不动时两端都不摆钮；有余量才摆，点下去真的拨轨', () => {
-  render(<ImageArtifactGrid rows={[row('a'), row('b'), row('c')]} />);
+  render(<ImageFileGrid rows={[row('a'), row('b'), row('c')]} />);
   const track = document.querySelector('[data-image-grid]')!;
   const scrollBy = vi.fn();
   Object.defineProperty(track, 'scrollBy', { value: scrollBy, configurable: true });

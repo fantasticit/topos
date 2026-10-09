@@ -12,7 +12,12 @@
  *     `downloadUrl`——而线上格式是冻结的，泄漏出去就收不回来了。挑字段的代价是
  *     新增字段要改两处；那正是想要的：上线是一个需要有人点头的动作。
  */
-import { unknownAgentEvent, type AgentEvent, type UnknownAgentEvent } from '@topos/core/protocol';
+import {
+  unknownAgentEvent,
+  type AgentEvent,
+  type DisplayFile,
+  type UnknownAgentEvent,
+} from '@topos/core/protocol';
 import { pluginEventType } from '@topos/plugin-contract';
 
 import { ARTIFACT_PLUGIN_ID } from '../identity.js';
@@ -70,19 +75,32 @@ export const ARTIFACT_PUBLISHED_EVENT = pluginEventType(ARTIFACT_PLUGIN_ID, 'pub
 /** 「一件产物被另一件取代」的线上类型：`plugin.<pluginKey>.superseded`。 */
 export const ARTIFACT_SUPERSEDED_EVENT = pluginEventType(ARTIFACT_PLUGIN_ID, 'superseded');
 
+/**
+ * 帧上给平台看的那一格：通用呈现描述，正文只有一个 `files` 文件块（U14，硬切 C3b）。
+ * 平台（转录的文件区、命令行）只读这一格，不认识本插件的其余字段。
+ */
+export interface ArtifactFilesDisplay {
+  readonly title: string;
+  readonly blocks: readonly [{ readonly kind: 'files'; readonly files: readonly [DisplayFile] }];
+}
+
 /** 发布帧的载荷。`display` / `message` 是平台通用渲染读的那两格，其余字段归本插件。 */
 export interface ArtifactPublishedPayload {
   readonly type: typeof ARTIFACT_PUBLISHED_EVENT;
   readonly artifact: ArtifactView;
-  readonly display: { readonly title: string; readonly summary: string };
+  readonly display: ArtifactFilesDisplay;
   readonly message: string;
 }
 
-/** 取代帧的载荷。只带两个标识，理由见 {@link artifactSupersededEvent}。 */
+/**
+ * 取代帧的载荷。`id` / `by` 归本插件（资料库实时补行、版本恢复认它们）；`display` 里那份
+ * 文件是**取代者**本身、带 `replaces`，平台据此把旧版那一行标成已取代。
+ */
 export interface ArtifactSupersededPayload {
   readonly type: typeof ARTIFACT_SUPERSEDED_EVENT;
   readonly id: string;
   readonly by: string;
+  readonly display: ArtifactFilesDisplay;
   readonly message: string;
 }
 
@@ -168,6 +186,25 @@ function publishedSummaryOf(view: ArtifactView): string {
 }
 
 /**
+ * 一件产物在通用文件块里的那一份。**逐字段挑**，与视图同一条理由；定位符照旧是不透明的。
+ * 名称与大小放在文件里而不是描述的摘要上：命令行按文件块逐份打「名称 · 大小」。
+ */
+function displayFileOf(view: ArtifactView, replaces?: string): DisplayFile {
+  return {
+    id: view.id,
+    name: view.name,
+    bytes: view.bytes,
+    mediaType: view.mediaType,
+    locator: view.locator,
+    ...(replaces === undefined ? {} : { replaces }),
+  };
+}
+
+function filesDisplayOf(title: string, file: DisplayFile): ArtifactFilesDisplay {
+  return { title, blocks: [{ kind: 'files', files: [file] }] };
+}
+
+/**
  * 发布帧。**只是一条 agent 事件**（跑完就散），不进会话日志，也从不进模型请求——
  * 因此没有 `modelProjection` 要封存；给人看的部分以通用 `display` 内联在帧上，平台
  * （命令行、诊断）只读这一格，不认识本插件的其余字段。
@@ -181,23 +218,25 @@ export function artifactPublishedEvent(
   const payload: ArtifactPublishedPayload = {
     type: ARTIFACT_PUBLISHED_EVENT,
     artifact: view,
-    display: { title: '已发布产物', summary },
+    display: filesDisplayOf('已发布产物', displayFileOf(view)),
     message: `已发布产物：${summary}`,
   };
   return unknownAgentEvent(ARTIFACT_PUBLISHED_EVENT, payload);
 }
 
 /**
- * 取代帧。**只发两个标识**：两端的元数据早已各自随发布帧发过，
- * 重发一整份视图只会造出同一件产物的第二份、且可能不一致的元数据。
- * 不带 `display`：它改写的是先前那一行，不是新的一行；命令行按 `message` 打一行。
+ * 取代帧。本插件自己的两格只有两个标识（两端的元数据早已随发布帧发过）；给平台看的
+ * 那一格是取代者的完整文件、带 `replaces: id`——同一 owner 的同一文件标识后到者整条
+ * 替换先到者，所以只有这条帧（例如版本恢复补发的）也画得出取代者那一行。
  */
-export function artifactSupersededEvent(id: ArtifactId, by: ArtifactId): UnknownAgentEvent {
+export function artifactSupersededEvent(id: ArtifactId, by: Artifact): UnknownAgentEvent {
+  const view = artifactViewOf(by);
   const payload: ArtifactSupersededPayload = {
     type: ARTIFACT_SUPERSEDED_EVENT,
     id,
-    by,
-    message: supersededMessageOf(id, by),
+    by: by.id,
+    display: filesDisplayOf('已更新产物', displayFileOf(view, id)),
+    message: supersededMessageOf(id, by.id),
   };
   return unknownAgentEvent(ARTIFACT_SUPERSEDED_EVENT, payload);
 }

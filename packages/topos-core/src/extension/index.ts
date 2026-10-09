@@ -169,6 +169,8 @@ export type {
   DisplayBlock,
   DisplayChip,
   DisplayField,
+  DisplayFile,
+  DisplayFileStatus,
   DisplayItem,
   DisplayMark,
   DisplayPlacement,
@@ -177,6 +179,7 @@ export type {
   ExtensionDisplay,
 } from '../protocol/presentation.js';
 export {
+  DISPLAY_FILE_STATUSES,
   DISPLAY_MARKS,
   DISPLAY_PLACEMENTS,
   PRESENTATION_FIELD,

@@ -7,7 +7,7 @@ import {
   upsertSession,
 } from '@/app/composition/live-state.js';
 import type { ServerFrame } from '@topos/core/protocol';
-import { publishedFileWireEvent } from '@/../test/fixtures/file-frames';
+import { libraryOwnerPublishedWireEvent } from '@/../test/fixtures/file-frames';
 
 function eventFrame(seq: number, type: string, extra: Record<string, unknown> = {}): ServerFrame {
   return {
@@ -58,7 +58,7 @@ describe('直播状态', () => {
     const published = (seq: number, id: string, name: string): ServerFrame =>
       ({
         ...eventFrame(seq, 'notice'),
-        event: publishedFileWireEvent({
+        event: libraryOwnerPublishedWireEvent({
           id,
           name,
           kind: 'document',

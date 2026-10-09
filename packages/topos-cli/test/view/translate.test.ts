@@ -544,6 +544,48 @@ describe('扩展帧的通用渲染（G2 / U6）', () => {
     });
   });
 
+  it('文件块（U14）逐份接在标题后面打「名称 · 大小」，已取代的那份不打', () => {
+    expect(
+      translateEvent(
+        unknown(NAMESPACED, {
+          display: {
+            title: '合成文件',
+            blocks: [
+              {
+                kind: 'files',
+                files: [
+                  { id: 'f1', name: 'report.pdf', bytes: 2048 },
+                  { id: 'f0', name: 'old.pdf', bytes: 1, status: 'superseded' },
+                  { id: 'f2', name: 'notes.md' },
+                ],
+              },
+            ],
+          },
+        }),
+      ),
+    ).toEqual({
+      kind: 'note',
+      level: 'info',
+      text: '合成文件 · report.pdf · 2.0 KB · notes.md',
+      code: undefined,
+    });
+  });
+
+  it('文件块里认不出的条目不打，不把内部形状甩给终端', () => {
+    expect(
+      translateEvent(
+        unknown(NAMESPACED, {
+          display: {
+            title: '合成文件',
+            blocks: [
+              { kind: 'files', files: [{ name: '无标识' }, 'raw', { id: 'f1', name: ' ' }] },
+            ],
+          },
+        }),
+      ),
+    ).toEqual({ kind: 'note', level: 'info', text: '合成文件', code: undefined });
+  });
+
   it('非命名空间且不带描述的未知事件维持现状', () => {
     expect(translateEvent(unknown('fixture.other', { message: '旧插件' }))).toEqual({
       kind: 'note',

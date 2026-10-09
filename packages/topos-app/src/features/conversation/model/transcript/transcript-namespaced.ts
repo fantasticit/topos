@@ -8,7 +8,9 @@
  *     载荷只会把内部结构甩给用户）；
  *  2. 带 `key` → 同 (owner, key) 后到者整张替换先到者，**位置取首帧**，跨运行同样生效；
  *  3. 带 `absorbsToolCallId` → 藏起同一轮里**回执 owner 与本帧 owner 相同**的那张工具卡。
- *     owner 不同一律不藏：否则插件 A 能藏掉插件 B 的调用，这是安全闸，不是排版偏好。
+ *     owner 不同一律不藏：否则插件 A 能藏掉插件 B 的调用，这是安全闸，不是排版偏好；
+ *  4. 带 `files` 文件块（U14）→ 每份文件落成一行文件，规则在 `transcript-file-block.ts`；
+ *     描述除文件块外没有别的正文时不另画卡片——文件区就是它的全部呈现。
  */
 import type { ParsedPluginEventType } from '@topos/plugin-contract';
 
@@ -16,7 +18,9 @@ import {
   PRESENTATION_FIELD,
   presentationControlOf,
   presentationOf,
+  type Presentation,
 } from '../../../../shared/lib/presentation.js';
+import { applyFileBlock } from './transcript-file-block.js';
 import { insertRow } from './transcript-rows.js';
 import type { GuiRow, TranscriptState } from './transcript-types.js';
 
@@ -43,7 +47,32 @@ export function applyNamespaced(
   if (view === undefined) {
     return { ...state, lastSeq: seq, seen };
   }
-  const control = presentationControlOf(raw);
+  if (view.files !== undefined) {
+    const rows = applyFileBlock(state.rows, view.files, {
+      seq,
+      runId: frame.runId,
+      owner: frame.owner.pluginId,
+      ownerKey: frame.owner.pluginKey,
+    });
+    if (view.blocks.length === 0) {
+      return { lastSeq: seq, seen, rows: [...rows] };
+    }
+    return applyCard({ ...state, rows: [...rows] }, seq, seen, frame, {
+      ...view,
+      files: undefined,
+    });
+  }
+  return applyCard(state, seq, seen, frame, view);
+}
+
+function applyCard(
+  state: TranscriptState,
+  seq: number,
+  seen: ReadonlySet<string>,
+  frame: NamespacedFrame,
+  view: Presentation,
+): TranscriptState {
+  const control = presentationControlOf(frame.payload[PRESENTATION_FIELD]);
   const arrival = state.rows.reduce((max, one) => Math.max(max, one.viewArrival ?? 0), 0) + 1;
   const id =
     control.key === undefined

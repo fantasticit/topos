@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { applyEnvelope, emptyLive, upsertSession } from '@/app/composition/live-state.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
-import { publishedFileWireEvent } from '@/../test/fixtures/file-frames';
+import { libraryOwnerPublishedWireEvent } from '@/../test/fixtures/file-frames';
 
 const SESSION: UiSession = {
   sessionId: 's1',
@@ -28,7 +28,7 @@ function publishEnvelope() {
       seq: 1,
       ts: 1,
       kind: 'event',
-      event: publishedFileWireEvent({
+      event: libraryOwnerPublishedWireEvent({
         id: 'a1',
         name: '报告.md',
         kind: 'document',

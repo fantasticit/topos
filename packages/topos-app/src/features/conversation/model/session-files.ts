@@ -1,4 +1,21 @@
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import type { TranscriptFileRecord } from '@/features/conversation/model/transcript/transcript-files.js';
+
+/**
+ * 转录回放补行要的那几格（硬切 C3b）：转录只认通用文件记录，资料库那张表的形状停在
+ * 这一层。C3c 起组合根改读通用文件来源，这一步随之换掉。
+ */
+export function transcriptFilesOf(
+  library: readonly LibraryRow[],
+  sessionId: string | null,
+): readonly TranscriptFileRecord[] {
+  return sessionArtifactsOf(library, sessionId).map((item) => ({
+    id: item.id,
+    name: item.name,
+    bytes: item.bytes,
+    ...(item.runId === undefined ? {} : { runId: item.runId }),
+  }));
+}
 
 export function sessionFilesOf(
   library: readonly LibraryRow[],

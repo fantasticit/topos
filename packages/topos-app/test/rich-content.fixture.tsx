@@ -189,7 +189,7 @@ createRoot(document.getElementById('root')!).render(
       {query.get('surface') === 'inline-html' ? (
         <div style={{ width: 900 }}>
           <InlineFilePreview
-            artifactId="inline-html"
+            fileId="inline-html"
             name="preview.html"
             bytes={1600}
             onRetrieve={async () => ({

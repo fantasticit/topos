@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
+import { transcriptFilesOf } from '@/features/conversation/model/session-files.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
@@ -37,7 +38,7 @@ export function Pane(props: {
     <TranscriptPane
       transcript={{ rows: props.rows, lastSeq: 0, seen: new Set<string>() }}
       session={session}
-      library={props.library ?? []}
+      files={transcriptFilesOf(props.library ?? [], session.sessionId)}
       onOpenLibrary={() => undefined}
       onOpenFile={() => undefined}
     />

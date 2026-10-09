@@ -1,6 +1,6 @@
 import queue from '@/features/conversation/ui/queue/composer-queue.module.css';
 import palette from '@/features/command-palette/ui/command-palette.module.css';
-import images from '@/features/conversation/ui/transcript/image-artifacts.module.css';
+import images from '@/features/conversation/ui/transcript/image-files.module.css';
 import '@/shared/theme/tokens.css';
 import '@/shared/theme/native-chrome.css';
 import '@/shared/theme/antd-modal.css';

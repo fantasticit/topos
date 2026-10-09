@@ -203,7 +203,7 @@ export const APP_MODULE_FULL_COVERAGE = [
   'packages/topos-app/src/features/library/model/library-dedupe.ts',
   'packages/topos-app/src/features/library/model/library-explain.ts',
   'packages/topos-app/src/features/library/model/library-live.ts',
-  'packages/topos-app/src/features/library/model/library-preview.ts',
+  'packages/topos-app/src/features/file-preview/model/file-preview.ts',
   'packages/topos-app/src/features/library/model/library-tree.ts',
   'packages/topos-app/src/features/library/ui/app-library.module.css',
   'packages/topos-app/src/features/library/ui/library-preview-resize.tsx',

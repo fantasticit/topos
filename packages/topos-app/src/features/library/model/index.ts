@@ -18,4 +18,4 @@ export {
   previewModeOf,
   type PreviewMode,
   type RetrievedPayload,
-} from '@/features/library/model/library-preview.js';
+} from '@/features/file-preview/model/index.js';

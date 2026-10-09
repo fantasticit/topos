@@ -20,11 +20,10 @@ import {
 import { durationFields, isMutedNotice, noticeFields } from './notice-fields.js';
 import { clampOutput } from './tool-output.js';
 import { toolInputFieldsOf } from './tool-input.js';
-import { fileFrameOf } from '../../../../shared/lib/artifact-frames.js';
 import { applyForeign } from './transcript-foreign.js';
 import { absorbedToolOf } from './transcript-namespaced.js';
 import { applyMember } from './transcript-member.js';
-import { insertRow, upsertNamed } from './transcript-rows.js';
+import { insertRow } from './transcript-rows.js';
 import { applySubagent } from './transcript-subagent.js';
 import { seenWith } from './fold-batch.js';
 import { toolDetailKindOf } from '../../../../shared/lib/process-names.js';
@@ -237,13 +236,6 @@ function applyEvent(
    * 它们，解码器一律收进 `$unknown`。落到下面的兜底分支的话，正文为空、随即被
    * `rowHasSurface` 滤掉——那正是"装了插件屏幕上什么都没有"的全部原因。
    */
-  const fileFrame = fileFrameOf(event);
-  if (fileFrame?.kind === 'superseded') {
-    return applySuperseded(state, seq, seen, fileFrame);
-  }
-  if (fileFrame?.kind === 'published') {
-    return applyArtifact(state, seq, seen, { artifact: fileFrame.file }, runId);
-  }
   if (event.type === UNKNOWN_EVENT_TYPE) {
     return applyForeign(state, seq, seen, event, runId);
   }
@@ -503,79 +495,6 @@ function upsertTool(
   return { rows, lastSeq: seq, seen };
 }
 
-function applySuperseded(
-  state: TranscriptState,
-  seq: number,
-  seen: ReadonlySet<string>,
-  event: { readonly id: string; readonly by: string },
-): TranscriptState {
-  /*
-   * **两行都要改，不是一行。**
-   *
-   * 被顶替的那一行标成旧版（`status`），顶替它的那一行记下它顶替了谁
-   * （`supersedes`）——后者决定折叠行上写「新增」还是「修改」，也是内嵌卡片能给出
-   * 「改前 / 改后」两版的唯一依据。少了它，一次内容替换在屏幕上与凭空多出一个文件
-   * 长得一模一样。
-   *
-   * 顺序上站得住：发布帧先于顶替帧落库（`external-presentation.ts` 的 `files()`
-   * 就是这么写的），所以这一刻两行都已在场。
-   */
-  return {
-    rows: state.rows.map((row) => {
-      if (row.id === `artifact-${String(event.id)}`) {
-        return { ...row, status: 'superseded' };
-      }
-      return row.id === `artifact-${String(event.by)}`
-        ? { ...row, supersedes: String(event.id) }
-        : row;
-    }),
-    lastSeq: seq,
-    seen,
-  };
-}
-
-/**
- * 一件产物落成转录里的一行。**位置即归属**：它出现在产出它的那一轮里。
- *
- * 此前桌面端根本不消费这个事件（命令行早就消费了），产物一律从资料库按会话查出来再
- * 整批挂到最后一个助手块上——那按定义就是"永远跟着最新一轮"，用户看到的是上一轮的
- * 文件在这一轮又出现一遍。
- *
- * 行标识取产物标识：**同一件只一行**。重连重放会把同一条发布帧再送
- * 一遍，而按 `seq` 去重挡不住它（重放帧走的是另一个 `runId`）。
- */
-function applyArtifact(
-  state: TranscriptState,
-  seq: number,
-  seen: ReadonlySet<string>,
-  event: Record<string, unknown>,
-  runId: string | undefined,
-): TranscriptState {
-  const view = typeof event.artifact === 'object' && event.artifact !== null ? event.artifact : {};
-  const artifact = view as Record<string, unknown>;
-  const id = typeof artifact.id === 'string' ? artifact.id : '';
-  if (id === '') {
-    return { rows: state.rows, lastSeq: seq, seen };
-  }
-  return {
-    rows: upsertNamed(
-      state.rows,
-      {
-        id: `artifact-${id}`,
-        kind: 'artifact',
-        seq,
-        frozen: true,
-        name: typeof artifact.name === 'string' ? artifact.name : id,
-        ...(typeof artifact.bytes === 'number' ? { bytes: artifact.bytes } : {}),
-        ...(typeof artifact.locator === 'string' ? { locator: artifact.locator } : {}),
-      },
-      runId,
-    ),
-    lastSeq: seq,
-    seen,
-  };
-}
-
 /**
  * 这一帧画不画得出来。认不出的落进 `unknown`，随后被 `rowHasSurface` 滤掉。
  * 插件要让人看见的提醒走通用的 `notice`（带码、带一句话），不在这里单列事件类型。
@@ -650,7 +569,7 @@ export function projectRequestRow(
 }
 
 function rowHasSurface(row: GuiRow): boolean {
-  if (row.kind === 'artifact' && row.status === 'superseded') {
+  if (row.kind === 'file' && row.status === 'superseded') {
     return false;
   }
   if (row.kind === 'request') {
@@ -683,10 +602,10 @@ function rowHasSurface(row: GuiRow): boolean {
     return true;
   }
   /*
-   * 产物行的正文就是**它的名字**——没有 `preview` 也没有 `text`，兜底那条会把它滤掉，
+   * 文件行的正文就是**它的名字**——没有 `preview` 也没有 `text`，兜底那条会把它滤掉，
    * 而那正是"这一轮产出了什么"唯一的痕迹。
    */
-  if (row.kind === 'artifact') {
+  if (row.kind === 'file') {
     return true;
   }
   /*

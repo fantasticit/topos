@@ -1040,6 +1040,25 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         门禁 Host/CLI/Core/App 清单外注入各红 1、清单多一项红 1、删 `library.` 判据红 2；U10 放过未声明依赖红
         runtime 3 / CLI 1 / 验收 2，放过未声明方法红 runtime 2 / CLI 1，CLI 端口绕过平台授权与账本红 CLI 3，
         CLI / Host 数据作用域不接执行体各红验收 2 / 5；进程授权放过未运行状态红 1。
+  - [x] C3b 转录文件块（分支 `feat/plugin-hardcut-artifact-transcript`，2026-10-09，裁决与截图见 design §23.16）：
+        U14 `files` 文件块落地——core `DisplayFile`（不透明标识 / 名称 / 大小 / 媒体类型 / 不透明定位符 / 状态 /
+        `replaces`，封存闭集），App 解码器把文件块摘成 `Presentation.files`；按 key 覆盖落在文件条目
+        （(owner, id) 后到者整条替换、位置取首帧，`replaces` 只改同一 owner，指向不存在的文件不改别的行，已取代的
+        不因重发复活；**偏差**：不用 `ExtensionDisplay.key` 整张替换，那会把新版挪回旧版那一轮）。Artifact 发布帧
+        `display` 换成一个文件块，取代帧补 `display`（取代者 + `replaces`）；CLI 通用渲染逐份接「名称 · 大小」。
+        App：转录产物行、取代改写与 `shared/lib/artifact-frames.ts` 删除，行类别 `file`，产物棚等改名为通用文件块
+        （`FileShelf` / `ImageFileGrid` / `ImageFileTile` / `FileIdentity` / `transcript-files` / `transcript-file-block`）；
+        回放补行改收通用 `TranscriptFileRecord`（组合根 `transcriptFilesOf` 从资料库会话查询映射，C3c 换文件来源）；
+        转录本地预览 / 解释兜底删除（产线从不走到，打开文件只经宿主那一份预览）；通用文件预览迁为
+        `features/file-preview`、截断提示迁 `shared/ui`、缩略图契约另立 `FileThumbnail`；资料库页实时补行自带对 owner
+        发布帧的过渡读法（C3c）。门禁 C3b 组 11 份清零并删去，C3c 组随预览迁出删 5 份、余 45 份。
+        前后截图亮/暗 × 宽/窄 + 差异档六张逐字节一致（`assets/ux-c3b-file-shelf-*`）。
+        Wire：真实宿主 + 真实 Artifact 两次运行发布与取代 → App 转录取代者一行、旧版不上屏，撤销 owner 后回放无
+        文件行；External 封存的文件帧回放进文件区；CLI 真实组合发布与取代各打一行文件名。
+        变异（均逐字节还原）：文件行身份不带 owner 红 1（跨 owner 用例）；`replaces` 不标旧版红 6；回放补行断掉红 8；
+        封存判据放过未知字段红 1；解码器不截断红 1；CLI 打出已取代的那份红 1。
+        **已知口子**：补行与实时行按不透明 id 去重、不带 owner（补行说不出 owner）；取内容 / 缩略图仍按裸 id 走组合根，
+        不按 owner 路由（C3c 文件来源接上后收口）；`onOpenLibrary` / 折叠行「在我的文件中查看」仍指资料库页（C3c）。
 - [x] 10.10 C2 Memory（2.5–4 亿）。台账行已关闭（证据见台账）。
   - [x] UX 初稿 S-MEMORY-01 v1 与 design §23.13 就绪（两种放置对比，推荐方案 A）；**2026-10-08 用户裁决采用方案 A**，
         组名「模型与能力」，停用提示文案见 design §23.13。
