@@ -344,6 +344,29 @@ describe('扩展帧的通用渲染（G2 / U6）', () => {
     });
   });
 
+  it('说明块（callout）是必须被读到的一句：接在同一行末尾并升为 warn，其余正文块不进终端', () => {
+    expect(
+      translateEvent(
+        unknown(NAMESPACED, {
+          display: {
+            title: '合成执行者',
+            summary: '复现偶发失败',
+            state: '失败',
+            blocks: [
+              { kind: 'text', text: '超出轮数预算\n（30 轮）', format: 'callout' },
+              { kind: 'text', text: '正文不进终端', format: 'markdown' },
+            ],
+          },
+        }),
+      ),
+    ).toEqual({
+      kind: 'note',
+      level: 'warn',
+      text: '合成执行者 · 复现偶发失败 · 失败 · 超出轮数预算 （30 轮）',
+      code: undefined,
+    });
+  });
+
   it('非命名空间且不带描述的未知事件维持现状', () => {
     expect(translateEvent(unknown('fixture.other', { message: '旧插件' }))).toEqual({
       kind: 'note',

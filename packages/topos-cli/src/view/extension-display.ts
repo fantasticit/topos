@@ -7,6 +7,9 @@
  *    否则静默——那是 owner 的私有通道；
  *  - 其余未知事件维持「收到本端不认识的事件」那一行（由调用方给）。
  *
+ *  - 描述里的**说明块**（`text` 块、`format: 'callout'`，一句必须被读到的说明，例如非正常收尾的
+ *    原因）接在同一行末尾，并升为 warn 级；其余正文块不进终端（终端只打一行）。
+ *
  * 键控替换与吸收工具卡在只追加的终端里不适用：已经打出去的行收不回来，这里每一帧
  * 照实打一行。**只喂活动面板的描述符**（`placement: 'activity'`，U7，design §23.9）不是对话里
  * 发生的一件事，终端没有活动面板，一律静默。
@@ -34,6 +37,17 @@ function lineOf(value: unknown): string | undefined {
   return line === '' ? undefined : line;
 }
 
+/** 描述里的说明块正文，按出现顺序。 */
+function calloutsOf(display: Readonly<Record<string, unknown>>): readonly string[] {
+  const blocks = Array.isArray(display.blocks) ? (display.blocks as readonly unknown[]) : [];
+  return blocks.flatMap((raw) => {
+    const block = recordOf(raw);
+    const text =
+      block?.kind === 'text' && block.format === 'callout' ? lineOf(block.text) : undefined;
+    return text === undefined ? [] : [text];
+  });
+}
+
 function levelOf(value: unknown): NoteLevel {
   return value === 'warn' || value === 'error' ? value : 'info';
 }
@@ -49,10 +63,11 @@ export function extensionNoteOf(
   }
   const title = lineOf(display?.title);
   if (display !== undefined && title !== undefined) {
-    const text = [title, lineOf(display.summary), lineOf(display.state)]
+    const callouts = calloutsOf(display);
+    const text = [title, lineOf(display.summary), lineOf(display.state), ...callouts]
       .filter((part): part is string => part !== undefined)
       .join(' · ');
-    return { level: display.tone === 'warn' ? 'warn' : 'info', text };
+    return { level: display.tone === 'warn' || callouts.length > 0 ? 'warn' : 'info', text };
   }
   if (parsePluginEventType(type) === undefined) {
     return null;
