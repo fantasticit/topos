@@ -22,6 +22,7 @@ describe('产物插件入口', () => {
       ['control', 'library.reveal'],
       ['control', 'library.delete'],
       ['control', 'library.file-list'],
+      ['control', 'library.file-explain'],
       ['control', 'library.publish-file'],
       ['control', 'library.restore-versions'],
       ['control', 'library.fetch-reference'],

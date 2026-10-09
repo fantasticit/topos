@@ -46,6 +46,8 @@ describe('产物插件的通用文件来源登记（U15）', () => {
         list: 'library.file-list',
         read: 'library.retrieve',
         thumbnail: 'library.thumbnail',
+        explain: 'library.file-explain',
+        reveal: 'library.reveal',
       },
     ]);
   });

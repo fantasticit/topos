@@ -92,6 +92,7 @@
         "library.reveal",
         "library.delete",
         "library.file-list",
+        "library.file-explain",
         "library.publish-file",
         "library.restore-versions",
         "library.fetch-reference"
@@ -114,7 +115,9 @@
           "title": "我的文件",
           "list": "library.file-list",
           "read": "library.retrieve",
-          "thumbnail": "library.thumbnail"
+          "thumbnail": "library.thumbnail",
+          "explain": "library.file-explain",
+          "reveal": "library.reveal"
         }
       ],
       "surfaces": [],

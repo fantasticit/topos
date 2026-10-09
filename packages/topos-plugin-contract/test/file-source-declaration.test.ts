@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { PluginManifestError, parseToposPluginManifest } from '@/index.js';
 
-const CONTROLS = ['files.list', 'files.read', 'files.thumbnail'];
+const CONTROLS = ['files.list', 'files.read', 'files.thumbnail', 'files.explain', 'files.reveal'];
 
 function manifestWith(fileSources: unknown, controls: readonly string[] = CONTROLS): string {
   return JSON.stringify({
@@ -41,18 +41,16 @@ function manifestWith(fileSources: unknown, controls: readonly string[] = CONTRO
 }
 
 const SOURCE = { id: 'files', title: '示例文件', list: 'files.list', read: 'files.read' };
+const OPTIONAL = { thumbnail: 'files.thumbnail', explain: 'files.explain', reveal: 'files.reveal' };
 
 describe('declares.fileSources', () => {
   it('缺省即没有来源；合法登记原样冻结，缩略图方法可缺省', () => {
     expect(parseToposPluginManifest(manifestWith(undefined)).declares.fileSources).toBeUndefined();
     const parsed = parseToposPluginManifest(
-      manifestWith([SOURCE, { ...SOURCE, id: 'images', thumbnail: 'files.thumbnail' }]),
+      manifestWith([SOURCE, { ...SOURCE, id: 'images', ...OPTIONAL }]),
     );
 
-    expect(parsed.declares.fileSources).toEqual([
-      SOURCE,
-      { ...SOURCE, id: 'images', thumbnail: 'files.thumbnail' },
-    ]);
+    expect(parsed.declares.fileSources).toEqual([SOURCE, { ...SOURCE, id: 'images', ...OPTIONAL }]);
     expect(Object.isFrozen(parsed.declares.fileSources?.[0])).toBe(true);
   });
 
@@ -73,6 +71,8 @@ describe('declares.fileSources', () => {
     ['list', { ...SOURCE, list: 'files.other' }],
     ['read', { ...SOURCE, read: 'files.other' }],
     ['thumbnail', { ...SOURCE, thumbnail: 'files.other' }],
+    ['explain', { ...SOURCE, explain: 'files.other' }],
+    ['reveal', { ...SOURCE, reveal: 'files.other' }],
   ])('%s 指向本插件未声明的 control 即拒收', (_field, source) => {
     expect(() => parseToposPluginManifest(manifestWith([source]))).toThrow(PluginManifestError);
   });

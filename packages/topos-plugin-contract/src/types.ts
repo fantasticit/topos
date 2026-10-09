@@ -221,7 +221,8 @@ export interface PluginMetricDeclaration {
 
 /**
  * 插件登记的一种通用文件来源（U15，design §23.19）：命令面板、`@` 候选、会话检视与转录回放
- * 只读这一种描述。三个字段都是本插件 `declares.controls` 里的方法名。
+ * 只读这一种描述。方法字段都是本插件 `declares.controls` 里的方法名；缺省的那几样即平台不摆
+ * 对应入口（无缩略图退回文件行、无说明不弹浮层、无定位不摆「打开文件位置」）。
  */
 export interface PluginFileSourceDeclaration {
   readonly id: string;
@@ -229,6 +230,8 @@ export interface PluginFileSourceDeclaration {
   readonly list: string;
   readonly read: string;
   readonly thumbnail?: string | undefined;
+  readonly explain?: string | undefined;
+  readonly reveal?: string | undefined;
 }
 
 export interface PluginContributionDeclarations {

@@ -4,7 +4,8 @@ import { PluginManifestError, type PluginFileSourceDeclaration } from './types.j
 /** 来源标题上限：命令面板分组标题与筛选胶囊都放得下的长度。 */
 export const FILE_SOURCE_TITLE_LIMIT = 24;
 
-const DECLARATION_KEYS = ['id', 'title', 'list', 'read', 'thumbnail'] as const;
+const DECLARATION_KEYS = ['id', 'title', 'list', 'read', 'thumbnail', 'explain', 'reveal'] as const;
+const OPTIONAL_METHODS = ['thumbnail', 'explain', 'reveal'] as const;
 const NAME = 'toposPlugin.declares.fileSources';
 
 function fail(message: string): never {
@@ -13,7 +14,7 @@ function fail(message: string): never {
 
 function methodOf(
   raw: Record<string, unknown>,
-  field: 'list' | 'read' | 'thumbnail',
+  field: 'list' | 'read' | (typeof OPTIONAL_METHODS)[number],
   name: string,
   controls: readonly string[],
 ): string {
@@ -55,15 +56,18 @@ function declarationOf(
     title: raw.title,
     list: methodOf(raw, 'list', name, controls),
     read: methodOf(raw, 'read', name, controls),
-    ...(raw.thumbnail === undefined
-      ? {}
-      : { thumbnail: methodOf(raw, 'thumbnail', name, controls) }),
+    ...Object.fromEntries(
+      OPTIONAL_METHODS.filter((field) => raw[field] !== undefined).map((field) => [
+        field,
+        methodOf(raw, field, name, controls),
+      ]),
+    ),
   });
 }
 
 /**
- * 解析插件登记的通用文件来源（U15，design §23.19）。平台只认这三个方法名与一个标题：
- * 列举 / 取内容 / 缩略图都经本插件自己的 control，且必须是本插件已声明的方法——一份来源
+ * 解析插件登记的通用文件来源（U15，design §23.19）。平台只认一个标题与五个方法名：
+ * 列举 / 取内容必填，缩略图 / 说明不可用原因 / 在文件管理器中定位可缺省；都经本插件自己的 control，且必须是本插件已声明的方法——一份来源
  * 不能借别家插件的 control 取内容。同一份 manifest 内 `id` 不得重复。
  */
 export function parseFileSourceDeclarations(

@@ -260,6 +260,7 @@ describe('通用文件来源列举（U15）', () => {
           'name',
           'runId',
           'sessionId',
+          'typeLabel',
           'updatedAt',
           'workspaceId',
         ].sort(),
@@ -269,6 +270,12 @@ describe('通用文件来源列举（U15）', () => {
         items: [expect.objectContaining({ id: first.id, name: 'notes.md', workspaceId: 'source' })],
       });
       expect(capped).toMatchObject({ total: 3, items: [expect.any(Object)] });
+      expect(
+        await handleArtifactControl(one.context, 'library.file-explain', { id: first.id }),
+      ).toEqual({ state: 'available', text: expect.any(String), name: 'notes.md' });
+      expect(
+        await handleArtifactControl(one.context, 'library.file-explain', { id: 'absent' }),
+      ).toEqual({ state: 'missing', text: expect.any(String) });
       await expect(
         handleArtifactControl(one.context, 'library.file-list', { limit: 0 }),
       ).rejects.toMatchObject({ code: 'INVALID_PARAMS' });

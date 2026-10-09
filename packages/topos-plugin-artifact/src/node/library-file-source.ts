@@ -1,7 +1,8 @@
 import { ControlError } from '@topos/core/plugin-control';
 import type { PluginControlContext } from '@topos/plugin-node-api';
 
-import { searchAllLibraries } from './library-query.js';
+import type { ArtifactLibrary } from '../library/library.js';
+import { explainArtifact, searchAllLibraries } from './library-query.js';
 
 /**
  * 通用文件来源（U15，design §23.19）的列举一半：把资料库行翻成平台认得的那一种条目。
@@ -11,6 +12,33 @@ import { searchAllLibraries } from './library-query.js';
  * 回放与 `@` 候选今天就列着它们，检视分区才把它们滤掉。
  */
 export const FILE_SOURCE_LIST_METHOD = 'library.file-list';
+/** 「这份文件怎么了」：平台只认 `{ state, text, name? }` 三格。 */
+export const FILE_SOURCE_EXPLAIN_METHOD = 'library.file-explain';
+
+/** 条目上那一格类型文字；平台原样显示，不认识类别。 */
+const TYPE_LABELS: Readonly<Record<string, string>> = {
+  document: '文档',
+  image: '图片',
+  archive: '压缩包',
+  data: '数据',
+  code: '代码',
+  report: '报告',
+  other: '其他',
+};
+
+const EXPLAIN_STATES = { available: 'available', cleaned: 'removed', missing: 'missing' } as const;
+
+export async function explainFileSource(
+  library: ArtifactLibrary,
+  id: string,
+): Promise<{ readonly state: string; readonly text: string; readonly name?: string }> {
+  const { lookup, explanation } = await explainArtifact(library, id);
+  return {
+    state: EXPLAIN_STATES[lookup.kind],
+    text: explanation,
+    ...(lookup.kind === 'missing' ? {} : { name: lookup.entry.artifact.name }),
+  };
+}
 
 interface FileListParams {
   readonly sessionId?: string;
@@ -76,6 +104,7 @@ export async function listFileSource(
       runId: row.runId,
       workspaceId: row.workspaceId,
       updatedAt: row.createdAt,
+      ...(TYPE_LABELS[row.kind] === undefined ? {} : { typeLabel: TYPE_LABELS[row.kind] }),
       ...(row.status === 'cleaned' ? { removed: true } : {}),
     }));
   return { items, total: rows.length };
