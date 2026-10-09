@@ -18,4 +18,4 @@ export {
   previewModeOf,
   type PreviewMode,
   type RetrievedPayload,
-} from '@/features/file-preview/model/index.js';
+} from '@topos/ui/shared/file-preview/model/index.js';

@@ -14,7 +14,7 @@ const LIBRARY_CSS = readFileSync(
 );
 // 预览正文的 Markdown 那一档随通用文件预览迁出（硬切 C3b）。
 const PREVIEW_CSS = readFileSync(
-  path.join(srcDir, 'features/file-preview/ui/file-preview-body.module.css'),
+  path.join(srcDir, '../../topos-ui/src/shared/file-preview/ui/file-preview-body.module.css'),
   'utf8',
 );
 

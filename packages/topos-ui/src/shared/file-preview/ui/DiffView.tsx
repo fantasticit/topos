@@ -1,6 +1,6 @@
 import { memo } from 'react';
-import { textDiff, type DiffLine, type TextDiff } from '@/features/file-preview/model/text-diff.js';
-import styles from '@/features/file-preview/ui/text-diff.module.css';
+import { textDiff, type DiffLine, type TextDiff } from '../model/text-diff.js';
+import styles from './text-diff.module.css';
 
 /**
  * 逐行差异的呈现。**只画，不算**——算在 `text-diff.ts`，那是纯函数。

@@ -76,7 +76,8 @@ export function graphOf(sources: ReadonlyMap<string, string>): Edge[] {
       } else if (specifier.startsWith('.')) {
         candidate = path.posix.normalize(path.posix.join(path.posix.dirname(from), specifier));
       }
-      if (candidate === undefined) {
+      // 跳出 src 的相对路径是另一个包（App 的样式表转接 @topos/ui 的真身），按外部依赖记。
+      if (candidate === undefined || candidate.startsWith('../')) {
         return { from, to: specifier, typeOnly, external: true, missing: false };
       }
       const stem = candidate.replace(/\.js$/, '');

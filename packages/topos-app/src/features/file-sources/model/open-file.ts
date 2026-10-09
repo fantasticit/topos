@@ -1,4 +1,7 @@
-import type { FileExplanation, RetrievedPayload } from '@/features/file-preview/model/index.js';
+import type {
+  FileExplanation,
+  RetrievedPayload,
+} from '@topos/ui/shared/file-preview/model/index.js';
 import type { FileRef } from '@/features/file-sources/model/file-sources.js';
 
 /** 预览栏里摆着的那一份：内容 + 它是谁的（定位按钮与元数据都按 owner 找）。 */

@@ -1,7 +1,7 @@
 import { Alert, Empty } from 'antd';
 
-import { humanBytes } from '@/shared/lib/human-bytes.js';
-import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
+import { humanBytes } from '../../lib/human-bytes.js';
+import { MarkdownBody } from '../../ui/MarkdownBody.js';
 import {
   TEXT_PREVIEW_BYTE_LIMIT,
   textPreviewOf,

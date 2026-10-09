@@ -4,7 +4,7 @@ import {
   HtmlPreview,
   htmlPreviewWidthOf,
   intrinsicDocumentWidth,
-} from '@/features/file-preview/ui/HtmlPreview.js';
+} from '@topos/ui/shared/file-preview/ui/HtmlPreview.js';
 
 const REAL_RESIZE_OBSERVER = globalThis.ResizeObserver;
 

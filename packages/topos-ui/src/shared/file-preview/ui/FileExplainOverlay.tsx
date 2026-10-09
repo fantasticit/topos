@@ -1,7 +1,7 @@
 import { Typography } from 'antd';
 import { X } from '@phosphor-icons/react';
 
-import { AppModal } from '@/shared/ui/AppOverlay.js';
+import { AppModal } from '../../ui/AppOverlay.js';
 
 import type { FileExplanation } from '../model/index.js';
 

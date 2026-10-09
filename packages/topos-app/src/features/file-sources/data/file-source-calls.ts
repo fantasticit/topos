@@ -1,8 +1,8 @@
 /*
  * 这一份只用相对路径：验收包跨包直接复用它去打真实宿主（与 `plugin-catalog.ts` 同一条理由）。
  */
-import type { FileExplanation } from '../../file-preview/model/file-explanation.js';
-import type { RetrievedPayload } from '../../file-preview/model/file-preview.js';
+import type { FileExplanation } from '@topos/ui/shared/file-preview/model/file-explanation.js';
+import type { RetrievedPayload } from '@topos/ui/shared/file-preview/model/file-preview.js';
 import type { FileThumbnail } from '../../../platform/host/contracts/file-thumbnail.js';
 import {
   filePageOf,

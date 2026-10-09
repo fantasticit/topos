@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { textDiff, type DiffLine } from '@/features/file-preview/model/text-diff.js';
+import { textDiff, type DiffLine } from '@topos/ui/shared/file-preview/model/text-diff.js';
 
 function ready(before: string, after: string) {
   const diff = textDiff(before, after);

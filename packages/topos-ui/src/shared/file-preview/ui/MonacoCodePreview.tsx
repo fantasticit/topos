@@ -6,8 +6,8 @@ import HtmlWorker from 'monaco-editor/language/html/html.worker?worker';
 import JsonWorker from 'monaco-editor/language/json/json.worker?worker';
 import TypeScriptWorker from 'monaco-editor/language/typescript/ts.worker?worker';
 
-import { languageForPreview } from '@/features/file-preview/model/monaco-preview-language.js';
-import { useColorScheme } from '@/shared/theme/use-scheme.js';
+import { languageForPreview } from '../model/monaco-preview-language.js';
+import { useColorScheme } from '../../theme/use-scheme.js';
 import styles from './monaco-code-preview.module.css';
 
 globalThis.MonacoEnvironment = {
@@ -66,8 +66,7 @@ export default function MonacoCodePreview(props: { name: string; text: string })
       instance.current = null;
       model.current = null;
     };
-    // 编辑器只创建一次；内容、文件名和主题由下面的 effect 原位更新。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // 编辑器只创建一次（依赖刻意为空）；内容、文件名和主题由下面的 effect 原位更新。
   }, []);
 
   useEffect(() => {

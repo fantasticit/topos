@@ -12,8 +12,8 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
-import { TEXT_PREVIEW_BYTE_LIMIT } from '@/features/file-preview/model/file-preview-text.js';
-import { FilePreviewBody } from '@/features/file-preview/ui/FilePreviewBody.js';
+import { TEXT_PREVIEW_BYTE_LIMIT } from '@topos/ui/shared/file-preview/model/file-preview-text.js';
+import { FilePreviewBody } from '@topos/ui/shared/file-preview/ui/FilePreviewBody.js';
 
 afterEach(cleanup);
 

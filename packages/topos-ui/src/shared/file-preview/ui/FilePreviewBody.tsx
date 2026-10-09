@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { HtmlPreview } from './HtmlPreview.js';
 import { FileTextPreview } from './FileTextPreview.js';
 import { Empty } from 'antd';
-import { ZoomableImage } from '@/shared/ui/ZoomableImage.js';
+import { ZoomableImage } from '../../ui/ZoomableImage.js';
 import {
   bytesFromBase64,
   decodePreviewText,

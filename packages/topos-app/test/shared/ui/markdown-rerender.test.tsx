@@ -23,7 +23,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 const paragraphRenders = vi.hoisted(() => ({ count: 0 }));
 
-vi.mock('@/shared/ui/MentionText.js', async (importOriginal) => {
+vi.mock('@topos/ui/shared/ui/MentionText.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/shared/ui/MentionText.js')>();
   return {
     ...actual,

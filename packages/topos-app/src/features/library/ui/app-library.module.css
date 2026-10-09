@@ -68,7 +68,7 @@
 
 /* 长相整份取自 `pane-resize.module.css`；对话区那根用的是同一份。 */
 .previewResizeHandle {
-  composes: handle from '@/shared/ui/pane-resize.module.css';
+  composes: handle from '@topos/ui/shared/ui/pane-resize.module.css';
 
   /* 宽度与栅格里那一轨同源，别各写一个数。 */
   width: var(--pane-resize-handle-width);
@@ -102,7 +102,7 @@
  * 不必再声明一次定位上下文。
  */
 .columnResizeHandle {
-  composes: handle from '@/shared/ui/pane-resize.module.css';
+  composes: handle from '@topos/ui/shared/ui/pane-resize.module.css';
 
   position: absolute;
   z-index: 3;

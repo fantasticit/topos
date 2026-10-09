@@ -1,5 +1,5 @@
 import { retrievePayloadOf, thumbnailPayloadOf } from '@/features/file-sources/data/index.js';
-import type { RetrievedPayload } from '@/features/file-preview/model/index.js';
+import type { RetrievedPayload } from '@topos/ui/shared/file-preview/model/index.js';
 import {
   asLibrary,
   asLibraryPage,

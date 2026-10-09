@@ -2,7 +2,7 @@ import { Button } from 'antd';
 import { DownloadSimple, FolderOpen, X } from '@phosphor-icons/react';
 import { useMemo } from 'react';
 
-import { humanBytes } from '@/shared/lib/human-bytes.js';
+import { humanBytes } from '../../lib/human-bytes.js';
 import { previewModeOf, type RetrievedPayload } from '../model/index.js';
 import { FilePreviewBody } from './FilePreviewBody.js';
 import styles from './file-preview-pane.module.css';

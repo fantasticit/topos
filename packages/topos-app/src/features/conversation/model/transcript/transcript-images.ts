@@ -10,7 +10,7 @@
  */
 import { isFileOverflowRow } from '@/features/conversation/model/transcript/transcript-files.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
-import { previewModeOf } from '@/features/file-preview/model/index.js';
+import { previewModeOf } from '@topos/ui/shared/file-preview/model/index.js';
 
 /** 这一行是不是一张图。**折叠行永远不是**——它代表的是"还有多少件没画"。 */
 export function isImageFileRow(row: GuiRow): boolean {

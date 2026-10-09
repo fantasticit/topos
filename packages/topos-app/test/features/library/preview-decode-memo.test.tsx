@@ -12,9 +12,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 const calls = vi.hoisted(() => ({ decode: 0, diff: 0 }));
 
-vi.mock('@/features/file-preview/model/file-preview.js', async (importOriginal) => {
+vi.mock('@topos/ui/shared/file-preview/model/file-preview.js', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@/features/file-preview/model/file-preview.js')>();
+    await importOriginal<typeof import('@topos/ui/shared/file-preview/model/file-preview.js')>();
   return {
     ...actual,
     bytesFromBase64: (value: string) => {
@@ -24,9 +24,9 @@ vi.mock('@/features/file-preview/model/file-preview.js', async (importOriginal) 
   };
 });
 
-vi.mock('@/features/file-preview/model/text-diff.js', async (importOriginal) => {
+vi.mock('@topos/ui/shared/file-preview/model/text-diff.js', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@/features/file-preview/model/text-diff.js')>();
+    await importOriginal<typeof import('@topos/ui/shared/file-preview/model/text-diff.js')>();
   return {
     ...actual,
     textDiff: (...args: Parameters<typeof actual.textDiff>) => {
@@ -36,8 +36,8 @@ vi.mock('@/features/file-preview/model/text-diff.js', async (importOriginal) => 
   };
 });
 
-const { FilePreviewBody } = await import('@/features/file-preview/ui/FilePreviewBody.js');
-const { DiffView } = await import('@/features/file-preview/ui/DiffView.js');
+const { FilePreviewBody } = await import('@topos/ui/shared/file-preview/ui/FilePreviewBody.js');
+const { DiffView } = await import('@topos/ui/shared/file-preview/ui/DiffView.js');
 
 afterEach(() => {
   cleanup();
