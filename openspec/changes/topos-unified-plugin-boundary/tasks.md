@@ -1105,6 +1105,14 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         `topos.external-agent.message`（App 按它画具名回复）、Host `legacy-external-session.ts`（`session.create.engine` /
         列表 `engine` / `hasExternalTasks` / `configureExternalSession`）、`external-agent-rpc.ts`、App 附注读回约定；插件停用时
         `@` 与固定引擎会话落主模型，需由界面说明。
+    - [x] 10.13.3a UX 初稿与 spec 就绪（2026-10-08，design §23.15，屏幕 S-APP-11 … S-APP-17，v1，状态：初稿，未经用户确认）：
+          设计源 `assets/external-agent-surfaces-v1.html`，PNG 9 屏 × 亮/暗 + 5 张 390px；现状基线 6 组（真实组件离线夹具）；
+          spec `plugin-application-surface` 增场景「External Agent 界面迁移的等价与新增可见态」。调查发现：「智能体 → Agent 运行时」
+          那一档自 `e584410b2` 起正文为空；`NewEngineSession` 与浮动 `taskCards` 零调用者。
+          未决（实现前裁决，详见 §23.15）：①13a/13b 文案与宿主 `SESSION_HOLDER_UNAVAILABLE_MESSAGE` 改写、「外部 Agent」与术语表
+          「Agent 运行时」不一致；②运行记录并入「任务监控」分区还是保留独立页签；③「Agent 运行时」档案页归 External `route`
+          还是 Team 页签（与 C6 协调）；④队列「未发布」态由契约上报还是平台推断；⑤停用后普通 `@` 提示方案 A/B；⑥13c 是否允许发送后排队。
+    - [ ] 10.13.3b 界面实现（Red → Green → Refactor → Wire），首项为「绑定动作即写入归属」；完成后补「实现验收」截图逐屏对照。
   - [ ] 10.13.4 C8-7 收口：删 `external-agent-runtime.ts` 门面、`legacy-external-process-scope.ts`、`plugin-data-scopes.ts`
         的 `external-agent.runtime` 能力、owner `ExternalRuntimePlatformPort`，Host/CLI 依赖与 alias、Desktop 测试，
         `test/test-host.ts` 仍装真实 External 的 Host 用例迁出，删包终验。
