@@ -3124,7 +3124,7 @@ stopped`），封存校验与活动摘要同严；平台按它给卡头状态字
   描述符 验收 Host 红 1。
 - **台账**：Subagent 行平台领域字节清零、两处可见差异关闭；仅剩删包闭包被 Team（C6）挡住一项，保持「待迁出」，待 C6 后重验。
 
-### 23.19 「我的文件」迁入 owner surface 与通用文件来源 UX 初稿（C3c，S-APP-25 … S-APP-28，v1，2026-10-09，状态：初稿，含待裁决项）
+### 23.19 「我的文件」迁入 owner surface 与通用文件来源 UX 初稿（C3c，S-APP-25 … S-APP-28，v1，2026-10-09，状态：已裁决（三项均选 A，2026-10-09 用户裁决））
 
 C3c 把「我的文件」页（`features/library/**`）迁进 Artifact 的 route surface（iframe），并让命令面板、`@` 候选、
 会话检视「产出」分区、转录回放补行改读通用**文件来源**（U15，见下）。**目标是与现状视觉等价**；本稿只画会变的
@@ -3195,6 +3195,8 @@ workspaceId?, updatedAt, removed? }`——`id` 不透明、`removed` 表示内�
 - 转录回放补行 `TranscriptFileRecord` 增 `owner`，与实时文件行按 (owner, id) 去重（收口 C3b「补行去重不带 owner」）；
   实时帧里的 `files` 块按帧类型的 owner 写进本会话文件表（取代资料库页对 owner 发布帧的过渡读法）。
 
+**用户裁决（2026-10-09，三项均选 A）**——下面三条原为待裁决项，保留原文供对照，裁决与落地细则紧随其后：
+
 **待裁决（实现前需用户决定；未裁决前 iframe 迁移整体不动，文件来源部分照常推进）**：
 
 1. **侧栏入口位置**。A（推荐）：manifest route surface 增通用 `navPlacement: 'primary'` + `order`，平台把它画进主导航，
@@ -3209,6 +3211,19 @@ workspaceId?, updatedAt, removed? }`——`id` 不透明、`removed` 表示内�
    任务」这一步消失。B：新增 `conversation.start` bridge 能力，行为与现状一致。
 
 「在我的文件中查看」（`onOpenLibrary`，转录折叠行）改为打开来源所属插件声明的 route surface 的通用导航，随第 1 项一起落地。
+
+裁决细则：
+
+1. **入口留在原位**：route 槽新增通用 `navPlacement: 'primary'`（闭集，只有这一个值；缺省即进「插件扩展」组），声明它时
+   `order` 必填（非负整数）。它只决定入口进侧栏一级；标题与图标取 manifest surface 自己的 `title` / `icon`。一级插件入口
+   排在「新建任务」之后、「插件」之前，按 `order` 升序，同序按 (插件 id, surface id) 字典序；平台不认识谁是「我的文件」。
+   其它槽声明 `navPlacement` / 非法值整份拒收。命令面板「前往」组同一顺序列出一级插件入口。
+2. **页内浮层留在 iframe 内**：说明浮层、删除确认在 surface 内渲染，遮罩只盖页面区（与 Memory 设置页同一做法）；
+   `Escape` 归插件。
+3. **「添加到任务」走 `composer.insertText`**：surface 调 owner `library.attach` 拿到落进目标工作区的路径后，把文件提及
+   插入当前输入框（落到「新建任务」页），不再先建任务。
+
+**对初稿的修订**：命令面板多个文件来源**合为一组**、标题为各来源标题以「、」相连（初稿写「各成一组」），用户已接受。
 
 #### 23.19 实现记录（第一段：文件来源，2026-10-09）
 
