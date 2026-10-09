@@ -4,7 +4,7 @@ import { type UiSession } from '@/features/conversation/model/session.js';
 import { transcriptFilesOf } from '@/features/conversation/model/session-files.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import type { FileEntry } from '@/features/file-sources/index.js';
 
 import { pendingOf, sessionOf } from './fixtures.js';
 
@@ -27,7 +27,7 @@ export function Pane(props: {
   phase?: UiSession['phase'];
   pending?: readonly string[];
   outcomes?: UiSession['requestOutcomes'];
-  library?: readonly LibraryRow[];
+  files?: readonly FileEntry[];
 }) {
   const session = sessionOf({
     phase: props.phase ?? 'idle',
@@ -38,7 +38,7 @@ export function Pane(props: {
     <TranscriptPane
       transcript={{ rows: props.rows, lastSeq: 0, seen: new Set<string>() }}
       session={session}
-      files={transcriptFilesOf(props.library ?? [], session.sessionId)}
+      files={transcriptFilesOf(props.files ?? [], session.sessionId)}
       onOpenLibrary={() => undefined}
       onOpenFile={() => undefined}
     />

@@ -5,14 +5,14 @@ import { WorkspacePalette } from '@/app/composition/WorkspacePalette.js';
 import { MAIN_ROUTES } from '@/app/routing/nav.js';
 import { ConversationSearch } from '@/features/conversation/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
-import { ExplainOverlay } from '@/features/library/index.js';
-import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { FileExplainOverlay } from '@/features/file-preview/index.js';
+import type { ConversationFileState } from '@/app/composition/use-conversation-files.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { ComponentProps } from 'react';
 
 /**
- * 设置面板之外的那几层浮层：对话内搜索、命令面板、产物说明。
+ * 设置面板之外的那几层浮层：对话内搜索、命令面板、文件说明。
  *
  * **它们从 `AppWorkspace` 里搬出来**，理由与那个文件的 `max-lines` 一样直白——组合根
  * 越薄越好，而这三层彼此无关、也都不需要设置面板那一大堆端口。
@@ -22,7 +22,7 @@ export function WorkspaceOverlays(props: {
   readonly dispatch: (action: AppAction) => void;
   readonly sessions: readonly UiSession[];
   readonly workspaces: readonly ListedWorkspace[];
-  readonly library: readonly LibraryRow[];
+  readonly fileState: ConversationFileState;
   readonly bridge?: HostBridge | undefined;
   readonly actions?: HostActions | undefined;
   readonly navigation: ReturnType<typeof useWorkspaceNavigation>;
@@ -45,19 +45,21 @@ export function WorkspaceOverlays(props: {
         dispatch={props.dispatch}
         sessions={props.sessions}
         workspaces={props.workspaces}
-        library={props.library}
+        files={props.fileState.files}
+        fileSources={props.fileState.actions.sources}
+        onRevealFile={props.fileState.actions.reveal}
         bridge={props.bridge}
         actions={props.actions}
         busy={navigation.busy}
         onSelectWorkspace={props.onSelectWorkspace}
-        onOpenFile={navigation.openArtifactRow}
+        onOpenFile={navigation.openFileEntry}
         onNew={navigation.commands.onNew}
         onStop={props.onStop}
         onToggleSidebar={navigation.commands.toggleSidebar}
         onToggleArtifacts={navigation.commands.onArtifacts}
       />
       {navigation.activeExplanation === null ? null : (
-        <ExplainOverlay
+        <FileExplainOverlay
           explained={navigation.activeExplanation}
           onClose={() => navigation.setTranscriptExplanation(null)}
         />

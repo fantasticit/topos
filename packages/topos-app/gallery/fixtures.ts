@@ -3,7 +3,7 @@ import {
   type GuiRow,
   type GuiRowKind,
 } from '@/features/conversation/model/transcript/transcript-types.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import type { FileEntry } from '@/features/file-sources/index.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 
 /** 造一行。默认已定稿——转录里绝大多数行都是历史。 */
@@ -201,24 +201,23 @@ export const SKILLS: readonly ListedAsset[] = [
   { name: 'no-desc-skill' },
 ];
 
-export const LIBRARY: readonly LibraryRow[] = [
+/** 本会话产出的两份文件（通用文件来源条目，owner 是合成插件）。 */
+export const SESSION_FILES: readonly FileEntry[] = [
   {
+    owner: '@preview/files',
     id: 'art-1',
     name: 'review-transcript.md',
-    kind: 'document',
-    status: 'available',
     bytes: 8421,
-    createdAt: 0,
+    updatedAt: 0,
     mediaType: 'text/markdown',
     sessionId: 'ses-demo',
   },
   {
+    owner: '@preview/files',
     id: 'art-2',
     name: 'cards-matrix.csv',
-    kind: 'data',
-    status: 'available',
     bytes: 1180,
-    createdAt: 0,
+    updatedAt: 0,
     mediaType: 'text/csv',
     sessionId: 'ses-demo',
   },

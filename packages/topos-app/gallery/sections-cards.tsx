@@ -1,6 +1,6 @@
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 
-import { LIBRARY, row } from './fixtures.js';
+import { SESSION_FILES, row } from './fixtures.js';
 import { Pane, type Section } from './pane.js';
 import { previewRows } from './plugin-cards.js';
 
@@ -272,7 +272,7 @@ export function cardSections(): readonly Section[] {
         {
           node: (
             <Pane
-              library={LIBRARY}
+              files={SESSION_FILES}
               rows={[row('text', { id: 'ar1', text: '审完了，两份产物在下面。' })]}
             />
           ),

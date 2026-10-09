@@ -68,7 +68,7 @@ function dockProps(extra: Record<string, unknown>) {
     dispatch: vi.fn(),
     placement: 'transcript' as const,
     workspaces: [],
-    library: [],
+    files: [],
     models: [],
     currentModelId: null,
     actions: { uploadFile: vi.fn(), uploadFilePath: vi.fn() },

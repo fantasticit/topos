@@ -22,7 +22,7 @@ function props(workspaceId: string, currentSessionId: string | null): ComposerDo
     dispatch: vi.fn(),
     placement: 'transcript',
     workspaces: [],
-    library: [],
+    files: [],
     models: [],
     currentModelId: null,
     current: undefined,

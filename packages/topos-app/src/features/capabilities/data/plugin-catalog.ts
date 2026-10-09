@@ -1,3 +1,8 @@
+import {
+  catalogFileSourcesOf,
+  type PluginCatalogFileSource,
+} from '@/features/capabilities/data/plugin-catalog-file-sources.js';
+
 /** 目录只需要一条只读调用；不引宿主桥类型，好让验收用例跨包复用这份解析。 */
 interface CatalogSource {
   call(method: string, params?: Record<string, unknown>): Promise<unknown>;
@@ -91,6 +96,8 @@ export interface PluginCatalogRow {
   readonly surfaces: readonly PluginCatalogSurface[];
   /** 声明依赖的插件 id。缺席即没有（老宿主不发这一格）。 */
   readonly dependencies?: readonly string[] | undefined;
+  /** 通用文件来源（U15）：命令面板、`@` 候选、会话检视与转录回放只读这一份。 */
+  readonly fileSources?: readonly PluginCatalogFileSource[] | undefined;
 }
 
 function memberOf<const T extends readonly string[]>(value: unknown, values: T): T[number] | null {
@@ -226,6 +233,7 @@ function catalogRowOf(value: unknown): PluginCatalogRow | null {
     topics,
     surfaces,
     dependencies: stringsOf(row.dependencies),
+    fileSources: catalogFileSourcesOf(row.fileSources, controls),
   };
 }
 

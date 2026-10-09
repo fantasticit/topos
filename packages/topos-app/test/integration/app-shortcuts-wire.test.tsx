@@ -2,6 +2,7 @@ import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { asFileEntries } from '@/../test/fixtures/file-entries';
 
 afterEach(cleanup);
 it('设置快捷键连接到真实设置窗口', async () => {
@@ -85,7 +86,7 @@ it('产物快捷键打开的是当前对话最近的一件产物', async () => {
   });
   render(
     <App
-      library={[row('older', 1), row('newest', 9)]}
+      files={asFileEntries([row('older', 1), row('newest', 9)])}
       onRetrieve={onRetrieve}
       initial={{
         ...initialState(),

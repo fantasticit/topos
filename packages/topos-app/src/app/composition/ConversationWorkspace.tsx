@@ -22,7 +22,8 @@ import type {
 import { transcriptFilesOf, type TranscriptState } from '@/features/conversation/model/index.js';
 import { ThumbnailSourceProvider, type ThumbnailSource } from '@/features/conversation/index.js';
 import type { SummonPort } from '@/features/launchpad/application/index.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import type { FileEntry } from '@/features/file-sources/index.js';
+import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
 import { cx } from '@/shared/lib/cx.js';
 import styles from '@/shared/ui/layout.module.css';
 import type { WorkItemView } from '@topos/plugin-work/wire';
@@ -71,9 +72,12 @@ export interface ConversationWorkspaceProps {
   historicalDurations?: readonly (number | undefined)[] | undefined;
   historicalFinishedAts?: readonly (number | undefined)[] | undefined;
   historicalRunIds?: readonly (string | undefined)[] | undefined;
-  library: readonly LibraryRow[];
-  /** 宿主按上限没有回的件数。转录顶上那句降级交代靠它。 */
-  libraryOmitted: number;
+  /** 本会话产出的文件（通用文件来源，U15）。 */
+  files: readonly FileEntry[];
+  /** 来源按上限没有回的件数。转录顶上那句降级交代靠它。 */
+  filesOmitted: number;
+  /** 打开 / 定位文件的口子，一律按 owner 路由。 */
+  fileActions: Pick<ConversationFilePorts, 'canReveal' | 'reveal'>;
   board: TeamBoardData;
   /**
    * 会话那一族的宿主口子。这里只用它取后台进程那一节的内容与「停止」。
@@ -145,6 +149,7 @@ export interface ConversationWorkspaceProps {
     | 'pane'
     | 'setPane'
     | 'openTranscriptArtifact'
+    | 'openFileEntry'
     | 'setTranscriptPreview'
   >;
   /**
@@ -217,8 +222,8 @@ function inspectorSectionsOf(
  * 回放补行要的这条会话的文件：资料库那张表的形状停在这一层，转录只认通用文件记录
  * （硬切 C3b）。按「表 + 会话」记一次：表里是会话查询那一份，线性扫一遍。
  */
-function useTranscriptFiles(library: readonly LibraryRow[], sessionId: string | undefined) {
-  return useMemo(() => transcriptFilesOf(library, sessionId ?? null), [library, sessionId]);
+function useTranscriptFiles(files: readonly FileEntry[], sessionId: string | undefined) {
+  return useMemo(() => transcriptFilesOf(files, sessionId ?? null), [files, sessionId]);
 }
 
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
@@ -241,7 +246,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
     props.transcript.lastSeq,
   );
   const { visiblePreview } = view;
-  const transcriptFiles = useTranscriptFiles(props.library, props.current?.sessionId);
+  const transcriptFiles = useTranscriptFiles(props.files, props.current?.sessionId);
   /*
    * 交给转录的事件回调在这里钉住身份：转录是 `memo` 过、按身份比较入参的，而这几样在
    * 上游每次渲染都现造。稳定身份避免无关帧重画整份转录，同时转发到最新实现，免得事件
@@ -358,7 +363,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                               externalTurnActions={props.externalTurnActions}
                               externalExecution={props.externalExecution}
                               files={transcriptFiles}
-                              filesOmitted={props.libraryOmitted}
+                              filesOmitted={props.filesOmitted}
                               board={props.board}
                               scrollPaneRef={view.setPane}
                               onOpenLibrary={openLibrary}
@@ -417,8 +422,8 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                 background={background}
                 workspaceFiles={props.workspaceFiles}
                 view={props.view}
-                library={props.library}
-                actions={props.actions}
+                files={props.files}
+                fileActions={props.fileActions}
                 onOpenExternally={props.onOpenExternally}
                 agentActivity={props.agentActivity}
                 sections={inspectorSectionsOf(props)}

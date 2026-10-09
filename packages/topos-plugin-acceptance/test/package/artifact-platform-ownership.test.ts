@@ -152,36 +152,22 @@ const ARTIFACT_DOMAIN_BYTES = new RegExp(
   ].join('|'),
   'u',
 );
-/** C3c：资料库页、外壳接线与验收台（迁入 owner surface、改读通用文件来源后删除）。 */
+/**
+ * C3c：资料库页本身、它的外壳接线与验收台（迁入 owner surface 后删除）。命令面板、`@` 候选、
+ * 会话检视与转录补行已改读通用文件来源（U15），不在此列；页面迁移待 design §23.19 裁决。
+ */
 const APP_RESIDUAL_C3C = [
   'gallery/app-preview.tsx',
-  'gallery/fixtures.ts',
-  'gallery/pane.tsx',
   'gallery/preview-plugin-dispatch.ts',
   'src/app/app-props.ts',
-  'src/app/composition/app-flows.ts',
   'src/app/composition/compose-library-task.ts',
-  'src/app/composition/conversation-monitor-model.ts',
-  'src/app/composition/ConversationInspector.tsx',
-  'src/app/composition/ConversationMonitor.tsx',
-  'src/app/composition/ConversationWorkspace.tsx',
   'src/app/composition/host-actions.ts',
   'src/app/composition/idle-preload.ts',
   'src/app/composition/lazy-routes.tsx',
   'src/app/composition/live-fallbacks.ts',
   'src/app/composition/live-state.ts',
   'src/app/composition/use-root-derivations.ts',
-  'src/app/composition/use-session-library.ts',
-  'src/app/composition/use-workspace-navigation.ts',
-  'src/app/composition/workspace-commands.ts',
-  'src/app/composition/WorkspaceOverlays.tsx',
-  'src/app/composition/WorkspacePalette.tsx',
   'src/app/composition/WorkspaceRoutes.tsx',
-  'src/features/command-palette/model/palette-results.ts',
-  'src/features/conversation/model/composer/composer-files.ts',
-  'src/features/conversation/model/session-artifacts.ts',
-  'src/features/conversation/model/session-files.ts',
-  'src/features/conversation/ui/composer/ComposerDock.tsx',
   'src/features/library/data/index.ts',
   'src/features/library/data/library-commands.ts',
   'src/features/library/data/library-explain.ts',
@@ -197,7 +183,6 @@ const APP_RESIDUAL_C3C = [
   'src/features/library/ui/library-columns.tsx',
   'src/features/library/ui/LibraryOverlays.tsx',
   'src/features/library/ui/use-library-selection.tsx',
-  'src/features/workspaces/ui/WorkspaceFileBrowser.tsx',
   'src/platform/host/contracts/artifact-listings.ts',
 ];
 const APP_RESIDUAL = new Set(APP_RESIDUAL_C3C);

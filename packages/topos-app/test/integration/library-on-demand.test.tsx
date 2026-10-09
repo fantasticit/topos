@@ -41,10 +41,14 @@ import { afterEach, describe, expect, it } from 'vitest';
  * 会原样复发。
  */
 import { loadWorkspaceScope } from '@/app/composition/host-commands.js';
-import { useSessionLibrary } from '@/app/composition/use-session-library.js';
+import { SESSION_FILE_LIMIT, useSessionFiles } from '@/app/composition/use-session-files.js';
+import { pluginCatalogRowsOf } from '@/features/capabilities/data/index.js';
+import { FILE_OWNER } from '@/../test/fixtures/file-frames';
 import { LibraryPane } from '@/features/library/ui/AppLibrary.js';
 
-import { createFakeHost } from '../fake-host.js';
+import { createFakeHost, FAKE_FILE_CATALOG, FAKE_FILE_METHODS } from '../fake-host.js';
+
+const NO_SOURCES = pluginCatalogRowsOf([]);
 
 afterEach(cleanup);
 
@@ -76,24 +80,22 @@ describe('打开一个工作区', () => {
   });
 });
 
-import { SESSION_LIBRARY_LIMIT } from '@/features/library/data/library-commands.js';
-
 describe('当前打开的那条会话', () => {
-  it('只问它自己那几件产物，且把会话带给宿主', async () => {
+  it('只问它自己那几份文件，且带着 owner 与会话问登记的来源', async () => {
     const host = createFakeHost();
 
     renderHook(() => {
-      useSessionLibrary(host, 'a', () => undefined);
+      useSessionFiles(host, FAKE_FILE_CATALOG, 'a', () => undefined);
     });
 
     await waitFor(() => {
       expect(host.calls).toContainEqual({
         method: 'plugin.call',
         params: {
-          pluginId: 'fixture.artifact',
-          method: 'library.search-all',
+          pluginId: FILE_OWNER,
+          method: FAKE_FILE_METHODS.list,
           // 上限一起带过去：按会话筛之后仍可能是几万条（实测一条会话 61,094 件）。
-          params: { sessionId: 'a', limit: SESSION_LIBRARY_LIMIT },
+          params: { sessionId: 'a', limit: SESSION_FILE_LIMIT },
         },
       });
     });
@@ -104,7 +106,7 @@ describe('当前打开的那条会话', () => {
     const actions: string[] = [];
 
     renderHook(() => {
-      useSessionLibrary(host, 'a', (action) => {
+      useSessionFiles(host, FAKE_FILE_CATALOG, 'a', (action) => {
         actions.push(action.type);
       });
     });
@@ -125,14 +127,14 @@ describe('当前打开的那条会话', () => {
     const host = createFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) =>
-      method === 'plugin.call' && params?.method === 'library.search-all'
+      method === 'plugin.call' && params?.method === FAKE_FILE_METHODS.list
         ? { items: [], total: 61_094 }
         : original(method, params);
     const omitted: (number | undefined)[] = [];
 
     renderHook(() => {
-      useSessionLibrary(host, 'a', (action) => {
-        omitted.push(action.libraryOmitted);
+      useSessionFiles(host, FAKE_FILE_CATALOG, 'a', (action) => {
+        omitted.push(action.filesOmitted);
       });
     });
 
@@ -150,7 +152,7 @@ describe('当前打开的那条会话', () => {
     const host = createFakeHost();
     const view = renderHook(
       ({ id }: { id: string | null }) => {
-        useSessionLibrary(host, id, () => undefined);
+        useSessionFiles(host, FAKE_FILE_CATALOG, id, () => undefined);
       },
       { initialProps: { id: 'a' as string | null } },
     );
@@ -162,7 +164,7 @@ describe('当前打开的那条会话', () => {
       const asked = host.calls
         .filter(
           (call: Call) =>
-            call.method === 'plugin.call' && call.params?.method === 'library.search-all',
+            call.method === 'plugin.call' && call.params?.method === FAKE_FILE_METHODS.list,
         )
         .map(
           (call: Call) => (call.params?.params as Record<string, unknown> | undefined)?.sessionId,
@@ -171,11 +173,27 @@ describe('当前打开的那条会话', () => {
     });
   });
 
+  it('目录里一份文件来源都没有时不问任何插件，只把表清空', async () => {
+    const host = createFakeHost();
+    const actions: unknown[] = [];
+
+    renderHook(() => {
+      useSessionFiles(host, NO_SOURCES, 'a', (action) => {
+        actions.push(action);
+      });
+    });
+
+    await waitFor(() => {
+      expect(actions).toEqual([{ type: 'hydrate', files: [], filesOmitted: 0 }]);
+    });
+    expect(methodsOf(host)).toEqual([]);
+  });
+
   it('还没选中任何一条时一句都不问', () => {
     const host = createFakeHost();
 
     renderHook(() => {
-      useSessionLibrary(host, null, () => undefined);
+      useSessionFiles(host, FAKE_FILE_CATALOG, null, () => undefined);
     });
 
     expect(methodsOf(host)).toEqual([]);

@@ -17,3 +17,13 @@ export {
   type PreviewMode,
   type RetrievedPayload,
 } from '@/features/file-preview/model/index.js';
+/** 预览栏外框与「这份文件怎么了」浮层（硬切 C3c 从「我的文件」页迁出）。 */
+export {
+  FilePreviewPane,
+  formatFileTime,
+  type FilePreviewMeta,
+} from '@/features/file-preview/ui/FilePreviewPane.js';
+export {
+  FileExplainOverlay,
+  type FileExplanation,
+} from '@/features/file-preview/ui/FileExplainOverlay.js';

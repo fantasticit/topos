@@ -55,6 +55,7 @@ const input: PaletteInput = {
     { id: 'w-1', name: '绩效中台' },
     { id: 'w-2', name: '供应链' },
   ],
+  filesTitle: '我的文件',
   files: [
     { id: 'f-1', name: '绩效校准说明.md', workspaceId: 'w-1' },
     { id: 'f-2', name: '预算模板.xlsx', workspaceId: 'w-1' },
@@ -232,5 +233,13 @@ describe('带引用的任务标题', () => {
       .find((item) => item.id === 'task:s-m');
 
     expect(found?.title).toBe('@agent{claude|Claude Code} 你好');
+  });
+});
+
+describe('没有文件来源', () => {
+  it('文件那一组不出现，不留一个恒为 0 的空洞', () => {
+    const groups = paletteGroups({ ...input, filesTitle: undefined, query: '绩效' });
+
+    expect(groups.map((group) => group.id)).not.toContain('file');
   });
 });

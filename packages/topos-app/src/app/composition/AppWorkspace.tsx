@@ -64,7 +64,7 @@ import { useHostActions, usePluginCommandsRetry } from '@/app/composition/use-ho
 import { useCatalogInvalidation } from '@/app/composition/use-catalog-invalidation.js';
 import { useCurrentSession } from '@/app/composition/use-current-session.js';
 import { useSessionNotifications } from '@/app/composition/use-notify.js';
-import { useSessionLibrary } from '@/app/composition/use-session-library.js';
+import { useConversationFileState } from '@/app/composition/use-conversation-files.js';
 import { AppShell, ShellTitlebarTools } from '@/app/shell/AppShell.js';
 import { NativeWindowControls } from '@/app/shell/WindowControls.js';
 import {
@@ -159,7 +159,6 @@ export function AppWorkspace(props: AppProps) {
    * **这条会话产出了什么，也只问这条。** 开场那次全量拉取实测答出 32532 行、13.4 MB，
    * 而它在开场没有任何消费者（理由与时序写在 `use-session-library.ts`）。
    */
-  useSessionLibrary(bridge, state.currentSessionId, dispatchLive);
   const composerShortcutSaver = composerShortcutSaverOf(bridge, dispatchLive);
   const desktopPreferences = desktopPreferencePortsOf(bridge, dispatchLive, live.capabilities);
   const petEnabled = desktopPreferences.desktopPetEnabled;
@@ -369,10 +368,14 @@ export function AppWorkspace(props: AppProps) {
     dispatch,
     dispatchLive,
     onSend: props.onSend,
-    onRetrieve: props.onRetrieve,
   });
   // 身份稳定的那几样派生值，理由在 `use-root-derivations.ts`。
-  const { handleRetrieve, handleThumbnail } = useRetrievalPorts(bridge, props.onRetrieve);
+  const { handleRetrieve } = useRetrievalPorts(bridge, props.onRetrieve);
+  // 本会话的文件与打开它们的口子，一律按 owner 路由（`use-conversation-files.ts`）。
+  const fileState = useConversationFileState(bridge, live, props, transcript, {
+    sessionId: state.currentSessionId,
+    dispatchLive,
+  });
   const historicalColumns = useHistoricalColumns(historicalRuns);
   const derivedLogs = useDerivedLogPort(bridge, state.workspaceId, state.currentSessionId);
   const onOpenLocalPage = useLocalPagePreview(state.currentSessionId, liveDispatch);
@@ -397,10 +400,9 @@ export function AppWorkspace(props: AppProps) {
     onNativeNew: handleNativeNew,
   });
   const navigation = useWorkspaceNavigation({
-    library: library,
+    files: fileState.files,
     pagePreview,
-    onRetrieve: handleRetrieve,
-    actions: actions,
+    fileActions: fileState.actions,
     onStop: handleStop,
     current: current,
     state: { ...state, sessions },
@@ -502,7 +504,7 @@ export function AppWorkspace(props: AppProps) {
                 dispatch={dispatch}
                 sessions={sessions}
                 workspaces={workspaces}
-                library={library}
+                fileState={fileState}
                 bridge={bridge}
                 actions={actions}
                 navigation={navigation}
@@ -526,13 +528,10 @@ export function AppWorkspace(props: AppProps) {
             externalTurnActions={external.turnActions}
             externalExecution={external.execution}
             {...historicalColumns}
-            library={library}
-            libraryOmitted={libraryOmitted}
+            {...fileState.conversationProps}
             board={live.board}
             conversationService={conversationService}
             overlays={{ appearance, bridge, ...conversationOverlays }}
-            onRetrieve={handleRetrieve}
-            onThumbnail={handleThumbnail}
             derivedSessionLog={derivedLogs}
             workTree={workTree}
             summon={summon}
@@ -568,7 +567,7 @@ export function AppWorkspace(props: AppProps) {
                 dispatch={dispatch}
                 placement={composerPlacement}
                 workspaces={workspaces}
-                library={library}
+                files={fileState.files}
                 models={models}
                 currentModelId={currentModelId}
                 current={current}

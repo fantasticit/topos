@@ -1,18 +1,11 @@
-import { Button, Typography } from 'antd';
-import { DownloadSimple, FolderOpen, X } from '@phosphor-icons/react';
-import { useMemo } from 'react';
+import { Typography } from 'antd';
+import { X } from '@phosphor-icons/react';
 
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
-import { humanBytes } from '@/shared/lib/human-bytes.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import type { ArtifactExplanation } from '../model/library-explain.js';
-import {
-  FilePreviewBody,
-  previewModeOf,
-  type RetrievedPayload,
-} from '@/features/file-preview/index.js';
-import styles from './app-library.module.css';
-import { formatLibraryTime, KIND_LABELS } from './library-labels.js';
+import { FilePreviewPane, type RetrievedPayload } from '@/features/file-preview/index.js';
+import { KIND_LABELS } from './library-labels.js';
 
 /*
  * 「我的文件」页与对话页共用的那两个浮层，以及点开一行的那条路。
@@ -104,75 +97,24 @@ export function PreviewOverlay(props: {
   onReveal?: ((id: string, workspaceId: string | undefined) => Promise<void>) | undefined;
   onClose: () => void;
 }) {
-  const mode = useMemo(
-    () => previewModeOf(props.item.mediaType, props.item.name, props.item.bytes),
-    [props.item.mediaType, props.item.name, props.item.bytes],
-  );
-  // 整份文件拼成的 data URL，按内容记住：这一栏随对话页每帧重渲。
-  const download = useMemo(
-    () => `data:${props.item.mediaType};base64,${props.item.bytes}`,
-    [props.item.mediaType, props.item.bytes],
-  );
+  const { metadata, onReveal, item } = props;
   return (
-    <aside
-      className={styles.previewPane}
-      data-preview-overlay="true"
-      data-preview-mode={mode}
-      data-preview-id={props.item.id}
-    >
-      <header className={styles.previewHead}>
-        <div className={styles.previewIdentity}>
-          <strong title={props.item.name}>{props.item.name}</strong>
-          <span className={styles.previewMeta}>
-            <span>可用</span>
-            {props.metadata === undefined ? null : (
-              <>
-                <span>{KIND_LABELS[props.metadata.kind] ?? props.metadata.kind}</span>
-                <span>{humanBytes(String(props.metadata.bytes))}</span>
-                <span>{formatLibraryTime(props.metadata.createdAt)}</span>
-              </>
-            )}
-          </span>
-        </div>
-        <div className={styles.previewActions}>
-          {props.metadata === undefined || props.metadata.mediaType === props.item.mediaType ? (
-            <Button
-              type="text"
-              size="small"
-              aria-label="下载文件"
-              title="下载文件"
-              icon={<DownloadSimple size={15} />}
-              href={download}
-              download={props.item.name.split(/[\\/]/u).at(-1)}
-            />
-          ) : null}
-          {props.onReveal === undefined ? null : (
-            <Button
-              type="text"
-              size="small"
-              aria-label="打开文件位置"
-              title="在文件管理器中打开"
-              /*
-               * **与表格行末那枚同一个图标。** `ArrowSquareOut` 在这个界面里已经有
-               * 固定含义了（去浏览器、去另一个页面打开），拿它表示"在文件管理器里
-               * 定位这个文件"会让同一枚图形在一屏里说两件事。
-               */
-              icon={<FolderOpen size={15} />}
-              onClick={() => void props.onReveal?.(props.item.id, props.metadata?.workspaceId)}
-            />
-          )}
-          <Button
-            type="text"
-            aria-label="关闭预览"
-            data-close-preview="true"
-            icon={<X size={16} />}
-            onClick={props.onClose}
-          />
-        </div>
-      </header>
-      <div className={styles.previewBody}>
-        <FilePreviewBody item={props.item} mode={mode} />
-      </div>
-    </aside>
+    <FilePreviewPane
+      item={item}
+      metadata={
+        metadata === undefined
+          ? undefined
+          : {
+              typeLabel: KIND_LABELS[metadata.kind] ?? metadata.kind,
+              bytes: metadata.bytes,
+              updatedAt: metadata.createdAt,
+              mediaType: metadata.mediaType,
+            }
+      }
+      onReveal={
+        onReveal === undefined ? undefined : () => void onReveal(item.id, metadata?.workspaceId)
+      }
+      onClose={props.onClose}
+    />
   );
 }

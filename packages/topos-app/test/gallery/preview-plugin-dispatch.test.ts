@@ -12,6 +12,7 @@ function fixture() {
     searchAll: ['all'],
     retrieve: { bytes: 'body' },
     thumbnail: { state: 'ready' },
+    files: [],
   });
 }
 

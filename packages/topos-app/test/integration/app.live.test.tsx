@@ -7,7 +7,8 @@ import { initialState } from '@/app/composition/app-state.js';
 import { bootstrapHost } from '@/app/composition/host-commands.js';
 import { emptyLive, reduceLive } from '@/app/composition/live-state.js';
 
-import { createFakeHost } from '../fake-host.js';
+import { createFakeHost, FAKE_FILE_METHODS } from '../fake-host.js';
+import { FILE_OWNER } from '@/../test/fixtures/file-frames';
 
 afterEach(() => {
   cleanup();
@@ -468,14 +469,15 @@ describe('会话订阅与产物接在 App 上', () => {
     expect(host.attached).toEqual(['sa']);
   });
 
-  it('同时只问这条任务自己那几件产物，且把会话带给宿主', async () => {
+  it('同时只问这条任务自己那几份文件，且带着 owner 与会话问文件来源', async () => {
     const host = await openFirstSession();
 
     await waitUntil(() =>
       host.calls.some(
         (item) =>
           item.method === 'plugin.call' &&
-          item.params?.method === 'library.search-all' &&
+          item.params?.pluginId === FILE_OWNER &&
+          item.params?.method === FAKE_FILE_METHODS.list &&
           (item.params.params as Record<string, unknown> | undefined)?.sessionId === 'sa',
       ),
     );
@@ -484,7 +486,7 @@ describe('会话订阅与产物接在 App 上', () => {
       host.calls.filter(
         (item) =>
           item.method === 'plugin.call' &&
-          item.params?.method === 'library.search-all' &&
+          item.params?.method === FAKE_FILE_METHODS.list &&
           (item.params.params as Record<string, unknown> | undefined)?.sessionId === undefined,
       ),
     ).toEqual([]);

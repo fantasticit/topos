@@ -1,3 +1,5 @@
+import { pluginCatalogRowsOf } from '@/features/capabilities/data/index.js';
+import { FILE_OWNER } from './fixtures/file-frames.js';
 import { type AgentEnvelope } from '@/platform/host/contracts/client-envelope.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { RpcError } from '@/platform/host/rpc-client.js';
@@ -19,10 +21,38 @@ const ARTIFACT_CONTROLS = [
   'library.attach',
 ];
 
-const FAKE_PLUGINS = [
+/**
+ * 合成的通用文件来源（U15）：与 `fixtures/file-frames.ts` 的文件块 owner 同一个插件，
+ * 实时文件行与回放补行因此都按它路由。用例按这几个方法名应答，不写真实插件的名字。
+ */
+export const FAKE_FILE_METHODS = {
+  list: 'files.list',
+  read: 'files.read',
+  thumbnail: 'files.thumbnail',
+  explain: 'files.explain',
+  reveal: 'files.reveal',
+} as const;
+
+const FAKE_FILE_SOURCE_PLUGIN = {
+  id: FILE_OWNER,
+  version: '1.0.0',
+  digest: 'sha256:fixture-files',
+  source: 'bundled',
+  state: 'active',
+  capability: { title: '文件夹具', description: '合成文件来源。', icon: null },
+  controls: Object.values(FAKE_FILE_METHODS),
+  surfaces: [],
+  fileSources: [{ id: 'files', title: '我的文件', ...FAKE_FILE_METHODS }],
+};
+
+/** 已解码的那一行目录（`useSessionFiles` 一类直接吃目录的用例用）。 */
+export const FAKE_FILE_CATALOG = pluginCatalogRowsOf([FAKE_FILE_SOURCE_PLUGIN]);
+
+const FAKE_PLUGINS: readonly { readonly id: string; readonly controls: readonly string[] }[] = [
   { id: 'fixture.desktop-pet', controls: ['desktop-pet.pets.list'] },
   { id: 'fixture.artifact', controls: ARTIFACT_CONTROLS },
   { id: 'fixture.team', controls: ['team.blackboard.read'] },
+  FAKE_FILE_SOURCE_PLUGIN,
 ];
 
 function assertPluginControlOwner(params: Record<string, unknown> | undefined): void {
@@ -50,6 +80,9 @@ function fakePluginControlResponse(
     params?.method === 'library.search-all'
   ) {
     return [];
+  }
+  if (params?.method === FAKE_FILE_METHODS.list) {
+    return { items: [], total: 0 };
   }
   return undefined;
 }

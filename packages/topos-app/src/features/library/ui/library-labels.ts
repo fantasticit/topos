@@ -13,9 +13,5 @@ export const KIND_LABELS: Readonly<Record<string, string>> = {
   other: '其他',
 };
 
-/** 建一次反复用：现建一个格式器要二十来微秒，而表格里每一行、每一次重画都要调它。 */
-const LIBRARY_TIME = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' });
-
-export function formatLibraryTime(value: number): string {
-  return LIBRARY_TIME.format(new Date(value));
-}
+/** 与预览栏同一个时间格式（`features/file-preview`），表格与预览两处读到的是同一种写法。 */
+export { formatFileTime as formatLibraryTime } from '@/features/file-preview/index.js';

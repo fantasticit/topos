@@ -56,10 +56,10 @@ export function ExternalComposer(
     () =>
       composerFilesOf({
         workspaceFiles: workspaceFileRows,
-        library: props.library,
+        files: props.files,
         sessionId: props.state.currentSessionId,
       }),
-    [workspaceFileRows, props.library, props.state.currentSessionId],
+    [workspaceFileRows, props.files, props.state.currentSessionId],
   );
   if (props.placement === 'hidden') {
     return null;

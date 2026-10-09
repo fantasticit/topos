@@ -7,3 +7,4 @@ export {
   type PreviewMode,
   type RetrievedPayload,
 } from '@/features/file-preview/model/file-preview.js';
+export type { FileExplanation } from '@/features/file-preview/model/file-explanation.js';

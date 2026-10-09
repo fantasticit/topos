@@ -18,6 +18,7 @@ import {
 } from '@/features/conversation/model/index.js';
 import { appendRun, emptyLedger, type RunLedger } from '@/features/diagnostics/model/index.js';
 import { publishedLibraryRowOf, withPublishedArtifact } from '@/features/library/model/index.js';
+import { liveFilesOf, withLiveFiles, type FileEntry } from '@/features/file-sources/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
@@ -123,6 +124,13 @@ export interface LiveState {
    */
   readonly libraryOmitted: number;
   /**
+   * **当前会话产出的文件**（通用文件来源，U15）：转录回放补行、`@` 候选与检视「产出」只读
+   * 这一份。与 `library`（「我的文件」页）分开：两者的范围、上限与刷新时机都不同。
+   */
+  readonly files: readonly FileEntry[];
+  /** 列举时来源按上限**没有回**的件数（转录顶上那句降级交代靠它）。 */
+  readonly filesOmitted: number;
+  /**
    * **此刻要在预览区里画的那个本机网页**（`topos-preview-open-url` D1）。
    *
    * `opened` 是**这是第几次打开**，不是时间戳：界面据它认出"这是一次新的打开"。
@@ -219,6 +227,8 @@ export type LiveAction =
       readonly currentModelId?: string | null;
       readonly library?: readonly LibraryRow[];
       readonly libraryOmitted?: number;
+      readonly files?: readonly FileEntry[];
+      readonly filesOmitted?: number;
       readonly experts?: readonly ListedAsset[];
       readonly board?: TeamBoardData;
       readonly capabilities?: readonly CapabilityRow[];
@@ -288,6 +298,8 @@ export function emptyLive(): LiveState {
     currentModelId: null,
     library: [],
     libraryOmitted: 0,
+    files: [],
+    filesOmitted: 0,
     pagePreview: null,
     experts: [],
     board: emptyBoard(),
@@ -607,11 +619,10 @@ function applyOneFrame(
    * 后者在切工作区、后台任务收场那一刻会指向别处，而这条产物属于**发布它的那条会话**。
    * 取错一个的形态比取不到更坏：它会安静地把文件归到另一个工作区名下。
    */
-  const published = publishedLibraryRowOf(
-    frame,
-    sessionId,
-    state.sessions.find((session) => session.sessionId === sessionId)?.workspaceId,
-  );
+  const frameWorkspaceId = state.sessions.find(
+    (session) => session.sessionId === sessionId,
+  )?.workspaceId;
+  const published = publishedLibraryRowOf(frame, sessionId, frameWorkspaceId);
   /*
    * **回放的请求帧不进未决队列。**
    *
@@ -629,6 +640,7 @@ function applyOneFrame(
     transcripts: { ...state.transcripts, [sessionId]: nextTranscript },
     materializationPendingSessions,
     library: withPublishedArtifact(state.library, published),
+    files: withLiveFiles(state.files, liveFilesOf(frame, sessionId, frameWorkspaceId, Date.now())),
     /*
      * **树在这里折**，与转录同一帧、同一处。分两处收帧的话两份记录迟早对不上，
      * 而对不上的形态是面板说"三项在跑"、转录里一项都没有（或者反过来）。

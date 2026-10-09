@@ -1,9 +1,9 @@
 import { latestArtifactOf } from '@/features/conversation/model/session-artifacts.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { asFileEntry } from '@/../test/fixtures/file-entries';
 import { expect, it } from 'vitest';
 
-function row(id: string, sessionId: string, createdAt: number): LibraryRow {
-  return {
+function row(id: string, sessionId: string, createdAt: number) {
+  return asFileEntry({
     id,
     sessionId,
     createdAt,
@@ -12,7 +12,7 @@ function row(id: string, sessionId: string, createdAt: number): LibraryRow {
     status: 'ready',
     bytes: 1,
     mediaType: 'text/plain',
-  };
+  });
 }
 
 it('取当前会话最近的一件产物，而不是列表里的头一条', () => {

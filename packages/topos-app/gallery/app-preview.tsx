@@ -25,7 +25,7 @@ import { withComposerAddon } from './composer-addon-preview.js';
 import { conversationPreview } from './conversation-preview.js';
 import { EXPERTS, MARKDOWN_BODY, SKILLS } from './fixtures.js';
 import { PREVIEW_PETS } from './preview-pets.js';
-import { createPreviewPluginFixture } from './preview-plugin-dispatch.js';
+import { createPreviewPluginFixture, PREVIEW_FILE_OWNER } from './preview-plugin-dispatch.js';
 import { withInspectorSections } from './inspector-section-preview.js';
 import {
   PREVIEW_CONVERSATION_ITEMS,
@@ -59,7 +59,7 @@ function frame(seq: number, event: object): ServerFrame {
 }
 
 /** 资料库插件的发布帧（命名空间事件，解码后落在逃生舱里）：正文是一个通用文件块。 */
-const PUBLISHED_FRAME_TYPE = pluginEventType('@topos/plugin-artifact', 'published');
+const PUBLISHED_FRAME_TYPE = pluginEventType(PREVIEW_FILE_OWNER, 'published');
 
 function published(file: {
   readonly id: string;
@@ -244,6 +244,7 @@ function previewBridge() {
     searchAll: LIBRARY,
     retrieve: { mediaType: 'text/markdown', bytes: PREVIEW_MD },
     thumbnail: { state: 'ready', mediaType: 'image/png', bytes: PREVIEW_PNG },
+    files: LIBRARY,
   });
   /*
    * 首轮拉取（`bootstrapHost`）问的就是这两条，而它们的答案决定了引导页判不判成

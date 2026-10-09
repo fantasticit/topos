@@ -15,7 +15,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { transcriptFilesOf } from '@/features/conversation/model/session-files.js';
+import { transcriptFilesOf as transcriptFilesOfEntries } from '@/features/conversation/model/session-files.js';
 import {
   applyFrame,
   emptyTranscript,
@@ -26,6 +26,10 @@ import type { ServerFrame } from '@topos/core/protocol';
 import { publishedFileFrame } from '@/../test/fixtures/file-frames';
 
 import { cardFrameOf } from '../../../fixtures/plugin-activity.js';
+import { asFileEntries } from '@/../test/fixtures/file-entries';
+
+const transcriptFilesOf = (rows: Parameters<typeof asFileEntries>[0], sessionId: string | null) =>
+  transcriptFilesOfEntries(asFileEntries(rows), sessionId);
 
 afterEach(cleanup);
 

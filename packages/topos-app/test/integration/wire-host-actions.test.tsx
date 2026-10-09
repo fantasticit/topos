@@ -12,7 +12,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
 
-import { createFakeHost } from '../fake-host.js';
+import { createFakeHost, FAKE_FILE_METHODS } from '../fake-host.js';
+import { asFileEntry } from '@/../test/fixtures/file-entries';
+import { FILE_OWNER } from '@/../test/fixtures/file-frames';
 
 afterEach(() => {
   cleanup();
@@ -81,7 +83,7 @@ const CLEANED_ROW = {
 };
 
 describe('几组能力接到了宿主上', () => {
-  it('对话产物侧边预览可以在文件管理器中打开所在位置', async () => {
+  it('对话里的文件侧边预览经它的来源在文件管理器中打开所在位置', async () => {
     const user = userEvent.setup();
     const artifact = {
       id: 'report',
@@ -96,8 +98,11 @@ describe('几组能力接到了宿主上', () => {
     };
     const host = stub(createFakeHost(), {
       'session.list': [{ sessionId: 's1', workspaceId: 'main', phase: 'idle' }],
-      'library.search-all': [artifact],
-      'library.retrieve': { ...artifact, bytes: 'IyDlt6XkvZzmsYfmiqU=' },
+      [FAKE_FILE_METHODS.list]: {
+        total: 1,
+        items: [{ ...asFileEntry(artifact), workspaceId: 'main' }],
+      },
+      [FAKE_FILE_METHODS.read]: { ...artifact, bytes: 'IyDlt6XkvZzmsYfmiqU=' },
     });
     render(
       <App
@@ -133,15 +138,19 @@ describe('几组能力接到了宿主上', () => {
     );
     await waitUntil(() =>
       host.calls.some(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'library.reveal',
+        (one) => one.method === 'plugin.call' && one.params?.method === FAKE_FILE_METHODS.reveal,
       ),
     );
 
     expect(
       host.calls.find(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'library.reveal',
-      )?.params?.params,
-    ).toEqual({ id: 'report', workspaceId: 'main' });
+        (one) => one.method === 'plugin.call' && one.params?.method === FAKE_FILE_METHODS.reveal,
+      )?.params,
+    ).toEqual({
+      pluginId: FILE_OWNER,
+      method: FAKE_FILE_METHODS.reveal,
+      params: { id: 'report', workspaceId: 'main' },
+    });
   });
 
   it('资料库切类型会再问一句 library.search-all，带着 kind', async () => {

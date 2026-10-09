@@ -6,7 +6,8 @@ import { ConversationMonitor } from '@/app/composition/ConversationMonitor.js';
 import type { InspectorSectionsInput } from '@/app/composition/InspectorSections.js';
 import type { TeamBoardData } from '@/features/conversation/model/index.js';
 import type { PluginInspectorSurface } from '@/features/capabilities/data/plugin-catalog.js';
-import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import type { FileEntry } from '@/features/file-sources/index.js';
+import { asFileEntry } from '@/../test/fixtures/file-entries';
 
 vi.mock('@/features/conversation/index.js', () => ({
   ActiveDock: () => <div data-active-dock-stub="true" />,
@@ -85,8 +86,8 @@ function bridgeOf(open: (surfaceId: string) => Promise<unknown>) {
 
 const okBridge = () => bridgeOf(async () => undefined);
 
-function artifact(id: string): LibraryRow {
-  return {
+function artifact(id: string) {
+  return asFileEntry({
     id,
     sessionId: 's1',
     name: `${id}.md`,
@@ -95,15 +96,15 @@ function artifact(id: string): LibraryRow {
     bytes: 1_024,
     createdAt: 1,
     mediaType: 'text/markdown',
-  };
+  });
 }
 
-function monitor(sections: InspectorSectionsInput, library: readonly LibraryRow[] = []) {
+function monitor(sections: InspectorSectionsInput, library: readonly FileEntry[] = []) {
   return (
     <ConversationMonitor
       rows={[]}
       tree={[]}
-      library={library}
+      files={library}
       sessionId="s1"
       board={board}
       sections={sections}

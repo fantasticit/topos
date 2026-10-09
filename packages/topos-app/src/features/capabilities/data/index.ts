@@ -19,3 +19,4 @@ export {
   type PluginSettingsPaneKey,
   type PluginInspectorSurface,
 } from '@/features/capabilities/data/plugin-catalog.js';
+export { type PluginCatalogFileSource } from '@/features/capabilities/data/plugin-catalog-file-sources.js';

@@ -11,7 +11,7 @@ import {
   type TeamBoardData,
 } from '@/features/conversation/model/index.js';
 import type { SummonPort } from '@/features/launchpad/application/index.js';
-import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { fileKeyOf, type FileEntry } from '@/features/file-sources/index.js';
 import { humanBytes } from '@/shared/lib/human-bytes.js';
 import type { WorkItemView } from '@topos/plugin-work/wire';
 
@@ -34,12 +34,12 @@ const NO_SECTIONS: InspectorSectionsInput = { surfaces: [] };
 export function ConversationMonitor(props: {
   rows: readonly GuiRow[];
   tree: readonly WorkItemView[];
-  library: readonly LibraryRow[];
+  files: readonly FileEntry[];
   sessionId: string | null;
   summon?: SummonPort | undefined;
   board: TeamBoardData;
   background?: BackgroundProcessPort | undefined;
-  onOpenArtifact?: ((id: string) => void) | undefined;
+  onOpenFile?: ((entry: FileEntry) => void) | undefined;
   /** 插件贡献的会话检视分区；与 App 自带分区按同一条 order 轴排列。 */
   sections?: InspectorSectionsInput | undefined;
   /** 插件的依赖图、停用态与插件名（活动行的去重、移除与说明）。 */
@@ -60,13 +60,13 @@ export function ConversationMonitor(props: {
       monitorModelOf({
         rows: props.rows,
         tree,
-        library: props.library,
+        files: props.files,
         sessionId: props.sessionId,
         plugins: props.plugins?.dock,
         hasBackgroundProcesses: processes.length > 0,
         hasTeam: team !== undefined,
       }),
-    [processes.length, props.library, props.plugins, props.rows, props.sessionId, team, tree],
+    [processes.length, props.files, props.plugins, props.rows, props.sessionId, team, tree],
   );
 
   const nodes: Record<MonitorModuleId, ReactNode> = {
@@ -93,17 +93,19 @@ export function ConversationMonitor(props: {
         </div>
         <ul className={styles.list}>
           {model.artifacts.map((item) => (
-            <li key={item.id}>
+            <li key={fileKeyOf(item)}>
               <Button
                 type="text"
                 htmlType="button"
                 className={styles.item ?? ''}
                 data-monitor-artifact={item.id}
-                onClick={() => props.onOpenArtifact?.(item.id)}
+                onClick={() => props.onOpenFile?.(item)}
               >
                 <FileText size={16} />
                 <span className={styles.itemTitle}>{item.name}</span>
-                <span className={styles.meta}>{humanBytes(item.bytes)}</span>
+                <span className={styles.meta}>
+                  {item.bytes === undefined ? null : humanBytes(item.bytes)}
+                </span>
               </Button>
             </li>
           ))}

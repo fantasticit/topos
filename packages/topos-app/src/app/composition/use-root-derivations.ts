@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react';
 
-import { retrieveArtifact, retrieveThumbnail } from '@/app/composition/app-flows.js';
+import { retrieveArtifact } from '@/features/library/data/index.js';
 import { composeTask } from '@/app/composition/compose-task.js';
 import type { HistoricalRun } from '@/app/composition/use-history-durations.js';
 import { localPagePreviewOf, type LiveAction } from '@/app/composition/live-state.js';
@@ -12,7 +12,6 @@ import { assetsOf } from '@/features/launchpad/data/index.js';
 import { inputHistoryOf, type TranscriptState } from '@/features/conversation/model/index.js';
 import { useStableArray } from '@/shared/lib/use-stable-array.js';
 import type { ListedAsset } from '@/platform/host/contracts/asset-listings.js';
-import type { ArtifactThumbnail } from '@/platform/host/contracts/artifact-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import {
   activeCatalogSurfaces,
@@ -95,20 +94,19 @@ export function useRootVisuals(
  * 这件事只有一处可查。
  */
 
-/** 取原件与取缩略图两个口子。依赖只有 bridge（与注入的取件口）。 */
+/**
+ * 「我的文件」页取原件的口子。依赖只有 bridge（与注入的取件口）。对话里的文件不走这一条：
+ * 它们按 owner 路由（`use-conversation-files.ts`）。
+ */
 export function useRetrievalPorts(
   bridge: HostBridge | undefined,
   onRetrieve: Parameters<typeof retrieveArtifact>[2],
 ) {
-  const handleThumbnail = useCallback(
-    (id: string): Promise<ArtifactThumbnail> => retrieveThumbnail(bridge, id),
-    [bridge],
-  );
   const handleRetrieve = useCallback(
     (id: string, workspaceId?: string) => retrieveArtifact(bridge, id, onRetrieve, workspaceId),
     [bridge, onRetrieve],
   );
-  return { handleThumbnail, handleRetrieve };
+  return { handleRetrieve };
 }
 
 /** 历史运行按列拆开的三份数组（耗时、收场时刻、运行标识）。 */

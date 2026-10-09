@@ -7,9 +7,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConversationMonitor } from '@/app/composition/ConversationMonitor.js';
 import type { GuiRow, TeamBoardData } from '@/features/conversation/model/index.js';
 import type { SummonPort } from '@/features/launchpad/application/index.js';
-import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 
 import { activityRows } from '../../fixtures/plugin-activity.js';
+import { asFileEntry } from '@/../test/fixtures/file-entries';
 
 vi.mock('@/features/conversation/index.js', () => ({
   ActiveDock: () => <div data-active-dock-stub="true" />,
@@ -35,8 +35,8 @@ const teamSummon: SummonPort = {
   summoned: { kind: 'team', id: 'research' },
 };
 
-function artifact(id: string, sessionId = 's1'): LibraryRow {
-  return {
+function artifact(id: string, sessionId = 's1') {
+  return asFileEntry({
     id,
     sessionId,
     name: `${id}.md`,
@@ -45,7 +45,7 @@ function artifact(id: string, sessionId = 's1'): LibraryRow {
     bytes: 1_024,
     createdAt: 1,
     mediaType: 'text/markdown',
-  };
+  });
 }
 
 function row(overrides: Partial<GuiRow> & Pick<GuiRow, 'id' | 'kind'>): GuiRow {
@@ -70,7 +70,7 @@ describe('ConversationMonitor', () => {
 
   it('没有会话事实时只渲染总空态', () => {
     const { container } = render(
-      <ConversationMonitor rows={[]} tree={[]} library={[]} sessionId="s1" board={board} />,
+      <ConversationMonitor rows={[]} tree={[]} files={[]} sessionId="s1" board={board} />,
     );
 
     expect(container.querySelectorAll('[data-monitor-module]')).toHaveLength(0);
@@ -83,10 +83,10 @@ describe('ConversationMonitor', () => {
       <ConversationMonitor
         rows={[row({ id: 'tool-1', kind: 'tool', name: 'external__workspace__read_file' })]}
         tree={[]}
-        library={[artifact('report')]}
+        files={[artifact('report')]}
         sessionId="s1"
         board={board}
-        onOpenArtifact={onOpenArtifact}
+        onOpenFile={onOpenArtifact}
       />,
     );
 
@@ -94,7 +94,7 @@ describe('ConversationMonitor', () => {
     expect(container.querySelector('[data-monitor-module="artifacts"]')).not.toBeNull();
 
     getByRole('button', { name: /report\.md/u }).click();
-    expect(onOpenArtifact).toHaveBeenCalledWith('report');
+    expect(onOpenArtifact).toHaveBeenCalledWith(expect.objectContaining({ id: 'report' }));
   });
 
   it('按稳定顺序平铺任务、产出、团队', () => {
@@ -106,7 +106,7 @@ describe('ConversationMonitor', () => {
           row({ id: 'tool-1', kind: 'tool', name: 'external__workspace__read_file' }),
         ]}
         tree={[]}
-        library={[artifact('report')]}
+        files={[artifact('report')]}
         sessionId="s1"
         summon={teamSummon}
         board={board}

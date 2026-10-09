@@ -30,7 +30,7 @@ function dock(draft: string) {
       dispatch={vi.fn()}
       placement="transcript"
       workspaces={[{ id: 'workspace', name: 'custw' }]}
-      library={[]}
+      files={[]}
       models={[]}
       currentModelId={null}
       current={undefined}

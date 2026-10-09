@@ -11,7 +11,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { transcriptFilesOf } from '@/features/conversation/model/session-files.js';
+import { transcriptFilesOf as transcriptFilesOfEntries } from '@/features/conversation/model/session-files.js';
 import {
   applyFrame,
   emptyTranscript,
@@ -21,6 +21,10 @@ import { LibraryPane } from '@/features/library/ui/AppLibrary.js';
 import { FileTruncationNotice } from '@/shared/ui/FileTruncationNotice.js';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { asFileEntries } from '@/../test/fixtures/file-entries';
+
+const transcriptFilesOf = (rows: Parameters<typeof asFileEntries>[0], sessionId: string | null) =>
+  transcriptFilesOfEntries(asFileEntries(rows), sessionId);
 
 afterEach(cleanup);
 

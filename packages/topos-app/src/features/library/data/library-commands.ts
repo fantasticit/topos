@@ -1,12 +1,11 @@
+import { retrievePayloadOf, thumbnailPayloadOf } from '@/features/file-sources/data/index.js';
+import type { RetrievedPayload } from '@/features/file-preview/model/index.js';
 import {
   asLibrary,
   asLibraryPage,
   type LibraryPage,
 } from '@/features/library/data/library-parse.js';
-import {
-  type ArtifactThumbnail,
-  type LibraryRow,
-} from '@/platform/host/contracts/artifact-listings.js';
+import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { callPluginControl } from '@/platform/host/plugin-control.js';
 
@@ -86,56 +85,6 @@ function searchAllParamsOf(
   };
 }
 
-export function retrievePayloadOf(
-  value: unknown,
-  previewOrigin?: string | undefined,
-): { mediaType: string; bytes: string; name?: string; htmlPreviewUrl?: string } | undefined {
-  if (typeof value !== 'object' || value === null) {
-    return undefined;
-  }
-  const item = value as {
-    mediaType?: unknown;
-    bytes?: unknown;
-    name?: unknown;
-    htmlPreviewToken?: unknown;
-  };
-  if (typeof item.mediaType !== 'string' || typeof item.bytes !== 'string') {
-    return undefined;
-  }
-  return {
-    mediaType: item.mediaType,
-    bytes: item.bytes,
-    ...(typeof item.name === 'string' ? { name: item.name } : {}),
-    ...(typeof item.htmlPreviewToken === 'string' && previewOrigin !== undefined
-      ? {
-          htmlPreviewUrl: `${previewOrigin}/html-preview/${encodeURIComponent(item.htmlPreviewToken)}`,
-        }
-      : {}),
-  };
-}
-
-/**
- * `library.thumbnail` 的答复。
- *
- * **认不出就当"这套装配没接"**，不当失败：老 sidecar 不认这条方法、或者答了一个
- * 我们读不懂的形状——两者对界面的正确反应都是退回内嵌文件行，而不是给每一张图
- * 摆一句"出错了"。真正的失败（内容已被清理一类）由调用会抛出去，那一条另有出路。
- */
-export function thumbnailPayloadOf(value: unknown): ArtifactThumbnail {
-  if (typeof value !== 'object' || value === null) {
-    return { state: 'none' };
-  }
-  const item = value as { state?: unknown; mediaType?: unknown; bytes?: unknown };
-  if (
-    item.state === 'ready' &&
-    typeof item.mediaType === 'string' &&
-    typeof item.bytes === 'string'
-  ) {
-    return { state: 'ready', mediaType: item.mediaType, bytes: item.bytes };
-  }
-  return item.state === 'unavailable' ? { state: 'unavailable' } : { state: 'none' };
-}
-
 /**
  * **一个工作区里的产物**（`library.search`）。
  *
@@ -175,4 +124,37 @@ export async function deleteArtifactFile(
   workspaceId: string,
 ): Promise<void> {
   await callPluginControl(bridge, 'library.delete', { id, workspaceId, confirmed: true });
+}
+
+/**
+ * 取回一件产物的内容。
+ *
+ * 调用方注入的那份优先（用例注入的就是它）；没有 bridge 时给 `undefined` 而不是
+ * 抛错——那只表示"这会儿取不了"，不是一次故障。
+ */
+/** 「我的文件」页沿用的旧名，解码器已迁为通用文件来源那一份。 */
+export { retrievePayloadOf, thumbnailPayloadOf };
+
+export async function retrieveArtifact(
+  bridge: HostBridge | undefined,
+  id: string,
+  injected: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined,
+  /**
+   * 这件产物在哪个工作区。**不给就落到当前选中的那个**——宿主在分派任何库方法之前
+   * 就按它取工作区，所以命令面板搜到别处的文件时必须带上，
+   * 否则拿当前工作区去查那个 id，只会答"查不到"。
+   */
+  workspaceId?: string | undefined,
+): Promise<RetrievedPayload | undefined> {
+  if (injected !== undefined) {
+    return injected(id);
+  }
+  if (bridge === undefined) {
+    return undefined;
+  }
+  const params = workspaceId === undefined ? { id } : { id, workspaceId };
+  return retrievePayloadOf(
+    await callPluginControl(bridge, 'library.retrieve', params),
+    bridge.previewOrigin,
+  );
 }
