@@ -7,6 +7,7 @@
  */
 export * from './events.js';
 export * from './plugin-event.js';
+export * from './derived-session.js';
 export * from './presentation.js';
 export * from './projection-materialization.js';
 export * from './tool-presentation.js';

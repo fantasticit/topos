@@ -164,7 +164,8 @@ export interface SegmentScan {
   /** 工具调用**按发起顺序**排；结果按 `callId` 回填。 */
   readonly toolCalls: readonly ScannedToolCall[];
   readonly orphanResults: readonly OrphanToolResult[];
-  readonly subagentIds: ReadonlySet<string>;
+  /** 段内作证过的派生会话本地标识（今天的作证事件是 `subagent.report`）。 */
+  readonly attestedLocalIds: ReadonlySet<string>;
 }
 
 const TOOL_OUTPUT_PREVIEW_CHARS = 20_000;
@@ -206,7 +207,7 @@ export function scanSegment(records: SessionRecords, segment: Segment): SegmentS
   const calls: ScannedToolCall[] = [];
   const byCallId = new Map<string, number>();
   const orphanResults: OrphanToolResult[] = [];
-  const subagentIds = new Set<string>();
+  const attestedLocalIds = new Set<string>();
   let turns = 0;
 
   for (let index = segment.startIndex; index <= segment.endIndex; index += 1) {
@@ -237,8 +238,8 @@ export function scanSegment(records: SessionRecords, segment: Segment): SegmentS
         calls[at] = { ...call, ...outcomeOf(event), resultSeq: record.seq };
       }
     } else if (event.type === 'subagent.report') {
-      subagentIds.add(event.subagentId);
+      attestedLocalIds.add(event.subagentId);
     }
   }
-  return { turns, toolCalls: calls, orphanResults, subagentIds };
+  return { turns, toolCalls: calls, orphanResults, attestedLocalIds };
 }

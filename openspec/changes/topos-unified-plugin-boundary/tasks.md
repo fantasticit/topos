@@ -937,6 +937,22 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         变异：U8 删 abort/删 await settled/删 begin 状态检查各红 2/2/1 条；U9 去 revision 比对/改回快照/去三重比对/
         drain 不等待各红 1/1/2/2 条；U10 放过未声明目标/已换代调用方/未声明方法/目标排空不中止各红 2/1/1/1 条；
         清理错误覆盖原错误红 1 条；均逐字节还原。
+  - [x] G4 派生会话身份与执行记录入口（U11，吸收原 C5.4；分支 `feat/plugin-hardcut-derived-sessions`，裁决 design §23.10）：
+        core/protocol `derivedSessionIdOf` / `parseDerivedSessionId` / `isDerivedSessionId` / `derivedSessionOwnersOf`
+        （格式 `<父会话>--<记号>-<本地标识>`，记号 `[a-z]{3,16}`，生成即往返校验、拒伪造嵌套记号，撞记号两边都不认）；
+        contract manifest `declares.derivedSessions: [{ mark, attested? }]`（与 core 文法由验收包逐字比对）；
+        Subagent（`sub`，作证型）与 Team（`member`）同一提交委托通用函数，**标识逐字节不变**（否决 G 文档的
+        `--d.<pluginKey>.` 记号，理由见 §23.10：两层 uuid 嵌套超 128 字符上限）。Host `session-logs.ts` 对两个插件包的
+        import 归零，归属按目录 manifest 现建；`run.inspect` 子会话只收有唯一登记者的直接派生会话；`session.replay` 增
+        `parentSessionId` / `ownerPluginId`，读派生会话须声明来处且三项核对，否则 `DERIVED_SESSION_REJECTED`；
+        `@topos/plugin-subagent` 移入 Host devDependencies。observability `subagentId` → `localId`、`'report'` → `'attested'`。
+        App 子代理卡片入口改为声明来处，界面无变化。Wire：acceptance `test/host/derived-session-wire.test.ts`（真实目录，
+        列表 / 回放 / 跨插件拒读 / 用量归属 / 拿掉登记者后无归属）；CLI 侧无派生会话消费者，两插件在 CLI 里经同一生成函数。
+        变异（均逐字节还原）：生成不做往返校验、解析放过本地标识含 `--`、撞记号不作废 core 各红 1；replay 去父会话校验
+        Host 红 1 + 验收红 1、去 owner 校验 Host 红 1 + 验收红 2、未登记记号按声明放行 Host 红 2 + 验收红 1、不声明来处直接读
+        派生会话放行 1 + 1、Host 回落按插件名认领 1 + 1、用量收无人认领的派生会话 1 + 1；contract 去记号文法校验红 2。
+        **未做**（零生产者，留给 C5，见 §23.10 偏差）：`ExtensionEvent.derivedSessionId`、`DisplayBlock` `derived-session`、
+        `DerivedSessionLogView`。
   - [x] G5 UX 初稿与 spec 已就绪：`S-APP-06` 会话检视分区槽，UX 初稿 v1、2026-10-07、状态「初稿」
         （未经用户确认）；design §23.7、`specs/plugin-application-surface/spec.md`「会话检视分区的新增可见态」；
         设计源 `assets/inspector-slots-v1.html`，渲染 `assets/render-inspector-slots.mjs`；现状对照
@@ -982,7 +998,17 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
       surface（7–12 亿）。
 - [ ] 10.10 C2 Memory（2.5–4 亿）。
 - [ ] 10.11 C4 Work（2.5–4 亿）→ C5 Subagent（2–3.5 亿）；App 层 C4→C5→C6 串行。
+  - 接口变化（G4 已落地）：C5.4 整体由 G4 完成。`childSessionIdOf` / `isChildSessionId` 已委托 core
+    `derivedSessionIdOf` / `parseDerivedSessionId`，`session-id.ts` 新增 `SUBAGENT_PLUGIN_ID` / `SUBAGENT_SESSION_MARK`，
+    manifest 登记 `derivedSessions: [{ mark: 'sub', attested: true }]`；`ChildSessionLog` / `ChildRunUsage` 的 `subagentId`
+    已改名 `localId`，`'report'` 改 `'attested'`。C5.3 把 `subagent.report` 改成扩展事件时须同片补通用作证字段
+    （`ExtensionEvent.derivedSessionId`，inspect 改扫它），C5.5 的执行记录描述符块经 `session.replay` 的
+    `parentSessionId` / `ownerPluginId` 走 Host 已有的结构校验。Host 与 vitest alias 中残余的 subagent 引用只在测试里。
 - [ ] 10.12 C6 Team（5–9 亿，含开放召唤；`TOPOS_TEAM` 删除）。
+  - 接口变化（G4 已落地）：`memberSessionIdOf` / `isMemberSessionId` 已委托 core 派生会话原语，新增导出
+    `MEMBER_SESSION_MARK`，manifest 登记 `derivedSessions: [{ mark: 'member', attested: false }]`，标识逐字节不变；
+    `ChildSessionLog` 归属字段 `subagentId` 已改名 `localId`（成员不作证，仍按 `caller` 归属）；Host 已不为派生会话
+    import `@topos/plugin-team`（其余 Host 引用归 C6-4）。`isMemberSessionId` 现只看最外一层派生（原实现取第一处记号）。
 - [ ] 10.13 C8 External Agent（5–9 亿，含 CLI `run --agent` 兼容轨删除与 owner 子命令）。
 - [ ] 10.14 C9 Desktop Pet —— **本轮延后**（design §23.4），保持已知欠账。
 - [ ] 10.15 D1 横切收尾：`host-capabilities` 启用判定迁入 plugin-runtime、`capability.*` 并入
@@ -998,6 +1024,9 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **`presented` 与命名空间键控 / 吸收暂无生产写入者**（G2 引入）：平台原语只有 acceptance 合成插件覆盖；首个
   生产写入者为 C1/C4/C5（封存描述符）与 C4.4（键控），Memory 改产 `presented` 归 C2。
 - **CLI 终端只追加，键控替换与吸收工具卡不适用**（G2 偏差）：每一帧照实打一行，design §23.8 已记。
+- **派生会话隐藏按格式判，范围比此前略宽**（G4 引入）：此前只认 `--sub-` / `--member-`，现在任何
+  `<会话>--<3–16 个小写字母>-<…>` 形状的标识都不进任务列表与对话计数，与有无插件登记无关。界面与 CLI 生成的会话
+  标识是 uuid，不会撞上；手工指定的会话名若恰好是这个形状会被当成派生会话隐藏。
 - **U1 插件事件命名原语暂无生产调用者**（G1 引入）：`pluginEventType` / `parsePluginEventType` /
   `isPluginEventType` 只有用例与验收一致性断言；首个 Wire 是 C 各片把仍在写入的领域事件迁成扩展事件，
   以及 G2/G4 的 owner 解析。`extensionEventType` 是否删除仍归 D1。

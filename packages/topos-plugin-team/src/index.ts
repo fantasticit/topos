@@ -196,6 +196,7 @@ export {
 export {
   createMemberStarter,
   isMemberSessionId,
+  MEMBER_SESSION_MARK,
   memberAgentConfig,
   memberSessionIdOf,
   type MemberExecution,

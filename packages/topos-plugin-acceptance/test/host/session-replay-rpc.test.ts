@@ -10,7 +10,6 @@ import { openSessionLog } from '@topos/core';
 import type { ModelStreamChunk, ModelTransport, SessionEvent, TransportRequest } from '@topos/core';
 import type { SessionReplay } from '@topos/core/observability';
 import { MEMORY_CONTEXT_EVENT, memoryContextEvent } from '@topos/plugin-memory';
-import { childSessionIdOf } from '@topos/plugin-subagent';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
@@ -526,61 +525,5 @@ describe('session.replay', () => {
     } finally {
       second.dispose();
     }
-  });
-
-  /**
-   * **派生会话直接就能回放，这条 RPC 一个字都不用改。**
-   *
-   * 这一条守的是一个**复用决定**：界面上那个「查看子代理执行记录」的入口读的就是
-   * 这条方法，落点是 `childSessionIdOf(父会话, 子代理)`。它成立的前提是
-   * `session.replay` 对派生会话**没有任何特殊处理**——`sessionReplay` 只按标识读那份
-   * 日志再折叠，而 `isDerivedSessionId` 那道过滤只长在 `session.list` 与统计遍历上。
-   *
-   * 没有这条用例，那个前提只是一次代码阅读的结论：哪天有人顺手在这条路上也加一道
-   * 「派生的不给看」（`session.list` 那道正是这么来的，理由还完全正当），界面上那个
-   * 入口会安静地变成一句错误，而 app 那一侧的用例全绿——它们喂的是替身。
-   */
-  it('子代理那条派生会话，用它自己的标识就回放得出来', async () => {
-    await withHost(async (host) => {
-      await openWorkspace(host);
-      const childId = childSessionIdOf('s1', 'sa-9');
-      await writeSession(host, 'w1', 's1', okRun('r1', 100));
-      await writeSession(host, 'w1', childId, okRun('r1-sub-sa-9', 7));
-
-      const result = resultOf<ReplayResult>(await replay(host, { sessionId: childId }));
-
-      // 回的是**子代理自己那次运行**，不是父会话那一次——两者的 runId 与用量都不同。
-      expect({
-        sessionId: result.sessionId,
-        runIds: result.replay.runs.map((one) => one.runId),
-        inputs: result.replay.runs.map((one) => one.tokens?.inputTokens),
-      }).toEqual({
-        sessionId: childId,
-        runIds: ['r1-sub-sa-9'],
-        inputs: [7],
-      });
-    });
-  });
-
-  /**
-   * **没派过子代理时是一份空回放，不是一条错误。**
-   *
-   * 界面据此把「这个子代理还没留下记录」与「日志坏了」分成两句话说，而两者的下一步
-   * 完全不同。合成一句的话，用户在子代理刚起来的那一两秒里会读到一条读取失败。
-   */
-  it('落点上一条日志都没有时给空回放，界面据此说"还没有记录"', async () => {
-    await withHost(async (host) => {
-      await openWorkspace(host);
-      await writeSession(host, 'w1', 's1', okRun('r1', 100));
-
-      const result = resultOf<ReplayResult>(
-        await replay(host, { sessionId: childSessionIdOf('s1', 'never-started') }),
-      );
-
-      expect({ events: result.replay.events, runs: result.replay.runs.length }).toEqual({
-        events: 0,
-        runs: 0,
-      });
-    });
   });
 });

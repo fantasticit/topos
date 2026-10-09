@@ -193,14 +193,14 @@ describe('inspectRun：token 递归汇总子会话（design D4）', () => {
   );
 
   const children: readonly ChildSessionLog[] = [
-    { sessionId: 's--sub-sub-a', subagentId: 'sub-a', records: childLog('cr1', 700, 60) },
+    { sessionId: 's--sub-sub-a', localId: 'sub-a', records: childLog('cr1', 700, 60) },
     {
       sessionId: 's--sub-sub-b',
-      subagentId: 'sub-b',
+      localId: 'sub-b',
       records: childLog('cr2', 300, 40),
       // 子代理自己又派了一个出去：递归，层数不限。
       children: [
-        { sessionId: 's--sub-sub-b--sub-c', subagentId: 'sub-c', records: childLog('cr3', 50, 5) },
+        { sessionId: 's--sub-sub-b--sub-c', localId: 'sub-c', records: childLog('cr3', 50, 5) },
       ],
     },
   ];
@@ -230,8 +230,8 @@ describe('inspectRun：token 递归汇总子会话（design D4）', () => {
     const detail = inspectRun({ records: parent, children }, 'r1');
 
     expect(detail?.children.map((child) => [child.sessionId, child.attribution])).toEqual([
-      ['s--sub-sub-a', 'report'],
-      ['s--sub-sub-b', 'report'],
+      ['s--sub-sub-a', 'attested'],
+      ['s--sub-sub-b', 'attested'],
     ]);
     // 「自己烧的」与「含派出去的」在每一层都分开给：子代理 b 自己烧 300，孙子又烧了 50。
     expect(detail?.children[1]?.ownTokens?.inputTokens).toBe(300);
@@ -251,8 +251,8 @@ describe('inspectRun：token 递归汇总子会话（design D4）', () => {
       runSettled({ runId: 'r2', usage: usage({ inputTokens: 100 }) }),
     );
     const both: readonly ChildSessionLog[] = [
-      { sessionId: 's--sub-sub-a', subagentId: 'sub-a', records: childLog('cr1', 700, 0) },
-      { sessionId: 's--sub-sub-b', subagentId: 'sub-b', records: childLog('cr2', 9, 0) },
+      { sessionId: 's--sub-sub-a', localId: 'sub-a', records: childLog('cr1', 700, 0) },
+      { sessionId: 's--sub-sub-b', localId: 'sub-b', records: childLog('cr2', 9, 0) },
     ];
 
     expect(inspectRun({ records: twoRuns, children: both }, 'r1')?.totalTokens?.inputTokens).toBe(
@@ -263,7 +263,7 @@ describe('inspectRun：token 递归汇总子会话（design D4）', () => {
     );
   });
 
-  it('调用方没给 subagentId 的子会话按「调用方担保」归属——成员那一路只能这样', () => {
+  it('调用方没给 localId 的子会话按「调用方担保」归属——成员那一路只能这样', () => {
     const detail = inspectRun(
       {
         records: parent,
@@ -282,7 +282,7 @@ describe('inspectRun：token 递归汇总子会话（design D4）', () => {
       {
         records: oldParent,
         children: [
-          { sessionId: 's--sub-sub-a', subagentId: 'sub-a', records: childLog('cr1', 700, 60) },
+          { sessionId: 's--sub-sub-a', localId: 'sub-a', records: childLog('cr1', 700, 60) },
         ],
       },
       'r1',
@@ -320,7 +320,7 @@ describe('inspectRun：子会话缺记账（design D8）', () => {
 
   it('缺记账的孩子两个数字都缺席——「没有数据」不是 0', () => {
     const detail = detailWith([
-      { sessionId: 's--sub-sub-a', subagentId: 'sub-a', records: unsettledChildLog('cr1') },
+      { sessionId: 's--sub-sub-a', localId: 'sub-a', records: unsettledChildLog('cr1') },
     ]);
 
     expect(detail?.children[0]?.ownTokens).toBeUndefined();
@@ -329,8 +329,8 @@ describe('inspectRun：子会话缺记账（design D8）', () => {
 
   it('把缺记账的孩子按零算进合计时，必须把这件事报出来', () => {
     const detail = detailWith([
-      { sessionId: 's--sub-sub-a', subagentId: 'sub-a', records: unsettledChildLog('cr1') },
-      { sessionId: 's--sub-sub-b', subagentId: 'sub-b', records: childLog('cr2', 300, 40) },
+      { sessionId: 's--sub-sub-a', localId: 'sub-a', records: unsettledChildLog('cr1') },
+      { sessionId: 's--sub-sub-b', localId: 'sub-b', records: childLog('cr2', 300, 40) },
     ]);
 
     // 合计照给（一个孩子出问题不该把整个数字弄没），但它是有标注的。
@@ -344,12 +344,12 @@ describe('inspectRun：子会话缺记账（design D8）', () => {
     const detail = detailWith([
       {
         sessionId: 's--sub-sub-b',
-        subagentId: 'sub-b',
+        localId: 'sub-b',
         records: childLog('cr2', 300, 40),
         children: [
           {
             sessionId: 's--sub-sub-b--sub-c',
-            subagentId: 'sub-c',
+            localId: 'sub-c',
             records: unsettledChildLog('cr3'),
           },
         ],
@@ -369,12 +369,12 @@ describe('inspectRun：子会话缺记账（design D8）', () => {
     const detail = detailWith([
       {
         sessionId: 's--sub-sub-a',
-        subagentId: 'sub-a',
+        localId: 'sub-a',
         records: unsettledChildLog('cr1'),
         children: [
           {
             sessionId: 's--sub-sub-a--sub-d',
-            subagentId: 'sub-d',
+            localId: 'sub-d',
             records: childLog('cr4', 20, 5),
           },
         ],
@@ -390,8 +390,8 @@ describe('inspectRun：子会话缺记账（design D8）', () => {
 
   it('整棵子树都记上了账时一条都不报——否则这条告警常亮，等于没有', () => {
     const detail = detailWith([
-      { sessionId: 's--sub-sub-a', subagentId: 'sub-a', records: childLog('cr1', 700, 60) },
-      { sessionId: 's--sub-sub-b', subagentId: 'sub-b', records: childLog('cr2', 300, 40) },
+      { sessionId: 's--sub-sub-a', localId: 'sub-a', records: childLog('cr1', 700, 60) },
+      { sessionId: 's--sub-sub-b', localId: 'sub-b', records: childLog('cr2', 300, 40) },
     ]);
 
     expect(detail?.warnings).toEqual([]);
@@ -399,7 +399,7 @@ describe('inspectRun：子会话缺记账（design D8）', () => {
 
   it('不算在这次运行头上的子会话缺记账也不报——它本来就不在这个合计里', () => {
     const detail = detailWith([
-      { sessionId: 's--sub-sub-z', subagentId: 'sub-z', records: unsettledChildLog('cr9') },
+      { sessionId: 's--sub-sub-z', localId: 'sub-z', records: unsettledChildLog('cr9') },
     ]);
 
     expect(detail?.children).toEqual([]);

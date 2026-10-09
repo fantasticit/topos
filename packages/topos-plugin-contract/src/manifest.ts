@@ -14,6 +14,7 @@ import {
   type PluginSurfaceSlot,
   type ToposPluginManifest,
 } from './types.js';
+import { parseDerivedSessionDeclarations } from './derived-session-declaration.js';
 import { parseLegacyCliCompatibilities } from './legacy-cli-compatibility.js';
 import { parsePluginMigrationDeclaration } from './migration-declaration.js';
 import { parseProcessCapabilityRequests } from './process-capability.js';
@@ -63,6 +64,7 @@ const CONTRIBUTION_KEYS = [
   'expertPackageProjections',
   'sessionProjections',
   'sessionPolicies',
+  'derivedSessions',
   'backgroundServices',
   'providedSlots',
   'consumedSlots',
@@ -397,6 +399,9 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
       : {
           sessionPolicies: arrayOf(raw.sessionPolicies, 'toposPlugin.declares.sessionPolicies'),
         }),
+    ...(raw.derivedSessions === undefined
+      ? {}
+      : { derivedSessions: parseDerivedSessionDeclarations(raw.derivedSessions) }),
     backgroundServices: arrayOf(raw.backgroundServices, 'toposPlugin.declares.backgroundServices'),
     providedSlots: arrayOf(raw.providedSlots, 'toposPlugin.declares.providedSlots'),
     consumedSlots: arrayOf(raw.consumedSlots, 'toposPlugin.declares.consumedSlots'),

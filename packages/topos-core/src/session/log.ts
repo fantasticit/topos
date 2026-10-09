@@ -16,6 +16,7 @@ import {
   TOOL_PRESENTATION_COMPLETED_TYPE,
   toolPresentationCompletedPendingSeqOf,
 } from '../protocol/tool-presentation.js';
+import { SESSION_ID_PATTERN } from '../protocol/derived-session.js';
 import type { EventBus, SerialEventDefinition } from '../registry/events.js';
 import { defineEvent } from '../registry/events.js';
 
@@ -73,8 +74,8 @@ export interface SessionAppended {
 export const SESSION_EVENT_APPENDED: SerialEventDefinition<SessionAppended> =
   defineEvent<SessionAppended>('session', 'event.appended');
 
-/** 与 store 的流 id 同一套字符集：会话 id 也绝不能拼出路径。 */
-const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+/** 与 store 的流 id 同一套字符集：会话 id 也绝不能拼出路径。文法只定义一次（派生会话标识同用它）。 */
+const SESSION_ID = SESSION_ID_PATTERN;
 
 /** 缺省映射：会话 id 直接当流 id 用。语义上仍是两个概念，只是取值相同。 */
 export function streamIdForSession(sessionId: SessionId): StreamId {

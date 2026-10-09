@@ -88,6 +88,12 @@
           "id": "subagent-agent-extension"
         }
       ],
+      "derivedSessions": [
+        {
+          "mark": "sub",
+          "attested": true
+        }
+      ],
       "backgroundServices": [],
       "runs": [
         {

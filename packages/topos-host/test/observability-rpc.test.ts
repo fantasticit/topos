@@ -530,7 +530,7 @@ describe('run.inspect', () => {
       /*
        * **成员自己又派了个子代理。** 这一条不是凑数：孙子辈挂在成员底下时，父日志里
        * 没有任何东西指向它（成员那一路本来就只能按调用方担保归属），于是 core 那边
-       * 的「声明了 `subagentId` 就必须被报告过」这道过滤**够不着它**。
+       * 的「声明了 `localId` 就必须被作证过」这道过滤**够不着它**。
        *
        * 换句话说，「只认直接孩子」这条判定在别的形状上都被 core 顺手兜住了，只有
        * 这一条能真的把它测出来：判定一松，这 1600 会既算进成员那一支、又平铺成
@@ -563,8 +563,7 @@ describe('run.inspect', () => {
         grandchildren: detail.children
           .flatMap((child) => child.children.map((one) => one.sessionId))
           .sort(),
-        subTotal: detail.children.find((child) => child.subagentId === 'a1')?.totalTokens
-          ?.inputTokens,
+        subTotal: detail.children.find((child) => child.localId === 'a1')?.totalTokens?.inputTokens,
         toolNames: detail.toolCalls.map((call) => call.name),
         turns: detail.turns,
         warnings: detail.warnings.map((warning) => warning.issue),
@@ -572,7 +571,7 @@ describe('run.inspect', () => {
         ownInput: 100,
         totalInput: 3_100,
         childIds: ['s1--member-writer.k1', 's1--sub-a1'],
-        attributions: ['caller', 'report'],
+        attributions: ['attested', 'caller'],
         grandchildren: ['s1--member-writer.k1--sub-a3', 's1--sub-a1--sub-a2'],
         subTotal: 600,
         toolNames: ['Read'],

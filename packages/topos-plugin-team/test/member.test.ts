@@ -13,8 +13,10 @@
  *  4. **结论只走黑板**，不走子代理那个收件箱——那是父子直连的通道，用在这里等于
  *     在「成员之间只经黑板间接可见」上开一条后门。
  */
+import { readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -25,6 +27,7 @@ import {
   createMemberStarter,
   dependencyBriefing,
   isMemberSessionId,
+  MEMBER_SESSION_MARK,
   memberSessionIdOf,
 } from '@/member';
 import { createMemberRegistry } from '@/member-registry';
@@ -771,6 +774,31 @@ describe('会话标识的转义', () => {
   it('认得出这是一条成员会话，不会被当成用户开的对话列进任务列表', () => {
     expect(isMemberSessionId(memberSessionIdOf('s1', '撰稿', 'w1'))).toBe(true);
     expect(isMemberSessionId('s1')).toBe(false);
+  });
+
+  /**
+   * 字面量是**刻意写死的回归基线**：标识改为委托平台的 `derivedSessionIdOf` 之后，盘上已有的
+   * 成员日志必须仍按原标识找得到（design §23.10）。中文名那条的本地标识以转义段 `-e6` 开头，
+   * 正是拼出 `--e6-` 伪记号的那种形态。
+   */
+  it('标识格式逐字节不变', () => {
+    expect([
+      memberSessionIdOf('s1', 'writer', 'k1'),
+      memberSessionIdOf('s1', '撰稿', 'w-1'),
+    ]).toEqual(['s1--member-writer.k1', 's1--member--e6-92-b0-e7-a8-bf.w-2d1']);
+  });
+
+  it('记号与 package.json 的登记一致，且不声明作证', () => {
+    const manifest = JSON.parse(
+      readFileSync(
+        path.join(path.dirname(fileURLToPath(import.meta.url)), '../package.json'),
+        'utf8',
+      ),
+    ) as { readonly toposPlugin: { readonly declares: { readonly derivedSessions?: unknown } } };
+
+    expect(manifest.toposPlugin.declares.derivedSessions).toEqual([
+      { mark: MEMBER_SESSION_MARK, attested: false },
+    ]);
   });
 });
 

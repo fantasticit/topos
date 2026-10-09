@@ -144,6 +144,12 @@
           "id": "team-agent-extension"
         }
       ],
+      "derivedSessions": [
+        {
+          "mark": "member",
+          "attested": false
+        }
+      ],
       "backgroundServices": [],
       "lifecycles": [
         {

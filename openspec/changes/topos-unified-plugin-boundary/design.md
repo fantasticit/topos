@@ -2335,3 +2335,39 @@ interface ExtensionActivity {
    到达时消失。按此定稿；C4 实现时若不可行再回改本节。
 
 本节当前无仍未决问题。
+
+### 23.10 派生会话身份 G4（U11，2026-10-08）
+
+合并设计见 G 文档 §1.3 U11 与 §3 G4；本节只记落地时的裁决与偏差。
+
+**格式不变，否决 `--d.<pluginKey>.<localId>`。** 通用格式定为 `<父会话>--<记号>-<本地标识>`，子代理（`sub`）
+与团队成员（`member`）现有标识**逐字节不变**，盘上 v2 会话不受影响。否决 G 文档记号的理由：
+①会话标识上限 128 字符（`session/log.ts`），`pluginKeyOf('@topos/plugin-subagent')` 已 32 字符，uuid 父会话 +
+uuid 子代理一层即 109 字符、两层 182 字符，子代理派子代理当场超限（今天两层是 120 字符）；②成员本地标识是逐字节
+转义串，含 `.` 与 `-`，不在 `[A-Za-z0-9_]` 内；③两种现有格式都要变，B1 后的开发期会话会丢子会话。
+
+- **记号**：`[a-z]{3,16}`，由插件在 manifest `declares.derivedSessions: [{ mark, attested? }]` 登记（contract 严格
+  解析，同一 manifest 内不得重复；文法与 core 各持一份，验收包逐字比对）。下限 3：转义段是 `-` 加两位十六进制，
+  紧跟记号会拼出 `--xx-` 伪记号，三位起步令它永远不合文法。
+- **core/protocol**（零依赖、浏览器安全）：`derivedSessionIdOf(parent, mark, localId)` 是唯一生成点，生成后立即
+  `parseDerivedSessionId` 往返，三段对不上即 `TypeError`——本地标识里藏记号（`-member-x`、`x--beta-y`）伪造嵌套
+  一律拒；`parseDerivedSessionId` 从右往左取第一个能切出合法三段的 `--`（跳过转义段造成的伪记号，支持派生之派生）；
+  `isDerivedSessionId` 只判格式；`derivedSessionOwnersOf(declarations)` 建记号 → 插件归属表，**两个插件登记同一记号
+  两边都不认**（fail-closed，不按先到者裁决）。会话标识文法 `SESSION_ID_PATTERN` 同处定义，`session/log.ts` 改引它。
+- **Host**：归属表每次按 `pluginCatalogOf(host)` 的**全部条目**现建（停用插件留下的派生会话仍归它）。
+  ①列表 / 统计 / 诊断的隐藏只判格式（无人认领的派生日志同样不是用户的对话）；②`run.inspect` 的子会话只收**有唯一
+  登记者**的直接派生会话，`attested` 的插件给 `localId` 按作证过滤，其余按调用方担保；③`session.replay` 增可选
+  `parentSessionId` / `ownerPluginId`：读派生会话、或声明了来处时，必须是已登记的派生会话、父会话相等、记号归该插件，
+  否则 `DERIVED_SESSION_REJECTED`；普通会话不声明来处照常（诊断页）。`session-logs.ts` 对两个插件包的 import 归零，
+  `@topos/plugin-subagent` 移入 Host devDependencies（`@topos/plugin-team` 仍被 C6 范围内的其它 Host 文件引用）。
+- **observability 改名**：`ChildSessionLog.subagentId` / `ChildRunUsage.subagentId` → `localId`，`CHILD_ATTRIBUTIONS`
+  的 `'report'` → `'attested'`，`SegmentScan.subagentIds` → `attestedLocalIds`。作证事件今天仍是 core 原生
+  `subagent.report`（C5.3 改为扩展事件时换成通用作证字段）。
+- **App**：现有子代理卡片的「查看执行记录」入口经 `readSessionReplay({ derivedFrom: { parentSessionId, ownerPluginId } })`
+  声明来处；界面无变化。
+
+**偏差（留给 C5，首个生产者同片落地）**：G 文档 U11 的 `ExtensionEvent.derivedSessionId` 封存作证字段、`DisplayBlock`
+第五种 `{ kind: 'derived-session' }` 与 `SubagentLogView → DerivedSessionLogView` 本片**不做**。三者今天零生产者：
+`presentation.ts` 的加块规则要求「先有一张现存的卡需要它」，而唯一的执行记录卡仍是 core 原生子代理行（C5.5 删除）；
+提前落一个没有写入者、没有渲染对象的协议字段只会成为下一处 `orphanJobsOf`。宿主侧的结构校验本片已就绪，C5 的描述符块
+只需把描述符所属插件作为 `ownerPluginId`、当前会话作为 `parentSessionId` 交给同一入口。
