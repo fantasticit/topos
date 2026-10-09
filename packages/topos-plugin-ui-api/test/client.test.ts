@@ -95,7 +95,7 @@ describe('surface client', () => {
     channel.port2.close();
   });
 
-  it('界面里没人接手的 Esc 经独占端口转成 surface.dismiss；认领过的、组字中的与关闭后的都不转', async () => {
+  it('界面里没人接手的 Esc 经独占端口转成 surface.dismiss；被 preventDefault / stopPropagation 认领的、组字中的与关闭后的都不转', async () => {
     const channel = new MessageChannel();
     const { environment } = environmentOf(channel);
     let keyListener: ((event: KeyboardEvent) => void) | undefined;
@@ -122,6 +122,7 @@ describe('surface client', () => {
         ...init,
       } as KeyboardEvent);
     press({ defaultPrevented: true });
+    press({ cancelBubble: true });
     press({ isComposing: true });
     press({ key: 'Enter' });
     press({});

@@ -68,14 +68,47 @@ function identityOf(href: string): ConnectionIdentity {
   return { nonce, generation };
 }
 
+/**
+ * 让按键监听排在界面自己所有监听**之后**才看到事件。
+ *
+ * 界面里的层（例如它自己的对话框）在 `window` 上认领 Esc 时多半只调 `stopPropagation`
+ * ——同一目标上的其余监听照样会跑，只是能读到 `cancelBubble`。所以必须排在最后读：
+ * 每次按键在捕获阶段先把监听摘下、再挂回冒泡阶段的队尾（同一目标的监听表按调用时刻
+ * 取快照，冒泡阶段那份快照就含着它）。事件若在更早的节点就被拦下，它不会被调到——
+ * 那正是「已被认领」。
+ */
+function lateKeyListeners(): Pick<
+  PluginSurfaceEnvironment,
+  'addKeyListener' | 'removeKeyListener'
+> {
+  const captures = new Map<(event: KeyboardEvent) => void, () => void>();
+  return {
+    addKeyListener(listener) {
+      const capture = () => {
+        window.removeEventListener('keydown', listener);
+        window.addEventListener('keydown', listener, { once: true });
+      };
+      captures.set(listener, capture);
+      window.addEventListener('keydown', capture, true);
+    },
+    removeKeyListener(listener) {
+      const capture = captures.get(listener);
+      if (capture !== undefined) {
+        window.removeEventListener('keydown', capture, true);
+        captures.delete(listener);
+      }
+      window.removeEventListener('keydown', listener);
+    },
+  };
+}
+
 function browserEnvironment(): PluginSurfaceEnvironment {
   return {
     href: window.location.href,
     parent: window.parent,
     addMessageListener: (listener) => window.addEventListener('message', listener),
     removeMessageListener: (listener) => window.removeEventListener('message', listener),
-    addKeyListener: (listener) => window.addEventListener('keydown', listener),
-    removeKeyListener: (listener) => window.removeEventListener('keydown', listener),
+    ...lateKeyListeners(),
     randomId: () => crypto.randomUUID(),
   };
 }
@@ -118,15 +151,22 @@ function deliverTopic(listeners: ReadonlyMap<string, TopicListener>, push: Surfa
 }
 
 /**
- * 界面里没人接手的 Esc 统一转给 App（`surface.dismiss`）。界面自己的控件先处理、
- * 用 `preventDefault` 认领的不转；输入法组字中的不转。App 那一侧不收时安静失败。
+ * 界面里没人接手的 Esc 统一转给 App（`surface.dismiss`），App 收起承载界面的那一层。
+ * 界面自己的层先处理：用 `preventDefault` 或 `stopPropagation` 认领的不转（antd 的
+ * 对话框关自己时即 `stopPropagation`），于是 Esc 一次只收最内层；输入法组字中的不转。
+ * App 那一侧不收时安静失败。
  */
 function forwardEscape(
   environment: PluginSurfaceEnvironment,
   client: PluginSurfaceClient,
 ): () => void {
   const listener = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) {
+    if (
+      event.key !== 'Escape' ||
+      event.isComposing ||
+      event.defaultPrevented ||
+      event.cancelBubble
+    ) {
       return;
     }
     client.call('surface.dismiss').catch(() => undefined);

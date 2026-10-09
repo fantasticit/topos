@@ -23,6 +23,8 @@ export interface PluginSettingsPlatform {
 export function PluginSettingsPane(props: {
   readonly surface: PluginCatalogSurface;
   readonly platform: PluginSettingsPlatform;
+  /** 焦点在界面里按 Esc 且界面自己没认领时，收起承载它的设置弹窗。不给即拒收。 */
+  readonly onDismiss?: (() => void) | undefined;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -60,6 +62,14 @@ export function PluginSettingsPane(props: {
         workspace={props.platform.workspace}
         workspaces={props.platform.workspaces}
         onWorkspace={props.platform.onWorkspace}
+        onDismiss={
+          props.onDismiss === undefined
+            ? undefined
+            : () => {
+                props.onDismiss?.();
+                return true;
+              }
+        }
         onFailure={() => {
           setFailed(true);
         }}

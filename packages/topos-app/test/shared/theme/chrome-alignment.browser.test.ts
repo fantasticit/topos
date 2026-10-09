@@ -532,4 +532,31 @@ describe('浮层与分栏的几何', () => {
     expect(await trigger.getAttribute('aria-expanded')).toBe('false');
     await page.close();
   }, 180_000);
+
+  /*
+   * 界面自己开着一层（照 antd 对话框：`window` 上的监听 + `stopPropagation` 认领）时，
+   * 第一下 Esc 只收那一层、浮层不动；第二下才收浮层。
+   */
+  it('插件界面自己开着一层时，Esc 一次只收最内层', async () => {
+    const page = await openShell('?composerAddon=1');
+    const trigger = page.locator('[data-composer-addon-trigger]');
+    await trigger.locator('[data-addon-progress]').waitFor();
+    await trigger.click();
+    await markShownPopover(page);
+    const frame = page.frameLocator('[data-composer-popover] iframe');
+    await frame.locator('[data-addon-surface-action]').click();
+    await frame.locator('[data-addon-surface-layer]').waitFor();
+
+    await page.keyboard.press('Escape');
+    await frame.locator('[data-addon-surface-layer]').waitFor({ state: 'hidden' });
+    // 经同一端口的一次上报作栅栏：它到了，之前若有收起请求也已处理完。
+    await frame.locator('[data-addon-surface-ping]').click();
+    await trigger.locator('[data-addon-progress="50"]').waitFor();
+    expect(await trigger.getAttribute('aria-expanded')).toBe('true');
+
+    await page.keyboard.press('Escape');
+    await waitNoPopoverShown(page);
+    expect(await trigger.evaluate((el) => el === document.activeElement)).toBe(true);
+    await page.close();
+  }, 180_000);
 });

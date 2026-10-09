@@ -1,10 +1,19 @@
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginCatalogPane } from '@/app/composition/PluginCatalogPane.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
+import {
+  connectSurface,
+  requestDismiss,
+  restoreMessageChannel,
+  useTestMessageChannel,
+} from '@/../test/fixtures/surface-port';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  restoreMessageChannel();
+});
 
 const PLUGIN: PluginCatalogRow = {
   id: 'fixture.known',
@@ -42,5 +51,41 @@ describe('目录驱动的插件设置入口', () => {
     expect(
       view.container.querySelector('[data-plugin-settings-open="fixture.known"]'),
     ).not.toBeNull();
+  });
+
+  it('焦点在设置界面里按 Esc（界面未认领）：设置弹窗收起，焦点回到「打开设置」', async () => {
+    useTestMessageChannel();
+    render(
+      <PluginCatalogPane
+        bridge={{
+          previewOrigin: 'http://127.0.0.1:43110',
+          call: vi.fn(async (method: string) =>
+            method === 'plugin.surface.open'
+              ? {
+                  path: '/plugin-surface/opaque/dist/settings.html',
+                  nonce: 'catalog-nonce',
+                  sessionToken: 'catalog-session',
+                  generation: 1,
+                }
+              : {},
+          ),
+        }}
+        catalog={[PLUGIN]}
+        knownPackageNames={['fixture.known']}
+      />,
+    );
+    const opener = document.querySelector<HTMLElement>(
+      '[data-plugin-settings-open="fixture.known"]',
+    ) as HTMLElement;
+    opener.focus();
+    fireEvent.click(opener);
+    expect(await screen.findByRole('dialog', { name: '夹具插件设置' })).not.toBeNull();
+    const port = await connectSurface('fixture-settings', {
+      nonce: 'catalog-nonce',
+      generation: 1,
+    });
+    await requestDismiss(port, 'r1');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '夹具插件设置' })).toBeNull());
+    expect(document.activeElement).toBe(opener);
   });
 });

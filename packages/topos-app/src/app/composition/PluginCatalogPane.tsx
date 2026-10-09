@@ -112,6 +112,10 @@ export function PluginCatalogPane(props: {
             active
             appearance={props.appearance}
             bridge={props.bridge}
+            onDismiss={() => {
+              setSelected(null);
+              return true;
+            }}
             surface={selected.surface}
           />
         )}

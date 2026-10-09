@@ -355,6 +355,9 @@ export function AppSettings(props: {
                 key={current.key}
                 surface={current.surface}
                 platform={props.pluginPlatform ?? {}}
+                onDismiss={() => {
+                  props.dispatch({ type: 'close-settings' });
+                }}
               />
             )}
           </div>

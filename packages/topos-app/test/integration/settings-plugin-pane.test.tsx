@@ -9,8 +9,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppSettings } from '@/app/composition/AppSettings.js';
 import { initialState } from '@/app/composition/app-state.js';
 import { pluginCatalogRowsOf } from '@/features/capabilities/data/index.js';
+import {
+  connectSurface,
+  requestDismiss,
+  restoreMessageChannel,
+  useTestMessageChannel,
+} from '@/../test/fixtures/surface-port';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  restoreMessageChannel();
+});
 
 const KEY = 'plugin:fixture.alpha:alpha-settings';
 
@@ -102,5 +111,40 @@ describe('设置弹窗里的插件那一格', () => {
 
     fireEvent.click(paneButton('user') as HTMLElement);
     expect(document.querySelector('[data-settings-notice]')).toBeNull();
+  });
+
+  it('焦点在插件界面里按 Esc（界面未认领）：与键盘 Esc 走同一条关闭通道', async () => {
+    useTestMessageChannel();
+    const dispatch = vi.fn();
+    render(
+      <AppSettings
+        scheme={initialState().scheme}
+        dispatch={dispatch}
+        models={[]}
+        onSaveName={() => undefined}
+        pluginCatalog={catalogIn('active')}
+        pluginPlatform={{
+          bridge: {
+            previewOrigin: 'http://127.0.0.1:43110',
+            call: async (method: string) =>
+              method === 'plugin.surface.open'
+                ? {
+                    path: '/plugin-surface/opaque/dist/settings.html',
+                    nonce: 'settings-nonce',
+                    sessionToken: 'settings-session',
+                    generation: 1,
+                  }
+                : {},
+          },
+        }}
+      />,
+    );
+    fireEvent.click(paneButton(KEY) as HTMLElement);
+    const port = await connectSurface('alpha-settings', { nonce: 'settings-nonce', generation: 1 });
+    await requestDismiss(port, 'r1');
+    expect(dispatch.mock.calls).toEqual([[{ type: 'close-settings' }]]);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(dispatch.mock.calls[1]).toEqual(dispatch.mock.calls[0]);
   });
 });
