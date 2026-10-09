@@ -16,11 +16,11 @@
  */
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import type { ArtifactThumbnail } from '@/platform/host/contracts/artifact-listings.js';
+import type { FileThumbnail } from '@/platform/host/contracts/file-thumbnail.js';
 // 走功能模块的公开门面，不摸它的私有文件——`module-boundaries` 那条门禁拦着。
-import type { RetrievedPayload } from '@/features/library/index.js';
+import type { RetrievedPayload } from '@/features/file-preview/index.js';
 
-export type ThumbnailSource = (id: string) => Promise<ArtifactThumbnail>;
+export type ThumbnailSource = (id: string) => Promise<FileThumbnail>;
 
 const ThumbnailSourceContext = createContext<ThumbnailSource | undefined>(undefined);
 
@@ -83,7 +83,7 @@ export const THUMBNAIL_FALLBACK_MAX_BYTES = 8 * 1024 * 1024;
  * 它不是"绕过宿主"：宿主那一档仍然是首选（真缩过的图只有几十 KB，省的是传输与内存），
  * 这一条只在首选答不出时兜底，且有 {@link THUMBNAIL_FALLBACK_MAX_BYTES} 封顶。
  */
-export function useArtifactThumbnail(
+export function useFileThumbnail(
   id: string,
   fallback?: {
     readonly retrieve?: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined;

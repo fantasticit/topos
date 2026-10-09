@@ -9,13 +9,13 @@ import {
   decodePreviewText,
   previewModeOf,
   type RetrievedPayload,
-} from '@/features/library/index.js';
+} from '@/features/file-preview/index.js';
 import {
   failureTextOf,
   useInlineFile,
   type InlineFileTab,
 } from '@/features/conversation/ui/transcript/inline-file-state.js';
-import { ArtifactFileIdentity } from '@/features/conversation/ui/transcript/ArtifactFileIdentity.js';
+import { FileIdentity } from '@/features/conversation/ui/transcript/FileIdentity.js';
 import styles from '@/features/conversation/ui/transcript/inline-file-preview.module.css';
 
 /**
@@ -58,7 +58,7 @@ function TabRow(props: { active: InlineFileTab; onPick: (tab: InlineFileTab) => 
 }
 
 export function InlineFilePreview(props: {
-  artifactId: string;
+  fileId: string;
   name: string;
   bytes?: number | undefined;
   /** 这一版顶替了哪一版。有值即「修改」，没有即「新增」。 */
@@ -92,7 +92,7 @@ export function InlineFilePreview(props: {
   return (
     <div
       className={styles.card ?? ''}
-      data-inline-file={props.artifactId}
+      data-inline-file={props.fileId}
       data-inline-file-name={props.name}
       data-inline-file-state={phase}
       data-inline-file-open={String(open)}
@@ -107,7 +107,7 @@ export function InlineFilePreview(props: {
         className={styles.head ?? ''}
         block
         aria-expanded={open}
-        data-artifact-card={props.artifactId}
+        data-artifact-card={props.fileId}
         onClick={view.toggle}
       >
         {/*
@@ -121,8 +121,8 @@ export function InlineFilePreview(props: {
          * 修法不是加一条更强的覆盖，而是**不再猜别人的内部结构**：布局挂在这一层，
          * 与 antd 渲染成什么样无关。同一个错误在执行日志那一屏也犯过一遍。
          */}
-        <span className={styles.row ?? ''} data-inline-file-row={props.artifactId}>
-          <ArtifactFileIdentity
+        <span className={styles.row ?? ''} data-inline-file-row={props.fileId}>
+          <FileIdentity
             name={props.name}
             bytes={props.bytes}
             change={props.supersedes === undefined ? 'added' : 'modified'}
@@ -137,8 +137,8 @@ export function InlineFilePreview(props: {
             className={styles.sideEntry ?? ''}
             aria-label="在右侧预览栏中放大查看"
             title="在右侧预览栏中放大查看"
-            data-artifact-open={props.artifactId}
-            data-inline-file-zoom={props.artifactId}
+            data-artifact-open={props.fileId}
+            data-inline-file-zoom={props.fileId}
             icon={<Sidebar size={16} />}
             onClick={view.openSide}
           />

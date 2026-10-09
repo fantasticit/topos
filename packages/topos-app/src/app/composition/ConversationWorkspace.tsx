@@ -19,7 +19,7 @@ import type {
   SubagentLogPort,
   TeamBoardData,
 } from '@/features/conversation/model/index.js';
-import { type TranscriptState } from '@/features/conversation/model/index.js';
+import { transcriptFilesOf, type TranscriptState } from '@/features/conversation/model/index.js';
 import { ThumbnailSourceProvider, type ThumbnailSource } from '@/features/conversation/index.js';
 import type { SummonPort } from '@/features/launchpad/application/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
@@ -209,6 +209,14 @@ function inspectorSectionsOf(
       };
 }
 
+/**
+ * 回放补行要的这条会话的文件：资料库那张表的形状停在这一层，转录只认通用文件记录
+ * （硬切 C3b）。按「表 + 会话」记一次：表里是会话查询那一份，线性扫一遍。
+ */
+function useTranscriptFiles(library: readonly LibraryRow[], sessionId: string | undefined) {
+  return useMemo(() => transcriptFilesOf(library, sessionId ?? null), [library, sessionId]);
+}
+
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const { view } = props;
   /*
@@ -229,6 +237,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
     props.transcript.lastSeq,
   );
   const { visiblePreview } = view;
+  const transcriptFiles = useTranscriptFiles(props.library, props.current?.sessionId);
   /*
    * 交给转录的事件回调在这里钉住身份：转录是 `memo` 过、按身份比较入参的，而这几样在
    * 上游每次渲染都现造。稳定身份避免无关帧重画整份转录，同时转发到最新实现，免得事件
@@ -343,8 +352,8 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                             session={props.current}
                             externalTurnActions={props.externalTurnActions}
                             externalExecution={props.externalExecution}
-                            library={props.library}
-                            libraryOmitted={props.libraryOmitted}
+                            files={transcriptFiles}
+                            filesOmitted={props.libraryOmitted}
                             board={props.board}
                             scrollPaneRef={view.setPane}
                             onOpenLibrary={openLibrary}

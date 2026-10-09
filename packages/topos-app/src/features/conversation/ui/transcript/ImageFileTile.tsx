@@ -19,15 +19,15 @@ import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineF
 import { formatBytes } from '@/features/conversation/model/transcript/transcript-model.js';
 import { failureTextOf } from '@/features/conversation/ui/transcript/inline-file-state.js';
 import {
-  useArtifactThumbnail,
+  useFileThumbnail,
   type ThumbnailView,
 } from '@/features/conversation/ui/transcript/thumbnail-source.js';
-import type { RetrievedPayload } from '@/features/library/index.js';
+import type { RetrievedPayload } from '@/features/file-preview/index.js';
 import { useOnScreen } from '@/shared/lib/use-on-screen.js';
-import styles from '@/features/conversation/ui/transcript/image-artifacts.module.css';
+import styles from '@/features/conversation/ui/transcript/image-files.module.css';
 
 export interface ImageTileProps {
-  readonly artifactId: string;
+  readonly fileId: string;
   readonly name: string;
   readonly bytes?: number | undefined;
   readonly supersedes?: string | undefined;
@@ -44,7 +44,7 @@ export interface ImageTileProps {
 /**
  * 占位那一档的正文：**名字 · 多大 · 下一步**。
  *
- * 「多大」用的是产物自己的字节数（`artifact.published` 带着它），不需要解开这张图——
+ * 「多大」用的是文件块里那一份自己的字节数，不需要解开这张图——
  * 而解不开这张图正是走到这一档的原因。
  */
 function Placeholder(props: {
@@ -80,7 +80,7 @@ function TileBody(props: ImageTileProps & { view: ThumbnailView }) {
         type="text"
         className={styles.hit ?? ''}
         aria-label={`放大查看图片：${props.name}`}
-        data-image-tile-open={props.artifactId}
+        data-image-tile-open={props.fileId}
         onClick={(event) => props.onOpen(view.src, event.currentTarget.getBoundingClientRect())}
       >
         {/* 行内容包在自己的一层里，布局挂在这一层——不去猜按钮内部会不会替我们包一层。 */}
@@ -120,8 +120,8 @@ function TileBody(props: ImageTileProps & { view: ThumbnailView }) {
               type="link"
               size="small"
               className={styles.placeholderAction ?? ''}
-              data-image-tile-fallback={props.artifactId}
-              onClick={() => props.onOpenSidePreview?.(props.artifactId)}
+              data-image-tile-fallback={props.fileId}
+              onClick={() => props.onOpenSidePreview?.(props.fileId)}
             >
               在预览栏中打开原图
             </Button>
@@ -140,7 +140,7 @@ function TileBody(props: ImageTileProps & { view: ThumbnailView }) {
   );
 }
 
-export function ImageArtifactTile(props: ImageTileProps) {
+export function ImageFileTile(props: ImageTileProps) {
   /*
    * **滚到眼前才去取。** 一轮可以产出几十张图，而轨上同时看得见的只有三四张；
    * 全部一起取买到的是一次几十兆的解码与传输，而用户一张都没看。没滚到的那些停在
@@ -153,7 +153,7 @@ export function ImageArtifactTile(props: ImageTileProps) {
    * `bytes` 是产物自己报的大小，用来给那条退路封顶——**不解开这张图**，而解不开
    * 正是走到这一档的原因。
    */
-  const view = useArtifactThumbnail(props.artifactId, {
+  const view = useFileThumbnail(props.fileId, {
     retrieve: props.onRetrieve,
     bytes: props.bytes,
     enabled: onScreen,
@@ -162,7 +162,7 @@ export function ImageArtifactTile(props: ImageTileProps) {
     <figure
       ref={tile}
       className={styles.tile ?? ''}
-      data-image-tile={props.artifactId}
+      data-image-tile={props.fileId}
       data-image-tile-name={props.name}
       data-image-tile-state={view.phase}
       data-image-tile-change={props.supersedes === undefined ? 'added' : 'modified'}
@@ -173,7 +173,7 @@ export function ImageArtifactTile(props: ImageTileProps) {
          * 命令行与还没接上取件口的宿主都落在这一档；那仍然是一个能用的入口。
          */
         <InlineFilePreview
-          artifactId={props.artifactId}
+          fileId={props.fileId}
           name={props.name}
           bytes={props.bytes}
           supersedes={props.supersedes}

@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import { publishedLibraryRowOf } from '@/features/library/model/library-live.js';
 import type { ServerFrame } from '@topos/core/protocol';
-import { publishedFileFrame } from '@/../test/fixtures/file-frames';
+import { libraryOwnerPublishedFrame } from '@/../test/fixtures/file-frames';
 
 function publishFrame(id: string): ServerFrame {
   return {
@@ -19,7 +19,7 @@ function publishFrame(id: string): ServerFrame {
     seq: 1,
     ts: 1,
     kind: 'event',
-    event: publishedFileFrame({
+    event: libraryOwnerPublishedFrame({
       id,
       name: '报告.md',
       kind: 'document',

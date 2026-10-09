@@ -29,6 +29,7 @@ export {
 } from '@/features/conversation/model/requests/pending-request.js';
 export { runInFlight } from '@/features/conversation/model/run-phase.js';
 export { latestArtifactOf } from '@/features/conversation/model/session-artifacts.js';
+export { transcriptFilesOf } from '@/features/conversation/model/session-files.js';
 export { titledSessions } from '@/features/conversation/model/session-title.js';
 export { type UiSession } from '@/features/conversation/model/session.js';
 export {

@@ -6,7 +6,7 @@ import {
   applyFrame,
   emptyTranscript,
 } from '@/features/conversation/model/transcript/transcript-model.js';
-import { PUBLISHED_FRAME_TYPE } from '@/shared/lib/artifact-frames.js';
+import { pluginEventType } from '@topos/plugin-contract';
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { type LaunchpadAsset } from '@/features/launchpad/model/launchpad-asset.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
@@ -56,12 +56,21 @@ function frame(seq: number, event: object): ServerFrame {
   return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
 }
 
-/** 资料库插件的发布帧（命名空间事件，解码后落在逃生舱里）。 */
-function published(artifact: Record<string, unknown>): Record<string, unknown> {
+/** 资料库插件的发布帧（命名空间事件，解码后落在逃生舱里）：正文是一个通用文件块。 */
+const PUBLISHED_FRAME_TYPE = pluginEventType('@topos/plugin-artifact', 'published');
+
+function published(file: {
+  readonly id: string;
+  readonly name: string;
+  readonly bytes: number;
+}): Record<string, unknown> {
   return {
     type: '$unknown',
     unknownType: PUBLISHED_FRAME_TYPE,
-    payload: { type: PUBLISHED_FRAME_TYPE, artifact },
+    payload: {
+      type: PUBLISHED_FRAME_TYPE,
+      display: { title: '已发布产物', blocks: [{ kind: 'files', files: [file] }] },
+    },
   };
 }
 

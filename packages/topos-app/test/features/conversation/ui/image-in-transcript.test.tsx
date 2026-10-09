@@ -72,7 +72,7 @@ function paint(
   frames: readonly ServerFrame[],
   thumbnail: (id: string) => Promise<ArtifactThumbnail> = async () => READY,
   extra: {
-    onOpenArtifact?: (id: string) => void;
+    onOpenFile?: (id: string) => void;
     sidePreviewId?: string;
     /** 取原件那条路。缺省答一份图片——那正是"缩不出来就顶上"的常态。 */
     retrieve?: () => Promise<{ mediaType: string; bytes: string } | undefined>;
@@ -89,7 +89,7 @@ function paint(
         transcript={state}
         session={undefined}
         onRetrieve={retrieve}
-        {...(extra.onOpenArtifact === undefined ? {} : { onOpenFile: extra.onOpenArtifact })}
+        {...(extra.onOpenFile === undefined ? {} : { onOpenFile: extra.onOpenFile })}
         {...(extra.sidePreviewId === undefined ? {} : { sidePreviewId: extra.sidePreviewId })}
       />
     </ThumbnailSourceProvider>,
@@ -239,7 +239,7 @@ describe('对话流里的图片产物', () => {
   it('连原件都顶不上时给占位，并指到一个真能点的地方', async () => {
     const open = vi.fn();
     paint([published(1, 'a1', 'huge.png')], async () => ({ state: 'unavailable' }), {
-      onOpenArtifact: open,
+      onOpenFile: open,
       retrieve: async () => ({ mediaType: 'application/octet-stream', bytes: 'BBBB' }),
     });
 
@@ -293,7 +293,10 @@ describe('对话流里的图片产物', () => {
     paint([
       published(1, 'v1', 'page-99.png'),
       published(2, 'v2', 'page-99.png'),
-      frame(3, supersededFileFrame('v1', 'v2')),
+      frame(
+        3,
+        supersededFileFrame('v1', { id: 'v2', name: 'page-99.png', mediaType: 'image/png' }),
+      ),
     ]);
 
     await waitFor(() => {
@@ -328,9 +331,7 @@ describe('对话流里的图片产物', () => {
 });
 
 describe('放大查看', () => {
-  async function opened(
-    extra: { sidePreviewId?: string; onOpenArtifact?: (id: string) => void } = {},
-  ) {
+  async function opened(extra: { sidePreviewId?: string; onOpenFile?: (id: string) => void } = {}) {
     const painted = paint(
       [published(1, 'a1', 'a.png'), published(2, 'a2', 'b.png'), published(3, 'a3', 'c.png')],
       async () => READY,

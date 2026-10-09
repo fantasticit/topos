@@ -73,7 +73,7 @@ export function filePresentationOf(name: string): FilePresentation {
  * 它不包含任何动作，因此同一份信息既能放进可展开卡，也能放进只跳转的降级入口；
  * 长名称只会压缩中间文字列，不会挤走右侧动作。
  */
-export function ArtifactFileIdentity(props: {
+export function FileIdentity(props: {
   readonly name: string;
   readonly bytes?: number | undefined;
   readonly change: 'added' | 'modified';

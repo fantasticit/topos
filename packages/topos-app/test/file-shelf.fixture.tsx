@@ -77,7 +77,7 @@ const frames: readonly ServerFrame[] = [
   frame(7, publishedFileFrame(fileOf('i2', '暗色界面截图.png', 'image/png', 31_002))),
   frame(8, publishedFileFrame(fileOf('v1', 'src/answer.ts', 'text/plain', 42))),
   frame(9, publishedFileFrame(fileOf('v2', 'src/answer.ts', 'text/plain', 64))),
-  frame(10, supersededFileFrame('v1', 'v2')),
+  frame(10, supersededFileFrame('v1', fileOf('v2', 'src/answer.ts', 'text/plain', 64))),
   frame(
     11,
     {

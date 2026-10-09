@@ -9,14 +9,14 @@
  * 此前这里最多摆 3 张，剩下的压成一句「另有 N 张图片未在此展示 · 在「我的文件」中查看」。
  * 那个上限买到的是一行固定高度，代价是**用户要去另一个地方才看得到自己这一轮的产出**——
  * 而那正是这一块当初存在的理由。现在这一轮产出几张就摆几张，轨两端各有一颗翻页钮；
- * **没滚到的那些不去取**（`useOnScreen` → `useArtifactThumbnail` 的 `enabled`），
+ * **没滚到的那些不去取**（`useOnScreen` → `useFileThumbnail` 的 `enabled`），
  * 所以"全都摆出来"不等于"全都下载下来"。
  *
  * ## 缩略图不是原图
  *
- * 每一格的内容来自宿主的 `library.thumbnail`（走 `preview.seam` 的 `thumbnail` 那一格），
+ * 每一格的内容来自宿主的缩略图提供方（走 `preview.seam` 的 `thumbnail` 那一格），
  * **不是把原图搬进来由 CSS 缩下来**：一屏可能有十几张图，现场那四张是 1.9 MB 一张。
- * 拿不到那一档时退回内嵌文件行（在 `ImageArtifactTile` 里）。
+ * 拿不到那一档时退回内嵌文件行（在 `ImageFileTile` 里）。
  *
  * ## 与右侧预览栏互斥
  *
@@ -28,24 +28,24 @@ import { Button } from 'antd';
 import { CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { isImageArtifactRow } from '@/features/conversation/model/transcript/transcript-images.js';
+import { isImageFileRow } from '@/features/conversation/model/transcript/transcript-images.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import {
-  ImageArtifactTile,
+  ImageFileTile,
   type ImageTileProps,
-} from '@/features/conversation/ui/transcript/ImageArtifactTile.js';
+} from '@/features/conversation/ui/transcript/ImageFileTile.js';
 import { ImageLightbox, type MotionRect } from '@/shared/ui/ImageLightbox.js';
-import { imageMediaTypeOf, type RetrievedPayload } from '@/features/library/index.js';
-import styles from '@/features/conversation/ui/transcript/image-artifacts.module.css';
+import { imageMediaTypeOf, type RetrievedPayload } from '@/features/file-preview/index.js';
+import styles from '@/features/conversation/ui/transcript/image-files.module.css';
 
 /** 行标识去掉前缀就是产物标识——与产物行那一路取的是同一个。 */
 function artifactIdOf(row: GuiRow): string {
-  return row.id.replace(/^artifact-/, '');
+  return row.fileId ?? row.id;
 }
 
 export interface ImageGridProps {
   readonly rows: readonly GuiRow[];
-  readonly onOpenArtifact?: ((id: string) => void) | undefined;
+  readonly onOpenFile?: ((id: string) => void) | undefined;
   readonly onRetrieve?: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined;
   readonly sidePreviewId?: string | undefined;
   readonly onCloseSidePreview?: (() => void) | undefined;
@@ -102,11 +102,11 @@ function useRailEdges(track: React.RefObject<HTMLDivElement | null>, count: numb
   return edges;
 }
 
-export function ImageArtifactGrid(props: ImageGridProps) {
+export function ImageFileGrid(props: ImageGridProps) {
   const [open, setOpen] = useState<OpenAt | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const track = useRef<HTMLDivElement | null>(null);
-  const tiles = props.rows.filter(isImageArtifactRow);
+  const tiles = props.rows.filter(isImageFileRow);
   const edges = useRailEdges(track, tiles.length);
   const items = tiles.map((row) => ({
     id: artifactIdOf(row),
@@ -168,7 +168,7 @@ export function ImageArtifactGrid(props: ImageGridProps) {
         data-image-grid-count={String(tiles.length)}
       >
         {tiles.map((row, index) => (
-          <ImageArtifactTile
+          <ImageFileTile
             key={row.id}
             {...tilePropsOf(row, props)}
             onOpen={(thumbnail, rect) => openAt(index, thumbnail, rect)}
@@ -208,15 +208,15 @@ function RailButton(props: { side: 'start' | 'end'; onClick: () => void }) {
 
 /** 一格要的那几项，逐字段挑——`GuiRow` 上还有一堆与图片无关的东西。 */
 function tilePropsOf(row: GuiRow, props: ImageGridProps): Omit<ImageTileProps, 'onOpen'> {
-  const artifactId = artifactIdOf(row);
+  const fileId = artifactIdOf(row);
   return {
-    artifactId,
-    name: row.name ?? artifactId,
+    fileId,
+    name: row.name ?? fileId,
     bytes: row.bytes,
     supersedes: row.supersedes,
     outdated: row.status === 'superseded',
     onRetrieve: props.onRetrieve,
-    onOpenSidePreview: props.onOpenArtifact,
+    onOpenSidePreview: props.onOpenFile,
     sidePreviewId: props.sidePreviewId,
     onCloseSidePreview: props.onCloseSidePreview,
   };

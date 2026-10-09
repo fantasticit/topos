@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-import { type RetrievedPayload } from '@/features/library/index.js';
+import { type RetrievedPayload } from '@/features/file-preview/index.js';
 
 /**
  * 内嵌文件卡的状态机。**从组件里拆出来**，是因为那边已经装不下了（单函数 100 行的闸）。
@@ -13,15 +13,13 @@ export type InlineFilePhase = 'collapsed' | 'loading' | 'expanded' | 'failed';
 export type InlineFileTab = 'diff' | 'before' | 'after';
 
 export interface InlineFileInput {
-  readonly artifactId: string;
+  readonly fileId: string;
   readonly supersedes?: string | undefined;
   readonly onRetrieve: (id: string) => Promise<RetrievedPayload | undefined>;
   /**
    * 右侧预览栏此刻摆的是哪一件。
    *
-   * **它是互斥的判据**：那一栏一开，转录列的栅格就从一栏变两栏
-   * （`app-transcript.module.css` 的 `.transcriptLayout[data-preview-open='true']`），
-   * 正文列当场窄掉一半——用户实测原话「点开后，收不回宽度了」说的就是这件事：
+   * **它是互斥的判据**：那一栏（宿主那一侧的预览列）一开，转录列当场窄掉一半——用户实测原话「点开后，收不回宽度了」说的就是这件事：
    * 收起内嵌卡当然收不回，宽度是那一栏拿走的。
    */
   readonly sidePreviewId?: string | undefined;
@@ -35,12 +33,12 @@ export function useInlineFile(input: InlineFileInput) {
   const [previous, setPrevious] = useState<RetrievedPayload | null>(null);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   const [tab, setTab] = useState<InlineFileTab>('after');
-  const { artifactId, supersedes, onRetrieve } = input;
+  const { fileId, supersedes, onRetrieve } = input;
 
   const load = useCallback(async () => {
     setPhase('loading');
     try {
-      const retrieved = await onRetrieve(artifactId);
+      const retrieved = await onRetrieve(fileId);
       if (retrieved === undefined) {
         setFailure(undefined);
         setPhase('failed');
@@ -61,10 +59,10 @@ export function useInlineFile(input: InlineFileInput) {
       setFailure(error instanceof Error ? error.message : String(error));
       setPhase('failed');
     }
-  }, [artifactId, onRetrieve, supersedes]);
+  }, [fileId, onRetrieve, supersedes]);
 
   const expand = () => {
-    if (input.sidePreviewId === artifactId) {
+    if (input.sidePreviewId === fileId) {
       input.onCloseSidePreview?.();
     }
     if (payload === null) {
@@ -87,7 +85,7 @@ export function useInlineFile(input: InlineFileInput) {
   /** 放大到右侧那一栏：**内嵌这一份同时收起**，同一份内容同一时刻只出现一次。 */
   const openSide = () => {
     setPhase('collapsed');
-    input.onOpenSidePreview?.(artifactId);
+    input.onOpenSidePreview?.(fileId);
   };
 
   return { phase, payload, previous, failure, tab, setTab, toggle, openSide };

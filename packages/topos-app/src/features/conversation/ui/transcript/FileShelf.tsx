@@ -1,11 +1,11 @@
 import { CaretRight, Files } from '@phosphor-icons/react';
 
-import { isArtifactOverflowRow } from '@/features/conversation/model/transcript/transcript-artifacts.js';
-import { splitImageArtifacts } from '@/features/conversation/model/transcript/transcript-images.js';
-import { ImageArtifactGrid } from '@/features/conversation/ui/transcript/ImageArtifactGrid.js';
+import { isFileOverflowRow } from '@/features/conversation/model/transcript/transcript-files.js';
+import { splitImageFiles } from '@/features/conversation/model/transcript/transcript-images.js';
+import { ImageFileGrid } from '@/features/conversation/ui/transcript/ImageFileGrid.js';
 import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview.js';
-import { ArtifactFileIdentity } from '@/features/conversation/ui/transcript/ArtifactFileIdentity.js';
-import type { RetrievedPayload } from '@/features/library/index.js';
+import { FileIdentity } from '@/features/conversation/ui/transcript/FileIdentity.js';
+import type { RetrievedPayload } from '@/features/file-preview/index.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
 
@@ -13,13 +13,13 @@ import styles from '@/features/conversation/ui/transcript/app-transcript.module.
  * 一件产物。**它是转录里的一行**，位置就是它的归属：产出它的那一轮。
  *
  * 此前产物不进转录——从我的文件按会话查一遍再整批挂到最后一个助手块上，于是上一轮的
- * 文件永远显示在最新一轮。协议里 `artifact.published` 一直都在（命令行早就消费了），
+ * 文件永远显示在最新一轮。文件块一直随帧到达（命令行早就消费了），
  * 只有这一端没接。
  */
-export function ArtifactShelf(props: {
+export function FileShelf(props: {
   rows: readonly GuiRow[];
   onOpenLibrary?: (() => void) | undefined;
-  onOpenArtifact?: ((id: string) => void) | undefined;
+  onOpenFile?: ((id: string) => void) | undefined;
   onRetrieve?: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined;
   sidePreviewId?: string | undefined;
   onCloseSidePreview?: (() => void) | undefined;
@@ -30,13 +30,13 @@ export function ArtifactShelf(props: {
    * 分流的判断放在这一层，是因为它已经是"这一轮的产物"那一层；别处不必认识图片。
    * 图排在前面：用户要看的就是图，而文件行是次要的（`ux-image-in-transcript-v1`）。
    */
-  const split = splitImageArtifacts(props.rows);
+  const split = splitImageFiles(props.rows);
   return (
     <div className={styles.artifactShelf} data-artifact-shelf="true" aria-label="本轮产物">
       {split.images.length === 0 ? null : (
-        <ImageArtifactGrid
+        <ImageFileGrid
           rows={split.images}
-          onOpenArtifact={props.onOpenArtifact}
+          onOpenFile={props.onOpenFile}
           onRetrieve={props.onRetrieve}
           sidePreviewId={props.sidePreviewId}
           onCloseSidePreview={props.onCloseSidePreview}
@@ -57,11 +57,11 @@ export function ArtifactShelf(props: {
           data-artifact-files-layout="responsive-grid"
         >
           {split.others.map((row) => (
-            <ArtifactRow
+            <FileRow
               key={row.id}
               row={row}
               onOpenLibrary={props.onOpenLibrary}
-              onOpenArtifact={props.onOpenArtifact}
+              onOpenFile={props.onOpenFile}
               onRetrieve={props.onRetrieve}
               sidePreviewId={props.sidePreviewId}
               onCloseSidePreview={props.onCloseSidePreview}
@@ -73,10 +73,10 @@ export function ArtifactShelf(props: {
   );
 }
 
-export function ArtifactRow(props: {
+export function FileRow(props: {
   row: GuiRow;
   onOpenLibrary?: (() => void) | undefined;
-  onOpenArtifact?: ((id: string) => void) | undefined;
+  onOpenFile?: ((id: string) => void) | undefined;
   /**
    * 取这件产物的内容。**给了就地展开，不给沿用老形态**（点一下把预览栏拉出来）。
    *
@@ -88,26 +88,26 @@ export function ArtifactRow(props: {
   sidePreviewId?: string | undefined;
   onCloseSidePreview?: (() => void) | undefined;
 }) {
-  if (isArtifactOverflowRow(props.row)) {
+  if (isFileOverflowRow(props.row)) {
     return (
-      <ArtifactOverflowRow
+      <FileOverflowRow
         hidden={props.row.overflow ?? 0}
         {...(props.onOpenLibrary === undefined ? {} : { onOpenLibrary: props.onOpenLibrary })}
       />
     );
   }
   const bytes = props.row.bytes;
-  const artifactId = props.row.id.replace(/^artifact-/, '');
+  const fileId = props.row.fileId ?? props.row.id;
   if (props.onRetrieve !== undefined) {
     return (
       <InlineFilePreview
-        artifactId={artifactId}
-        name={props.row.name ?? artifactId}
+        fileId={fileId}
+        name={props.row.name ?? fileId}
         bytes={bytes}
         supersedes={props.row.supersedes}
         outdated={props.row.status === 'superseded'}
         onRetrieve={props.onRetrieve}
-        onOpenSidePreview={props.onOpenArtifact}
+        onOpenSidePreview={props.onOpenFile}
         sidePreviewId={props.sidePreviewId}
         onCloseSidePreview={props.onCloseSidePreview}
       />
@@ -118,11 +118,11 @@ export function ArtifactRow(props: {
       role="button"
       tabIndex={0}
       className={styles.artifact ?? ''}
-      data-artifact-card={artifactId}
+      data-artifact-card={fileId}
       data-row="artifact"
       onClick={() => {
-        if (props.onOpenArtifact !== undefined) {
-          props.onOpenArtifact(artifactId);
+        if (props.onOpenFile !== undefined) {
+          props.onOpenFile(fileId);
           return;
         }
         props.onOpenLibrary?.();
@@ -132,15 +132,15 @@ export function ArtifactRow(props: {
           return;
         }
         event.preventDefault();
-        if (props.onOpenArtifact !== undefined) {
-          props.onOpenArtifact(artifactId);
+        if (props.onOpenFile !== undefined) {
+          props.onOpenFile(fileId);
           return;
         }
         props.onOpenLibrary?.();
       }}
     >
-      <ArtifactFileIdentity
-        name={props.row.name ?? artifactId}
+      <FileIdentity
+        name={props.row.name ?? fileId}
         bytes={bytes}
         change={props.row.supersedes === undefined ? 'added' : 'modified'}
         outdated={props.row.status === 'superseded'}
@@ -155,13 +155,13 @@ export function ArtifactRow(props: {
 /**
  * **没画出来的那些有一行交代。**
  *
- * 一轮的交付物列表有上限（`transcript-artifacts.ts` 的 `TURN_ARTIFACT_LIMIT`）。省略
+ * 一轮的交付物列表有上限（`transcript-artifacts.ts` 的 `TURN_FILE_LIMIT`）。省略
  * 掉的那些**只是没画**——我的文件里一条不少，所以这一行必须说得出还有多少份，并且点得
  * 进去。默默少几行是本仓明令禁止的形态（`rules/user-facing-copy.md`）。
  *
  * 沿用产物行自己那套样式与键盘行为：它在用户眼里就是这一列的最后一行，不是另一种东西。
  */
-function ArtifactOverflowRow(props: { hidden: number; onOpenLibrary?: (() => void) | undefined }) {
+function FileOverflowRow(props: { hidden: number; onOpenLibrary?: (() => void) | undefined }) {
   const open = () => props.onOpenLibrary?.();
   return (
     <div

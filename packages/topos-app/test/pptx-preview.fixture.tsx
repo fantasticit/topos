@@ -56,7 +56,7 @@ async function main(): Promise<void> {
     preview = (
       <div style={{ width: 900 }}>
         <InlineFilePreview
-          artifactId={payload.id}
+          fileId={payload.id}
           name={payload.name}
           bytes={bytes.byteLength}
           onRetrieve={async () => payload}

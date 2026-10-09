@@ -15,6 +15,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { transcriptFilesOf } from '@/features/conversation/model/session-files.js';
 import {
   applyFrame,
   emptyTranscript,
@@ -140,7 +141,7 @@ describe('产物跟着轮次走', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={library}
+        files={transcriptFilesOf(library, 's1')}
         historicalRunIds={['original-r1', 'original-r2']}
       />,
     );
@@ -209,7 +210,7 @@ describe('产物跟着轮次走', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={library}
+        files={transcriptFilesOf(library, 's1')}
         historicalRunIds={['original-r1', 'original-r2']}
       />,
     );
@@ -238,19 +239,22 @@ describe('产物跟着轮次走', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={[
-          {
-            id: 'same-turn-artifact',
-            name: 'same-turn.md',
-            kind: 'document',
-            status: 'available',
-            bytes: 10,
-            createdAt: 1,
-            mediaType: 'text/markdown',
-            sessionId: 's1',
-            runId: 'original-r1',
-          },
-        ]}
+        files={transcriptFilesOf(
+          [
+            {
+              id: 'same-turn-artifact',
+              name: 'same-turn.md',
+              kind: 'document',
+              status: 'available',
+              bytes: 10,
+              createdAt: 1,
+              mediaType: 'text/markdown',
+              sessionId: 's1',
+              runId: 'original-r1',
+            },
+          ],
+          's1',
+        )}
         historicalRunIds={['original-r1']}
       />,
     );

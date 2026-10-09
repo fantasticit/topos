@@ -8,6 +8,7 @@
  * 收起回没回去、取不到时说不说话。文案与配色一个字都不断言。
  */
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -54,6 +55,37 @@ function head(id: string): Element {
 
 function stateOf(id: string): string | null | undefined {
   return card(id)?.getAttribute('data-inline-file-state');
+}
+
+/**
+ * 宿主那一侧的右侧预览栏（`ConversationWorkspace` 的 `visiblePreview`）：转录只经
+ * `onOpenFile` / `sidePreviewId` / `onCloseSidePreview` 与它说话，自己不再立一份本地预览。
+ */
+function SidePreviewHarness(props: {
+  transcript: TranscriptState;
+  onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
+}) {
+  const [open, setOpen] = useState<string | undefined>(undefined);
+  return (
+    <>
+      <TranscriptPane
+        transcript={props.transcript}
+        session={undefined}
+        onRetrieve={props.onRetrieve}
+        onOpenFile={setOpen}
+        {...(open === undefined ? {} : { sidePreviewId: open })}
+        onCloseSidePreview={() => setOpen(undefined)}
+      />
+      {open === undefined ? null : <aside data-test-side-preview={open} />}
+    </>
+  );
+}
+
+function sidePreview(): string | null {
+  return (
+    document.querySelector('[data-test-side-preview]')?.getAttribute('data-test-side-preview') ??
+    null
+  );
 }
 
 describe('对话流里的内嵌文件回显', () => {
@@ -123,7 +155,7 @@ describe('对话流里的内嵌文件回显', () => {
     const state = fold([
       frame(1, publishedFileFrame(artifactOf('v1', 'src/a.ts', 'text/plain'))),
       frame(2, publishedFileFrame(artifactOf('v2', 'src/a.ts', 'text/plain'))),
-      frame(3, supersededFileFrame('v1', 'v2')),
+      frame(3, supersededFileFrame('v1', artifactOf('v2', 'src/a.ts', 'text/plain'))),
       frame(4, publishedFileFrame(artifactOf('n1', 'src/b.ts', 'text/plain'))),
     ]);
     const retrieve = vi.fn(async (id: string) =>
@@ -176,7 +208,7 @@ describe('对话流里的内嵌文件回显', () => {
     expect(document.querySelector('[data-artifact-card="a1"]')).not.toBeNull();
   });
 
-  it('点开内嵌预览不会同时打开右侧预览栏，转录列宽度不变', async () => {
+  it('点开内嵌预览不会同时打开右侧预览栏', async () => {
     const state = fold([
       frame(1, publishedFileFrame(artifactOf('a1', 'src/answer.ts', 'text/plain'))),
     ]);
@@ -184,17 +216,14 @@ describe('对话流里的内嵌文件回显', () => {
       Promise.resolve({ mediaType: 'text/plain', bytes: btoa('const answer = 42;') }),
     );
 
-    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+    render(<SidePreviewHarness transcript={state} onRetrieve={retrieve} />);
 
     fireEvent.click(head('a1'));
     await waitFor(() => {
       expect(stateOf('a1')).toBe('expanded');
     });
     // 右侧那一栏一开，转录列的栅格就从一栏变两栏——同一份内容并排两遍，列还被挤窄一半。
-    expect(
-      document.querySelector('[data-view="transcript"]')?.getAttribute('data-preview-open'),
-    ).toBe('false');
-    expect(document.querySelector('[data-preview-overlay]')).toBeNull();
+    expect(sidePreview()).toBeNull();
   });
 
   it('放大到右侧预览栏时内嵌那一份收起来，同一份内容同一时刻只出现一次', async () => {
@@ -205,7 +234,7 @@ describe('对话流里的内嵌文件回显', () => {
       Promise.resolve({ mediaType: 'text/plain', bytes: btoa('const answer = 42;') }),
     );
 
-    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+    render(<SidePreviewHarness transcript={state} onRetrieve={retrieve} />);
 
     fireEvent.click(head('a1'));
     await waitFor(() => {
@@ -214,7 +243,7 @@ describe('对话流里的内嵌文件回显', () => {
 
     fireEvent.click(document.querySelector('[data-artifact-open="a1"]')!);
     await waitFor(() => {
-      expect(document.querySelector('[data-preview-overlay]')).not.toBeNull();
+      expect(sidePreview()).toBe('a1');
     });
     expect(stateOf('a1')).toBe('collapsed');
 
@@ -223,14 +252,14 @@ describe('对话流里的内嵌文件回显', () => {
     await waitFor(() => {
       expect(stateOf('a1')).toBe('expanded');
     });
-    expect(document.querySelector('[data-preview-overlay]')).toBeNull();
+    expect(sidePreview()).toBeNull();
   });
 
   it('有前一版时默认停在差异档，增删改三类各自数得出来', async () => {
     const state = fold([
       frame(1, publishedFileFrame(artifactOf('v1', 'src/a.ts', 'text/plain'))),
       frame(2, publishedFileFrame(artifactOf('v2', 'src/a.ts', 'text/plain'))),
-      frame(3, supersededFileFrame('v1', 'v2')),
+      frame(3, supersededFileFrame('v1', artifactOf('v2', 'src/a.ts', 'text/plain'))),
     ]);
     const retrieve = vi.fn(async (id: string) =>
       Promise.resolve({
@@ -260,7 +289,7 @@ describe('对话流里的内嵌文件回显', () => {
     const state = fold([
       frame(1, publishedFileFrame(artifactOf('v1', 'src/a.ts', 'text/plain'))),
       frame(2, publishedFileFrame(artifactOf('v2', 'src/a.ts', 'text/plain'))),
-      frame(3, supersededFileFrame('v1', 'v2')),
+      frame(3, supersededFileFrame('v1', artifactOf('v2', 'src/a.ts', 'text/plain'))),
     ]);
     const retrieve = vi.fn(async (id: string) =>
       Promise.resolve({ mediaType: 'text/plain', bytes: btoa(`BODY_${id}`) }),
@@ -286,7 +315,7 @@ describe('对话流里的内嵌文件回显', () => {
     const state = fold([
       frame(1, publishedFileFrame(artifactOf('p1', 'ui/a.png', 'image/png'))),
       frame(2, publishedFileFrame(artifactOf('p2', 'ui/a.png', 'image/png'))),
-      frame(3, supersededFileFrame('p1', 'p2')),
+      frame(3, supersededFileFrame('p1', artifactOf('p2', 'ui/a.png', 'image/png'))),
     ]);
     const retrieve = vi.fn(async (id: string) =>
       Promise.resolve({ mediaType: 'image/png', bytes: btoa(`PNG_${id}`) }),

@@ -10,10 +10,6 @@
   overflow: hidden;
 }
 
-.transcriptLayout[data-preview-open='true'] {
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 1fr);
-}
-
 .conversationPane {
   min-width: 0;
   min-height: 0;
@@ -48,26 +44,6 @@
 
 .virtualItem[data-virtual-last='true'] {
   padding-bottom: 0;
-}
-
-.transcriptPreview {
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
-  overflow: hidden;
-}
-
-.transcriptPreview > aside {
-  height: 100%;
-  border-block: 0;
-  border-right: 0;
-  border-radius: 0;
-}
-
-@media (max-width: 1040px) {
-  .transcriptLayout[data-preview-open='true'] {
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 0.85fr);
-  }
 }
 
 /*

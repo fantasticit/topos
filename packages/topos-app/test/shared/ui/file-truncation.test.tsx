@@ -11,6 +11,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { transcriptFilesOf } from '@/features/conversation/model/session-files.js';
 import {
   applyFrame,
   emptyTranscript,
@@ -85,8 +86,8 @@ describe('两处降级交代真的被接上了', () => {
       <TranscriptPane
         transcript={transcriptOf()}
         session={undefined}
-        library={[rowOf('a1')]}
-        libraryOmitted={60_894}
+        files={transcriptFilesOf([rowOf('a1')], null)}
+        filesOmitted={60_894}
       />,
     );
 
@@ -99,7 +100,11 @@ describe('两处降级交代真的被接上了', () => {
 
   it('转录里没截断时那句话不出现：它是降级的交代，不是常驻横幅', () => {
     const view = render(
-      <TranscriptPane transcript={transcriptOf()} session={undefined} library={[rowOf('a1')]} />,
+      <TranscriptPane
+        transcript={transcriptOf()}
+        session={undefined}
+        files={transcriptFilesOf([rowOf('a1')], null)}
+      />,
     );
 
     expect(view.container.querySelector('[data-library-truncated]')).toBeNull();
