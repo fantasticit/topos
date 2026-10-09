@@ -1076,9 +1076,11 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         回放档，CLI 专用翻译 / 脱敏 / 死环境键，Host / CLI / App 依赖与别名，App `'subagent'` 行种类与过渡代码、活动面板子代理
         分支与门禁允许项，UI 措辞表两键；④Wire：验收包 `host/subagent-cards-wire`（真派出 → 卡 → App 转录 → 作证计量 → 计量卡 →
         撤销后回放）、`cli/subagent-cards-cli-wire`（打行 + 撤销后 `topos replay`）；补修 App 统计总览解码丢 `metrics`。
-        截图：活动面板 0 差异，实时卡与执行记录弹窗等价；**历史卡状态字色调有差异，待裁决**（§23.15）。关闭判据：①平台领域字节
-        余 App 4 处（派出 / 等待两条工具摘要，待裁决）②删包闭包被 Team 挡住（去掉 Team 依赖后错误全部是 Team 模块）③空 catalog
-        通过④owner 用例通过。变异见 §23.15（10 组，均逐字节还原）。
+        截图：活动面板 0 差异，实时卡与执行记录弹窗等价。关闭判据：①平台领域字节为 0②删包闭包被 Team 挡住（去掉 Team 依赖后错误
+        全部是 Team 模块，待 C6 后重验）③空 catalog 通过④owner 用例通过。变异见 §23.15（16 组，均逐字节还原）。
+  - [x] C5 后续（用户裁决 2026-10-09，S-APP-11，design §23.15 子节，UX 初稿 → 实现 → 截图验收）：①`ExtensionDisplay` 卡级
+        `status`（六值闭集，只管卡头色调、不进活动面板，缺席回落 `activity.status`），子代理历史卡填写；②派出 / 等待两张工具卡由
+        owner 同键吸收卡接替（入参 + 结果、称呼解析不出不吸收、派出只落日志），App 两条摘要与回查删除，平台领域字节清零。
   - 接口变化（G4 已落地）：C5.4 整体由 G4 完成。`childSessionIdOf` / `isChildSessionId` 已委托 core
     `derivedSessionIdOf` / `parseDerivedSessionId`，`session-id.ts` 新增 `SUBAGENT_PLUGIN_ID` / `SUBAGENT_SESSION_MARK`，
     manifest 登记 `derivedSessions: [{ mark: 'sub', attested: true }]`；`ChildSessionLog` / `ChildRunUsage` 的 `subagentId`
@@ -1140,8 +1142,9 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **App 仍经 `@topos/plugin-work/wire` 过渡窄入口取工作项类型**（C4 引入，C6 / C8 删除）：团队活动面板与名册（C6）、
   活动面板过渡期成员行（`active-dock-legacy.ts`，C6；子代理那一支已随 C5 删除）、外部 Agent 任务列表刷新判据（C8）、`live-state` 的工作项树
   折叠只剩这几个消费者。Work 归属门禁对这一个窄入口登记了允许项，依赖门禁同。Work 台账行因此未关闭。
-- **子代理历史卡状态字色调与派出 / 等待两条工具摘要待裁决**（C5，design §23.15）：前者平台状态字色调只随 `activity.status`，
-  历史卡不带活动摘要即落缺省色；后者需值翻译与同 owner 回查，超出 U4。两者裁决前台账 Subagent 行不关闭。
+- **Subagent 删包验证被 Team 挡住**（C5）：App / CLI / Host 仍依赖 `@topos/plugin-team`，删 {subagent, team, workflow} 闭包
+  装不起来；去掉 Team 依赖后的错误全部是 Team 模块。台账行保持「待迁出」，C6 后重验。（历史卡色调与派出 / 等待摘要两项已按
+  S-APP-11 关闭。）
 - **命令行子代理行改按 G2 通用规则**（C5）：开始帧也打一行、收尾只摆结论首行、`topos replay` 历史行只有「称呼 · 终态」，
   不再逐字重放报告全文。
 - **会话检视列「任务」分区保留为 App 原生的通用活动分区**（C4，偏离 G 文档 K9，主会话 2026-10-08 已接受）。

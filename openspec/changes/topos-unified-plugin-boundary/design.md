@@ -2839,7 +2839,7 @@ Host：直接提交在 `submitUserInput`（`requireModel` 之前）认领，队�
 0 红）；回放不读封存描述符 core 红 1 + 验收 Host 红 1 + CLI 红 1；活动面板去重方向反转 App 红 2；CLI 说明块不进行 红 1；
 计量卡按计量键后缀认领 Host 红 1（验收包真实目录只有一个登记者，0 红，故补合成双插件用例）。
 
-#### 卡级状态与派出 / 等待吸收卡（S-APP-11，UX 初稿，2026-10-09，状态：初稿）
+#### 卡级状态与派出 / 等待吸收卡（S-APP-11，UX 初稿，2026-10-09，状态：已实现）
 
 用户裁决（2026-10-09）解决上面两项待裁决差异。设计源 `packages/topos-app/gallery/derived-cards-draft.html`（真实组件、
 不连宿主、中性合成插件），PNG 由 `assets/render-derived-cards.mjs` 渲染；内容为示例数据。左列现状、右列目标。
@@ -2885,3 +2885,31 @@ stopped`），封存校验与活动摘要同严；平台按它给卡头状态字
 ![S-APP-11b 目标 390px（亮）](assets/ux-c5-tools-draft-after-narrow-light.png)
 ![S-APP-11b 现状 390px（暗）](assets/ux-c5-tools-draft-before-narrow-dark.png)
 ![S-APP-11b 目标 390px（暗）](assets/ux-c5-tools-draft-after-narrow-dark.png)
+
+**实现记录（2026-10-09）**：
+
+- **卡级 `status`**：core `ExtensionDisplay.status?: DisplayMark`，封存校验 `inSet(DISPLAY_MARKS)`（与活动摘要同严）；App 解码
+  闭集外当缺席，`PresentationCard` 的 `data-status` 取 `view.status ?? view.activity?.status`；活动面板只看 `activity`，卡级状态
+  不进面板与总进度（App 用例钉住）。子代理 `historyCardOf` 填 completed→done / failed→failed / interrupted→stopped。
+- **吸收卡**：`@topos/plugin-subagent` 的 `src/tool-cards.ts` 挂在执行后拦截点（并进子代理已有的那次 `attach`，同一个撤销句柄），
+  事件 `plugin.<key>.tool-card`（封存描述符、`modelProjection: none`）；派出那一张只落日志，等待那一张同时发实时帧。称呼：
+  派出走与子代理卡同一个按名缓存的职业名解析器，等待取实时卡上用过的称呼。App 删两条摘要、`ToolNameLookup` 与转录里按键找
+  种子的过渡代码，平台五包领域字节扫描为 0（宽松扫 `subagent` 也为 0）。
+- **Wire**：验收包 `host/subagent-cards-wire` 增点名等待——实时等待卡被同 owner 吸收卡替下（摘要 = 实时卡称呼，正文入参 +
+  结果），撤销插件后回放派出与等待两张工具卡都由封存吸收卡接替，历史卡带卡级 `status: 'done'`。
+- **实现截图**（`gallery/derived-cards-impl.html`：历史卡用真实卡级 `status`；工具卡把实时帧序喂给真实 `applyFrame`、由
+  `TranscriptPane` 现场算吸收，末尾多一次点了认不出标识的等待——不发卡、原工具卡照常）：历史卡实现与初稿目标亮 / 暗 / 390px
+  四组差异像素 0；工具卡收起与展开两组与初稿目标逐像素一致，收起态与现状基线逐像素一致，差异只在末尾多出的那一行未吸收工具卡
+  及其带来的位移。
+
+![S-APP-11a 实现：历史卡（亮）](assets/ux-c5-history-impl-after-light.png)
+![S-APP-11a 实现：历史卡（暗）](assets/ux-c5-history-impl-after-dark.png)
+![S-APP-11b 实现：吸收卡（亮）](assets/ux-c5-tools-impl-after-light.png)
+![S-APP-11b 实现：吸收卡（暗）](assets/ux-c5-tools-impl-after-dark.png)
+![S-APP-11b 实现：吸收卡 390px（亮）](assets/ux-c5-tools-impl-after-narrow-light.png)
+![S-APP-11b 实现：吸收卡 390px（暗）](assets/ux-c5-tools-impl-after-narrow-dark.png)
+
+- **变异**（均逐字节还原）：卡级 status 不进闭集校验 core 红 2；App 解码放过闭集外 status 红 1；等待称呼解析失败仍吸收（退回标识）
+  owner 红 1；吸收键忽略 owner（跨 owner 吸收）App 红 1；回放不读封存描述、改问在线插件 验收 Host 红 1 + CLI 红 1；吸收卡不封存
+  描述符 验收 Host 红 1。
+- **台账**：Subagent 行平台领域字节清零、两处可见差异关闭；仅剩删包闭包被 Team（C6）挡住一项，保持「待迁出」，待 C6 后重验。
