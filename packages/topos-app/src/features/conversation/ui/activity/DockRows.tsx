@@ -95,6 +95,7 @@ function spokenOf(item: GenericDockItem): string {
   return [
     mentionPlainText(item.title),
     item.kindLabel.full,
+    ...item.tags.map((tag) => tag.label),
     item.progress === undefined
       ? undefined
       : `进度 ${String(item.progress.done)} / ${String(item.progress.total)}`,
@@ -122,6 +123,19 @@ function GenericHead(props: { item: GenericDockItem; identity: Identity }) {
               </span>
             )}
           </span>
+          {item.tags
+            // 与类别词说同一句话的那一枚省掉：同一张卡上不把同一件事说两遍。
+            .filter((tag) => tag.label !== item.kindLabel.text)
+            .map((tag, index) => (
+              <span
+                key={`${tag.label}-${String(index)}`}
+                className={styles.rowBadge ?? ''}
+                data-dock-row-badge=""
+                data-tone={tag.tone}
+              >
+                {tag.label}
+              </span>
+            ))}
         </span>
       </span>
       {item.statusLabel === undefined ? null : (
@@ -220,15 +234,32 @@ export function DockRow(props: {
   item: DockItem;
   missing: boolean;
   onNavigate: (rowId: string) => void;
+  /** 挂上就记下高度（离开时从这里收起）。 */
+  measure?: ((node: HTMLLIElement | null) => void) | undefined;
+  /** 正在离开：离开前的高度。此时整行不可交互、不进读屏与 Tab 序列，也不再算面板的一行。 */
+  leavingHeight?: number | undefined;
 }) {
   const item = props.item;
   const identity = dockIdentityOf(item);
+  const leaving = props.leavingHeight !== undefined;
   return (
-    <li className={styles.card ?? ''} data-dock-kind={item.kind} data-tone={identity.tone}>
+    <li
+      ref={props.measure}
+      className={styles.card ?? ''}
+      data-tone={identity.tone}
+      {...(leaving
+        ? {
+            'data-dock-leaving': item.rowId,
+            'aria-hidden': true,
+            inert: true,
+            style: { ['--dock-leave-height' as string]: `${String(props.leavingHeight)}px` },
+          }
+        : { 'data-dock-kind': item.kind })}
+    >
       <Button
         type="text"
         className={styles.rowButton ?? ''}
-        data-dock-row={item.rowId}
+        {...(leaving ? { tabIndex: -1 } : { 'data-dock-row': item.rowId })}
         data-tone={identity.tone}
         {...(item.kind === 'activity' ? { 'aria-label': spokenOf(item) } : {})}
         onClick={() => props.onNavigate(item.rowId)}

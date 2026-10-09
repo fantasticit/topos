@@ -12,6 +12,8 @@
  */
 import { DISPLAY_MARKS, type DisplayMark } from '@topos/core/protocol';
 
+import { toneOf, type AgentTone } from './agent-identity.js';
+
 export { DISPLAY_MARKS, type DisplayMark };
 
 /** 终态：活动行到这三档即离开面板（与现状「终态即离开」一致）。 */
@@ -102,6 +104,20 @@ export interface PresentationActivity {
   readonly statusLabel?: Clipped | undefined;
   readonly progress?: PresentationProgress | undefined;
   readonly detail?: string | undefined;
+  /** 类别词后的标签（执行者、受阻原因），至多两枚。 */
+  readonly tags: readonly { readonly label: string; readonly tone: AgentTone }[];
+}
+
+const TAG_LIMIT = 16;
+
+function activityTagsOf(value: unknown): PresentationActivity['tags'] {
+  return (Array.isArray(value) ? value : [])
+    .flatMap((raw: unknown) => {
+      const record = recordOf(raw);
+      const label = clipped(typeof raw === 'string' ? raw : record?.label, TAG_LIMIT)?.text;
+      return label === undefined ? [] : [{ label, tone: toneOf(record?.tone) }];
+    })
+    .slice(0, 2);
 }
 
 function statusLabelOf(raw: Record<string, unknown>, status: DisplayMark | undefined) {
@@ -126,6 +142,7 @@ export function activityOf(value: unknown): PresentationActivity | undefined {
   const detail = clipped(raw.detail, DETAIL_LIMIT)?.text;
   return {
     kindLabel,
+    tags: activityTagsOf(raw.tags),
     ...(status === undefined ? {} : { status }),
     ...(statusLabel === undefined ? {} : { statusLabel }),
     ...(progress === undefined ? {} : { progress }),

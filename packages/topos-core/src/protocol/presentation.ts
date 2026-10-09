@@ -110,6 +110,11 @@ export interface ExtensionActivity {
   readonly progress?: { readonly done: number; readonly total: number } | undefined;
   /** 说明行，≤ 80 字、至多两行。 */
   readonly detail?: string | undefined;
+  /**
+   * 类别词后面的标签，至多两枚（执行者在前、受阻原因在后，与条目 `tags` 同一规则）；与类别词
+   * 说同一句话的那一枚由平台省掉。
+   */
+  readonly tags?: readonly DisplayTag[] | undefined;
 }
 
 /**

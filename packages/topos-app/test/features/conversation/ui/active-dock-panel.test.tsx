@@ -238,3 +238,28 @@ describe('活动面板：徽章与进度格', () => {
     expect(document.querySelector(`${rowSelector('b')} [data-dock-row-progress]`)).toBeNull();
   });
 });
+
+describe('活动行的执行者徽章（U7 tags，design §23.9）', () => {
+  it('类别词后跟至多两枚标签，各自色调；与类别词同字的那一枚省掉', () => {
+    const { container } = render(
+      <ActiveDock
+        rows={activityRows([
+          {
+            key: 'job',
+            status: 'running',
+            kindLabel: '工作项',
+            tags: [{ label: '后台作业', tone: 'teal' }, { label: '工作项' }],
+          },
+        ])}
+        embedded
+      />,
+    );
+
+    expect(
+      [...container.querySelectorAll('[data-dock-row-badge]')].map((node) => [
+        node.textContent,
+        node.getAttribute('data-tone'),
+      ]),
+    ).toEqual([['后台作业', 'teal']]);
+  });
+});

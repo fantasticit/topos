@@ -25,6 +25,7 @@ export interface FixtureActivity {
   readonly detail?: string;
   readonly progress?: unknown;
   readonly correlation?: string;
+  readonly tags?: readonly unknown[];
 }
 
 export interface FixtureItem {
@@ -55,6 +56,7 @@ export function activityDisplayOf(one: FixtureActivity) {
       ...(one.statusLabel === undefined ? {} : { statusLabel: one.statusLabel }),
       ...(one.detail === undefined ? {} : { detail: one.detail }),
       ...(one.progress === undefined ? {} : { progress: one.progress }),
+      ...(one.tags === undefined ? {} : { tags: one.tags }),
     },
   };
 }

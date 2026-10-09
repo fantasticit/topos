@@ -49,6 +49,18 @@ describe('活动摘要解码', () => {
     });
   });
 
+  it('类别词后的标签至多两枚、各自色调，超长截断', () => {
+    expect(
+      activityOf({
+        kindLabel: '工作项',
+        tags: [{ label: '后台作业', tone: 'teal' }, '等待审批', '第三枚'],
+      })?.tags,
+    ).toEqual([
+      { label: '后台作业', tone: 'teal' },
+      { label: '等待审批', tone: 'slate' },
+    ]);
+  });
+
   it('没有类别词的活动不成立', () => {
     expect(activityOf({ status: 'running' })).toBeUndefined();
   });

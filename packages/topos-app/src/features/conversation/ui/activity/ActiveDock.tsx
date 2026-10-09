@@ -22,6 +22,7 @@ import {
 } from '@/features/conversation/ui/activity/dock-shell.js';
 import type { SummonPort } from '@/features/launchpad/application/index.js';
 import type { SummonCard } from '@/features/launchpad/model/index.js';
+import { useLeavingRows } from '@/features/conversation/ui/activity/dock-presence.js';
 import {
   DockDisabledNote,
   DockOverflowNote,
@@ -186,12 +187,25 @@ function DockList(props: {
   missingRowId: string | null;
   onNavigate: (rowId: string) => void;
 }) {
+  const { leaving, measure } = useLeavingRows(props.items);
   const lastIndexOf = new Map<string, number>();
   props.items.forEach((item, index) => {
     if (item.kind === 'activity') {
       lastIndexOf.set(item.owner, index);
     }
   });
+  const ghostsAt = (index: number) =>
+    leaving
+      .filter((row) => row.index === index)
+      .map((row) => (
+        <DockRow
+          key={`${row.item.rowId}::leaving`}
+          item={row.item}
+          missing={false}
+          onNavigate={props.onNavigate}
+          leavingHeight={row.height}
+        />
+      ));
   return (
     <ul className={styles.list ?? ''} data-active-dock-list="">
       {props.items.flatMap((item, index) => {
@@ -201,15 +215,18 @@ function DockList(props: {
             item={item}
             missing={props.missingRowId === item.rowId}
             onNavigate={props.onNavigate}
+            measure={measure(item.rowId)}
           />
         );
+        const before = ghostsAt(index);
         const extra =
           item.kind === 'activity' && lastIndexOf.get(item.owner) === index
             ? props.overflow.get(item.owner)
             : undefined;
         return extra === undefined
-          ? [row]
+          ? [...before, row]
           : [
+              ...before,
               row,
               <DockOverflowNote
                 key={`${item.rowId}::overflow`}
@@ -218,6 +235,17 @@ function DockList(props: {
               />,
             ];
       })}
+      {leaving
+        .filter((row) => row.index >= props.items.length)
+        .map((row) => (
+          <DockRow
+            key={`${row.item.rowId}::leaving`}
+            item={row.item}
+            missing={false}
+            onNavigate={props.onNavigate}
+            leavingHeight={row.height}
+          />
+        ))}
     </ul>
   );
 }

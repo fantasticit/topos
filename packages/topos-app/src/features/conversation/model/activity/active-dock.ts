@@ -24,6 +24,7 @@ import {
   TERMINAL_MARKS,
   type Clipped,
   type DisplayMark,
+  type PresentationActivity,
   type PresentationProgress,
 } from '@/shared/lib/presentation-activity.js';
 import type { WorkItemView } from '@topos/plugin-work/wire';
@@ -64,6 +65,7 @@ export interface GenericDockItem {
   readonly statusLabel?: Clipped | undefined;
   readonly progress?: PresentationProgress | undefined;
   readonly detail?: string | undefined;
+  readonly tags: PresentationActivity['tags'];
   readonly avatarSeed?: string | undefined;
   readonly icon: AgentIconKey;
   readonly tone: AgentTone;
@@ -127,6 +129,7 @@ function genericCandidates(rows: readonly GuiRow[]): readonly Candidate[] {
       rowId: activityAnchorOf(owner, row.viewKey ?? row.id),
       title: view.title,
       kindLabel: activity.kindLabel,
+      tags: activity.tags,
       ...(status === undefined ? {} : { status }),
       ...(activity.statusLabel === undefined ? {} : { statusLabel: activity.statusLabel }),
       ...(activity.progress === undefined ? {} : { progress: activity.progress }),

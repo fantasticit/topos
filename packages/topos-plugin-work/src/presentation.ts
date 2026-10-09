@@ -143,6 +143,8 @@ export function workActivityDisplayOf(
 ): ExtensionDisplay {
   const shape = STATUS_DISPLAY[item.status];
   const detail = dependsDetailOf(item, byIdOf(tree));
+  // 「谁在干」那枚徽章：与清单卡条目的第一枚标签同一份措辞与色调；`self` 不标。
+  const assignee = assigneeTagOf(item.assignee);
   return {
     title: item.title,
     icon: 'list-checks',
@@ -155,6 +157,7 @@ export function workActivityDisplayOf(
       status: shape.mark,
       statusLabel: shape.label,
       ...(detail === undefined ? {} : { detail }),
+      ...(assignee === undefined ? {} : { tags: [assignee] }),
     },
   };
 }

@@ -32,6 +32,7 @@ interface Display {
     readonly status?: string;
     readonly statusLabel?: string;
     readonly detail?: string;
+    readonly tags?: readonly { readonly label: string; readonly tone?: string }[];
   };
   readonly blocks?: readonly {
     readonly items: readonly {
@@ -253,6 +254,16 @@ describe('活动行', () => {
       key: 'item:a',
       placement: 'activity',
     });
+  });
+
+  it('派给非自己的执行者时带一枚执行者徽章（与清单卡标签同一份措辞与色调）', () => {
+    const h = harness();
+    h.presenter.publish('r1', [item('a', { assignee: 'job' }), item('b')], false);
+
+    expect(h.activities().map((one) => [one.key, one.activity?.tags])).toEqual([
+      ['item:a', [{ label: '后台作业', tone: 'teal' }]],
+      ['item:b', undefined],
+    ]);
   });
 
   it('没变就不重发', () => {

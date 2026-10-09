@@ -123,6 +123,7 @@ describe('条目标记与活动摘要（U6 mark / U7 activity，design §23.9）
         statusLabel: '受阻',
         progress: { done: 2, total: 5 },
         detail: '需先完成「核对三份发布说明的版本号」',
+        tags: ['后台作业', { label: '等待审批', tone: 'amber' }],
       },
     };
 
@@ -137,6 +138,7 @@ describe('条目标记与活动摘要（U6 mark / U7 activity，design §23.9）
     ['活动缺类别词', { activity: { status: 'running' } }],
     ['活动状态在闭集外', { activity: { kindLabel: '合成', status: 'verifying' } }],
     ['活动带插件色调', { activity: { kindLabel: '合成', tone: 'rose' } }],
+    ['活动三枚标签', { activity: { kindLabel: '合成', tags: ['a', 'b', 'c'] } }],
     ['进度分子大于分母', { activity: { kindLabel: '合成', progress: { done: 5, total: 3 } } }],
     ['进度分母为 0', { activity: { kindLabel: '合成', progress: { done: 0, total: 0 } } }],
     ['进度不是整数', { activity: { kindLabel: '合成', progress: { done: 0.5, total: 1 } } }],

@@ -286,6 +286,10 @@ function displayTagOf(value: unknown): boolean {
   );
 }
 
+function tagsOf(value: unknown): boolean {
+  return Array.isArray(value) && value.length <= 2 && value.every(displayTagOf);
+}
+
 function displayItemOf(entry: unknown): boolean {
   const item = ownRecord(entry);
   return (
@@ -293,11 +297,7 @@ function displayItemOf(entry: unknown): boolean {
     onlyKeys(item, ['label', 'tone', 'state', 'tags', 'mark', 'focused', 'key']) &&
     isString(own(item, 'label')) &&
     ['tone', 'state'].every((key) => optional(item, key, isString)) &&
-    optional(
-      item,
-      'tags',
-      (tags) => Array.isArray(tags) && tags.length <= 2 && tags.every(displayTagOf),
-    ) &&
+    optional(item, 'tags', tagsOf) &&
     optional(item, 'mark', inSet(DISPLAY_MARKS)) &&
     optional(item, 'focused', (value) => typeof value === 'boolean') &&
     optional(item, 'key', nonEmpty)
@@ -324,7 +324,8 @@ function activityOf(value: unknown): boolean {
   const raw = ownRecord(value);
   return (
     raw !== undefined &&
-    onlyKeys(raw, ['kindLabel', 'status', 'statusLabel', 'progress', 'detail']) &&
+    onlyKeys(raw, ['kindLabel', 'status', 'statusLabel', 'progress', 'detail', 'tags']) &&
+    optional(raw, 'tags', tagsOf) &&
     nonEmpty(own(raw, 'kindLabel')) &&
     optional(raw, 'status', inSet(DISPLAY_MARKS)) &&
     ['statusLabel', 'detail'].every((key) => optional(raw, key, isString)) &&
