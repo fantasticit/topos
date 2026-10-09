@@ -2,7 +2,12 @@ import {
   agentEventsPresentationOf,
   type AgentEventsPresentationV1,
 } from './agent-events-presentation.js';
-import { DISPLAY_MARKS, DISPLAY_PLACEMENTS, type ExtensionDisplay } from './presentation.js';
+import {
+  DISPLAY_FILE_STATUSES,
+  DISPLAY_MARKS,
+  DISPLAY_PLACEMENTS,
+  type ExtensionDisplay,
+} from './presentation.js';
 
 export type ProjectionContentBlock =
   | { readonly kind: 'text' | 'reasoning'; readonly text: string }
@@ -259,10 +264,41 @@ function displayBlockOf(value: unknown): boolean {
       );
     });
   }
-  if (kind === 'items' && onlyKeys(raw, ['kind', 'items']) && Array.isArray(own(raw, 'items'))) {
-    return (own(raw, 'items') as unknown[]).every(displayItemOf);
-  }
-  return false;
+  return listBlockOf(raw, kind);
+}
+
+/** 只装一张列表的两种块：条目列表与文件块（U14）。 */
+const LIST_BLOCKS: Readonly<Record<string, (entry: unknown) => boolean>> = {
+  items: displayItemOf,
+  files: displayFileOf,
+};
+
+function listBlockOf(raw: Raw, kind: unknown): boolean {
+  const valid =
+    typeof kind === 'string' && Object.hasOwn(LIST_BLOCKS, kind) ? LIST_BLOCKS[kind] : undefined;
+  const list = valid === undefined ? undefined : own(raw, kind as string);
+  return (
+    valid !== undefined &&
+    onlyKeys(raw, ['kind', kind as string]) &&
+    Array.isArray(list) &&
+    (list as unknown[]).every(valid)
+  );
+}
+
+/** 文件块里的一份（U14）：标识与名称必填，字节数为非负整数，状态在闭集内。 */
+function displayFileOf(entry: unknown): boolean {
+  const file = ownRecord(entry);
+  const bytes = file === undefined ? undefined : own(file, 'bytes');
+  return (
+    file !== undefined &&
+    onlyKeys(file, ['id', 'name', 'bytes', 'mediaType', 'locator', 'status', 'replaces']) &&
+    nonEmpty(own(file, 'id')) &&
+    nonEmpty(own(file, 'name')) &&
+    (bytes === undefined || (Number.isSafeInteger(bytes) && Number(bytes) >= 0)) &&
+    ['mediaType', 'locator'].every((key) => optional(file, key, isString)) &&
+    optional(file, 'status', inSet(DISPLAY_FILE_STATUSES)) &&
+    optional(file, 'replaces', nonEmpty)
+  );
 }
 
 function optional(raw: Raw, key: string, valid: (value: unknown) => boolean): boolean {

@@ -125,7 +125,32 @@ export const DISPLAY_PLACEMENTS = ['activity'] as const;
 export type DisplayPlacement = (typeof DISPLAY_PLACEMENTS)[number];
 
 /**
- * 正文块。**四种，不许递归**——块里不能再套块。
+ * 文件块里的一份文件（U14，硬切 C3b）。**平台不认识文件从哪来**：`id` 是 owner 给的不透明
+ * 标识，`locator` 是不透明定位符（取回方式归宿主），二者都不许从中解析出名称或路径。
+ *
+ * 身份是 (owner, `id`)：同一 owner 的同一 `id` 后到者整条替换先到者、位置取首帧；
+ * 不同 owner 的同一 `id` 互不相干。
+ */
+export interface DisplayFile {
+  readonly id: string;
+  readonly name: string;
+  readonly bytes?: number | undefined;
+  readonly mediaType?: string | undefined;
+  readonly locator?: string | undefined;
+  /** `superseded`：这一份已被新版本取代，界面不再列出它。缺席即 `current`。 */
+  readonly status?: DisplayFileStatus | undefined;
+  /**
+   * 这一份取代了同一 owner 的哪一份。界面据此把那一份标成旧版、本条报成「修改」并给出
+   * 改前改后；指向一份不存在的文件时**什么都不改**。
+   */
+  readonly replaces?: string | undefined;
+}
+
+export const DISPLAY_FILE_STATUSES = ['current', 'superseded'] as const;
+export type DisplayFileStatus = (typeof DISPLAY_FILE_STATUSES)[number];
+
+/**
+ * 正文块。**五种，不许递归**——块里不能再套块。
  *
  * 这个闭集是从界面上已经存在的五张卡倒推出来的（论证在 `topos-app/src/presentation.ts`
  * 的文件头），不是设计出来的。**要加第五种必须先有一张现存的卡需要它**，且渲染器那边
@@ -139,7 +164,12 @@ export type DisplayBlock =
     }
   | { readonly kind: 'fields'; readonly fields: readonly DisplayField[] }
   | { readonly kind: 'chips'; readonly chips: readonly (string | DisplayChip)[] }
-  | { readonly kind: 'items'; readonly items: readonly DisplayItem[] };
+  | { readonly kind: 'items'; readonly items: readonly DisplayItem[] }
+  /**
+   * 文件块（U14）：一轮产出的文件。界面把它们收进那一轮的文件区，不画成一张卡；
+   * 命令行逐份打 `名称 · 大小`。
+   */
+  | { readonly kind: 'files'; readonly files: readonly DisplayFile[] };
 
 /**
  * 一份呈现描述。

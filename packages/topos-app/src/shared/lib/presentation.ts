@@ -51,6 +51,9 @@ import {
   type DisplayMark,
   type PresentationActivity,
 } from './presentation-activity.js';
+import { presentationFilesOf, type PresentationFile } from './presentation-files.js';
+
+export type { PresentationFile };
 
 /**
  * 事件里装呈现描述的那个字段名。**只此一处**——投影侧取它、插件那一端发它，
@@ -134,6 +137,11 @@ export interface Presentation {
   readonly activity?: PresentationActivity | undefined;
   /** `activity` 即只喂活动面板、不在转录里画卡。 */
   readonly placement?: 'activity' | undefined;
+  /**
+   * 文件块（U14）里的文件，按出现顺序合并。**不在 `blocks` 里**：文件进那一轮的文件区，
+   * 不画进卡片正文。没有文件块时缺席。
+   */
+  readonly files?: readonly PresentationFile[] | undefined;
 }
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
@@ -324,7 +332,15 @@ export function presentationOf(value: unknown): Presentation | undefined {
     ...(summary === undefined ? {} : { summary }),
     ...(state === undefined ? {} : { state }),
     blocks: kept(record.blocks, blockOf).slice(0, BLOCK_LIMIT),
+    ...filesFieldOf(record.blocks),
   };
+}
+
+/** 文件块（U14）：与正文块共用块数上限，单独交出。 */
+function filesFieldOf(raw: unknown): Pick<Presentation, 'files'> {
+  const blocks = Array.isArray(raw) ? raw.slice(0, BLOCK_LIMIT) : [];
+  const files = presentationFilesOf(blocks);
+  return files === undefined ? {} : { files };
 }
 
 /** 活动与身份那几格（U7）。读不出的一律当缺席。 */
