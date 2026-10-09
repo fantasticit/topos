@@ -2764,3 +2764,50 @@ Host：直接提交在 `submitUserInput`（`requireModel` 之前）认领，队�
 **U20**。`PluginSessionPresentation` 增 `hidden?: true` / `reusable?: false`（其它值整份投影拒收），Host 列表按 `hidden`
 过滤；`session.submit.annotations`（键为插件 id、≤8 项、≤16 KiB）只交给对应认领者，公开队列项原样回显。App 不写死
 插件包名：附注键经 `pluginOwnerOf` 动态发现。
+
+### 23.15 转录文件块 C3b（U14 `files` 文件块，2026-10-09）
+
+**原语**。`DisplayBlock` 增第五种 `{ kind: 'files', files: DisplayFile[] }`，`DisplayFile =
+{ id, name, bytes?, mediaType?, locator?, status?: 'current' | 'superseded', replaces? }`——`id` 与 `locator` 都是
+owner 给的不透明值，线上没有下载地址。封存判据严格闭集（未知字段、负或非整数大小、闭集外状态、空 `replaces`
+整份拒收）；App 解码器宽进：缺标识或名称整条丢、其余非法格当缺席、未知字段不带过来、一块至多 50 份，文件块
+从卡片正文摘出单独交成 `Presentation.files`（`PresentationCard` 不认识它）。
+
+**按 key 覆盖的落点是文件，不是描述**（偏差，相对 G 文档 P5「`ExtensionDisplay.key` 同 (owner,key) 替换」）：
+整张描述按 key 替换会把取代者挪回旧版所在的那一轮，现状是新版出现在产出它的那一轮、旧版消失。所以规则落在
+文件块的条目上，只对 `plugin.<pluginKey>.<local>` 帧生效、owner 取自事件类型：
+
+1. 身份是 (owner, `id`)：同一 owner 的同一 `id` 后到者整条替换先到者，位置与归属的那一轮取首帧；
+   不同 owner 的同一 `id` 互不相干（插件 A 改写不了、也取代不了插件 B 的文件行）；
+2. `replaces: X` 把同一 owner 的 X 标成已取代（不上屏），本行记下它顶替了谁（「修改」与改前改后）；
+   X 不存在时不改任何别的行；
+3. 已被取代的文件因重连重放再收到发布帧时不复活——判据取自「有没有同一 owner 的行声明顶替了它」；
+4. 描述除文件块外没有别的正文时不另画卡片；有就照常画卡（文件仍进文件区）。
+
+owner（资料库插件）的发布帧 `display` 是一个文件块；取代帧也带 `display`，文件块里是**取代者**那一份并带
+`replaces`，所以只有取代帧（External 版本恢复补发）也画得出那一行。owner 自己的 `artifact` / `id` / `by`
+两格不变（资料库页实时补行与版本恢复仍读它们，C3c 随资料库页迁走）。CLI 通用渲染：带文件块的描述在
+`标题 · 摘要 · 状态` 之后逐份接 `名称 · 大小`，已取代的不打（终端只追加，改不了打出去的行）。
+
+**回放**。文件块走跑完就散的 agent 帧，不进会话日志；重开历史会话时文件区由组合根按会话查一次文件来源补
+（`TranscriptPane.files: TranscriptFileRecord[]`，今天由 `session-files.transcriptFilesOf` 从资料库会话查询映射，
+C3c 换成通用文件来源）。转录不认识记录从哪来；补行与实时行按不透明 `id` 去重（不带 owner：补行说不出 owner，
+撞号时少补一行是降级不是越权）。owner 撤销后查询不可用即无补行（明确降级）；External 封存进日志的文件帧回放后
+照样进文件区（帧内联描述，不查 owner）。
+
+**本地预览兜底删除**。转录从前在没给 `onOpenFile` 时自立一份资料库页浮层（预览 + 解释），产线从不走到
+（组合根总给 `onOpenFile`）；它随资料库页留在资料库一侧，没给即文件不可点。通用文件预览（预览档、解码、正文、
+逐行差异）迁为 `features/file-preview`，截断提示迁 `shared/ui/FileTruncationNotice`，缩略图契约另立 `FileThumbnail`。
+
+**前后截图等价**（`test/file-shelf.fixture.tsx` + `file-shelf.browser.test.ts`，同一段帧链：两份文档、两张图、
+一次取代、超上限的一轮；只有帧的线上编码由用例夹具换成文件块）：亮/暗 × 1100/620 宽与展开差异档六张图切片前后
+**逐字节一致**（品牌头像在两次运行间有一像素级解码抖动、与文件块无关，截图时遮掉），无需 UX 初稿。
+切片前一侧在提交 `d6acf83e5` 上以 `TOPOS_FILE_SHELF_SHOTS=<目录>` 出图。
+收尾复核（切片后同一提交重跑三次）：前五张逐字节复现；暗色差异档在同一份代码的多次运行之间也会变，差异只在
+卡片圆角抗锯齿的十几到二十几个像素、每通道 ±1，属栅格化抖动，不是呈现差异。
+
+![C3b 切片前（亮，宽）](assets/ux-c3b-file-shelf-light-1100-before.png)
+![C3b 切片后（亮，宽）](assets/ux-c3b-file-shelf-light-1100-after.png)
+![C3b 切片前（暗，窄）](assets/ux-c3b-file-shelf-dark-620-before.png)
+![C3b 切片后（暗，窄）](assets/ux-c3b-file-shelf-dark-620-after.png)
+![C3b 改前改后差异（亮）](assets/ux-c3b-file-shelf-diff-light-after.png)
