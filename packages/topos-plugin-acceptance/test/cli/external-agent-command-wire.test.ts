@@ -105,4 +105,25 @@ describe('外部 Agent 插件命令经真实目录进入 CLI', () => {
     expect(out.some((line) => line.includes('topos external-agent'))).toBe(false);
     expect(err).toHaveLength(1);
   });
+
+  it('固定会话走插件自己的 run 子命令：经通用会话宿主进到插件，顶层 run 不再认 --agent', async () => {
+    const env = environment();
+    const err: string[] = [];
+
+    const owned = await runCli(
+      ['external-agent', 'run', '检查边界', '--session', 'unbound-session', '--no-interactive'],
+      { out() {}, err: (line) => err.push(line) },
+      { env, isTty: false },
+    );
+    const legacy = await runCli(
+      ['run', '检查边界', '--agent', 'reviewer', '--project', home.home],
+      { out() {}, err() {} },
+      { env, isTty: false },
+    );
+
+    // 报错出自插件 openSession：说明 argv 经 CLI 插件命令 → run 子命令 → 通用会话宿主走到了插件。
+    expect(owned).not.toBe(0);
+    expect(err.join('\n')).toContain('新建外部会话需要 --agent 和 --project。');
+    expect(legacy).toBe(2);
+  });
 });

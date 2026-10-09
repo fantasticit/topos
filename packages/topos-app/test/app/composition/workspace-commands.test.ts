@@ -109,6 +109,7 @@ describe('新建任务复用未发送会话', () => {
     { engine: { agent: 'external', project: 'project' } },
     { summon: { kind: 'expert', id: 'expert' } },
     { presentation: { title: 'assistant', pinned: true } },
+    { presentation: { reusable: false } },
     { hasExternalTasks: true },
     { workspaceId: 'other' },
     { pendingRequests: [{ id: 'request', request: { type: 'input', prompt: '请选择' } }] },

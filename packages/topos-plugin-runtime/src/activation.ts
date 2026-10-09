@@ -84,9 +84,6 @@ function declaredKeys(manifest: ToposPluginManifest): ReadonlySet<string> {
     ...idsOf(declarations.appActions).map((id) => `app-action:${id}`),
     ...idsOf(declarations.catalogs ?? []).map((id) => `catalog:${id}`),
     ...idsOf(declarations.cliCommands ?? []).map((id) => `cli-command:${id}`),
-    ...idsOf(declarations.legacyCliCompatibilities ?? []).map(
-      (id) => `legacy-cli-compatibility:${id}`,
-    ),
     ...idsOf(declarations.diagnostics ?? []).map((id) => `diagnostic:${id}`),
     ...idsOf(declarations.events).map((id) => `event:${id}`),
     ...idsOf(declarations.interceptors).map((id) => `interceptor:${id}`),
@@ -99,6 +96,7 @@ function declaredKeys(manifest: ToposPluginManifest): ReadonlySet<string> {
     ),
     ...idsOf(declarations.sessionProjections ?? []).map((id) => `session-projection:${id}`),
     ...idsOf(declarations.sessionPolicies ?? []).map((id) => `session-policy:${id}`),
+    ...idsOf(declarations.sessionInputs ?? []).map((id) => `session-input:${id}`),
     ...idsOf(declarations.backgroundServices).map((id) => `background-service:${id}`),
     ...idsOf(declarations.providedSlots).map((id) => `provided-slot:${id}`),
     ...idsOf(declarations.consumedSlots).map((id) => `consumed-slot:${id}`),

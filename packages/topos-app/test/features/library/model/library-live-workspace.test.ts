@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import { publishedLibraryRowOf } from '@/features/library/model/library-live.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { publishedFileFrame } from '@/../test/fixtures/file-frames';
 
 function publishFrame(id: string): ServerFrame {
   return {
@@ -18,19 +19,16 @@ function publishFrame(id: string): ServerFrame {
     seq: 1,
     ts: 1,
     kind: 'event',
-    event: {
-      type: 'artifact.published',
-      artifact: {
-        id,
-        name: '报告.md',
-        kind: 'document',
-        bytes: 12,
-        createdAt: 1,
-        mediaType: 'text/markdown',
-        digest: 'sha256:abc',
-        origin: { runId: 'r1' },
-      },
-    },
+    event: publishedFileFrame({
+      id,
+      name: '报告.md',
+      kind: 'document',
+      bytes: 12,
+      createdAt: 1,
+      mediaType: 'text/markdown',
+      digest: 'sha256:abc',
+      origin: { runId: 'r1' },
+    }),
   } as never;
 }
 

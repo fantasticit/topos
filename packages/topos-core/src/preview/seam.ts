@@ -8,7 +8,7 @@
  * 由 `test/preview/dependency-audit.test.ts` 机检。
  */
 import type {
-  ArtifactPreview,
+  FilePreview,
   PreviewBlobReader,
   PreviewDescriptor,
   PreviewInput,
@@ -72,12 +72,12 @@ function selectProvider(
  * 只留协议认识的三项，其余一律丢掉：提供方多塞的字段会一路流到线上，
  * 而线上格式是冻结的。全空即视同没有产出——一份空摘要对界面等同于没有提供方。
  */
-function normalize(result: unknown): ArtifactPreview | undefined {
+function normalize(result: unknown): FilePreview | undefined {
   if (typeof result !== 'object' || result === null) {
     return undefined;
   }
-  const raw = result as ArtifactPreview;
-  const preview: ArtifactPreview = {
+  const raw = result as FilePreview;
+  const preview: FilePreview = {
     ...(typeof raw.thumbnail === 'string' && raw.thumbnail !== ''
       ? { thumbnail: raw.thumbnail }
       : {}),

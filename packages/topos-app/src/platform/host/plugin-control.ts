@@ -60,6 +60,14 @@ async function ownerOf(bridge: ControlBridge, method: string): Promise<string> {
   return pluginId;
 }
 
+/**
+ * 声明了某个 control 的那个插件的标识（按 manifest 动态发现）。给某个插件写提交附注时用：
+ * 附注按插件标识分发，而调用方不保存任何官方插件 id。
+ */
+export function pluginOwnerOf(bridge: ControlBridge, method: string): Promise<string> {
+  return ownerOf(bridge, method);
+}
+
 /** 按 manifest 声明发现 control 所有者；调用方不保存任何官方插件 id。 */
 export async function callPluginControl(
   bridge: ControlBridge,

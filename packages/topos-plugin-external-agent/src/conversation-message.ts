@@ -1,5 +1,6 @@
 import { unknownAgentEvent } from '@topos/core/protocol';
-export const EXTERNAL_MESSAGE_EVENT = 'topos.external-agent.message';
+/** 实时帧（agent 事件）的类型；桌面端按它画具名回复，随界面迁移（C8-6）改名。 */
+export const EXTERNAL_MESSAGE_FRAME = 'topos.external-agent.message';
 
 export function externalMessageEvent(
   messageId: string,
@@ -10,8 +11,8 @@ export function externalMessageEvent(
   status?: string,
   channel?: 'thinking',
 ) {
-  return unknownAgentEvent(EXTERNAL_MESSAGE_EVENT, {
-    type: EXTERNAL_MESSAGE_EVENT,
+  return unknownAgentEvent(EXTERNAL_MESSAGE_FRAME, {
+    type: EXTERNAL_MESSAGE_FRAME,
     messageId,
     agent,
     text,

@@ -18,6 +18,7 @@ import { afterEach, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { createFakeHost } from '../fake-host.js';
+import { publishedFileWireEvent } from '@/../test/fixtures/file-frames';
 
 afterEach(cleanup);
 
@@ -47,9 +48,9 @@ it('图出来之后，后续每一帧都不再重取缩略图', async () => {
       host.emit({ type: 'frame', sessionId: 's1', frame: frame(seq, event) } as never);
     });
   emit(1, { type: 'notice', level: 'info', code: 'topos.replay.user', message: '画一张图' });
-  emit(2, {
-    type: 'artifact.published',
-    artifact: {
+  emit(
+    2,
+    publishedFileWireEvent({
       id: 'img-1',
       name: 'chart.png',
       kind: 'image',
@@ -60,8 +61,8 @@ it('图出来之后，后续每一帧都不再重取缩略图', async () => {
       labels: [],
       origin: { runId: 'r1' },
       locator: 'blob://img-1',
-    },
-  });
+    }),
+  );
   await waitFor(() =>
     expect(
       document.querySelector('[data-image-tile="img-1"]')?.getAttribute('data-image-tile-state'),

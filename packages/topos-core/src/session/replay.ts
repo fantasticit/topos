@@ -46,6 +46,10 @@ import {
   inspectProjectionMaterialization,
 } from './projection-materialization.js';
 import { PRESENTATION_FIELD } from '../protocol/presentation.js';
+import {
+  runScopedReplayFrame,
+  type AgentEventsPresentationV1,
+} from '../protocol/agent-events-presentation.js';
 
 /** 一条会话事实投影成的协议事件。空数组表示"这条不呈现"。 */
 function projectRecord(
@@ -222,7 +226,17 @@ function materializationState(records: readonly StoredRecord<SessionEvent>[]): {
   };
 }
 
-interface ReplayOptions {
+export interface ReplayOptions {
+  /**
+   * 插件封存的 `agent-events` 怎么展开：`native`（缺省）原样展开私有帧，给认得它们的
+   * 客户端；`portable` 有标准等价呈现就用它，给不认识私有帧的宿主（终端）。两种都只读
+   * 日志里封存的字节，不回调任何在线投影器。
+   */
+  readonly agentEvents?: 'native' | 'portable';
+  /**
+   * 宿主自己的本地投影钩子（例如命令行插在运行边界上的临时标记）。只在事件没有封存
+   * 展示判定时才问它；**不得**拿它回调插件的在线投影器——插件的展示一律在写入时封存。
+   */
   readonly projectExtension?: (
     event: Extract<SessionEvent, { type: 'extension' }>,
     messageId: string,
@@ -314,7 +328,25 @@ function persistentUiEvents(
       }),
     ];
   }
+  if (persistent?.kind === 'agent-events') {
+    return agentEventFrames(persistent, ctx.options);
+  }
   return ctx.options.projectExtension?.(record.value, `log-${record.seq}`);
+}
+
+/** 封存的帧原样展开；带轮次标识时套一层中性包裹，让客户端把它们归入那一轮。 */
+function agentEventFrames(
+  presentation: AgentEventsPresentationV1,
+  options: ReplayOptions,
+): readonly AgentEvent[] {
+  if (options.agentEvents === 'portable') {
+    // 终端不分轮次、也不认包裹帧：有标准等价呈现就只给它，没有才退回原帧。
+    return presentation.portable ?? presentation.events;
+  }
+  const runId = presentation.runId;
+  return runId === undefined
+    ? presentation.events
+    : presentation.events.map((frame) => runScopedReplayFrame(frame, runId));
 }
 
 function extensionReplayEvents(

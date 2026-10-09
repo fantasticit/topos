@@ -258,6 +258,11 @@
           "id": "@topos/plugin-work",
           "range": "^0.0.1",
           "required": true
+        },
+        {
+          "id": "@topos/plugin-artifact",
+          "range": "^0.0.1",
+          "required": false
         }
       ],
       "requires": [
@@ -382,28 +387,15 @@
         {
           "id": "external-agent",
           "title": "外部 Agent",
-          "description": "配置外部 Agent，并检查、审阅或管理其任务。"
-        }
-      ],
-      "legacyCliCompatibilities": [
-        {
-          "id": "external-run-v1",
-          "version": 1,
-          "command": "run",
-          "triggerOptions": [
-            "--agent",
-            "--project",
-            "--authorize-external-task"
-          ],
-          "removeIn": "2.0.0"
+          "description": "配置外部 Agent、与之持续对话，并检查、审阅或管理其任务。"
         }
       ],
       "events": [
         {
-          "id": "topos.external-agent.message"
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1leHRlcm5hbC1hZ2VudA.message"
         },
         {
-          "id": "topos.external-agent.result"
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1leHRlcm5hbC1hZ2VudA.result"
         }
       ],
       "interceptors": [
@@ -424,6 +416,16 @@
       "lifecycles": [
         {
           "id": "external-runtime"
+        }
+      ],
+      "sessionInputs": [
+        {
+          "id": "external-session-input"
+        }
+      ],
+      "sessionProjections": [
+        {
+          "id": "external-session"
         }
       ],
       "runs": [
@@ -451,10 +453,6 @@
     "./node": {
       "types": "./dist/node/index.d.ts",
       "import": "./dist/node/index.js"
-    },
-    "./legacy-run": {
-      "types": "./dist/node/legacy-run.d.ts",
-      "import": "./dist/node/legacy-run.js"
     }
   },
   "files": [
@@ -475,9 +473,10 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/plugin-work": "workspace:*",
     "@topos/core": "workspace:*",
-    "@topos/plugin-node-api": "workspace:*"
+    "@topos/plugin-contract": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-work": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

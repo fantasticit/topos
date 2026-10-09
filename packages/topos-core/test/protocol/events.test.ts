@@ -12,7 +12,7 @@ import {
   isUnknownAgentEvent,
   unknownAgentEvent,
 } from '@/protocol/events';
-import type { AgentEvent, AgentEventType, ArtifactView, RunStatus, Usage } from '@/protocol/events';
+import type { AgentEvent, AgentEventType, RunStatus, Usage } from '@/protocol/events';
 import type { MemberEvent } from '@/protocol/member';
 import type { SubagentEvent } from '@/protocol/subagent';
 import type { WorkItemView } from '@/protocol/work';
@@ -31,9 +31,6 @@ describe('protocol/events 事件面', () => {
       // 工具执行进度（次版本 3）：长命令不再是一整段静默。
       'tool.progress',
       'tool.finished',
-      // 交付面的两个事件（次版本 6）：产出即可见，取代关系显式落到线上。
-      'artifact.published',
-      'artifact.superseded',
       // 工作项树的增量同步与焦点（次版本 8）：全量重发是每步都要付的成本。
       'work.delta',
       'work.focus',
@@ -139,20 +136,6 @@ function assertNever(value: never): never {
   throw new Error(`未覆盖的事件分支：${JSON.stringify(value)}`);
 }
 
-/** 一份最小的产物视图。本文件只关心事件的判别与穷尽，形状细节在 artifact-events 里钉。 */
-const sampleArtifactView: ArtifactView = {
-  id: 'art-2',
-  name: 'report.pdf',
-  kind: 'document',
-  mediaType: 'application/pdf',
-  bytes: 1,
-  digest: 'd',
-  createdAt: 1,
-  labels: [],
-  origin: { runId: 'run-1' },
-  locator: 'l',
-};
-
 /** 一份最小的工作项视图。形状细节在 work-events 里钉，这里只关心判别与穷尽。 */
 const sampleWorkItemView: WorkItemView = {
   id: 'w-1',
@@ -235,10 +218,6 @@ function summarizeRest(event: Exclude<AgentEvent, CrewEvent>): string {
       return `tool.pending:${event.name}`;
     case 'tool.finished':
       return `tool.finished:${event.status}`;
-    case 'artifact.published':
-      return `artifact.published:${event.artifact.id}`;
-    case 'artifact.superseded':
-      return `artifact.superseded:${event.by}`;
     case 'work.delta':
       return `work.delta:${countOf(event.changed)}`;
     case 'work.focus':
@@ -275,8 +254,6 @@ function summarizeStale(event: EventWithNewKind): string {
     case 'tool.started':
     case 'tool.progress':
     case 'tool.finished':
-    case 'artifact.published':
-    case 'artifact.superseded':
     case 'work.delta':
     case 'work.focus':
     case 'subagent.started':
@@ -324,8 +301,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       { type: 'tool.pending', callId: 'c1', name: 'Write', bytes: 4096 },
       { type: 'tool.progress', callId: 'c1', text: '› 12 passed' },
       { type: 'tool.finished', callId: 'c1', kind: 'exec', name: 'shell', status: 'ok' },
-      { type: 'artifact.published', artifact: sampleArtifactView },
-      { type: 'artifact.superseded', id: 'art-1', by: 'art-2' },
       { type: 'work.delta', changed: [sampleWorkItemView] },
       { type: 'work.focus', id: 'w-1' },
       // 根子代理不带 parentId，子代理带——层级就在帧里，界面不必反推。
@@ -357,8 +332,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       'tool.pending:Write',
       'tool.progress:c1',
       'tool.finished:ok',
-      'artifact.published:art-2',
-      'artifact.superseded:art-2',
       'work.delta:1',
       'work.focus:w-1',
       'subagent.started:researcher',
@@ -391,8 +364,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       'tool.pending': '工具入参生成中',
       'tool.progress': '工具进度',
       'tool.finished': '工具结束',
-      'artifact.published': '产物已发布',
-      'artifact.superseded': '产物被取代',
       'work.delta': '工作项增量',
       'work.focus': '工作项焦点',
       'subagent.started': '子代理开始',

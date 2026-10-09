@@ -10,12 +10,9 @@ export type {
   ActiveTool,
   ApprovalChoice,
   ApprovalCandidateView,
-  ArtifactPublishedView,
-  ArtifactSupersededView,
   ApprovalPromptView,
   BoundaryKind,
   BoundaryView,
-  FrozenArtifact,
   FrozenBody,
   FrozenEntry,
   FrozenNote,
@@ -121,16 +118,6 @@ export { FrozenTurnRow } from './turn.js';
 export { ActiveToolPanel, ActiveToolRow, ExpandedOutputPanel, FrozenToolRow } from './tools.js';
 export { ActiveStreamPanel, ActiveSegmentBlock, FrozenNoteRow, FrozenTextBlock } from './stream.js';
 
-/** 冻结产物事件的共享投影与 Ink 展示组件。 */
-export {
-  EXCERPT_EXPAND_LINES,
-  artifactHeadline,
-  excerptLineCount,
-  excerptLines,
-  formatBytes,
-  supersededText,
-} from './artifact.js';
-export { EXCERPT_LINES, ExpandedArtifactPanel, FrozenArtifactRow } from './artifact-row.js';
 export type { ActivePromptProps, PromptKeyResult } from './prompt.js';
 export {
   ANSWER_LIMIT,

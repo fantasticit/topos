@@ -15,7 +15,6 @@ import {
   MATERIALIZATION_RECOVERED_NOTICE_CODE,
   MATERIALIZATION_RECOVERY_FAILED_NOTICE_CODE,
 } from '@topos/core/protocol';
-import { projectConversationReplay } from '@topos/plugin-external-agent';
 
 import { deliverEnvelope } from './envelope.js';
 import type { HistoryReplaySnapshot } from './history-replay.js';
@@ -69,9 +68,7 @@ function projectionEnvelope(
   const journal = createServerJournal({
     runId: `materialization-${sessionId}-${String(records[1]?.seq ?? 0)}`,
   });
-  const frames = replayEvents(records, { projectExtension: projectConversationReplay }).map(
-    (event) => journal.event(event),
-  );
+  const frames = replayEvents(records).map((event) => journal.event(event));
   return { type: 'frames', sessionId, frames };
 }
 

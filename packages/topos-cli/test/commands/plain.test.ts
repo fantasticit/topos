@@ -25,20 +25,6 @@ function printed(events: readonly ViewEvent[], ascii = true): readonly string[] 
   return lines;
 }
 
-it('历史产物只陈述事实，不嵌入可能已经不可用的命令', () => {
-  const event: ViewEvent = {
-    kind: 'artifact-published',
-    id: 'a1',
-    name: 'report.md',
-    category: 'document',
-    bytes: 3,
-    labels: [],
-    excerpt: undefined,
-  };
-
-  expect(plainLine(event, true)).not.toContain('topos artifact get');
-});
-
 const SUMMARY = {
   inputTokens: 3,
   outputTokens: 4,
@@ -668,42 +654,6 @@ describe('哪些事件值得占一行', () => {
 describe('符号降级', () => {
   it('ASCII 模式与符号模式打出来的不是同一行', () => {
     expect(plainLine(finished(), true)).not.toBe(plainLine(finished(), false));
-  });
-});
-
-/**
- * 产出的行内呈现（tasks 9.3）。
- *
- * 非交互模式同样要给出取回命令：管道对面的人照样要把东西拿到手，
- * 而"去查文档"是这条链上最容易断掉的一环。
- */
-describe('产出行', () => {
-  function artifact(id: string, name: string, bytes: number): ViewEvent {
-    return {
-      kind: 'artifact-published',
-      id,
-      name,
-      category: 'document',
-      bytes,
-      labels: [],
-      excerpt: undefined,
-    };
-  }
-
-  it('产出行保留名称与大小，但不嵌入可能失效的插件命令', () => {
-    const lines = printed([artifact('a3f9c1', 'report.md', 2_517_000)]);
-
-    const text = lines.join('\n');
-    expect(text).toContain('report.md');
-    expect(text).toContain('2.4 MB');
-    expect(text).not.toContain('topos artifact get');
-  });
-
-  it('取代事件也留下一行，不会被悄悄丢掉', () => {
-    const lines = printed([{ kind: 'artifact-superseded', id: 'old', by: 'new' }]);
-
-    expect(lines.join('\n')).toContain('old');
-    expect(lines.join('\n')).toContain('new');
   });
 });
 

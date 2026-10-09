@@ -29,6 +29,7 @@ import {
   type ExternalExecutionLookup,
 } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { publishedFileFrame } from '@/../test/fixtures/file-frames';
 
 afterEach(cleanup);
 
@@ -350,9 +351,10 @@ describe('成员的执行流并进名册卡', () => {
   it('成员产出的文件画在导轨里', () => {
     const withFile = applyFrame(
       dispatched(),
-      frame('m1', 3, {
-        type: 'artifact.published',
-        artifact: {
+      frame(
+        'm1',
+        3,
+        publishedFileFrame({
           id: 'a-1',
           name: 'PR294-事实清单.md',
           kind: 'document',
@@ -363,8 +365,8 @@ describe('成员的执行流并进名册卡', () => {
           labels: [],
           origin: { runId: 'm1' },
           locator: 'blob://a-1',
-        },
-      }),
+        }),
+      ),
     );
 
     render(

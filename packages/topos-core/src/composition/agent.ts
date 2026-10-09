@@ -137,8 +137,7 @@ export interface AgentConfig extends ToolSuiteConfig {
          * 为什么判定在这里而不是调用方先裁好再传：工具表是分槽拼起来的
          * （`createToolSuite` 之后还要追加子代理面），调用方手里那份是**第一个槽**，
          * 裁它只裁掉了八分之一。实测过的形态：只读专家白名单只有 `Read`，最终拿到
-         * 8 个工具，含 `artifact_publish` 与 `subagent_start`（两者今天都由插件贡献，
-         * 而那条路同样绕过第一个槽）。
+         * 8 个工具，其中两件由插件贡献（那条路同样绕过第一个槽）。
          */
         readonly toolNames?: readonly string[] | undefined;
       }

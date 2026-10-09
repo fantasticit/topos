@@ -279,86 +279,6 @@ export interface ToolFinishedEvent {
   readonly error?: ToposError;
 }
 
-/**
- * 预览摘要在协议上的形态。三项都可缺。
- *
- * `thumbnail` 与 `locator` 一样是**不透明定位符**，不是地址：把它换成 `<img src>` 能用的
- * 东西是宿主的职责。协议给出 URL 就等于假定取回一定经 HTTP，而命令行那一端根本没有
- * HTTP——它把定位符解析成本地路径。
- */
-export interface ArtifactPreviewView {
-  readonly thumbnail?: string;
-  readonly excerpt?: string;
-  readonly pages?: number;
-  readonly resource?: {
-    readonly locator: string;
-    readonly mediaType: string;
-  };
-}
-
-/**
- * 产物在协议上的形态（`topos-artifacts` design D8）。
- *
- * **这里没有下载地址，只有不透明定位符。** 这不是省事，是分层：授权属于宿主，
- * Web 宿主把定位符换成一个带授权的端点，命令行把它解析成本地路径。协议一旦写进
- * 一个 URL，就同时假定了「存在 HTTP」「授权已经做完」「这个地址此刻有效」三件事，
- * 而三件里没有一件是协议能保证的——事件是会被落进日志、隔天回放的。
- *
- * `kind` 刻意是**不透明字符串**而不是枚举：粗分类的取值集合归产物模块所有，
- * 协议照抄一份，两边迟早漂移；更要紧的是，对端将来多出一档新分类时，
- * 枚举会让整条帧当场被拒——而那正是"次版本只表达多了些什么"要防的事。
- */
-export interface ArtifactView {
-  /** 不透明标识。**不得从中解析出名称、路径或时间。** */
-  readonly id: string;
-  readonly name: string;
-  readonly kind: string;
-  readonly mediaType: string;
-  readonly bytes: number;
-  /** 内容摘要，供完整性校验与去重判断。 */
-  readonly digest: string;
-  readonly createdAt: number;
-  readonly labels: readonly string[];
-  /** 溯源。会话标识不在其列：事件流本身已经属于某次会话。 */
-  readonly origin: {
-    readonly runId: string;
-    readonly workItemId?: string;
-    readonly tool?: string;
-  };
-  /** 不透明定位符。**宿主负责把它转成本端可用的取回方式。** */
-  readonly locator: string;
-  readonly preview?: ArtifactPreviewView;
-}
-
-/**
- * 一件产物已发布。
- *
- * 新增本事件属**次版本**变更：老端把它当未知类型经 `$unknown` 逃生舱接住，
- * 降级成一行通用提示。降级方向安全——少显示一张产物卡片，不会让任何既有判定出错。
- */
-export interface ArtifactPublishedEvent {
-  readonly type: 'artifact.published';
-  readonly artifact: ArtifactView;
-}
-
-/**
- * 一件产物被另一件取代。
- *
- * **只发标识，不发整份视图**：取代关系是链上的一条边，接收方手里已经有两端的元数据
- * （各自的 `artifact.published` 早已发过）。重发一整份视图既浪费，又制造出
- * 「同一件产物有两份可能不一致的元数据」这种没人处理得了的形态。
- *
- * 同属**次版本**变更，理由与上一条一字不差：老端经逃生舱接住，退回"并列显示两个版本"
- * 的旧观感——那正是版本链没被声明时本来就会出现的形态，不是新的错误状态。
- */
-export interface ArtifactSupersededEvent {
-  readonly type: 'artifact.superseded';
-  /** 被取代的那一件。 */
-  readonly id: string;
-  /** 取代它的那一件。 */
-  readonly by: string;
-}
-
 export interface NoticeEvent {
   readonly type: 'notice';
   readonly level: NoticeLevel;
@@ -383,8 +303,6 @@ export type KnownAgentEvent =
   | ToolPendingEvent
   | ToolProgressEvent
   | ToolFinishedEvent
-  | ArtifactPublishedEvent
-  | ArtifactSupersededEvent
   // 工作项的两个事件定义在 `./work.js`：协议层要**自己声明**一份工作项的线上形状
   // （不引运行时的 `WorkItem`），那份形状连同增量语义的理由塞进本文件会撑破行数上限，
   // 且它本就是一个独立的契约单元，与"发生了什么"这一层不是一回事。
@@ -448,8 +366,6 @@ const KNOWN_EVENT_TYPES: Readonly<Record<KnownAgentEventType, true>> = {
   'tool.pending': true,
   'tool.progress': true,
   'tool.finished': true,
-  'artifact.published': true,
-  'artifact.superseded': true,
   'work.delta': true,
   'work.focus': true,
   'subagent.started': true,

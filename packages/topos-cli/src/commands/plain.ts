@@ -9,9 +9,7 @@
  * 否则非交互模式下的用户会以为自己（或某条策略）否决了什么，从而去改一个
  * 根本不存在的决定。
  */
-import { artifactHeadline, supersededText } from '../render/artifact.js';
 import {
-  ARTIFACT_BADGE,
   BOUNDARY_LABELS,
   NOTE_BADGES,
   PROMPT_BADGES,
@@ -100,14 +98,6 @@ export function plainLine(event: ViewEvent, ascii: boolean): string | undefined 
       // 才接进来的消费者压根没见过 `tool.started`，那张表必然是空的——
       // 于是收尾行退化成一串 `call_00_xxxx`。名字缺席（老发送端）时才回落到标识。
       return toolFinishedLine(event, ascii);
-    case 'artifact-published': {
-      return `${badgeSymbol(ARTIFACT_BADGE, ascii)} ${ARTIFACT_BADGE.label}  ${artifactHeadline(
-        event.name,
-        event.bytes,
-      )}`;
-    }
-    case 'artifact-superseded':
-      return `${badgeSymbol(NOTE_BADGES.info, ascii)} ${supersededText(event.id, event.by)}`;
     case 'note': {
       const badge = NOTE_BADGES[event.level];
       const head = `${badgeSymbol(badge, ascii)} ${event.text}`;

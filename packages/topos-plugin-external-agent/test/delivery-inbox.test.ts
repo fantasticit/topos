@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DocStore, SessionEvent, SessionLog, StoredRecord } from '@topos/core';
 import { extensionReplayPayloadOf, modelVisibleKeys } from '@topos/core/extension';
-import { EXTERNAL_MESSAGE_EVENT } from '@/conversation-message.js';
-import {
-  EXTERNAL_RESULT_EVENT,
-  deliverExternalInbox,
-  deliversToOwnerInbox,
-  registerExternalProjection,
-} from '@/delivery.js';
+import { EXTERNAL_MESSAGE_EVENT, EXTERNAL_RESULT_EVENT } from '@/session-events.js';
+import { deliverExternalInbox, deliversToOwnerInbox } from '@/delivery.js';
 import type { ExternalManager } from '@/task-manager.js';
 import { scopeKey, workspacePrefix } from '@/scope.js';
 
@@ -101,12 +96,32 @@ describe('收件箱投递', () => {
         extType: EXTERNAL_RESULT_EVENT,
         at: expect.any(Number),
         payload: { instructionId: 'i-1', text: '外部执行结果：\n第一条', key: 'inbox/a.json' },
+        // 模型读到什么在写入时封存，与载荷里的正文逐字节一致。
+        modelProjection: {
+          version: 1,
+          kind: 'operation',
+          operation: {
+            kind: 'message',
+            role: 'user',
+            content: [{ kind: 'text', text: '外部执行结果：\n第一条' }],
+          },
+        },
       },
       {
         type: 'extension',
         extType: EXTERNAL_RESULT_EVENT,
         at: expect.any(Number),
         payload: { instructionId: 'i-2', text: '外部执行结果：\n第二条', key: 'inbox/b.json' },
+        // 模型读到什么在写入时封存，与载荷里的正文逐字节一致。
+        modelProjection: {
+          version: 1,
+          kind: 'operation',
+          operation: {
+            kind: 'message',
+            role: 'user',
+            content: [{ kind: 'text', text: '外部执行结果：\n第二条' }],
+          },
+        },
       },
     ]);
     expect(fixture.deleted).toEqual(['inbox/a.json', 'inbox/b.json']);
@@ -182,18 +197,10 @@ describe('收件箱投递', () => {
   });
 });
 
-describe('结论的模型可见投影注册', () => {
-  it('注册一次即生效，重复装配同一会话不会把注册表撞坏', () => {
-    registerExternalProjection();
-    expect(modelVisibleKeys()).toContain(EXTERNAL_RESULT_EVENT);
-
-    expect(() => registerExternalProjection()).not.toThrow();
-    expect(modelVisibleKeys().filter((key) => key === EXTERNAL_RESULT_EVENT)).toHaveLength(1);
-  });
-
-  it('手工模型投影不再向进程全局注册观察回放解析器', () => {
-    registerExternalProjection();
-
+describe('结论的模型判定在写入时封存', () => {
+  it('不向进程全局登记任何投影器或观察回放解析器', () => {
+    expect(modelVisibleKeys()).not.toContain(EXTERNAL_RESULT_EVENT);
+    expect(modelVisibleKeys()).not.toContain(EXTERNAL_MESSAGE_EVENT);
     expect(
       extensionReplayPayloadOf({
         type: 'extension',

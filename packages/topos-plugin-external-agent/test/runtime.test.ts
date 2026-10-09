@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AGENT_PRE_STEP, type SessionEvent, type SessionLog } from '@topos/core';
 import type { AgentExtensionContext } from '@topos/core/extension';
 import { EXTERNAL_AGENT_NAMESPACE } from '@/config.js';
-import { EXTERNAL_RESULT_EVENT } from '@/delivery.js';
+import { EXTERNAL_RESULT_EVENT } from '@/session-events.js';
 import { EXTERNAL_LIST_TOOL_NAME } from '@/tools.js';
 import { EXTERNAL_PROMPTS_DIR, externalAgentExtension, externalPromptDir } from '@/runtime.js';
 import type { ExternalToolsOptions } from '@/tools.js';

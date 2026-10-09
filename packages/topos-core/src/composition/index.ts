@@ -135,8 +135,7 @@ export {
   type WorkspaceEntry,
 } from './system-config.js';
 /*
- * **跨工作空间的产物总览搬去了 `@topos/plugin-artifact`**（`searchUserArtifacts`）：
- * 它遍历的是资料库，而 core 已经不认识"资料库"这个词。
+ * 跨工作空间的交付物总览归对应的插件 owner：它遍历的是插件自己的索引，core 不认识它。
  */
 
 export type { PromptCapabilityConfig, PromptFlagName, PromptFlags } from './prompt-flags.js';

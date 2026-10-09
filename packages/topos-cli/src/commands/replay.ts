@@ -10,7 +10,6 @@
 import { openSessionLog, recoverPendingToolPresentations, replayEvents } from '@topos/core';
 import type { SessionEvent, StoredRecord } from '@topos/core';
 import type { AgentEvent } from '@topos/core/protocol';
-import { projectConversationTextReplay } from '@topos/plugin-external-agent';
 
 import { EXIT_CODES } from '../exit-codes.js';
 import { markReplayRunFinished } from '../render/types.js';
@@ -150,9 +149,8 @@ export async function replayCommand(sessionId: string, deps: ReplayDeps): Promis
         return EXIT_CODES.USAGE;
       }
       const printer = createPlainPrinter(deps.io.out, asciiMode(deps.env as NodeJS.ProcessEnv));
-      for (const view of replayViewEvents(records, {
-        projectExtension: projectConversationTextReplay,
-      })) {
+      // 插件封存的私有帧终端认不出：有标准等价呈现就用它（不回调任何插件投影器）。
+      for (const view of replayViewEvents(records, { agentEvents: 'portable' })) {
         printer.handle(view);
       }
       return EXIT_CODES.OK;

@@ -18,6 +18,7 @@ import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscr
 import { ThumbnailSourceProvider } from '@/features/conversation/ui/transcript/thumbnail-source.js';
 import type { ArtifactThumbnail } from '@/platform/host/contracts/artifact-listings.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { publishedFileFrame, supersededFileFrame } from '@/../test/fixtures/file-frames';
 
 afterEach(cleanup);
 
@@ -26,9 +27,9 @@ function frame(seq: number, event: Record<string, unknown>, runId = 'r1'): Serve
 }
 
 function published(seq: number, id: string, name: string): ServerFrame {
-  return frame(seq, {
-    type: 'artifact.published',
-    artifact: {
+  return frame(
+    seq,
+    publishedFileFrame({
       id,
       name,
       kind: 'image',
@@ -39,8 +40,8 @@ function published(seq: number, id: string, name: string): ServerFrame {
       labels: [],
       origin: { runId: 'r1' },
       locator: `blob://${id}`,
-    },
-  });
+    }),
+  );
 }
 
 function fold(frames: readonly ServerFrame[]): TranscriptState {
@@ -198,9 +199,9 @@ describe('对话流里的图片产物', () => {
 
   it('**认不出的格式退回文件行**，不画一个打不开的图片框', async () => {
     paint([
-      frame(1, {
-        type: 'artifact.published',
-        artifact: {
+      frame(
+        1,
+        publishedFileFrame({
           id: 'psd',
           name: 'diagram.psd',
           kind: 'code',
@@ -211,8 +212,8 @@ describe('对话流里的图片产物', () => {
           labels: [],
           origin: { runId: 'r1' },
           locator: 'blob://psd',
-        },
-      }),
+        }),
+      ),
     ]);
 
     await waitFor(() => {
@@ -292,7 +293,7 @@ describe('对话流里的图片产物', () => {
     paint([
       published(1, 'v1', 'page-99.png'),
       published(2, 'v2', 'page-99.png'),
-      frame(3, { type: 'artifact.superseded', id: 'v1', by: 'v2' }),
+      frame(3, supersededFileFrame('v1', 'v2')),
     ]);
 
     await waitFor(() => {
@@ -432,9 +433,9 @@ describe('放大查看', () => {
  */
 describe('宿主答不出缩略图时', () => {
   function bigFrame(seq: number, id: string, bytes: number) {
-    return frame(seq, {
-      type: 'artifact.published',
-      artifact: {
+    return frame(
+      seq,
+      publishedFileFrame({
         id,
         name: `${id}.jpg`,
         kind: 'image',
@@ -445,8 +446,8 @@ describe('宿主答不出缩略图时', () => {
         labels: [],
         origin: { runId: 'r1' },
         locator: `blob://${id}`,
-      },
-    });
+      }),
+    );
   }
 
   it('缩不出来就取原件顶上，屏幕上仍是一张图', async () => {

@@ -166,18 +166,6 @@ export interface PluginCliCommandDeclaration {
   readonly description: string;
 }
 
-/**
- * 插件所有的旧 CLI alias；宿主只静态认领，行为由同一 owner 的活跃运行贡献提供。
- * triggerOptions 按 `--` 前的完整原始 token 匹配；`--option=value` 不等同于 `--option`。
- */
-export interface PluginLegacyCliCompatibilityDeclaration {
-  readonly id: string;
-  readonly version: 1;
-  readonly command: string;
-  readonly triggerOptions: readonly string[];
-  readonly removeIn: string;
-}
-
 /** 多个插件界面可读取的只读目录；内容由唯一插件所有者在运行时提供。 */
 export interface PluginCatalogDeclaration {
   readonly id: string;
@@ -231,8 +219,6 @@ export interface PluginContributionDeclarations {
   readonly appActions: readonly unknown[];
   readonly catalogs?: readonly PluginCatalogDeclaration[] | undefined;
   readonly cliCommands?: readonly PluginCliCommandDeclaration[] | undefined;
-  readonly legacyCliCompatibilities?:
-    readonly PluginLegacyCliCompatibilityDeclaration[] | undefined;
   readonly diagnostics?: readonly unknown[] | undefined;
   readonly events: readonly unknown[];
   readonly interceptors: readonly unknown[];
@@ -245,6 +231,8 @@ export interface PluginContributionDeclarations {
   readonly sessionProjections?: readonly unknown[] | undefined;
   readonly sessionPolicies?: readonly unknown[] | undefined;
   readonly derivedSessions?: readonly PluginDerivedSessionDeclaration[] | undefined;
+  /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */
+  readonly sessionInputs?: readonly unknown[] | undefined;
   readonly backgroundServices: readonly unknown[];
   readonly providedSlots: readonly unknown[];
   readonly consumedSlots: readonly unknown[];
@@ -256,6 +244,15 @@ export interface PluginSessionPresentation {
   readonly icon?: string | undefined;
   readonly pinned?: boolean | undefined;
   readonly notifyNeedsInput?: boolean | undefined;
+  /**
+   * 这条会话不进会话列表（U20）。只收字面量 `true`：「不隐藏」就是不写，平台不接受
+   * `false` 这种需要与另一个提供方比大小的取值。
+   */
+  readonly hidden?: true | undefined;
+  /**
+   * 这条会话不能被当成空白会话复用（U20）。只收字面量 `false`：缺省即可复用。
+   */
+  readonly reusable?: false | undefined;
 }
 
 export interface ToposPluginManifest {

@@ -24,7 +24,8 @@
       "@topos/core/tool-guard": ["../topos-core/src/tools/guard.ts"],
       "@topos/core/plugin-control": ["../topos-core/src/plugin/control.ts"],
       "@topos/core": ["../topos-core/src/index.ts"],
-      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"]
+      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
+      "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

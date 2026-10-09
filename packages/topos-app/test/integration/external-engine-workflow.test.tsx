@@ -166,7 +166,7 @@ it('从当前输入框选择外部执行者，无主模型也通过原会话提�
       expect.objectContaining({
         sessionId: 'parent',
         text: expect.stringMatching(/^@agent\{codex\|Codex\}\s*执行任务\s*$/u),
-        externalProject: 'D:/project',
+        annotations: { '@fixture/external-agent': { project: 'D:/project' } },
         sandboxMode: 'read-only',
       }),
     ),

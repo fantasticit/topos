@@ -135,3 +135,10 @@ export type {
   ModelRequestAssemblerOptions,
 } from './request.js';
 export { createModelRequestAssembler } from './request.js';
+export {
+  SESSION_HOLDER_EVENT,
+  SESSION_HOLDER_UNAVAILABLE_CODE,
+  SESSION_HOLDER_UNAVAILABLE_MESSAGE,
+  sessionHolderEvent,
+  sessionHolderOf,
+} from './session-holder.js';

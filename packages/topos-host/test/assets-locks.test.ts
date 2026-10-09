@@ -1,51 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { dispatchControl } from '@/control.js';
 import { quotaToolResult } from '@/budget.js';
 import { classifyToolFailure, countsAgainstBudget, isFatalFailure } from '@topos/core';
 
-import { artifactControlRequest, withArtifactHost } from './artifact-control-fixture.js';
 import { openWorkspace, provisionModel, withHost } from './support.js';
-import { artifactLibraryFor } from '@topos/plugin-artifact';
-
-describe('资料库契约', () => {
-  it('library.explain 对已清理 vs 从未存在给出两种结局；retrieve 契约无 URL 字段', async () => {
-    await withArtifactHost(async (host) => {
-      await openWorkspace(host);
-      const missing = await dispatchControl(
-        host,
-        artifactControlRequest(1, 'library.explain', { id: 'never-id' }),
-      );
-      expect(missing).toMatchObject({ result: { lookup: { kind: 'missing' } } });
-      const workspace = await host.workspaceOf('w1');
-      const origin = { sessionId: 's1', runId: 'r1', via: 'publish' as const };
-      await artifactLibraryFor(workspace).publish({
-        name: 'keep.bin',
-        origin,
-        content: new Uint8Array([1, 2, 3]),
-      });
-      const artifact = await artifactLibraryFor(workspace).publish({
-        name: 'old.bin',
-        origin,
-        content: new Uint8Array([9, 9, 9]),
-      });
-      await artifactLibraryFor(workspace).sweep({
-        now: Date.now() + 10,
-        policy: { maxAgeMs: 1, supersededMaxAgeMs: 1, maxCount: 1, maxBytes: 4 },
-      });
-      const cleaned = await dispatchControl(
-        host,
-        artifactControlRequest(2, 'library.explain', { id: artifact.id }),
-      );
-      expect(cleaned).toMatchObject({ result: { lookup: { kind: 'cleaned' } } });
-      const retrieve = await dispatchControl(
-        host,
-        artifactControlRequest(3, 'library.retrieve', { id: artifact.id }),
-      );
-      expect(retrieve).toMatchObject({ error: { data: { code: 'LIBRARY_CLEANED' } } });
-    });
-  });
-});
 
 describe('写锁与预算闸门', () => {
   it('两会话同时 Write 同一 realpath，后者得文件正忙且不计失败预算、不终止', async () => {

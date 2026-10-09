@@ -29,14 +29,6 @@ const STALE_CORE_EVENTS: Readonly<Record<string, KnownEvent>> = {
 
 const STALE_EXTENSION_EVENTS: Readonly<Record<string, KnownEvent>> = {
   'topos.language.reminder': { fact: '运行提醒', sourceMeaning: 'language-reminder' },
-  'topos.external-agent.message': {
-    fact: '外部智能体消息',
-    sourceMeaning: 'external-agent-message',
-  },
-  'topos.external-agent.result': {
-    fact: '外部智能体结果',
-    sourceMeaning: 'external-agent-result',
-  },
 };
 
 function payloadTextOf(payload: Readonly<Record<string, unknown>> | undefined) {

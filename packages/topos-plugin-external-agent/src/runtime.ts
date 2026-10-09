@@ -6,7 +6,7 @@ import type { AgentExtension } from '@topos/core/extension';
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
 import { inputTaskAuthorizer } from './authorization.js';
 import { createExternalTools, type ExternalToolsOptions } from './tools.js';
-import { deliverExternalInbox, registerExternalProjection } from './delivery.js';
+import { deliverExternalInbox } from './delivery.js';
 
 export const EXTERNAL_PROMPTS_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -58,7 +58,6 @@ export function externalAgentExtension(
       profiles: runtime.profiles,
       list: runtime.list,
     };
-    registerExternalProjection();
     return {
       tools: createExternalTools(options),
       prepare: () =>

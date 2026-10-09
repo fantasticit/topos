@@ -10,7 +10,8 @@ it('编辑排队指令时显示并锁定原目录，保存后继续使用该目�
       id: 'queued',
       at: 1,
       text: '@agent{codex|Codex} 修改检查逻辑',
-      externalProject: 'D:/original',
+      // 宿主原样回显提交时写给执行插件的附注；界面从中取回执行目录。
+      annotations: { '@fixture/external-agent': { project: 'D:/original' } },
     },
   ])![0]!;
   const onSend = vi.fn();

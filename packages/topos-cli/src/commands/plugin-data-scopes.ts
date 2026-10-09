@@ -12,6 +12,8 @@ import {
   type PluginWorkspaceScope,
 } from '@topos/plugin-runtime';
 
+import { cliPeerControlInvoker } from './plugin-peer-control.js';
+
 interface CliScopes {
   readonly user: Promise<PluginUserScope>;
   readonly workspaces: WeakMap<WorkspaceContext, Promise<PluginWorkspaceScope>>;
@@ -32,7 +34,10 @@ function stateFor(
   if (found !== undefined) {
     return found;
   }
-  const dataRuntime = createPluginDataScopeRuntime(registry);
+  // 生命周期钩子拿到的插件间调用端口与插件命令同一套 CLI 目标侧执行体。
+  const dataRuntime = createPluginDataScopeRuntime(registry, {
+    peerInvoker: cliPeerControlInvoker({ registry, runtime, userId }),
+  });
   const made: CliScopes = {
     user: dataRuntime.openUser({ id: userId, platform: NO_PLATFORM_CAPABILITIES }),
     workspaces: new WeakMap(),

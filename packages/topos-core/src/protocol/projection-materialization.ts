@@ -1,3 +1,7 @@
+import {
+  agentEventsPresentationOf,
+  type AgentEventsPresentationV1,
+} from './agent-events-presentation.js';
 import type { ExtensionDisplay } from './presentation.js';
 
 export type ProjectionContentBlock =
@@ -54,6 +58,7 @@ export type UiPresentationV1 =
         | { readonly kind: 'blob'; readonly locator: string; readonly digest: string };
       readonly fallback: ExtensionDisplay;
     }
+  | AgentEventsPresentationV1
   | { readonly version: 1; readonly kind: 'none' };
 
 type Raw = Readonly<Record<string, unknown>>;
@@ -322,6 +327,9 @@ export function uiPresentationOf(value: unknown): UiPresentationV1 | undefined {
   const kind = own(raw, 'kind');
   if (kind === 'none') {
     return { version: 1, kind };
+  }
+  if (kind === 'agent-events') {
+    return agentEventsPresentationOf(raw);
   }
   const descriptor = displayOf(own(raw, 'descriptor'));
   if (kind === 'descriptor') {

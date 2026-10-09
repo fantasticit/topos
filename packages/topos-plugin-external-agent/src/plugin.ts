@@ -6,16 +6,20 @@ import {
 import { WORK_EXECUTOR_SLOT } from '@topos/plugin-work';
 
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
-import { EXTERNAL_MESSAGE_EVENT } from './conversation-message.js';
-import { EXTERNAL_RESULT_EVENT, projectExternalResult } from './delivery.js';
+import { EXTERNAL_MESSAGE_EVENT, EXTERNAL_RESULT_EVENT } from './session-events.js';
 import { externalAgentReplayEntry } from './event-replay.js';
 import { externalAgentExtension, externalPromptDir } from './runtime.js';
 import { externalAgentInputTransform } from './input-transform.js';
 import { createExternalPluginLifecycle } from './plugin-lifecycle.js';
+import {
+  EXTERNAL_SESSION_INPUT_ID,
+  EXTERNAL_SESSION_PROJECTION_ID,
+  externalSessionInputContribution,
+  externalSessionProjection,
+} from './node/session-input/index.js';
 import { externalAgentRunContribution } from './run-contribution.js';
 import { createExternalAgentWorkExecutorProvider } from './work-executor.js';
 import { externalAgentCliCommand } from './node/cli-command.js';
-import { externalLegacyRunCompatibility } from './node/legacy-run.js';
 import {
   createExternalProfileCheckContributions,
   EXTERNAL_PROFILE_CHECK_METHOD,
@@ -56,7 +60,6 @@ const plugin: ToposPluginModule = Object.freeze({
     }
     registrar.register('prompt', 'external-agent', externalPromptDir());
     const externalEvent = Object.freeze({
-      project: projectExternalResult,
       replayEntry: externalAgentReplayEntry,
     });
     registrar.register('event', EXTERNAL_MESSAGE_EVENT, externalEvent);
@@ -64,6 +67,16 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register('interceptor', EXTERNAL_AGENT_NAMESPACE, agent);
     registrar.register('input-transform', 'external-agent-mention', externalAgentInputTransform);
     registrar.register('lifecycle', 'external-runtime', lifecycle.contribution);
+    registrar.register(
+      'session-input',
+      EXTERNAL_SESSION_INPUT_ID,
+      externalSessionInputContribution(lifecycle.currentSessionInputs),
+    );
+    registrar.register(
+      'session-projection',
+      EXTERNAL_SESSION_PROJECTION_ID,
+      externalSessionProjection(lifecycle.sessionInputsFor),
+    );
     registrar.register(
       'run',
       'external-runtime',
@@ -89,11 +102,6 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register('control', EXTERNAL_PROFILE_CHECK_METHOD, profileCheck.control);
     registrar.register('topic', EXTERNAL_MONITOR_TOPIC, monitorTopic);
     registrar.register('cli-command', 'external-agent', externalAgentCliCommand);
-    registrar.register(
-      'legacy-cli-compatibility',
-      'external-run-v1',
-      externalLegacyRunCompatibility,
-    );
   },
 });
 

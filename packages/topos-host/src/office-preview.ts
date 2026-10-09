@@ -1,4 +1,4 @@
-import type { ArtifactPreview, PreviewInput, PreviewProvider } from '@topos/core';
+import type { FilePreview, PreviewInput, PreviewProvider } from '@topos/core';
 const DEFAULT_MAX_INPUT_BYTES = 100 * 1024 * 1024;
 const DEFAULT_MAX_OUTPUT_BYTES = 200 * 1024 * 1024;
 const PPTX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
@@ -69,9 +69,9 @@ export function createLibreOfficePreviewProvider(
   const maxInputBytes = options.maxInputBytes ?? DEFAULT_MAX_INPUT_BYTES;
   const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
   const convert = options.convert;
-  const cache = new Map<string, Promise<ArtifactPreview>>();
+  const cache = new Map<string, Promise<FilePreview>>();
 
-  async function generate(input: PreviewInput): Promise<ArtifactPreview> {
+  async function generate(input: PreviewInput): Promise<FilePreview> {
     if (convert === undefined) {
       throw new Error('当前宿主未配置受限的 Office 预览转换器，请在系统应用中打开此文件。');
     }
@@ -126,7 +126,7 @@ async function generateOfficePreview(
     readonly maxInputBytes: number;
     readonly maxOutputBytes: number;
   },
-): Promise<ArtifactPreview> {
+): Promise<FilePreview> {
   if (input.bytes > options.maxInputBytes) {
     throw new Error(`Office 文件超过预览上限（${String(options.maxInputBytes)} 字节）。`);
   }

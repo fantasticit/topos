@@ -90,7 +90,10 @@
         "library.thumbnail",
         "library.attach",
         "library.reveal",
-        "library.delete"
+        "library.delete",
+        "library.publish-file",
+        "library.restore-versions",
+        "library.fetch-reference"
       ],
       "cliCommands": [
         {
@@ -159,6 +162,7 @@
   },
   "dependencies": {
     "@topos/core": "workspace:*",
+    "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {

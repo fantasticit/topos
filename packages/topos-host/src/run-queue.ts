@@ -21,21 +21,20 @@ import type { RunBudget } from './budget.js';
 import type { SessionTable } from './session-table.js';
 import type { QueuedInput, QueuedItem, SessionPhase } from './types.js';
 
-/** 控制面队列快照显式列白名单，内部文件副本和授权参数不出宿主。 */
+/** 控制面队列快照显式列白名单，认领者的私有状态和授权参数不出宿主。 */
 export function publicQueueItems(
   inputs: readonly {
     readonly id: string;
     readonly text: string;
-    readonly sourceText?: string | undefined;
     readonly at: number;
-    readonly externalProject?: string | undefined;
+    readonly annotations?: QueuedItem['annotations'] | undefined;
   }[],
 ): QueuedItem[] {
-  return inputs.map(({ id, text, sourceText, at, externalProject }) => ({
+  return inputs.map(({ id, text, at, annotations }) => ({
     id,
-    text: sourceText ?? text,
+    text,
     at,
-    ...(externalProject === undefined ? {} : { externalProject }),
+    ...(annotations === undefined ? {} : { annotations }),
   }));
 }
 

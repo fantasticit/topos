@@ -20,8 +20,15 @@ import {
   createExternalHostFacade,
   createExternalOwnedRuntime,
   type ExternalHostFacade,
-  type ExternalOwnedRuntimeOptions,
+  type ExternalRuntimeHostOptions,
 } from './node/host-runtime.js';
+import { withSessionPresentation } from './node/session-presentation.js';
+import {
+  createExternalSessionInputs,
+  withSessionInputs,
+  type ExternalSessionInputs,
+} from './node/session-input/index.js';
+import { createExternalFileLibrary, type ExternalFileLibrary } from './file-library.js';
 import {
   createStandaloneExternalRuntime,
   type StandaloneExternalRuntimeOptions,
@@ -29,9 +36,14 @@ import {
 
 export const EXTERNAL_RUNTIME_PLATFORM_CAPABILITY = 'external-agent.runtime';
 
+/** 插件交给组合根的端口：组合根实现会话与文件 I/O 时，入库一律经它走插件间调用。 */
+export interface ExternalRuntimeOpenAccess {
+  readonly files: ExternalFileLibrary;
+}
+
 export interface ExternalRuntimePlatformPort {
   /** 返回组合根拥有的原始窄端口；调用本身受 user scope epoch guard。 */
-  open(): ExternalOwnedRuntimeOptions;
+  open(access: ExternalRuntimeOpenAccess): ExternalRuntimeHostOptions;
   /** 只发布 Host 真正消费的用例端口；领域对象与关闭权不越过插件边界。 */
   publish(runtime: ExternalHostFacade): () => void;
 }
@@ -68,6 +80,8 @@ interface UserRecord {
   controlRuntime?: ExternalHostFacade | undefined;
   opening?: Promise<ExternalRunRuntime> | undefined;
   unpublish?: (() => void) | undefined;
+  /** 平台签发了会话控制端口时才有：本插件经它认领会话输入（U19）。 */
+  sessionInputs?: ExternalSessionInputs | undefined;
 }
 
 interface WorkspaceRecord {
@@ -101,6 +115,9 @@ export interface ExternalPluginLifecycle {
     environment: Readonly<Record<string, string | undefined>>,
   ): Promise<ExternalRunRuntime>;
   runtimeFor(run: RunContext): ExternalRunRuntime | undefined;
+  /** 当前唯一打开的用户作用域的会话输入；认领上下文不带用户，宿主同一时刻只开一个。 */
+  currentSessionInputs(): ExternalSessionInputs | undefined;
+  sessionInputsFor(userId: string): ExternalSessionInputs | undefined;
 }
 
 function matchesRun(run: RunContext, record: RunRecord): boolean {
@@ -119,6 +136,8 @@ function closeOnce(task: () => void | Promise<void>): () => Promise<void> {
 
 interface LifecycleRecords {
   readonly users: WeakMap<PluginDataScopeHandle, UserRecord>;
+  /** 仍打开着的用户作用域（会话输入按用户查找）。 */
+  readonly open: Set<UserRecord>;
   readonly workspaces: WeakMap<PluginDataScopeHandle, WorkspaceRecord>;
   readonly sessions: WeakMap<PluginDataScopeHandle, SessionRecord>;
   readonly runs: WeakMap<RunContext, RunRecord>;
@@ -197,6 +216,48 @@ async function ensureRuntime(
   return await user.opening;
 }
 
+/**
+ * 组合根交来宿主 I/O 端口时，在用户作用域里起本插件的长生命周期运行时：入库经插件间调用
+ * （资料库插件缺席时明确降级），会话呈现与会话输入经平台按本插件这一代签发的端口自建。
+ */
+function openHostRuntime(
+  user: UserRecord,
+  port: ExternalRuntimePlatformPort,
+  context: PluginScopeContext<'user'>,
+  createOwnedRuntime: typeof createExternalOwnedRuntime,
+  createHostFacade: typeof createExternalHostFacade,
+): void {
+  const files = createExternalFileLibrary(context.peers);
+  const host = port.open({ files });
+  // 会话输入与运行时互相引用：门面建好之前不会有任务通知或认领到达。
+  const late: { facade?: ExternalHostFacade } = {};
+  const sessionInputs =
+    context.sessionControl === undefined
+      ? undefined
+      : createExternalSessionInputs({
+          userId: user.id,
+          docs: host.context.docs,
+          control: context.sessionControl,
+          presenter: context.presentation,
+          files,
+          runtime: () => {
+            if (late.facade === undefined) {
+              throw new Error('外部 Agent 运行时尚未就绪。');
+            }
+            return late.facade;
+          },
+        });
+  const runtime = createOwnedRuntime(
+    withSessionPresentation(withSessionInputs(host, sessionInputs), context.presentation, files),
+  );
+  const controlRuntime = createHostFacade(runtime, files);
+  late.facade = controlRuntime;
+  user.runtime = runtime;
+  user.controlRuntime = controlRuntime;
+  user.sessionInputs = sessionInputs;
+  user.unpublish = port.publish(controlRuntime);
+}
+
 function lifecycleContribution(
   records: LifecycleRecords,
   createOwnedRuntime: typeof createExternalOwnedRuntime,
@@ -210,15 +271,13 @@ function lifecycleContribution(
         EXTERNAL_RUNTIME_PLATFORM_CAPABILITY,
       );
       if (port !== undefined) {
-        const runtime = createOwnedRuntime(port.open());
-        const controlRuntime = createHostFacade(runtime);
-        user.runtime = runtime;
-        user.controlRuntime = controlRuntime;
-        user.unpublish = port.publish(controlRuntime);
+        openHostRuntime(user, port, context, createOwnedRuntime, createHostFacade);
       }
       users.set(context.scope, user);
+      records.open.add(user);
       const close = closeOnce(async () => {
         user.closed = true;
+        records.open.delete(user);
         user.unpublish?.();
         users.delete(context.scope);
         try {
@@ -293,6 +352,7 @@ export function createExternalPluginLifecycle(
     dependencies.createStandaloneRuntime ?? createStandaloneExternalRuntime;
   const records: LifecycleRecords = {
     users: new WeakMap(),
+    open: new Set(),
     workspaces: new WeakMap(),
     sessions: new WeakMap(),
     runs: new WeakMap(),
@@ -307,5 +367,8 @@ export function createExternalPluginLifecycle(
     ensureRuntime: (run: RunContext, environment: Readonly<Record<string, string | undefined>>) =>
       ensureRuntime(records, createStandaloneRuntime, run, environment),
     runtimeFor: (run: RunContext) => runtimeFor(records, run),
+    currentSessionInputs: () => [...records.open].find((user) => !user.closed)?.sessionInputs,
+    sessionInputsFor: (userId: string) =>
+      [...records.open].find((user) => !user.closed && user.id === userId)?.sessionInputs,
   });
 }

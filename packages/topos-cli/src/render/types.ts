@@ -287,38 +287,6 @@ export interface ToolPresentationView {
   readonly subjectOf?: ((input: unknown) => string | undefined) | undefined;
 }
 
-/**
- * 一件产物已产出。
- *
- * **它是一件已经发生的事**，因此进静态区、不参与重绘——与工具行的收尾同一档。
- *
- * `category` 是**不透明字符串**而不是枚举：粗分类的取值集合归产物模块所有，
- * 呈现层照抄一份，两边迟早漂移；更要紧的是，对端将来多一档新分类时，
- * 枚举会让这一行渲染成空白，而字符串只是显示一个我们没见过的词——后者才是降级。
- */
-export interface ArtifactPublishedView {
-  readonly kind: 'artifact-published';
-  readonly id: string;
-  readonly name: string;
-  readonly category: string;
-  readonly bytes: number;
-  readonly labels: readonly string[];
-  /** 预览提供方给的摘录。**可缺失**：没有提供方是正常形态，不是缺陷。 */
-  readonly excerpt: string | undefined;
-}
-
-/**
- * 一件产物被另一件取代。
- *
- * **只有两个标识**，与协议一字不差：两端的元数据早已各自随产出事件到过，
- * 界面要的只是"这条链往前走了一环"。
- */
-export interface ArtifactSupersededView {
-  readonly kind: 'artifact-superseded';
-  readonly id: string;
-  readonly by: string;
-}
-
 export interface NoteView {
   readonly kind: 'note';
   readonly level: NoteLevel;
@@ -375,8 +343,6 @@ export type ViewEvent =
   | ToolProgressView
   | ToolFinishedView
   | ToolPresentationView
-  | ArtifactPublishedView
-  | ArtifactSupersededView
   | NoteView
   | RunFinishedView
   | PromptOpenedView
@@ -424,23 +390,6 @@ export interface FrozenTurn {
   readonly summary: RunSummary | undefined;
 }
 
-/**
- * 一条已冻结的产出。
- *
- * 它带着**取回所需的那个标识**——这不是顺手记下的元数据，而是行内呈现的全部意义：
- * 产出时立刻给出可直接复制的取回命令，用户不必去查文档（design D10）。
- * 少了 `id`，这一行就退化成一句"跑出来了个东西"。
- */
-export interface FrozenArtifact {
-  readonly kind: 'artifact';
-  readonly id: string;
-  readonly name: string;
-  readonly category: string;
-  readonly bytes: number;
-  readonly labels: readonly string[];
-  readonly excerpt: string | undefined;
-}
-
 export interface FrozenNote {
   readonly kind: 'note';
   readonly level: NoteLevel;
@@ -472,8 +421,7 @@ export interface FrozenPrompt {
   readonly detail: string | undefined;
 }
 
-export type FrozenBody =
-  FrozenText | FrozenTool | FrozenArtifact | FrozenNote | FrozenPrompt | FrozenTurn;
+export type FrozenBody = FrozenText | FrozenTool | FrozenNote | FrozenPrompt | FrozenTurn;
 
 export interface FrozenEntry {
   /** 稳定且唯一，供 React 做 key。**冻结后不再改变**。 */

@@ -1011,6 +1011,32 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         一行说明截断不认 `@` 提及；用量浮层实现截图为肉眼对照、未逐像素。
 - [ ] 10.9 C3 Artifact：C3a Core/Host/CLI/插件间 control → C3b 转录文件块 → C3c 资料库页 owner
       surface（7–12 亿）。
+  - [x] C3a Core/Host/CLI/External 集成层迁出（分支 `feat/plugin-hardcut-artifact-core`，2026-10-08）：
+        发布 / 取代改由 owner 以 `pluginEventType('@topos/plugin-artifact', 'published' | 'superseded')` 的
+        命名空间 agent 帧发出，视图形状（`ArtifactView` 等）迁入 owner `artifact/view.ts`，发布帧内联通用
+        `display` + `message`、取代帧带 `message`（**偏差**：二者是跑完即散的 agent 帧，不进会话日志、从不进模型
+        请求，无 `modelProjection` 可封存；「封存」落在帧内联的通用描述上）；Core 删四个类型与已知事件登记，
+        `artifact-not-found` / `artifact-cleaned` 并为中性 `resource-not-found` / `resource-removed`，预览接缝
+        `ArtifactPreview` 改名 `FilePreview`，注释中性化。Artifact 新增三个可被调用的 control
+        `library.publish-file` / `library.restore-versions` / `library.fetch-reference`（版本事务、取代帧补齐、按
+        标识交付字节，内容 base64 往返）；External 以**可选依赖**声明 Artifact，`createExternalFileLibrary(peers)`
+        是唯一调用半边，`restoreExternalFileVersions` 迁入 External；Host 的 `external-output-files` 只剩认领与
+        读字节、`external-file-versions` 删除、引用取字节经 External 门面的 `files`，Host / CLI 的
+        `@topos/plugin-artifact` 生产 import、vitest alias、`package.json` 依赖归零。U10 运行期一半：
+        `PluginScopeContext.peers` 由 `createPluginDataScopeRuntime(registry, { peerInvoker })` 按生命周期贡献的
+        确切 generation 签发（授权与账本同 `createPluginPeerAccess`）；Host 与 CLI 两个组合根都接上，CLI 另给
+        `PluginCliCommandContext.peers`（`topos-cli/src/commands/plugin-peer-control.ts`，目标侧只给通用运行资源，
+        `dataScope: 'user'` 的 control 在 CLI fail-closed）。CLI 产物专用 view / frozen 行 / 展开面板删除，改走 G2
+        通用渲染。进程授权 `authorizeProcessLaunch` 把 `degraded`（可选依赖缺席仍在跑的那一代）视同 `active`，
+        否则停用 Artifact 会连带拒绝 External 的档案检查进程。App 只做最小适配：`shared/lib/artifact-frames.ts`
+        认回两种帧，转录产物行与资料库实时补行视觉不变（转录用例断言逐条不改）。Host 依赖真实 Artifact 的 11 份
+        用例迁入 acceptance（`test/host/artifact-library/**`、`external-*-files-wire`、`fixtures/artifact-host.ts`），
+        Host 侧认领用例改用合成入库端口。门禁 `artifact-platform-ownership` 扩到五包按领域字节扫描，App 残留按
+        C3b / C3c 逐文件棘轮清单（61 份）。Wire：真实 Host + External + Artifact 入库/取代/回放/降级四条、真实 CLI
+        组合下 External 清单授权到 Artifact 与 CLI 数据作用域签发两条、CLI 通用渲染一条。变异（均逐字节还原）：
+        门禁 Host/CLI/Core/App 清单外注入各红 1、清单多一项红 1、删 `library.` 判据红 2；U10 放过未声明依赖红
+        runtime 3 / CLI 1 / 验收 2，放过未声明方法红 runtime 2 / CLI 1，CLI 端口绕过平台授权与账本红 CLI 3，
+        CLI / Host 数据作用域不接执行体各红验收 2 / 5；进程授权放过未运行状态红 1。
 - [x] 10.10 C2 Memory（2.5–4 亿）。台账行已关闭（证据见台账）。
   - [x] UX 初稿 S-MEMORY-01 v1 与 design §23.13 就绪（两种放置对比，推荐方案 A）；**2026-10-08 用户裁决采用方案 A**，
         组名「模型与能力」，停用提示文案见 design §23.13。
@@ -1036,6 +1062,35 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
     `ChildSessionLog` 归属字段 `subagentId` 已改名 `localId`（成员不作证，仍按 `caller` 归属）；Host 已不为派生会话
     import `@topos/plugin-team`（其余 Host 引用归 C6-4）。`isMemberSessionId` 现只看最外一层派生（原实现取第一处记号）。
 - [ ] 10.13 C8 External Agent（5–9 亿，含 CLI `run --agent` 兼容轨删除与 owner 子命令）。
+  - [x] 10.13.1 第一阶段·非界面层（分支 `feat/plugin-hardcut-external-agent`，2026-10-08，裁决 design §23.14）：
+        C8-1 删 contract/runtime/node-api/CLI 四处 `legacyCliCompatibilities` 全轨，固定会话改 owner 子命令
+        `topos external-agent run --agent <档案> --project <目录> [--session] [--authorize-task]`，CLI 插件命令统一给通用
+        `sessionHost` 与按 exact owner 签发的 `processRuns`，删零读取的 `TOPOS_EXTERNAL_AGENT`，CLI 帮助/README 同步，
+        依赖真实 External 的 CLI 用例迁入 acceptance `test/cli/external-run/`；C8-2 U18 会话呈现原语，External
+        message/result/files-restored 改 `pluginEventType` 并写入时内联封存模型与展示判定，删除进程全局投影登记，过程帧经
+        `present()`，Host 历史/恢复重放与 CLI `topos replay` 不再借 owner 投影器，trajectory 删两行静态表；C8-5 Host 的
+        external-presentation / output-files / file-scope / file-notice 迁入 owner；C8-3 U19 会话输入认领与 U20
+        hidden/reusable/annotations，Host 外部输入路由、`@` 直接指挥、固定引擎会话、队列镜像、输入与文件引用、交接授权迁回
+        owner。变异（均逐字节还原）：CLI 替他人签发 processRuns 红 2、不传 processRuns 红 2（不带 registry 签发 0 红，
+        registry 只管代存活，由 cli-process-platform 单测覆盖）；U18 先发后写红 1、重放不展开红 3、不复验代红 1、终端不取
+        portable 红 1、结论不封存模型判定红 3；U19/U20 双认领 红 runtime 2 / Host 1、附注广播 红 1/1、control 不校验认领者
+        红 Host 1 + 验收 1、队列转给非认领者 红 1、claim 抛错回落主模型 红 2、hidden 不过滤 红 Host 1 + 验收 1、排空不交还
+        红 1、owner 丢 hidden 投影 红 1/1；`forwardSessionQueue` 的 `claimant === undefined` 判据杀不死（与快照判据冗余）。
+        补（主会话裁定，fail-closed）：整条归属的会话认领时写归属事实 `topos.session.holder`（core
+        `sessionHolderEvent/Of`，随日志重建），之后只问归属者；归属者缺席（停用/撤销/不在目录）Host 提交与 CLI
+        `topos run --session` 一律拒绝（`SESSION_HOLDER_UNAVAILABLE`，CLI 退出码 2），CLI 插件命令的会话也记归属。
+        变异：不持久归属 红 2、缺席放行 红 2、按内存认领代替日志事实 红 3、不限只问归属者 红 1、CLI 不拦 红 1、
+        CLI 不记归属 红 1。
+  - [ ] 10.13.2 C8-4 Team 成员委托与召唤（等 C6 slot）：`member-external-delegate.ts`、`summon-external-runtime.ts`、
+        `run-wiring-team.ts`、`agent-delegate.ts` 的 external 分支、`external-agent-scope.ts`，及 Host 侧对应用例与
+        `external-conversation-fixture.ts` / `external-poll.ts` / `external-wire-fixture.ts`。
+  - [ ] 10.13.3 C8-6 App owner surfaces（先出 UX 初稿）：`features/external-agent/**`、实时帧类型
+        `topos.external-agent.message`（App 按它画具名回复）、Host `legacy-external-session.ts`（`session.create.engine` /
+        列表 `engine` / `hasExternalTasks` / `configureExternalSession`）、`external-agent-rpc.ts`、App 附注读回约定；插件停用时
+        `@` 与固定引擎会话落主模型，需由界面说明。
+  - [ ] 10.13.4 C8-7 收口：删 `external-agent-runtime.ts` 门面、`legacy-external-process-scope.ts`、`plugin-data-scopes.ts`
+        的 `external-agent.runtime` 能力、owner `ExternalRuntimePlatformPort`，Host/CLI 依赖与 alias、Desktop 测试，
+        `test/test-host.ts` 仍装真实 External 的 Host 用例迁出，删包终验。
 - [ ] 10.14 C9 Desktop Pet —— **本轮延后**（design §23.4），保持已知欠账。
 - [ ] 10.15 D1 横切收尾：`host-capabilities` 启用判定迁入 plugin-runtime、`capability.*` 并入
       `plugin.*`、文案表插件行、平台包依赖与 alias、Tauri `topos-plugin` scheme/CSP；
@@ -1045,6 +1100,14 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 
 ### 已知口子（§10）
 
+- **普通会话里的 `@` 提及在 External 停用后按普通文本交给主模型**（C8-3，主会话裁定可接受）：只有整条归属的
+  会话（固定执行引擎，认领时 `holdSession`）写入归属事实 `topos.session.holder` 并在认领者缺席时 fail-closed；
+  逐句认领的 `@` 直接指挥不写归属。
+- **宿主重启后外部任务队列要等 owner 再发布才显示**（C8-3，接受）：attach 不再向运行时拉队列，认领者经
+  `publishQueue` 推送快照；重启后首个快照出现在 owner 下次汇报时。
+- **归属事实只拦提交，不拦已在内存里接管**（C8-3 补）：宿主重启后、该会话下一次提交读到归属之前，别的插件的
+  `sessionControl.adopt` 只受内存认领表约束；提交判据与「只问归属者」始终以日志为准。会话一旦绑定但从未提交过
+  （`session.create.engine` 之后停用插件），日志里还没有归属，首句会落主模型——归属随 C8-6 改由绑定动作写入。
 - **G2 的 U6 `mark` 与 U7 `activity` 未开放**（G2 引入，待 UX 初稿）：通用条目行的五态记号与活动坞的通用活动条目
   都是现有卡片上没有的可见态，按规则须先出初稿；C4/C5/C6 迁移时若需要，先在本 change 补 §23.8 的初稿与裁决。
 - **`presented` 与命名空间键控 / 吸收暂无生产写入者**（G2 引入）：C1 Context 与 C2 Memory 已是 `presented` 的生产
@@ -1070,8 +1133,12 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   `session/model-visible.ts`），节 id 前缀闸因此无人触发；删闸还是给发行目录打标记、以及新轨
   `plugin-runtime/src/activation.ts` 是否改用该守卫，交 D1 决定。
 - **`scope/home.ts` 的 `pluginsDir` / `plugin()` 在 A1 之后零生产消费者**，A3 未删（不在本片文件清单内），交 D1。
-- **插件间 control 调用 CLI 未接**（G3 引入）：CLI 没有任何 control 平台上下文，`PluginCliCommandContext`
-  不签发 `peers`；生产首消费者 C3a 若需 CLI 侧调用，由 C3a 自带 CLI 的 control 上下文时一并接上。
+- ~~**插件间 control 调用 CLI 未接**~~（G3 引入，C3a 已接）：CLI 插件命令与生命周期都签发 `peers`。残留：
+  CLI 的目标侧上下文只有通用运行资源（无工作区/揭示/HTML 预览端口），`dataScope: 'user'` 的 control 在 CLI
+  fail-closed；CLI 目前没有外部 Agent 运行时，External→Artifact 在 CLI 下没有生产调用点，只有验收 Wire。
+- **Artifact 三个文件 control 对 `plugin.call` 同样开放**（C3a 引入）：manifest 声明的 control 没有「仅限插件间
+  调用」这一档，App 理论上也能经 `plugin.call` 调 `library.publish-file`（只能写入调用方给的字节，不读路径）。
+  需要时另立「调用方限定」的声明位。
 - **后台服务启用集合仍由 Host 外部推送**（G3）：`setEnabledPluginIds` 的 `runnable` 集合与 registry
   的 active 状态双轨并存，D1 把启用判定迁入 plugin-runtime 时收成一处。
 - **v1 会话与历史所有权账本留在盘上**（B1 引入）：`<ws>/sessions/` 下的 v1 会话不再被列出、读取或写入，

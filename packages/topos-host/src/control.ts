@@ -53,7 +53,7 @@ import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
 import { externalSelectionOf } from './external-agent-rpc.js';
-import { externalQueueControl } from './external-agent-queue.js';
+import { forwardSessionQueue } from './session-input-claim.js';
 import { handleSecurity, SECURITY_METHODS } from './security-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
@@ -95,7 +95,7 @@ const METHODS: Record<string, MethodHandler> = {
    * 在文件管理器里打开一个工作区的文件夹。
    *
    * **路径由宿主自己算**（`workspace.scope.root`），客户端只说得出"哪个工作区"——
-   * 与 `library.reveal` 同一条裁决：界面传路径等于把「揭示任意路径」这个能力交给
+   * 与资料库插件的「打开位置」同一条裁决：界面传路径等于把「揭示任意路径」这个能力交给
    * 渲染层，而它只该说得出一个标识。
    */
   'workspace.reveal': async (host, params) =>
@@ -138,7 +138,7 @@ const METHODS: Record<string, MethodHandler> = {
       requiredString(params, 'source'),
     ),
   /*
-   * 用户放进这个工作区的那些文件（`uploads/`）。**与 `library.search` 是两类东西**：
+   * 用户放进这个工作区的那些文件（`uploads/`）。**与资料库插件的检索是两类东西**：
    * 那一条答的是模型的产出，这一条答的是用户给模型的输入，因此它不认识会话，也不该
    * 被会话过滤（理由全文在 `workspace-files.ts` 的文件头）。
    */
@@ -355,9 +355,10 @@ function bindMethods(
 
 async function handle(host: ToposHost, method: string, rawParams: unknown): Promise<unknown> {
   const params = rawParams === undefined ? {} : asRecord(rawParams, 'params');
-  const external = await externalQueueControl(host, method, params);
-  if (external !== undefined) {
-    return external;
+  // 本会话的认领者自带队列时，队列控制面整个转给它；别的插件拿不到这条会话的队列。
+  const forwarded = await forwardSessionQueue(host, method, params);
+  if (forwarded !== undefined) {
+    return forwarded;
   }
   const run = METHODS[method];
   if (run === undefined) {

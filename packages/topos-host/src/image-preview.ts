@@ -1,8 +1,8 @@
 /**
  * 图片缩略图提供方：`preview.seam` 上此前**没有任何一个提供方认识图片**。
  *
- * 接缝与 `ArtifactPreview.thumbnail` 早就在（`@topos/core` 的 `preview/types.ts`），
- * `artifact.published` 也早就能把它带上线——缺的一直只是提供方。缺的后果是：转录里
+ * 接缝与 `FilePreview.thumbnail` 早就在（`@topos/core` 的 `preview/types.ts`），
+ * 交付面插件的发布帧也早就能把它带上线——缺的一直只是提供方。缺的后果是：转录里
  * 一张图要么点开才看得到，要么把 1.9 MB 的原图整份搬进 webview 由 CSS 缩下来。
  *
  * ## 三档处置，判据只有"多大"与"是不是 PNG"
@@ -19,7 +19,7 @@
  *
  * **本模块不认识界面**：它只产出定位符，转成本端可用形式是宿主 RPC 的职责（D9）。
  */
-import type { ArtifactPreview, PreviewInput, PreviewProvider } from '@topos/core';
+import type { FilePreview, PreviewInput, PreviewProvider } from '@topos/core';
 
 import { decodePng, encodePng, resizeRaster } from './png-thumbnail.js';
 
@@ -103,11 +103,11 @@ function isImage(mediaType: string, name?: string): boolean {
 }
 
 /** 原件够小时它自己就是缩略图。**不读内容**——省掉的正是这条路上唯一贵的一步。 */
-function passthrough(input: PreviewInput): ArtifactPreview {
+function passthrough(input: PreviewInput): FilePreview {
   return { thumbnail: input.locator };
 }
 
-async function derive(input: PreviewInput): Promise<ArtifactPreview> {
+async function derive(input: PreviewInput): Promise<FilePreview> {
   if (input.bytes > THUMBNAIL_MAX_INPUT_BYTES) {
     return {};
   }
@@ -133,9 +133,9 @@ async function derive(input: PreviewInput): Promise<ArtifactPreview> {
  * 永远没有缩略图。
  */
 export function createImageThumbnailProvider(): PreviewProvider {
-  const cache = new Map<string, Promise<ArtifactPreview>>();
+  const cache = new Map<string, Promise<FilePreview>>();
 
-  async function generate(input: PreviewInput): Promise<ArtifactPreview> {
+  async function generate(input: PreviewInput): Promise<FilePreview> {
     if (input.bytes <= THUMBNAIL_PASSTHROUGH_BYTES) {
       return passthrough(input);
     }

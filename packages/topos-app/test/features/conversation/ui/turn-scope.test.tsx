@@ -23,6 +23,7 @@ import {
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { publishedFileFrame } from '@/../test/fixtures/file-frames';
 
 afterEach(cleanup);
 
@@ -56,7 +57,7 @@ describe('产物跟着轮次走', () => {
   it('落在产出它的那一轮，而不是最新那一轮', () => {
     const state = fold([
       frame(1, { type: 'message.delta', channel: 'answer', text: '写好了' }),
-      frame(2, { type: 'artifact.published', artifact: ARTIFACT }),
+      frame(2, publishedFileFrame(ARTIFACT)),
       frame(3, { type: 'notice', code: 'topos.replay.user', level: 'info', message: '再改一版' }),
       frame(4, { type: 'message.delta', channel: 'answer', text: '改完了' }, 'r2'),
     ]);
@@ -68,7 +69,7 @@ describe('产物跟着轮次走', () => {
   });
 
   it('同一件产物只画一次——重连重放会把同一条再送一遍', () => {
-    const published = frame(2, { type: 'artifact.published', artifact: ARTIFACT });
+    const published = frame(2, publishedFileFrame(ARTIFACT));
     const state = fold([
       frame(1, { type: 'message.delta', channel: 'answer', text: '写好了' }),
       published,
@@ -83,11 +84,11 @@ describe('产物跟着轮次走', () => {
   it('同一轮的产物收进一条紧凑文件栏，不再各占一张卡', () => {
     const state = fold([
       frame(1, { type: 'message.delta', channel: 'answer', text: '写好了' }),
-      frame(2, { type: 'artifact.published', artifact: ARTIFACT }),
-      frame(3, {
-        type: 'artifact.published',
-        artifact: { ...ARTIFACT, id: 'a2', name: 'research.pdf', digest: 'sha256-2' },
-      }),
+      frame(2, publishedFileFrame(ARTIFACT)),
+      frame(
+        3,
+        publishedFileFrame({ ...ARTIFACT, id: 'a2', name: 'research.pdf', digest: 'sha256-2' }),
+      ),
     ]);
 
     render(<TranscriptPane transcript={state} session={undefined} />);

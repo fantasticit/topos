@@ -39,6 +39,8 @@ export type { ParsedPluginEventType, PluginEventType } from '@topos/plugin-contr
 export * from './input-outcome.js';
 export * from './extension-slot-access.js';
 export * from './data-scope.js';
+export * from './session-presenter.js';
+export * from './session-input.js';
 export * from './run-contribution.js';
 export * from './cli-session.js';
 export * from './process-supervisor.js';
@@ -312,7 +314,7 @@ export interface PluginCliCommandContext {
   readonly isProcessAlive: (pid: number) => boolean;
   /** CLI 组合根按 exact owner 与本次 invocation scope 签发；缺省没有任何 executable grant。 */
   readonly processes?: PluginProcessAccess | undefined;
-  /** 旧持续会话按 exact owner 绑定；每轮工作目录产生独立、可回收的 run scope。 */
+  /** 插件持续会话按 exact owner 绑定；每轮工作目录产生独立、可回收的 run scope。 */
   readonly processRuns?: import('./process-supervisor.js').PluginProcessRunAttachmentProvider;
   readonly isTty?: boolean | undefined;
   readonly readStdin?: (() => Promise<string>) | undefined;
@@ -321,6 +323,8 @@ export interface PluginCliCommandContext {
   readonly sessionHost?: PluginCliSessionHost | undefined;
   /** 命令所属插件代开始排空时中止；语义同 `PluginControlContext.signal`。 */
   readonly signal?: AbortSignal | undefined;
+  /** 按命令所属插件 generation 签发的插件间 control 调用端口；授权同 `PluginControlContext.peers`。 */
+  readonly peers?: PluginPeerAccess | undefined;
 }
 
 export interface PluginCliCommandContribution {
@@ -330,18 +334,6 @@ export interface PluginCliCommandContribution {
 export function cliCommandContribution(
   contribution: PluginCliCommandContribution,
 ): PluginCliCommandContribution {
-  return Object.freeze(contribution);
-}
-
-/** 随 owner 行为激活的旧 CLI 兼容贡献；claim 只判断这次 argv 是否属于该所有者。 */
-export interface PluginLegacyCliCompatibilityContribution {
-  claim(context: PluginCliCommandContext): boolean | Promise<boolean>;
-  execute(context: PluginCliCommandContext): number | Promise<number>;
-}
-
-export function legacyCliCompatibilityContribution(
-  contribution: PluginLegacyCliCompatibilityContribution,
-): PluginLegacyCliCompatibilityContribution {
   return Object.freeze(contribution);
 }
 

@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { applyEnvelope, emptyLive, upsertSession } from '@/app/composition/live-state.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
+import { publishedFileWireEvent } from '@/../test/fixtures/file-frames';
 
 const SESSION: UiSession = {
   sessionId: 's1',
@@ -27,19 +28,16 @@ function publishEnvelope() {
       seq: 1,
       ts: 1,
       kind: 'event',
-      event: {
-        type: 'artifact.published',
-        artifact: {
-          id: 'a1',
-          name: '报告.md',
-          kind: 'document',
-          bytes: 12,
-          createdAt: 1,
-          mediaType: 'text/markdown',
-          digest: 'sha256:abc',
-          origin: { runId: 'r1' },
-        },
-      },
+      event: publishedFileWireEvent({
+        id: 'a1',
+        name: '报告.md',
+        kind: 'document',
+        bytes: 12,
+        createdAt: 1,
+        mediaType: 'text/markdown',
+        digest: 'sha256:abc',
+        origin: { runId: 'r1' },
+      }),
     },
   } as never;
 }

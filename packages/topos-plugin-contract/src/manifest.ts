@@ -20,7 +20,6 @@ import {
   stringOf,
 } from './manifest-fields.js';
 import { surfacesOf } from './surface-declaration.js';
-import { parseLegacyCliCompatibilities } from './legacy-cli-compatibility.js';
 import { parsePluginMigrationDeclaration } from './migration-declaration.js';
 import { parseProcessCapabilityRequests } from './process-capability.js';
 import { parseToolDeclarations } from './tool-declaration.js';
@@ -57,7 +56,6 @@ const CONTRIBUTION_KEYS = [
   'appActions',
   'catalogs',
   'cliCommands',
-  'legacyCliCompatibilities',
   'diagnostics',
   'events',
   'interceptors',
@@ -70,6 +68,7 @@ const CONTRIBUTION_KEYS = [
   'sessionProjections',
   'sessionPolicies',
   'derivedSessions',
+  'sessionInputs',
   'backgroundServices',
   'providedSlots',
   'consumedSlots',
@@ -189,11 +188,6 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
         : Object.freeze(
             arrayOf(raw.cliCommands, 'toposPlugin.declares.cliCommands').map(cliCommandOf),
           ),
-    ...(raw.legacyCliCompatibilities === undefined
-      ? {}
-      : {
-          legacyCliCompatibilities: parseLegacyCliCompatibilities(raw.legacyCliCompatibilities),
-        }),
     diagnostics:
       raw.diagnostics === undefined
         ? Object.freeze([])
@@ -239,6 +233,9 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
     ...(raw.derivedSessions === undefined
       ? {}
       : { derivedSessions: parseDerivedSessionDeclarations(raw.derivedSessions) }),
+    ...(raw.sessionInputs === undefined
+      ? {}
+      : { sessionInputs: arrayOf(raw.sessionInputs, 'toposPlugin.declares.sessionInputs') }),
     backgroundServices: arrayOf(raw.backgroundServices, 'toposPlugin.declares.backgroundServices'),
     providedSlots: arrayOf(raw.providedSlots, 'toposPlugin.declares.providedSlots'),
     consumedSlots: arrayOf(raw.consumedSlots, 'toposPlugin.declares.consumedSlots'),

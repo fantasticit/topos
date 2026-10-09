@@ -7,11 +7,11 @@ import { createHostWorkspace } from './workspace-creation.js';
 import { listHostSessions } from './session-list.js';
 import { finishHostDisposal } from './host-disposal.js';
 import { disposeUploads } from './upload-stream.js';
-import { configureExternalSession, withSessionEngine } from './external-agent-session.js';
+import { configureExternalSession, withSessionEngine } from './legacy-external-session.js';
 import type { ExternalSessionSelection } from '@topos/plugin-external-agent';
 import type { ProcessSupervisor } from '@topos/plugin-node-api';
-import { routeExternalUserInput } from './external-conversation.js';
-import { externalQueueOf, refreshExternalQueue } from './external-agent-queue.js';
+import { claimSessionInput } from './session-input-claim.js';
+import { publishedQueueOf } from './plugin-session-control.js';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -356,8 +356,9 @@ export class ToposHost {
    * 那一档的说明）。
    */
   emitQueue(sessionId: string): void {
+    // 认领者发布过自己的队列快照就用它（它的队列不在平台手里），否则是平台队列。
     const items = publicQueueItems(
-      externalQueueOf(this, sessionId) ?? this.sessions.queueOf(sessionId),
+      publishedQueueOf(this, sessionId) ?? this.sessions.queueOf(sessionId),
     );
     this.deliverScoped(sessionId, { type: 'queue', sessionId, items });
   }
@@ -432,7 +433,6 @@ export class ToposHost {
        * 不会错，换来的是这一份的构造只有一个落点。
        */
       this.emitQueue(sessionId);
-      void refreshExternalQueue(this, sessionId);
     }
     return this.presentationRecovery.schedule(sessionId, listener);
   }
@@ -865,7 +865,11 @@ export class ToposHost {
   ): Promise<HostSession> {
     // 先解析一次：档案不存在时**在派活之前**就报错，而不是让 run 起来再炸。
     await this.adoptIfOnDisk(sessionId);
-    if (await routeExternalUserInput(this, sessionId, input, fromQueue)) {
+    /*
+     * 直提那一句已在 `submitUserInput` 问过认领者（在模型解析之前）；队列放行的这一句
+     * 再问一次，排队时留下的私有状态随之交回排队的那个插件。
+     */
+    if (fromQueue && (await claimSessionInput(this, sessionId, input, true))) {
       return this.sessions.require(sessionId);
     }
     await this.requireModel(input.modelProfileId);
