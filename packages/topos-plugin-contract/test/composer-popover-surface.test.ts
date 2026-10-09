@@ -94,3 +94,14 @@ describe('输入框工具条浮层的上报', () => {
     expect(parseSurfacePlatformRequest('surface.report', { height: 10, ...input })).toBeNull();
   });
 });
+
+describe('输入框工具条浮层的收起请求', () => {
+  it('surface.dismiss 只收空参数；夹带任何字段都整条拒收', () => {
+    expect(parseSurfacePlatformRequest('surface.dismiss', {})).toEqual({
+      capability: 'surface.dismiss',
+      input: {},
+    });
+    expect(parseSurfacePlatformRequest('surface.dismiss', { target: 'other' })).toBeNull();
+    expect(parseSurfacePlatformRequest('surface.dismiss', null)).toBeNull();
+  });
+});

@@ -100,16 +100,22 @@ export function bindSurfacePort(
 
 type ChannelRequest = Extract<
   SurfacePlatformRequest,
-  { readonly capability: `topic.${string}` | 'surface.report' }
+  { readonly capability: `topic.${string}` | 'surface.report' | 'surface.dismiss' }
 >;
 
 export interface SurfaceChannel {
   readonly topics: SurfaceTopicBridge;
   readonly report?: ((report: SurfaceReport) => void) | undefined;
+  /** 收起承载这张界面的浮层；返回 `false` 表示此刻没有可收起的（浮层已关或该位置不是浮层）。 */
+  readonly dismiss?: (() => boolean) | undefined;
 }
 
 export function isChannelRequest(request: SurfacePlatformRequest): request is ChannelRequest {
-  return request.capability.startsWith('topic.') || request.capability === 'surface.report';
+  return (
+    request.capability.startsWith('topic.') ||
+    request.capability === 'surface.report' ||
+    request.capability === 'surface.dismiss'
+  );
 }
 
 /** 主题订阅与摘要上报：只作用于这一个端口，不经过宿主的 control 面。 */
@@ -122,6 +128,11 @@ export function performChannelRequest(
   }
   if (request.capability === 'topic.unsubscribe') {
     return Promise.resolve(channel.topics.unsubscribe(request.input.subscriptionId));
+  }
+  if (request.capability === 'surface.dismiss') {
+    return channel.dismiss?.() === true
+      ? Promise.resolve({ accepted: true })
+      : Promise.reject(new Error('此位置没有可收起的浮层。'));
   }
   if (channel.report === undefined) {
     return Promise.reject(new Error('此位置不接收界面摘要。'));

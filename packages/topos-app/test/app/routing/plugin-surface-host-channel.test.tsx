@@ -198,4 +198,51 @@ describe('界面容器：主题订阅与摘要上报经独占端口', () => {
     );
     await waitFor(() => expect(onFailure).toHaveBeenCalledTimes(1));
   });
+
+  it('收起请求只经这次会话的独占端口生效：会话一换，旧端口发来的 surface.dismiss 不再收起浮层', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const { bridge } = hostWithTopics();
+    const onDismiss = vi.fn(() => true);
+    const view = render(
+      <PluginSurfaceHost active bridge={bridge} onDismiss={onDismiss} surface={section} />,
+    );
+    const stale = await connectedPort();
+    const staleReceived: Array<Record<string, unknown>> = [];
+    stale.onmessage = (event) => staleReceived.push(event.data as Record<string, unknown>);
+    request(stale, 'r1', 'surface.dismiss', {});
+    await waitFor(() => expect(staleReceived).toHaveLength(1));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+
+    // 浮层所在位置重新打开界面：新会话、新端口。
+    view.rerender(
+      <PluginSurfaceHost active={false} bridge={bridge} onDismiss={onDismiss} surface={section} />,
+    );
+    view.rerender(
+      <PluginSurfaceHost active bridge={bridge} onDismiss={onDismiss} surface={section} />,
+    );
+    const fresh = await connectedPort();
+    request(stale, 'r2', 'surface.dismiss', {});
+    const freshReceived: Array<Record<string, unknown>> = [];
+    fresh.onmessage = (event) => freshReceived.push(event.data as Record<string, unknown>);
+    request(fresh, 'r3', 'surface.dismiss', {});
+    await waitFor(() => expect(freshReceived).toHaveLength(1));
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+    expect(staleReceived).toHaveLength(1);
+  });
+
+  it('外层不收或此刻没有打开的浮层时，收起请求被拒', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const { bridge } = hostWithTopics();
+    const view = render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const port = await connectedPort();
+    const received: Array<Record<string, unknown>> = [];
+    port.onmessage = (event) => received.push(event.data as Record<string, unknown>);
+    request(port, 'r1', 'surface.dismiss', {});
+    view.rerender(
+      <PluginSurfaceHost active bridge={bridge} onDismiss={() => false} surface={section} />,
+    );
+    request(port, 'r2', 'surface.dismiss', {});
+    await waitFor(() => expect(received).toHaveLength(2));
+    expect(received.map((data) => (data.outcome as { ok: boolean }).ok)).toEqual([false, false]);
+  });
 });

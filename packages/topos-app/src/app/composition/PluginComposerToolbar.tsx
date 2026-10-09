@@ -66,6 +66,8 @@ function ComposerPopoverAddon(props: {
 }) {
   const { surface } = props;
   const [open, setOpen] = useState(false);
+  const openRef = useRef(open);
+  openRef.current = open;
   const [report, setReport] = useState<SurfaceReport>({});
   const trigger = useRef<HTMLButtonElement>(null);
   const sessionId = props.conversation.sessionId;
@@ -103,6 +105,14 @@ function ComposerPopoverAddon(props: {
           appearance={props.appearance}
           bridge={props.bridge}
           conversation={props.conversation}
+          onDismiss={() => {
+            // 只收起此刻开着的这一个；关着时 Esc 不该把焦点拽到触发钮上。
+            if (!openRef.current) {
+              return false;
+            }
+            close();
+            return true;
+          }}
           onReport={onReport}
           surface={surface}
           {...(props.workspace === undefined ? {} : { workspace: props.workspace })}

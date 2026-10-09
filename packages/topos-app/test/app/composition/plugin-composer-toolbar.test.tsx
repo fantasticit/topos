@@ -272,4 +272,46 @@ describe('平台浮层', () => {
     expect(document.activeElement).toBe(trigger());
     expect(document.querySelector('[data-composer-popover="fixture-meter"]')).not.toBeNull();
   });
+
+  it('界面经端口请求收起：开着时收起并把焦点还给触发钮；关着时拒收、不动焦点', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    render(
+      <>
+        <textarea aria-label="输入框" />
+        <PluginComposerToolbar
+          bridge={bridgeOf()}
+          catalog={catalogOf('active')}
+          conversation={CONVERSATION}
+        />
+      </>,
+    );
+    const port = await connectedPort();
+    const outcomes: boolean[] = [];
+    port.onmessage = (event) =>
+      outcomes.push((event.data as { outcome: { ok: boolean } }).outcome.ok);
+    const dismiss = async (requestId: string) => {
+      await act(async () => {
+        port.postMessage({
+          kind: 'topos.surface.request',
+          requestId,
+          capability: 'surface.dismiss',
+          input: {},
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    };
+
+    const input = screen.getByRole('textbox', { name: '输入框' });
+    input.focus();
+    await dismiss('r1');
+    await waitFor(() => expect(outcomes).toHaveLength(1));
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.click(trigger());
+    await waitFor(() => expect(trigger().getAttribute('aria-expanded')).toBe('true'));
+    await dismiss('r2');
+    await waitFor(() => expect(trigger().getAttribute('aria-expanded')).toBe('false'));
+    expect(document.activeElement).toBe(trigger());
+    expect(outcomes).toEqual([false, true]);
+  });
 });

@@ -54,6 +54,11 @@ interface PluginSurfaceHostProps {
   readonly onCompose?: ((text: string) => void) | undefined;
   /** 会话打不开或地址无效时通知外层；外层可换成自己的失败态（检视分区即如此）。 */
   readonly onFailure?: (() => void) | undefined;
+  /**
+   * 界面经 `surface.dismiss` 请求收起承载它的浮层（焦点在 iframe 内按 Esc）。不给即拒收；
+   * 返回 `false` 表示此刻没有打开的浮层可收。只经这次会话的独占端口到达，会话一换旧端口即作废。
+   */
+  readonly onDismiss?: (() => boolean) | undefined;
   /** 接收界面经 `surface.report` 上报的摘要；不给即拒收。 */
   readonly onReport?: ((report: SurfaceReport) => void) | undefined;
   readonly onConversation?: ((workspaceId: string, sessionId: string) => void) | undefined;
@@ -303,6 +308,8 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const report = useRef(props.onReport);
   report.current = props.onReport;
+  const dismiss = useRef(props.onDismiss);
+  dismiss.current = props.onDismiss;
   const platform = useRef<SurfacePlatform>({});
   platform.current = {
     ...(props.appearance === undefined ? {} : { appearance: props.appearance }),
@@ -406,10 +413,13 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         source: () => bridge,
         post: (push) => channel.port1.postMessage(push),
       });
-      const surfaceChannel: SurfaceChannel = {
+      const channelOf = (): SurfaceChannel => ({
         topics,
-        report: (summary) => report.current?.(summary),
-      };
+        ...(report.current === undefined
+          ? {}
+          : { report: (summary: SurfaceReport) => report.current?.(summary) }),
+        ...(dismiss.current === undefined ? {} : { dismiss: () => dismiss.current?.() === true }),
+      });
       disposePort = bindSurfacePort(
         channel.port1,
         (request) =>
@@ -419,7 +429,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
             session.sessionToken,
             platform.current,
             request,
-            report.current === undefined ? { topics } : surfaceChannel,
+            channelOf(),
           ),
         () => topics.dispose(),
       );

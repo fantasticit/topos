@@ -16,6 +16,12 @@ export interface PluginSurfaceEnvironment {
   readonly parent: ParentEndpoint;
   addMessageListener(listener: (event: MessageEvent) => void): void;
   removeMessageListener(listener: (event: MessageEvent) => void): void;
+  /**
+   * 界面文档上的按键监听。给了它，客户端就把界面里没人处理的 Esc 转成 `surface.dismiss`
+   * 交给 App——焦点在 iframe 里时按键到不了 App 的文档，浮层只能靠这一条收起。
+   */
+  addKeyListener?(listener: (event: KeyboardEvent) => void): void;
+  removeKeyListener?(listener: (event: KeyboardEvent) => void): void;
   randomId(): string;
 }
 
@@ -68,6 +74,8 @@ function browserEnvironment(): PluginSurfaceEnvironment {
     parent: window.parent,
     addMessageListener: (listener) => window.addEventListener('message', listener),
     removeMessageListener: (listener) => window.removeEventListener('message', listener),
+    addKeyListener: (listener) => window.addEventListener('keydown', listener),
+    removeKeyListener: (listener) => window.removeEventListener('keydown', listener),
     randomId: () => crypto.randomUUID(),
   };
 }
@@ -109,7 +117,29 @@ function deliverTopic(listeners: ReadonlyMap<string, TopicListener>, push: Surfa
   listener.onMessage({ seq: push.event.seq, payload: push.event.payload });
 }
 
-function clientOf(port: MessagePort, randomId: () => string): PluginSurfaceClient {
+/**
+ * 界面里没人接手的 Esc 统一转给 App（`surface.dismiss`）。界面自己的控件先处理、
+ * 用 `preventDefault` 认领的不转；输入法组字中的不转。App 那一侧不收时安静失败。
+ */
+function forwardEscape(
+  environment: PluginSurfaceEnvironment,
+  client: PluginSurfaceClient,
+): () => void {
+  const listener = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) {
+      return;
+    }
+    client.call('surface.dismiss').catch(() => undefined);
+  };
+  environment.addKeyListener?.(listener);
+  return () => environment.removeKeyListener?.(listener);
+}
+
+function clientOf(
+  port: MessagePort,
+  randomId: () => string,
+  onClose: () => void,
+): PluginSurfaceClient {
   const pending = new Map<
     string,
     { readonly resolve: (value: unknown) => void; readonly reject: (reason: Error) => void }
@@ -177,6 +207,7 @@ function clientOf(port: MessagePort, randomId: () => string): PluginSurfaceClien
         return;
       }
       closed = true;
+      onClose();
       topics.clear();
       port.onmessage = null;
       port.close();
@@ -210,7 +241,10 @@ export function connectPluginSurface(
         return;
       }
       environment.removeMessageListener(connected);
-      resolve(clientOf(event.ports[0], environment.randomId));
+      let stopForwarding = (): void => undefined;
+      const client = clientOf(event.ports[0], environment.randomId, () => stopForwarding());
+      stopForwarding = forwardEscape(environment, client);
+      resolve(client);
     };
     environment.addMessageListener(connected);
     const handshake: PluginSurfaceHandshake = {

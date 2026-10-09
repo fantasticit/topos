@@ -53,7 +53,20 @@ beforeAll(async () => {
     configFile: false,
     plugins: [react()],
     resolve: { alias: { ...TEST_ALIAS } },
-    server: { host: '127.0.0.1', port: 0 },
+    /*
+     * 插件浮层的界面跑在 sandbox iframe 里（不透明来源），它取模块脚本要放开跨源；
+     * 与 `composer-popover.browser.test.ts` 同一条理由。
+     */
+    server: { host: '127.0.0.1', port: 0, cors: { origin: '*' } },
+    /*
+     * **依赖按开发态预构建，不按 `test`。** vitest 把 `NODE_ENV` 设成 `test`，Vite 照着它
+     * 预构建依赖，`@rc-component/util` 的 `useId` 于是对每个实例都返回同一个 `test-id`；
+     * 浮层的 Esc 栈按这个 id 去重，常驻的插件浮层（`forceRender`）一挂上，后开的气泡就再也
+     * 进不了栈、按 Esc 收不起来——真机上不存在这回事。缓存目录单开，免得与别的浏览器用例
+     * 那份 `test` 态预构建来回覆盖。
+     */
+    cacheDir: path.join(root, 'node_modules/.vite-chrome-alignment'),
+    optimizeDeps: { esbuildOptions: { define: { 'process.env.NODE_ENV': '"development"' } } },
   });
   await server.listen();
   baseUrl = server.resolvedUrls?.local[0] ?? '';
@@ -100,6 +113,32 @@ async function surfaceOf(page: Page, selector: string) {
       background: s.backgroundColor,
     };
   });
+}
+
+/**
+ * 页面上此刻真露着的气泡：没有 `-hidden`，且计算样式不是 `display: none`。等到恰好一张
+ * 露出来，给它打上 `data-shown-now`（其余的摘掉），之后的选择器只量这一张。
+ */
+async function markShownPopover(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const visible = [...document.querySelectorAll('.ant-popover')].filter(
+      (el) =>
+        !el.classList.contains('ant-popover-hidden') && getComputedStyle(el).display !== 'none',
+    );
+    for (const el of document.querySelectorAll('.ant-popover')) {
+      el.toggleAttribute('data-shown-now', visible.includes(el));
+    }
+    return visible.length === 1;
+  });
+}
+
+async function waitNoPopoverShown(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('.ant-popover')].every(
+      (el) =>
+        el.classList.contains('ant-popover-hidden') || getComputedStyle(el).display === 'none',
+    ),
+  );
 }
 
 describe('浮层与分栏的几何', () => {
@@ -445,12 +484,13 @@ describe('浮层与分栏的几何', () => {
     /*
      * **只量此刻露着的那一个。** antd 关掉气泡只是给根节点加一格 `-hidden` 并不卸载，
      * 于是第二轮时页面上有两张面——不筛掉上一张，量到的是一个已经不在屏幕上的东西。
-     * 插件浮层更甚：它 `forceRender`，打开之前就常驻一张藏着的面。
+     * 插件浮层更甚：它 `forceRender`，**从没打开过时**根上连 `-hidden` 都没有，只是
+     * `display: none`，所以判据是计算样式，不是类名。
      */
-    const shown = '.ant-popover:not(.ant-popover-hidden)';
+    const shown = '.ant-popover[data-shown-now]';
     for (const trigger of ['[data-composer-addon-trigger]', '[data-composer-shortcut]']) {
       await page.locator(trigger).click();
-      await page.locator(`${shown} .ant-popover-container`).waitFor();
+      await markShownPopover(page);
       const surface = await surfaceOf(page, `${shown} .ant-popover-container`);
       expect(surface.borderWidth).toBe(reference.borderWidth);
       expect(surface.borderStyle).toBe(reference.borderStyle);
@@ -463,13 +503,33 @@ describe('浮层与分栏的几何', () => {
        */
       const rootFilter = await page.$eval(shown, (el) => getComputedStyle(el).filter);
       expect(rootFilter).toBe('none');
-      // 再点一次入口收起：插件浮层不收 Esc，两格同一种收法。
-      await page.locator(trigger).click();
-      await page.waitForFunction(
-        (selector: string) => document.querySelector(selector) === null,
-        shown,
-      );
+      // 焦点在触发钮上按 Esc：气泡收起，焦点留在（回到）触发钮。
+      await page.keyboard.press('Escape');
+      await waitNoPopoverShown(page);
+      expect(await page.$eval(trigger, (el) => el === document.activeElement)).toBe(true);
     }
+    await page.close();
+  }, 180_000);
+
+  /*
+   * 焦点在插件界面（iframe）里时，按键到不了 App 的文档，antd 那一路 Esc 收不到。
+   * 收起靠 ui-api 客户端统一转发的 `surface.dismiss`，经这次会话的独占端口到 App。
+   */
+  it('焦点在插件浮层的界面里按 Esc，浮层收起、焦点回到触发钮', async () => {
+    const page = await openShell('?composerAddon=1');
+    const trigger = page.locator('[data-composer-addon-trigger]');
+    await trigger.locator('[data-addon-progress]').waitFor();
+    await trigger.click();
+    await markShownPopover(page);
+    const action = page
+      .frameLocator('[data-composer-popover] iframe')
+      .locator('[data-addon-surface-action]');
+    await action.focus();
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('IFRAME');
+    await page.keyboard.press('Escape');
+    await waitNoPopoverShown(page);
+    expect(await trigger.evaluate((el) => el === document.activeElement)).toBe(true);
+    expect(await trigger.getAttribute('aria-expanded')).toBe('false');
     await page.close();
   }, 180_000);
 });

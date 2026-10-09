@@ -2,7 +2,7 @@
  * 整壳预览里的输入框工具条浮层扩展（design §23.11）：`?composerAddon=1`。
  *
  * 在预览替身外面再包一层：目录多出一个**合成**插件，它声明一个 `composer-addon` 槽、
- * `popover` 布局的界面，正文是 `test/composer-popover-surface.html` 那张中性合成界面。
+ * `popover` 布局的界面，正文是同目录的 `composer-addon-surface.html`（走真的 ui-api 客户端）。
  * App 一侧零改动——平台包里不写任何官方插件的界面或数据（design §20.1）。
  */
 type PreviewBridge = {
@@ -48,7 +48,7 @@ export function withComposerAddon<T extends PreviewBridge>(bridge: T): T {
       const target = params as { pluginId?: unknown } | undefined;
       if (method === 'plugin.surface.open' && target?.pluginId === PLUGIN_ID) {
         return {
-          path: '/test/composer-popover-surface.html?nonce=addon-nonce&generation=1',
+          path: '/gallery/composer-addon-surface.html?nonce=addon-nonce&generation=1',
           nonce: 'addon-nonce',
           sessionToken: 'addon-session',
           generation: 1,

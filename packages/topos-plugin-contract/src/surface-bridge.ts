@@ -23,6 +23,7 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'topic.subscribe',
   'topic.unsubscribe',
   'surface.report',
+  'surface.dismiss',
 ] as const;
 
 /** 订阅标识由界面自带，便于先登记监听再发请求；长度上限防止把它当载荷通道。 */
@@ -126,7 +127,12 @@ export type SurfacePlatformRequest =
       readonly capability: 'topic.unsubscribe';
       readonly input: { readonly subscriptionId: string };
     }
-  | { readonly capability: 'surface.report'; readonly input: SurfaceReport };
+  | { readonly capability: 'surface.report'; readonly input: SurfaceReport }
+  /**
+   * 请求 App 收起承载这张界面的浮层（焦点在 iframe 里按 Esc 时由 ui-api 客户端统一转发）。
+   * 只作用于发出它的那个端口所属的界面会话；该位置没有可收起的浮层时 App 拒收。
+   */
+  | { readonly capability: 'surface.dismiss'; readonly input: Readonly<Record<never, never>> };
 
 function recordOf(value: unknown): Readonly<Record<string, unknown>> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -375,6 +381,9 @@ function parseReportRequest(
   capability: string,
   input: Readonly<Record<string, unknown>>,
 ): SurfacePlatformRequest | null {
+  if (capability === 'surface.dismiss') {
+    return exactKeys(input, []) ? { capability, input: {} } : null;
+  }
   const keys = Object.keys(input);
   if (
     capability !== 'surface.report' ||
