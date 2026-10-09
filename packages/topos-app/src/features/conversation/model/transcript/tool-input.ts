@@ -12,57 +12,10 @@
  *  - **有上限。** 入参可以是几万字符的文件正文（`Write` 的 `content`），
  *    整段塞进标题栏或折叠区都会把界面顶垮。
  *
- * 第三条是后来实测逼出来的：**入参里的标识是写给模型看的**。一串 uuid 原样摆进标题栏，
- * 用户读到的那一行里没有一个字是给他的；摘要按标识回查即可，**查不到就退回标识**，仍然是
- * "认不出的不硬造"。插件工具的摘要一律由 owner 在 manifest 里声明规格（G2 U4），不在这张表里。
- *
- * **过渡（硬切 C5 遗留，待裁决）**：派出 / 等待那两件工具的摘要还留在这张表里。它们要「专家标识
- * → 称呼」的值翻译与「入参标识 → 同 owner 键控卡」的回查，两样都超出 U4 的声明式规格（与 C4 记下
- * 的同一缺口）；删掉会让等待中的工具卡丢掉摘要，属可见变化，须先有平台原语或 UX 裁决。回查已改成
- * 按键找同键插件卡的身份章种子，不再认任何插件的行形状。
+ * 插件工具的摘要一律由 owner 给：在 manifest 里声明规格（G2 U4），或者摘要要查表、翻译时由 owner
+ * 发同键吸收卡替下工具卡（design §23.9 / §23.15）。这张表只认平台自己的工具。
  */
 import { toolSubjectOf, toolSubjectSpecOf, type ToolSummarySpec } from '@topos/core/protocol';
-
-import { expertIdentityOf } from '../../../../shared/lib/agent-identity.js';
-
-/**
- * 标识 → 名字。**由调用方给**：本模块是纯投影，手里没有转录。
- *
- * 两个函数都允许返回 `undefined`——那是"这一刻还查不到"，不是错误：`tool.started`
- * 可能先于建出那一行到达。
- */
-export interface ToolNameLookup {
-  /** 入参里的执行标识 → 同键插件卡的身份章种子（专家名）。 */
-  readonly expertName?: ((id: string) => string | undefined) | undefined;
-}
-
-const NO_LOOKUP: ToolNameLookup = {};
-
-/**
- * 专家标识 → **给人看的称呼**。
- *
- * 少了这一层，同一位专家在同一屏上有两个名字：子代理那张卡显示「调研员」
- * （`processIdentityOf` 早就翻了），紧挨着的「派出专家」「等待专家」两张工具卡
- * 显示 `researcher`。上一轮只做到「uuid → 专家标识」，摘要这一半停在了标识上。
- *
- * **认不出的原样返回**（`expertIdentityOf` 的兜底）：用户自己写的专家、以及回查
- * 没查着而退回来的那个子代理标识，都照原样走——与 `process-names.ts` 同一条规矩。
- */
-function expertLabelOf(name: string | undefined): string | undefined {
-  return name === undefined ? undefined : expertIdentityOf(name).label;
-}
-
-function named(
-  lookup: ToolNameLookup,
-  key: 'expertName',
-  id: string | undefined,
-): string | undefined {
-  if (id === undefined) {
-    return undefined;
-  }
-  const found = lookup[key]?.(id);
-  return found === undefined || found === '' ? id : found;
-}
 
 /** 标题栏里那一行的长度上限。超过就截断——它是摘要，不是正文。 */
 const SUMMARY_LIMIT = 80;
@@ -123,16 +76,7 @@ export function summaryLineOf(value: string | undefined): string | undefined {
 }
 
 /** 每个工具**自己说**它的摘要怎么写。认不出的落到 `undefined`。 */
-const SUMMARIES: Readonly<
-  Record<string, (input: unknown, lookup: ToolNameLookup) => string | undefined>
-> = {
-  subagent_start: (input) =>
-    joined(
-      expertLabelOf(textOf(input, 'expert')),
-      firstLine(textOf(input, 'task') ?? '') || undefined,
-    ),
-  subagent_wait: (input, lookup) =>
-    expertLabelOf(named(lookup, 'expertName', textOf(input, 'id'))) ?? '全部',
+const SUMMARIES: Readonly<Record<string, (input: unknown) => string | undefined>> = {
   Read: (input) => textOf(input, 'path'),
   Write: (input) => textOf(input, 'path'),
   Edit: (input) => textOf(input, 'path'),
@@ -148,16 +92,12 @@ const SUMMARIES: Readonly<
 /**
  * 这次调用**对什么下手**，一行。给不出就 `undefined`——标题退回工具名那一档。
  */
-export function toolSummaryOf(
-  name: string | undefined,
-  input: unknown,
-  lookup: ToolNameLookup = NO_LOOKUP,
-): string | undefined {
+export function toolSummaryOf(name: string | undefined, input: unknown): string | undefined {
   if (name === undefined) {
     return undefined;
   }
   const make = SUMMARIES[name];
-  return make === undefined ? undefined : clamp(make(input, lookup));
+  return make === undefined ? undefined : clamp(make(input));
 }
 
 /**
@@ -216,10 +156,9 @@ function summaryWith(
   spec: ToolSummarySpec | undefined,
   name: string | undefined,
   input: unknown,
-  lookup: ToolNameLookup,
 ): string | undefined {
   return spec === undefined
-    ? toolSummaryOf(name, input, lookup)
+    ? toolSummaryOf(name, input)
     : toolSubjectOf(spec, input, SUMMARY_LIMIT);
 }
 
@@ -228,18 +167,17 @@ function summaryWith(
  *
  * **入参只在 `tool.started` 那一帧有**，后续的 progress / finished 不重复带它——
  * 因此这里取「新的有就用新的，没有就留住旧的」。不留的话，结束帧一到，
- * 「派的哪个专家」当场蒸发，卡片又变回一排一模一样的「派出专家」。
+ * 「对什么下手」当场蒸发，卡片又变回一排一模一样的工具名。
  */
 export function toolInputFieldsOf(
   event: Record<string, unknown>,
   previous: (ToolInputFields & { readonly uiPresentation?: unknown }) | undefined,
-  lookup: ToolNameLookup = NO_LOOKUP,
 ): ToolInputFields {
   const carried = 'input' in event;
   const name = typeof event.name === 'string' ? event.name : undefined;
   const summary =
     (carried
-      ? summaryWith(summarySpecOf(previous?.uiPresentation), name, event.input, lookup)
+      ? summaryWith(summarySpecOf(previous?.uiPresentation), name, event.input)
       : undefined) ?? previous?.summary;
   const argsText = (carried ? toolArgsTextOf(event.input) : '') || (previous?.argsText ?? '');
   const subjectInput =

@@ -120,7 +120,7 @@ export {
   type SubagentReportEvent,
   type SubagentReportPayload,
 } from './events.js';
-export { SUBAGENT_CARD_EVENT, SUBAGENT_DISPATCH_METRIC } from './wire.js';
+export { SUBAGENT_CARD_EVENT, SUBAGENT_DISPATCH_METRIC, SUBAGENT_TOOL_CARD_EVENT } from './wire.js';
 
 export {
   SUBAGENT_CONFIG_KEY,

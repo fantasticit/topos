@@ -453,11 +453,7 @@ function upsertTool(
   const pending = event.type === 'tool.pending';
   const priorOmitted = index === -1 ? 0 : (rows[index]?.previewOmitted ?? 0);
   const bytes = typeof event.bytes === 'number' ? event.bytes : 0;
-  const fromInput = toolInputFieldsOf(event, index === -1 ? undefined : rows[index], {
-    // 过渡：入参里的标识按键回查同键插件卡的身份章种子（见 `tool-input.ts` 的过渡说明）。
-    expertName: (id) =>
-      rows.find((row) => row.kind === 'view' && row.viewKey === id)?.view?.avatarSeed,
-  });
+  const fromInput = toolInputFieldsOf(event, index === -1 ? undefined : rows[index]);
   const next: GuiRow = {
     id: rowId,
     kind: 'tool',

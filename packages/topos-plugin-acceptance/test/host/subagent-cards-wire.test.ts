@@ -17,6 +17,7 @@ import {
   SUBAGENT_DISPATCH_CHOICES,
   SUBAGENT_PLUGIN_ID,
   SUBAGENT_REPORT_EVENT,
+  SUBAGENT_TOOL_CARD_EVENT,
 } from '@topos/plugin-subagent';
 
 import { deliverEnvelope } from '@/envelope.js';
@@ -30,15 +31,24 @@ import { startOfficialPluginRuntimeFixture } from '../fixtures/official-plugin-r
 
 const SESSION_ID = 'subagent-cards';
 const CALL_ID = 'dispatch-call';
+const WAIT_ID = 'wait-call';
 /** 预制包里一位派得动的成员。 */
 const EXPERT = 'requirement-analyst';
 const TASK = '把结算模块读一遍，只回一句结论';
 const CONCLUSION = '退款路径有一处重复扣款。';
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
-/** 父代理第一轮派出去、之后收尾；子会话（最后一条用户消息就是任务说明）交回结论。 */
+/** 派出那次工具结果里的子代理标识（模型据此点名等待）。 */
+function dispatchedIdOf(request: TransportRequest): string | undefined {
+  return /#([0-9a-zA-Z_-]+)（/u.exec(JSON.stringify(request.messages))?.[1];
+}
+
+/**
+ * 父代理第一轮派出去、第二轮点名等它、之后收尾；子会话（最后一条用户消息就是任务说明）交回结论。
+ */
 function createTransport(): ModelTransport {
   let dispatched = false;
+  let waited = false;
   return {
     id: 'subagent-cards',
     async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
@@ -55,6 +65,16 @@ function createTransport(): ModelTransport {
           partialJson: JSON.stringify({ expert: EXPERT, task: TASK }),
         };
         yield { type: 'tool_call_end', callId: CALL_ID };
+        yield { type: 'stop', reason: 'tool_use' };
+      } else if (!waited) {
+        waited = true;
+        yield { type: 'tool_call_start', callId: WAIT_ID, name: 'subagent_wait' };
+        yield {
+          type: 'tool_call_input_delta',
+          callId: WAIT_ID,
+          partialJson: JSON.stringify({ id: dispatchedIdOf(request) }),
+        };
+        yield { type: 'tool_call_end', callId: WAIT_ID };
         yield { type: 'stop', reason: 'tool_use' };
       } else {
         yield { type: 'text_delta', text: '派出去了' };
@@ -171,6 +191,18 @@ describe('子代理卡的生产 Wire', () => {
             summary: CONCLUSION,
             state: '已完成',
           });
+          // 等待那张工具卡由同 owner 的同键吸收卡接替：摘要是被等那一名的称呼，正文先入参后结果。
+          // 派出那张吸收卡只落日志（实时链上已由上面那张卡吸收）。
+          expect(
+            cardsOf(frames, SUBAGENT_TOOL_CARD_EVENT).map((one) => one.absorbsToolCallId),
+          ).toEqual([WAIT_ID]);
+          expect(rows.some((row) => row.kind === 'tool' && row.callId === WAIT_ID)).toBe(false);
+          const waitCard = rows.find(
+            (row) => row.kind === 'view' && row.absorbs?.callId === WAIT_ID,
+          );
+          expect(waitCard?.pluginOwner).toBe(SUBAGENT_PLUGIN_ID);
+          expect(waitCard?.view?.summary).toBe(card?.view?.title);
+          expect(waitCard?.view?.blocks.map((block) => block.kind)).toEqual(['text', 'text']);
           const entry = card?.view?.blocks.find((block) => block.kind === 'derived-session');
           expect(
             entry?.kind === 'derived-session' ? parseDerivedSessionId(entry.sessionId) : undefined,
@@ -211,7 +243,19 @@ describe('子代理卡的生产 Wire', () => {
             sessionId: SESSION_ID,
             emit: (envelope) => deliverEnvelope((wire) => replayed.push(wire), envelope),
           });
-          const history = cardsOf(framesOf(replayed as AgentEnvelope[]), SUBAGENT_REPORT_EVENT);
+          const replayFrames = framesOf(replayed as AgentEnvelope[]);
+          const history = cardsOf(replayFrames, SUBAGENT_REPORT_EVENT);
+          // 回放里实时卡不在：派出与等待两张工具卡都由封存的吸收卡接替，不问在线插件。
+          const replayRows = surfaceRows(replayFrames.reduce(applyFrame, emptyTranscript()).rows);
+          for (const callId of [CALL_ID, WAIT_ID]) {
+            expect(replayRows.some((row) => row.kind === 'tool' && row.callId === callId)).toBe(
+              false,
+            );
+            expect(
+              replayRows.find((row) => row.kind === 'view' && row.absorbs?.callId === callId)
+                ?.pluginOwner,
+            ).toBe(SUBAGENT_PLUGIN_ID);
+          }
           expect(history).toHaveLength(1);
           expect(history[0]).toMatchObject({
             avatar: { seed: EXPERT },
