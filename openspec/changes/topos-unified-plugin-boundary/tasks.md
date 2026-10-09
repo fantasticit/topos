@@ -1059,6 +1059,13 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         封存判据放过未知字段红 1；解码器不截断红 1；CLI 打出已取代的那份红 1。
         **已知口子**：补行与实时行按不透明 id 去重、不带 owner（补行说不出 owner）；取内容 / 缩略图仍按裸 id 走组合根，
         不按 owner 路由（C3c 文件来源接上后收口）；`onOpenLibrary` / 折叠行「在我的文件中查看」仍指资料库页（C3c）。
+  - [ ] C3c 资料库页 owner surface（分支 `feat/plugin-hardcut-artifact-library`，design §23.19）：
+    - [x] UX 初稿 S-APP-25 … 28（基线 + 目标 + iframe 三态 + 浮层边界 + 入口两案，亮 / 暗 / 390px）；**三项待用户裁决**
+          （侧栏入口位置、页内浮层边界、「添加到任务」落点）。
+    - [x] U15 通用文件来源：契约 / Host 投影 / Artifact 来源与两个 control / App 命令面板、`@`、检视「产出」、转录补行
+          改读条目并按 owner 路由；C3b 两个口子收口；门禁 C3c 清单 45 → 27 份。变异与截图等价见 §23.19 实现记录。
+    - [ ] 「我的文件」页迁入 Artifact route surface、`onOpenLibrary` 改通用导航、清单清零并删除、删包闭包与台账关闭
+          （等裁决）。
 - [x] 10.10 C2 Memory（2.5–4 亿）。台账行已关闭（证据见台账）。
   - [x] UX 初稿 S-MEMORY-01 v1 与 design §23.13 就绪（两种放置对比，推荐方案 A）；**2026-10-08 用户裁决采用方案 A**，
         组名「模型与能力」，停用提示文案见 design §23.13。

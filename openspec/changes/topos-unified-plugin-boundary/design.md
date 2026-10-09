@@ -3209,3 +3209,32 @@ workspaceId?, updatedAt, removed? }`——`id` 不透明、`removed` 表示内�
    任务」这一步消失。B：新增 `conversation.start` bridge 能力，行为与现状一致。
 
 「在我的文件中查看」（`onOpenLibrary`，转录折叠行）改为打开来源所属插件声明的 route surface 的通用导航，随第 1 项一起落地。
+
+#### 23.19 实现记录（第一段：文件来源，2026-10-09）
+
+已落地（不待裁决的部分）：
+
+- **U15 契约**：`declares.fileSources: [{ id, title, list, read, thumbnail?, explain?, reveal? }]`，解析期交叉校验
+  方法必须在本插件 `declares.controls` 里（`plugin-contract/src/file-source-declaration.ts`）；**偏差**：初稿只列
+  `thumbnail?`，实现另加可缺省的 `explain?`（「这份文件怎么了」）与 `reveal?`（在文件管理器中定位）——会话预览栏的
+  「打开文件位置」与已清理文件的说明浮层今天就在，没有这两格它们会消失。条目另带可缺省的 `typeLabel`（预览栏头部
+  那一格类型文字，平台原样显示）。Host `plugin.list` 原样投影；App 目录解码再按控制清单过滤一遍。
+- **owner**：Artifact 登记来源「我的文件」，新增 `library.file-list`（只交平台条目字段，按会话 / 工作区 / 名称子串
+  筛、带上限与总数，已清理的标 `removed`）与 `library.file-explain`（`{ state, text, name? }`），读 / 缩略图 / 定位
+  沿用 `library.retrieve` / `library.thumbnail` / `library.reveal`。
+- **App**：`features/file-sources`（来源、宽进解码、一律显式 `pluginId` 的调用、实时帧文件块按事件类型 owner 进
+  本会话文件表）；`useSessionFiles` 取代 `useSessionLibrary`（无来源即不问、表清空）；`use-conversation-files.ts`
+  把转录与 `@` 提及里的裸标识按**本会话见过的** owner 翻成引用（实时文件行 + 来源条目），撞号或没见过即不取、
+  不问任何来源。命令面板文件一组标题取来源标题（多份来源以「、」相连，**偏差**：初稿写「各成一组」），来源缺席
+  即无此组与胶囊；`@` 候选、检视「产出」与转录补行只读条目。补行 `TranscriptFileRecord.owner` 与实时行按
+  (owner, id) 去重——C3b 两个口子（补行去重不带 owner、取内容 / 缩略图按裸 id）收口。预览栏与说明浮层迁为通用
+  `FilePreviewPane` / `FileExplainOverlay`（工作区文件浏览器同用）。
+- **截图等价**：同一脚本 `BASELINE=1` 在实现后重渲命令面板、`@` 候选、「我的文件」页亮 / 暗 / 390px 七张，与上面
+  基线的像素差（33–520 像素，集中在侧栏运行中图标与流式区）与实现后自身连拍两次的差（0–520 像素、同一区域）同一
+  量级，判为等价；不另入库。
+- **变异**（均逐字节还原）：取内容找不到 owner 时回落到第一份来源 App 红 1；裸标识撞号仍取第一个 owner App 红 2；
+  没见过的标识回落到某个来源 App 红 1；manifest 不校验方法属于本插件 contract 红 5；App 目录解码不按控制清单过滤 红 1。
+
+未落地（等待上面三项裁决）：「我的文件」页仍是 App 路由（`features/library/**` 与其外壳接线、验收台共 27 份留在
+门禁清单 `APP_RESIDUAL_C3C`）；`onOpenLibrary` / 折叠行「在我的文件中查看」仍指 App 路由；「添加到任务」仍走 App。
+台账 Artifact 行因此保持「待迁出」。
