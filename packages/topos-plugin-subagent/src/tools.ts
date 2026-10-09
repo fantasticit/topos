@@ -47,6 +47,8 @@ export const SUBAGENT_TOOL_NAMES = ['subagent_start', 'subagent_wait', 'subagent
 
 /** 派出子代理的那件工具：卡片吸收的就是它的工具卡。 */
 export const SUBAGENT_START_TOOL = SUBAGENT_TOOL_NAMES[0];
+/** 等待子代理收尾的那件工具：它的工具卡由同键吸收卡接替（`tool-cards.ts`）。 */
+export const SUBAGENT_WAIT_TOOL = SUBAGENT_TOOL_NAMES[1];
 export type SubagentToolName = (typeof SUBAGENT_TOOL_NAMES)[number];
 
 /** 并发容器项的标识与标题。**固定标识**：同一次会话里复用同一个容器，不是每次新建一个。 */

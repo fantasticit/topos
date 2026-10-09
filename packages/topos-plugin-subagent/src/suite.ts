@@ -36,6 +36,7 @@ import {
 
 import { createChildSessionStarter, type ChildSessionStarterOptions } from './child.js';
 import { createSubagentPresenter, type SubagentPresenter } from './presenter.js';
+import { attachSubagentToolCards } from './tool-cards.js';
 import {
   createReportInbox,
   deliverPendingReports,
@@ -417,7 +418,14 @@ export function createSubagentSuite(
         }
         return next();
       });
-      return combineDisposers(delivering, calls);
+      // 派出 / 等待两张工具卡的同键吸收卡（称呼与子代理卡同一个解析器，见 `tool-cards.ts`）。
+      const toolCards = attachSubagentToolCards({
+        run,
+        emit: base.events,
+        expertTitleOf: titleOf,
+        subagentTitleOf: (id) => presenter.titleOf(id),
+      });
+      return combineDisposers(delivering, calls, toolCards);
     },
   };
 }

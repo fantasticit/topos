@@ -16,3 +16,6 @@ export const SUBAGENT_REPORT_EVENT = pluginEventType(SUBAGENT_PLUGIN_ID, 'report
 
 /** 计量键：派出过几次、各派了谁（manifest `declares.metrics` 登记标题）。 */
 export const SUBAGENT_DISPATCH_METRIC = 'expert-dispatch';
+
+/** 派出 / 等待两张工具卡的同键吸收卡（封存描述符，不进模型；S-APP-11b）。 */
+export const SUBAGENT_TOOL_CARD_EVENT = pluginEventType(SUBAGENT_PLUGIN_ID, 'tool-card');
