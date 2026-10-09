@@ -17,7 +17,7 @@ import {
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import { LibraryPane } from '@/features/library/ui/AppLibrary.js';
-import { LibraryTruncationNotice } from '@/features/library/ui/LibraryTruncationNotice.js';
+import { FileTruncationNotice } from '@/shared/ui/FileTruncationNotice.js';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
@@ -51,15 +51,13 @@ function transcriptOf(): ReturnType<typeof emptyTranscript> {
 
 describe('降级交代这一块本身', () => {
   it('没少显示就整块不出现——那一刻没什么好说的', () => {
-    const view = render(<LibraryTruncationNotice surface="library" shown={12} omitted={0} />);
+    const view = render(<FileTruncationNotice surface="library" shown={12} omitted={0} />);
 
     expect(view.container.querySelector('[data-library-truncated]')).toBeNull();
   });
 
   it('少显示了就说出来，并带着"少了几件"这个数', () => {
-    const view = render(
-      <LibraryTruncationNotice surface="transcript" shown={200} omitted={60_894} />,
-    );
+    const view = render(<FileTruncationNotice surface="transcript" shown={200} omitted={60_894} />);
 
     const notice = view.container.querySelector('[data-library-truncated]');
     expect(notice?.getAttribute('data-library-truncated')).toBe('60894');
@@ -67,11 +65,11 @@ describe('降级交代这一块本身', () => {
 
   it('两处各说各的下一步：转录指去「我的文件」，那一页自己说怎么把数量降下来', () => {
     const transcript = render(
-      <LibraryTruncationNotice surface="transcript" shown={1} omitted={1} />,
+      <FileTruncationNotice surface="transcript" shown={1} omitted={1} />,
     ).container.querySelector('[data-library-truncated-surface]');
     cleanup();
     const library = render(
-      <LibraryTruncationNotice surface="library" shown={1} omitted={1} />,
+      <FileTruncationNotice surface="library" shown={1} omitted={1} />,
     ).container.querySelector('[data-library-truncated-surface]');
 
     expect([

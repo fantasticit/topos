@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { HtmlPreview } from './HtmlPreview.js';
-import { LibraryTextPreview } from './LibraryTextPreview.js';
+import { FileTextPreview } from './FileTextPreview.js';
 import { Empty } from 'antd';
 import { ZoomableImage } from '@/shared/ui/ZoomableImage.js';
 import {
@@ -9,9 +9,9 @@ import {
   extensionOf,
   imageMediaTypeOf,
   type PreviewMode,
-} from '../model/library-preview.js';
-import type { RetrievedPayload } from '../model/library-preview.js';
-import styles from './app-library.module.css';
+} from '../model/file-preview.js';
+import type { RetrievedPayload } from '../model/file-preview.js';
+import styles from './file-preview-body.module.css';
 import { PptxPreview } from './PptxPreview.js';
 
 /**
@@ -19,7 +19,7 @@ import { PptxPreview } from './PptxPreview.js';
  * 而这里每渲染一次就要把整份文件从 base64 解一遍。取回来的那份内容一次加载整体替换、
  * 身份稳定，按入参比较就够了。
  */
-export const LibraryPreviewBody = memo(function LibraryPreviewBody(props: {
+export const FilePreviewBody = memo(function FilePreviewBody(props: {
   item: RetrievedPayload;
   mode: PreviewMode;
   /**
@@ -75,7 +75,7 @@ export const LibraryPreviewBody = memo(function LibraryPreviewBody(props: {
         data-md="true"
         data-selectable
       >
-        <LibraryTextPreview
+        <FileTextPreview
           name={props.name ?? props.item.name ?? ''}
           bytes={props.item.bytes}
           variant="markdown"
@@ -92,7 +92,7 @@ export const LibraryPreviewBody = memo(function LibraryPreviewBody(props: {
        * 少了它，一行长代码会按 min-content 撑开，把外面那张内嵌卡和整条转录列一起推宽。
        */
       <div data-preview-text="true" data-md="true" data-selectable>
-        <LibraryTextPreview
+        <FileTextPreview
           name={props.name ?? props.item.name ?? ''}
           bytes={props.item.bytes}
           variant="code"

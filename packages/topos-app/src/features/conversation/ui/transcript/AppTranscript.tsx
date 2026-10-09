@@ -93,9 +93,9 @@ import {
   useTranscriptVirtualizer,
 } from '@/features/conversation/ui/transcript/use-transcript-virtualizer.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
+import { FileTruncationNotice } from '@/shared/ui/FileTruncationNotice.js';
 import {
   ExplainOverlay,
-  LibraryTruncationNotice,
   PreviewOverlay,
   openLibraryRow,
   type RetrievedPayload,
@@ -328,7 +328,7 @@ function TranscriptPaneView(props: {
              * 一条产出过六万份文件的会话在屏幕上看起来就是"产物少了一批"，而用户没有
              * 任何办法分辨那是被截断了还是根本没生成。
              */}
-            <LibraryTruncationNotice
+            <FileTruncationNotice
               surface="transcript"
               shown={sessionArtifacts.length}
               omitted={props.libraryOmitted ?? 0}

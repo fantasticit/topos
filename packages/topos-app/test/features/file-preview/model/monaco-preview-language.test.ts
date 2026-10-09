@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { languageForPreview } from '@/features/library/model/monaco-preview-language.js';
+import { languageForPreview } from '@/features/file-preview/model/monaco-preview-language.js';
 
 const LANGUAGES = [
   { id: 'typescript', extensions: ['.ts', '.tsx'], filenames: [] },

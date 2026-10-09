@@ -1,9 +1,9 @@
 /** 富内容、资料库预览与缩放组件的真实浏览器回归登记。 */
 export const RICH_CONTENT_TEST_TARGETS = [
   [
-    'packages/topos-app/src/features/library/ui/HtmlPreview.tsx',
+    'packages/topos-app/src/features/file-preview/ui/HtmlPreview.tsx',
     [
-      'test/features/library/ui/html-preview.test.tsx',
+      'test/features/file-preview/ui/html-preview.test.tsx',
       'test/integration/rich-content.browser.test.ts',
       'test/integration/library-preview-disclosure.test.tsx',
       'test/integration/library-batch.test.tsx',
@@ -18,8 +18,8 @@ export const RICH_CONTENT_TEST_TARGETS = [
     ],
   ],
   ...[
-    'features/library/ui/LibraryPreviewBody.tsx',
-    'features/library/ui/html-preview.module.css',
+    'features/file-preview/ui/FilePreviewBody.tsx',
+    'features/file-preview/ui/html-preview.module.css',
     'features/library/ui/use-library-selection.tsx',
     'shared/ui/ZoomableImage.tsx',
   ].map((file) => [

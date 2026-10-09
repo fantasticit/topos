@@ -1,4 +1,4 @@
-import { base64ByteLengthOf, TEXT_PREVIEW_BYTE_LIMIT } from './library-preview-limits.js';
+import { base64ByteLengthOf, TEXT_PREVIEW_BYTE_LIMIT } from './file-preview-limits.js';
 
 export interface RetrievedPayload {
   readonly name?: string;
@@ -67,7 +67,7 @@ const IMAGE_MEDIA_TYPES: Readonly<Record<string, string>> = {
 /**
  * 按后缀认得出的纯文本。**只在媒体类型说不出话时才用**（见 {@link previewModeOf} 末尾）。
  *
- * 这张表要与收录侧那张（`@topos/plugin-artifact` 的 `mediaTypeOf`）对得上：那边判成
+ * 这张表要与文件 owner 收录时那张媒体类型表对得上：那边判成
  * `text/*` 的后缀，这边漏一个，屏幕上就是**同一个文件在两个时刻长得不一样**——内嵌
  * 文件卡折叠时手上没有内容、媒体类型是空串，一份 `run.log` 的图标先画成虚线问号，
  * 点开取回内容才变成文本，收起来又变回去。

@@ -6,7 +6,7 @@ import HtmlWorker from 'monaco-editor/language/html/html.worker?worker';
 import JsonWorker from 'monaco-editor/language/json/json.worker?worker';
 import TypeScriptWorker from 'monaco-editor/language/typescript/ts.worker?worker';
 
-import { languageForPreview } from '@/features/library/model/monaco-preview-language.js';
+import { languageForPreview } from '@/features/file-preview/model/monaco-preview-language.js';
 import { useColorScheme } from '@/shared/theme/use-scheme.js';
 import styles from './monaco-code-preview.module.css';
 

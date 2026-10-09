@@ -12,14 +12,14 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
-import { TEXT_PREVIEW_BYTE_LIMIT } from '@/features/library/model/library-preview-text.js';
-import { LibraryPreviewBody } from '@/features/library/ui/LibraryPreviewBody.js';
+import { TEXT_PREVIEW_BYTE_LIMIT } from '@/features/file-preview/model/file-preview-text.js';
+import { FilePreviewBody } from '@/features/file-preview/ui/FilePreviewBody.js';
 
 afterEach(cleanup);
 
 function degraded(name: string, mediaType: string): Element | null {
   const view = render(
-    <LibraryPreviewBody item={{ mediaType, bytes: btoa('PK'), name }} mode="degraded" />,
+    <FilePreviewBody item={{ mediaType, bytes: btoa('PK'), name }} mode="degraded" />,
   );
   return view.container.querySelector('[data-preview-degraded="true"]');
 }
@@ -45,7 +45,7 @@ it('连后缀都没有时不编一个格式出来，但下一步照样要有', (
  */
 function textual(bytes: string, mode: 'text' | 'markdown', name = 'out/run.txt'): Element | null {
   const view = render(
-    <LibraryPreviewBody item={{ mediaType: 'text/plain', bytes, name }} mode={mode} />,
+    <FilePreviewBody item={{ mediaType: 'text/plain', bytes, name }} mode={mode} />,
   );
   return view.container.querySelector('[data-preview-text-state]');
 }
@@ -85,7 +85,7 @@ it('正常文本不摆任何降级标记', () => {
 
 it('HTML短期预览地址接入隔离iframe且不再内嵌原文', () => {
   const view = render(
-    <LibraryPreviewBody
+    <FilePreviewBody
       item={{
         mediaType: 'text/html',
         bytes: btoa('<script>document.body.dataset.ran="yes"</script>'),

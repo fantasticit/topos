@@ -6,7 +6,7 @@ import {
   TEXT_PREVIEW_BYTE_LIMIT,
   textPreviewOf,
   type TextPreview,
-} from '../model/library-preview-text.js';
+} from '../model/file-preview-text.js';
 import { CodePreview } from './CodePreview.js';
 
 /**
@@ -16,9 +16,9 @@ import { CodePreview } from './CodePreview.js';
  *
  * 它存在的理由是那三种「安静地坏掉」的形态——空文件、非 UTF-8、超大文件——从前在屏幕上
  * 长得一模一样：一片空白。用户读到的是「预览不支持」，而没有任何一处说得出为什么。
- * 判定住在 `library-preview-text.ts`，那里记着每一条的来路。
+ * 判定住在 `file-preview-text.ts`，那里记着每一条的来路。
  */
-export function LibraryTextPreview(props: {
+export function FileTextPreview(props: {
   name: string;
   bytes: string;
   variant: 'markdown' | 'code';
@@ -80,7 +80,7 @@ function TextPreviewNotice(props: { state: Exclude<TextPreview['state'], 'ready'
 
 /**
  * **少显示了就得说出来**——与「我的文件」列表那条截断提示同一条规矩
- * （`LibraryTruncationNotice` 的头上记着它的来路）。
+ * （`FileTruncationNotice` 的头上记着它的来路）。
  *
  * 这里不摆按钮：下载入口已经在这张面板的标题栏上，再摆一个是同一个动作的第二个入口。
  */

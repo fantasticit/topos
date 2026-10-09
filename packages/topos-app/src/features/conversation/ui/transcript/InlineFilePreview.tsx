@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 
 import {
   DiffView,
-  LibraryPreviewBody,
+  FilePreviewBody,
   bytesFromBase64,
   decodePreviewText,
   previewModeOf,
@@ -23,7 +23,7 @@ import styles from '@/features/conversation/ui/transcript/inline-file-preview.mo
  *
  * 用户原话：「外部 agent 改的代码、改的图片，我要都能预览，否则我无法进行工作。」
  * 从前这一行只是个入口——点它把「我的文件」那一栏拉出来，视线离开对话、上下文断掉。
- * 现在它就地展开，预览正文**复用「我的文件」那一份**（`LibraryPreviewBody`）。
+ * 现在它就地展开，预览正文**复用「我的文件」那一份**（`FilePreviewBody`）。
  *
  * **取内容是点开时才做的事**：一轮十件产物在进屏那一刻各拉一次 base64 全文，
  * 等于把资料库那次 13.4 MB 的全量拉取搬进转录（`use-session-library.ts` 记着那笔账）。
@@ -197,7 +197,7 @@ export function InlineFilePreview(props: {
                   <DiffView before={beforeText} after={afterText} textual={textual} />
                 ) : null}
                 {diffing || shown === null ? null : (
-                  <LibraryPreviewBody item={shown} mode={mode} name={props.name} />
+                  <FilePreviewBody item={shown} mode={mode} name={props.name} />
                 )}
               </>
             ) : null}

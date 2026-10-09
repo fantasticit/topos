@@ -6,10 +6,13 @@ import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js'
 import { humanBytes } from '@/shared/lib/human-bytes.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import type { ArtifactExplanation } from '../model/library-explain.js';
-import { previewModeOf, type RetrievedPayload } from '../model/library-preview.js';
+import {
+  FilePreviewBody,
+  previewModeOf,
+  type RetrievedPayload,
+} from '@/features/file-preview/index.js';
 import styles from './app-library.module.css';
 import { formatLibraryTime, KIND_LABELS } from './library-labels.js';
-import { LibraryPreviewBody } from './LibraryPreviewBody.js';
 
 /*
  * 「我的文件」页与对话页共用的那两个浮层，以及点开一行的那条路。
@@ -168,7 +171,7 @@ export function PreviewOverlay(props: {
         </div>
       </header>
       <div className={styles.previewBody}>
-        <LibraryPreviewBody item={props.item} mode={mode} />
+        <FilePreviewBody item={props.item} mode={mode} />
       </div>
     </aside>
   );

@@ -20,7 +20,7 @@ function countText(value: number): string {
   return value.toLocaleString('zh-CN');
 }
 
-export function LibraryTruncationNotice(props: {
+export function FileTruncationNotice(props: {
   /** 屏幕上这一份有多少行。 */
   readonly shown: number;
   /** 宿主按上限**没有回**的件数。**0 即整块不出现**——没少显示就没什么好说的。 */

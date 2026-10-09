@@ -281,11 +281,6 @@
   padding: 18px;
 }
 
-.previewMarkdown {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
 .previewBody pre {
   margin: 0;
   font-family: var(--font-mono);

@@ -12,9 +12,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 const calls = vi.hoisted(() => ({ decode: 0, diff: 0 }));
 
-vi.mock('@/features/library/model/library-preview.js', async (importOriginal) => {
+vi.mock('@/features/file-preview/model/file-preview.js', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@/features/library/model/library-preview.js')>();
+    await importOriginal<typeof import('@/features/file-preview/model/file-preview.js')>();
   return {
     ...actual,
     bytesFromBase64: (value: string) => {
@@ -24,8 +24,9 @@ vi.mock('@/features/library/model/library-preview.js', async (importOriginal) =>
   };
 });
 
-vi.mock('@/features/library/model/text-diff.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/features/library/model/text-diff.js')>();
+vi.mock('@/features/file-preview/model/text-diff.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/features/file-preview/model/text-diff.js')>();
   return {
     ...actual,
     textDiff: (...args: Parameters<typeof actual.textDiff>) => {
@@ -35,8 +36,8 @@ vi.mock('@/features/library/model/text-diff.js', async (importOriginal) => {
   };
 });
 
-const { LibraryPreviewBody } = await import('@/features/library/ui/LibraryPreviewBody.js');
-const { DiffView } = await import('@/features/library/ui/DiffView.js');
+const { FilePreviewBody } = await import('@/features/file-preview/ui/FilePreviewBody.js');
+const { DiffView } = await import('@/features/file-preview/ui/DiffView.js');
 
 afterEach(() => {
   cleanup();
@@ -59,7 +60,7 @@ function underRerenderingParent(child: () => ReactNode): () => void {
 const TEXT = { mediaType: 'text/plain', bytes: btoa('const a = 1;\n'), name: 'a.ts' };
 
 it('文本预览：父组件重渲时不重新解码', () => {
-  const bump = underRerenderingParent(() => <LibraryPreviewBody item={TEXT} mode="text" />);
+  const bump = underRerenderingParent(() => <FilePreviewBody item={TEXT} mode="text" />);
   expect(calls.decode).toBeGreaterThan(0);
   calls.decode = 0;
   bump();

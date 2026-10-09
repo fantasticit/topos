@@ -1,7 +1,7 @@
 import { Empty, Skeleton } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 
-import { bytesFromBase64 } from '../model/library-preview.js';
+import { bytesFromBase64 } from '../model/file-preview.js';
 import styles from './pptx-preview.module.css';
 
 type PreviewState = 'loading' | 'ready' | 'failed';

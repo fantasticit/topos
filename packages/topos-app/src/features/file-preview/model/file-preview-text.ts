@@ -7,7 +7,7 @@
  *
  * 这里守三件事，每一件都有一个「安静地坏掉」的形态：
  *
- *  1. **上限**。产物的字节是整份 base64 传到界面的（宿主的 `library.retrieve` 不设限），
+ *  1. **上限**。产物的字节是整份 base64 传到界面的（文件 owner 的取回接口不设限），
  *     而解码是一个逐字节的 JS 循环。一份几百 MB 的 `.log` 会把 webview 卡死，**而卡死
  *     不报错**。所以先按 base64 的长度算出有多少字节，超限的部分**连 `atob` 都不做**
  *     ——拉回来之后再截等于那一趟已经走完了，代价一分没省。
@@ -17,10 +17,10 @@
  *     会把空围栏整个丢掉（`remarkDropEmptyCode`），屏幕上一个字都没有——**与「打不开」
  *     长得一模一样**，而用户没有任何办法分辨。
  */
-import { bytesFromBase64 } from './library-preview.js';
-import { base64ByteLengthOf, TEXT_PREVIEW_BYTE_LIMIT } from './library-preview-limits.js';
+import { bytesFromBase64 } from './file-preview.js';
+import { base64ByteLengthOf, TEXT_PREVIEW_BYTE_LIMIT } from './file-preview-limits.js';
 
-export { base64ByteLengthOf, TEXT_PREVIEW_BYTE_LIMIT } from './library-preview-limits.js';
+export { base64ByteLengthOf, TEXT_PREVIEW_BYTE_LIMIT } from './file-preview-limits.js';
 
 /**
  * 一次最多解多少字节。

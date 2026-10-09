@@ -2,7 +2,7 @@ import 'antd/dist/reset.css';
 import { ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
 
-import { PptxPreview } from '@/features/library/ui/PptxPreview.js';
+import { PptxPreview } from '@/features/file-preview/ui/PptxPreview.js';
 import { LibraryPane } from '@/features/library/ui/AppLibrary.js';
 import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';

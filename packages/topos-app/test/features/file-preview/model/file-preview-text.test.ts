@@ -18,7 +18,7 @@ import {
   TEXT_PREVIEW_BYTE_LIMIT,
   base64ByteLengthOf,
   textPreviewOf,
-} from '@/features/library/model/library-preview-text.js';
+} from '@/features/file-preview/model/file-preview-text.js';
 
 /** 逐块拼字符串：几十万个参数一次摊进 `String.fromCharCode` 会爆调用栈。 */
 function base64Of(bytes: readonly number[] | Uint8Array): string {

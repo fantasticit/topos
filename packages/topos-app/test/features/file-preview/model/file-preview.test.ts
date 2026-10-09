@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { decodePreviewText, previewModeOf } from '@/features/library/model/library-preview.js';
-import { TEXT_PREVIEW_BYTE_LIMIT } from '@/features/library/model/library-preview-text.js';
+import { decodePreviewText, previewModeOf } from '@/features/file-preview/model/file-preview.js';
+import { TEXT_PREVIEW_BYTE_LIMIT } from '@/features/file-preview/model/file-preview-text.js';
 
 describe('产物预览形态', () => {
   it('未知后缀仅在内容确实可按文本读取时使用文本预览', () => {

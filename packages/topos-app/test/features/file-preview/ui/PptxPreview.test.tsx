@@ -5,7 +5,7 @@ const createSlidePreview = vi.fn();
 
 vi.mock('@nslide/sdk-react', () => ({ createSlidePreview }));
 
-const { PptxPreview } = await import('@/features/library/ui/PptxPreview.js');
+const { PptxPreview } = await import('@/features/file-preview/ui/PptxPreview.js');
 
 describe('PPTX 预览生命周期', () => {
   const destroy = vi.fn();

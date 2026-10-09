@@ -1,0 +1,5 @@
+/* 预览正文里 Markdown 那一档的排版（自资料库页样式迁出，硬切 C3b）。 */
+.previewMarkdown {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
