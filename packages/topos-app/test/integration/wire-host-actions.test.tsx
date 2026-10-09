@@ -74,7 +74,7 @@ function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost
 describe('几组能力接到了宿主上', () => {
   it('对话里的文件侧边预览经它的来源在文件管理器中打开所在位置', async () => {
     const user = userEvent.setup();
-    const artifact = {
+    const delivered = {
       id: 'report',
       name: '工作汇报.md',
       kind: 'document',
@@ -89,9 +89,9 @@ describe('几组能力接到了宿主上', () => {
       'session.list': [{ sessionId: 's1', workspaceId: 'main', phase: 'idle' }],
       [FAKE_FILE_METHODS.list]: {
         total: 1,
-        items: [{ ...asFileEntry(artifact), workspaceId: 'main' }],
+        items: [{ ...asFileEntry(delivered), workspaceId: 'main' }],
       },
-      [FAKE_FILE_METHODS.read]: { ...artifact, bytes: 'IyDlt6XkvZzmsYfmiqU=' },
+      [FAKE_FILE_METHODS.read]: { ...delivered, bytes: 'IyDlt6XkvZzmsYfmiqU=' },
     });
     render(
       <App

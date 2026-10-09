@@ -74,7 +74,7 @@ export const PREVIEW_PLUGIN_CATALOG = [
      */
     surfaces: [
       {
-        id: 'library',
+        id: 'files-page',
         title: '我的文件',
         icon: 'books',
         slot: 'route',
@@ -84,7 +84,9 @@ export const PREVIEW_PLUGIN_CATALOG = [
         order: 100,
       },
     ],
-    fileSources: [{ id: 'files', title: '我的文件', ...PREVIEW_FILE_METHODS, surface: 'library' }],
+    fileSources: [
+      { id: 'files', title: '我的文件', ...PREVIEW_FILE_METHODS, surface: 'files-page' },
+    ],
   },
   {
     id: 'fixture.desktop-pet',

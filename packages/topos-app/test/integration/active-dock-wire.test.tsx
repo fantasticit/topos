@@ -60,7 +60,7 @@ describe('活跃条目浮坞接进对话页', () => {
   it('不在转录页时不出现面板，哪怕转录里有活跃条目', () => {
     render(
       <App
-        initial={{ ...initialState(), route: 'library', currentSessionId: 'a' }}
+        initial={{ ...initialState(), route: 'files-page', currentSessionId: 'a' }}
         transcript={{ lastSeq: 1, seen: new Set<string>(), rows: running }}
       />,
     );

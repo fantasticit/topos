@@ -8,7 +8,7 @@
  *
  * ## 根因
  *
- * `loadWorkspaceScope` 开场无条件拉一次**全量**产物（`library.search-all` 不带任何
+ * `loadWorkspaceScope` 开场无条件拉一次**全量**产物（资料库的全量列举不带任何
  * 条件）。实测一台真实机器上那一次应答是 **32532 行、13.4 MB**：一次主线程 JSON
  * 解析，外加一份三万条的数组常驻 React 状态。
  *
@@ -65,7 +65,8 @@ describe('打开一个工作区', () => {
 
     await loadWorkspaceScope(host, 'w', () => undefined);
 
-    expect(methodsOf(host)).not.toContain('library.search-all');
+    // 开场那一问整个消失：文件来源只在有当前会话时按会话问，打开工作区不发任何插件控制调用。
+    expect(methodsOf(host)).not.toContain('plugin.call');
   });
 
   it('别的东西照常拉——收窄的只是资料库那一样', async () => {

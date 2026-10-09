@@ -108,7 +108,7 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-nav="new"]')).not.toBeNull();
     expect(document.querySelector('[data-new-task]')).not.toBeNull();
     // 没有目录（无宿主）时没有任何插件声明一级入口，平台不凭空摆一个。
-    expect(document.querySelector('[data-nav="library"]')).toBeNull();
+    expect(document.querySelector('[data-nav-route]')).toBeNull();
     expect(document.querySelector('[data-nav="catalog"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
     expect(document.querySelector('[data-nav="plugins"]')).toBeNull();

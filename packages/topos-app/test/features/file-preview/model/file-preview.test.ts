@@ -110,7 +110,7 @@ describe('媒体类型缺席时按扩展名认图片', () => {
 /*
  * **产物那一侧已经认作文本的后缀，这一侧一个都不能少。**
  *
- * 收录侧（`@topos/plugin-artifact` 的 `mediaTypeOf`）把 `.log` 判成 `text/plain`、
+ * 收录侧（产物插件的 `mediaTypeOf`）把 `.log` 判成 `text/plain`、
  * `.jsonl` 判成 `application/x-ndjson`、`.tsv` 判成 `text/tab-separated-values`，
  * 而界面这张按后缀兜底的表漏了这三个。
  *

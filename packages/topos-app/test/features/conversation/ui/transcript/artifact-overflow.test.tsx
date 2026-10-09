@@ -153,8 +153,8 @@ describe('一轮的产物列表有上限', () => {
   /*
    * **两路在实时会话里就已经同时活着，不是只有历史回放才有第二路。**
    *
-   * 每收到一条 `artifact.published`，`live-state.ts` 除了往转录里插一行，还会把同一件
-   * 产物塞进 `state.library`（`library-live.ts` 给它带上 `runId`）；而 `AppTranscript`
+   * 每收到一条交付事件，`live-state.ts` 除了往转录里插一行，还会把同一件
+   * 产物塞进会话文件清单（带上 `runId`）；而 `AppTranscript`
    * 在没有 `historicalRunIds` 时会**回落到块自己的 runId** 去资料库取产物。也就是说
    * 同一批产物同时从两条路到达同一个块，去重是靠 id 的。
    *
@@ -164,7 +164,7 @@ describe('一轮的产物列表有上限', () => {
    */
   it('同一批产物同时从实时与资料库到达时，份数不翻倍', () => {
     const count = 1200;
-    const library = Array.from({ length: count }, (_, index) => ({
+    const rows = Array.from({ length: count }, (_, index) => ({
       id: `a${String(index)}`,
       name: `pkg/node_modules/dep-${String(index)}.js`,
       kind: 'other',
@@ -188,7 +188,7 @@ describe('一轮的产物列表有上限', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        files={transcriptFilesOf(library, 's1')}
+        files={transcriptFilesOf(rows, 's1')}
       />,
     );
 
@@ -337,7 +337,7 @@ describe('一轮的产物列表有上限', () => {
         }),
       );
     }
-    const library = Array.from({ length: count }, (_, index) => ({
+    const rows = Array.from({ length: count }, (_, index) => ({
       id: `a${String(index)}`,
       name: `pkg/node_modules/dep-${String(index)}.js`,
       kind: 'other',
@@ -359,7 +359,7 @@ describe('一轮的产物列表有上限', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        files={transcriptFilesOf(library, 's1')}
+        files={transcriptFilesOf(rows, 's1')}
       />,
     );
 
@@ -369,7 +369,7 @@ describe('一轮的产物列表有上限', () => {
   });
 
   /*
-   * **历史回放走的是另一条路**：`artifact.published` 是 agent 事件、不进会话日志，
+   * **历史回放走的是另一条路**：交付事件是 agent 事件、不进会话日志，
    * 于是重开一条旧会话时那一轮的产物是从资料库按 `runId` 查出来挂上去的
    * （`artifactRowsByBlockOf`）。两条路各折各的，漏一条的形态是"实时不刷屏、
    * 打开历史照样刷屏"。
@@ -378,7 +378,7 @@ describe('一轮的产物列表有上限', () => {
     const state = [
       frame(1, { type: 'message.delta', channel: 'answer', text: '第一轮完成' }),
     ].reduce(applyFrame, emptyTranscript());
-    const library = Array.from({ length: 300 }, (_, index) => ({
+    const rows = Array.from({ length: 300 }, (_, index) => ({
       id: `h${String(index)}`,
       name: `out/dep-${String(index)}.js`,
       kind: 'other',
@@ -400,7 +400,7 @@ describe('一轮的产物列表有上限', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        files={transcriptFilesOf(library, 's1')}
+        files={transcriptFilesOf(rows, 's1')}
         historicalRunIds={['original-r1']}
       />,
     );
@@ -419,7 +419,7 @@ it('被替代版本不会从滞后的资料库列表重新补回卡片', () => {
       supersededFileFrame('a0', { id: 'a1', name: 'pkg/node_modules/dep-1/index.js', bytes: 12 }),
     ),
   );
-  const library = [
+  const rows = [
     {
       id: 'a0',
       name: 'OLD',
@@ -436,7 +436,7 @@ it('被替代版本不会从滞后的资料库列表重新补回卡片', () => {
     <TranscriptPane
       transcript={state}
       session={{ sessionId: 'session', phase: 'idle', pendingRequests: [] } as never}
-      files={transcriptFilesOf(library, 'session')}
+      files={transcriptFilesOf(rows, 'session')}
     />,
   );
   expect(document.querySelector('[data-artifact-card="a0"]')).toBeNull();

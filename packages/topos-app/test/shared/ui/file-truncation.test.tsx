@@ -54,31 +54,31 @@ function transcriptOf(): ReturnType<typeof emptyTranscript> {
 
 describe('降级交代这一块本身', () => {
   it('没少显示就整块不出现——那一刻没什么好说的', () => {
-    const view = render(<FileTruncationNotice surface="library" shown={12} omitted={0} />);
+    const view = render(<FileTruncationNotice surface="page" shown={12} omitted={0} />);
 
-    expect(view.container.querySelector('[data-library-truncated]')).toBeNull();
+    expect(view.container.querySelector('[data-file-truncated]')).toBeNull();
   });
 
   it('少显示了就说出来，并带着"少了几件"这个数', () => {
     const view = render(<FileTruncationNotice surface="transcript" shown={200} omitted={60_894} />);
 
-    const notice = view.container.querySelector('[data-library-truncated]');
-    expect(notice?.getAttribute('data-library-truncated')).toBe('60894');
+    const notice = view.container.querySelector('[data-file-truncated]');
+    expect(notice?.getAttribute('data-file-truncated')).toBe('60894');
   });
 
   it('两处各说各的下一步：转录指去「我的文件」，那一页自己说怎么把数量降下来', () => {
     const transcript = render(
       <FileTruncationNotice surface="transcript" shown={1} omitted={1} />,
-    ).container.querySelector('[data-library-truncated-surface]');
+    ).container.querySelector('[data-file-truncated-surface]');
     cleanup();
-    const library = render(
-      <FileTruncationNotice surface="library" shown={1} omitted={1} />,
-    ).container.querySelector('[data-library-truncated-surface]');
+    const page = render(
+      <FileTruncationNotice surface="page" shown={1} omitted={1} />,
+    ).container.querySelector('[data-file-truncated-surface]');
 
     expect([
-      transcript?.getAttribute('data-library-truncated-surface'),
-      library?.getAttribute('data-library-truncated-surface'),
-    ]).toEqual(['transcript', 'library']);
+      transcript?.getAttribute('data-file-truncated-surface'),
+      page?.getAttribute('data-file-truncated-surface'),
+    ]).toEqual(['transcript', 'page']);
   });
 });
 
@@ -95,8 +95,8 @@ describe('两处降级交代真的被接上了', () => {
 
     expect(
       view.container
-        .querySelector('[data-library-truncated-surface="transcript"]')
-        ?.getAttribute('data-library-truncated'),
+        .querySelector('[data-file-truncated-surface="transcript"]')
+        ?.getAttribute('data-file-truncated'),
     ).toBe('60894');
   });
 
@@ -109,6 +109,6 @@ describe('两处降级交代真的被接上了', () => {
       />,
     );
 
-    expect(view.container.querySelector('[data-library-truncated]')).toBeNull();
+    expect(view.container.querySelector('[data-file-truncated]')).toBeNull();
   });
 });

@@ -20,24 +20,24 @@ async function sourceTree(dir = src): Promise<string> {
 }
 
 describe('Artifact CLI 所有权', () => {
-  it('CLI 源码不再解析、分派或静态帮助 artifact/library 命令', async () => {
+  /*
+   * owner 的命令名本身（以及 `kind: '<命令名>'`、帮助行里的 `topos <命令名>`）在整个
+   * CLI 包里根本不许出现，由验收包的平台零侵入门禁统一守；这里只剩那几个不与
+   * 命令名同形的旧实现符号。
+   */
+  it('CLI 源码不再解析、分派或静态帮助产物 / 资料库命令', async () => {
     const source = await sourceTree(commands);
     for (const forbidden of [
       'artifactCommand',
       'libraryCommand',
       'parseArtifact',
       'parseLibrary',
-      "kind: 'artifact'",
-      "kind: 'library'",
-      'topos artifact list',
-      'topos library [--search',
     ]) {
       expect(source).not.toContain(forbidden);
     }
   });
 
   it('旧命令实现与命令排版文件已经物理删除', async () => {
-    await expect(access(path.join(src, 'commands/artifact.ts'))).rejects.toThrow();
     await expect(access(path.join(src, 'commands/artifact-format.ts'))).rejects.toThrow();
   });
 });

@@ -26,7 +26,7 @@ import {
 /** App 自带分区在检视排序轴上的位置；迁移给插件后沿用同一 order（design §23.7）。 */
 const NATIVE_ORDER: Readonly<Record<MonitorModuleId, number>> = {
   tasks: 100,
-  artifacts: 200,
+  outputs: 200,
   team: 300,
 };
 const NO_SECTIONS: InspectorSectionsInput = { surfaces: [] };
@@ -85,14 +85,14 @@ export function ConversationMonitor(props: {
         />
       </section>
     ),
-    artifacts: (
-      <section className={styles.section} data-monitor-module="artifacts">
+    outputs: (
+      <section className={styles.section} data-monitor-module="outputs">
         <div className={styles.sectionHeading}>
           <h2>产出</h2>
-          <span>{model.artifacts.length}</span>
+          <span>{model.outputs.length}</span>
         </div>
         <ul className={styles.list}>
-          {model.artifacts.map((item) => (
+          {model.outputs.map((item) => (
             <li key={fileKeyOf(item)}>
               <Button
                 type="text"

@@ -19,7 +19,7 @@ function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {
     call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
       calls.push(params === undefined ? { method } : { method, params });
       if (method === 'plugin.list') {
-        return [{ id: 'fixture.artifact', controls: Object.keys(rows) }];
+        return [{ id: 'fixture.controls', controls: Object.keys(rows) }];
       }
       const controlMethod = typeof params?.method === 'string' ? params.method : method;
       const reply = rows[controlMethod];

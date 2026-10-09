@@ -117,9 +117,9 @@ export function FileRow(props: {
     <div
       role="button"
       tabIndex={0}
-      className={styles.artifact ?? ''}
+      className={styles.fileCard ?? ''}
       data-artifact-card={fileId}
-      data-row="artifact"
+      data-row="file"
       onClick={() => {
         if (props.onOpenFile !== undefined) {
           props.onOpenFile(fileId);
@@ -167,7 +167,7 @@ function FileOverflowRow(props: { hidden: number; onOpenLibrary?: (() => void) |
     <div
       role="button"
       tabIndex={0}
-      className={styles.artifact ?? ''}
+      className={styles.fileCard ?? ''}
       data-row="artifact-overflow"
       data-artifact-overflow={String(props.hidden)}
       onClick={open}

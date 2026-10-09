@@ -263,7 +263,7 @@ describe('撤销句柄', () => {
 //
 // `registerRunInterceptor` 此前只查重名，不查 order。第三方插件即将能注册拦截器，
 // 一个 `order: 26` 会插进上下文压缩（25）与工作项注入（30）之间、`order: 0` 会抢在
-// output-collector（10）之前——没有任何一处会报错。拦截器比提示词节危险得多：
+// 最早那个内置拦截器（10）之前——没有任何一处会报错。拦截器比提示词节危险得多：
 // 它改写每一条进模型的消息。做法与 `prompt/section.ts` 的 `PLUGIN_ORDER_RANGE` 同一
 // 形态：用 origin 区分"内置"与"插件贡献"，只有插件贡献的那一份受这道闸约束。
 
@@ -322,7 +322,7 @@ describe('插件贡献的拦截器：order 区间闸', () => {
     expect(runInterceptors().some((one) => one.id === entry.id)).toBe(false);
   });
 
-  it('插件贡献的拦截器抢在 output-collector 之前（order: 0）同样被拒', () => {
+  it('插件贡献的拦截器抢在最早的内置拦截器之前（order: 0）同样被拒', () => {
     const entry = {
       id: 'topos-test.plugin-out-of-range-zero',
       order: 0,

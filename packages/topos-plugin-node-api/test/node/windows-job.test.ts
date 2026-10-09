@@ -39,8 +39,8 @@ const koffi = vi.hoisted(() => {
   const results = new Map<string, unknown>();
   const loaded: string[] = [];
   const module = {
-    load(library: string) {
-      loaded.push(library);
+    load(libraryName: string) {
+      loaded.push(libraryName);
       return {
         func(signature: string) {
           const name = /(\w+)\s*\(/u.exec(signature)![1]!;

@@ -11,7 +11,7 @@ import { createPreviewSeam, createTextExcerptProvider, isTextualMediaType } from
 import type { PreviewSubject } from '@/preview';
 
 /** 本地端口，不是 `Artifact`：交付面已经外置，预览这一块刻意不认识它。 */
-const artifact = (overrides: Partial<PreviewSubject> = {}): PreviewSubject => ({
+const subjectOf = (overrides: Partial<PreviewSubject> = {}): PreviewSubject => ({
   name: 'notes.txt',
   kind: 'document',
   mediaType: 'text/plain',
@@ -33,7 +33,7 @@ async function excerptOf(content: string, maxLines?: number): Promise<string | u
     blobs: blobsOf(content),
     providers: [createTextExcerptProvider(maxLines === undefined ? {} : { maxLines })],
   });
-  return (await seam.preview(artifact())).preview?.excerpt;
+  return (await seam.preview(subjectOf())).preview?.excerpt;
 }
 
 describe('取前若干行', () => {
@@ -61,7 +61,7 @@ describe('取前若干行', () => {
       providers: [createTextExcerptProvider({ maxChars: 100 })],
     });
 
-    const excerpt = (await seam.preview(artifact())).preview?.excerpt;
+    const excerpt = (await seam.preview(subjectOf())).preview?.excerpt;
 
     expect(excerpt?.length).toBe(100);
   });
@@ -72,7 +72,7 @@ describe('取前若干行', () => {
       providers: [createTextExcerptProvider()],
     });
 
-    const outcome = await seam.preview(artifact());
+    const outcome = await seam.preview(subjectOf());
 
     expect(outcome.preview).toBeUndefined();
     expect(outcome.degraded).toBe('provider-empty');
@@ -110,7 +110,7 @@ describe('它认得的只有"是不是文本"', () => {
       providers: [createTextExcerptProvider()],
     });
 
-    const outcome = await seam.preview(artifact({ mediaType: 'application/pdf' }));
+    const outcome = await seam.preview(subjectOf({ mediaType: 'application/pdf' }));
 
     expect(outcome.degraded).toBe('no-provider');
     expect(outcome.descriptor.mediaType).toBe('application/pdf');

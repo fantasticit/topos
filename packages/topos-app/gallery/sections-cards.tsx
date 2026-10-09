@@ -260,7 +260,7 @@ export function cardSections(): readonly Section[] {
     },
     {
       no: '11',
-      id: 'artifact',
+      id: 'output-card',
       title: '产物卡',
       note: (
         <>

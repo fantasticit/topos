@@ -553,9 +553,7 @@ const SESSIONS: AppState['sessions'] = [
 function stateOf(): AppState {
   const params = new URLSearchParams(location.search);
   let route: AppState['route'] = 'transcript';
-  if (params.has('library')) {
-    route = 'library';
-  } else if (params.has('launchpad')) {
+  if (params.has('launchpad')) {
     route = 'launchpad';
   } else if (params.get('route') !== null) {
     // `?route=` 直接指一屏：管理页与插件页都靠它，不必为每一屏各加一个开关参数。

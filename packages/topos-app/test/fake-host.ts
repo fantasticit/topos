@@ -5,21 +5,10 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { RpcError } from '@/platform/host/rpc-client.js';
 
 function rejectRemovedLegacyMethod(method: string): void {
-  if (method.startsWith('library.') || method.startsWith('plugin.kernel.')) {
+  if (method.startsWith('plugin.kernel.')) {
     throw new RpcError(-32601, 'unknown method', { code: 'UNKNOWN_METHOD' });
   }
 }
-
-const ARTIFACT_CONTROLS = [
-  'library.search',
-  'library.search-all',
-  'library.reveal',
-  'library.delete',
-  'library.explain',
-  'library.retrieve',
-  'library.thumbnail',
-  'library.attach',
-];
 
 /**
  * 合成的通用文件来源（U15）：与 `fixtures/file-frames.ts` 的文件块 owner 同一个插件，
@@ -50,7 +39,6 @@ export const FAKE_FILE_CATALOG = pluginCatalogRowsOf([FAKE_FILE_SOURCE_PLUGIN]);
 
 const FAKE_PLUGINS: readonly { readonly id: string; readonly controls: readonly string[] }[] = [
   { id: 'fixture.desktop-pet', controls: ['desktop-pet.pets.list'] },
-  { id: 'fixture.artifact', controls: ARTIFACT_CONTROLS },
   { id: 'fixture.team', controls: ['team.blackboard.read'] },
   FAKE_FILE_SOURCE_PLUGIN,
 ];
@@ -74,11 +62,7 @@ function assertPluginControlOwner(params: Record<string, unknown> | undefined): 
 function fakePluginControlResponse(
   params: Record<string, unknown> | undefined,
 ): unknown | undefined {
-  if (
-    params?.method === 'desktop-pet.pets.list' ||
-    params?.method === 'library.search' ||
-    params?.method === 'library.search-all'
-  ) {
+  if (params?.method === 'desktop-pet.pets.list') {
     return [];
   }
   if (params?.method === FAKE_FILE_METHODS.list) {

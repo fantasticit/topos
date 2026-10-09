@@ -10,7 +10,7 @@ function row(overrides: Partial<GuiRow> & Pick<GuiRow, 'id' | 'kind'>): GuiRow {
   return { frozen: false, seq: 1, ...overrides };
 }
 
-function artifact(id: string, sessionId: string) {
+function fileOf(id: string, sessionId: string) {
   return asFileEntry({
     id,
     sessionId,
@@ -44,18 +44,18 @@ describe('任务监控按当前会话事实组配模块', () => {
         row({ id: 'tool-1', kind: 'tool', name: 'external__workspace__read_file' }),
       ],
       tree: [],
-      files: [artifact('current', 's1'), artifact('other', 's2')],
+      files: [fileOf('current', 's1'), fileOf('other', 's2')],
       sessionId: 's1',
       hasBackgroundProcesses: false,
       hasTeam: true,
     });
 
-    expect(model.modules).toEqual(['tasks', 'artifacts', 'team']);
-    expect(model.artifacts.map((item) => item.id)).toEqual(['current']);
+    expect(model.modules).toEqual(['tasks', 'outputs', 'team']);
+    expect(model.outputs.map((item) => item.id)).toEqual(['current']);
   });
 
   it('清理过的产出与普通工具调用不注册产出或能力模块', () => {
-    const cleaned = { ...artifact('removed', 's1'), removed: true };
+    const cleaned = { ...fileOf('removed', 's1'), removed: true };
     const model = monitorModelOf({
       rows: [row({ id: 'tool-1', kind: 'tool', name: 'Read' })],
       tree: [],

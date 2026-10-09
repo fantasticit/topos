@@ -35,7 +35,7 @@ const teamSummon: SummonPort = {
   summoned: { kind: 'team', id: 'research' },
 };
 
-function artifact(id: string, sessionId = 's1') {
+function fileOf(id: string, sessionId = 's1') {
   return asFileEntry({
     id,
     sessionId,
@@ -83,7 +83,7 @@ describe('ConversationMonitor', () => {
       <ConversationMonitor
         rows={[row({ id: 'tool-1', kind: 'tool', name: 'external__workspace__read_file' })]}
         tree={[]}
-        files={[artifact('report')]}
+        files={[fileOf('report')]}
         sessionId="s1"
         board={board}
         onOpenFile={onOpenArtifact}
@@ -91,7 +91,7 @@ describe('ConversationMonitor', () => {
     );
 
     expect(container.querySelector('[role="tablist"]')).toBeNull();
-    expect(container.querySelector('[data-monitor-module="artifacts"]')).not.toBeNull();
+    expect(container.querySelector('[data-monitor-module="outputs"]')).not.toBeNull();
 
     getByRole('button', { name: /report\.md/u }).click();
     expect(onOpenArtifact).toHaveBeenCalledWith(expect.objectContaining({ id: 'report' }));
@@ -106,7 +106,7 @@ describe('ConversationMonitor', () => {
           row({ id: 'tool-1', kind: 'tool', name: 'external__workspace__read_file' }),
         ]}
         tree={[]}
-        files={[artifact('report')]}
+        files={[fileOf('report')]}
         sessionId="s1"
         summon={teamSummon}
         board={board}
@@ -117,7 +117,7 @@ describe('ConversationMonitor', () => {
       [...container.querySelectorAll('[data-monitor-module]')].map((node) =>
         node.getAttribute('data-monitor-module'),
       ),
-    ).toEqual(['tasks', 'artifacts', 'team']);
+    ).toEqual(['tasks', 'outputs', 'team']);
     expect(container.querySelector('[role="tablist"]')).toBeNull();
   });
 });

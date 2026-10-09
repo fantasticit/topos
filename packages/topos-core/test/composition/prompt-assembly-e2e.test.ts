@@ -60,8 +60,8 @@ describe('组合根接线：按能力装配系统提示词', () => {
     }
     // 可复用指令节的指纹已随能力所有者走；这条用例守的是
     // 「系统提示词整份落进了会话日志」，不是「某一节在不在」。
-    // Artifact owner 没装时，core 不得静态复活它的工具或目录语义。
-    expect(prompt.text).not.toContain('artifact_publish');
+    // 交付能力的 owner 没装时，core 不得静态复活它的目录语义；它的工具名在平台里
+    // 根本不许出现，由验收包的平台零侵入门禁守。
     expect(prompt.text).not.toContain('out/');
   });
 

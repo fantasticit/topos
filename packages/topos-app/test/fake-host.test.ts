@@ -8,8 +8,8 @@ describe('createFakeHost', () => {
 
     await expect(
       host.call('plugin.call', {
-        pluginId: '@topos/plugin-artifact',
-        method: 'library.search',
+        pluginId: 'fixture.team',
+        method: 'desktop-pet.pets.list',
         params: {},
       }),
     ).rejects.toMatchObject({

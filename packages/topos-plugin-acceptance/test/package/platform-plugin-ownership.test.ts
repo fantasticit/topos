@@ -387,6 +387,8 @@ function iconVocabulary(): ReadonlySet<string> {
 const GENERIC_WORD_EXEMPTIONS: readonly { readonly file: string; readonly word: string }[] = [
   // 沙箱「不做资源配额」那条门禁列举的 cgroup 资源键（`memory=`），说的是内存配额，不是记忆能力。
   { file: 'packages/topos-core/test/exec/no-network-or-quota.test.ts', word: 'memory' },
+  // 外部 agent 委派读的是 A2A 协议 Task 结果上的 `artifacts` 字段（协议自己的字段名），不是交付物能力。
+  { file: 'packages/topos-host/src/agent-delegate.ts', word: 'artifacts' },
 ];
 
 function genericWordExempt(relativePath: string, identifier: string): boolean {

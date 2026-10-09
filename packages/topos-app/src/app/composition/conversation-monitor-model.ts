@@ -3,12 +3,12 @@ import type { DockPlugins } from '@/features/conversation/model/index.js';
 import type { FileEntry } from '@/features/file-sources/index.js';
 import type { WorkItemView } from '@topos/plugin-work/wire';
 
-export type MonitorModuleId = 'tasks' | 'artifacts' | 'team';
+export type MonitorModuleId = 'tasks' | 'outputs' | 'team';
 
 export interface ConversationMonitorModel {
   readonly modules: readonly MonitorModuleId[];
   readonly tasks: ReturnType<typeof activeDockViewOf>;
-  readonly artifacts: readonly FileEntry[];
+  readonly outputs: readonly FileEntry[];
 }
 
 export function monitorModelOf(props: {
@@ -21,18 +21,18 @@ export function monitorModelOf(props: {
   readonly hasTeam: boolean;
 }): ConversationMonitorModel {
   const tasks = activeDockViewOf(props.rows, props.tree, props.plugins);
-  const artifacts = props.files.filter(
+  const outputs = props.files.filter(
     (item) => item.sessionId === props.sessionId && item.removed !== true,
   );
   const modules: MonitorModuleId[] = [];
   if (tasks.items.length > 0 || props.hasBackgroundProcesses) {
     modules.push('tasks');
   }
-  if (artifacts.length > 0) {
-    modules.push('artifacts');
+  if (outputs.length > 0) {
+    modules.push('outputs');
   }
   if (props.hasTeam) {
     modules.push('team');
   }
-  return { modules, tasks, artifacts };
+  return { modules, tasks, outputs };
 }

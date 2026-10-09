@@ -52,7 +52,7 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
    * 拿着**整行**去开预览。
    *
    * 与 `openTranscriptArtifact` 的分工：那一条只有 id，得回查当前会话那份产物清单
-   * （`props.library`）——而命令面板递过来的文件多半**不在**那份里（它搜的是整个
+   * （`props.files`）——而命令面板递过来的文件多半**不在**那份里（它搜的是整个
    * 工作区）。查不到就落到一个只有 id 的兜底行，预览标题于是印着裸产物标识而不是文件名。
    */
   const { openFileEntry, openTranscriptArtifact } = fileOpenersOf(
@@ -89,12 +89,12 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
         setTranscriptPreview(null);
         return;
       }
-      const artifact = latestArtifactOf(props.files, state.currentSessionId);
-      if (artifact === undefined) {
+      const latest = latestArtifactOf(props.files, state.currentSessionId);
+      if (latest === undefined) {
         void appMessage().info(NO_ARTIFACT_NOTICE);
         return;
       }
-      openFileEntry(artifact);
+      openFileEntry(latest);
     },
     onStop: props.onStop,
   };

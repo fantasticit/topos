@@ -28,7 +28,7 @@ const WorkspaceFileBrowser = lazy(() =>
   })),
 );
 
-export type InspectorTabId = 'monitor' | 'agents' | 'files' | 'browser' | 'artifact';
+export type InspectorTabId = 'monitor' | 'agents' | 'files' | 'browser' | 'file-preview';
 
 type InspectorView = Pick<
   ReturnType<typeof useWorkspaceNavigation>,
@@ -99,7 +99,7 @@ export function useConversationInspector(props: {
   useEffect(() => {
     if (artifactOpen) {
       setRequestedVisible(true);
-      setActiveTab('artifact');
+      setActiveTab('file-preview');
     }
   }, [artifactOpen, props.sessionId, props.view.visiblePreview?.id]);
   useEffect(() => {
@@ -108,7 +108,7 @@ export function useConversationInspector(props: {
       activeTab === 'files' ||
       activeTab === 'browser' ||
       (activeTab === 'agents' && props.agentActivityAvailable) ||
-      (activeTab === 'artifact' && artifactOpen);
+      (activeTab === 'file-preview' && artifactOpen);
     if (!activeExists) {
       setActiveTab('monitor');
     }
@@ -236,7 +236,7 @@ export function ConversationInspector(props: {
   if (props.view.visiblePreview !== null) {
     const item = props.view.visiblePreview;
     tabs.push({
-      id: 'artifact',
+      id: 'file-preview',
       label: '文件预览',
       panel: (
         <FilePreviewPane

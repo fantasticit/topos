@@ -86,7 +86,7 @@ function bridgeOf(open: (surfaceId: string) => Promise<unknown>) {
 
 const okBridge = () => bridgeOf(async () => undefined);
 
-function artifact(id: string) {
+function fileOf(id: string) {
   return asFileEntry({
     id,
     sessionId: 's1',
@@ -99,12 +99,12 @@ function artifact(id: string) {
   });
 }
 
-function monitor(sections: InspectorSectionsInput, library: readonly FileEntry[] = []) {
+function monitor(sections: InspectorSectionsInput, files: readonly FileEntry[] = []) {
   return (
     <ConversationMonitor
       rows={[]}
       tree={[]}
-      files={library}
+      files={files}
       sessionId="s1"
       board={board}
       sections={sections}
@@ -176,7 +176,7 @@ describe('会话检视分区槽', () => {
           ],
           bridge,
         },
-        [artifact('a1')],
+        [fileOf('a1')],
       ),
     );
 
@@ -188,7 +188,7 @@ describe('会话检视分区槽', () => {
         element.getAttribute('data-monitor-module') ??
         element.getAttribute('data-inspector-section'),
     );
-    expect(order).toEqual(['early', 'artifacts', 'late']);
+    expect(order).toEqual(['early', 'outputs', 'late']);
     const early = sectionElement('early');
     const heading = early?.querySelector('h2');
     expect(early?.getAttribute('aria-labelledby')).toBe(heading?.id);

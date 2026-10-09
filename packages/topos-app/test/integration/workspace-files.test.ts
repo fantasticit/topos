@@ -15,7 +15,7 @@ import {
 } from '@/features/workspaces/model/workspace-files.js';
 import { asFileEntry } from '@/../test/fixtures/file-entries';
 
-const artifact = (id: string, sessionId: string, name = `${id}.bin`) =>
+const fileOf = (id: string, sessionId: string, name = `${id}.bin`) =>
   asFileEntry({
     id,
     name,
@@ -47,7 +47,7 @@ describe('composerFilesOf', () => {
   it('别的会话产的东西照旧滤掉，本会话的照旧留下', () => {
     const files = composerFilesOf({
       workspaceFiles: [],
-      files: [artifact('a1', 's1'), artifact('a2', 's2')],
+      files: [fileOf('a1', 's1'), fileOf('a2', 's2')],
       sessionId: 's1',
     });
 
@@ -58,7 +58,7 @@ describe('composerFilesOf', () => {
   it('两类同时在场时工作区文件排在前面——用户刚放进去的那一份是他要挑的', () => {
     const files = composerFilesOf({
       workspaceFiles: [dropped('新的.png', '新的.png')],
-      files: [artifact('a1', 's1')],
+      files: [fileOf('a1', 's1')],
       sessionId: 's1',
     });
 
@@ -68,7 +68,7 @@ describe('composerFilesOf', () => {
   it('与产物重名时两条都在，且各自指向自己那一份', () => {
     const files = composerFilesOf({
       workspaceFiles: [dropped('报告.md', '报告.md')],
-      files: [artifact('a1', 's1', '报告.md')],
+      files: [fileOf('a1', 's1', '报告.md')],
       sessionId: 's1',
     });
 
@@ -135,7 +135,7 @@ describe('引用不了的名字', () => {
   it('产物即使显示名带花括号也照旧列出', () => {
     const files = composerFilesOf({
       workspaceFiles: [],
-      files: [artifact('a1', 's1', '报告{第二版}.md')],
+      files: [fileOf('a1', 's1', '报告{第二版}.md')],
       sessionId: 's1',
     });
 

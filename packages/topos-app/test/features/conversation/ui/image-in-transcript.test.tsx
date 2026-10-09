@@ -270,7 +270,7 @@ describe('对话流里的图片产物', () => {
     paint(
       [published(1, 'a1', 'page-99.png')],
       async () => {
-        throw new Error('未知方法 library.thumbnail');
+        throw new Error('未知方法 fixture.thumbnail');
       },
       { retrieve: async () => undefined },
     );

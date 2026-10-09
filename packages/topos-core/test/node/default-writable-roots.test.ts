@@ -137,7 +137,7 @@ describe('派生运行的额外可写根', () => {
    * 运行都在起跑前炸掉，报的还是一句与用户刚做的事毫无关系的 `EEXIST`。
    */
   it('落点被同名文件占着：丢掉那个根，其余照常，不抛', async () => {
-    fs.writeFileSync(path.join(workspace, 'out'), 'build artifact');
+    fs.writeFileSync(path.join(workspace, 'out'), 'build output');
 
     const roots = await ensureDerivedWritableRootsByMode({
       workspaceRoot: workspace,
@@ -149,7 +149,7 @@ describe('派生运行的额外可写根', () => {
     expect(roots.readOnly).toEqual([path.join(workspace, 'drafts')]);
     expect(roots.workspaceWrite).toEqual([path.join(workspace, 'drafts'), base]);
     // 用户那个文件一个字节都没动。
-    expect(fs.readFileSync(path.join(workspace, 'out'), 'utf8')).toBe('build artifact');
+    expect(fs.readFileSync(path.join(workspace, 'out'), 'utf8')).toBe('build output');
   });
 
   it('落点符号链接逃出工作区时丢掉该根，不授权链接目标，也不阻断整轮', async () => {

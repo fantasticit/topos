@@ -15,10 +15,6 @@ function filesUnder(root: string): string[] {
 
 it('Host 不保留 Artifact 专用控制路由、实现文件或绑定', () => {
   const control = readFileSync(path.join(srcRoot, 'control.ts'), 'utf8');
-  const packageConfig = [
-    readFileSync(path.join(packageRoot, 'tsconfig.json'), 'utf8'),
-    readFileSync(path.join(packageRoot, 'vitest.config.ts'), 'utf8'),
-  ].join('\n');
   const artifactDomainSymbols =
     /artifactRowOf|retrieveArtifact|revealArtifact|deleteArtifactFile|thumbnailArtifact|deliveredPathOf|revealTargetOf|RevealSource|artifactQueryOf|searchAllLibraries|lookupAvailableArtifact/u;
   const offenders = filesUnder(srcRoot)
@@ -31,5 +27,5 @@ it('Host 不保留 Artifact 专用控制路由、实现文件或绑定', () => {
   expect(existsSync(path.join(srcRoot, 'library-thumbnail.ts'))).toBe(false);
   expect(existsSync(path.join(srcRoot, 'library-control.ts'))).toBe(false);
   expect(control).not.toMatch(/library-control|ARTIFACT_CONTROL_METHODS|handleLibrary/u);
-  expect(packageConfig).not.toContain('@topos/plugin-artifact/node');
+  // 包配置里不许出现 owner 包名这一条，由验收包的平台零侵入门禁对整个包统一守。
 });

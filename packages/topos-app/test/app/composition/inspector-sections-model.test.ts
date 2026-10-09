@@ -48,7 +48,7 @@ describe('检视分区编排', () => {
       statuses: new Map(),
       natives: [
         { key: 'tasks', order: 100 },
-        { key: 'artifacts', order: 200 },
+        { key: 'outputs', order: 200 },
       ],
       seen: NONE,
     });
@@ -57,7 +57,7 @@ describe('检视分区编排', () => {
       layout.entries.map((entry) =>
         entry.kind === 'native' ? entry.key : `${entry.surface.pluginId}/${entry.surface.id}`,
       ),
-    ).toEqual(['tasks', '@fixture/a/tie', '@fixture/b/tie', 'artifacts', '@fixture/b/late']);
+    ).toEqual(['tasks', '@fixture/a/tie', '@fixture/b/tie', 'outputs', '@fixture/b/late']);
   });
 
   it('when-active 分区在自报有内容前不占版面，自报无内容后移除；always 始终占位', () => {

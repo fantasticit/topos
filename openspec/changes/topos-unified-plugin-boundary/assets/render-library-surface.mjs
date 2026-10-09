@@ -100,13 +100,13 @@ async function implementation(browser) {
   for (const scheme of ['light', 'dark']) {
     const suffix = scheme === 'dark' ? '&scheme=dark' : '';
     for (const [name, query] of states) {
-      const page = await open(browser, `?route=library${query}${suffix}`, WIDE);
+      const page = await open(browser, `?route=files-page${query}${suffix}`, WIDE);
       await page.waitForSelector('[data-surface-state]', { timeout: 15000 });
       await page.screenshot({ path: out(`ux-library-surface-v1-impl-${name}-${scheme}.png`) });
       await page.close();
     }
   }
-  const narrow = await open(browser, '?route=library&filesPlugin=disabled', NARROW);
+  const narrow = await open(browser, '?route=files-page&filesPlugin=disabled', NARROW);
   await narrow.screenshot({ path: out('ux-library-surface-v1-impl-disabled-narrow-light.png') });
   await narrow.close();
 }

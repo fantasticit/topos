@@ -29,14 +29,14 @@ describe('「我的文件」页顶的截断交代', () => {
 
     expect(
       view.container
-        .querySelector('[data-library-truncated-surface="library"]')
-        ?.getAttribute('data-library-truncated'),
+        .querySelector('[data-file-truncated-surface="page"]')
+        ?.getAttribute('data-file-truncated'),
     ).toBe('59162');
   });
 
   it('「我的文件」没截断时不出现', () => {
     const view = render(<LibraryPane items={[rowOf('a1')]} />);
 
-    expect(view.container.querySelector('[data-library-truncated]')).toBeNull();
+    expect(view.container.querySelector('[data-file-truncated]')).toBeNull();
   });
 });

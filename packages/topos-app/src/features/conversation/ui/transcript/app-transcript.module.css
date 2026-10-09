@@ -410,7 +410,7 @@
   padding: 0;
 }
 
-.artifact {
+.fileCard {
   transition:
     background-color var(--motion),
     color var(--motion);
@@ -434,12 +434,12 @@
   text-align: left;
 }
 
-.artifact:hover {
+.fileCard:hover {
   border-color: hsl(var(--foreground) / 0.18);
   background: hsl(var(--muted) / 0.45);
 }
 
-.artifact:focus-visible {
+.fileCard:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
 }

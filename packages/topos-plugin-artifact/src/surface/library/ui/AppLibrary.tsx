@@ -234,7 +234,7 @@ export function LibraryPane(props: {
        * （`LIBRARY_PAGE_LIMIT`）：实测有工作区的资料库索引是 61,162 条 / 40 MB，
        * 不设上限时这一页拉一次就是几十兆过线、整页白屏。
        */}
-      <FileTruncationNotice surface="library" shown={items.length} omitted={props.omitted ?? 0} />
+      <FileTruncationNotice surface="page" shown={items.length} omitted={props.omitted ?? 0} />
       <header className={styles.toolbar}>
         <div className={styles.kindFilter} data-library-kind-filter="true">
           <FunnelSimple size={15} aria-hidden />

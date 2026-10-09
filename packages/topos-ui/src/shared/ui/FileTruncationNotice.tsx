@@ -29,9 +29,9 @@ export function FileTruncationNotice(props: {
    * 在哪儿说这句话。两处的"下一步"不同，而"发生了什么"是同一句。
    *
    * - `transcript`：去「我的文件」找其余的；
-   * - `library`：说清数量为什么会这么大，以及怎么让它降下来。
+   * - `page`（文件来源自己的页面）：说清数量为什么会这么大，以及怎么让它降下来。
    */
-  readonly surface: 'transcript' | 'library';
+  readonly surface: 'transcript' | 'page';
 }) {
   if (props.omitted <= 0) {
     return null;
@@ -42,8 +42,8 @@ export function FileTruncationNotice(props: {
     <Alert
       type="info"
       showIcon
-      data-library-truncated={String(props.omitted)}
-      data-library-truncated-surface={props.surface}
+      data-file-truncated={String(props.omitted)}
+      data-file-truncated-surface={props.surface}
       message={
         props.surface === 'transcript'
           ? `本次任务共产生 ${total} 份文件，此处显示最近的 ${shown} 份。` +
