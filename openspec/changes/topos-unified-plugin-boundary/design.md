@@ -3123,3 +3123,89 @@ stopped`），封存校验与活动摘要同严；平台按它给卡头状态字
   owner 红 1；吸收键忽略 owner（跨 owner 吸收）App 红 1；回放不读封存描述、改问在线插件 验收 Host 红 1 + CLI 红 1；吸收卡不封存
   描述符 验收 Host 红 1。
 - **台账**：Subagent 行平台领域字节清零、两处可见差异关闭；仅剩删包闭包被 Team（C6）挡住一项，保持「待迁出」，待 C6 后重验。
+
+### 23.19 「我的文件」迁入 owner surface 与通用文件来源 UX 初稿（C3c，S-APP-25 … S-APP-28，v1，2026-10-09，状态：初稿，含待裁决项）
+
+C3c 把「我的文件」页（`features/library/**`）迁进 Artifact 的 route surface（iframe），并让命令面板、`@` 候选、
+会话检视「产出」分区、转录回放补行改读通用**文件来源**（U15，见下）。**目标是与现状视觉等价**；本稿只画会变的
+部分，并列出不能由 `rules/` 判定、须用户裁决的三项。设计源 `assets/library-surface-v1.html`（`<link>` 引真实
+`packages/topos-app/src/shared/theme/tokens.css`，零颜色字面量），PNG 由 `assets/render-library-surface.mjs`
+经 Playwright 无头 Chromium 真渲染；内容均为示例数据。
+
+**现状基线**（2026-10-09，`gallery/app-preview.tsx` 整壳预览、真实 App 组件、不连宿主，同一脚本 `BASELINE=1`）：
+
+![S-APP-25 现状：我的文件（亮）](assets/ux-library-surface-v1-baseline-page-light.png)
+![S-APP-25 现状：我的文件（暗）](assets/ux-library-surface-v1-baseline-page-dark.png)
+![S-APP-25 现状：我的文件 390px](assets/ux-library-surface-v1-baseline-page-narrow-light.png)
+![S-APP-28a 现状：命令面板「我的文件」分组（亮）](assets/ux-library-surface-v1-baseline-palette-light.png)
+![S-APP-28a 现状：命令面板「我的文件」分组（暗）](assets/ux-library-surface-v1-baseline-palette-dark.png)
+![S-APP-28b 现状：@ 候选「本会话产物」（亮）](assets/ux-library-surface-v1-baseline-mention-light.png)
+![S-APP-28b 现状：@ 候选「本会话产物」（暗）](assets/ux-library-surface-v1-baseline-mention-dark.png)
+
+会话检视「产出」分区的现状基线沿用 §23.7 的 `ux-inspector-slots-v1-baseline-tasks-{light,dark}.png`。
+
+**设计**（全板 + 逐张 × 亮/暗 + 窄窗口）：
+
+![S-APP-25 … 27 全板（亮）](assets/ux-library-surface-v1-light.png)
+![S-APP-25 … 27 全板（暗）](assets/ux-library-surface-v1-dark.png)
+![S-APP-25a 方案 A：入口留在原位（亮）](assets/ux-library-surface-v1-nav-a-light.png)
+![S-APP-25b 方案 B：入口并入「插件扩展」（亮）](assets/ux-library-surface-v1-nav-b-light.png)
+![S-APP-26a 加载中（亮）](assets/ux-library-surface-v1-loading-light.png)
+![S-APP-26a 加载中（暗）](assets/ux-library-surface-v1-loading-dark.png)
+![S-APP-26b 打开失败（亮）](assets/ux-library-surface-v1-failed-light.png)
+![S-APP-26b 打开失败（暗）](assets/ux-library-surface-v1-failed-dark.png)
+![S-APP-26c 所属插件停用（亮）](assets/ux-library-surface-v1-disabled-light.png)
+![S-APP-26c 所属插件停用（暗）](assets/ux-library-surface-v1-disabled-dark.png)
+![S-APP-27 页内浮层边界（亮）](assets/ux-library-surface-v1-overlay-light.png)
+![S-APP-27 页内浮层边界（暗）](assets/ux-library-surface-v1-overlay-dark.png)
+![S-APP-25 … 27 窄窗口 390px](assets/ux-library-surface-v1-narrow.png)
+
+屏幕编号：`S-APP-25` 页面主体与入口（a/b 两案）；`S-APP-26` iframe 三态（a 加载中、b 打开失败与断连、c 停用）；
+`S-APP-27` 页内浮层边界；`S-APP-28` 文件来源的三处消费（a 命令面板、b `@` 候选、c 会话检视「产出」与回放补行）。
+
+交互约定（能由 `rules/` 判定、照此实现）：
+
+- **页面主体**：表格、筛选、搜索、分页、多选、分栏预览、列宽拖拽、亮暗主题逐字复用现组件，目标外观与现状基线逐像素
+  一致；主题跟随走既有 `appearance.tokens`。通用文件预览（`features/file-preview`）随 surface bundle 携带，不另造
+  宿主预览通道（预览本来就是页内分栏，不是全窗浮层，iframe 边界不改变它）。
+- **三态**（沿用 route 槽现有 `PluginSurfaceHost` 状态，不另造）：加载中整块一句「正在载入插件界面…」（`role=status`，
+  无旋转图标）；打开失败「插件界面未能打开。请返回插件页检查状态后重试。」（`role=alert`）；后台服务断连沿用「后台服务
+  连接中断。重新连接后将恢复此界面。」。**停用**：入口随 runtime surface 撤销而移除；停用那一刻若正停在本页，原位显示
+  「「我的文件」所属插件已停用，此页面暂不可用。如需重新使用，请在「插件」页启用。」+「前往「插件」页」（与设置页停用
+  文案同句式，动作真实存在）。超时沿用 §23.7 裁定 6：不设。
+- **键盘焦点**：iframe 获焦时 `Escape` 归插件（页内浮层收起），不被 App 劫持；Tab 从侧栏进入 iframe 第一个可聚焦控件。
+- **窄窗口（≤760px）**：与现状 390px 基线相同（工具条折行、表格横向滚动只在表格内），页面不出现横向滚动。
+- **S-APP-28 文件来源**：命令面板分组标题与筛选胶囊取来源 `title`（Artifact 声明「我的文件」，与现状逐字相同）；`@` 候选
+  分组「本会话产物」与检视分区「产出」是平台对「本会话产出的文件」的通用称呼，文字不变；条目、图标、排序、上限与截断交代
+  不变。**来源缺席**（插件停用或没有任何插件声明来源）：面板不出现该分组与胶囊、`@` 不出现该分组、检视不出现「产出」，
+  不留空洞、不显示「0」（`rules/ux-design-principles.md` 缺省态不摆标记）。多个来源时按插件 id、来源 id 字典序各成一组。
+
+**通用文件来源（U15，平台公共契约）**：
+
+- manifest `declares.fileSources: [{ id, title, list, read, thumbnail? }]`。`id` 文法同计量键；`title` 1–24 字；
+  `list` / `read` / `thumbnail` 是本插件 `declares.controls` 里的方法名（解析期交叉校验，未声明即拒收整份 manifest）；
+  同一 manifest 内 `id` 不重复。Host `plugin.list` 原样投影，App 只读这一份。
+- `list` 入参 `{ sessionId?, workspaceId?, query?, limit }`（`workspaceId` 缺省即全部工作区，`query` 是文件名子串），
+  答 `{ items: FileSourceEntry[], total }`；`FileSourceEntry = { id, name, bytes?, mediaType?, sessionId?, runId?,
+workspaceId?, updatedAt, removed? }`——`id` 不透明、`removed` 表示内容已不可取回。App 解码宽进（缺 id / 名称整条丢、
+  其余非法格当缺席、未知字段不带过来、一页至多 `limit` 条）。
+- `read` 入参 `{ id, workspaceId? }`，答 `{ mediaType, bytes(base64), name? }`；`thumbnail` 入参同 `read` 加尺寸，答既有
+  `FileThumbnail` 三档。**App 永远带着条目的 owner 调用**（`plugin.call` 显式 `pluginId`，不按方法名反查 owner）：一个文件
+  只能经声明它的那个插件的来源取内容；没有 owner 的裸 id 不取（不回落到「哪个来源都试一遍」）。
+- 转录回放补行 `TranscriptFileRecord` 增 `owner`，与实时文件行按 (owner, id) 去重（收口 C3b「补行去重不带 owner」）；
+  实时帧里的 `files` 块按帧类型的 owner 写进本会话文件表（取代资料库页对 owner 发布帧的过渡读法）。
+
+**待裁决（实现前需用户决定；未裁决前 iframe 迁移整体不动，文件来源部分照常推进）**：
+
+1. **侧栏入口位置**。A（推荐）：manifest route surface 增通用 `navPlacement: 'primary'` + `order`，平台把它画进主导航，
+   「我的文件」留在「新建任务」之后、「插件」之前，位置 / 图标 / 文字不变；代价是多一个任何插件都能用的公共字段（需要再定
+   谁有资格放进主导航，建议只认发行 catalog 的 bundled 插件，与 §23.2 一致）。B：不加字段，入口随通用规则并入「插件扩展」组，
+   排到「插件」之后——用户熟悉的位置会变。命令面板「前往：我的文件」随之改由 route surface 生成（两案相同）。
+2. **页内浮层边界**（「这份文件怎么了」解释、删除确认）。A（推荐）：浮层留在 iframe 内，遮罩只盖页面区，侧栏在浮层打开时仍
+   可点、Tab 可离开浮层；文字、按钮、`Escape` 不变。B：新增宿主浮层通道（如 `overlay.open`），遮罩照旧盖整窗——又一条公共
+   bridge 契约，且浮层内容要跨进程描述。
+3. **「添加到任务」的落点**。现状：先在目标工作区新建任务再把文件提及写进输入框（停在新任务的对话页）。A（推荐）：surface 调
+   owner `library.attach` 后走既有 `composer.insertText`，落到「新建任务」页的输入框、发送时才建任务——不新增契约，但「先建
+   任务」这一步消失。B：新增 `conversation.start` bridge 能力，行为与现状一致。
+
+「在我的文件中查看」（`onOpenLibrary`，转录折叠行）改为打开来源所属插件声明的 route surface 的通用导航，随第 1 项一起落地。
