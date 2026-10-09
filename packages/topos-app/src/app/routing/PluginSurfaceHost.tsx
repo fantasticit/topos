@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   parseSurfacePlatformRequest,
   type SurfacePlatformRequest,
@@ -368,7 +368,13 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     };
   }, [props.active, props.bridge, props.surface.id, props.surface.pluginId]);
 
-  useEffect(() => {
+  /*
+   * 握手监听必须与 iframe 同一次提交挂上：被动 effect 由调度器另排一个宏任务执行，
+   * iframe 一进 DOM 就开始加载，界面的 `topos.surface.connect` 可能赶在那个宏任务之前
+   * 投递——那时没有监听，握手被静默丢弃，界面永远收不到端口。布局 effect 在提交内同步
+   * 运行，iframe 可见即监听就位，不留这个窗口。
+   */
+  useLayoutEffect(() => {
     if (session === null || props.bridge === undefined) {
       return;
     }
