@@ -72,7 +72,7 @@ export function announcePublications(options: AnnouncePublicationsOptions): Arti
       const summary = await previewOf(preview, artifact);
       emit(artifactPublishedEvent(artifact, summary));
       if (artifact.supersedes !== undefined) {
-        emit(artifactSupersededEvent(artifact.supersedes, artifact.id));
+        emit(artifactSupersededEvent(artifact.supersedes, artifact));
       }
       return artifact;
     },

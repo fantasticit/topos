@@ -6,7 +6,7 @@
  *  1. 两种帧是 `plugin.<pluginKey>.<local>` 命名空间事件，平台协议**不认识**它们，
  *     经 `$unknown` 原样往返；本插件自己能把它们认回来；
  *  2. 线上**没有下载地址**——只有不透明定位符。授权属于宿主，协议不该假设存在 HTTP；
- *  3. 发布帧带平台通用渲染要读的 `display` / `message`，取代帧带 `message`。
+ *  3. 两种帧都带平台通用渲染要读的 `display`（一个 `files` 文件块）与 `message`。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -19,10 +19,12 @@ import {
   ARTIFACT_SUPERSEDED_EVENT,
   artifactFrameOf,
   type ArtifactPublishedPayload,
+  type ArtifactSupersededPayload,
   type ArtifactView,
 } from '@/artifact/view';
 import { ARTIFACT_PLUGIN_ID } from '@/identity';
 import { decodeServerFrame, encodeFrame } from '@core/protocol/codec';
+import { extensionDisplayOf } from '@core/protocol/projection-materialization';
 import { isAgentEventType, type UnknownAgentEvent } from '@core/protocol/events';
 import type { EventFrame } from '@core/protocol/frames';
 import { PROTOCOL_MAJOR_VERSION } from '@core/protocol/version';
@@ -95,21 +97,41 @@ describe('两种交付面帧是本插件的命名空间事件', () => {
     });
   });
 
-  it('发布帧带通用 display 与 message：平台只读这两格就能给人一行话', () => {
+  it('发布帧带通用 display 与 message：display 只有一个文件块，平台照它画出这一份', () => {
+    const view = artifactViewOf(artifact());
     const payload = publishedPayload(artifactPublishedEvent(artifact()));
 
     expect(payload.type).toBe(ARTIFACT_PUBLISHED_EVENT);
     expect(payload.display.title.length).toBeGreaterThan(0);
-    expect(payload.display.summary).toContain('report.pdf');
+    expect(payload.display.blocks).toEqual([
+      {
+        kind: 'files',
+        files: [
+          {
+            id: view.id,
+            name: view.name,
+            bytes: view.bytes,
+            mediaType: view.mediaType,
+            locator: view.locator,
+          },
+        ],
+      },
+    ]);
+    // 平台封存判据收得下它：线上这份描述是合法的通用描述。
+    expect(extensionDisplayOf(payload.display)).toEqual(payload.display);
     expect(payload.message).toContain('report.pdf');
   });
 
-  it('取代帧只带两个标识与一行 message，往返之后不多不少', () => {
-    const event = artifactSupersededEvent('art-1', 'art-2');
+  it('取代帧带两个标识、一行 message，以及取代者那一份文件（replaces 指向旧版）', () => {
+    const next = artifact({ id: 'art-2', supersedes: 'art-1' });
+    const event = artifactSupersededEvent('art-1', next);
     const roundTripped = eventOf(encodeFrame(frameOf(event))) as UnknownAgentEvent;
+    const payload = event.payload as ArtifactSupersededPayload;
 
     expect(roundTripped).toEqual(event);
-    expect(Object.keys(event.payload as object).sort()).toEqual(['by', 'id', 'message', 'type']);
+    expect(Object.keys(payload).sort()).toEqual(['by', 'display', 'id', 'message', 'type']);
+    expect(payload.display.blocks[0].files[0]).toMatchObject({ id: 'art-2', replaces: 'art-1' });
+    expect(extensionDisplayOf(payload.display)).toEqual(payload.display);
     expect(artifactFrameOf(roundTripped)).toEqual({ kind: 'superseded', id: 'art-1', by: 'art-2' });
   });
 

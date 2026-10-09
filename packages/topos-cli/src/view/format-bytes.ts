@@ -1,4 +1,4 @@
-/** 字节数的人话。终端只在「接收入参 N」这一处用它，平台自持一份通用版。 */
+/** 字节数的人话。终端的「接收入参 N」与文件块（U14）的「名称 · 大小」共用，平台自持一份通用版。 */
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) {
     return '大小未知';
