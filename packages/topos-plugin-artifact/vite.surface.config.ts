@@ -1,0 +1,17 @@
+import { defineConfig } from 'vite';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const packageRoot = fileURLToPath(new URL('.', import.meta.url));
+
+export default defineConfig({
+  root: path.join(packageRoot, 'surface'),
+  base: './',
+  build: {
+    emptyOutDir: true,
+    outDir: path.join(packageRoot, 'dist/surface-app'),
+    rollupOptions: {
+      input: path.join(packageRoot, 'surface/index.html'),
+    },
+  },
+});

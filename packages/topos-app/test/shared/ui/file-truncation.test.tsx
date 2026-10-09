@@ -17,9 +17,7 @@ import {
   emptyTranscript,
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
-import { LibraryPane } from '@/features/library/ui/AppLibrary.js';
 import { FileTruncationNotice } from '@/shared/ui/FileTruncationNotice.js';
-import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import type { ServerFrame } from '@topos/core/protocol';
 import { asFileEntries } from '@/../test/fixtures/file-entries';
 
@@ -28,7 +26,7 @@ const transcriptFilesOf = (rows: Parameters<typeof asFileEntries>[0], sessionId:
 
 afterEach(cleanup);
 
-function rowOf(id: string): LibraryRow {
+function rowOf(id: string) {
   return {
     id,
     name: `${id}.md`,
@@ -110,22 +108,6 @@ describe('两处降级交代真的被接上了', () => {
         files={transcriptFilesOf([rowOf('a1')], null)}
       />,
     );
-
-    expect(view.container.querySelector('[data-library-truncated]')).toBeNull();
-  });
-
-  it('「我的文件」那一页顶上同样说得出', () => {
-    const view = render(<LibraryPane items={[rowOf('a1')]} omitted={59_162} />);
-
-    expect(
-      view.container
-        .querySelector('[data-library-truncated-surface="library"]')
-        ?.getAttribute('data-library-truncated'),
-    ).toBe('59162');
-  });
-
-  it('「我的文件」没截断时不出现', () => {
-    const view = render(<LibraryPane items={[rowOf('a1')]} />);
 
     expect(view.container.querySelector('[data-library-truncated]')).toBeNull();
   });

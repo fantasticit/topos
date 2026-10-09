@@ -1,0 +1,16 @@
+/*
+ * 「我的文件」隔离界面的页面基座：底色交给承载它的 App（iframe 背景透明），字体与字号沿用
+ * App 的 token（`tokens.css` 经 @topos/ui 引同一份）。
+ */
+html,
+body {
+  margin: 0;
+  background: transparent;
+  color: hsl(var(--foreground));
+  font-family: var(--font);
+  font-size: var(--fs-md);
+}
+
+#root {
+  min-height: 100vh;
+}

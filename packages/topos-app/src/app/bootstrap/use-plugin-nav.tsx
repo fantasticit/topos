@@ -16,6 +16,31 @@ export interface PluginNavItem {
   readonly id: MainRoute;
   readonly title: string;
   readonly icon: ReactNode;
+  /** 入口进侧栏一级（「新建任务」之后、「插件」之前），否则进插件扩展组。 */
+  readonly primary: boolean;
+}
+
+/**
+ * 一级入口的排序：manifest `order` 升序，同序按 (插件 id, surface id) 字典序——与目录先后无关，
+ * 平台也不认识谁是哪一页（design §23.19 裁决 1）。扩展组维持目录原顺序。
+ */
+export function orderedNavSurfaces<
+  T extends {
+    readonly id: string;
+    readonly navPlacement?: 'primary' | undefined;
+    readonly order?: number | undefined;
+    readonly pluginId?: string | undefined;
+  },
+>(surfaces: readonly T[]): readonly T[] {
+  const primary = surfaces
+    .filter((one) => one.navPlacement === 'primary')
+    .sort(
+      (a, b) =>
+        (a.order ?? 0) - (b.order ?? 0) ||
+        (a.pluginId ?? '').localeCompare(b.pluginId ?? '') ||
+        a.id.localeCompare(b.id),
+    );
+  return [...primary, ...surfaces.filter((one) => one.navPlacement !== 'primary')];
 }
 
 interface PluginNavSource {
@@ -57,16 +82,26 @@ export function usePluginNav(
   );
   useFirstPaintHint(
     visual.scheme,
-    useMemo(() => surfaces.map(({ id, title, icon }) => ({ id, title, icon })), [surfaces]),
+    useMemo(
+      () =>
+        surfaces.map(({ id, title, icon, navPlacement, order }) => ({
+          id,
+          title,
+          icon,
+          ...(navPlacement === 'primary' && order !== undefined ? { navPlacement, order } : {}),
+        })),
+      [surfaces],
+    ),
     visual,
     source.bootstrapped && appearanceReady,
   );
   return useMemo(
     () =>
-      surfaces.map(({ id, title, icon }) => ({
+      orderedNavSurfaces(surfaces).map(({ id, title, icon, navPlacement }) => ({
         id,
         title,
         icon: <PluginSurfaceIcon name={icon} />,
+        primary: navPlacement === 'primary',
       })),
     [surfaces],
   );

@@ -4,15 +4,15 @@
  *
  * 「助理」是长期配置，收入设置；主导航只留日常工作去处。
  *
- * **「我的文件」紧跟「新建任务」**：那两格是同一件事的两头——开一件新的，和回去找
- * 已经有的。「插件」是配置，天然排在日常工作去处之后。
+ * 插件声明进一级的入口（`navPlacement: 'primary'`，design §23.19 裁决 1）排在「新建任务」
+ * 之后、这张表之前；「插件」是配置，天然排在日常工作去处之后。
  *
  * 已撤下的领域页不再作为兼容路由保留；插件页面只由动态目录与自身稳定路由进入。
  */
-export const PRIMARY_NAV = ['library', 'catalog'] as const;
+export const PRIMARY_NAV = ['catalog'] as const;
 export type PrimaryNavId = (typeof PRIMARY_NAV)[number];
 
-export const MAIN_ROUTES = ['launchpad', 'transcript', 'library', 'plugins'] as const;
+export const MAIN_ROUTES = ['launchpad', 'transcript', 'plugins'] as const;
 export type MainRoute = (typeof MAIN_ROUTES)[number] | (string & {});
 
 export const FORBIDDEN_NAV = ['craft', 'plan', 'ask'] as const;
@@ -28,5 +28,5 @@ export function isForbiddenNav(value: string): boolean {
 }
 
 export function routeForNav(id: PrimaryNavId): MainRoute {
-  return id === 'catalog' ? 'plugins' : 'library';
+  return id === 'catalog' ? 'plugins' : id;
 }

@@ -117,10 +117,23 @@
           "read": "library.retrieve",
           "thumbnail": "library.thumbnail",
           "explain": "library.file-explain",
-          "reveal": "library.reveal"
+          "reveal": "library.reveal",
+          "surface": "library"
         }
       ],
-      "surfaces": [],
+      "surfaces": [
+        {
+          "id": "library",
+          "title": "我的文件",
+          "icon": "books",
+          "slot": "route",
+          "layout": "page",
+          "entry": "dist/surface-app/index.html",
+          "lifecycle": "runtime",
+          "navPlacement": "primary",
+          "order": 100
+        }
+      ],
       "appActions": [],
       "events": [],
       "interceptors": [
@@ -165,18 +178,25 @@
   },
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
     "@topos/plugin-contract": "workspace:*",
-    "@topos/plugin-node-api": "workspace:*"
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "antd": "^6.6.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -186,6 +206,16 @@
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
-    "vitest": "^2.1.2"
+    "vitest": "^2.1.2",
+    "vite": "^6.0.3",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1",
+    "jsdom": "^26.0.0",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright": "1.62.1"
   }
 }

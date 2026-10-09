@@ -1,4 +1,3 @@
-import { libraryTaskHandler } from '@/app/composition/compose-library-task.js';
 import { WorkspaceHeader } from './WorkspaceHeader.js';
 import { AppComposerDock } from './AppComposerDock.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
@@ -54,7 +53,6 @@ import {
   useLaunchpadAssets,
   useLatestRef,
   useLocalPagePreview,
-  useRetrievalPorts,
   useRootVisuals,
   useDerivedLogPort,
   useWorkspaceDiagnostics,
@@ -155,10 +153,6 @@ export function AppWorkspace(props: AppProps) {
    * 历史投影过来（理由与实测数字写在 `use-session-attach.ts`）。
    */
   useSessionAttach(conversationService, state.currentSessionId);
-  /*
-   * **这条会话产出了什么，也只问这条。** 开场那次全量拉取实测答出 32532 行、13.4 MB，
-   * 而它在开场没有任何消费者（理由与时序写在 `use-session-library.ts`）。
-   */
   const composerShortcutSaver = composerShortcutSaverOf(bridge, dispatchLive);
   const desktopPreferences = desktopPreferencePortsOf(bridge, dispatchLive, live.capabilities);
   const petEnabled = desktopPreferences.desktopPetEnabled;
@@ -291,7 +285,7 @@ export function AppWorkspace(props: AppProps) {
     onSummonInSession: summon.onSummonInSession,
   });
   // 通道没连上时这几样各自降级成什么，理由逐条写在 `live-fallbacks.ts`。
-  const { library, libraryOmitted, modelChannels, pagePreview } = liveFallbacks(live, props);
+  const { modelChannels, pagePreview } = liveFallbacks(live);
   /*
    * 这里曾经再回落一次 `live.workspaces[0]`。**删掉了**：上面那条效应一落，
    * `state.workspaceId` 就是唯一真相，而两处各写一份"该开哪一个"的规则必然漂移
@@ -301,7 +295,7 @@ export function AppWorkspace(props: AppProps) {
   /*
    * 用户放进这个工作区的那些文件（`uploads/`）——`@` 候选的第二类。
    *
-   * **与 `library` 分开取**：那一份是产物（模型的产出，按会话过滤），这一份是用户
+   * **与 `files` 分开取**：那一份是产物（模型的产出，按会话过滤），这一份是用户
    * 给模型的输入，两者的生命周期、来路与过滤规则都不一样。合成一份的后果就是这次
    * 修的缺陷：用户放进去的文件挑不到，且屏幕上没有一处说得出为什么。
    *
@@ -370,7 +364,6 @@ export function AppWorkspace(props: AppProps) {
     onSend: props.onSend,
   });
   // 身份稳定的那几样派生值，理由在 `use-root-derivations.ts`。
-  const { handleRetrieve } = useRetrievalPorts(bridge, props.onRetrieve);
   // 本会话的文件与打开它们的口子，一律按 owner 路由（`use-conversation-files.ts`）。
   const fileState = useConversationFileState(bridge, live, props, transcript, {
     sessionId: state.currentSessionId,
@@ -504,7 +497,7 @@ export function AppWorkspace(props: AppProps) {
                 dispatch={dispatch}
                 sessions={sessions}
                 workspaces={workspaces}
-                fileState={fileState}
+                {...{ fileState, pluginNav }}
                 bridge={bridge}
                 actions={actions}
                 navigation={navigation}
@@ -540,7 +533,7 @@ export function AppWorkspace(props: AppProps) {
             view={navigation}
             workspaceFiles={fileColumn.files}
             onOpenWorkspaceFiles={fileColumn.open}
-            onOpenLibrary={() => dispatch({ type: 'route', route: 'library' })}
+            {...fileState.openSurfaceProps(dispatch)}
             header={({ inspectorOpen, onToggleInspector, overlayActions }) => (
               <WorkspaceHeader
                 connected={live.connected}
@@ -622,11 +615,7 @@ export function AppWorkspace(props: AppProps) {
             management={
               <WorkspaceRoutes
                 appearance={appearance}
-                onAddFilesToTask={libraryTaskHandler(bridge, workspaceId, dispatch, liveDispatch)}
                 externalAgents={external.port}
-                library={library}
-                libraryOmitted={libraryOmitted}
-                onRetrieve={handleRetrieve}
                 actions={actions}
                 workspaces={workspaces}
                 onSelectWorkspace={handleSelectWorkspace}

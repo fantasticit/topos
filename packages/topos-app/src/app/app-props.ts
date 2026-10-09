@@ -1,7 +1,6 @@
 import type { AppState } from '@/app/composition/app-state.js';
 import { type TranscriptState } from '@/features/conversation/model/index.js';
 import { type LaunchpadAsset } from '@/features/launchpad/model/index.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import type { FileEntry } from '@/features/file-sources/index.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
@@ -13,7 +12,6 @@ export interface AppProps {
   readonly workspaces?: readonly ListedWorkspace[];
   readonly models?: readonly ListedModel[];
   readonly currentModelId?: string | null;
-  readonly library?: readonly LibraryRow[];
   /** 无宿主时（预览、用例）本会话的文件；连上宿主后以文件来源为准。 */
   readonly files?: readonly FileEntry[];
   readonly onRetrieve?: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;

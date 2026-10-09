@@ -8,8 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
+// 预览栏外框随通用文件预览迁到 @topos/ui（硬切 C3c）：「我的文件」页与对话检视同用这一份。
 const LIBRARY_CSS = readFileSync(
-  path.join(srcDir, 'features/library/ui/app-library.module.css'),
+  path.join(srcDir, '../../topos-ui/src/shared/file-preview/ui/file-preview-pane.module.css'),
   'utf8',
 );
 // 预览正文的 Markdown 那一档随通用文件预览迁出（硬切 C3b）。

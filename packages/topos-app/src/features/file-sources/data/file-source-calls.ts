@@ -3,7 +3,14 @@
  */
 import type { FileExplanation } from '@topos/ui/shared/file-preview/model/file-explanation.js';
 import type { RetrievedPayload } from '@topos/ui/shared/file-preview/model/file-preview.js';
-import type { FileThumbnail } from '../../../platform/host/contracts/file-thumbnail.js';
+import {
+  retrievePayloadOf,
+  thumbnailPayloadOf,
+} from '@topos/ui/shared/file-preview/model/retrieve-payload.js';
+import type { FileThumbnail } from '@topos/ui/platform/host/contracts/file-thumbnail.js';
+
+/** 两个通用解码器住在 @topos/ui（插件界面同用），这里转出原名。 */
+export { retrievePayloadOf, thumbnailPayloadOf };
 import {
   filePageOf,
   sourceOfOwner,
@@ -72,52 +79,6 @@ export async function listFiles(
     entries: answered.flatMap((page) => page.entries),
     omitted: answered.reduce((sum, page) => sum + page.omitted, 0),
   };
-}
-
-export function retrievePayloadOf(
-  value: unknown,
-  previewOrigin?: string | undefined,
-): RetrievedPayload | undefined {
-  if (typeof value !== 'object' || value === null) {
-    return undefined;
-  }
-  const item = value as {
-    mediaType?: unknown;
-    bytes?: unknown;
-    name?: unknown;
-    htmlPreviewToken?: unknown;
-  };
-  if (typeof item.mediaType !== 'string' || typeof item.bytes !== 'string') {
-    return undefined;
-  }
-  return {
-    mediaType: item.mediaType,
-    bytes: item.bytes,
-    ...(typeof item.name === 'string' ? { name: item.name } : {}),
-    ...(typeof item.htmlPreviewToken === 'string' && previewOrigin !== undefined
-      ? {
-          htmlPreviewUrl: `${previewOrigin}/html-preview/${encodeURIComponent(item.htmlPreviewToken)}`,
-        }
-      : {}),
-  };
-}
-
-/**
- * 缩略图答复。**认不出就当"这套装配没接"**，不当失败：界面据此退回内嵌文件行。
- */
-export function thumbnailPayloadOf(value: unknown): FileThumbnail {
-  if (typeof value !== 'object' || value === null) {
-    return { state: 'none' };
-  }
-  const item = value as { state?: unknown; mediaType?: unknown; bytes?: unknown };
-  if (
-    item.state === 'ready' &&
-    typeof item.mediaType === 'string' &&
-    typeof item.bytes === 'string'
-  ) {
-    return { state: 'ready', mediaType: item.mediaType, bytes: item.bytes };
-  }
-  return item.state === 'unavailable' ? { state: 'unavailable' } : { state: 'none' };
 }
 
 /** 取一份文件的内容。owner 没有登记来源（插件停用、或者根本不是它的）即答"取不到"。 */

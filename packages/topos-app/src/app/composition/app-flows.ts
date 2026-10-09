@@ -416,21 +416,6 @@ export function connectorHandlers(actions: HostActions | undefined) {
   };
 }
 
-/** 资料库那组回调，同上。 */
-export function libraryHandlers(actions: HostActions | undefined) {
-  if (actions === undefined) {
-    return {};
-  }
-  return {
-    onExplain: actions.explainArtifact,
-    onReveal: actions.revealArtifact,
-    onDelete: actions.deleteArtifactFile,
-    onKindChange: (kind: string) => {
-      void actions.searchArtifacts(kind);
-    },
-  };
-}
-
 /** 侧栏那组回调，同上。 */
 export function sidebarHandlers(
   actions: HostActions | undefined,
@@ -468,7 +453,7 @@ export function sidebarHandlers(
 /**
  * 输入框那一路的「打开工作区文件夹」，与上面的侧栏那一路是同一个动作。
  *
- * 回的是**一组 props**（与 `sidebarHandlers` / `libraryHandlers` 同一形态）而不是
+ * 回的是**一组 props**（与 `sidebarHandlers` 同一形态）而不是
  * 一个可能为空的回调：没连上宿主时这一格必须**整个缺席**，而不是带着一个 `undefined`
  * 传下去——那既过不了 `exactOptionalPropertyTypes`，也会让"不给即不画按钮"这条约定
  * 在每个调用点各判一次。

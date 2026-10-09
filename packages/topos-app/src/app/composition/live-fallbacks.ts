@@ -6,31 +6,15 @@
  * 在那里加东西的人挤掉（那份文件顶着 `max-lines` 的 500 行硬顶）。
  */
 import type { LiveState } from '@/app/composition/live-state.js';
-import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 
 export interface LiveFallbacks {
-  readonly library: readonly LibraryRow[];
-  readonly libraryOmitted: number;
   readonly modelChannels: LiveState['modelChannels'];
   readonly pagePreview: LiveState['pagePreview'];
 }
 
-/**
- * @param offline 通道没连上时那份产物清单的来路（用例与画廊会外部灌一份进来）。
- *   缺席即空表——**那与"宿主说一件都没有"不是一回事**，但屏幕上都是一页空的，
- *   而这一层没有第三种答案可给。
- */
-export function liveFallbacks(
-  live: LiveState,
-  offline: { readonly library?: readonly LibraryRow[] | undefined },
-): LiveFallbacks {
+/** 第二个参数是历史签名（外部灌进来的离线数据），这里已不再读它。 */
+export function liveFallbacks(live: LiveState, _offline?: unknown): LiveFallbacks {
   return {
-    library: live.connected ? live.library : (offline.library ?? []),
-    /*
-     * **没连上时说"一件都没少"**：那份外部灌进来的清单（用例、画廊）本来就没经过宿主的
-     * 上限。凭空报一个截断数，屏幕上会出现一句谁也对不上的话。
-     */
-    libraryOmitted: live.connected ? live.libraryOmitted : 0,
     /** 没连上时**没有**渠道表，不是"有一张空表"——引导页据此知道自己还问不了。 */
     modelChannels: live.connected ? live.modelChannels : [],
     /*

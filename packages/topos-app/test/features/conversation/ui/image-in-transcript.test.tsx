@@ -16,7 +16,7 @@ import {
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import { ThumbnailSourceProvider } from '@/features/conversation/ui/transcript/thumbnail-source.js';
-import type { ArtifactThumbnail } from '@/platform/host/contracts/artifact-listings.js';
+import type { FileThumbnail as ArtifactThumbnail } from '@/platform/host/contracts/file-thumbnail.js';
 import type { ServerFrame } from '@topos/core/protocol';
 import { publishedFileFrame, supersededFileFrame } from '@/../test/fixtures/file-frames';
 

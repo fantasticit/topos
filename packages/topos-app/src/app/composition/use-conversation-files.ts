@@ -1,6 +1,9 @@
 import { useCallback, useMemo, useRef } from 'react';
 
-import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
+import {
+  activeCatalogSurfaces,
+  type PluginCatalogRow,
+} from '@/features/capabilities/data/index.js';
 import type { GuiRow, TranscriptState } from '@/features/conversation/model/index.js';
 import type { LiveState } from '@/app/composition/live-state.js';
 import { useSessionFiles } from '@/app/composition/use-session-files.js';
@@ -142,6 +145,30 @@ export interface ConversationFileState {
   readonly actions: ConversationFilePorts;
   /** 对话页那一格要的几样，一次摊开（组合根贴着行数上限）。 */
   readonly conversationProps: ReturnType<typeof conversationFilePropsOf>;
+  /**
+   * 「在……中查看」：打开文件来源所属插件声明的那个 route 槽界面（design §23.19）。没有来源
+   * 声明界面、或那个界面此刻不在目录里，就一个属性都不给——入口整个不摆。
+   */
+  readonly openSurfaceProps: (
+    dispatch: (action: { readonly type: 'route'; readonly route: string }) => void,
+  ) => { readonly onOpenLibrary?: () => void };
+}
+
+/**
+ * 文件来源声明的「查看」界面落到哪条路由。**只认目录里该插件自己声明、此刻在运行的 route 槽**：
+ * 来源写了一个不存在或不属于它的界面，平台不去打开任何东西。
+ */
+export function fileSourceRouteOf(catalog: readonly PluginCatalogRow[]): string | undefined {
+  const routes = activeCatalogSurfaces(catalog, 'route');
+  for (const source of fileSourcesOf(catalog)) {
+    const route = routes.find(
+      (surface) => surface.pluginId === source.owner && surface.id === source.surface,
+    );
+    if (route !== undefined) {
+      return route.id;
+    }
+  }
+  return undefined;
 }
 
 const NO_ROWS: readonly GuiRow[] = [];
@@ -174,7 +201,11 @@ export function useConversationFileState(
   });
   const filesOmitted = live.connected ? live.filesOmitted : 0;
   const conversationProps = conversationFilePropsOf({ files, filesOmitted, actions });
-  return { files, filesOmitted, actions, conversationProps };
+  const route = useMemo(() => fileSourceRouteOf(live.pluginCatalog), [live.pluginCatalog]);
+  const openSurfaceProps = (
+    dispatch: (action: { readonly type: 'route'; readonly route: string }) => void,
+  ) => (route === undefined ? {} : { onOpenLibrary: () => dispatch({ type: 'route', route }) });
+  return { files, filesOmitted, actions, conversationProps, openSurfaceProps };
 }
 
 function conversationFilePropsOf(

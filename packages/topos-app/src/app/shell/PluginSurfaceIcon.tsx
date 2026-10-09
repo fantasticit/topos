@@ -1,7 +1,15 @@
-import { BookOpen, ClockCountdown, Pulse, PuzzlePiece, UsersThree } from '@phosphor-icons/react';
+import {
+  BookOpen,
+  Books,
+  ClockCountdown,
+  Pulse,
+  PuzzlePiece,
+  UsersThree,
+} from '@phosphor-icons/react';
 
 const ICONS: Record<string, typeof PuzzlePiece> = {
   'book-open': BookOpen,
+  books: Books,
   'calendar-clock': ClockCountdown,
   pulse: Pulse,
   'users-round': UsersThree,

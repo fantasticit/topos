@@ -23,6 +23,12 @@ export function WorkspaceOverlays(props: {
   readonly sessions: readonly UiSession[];
   readonly workspaces: readonly ListedWorkspace[];
   readonly fileState: ConversationFileState;
+  /** 侧栏那份插件入口；进一级的那几个也进命令面板的「前往」组。 */
+  readonly pluginNav?: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly primary: boolean;
+  }[];
   readonly bridge?: HostBridge | undefined;
   readonly actions?: HostActions | undefined;
   readonly navigation: ReturnType<typeof useWorkspaceNavigation>;
@@ -48,6 +54,7 @@ export function WorkspaceOverlays(props: {
         files={props.fileState.files}
         fileSources={props.fileState.actions.sources}
         onRevealFile={props.fileState.actions.reveal}
+        primaryRoutes={(props.pluginNav ?? []).filter((one) => one.primary)}
         bridge={props.bridge}
         actions={props.actions}
         busy={navigation.busy}

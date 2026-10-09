@@ -1,14 +1,3 @@
-export const PREVIEW_ARTIFACT_CONTROLS = [
-  'library.search',
-  'library.search-all',
-  'library.reveal',
-  'library.delete',
-  'library.explain',
-  'library.retrieve',
-  'library.thumbnail',
-  'library.attach',
-] as const;
-
 /** 合成的通用文件来源（U15）：命令面板、`@` 候选、检视分区与转录补行都读它。 */
 export const PREVIEW_FILE_OWNER = '@preview/files';
 const PREVIEW_FILE_METHODS = {
@@ -17,7 +6,7 @@ const PREVIEW_FILE_METHODS = {
   thumbnail: 'files.thumbnail',
 } as const;
 
-interface PreviewFileRow {
+export interface PreviewFileRow {
   readonly id: string;
   readonly name: string;
   readonly kind?: string;
@@ -79,8 +68,23 @@ export const PREVIEW_PLUGIN_CATALOG = [
     state: 'active',
     capability: { title: '文件', description: '合成文件来源', icon: null },
     controls: Object.values(PREVIEW_FILE_METHODS),
-    surfaces: [],
-    fileSources: [{ id: 'files', title: '我的文件', ...PREVIEW_FILE_METHODS }],
+    /*
+     * 进侧栏一级的那一页（design §23.19 裁决 1）：整壳预览没有宿主替它开界面会话，
+     * 点进去演的是 route 槽的「未能打开」态——页面主体本身在 owner 包的预览夹具里看。
+     */
+    surfaces: [
+      {
+        id: 'library',
+        title: '我的文件',
+        icon: 'books',
+        slot: 'route',
+        layout: 'page',
+        lifecycle: 'runtime',
+        navPlacement: 'primary',
+        order: 100,
+      },
+    ],
+    fileSources: [{ id: 'files', title: '我的文件', ...PREVIEW_FILE_METHODS, surface: 'library' }],
   },
   {
     id: 'fixture.desktop-pet',
@@ -92,33 +96,14 @@ export const PREVIEW_PLUGIN_CATALOG = [
     controls: ['desktop-pet.pets.list'],
     surfaces: [],
   },
-  {
-    id: 'fixture.artifact',
-    version: '0.0.1',
-    digest: 'sha256:artifact',
-    source: 'bundled',
-    state: 'active',
-    capability: { title: '产物', description: '产物目录与预览', icon: null },
-    controls: PREVIEW_ARTIFACT_CONTROLS,
-    surfaces: [],
-  },
 ] as const;
 
 export function createPreviewPluginFixture(input: {
   readonly pets: unknown;
-  readonly search: unknown;
-  readonly searchAll: unknown;
   readonly retrieve: unknown;
   readonly thumbnail: unknown;
   readonly files: readonly PreviewFileRow[];
 }) {
-  const artifactAnswers: Readonly<Record<string, unknown>> = {
-    'library.search': input.search,
-    'library.search-all': input.searchAll,
-    'library.retrieve': input.retrieve,
-    'library.thumbnail': input.thumbnail,
-    'library.attach': { path: '.topos/artifacts/preview.md' },
-  };
   return {
     catalog: PREVIEW_PLUGIN_CATALOG,
     call(params: unknown): unknown {
@@ -136,15 +121,6 @@ export function createPreviewPluginFixture(input: {
         if (call.method === PREVIEW_FILE_METHODS.thumbnail) {
           return input.thumbnail;
         }
-      }
-      if (
-        call?.pluginId === 'fixture.artifact' &&
-        typeof call.method === 'string' &&
-        PREVIEW_ARTIFACT_CONTROLS.includes(
-          call.method as (typeof PREVIEW_ARTIFACT_CONTROLS)[number],
-        )
-      ) {
-        return artifactAnswers[call.method];
       }
       throw new Error('拒绝未声明的预览插件控制调用');
     },

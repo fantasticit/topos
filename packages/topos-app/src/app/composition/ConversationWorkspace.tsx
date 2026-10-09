@@ -124,7 +124,8 @@ export interface ConversationWorkspaceProps {
   readonly externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   readonly externalExecution?: ExternalExecutionLookup | undefined;
   readonly error: ReactNode;
-  readonly onOpenLibrary: () => void;
+  /** 「在……中查看」：打开文件来源所属插件的界面；不给即不摆这个入口。 */
+  readonly onOpenLibrary?: (() => void) | undefined;
   readonly onOpenWorkspaceFiles: () => void;
   /**
    * 取一件产物的内容。**内嵌文件卡就地展开靠它**（`InlineFilePreview.tsx`）——
@@ -253,7 +254,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
    * 回调停在旧会话或旧工作区的闭包上。
    */
   const openTranscriptArtifact = useStableCallback(view.openTranscriptArtifact);
-  const openLibrary = useStableCallback(() => props.onOpenLibrary());
+  const openLibrary = useStableCallback(() => props.onOpenLibrary?.());
   const closeTranscriptPreview = useStableCallback(() => view.setTranscriptPreview(null));
   const monitorOpen = routeIsTranscript(props.route);
   const inspector = useConversationInspector({
@@ -366,7 +367,9 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                               filesOmitted={props.filesOmitted}
                               board={props.board}
                               scrollPaneRef={view.setPane}
-                              onOpenLibrary={openLibrary}
+                              {...(props.onOpenLibrary === undefined
+                                ? {}
+                                : { onOpenLibrary: openLibrary })}
                               onOpenFile={openTranscriptArtifact}
                               {...(visiblePreview === null
                                 ? {}

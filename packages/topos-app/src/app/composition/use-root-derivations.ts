@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react';
 
-import { retrieveArtifact } from '@/features/library/data/index.js';
 import { composeTask } from '@/app/composition/compose-task.js';
 import type { HistoricalRun } from '@/app/composition/use-history-durations.js';
 import { localPagePreviewOf, type LiveAction } from '@/app/composition/live-state.js';
@@ -93,21 +92,6 @@ export function useRootVisuals(
  * 集中在一个文件里，是因为根组件已经贴着 500 行上限；也让「哪些东西必须身份稳定」
  * 这件事只有一处可查。
  */
-
-/**
- * 「我的文件」页取原件的口子。依赖只有 bridge（与注入的取件口）。对话里的文件不走这一条：
- * 它们按 owner 路由（`use-conversation-files.ts`）。
- */
-export function useRetrievalPorts(
-  bridge: HostBridge | undefined,
-  onRetrieve: Parameters<typeof retrieveArtifact>[2],
-) {
-  const handleRetrieve = useCallback(
-    (id: string, workspaceId?: string) => retrieveArtifact(bridge, id, onRetrieve, workspaceId),
-    [bridge, onRetrieve],
-  );
-  return { handleRetrieve };
-}
 
 /** 历史运行按列拆开的三份数组（耗时、收场时刻、运行标识）。 */
 export function useHistoricalColumns(runs: readonly HistoricalRun[]) {

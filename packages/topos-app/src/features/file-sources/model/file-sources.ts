@@ -20,6 +20,7 @@ interface CatalogRowWithSources {
         readonly thumbnail?: string | undefined;
         readonly explain?: string | undefined;
         readonly reveal?: string | undefined;
+        readonly surface?: string | undefined;
       }[]
     | undefined;
 }
@@ -34,6 +35,8 @@ export interface FileSource {
   readonly thumbnail?: string | undefined;
   readonly explain?: string | undefined;
   readonly reveal?: string | undefined;
+  /** 「在……中查看」打开的本插件 route 槽界面。 */
+  readonly surface?: string | undefined;
 }
 
 /** 指向一份文件：owner 必填。`workspaceId` 是它的出处（跨工作区的列表里必须带）。 */

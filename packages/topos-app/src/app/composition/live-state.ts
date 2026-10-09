@@ -17,9 +17,7 @@ import {
   type WorkTrees,
 } from '@/features/conversation/model/index.js';
 import { appendRun, emptyLedger, type RunLedger } from '@/features/diagnostics/model/index.js';
-import { publishedLibraryRowOf, withPublishedArtifact } from '@/features/library/model/index.js';
 import { liveFilesOf, withLiveFiles, type FileEntry } from '@/features/file-sources/index.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
@@ -112,20 +110,9 @@ export interface LiveState {
   readonly models: readonly ListedModel[];
   readonly modelChannels: readonly ListedModelChannel[];
   readonly currentModelId: string | null;
-  readonly library: readonly LibraryRow[];
-  /**
-   * 上一次列举时**宿主按上限没有回的件数**。0 即手上这份是全的。
-   *
-   * 存它而不是存总数：实时产出的产物会追加进 `library`（`withPublishedArtifact`），
-   * 存总数的话那一刻两个数字就对不上了，而"没回的有几件"不会因为新产出而改变。
-   *
-   * **界面必须把它说出来**（`TranscriptPane` 与 `LibraryPane` 的降级交代）：
-   * 静默少显示会让用户以为产物丢了。
-   */
-  readonly libraryOmitted: number;
   /**
    * **当前会话产出的文件**（通用文件来源，U15）：转录回放补行、`@` 候选与检视「产出」只读
-   * 这一份。与 `library`（「我的文件」页）分开：两者的范围、上限与刷新时机都不同。
+   * 这一份（「我的文件」页由 owner 的隔离界面自己列，硬切 C3c）。
    */
   readonly files: readonly FileEntry[];
   /** 列举时来源按上限**没有回**的件数（转录顶上那句降级交代靠它）。 */
@@ -225,8 +212,6 @@ export type LiveAction =
       readonly models?: readonly ListedModel[];
       readonly modelChannels?: readonly ListedModelChannel[];
       readonly currentModelId?: string | null;
-      readonly library?: readonly LibraryRow[];
-      readonly libraryOmitted?: number;
       readonly files?: readonly FileEntry[];
       readonly filesOmitted?: number;
       readonly experts?: readonly ListedAsset[];
@@ -296,8 +281,6 @@ export function emptyLive(): LiveState {
     models: [],
     modelChannels: [],
     currentModelId: null,
-    library: [],
-    libraryOmitted: 0,
     files: [],
     filesOmitted: 0,
     pagePreview: null,
@@ -622,7 +605,6 @@ function applyOneFrame(
   const frameWorkspaceId = state.sessions.find(
     (session) => session.sessionId === sessionId,
   )?.workspaceId;
-  const published = publishedLibraryRowOf(frame, sessionId, frameWorkspaceId);
   /*
    * **回放的请求帧不进未决队列。**
    *
@@ -639,7 +621,6 @@ function applyOneFrame(
     ...state,
     transcripts: { ...state.transcripts, [sessionId]: nextTranscript },
     materializationPendingSessions,
-    library: withPublishedArtifact(state.library, published),
     files: withLiveFiles(state.files, liveFilesOf(frame, sessionId, frameWorkspaceId, Date.now())),
     /*
      * **树在这里折**，与转录同一帧、同一处。分两处收帧的话两份记录迟早对不上，

@@ -8,3 +8,4 @@ export {
   type RetrievedPayload,
 } from './file-preview.js';
 export type { FileExplanation } from './file-explanation.js';
+export { retrievePayloadOf, thumbnailPayloadOf } from './retrieve-payload.js';

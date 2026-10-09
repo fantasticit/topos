@@ -49,6 +49,8 @@ export function WorkspacePalette(props: {
   readonly onOpenFile: (entry: FileEntry) => void;
   /** 在文件管理器里定位一份文件（来源登记了定位方法才有效）。 */
   readonly onRevealFile?: ((entry: FileEntry) => Promise<void>) | undefined;
+  /** 插件声明进侧栏一级的界面（与侧栏同一份、同一顺序）。 */
+  readonly primaryRoutes?: readonly { readonly id: string; readonly title: string }[] | undefined;
   readonly onNew: () => void;
   readonly onStop: () => void;
   readonly onToggleSidebar: () => void;
@@ -249,6 +251,7 @@ export function WorkspacePalette(props: {
       workspaces={props.workspaces}
       files={files}
       {...(filesTitle === undefined ? {} : { filesTitle })}
+      {...(props.primaryRoutes === undefined ? {} : { primaryRoutes: props.primaryRoutes })}
       busy={props.busy}
       currentSessionId={state.currentSessionId ?? undefined}
       scheme={state.scheme}

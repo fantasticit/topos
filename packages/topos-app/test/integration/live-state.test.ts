@@ -7,7 +7,7 @@ import {
   upsertSession,
 } from '@/app/composition/live-state.js';
 import type { ServerFrame } from '@topos/core/protocol';
-import { libraryOwnerPublishedWireEvent } from '@/../test/fixtures/file-frames';
+import { FILE_OWNER, publishedFileWireEvent } from '@/../test/fixtures/file-frames';
 
 function eventFrame(seq: number, type: string, extra: Record<string, unknown> = {}): ServerFrame {
   return {
@@ -48,7 +48,7 @@ function inputFrame(id: string): ServerFrame {
 }
 
 describe('直播状态', () => {
-  it('实时发布的每件产物都会进入会话产物清单，后续发布不会停在旧列表', () => {
+  it('实时帧里的每份文件都会进入本会话文件表（按事件类型的 owner），后续发布不会停在旧列表', () => {
     let state = upsertSession(emptyLive(), {
       sessionId: 's1',
       workspaceId: 'w',
@@ -58,17 +58,11 @@ describe('直播状态', () => {
     const published = (seq: number, id: string, name: string): ServerFrame =>
       ({
         ...eventFrame(seq, 'notice'),
-        event: libraryOwnerPublishedWireEvent({
+        event: publishedFileWireEvent({
           id,
           name,
-          kind: 'document',
           mediaType: 'text/markdown',
           bytes: seq * 10,
-          digest: `sha256-${id}`,
-          createdAt: seq,
-          labels: [],
-          origin: { runId: 'r1' },
-          locator: `artifact://${id}`,
         }),
       }) as unknown as ServerFrame;
 
@@ -83,9 +77,9 @@ describe('直播状态', () => {
       frame: published(2, 'a2', '二.md'),
     });
 
-    expect(state.library.map((item) => [item.id, item.name, item.sessionId])).toEqual([
-      ['a1', '一.md', 's1'],
-      ['a2', '二.md', 's1'],
+    expect(state.files.map((item) => [item.owner, item.id, item.name, item.sessionId])).toEqual([
+      [FILE_OWNER, 'a1', '一.md', 's1'],
+      [FILE_OWNER, 'a2', '二.md', 's1'],
     ]);
   });
 

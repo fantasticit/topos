@@ -45,6 +45,8 @@ export interface CommandPaletteProps {
   readonly files: readonly PaletteFile[];
   /** 文件那一档的标题；不给即没有文件来源，那一组与胶囊都不出现。 */
   readonly filesTitle?: string | undefined;
+  /** 插件声明进侧栏一级的界面，「前往」组按侧栏顺序列出。 */
+  readonly primaryRoutes?: readonly { readonly id: string; readonly title: string }[] | undefined;
   readonly busy: boolean;
   readonly currentSessionId?: string | undefined;
   readonly scheme: 'light' | 'dark';
@@ -113,11 +115,18 @@ export function CommandPalette(props: CommandPaletteProps) {
   const { shortcuts, busy, currentSessionId, scheme, workspaceId, sessions, workspaces, files } =
     props;
   const filesTitle = props.filesTitle;
+  const primaryRoutes = props.primaryRoutes;
   const { groups, extras, counts } = useMemo(() => {
     if (!present) {
       return CLOSED_VIEW;
     }
-    const commands = paletteCommands({ shortcuts, busy, currentSessionId, scheme });
+    const commands = paletteCommands({
+      shortcuts,
+      busy,
+      currentSessionId,
+      scheme,
+      primaryRoutes,
+    });
     const input: PaletteInput = {
       query,
       scope,
@@ -144,6 +153,7 @@ export function CommandPalette(props: CommandPaletteProps) {
     workspaces,
     files,
     filesTitle,
+    primaryRoutes,
   ]);
   /*
    * **"一条都没找到"不等于结果为空**：命令组里永远还有一条"以这句话开始新任务"。

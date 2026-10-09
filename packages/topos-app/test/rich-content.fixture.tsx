@@ -5,9 +5,7 @@ import { initialState } from '@/app/composition/app-state';
 import { createRoot } from 'react-dom/client';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { LibraryPane } from '@/features/library/ui/AppLibrary';
 import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview';
-import type { LibraryRow } from '@/platform/host/contracts/artifact-listings';
 import { antdTheme } from '@/shared/theme/antd-theme';
 import { ImageLightbox } from '@/shared/ui/ImageLightbox';
 import '@/shared/theme/tokens.css';
@@ -17,7 +15,6 @@ import '@/shared/ui/markdown.css';
 const query = new URLSearchParams(location.search);
 const scheme = query.get('scheme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset.scheme = scheme;
-const diagram = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="260"><rect width="720" height="260" fill="white"/><rect x="50" y="65" width="240" height="130" rx="8" fill="#e7eef7"/><rect x="430" y="65" width="240" height="130" rx="8" fill="#e7eef7"/><path d="M290 130H430" stroke="#536a85" stroke-width="3"/><text x="100" y="140" font-size="24">Input</text><text x="480" y="140" font-size="24">Output</text></svg>`;
 const previewShape = query.get('shape') === 'tall' ? [600, 2400] : [2400, 600];
 const previewDiagram = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(previewShape[0])}" height="${String(previewShape[1])}"><rect width="100%" height="100%" fill="white"/><path d="M0 0L${String(previewShape[0])} ${String(previewShape[1])}M${String(previewShape[0])} 0L0 ${String(previewShape[1])}" stroke="black" stroke-width="24"/></svg>`;
 const previewImage = `data:image/svg+xml;base64,${btoa(previewDiagram)}`;
@@ -31,11 +28,6 @@ const previewImage = `data:image/svg+xml;base64,${btoa(previewDiagram)}`;
  */
 const markSvg =
   '<svg class="mark" viewBox="0 0 96 96"><circle cx="48" cy="48" r="40" fill="#c7000b"/><foreignObject x="0" y="0" width="96" height="96"><div>label</div></foreignObject></svg>';
-/*
- * 资料库预览用的文档。性质与下面那份报告同一套，另外保留 `h1` 与那段越权脚本——同一份
- * 内容还承担着「HTML 在 iframe 渲染、脚本不得越权」那条用例的判据。
- */
-const libraryDocument = `<!doctype html><html><head><style>body{margin:0;padding:0}h1{font-size:32px}article{width:1280px;height:720px;background:lightgray}.mark{display:block;width:96px;height:96px}#scrollbar-override.scrollbar-override,#stylesheet-scrollbar.stylesheet-override{scrollbar-width:auto!important}#scrollbar-override.scrollbar-override::-webkit-scrollbar,#stylesheet-scrollbar.stylesheet-override::-webkit-scrollbar{display:block!important;width:16px!important}</style></head><body><article><h1>HTML preview</h1><p data-script-state="pending">Rendered document</p>${markSvg}<div id="scrollbar-override" class="scrollbar-override" style="width:120px;height:80px;overflow:auto;scrollbar-width:auto!important"><div style="height:240px"></div></div><div id="stylesheet-scrollbar" class="stylesheet-override" style="width:120px;height:80px;overflow:auto"><div style="height:240px"></div></div></article><script>document.querySelector('[data-script-state]').dataset.scriptState='executed';parent.document.body.dataset.escaped="yes"</script></body></html>`;
 /*
  * 内嵌预览用的固定版面报告：**固定宽 1280 的版面**（「适应宽度」量的就是它），加上
  * 上面那个共用图示。两样都在，这份 fixture 才守得住那三个缺陷。
@@ -70,18 +62,6 @@ const askPrompt = [
       )}`,
   ),
 ].join('\n\n');
-const files: LibraryRow[] = ['picture.svg', 'page.html'].map((name, index) => ({
-  id: String(index),
-  name,
-  workspaceId: 'one',
-  sessionId: 's1',
-  kind: index === 0 ? 'image' : 'document',
-  status: 'available',
-  bytes: 1600,
-  createdAt: 1700000000000,
-  mediaType: index === 0 ? 'image/svg+xml' : 'text/html',
-  digest: String(index),
-}));
 createRoot(document.getElementById('root')!).render(
   <ConfigProvider locale={zhCN} theme={antdTheme(scheme)}>
     <main
@@ -166,24 +146,6 @@ createRoot(document.getElementById('root')!).render(
           }}
           currentModelId="main"
           models={composerModels}
-        />
-      ) : null}
-      {query.get('surface') === 'library' || query.get('surface') === 'library-hosted' ? (
-        <LibraryPane
-          items={files}
-          onReveal={async () => undefined}
-          onDelete={async () => undefined}
-          onRetrieve={async (id) =>
-            id === '0'
-              ? { mediaType: 'image/svg+xml', bytes: btoa(diagram) }
-              : {
-                  mediaType: 'text/html',
-                  bytes: btoa(libraryDocument),
-                  ...(query.get('surface') === 'library-hosted'
-                    ? { htmlPreviewUrl: `${location.origin}/html-preview/browser-token` }
-                    : {}),
-                }
-          }
         />
       ) : null}
       {query.get('surface') === 'inline-html' ? (

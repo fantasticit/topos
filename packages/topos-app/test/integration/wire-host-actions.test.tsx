@@ -71,17 +71,6 @@ function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost
   return host;
 }
 
-const CLEANED_ROW = {
-  id: 'gone',
-  name: '旧报告.md',
-  kind: 'document',
-  status: 'cleaned',
-  bytes: 12,
-  createdAt: 1,
-  mediaType: 'text/markdown',
-  sessionId: 's1',
-};
-
 describe('几组能力接到了宿主上', () => {
   it('对话里的文件侧边预览经它的来源在文件管理器中打开所在位置', async () => {
     const user = userEvent.setup();
@@ -151,62 +140,6 @@ describe('几组能力接到了宿主上', () => {
       method: FAKE_FILE_METHODS.reveal,
       params: { id: 'report', workspaceId: 'main' },
     });
-  });
-
-  it('资料库切类型会再问一句 library.search-all，带着 kind', async () => {
-    const user = userEvent.setup();
-    const host = stub(createFakeHost(), {
-      'library.search-all': [CLEANED_ROW],
-    });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'library' }} />);
-    await waitUntil(() => document.querySelector('[data-host="up"]') !== null);
-    await waitUntil(() =>
-      host.calls.some(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'library.search-all',
-      ),
-    );
-
-    await user.click(document.querySelector('[data-library-kind-filter] [role="combobox"]')!);
-    await user.click(document.querySelector('[data-kind-option="image"]')!);
-    await waitUntil(() =>
-      host.calls.some(
-        (one) =>
-          one.method === 'plugin.call' &&
-          one.params?.method === 'library.search-all' &&
-          (one.params.params as Record<string, unknown> | undefined)?.kind === 'image',
-      ),
-    );
-
-    expect(
-      host.calls.filter(
-        (one) =>
-          one.method === 'plugin.call' &&
-          one.params?.method === 'library.search-all' &&
-          (one.params.params as Record<string, unknown> | undefined)?.kind === 'image',
-      ),
-    ).toHaveLength(1);
-  });
-
-  it('点已清理的产物会问一句 library.explain', async () => {
-    const user = userEvent.setup();
-    // 资料库拉的是 `library.search-all`（`host-commands.ts`）。桩着已经不存在的
-    // `library.search` 等于没桩：那一行永远出不来，这条接线用例只会以超时收场。
-    const host = stub(createFakeHost(), { 'library.search-all': [CLEANED_ROW] });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'library' }} />);
-    await waitUntil(() => document.querySelector('[data-library-id="gone"]') !== null);
-
-    await user.click(document.querySelector('[data-library-id="gone"]')!);
-    await waitUntil(() =>
-      host.calls.some(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'library.explain',
-      ),
-    );
-
-    expect(
-      host.calls.find(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'library.explain',
-      )?.params?.params,
-    ).toMatchObject({ id: 'gone' });
   });
 
   it('侧栏点归档会问一句 session.archive', async () => {

@@ -26,6 +26,8 @@ export interface CommandContext {
   /** 当前打开的那条任务。没有就归档不了。 */
   readonly currentSessionId?: string | undefined;
   readonly scheme: 'light' | 'dark';
+  /** 插件声明进侧栏一级的界面（顺序同侧栏）：「前往」组排在「工作区」与「插件」之间。 */
+  readonly primaryRoutes?: readonly { readonly id: string; readonly title: string }[] | undefined;
 }
 
 /**
@@ -43,9 +45,15 @@ export interface CommandContext {
  */
 const DESTINATIONS: readonly { readonly route: PaletteDestination; readonly label: string }[] = [
   { route: 'workspaces', label: '工作区' },
-  { route: 'library', label: '我的文件' },
   { route: 'plugins', label: '插件' },
 ];
+function destinationsOf(context: CommandContext) {
+  const plugins = (context.primaryRoutes ?? []).map((one) => ({ route: one.id, label: one.title }));
+  return [DESTINATIONS[0], ...plugins, ...DESTINATIONS.slice(1)].flatMap((one) =>
+    one === undefined ? [] : [one],
+  );
+}
+
 export function paletteCommands(context: CommandContext): readonly PaletteItem[] {
   const session = context.currentSessionId;
   return [
@@ -85,7 +93,7 @@ export function paletteCommands(context: CommandContext): readonly PaletteItem[]
       subtitle: '执行前需要确认',
       ...(session === undefined ? { disabledReason: '当前没有打开任何任务' } : {}),
     },
-    ...DESTINATIONS.map((one) =>
+    ...destinationsOf(context).map((one) =>
       command(`route-${one.route}`, 'navigate', `前往「${one.label}」`, {
         type: 'route',
         route: one.route,

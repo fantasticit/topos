@@ -68,26 +68,3 @@ export function supersededFileFrame(
 export function publishedFileWireEvent(file: unknown): Readonly<Record<string, unknown>> {
   return filesPayload(PUBLISHED_FILE_TYPE, '已发布文件', displayFileOf(file));
 }
-
-/**
- * 资料库插件发布帧的**原样**形状（带 owner 自己那格 `artifact`）。只给资料库页的实时补行
- * （C3c 才迁走的过渡读法）用；转录用例一律用上面那几个通用文件块夹具。
- */
-const LIBRARY_OWNER_PUBLISHED = pluginEventType('@topos/plugin-artifact', 'published');
-
-export function libraryOwnerPublishedFrame(artifact: unknown): FileFrameEvent {
-  return {
-    type: '$unknown',
-    unknownType: LIBRARY_OWNER_PUBLISHED,
-    payload: {
-      ...filesPayload(LIBRARY_OWNER_PUBLISHED, '已发布产物', displayFileOf(artifact)),
-      artifact,
-    },
-  };
-}
-
-export function libraryOwnerPublishedWireEvent(
-  artifact: unknown,
-): Readonly<Record<string, unknown>> {
-  return libraryOwnerPublishedFrame(artifact).payload;
-}
