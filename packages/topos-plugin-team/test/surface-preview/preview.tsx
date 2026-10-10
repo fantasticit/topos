@@ -12,6 +12,7 @@ import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import type { AgentEvent } from '@topos/core';
 import { createRoot } from 'react-dom/client';
 
+import { memberActivityFrameOf } from '@/member-activity.js';
 import { withMemberCards } from '@/member-card-store.js';
 import { MEMBER_CARD_EVENT } from '@/protocol/member-cards.js';
 import {
@@ -81,6 +82,28 @@ function cardsOf(): readonly { key: string; payload: unknown }[] {
       }),
     ),
   );
+  /*
+   * 执行导轨（B1）：外部运行时交回的段落，与初稿那一页（`said(...)`）同一组话、同一个顺序，
+   * 经本插件真实的折叠出口并进卡里。
+   */
+  const said = (member: string, workItemId: string, id: string, text: string): void => {
+    emit(
+      memberActivityFrameOf({
+        member,
+        workItemId,
+        entry: { kind: 'text', id, text, replace: true, done: true },
+      }),
+    );
+  };
+  said('Claude Code', 'wi-1391874d', 'm1:a', '我先定位 nslide 仓库，再收集 PR294 的事实。');
+  said(
+    'Claude Code',
+    'wi-1391874d',
+    'm1:b',
+    '远端拿不到 PR 描述，改以本地 git 为准，并逐条标出来源。',
+  );
+  said('Claude Code', 'wi-1391874d', 'm1:c', '导入侧的 `inheritLayout` 在这一版被打开了。');
+  said('复核', 'wi-77ab04', 'm2:a', '先把导入与导出共用的那份模型摸清楚，再判断修复面。');
   emit(
     memberFrameOf(
       memberReportEvent({
@@ -97,6 +120,7 @@ function cardsOf(): readonly { key: string; payload: unknown }[] {
       }),
     ),
   );
+  said('勘察', 'wi-2c1f', 'm3:a', '在准备交叉验证的样本。');
   emit(
     memberFrameOf(
       memberStatusEvent({
@@ -214,7 +238,15 @@ function client(): PluginSurfaceClient {
 
 const element = document.querySelector<HTMLElement>('#root');
 if (element !== null) {
-  const appearance = { scheme, typeSize: TYPE_SIZE } as const;
+  /*
+   * `?smoothing=off`：与迁移前那页预览（没有外观设置、字体平滑取浏览器缺省）同一档，供逐像素对照；
+   * 缺省按产品缺省开着。
+   */
+  const appearance = {
+    scheme,
+    typeSize: TYPE_SIZE,
+    ...(query.get('smoothing') === 'off' ? { fontSmoothing: false } : {}),
+  } as const;
   paintSurfaceRoot(document.documentElement, appearance);
   document.body.style.background = 'hsl(var(--background))';
   element.dataset['previewView'] = view;

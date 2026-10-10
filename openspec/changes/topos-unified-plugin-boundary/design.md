@@ -3670,20 +3670,50 @@ typecheck 零错误（随后恢复，`--frozen-lockfile --offline` 复装）；�
   - node-api `PluginSessionInputContribution.release?({ session, reason: 'summon-cancelled' })`——平台收回代管方；
   - runtime `transitionPluginSummon(…, commit: ({ delegates }) => …)` 校验代管方（在运行、实现 `release`、≤8、只认后一位
     提供方交的），`releasePluginSessionInput(registry, pluginId, context, enabled)` 只交给指名的插件；
-  - Host 召唤状态文档 `summon.json` 增 `delegates`；`summon-release.ts`：提供方那一代排空、且用户已不再要求启用它时
-    （按 `requested` 判，宿主收场时每一代都在排空但仍在要求之列，不算），排空处理器只排一次扫描（不阻塞、不报错——处理器
-    失败会让那一代落成 `disabled-with-leaks`），扫内存会话取消召唤（收回代管方 → 写「不带」→ 留痕）；不在表上的会话在
-    下一次提交认领前补做（锁外先判，有事才进改选锁）。
+  - Host 召唤状态文档 `summon.json` 增 `delegates`；`summon-release.ts`：判据只有一个——**提供方此刻不在运行**（runtime
+    `pluginSummonProviderRunning`，与召唤、装配判「提供方不在运行」同一个函数：停用、撤销、排空、加载失败、降级到不可用一律
+    算）。三个触发点：提供方那一代排空时扫内存会话；宿主启动、启用集合兑现后在后台扫盘上各工作区的会话（加载失败不会排空）；
+    每一次提交认领前对这一条再判（锁外先判，有事才进改选锁）。取消 = 收回代管方 → 写「不带」→ 留痕。排空处理器只排扫描、
+    不阻塞、不报错（处理器失败会让那一代落成 `disabled-with-leaks`）。**宿主正常收场不算**：收场第一步
+    `closePluginBackgroundServices` 先停监听，进程退出时的排空不取消召唤（区分进程退出与插件失败）。
   - Team 接管的那一个登记为代管方；External `release` 只解召唤来的绑定并掐在飞任务，固定引擎绑定不动。
-  - 未覆盖：提供方**加载失败**（仍在要求启用之列、但不在运行）不触发取消——召唤停在原处，装配时
-    `SUMMON_PROVIDER_UNAVAILABLE`，代管方仍会认领；记入 tasks 已知口子。
 - **执行导轨 B1**（取代 §23.22 的 B2 过渡，与用户裁决「成员卡外观不变」一致）：G7 `MemberRuntimeTask.onActivity`，
-  运行时把成员执行的中性过程条目（`text` 段落 / `tool` 步骤 / `status` 状态，各带 `correlationKey`）只交回派活那一次调用；
-  External 按成员任务独有的会话标识登记出口，成员任务的过程帧改为只落盘（`delivery: 'record'`）、不推给在线客户端；
-  Team 只收归并键对得上的条目，经进程内帧交给成员卡那一层折成 `trail`（≤60 行、每段 ≤1500 字留尾、总 ≤8000 字；流式
-  段落攒够 120 字才整卡重发），原始条目帧不往下传；成员卡恢复导轨（跑着时导轨在场不另摆进度正文、贴底跟随、流光照旧）。
-  工具行由 Team 自画（名称 + 一行摘要 + 失败行「未完成」），与 App 工具卡近似、非逐像素。重开会话时卡不在场，落盘的
-  过程帧按转录通用规则回到顶层（与迁移前 D14 同）。
+  运行时把成员执行的中性过程条目（`text` 段落 / `tool` 工具帧原样 / `status` 状态，各带 `correlationKey`）只交回派活那一次
+  调用；External 按成员任务独有的会话标识登记出口。Team 只收归并键对得上的条目，经进程内帧交给成员卡那一层折成 `trail`，原始
+  条目帧不往下传；成员卡恢复导轨（跑着时导轨在场不另摆进度正文、贴底跟随、流光照旧）。
+  - **同一份内容同一时刻只出现一次**：core `agent-events` 判定增 `transcript: false`（只认 `false`）——这段帧由别处承载、只留作
+    记录供写入方回读，重放不展开进转录（终端同）；node-api `present()` 增同名选项，Host 落盘时封存这一格且不推给在线客户端
+    （与 `delivery: 'live'` 同用即拒）。External 成员任务的过程帧一律用它：判据封存在会话事实上，**刷新重连与重开会话同一个
+    答案**——成员的执行过程只在它的卡里出现；重开会话时卡（实时卡，不进日志）不在场，这段过程也不再回到顶层（与迁移前 D14
+    不同，那时会回到顶层段；这是「只出现一次」裁决的直接结果）。
+  - **外观等价**：工具行与思考行用转录里同一张过程卡——`ProcessShell` / `ProcessCard` / `process-card.module.css` /
+    `tool-input` / `tool-output` 迁入 `@topos/ui`（App 原路径留转出），新增 `@topos/ui` 的 `tool-row`：一行工具调用由帧折出的纯
+    函数，App 转录与成员卡共用；`ProcessCard` 读结构化的 `ProcessRowView`。段落用与转录同一种正文容器（`data-md` + `MarkdownBody`）。
+    状态句（外部运行时的提示）是唯一自画的一档（迁移前是 App 的提示行，未进 `@topos/ui`）。
+  - 折法共享带出的一处更正：省略字数不再把已截正文里的省略记号算进去（此前流式续写每到一片多算 3 个字符，同一段输出分片到达
+    与一次到达报出的字数不同）。`tool-row` 认压缩过的进度帧自报的 `omitted`。
+  - Team 节点侧不引 `@topos/ui`（不在本插件运行时依赖里），只做**不改变折出结果**的压缩（`member-tool-frames.ts`）：入参字符串
+    截到 2000（折法只取入参正文前 2000 字、摘要第一行与留存入参前 200 字）、进度并成头尾各 1000 字 + `omitted`、pending 只留最后
+    一帧；界面按 `tool-row` 折成行。用例逐字比对压缩前后折出的行（几千帧、单帧 5 万字两档）。
+  - **实现对照**（`assets/render-c8-member-trail.mjs` 截 Team 的成员卡实现真身；`assets/compare-c8-member-trail.py` 与 C6 S-APP-19
+    现状基线 `ux-c6-member-cards-baseline-*.png` 的每一张卡的导轨逐行比对，24px 一行、±3px 内对齐；字体平滑取基线那页的浏览器
+    缺省）：
+
+    | 档                    | 导轨像素 | 差 >16 的像素 | 差 >64 的像素 | 来源                                                                 |
+    | --------------------- | -------- | ------------- | ------------- | -------------------------------------------------------------------- |
+    | 亮 · 1280（卡宽 880） | 101,626  | 403（0.40%）  | 234           | 全部落在含行内代码 `inheritLayout` 的那一行（含与下一行交界 1 像素） |
+    | 暗 · 1280             | 101,626  | 403（0.40%）  | 238           | 同上                                                                 |
+    | 亮 · 390（卡宽 242）  | 46,440   | 403（0.87%）  | 234           | 同上                                                                 |
+    | 暗 · 390              | 46,440   | 403（0.87%）  | 238           | 同上                                                                 |
+
+    其余 7（宽屏 4）行逐像素为 0。那一行的差异是等宽字形的亚像素起点不同（同一字形、整体横移不足 1 像素引起的抗锯齿抖动，
+    见放大对照）。卡片导轨以外的差异（抬头运行环境一格、头像）是 C6 第二阶段已记录的既有差异，与本片无关。
+
+    ![B1 导轨实现（亮）](assets/ux-c8-member-trail-impl-light.png)
+    ![B1 导轨实现（暗）](assets/ux-c8-member-trail-impl-dark.png)
+    ![B1 导轨实现 390px（亮）](assets/ux-c8-member-trail-impl-narrow-light.png)
+    ![B1 导轨实现 390px（暗）](assets/ux-c8-member-trail-impl-narrow-dark.png)
+
 - **Work 过渡入口**：App `features/external-agent/data/port.ts` 用 `WORK_DELTA_EVENT` 判「外部任务列表该重读了」，是 App 界面
   数据代码，交 C8-6 App 片随 `features/external-agent/**` 迁出时改订 External 已有的 `external-agent.monitor.changed` 主题；
   不源于 External / Host 的数据形状，本片不改。
