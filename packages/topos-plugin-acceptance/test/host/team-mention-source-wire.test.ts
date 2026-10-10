@@ -59,7 +59,7 @@ describe('`@` 候选提供者穿真 Host', () => {
           expect(sources).toEqual([
             {
               owner: TEAM,
-              id: 'members',
+              id: 'squad-roster',
               title: '当前小队成员',
               hint: '小队成员',
               list: 'team.mentions.list',

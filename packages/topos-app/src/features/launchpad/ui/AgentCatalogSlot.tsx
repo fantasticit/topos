@@ -19,7 +19,7 @@ import { SummonCatalogPane } from './SummonCatalog.js';
  * agent 名，而宿主这份清单上没有这两栏（整段依据在提供这批条目的插件那一侧）。
  *
  * 另外两件同样只有页面知道：改这一位要读回一整份档案再开表单，删这一位走的是
- * `agent.remove`（它还要连带清掉那份专家资产）。**宿主那条 `summon.remove` 不认自建
+ * 提供方插件自己的删除方法（它还要连带清掉那份专家资产）。**宿主那条 `summon.remove` 不认自建
  * Agent**——所以这里一律走页面递来的那两个动作，不用卡面上的 `onRemove`。
  */
 export function AgentCatalogSlot(props: {
@@ -38,7 +38,7 @@ export function AgentCatalogSlot(props: {
    *
    *  - 这一个只对**随插件装进来的**那些成立（它们带着 `removable`），
    *    后果是整个插件下架，提示语也不一样；
-   *  - `removeActionOf` 只对**这个工作区自建的**那些成立，走 `agent.remove`。
+   *  - `removeActionOf` 只对**这个工作区自建的**那些成立，走提供方插件自己的删除方法。
    *
    * 两者在同一张卡上不会同时出现：宿主给自建档案的清单**刻意不带**
    * `removable`（`summon.ts` 的 `agentProfileListingOf` 上写着为什么）。

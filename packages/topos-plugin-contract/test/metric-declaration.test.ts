@@ -43,13 +43,13 @@ describe('计量登记', () => {
     const parsed = parseToposPluginManifest(
       manifestWith([
         { key: 'runs', title: '运行' },
-        { key: 'expert-dispatch', title: '派遣' },
+        { key: 'fixture-dispatch', title: '派遣' },
       ]),
     );
 
     expect(parsed.declares.metrics).toEqual([
       { key: 'runs', title: '运行' },
-      { key: 'expert-dispatch', title: '派遣' },
+      { key: 'fixture-dispatch', title: '派遣' },
     ]);
   });
 

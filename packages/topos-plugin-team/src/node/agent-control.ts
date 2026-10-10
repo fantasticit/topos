@@ -17,10 +17,10 @@ import { saveAgentAvatar } from './avatar-storage.js';
 import type { TeamControlHost } from './agent-control-host.js';
 
 export const AGENT_CONTROL_METHODS = [
-  'agent.list',
-  'agent.save',
-  'agent.remove',
-  'agent.remote.probe',
+  'team.agents.list',
+  'team.agents.save',
+  'team.agents.remove',
+  'team.agents.probe',
 ] as const;
 
 function optionalString(params: Record<string, unknown>, field: string): string | undefined {
@@ -161,13 +161,13 @@ export async function handleAgentControl(
   params: Record<string, unknown>,
 ): Promise<unknown> {
   const workspace = await workspaceOf(host, params);
-  if (method === 'agent.list') {
+  if (method === 'team.agents.list') {
     return { profiles: await sourceOf(workspace).listProfiles() };
   }
-  if (method === 'agent.save') {
+  if (method === 'team.agents.save') {
     return saveAgent(workspace, params);
   }
-  if (method === 'agent.remove') {
+  if (method === 'team.agents.remove') {
     return removeAgent(workspace, params);
   }
   const tokenEnv = optionalString(params, 'bearerTokenEnv');

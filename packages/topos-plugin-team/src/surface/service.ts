@@ -24,10 +24,10 @@ export function createCollaborationService(bridge: ControlPort | undefined): Col
   };
   return {
     async listAgents(workspaceId) {
-      return profilesOf(await call('agent.list', { workspaceId }));
+      return profilesOf(await call('team.agents.list', { workspaceId }));
     },
     async saveAgent(workspaceId, profile, avatar) {
-      await call('agent.save', {
+      await call('team.agents.save', {
         workspaceId,
         profile,
         ...(avatar === undefined ? {} : { avatar }),
@@ -35,11 +35,11 @@ export function createCollaborationService(bridge: ControlPort | undefined): Col
       forgetWorkspaceAvatars(workspaceId);
     },
     async removeAgent(workspaceId, id) {
-      await call('agent.remove', { workspaceId, id });
+      await call('team.agents.remove', { workspaceId, id });
     },
     async probeRemote(workspaceId, agentCardUrl, bearerTokenEnv) {
       return recordOf(
-        await call('agent.remote.probe', {
+        await call('team.agents.probe', {
           workspaceId,
           agentCardUrl,
           ...(bearerTokenEnv === undefined ? {} : { bearerTokenEnv }),

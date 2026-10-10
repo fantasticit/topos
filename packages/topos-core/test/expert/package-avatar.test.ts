@@ -44,7 +44,7 @@ function teamPackage(members: readonly Record<string, unknown>[]): string {
     agents: './agents/',
     teamInfo: { leadAgent: 'team-lead', memberAgents: ['requirement-analyst'] },
     members,
-    avatar: './avatars/team.png',
+    avatar: './avatars/squad.png',
   });
 }
 
@@ -77,7 +77,7 @@ describe('清单里的头像', () => {
     expect(manifest.people.get('team-lead')?.avatar).toBe('avatars/team-lead.png');
     // 没写的那一位是**没有这一栏**，不是一行空值——界面据此退到兜底图标。
     expect(manifest.people.get('requirement-analyst')?.avatar).toBeUndefined();
-    expect(manifest.avatar).toBe('avatars/team.png');
+    expect(manifest.avatar).toBe('avatars/squad.png');
   });
 
   it('越出包根的路径当场抛，不留给宿主去读', () => {

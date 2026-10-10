@@ -29,9 +29,9 @@ describe('协作服务的 RPC 接线', () => {
     await service.removeTeam('w1', 'delivery');
 
     expect(call.mock.calls).toEqual([
-      ['agent.list', { workspaceId: 'w1' }],
-      ['agent.save', { workspaceId: 'w1', profile: { id: 'a1' } }],
-      ['agent.remove', { workspaceId: 'w1', id: 'a1' }],
+      ['team.agents.list', { workspaceId: 'w1' }],
+      ['team.agents.save', { workspaceId: 'w1', profile: { id: 'a1' } }],
+      ['team.agents.remove', { workspaceId: 'w1', id: 'a1' }],
       ['team.save', { workspaceId: 'w1', config: { name: 'delivery' } }],
       ['team.read', { workspaceId: 'w1', name: 'delivery' }],
       ['team.remove', { workspaceId: 'w1', id: 'delivery' }],

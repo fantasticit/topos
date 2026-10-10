@@ -20,11 +20,11 @@ describe('团队插件入口', () => {
 
     expect(registered.sort()).toEqual([
       'consumed-slot:@topos/plugin-work.executors',
-      'control:agent.list',
-      'control:agent.remote.probe',
-      'control:agent.remove',
-      'control:agent.save',
       'control:team.activity.read',
+      'control:team.agents.list',
+      'control:team.agents.probe',
+      'control:team.agents.remove',
+      'control:team.agents.save',
       'control:team.blackboard.read',
       'control:team.cards.board',
       'control:team.mentions.list',

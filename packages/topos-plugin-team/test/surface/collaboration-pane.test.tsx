@@ -1477,7 +1477,7 @@ describe('宿主递进来的两块内容', () => {
     );
 
     /*
-     * `findBy` 不是 `getBy`：那片网格现在要等 `agent.list` 落地才画
+     * `findBy` 不是 `getBy`：那片网格现在要等 `team.agents.list` 落地才画
      * （否则运行时的影子卡会先闪一下，见「Agent 档案取回来之前不渲染那片网格」）。
      */
     expect(shellClassesOf(await screen.findByTestId('catalog-slot'))).toContain(reference);
@@ -2160,7 +2160,7 @@ describe('智能体页的骨架：标题 + 横向页签', () => {
 /**
  * **档案还没回来之前，那片网格一张卡都不许画。**
  *
- * `omits` 的判据来自 `agent.list`，而那是一次异步取数；`profiles` 初值是空表，
+ * `omits` 的判据来自 `team.agents.list`，而那是一次异步取数；`profiles` 初值是空表，
  * 于是第一帧的 `shadowIds` 也是空的。宿主那片网格**立刻**画出来，里面带着运行时的
  * 影子卡，等取数回来它才消失——**每次打开这一页它都闪一下**。
  *

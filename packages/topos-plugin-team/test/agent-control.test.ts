@@ -15,7 +15,7 @@ describe('团队插件的 Agent 控制面', () => {
       workspaceOf: async () => fixture.workspace,
     };
     try {
-      const saved = await handleAgentControl(host, 'agent.save', {
+      const saved = await handleAgentControl(host, 'team.agents.save', {
         profile: {
           id: 'quality-agent',
           displayName: '质量验证',
@@ -27,15 +27,15 @@ describe('团队插件的 Agent 控制面', () => {
         },
       });
       expect(saved).toMatchObject({ profile: { id: 'quality-agent' } });
-      expect(await handleAgentControl(host, 'agent.list', {})).toMatchObject({
+      expect(await handleAgentControl(host, 'team.agents.list', {})).toMatchObject({
         profiles: [{ id: 'quality-agent' }],
       });
       expect(await fixture.workspace.experts.load('quality-agent')).toContain('验证插件控制面');
 
       await expect(
-        handleAgentControl(host, 'agent.remove', { id: 'quality-agent' }),
+        handleAgentControl(host, 'team.agents.remove', { id: 'quality-agent' }),
       ).resolves.toEqual({ id: 'quality-agent', removed: true });
-      expect(await handleAgentControl(host, 'agent.list', {})).toEqual({ profiles: [] });
+      expect(await handleAgentControl(host, 'team.agents.list', {})).toEqual({ profiles: [] });
       expect(await fixture.workspace.experts.load('quality-agent')).toBeNull();
     } finally {
       await fixture.cleanup();
