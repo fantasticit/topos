@@ -401,6 +401,12 @@ const GENERIC_WORD_EXEMPTIONS: readonly { readonly file: string; readonly word: 
   { file: 'packages/topos-core/test/node/expert-package.test.ts', word: 'team' },
   { file: 'packages/topos-core/test/composition/expert-package-definitions.test.ts', word: 'team' },
   { file: 'packages/topos-core/test/protocol/summon.test.ts', word: 'team' },
+  /*
+   * core 循环层「五项能力一次都不出现」的跳闸自己的禁词表：`work[-_ ]?item` 是要拦住的命名指纹，
+   * 正文还解释了为何刻意避开裸 `work`（会误伤 `workspace`）。这是守门用例的禁词，不是 Work 的
+   * 能力键；把它改写成门禁认不出的拼法反而是藏匿。
+   */
+  { file: 'packages/topos-core/test/loop/scope.test.ts', word: 'work' },
 ];
 
 function genericWordExempt(relativePath: string, identifier: string): boolean {

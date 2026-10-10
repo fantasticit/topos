@@ -188,7 +188,7 @@ describe('会话事件的登记表', () => {
   it('`session.started` 的 cwd 不导出：绝对路径一律带着本机账户名', () => {
     const applied = redactSessionEvent(
       1,
-      { type: 'session.started', sessionId: 's1', cwd: '/Users/somebody/work' },
+      { type: 'session.started', sessionId: 's1', cwd: '/Users/somebody/code' },
       plain,
     );
 

@@ -174,7 +174,7 @@ export interface AgentConfig extends ToolSuiteConfig {
    * **随 `...base` 一层层传下去**，与 `toolExtensions` / `extensions` 同一条路：
    * 派生出去的运行（子代理、团队成员）拿到同一批扩展。这不需要额外的裁剪——
    * **每条扩展按自己的配置决定装不装**，而派生配置里该关的东西早就关掉了
-   * （`childAgentConfig` 清 `work`、`memberAgentConfig` 与它都清 `members`）。
+   * （派生配置由各自的 owner 裁掉不该继承的扩展配置）。
    * 靠"别继承"来关一块能力是第二处判定，而两处判定必然漂移。
    */
   readonly agentExtensions?: readonly AgentExtension[] | undefined;
@@ -418,7 +418,7 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
   /*
    * **白名单在出口上过一遍**，不在任何一个中间槽上。
    *
-   * 装配是分槽拼的，而白名单此前只裁第一个槽——其后的 ask / work / 协作 /
+   * 装配是分槽拼的，而白名单此前只裁第一个槽——其后的 ask / 能力块 / 协作 /
    * extra / 能力块贡献的那些，加上这里刚追加的子代理面，
    * 全部绕过了它。专家配置里 `tools` 是必填字段，解析器那句注释写得很死：
    * 「白名单缺席不等于全都给」。既然如此，它就得管住最终这张表。

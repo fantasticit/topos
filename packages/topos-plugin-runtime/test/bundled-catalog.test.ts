@@ -154,9 +154,9 @@ describe('bundled plugin catalog', () => {
   });
 
   it('可选依赖缺席时仍生成消费方目录，存在时按提供方优先排序并记录闭包', () => {
-    const work = manifest('@topos/plugin-work');
+    const tracker = manifest('@fixture/plugin-tracker');
     const notes = manifest('@fixture/plugin-notes', [
-      { id: work.id, range: '^1.0.0', required: false },
+      { id: tracker.id, range: '^1.0.0', required: false },
     ]);
     const policy = (plugins: readonly string[]) =>
       parsePluginDistributionPolicy(
@@ -178,15 +178,15 @@ describe('bundled plugin catalog', () => {
     const notesOnly = generateBundledPluginCatalog(policy([notes.id]), 'desktop', [
       { manifest: notes, packageRoot: '/repo/notes', digest: 'sha256:notes' },
     ]);
-    const together = generateBundledPluginCatalog(policy([notes.id, work.id]), 'desktop', [
+    const together = generateBundledPluginCatalog(policy([notes.id, tracker.id]), 'desktop', [
       { manifest: notes, packageRoot: '/repo/notes', digest: 'sha256:notes' },
-      { manifest: work, packageRoot: '/repo/work', digest: 'sha256:work' },
+      { manifest: tracker, packageRoot: '/repo/tracker', digest: 'sha256:tracker' },
     ]);
 
     expect(notesOnly.entries.map((one) => one.manifest.id)).toEqual([notes.id]);
     expect(notesOnly.entries[0]?.dependencyClosure).toEqual([]);
-    expect(together.entries.map((one) => one.manifest.id)).toEqual([work.id, notes.id]);
-    expect(together.entries[1]?.dependencyClosure).toEqual([work.id]);
+    expect(together.entries.map((one) => one.manifest.id)).toEqual([tracker.id, notes.id]);
+    expect(together.entries[1]?.dependencyClosure).toEqual([tracker.id]);
   });
 
   it.each([

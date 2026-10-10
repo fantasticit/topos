@@ -76,7 +76,7 @@ function abortSignalPromise(signal: AbortSignal | undefined): {
  * 本函数自己不做任何安全判断。
  */
 export async function settleWithin<T>(
-  work: () => Promise<T>,
+  task: () => Promise<T>,
   options: DeadlineOptions,
 ): Promise<Settled<T>> {
   const countdown = options.timeoutMs > 0 ? options.timer(options.timeoutMs) : NEVER;
@@ -87,7 +87,7 @@ export async function settleWithin<T>(
   };
 
   // 通道抛错要变成一个**结局**而不是异常：调用方必须能对它做出与超时不同的处置。
-  const answered = work().then(
+  const answered = task().then(
     (value): Settled<T> => ({ reason: 'answered', value, error: undefined }),
     (error: unknown): Settled<T> => ({ reason: 'failed', value: undefined, error }),
   );

@@ -200,7 +200,7 @@ function drainGeneration(
     return existing;
   }
   states.set(key, 'draining');
-  const work = Promise.allSettled(
+  const settled = Promise.allSettled(
     [...handlers].map((handler) => {
       try {
         return Promise.resolve(handler(plugin));
@@ -214,7 +214,7 @@ function drainGeneration(
   const timeout = new Promise<'timeout'>((resolve) => {
     timer = setTimeout(() => resolve('timeout'), Math.max(0, deadlineMs));
   });
-  const draining = Promise.race([work, timeout]).then((result) => {
+  const draining = Promise.race([settled, timeout]).then((result) => {
     if (timer !== undefined) {
       clearTimeout(timer);
     }

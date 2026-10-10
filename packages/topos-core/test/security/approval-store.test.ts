@@ -168,7 +168,7 @@ describe('security/approval-store', () => {
           matcher: {
             kind: 'command',
             shell: 'bash',
-            cwd: 'C:\\work',
+            cwd: 'C:\\proj',
             sandboxMode: 'danger-full-access',
             commandHash: '*',
           },

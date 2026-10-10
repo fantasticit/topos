@@ -3,7 +3,7 @@
  * 右列不再手摆行，而是把实时线上的帧序（`tool.started` → 带 owner 的展示回执 → `tool.progress`
  * → `tool.finished` → owner 的同键吸收卡）喂给真实的 `applyFrame`，再由 `TranscriptPane` 的
  * `surfaceRows` 现场算吸收。吸收卡的字段与工作项 owner 的 `toolCardDisplayOf` 逐字同构
- * （由该包用例钉住）。末尾多一次回查不到标题的 `work_query`：owner 不发卡，原工具卡照常。
+ * （由该包用例钉住）。末尾多一次回查不到标题的 `tasklist_query`：owner 不发卡，原工具卡照常。
  * `?scheme=light|dark`，`?narrow=1` 切 390px。
  */
 import { ConfigProvider } from 'antd';
@@ -42,21 +42,21 @@ const IDENTITY = { title: '任务列表', icon: 'list-checks', tone: 'green' };
 const CALLS = [
   {
     id: 'u1',
-    name: 'work_update',
+    name: 'tasklist_update',
     input: { id: 'w-2', status: 'in_progress' },
     summary: '核对三份发布说明的版本号 → 运行中',
     output: '已更新 #w-2',
   },
   {
     id: 'v1',
-    name: 'work_waive',
+    name: 'tasklist_waive',
     input: { id: 'w-5', constraint: 'required', reason: '上游已永久失败' },
     summary: '在 Windows 上复跑安装流程',
     output: '已豁免 #w-5 的 required 约束',
   },
   {
     id: 'q1',
-    name: 'work_query',
+    name: 'tasklist_query',
     input: { status: 'blocked' },
     summary: '受阻',
     output: '#w-3 [blocked/session] 复核安装包签名',
@@ -80,7 +80,7 @@ const CARD = pluginEventType(OWNER, 'tool-card');
 const RUN = 'run-preview';
 const MISSING = {
   id: 'q2',
-  name: 'work_query',
+  name: 'tasklist_query',
   input: { id: 'w-9' },
   output: '（无匹配的工作项）',
 };
