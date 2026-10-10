@@ -24,6 +24,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { estimateContextTokens, type EstimatableMessage } from '@/estimate';
+import { LIMIT_CONTRADICTED_CODE, limitContradictionMessage } from '@/limit-sanity';
 import {
   CONTEXT_LIMIT_ASSUMED_CODE,
   CONTEXT_PRESSURE_CODE,
@@ -379,5 +380,47 @@ describe('与事后识别的分工', () => {
     // 它绝不能长得像一次错误：宿主的失败处置（重试、裁剪、终止）一条都不该被它触发。
     expect(fx.events.some((event) => event.type === 'error')).toBe(false);
     expect(kindsOf(fx.events).every((kind) => kind === 'pressure')).toBe(true);
+  });
+});
+
+describe('上限已被端点证伪时', () => {
+  const found = { configured: 1000, observed: 50_000 };
+
+  it('改发一条证伪留痕（每会话一次），不再发常规提醒，也不截断请求', async () => {
+    const fx = harness();
+    fx.attach({ history: () => historyOf(900), contradiction: async () => found });
+
+    expect(await request(fx.bus)).toBe(true);
+    expect(await request(fx.bus)).toBe(true);
+    expect(await request(fx.bus, { ...payload, sessionId: 'session-2' })).toBe(true);
+
+    expect(fx.events).toEqual([
+      {
+        type: 'notice',
+        level: 'warn',
+        code: LIMIT_CONTRADICTED_CODE,
+        message: limitContradictionMessage(found, false),
+      },
+      {
+        type: 'notice',
+        level: 'warn',
+        code: LIMIT_CONTRADICTED_CODE,
+        message: limitContradictionMessage(found, false),
+      },
+    ]);
+  });
+
+  it('上限是假定值时，留痕按假定值的口径说', async () => {
+    const fx = harness();
+    fx.attach({ limitSource: 'assumed', contradiction: async () => found });
+
+    await request(fx.bus);
+
+    expect(fx.events).toEqual([
+      expect.objectContaining({
+        code: LIMIT_CONTRADICTED_CODE,
+        message: limitContradictionMessage(found, true),
+      }),
+    ]);
   });
 });
