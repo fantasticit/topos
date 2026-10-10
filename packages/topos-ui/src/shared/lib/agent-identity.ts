@@ -184,6 +184,15 @@ export function memberIdentityOf(member: string, expert: string): AgentIdentity 
 }
 
 /**
+ * 插件身份章（`avatar: { seed, iconSeed? }`）的身份：两颗都是不透明串，平台不认 Agent 名。只有
+ * `seed` 时按 {@link expertIdentityOf} 一颗种子定全部；带 `iconSeed` 时色调按 `seed` 散列、图标按
+ * `iconSeed` 取——与 {@link memberIdentityOf} 同一条规则（同本事同图标、不同名不同色）。
+ */
+export function seededIdentityOf(seed: string, iconSeed?: string): AgentIdentity {
+  return iconSeed === undefined ? expertIdentityOf(seed) : memberIdentityOf(seed, iconSeed);
+}
+
+/**
  * 这些工具是**同一件事**的不同动作，必须共用一个身份。
  *
  * **只收平台工具**：插件工具的标题、色调与图标由 owner 写进展示回执，v1 的插件工具

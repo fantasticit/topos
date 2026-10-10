@@ -131,6 +131,11 @@ describe('条目标记与活动摘要（U6 mark / U7 activity，design §23.9）
     expect(sealed(descriptor)).toEqual({ version: 1, kind: 'descriptor', descriptor });
   });
 
+  it('身份章可带图标种子：色调与图标各取一颗种子，原样封存', () => {
+    const descriptor = { title: '复核', avatar: { seed: '阿岚', iconSeed: 'researcher' } };
+    expect(sealed(descriptor)).toEqual({ version: 1, kind: 'descriptor', descriptor });
+  });
+
   it('卡级状态取同一个六值闭集，与活动摘要各自封存、互不替代', () => {
     for (const status of DISPLAY_MARKS) {
       const descriptor = { title: '历史卡', status, state: '终态' };
@@ -159,6 +164,8 @@ describe('条目标记与活动摘要（U6 mark / U7 activity，design §23.9）
     ['进度分母为 0', { activity: { kindLabel: '合成', progress: { done: 0, total: 0 } } }],
     ['进度不是整数', { activity: { kindLabel: '合成', progress: { done: 0.5, total: 1 } } }],
     ['身份章种子为空', { avatar: { seed: '' } }],
+    ['图标种子为空', { avatar: { seed: 'a', iconSeed: '' } }],
+    ['身份章带未知字段', { avatar: { seed: 'a', tone: 'rose' } }],
     ['关联键为空', { correlation: { key: '' } }],
     ['放置不在闭集内', { placement: 'sidebar' }],
     ['等待措辞不是字符串', { activity: { kindLabel: '合成', waitingLabel: 1 } }],

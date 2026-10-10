@@ -256,8 +256,12 @@ export interface ExtensionDisplay {
   readonly key?: string | undefined;
   /** 隐藏同一 owner 的这一次工具调用卡（卡片替它说话）。跨 owner 一律不生效。 */
   readonly absorbsToolCallId?: string | undefined;
-  /** 身份章：平台用现有身份算法从不透明种子算头像与色调，不认 Agent 名。 */
-  readonly avatar?: { readonly seed: string } | undefined;
+  /**
+   * 身份章：平台用现有身份算法从不透明种子算头像与色调，不认 Agent 名。带 `iconSeed` 时色调按
+   * `seed` 散列、图标按 `iconSeed` 取（「一位具名的执行者用着某一份本事」：同本事同图标、不同名
+   * 不同色，design §23.21）。
+   */
+  readonly avatar?: { readonly seed: string; readonly iconSeed?: string | undefined } | undefined;
   /**
    * 跨插件去重键：多个插件的活动带相同 key 时只留依赖方那一行；两插件间无依赖关系时
    * 两行都保留（安全约束）。平台不解释 key 的含义。

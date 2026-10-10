@@ -410,12 +410,23 @@ function singleKeyOf(field: string): (value: unknown) => boolean {
   };
 }
 
+/** 身份章：一个非空的种子，外加一个可选的非空图标种子（design §23.21）。 */
+function avatarValid(value: unknown): boolean {
+  const raw = ownRecord(value);
+  return (
+    raw !== undefined &&
+    onlyKeys(raw, ['seed', 'iconSeed']) &&
+    nonEmpty(own(raw, 'seed')) &&
+    (own(raw, 'iconSeed') === undefined || nonEmpty(own(raw, 'iconSeed')))
+  );
+}
+
 /** 活动与身份那几格（U6 / U7，design §23.9）。 */
 function activityFieldsValid(raw: Raw): boolean {
   return (
     optional(raw, 'activity', activityOf) &&
     optional(raw, 'status', inSet(DISPLAY_MARKS)) &&
-    optional(raw, 'avatar', singleKeyOf('seed')) &&
+    optional(raw, 'avatar', avatarValid) &&
     optional(raw, 'correlation', singleKeyOf('key')) &&
     optional(raw, 'placement', inSet(DISPLAY_PLACEMENTS))
   );

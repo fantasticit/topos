@@ -18,6 +18,7 @@ describe('插件界面平台能力契约', () => {
       'conversation.list',
       'conversation.open',
       'conversation.replay',
+      'conversation.reveal',
       'input-request.current',
       'input-request.answer',
       'external.open',
@@ -63,6 +64,25 @@ describe('插件界面平台能力契约', () => {
       input: { kind: 'plugin', id: 'fixture-records' },
     });
     expect(
+      parseSurfacePlatformRequest('catalog.read', {
+        kind: 'avatar',
+        id: 'pkg-group',
+        path: 'avatars/helper.png',
+      }),
+    ).toEqual({
+      capability: 'catalog.read',
+      input: { kind: 'avatar', id: 'pkg-group', path: 'avatars/helper.png' },
+    });
+    // 头像引用两格都必填、路径有上限、不带别的字段（design §23.21）。
+    for (const input of [
+      { kind: 'avatar', id: 'pkg', path: '' },
+      { kind: 'avatar', path: 'a.png' },
+      { kind: 'avatar', id: 'pkg', path: 'a'.repeat(513) },
+      { kind: 'avatar', id: 'pkg', path: 'a.png', extra: 1 },
+    ]) {
+      expect(parseSurfacePlatformRequest('catalog.read', input)).toBeNull();
+    }
+    expect(
       parseSurfacePlatformRequest('preference.write', {
         key: 'keepAwake',
         value: true,
@@ -71,6 +91,18 @@ describe('插件界面平台能力契约', () => {
       capability: 'preference.write',
       input: { key: 'keepAwake', value: true },
     });
+    expect(parseSurfacePlatformRequest('conversation.reveal', { key: 'm1::w1' })).toEqual({
+      capability: 'conversation.reveal',
+      input: { key: 'm1::w1' },
+    });
+    for (const input of [{ key: '' }, { key: 'k'.repeat(129) }, { key: 'k', owner: 'x' }]) {
+      expect(parseSurfacePlatformRequest('conversation.reveal', input)).toBeNull();
+    }
+    expect(parseSurfacePlatformRequest('surface.report', { absorbsActivity: true })).toEqual({
+      capability: 'surface.report',
+      input: { absorbsActivity: true },
+    });
+    expect(parseSurfacePlatformRequest('surface.report', { absorbsActivity: 'yes' })).toBeNull();
     expect(parseSurfacePlatformRequest('appearance.tokens', {})).toEqual({
       capability: 'appearance.tokens',
       input: {},
