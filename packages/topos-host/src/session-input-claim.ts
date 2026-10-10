@@ -234,3 +234,12 @@ export async function sessionHolderFor(
     return { pluginId: null };
   }
 }
+
+/** 把日志里的归属事实记进内存表，有归属就再发一份队列快照。读不出按没有归属处理。 */
+export async function primeSessionHolder(host: ToposHost, sessionId: string): Promise<void> {
+  const { pluginId } = await sessionHolderFor(host, sessionId);
+  if (pluginId !== null) {
+    rememberSessionHolder(host, sessionId, pluginId);
+    host.emitQueue(sessionId);
+  }
+}

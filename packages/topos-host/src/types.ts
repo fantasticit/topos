@@ -267,6 +267,10 @@ export type AgentEnvelope =
       readonly type: 'queue';
       readonly sessionId: string;
       readonly items: readonly QueuedItem[];
+      /**
+       * 归属插件本代在场、尚未发布过队列快照（宿主重启后的恢复空窗，S-APP-14）：`items` 此刻不作数。
+       */
+      readonly restoring?: true;
     }
   /** 某个插件资产目录已失效；客户端把主题作为不透明标识并重新读取目录。 */
   | { readonly type: 'catalog'; readonly change: string }

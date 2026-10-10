@@ -36,6 +36,8 @@ export type AgentEnvelope =
       readonly type: 'queue';
       readonly sessionId: string;
       readonly items: readonly QueuedItem[];
+      /** 归属插件本代尚未发布队列快照（宿主重启后的恢复空窗，S-APP-14）：`items` 此刻不作数。 */
+      readonly restoring?: true;
     }
   | {
       readonly type: 'status';

@@ -20,7 +20,7 @@ import type {
 } from '@topos/plugin-node-api';
 
 import type { ToposHost } from './host.js';
-import { drainAfterRun } from './run-queue.js';
+import { drainAfterRun, publicQueueItems } from './run-queue.js';
 import type { QueuedItem } from './types.js';
 
 export class PluginSessionNotOwnedError extends Error {
@@ -89,6 +89,38 @@ export function rememberSessionHolder(host: ToposHost, sessionId: string, plugin
     holders.set(host, table);
   }
   table.set(sessionId, pluginId);
+}
+
+/**
+ * **宿主重启后的恢复空窗（S-APP-14，主会话裁定 ④，平台推断、零契约改动）**：这条会话的归属插件
+ * 本代在场、却还没发布过队列快照。归属者自带队列，平台手里那一份不作数——此刻说「没有排队」
+ * 是假话，界面据此画「正在恢复」占位，首个快照一到原位替换。
+ */
+export function queueRestoringOf(host: ToposHost, sessionId: string): boolean {
+  const holder = holders.get(host)?.get(sessionId);
+  const registry = host.pluginContributions;
+  if (holder === undefined || registry === undefined || publishedQueueOf(host, sessionId)) {
+    return false;
+  }
+  return registry
+    .list('session-input')
+    .some(
+      (record) =>
+        record.plugin.id === holder && registry.generationState(record.plugin) === 'active',
+    );
+}
+
+/** 这条会话的队列快照信封：归属者发布过的优先，否则平台队列；恢复空窗时带 `restoring`。 */
+export function queueEnvelopeOf(host: ToposHost, sessionId: string) {
+  const items = publicQueueItems(
+    publishedQueueOf(host, sessionId) ?? host.sessions.queueOf(sessionId),
+  );
+  return {
+    type: 'queue' as const,
+    sessionId,
+    items,
+    ...(queueRestoringOf(host, sessionId) ? { restoring: true as const } : {}),
+  };
 }
 
 function heldByOther(host: ToposHost, sessionId: string, pluginId: string): boolean {

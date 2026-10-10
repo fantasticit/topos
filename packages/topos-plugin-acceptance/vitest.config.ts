@@ -156,6 +156,10 @@ export default defineConfig({
           __dirname,
           '../topos-app/src/features/mention-sources/application/use-mention-candidates.ts',
         ),
+        '@topos/app/queued-item': path.resolve(
+          __dirname,
+          '../topos-app/src/platform/host/contracts/queued-item.ts',
+        ),
         '@topos/app/holder-gate': path.resolve(
           __dirname,
           '../topos-app/src/features/conversation/model/composer/holder-gate.ts',

@@ -3,15 +3,24 @@
  * `session.holder` 只回插件标识、拒收只回错误码与标识；App 用它对上 `plugin.list` 的目录状态得出
  * 输入区处境，打开会话即判，不等提交。
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+import { openSessionLog, sessionHolderEvent } from '@topos/core';
 
 import { parseToposPluginManifest } from '@topos/plugin-contract';
-import { sessionInputContribution, type PluginRegistrar } from '@topos/plugin-node-api';
+import {
+  sessionInputContribution,
+  type PluginRegistrar,
+  type PluginScopeContext,
+  type PluginSessionControl,
+} from '@topos/plugin-node-api';
 import { holderGateOf } from '@topos/app/holder-gate';
+import { queueEnvelopeOf as appQueueEnvelopeOf } from '@topos/app/queued-item';
 import { pluginCatalogRowsOf } from '@topos/app/plugin-catalog';
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
+import type { AgentEnvelope } from '@/types.js';
 import { startRuntimePlugins } from '@host-test/runtime-plugins.js';
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 
@@ -117,6 +126,66 @@ describe('归属插件处境穿真 Host 进 App', () => {
               data: { code: 'SESSION_HOLDER_UNAVAILABLE', pluginId: HOLDER },
             },
           });
+        },
+        { pluginCatalog: fixture.runtime.catalog, pluginContributions: fixture.runtime.registry },
+      );
+    } finally {
+      await fixture.dispose();
+    }
+  });
+});
+
+describe('宿主重启后的恢复空窗（S-APP-14）', () => {
+  it('归属插件本代在场、尚未发布队列快照即为「正在恢复」；首个快照到达后原位替换', async () => {
+    let control: PluginSessionControl | undefined;
+    const fixture = await startRuntimePlugins([
+      {
+        manifest: manifest(),
+        activate(registrar: PluginRegistrar) {
+          registrar.register('lifecycle', 'main', {
+            openUser(context: PluginScopeContext<'user'>) {
+              control = context.sessionControl;
+              return { close() {} };
+            },
+          });
+          registrar.register(
+            'session-input',
+            'main',
+            sessionInputContribution({ claim: () => ({ kind: 'unclaimed' }) }),
+          );
+        },
+      },
+    ]);
+    try {
+      await withHost(
+        async (host) => {
+          await openWorkspace(host);
+          await host.createSession('held', 'w1');
+          // 上一代进程写下的归属事实：本进程内存里没有任何认领记录（等同重启）。
+          const log = openSessionLog({
+            store: (await host.workspaceOf('w1')).events,
+            sessionId: 'held',
+          });
+          await log.append([sessionHolderEvent(HOLDER, Date.now())]);
+          await rpc(host, 'plugin.list');
+          const queues: ReturnType<typeof appQueueEnvelopeOf>[] = [];
+          const listener = (envelope: AgentEnvelope) => {
+            if (envelope.type === 'queue') {
+              queues.push(appQueueEnvelopeOf(envelope as unknown as Record<string, unknown>));
+            }
+          };
+          const stop = host.onEnvelope(listener);
+          try {
+            await host.attach(listener, 'held');
+            await vi.waitFor(() => expect(queues.at(-1)?.restoring).toBe(true));
+
+            expect(control).toBeDefined();
+            control!.adopt({ sessionId: 'held', workspaceId: 'w1' });
+            control!.publishQueue({ sessionId: 'held', workspaceId: 'w1' }, []);
+            expect(queues.at(-1)).toEqual({ type: 'queue', sessionId: 'held', items: [] });
+          } finally {
+            stop();
+          }
         },
         { pluginCatalog: fixture.runtime.catalog, pluginContributions: fixture.runtime.registry },
       );

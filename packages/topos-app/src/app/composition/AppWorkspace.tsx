@@ -2,8 +2,7 @@ import { WorkspaceHeader } from './WorkspaceHeader.js';
 import { AppComposerDock } from './AppComposerDock.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
 import { useExternalWorkflow, lastExternalInputOf } from './use-external-workflow.js';
-import { useHolderGate } from './use-holder-gate.js';
-import { refreshPluginCatalog } from './host-commands.js';
+import { useWorkspaceHolderGate, withQueueRestoring } from './use-holder-gate.js';
 import { PluginInputRequestSurfaces } from '@/app/composition/PluginInputRequestSurfaces.js';
 import { pluginComposerAddonsOf } from '@/app/composition/PluginComposerAddons.js';
 import { pluginComposerToolbarOf } from '@/app/composition/PluginComposerToolbar.js';
@@ -383,24 +382,10 @@ export function AppWorkspace(props: AppProps) {
     onNew: handleNew,
   });
   const fileColumn = useWorkspaceFileColumn(state, bridge);
-  const holder = useHolderGate({
-    bridge,
-    workspaceId: state.workspaceId,
-    sessionId: state.currentSessionId,
-    catalog: live.pluginCatalog,
-    switches: live.capabilities,
-    pulse: `${current?.phase ?? ''}:${live.lastError}`,
-    actions: {
-      onOpenPlugins: () => dispatch({ type: 'route', route: 'plugins' }),
-      onNewTask: () => void handleNew(),
-      onRetry: () => {
-        if (bridge !== undefined) {
-          void refreshPluginCatalog(bridge, dispatchLive);
-        }
-      },
-    },
-  });
-
+  const holder = useWorkspaceHolderGate(
+    { bridge, state, live, current, dispatch, dispatchLive },
+    () => handleNew(),
+  );
   return (
     <PluginInputRequestSurfaces bridge={bridge} catalog={live.pluginCatalog}>
       <AppProviders
@@ -597,7 +582,7 @@ export function AppWorkspace(props: AppProps) {
                 })}
                 mentions={mentions}
                 summon={summon}
-                queue={queue}
+                queue={withQueueRestoring(queue, live.queueRestoring, state.currentSessionId)}
                 workspaceFiles={workspaceFiles}
                 /*
                  * **插件命令进输入框那一路。** 拦下命令的落点只有一个（提交那一下），

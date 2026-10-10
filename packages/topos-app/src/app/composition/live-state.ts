@@ -5,6 +5,7 @@ import {
   emptyTranscript,
   withoutRequest,
   type FoldBatch,
+  type QueueRestoring,
   type QueueSnapshots,
   type RequestOutcomeEntry,
   type RequestOutcomeStatus,
@@ -76,6 +77,8 @@ export interface LiveState {
    * 之后不 attach——挂在会话上的队列会消失且补不回来。
    */
   readonly queues: QueueSnapshots;
+  /** 处在恢复空窗里的会话（S-APP-14）。 */
+  readonly queueRestoring: QueueRestoring;
   readonly transcripts: Readonly<Record<string, TranscriptState>>;
   /** 两阶段展示物化尚未恢复的会话；与某一行 transcript 分开存放。 */
   readonly materializationPendingSessions: ReadonlySet<string>;
@@ -251,6 +254,7 @@ export function emptyLive(): LiveState {
     clientNotifications: true,
     sessions: [],
     queues: {},
+    queueRestoring: {},
     transcripts: {},
     materializationPendingSessions: new Set(),
     runs: emptyLedger(),
@@ -435,7 +439,12 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
     };
   }
   if (envelope.type === 'queue') {
-    return applyQueueEnvelope(state, envelope.sessionId, envelope.items);
+    return applyQueueEnvelope(
+      state,
+      envelope.sessionId,
+      envelope.items,
+      envelope.restoring === true,
+    );
   }
   if (envelope.type === 'session') {
     /*

@@ -4,7 +4,12 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 
+import type { AppAction, AppState } from '@/app/composition/app-state.js';
+import { refreshPluginCatalog } from '@/app/composition/host-commands.js';
+import type { LiveAction, LiveState } from '@/app/composition/live-state.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { holderGateOf } from '@/features/conversation/model/composer/holder-gate.js';
+import type { QueueRestoring } from '@/features/conversation/model/index.js';
 import type { HolderNoticeActions } from '@/features/conversation/ui/composer/HolderNotice.js';
 
 interface HolderBridge {
@@ -54,4 +59,47 @@ export function useHolderGate(input: {
   const holder = answer?.sessionId === sessionId ? answer.pluginId : undefined;
   const gate = useMemo(() => holderGateOf(holder, catalog, switches), [holder, catalog, switches]);
   return gate.kind === 'open' ? undefined : { gate, actions: input.actions };
+}
+
+/** 组合根那一份装配：启停开关、阶段与报错作脉冲，三个动作接到路由、新建任务与重读目录。 */
+export function useWorkspaceHolderGate(
+  input: {
+    readonly bridge: HostBridge | undefined;
+    readonly state: Pick<AppState, 'workspaceId' | 'currentSessionId'>;
+    readonly live: Pick<LiveState, 'pluginCatalog' | 'capabilities' | 'lastError'>;
+    readonly current: { readonly phase?: string | undefined } | undefined;
+    readonly dispatch: (action: AppAction) => void;
+    readonly dispatchLive: (action: LiveAction) => void;
+  },
+  onNewTask: () => void,
+) {
+  const { bridge, dispatch, dispatchLive } = input;
+  return useHolderGate({
+    bridge,
+    workspaceId: input.state.workspaceId,
+    sessionId: input.state.currentSessionId,
+    catalog: input.live.pluginCatalog,
+    switches: input.live.capabilities,
+    pulse: `${input.current?.phase ?? ''}:${input.live.lastError}`,
+    actions: {
+      onOpenPlugins: () => dispatch({ type: 'route', route: 'plugins' }),
+      onNewTask,
+      onRetry: () => {
+        if (bridge !== undefined) {
+          void refreshPluginCatalog(bridge, dispatchLive);
+        }
+      },
+    },
+  });
+}
+
+/** 排队条带上恢复空窗那一位（S-APP-14）。 */
+export function withQueueRestoring<T extends object>(
+  queue: T | undefined,
+  restoring: QueueRestoring,
+  sessionId: string | null,
+): (T & { readonly restoring: boolean }) | undefined {
+  return queue === undefined || sessionId === null
+    ? undefined
+    : { ...queue, restoring: restoring[sessionId] === true };
 }

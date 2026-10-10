@@ -109,11 +109,17 @@ export function queueEnvelopeOf(body: Record<string, unknown>):
       readonly type: 'queue';
       readonly sessionId: string;
       readonly items: readonly QueuedItem[];
+      readonly restoring?: true;
     }
   | undefined {
   const items = queuedItemsFrom(body.items);
   if (typeof body.sessionId !== 'string' || items === undefined) {
     return undefined;
   }
-  return { type: 'queue', sessionId: body.sessionId, items };
+  return {
+    type: 'queue',
+    sessionId: body.sessionId,
+    items,
+    ...(body.restoring === true ? { restoring: true as const } : {}),
+  };
 }

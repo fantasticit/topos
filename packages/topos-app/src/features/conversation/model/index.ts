@@ -7,6 +7,7 @@ export {
 export type { ConversationService } from '@/features/conversation/model/conversation-service.js';
 export {
   applyQueueEnvelope,
+  type QueueRestoring,
   type QueueSnapshots,
 } from '@/features/conversation/model/queue/session-queue.js';
 export {
