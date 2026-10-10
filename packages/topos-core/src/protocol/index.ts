@@ -24,7 +24,9 @@ export * from './summon.js';
 export * from './security.js';
 export * from './local-page.js';
 export {
+  SUMMON_SESSION_HELD_CODE,
   sessionHolderNotice,
+  summonSessionHeldNotice,
   type SessionHolderNotice,
   type SessionHolderStanding,
 } from './session-holder-notice.js';

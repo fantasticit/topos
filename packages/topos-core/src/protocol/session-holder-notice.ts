@@ -44,3 +44,16 @@ export function sessionHolderNotice(standing: SessionHolderStanding): SessionHol
     action: 'plugins',
   };
 }
+
+/** 召唤被拒：这条会话整条归一个插件处理（宿主只回码 `SUMMON_SESSION_HELD` 与插件标识）。 */
+export const SUMMON_SESSION_HELD_CODE = 'SUMMON_SESSION_HELD';
+
+/**
+ * 召唤被拒时给用户的那句话（三段式压成一句）。显示名解析不到就用通用说法，绝不回落到插件标识。
+ */
+export function summonSessionHeldNotice(title?: string): string {
+  const name = title?.trim();
+  return name === undefined || name === ''
+    ? '无法在此会话中召唤 Agent：此会话由一个插件处理，召唤的 Agent 不会在这里作答。如需召唤，请新建任务后再召唤。'
+    : `无法在此会话中召唤 Agent：此会话由「${name}」插件处理，召唤的 Agent 不会在这里作答。如需召唤，请新建任务后再召唤。`;
+}

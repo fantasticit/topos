@@ -43,6 +43,32 @@ export function panelSurfaceOf(
   );
 }
 
+/**
+ * 调用方插件自己的页面句柄（route 槽、在运行）：会话页里的插件界面只跳得到它们，别家的页面不在里面，
+ * 伪造的句柄打不开。
+ */
+export function ownRoutesOf(
+  catalog: readonly PluginCatalogRow[],
+  pluginId: string,
+  onOpenRoute: (surfaceId: string) => void,
+) {
+  const routes = activeCatalogSurfaces(catalog, 'route').filter(
+    (surface) => surface.pluginId === pluginId,
+  );
+  const targets = Object.fromEntries(
+    routes.map((surface) => [surface.id, `plugin-route:${pluginId}:${surface.id}`]),
+  );
+  return {
+    targets,
+    open(handle: string) {
+      const target = routes.find((surface) => targets[surface.id] === handle);
+      if (target !== undefined) {
+        onOpenRoute(target.id);
+      }
+    },
+  };
+}
+
 export function PluginPanelLayer(props: {
   readonly appearance?: AppearancePlatformPort | undefined;
   readonly bridge?: PanelBridge | undefined;
@@ -83,26 +109,8 @@ export function PluginPanelLayer(props: {
   );
   const { onOpenRoute } = props;
   const ownRoutes = useCallback(
-    (pluginId: string) => {
-      if (onOpenRoute === undefined) {
-        return undefined;
-      }
-      const routes = activeCatalogSurfaces(catalog, 'route').filter(
-        (surface) => surface.pluginId === pluginId,
-      );
-      const targets = Object.fromEntries(
-        routes.map((surface) => [surface.id, `plugin-route:${pluginId}:${surface.id}`]),
-      );
-      return {
-        targets,
-        open(handle: string) {
-          const target = routes.find((surface) => targets[surface.id] === handle);
-          if (target !== undefined) {
-            onOpenRoute(target.id);
-          }
-        },
-      };
-    },
+    (pluginId: string) =>
+      onOpenRoute === undefined ? undefined : ownRoutesOf(catalog, pluginId, onOpenRoute),
     [catalog, onOpenRoute],
   );
   return (

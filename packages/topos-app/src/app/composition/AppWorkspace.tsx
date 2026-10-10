@@ -3,6 +3,7 @@ import { AppComposerDock } from './AppComposerDock.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
 import { PluginPanelLayer, panelLayerPropsOf } from './PluginPanelLayer.js';
 import { useWorkspaceHolderGate, withQueueRestoring } from './use-holder-gate.js';
+import { reportPluginErrorTo } from './plugin-error-text.js';
 import { PluginInputRequestSurfaces } from '@/app/composition/PluginInputRequestSurfaces.js';
 import { composerBandsOf, pluginComposerAddonsOf } from '@/app/composition/PluginComposerAddons.js';
 import { pluginComposerToolbarOf } from '@/app/composition/PluginComposerToolbar.js';
@@ -218,7 +219,7 @@ export function AppWorkspace(props: AppProps) {
     service: catalogService,
     workspaceId: state.workspaceId,
     sessionId: state.currentSessionId,
-    onError: reportTo(dispatchLive),
+    onError: reportPluginErrorTo(dispatchLive, () => live.pluginCatalog),
   });
   // 当前会话排着的那些话。没连上后台服务、或还没有当前会话时是 `undefined`（那一档不摆）。
   const queue = useSessionQueue(

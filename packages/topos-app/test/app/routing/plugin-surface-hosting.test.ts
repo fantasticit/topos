@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { performHostingRequest } from '@/app/routing/plugin-surface-hosting.js';
-import { panelSurfaceOf } from '@/app/composition/PluginPanelLayer.js';
+import { ownRoutesOf, panelSurfaceOf } from '@/app/composition/PluginPanelLayer.js';
 
 describe('承载类请求', () => {
   it('打开面板交出的是调用方插件；打不开即拒绝', async () => {
@@ -77,5 +77,39 @@ describe('承载类请求', () => {
     expect(
       panelSurfaceOf([row('@fixture/a', 'disabled', 'surface')], '@fixture/a', 'details'),
     ).toBe(undefined);
+  });
+
+  it('会话页里的插件界面只拿得到自己插件的页面句柄；别家的或伪造的句柄打不开', () => {
+    const route = (pluginId: string, id: string) => ({
+      id: pluginId,
+      version: '1',
+      digest: 'd',
+      source: 'bundled' as const,
+      state: 'active' as never,
+      capability: { title: pluginId, description: '', icon: null },
+      surfaces: [
+        {
+          pluginId,
+          pluginState: 'active' as never,
+          id,
+          title: id,
+          icon: 'bot',
+          slot: 'route' as const,
+          layout: 'page' as const,
+          lifecycle: 'runtime' as const,
+        },
+      ],
+    });
+    const opened = vi.fn();
+    const own = ownRoutesOf(
+      [route('@fixture/a', 'mine'), route('@fixture/b', 'theirs')],
+      '@fixture/a',
+      opened,
+    );
+    expect(own.targets).toEqual({ mine: 'plugin-route:@fixture/a:mine' });
+    own.open('plugin-route:@fixture/b:theirs');
+    expect(opened).not.toHaveBeenCalled();
+    own.open(own.targets['mine']!);
+    expect(opened).toHaveBeenCalledWith('mine');
   });
 });
