@@ -257,7 +257,11 @@ function publishHeld(
   items: readonly PluginSessionQueueItem[] | undefined,
 ): void {
   const holder = holders.get(host)?.get(session.sessionId);
-  if (holder !== undefined && holder !== pluginId) {
+  // 别的插件此刻认领着、或归属已知是别的插件：都拒——这条路只给（可能的）归属者在无人认领时用。
+  if (
+    (holder !== undefined && holder !== pluginId) ||
+    sessionClaimantOf(host, session.sessionId) !== undefined
+  ) {
     throw new PluginSessionNotOwnedError(pluginId, session.sessionId);
   }
   const table = heldSnapshotTable(host);
