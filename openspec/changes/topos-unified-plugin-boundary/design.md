@@ -3425,3 +3425,112 @@ project, access{level,extraDirs?}, member, sessionId, workspaceId, signal, onPro
 **未完成（台账 Team 行保持「待迁出」）**：App 的 C6-5 / C6-6 / C6-7（§23.18，两项待裁决）与 App 对 `@topos/plugin-team`
 的依赖；因此 Work（App 的 `@topos/plugin-work/wire` 过渡入口仍被团队活动面板等使用）与 Subagent（删包闭包仍被 App 的 Team
 依赖挡住，Host / CLI 已不挡）两行也不满足关闭判据。
+
+### 23.21 硬切 C6 第二阶段 App 迁移 UX 初稿（S-APP-19 … S-APP-21，v1，2026-10-09，状态：初稿）
+
+用户裁决（2026-10-09，取代 §23.18 的待裁决）：**S-APP-19 选 B**——平台新增通用「实时卡实例」原语，成员卡迁移后与现状
+**截图等价**（成组、执行导轨、流光都保留），原语命名不含领域词、跨 owner 不得替换他人的卡；**S-APP-21 选推荐**——删去 `/`
+里重复的「团队」分区，`@` 点名成员改由 Team 经通用 `@` 候选提供者贡献；**S-APP-20** 迁为 Team 的会话检视分区（§23.7 槽）。
+
+渲染：`assets/render-c6-app.mjs`（Playwright 无头 Chromium；夹具只渲染真实组件、不连宿主，样式即 App 的 `tokens.css`）。
+现状基线取自既有预览：成员卡 `gallery/team-board-preview.html`、检视列与输入区整壳预览 `app.html?team=1`（召唤形状随 C6-3
+改成 `{ provider, id }` / `groups` 后此前一直没跟上，本节同提交修正，否则整壳预览里根本没有团队）。新增三态的初稿夹具
+`gallery/live-card-draft.html`（中性合成插件）。内容均为示例数据。
+
+#### S-APP-19 成员转录卡 → 实时卡实例
+
+**目标外观 = 现状**（以下四张即验收基线，实现后同脚本 `PHASE=impl` 截取逐项对照）：
+
+![S-APP-19a 现状 / 目标（亮）](assets/ux-c6-member-cards-baseline-light.png)
+![S-APP-19a 现状 / 目标（暗）](assets/ux-c6-member-cards-baseline-dark.png)
+![S-APP-19a 现状 / 目标 390px（亮）](assets/ux-c6-member-cards-baseline-narrow-light.png)
+![S-APP-19a 现状 / 目标 390px（暗）](assets/ux-c6-member-cards-baseline-narrow-dark.png)
+
+**原语（平台，领域中性）**：
+
+- 描述符增一格 `instance: { surface, group?, payload }`，只对 `plugin.<pluginKey>.<local>` 命名空间的**实时帧**、且带 `key`
+  时生效；封存（落盘）描述符一律拒收这一格——实时卡本就不进会话日志，重开会话不出现，与现状同（R3）。
+- **身份 = (owner, key)**：owner 由平台从帧类型解析，插件自报一律不认；同 owner 同 key 后到者整张替换先到者、位置取首帧；
+  **不同 owner 的同一 key 互不相干，谁也替换不了谁的卡**。
+- **成组**：同一段转录里连续的、`(owner, surface, group)` 相同的实例收成一组，由 owner 在 manifest 里声明的那个
+  `transcript-card` 槽界面（`layout: inline`、`lifecycle: runtime`）画**一次**；平台经独占端口把这一组的 `[{ key, payload }]`
+  推给界面（连上时一次、组内有变化即再推），**只推给 owner 自己的界面**。界面经 `surface.report` 上报高度，App 不在 iframe
+  里画任何东西。`payload` 限 64 KiB（JSON 序列化后），超限即该实例按简要卡画。
+- **简要卡**：实例帧上的 `title / summary / state / status / tag / avatar / blocks` 就是一张普通描述符卡，界面不可用时平台
+  照它画（`PresentationCard`）。CLI 只追加，按 G2 规则对每一帧打一行「标题 · 摘要 · 状态」，不认 `instance`。
+
+**新增可见态**（S-APP-19b–d，初稿；结构与措辞沿用 §23.7 S-APP-06 的容器语言）：
+
+![S-APP-19b 载入中（亮）](assets/ux-c6-live-card-draft-loading-light.png)
+![S-APP-19b 载入中（暗）](assets/ux-c6-live-card-draft-loading-dark.png)
+![S-APP-19c 界面未能加载（亮）](assets/ux-c6-live-card-draft-failed-light.png)
+![S-APP-19c 界面未能加载（暗）](assets/ux-c6-live-card-draft-failed-dark.png)
+![S-APP-19d 所属插件已停用（亮）](assets/ux-c6-live-card-draft-disabled-light.png)
+![S-APP-19d 所属插件已停用（暗）](assets/ux-c6-live-card-draft-disabled-dark.png)
+![S-APP-19c 界面未能加载 390px（亮）](assets/ux-c6-live-card-draft-failed-narrow-light.png)
+![S-APP-19d 所属插件已停用 390px（暗）](assets/ux-c6-live-card-draft-disabled-narrow-dark.png)
+
+- **载入中**：组的位置上一组三条静态占位条，高度取该组上次高度（首次 96px）；无旋转图标、无扫光；读屏经 `role=status`
+  读到「正在载入「<界面标题>」」。就绪后高度沿下沿生长 200ms、内容淡入，减少动态效果下即时切换（与 S-APP-06b 同）。
+- **未能加载**：一行低对比说明「「<界面标题>」未能加载，以下为简要信息。其余内容不受影响。」+「重新加载」（取新的界面会话与
+  端口），其下按简要卡画这一组的每一个实例——信息不丢，只是版式退回通用卡。
+- **所属插件已停用 / 不在目录**：同一位置一行「「<界面标题>」所属插件已停用，以下为简要信息。」+「前往「插件」页」，其下简要卡；
+  不执行插件代码、不提供「重新启用」。
+- 窄窗口（≤760px）说明行折行、动作落到文字下方；长文本由简要卡自身的省略与换行规则处理。
+- 键盘：说明行动作可聚焦；组内 iframe 获焦时按键归插件；「重新加载」后焦点不跳。
+
+**执行导轨（待裁决，见下）**。现状的执行导轨不是成员帧画的：外部运行时（External Agent）按对话交付，把成员的执行帧落进团长
+的对话流（落盘），App 再按 External 任务表的「这一轮属于哪位成员」把那一段从顶层摘下来、塞进成员卡（`member-turns.ts`，跨 owner
+联查）。迁进 Team 的隔离界面后，界面拿不到那一段：数据属于 External、画法是 App 的转录渲染器。可选：
+
+| 选项                         | 做法                                                                                                                                                                                                                                                                  | 外观                                                                                                                  | 代价                                                                                         |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| B1                           | G7 成员运行时槽增一路结构化活动回传（`onProgress` 之外），External 把成员执行的消息 / 工具调用交给 Team，Team 在自己的界面里画导轨；同时 External 对这类任务的对话交付帧加一个「由 (Team, key) 的卡承载」的自愿标记，App 据此不在顶层重复画（被隐藏方自愿声明，安全） | 导轨回到卡内；工具行由 Team 自画，与 App 工具卡**近似、非逐像素**（除非把 App 的工具行渲染器下沉到 `@topos/ui` 共用） | 大：动 External 的成员任务执行链（C8-4 正在改同一插件）、新增一条跨 owner 的「承载」标记规则 |
+| B2（推荐，作为本片落地形态） | 不做跨 owner 联查：成员卡（实时卡实例）画身份 / 领的活 / 原因 / 结论 / 流光 / 成组，执行段留在顶层由 App 照常画——即现状**重开会话时**的形态（D14）                                                                                                                    | 本机执行的成员：导轨从卡内移到组后的顶层段（见下图）；内置 / 远程成员无导轨，与现状逐像素同                           | 小；零新增跨 owner 规则；B1 可在 C8-4 里增量做，B2 的实现全部保留                            |
+
+![S-APP-19e 选项 B2：执行段留在顶层（亮）](assets/ux-c6-member-cards-trail-top-light.png)
+
+推荐 B2 先落地、B1 并入 C8-4：成员执行这条链的数据归 External，只有 C8 能让它带上 Team 可消费的关联（诊断 §9 已写明
+「C6-6 必须在 C8 的成员执行 correlation 落地后」）；B2 下用户在一屏里仍然只看到一份执行流，不丢信息。**本条与用户裁决
+「执行导轨保留」不一致，须用户确认。**
+
+#### S-APP-20 团队活动分区 → Team 的会话检视分区
+
+目标外观 = 现状（主体照搬 `TeamActivityPanel` 一族，分区外框、标题行、加载 / 失败 / 停用态由 §23.7 S-APP-06 定义，不另画）：
+
+![S-APP-20 现状 / 目标（亮）](assets/ux-c6-team-section-baseline-light.png)
+![S-APP-20 现状 / 目标（暗）](assets/ux-c6-team-section-baseline-dark.png)
+![S-APP-20 现状 / 目标 390px（亮）](assets/ux-c6-team-section-baseline-narrow-light.png)
+![S-APP-20 现状 / 目标 390px（暗）](assets/ux-c6-team-section-baseline-narrow-dark.png)
+
+- Team 声明 `conversation-inspector` 分区（`order: 300`、`visibleWhen: when-active`，标题「团队」），计数 = 名册人数，由界面上报；
+  会话召唤到 Team 呈现得了的一组时才报 `active`。数据（名册、成员状态、工作项、黑板未读）由 Team 侧物化、经本插件 control 读取；
+  界面随转录推进刷新（与轨迹页同一模式：平台的 `conversation.current` 带 `pulse`，另增**当前召唤** `summon: { provider, id }`）。
+- **「有团队时任务行交给团队分区」的互斥**（§23.7 未决 3，归 C6）：平台新增一条通用规则——检视分区经 `surface.report` 报
+  `absorbsActivity: true` 且当前可见时，App 自带的「任务」分区隐去**该分区 owner 及其依赖插件**的活动行（依赖方向取平台已知的
+  插件依赖图，与 §23.9 去重「只留依赖方」同一张图）；与它无依赖关系的插件的行照常显示（安全约束：插件不能借这一格藏别人的行）。
+  后台进程一节不受影响。
+- 活动面板里过渡期的成员行（`active-dock-legacy.ts`）改由成员卡帧上随附的活动摘要驱动（`correlation.key` = 工作项标识，按
+  §23.9 依赖方去重，与 Work 的工作项行只留 Team 那一行）。
+
+#### S-APP-21 启动台 / 输入区的团队入口
+
+目标外观 = 现状。`/` 的「团队」分区与「Agent 小队」分区列的是同一批条目，今天靠去重只出一行（下两图即删除后的外观）；
+`@` 列表的「当前小队成员」一节改由插件贡献后逐像素不变：
+
+![S-APP-21 `/`：现状 / 目标（亮）](assets/ux-c6-composer-slash-baseline-light.png)
+![S-APP-21 `/`：现状 / 目标（暗）](assets/ux-c6-composer-slash-baseline-dark.png)
+![S-APP-21 `@`：现状 / 目标（亮）](assets/ux-c6-composer-at-baseline-light.png)
+![S-APP-21 `@`：现状 / 目标（暗）](assets/ux-c6-composer-at-baseline-dark.png)
+![S-APP-21 `@`：现状 / 目标 390px（亮）](assets/ux-c6-composer-at-baseline-narrow-light.png)
+![S-APP-21 `@`：现状 / 目标 390px（暗）](assets/ux-c6-composer-at-baseline-narrow-dark.png)
+
+**`@` 候选提供者（平台，领域中性）**：manifest `declares.mentionSources: [{ id, title, hint?, list }]`（`title` ≤24 字，是 `@` 列表里
+这一节的标题；`hint` ≤12 字，有候选时嵌进输入框占位句「@ 引用<hint>或文件」；`list` 必须是本插件已声明的 control）。App 在 `@`
+列表打开或针变化时，对每个**运行中**插件的每份来源调 `list({ workspaceId, sessionId, summon?, query, limit })`，条目
+`{ id, label, detail?, avatar?, seed?, product? }`，选中插入 Agent 提及（与现状同一种 mention）。规则：条目归属一律由平台按
+被调的来源标注；过期答复（会话、召唤或针已变）丢弃；节按 (owner, id) 排序、排在文件两节之前（现状位置）；与 C3c 的文件
+来源并存、互不读对方。**插件停用时**，平台在模型里保留「这份来源所属插件已停用」的事实（标题列表），C8-6 据此在列表底部
+画一行通用提示——本片不画。
+
+未决问题（实现前需裁决）：S-APP-19 执行导轨 B1 / B2（上表，推荐 B2 先落地）。

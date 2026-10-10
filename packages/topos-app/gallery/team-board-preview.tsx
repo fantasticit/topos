@@ -156,7 +156,7 @@ function TeamBoardPreview() {
             pendingRequests: [],
           } as never
         }
-        externalExecution={execution}
+        externalExecution={location.search.includes('trail=top') ? undefined : execution}
         board={{ topics: [], entries: [], cursor: {} }}
       />
     </ConfigProvider>

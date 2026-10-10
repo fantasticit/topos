@@ -156,6 +156,7 @@ function transcript(): TranscriptState {
  * 壳子出来量，量到的是复刻件的毛病。这一页跑的是真的 `App`，那条链因此是真的。
  */
 const TEAM_ID = 'research-team';
+const TEAM_PROVIDER = '@topos/plugin-team';
 
 const TEAM_LISTING = {
   id: TEAM_ID,
@@ -317,8 +318,10 @@ function previewBridge() {
     },
     'workspace.browser.revision': 'gallery-file-v1',
     /* `?team=1` 才把这一段说成"带着团队"，别的档照旧走通用活动面板。 */
-    'summon.list': { experts: [], teams: [TEAM_LISTING] },
-    'summon.current': TEAM_MODE ? { summoned: { kind: 'team', id: TEAM_ID } } : { summoned: null },
+    'summon.list': { experts: [], groups: [{ ...TEAM_LISTING, provider: TEAM_PROVIDER }] },
+    'summon.current': TEAM_MODE
+      ? { summoned: { provider: TEAM_PROVIDER, id: TEAM_ID } }
+      : { summoned: null },
     'team.blackboard.read': {
       topics: ['t2'],
       cursor: {},
