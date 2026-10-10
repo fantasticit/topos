@@ -194,4 +194,72 @@ describe('会话呈现端口穿过真实 Host', () => {
       await fixture.dispose();
     }
   });
+  it('只留作记录的帧（transcript: false）落盘供回读，不推送、重放不进转录', async () => {
+    let presenter: PluginSessionPresenter | undefined;
+    const fixture = await startRuntimePlugins([
+      {
+        manifest,
+        activate(registrar) {
+          registrar.register('lifecycle', 'main', {
+            openUser(context: PluginScopeContext<'user'>) {
+              presenter = context.presentation;
+              return { close() {} };
+            },
+          });
+        },
+      },
+    ]);
+    try {
+      await withHost(
+        async (host) => {
+          await openWorkspace(host);
+          await host.createSession(SESSION_ID, 'w1');
+          const live: AgentEnvelope[] = [];
+          const listener = (envelope: AgentEnvelope): void => {
+            live.push(envelope);
+          };
+          const stop = host.onEnvelope(listener);
+          await host.attach(listener, SESSION_ID);
+          await openHostPluginUserScope(host);
+
+          await presenter!.present(TARGET, [PRIVATE], {
+            runId: 'turn-1',
+            correlation: { key: 'wi-1' },
+            transcript: false,
+          });
+          await expect(
+            presenter!.present(TARGET, [PRIVATE], { transcript: false, delivery: 'live' }),
+          ).rejects.toMatchObject({ code: 'PLUGIN_PRESENTATION_INVALID' });
+
+          const workspace = await host.workspaceOf('w1');
+          const records = await openSessionLog({
+            store: workspace.events,
+            sessionId: SESSION_ID,
+          }).records();
+          expect(
+            records.some(
+              (record) =>
+                record.value.type === 'extension' &&
+                JSON.stringify(record.value.uiPresentation).includes('"transcript":false'),
+            ),
+          ).toBe(true);
+          expect(JSON.stringify(framesOf(live))).not.toContain('私有帧正文');
+          const envelopes: AgentEnvelope[] = [];
+          await replayHistoryInto({
+            workspace,
+            sessionId: SESSION_ID,
+            emit: (envelope) => {
+              envelopes.push(envelope);
+              return true;
+            },
+          });
+          expect(JSON.stringify(envelopes)).not.toContain('私有帧正文');
+          stop();
+        },
+        { pluginCatalog: fixture.runtime.catalog, pluginContributions: fixture.runtime.registry },
+      );
+    } finally {
+      await fixture.dispose();
+    }
+  });
 });

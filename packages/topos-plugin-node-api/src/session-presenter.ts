@@ -20,6 +20,12 @@ export interface PluginPresentOptions {
    * 不进日志也永不进模型请求。
    */
   readonly delivery?: 'both' | 'record' | 'live' | undefined;
+  /**
+   * `false`：这些帧由别处承载（例如交给了派活方，由它画在自己的卡片里），平台只落盘供本插件
+   * 回读——**不推给在线客户端，重放也不展开进转录**。判据封存在事件上，刷新重连与重开会话
+   * 同一个答案。不能与 `delivery: 'live'` 同用（既不落盘又不上屏等于没说）。
+   */
+  readonly transcript?: false | undefined;
 }
 
 /**

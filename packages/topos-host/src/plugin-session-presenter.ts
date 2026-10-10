@@ -66,6 +66,7 @@ function sealedOf(events: readonly AgentEvent[], options: PluginPresentOptions) 
     ...(options.runId === undefined ? {} : { runId: options.runId }),
     ...(options.correlation === undefined ? {} : { correlation: options.correlation }),
     ...(options.portable === undefined ? {} : { portable: options.portable }),
+    ...(options.transcript === false ? { transcript: false } : {}),
   });
   if (sealed?.kind !== 'agent-events') {
     throw new PluginPresentationInvalidError(
@@ -126,10 +127,16 @@ export function createPluginSessionPresenter(
     ) {
       const sealed = sealedOf(events, options);
       const delivery = options.delivery ?? 'both';
+      if (options.transcript === false && delivery === 'live') {
+        throw new PluginPresentationInvalidError(
+          '呈现内容不合规：只留作记录的帧必须落盘，不能只推送。',
+        );
+      }
       if (delivery !== 'live') {
         await record(host, plugin, target, sealed, payloadOf(options.payload));
       }
-      if (delivery !== 'record') {
+      // 只留作记录的帧由别处承载：不推给在线客户端。
+      if (delivery !== 'record' && options.transcript !== false) {
         live(host, target, sealed.events, options.runId ?? `presentation-${target.sessionId}`);
       }
     },

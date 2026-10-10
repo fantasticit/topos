@@ -147,8 +147,8 @@ describe('成员任务的过程流交给派活方（执行导轨 B1）', () => {
     );
 
     expect(presenter.calls.length).toBeGreaterThan(0);
-    expect(new Set(presenter.calls.map((call) => call.options?.delivery))).toEqual(
-      new Set(['record']),
+    expect(new Set(presenter.calls.map((call) => call.options?.transcript))).toEqual(
+      new Set([false]),
     );
     expect(seen.map((one) => one.key)).toEqual(seen.map(() => 'w-1'));
     expect(JSON.stringify(seen)).toContain('MEMBER-STEP');
@@ -177,8 +177,9 @@ describe('成员任务的过程流交给派活方（执行导轨 B1）', () => {
     );
 
     expect(seen).toEqual([]);
-    expect(member.map((call) => call.options?.delivery)).not.toContain('both');
-    expect(presenter.calls.map((call) => call.options?.delivery)).toContain('both');
+    // 成员任务即使没有出口也只留作记录；不是成员任务照旧进转录。
+    expect(new Set(member.map((call) => call.options?.transcript))).toEqual(new Set([false]));
+    expect(presenter.calls.map((call) => call.options?.transcript)).not.toContain(false);
   });
 });
 

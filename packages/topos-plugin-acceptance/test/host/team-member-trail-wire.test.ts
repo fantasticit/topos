@@ -10,13 +10,14 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { openSessionLog, type AgentEvent } from '@topos/core';
+import { openSessionLog, type AgentEvent, type WorkspaceContext } from '@topos/core';
 import { EXTERNAL_PRESENTATION_EVENT } from '@topos/plugin-external-agent';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { memberActivityFrameOf, withMemberCards } from '@topos/plugin-team';
 import { createPluginExtensionSlotAccess } from '@topos/plugin-runtime';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
+import { replayHistoryInto } from '@/history-replay.js';
 import { ToposHost } from '@/host.js';
 import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
 import { openHostPluginUserScope } from '@/plugin-data-scopes.js';
@@ -41,6 +42,20 @@ interface LocalRuntime {
 }
 
 let plugins: OfficialPluginRuntimeFixture;
+
+/** 历史重放（界面刷新与重开会话都走它）交出的信封。 */
+async function historyOf(workspace: WorkspaceContext): Promise<unknown[]> {
+  const envelopes: unknown[] = [];
+  await replayHistoryInto({
+    workspace,
+    sessionId: 'leader',
+    emit: (envelope) => {
+      envelopes.push(envelope);
+      return true;
+    },
+  });
+  return envelopes;
+}
 
 beforeAll(async () => {
   plugins = await startOfficialPluginRuntimeFixture(
@@ -122,7 +137,7 @@ it('成员的过程只交回派活方并进它的卡；不推给在线客户端�
 
     // 转录顶层：外部插件为这次执行呈现的帧一条都没推给在线客户端……
     expect(JSON.stringify(pushed)).not.toContain('CLAUDE_REPLY');
-    // ……但照旧落进团长的会话日志（重开会话时回放）。
+    // ……但照旧落进团长的会话日志，供外部插件自己回读。
     await pollExternal(async () => {
       const records = await openSessionLog({
         store: workspace.events,
@@ -135,11 +150,31 @@ it('成员的过程只交回派活方并进它的卡；不推给在线客户端�
           JSON.stringify(record.value).includes('CLAUDE_REPLY'),
       );
     }).toBe(true);
+
+    // 刷新重连：同一段过程不在顶层再回放一次（它已在成员卡里），判据来自日志上封存的事实。
+    const refreshed: unknown[] = [];
+    await host.attach((envelope) => {
+      refreshed.push(envelope);
+    }, 'leader');
+    refreshed.push(...(await historyOf(workspace)));
+    expect(JSON.stringify(refreshed)).not.toContain('CLAUDE_REPLY');
   } finally {
     stop();
     await host.closePluginDataScopes();
     await host.releaseSessionLocks();
     host.dispose();
+  }
+  // 重开会话（另一个宿主进程读同一份日志）：同一个答案。
+  const reopened = new ToposHost({ home, homedir: home, env: {} });
+  installPluginCatalog(reopened, plugins.host.catalog);
+  try {
+    reopened.selectWorkspace('w1');
+    const replayed = await historyOf(await reopened.workspaceOf('w1'));
+    expect(replayed.length).toBeGreaterThan(0);
+    expect(JSON.stringify(replayed)).not.toContain('CLAUDE_REPLY');
+  } finally {
+    await reopened.releaseSessionLocks();
+    reopened.dispose();
     await rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 }, 30000);

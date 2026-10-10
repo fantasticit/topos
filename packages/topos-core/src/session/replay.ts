@@ -296,7 +296,8 @@ function persistentUiEvents(
     ];
   }
   if (persistent?.kind === 'agent-events') {
-    return agentEventFrames(persistent, ctx.options);
+    // 只留作记录的那段（由别处承载）不进转录：刷新重连与重开会话同一个答案。
+    return persistent.transcript === false ? [] : agentEventFrames(persistent, ctx.options);
   }
   return ctx.options.projectExtension?.(record.value, `log-${record.seq}`);
 }

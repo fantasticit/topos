@@ -58,6 +58,7 @@ function optionsOf(
   event: AgentEvent,
   instructionId: string | undefined,
   delivery: PluginPresentOptions['delivery'],
+  carried = false,
 ): PluginPresentOptions {
   const runId = instructionId ?? task.current?.id ?? presentationRunId(event) ?? task.id;
   const payload: ExternalPresentationPayload = { taskId: task.id, instructionId: runId };
@@ -65,6 +66,8 @@ function optionsOf(
     runId,
     payload,
     delivery,
+    // 成员任务的过程由派活方画在它的卡里：这里只留作记录，转录（实时与重放）都不出现。
+    ...(carried ? { transcript: false as const } : {}),
     // 派活方给的归并键原样带上：它据此把这些帧并到自己的卡片上（例如团队成员卡）。
     ...(task.correlationKey === undefined ? {} : { correlation: { key: task.correlationKey } }),
   };
@@ -73,13 +76,13 @@ function optionsOf(
 /** 一帧一条记录：参数接收进度按记录合并（宿主的 `compactPresentationPending`）。 */
 export function presentationIo(options: ExternalSessionPresentationOptions) {
   async function record(task: ExternalTask, events: readonly AgentEvent[], instructionId?: string) {
-    // 成员任务的过程交给派活方画进它的卡里；这里只落盘（重开会话时卡不在场，按转录的通用规则回放）。
-    const delivery = options.memberActivity?.route(task, events) === true ? 'record' : 'both';
+    // 成员任务的过程交给派活方画进它的卡里；这里只留作记录（`transcript: false`）。
+    const carried = options.memberActivity?.route(task, events) === true;
     for (const event of events) {
       await options.presenter.present(
         targetOf(task),
         [event],
-        optionsOf(task, event, instructionId, delivery),
+        optionsOf(task, event, instructionId, 'both', carried),
       );
     }
   }
