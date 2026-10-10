@@ -3479,7 +3479,8 @@ project, access{level,extraDirs?}, member, sessionId, workspaceId, signal, onPro
 - **偏差**：①~~不在召唤里的会话改选（例如固定引擎会话改召唤专家包）不再清掉固定引擎绑定——此前 Host 一律清；固定引擎会话本身由
   C8-6 删除。~~ **更正（C8-6，主会话裁定 fail-closed）**：整条归属插件的会话（日志里有 `topos.session.holder`）召唤任何一位
   一律拒绝（`SUMMON_SESSION_HELD`，`details.pluginId` = 归属插件），文字由 App / CLI 按插件目录显示名拼三段式；取消召唤照常放行。
-  不再出现「召唤落了盘、说话的仍是归属插件」。②Team 停用时取消召唤无法通知 External 解绑（tasks「已知口子」）。③召唤 RPC 码 `SUMMON_RUNTIME_NOT_BOUND` 改为通用
+  不再出现「召唤落了盘、说话的仍是归属插件」。②~~Team 停用时取消召唤无法通知 External 解绑（tasks「已知口子」）。~~ **已收口（C8-6）**：提供方落定时
+  `commit({ delegates })` 登记代管方，提供方停用时平台取消召唤并调代管方 `session-input.release`，见 §23.23。③召唤 RPC 码 `SUMMON_RUNTIME_NOT_BOUND` 改为通用
   `SUMMON_NOT_ROUTED`；新增歧义并入 `SUMMON_NEEDS_CAPABILITY`。
 
 ### 23.22 硬切 C6 第二阶段 App 迁移 UX 初稿（S-APP-19 … S-APP-21，v1，2026-10-09，状态：已实现，执行导轨待确认）
@@ -3653,3 +3654,36 @@ typecheck 零错误（随后恢复，`--frozen-lockfile --offline` 复装）；�
 
 收尾后的验证：`platform-plugin-ownership` 12/12；验收包全量 785/785；core 3308、Team 964（另真浏览器 4）、App 3380 + 真浏览器
 131、Host 1176、CLI 1029、`@topos/ui` 101、runtime 328、contract 157 通过；`pnpm test:tools` 241 通过。
+
+### 23.23 C8-6 行为与非界面部分落地记录（2026-10-10）
+
+分支 `feat/plugin-hardcut-external-agent-behavior`。界面迁移（App 与 External 的 surface）由并行的 C8-6 App 片承担。
+
+- **绑定即写归属**（§23.15 S-APP-12）：Host `session.create` 的固定执行引擎绑定先写 `topos.session.holder` 再落绑定；
+  归属插件缺席的拒收（`SESSION_HOLDER_UNAVAILABLE`）在 `details.pluginId` 带归属插件标识，界面据它按插件目录拼三段式。
+  命令行的插件命令本就在每一轮开跑前记归属，绑定与首轮在同一次调用里，不另改。
+- **归属会话召唤 fail-closed**（更正 §23.21 偏差 ①）：日志里有归属事实的会话，`summon.select` 一律拒
+  `SUMMON_SESSION_HELD`（`details.pluginId`），取消召唤放行。
+- **召唤提供方停用时平台统一取消召唤**（关 §23.21 偏差 ②）。新原语（领域中性）：
+  - node-api `PluginSummonTransitionContext.commit(options?: PluginSummonCommitOptions)`，`{ delegates?: string[] }`——
+    改选后那一位的提供方登记代管方（会话交给了谁接管）；
+  - node-api `PluginSessionInputContribution.release?({ session, reason: 'summon-cancelled' })`——平台收回代管方；
+  - runtime `transitionPluginSummon(…, commit: ({ delegates }) => …)` 校验代管方（在运行、实现 `release`、≤8、只认后一位
+    提供方交的），`releasePluginSessionInput(registry, pluginId, context, enabled)` 只交给指名的插件；
+  - Host 召唤状态文档 `summon.json` 增 `delegates`；`summon-release.ts`：提供方那一代排空、且用户已不再要求启用它时
+    （按 `requested` 判，宿主收场时每一代都在排空但仍在要求之列，不算），排空处理器只排一次扫描（不阻塞、不报错——处理器
+    失败会让那一代落成 `disabled-with-leaks`），扫内存会话取消召唤（收回代管方 → 写「不带」→ 留痕）；不在表上的会话在
+    下一次提交认领前补做（锁外先判，有事才进改选锁）。
+  - Team 接管的那一个登记为代管方；External `release` 只解召唤来的绑定并掐在飞任务，固定引擎绑定不动。
+  - 未覆盖：提供方**加载失败**（仍在要求启用之列、但不在运行）不触发取消——召唤停在原处，装配时
+    `SUMMON_PROVIDER_UNAVAILABLE`，代管方仍会认领；记入 tasks 已知口子。
+- **执行导轨 B1**（取代 §23.22 的 B2 过渡，与用户裁决「成员卡外观不变」一致）：G7 `MemberRuntimeTask.onActivity`，
+  运行时把成员执行的中性过程条目（`text` 段落 / `tool` 步骤 / `status` 状态，各带 `correlationKey`）只交回派活那一次调用；
+  External 按成员任务独有的会话标识登记出口，成员任务的过程帧改为只落盘（`delivery: 'record'`）、不推给在线客户端；
+  Team 只收归并键对得上的条目，经进程内帧交给成员卡那一层折成 `trail`（≤60 行、每段 ≤1500 字留尾、总 ≤8000 字；流式
+  段落攒够 120 字才整卡重发），原始条目帧不往下传；成员卡恢复导轨（跑着时导轨在场不另摆进度正文、贴底跟随、流光照旧）。
+  工具行由 Team 自画（名称 + 一行摘要 + 失败行「未完成」），与 App 工具卡近似、非逐像素。重开会话时卡不在场，落盘的
+  过程帧按转录通用规则回到顶层（与迁移前 D14 同）。
+- **Work 过渡入口**：App `features/external-agent/data/port.ts` 用 `WORK_DELTA_EVENT` 判「外部任务列表该重读了」，是 App 界面
+  数据代码，交 C8-6 App 片随 `features/external-agent/**` 迁出时改订 External 已有的 `external-agent.monitor.changed` 主题；
+  不源于 External / Host 的数据形状，本片不改。
