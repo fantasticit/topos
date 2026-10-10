@@ -6,9 +6,14 @@
  * （它曾带一张按 External 事件名写的静态表）。宿主替 External 留的门面、会话建会话时的执行引擎参数、
  * 会话列表上的旧 DTO、生产依赖与测试别名，任何一个回来都会在这里红。
  *
+ * 与台账口径一致，git 忽略的构建输出（sidecar、插件目录暂存）不算平台源码。
+ *
  * 豁免只有一类：「退役叫法」门禁必须写出被退役的那个词才扫得出它（`rules/user-facing-copy.md`）。
  * 逐文件、逐词登记，**只许缩**。
  */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -35,7 +40,7 @@ function exempt(hit: DomainHit): boolean {
 }
 
 describe('平台五包不含 External Agent 的领域字节', () => {
-  const hits = externalHitsIn(WORKSPACE_ROOT, PLATFORM_ROOTS);
+  const hits = externalHitsIn(WORKSPACE_ROOT, PLATFORM_ROOTS, { respectGitIgnore: true });
 
   it('豁免之外零命中', () => {
     expect(hits.filter((hit) => !exempt(hit))).toEqual([]);
@@ -52,6 +57,30 @@ describe('平台五包不含 External Agent 的领域字节', () => {
   it('扫描确实覆盖到了五个平台包（目录塌成空会让上面那条变成空头支票）', () => {
     for (const root of PLATFORM_ROOTS) {
       expect(filesUnder(path.join(WORKSPACE_ROOT, root)).length, root).toBeGreaterThan(10);
+    }
+  });
+});
+
+describe('扫描器自身：git 忽略口径', () => {
+  it('忽略的构建输出不计，未跟踪但不忽略的新文件照样计', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-external-platform-scan-'));
+    try {
+      execFileSync('git', ['init', '-q'], { cwd: root });
+      writeFileSync(path.join(root, '.gitignore'), 'staged/\n');
+      mkdirSync(path.join(root, 'pkg', 'staged'), { recursive: true });
+      writeFileSync(path.join(root, 'pkg', 'staged', 'catalog.json'), '"external-agent"\n');
+      writeFileSync(path.join(root, 'pkg', 'new.ts'), "const m = 'external-agent.list';\n");
+
+      expect(
+        externalHitsIn(root, ['pkg'], { respectGitIgnore: true }).map((hit) => hit.file),
+      ).toEqual(['pkg/new.ts']);
+      expect(
+        externalHitsIn(root, ['pkg'])
+          .map((hit) => hit.file)
+          .sort(),
+      ).toEqual(['pkg/new.ts', 'pkg/staged/catalog.json']);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
     }
   });
 });
