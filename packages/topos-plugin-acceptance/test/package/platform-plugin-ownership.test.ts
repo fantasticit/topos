@@ -1,4 +1,5 @@
 import {
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -387,8 +388,6 @@ function iconVocabulary(): ReadonlySet<string> {
 const GENERIC_WORD_EXEMPTIONS: readonly { readonly file: string; readonly word: string }[] = [
   // 沙箱「不做资源配额」那条门禁列举的 cgroup 资源键（`memory=`），说的是内存配额，不是记忆能力。
   { file: 'packages/topos-core/test/exec/no-network-or-quota.test.ts', word: 'memory' },
-  // 外部 agent 委派读的是 A2A 协议 Task 结果上的 `artifacts` 字段（协议自己的字段名），不是交付物能力。
-  { file: 'packages/topos-host/src/agent-delegate.ts', word: 'artifacts' },
   /*
    * 专家包清单的 `expertType: team` 是第三方资产格式（design §23.4 / §18）：core 的解析 / 名册 / 物化与它们
    * 自己的用例必然出现这个词，平台只经 `expertPackageShapeOf` 把它映射为「一组」，不是 Team 插件的能力键。
@@ -522,6 +521,22 @@ describe('已迁移插件的平台零侵入门禁', () => {
         ? true
         : genericWordExempt('packages/topos-core/src/index.ts', entry.word),
     ).toBe(false);
+  });
+
+  /*
+   * **每一条豁免都必须仍然命中**：文件已删或那个词已不在文件里，这条豁免就是失效项——
+   * 留着它，以后有人在同一路径新建文件写下同一个词会被静默放行。与 `KNOWN_APP_DEBT`、
+   * `ASSET_FORMAT_ALLOWLIST` 一样，这张表只许随证据缩短。
+   */
+  it('通用技术词豁免每一条都仍指向存在的文件且仍含那个词', () => {
+    const stale = GENERIC_WORD_EXEMPTIONS.filter(({ file, word }) => {
+      const full = path.join(WORKSPACE_ROOT, file);
+      if (!existsSync(full)) {
+        return true;
+      }
+      return !new RegExp(`\\b${word}\\b`, 'u').test(readFileSync(full, 'utf8'));
+    });
+    expect(stale).toEqual([]);
   });
 
   it('图标名豁免只在两份闭集文件里、只对图标名生效', () => {
