@@ -301,8 +301,10 @@
   "topos": {
     "runtimeDependencies": [
       "@topos/core",
-      "@topos/plugin-work",
-      "@topos/plugin-subagent"
+      "@topos/plugin-contract",
+      "@topos/plugin-node-api",
+      "@topos/plugin-subagent",
+      "@topos/plugin-work"
     ]
   }
 }

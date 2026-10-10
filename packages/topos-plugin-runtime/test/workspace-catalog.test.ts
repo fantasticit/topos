@@ -102,6 +102,37 @@ describe('workspace bundled catalog', () => {
     expect(JSON.stringify(first)).not.toContain(root);
   });
 
+  it('只为发行策略选中的包计算摘要，未选中的包内容不参与目录生成', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'topos-workspace-catalog-'));
+    roots.push(root);
+    await plugin(root, 'selected', '@fixture/selected');
+    await plugin(root, 'ignored', '@fixture/ignored');
+    // 摘要拒绝包内符号链接；若未选中的包也被摘要，生成就会因它失败。
+    await symlink(
+      path.join(root, 'packages', 'ignored', 'dist', 'plugin.js'),
+      path.join(root, 'packages', 'ignored', 'dist', 'linked.js'),
+    );
+    const policy = JSON.stringify({
+      version: 1,
+      profiles: {
+        cli: {
+          plugins: [
+            {
+              package: '@fixture/selected',
+              trusted: true,
+              removable: false,
+              nativeCapabilities: [],
+            },
+          ],
+        },
+      },
+    });
+
+    const catalog = await generateWorkspaceBundledPluginCatalog(root, policy, 'cli');
+
+    expect(catalog.entries.map((entry) => entry.manifest.id)).toEqual(['@fixture/selected']);
+  });
+
   it('复制到独立 catalog 根后，摘要可由严格 loader 复验', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'topos-workspace-stage-'));
     const catalogRoot = await mkdtemp(path.join(os.tmpdir(), 'topos-plugin-catalog-'));

@@ -305,5 +305,13 @@
     "jsdom": "^26.0.0",
     "eslint-plugin-react": "^7.37.1",
     "eslint-plugin-react-hooks": "^4.6.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api",
+      "@topos/plugin-work",
+      "proper-lockfile"
+    ]
   }
 }
