@@ -8,6 +8,7 @@
  */
 import type { LoadedExpertPackage, WorkspaceContext } from '@topos/core';
 import { openSessionLog } from '@topos/core';
+import { ControlError } from '@topos/core/plugin-control';
 import {
   expertPackageProjectionContribution,
   summonProviderContribution,
@@ -20,7 +21,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
-import { readSessionSummon } from '@/session-summon.js';
+import { summonFactsOf } from '@/run-wiring-summon.js';
+import type { WiringInput } from '@/run-wiring-types.js';
+import { readSessionSummon, writeSessionSummon } from '@/session-summon.js';
 import { summonedPackageOf } from '@/summon.js';
 
 import { summonProviderFixtureEntry, TEST_PLUGIN_CATALOG } from './capability-fixture.js';
@@ -320,6 +323,107 @@ describe('控制面：召唤与取消', () => {
       ]);
       expect(await readSessionSummon(workspace, 's1')).toBeUndefined();
     });
+  });
+});
+
+describe('控制面：召唤改选交给提供方接管', () => {
+  it('改选前后涉及本目录时问提供方；它落定之后状态与留痕才写下', async () => {
+    const seen: unknown[] = [];
+    const provider = rosterProvider({
+      async transition(context) {
+        seen.push({
+          previous: context.previous,
+          next: context.next,
+          before: await readSessionSummon(context.workspace, context.sessionId),
+          slots: typeof context.slots.consumers,
+        });
+        await context.commit();
+      },
+    });
+    await withSession(
+      async (host, workspace) => {
+        await call(host, 'summon.select', {
+          workspaceId: 'w1',
+          sessionId: 's1',
+          provider: ROSTER,
+          id: 'scribe',
+        });
+        await call(host, 'summon.select', {
+          workspaceId: 'w1',
+          sessionId: 's1',
+          provider: 'expert-package',
+          id: 'ui-designer',
+        });
+
+        expect(seen).toEqual([
+          { previous: undefined, next: 'scribe', before: undefined, slots: 'function' },
+          {
+            previous: 'scribe',
+            next: undefined,
+            before: { provider: ROSTER, id: 'scribe' },
+            slots: 'function',
+          },
+        ]);
+        expect(await readSessionSummon(workspace, 's1')).toEqual({
+          provider: 'expert-package',
+          id: 'ui-designer',
+        });
+      },
+      { provider },
+    );
+  });
+
+  it('提供方拒绝接管时这次改选一个字都不落盘，错误码原样回给客户端', async () => {
+    const provider = rosterProvider({
+      async transition() {
+        throw new ControlError('FIXTURE_REFUSED', '合成提供方拒绝接管。');
+      },
+    });
+    await withSession(
+      async (host, workspace) => {
+        const reply = await call(host, 'summon.select', {
+          workspaceId: 'w1',
+          sessionId: 's1',
+          provider: ROSTER,
+          id: 'scribe',
+        });
+
+        expect(codeOf(reply)).toBe('FIXTURE_REFUSED');
+        expect(await readSessionSummon(workspace, 's1')).toBeUndefined();
+        const records = await openSessionLog({
+          store: workspace.events,
+          sessionId: 's1',
+        }).records();
+        expect(records.some((one) => one.value.type === 'extension')).toBe(false);
+      },
+      { provider },
+    );
+  });
+
+  it('提供方声明不由主模型作答的那一位走到装配时拒绝，文字用提供方给的那一句', async () => {
+    const provider = rosterProvider({
+      resolve: (_context, id) =>
+        id === 'scribe' ? { unrouted: { message: '合成：这一位不由主模型作答。' } } : undefined,
+    });
+    await withSession(
+      async (host, workspace) => {
+        await writeSessionSummon(workspace, 's1', { provider: ROSTER, id: 'scribe' });
+
+        const failure = await summonFactsOf(
+          { host, workspace, sessionId: 's1' } as unknown as WiringInput,
+          [],
+        ).then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+
+        expect(failure).toMatchObject({
+          code: 'SUMMON_NOT_ROUTED',
+          message: '合成：这一位不由主模型作答。',
+        });
+      },
+      { provider },
+    );
   });
 });
 

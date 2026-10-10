@@ -125,6 +125,8 @@ describe('本机命令行经成员运行时槽执行', () => {
       session: 's1',
       workspace: 'w1',
     });
+    // 归并键是这件活的工作项标识：运行时的过程帧据它并入这位成员的卡片。
+    expect(request?.correlationKey).toBe('w-1');
   });
 
   it('只读成员按只读档派活；完全放行只认档案上的显式授权', async () => {

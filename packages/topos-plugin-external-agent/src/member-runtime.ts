@@ -6,6 +6,8 @@
  * 契约由团队插件定义（`@topos/plugin-team` 的 `member-runtimes.ts`）；这里只按结构对齐，不依赖它的包。
  */
 import type { ExternalHostFacade } from './node/host-runtime.js';
+import type { ExternalSummonPorts } from './plugin-lifecycle.js';
+import { adoptExternalSummonSession, type ExternalSummonRequest } from './summon-session.js';
 import { PROVIDER_CAPABILITIES } from './provider-capabilities.js';
 import type { ExternalProvider } from './ports.js';
 
@@ -32,15 +34,25 @@ interface MemberRuntimeTask {
   readonly workspaceId: string;
   readonly signal: AbortSignal;
   readonly onProgress?: ((note: string) => void) | undefined;
+  /** 归并键：本插件为这次任务呈现的帧原样带上它（`correlation.key`），平台与本插件都不解释。 */
+  readonly correlationKey?: string | undefined;
 }
 
 /**
  * `local-cli` 运行时。`runtime()` 取当前打开的用户作用域的运行时门面；取不到即这条执行通道
  * 不可用（例如还没有用户作用域），当场如实报错，不退回别的执行方式。
+ *
+ * 另交召唤接管 `adoptSession`（C8-4）：用户召唤一位由本机命令行执行的 Agent 时整条会话绑给本插件，
+ * 换走或取消召唤时解绑（`summon-session.ts`）。
  */
-export function externalMemberRuntime(runtime: () => ExternalHostFacade | undefined) {
+export function externalMemberRuntime(
+  runtime: () => ExternalHostFacade | undefined,
+  summonPorts: () => ExternalSummonPorts | undefined = () => undefined,
+) {
   return Object.freeze({
     kind: 'local-cli',
+    adoptSession: (request: ExternalSummonRequest) =>
+      adoptExternalSummonSession(summonPorts(), request),
     async run(task: MemberRuntimeTask) {
       const facade = runtime();
       if (facade === undefined) {
@@ -73,6 +85,7 @@ export function externalMemberRuntime(runtime: () => ExternalHostFacade | undefi
         delivery: 'conversation',
         signal: task.signal,
         ...(task.onProgress === undefined ? {} : { onProgress: task.onProgress }),
+        ...(task.correlationKey === undefined ? {} : { correlationKey: task.correlationKey }),
       });
     },
   });

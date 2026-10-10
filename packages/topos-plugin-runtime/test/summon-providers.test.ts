@@ -12,11 +12,15 @@ import {
   pluginPackageGroupsAvailable,
   removePluginSummonable,
   resolvePluginSummon,
+  SummonTransitionCommitError,
+  transitionPluginSummon,
 } from '@/index.js';
 
 const ONE: PluginIdentity = { id: '@fixture/one', version: '1.0.0', generation: 1 };
 const TWO: PluginIdentity = { id: '@fixture/two', version: '1.0.0', generation: 1 };
 const CONTEXT = { workspace: {} as never };
+const SLOTS = { consumers: () => [] };
+const CHANGE = { workspace: {} as never, sessionId: 's1', slots: SLOTS };
 
 function registryWith(
   ...entries: readonly [PluginIdentity, Parameters<typeof summonProviderContribution>[0]][]
@@ -143,5 +147,143 @@ describe('召唤目录', () => {
 
     expect(pluginPackageGroupsAvailable(registry)).toBe(true);
     expect(pluginPackageGroupsAvailable(registry, new Set([ONE.id]))).toBe(false);
+  });
+});
+
+describe('召唤改选的接管', () => {
+  it('改选前后涉及的提供方各问一次：前一位的提供方先收回、后一位的提供方再接管，落定恰好一次', async () => {
+    const order: string[] = [];
+    const registry = registryWith(
+      [
+        ONE,
+        {
+          list: () => [],
+          resolve: () => ({}),
+          async transition(context) {
+            order.push(`one:${String(context.previous)}>${String(context.next)}`);
+            await context.commit();
+            order.push('one:done');
+          },
+        },
+      ],
+      [
+        TWO,
+        {
+          list: () => [],
+          resolve: () => ({}),
+          async transition(context) {
+            order.push(`two:${String(context.previous)}>${String(context.next)}`);
+            await context.commit();
+          },
+        },
+      ],
+    );
+    const commit = vi.fn(async () => {
+      order.push('commit');
+    });
+
+    await transitionPluginSummon(
+      registry,
+      { ...CHANGE, previous: { provider: ONE.id, id: 'a' }, next: { provider: TWO.id, id: 'b' } },
+      commit,
+    );
+
+    expect(order).toEqual(['one:a>undefined', 'two:undefined>b', 'commit', 'one:done']);
+    expect(commit).toHaveBeenCalledTimes(1);
+  });
+
+  it('同一提供方的改选只问一次，前后两位都交给它', async () => {
+    const seen: [string | undefined, string | undefined][] = [];
+    const registry = registryWith([
+      ONE,
+      {
+        list: () => [],
+        resolve: () => ({}),
+        async transition(context) {
+          seen.push([context.previous, context.next]);
+          await context.commit();
+        },
+      },
+    ]);
+
+    await transitionPluginSummon(
+      registry,
+      { ...CHANGE, previous: { provider: ONE.id, id: 'a' }, next: { provider: ONE.id, id: 'b' } },
+      async () => undefined,
+    );
+
+    expect(seen).toEqual([['a', 'b']]);
+  });
+
+  it('不在运行的提供方、专家包与不实现接管的提供方都不问，平台直接落定', async () => {
+    const transition = vi.fn(async (context: { commit(): Promise<void> }) => context.commit());
+    const registry = registryWith(
+      [ONE, { list: () => [], resolve: () => ({}), transition }],
+      [TWO, { list: () => [], resolve: () => ({}) }],
+    );
+    const commit = vi.fn(async () => undefined);
+
+    await transitionPluginSummon(
+      registry,
+      { ...CHANGE, previous: { provider: ONE.id, id: 'a' }, next: { provider: TWO.id, id: 'b' } },
+      commit,
+      new Set([TWO.id]),
+    );
+    await transitionPluginSummon(
+      registry,
+      { ...CHANGE, next: { provider: 'expert-package', id: ONE.id } },
+      commit,
+    );
+
+    expect(transition).not.toHaveBeenCalled();
+    expect(commit).toHaveBeenCalledTimes(2);
+  });
+
+  it('提供方不落定或落定两次即这次改选失败', async () => {
+    const lazy = registryWith([
+      ONE,
+      { list: () => [], resolve: () => ({}), transition: async () => undefined },
+    ]);
+    const twice = registryWith([
+      ONE,
+      {
+        list: () => [],
+        resolve: () => ({}),
+        async transition(context) {
+          await context.commit();
+          await context.commit();
+        },
+      },
+    ]);
+    const commit = vi.fn(async () => undefined);
+    const next = { provider: ONE.id, id: 'a' };
+
+    await expect(transitionPluginSummon(lazy, { ...CHANGE, next }, commit)).rejects.toBeInstanceOf(
+      SummonTransitionCommitError,
+    );
+    await expect(transitionPluginSummon(twice, { ...CHANGE, next }, commit)).rejects.toBeInstanceOf(
+      SummonTransitionCommitError,
+    );
+    expect(commit).toHaveBeenCalledTimes(1);
+  });
+
+  it('提供方拒绝即原样上抛，平台不落定', async () => {
+    const refusal = new Error('拒绝');
+    const registry = registryWith([
+      ONE,
+      {
+        list: () => [],
+        resolve: () => ({}),
+        transition: async () => {
+          throw refusal;
+        },
+      },
+    ]);
+    const commit = vi.fn(async () => undefined);
+
+    await expect(
+      transitionPluginSummon(registry, { ...CHANGE, next: { provider: ONE.id, id: 'a' } }, commit),
+    ).rejects.toBe(refusal);
+    expect(commit).not.toHaveBeenCalled();
   });
 });

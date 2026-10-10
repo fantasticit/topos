@@ -41,10 +41,18 @@ describe('外部 Agent 成员任务执行器', () => {
     const { manager, dispatch } = managerOf();
     const run = createExternalMemberTaskRunner(manager as never)('owner', 'ws');
 
-    const outcome = await run({ ...request, signal: new AbortController().signal });
+    const outcome = await run({
+      ...request,
+      correlationKey: 'w-1',
+      signal: new AbortController().signal,
+    });
 
     expect(outcome).toMatchObject({ status: 'completed', text: REPORT });
-    expect(dispatch.mock.calls[0]?.[0]).toMatchObject({ origin: 'member', member: '清理工' });
+    expect(dispatch.mock.calls[0]?.[0]).toMatchObject({
+      origin: 'member',
+      member: '清理工',
+      correlationKey: 'w-1',
+    });
   });
 
   it('没有结果时返回空结论与原始错误', async () => {
