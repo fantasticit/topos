@@ -8,7 +8,7 @@ describe('createFakeHost', () => {
 
     await expect(
       host.call('plugin.call', {
-        pluginId: 'fixture.team',
+        pluginId: '@fixture/files',
         method: 'desktop-pet.pets.list',
         params: {},
       }),
