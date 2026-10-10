@@ -625,6 +625,14 @@ PLAYWRIGHT_MODULE="$(pwd)/packages/topos-app/node_modules/playwright" \
   主题清单一律拒绝（fail-closed），宿主再按插件所有权核一次；端口关闭或界面撤销即关掉全部订阅；
   宿主一侧结束订阅时推一次 `resync` 并续订。两个分区之间的关系（如「有团队时任务行交给团队分区」）
   不由平台裁决，平台只提供分区自报 inactive。
+  **补（硬切 C6-7，2026-10-09，§23.21）**：分区可在 `surface.report` 里报 `absorbsActivity: true`——可见时
+  App 自带的「任务」分区让出该分区 owner 及其依赖插件的活动行（依赖方向取平台插件依赖图，与无依赖关系的插件
+  无关）；分区经 `conversation.reveal { key }` 把转录滚到**本插件自己**的那张键控卡。
+- `transcript-card` 的**实时卡实例**（硬切 C6-6，2026-10-09，§23.21）：命名空间键控帧可带
+  `display.instance { surface, group?, payload }`（只活在实时帧上，封存拒收，载荷 ≤ 64 KiB）；App 把连着的
+  同 owner 同界面同组键实例收成一组，交给该 owner 声明的 `transcript-card` 界面画（`topos.surface.instances`
+  整组推送 / `client.onInstances`），身份仍是 (owner, key)，别家同键替换不了；平台只画载入中、未能加载、
+  所属插件已停用三态，后两态落到帧随附的描述符通用卡。
 
 需要占主工作区的页面仍是 `route`，使用 app 自身会话页也在使用的 `layout: workspace`，不另造
 单消费者 workbench slot。`conversation-overlay` 不是为具体插件命名的临时口子：它表达“依附当前
@@ -3426,7 +3434,7 @@ project, access{level,extraDirs?}, member, sessionId, workspaceId, signal, onPro
 的依赖；因此 Work（App 的 `@topos/plugin-work/wire` 过渡入口仍被团队活动面板等使用）与 Subagent（删包闭包仍被 App 的 Team
 依赖挡住，Host / CLI 已不挡）两行也不满足关闭判据。
 
-### 23.21 硬切 C6 第二阶段 App 迁移 UX 初稿（S-APP-19 … S-APP-21，v1，2026-10-09，状态：初稿）
+### 23.21 硬切 C6 第二阶段 App 迁移 UX 初稿（S-APP-19 … S-APP-21，v1，2026-10-09，状态：已实现，执行导轨待确认）
 
 用户裁决（2026-10-09，取代 §23.18 的待裁决）：**S-APP-19 选 B**——平台新增通用「实时卡实例」原语，成员卡迁移后与现状
 **截图等价**（成组、执行导轨、流光都保留），原语命名不含领域词、跨 owner 不得替换他人的卡；**S-APP-21 选推荐**——删去 `/`
@@ -3534,3 +3542,47 @@ project, access{level,extraDirs?}, member, sessionId, workspaceId, signal, onPro
 画一行通用提示——本片不画。
 
 未决问题（实现前需裁决）：S-APP-19 执行导轨 B1 / B2（上表，推荐 B2 先落地）。
+
+#### 实现记录（2026-10-09，分支 `feat/plugin-hardcut-team-app`）
+
+**平台原语**（领域无关）：实时卡实例 `display.instance`（§12.2 补）；`surface.report.absorbsActivity`；
+`conversation.reveal { key }`（键 ≤ 128，只认本插件的卡）；`catalog.read { kind: 'avatar', id, path }`（路径 ≤ 512，
+经 `summon.avatar` 取召唤目录里一位的头像）；`declares.mentionSources [{ id, title ≤ 24, hint? ≤ 12, list }]`
+（通用 `@` 候选提供者，经本插件已声明的 control 列举，App 按 owner 显式调用，撤销即落空）；身份章 `avatar.iconSeed`
+（色调按 `seed`、图标按 `iconSeed`，`@topos/ui` 的 `seededIdentityOf`；补它是为了不让同专家的两位成员在活动面板上撞色）。
+
+**Team**：成员四帧经 `withMemberCards` 折成整卡快照（`member-card-store`，折叠规则自 App `transcript-member` 迁入），
+随帧发一张键控卡（键 = 成员 + 工作项、`correlation.key` = 工作项、`activity.waitingLabel`「等待成员」、实例
+`member-cards` / 组键 `members`）；名册 + 黑板（`surface-cards`）、团队活动分区（`surface-activity`，
+`conversation-inspector` order 300 when-active）两块界面；取数 control `team.cards.board` / `team.activity.read`
+（工作项树直接读 Work 的存储，`involvedWorkTreeOf` 自 App 迁入）；`team.mentions.list` 供 `@` 候选。
+
+**App**：成员行、TeamBoard、看板读取、团队活动面板、工作项树、过渡期活动行、启动台团队目录槽与 `/` 的团队分区删除；
+活动面板只剩通用行（依赖方去重）；`ExternalExecutionLookup.member` 改为不透明 `label`；不再依赖 `@topos/plugin-team`。
+
+**执行导轨（待确认）**：用户裁决要求导轨保留在成员卡里，但外部运行时的过程段是 External 的会话投递段，画在 App 转录里，
+Team 的 iframe 拿不到。本片按 **B2 过渡**落地：导轨留在转录顶层（D14 形态，段头带成员标签与目录），成员卡只有身份、
+指令、结论与原因；**B1**（External 经 G7 成员运行时槽把结构化过程流交给 Team、Team 在卡内自画）归 C8-4，需用户确认。
+截图对照里成员卡内不再有导轨，这是唯一一处与初稿不等价的地方。
+
+**对照截图**（`PHASE=impl`，28 张 `*-impl.png`，亮 / 暗 / 窄）：成员卡与团队分区由 Team 自己的预览页
+（`vite.preview.config.ts` + `test/surface-preview`，快照由真实折叠出口算出）截实现真身；平台三态由
+`gallery/live-card-impl.html`（真 `LiveInstanceGroup`）截；输入区由 `app.html?group=1` 截。除导轨外逐项等价：
+卡头身份章 / 标签 / 状态 / 目录、正文 markdown、失败原因块、成组外观；团队分区抬头、统计、主理人卡、分段进度、名册、
+依赖图与详情；三态说明行与通用卡；`/` 只剩召唤项、`@` 的「当前小队成员」一节。
+
+**Wire**：`test/host/team-member-cards-wire.test.ts`（真实出口 → 宿主出口编码 → App 转录同键一张、带实例；CLI 每帧一行、
+不打载荷；真 Host `plugin.list` 投影两块界面、`plugin.call` 调得到两个 control——这条 Wire 打红过一次：两个 control
+声明了却没接分发）；`test/host/team-mention-source-wire.test.ts`。
+
+**变异**（均逐字节还原）：`@` 提供者放过别家召唤 Team 红 1；实例身份不含 owner（跨 owner 替换）App 红 1；同键不替换
+App 红 1；成组不分 owner App 红 1；端口不按 owner 取界面 App 红 1；活动面板去重方向反转 App 红 4；让位判据放宽为
+「报了即让」App 红 1（补用例前 0 红，已补）；让位只认依赖不认自身 App 红 1；control 不分发 验收红 1。
+
+**三行关闭判据重验**：Team——五平台包包名 0/0/0/0/0、领域字节门禁零命中；删 {team, 验收包} 后全仓 build 与平台五包
+typecheck 零错误（随后恢复，`--frozen-lockfile --offline` 复装）；空 catalog 与 Team 全量通过 → **关闭**。Subagent——删
+{subagent, team, workflow, 验收包} 后同样零错误 → **关闭**。Work——App 只剩外部 Agent 那一处 `@topos/plugin-work/wire`
+窄入口（6 行，C8）→ **待迁出**。台账 23 关闭 / 3 待迁出。
+
+**验证**：core 3308、Team 954（另真浏览器 4）、App 3380 + 真浏览器 131、Host 1190、CLI 1029、`@topos/ui` 104 通过；
+验收包全量 763/766，余下 3 条中 2 条单独重跑通过（负载超时），1 条是 Work 过渡允许表的过期项（已缩表）；`pnpm test:tools` 241 通过。
