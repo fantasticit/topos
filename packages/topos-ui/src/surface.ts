@@ -23,7 +23,7 @@ export interface SurfaceSession {
  * 小队目录里的一支，**只摆「能不能在这儿改」用得上的那几栏**。
  *
  * 写成结构类型而不是直接用 `SummonCard`：判这件事只用得上三栏，而页面那一侧
- * （`@topos/plugin-team`）手里的也正是这三栏。要一整张卡的话，页面就得为了判一个
+ * （提供这一屏的插件界面）手里的也正是这三栏。要一整张卡的话，页面就得为了判一个
  * 布尔值去认识宿主那份清单的全部形状。
  */
 export interface TeamCatalogEntry {
@@ -43,7 +43,7 @@ export interface TeamCatalogSlotProps {
    *
    * **不给即一张卡都不摆编辑入口。**
    */
-  readonly editActionOf?: ((team: TeamCatalogEntry) => (() => void) | undefined) | undefined;
+  readonly editActionOf?: ((entry: TeamCatalogEntry) => (() => void) | undefined) | undefined;
   /**
    * 页面在这一屏上改过几次小队。**变了就该重新取一次目录**——宿主那份清单没有推送，
    * 不看这一格的话，用户刚建完一支小队、回到目录里找不到它。
@@ -57,7 +57,7 @@ export type TeamCatalogSlot = (props: TeamCatalogSlotProps) => ReactNode;
  * Agent 目录里的一位，**只摆「这一位在这儿能做什么」用得上的那一栏**。
  *
  * 与 {@link TeamCatalogEntry} 同一形态、同一个理由：判这几件事只用得上标识，
- * 而页面那一侧（`@topos/plugin-team`）手里的档案本来就按标识索引。要一整张卡的话，
+ * 而页面那一侧（提供这一屏的插件界面）手里的档案本来就按标识索引。要一整张卡的话，
  * 页面就得为了答三个问题去认识宿主那份清单的全部形状。
  */
 export interface AgentCatalogEntry {
@@ -173,7 +173,7 @@ export interface SurfaceContext {
    *
    * 唯一真相是「Agent 运行时」那一档的配置，而那份配置住在
    * `@topos/plugin-external-agent` 里——页面不许引它（CLAUDE.md 只认三条横向依赖，
-   * `team → external-agent` 不在其中）。于是照 `preview.seam` 那条样板办：留一个位置，
+   * 小队插件到外部运行时插件这一条不在其中）。于是照 `preview.seam` 那条样板办：留一个位置，
    * 提供方由宿主传。
    *
    * **缺省一个都不接**：不给时那张运行时表只剩「Topos 内置」加已存档案里的远程，

@@ -113,10 +113,10 @@
         }
       ],
       "controls": [
-        "agent.list",
-        "agent.save",
-        "agent.remove",
-        "agent.remote.probe",
+        "team.agents.list",
+        "team.agents.save",
+        "team.agents.remove",
+        "team.agents.probe",
         "team.save",
         "team.read",
         "team.remove",
@@ -127,7 +127,7 @@
       ],
       "mentionSources": [
         {
-          "id": "members",
+          "id": "squad-roster",
           "title": "当前小队成员",
           "hint": "小队成员",
           "list": "team.mentions.list"

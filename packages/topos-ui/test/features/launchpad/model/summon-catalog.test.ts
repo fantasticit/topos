@@ -394,7 +394,7 @@ describe('agent 名 → 头像', () => {
           provider: '@fixture/roster',
           id: 'research',
           lead: 'chief',
-          avatar: 'avatars/team.png',
+          avatar: 'avatars/squad.png',
           members: [
             { id: 'chief', role: 'leader', avatar: 'avatars/chief.png' },
             { id: 'writer', role: 'member', avatar: 'avatars/writer.png' },

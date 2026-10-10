@@ -42,7 +42,7 @@ import styles from './summon.module.css';
  * 「本工作区」那张表的「⋯」菜单上，那张表整个撤了。收进详情而不是摆回卡面，
  * 是因为一片网格里每张卡都挂两枚操作钮时，用户第一眼读到的是一排按钮而不是一排人。
  *
- * **随应用提供的那些两件都给不出**：它们的正文住在包里，`agent.save` 只写
+ * **随应用提供的那些两件都给不出**：它们的正文住在包里，提供方插件的保存方法只写
  * `<ws>/agents/`。判据与动作合在一格（`AgentCatalogSlotProps` 上写着为什么）。
  */
 export interface SummonDetailActions {

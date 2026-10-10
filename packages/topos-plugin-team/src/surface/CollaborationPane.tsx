@@ -522,7 +522,7 @@ export function CollaborationPane(props: {
                  * 同一位（宿主的清单本来就把自建档案一起摆出来）还会在一屏上出现两次。
                  *
                  * **两类仍然分得出来，靠的是操作入口在不在场**，不靠一个组头：
-                 * 随应用提供的那些正文住在包里、`agent.save` 只写 `<ws>/agents/`，
+                 * 随应用提供的那些正文住在包里、`team.agents.save` 只写 `<ws>/agents/`，
                  * 改不动也删不掉，于是 `editActionOf` / `removeActionOf` 对它们回
                  * `undefined`，那张卡上不摆这两枚。
                  *

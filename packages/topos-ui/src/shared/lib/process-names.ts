@@ -77,67 +77,11 @@ export const PROCESS_KIND_LABELS: Readonly<Record<string, string>> = {
 };
 
 /**
- * **谁在干**的标签。
- *
- * `self` 不标：那是缺省，处处标一遍等于处处没标。其余几类各自是一句用户真的需要
- * 知道的话——尤其 `job`：那是一件**正在后台跑着**的事，不标出来的话它和一条 agent
- * 顺手记下的清单项在屏幕上完全一样。
- *
- * 认不出的分类**原样显示**：`assignee` 在协议里是不透明字符串，将来长出新值时
- * 一个陌生的词比一个被吞掉的状态强得多。
- *
- * ## 为什么这里有**两套**键
- *
- * 运行时把成员这一支执行者改成了**带命名空间的信封**（`topos-pluggable-core` D5），线上那个
- * 字段取的是**派发键** `topos.team.member`；裸的 `member` 是改造之前落盘的旧形状（C6 随团队
- * 迁出时一并处理，design §23.4：旧工作项的裸执行者读到即报错）。子代理那一支已由其插件在
- * 自己的描述符里给出执行者标签（硬切 C5），这张表不再认它。
- *
- * ## 为什么住在这里，而不是 `TaskListCard.tsx`
- *
- * 这张表最初就长在 `TaskListCard.tsx` 里。活跃条目浮坞（`ActiveDock.tsx`）接进来
- * 之后需要显示同一件事（`assignee === 'job'`），而它不该从一个组件文件 import
- * 一张纯字符串表——那只是把耦合换个方向。这份文件本来就是**零依赖的措辞表**
- * （`toolLabelOf` / `processState` / `isDoneStatus` 都住这儿），一张
- * `assignee → 中文` 的表天然属于它。移出来之后 `TaskListCard.tsx` 与
- * `ActiveDock.tsx` 各自从这里 import，两处显示的词因此**保证是同一个字符串**，
- * 不会出现"卡片写后台作业、面板写后台"这种漂移。
- */
-export const ASSIGNEE_LABELS: Readonly<Record<string, string>> = {
-  job: '后台作业',
-  'topos.external-agent': 'Agent 运行时',
-  'topos.team.member': '团队成员',
-  // 改造之前落盘的那些项报的是裸值，见上。
-  member: '团队成员',
-  user: '待处理',
-};
-
-/**
- * 一件事的 assignee 标签，一处判据、一处表。
- *
- * **不只是表要共用，"该不该标"这条判据本身也要共用。** 此前 `TaskListCard.tsx`
- * 与 `ActiveDock.tsx` 各写了一份"`undefined` / `self` 不标，其余都标"——两处代码
- * 长得几乎一样，直到有一天其中一处漏改（review 实测过一次：面板只对 `job` 标，
- * 卡片对所有非 `self` 标，`assignee: 'user'`——**正等着用户本人动手**的那一条——
- * 在面板上和普通清单项长得一模一样）。判据与表并成一个函数，两处消费者
- * （`TaskListCard.tsx`、`ActiveDock.tsx`）都从这里 import，谁也不再自己判一遍。
- *
- * 返回 `undefined` 就是"这一件不该标"；返回字符串就是**该显示的那句话**，
- * 认不出的分类原样透传（见 `ASSIGNEE_LABELS` 上方的说明）。
- */
-export function assigneeLabelOf(assignee: string | undefined): string | undefined {
-  if (assignee === undefined || assignee === 'self') {
-    return undefined;
-  }
-  return labelIn(ASSIGNEE_LABELS, assignee) ?? assignee;
-}
-
-/**
  * 受阻卡在什么上。**四档要配齐**：`awaiting-quota` 是 `BLOCK_REASON_KINDS` 里的正式
  * 一档（`plugin-work` 的 `tools.ts` 还在提示词里教模型怎么写它），漏掉的后果是屏幕上
  * 出现字面量 `awaiting-quota`。
  *
- * **这张表从 `TaskListCard.tsx` 搬到这里，理由与 `ASSIGNEE_LABELS` 那次逐字相同**：
+ * **这张表从 `TaskListCard.tsx` 搬到这里**：
  * 第二个消费者出现了（团队活动面板的成员卡要说得出「它在等你」与「它在等配额」的
  * 区别）。抄第二份的结局这个仓库已经吃过一次——两处显示的词漂移，而两处都不报错。
  */

@@ -389,6 +389,18 @@ const GENERIC_WORD_EXEMPTIONS: readonly { readonly file: string; readonly word: 
   { file: 'packages/topos-core/test/exec/no-network-or-quota.test.ts', word: 'memory' },
   // 外部 agent 委派读的是 A2A 协议 Task 结果上的 `artifacts` 字段（协议自己的字段名），不是交付物能力。
   { file: 'packages/topos-host/src/agent-delegate.ts', word: 'artifacts' },
+  /*
+   * 专家包清单的 `expertType: team` 是第三方资产格式（design §23.4 / §18）：core 的解析 / 名册 / 物化与它们
+   * 自己的用例必然出现这个词，平台只经 `expertPackageShapeOf` 把它映射为「一组」，不是 Team 插件的能力键。
+   * 与 `team-platform-domain-bytes` 的 `ASSET_FORMAT_ALLOWLIST` 逐文件一致。
+   */
+  { file: 'packages/topos-core/src/expert/package.ts', word: 'team' },
+  { file: 'packages/topos-core/test/expert/package.test.ts', word: 'team' },
+  { file: 'packages/topos-core/test/expert/roster.test.ts', word: 'team' },
+  { file: 'packages/topos-core/test/expert/package-avatar.test.ts', word: 'team' },
+  { file: 'packages/topos-core/test/node/expert-package.test.ts', word: 'team' },
+  { file: 'packages/topos-core/test/composition/expert-package-definitions.test.ts', word: 'team' },
+  { file: 'packages/topos-core/test/protocol/summon.test.ts', word: 'team' },
 ];
 
 function genericWordExempt(relativePath: string, identifier: string): boolean {

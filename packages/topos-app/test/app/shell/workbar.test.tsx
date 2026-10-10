@@ -169,10 +169,10 @@ describe('沉浸式工作栏说得出当前状态', () => {
    * 字是文案，改得动，“谁出标题”改不得。
    */
   it('自带工作台导航的插件也走同一条标题带', () => {
-    render(<AppWorkbar route="agent-collaboration" routeTitle="智能体" connected={true} />);
+    render(<AppWorkbar route="fixture-workbench" routeTitle="智能体" connected={true} />);
 
     expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(
-      'agent-collaboration',
+      'fixture-workbench',
     );
   });
 

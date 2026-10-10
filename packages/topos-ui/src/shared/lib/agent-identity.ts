@@ -334,30 +334,6 @@ export function noticeToneOf(level: string | undefined): AgentTone {
 }
 
 /**
- * 「谁在干」那枚标签的色调。
- *
- * `self` 不该走到这里（缺省不标签）。其余四类各占一档：后台作业、子代理、团队成员、
- * 待你处理——最后一类必须是暖色，它是**唯一一类等着人动手**的。
- */
-export function assigneeToneOf(assignee: string | undefined): AgentTone {
-  if (assignee === 'job') {
-    return 'teal';
-  }
-  /*
-   * **两套键，与 `ASSIGNEE_LABELS` 同一条理由**（那边写了长的）：运行时把这两支
-   * 执行者改成了带命名空间的信封（D5），线上取的是派发键；而改造之前落盘的项
-   * 重放出来仍是裸值。少了裸值那一半，老项的标签会掉回中性色。
-   */
-  if (assignee === 'topos.team.member' || assignee === 'member') {
-    return 'cyan';
-  }
-  if (assignee === 'user') {
-    return 'amber';
-  }
-  return 'slate';
-}
-
-/**
  * 请求卡按落点取色：等着人点的最要紧，答完的收进中性。
  *
  * **`pending` 单独给一位，不由 `status` 推。** 状态说不出来（`undefined`）有两种

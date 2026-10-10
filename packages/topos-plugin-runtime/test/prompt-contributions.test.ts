@@ -20,26 +20,26 @@ describe('插件提示词动态标志声明', () => {
       'leader',
       promptContribution({
         dir: '/fixture/prompts',
-        flagNames: ['teamLeader', 'teamAdmin', 'plugin.fixture'],
+        flagNames: ['leadMode', 'adminMode', 'plugin.fixture'],
       }),
     );
 
     expect(materializePluginPromptFlags(registry)).toEqual({
-      teamAdmin: false,
-      teamLeader: false,
+      adminMode: false,
+      leadMode: false,
       'plugin.fixture': false,
     });
   });
 
   it.each([
-    { flagNames: 'teamLeader' },
+    { flagNames: 'leadMode' },
     { flagNames: null },
     { flagNames: {} },
     { flagNames: [1] },
     { flagNames: [''] },
     { flagNames: ['team-leader'] },
-    { flagNames: ['!teamLeader'] },
-    { flagNames: ['teamLeader', 'teamLeader'] },
+    { flagNames: ['!leadMode'] },
+    { flagNames: ['leadMode', 'leadMode'] },
   ])('拒绝非法动态标志声明 %#', (value) => {
     const registry = createPluginContributionRegistry();
     registry.register(first, 'prompt', 'leader', { dir: '/fixture/prompts', ...value });
@@ -53,11 +53,11 @@ describe('插件提示词动态标志声明', () => {
     const registry = createPluginContributionRegistry();
     registry.register(first, 'prompt', 'leader', {
       dir: '/fixture/first',
-      flagNames: ['teamLeader'],
+      flagNames: ['leadMode'],
     });
     registry.register(second, 'prompt', 'conflict', {
       dir: '/fixture/second',
-      flagNames: ['teamLeader'],
+      flagNames: ['leadMode'],
     });
     registry.register(second, 'prompt', 'invalid', {
       dir: '/fixture/second',
@@ -65,11 +65,11 @@ describe('插件提示词动态标志声明', () => {
     });
 
     expect(materializePluginPromptFlags(registry, new Set([first.id]))).toEqual({
-      teamLeader: false,
+      leadMode: false,
     });
   });
 
-  it.each(['teamLeader', null])(
+  it.each(['leadMode', null])(
     'promptContribution 不得在注册前吞掉非法 flagNames：%s',
     (flagNames) => {
       const registry = createPluginContributionRegistry();
@@ -90,31 +90,31 @@ describe('插件提示词动态标志声明', () => {
     const registry = createPluginContributionRegistry();
     registry.register(first, 'prompt', 'leader', {
       dir: '/fixture/prompts',
-      flagNames: ['teamLeader'],
+      flagNames: ['leadMode'],
     });
     registry.register(first, 'prompt', 'admin', {
       dir: '/fixture/prompts',
-      flagNames: ['teamLeader'],
+      flagNames: ['leadMode'],
     });
 
-    expect(materializePluginPromptFlags(registry)).toEqual({ teamLeader: false });
+    expect(materializePluginPromptFlags(registry)).toEqual({ leadMode: false });
   });
 
   it('两个 owner 声明同名动态标志时 fail closed', () => {
     const registry = createPluginContributionRegistry();
     registry.register(first, 'prompt', 'leader', {
       dir: '/fixture/first',
-      flagNames: ['teamLeader'],
+      flagNames: ['leadMode'],
     });
     registry.register(second, 'prompt', 'leader', {
       dir: '/fixture/second',
-      flagNames: ['teamLeader'],
+      flagNames: ['leadMode'],
     });
 
     expect(() => materializePluginPromptFlags(registry)).toThrowError(
       expect.objectContaining({
         code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT',
-        flagName: 'teamLeader',
+        flagName: 'leadMode',
       }) satisfies Partial<PluginPromptFlagDeclarationError>,
     );
   });

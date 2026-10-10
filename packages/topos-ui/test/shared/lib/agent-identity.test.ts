@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   AGENT_TONES,
-  assigneeToneOf,
   expertIdentityOf,
   memberIdentityOf,
   noticeToneOf,
@@ -218,13 +217,6 @@ describe('状态色调', () => {
     expect(noticeToneOf('error')).not.toBe(noticeToneOf('warn'));
     expect(noticeToneOf('info')).toBe('slate');
     expect(noticeToneOf(undefined)).toBe('slate');
-  });
-
-  it('「谁在干」三类各占一档，认不出的走中性', () => {
-    const tones = ['job', 'member', 'user'].map((who) => assigneeToneOf(who));
-    expect(new Set(tones).size).toBe(3);
-    expect(assigneeToneOf('auditor')).toBe('slate');
-    expect(assigneeToneOf(undefined)).toBe('slate');
   });
 
   it('未决请求与已答请求不同色——等着人点的那张必须扎眼', () => {
