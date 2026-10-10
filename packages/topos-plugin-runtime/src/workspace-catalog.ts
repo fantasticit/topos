@@ -12,8 +12,10 @@ import {
 import { pluginPackageDigest } from './package-digest.js';
 import { stageRuntimeDependencies } from './runtime-dependencies.js';
 
+/** 只摘要发行策略选中的包：未选中的包不进目录，摘要它只会白读整棵包树。 */
 async function workspacePluginPackages(
   workspaceRoot: string,
+  selected: ReadonlySet<string>,
 ): Promise<readonly BundledPluginPackage[]> {
   const packagesRoot = path.join(workspaceRoot, 'packages');
   const directories = (await readdir(packagesRoot, { withFileTypes: true }))
@@ -31,7 +33,7 @@ async function workspacePluginPackages(
       continue;
     }
     const parsed = JSON.parse(text) as Readonly<Record<string, unknown>>;
-    if (parsed.toposPlugin === undefined) {
+    if (parsed.toposPlugin === undefined || !selected.has(parsed.name as string)) {
       continue;
     }
     // eslint-disable-next-line no-await-in-loop -- digest order must follow the sorted package inventory.
@@ -54,10 +56,14 @@ export async function generateWorkspaceBundledPluginCatalog(
   policyText: string,
   profile: string,
 ): Promise<BundledPluginCatalog> {
+  const policy = parsePluginDistributionPolicy(policyText);
+  const selected = new Set(
+    (policy.profiles[profile]?.plugins ?? []).map((selection) => selection.package),
+  );
   return generateBundledPluginCatalog(
-    parsePluginDistributionPolicy(policyText),
+    policy,
     profile,
-    await workspacePluginPackages(workspaceRoot),
+    await workspacePluginPackages(workspaceRoot, selected),
   );
 }
 
