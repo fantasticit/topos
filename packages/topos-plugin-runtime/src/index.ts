@@ -40,6 +40,7 @@ export {
   InvalidSummonListingError,
   listPluginSummonables,
   pluginPackageGroupsAvailable,
+  pluginSummonProviderRunning,
   removePluginSummonable,
   resolvePluginSummon,
   SummonTransitionCommitError,

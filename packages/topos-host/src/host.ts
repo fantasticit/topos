@@ -274,6 +274,8 @@ export class ToposHost {
   }
 
   closePluginBackgroundServices(): Promise<void> {
+    // 收场第一步：此后的插件排空是进程退出，不是插件失败——召唤不因此取消。
+    stopSummonProviderDrain(this);
     return this.pluginBackgroundServices.close();
   }
 

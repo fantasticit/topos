@@ -125,6 +125,18 @@ function providerFor(
   );
 }
 
+/**
+ * 这个提供方此刻是否在运行（当前一代 active、且在启用集合里）。与召唤、装配判「提供方不在运行」
+ * 同一个判据：停用、排空、加载失败、未装一律算不在运行。
+ */
+export function pluginSummonProviderRunning(
+  registry: PluginContributionRegistry | undefined,
+  provider: string,
+  enabledPluginIds?: ReadonlySet<string>,
+): boolean {
+  return providerFor(registry, provider, enabledPluginIds) !== undefined;
+}
+
 /** 问引用的提供方：这一位在不在、换成谁的人格。只问 `provider` 指名的那一个插件。 */
 export async function resolvePluginSummon(
   registry: PluginContributionRegistry | undefined,

@@ -23,6 +23,7 @@ import {
 import { createLocalProcessPolicy } from './local-process-deployment.js';
 
 import { refreshPluginBackgroundServices } from './capability-rpc.js';
+import { sweepOrphanedSummons } from './summon-release.js';
 import { createBootstrapBook, type BootstrapBook } from './bootstrap-credential.js';
 import { launcherIdentityOf } from './launcher-identity.js';
 import { removeDaemonEndpoint } from './daemon-endpoint.js';
@@ -454,6 +455,8 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     });
     hostRef.current = host;
     await refreshPluginBackgroundServices(host);
+    // 启用集合兑现之后：提供方加载失败的那些召唤在后台取消（不拖住开放监听）。
+    sweepOrphanedSummons(host);
     return await wireDaemon({
       options,
       target,
