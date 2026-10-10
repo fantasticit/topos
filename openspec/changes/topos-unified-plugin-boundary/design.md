@@ -3851,7 +3851,9 @@ typecheck 零错误（随后恢复，`--frozen-lockfile --offline` 复装）；�
 - **测试归属**：Host 的 `external-agent-rpc` / `external-session-validation` 删除（行为由 owner `session-bind.test.ts` 接）；
   Host 与 CLI 里点 External 名的门禁（收场专名、工作项存储租用、CLI 静态命令与 standalone 调用）迁入验收包；共享 UI 的
   External 工具身份用例与既有中性用例重复，删除；契约用例的示例插件标识中性化；App 品牌图许可文件改中性文件名
-  `agent-product-icons.txt`（App 经 `@topos/ui` 仍分发这几枚图）。验收包约二十份 External 用例不再经宿主门面，改经
+  `agent-product-icons.txt`，只留 App 经 `@topos/ui` 仍分发的 Claude / OpenAI / Gemini 三家；本插件界面内嵌的四家（含 Antigravity）
+  另带一份 `licenses/agent-product-icons.txt` 随插件包分发（列入 `package.json#files`，README 注明来源），desktop 铺包后的
+  plugin-catalog 里已核对在场，验收 `desktop-plugin-catalog-staging` 钉住「声明分发且源包确有的每一项都铺进 catalog」。验收包约二十份 External 用例不再经宿主门面，改经
   `fixtures/external-owner.ts`：owner 控制方法（任务、详情、日志、绑定）、通用会话上下文、Work 自己的存储与通用 BlobStore。
 - **门禁**：验收新增 `external-agent-platform-domain-bytes`——平台五包整树（源码、用例、脚本、包与构建配置、Rust 壳）加轨迹
   插件源码零领域字节，扫描器与 App 门禁共用（`fixtures/external-domain-scan.ts`），按 git 忽略口径排除铺包产物；豁免只有两份

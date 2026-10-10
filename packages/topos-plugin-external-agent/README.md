@@ -63,3 +63,7 @@ Windows 支持常见 `.cmd` 入口。为避免批处理二次解析改变参数�
 本次真实验收环境为 Windows、Codex `0.139.0`、模型 `gpt-5.4-mini`。未指定模型会使用本机 CLI 默认配置，其可用性取决于版本和账户；检查就绪不保证每个模型均可执行。Claude Code 未出现在本机 PATH，其协议已有模拟契约验证，真实运行兼容性尚未验收。
 
 架构、UX 事前设计和逐项验证见 [设计 change](../../openspec/changes/topos-external-agent/design.md) 与 [验收记录](../../openspec/changes/topos-external-agent/verification.md)。
+
+## 品牌资源与许可
+
+界面里的 Claude、OpenAI（Codex）、Gemini 与 Antigravity 标志随本插件包分发，来源与许可见 [`licenses/agent-product-icons.txt`](licenses/agent-product-icons.txt)：前三者取自 CC Switch / Lobe Icons（MIT），Antigravity 为 Google 官方 Press Assets，Google 保留其品牌与商标权。

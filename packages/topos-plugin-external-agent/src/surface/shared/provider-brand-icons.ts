@@ -1,5 +1,5 @@
 /**
- * 本地品牌资源，来源与许可见 topos-app 的 public/licenses/agent-product-icons.txt（随应用分发）。
+ * 本地品牌资源，来源与许可见本插件包的 `licenses/agent-product-icons.txt`（随插件包分发）。
  *
  * **住在 shared 而不是某一个功能目录里**：它有两个消费者——外部 Agent 配置页，以及
  * 输入框 `@` 菜单里那张执行者表。放在其中一个功能的私有目录下，另一个要用就得跨模块
