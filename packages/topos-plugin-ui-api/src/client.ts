@@ -6,6 +6,7 @@ import {
   type PluginSurfaceRequest,
   type PluginSurfaceResponse,
 } from './index.js';
+import { randomSurfaceId } from './random-id.js';
 import { adoptDocumentStyleNonce } from './style-nonce.js';
 
 interface ParentEndpoint {
@@ -118,7 +119,7 @@ function browserEnvironment(): PluginSurfaceEnvironment {
     adoptStyleNonce: () => {
       adoptDocumentStyleNonce(document);
     },
-    randomId: () => crypto.randomUUID(),
+    randomId: randomSurfaceId,
   };
 }
 

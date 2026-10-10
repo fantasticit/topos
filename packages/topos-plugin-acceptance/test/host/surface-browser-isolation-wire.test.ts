@@ -76,7 +76,7 @@ window.addEventListener('message', (event) => {
 </script></body></html>`;
 }
 
-/** 父页面放在回环源上：与桌面端一样处于安全上下文，界面里的 `crypto.randomUUID` 才可用。 */
+/** 父页面放在回环源上（安全上下文与否，由下方摘掉 `randomUUID` 的初始化脚本另行演示）。 */
 async function serveParent(html: string): Promise<Server> {
   const server = createServer((_request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -115,6 +115,13 @@ async function loadSurface(host: ToposHost, port: number, surfaceId: string) {
     }
   });
   page.on('pageerror', (error) => blocked.push(String(error)));
+  /*
+   * 演非安全上下文：每个 frame 里都摘掉 `crypto.randomUUID`（它只在安全上下文里存在）。
+   * 桌面壳的父源是否算安全上下文未经核实，界面的连接与调用不得依赖它。
+   */
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(Crypto.prototype, 'randomUUID');
+  });
   await page.exposeFunction('surfaceCall', async (capability: string, input: unknown) => {
     const row = (input ?? {}) as { method?: string; params?: Record<string, unknown> };
     if (capability === 'workspace.list') {
