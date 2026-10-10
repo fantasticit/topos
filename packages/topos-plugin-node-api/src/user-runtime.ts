@@ -21,8 +21,16 @@ export interface PluginUserRuntime {
   /** 组合根已经裁剪并固定的进程环境；插件不得回退读取全局 process.env。 */
   readonly environment: Readonly<Record<string, string | undefined>>;
   openWorkspace(workspaceId: string): Promise<WorkspaceContext>;
-  /** 新建一条普通会话（与界面新建同一条路：登记、进列表、通知客户端），返回会话标识。 */
-  createSession(workspaceId: string): Promise<string>;
+  /**
+   * 新建一条普通会话（与界面新建同一条路：登记、进列表、通知客户端），返回会话标识。
+   *
+   * `prepare` 在会话进列表、通知客户端**之前**执行；它失败则整条撤回（不登记、不进列表、不通知），
+   * 错误原样抛给调用方。插件要「建好就是带着自己状态的会话」时用它，不必先露出一条空白会话。
+   */
+  createSession(
+    workspaceId: string,
+    options?: { readonly prepare?: ((sessionId: string) => Promise<void>) | undefined },
+  ): Promise<string>;
   /** 写一条安全审计；标识与时刻由组合根补。 */
   audit(event: Omit<SecurityAuditEvent, 'id' | 'at'>): Promise<void>;
   /**

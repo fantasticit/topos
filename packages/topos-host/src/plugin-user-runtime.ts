@@ -22,8 +22,18 @@ function hostUserRuntime(host: ToposHost): PluginUserRuntime {
     pid: host.pid,
     environment: host.env,
     openWorkspace: (workspaceId: string) => host.workspaceOf(workspaceId),
-    async createSession(workspaceId: string) {
-      return (await host.createSession(undefined, workspaceId)).sessionId;
+    async createSession(
+      workspaceId: string,
+      options?: Parameters<PluginUserRuntime['createSession']>[1],
+    ) {
+      const prepare = options?.prepare;
+      return (
+        await host.createSession(
+          undefined,
+          workspaceId,
+          prepare === undefined ? undefined : (session) => prepare(session.sessionId),
+        )
+      ).sessionId;
     },
     audit: (event: Parameters<PluginUserRuntime['audit']>[0]) =>
       host.security.noteGovernance(event),

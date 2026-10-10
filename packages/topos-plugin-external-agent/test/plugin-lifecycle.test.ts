@@ -199,6 +199,45 @@ describe('外部 Agent 插件生命周期', () => {
     });
   });
 
+  it('委派会话工厂把绑定交给宿主在进列表前做，绑定失败整条撤回并原样报错', async () => {
+    const access = userRuntime();
+    const prepared: string[] = [];
+    access.createSession = vi.fn(
+      async (_workspaceId: string, options?: { prepare?: (id: string) => Promise<void> }) => {
+        prepared.push('child');
+        await options?.prepare?.('child');
+        return 'child';
+      },
+    );
+    const lifecycle = createExternalPluginLifecycle({
+      createOwnedRuntime: () => ({ ready: Promise.resolve(), close: vi.fn() }) as never,
+      createHostFacade: () => ({ openSession: vi.fn() }) as never,
+    });
+    const user = scope('user', 'local');
+    const workspace = scope('workspace', 'default');
+    const session = scope('session', 'owner');
+    const currentRun = run('local', 'default', 'owner');
+    await lifecycle.contribution.openUser?.(
+      context('user', user, undefined, {
+        [PLUGIN_USER_RUNTIME_CAPABILITY]: { open: () => access },
+      }),
+    );
+    await lifecycle.contribution.openWorkspace?.(context('workspace', workspace, user));
+    await lifecycle.contribution.openSession?.(context('session', session, workspace));
+    await lifecycle.contribution.openRun?.(
+      context('run', scope('run', 'run'), session, {
+        'run.context': { current: () => currentRun },
+      }),
+    );
+
+    const factory = lifecycle.sessionFactoryFor(currentRun);
+    await expect(factory?.('default', { agent: 'missing', project: '/nowhere' })).rejects.toThrow();
+    expect(access.createSession).toHaveBeenCalledWith('default', {
+      prepare: expect.any(Function),
+    });
+    expect(prepared).toEqual(['child']);
+  });
+
   it('run lease 与 workspace/session 关闭只作用于 owner runtime 的对应作用域', async () => {
     const quiesce = vi.fn();
     const closeSession = vi.fn();

@@ -590,6 +590,8 @@ export class ToposHost {
   async createSession(
     sessionId: string | undefined,
     workspaceId: string | undefined,
+    /** 进列表、通知客户端之前的准备；失败整条撤回（见 `PluginUserRuntime.createSession`）。 */
+    prepare?: (session: HostSession) => Promise<void>,
   ): Promise<HostSession> {
     const workspace = workspaceId ?? this.selectedWorkspaceId;
     if (workspace === null || workspace === undefined) {
@@ -604,8 +606,11 @@ export class ToposHost {
     const session = this.sessions.create(id, workspace, Date.now());
     try {
       await openHostPluginSessionScope(this, workspace, id);
+      await prepare?.(session);
     } catch (error) {
       this.sessions.remove(id);
+      // 准备失败的那条会话连插件数据作用域一起收回：它从未进过列表，也不该留着作用域。
+      await closeHostPluginSessionScope(this, workspace, id).catch(() => undefined);
       await this.heldLocks.release(id);
       throw error;
     }

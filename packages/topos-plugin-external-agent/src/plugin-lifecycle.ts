@@ -155,9 +155,11 @@ function sessionFactoryFor(
     if (user.closed) {
       throw new Error('外部 Agent 用户作用域已经关闭。');
     }
-    const sessionId = await binding.access.createSession(workspaceId);
-    await bindEngineSession(binding.ports, { workspaceId, sessionId, ...selection });
-    return sessionId;
+    // 绑定在会话进列表之前做完；绑定失败整条撤回，列表与日志都不留这条会话。
+    return binding.access.createSession(workspaceId, {
+      prepare: (sessionId) =>
+        bindEngineSession(binding.ports, { workspaceId, sessionId, ...selection }),
+    });
   };
 }
 

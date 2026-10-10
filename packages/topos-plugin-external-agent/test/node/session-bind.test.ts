@@ -28,7 +28,7 @@ afterEach(async () => {
   await rm(project, { recursive: true, force: true });
 });
 
-async function rig(existing: readonly SessionEvent[] = []) {
+async function rig(existing: readonly SessionEvent[] = [], failAppend = false) {
   const { docs } = managerFixture();
   await upsertExternalProfile(docs, {
     id: 'codex',
@@ -42,6 +42,9 @@ async function rig(existing: readonly SessionEvent[] = []) {
     openSession: async () => ({
       log: {
         append: async (events: readonly SessionEvent[]) => {
+          if (failAppend) {
+            throw new Error('APPEND_FAILED');
+          }
           rows.push(...events);
           return { from: 1, to: rows.length };
         },
@@ -60,7 +63,17 @@ const request = (overrides: Partial<{ agent: string; project: string }> = {}) =>
 });
 
 describe('固定引擎会话绑定', () => {
-  it('先写归属、再落绑定、最后留绑定留痕', async () => {
+  it('归属与绑定留痕一次追加；追加失败撤掉刚落的绑定，日志与绑定都不留痕', async () => {
+    const { docs, rows, ports } = await rig([], true);
+
+    await expect(bindEngineSession(ports, request())).rejects.toThrow('APPEND_FAILED');
+    expect(rows).toEqual([]);
+    expect(await readExternalBinding(docs, 's', { userId: 'local', workspaceId: 'w' })).toBe(
+      undefined,
+    );
+  });
+
+  it('落绑定，再把归属与绑定留痕写进日志', async () => {
     const { docs, rows, ports } = await rig();
 
     await bindEngineSession(ports, request());
