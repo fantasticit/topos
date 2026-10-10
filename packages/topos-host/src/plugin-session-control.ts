@@ -70,12 +70,33 @@ export function sessionClaimantOf(host: ToposHost, sessionId: string): string | 
   return tables.get(host)?.sessions.get(sessionId)?.pluginId;
 }
 
-/** 认领者发布的队列快照；`undefined` 即平台队列。 */
+/**
+ * 归属者在**没有认领**这条会话时发布的快照（例如宿主重启后、会话还没打开、它一激活就先报一份）。
+ * 只按会话记、带发布者；读的时候只认与日志归属事实相同的那一位——别的插件报了也不作数。
+ */
+const heldSnapshots = new WeakMap<ToposHost, Map<string, Map<string, readonly QueuedItem[]>>>();
+
+function heldSnapshotTable(host: ToposHost) {
+  let table = heldSnapshots.get(host);
+  if (table === undefined) {
+    table = new Map();
+    heldSnapshots.set(host, table);
+  }
+  return table;
+}
+
+/** 认领者发布的队列快照（没有认领时退到归属者发布的那一份）；`undefined` 即平台队列。 */
 export function publishedQueueOf(
   host: ToposHost,
   sessionId: string,
 ): readonly QueuedItem[] | undefined {
-  return tables.get(host)?.sessions.get(sessionId)?.queue;
+  const claimed = tables.get(host)?.sessions.get(sessionId)?.queue;
+  if (claimed !== undefined) {
+    return claimed;
+  }
+  // 按发布者分开记：别的插件报的覆盖不了归属者那一份。
+  const holder = holders.get(host)?.get(sessionId);
+  return holder === undefined ? undefined : heldSnapshots.get(host)?.get(sessionId)?.get(holder);
 }
 
 /** 平台在一句输入被认领时记下认领者；不经插件端口，插件无从自报。 */
@@ -224,6 +245,40 @@ function publicItems(items: readonly PluginSessionQueueItem[]): readonly QueuedI
   return Object.freeze(items.map(({ id, text, at }) => Object.freeze({ id, text, at })));
 }
 
+/**
+ * 没认领这条会话时发布队列快照：只给**归属者**留这条路（宿主重启后它一激活就先报一份，界面的
+ * 「正在恢复」占位据此原位替换）。归属此刻还不知道（会话没打开、日志没读）时先记下，读时再按日志
+ * 归属核对；已知归属是别的插件即拒。
+ */
+function publishHeld(
+  host: ToposHost,
+  pluginId: string,
+  session: PluginSessionRef,
+  items: readonly PluginSessionQueueItem[] | undefined,
+): void {
+  const holder = holders.get(host)?.get(session.sessionId);
+  if (holder !== undefined && holder !== pluginId) {
+    throw new PluginSessionNotOwnedError(pluginId, session.sessionId);
+  }
+  const table = heldSnapshotTable(host);
+  let byPlugin = table.get(session.sessionId);
+  if (byPlugin === undefined) {
+    byPlugin = new Map();
+    table.set(session.sessionId, byPlugin);
+  }
+  if (items === undefined) {
+    byPlugin.delete(pluginId);
+  } else {
+    byPlugin.set(pluginId, publicItems(items));
+  }
+  if (
+    holder === pluginId &&
+    host.sessions.get(session.sessionId)?.workspaceId === session.workspaceId
+  ) {
+    host.emitQueue(session.sessionId);
+  }
+}
+
 /** 按插件身份签发会话控制端口；插件运行时把它绑进生命周期上下文。 */
 export function createPluginSessionControl(
   host: ToposHost,
@@ -260,7 +315,12 @@ export function createPluginSessionControl(
       };
     },
     publishQueue(session, items) {
-      const claim = requireOwned(host, pluginId, session);
+      const claim = ownedClaim(host, pluginId, session);
+      if (claim === undefined) {
+        publishHeld(host, pluginId, session, items);
+        return;
+      }
+      heldSnapshots.get(host)?.get(session.sessionId)?.delete(pluginId);
       if (items === undefined) {
         delete claim.queue;
       } else {

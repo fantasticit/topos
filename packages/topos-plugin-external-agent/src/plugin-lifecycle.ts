@@ -272,6 +272,10 @@ function openHostRuntime(
   // 召唤接管要靠会话输入认领才生效：组合根没签发会话控制时不交接管端口（接管当场拒）。
   user.docs = sessionInputs === undefined ? undefined : host.context.docs;
   user.unpublish = port.publish(controlRuntime);
+  // 运行时恢复完之后先为本插件占着的会话各报一份队列快照：宿主重启后的「正在恢复」占位据此原位替换。
+  void runtime.ready
+    .then(() => (user.closed ? undefined : sessionInputs?.publishHeldQueues()))
+    .catch(() => undefined);
 }
 
 function lifecycleContribution(

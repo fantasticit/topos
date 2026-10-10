@@ -30,6 +30,7 @@ import type { AuthorizeTask, ExternalTask } from '../../task-types.js';
 import { bindingForRoutedInput, createBoundSessionInputs } from './bound-session.js';
 import { createExternalSessionInputContext, type ExternalSessionInputPorts } from './context.js';
 import { createConversationInputs } from './conversation.js';
+import { publishHeldQueues } from './held-queues.js';
 import { actOnExternalQueue } from './queue.js';
 import type { ExternalRuntimeBaseOptions, ExternalRuntimeHostOptions } from '../host-runtime.js';
 
@@ -107,6 +108,15 @@ export function createExternalSessionInputs(ports: ExternalSessionInputPorts) {
       return inputTaskAuthorizer((request) => host.ask(session, request))(authorization);
     }) satisfies AuthorizeTask,
     isDelegated: (session: PluginSessionRef) => delegated.has(session),
+    /** 激活后先为本插件占着的会话各报一份队列快照（空队列也报，`held-queues.ts`）。 */
+    publishHeldQueues: () =>
+      publishHeldQueues({
+        userId: ports.userId,
+        docs: ports.docs,
+        control: ports.control,
+        task: (taskId, sessionId, workspaceId) =>
+          ports.runtime().getTask(taskId, sessionId, workspaceId),
+      }),
     async quiesce(): Promise<void> {
       host.close();
       await conversations.quiesce();
