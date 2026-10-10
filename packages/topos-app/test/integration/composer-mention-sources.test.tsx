@@ -2,7 +2,7 @@
  * 输入框 `@` 列表里插件贡献的候选节（通用 `@` 候选提供者，design §23.22）。
  *
  * 平台只认来源给的节标题、名称、说明与头像种子：节标题原样画、候选选中插入一条 Agent 提及，
- * 键盘上下走的是「外部接收方 → 插件候选 → 文件」同一条线。占位句里的词取有候选的来源声明的提示。
+ * 键盘上下走的是「插件候选 → 文件」同一条线。占位句里的词取有候选的来源声明的提示。
  */
 import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -74,10 +74,9 @@ function composer(input: { onSend?: ReturnType<typeof vi.fn>; port?: MentionPort
 /* 浮层经 `DocumentOverlay` portal 到 `document.body`，因此一律查 `baseElement`。 */
 describe('`@` 列表里插件贡献的候选节', () => {
   it.each([
-    [0, 'agent', 'codex'],
-    [1, 'expert', 'slide-developer'],
-    [3, 'file', 'uploads/readme.md'],
-  ])('外部接收方、插件候选和文件共存时，键盘索引 %i 选择正确对象', async (steps, kind, id) => {
+    [0, 'expert', 'slide-developer'],
+    [2, 'file', 'uploads/readme.md'],
+  ])('插件候选和文件共存时，键盘索引 %i 选择正确对象', async (steps, kind, id) => {
     const view = render(
       <AppComposer
         mentions={mentions()}
@@ -87,13 +86,6 @@ describe('`@` 列表里插件贡献的候选节', () => {
         dispatch={vi.fn()}
         onSend={vi.fn()}
         files={[{ id: 'uploads/readme.md', name: 'readme.md', origin: 'workspace' }]}
-        recipients={{
-          options: [{ id: 'codex', label: 'Codex' }],
-          project: 'D:/project',
-          onOpen: vi.fn(),
-          onConfigure: vi.fn(),
-          onProjectChange: vi.fn(),
-        }}
       />,
     );
     await userEvent.click(view.baseElement.querySelector('[data-composer-input]')!);

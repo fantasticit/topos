@@ -160,7 +160,9 @@ export interface LiveState {
   readonly lastUserModelProfileId: string;
   readonly lastUserThinkingValue?: string | undefined;
   readonly lastUserSessionId?: string | undefined;
-  readonly lastUserExternalProject?: string | undefined;
+  /** 上一次提交交给插件的附注（接管重发要原样带上）。 */
+  readonly lastUserAnnotations?:
+    Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
   readonly lastError: string;
 }
 
@@ -222,7 +224,8 @@ export type LiveAction =
     }
   | {
       readonly type: 'local-user';
-      readonly externalProject?: string | undefined;
+      readonly annotations?:
+        Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
       readonly sessionId: string;
       readonly text: string;
       /*
@@ -349,7 +352,7 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
       lastUserModelProfileId: action.modelProfileId ?? '',
       lastUserThinkingValue: action.thinkingValue,
       lastUserSessionId: action.sessionId,
-      lastUserExternalProject: action.externalProject,
+      lastUserAnnotations: action.annotations,
     };
   }
   if (action.type === 'answered') {

@@ -9,6 +9,30 @@ import type { ExternalTask } from './task-types.js';
  */
 export const EXTERNAL_SPEECH_FRAME = pluginEventType('@topos/plugin-external-agent', 'speech');
 
+/** 实时帧：外部轮次的脚注卡（键控、实时卡实例，交给本插件的 `turn-footer` 界面画）。 */
+export const EXTERNAL_TURN_FRAME = pluginEventType('@topos/plugin-external-agent', 'turn');
+
+/**
+ * 这一轮的脚注卡：键 = 本轮指令，实例载荷只带「哪条会话的哪个任务、哪一轮」，界面自己去读用量。
+ * 界面画不出来（插件停用、打不开）时平台照描述符画一张只有标题的通用卡。
+ */
+export function externalTurnFooterEvent(
+  task: Pick<ExternalTask, 'id' | 'ownerSessionId'>,
+  instructionId: string,
+) {
+  return unknownAgentEvent(EXTERNAL_TURN_FRAME, {
+    type: EXTERNAL_TURN_FRAME,
+    display: {
+      title: '本轮执行信息',
+      key: `turn:${instructionId}`,
+      instance: {
+        surface: 'turn-footer',
+        payload: { sessionId: task.ownerSessionId, taskId: task.id, instructionId },
+      },
+    },
+  });
+}
+
 /** 发言者：名字原样显示，产品种子取品牌图标，挂名与目录可缺。 */
 export interface ExternalSpeaker {
   readonly name: string;

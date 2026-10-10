@@ -29,7 +29,7 @@ import {
   type SurfaceComposerPort,
   type SurfacePanelOpener,
 } from './plugin-surface-hosting.js';
-import { useSurfacePanelOpener } from './plugin-surface-panel-context.js';
+import { useSurfaceOwnRoutes, useSurfacePanelOpener } from './plugin-surface-panel-context.js';
 import {
   performConversationRequest,
   performWorkspaceRequest,
@@ -269,7 +269,9 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   dismiss.current = props.onDismiss;
   const platform = useRef<SurfacePlatform>({});
   const openPanel = useSurfacePanelOpener();
+  const ownRoutes = useSurfaceOwnRoutes()?.(props.surface.pluginId);
   platform.current = {
+    ...(props.navigation === undefined && ownRoutes !== undefined ? { navigation: ownRoutes } : {}),
     ...(openPanel === undefined ? {} : { openPanel }),
     ...(props.composer === undefined ? {} : { composer: props.composer }),
     ...(props.panelInput === undefined ? {} : { panelInput: props.panelInput }),

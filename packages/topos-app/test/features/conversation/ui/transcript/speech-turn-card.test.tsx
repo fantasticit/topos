@@ -1,5 +1,5 @@
 /**
- * **外部 Agent 那一轮要看得出不是主 Agent 干的。**
+ * **另一位发言者 那一轮要看得出不是主 Agent 干的。**
  *
  * 两者此前走的是**同一个** `<article data-role="assistant">`：只把头像里那枚品牌标志换成
  * 一个通用的 `>_`、名字换成执行者名。实测的现象是"读下来像同一个人说了两段话"——看不出
@@ -49,7 +49,7 @@ function externalTranscript(speaker: Record<string, unknown> = SPEAKER): Transcr
   ].reduce(applyFrame, emptyTranscript());
 }
 
-describe('外部 Agent 的执行卡', () => {
+describe('另一位发言者 的执行卡', () => {
   it('外部那一轮有自己的卡边界，主 Agent 那一轮没有', () => {
     const { container } = render(
       <TranscriptPane transcript={externalTranscript()} session={IDLE} />,

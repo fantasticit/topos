@@ -1,7 +1,6 @@
 import { WorkspaceHeader } from './WorkspaceHeader.js';
 import { AppComposerDock } from './AppComposerDock.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
-import { useExternalWorkflow, lastExternalInputOf } from './use-external-workflow.js';
 import { PluginPanelLayer, panelLayerPropsOf } from './PluginPanelLayer.js';
 import { useWorkspaceHolderGate, withQueueRestoring } from './use-holder-gate.js';
 import { PluginInputRequestSurfaces } from '@/app/composition/PluginInputRequestSurfaces.js';
@@ -360,18 +359,7 @@ export function AppWorkspace(props: AppProps) {
     dispatch,
     liveDispatch,
   );
-  const { start: handleNew, ...external } = useExternalWorkflow({
-    lastInput: lastExternalInputOf(live),
-    bridge,
-    state,
-    workspaces,
-    dispatch,
-    dispatchLive,
-    capabilities: live.capabilities,
-    current,
-    sessions,
-    onNativeNew: handleNativeNew,
-  });
+  const handleNew = handleNativeNew;
   const navigation = useWorkspaceNavigation({
     files: fileState.files,
     pagePreview,
@@ -402,8 +390,6 @@ export function AppWorkspace(props: AppProps) {
         <NativeWindowControls />
         <StartupCurtainGate ready={bridge !== undefined} />
         <AppOnboarding
-          externalEntry={external.externalEntry}
-          onExternalAgent={external.chooseExternal}
           bridge={bridge}
           connected={live.connected}
           bootstrapped={live.bootstrapped}
@@ -450,10 +436,8 @@ export function AppWorkspace(props: AppProps) {
           }
           overlays={
             <>
-              {external.dialog}
               {state.overlay === 'settings' ? (
                 <LazyAppSettings
-                  externalAgents={external.port}
                   {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
                     diagnostics: diagnostics,
                     diagnosticsExtensions: diagnosticSurfaces,
@@ -491,7 +475,15 @@ export function AppWorkspace(props: AppProps) {
             </>
           }
         >
-          <PluginPanelLayer {...panelLayerPropsOf(appearance, bridge, live.pluginCatalog, current)}>
+          <PluginPanelLayer
+            {...panelLayerPropsOf(
+              (route) => dispatch({ type: 'route', route }),
+              appearance,
+              bridge,
+              live.pluginCatalog,
+              current,
+            )}
+          >
             <ConversationWorkspace
               {...(pluginRoute.layout === undefined ? {} : { routeLayout: pluginRoute.layout })}
               queuedItems={queue?.items ?? []}
@@ -501,8 +493,6 @@ export function AppWorkspace(props: AppProps) {
               userName={live.userName}
               current={current}
               transcript={transcript ?? emptyTranscript()}
-              agentActivity={external.agentActivity}
-              externalTurnActions={external.turnActions}
               {...historicalColumns}
               {...fileState.conversationProps}
               conversationService={conversationService}
@@ -537,8 +527,6 @@ export function AppWorkspace(props: AppProps) {
                     current,
                     transcript.lastSeq,
                   )}
-                  externalBinding={external.binding}
-                  recipients={external.recipients}
                   state={{
                     workspaceId: state.workspaceId,
                     currentSessionId: state.currentSessionId,
@@ -607,7 +595,6 @@ export function AppWorkspace(props: AppProps) {
               management={
                 <WorkspaceRoutes
                   appearance={appearance}
-                  externalAgents={external.port}
                   actions={actions}
                   workspaces={workspaces}
                   onSelectWorkspace={handleSelectWorkspace}

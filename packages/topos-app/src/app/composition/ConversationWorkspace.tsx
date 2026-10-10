@@ -103,7 +103,6 @@ export interface ConversationWorkspaceProps {
       }
     | undefined;
   readonly composer: ReactNode;
-  readonly agentActivity?: ReactNode;
   readonly overlays?:
     | {
         readonly appearance?: AppearancePlatformPort | undefined;
@@ -123,7 +122,6 @@ export interface ConversationWorkspaceProps {
           | undefined;
       }
     | undefined;
-  readonly externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   readonly error: ReactNode;
   /** 「在……中查看」：打开文件来源所属插件的界面；不给即不摆这个入口。 */
   readonly onOpenLibrary?: (() => void) | undefined;
@@ -304,7 +302,6 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
     workspaceFiles: props.workspaceFiles,
     view: props.view,
     onOpenWorkspaceFiles: props.onOpenWorkspaceFiles,
-    agentActivityAvailable: props.agentActivity !== undefined,
   });
   const overlays = useConversationOverlays(props);
   const header = props.header({
@@ -404,7 +401,6 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                                   ? {}
                                   : { historicalRunIds: props.historicalRunIds })}
                                 session={props.current}
-                                externalTurnActions={props.externalTurnActions}
                                 files={transcriptFiles}
                                 filesOmitted={props.filesOmitted}
                                 scrollPaneRef={view.setPane}
@@ -467,7 +463,6 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                 files={props.files}
                 fileActions={props.fileActions}
                 onOpenExternally={props.onOpenExternally}
-                agentActivity={props.agentActivity}
                 sections={inspectorSectionsOf(props)}
                 {...activityPluginsOf(props)}
               />

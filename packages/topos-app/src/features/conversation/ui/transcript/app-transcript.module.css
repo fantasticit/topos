@@ -164,7 +164,7 @@
 }
 
 .assistant {
-  /* 外部运行时那一段与本产品自己那一段同一条左缘：段与段之间不靠缩进表达从属。 */
+  /* 另一位发言者那一段与本产品自己那一段同一条左缘：段与段之间不靠缩进表达从属。 */
   --assistant-content-inset: 0px;
   display: flex;
   flex-direction: column;
@@ -689,7 +689,7 @@
 /*
  * **这一轮到哪一步了：一枚圆点 + 一句话的胶囊。**
  *
- * 它此前叫 `.externalState`，因为只有外部 Agent 那一轮摆得出状态；主 Agent 走的是另
+ * 它此前叫 `.externalState`，因为只有另一位发言者那一轮摆得出状态；主 Agent 走的是另
  * 一条路（一行灰字 + `data-assistant-status` 的相位着色）。`turnStateOf` 把两边合成一个
  * 闭集之后，**这枚胶囊两边共用**——名字再说 external 就是在骗读代码的人：他会以为主
  * Agent 那一支还在别处另有一套，然后去找那套不存在的东西。

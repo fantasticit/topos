@@ -79,3 +79,12 @@ export {
   useComposerAddress,
   type ComposerAddress,
 } from '@/features/conversation/ui/composer/composer-address.js';
+export {
+  holderGateOf,
+  holderPlaceholderOf,
+  type HolderGate,
+} from '@/features/conversation/model/composer/holder-gate.js';
+export {
+  HolderNotice,
+  type HolderNoticeActions,
+} from '@/features/conversation/ui/composer/HolderNotice.js';

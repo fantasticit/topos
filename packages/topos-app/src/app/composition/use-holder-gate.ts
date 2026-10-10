@@ -8,9 +8,8 @@ import type { AppAction, AppState } from '@/app/composition/app-state.js';
 import { refreshPluginCatalog } from '@/app/composition/host-commands.js';
 import type { LiveAction, LiveState } from '@/app/composition/live-state.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
-import { holderGateOf } from '@/features/conversation/model/composer/holder-gate.js';
+import { holderGateOf, type HolderNoticeActions } from '@/features/conversation/index.js';
 import type { QueueRestoring } from '@/features/conversation/model/index.js';
-import type { HolderNoticeActions } from '@/features/conversation/ui/composer/HolderNotice.js';
 
 interface HolderBridge {
   call(method: string, params?: Record<string, unknown>): Promise<unknown>;

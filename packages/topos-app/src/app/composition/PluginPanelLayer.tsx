@@ -8,7 +8,10 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import type { SurfaceReport } from '@topos/plugin-contract';
 
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
-import { SurfacePanelContext } from '@/app/routing/plugin-surface-panel-context.js';
+import {
+  SurfaceOwnRoutesContext,
+  SurfacePanelContext,
+} from '@/app/routing/plugin-surface-panel-context.js';
 import {
   activeCatalogSurfaces,
   type PluginCatalogRow,
@@ -48,6 +51,8 @@ export function PluginPanelLayer(props: {
     | Readonly<{ sessionId: string; title: string; pulse: number; phase?: string | undefined }>
     | undefined;
   readonly children: ReactNode;
+  /** 跳到某个插件页面（route 槽界面的标识）；会话页里的插件界面只拿得到自己插件的那几个。 */
+  readonly onOpenRoute?: ((surfaceId: string) => void) | undefined;
 }) {
   const [panel, setPanel] = useState<OpenPanel | null>(null);
   const [report, setReport] = useState<SurfaceReport>({});
@@ -76,42 +81,69 @@ export function PluginPanelLayer(props: {
     () => (panel === null ? undefined : panelSurfaceOf(catalog, panel.pluginId, panel.surfaceId)),
     [catalog, panel],
   );
+  const { onOpenRoute } = props;
+  const ownRoutes = useCallback(
+    (pluginId: string) => {
+      if (onOpenRoute === undefined) {
+        return undefined;
+      }
+      const routes = activeCatalogSurfaces(catalog, 'route').filter(
+        (surface) => surface.pluginId === pluginId,
+      );
+      const targets = Object.fromEntries(
+        routes.map((surface) => [surface.id, `plugin-route:${pluginId}:${surface.id}`]),
+      );
+      return {
+        targets,
+        open(handle: string) {
+          const target = routes.find((surface) => targets[surface.id] === handle);
+          if (target !== undefined) {
+            onOpenRoute(target.id);
+          }
+        },
+      };
+    },
+    [catalog, onOpenRoute],
+  );
   return (
-    <SurfacePanelContext.Provider value={open}>
-      {props.children}
-      {panel === null || surface === undefined || props.bridge === undefined ? null : (
-        <AppDrawer
-          open
-          size="large"
-          title={report.label ?? surface.title}
-          styles={{ wrapper: { maxWidth: '100vw' } }}
-          destroyOnHidden
-          onClose={() => setPanel(null)}
-        >
-          <div data-plugin-panel={surface.id} style={{ height: '100%' }}>
-            <PluginSurfaceHost
-              key={panel.generation}
-              active
-              appearance={props.appearance}
-              bridge={props.bridge}
-              {...(props.conversation === undefined ? {} : { conversation: props.conversation })}
-              panelInput={panel.input}
-              onReport={(next) => setReport((previous) => ({ ...previous, ...next }))}
-              onDismiss={() => {
-                setPanel(null);
-                return true;
-              }}
-              surface={surface}
-            />
-          </div>
-        </AppDrawer>
-      )}
-    </SurfacePanelContext.Provider>
+    <SurfaceOwnRoutesContext.Provider value={ownRoutes}>
+      <SurfacePanelContext.Provider value={open}>
+        {props.children}
+        {panel === null || surface === undefined || props.bridge === undefined ? null : (
+          <AppDrawer
+            open
+            size="large"
+            title={report.label ?? surface.title}
+            styles={{ wrapper: { maxWidth: '100vw' } }}
+            destroyOnHidden
+            onClose={() => setPanel(null)}
+          >
+            <div data-plugin-panel={surface.id} style={{ height: '100%' }}>
+              <PluginSurfaceHost
+                key={panel.generation}
+                active
+                appearance={props.appearance}
+                bridge={props.bridge}
+                {...(props.conversation === undefined ? {} : { conversation: props.conversation })}
+                panelInput={panel.input}
+                onReport={(next) => setReport((previous) => ({ ...previous, ...next }))}
+                onDismiss={() => {
+                  setPanel(null);
+                  return true;
+                }}
+                surface={surface}
+              />
+            </div>
+          </AppDrawer>
+        )}
+      </SurfacePanelContext.Provider>
+    </SurfaceOwnRoutesContext.Provider>
   );
 }
 
 /** 组合根只传会话事实（与 `pluginComposerAddonsOf` 同形）。 */
 export function panelLayerPropsOf(
+  onOpenRoute: (surfaceId: string) => void,
   appearance: AppearancePlatformPort,
   bridge: PanelBridge | undefined,
   catalog: readonly PluginCatalogRow[],
@@ -120,6 +152,7 @@ export function panelLayerPropsOf(
     | undefined,
 ) {
   return {
+    onOpenRoute,
     appearance,
     catalog,
     ...(bridge === undefined ? {} : { bridge }),

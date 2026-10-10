@@ -1,8 +1,4 @@
 import { Button } from 'antd';
-import {
-  AgentConversationSettings,
-  type ExternalAgentPort,
-} from '@/features/external-agent/index.js';
 import { X } from '@phosphor-icons/react';
 import { Fragment, type ReactNode } from 'react';
 import type { SecurityPort } from '@/features/security/model/index.js';
@@ -72,7 +68,6 @@ function ShortcutPane(props: {
 }
 
 function availablePanes(props: {
-  readonly externalAgents?: ExternalAgentPort | undefined;
   readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   readonly archived?: ArchivedPort | undefined;
   readonly onSaveName?: ((displayName: string) => void) | undefined;
@@ -83,7 +78,6 @@ function availablePanes(props: {
   readonly security?: SecurityPort | undefined;
 }): readonly PlatformSettingsPane[] {
   return [
-    ...(props.externalAgents ? (['agent-conversation'] as const) : []),
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
     'shortcuts',
     'model',
@@ -144,7 +138,6 @@ function SettingsNav(props: {
 }
 
 export function AppSettings(props: {
-  externalAgents?: ExternalAgentPort | undefined;
   initialPane?: 'user' | 'model';
   /** 保留给通用设置容器的颜色方案；不再用于装配主题插件页。 */
   scheme?: AppState['scheme'];
@@ -296,9 +289,6 @@ export function AppSettings(props: {
             />
           </header>
           <div className={styles.content} data-settings-scroll="true">
-            {pane === 'agent-conversation' && props.externalAgents ? (
-              <AgentConversationSettings port={props.externalAgents} />
-            ) : null}
             {pane === 'model' ? (
               <ModelCenter
                 models={models}

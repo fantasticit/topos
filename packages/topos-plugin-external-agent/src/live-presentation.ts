@@ -1,7 +1,11 @@
 import type { SessionContext, SessionEvent } from '@topos/core';
 import type { AgentEvent } from '@topos/core/protocol';
 import { externalFileMessage, externalFilePaths } from './file-message.js';
-import { externalMessageEvent, speakerOfTask } from './conversation-message.js';
+import {
+  externalMessageEvent,
+  externalTurnFooterEvent,
+  speakerOfTask,
+} from './conversation-message.js';
 import { createProviderPresentation, providerThought } from './presentation.js';
 import { restorePresentationFiles } from './presentation-restore.js';
 import type { ProviderEvent, ProviderResult } from './ports.js';
@@ -61,6 +65,7 @@ export function createExternalPresentation(options: ExternalPresentationOptions)
           text: '',
           messageId: '__topos_state',
         });
+        await options.record(task, [externalTurnFooterEvent(task, view.instruction)]);
         return;
       }
       if (event.kind === 'result') {

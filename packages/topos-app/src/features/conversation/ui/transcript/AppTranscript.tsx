@@ -115,7 +115,6 @@ const SETTLED: UiSession['phase'] = 'idle';
 
 function TranscriptPaneView(props: {
   footer?: import('react').ReactNode;
-  externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   transcript: TranscriptState;
   session: UiSession | undefined;
   /**
@@ -280,7 +279,6 @@ function TranscriptPaneView(props: {
                     ) : (
                       <AssistantTurn
                         rows={block.rows}
-                        externalTurnActions={props.externalTurnActions}
                         today={today}
                         phase={item.index === blocks.length - 1 ? phase : SETTLED}
                         pendingIds={pendingIds}
@@ -556,7 +554,7 @@ function TurnFace(props: { speaker: string | undefined; product: string | undefi
 }
 
 /**
- * 这一轮的**段头**：谁 / 跑在谁身上 / 到哪一步 / 在哪儿干的。四格，本产品自己那一段与外部运行时
+ * 这一轮的**段头**：谁 / 跑在谁身上 / 到哪一步 / 在哪儿干的。四格，本产品自己那一段与另一位发言者
  * 那一段走**同一个**组件——两边各画一份的下场是其中一边少了整段身份。
  *
  * 从 `AssistantTurn` 里分出来是圈复杂度逼出来的（那个函数已到上限），但这条线本来就该在：
@@ -568,7 +566,7 @@ function TurnHead(props: {
   label?: string | undefined;
   showState?: boolean;
   speaker: string | undefined;
-  /** 这一段挂在谁名下（外部运行时说得出时）。 */
+  /** 这一段挂在谁名下（另一位发言者说得出时）。 */
   whose: string | undefined;
   /** 发言者的产品种子（插件帧 `speech` 给的不透明值）。 */
   product: string | undefined;
@@ -636,7 +634,6 @@ function TurnHead(props: {
 }
 
 function AssistantTurn(props: {
-  externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   rows: readonly GuiRow[];
   today: number;
   phase: UiSession['phase'];
@@ -753,9 +750,6 @@ function AssistantTurn(props: {
               marker={{ 'data-copy-row': copyId }}
             />
           )}
-          {props.rows.some((row) => row.speaker)
-            ? props.externalTurnActions?.(props.rows.find((row) => row.speaker)?.runId ?? '')
-            : null}
           {durationMs === undefined || summarized ? null : (
             <span className={styles.duration} data-assistant-duration={String(durationMs)}>
               {durationTextOf(durationMs)}
@@ -1083,7 +1077,7 @@ const UNSETTLED_ACTIVITY: ReadonlySet<string> = new Set(['running', 'pending', '
  * 这一轮此刻是什么状态。**闭集，且是判据的唯一出处**——段根的 `data-turn-state`、
  * 胶囊摆不摆、胶囊上的字与色，四处读的都是这一个返回值。
  *
- * 此前它是两处：外部那一位走 `externalExecutionOf`（一枚带圆点的胶囊），主 Agent 走
+ * 此前它是两处：另一位发言者走一枚带圆点的胶囊，主 Agent 走
  * `assistantStatus`（一行灰字）。同一个屏幕上两种说法，而**漏档只会漏在被遗忘的那一处**
  * ——「主 Agent 在等派出去的那段过程」这一档此前就落在主 Agent 那一支的缺省里，屏幕上写的是
  * 「已完成」，而它一件事都没办完。

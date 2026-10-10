@@ -3,8 +3,8 @@
  *
  * ## 这一份为什么存在
  *
- * 那枚胶囊此前只归外部 Agent 用，类名与属性都叫 `external`；`turnStateOf` 把主 Agent
- * 与外部 Agent 的状态合成一个闭集之后，**同一枚胶囊两边都在用**，而名字还说着 external
+ * 那枚胶囊此前只归另一位发言者 用，类名与属性都叫 `external`；`turnStateOf` 把主 Agent
+ * 与另一位发言者 的状态合成一个闭集之后，**同一枚胶囊两边都在用**，而名字还说着 external
  * ——`rules/ux-design-principles.md` §4.2「同一类东西用同一套视觉语言」，语言统一了名字
  * 就得跟上。
  *

@@ -11,3 +11,17 @@ export const SurfacePanelContext = createContext<SurfacePanelOpener | undefined>
 export function useSurfacePanelOpener(): SurfacePanelOpener | undefined {
   return useContext(SurfacePanelContext);
 }
+
+/**
+ * 会话页里的插件界面跳到**本插件自己**的页面（route 槽）：按调用方插件给出它自己的那几个页面句柄，
+ * 别家的页面不在里面。
+ */
+export type SurfaceOwnRoutes = (
+  pluginId: string,
+) => { readonly targets: Readonly<Record<string, string>>; open(handle: string): void } | undefined;
+
+export const SurfaceOwnRoutesContext = createContext<SurfaceOwnRoutes | undefined>(undefined);
+
+export function useSurfaceOwnRoutes(): SurfaceOwnRoutes | undefined {
+  return useContext(SurfaceOwnRoutesContext);
+}

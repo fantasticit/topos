@@ -224,54 +224,9 @@ describe('壁纸档下的内容层', () => {
   });
 
   /**
-   * **插件页的外部 Agent 卡片同样是内容层。**
+   * **转录里另一位发言者 那一轮的卡也是内容层。**
    *
-   * 外部 Agent 的 CLI 卡**不是组件库画的底**（逐个量过：卡片元素自己那条模块规则就是唯一一层，
-   * 祖先链上从 `.grid` 到 `body` 全是 `rgba(0, 0, 0, 0)`），所以判据落在模块样式上。
-   *
-   * 样式直接写在 `background` 上，因此判据指向实际模块规则。
-   */
-  it('外部 Agent 卡片在壁纸档不挡光，没有壁纸时仍是实色', () => {
-    const cards: readonly (readonly [string, string, string])[] = [
-      ['features/external-agent/ui/external-agent.module.css', '.card', 'background'],
-    ];
-
-    for (const [relative, selector, property] of cards) {
-      const locals = localVariables(parseCss(sheet(relative)).declarations);
-      const value = ruleOf(relative, selector, property);
-
-      expect(moduleOpacityOf(value, locals, { 'data-bg-image': 'on' })).toBe(0);
-      expect(moduleOpacityOf(value, locals, {})).toBe(1);
-    }
-  });
-
-  /**
-   * **卡片里的那些"井"不跟着透。**
-   *
-   * 输入框、下拉框底下压着的不是壁纸而是卡片自己让出去的那片空，透了就没有井沿了
-   * ——用户看到的是一排只剩一圈描边的空框。这条裁决上一轮定在 `.composer`
-   * 与 `.taskSearch` 上，这里照同一条走。
-   *
-   * 它同时是**这份改动唯一的护栏**：外部 Agent 那份样式里有三处 `hsl(var(--card))`，
-   * 一次 sed 全替会把选择框与输入坞一起掀掉，而屏幕上不会有任何东西报错。
-   */
-  it('外部 Agent 那一页里的输入井在壁纸档仍是实色', () => {
-    const relative = 'features/external-agent/ui/external-agent.module.css';
-    const locals = localVariables(parseCss(sheet(relative)).declarations);
-
-    for (const selector of ['.center select', '.composer']) {
-      expect(
-        moduleOpacityOf(ruleOf(relative, selector, 'background'), locals, {
-          'data-bg-image': 'on',
-        }),
-      ).toBe(1);
-    }
-  });
-
-  /**
-   * **转录里外部 Agent 那一轮的卡也是内容层。**
-   *
-   * 用户原话：图片主题下，对话区里外部 Agent 那一轮（品牌标志 + 路径 + 状态胶囊 +
+   * 用户原话：图片主题下，对话区里另一位发言者 那一轮（品牌标志 + 路径 + 状态胶囊 +
    * 若干执行命令行）**整张卡是一块不透明的深色，壁纸透不上来**。它是这一批「内容层
    * 让路」里漏掉的一处：转录正文本身早就不刷底了，只有这一张卡自己画了一层。
    *
@@ -279,7 +234,7 @@ describe('壁纸档下的内容层', () => {
    * `var(--surface-content)`，字面上既没有 `transparent` 也没有 `color-mix`，
    * 只认字面的判据会当它还是实色——本文件上方那两段注释记着这条教训。
    */
-  it('转录里外部 Agent 那一轮的卡在壁纸档不挡光，没有壁纸时仍是实色', () => {
+  it('转录里另一位发言者 那一轮的卡在壁纸档不挡光，没有壁纸时仍是实色', () => {
     const relative = 'features/conversation/ui/transcript/app-transcript.module.css';
     const locals = localVariables(parseCss(sheet(relative)).declarations);
     const value = ruleOf(relative, '.speakerTurn', 'background');

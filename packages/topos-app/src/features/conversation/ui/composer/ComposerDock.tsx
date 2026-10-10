@@ -55,7 +55,6 @@ import {
 const HOLDER_NOTICE_BODY = 'composer-holder-notice-body';
 
 export interface ComposerDockProps {
-  readonly recipients?: import('@/shared/lib/recipient.js').ComposerRecipients | undefined;
   readonly beforeComposer?: import('react').ReactNode;
   readonly thinking: { value: string | undefined; onChange: (value: string | undefined) => void };
   /** 这条会话里用户说过的话，输入框里按上下键翻（`inputHistoryOf`）。 */
@@ -207,7 +206,6 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
           key={composerKey}
           history={props.inputHistory}
           {...lockProps(props.holder?.gate)}
-          recipients={queuedRecipientsOf(props)}
           workspaceId={state.workspaceId}
           sandboxMode={state.sandboxMode}
           placement={placement}
@@ -248,9 +246,6 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
           dispatch={props.dispatch}
           onSend={(payload) => {
             if (props.queue?.onCommitEdit(payload.text) === true) {
-              if (props.queue.editing !== undefined) {
-                props.recipients?.onProjectChange(props.queue.editing.externalProject ?? '');
-              }
               return;
             }
             const annotations = annotationsFor(address, notes.current);
@@ -319,14 +314,6 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
       </ComposerAddressContext.Provider>
     </div>
   );
-}
-
-function queuedRecipientsOf(props: ComposerDockProps) {
-  const original = props.queue?.editing;
-  if (original === undefined || props.recipients === undefined) {
-    return props.recipients;
-  }
-  return { ...props.recipients, project: original.externalProject ?? '', projectLocked: true };
 }
 
 /** 首次加载补齐默认工作区不换编辑器；真正离开已有作用域才清除草稿。 */

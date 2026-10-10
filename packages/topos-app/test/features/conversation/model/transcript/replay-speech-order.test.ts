@@ -1,5 +1,5 @@
 /**
- * **重新打开一段外部 Agent 的对话，它必须还是一问一答。**
+ * **重新打开一段另一位发言者 的对话，它必须还是一问一答。**
  *
  * ## 根因
  *
@@ -7,10 +7,10 @@
  * `runId` 是 `replay-<sessionId>`，此后每一帧都打着这同一个标识。于是重放里
  * 用户说的每一句话（`REPLAY_NOTICE_CODES.user`）都共享**同一个** `runId`。
  *
- * 外部 Agent 那一侧则相反：`conversation-replay.ts` 把回复包成
+ * 另一位发言者 那一侧则相反：`conversation-replay.ts` 把回复包成
  * core 的中性包裹帧并**把 `runId` 换成该轮的 `instructionId`**
  * （`presentation-frame.ts`：「呈现单独保留真实轮次，避免文件落到另一条回复」）。
- * 那是有理由的——两个外部 Agent 并发时帧会交错落盘，重放必须按轮次分开。
+ * 那是有理由的——两个另一位发言者 并发时帧会交错落盘，重放必须按轮次分开。
  *
  * 两件事撞在一起，`insertRow` 的归位就失了准：它按 `afterLastOf` 把新行插到
  * **最后一个同 `runId` 行之后**。第二句用户消息于是被拽回第一句的屁股后面，
@@ -88,7 +88,7 @@ function askedFrame(log: ReturnType<typeof journal>, text: string) {
 }
 
 /**
- * 外部 Agent 的回复：`runId` 被换成该轮的 instructionId，与重放主 run 不同。
+ * 另一位发言者 的回复：`runId` 被换成该轮的 instructionId，与重放主 run 不同。
  *
  * `messageId` 跟着正文走而不是跟着轮次走——同一轮的两条回复共用一个 `messageId`
  * 会被 `upsertNamed` 合并成一行，那时排的是内容不是行，试不出插入位置。
@@ -122,7 +122,7 @@ function transcriptOf(): TranscriptState {
   return state;
 }
 
-describe('重放一段外部 Agent 对话', () => {
+describe('重放一段另一位发言者 对话', () => {
   /**
    * 断的是**整条时间线的顺序**，不是某一行在不在。只断「问 2 在答 1 之后」
    * 会让「问 3 跑到答 1 前面」这种残缺修复也能过——而用户看到的就是整条线。

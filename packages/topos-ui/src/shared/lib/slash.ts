@@ -128,7 +128,6 @@ export function slashSubmissionOf(
 }
 
 export interface ComposerPayload {
-  readonly externalProject?: string | undefined;
   /**
    * 交给插件的提交附注（`annotations[插件标识]`，U20）：只装这一句交给的那个插件写下的那一份，
    * 宿主只转给对应的认领者。
