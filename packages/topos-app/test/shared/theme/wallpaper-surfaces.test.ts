@@ -282,7 +282,7 @@ describe('壁纸档下的内容层', () => {
   it('转录里外部 Agent 那一轮的卡在壁纸档不挡光，没有壁纸时仍是实色', () => {
     const relative = 'features/conversation/ui/transcript/app-transcript.module.css';
     const locals = localVariables(parseCss(sheet(relative)).declarations);
-    const value = ruleOf(relative, '.externalTurn', 'background');
+    const value = ruleOf(relative, '.speakerTurn', 'background');
 
     expect(moduleOpacityOf(value, locals, { 'data-bg-image': 'on' })).toBe(0);
     expect(moduleOpacityOf(value, locals, {})).toBe(1);
@@ -292,7 +292,7 @@ describe('壁纸档下的内容层', () => {
    * **同一份样式里那枚身份徽章不跟着透**——它不是「面」，是一张图的衬底。
    *
    * `.avatar` 是段头那枚 28×28 的圆槽，里面压着品牌标志（`object-fit: cover`）。
-   * 它与紧挨着的 `.externalAvatar`（「品牌标志用裸槽，不垫底色」）是**一对**裁决：
+   * 它与紧挨着的 `.speakerAvatar`（「品牌标志用裸槽，不垫底色」）是**一对**裁决：
    * 外部那一档故意不垫，主代理这一档故意垫。让它跟着透，标志就直接压在任意一张壁纸上，
    * 而那张图没有描边，最亮与最暗两端都会糊。
    *

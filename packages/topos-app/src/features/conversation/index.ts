@@ -20,7 +20,6 @@ export {
 export { ComposerAnswer } from '@/features/conversation/ui/requests/ComposerAnswer.js';
 export { ComposerQueue } from '@/features/conversation/ui/queue/ComposerQueue.js';
 export { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
-export type { ExternalExecutionLookup } from '@/features/conversation/ui/transcript/AppTranscript.js';
 export { ConversationSearch } from '@/features/conversation/ui/transcript/ConversationSearch.js';
 export { ScrollToLatest } from '@/features/conversation/ui/transcript/ScrollToLatest.js';
 export {

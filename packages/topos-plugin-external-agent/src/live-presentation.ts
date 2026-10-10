@@ -1,7 +1,7 @@
 import type { SessionContext, SessionEvent } from '@topos/core';
 import type { AgentEvent } from '@topos/core/protocol';
 import { externalFileMessage, externalFilePaths } from './file-message.js';
-import { externalMessageEvent } from './conversation-message.js';
+import { externalMessageEvent, speakerOfTask } from './conversation-message.js';
 import { createProviderPresentation, providerThought } from './presentation.js';
 import { restorePresentationFiles } from './presentation-restore.js';
 import type { ProviderEvent, ProviderResult } from './ports.js';
@@ -172,7 +172,7 @@ async function recordText(
     await options.record(task, [
       externalMessageEvent(
         id,
-        task.profile.name,
+        speakerOfTask(task, view.instruction),
         externalFileMessage(body),
         true,
         true,
@@ -182,12 +182,28 @@ async function recordText(
     ]);
   } else if (first) {
     await options.record(task, [
-      externalMessageEvent(id, task.profile.name, event.text, false, false, undefined, channel),
+      externalMessageEvent(
+        id,
+        speakerOfTask(task, view.instruction),
+        event.text,
+        false,
+        false,
+        undefined,
+        channel,
+      ),
     ]);
   } else {
     options.emit(
       task,
-      externalMessageEvent(id, task.profile.name, event.text, false, false, undefined, channel),
+      externalMessageEvent(
+        id,
+        speakerOfTask(task, view.instruction),
+        event.text,
+        false,
+        false,
+        undefined,
+        channel,
+      ),
     );
   }
 }
@@ -205,7 +221,7 @@ async function settledFrames(
     events.push(
       externalMessageEvent(
         id,
-        task.profile.name,
+        speakerOfTask(task, view.instruction),
         externalFileMessage(body),
         true,
         true,
@@ -297,7 +313,12 @@ function emitFailedPresentation(
   if (event.kind === 'error' && !view.messages.has(`${view.instruction}:error`)) {
     options.emit(
       task,
-      externalMessageEvent(`${view.instruction}:error`, task.profile.name, event.message, false),
+      externalMessageEvent(
+        `${view.instruction}:error`,
+        speakerOfTask(task, view.instruction),
+        event.message,
+        false,
+      ),
     );
   }
   if (event.kind !== 'terminal' || event.status === 'completed') {
@@ -308,7 +329,7 @@ function emitFailedPresentation(
       task,
       externalMessageEvent(
         id,
-        task.profile.name,
+        speakerOfTask(task, view.instruction),
         externalFileMessage(body),
         true,
         true,
@@ -321,7 +342,7 @@ function emitFailedPresentation(
     task,
     externalMessageEvent(
       `${view.instruction}:error`,
-      task.profile.name,
+      speakerOfTask(task, view.instruction),
       '',
       true,
       false,

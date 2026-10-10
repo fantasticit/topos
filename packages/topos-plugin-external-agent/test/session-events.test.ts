@@ -10,7 +10,7 @@ import {
   externalMessageSessionEvent,
   externalResultSessionEvent,
 } from '@/session-events.js';
-import { EXTERNAL_MESSAGE_FRAME } from '@/conversation-message.js';
+import { EXTERNAL_SPEECH_FRAME } from '@/conversation-message.js';
 
 function body(events: readonly AgentEvent[]): readonly AgentEvent[] {
   return events.filter((event) => event.type !== 'notice' && event.type !== 'run.finished');
@@ -44,8 +44,15 @@ describe('已发布消息', () => {
     const scoped = runScopedReplayFrameOf(framed);
     expect(scoped?.runId).toBe('instruction');
     expect(scoped?.event).toMatchObject({
-      unknownType: EXTERNAL_MESSAGE_FRAME,
-      payload: { messageId: 'instruction:public', agent: 'Codex', text: 'PUBLIC', done: true },
+      unknownType: EXTERNAL_SPEECH_FRAME,
+      payload: {
+        speech: {
+          messageId: 'instruction:public',
+          speaker: { name: 'Codex' },
+          text: 'PUBLIC',
+          done: true,
+        },
+      },
     });
     expect(replayOf(event, 'portable')).toEqual([
       { type: 'message.delta', messageId: 'instruction:public', channel: 'answer', text: 'PUBLIC' },
@@ -81,8 +88,15 @@ describe('结论事件', () => {
 
     expect(scoped?.runId).toBe('instruction-8');
     expect(scoped?.event).toMatchObject({
-      unknownType: EXTERNAL_MESSAGE_FRAME,
-      payload: { agent: 'Codex', text: '改了 note.md', done: true, status: 'completed' },
+      unknownType: EXTERNAL_SPEECH_FRAME,
+      payload: {
+        speech: {
+          speaker: { name: 'Codex' },
+          text: '改了 note.md',
+          done: true,
+          status: 'completed',
+        },
+      },
     });
     expect(replayOf(event, 'portable')).toMatchObject([
       { type: 'message.delta', text: '外部执行结果：\n改了 note.md' },

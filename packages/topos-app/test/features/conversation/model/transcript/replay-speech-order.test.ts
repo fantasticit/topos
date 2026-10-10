@@ -61,6 +61,19 @@ import {
   emptyTranscript,
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import type { TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
+import { pluginEventType } from '@topos/plugin-contract';
+const SPEECH = pluginEventType('@fixture/speaker', 'speech');
+
+/** 插件那一侧发的一条带署名的正文（`speech`）。 */
+function said(
+  fields: { agent: string; messageId: string; text: string } & Record<string, unknown>,
+) {
+  const { agent, ...speech } = fields;
+  return unknownAgentEvent(SPEECH, {
+    type: SPEECH,
+    speech: { ...speech, speaker: { name: agent } },
+  });
+}
 
 /** 整段重放是**一次**运行：一个 journal、一个 runId、seq 连续递增。 */
 const journal = () => createServerJournal({ runId: 'replay-s1' });
@@ -83,7 +96,7 @@ function askedFrame(log: ReturnType<typeof journal>, text: string) {
 function answeredFrame(log: ReturnType<typeof journal>, instructionId: string, text: string) {
   return log.event(
     runScopedReplayFrame(
-      unknownAgentEvent('topos.external-agent.message', {
+      said({
         agent: 'Codex',
         messageId: `${instructionId}:${text}`,
         text,

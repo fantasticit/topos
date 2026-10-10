@@ -18,6 +18,9 @@ import {
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { pluginEventType } from '@topos/plugin-contract';
+
+const SPEECH = pluginEventType('@fixture/speaker', 'speech');
 
 afterEach(cleanup);
 
@@ -27,52 +30,44 @@ function event(seq: number, body: Record<string, unknown>): ServerFrame {
   return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
 }
 
-function externalTranscript(): TranscriptState {
+function speechFrame(seq: number, speech: Record<string, unknown>): ServerFrame {
+  return event(seq, { type: '$unknown', unknownType: SPEECH, payload: { type: SPEECH, speech } });
+}
+
+const SPEAKER = { name: 'Claude Code', product: 'claude', where: '/Users/z/Documents/custw' };
+
+function externalTranscript(speaker: Record<string, unknown> = SPEAKER): TranscriptState {
   return [
     event(1, { type: 'assistant.message', text: '我来安排。' }),
-    event(2, {
-      type: '$unknown',
-      unknownType: 'topos.external-agent.message',
-      payload: {
-        messageId: 'm1',
-        agent: 'Claude Code',
-        text: '你好！有什么可以帮你的吗？',
-        done: true,
-        status: 'completed',
-      },
+    speechFrame(2, {
+      messageId: 'm1',
+      text: '你好！有什么可以帮你的吗？',
+      done: true,
+      status: 'completed',
+      speaker,
     }),
   ].reduce(applyFrame, emptyTranscript());
 }
 
-const execution = () => ({ provider: 'claude' as const, project: '/Users/z/Documents/custw' });
-
 describe('外部 Agent 的执行卡', () => {
   it('外部那一轮有自己的卡边界，主 Agent 那一轮没有', () => {
     const { container } = render(
-      <TranscriptPane
-        transcript={externalTranscript()}
-        session={IDLE}
-        externalExecution={execution}
-      />,
+      <TranscriptPane transcript={externalTranscript()} session={IDLE} />,
     );
 
-    const cards = container.querySelectorAll('[data-external-turn]');
+    const cards = container.querySelectorAll('[data-speaker-turn]');
     expect(cards).toHaveLength(1);
-    expect(cards[0]?.getAttribute('data-external-turn')).toBe('Claude Code');
+    expect(cards[0]?.getAttribute('data-speaker-turn')).toBe('Claude Code');
   });
 
   it('头部说得出它是哪一家、在哪个目录里干的', () => {
     const { container } = render(
-      <TranscriptPane
-        transcript={externalTranscript()}
-        session={IDLE}
-        externalExecution={execution}
-      />,
+      <TranscriptPane transcript={externalTranscript()} session={IDLE} />,
     );
-    const card = container.querySelector('[data-external-turn]');
+    const card = container.querySelector('[data-speaker-turn]');
 
-    expect(card?.querySelector('[data-provider-icon="claude"]')).not.toBeNull();
-    expect(card?.querySelector('[data-external-where]')?.textContent).toContain('custw');
+    expect(card?.querySelector('[data-agent-product-icon="claude"]')).not.toBeNull();
+    expect(card?.querySelector('[data-speaker-where]')?.textContent).toContain('custw');
   });
 
   /*
@@ -81,11 +76,11 @@ describe('外部 Agent 的执行卡', () => {
    */
   it('拿不到执行信息时卡还在，只是不摆目录', () => {
     const { container } = render(
-      <TranscriptPane transcript={externalTranscript()} session={IDLE} />,
+      <TranscriptPane transcript={externalTranscript({ name: 'Claude Code' })} session={IDLE} />,
     );
 
-    expect(container.querySelector('[data-external-turn]')).not.toBeNull();
-    expect(container.querySelector('[data-external-where]')).toBeNull();
+    expect(container.querySelector('[data-speaker-turn]')).not.toBeNull();
+    expect(container.querySelector('[data-speaker-where]')).toBeNull();
   });
 });
 
@@ -96,7 +91,7 @@ describe('外部 Agent 的执行卡', () => {
  * 被停掉与跑完了长得一模一样。用户的原话是「补齐处理中、完成、失败、取消与重试等状态，
  * 整体要分明」。
  *
- * 判据落在 `data-external-state` 这一格上——**它同时是样式钩子与语义**：色轨、状态胶囊
+ * 判据落在 `data-speaker-state` 这一格上——**它同时是样式钩子与语义**：色轨、状态胶囊
  * 与脚注三处都读它，而断言颜色是被禁的（`topos/no-presentation-assertion`），
  * 能守住"三者说的是同一件事"的只有这一格。
  */
@@ -104,16 +99,10 @@ describe('执行卡的五态', () => {
   function cardOf(payload: Record<string, unknown>) {
     const transcript = [
       event(1, { type: 'assistant.message', text: '我来安排。' }),
-      event(2, {
-        type: '$unknown',
-        unknownType: 'topos.external-agent.message',
-        payload: { messageId: 'm1', agent: 'Claude Code', text: '正文', ...payload },
-      }),
+      speechFrame(2, { messageId: 'm1', text: '正文', speaker: SPEAKER, ...payload }),
     ].reduce(applyFrame, emptyTranscript());
-    const { container } = render(
-      <TranscriptPane transcript={transcript} session={IDLE} externalExecution={execution} />,
-    );
-    return container.querySelector('[data-external-turn]');
+    const { container } = render(<TranscriptPane transcript={transcript} session={IDLE} />);
+    return container.querySelector('[data-speaker-turn]');
   }
 
   it.each([
@@ -122,7 +111,7 @@ describe('执行卡的五态', () => {
     [{ done: true, status: 'failed' }, 'failed'],
     [{ done: true, status: 'cancelled' }, 'cancelled'],
   ])('%o 落成 %s', (payload, expected) => {
-    expect(cardOf(payload)?.getAttribute('data-external-state')).toBe(expected);
+    expect(cardOf(payload)?.getAttribute('data-speaker-state')).toBe(expected);
   });
 
   /*

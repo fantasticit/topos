@@ -211,9 +211,11 @@ it('轮次启动后只有思考分片也实时呈现，并按取消结算', asyn
   expect(f.emitted).toContainEqual(
     expect.objectContaining({
       payload: expect.objectContaining({
-        messageId: 'turn:__topos_state',
-        agent: 'Claude Code',
-        done: false,
+        speech: expect.objectContaining({
+          messageId: 'turn:__topos_state',
+          speaker: expect.objectContaining({ name: 'Claude Code' }),
+          done: false,
+        }),
       }),
     }),
   );
@@ -235,9 +237,11 @@ it('轮次启动后只有思考分片也实时呈现，并按取消结算', asyn
   expect(f.emitted).toContainEqual(
     expect.objectContaining({
       payload: expect.objectContaining({
-        channel: 'thinking',
-        text: 'EXTERNAL_THOUGHT',
-        done: false,
+        speech: expect.objectContaining({
+          channel: 'thinking',
+          text: 'EXTERNAL_THOUGHT',
+          done: false,
+        }),
       }),
     }),
   );
@@ -253,10 +257,12 @@ it('轮次启动后只有思考分片也实时呈现，并按取消结算', asyn
   expect(f.emitted).toContainEqual(
     expect.objectContaining({
       payload: expect.objectContaining({
-        channel: 'thinking',
-        text: 'EXTERNAL_THOUGHT',
-        done: true,
-        status: 'cancelled',
+        speech: expect.objectContaining({
+          channel: 'thinking',
+          text: 'EXTERNAL_THOUGHT',
+          done: true,
+          status: 'cancelled',
+        }),
       }),
     }),
   );
@@ -419,16 +425,18 @@ it('恢复思考事实幂等，并冻结只启动过的轮次身份', async () =
     .filter(
       (event) =>
         event.type === '$unknown' &&
-        (event.payload as { channel?: string; done?: boolean }).channel === 'thinking' &&
-        (event.payload as { done?: boolean }).done === true,
+        (event.payload as { speech?: { channel?: string } }).speech?.channel === 'thinking' &&
+        (event.payload as { speech?: { done?: boolean } }).speech?.done === true,
     );
   expect(thoughts).toHaveLength(1);
   expect(f.frames()).toContainEqual(
     expect.objectContaining({
       payload: expect.objectContaining({
-        messageId: 'turn:__topos_state',
-        done: true,
-        status: 'cancelled',
+        speech: expect.objectContaining({
+          messageId: 'turn:__topos_state',
+          done: true,
+          status: 'cancelled',
+        }),
       }),
     }),
   );

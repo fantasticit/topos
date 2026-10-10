@@ -5,10 +5,23 @@ import {
   emptyTranscript,
   groupTurns,
 } from '@/features/conversation/model/transcript/transcript-model.js';
+import { pluginEventType } from '@topos/plugin-contract';
+const SPEECH = pluginEventType('@fixture/speaker', 'speech');
+
+/** 插件那一侧发的一条带署名的正文（`speech`）。 */
+function said(
+  fields: { agent: string; messageId: string; text: string } & Record<string, unknown>,
+) {
+  const { agent, ...speech } = fields;
+  return unknownAgentEvent(SPEECH, {
+    type: SPEECH,
+    speech: { ...speech, speaker: { name: agent } },
+  });
+}
 
 it('同一外部轮次的工具和文件归属具名回复，重放仍按网络帧去重', () => {
   const journal = createServerJournal({ runId: 'replay-parent' });
-  const message = unknownAgentEvent('topos.external-agent.message', {
+  const message = said({
     agent: 'Codex',
     messageId: 'message',
     text: 'ANSWER',
@@ -33,8 +46,7 @@ it('外部失败终态保留身份、原因和状态，重放不显示为成功'
   const state = applyFrame(
     emptyTranscript(),
     journal.event(
-      unknownAgentEvent('topos.external-agent.message', {
-        type: 'topos.external-agent.message',
+      said({
         agent: 'Codex',
         messageId: 'one',
         text: 'PROVIDER_ERROR',
@@ -66,10 +78,9 @@ it('外部回复按实际执行者流式合并和分组，不从正文猜测说�
       state = applyFrame(
         state,
         journal.event(
-          unknownAgentEvent('topos.external-agent.message', {
-            type: 'topos.external-agent.message',
-            agent,
-            messageId: id,
+          said({
+            agent: agent!,
+            messageId: id!,
             text,
             done,
           }),
@@ -102,7 +113,7 @@ it('外部思考进入原生折叠思考行，不混入最终正文', () => {
   const state = applyFrame(
     emptyTranscript(),
     journal.event(
-      unknownAgentEvent('topos.external-agent.message', {
+      said({
         agent: 'Claude Code',
         messageId: 'thinking',
         text: 'EXTERNAL_THOUGHT',
@@ -136,4 +147,24 @@ it('同一执行者的不同轮次不合并，执行信息和用量保持各自�
   expect(
     blocks.map((block) => (block.kind === 'assistant' ? block.rows[0]?.runId : undefined)),
   ).toEqual(['first', 'second']);
+});
+
+it('不同 owner 的同一消息标识互不相干：各落一行，谁也续写不了谁', () => {
+  const other = pluginEventType('@fixture/other', 'speech');
+  const journal = createServerJournal({ runId: 'turn' });
+  let state = emptyTranscript();
+  state = applyFrame(state, journal.event(said({ agent: 'A', messageId: 'same', text: '甲' })));
+  state = applyFrame(
+    state,
+    journal.event(
+      unknownAgentEvent(other, {
+        type: other,
+        speech: { messageId: 'same', text: '乙', speaker: { name: 'B' } },
+      }),
+    ),
+  );
+  expect(state.rows.map((row) => [row.speaker, row.text])).toEqual([
+    ['A', '甲'],
+    ['B', '乙'],
+  ]);
 });

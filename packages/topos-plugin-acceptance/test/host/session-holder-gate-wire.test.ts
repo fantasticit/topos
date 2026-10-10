@@ -91,7 +91,7 @@ describe('归属插件处境穿真 Host 进 App', () => {
             'session-input',
             'main',
             sessionInputContribution({
-              claim: () => ({ kind: 'claimed', start: () => {}, holdSession: true }),
+              claim: async () => ({ kind: 'claimed' as const, start: () => {}, holdSession: true }),
             }),
           );
         },
@@ -151,7 +151,7 @@ describe('宿主重启后的恢复空窗（S-APP-14）', () => {
           registrar.register(
             'session-input',
             'main',
-            sessionInputContribution({ claim: () => ({ kind: 'unclaimed' }) }),
+            sessionInputContribution({ claim: async () => ({ kind: 'unclaimed' as const }) }),
           );
         },
       },

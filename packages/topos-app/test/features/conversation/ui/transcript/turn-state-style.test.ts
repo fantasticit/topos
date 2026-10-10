@@ -103,7 +103,7 @@ describe('状态胶囊的名字', () => {
    *
    * 这一条同时守住"改名只改了一半"：旧名字留在样式表里（成了死规则）或留在组件里
    * （`styles.externalState` 恒为 `undefined`，`className={undefined}` 一声不响什么都不上，
-   * 类型、构建、lint 全绿）——本仓真出过后者，见 `.externalTurn` 那段注释。
+   * 类型、构建、lint 全绿）——本仓真出过后者，见 `.speakerTurn` 那段注释。
    */
   it('旧类名在这个包里零命中', () => {
     expect(filesMatching(/external[sS]tate\b/)).toEqual([]);
@@ -162,7 +162,7 @@ describe('外部执行段没有缩进规则（D10 / D14）', () => {
   /** 主 Agent 段与外部执行段一格未动——它们本来就不从属于谁（平台只认这两种段主）。 */
   it('主 Agent 段与外部执行段都没有自己的缩进', () => {
     expect(blockOf(".assistant[data-turn-owner='host']")).toBe('');
-    expect(blockOf(".assistant[data-turn-owner='external']")).toBe('');
+    expect(blockOf(".assistant[data-turn-owner='speaker']")).toBe('');
   });
 
   /**

@@ -20,8 +20,8 @@ describe('回放帧的运行标识', () => {
   it('未知事件从 messageId 取轮次，而不是把整串当轮次', () => {
     const event = {
       type: '$unknown',
-      unknownType: 'topos.external-agent.message',
-      payload: { messageId: 'instruction-4:answer' },
+      unknownType: 'plugin.fixture.speech',
+      payload: { speech: { messageId: 'instruction-4:answer' } },
     } as unknown as AgentEvent;
 
     expect(presentationRunId(event)).toBe('instruction-4');
@@ -35,7 +35,7 @@ describe('回放帧的运行标识', () => {
       presentationRunId({
         type: '$unknown',
         unknownType: 'x',
-        payload: { messageId: 7 },
+        payload: { speech: { messageId: 7 } },
       } as unknown as AgentEvent),
     ).toBe(undefined);
     expect(

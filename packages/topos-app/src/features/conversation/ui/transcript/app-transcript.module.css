@@ -636,7 +636,7 @@
  * 就在这儿），也**没有边框**：用户明确否过给轮次加边框那一档。
  *
  * **这一段此前住在同目录一个叫 `transcript.module.css` 的文件里，而全仓没有一个
- * import 指向它**：`styles.externalTurn` 于是恒为 `undefined`，`className={undefined}`
+ * import 指向它**：`styles.speakerTurn` 于是恒为 `undefined`，`className={undefined}`
  * 一声不响地什么都不上，界面上一个像素都没变——类型、构建、lint 全绿。守门用例见
  * `test/package/module-boundaries.test.ts` 的「每一份 CSS 模块都有导入者」。
  *
@@ -650,7 +650,7 @@
  * 收得下用户主题给的 alpha，再套一层 `/ N` 会拼成四段，整条声明**作废且不报错**
  *（裁决见 `shared/theme/skin.ts`）。这里不需要——`--surface-content` 已经是算好的那一格。
  */
-.externalTurn {
+.speakerTurn {
   position: relative;
   border-radius: var(--radius-card);
   padding: var(--card-padding-compact) 14px;
@@ -658,16 +658,16 @@
 }
 
 /* 品牌标志用裸槽，不垫底色：与 `@` 菜单、Agent 列表、配置页同一条规矩。 */
-.externalAvatar {
+.speakerAvatar {
   background: transparent;
 }
 
-.externalAvatar img {
+.speakerAvatar img {
   width: 20px;
   height: 20px;
 }
 
-:global([data-scheme='dark']) .externalAvatar[data-provider='codex'] img {
+:global([data-scheme='dark']) .speakerAvatar[data-provider='codex'] img {
   filter: invert(1);
 }
 
@@ -675,7 +675,7 @@
  * **在哪个目录里干的。** 它是路径，因此用等宽（DESIGN.md：等宽只给需要逐字符辨认的
  * 内容）；靠右、降一档颜色——它是这张卡的出处，不与名字争。
  */
-.externalWhere {
+.speakerWhere {
   margin-top: 3px;
   overflow: hidden;
   max-width: 46%;

@@ -49,13 +49,17 @@ it('启动端口抛出异常时也在当前对话发送原因及终态，不遗�
     expect(events).toContainEqual(
       expect.objectContaining({
         type: '$unknown',
-        payload: expect.objectContaining({ done: true, status: 'failed' }),
+        payload: expect.objectContaining({
+          speech: expect.objectContaining({ done: true, status: 'failed' }),
+        }),
       }),
     );
     expect(events).toContainEqual(
       expect.objectContaining({
         type: '$unknown',
-        payload: expect.objectContaining({ text: expect.stringContaining(task.error!) }),
+        payload: expect.objectContaining({
+          speech: expect.objectContaining({ text: expect.stringContaining(task.error!) }),
+        }),
       }),
     );
   } finally {

@@ -3,8 +3,8 @@
  *
  * 用户实测：同样是调用 Claude Code，小队里那一位与直接 `@` 的那一位体验差距太大——同一个
  * 产品上并行跑着的两位执行者在屏幕上是同一个人。硬切 C6 之后平台不再认识「成员」：宿主查任务表
- * 给出的那一格只是一个**不透明的标签**（`ExternalExecutionLookup.label`，例如团队插件填的成员名），
- * 平台照它把段分开、摆在抬头上，不解释它是什么。
+ * 给出的那一格只是插件帧 `speech.speaker` 上一个**不透明的标签**（`label`），平台照它把段分开、
+ * 摆在抬头上，不解释它是什么。
  *
  * 这一份钉三件事：
  *
@@ -22,11 +22,11 @@ import {
   emptyTranscript,
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
-import {
-  TranscriptPane,
-  type ExternalExecutionLookup,
-} from '@/features/conversation/ui/transcript/AppTranscript.js';
+import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { pluginEventType } from '@topos/plugin-contract';
+
+const SPEECH = pluginEventType('@fixture/speaker', 'speech');
 
 afterEach(cleanup);
 
@@ -42,18 +42,24 @@ function frame(runId: string, seq: number, body: Record<string, unknown>): Serve
   return { v: 2, runId, seq, ts: seq, kind: 'event', event: body } as never;
 }
 
-/** 外部 Agent 那一侧发的一条具名消息（成员与 `@` 走的是同一种帧）。 */
-function said(runId: string, seq: number, agent: string, text: string): ServerFrame {
+/** 插件那一侧发的一条带署名的正文（成员与 `@` 走的是同一种帧）。 */
+function said(
+  runId: string,
+  seq: number,
+  name: string,
+  text: string,
+  speaker: { where?: string; label?: string } = {},
+): ServerFrame {
   return frame(runId, seq, {
     type: '$unknown',
-    unknownType: 'topos.external-agent.message',
+    unknownType: SPEECH,
     payload: {
-      type: 'topos.external-agent.message',
-      messageId: `${runId}:answer`,
-      agent,
-      text,
-      done: false,
-      replace: false,
+      type: SPEECH,
+      speech: {
+        messageId: `${runId}:answer`,
+        text,
+        speaker: { name, product: 'claude', ...speaker },
+      },
     },
   });
 }
@@ -62,29 +68,13 @@ function feed(frames: readonly ServerFrame[]): TranscriptState {
   return frames.reduce(applyFrame, emptyTranscript());
 }
 
-/** 宿主查任务表得到的那一格：产品、目录、以及（插件填的）标签。 */
-function lookup(
-  table: Readonly<Record<string, { project: string; label?: string }>>,
-): ExternalExecutionLookup {
-  return (instructionId) => {
-    const row = table[instructionId];
-    return row === undefined
-      ? undefined
-      : {
-          provider: 'claude',
-          project: row.project,
-          ...(row.label === undefined ? {} : { label: row.label }),
-        };
-  };
-}
-
 function turns(root: ParentNode) {
   return [...root.querySelectorAll('article[data-role="assistant"]')].map((turn) => ({
     owner: turn.getAttribute('data-turn-owner'),
     label: turn.getAttribute('data-turn-label'),
-    product: turn.getAttribute('data-external-turn'),
+    product: turn.getAttribute('data-speaker-turn'),
     state: turn.getAttribute('data-turn-state'),
-    where: turn.querySelector('[data-external-where]')?.getAttribute('data-external-where') ?? null,
+    where: turn.querySelector('[data-speaker-where]')?.getAttribute('data-speaker-where') ?? null,
   }));
 }
 
@@ -92,18 +82,15 @@ describe('主 Agent 与外部执行者在同一段转录里', () => {
   it('主 Agent 自己的那一段与外部执行那一段分得开', () => {
     const transcript = feed([
       frame('leader', 1, { type: 'message.delta', channel: 'answer', text: '这件事我派人去办' }),
-      said('m1', 1, 'Claude Code', '我先看看这批改动碰了哪些文件'),
+      said('m1', 1, 'Claude Code', '我先看看这批改动碰了哪些文件', {
+        where: '/repo',
+        label: '复核',
+      }),
     ]);
 
-    const { container } = render(
-      <TranscriptPane
-        transcript={transcript}
-        session={RUNNING}
-        externalExecution={lookup({ m1: { project: '/repo', label: '复核' } })}
-      />,
-    );
+    const { container } = render(<TranscriptPane transcript={transcript} session={RUNNING} />);
 
-    expect(turns(container).map((turn) => turn.owner)).toEqual(['host', 'external']);
+    expect(turns(container).map((turn) => turn.owner)).toEqual(['host', 'speaker']);
   });
 
   /**
@@ -111,19 +98,15 @@ describe('主 Agent 与外部执行者在同一段转录里', () => {
    * 外加一格直接 `@` 没有、也不该有的「团里的哪个位置」。
    */
   it('带标签的外部段说得出谁、跑在谁身上、在哪儿、到哪一步', () => {
-    const transcript = feed([said('m1', 1, 'Claude Code', '正在跑用例')]);
+    const transcript = feed([
+      said('m1', 1, 'Claude Code', '正在跑用例', { where: '/repo/nslide', label: '复核' }),
+    ]);
 
-    const { container } = render(
-      <TranscriptPane
-        transcript={transcript}
-        session={IDLE}
-        externalExecution={lookup({ m1: { project: '/repo/nslide', label: '复核' } })}
-      />,
-    );
+    const { container } = render(<TranscriptPane transcript={transcript} session={IDLE} />);
 
     expect(turns(container)).toEqual([
       {
-        owner: 'external',
+        owner: 'speaker',
         label: '复核',
         product: 'Claude Code',
         state: 'running',
@@ -140,20 +123,11 @@ describe('主 Agent 与外部执行者在同一段转录里', () => {
   it('两位外部执行者并行时各自认得出主人', () => {
     const transcript = feed([
       frame('leader', 1, { type: 'message.delta', channel: 'answer', text: '拆成两件事同时办' }),
-      said('m1', 1, 'Claude Code', '在读代码'),
-      said('m2', 1, 'Claude Code', '在跑探针'),
+      said('m1', 1, 'Claude Code', '在读代码', { where: '/repo/nslide', label: '复核' }),
+      said('m2', 1, 'Claude Code', '在跑探针', { where: '/repo', label: '勘察' }),
     ]);
 
-    const { container } = render(
-      <TranscriptPane
-        transcript={transcript}
-        session={RUNNING}
-        externalExecution={lookup({
-          m1: { project: '/repo/nslide', label: '复核' },
-          m2: { project: '/repo', label: '勘察' },
-        })}
-      />,
-    );
+    const { container } = render(<TranscriptPane transcript={transcript} session={RUNNING} />);
 
     const rendered = turns(container);
     expect(rendered.map((turn) => turn.label)).toEqual([null, '复核', '勘察']);
@@ -163,20 +137,14 @@ describe('主 Agent 与外部执行者在同一段转录里', () => {
   });
 
   /**
-   * **对照组：`@` 出来的那一段没有标签。** 任务表上没有标签，平台不编一个名字。
+   * **对照组：`@` 出来的那一段没有标签。** 帧上没有标签，平台不编一个名字。
    */
   it('@ 出来的那一段没有标签', () => {
-    const transcript = feed([said('x1', 1, 'Claude Code', '你好')]);
+    const transcript = feed([said('x1', 1, 'Claude Code', '你好', { where: '/ws' })]);
 
-    const { container } = render(
-      <TranscriptPane
-        transcript={transcript}
-        session={IDLE}
-        externalExecution={lookup({ x1: { project: '/ws' } })}
-      />,
-    );
+    const { container } = render(<TranscriptPane transcript={transcript} session={IDLE} />);
 
-    expect(turns(container).map((turn) => [turn.owner, turn.label])).toEqual([['external', null]]);
+    expect(turns(container).map((turn) => [turn.owner, turn.label])).toEqual([['speaker', null]]);
   });
 
   /**

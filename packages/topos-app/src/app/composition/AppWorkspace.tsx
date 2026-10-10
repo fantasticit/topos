@@ -501,7 +501,6 @@ export function AppWorkspace(props: AppProps) {
             transcript={transcript ?? emptyTranscript()}
             agentActivity={external.agentActivity}
             externalTurnActions={external.turnActions}
-            externalExecution={external.execution}
             {...historicalColumns}
             {...fileState.conversationProps}
             conversationService={conversationService}
