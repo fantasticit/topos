@@ -38,7 +38,7 @@ const BANNER: BannerFacts = {
   productName: 'Topos',
   version: '0.0.0-test',
   sessionId: 'sess-x',
-  cwd: '~/work',
+  cwd: '~/code',
   modelName: 'model-x',
 };
 
@@ -46,7 +46,7 @@ const STATUS: Omit<StatusFacts, 'usage' | 'writes'> = {
   modelName: 'model-x',
   workspaceId: 'ws-x',
   branch: 'feature-branch',
-  cwd: '~/work',
+  cwd: '~/code',
   settings: { scope: 'cache-excluded', window: undefined },
 };
 

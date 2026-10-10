@@ -63,7 +63,7 @@ describe('增量的归组按通道，不按"最后一行"', () => {
   it('工具调用夹在思考中间时不把它切开——模型边想边开工具是常态', () => {
     const state = feed([
       delta(1, 'reasoning', '先看看'),
-      frame(2, { type: 'tool.pending', callId: 'c1', name: 'work_create', bytes: 0 }),
+      frame(2, { type: 'tool.pending', callId: 'c1', name: 'tasklist_create', bytes: 0 }),
       delta(3, 'reasoning', '这个文件'),
     ]);
 

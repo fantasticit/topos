@@ -32,7 +32,7 @@ const SCHEDULE = '@fixture/plugin-schedule';
 const CHANNELS = '@fixture/plugin-channels';
 const MEMORY = '@fixture/plugin-recall';
 const PIPELINE = '@fixture/plugin-pipeline';
-const WORK = '@fixture/plugin-work';
+const CHECKLIST = '@fixture/plugin-checklist';
 
 function catalogRow(
   id: string,
@@ -101,7 +101,7 @@ const capabilities: CapabilityRow[] = [
       icon: { kind: 'symbol', name: 'flow-arrow' },
     },
   ),
-  capability('work', WORK, '工作项', '记录清单、后台作业与跨会话任务的执行进度。', {
+  capability('checklist', CHECKLIST, '工作项', '记录清单、后台作业与跨会话任务的执行进度。', {
     icon: { kind: 'symbol', name: 'list-checks' },
     pinned: '清单、后台作业与跨会话任务依赖此项。',
   }),

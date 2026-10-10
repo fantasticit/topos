@@ -145,7 +145,7 @@ function snapshotOf(entry: Entry): BackgroundSnapshot {
 /**
  * 从一次进程结局推出这条长驻进程的终态。
  *
- * **`killed` 与 `failed` 必须分开**（与 `work/job.ts` 的 `statusOf` 同一条理由）：
+ * **`killed` 与 `failed` 必须分开**（与后台作业终态判定同一条理由）：
  * 被叫停不是一次失败，记成失败会让模型以为自己写的命令有问题，转头去改一条本来
  * 没错的命令。
  */
@@ -181,7 +181,7 @@ export function createBackgroundProcesses(
     }
     if (entry.status === 'running') {
       // 先置终态再中止：结局回调据它把 `killed` 与 `failed` 分开，顺序反了
-      // 会撞上"进程已经死了但标志还没置"的窗口（`work/job.ts` 同一条）。
+      // 会撞上"进程已经死了但标志还没置"的窗口（后台作业同一条）。
       entry.status = 'killed';
       entry.reason = '已被收走';
       entry.controller.abort();

@@ -37,7 +37,7 @@ const TOOL_ROWS: readonly GuiRow[] = [
     preview: GREP_OUTPUT,
     frozen: false,
   }),
-  row('tool', { id: 'c-work', callId: 'c-work', name: 'work_update', preview: '' }),
+  row('tool', { id: 'c-work', callId: 'c-work', name: 'tasklist_update', preview: '' }),
   row('tool', {
     id: 'c-write',
     callId: 'c-write',
@@ -200,7 +200,7 @@ export function rowSections(): readonly Section[] {
       note: (
         <>
           自上而下：定稿的读取文件（收起）、未定稿的读取文件（展开，markdown 详情）、执行命令与
-          搜索内容（plain 等宽详情）、<code>work_update</code>（无输出：静态头、没有箭头）、
+          搜索内容（plain 等宽详情）、<code>tasklist_update</code>（无输出：静态头、没有箭头）、
           入参还在流式传输（「接收入参 11.7 KB」）、认不出的工具名原样显示。
           <b>图标按工具分色</b>（读蓝、写橙、命令紫、搜索青，认不出的走中性扳手）， 工具行本身不带
           status，所以没有状态文字。

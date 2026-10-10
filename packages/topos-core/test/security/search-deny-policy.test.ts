@@ -22,7 +22,7 @@ it.each([
     block: false,
   },
   { root: '/', target: '/', denied: '/private/a.txt', block: true },
-  { root: 'C:/WORK', target: 'c:\\work', denied: 'C:\\work\\PRIVATE\\a.txt', block: true },
+  { root: 'C:/PROJ', target: 'c:\\proj', denied: 'C:\\proj\\PRIVATE\\a.txt', block: true },
 ])('搜索覆盖拒绝范围使用完整路径边界：$target / $denied', ({ root, target, denied, block }) => {
   const result = evaluateApprovalPolicy({
     mode: 'autonomous',

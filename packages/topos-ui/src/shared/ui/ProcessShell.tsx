@@ -71,7 +71,7 @@ export function ProcessShell(props: {
   /*
    * **没东西可展开就不摆展开箭头。**
    *
-   * 有些工具从头到尾不发一个字：`work_create` 这类不发 `tool.progress`，而
+   * 有些工具从头到尾不发一个字：只改状态的插件工具这类不发 `tool.progress`，而
    * `tool.finished` 按协议**不带输出**（结果落在会话日志的 `tool.result` 里，
    * 不上帧流）。给它一个箭头，用户点开是空的，再点一次还是空的——一个骗人的
    * 交互比没有交互糟。标题与状态本身就是这张卡要说的全部。

@@ -54,7 +54,7 @@ export interface PromptDirectory {
    * `origin.kind === 'plugin'` 今天覆盖两拨来路完全不同的东西：
    *
    *  - **仓内十一个能力块**（`workPromptDir()` 一类）：**编译期**随仓发布，经过评审，
-   *    节 id 在写的时候就与 core 协调过——它们的节就叫 `work` / `approval` 这样的短名，
+   *    节 id 在写的时候就与 core 协调过——它们的节就叫各自能力名那样的短名，
    *    一个都不带前缀，而那是正确的；
    *  - **三方内核插件**：**运行时**从 `<TOPOS_HOME>/plugins/` 动态导入，没有任何人审过
    *    它的节 id，它想叫 `safety` 就叫 `safety`。
@@ -129,8 +129,8 @@ function assertOriginDeclared(dirs: readonly PromptDirectory[]): void {
  *  - **order 区间**（`assertOrderAllowed`）对**所有** plugin 来源的目录都管。仓内能力块
  *    也不许把正文插到安全约束节之前，那条约束与"谁写的"无关。
  *  - **节 id 前缀**（`assertSectionIdAllowed`）**只对打了 `thirdParty` 标记的目录**管。
- *    理由写在 `PromptDirectory.thirdParty` 上：仓内十一个能力块的节就叫 `work` /
- *    `approval` 这样的短名，一个都不带前缀，无差别加闸会让这十份当场全灭。
+ *    理由写在 `PromptDirectory.thirdParty` 上：仓内十一个能力块的节就叫各自能力名
+ *    那样的短名，一个都不带前缀，无差别加闸会让这十份当场全灭。
  *
  * 前缀闸从前只装在 `createPromptRegistry().register()` 上，而**三方插件递的是一个目录**
  * ——也就是说那道闸装在了一条三方根本不走的路上。这里补的就是那一半。

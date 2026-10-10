@@ -140,7 +140,7 @@ export interface BannerFacts {
  * ```
  * Topos · 0.1.0
  * model-x · 会话 sess-x
- * ~/work
+ * ~/code
  * ```
  *
  * 分行不是排版偏好。此前这四样事实挤在一行里，八十列的终端上必然折行，而折行处

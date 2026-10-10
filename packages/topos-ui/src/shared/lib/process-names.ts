@@ -29,8 +29,8 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
  * 这几张表都是对象字面量，因此**带着 `Object.prototype`**：`kind: "toString"` 查出来
  * 是一个函数，`?? 兜底` 不触发（函数不是 `undefined`），屏幕上于是出现
  * `function toString() { [native code] }`。而这几张表的键**全部来自不可信输入**——
- * 工具名由模型 / 外部工具提供方给，`assignee` 与受阻分类在协议里明写是**不透明字符串**
- * （`protocol/work.ts`），`transcript-work.ts` 对后者零校验（`typeof === 'string'` 就收）。
+ * 工具名由模型 / 外部工具提供方给，`assignee` 与受阻分类在协议里明写是**不透明字符串**，
+ * 转录折叠对后者零校验（`typeof === 'string'` 就收）。
  *
  * 一期刚给黑板游标做过同一类加固，理由逐字相同（"主题 / 分类是自由填的字符串"）。
  * 同一个仓库里同一类洞只堵一处说不过去，所以这里三张表一次堵完：判据是
@@ -95,7 +95,7 @@ const BLOCKED_LABELS: Readonly<Record<string, string>> = {
 /**
  * 认不出那一档时说的话。
  *
- * **不能退回 `kind` 本身**：协议明写这是个不透明分类（`protocol/work.ts`），运行时新增
+ * **不能退回 `kind` 本身**：协议明写这是个不透明分类，运行时新增
  * 一档，原始键就直接上屏——正是 `rules/user-facing-copy.md` 禁令一。少说一句具体的，
  * 好过甩一个用户读不懂的英文枚举。
  */

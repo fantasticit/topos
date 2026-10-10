@@ -194,12 +194,12 @@ describe('统一插件候选管线', () => {
       id: '@fixture/plugin-notes',
       capability: {
         ...manifest.capability,
-        dependencies: [{ id: '@topos/plugin-work', range: '^0.0.1', required: false }],
+        dependencies: [{ id: '@fixture/plugin-tracker', range: '^0.0.1', required: false }],
       },
       declares: {
         ...manifest.declares,
         controls: [],
-        consumedSlots: [{ id: '@topos/plugin-work.executors' }],
+        consumedSlots: [{ id: '@fixture/plugin-tracker.executors' }],
       },
     };
     const notes: PluginCandidate = {
@@ -207,7 +207,7 @@ describe('统一插件候选管线', () => {
       manifest: notesManifest,
       load: async () => ({
         activate(registrar) {
-          registrar.register('consumed-slot', '@topos/plugin-work.executors', { notes: true });
+          registrar.register('consumed-slot', '@fixture/plugin-tracker.executors', { notes: true });
         },
       }),
     };
@@ -219,7 +219,7 @@ describe('统一插件候选管线', () => {
         pluginId: notesManifest.id,
         state: 'degraded',
         code: 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
-        contributionKeys: ['consumed-slot:@topos/plugin-work.executors'],
+        contributionKeys: ['consumed-slot:@fixture/plugin-tracker.executors'],
       }),
     ]);
     expect(result.activation(notesManifest.id)).toBeDefined();
@@ -228,10 +228,10 @@ describe('统一插件候选管线', () => {
   it('可选依赖存在时提供方先激活、消费方后激活，并物化槽贡献', async () => {
     const order: string[] = [];
     const registry = createPluginContributionRegistry();
-    const slot = '@topos/plugin-work.executors';
-    const workManifest: ToposPluginManifest = {
+    const slot = '@fixture/plugin-tracker.executors';
+    const trackerManifest: ToposPluginManifest = {
       ...manifest,
-      id: '@topos/plugin-work',
+      id: '@fixture/plugin-tracker',
       version: '0.0.1',
       declares: { ...manifest.declares, controls: [], providedSlots: [{ id: slot }] },
     };
@@ -240,16 +240,16 @@ describe('统一插件候选管线', () => {
       id: '@fixture/plugin-notes',
       capability: {
         ...manifest.capability,
-        dependencies: [{ id: workManifest.id, range: '^0.0.1', required: false }],
+        dependencies: [{ id: trackerManifest.id, range: '^0.0.1', required: false }],
       },
       declares: { ...manifest.declares, controls: [], consumedSlots: [{ id: slot }] },
     };
-    const work: PluginCandidate = {
+    const tracker: PluginCandidate = {
       ...candidate(vi.fn()),
-      manifest: workManifest,
+      manifest: trackerManifest,
       load: async () => ({
         activate(registrar) {
-          order.push('activate:work');
+          order.push('activate:tracker');
           registrar.register(
             'provided-slot',
             slot,
@@ -258,7 +258,7 @@ describe('统一插件候选管线', () => {
               cardinality: 'many',
             },
             () => {
-              order.push('dispose:work');
+              order.push('dispose:tracker');
             },
           );
         },
@@ -277,24 +277,29 @@ describe('统一插件候选管线', () => {
       }),
     };
 
-    const result = await activateCandidates([notes, work], { contributionSink: registry });
+    const result = await activateCandidates([notes, tracker], { contributionSink: registry });
 
-    expect(order).toEqual(['activate:work', 'activate:notes']);
+    expect(order).toEqual(['activate:tracker', 'activate:notes']);
     expect(result.outcomes).toEqual([
       expect.objectContaining({ pluginId: notesManifest.id, state: 'active' }),
-      expect.objectContaining({ pluginId: workManifest.id, state: 'active' }),
+      expect.objectContaining({ pluginId: trackerManifest.id, state: 'active' }),
     ]);
     expect(materializePluginSlots(registry)).toEqual([
       expect.objectContaining({
         id: slot,
-        owner: expect.objectContaining({ id: workManifest.id }),
+        owner: expect.objectContaining({ id: trackerManifest.id }),
         consumers: [
           expect.objectContaining({ plugin: expect.objectContaining({ id: notesManifest.id }) }),
         ],
       }),
     ]);
     await result.revoke();
-    expect(order).toEqual(['activate:work', 'activate:notes', 'dispose:notes', 'dispose:work']);
+    expect(order).toEqual([
+      'activate:tracker',
+      'activate:notes',
+      'dispose:notes',
+      'dispose:tracker',
+    ]);
   });
 
   it('通用注册表按 owner 暴露贡献，并在停用后先移除再执行插件清理', async () => {

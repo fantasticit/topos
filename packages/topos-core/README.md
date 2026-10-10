@@ -213,7 +213,6 @@ createProcessContext({ home, sandboxTelemetry: (fields) => metrics.emit(fields) 
       workflows/<name>/WORKFLOW.md
       experts/<name>.json
       <plugin-data>/
-      work/*.jsonl                # workspace 级工作项
       sessions/<sid>/
         events-00000.jsonl        # 事件分片
         spans.jsonl

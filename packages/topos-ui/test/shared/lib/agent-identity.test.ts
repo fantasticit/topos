@@ -153,11 +153,11 @@ describe('成员身份', () => {
 });
 
 describe('工具身份', () => {
-  it('同一类事共用一种色调：三个任务列表工具同色，读与写不同色', () => {
-    const work = ['work_create', 'work_update', 'work_query'].map(
+  it('同一类事共用一种色调：同一插件的三个工具同色，读与写不同色', () => {
+    const notes = ['notes_create', 'notes_update', 'notes_query'].map(
       (name) => toolIdentityOf(name).tone,
     );
-    expect(new Set(work).size).toBe(1);
+    expect(new Set(notes).size).toBe(1);
     expect(toolIdentityOf('Read').tone).not.toBe(toolIdentityOf('Write').tone);
   });
 

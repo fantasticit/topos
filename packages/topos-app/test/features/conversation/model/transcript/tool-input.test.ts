@@ -38,9 +38,9 @@ describe('工具入参摘要', () => {
    */
   it('插件自带的工具不在平台的摘要表里', () => {
     expect(
-      toolSummaryOf('work_create', { items: [{ title: 'a' }, { title: 'b' }] }),
+      toolSummaryOf('tasklist_create', { items: [{ title: 'a' }, { title: 'b' }] }),
     ).toBeUndefined();
-    expect(toolSummaryOf('work_update', { id: 'w-7', status: 'done' })).toBeUndefined();
+    expect(toolSummaryOf('tasklist_update', { id: 'w-7', status: 'done' })).toBeUndefined();
   });
 
   it('认不出的工具不硬造摘要', () => {
