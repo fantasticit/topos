@@ -14,24 +14,30 @@ import { fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js'
 import { ToposHost } from '@/host.js';
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 
-const STATIC_PLUGIN_TOOLS = [
-  'work_create',
-  'subagent_spawn',
-  'team_create',
-  'blackboard_write',
-  'workflow_create',
-  'memory_write',
-  'artifact_publish',
-  'skill_install',
-  'theme_apply',
-  'wiki_init',
-] as const;
+import { workspacePluginManifests } from './fixtures/workspace-plugin-manifests.js';
+
+/**
+ * 全部官方插件 manifest 声明的工具名——从 `declares.tools` 动态生成，不手写名单：
+ * 手写名单会在插件新增工具时静默漏检，而空目录要守的正是「任何一个插件工具都不许出现」。
+ */
+const STATIC_PLUGIN_TOOLS = workspacePluginManifests().flatMap(({ manifest }) =>
+  manifest.declares.tools.map((tool) => tool.id),
+);
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 function expectNoStaticPluginTools(names: readonly string[]): void {
+  expect(STATIC_PLUGIN_TOOLS.length).toBeGreaterThan(0);
   for (const name of STATIC_PLUGIN_TOOLS) {
     expect(names).not.toContain(name);
+  }
+}
+
+/** 投影进模型的消息里也不许出现任何插件工具名（例如插件提示词节里的工具指引）。 */
+function expectNoStaticPluginToolMentions(messages: unknown): void {
+  const text = JSON.stringify(messages ?? []);
+  for (const name of STATIC_PLUGIN_TOOLS) {
+    expect(text).not.toContain(name);
   }
 }
 
@@ -107,7 +113,7 @@ describe('空插件目录', () => {
 
       expect(code).toBe(0);
       expectNoStaticPluginTools(model.requests[0]?.tools?.map((tool) => tool.name) ?? []);
-      expect(JSON.stringify(model.requests[0]?.messages ?? [])).not.toContain('blackboard_write');
+      expectNoStaticPluginToolMentions(model.requests[0]?.messages);
     } finally {
       await temp.cleanup();
     }
@@ -142,7 +148,7 @@ describe('空插件目录', () => {
     );
 
     expectNoStaticPluginTools(transport.requests[0]?.tools?.map((tool) => tool.name) ?? []);
-    expect(JSON.stringify(transport.requests[0]?.messages ?? [])).not.toContain('blackboard_write');
+    expectNoStaticPluginToolMentions(transport.requests[0]?.messages);
   });
 
   it('Host 缺席 registry 时同样是零插件贡献，不静态复活 Memory', async () => {
