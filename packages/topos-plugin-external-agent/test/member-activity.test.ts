@@ -16,6 +16,20 @@ describe('帧 → 过程条目', () => {
       replace: false,
       done: false,
     });
+    // 带署名的 speech 帧：说完、整段替换、思考通道都从帧上读出；说话人不进条目。
+    expect(
+      memberActivityOf(
+        externalMessageEvent(
+          'm2',
+          { name: 'Codex', label: '复核' },
+          '整段',
+          true,
+          true,
+          undefined,
+          'thinking',
+        ),
+      ),
+    ).toEqual({ kind: 'text', id: 'm2', text: '整段', replace: true, done: true, thinking: true });
     const started = {
       type: 'tool.started',
       callId: 't:1',

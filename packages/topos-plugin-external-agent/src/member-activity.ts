@@ -16,7 +16,7 @@
  */
 import { isUnknownAgentEvent, type AgentEvent } from '@topos/core/protocol';
 
-import { EXTERNAL_MESSAGE_FRAME } from './conversation-message.js';
+import { EXTERNAL_SPEECH_FRAME, speechFieldsOf } from './conversation-message.js';
 import type { ExternalTask } from './task-types.js';
 
 /** 一条过程条目。 */
@@ -56,19 +56,23 @@ function record(value: unknown): Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
 
-function textEntry(payload: Readonly<Record<string, unknown>>): MemberActivityEntry | undefined {
-  const id = payload.messageId;
-  const text = payload.text;
-  if (typeof id !== 'string' || typeof text !== 'string') {
+/**
+ * 带署名的流式正文（`speech` 帧）→ 一段话。标识、是否说完、是否思考由呈现那一侧的 `speechFieldsOf`
+ * 读；正文与「整段替换」在 `payload.speech` 上。说话人不进条目：这一段属于谁由派活方的卡说。
+ */
+function textEntry(event: AgentEvent): MemberActivityEntry | undefined {
+  const fields = speechFieldsOf(event);
+  const speech = record(record((event as { payload?: unknown }).payload).speech);
+  if (fields === undefined || typeof speech.text !== 'string') {
     return undefined;
   }
   return {
     kind: 'text',
-    id,
-    text,
-    replace: payload.replace === true,
-    done: payload.done === true,
-    ...(payload.channel === 'thinking' ? { thinking: true as const } : {}),
+    id: fields.messageId,
+    text: speech.text,
+    replace: speech.replace === true,
+    done: fields.done,
+    ...(fields.thinking ? { thinking: true as const } : {}),
   };
 }
 
@@ -81,8 +85,8 @@ export function memberActivityOf(event: AgentEvent): MemberActivityEntry | undef
     return { kind: 'status', text: event.message, level: event.level === 'info' ? 'info' : 'warn' };
   }
   // 具名回复帧的形状归本插件的呈现那一侧（`conversation-message.ts`）；这里只读它的正文几格。
-  if (isUnknownAgentEvent(event) && event.unknownType === EXTERNAL_MESSAGE_FRAME) {
-    return textEntry(record(event.payload));
+  if (isUnknownAgentEvent(event) && event.unknownType === EXTERNAL_SPEECH_FRAME) {
+    return textEntry(event);
   }
   return undefined;
 }
