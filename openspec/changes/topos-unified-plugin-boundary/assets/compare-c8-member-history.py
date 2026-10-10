@@ -1,7 +1,7 @@
 """
 C8-6 成员历史卡的逐像素对照（design §23.23）：回放里封存历史卡的过程步骤块（render-c8-member-history.mjs
 截的 ux-c8-member-history-impl-*.png）与 C6 S-APP-19 现状基线（ux-c6-member-cards-baseline-*.png）里每一张
-成员卡的导轨，逐行（24px 一行，±3px 内找对齐）比对。需要 Pillow 与 numpy：
+成员卡的导轨，逐行（24px 一行，±3px 内找对齐）比对原像素（历史卡与实时卡同一套卡面表面）。需要 Pillow 与 numpy：
   python3 compare-c8-member-history.py
 步骤块的位置（BOX）是实现页里 [data-presentation-block="steps"] 的边框，宽度取与基线导轨相同的那一段。
 """
@@ -11,7 +11,7 @@ import numpy as np
 def load(f): return np.asarray(Image.open(f).convert('RGB')).astype(int)
 # 基线里三条导轨的左上角（与 compare-c8-member-trail.py 找到的同一组位置）。
 BASE_AT = {False: [(207,230),(207,393),(207,695)], True: [(102,226),(102,460),(102,967)]}
-BOX = {False: [[219,182,854,71],[219,295,854,24],[219,527,854,24]], True: [[114,178,216,143],[114,362,216,48],[114,744,216,24]]}
+BOX = {False: [[207,191,854,71],[207,330,854,24],[207,588,854,24]], True: [[102,187,216,143],[102,397,216,48],[102,805,216,24]]}
 def search(g,t,cx,cy,r):
     h,w=t.shape; best=None
     for by in range(cy-r,cy+r+1):
@@ -43,11 +43,8 @@ for scheme in ['light','dark']:
             t=gi[ly:ly+lh, x:x+w]
             s,bx,by=search(gb,t,x+ox,ly+oy,3)
             b=base[by:by+lh,bx:bx+w]; i=impl[ly:ly+lh,x:x+w]
-            # 历史卡画在转录底上、成员卡画在卡面上：两边各减去自己的底色，只比字迹（墨色）。
-            def ink(a):
-                flat=a.reshape(-1,3); vals,counts=np.unique(flat,axis=0,return_counts=True); bg=vals[counts.argmax()]
-                return np.abs(a-bg)
-            d=np.abs(ink(b)-ink(i)).max(axis=2)
+            # 历史卡与实时卡同一套卡面表面：直接比原像素（底色、字迹一起比）。
+            d=np.abs(b-i).max(axis=2)
             lines.append({'implY':ly,'baseAt':[int(bx),int(by)],'pixels':int(w*lh),'over16':int((d>16).sum()),'over64':int((d>64).sum()),'max':int(d.max())})
     tot=sum(l['pixels'] for l in lines)
     out[tag]={'lines':lines,'pixels':tot,'over16':sum(l['over16'] for l in lines),'over64':sum(l['over64'] for l in lines),'max':max(l['max'] for l in lines)}
