@@ -5,7 +5,10 @@ import type {
   PluginProcessRunAttachmentProvider,
   PluginScopeContext,
 } from '@topos/plugin-node-api';
-import { PLUGIN_PROCESS_RUN_ATTACHMENTS_CAPABILITY } from '@topos/plugin-node-api';
+import {
+  PLUGIN_PROCESS_RUN_ATTACHMENTS_CAPABILITY,
+  PLUGIN_USER_RUNTIME_CAPABILITY,
+} from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createExternalPluginLifecycle } from '@/plugin-lifecycle.js';
@@ -40,6 +43,25 @@ function context<K extends PluginDataScopeKind>(
   };
 }
 
+function userRuntime() {
+  return {
+    runtime: { docs: {}, home: '/home' },
+    userId: 'local',
+    lifecycleId: 'life',
+    pid: 42,
+    environment: {},
+    openWorkspace: vi.fn(async () => ({})),
+    createSession: vi.fn(async () => 'child'),
+    audit: vi.fn(async () => undefined),
+    launch: vi.fn(async () => ({
+      exited: new Promise(() => undefined),
+      write: vi.fn(),
+      end: vi.fn(),
+      stop: vi.fn(),
+    })),
+  };
+}
+
 function run(userId: string, workspaceId: string, sessionId: string): RunContext {
   return {
     session: {
@@ -55,11 +77,9 @@ function run(userId: string, workspaceId: string, sessionId: string): RunContext
 }
 
 describe('外部 Agent 插件生命周期', () => {
-  it('control 只能用同一 user handle 取回同 generation 的已发布 runtime', async () => {
+  it('control 只能用同一 user handle 取回同 generation 的 runtime，关闭后即收回', async () => {
     const runtime = { ready: Promise.resolve(), close: vi.fn() };
     const facade = { listTasks: vi.fn() };
-    const unpublish = vi.fn();
-    const publish = vi.fn(() => unpublish);
     const lifecycle = createExternalPluginLifecycle({
       createOwnedRuntime: () => runtime as never,
       createHostFacade: () => facade as never,
@@ -68,22 +88,93 @@ describe('外部 Agent 插件生命周期', () => {
     const anotherGeneration = scope('user', 'local');
     const resource = await lifecycle.contribution.openUser?.(
       context('user', owner, undefined, {
-        'external-agent.runtime': { open: () => ({}) as never, publish },
+        [PLUGIN_USER_RUNTIME_CAPABILITY]: { open: userRuntime },
       }),
     );
 
     expect(lifecycle.controlRuntimeFor(owner)).toBe(facade);
     expect(lifecycle.controlRuntimeFor(anotherGeneration)).toBeUndefined();
-    expect(publish).toHaveBeenCalledWith(facade);
+    expect(lifecycle.bindPortsFor(owner)?.runtime).toBe(facade);
 
     await resource?.close();
     expect(lifecycle.controlRuntimeFor(owner)).toBeUndefined();
-    expect(unpublish).toHaveBeenCalledTimes(1);
+    expect(lifecycle.bindPortsFor(owner)).toBeUndefined();
+    expect(runtime.close).toHaveBeenCalledTimes(1);
   });
 
-  it('入库端口由本代的插件间调用端口构造，同一份交给组合根与宿主门面', async () => {
+  it('组合根没交用户资源时不起长生命周期运行时（命令行按轮次装配）', async () => {
+    const createOwnedRuntime = vi.fn();
+    const lifecycle = createExternalPluginLifecycle({
+      createOwnedRuntime: createOwnedRuntime as never,
+    });
+    const owner = scope('user', 'local');
+    await lifecycle.contribution.openUser?.(context('user', owner));
+
+    expect(createOwnedRuntime).not.toHaveBeenCalled();
+    expect(lifecycle.controlRuntimeFor(owner)).toBeUndefined();
+    expect(lifecycle.bindPortsFor(owner)).toBeUndefined();
+  });
+
+  it('宿主 I/O 由通用用户资源拼出：审计、工作区与注入的进程启动口都经它', async () => {
+    const access = userRuntime();
+    const createOwnedRuntime = vi.fn((_options: unknown) => ({
+      ready: Promise.resolve(),
+      close: vi.fn(),
+    }));
+    const lifecycle = createExternalPluginLifecycle({
+      createOwnedRuntime: createOwnedRuntime as never,
+      createHostFacade: () => ({}) as never,
+    });
+    await lifecycle.contribution.openUser?.(
+      context('user', scope('user', 'local'), undefined, {
+        [PLUGIN_USER_RUNTIME_CAPABILITY]: { open: () => access },
+      }),
+    );
+    const options = createOwnedRuntime.mock.calls[0]?.[0] as {
+      lifecycleId: string;
+      pid: number;
+      context: unknown;
+      audit(task: unknown, action: string, outcome: string): Promise<void>;
+      openWorkspace(id: string): Promise<unknown>;
+      processes: { access: { launch(options: unknown): Promise<unknown> } };
+    };
+
+    expect({
+      lifecycleId: options.lifecycleId,
+      pid: options.pid,
+      context: options.context,
+    }).toEqual({
+      lifecycleId: 'life',
+      pid: 42,
+      context: access.runtime,
+    });
+    await options.openWorkspace('w');
+    expect(access.openWorkspace).toHaveBeenCalledWith('w');
+    await options.audit(
+      {
+        ownerSessionId: 'owner',
+        workspaceId: 'w',
+        directory: { cwd: '/repo' },
+        id: 't',
+        profile: { name: 'Codex' },
+        permission: 'read-only',
+      },
+      'external.task.started',
+      'succeeded',
+    );
+    expect(access.audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: 'owner',
+        workspaceId: 'w',
+        resourceKind: 'external-agent',
+      }),
+    );
+    await options.processes.access.launch({ command: 'x' });
+    expect(access.launch).toHaveBeenCalledWith({ command: 'x' });
+  });
+
+  it('入库端口由本代的插件间调用端口构造，交给宿主门面', async () => {
     const call = vi.fn(async () => ({ name: 'a.md', content: '' }));
-    const open = vi.fn(() => ({}) as never);
     const createHostFacade = vi.fn((_runtime: unknown, files: unknown) => ({ files }) as never);
     const lifecycle = createExternalPluginLifecycle({
       createOwnedRuntime: () => ({ ready: Promise.resolve(), close: vi.fn() }) as never,
@@ -92,23 +183,59 @@ describe('外部 Agent 插件生命周期', () => {
     const owner = scope('user', 'local');
     await lifecycle.contribution.openUser?.({
       ...context('user', owner, undefined, {
-        'external-agent.runtime': { open, publish: vi.fn(() => vi.fn()) },
+        [PLUGIN_USER_RUNTIME_CAPABILITY]: { open: userRuntime },
       }),
       peers: { call } as never,
     });
 
-    const files = (
-      open.mock.calls[0] as unknown as [
-        { files: { fetchReference(input: Record<string, unknown>): Promise<unknown> } },
-      ]
-    )[0].files;
-    expect(createHostFacade.mock.calls[0]?.[1]).toBe(files);
+    const files = createHostFacade.mock.calls[0]?.[1] as {
+      fetchReference(input: Record<string, unknown>): Promise<unknown>;
+    };
     await files.fetchReference({ workspaceId: 'w', id: 'a', maxBytes: 1 });
     expect(call).toHaveBeenCalledWith('@topos/plugin-artifact', 'library.fetch-reference', {
       workspaceId: 'w',
       id: 'a',
       maxBytes: 1,
     });
+  });
+
+  it('委派会话工厂把绑定交给宿主在进列表前做，绑定失败整条撤回并原样报错', async () => {
+    const access = userRuntime();
+    const prepared: string[] = [];
+    access.createSession = vi.fn(
+      async (_workspaceId: string, options?: { prepare?: (id: string) => Promise<void> }) => {
+        prepared.push('child');
+        await options?.prepare?.('child');
+        return 'child';
+      },
+    );
+    const lifecycle = createExternalPluginLifecycle({
+      createOwnedRuntime: () => ({ ready: Promise.resolve(), close: vi.fn() }) as never,
+      createHostFacade: () => ({ openSession: vi.fn() }) as never,
+    });
+    const user = scope('user', 'local');
+    const workspace = scope('workspace', 'default');
+    const session = scope('session', 'owner');
+    const currentRun = run('local', 'default', 'owner');
+    await lifecycle.contribution.openUser?.(
+      context('user', user, undefined, {
+        [PLUGIN_USER_RUNTIME_CAPABILITY]: { open: () => access },
+      }),
+    );
+    await lifecycle.contribution.openWorkspace?.(context('workspace', workspace, user));
+    await lifecycle.contribution.openSession?.(context('session', session, workspace));
+    await lifecycle.contribution.openRun?.(
+      context('run', scope('run', 'run'), session, {
+        'run.context': { current: () => currentRun },
+      }),
+    );
+
+    const factory = lifecycle.sessionFactoryFor(currentRun);
+    await expect(factory?.('default', { agent: 'missing', project: '/nowhere' })).rejects.toThrow();
+    expect(access.createSession).toHaveBeenCalledWith('default', {
+      prepare: expect.any(Function),
+    });
+    expect(prepared).toEqual(['child']);
   });
 
   it('run lease 与 workspace/session 关闭只作用于 owner runtime 的对应作用域', async () => {

@@ -222,16 +222,16 @@ describe('铺出来的包树', () => {
     await rm(staged, { recursive: true, force: true });
   }, 120_000);
 
-  it('铺包后的外部 Agent 监督器能加载原生依赖并运行受管进程', async () => {
+  it('铺包后的平台进程监督器能加载原生依赖并运行受管进程', async () => {
     const entry = pathToFileURL(
-      path.join(staged, 'node_modules/@topos/plugin-external-agent/dist/node/index.js'),
+      path.join(staged, 'node_modules/@topos/plugin-node-api/dist/node/index.js'),
     ).href;
     const script = `
       const { createNodeProcessSupervisor } = await import(${JSON.stringify(entry)});
-      const supervisor = createNodeProcessSupervisor();
+      const supervisor = createNodeProcessSupervisor({ resolveProgram: async (command) => command });
       try {
         const child = await supervisor.launch({ command: process.execPath,
-          args: ['-e', 'process.stdout.write("PACKAGED_EXTERNAL_AGENT")'],
+          args: ['-e', 'process.stdout.write("PACKAGED_PROCESS_SUPERVISOR")'],
           cwd: process.cwd(), env: process.env, stdout: bytes => process.stdout.write(bytes),
           stderr: bytes => process.stderr.write(bytes) });
         child.end();
@@ -248,7 +248,7 @@ describe('铺出来的包树', () => {
         timeout: 15000,
       },
     );
-    expect(result.stdout).toBe('PACKAGED_EXTERNAL_AGENT');
+    expect(result.stdout).toBe('PACKAGED_PROCESS_SUPERVISOR');
   });
 
   /**

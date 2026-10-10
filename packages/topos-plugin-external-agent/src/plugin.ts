@@ -30,6 +30,10 @@ import {
 import { EXTERNAL_AGENT_CONTROL_METHODS, externalAgentControl } from './control.js';
 import { createExternalTaskControl, EXTERNAL_AGENT_TASK_CONTROL_METHODS } from './task-control.js';
 import { createExternalMonitorControl, EXTERNAL_MONITOR_METHOD } from './monitor-control.js';
+import {
+  createExternalSessionBindControl,
+  EXTERNAL_SESSION_BIND_METHOD,
+} from './session-bind-control.js';
 import { createExternalMonitorTopic, EXTERNAL_MONITOR_TOPIC } from './monitor-topic.js';
 import {
   EXTERNAL_CANCEL_TOOL_NAME,
@@ -68,7 +72,9 @@ const plugin: ToposPluginModule = Object.freeze({
     const monitorControl = createExternalMonitorControl(lifecycle.controlRuntimeFor);
     const monitorTopic = createExternalMonitorTopic(lifecycle.controlRuntimeFor);
     const profileCheck = createExternalProfileCheckContributions();
-    const agent = agentExtensionContribution(externalAgentExtension(lifecycle.runtimeFor));
+    const agent = agentExtensionContribution(
+      externalAgentExtension(lifecycle.runtimeFor, lifecycle.sessionFactoryFor),
+    );
     for (const toolId of TOOL_NAMES) {
       registrar.register('tool', toolId, agent);
     }
@@ -122,6 +128,11 @@ const plugin: ToposPluginModule = Object.freeze({
       registrar.register('control', method, taskControl);
     }
     registrar.register('control', EXTERNAL_MONITOR_METHOD, monitorControl);
+    registrar.register(
+      'control',
+      EXTERNAL_SESSION_BIND_METHOD,
+      createExternalSessionBindControl(lifecycle.bindPortsFor),
+    );
     registrar.register('control', EXTERNAL_PROFILE_CHECK_METHOD, profileCheck.control);
     registrar.register('topic', EXTERNAL_MONITOR_TOPIC, monitorTopic);
     registrar.register('cli-command', 'external-agent', externalAgentCliCommand);

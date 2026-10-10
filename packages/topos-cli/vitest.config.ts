@@ -18,17 +18,8 @@ export default defineConfig({
      */
     alias: {
       '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
-
       '@test': path.resolve(__dirname, './test'),
       '@cli': path.resolve(__dirname, './src'),
-      '@topos/plugin-external-agent/node': path.resolve(
-        __dirname,
-        '../topos-plugin-external-agent/src/node/index.ts',
-      ),
-      '@topos/plugin-external-agent': path.resolve(
-        __dirname,
-        '../topos-plugin-external-agent/src/index.ts',
-      ),
       '@topos/core/thinking': path.resolve(__dirname, '../topos-core/src/model/thinking.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       '@topos/core/observability': path.resolve(

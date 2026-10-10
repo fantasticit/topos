@@ -7,7 +7,7 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
+import { externalTasks } from '../../fixtures/external-owner.js';
 import { mixedSupervisor } from '../../fixtures/external-conversation-fixture.js';
 import { pollExternal } from '../../fixtures/external-poll.js';
 import { disposeTestHost, drainingDriver, provisionModel, tempHome } from '@host-test/support.js';
@@ -53,11 +53,12 @@ it('主模型运行中 @ 外部 Agent：先排平台队列，这一轮收尾后�
     model.finish('parent');
     await first;
     await pollExternal(() => fixture.prompts.length).toBe(1);
-    const runtime = externalRuntimeFor(host);
-    await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.status).toBe(
+    await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status).toBe(
       'completed',
     );
-    expect((await runtime.listTasks('parent'))[0]?.directory.project).toBe(await realpath(project));
+    expect((await externalTasks(host, 'parent'))[0]?.directory.project).toBe(
+      await realpath(project),
+    );
     expect(model.started).toEqual(['主模型这一轮']);
     expect(host.sessions.queueOf('parent')).toEqual([]);
     await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');

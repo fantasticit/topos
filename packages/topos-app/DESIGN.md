@@ -109,7 +109,7 @@ components:
 - **产品头像**用于转录消息与内置 Agent 选择项，亮色主题使用独立运行时资产
   `src/assets/xiaoda-product-avatar.png`，暗色主题使用
   `src/assets/xiaoda-product-avatar-dark.png`。两处必须共享同一主题切换组件，暗色资产遵循
-  独立 Logo 的高对比蓝、薄荷绿星形与橙色指针配色；外部 Agent 的品牌图不参与切换。
+  独立 Logo 的高对比蓝、薄荷绿星形与橙色指针配色；Agent 运行时产品的品牌图不参与切换。
   产品头像与独立 Logo 来自同一固定母版，但以独立文件表达语义，避免未来把桌宠头像误接到
   产品身份位置。
 - **App Icon**只用于系统窗口、安装包、任务栏与应用列表等操作系统表面，不代替界面内

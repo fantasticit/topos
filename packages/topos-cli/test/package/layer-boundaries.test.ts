@@ -9,7 +9,7 @@
  * 覆盖 ESLint 够不着的动态 `import()` 与字符串拼出来的模块名。两道都要有：
  * lint 配置本身也可能被改掉，而改掉它不会让任何测试变红——除非有这一条。
  */
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -132,39 +132,10 @@ describe('插件顶层命令所有权', () => {
     expect(sources.every((source) => attachmentBinding.test(source))).toBe(true);
   });
 
-  it('External Agent 命令不在 CLI 静态 parser、分派器或帮助中保留 fallback', () => {
-    const commands = path.join(srcRoot, 'commands');
-    const staticOwners = [
-      'external-agent.ts',
-      'external-args.ts',
-      'external-run.ts',
-      'external-runtime.ts',
-      'external-session.ts',
-    ].filter((file) => existsSync(path.join(commands, file)));
-    const platformSources = ['args.ts', 'dispatch.ts', 'run.ts'].filter((file) => {
-      const source = readFileSync(path.join(commands, file), 'utf8');
-      return /external-agent|--agent|--project|authorizeExternalTask/u.test(source);
-    });
-    const directImports = filesUnder(srcRoot)
-      .filter((file) => path.basename(file) !== 'replay.ts')
-      .filter((file) => mentions(readFileSync(file, 'utf8'), '@topos/plugin-external-agent'))
-      .map((file) => path.relative(packageRoot, file));
-
-    expect({ staticOwners, platformSources, directImports }).toEqual({
-      staticOwners: [],
-      platformSources: [],
-      directImports: [],
-    });
-  });
-
-  it('CLI 组合根不创建 raw supervisor，也不直接调用 External standalone runtime', () => {
+  it('CLI 组合根不创建 raw supervisor', () => {
     const offenders = filesUnder(srcRoot)
       .map((file) => ({ path: path.relative(packageRoot, file), text: readFileSync(file, 'utf8') }))
-      .filter((file) =>
-        /createNodeProcessSupervisor|createStandaloneExternalRuntime|\bProcessSupervisor\b/u.test(
-          file.text,
-        ),
-      )
+      .filter((file) => /createNodeProcessSupervisor|\bProcessSupervisor\b/u.test(file.text))
       .map((file) => file.path);
 
     expect(offenders).toEqual([]);

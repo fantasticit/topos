@@ -358,4 +358,38 @@ describe('External Agent 普通 CLI 运行只消费通用 catalog 协议', () =>
     expect(ordinary).not.toMatch(/\.activate\s*\(/u);
     expect(cleanup).not.toContain('closeCliExternalRuntime');
   });
+
+  // 硬切 C8-7：本条从 CLI 包迁来——平台用例不再点 External 的名，门禁由验收包代守。
+  it('External Agent 命令不在 CLI 静态 parser、分派器或帮助中保留 fallback', () => {
+    const commands = path.join(sourceRoot, 'commands');
+    const staticOwners = [
+      'external-agent.ts',
+      'external-args.ts',
+      'external-run.ts',
+      'external-runtime.ts',
+      'external-session.ts',
+    ].filter((file) => existsSync(path.join(commands, file)));
+    const platformSources = ['args.ts', 'dispatch.ts', 'run.ts'].filter((file) =>
+      /external-agent|--agent|--project|authorizeExternalTask/u.test(
+        readFileSync(path.join(commands, file), 'utf8'),
+      ),
+    );
+    const directImports = sourceFilesIn(sourceRoot)
+      .filter((file) => readFileSync(file, 'utf8').includes('@topos/plugin-external-agent'))
+      .map(relative);
+
+    expect({ staticOwners, platformSources, directImports }).toEqual({
+      staticOwners: [],
+      platformSources: [],
+      directImports: [],
+    });
+  });
+
+  it('CLI 组合根不直接调用 External standalone runtime', () => {
+    const offenders = sourceFilesIn(sourceRoot)
+      .filter((file) => readFileSync(file, 'utf8').includes('createStandaloneExternalRuntime'))
+      .map(relative);
+
+    expect(offenders).toEqual([]);
+  });
 });

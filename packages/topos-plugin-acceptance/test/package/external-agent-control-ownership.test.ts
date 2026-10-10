@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -26,13 +26,17 @@ const METHODS = [
 ] as const;
 
 describe('External Agent 配置 control 所有权', () => {
-  it('Host 不再声明 owner 已接管的旧顶层方法', async () => {
-    const source = await readFile(
-      path.join(ROOT, 'packages/topos-host/src/external-agent-rpc.ts'),
-      'utf8',
+  it('Host 源码树不再声明 owner 已接管的旧顶层方法', async () => {
+    const hostSource = path.join(ROOT, 'packages/topos-host/src');
+    const files = (await readdir(hostSource, { recursive: true })).filter((file) =>
+      file.endsWith('.ts'),
+    );
+    expect(files.length).toBeGreaterThan(100);
+    const sources = await Promise.all(
+      files.map((file) => readFile(path.join(hostSource, file), 'utf8')),
     );
     for (const method of METHODS) {
-      expect(source).not.toContain(`'${method}'`);
+      expect(sources.filter((source) => source.includes(`'${method}'`))).toEqual([]);
     }
   });
 

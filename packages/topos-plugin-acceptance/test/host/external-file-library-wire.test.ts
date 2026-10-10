@@ -15,6 +15,8 @@ import {
   publishExternalFile,
 } from '@topos/plugin-external-agent/node';
 import {
+  createExternalFileLibrary,
+  EXTERNAL_AGENT_PLUGIN_ID as ownerId,
   EXTERNAL_PRESENTATION_EVENT,
   EXTERNAL_RESULT_EVENT,
   restoreExternalFileVersions,
@@ -27,7 +29,9 @@ import {
   artifactLibraryFor,
 } from '@topos/plugin-artifact';
 import { ToposHost } from '../fixtures/external-test-host.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
+import { externalTasks, sessionOf } from '../fixtures/external-owner.js';
+import { invokePeerControl } from '@/plugin-call-rpc.js';
+import { createPluginPeerAccess } from '@topos/plugin-runtime';
 import { replayHistoryInto } from '@/history-replay.js';
 import { mixedSupervisor } from '../fixtures/external-conversation-fixture.js';
 import { pollExternal } from '../fixtures/external-poll.js';
@@ -76,7 +80,7 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
     expect(JSON.stringify(frames)).toContain(ARTIFACT_PUBLISHED_EVENT);
     const entry = (await library.search({ sessionId: 'parent' }))[0]!.artifact;
     expect(Buffer.from(await host.process.blobs.get(entry.locator)).toString()).toBe(content);
-    const [task] = await externalRuntimeFor(host).listTasks('parent', 'workspace');
+    const [task] = await externalTasks(host, 'parent', 'workspace');
     const source = path.join(task!.directory.cwd, 'index.html');
     expect(entry.origin.sourcePath).toBe(await realpath(source));
     expect(await readFile(source, 'utf8')).toBe(content);
@@ -87,7 +91,8 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
     expect((await host.listSessions('workspace')).map((session) => session.sessionId)).toEqual([
       'parent',
     ]);
-    expect((await host.listSessions('workspace'))[0]?.hasExternalTasks).toBe(true);
+    // 「这条会话发起过对话任务」由 owner 自己的任务表回答，宿主列表不再替它标记。
+    expect(task!.delivery).toBe('conversation');
     release();
     await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
     const replay: unknown[] = [];
@@ -119,9 +124,9 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
         .filter((row) => row.kind === 'file')
         .map((row) => [row.pluginOwner, row.fileId]),
     ).toEqual([['@topos/plugin-artifact', entry.id]]);
-    const result = (
-      await (await externalRuntimeFor(host).openSession('workspace', 'parent')).log.records()
-    ).find(({ value }) => value.type === 'extension' && value.extType === EXTERNAL_RESULT_EVENT)!;
+    const result = (await (await sessionOf(host, 'workspace', 'parent')).log.records()).find(
+      ({ value }) => value.type === 'extension' && value.extType === EXTERNAL_RESULT_EVENT,
+    )!;
     expect(result.value).toMatchObject({ payload: { presentationRecorded: true } });
   } finally {
     release();
@@ -140,9 +145,18 @@ it('只预览已核验目录内的文件，拒绝父目录和目录链接越界�
   });
   try {
     await host.createWorkspace('workspace');
-    const owner = await externalRuntimeFor(host).openSession('workspace', 'parent');
-    // 插件经本代插件间调用端口建的入库端口，宿主门面上取的就是同一份。
-    const files = externalRuntimeFor(host).files;
+    const owner = await sessionOf(host, 'workspace', 'parent');
+    // 入库端口照插件自己那样建：本代身份签发的插件间调用端口，授权取自真实清单。
+    const registry = host.pluginContributions!;
+    const caller = registry.activePlugins().find((plugin) => plugin.id === ownerId)!;
+    const files = createExternalFileLibrary(
+      createPluginPeerAccess({
+        registry,
+        caller,
+        invoke: (record, method, params, signal) =>
+          invokePeerControl(host, record, method, params, signal),
+      }),
+    );
     const publish = (turn: string, file: string) =>
       publishExternalFile(owner, task, turn, file, 'mention', files);
     const root = owner.workspace.scope.root;
@@ -264,7 +278,7 @@ it('只有正文文件链接也发布原生产物并记录真实交付，宿主�
     expect(Buffer.from(await host.process.blobs.get(entries[0]!.artifact.locator)).toString()).toBe(
       'SHELL_FILE',
     );
-    const [task] = await externalRuntimeFor(host).listTasks('parent', 'workspace');
+    const [task] = await externalTasks(host, 'parent', 'workspace');
     expect(task?.turns?.[0]?.status).toBe('completed');
   } finally {
     await host.closePluginDataScopes();
@@ -299,7 +313,7 @@ it('资料库插件不在时任务照常完成，文件只降级成一条说得�
     expect(
       events.some((event) => event.type === 'notice' && event.code === EXTERNAL_FILE_NOTICE_CODE),
     ).toBe(true);
-    const [task] = await externalRuntimeFor(host).listTasks('parent', 'workspace');
+    const [task] = await externalTasks(host, 'parent', 'workspace');
     expect(task?.status).toBe('completed');
   } finally {
     await host.closePluginDataScopes();

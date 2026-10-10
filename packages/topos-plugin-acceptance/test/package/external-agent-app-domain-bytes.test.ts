@@ -6,11 +6,13 @@
  *
  * **待迁出名单只许缩**，现在为空。
  */
-import { lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
+
+import { externalHitsIn, filesUnder, type DomainHit } from '../fixtures/external-domain-scan.js';
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const APP_ROOTS = [
@@ -22,26 +24,6 @@ const APP_ROOTS = [
   'packages/topos-app/vite.config.ts',
   'packages/topos-app/vitest.alias.ts',
 ] as const;
-const IGNORED_DIRECTORIES = new Set(['coverage', 'dist', 'node_modules']);
-
-export const EXTERNAL_DOMAIN_PATTERN = new RegExp(
-  [
-    'plugin-external-agent(?![a-z0-9-])',
-    'external-agent',
-    String.raw`topos\.external-agent`,
-    String.raw`\b[Ee]xternalAgent\w*`,
-    String.raw`\bExternal(?:Task|Scope|Runtime|Session|Host|Grant|Turn|Composer|Binding|Profile|Recipient|Execution)\w*`,
-    String.raw`\bexternal(?:Project|Binding|Turn|Grant|Execution|InputSnapshot|Entry)\w*`,
-    'hasExternalTasks',
-    'TOPOS_EXTERNAL_AGENT',
-    'LOCAL_AGENT_LABELS',
-    'legacyCliCompat',
-    'features/external',
-    '外部 Agent',
-  ].join('|'),
-  'u',
-);
-
 /** 等待迁出的 App 文件。**只许缩**。 */
 export const PENDING_EXTERNAL_SURFACE: readonly string[] = [];
 
@@ -58,55 +40,6 @@ function exempt(hit: DomainHit): boolean {
   return (
     PENDING_EXTERNAL_SURFACE.includes(hit.file) ||
     (hit.file === RETIRED_TERM_GATE.file && hit.token === RETIRED_TERM_GATE.token)
-  );
-}
-
-interface DomainHit {
-  readonly file: string;
-  readonly line: number;
-  readonly token: string;
-}
-
-function filesUnder(root: string): readonly string[] {
-  let stat;
-  try {
-    stat = lstatSync(root);
-  } catch {
-    return [];
-  }
-  if (stat.isFile()) {
-    return [root];
-  }
-  return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
-    const target = path.join(root, entry.name);
-    if (entry.isDirectory()) {
-      return IGNORED_DIRECTORIES.has(entry.name) ? [] : filesUnder(target);
-    }
-    return entry.isFile() ? [target] : [];
-  });
-}
-
-export function externalHitsIn(base: string, roots: readonly string[]): readonly DomainHit[] {
-  return roots.flatMap((root) =>
-    filesUnder(path.join(base, root)).flatMap((absolute) => {
-      const file = path.relative(base, absolute).replaceAll('\\', '/');
-      const pathHit = EXTERNAL_DOMAIN_PATTERN.exec(file);
-      const hits: DomainHit[] = pathHit === null ? [] : [{ file, line: 0, token: pathHit[0] }];
-      const bytes = readFileSync(absolute);
-      if (bytes.includes(0)) {
-        return hits;
-      }
-      bytes
-        .toString('utf8')
-        .split('\n')
-        .forEach((text, index) => {
-          const match = EXTERNAL_DOMAIN_PATTERN.exec(text);
-          if (match !== null) {
-            hits.push({ file, line: index + 1, token: match[0] });
-          }
-        });
-      return hits;
-    }),
   );
 }
 

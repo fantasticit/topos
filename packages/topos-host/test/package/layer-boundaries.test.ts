@@ -80,9 +80,7 @@ describe('插件 process capability 所有权', () => {
     const source = readFileSync(path.join(srcRoot, 'plugin-background-services.ts'), 'utf8');
 
     expect(source).toContain('createHostPluginProcessScope');
-    expect(source).not.toMatch(
-      /processSupervisor|ProcessSupervisor|ProcessLaunch|legacy-external-process-scope/u,
-    );
+    expect(source).not.toMatch(/processSupervisor|ProcessSupervisor|ProcessLaunch/u);
   });
 
   it('通用 process policy 文件不含具体插件 request 或 executable 名称', () => {

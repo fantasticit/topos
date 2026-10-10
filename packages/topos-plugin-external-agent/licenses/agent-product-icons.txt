@@ -1,4 +1,6 @@
-外部 Agent 品牌资源
+Agent 运行时品牌资源（随本插件界面分发）
+
+本插件界面（dist/surface-app）内嵌的 Claude、OpenAI（Codex）、Gemini 与 Antigravity 标志，来源与许可如下。
 
 Claude、OpenAI 与 Gemini SVG：取自 CC Switch 的 src/icons/extracted，原始图形来源为 Lobe Icons。
 https://github.com/farion1231/cc-switch/tree/main/src/icons/extracted

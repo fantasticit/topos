@@ -213,14 +213,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   ['tools/push-basic-checks.mjs', ['push-basic-checks.test.ts']],
   ['tools/push-basic-checks.d.mts', ['push-basic-checks.test.ts']],
   ['tools/push-basic-checks.test.ts', ['push-basic-checks.test.ts']],
-  ...['run-wiring', 'external-agent-wiring'].map((name) => [
-    `packages/topos-host/src/${name}.ts`,
-    [
-      'test/external-delegation.test.ts',
-      'test/external-runtime-cleanup.test.ts',
-      'test/capability-blocks.test.ts',
-    ],
-  ]),
+  ['packages/topos-host/src/run-wiring.ts', ['test/capability-blocks.test.ts']],
   ['tools/affected-tests.test.ts', ['affected-tests.test.ts']],
   ['tools/guard-push-review.mjs', ['guard-push-review.test.ts']],
   ['tools/guard-push-review.test.ts', ['guard-push-review.test.ts']],

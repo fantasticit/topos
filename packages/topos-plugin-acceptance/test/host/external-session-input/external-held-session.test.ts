@@ -13,6 +13,7 @@ import { openSessionLog, sessionHolderOf } from '@topos/core';
 import { upsertExternalProfile } from '@topos/plugin-external-agent';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
+import { createEngineSession } from '../../fixtures/external-owner.js';
 import { ToposHost } from '../../fixtures/external-test-host.js';
 import { externalWireFixture } from '../../fixtures/external-wire-fixture.js';
 
@@ -34,7 +35,9 @@ it('认领后写下归属；重启后插件缺席，提交 fail-closed 且不交
       command: process.execPath,
       enabled: true,
     });
-    await first.createSession('external', 'workspace', {
+    await createEngineSession(first, {
+      workspaceId: 'workspace',
+      sessionId: 'external',
       agent: 'codex',
       project: fixture.project,
     });

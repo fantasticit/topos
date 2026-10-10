@@ -16,6 +16,7 @@ import { upsertExternalProfile } from '@topos/plugin-external-agent';
 import { openHostPluginUserScope } from '@/plugin-data-scopes.js';
 import type { AgentEnvelope } from '@/types.js';
 
+import { createEngineSession } from '../../fixtures/external-owner.js';
 import { ToposHost } from '../../fixtures/external-test-host.js';
 import { externalWireFixture } from '../../fixtures/external-wire-fixture.js';
 
@@ -37,7 +38,9 @@ it('重启后打开固定引擎会话：排队条从「正在恢复」变为 Ext
       command: process.execPath,
       enabled: true,
     });
-    await first.createSession('external', 'workspace', {
+    await createEngineSession(first, {
+      workspaceId: 'workspace',
+      sessionId: 'external',
       agent: 'codex',
       project: fixture.project,
     });

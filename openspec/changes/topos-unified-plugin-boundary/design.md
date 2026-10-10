@@ -3822,3 +3822,46 @@ typecheck 零错误（随后恢复，`--frozen-lockfile --offline` 复装）；�
 - **Work 过渡入口**：App `features/external-agent/data/port.ts` 用 `WORK_DELTA_EVENT` 判「外部任务列表该重读了」，是 App 界面
   数据代码，交 C8-6 App 片随 `features/external-agent/**` 迁出时改订 External 已有的 `external-agent.monitor.changed` 主题；
   不源于 External / Host 的数据形状，本片不改。
+
+### 23.24 硬切 C8-7 External 收口落地记录（2026-10-10）
+
+分支 `feat/plugin-hardcut-external-agent-facade`。目标：台账 `@topos/plugin-external-agent` 行关闭。
+
+- **偏差（相对诊断 §8「owner 只用 standalone 分支」）**：standalone 分支按轮次在 `ensureRuntime(run)` 里起运行时，拿不到
+  用户作用域里才有的会话输入认领、呈现端口与重启恢复（宿主启动时没有任何一轮在跑）。诊断写于 U18/U19/U20 之前，那时宿主门面
+  只是 I/O 窄端口；现在 owner 的长生命周期运行时必须在 `openUser` 里起。所以不是删掉宿主一半，而是把它**换成一个不认识任何
+  插件的通用能力**：
+  - node-api `PLUGIN_USER_RUNTIME_CAPABILITY = 'user.runtime'`，`PluginUserRuntimeAccess.open(): PluginUserRuntime`——存储与布局
+    （`ProcessContext`）、本进程 `lifecycleId` / `pid`、裁剪后的环境、`openWorkspace`、`createSession(workspaceId)`（与界面新建
+    同一条路）、`audit(event)`、可选 `launch`（嵌入方注入的监督器只交启动权）。**`open()` 受用户作用域守卫、返回值不再逐次复验**：
+    平台能力的属性访问是逐次复验 epoch 的代理，而插件在自己的 `quiesce` 里还要把在途任务落盘（实测：直接交属性时，收场
+    `interruptOwnedTasks` 读文档即 `ScopeExpiredError`）。这与被删的 `ExternalRuntimePlatformPort.open()` 同一语义。
+  - Host `plugin-user-runtime.ts` 实现它；`plugin-data-scopes.ts` 只交这一个能力，不再收插件发布的门面。
+  - owner `node/user-runtime-options.ts` 自己拼宿主 I/O：工作项帧经 U18 `present(…, { delivery: 'live' })` 只推不记（排空后
+    当场拒的那一拍静默丢弃），注入的启动口包成本作用域进程表（关闭即停子进程，原 `legacy-external-process-scope.ts` 的语义），
+    审计载荷仍由 owner 的 `externalAuditEvent` 生成。
+- **固定引擎会话绑定迁入 owner**：`node/session-bind.ts`（档案与目录核验、已有原生会话拒、先写归属、再落绑定、再留
+  `plugin.<external>.binding` 留痕），新 owner 控制方法 `external-agent.session.bind` 取代宿主 `session.create.engine`
+  （宿主建会话不再认这个参数，验收断言旧参数一个字节都不落成绑定）。委派工具的子会话经 owner 会话工厂：宿主 `createSession`
+  新建 → owner 绑定（原经宿主私有配置口袋 `extensions['topos.external-agent']`，该口袋删除）。
+- **删除**：Host `external-agent-runtime.ts` / `external-agent-wiring.ts` / `external-agent-rpc.ts` / `legacy-external-session.ts` /
+  `legacy-external-process-scope.ts`，`HostSession.engine` / `hasExternalTasks`，`session-list` 的旧装饰；Host、CLI 的生产依赖、
+  vitest 别名与依赖审计白名单；owner `ExternalRuntimePlatformPort`、`EXTERNAL_RUNTIME_PLATFORM_CAPABILITY`、`ExternalAgentHostRunPort`。
+  owner `node/supervisor.ts` 的重导出**保留**（它补的是本插件自己的命令发现，验收用例大量用它造假进程，不是平台残留）。
+- **测试归属**：Host 的 `external-agent-rpc` / `external-session-validation` 删除（行为由 owner `session-bind.test.ts` 接）；
+  Host 与 CLI 里点 External 名的门禁（收场专名、工作项存储租用、CLI 静态命令与 standalone 调用）迁入验收包；共享 UI 的
+  External 工具身份用例与既有中性用例重复，删除；契约用例的示例插件标识中性化；App 品牌图许可文件改中性文件名
+  `agent-product-icons.txt`，只留 App 经 `@topos/ui` 仍分发的 Claude / OpenAI / Gemini 三家；本插件界面内嵌的四家（含 Antigravity）
+  另带一份 `licenses/agent-product-icons.txt` 随插件包分发（列入 `package.json#files`，README 注明来源），desktop 铺包后的
+  plugin-catalog 里已核对在场，验收 `desktop-plugin-catalog-staging` 钉住「声明分发且源包确有的每一项都铺进 catalog」。验收包约二十份 External 用例不再经宿主门面，改经
+  `fixtures/external-owner.ts`：owner 控制方法（任务、详情、日志、绑定）、通用会话上下文、Work 自己的存储与通用 BlobStore。
+- **门禁**：验收新增 `external-agent-platform-domain-bytes`——平台五包整树（源码、用例、脚本、包与构建配置、Rust 壳）加轨迹
+  插件源码零领域字节，扫描器与 App 门禁共用（`fixtures/external-domain-scan.ts`），按 git 忽略口径排除铺包产物；豁免只有两份
+  「退役叫法」门禁里那个词，且要求豁免仍在用。台账行关闭后 `platform-plugin-ownership` 的「已关闭 owner 稳定标识」扫描随之
+  覆盖 External 的 manifest 标识（五平台 + 四公共 API + 共享 UI）。
+- **委派子会话绑定失败即撤回**（合入前修复）：通用能力的 `createSession(workspaceId, { prepare })`——`prepare` 在会话进列表、
+  通知客户端之前跑，失败整条撤回（内存表、列表、会话锁、插件会话作用域，一帧不广播）；owner 会话工厂把绑定放进 `prepare`。
+  绑定本身改成「核验全在写之前 → 落绑定文档 → 归属与绑定留痕一次追加；追加失败撤掉绑定文档」，日志不留半截。残余窗口：进程
+  恰在落绑定文档与追加日志之间退出时，绑定文档在、日志无归属（下一次绑定照常补写）。变异：宿主吞掉准备失败 Host 红 1 / 验收红 1；
+  工厂先建后绑 owner 红 1；追加失败不撤绑定 owner 红 1。
+  固定引擎会话目前只有召唤接管、命令行 `topos external-agent run` 与 owner 控制方法三个入口（App 的新建入口 C8-6 已按用户裁决删除）。

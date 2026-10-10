@@ -37,7 +37,6 @@ import {
   type PluginModelBindingAccess,
   type PluginModelBindingStatus,
 } from '@topos/plugin-node-api';
-import { withExternalAgent } from './external-agent-wiring.js';
 import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
 
 import {
@@ -386,8 +385,7 @@ export async function runWiringOf(input: {
   const facts = await wiringFactsOf(wiringInput);
   const pluginGeneration = facts.pluginGeneration;
   const pluginWiring = await pluginWiringOf(wiringInput, facts, pluginGeneration.registry);
-  const wiring = await withExternalAgent(input.host, input.run, pluginWiring, input.ask);
-  return { wiring, enabledPluginIds: facts.enabledPluginIds, pluginGeneration };
+  return { wiring: pluginWiring, enabledPluginIds: facts.enabledPluginIds, pluginGeneration };
 }
 
 async function pluginWiringOf(

@@ -8,10 +8,10 @@ import {
 import type { RunContext } from '@topos/core';
 
 import type { ToposHost } from './host.js';
-import { externalRuntimePlatformPort } from './external-agent-runtime.js';
 import { invokePeerControl } from './plugin-call-rpc.js';
 import { createPluginSessionPresenter } from './plugin-session-presenter.js';
 import { createPluginSessionControl } from './plugin-session-control.js';
+import { hostUserPlatform } from './plugin-user-runtime.js';
 
 interface HostScopes {
   readonly user: Promise<PluginUserScope>;
@@ -69,7 +69,7 @@ function scopesFor(host: ToposHost): HostScopes | undefined {
   const made: HostScopes = {
     user: runtime.openUser({
       id: host.userId,
-      platform: { 'external-agent.runtime': externalRuntimePlatformPort(host) },
+      platform: hostUserPlatform(host),
     }),
     workspaces: new Map(),
     sessions: new Map(),

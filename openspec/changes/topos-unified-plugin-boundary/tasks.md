@@ -1194,9 +1194,14 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
           ②插件目录标题改「Agent 运行时」；③External 自有档案 route、撤 Team 的「Agent 运行时」页签（与 C6 协调）；④**回归修复**
           「智能体 → Agent 运行时」页签自 `e584410b2` 起正文为空，补用例；⑤`NewEngineSession` 与浮动 `taskCards` 删除（用户裁决，2026-10-08）；
           ⑥首项「绑定动作即写入归属」。完成后补「实现验收」截图逐屏对照。
-  - [ ] 10.13.4 C8-7 收口：删 `external-agent-runtime.ts` 门面、`legacy-external-process-scope.ts`、`plugin-data-scopes.ts`
-        的 `external-agent.runtime` 能力、owner `ExternalRuntimePlatformPort`，Host/CLI 依赖与 alias、Desktop 测试，
-        `test/test-host.ts` 仍装真实 External 的 Host 用例迁出，删包终验。
+  - [x] 10.13.4 C8-7 收口（2026-10-10，design §23.24）：删 Host `external-agent-{runtime,wiring,rpc}.ts`、
+        `legacy-external-session.ts`、`legacy-external-process-scope.ts`、`HostSession.engine/hasExternalTasks`、Host/CLI 依赖、alias
+        与审计白名单，owner `ExternalRuntimePlatformPort`；宿主 I/O 改由通用能力 `PLUGIN_USER_RUNTIME_CAPABILITY`（`open()` 受用户作用域
+        守卫）供给，owner 自拼；固定引擎会话绑定迁入 owner（`external-agent.session.bind`，取代 `session.create.engine`），委派子会话经
+        owner 会话工厂。Desktop 铺包用例改取平台监督器；Host/CLI 点名 External 的门禁迁入验收包；验收约二十份 External 用例改经 owner
+        控制方法与通用原语断言。新门禁 `external-agent-platform-domain-bytes`（平台五包整树 + 轨迹源码零命中）。变异（均逐字节还原）：
+        Host 恢复 owner import 验收红 2；绑定不写归属 owner 红 1 / 验收红 2；委派会话不经 owner 工厂 验收红 1；宿主不交注入启动口
+        验收红 7。删包终验 `--closure` 与 `--empty` 见台账行。
 - [ ] 10.14 C9 Desktop Pet —— **本轮延后**（design §23.4），保持已知欠账。
 - [ ] 10.15 D1 横切收尾：`host-capabilities` 启用判定迁入 plugin-runtime、`capability.*` 并入
       `plugin.*`、文案表插件行、平台包依赖与 alias、Tauri `topos-plugin` scheme/CSP；

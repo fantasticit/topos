@@ -8,8 +8,11 @@ import workPlugin from '@test-plugin/work';
 import { expect, it } from 'vitest';
 
 import { ToposHost } from '@/host.js';
-import { externalRuntimeIfOpen } from '@/external-agent-runtime.js';
+import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
 import { disposeTestHost, tempHome } from '@host-test/support.js';
+
+import { externalTasks } from '../fixtures/external-owner.js';
+import { OFFICIAL_PLUGIN_CATALOG } from '../fixtures/official-plugin-catalog.js';
 
 async function manifest(packageName: string) {
   const source = await readFile(
@@ -35,19 +38,16 @@ it('真实激活代际停用后排空外部 runtime，重新启用不复用旧 e
     contributionSink: registry,
   });
   const host = new ToposHost({ home, homedir: home, env: {}, pluginContributions: registry });
+  installPluginCatalog(host, OFFICIAL_PLUGIN_CATALOG);
   try {
     await host.createWorkspace('workspace', '工作空间');
     await host.createSession('first', 'workspace');
-    const oldRuntime = externalRuntimeIfOpen(host);
-    expect(oldRuntime).toBeDefined();
-    expect(oldRuntime).not.toHaveProperty('manager');
-    expect(oldRuntime).not.toHaveProperty('close');
-    await oldRuntime?.openSession('workspace', 'first');
+    // 宿主不再持有本插件的运行时：用 owner 自己的任务控制面探它在不在。
+    await expect(externalTasks(host, 'first', 'workspace')).resolves.toEqual([]);
 
     await first.revoke();
     expect(registry.generationState(first.plugin)).toBe('disabled');
-    expect(externalRuntimeIfOpen(host)).toBeUndefined();
-    await expect(oldRuntime?.openSession('workspace', 'late')).rejects.toThrow('已关闭');
+    await expect(externalTasks(host, 'first', 'workspace')).rejects.toThrow();
 
     const second = await activatePlugin({
       manifest: await manifest('topos-plugin-external-agent'),
@@ -57,10 +57,7 @@ it('真实激活代际停用后排空外部 runtime，重新启用不复用旧 e
     });
     await host.workspaceOf('workspace');
     await host.createSession('second', 'workspace');
-    const nextRuntime = externalRuntimeIfOpen(host);
-    expect(nextRuntime).toBeDefined();
-    expect(nextRuntime === oldRuntime).toBe(false);
-    await expect(nextRuntime?.openSession('workspace', 'second')).resolves.toBeDefined();
+    await expect(externalTasks(host, 'second', 'workspace')).resolves.toEqual([]);
     await second.revoke();
   } finally {
     await disposeTestHost(host, home);
@@ -84,12 +81,11 @@ it('通用插件数据作用域关闭真实 owner runtime，dispose 复用同一
     contributionSink: registry,
   });
   const host = new ToposHost({ home, homedir: home, env: {}, pluginContributions: registry });
+  installPluginCatalog(host, OFFICIAL_PLUGIN_CATALOG);
   try {
     await host.createWorkspace('workspace', '工作空间');
     await host.createSession('owner', 'workspace');
-    const runtime = externalRuntimeIfOpen(host);
-    expect(runtime).toBeDefined();
-    await runtime?.openSession('workspace', 'owner');
+    await expect(externalTasks(host, 'owner', 'workspace')).resolves.toEqual([]);
 
     const closing = host.closePluginDataScopes();
     expect(host.closePluginDataScopes()).toBe(closing);
@@ -97,8 +93,7 @@ it('通用插件数据作用域关闭真实 owner runtime，dispose 复用同一
     expect(host.closePluginDataScopes()).toBe(closing);
     await Promise.all([closing, disposing]);
 
-    expect(externalRuntimeIfOpen(host)).toBeUndefined();
-    await expect(runtime?.openSession('workspace', 'late')).rejects.toThrow('已关闭');
+    await expect(externalTasks(host, 'owner', 'workspace')).rejects.toThrow();
   } finally {
     await disposeTestHost(host, home);
     await external.revoke();

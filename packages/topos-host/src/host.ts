@@ -7,8 +7,6 @@ import { createHostWorkspace } from './workspace-creation.js';
 import { listHostSessions } from './session-list.js';
 import { finishHostDisposal } from './host-disposal.js';
 import { disposeUploads } from './upload-stream.js';
-import { configureExternalSession, withSessionEngine } from './legacy-external-session.js';
-import type { ExternalSessionSelection } from '@topos/plugin-external-agent';
 import type { ProcessSupervisor } from '@topos/plugin-node-api';
 import { claimSessionInput, primeSessionHolder } from './session-input-claim.js';
 import { queueEnvelopeOf } from './plugin-session-control.js';
@@ -592,7 +590,8 @@ export class ToposHost {
   async createSession(
     sessionId: string | undefined,
     workspaceId: string | undefined,
-    engine?: ExternalSessionSelection,
+    /** 进列表、通知客户端之前的准备；失败整条撤回（见 `PluginUserRuntime.createSession`）。 */
+    prepare?: (session: HostSession) => Promise<void>,
   ): Promise<HostSession> {
     const workspace = workspaceId ?? this.selectedWorkspaceId;
     if (workspace === null || workspace === undefined) {
@@ -604,16 +603,17 @@ export class ToposHost {
      * **记下这一刻**：一条刚建、还没说过话的会话在盘上一个字节都没有，
      * 它的时刻只可能来自这里。没有它，新建的任务在列表里排到哪儿全看运气。
      */
-    const created = this.sessions.create(id, workspace, Date.now());
+    const session = this.sessions.create(id, workspace, Date.now());
     try {
       await openHostPluginSessionScope(this, workspace, id);
-      await configureExternalSession(this, created, engine);
+      await prepare?.(session);
     } catch (error) {
       this.sessions.remove(id);
+      // 准备失败的那条会话连插件数据作用域一起收回：它从未进过列表，也不该留着作用域。
+      await closeHostPluginSessionScope(this, workspace, id).catch(() => undefined);
       await this.heldLocks.release(id);
       throw error;
     }
-    const session = await withSessionEngine(this, created);
     /*
      * **先说"多了一条"，再说它的相位。**
      *

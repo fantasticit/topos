@@ -12,7 +12,7 @@
  * 其它 beforeAll 抢盘，实测会把无关用例拖到超时。sidecar 只要几秒，照旧铺到临时目录。
  */
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -116,6 +116,31 @@ describe('桌面端铺包与官方插件', () => {
         false,
       );
     }
+  });
+
+  it('发行插件 package.json#files 声明且源包里确有的每一项都铺进了 catalog（许可文件随包走）', () => {
+    const sourceRoots = new Map(
+      readdirSync(path.join(REPO_ROOT, 'packages'))
+        .map((dir) => path.join(REPO_ROOT, 'packages', dir))
+        .filter((dir) => existsSync(path.join(dir, 'package.json')))
+        .map((dir) => [
+          (JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as PackageManifest)
+            .name,
+          dir,
+        ]),
+    );
+    const missing = catalog.entries.flatMap((entry) => {
+      const source = sourceRoots.get(entry.manifest.id);
+      return (manifestOf(entry).files ?? [])
+        .filter((item) => source !== undefined && existsSync(path.join(source, item)))
+        .filter((item) => !existsSync(path.join(catalogRoot, entry.packageRoot, item)))
+        .map((item) => `${entry.manifest.id}: ${item}`);
+    });
+
+    expect(
+      catalog.entries.some((entry) => (manifestOf(entry).files ?? []).includes('licenses')),
+    ).toBe(true);
+    expect(missing).toEqual([]);
   });
 
   it('发行插件的外部运行时依赖按真实依赖树铺入 catalog', () => {

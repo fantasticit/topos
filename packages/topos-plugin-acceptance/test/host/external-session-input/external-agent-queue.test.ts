@@ -17,7 +17,7 @@ import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { ToposHost } from '../../fixtures/external-test-host.js';
 import { dispatchControl } from '@/control.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
+import { createEngineSession, externalTasks, sessionOf } from '../../fixtures/external-owner.js';
 import type { JsonRpcResponse } from '@/types.js';
 import { mixedSupervisor } from '../../fixtures/external-conversation-fixture.js';
 import { pollExternal } from '../../fixtures/external-poll.js';
@@ -53,12 +53,12 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
   try {
     await host.createWorkspace('workspace', '工作区');
     host.selectWorkspace('workspace');
-    resultOf(
-      await queueControl(host, 'session.create', {
-        sessionId: 'external',
-        engine: { agent: 'codex', project },
-      }),
-    );
+    await createEngineSession(host, {
+      workspaceId: 'workspace',
+      sessionId: 'external',
+      agent: 'codex',
+      project,
+    });
 
     /*
      * **还没有任何一句被认领：队列控制面落在平台自己那张表上。**
@@ -100,18 +100,19 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
     });
     await pollExternal(() => fixture.starts.length).toBe(1);
 
-    const runtime = externalRuntimeFor(host);
     await host.submit('external', '第二句', 'danger-full-access');
     await host.submit('external', '第三句', 'danger-full-access');
-    await pollExternal(async () => (await runtime.listTasks('external'))[0]?.queue.length).toBe(2);
-    const queued = (await runtime.listTasks('external'))[0]!.queue;
+    await pollExternal(async () => (await externalTasks(host, 'external'))[0]?.queue.length).toBe(
+      2,
+    );
+    const queued = (await externalTasks(host, 'external'))[0]!.queue;
     expect(queued.map((item) => item.text)).toEqual(['第二句', '第三句']);
     /*
      * 这三句一句都没进宿主那张表——外部会话的排队是外部任务自己在记账。
      */
     expect(host.sessions.queueOf('external')).toEqual([]);
 
-    const owner = await externalRuntimeFor(host).openSession('workspace', 'external');
+    const owner = await sessionOf(host, 'workspace', 'external');
     const source = path.join(owner.workspace.scope.root, 'uploads', 'input.txt');
     await mkdir(path.dirname(source), { recursive: true });
     await writeFile(source, '队列编辑后的文件');
@@ -133,7 +134,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
         }),
       ),
     ).toEqual({ ok: true });
-    const edited = (await runtime.listTasks('external'))[0]!.queue[0]!;
+    const edited = (await externalTasks(host, 'external'))[0]!.queue[0]!;
     expect(edited.sourceText).toBe(editedSource);
     expect(edited.text).not.toContain('@file{');
     expect(edited.text).toContain('input.txt');
@@ -157,7 +158,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
       ),
     ).toEqual({ ok: true });
     await pollExternal(async () =>
-      (await runtime.listTasks('external'))[0]?.queue.map((item) => item.text),
+      (await externalTasks(host, 'external'))[0]?.queue.map((item) => item.text),
     ).toEqual(['第三句', edited.text]);
 
     // 撤掉一句，改的仍是外部那张队。
@@ -170,7 +171,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
       ),
     ).toEqual({ ok: true });
     await pollExternal(async () =>
-      (await runtime.listTasks('external'))[0]?.queue.map((item) => item.text),
+      (await externalTasks(host, 'external'))[0]?.queue.map((item) => item.text),
     ).toEqual([edited.text]);
     expect(host.sessions.queueOf('external')).toEqual([]);
 
@@ -181,7 +182,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
         id: queued[0]!.id,
       }),
     ).toHaveProperty('error');
-    const task = (await runtime.listTasks('external'))[0]!;
+    const task = (await externalTasks(host, 'external'))[0]!;
     expect(task.queue).toHaveLength(1);
 
     await host.closePluginDataScopes();
@@ -210,12 +211,12 @@ it('关闭外部运行时会中止运行中任务，并在会话资源释放前�
   try {
     await host.createWorkspace('workspace', '工作区');
     host.selectWorkspace('workspace');
-    resultOf(
-      await queueControl(host, 'session.create', {
-        sessionId: 'external',
-        engine: { agent: 'codex', project },
-      }),
-    );
+    await createEngineSession(host, {
+      workspaceId: 'workspace',
+      sessionId: 'external',
+      agent: 'codex',
+      project,
+    });
     await host.submit('external', '保持运行', 'danger-full-access');
     await pollExternal(() => host.requests.list('external').length).toBe(1);
     const approval = host.requests.list('external')[0]!;
@@ -224,11 +225,10 @@ it('关闭外部运行时会中止运行中任务，并在会话资源释放前�
       outcome: 'answered',
       choiceId: 'authorize-task',
     });
-    const runtime = externalRuntimeFor(host);
-    await pollExternal(async () => (await runtime.listTasks('external'))[0]?.status).toBe(
+    await pollExternal(async () => (await externalTasks(host, 'external'))[0]?.status).toBe(
       'running',
     );
-    const task = (await runtime.listTasks('external'))[0]!;
+    const task = (await externalTasks(host, 'external'))[0]!;
 
     await host.closePluginDataScopes();
 

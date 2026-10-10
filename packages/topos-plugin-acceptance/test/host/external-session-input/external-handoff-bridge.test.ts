@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import type { ProcessSupervisor } from '@topos/plugin-external-agent';
 import { ToposHost } from '../../fixtures/external-test-host.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
+import { externalTasks, sessionOf } from '../../fixtures/external-owner.js';
 import { mixedSupervisor } from '../../fixtures/external-conversation-fixture.js';
 import { pollExternal } from '../../fixtures/external-poll.js';
 import { disposeTestHost, tempHome } from '@host-test/support.js';
@@ -65,9 +65,10 @@ it('正式 @ 入口把轮次桥接交给外部进程，发布的消息只进入�
     host.attach(listener, 'owner');
     await host.submit('owner', '@agent{codex} 发布结论', 'read-only');
     await pollExternal(() => published).toBe(true);
-    const runtime = externalRuntimeFor(host);
-    await pollExternal(async () => (await runtime.listTasks('owner'))[0]?.status).toBe('completed');
-    const session = await runtime.openSession('workspace', 'owner');
+    await pollExternal(async () => (await externalTasks(host, 'owner'))[0]?.status).toBe(
+      'completed',
+    );
+    const session = await sessionOf(host, 'workspace', 'owner');
     const entries = await session.log.records();
     expect(
       entries.some(

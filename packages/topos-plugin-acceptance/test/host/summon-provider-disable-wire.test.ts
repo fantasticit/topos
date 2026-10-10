@@ -23,7 +23,7 @@ import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
+import { externalTasks } from '../fixtures/external-owner.js';
 import { ToposHost } from '@/host.js';
 import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
 import { readSessionSummon } from '@/session-summon.js';
@@ -131,14 +131,19 @@ it('停用团队插件：在飞的外部任务被掐掉、外部绑定解除、�
       outcome: 'answered',
       choiceId: 'authorize-task',
     });
-    const runtime = externalRuntimeFor(host);
-    await pollExternal(async () => (await runtime.listTasks('s1'))[0]?.status).toBe('running');
+    await pollExternal(async () => (await externalTasks(host, 's1'))[0]?.status).toBe('running');
+    /*
+     * **「在飞」= 那一句真的到了命令行**。任务记成 running 早于进程拉起与首轮下发；在那之前停用，
+     * 任务在下发前就被掐掉，后面「下一句不再送去命令行」那一格就无从区分。
+     */
+    await pollExternal(() => fixture.prompts.length).toBe(1);
 
     await call('capability.set', { id: 'team', enabled: false });
 
-    await pollExternal(async () => (await runtime.listTasks('s1'))[0]?.status).toBe('cancelled');
+    await pollExternal(async () => (await externalTasks(host, 's1'))[0]?.status).toBe('cancelled');
     await pollExternal(async () => (await binding()) === undefined).toBe(true);
-    expect(await readSessionSummon(workspace, 's1')).toBeUndefined();
+    // 取消的次序是「收回代管方（解绑）→ 落『不带』」：解绑可见时「不带」可能还在路上。
+    await pollExternal(async () => readSessionSummon(workspace, 's1')).toBeUndefined();
     await pollExternal(() => host.sessions.require('s1').phase).toBe('idle');
 
     await host.submit('s1', '接着说', 'read-only');

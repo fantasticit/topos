@@ -4,7 +4,11 @@ import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
 import { ToposHost } from '../../fixtures/external-test-host.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
+import {
+  createEngineSession,
+  externalTaskLog,
+  externalTasks,
+} from '../../fixtures/external-owner.js';
 import { upsertExternalProfile } from '@topos/plugin-external-agent';
 import { externalWireFixture } from '../../fixtures/external-wire-fixture.js';
 
@@ -26,7 +30,12 @@ it('外部会话停止后立即继续，等待旧进程收尾再恢复，后续�
       command: process.execPath,
       enabled: true,
     });
-    await host.createSession('external', 'workspace', { agent: 'codex', project: fixture.project });
+    await createEngineSession(host, {
+      workspaceId: 'workspace',
+      sessionId: 'external',
+      agent: 'codex',
+      project: fixture.project,
+    });
     await host.submit('external', 'first', 'danger-full-access');
     await expect.poll(() => host.requests.list('external').length, { timeout: 10000 }).toBe(1);
     const pending = host.requests.list('external')[0]!;
@@ -48,11 +57,10 @@ it('外部会话停止后立即继续，等待旧进程收尾再恢复，后续�
     host.interruptSession('external');
     await host.submit('external', 'continue', 'danger-full-access');
     await writeFile(path.join(fixture.project, 'release'), '');
-    const runtime = externalRuntimeFor(host);
     await expect
       .poll(
         async () => {
-          const task = (await runtime.listTasks('external'))[0];
+          const task = (await externalTasks(host, 'external'))[0];
           return { status: task?.status, error: task?.error };
         },
         {
@@ -60,8 +68,8 @@ it('外部会话停止后立即继续，等待旧进程收尾再恢复，后续�
         },
       )
       .toEqual({ status: 'completed', error: undefined });
-    const task = (await runtime.listTasks('external'))[0]!;
-    const logs = await runtime.readTaskLog(task);
+    const task = (await externalTasks(host, 'external'))[0]!;
+    const logs = await externalTaskLog(host, task);
     expect(
       logs
         .filter((row) => row.event.kind === 'input')

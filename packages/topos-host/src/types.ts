@@ -40,9 +40,7 @@ export const TOKEN_HEADER = 'x-topos-token';
 export const TOKEN_QUERY = 'token';
 
 export interface HostSession {
-  readonly hasExternalTasks?: boolean;
   readonly presentation?: PluginSessionPresentation;
-  readonly engine?: { readonly agent: string; readonly project: string };
   readonly sessionId: string;
   readonly workspaceId: string;
   readonly run?: { readonly runId: string; readonly lastSeq: number } | undefined;

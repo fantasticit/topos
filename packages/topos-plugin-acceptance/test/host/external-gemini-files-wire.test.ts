@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
 import { ToposHost } from '../fixtures/external-test-host.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
+import { externalTasks } from '../fixtures/external-owner.js';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
 import { mixedSupervisor } from '../fixtures/external-conversation-fixture.js';
@@ -43,7 +43,7 @@ it('无主模型时在当前对话@Gemini、跨Agent共享历史、恢复同一C
     ]) {
       await submitAndWait(host, `@agent{${agent}} ${text}`);
     }
-    const tasks = await externalRuntimeFor(host).listTasks('parent', 'workspace');
+    const tasks = await externalTasks(host, 'parent', 'workspace');
     expect(tasks.map((task) => task.status)).toEqual(['completed', 'completed']);
     const gemini = tasks.find((task) => task.profile.provider === 'gemini')!;
     expect(gemini.providerSessionId).toBe('gemini-original');

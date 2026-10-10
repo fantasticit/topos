@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { upsertExternalProfile } from '@topos/plugin-external-agent';
 import { ToposHost } from '../fixtures/external-test-host.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
+import { externalTasks, sessionOf } from '../fixtures/external-owner.js';
 import { replayHistoryInto } from '@/history-replay.js';
 import { pollExternal } from '../fixtures/external-poll.js';
 
@@ -52,14 +52,13 @@ it.each(['claude', 'codex', 'gemini', 'antigravity'] as const)(
       host.selectWorkspace('workspace');
       await host.createSession('parent', 'workspace');
       await host.submit('parent', `@agent{${provider}} 检查启动`, 'read-only');
-      const runtime = externalRuntimeFor(host);
-      await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.status, {
+      await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status, {
         timeout: 10000,
       }).toBe('failed');
-      const task = (await runtime.listTasks('parent'))[0]!;
+      const task = (await externalTasks(host, 'parent'))[0]!;
       expect(task.error).toContain(diagnostic);
       expect(JSON.stringify(host.sessions.framesAfter('parent', 0))).toContain(diagnostic);
-      const owner = await runtime.openSession('workspace', 'parent');
+      const owner = await sessionOf(host, 'workspace', 'parent');
       const records = await owner.log.records();
       expect(JSON.stringify(records)).toContain(diagnostic);
       const replayed: unknown[] = [];
@@ -115,11 +114,10 @@ it('手工输入 @ 不能绕过旧版能力检查，实际任务进程不得启�
     host.selectWorkspace('workspace');
     await host.createSession('parent', 'workspace');
     await host.submit('parent', '@agent{claude} 检查兼容性', 'read-only');
-    const runtime = externalRuntimeFor(host);
-    await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.status, {
+    await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status, {
       timeout: 10000,
     }).toBe('failed');
-    const task = (await runtime.listTasks('parent'))[0]!;
+    const task = (await externalTasks(host, 'parent'))[0]!;
     expect(task.error).toContain('--permission-prompts');
     expect(JSON.stringify(host.sessions.framesAfter('parent', 0))).toContain(
       '--permission-prompts',
