@@ -3,7 +3,7 @@
  * `summon-capability` / `run-wiring-team` 的团队部分迁入）。
  *
  * 守的几件事：工作区小队与自建 Agent 进对的那一栏、同名时小队赢、自建 Agent 的人格逐格来自档案、
- * 外部运行方式交接管请求而不是人格、删除只删工作区那一份、召唤引用指向团队时物化团队配置（含名单
+ * 外部运行方式不交人格而声明不由主模型作答、删除只删工作区那一份、召唤引用指向团队时物化团队配置（含名单
  * 运行方式标签与可写根）、不指向团队时只交管理面、组合根不支持召唤时连管理面也不交、管理面的改选
  * 落到正确的提供方上。
  */
@@ -126,10 +126,10 @@ describe('召唤目录：工作区小队与自建 Agent', () => {
       body: '先给方案再动手。',
       tools: ['Read'],
     });
-    expect(resolution?.runtimeBinding).toBeUndefined();
+    expect(resolution?.unrouted).toBeUndefined();
   });
 
-  it('外部运行方式的自建 Agent 交接管请求而不是人格——不让主模型顶着它的人设作答', async () => {
+  it('外部运行方式的自建 Agent 不交人格、声明不由主模型作答——不让主模型顶着它的人设作答', async () => {
     const ws = await workspace();
     await writeProfile(ws, {
       ...PROFILE,
@@ -139,12 +139,8 @@ describe('召唤目录：工作区小队与自建 Agent', () => {
     const resolution = await teamSummonProvider().resolve({ workspace: ws }, PROFILE.id);
 
     expect(resolution?.persona).toBeUndefined();
-    expect(resolution?.runtimeBinding).toMatchObject({
-      kind: 'local-cli',
-      provider: 'claude',
-      instructions: '先给方案再动手。',
-      displayName: '后端架构师',
-    });
+    // 拒绝那一句点名的是这一位：同时开着几条会话的用户才知道坏的是哪一条。
+    expect(resolution?.unrouted?.message).toContain('后端架构师');
   });
 
   it('不存在、或标识不是安全路径段时答「不在本目录」', async () => {

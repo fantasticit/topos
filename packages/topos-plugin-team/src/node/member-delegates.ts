@@ -148,7 +148,7 @@ function localRuntimeDelegate(options: MemberDelegateOptions): MemberDelegate {
     throw new Error('Agent 不是本机运行方式');
   }
   const label = options.profile.displayName;
-  return async ({ task, signal, member, onProgress }) => {
+  return async ({ task, signal, member, workItemId, onProgress }) => {
     const found = memberRuntimeOf(
       options.slots?.consumers(MEMBER_RUNTIMES_SLOT) ?? [],
       runtime.kind,
@@ -182,6 +182,8 @@ function localRuntimeDelegate(options: MemberDelegateOptions): MemberDelegate {
       workspaceId: options.workspaceId ?? '',
       signal,
       ...(onProgress === undefined ? {} : { onProgress }),
+      // 运行时的过程帧带上这件活的工作项标识，本插件据它并入这位成员的卡片。
+      correlationKey: workItemId,
     });
     if (outcome.status !== 'completed') {
       throw new Error(failureOf(label, outcome.status, outcome.error));

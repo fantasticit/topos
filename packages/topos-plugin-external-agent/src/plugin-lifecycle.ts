@@ -3,6 +3,7 @@ import {
   openWorkspaceContext,
   settleCleanup,
   type AgentEventSink,
+  type DocStore,
   type RunContext,
 } from '@topos/core';
 import type {
@@ -82,6 +83,15 @@ interface UserRecord {
   unpublish?: (() => void) | undefined;
   /** 平台签发了会话控制端口时才有：本插件经它认领会话输入（U19）。 */
   sessionInputs?: ExternalSessionInputs | undefined;
+  /** 会话绑定所在的文档存储（与认领时读绑定的是同一份）。 */
+  docs?: DocStore | undefined;
+}
+
+/** 召唤接管用的那几样：绑定所在的存储、用户与运行时门面。 */
+export interface ExternalSummonPorts {
+  readonly userId: string;
+  readonly docs: DocStore;
+  readonly runtime: ExternalHostFacade;
 }
 
 interface WorkspaceRecord {
@@ -119,6 +129,8 @@ export interface ExternalPluginLifecycle {
   currentSessionInputs(): ExternalSessionInputs | undefined;
   /** 当前唯一打开的用户作用域的运行时门面（成员运行时槽用；同一时刻只开一个）。 */
   currentControlRuntime(): ExternalHostFacade | undefined;
+  /** 当前唯一打开的用户作用域的召唤接管端口（成员运行时槽的 `adoptSession` 用）。 */
+  currentSummonPorts(): ExternalSummonPorts | undefined;
   sessionInputsFor(userId: string): ExternalSessionInputs | undefined;
 }
 
@@ -257,6 +269,8 @@ function openHostRuntime(
   user.runtime = runtime;
   user.controlRuntime = controlRuntime;
   user.sessionInputs = sessionInputs;
+  // 召唤接管要靠会话输入认领才生效：组合根没签发会话控制时不交接管端口（接管当场拒）。
+  user.docs = sessionInputs === undefined ? undefined : host.context.docs;
   user.unpublish = port.publish(controlRuntime);
 }
 
@@ -371,6 +385,12 @@ export function createExternalPluginLifecycle(
     runtimeFor: (run: RunContext) => runtimeFor(records, run),
     currentSessionInputs: () => [...records.open].find((user) => !user.closed)?.sessionInputs,
     currentControlRuntime: () => [...records.open].find((user) => !user.closed)?.controlRuntime,
+    currentSummonPorts() {
+      const user = [...records.open].find((one) => !one.closed);
+      return user?.docs === undefined || user.controlRuntime === undefined
+        ? undefined
+        : { userId: user.id, docs: user.docs, runtime: user.controlRuntime };
+    },
     sessionInputsFor: (userId: string) =>
       [...records.open].find((user) => !user.closed && user.id === userId)?.sessionInputs,
   });

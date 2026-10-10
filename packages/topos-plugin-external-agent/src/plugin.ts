@@ -92,7 +92,7 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register(
       'consumed-slot',
       TEAM_MEMBER_RUNTIMES_SLOT,
-      externalMemberRuntime(lifecycle.currentControlRuntime),
+      externalMemberRuntime(lifecycle.currentControlRuntime, lifecycle.currentSummonPorts),
     );
     registrar.register(
       'background-service',

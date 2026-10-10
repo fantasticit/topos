@@ -12,6 +12,8 @@ export interface ExternalMemberTaskRequest {
   readonly member: string;
   readonly signal: AbortSignal;
   readonly onProgress?: ((note: string) => void) | undefined;
+  /** 见 {@link ExternalTask.correlationKey}。 */
+  readonly correlationKey?: string | undefined;
 }
 
 export interface ExternalMemberTaskOutcome {
@@ -40,6 +42,7 @@ export function createExternalMemberTaskRunner(
         delivery: request.delivery,
         origin: 'member',
         member: request.member,
+        ...(request.correlationKey === undefined ? {} : { correlationKey: request.correlationKey }),
         ownerSessionId,
         sessionId: `member-${randomUUID()}`,
         workspaceId,

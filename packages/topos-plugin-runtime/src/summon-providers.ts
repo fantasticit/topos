@@ -5,8 +5,10 @@
  * `provider` 改写成贡献者的插件 id（自报一律覆盖）。只问**正在运行**（当前一代 active、且在
  * 启用集合里）的提供方：停用、排空或加载失败的插件给出的引用一律召唤不了。
  */
+import type { WorkspaceContext } from '@topos/core';
 import { SUMMON_SHAPES, type SummonRef } from '@topos/core/protocol';
 import type {
+  PluginExtensionSlotAccess,
   PluginSummonListing,
   PluginSummonProviderContext,
   PluginSummonProviderContribution,
@@ -168,4 +170,87 @@ export function pluginPackageGroupsAvailable(
   return activeProviders(registry, enabledPluginIds).some(
     (entry) => entry.contribution.packageGroups === true,
   );
+}
+
+/** 提供方没有恰好落定一次改选（没调 `commit`，或调了两次）。 */
+export class SummonTransitionCommitError extends Error {
+  readonly code = 'PLUGIN_SUMMON_TRANSITION_INVALID';
+
+  constructor(pluginId: string, detail: string) {
+    super(`插件 ${pluginId} 没有正确落定这次召唤改选：${detail}`);
+    this.name = 'SummonTransitionCommitError';
+  }
+}
+
+/** 一次召唤改选：这条会话从谁换成谁。 */
+export interface PluginSummonChange {
+  readonly workspace: WorkspaceContext;
+  readonly sessionId: string;
+  readonly previous?: SummonRef | undefined;
+  readonly next?: SummonRef | undefined;
+  readonly slots: PluginExtensionSlotAccess;
+}
+
+function idFor(ref: SummonRef | undefined, provider: string): string | undefined {
+  return ref?.provider === provider ? ref.id : undefined;
+}
+
+/** 包一层「恰好一次」：第二次调用即抛，返回后核对调没调过。 */
+function onceCommit(pluginId: string, commit: () => Promise<void>) {
+  let called = false;
+  return {
+    commit: async () => {
+      if (called) {
+        throw new SummonTransitionCommitError(pluginId, '落定了两次');
+      }
+      called = true;
+      await commit();
+    },
+    assertCalled() {
+      if (!called) {
+        throw new SummonTransitionCommitError(pluginId, '没有落定');
+      }
+    },
+  };
+}
+
+/**
+ * 让改选前后涉及的提供方各自接管或收回这条会话，最后由 `commit` 落定（恰好一次）。
+ *
+ * 只问**在运行**且实现了 `transition` 的提供方：前一位的提供方在外层（先收回）、后一位的在
+ * 内层（再接管）；同一提供方只问一次。谁都不问时平台直接落定。提供方抛错原样上抛。
+ */
+export async function transitionPluginSummon(
+  registry: PluginContributionRegistry | undefined,
+  change: PluginSummonChange,
+  commit: () => Promise<void>,
+  enabledPluginIds?: ReadonlySet<string>,
+): Promise<void> {
+  const providers = [change.previous?.provider, change.next?.provider].flatMap(
+    (provider, index, all) => {
+      if (provider === undefined || all.indexOf(provider) !== index) {
+        return [];
+      }
+      const entry = providerFor(registry, provider, enabledPluginIds);
+      return entry?.contribution.transition === undefined ? [] : [entry];
+    },
+  );
+  const chain = providers.reduceRight<() => Promise<void>>((inner, entry) => {
+    const pluginId = entry.record.plugin.id;
+    return async () => {
+      const guard = onceCommit(pluginId, inner);
+      await invokeGuardedPluginContribution(registry, entry.record, () =>
+        entry.contribution.transition!({
+          workspace: change.workspace,
+          sessionId: change.sessionId,
+          previous: idFor(change.previous, pluginId),
+          next: idFor(change.next, pluginId),
+          slots: change.slots,
+          commit: guard.commit,
+        }),
+      );
+      guard.assertCalled();
+    };
+  }, commit);
+  await chain();
 }

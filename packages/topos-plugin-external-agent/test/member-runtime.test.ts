@@ -29,7 +29,10 @@ describe('成员运行时（local-cli）', () => {
     const runner = vi.fn(async () => ({ status: 'completed', text: '干完了' }));
     const facade = { memberTaskRunner: vi.fn(() => runner) };
 
-    const outcome = await externalMemberRuntime(() => facade as never).run(TASK);
+    const outcome = await externalMemberRuntime(() => facade as never).run({
+      ...TASK,
+      correlationKey: 'w-1',
+    });
 
     expect(outcome).toEqual({ status: 'completed', text: '干完了' });
     expect(facade.memberTaskRunner).toHaveBeenCalledWith('s1', 'w1');
@@ -40,6 +43,7 @@ describe('成员运行时（local-cli）', () => {
         project: '/repo',
         access: { level: 'read-only', extraDirs: ['/ws'] },
         member: '开发',
+        correlationKey: 'w-1',
         profile: expect.objectContaining({
           name: 'Claude Code',
           provider: 'claude',

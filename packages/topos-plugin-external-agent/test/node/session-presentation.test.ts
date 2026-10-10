@@ -91,6 +91,33 @@ describe('过程帧经平台呈现端口落盘并推送', () => {
 
     expect(JSON.stringify(presenter.calls)).toContain('MEMBER');
   });
+
+  it('派活方给了归并键时每一帧都原样带上，没给就不带', async () => {
+    const presenter = recordingPresenter();
+    const presentation = createExternalSessionPresentation({
+      openSession: async () => owner,
+      presenter,
+      files: memoryFileLibrary(),
+    });
+    const event = {
+      kind: 'provider' as const,
+      at: 1,
+      instructionId: 'turn',
+      data: { kind: 'text' as const, text: 'MEMBER' },
+    };
+
+    await presentation.observe({ ...taskOf('member'), correlationKey: 'w-1' }, event);
+    const correlated = presenter.calls.splice(0);
+    await presentation.observe(taskOf(), event);
+
+    expect(correlated.length).toBeGreaterThan(0);
+    expect(correlated.map((call) => call.options?.correlation)).toEqual(
+      correlated.map(() => ({ key: 'w-1' })),
+    );
+    expect(presenter.calls.map((call) => call.options?.correlation)).toEqual(
+      presenter.calls.map(() => undefined),
+    );
+  });
 });
 
 describe('拼装宿主端口与插件自建呈现', () => {

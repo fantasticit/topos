@@ -55,7 +55,13 @@ function optionsOf(
 ): PluginPresentOptions {
   const runId = instructionId ?? task.current?.id ?? presentationRunId(event) ?? task.id;
   const payload: ExternalPresentationPayload = { taskId: task.id, instructionId: runId };
-  return { runId, payload, delivery };
+  return {
+    runId,
+    payload,
+    delivery,
+    // 派活方给的归并键原样带上：它据此把这些帧并到自己的卡片上（例如团队成员卡）。
+    ...(task.correlationKey === undefined ? {} : { correlation: { key: task.correlationKey } }),
+  };
 }
 
 /** 一帧一条记录：参数接收进度按记录合并（宿主的 `compactPresentationPending`）。 */

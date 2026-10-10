@@ -38,22 +38,11 @@ import type { SummonRef } from '@topos/core/protocol';
  */
 export const SUMMON_SELECTED_EVENT = 'summon.selected';
 
-/**
- * 记一条。`summoned` 为 `undefined` 即「取消召唤」，payload 里是 `null`。
- *
- * `applySummon` 在同一把转换锁和外部提交锁内先准备绑定、再落状态，最后一次追加召唤
- * 与绑定事件；追加失败会恢复旧状态和旧绑定。这样 RPC 报失败时不会留下半次转换。
- */
+/** 记一条。`summoned` 为 `undefined` 即「取消召唤」，payload 里是 `null`。 */
 export async function recordSummon(
   workspace: WorkspaceContext,
   sessionId: string,
   summoned: SummonRef | undefined,
-  binding?: {
-    readonly agent: string;
-    readonly project: string;
-    readonly summoned: string;
-    readonly instructions: string;
-  },
 ): Promise<void> {
   const log = openSessionLog({ store: workspace.events, sessionId });
   await log.append([
@@ -62,15 +51,5 @@ export async function recordSummon(
       extType: SUMMON_SELECTED_EVENT,
       payload: { summoned: summoned === undefined ? null : { ...summoned } },
     },
-    ...(binding === undefined
-      ? []
-      : [
-          {
-            type: 'extension' as const,
-            extType: 'topos.external-agent.binding',
-            payload: binding,
-            at: Date.now(),
-          },
-        ]),
   ]);
 }
