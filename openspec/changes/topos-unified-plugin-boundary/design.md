@@ -3822,3 +3822,27 @@ typecheck 零错误（随后恢复，`--frozen-lockfile --offline` 复装）；�
 - **Work 过渡入口**：App `features/external-agent/data/port.ts` 用 `WORK_DELTA_EVENT` 判「外部任务列表该重读了」，是 App 界面
   数据代码，交 C8-6 App 片随 `features/external-agent/**` 迁出时改订 External 已有的 `external-agent.monitor.changed` 主题；
   不源于 External / Host 的数据形状，本片不改。
+
+### 23.24 Work 已关闭 owner 标识残留收尾（2026-10-10）
+
+做法与 §23.22 末尾 C6 收尾相同：临时把台账 Work 行改「关闭」，`platform-plugin-ownership` 报出平台十包 8 种标识、161 处残留，逐条分类：
+
+- **命名撞车（owner 一侧改名，不动平台）**：Work 的提示词节 id `approval` 与平台自己的审批协议同形（`kind: 'approval'`、
+  `modeSource: 'approval'`、审批存储 / 审计 / CLI 请求视图等，97 处，没有一处是 Work）→ 改 `work-approval`。文件名
+  `51-approval.md`、order、`when` 与正文不变；该节不在 `OVERRIDABLE_SECTION_ORDERS` 里，id 不是任何用户可写配置的键。
+- **平台用例拿真 Work 标识当夹具**→ 合成标识：App 转录用例与 gallery 的 `work_*` 改 `tasklist_*`；`@topos/ui` 两份身份用例改
+  合成工具名，其中 `work-tool-identity.test.ts` 与已有的合成版 `plugin-tool-identity.test.ts` 逐字重复，删除；runtime 两份目录 / 候选
+  用例的 `@topos/plugin-work`（含 `.executors` 槽）改 `@fixture/plugin-tracker`（名字排在 `notes` 之后，保住原有的排序前提）；core 与
+  Host 逃生舱用例的 `topos.work.*` 改 `topos.notes.*`；插件页夹具的能力键 `work` 改 `checklist`。
+- **平台注释点名 Work**（core、Host、App、`@topos/ui`）→ 中性说法；core README 的 `work/*.jsonl` 一行删除
+  （`<plugin-data>/` 已覆盖）。不改行为。
+- **普通英文词 `work` 与 Work 能力键同形**：能改名的一律改名而不豁免——用例里的示例路径（`C:\work`、`D:\work`、`~/work` 等）改
+  `proj` / `projects` / `code`，core `settleWithin` 的形参改 `task`，runtime 注册表的局部变量改 `settled`；core workspace 布局用例删掉
+  一条被紧随其后的精确 `toEqual` 覆盖的冗余 `not.toHaveProperty('work')`。
+- **豁免 1 条**（文件 + 词精确）：core `test/loop/scope.test.ts` 的 `work`——那是循环层「五项能力一次都不出现」跳闸自己的禁词表
+  （`work[-_ ]?item`），正文还解释为何避开裸 `work`；改成门禁认不出的拼法才是藏匿。扫描面与词表都没有放宽。
+
+**关闭判据**：Work 行改「关闭」时门禁 12/12；平台十包 Work 包名零命中（C/H/A/L/D 0/0/0/0/0）；空 catalog 删包终验通过；owner 用例
+通过。**删包终验未过**：`verify-plugin-removal @topos/plugin-work --closure` 在 plan 一步失败——External 以 `required: true` 依赖
+Work，必须随删，而 Host / CLI 仍以生产依赖 External（运行时门面，C8-7 在删）。因此本片**不**把 Work 行改「关闭」，台账仍为
+23 关闭 / 3 待迁出；C8-7 合入后只需重跑删包终验。
