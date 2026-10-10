@@ -10,6 +10,8 @@ import {
 
 export interface OfficialPluginRuntimeFixture {
   readonly host: PluginRuntimeHost;
+  /** 铺好的发行目录根，只供断言铺包结果读取。 */
+  readonly root: string;
   dispose(): Promise<void>;
 }
 
@@ -58,6 +60,7 @@ export async function startOfficialPluginRuntimeFixture(
   }
   return Object.freeze({
     host,
+    root: catalogRoot,
     async dispose(): Promise<void> {
       await host.revoke();
       await rm(catalogRoot, { recursive: true, force: true });

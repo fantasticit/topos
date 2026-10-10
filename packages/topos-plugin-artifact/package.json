@@ -220,5 +220,12 @@
     "eslint-plugin-react-hooks": "^4.6.2",
     "@vitejs/plugin-react": "^4.3.4",
     "playwright": "1.62.1"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-contract",
+      "@topos/plugin-node-api"
+    ]
   }
 }
