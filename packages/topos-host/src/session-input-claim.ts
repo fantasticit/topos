@@ -56,10 +56,15 @@ function transformFor(host: ToposHost, session: PluginSessionRef) {
 const SESSION_HOLDER_DECLINED_MESSAGE =
   '此会话由插件处理，但插件这次没有接手这条输入。请稍后重试；如仍无法继续，请在「插件」页停用后重新启用该插件。';
 
-function holderUnavailable(): HostError {
+/**
+ * 归属插件缺席。**错误码 + 归属插件标识**就是给界面的全部事实（design §23.15 主会话裁定 ①）：
+ * 界面按插件目录解析显示名拼三段式；消息只是不认识这个码的调用方的通用退路，不含任何名字。
+ */
+function holderUnavailable(pluginId: string): HostError {
   return new HostError(SESSION_HOLDER_UNAVAILABLE_CODE, SESSION_HOLDER_UNAVAILABLE_MESSAGE, {
     rpcCode: -32010,
     httpStatus: 409,
+    details: { pluginId },
   });
 }
 
@@ -98,7 +103,7 @@ export async function claimSessionInput(
   if (holder !== undefined) {
     rememberSessionHolder(host, sessionId, holder);
     if (!(await holderPresent(host, holder))) {
-      throw holderUnavailable();
+      throw holderUnavailable(holder);
     }
   }
   if (host.pluginContributions === undefined) {
@@ -133,6 +138,7 @@ export async function claimSessionInput(
       throw new HostError(SESSION_HOLDER_UNAVAILABLE_CODE, SESSION_HOLDER_DECLINED_MESSAGE, {
         rpcCode: -32010,
         httpStatus: 409,
+        details: { pluginId: holder },
       });
     }
     return false;
