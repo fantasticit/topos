@@ -243,10 +243,9 @@ describe('plugin.call user scope', () => {
     );
   });
 
-  it('未显式申请 data scope 的 v1 与 legacy control 不打开 user scope', async () => {
+  it('未显式申请 data scope 的 control 不打开 user scope', async () => {
     for (const value of [
       controlContribution(['fixture.read'], async () => ({ available: true })),
-      { methods: ['fixture.read'], handle: async () => ({ available: true }) },
     ]) {
       const registry = createPluginContributionRegistry();
       let unrelatedOpens = 0;

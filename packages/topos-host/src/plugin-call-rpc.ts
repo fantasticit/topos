@@ -20,20 +20,14 @@ import { openHostPluginUserScope } from './plugin-data-scopes.js';
 import { createPluginPlatformContext } from './plugin-platform-context.js';
 import { assertPluginSurfaceControlSession } from './plugin-surface.js';
 
-interface LegacyControlContributionLike {
-  readonly methods: readonly string[];
-  readonly handle: (
-    context: ToposHost,
-    method: string,
-    params: Record<string, unknown>,
-  ) => Promise<unknown>;
-}
-
-type ControlContributionLike = LegacyControlContributionLike | PluginControlContribution;
-
-function isPlatformControl(control: ControlContributionLike): control is PluginControlContribution {
-  return 'api' in control && control.api === 'topos.platform-control.v1';
-}
+/**
+ * **只认平台 control 契约**（`api: 'topos.platform-control.v1'`）。
+ *
+ * 硬切前另有一支「旧式」贡献：只要带 `methods` + `handle` 就被执行，并把整个 `ToposHost`
+ * 交给插件——绕过 dataScope、peers 与平台上下文的收窄。它已无生产调用者（design §23.1），
+ * 但一个漏写 `api` 的贡献就会悄悄拿到宿主全量对象，因此整支删除：不带契约标记一律不可用。
+ */
+type ControlContributionLike = PluginControlContribution;
 
 function callablePlugin(host: ToposHost, pluginId: string): PluginRuntimeCatalogEntry {
   const plugin = pluginCatalogOf(host).find((entry) => entry.manifest.id === pluginId);
@@ -61,6 +55,7 @@ function controlValue(record: OwnedPluginContribution | undefined): ControlContr
   }
   const value = record.value as Readonly<Record<string, unknown>>;
   if (
+    value.api !== 'topos.platform-control.v1' ||
     !Array.isArray(value.methods) ||
     !value.methods.every((method) => typeof method === 'string') ||
     typeof value.handle !== 'function' ||
@@ -161,7 +156,7 @@ async function scopedControl(
   }
   const identity = activeScopeIdentity(scope);
   const selected = registeredControl(host, pluginId, method, identity);
-  if (!isPlatformControl(selected.control) || selected.control.dataScope !== 'user') {
+  if (selected.control.dataScope !== 'user') {
     return unavailableControl();
   }
   assertScopedControlActive(host, selected.record, scope);
@@ -241,7 +236,7 @@ export async function invokePeerControl(
   signal: AbortSignal,
 ): Promise<unknown> {
   const control = controlValue(record);
-  if (control === null || !isPlatformControl(control) || !control.methods.includes(method)) {
+  if (control === null || !control.methods.includes(method)) {
     return unavailableControl();
   }
   if (control.dataScope !== 'user') {
@@ -275,7 +270,7 @@ export async function callPluginControl(
   }
   const input = params.params === undefined ? {} : asRecord(params.params, 'params.params');
   const selected = registeredControl(host, pluginId, method);
-  if (isPlatformControl(selected.control) && selected.control.dataScope === 'user') {
+  if (selected.control.dataScope === 'user') {
     const ready = await scopedControl(host, pluginId, method);
     assertScopedControlActive(host, ready.record, ready.scope);
     return invokeTracked(host, ready.record, (signal) =>
@@ -289,8 +284,6 @@ export async function callPluginControl(
   assertControlActive(host, selected.record);
   const { control, record } = selected;
   return invokeTracked(host, record, (signal) =>
-    isPlatformControl(control)
-      ? control.handle(controlContextOf(host, record, signal), method, input)
-      : control.handle(host, method, input),
+    control.handle(controlContextOf(host, record, signal), method, input),
   );
 }
