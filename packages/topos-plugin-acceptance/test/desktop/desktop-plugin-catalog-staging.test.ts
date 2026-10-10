@@ -6,6 +6,10 @@
  * 空清单或删掉任一官方插件都不能让它们变红（总体设计 §20.1）；具体插件在不在，由本包守。
  *
  * 铺包脚本是桌面端的 `.mjs`，按文件 URL 动态加载：本包不为它维护一份类型声明。
+ *
+ * catalog 读 `prepare-bundle` 铺好的那一份（`PLUGIN_CATALOG_DIR`），与桌面端自己的铺包用例
+ * 同一前提，不在这里重铺：整份 catalog 重铺要三十多秒的满盘 I/O，与本包两路并发的
+ * 其它 beforeAll 抢盘，实测会把无关用例拖到超时。sidecar 只要几秒，照旧铺到临时目录。
  */
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -24,8 +28,8 @@ const DESKTOP_ROOT = path.join(REPO_ROOT, 'packages', 'topos-desktop');
 
 interface SidecarScripts {
   readonly DESKTOP_CATALOG_PACKAGES: readonly string[];
+  readonly PLUGIN_CATALOG_DIR: string;
   readonly SIDECAR_PACKAGES: readonly { readonly name: string }[];
-  stagePluginCatalog(target: string): Promise<string>;
   stageSidecar(target: string): Promise<void>;
 }
 
@@ -69,14 +73,16 @@ beforeAll(async () => {
   scripts = (await import(
     pathToFileURL(path.join(DESKTOP_ROOT, 'scripts', 'build-sidecar.mjs')).href
   )) as SidecarScripts;
-  scratch = await mkdtemp(path.join(tmpdir(), 'topos-desktop-catalog-'));
-  catalogRoot = await scripts.stagePluginCatalog(path.join(scratch, 'plugin-catalog'));
-  catalog = JSON.parse(
-    readFileSync(path.join(catalogRoot, 'plugin-catalog.json'), 'utf8'),
-  ) as StagedPluginCatalog;
+  catalogRoot = scripts.PLUGIN_CATALOG_DIR;
+  const catalogFile = path.join(catalogRoot, 'plugin-catalog.json');
+  if (!existsSync(catalogFile)) {
+    throw new Error(`${catalogFile} 不存在：先跑 topos-desktop 的 scripts/prepare-bundle.mjs。`);
+  }
+  catalog = JSON.parse(readFileSync(catalogFile, 'utf8')) as StagedPluginCatalog;
+  scratch = await mkdtemp(path.join(tmpdir(), 'topos-desktop-sidecar-'));
   sidecarRoot = path.join(scratch, 'sidecar');
   await scripts.stageSidecar(sidecarRoot);
-}, 240_000);
+}, 60_000);
 
 afterAll(async () => {
   await rm(scratch, { recursive: true, force: true });
