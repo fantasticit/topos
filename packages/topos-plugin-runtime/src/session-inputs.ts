@@ -12,6 +12,7 @@ import type {
   PluginSessionQueueContext,
   PluginSessionQueueParams,
   PluginSessionRef,
+  PluginSessionReleaseContext,
 } from '@topos/plugin-node-api';
 
 import type {
@@ -254,4 +255,28 @@ export async function actOnPluginSessionQueue(
   return invokeGuardedPluginContribution(registry, found.record, () =>
     found.act(session, action, params, context),
   );
+}
+
+/**
+ * 平台收回一条会话：交给登记过的代管方 `release`（召唤提供方停用、召唤由平台取消时）。
+ * 只问**这一个**插件正在运行的那一代；它不在运行即返回 `false`（不在运行的代管方本就认领不了
+ * 输入，等它重新启用时会话的召唤早已取消）。收回抛错原样上抛：收不回就不能当作已经收回。
+ */
+export async function releasePluginSessionInput(
+  registry: PluginContributionRegistry | undefined,
+  pluginId: string,
+  context: PluginSessionReleaseContext,
+  enabledPluginIds?: ReadonlySet<string>,
+): Promise<boolean> {
+  for (const { record, contribution } of enabledRecords(registry, enabledPluginIds)) {
+    const release = contribution.release;
+    if (record.plugin.id !== pluginId || release === undefined) {
+      continue;
+    }
+    await invokeGuardedPluginContribution(registry, record, () =>
+      release.call(contribution, context),
+    );
+    return true;
+  }
+  return false;
 }

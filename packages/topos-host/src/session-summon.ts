@@ -25,27 +25,53 @@ import path from 'node:path';
 import type { WorkspaceContext } from '@topos/core';
 import { summonRefOf, type SummonRef } from '@topos/core/protocol';
 
-/** 现行文档形态。`null` = 显式选了"不带"。 */
+/**
+ * 现行文档形态。`null` = 显式选了"不带"。
+ *
+ * `delegates`：召唤提供方落定时登记的代管方（这一位交给了哪些插件接管）。提供方停用而来不及
+ * 自己收回时，平台据它逐个收回（`summon-release.ts`）。缺席即没有代管方。
+ */
 interface SessionSummonDoc {
   readonly summoned: SummonRef | null;
+  readonly delegates?: readonly string[];
+}
+
+/** 一条会话此刻的召唤状态：带着谁、交给了谁代管。 */
+export interface SessionSummonState {
+  readonly summoned?: SummonRef | undefined;
+  readonly delegates: readonly string[];
 }
 
 function keyOf(workspace: WorkspaceContext, sessionId: string): string {
   return path.join(workspace.scope.paths.sessions, sessionId, 'summon.json');
 }
 
-function summonOf(raw: string): SummonRef | undefined {
+function stateOf(raw: string): SessionSummonState {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
     // 坏掉的文档按显式的"不带"处理：既不放权，也不把会话锁死。
-    return undefined;
+    return { delegates: [] };
   }
   if (typeof parsed !== 'object' || parsed === null) {
-    return undefined;
+    return { delegates: [] };
   }
-  return summonRefOf((parsed as Partial<SessionSummonDoc>).summoned);
+  const doc = parsed as Partial<SessionSummonDoc>;
+  const summoned = summonRefOf(doc.summoned);
+  const delegates = Array.isArray(doc.delegates)
+    ? doc.delegates.filter((one): one is string => typeof one === 'string' && one !== '')
+    : [];
+  return summoned === undefined ? { delegates: [] } : { summoned, delegates };
+}
+
+/** 读这条会话的召唤状态（带着谁 + 代管方）。没选过即两样都没有。 */
+export async function readSessionSummonState(
+  workspace: WorkspaceContext,
+  sessionId: string,
+): Promise<SessionSummonState> {
+  const raw = await workspace.process.docs.read(keyOf(workspace, sessionId));
+  return raw === null ? { delegates: [] } : stateOf(raw);
 }
 
 /** 读这条会话带着谁。没选过、选了不带、文档读不懂，都是 `undefined`。 */
@@ -53,19 +79,20 @@ export async function readSessionSummon(
   workspace: WorkspaceContext,
   sessionId: string,
 ): Promise<SummonRef | undefined> {
-  const raw = await workspace.process.docs.read(keyOf(workspace, sessionId));
-  return raw === null ? undefined : summonOf(raw);
+  return (await readSessionSummonState(workspace, sessionId)).summoned;
 }
 
-/** 写这条会话带着谁（`undefined` 即显式不带）。只产出现行形状。 */
+/** 写这条会话带着谁（`undefined` 即显式不带）与代管方。只产出现行形状。 */
 export async function writeSessionSummon(
   workspace: WorkspaceContext,
   sessionId: string,
   summoned: SummonRef | undefined,
+  delegates: readonly string[] = [],
 ): Promise<void> {
   const doc: SessionSummonDoc = {
     summoned:
       summoned === undefined ? null : { provider: summoned.provider, id: summoned.id.trim() },
+    ...(summoned === undefined || delegates.length === 0 ? {} : { delegates: [...delegates] }),
   };
   await workspace.process.docs.write(
     keyOf(workspace, sessionId),

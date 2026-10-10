@@ -58,3 +58,16 @@ export function pluginIdsForEnabledCapabilities(
 ): ReadonlySet<string> {
   return resolveEnabledPlugins(host, enabled).runnable;
 }
+
+/**
+ * 用户（与部署策略）**要求**启用的插件，不看它此刻是否在运行。「停用」只按这一份判：排空中的
+ * 那一代不在 `runnable` 里，而宿主收场时每一代都在排空——按运行态判会把收场当成停用。
+ */
+export async function requestedPluginIdsOf(host: ToposHost): Promise<ReadonlySet<string>> {
+  const enabled = capabilityEnabledSet({
+    blocks: capabilityBlocksOf(host),
+    env: host.env,
+    disabled: await readDisabledCapabilities(host.process.docs),
+  });
+  return resolveEnabledPlugins(host, enabled).requested;
+}

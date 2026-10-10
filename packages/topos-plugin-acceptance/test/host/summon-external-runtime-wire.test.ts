@@ -484,6 +484,23 @@ describe('召唤外部运行方式的自建 Agent：召唤不动时明确拒绝�
     });
   });
 
+  it('召唤之后召唤提供方被停用：平台取消召唤并收回外部绑定，下一句按无召唤交主模型', async () => {
+    await withRig(async (rig) => {
+      await writeProfile(rig.workspace, EXTERNAL_PROFILE);
+      await rig.call('summon.select', selectParams(EXTERNAL_PROFILE.id));
+      expect(await rig.binding()).toMatchObject({ summoned: EXTERNAL_PROFILE.id });
+      // 停用发生在宿主不在场时（只改了偏好）：下一次提交前平台补做取消。
+      await writeDisabledCapabilities(rig.host.process.docs, new Set(['team']));
+
+      await rig.host.submit('s1', USER_TEXT, 'read-only');
+      await pollExternal(() => rig.requests.length).toBe(1);
+
+      expect(rig.prompts).toHaveLength(0);
+      expect(await rig.binding()).toBeUndefined();
+      expect(await readSessionSummon(rig.workspace, 's1')).toBeUndefined();
+    });
+  });
+
   it('那一档里没有可用的运行时时当场拒', async () => {
     await withRig(async (rig) => {
       await writeProfile(rig.workspace, EXTERNAL_PROFILE);

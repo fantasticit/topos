@@ -88,8 +88,23 @@ export interface PluginSessionQueueContext {
   transformInput(text: string): Promise<string>;
 }
 
+/**
+ * 平台收回一条会话时交给代管方的事实。今天只有一种原因：这条会话的召唤由平台取消了——召唤提供方
+ * 已停用，它没有机会自己收回（`summon-cancelled`）。
+ */
+export interface PluginSessionReleaseContext {
+  readonly session: PluginSessionRef;
+  readonly reason: 'summon-cancelled';
+}
+
 export interface PluginSessionInputContribution {
   claim(context: PluginSessionInputContext): Promise<PluginSessionInputClaim>;
+  /**
+   * 平台收回本插件代管的会话（可选）。只对召唤提供方落定时登记为代管方
+   * （`PluginSummonCommitOptions.delegates`）的那些会话调用；本插件据此解绑、停下在飞的任务，
+   * 此后不再认领这条会话的输入。不实现即不能被登记为代管方。
+   */
+  release?(context: PluginSessionReleaseContext): Promise<void>;
   /** 本插件接管的会话自带队列时提供；平台的 session.queue.* 只转给本会话的认领者。 */
   readonly queue?:
     | {

@@ -43,6 +43,18 @@ export interface PluginSummonResolution {
 }
 
 /**
+ * 落定一次召唤改选时提供方交给平台的事实。
+ *
+ * `delegates`：这一位由哪些插件代管（会话交给了它们接管）。平台记在会话的召唤状态里；提供方此后
+ * 停用（排空、停用、撤销）而来不及自己收回时，**平台**取消这条会话的召唤，并逐个调代管方的
+ * `session-input` 贡献 `release` 让它们解绑——不靠提供方自觉。代管方必须正在运行、且实现了
+ * `release`，否则这次改选按失败处理。只有改选后那一位的提供方交的才算。
+ */
+export interface PluginSummonCommitOptions {
+  readonly delegates?: readonly string[] | undefined;
+}
+
+/**
  * 一次召唤改选里交给提供方的事实。`previous` / `next` 只给**本目录**的条目：改选前后若有一边
  * 不是本目录的，那一边是 `undefined`。
  */
@@ -57,7 +69,7 @@ export interface PluginSummonTransitionContext {
    * 落定这次改选（写会话状态与留痕）。提供方**恰好调一次**：抛错即这次改选失败，提供方负责
    * 撤回自己在调用前做的事；不调或调两次平台都按失败处理。
    */
-  commit(): Promise<void>;
+  commit(options?: PluginSummonCommitOptions): Promise<void>;
 }
 
 export interface PluginSummonProviderContribution {

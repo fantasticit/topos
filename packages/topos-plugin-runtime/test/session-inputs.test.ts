@@ -17,6 +17,7 @@ import {
   claimPluginSessionInput,
   createPluginContributionRegistry,
   pluginSessionQueueDeclared,
+  releasePluginSessionInput,
   type SessionInputClaimRequest,
 } from '@/index.js';
 
@@ -279,5 +280,34 @@ describe('会话输入认领的声明对账', () => {
         },
       }),
     ).rejects.toMatchObject({ code: 'PLUGIN_UNDECLARED' });
+  });
+});
+
+describe('平台收回会话（召唤由平台取消时）', () => {
+  it('只交给指名的那一个插件，别的插件的收回一次都不调', async () => {
+    const registry = createPluginContributionRegistry();
+    const mine = vi.fn(async () => undefined);
+    const other = vi.fn(async () => undefined);
+    registry.register(ONE, 'session-input', 'main', {
+      claim: async () => ({ kind: 'unclaimed' }),
+      release: mine,
+    });
+    registry.register(TWO, 'session-input', 'main', {
+      claim: async () => ({ kind: 'unclaimed' }),
+      release: other,
+    });
+    const context = {
+      session: { sessionId: 's1', workspaceId: 'w1' },
+      reason: 'summon-cancelled' as const,
+    };
+
+    expect(await releasePluginSessionInput(registry, ONE.id, context)).toBe(true);
+    expect(await releasePluginSessionInput(registry, ONE.id, context, new Set([TWO.id]))).toBe(
+      false,
+    );
+
+    expect(mine).toHaveBeenCalledTimes(1);
+    expect(mine).toHaveBeenCalledWith(context);
+    expect(other).not.toHaveBeenCalled();
   });
 });

@@ -44,7 +44,7 @@ import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
 import { hostExpertPackagesOf } from './host-expert-packages.js';
-import { readSessionSummon, writeSessionSummon } from './session-summon.js';
+import { readSessionSummonState, writeSessionSummon } from './session-summon.js';
 import { recordSummon } from './summon-log.js';
 
 const localSummonTransitions = new WeakMap<object, Map<string, Promise<void>>>();
@@ -285,9 +285,9 @@ export async function applySummon(
   sessionId: string,
   summoned: SummonRef | undefined,
 ): Promise<void> {
-  const key = path.posix.join('summon-transitions', workspace.workspaceId, `${sessionId}.json`);
   const transition = async () => {
-    const previous = await readSessionSummon(workspace, sessionId);
+    const before = await readSessionSummonState(workspace, sessionId);
+    const previous = before.summoned;
     if (summoned !== undefined) {
       // 取消召唤放行（它不会把任何一位带进这条会话）；召唤一位才拒。
       await refuseHeldSession(workspace, sessionId);
@@ -305,24 +305,37 @@ export async function applySummon(
           enabledPluginIds: enabled,
         }),
       },
-      async () => {
-        await writeSessionSummon(workspace, sessionId, summoned);
+      async ({ delegates }) => {
+        await writeSessionSummon(workspace, sessionId, summoned, delegates);
         try {
           await recordSummon(workspace, sessionId, summoned);
         } catch (cause) {
-          await writeSessionSummon(workspace, sessionId, previous);
+          await writeSessionSummon(workspace, sessionId, previous, before.delegates);
           throw cause;
         }
       },
       enabled,
     );
   };
+  await runSummonExclusive(workspace, sessionId, transition);
+}
+
+/** 同一会话的召唤改选串行（改选、平台收回共用这一把锁）。 */
+export async function runSummonExclusive<T>(
+  workspace: WorkspaceContext,
+  sessionId: string,
+  task: () => Promise<T>,
+): Promise<T> {
+  const key = path.posix.join('summon-transitions', workspace.workspaceId, `${sessionId}.json`);
   const exclusive = workspace.process.docs.runExclusive;
   if (exclusive !== undefined) {
-    await exclusive.call(workspace.process.docs, key, transition);
-    return;
+    return exclusive.call(workspace.process.docs, key, task) as Promise<T>;
   }
-  await runLocalSummonTransition(workspace.process.docs, key, transition);
+  let result: T | undefined;
+  await runLocalSummonTransition(workspace.process.docs, key, async () => {
+    result = await task();
+  });
+  return result as T;
 }
 
 async function runLocalSummonTransition(

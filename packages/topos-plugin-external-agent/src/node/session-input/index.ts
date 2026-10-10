@@ -23,7 +23,9 @@ import { inputTaskAuthorizer } from '../../authorization.js';
 import { parseAgentAddress, type ConversationCommand } from '../../conversation.js';
 import type { ProviderEvent } from '../../ports.js';
 import { sessionCacheKey } from '../../scope.js';
+import type { ExternalSummonPorts } from '../../plugin-lifecycle.js';
 import { readExternalBinding } from '../../session-binding.js';
+import { releaseExternalSummonSession } from '../../summon-session.js';
 import type { AuthorizeTask, ExternalTask } from '../../task-types.js';
 import { bindingForRoutedInput, createBoundSessionInputs } from './bound-session.js';
 import { createExternalSessionInputContext, type ExternalSessionInputPorts } from './context.js';
@@ -122,11 +124,14 @@ export async function createConversationChild(request: ConversationCommand): Pro
 /** 平台按注册顺序问的那个认领者；本插件这一代还没打开用户作用域时一句都不认领。 */
 export function externalSessionInputContribution(
   current: () => ExternalSessionInputs | undefined,
+  summonPorts: () => ExternalSummonPorts | undefined = () => undefined,
 ): PluginSessionInputContribution {
   return sessionInputContribution({
     async claim(context) {
       return (await current()?.claim(context)) ?? { kind: 'unclaimed' };
     },
+    // 平台收回召唤来的会话（召唤提供方停用时）：解绑并掐掉在飞的任务。
+    release: (context) => releaseExternalSummonSession(summonPorts(), context.session),
     queue: {
       async act(session, action, params, context) {
         const inputs = current();

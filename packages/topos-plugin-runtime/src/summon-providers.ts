@@ -9,6 +9,7 @@ import type { WorkspaceContext } from '@topos/core';
 import { SUMMON_SHAPES, type SummonRef } from '@topos/core/protocol';
 import type {
   PluginExtensionSlotAccess,
+  PluginSummonCommitOptions,
   PluginSummonListing,
   PluginSummonProviderContext,
   PluginSummonProviderContribution,
@@ -195,16 +196,77 @@ function idFor(ref: SummonRef | undefined, provider: string): string | undefined
   return ref?.provider === provider ? ref.id : undefined;
 }
 
+/** 平台落定时拿到的事实：改选后那一位由哪些插件代管（已校验、去重）。 */
+export interface PluginSummonCommitOutcome {
+  readonly delegates: readonly string[];
+}
+
+/** 代管方至多这么多个：一条会话交给几处执行就是几处，不是一份名单。 */
+const MAX_SUMMON_DELEGATES = 8;
+
+/** 代管方必须正在运行、并实现了会话收回（`session-input` 的 `release`），否则平台收不回它。 */
+function sessionReleaserRunning(
+  registry: PluginContributionRegistry | undefined,
+  pluginId: string,
+  enabledPluginIds: ReadonlySet<string> | undefined,
+): boolean {
+  return (registry?.list('session-input') ?? []).some((record) => {
+    if (record.plugin.id !== pluginId) {
+      return false;
+    }
+    if (enabledPluginIds !== undefined && !enabledPluginIds.has(pluginId)) {
+      return false;
+    }
+    const value = record.value as { release?: unknown } | null;
+    return (
+      registry?.generationState(record.plugin) === 'active' &&
+      typeof value === 'object' &&
+      value !== null &&
+      typeof value.release === 'function'
+    );
+  });
+}
+
+function validDelegates(
+  registry: PluginContributionRegistry | undefined,
+  pluginId: string,
+  options: PluginSummonCommitOptions | undefined,
+  enabledPluginIds: ReadonlySet<string> | undefined,
+): readonly string[] {
+  const raw: unknown = options?.delegates;
+  if (raw === undefined) {
+    return [];
+  }
+  if (!Array.isArray(raw) || raw.some((one) => typeof one !== 'string' || one === '')) {
+    throw new SummonTransitionCommitError(pluginId, '代管方必须是插件标识的列表');
+  }
+  const unique = [...new Set(raw as string[])];
+  if (unique.length > MAX_SUMMON_DELEGATES) {
+    throw new SummonTransitionCommitError(pluginId, '代管方过多');
+  }
+  const missing = unique.filter((one) => !sessionReleaserRunning(registry, one, enabledPluginIds));
+  if (missing.length > 0) {
+    throw new SummonTransitionCommitError(
+      pluginId,
+      `代管方 ${missing.join(' / ')} 不在运行或不能被平台收回`,
+    );
+  }
+  return Object.freeze(unique);
+}
+
 /** 包一层「恰好一次」：第二次调用即抛，返回后核对调没调过。 */
-function onceCommit(pluginId: string, commit: () => Promise<void>) {
+function onceCommit(
+  pluginId: string,
+  commit: (options?: PluginSummonCommitOptions) => Promise<void>,
+) {
   let called = false;
   return {
-    commit: async () => {
+    commit: async (options?: PluginSummonCommitOptions) => {
       if (called) {
         throw new SummonTransitionCommitError(pluginId, '落定了两次');
       }
       called = true;
-      await commit();
+      await commit(options);
     },
     assertCalled() {
       if (!called) {
@@ -219,11 +281,14 @@ function onceCommit(pluginId: string, commit: () => Promise<void>) {
  *
  * 只问**在运行**且实现了 `transition` 的提供方：前一位的提供方在外层（先收回）、后一位的在
  * 内层（再接管）；同一提供方只问一次。谁都不问时平台直接落定。提供方抛错原样上抛。
+ *
+ * 代管方只认**改选后那一位的提供方**交的（`commit({ delegates })`）：前一位的提供方说不出
+ * 后一位由谁代管。
  */
 export async function transitionPluginSummon(
   registry: PluginContributionRegistry | undefined,
   change: PluginSummonChange,
-  commit: () => Promise<void>,
+  commit: (outcome: PluginSummonCommitOutcome) => Promise<void>,
   enabledPluginIds?: ReadonlySet<string>,
 ): Promise<void> {
   const providers = [change.previous?.provider, change.next?.provider].flatMap(
@@ -235,22 +300,35 @@ export async function transitionPluginSummon(
       return entry?.contribution.transition === undefined ? [] : [entry];
     },
   );
-  const chain = providers.reduceRight<() => Promise<void>>((inner, entry) => {
-    const pluginId = entry.record.plugin.id;
-    return async () => {
-      const guard = onceCommit(pluginId, inner);
-      await invokeGuardedPluginContribution(registry, entry.record, () =>
-        entry.contribution.transition!({
-          workspace: change.workspace,
-          sessionId: change.sessionId,
-          previous: idFor(change.previous, pluginId),
-          next: idFor(change.next, pluginId),
-          slots: change.slots,
-          commit: guard.commit,
-        }),
-      );
-      guard.assertCalled();
-    };
-  }, commit);
+  const nextProvider = change.next?.provider;
+  const chain = providers.reduceRight<(options?: PluginSummonCommitOptions) => Promise<void>>(
+    (inner, entry) => {
+      const pluginId = entry.record.plugin.id;
+      return async () => {
+        const guard = onceCommit(pluginId, (options) =>
+          inner(pluginId === nextProvider && inner === platformCommit ? options : undefined),
+        );
+        await invokeGuardedPluginContribution(registry, entry.record, () =>
+          entry.contribution.transition!({
+            workspace: change.workspace,
+            sessionId: change.sessionId,
+            previous: idFor(change.previous, pluginId),
+            next: idFor(change.next, pluginId),
+            slots: change.slots,
+            commit: guard.commit,
+          }),
+        );
+        guard.assertCalled();
+      };
+    },
+    platformCommit,
+  );
+  async function platformCommit(options?: PluginSummonCommitOptions): Promise<void> {
+    const delegates =
+      nextProvider === undefined
+        ? []
+        : validDelegates(registry, nextProvider, options, enabledPluginIds);
+    await commit({ delegates });
+  }
   await chain();
 }

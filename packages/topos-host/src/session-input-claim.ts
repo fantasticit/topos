@@ -38,6 +38,7 @@ import {
   sessionClaimantOf,
 } from './plugin-session-control.js';
 import { userTurnFrame } from './session-frames.js';
+import { cancelOrphanedSummon, settledSummonSweeps } from './summon-release.js';
 import type { QueuedInput } from './types.js';
 
 const QUEUE_PREFIX = 'session.queue.';
@@ -94,6 +95,12 @@ export async function claimSessionInput(
 ): Promise<boolean> {
   const record = host.sessions.require(sessionId);
   const session = { sessionId, workspaceId: record.workspaceId };
+  /*
+   * 召唤提供方已停用的会话先取消召唤、收回代管方，再问认领：不然代管方照旧认领这一句，
+   * 用户停掉的那个插件交出去的执行方仍在替它作答。排着的排空扫描先等它做完。
+   */
+  await settledSummonSweeps(host);
+  await cancelOrphanedSummon(host, await host.workspaceOf(record.workspaceId), sessionId);
   // 会话归属事实只从日志读：宿主重启、换宿主打开都是同一个判据，不依赖内存认领表。
   const log = openSessionLog({
     store: (await host.workspaceOf(record.workspaceId)).events,

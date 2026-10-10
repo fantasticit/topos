@@ -71,7 +71,10 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register(
       'session-input',
       EXTERNAL_SESSION_INPUT_ID,
-      externalSessionInputContribution(lifecycle.currentSessionInputs),
+      externalSessionInputContribution(
+        lifecycle.currentSessionInputs,
+        lifecycle.currentSummonPorts,
+      ),
     );
     registrar.register(
       'session-projection',

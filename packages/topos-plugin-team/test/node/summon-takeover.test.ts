@@ -116,6 +116,21 @@ describe('召唤接管：交给槽上恰好一个承担它的贡献者', () => {
       },
     ]);
     expect(context.commit).toHaveBeenCalledTimes(1);
+    // 接管的那一个登记为代管方：本插件停用时平台据它收回。
+    expect(context.commit).toHaveBeenCalledWith({ delegates: ['@fixture/runtime'] });
+  });
+
+  it('不接管时（内置运行方式、取消召唤）不登记任何代管方', async () => {
+    const ws = await workspaceWith(LOCAL, TOPOS);
+    const runtime = sessionRuntime('local-cli', '@fixture/runtime');
+    const toTopos = contextOf(ws, [runtime.lease], { previous: LOCAL.id, next: TOPOS.id });
+    const cleared = contextOf(ws, [runtime.lease], { previous: LOCAL.id });
+
+    await transition(toTopos);
+    await transition(cleared);
+
+    expect(toTopos.commit).toHaveBeenCalledWith(undefined);
+    expect(cleared.commit).toHaveBeenCalledWith(undefined);
   });
 
   it('换成内置运行方式的那一位、或取消召唤时收回：贡献者收到不带档案的请求', async () => {

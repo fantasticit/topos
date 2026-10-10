@@ -69,6 +69,7 @@ import {
   publicQueueItems,
 } from './run-queue.js';
 import { wireHostServices } from './host-wiring.js';
+import { stopSummonProviderDrain } from './summon-release.js';
 import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
 import { clearSessionArchived, markSessionArchived } from './archived-sessions.js';
@@ -239,6 +240,7 @@ export class ToposHost {
       return this.disposing;
     }
     disposeUploads(this);
+    stopSummonProviderDrain(this);
     // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。
     this.stopPumping();
     stopPluginRunPreparations(this);
