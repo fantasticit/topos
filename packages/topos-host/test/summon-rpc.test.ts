@@ -7,7 +7,7 @@
  * 真实提供方（工作区小队与自建 Agent）的行为在它的所有者包与验收包里。
  */
 import type { LoadedExpertPackage, WorkspaceContext } from '@topos/core';
-import { openSessionLog } from '@topos/core';
+import { openSessionLog, sessionHolderEvent } from '@topos/core';
 import { ControlError } from '@topos/core/plugin-control';
 import {
   expertPackageProjectionContribution,
@@ -322,6 +322,52 @@ describe('控制面：召唤与取消', () => {
         { summoned: null },
       ]);
       expect(await readSessionSummon(workspace, 's1')).toBeUndefined();
+    });
+  });
+});
+
+describe('控制面：整条归属插件的会话不许召唤（fail-closed）', () => {
+  it('会话日志里有归属事实时召唤专家包被拒，只回错误码与归属插件标识，一个字都不落盘', async () => {
+    await withSession(async (host, workspace) => {
+      const log = openSessionLog({ store: workspace.events, sessionId: 's1' });
+      await log.append([sessionHolderEvent('@fixture/holder', 1)]);
+
+      const reply = await call(host, 'summon.select', {
+        workspaceId: 'w1',
+        sessionId: 's1',
+        provider: 'expert-package',
+        id: 'ui-designer',
+      });
+
+      expect(codeOf(reply)).toBe('SUMMON_SESSION_HELD');
+      expect((reply as { error?: { data?: unknown } }).error?.data).toEqual({
+        code: 'SUMMON_SESSION_HELD',
+        pluginId: '@fixture/holder',
+      });
+      expect(await readSessionSummon(workspace, 's1')).toBeUndefined();
+      const summons = (await log.records()).filter(
+        (one) => one.value.type === 'extension' && one.value.extType === 'summon.selected',
+      );
+      expect(summons).toHaveLength(0);
+    });
+  });
+
+  it('插件条目同样被拒；取消召唤照常放行', async () => {
+    await withSession(async (host, workspace) => {
+      await openSessionLog({ store: workspace.events, sessionId: 's1' }).append([
+        sessionHolderEvent('@fixture/holder', 1),
+      ]);
+
+      const selected = await call(host, 'summon.select', {
+        workspaceId: 'w1',
+        sessionId: 's1',
+        provider: ROSTER,
+        id: 'scribe',
+      });
+      const cleared = await call(host, 'summon.clear', { workspaceId: 'w1', sessionId: 's1' });
+
+      expect(codeOf(selected)).toBe('SUMMON_SESSION_HELD');
+      expect(codeOf(cleared)).toBeUndefined();
     });
   });
 });

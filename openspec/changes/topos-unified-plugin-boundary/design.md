@@ -3476,8 +3476,10 @@ project, access{level,extraDirs?}, member, sessionId, workspaceId, signal, onPro
 - **External**：`summon-session.ts` 承接原 Host 绑定逻辑；留痕事件改 `plugin.<key>.binding`（封存 `none`/`none`）；成员任务存
   `correlationKey` 并在每一帧 `present()` 带 `correlation.key`。召唤来的绑定**不写会话归属**：归属事实不随取消召唤撤销，写了会让
   取消召唤后的下一句被拒；External 缺席时的 fail-closed 由 `unrouted` 兜住。
-- **偏差**：①不在召唤里的会话改选（例如固定引擎会话改召唤专家包）不再清掉固定引擎绑定——此前 Host 一律清；固定引擎会话本身由
-  C8-6 删除。②Team 停用时取消召唤无法通知 External 解绑（tasks「已知口子」）。③召唤 RPC 码 `SUMMON_RUNTIME_NOT_BOUND` 改为通用
+- **偏差**：①~~不在召唤里的会话改选（例如固定引擎会话改召唤专家包）不再清掉固定引擎绑定——此前 Host 一律清；固定引擎会话本身由
+  C8-6 删除。~~ **更正（C8-6，主会话裁定 fail-closed）**：整条归属插件的会话（日志里有 `topos.session.holder`）召唤任何一位
+  一律拒绝（`SUMMON_SESSION_HELD`，`details.pluginId` = 归属插件），文字由 App / CLI 按插件目录显示名拼三段式；取消召唤照常放行。
+  不再出现「召唤落了盘、说话的仍是归属插件」。②Team 停用时取消召唤无法通知 External 解绑（tasks「已知口子」）。③召唤 RPC 码 `SUMMON_RUNTIME_NOT_BOUND` 改为通用
   `SUMMON_NOT_ROUTED`；新增歧义并入 `SUMMON_NEEDS_CAPABILITY`。
 
 ### 23.22 硬切 C6 第二阶段 App 迁移 UX 初稿（S-APP-19 … S-APP-21，v1，2026-10-09，状态：已实现，执行导轨待确认）

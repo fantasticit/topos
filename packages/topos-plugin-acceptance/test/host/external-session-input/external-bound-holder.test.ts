@@ -10,8 +10,11 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 
 import { openSessionLog, SESSION_HOLDER_UNAVAILABLE_CODE, sessionHolderOf } from '@topos/core';
-import { upsertExternalProfile } from '@topos/plugin-external-agent';
+import { readExternalBinding, upsertExternalProfile } from '@topos/plugin-external-agent';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
+
+import { dispatchControl } from '@/control.js';
+import { readSessionSummon } from '@/session-summon.js';
 
 import { ToposHost } from '../../fixtures/external-test-host.js';
 import { externalWireFixture } from '../../fixtures/external-wire-fixture.js';
@@ -74,6 +77,61 @@ it('绑定之后从未提交即停用插件：归属已在日志里，首句 fai
   } finally {
     await restarted.releaseSessionLocks();
     restarted.dispose();
+    await rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+}, 30000);
+
+it('固定引擎会话里召唤专家包被拒：只回错误码与归属插件标识，绑定原样留着', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-bound-summon-'));
+  const fixture = await externalWireFixture(home);
+  const host = new ToposHost({
+    home,
+    homedir: home,
+    env: { ...process.env },
+    processSupervisor: fixture.supervisor(),
+  });
+  try {
+    await host.createWorkspace('workspace', '工作空间');
+    await upsertExternalProfile(host.process.docs, {
+      id: 'codex',
+      name: 'Codex',
+      provider: 'codex',
+      command: process.execPath,
+      enabled: true,
+    });
+    await host.createSession('external', 'workspace', {
+      agent: 'codex',
+      project: fixture.project,
+    });
+
+    const reply = (await dispatchControl(host, {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'summon.select',
+      params: {
+        workspaceId: 'workspace',
+        sessionId: 'external',
+        provider: 'expert-package',
+        id: 'ui-designer',
+      },
+    })) as { error?: { data?: Record<string, unknown> } };
+    const workspace = await host.workspaceOf('workspace');
+
+    expect(reply.error?.data).toMatchObject({
+      code: 'SUMMON_SESSION_HELD',
+      pluginId: '@topos/plugin-external-agent',
+    });
+    expect(await readSessionSummon(workspace, 'external')).toBeUndefined();
+    expect(
+      await readExternalBinding(host.process.docs, 'external', {
+        userId: host.userId,
+        workspaceId: 'workspace',
+      }),
+    ).toMatchObject({ agent: 'codex' });
+  } finally {
+    await host.closePluginDataScopes();
+    await host.releaseSessionLocks();
+    host.dispose();
     await rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }, 30000);

@@ -16,6 +16,8 @@ import path from 'node:path';
 
 import {
   expertPackageShapeOf,
+  openSessionLog,
+  sessionHolderOf,
   type AgentDefinition,
   type LoadedExpertPackage,
   type WorkspaceContext,
@@ -250,6 +252,28 @@ export async function removeSummonable(
   );
 }
 
+/** 召唤改不动：这条会话整条归一个插件（会话归属事实），召唤在这里不会生效。 */
+export const SUMMON_SESSION_HELD_CODE = 'SUMMON_SESSION_HELD';
+
+/**
+ * **整条归属插件的会话一律不许改召唤**（fail-closed，design §23.21 偏差 ① 的更正）。
+ *
+ * 这类会话的每一句由归属插件认领，主模型这条路走不到：放行召唤只会得到一枚「看起来召唤了」的
+ * 芯片，而说话的仍是归属插件。错误只带码与归属插件标识，文字由界面按插件目录的显示名拼。
+ */
+async function refuseHeldSession(workspace: WorkspaceContext, sessionId: string): Promise<void> {
+  const holder = sessionHolderOf(
+    await openSessionLog({ store: workspace.events, sessionId }).records(),
+  );
+  if (holder !== undefined) {
+    throw new HostError(
+      SUMMON_SESSION_HELD_CODE,
+      '无法在此会话中召唤 Agent。此会话由插件处理，召唤的 Agent 不会在这里作答。如需召唤，请新建任务后再召唤。',
+      { httpStatus: 409, details: { pluginId: holder } },
+    );
+  }
+}
+
 /**
  * 改选这条会话带着谁。**串行**：同一会话的两次改选不交错；改选前后涉及的提供方先各自接管或
  * 收回这条会话（`transition`，例如交给别处执行），再由平台落定——写会话文档、留一条「用户召唤了
@@ -265,6 +289,8 @@ export async function applySummon(
   const transition = async () => {
     const previous = await readSessionSummon(workspace, sessionId);
     if (summoned !== undefined) {
+      // 取消召唤放行（它不会把任何一位带进这条会话）；召唤一位才拒。
+      await refuseHeldSession(workspace, sessionId);
       await resolveSummon(host, workspace, summoned);
     }
     const enabled = await enabledPluginIdsOf(host);
