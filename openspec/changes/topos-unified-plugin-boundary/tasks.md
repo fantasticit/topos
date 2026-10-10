@@ -1177,6 +1177,10 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
           已裁决（2026-10-08）：用户 ②运行记录并入「任务监控」分区、⑤停用后 `@` 候选列表底部提示；主会话 ①宿主只回错误码 + 插件标识、
           文字由 App/CLI 按显示名拼、插件标题统一为「Agent 运行时」，③档案页为 External 自有 route，④「尚未发布」由平台推断，
           ⑥未就绪禁用发送。设计层未决：无；实现项 5 已裁决：删除 `NewEngineSession` 与浮动 `taskCards`（用户裁决，2026-10-08）。
+    - [x] 10.13.3b′ App 界面迁移部分（2026-10-10，分支 `feat/plugin-hardcut-external-agent-app`，design §23.15「v2 修订」与
+          「C8-6 App 界面迁移实现记录」）：平台原语六组（归属插件处境 + `session.holder`、恢复空窗、`@` 停用说明行、`speech`
+          帧、输入框放置位/收件人/附注、插件面板）；App `features/external-agent` 整体迁入 External `src/surface`，八块 owner
+          界面；App 领域字节门禁零命中；Work 的 App 过渡窄入口删除；真 Host Wire 与 39 张实现截图。遗留见实现记录末尾。
     - [ ] 10.13.3b 界面实现（Red → Green → Refactor → Wire），按 design §23.15「C8-6 实现项」：①宿主拒收只带错误码 + 归属插件标识；
           ②插件目录标题改「Agent 运行时」；③External 自有档案 route、撤 Team 的「Agent 运行时」页签（与 C6 协调）；④**回归修复**
           「智能体 → Agent 运行时」页签自 `e584410b2` 起正文为空，补用例；⑤`NewEngineSession` 与浮动 `taskCards` 删除（用户裁决，2026-10-08）；

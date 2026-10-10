@@ -2986,6 +2986,59 @@ C8-6（`tasks.md` §10.13.3，诊断 `diagnostics/hardcut-c8-external-agent.md` 
   `annotations[owner]`」（只写调用方自己的键，跨 owner 读写一律拒绝、fail-closed）；通用规则：草稿开头的收件人来自插件 `@`
   来源时，隐藏主模型的工作区与沙箱选择（与现状 `ComposerFooter` 同）。三处位置与 S-APP-11 / S-APP-12 图一致，不另画屏。
 
+#### C8-6 App 界面迁移实现记录（2026-10-10，分支 `feat/plugin-hardcut-external-agent-app`）
+
+**平台原语**（命名不含领域词）：
+
+- 归属插件处境（S-APP-13a/b/c）：宿主拒收只回 `SESSION_HOLDER_UNAVAILABLE` + `details.pluginId`；新增 `session.holder` 只回归属
+  插件标识。core/protocol `sessionHolderNotice`（三档，不回落标识），App 打开会话即问、对上目录状态**与启停开关**（下次运行才生效
+  的插件关掉后运行状态仍在跑，宿主已按开关拒收）：停用 / 不在目录整块 `inert`（草稿保留），启动中禁发送，启动失败给「重试」；
+  CLI 按本次目录解析显示名拼一行。召唤被拒 `SUMMON_SESSION_HELD` 同样由 App 按显示名拼（`summonSessionHeldNotice`；CLI 没有召唤，不涉及）。
+- 恢复空窗（S-APP-14）：归属插件本代在场、尚未发布队列快照 ⇒ queue 信封带 `restoring`，App 在排队条位置画占位；attach 时从日志
+  读出归属事实。**依赖 owner 激活后对持有的会话发布一次快照（空也发）**，否则占位不撤（交接给行为部分）。
+- `@` 停用说明行（S-APP-17）：判据来自目录与启停开关；来源标题由清单提供；说明行不是候选（内层 `role=listbox` +
+  `aria-describedby`）。
+- `speech` 帧（偏差 1）：命名空间帧载荷 `speech { messageId, text, done, replace, channel, status, speaker{name, product, label,
+where} }`，App 通用轮次组件照画；行标识含 owner 键；App 不再按名字认任何私有帧。External 改发 `plugin.<key>.speech`，轮次开跑另发
+  一张键控实例 `plugin.<key>.turn`（`turn-footer` 界面画用量与「查看详情」）。
+- 输入框扩展（偏差 2）：`composerPlacement`（above/top/bottom）、`composerVisibility`（always/addressed/**held**——固定会话里的身份
+  行与目录只看会话归属，为此在初稿两档之外补了这一档）、`@` 来源 `insert: recipient`、`composer.draft` / `composer.annotate`（只对
+  调用方说它自己的收件人、只写它自己的附注；两家撞同一收件人标识即谁都不认）、`surface.report.caption`。提交附注取代
+  `externalProject`，队列原样回显。
+- 插件面板（裁决 ⑦）：`surface.openPanel` / `surface.panel`、`conversation-overlay.launch: 'surface'`；App 画成右侧抽屉，只开调用方
+  自己的面板；会话内界面另可经 `navigation.targets` 拿到**本插件自己**的页面句柄。
+
+**External 的八块界面**：`agent-runtimes`（route）、`agent-conversation`（settings pane，work-mode 组）、`agent-runs`（inspector，
+order 150 排在「任务」之后，when-active，未完成计数，详情开面板）、`task-details`（面板）、`turn-footer`（transcript-card）、
+`grant-row`（bottom/addressed）、`session-identity`（top/held）、`session-directory`（popover/held，触发钮短名经 caption）；`@` 来源
+`local-runtimes`（control `external-agent.mentions.list`）。界面取数一律经本插件 control，刷新订本插件监控主题（替代 App 的
+`WORK_DELTA_EVENT` 判据）。插件标题与 CLI 命令标题统一为「Agent 运行时」。
+
+**App 删除**：`features/external-agent/**`、`use-external-workflow`、`ExternalComposer` 分支、`RecipientOptions`、授权行与目录、
+「Agent 活动」页签、浮动 `taskCards`、`NewEngineSession`、引导页按钮（裁决 ⑧）、设置「Agent 对话」平台格、会话 `engine` /
+`hasExternalTasks` / `externalProject` 一路、对 `@topos/plugin-work` 的依赖；Team 页签里的空正文槽与 `@topos/ui` `externalAgentsSlot`。
+
+**对照截图**（`assets/render-c8-6-impl.mjs`，`ux-c8-6-impl-*.png`，13 画面 × 亮 / 暗 / 390px）：检视分区、授权行、详情正文、运行时页面与
+基线组件逐项同（同一份组件迁移）；13a/b/c、14、17 与 v2 初稿同。**与初稿不同处**：①轮次脚注是转录里一张独立的小卡（偏差 1，原在段尾
+操作行）；②授权行里的目录不再有原生目录选择器（隔离界面拿不到，点开即输入框）；③「Agent 运行」分区在恢复空窗里走平台通用「载入中」
+占位，没有 S-APP-14 那句专门文案；④固定会话的执行目录只读。
+
+**门禁**：验收新增 `external-agent-app-domain-bytes`（App 源码 / 用例 / gallery / 配置零命中，待迁出名单为空；唯一豁免是 App 自己的退役
+叫法门禁里那个词）；Work 的 App 过渡允许表删除（App 包内 Work 包名零命中）；`platform-test-tree-isolation` 的 `KNOWN_APP_DEBT` 无
+External 条目。
+
+**Wire**：`session-holder-gate-wire`（真 Host 归属事实 → 目录与开关 → 收起；拒收只回码与标识；恢复空窗到首个快照）、
+`external-speech-frame-wire`（External 真帧 → App 转录；旧帧类型不再被认）、`external-agent-surfaces-wire`（真 Host 八块界面进目录且
+交付得出页面、带界面会话 `plugin.call` 落到 owner、`@` 来源作为收件人登记并列出本机运行时、停用后说明行按显示名说话）。
+
+**变异**（均逐字节还原）：忽略启停开关 App 红 1 + 验收红 1；收起不禁发送 红 2；不在目录放行 红 2；空窗判据恒假 / 忽略已发布快照
+各验收红 1；`@` 说明行在插件启用时仍出现 红 1；speech 行标识去掉 owner 红 1、speech 分支短路 红 19；App 重新按名字认旧帧 验收红 1；
+草稿对别家说出收件人 红 1；附注落给说不清的一家 红 1；面板交出伪造调用方 红 1；面板不核插件 红 1；会话内页面句柄不按插件过滤 红 1。
+
+**遗留**：Host `legacy-external-session.ts`（`session.create.engine` 等，App 已不读，验收用例仍借它造固定会话，随 C8-7）；Work 行关闭仍
+受平台标识残留阻塞（台账）；Team「Agent 运行时」页签结构（独立页里本就隐藏）随 Team 自行收；授权行目录无原生选择器；恢复空窗依赖
+owner 主动发布首个快照。
+
 ### 23.16 转录文件块 C3b（U14 `files` 文件块，2026-10-09）
 
 **原语**。`DisplayBlock` 增第五种 `{ kind: 'files', files: DisplayFile[] }`，`DisplayFile =
