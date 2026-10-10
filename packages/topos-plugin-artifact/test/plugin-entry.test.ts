@@ -29,6 +29,7 @@ describe('产物插件入口', () => {
       ['cli-command', 'artifact'],
       ['cli-command', 'library'],
       ['surface', 'library'],
+      ['topic', 'artifact.library.changed'],
       ['interceptor', 'output-collector'],
       ['run', 'artifact-runtime'],
     ]);
