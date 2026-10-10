@@ -16,6 +16,7 @@ function clientWith(reply: unknown = {}) {
       callControl,
       subscribe: vi.fn(() => () => undefined),
       report: vi.fn(async () => undefined),
+      onInstances: vi.fn(() => () => undefined),
       close: vi.fn(),
     },
     call,

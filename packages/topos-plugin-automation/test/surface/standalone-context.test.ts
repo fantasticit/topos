@@ -13,6 +13,7 @@ function clientOf(call: PluginSurfaceClient['call']): PluginSurfaceClient {
     callControl: vi.fn(),
     subscribe: vi.fn(() => () => undefined),
     report: vi.fn(async () => undefined),
+    onInstances: vi.fn(() => () => undefined),
     close: vi.fn(),
   };
 }
