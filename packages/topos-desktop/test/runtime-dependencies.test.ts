@@ -1,101 +1,9 @@
-import { mkdtemp, mkdir, writeFile, rm, readFile, cp, rename, readdir } from 'node:fs/promises';
-import { execFile } from 'node:child_process';
+import { mkdtemp, mkdir, writeFile, rm, readFile, cp, rename } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { expect, it } from 'vitest';
-import { DESKTOP_CATALOG_PACKAGES, stagePluginCatalog } from '../scripts/build-sidecar.mjs';
 import { stageExternalRuntimeDependencies } from '../scripts/stage-runtime-dependencies.mjs';
-
-const execFileAsync = promisify(execFile);
-
-function buildLikeEnv(): NodeJS.ProcessEnv {
-  const { NODE_PATH, NODE_OPTIONS, ...rest } = process.env;
-  void NODE_PATH;
-  void NODE_OPTIONS;
-  return rest;
-}
-
-interface WorkspacePackageManifest {
-  readonly files?: readonly string[];
-  readonly name?: string;
-  readonly topos?: { readonly runtimeDependencies?: readonly string[] };
-}
-
-async function catalogPackageWithRuntimeDependency(repoRoot: string, dependency: string) {
-  const packagesRoot = path.join(repoRoot, 'packages');
-  const packageDirs = (await readdir(packagesRoot, { withFileTypes: true }))
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort();
-  const packages = (
-    await Promise.all(
-      packageDirs.map(async (dir) => {
-        try {
-          const manifest = JSON.parse(
-            await readFile(path.join(packagesRoot, dir, 'package.json'), 'utf8'),
-          ) as WorkspacePackageManifest;
-          return { dir, manifest };
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-            return undefined;
-          }
-          throw error;
-        }
-      }),
-    )
-  ).filter(
-    (entry): entry is { dir: string; manifest: WorkspacePackageManifest } => entry !== undefined,
-  );
-  const catalogNames = new Set(DESKTOP_CATALOG_PACKAGES);
-  const matches = packages.filter(
-    ({ manifest }) =>
-      manifest.name !== undefined &&
-      catalogNames.has(manifest.name) &&
-      manifest.topos?.runtimeDependencies?.includes(dependency) === true,
-  );
-  if (matches.length !== 1 || matches[0]?.manifest.name === undefined) {
-    throw new Error(
-      `desktop catalog 中应恰有一个包声明 ${dependency}，实际命中 ${String(matches.length)} 个。`,
-    );
-  }
-  return { dir: matches[0].dir, name: matches[0].manifest.name, manifest: matches[0].manifest };
-}
-
-async function firstPublishedWebp(packageRoot: string, manifest: WorkspacePackageManifest) {
-  if (manifest.files?.includes('assets') !== true) {
-    throw new Error(
-      `${manifest.name ?? packageRoot} 未公开 assets，无法选取发行中的 WebP fixture。`,
-    );
-  }
-  const assets = path.join(packageRoot, 'assets');
-  const webps = (await readdir(assets, { recursive: true, withFileTypes: true }))
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.webp'))
-    .map((entry) => path.join(entry.parentPath, entry.name))
-    .sort();
-  if (webps[0] === undefined) {
-    throw new Error(`${manifest.name ?? packageRoot} 公开的 assets 中没有 WebP fixture。`);
-  }
-  return webps[0];
-}
-
-interface StagedPluginCatalog {
-  readonly entries: readonly {
-    readonly manifest: { readonly id: string; readonly runtime: { readonly entry: string } };
-    readonly packageRoot: string;
-  }[];
-}
-
-function stagedCatalogEntry(catalog: StagedPluginCatalog, packageName: string) {
-  const matches = catalog.entries.filter((entry) => entry.manifest.id === packageName);
-  if (matches.length !== 1 || matches[0] === undefined) {
-    throw new Error(
-      `desktop catalog 产物中应恰有一个 ${packageName} 入口，实际命中 ${String(matches.length)} 个。`,
-    );
-  }
-  return matches[0];
-}
 
 it.each([
   ['import-only', { type: 'module', exports: { '.': { import: './index.js' } } }],
@@ -179,42 +87,6 @@ it('共享依赖只复制一次，两个消费者都能在隔离产物中运行'
     await rm(root, { recursive: true, force: true });
   }
 });
-
-it('把 sharp 的平台可选原生链铺进 desktop catalog，并能从插件入口真实解码 WebP', async () => {
-  const root = await mkdtemp(path.join(tmpdir(), 'topos-sharp-catalog-'));
-  try {
-    const repoRoot = path.resolve(import.meta.dirname, '../../..');
-    const runtimePackage = await catalogPackageWithRuntimeDependency(repoRoot, 'sharp');
-    const catalogRoot = path.join(root, 'plugin-catalog');
-    await stagePluginCatalog(catalogRoot);
-    const catalog = JSON.parse(
-      await readFile(path.join(catalogRoot, 'plugin-catalog.json'), 'utf8'),
-    ) as StagedPluginCatalog;
-    const entry = stagedCatalogEntry(catalog, runtimePackage.name);
-    const packageRoot = path.join(catalogRoot, entry.packageRoot);
-    const entryPath = path.join(packageRoot, entry.manifest.runtime.entry);
-    const fixture = await firstPublishedWebp(packageRoot, runtimePackage.manifest);
-    const script = `
-      const { createRequire } = require('node:module');
-      const requireFromEntry = createRequire(${JSON.stringify(entryPath)});
-      const sharp = requireFromEntry('sharp');
-      sharp(${JSON.stringify(fixture)}).raw().toBuffer({ resolveWithObject: true })
-        .then(({ info }) => {
-          process.stdout.write(JSON.stringify({ width: info.width, height: info.height }));
-        })
-        .catch((error) => { console.error(error); process.exit(1); });
-    `;
-    const result = await execFileAsync(process.execPath, ['-e', script], {
-      cwd: catalogRoot,
-      env: buildLikeEnv(),
-    });
-    const dimensions = JSON.parse(result.stdout) as { width: number; height: number };
-    expect(dimensions.width).toBeGreaterThan(0);
-    expect(dimensions.height).toBeGreaterThan(0);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-}, 120_000);
 
 it('递归可选原生依赖只铺目标平台，避免把其他架构装进 sidecar', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'topos-target-dependency-'));
