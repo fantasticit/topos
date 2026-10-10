@@ -3601,7 +3601,7 @@ project, access{level,extraDirs?}, member, sessionId, workspaceId, signal, onPro
 随帧发一张键控卡（键 = 成员 + 工作项、`correlation.key` = 工作项、`activity.waitingLabel`「等待成员」、实例
 `member-cards` / 组键 `members`）；名册 + 黑板（`surface-cards`）、团队活动分区（`surface-activity`，
 `conversation-inspector` order 300 when-active）两块界面；取数 control `team.cards.board` / `team.activity.read`
-（工作项树直接读 Work 的存储，`involvedWorkTreeOf` 自 App 迁入）；`team.mentions.list` 供 `@` 候选。
+（工作项树直接读 Work 的存储，`involvedWorkTreeOf` 自 App 迁入）；`team.mentions.list` 供 `@` 候选（来源 id `squad-roster`）。
 
 **App**：成员行、TeamBoard、看板读取、团队活动面板、工作项树、过渡期活动行、启动台团队目录槽与 `/` 的团队分区删除；
 活动面板只剩通用行（依赖方去重）；`ExternalExecutionLookup.member` 改为不透明 `label`；不再依赖 `@topos/plugin-team`。
@@ -3631,4 +3631,23 @@ typecheck 零错误（随后恢复，`--frozen-lockfile --offline` 复装）；�
 窄入口（6 行，C8）→ **待迁出**。台账 23 关闭 / 3 待迁出。
 
 **验证**：core 3308、Team 954（另真浏览器 4）、App 3380 + 真浏览器 131、Host 1190、CLI 1029、`@topos/ui` 104 通过；
-验收包全量 763/766，余下 3 条中 2 条单独重跑通过（负载超时），1 条是 Work 过渡允许表的过期项（已缩表）；`pnpm test:tools` 241 通过。
+~~验收包全量 763/766，余下 3 条中 2 条单独重跑通过（负载超时），1 条是 Work 过渡允许表的过期项（已缩表）~~——**更正**：当时
+`platform-plugin-ownership` 门禁在本分支上是红的（Team / Subagent 两行改「关闭」后，平台十包里仍有 15 种已关闭 owner 标识、
+74 处残留），上一版记录漏报。收尾处理见下一段。
+
+**已关闭 owner 标识残留的收尾**（合入集成分支后，2026-10-09）：
+
+- 命名撞车（owner 一侧改名，不动平台）：Team 的 `@` 候选来源 id `members` 与平台通用集合名同形（28 处）→ 改 `squad-roster`；
+  Team 的四个档案 control `agent.list/save/remove/remote.probe` 是 External 自己的 `external-agent.list/remove` 的子串（11 处）
+  → 改 `team.agents.list/save/remove/probe`（只有 Team 自己的界面调用）。
+- 平台注释与文档点名 Team 的工具 / 包 / control（core 的 `expert_create` 4 处、Host `summon-log` 的 `team_start`、App 两处
+  control 名、`@topos/ui` 三处包名、App `DESIGN.md`）→ 改成中性说法，不改行为。
+- 平台用例拿真 owner 标识当夹具（runtime 的 `teamLeader` / `teamAdmin` 与 `@fixture/team`、contract 的 `expert-dispatch`、
+  App 的 `agent-collaboration` 路由、`@topos/ui` 的五个团队工具名、两处 `avatars/team.png`）→ 改成合成标识。
+- `@topos/ui` 的 `ASSIGNEE_LABELS` / `assigneeLabelOf` / `assigneeToneOf`（认 `topos.team.member`）全仓零消费者（Work 用自己的
+  表）→ 删除，连同两条只测它们的用例。
+- 豁免 7 条（精确到文件 + 词 `team`）：`expertType: team` 是第三方专家包资产格式，与 `team-platform-domain-bytes` 的
+  `ASSET_FORMAT_ALLOWLIST` 逐文件一致（core `expert/package.ts` 与 6 份用例）。扫描面与词表都没有放宽。
+
+收尾后的验证：`platform-plugin-ownership` 12/12；验收包全量 785/785；core 3308、Team 964（另真浏览器 4）、App 3380 + 真浏览器
+131、Host 1176、CLI 1029、`@topos/ui` 101、runtime 328、contract 157 通过；`pnpm test:tools` 241 通过。
