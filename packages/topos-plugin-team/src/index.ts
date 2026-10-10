@@ -227,6 +227,8 @@ export {
   type MemberWakeupPayload,
 } from './events.js';
 export * from './protocol/member-frames.js';
+export * from './protocol/member-cards.js';
+export { memberCardDisplayOf, memberCardFrameOf, withMemberCards } from './member-card-store.js';
 export { createTeamWorkExecutorProvider } from './work-executor.js';
 
 export {

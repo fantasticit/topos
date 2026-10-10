@@ -175,6 +175,12 @@ export const teamViewControl = controlContribution(
     if (method === 'team.mentions.list') {
       return mentionCandidatesOf(context, params);
     }
+    if (method === 'team.cards.board') {
+      return cardBoardOf(context, params);
+    }
+    if (method === 'team.activity.read') {
+      return teamActivityOf(context, params);
+    }
     throw new ControlError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
   },
 );
