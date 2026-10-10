@@ -18,8 +18,13 @@ import workPlugin from '@test-plugin/work';
 import { ToposHost } from '@/host.js';
 import { writeSessionSummon } from '@/session-summon.js';
 
-import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
+import { openWorkspace, provisionModel, withHost as platformWithHost } from '@host-test/support.js';
+import { OFFICIAL_PLUGIN_CATALOG } from '../fixtures/official-plugin-catalog.js';
 import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
+
+/** 本用例要官方插件的真实清单：缺省目录换成桌面发行策略选中的那一份。 */
+const withHost: typeof platformWithHost = (run, options = {}) =>
+  platformWithHost(run, { pluginCatalog: OFFICIAL_PLUGIN_CATALOG, ...options });
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 

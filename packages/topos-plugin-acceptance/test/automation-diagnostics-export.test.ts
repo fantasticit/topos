@@ -47,7 +47,12 @@ import { selectionOf } from '@topos/plugin-automation/node/diagnostics/selection
 import type { ToposHost } from '@/host.js';
 import { createPluginPlatformContext } from '@/plugin-platform-context.js';
 
-import { openWorkspace, withHost } from '@host-test/support.js';
+import { openWorkspace, withHost as platformWithHost } from '@host-test/support.js';
+import { OFFICIAL_PLUGIN_CATALOG } from './fixtures/official-plugin-catalog.js';
+
+/** 本用例要官方插件的真实清单：缺省目录换成桌面发行策略选中的那一份。 */
+const withHost: typeof platformWithHost = (run, options = {}) =>
+  platformWithHost(run, { pluginCatalog: OFFICIAL_PLUGIN_CATALOG, ...options });
 
 const T0 = Date.UTC(2026, 5, 1, 1, 0, 0);
 

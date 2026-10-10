@@ -13,7 +13,7 @@ import { expect, it } from 'vitest';
 import { dispatchControl } from '@/control.js';
 import { startDaemon } from '@/main.js';
 
-import { TEST_PLUGIN_CATALOG } from '@host-test/capability-fixture.js';
+import { OFFICIAL_PLUGIN_CATALOG } from '../fixtures/official-plugin-catalog.js';
 import { provisionModel, tempHome } from '@host-test/support.js';
 
 async function schedulerRunning(daemon: Awaited<ReturnType<typeof startDaemon>>): Promise<void> {
@@ -55,7 +55,7 @@ it('后台服务把手动请求接到真运行，并保留独立运行记录', a
   const pluginCatalogRoot = await automationCatalogRoot();
   const daemon = await startDaemon({
     target: { home, userId: 'local' },
-    pluginCatalog: TEST_PLUGIN_CATALOG,
+    pluginCatalog: OFFICIAL_PLUGIN_CATALOG,
     pluginCatalogRoot,
     argv: [],
     stderr: { write: () => true },
