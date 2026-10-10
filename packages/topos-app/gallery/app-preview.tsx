@@ -9,7 +9,6 @@ import {
 import { pluginEventType } from '@topos/plugin-contract';
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { type LaunchpadAsset } from '@/features/launchpad/model/launchpad-asset.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
@@ -25,7 +24,11 @@ import { withComposerAddon } from './composer-addon-preview.js';
 import { conversationPreview } from './conversation-preview.js';
 import { EXPERTS, MARKDOWN_BODY, SKILLS } from './fixtures.js';
 import { PREVIEW_PETS } from './preview-pets.js';
-import { createPreviewPluginFixture } from './preview-plugin-dispatch.js';
+import {
+  createPreviewPluginFixture,
+  PREVIEW_FILE_OWNER,
+  type PreviewFileRow,
+} from './preview-plugin-dispatch.js';
 import { withInspectorSections } from './inspector-section-preview.js';
 import {
   PREVIEW_CONVERSATION_ITEMS,
@@ -59,7 +62,7 @@ function frame(seq: number, event: object): ServerFrame {
 }
 
 /** 资料库插件的发布帧（命名空间事件，解码后落在逃生舱里）：正文是一个通用文件块。 */
-const PUBLISHED_FRAME_TYPE = pluginEventType('@topos/plugin-artifact', 'published');
+const PUBLISHED_FRAME_TYPE = pluginEventType(PREVIEW_FILE_OWNER, 'published');
 
 function published(file: {
   readonly id: string;
@@ -240,10 +243,9 @@ const MODELS: readonly ListedModel[] = [
 function previewBridge() {
   const plugins = createPreviewPluginFixture({
     pets: PREVIEW_PETS,
-    search: hereRows(),
-    searchAll: LIBRARY,
     retrieve: { mediaType: 'text/markdown', bytes: PREVIEW_MD },
     thumbnail: { state: 'ready', mediaType: 'image/png', bytes: PREVIEW_PNG },
+    files: LIBRARY,
   });
   /*
    * 首轮拉取（`bootstrapHost`）问的就是这两条，而它们的答案决定了引导页判不判成
@@ -270,17 +272,22 @@ function previewBridge() {
     },
     // 引导页的第三步判的是「怎么称呼你」，答不上来它就还会拦在预览前面。
     'desktop.settings': { displayName: '赵旭', rememberedWorkspaceId: WORKSPACE },
-    'plugin.list': plugins.catalog,
+    /*
+     * `?filesPlugin=disabled` 把那个合成文件插件演成停用（路由停在它的一级页上时的原位说明）。
+     */
+    'plugin.list':
+      new URLSearchParams(location.search).get('filesPlugin') === 'disabled'
+        ? plugins.catalog.map((row) =>
+            row.id === PREVIEW_FILE_OWNER ? { ...row, state: 'disabled' } : row,
+          )
+        : plugins.catalog,
     /*
      * **任务与产物也要答。** 连上之后界面用的是 live 那一份，答不上来它就是空表——
      * 侧栏写着「任务 (0)」、命令面板搜什么都搜不到，而这一页要看的恰恰是**有东西**
      * 时的样子。与下面喂给 `App` 的 props 取同一份常量，同 `workspace.list` 一条理由。
      *
-     * **四条都要答**：面板缺省问当前工作区那两条（`session.list` / `library.search`），
-     * 扩大范围后问跨工作区那两条（`-all`）——少答一条，那一档在这一页上就是空的。
-     *
-     * **两条产物方法答的形状不一样**，见 `hereRows`：拿同一份常量答两条，这一页就演不出
-     * 界面"给单空间那档的行盖出处"那一步，还会让一件文件在两份清单里长得不一样。
+     * **文件来源也要答**：命令面板、`@` 候选与检视「产出」问的是合成的通用文件来源
+     * （`preview-plugin-dispatch.ts`），答不上来那几格在这一页上就是空的。
      */
     /*
      * **插件页此前在这一页上是一张空表。** 不答 `capability.list` 的后果不是"少一块
@@ -295,8 +302,6 @@ function previewBridge() {
     'capability.list': CAPABILITIES,
     'session.list': SESSIONS,
     'session.list-all': SESSIONS,
-    'library.search': hereRows(),
-    'library.search-all': LIBRARY,
     'workspace.browser.list': {
       entries: [
         { name: 'src', path: 'src', kind: 'directory' },
@@ -322,6 +327,13 @@ function previewBridge() {
   };
   return {
     call: async (method: string, params?: unknown) => {
+      // `?surface=pending`：界面会话一直不回，演 route 槽的「正在载入」态。
+      if (
+        method === 'plugin.surface.open' &&
+        new URLSearchParams(location.search).get('surface') === 'pending'
+      ) {
+        return new Promise<never>(() => undefined);
+      }
       if (method === 'plugin.call') {
         return plugins.call(params);
       }
@@ -348,17 +360,6 @@ function previewBridge() {
     close: () => undefined,
     closed: new Promise<void>(() => undefined),
   };
-}
-
-/**
- * 当前工作区那一档（`library.search`）按 Artifact owner 的 control 契约答**不带
- * `workspaceId`**的行；跨空间那一档（`library.search-all`）逐行写出处。照着这个形状答，
- * 界面那一步“自己把出处盖上”才演得到。
- */
-function hereRows(): readonly LibraryRow[] {
-  return LIBRARY.filter((row) => row.workspaceId === WORKSPACE).map(
-    ({ workspaceId: _workspaceId, ...rest }) => rest,
-  );
 }
 
 /*
@@ -397,7 +398,7 @@ const CAPABILITIES: readonly CapabilityRow[] = [
     pinned: '桌面客户端的核心能力之一：停用后，模型将无法记住此前对话中确认过的事实。',
   },
   { id: 'fixture-budget', packageName: '@fixture/budget', enabled: true, selfEnabled: true },
-  { id: 'artifact', packageName: '@topos/plugin-artifact', enabled: true, selfEnabled: true },
+  { id: 'fixture-files', packageName: '@fixture/files', enabled: true, selfEnabled: true },
   { id: 'fixture', packageName: '@fixture/catalog', enabled: true, selfEnabled: true },
   {
     id: 'extension-reader',
@@ -426,11 +427,11 @@ const CAPABILITIES: readonly CapabilityRow[] = [
     packageName: '@fixture/theme-provider',
     enabled: false,
     selfEnabled: true,
-    blockedBy: 'artifact',
+    blockedBy: 'fixture-files',
   },
 ];
 
-const LIBRARY: readonly LibraryRow[] = [
+const LIBRARY: readonly PreviewFileRow[] = [
   {
     id: 'a1',
     name: 'review-transcript.md',
@@ -552,9 +553,7 @@ const SESSIONS: AppState['sessions'] = [
 function stateOf(): AppState {
   const params = new URLSearchParams(location.search);
   let route: AppState['route'] = 'transcript';
-  if (params.has('library')) {
-    route = 'library';
-  } else if (params.has('launchpad')) {
+  if (params.has('launchpad')) {
     route = 'launchpad';
   } else if (params.get('route') !== null) {
     // `?route=` 直接指一屏：管理页与插件页都靠它，不必为每一屏各加一个开关参数。
@@ -593,7 +592,6 @@ if (root !== null) {
       workspaces={WORKSPACES}
       models={MODELS}
       currentModelId="sonnet"
-      library={LIBRARY}
       transcript={previewTranscript()}
     />,
   );

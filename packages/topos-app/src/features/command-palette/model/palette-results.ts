@@ -5,7 +5,7 @@ import { byRecency } from '@/shared/lib/recency.js';
 
 import type { CommandSection, PaletteGroup, PaletteItem, PaletteScope } from './palette-types.js';
 
-/** 「我的文件」那一档只用得上这三样，不吃整份 `LibraryRow`——面板不需要字节数与摘要。 */
+/** 文件那一档只用得上这几样，不吃整条来源条目——面板不需要字节数与摘要。 */
 export interface PaletteFile {
   readonly id: string;
   readonly name: string;
@@ -22,6 +22,11 @@ export interface PaletteInput {
   readonly sessions: readonly UiSession[];
   readonly workspaces: readonly ListedWorkspace[];
   readonly files: readonly PaletteFile[];
+  /**
+   * 文件那一档的标题（取自文件来源登记的标题，U15）。**不给即没有文件来源**：那一组与筛选
+   * 胶囊都不出现，不留一个恒为 0 的空洞。
+   */
+  readonly filesTitle?: string | undefined;
   readonly commands: readonly PaletteItem[];
   /** 空查询时「最近任务」列几条。 */
   readonly recentLimit?: number | undefined;
@@ -32,7 +37,7 @@ const RECENT_LIMIT = 8;
 /**
  * 每一组最多画多少行。
  *
- * **必须有个上限**：`library.search` 答的是这个工作区的**全量**产物（约定输出目录递归
+ * **必须有个上限**：文件来源答的是这个工作区的**全量**文件（约定输出目录递归
  * 全收，实测过 32532 行 / 13.4 MB），而这一层每按一次键就重算一遍分组与计数。没有上限
  * 时，一个匹配面很宽的词（比如 `.md`）会当场把界面挂住。
  *
@@ -92,7 +97,9 @@ export function paletteGroups(input: PaletteInput): readonly PaletteGroup[] {
       items: capped(taskItems(input)),
     },
     { id: 'command', title: '命令', items: capped(commandItems(input)) },
-    { id: 'file', title: '我的文件', items: capped(fileItems(input)) },
+    ...(input.filesTitle === undefined
+      ? []
+      : [{ id: 'file' as const, title: input.filesTitle, items: capped(fileItems(input)) }]),
     { id: 'workspace', title: '工作区', items: capped(workspaceItems(input)) },
   ];
   return nonEmpty(groups.filter((group) => input.scope === 'all' || group.id === input.scope));

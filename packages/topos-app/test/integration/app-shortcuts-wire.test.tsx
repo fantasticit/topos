@@ -2,6 +2,7 @@ import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { asFileEntries } from '@/../test/fixtures/file-entries';
 
 afterEach(cleanup);
 it('设置快捷键连接到真实设置窗口', async () => {
@@ -23,7 +24,7 @@ it.each(['queued', 'needs-input'] as const)('任务处于 %s 时输入框外也�
     if (method === 'model.list') {
       return { currentId: null, profiles: [] };
     }
-    if (['expert.list', 'library.search', 'library.search-all'].includes(method)) {
+    if (method === 'expert.list') {
       return [];
     }
     return { ok: true };
@@ -85,7 +86,7 @@ it('产物快捷键打开的是当前对话最近的一件产物', async () => {
   });
   render(
     <App
-      library={[row('older', 1), row('newest', 9)]}
+      files={asFileEntries([row('older', 1), row('newest', 9)])}
       onRetrieve={onRetrieve}
       initial={{
         ...initialState(),

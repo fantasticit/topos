@@ -187,7 +187,7 @@ function View() {
         }}
         dispatch={() => undefined}
         workspaces={[]}
-        library={[]}
+        files={[]}
         models={[]}
         currentModelId={null}
         lastError=""

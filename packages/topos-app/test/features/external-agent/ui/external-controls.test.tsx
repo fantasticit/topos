@@ -31,7 +31,7 @@ it('没有主模型时，外部输入区能在执行中追加指令并停止', a
       dispatch={vi.fn()}
       placement="transcript"
       workspaces={[]}
-      library={[]}
+      files={[]}
       models={[]}
       currentModelId={null}
       lastError=""
@@ -76,7 +76,7 @@ it('等待回答时仍保留工作目录与停止入口', async () => {
       dispatch={vi.fn()}
       placement="transcript"
       workspaces={[]}
-      library={[]}
+      files={[]}
       models={[]}
       currentModelId={null}
       lastError=""

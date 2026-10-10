@@ -1,3 +1,8 @@
+import {
+  catalogFileSourcesOf,
+  type PluginCatalogFileSource,
+} from './plugin-catalog-file-sources.js';
+
 /** 目录只需要一条只读调用；不引宿主桥类型，好让验收用例跨包复用这份解析。 */
 interface CatalogSource {
   call(method: string, params?: Record<string, unknown>): Promise<unknown>;
@@ -67,6 +72,8 @@ export interface PluginCatalogSurface {
   readonly visibleWhen?: (typeof VISIBILITIES)[number] | undefined;
   /** 所属插件清单声明的主题；界面只能订阅这里列出的，缺省即一个都不能订阅。 */
   readonly topics?: readonly string[] | undefined;
+  /** route 槽：`primary` 即入口进侧栏一级（design §23.19 裁决 1），此时 `order` 有值。 */
+  readonly navPlacement?: 'primary' | undefined;
 }
 
 export type PluginInspectorSurface = PluginCatalogSurface & {
@@ -91,6 +98,8 @@ export interface PluginCatalogRow {
   readonly surfaces: readonly PluginCatalogSurface[];
   /** 声明依赖的插件 id。缺席即没有（老宿主不发这一格）。 */
   readonly dependencies?: readonly string[] | undefined;
+  /** 通用文件来源（U15）：命令面板、`@` 候选、会话检视与转录回放只读这一份。 */
+  readonly fileSources?: readonly PluginCatalogFileSource[] | undefined;
 }
 
 function memberOf<const T extends readonly string[]>(value: unknown, values: T): T[number] | null {
@@ -133,6 +142,29 @@ function settingsPlacementOf(
     : { settingsPlacement: 'pane', settingsGroup, description };
 }
 
+/** 侧栏一级入口：闭集只有 `primary`，且须带非负整数 `order`；读不懂即当缺省（进插件扩展组）。 */
+function routePlacementOf(
+  row: Record<string, unknown>,
+): Pick<PluginCatalogSurface, 'navPlacement' | 'order'> {
+  const order = row.order;
+  return row.navPlacement === 'primary' &&
+    typeof order === 'number' &&
+    Number.isSafeInteger(order) &&
+    order >= 0
+    ? { navPlacement: 'primary', order }
+    : {};
+}
+
+function placementOf(
+  slot: PluginCatalogSlot,
+  row: Record<string, unknown>,
+): Pick<PluginCatalogSurface, 'order' | 'visibleWhen' | 'navPlacement'> | null {
+  if (slot === 'conversation-inspector') {
+    return inspectorPlacementOf(row);
+  }
+  return slot === 'route' ? routePlacementOf(row) : {};
+}
+
 function surfaceOf(
   value: unknown,
   owner: { readonly id: string; readonly state: PluginCatalogState; readonly topics: string[] },
@@ -156,7 +188,7 @@ function surfaceOf(
   ) {
     return null;
   }
-  const placement = slot === 'conversation-inspector' ? inspectorPlacementOf(row) : {};
+  const placement = placementOf(slot, row);
   const settings = slot === 'settings' ? settingsPlacementOf(row) : {};
   if (placement === null || settings === null) {
     return null;
@@ -226,6 +258,11 @@ function catalogRowOf(value: unknown): PluginCatalogRow | null {
     topics,
     surfaces,
     dependencies: stringsOf(row.dependencies),
+    fileSources: catalogFileSourcesOf(
+      row.fileSources,
+      controls,
+      surfaces.filter((surface) => surface.slot === 'route').map((surface) => surface.id),
+    ),
   };
 }
 

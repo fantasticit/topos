@@ -56,7 +56,7 @@ it('网页推来后打开文件会切到文件预览，并保留浏览器地址'
   });
   await waitFor(() => expect(document.querySelectorAll('[data-preview-overlay]')).toHaveLength(1));
   expect(
-    document.querySelector('[data-inspector-tab="artifact"]')?.getAttribute('aria-selected'),
+    document.querySelector('[data-inspector-tab="file-preview"]')?.getAttribute('aria-selected'),
   ).toBe('true');
   expect(
     document.querySelector('[data-inspector-tab="browser"]')?.getAttribute('aria-selected'),

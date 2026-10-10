@@ -8,14 +8,14 @@
  *
  *  1. **产物根本不在转录里**。它从资料库按会话查出来（`sessionArtifactsOf`），再整批
  *     挂到最后一个助手块上——那按定义就是"永远跟着最新一轮"。而协议里明明有
- *     `artifact.published`（带 `origin.runId`），命令行早就消费了它，只有桌面端没接。
+ *     交付事件（带 `origin.runId`），命令行早就消费了它，只有桌面端没接。
  *  2. **任务清单被下一轮的帧挪走**。清单卡现在是 owner 的键控描述符（硬切 C4），
  *     同键后到者原位替换、位置取首帧——下一轮再发一帧，卡也不该跳到最新一轮。
  */
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { transcriptFilesOf } from '@/features/conversation/model/session-files.js';
+import { transcriptFilesOf as transcriptFilesOfEntries } from '@/features/conversation/model/session-files.js';
 import {
   applyFrame,
   emptyTranscript,
@@ -26,6 +26,10 @@ import type { ServerFrame } from '@topos/core/protocol';
 import { publishedFileFrame } from '@/../test/fixtures/file-frames';
 
 import { cardFrameOf } from '../../../fixtures/plugin-activity.js';
+import { asFileEntries } from '@/../test/fixtures/file-entries';
+
+const transcriptFilesOf = (rows: Parameters<typeof asFileEntries>[0], sessionId: string | null) =>
+  transcriptFilesOfEntries(asFileEntries(rows), sessionId);
 
 afterEach(cleanup);
 
@@ -106,7 +110,7 @@ describe('产物跟着轮次走', () => {
       frame(2, { type: 'notice', code: 'topos.replay.user', level: 'info', message: '继续' }),
       frame(3, { type: 'message.delta', channel: 'answer', text: '第二轮完成' }),
     ]);
-    const library = [
+    const rows = [
       {
         id: 'a1',
         name: 'first.md',
@@ -141,7 +145,7 @@ describe('产物跟着轮次走', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        files={transcriptFilesOf(library, 's1')}
+        files={transcriptFilesOf(rows, 's1')}
         historicalRunIds={['original-r1', 'original-r2']}
       />,
     );
@@ -175,7 +179,7 @@ describe('产物跟着轮次走', () => {
         ...currentRows,
       ],
     };
-    const library = [
+    const rows = [
       {
         id: 'old-artifact',
         name: 'old.md',
@@ -210,7 +214,7 @@ describe('产物跟着轮次走', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        files={transcriptFilesOf(library, 's1')}
+        files={transcriptFilesOf(rows, 's1')}
         historicalRunIds={['original-r1', 'original-r2']}
       />,
     );

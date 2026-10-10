@@ -224,28 +224,6 @@ describe('壁纸档下的内容层', () => {
   });
 
   /**
-   * **表格那一处让位落在表体与表头两个落点上，而且只在壁纸档。**
-   *
-   * 少一个落点，用户看到的仍是一张贴在壁纸上的白表；写成不分档的话，没有壁纸时表头
-   * 会丢掉组件库给它的那点灰。
-   *
-   * 变异：删掉 `.ant-table-thead > tr > th` 那个落点，这一条红。
-   */
-  it('我的文件那张表在壁纸档把组件库刷的两层底一起让开', () => {
-    const wallpaper = parseCss(sheet('features/library/ui/app-library.module.css'))
-      .declarations.filter(
-        (one) =>
-          one.property === 'background' &&
-          one.selector.includes("[data-bg-image='on']") &&
-          one.value === 'var(--surface-content)',
-      )
-      .map((one) => one.selector);
-
-    expect(wallpaper.some((one) => one.endsWith('.ant-table'))).toBe(true);
-    expect(wallpaper.some((one) => one.includes('.ant-table-thead'))).toBe(true);
-  });
-
-  /**
    * **插件页的外部 Agent 卡片同样是内容层。**
    *
    * 外部 Agent 的 CLI 卡**不是组件库画的底**（逐个量过：卡片元素自己那条模块规则就是唯一一层，
@@ -355,10 +333,8 @@ describe('壁纸档下的内容层', () => {
    * 哪一份漏掉，那一页的壁纸就还是透不出来——而屏幕上不会有任何东西报错。
    */
   it('用户点名的那几张面都读同一个 token，不再各写一份实色', () => {
-    for (const relative of [
-      'features/library/ui/app-library.module.css',
-      'features/launchpad/ui/asset-preview.module.css',
-    ]) {
+    // 「我的文件」那张表已随页面迁入 owner 的隔离界面（硬切 C3c），由 owner 包的用例守着。
+    for (const relative of ['features/launchpad/ui/asset-preview.module.css']) {
       const declarations = parseCss(sheet(relative)).declarations;
       // `var(--card)` 这一个 token，不是任何以它开头的名字：`--card-surface-bg`
       // 是卡片内部那颗按钮自己的槽，与面板色无关。

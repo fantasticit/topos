@@ -29,6 +29,8 @@ import { type GuiRow } from '@/features/conversation/model/transcript/transcript
  * 文件来源），按 `runId` 放回产出它的那一轮。**转录不认识这份记录从哪来**，只认这几格。
  */
 export interface TranscriptFileRecord {
+  /** 登记这份文件的插件。补行与实时行按 (owner, id) 去重；取内容也按它路由。 */
+  readonly owner: string;
   readonly id: string;
   readonly name: string;
   readonly bytes?: number | undefined;
@@ -37,13 +39,16 @@ export interface TranscriptFileRecord {
 }
 
 /**
- * 去重用的文件键：owner 给的不透明标识。实时行带着它（`fileId`），回放补行的标识就是它。
- *
- * **不带 owner**：回放补行来自组合根的查询，说不出 owner；不同 owner 撞上同一个不透明
- * 标识时，回放那一路少补一行——那是降级，不是越权（实时行之间的覆盖仍按 owner 隔开）。
+ * 去重用的文件键：**(owner, owner 给的不透明标识)**。实时行带着它（`pluginOwner` + `fileId`），
+ * 回放补行来自通用文件来源、同样说得出 owner（硬切 C3c 收口）——不同 owner 撞上同一个
+ * 不透明标识时两份都在，谁也盖不掉谁。
  */
 export function fileKeyOf(row: GuiRow): string {
-  return row.fileId ?? row.id;
+  return `${row.pluginOwner ?? ''}\u0000${row.fileId ?? row.id}`;
+}
+
+export function recordKeyOf(record: TranscriptFileRecord): string {
+  return `${record.owner}\u0000${record.id}`;
 }
 
 /** 回放补回来的一行。`seq` 为 0：它不来自任何一帧，位置由所在那一轮决定。 */
@@ -54,6 +59,7 @@ export function historicalFileRowOf(record: TranscriptFileRecord): GuiRow {
     seq: 0,
     frozen: true,
     fileId: record.id,
+    pluginOwner: record.owner,
     name: record.name,
     ...(record.bytes === undefined ? {} : { bytes: record.bytes }),
   };

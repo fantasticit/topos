@@ -6,7 +6,8 @@ import { ConversationMonitor } from '@/app/composition/ConversationMonitor.js';
 import type { InspectorSectionsInput } from '@/app/composition/InspectorSections.js';
 import type { TeamBoardData } from '@/features/conversation/model/index.js';
 import type { PluginInspectorSurface } from '@/features/capabilities/data/plugin-catalog.js';
-import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import type { FileEntry } from '@/features/file-sources/index.js';
+import { asFileEntry } from '@/../test/fixtures/file-entries';
 
 vi.mock('@/features/conversation/index.js', () => ({
   ActiveDock: () => <div data-active-dock-stub="true" />,
@@ -85,8 +86,8 @@ function bridgeOf(open: (surfaceId: string) => Promise<unknown>) {
 
 const okBridge = () => bridgeOf(async () => undefined);
 
-function artifact(id: string): LibraryRow {
-  return {
+function fileOf(id: string) {
+  return asFileEntry({
     id,
     sessionId: 's1',
     name: `${id}.md`,
@@ -95,15 +96,15 @@ function artifact(id: string): LibraryRow {
     bytes: 1_024,
     createdAt: 1,
     mediaType: 'text/markdown',
-  };
+  });
 }
 
-function monitor(sections: InspectorSectionsInput, library: readonly LibraryRow[] = []) {
+function monitor(sections: InspectorSectionsInput, files: readonly FileEntry[] = []) {
   return (
     <ConversationMonitor
       rows={[]}
       tree={[]}
-      library={library}
+      files={files}
       sessionId="s1"
       board={board}
       sections={sections}
@@ -175,7 +176,7 @@ describe('会话检视分区槽', () => {
           ],
           bridge,
         },
-        [artifact('a1')],
+        [fileOf('a1')],
       ),
     );
 
@@ -187,7 +188,7 @@ describe('会话检视分区槽', () => {
         element.getAttribute('data-monitor-module') ??
         element.getAttribute('data-inspector-section'),
     );
-    expect(order).toEqual(['early', 'artifacts', 'late']);
+    expect(order).toEqual(['early', 'outputs', 'late']);
     const early = sectionElement('early');
     const heading = early?.querySelector('h2');
     expect(early?.getAttribute('aria-labelledby')).toBe(heading?.id);

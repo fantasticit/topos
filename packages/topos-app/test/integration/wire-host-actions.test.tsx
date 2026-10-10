@@ -12,7 +12,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
 
-import { createFakeHost } from '../fake-host.js';
+import { createFakeHost, FAKE_FILE_METHODS } from '../fake-host.js';
+import { asFileEntry } from '@/../test/fixtures/file-entries';
+import { FILE_OWNER } from '@/../test/fixtures/file-frames';
 
 afterEach(() => {
   cleanup();
@@ -69,21 +71,10 @@ function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost
   return host;
 }
 
-const CLEANED_ROW = {
-  id: 'gone',
-  name: '旧报告.md',
-  kind: 'document',
-  status: 'cleaned',
-  bytes: 12,
-  createdAt: 1,
-  mediaType: 'text/markdown',
-  sessionId: 's1',
-};
-
 describe('几组能力接到了宿主上', () => {
-  it('对话产物侧边预览可以在文件管理器中打开所在位置', async () => {
+  it('对话里的文件侧边预览经它的来源在文件管理器中打开所在位置', async () => {
     const user = userEvent.setup();
-    const artifact = {
+    const delivered = {
       id: 'report',
       name: '工作汇报.md',
       kind: 'document',
@@ -96,8 +87,11 @@ describe('几组能力接到了宿主上', () => {
     };
     const host = stub(createFakeHost(), {
       'session.list': [{ sessionId: 's1', workspaceId: 'main', phase: 'idle' }],
-      'library.search-all': [artifact],
-      'library.retrieve': { ...artifact, bytes: 'IyDlt6XkvZzmsYfmiqU=' },
+      [FAKE_FILE_METHODS.list]: {
+        total: 1,
+        items: [{ ...asFileEntry(delivered), workspaceId: 'main' }],
+      },
+      [FAKE_FILE_METHODS.read]: { ...delivered, bytes: 'IyDlt6XkvZzmsYfmiqU=' },
     });
     render(
       <App
@@ -133,71 +127,19 @@ describe('几组能力接到了宿主上', () => {
     );
     await waitUntil(() =>
       host.calls.some(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'library.reveal',
+        (one) => one.method === 'plugin.call' && one.params?.method === FAKE_FILE_METHODS.reveal,
       ),
     );
 
     expect(
       host.calls.find(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'library.reveal',
-      )?.params?.params,
-    ).toEqual({ id: 'report', workspaceId: 'main' });
-  });
-
-  it('资料库切类型会再问一句 library.search-all，带着 kind', async () => {
-    const user = userEvent.setup();
-    const host = stub(createFakeHost(), {
-      'library.search-all': [CLEANED_ROW],
+        (one) => one.method === 'plugin.call' && one.params?.method === FAKE_FILE_METHODS.reveal,
+      )?.params,
+    ).toEqual({
+      pluginId: FILE_OWNER,
+      method: FAKE_FILE_METHODS.reveal,
+      params: { id: 'report', workspaceId: 'main' },
     });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'library' }} />);
-    await waitUntil(() => document.querySelector('[data-host="up"]') !== null);
-    await waitUntil(() =>
-      host.calls.some(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'library.search-all',
-      ),
-    );
-
-    await user.click(document.querySelector('[data-library-kind-filter] [role="combobox"]')!);
-    await user.click(document.querySelector('[data-kind-option="image"]')!);
-    await waitUntil(() =>
-      host.calls.some(
-        (one) =>
-          one.method === 'plugin.call' &&
-          one.params?.method === 'library.search-all' &&
-          (one.params.params as Record<string, unknown> | undefined)?.kind === 'image',
-      ),
-    );
-
-    expect(
-      host.calls.filter(
-        (one) =>
-          one.method === 'plugin.call' &&
-          one.params?.method === 'library.search-all' &&
-          (one.params.params as Record<string, unknown> | undefined)?.kind === 'image',
-      ),
-    ).toHaveLength(1);
-  });
-
-  it('点已清理的产物会问一句 library.explain', async () => {
-    const user = userEvent.setup();
-    // 资料库拉的是 `library.search-all`（`host-commands.ts`）。桩着已经不存在的
-    // `library.search` 等于没桩：那一行永远出不来，这条接线用例只会以超时收场。
-    const host = stub(createFakeHost(), { 'library.search-all': [CLEANED_ROW] });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'library' }} />);
-    await waitUntil(() => document.querySelector('[data-library-id="gone"]') !== null);
-
-    await user.click(document.querySelector('[data-library-id="gone"]')!);
-    await waitUntil(() =>
-      host.calls.some(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'library.explain',
-      ),
-    );
-
-    expect(
-      host.calls.find(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'library.explain',
-      )?.params?.params,
-    ).toMatchObject({ id: 'gone' });
   });
 
   it('侧栏点归档会问一句 session.archive', async () => {

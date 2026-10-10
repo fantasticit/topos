@@ -36,16 +36,6 @@ export interface RunArgs {
   readonly transport: TransportKind;
 }
 
-/**
- * `artifact list` 的筛选条件。
- *
- * `artifactKind` 而不是 `kind`：这个结构外面那一层的判别字段已经叫 `kind` 了，
- * 两个同名字段挨着放，读的人迟早会拿错一个。
- *
- * **一律不做取值校验**：粗分类的取值集合归 `@topos/core` 所有，命令行照抄一份，
- * 两边迟早漂移——漂移的表现是一个完全合法的新分类被参数解析当场拒掉。
- * 认不出的分类交给资料库去筛，结果是"没有匹配"，那是一句诚实的话。
- */
 export type ParsedCommand =
   | { readonly kind: 'help' }
   | { readonly kind: 'version' }

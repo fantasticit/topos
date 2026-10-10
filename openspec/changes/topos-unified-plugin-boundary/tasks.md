@@ -11,7 +11,7 @@
 - [ ] 0.5 新增所有权红测：插件禁用或工作区关闭后，工具、提示词、事件监听、后台任务和界面面板均被回收。
 - [x] 0.6 在 migration ledger 中逐个插件列出工具、提示词、事件、配置、模型绑定、界面、后台作业、原生能力和旧调用点；未逐行关闭不得宣告该插件迁移完成。
   - `migration-ledger.md` 已覆盖 26 个 manifest owner，并以五平台包复扫计数、目标原语、行为/Wire
-    证据和待删除所有权持续对账；当前状态明确为 17 个关闭、9 个待迁出。此处勾选只表示台账机制与
+    证据和待删除所有权持续对账；当前状态明确为 21 个关闭、5 个待迁出（以台账表格行实数为准）。此处勾选只表示台账机制与
     逐 owner 基线已经建立，不表示剩余九个 owner 或最终零侵入验收完成。
 - [ ] 0.7 建立零插件基线：让全部 manifest-bearing 业务插件包不可解析，core/host/app 仍分别构建，host 以空 catalog 启动，app 只显示空插件 shell。
 - [ ] 0.8 建立平台产物扫描：从所有 manifest 与 ledger 生成领域字典，断言五个平台包、四 API 包及其代码/类型/构建/metadata/发行 staging 可达的 manifest-free 资产闭包不含对应静态字节；唯一例外是打包规范固定的精确 `plugin-catalog` payload root，不接受内容标签豁免。
@@ -1059,6 +1059,17 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         封存判据放过未知字段红 1；解码器不截断红 1；CLI 打出已取代的那份红 1。
         **已知口子**：补行与实时行按不透明 id 去重、不带 owner（补行说不出 owner）；取内容 / 缩略图仍按裸 id 走组合根，
         不按 owner 路由（C3c 文件来源接上后收口）；`onOpenLibrary` / 折叠行「在我的文件中查看」仍指资料库页（C3c）。
+  - [x] C3c 资料库页 owner surface（分支 `feat/plugin-hardcut-artifact-library`，design §23.19，台账行关闭）：
+    - [x] UX 初稿 S-APP-25 … 28（基线 + 目标 + iframe 三态 + 浮层边界 + 入口两案，亮 / 暗 / 390px）；2026-10-09 用户裁决三项均选 A
+          （入口原位 `navPlacement: primary`、浮层留在 iframe 内、「添加到任务」走 `composer.insertText`）。
+    - [x] U15 通用文件来源：契约 / Host 投影 / Artifact 来源与两个 control / App 命令面板、`@`、检视「产出」、转录补行
+          改读条目并按 owner 路由；C3b 两个口子收口；门禁 C3c 清单 45 → 27 份。变异与截图等价见 §23.19 实现记录。
+    - [x] 通用文件预览 / 正文排版 / 主题原语迁入 `@topos/ui`（App 原路径转接）；「我的文件」页迁入 Artifact route 槽隔离界面，
+          `navPlacement` 闭集 + `fileSources[].surface` + `conversation.list`；App 删资料库路由 / 宿主动作 / 实时补行 / DTO，「在……中查看」
+          改开来源声明的界面，停用原位说明；门禁 C3c 清单清零并删除；删包闭包（Artifact + 验收包 + 发行目录条目）build / typecheck 通过已还原；
+          实现截图与基线逐像素对照（宽窗 12 / 32 像素、窄窗 0）。变异与已知差异见 design §23.19 实现记录（第二段）。
+    - [ ] **平台缺陷（另立任务）**：宿主 `/plugin-surface/` 的 CSP `style-src 'self'` 拦下 antd 运行时样式、且缺 `Access-Control-Allow-Origin`
+          使沙箱界面的模块脚本 / 样式表按 CORS 加载失败——所有 vite 打包的隔离界面在真浏览器里都受影响，需裁决 CSP 放开方式（nonce 或 'unsafe-inline'）。
 - [x] 10.10 C2 Memory（2.5–4 亿）。台账行已关闭（证据见台账）。
   - [x] UX 初稿 S-MEMORY-01 v1 与 design §23.13 就绪（两种放置对比，推荐方案 A）；**2026-10-08 用户裁决采用方案 A**，
         组名「模型与能力」，停用提示文案见 design §23.13。

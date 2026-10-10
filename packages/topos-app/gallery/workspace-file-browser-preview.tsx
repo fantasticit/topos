@@ -77,8 +77,9 @@ function Preview() {
         userName="我"
         current={undefined}
         transcript={{ rows: [], lastSeq: 0, seen: new Set() }}
-        library={[]}
-        libraryOmitted={0}
+        files={[]}
+        filesOmitted={0}
+        fileActions={{ canReveal: () => false, reveal: async () => undefined }}
         board={{ topics: [], entries: [], cursor: {} }}
         route="transcript"
         sessionId="preview-session"
@@ -110,6 +111,7 @@ function Preview() {
           pane: null,
           setPane: () => undefined,
           openTranscriptArtifact: () => undefined,
+          openFileEntry: () => undefined,
           setTranscriptPreview: () => undefined,
         }}
         workspaceFiles={

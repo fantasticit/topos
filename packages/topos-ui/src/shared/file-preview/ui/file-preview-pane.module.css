@@ -1,0 +1,132 @@
+/*
+ * 通用文件预览栏（硬切 C3c 从「我的文件」页迁出）：对话检视、工作区文件浏览器与「我的文件」
+ * 页共用同一份外框，规则逐条照搬原样式，不改任何一格。
+ */
+.previewPane {
+  /*
+   * **第三方预览的层级止于这一栏。**
+   *
+   * PPTX 阅读器内部有固定定位的放映层（`z-index: 9999`）。没有独立层叠上下文时，
+   * 那个数会直接拿来和挂在 `body` 上的应用 Modal（默认 1000）比较，结果是文件预览
+   * 盖住设置弹窗。`isolation` 只封住后代的层级竞争，不改变预览栏自己的排版、裁切或
+   * 内部工具顺序；设置关闭后，阅读器仍可在这一栏里使用自己的完整层级体系。
+   */
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: var(--surface-content);
+}
+
+.previewHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid hsl(var(--border));
+  padding: 18px 18px 14px;
+}
+
+.previewIdentity {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.previewHead strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.previewHead span {
+  color: hsl(var(--foreground) / 0.55);
+  font-size: var(--fs-xs);
+}
+
+.previewBody {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px;
+}
+
+.previewBody pre {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.previewPane[data-preview-mode='text'] .previewBody {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* 富预览自带完整工作面；宿主再缩进一层会浪费阅读面积，也把 SDK 的边界切成双层。 */
+.previewPane[data-preview-mode='html'] .previewBody,
+.previewPane[data-preview-mode='pptx'] .previewBody {
+  padding: 0;
+  overflow: hidden;
+}
+
+.previewPane[data-preview-mode='text'] .previewBody :global([data-preview-text]),
+.previewPane[data-preview-mode='text'] .previewBody :global([data-preview-variant='code']) {
+  height: 100%;
+  min-height: 0;
+}
+
+.previewPane[data-preview-mode='text'] .previewBody :global([data-preview-variant='code']) {
+  display: flex;
+  flex-direction: column;
+}
+
+.previewMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.previewMeta > span:not(:last-child)::after {
+  content: '·';
+  margin-left: 12px;
+  color: hsl(var(--foreground) / 0.28);
+}
+
+.previewActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.previewPane[data-preview-mode='html'] .previewBody {
+  overflow: hidden;
+}
+
+.previewActions > :global(.ant-btn) {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+@media (max-width: 980px) {
+  .previewPane {
+    height: 100%;
+  }
+}

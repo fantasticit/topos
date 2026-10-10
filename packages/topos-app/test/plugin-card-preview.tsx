@@ -22,7 +22,7 @@ const reader = {
   profileId: 'vision-1',
 };
 const capabilities: CapabilityRow[] = [
-  row('artifact', '@topos/plugin-artifact', {
+  row('fixture-files', '@fixture/plugin-files', {
     pinned: '对话中的产物与“我的文件”依赖此项。',
   }),
   row('fixture-index', '@fixture/plugin-index', {

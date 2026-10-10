@@ -11,20 +11,22 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { transcriptFilesOf } from '@/features/conversation/model/session-files.js';
+import { transcriptFilesOf as transcriptFilesOfEntries } from '@/features/conversation/model/session-files.js';
 import {
   applyFrame,
   emptyTranscript,
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
-import { LibraryPane } from '@/features/library/ui/AppLibrary.js';
 import { FileTruncationNotice } from '@/shared/ui/FileTruncationNotice.js';
-import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { asFileEntries } from '@/../test/fixtures/file-entries';
+
+const transcriptFilesOf = (rows: Parameters<typeof asFileEntries>[0], sessionId: string | null) =>
+  transcriptFilesOfEntries(asFileEntries(rows), sessionId);
 
 afterEach(cleanup);
 
-function rowOf(id: string): LibraryRow {
+function rowOf(id: string) {
   return {
     id,
     name: `${id}.md`,
@@ -52,31 +54,31 @@ function transcriptOf(): ReturnType<typeof emptyTranscript> {
 
 describe('降级交代这一块本身', () => {
   it('没少显示就整块不出现——那一刻没什么好说的', () => {
-    const view = render(<FileTruncationNotice surface="library" shown={12} omitted={0} />);
+    const view = render(<FileTruncationNotice surface="page" shown={12} omitted={0} />);
 
-    expect(view.container.querySelector('[data-library-truncated]')).toBeNull();
+    expect(view.container.querySelector('[data-file-truncated]')).toBeNull();
   });
 
   it('少显示了就说出来，并带着"少了几件"这个数', () => {
     const view = render(<FileTruncationNotice surface="transcript" shown={200} omitted={60_894} />);
 
-    const notice = view.container.querySelector('[data-library-truncated]');
-    expect(notice?.getAttribute('data-library-truncated')).toBe('60894');
+    const notice = view.container.querySelector('[data-file-truncated]');
+    expect(notice?.getAttribute('data-file-truncated')).toBe('60894');
   });
 
   it('两处各说各的下一步：转录指去「我的文件」，那一页自己说怎么把数量降下来', () => {
     const transcript = render(
       <FileTruncationNotice surface="transcript" shown={1} omitted={1} />,
-    ).container.querySelector('[data-library-truncated-surface]');
+    ).container.querySelector('[data-file-truncated-surface]');
     cleanup();
-    const library = render(
-      <FileTruncationNotice surface="library" shown={1} omitted={1} />,
-    ).container.querySelector('[data-library-truncated-surface]');
+    const page = render(
+      <FileTruncationNotice surface="page" shown={1} omitted={1} />,
+    ).container.querySelector('[data-file-truncated-surface]');
 
     expect([
-      transcript?.getAttribute('data-library-truncated-surface'),
-      library?.getAttribute('data-library-truncated-surface'),
-    ]).toEqual(['transcript', 'library']);
+      transcript?.getAttribute('data-file-truncated-surface'),
+      page?.getAttribute('data-file-truncated-surface'),
+    ]).toEqual(['transcript', 'page']);
   });
 });
 
@@ -93,8 +95,8 @@ describe('两处降级交代真的被接上了', () => {
 
     expect(
       view.container
-        .querySelector('[data-library-truncated-surface="transcript"]')
-        ?.getAttribute('data-library-truncated'),
+        .querySelector('[data-file-truncated-surface="transcript"]')
+        ?.getAttribute('data-file-truncated'),
     ).toBe('60894');
   });
 
@@ -107,22 +109,6 @@ describe('两处降级交代真的被接上了', () => {
       />,
     );
 
-    expect(view.container.querySelector('[data-library-truncated]')).toBeNull();
-  });
-
-  it('「我的文件」那一页顶上同样说得出', () => {
-    const view = render(<LibraryPane items={[rowOf('a1')]} omitted={59_162} />);
-
-    expect(
-      view.container
-        .querySelector('[data-library-truncated-surface="library"]')
-        ?.getAttribute('data-library-truncated'),
-    ).toBe('59162');
-  });
-
-  it('「我的文件」没截断时不出现', () => {
-    const view = render(<LibraryPane items={[rowOf('a1')]} />);
-
-    expect(view.container.querySelector('[data-library-truncated]')).toBeNull();
+    expect(view.container.querySelector('[data-file-truncated]')).toBeNull();
   });
 });

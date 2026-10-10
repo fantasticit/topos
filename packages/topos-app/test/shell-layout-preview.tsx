@@ -6,7 +6,8 @@ import { AppShell, ShellTitlebarTools } from '@/app/shell/AppShell.js';
 import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
 import { NativeWindowControls } from '@/app/shell/WindowControls.js';
 import { DEFAULT_APP_SHORTCUTS } from '@/features/preferences/model/index.js';
-import library from '@/features/library/ui/app-library.module.css';
+// 预览栏外框随通用文件预览迁到 @topos/ui（硬切 C3c）。
+import filePreview from '@topos/ui/shared/file-preview/ui/file-preview-pane.module.css';
 import { applyWindowChromeFromEnv } from '@/platform/desktop/window-chrome.js';
 import { BrandLockup } from '@/shared/ui/BrandLockup.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
@@ -110,7 +111,7 @@ function Preview() {
               opacity: 0,
             }}
           />
-          {contentMode === 'pane' ? <AppWorkbar route="library" connected /> : null}
+          {contentMode === 'pane' ? <AppWorkbar route="workspaces" connected /> : null}
           <div
             className={layout.workArea}
             data-inspector-open={String(contentMode === 'conversation')}
@@ -149,7 +150,7 @@ function Preview() {
             </section>
             {contentMode === 'conversation' ? (
               <aside className={layout.previewColumn} data-preview-column="true">
-                <div className={modalOpen ? library.previewPane : undefined}>
+                <div className={modalOpen ? filePreview.previewPane : undefined}>
                   <header className={layout.inspectorHeader} data-inspector-header="true">
                     <ChatCircleDots size={17} />
                     <strong>文件预览</strong>

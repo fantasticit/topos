@@ -1,0 +1,2 @@
+/* 正文排版的真身在 App；插件隔离界面经本包引同一份（硬切 C3c），不复制。 */
+@import '../../../../topos-app/src/shared/ui/markdown.css';

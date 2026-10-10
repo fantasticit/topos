@@ -8,13 +8,9 @@ import { loadCapabilities } from '@/features/capabilities/data/index.js';
 import { startSession, submitTurn } from '@/features/conversation/data/index.js';
 import type { SubmitErrorProps } from '@/features/conversation/index.js';
 import { type UiSession } from '@/features/conversation/model/index.js';
-import { retrievePayloadOf, thumbnailPayloadOf } from '@/features/library/data/index.js';
-import type { ArtifactThumbnail } from '@/platform/host/contracts/artifact-listings.js';
-import type { RetrievedPayload } from '@/features/library/index.js';
 import { modelListOf } from '@/features/models/data/index.js';
 import { ensureWorkspace } from '@/features/workspaces/data/index.js';
 import type { HostBridge } from '../../platform/host/host-bridge.js';
-import { callPluginControl } from '../../platform/host/plugin-control.js';
 import type { buildPayload } from '../../shared/lib/slash.js';
 import type { HostActions } from './host-actions.js';
 import type { LiveAction } from './live-state.js';
@@ -420,21 +416,6 @@ export function connectorHandlers(actions: HostActions | undefined) {
   };
 }
 
-/** 资料库那组回调，同上。 */
-export function libraryHandlers(actions: HostActions | undefined) {
-  if (actions === undefined) {
-    return {};
-  }
-  return {
-    onExplain: actions.explainArtifact,
-    onReveal: actions.revealArtifact,
-    onDelete: actions.deleteArtifactFile,
-    onKindChange: (kind: string) => {
-      void actions.searchArtifacts(kind);
-    },
-  };
-}
-
 /** 侧栏那组回调，同上。 */
 export function sidebarHandlers(
   actions: HostActions | undefined,
@@ -472,7 +453,7 @@ export function sidebarHandlers(
 /**
  * 输入框那一路的「打开工作区文件夹」，与上面的侧栏那一路是同一个动作。
  *
- * 回的是**一组 props**（与 `sidebarHandlers` / `libraryHandlers` 同一形态）而不是
+ * 回的是**一组 props**（与 `sidebarHandlers` 同一形态）而不是
  * 一个可能为空的回调：没连上宿主时这一格必须**整个缺席**，而不是带着一个 `undefined`
  * 传下去——那既过不了 `exactOptionalPropertyTypes`，也会让"不给即不画按钮"这条约定
  * 在每个调用点各判一次。
@@ -494,36 +475,6 @@ export function workspaceRevealProps(actions: HostActions | undefined): {
 }
 
 /**
- * 取回一件产物的内容。
- *
- * 调用方注入的那份优先（用例注入的就是它）；没有 bridge 时给 `undefined` 而不是
- * 抛错——那只表示"这会儿取不了"，不是一次故障。
- */
-export async function retrieveArtifact(
-  bridge: HostBridge | undefined,
-  id: string,
-  injected: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined,
-  /**
-   * 这件产物在哪个工作区。**不给就落到当前选中的那个**——宿主在分派任何库方法之前
-   * 就按它取工作区，所以命令面板搜到别处的文件时必须带上，
-   * 否则拿当前工作区去查那个 id，只会答"查不到"。
-   */
-  workspaceId?: string | undefined,
-): Promise<RetrievedPayload | undefined> {
-  if (injected !== undefined) {
-    return injected(id);
-  }
-  if (bridge === undefined) {
-    return undefined;
-  }
-  const params = workspaceId === undefined ? { id } : { id, workspaceId };
-  return retrievePayloadOf(
-    await callPluginControl(bridge, 'library.retrieve', params),
-    bridge.previewOrigin,
-  );
-}
-
-/**
  * 新到的一帧要不要把画面跟过去。
  *
  * **从 `AppWorkspace` 里搬出来的判据**，两条各挡一次实测复现的劫持：流式输出期间
@@ -537,24 +488,6 @@ export function shouldFollowSession(
   sessionId: string,
 ): boolean {
   return currentSessionId === null || (route === 'launchpad' && currentSessionId === sessionId);
-}
-
-/**
- * 取一件产物的缩略图。**与取原件是两条路**：这一条回几十 KB，那一条回整份原件。
- *
- * 没有 bridge 时答"这套装配没接"，界面据此退回内嵌文件行——那不是故障，
- * 而是同一条纪律的又一处落点（`preview.seam`：缺省一个都不接，不接是明确的降级）。
- */
-export async function retrieveThumbnail(
-  bridge: HostBridge | undefined,
-  id: string,
-  workspaceId?: string | undefined,
-): Promise<ArtifactThumbnail> {
-  if (bridge === undefined) {
-    return { state: 'none' };
-  }
-  const params = workspaceId === undefined ? { id } : { id, workspaceId };
-  return thumbnailPayloadOf(await callPluginControl(bridge, 'library.thumbnail', params));
 }
 
 export function composerPlacementOf(

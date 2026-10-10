@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEST_ALIAS } from '@/../vitest.alias.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const PANES = ['library', 'plugins', 'extension'] as const;
+const PANES = ['workspaces', 'plugins', 'extension'] as const;
 
 let server: ViteDevServer;
 let browser: Browser;

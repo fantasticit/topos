@@ -213,7 +213,8 @@ describe('Context owner 身份不侵入平台包', () => {
     expect(rows.slice(fixtureIndex - 1, fixtureIndex + 2).map(({ id }) => id)).toEqual([
       'fixture-pinned',
       'fixture-budget',
-      'artifact',
+      // 后邻原是 Artifact 那一行；Artifact 关闭后它在平台里换成中性的文件来源夹具（硬切 C3c）。
+      'fixture-files',
     ]);
   });
 

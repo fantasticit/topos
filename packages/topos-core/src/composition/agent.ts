@@ -420,7 +420,7 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
    * **白名单在出口上过一遍**，不在任何一个中间槽上。
    *
    * 装配是分槽拼的，而白名单此前只裁第一个槽——其后的 ask / work / team /
-   * artifact / extra / 能力块贡献的那些，加上这里刚追加的子代理面，
+   * extra / 能力块贡献的那些，加上这里刚追加的子代理面，
    * 全部绕过了它。专家配置里 `tools` 是必填字段，解析器那句注释写得很死：
    * 「白名单缺席不等于全都给」。既然如此，它就得管住最终这张表。
    *

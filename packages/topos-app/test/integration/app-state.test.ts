@@ -139,7 +139,7 @@ describe('外观状态', () => {
 
 describe('发送快捷键状态', () => {
   it('切换发送方式只更新快捷键设置', () => {
-    const current = { ...initialState(), route: 'library' as const };
+    const current = { ...initialState(), route: 'files-page' as const };
     const next = reduceApp(current, {
       type: 'composer-send-shortcut',
       shortcut: 'enter',
@@ -263,12 +263,12 @@ describe('开场白落进输入框', () => {
    */
   it('回报空串时只清那一格，不碰用户此刻在看的那一屏', () => {
     const next = reduceApp(
-      { ...initialState(), route: 'library', pendingPrompt: '帮我画一个登录页' },
+      { ...initialState(), route: 'files-page', pendingPrompt: '帮我画一个登录页' },
       { type: 'compose-prompt', text: '' },
     );
 
     expect(next.pendingPrompt).toBe('');
-    expect(next.route).toBe('library');
+    expect(next.route).toBe('files-page');
   });
 });
 

@@ -5,19 +5,19 @@
  *
  * 取缩略图的口子（`handleThumbnail`）从前是组合根每次渲染现造的箭头函数，经上下文
  * 交给每一格图片，而那一格的取件效应把它列在依赖里。根组件每收一帧就渲染一次，于是
- * **任何一条会话的每一帧**都让每一格已经出现过的图退回骨架、再发一次 `library.thumbnail`
+ * **任何一条会话的每一帧**都让每一格已经出现过的图退回骨架、再发一次 缩略图请求
  * ——宿主缩不出来时还要去拉原件。往返比帧间隔慢时，流式期间图片会一直停在骨架上。
  *
  * ## 判据
  *
- * 在真实装配的整个 `App` 上数 `library.thumbnail` 的调用次数：图出来之后再来几帧
+ * 在真实装配的整个 `App` 上数 缩略图请求 的调用次数：图出来之后再来几帧
  * 别的输出，次数不涨。
  */
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
-import { createFakeHost } from '../fake-host.js';
+import { createFakeHost, FAKE_FILE_METHODS } from '../fake-host.js';
 import { publishedFileWireEvent } from '@/../test/fixtures/file-frames';
 
 afterEach(cleanup);
@@ -36,7 +36,7 @@ it('图出来之后，后续每一帧都不再重取缩略图', async () => {
     if (method === 'session.list' || method === 'session.list-all') {
       return [{ sessionId: 's1', workspaceId: 'main', phase: 'running' }];
     }
-    if (method === 'plugin.call' && params?.method === 'library.thumbnail') {
+    if (method === 'plugin.call' && params?.method === FAKE_FILE_METHODS.thumbnail) {
       return { state: 'ready', mediaType: 'image/png', bytes: 'AAAA' };
     }
     return original(method, params);
@@ -70,7 +70,8 @@ it('图出来之后，后续每一帧都不再重取缩略图', async () => {
   );
   const thumbnails = () =>
     host.calls.filter(
-      (call) => call.method === 'plugin.call' && call.params?.method === 'library.thumbnail',
+      (call) =>
+        call.method === 'plugin.call' && call.params?.method === FAKE_FILE_METHODS.thumbnail,
     ).length;
   const before = thumbnails();
   for (let seq = 3; seq <= 8; seq += 1) {

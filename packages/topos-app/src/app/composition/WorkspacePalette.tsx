@@ -11,13 +11,13 @@ import {
 import type { UiSession } from '@/features/conversation/model/index.js';
 import { asSessions } from '@/features/conversation/data/index.js';
 import {
-  LIBRARY_PAGE_LIMIT,
-  loadAllArtifacts,
-  loadWorkspaceArtifacts,
-} from '@/features/library/data/index.js';
+  fileKeyOf,
+  listFiles,
+  type FileEntry,
+  type FileSource,
+} from '@/features/file-sources/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { appMessage } from '@/shared/ui/app-statics.js';
-import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { toggleFullscreen } from '@/platform/desktop/native-shortcuts.js';
 
@@ -32,24 +32,35 @@ export function WorkspacePalette(props: {
   readonly dispatch: (action: AppAction) => void;
   readonly sessions: readonly UiSession[];
   readonly workspaces: readonly ListedWorkspace[];
-  readonly library: readonly LibraryRow[];
+  /** 当前任务产出的文件（通用文件来源）。 */
+  readonly files: readonly FileEntry[];
+  /** 目录里登记的文件来源。一份都没有时面板不出现文件那一组（U15）。 */
+  readonly fileSources: readonly FileSource[];
   /**
    * 没有它，"扩大到全部工作区"那一行**仍然摆在那儿**（它由 `paletteExtras` 无条件产出），
-   * 只是按下去不会有新数据进来；当前工作区的产物也拉不到，「我的文件」那一格只剩当前
+   * 只是按下去不会有新数据进来；当前工作区的文件也拉不到，文件那一格只剩当前
    * 任务产出的那几件。面板其余部分照常工作。
    */
   readonly bridge?: HostBridge | undefined;
   readonly actions?: HostActions | undefined;
   readonly busy: boolean;
   readonly onSelectWorkspace: (workspaceId: string) => void;
-  /** 打开一件产物的预览。**收整行**，不收 id——出处与名字都跟着行走。 */
-  readonly onOpenFile: (row: LibraryRow) => void;
+  /** 打开一份文件的预览。**收整条**，不收 id——owner、出处与名字都跟着走。 */
+  readonly onOpenFile: (entry: FileEntry) => void;
+  /** 在文件管理器里定位一份文件（来源登记了定位方法才有效）。 */
+  readonly onRevealFile?: ((entry: FileEntry) => Promise<void>) | undefined;
+  /** 插件声明进侧栏一级的界面（与侧栏同一份、同一顺序）。 */
+  readonly primaryRoutes?:
+    | readonly { readonly id: string; readonly title: string; readonly icon?: string | undefined }[]
+    | undefined;
   readonly onNew: () => void;
   readonly onStop: () => void;
   readonly onToggleSidebar: () => void;
   readonly onToggleArtifacts: () => void;
 }) {
   const { state, dispatch, bridge } = props;
+  const sources = props.fileSources;
+  const filesTitle = paletteFilesTitleOf(sources);
   /*
    * 扩大到全部工作区之后多出来的那些行。**单独存一格**，不混进 live 状态：
    * 它是一次性的搜索结果，不是这个工作区的真实列表；混进去会让侧边栏也跟着长出
@@ -57,18 +68,18 @@ export function WorkspacePalette(props: {
    */
   const [wider, setWider] = useState<{
     readonly sessions: readonly UiSession[];
-    readonly files: readonly LibraryRow[];
+    readonly files: readonly FileEntry[];
   }>({ sessions: [], files: [] });
   /**
    * 当前工作区里的产物。
    *
-   * **不能只吃 `props.library`**：那一份是"当前这条任务产出的那几件"
+   * **不能只吃当前会话那份文件清单**：那一份是"当前这条任务产出的那几件"
    * （`use-session-library.ts` 按 `sessionId` 拉的），而面板明说它在按文件名搜这个
    * 工作区——用两份不同量级的数据说同一句话，用户搜上周那个文件会被告知"未找到"。
    *
    * 在面板打开的那一刻问一次，不在启动时：那次全量是 main 刚刚为性能拿掉的东西。
    */
-  const [workspaceFiles, setWorkspaceFiles] = useState<readonly LibraryRow[]>([]);
+  const [workspaceFiles, setWorkspaceFiles] = useState<readonly FileEntry[]>([]);
   /** 这个工作区的文件读不到了。**与"确实没有文件"必须分得开**（见 `loadWorkspaceArtifacts`）。 */
   const [filesUnavailable, setFilesUnavailable] = useState(false);
   const open = state.overlay === 'palette';
@@ -82,27 +93,20 @@ export function WorkspacePalette(props: {
       setFilesUnavailable(false);
       return undefined;
     }
-    if (bridge === undefined || state.workspaceId === '') {
+    if (bridge === undefined || state.workspaceId === '' || sources.length === 0) {
       setWorkspaceFiles([]);
       return undefined;
     }
     let dropped = false;
     const workspaceId = state.workspaceId;
-    void loadWorkspaceArtifacts(bridge, workspaceId)
-      .then((files) => {
+    void listFiles(bridge, sources, { workspaceId, limit: PALETTE_FILE_LIMIT })
+      .then((page) => {
         // 应答回来时面板可能已经关了，或者人已经切走了工作区。
         if (dropped) {
           return;
         }
-        /*
-         * **出处要自己盖上。** 单空间那一档（`library.search`）按 Artifact owner 的
-         * control 契约答**不带 `workspaceId`**的行：调用参数已经限定了工作区，不重复写出处。
-         * 而面板按范围过滤时逐行比对这个字段：不盖的话每一行都是 `undefined`，
-         * 与当前工作区比不上，**整批被静默滤掉**，「我的文件」那一格恒为 0。
-         *
-         * 跨工作区那份（`library.search-all`）宿主会写出处，原样用它的。
-         */
-        setWorkspaceFiles(stampWorkspace(files, workspaceId));
+        // 来源只答这个工作区的条目；没写出处的盖上它，面板按范围比对这一格。
+        setWorkspaceFiles(stampWorkspace(page.entries, workspaceId));
         setFilesUnavailable(false);
       })
       .catch(() => {
@@ -113,7 +117,7 @@ export function WorkspacePalette(props: {
     return () => {
       dropped = true;
     };
-  }, [open, bridge, state.workspaceId]);
+  }, [open, bridge, state.workspaceId, sources]);
 
   /*
    * 两份合并按来源记住：面板随根组件每帧重渲，而文件表可能上万行——每帧合并一遍、再各
@@ -124,20 +128,15 @@ export function WorkspacePalette(props: {
     [props.sessions, wider.sessions],
   );
   const rows = useMemo(
-    () =>
-      mergeById(
-        mergeById(props.library, workspaceFiles, (one) => one.id),
-        wider.files,
-        (one) => one.id,
-      ),
-    [props.library, workspaceFiles, wider.files],
+    () => mergeById(mergeById(props.files, workspaceFiles, fileKeyOf), wider.files, fileKeyOf),
+    [props.files, workspaceFiles, wider.files],
   );
   const files: readonly PaletteFile[] = useMemo(
     () =>
       rows.map((row) => ({
         id: row.id,
         name: row.name,
-        at: row.createdAt,
+        at: row.updatedAt,
         ...(row.workspaceId === undefined ? {} : { workspaceId: row.workspaceId }),
       })),
     [rows],
@@ -166,6 +165,7 @@ export function WorkspacePalette(props: {
     }
     if (action.type === 'open-file') {
       const row = rows.find((one) => one.id === action.fileId);
+      // 同一标识只取第一份：面板里每一行都带着 owner，不会拿裸标识去问别家来源。
       if (row === undefined) {
         return;
       }
@@ -178,8 +178,13 @@ export function WorkspacePalette(props: {
       return;
     }
     if (action.type === 'reveal-file') {
-      // 别处的文件要把出处一起交出去，否则宿主拿当前工作区去查这个 id。
-      void props.actions?.revealArtifact(action.fileId, action.workspaceId);
+      // 别处的文件要把出处一起交出去，否则来源拿当前工作区去查这个 id。
+      const row = rows.find(
+        (one) => one.id === action.fileId && one.workspaceId === action.workspaceId,
+      );
+      if (row !== undefined) {
+        void props.onRevealFile?.(row);
+      }
       return;
     }
     if (action.type === 'reveal-workspace') {
@@ -247,6 +252,8 @@ export function WorkspacePalette(props: {
       sessions={sessions}
       workspaces={props.workspaces}
       files={files}
+      {...(filesTitle === undefined ? {} : { filesTitle })}
+      {...(props.primaryRoutes === undefined ? {} : { primaryRoutes: props.primaryRoutes })}
       busy={props.busy}
       currentSessionId={state.currentSessionId ?? undefined}
       scheme={state.scheme}
@@ -257,44 +264,53 @@ export function WorkspacePalette(props: {
         ? {}
         : {
             onExpandScope: async () => {
-              setWider(await loadWider(bridge));
+              setWider(await loadWider(bridge, sources));
             },
           })}
     />
   );
 }
 
-/**
- * 首版唯一的慢查询：跨工作区再拉一次任务与产物。**失败抛给面板**，由它降级到当前
- * 工作区已有的结果并给出重试（design.md D5）。
- */
-async function loadWider(bridge: HostBridge): Promise<{
-  readonly sessions: readonly UiSession[];
-  readonly files: readonly LibraryRow[];
-}> {
-  const [listed, artifacts] = await Promise.all([
-    bridge.call('session.list'),
-    // 带上限：这一问跨所有工作区，实测有资料库是 61,162 条 / 40 MB。
-    loadAllArtifacts(bridge, { limit: LIBRARY_PAGE_LIMIT }),
-  ]);
-  return { sessions: asSessions(listed), files: artifacts.rows };
+/** 面板那一档至多拉回多少份文件（与此前「我的文件」页上限同值）。 */
+const PALETTE_FILE_LIMIT = 2000;
+
+/** 文件那一档的标题：来源登记的标题；多份来源时以「、」相连，一份都没有即不出这一组。 */
+export function paletteFilesTitleOf(sources: readonly FileSource[]): string | undefined {
+  const titles = [...new Set(sources.map((source) => source.title))];
+  return titles.length === 0 ? undefined : titles.join('、');
 }
 
 /**
- * 给单空间那一档的产物行**盖上出处**。
- *
- * `library.search` 按 Artifact owner 的 control 契约答不带 `workspaceId` 的行：调用参数
- * 已经限定了工作区，不重复写出处。而面板按范围过滤时逐行比对这个字段：不盖的话
- * 每一行都是 `undefined`，与当前工作区比不上，**整批被静默滤掉**，「我的文件」那一格
- * 恒为 0——而它看起来只是"这个工作区没有文件"，不像一处接线断了。
- *
- * 跨工作区那份（`library.search-all`）宿主会写出处，原样用它的。
+ * 首版唯一的慢查询：跨工作区再拉一次任务与文件。**失败抛给面板**，由它降级到当前
+ * 工作区已有的结果并给出重试（design.md D5）。
+ */
+async function loadWider(
+  bridge: HostBridge,
+  sources: readonly FileSource[],
+): Promise<{
+  readonly sessions: readonly UiSession[];
+  readonly files: readonly FileEntry[];
+}> {
+  const [listed, page] = await Promise.all([
+    bridge.call('session.list'),
+    // 带上限：这一问跨所有工作区，实测有来源是 61,162 条 / 40 MB。
+    sources.length === 0
+      ? Promise.resolve({ entries: [], omitted: 0 })
+      : listFiles(bridge, sources, { limit: PALETTE_FILE_LIMIT }),
+  ]);
+  return { sessions: asSessions(listed), files: page.entries };
+}
+
+/**
+ * 给单空间那一档的条目**盖上出处**：面板按范围过滤时逐行比对这个字段，不盖的话
+ * 每一行都是 `undefined`，与当前工作区比不上，**整批被静默滤掉**，文件那一格恒为 0
+ * ——而它看起来只是"这个工作区没有文件"，不像一处接线断了。
  */
 export function stampWorkspace(
-  rows: readonly LibraryRow[],
+  rows: readonly FileEntry[],
   workspaceId: string,
-): readonly LibraryRow[] {
-  return rows.map((row) => ({ ...row, workspaceId }));
+): readonly FileEntry[] {
+  return rows.map((row) => (row.workspaceId === undefined ? { ...row, workspaceId } : row));
 }
 
 /** 两份列表按标识合一，先到的那一份优先——本地那份带着实时状态。 */

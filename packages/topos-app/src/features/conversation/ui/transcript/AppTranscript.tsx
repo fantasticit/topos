@@ -50,6 +50,7 @@ import {
   dedupeIdsByRunOf,
   fileKeyOf,
   historicalFileRowOf,
+  recordKeyOf,
   shelfFiles,
   type TranscriptFileRecord,
 } from '@/features/conversation/model/transcript/transcript-files.js';
@@ -447,7 +448,7 @@ function transcriptLayoutOf(input: {
   const superseded = new Set(
     input.rows.filter((row) => row.kind === 'file' && row.status === 'superseded').map(fileKeyOf),
   );
-  const files = input.sessionFiles.filter((item) => !superseded.has(item.id));
+  const files = input.sessionFiles.filter((item) => !superseded.has(recordKeyOf(item)));
   const historicalFilesByBlock = historicalFilesByBlockOf(
     surfaceBlocks,
     input.runIds,
@@ -528,7 +529,7 @@ function historicalFilesByBlockOf(
     }
     const known = live.get(runId) ?? new Set<string>();
     const rows = files
-      .filter((file) => file.runId === runId && !known.has(file.id))
+      .filter((file) => file.runId === runId && !known.has(recordKeyOf(file)))
       .map(historicalFileRowOf);
     for (const row of block.rows) {
       byBlock.set(row.id, rows);

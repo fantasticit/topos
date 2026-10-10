@@ -153,10 +153,12 @@ export interface PluginSurfaceDeclaration {
   readonly settingsGroup?: PluginSettingsGroup | undefined;
   /** `settingsPlacement: 'pane'` 时必填：左栏这一格与右栏表头下的一行说明；其它放置不得声明。 */
   readonly description?: string | undefined;
-  /** 会话检视分区的排序键（升序）；仅 conversation-inspector 槽声明且必填。 */
+  /** 排序键（升序）：conversation-inspector 槽必填；route 槽声明 navPlacement 时必填。 */
   readonly order?: number | undefined;
   /** 会话检视分区何时占位；仅 conversation-inspector 槽声明且必填。 */
   readonly visibleWhen?: PluginSurfaceVisibility | undefined;
+  /** 侧栏入口放置（闭集，仅 route 槽）：`primary` 即进一级导航，此时 `order` 必填。 */
+  readonly navPlacement?: 'primary' | undefined;
 }
 
 /** CLI 宿主可发现的顶层命令；处理器只在受信 Node 入口激活后注册。 */
@@ -219,6 +221,23 @@ export interface PluginMetricDeclaration {
   readonly title: string;
 }
 
+/**
+ * 插件登记的一种通用文件来源（U15，design §23.19）：命令面板、`@` 候选、会话检视与转录回放
+ * 只读这一种描述。方法字段都是本插件 `declares.controls` 里的方法名；缺省的那几样即平台不摆
+ * 对应入口（无缩略图退回文件行、无说明不弹浮层、无定位不摆「打开文件位置」）。
+ */
+export interface PluginFileSourceDeclaration {
+  readonly id: string;
+  readonly title: string;
+  readonly list: string;
+  readonly read: string;
+  readonly thumbnail?: string | undefined;
+  readonly explain?: string | undefined;
+  readonly reveal?: string | undefined;
+  /** 「在……中查看」打开的那个本插件 route 槽界面（缺省即不摆这个入口）。 */
+  readonly surface?: string | undefined;
+}
+
 export interface PluginContributionDeclarations {
   readonly tools: readonly PluginToolDeclaration[];
   readonly prompts: readonly unknown[];
@@ -241,6 +260,7 @@ export interface PluginContributionDeclarations {
   readonly sessionPolicies?: readonly unknown[] | undefined;
   readonly derivedSessions?: readonly PluginDerivedSessionDeclaration[] | undefined;
   readonly metrics?: readonly PluginMetricDeclaration[] | undefined;
+  readonly fileSources?: readonly PluginFileSourceDeclaration[] | undefined;
   /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */
   readonly sessionInputs?: readonly unknown[] | undefined;
   readonly backgroundServices: readonly unknown[];

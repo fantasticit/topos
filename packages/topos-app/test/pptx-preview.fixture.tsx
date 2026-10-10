@@ -2,8 +2,7 @@ import 'antd/dist/reset.css';
 import { ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
 
-import { PptxPreview } from '@/features/file-preview/ui/PptxPreview.js';
-import { LibraryPane } from '@/features/library/ui/AppLibrary.js';
+import { PptxPreview } from '@topos/ui/shared/file-preview/ui/PptxPreview.js';
 import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 import '@/shared/theme/tokens.css';
@@ -30,29 +29,7 @@ async function main(): Promise<void> {
   let preview = (
     <PptxPreview name={payload.name} bytes={payload.bytes} mediaType={payload.mediaType} />
   );
-  if (surface === 'library') {
-    preview = (
-      <LibraryPane
-        items={[
-          {
-            id: payload.id,
-            name: payload.name,
-            workspaceId: 'one',
-            sessionId: 's1',
-            kind: 'document',
-            status: 'available',
-            bytes: bytes.byteLength,
-            createdAt: 1700000000000,
-            mediaType: payload.mediaType,
-            digest: 'pptx',
-          },
-        ]}
-        onReveal={async () => undefined}
-        onDelete={async () => undefined}
-        onRetrieve={async () => payload}
-      />
-    );
-  } else if (surface === 'inline') {
+  if (surface === 'inline') {
     preview = (
       <div style={{ width: 900 }}>
         <InlineFilePreview

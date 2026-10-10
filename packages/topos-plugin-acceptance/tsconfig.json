@@ -36,6 +36,12 @@
       "@topos/app/plugin-catalog": [
         "../topos-app/src/features/capabilities/data/plugin-catalog.ts"
       ],
+      "@topos/app/file-sources": [
+        "../topos-app/src/features/file-sources/data/file-source-calls.ts"
+      ],
+      "@topos/app/file-source-model": [
+        "../topos-app/src/features/file-sources/model/file-sources.ts"
+      ],
       "@topos/app/inspector-sections-model": [
         "../topos-app/src/app/composition/inspector-sections-model.ts"
       ],

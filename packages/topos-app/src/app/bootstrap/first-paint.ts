@@ -55,6 +55,9 @@ export interface FirstPaintSurfaceHint {
   readonly id: string;
   readonly title: string;
   readonly icon: string;
+  /** 入口进侧栏一级（design §23.19 裁决 1）；缺省即插件扩展组。 */
+  readonly navPlacement?: 'primary' | undefined;
+  readonly order?: number | undefined;
 }
 
 export interface FirstPaintPetHint {
@@ -85,7 +88,16 @@ function surfacesOf(value: unknown): readonly FirstPaintSurfaceHint[] {
     return typeof row.id === 'string' &&
       typeof row.title === 'string' &&
       typeof row.icon === 'string'
-      ? [{ id: row.id, title: row.title, icon: row.icon }]
+      ? [
+          {
+            id: row.id,
+            title: row.title,
+            icon: row.icon,
+            ...(row.navPlacement === 'primary' && typeof row.order === 'number'
+              ? { navPlacement: 'primary' as const, order: row.order }
+              : {}),
+          },
+        ]
       : [];
   });
 }

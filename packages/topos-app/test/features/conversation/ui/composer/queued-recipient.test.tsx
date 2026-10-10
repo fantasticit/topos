@@ -31,7 +31,7 @@ it('编辑排队指令时显示并锁定原目录，保存后继续使用该目�
       dispatch={vi.fn()}
       placement="transcript"
       workspaces={[]}
-      library={[]}
+      files={[]}
       models={[]}
       currentModelId={null}
       current={undefined}

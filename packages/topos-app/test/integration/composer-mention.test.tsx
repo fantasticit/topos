@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
+import { asFileEntries } from '@/../test/fixtures/file-entries';
 
 afterEach(() => {
   cleanup();
@@ -67,7 +68,7 @@ describe('composer mention 节点', () => {
           route: 'launchpad',
           currentSessionId: 's1',
         }}
-        library={[
+        files={asFileEntries([
           {
             id: 'a1',
             name: 'here.bin',
@@ -88,7 +89,7 @@ describe('composer mention 节点', () => {
             mediaType: 'text/plain',
             sessionId: 's2',
           },
-        ]}
+        ])}
       />,
     );
     const input = await waitForComposerInput();
@@ -109,7 +110,7 @@ describe('composer mention 节点', () => {
           route: 'launchpad',
           currentSessionId: 's1',
         }}
-        library={[
+        files={asFileEntries([
           {
             id: 'a1',
             name: 'notes.bin',
@@ -120,7 +121,7 @@ describe('composer mention 节点', () => {
             mediaType: 'text/plain',
             sessionId: 's1',
           },
-        ]}
+        ])}
         onSend={onSend}
       />,
     );

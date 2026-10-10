@@ -17,19 +17,23 @@ import { describe, expect, it } from 'vitest';
 
 const srcDir = path.join(process.cwd(), 'src');
 
-async function sources(): Promise<readonly string[]> {
+/** `src/surface/` 是浏览器里的隔离界面，另有一张清单（见下）；运行时那一半不许引它的依赖。 */
+async function sources(root: string = srcDir): Promise<readonly string[]> {
   const found: string[] = [];
   const walk = async (dir: string): Promise<void> => {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
+        if (root === srcDir && full === path.join(srcDir, 'surface')) {
+          continue;
+        }
         await walk(full);
-      } else if (entry.name.endsWith('.ts')) {
+      } else if (/\.tsx?$/u.test(entry.name)) {
         found.push(await readFile(full, 'utf8'));
       }
     }
   };
-  await walk(srcDir);
+  await walk(root);
   return found;
 }
 
@@ -65,5 +69,21 @@ describe('产线代码的 import 面', () => {
       'node:path',
       'node:url',
     ]);
+  });
+
+  it('「我的文件」隔离界面只引浏览器侧的平台包与界面库，不碰 Node 与宿主', async () => {
+    const specifiers = (await sources(path.join(srcDir, 'surface'))).flatMap((text) =>
+      [...text.matchAll(/from\s+'([^']+)'/g)].map((match) => match[1] ?? ''),
+    );
+    const external = [...new Set(specifiers.filter((name) => !name.startsWith('.')))];
+
+    expect(
+      external.filter(
+        (name) =>
+          !/^(?:@topos\/ui\/|antd|react|@phosphor-icons\/react$|@topos\/plugin-ui-api$)/u.test(
+            name,
+          ),
+      ),
+    ).toEqual([]);
   });
 });

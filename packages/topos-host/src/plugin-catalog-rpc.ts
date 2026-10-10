@@ -1,4 +1,4 @@
-import type { PluginSurfaceDeclaration } from '@topos/plugin-contract';
+import type { PluginFileSourceDeclaration, PluginSurfaceDeclaration } from '@topos/plugin-contract';
 import type { PluginRuntimeCatalogEntry, PluginRuntimeSnapshot } from '@topos/plugin-runtime';
 
 import type { ToposHost } from './host.js';
@@ -55,6 +55,8 @@ export interface PluginCatalogRow {
    * 活动面板的跨插件去重只在依赖图上有向可达时合并、留依赖方（design §23.9）。
    */
   readonly dependencies: readonly string[];
+  /** 通用文件来源（U15）：标题与三个方法名，App 的命令面板 / `@` / 会话检视只读这一份。 */
+  readonly fileSources: readonly PluginFileSourceDeclaration[];
 }
 
 /** 只投影跨进程所需的静态元数据；包路径与可执行入口永不发给 App。 */
@@ -77,6 +79,7 @@ export function listPluginCatalog(host: ToposHost): readonly PluginCatalogRow[] 
           entry.manifest.capability.dependencies.map((dependency) => dependency.id),
         ),
         topics: Object.freeze([...(entry.manifest.declares.topics ?? [])]),
+        fileSources: Object.freeze([...(entry.manifest.declares.fileSources ?? [])]),
         surfaces: Object.freeze(
           entry.manifest.declares.surfaces.map(({ entry: _entry, ...surface }) =>
             Object.freeze(surface),

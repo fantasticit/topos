@@ -24,8 +24,11 @@ const catalog: readonly PluginRuntimeCatalogEntry[] = [
       declares: {
         tools: [],
         prompts: [],
-        controls: [],
+        controls: ['fixture.list', 'fixture.read'],
         topics: ['fixture.changed'],
+        fileSources: [
+          { id: 'files', title: '夹具文件', list: 'fixture.list', read: 'fixture.read' },
+        ],
         surfaces: [
           {
             id: 'fixture-workspace',
@@ -87,8 +90,11 @@ describe('plugin.list', () => {
                 description: '证明宿主只投影公共插件契约。',
                 icon: null,
               },
-              controls: [],
+              controls: ['fixture.list', 'fixture.read'],
               topics: ['fixture.changed'],
+              fileSources: [
+                { id: 'files', title: '夹具文件', list: 'fixture.list', read: 'fixture.read' },
+              ],
               surfaces: [
                 {
                   id: 'fixture-workspace',

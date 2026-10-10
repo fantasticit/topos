@@ -1,3 +1,4 @@
+import { Button } from 'antd';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   parseSurfacePlatformRequest,
@@ -41,7 +42,13 @@ interface PluginSurfaceHostProps {
     phase?: string | undefined;
   }>;
   readonly conversations?:
-    readonly { readonly workspaceId: string; readonly sessionId: string }[] | undefined;
+    | readonly {
+        readonly workspaceId: string;
+        readonly sessionId: string;
+        /** 会话的显示名（侧栏那一行）；界面经 `conversation.list` 只读到这三格。 */
+        readonly title?: string | undefined;
+      }[]
+    | undefined;
   readonly keepAwake?: boolean | undefined;
   readonly inputRequest?: InputRequestPlatformPort | undefined;
   readonly models?: readonly unknown[] | undefined;
@@ -274,6 +281,15 @@ function performConversationRequest(
     platform.onConversation(target.workspaceId, target.sessionId);
     return Promise.resolve({ accepted: true });
   }
+  if (request.capability === 'conversation.list') {
+    return Promise.resolve({
+      conversations: (platform.conversations ?? []).map((one) => ({
+        workspaceId: one.workspaceId,
+        sessionId: one.sessionId,
+        ...(one.title === undefined ? {} : { title: one.title }),
+      })),
+    });
+  }
   if (platform.conversation === undefined) {
     return Promise.reject(new Error('当前没有可用的会话。'));
   }
@@ -475,6 +491,31 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       src={src}
       title={props.surface.title}
     />
+  );
+}
+
+/**
+ * 正停在一个插件页上、所属插件被停用（design §23.19 S-APP-26c）：原位说清楚，并给出真实存在的
+ * 下一步。标题取 manifest 的界面标题，平台不认识它是哪一页。
+ */
+export function DisabledRouteState(props: {
+  readonly title: string;
+  readonly onOpenPlugins: () => void;
+}) {
+  return (
+    <section
+      aria-live="polite"
+      className={styles.state}
+      data-surface-state="disabled"
+      role="status"
+    >
+      <div>
+        <p>{`「${props.title}」所属插件已停用，此页面暂不可用。如需重新使用，请在「插件」页启用。`}</p>
+        <Button className={styles.stateAction ?? ''} onClick={props.onOpenPlugins}>
+          前往「插件」页
+        </Button>
+      </div>
+    </section>
   );
 }
 

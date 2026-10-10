@@ -14,14 +14,6 @@ import {
 import { uploadFile, uploadFilePath } from '@/features/conversation/data/index.js';
 import { type UiSession } from '@/features/conversation/model/index.js';
 import {
-  explainArtifact,
-  LIBRARY_PAGE_LIMIT,
-  loadAllArtifacts,
-  revealArtifact,
-  deleteArtifactFile,
-} from '@/features/library/data/index.js';
-import { type ArtifactExplanation } from '@/features/library/model/index.js';
-import {
   removeSummon as deleteSummon,
   loadWorkspaceAssets,
   readAsset,
@@ -35,7 +27,7 @@ import type { LiveAction } from './live-state.js';
  * 界面能对宿主做的那些事，**都已经绑好当前工作区**。
  *
  * 为什么要有这一层：不然每个组件都得知道 bridge 与当前工作区标识，一个纯展示件
- * 就此绑死在传输上（`LibraryPane` 那条注释说的正是这件事）。组件收到的仍是普通
+ * 就此绑死在传输上。组件收到的仍是普通
  * 回调，测试里换成 `vi.fn()` 即可。
  *
  * 为什么每一问都带工作区：宿主那边确实记着一个"当前工作区"，但靠它推断等于把
@@ -43,32 +35,6 @@ import type { LiveAction } from './live-state.js';
  * 之前，于是界面上出现 A 的正文配 B 的名字。
  */
 export interface HostActions {
-  /**
-   * 问一句"这份产物怎么了"。
-   *
-   * **出处这一格必填**（可以是 `undefined`，但必须显式交出来）：与 `revealArtifact`
-   * 同一条理由——它同样按 `workspaceId` 取工作区。做成可选参数的那一版，调用方漏传时
-   * 编译器一声不吭，而屏幕上是"点了没反应"。
-   */
-  explainArtifact(
-    id: string,
-    workspaceId: string | undefined,
-  ): Promise<ArtifactExplanation | undefined>;
-  /** 在系统文件管理器里打开这件产物所在的位置。 */
-  deleteArtifactFile(id: string, workspaceId: string): Promise<void>;
-  /**
-   * 在系统文件管理器里打开这件产物所在的位置。
-   *
-   * **出处这一格必填**，哪怕值是 `undefined`。宿主按它取工作区，不传就落到当前选中的
-   * 那一个，而「我的文件」是跨工作区的一页——
-   * 拿当前工作区去查别处的 id 只会答"查不到"，界面上则是"点了没反应"。
-   *
-   * 这里原本写的是 `workspaceId?: string`。**那个问号正是这个缺陷能存在的原因**：
-   * 表格那一路只传了 id，编译器一个字都没说。必填之后，每一个调用点都被逼着交代
-   * 它知不知道出处；确实不知道的（单工作区那一档的行不带这个字段）显式交 `undefined`，
-   * 由下面的实现落回当前工作区——那是一次有据可查的降级，不是一次遗漏。
-   */
-  revealArtifact(id: string, workspaceId: string | undefined): Promise<void>;
   /**
    * 在系统文件管理器里打开一个工作区的文件夹。
    *
@@ -86,7 +52,6 @@ export interface HostActions {
    * JSON-RPC 会把 webview 主线程同步卡住、内存撑到被系统杀掉，而这条与文件多大无关。
    */
   uploadFilePath(source: string): Promise<{ path: string } | undefined>;
-  searchArtifacts(kind: string): Promise<void>;
   archiveSession(sessionId: string): Promise<readonly UiSession[] | undefined>;
   /** 把一条归档掉的任务放回任务列表。归档提示里的撤销用它。 */
   unarchiveSession(sessionId: string): Promise<readonly UiSession[] | undefined>;
@@ -112,14 +77,9 @@ export function createHostActions(
   dispatch: (action: LiveAction) => void,
 ): HostActions {
   return {
-    explainArtifact: (id, from) => explainArtifact(bridge, id, from ?? workspaceId),
-    deleteArtifactFile: (id, targetWorkspaceId) =>
-      deleteArtifactFile(bridge, id, targetWorkspaceId),
-    revealArtifact: (id, from) => revealArtifact(bridge, id, from ?? workspaceId),
     revealWorkspace: (id) => openWorkspaceFolder(bridge, id, dispatch),
     uploadFile: (file) => uploadFile(bridge, file, workspaceId),
     uploadFilePath: (source) => uploadFilePath(bridge, source, workspaceId),
-    searchArtifacts: (kind) => refreshLibrary(bridge, kind, dispatch),
     archiveSession: (sessionId) => archiveSession(bridge, sessionId, workspaceId, dispatch),
     unarchiveSession: (sessionId) => unarchiveSession(bridge, sessionId, workspaceId, dispatch),
     setCapabilityEnabled: (id, enabled) => toggleCapability(bridge, id, enabled, dispatch),
@@ -157,26 +117,6 @@ async function openWorkspaceFolder(
  * 不重拉的话界面上仍是改之前那份：用户以为没生效，于是再点一次。
  * 而**开关没成功时不刷新**——那只会用一份没变的清单盖掉现状，看上去像是"改了又弹回去"。
  */
-/**
- * 资料库切类型时**再问一次宿主**。本地滤一份进页时的快照，装进去之后新产出的
- * 图/报告都看不见；而「全部类型」的那份快照也覆盖不了「只要 image」——得把 kind
- * 带进 `library.search-all`，让这一档仍然跨空间。
- *
- * **每次都带上限**（`LIBRARY_PAGE_LIMIT`）：实测有工作区的资料库索引是 61,162 条 /
- * 40 MB，不设上限时这一页拉一次就是几十兆过线。没回的件数经 `libraryOmitted` 进状态，
- * 页顶那句交代靠它——少显示必须说出来，不能悄悄少。
- */
-async function refreshLibrary(
-  bridge: HostBridge,
-  kind: string,
-  dispatch: (action: LiveAction) => void,
-): Promise<void> {
-  const page = await loadAllArtifacts(bridge, {
-    limit: LIBRARY_PAGE_LIMIT,
-    ...(kind === '' ? {} : { kind }),
-  });
-  dispatch({ type: 'hydrate', library: page.rows, libraryOmitted: page.omitted });
-}
 
 /**
  * 拨一个能力块。

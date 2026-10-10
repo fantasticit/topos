@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react';
 
-import { retrieveArtifact, retrieveThumbnail } from '@/app/composition/app-flows.js';
 import { composeTask } from '@/app/composition/compose-task.js';
 import type { HistoricalRun } from '@/app/composition/use-history-durations.js';
 import { localPagePreviewOf, type LiveAction } from '@/app/composition/live-state.js';
@@ -12,7 +11,6 @@ import { assetsOf } from '@/features/launchpad/data/index.js';
 import { inputHistoryOf, type TranscriptState } from '@/features/conversation/model/index.js';
 import { useStableArray } from '@/shared/lib/use-stable-array.js';
 import type { ListedAsset } from '@/platform/host/contracts/asset-listings.js';
-import type { ArtifactThumbnail } from '@/platform/host/contracts/artifact-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import {
   activeCatalogSurfaces,
@@ -94,22 +92,6 @@ export function useRootVisuals(
  * 集中在一个文件里，是因为根组件已经贴着 500 行上限；也让「哪些东西必须身份稳定」
  * 这件事只有一处可查。
  */
-
-/** 取原件与取缩略图两个口子。依赖只有 bridge（与注入的取件口）。 */
-export function useRetrievalPorts(
-  bridge: HostBridge | undefined,
-  onRetrieve: Parameters<typeof retrieveArtifact>[2],
-) {
-  const handleThumbnail = useCallback(
-    (id: string): Promise<ArtifactThumbnail> => retrieveThumbnail(bridge, id),
-    [bridge],
-  );
-  const handleRetrieve = useCallback(
-    (id: string, workspaceId?: string) => retrieveArtifact(bridge, id, onRetrieve, workspaceId),
-    [bridge, onRetrieve],
-  );
-  return { handleThumbnail, handleRetrieve };
-}
 
 /** 历史运行按列拆开的三份数组（耗时、收场时刻、运行标识）。 */
 export function useHistoricalColumns(runs: readonly HistoricalRun[]) {

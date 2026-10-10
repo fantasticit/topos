@@ -15,6 +15,7 @@ describe('插件界面平台能力契约', () => {
       'navigation.targets',
       'navigation.open',
       'conversation.current',
+      'conversation.list',
       'conversation.open',
       'conversation.replay',
       'input-request.current',

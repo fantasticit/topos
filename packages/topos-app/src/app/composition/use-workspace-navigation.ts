@@ -1,31 +1,23 @@
 import type { AppState } from '@/app/composition/app-state.js';
 import { type AppAction } from '@/app/composition/app-state.js';
-import type { HostActions } from '@/app/composition/host-actions.js';
 import { useAppShortcuts } from '@/app/routing/use-app-shortcuts.js';
 import { latestArtifactOf, runInFlight } from '@/features/conversation/model/index.js';
 import { visiblePagePreview, type PagePreviewState } from '@/features/conversation/index.js';
-import { openLibraryRow, type RetrievedPayload } from '@/features/library/index.js';
-import {
-  libraryIndexOf,
-  libraryItemOf,
-  type ArtifactExplanation,
-} from '@/features/library/model/index.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import type { FileExplanation } from '@/features/file-preview/index.js';
+import { openFileTarget, type FileEntry, type OpenedFile } from '@/features/file-sources/index.js';
+import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import { appMessage } from '@/shared/ui/app-statics.js';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 /** 按键已经被 preventDefault 吃掉，没有产物时不出声就等于快捷键坏了。 */
 const NO_ARTIFACT_NOTICE = '还没有可查看的产物文件。任务生成文件后，用这个快捷键即可在此打开。';
 
 interface WorkspaceNavigationInput {
-  library: readonly LibraryRow[];
+  files: readonly FileEntry[];
   /** 宿主接管下来的那个本机网页（`live-state.ts` 的 `pagePreview`）。 */
   pagePreview?: PagePreviewState | null | undefined;
-  onRetrieve: (
-    id: string,
-    workspaceId?: string,
-  ) => Promise<{ mediaType: string; bytes: string } | undefined>;
-  actions?: HostActions | undefined;
+  /** 对话里打开文件的那几个口子，一律按 owner 路由（`use-conversation-files.ts`）。 */
+  fileActions: ConversationFilePorts;
   onStop: () => void;
   current: AppState['sessions'][number] | undefined;
   state: AppState;
@@ -40,12 +32,12 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
   const [compactSidebarOpen, setCompactSidebarOpen] = useState(false);
   const [transcriptPreview, setTranscriptPreview] = useState<{
     readonly sessionId: string | null;
-    readonly item: RetrievedPayload & { id: string; name: string };
+    readonly item: OpenedFile;
   } | null>(null);
   const page = usePagePreview(props.pagePreview ?? null, state.currentSessionId, state.route);
   const [transcriptExplanation, setTranscriptExplanation] = useState<{
     readonly sessionId: string | null;
-    readonly value: ArtifactExplanation;
+    readonly value: FileExplanation;
   } | null>(null);
   const visiblePreview = visibleTranscriptPreview(
     transcriptPreview,
@@ -60,29 +52,15 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
    * 拿着**整行**去开预览。
    *
    * 与 `openTranscriptArtifact` 的分工：那一条只有 id，得回查当前会话那份产物清单
-   * （`props.library`）——而命令面板递过来的文件多半**不在**那份里（它搜的是整个
+   * （`props.files`）——而命令面板递过来的文件多半**不在**那份里（它搜的是整个
    * 工作区）。查不到就落到一个只有 id 的兜底行，预览标题于是印着裸产物标识而不是文件名。
    */
-  const openArtifactRow = (item: LibraryRow) => {
-    const sessionId = state.currentSessionId;
-    void openLibraryRow(
-      item,
-      {
-        // 出处由 `openLibraryRow` 从行上取了交出去，这里不再各补一遍。
-        onRetrieve: props.onRetrieve,
-        ...(props.actions === undefined ? {} : { onExplain: props.actions.explainArtifact }),
-      },
-      (value) => setTranscriptPreview(value === null ? null : { sessionId, item: value }),
-      (value) => setTranscriptExplanation(value === null ? null : { sessionId, value }),
-    );
-  };
-  /*
-   * **按标识查一条，用表不用扫。** 这一路挂在"点开转录里的一行产物"上：从前每点
-   * 一次就把整份产物表 `find` 一遍，而实测那份表有 61,094 行。表按行数组记忆一次，
-   * 一次重画只建一次（全文在 `library-index.ts`）。
-   */
-  const libraryIndex = useMemo(() => libraryIndexOf(props.library), [props.library]);
-  const openTranscriptArtifact = (id: string) => openArtifactRow(libraryItemOf(id, libraryIndex));
+  const { openFileEntry, openTranscriptArtifact } = fileOpenersOf(
+    props.fileActions,
+    state.currentSessionId,
+    setTranscriptPreview,
+    setTranscriptExplanation,
+  );
   const [searchOpen, setSearchOpen] = useState(false);
   /*
    * **这几条动作有两个消费者**：快捷键那一层，与命令面板里同名的那几条命令。
@@ -111,12 +89,12 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
         setTranscriptPreview(null);
         return;
       }
-      const artifact = latestArtifactOf(props.library, state.currentSessionId);
-      if (artifact === undefined) {
+      const latest = latestArtifactOf(props.files, state.currentSessionId);
+      if (latest === undefined) {
         void appMessage().info(NO_ARTIFACT_NOTICE);
         return;
       }
-      openTranscriptArtifact(artifact.id);
+      openFileEntry(latest);
     },
     onStop: props.onStop,
   };
@@ -141,7 +119,7 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     sidebarCollapsed,
     sidebarState,
     openTranscriptArtifact,
-    openArtifactRow,
+    openFileEntry,
     commands,
     busy,
     searchOpen,
@@ -173,7 +151,7 @@ function usePagePreview(page: PagePreviewState | null, sessionId: string | null,
 function visibleTranscriptPreview(
   preview: {
     readonly sessionId: string | null;
-    readonly item: RetrievedPayload & { id: string; name: string };
+    readonly item: OpenedFile;
   } | null,
   sessionId: string | null,
   route: AppState['route'],
@@ -189,4 +167,40 @@ function sessionValue<T>(
     return null;
   }
   return entry.item ?? entry.value ?? null;
+}
+
+/**
+ * 打开文件的两种入口。命令面板与检视分区交上来的是整条条目（owner 与出处都跟着走）；
+ * 转录与 `@` 提及交上来的只有 owner 给的不透明标识——按本会话见过的 owner 翻成引用，
+ * 翻不出（谁都没见过它、或两个 owner 撞号）就不打开，不拿裸标识挨个去问来源。
+ */
+function fileOpenersOf(
+  ports: ConversationFilePorts,
+  sessionId: string | null,
+  setPreview: (
+    value: { readonly sessionId: string | null; readonly item: OpenedFile } | null,
+  ) => void,
+  setExplanation: (
+    value: { readonly sessionId: string | null; readonly value: FileExplanation } | null,
+  ) => void,
+) {
+  const openFile = (target: Parameters<typeof openFileTarget>[0]) => {
+    void openFileTarget(
+      target,
+      ports,
+      (value) => setPreview(value === null ? null : { sessionId, item: value }),
+      (value) => setExplanation(value === null ? null : { sessionId, value }),
+    );
+  };
+  const openFileEntry = (entry: FileEntry) =>
+    openFile({ ref: entry, name: entry.name, removed: entry.removed });
+  const openTranscriptArtifact = (id: string) => {
+    const ref = ports.refOf(id);
+    if (ref === undefined) {
+      return;
+    }
+    const entry = ports.entryOf(id);
+    openFile({ ref, name: entry?.name ?? id, removed: entry?.removed });
+  };
+  return { openFileEntry, openTranscriptArtifact };
 }

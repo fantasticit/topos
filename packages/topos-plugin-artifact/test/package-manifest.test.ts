@@ -33,3 +33,23 @@ describe('产物插件清单', () => {
     expect(manifest.declares.runs).toEqual([{ id: 'artifact-runtime' }]);
   });
 });
+
+describe('产物插件的通用文件来源登记（U15）', () => {
+  it('经平台解析器登记一份来源，三个方法都是本插件自己的 control', async () => {
+    const { parseToposPluginManifest } = await import('@topos/plugin-contract');
+    const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
+
+    expect(parseToposPluginManifest(text).declares.fileSources).toEqual([
+      {
+        id: 'library-files',
+        title: '我的文件',
+        list: 'library.file-list',
+        read: 'library.retrieve',
+        thumbnail: 'library.thumbnail',
+        explain: 'library.file-explain',
+        reveal: 'library.reveal',
+        surface: 'library',
+      },
+    ]);
+  });
+});

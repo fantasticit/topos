@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
 import { sessionArtifactsOf, sessionFilesOf } from '@/features/conversation/model/session-files.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { asFileEntry } from '@/../test/fixtures/file-entries';
 
-const row = (id: string, sessionId: string): LibraryRow => ({
-  id,
-  name: `${id}.bin`,
-  kind: 'document',
-  status: 'available',
-  bytes: 1,
-  createdAt: 1,
-  mediaType: 'text/plain',
-  sessionId,
-});
+const row = (id: string, sessionId: string) =>
+  asFileEntry({
+    id,
+    name: `${id}.bin`,
+    kind: 'document',
+    status: 'available',
+    bytes: 1,
+    createdAt: 1,
+    mediaType: 'text/plain',
+    sessionId,
+  });
 
 describe('sessionFilesOf', () => {
   it('只留下当前会话的产物', () => {
@@ -26,12 +27,12 @@ describe('sessionFilesOf', () => {
   });
 
   it('同会话同内容只留一条：带后缀和不带后缀不并排', () => {
-    const withExt: LibraryRow = {
+    const withExt = {
       ...row('md', 's1'),
       name: '华为公司整体概览调研报告.md',
       bytes: 9100,
     };
-    const stem: LibraryRow = {
+    const stem = {
       ...row('stem', 's1'),
       name: '华为公司整体概览调研报告',
       bytes: 9100,

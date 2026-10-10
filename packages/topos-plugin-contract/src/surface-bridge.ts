@@ -9,6 +9,7 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'navigation.targets',
   'navigation.open',
   'conversation.current',
+  'conversation.list',
   'conversation.open',
   'conversation.replay',
   'input-request.current',
@@ -84,6 +85,7 @@ export type SurfacePlatformRequest =
   | { readonly capability: 'navigation.targets'; readonly input: Readonly<Record<never, never>> }
   | { readonly capability: 'navigation.open'; readonly input: { readonly handle: string } }
   | { readonly capability: 'conversation.current'; readonly input: Readonly<Record<never, never>> }
+  | { readonly capability: 'conversation.list'; readonly input: Readonly<Record<never, never>> }
   | {
       readonly capability: 'conversation.open';
       readonly input: { readonly workspaceId: string; readonly sessionId: string };
@@ -229,7 +231,11 @@ function parseConversationRequest(
   capability: string,
   input: Readonly<Record<string, unknown>>,
 ): SurfacePlatformRequest | null {
-  if (capability === 'conversation.current' || capability === 'conversation.replay') {
+  if (
+    capability === 'conversation.current' ||
+    capability === 'conversation.list' ||
+    capability === 'conversation.replay'
+  ) {
     return exactKeys(input, []) ? { capability, input: {} } : null;
   }
   if (capability === 'conversation.open') {

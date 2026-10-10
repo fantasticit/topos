@@ -30,7 +30,7 @@ import type { SummonPort, TeamPicker } from '@/features/launchpad/application/in
 import { type LaunchpadAsset } from '@/features/launchpad/model/index.js';
 import type { WorkspaceFilesPort } from '@/features/workspaces/application/index.js';
 import { NO_WORKSPACE_FILES, unreferenceableCount } from '@/features/workspaces/model/index.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import type { FileEntry } from '@/features/file-sources/index.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { cx } from '@/shared/lib/cx.js';
@@ -50,7 +50,7 @@ export interface ComposerDockProps {
   readonly placement: 'launchpad' | 'transcript' | 'hidden';
   readonly assets?: readonly LaunchpadAsset[] | undefined;
   readonly workspaces: readonly ListedWorkspace[];
-  readonly library: readonly LibraryRow[];
+  readonly files: readonly FileEntry[];
   readonly models: readonly ListedModel[];
   readonly currentModelId: string | null;
   readonly current: UiSession | undefined;
@@ -101,10 +101,10 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
     () =>
       composerFilesOf({
         workspaceFiles: workspaceFileRows,
-        library: props.library,
+        files: props.files,
         sessionId: state.currentSessionId,
       }),
-    [workspaceFileRows, props.library, state.currentSessionId],
+    [workspaceFileRows, props.files, state.currentSessionId],
   );
   const unreferenceable = useMemo(
     () => unreferenceableCount(workspaceFileRows),
