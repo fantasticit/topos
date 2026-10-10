@@ -8,10 +8,10 @@ import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
-import { mixedSupervisor } from '@host-test/external-conversation-fixture.js';
-import { pollExternal } from '@host-test/external-poll.js';
+import { mixedSupervisor } from '../../fixtures/external-conversation-fixture.js';
+import { pollExternal } from '../../fixtures/external-poll.js';
 import { disposeTestHost, drainingDriver, provisionModel, tempHome } from '@host-test/support.js';
-import { ToposHost } from '@host-test/test-host.js';
+import { ToposHost } from '../../fixtures/external-test-host.js';
 import { externalProjectNote } from '../../fixtures/external-project-note.js';
 
 it('主模型运行中 @ 外部 Agent：先排平台队列，这一轮收尾后放行并带着原目录执行', async () => {

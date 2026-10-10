@@ -36,8 +36,8 @@ import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
 import { summonFactsOf } from '@/run-wiring-summon.js';
 import type { WiringInput } from '@/run-wiring-types.js';
 import { readSessionSummon, writeSessionSummon } from '@/session-summon.js';
-import { mixedSupervisor, promptBody } from '@host-test/external-conversation-fixture.js';
-import { pollExternal } from '@host-test/external-poll.js';
+import { mixedSupervisor, promptBody } from '../fixtures/external-conversation-fixture.js';
+import { pollExternal } from '../fixtures/external-poll.js';
 import { SAMPLE_PROFILE } from '@host-test/support.js';
 
 import {

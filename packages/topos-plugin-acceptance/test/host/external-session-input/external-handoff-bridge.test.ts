@@ -2,10 +2,10 @@ import { EXTERNAL_MESSAGE_EVENT } from '@topos/plugin-external-agent';
 import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import type { ProcessSupervisor } from '@topos/plugin-external-agent';
-import { ToposHost } from '@host-test/test-host.js';
+import { ToposHost } from '../../fixtures/external-test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
-import { mixedSupervisor } from '@host-test/external-conversation-fixture.js';
-import { pollExternal } from '@host-test/external-poll.js';
+import { mixedSupervisor } from '../../fixtures/external-conversation-fixture.js';
+import { pollExternal } from '../../fixtures/external-poll.js';
 import { disposeTestHost, tempHome } from '@host-test/support.js';
 import type { AgentEnvelope } from '@/types.js';
 

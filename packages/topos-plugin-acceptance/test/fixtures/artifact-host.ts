@@ -19,13 +19,13 @@ import {
 import type { ToposHost } from '@/host.js';
 import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
 
-import { TEST_PLUGIN_CATALOG } from '@host-test/capability-fixture.js';
+import { OFFICIAL_PLUGIN_CATALOG } from './official-plugin-catalog.js';
 import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
 import { withHost } from '@host-test/support.js';
 
 export const ARTIFACT_PLUGIN_ID = '@topos/plugin-artifact';
 
-export const ARTIFACT_PLUGIN_CATALOG = TEST_PLUGIN_CATALOG.filter(
+export const ARTIFACT_PLUGIN_CATALOG = OFFICIAL_PLUGIN_CATALOG.filter(
   (entry) => entry.manifest.id === ARTIFACT_PLUGIN_ID,
 );
 

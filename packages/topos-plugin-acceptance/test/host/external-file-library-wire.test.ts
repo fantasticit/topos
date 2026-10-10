@@ -26,11 +26,11 @@ import {
   artifactFrameOf,
   artifactLibraryFor,
 } from '@topos/plugin-artifact';
-import { ToposHost } from '@host-test/test-host.js';
+import { ToposHost } from '../fixtures/external-test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { replayHistoryInto } from '@/history-replay.js';
-import { mixedSupervisor } from '@host-test/external-conversation-fixture.js';
-import { pollExternal } from '@host-test/external-poll.js';
+import { mixedSupervisor } from '../fixtures/external-conversation-fixture.js';
+import { pollExternal } from '../fixtures/external-poll.js';
 import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
 import workPlugin from '@test-plugin/work';
 import { externalAgentPlugin } from '@topos/plugin-external-agent';

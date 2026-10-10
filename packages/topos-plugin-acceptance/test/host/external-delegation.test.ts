@@ -8,7 +8,7 @@ import { dispatchControl } from '@/control.js';
 import { externalRuntimeFor, externalRuntimeIfOpen } from '@/external-agent-runtime.js';
 import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
 import { bindExternalSession, upsertExternalProfile } from '@topos/plugin-external-agent';
-import { externalWireFixture } from '@host-test/external-wire-fixture.js';
+import { externalWireFixture } from '../fixtures/external-wire-fixture.js';
 import type { TransportContext, TransportRequest } from '@topos/core';
 
 import {

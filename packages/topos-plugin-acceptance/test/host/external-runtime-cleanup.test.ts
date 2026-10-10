@@ -3,7 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ExternalManager } from '@topos/plugin-external-agent';
-import { ToposHost } from '@test/test-host.js';
+import { ToposHost } from '../fixtures/external-test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 
 afterEach(() => vi.restoreAllMocks());

@@ -13,8 +13,8 @@ import { openSessionLog, SESSION_HOLDER_UNAVAILABLE_MESSAGE, sessionHolderOf } f
 import { upsertExternalProfile } from '@topos/plugin-external-agent';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
-import { ToposHost } from '@host-test/test-host.js';
-import { externalWireFixture } from '@host-test/external-wire-fixture.js';
+import { ToposHost } from '../../fixtures/external-test-host.js';
+import { externalWireFixture } from '../../fixtures/external-wire-fixture.js';
 
 it('认领后写下归属；重启后插件缺席，提交 fail-closed 且不交主模型', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-held-session-'));

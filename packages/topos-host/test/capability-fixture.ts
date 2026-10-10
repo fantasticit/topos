@@ -1,42 +1,32 @@
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { parseToposPluginManifest } from '@topos/plugin-contract';
-import {
-  parsePluginDistributionPolicy,
-  type PluginRuntimeCatalogEntry,
-} from '@topos/plugin-runtime';
+import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 
-import { capabilityBlocksFromManifests } from '@/host-capabilities.js';
+import { syntheticPluginCatalog, syntheticPluginManifest } from './synthetic-plugin.js';
 
-const WORKSPACE_ROOT = path.resolve(process.cwd(), '../..');
-const POLICY = parsePluginDistributionPolicy(
-  readFileSync(path.join(WORKSPACE_ROOT, 'distribution/topos-plugin-bundles.json'), 'utf8'),
-);
-const DESKTOP_PROFILE = POLICY.profiles.desktop;
-if (DESKTOP_PROFILE === undefined) {
-  throw new Error('插件发行策略缺少 desktop profile。');
-}
-
-const MANIFESTS = DESKTOP_PROFILE.plugins.map((selection) => {
-  const directory = selection.package.replace('@topos/', 'topos-');
-  return parseToposPluginManifest(
-    readFileSync(path.join(WORKSPACE_ROOT, 'packages', directory, 'package.json'), 'utf8'),
-  );
-});
-
-export const CAPABILITY_BLOCKS = capabilityBlocksFromManifests(MANIFESTS);
-
-export const TEST_PLUGIN_CATALOG: readonly PluginRuntimeCatalogEntry[] = MANIFESTS.map(
-  (manifest) => ({
-    manifest,
-    source: 'bundled',
-    nativeCapabilities: [],
-    packageRoot: path.join(WORKSPACE_ROOT, 'packages', manifest.id.replace('@topos/', 'topos-')),
-    digest: `fixture:${manifest.id}`,
-    state: 'active',
+/**
+ * 平台用例的缺省插件目录：**只含合成清单**，不读取发行策略、不碰任何官方插件包（总体设计
+ * §20.1）。删掉或清空任何一个官方插件都不该让平台用例变红；需要官方插件真实清单的接线用例
+ * 在 `@topos/plugin-acceptance` 里装配。
+ *
+ * 条目声明一格 Embedding 模型槽：模型绑定与辅助模型通道的平台用例要一格可绑定的槽。
+ */
+export const TEST_PLUGIN_CATALOG: readonly PluginRuntimeCatalogEntry[] = syntheticPluginCatalog([
+  syntheticPluginManifest({
+    id: '@fixture/platform-alpha',
+    key: 'fixture-alpha',
+    title: '合成能力甲',
+    modelSlots: [
+      {
+        key: 'fixture.alpha:vector',
+        title: '合成向量模型',
+        optional: true,
+        requirements: { anyOf: [{ purpose: 'embedding', inputModalities: ['text'] }] },
+      },
+    ],
   }),
-);
+]);
 
 /**
  * 一份**合成**的目录条目：只登记一种派生会话记号。宿主对派生会话的归属只来自目录，用例用它
