@@ -25,6 +25,7 @@ describe('团队插件入口', () => {
       'control:agent.remove',
       'control:agent.save',
       'control:team.blackboard.read',
+      'control:team.mentions.list',
       'control:team.read',
       'control:team.remove',
       'control:team.save',

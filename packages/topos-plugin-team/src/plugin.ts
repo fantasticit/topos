@@ -25,6 +25,7 @@ import { createTeamWorkExecutorProvider } from './work-executor.js';
 import { teamRunContribution } from './run-contribution.js';
 import { AGENT_CONTROL_METHODS, agentControl } from './node/agent-control.js';
 import { TEAM_CONTROL_METHODS, teamControl } from './node/team-control.js';
+import { TEAM_VIEW_METHODS, teamViewControl } from './node/team-views.js';
 import { packageMembersProjection, teamSummonProvider } from './node/summon-catalog.js';
 import { MEMBER_RUNTIMES_SLOT } from './member-runtimes.js';
 
@@ -54,6 +55,10 @@ const plugin: ToposPluginModule = Object.freeze({
     }
     for (const method of TEAM_CONTROL_METHODS) {
       registrar.register('control', method, teamControl);
+    }
+    // 平台通用界面的只读视图：`@` 候选（design §23.21）。
+    for (const method of TEAM_VIEW_METHODS) {
+      registrar.register('control', method, teamViewControl);
     }
     registrar.register('lifecycle', 'team-session', lifecycle.contribution);
     registrar.register('run', 'team-runtime', teamRunContribution());

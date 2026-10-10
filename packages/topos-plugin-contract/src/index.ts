@@ -11,6 +11,10 @@ export { TOOL_SUBJECT_MAX_FIELDS } from './tool-declaration.js';
 export { DERIVED_SESSION_MARK_GRAMMAR } from './derived-session-declaration.js';
 export { METRIC_KEY_GRAMMAR, METRIC_TITLE_LIMIT } from './metric-declaration.js';
 export { FILE_SOURCE_TITLE_LIMIT } from './file-source-declaration.js';
+export {
+  MENTION_SOURCE_HINT_LIMIT,
+  MENTION_SOURCE_TITLE_LIMIT,
+} from './mention-source-declaration.js';
 export { parseProcessPermissionsV1 } from './process-capability.js';
 export { parsePluginMigrationDeclaration } from './migration-declaration.js';
 export {
@@ -39,6 +43,7 @@ export {
   type PluginLegacySourceDeclaration,
   type PluginMetricDeclaration,
   type PluginFileSourceDeclaration,
+  type PluginMentionSourceDeclaration,
   type PluginMigrationDeclaration,
   type PluginMigrationTargetDeclaration,
   type PluginProtocolNegotiation,

@@ -62,7 +62,7 @@ function configuredExecutionOf(profile: AgentProfile): MemberExecutionRuntime {
 }
 
 /** 按稳定专家标识（与档案标识）索引的运行环境；档案标识优先于同专家的另一份档案。 */
-function executionByExpertOf(
+export function executionByExpertOf(
   profiles: readonly AgentProfile[],
 ): ReadonlyMap<string, MemberExecutionRuntime> {
   const byExpert = new Map<string, MemberExecutionRuntime>();

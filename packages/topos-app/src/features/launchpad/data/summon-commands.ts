@@ -11,7 +11,7 @@ import { type SessionScope } from '@/features/launchpad/model/summon-scope.js';
  *
  * ## 失败一律往上抛
  *
- * 与 `listTeamOptions` 同一条，那条注释是用三次实测换来的：`catch { return [] }` 让
+ * 那条规矩是用三次实测换来的：`catch { return [] }` 让
  * 一次失败与「这台机器上一个都没装」在屏幕上完全同形，而两者的下一步毫无关系。
  * 该怎么收场是调用方的事（`use-summon.ts` 接了 `onError`），这一层只负责说实话。
  */

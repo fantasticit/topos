@@ -152,6 +152,14 @@ export default defineConfig({
           __dirname,
           '../topos-app/src/features/file-sources/model/file-sources.ts',
         ),
+        '@topos/app/mention-sources': path.resolve(
+          __dirname,
+          '../topos-app/src/features/mention-sources/application/use-mention-candidates.ts',
+        ),
+        '@topos/app/mention-source-model': path.resolve(
+          __dirname,
+          '../topos-app/src/features/mention-sources/model/mention-sources.ts',
+        ),
         '@topos/app/inspector-sections-model': path.resolve(
           __dirname,
           '../topos-app/src/app/composition/inspector-sections-model.ts',

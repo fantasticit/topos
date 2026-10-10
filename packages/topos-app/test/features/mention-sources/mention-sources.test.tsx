@@ -1,0 +1,186 @@
+/**
+ * 通用 `@` 候选提供者（design §23.21）：来源取自运行中插件、条目归属由平台按被调来源标注、
+ * 过期答复丢弃、调用一律显式带 owner。
+ */
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  dormantMentionSourcesOf,
+  matchingMentions,
+  mentionHintOf,
+  mentionSectionOf,
+  mentionSourcesOf,
+  useMentionCandidates,
+  type MentionSource,
+} from '@/features/mention-sources/index.js';
+
+const SOURCE: MentionSource = {
+  owner: '@fixture/a',
+  id: 'people',
+  title: '可点名的 Agent',
+  hint: '可点名对象',
+  list: 'people.list',
+};
+
+function row(
+  id: string,
+  state: string,
+  sources: readonly unknown[] = [{ ...SOURCE, owner: undefined }],
+) {
+  return {
+    id,
+    state,
+    capability: { title: `${id} 的标题` },
+    mentionSources: sources as never,
+  };
+}
+
+describe('目录里的来源', () => {
+  it('只取运行中插件，按 (owner, id) 排序；停用插件的来源只留标题给提示行', () => {
+    const catalog = [
+      row('@fixture/b', 'active'),
+      row('@fixture/a', 'degraded'),
+      row('@fixture/c', 'disabled'),
+      row('@fixture/d', 'active', []),
+    ];
+
+    expect(mentionSourcesOf(catalog).map((one) => one.owner)).toEqual(['@fixture/a', '@fixture/b']);
+    expect(dormantMentionSourcesOf(catalog)).toEqual([
+      { owner: '@fixture/c', title: '@fixture/c 的标题' },
+    ]);
+  });
+});
+
+describe('一份来源的答复', () => {
+  it('归属一律按被调来源标注，答复里自称的归属不认；缺名称或标识的整条丢；同标识只留第一条', () => {
+    const section = mentionSectionOf(
+      {
+        items: [
+          { id: 'x', label: '甲', owner: '@fixture/other', source: 'forged', detail: '说明' },
+          { id: 'x', label: '甲二' },
+          { id: 'y' },
+          { label: '无标识' },
+          {
+            id: 'z',
+            label: '丙',
+            avatar: { id: 'pkg', path: 'a.png' },
+            seed: 's',
+            product: 'codex',
+          },
+        ],
+      },
+      SOURCE,
+    );
+
+    expect(section).toEqual({
+      owner: '@fixture/a',
+      source: 'people',
+      title: '可点名的 Agent',
+      hint: '可点名对象',
+      candidates: [
+        { owner: '@fixture/a', source: 'people', id: 'x', label: '甲', detail: '说明' },
+        {
+          owner: '@fixture/a',
+          source: 'people',
+          id: 'z',
+          label: '丙',
+          avatar: { id: 'pkg', path: 'a.png' },
+          seed: 's',
+          product: 'codex',
+        },
+      ],
+    });
+    expect(
+      mentionSectionOf(
+        { items: Array.from({ length: 9 }, (_, i) => ({ id: `i${String(i)}`, label: 'x' })) },
+        SOURCE,
+        3,
+      ).candidates,
+    ).toHaveLength(3);
+  });
+
+  it('按针过滤、空节不摆；提示取第一节有候选且声明了提示的来源', () => {
+    const sections = [
+      mentionSectionOf({ items: [{ id: 'a', label: '甲' }] }, { ...SOURCE, hint: undefined }),
+      mentionSectionOf(
+        { items: [{ id: 'b', label: '乙', detail: '评审' }] },
+        { ...SOURCE, id: 'more' },
+      ),
+    ];
+
+    expect(matchingMentions(sections, '评审').map((one) => one.source)).toEqual(['more']);
+    expect(mentionHintOf(sections)).toBe('可点名对象');
+    expect(mentionHintOf([])).toBeUndefined();
+  });
+});
+
+describe('取用', () => {
+  it('显式带 owner 与作用域调用；作用域在答复回来前变了，那一份答复丢弃', async () => {
+    const resolvers: ((value: unknown) => void)[] = [];
+    const call = vi.fn(
+      () =>
+        new Promise<unknown>((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
+    const catalog = [row('@fixture/a', 'active')];
+    const { result, rerender } = renderHook(
+      (props: { sessionId: string }) =>
+        useMentionCandidates({
+          bridge: { call },
+          catalog,
+          scope: {
+            workspaceId: 'w',
+            sessionId: props.sessionId,
+            summon: { provider: '@fixture/a', id: 'g' },
+          },
+        }),
+      { initialProps: { sessionId: 's1' } },
+    );
+
+    expect(call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: '@fixture/a',
+      method: 'people.list',
+      params: {
+        workspaceId: 'w',
+        sessionId: 's1',
+        limit: 50,
+        summon: { provider: '@fixture/a', id: 'g' },
+      },
+    });
+    rerender({ sessionId: 's2' });
+    await act(async () => {
+      resolvers[0]?.({ items: [{ id: 'old', label: '上一条会话的' }] });
+      await Promise.resolve();
+    });
+    expect(result.current.sections).toEqual([]);
+    await act(async () => {
+      resolvers[1]?.({ items: [{ id: 'new', label: '这一条会话的' }] });
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(result.current.sections[0]?.candidates.map((one) => one.id)).toEqual(['new']);
+    });
+  });
+
+  it('一份来源失败不连累别的', async () => {
+    const call = vi.fn(async (_method: string, params?: Record<string, unknown>) => {
+      if (params?.pluginId === '@fixture/a') {
+        throw new Error('down');
+      }
+      return { items: [{ id: 'ok', label: '可用' }] };
+    });
+    const { result } = renderHook(() =>
+      useMentionCandidates({
+        bridge: { call },
+        catalog: [row('@fixture/a', 'active'), row('@fixture/b', 'active')],
+        scope: { workspaceId: 'w' },
+      }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.sections.map((one) => one.owner)).toEqual(['@fixture/b']);
+    });
+  });
+});

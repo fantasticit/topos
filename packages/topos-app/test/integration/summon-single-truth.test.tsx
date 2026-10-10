@@ -129,7 +129,7 @@ describe('看板跟着召唤那一份走', () => {
     render(<App initial={withSession()} bridge={host} />);
 
     await openSlash(user);
-    await pick(user, '[data-slash-menu] [data-asset-kind="summon-team"][data-asset-id="review"]');
+    await pick(user, '[data-slash-menu] [data-asset-kind="summon-group"][data-asset-id="review"]');
 
     /*
      * 轮询期限放宽到 5s：整份用例并发跑时这一串（打开 `/` → 点中 → 落盘 → 读板）
@@ -198,7 +198,7 @@ describe('芯片与 / 说的是同一件事', () => {
     );
 
     await openSlash(user);
-    await pick(user, '[data-slash-menu] [data-asset-kind="summon-team"][data-asset-id="review"]');
+    await pick(user, '[data-slash-menu] [data-asset-kind="summon-group"][data-asset-id="review"]');
 
     await waitFor(
       () => {

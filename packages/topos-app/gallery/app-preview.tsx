@@ -247,6 +247,9 @@ function previewBridge() {
     retrieve: { mediaType: 'text/markdown', bytes: PREVIEW_MD },
     thumbnail: { state: 'ready', mediaType: 'image/png', bytes: PREVIEW_PNG },
     files: LIBRARY,
+    mentions: TEAM_LISTING.members
+      .filter((one) => one.role !== 'leader')
+      .map((one) => ({ id: one.id, label: one.name, detail: `@${one.id} · 小搭内置` })),
   });
   /*
    * 首轮拉取（`bootstrapHost`）问的就是这两条，而它们的答案决定了引导页判不判成

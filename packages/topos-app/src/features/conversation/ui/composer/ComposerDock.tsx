@@ -26,7 +26,8 @@ import { SubmitError, type SubmitErrorProps } from '@/features/conversation/ui/S
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
 import { ComposerQueue } from '@/features/conversation/ui/queue/ComposerQueue.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
-import type { SummonPort, TeamPicker } from '@/features/launchpad/application/index.js';
+import type { SummonPort } from '@/features/launchpad/application/index.js';
+import type { MentionPort } from '@/features/mention-sources/index.js';
 import { type LaunchpadAsset } from '@/features/launchpad/model/index.js';
 import type { WorkspaceFilesPort } from '@/features/workspaces/application/index.js';
 import { NO_WORKSPACE_FILES, unreferenceableCount } from '@/features/workspaces/model/index.js';
@@ -59,7 +60,8 @@ export interface ComposerDockProps {
   readonly actions?: ComposerUploads<File> | undefined;
   readonly lastError: string;
   readonly submitError?: SubmitErrorProps | undefined;
-  readonly teamPicker?: TeamPicker | undefined;
+  /** 插件经通用 `@` 候选提供者贡献的候选（design §23.21），原样递给 `AppComposer`。 */
+  readonly mentions?: MentionPort | undefined;
   readonly summon?: SummonPort | undefined;
   /**
    * 插件贡献的斜杠命令。**原样递给 `AppComposer`，这一层不判任何东西**：
@@ -237,7 +239,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
           return pending === undefined ? {} : { pending };
         })()}
         onAnswer={props.onAnswer}
-        {...(props.teamPicker === undefined ? {} : { teamPicker: props.teamPicker })}
+        {...(props.mentions === undefined ? {} : { mentions: props.mentions })}
         {...(props.summon === undefined ? {} : { summon: props.summon })}
         {...(props.commands === undefined ? {} : { commands: props.commands })}
       />

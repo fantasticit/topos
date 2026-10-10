@@ -59,6 +59,10 @@ function previewFileList(rows: readonly PreviewFileRow[], params: unknown) {
   };
 }
 
+/** 合成的 `@` 候选来源（design §23.21）。 */
+export const PREVIEW_MENTION_OWNER = '@preview/mentions';
+const PREVIEW_MENTION_METHOD = 'people.list';
+
 export const PREVIEW_PLUGIN_CATALOG = [
   {
     id: PREVIEW_FILE_OWNER,
@@ -88,6 +92,22 @@ export const PREVIEW_PLUGIN_CATALOG = [
       { id: 'files', title: '我的文件', ...PREVIEW_FILE_METHODS, surface: 'files-page' },
     ],
   },
+  /*
+   * 合成的通用 `@` 候选来源（design §23.21）：只在会话召唤了什么时答候选，与真实插件同一种调用。
+   */
+  {
+    id: PREVIEW_MENTION_OWNER,
+    version: '0.0.1',
+    digest: 'sha256:preview-mentions',
+    source: 'bundled',
+    state: 'active',
+    capability: { title: '候选', description: '合成 @ 候选来源', icon: null },
+    controls: [PREVIEW_MENTION_METHOD],
+    surfaces: [],
+    mentionSources: [
+      { id: 'members', title: '当前小队成员', hint: '小队成员', list: PREVIEW_MENTION_METHOD },
+    ],
+  },
   {
     id: 'fixture.desktop-pet',
     version: '0.0.1',
@@ -105,6 +125,8 @@ export function createPreviewPluginFixture(input: {
   readonly retrieve: unknown;
   readonly thumbnail: unknown;
   readonly files: readonly PreviewFileRow[];
+  /** 会话召唤了什么时 `@` 候选来源答的那几条（缺省即不答候选）。 */
+  readonly mentions?: readonly Readonly<Record<string, unknown>>[];
 }) {
   return {
     catalog: PREVIEW_PLUGIN_CATALOG,
@@ -112,6 +134,10 @@ export function createPreviewPluginFixture(input: {
       const call = params as { pluginId?: unknown; method?: unknown; params?: unknown } | undefined;
       if (call?.pluginId === 'fixture.desktop-pet' && call.method === 'desktop-pet.pets.list') {
         return input.pets;
+      }
+      if (call?.pluginId === PREVIEW_MENTION_OWNER && call.method === PREVIEW_MENTION_METHOD) {
+        const summoned = (call.params as { summon?: unknown } | undefined)?.summon !== undefined;
+        return { items: summoned ? (input.mentions ?? []) : [] };
       }
       if (call?.pluginId === PREVIEW_FILE_OWNER) {
         if (call.method === PREVIEW_FILE_METHODS.list) {

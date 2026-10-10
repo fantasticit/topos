@@ -120,7 +120,16 @@
         "team.save",
         "team.read",
         "team.remove",
-        "team.blackboard.read"
+        "team.blackboard.read",
+        "team.mentions.list"
+      ],
+      "mentionSources": [
+        {
+          "id": "members",
+          "title": "当前小队成员",
+          "hint": "小队成员",
+          "list": "team.mentions.list"
+        }
       ],
       "surfaces": [
         {

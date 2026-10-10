@@ -55,43 +55,26 @@ describe('斜杠清单', () => {
     expect(picks[0]).toMatchObject({ id: 'engineer', title: '寇豆码 · 开发工程师' });
   });
 
-  it('工作区团队与内置团队都可列出并保持稳定顺序', () => {
+  it('召唤目录的一组排在专家之前，选中即按其来源召唤', () => {
     const picks = slashPicks({
       experts,
-      teams: [
-        { id: 'review', provider: '@fixture/roster', builtin: false },
-        { id: 'research-brief', provider: 'expert-package', builtin: true },
-      ],
-      needle: '',
-    });
-
-    expect(picks.map((item) => item.kind)).toEqual(['expert', 'team', 'team']);
-    expect(picks.filter((item) => item.kind === 'team').map((item) => item.id)).toEqual([
-      'review',
-      'research-brief',
-    ]);
-  });
-
-  it('团队使用声明的展示名与介绍', () => {
-    const picks = slashPicks({
-      experts: [],
-      teams: [
+      summonGroups: [
         {
+          kind: 'group',
           id: 'review',
           provider: '@fixture/roster',
-          builtin: false,
-          displayName: '评审团',
-          description: '把变更评审到可以合并',
-        },
+          lead: 'lead',
+          members: [],
+          displayName: '评审组',
+        } as never,
       ],
       needle: '',
     });
 
-    expect(picks[0]).toMatchObject({
-      id: 'review',
-      title: '评审团',
-      summary: '把变更评审到可以合并',
-    });
+    expect(picks.map((item) => [item.kind, item.id, item.provider])).toEqual([
+      ['summon-group', 'review', '@fixture/roster'],
+      ['expert', 'reviewer', undefined],
+    ]);
   });
 });
 

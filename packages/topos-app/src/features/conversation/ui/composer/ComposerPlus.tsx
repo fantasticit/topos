@@ -17,8 +17,8 @@ import menu from '@/shared/ui/composer-menu.module.css';
  *
  * ## 这不是把撤掉的那套搬回来
  *
- * 上一轮撤掉的是 `ComposerTeam.tsx` 那条链：一个 96 行、**从未被任何文件 import**
- * 的组件，加上 `ComposerPlus` 上五个"调用方老实传着、渲染体一个字都不读"的死 prop。
+ * 上一轮撤掉的是一个选人组件那条链：96 行、**从未被任何文件 import**，加上 `ComposerPlus`
+ * 上五个"调用方老实传着、渲染体一个字都不读"的死 prop。
  * 那次的病不是「`+` 里不该有第二档」，是**签名里写着的东西没有一处真的读它**，而
  * TypeScript 不会为此报一个字、屏幕上也看不出区别。
  *
@@ -32,19 +32,18 @@ import menu from '@/shared/ui/composer-menu.module.css';
  * 第三条尤其要紧：`AppComposer.tsx` 那条注释写死过它的反面——「用户选了，界面上有个
  * 漂亮的芯片，而运行时一切照旧」，且不报错。
  */
-type PlusPane = 'root' | 'summon-expert' | 'summon-team';
+type PlusPane = 'root' | 'summon-expert' | 'summon-group';
 
 /** 召唤那两档各自的样子。**一张表，两处（档位按钮与二级面板）读同一份。** */
 const SUMMON_PANES = [
   { pane: 'summon-expert' as const, label: 'Agent', icon: Robot },
-  { pane: 'summon-team' as const, label: 'Agent 小队', icon: UsersThree },
+  { pane: 'summon-group' as const, label: 'Agent 小队', icon: UsersThree },
 ];
 
 /**
  * **入参就是这一档剩下的全部。**
  *
- * 专家与团队撤掉那一轮，`onPickExpert` / `teams` / `currentTeam` / `onPickTeam` /
- * `onOpenTeams` 五个入参留在了签名里，调用方也老实传着，而渲染体一个字都不读。
+ * 选人入口撤掉那一轮，五个入参留在了签名里，调用方也老实传着，而渲染体一个字都不读。
  * 那不是"留着以后用"——TypeScript 不会为此报一个字，屏幕上也看不出区别，于是它能
  * 一直躺着。**签名里只留读得到的那几个**，多一个就是一句没人验证的承诺。
  */
@@ -69,7 +68,7 @@ export function ComposerPlus(props: {
     setOpen(null);
   });
   const cardsOf = (which: PlusPane): readonly SummonCard[] =>
-    which === 'summon-team' ? (props.summon?.groups ?? []) : (props.summon?.experts ?? []);
+    which === 'summon-group' ? (props.summon?.groups ?? []) : (props.summon?.experts ?? []);
   const takeSummon = (ref: SummonRef): void => {
     props.summon?.onSummon?.(ref);
     setOpen(null);
@@ -118,7 +117,7 @@ export function ComposerPlus(props: {
               </>
             )}
           </div>
-          {pane === 'summon-expert' || pane === 'summon-team' ? (
+          {pane === 'summon-expert' || pane === 'summon-group' ? (
             <SummonPicker
               cards={cardsOf(pane)}
               summoned={props.summon?.summoned ?? null}

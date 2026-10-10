@@ -75,7 +75,8 @@ import {
   sessionMaterializationPending,
 } from '@/features/conversation/model/index.js';
 import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
-import { useSummon, useTeamPicker } from '@/features/launchpad/application/index.js';
+import { useSummon } from '@/features/launchpad/application/index.js';
+import { useMentionCandidates } from '@/features/mention-sources/index.js';
 import { avatarsByAgentOf, summonedGroupOf } from '@/features/launchpad/model/index.js';
 import { useWorkspaceFiles } from '@/features/workspaces/application/index.js';
 import { canControlDesktopSystem } from '@/platform/desktop/desktop-system.js';
@@ -246,11 +247,14 @@ export function AppWorkspace(props: AppProps) {
     () => avatarsByAgentOf({ experts: summon.experts, groups: summon.groups }),
     [summon.experts, summon.groups],
   );
-  const teamPicker = useTeamPicker({
-    service: catalogService,
-    workspaceId: state.workspaceId,
-    summon,
-    onError: reportTo(dispatchLive),
+  const mentions = useMentionCandidates({
+    bridge,
+    catalog: live.pluginCatalog,
+    scope: {
+      workspaceId: state.workspaceId,
+      sessionId: state.currentSessionId ?? undefined,
+      summon: summon.summoned,
+    },
   });
   /*
    * 技能页上那句「另有 N 个技能由已安装的专家提供」。**自带技能跟着主人走**那条裁决
@@ -599,7 +603,7 @@ export function AppWorkspace(props: AppProps) {
                   sandboxMode: state.sandboxMode,
                   dispatchLive,
                 })}
-                teamPicker={teamPicker}
+                mentions={mentions}
                 summon={summon}
                 queue={queue}
                 workspaceFiles={workspaceFiles}

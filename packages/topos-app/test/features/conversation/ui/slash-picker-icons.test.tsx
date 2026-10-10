@@ -1,4 +1,4 @@
-/** 专家、专家团与命令使用稳定且可区分的类别图标。 */
+/** 专家、召唤得动的一组与命令使用稳定且可区分的类别图标。 */
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -28,18 +28,18 @@ function renderPicks(items: readonly SlashPick[]) {
 describe('斜杠清单的类别图标', () => {
   /**
    * **同一类的两档必须同形。** 专家有两个来路（工作区里的配置卡、召唤得动的专家包），
-   * 团队同理；它们在用户眼里是同一种东西，两枚不同的图标只会让类别这一级失效。
+   * 它们在用户眼里是同一种东西，两枚不同的图标只会让类别这一级失效；召唤得动的一组另有一枚。
    */
-  it('专家的两档同形，专家团的两档同形', () => {
+  it('专家的两档同形，一组与专家不同形', () => {
     renderPicks([
       pick('expert', 'engineer'),
       pick('summon-expert', 'gpt-researcher'),
-      pick('team', 'software-company'),
-      pick('summon-team', 'gpt-researcher-team'),
+      pick('summon-group', 'research-group'),
     ]);
 
     expect(iconOf('engineer')).toBe(iconOf('gpt-researcher'));
-    expect(iconOf('software-company')).toBe(iconOf('gpt-researcher-team'));
+    expect(iconOf('research-group')).toBe('users-round');
+    expect(iconOf('research-group')).not.toBe(iconOf('engineer'));
   });
 
   /**
