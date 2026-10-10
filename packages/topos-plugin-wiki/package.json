@@ -200,7 +200,8 @@
   },
   "topos": {
     "runtimeDependencies": [
-      "@topos/core"
+      "@topos/core",
+      "@topos/plugin-node-api"
     ]
   }
 }

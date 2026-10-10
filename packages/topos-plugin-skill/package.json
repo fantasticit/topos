@@ -182,5 +182,13 @@
   },
   "sideEffects": [
     "**/*.css"
-  ]
+  ],
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api",
+      "@topos/skills",
+      "sharp"
+    ]
+  }
 }

@@ -141,27 +141,37 @@ describe('桌面端铺包与官方插件', () => {
     }
   });
 
-  it('把 sharp 的平台可选原生链铺进 desktop catalog，并能从插件入口真实解码 WebP', async () => {
+  it('把 sharp 的平台可选原生链铺进 desktop catalog，并能从每个声明它的插件入口真实解码 WebP', async () => {
     const matches = catalog.entries.filter((entry) =>
       manifestOf(entry).topos?.runtimeDependencies?.includes('sharp'),
     );
-    expect(matches).toHaveLength(1);
-    const entry = matches[0]!;
-    const manifest = manifestOf(entry);
-    const packageRoot = path.join(catalogRoot, entry.packageRoot);
-    expect(manifest.files).toContain('assets');
-    const fixture = (
-      await readdir(path.join(packageRoot, 'assets'), {
-        recursive: true,
-        withFileTypes: true,
-      })
-    )
-      .filter((file) => file.isFile() && file.name.endsWith('.webp'))
-      .map((file) => path.join(file.parentPath, file.name))
-      .sort()[0];
+    expect(matches.length).toBeGreaterThan(0);
+    const fixtures: string[] = [];
+    for (const entry of matches) {
+      const assets = path.join(catalogRoot, entry.packageRoot, 'assets');
+      if (!existsSync(assets)) {
+        continue;
+      }
+      // eslint-disable-next-line no-await-in-loop -- 按目录顺序收集随包分发的 WebP 素材。
+      for (const file of await readdir(assets, { recursive: true, withFileTypes: true })) {
+        if (file.isFile() && file.name.endsWith('.webp')) {
+          fixtures.push(path.join(file.parentPath, file.name));
+        }
+      }
+    }
+    const fixture = fixtures.sort()[0];
     expect(fixture).toBeDefined();
-    const entryPath = path.join(packageRoot, entry.manifest.runtime.entry);
-    const script = `
+    for (const entry of matches) {
+      const entryPath = path.join(catalogRoot, entry.packageRoot, entry.manifest.runtime.entry);
+      // eslint-disable-next-line no-await-in-loop -- 每个声明者都要从自己的入口位置解析到原生链。
+      await expectDecodesWebp(entryPath, fixture!);
+    }
+  }, 120_000);
+});
+
+/** 从插件入口位置解析 sharp，在不带测试环境变量的 Node 中解码一张 WebP。 */
+async function expectDecodesWebp(entryPath: string, fixture: string): Promise<void> {
+  const script = `
       const { createRequire } = require('node:module');
       const requireFromEntry = createRequire(${JSON.stringify(entryPath)});
       const sharp = requireFromEntry('sharp');
@@ -171,12 +181,11 @@ describe('桌面端铺包与官方插件', () => {
         })
         .catch((error) => { console.error(error); process.exit(1); });
     `;
-    const result = await execFileAsync(process.execPath, ['-e', script], {
-      cwd: catalogRoot,
-      env: buildLikeEnv(),
-    });
-    const dimensions = JSON.parse(result.stdout) as { width: number; height: number };
-    expect(dimensions.width).toBeGreaterThan(0);
-    expect(dimensions.height).toBeGreaterThan(0);
-  }, 120_000);
-});
+  const result = await execFileAsync(process.execPath, ['-e', script], {
+    cwd: catalogRoot,
+    env: buildLikeEnv(),
+  });
+  const dimensions = JSON.parse(result.stdout) as { width: number; height: number };
+  expect(dimensions.width).toBeGreaterThan(0);
+  expect(dimensions.height).toBeGreaterThan(0);
+}
