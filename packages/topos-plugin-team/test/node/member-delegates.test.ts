@@ -129,6 +129,42 @@ describe('本机命令行经成员运行时槽执行', () => {
     expect(request?.correlationKey).toBe('w-1');
   });
 
+  it('过程条目只收这件活自己的：归并键对不上的一条都不进这位成员的卡', async () => {
+    const received: unknown[] = [];
+    const delegate = memberDelegateFor({
+      profile: profileOf(),
+      cwd: '/ws',
+      env: {},
+      fetcher: vi.fn(),
+      slots: slotsWith({
+        id: '@fixture/runtime',
+        run: (task) => {
+          task.onActivity?.({
+            key: task.correlationKey ?? '',
+            entry: { kind: 'status', text: '自己的', level: 'info' },
+          });
+          task.onActivity?.({
+            key: 'w-other',
+            entry: { kind: 'status', text: '别人的', level: 'info' },
+          });
+          return { status: 'completed', text: '干完了' };
+        },
+      }),
+      sessionId: 's1',
+      workspaceId: 'w1',
+    });
+
+    await delegate?.({
+      task: '把 README 读一遍',
+      signal: new AbortController().signal,
+      member: { name: '开发', expert: 'local-claude-code', writable: true },
+      workItemId: 'w-1',
+      onActivity: (entry) => received.push(entry),
+    });
+
+    expect(received).toEqual([{ kind: 'status', text: '自己的', level: 'info' }]);
+  });
+
   it('只读成员按只读档派活；完全放行只认档案上的显式授权', async () => {
     expect((await run({ writable: false })).request?.access.level).toBe('read-only');
     expect((await run()).request?.access.level).toBe('workspace-write');

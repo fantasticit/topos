@@ -17,6 +17,7 @@ import type { PluginPresentOptions, PluginSessionPresenter } from '@topos/plugin
 import type { ExternalFileLibrary } from '../file-library.js';
 import { restoreExternalFileVersions } from '../file-versions.js';
 import { createExternalPresentation as createOwnedPresentation } from '../live-presentation.js';
+import { createMemberActivityRouter, type MemberActivityRouter } from '../member-activity.js';
 import { presentationRunId } from '../presentation-frame.js';
 import type { ExternalPresentationRecoveryPort } from '../presentation-recovery.js';
 import type { ExternalTask } from '../task-types.js';
@@ -35,6 +36,11 @@ export interface ExternalSessionPresentationOptions {
   readonly presenter: PluginSessionPresenter;
   /** 入库端口：经插件间调用归资料库插件；缺席时以可识别的不可用错误失败。 */
   readonly files: ExternalFileLibrary;
+  /**
+   * 成员任务的过程流出口（执行导轨 B1，`member-activity.ts`）：成员任务的帧交给派活方，
+   * 只落盘、不推给在线客户端。
+   */
+  readonly memberActivity?: MemberActivityRouter | undefined;
 }
 
 /** 本插件回读自己呈现记录时用的载荷：哪一个任务、哪一轮。 */
@@ -67,16 +73,21 @@ function optionsOf(
 /** 一帧一条记录：参数接收进度按记录合并（宿主的 `compactPresentationPending`）。 */
 export function presentationIo(options: ExternalSessionPresentationOptions) {
   async function record(task: ExternalTask, events: readonly AgentEvent[], instructionId?: string) {
+    // 成员任务的过程交给派活方画进它的卡里；这里只落盘（重开会话时卡不在场，按转录的通用规则回放）。
+    const delivery = options.memberActivity?.route(task, events) === true ? 'record' : 'both';
     for (const event of events) {
       await options.presenter.present(
         targetOf(task),
         [event],
-        optionsOf(task, event, instructionId, 'both'),
+        optionsOf(task, event, instructionId, delivery),
       );
     }
   }
 
   function emit(task: ExternalTask, event: AgentEvent): void {
+    if (options.memberActivity?.route(task, [event]) === true) {
+      return;
+    }
     // 只推送、不落盘的过程帧（流式增量）：送不到不影响事实，失败只记不抛。
     void options.presenter
       .present(targetOf(task), [event], optionsOf(task, event, undefined, 'live'))
@@ -166,13 +177,16 @@ export function withSessionPresentation(
   if (presenter === undefined) {
     return host;
   }
+  const memberActivity = createMemberActivityRouter();
   const presentation = createExternalSessionPresentation({
     openSession: host.openSession,
     presenter,
     files,
+    memberActivity,
   });
   return {
     ...host,
+    memberActivity,
     observeExecution: presentation.observe,
     resultReady: presentation.complete,
     presentationRecovery: presentation,

@@ -14,6 +14,7 @@ import type { MemberDelegate } from '../member.js';
 import {
   memberRuntimeOf,
   MEMBER_RUNTIMES_SLOT,
+  type MemberRuntimeActivity,
   type MemberRuntimeTask,
 } from '../member-runtimes.js';
 import type { MemberExecutionRuntime } from '../protocol/member-frames.js';
@@ -148,7 +149,7 @@ function localRuntimeDelegate(options: MemberDelegateOptions): MemberDelegate {
     throw new Error('Agent 不是本机运行方式');
   }
   const label = options.profile.displayName;
-  return async ({ task, signal, member, workItemId, onProgress }) => {
+  return async ({ task, signal, member, workItemId, onProgress, onActivity }) => {
     const found = memberRuntimeOf(
       options.slots?.consumers(MEMBER_RUNTIMES_SLOT) ?? [],
       runtime.kind,
@@ -184,6 +185,19 @@ function localRuntimeDelegate(options: MemberDelegateOptions): MemberDelegate {
       ...(onProgress === undefined ? {} : { onProgress }),
       // 运行时的过程帧带上这件活的工作项标识，本插件据它并入这位成员的卡片。
       correlationKey: workItemId,
+      ...(onActivity === undefined
+        ? {}
+        : {
+            /*
+             * **只收这件活自己的过程**：归并键对不上的条目一律丢掉——运行时交错了（或别的任务的
+             * 过程串了进来）也不会画进这位成员的卡里。
+             */
+            onActivity: (activity: MemberRuntimeActivity) => {
+              if (activity.key === workItemId) {
+                onActivity(activity.entry);
+              }
+            },
+          }),
     });
     if (outcome.status !== 'completed') {
       throw new Error(failureOf(label, outcome.status, outcome.error));

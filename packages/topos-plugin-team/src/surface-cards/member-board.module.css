@@ -712,3 +712,74 @@
   border-top: 1px solid hsl(var(--border));
   font-size: var(--fs-base);
 }
+
+/*
+ * **导轨里的行**（执行导轨 B1）：外部运行时交回的过程由本插件自己画，画法与转录里那一段
+ * 近似而非逐像素——段落是正文、工具是一行「名称 + 摘要」、状态是一句低对比的说明。
+ * 状态不只靠颜色：工具行前那一枚圆点只是辅助，没跑成的那一行另在行尾写明「未完成」。
+ */
+.trailRows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.trailText {
+  margin: 0;
+}
+
+.trailText[data-thinking] {
+  color: hsl(var(--foreground) / 0.56);
+  font-style: italic;
+}
+
+.trailTool {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+}
+
+.trailToolDot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: hsl(var(--foreground) / 0.4);
+  transform: translateY(-1px);
+}
+
+.trailTool[data-trail-state='running'] .trailToolDot {
+  background: hsl(var(--tone-blue));
+}
+
+.trailTool[data-trail-state='failed'] .trailToolDot {
+  background: hsl(var(--tone-rose));
+}
+
+.trailToolName {
+  flex: none;
+  font-weight: 600;
+  color: hsl(var(--foreground) / 0.86);
+}
+
+.trailToolDetail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  color: hsl(var(--foreground) / 0.66);
+}
+
+.trailStatus {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: hsl(var(--foreground) / 0.66);
+}
+
+.trailToolState {
+  flex: none;
+  color: hsl(var(--tone-rose));
+}

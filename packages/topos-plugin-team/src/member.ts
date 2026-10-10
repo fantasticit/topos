@@ -55,7 +55,9 @@ import { SUBAGENT_CONFIG_KEY, SUBAGENT_TOOL_NAMES } from '@topos/plugin-subagent
 
 import { TEAM_ADMIN_TOOL_NAMES } from './admin-tools.js';
 import { sameTeamWorkAttempt } from './work-attempt.js';
+import { memberActivityFrameOf } from './member-activity.js';
 import { memberBoardBody, memberFailureReason } from './member-failure.js';
+import type { MemberRuntimeActivityEntry } from './member-runtimes.js';
 import type { MemberRegistry } from './member-registry.js';
 import {
   blackboardFor,
@@ -262,6 +264,11 @@ export interface MemberDelegateInput {
    * 而这里过去的是一句自成一体的短句，且它不进团长的上下文、不进黑板。
    */
   readonly onProgress?: ((note: string) => void) | undefined;
+  /**
+   * 外部运行时交回的结构化过程条目（执行导轨 B1）：只并进这位成员这一项上的那张卡，不进黑板、
+   * 不进团长的上下文、不作为原始帧上线。
+   */
+  readonly onActivity?: ((entry: MemberRuntimeActivityEntry) => void) | undefined;
 }
 
 export interface MemberDelegate {
@@ -759,6 +766,10 @@ export function createMemberStarter(
               options.emit(
                 memberFrameOf(memberProgressEvent({ member: name, workItemId: item.id, note })),
               );
+            },
+            // 过程条目走同一个出口：成员卡那一层把它并进卡、不把原始帧往下传。
+            onActivity: (entry) => {
+              options.emit(memberActivityFrameOf({ member: name, workItemId: item.id, entry }));
             },
           });
           status = statusOf(true, ticket.signal.aborted);

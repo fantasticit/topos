@@ -5,6 +5,7 @@
  *
  * 契约由团队插件定义（`@topos/plugin-team` 的 `member-runtimes.ts`）；这里只按结构对齐，不依赖它的包。
  */
+import type { MemberActivitySink } from './member-activity.js';
 import type { ExternalHostFacade } from './node/host-runtime.js';
 import type { ExternalSummonPorts } from './plugin-lifecycle.js';
 import { adoptExternalSummonSession, type ExternalSummonRequest } from './summon-session.js';
@@ -36,6 +37,8 @@ interface MemberRuntimeTask {
   readonly onProgress?: ((note: string) => void) | undefined;
   /** 归并键：本插件为这次任务呈现的帧原样带上它（`correlation.key`），平台与本插件都不解释。 */
   readonly correlationKey?: string | undefined;
+  /** 结构化过程流（执行导轨 B1）：成员执行的段落、工具步骤与状态只交给这里。 */
+  readonly onActivity?: MemberActivitySink | undefined;
 }
 
 /**
@@ -86,6 +89,7 @@ export function externalMemberRuntime(
         signal: task.signal,
         ...(task.onProgress === undefined ? {} : { onProgress: task.onProgress }),
         ...(task.correlationKey === undefined ? {} : { correlationKey: task.correlationKey }),
+        ...(task.onActivity === undefined ? {} : { onActivity: task.onActivity }),
       });
     },
   });

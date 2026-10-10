@@ -7,8 +7,13 @@ import { describe, expect, it } from 'vitest';
 import type { AgentEvent } from '@topos/core';
 import { memberIdentityOf, seededIdentityOf } from '@topos/ui/shared/lib/agent-identity.js';
 
+import { memberActivityFrameOf } from '@/member-activity.js';
 import { memberCardBookOf, memberCardDisplayOf, withMemberCards } from '@/member-card-store.js';
-import { MEMBER_CARD_EVENT, MEMBER_CARDS_SURFACE } from '@/protocol/member-cards.js';
+import {
+  MEMBER_CARD_EVENT,
+  MEMBER_CARDS_SURFACE,
+  type MemberCardPayload,
+} from '@/protocol/member-cards.js';
 import {
   memberFrameOf,
   memberProgressEvent,
@@ -198,5 +203,79 @@ describe('成员卡帧', () => {
     expect(seededIdentityOf(avatar?.seed ?? '', avatar?.iconSeed)).toEqual(
       memberIdentityOf('复核', 'reviewer'),
     );
+  });
+});
+
+describe('执行导轨（执行导轨 B1）：外部运行时交回的过程并进卡里', () => {
+  const activity = (
+    entry: Parameters<typeof memberActivityFrameOf>[0]['entry'],
+    workItemId = 'wi-1',
+  ) => memberActivityFrameOf({ member: '阿岚', workItemId, entry });
+
+  it('过程条目只并进卡、不作为原始帧往下传；段落按标识合并，工具按标识更新状态', () => {
+    sequence += 1;
+    const out: AgentEvent[] = [];
+    const emit = withMemberCards((event) => out.push(event), `session-${String(sequence)}`);
+    emit(started({ execution: { kind: 'local-cli', provider: 'codex' } }));
+    emit(activity({ kind: 'text', id: 'm1', text: '先摸清', replace: false, done: false }));
+    emit(activity({ kind: 'text', id: 'm1', text: '先摸清那份模型', replace: true, done: true }));
+    emit(activity({ kind: 'tool', id: 't1', name: 'Bash', detail: 'rg -n x', state: 'running' }));
+    emit(activity({ kind: 'tool', id: 't1', name: 'Bash', state: 'done' }));
+
+    const types = out.map((event) => (event as { unknownType?: string }).unknownType);
+    expect(types).not.toContain(memberActivityFrameOf({} as never).unknownType);
+    const last = out.at(-1) as {
+      payload: { display: { instance: { payload: MemberCardPayload } } };
+    };
+    expect(last.payload.display.instance.payload.trail).toEqual([
+      { kind: 'text', id: 'm1', text: '先摸清那份模型' },
+      { kind: 'tool', id: 't1', name: 'Bash', detail: 'rg -n x', state: 'done' },
+    ]);
+  });
+
+  it('流式段落攒够一截才重发整卡；之后到的成员帧不把导轨冲掉', () => {
+    const cards = book();
+    cards.apply(started());
+    const first = cards.activity({
+      member: '阿岚',
+      workItemId: 'wi-1',
+      entry: { kind: 'text', id: 'm1', text: '开', replace: false, done: false },
+    });
+    const small = cards.activity({
+      member: '阿岚',
+      workItemId: 'wi-1',
+      entry: { kind: 'text', id: 'm1', text: '头', replace: false, done: false },
+    });
+    const reported = cards.apply(
+      memberFrameOf(
+        memberReportEvent({
+          member: '阿岚',
+          workItemId: 'wi-1',
+          status: 'completed',
+          summary: '好',
+        }),
+      ),
+    );
+
+    expect(first?.trail).toEqual([{ kind: 'text', id: 'm1', text: '开' }]);
+    expect(small).toBeUndefined();
+    expect(reported?.trail).toEqual([{ kind: 'text', id: 'm1', text: '开头' }]);
+  });
+
+  it('另一项工作上的过程只进那一张卡', () => {
+    const cards = book();
+    cards.apply(started());
+    cards.apply(started({ workItemId: 'wi-2' }));
+    const other = cards.activity({
+      member: '阿岚',
+      workItemId: 'wi-2',
+      entry: { kind: 'status', text: '只属于第二项', level: 'info' },
+    });
+    const first = cards.apply(
+      memberFrameOf(memberProgressEvent({ member: '阿岚', workItemId: 'wi-1', note: '进度' })),
+    );
+
+    expect(other?.trail).toHaveLength(1);
+    expect(first?.trail).toBeUndefined();
   });
 });
