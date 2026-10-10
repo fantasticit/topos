@@ -71,6 +71,8 @@
 - **集成验证必须包含**：`pnpm -r build` → typecheck → lint → `pnpm test:tools` →
   `pnpm --filter topos-desktop exec node scripts/prepare-bundle.mjs` → `pnpm -r test`（含 acceptance 全量与
   三道平台门禁：platform-plugin-ownership、platform-test-tree-isolation、runtime-dependency-closure）→
+  `pnpm -r --no-bail test:coverage`（pre-push 会跑，各包有覆盖率阈值；本轮迁移把领域代码搬进插件包后 context、host、
+  team、external-agent 曾不达标，已补测；**host 行覆盖只高出阈值 0.39 点**，改 host 时注意）→
   `@topos/app` 与 `@topos/plugin-team` 的 `test:browser`。只跑 `pnpm -r test` 会漏浏览器用例（出过一次确定性失败漏网）。
 - **新 worktree 先 build 再跑 acceptance**：缺 dist 会报出十几个假失败。
 - **机器负载**：同时多于 3 个代理跑 vitest 会把 load 推到 50–100，制造批量 30 秒超时；超时先单独重跑区分，
