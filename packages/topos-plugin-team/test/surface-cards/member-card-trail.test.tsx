@@ -23,8 +23,27 @@ const CARD: MemberCardPayload = {
   execution: { kind: 'local-cli', provider: 'codex' },
   trail: [
     { kind: 'text', id: 'm1', text: '先摸清那份模型' },
-    { kind: 'tool', id: 't1', name: 'Bash', detail: 'rg -n slideLayout', state: 'running' },
-    { kind: 'tool', id: 't2', name: 'Edit', state: 'failed' },
+    {
+      kind: 'tool',
+      id: 't1',
+      frames: [
+        {
+          type: 'tool.started',
+          callId: 't1',
+          name: 'Bash',
+          kind: 'exec',
+          input: { command: 'rg -n slideLayout' },
+        },
+      ],
+    },
+    {
+      kind: 'tool',
+      id: 't2',
+      frames: [
+        { type: 'tool.started', callId: 't2', name: 'Edit', kind: 'edit', input: {} },
+        { type: 'tool.finished', callId: 't2', name: 'Edit', kind: 'edit', status: 'error' },
+      ],
+    },
     { kind: 'status', text: '预览未生成', level: 'warn' },
   ],
 };
@@ -37,16 +56,21 @@ describe('成员卡里的执行导轨', () => {
 
     expect(card?.getAttribute('data-member-turn-merged')).toBe('true');
     expect(trail?.getAttribute('data-member-trail-rows')).toBe('4');
+    // 工具行就是转录里那张过程卡（同一个组件：`data-row="tool"`、带调用标识与状态）。
     expect(
-      [...(trail?.querySelectorAll('[data-trail-kind]') ?? [])].map((row) =>
-        row.getAttribute('data-trail-kind'),
-      ),
-    ).toEqual(['text', 'tool', 'tool', 'status']);
+      [...(trail?.querySelectorAll('[data-row]') ?? [])].map((row) => row.getAttribute('data-row')),
+    ).toEqual(['text', 'tool', 'tool']);
     expect(
-      [...(trail?.querySelectorAll('[data-trail-state]') ?? [])].map((row) =>
-        row.getAttribute('data-trail-state'),
-      ),
-    ).toEqual(['running', 'failed']);
+      [...(trail?.querySelectorAll('[data-row="tool"]') ?? [])].map((row) => [
+        row.getAttribute('data-call-id'),
+        row.getAttribute('data-frozen'),
+        row.getAttribute('data-status'),
+      ]),
+    ).toEqual([
+      ['t1', 'false', null],
+      ['t2', 'true', 'failed'],
+    ]);
+    expect(trail?.querySelectorAll('[data-trail-kind="status"]')).toHaveLength(1);
     expect(card?.querySelector('[data-member-body]')).toBeNull();
     expect(card?.querySelector('[data-member-flow]')).not.toBeNull();
   });

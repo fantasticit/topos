@@ -75,13 +75,14 @@ export type MemberRuntimeActivityEntry =
       readonly done: boolean;
       readonly thinking?: true | undefined;
     }
-  /** 一个工具步骤：同 `id` 的后到者更新状态。`detail` 是一行给人读的摘要，不是原始入参。 */
+  /**
+   * 一个工具步骤的一帧（`tool.pending` / `tool.started` / `tool.progress` / `tool.finished` 原样）：
+   * 本插件按与转录同一份折法（`@topos/ui` 的 `tool-row`）把同 `id` 的帧折成一行。
+   */
   | {
       readonly kind: 'tool';
       readonly id: string;
-      readonly name: string;
-      readonly detail?: string | undefined;
-      readonly state: 'running' | 'done' | 'failed';
+      readonly frame: Readonly<Record<string, unknown>>;
     }
   | { readonly kind: 'status'; readonly text: string; readonly level: 'info' | 'warn' };
 

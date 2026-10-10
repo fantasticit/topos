@@ -219,17 +219,43 @@ describe('执行导轨（执行导轨 B1）：外部运行时交回的过程并�
     emit(started({ execution: { kind: 'local-cli', provider: 'codex' } }));
     emit(activity({ kind: 'text', id: 'm1', text: '先摸清', replace: false, done: false }));
     emit(activity({ kind: 'text', id: 'm1', text: '先摸清那份模型', replace: true, done: true }));
-    emit(activity({ kind: 'tool', id: 't1', name: 'Bash', detail: 'rg -n x', state: 'running' }));
-    emit(activity({ kind: 'tool', id: 't1', name: 'Bash', state: 'done' }));
+    emit(
+      activity({
+        kind: 'tool',
+        id: 't1',
+        frame: {
+          type: 'tool.started',
+          callId: 't1',
+          name: 'Bash',
+          kind: 'exec',
+          input: { command: 'rg -n x' },
+        },
+      }),
+    );
+    emit(
+      activity({
+        kind: 'tool',
+        id: 't1',
+        frame: { type: 'tool.finished', callId: 't1', name: 'Bash', kind: 'exec', status: 'ok' },
+      }),
+    );
 
     const types = out.map((event) => (event as { unknownType?: string }).unknownType);
     expect(types).not.toContain(memberActivityFrameOf({} as never).unknownType);
     const last = out.at(-1) as {
       payload: { display: { instance: { payload: MemberCardPayload } } };
     };
-    expect(last.payload.display.instance.payload.trail).toEqual([
+    expect(last.payload.display.instance.payload.trail).toMatchObject([
       { kind: 'text', id: 'm1', text: '先摸清那份模型' },
-      { kind: 'tool', id: 't1', name: 'Bash', detail: 'rg -n x', state: 'done' },
+      {
+        kind: 'tool',
+        id: 't1',
+        // 卡上存的是这一步的帧（开始、收场各一帧），由界面按与转录同一份折法折成一行。
+        frames: [
+          expect.objectContaining({ type: 'tool.started', input: { command: 'rg -n x' } }),
+          expect.objectContaining({ type: 'tool.finished', status: 'ok' }),
+        ],
+      },
     ]);
   });
 

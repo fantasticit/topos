@@ -30,13 +30,14 @@ export type MemberActivityEntry =
       readonly done: boolean;
       readonly thinking?: true | undefined;
     }
-  /** 一个工具步骤：同 `id` 的后到者更新状态。`detail` 是一行给人读的摘要，不是原始入参。 */
+  /**
+   * 一个工具步骤的一帧（`tool.pending` / `tool.started` / `tool.progress` / `tool.finished` 原样）：
+   * 同 `id` 的帧由派活方按与转录同一份折法折成一行，因此这里不预先摘要、不改写。
+   */
   | {
       readonly kind: 'tool';
       readonly id: string;
-      readonly name: string;
-      readonly detail?: string | undefined;
-      readonly state: 'running' | 'done' | 'failed';
+      readonly frame: Readonly<Record<string, unknown>>;
     }
   /** 一句状态（提示、告警）。 */
   | { readonly kind: 'status'; readonly text: string; readonly level: 'info' | 'warn' };
@@ -49,40 +50,10 @@ export interface MemberActivity {
 
 export type MemberActivitySink = (activity: MemberActivity) => void;
 
-const DETAIL_LIMIT = 160;
-const DETAIL_FIELDS = [
-  'command',
-  'cmd',
-  'file_path',
-  'path',
-  'pattern',
-  'query',
-  'url',
-  'description',
-];
+const TOOL_FRAMES = new Set(['tool.pending', 'tool.started', 'tool.progress', 'tool.finished']);
 
 function record(value: unknown): Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
-}
-
-function oneLine(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > DETAIL_LIMIT ? `${flat.slice(0, DETAIL_LIMIT - 1)}…` : flat;
-}
-
-/** 入参里第一格说得出「它在干什么」的字段；说不出就不摆（不把整段入参吐上屏）。 */
-function detailOf(input: unknown): string | undefined {
-  const raw = record(input);
-  for (const field of DETAIL_FIELDS) {
-    const value = raw[field];
-    if (typeof value === 'string' && value.trim() !== '') {
-      return oneLine(value);
-    }
-    if (Array.isArray(value) && value.every((one) => typeof one === 'string')) {
-      return oneLine(value.join(' '));
-    }
-  }
-  return undefined;
 }
 
 function textEntry(payload: Readonly<Record<string, unknown>>): MemberActivityEntry | undefined {
@@ -103,23 +74,8 @@ function textEntry(payload: Readonly<Record<string, unknown>>): MemberActivityEn
 
 /** 一帧 → 一条过程条目；不是过程（入参进度、回执、文件卡等）即 `undefined`。 */
 export function memberActivityOf(event: AgentEvent): MemberActivityEntry | undefined {
-  if (event.type === 'tool.started') {
-    const detail = detailOf(event.input);
-    return {
-      kind: 'tool',
-      id: event.callId,
-      name: event.name,
-      ...(detail === undefined ? {} : { detail }),
-      state: 'running',
-    };
-  }
-  if (event.type === 'tool.finished') {
-    return {
-      kind: 'tool',
-      id: event.callId,
-      name: event.name,
-      state: event.status === 'ok' ? 'done' : 'failed',
-    };
+  if (TOOL_FRAMES.has(event.type) && 'callId' in event && typeof event.callId === 'string') {
+    return { kind: 'tool', id: event.callId, frame: { ...event } };
   }
   if (event.type === 'notice') {
     return { kind: 'status', text: event.message, level: event.level === 'info' ? 'info' : 'warn' };

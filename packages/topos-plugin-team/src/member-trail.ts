@@ -9,12 +9,13 @@
  * 攒够一截时才说「该重发了」。
  */
 import type { MemberRuntimeActivityEntry } from './member-runtimes.js';
+import { toolFrameBookOf, toolFramesOf, withToolFrame } from './member-tool-frames.js';
 import type { MemberTrailEntry } from './protocol/member-cards.js';
 
 const TRAIL_ROWS = 60;
 const TEXT_ROW_LIMIT = 1_500;
 /** 按字计；中文 UTF-8 三字节，留给任务与结论的余量见 `member-card-store.ts` 的 `TEXT_LIMIT`。 */
-const TRAIL_TEXT_BUDGET = 8_000;
+const TRAIL_TEXT_BUDGET = 16_000;
 /** 流式段落攒够这么多字才重发一次整卡。 */
 const STREAM_STEP = 120;
 
@@ -30,7 +31,8 @@ function tail(text: string): string {
 
 function sizeOf(entry: MemberTrailEntry): number {
   if (entry.kind === 'tool') {
-    return entry.name.length + (entry.detail?.length ?? 0);
+    // 工具帧已压成有界的一小串（`member-tool-frames.ts`）：按序列化后的长度计。
+    return JSON.stringify(entry.frames).length;
   }
   return entry.text.length;
 }
@@ -91,18 +93,19 @@ export function foldTrail(
   if (entry.kind === 'tool') {
     const index = rows.findIndex((one) => one.kind === 'tool' && one.id === entry.id);
     const previous = index < 0 ? undefined : rows[index];
-    const detail = entry.detail ?? (previous?.kind === 'tool' ? previous.detail : undefined);
-    const row: MemberTrailEntry = {
+    const book = withToolFrame(
+      toolFrameBookOf(previous?.kind === 'tool' ? previous.frames : []),
+      entry.frame,
+    );
+    const next: MemberTrailEntry = {
       kind: 'tool',
       id: entry.id,
-      name: entry.name,
-      ...(detail === undefined ? {} : { detail }),
-      state: entry.state,
+      frames: toolFramesOf(book, entry.id) as Extract<MemberTrailEntry, { kind: 'tool' }>['frames'],
     };
     if (index < 0) {
-      rows.push(row);
+      rows.push(next);
     } else {
-      rows[index] = row;
+      rows[index] = next;
     }
     return { trail: bounded(rows), changed: true };
   }

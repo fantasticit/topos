@@ -13,8 +13,8 @@ describe('成员卡载荷里的执行导轨', () => {
       workItemId: 'wi-1',
       trail: [
         { kind: 'text', id: 'm1', text: '段落', thinking: true },
-        { kind: 'tool', id: 't1', name: 'Bash', detail: 'ls', state: 'done' },
-        { kind: 'tool', id: 't2', name: 'Bash', state: 'exploded' },
+        { kind: 'tool', id: 't1', frames: [{ type: 'tool.started', callId: 't1', name: 'Bash' }] },
+        { kind: 'tool', id: 't2', frames: [{ type: 'message.delta', text: 'x' }] },
         { kind: 'status', text: '提示', level: 'info' },
         { kind: 'script', text: '<b>x</b>' },
         null,
@@ -23,7 +23,7 @@ describe('成员卡载荷里的执行导轨', () => {
 
     expect(card?.trail).toEqual([
       { kind: 'text', id: 'm1', text: '段落', thinking: true },
-      { kind: 'tool', id: 't1', name: 'Bash', detail: 'ls', state: 'done' },
+      { kind: 'tool', id: 't1', frames: [{ type: 'tool.started', callId: 't1', name: 'Bash' }] },
       { kind: 'status', text: '提示', level: 'info' },
     ]);
   });

@@ -26,14 +26,22 @@ export const MEMBER_CARDS_GROUP = 'members';
  */
 export type MemberTrailEntry =
   | { readonly kind: 'text'; readonly id: string; readonly text: string; readonly thinking?: true }
-  | {
-      readonly kind: 'tool';
-      readonly id: string;
-      readonly name: string;
-      readonly detail?: string | undefined;
-      readonly state: 'running' | 'done' | 'failed';
-    }
+  /**
+   * 一个工具步骤：它的帧（压缩过、不改变折出结果，见 `member-tool-frames.ts`）。界面按与转录同一份
+   * 折法（`@topos/ui` 的 `tool-row`）折成一行，由转录同一张过程卡画。
+   */
+  | { readonly kind: 'tool'; readonly id: string; readonly frames: readonly MemberTrailToolFrame[] }
   | { readonly kind: 'status'; readonly text: string; readonly level: 'info' | 'warn' };
+
+/** 工具步骤的一帧（协议工具帧原样，外加压缩时的 `omitted`）。 */
+export type MemberTrailToolFrame = Readonly<Record<string, unknown>> & { readonly type: string };
+
+const TOOL_FRAME_TYPES = new Set([
+  'tool.pending',
+  'tool.started',
+  'tool.progress',
+  'tool.finished',
+]);
 
 /** 一张成员卡的快照。**每帧都是完整的一份**，界面拿到即画，不与上一份合并。 */
 export interface MemberCardPayload {
@@ -79,7 +87,18 @@ function executionOf(value: unknown): MemberExecutionRuntime | undefined {
     : undefined;
 }
 
-const TOOL_STATES = new Set(['running', 'done', 'failed']);
+function toolFramesOf(value: unknown): readonly MemberTrailToolFrame[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const frames = value.filter(
+    (one): one is MemberTrailToolFrame =>
+      typeof one === 'object' &&
+      one !== null &&
+      TOOL_FRAME_TYPES.has(String((one as { type?: unknown }).type)),
+  );
+  return frames.length === 0 ? undefined : frames;
+}
 
 function trailEntryOf(value: unknown): MemberTrailEntry | undefined {
   if (typeof value !== 'object' || value === null) {
@@ -91,21 +110,9 @@ function trailEntryOf(value: unknown): MemberTrailEntry | undefined {
   if (raw.kind === 'text' && id !== undefined && body !== undefined) {
     return { kind: 'text', id, text: body, ...(raw.thinking === true ? { thinking: true } : {}) };
   }
-  const name = text(raw.name);
-  if (
-    raw.kind === 'tool' &&
-    id !== undefined &&
-    name !== undefined &&
-    TOOL_STATES.has(String(raw.state))
-  ) {
-    const detail = text(raw.detail);
-    return {
-      kind: 'tool',
-      id,
-      name,
-      ...(detail === undefined ? {} : { detail }),
-      state: raw.state as 'running' | 'done' | 'failed',
-    };
+  const frames = toolFramesOf(raw.frames);
+  if (raw.kind === 'tool' && id !== undefined && frames !== undefined) {
+    return { kind: 'tool', id, frames };
   }
   if (raw.kind === 'status' && body !== undefined) {
     return { kind: 'status', text: body, level: raw.level === 'info' ? 'info' : 'warn' };

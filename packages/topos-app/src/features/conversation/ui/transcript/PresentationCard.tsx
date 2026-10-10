@@ -9,7 +9,7 @@ import {
 } from '@/features/conversation/ui/transcript/PresentationItems.js';
 import { DerivedSessionLogEntry } from '@/features/conversation/ui/transcript/DerivedSessionLogView.js';
 import { ProcessShell } from '@/features/conversation/ui/transcript/ProcessShell.js';
-import processStyles from '@/features/conversation/ui/transcript/process-card.module.css';
+import processStyles from '@topos/ui/shared/ui/process-card.module.css';
 import { seededIdentityOf } from '@/shared/lib/agent-identity.js';
 import type {
   Presentation,

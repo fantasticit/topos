@@ -9,7 +9,7 @@ import {
   type Icon,
 } from '@phosphor-icons/react';
 
-import processStyles from '@/features/conversation/ui/transcript/process-card.module.css';
+import processStyles from '@topos/ui/shared/ui/process-card.module.css';
 import type { AgentTone } from '@/shared/lib/agent-identity.js';
 import { cx } from '@/shared/lib/cx.js';
 import { mentionPlainText } from '@/shared/lib/mention.js';

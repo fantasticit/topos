@@ -36,7 +36,7 @@ import {
   derivedSessionReadable,
   type DerivedSessionLogPort,
 } from '@/features/conversation/model/transcript/derived-session-log.js';
-import styles from '@/features/conversation/ui/transcript/process-card.module.css';
+import styles from '@topos/ui/shared/ui/process-card.module.css';
 import { ReplayRunCard } from '@/features/diagnostics/index.js';
 import type { PresentationDerivedSession } from '@/shared/lib/presentation.js';
 import replayStyles from '@/shared/ui/session-replay.module.css';

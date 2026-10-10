@@ -8,7 +8,7 @@ import { createMemberActivityRouter, memberActivityOf } from '@/member-activity.
 import type { ExternalTask } from '@/task-types.js';
 
 describe('帧 → 过程条目', () => {
-  it('段落、工具步骤与状态各成一条；工具只摆一行摘要，不吐整段入参', () => {
+  it('段落、工具帧与状态各成一条；不是过程的帧不交', () => {
     expect(memberActivityOf(externalMessageEvent('m1', 'Codex', '先摸清模型', false))).toEqual({
       kind: 'text',
       id: 'm1',
@@ -16,36 +16,28 @@ describe('帧 → 过程条目', () => {
       replace: false,
       done: false,
     });
+    const started = {
+      type: 'tool.started',
+      callId: 't:1',
+      name: 'Bash',
+      kind: 'exec',
+      input: { command: "rg -n 'slideLayout'" },
+    } as const;
+    // 工具帧原样交出：派活方按与转录同一份折法折成一行。
+    expect(memberActivityOf(started)).toEqual({ kind: 'tool', id: 't:1', frame: started });
     expect(
-      memberActivityOf({
-        type: 'tool.started',
-        callId: 't:1',
-        name: 'Bash',
-        kind: 'exec',
-        input: { command: "rg -n 'slideLayout'", secret: 'never-shown' },
-      }),
+      memberActivityOf({ type: 'tool.pending', callId: 't:2', name: 'Write', bytes: 0 }),
     ).toEqual({
       kind: 'tool',
-      id: 't:1',
-      name: 'Bash',
-      detail: "rg -n 'slideLayout'",
-      state: 'running',
+      id: 't:2',
+      frame: { type: 'tool.pending', callId: 't:2', name: 'Write', bytes: 0 },
     });
-    expect(
-      memberActivityOf({
-        type: 'tool.finished',
-        callId: 't:1',
-        name: 'Bash',
-        kind: 'exec',
-        status: 'error',
-      }),
-    ).toMatchObject({ kind: 'tool', id: 't:1', state: 'failed' });
     expect(memberActivityOf({ type: 'notice', level: 'warn', message: '预览未生成' })).toEqual({
       kind: 'status',
       text: '预览未生成',
       level: 'warn',
     });
-    expect(memberActivityOf({ type: 'tool.pending', callId: 't:2', name: 'Write', bytes: 0 })).toBe(
+    expect(memberActivityOf({ type: 'message.delta', channel: 'answer', text: 'x' })).toBe(
       undefined,
     );
   });

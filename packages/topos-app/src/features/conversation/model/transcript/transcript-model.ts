@@ -18,14 +18,14 @@ import {
   type RequestOutcomeEntry,
 } from '../requests/pending-request.js';
 import { durationFields, isMutedNotice, noticeFields } from './notice-fields.js';
-import { clampOutput } from './tool-output.js';
-import { toolInputFieldsOf } from './tool-input.js';
+import { mergedToolRow, toolRowFieldsOf } from '@topos/ui/shared/lib/tool-row.js';
+
+/** 字节数的人读形态（与过程卡同一份，住在 `@topos/ui`）。 */
+export { formatBytes } from '@topos/ui/shared/lib/format-bytes.js';
 import { applyForeign } from './transcript-foreign.js';
 import { absorbedToolOf } from './transcript-namespaced.js';
 import { insertRow } from './transcript-rows.js';
 import { seenWith } from './fold-batch.js';
-import { toolDetailKindOf } from '../../../../shared/lib/process-names.js';
-import { toolOutcomeFields } from './transcript-tool-outcome.js';
 import { applyToolPresentationReceipt } from './tool-presentation-consumer.js';
 
 /**
@@ -384,22 +384,6 @@ function freezeText(
   return { rows, lastSeq: seq, seen };
 }
 
-/**
- * 字节数的人读形态。**不引渲染层的那一份**：转录模型是纯状态，
- * 它不该为了一个数字去依赖 React 那一侧的模块。
- */
-const BYTE_UNITS = ['B', 'KB', 'MB', 'GB'] as const;
-
-export function formatBytes(bytes: number): string {
-  let value = Math.max(bytes, 0);
-  let unit = 0;
-  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${unit === 0 ? String(Math.round(value)) : value.toFixed(1)} ${BYTE_UNITS[unit] ?? 'B'}`;
-}
-
 function upsertTool(
   state: TranscriptState,
   seq: number,
@@ -419,49 +403,16 @@ function upsertTool(
   const rowId = `${runId ?? ''}::${callId}`;
   const rows = [...state.rows];
   const index = rows.findIndex((row) => row.kind === 'tool' && row.id === rowId);
-  const incoming = typeof event.text === 'string' ? event.text : '';
-  const existing = index === -1 ? '' : (rows[index]?.preview ?? '');
-  /*
-   * **入参字节数不进正文。**
-   *
-   * 它是一行状态；`preview` 是后续真实输出的累加器。混在一起的后果实测都见到了：
-   * 没有输出的工具从头到尾显示「接收入参 0 B」，
-   * 有输出的把真输出粘在占位后面。字节数因此进自己的字段，且**只在真的有字节时**
-   * 才有值——入参一次给全的工具，`bytes` 恒为 0（帧埋点实测）。
-   */
-  const pending = event.type === 'tool.pending';
-  const priorOmitted = index === -1 ? 0 : (rows[index]?.previewOmitted ?? 0);
-  const bytes = typeof event.bytes === 'number' ? event.bytes : 0;
-  const fromInput = toolInputFieldsOf(event, index === -1 ? undefined : rows[index]);
+  // 一行怎么由帧折出来住在 `@topos/ui`：插件卡片里的执行过程用的是同一份折法。
   const next: GuiRow = {
     id: rowId,
-    kind: 'tool',
-    ...fromInput,
-    // `callId` 保持原样：审批卡片靠它挂到对应的工具行上。
-    callId,
+    ...toolRowFieldsOf(index === -1 ? undefined : rows[index], event, callId),
     seq,
-    frozen: event.type === 'tool.finished',
-    // 入参那一帧一个字都不写正文：它没有正文可写。
-    ...clampOutput(pending ? existing : `${existing}${incoming}`, priorOmitted),
-    /*
-     * **砸了的调用要在行上说得出来。**
-     *
-     * `tool.finished` 一直带着 `status`（`loop/pipeline.ts` 逐帧写），而这里此前一个
-     * 字都没读——一次失败的调用和一次顺利的在屏幕上长得一模一样。
-     *
-     * **只记失败那一档。** `ok` 也写进去的话，`processState` 认不出这个枚举、原样
-     * 吐回，于是每一张工具卡的标题栏后面都跟一个英文 `ok`——一屏噪音，还恰好把
-     * 真正该扎眼的那一档淹掉。
-     */
-    ...toolOutcomeFields(event),
-    ...(pending && bytes > 0 ? { argBytes: bytes } : {}),
-    detailKind: toolDetailKindOf(event.name),
-    ...(typeof event.name === 'string' ? { name: event.name } : {}),
   };
   if (index === -1) {
     return { rows: insertRow(rows, next, runId), lastSeq: seq, seen };
   }
-  rows[index] = { ...rows[index], ...next, frozen: rows[index]?.frozen === true || next.frozen };
+  rows[index] = mergedToolRow(rows[index], next);
   return { rows, lastSeq: seq, seen };
 }
 
