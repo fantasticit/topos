@@ -15,7 +15,7 @@
  *  5. **上限**：每个插件最多 12 行（按首帧先后），超出的不画、只报数。
  *
  * 另有一条**让位**：会话检视里某个插件的分区报了 `absorbsActivity` 且可见时，该插件及其依赖插件的
- * 行由那个分区说，这里不再重复（`DockPlugins.absorbed`，design §23.21）。
+ * 行由那个分区说，这里不再重复（`DockPlugins.absorbed`，design §23.22）。
  */
 import type { GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { activityAnchorOf } from '@/features/conversation/model/activity/activity-anchor.js';

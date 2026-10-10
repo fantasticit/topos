@@ -1,6 +1,6 @@
 import { Alert, Button, Empty, Popconfirm, Select, Spin, Switch } from 'antd';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { randomSurfaceId, type PluginSurfaceClient } from '@topos/plugin-ui-api';
 
 import { assistantChannelPort } from '../model/assistant-channel-port.js';
 import type { AssistantProfile } from '../model/assistant-types.js';
@@ -177,7 +177,7 @@ export function ChannelOverlay(props: {
               loading={busy}
               onClick={() => {
                 if (testBinding !== undefined) {
-                  void operate(() => port.testSend(testBinding, crypto.randomUUID()));
+                  void operate(() => port.testSend(testBinding, randomSurfaceId()));
                 }
               }}
             >

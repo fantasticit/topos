@@ -611,3 +611,19 @@ it.each(['diff', 'merge'] as const)('关闭会等待在途 %s 操作排空', asy
   expect(beforeRelease).toEqual([]);
   expect(order).toEqual(['operation-settled', 'close-settled']);
 });
+
+describe('成员任务的呈现归并键', () => {
+  it('派活方给的归并键随任务存下，重读仍在', async () => {
+    const fixture = managerFixture();
+    const manager = createExternalManager(fixture.options);
+    fixture.connect(manager.executor);
+
+    const task = await manager.dispatch(
+      { ...fixture.request, origin: 'member', member: '开发', correlationKey: 'w-1' },
+      async () => true,
+    );
+
+    expect((await manager.repository.get(task.id))?.correlationKey).toBe('w-1');
+    await manager.dispose();
+  });
+});

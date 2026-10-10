@@ -12,6 +12,9 @@
  *  - 贡献只拿到这一次任务需要的事实（档案上的运行方式、工作目录、权限档位、所属会话），不拿团队
  *    配置、黑板或名册；结论与失败原因由本插件写回工作项与黑板。
  *  - 没有任何插件贡献该 `kind` 时成员失败，原因说清「执行这类成员的插件未启用」。
+ *  - **召唤接管**（C8-4）：用户在对话里召唤一位由这类运行方式执行的自建 Agent 时，本插件经可选的
+ *    `adoptSession` 把整条会话交给贡献者接管（此后每一句由它认领执行），换走或取消召唤时以
+ *    `profile: undefined` 收回。贡献者负责自己的绑定、留痕与在飞任务；落定召唤经 `commit`。
  */
 
 /** 槽 id。 */
@@ -45,6 +48,11 @@ export interface MemberRuntimeTask {
   readonly signal: AbortSignal;
   /** 运行时还在跑时报一句它此刻在做什么（给界面，不进团长上下文）。 */
   readonly onProgress?: ((note: string) => void) | undefined;
+  /**
+   * 归并键（这件活的工作项标识，不透明串）：运行时为这次任务呈现的过程帧原样带上它
+   * （`present()` 的 `correlation.key`），本插件据它把帧并入那位成员的卡片。
+   */
+  readonly correlationKey?: string | undefined;
 }
 
 export interface MemberRuntimeOutcome {
@@ -54,10 +62,35 @@ export interface MemberRuntimeOutcome {
   readonly error?: string | undefined;
 }
 
+/** 召唤接管时交给运行时的那一位（档案上与运行方式和行为有关的几格）。 */
+export interface MemberRuntimeSessionProfile {
+  readonly id: string;
+  readonly displayName: string;
+  readonly provider: string;
+  readonly command?: string | undefined;
+  /** 档案指定的工作目录；缺省由运行时取 `workspaceRoot`。 */
+  readonly workdir?: string | undefined;
+  /** 这一位的行为指令：外部运行时收不到本仓的系统提示词，只能随任务正文送过去。 */
+  readonly instructions: string;
+}
+
+/** 一次召唤改选里交给运行时的事实。 */
+export interface MemberRuntimeSessionRequest {
+  readonly workspaceId: string;
+  readonly workspaceRoot: string;
+  readonly sessionId: string;
+  /** 由它接管的那一位；`undefined` 即本会话不再由它接管（解绑并停下在飞的任务）。 */
+  readonly profile?: MemberRuntimeSessionProfile | undefined;
+  /** 落定这次召唤改选，恰好调一次；抛错时运行时负责撤回自己在调用前做的事。 */
+  commit(): Promise<void>;
+}
+
 export interface MemberRuntimeContribution {
   /** 承担哪一种运行方式（与 Agent 档案的 `runtime.kind` 相同，例如 `local-cli`）。 */
   readonly kind: string;
   run(task: MemberRuntimeTask): Promise<MemberRuntimeOutcome>;
+  /** 召唤接管（可选）：不实现即这类运行方式召唤不进对话。 */
+  adoptSession?(request: MemberRuntimeSessionRequest): Promise<void>;
 }
 
 export function memberRuntimeContribution(
@@ -89,6 +122,18 @@ export type MemberRuntimeLookup =
     }
   | { readonly status: 'missing' }
   | { readonly status: 'ambiguous'; readonly ownerIds: readonly string[] };
+
+/** 槽上全部实现了召唤接管的贡献（收回时每一个都要问到）。 */
+export function sessionRuntimesOf(
+  leases: readonly SlotLease[],
+): readonly { readonly ownerId: string; readonly runtime: MemberRuntimeContribution }[] {
+  return leases.flatMap((lease) => {
+    const value = lease.value();
+    return isContribution(value) && typeof value.adoptSession === 'function'
+      ? [{ ownerId: lease.owner.id, runtime: value }]
+      : [];
+  });
+}
 
 /** 从槽里找承担 `kind` 的那一个贡献；两个以上即「有歧义」，一个都不选。 */
 export function memberRuntimeOf(leases: readonly SlotLease[], kind: string): MemberRuntimeLookup {

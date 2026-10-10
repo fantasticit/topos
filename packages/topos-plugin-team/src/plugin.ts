@@ -57,7 +57,7 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const method of TEAM_CONTROL_METHODS) {
       registrar.register('control', method, teamControl);
     }
-    // 平台通用界面的只读视图：`@` 候选（design §23.21）。
+    // 平台通用界面的只读视图：`@` 候选（design §23.22）。
     for (const method of TEAM_VIEW_METHODS) {
       registrar.register('control', method, teamViewControl);
     }
@@ -81,7 +81,7 @@ const plugin: ToposPluginModule = Object.freeze({
       WORK_EXECUTOR_SLOT,
       createTeamWorkExecutorProvider(lifecycle.membersFor),
     );
-    // 成员卡（实时卡实例，design §23.21）：转录里连着的成员卡由本插件这一张界面成组画。
+    // 成员卡（实时卡实例，design §23.22）：转录里连着的成员卡由本插件这一张界面成组画。
     registrar.register(
       'surface',
       MEMBER_CARDS_SURFACE,

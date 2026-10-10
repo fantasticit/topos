@@ -54,7 +54,7 @@ export interface SurfaceReport {
   readonly progress?: number | undefined;
   readonly label?: string | undefined;
   /**
-   * 会话检视分区（design §23.21）：这一分区可见时，它替**本插件及其依赖插件**说话，App 自带的
+   * 会话检视分区（design §23.22）：这一分区可见时，它替**本插件及其依赖插件**说话，App 自带的
    * 「任务」分区不再重复列这些插件的活动行。与它无依赖关系的插件的行照常显示。
    */
   readonly absorbsActivity?: boolean | undefined;
@@ -70,7 +70,7 @@ export interface SurfaceTopicPush {
 }
 
 /**
- * App 经独占端口推给 `transcript-card` 槽界面的那一组实时卡实例（design §23.21）：同一段转录里连续的、
+ * App 经独占端口推给 `transcript-card` 槽界面的那一组实时卡实例（design §23.22）：同一段转录里连续的、
  * 同一 owner 同一界面同一组键的实例，按转录顺序。连上时推一次，组内有变化即整组再推；只推给 owner
  * 自己的界面。
  */
@@ -119,7 +119,7 @@ export type SurfacePlatformRequest =
     }
   | { readonly capability: 'conversation.replay'; readonly input: Readonly<Record<never, never>> }
   /**
-   * 把转录滚到本插件的某张键控卡（design §23.21）：平台只在**调用方插件自己**的卡里找这个键，
+   * 把转录滚到本插件的某张键控卡（design §23.22）：平台只在**调用方插件自己**的卡里找这个键，
    * 回 `{ revealed }`；别家插件的卡不认。
    */
   | { readonly capability: 'conversation.reveal'; readonly input: { readonly key: string } }

@@ -11,20 +11,30 @@ import { pluginCatalogOf } from './plugin-catalog-rpc.js';
 
 const PREFIX = '/plugin-surface/';
 const SESSION_TTL_MS = 5 * 60 * 1_000;
-const CSP = [
-  "default-src 'none'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "img-src 'self' data:",
-  "font-src 'self'",
-  "connect-src 'none'",
-  "frame-src 'none'",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'none'",
-].join('; ');
+/**
+ * 界面资源的 CSP。`style-src` 只认包内样式表与**这一次文档响应**签发的 nonce
+ * （design §12.6 裁定 2026-10-09）：组件库的 CSS-in-JS 运行时把样式写进脚本创建的
+ * `<style>`，不给 nonce 就整套作废；而放开 `'unsafe-inline'` 等于让任何混进文档的标记
+ * 都能带样式进来（CSS 选择器足以把页面里的字逐字外传）。子资源不是文档，CSP 对它们
+ * 不生效，因此不带 nonce——nonce 只属于签发它的那一次文档响应。
+ */
+function cspOf(styleNonce?: string): string {
+  return [
+    "default-src 'none'",
+    "script-src 'self'",
+    styleNonce === undefined ? "style-src 'self'" : `style-src 'self' 'nonce-${styleNonce}'`,
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'none'",
+    "frame-src 'none'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join('; ');
+}
+const DOCUMENT_TYPE = 'text/html; charset=utf-8';
 const CONTENT_TYPES: Readonly<Record<string, string>> = Object.freeze({
-  '.html': 'text/html; charset=utf-8',
+  '.html': DOCUMENT_TYPE,
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -49,6 +59,7 @@ interface SurfaceSession {
 
 interface HttpRequestLike {
   readonly method?: string | null | undefined;
+  readonly headers?: Readonly<Record<string, string | readonly string[] | undefined>> | undefined;
 }
 
 interface HttpResponseLike {
@@ -167,14 +178,45 @@ function sessionRequestOf(
   return { session, relativePath };
 }
 
-function headers(contentType: string): Record<string, string> {
+function headers(contentType: string, styleNonce?: string): Record<string, string> {
   return {
     'Cache-Control': 'no-store',
     'Content-Type': contentType,
-    'Content-Security-Policy': CSP,
+    'Content-Security-Policy': cspOf(styleNonce),
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
   };
+}
+
+/**
+ * 子资源的 CORS 许可：**只答沙箱文档的 `null` 源，只答界面子资源**。
+ *
+ * `sandbox="allow-scripts"` 让文档源变成不透明的 `null`，构建产物里的
+ * `<script type="module" crossorigin>`、`<link crossorigin>` 与字体都按 CORS 取，
+ * 不答这一句整页一行脚本都不执行。文档本身经导航载入、不需要它，因此不给——
+ * 否则任何不透明源页面都能凭地址把文档连同 nonce 读走。别的源、别的路径、拒绝的响应
+ * 一律不给。地址本身是短期、不可猜的会话能力，这句许可不扩大谁能拿到地址。
+ */
+function subresourceCorsHeaders(request: HttpRequestLike): Record<string, string> {
+  const origin = request.headers?.['origin'];
+  return origin === 'null'
+    ? { 'Access-Control-Allow-Origin': 'null', Vary: 'Origin' }
+    : { Vary: 'Origin' };
+}
+
+/**
+ * 把本次响应的样式 nonce 交给界面：在 `<head>` 起始处插一行
+ * `<meta property="csp-nonce" nonce="…">`（与 Vite 的约定同名，界面桥据它给脚本创建的
+ * `<style>` 盖上 nonce）。文档其余字节原样交付；没有 `<head>` 就插在最前。
+ * nonce 走 `nonce` 属性而不是 `content`：浏览器对带 nonce 的元素做 nonce 隐藏，
+ * 标记层面读不到它，只有脚本经 IDL 属性读得到。
+ */
+function documentWithStyleNonce(bytes: Buffer, styleNonce: string): Buffer {
+  const text = bytes.toString('utf8');
+  const meta = `<meta property="csp-nonce" nonce="${styleNonce}">`;
+  const head = /<head(?:\s[^>]*)?>/iu.exec(text);
+  const at = head === null ? 0 : head.index + head[0].length;
+  return Buffer.from(`${text.slice(0, at)}${meta}${text.slice(at)}`, 'utf8');
 }
 
 async function safeResource(session: SurfaceSession, relativePath: string): Promise<Buffer | null> {
@@ -222,7 +264,14 @@ export async function servePluginSurface(
     response.end();
     return true;
   }
-  response.writeHead(200, headers(contentType));
+  if (contentType === DOCUMENT_TYPE) {
+    // 每次文档响应一枚新 nonce：同一会话地址被重新载入时也不复用上一枚。
+    const styleNonce = randomBytes(18).toString('base64url');
+    response.writeHead(200, headers(contentType, styleNonce));
+    response.end(documentWithStyleNonce(bytes, styleNonce));
+    return true;
+  }
+  response.writeHead(200, { ...headers(contentType), ...subresourceCorsHeaders(request) });
   response.end(bytes);
   return true;
 }

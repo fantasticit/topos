@@ -28,6 +28,11 @@ import type { MemberExecutionRuntime } from '../protocol/member-frames.js';
 import type { TeamConfig } from '../types.js';
 import { createNodeAgentProfileSource } from './agent-profile-source.js';
 import { createNodeTeamSource, teamsDirOf } from './source.js';
+import {
+  summonTakeoverMessage,
+  takeoverNotRoutedCopy,
+  transitionSummonTakeover,
+} from './summon-takeover.js';
 
 /** 名单上的一位（客户端字段，平台原样转交）。 */
 export interface SummonMemberListing {
@@ -210,25 +215,32 @@ function resolutionOfProfile(
   workspace: WorkspaceContext,
   profile: AgentProfile,
 ): PluginSummonResolution {
-  const runtime = profile.runtime;
-  if (runtime.kind === 'topos') {
+  if (profile.runtime.kind === 'topos') {
     return { persona: personaOfProfile(workspace, profile) };
   }
   /*
-   * **外部运行方式不拼人格**：召唤那一刻要把会话绑到它指定的运行时上，每一句都由那里接管；
-   * 绑不上就当场拒（平台按接管请求处理），不让主模型顶着它的人设作答。
+   * **外部运行方式不拼人格**：召唤那一刻会话已经交给它指定的运行时接管（`summon-takeover.ts`），
+   * 每一句都由那里认领；走到主模型装配只说明接管没有生效，平台按这一句当场拒。
    */
   return {
-    runtimeBinding: {
-      kind: runtime.kind,
-      ...(runtime.kind === 'local-cli'
-        ? { provider: runtime.provider, command: runtime.command }
-        : {}),
-      ...(profile.workdir === undefined ? {} : { workdir: profile.workdir }),
-      instructions: profile.instructions,
-      displayName: profile.displayName,
-    },
+    unrouted: { message: summonTakeoverMessage(takeoverNotRoutedCopy(profile)) },
   };
+}
+
+/** 本目录里这个 id 指向的自建 Agent 档案；指向小队（同名小队赢）或不存在即 `undefined`。 */
+async function profileOfId(
+  workspace: WorkspaceContext,
+  id: string,
+): Promise<AgentProfile | undefined> {
+  if (!isSafePathSegment(id)) {
+    return undefined;
+  }
+  const teams = createNodeTeamSource({ dir: teamsDirOf(workspace.scope.paths) });
+  if ((await teams.list()).includes(id)) {
+    return undefined;
+  }
+  // 列读得动的那些、其余当它不在：一份写坏的档案与「已被删除」落到同一句「找不到」上。
+  return (await workspaceAgentProfiles(workspace)).find((one) => one.id === id);
 }
 
 export function teamSummonProvider(): PluginSummonProviderContribution {
@@ -251,9 +263,14 @@ export function teamSummonProvider(): PluginSummonProviderContribution {
         // 一组：不换人格，协作由本插件的运行贡献从召唤引用物化。
         return {};
       }
-      // 列读得动的那些、其余当它不在：一份写坏的档案与「已被删除」落到同一句「找不到」上。
-      const profile = (await workspaceAgentProfiles(workspace)).find((one) => one.id === id);
+      const profile = await profileOfId(workspace, id);
       return profile === undefined ? undefined : resolutionOfProfile(workspace, profile);
+    },
+    // 召唤改选落定时把会话交给（或收回自）外部运行方式的那一位指定的运行时。
+    async transition(context) {
+      const profile =
+        context.next === undefined ? undefined : await profileOfId(context.workspace, context.next);
+      await transitionSummonTakeover(context, profile);
     },
     async remove({ workspace }, id) {
       if (!isSafePathSegment(id)) {

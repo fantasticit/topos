@@ -27,7 +27,7 @@ export interface InspectorSectionStatus {
   readonly count?: number | undefined;
   /** 主体高度；重新加载时保留上次高度作占位。 */
   readonly height?: number | undefined;
-  /** 界面自报：可见时它替本插件及其依赖插件说话（design §23.21）。 */
+  /** 界面自报：可见时它替本插件及其依赖插件说话（design §23.22）。 */
   readonly absorbsActivity?: boolean | undefined;
 }
 
@@ -131,7 +131,7 @@ export function inspectorLayoutOf<S extends InspectorSectionSurface>(input: {
 }
 
 /**
- * 此刻**替活动行说话**的分区所属插件（design §23.21）：已就绪、自报 `absorbsActivity` 且可见的那些。
+ * 此刻**替活动行说话**的分区所属插件（design §23.22）：已就绪、自报 `absorbsActivity` 且可见的那些。
  * App 自带的「任务」分区让出这些插件及其依赖插件的行；加载中、失败、不可见或插件停用的分区不算——
  * 让位只发生在那个分区真的把内容摆出来的时候。
  */

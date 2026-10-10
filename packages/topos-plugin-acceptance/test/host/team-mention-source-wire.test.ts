@@ -1,5 +1,5 @@
 /**
- * **Wire**：通用 `@` 候选提供者（design §23.21）穿过真目录、真 Host 与 App 的平台代码。
+ * **Wire**：通用 `@` 候选提供者（design §23.22）穿过真目录、真 Host 与 App 的平台代码。
  *
  * 真 Team 插件在 manifest 里登记一份 `@` 候选来源；Host `plugin.list` 把它投影给 App，App 的目录
  * 解析 → 来源集合 → 按 owner 显式调用 `plugin.call` → Team 的列举 control → 候选节。撤销插件之后

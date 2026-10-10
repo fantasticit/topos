@@ -1,5 +1,5 @@
 /**
- * 硬切 C6 第二阶段（App，S-APP-19 … S-APP-21，design §23.21）对照图的确定性渲染。
+ * 硬切 C6 第二阶段（App，S-APP-19 … S-APP-21，design §23.22）对照图的确定性渲染。
  *
  * 用法：在 packages/topos-app 下 `pnpm exec vite --port 5391 --strictPort --host 127.0.0.1`，再
  * `PLAYWRIGHT_MODULE=<playwright 模块目录> node render-c6-app.mjs`。`PHASE=baseline`（缺省）截现状与初稿，

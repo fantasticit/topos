@@ -155,12 +155,12 @@ const FEATURE_DEPENDENCIES: Readonly<Record<string, readonly string[]>> = {
     'file-preview',
     // 通用文件来源（U15，硬切 C3c）：回放补行、`@` 候选与检视「产出」只读这一种条目。
     'file-sources',
-    // 通用 `@` 候选提供者（design §23.21）：输入框 `@` 列表里插件贡献的那几节。
+    // 通用 `@` 候选提供者（design §23.22）：输入框 `@` 列表里插件贡献的那几节。
     'mention-sources',
   ],
   // 命令面板把已有的东西汇到一个输入框里：任务来自 conversation，键位来自 preferences。
   'command-palette': ['conversation', 'preferences'],
-  // `@` 列表画插件贡献的候选节（design §23.21），只读候选的形状。
+  // `@` 列表画插件贡献的候选节（design §23.22），只读候选的形状。
   workspaces: ['launchpad', 'file-preview', 'mention-sources'],
   // 通用文件来源（U15）：预览栏取回的内容形状与「为什么打不开」的说明来自通用文件预览。
   'file-sources': ['file-preview'],

@@ -344,7 +344,7 @@ describe('扩展帧的通用渲染（G2 / U6）', () => {
     });
   });
 
-  it('实时卡实例（design §23.21）在终端里按通用规则每帧一行：只打描述，不打交给界面的载荷', () => {
+  it('实时卡实例（design §23.22）在终端里按通用规则每帧一行：只打描述，不打交给界面的载荷', () => {
     const line = translateEvent(
       unknown(NAMESPACED, {
         display: {

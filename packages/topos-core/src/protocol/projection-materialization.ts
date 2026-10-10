@@ -410,7 +410,7 @@ function singleKeyOf(field: string): (value: unknown) => boolean {
   };
 }
 
-/** 身份章：一个非空的种子，外加一个可选的非空图标种子（design §23.21）。 */
+/** 身份章：一个非空的种子，外加一个可选的非空图标种子（design §23.22）。 */
 function avatarValid(value: unknown): boolean {
   const raw = ownRecord(value);
   return (

@@ -170,7 +170,7 @@ describe('条目标记与活动摘要（U6 mark / U7 activity，design §23.9）
     ['放置不在闭集内', { placement: 'sidebar' }],
     ['等待措辞不是字符串', { activity: { kindLabel: '合成', waitingLabel: 1 } }],
     /*
-     * 实时卡实例（design §23.21）只活在实时帧上：会话日志里不落界面实例，重开会话不出现，
+     * 实时卡实例（design §23.22）只活在实时帧上：会话日志里不落界面实例，重开会话不出现，
      * 插件停用后也不会有一份等着被别的界面打开的载荷——封存一律拒收这一格。
      */
     ['实时卡实例', { key: 'k', instance: { surface: 'cards', payload: {} } }],

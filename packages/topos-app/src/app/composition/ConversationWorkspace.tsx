@@ -114,7 +114,7 @@ export interface ConversationWorkspaceProps {
         readonly bridge?: HostBridge | undefined;
         readonly surfaces: readonly PluginCatalogSurface[];
         readonly inspector?: Omit<InspectorSectionsInput, 'bridge' | 'conversation'> | undefined;
-        /** 实时卡实例的界面（design §23.21）。 */
+        /** 实时卡实例的界面（design §23.22）。 */
         readonly transcriptCards?:
           | {
               readonly surfaces: readonly PluginCatalogSurface[];
@@ -247,7 +247,7 @@ function inspectorSectionsOf(
       };
 }
 
-/** 实时卡实例端口要的四样（design §23.21）：宿主桥、目录里的卡片界面、当前会话与「管理插件」。 */
+/** 实时卡实例端口要的四样（design §23.22）：宿主桥、目录里的卡片界面、当前会话与「管理插件」。 */
 function liveInstanceInputOf(
   props: Pick<
     ConversationWorkspaceProps,

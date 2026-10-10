@@ -59,7 +59,7 @@ function previewFileList(rows: readonly PreviewFileRow[], params: unknown) {
   };
 }
 
-/** 合成的 `@` 候选来源（design §23.21）。 */
+/** 合成的 `@` 候选来源（design §23.22）。 */
 export const PREVIEW_MENTION_OWNER = '@preview/mentions';
 const PREVIEW_MENTION_METHOD = 'people.list';
 
@@ -93,7 +93,7 @@ export const PREVIEW_PLUGIN_CATALOG = [
     ],
   },
   /*
-   * 合成的通用 `@` 候选来源（design §23.21）：只在会话召唤了什么时答候选，与真实插件同一种调用。
+   * 合成的通用 `@` 候选来源（design §23.22）：只在会话召唤了什么时答候选，与真实插件同一种调用。
    */
   {
     id: PREVIEW_MENTION_OWNER,

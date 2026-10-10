@@ -73,7 +73,7 @@ describe('插件界面平台能力契约', () => {
       capability: 'catalog.read',
       input: { kind: 'avatar', id: 'pkg-group', path: 'avatars/helper.png' },
     });
-    // 头像引用两格都必填、路径有上限、不带别的字段（design §23.21）。
+    // 头像引用两格都必填、路径有上限、不带别的字段（design §23.22）。
     for (const input of [
       { kind: 'avatar', id: 'pkg', path: '' },
       { kind: 'avatar', path: 'a.png' },

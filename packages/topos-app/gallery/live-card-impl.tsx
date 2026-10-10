@@ -1,5 +1,5 @@
 /**
- * 实时卡实例（S-APP-19，design §23.21）平台三态的**实现真身**：真 `TranscriptPane` + 真
+ * 实时卡实例（S-APP-19，design §23.22）平台三态的**实现真身**：真 `TranscriptPane` + 真
  * `LiveInstanceGroup`，端口按每一档造（载入中：界面不上报；未能加载：界面报失败；所属插件已停用）。
  * 与 `live-card-draft` 同一组夹具，供初稿对照验收。中性合成插件；`?scheme=dark`、`?narrow=1`。
  */

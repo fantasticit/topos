@@ -1,5 +1,5 @@
 /**
- * 团队活动分区（`conversation-inspector` 槽 `team-activity`，硬切 C6-5，design §23.21 S-APP-20）。
+ * 团队活动分区（`conversation-inspector` 槽 `team-activity`，硬切 C6-5，design §23.22 S-APP-20）。
  *
  * 名册来自平台的召唤目录（与 App 画目录用的同一份卡），工作项与黑板游标经本插件的 control 读；
  * 会话脉冲一变就重读。会话召唤的不是本插件呈现得了的一组时报「无内容」，分区不占版面。

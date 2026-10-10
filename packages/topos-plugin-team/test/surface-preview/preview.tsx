@@ -1,6 +1,6 @@
 /**
  * 两块界面（成员卡 `member-cards` / 团队活动 `team-activity`）的**实现真身**预览：接一个本地替身
- * 客户端，夹具与 UX 初稿同一组成员（design §23.21 S-APP-19 / S-APP-20 的对照验收）。不连宿主。
+ * 客户端，夹具与 UX 初稿同一组成员（design §23.22 S-APP-19 / S-APP-20 的对照验收）。不连宿主。
  *
  * `?view=cards|activity`、`?scheme=dark`。成员卡快照由本插件真实的折叠出口（`withMemberCards`）从
  * 成员四帧算出，不是手写的卡。

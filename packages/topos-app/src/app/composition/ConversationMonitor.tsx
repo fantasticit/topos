@@ -29,7 +29,7 @@ const NO_SECTIONS: InspectorSectionsInput = { surfaces: [] };
 const NO_OWNERS: ReadonlySet<string> = new Set();
 
 /**
- * 「任务」分区让位（design §23.21）：替活动行说话的分区所属插件，以及**它们依赖的插件**——依赖方向取
+ * 「任务」分区让位（design §23.22）：替活动行说话的分区所属插件，以及**它们依赖的插件**——依赖方向取
  * 平台已知的插件依赖图，与活动面板去重同一张图；与它们无依赖关系的插件的行照常显示。
  */
 function withAbsorbed(

@@ -1,5 +1,5 @@
 /**
- * **成员卡**的线上形状（硬切 C6-6，design §23.21）：一位成员在一项工作上的一次执行，画成转录里的
+ * **成员卡**的线上形状（硬切 C6-6，design §23.22）：一位成员在一项工作上的一次执行，画成转录里的
  * 一张实时卡实例，由本插件自己的 `transcript-card` 界面成组画（`member-cards`）。
  *
  * 浏览器安全：只依赖 `@topos/core/protocol` 与 `@topos/plugin-contract`。节点侧（`member-card-store.ts`）

@@ -18,7 +18,7 @@ function instanceGroupOf(row: GuiRow | undefined): string | undefined {
 }
 
 /**
- * 连着的、**同一 owner 同一界面同一组键**的实时卡实例收成一组（design §23.21），交给 owner 的那个
+ * 连着的、**同一 owner 同一界面同一组键**的实时卡实例收成一组（design §23.22），交给 owner 的那个
  * `transcript-card` 界面画一次。不同 owner 的实例哪怕组键相同也不进同一组——一组只推给一个
  * owner 的界面，别家的载荷不许混进来。没有组键的实例单独成组。
  */

@@ -13,11 +13,6 @@ import { HostError } from './errors.js';
 import type { WiringInput } from './run-wiring-types.js';
 import { readSessionSummon, writeSessionSummon } from './session-summon.js';
 import { resolveSummon } from './summon.js';
-import {
-  externalRuntimeProfileOf,
-  runtimeNotRoutedCopy,
-  summonRuntimeMessage,
-} from './summon-external-runtime.js';
 
 /** 这次会话召唤了谁，以及它带来的人格。 */
 export interface SummonFacts {
@@ -29,8 +24,8 @@ export interface SummonFacts {
 
 /**
  * 这一轮带着谁。**召唤了却召唤不动时不静默**：安静地退回宿主人格的现象是「界面上挂着那枚芯片，
- * 模型收到的却是平台自己」。由外部运行时执行的那一位走到这里只说明会话没绑上那个运行时——
- * 此时继续跑就是主模型顶着它的人设作答，当场拒。
+ * 模型收到的却是平台自己」。提供方声明不由主模型作答的那一位走到这里只说明接管没有生效——
+ * 此时继续跑就是主模型顶着它作答，当场拒，文字由提供方给。
  */
 export async function summonFactsOf(
   input: WiringInput,
@@ -41,13 +36,10 @@ export async function summonFactsOf(
     return { ref: undefined, persona: undefined, packageId: undefined };
   }
   const resolution = await resolveSummon(input.host, input.workspace, ref, packages);
-  if (resolution.runtimeBinding !== undefined) {
-    throw new HostError(
-      'SUMMON_RUNTIME_NOT_BOUND',
-      summonRuntimeMessage(
-        runtimeNotRoutedCopy(externalRuntimeProfileOf(ref.id, resolution.runtimeBinding)),
-      ),
-    );
+  if (resolution.unrouted !== undefined) {
+    throw new HostError('SUMMON_NOT_ROUTED', resolution.unrouted.message, {
+      details: { pluginId: ref.provider },
+    });
   }
   return {
     ref,

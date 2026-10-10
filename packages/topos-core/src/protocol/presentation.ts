@@ -123,7 +123,7 @@ export interface ExtensionActivity {
 }
 
 /**
- * **实时卡实例**（design §23.21）：一张键控卡由 owner 自己的 `transcript-card` 槽界面画。
+ * **实时卡实例**（design §23.22）：一张键控卡由 owner 自己的 `transcript-card` 槽界面画。
  *
  * 只对**实时**命名空间帧、且带 `key` 时生效；封存（落盘）描述符一律拒收这一格——实例不进会话日志，
  * 重开会话不出现。身份是 (owner, `key`)：owner 由平台从帧类型解析，同 owner 同键后到者替换先到者、
@@ -259,7 +259,7 @@ export interface ExtensionDisplay {
   /**
    * 身份章：平台用现有身份算法从不透明种子算头像与色调，不认 Agent 名。带 `iconSeed` 时色调按
    * `seed` 散列、图标按 `iconSeed` 取（「一位具名的执行者用着某一份本事」：同本事同图标、不同名
-   * 不同色，design §23.21）。
+   * 不同色，design §23.22）。
    */
   readonly avatar?: { readonly seed: string; readonly iconSeed?: string | undefined } | undefined;
   /**
@@ -275,7 +275,7 @@ export interface ExtensionDisplay {
    */
   readonly status?: DisplayMark | undefined;
   readonly placement?: DisplayPlacement | undefined;
-  /** 实时卡实例（design §23.21）：只在实时帧上有效，封存一律拒收。 */
+  /** 实时卡实例（design §23.22）：只在实时帧上有效，封存一律拒收。 */
   readonly instance?: DisplayInstance | undefined;
 }
 

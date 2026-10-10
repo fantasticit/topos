@@ -1,5 +1,5 @@
 /**
- * 通用 `@` 候选提供者（design §23.21）：来源取自运行中插件、条目归属由平台按被调来源标注、
+ * 通用 `@` 候选提供者（design §23.22）：来源取自运行中插件、条目归属由平台按被调来源标注、
  * 过期答复丢弃、调用一律显式带 owner。
  */
 import { act, renderHook, waitFor } from '@testing-library/react';

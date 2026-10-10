@@ -35,6 +35,7 @@ describe('surface 安装主题包', () => {
       callControl: vi.fn(async () => void order.push('save')),
       subscribe: vi.fn(() => () => undefined),
       report: vi.fn(async () => undefined),
+      onInstances: vi.fn(() => () => undefined),
       close: vi.fn(),
     } satisfies PluginSurfaceClient;
 
@@ -53,6 +54,7 @@ describe('surface 安装主题包', () => {
       }),
       subscribe: vi.fn(() => () => undefined),
       report: vi.fn(async () => undefined),
+      onInstances: vi.fn(() => () => undefined),
       close: vi.fn(),
     } satisfies PluginSurfaceClient;
 
@@ -70,6 +72,7 @@ describe('surface 安装主题包', () => {
       }),
       subscribe: vi.fn(() => () => undefined),
       report: vi.fn(async () => undefined),
+      onInstances: vi.fn(() => () => undefined),
       close: vi.fn(),
     } satisfies PluginSurfaceClient;
 

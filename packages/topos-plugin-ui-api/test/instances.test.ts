@@ -1,5 +1,5 @@
 /**
- * `transcript-card` 槽界面收实时卡实例（design §23.21）：App 推整组快照，界面拿到的永远是最新那一组；
+ * `transcript-card` 槽界面收实时卡实例（design §23.22）：App 推整组快照，界面拿到的永远是最新那一组；
  * 推送先于监听到达也不丢；形状不对的推送不投递。
  */
 import { describe, expect, it } from 'vitest';

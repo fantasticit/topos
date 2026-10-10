@@ -61,7 +61,7 @@ export interface PluginCatalogRow {
   readonly dependencies: readonly string[];
   /** 通用文件来源（U15）：标题与三个方法名，App 的命令面板 / `@` / 会话检视只读这一份。 */
   readonly fileSources: readonly PluginFileSourceDeclaration[];
-  /** 通用 `@` 候选来源（design §23.21）：节标题、占位提示与列举方法名。 */
+  /** 通用 `@` 候选来源（design §23.22）：节标题、占位提示与列举方法名。 */
   readonly mentionSources: readonly PluginMentionSourceDeclaration[];
 }
 

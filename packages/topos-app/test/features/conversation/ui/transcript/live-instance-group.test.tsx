@@ -1,5 +1,5 @@
 /**
- * 转录里的一组实时卡实例（design §23.21，S-APP-19）：正常态交给 owner 的界面画；平台只画载入中、
+ * 转录里的一组实时卡实例（design §23.22，S-APP-19）：正常态交给 owner 的界面画；平台只画载入中、
  * 未能加载、所属插件已停用三态，后两态落到帧随附的通用卡；端口缺席或界面不在目录时只画通用卡。
  */
 import { act, cleanup, render, screen } from '@testing-library/react';

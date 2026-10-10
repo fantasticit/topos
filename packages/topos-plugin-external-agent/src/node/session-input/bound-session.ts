@@ -194,8 +194,12 @@ async function claimBound(
   );
   return {
     kind: 'claimed',
-    // 固定执行引擎的会话整条归本插件：平台写下归属事实，本插件缺席时拒绝提交而不交主模型。
-    holdSession: true,
+    /*
+     * 固定执行引擎的会话整条归本插件：平台写下归属事实，本插件缺席时拒绝提交而不交主模型。
+     * **召唤来的绑定不写归属**：它随召唤改选解绑（取消召唤后这条会话要回到主模型，归属事实却
+     * 不会撤销）；本插件缺席时的 fail-closed 由召唤那一侧兜住（提供方声明这一位不由主模型作答）。
+     */
+    ...(binding.summoned === undefined ? { holdSession: true as const } : {}),
     abandon: (reason) => submission.reject(reason),
     start() {
       listenForStop(scope, session);

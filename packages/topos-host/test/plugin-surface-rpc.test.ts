@@ -162,7 +162,6 @@ describe('plugin.surface.open', () => {
         expect(served).toBe(true);
         expect(probe).toMatchObject({
           status: 200,
-          body: '<h1>隔离界面</h1>',
           headers: {
             'Content-Type': 'text/html; charset=utf-8',
             'Referrer-Policy': 'no-referrer',
@@ -171,6 +170,10 @@ describe('plugin.surface.open', () => {
           },
         });
         expect(probe.headers?.['Content-Security-Policy']).toContain("default-src 'none'");
+        // 没有 <head> 的文档：本次响应的样式 nonce 插在最前，其余字节原样。
+        expect(probe.body).toMatch(
+          /^<meta property="csp-nonce" nonce="[\w-]+"><h1>隔离界面<\/h1>$/u,
+        );
       },
       { pluginCatalog: catalog },
     );

@@ -1,5 +1,5 @@
 /**
- * 实时卡实例的端口（design §23.21）：转录里的一组实例交给 owner 自己的 `transcript-card` 槽界面画。
+ * 实时卡实例的端口（design §23.22）：转录里的一组实例交给 owner 自己的 `transcript-card` 槽界面画。
  *
  * **只按 (owner, 界面) 找界面**：一组实例只会交给它的 owner 声明的那个界面，别家插件哪怕声明了同名
  * 界面也拿不到这一组的载荷（`groupInstances` 已按 owner 分组，这里再按 owner 取界面）。

@@ -354,7 +354,7 @@ export function AppComposer(props: {
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
   /**
-   * 插件经通用 `@` 候选提供者贡献的候选（design §23.21）。**不给即 `@` 列表里没有这几节**；
+   * 插件经通用 `@` 候选提供者贡献的候选（design §23.22）。**不给即 `@` 列表里没有这几节**；
    * 列表每次打开时 `refresh` 一次（插件那一侧的名单会在会话中途变）。
    */
   mentions?: MentionPort;

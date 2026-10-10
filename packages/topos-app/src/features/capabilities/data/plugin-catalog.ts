@@ -104,7 +104,7 @@ export interface PluginCatalogRow {
   readonly dependencies?: readonly string[] | undefined;
   /** 通用文件来源（U15）：命令面板、`@` 候选、会话检视与转录回放只读这一份。 */
   readonly fileSources?: readonly PluginCatalogFileSource[] | undefined;
-  /** 通用 `@` 候选来源（design §23.21）。 */
+  /** 通用 `@` 候选来源（design §23.22）。 */
   readonly mentionSources?: readonly PluginCatalogMentionSource[] | undefined;
 }
 
@@ -311,7 +311,7 @@ export function catalogInspectorSurfaces(
 }
 
 /**
- * 实时卡实例的界面（`transcript-card` 槽，design §23.21）：连同停用插件的一并列出——停用插件的那一组
+ * 实时卡实例的界面（`transcript-card` 槽，design §23.22）：连同停用插件的一并列出——停用插件的那一组
  * 要说「所属插件已停用」，得知道它的标题。
  */
 export function catalogTranscriptCardSurfaces(

@@ -247,7 +247,7 @@ describe('界面容器：主题订阅与摘要上报经独占端口', () => {
   });
 });
 
-describe('界面容器：实时卡实例经独占端口推给界面（design §23.21）', () => {
+describe('界面容器：实时卡实例经独占端口推给界面（design §23.22）', () => {
   it('连上时推一次这一组，之后每次变化整组再推', async () => {
     globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
     const { bridge } = hostWithTopics();

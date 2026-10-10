@@ -625,10 +625,10 @@ PLAYWRIGHT_MODULE="$(pwd)/packages/topos-app/node_modules/playwright" \
   主题清单一律拒绝（fail-closed），宿主再按插件所有权核一次；端口关闭或界面撤销即关掉全部订阅；
   宿主一侧结束订阅时推一次 `resync` 并续订。两个分区之间的关系（如「有团队时任务行交给团队分区」）
   不由平台裁决，平台只提供分区自报 inactive。
-  **补（硬切 C6-7，2026-10-09，§23.21）**：分区可在 `surface.report` 里报 `absorbsActivity: true`——可见时
+  **补（硬切 C6-7，2026-10-09，§23.22）**：分区可在 `surface.report` 里报 `absorbsActivity: true`——可见时
   App 自带的「任务」分区让出该分区 owner 及其依赖插件的活动行（依赖方向取平台插件依赖图，与无依赖关系的插件
   无关）；分区经 `conversation.reveal { key }` 把转录滚到**本插件自己**的那张键控卡。
-- `transcript-card` 的**实时卡实例**（硬切 C6-6，2026-10-09，§23.21）：命名空间键控帧可带
+- `transcript-card` 的**实时卡实例**（硬切 C6-6，2026-10-09，§23.22）：命名空间键控帧可带
   `display.instance { surface, group?, payload }`（只活在实时帧上，封存拒收，载荷 ≤ 64 KiB）；App 把连着的
   同 owner 同界面同组键实例收成一组，交给该 owner 声明的 `transcript-card` 界面画（`topos.surface.instances`
   整组推送 / `client.onInstances`），身份仍是 (owner, key)，别家同键替换不了；平台只画载入中、未能加载、
@@ -953,6 +953,30 @@ HTML 响应至少设置 `default-src 'none'`、摘要绑定的 `script-src`/`sty
 broker，不由 iframe 直连。父 app CSP 只放行当前 host 协商得到的 surface 文档 origin。资源端点
 必须支持 `text/html` 入口及 catalog 允许的精确 MIME；URL fragment 承载 nonce，查询串与路径不得
 携带长期票据，避免日志与 referrer 泄漏。
+
+**裁定（2026-10-09，`fix/plugin-surface-csp`）：运行时注入样式走一次性 nonce，CORS 只对沙箱
+`null` 源的子资源。** 真实 Host 进程下复现：`sandbox="allow-scripts"` 的文档源是 `null`，Vite
+产物的 `<script type="module" crossorigin>` / `<link crossorigin>` 按 CORS 取而响应不带
+`Access-Control-Allow-Origin`，整页不执行；补上许可后，antd 的 CSS-in-JS 写进脚本创建的
+`<style>` 又被 `style-src 'self'` 全部拦下（`style.sheet === null`）。此前的用例与截图都没走真实
+响应头，因此没暴露。修法与约束：
+
+- **不放开 `'unsafe-inline'`**：混入文档的标记可借内联样式按选择器逐字外传页面内容。
+- Host 对**每一次**文档响应签发一枚新 nonce，写进该响应的 `style-src 'self' 'nonce-…'`，并在
+  `<head>` 起始处插入一行 `<meta property="csp-nonce" nonce="…">`（与 Vite 约定同名）交给文档；
+  同一会话地址重新载入也不复用。这是 Host 对插件 HTML 的唯一改动，插件包字节与摘要校验不变；
+  上文「app 不读取或改写插件 HTML」仍然成立。子资源的 CSP 不生效，不带 nonce。
+- `@topos/plugin-ui-api` 在 `connectPluginSurface` 最先一步接手这枚 nonce：此后**脚本创建**的每个
+  `<style>` 都盖上它（组件库、弹层滚动锁等一并覆盖），插件不在各自的 `ConfigProvider` 里传它。
+  解析器从标记造出的 `<style>` 不经这里，照旧被拦。能调 `createElement` 的只有 `script-src 'self'`
+  放行的插件自身脚本，它本就读得到 nonce，因此不扩大权限。未选 `ConfigProvider csp` 是因为它
+  够不着组件库之外的注入点，且要求十余个插件各改一处。
+- CORS：只对 `/plugin-surface/` 下、会话有效且摘要匹配的**子资源**响应，且请求 `Origin` 恰为
+  `null` 时给 `Access-Control-Allow-Origin: null`（附 `Vary: Origin`）；文档本身（经导航载入，
+  不需要）、拒绝响应、其它源与其它路径一律不给。地址本身是短期不可猜的会话能力，这句许可不扩大
+  谁能拿到地址。
+- Wire：`plugin-acceptance/test/host/surface-browser-isolation-wire.test.ts` 起真 Host、在真浏览器的
+  沙箱 iframe 里载入官方界面，断言无 CSP / CORS 拦截、注入样式全部生效且带 nonce。
 
 ### 12.7 首版 app bridge 能力
 
@@ -3434,7 +3458,29 @@ project, access{level,extraDirs?}, member, sessionId, workspaceId, signal, onPro
 的依赖；因此 Work（App 的 `@topos/plugin-work/wire` 过渡入口仍被团队活动面板等使用）与 Subagent（删包闭包仍被 App 的 Team
 依赖挡住，Host / CLI 已不挡）两行也不满足关闭判据。
 
-### 23.21 硬切 C6 第二阶段 App 迁移 UX 初稿（S-APP-19 … S-APP-21，v1，2026-10-09，状态：已实现，执行导轨待确认）
+### 23.21 硬切 C8-4 External 召唤接管落地记录（2026-10-09）
+
+分支 `feat/plugin-hardcut-external-agent-runtime`。诊断 `diagnostics/hardcut-c8-external-agent.md` §8 C8-4。
+
+- **node-api**：删 `PluginSummonRuntimeBinding` 与 `PluginSummonResolution.runtimeBinding`；解释结果增 `unrouted?: { message }`
+  （这一位不由主模型作答，装配到它即 `SUMMON_NOT_ROUTED`，文字原样用提供方那一句）；提供方增可选
+  `transition(ctx: PluginSummonTransitionContext)`，`ctx = { workspace, sessionId, previous?, next?, slots, commit() }`，`previous/next`
+  只给本目录的条目。
+- **runtime**：`transitionPluginSummon(registry, change, commit, enabled)`——只问在运行且实现了 `transition` 的提供方，前一位的提供方
+  在外层（先收回）、后一位的在内层（再接管），同一提供方只问一次；每层 `commit` 恰好一次，否则 `SummonTransitionCommitError`。
+- **Host**：`applySummon` 在改选锁内先 `resolveSummon` 校验、再 `transitionPluginSummon`（`slots` 按启用集合裁），最内层写会话文档与
+  `summon.selected` 留痕；不再认识外部运行时、绑定或其事件。
+- **Team**：召唤提供方的 `transition` 经成员运行时槽找承担档案运行方式的**恰好一个**贡献者调可选 `adoptSession`（G7 契约增
+  `MemberRuntimeSessionRequest`），其余实现了接管的贡献者收到不带档案的请求（收回）；外部运行方式档案的 `resolve` 回 `unrouted`。
+  G7 任务增 `correlationKey`（工作项标识），供 C6-6 把成员过程帧并入团队卡。
+- **External**：`summon-session.ts` 承接原 Host 绑定逻辑；留痕事件改 `plugin.<key>.binding`（封存 `none`/`none`）；成员任务存
+  `correlationKey` 并在每一帧 `present()` 带 `correlation.key`。召唤来的绑定**不写会话归属**：归属事实不随取消召唤撤销，写了会让
+  取消召唤后的下一句被拒；External 缺席时的 fail-closed 由 `unrouted` 兜住。
+- **偏差**：①不在召唤里的会话改选（例如固定引擎会话改召唤专家包）不再清掉固定引擎绑定——此前 Host 一律清；固定引擎会话本身由
+  C8-6 删除。②Team 停用时取消召唤无法通知 External 解绑（tasks「已知口子」）。③召唤 RPC 码 `SUMMON_RUNTIME_NOT_BOUND` 改为通用
+  `SUMMON_NOT_ROUTED`；新增歧义并入 `SUMMON_NEEDS_CAPABILITY`。
+
+### 23.22 硬切 C6 第二阶段 App 迁移 UX 初稿（S-APP-19 … S-APP-21，v1，2026-10-09，状态：已实现，执行导轨待确认）
 
 用户裁决（2026-10-09，取代 §23.18 的待裁决）：**S-APP-19 选 B**——平台新增通用「实时卡实例」原语，成员卡迁移后与现状
 **截图等价**（成组、执行导轨、流光都保留），原语命名不含领域词、跨 owner 不得替换他人的卡；**S-APP-21 选推荐**——删去 `/`

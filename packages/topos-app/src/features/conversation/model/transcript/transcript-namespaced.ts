@@ -11,7 +11,7 @@
  *     owner 不同一律不藏：否则插件 A 能藏掉插件 B 的调用，这是安全闸，不是排版偏好；
  *  4. 带 `files` 文件块（U14）→ 每份文件落成一行文件，规则在 `transcript-file-block.ts`；
  *     描述除文件块外没有别的正文时不另画卡片——文件区就是它的全部呈现；
- *  5. 带键且带 `instance`（实时卡实例，design §23.21）→ 行上记下实例，成组与交给 owner 界面画的
+ *  5. 带键且带 `instance`（实时卡实例，design §23.22）→ 行上记下实例，成组与交给 owner 界面画的
  *     规则在 `transcript-groups.ts` 的 `groupInstances`；替换仍按规则 2（同 owner 同键）。
  */
 import type { ParsedPluginEventType } from '@topos/plugin-contract';

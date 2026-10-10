@@ -1,5 +1,5 @@
 /**
- * 成员四帧 → 成员卡快照（硬切 C6-6，design §23.21；用例自 App `transcript-member.test.ts` 迁入，
+ * 成员四帧 → 成员卡快照（硬切 C6-6，design §23.22；用例自 App `transcript-member.test.ts` 迁入，
  * 判据从「转录行」换成「本插件发出的整张卡」）。
  */
 import { describe, expect, it } from 'vitest';

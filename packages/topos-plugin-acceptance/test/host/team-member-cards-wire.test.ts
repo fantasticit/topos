@@ -1,5 +1,5 @@
 /**
- * **Wire**：成员卡与团队活动分区穿过真目录、真 Host、App 的转录投影与 CLI（design §23.21，硬切
+ * **Wire**：成员卡与团队活动分区穿过真目录、真 Host、App 的转录投影与 CLI（design §23.22，硬切
  * C6-5/6/7）。
  *
  *  - Team 的真实成员卡出口（`withMemberCards`）发出的帧经线上解码进 App 转录：同 (owner, key) 后到者

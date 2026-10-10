@@ -1,5 +1,5 @@
 /**
- * 成员卡界面的入口（`transcript-card` 槽 `member-cards`，design §23.21）。
+ * 成员卡界面的入口（`transcript-card` 槽 `member-cards`，design §23.22）。
  */
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';

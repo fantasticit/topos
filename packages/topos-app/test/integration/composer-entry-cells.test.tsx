@@ -3,7 +3,7 @@
  *
  * 页脚只装工作区与权限两格，`+` 号在没有宿主能力时一档领域入口都不列；召唤只从 `/` 与
  * `+` 的召唤两档进（由宿主的召唤目录决定有没有），插件的 `@` 候选由通用提供者贡献
- * （design §23.21）。这份用例全是「装了什么」的全集断言——往页脚或 `+` 加回任何一格都会红。
+ * （design §23.22）。这份用例全是「装了什么」的全集断言——往页脚或 `+` 加回任何一格都会红。
  */
 import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

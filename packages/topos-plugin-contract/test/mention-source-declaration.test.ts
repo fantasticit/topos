@@ -1,5 +1,5 @@
 /**
- * manifest `declares.mentionSources`：插件经通用 `@` 候选提供者贡献 Agent 提及候选（design §23.21）。
+ * manifest `declares.mentionSources`：插件经通用 `@` 候选提供者贡献 Agent 提及候选（design §23.22）。
  */
 import { describe, expect, it } from 'vitest';
 

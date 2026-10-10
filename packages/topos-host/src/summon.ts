@@ -25,13 +25,14 @@ import {
   type SummonRef,
   type SummonShape,
 } from '@topos/core/protocol';
-import type { PluginSummonRuntimeBinding } from '@topos/plugin-node-api';
 import {
+  createPluginExtensionSlotAccess,
   listPluginSummonables,
   materializeExpertPackageProjection,
   pluginPackageGroupsAvailable,
   removePluginSummonable,
   resolvePluginSummon,
+  transitionPluginSummon,
 } from '@topos/plugin-runtime';
 
 import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
@@ -43,7 +44,6 @@ import { pluginCatalogOf } from './plugin-catalog-rpc.js';
 import { hostExpertPackagesOf } from './host-expert-packages.js';
 import { readSessionSummon, writeSessionSummon } from './session-summon.js';
 import { recordSummon } from './summon-log.js';
-import { syncSummonBinding } from './summon-external-runtime.js';
 
 const localSummonTransitions = new WeakMap<object, Map<string, Promise<void>>>();
 
@@ -183,10 +183,10 @@ function notFound(ref: SummonRef, available: readonly string[]): HostError {
   );
 }
 
-/** 一次召唤的解释：人格，以及（过渡期）外部运行时接管请求。 */
+/** 一次召唤的解释：人格，以及「这一位不由主模型作答」时装配那一侧的拒绝。 */
 export interface SummonResolution {
   readonly persona?: AgentDefinition | undefined;
-  readonly runtimeBinding?: PluginSummonRuntimeBinding | undefined;
+  readonly unrouted?: { readonly message: string } | undefined;
 }
 
 /**
@@ -251,8 +251,9 @@ export async function removeSummonable(
 }
 
 /**
- * 改选这条会话带着谁。**串行**：同一会话的两次改选不交错（外部运行时的绑定与会话文档要一起
- * 换）；写完留一条「用户召唤了谁」的扩展事件，写不进日志即回滚会话文档。
+ * 改选这条会话带着谁。**串行**：同一会话的两次改选不交错；改选前后涉及的提供方先各自接管或
+ * 收回这条会话（`transition`，例如交给别处执行），再由平台落定——写会话文档、留一条「用户召唤了
+ * 谁」的扩展事件，写不进日志即回滚会话文档。平台不知道提供方接管时做了什么。
  */
 export async function applySummon(
   host: ToposHost,
@@ -263,24 +264,31 @@ export async function applySummon(
   const key = path.posix.join('summon-transitions', workspace.workspaceId, `${sessionId}.json`);
   const transition = async () => {
     const previous = await readSessionSummon(workspace, sessionId);
-    const resolution =
-      summoned === undefined ? undefined : await resolveSummon(host, workspace, summoned);
-    await syncSummonBinding(
-      host,
-      workspace,
-      sessionId,
-      summoned === undefined || resolution?.runtimeBinding === undefined
-        ? undefined
-        : { id: summoned.id, binding: resolution.runtimeBinding },
-      async (binding) => {
+    if (summoned !== undefined) {
+      await resolveSummon(host, workspace, summoned);
+    }
+    const enabled = await enabledPluginIdsOf(host);
+    await transitionPluginSummon(
+      host.pluginContributions,
+      {
+        workspace,
+        sessionId,
+        previous,
+        next: summoned,
+        slots: createPluginExtensionSlotAccess(host.pluginContributions, undefined, {
+          enabledPluginIds: enabled,
+        }),
+      },
+      async () => {
         await writeSessionSummon(workspace, sessionId, summoned);
         try {
-          await recordSummon(workspace, sessionId, summoned, binding);
+          await recordSummon(workspace, sessionId, summoned);
         } catch (cause) {
           await writeSessionSummon(workspace, sessionId, previous);
           throw cause;
         }
       },
+      enabled,
     );
   };
   const exclusive = workspace.process.docs.runExclusive;

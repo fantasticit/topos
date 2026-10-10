@@ -14,7 +14,7 @@ import type {
 } from './task-types.js';
 import { createInstructionWork } from './task-work.js';
 import { executeInstruction } from './task-execution.js';
-import { EXTERNAL_QUEUE_PROMOTION } from './task-types.js';
+import { EXTERNAL_QUEUE_PROMOTION, memberTaskFields } from './task-types.js';
 import { recoverHandoffs } from './handoff-recovery.js';
 import {
   failInstruction,
@@ -97,7 +97,7 @@ export class ExternalManager {
     const at = Date.now();
     const task: ExternalTask = {
       ...(request.origin === undefined ? {} : { origin: request.origin }),
-      ...(request.member === undefined ? {} : { member: request.member }),
+      ...memberTaskFields(request),
       ...(request.delivery === undefined ? {} : { delivery: request.delivery }),
       userId: this.options.userId,
       id,

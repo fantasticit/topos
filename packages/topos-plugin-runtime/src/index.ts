@@ -41,7 +41,10 @@ export {
   pluginPackageGroupsAvailable,
   removePluginSummonable,
   resolvePluginSummon,
+  SummonTransitionCommitError,
+  transitionPluginSummon,
   type PluginSummonable,
+  type PluginSummonChange,
   type PluginSummonLookup,
 } from './summon-providers.js';
 export {

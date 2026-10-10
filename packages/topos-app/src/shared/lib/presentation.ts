@@ -336,7 +336,7 @@ const CONTROL_LIMIT = 128;
 export interface PresentationControl {
   readonly key?: string | undefined;
   readonly absorbsToolCallId?: string | undefined;
-  /** 实时卡实例（design §23.21）：只与 `key` 一起生效；形状不对或载荷超限即缺席（按通用卡画）。 */
+  /** 实时卡实例（design §23.22）：只与 `key` 一起生效；形状不对或载荷超限即缺席（按通用卡画）。 */
   readonly instance?: PresentationInstance | undefined;
 }
 

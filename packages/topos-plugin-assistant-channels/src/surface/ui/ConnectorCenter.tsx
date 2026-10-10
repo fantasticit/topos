@@ -8,6 +8,7 @@ import {
 import { Alert, Button, Empty, Input, Modal, Popconfirm, Select, Spin, Switch, Tag } from 'antd';
 import { ArrowUpRight, ArrowsClockwise, Link, Plus } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { randomSurfaceId } from '@topos/plugin-ui-api';
 import { connectorCardAction, connectorNeedsAttention } from '../model/connector-center-state.js';
 import { ConnectorProviderIcon } from './ConnectorProviderIcon.js';
 import { ConnectorSetup } from './ConnectorSetup.js';
@@ -424,7 +425,7 @@ export function ConnectorManagement(props: {
             loading={props.busy}
             onClick={() => {
               if (target !== undefined) {
-                props.onTest(target, crypto.randomUUID());
+                props.onTest(target, randomSurfaceId());
               }
             }}
           >

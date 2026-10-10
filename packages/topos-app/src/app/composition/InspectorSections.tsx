@@ -103,7 +103,7 @@ function useSectionStatuses(bridge: SectionBridge | undefined) {
 export function InspectorSections(props: {
   readonly input: InspectorSectionsInput;
   readonly natives: readonly InspectorNativeNode[];
-  /** 此刻替活动行说话的分区所属插件（design §23.21）；App 自带的「任务」分区据此让位。 */
+  /** 此刻替活动行说话的分区所属插件（design §23.22）；App 自带的「任务」分区据此让位。 */
   readonly onAbsorbingOwners?: ((owners: ReadonlySet<string>) => void) | undefined;
 }) {
   const { input } = props;

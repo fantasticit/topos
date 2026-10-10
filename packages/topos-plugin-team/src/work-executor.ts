@@ -91,7 +91,7 @@ async function startMember(
       : { extraWritableRootsByMode: runtime.extraWritableRootsByMode }),
   });
   /*
-   * 成员帧照发，随后发这一位的整张成员卡（实时卡实例，design §23.21）；卡按会话记底稿，团队名进卡
+   * 成员帧照发，随后发这一位的整张成员卡（实时卡实例，design §23.22）；卡按会话记底稿，团队名进卡
    * 供界面读黑板。
    */
   const emit = withMemberCards(

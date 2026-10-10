@@ -12,13 +12,25 @@ import {
   readExternalBinding,
   readExternalConfig,
   sessionCacheKey,
+  type ExternalScope,
   type ExternalSessionSelection,
 } from '@topos/plugin-external-agent';
 import type { ToposHost } from './host.js';
 import type { HostSession } from './types.js';
-import { externalScopeFor } from './external-agent-scope.js';
 import { externalRuntimeFor, externalRuntimeIfOpen } from './external-agent-runtime.js';
 import { enabledCapabilitiesOf } from './run-host-tools.js';
+
+function externalScopeFor(
+  host: ToposHost,
+  sessionId: string,
+  workspaceId?: string,
+): ExternalScope | undefined {
+  const selected =
+    workspaceId ?? host.sessions.get(sessionId)?.workspaceId ?? host.selectedWorkspaceId;
+  return selected === null || selected === undefined
+    ? undefined
+    : { userId: host.userId, workspaceId: selected };
+}
 
 export async function withSessionEngine(
   host: ToposHost,

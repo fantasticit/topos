@@ -90,7 +90,7 @@ function noticesOf(hint: WorkspaceFilesHint | undefined): readonly Notice[] {
 }
 
 export function FilePicker(props: {
-  /** 插件经通用 `@` 候选提供者贡献的各节（design §23.21），排在文件两节之前。 */
+  /** 插件经通用 `@` 候选提供者贡献的各节（design §23.22），排在文件两节之前。 */
   mentions?: readonly MentionSection[];
   compact?: boolean;
   leading?: import('react').ReactNode;

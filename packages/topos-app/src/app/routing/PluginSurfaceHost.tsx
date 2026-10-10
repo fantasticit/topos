@@ -62,7 +62,7 @@ interface PluginSurfaceHostProps {
   readonly keepAwake?: boolean | undefined;
   readonly inputRequest?: InputRequestPlatformPort | undefined;
   /**
-   * `transcript-card` 槽：交给界面的这一组实时卡实例（design §23.21）。连上时推一次，之后每次变化
+   * `transcript-card` 槽：交给界面的这一组实时卡实例（design §23.22）。连上时推一次，之后每次变化
    * 整组再推；只经这次会话的独占端口到达。
    */
   readonly instances?: readonly { readonly key: string; readonly payload: unknown }[] | undefined;
@@ -86,7 +86,7 @@ interface PluginSurfaceHostProps {
   readonly onConversation?: ((workspaceId: string, sessionId: string) => void) | undefined;
   /**
    * `conversation.reveal`：把转录滚到**本界面所属插件**自己的那张键控卡；回 `false` 即转录里此刻
-   * 没有那张卡。不给即拒收（design §23.21）。
+   * 没有那张卡。不给即拒收（design §23.22）。
    */
   readonly onReveal?: ((key: string) => boolean) | undefined;
   readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;

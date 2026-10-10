@@ -239,7 +239,7 @@ export interface PluginFileSourceDeclaration {
 }
 
 /**
- * 插件登记的一份 `@` 候选来源（design §23.21）：`@` 列表里一节 Agent 提及候选。`title` 是节标题，
+ * 插件登记的一份 `@` 候选来源（design §23.22）：`@` 列表里一节 Agent 提及候选。`title` 是节标题，
  * `hint` 在有候选时嵌进输入框占位句；`list` 是本插件 `declares.controls` 里的方法名。平台只按被调的
  * 来源标注条目归属，不解析候选标识。
  */
@@ -273,7 +273,7 @@ export interface PluginContributionDeclarations {
   readonly derivedSessions?: readonly PluginDerivedSessionDeclaration[] | undefined;
   readonly metrics?: readonly PluginMetricDeclaration[] | undefined;
   readonly fileSources?: readonly PluginFileSourceDeclaration[] | undefined;
-  /** 通用 `@` 候选来源（design §23.21）：与文件来源并存、互不读对方。 */
+  /** 通用 `@` 候选来源（design §23.22）：与文件来源并存、互不读对方。 */
   readonly mentionSources?: readonly PluginMentionSourceDeclaration[] | undefined;
   /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */
   readonly sessionInputs?: readonly unknown[] | undefined;

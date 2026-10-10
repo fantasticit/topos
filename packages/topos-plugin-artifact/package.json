@@ -97,6 +97,9 @@
         "library.restore-versions",
         "library.fetch-reference"
       ],
+      "topics": [
+        "artifact.library.changed"
+      ],
       "cliCommands": [
         {
           "id": "artifact",

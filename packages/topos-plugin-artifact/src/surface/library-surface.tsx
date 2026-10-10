@@ -1,20 +1,30 @@
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 import type { ListedWorkspace } from '@topos/ui/platform/host/contracts/workspace-listings.js';
 import { AppStatics } from '@topos/ui/shared/ui/app-statics.js';
 
-import { createLibraryService, type LibrarySurfaceCalls } from './library/data/library-service.js';
+import {
+  createLibraryService,
+  type LibraryService,
+  type LibrarySurfaceCalls,
+} from './library/data/library-service.js';
 import type { LibraryPage } from './library/data/library-parse.js';
 import type { LibraryTask } from './library/model/library-hierarchy.js';
 import type { LibraryRow } from './library/model/library-row.js';
 import { LibraryPane } from './library/ui/AppLibrary.js';
+import { LIBRARY_CHANGED_TOPIC } from './surface-id.js';
 
 /** 「我的文件」隔离界面只用到界面桥的这几样。 */
-export type LibrarySurfaceClient = LibrarySurfaceCalls & Pick<PluginSurfaceClient, 'close'>;
+export type LibrarySurfaceClient = LibrarySurfaceCalls &
+  Pick<PluginSurfaceClient, 'close' | 'subscribe'>;
+
+/** 页面组件对界面桥的要求：主题订阅可缺省（用例与预览不接它即不实时）。 */
+export type LibrarySurfaceAppClient = LibrarySurfaceCalls &
+  Partial<Pick<PluginSurfaceClient, 'subscribe'>>;
 
 export type LibrarySurfaceScheme = 'light' | 'dark';
 
@@ -61,13 +71,41 @@ function tasksOf(value: unknown): readonly LibraryTask[] {
  * 「我的文件」那一页（硬切 C3c 自 App 迁入 Artifact 的 route 槽隔离界面）。页面主体逐字复用原组件；
  * 数据全经本插件 control，工作区与会话名经平台只读能力，「添加到任务」走 `composer.insertText`。
  */
+/**
+ * 按当前筛选列一页；只认最近一次的答复（筛选切换与实时重列交错时，晚到的旧答复不得覆盖新的）。
+ * 订资料库变更主题：收到变化或 resync 就重列一次——迁入隔离界面之前 App 按发布帧补行，
+ * 这里由 owner 自己的主题接回来（design §23.19，G5 主题桥）。
+ */
+function useLibraryPage(client: LibrarySurfaceAppClient, service: LibraryService) {
+  const [page, setPage] = useState<LibraryPage>(EMPTY_PAGE);
+  const kind = useRef('');
+  const latest = useRef(0);
+  const refresh = useCallback(() => {
+    const ticket = (latest.current += 1);
+    void service.search(kind.current).then((next) => {
+      if (ticket === latest.current) {
+        setPage(next);
+      }
+    });
+  }, [service]);
+  useEffect(() => client.subscribe?.(LIBRARY_CHANGED_TOPIC, refresh, refresh), [client, refresh]);
+  const onKindChange = useCallback(
+    (next: string) => {
+      kind.current = next;
+      refresh();
+    },
+    [refresh],
+  );
+  return { page, onKindChange };
+}
+
 export function LibrarySurfaceApp(props: {
-  readonly client: LibrarySurfaceCalls;
+  readonly client: LibrarySurfaceAppClient;
   readonly scheme: LibrarySurfaceScheme;
   readonly typeSize?: number | undefined;
 }) {
   const service = useMemo(() => createLibraryService(props.client), [props.client]);
-  const [page, setPage] = useState<LibraryPage>(EMPTY_PAGE);
+  const { page, onKindChange } = useLibraryPage(props.client, service);
   const [listing, setListing] = useState<Listing>({ currentWorkspaceId: '', workspaces: [] });
   const [tasks, setTasks] = useState<readonly LibraryTask[]>([]);
   useEffect(() => {
@@ -84,12 +122,6 @@ export function LibrarySurfaceApp(props: {
       live = false;
     };
   }, [props.client]);
-  const onKindChange = useCallback(
-    (kind: string) => {
-      void service.search(kind).then(setPage);
-    },
-    [service],
-  );
   const onAddToTask = useCallback(
     (rows: readonly LibraryRow[], signal: AbortSignal) => {
       const target = listing.currentWorkspaceId || rows[0]?.workspaceId;

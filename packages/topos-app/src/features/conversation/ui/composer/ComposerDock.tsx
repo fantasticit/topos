@@ -60,7 +60,7 @@ export interface ComposerDockProps {
   readonly actions?: ComposerUploads<File> | undefined;
   readonly lastError: string;
   readonly submitError?: SubmitErrorProps | undefined;
-  /** 插件经通用 `@` 候选提供者贡献的候选（design §23.21），原样递给 `AppComposer`。 */
+  /** 插件经通用 `@` 候选提供者贡献的候选（design §23.22），原样递给 `AppComposer`。 */
   readonly mentions?: MentionPort | undefined;
   readonly summon?: SummonPort | undefined;
   /**

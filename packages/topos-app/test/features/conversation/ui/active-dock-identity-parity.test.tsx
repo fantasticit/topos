@@ -5,7 +5,7 @@
  * 此前面板按 `kind` 取一档固定身份（`toolIdentityOf(KIND_TOOL_NAME[kind])`），
  * 转录卡片走的是另一套（带身份章种子的插件卡按种子算）——两条路子。后果是同一颗种子的插件卡，卡片上是按种子算出的颜色，面板上是按
  * `kind` 固定的另一种颜色；两位用着同一份本事的执行者在卡片上各有各的颜色，在
- * 面板上却挤成同一种（带图标种子那一档，design §23.21）。这条用例直接对拍两处渲染出的 `data-tone` 与 `data-agent-icon`
+ * 面板上却挤成同一种（带图标种子那一档，design §23.22）。这条用例直接对拍两处渲染出的 `data-tone` 与 `data-agent-icon`
  * （见 `AgentIcon.tsx`：这是一枚符号键，不是表现层细节，专为这类一致性核对而设）。
  */
 import { cleanup, render } from '@testing-library/react';
