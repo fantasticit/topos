@@ -24,6 +24,7 @@ import {
 } from '@topos/core';
 import {
   EXPERT_PACKAGE_SUMMON_PROVIDER,
+  SUMMON_SESSION_HELD_CODE,
   type SummonRef,
   type SummonShape,
 } from '@topos/core/protocol';
@@ -252,9 +253,6 @@ export async function removeSummonable(
   );
 }
 
-/** 召唤改不动：这条会话整条归一个插件（会话归属事实），召唤在这里不会生效。 */
-export const SUMMON_SESSION_HELD_CODE = 'SUMMON_SESSION_HELD';
-
 /**
  * **整条归属插件的会话一律不许改召唤**（fail-closed，design §23.21 偏差 ① 的更正）。
  *
@@ -266,11 +264,11 @@ async function refuseHeldSession(workspace: WorkspaceContext, sessionId: string)
     await openSessionLog({ store: workspace.events, sessionId }).records(),
   );
   if (holder !== undefined) {
-    throw new HostError(
-      SUMMON_SESSION_HELD_CODE,
-      '无法在此会话中召唤 Agent。此会话由插件处理，召唤的 Agent 不会在这里作答。如需召唤，请新建任务后再召唤。',
-      { httpStatus: 409, details: { pluginId: holder } },
-    );
+    // 与归属插件缺席同一条约定：消息就是码，给人看的话由 App / CLI 按插件目录的显示名拼。
+    throw new HostError(SUMMON_SESSION_HELD_CODE, SUMMON_SESSION_HELD_CODE, {
+      httpStatus: 409,
+      details: { pluginId: holder },
+    });
   }
 }
 

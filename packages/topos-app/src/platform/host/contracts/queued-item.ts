@@ -20,8 +20,8 @@
 /**
  * 队列里的一项。
  *
- * 公开身份、正文、时间与外部执行目录（取自宿主原样回显的附注）。档位、模型档案与预批准不公开——
- * 尤其最后一个，它是一次无人值守运行的授权。
+ * 公开身份、正文、时间与宿主原样回显的提交附注（`annotations[插件标识]`，U20）。档位、模型档案与预批准
+ * 不公开——尤其最后一个，它是一次无人值守运行的授权。
  *
  * 这是宿主那份同名类型的**手抄副本**：本包不许从宿主包 import（见本包 eslint 的
  * `NO_HOST`，以及 `test/package/layer-boundaries.test.ts` —— 那条检查连注释里出现的
@@ -29,40 +29,27 @@
  * 既有代价，`AgentEnvelope` 同一处境。
  */
 export interface QueuedItem {
-  readonly externalProject?: string;
+  readonly annotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   readonly id: string;
   readonly text: string;
   /** 交上来的那一刻（epoch 毫秒），由宿主给——两个窗口看同一条会话必须是同一个值。 */
   readonly at: number;
 }
 
-/**
- * 从回显的附注里取回执行目录：没有即 `undefined`，形状不对即 `null`（整项不要）。
- *
- * 附注是客户端自己交的数据，宿主原样回显。本客户端只往一个插件（执行这一句的那个）
- * 写 `project` 这一格，所以恰好一格带着字符串 `project` 时就是它；本层不认识插件标识。
- */
-function externalProjectOf(annotations: unknown): string | undefined | null {
+/** 回显的附注：没有即 `undefined`，不是「插件标识 → 对象」的形状即 `null`（整项不要）。平台不读内容。 */
+function annotationsOf(
+  annotations: unknown,
+): Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined | null {
   if (annotations === undefined) {
     return undefined;
   }
   if (typeof annotations !== 'object' || annotations === null || Array.isArray(annotations)) {
     return null;
   }
-  const projects: string[] = [];
-  for (const note of Object.values(annotations as Record<string, unknown>)) {
-    if (typeof note !== 'object' || note === null || Array.isArray(note)) {
-      return null;
-    }
-    const project = (note as Record<string, unknown>).project;
-    if (project !== undefined && typeof project !== 'string') {
-      return null;
-    }
-    if (project !== undefined) {
-      projects.push(project);
-    }
-  }
-  return projects.length === 1 ? projects[0] : undefined;
+  const notes = Object.values(annotations as Record<string, unknown>);
+  return notes.every((note) => typeof note === 'object' && note !== null && !Array.isArray(note))
+    ? (annotations as Readonly<Record<string, Readonly<Record<string, unknown>>>>)
+    : null;
 }
 
 /**
@@ -90,11 +77,11 @@ export function queuedItemsFrom(value: unknown): readonly QueuedItem[] | undefin
     if (typeof id !== 'string' || typeof text !== 'string' || typeof at !== 'number') {
       return undefined;
     }
-    const externalProject = externalProjectOf(annotations);
-    if (externalProject === null) {
+    const notes = annotationsOf(annotations);
+    if (notes === null) {
       return undefined;
     }
-    items.push({ id, text, at, ...(externalProject === undefined ? {} : { externalProject }) });
+    items.push({ id, text, at, ...(notes === undefined ? {} : { annotations: notes }) });
   }
   return items;
 }
@@ -109,11 +96,17 @@ export function queueEnvelopeOf(body: Record<string, unknown>):
       readonly type: 'queue';
       readonly sessionId: string;
       readonly items: readonly QueuedItem[];
+      readonly restoring?: true;
     }
   | undefined {
   const items = queuedItemsFrom(body.items);
   if (typeof body.sessionId !== 'string' || items === undefined) {
     return undefined;
   }
-  return { type: 'queue', sessionId: body.sessionId, items };
+  return {
+    type: 'queue',
+    sessionId: body.sessionId,
+    items,
+    ...(body.restoring === true ? { restoring: true as const } : {}),
+  };
 }

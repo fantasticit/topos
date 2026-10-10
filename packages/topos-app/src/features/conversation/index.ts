@@ -20,7 +20,6 @@ export {
 export { ComposerAnswer } from '@/features/conversation/ui/requests/ComposerAnswer.js';
 export { ComposerQueue } from '@/features/conversation/ui/queue/ComposerQueue.js';
 export { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
-export type { ExternalExecutionLookup } from '@/features/conversation/ui/transcript/AppTranscript.js';
 export { ConversationSearch } from '@/features/conversation/ui/transcript/ConversationSearch.js';
 export { ScrollToLatest } from '@/features/conversation/ui/transcript/ScrollToLatest.js';
 export {
@@ -74,3 +73,18 @@ export {
  * `app/composition` 不直接伸手进本特性的私有文件。
  */
 export { useTranscriptPreviewResize } from '@/features/conversation/ui/transcript-preview-resize.js';
+export {
+  addonVisible,
+  draftAnswerOf,
+  useComposerAddress,
+  type ComposerAddress,
+} from '@/features/conversation/ui/composer/composer-address.js';
+export {
+  holderGateOf,
+  holderPlaceholderOf,
+  type HolderGate,
+} from '@/features/conversation/model/composer/holder-gate.js';
+export {
+  HolderNotice,
+  type HolderNoticeActions,
+} from '@/features/conversation/ui/composer/HolderNotice.js';

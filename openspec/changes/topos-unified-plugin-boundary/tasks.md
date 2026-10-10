@@ -1186,6 +1186,10 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
           （卡内自画工具行 Team 红 1、压缩不报 omitted Team 红 2、记号计入省略数 ui 红 1），实现对照截图逐像素差异只在行内代码那一行；收尾封存历史卡（不封存 Team 红 1 / 验收红 1、不同键 Team 红 1 / 验收红 1、回落在线
           插件 Team 红 1 / 验收红 1、执行体不追加 Team 红 1）。
           均逐字节还原。
+    - [x] 10.13.3b′ App 界面迁移部分（2026-10-10，分支 `feat/plugin-hardcut-external-agent-app`，design §23.15「v2 修订」与
+          「C8-6 App 界面迁移实现记录」）：平台原语六组（归属插件处境 + `session.holder`、恢复空窗、`@` 停用说明行、`speech`
+          帧、输入框放置位/收件人/附注、插件面板）；App `features/external-agent` 整体迁入 External `src/surface`，八块 owner
+          界面；App 领域字节门禁零命中；Work 的 App 过渡窄入口删除；真 Host Wire 与 39 张实现截图。遗留见实现记录末尾。
     - [ ] 10.13.3b 界面实现（Red → Green → Refactor → Wire），按 design §23.15「C8-6 实现项」：①宿主拒收只带错误码 + 归属插件标识；
           ②插件目录标题改「Agent 运行时」；③External 自有档案 route、撤 Team 的「Agent 运行时」页签（与 C6 协调）；④**回归修复**
           「智能体 → Agent 运行时」页签自 `e584410b2` 起正文为空，补用例；⑤`NewEngineSession` 与浮动 `taskCards` 删除（用户裁决，2026-10-08）；

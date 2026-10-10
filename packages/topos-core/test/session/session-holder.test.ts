@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { deriveMessages } from '@/session/derive.js';
 import { replayEvents } from '@/session/replay.js';
-import { sessionHolderEvent, sessionHolderOf } from '@/session/session-holder.js';
+import {
+  sessionHolderEvent,
+  sessionHolderNotice,
+  sessionHolderOf,
+} from '@/session/session-holder.js';
 import type { SessionEvent } from '@/session/types.js';
 
 function rows(values: readonly SessionEvent[]) {
@@ -33,5 +37,24 @@ describe('会话归属事实', () => {
         (event) => event.type === 'notice' && event.code === 'topos.replay.extension',
       ),
     ).toBe(false);
+  });
+});
+
+describe('sessionHolderNotice：归属插件缺席的三档说法', () => {
+  it('解析得到显示名时说出它，动作指向插件页', () => {
+    const notice = sessionHolderNotice({ kind: 'disabled', title: '合成运行时' });
+    expect(notice.action).toBe('plugins');
+    expect(notice.body.split('「合成运行时」').length - 1).toBe(2);
+  });
+
+  it('显示名缺席或为空白时退回通用说法，绝不回落到标识', () => {
+    const blank = sessionHolderNotice({ kind: 'disabled', title: '  ' });
+    expect(blank).toEqual(sessionHolderNotice({ kind: 'disabled' }));
+    expect(blank.action).toBe('plugins');
+    expect(blank.body).not.toContain('@');
+  });
+
+  it('不在目录时动作改为新建任务', () => {
+    expect(sessionHolderNotice({ kind: 'absent' }).action).toBe('new-task');
   });
 });

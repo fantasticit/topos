@@ -36,16 +36,17 @@ describe('External Agent 配置 control 所有权', () => {
     }
   });
 
-  it('App 不得绕过动态 owner 直接调用这些方法', async () => {
+  it('本插件界面只经平台的本插件 control 调用这些方法，不直接点名宿主', async () => {
     const sources = await Promise.all(
       ['port.ts', 'monitor-port.ts'].map((file) =>
         readFile(
-          path.join(ROOT, 'packages/topos-app/src/features/external-agent/data', file),
+          path.join(ROOT, 'packages/topos-plugin-external-agent/src/surface/data', file),
           'utf8',
         ),
       ),
     );
     for (const source of sources) {
+      expect(source).not.toMatch(/\bbridge\.call\(/u);
       for (const method of METHODS) {
         expect(source).not.toMatch(new RegExp(`\\bcall\\(['"]${method}['"]`));
       }

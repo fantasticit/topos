@@ -2,7 +2,7 @@
  * 输入框 `@` 列表里插件贡献的候选节（通用 `@` 候选提供者，design §23.22）。
  *
  * 平台只认来源给的节标题、名称、说明与头像种子：节标题原样画、候选选中插入一条 Agent 提及，
- * 键盘上下走的是「外部接收方 → 插件候选 → 文件」同一条线。占位句里的词取有候选的来源声明的提示。
+ * 键盘上下走的是「插件候选 → 文件」同一条线。占位句里的词取有候选的来源声明的提示。
  */
 import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -74,10 +74,9 @@ function composer(input: { onSend?: ReturnType<typeof vi.fn>; port?: MentionPort
 /* 浮层经 `DocumentOverlay` portal 到 `document.body`，因此一律查 `baseElement`。 */
 describe('`@` 列表里插件贡献的候选节', () => {
   it.each([
-    [0, 'agent', 'codex'],
-    [1, 'expert', 'slide-developer'],
-    [3, 'file', 'uploads/readme.md'],
-  ])('外部接收方、插件候选和文件共存时，键盘索引 %i 选择正确对象', async (steps, kind, id) => {
+    [0, 'expert', 'slide-developer'],
+    [2, 'file', 'uploads/readme.md'],
+  ])('插件候选和文件共存时，键盘索引 %i 选择正确对象', async (steps, kind, id) => {
     const view = render(
       <AppComposer
         mentions={mentions()}
@@ -87,13 +86,6 @@ describe('`@` 列表里插件贡献的候选节', () => {
         dispatch={vi.fn()}
         onSend={vi.fn()}
         files={[{ id: 'uploads/readme.md', name: 'readme.md', origin: 'workspace' }]}
-        recipients={{
-          options: [{ id: 'codex', label: 'Codex' }],
-          project: 'D:/project',
-          onOpen: vi.fn(),
-          onConfigure: vi.fn(),
-          onProjectChange: vi.fn(),
-        }}
       />,
     );
     await userEvent.click(view.baseElement.querySelector('[data-composer-input]')!);
@@ -161,5 +153,109 @@ describe('`@` 列表里插件贡献的候选节', () => {
     cleanup();
     const empty = composer({ port: { refresh: vi.fn(), dormant: [], sections: [] } });
     expect(empty.view.baseElement.innerHTML).toContain('@ 引用文件，/ 调用技能与 Agent');
+  });
+});
+
+describe('`@` 列表底部的「插件已停用」提示（S-APP-17）', () => {
+  const dormant = { owner: '@fixture/dormant', title: '合成插件', source: '合成来源' };
+
+  function withDormant(list: MentionPort['dormant'], dispatch = vi.fn()) {
+    const onSend = vi.fn();
+    render(
+      <AppComposer
+        mentions={{ ...mentions(), dormant: list }}
+        workspaceId="ws"
+        sandboxMode="workspace-write"
+        placement="transcript"
+        files={[{ id: 'uploads/readme.md', name: 'readme.md', origin: 'workspace' }]}
+        workspaces={[]}
+        dispatch={dispatch}
+        onSend={onSend}
+        onStop={() => undefined}
+        onSelectWorkspace={() => undefined}
+        onCreateWorkspace={() => undefined}
+      />,
+    );
+    return { onSend, dispatch };
+  }
+
+  it('有已停用的来源才出现；不是候选，方向键跳过它；按钮去插件页；不拦发送', async () => {
+    const user = userEvent.setup();
+    const { onSend, dispatch } = withDormant([dormant]);
+    await user.click(document.querySelector('[data-composer] [contenteditable]')!);
+    await user.keyboard('@');
+    await waitFor(() =>
+      expect(document.querySelector('[data-dormant-mention="true"]')).not.toBeNull(),
+    );
+    const listbox = document.querySelector('[data-at-menu] [role="listbox"]');
+    expect(listbox?.getAttribute('aria-describedby')).toBe(
+      document.querySelector('[data-dormant-mention-notes]')?.id,
+    );
+    expect(listbox?.contains(document.querySelector('[data-dormant-mention]'))).toBe(false);
+    const options = document.querySelectorAll('[data-at-menu] [role="option"]').length;
+    for (let step = 0; step < options + 2; step += 1) {
+      await user.keyboard('{ArrowDown}');
+      expect(
+        document.querySelector('[data-dormant-mention] [data-picker-active="true"]'),
+      ).toBeNull();
+    }
+    await user.click(document.querySelector('[data-dormant-mention-action="plugins"]')!);
+    expect(dispatch).toHaveBeenCalledWith({ type: 'route', route: 'plugins' });
+
+    await user.click(document.querySelector('[data-composer] [contenteditable]')!);
+    await user.keyboard('{Escape}手打的 @合成来源 一句话');
+    await user.click(document.querySelector('[data-composer-send]')!);
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it('来源所属插件都在运行时不出现', async () => {
+    const user = userEvent.setup();
+    withDormant([]);
+    await user.click(document.querySelector('[data-composer] [contenteditable]')!);
+    await user.keyboard('@');
+    await waitFor(() => expect(document.querySelector('[data-at-menu]')).not.toBeNull());
+    expect(document.querySelector('[data-dormant-mention]')).toBeNull();
+  });
+});
+
+describe('作为收件人登记的来源（design §23.15 v2 修订·偏差 2）', () => {
+  it('选中即放到草稿开头作为收件人，报出所属插件；主模型的选择器随之收起', async () => {
+    const onRecipient = vi.fn();
+    const port = mentions();
+    const recipientPort: MentionPort = {
+      ...port,
+      sections: port.sections.map((section) => ({ ...section, insert: 'recipient' as const })),
+    };
+    const view = render(
+      <AppComposer
+        mentions={recipientPort}
+        workspaceId="ws"
+        sandboxMode="workspace-write"
+        placement="transcript"
+        workspaces={[]}
+        dispatch={() => undefined}
+        onSend={vi.fn()}
+        onRecipient={onRecipient}
+      />,
+    );
+    (view.baseElement.querySelector('[data-composer-input]') as HTMLElement).focus();
+    await userEvent.keyboard('@');
+    await userEvent.click(
+      view.baseElement.querySelector('[data-mention-section] [data-mention-id="slide-reviewer"]')!,
+    );
+    await waitFor(() =>
+      expect(onRecipient).toHaveBeenLastCalledWith({
+        id: 'slide-reviewer',
+        label: '质量评审',
+        owner: OWNER,
+      }),
+    );
+    expect(
+      view.baseElement.querySelector(
+        '[data-mention-kind="agent"][data-mention-id="slide-reviewer"]',
+      ),
+    ).not.toBeNull();
+    // 沙箱档位只管主模型那一路：交给插件的这一句不摆它。
+    expect(view.baseElement.querySelector('[data-sandbox-mode]')).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ export const MENTION_SOURCE_TITLE_LIMIT = 24;
 /** 占位提示上限：嵌进输入框占位句「@ 引用<提示>或文件」仍是一行。 */
 export const MENTION_SOURCE_HINT_LIMIT = 12;
 
-const DECLARATION_KEYS = ['id', 'title', 'hint', 'list'] as const;
+const DECLARATION_KEYS = ['id', 'title', 'hint', 'list', 'insert'] as const;
 const NAME = 'toposPlugin.declares.mentionSources';
 
 function fail(message: string): never {
@@ -42,6 +42,9 @@ function declarationOf(
   if (typeof raw.list !== 'string' || !controls.includes(raw.list)) {
     return fail(`${name}.list 必须是本插件 declares.controls 中声明过的方法名。`);
   }
+  if (raw.insert !== undefined && raw.insert !== 'recipient') {
+    return fail(`${name}.insert 只认 recipient。`);
+  }
   return Object.freeze({
     id: raw.id,
     title: boundedText(raw.title, MENTION_SOURCE_TITLE_LIMIT, `${name}.title`),
@@ -49,6 +52,7 @@ function declarationOf(
       ? {}
       : { hint: boundedText(raw.hint, MENTION_SOURCE_HINT_LIMIT, `${name}.hint`) }),
     list: raw.list,
+    ...(raw.insert === 'recipient' ? { insert: 'recipient' as const } : {}),
   });
 }
 

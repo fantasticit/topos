@@ -16,6 +16,7 @@ export default defineConfig({
       ),
       '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
       '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
+      '@topos/plugin-ui-api': path.resolve(__dirname, '../topos-plugin-ui-api/src/index.ts'),
       '@test': path.resolve(__dirname, 'test'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
@@ -24,7 +25,11 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['test/**/*.test.ts'],
+    // 随迁入本插件的界面用例跑在 jsdom 里（与它们在桌面应用里时同一环境）。
+    environmentMatchGlobs: [['test/surface/**', 'jsdom']],
+    include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
+    exclude: ['test/**/*.browser.test.ts'],
+    setupFiles: ['./test/surface-setup.ts'],
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',
@@ -44,6 +49,8 @@ export default defineConfig({
         '**/*.config.ts',
         '.eslintrc.cjs',
         'src/index.ts',
+        // 浏览器界面有自己的组件用例与宿主集成用例，不混进 Node 运行时的覆盖率棘轮。
+        'src/surface/**',
       ],
       thresholds: { statements: 90, branches: 85, functions: 90, lines: 90 },
     },

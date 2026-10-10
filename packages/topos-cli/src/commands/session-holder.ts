@@ -8,7 +8,8 @@
  */
 import {
   openSessionLog,
-  SESSION_HOLDER_UNAVAILABLE_MESSAGE,
+  sessionHolderNotice,
+  type SessionHolderStanding,
   sessionHolderEvent,
   sessionHolderOf,
   type ProcessContext,
@@ -53,6 +54,23 @@ function holderPresent(
   );
 }
 
+/** 归属插件在本次目录里的处境：在目录里给显示名（拿不到即缺席），不在即 `absent`。 */
+function holderStanding(
+  catalog: readonly PluginRuntimeCatalogEntry[] | undefined,
+  pluginId: string,
+): SessionHolderStanding {
+  const entry = (catalog ?? []).find((one) => one.manifest.id === pluginId);
+  return entry === undefined
+    ? { kind: 'absent' }
+    : { kind: 'disabled', title: entry.manifest.capability.title };
+}
+
+/** 三段式压成一行：命令行没有卡片，标题与正文以冒号相接。 */
+export function sessionHolderRefusalLine(standing: SessionHolderStanding): string {
+  const notice = sessionHolderNotice(standing);
+  return `${notice.title}：${notice.body}`;
+}
+
 /** 这条会话能不能交主模型续用；不能就返回给用户的那句话。读不到会话按普通新会话处理。 */
 export async function heldSessionRefusal(
   sessionId: string,
@@ -91,7 +109,7 @@ export async function heldSessionRefusal(
     }
     return holderPresent(deps.pluginCatalog, holder)
       ? SESSION_HOLDER_PRESENT_MESSAGE
-      : SESSION_HOLDER_UNAVAILABLE_MESSAGE;
+      : sessionHolderRefusalLine(holderStanding(deps.pluginCatalog, holder));
   } finally {
     runtime.dispose();
   }

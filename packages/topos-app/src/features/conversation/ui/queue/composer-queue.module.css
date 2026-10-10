@@ -111,3 +111,11 @@
   opacity: 0.35;
   cursor: default;
 }
+
+/* 恢复空窗的占位行（S-APP-14）：一句中性的话，无旋转器；首个快照到达后原位替换成队列。 */
+.restoring {
+  display: block;
+  padding: 4px 6px;
+  font-size: var(--fs-sm);
+  color: hsl(var(--subtle));
+}

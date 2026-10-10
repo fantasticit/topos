@@ -15,8 +15,7 @@
     "types": ["node"],
     "paths": {
       "@/*": ["./src/*"],
-      "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"],
-      "@topos/plugin-work/wire": ["../topos-plugin-work/src/wire/index.ts"]
+      "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

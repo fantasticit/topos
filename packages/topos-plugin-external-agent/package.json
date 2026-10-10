@@ -246,8 +246,8 @@
     },
     "capability": {
       "key": "external-agent",
-      "title": "外部 Agent",
-      "description": "将任务委派给本机外部 Agent，并管理持续会话与隔离开发。",
+      "title": "Agent 运行时",
+      "description": "将任务委派给本机的 Agent 运行时，并管理持续会话与隔离开发。",
       "icon": {
         "kind": "symbol",
         "name": "robot"
@@ -381,18 +381,111 @@
         "external-agent.handoffs-pause",
         "external-agent.continuation-pause",
         "external-agent.monitor",
-        "external-agent.check"
+        "external-agent.check",
+        "external-agent.mentions.list"
       ],
       "topics": [
         "external-agent.monitor.changed"
       ],
-      "surfaces": [],
+      "surfaces": [
+        {
+          "id": "agent-runtimes",
+          "title": "Agent 运行时",
+          "icon": "bot",
+          "slot": "route",
+          "layout": "page",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/center.html"
+        },
+        {
+          "id": "agent-conversation",
+          "title": "Agent 对话",
+          "icon": "messages-square",
+          "slot": "settings",
+          "layout": "page",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/settings.html",
+          "settingsPlacement": "pane",
+          "settingsGroup": "work-mode",
+          "description": "上下文发送、自动摘要与会话续接"
+        },
+        {
+          "id": "agent-runs",
+          "title": "Agent 运行",
+          "icon": "list-checks",
+          "slot": "conversation-inspector",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/runs.html",
+          "order": 150,
+          "visibleWhen": "when-active"
+        },
+        {
+          "id": "task-details",
+          "title": "运行详情",
+          "icon": "list-checks",
+          "slot": "conversation-overlay",
+          "layout": "panel",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/details.html",
+          "launch": "surface"
+        },
+        {
+          "id": "turn-footer",
+          "title": "本轮执行信息",
+          "icon": "bot",
+          "slot": "transcript-card",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/turn.html"
+        },
+        {
+          "id": "grant-row",
+          "title": "授权范围",
+          "icon": "shield-check",
+          "slot": "composer-addon",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/grant.html",
+          "composerPlacement": "bottom",
+          "composerVisibility": "addressed"
+        },
+        {
+          "id": "session-identity",
+          "title": "执行身份",
+          "icon": "bot",
+          "slot": "composer-addon",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/identity.html",
+          "composerPlacement": "top",
+          "composerVisibility": "held"
+        },
+        {
+          "id": "session-directory",
+          "title": "执行目录",
+          "icon": "file-search",
+          "slot": "composer-addon",
+          "layout": "popover",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/directory.html",
+          "composerVisibility": "held"
+        }
+      ],
+      "mentionSources": [
+        {
+          "id": "local-runtimes",
+          "title": "本机 Agent 运行时",
+          "list": "external-agent.mentions.list",
+          "insert": "recipient"
+        }
+      ],
       "appActions": [],
       "cliCommands": [
         {
           "id": "external-agent",
-          "title": "外部 Agent",
-          "description": "配置外部 Agent、与之持续对话，并检查、审阅或管理其任务。"
+          "title": "Agent 运行时",
+          "description": "配置 Agent 运行时、与之持续对话，并检查、审阅或管理其任务。"
         }
       ],
       "events": [
@@ -472,28 +565,41 @@
   },
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
     "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
-    "@topos/plugin-work": "workspace:*"
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/plugin-work": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "antd": "^6.6.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1",
     "@types/node": "^22.7.4",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",
     "@vitest/coverage-v8": "^2.1.2",
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
+    "jsdom": "^26.0.0",
+    "playwright": "1.62.1",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
     "vitest": "^2.1.2",
     "zod": "^4.2.0"
   }

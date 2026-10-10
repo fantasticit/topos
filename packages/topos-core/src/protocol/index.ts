@@ -9,6 +9,7 @@ export * from './events.js';
 export * from './plugin-event.js';
 export * from './derived-session.js';
 export * from './presentation.js';
+export * from './speech.js';
 export * from './projection-materialization.js';
 export * from './agent-events-presentation.js';
 export * from './tool-presentation.js';
@@ -22,3 +23,10 @@ export * from './seq.js';
 export * from './summon.js';
 export * from './security.js';
 export * from './local-page.js';
+export {
+  SUMMON_SESSION_HELD_CODE,
+  sessionHolderNotice,
+  summonSessionHeldNotice,
+  type SessionHolderNotice,
+  type SessionHolderStanding,
+} from './session-holder-notice.js';

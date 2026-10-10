@@ -65,6 +65,8 @@ export {
   type PluginSurfaceLifecycle,
   type PluginSurfaceSlot,
   type PluginSurfaceVisibility,
+  type PluginComposerPlacement,
+  type PluginComposerVisibility,
   type PluginToolDeclaration,
   type PluginState,
   type ToposPluginManifest,

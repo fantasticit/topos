@@ -6,6 +6,7 @@ import {
 import { WORK_EXECUTOR_SLOT } from '@topos/plugin-work';
 
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
+import { SURFACE_IDS } from './surface/ids.js';
 import { EXTERNAL_MESSAGE_EVENT, EXTERNAL_RESULT_EVENT } from './session-events.js';
 import { externalAgentReplayEntry } from './event-replay.js';
 import { externalAgentExtension, externalPromptDir } from './runtime.js';
@@ -38,6 +39,18 @@ import {
   EXTERNAL_SEND_TOOL_NAME,
   EXTERNAL_WAIT_TOOL_NAME,
 } from './tools.js';
+
+/** 清单里每一块界面对应的构建产物（`vite.surface.config.ts` 的入口名）。 */
+const SURFACE_ENTRIES = [
+  [SURFACE_IDS.runtimes, 'center'],
+  [SURFACE_IDS.conversationSettings, 'settings'],
+  [SURFACE_IDS.runs, 'runs'],
+  [SURFACE_IDS.taskDetails, 'details'],
+  [SURFACE_IDS.turnFooter, 'turn'],
+  [SURFACE_IDS.grantRow, 'grant'],
+  [SURFACE_IDS.sessionIdentity, 'identity'],
+  [SURFACE_IDS.sessionDirectory, 'directory'],
+] as const;
 
 const TOOL_NAMES = [
   EXTERNAL_LIST_TOOL_NAME,
@@ -112,6 +125,10 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register('control', EXTERNAL_PROFILE_CHECK_METHOD, profileCheck.control);
     registrar.register('topic', EXTERNAL_MONITOR_TOPIC, monitorTopic);
     registrar.register('cli-command', 'external-agent', externalAgentCliCommand);
+    // 本插件自己的几块隔离界面（design §23.15）：入口相对包根，平台按清单声明对账。
+    for (const [id, entry] of SURFACE_ENTRIES) {
+      registrar.register('surface', id, Object.freeze({ entry: `dist/surface-app/${entry}.html` }));
+    }
   },
 });
 

@@ -8,34 +8,10 @@ import { type UiSession } from '@/features/conversation/model/session.js';
 import { noticeToneOf } from '@/shared/lib/agent-identity.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 // 时刻与耗时的说法**全应用只有一份**——理由见 `moment-text.ts`。
-import { EXTERNAL_PROVIDER_ICONS } from '@/shared/ui/provider-brand-icons.js';
+import { AgentProductIcon, agentProductProviderOf } from '@topos/ui/shared/ui/AgentProductIcon.js';
 import { ProductAvatar } from '@/shared/ui/ProductAvatar.js';
-import { ProviderIcon } from '@/shared/ui/ProviderIcon.js';
 import { cx } from '@/shared/lib/cx.js';
 
-/**
- * 这一轮**是谁、在哪儿干的**。
- *
- * 键是那一轮的运行标识（外部那条路上它同时是本轮指令的标识，`externalTurnActions` 用的
- * 是同一个键）。**由上层查**：转录只认自己手上的行，而"这一轮属于哪个外部任务"住在
- * 外部 Agent 那一侧的任务表里。
- *
- * 查不到就交 `undefined`，界面据此少摆一格而不是编一个——历史回放、非 Git 目录、
- * 宿主还没答上来，都会走到这一档。
- */
-export type ExternalExecutionLookup = (instructionId: string) =>
-  | {
-      readonly provider?: 'codex' | 'claude' | 'gemini' | 'antigravity';
-      readonly project?: string;
-      /**
-       * **这一段替谁跑的**（外部运行时那一侧说得出时才有，例如一次被委托的任务）。
-       *
-       * 与 `speaker` 是两个问题：那一格是**产品名**，这一格是**这一段挂在谁名下**。只留产品名
-       * 的话，同一个产品上并行跑着的两段在屏幕上是同一个人。缺席即不摆，**不编一个名字**。
-       */
-      readonly label?: string;
-    }
-  | undefined;
 import {
   collapseTurnFiles,
   dedupeIdsByRunOf,
@@ -139,8 +115,6 @@ const SETTLED: UiSession['phase'] = 'idle';
 
 function TranscriptPaneView(props: {
   footer?: import('react').ReactNode;
-  externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
-  externalExecution?: ExternalExecutionLookup | undefined;
   transcript: TranscriptState;
   session: UiSession | undefined;
   /**
@@ -305,8 +279,6 @@ function TranscriptPaneView(props: {
                     ) : (
                       <AssistantTurn
                         rows={block.rows}
-                        externalTurnActions={props.externalTurnActions}
-                        externalExecution={props.externalExecution}
                         today={today}
                         phase={item.index === blocks.length - 1 ? phase : SETTLED}
                         pendingIds={pendingIds}
@@ -569,27 +541,20 @@ const UserTurn = memo(function UserTurn(props: {
  * 三档，判据只此一处：本机那一位有品牌标志就用它自己的；认不出是哪一家时退回一枚终端
  * 图标（历史回放、宿主还没答上来都会走到这一档）；其余是产品自己的标志。
  */
-function TurnFace(props: {
-  speaker: string | undefined;
-  provider: 'codex' | 'claude' | 'gemini' | 'antigravity' | undefined;
-}) {
+function TurnFace(props: { speaker: string | undefined; product: string | undefined }) {
   if (props.speaker === undefined) {
     return <ProductAvatar className={styles.brandAvatar} />;
   }
-  if (props.provider === undefined) {
-    return <Terminal size={18} aria-hidden="true" />;
-  }
-  return (
-    <ProviderIcon
-      provider={props.provider}
-      icon={EXTERNAL_PROVIDER_ICONS[props.provider]}
-      size={20}
-    />
+  const product = props.product === undefined ? undefined : agentProductProviderOf(props.product);
+  return product === undefined ? (
+    <Terminal size={18} aria-hidden="true" />
+  ) : (
+    <AgentProductIcon provider={product} />
   );
 }
 
 /**
- * 这一轮的**段头**：谁 / 跑在谁身上 / 到哪一步 / 在哪儿干的。四格，本产品自己那一段与外部运行时
+ * 这一轮的**段头**：谁 / 跑在谁身上 / 到哪一步 / 在哪儿干的。四格，本产品自己那一段与另一位发言者
  * 那一段走**同一个**组件——两边各画一份的下场是其中一边少了整段身份。
  *
  * 从 `AssistantTurn` 里分出来是圈复杂度逼出来的（那个函数已到上限），但这条线本来就该在：
@@ -601,20 +566,21 @@ function TurnHead(props: {
   label?: string | undefined;
   showState?: boolean;
   speaker: string | undefined;
-  /** 这一段挂在谁名下（外部运行时说得出时）。 */
+  /** 这一段挂在谁名下（另一位发言者说得出时）。 */
   whose: string | undefined;
-  provider: 'codex' | 'claude' | 'gemini' | 'antigravity' | undefined;
+  /** 发言者的产品种子（插件帧 `speech` 给的不透明值）。 */
+  product: string | undefined;
   project: string | undefined;
 }) {
-  const { state, speaker, whose, provider, project } = props;
+  const { state, speaker, whose, product, project } = props;
   return (
     <header className={styles.head} data-assistant-head="true">
       <span
-        className={cx(styles.avatar, speaker !== undefined && styles.externalAvatar)}
+        className={cx(styles.avatar, speaker !== undefined && styles.speakerAvatar)}
         data-assistant-avatar="true"
-        {...(provider === undefined ? {} : { 'data-provider': provider })}
+        {...(product === undefined ? {} : { 'data-provider': product })}
       >
-        <TurnFace speaker={speaker} provider={provider} />
+        <TurnFace speaker={speaker} product={product} />
       </span>
       <div className={styles.meta}>
         {/*
@@ -659,7 +625,7 @@ function TurnHead(props: {
        * （非 Git 目录、历史回放、宿主还没答上来都可能没有），不编一个。
        */}
       {project === undefined ? null : (
-        <span className={styles.externalWhere} data-external-where={project}>
+        <span className={styles.speakerWhere} data-speaker-where={project}>
           {project}
         </span>
       )}
@@ -668,8 +634,6 @@ function TurnHead(props: {
 }
 
 function AssistantTurn(props: {
-  externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
-  externalExecution?: ExternalExecutionLookup | undefined;
   rows: readonly GuiRow[];
   today: number;
   phase: UiSession['phase'];
@@ -702,10 +666,9 @@ function AssistantTurn(props: {
     ...(props.historicalFiles ?? []).filter((row) => !liveFileKeys.has(fileKeyOf(row))),
   ]);
   const speaker = props.rows.find((row) => row.speaker !== undefined)?.speaker;
-  const runId = props.rows.find((row) => row.speaker !== undefined)?.runId;
-  const meta = speaker === undefined ? undefined : props.externalExecution?.(runId ?? '');
+  const meta = props.rows.find((row) => row.speaker !== undefined);
   /* **这一段的主人**：本产品自己的 agent，或另一个进程（`speaker` 有值）。 */
-  const owner = speaker === undefined ? 'host' : 'external';
+  const owner = speaker === undefined ? 'host' : 'speaker';
   const processRows = completedProcessRowsOf(
     props.rows,
     state,
@@ -724,21 +687,21 @@ function AssistantTurn(props: {
   };
   return (
     <article
-      className={cx(styles.assistant, speaker !== undefined && styles.externalTurn)}
+      className={cx(styles.assistant, speaker !== undefined && styles.speakerTurn)}
       data-role="assistant"
       data-outline-target={props.rows[0]?.id}
       data-turn-owner={owner}
       data-turn-state={state}
-      {...(speaker === undefined ? {} : { 'data-external-turn': speaker })}
-      {...(meta?.label === undefined ? {} : { 'data-turn-label': meta.label })}
-      {...(state === 'settled' ? {} : { 'data-external-state': state })}
+      {...(speaker === undefined ? {} : { 'data-speaker-turn': speaker })}
+      {...(meta?.speakerLabel === undefined ? {} : { 'data-turn-label': meta.speakerLabel })}
+      {...(state === 'settled' ? {} : { 'data-speaker-state': state })}
     >
       <TurnHead
         state={state}
         speaker={speaker}
-        whose={meta?.label}
-        provider={meta?.provider}
-        project={meta?.project}
+        whose={meta?.speakerLabel}
+        product={meta?.speakerProduct}
+        project={meta?.speakerWhere}
         {...(state === 'settled' ? {} : { label: turnLabelOf(state, props.rows) })}
         showState={!summarized}
       />
@@ -787,9 +750,6 @@ function AssistantTurn(props: {
               marker={{ 'data-copy-row': copyId }}
             />
           )}
-          {props.rows.some((row) => row.speaker)
-            ? props.externalTurnActions?.(props.rows.find((row) => row.speaker)?.runId ?? '')
-            : null}
           {durationMs === undefined || summarized ? null : (
             <span className={styles.duration} data-assistant-duration={String(durationMs)}>
               {durationTextOf(durationMs)}
@@ -1117,7 +1077,7 @@ const UNSETTLED_ACTIVITY: ReadonlySet<string> = new Set(['running', 'pending', '
  * 这一轮此刻是什么状态。**闭集，且是判据的唯一出处**——段根的 `data-turn-state`、
  * 胶囊摆不摆、胶囊上的字与色，四处读的都是这一个返回值。
  *
- * 此前它是两处：外部那一位走 `externalExecutionOf`（一枚带圆点的胶囊），主 Agent 走
+ * 此前它是两处：另一位发言者走一枚带圆点的胶囊，主 Agent 走
  * `assistantStatus`（一行灰字）。同一个屏幕上两种说法，而**漏档只会漏在被遗忘的那一处**
  * ——「主 Agent 在等派出去的那段过程」这一档此前就落在主 Agent 那一支的缺省里，屏幕上写的是
  * 「已完成」，而它一件事都没办完。

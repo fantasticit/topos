@@ -106,11 +106,9 @@ describe('新建任务复用未发送会话', () => {
     { preview: 'queued' },
     { preview: '' },
     { phase: 'running' },
-    { engine: { agent: 'external', project: 'project' } },
     { summon: { provider: 'expert-package', id: 'expert' } },
     { presentation: { title: 'assistant', pinned: true } },
     { presentation: { reusable: false } },
-    { hasExternalTasks: true },
     { workspaceId: 'other' },
     { pendingRequests: [{ id: 'request', request: { type: 'input', prompt: '请选择' } }] },
   ] satisfies Partial<UiSession>[])('不复用已使用或不匹配的会话：%j', async (changes) => {

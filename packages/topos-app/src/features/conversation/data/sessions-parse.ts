@@ -15,7 +15,6 @@ export function asSessions(value: unknown): UiSession[] {
     }
     const item = row as {
       sessionId?: unknown;
-      hasExternalTasks?: unknown;
       workspaceId?: unknown;
       phase?: unknown;
       pendingRequests?: unknown;
@@ -23,7 +22,6 @@ export function asSessions(value: unknown): UiSession[] {
       title?: unknown;
       presentation?: unknown;
       summon?: unknown;
-      engine?: { agent?: unknown; project?: unknown };
     };
     if (typeof item.sessionId !== 'string' || typeof item.workspaceId !== 'string') {
       return [];
@@ -34,11 +32,7 @@ export function asSessions(value: unknown): UiSession[] {
       {
         ...(presentation === undefined ? {} : { presentation }),
         sessionId: item.sessionId,
-        ...(item.hasExternalTasks === true ? { hasExternalTasks: true } : {}),
         workspaceId: item.workspaceId,
-        ...(typeof item.engine?.agent === 'string' && typeof item.engine.project === 'string'
-          ? { engine: { agent: item.engine.agent, project: item.engine.project } }
-          : {}),
         phase: typeof item.phase === 'string' ? (item.phase as UiSession['phase']) : 'idle',
         pendingRequests: pendingRequestsOf(item.pendingRequests),
         /*

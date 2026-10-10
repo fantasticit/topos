@@ -4,36 +4,17 @@ import { queuedItemsFrom } from '@/platform/host/contracts/queued-item.js';
 
 const base = { id: 'q1', text: '排队的一句', at: 1 };
 
-describe('队列项从回显的附注里取回执行目录', () => {
-  it('恰好一格附注带着执行目录时取它；没写即没有目录', () => {
-    expect(
-      queuedItemsFrom([
-        {
-          ...base,
-          annotations: { '@fixture/runner': { project: 'D:/project' }, '@fixture/other': {} },
-        },
-      ]),
-    ).toEqual([{ ...base, externalProject: 'D:/project' }]);
-    expect(queuedItemsFrom([{ ...base, annotations: { '@fixture/other': {} } }])).toEqual([base]);
+describe('队列项原样带回宿主回显的提交附注（平台不读内容）', () => {
+  it('附注按插件标识整份带回；没写即没有', () => {
+    const annotations = { '@fixture/runner': { project: 'D:/project' }, '@fixture/other': {} };
+    expect(queuedItemsFrom([{ ...base, annotations }])).toEqual([{ ...base, annotations }]);
     expect(queuedItemsFrom([base])).toEqual([base]);
   });
 
-  it('两格都带执行目录时说不清是哪一个：不取', () => {
-    expect(
-      queuedItemsFrom([
-        {
-          ...base,
-          annotations: { '@fixture/a': { project: 'D:/a' }, '@fixture/b': { project: 'D:/b' } },
-        },
-      ]),
-    ).toEqual([base]);
-  });
-
-  it.each([
-    'D:/project',
-    { '@fixture/runner': 'D:/project' },
-    { '@fixture/runner': { project: 1 } },
-  ])('附注形状不对整条队列不要：%j', (annotations) => {
-    expect(queuedItemsFrom([{ ...base, annotations }])).toBeUndefined();
-  });
+  it.each(['D:/project', { '@fixture/runner': 'D:/project' }, { '@fixture/runner': ['x'] }])(
+    '附注不是「插件标识 → 对象」的形状时整条队列不要：%j',
+    (annotations) => {
+      expect(queuedItemsFrom([{ ...base, annotations }])).toBeUndefined();
+    },
+  );
 });

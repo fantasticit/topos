@@ -7,7 +7,7 @@ import type {
   PluginSessionPresenter,
 } from '@topos/plugin-node-api';
 import type { ExternalTask } from '@/task-types.js';
-import { EXTERNAL_MESSAGE_FRAME } from '@/conversation-message.js';
+import { EXTERNAL_SPEECH_FRAME } from '@/conversation-message.js';
 import {
   createExternalSessionPresentation,
   withSessionPresentation,
@@ -210,8 +210,8 @@ describe('拼装宿主端口与插件自建呈现', () => {
     expect(presenter.calls).toHaveLength(1);
     expect(presenter.calls[0]?.options).toMatchObject({ runId: 'turn', delivery: 'live' });
     expect(presenter.calls[0]?.events[0]).toMatchObject({
-      unknownType: EXTERNAL_MESSAGE_FRAME,
-      payload: { messageId: 'turn:m1', text: '公开消息' },
+      unknownType: EXTERNAL_SPEECH_FRAME,
+      payload: { speech: { messageId: 'turn:m1', text: '公开消息' } },
     });
     options.notify(taskOf(), undefined);
     expect(host.notify).toHaveBeenCalledWith(taskOf(), undefined);

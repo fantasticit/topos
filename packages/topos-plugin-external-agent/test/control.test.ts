@@ -61,6 +61,22 @@ describe('外部 Agent 插件配置控制面', () => {
     expect(listed.profiles.some((item) => item.id === profile.id)).toBe(false);
   });
 
+  it('@ 候选只列已启用的档案：名字、产品种子，明确不可用的写在说明里', async () => {
+    const context = contextOf(memoryDocs());
+    await externalAgentControl.handle(context, 'external-agent.upsert', {
+      profile: { id: 'off', name: 'Off', provider: 'codex', command: 'off', enabled: false },
+    });
+    const listed = (await externalAgentControl.handle(context, 'external-agent.mentions.list', {
+      workspaceId: 'w1',
+      query: '',
+      limit: 50,
+    })) as { readonly items: readonly { id: string; label: string; product?: string }[] };
+    expect(listed.items.some((item) => item.id === 'off')).toBe(false);
+    expect(listed.items.find((item) => item.id === 'codex')).toEqual(
+      expect.objectContaining({ label: 'Codex', product: 'codex' }),
+    );
+  });
+
   it('宿主未提供 runtime 时 fail-closed', async () => {
     await expect(
       externalAgentControl.handle({ home: '/tmp' }, 'external-agent.list', {}),

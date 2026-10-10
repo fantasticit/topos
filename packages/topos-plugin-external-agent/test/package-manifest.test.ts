@@ -30,6 +30,7 @@ describe('外部 Agent 插件清单', () => {
       'external-agent.continuation-pause',
       'external-agent.monitor',
       'external-agent.check',
+      'external-agent.mentions.list',
     ]);
   });
 
@@ -64,8 +65,8 @@ describe('外部 Agent 插件清单', () => {
     expect(manifest.declares.cliCommands).toEqual([
       {
         id: 'external-agent',
-        title: '外部 Agent',
-        description: '配置外部 Agent、与之持续对话，并检查、审阅或管理其任务。',
+        title: 'Agent 运行时',
+        description: '配置 Agent 运行时、与之持续对话，并检查、审阅或管理其任务。',
       },
     ]);
     // 顶层 `topos run --agent` 兼容轨随协议 v2 删除；固定会话是本插件自己的 `run` 子命令。

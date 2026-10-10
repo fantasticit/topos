@@ -42,13 +42,11 @@ describe('智能体页面', () => {
         experts={[]}
         teams={[]}
         externalEnabled={false}
-        externalAgents={<p data-testid="external-center">外部档案</p>}
       />,
     );
     expect(paneTab('catalog')).not.toBeNull();
     expect(paneTab('teams')).not.toBeNull();
     expect(document.querySelector('[data-tab="external"]')).toBeNull();
-    expect(screen.queryByTestId('external-center')).toBeNull();
   });
 
   it('仅运行时启用时只保留运行时配置，不读取团队目录', () => {
@@ -60,13 +58,11 @@ describe('智能体页面', () => {
         experts={[]}
         teams={[]}
         teamEnabled={false}
-        externalAgents={<p data-testid="external-center">外部档案</p>}
       />,
     );
     expect(document.querySelector('[data-tab="catalog"]')).toBeNull();
     expect(document.querySelector('[data-tab="teams"]')).toBeNull();
     expect(paneTab('external')).not.toBeNull();
-    expect(screen.getByTestId('external-center')).not.toBeNull();
     expect(screen.queryByRole('button', { name: '接入远程' })).toBeNull();
     expect(listAgents).not.toHaveBeenCalled();
   });
@@ -101,11 +97,9 @@ describe('智能体页面', () => {
         experts={[]}
         teams={[]}
         teamEnabled={false}
-        externalAgents={<p data-testid="external-center">外部档案</p>}
       />,
     );
     expect(document.querySelector('[data-tab="teams"]')).toBeNull();
-    expect(screen.getByTestId('external-center')).not.toBeNull();
     expect(document.querySelector('[data-pane-action]')).toBeNull();
   });
 
@@ -208,23 +202,15 @@ describe('智能体页面', () => {
    */
   it('宿主给的Agent 运行时配置面摆在那一档里，不给即那一档只剩接入远程', () => {
     const view = render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[]}
-        externalAgents={<p data-testid="external-center">外部档案</p>}
-      />,
+      <CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />,
     );
 
     fireEvent.click(paneTab('external'));
-    expect(screen.getByTestId('external-center')).not.toBeNull();
     expect(screen.getByRole('button', { name: '接入远程' })).not.toBeNull();
 
     view.unmount();
     render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
     fireEvent.click(paneTab('external'));
-    expect(screen.queryByTestId('external-center')).toBeNull();
     // 宿主不给那一块时这一档仍做得成事：接入远程那条路还在，不是一处错误。
     expect(screen.getByRole('button', { name: '接入远程' })).not.toBeNull();
   });
@@ -1482,23 +1468,6 @@ describe('宿主递进来的两块内容', () => {
      */
     expect(shellClassesOf(await screen.findByTestId('catalog-slot'))).toContain(reference);
   });
-
-  it('Agent 运行时配置面也共用同一种壳', async () => {
-    const reference = ownViewClass();
-    render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[]}
-        externalAgents={<div data-testid="external-slot" />}
-      />,
-    );
-
-    await userEvent.click(paneTab('external'));
-
-    expect(shellClassesOf(screen.getByTestId('external-slot'))).toContain(reference);
-  });
 });
 
 /**
@@ -1512,20 +1481,11 @@ describe('宿主递进来的两块内容', () => {
  * 关掉再打开时那四步回没回到起点。
  */
 describe('接入远程 Agent 走弹窗', () => {
-  it('那一档缺省只剩配置面，点「接入远程」才开出那张表', async () => {
+  it('那一档缺省不铺开远程表，点「接入远程」才开出那张表', async () => {
     const user = userEvent.setup();
-    render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[]}
-        externalAgents={<div data-testid="external-center" />}
-      />,
-    );
+    render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
 
     await user.click(paneTab('external'));
-    expect(screen.getByTestId('external-center')).not.toBeNull();
     expect(document.querySelector('[data-collaboration-view="remote"]')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
 

@@ -25,7 +25,14 @@ export type GuiRowKind =
 export type GuiRowRole = 'user' | 'assistant';
 
 export interface GuiRow {
+  /** 另一位发言者的名字（插件帧的 `speech`）；缺席即本产品自己的 agent。 */
   readonly speaker?: string;
+  /** 发言者的产品种子（取品牌图标，认不出落通用图标）。 */
+  readonly speakerProduct?: string | undefined;
+  /** 这一段挂在谁名下。 */
+  readonly speakerLabel?: string | undefined;
+  /** 这一段在哪个目录里做的。 */
+  readonly speakerWhere?: string | undefined;
   readonly id: string;
   readonly kind: GuiRowKind;
   readonly callId?: string | undefined;

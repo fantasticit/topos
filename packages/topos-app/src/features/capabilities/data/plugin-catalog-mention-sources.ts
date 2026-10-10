@@ -7,6 +7,8 @@ export interface PluginCatalogMentionSource {
   readonly title: string;
   readonly hint?: string | undefined;
   readonly list: string;
+  /** `recipient`：选中即作为这一句的收件人放到草稿开头；缺省在光标处插一条提及。 */
+  readonly insert?: 'recipient' | undefined;
 }
 
 function textOf(value: unknown): string | undefined {
@@ -25,7 +27,13 @@ function sourceOf(value: unknown, controls: readonly string[]): PluginCatalogMen
     return null;
   }
   const hint = textOf(row.hint);
-  return { id, title, list, ...(hint === undefined ? {} : { hint }) };
+  return {
+    id,
+    title,
+    list,
+    ...(hint === undefined ? {} : { hint }),
+    ...(row.insert === 'recipient' ? { insert: 'recipient' as const } : {}),
+  };
 }
 
 export function catalogMentionSourcesOf(

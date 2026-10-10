@@ -44,15 +44,6 @@ describe('设置弹窗的分组表', () => {
     expect(groupIdOf('diagnostics')).toBe('data-security');
   });
 
-  it('Agent 对话是工作方式里的第一项，不与通用偏好混在同一组', () => {
-    expect(SETTINGS_NAV[0]).toMatchObject({
-      id: 'work-mode',
-      panes: ['agent-conversation'],
-    });
-    expect(SETTINGS_NAV.flatMap((group) => [...group.panes])[0]).toBe('agent-conversation');
-    expect(groupIdOf('agent-conversation')).not.toBe(groupIdOf('user'));
-  });
-
   it('分组顺序固定，「已归档」整组排在最后', () => {
     /*
      * **「已归档」放最后**：五组里只有它是"平时不去、要找东西才去"的一组，夹在中间

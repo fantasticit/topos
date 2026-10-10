@@ -45,7 +45,7 @@ import styles from './summon.module.css';
  *
  * ## 后半句那个运行时名
  *
- * 会话绑到外部运行时之后，这一枚要同时答「这是谁」与「它跑在哪」（
+ * 会话绑到另一位发言者之后，这一枚要同时答「这是谁」与「它跑在哪」（
  * `openspec/changes/topos-summoned-external-composer` D2）。**给的是名字不是标识**：
  * 调用方在 `binding-identity.ts` 里把档案标识换成用户给那条运行时起的名字，查不到
  * 就不给这个入参——这一枚一个字都不许自己去编。**不给即后半句整个不出现**，

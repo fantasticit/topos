@@ -12,6 +12,8 @@ interface CatalogSource {
   call(method: string, params?: Record<string, unknown>): Promise<unknown>;
 }
 
+const COMPOSER_PLACEMENTS = ['above', 'top', 'bottom'] as const;
+
 const STATES = [
   'discovered',
   'approval-required',
@@ -78,6 +80,12 @@ export interface PluginCatalogSurface {
   readonly topics?: readonly string[] | undefined;
   /** route 槽：`primary` 即入口进侧栏一级（design §23.19 裁决 1），此时 `order` 有值。 */
   readonly navPlacement?: 'primary' | undefined;
+  /** composer-addon 槽（inline）：画在输入框上方（缺省）、框内顶部或框内底部。 */
+  readonly composerPlacement?: 'above' | 'top' | 'bottom' | undefined;
+  /** composer-addon 槽：`addressed` 只在这一句交给本插件时出现。 */
+  readonly composerVisibility?: 'always' | 'addressed' | 'held' | undefined;
+  /** conversation-overlay 槽：`surface` 只由本插件界面经 `surface.openPanel` 打开，工作栏不出按钮。 */
+  readonly launch?: 'surface' | undefined;
 }
 
 export type PluginInspectorSurface = PluginCatalogSurface & {
@@ -171,6 +179,28 @@ function placementOf(
   return slot === 'route' ? routePlacementOf(row) : {};
 }
 
+/** 输入框扩展的位置与出现时机、观察面的打开方式；读不懂即当缺省。 */
+function hostingOf(
+  slot: PluginCatalogSlot,
+  layout: PluginCatalogLayout,
+  row: Record<string, unknown>,
+): Pick<PluginCatalogSurface, 'composerPlacement' | 'composerVisibility' | 'launch'> {
+  if (slot === 'conversation-overlay') {
+    return row.launch === 'surface' ? { launch: 'surface' } : {};
+  }
+  if (slot !== 'composer-addon') {
+    return {};
+  }
+  const placement =
+    layout === 'inline' ? memberOf(row.composerPlacement, COMPOSER_PLACEMENTS) : null;
+  return {
+    ...(placement === null ? {} : { composerPlacement: placement }),
+    ...(row.composerVisibility === 'addressed' || row.composerVisibility === 'held'
+      ? { composerVisibility: row.composerVisibility }
+      : {}),
+  };
+}
+
 function surfaceOf(
   value: unknown,
   owner: { readonly id: string; readonly state: PluginCatalogState; readonly topics: string[] },
@@ -210,6 +240,7 @@ function surfaceOf(
     lifecycle,
     conversationVisibility:
       slot === 'conversation-overlay' && row.conversationVisibility === 'pinned' ? 'pinned' : 'all',
+    ...hostingOf(slot, layout, row),
     ...settings,
     ...placement,
     topics: owner.topics,
