@@ -3810,6 +3810,15 @@ typecheck 零错误（随后恢复，`--frozen-lockfile --offline` 复装）；�
     ![历史卡回放 390px（亮）](assets/ux-c8-member-history-impl-narrow-light.png)
     ![历史卡回放 390px（暗）](assets/ux-c8-member-history-impl-narrow-dark.png)
 
+- **宿主重启后的队列快照**（S-APP-14 的另一半，合入 C8-6 App 迁移后补）：平台在归属插件本代发布快照之前把它占着的会话的排队条
+  画成「正在恢复」占位；External 此前只在任务状态变化时发布，一条安静的固定引擎会话会一直停在占位上。
+  - **Host（领域中性）**：会话控制端口的 `publishQueue` 在**没有认领**这条会话时也收——只给可能的归属者用：快照按（会话, 发布者）
+    分开记，读时只认会话日志里归属事实上的那一位（别的插件报的覆盖不了、也不作数）；归属已知是别的插件、或此刻有别的插件认领
+    着，一律拒（`PLUGIN_SESSION_NOT_OWNED`）。认领后的快照照旧优先，认领者发布时清掉自己那份无认领快照。
+  - **External**：用户作用域打开、运行时恢复完之后，逐条读固定执行引擎的绑定（召唤来的绑定不写归属，不在此列），按绑定任务的
+    排队报一份快照——**空队列也报**；任务记录读不出照报空队列，不让界面停在占位上。
+  - 变异（均逐字节还原）：External 激活不报 验收红 1；Host 拒收归属者的快照 验收红 1；读时不按归属者取（别的插件覆盖）Host 红 2。
+    全量验证曾暴露「别的插件认领着时仍放行无认领快照」与既有用例冲突，已收紧。
 - **Work 过渡入口**：App `features/external-agent/data/port.ts` 用 `WORK_DELTA_EVENT` 判「外部任务列表该重读了」，是 App 界面
   数据代码，交 C8-6 App 片随 `features/external-agent/**` 迁出时改订 External 已有的 `external-agent.monitor.changed` 主题；
   不源于 External / Host 的数据形状，本片不改。
