@@ -151,6 +151,14 @@ export const DISPLAY_PLACEMENTS = ['activity'] as const;
 export type DisplayPlacement = (typeof DISPLAY_PLACEMENTS)[number];
 
 /**
+ * 卡的表面（C8-6）：`card` = 画成一张独立卡面（卡面底色、一圈边、卡片圆角），与插件界面里同一类
+ * 实时卡同一套表面——同一张卡运行中（插件界面画）与收尾后回放（平台照描述符画）外观一致。缺席即
+ * 转录里的一行过程（无边无底）。
+ */
+export const DISPLAY_SURFACES = ['card'] as const;
+export type DisplaySurface = (typeof DISPLAY_SURFACES)[number];
+
+/**
  * 文件块里的一份文件（U14，硬切 C3b）。**平台不认识文件从哪来**：`id` 是 owner 给的不透明
  * 标识，`locator` 是不透明定位符（取回方式归宿主），二者都不许从中解析出名称或路径。
  *
@@ -301,6 +309,8 @@ export interface ExtensionDisplay {
    */
   readonly status?: DisplayMark | undefined;
   readonly placement?: DisplayPlacement | undefined;
+  /** 卡的表面（{@link DISPLAY_SURFACES}）；缺席即转录里的一行过程。 */
+  readonly surface?: DisplaySurface | undefined;
   /** 实时卡实例（design §23.22）：只在实时帧上有效，封存一律拒收。 */
   readonly instance?: DisplayInstance | undefined;
 }

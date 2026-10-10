@@ -114,7 +114,7 @@ export function PresentationCard(props: { view: Presentation } & PresentationCar
   );
   const body = view.blocks.filter((block) => block.kind !== 'derived-session');
   const pinned = pinnedLogsOf(logs, props.ownerPluginId);
-  return (
+  const card = (
     <ProcessShell
       /*
        * 缺省仍让有正文的插件直接展示；需要渐进披露的生产者可以显式要求初始收起。
@@ -122,6 +122,7 @@ export function PresentationCard(props: { view: Presentation } & PresentationCar
        */
       defaultOpen={view.initiallyExpanded ?? body.length > 0}
       expandable={body.length > 0}
+      flush={view.surface === 'card'}
       title={view.title}
       icon={<CardIcon view={view} stalled={stalled} />}
       {...(view.tag === undefined ? {} : { tag: view.tag })}
@@ -156,6 +157,17 @@ export function PresentationCard(props: { view: Presentation } & PresentationCar
         ) : null}
       </div>
     </ProcessShell>
+  );
+  /*
+   * 卡面表面（`surface: 'card'`）：与插件界面里同一类实时卡同一套表面（卡面底色、一圈边、卡片圆角）——
+   * 同一张卡运行中由插件界面画、收尾后回放由平台照描述符画，外观一致。
+   */
+  return view.surface === 'card' ? (
+    <div className={styles.surfaceCard} data-presentation-surface="card">
+      {card}
+    </div>
+  ) : (
+    card
   );
 }
 

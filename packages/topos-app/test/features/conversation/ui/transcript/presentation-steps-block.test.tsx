@@ -15,6 +15,7 @@ afterEach(cleanup);
 const RAW = {
   title: '复核',
   status: 'done',
+  surface: 'card',
   initiallyExpanded: true,
   blocks: [
     {
@@ -45,11 +46,22 @@ const RAW = {
 };
 
 describe('过程步骤块', () => {
+  it('没要卡面表面时就是转录里的一行过程', () => {
+    const { container } = render(
+      <PresentationCard view={presentationOf({ ...RAW, surface: undefined })!} />,
+    );
+    expect(container.querySelector('[data-presentation-surface]')).toBeNull();
+  });
+
   it('工具与思考是转录同一张过程卡、段落是正文容器；坏步丢掉；截掉的步数说出来', () => {
     const view = presentationOf(RAW);
     expect(view).toBeDefined();
     const { container } = render(<PresentationCard view={view!} />);
     const block = container.querySelector('[data-presentation-block="steps"]');
+    // 卡面表面与插件界面里的实时卡同一套。
+    expect(
+      container.querySelector('[data-presentation-surface="card"] [data-row="view"]'),
+    ).not.toBeNull();
 
     expect(
       [...(block?.querySelectorAll('[data-row]') ?? [])].map((row) => row.getAttribute('data-row')),

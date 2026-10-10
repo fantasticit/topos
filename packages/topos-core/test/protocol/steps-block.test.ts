@@ -52,3 +52,13 @@ describe('过程步骤块（C8-6 第七种块）', () => {
     }
   });
 });
+
+describe('卡的表面（C8-6）', () => {
+  it('只认 card；别的值整份拒收', () => {
+    expect(extensionDisplayOf({ title: '卡', surface: 'card' })).toEqual({
+      title: '卡',
+      surface: 'card',
+    });
+    expect(extensionDisplayOf({ title: '卡', surface: 'glass' })).toBeUndefined();
+  });
+});

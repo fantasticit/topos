@@ -46,6 +46,7 @@ const ROWS = [
       status: 'done',
       key: 'Claude Code::wi-1391874d',
       correlation: { key: 'wi-1391874d' },
+      surface: 'card',
       initiallyExpanded: true,
       blocks: [
         {
@@ -73,6 +74,7 @@ const ROWS = [
       status: 'done',
       key: '复核::wi-77ab04',
       correlation: { key: 'wi-77ab04' },
+      surface: 'card',
       initiallyExpanded: true,
       blocks: [
         { kind: 'steps', steps: [said('先把导入与导出共用的那份模型摸清楚，再判断修复面。')] },
@@ -98,6 +100,7 @@ const ROWS = [
       status: 'failed',
       key: '勘察::wi-2c1f',
       correlation: { key: 'wi-2c1f' },
+      surface: 'card',
       initiallyExpanded: true,
       blocks: [
         {

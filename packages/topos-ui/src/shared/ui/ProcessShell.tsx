@@ -42,6 +42,11 @@ export function ProcessShell(props: {
    */
   summary?: string | undefined;
   attrs?: Record<string, string | undefined>;
+  /**
+   * 正文不缩进、不画左侧竖线：卡已经画在独立卡面上（`surface: 'card'`），正文与插件界面里同一类
+   * 实时卡一样贴着卡面内边距排，竖线由正文自己的块（例如过程步骤）画。
+   */
+  flush?: boolean | undefined;
   children: ReactNode;
   /**
    * **折叠区之外**的插槽：等着人操作的东西放这里（权限审批、向用户提问）。
@@ -150,7 +155,10 @@ export function ProcessShell(props: {
         </div>
       )}
       {open ? (
-        <div className={styles.content} data-process-content="">
+        <div
+          className={cx(styles.content, props.flush === true ? styles.contentFlush : undefined)}
+          data-process-content=""
+        >
           {props.children}
         </div>
       ) : null}

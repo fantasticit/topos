@@ -224,3 +224,14 @@
   border-left: 1px solid hsl(var(--border));
   color: hsl(var(--foreground) / 0.78);
 }
+
+/*
+ * **卡面表面**（`surface: 'card'`，C8-6）：与插件界面里同一类实时卡同一套表面——卡面底色、一圈边、
+ * 卡片圆角、同样的内边距。同一张卡运行中与收尾后回放长得一样。
+ */
+.surfaceCard {
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}

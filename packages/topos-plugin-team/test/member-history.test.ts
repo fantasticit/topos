@@ -108,6 +108,7 @@ describe('封的是什么', () => {
     expect(display.correlation).toEqual({ key: 'wi-1' });
     expect(display).not.toHaveProperty('instance');
     expect(display).not.toHaveProperty('activity');
+    expect(display.surface).toBe('card');
     expect(display.blocks?.map((block) => block.kind)).toEqual(['steps', 'text']);
     expect(event.modelProjection).toEqual({ version: 1, kind: 'none' });
   });

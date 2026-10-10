@@ -168,6 +168,8 @@ export interface Presentation {
   readonly status?: DisplayMark | undefined;
   /** `activity` 即只喂活动面板、不在转录里画卡。 */
   readonly placement?: 'activity' | undefined;
+  /** 卡的表面：`card` 即画成独立卡面（与插件界面里同一类实时卡同一套表面）；缺席即一行过程。 */
+  readonly surface?: 'card' | undefined;
   /**
    * 文件块（U14）里的文件，按出现顺序合并。**不在 `blocks` 里**：文件进那一轮的文件区，
    * 不画进卡片正文。没有文件块时缺席。
@@ -496,6 +498,7 @@ function activityFieldsOf(record: Record<string, unknown>): Partial<Presentation
   const correlationKey = correlationKeyOf(record.correlation);
   const activity = activityOf(record.activity);
   const placement = placementOf(record.placement);
+  const surface = record.surface === 'card' ? ('card' as const) : undefined;
   const status = markOf(record.status);
   return {
     ...(status === undefined ? {} : { status }),
@@ -504,5 +507,6 @@ function activityFieldsOf(record: Record<string, unknown>): Partial<Presentation
     ...(correlationKey === undefined ? {} : { correlationKey }),
     ...(activity === undefined ? {} : { activity }),
     ...(placement === undefined ? {} : { placement }),
+    ...(surface === undefined ? {} : { surface }),
   };
 }

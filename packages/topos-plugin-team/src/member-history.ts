@@ -68,7 +68,13 @@ export function memberHistoryDisplayOf(card: MemberCardPayload): ExtensionDispla
   const head = Object.fromEntries(
     Object.entries(live).filter(([key]) => !SEALED_AWAY.has(key)),
   ) as ExtensionDisplay;
-  return { ...head, initiallyExpanded: true, ...(blocks.length === 0 ? {} : { blocks }) };
+  // 卡面表面与实时卡同一套：同一张成员卡运行中与收尾后回放外观一致。
+  return {
+    ...head,
+    surface: 'card',
+    initiallyExpanded: true,
+    ...(blocks.length === 0 ? {} : { blocks }),
+  };
 }
 
 /** 往团长会话日志追加的那一条：不进模型（结论另由黑板交给团长），展示判定封存描述符。 */
