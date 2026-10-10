@@ -348,6 +348,10 @@ describe('会话检视分区槽', () => {
     await waitFor(() => expect(view.container.querySelector('iframe')).not.toBeNull());
     expect(view.container.querySelector('[data-monitor-module="tasks"]')).not.toBeNull();
 
+    // 可见、但明说不替活动行说话：照常在。
+    await report('absorbing', { active: true, absorbsActivity: false });
+    expect(view.container.querySelector('[data-monitor-module="tasks"]')).not.toBeNull();
+
     await report('absorbing', { active: true, absorbsActivity: true });
     expect(view.container.querySelector('[data-monitor-module="tasks"]')).toBeNull();
 
