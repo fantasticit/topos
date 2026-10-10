@@ -61,3 +61,12 @@ export function pruneAliasSource(
 ): { readonly text: string; readonly keys: readonly string[] };
 export function isAliasFile(fileName: string): boolean;
 export function locateFailure(output: string): FailureLocation;
+export function stagedCatalogLeaks(
+  catalog: {
+    readonly entries?: readonly {
+      readonly manifest?: { readonly id?: string };
+      readonly dependencyClosure?: readonly string[];
+    }[];
+  },
+  forbidden: readonly string[],
+): string[];

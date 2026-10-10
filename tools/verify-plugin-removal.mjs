@@ -42,6 +42,7 @@ import {
   prunePackageJson,
   readWorkspace,
   removalPlan,
+  stagedCatalogLeaks,
 } from './plugin-removal-plan.mjs';
 
 const USAGE =
@@ -126,8 +127,7 @@ function stagedCatalogProblem(root, forbidden) {
   if (!existsSync(file)) {
     return `未生成 ${STAGED_CATALOG}`;
   }
-  const text = readFileSync(file, 'utf8');
-  const leaked = forbidden.filter((name) => text.includes(`"${name}"`));
+  const leaked = stagedCatalogLeaks(JSON.parse(readFileSync(file, 'utf8')), forbidden);
   return leaked.length === 0 ? undefined : `${STAGED_CATALOG} 仍含：${leaked.join(', ')}`;
 }
 

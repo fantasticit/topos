@@ -19,6 +19,7 @@ import {
   pruneBundles,
   readWorkspace,
   removalPlan,
+  stagedCatalogLeaks,
 } from './plugin-removal-plan.mjs';
 import {
   parseArguments,
@@ -437,6 +438,39 @@ describe('纯函数', () => {
       '@a/b',
     );
     expect(locateFailure('all good\n').line).toBeUndefined();
+    const vitest = locateFailure(
+      [
+        ' ❯ test/a.test.ts (1 test | 1 failed)',
+        ' FAIL  test/a.test.ts > 某条用例',
+        'Error: 炸了',
+        ' ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @a/b@0.0.1 test: `vitest run`',
+      ].join('\n'),
+    );
+    expect(vitest.line).toMatch(/^FAIL/);
+    expect(vitest.script).toBe('test');
+  });
+
+  test('暂存目录残留只认条目与依赖闭包，不把留下来的插件对被删包的可选声明当泄漏', () => {
+    const optionalOnly = {
+      entries: [
+        {
+          manifest: { id: OTHER, capability: { dependencies: [{ id: ALPHA, required: false }] } },
+          dependencyClosure: [],
+        },
+      ],
+    };
+    expect(stagedCatalogLeaks(optionalOnly, [ALPHA])).toEqual([]);
+    expect(
+      stagedCatalogLeaks(
+        {
+          entries: [
+            { manifest: { id: ALPHA } },
+            { manifest: { id: OTHER }, dependencyClosure: [BETA] },
+          ],
+        },
+        [ALPHA, BETA],
+      ),
+    ).toEqual([ALPHA, BETA]);
   });
 
   test('参数：目标与 --empty 二选一', () => {

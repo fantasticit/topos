@@ -311,21 +311,49 @@ export function isAliasFile(fileName) {
   return /^tsconfig[\w.-]*\.json$|^vite(st)?[\w.-]*\.(ts|mts|js|mjs|cts|cjs)$/.test(fileName);
 }
 
-const FAILURE_LINE =
-  /error TS\d+|ERR_PNPM_\w+|^\s*(FAIL|×)\s|^\s*Error:|\bfailed\b|Cannot find module|Could not resolve/i;
+/**
+ * 像错误的行，按可定位程度排优先级：编译错误 > 失败用例的标题 > 抛出的错误 > 其余泛化信号。
+ * 只取第一个命中的类别里最早的一行——`(1 test | 1 failed)` 这种摘要行不该盖过用例标题。
+ */
+const FAILURE_LINES = [
+  /error TS\d+/,
+  /^\s*FAIL\s/,
+  /^\s*(\w*Error|AssertionError):|Cannot find module|Could not resolve/,
+  /ERR_PNPM_\w+|^\s*×\s|\bfailed\b/i,
+];
 
 /** pnpm 递归运行时的失败包：`ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @scope/name@0.0.1 build: ...`。 */
-const PNPM_FAILED_PACKAGE = /ERR_PNPM_\w+\s+(\S+?)@[\d.]+\s+(\w[\w:-]*)/;
+const PNPM_FAILED_PACKAGE = /ERR_PNPM_\w+\s+(\S+?)@[\d.]+\s+(\w[\w:-]*?):?\s/;
 
 /** 从一步的输出里定位第一处失败：失败的包（若 pnpm 报了）与第一行像错误的输出。 */
 export function locateFailure(output) {
   const lines = output.split('\n');
   const failedPackage = PNPM_FAILED_PACKAGE.exec(output);
-  const first = lines.find((line) => FAILURE_LINE.test(line));
+  const first = FAILURE_LINES.map((pattern) => lines.find((line) => pattern.test(line))).find(
+    (line) => line !== undefined,
+  );
   return {
     package: failedPackage?.[1],
     script: failedPackage?.[2],
     line: first?.trim(),
     tail: lines.slice(-40).join('\n'),
   };
+}
+
+/**
+ * 暂存目录里还残留的被删包：作为条目被暂存，或进了某个条目的依赖闭包。
+ * 只看这两处结构化字段——留下来的插件在自己 manifest 里**声明**对被删包的可选依赖是合法的，
+ * 不算残留（按文本搜包名会把它误判成泄漏）。
+ */
+export function stagedCatalogLeaks(catalog, forbidden) {
+  const drop = new Set(forbidden);
+  const leaks = new Set();
+  for (const entry of catalog.entries ?? []) {
+    for (const id of [entry.manifest?.id, ...(entry.dependencyClosure ?? [])]) {
+      if (drop.has(id)) {
+        leaks.add(id);
+      }
+    }
+  }
+  return [...leaks].sort();
 }
