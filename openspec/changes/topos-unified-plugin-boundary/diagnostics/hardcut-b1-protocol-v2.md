@@ -35,14 +35,14 @@
 
 ### 1.1 现状
 
-| 位置 | 事实 |
-| --- | --- |
-| `core/src/protocol/version.ts:20` | `PROTOCOL_MAJOR_VERSION = 1`；`:408` `PROTOCOL_VERSION`、`:411` `SUPPORTED_PROTOCOL_VERSIONS`、`:413` `VERSION_MISMATCH_CODE='PROTOCOL_VERSION_UNSUPPORTED'`、`:483` `checkVersion` |
-| `core/src/protocol/codec.ts:196` | 帧解码先验主版本，不受支持返回 mismatch，不解析载荷 |
-| `core/src/protocol/seq.ts:58`、`version.ts:507` | 帧头 `v` 缺省取主版本常量，改常量即全部新帧变 v2 |
-| `app/src/app/composition/live-state.ts:698-716` | 帧级拒收在界面上只有 `console.warn`；Host 与 App 同版本发行，改常量后两端一致，不构成问题 |
-| `cli/src/report/collect.ts:57` | 诊断报告写出主版本，自动跟随 |
-| `core/src/session/log.ts:175-443` | `DefaultSessionLog` 读写都不看版本；`read()` 直接透传 store 迭代器（`:432`） |
+| 位置                                            | 事实                                                                                                                                                                                |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/src/protocol/version.ts:20`               | `PROTOCOL_MAJOR_VERSION = 1`；`:408` `PROTOCOL_VERSION`、`:411` `SUPPORTED_PROTOCOL_VERSIONS`、`:413` `VERSION_MISMATCH_CODE='PROTOCOL_VERSION_UNSUPPORTED'`、`:483` `checkVersion` |
+| `core/src/protocol/codec.ts:196`                | 帧解码先验主版本，不受支持返回 mismatch，不解析载荷                                                                                                                                 |
+| `core/src/protocol/seq.ts:58`、`version.ts:507` | 帧头 `v` 缺省取主版本常量，改常量即全部新帧变 v2                                                                                                                                    |
+| `app/src/app/composition/live-state.ts:698-716` | 帧级拒收在界面上只有 `console.warn`；Host 与 App 同版本发行，改常量后两端一致，不构成问题                                                                                           |
+| `cli/src/report/collect.ts:57`                  | 诊断报告写出主版本，自动跟随                                                                                                                                                        |
+| `core/src/session/log.ts:175-443`               | `DefaultSessionLog` 读写都不看版本；`read()` 直接透传 store 迭代器（`:432`）                                                                                                        |
 
 ### 1.2 推荐方案：会话首条记账事件 `session.protocol`
 
@@ -89,21 +89,21 @@
 
 判据：当前源码（非 test/gallery）是否仍有生产者。有生产者 = 当前协议本体，B1 不删。
 
-| 类型（位置） | 当前生产者 | 分类 |
-| --- | --- | --- |
-| `memory.injected`（`session/types.ts:185-192,522`） | 无（`types.ts:176` 自述已停产） | **B1 删** |
-| `work.injected`（`types.ts:194`） | `plugin-work/src/view.ts:493` | 保留 → C4 |
-| `compaction.summary/started/finished`（`types.ts:206,440,471`） | `plugin-context/src/compact.ts:211,313,254` | 保留 → C1 |
-| `subagent.report` 会话事件（`types.ts:228`） | `plugin-subagent/src/report.ts:132` | 保留 → C5 |
-| `member.wakeup`（`types.ts:261`） | `plugin-team/src/member-claim.ts:50` | 保留 → C6 |
-| `context.pressure` 帧（`protocol/events.ts:388`） | `plugin-context/src/pressure.ts:231` | 保留 → C1 |
-| `artifact.published/superseded`（`events.ts:340,355`） | `plugin-artifact/src/artifact/view.ts:104,112` | 保留 → C3 |
-| `work.delta/focus` + `work-sync.ts`（`protocol/work.ts:218,241`） | `plugin-work/src/publish.ts`、`runtime.ts`；App `applyWorkDelta` 4 处 | 保留 → C4 |
-| `subagent.started/status/report` 帧（`protocol/subagent.ts`） | `plugin-subagent/src/suite.ts` | 保留 → C5 |
-| `member.started/status/progress/report`（`protocol/member.ts`） | `plugin-team/src/member.ts`、`work-executor.ts` | 保留 → C6 |
-| `topos.external-agent.{message,result,frame}` 扩展事件 | `plugin-external-agent/src/delivery.ts:73` 等 | 保留 → C8 |
-| `session/replay.ts:106-141` 对 `subagent.report` 的投影 | 服务当前会话重开 | 保留 → C5 |
-| `UserMessageEvent.collaborationMessageId`（`types.ts:80-98`）、`protocol/subagent.ts:56-60` 自述「收回要抬主版本」的字段 | 无生产者 | 可删但**不在 B1 顺手做**（与插件迁移无关，另开一片或随 C5） |
+| 类型（位置）                                                                                                             | 当前生产者                                                            | 分类                                                        |
+| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `memory.injected`（`session/types.ts:185-192,522`）                                                                      | 无（`types.ts:176` 自述已停产）                                       | **B1 删**                                                   |
+| `work.injected`（`types.ts:194`）                                                                                        | `plugin-work/src/view.ts:493`                                         | 保留 → C4                                                   |
+| `compaction.summary/started/finished`（`types.ts:206,440,471`）                                                          | `plugin-context/src/compact.ts:211,313,254`                           | 保留 → C1                                                   |
+| `subagent.report` 会话事件（`types.ts:228`）                                                                             | `plugin-subagent/src/report.ts:132`                                   | 保留 → C5                                                   |
+| `member.wakeup`（`types.ts:261`）                                                                                        | `plugin-team/src/member-claim.ts:50`                                  | 保留 → C6                                                   |
+| `context.pressure` 帧（`protocol/events.ts:388`）                                                                        | `plugin-context/src/pressure.ts:231`                                  | 保留 → C1                                                   |
+| `artifact.published/superseded`（`events.ts:340,355`）                                                                   | `plugin-artifact/src/artifact/view.ts:104,112`                        | 保留 → C3                                                   |
+| `work.delta/focus` + `work-sync.ts`（`protocol/work.ts:218,241`）                                                        | `plugin-work/src/publish.ts`、`runtime.ts`；App `applyWorkDelta` 4 处 | 保留 → C4                                                   |
+| `subagent.started/status/report` 帧（`protocol/subagent.ts`）                                                            | `plugin-subagent/src/suite.ts`                                        | 保留 → C5                                                   |
+| `member.started/status/progress/report`（`protocol/member.ts`）                                                          | `plugin-team/src/member.ts`、`work-executor.ts`                       | 保留 → C6                                                   |
+| `topos.external-agent.{message,result,frame}` 扩展事件                                                                   | `plugin-external-agent/src/delivery.ts:73` 等                         | 保留 → C8                                                   |
+| `session/replay.ts:106-141` 对 `subagent.report` 的投影                                                                  | 服务当前会话重开                                                      | 保留 → C5                                                   |
+| `UserMessageEvent.collaborationMessageId`（`types.ts:80-98`）、`protocol/subagent.ts:56-60` 自述「收回要抬主版本」的字段 | 无生产者                                                              | 可删但**不在 B1 顺手做**（与插件迁移无关，另开一片或随 C5） |
 
 `memory.injected` 的完整删除面：`session/types.ts:160-192,522`；`session/index.ts:26`；`core/src/index.ts:241`；
 `session/model-visible.ts:282` 注释；`observability/replay.ts:291-297` 与 `observability/types.ts:440`
@@ -113,33 +113,35 @@
 
 ## 3. compat / ownership / receipt 模块分类
 
-| 模块 | 当前会话路径是否使用 | 分类 |
-| --- | --- | --- |
-| `plugin-runtime/src/compat-capsule.ts`（351 行） | 否；仅 `bundled-loader.ts:8,93-125`、`installed-discovery.ts` 在 manifest 有 `compat` 时捕获，官方 manifest 零声明 | **B1 删** |
-| `compat-projection.ts`（364）、`compat-materialization.ts`（236） | 否；只有 index 导出与测试 | **B1 删** |
-| `compat-authority.ts`（2）及 `host-runtime.ts:26,378,396,407-408,469`、`host-runtime-contract.ts:11,81` 的 `VERIFIED_LEGACY_COMPAT_AUTHORITY` 分支 | 只决定是否暴露 `loadCompat` | **B1 删** |
-| `legacy-ownership-{proof,registry,authority,catalog,portable}.ts`、`legacy-compat-reconciliation.ts` | **Host 生产路径确实接线**：`topos-host/src/main.ts:446-464` 建 `legacy-ownership` EventStore，`filesystem-host.ts:111-131,84-108` 启动时 bootstrap 并可能产出 `incompatible` 阻断；但因无 compat 声明，阻断永不触发 | **B1 删**（连同 main.ts 接线） |
-| `plugin-contract/src/{compat-declaration,compat-projection,legacy-ownership-proof}.ts`；`manifest.ts:17,26,472,482`、`types.ts:63-70,241` 的 `compat`/`ownedLegacy*` | 否 | **B1 删**；manifest 出现 `compat` 键改为未知键拒绝 |
-| `plugin-contract/src/legacy-cli-compatibility.ts`、`plugin-runtime/src/legacy-cli-compatibilities.ts`、`static-compatibilities.ts` | 是：`run --agent` 当前可用 | 保留 → C8 |
-| `migration-{coordinator,journal,blocks}.ts`、`expert-package-migrations.ts` | 是：插件数据迁移，与协议无关 | 保留 |
-| Core `protocol/projection-materialization.ts`：`ProjectionOperationV1/ModelProjectionV1/UiPresentationV1` 与 `modelProjectionOf/uiPresentationOf`（`:6-60,186-375`） | 是：`ExtensionEvent` 内联判定（`types.ts:509-510`）与 derive 读取 | **保留**（C 阶段新事件的落点） |
-| 同文件 `MODEL_/UI_PRESENTATION_RECEIPT_TYPE`、`ReceiptIdentityV1`、`ProjectionReceiptV1`、`projectionReceiptOf`（`:3-4,62-82,379-430`） | 否；`compatDigest` 字段本身就绑定 capsule | **B1 删** |
-| `session/projection-materialization.ts` 的 `receiptEventOf/recordReceipt/applyReceipt/indexReceipts/assertClaimedComplete`（`:16-28,74-163,165-182`）与 `claimedEventTypes` 参数 | 否 | **B1 删**，保留 `indexInline` 与 `canonicalSessionEventDigest`（`:36`，工具展示回执在用） |
-| `derive.ts:44,202-206,213-216,264-277` 的 `legacyOwnedEventTypes`、`receiptSeqs` 跳过；`replay.ts:231,377` | 否 | **B1 删**，`projectionFor`（`derive.ts:164`）只剩「内联判定 → 在线 projector」两档 |
-| `fork-rebase.ts:10-12,163-188,219-260` 的投影回执重绑 | 否 | **B1 删**；`:102-161` 内联 `modelProjection` 重基准与 `:41-72,200-210` 工具展示批次保留 |
-| 工具展示回执：`protocol/tool-presentation.ts`、`session/presentation-materialization.ts`、`loop/presentation-materialization.ts`、`log.ts:306-430` staged/publication lease、`host/src/presentation-recovery.ts` | **是**，每次新工具调用都写 | **保留** |
-| `observability/replay.ts:283-322,340` `legacyNativeEntryOf` canonical fallback | 对当前会话：owner 在场时与 owner descriptor 等价（ledger 已对账）；owner 缺席时它让 `work.injected` 等仍显示结构化条目 | **B1 删**：它先于 owner 的理由是「无 signed proof 时防 installed 插件抢占」，§23.2 关掉 installed 后该威胁不存在；owner 缺席降级为通用条目是 §15 允许的行为。`memory.injected` 分支随 §2 一并消失 |
-| `replay.ts` `projectExtension` 选项、Host `history-replay.ts:25,112-114`、`presentation-recovery.ts:18`、CLI `replay.ts:13,153-155` | **是**（当前 External 会话） | 保留 → C8（见 §0.4） |
+| 模块                                                                                                                                                                                                             | 当前会话路径是否使用                                                                                                                                                                                                | 分类                                                                                                                                                                                              |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugin-runtime/src/compat-capsule.ts`（351 行）                                                                                                                                                                 | 否；仅 `bundled-loader.ts:8,93-125`、`installed-discovery.ts` 在 manifest 有 `compat` 时捕获，官方 manifest 零声明                                                                                                  | **B1 删**                                                                                                                                                                                         |
+| `compat-projection.ts`（364）、`compat-materialization.ts`（236）                                                                                                                                                | 否；只有 index 导出与测试                                                                                                                                                                                           | **B1 删**                                                                                                                                                                                         |
+| `compat-authority.ts`（2）及 `host-runtime.ts:26,378,396,407-408,469`、`host-runtime-contract.ts:11,81` 的 `VERIFIED_LEGACY_COMPAT_AUTHORITY` 分支                                                               | 只决定是否暴露 `loadCompat`                                                                                                                                                                                         | **B1 删**                                                                                                                                                                                         |
+| `legacy-ownership-{proof,registry,authority,catalog,portable}.ts`、`legacy-compat-reconciliation.ts`                                                                                                             | **Host 生产路径确实接线**：`topos-host/src/main.ts:446-464` 建 `legacy-ownership` EventStore，`filesystem-host.ts:111-131,84-108` 启动时 bootstrap 并可能产出 `incompatible` 阻断；但因无 compat 声明，阻断永不触发 | **B1 删**（连同 main.ts 接线）                                                                                                                                                                    |
+| `plugin-contract/src/{compat-declaration,compat-projection,legacy-ownership-proof}.ts`；`manifest.ts:17,26,472,482`、`types.ts:63-70,241` 的 `compat`/`ownedLegacy*`                                             | 否                                                                                                                                                                                                                  | **B1 删**；manifest 出现 `compat` 键改为未知键拒绝                                                                                                                                                |
+| `plugin-contract/src/legacy-cli-compatibility.ts`、`plugin-runtime/src/legacy-cli-compatibilities.ts`、`static-compatibilities.ts`                                                                               | 是：`run --agent` 当前可用                                                                                                                                                                                          | 保留 → C8                                                                                                                                                                                         |
+| `migration-{coordinator,journal,blocks}.ts`、`expert-package-migrations.ts`                                                                                                                                      | 是：插件数据迁移，与协议无关                                                                                                                                                                                        | 保留                                                                                                                                                                                              |
+| Core `protocol/projection-materialization.ts`：`ProjectionOperationV1/ModelProjectionV1/UiPresentationV1` 与 `modelProjectionOf/uiPresentationOf`（`:6-60,186-375`）                                             | 是：`ExtensionEvent` 内联判定（`types.ts:509-510`）与 derive 读取                                                                                                                                                   | **保留**（C 阶段新事件的落点）                                                                                                                                                                    |
+| 同文件 `MODEL_/UI_PRESENTATION_RECEIPT_TYPE`、`ReceiptIdentityV1`、`ProjectionReceiptV1`、`projectionReceiptOf`（`:3-4,62-82,379-430`）                                                                          | 否；`compatDigest` 字段本身就绑定 capsule                                                                                                                                                                           | **B1 删**                                                                                                                                                                                         |
+| `session/projection-materialization.ts` 的 `receiptEventOf/recordReceipt/applyReceipt/indexReceipts/assertClaimedComplete`（`:16-28,74-163,165-182`）与 `claimedEventTypes` 参数                                 | 否                                                                                                                                                                                                                  | **B1 删**，保留 `indexInline` 与 `canonicalSessionEventDigest`（`:36`，工具展示回执在用）                                                                                                         |
+| `derive.ts:44,202-206,213-216,264-277` 的 `legacyOwnedEventTypes`、`receiptSeqs` 跳过；`replay.ts:231,377`                                                                                                       | 否                                                                                                                                                                                                                  | **B1 删**，`projectionFor`（`derive.ts:164`）只剩「内联判定 → 在线 projector」两档                                                                                                                |
+| `fork-rebase.ts:10-12,163-188,219-260` 的投影回执重绑                                                                                                                                                            | 否                                                                                                                                                                                                                  | **B1 删**；`:102-161` 内联 `modelProjection` 重基准与 `:41-72,200-210` 工具展示批次保留                                                                                                           |
+| 工具展示回执：`protocol/tool-presentation.ts`、`session/presentation-materialization.ts`、`loop/presentation-materialization.ts`、`log.ts:306-430` staged/publication lease、`host/src/presentation-recovery.ts` | **是**，每次新工具调用都写                                                                                                                                                                                          | **保留**                                                                                                                                                                                          |
+| `observability/replay.ts:283-322,340` `legacyNativeEntryOf` canonical fallback                                                                                                                                   | 对当前会话：owner 在场时与 owner descriptor 等价（ledger 已对账）；owner 缺席时它让 `work.injected` 等仍显示结构化条目                                                                                              | **B1 删**：它先于 owner 的理由是「无 signed proof 时防 installed 插件抢占」，§23.2 关掉 installed 后该威胁不存在；owner 缺席降级为通用条目是 §15 允许的行为。`memory.injected` 分支随 §2 一并消失 |
+| `replay.ts` `projectExtension` 选项、Host `history-replay.ts:25,112-114`、`presentation-recovery.ts:18`、CLI `replay.ts:13,153-155`                                                                              | **是**（当前 External 会话）                                                                                                                                                                                        | 保留 → C8（见 §0.4）                                                                                                                                                                              |
 
 ## 4. 分子提交清单
 
 每片一个提交，按序；每片完成即跑 §6 对应命令。
 
 **B1.0 文档与 UX 初稿**（不动代码）
+
 - design §23.3 追加「会话头」裁决与 §0.4 纠偏；tasks §10.4 拆出子项，§10.12 C8 接收 External replay 两处；
   UX 初稿（v1 会话不可打开提示、输入禁用、列表是否标注）写进本 change 的 design/spec 并附图。
 
 **B1.1 Core：v2 与会话头拒收**
+
 - 改 `protocol/version.ts:20` → `2`；`PROTOCOL_MINOR_VERSION`（`:405`）重置为 `0`，变更史改写为「v2 起」并
   保留 v1 史作归档注释（或整体删去，v1 史在 git 里）。
 - 改 `session/types.ts`：新增 `SessionProtocolEvent` 进 `BookkeepingEvent`（`:512-523`）。
@@ -153,12 +155,14 @@
 - 改 `protocol/events.ts:516` 增 `REPLAY_NOTICE_CODES.protocolUnsupported`。
 
 **B1.2 Host/App/CLI 提示 Wire**（依赖 B1.0 初稿）
+
 - 改 `host/src/history-replay.ts:104-108`：区分 `SESSION_PROTOCOL_UNSUPPORTED` 与其它读失败，前者发 notice 帧。
 - 改 `host/src/presentation-recovery.ts`：对不支持的会话不得进入恢复循环（否则每次 attach 都报恢复失败）。
 - 新增/改 App 会话状态折叠（仿 `session-materialization.ts`）与 `AppWorkspace.tsx:588` 提示位、输入禁用。
 - CLI 无代码改动，只加用例。
 
 **B1.3 删除历史 compat / ownership 链**（plugin-contract、plugin-runtime、host main、desktop 脚本）
+
 - 删 runtime：`compat-capsule.ts`、`compat-projection.ts`、`compat-materialization.ts`、`compat-authority.ts`、
   `legacy-ownership-{proof,registry,authority,catalog,portable}.ts`、`legacy-compat-reconciliation.ts`；
   `index.ts:128-154,143,245-262` 对应导出。
@@ -174,14 +178,16 @@
   `portable-package.mjs:20-21,258-263`。
 
 **B1.4 Core 删除历史回执、canonical fallback 与 `memory.injected`**
+
 - 按 §3 表删 `protocol/projection-materialization.ts` 回执部分、`session/projection-materialization.ts`
   回执索引、`derive.ts`/`replay.ts` 的 `legacyOwnedEventTypes`、`fork-rebase.ts` 回执重绑、
   `observability/replay.ts:283-322` 与 `:340` 的 `legacyNativeEntryOf ??`。
 - 按 §2 删 `memory.injected` 全面（含 plugin-memory 的 legacy replay entry 与 App/CLI/trajectory 展示）。
 
 **B1.5 UI/App 删除插件工具 legacy 展示 fallback（含 Workflow）**
+
 - 改 `topos-ui/src/shared/lib/process-names.ts:8-56`：只留平台工具（`Read/Write/Edit/Bash/PowerShell/
-  BackgroundOutput/BackgroundKill/Glob/Grep/ask_user`）。
+BackgroundOutput/BackgroundKill/Glob/Grep/ask_user`）。
 - 改 `topos-ui/src/shared/lib/agent-identity.ts:181-245`：同上，删 `conversation_read`、`agent_*`、
   `external_agent_*`、`work_*`、`blackboard_*`、`team_*`、`expert_create`、`memory_*`、`artifact_*`、
   `blob_read`、`desktop_pet_install`、`subagent_*`、`workflow_*`（Workflow 的 legacy title/tone/icon 即此三行）。
@@ -192,6 +198,7 @@
   名字，保持 `toolLabelOf` 原样回落。
 
 **B1.6 规则与台账**
+
 - CLAUDE.md 第 72 行按 §10 改写；ledger 九行「剩余债务」删去「冻结 v1 codec 待 2.3a/3.11b 后删除」
   「legacy v1 fallback 待统一删除」等措辞，改为「v2 当前事件仍由 core 承载，待 C 阶段迁出」；
   tasks 中 2.3a、3.11a–e、R2–R6 标为「§23.3 撤销」。
@@ -199,6 +206,7 @@
 ## 5. 测试删改与新增
 
 **删除**（只服务历史）：
+
 - runtime：`test/compat-materialization.test.ts`、`compat-projection.test.ts`、`legacy-ownership-authority.test.ts`、
   `legacy-ownership-proof.test.ts`、`legacy-ownership-startup-order.test.ts`；`bundled-loader.test.ts`、
   `installed-discovery.test.ts`、`installed-approval-admission.test.ts` 中 compat/ownership 段。
@@ -224,6 +232,7 @@
 字面 seq 断言（`seq: 1/2`、`replacesThroughSeq`、`targetSeq`、`atSeq`、`throughSeq`）。逐个修，不得把断言改宽。
 
 **新增**（全部放 `test/` 镜像结构）：
+
 1. core `test/session/log-protocol.test.ts`：
    - 空流首次 `append` 后 store 第一条是 `session.protocol{v:2}`，返回 range 不含头，`records()` 首条是头；
    - 无头的旧流（直接往 store 写两条 `user.message`）`records()`、`read()`、`append()`、`appendStaged()`、
@@ -298,15 +307,15 @@ rg -n "legacyOwnership|LegacyOwnership|compatCapsule|projectCompatEvent|model-ma
 
 ## 9. token 预估修正
 
-| 子片 | 预估 |
-| --- | --- |
-| B1.0 文档 + UX 初稿 | 0.2–0.4 亿 |
-| B1.1 Core v2 与会话头（含 15 个 seq 测试修正） | 0.8–1.4 亿 |
-| B1.2 Host/App/CLI 提示 Wire | 0.5–0.9 亿 |
-| B1.3 compat/ownership 链删除 | 0.4–0.7 亿 |
-| B1.4 Core 回执/fallback/memory.injected 删除 | 0.4–0.7 亿 |
-| B1.5 UI/App 工具 fallback | 0.2–0.4 亿 |
-| 合计 | **2.5–4.5 亿**（原 4–8 亿；External replay 两处转 C8，C8 预估 +0.3–0.6 亿） |
+| 子片                                           | 预估                                                                        |
+| ---------------------------------------------- | --------------------------------------------------------------------------- |
+| B1.0 文档 + UX 初稿                            | 0.2–0.4 亿                                                                  |
+| B1.1 Core v2 与会话头（含 15 个 seq 测试修正） | 0.8–1.4 亿                                                                  |
+| B1.2 Host/App/CLI 提示 Wire                    | 0.5–0.9 亿                                                                  |
+| B1.3 compat/ownership 链删除                   | 0.4–0.7 亿                                                                  |
+| B1.4 Core 回执/fallback/memory.injected 删除   | 0.4–0.7 亿                                                                  |
+| B1.5 UI/App 工具 fallback                      | 0.2–0.4 亿                                                                  |
+| 合计                                           | **2.5–4.5 亿**（原 4–8 亿；External replay 两处转 C8，C8 预估 +0.3–0.6 亿） |
 
 ## 10. CLAUDE.md 协议条款建议文本
 

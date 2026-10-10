@@ -29,12 +29,12 @@
 
 ### 1.1 删除
 
-| 文件 | 说明 |
-| --- | --- |
-| `packages/topos-host/src/kernel-plugins.ts`（731 行） | 整文件。预制专家那一半迁到新模块（§1.2） |
-| `packages/topos-host/src/kernel-trust.ts`（370 行） | 整文件，含 `confirmKernelPlugin/list/approve/revoke/removeKernelPlugin` |
-| `packages/topos-host/src/plugin-assets.ts`（225 行） | 整文件，`/plugin-asset` 判定 |
-| `packages/topos-host/src/plugin-generation-projection.ts`（36 行） | 见结论 2 |
+| 文件                                                               | 说明                                                                    |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `packages/topos-host/src/kernel-plugins.ts`（731 行）              | 整文件。预制专家那一半迁到新模块（§1.2）                                |
+| `packages/topos-host/src/kernel-trust.ts`（370 行）                | 整文件，含 `confirmKernelPlugin/list/approve/revoke/removeKernelPlugin` |
+| `packages/topos-host/src/plugin-assets.ts`（225 行）               | 整文件，`/plugin-asset` 判定                                            |
+| `packages/topos-host/src/plugin-generation-projection.ts`（36 行） | 见结论 2                                                                |
 
 ### 1.2 新增（接手者）
 
@@ -56,48 +56,48 @@
 
 ### 1.3 修改点
 
-| file:line | 现状 | 改成 |
-| --- | --- | --- |
-| `run-wiring.ts:60-65` | import 四个 `kernel*Of` | 改 import `hostExpertPackagesOf/hostPackagedExpertsOf` |
-| `run-wiring.ts:243-251` | `expertsWithPlugins(…, await kernelPluginExpertsOf())` + `kernelExpertPackagesOf()` | 换成新模块两问 |
-| `run-wiring.ts:409-430` `promptFlagsOf` | 三参，首参 `pluginFlags` 并做 `assertNoReservedPluginPromptFlags(catalogFlags, pluginFlags)` | 去掉 `pluginFlags` 参与那次 assert（保留与 `runFlags` 的合并；若 `runFlags` 也需防撞，另判） |
-| `run-wiring.ts:518` | `await kernelPluginPromptFlagsOf()` | 删除 |
-| `run-wiring.ts:536-545` | `...(await kernelPluginToolsOf())` 与整段注释 | 删除，`toolExtensions: catalog.toolExtensions` |
-| `run-wiring.ts:559-565` | `catalogPluginPromptsOf(…, pluginFlags)` | 去掉第 5 参（走缺省 `NO_RESERVED_PROMPT_FLAGS`） |
-| `plugin-run-preparation.ts:9,48,60` | 旧两问 | 新模块两问 |
-| `summon.ts:68,528,548` | `kernelExpertPackagesOf` | `hostExpertPackagesOf` |
-| `summon.ts:73,386,409` | `isManagedDirectory(layout.pluginsDir, pkg.root)` → `removable/providerId` | 删除：包来源的条目一律不可删 |
-| `summon-rpc.ts:39,110-116` | `source === 'package'` 分支调 `removeKernelPlugin` | 删除分支；`removable !== true` 那道闸已覆盖 |
-| `summon-avatar.ts:38,67` / `summon-external-runtime.ts:57,183` / `plugin-platform-context.ts:5,36` | `kernelExpertPackagesOf` | `hostExpertPackagesOf` |
-| `workspace-creation.ts:4,19` / `host-workspace-context.ts:4,21` | `workspacePromptDirs(host, id)` | 新函数（不再需要 `workspaceId`） |
-| `plugin-command-rpc.ts:54,66-84,121,147` | `kernelPluginCommandsOf` + `sourcesOf` | 删除；`sources: catalogSourcesOf(...)`；文件头与 :105-118 关于「第二轮批准」的注释删掉 |
-| `control.ts:42-48` | import 四个 kernel-trust 函数 | 删除 |
-| `control.ts:303-340` | 五条 `plugin.kernel.*` 与注释 | 删除；在 :88 `plugin.list` 旁新增 `'plugin.commands': (host) => listPluginCommands(host)` |
-| `http-face.ts:9-10,22,90-94,98-132` | `/plugin-asset` 路由与 `servePluginAsset` | 删除；文件头路由清单同步 |
-| `main.ts:50,255-271,289-290` | `confirmKernelPlugin` 注入 `pluginTrust` 与长注释 | 删除 |
-| `main.ts:455` | `installedRoot: path.join(target.home, 'plugins')` | 删除（§23.2） |
-| `host-options.ts:5,54-68` | `PluginTrustPrompt` 与 `pluginTrust` 字段 | 删除；新增 `expertPackages?` |
-| `host.ts:162-163,203` | `pluginTrust` 字段 | 删除（`onPluginNotice` 保留，`plugin-background-services.ts:278` 在用） |
-| `index.ts:6-9` | 转出 `materializeHostPluginGeneration` | 删除 |
-| `topos-cli/src/cli.ts:198` | `installedRoot` | 删除（§23.2 的另一个生产入口，单行，随 A1 走） |
+| file:line                                                                                          | 现状                                                                                         | 改成                                                                                         |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `run-wiring.ts:60-65`                                                                              | import 四个 `kernel*Of`                                                                      | 改 import `hostExpertPackagesOf/hostPackagedExpertsOf`                                       |
+| `run-wiring.ts:243-251`                                                                            | `expertsWithPlugins(…, await kernelPluginExpertsOf())` + `kernelExpertPackagesOf()`          | 换成新模块两问                                                                               |
+| `run-wiring.ts:409-430` `promptFlagsOf`                                                            | 三参，首参 `pluginFlags` 并做 `assertNoReservedPluginPromptFlags(catalogFlags, pluginFlags)` | 去掉 `pluginFlags` 参与那次 assert（保留与 `runFlags` 的合并；若 `runFlags` 也需防撞，另判） |
+| `run-wiring.ts:518`                                                                                | `await kernelPluginPromptFlagsOf()`                                                          | 删除                                                                                         |
+| `run-wiring.ts:536-545`                                                                            | `...(await kernelPluginToolsOf())` 与整段注释                                                | 删除，`toolExtensions: catalog.toolExtensions`                                               |
+| `run-wiring.ts:559-565`                                                                            | `catalogPluginPromptsOf(…, pluginFlags)`                                                     | 去掉第 5 参（走缺省 `NO_RESERVED_PROMPT_FLAGS`）                                             |
+| `plugin-run-preparation.ts:9,48,60`                                                                | 旧两问                                                                                       | 新模块两问                                                                                   |
+| `summon.ts:68,528,548`                                                                             | `kernelExpertPackagesOf`                                                                     | `hostExpertPackagesOf`                                                                       |
+| `summon.ts:73,386,409`                                                                             | `isManagedDirectory(layout.pluginsDir, pkg.root)` → `removable/providerId`                   | 删除：包来源的条目一律不可删                                                                 |
+| `summon-rpc.ts:39,110-116`                                                                         | `source === 'package'` 分支调 `removeKernelPlugin`                                           | 删除分支；`removable !== true` 那道闸已覆盖                                                  |
+| `summon-avatar.ts:38,67` / `summon-external-runtime.ts:57,183` / `plugin-platform-context.ts:5,36` | `kernelExpertPackagesOf`                                                                     | `hostExpertPackagesOf`                                                                       |
+| `workspace-creation.ts:4,19` / `host-workspace-context.ts:4,21`                                    | `workspacePromptDirs(host, id)`                                                              | 新函数（不再需要 `workspaceId`）                                                             |
+| `plugin-command-rpc.ts:54,66-84,121,147`                                                           | `kernelPluginCommandsOf` + `sourcesOf`                                                       | 删除；`sources: catalogSourcesOf(...)`；文件头与 :105-118 关于「第二轮批准」的注释删掉       |
+| `control.ts:42-48`                                                                                 | import 四个 kernel-trust 函数                                                                | 删除                                                                                         |
+| `control.ts:303-340`                                                                               | 五条 `plugin.kernel.*` 与注释                                                                | 删除；在 :88 `plugin.list` 旁新增 `'plugin.commands': (host) => listPluginCommands(host)`    |
+| `http-face.ts:9-10,22,90-94,98-132`                                                                | `/plugin-asset` 路由与 `servePluginAsset`                                                    | 删除；文件头路由清单同步                                                                     |
+| `main.ts:50,255-271,289-290`                                                                       | `confirmKernelPlugin` 注入 `pluginTrust` 与长注释                                            | 删除                                                                                         |
+| `main.ts:455`                                                                                      | `installedRoot: path.join(target.home, 'plugins')`                                           | 删除（§23.2）                                                                                |
+| `host-options.ts:5,54-68`                                                                          | `PluginTrustPrompt` 与 `pluginTrust` 字段                                                    | 删除；新增 `expertPackages?`                                                                 |
+| `host.ts:162-163,203`                                                                              | `pluginTrust` 字段                                                                           | 删除（`onPluginNotice` 保留，`plugin-background-services.ts:278` 在用）                      |
+| `index.ts:6-9`                                                                                     | 转出 `materializeHostPluginGeneration`                                                       | 删除                                                                                         |
+| `topos-cli/src/cli.ts:198`                                                                         | `installedRoot`                                                                              | 删除（§23.2 的另一个生产入口，单行，随 A1 走）                                               |
 
 纯注释残留（不改不影响构建，建议同片顺手改）：`capability-rpc.ts:4`、`capability-state.ts:11`、
 `daemon-endpoint.ts:14`、`bootstrap-credential.ts:11`、`listen.ts:105`、`summon-avatar.ts:149`。
 
 ### 1.4 仍有消费者的导出：谁接手
 
-| 被删导出 | 消费者 | 接手 |
-| --- | --- | --- |
-| `kernelExpertPackagesOf` | run-wiring、plugin-run-preparation、summon×2、summon-avatar、summon-external-runtime、plugin-platform-context | `hostExpertPackagesOf`（仅预制，或 `HostOptions.expertPackages`） |
-| `kernelPluginExpertsOf` | run-wiring、plugin-run-preparation | `hostPackagedExpertsOf` |
-| `kernelPluginToolsOf` / `kernelPluginPromptFlagsOf` | run-wiring | 无（目录工具与 flags 已在 `catalog.*` / `catalogPluginPromptsOf`） |
-| `workspacePromptDirs` | workspace-creation、host-workspace-context | 新 `workspacePromptDirs(host)` |
-| `kernelPluginCommandsOf` | plugin-command-rpc | 无（只剩 `catalogSourcesOf`） |
-| `removeKernelPlugin` | control、summon-rpc | 无（分支删除） |
-| `confirmKernelPlugin` | main | 无 |
-| `fabricatedProjectionSink` / `FABRICATED_DIGEST_MAX` | 仅 `test/kernel-plugin-wire.test.ts` | 无。注意：`plugin-runtime/src/activation.ts:180-183` 的守卫降级是**无声**的，旧轨那条告警没有新轨对应物（§6 未知 3） |
-| `readPluginAsset/parsePluginAssetPath/PLUGIN_ASSET_PREFIX` | http-face | 无（`/plugin-surface/` 在 `listen.ts:311` 独立） |
-| `materializeHostPluginGeneration` | 无生产消费者 | 删除 |
+| 被删导出                                                   | 消费者                                                                                                        | 接手                                                                                                                 |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `kernelExpertPackagesOf`                                   | run-wiring、plugin-run-preparation、summon×2、summon-avatar、summon-external-runtime、plugin-platform-context | `hostExpertPackagesOf`（仅预制，或 `HostOptions.expertPackages`）                                                    |
+| `kernelPluginExpertsOf`                                    | run-wiring、plugin-run-preparation                                                                            | `hostPackagedExpertsOf`                                                                                              |
+| `kernelPluginToolsOf` / `kernelPluginPromptFlagsOf`        | run-wiring                                                                                                    | 无（目录工具与 flags 已在 `catalog.*` / `catalogPluginPromptsOf`）                                                   |
+| `workspacePromptDirs`                                      | workspace-creation、host-workspace-context                                                                    | 新 `workspacePromptDirs(host)`                                                                                       |
+| `kernelPluginCommandsOf`                                   | plugin-command-rpc                                                                                            | 无（只剩 `catalogSourcesOf`）                                                                                        |
+| `removeKernelPlugin`                                       | control、summon-rpc                                                                                           | 无（分支删除）                                                                                                       |
+| `confirmKernelPlugin`                                      | main                                                                                                          | 无                                                                                                                   |
+| `fabricatedProjectionSink` / `FABRICATED_DIGEST_MAX`       | 仅 `test/kernel-plugin-wire.test.ts`                                                                          | 无。注意：`plugin-runtime/src/activation.ts:180-183` 的守卫降级是**无声**的，旧轨那条告警没有新轨对应物（§6 未知 3） |
+| `readPluginAsset/parsePluginAssetPath/PLUGIN_ASSET_PREFIX` | http-face                                                                                                     | 无（`/plugin-surface/` 在 `listen.ts:311` 独立）                                                                     |
+| `materializeHostPluginGeneration`                          | 无生产消费者                                                                                                  | 删除                                                                                                                 |
 
 ## 2. A2：App 删除旧管理面与同 realm loader
 
@@ -110,24 +110,24 @@
 
 ### 2.2 修改点
 
-| file:line | 改成 |
-| --- | --- |
-| `features/capabilities/data/index.ts:6-13` | 删 kernel 四函数与 `loadPluginSurfaces` 转出 |
-| `features/capabilities/model/index.ts:1-8` | 删 `KernelPlugin*` 转出 |
-| `features/capabilities/index.ts:2` | 删 `KernelPluginPane` |
-| `features/capabilities/data/plugin-slash-commands.ts:7-44` | 方法名改 `plugin.commands`；文件头里「第二轮批准后重拉」整段改为「目录变更后重拉」 |
-| `app/composition/host-commands.ts:5-12,20-52,81-114` | 删 `loadKernelPlugins`、`loadTrustedPluginSurfaces` 与 :114 调用；`hydrate` 去掉 `kernelPlugins` |
-| `app/composition/host-actions.ts:5-16,101-110,143-145,274-349` | 删 approve/revoke/remove 三个 action 与实现；`refreshAfterRemoval`（:369-380）只拉 `loadWorkspaceAssets` |
-| `app/composition/live-state.ts:34-37,151-157,233,301` | 删 `kernelPlugins` 字段/动作/初值；`pluginCommands` 保留 |
-| `app/composition/app-flows.ts:411-419` | 删三个 `on*KernelPlugin` |
-| `app/composition/AppPanes.tsx:5-11,36-58,66-69,85-115` | 删 `KernelPluginPane` 与相关 props；`commandRejections` 改交给 `PluginCatalogPane`（§2.4） |
-| `app/composition/WorkspaceRoutes.tsx:10,59,104` | 删 `kernelPlugins` 透传；:110 `commandRejections` 保留 |
-| `app/composition/AppWorkspace.tsx:648` | 删 `kernelPlugins={live.kernelPlugins}`；:627、:649 保留 |
-| `app/composition/use-catalog-invalidation.ts` | **Wire**：目录变更时与 `loadWorkspaceAssets` 一起重拉 `loadPluginCommands`，dispatch `pluginCommands`；`setCapabilityEnabled` 成功后同样重拉（`catalogSourcesOf` 按 enabled owners 过滤，旧实现只在 kernel approve 后重拉，能力开关后命令表会过期） |
-| `platform/host/contracts/capability-listings.ts:7,12`、`ui/CapabilityPane.tsx:15,55` | 注释去掉 `KernelPlugin*` |
-| `features/launchpad/data/assets-parse.ts`、`platform/host/contracts/asset-listings.ts` | 可选：删 `providerId`（Host 不再发） |
-| `topos-desktop/src-tauri/src/lib.rs:104,528,550-640,1625-1640,1950-1996` | 删 `topos-plugin` scheme、`plugin_asset_path/plugin_asset_response` 与单测；`tauri.conf.json:54-74` CSP 去掉 `topos-plugin:`/`http://topos-plugin.localhost`。若不想在 A2 冷编 Rust（本机须 `SDKROOT=…MacOSX26.5.sdk`），可推到 D1，但 A1 之后该 scheme 只会 404 |
-| `tools/app-module-test-targets.mjs:54,57,61,62,65`、`tools/app-management-test-targets.mjs:204-223`、`tools/affected-tests.test.ts:669-681,862,935-943,1040,1068,2155` | 删已消失文件的路由与断言 |
+| file:line                                                                                                                                                              | 改成                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `features/capabilities/data/index.ts:6-13`                                                                                                                             | 删 kernel 四函数与 `loadPluginSurfaces` 转出                                                                                                                                                                                                                     |
+| `features/capabilities/model/index.ts:1-8`                                                                                                                             | 删 `KernelPlugin*` 转出                                                                                                                                                                                                                                          |
+| `features/capabilities/index.ts:2`                                                                                                                                     | 删 `KernelPluginPane`                                                                                                                                                                                                                                            |
+| `features/capabilities/data/plugin-slash-commands.ts:7-44`                                                                                                             | 方法名改 `plugin.commands`；文件头里「第二轮批准后重拉」整段改为「目录变更后重拉」                                                                                                                                                                               |
+| `app/composition/host-commands.ts:5-12,20-52,81-114`                                                                                                                   | 删 `loadKernelPlugins`、`loadTrustedPluginSurfaces` 与 :114 调用；`hydrate` 去掉 `kernelPlugins`                                                                                                                                                                 |
+| `app/composition/host-actions.ts:5-16,101-110,143-145,274-349`                                                                                                         | 删 approve/revoke/remove 三个 action 与实现；`refreshAfterRemoval`（:369-380）只拉 `loadWorkspaceAssets`                                                                                                                                                         |
+| `app/composition/live-state.ts:34-37,151-157,233,301`                                                                                                                  | 删 `kernelPlugins` 字段/动作/初值；`pluginCommands` 保留                                                                                                                                                                                                         |
+| `app/composition/app-flows.ts:411-419`                                                                                                                                 | 删三个 `on*KernelPlugin`                                                                                                                                                                                                                                         |
+| `app/composition/AppPanes.tsx:5-11,36-58,66-69,85-115`                                                                                                                 | 删 `KernelPluginPane` 与相关 props；`commandRejections` 改交给 `PluginCatalogPane`（§2.4）                                                                                                                                                                       |
+| `app/composition/WorkspaceRoutes.tsx:10,59,104`                                                                                                                        | 删 `kernelPlugins` 透传；:110 `commandRejections` 保留                                                                                                                                                                                                           |
+| `app/composition/AppWorkspace.tsx:648`                                                                                                                                 | 删 `kernelPlugins={live.kernelPlugins}`；:627、:649 保留                                                                                                                                                                                                         |
+| `app/composition/use-catalog-invalidation.ts`                                                                                                                          | **Wire**：目录变更时与 `loadWorkspaceAssets` 一起重拉 `loadPluginCommands`，dispatch `pluginCommands`；`setCapabilityEnabled` 成功后同样重拉（`catalogSourcesOf` 按 enabled owners 过滤，旧实现只在 kernel approve 后重拉，能力开关后命令表会过期）              |
+| `platform/host/contracts/capability-listings.ts:7,12`、`ui/CapabilityPane.tsx:15,55`                                                                                   | 注释去掉 `KernelPlugin*`                                                                                                                                                                                                                                         |
+| `features/launchpad/data/assets-parse.ts`、`platform/host/contracts/asset-listings.ts`                                                                                 | 可选：删 `providerId`（Host 不再发）                                                                                                                                                                                                                             |
+| `topos-desktop/src-tauri/src/lib.rs:104,528,550-640,1625-1640,1950-1996`                                                                                               | 删 `topos-plugin` scheme、`plugin_asset_path/plugin_asset_response` 与单测；`tauri.conf.json:54-74` CSP 去掉 `topos-plugin:`/`http://topos-plugin.localhost`。若不想在 A2 冷编 Rust（本机须 `SDKROOT=…MacOSX26.5.sdk`），可推到 D1，但 A1 之后该 scheme 只会 404 |
+| `tools/app-module-test-targets.mjs:54,57,61,62,65`、`tools/app-management-test-targets.mjs:204-223`、`tools/affected-tests.test.ts:669-681,862,935-943,1040,1068,2155` | 删已消失文件的路由与断言                                                                                                                                                                                                                                         |
 
 `vitest.alias.ts:41-52` 与 `test/package/core-from-src.test.ts:27-36` 的注释以 `KERNEL_REGISTER_KEYS`
 为存在理由；裸 `@topos/core` 别名还有 4 份用例在用，**别名保留、注释改写**。
@@ -173,7 +173,7 @@
 - `src/node/kernel-plugins.ts`
 - `src/composition/kernel-plugins.ts`
 - `src/composition/kernel-plugin-contrib.ts`（`registerPluginModelVisibleEvent/registerPluginRunInterceptor/
-  pluginPromptDirectory/assertSectionIdPrefixed/promptDirectoriesMissedByOpenWorkspace/KernelPluginContribError`
+pluginPromptDirectory/assertSectionIdPrefixed/promptDirectoriesMissedByOpenWorkspace/KernelPluginContribError`
   在 A1 之后全仓零生产调用者；新 runtime 直接用 `registerModelVisibleEvent`（`plugin-runtime/src/activation.ts:185`））
 - 测试：`test/plugin/{kernel-manifest,loader,trust}.test.ts`、`test/node/kernel-plugins{,-smoke}.test.ts`、
   `test/node/fixtures/kernel-plugin-smoke/`、`test/composition/kernel-plugins.test.ts`、
@@ -181,21 +181,21 @@
 
 ### 3.2 修改 / 迁出
 
-| file:line | 改成 |
-| --- | --- |
-| `src/plugin/types.ts` | **不能删**：`commands.ts:19` 依赖 `PluginError/PluginId`，`browser-safe-entries.test.ts:163` 钉住这条边。删 `KernelPluginRegistrations/PromptSection/Interceptor/Manifest`；`PLUGIN_ERROR_CODES` 收缩为 `commands.ts` 实际抛的 `'manifest-invalid'`（其余五个只服务旧轨） |
-| `src/plugin/index.ts` | 只留 `PLUGIN_ERROR_CODES/PluginError/PluginErrorCode/PluginId`；文件头改写 |
-| `src/composition/kernel-plugin-contrib.ts:78` `pluginPromptFlag` | 迁到 `src/composition/plugin-prompt-flag.ts`（或 `prompt/section.ts` 挨着 `sanitizePluginId`）；Host `catalog-plugin-prompts.ts:1`、`plugin-subagent/src/runtime.ts:17` 照旧从 `@topos/core` 引 |
-| `src/composition/kernel-plugins.ts:185-195` `KernelPluginExpertContribution` | 迁到 `expert-packages.ts`，改名 `PackagedExpertContribution`（`{pluginId, source}`）；`plugin-experts.ts:46,60,72,113`、`expert-packages.ts:37,58` 改引 |
-| `src/composition/index.ts:209-239,253-272,302` | 删 kernel 转出块、`promptDirectoriesMissedByOpenWorkspace` 一族、`RejectedKernelPlugin`；保留 `pluginPromptFlag`、`expertsWithPlugins`、`collectExpertPackages/expertDefinitionsOf`、`registerRunInterceptor` |
-| `src/index.ts:462-476` | `export * from './plugin/index.js'` 保留（已瘦身），删除关于 `createNodePluginTrustStore` 的注释块 |
-| `src/scope/home.ts:78,196,205,210` | `pluginsDir` / `plugin()` 在 A1 后零生产消费者，删除并改 `test/scope/home.test.ts:124-131,153`；若担心 CLI/doctor 展示数据根布局，先 `rg layout.plugin` 再定 |
-| `src/prompt/watch.ts:74,129-148` `thirdParty` | 唯一写入点 `pluginPromptDirectory` 被删，判断分支变成无人触发。**保留**（纯提示词原语，不属旧轨），注释改写，标为 D1 决定 |
-| `src/session/model-visible.ts:218,260` `guardModelVisibleProjector` | 唯一生产消费者被删。保留为原语；可选：让 `activation.ts:180-183` 改用它以消除重复守卫（属 C/D，别在 A3 做） |
-| `src/composition/expert-packages.ts:20`、`prompt/section.ts:149,412`、`prompt/watch.ts:71,134` | 注释里的旧符号名改写 |
-| `test/package/out-of-scope.test.ts:120-160`、`test/loop/scope.test.ts:180-245` | 名单删掉 `bootKernelPlugins/createKernelPluginRegistry/loadKernelPlugins/parseKernelPluginManifest/pluginTrustLedgerPath/pluginTrustVerdict/surveyKernelPlugins/revokeKernelPluginTrust/PLUGIN_KERNEL_MANIFEST_FIELD/PLUGIN_NOTICE_CODES/PLUGIN_TRUST_LEDGER_*`（名单本来就「只许缩不许长」） |
-| `test/composition/plugin-experts.test.ts` | 改引新类型名 |
-| `tools/affected-tests.test.ts:374` | 删 `kernel-plugin-smoke` 路由断言 |
+| file:line                                                                                      | 改成                                                                                                                                                                                                                                                                                          |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/plugin/types.ts`                                                                          | **不能删**：`commands.ts:19` 依赖 `PluginError/PluginId`，`browser-safe-entries.test.ts:163` 钉住这条边。删 `KernelPluginRegistrations/PromptSection/Interceptor/Manifest`；`PLUGIN_ERROR_CODES` 收缩为 `commands.ts` 实际抛的 `'manifest-invalid'`（其余五个只服务旧轨）                     |
+| `src/plugin/index.ts`                                                                          | 只留 `PLUGIN_ERROR_CODES/PluginError/PluginErrorCode/PluginId`；文件头改写                                                                                                                                                                                                                    |
+| `src/composition/kernel-plugin-contrib.ts:78` `pluginPromptFlag`                               | 迁到 `src/composition/plugin-prompt-flag.ts`（或 `prompt/section.ts` 挨着 `sanitizePluginId`）；Host `catalog-plugin-prompts.ts:1`、`plugin-subagent/src/runtime.ts:17` 照旧从 `@topos/core` 引                                                                                               |
+| `src/composition/kernel-plugins.ts:185-195` `KernelPluginExpertContribution`                   | 迁到 `expert-packages.ts`，改名 `PackagedExpertContribution`（`{pluginId, source}`）；`plugin-experts.ts:46,60,72,113`、`expert-packages.ts:37,58` 改引                                                                                                                                       |
+| `src/composition/index.ts:209-239,253-272,302`                                                 | 删 kernel 转出块、`promptDirectoriesMissedByOpenWorkspace` 一族、`RejectedKernelPlugin`；保留 `pluginPromptFlag`、`expertsWithPlugins`、`collectExpertPackages/expertDefinitionsOf`、`registerRunInterceptor`                                                                                 |
+| `src/index.ts:462-476`                                                                         | `export * from './plugin/index.js'` 保留（已瘦身），删除关于 `createNodePluginTrustStore` 的注释块                                                                                                                                                                                            |
+| `src/scope/home.ts:78,196,205,210`                                                             | `pluginsDir` / `plugin()` 在 A1 后零生产消费者，删除并改 `test/scope/home.test.ts:124-131,153`；若担心 CLI/doctor 展示数据根布局，先 `rg layout.plugin` 再定                                                                                                                                  |
+| `src/prompt/watch.ts:74,129-148` `thirdParty`                                                  | 唯一写入点 `pluginPromptDirectory` 被删，判断分支变成无人触发。**保留**（纯提示词原语，不属旧轨），注释改写，标为 D1 决定                                                                                                                                                                     |
+| `src/session/model-visible.ts:218,260` `guardModelVisibleProjector`                            | 唯一生产消费者被删。保留为原语；可选：让 `activation.ts:180-183` 改用它以消除重复守卫（属 C/D，别在 A3 做）                                                                                                                                                                                   |
+| `src/composition/expert-packages.ts:20`、`prompt/section.ts:149,412`、`prompt/watch.ts:71,134` | 注释里的旧符号名改写                                                                                                                                                                                                                                                                          |
+| `test/package/out-of-scope.test.ts:120-160`、`test/loop/scope.test.ts:180-245`                 | 名单删掉 `bootKernelPlugins/createKernelPluginRegistry/loadKernelPlugins/parseKernelPluginManifest/pluginTrustLedgerPath/pluginTrustVerdict/surveyKernelPlugins/revokeKernelPluginTrust/PLUGIN_KERNEL_MANIFEST_FIELD/PLUGIN_NOTICE_CODES/PLUGIN_TRUST_LEDGER_*`（名单本来就「只许缩不许长」） |
+| `test/composition/plugin-experts.test.ts`                                                      | 改引新类型名                                                                                                                                                                                                                                                                                  |
+| `tools/affected-tests.test.ts:374`                                                             | 删 `kernel-plugin-smoke` 路由断言                                                                                                                                                                                                                                                             |
 
 保留出口核对：`@topos/core/plugin-commands`（`package.json:29-32`）、`@topos/core/plugin-control`
 （`control.ts`，零依赖）、`pluginPromptFlag`、`registerModelVisibleEvent`（`@topos/core/extension`）、
@@ -260,19 +260,19 @@
 
 ## 5. 与并行切片的文件冲突
 
-| 文件 | A 片 | 冲突方 | 说明 |
-| --- | --- | --- | --- |
-| `topos-host/src/main.ts:447-463` | A1 删 :455 | **B1** 删 `legacyOwnership`（:456-463）与 `ownershipContext` | 同一个对象字面量，必冲突；建议 A1 先合，B1 rebase |
-| `topos-cli/src/cli.ts:195-215` | A1 删 :198 | **B1** 删 `runLegacyCompatibility`（:211 起） | 相邻行 |
-| `topos-core/src/index.ts`、`composition/index.ts` | A3 | **B1** 删 v1 codec / materialization 导出 | 同文件不同块，易手工合 |
-| `topos-core/test/package/out-of-scope.test.ts`、`test/loop/scope.test.ts` | A3 | B1 | 同一张名单 |
-| `topos-host/src/run-wiring.ts` | A1 | **C6** Team（`teamRuntimeOf`/`TEAM_*`）、**C8** External Agent（`withExternalAgent`）、C2/C1（extensions） | A1 只动 :60-65、:243-251、:409-430、:518-565 |
-| `topos-host/src/summon.ts`、`summon-rpc.ts`、`team-source.ts` | A1 | **C6** Team | 召唤目录与团队同文件 |
-| `topos-host/src/summon-external-runtime.ts` | A1（单行） | **C8** | 低 |
-| `topos-plugin-subagent/src/runtime.ts:17` | A3（若 `pluginPromptFlag` 换路径但仍从根入口转出则零改动） | **C5** | 保持根入口转出即可避开 |
-| `topos-app/src/app/composition/AppPanes.tsx`、`CapabilityPane.tsx` | A2 | **D1**（CapabilityPane 退役）| D1 在最后，A2 只删旧 pane |
-| `topos-desktop/src-tauri/src/lib.rs`、`tauri.conf.json` | A2（或推 D1） | **C9** Desktop Pet（原生窗口改通用能力）、D1（Tauri 插件 command） | 同一个 `Builder` 链，强烈建议只让一片动 lib.rs |
-| `tools/affected-tests.test.ts`、`tools/app-*-test-targets.mjs` | A2、A3 | 所有删文件的 C 片 | 每片都会改，按合并顺序 rebase |
+| 文件                                                                      | A 片                                                       | 冲突方                                                                                                     | 说明                                              |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `topos-host/src/main.ts:447-463`                                          | A1 删 :455                                                 | **B1** 删 `legacyOwnership`（:456-463）与 `ownershipContext`                                               | 同一个对象字面量，必冲突；建议 A1 先合，B1 rebase |
+| `topos-cli/src/cli.ts:195-215`                                            | A1 删 :198                                                 | **B1** 删 `runLegacyCompatibility`（:211 起）                                                              | 相邻行                                            |
+| `topos-core/src/index.ts`、`composition/index.ts`                         | A3                                                         | **B1** 删 v1 codec / materialization 导出                                                                  | 同文件不同块，易手工合                            |
+| `topos-core/test/package/out-of-scope.test.ts`、`test/loop/scope.test.ts` | A3                                                         | B1                                                                                                         | 同一张名单                                        |
+| `topos-host/src/run-wiring.ts`                                            | A1                                                         | **C6** Team（`teamRuntimeOf`/`TEAM_*`）、**C8** External Agent（`withExternalAgent`）、C2/C1（extensions） | A1 只动 :60-65、:243-251、:409-430、:518-565      |
+| `topos-host/src/summon.ts`、`summon-rpc.ts`、`team-source.ts`             | A1                                                         | **C6** Team                                                                                                | 召唤目录与团队同文件                              |
+| `topos-host/src/summon-external-runtime.ts`                               | A1（单行）                                                 | **C8**                                                                                                     | 低                                                |
+| `topos-plugin-subagent/src/runtime.ts:17`                                 | A3（若 `pluginPromptFlag` 换路径但仍从根入口转出则零改动） | **C5**                                                                                                     | 保持根入口转出即可避开                            |
+| `topos-app/src/app/composition/AppPanes.tsx`、`CapabilityPane.tsx`        | A2                                                         | **D1**（CapabilityPane 退役）                                                                              | D1 在最后，A2 只删旧 pane                         |
+| `topos-desktop/src-tauri/src/lib.rs`、`tauri.conf.json`                   | A2（或推 D1）                                              | **C9** Desktop Pet（原生窗口改通用能力）、D1（Tauri 插件 command）                                         | 同一个 `Builder` 链，强烈建议只让一片动 lib.rs    |
+| `tools/affected-tests.test.ts`、`tools/app-*-test-targets.mjs`            | A2、A3                                                     | 所有删文件的 C 片                                                                                          | 每片都会改，按合并顺序 rebase                     |
 
 ## 6. 风险与未知
 

@@ -21,34 +21,34 @@
 
 ### 1.1 进 G 的共享原语
 
-| U | 统一原语 | 原编号 | 落包 | 消费片 | 进哪片 |
-| --- | --- | --- | --- | --- | --- |
-| U1 | 插件事件命名 | W-G0；C1 §4.1；T §9；C8-2 | contract（+core 前缀常量） | C1 C2 C3 C4 C5 C6 C8 | G1 |
-| U2 | 拦截器中性座次 | P1；C2 §4.4；W-G6 | core（+5 个 owner 各 1–3 行） | C1 C2 C3 C4 C5 | G1 |
-| U3 | 作用域数据目录 `dataDir` | C2 §4.3；T-R4 | core | C2（首 Wire）、C6（`paths.teams`）、C4（`<ws>/work`） | G1 |
-| U4 | 工具调用摘要规格 | P8；C2 §4.2；W-G7 | contract runtime core app（cli 可选） | C7（首 Wire）C2 C4 C5 C6 | G2 |
-| U5 | 回放条目 `presented` | P2；C2 §4.1；T-G8 | core runtime app trajectory | C1 C2（首 Wire）C4 C5 C6 | G2 |
-| U6 | 带键描述符 + 命名空间帧渲染规则 | P5（key 半）；W-G1；T-G1（descriptor 半）；W-G8；P4 | core app cli | C1 C3 C4 C5 C6 C8 | G2 |
-| U7 | 活动摘要 `activity` | W-G2 | core app | C4 C5 C6 | G2 |
-| U8 | control 在途排空账本 | C8 ① | runtime node-api host cli | 全部带 control 的插件（首 Wire：C8） | G3 |
-| U9 | 后台服务 generation/revision | C8 ② | host | 全部后台服务（首 Wire：External profile-check） | G3 |
-| U10 | 插件间 control 调用 | P6 | runtime node-api host cli | C3a C8-5（C8-4 可选） | G3 |
-| U11 | 派生会话身份 + 执行记录入口 | W-G3；W-G4；T-G5；C8 ⑤ 的 `hidden` 半（派生会话部分） | core host app | C5（首 Wire）C6 C8 | G4 |
-| U12 | 会话检视分区槽 + iframe topic 订阅桥 | T-G2；T-G3；C8 §11.1（topic）；C9 §2.4（`preferences.changed`） | contract ui-api app host | C3c C4 C6 C8-6 C9 | G5 |
+| U   | 统一原语                             | 原编号                                                          | 落包                                  | 消费片                                                | 进哪片 |
+| --- | ------------------------------------ | --------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------- | ------ |
+| U1  | 插件事件命名                         | W-G0；C1 §4.1；T §9；C8-2                                       | contract（+core 前缀常量）            | C1 C2 C3 C4 C5 C6 C8                                  | G1     |
+| U2  | 拦截器中性座次                       | P1；C2 §4.4；W-G6                                               | core（+5 个 owner 各 1–3 行）         | C1 C2 C3 C4 C5                                        | G1     |
+| U3  | 作用域数据目录 `dataDir`             | C2 §4.3；T-R4                                                   | core                                  | C2（首 Wire）、C6（`paths.teams`）、C4（`<ws>/work`） | G1     |
+| U4  | 工具调用摘要规格                     | P8；C2 §4.2；W-G7                                               | contract runtime core app（cli 可选） | C7（首 Wire）C2 C4 C5 C6                              | G2     |
+| U5  | 回放条目 `presented`                 | P2；C2 §4.1；T-G8                                               | core runtime app trajectory           | C1 C2（首 Wire）C4 C5 C6                              | G2     |
+| U6  | 带键描述符 + 命名空间帧渲染规则      | P5（key 半）；W-G1；T-G1（descriptor 半）；W-G8；P4             | core app cli                          | C1 C3 C4 C5 C6 C8                                     | G2     |
+| U7  | 活动摘要 `activity`                  | W-G2                                                            | core app                              | C4 C5 C6                                              | G2     |
+| U8  | control 在途排空账本                 | C8 ①                                                            | runtime node-api host cli             | 全部带 control 的插件（首 Wire：C8）                  | G3     |
+| U9  | 后台服务 generation/revision         | C8 ②                                                            | host                                  | 全部后台服务（首 Wire：External profile-check）       | G3     |
+| U10 | 插件间 control 调用                  | P6                                                              | runtime node-api host cli             | C3a C8-5（C8-4 可选）                                 | G3     |
+| U11 | 派生会话身份 + 执行记录入口          | W-G3；W-G4；T-G5；C8 ⑤ 的 `hidden` 半（派生会话部分）           | core host app                         | C5（首 Wire）C6 C8                                    | G4     |
+| U12 | 会话检视分区槽 + iframe topic 订阅桥 | T-G2；T-G3；C8 §11.1（topic）；C9 §2.4（`preferences.changed`） | contract ui-api app host              | C3c C4 C6 C8-6 C9                                     | G5     |
 
 ### 1.2 留在单一消费片的原语（不进 G）
 
-| U | 原语 | 原编号 | 留给 | 理由 |
-| --- | --- | --- | --- | --- |
-| U13 | composer addon `popover` 布局 + `surface.badge` | P3 | C1 | 唯一消费者 |
-| U14 | `files` 正文块 | P5（files 半） | C3b | C8-5 改走 U10 调 Artifact，不再自画文件块 |
-| U15 | 通用文件来源 `fileSources` | P7 | C3c | 唯一消费者 |
-| U16 | 设置 `'pane'` 放置 | C2 §4.5 | C2 | 硬切内唯一消费者；C2 自带零原语备选 |
-| U17 | 事件计量 `metric` | W-G5 | C5 | `SubagentStats` 是唯一替换对象 |
-| U18 | `uiPresentation.kind:'agent-events'` + `PluginSessionAccess.present()` | C8 ③ | C8-2 | 唯一写入者；C6 只经 External 帧间接消费 |
-| U19 | `session-input` 认领 | C8 ④ | C8-3 | 唯一消费者 |
-| U20 | 会话展示 `reusable` + `session.submit` annotations；非派生会话的 `hidden` | C8 ⑤ | C8-3 | 派生会话的隐藏已由 U11 结构性给出 |
-| U21 | 召唤 provider / 开放 `SummonRef` | T-G4 | C6（或 A1 吸收） | 与 A1 同文件，归 A1/C6 |
+| U   | 原语                                                                      | 原编号         | 留给             | 理由                                      |
+| --- | ------------------------------------------------------------------------- | -------------- | ---------------- | ----------------------------------------- |
+| U13 | composer addon `popover` 布局 + `surface.badge`                           | P3             | C1               | 唯一消费者                                |
+| U14 | `files` 正文块                                                            | P5（files 半） | C3b              | C8-5 改走 U10 调 Artifact，不再自画文件块 |
+| U15 | 通用文件来源 `fileSources`                                                | P7             | C3c              | 唯一消费者                                |
+| U16 | 设置 `'pane'` 放置                                                        | C2 §4.5        | C2               | 硬切内唯一消费者；C2 自带零原语备选       |
+| U17 | 事件计量 `metric`                                                         | W-G5           | C5               | `SubagentStats` 是唯一替换对象            |
+| U18 | `uiPresentation.kind:'agent-events'` + `PluginSessionAccess.present()`    | C8 ③           | C8-2             | 唯一写入者；C6 只经 External 帧间接消费   |
+| U19 | `session-input` 认领                                                      | C8 ④           | C8-3             | 唯一消费者                                |
+| U20 | 会话展示 `reusable` + `session.submit` annotations；非派生会话的 `hidden` | C8 ⑤           | C8-3             | 派生会话的隐藏已由 U11 结构性给出         |
+| U21 | 召唤 provider / 开放 `SummonRef`                                          | T-G4           | C6（或 A1 吸收） | 与 A1 同文件，归 A1/C6                    |
 
 不是平台原语、不进 G：T-G6、T-G7（插件间槽契约，归双方 owner）；C2-0（安全修复，独立、可最先合）；C9 通用窗口能力（单消费者）。
 
@@ -60,7 +60,9 @@
 // @topos/plugin-contract
 export function pluginEventType(pluginId: string, local: string): `plugin.${string}.${string}`;
 //   = `plugin.${pluginKeyOf(pluginId)}.${local}`；local 限 [a-z0-9-]{1,48}（不含 '.'）
-export function parsePluginEventType(type: string): { pluginKey: string; local: string } | undefined;
+export function parsePluginEventType(
+  type: string,
+): { pluginKey: string; local: string } | undefined;
 // @topos/core/protocol
 export const PLUGIN_EVENT_PREFIX = 'plugin.';
 export function isPluginEventType(type: string): boolean;
@@ -72,8 +74,17 @@ export function isPluginEventType(type: string): boolean;
 **U2 拦截器中性座次**（core `composition/interceptors.ts:119-140`）
 
 ```ts
-export const RUN_INTERCEPTOR_ORDERS = Object.freeze({ 'output-observe': 10, 'output-transform': 20, 'history-rewrite': 25,
-  'inject-early': 30, inject: 40, 'inject-late': 50, 'language-reminder': 55, 'request-observe': 60, 'post-step': 70 });
+export const RUN_INTERCEPTOR_ORDERS = Object.freeze({
+  'output-observe': 10,
+  'output-transform': 20,
+  'history-rewrite': 25,
+  'inject-early': 30,
+  inject: 40,
+  'inject-late': 50,
+  'language-reminder': 55,
+  'request-observe': 60,
+  'post-step': 70,
+});
 ```
 
 数值与跨包约束（rewrite < inject* < language-reminder；request 天然在 pre-step 之后）**逐个不变**。一个原子提交
@@ -84,8 +95,12 @@ export const RUN_INTERCEPTOR_ORDERS = Object.freeze({ 'output-observe': 10, 'out
 **U3 作用域数据目录**（core `scope/home.ts`）
 
 ```ts
-interface UserPaths { dataDir(name: string): string }       // path.join(userDir, name)
-interface WorkspacePaths { dataDir(name: string): string }  // path.join(workspaceDir, name)
+interface UserPaths {
+  dataDir(name: string): string;
+} // path.join(userDir, name)
+interface WorkspacePaths {
+  dataDir(name: string): string;
+} // path.join(workspaceDir, name)
 ```
 
 `name` 经 `assertSafePathSegment`，并拒绝 **core 自有**保留名（`profile.json`、`security`、`workspaces`、`files`、
@@ -130,6 +145,7 @@ interface DisplayItem { …; readonly mark?: 'done' | 'running' | 'blocked' | 'p
 ```
 
 规则（App 与 CLI 同一套，写进 design）：
+
 1. 仅对 `isPluginEventType(type)` 的帧生效；owner = `parsePluginEventType(type).pluginKey`；
 2. 同 `(owner, key)` **后到者整张替换先到者，位置取首帧**；会话事件与 agent 帧同规则（T-G1 的
    `presentationKey` 与本字段合并，不另设）；
@@ -146,8 +162,12 @@ handle 签发归 C6 自己（风险预算见 §5）。
 **U7 活动摘要**（同文件，随 U6 一提交）
 
 ```ts
-interface ExtensionActivity { readonly kindLabel: string; readonly statusLabel?: string;
-  readonly tone?: string; readonly progress?: { readonly done: number; readonly total: number } }
+interface ExtensionActivity {
+  readonly kindLabel: string;
+  readonly statusLabel?: string;
+  readonly tone?: string;
+  readonly progress?: { readonly done: number; readonly total: number };
+}
 ```
 
 App `active-dock.ts` 改为对「带 `activity` 的最新键控描述符」做通用投影，`DockItem.kind` 改不透明字符串。
@@ -160,7 +180,9 @@ export interface PluginInvocationLedger {
   begin(record: OwnedPluginContribution): { readonly signal: AbortSignal; end(): void };
   dispose(): void;
 }
-export function createPluginInvocationLedger(registry: PluginContributionRegistry): PluginInvocationLedger;
+export function createPluginInvocationLedger(
+  registry: PluginContributionRegistry,
+): PluginInvocationLedger;
 // node-api：PluginControlContext / PluginCliCommandContext 增 readonly signal?: AbortSignal
 // 错误码：PLUGIN_CONTROL_UNAVAILABLE（drain 后 begin）、PLUGIN_CONTROL_OUTCOME_UNKNOWN（abort 后迟到兑现）
 ```
@@ -174,8 +196,12 @@ id@version#generation/contributionId`、单调 `#revision`、串行 `#transition
 
 ```ts
 interface PluginPeerAccess {
-  call<T = unknown>(targetPluginId: string, method: string, params?: JsonValue,
-                    options?: { signal?: AbortSignal }): Promise<T>;
+  call<T = unknown>(
+    targetPluginId: string,
+    method: string,
+    params?: JsonValue,
+    options?: { signal?: AbortSignal },
+  ): Promise<T>;
 }
 // PluginControlContext / 运行期贡献上下文增 readonly peers?: PluginPeerAccess
 // 拒绝码：PLUGIN_PEER_UNDECLARED（不在 manifest dependencies/optionalDependencies）、
@@ -219,17 +245,17 @@ topic 必须 ∈ **本插件** manifest `topics`，经 MessagePort 推送；断�
 
 ## 2. 冲突裁定
 
-| # | 冲突 | 裁定 | 理由 |
-| --- | --- | --- | --- |
-| K1 | 拦截器：P1 按 hook 分 stage、删数字、同 stage 按 `(pluginId,id)` 排序 vs C2/W-G6 只改名 | **只改名，保数字** | ① `RunInterceptor.attach` 一次挂多个 hook，只有一个 `order`（`event-interceptor-generation.ts:181,237`），P1 需重做贡献形状；② 30/40/50 三条注入在同一 stage 后按 pluginId 排，会改变注入事件的 seq 次序 → 模型可见字节与缓存前缀变化；③ 硬切只要求 core 不写能力名，不要求重设计 |
-| K2 | 工具摘要：P8 声明式 vs C2 声明式但存结果串 vs W-G7 插件 realm `summarize()` | **P8：规格封进回执，平台纯函数算** | 回执在 `tool.pending` 首帧发（入参未到），存结果串要改回执时序；realm 回调要求 App 执行插件代码，且回放依赖 owner 在线；规格 + 已记录入参在 owner 缺席时仍可重算 |
-| K3 | 回放条目：P2 新 kind `presented` vs C2 在 `other` 上挂 `presentation?` vs T-G8 新 kind `extension{label,fields}` | **新 kind `presented`，载荷复用 `ExtensionDisplay`** | `other` 定义是「认不出」的逃生舱，owner 能解释的事件不是认不出；`label/detail/body` 与 `{label,fields}` 是第二、第三套展示词汇，`ExtensionDisplay` 已覆盖二者且已有解码器 |
-| K4 | 实时键控：P5 `ExtensionDisplay.key` vs W-G1 `key`+`absorbsToolCallId`+`mark` vs T-G1 `presentationKey`+Host handle | **一个 `key` 字段 + W-G1 的另两项；handle 不进 G** | 同一语义不立两个字段；handle 只服务 `surface-instance`，App 零消费者，且 Team 自己的首选方案是描述符快照 |
-| K5 | Artifact 被调方向：C8「C3 定义 library slot」vs P6 `plugins.call` | **P6（U10）** | 推送方向；槽的贡献方向是倒置的（§1.3 U10） |
-| K6 | 事件键：C8 `plugin.topos_plugin_external_agent` vs §15/W-G0 `pluginKeyOf` | **`pluginKeyOf`** | 下划线化不可逆、可碰撞（`a-b` 与 `a_b`），违反 §15 |
-| K7 | C8 ③ `correlation: {workItemId}` | **`correlation: {key: string}`** | 领域无关约束；平台不解释它，名字也不该替 Work 说话 |
-| K8 | `dataDir` 保留名含 `teams`（C2）vs C6 R4 迁 `paths.teams` | **保留表只列 core 自有名** | 见 U3 |
-| K9 | C4「App 经 `@topos/plugin-work/wire` 过渡 import，等 C6 消掉」vs T-G2「tasks 模块是分区槽消费者」 | **C4 自己把 tasks 模块迁到 U12**；`team-activity-data.ts` 的过渡 import 仍由 C6 消 | 否则 Work 行的关闭被 C6 整片绑住；C4 修正预估相应上调（§5） |
+| #   | 冲突                                                                                                               | 裁定                                                                               | 理由                                                                                                                                                                                                                                                                              |
+| --- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| K1  | 拦截器：P1 按 hook 分 stage、删数字、同 stage 按 `(pluginId,id)` 排序 vs C2/W-G6 只改名                            | **只改名，保数字**                                                                 | ① `RunInterceptor.attach` 一次挂多个 hook，只有一个 `order`（`event-interceptor-generation.ts:181,237`），P1 需重做贡献形状；② 30/40/50 三条注入在同一 stage 后按 pluginId 排，会改变注入事件的 seq 次序 → 模型可见字节与缓存前缀变化；③ 硬切只要求 core 不写能力名，不要求重设计 |
+| K2  | 工具摘要：P8 声明式 vs C2 声明式但存结果串 vs W-G7 插件 realm `summarize()`                                        | **P8：规格封进回执，平台纯函数算**                                                 | 回执在 `tool.pending` 首帧发（入参未到），存结果串要改回执时序；realm 回调要求 App 执行插件代码，且回放依赖 owner 在线；规格 + 已记录入参在 owner 缺席时仍可重算                                                                                                                  |
+| K3  | 回放条目：P2 新 kind `presented` vs C2 在 `other` 上挂 `presentation?` vs T-G8 新 kind `extension{label,fields}`   | **新 kind `presented`，载荷复用 `ExtensionDisplay`**                               | `other` 定义是「认不出」的逃生舱，owner 能解释的事件不是认不出；`label/detail/body` 与 `{label,fields}` 是第二、第三套展示词汇，`ExtensionDisplay` 已覆盖二者且已有解码器                                                                                                         |
+| K4  | 实时键控：P5 `ExtensionDisplay.key` vs W-G1 `key`+`absorbsToolCallId`+`mark` vs T-G1 `presentationKey`+Host handle | **一个 `key` 字段 + W-G1 的另两项；handle 不进 G**                                 | 同一语义不立两个字段；handle 只服务 `surface-instance`，App 零消费者，且 Team 自己的首选方案是描述符快照                                                                                                                                                                          |
+| K5  | Artifact 被调方向：C8「C3 定义 library slot」vs P6 `plugins.call`                                                  | **P6（U10）**                                                                      | 推送方向；槽的贡献方向是倒置的（§1.3 U10）                                                                                                                                                                                                                                        |
+| K6  | 事件键：C8 `plugin.topos_plugin_external_agent` vs §15/W-G0 `pluginKeyOf`                                          | **`pluginKeyOf`**                                                                  | 下划线化不可逆、可碰撞（`a-b` 与 `a_b`），违反 §15                                                                                                                                                                                                                                |
+| K7  | C8 ③ `correlation: {workItemId}`                                                                                   | **`correlation: {key: string}`**                                                   | 领域无关约束；平台不解释它，名字也不该替 Work 说话                                                                                                                                                                                                                                |
+| K8  | `dataDir` 保留名含 `teams`（C2）vs C6 R4 迁 `paths.teams`                                                          | **保留表只列 core 自有名**                                                         | 见 U3                                                                                                                                                                                                                                                                             |
+| K9  | C4「App 经 `@topos/plugin-work/wire` 过渡 import，等 C6 消掉」vs T-G2「tasks 模块是分区槽消费者」                  | **C4 自己把 tasks 模块迁到 U12**；`team-activity-data.ts` 的过渡 import 仍由 C6 消 | 否则 Work 行的关闭被 C6 整片绑住；C4 修正预估相应上调（§5）                                                                                                                                                                                                                       |
 
 ## 3. 前置片切分
 
@@ -317,16 +343,16 @@ G1 与 G3 可并行开工；G2 等 B1；G4 等 G1+G2；G5 只等 A2。最长链�
 
 只扣「该诊断估算里已计入、现由 G 承担」的部分，不重复扣。
 
-| 片 | 原诊断修正值（亿） | G 后 | 增减说明 |
-| --- | --- | --- | --- |
-| C1 | 2.5–4 | **1.8–2.9** | 扣 P1（改为 G1 的纯改名）、P2、P4；保留 P3（U13）、事件改写、13 份 core 测试 |
-| C2 | 2.5–4 | **1.8–2.7** | 扣 C2-2 原语与 Memory Wire、C2-3、C2-4 全部、C2-5 原语（只剩四件工具声明 `summary`）；C2-0/C2-1/C2-6/C2-7/C2-8 不变 |
-| C3 | 7–12 | **6.5–11.5** | C3a 扣 P4、P6（U10）；C3b 保留 U14；C3c 保留 U15，资料库分区若改用 U12 不另扣（原估未计槽成本） |
-| C4 | 2.5–4（不含 G） | **2.8–4.5（不含 G）** | 原「G 1.5–2.5」整体由本文 G 取代；+0.3–0.5 为 K9 的 tasks 分区迁移；`work_update` 摘要按 U4 外的方式处理 |
-| C5 | 2–3.5（不含 G） | **1.9–3.3** | C5.4 与执行记录视图去 owner 化移入 G4（−0.2–0.4）；W-G5 计量留给 C5（+0.1–0.2） |
-| C6 | 4.7–7.8（前提别片提供 G1–G3/G5/G8） | **4.7–7.8**；风险 +0.6–1.0 | 前提由 G2/G4/G5 兑现；若描述符画不出 TeamBoard，Host 实时 handle 由 C6 自建 |
-| C7 | 0.5–0.9 | **≈0.1** | 并入 G2；只剩 ownership 门禁与 `TOPOS_WORKFLOW` 收尾 |
-| C8 | 5–8.5 | **4.6–7.9** | 扣 C8-0a/0b（−0.35–0.6）；C8-0c、C8-2（U18）、C8-3（U19/U20）不变；C8-5 由「等 C3 slot」改为经 U10 调 C3a control，成本持平 |
+| 片  | 原诊断修正值（亿）                  | G 后                       | 增减说明                                                                                                                    |
+| --- | ----------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| C1  | 2.5–4                               | **1.8–2.9**                | 扣 P1（改为 G1 的纯改名）、P2、P4；保留 P3（U13）、事件改写、13 份 core 测试                                                |
+| C2  | 2.5–4                               | **1.8–2.7**                | 扣 C2-2 原语与 Memory Wire、C2-3、C2-4 全部、C2-5 原语（只剩四件工具声明 `summary`）；C2-0/C2-1/C2-6/C2-7/C2-8 不变         |
+| C3  | 7–12                                | **6.5–11.5**               | C3a 扣 P4、P6（U10）；C3b 保留 U14；C3c 保留 U15，资料库分区若改用 U12 不另扣（原估未计槽成本）                             |
+| C4  | 2.5–4（不含 G）                     | **2.8–4.5（不含 G）**      | 原「G 1.5–2.5」整体由本文 G 取代；+0.3–0.5 为 K9 的 tasks 分区迁移；`work_update` 摘要按 U4 外的方式处理                    |
+| C5  | 2–3.5（不含 G）                     | **1.9–3.3**                | C5.4 与执行记录视图去 owner 化移入 G4（−0.2–0.4）；W-G5 计量留给 C5（+0.1–0.2）                                             |
+| C6  | 4.7–7.8（前提别片提供 G1–G3/G5/G8） | **4.7–7.8**；风险 +0.6–1.0 | 前提由 G2/G4/G5 兑现；若描述符画不出 TeamBoard，Host 实时 handle 由 C6 自建                                                 |
+| C7  | 0.5–0.9                             | **≈0.1**                   | 并入 G2；只剩 ownership 门禁与 `TOPOS_WORKFLOW` 收尾                                                                        |
+| C8  | 5–8.5                               | **4.6–7.9**                | 扣 C8-0a/0b（−0.35–0.6）；C8-0c、C8-2（U18）、C8-3（U19/U20）不变；C8-5 由「等 C3 slot」改为经 U10 调 C3a control，成本持平 |
 
 合计：C 组扣减约 2.3–4.0 亿；G 新增 3.2–5.2 亿；对比 W 诊断已计入的「G 1.5–2.5」，净增约 0.9–1.2 亿——多出来的是
 G3 安全片（原在 C8）与 G5 界面片（原被 C6 以「+2.1–3.5 若自建」计价）。

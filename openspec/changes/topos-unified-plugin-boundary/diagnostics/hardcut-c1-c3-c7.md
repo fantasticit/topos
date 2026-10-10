@@ -31,39 +31,39 @@
 
 **Core（生产）**
 
-| 位置 | 现状 | 去向 / 原语 |
-| --- | --- | --- |
-| `core/src/composition/interceptors.ts:83-140` `RUN_INTERCEPTOR_ORDERS` | 含 `spill`/`context-compaction`/`context-pressure` 等 9 个具名座次 | 删表；改通用 stage（§5 P1） |
-| 同文件 `:142-187` `RunInterceptorOrigin`/`CORE_INTERCEPTOR_ORIGIN`/`PLUGIN_INTERCEPTOR_ORDER_RANGE`/`assertInterceptorOrderAllowed` | `<100` 内置特权区、core origin 绕过 | `registerRunInterceptor`(198) 的 kernel 调用方由 **A3 删除**；剩余只给 `language-reminder` 用，改为它声明平台 stage |
-| `core/src/composition/index.ts:203`、`core/src/extension/index.ts:125-134` | 转出上表与区间 | 删导出 |
-| `core/src/composition/language-reminder.ts:38,75` | 读 `RUN_INTERCEPTOR_ORDERS['language-reminder']` | 改为 `stage: 'final-constraint'`（平台自有，合法） |
-| `core/src/session/types.ts:195-207,425-474` 三种 `Compaction*Event` 及联合成员 | 原生会话事件 | Context 改写为扩展事件后删除（§1.2） |
-| `core/src/session/fork-rebase.ts:190-196` `compaction.summary` 特判 | 重绑 `replacesThroughSeq` | 删；通用 `rebaseProjection`(同文件 :143-162) 已覆盖内联 `modelProjection.replace` |
-| `core/src/protocol/events.ts:387-397` `ContextPressureEvent`、`:491` KNOWN 表、联合成员 | 原生 agent 事件 | Context 改发 `extensionDisplayEvent`（`protocol/presentation.ts:142`）后删除 |
-| `core/src/observability/types.ts:347-360,487-510` `compaction-summary`/`compaction-lock` | 专用 ReplayEntry kind | 删；改通用 `presented` kind（§5 P2） |
-| `core/src/observability/replay-entry-validation.ts:192-201,281-290` | 两 kind 的 schema 与字段白名单 | 同上，换成 `presented` 的白名单 |
-| 注释：`session/derive.ts:245-246`、`session/model-visible.ts:279`、`session/types.ts:203,432,437`、`index.ts:459`、`interceptors.ts:16,88,117,133`、`language-reminder.ts:23`、`prompt-flags.ts:18` | 点名包或事件 | 改写为中性表述（静态扫描会命中） |
-| `core/src/protocol/version.ts:66-74` minor 7 版本史 | — | **由 B1 删除/重写**（v2 版本史） |
+| 位置                                                                                                                                                                                                | 现状                                                               | 去向 / 原语                                                                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `core/src/composition/interceptors.ts:83-140` `RUN_INTERCEPTOR_ORDERS`                                                                                                                              | 含 `spill`/`context-compaction`/`context-pressure` 等 9 个具名座次 | 删表；改通用 stage（§5 P1）                                                                                         |
+| 同文件 `:142-187` `RunInterceptorOrigin`/`CORE_INTERCEPTOR_ORIGIN`/`PLUGIN_INTERCEPTOR_ORDER_RANGE`/`assertInterceptorOrderAllowed`                                                                 | `<100` 内置特权区、core origin 绕过                                | `registerRunInterceptor`(198) 的 kernel 调用方由 **A3 删除**；剩余只给 `language-reminder` 用，改为它声明平台 stage |
+| `core/src/composition/index.ts:203`、`core/src/extension/index.ts:125-134`                                                                                                                          | 转出上表与区间                                                     | 删导出                                                                                                              |
+| `core/src/composition/language-reminder.ts:38,75`                                                                                                                                                   | 读 `RUN_INTERCEPTOR_ORDERS['language-reminder']`                   | 改为 `stage: 'final-constraint'`（平台自有，合法）                                                                  |
+| `core/src/session/types.ts:195-207,425-474` 三种 `Compaction*Event` 及联合成员                                                                                                                      | 原生会话事件                                                       | Context 改写为扩展事件后删除（§1.2）                                                                                |
+| `core/src/session/fork-rebase.ts:190-196` `compaction.summary` 特判                                                                                                                                 | 重绑 `replacesThroughSeq`                                          | 删；通用 `rebaseProjection`(同文件 :143-162) 已覆盖内联 `modelProjection.replace`                                   |
+| `core/src/protocol/events.ts:387-397` `ContextPressureEvent`、`:491` KNOWN 表、联合成员                                                                                                             | 原生 agent 事件                                                    | Context 改发 `extensionDisplayEvent`（`protocol/presentation.ts:142`）后删除                                        |
+| `core/src/observability/types.ts:347-360,487-510` `compaction-summary`/`compaction-lock`                                                                                                            | 专用 ReplayEntry kind                                              | 删；改通用 `presented` kind（§5 P2）                                                                                |
+| `core/src/observability/replay-entry-validation.ts:192-201,281-290`                                                                                                                                 | 两 kind 的 schema 与字段白名单                                     | 同上，换成 `presented` 的白名单                                                                                     |
+| 注释：`session/derive.ts:245-246`、`session/model-visible.ts:279`、`session/types.ts:203,432,437`、`index.ts:459`、`interceptors.ts:16,88,117,133`、`language-reminder.ts:23`、`prompt-flags.ts:18` | 点名包或事件                                                       | 改写为中性表述（静态扫描会命中）                                                                                    |
+| `core/src/protocol/version.ts:66-74` minor 7 版本史                                                                                                                                                 | —                                                                  | **由 B1 删除/重写**（v2 版本史）                                                                                    |
 
 **App（生产）**
 
-| 位置 | 去向 |
-| --- | --- |
-| `app/src/features/conversation/data/composer/context-usage.ts`（27 行）、`model/composer/context-usage.ts`（46 行）、`ui/composer/ContextUsagePopover.tsx`（226 行）+ `context-usage-popover.module.css`（139 行） | 整体迁入 `packages/topos-plugin-context/src/surface/composer/`，以 `composer-addon` surface 交付 |
-| `ui/composer/AppComposer.tsx:21,43,326-328,946-948` | 删 prop 与挂点；挂点改为通用 addon 槽（见 §5 P3） |
-| `ui/composer/ComposerDock.tsx:21,77,93-111,173-175,212`（`contextUsageRevisionOf`） | 删；刷新判据（相位去抖）随 surface 走，surface 已收到 `phase/pulse` |
-| `app/composition/AppWorkspace.tsx:35,197-210,607`；`features/conversation/data/index.ts:1`；`app/composition/subagent-log.ts:8`（注释） | 删 |
-| `model/transcript/notice-fields.ts:97-120` `contextPressureFields` | 删；Context 改发带 `display` 的扩展事件，走既有 `PresentationCard` |
-| `model/transcript/transcript-model.ts:595-600` `KNOWN_EVENT_TYPES` 中 `'context.pressure'` | 删该成员 |
-| `features/diagnostics/model/session-replay-view.ts:59-60,242-273,388-391,525-568` | 删两 kind 的标签、`compactionDetail`/`COMPACTION_OUTCOME_LABELS`/`compactionLockDetail`、`BODY_KINDS` 成员；新增 `presented` 通用渲染（标题/摘要/状态/字段/可展开正文） |
-| `gallery/preview-plugin-dispatch.ts:33-79`、`gallery/app-preview.tsx:45,249-257` | `fixture.context` 改为中性合成插件 + 合成 composer addon |
+| 位置                                                                                                                                                                                                               | 去向                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/src/features/conversation/data/composer/context-usage.ts`（27 行）、`model/composer/context-usage.ts`（46 行）、`ui/composer/ContextUsagePopover.tsx`（226 行）+ `context-usage-popover.module.css`（139 行） | 整体迁入 `packages/topos-plugin-context/src/surface/composer/`，以 `composer-addon` surface 交付                                                                        |
+| `ui/composer/AppComposer.tsx:21,43,326-328,946-948`                                                                                                                                                                | 删 prop 与挂点；挂点改为通用 addon 槽（见 §5 P3）                                                                                                                       |
+| `ui/composer/ComposerDock.tsx:21,77,93-111,173-175,212`（`contextUsageRevisionOf`）                                                                                                                                | 删；刷新判据（相位去抖）随 surface 走，surface 已收到 `phase/pulse`                                                                                                     |
+| `app/composition/AppWorkspace.tsx:35,197-210,607`；`features/conversation/data/index.ts:1`；`app/composition/subagent-log.ts:8`（注释）                                                                            | 删                                                                                                                                                                      |
+| `model/transcript/notice-fields.ts:97-120` `contextPressureFields`                                                                                                                                                 | 删；Context 改发带 `display` 的扩展事件，走既有 `PresentationCard`                                                                                                      |
+| `model/transcript/transcript-model.ts:595-600` `KNOWN_EVENT_TYPES` 中 `'context.pressure'`                                                                                                                         | 删该成员                                                                                                                                                                |
+| `features/diagnostics/model/session-replay-view.ts:59-60,242-273,388-391,525-568`                                                                                                                                  | 删两 kind 的标签、`compactionDetail`/`COMPACTION_OUTCOME_LABELS`/`compactionLockDetail`、`BODY_KINDS` 成员；新增 `presented` 通用渲染（标题/摘要/状态/字段/可展开正文） |
+| `gallery/preview-plugin-dispatch.ts:33-79`、`gallery/app-preview.tsx:45,249-257`                                                                                                                                   | `fixture.context` 改为中性合成插件 + 合成 composer addon                                                                                                                |
 
 **CLI（生产）**
 
-| 位置 | 去向 |
-| --- | --- |
-| `cli/src/view/translate.ts:9,466-480` `context.pressure` 分支 | 删；CLI 缺通用 `display` 渲染（§5 P4），补上后自动显示 |
-| `cli/src/report/redact.ts:368-386` 三种 compaction 字段表 | 删；扩展信封那一键（同文件 ~:388 起）已通用覆盖 |
+| 位置                                                                                  | 去向                                                                                                                                                        |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cli/src/view/translate.ts:9,466-480` `context.pressure` 分支                         | 删；CLI 缺通用 `display` 渲染（§5 P4），补上后自动显示                                                                                                      |
+| `cli/src/report/redact.ts:368-386` 三种 compaction 字段表                             | 删；扩展信封那一键（同文件 ~:388 起）已通用覆盖                                                                                                             |
 | `cli/src/render/usage.ts`、`status-bar.tsx`、`repl/commands.ts:42,216` `contextUsage` | **不迁**：它是 RunSummary token ÷ 模型窗口的平台计量，与 Context 插件无关；仅静态扫描需把 `ContextUsage` 列入白名单或改名 `WindowUsage`（建议改名，免误报） |
 
 **Context 包**：`src/events.ts:28-110`（改写为扩展事件 + 内联 `modelProjection`/`uiPresentation`，
@@ -101,6 +101,7 @@ v2 下整份夹具由 **B1 重录**；`app/test/features/conversation/{data/comp
 `cli/test/view/translate.test.ts`、`cli/test/report/redact.test.ts` 的 compaction/pressure 段删除，换通用 display 段。
 
 Red → Green → Wire：
+
 1. Red（core）：合成插件 X 写扩展事件带内联 `replace`(throughSeq=3)，`deriveModelHistory` 遮蔽 ≤3 且注入摘要；
    fork 后 `replacesThroughSeq` 被重绑到子会话序号。Green 后删 `fork-rebase.ts:191` 特判，此用例必须仍绿。
 2. Red（core）：projector 返回 `{kind:'presented', title, summary, state, fields, body}` → 平台 DTO 只含白名单字段；
@@ -150,23 +151,23 @@ pnpm --filter @topos/plugin-context test
 
 **Core**
 
-| 位置 | 去向 |
-| --- | --- |
-| `core/src/protocol/events.ts:289-360`（`ArtifactPreviewView`/`ArtifactView`/`ArtifactPublishedEvent`/`ArtifactSupersededEvent`）、`:423-424`、`:489-490` | Artifact 改发扩展 display 事件后删除（边界见 §4.1） |
-| `core/src/tools/types.ts:71,79`、`loop/failure.ts:66-67`、`observability/replay-entry-validation.ts:49-50` `'artifact-not-found'/'artifact-cleaned'` | 并入已有 `resource-not-found`，新增中性 `resource-removed`；`plugin-artifact/src/tools/artifact-read.ts` 改用；App `session-replay-view.ts` 对应文案改为中性码 |
-| `core/src/preview/{types,seam,index,text-excerpt}.ts`、`index.ts:515` `ArtifactPreview` | **不是领域知识**（`preview.seam` 是平台接缝），但会被字节扫描命中；机械改名 `FilePreview`（host `image-preview.ts`/`office-preview.ts` 同步） |
-| 注释：`index.ts:497`、`preview/types.ts:19`、`composition/index.ts:138`、`interceptors.ts:26`、`composition/tools.ts:63`、`tools/index.ts:109`、`tools/registry.ts:44` | 中性化 |
+| 位置                                                                                                                                                                   | 去向                                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/src/protocol/events.ts:289-360`（`ArtifactPreviewView`/`ArtifactView`/`ArtifactPublishedEvent`/`ArtifactSupersededEvent`）、`:423-424`、`:489-490`               | Artifact 改发扩展 display 事件后删除（边界见 §4.1）                                                                                                            |
+| `core/src/tools/types.ts:71,79`、`loop/failure.ts:66-67`、`observability/replay-entry-validation.ts:49-50` `'artifact-not-found'/'artifact-cleaned'`                   | 并入已有 `resource-not-found`，新增中性 `resource-removed`；`plugin-artifact/src/tools/artifact-read.ts` 改用；App `session-replay-view.ts` 对应文案改为中性码 |
+| `core/src/preview/{types,seam,index,text-excerpt}.ts`、`index.ts:515` `ArtifactPreview`                                                                                | **不是领域知识**（`preview.seam` 是平台接缝），但会被字节扫描命中；机械改名 `FilePreview`（host `image-preview.ts`/`office-preview.ts` 同步）                  |
+| 注释：`index.ts:497`、`preview/types.ts:19`、`composition/index.ts:138`、`interceptors.ts:26`、`composition/tools.ts:63`、`tools/index.ts:109`、`tools/registry.ts:44` | 中性化                                                                                                                                                         |
 
 **Host**（与 C8 冲突，见 §4.2）
 
-| 位置 | 去向 |
-| --- | --- |
+| 位置                                                                                                   | 去向                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
 | `host/src/external-output-files.ts:3,51-87`（查重、复用、`library.publish`、`artifactPublishedEvent`） | owner 半边进 Artifact 新 control `library.publish-file`；调用半边进 `@topos/plugin-external-agent`，经 P6 跨插件 control 调用 |
-| `host/src/external-file-versions.ts:1-35`（按 `origin.tool==='external_agent'` 恢复 supersede） | 同上，Artifact control `library.restore-versions` |
-| `host/src/external-file-references.ts:7,91-99`（`library.get/fetch`） | Artifact control `library.fetch-reference` |
-| `host/src/external-presentation.ts:1,23,82` | 删 `artifactSupersededEvent` import；Host 只留会话 open/append/emit 端口 |
-| `host/package.json:45`、`host/vitest.config.ts:93` | 删依赖与 alias |
-| 注释：`external-file-scope.ts:81`、`control.ts:102,145`、`workspace-files.ts:6-7` | 中性化 |
+| `host/src/external-file-versions.ts:1-35`（按 `origin.tool==='external_agent'` 恢复 supersede）        | 同上，Artifact control `library.restore-versions`                                                                             |
+| `host/src/external-file-references.ts:7,91-99`（`library.get/fetch`）                                  | Artifact control `library.fetch-reference`                                                                                    |
+| `host/src/external-presentation.ts:1,23,82`                                                            | 删 `artifactSupersededEvent` import；Host 只留会话 open/append/emit 端口                                                      |
+| `host/package.json:45`、`host/vitest.config.ts:93`                                                     | 删依赖与 alias                                                                                                                |
+| 注释：`external-file-scope.ts:81`、`control.ts:102,145`、`workspace-files.ts:6-7`                      | 中性化                                                                                                                        |
 
 **App**（约 60 个生产文件；按三层划分）
 
@@ -187,11 +188,11 @@ pnpm --filter @topos/plugin-context test
 
 **CLI**
 
-| 位置 | 去向 |
-| --- | --- |
-| `cli/src/render/artifact.ts:1-9`（从 owner 再导出 `artifactHeadline/excerptLines/formatBytes/supersededText`） | 删；`formatBytes` 平台自持一份通用版 |
+| 位置                                                                                                                                                                                                                                                                      | 去向                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `cli/src/render/artifact.ts:1-9`（从 owner 再导出 `artifactHeadline/excerptLines/formatBytes/supersededText`）                                                                                                                                                            | 删；`formatBytes` 平台自持一份通用版                                       |
 | `cli/src/view/translate.ts:30,446-459`、`render/types.ts:292-372,427-469`、`render/model.ts:28-35,402-440,551-554`、`render/artifact-row.tsx`、`render/repl-app.tsx:31,92-95`、`render/index.ts:13-18,127-133`、`commands/plain.ts:12,103-112`、`render/session-model.ts` | 删专用 view/frozen 类型；由 P4 通用 display 行 + P5 files 块的终端渲染接管 |
-| `cli/package.json:45`、`cli/vitest.config.ts:74` | 删依赖与 alias |
+| `cli/package.json:45`、`cli/vitest.config.ts:74`                                                                                                                                                                                                                          | 删依赖与 alias                                                             |
 
 **UI**：`ui/src/shared/lib/{process-names,agent-identity}.ts` 四工具条目 → **由 B1 删除**。
 
@@ -233,12 +234,12 @@ pnpm --filter @topos/plugin-artifact test && pnpm --filter @topos/plugin-externa
 
 ### 3.1 精确文件清单
 
-| 位置 | 去向 |
-| --- | --- |
-| `app/src/features/conversation/model/transcript/tool-input.ts:178-179` `workflow_load/start` | 删；改由 P8 通用摘要规格驱动 |
-| `ui/src/shared/lib/process-names.ts:53-55`、`agent-identity.ts:241-243` | **由 B1 删除**（legacy 展示 fallback）；`agent-identity.ts:64 'workflow'` 是图标闭集里的符号名，属通用词汇，保留 |
-| `cli/src/commands/config.ts:45` `TOPOS_WORKFLOW` | 环境变量映射表；若 manifest `environmentKey`（workflow `package.json:33`）已能由 CLI 通用读取则删，否则保留并在扫描中显式豁免——**需实现代理核对**这张表是否仍有消费者 |
-| `packages/topos-plugin-workflow/package.json:49-88` 三工具 `presentation` | 加 `summary` 规格 |
+| 位置                                                                                         | 去向                                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/src/features/conversation/model/transcript/tool-input.ts:178-179` `workflow_load/start` | 删；改由 P8 通用摘要规格驱动                                                                                                                                          |
+| `ui/src/shared/lib/process-names.ts:53-55`、`agent-identity.ts:241-243`                      | **由 B1 删除**（legacy 展示 fallback）；`agent-identity.ts:64 'workflow'` 是图标闭集里的符号名，属通用词汇，保留                                                      |
+| `cli/src/commands/config.ts:45` `TOPOS_WORKFLOW`                                             | 环境变量映射表；若 manifest `environmentKey`（workflow `package.json:33`）已能由 CLI 通用读取则删，否则保留并在扫描中显式豁免——**需实现代理核对**这张表是否仍有消费者 |
+| `packages/topos-plugin-workflow/package.json:49-88` 三工具 `presentation`                    | 加 `summary` 规格                                                                                                                                                     |
 
 ### 3.2 最小原语 P8：工具调用摘要规格（声明式，封进展示回执）
 
@@ -271,6 +272,7 @@ rg -n "workflow_(load|start|list)|@topos/plugin-workflow|topos-plugin-workflow" 
 pnpm --filter @topos/plugin-acceptance exec vitest run test/package/workflow-platform-ownership.test.ts test/host/workflow-presentation-wire.test.ts
 pnpm --filter @topos/plugin-workflow test
 ```
+
 UX：摘要文字与位置不变 → **以前后截图做等价证据**。
 
 ## 4. 与其它切片的冲突
@@ -310,17 +312,17 @@ UX：摘要文字与位置不变 → **以前后截图做等价证据**。
 
 ## 5. 缺失的通用原语（最小设计）
 
-| # | 原语 | 最小设计 | 使用片 |
-| --- | --- | --- | --- |
-| P1 | 拦截器 stage | 每个 hook 一组平台 stage（`pre-step`：`history-rewrite` → `history-augment` → `final-constraint`；`tool.post-execute`：`observe-raw` → `transform`；`request`：`observe`）。贡献声明 `{id, hook, stage}`，同 stage 内按 `(pluginId, id)` 稳定排序；未知 stage 拒绝；删除数字 order 与 core origin 特权。`event-interceptor-generation.ts:176-237` 改读 stage | C1（+全部 owner 一次改） |
-| P2 | `presented` ReplayEntry kind | `{kind:'presented', owner, eventType, extType?, title, summary?, state?, tone?, fields?: DisplayField[], body?: string}`；字段白名单进 `replay-entry-validation.ts`；App 一处通用渲染，`body` 走现有正文展开 | C1、C2、C4、C5、C6 |
-| P3 | composer addon 的「工具条触发 + 浮层」布局 | manifest surface `layout:'popover'`：App 在工具条渲染通用触发钮（manifest `icon/title` + surface 经 bridge 推送的 `badge:{text?, ratio?}`），点击在 App 浮层内开 iframe；`PluginSurfaceHost.tsx` 现在只支持固定 iframe（:502），bridge 只有 `plugin.call/catalog.read/surface.open`（:247,296,408），需加 `surface.badge` 一条 | C1 |
-| P4 | CLI 通用 `display` 渲染 | `translate.ts:41-64 unknownEventView` 在回执分支后加：有 `display` 则出 `note`（`title · summary · state`，`tone:'warn'` → `level:'warn'`），否则用 `message`，再否则保持现「不认识的事件」 | C1、C3 |
-| P5 | `files` display block + 按键 upsert | `DisplayBlock` 加 `{kind:'files', files:[{id, name, bytes?, mediaType?, locator?, thumbnail?, status?:'current'|'superseded', replaces?}]}`；`ExtensionDisplay` 加 `key?`，同 `(owner,key)` 后到者替换前者（取代 `artifact.superseded` 的跨行改写）。App 解码器（`shared/lib/presentation.ts`）加上限 | C3b（External Agent 文件也可用） |
-| P6 | 插件间 control 调用 | 运行时给插件 `plugins.call(targetId, method, params)`，只允许 manifest `dependencies`/`optionalDependencies` 已声明的目标，按调用方 generation 绑定、目标撤销即拒绝；复用既有 control 贡献与 `dataScope`，不新造 service 种类 | C3a、C8 |
-| P7 | 通用文件来源 | manifest `declares.fileSources:[{id,title}]` + 对应 control 返回 `{id,name,bytes?,mediaType?,sessionId?,updatedAt,open:{surfaceId,params}}`；App 命令面板/`@`/会话监视器只读这一种 DTO | C3c |
-| P8 | 工具摘要规格 | 见 §3.2 | C7（+C2/C4/C5/C6） |
-P1、P3、P5、P6、P7 都是公共契约，按仓规须在本 change 的 `design.md` 先写裁决再实现（P3、P5、P7 还连带 UX 初稿）。
+| #                                                                                                                 | 原语                                       | 最小设计                                                                                                                                                                                                                                                                                                                                                     | 使用片                                                                                                                                                                            |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1                                                                                                                | 拦截器 stage                               | 每个 hook 一组平台 stage（`pre-step`：`history-rewrite` → `history-augment` → `final-constraint`；`tool.post-execute`：`observe-raw` → `transform`；`request`：`observe`）。贡献声明 `{id, hook, stage}`，同 stage 内按 `(pluginId, id)` 稳定排序；未知 stage 拒绝；删除数字 order 与 core origin 特权。`event-interceptor-generation.ts:176-237` 改读 stage | C1（+全部 owner 一次改）                                                                                                                                                          |
+| P2                                                                                                                | `presented` ReplayEntry kind               | `{kind:'presented', owner, eventType, extType?, title, summary?, state?, tone?, fields?: DisplayField[], body?: string}`；字段白名单进 `replay-entry-validation.ts`；App 一处通用渲染，`body` 走现有正文展开                                                                                                                                                 | C1、C2、C4、C5、C6                                                                                                                                                                |
+| P3                                                                                                                | composer addon 的「工具条触发 + 浮层」布局 | manifest surface `layout:'popover'`：App 在工具条渲染通用触发钮（manifest `icon/title` + surface 经 bridge 推送的 `badge:{text?, ratio?}`），点击在 App 浮层内开 iframe；`PluginSurfaceHost.tsx` 现在只支持固定 iframe（:502），bridge 只有 `plugin.call/catalog.read/surface.open`（:247,296,408），需加 `surface.badge` 一条                               | C1                                                                                                                                                                                |
+| P4                                                                                                                | CLI 通用 `display` 渲染                    | `translate.ts:41-64 unknownEventView` 在回执分支后加：有 `display` 则出 `note`（`title · summary · state`，`tone:'warn'` → `level:'warn'`），否则用 `message`，再否则保持现「不认识的事件」                                                                                                                                                                  | C1、C3                                                                                                                                                                            |
+| P5                                                                                                                | `files` display block + 按键 upsert        | `DisplayBlock` 加 `{kind:'files', files:[{id, name, bytes?, mediaType?, locator?, thumbnail?, status?:'current'                                                                                                                                                                                                                                              | 'superseded', replaces?}]}`；`ExtensionDisplay`加`key?`，同 `(owner,key)`后到者替换前者（取代`artifact.superseded` 的跨行改写）。App 解码器（`shared/lib/presentation.ts`）加上限 | C3b（External Agent 文件也可用） |
+| P6                                                                                                                | 插件间 control 调用                        | 运行时给插件 `plugins.call(targetId, method, params)`，只允许 manifest `dependencies`/`optionalDependencies` 已声明的目标，按调用方 generation 绑定、目标撤销即拒绝；复用既有 control 贡献与 `dataScope`，不新造 service 种类                                                                                                                                | C3a、C8                                                                                                                                                                           |
+| P7                                                                                                                | 通用文件来源                               | manifest `declares.fileSources:[{id,title}]` + 对应 control 返回 `{id,name,bytes?,mediaType?,sessionId?,updatedAt,open:{surfaceId,params}}`；App 命令面板/`@`/会话监视器只读这一种 DTO                                                                                                                                                                       | C3c                                                                                                                                                                               |
+| P8                                                                                                                | 工具摘要规格                               | 见 §3.2                                                                                                                                                                                                                                                                                                                                                      | C7（+C2/C4/C5/C6）                                                                                                                                                                |
+| P1、P3、P5、P6、P7 都是公共契约，按仓规须在本 change 的 `design.md` 先写裁决再实现（P3、P5、P7 还连带 UX 初稿）。 |
 
 ## 6. 风险
 
@@ -338,9 +340,9 @@ P1、P3、P5、P6、P7 都是公共契约，按仓规须在本 change 的 `desig
 
 ## 7. Token 预估修正
 
-| 片 | tasks §10 原估 | 修正 | 理由 |
-| --- | --- | --- | --- |
-| C1 | 1–2 亿 | **2.5–4 亿** | 多出 P1（五个 owner 一次改）、P2、P3（含 UX 初稿）、P4，以及事件改写 + 13 份 core 测试重写 |
-| C3 | 2–3.5 亿 | **7–12 亿**，拆三片：C3a Core/Host/CLI/external-agent + P4/P6（2–3.5）、C3b 转录文件块 + P5（1.5–2.5）、C3c 资料库 surface + P7 + 外壳接线 + 81 份 App 测试（3.5–6） | App 60 生产文件/81 测试文件、资料库 3734 行、两条以上新公共契约 |
-| C7 | 0.3–0.6 亿 | **0.5–0.9 亿** | P8 要改 contract/runtime/core/App 四处并覆盖两种帧序 |
-建议顺序：C7 → C1 → C3a → C3b → C3c（C7、C1 产出的 P8/P1/P2/P4 被后续各片复用）。
+| 片                                                                                | tasks §10 原估 | 修正                                                                                                                                                                 | 理由                                                                                       |
+| --------------------------------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| C1                                                                                | 1–2 亿         | **2.5–4 亿**                                                                                                                                                         | 多出 P1（五个 owner 一次改）、P2、P3（含 UX 初稿）、P4，以及事件改写 + 13 份 core 测试重写 |
+| C3                                                                                | 2–3.5 亿       | **7–12 亿**，拆三片：C3a Core/Host/CLI/external-agent + P4/P6（2–3.5）、C3b 转录文件块 + P5（1.5–2.5）、C3c 资料库 surface + P7 + 外壳接线 + 81 份 App 测试（3.5–6） | App 60 生产文件/81 测试文件、资料库 3734 行、两条以上新公共契约                            |
+| C7                                                                                | 0.3–0.6 亿     | **0.5–0.9 亿**                                                                                                                                                       | P8 要改 contract/runtime/core/App 四处并覆盖两种帧序                                       |
+| 建议顺序：C7 → C1 → C3a → C3b → C3c（C7、C1 产出的 P8/P1/P2/P4 被后续各片复用）。 |

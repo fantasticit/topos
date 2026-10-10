@@ -26,53 +26,53 @@
 
 ## 2. Core 事件与类型分类（本片 vs B1）
 
-| 位置 | 内容 | 今天是否仍写入 | 归属 |
-| --- | --- | --- | --- |
-| `core/src/protocol/member.ts:1-319` | `MemberStarted/Status/Report/ProgressEvent`、四个 builder、`MEMBER_VIEW_STATUSES`、`MemberExecutionRuntime`、`MemberViewName` 等 | **是**（team `member.ts`、`work-executor.ts`） | **[本片]** 整文件迁到 `topos-plugin-team/src/protocol/member-frames.ts`；类型改为扩展帧 `plugin.<key>.member.*`，经既有 `extensionEventType()`（`protocol/events.ts:554`）走 `$unknown` 逃生舱 |
-| `core/src/protocol/events.ts:7-12, 438-445, 497-500` | `KnownAgentEvent` 联合与 `KNOWN_EVENT_TYPES` 的四个 member 条目 | 是 | **[本片]** 删除（改名后它们不再是已知类型） |
-| `core/src/protocol/index.ts:22` | `export * from './member.js'` | — | **[本片]** 删除 |
-| `core/src/session/types.ts:245-266, 275` | `MemberWakeupEvent` 与它在 `ModelVisibleEvent` 联合里的成员 | **是**（`member-claim.ts:50`） | **[本片]** 改写为通用 `ExtensionEvent`（`types.ts:502`，`extType = plugin.<key>.member.wakeup`），写入时封存 `modelProjection: {kind:'operation', operation: message(user,text)}`；类型删除 |
-| `core/src/extension/index.ts:60`、`core/src/index.ts:491` | `MemberWakeupEvent` 导出与注释 | — | **[本片]** 删除 |
-| `core/src/observability/replay.ts:312-319`、`observability/types.ts:362,523-528`、`observability/replay-entry-validation.ts:222-226,294` | 闭集 replay kind `member-wakeup` | 是（读路径） | **[本片]** 删除；改由 Team 已注册的 `memberWakeupReplayEntry`（`plugin-team/src/events.ts`）产出通用条目——**依赖 G8 通用扩展 replay 条目**（与 C4 `work`、C5 `subagent-report`、C2 `memory` 同一个缺口） |
-| `core/src/session/model-visible.ts:276-283` | 「四种类型仍在 types.ts、已冻进 v1」注释 | — | **[B1]** 随 v1 冻结条款一起改写 |
-| `core/src/protocol/version.ts:134-137, 191-213, 381-383` | 次版本 12/15/30/31 的 member 历史说明 | — | **[B1]** v2 断代时重写版本史 |
-| member/wakeup 的 v1 codec、canonical fallback、owner descriptor 对账、工具 legacy v1 展示 fallback（五个 Team 工具） | 历史兼容 | 否 | **[B1]** |
-| `core/src/protocol/summon.ts:38-51` | `SUMMON_KINDS = ['expert','team']`、`SummonRef` | 是（会话 `team.json`） | **[本片]** 改开放形状，见 G4 |
-| `core/src/protocol/work.ts:143-160` | 注释里点名 `member` / `topos.team.member` | — | **[C4]** 随 Work 协议迁出；本片只要求删注释里的 Team 字面量 |
-| `core/src/scope/home.ts:57, 168` | `WorkspacePaths.teams = <ws>/teams` | 是（team node 源、CLI、acceptance） | **[本片]** 删字段；Team 自己算 `path.join(scope.paths.dir,'teams')`（物理位置不变，零数据迁移）。须与 C2 `memory`、C4 `work` 字段的处理方式一致 |
-| `core/src/expert/package.ts:60,76,97,225-263`、`expert/roster.ts`、`composition/expert-packages.ts`、`node/expert-package.ts` | 专家包格式 `expertType: team` + `teamInfo` | 是 | **待裁决，建议保留**：这是专家包**资产格式**（第三方 workbuddy 格式），`kind:'team'` 包的成员被 Subagent 派得动，不依赖 Team 插件。若保留，§23.4 门禁须显式白名单这 4 个文件并在 design §18 记一条理由；若不保留，需要「专家包格式扩展」原语，本片 +1.5 亿 |
-| `core/src/expert/index.ts:53-54` | 注释点名 `@topos/plugin-team` 与 `TeamConfig` | — | **[本片]** 改注释 |
-| `core/src/composition/kernel-plugin-contrib.ts` | `sanitizePluginId` 一族 | — | **[A]**（A3）。本片命名空间改用 `@topos/plugin-contract` 的 `pluginKeyOf()`（design §4 `p_<base64url>`） |
+| 位置                                                                                                                                     | 内容                                                                                                                             | 今天是否仍写入                                 | 归属                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/src/protocol/member.ts:1-319`                                                                                                      | `MemberStarted/Status/Report/ProgressEvent`、四个 builder、`MEMBER_VIEW_STATUSES`、`MemberExecutionRuntime`、`MemberViewName` 等 | **是**（team `member.ts`、`work-executor.ts`） | **[本片]** 整文件迁到 `topos-plugin-team/src/protocol/member-frames.ts`；类型改为扩展帧 `plugin.<key>.member.*`，经既有 `extensionEventType()`（`protocol/events.ts:554`）走 `$unknown` 逃生舱                                                             |
+| `core/src/protocol/events.ts:7-12, 438-445, 497-500`                                                                                     | `KnownAgentEvent` 联合与 `KNOWN_EVENT_TYPES` 的四个 member 条目                                                                  | 是                                             | **[本片]** 删除（改名后它们不再是已知类型）                                                                                                                                                                                                                |
+| `core/src/protocol/index.ts:22`                                                                                                          | `export * from './member.js'`                                                                                                    | —                                              | **[本片]** 删除                                                                                                                                                                                                                                            |
+| `core/src/session/types.ts:245-266, 275`                                                                                                 | `MemberWakeupEvent` 与它在 `ModelVisibleEvent` 联合里的成员                                                                      | **是**（`member-claim.ts:50`）                 | **[本片]** 改写为通用 `ExtensionEvent`（`types.ts:502`，`extType = plugin.<key>.member.wakeup`），写入时封存 `modelProjection: {kind:'operation', operation: message(user,text)}`；类型删除                                                                |
+| `core/src/extension/index.ts:60`、`core/src/index.ts:491`                                                                                | `MemberWakeupEvent` 导出与注释                                                                                                   | —                                              | **[本片]** 删除                                                                                                                                                                                                                                            |
+| `core/src/observability/replay.ts:312-319`、`observability/types.ts:362,523-528`、`observability/replay-entry-validation.ts:222-226,294` | 闭集 replay kind `member-wakeup`                                                                                                 | 是（读路径）                                   | **[本片]** 删除；改由 Team 已注册的 `memberWakeupReplayEntry`（`plugin-team/src/events.ts`）产出通用条目——**依赖 G8 通用扩展 replay 条目**（与 C4 `work`、C5 `subagent-report`、C2 `memory` 同一个缺口）                                                   |
+| `core/src/session/model-visible.ts:276-283`                                                                                              | 「四种类型仍在 types.ts、已冻进 v1」注释                                                                                         | —                                              | **[B1]** 随 v1 冻结条款一起改写                                                                                                                                                                                                                            |
+| `core/src/protocol/version.ts:134-137, 191-213, 381-383`                                                                                 | 次版本 12/15/30/31 的 member 历史说明                                                                                            | —                                              | **[B1]** v2 断代时重写版本史                                                                                                                                                                                                                               |
+| member/wakeup 的 v1 codec、canonical fallback、owner descriptor 对账、工具 legacy v1 展示 fallback（五个 Team 工具）                     | 历史兼容                                                                                                                         | 否                                             | **[B1]**                                                                                                                                                                                                                                                   |
+| `core/src/protocol/summon.ts:38-51`                                                                                                      | `SUMMON_KINDS = ['expert','team']`、`SummonRef`                                                                                  | 是（会话 `team.json`）                         | **[本片]** 改开放形状，见 G4                                                                                                                                                                                                                               |
+| `core/src/protocol/work.ts:143-160`                                                                                                      | 注释里点名 `member` / `topos.team.member`                                                                                        | —                                              | **[C4]** 随 Work 协议迁出；本片只要求删注释里的 Team 字面量                                                                                                                                                                                                |
+| `core/src/scope/home.ts:57, 168`                                                                                                         | `WorkspacePaths.teams = <ws>/teams`                                                                                              | 是（team node 源、CLI、acceptance）            | **[本片]** 删字段；Team 自己算 `path.join(scope.paths.dir,'teams')`（物理位置不变，零数据迁移）。须与 C2 `memory`、C4 `work` 字段的处理方式一致                                                                                                            |
+| `core/src/expert/package.ts:60,76,97,225-263`、`expert/roster.ts`、`composition/expert-packages.ts`、`node/expert-package.ts`            | 专家包格式 `expertType: team` + `teamInfo`                                                                                       | 是                                             | **待裁决，建议保留**：这是专家包**资产格式**（第三方 workbuddy 格式），`kind:'team'` 包的成员被 Subagent 派得动，不依赖 Team 插件。若保留，§23.4 门禁须显式白名单这 4 个文件并在 design §18 记一条理由；若不保留，需要「专家包格式扩展」原语，本片 +1.5 亿 |
+| `core/src/expert/index.ts:53-54`                                                                                                         | 注释点名 `@topos/plugin-team` 与 `TeamConfig`                                                                                    | —                                              | **[本片]** 改注释                                                                                                                                                                                                                                          |
+| `core/src/composition/kernel-plugin-contrib.ts`                                                                                          | `sanitizePluginId` 一族                                                                                                          | —                                              | **[A]**（A3）。本片命名空间改用 `@topos/plugin-contract` 的 `pluginKeyOf()`（design §4 `p_<base64url>`）                                                                                                                                                   |
 
 ## 3. 其余平台残留（按包，file:line → 去向 → 原语）
 
 ### 3.1 Host（19 个生产文件，`package.json:44` + `tsconfig.json:18` + `vitest.config.ts:21,91-92`）
 
-| 文件:行 | 现在做什么 | 去向 / 原语 |
-| --- | --- | --- |
-| `run-wiring.ts:38,68-71,160-165,257-321,379-398` | 计算 `team`/`teamAdmin`，把 `TeamRuntimeConfig` 塞进 `extensions[TEAM_CONFIG_KEY]` / `TEAM_ADMIN_CONFIG_KEY`；`team_start` 的回写 `writeSessionSummon({kind:'team'})` | Team 已有 `run` 贡献 `team-runtime`（`plugin-team/src/run-contribution.ts`）。改为它在 `materialize/prepare` 里自己从 `PluginRunContext`（`plugin-node-api/src/run-contribution.ts:29`：`workspace / experts / expertPackages / selectedExpertPackageId / delegatedWritableRootsByMode`）+ G4 的 opaque summon 引用算出全部配置；Host 删分支 |
-| `run-wiring-team.ts:1-317`（`summonOf` 的 team 段、`teamRuntimeOf`、`memberRuntimesOf`） | 读 TEAM.md / 档案 / 校验成员 / 组装成员 delegate | `teamRuntimeOf`/`memberRuntimesOf` → `plugin-team/src/node/runtime-facts.ts`（新）；`summonOf` 的通用半边（persona）留 Host，团队半边删 |
-| `team-source.ts:1-120` | 工作区 TEAM.md 叠预制专家团包 | → `plugin-team/src/node/source.ts`（同名职责已在那里一半） |
-| `session-team.ts:59,100-131` | 会话召唤文档 `team.json`；旧 `{team}` 格式解析；`TOPOS_TEAM` 作初值 | 文件改名 `session-summon.ts`，只存 G4 的 opaque 引用；**旧 `{team}` 格式与 `TOPOS_TEAM` 直接删**（§23.3 旧会话拒收，env 初值属平台配置兼容） |
-| `summon.ts:57-72,159-213,218,287-310,372-460,543-560,610-660` | 召唤目录里团队一支：`teamDisplayOf`/`teamFromExpertPackage`、`source:'package'\|'team-md'`、`summonableTeams`、`TEAM_NEEDS`/`assertSummonCapable` | 团队目录 → Team 的 G4 `summonProvider` 贡献；`assertSummonCapable` 改为通用「provider 不 active 即不可召唤」（G4）；文案归 Team |
-| `summon-rpc.ts:41-47` | `summon.*` 六条 RPC | 保留（通用），但返回体不再含 `teams` 分区：改 `items[]` + provider 自描述（G4） |
-| `summon-external-runtime.ts:47-48` | 用 Team 的 `AgentProfile`/`createNodeAgentProfileSource` 解析「召唤一个工作区 Agent，它由外部运行时跑」 | **[C8]** + 本片：Agent 档案是 Team 的（`agent.*` controls 归 Team），解析搬进 Team 的 summon provider；外部运行时由 G7 槽取得 |
-| `agent-delegate.ts:1-270`、`member-external-delegate.ts:1-140` | 成员 delegate：本地 CLI 走 External 的 runner、A2A 走 Team 的 `probeA2aAgent` | A2A 半边 → Team；本地 CLI 半边 = Team↔External 跨 owner 适配 → **G7**（Team 提供 `@topos/plugin-team.member-runtimes` 槽，External 贡献；或复用 C8 EA-2 的 Work delegated-execution 槽） |
-| `session-logs.ts:21,61-72,268-285` | 用 `memberSessionIdOf` 截记号、判派生会话、聚合 token | **[C5]** G5 通用派生会话记号；Host 不 import 任何 owner |
-| `external-conversation.ts:294-340` | `task.origin === 'member'` 的帧日志写进 owner 会话 | **[C8]**；本片要求 External 不再把成员执行帧直接写进父转录，而经 G7 交给 Team（见 §3.3 member-turns） |
-| `plugin-run-preparation.ts:12`、`plugin-platform.ts:8-17`、`plugin-agent-access.ts:4-18`、`types.ts:2,76` | 读/写/选择 `SummonRef` | 跟随 G4 改形状，无 Team 分支 |
-| `control.ts:378-388`、`run-wiring-types.ts:11` | 注释提到早已删除的 `team.*` RPC / Team 外部成员 | 删注释 |
+| 文件:行                                                                                                   | 现在做什么                                                                                                                                                            | 去向 / 原语                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run-wiring.ts:38,68-71,160-165,257-321,379-398`                                                          | 计算 `team`/`teamAdmin`，把 `TeamRuntimeConfig` 塞进 `extensions[TEAM_CONFIG_KEY]` / `TEAM_ADMIN_CONFIG_KEY`；`team_start` 的回写 `writeSessionSummon({kind:'team'})` | Team 已有 `run` 贡献 `team-runtime`（`plugin-team/src/run-contribution.ts`）。改为它在 `materialize/prepare` 里自己从 `PluginRunContext`（`plugin-node-api/src/run-contribution.ts:29`：`workspace / experts / expertPackages / selectedExpertPackageId / delegatedWritableRootsByMode`）+ G4 的 opaque summon 引用算出全部配置；Host 删分支 |
+| `run-wiring-team.ts:1-317`（`summonOf` 的 team 段、`teamRuntimeOf`、`memberRuntimesOf`）                  | 读 TEAM.md / 档案 / 校验成员 / 组装成员 delegate                                                                                                                      | `teamRuntimeOf`/`memberRuntimesOf` → `plugin-team/src/node/runtime-facts.ts`（新）；`summonOf` 的通用半边（persona）留 Host，团队半边删                                                                                                                                                                                                      |
+| `team-source.ts:1-120`                                                                                    | 工作区 TEAM.md 叠预制专家团包                                                                                                                                         | → `plugin-team/src/node/source.ts`（同名职责已在那里一半）                                                                                                                                                                                                                                                                                   |
+| `session-team.ts:59,100-131`                                                                              | 会话召唤文档 `team.json`；旧 `{team}` 格式解析；`TOPOS_TEAM` 作初值                                                                                                   | 文件改名 `session-summon.ts`，只存 G4 的 opaque 引用；**旧 `{team}` 格式与 `TOPOS_TEAM` 直接删**（§23.3 旧会话拒收，env 初值属平台配置兼容）                                                                                                                                                                                                 |
+| `summon.ts:57-72,159-213,218,287-310,372-460,543-560,610-660`                                             | 召唤目录里团队一支：`teamDisplayOf`/`teamFromExpertPackage`、`source:'package'\|'team-md'`、`summonableTeams`、`TEAM_NEEDS`/`assertSummonCapable`                     | 团队目录 → Team 的 G4 `summonProvider` 贡献；`assertSummonCapable` 改为通用「provider 不 active 即不可召唤」（G4）；文案归 Team                                                                                                                                                                                                              |
+| `summon-rpc.ts:41-47`                                                                                     | `summon.*` 六条 RPC                                                                                                                                                   | 保留（通用），但返回体不再含 `teams` 分区：改 `items[]` + provider 自描述（G4）                                                                                                                                                                                                                                                              |
+| `summon-external-runtime.ts:47-48`                                                                        | 用 Team 的 `AgentProfile`/`createNodeAgentProfileSource` 解析「召唤一个工作区 Agent，它由外部运行时跑」                                                               | **[C8]** + 本片：Agent 档案是 Team 的（`agent.*` controls 归 Team），解析搬进 Team 的 summon provider；外部运行时由 G7 槽取得                                                                                                                                                                                                                |
+| `agent-delegate.ts:1-270`、`member-external-delegate.ts:1-140`                                            | 成员 delegate：本地 CLI 走 External 的 runner、A2A 走 Team 的 `probeA2aAgent`                                                                                         | A2A 半边 → Team；本地 CLI 半边 = Team↔External 跨 owner 适配 → **G7**（Team 提供 `@topos/plugin-team.member-runtimes` 槽，External 贡献；或复用 C8 EA-2 的 Work delegated-execution 槽）                                                                                                                                                     |
+| `session-logs.ts:21,61-72,268-285`                                                                        | 用 `memberSessionIdOf` 截记号、判派生会话、聚合 token                                                                                                                 | **[C5]** G5 通用派生会话记号；Host 不 import 任何 owner                                                                                                                                                                                                                                                                                      |
+| `external-conversation.ts:294-340`                                                                        | `task.origin === 'member'` 的帧日志写进 owner 会话                                                                                                                    | **[C8]**；本片要求 External 不再把成员执行帧直接写进父转录，而经 G7 交给 Team（见 §3.3 member-turns）                                                                                                                                                                                                                                        |
+| `plugin-run-preparation.ts:12`、`plugin-platform.ts:8-17`、`plugin-agent-access.ts:4-18`、`types.ts:2,76` | 读/写/选择 `SummonRef`                                                                                                                                                | 跟随 G4 改形状，无 Team 分支                                                                                                                                                                                                                                                                                                                 |
+| `control.ts:378-388`、`run-wiring-types.ts:11`                                                            | 注释提到早已删除的 `team.*` RPC / Team 外部成员                                                                                                                       | 删注释                                                                                                                                                                                                                                                                                                                                       |
 
 ### 3.2 CLI（6 个生产文件，`package.json:44` + `vitest.config.ts:72-73`）
 
-| 文件:行 | 去向 |
-| --- | --- |
-| `commands/expert-team.ts:22-24,127-179`（`teamSuiteOf`） | → 删除；CLI 改走与 Host 同一条 run 贡献 + G4 opaque 引用 |
-| `commands/runtime-plugin-wiring.ts:15,118,161-163` | 删 `TEAM_CONFIG_KEY` 注入 |
-| `commands/runtime-capabilities.ts:43,158-159,192` | 删 `team` 能力分支 |
-| `commands/config.ts:51`、`commands/dispatch.ts:88` | `TOPOS_TEAM` → 通用 `TOPOS_SUMMON=<provider>:<id>`（**CLI 用法变化**，须在 dispatch 帮助里说清；或直接删，CLI 不再支持带队——需产品裁决，建议前者） |
-| `commands/scaffold.ts:57-109` | `teams/demo/TEAM.md` 脚手架 → Team 的 `cliCommands`/脚手架贡献，或删（建议删：`init` 不该替某个插件铺数据） |
-| `report/redact.ts:355-367` | `'member.wakeup'` 专表 → 删；改名后落进既有「一个键管全部扩展事件」分支（`redact.ts:390`）。**B1 若先改 redact 结构需对齐** |
+| 文件:行                                                  | 去向                                                                                                                                               |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `commands/expert-team.ts:22-24,127-179`（`teamSuiteOf`） | → 删除；CLI 改走与 Host 同一条 run 贡献 + G4 opaque 引用                                                                                           |
+| `commands/runtime-plugin-wiring.ts:15,118,161-163`       | 删 `TEAM_CONFIG_KEY` 注入                                                                                                                          |
+| `commands/runtime-capabilities.ts:43,158-159,192`        | 删 `team` 能力分支                                                                                                                                 |
+| `commands/config.ts:51`、`commands/dispatch.ts:88`       | `TOPOS_TEAM` → 通用 `TOPOS_SUMMON=<provider>:<id>`（**CLI 用法变化**，须在 dispatch 帮助里说清；或直接删，CLI 不再支持带队——需产品裁决，建议前者） |
+| `commands/scaffold.ts:57-109`                            | `teams/demo/TEAM.md` 脚手架 → Team 的 `cliCommands`/脚手架贡献，或删（建议删：`init` 不该替某个插件铺数据）                                        |
+| `report/redact.ts:355-367`                               | `'member.wakeup'` 专表 → 删；改名后落进既有「一个键管全部扩展事件」分支（`redact.ts:390`）。**B1 若先改 redact 结构需对齐**                        |
 
 ### 3.3 App（≈75 个生产文件；`package.json:58`、`vitest.alias.ts:69-71,80`）
 
@@ -81,12 +81,12 @@
 - **Team 活动面板链** → Team `conversation-inspector` surface（G2）+ topic（G3）：
   `model/activity/team-activity-data.ts`（`:38` import `memberOfRef`，`:546`）、`team-dag-geometry.ts`、
   `team-experts.ts:76`、`team-board-data.ts:13,23-87`、`ui/activity/Team{ActivityPanel,Dag,LeaderCard,MemberCard,Roster,TaskChip,TaskDetail,Board}.tsx`
-  + `team-activity.module.css`/`team-board.module.css`、`application/activity/use-team-board.ts:16-208`（`:206-208` 解释
-  `blackboard_write/read` 工具名与 `member` 终态）、`data/activity/board-{commands,parse}.ts`（`:19` 调
-  `team.blackboard.read`）、`data/conversation-service.ts:5,29` + `model/conversation-service.ts:2,11-16`（`readTeamBoard`）、
-  `app/composition/live-state.ts:33-39,140,230,299`（`live.board`）、`AppWorkspace.tsx:73,356-362,544`、
-  `ConversationWorkspace.tsx:20,55`、`ConversationInspector.tsx:9,176,203`、`ConversationMonitor.tsx:10,26,36,99-100`、
-  `conversation-monitor-model.ts:5,33`（`MonitorModuleId` 含 `'team'`）。
+  - `team-activity.module.css`/`team-board.module.css`、`application/activity/use-team-board.ts:16-208`（`:206-208` 解释
+    `blackboard_write/read` 工具名与 `member` 终态）、`data/activity/board-{commands,parse}.ts`（`:19` 调
+    `team.blackboard.read`）、`data/conversation-service.ts:5,29` + `model/conversation-service.ts:2,11-16`（`readTeamBoard`）、
+    `app/composition/live-state.ts:33-39,140,230,299`（`live.board`）、`AppWorkspace.tsx:73,356-362,544`、
+    `ConversationWorkspace.tsx:20,55`、`ConversationInspector.tsx:9,176,203`、`ConversationMonitor.tsx:10,26,36,99-100`、
+    `conversation-monitor-model.ts:5,33`（`MonitorModuleId` 含 `'team'`）。
 - **成员转录卡链** → Team `transcript-card` 实时实例（G1）：`model/transcript/transcript-member.ts`、
   `member-turns.ts:115`（与 External DTO 的跨 owner join）、`transcript-model.ts:212-216,717`、
   `transcript-types.ts:14`（`GuiRowKind:'member'`）、`transcript-groups.ts:34-38`、`ui/transcript/AppTranscript.tsx:26,46,163,187,456,717,763-769,937,1005,1034,1257-1267`
@@ -124,6 +124,7 @@
 （`PresentationCard.tsx` + `extensionDisplayEvent`），`surface-instance` 与 `presentation.read` 零消费者
 （`PluginSurfaceHost.tsx:228-300` 无 `presentation.*`）。§12.4 的 handle 绑定 `eventSeq`，但 member 帧是
 **不落父日志的 agent 帧**，没有 eventSeq。最小设计：
+
 - 扩展帧可带封存 `uiPresentation`（沿用 `UiPresentationV1`，`payloadRef.kind:'inline'`，限 64 KiB）与一个
   owner 自定的不透明 `presentationKey`；
 - App 只做一件通用事：**同 `(pluginId, presentationKey)` 后到者替换先到者**，位置取首帧位置。乱序合并、
@@ -150,6 +151,7 @@ surface 请求 `control.subscribe{topic}` → 校验 topic ∈ 本插件 manifes
 
 **G4 开放召唤引用 + summon provider 贡献（硬阻塞；与 [A1]「召唤只读 catalog generation」同改）。** §18 第 19
 行已裁定「summon 闭合枚举 → 不透明 extension key」。最小设计：
+
 - `SummonRef = { provider: 'expert-package' | PluginId; id: string }`；平台只认识 `expert-package`
   （任何 `manifest.kind` 的专家包都按包召唤，persona 与 `selectedExpertPackageId` 照旧）；
 - 插件以 `summonProviders` 贡献 `list(workspace) → SummonListing[]`（listing 自带 `icon`、`kindLabel`、
@@ -262,13 +264,13 @@ pnpm --filter @topos/plugin-team test && pnpm --filter @topos/plugin-acceptance 
 
 ## 8. UX 初稿判定
 
-| 改动 | 视觉 | 是否需事前初稿 |
-| --- | --- | --- |
-| 活动面板迁 `conversation-inspector`（G2） | 位置、标题、DAG、名册、黑板不变 | 主体标「**前后截图等价**」（亮/暗 × 1440/390 各一对，PR 内嵌）；**但 iframe 加载中/崩溃/插件停用这三态是新增可见态，须出 UX 初稿**（可复用 S-APP-02 容器语言，写进本 change design §12.5） |
-| 活动面板改走 `conversation-overlay`（备选） | 入口/容器/焦点全变 | 完整初稿（gap 诊断 TS-2 已列清单） |
-| 成员团队卡（G1） | 目标严格等价 | 「前后截图等价」；若 G1 的「团队卡一张」导致成组位置变化（R2），必须先补初稿再实现 |
-| 召唤目录/芯片/详情（G4） | 图标与「Agent 小队」文案改由 provider 声明，屏幕不变 | 「前后截图等价」 |
-| CLI `TOPOS_SUMMON` | 命令行用法变化 | 非界面；在 dispatch 帮助与 change design 写裁决 |
+| 改动                                        | 视觉                                                 | 是否需事前初稿                                                                                                                                                                             |
+| ------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 活动面板迁 `conversation-inspector`（G2）   | 位置、标题、DAG、名册、黑板不变                      | 主体标「**前后截图等价**」（亮/暗 × 1440/390 各一对，PR 内嵌）；**但 iframe 加载中/崩溃/插件停用这三态是新增可见态，须出 UX 初稿**（可复用 S-APP-02 容器语言，写进本 change design §12.5） |
+| 活动面板改走 `conversation-overlay`（备选） | 入口/容器/焦点全变                                   | 完整初稿（gap 诊断 TS-2 已列清单）                                                                                                                                                         |
+| 成员团队卡（G1）                            | 目标严格等价                                         | 「前后截图等价」；若 G1 的「团队卡一张」导致成组位置变化（R2），必须先补初稿再实现                                                                                                         |
+| 召唤目录/芯片/详情（G4）                    | 图标与「Agent 小队」文案改由 provider 声明，屏幕不变 | 「前后截图等价」                                                                                                                                                                           |
+| CLI `TOPOS_SUMMON`                          | 命令行用法变化                                       | 非界面；在 dispatch 帮助与 change design 写裁决                                                                                                                                            |
 
 ## 9. 与其它切片的冲突与依赖
 
@@ -294,17 +296,17 @@ pnpm --filter @topos/plugin-team test && pnpm --filter @topos/plugin-acceptance 
 
 ## 11. token 预估修正（原估 5–9 亿）
 
-| 块 | 估计（亿） |
-| --- | --- |
-| C6-1 成员事件迁出 + trajectory 同步 | 0.6–1.0 |
-| C6-2 `paths.teams` / 来源 | 0.2–0.4 |
-| C6-3 G4 召唤开放化（含 automation/ui 跟随） | 1.2–2.0 |
-| C6-4 Host/CLI 装配归零（含测试迁移；G5/G7 接口已存在时） | 0.8–1.3 |
-| C6-5 活动面板 surface（G2/G3 已存在时） | 0.8–1.2 |
-| C6-6 团队卡（G1 已存在时） | 0.8–1.4 |
-| C6-7/8 清零 + 门禁 + 删包构建 | 0.3–0.5 |
-| **小计（共享原语由别片提供）** | **4.7–7.8（前提：C4/C5/C8 接口按时就绪）** |
-| 若 C6 自建 G1（1.2–2.0）、G2（0.5–0.8）、G3（0.4–0.7） | **+2.1–3.5 → 约 7–11** |
+| 块                                                       | 估计（亿）                                 |
+| -------------------------------------------------------- | ------------------------------------------ |
+| C6-1 成员事件迁出 + trajectory 同步                      | 0.6–1.0                                    |
+| C6-2 `paths.teams` / 来源                                | 0.2–0.4                                    |
+| C6-3 G4 召唤开放化（含 automation/ui 跟随）              | 1.2–2.0                                    |
+| C6-4 Host/CLI 装配归零（含测试迁移；G5/G7 接口已存在时） | 0.8–1.3                                    |
+| C6-5 活动面板 surface（G2/G3 已存在时）                  | 0.8–1.2                                    |
+| C6-6 团队卡（G1 已存在时）                               | 0.8–1.4                                    |
+| C6-7/8 清零 + 门禁 + 删包构建                            | 0.3–0.5                                    |
+| **小计（共享原语由别片提供）**                           | **4.7–7.8（前提：C4/C5/C8 接口按时就绪）** |
+| 若 C6 自建 G1（1.2–2.0）、G2（0.5–0.8）、G3（0.4–0.7）   | **+2.1–3.5 → 约 7–11**                     |
 
 §23.3 省掉了 compat 物化与旧历史 receipt（gap 诊断 TS-1 的一半与 TS-4 的 frozen 部分，约 −1.5 亿），但 G4
 召唤开放化是原估未计入的新增项（+1.2–2.0 亿），两者大体对冲。原估下限 5 亿只在 G1–G3 全由别片承担时成立。

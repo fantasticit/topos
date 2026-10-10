@@ -26,26 +26,26 @@
 
 ### 1.1 Desktop（Tauri / Rust / 配置）——全部要改
 
-| 文件:行 | 现状 | 处置 |
-| --- | --- | --- |
-| `src-tauri/src/lib.rs:29` | `mod desktop_pet_pointer;` | 换成 `mod surface_window;` |
-| `lib.rs:68,72-79` | `INVOKE_ALLOWLIST` 中 9 条 `*desktop_pet*` | 删除；加入 §2.3 列的通用命令 |
-| `lib.rs:83` | `DESKTOP_PET_VISIBILITY_REQUEST` 事件 | 删除；改为 `surface-window-close-requested` |
-| `lib.rs:166-170,182` | `Daemon` 上的 3 个 pet `AtomicBool` 和可见性 DTO | 删除；改由 `surface_window::Registry` 管理状态 |
-| `lib.rs:238-410` | 可见、缩放、几何、位置、光标、命中区、忙碌共 8 条 command，尺寸常量 `DESKTOP_PET_*`（273-278），`desktop_pet_window_size` | 删除。尺寸公式归插件所有，Rust 只按 manifest 声明的上下限做钳制 |
-| `lib.rs:411-446` | 透明度强制（macOS objc） | 泛化为 `surface_window::enforce_transparency(&WebviewWindow)`，对 `transparent:true` 的窗口执行 |
-| `lib.rs:1514-1525` | `close_behavior(bg, pet_independent, pet_visible, tray)` | 改为 `close_behavior(bg, resident_window_visible, tray)` |
-| `lib.rs:1622,1656-1667,1673,1679` | 注册 PointerState、handler，setup 中启动透明度与 pointer 线程 | 改成按需启动：第一个设了交互区的窗口出现时才起 |
-| `lib.rs:1742-1760,1775-1787` | `CloseRequested` 里按标签 `"desktop-pet"` 走分支，主窗口关闭时读 pet 状态 | 改为按标签前缀 `surface-window-` 分支，把事件发给 main；主窗口改读 registry 的 `any_resident_visible()` |
-| `lib.rs:1826-1840,1851-1867`（tests） | `独立桌宠窗口随缩放同步尺寸`；`close_behavior` 四参断言 | 删掉前者；后者改成三参表格 |
-| `src-tauri/src/desktop_pet_pointer.rs`（148 行） | 60ms 光标轮询 + `decide_ignore` | 文件改名为 `surface_window/pointer.rs`；`decide_ignore` 纯函数和它的测试保留，窗口来源改为 registry 里每个开了 passthrough 的窗口 |
-| `src-tauri/src/taskbar_icon.rs:28-30,299` | `theme_for_window` 只认 `main`；测试写死了 `"desktop-pet"` | 逻辑不动，测试标签换成合成的 `surface-window-1` |
-| `src-tauri/tauri.conf.json:29-49`、`tauri.windows.conf.json:18-20` | 静态的 `desktop-pet` 窗口 | 删除，改为运行时用 `WebviewWindowBuilder` 创建 |
-| `src-tauri/capabilities/default.json:4` | `"windows": ["main","desktop-pet"]` | 改为 `["main"]`，另建 `capabilities/surface-window.json`，用 glob `surface-window-*`，只授 §2.3 里自限定的那几条命令 |
-| `src/invoke-allowlist.ts:35,40-47` | TS 镜像 | 与 Rust 同步 |
-| `test/standalone-pet-window.test.ts`（整个文件） | 断言静态窗口配置 | 删除，由 §3.2 的新用例替代 |
-| `test/daemon-shell.test.ts:158-168` | 读源码断言 pet 可见性补偿逻辑 | 删除；补偿逻辑改由 Rust 用例覆盖 |
-| `test/page-credentials.test.ts:87` | `topos-plugin:` 方案 | 不归 C9，见 §5 冲突 A2 |
+| 文件:行                                                            | 现状                                                                                                                      | 处置                                                                                                                              |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `src-tauri/src/lib.rs:29`                                          | `mod desktop_pet_pointer;`                                                                                                | 换成 `mod surface_window;`                                                                                                        |
+| `lib.rs:68,72-79`                                                  | `INVOKE_ALLOWLIST` 中 9 条 `*desktop_pet*`                                                                                | 删除；加入 §2.3 列的通用命令                                                                                                      |
+| `lib.rs:83`                                                        | `DESKTOP_PET_VISIBILITY_REQUEST` 事件                                                                                     | 删除；改为 `surface-window-close-requested`                                                                                       |
+| `lib.rs:166-170,182`                                               | `Daemon` 上的 3 个 pet `AtomicBool` 和可见性 DTO                                                                          | 删除；改由 `surface_window::Registry` 管理状态                                                                                    |
+| `lib.rs:238-410`                                                   | 可见、缩放、几何、位置、光标、命中区、忙碌共 8 条 command，尺寸常量 `DESKTOP_PET_*`（273-278），`desktop_pet_window_size` | 删除。尺寸公式归插件所有，Rust 只按 manifest 声明的上下限做钳制                                                                   |
+| `lib.rs:411-446`                                                   | 透明度强制（macOS objc）                                                                                                  | 泛化为 `surface_window::enforce_transparency(&WebviewWindow)`，对 `transparent:true` 的窗口执行                                   |
+| `lib.rs:1514-1525`                                                 | `close_behavior(bg, pet_independent, pet_visible, tray)`                                                                  | 改为 `close_behavior(bg, resident_window_visible, tray)`                                                                          |
+| `lib.rs:1622,1656-1667,1673,1679`                                  | 注册 PointerState、handler，setup 中启动透明度与 pointer 线程                                                             | 改成按需启动：第一个设了交互区的窗口出现时才起                                                                                    |
+| `lib.rs:1742-1760,1775-1787`                                       | `CloseRequested` 里按标签 `"desktop-pet"` 走分支，主窗口关闭时读 pet 状态                                                 | 改为按标签前缀 `surface-window-` 分支，把事件发给 main；主窗口改读 registry 的 `any_resident_visible()`                           |
+| `lib.rs:1826-1840,1851-1867`（tests）                              | `独立桌宠窗口随缩放同步尺寸`；`close_behavior` 四参断言                                                                   | 删掉前者；后者改成三参表格                                                                                                        |
+| `src-tauri/src/desktop_pet_pointer.rs`（148 行）                   | 60ms 光标轮询 + `decide_ignore`                                                                                           | 文件改名为 `surface_window/pointer.rs`；`decide_ignore` 纯函数和它的测试保留，窗口来源改为 registry 里每个开了 passthrough 的窗口 |
+| `src-tauri/src/taskbar_icon.rs:28-30,299`                          | `theme_for_window` 只认 `main`；测试写死了 `"desktop-pet"`                                                                | 逻辑不动，测试标签换成合成的 `surface-window-1`                                                                                   |
+| `src-tauri/tauri.conf.json:29-49`、`tauri.windows.conf.json:18-20` | 静态的 `desktop-pet` 窗口                                                                                                 | 删除，改为运行时用 `WebviewWindowBuilder` 创建                                                                                    |
+| `src-tauri/capabilities/default.json:4`                            | `"windows": ["main","desktop-pet"]`                                                                                       | 改为 `["main"]`，另建 `capabilities/surface-window.json`，用 glob `surface-window-*`，只授 §2.3 里自限定的那几条命令              |
+| `src/invoke-allowlist.ts:35,40-47`                                 | TS 镜像                                                                                                                   | 与 Rust 同步                                                                                                                      |
+| `test/standalone-pet-window.test.ts`（整个文件）                   | 断言静态窗口配置                                                                                                          | 删除，由 §3.2 的新用例替代                                                                                                        |
+| `test/daemon-shell.test.ts:158-168`                                | 读源码断言 pet 可见性补偿逻辑                                                                                             | 删除；补偿逻辑改由 Rust 用例覆盖                                                                                                  |
+| `test/page-credentials.test.ts:87`                                 | `topos-plugin:` 方案                                                                                                      | 不归 C9，见 §5 冲突 A2                                                                                                            |
 
 ### 1.2 App——生产代码清零
 
@@ -61,6 +61,7 @@
   - `features/preferences/data/desktop-pet-control.ts`
 
   这些文件里的可见字节要逐字节搬进插件（§2.4）。
+
 - 需要修改的文件：
   - `features/conversation/index.ts:7-11`、`application/index.ts:5`：删导出。
   - `app/composition/use-current-session.ts:2,53-59`：删除同步。
@@ -129,15 +130,15 @@
 
 ### 2.3 Tauri 侧命令与事件（名称不含插件领域词）
 
-| 命令 | 调用方 | 语义 |
-| --- | --- | --- |
-| `surface_window_open({instanceId,url,options})` | 仅 main | 用 `WebviewWindowBuilder` 创建标签为 `surface-window-<n>` 的窗口。`url` 只能是 App 自己的 `index.html?surface-window=…`。选项先按上限钳制：透明、置顶、跳过任务栏、无边框、不可缩放、不抢焦点、初始隐藏 |
-| `surface_window_close({label})` | 仅 main | 销毁窗口，回收它的交互区 |
-| `surface_window_set_visible({visible})` | 自身 | 首次显示前先做透明度强制 |
-| `surface_window_set_size({width,height})` | 自身 | 按登记的上限钳制，越界时报错 |
-| `surface_window_geometry()` / `surface_window_cursor()` | 自身 | 返回逻辑坐标：窗口与工作区 / 全局光标 |
-| `surface_window_set_position({x,y})` | 自身 | 位置限定在工作区内 |
-| `surface_window_set_interactive_region({rect?})` / `surface_window_set_pointer_capture({captured})` | 自身，且 `passthrough:true` | 区外点击穿透 / 原 input-busy |
+| 命令                                                                                                | 调用方                      | 语义                                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `surface_window_open({instanceId,url,options})`                                                     | 仅 main                     | 用 `WebviewWindowBuilder` 创建标签为 `surface-window-<n>` 的窗口。`url` 只能是 App 自己的 `index.html?surface-window=…`。选项先按上限钳制：透明、置顶、跳过任务栏、无边框、不可缩放、不抢焦点、初始隐藏 |
+| `surface_window_close({label})`                                                                     | 仅 main                     | 销毁窗口，回收它的交互区                                                                                                                                                                                |
+| `surface_window_set_visible({visible})`                                                             | 自身                        | 首次显示前先做透明度强制                                                                                                                                                                                |
+| `surface_window_set_size({width,height})`                                                           | 自身                        | 按登记的上限钳制，越界时报错                                                                                                                                                                            |
+| `surface_window_geometry()` / `surface_window_cursor()`                                             | 自身                        | 返回逻辑坐标：窗口与工作区 / 全局光标                                                                                                                                                                   |
+| `surface_window_set_position({x,y})`                                                                | 自身                        | 位置限定在工作区内                                                                                                                                                                                      |
+| `surface_window_set_interactive_region({rect?})` / `surface_window_set_pointer_capture({captured})` | 自身，且 `passthrough:true` | 区外点击穿透 / 原 input-busy                                                                                                                                                                            |
 
 事件 `surface-window-close-requested {label}` 用 `emit_to` 发给 main。`resident:true` 的窗口可见时，关闭主窗口
 只隐藏不退出；托盘约束（`lib.rs:1520`）不变。`resident` 取代 `petIndependent`。
@@ -283,12 +284,12 @@ Rust 新模块 `src-tauri/src/surface_window/{mod.rs,pointer.rs,limits.rs}`：
 
 ### 4.4 Vitest alias 与平台包依赖（本基线；C 系列落地后应自动缩小）
 
-| 平台包 | package.json 中的具体插件依赖 | vitest/tsconfig alias |
-| --- | --- | --- |
-| host | subagent、team、artifact、external-agent，dev 依赖 work | `vitest.config.ts:27,31,89-93`；`tsconfig.json:21`（work） |
-| cli | subagent、team、artifact、external-agent | `vitest.config.ts:24-32,71-74` |
-| app | desktop-pet（C9）、subagent、team | `vitest.alias.ts:69-80,92` |
-| core、desktop | 无 | 无 |
+| 平台包        | package.json 中的具体插件依赖                           | vitest/tsconfig alias                                      |
+| ------------- | ------------------------------------------------------- | ---------------------------------------------------------- |
+| host          | subagent、team、artifact、external-agent，dev 依赖 work | `vitest.config.ts:27,31,89-93`；`tsconfig.json:21`（work） |
+| cli           | subagent、team、artifact、external-agent                | `vitest.config.ts:24-32,71-74`                             |
+| app           | desktop-pet（C9）、subagent、team                       | `vitest.alias.ts:69-80,92`                                 |
+| core、desktop | 无                                                      | 无                                                         |
 
 D1 的判据：这张表全部为零。只允许出现 `plugin-{contract,runtime,node-api,ui-api}`。门禁复用
 `platform-plugin-ownership` 的 metadata 扫描。
@@ -333,15 +334,15 @@ D1 落门禁：`sidecar-bundle.test.ts` 加一条「`DESKTOP_CATALOG_PACKAGES �
 
 ## 5. 与其它切片的冲突
 
-| 对象 | 冲突点 | 建议 |
-| --- | --- | --- |
-| A1 | `kernel-plugins.ts` 的 `workspacePromptDirs`；Host `/plugin-asset` | A1 负责删除；D1 只验证 |
-| A2 | App `plugin-surface.ts` 与 Rust `topos-plugin` 协议、CSP | 由 A2 一起删，在 A2 诊断中写明 |
-| A3 | `pluginPromptFlag` 随 `kernel-plugin-contrib.ts` 一起被删 | A3 必须保留稳定出口，否则 host 和 cli 构建失败 |
-| B1 | 桌宠安装工具的 legacy v1 展示 fallback；`stage-legacy-ownership-release.mjs` | B1 负责，C9 不碰 |
-| B1 | 协议版本 | B1 改的是会话协议主版本；C9 改的是 surface 协议次版本（1.1），两者独立，但都要更新 CLAUDE.md 的协议段落，注意合并 |
-| C1–C8 | `process-names.ts`、Host/CLI 的 `package.json` 与 vitest alias、run-wiring 与 summon（`capabilityBlocksOf` 的消费者） | C 系列各删各的行；D1 最后做 |
-| C9 ↔ D1 | 根 `test:tools` 过滤器；`tauri.conf` CSP | C9 改 `test:tools`；D1 只验证 |
+| 对象    | 冲突点                                                                                                                | 建议                                                                                                              |
+| ------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| A1      | `kernel-plugins.ts` 的 `workspacePromptDirs`；Host `/plugin-asset`                                                    | A1 负责删除；D1 只验证                                                                                            |
+| A2      | App `plugin-surface.ts` 与 Rust `topos-plugin` 协议、CSP                                                              | 由 A2 一起删，在 A2 诊断中写明                                                                                    |
+| A3      | `pluginPromptFlag` 随 `kernel-plugin-contrib.ts` 一起被删                                                             | A3 必须保留稳定出口，否则 host 和 cli 构建失败                                                                    |
+| B1      | 桌宠安装工具的 legacy v1 展示 fallback；`stage-legacy-ownership-release.mjs`                                          | B1 负责，C9 不碰                                                                                                  |
+| B1      | 协议版本                                                                                                              | B1 改的是会话协议主版本；C9 改的是 surface 协议次版本（1.1），两者独立，但都要更新 CLAUDE.md 的协议段落，注意合并 |
+| C1–C8   | `process-names.ts`、Host/CLI 的 `package.json` 与 vitest alias、run-wiring 与 summon（`capabilityBlocksOf` 的消费者） | C 系列各删各的行；D1 最后做                                                                                       |
+| C9 ↔ D1 | 根 `test:tools` 过滤器；`tauri.conf` CSP                                                                              | C9 改 `test:tools`；D1 只验证                                                                                     |
 
 ## 6. 风险
 
@@ -393,7 +394,7 @@ pnpm --filter @topos/plugin-acceptance test
 
 ## 9. Token 预估修正
 
-| 切片 | 原估 | 修正 | 依据 |
-| --- | --- | --- | --- |
-| C9 | 4–8 亿 | **5–8 亿** | 下限上调，因为多了三件事：surface 协议推送（1.1）、插件包新的 browser 测试配置、透明 iframe spike（两个平台）。上限不变，因为 companion 已经排除，Host 只剩不到 1 亿的工作量。如果 spike 失败需要重新裁决，另加 1–2 亿 |
-| D1 | 3–5 亿 | **2–4 亿** | `CAPABILITY_BLOCKS` 与静态 prompt 已基本清零，`lazySurface` 是死代码。主要成本在三处：capability RPC 并入 `plugin.*`（App 的 capabilities 功能和 9 个 Host 消费者）、删包脚本（九次运行很耗墙钟时间，但 token 消耗低）、App 空 catalog bundle 门禁。前提是 C1–C8 把各自的 alias、依赖和文案行都清掉；如果它们没清干净，按每个插件约 0.2 亿往回加 |
+| 切片 | 原估   | 修正       | 依据                                                                                                                                                                                                                                                                                                                                             |
+| ---- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| C9   | 4–8 亿 | **5–8 亿** | 下限上调，因为多了三件事：surface 协议推送（1.1）、插件包新的 browser 测试配置、透明 iframe spike（两个平台）。上限不变，因为 companion 已经排除，Host 只剩不到 1 亿的工作量。如果 spike 失败需要重新裁决，另加 1–2 亿                                                                                                                           |
+| D1   | 3–5 亿 | **2–4 亿** | `CAPABILITY_BLOCKS` 与静态 prompt 已基本清零，`lazySurface` 是死代码。主要成本在三处：capability RPC 并入 `plugin.*`（App 的 capabilities 功能和 9 个 Host 消费者）、删包脚本（九次运行很耗墙钟时间，但 token 消耗低）、App 空 catalog bundle 门禁。前提是 C1–C8 把各自的 alias、依赖和文案行都清掉；如果它们没清干净，按每个插件约 0.2 亿往回加 |

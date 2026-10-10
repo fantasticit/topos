@@ -28,17 +28,17 @@
 
 ### 2.1 Core（`packages/topos-core`）
 
-| 位置 | 内容 | 去向 |
-| --- | --- | --- |
-| `src/session/types.ts:165-191` | `MEMORY_SCOPES`/`MemoryScope`/`MemoryInjectedEvent` | 删除；owner 自持（§3.1） |
-| `src/session/types.ts:522` | `SessionEvent` 联合中的 `MemoryInjectedEvent` | 删除 |
-| `src/session/index.ts:26,27,57`、`src/index.ts:241,242,280` | 上述三符号导出 | 删除 |
-| `src/observability/replay.ts:291-298` | `legacyNativeEntryOf` 的 `memory.injected` 分支 | **由 B1 删除**（canonical fallback） |
-| `src/observability/types.ts:14,340,440-445` | `REPLAY_ENTRY_KINDS` 的 `'memory'` 与条目形状 | 删除（C2-1） |
-| `src/observability/replay-entry-validation.ts:11-16,151-152,255` | `memory` kind 校验 | 删除（C2-1） |
-| `src/scope/home.ts:8,12,46,59,156,170` | `UserPaths.memoryDir`、`WorkspacePaths.memory` | 换成通用 `dataDir(name)`（§4.3） |
-| `src/composition/interceptors.ts:119-140,161` | `RUN_INTERCEPTOR_ORDERS['memory-injection'|'memory-organizer']` | 中性座次名（§4.4） |
-| 注释：`extension/index.ts:50`、`composition/tools.ts:234-240`、`prompt-flags.ts:18`、`prompt/watch.ts:57,131`、`scope/runtime-access.ts:399`、`session/derive.ts:247`、`session/model-visible.ts:282`、`index.ts:458-461` | 点名 Memory 包/事件 | 改中性措辞；`protocol/version.ts:297-305` 与 `kernel-plugin-contrib.ts:203` 由 B1/A3 改写或删除 |
+| 位置                                                                                                                                                                                                                      | 内容                                                | 去向                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `src/session/types.ts:165-191`                                                                                                                                                                                            | `MEMORY_SCOPES`/`MemoryScope`/`MemoryInjectedEvent` | 删除；owner 自持（§3.1）                                                                        |
+| `src/session/types.ts:522`                                                                                                                                                                                                | `SessionEvent` 联合中的 `MemoryInjectedEvent`       | 删除                                                                                            |
+| `src/session/index.ts:26,27,57`、`src/index.ts:241,242,280`                                                                                                                                                               | 上述三符号导出                                      | 删除                                                                                            |
+| `src/observability/replay.ts:291-298`                                                                                                                                                                                     | `legacyNativeEntryOf` 的 `memory.injected` 分支     | **由 B1 删除**（canonical fallback）                                                            |
+| `src/observability/types.ts:14,340,440-445`                                                                                                                                                                               | `REPLAY_ENTRY_KINDS` 的 `'memory'` 与条目形状       | 删除（C2-1）                                                                                    |
+| `src/observability/replay-entry-validation.ts:11-16,151-152,255`                                                                                                                                                          | `memory` kind 校验                                  | 删除（C2-1）                                                                                    |
+| `src/scope/home.ts:8,12,46,59,156,170`                                                                                                                                                                                    | `UserPaths.memoryDir`、`WorkspacePaths.memory`      | 换成通用 `dataDir(name)`（§4.3）                                                                |
+| `src/composition/interceptors.ts:119-140,161`                                                                                                                                                                             | `RUN_INTERCEPTOR_ORDERS['memory-injection'          | 'memory-organizer']`                                                                            | 中性座次名（§4.4） |
+| 注释：`extension/index.ts:50`、`composition/tools.ts:234-240`、`prompt-flags.ts:18`、`prompt/watch.ts:57,131`、`scope/runtime-access.ts:399`、`session/derive.ts:247`、`session/model-visible.ts:282`、`index.ts:458-461` | 点名 Memory 包/事件                                 | 改中性措辞；`protocol/version.ts:297-305` 与 `kernel-plugin-contrib.ts:203` 由 B1/A3 改写或删除 |
 
 ### 2.2 Host（`packages/topos-host`）——代码已清零，只剩共享口子与测试数据
 
@@ -262,14 +262,14 @@ JSON 安全化）。声明式而非 owner 回调：不需要在 App 侧执行插
 
 ## 5. 测试删改汇总
 
-| 动作 | 用例 |
-| --- | --- |
-| 删 | Core `memory` kind 的 replay/validation 用例；`out-of-scope`/`scope` 中为 `memory.injected`/`MEMORY_SCOPES` 预留的断言；App `MEMORY_SCOPE_LABELS` 断言；Host `control-desktop-rpc` 负向断言（并入门禁） |
-| 由 B1 删 | Core v1 `memory.injected` 夹具行；CLI `replay.test.ts:387`；acceptance `memory-event-replay-wire` |
-| 搬 | App `test/features/memory/**`、`integration/memory-settings.test.tsx` → `plugin-memory/test/surface/**` |
-| 改中性 | Host `model*.test.ts`、CLI `redact`/`turn-budget`、Core `extension-events.test.ts:31-63` 的 `topos-memory.recalled` |
-| 新增 Red | §3.0 两条安全用例；Core「入口零记忆词汇」；`dataDir` 契约与路径等价；replay presentation 通用渲染；descriptor summary 回执；surface Wire；§7 领域字节门禁 |
-| 变异 | 仅 C2-0 安全逻辑与 §7 门禁（各改坏一处、记录红的条数、逐字节还原）；纯删除以删包构建为证据 |
+| 动作     | 用例                                                                                                                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 删       | Core `memory` kind 的 replay/validation 用例；`out-of-scope`/`scope` 中为 `memory.injected`/`MEMORY_SCOPES` 预留的断言；App `MEMORY_SCOPE_LABELS` 断言；Host `control-desktop-rpc` 负向断言（并入门禁） |
+| 由 B1 删 | Core v1 `memory.injected` 夹具行；CLI `replay.test.ts:387`；acceptance `memory-event-replay-wire`                                                                                                       |
+| 搬       | App `test/features/memory/**`、`integration/memory-settings.test.tsx` → `plugin-memory/test/surface/**`                                                                                                 |
+| 改中性   | Host `model*.test.ts`、CLI `redact`/`turn-budget`、Core `extension-events.test.ts:31-63` 的 `topos-memory.recalled`                                                                                     |
+| 新增 Red | §3.0 两条安全用例；Core「入口零记忆词汇」；`dataDir` 契约与路径等价；replay presentation 通用渲染；descriptor summary 回执；surface Wire；§7 领域字节门禁                                               |
+| 变异     | 仅 C2-0 安全逻辑与 §7 门禁（各改坏一处、记录红的条数、逐字节还原）；纯删除以删包构建为证据                                                                                                              |
 
 ## 6. 界面与 UX 初稿
 
@@ -322,15 +322,15 @@ JSON 安全化）。声明式而非 owner 回调：不需要在 App 侧执行插
 
 ## 9. 与其它切片的冲突
 
-| 切片 | 冲突点 | 处理 |
-| --- | --- | --- |
-| B1 | `replay.ts` canonical fallback、`plugin-memory/events.ts` legacy、v1 夹具、`@topos/ui` 工具点名表、`version.ts` 注释 | C2-1 在 B1 之后；B1 漏项由 C2-1 补删 |
-| A2 | `AppSettings.tsx`/`PluginCatalogPane.tsx`/斜杠命令来源 | C2-6/7 rebase 在 A2 之后 |
-| A3 | `kernel-plugin-contrib.ts` 删除 | 无需 C2 处理 |
-| C1 | `RUN_INTERCEPTOR_ORDERS` 改名（§4.4）；`plugin-context` 对 Memory 的 devDep 与 6 份测试 | C1 先做全量改名并把跨包用例迁入 acceptance；否则 C2-3 做全量改名并通知 C1 |
-| C3/C4/C5/C6/C7 | `REPLAY_ENTRY_KINDS`/`session-replay-view.ts`/`redact.ts` 的穷举表；`tool-input.ts#SUMMARIES`；§4.1/§4.2 原语 | 原语（C2-2 的类型部分、C2-5 的契约部分）单独提交并最先合，其余切片 rebase 复用；**禁止各片自造** |
-| D1 | `CAPABILITY_BLOCKS`/`host-capabilities`、acceptance alias 与包依赖收尾 | C2 只删 Memory 自身 alias；通用退役归 D1 |
-| image-understanding（已关闭行） | C2-0 改动其插件包 | 关闭行不回滚为「待迁出」；在台账行为证据里追加安全修复证据 |
+| 切片                            | 冲突点                                                                                                               | 处理                                                                                             |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| B1                              | `replay.ts` canonical fallback、`plugin-memory/events.ts` legacy、v1 夹具、`@topos/ui` 工具点名表、`version.ts` 注释 | C2-1 在 B1 之后；B1 漏项由 C2-1 补删                                                             |
+| A2                              | `AppSettings.tsx`/`PluginCatalogPane.tsx`/斜杠命令来源                                                               | C2-6/7 rebase 在 A2 之后                                                                         |
+| A3                              | `kernel-plugin-contrib.ts` 删除                                                                                      | 无需 C2 处理                                                                                     |
+| C1                              | `RUN_INTERCEPTOR_ORDERS` 改名（§4.4）；`plugin-context` 对 Memory 的 devDep 与 6 份测试                              | C1 先做全量改名并把跨包用例迁入 acceptance；否则 C2-3 做全量改名并通知 C1                        |
+| C3/C4/C5/C6/C7                  | `REPLAY_ENTRY_KINDS`/`session-replay-view.ts`/`redact.ts` 的穷举表；`tool-input.ts#SUMMARIES`；§4.1/§4.2 原语        | 原语（C2-2 的类型部分、C2-5 的契约部分）单独提交并最先合，其余切片 rebase 复用；**禁止各片自造** |
+| D1                              | `CAPABILITY_BLOCKS`/`host-capabilities`、acceptance alias 与包依赖收尾                                               | C2 只删 Memory 自身 alias；通用退役归 D1                                                         |
+| image-understanding（已关闭行） | C2-0 改动其插件包                                                                                                    | 关闭行不回滚为「待迁出」；在台账行为证据里追加安全修复证据                                       |
 
 ## 10. token 预估修正
 

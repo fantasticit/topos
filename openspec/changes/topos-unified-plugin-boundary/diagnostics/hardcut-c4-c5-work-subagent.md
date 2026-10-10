@@ -26,29 +26,29 @@
    `WorkItemView` 和 `work.delta`。所以 C4 只能先让 App 临时改从 owner 的浏览器安全子入口 `./wire` 取类型；
    这条临时 import 由 C6 消掉。在这之前 Work 行不得标为关闭。
 6. 关闭判据「删包后构建通过」对 Work 要**按依赖闭包执行**：`subagent / team / workflow / context /
-   memory / external-agent` 的 `package.json` 都依赖 `@topos/plugin-work`，单删 work 根本建不起来。
+memory / external-agent` 的 `package.json` 都依赖 `@topos/plugin-work`，单删 work 根本建不起来。
 
 ## 1. 当前在写 vs 纯 v1 历史（Core）
 
-| 位置 | 性质 | 处置 |
-| --- | --- | --- |
-| `protocol/work.ts` 全文（306 行；`WorkItemView`、`work.delta/focus` 及其构造器） | **当前在写** | C4 迁入 `plugin-work/src/wire/view.ts` |
-| `protocol/work-sync.ts` 全文（`diffWorkItemViews` / `applyWorkDelta`） | **当前在写**（publish.ts、App work-tree.ts:25） | C4 迁入 `plugin-work/src/wire/sync.ts` |
-| `protocol/subagent.ts` 全文（284 行） | **当前在写**；其中 `mode:'continuable'` 闭集（:44-63 后记）**只服务 v1 历史** | C5 迁入 `plugin-subagent/src/wire.ts`，同时删掉 `continuable` 和 `isRootSubagent`（只有 core 测试在用） |
-| `protocol/events.ts:13-14,426-437,492-496` | 当前联合成员 | C4/C5 删除（注意与 B1 改 KNOWN 表冲突，见 §9） |
-| `protocol/index.ts:19,21` | 导出 | C4/C5 删除 |
-| `protocol/version.ts:75-118,175,203-205,252-275,327-363` 次版本史 | **纯 v1 历史** | B1 改写 |
-| `session/types.ts:192-197`（`WorkInjectedEvent`）、`:213-246`（`SubagentReportEvent`）、`:273,275` | **当前在写** | C4/C5 改为 `ExtensionEvent`（见 §4.2 / §5.2） |
-| `session/index.ts:52`、`index.ts:275,485-494`、`extension/index.ts:54-62,165` | 导出与注释 | C4/C5 |
-| `session/replay.ts:106-140`（`subagent.report` → AgentEvent） | 当前会话的重放投影 | C5 删除，改由封存的 `uiPresentation` 走 `persistentUiEvents`（`replay.ts:295-320`，已存在） |
-| `session/model-visible.ts:279-283` | 注释 | C4/C5 |
-| `observability/replay.ts:283-320` `legacyNativeEntryOf` | **v1 canonical fallback** | **B1 删除** |
-| `observability/types.ts:341,446`（`'work'`）、`:361,516`（`'subagent-report'`） | 当前插件 `replayEntry` 还在产出这两档 | C4/C5：改走 `kind:'other'` + `extensionPayload`（`replay.ts:470-490` 已存在） |
-| `observability/replay-entry-validation.ts:212-221,293` | 同上 | C5 删除（Work 那一档同理由 C4 删） |
-| `observability/stats.ts:298-303`、`types.ts:105-109` `SubagentStats`、`index.ts:42` | 当前统计 | C5 → G5 |
-| `observability/segments.ts:167,209,239-243`、`inspect.ts:65-87,132-142`、`types.ts:240-290`（`CHILD_ATTRIBUTIONS:'report'`、`ChildRunUsage.subagentId`、`ChildSessionLog.subagentId`） | 「派生运行类型」本体 | C5 → G4 |
-| `composition/interceptors.ts:91,119-125` `RUN_INTERCEPTOR_ORDERS['work-injection'/'subagent-inbox']` | 领域键 | G6（与 C1/C2/C3 共用） |
-| `composition/agent-extensions.ts:41`、`agent.ts:76,178,272`、`catalog.ts:8,20,165`、`prompt-vars.ts:30` | 点名注释 | C5 清理（台账 C=12 主要是这些） |
+| 位置                                                                                                                                                                                   | 性质                                                                          | 处置                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `protocol/work.ts` 全文（306 行；`WorkItemView`、`work.delta/focus` 及其构造器）                                                                                                       | **当前在写**                                                                  | C4 迁入 `plugin-work/src/wire/view.ts`                                                                  |
+| `protocol/work-sync.ts` 全文（`diffWorkItemViews` / `applyWorkDelta`）                                                                                                                 | **当前在写**（publish.ts、App work-tree.ts:25）                               | C4 迁入 `plugin-work/src/wire/sync.ts`                                                                  |
+| `protocol/subagent.ts` 全文（284 行）                                                                                                                                                  | **当前在写**；其中 `mode:'continuable'` 闭集（:44-63 后记）**只服务 v1 历史** | C5 迁入 `plugin-subagent/src/wire.ts`，同时删掉 `continuable` 和 `isRootSubagent`（只有 core 测试在用） |
+| `protocol/events.ts:13-14,426-437,492-496`                                                                                                                                             | 当前联合成员                                                                  | C4/C5 删除（注意与 B1 改 KNOWN 表冲突，见 §9）                                                          |
+| `protocol/index.ts:19,21`                                                                                                                                                              | 导出                                                                          | C4/C5 删除                                                                                              |
+| `protocol/version.ts:75-118,175,203-205,252-275,327-363` 次版本史                                                                                                                      | **纯 v1 历史**                                                                | B1 改写                                                                                                 |
+| `session/types.ts:192-197`（`WorkInjectedEvent`）、`:213-246`（`SubagentReportEvent`）、`:273,275`                                                                                     | **当前在写**                                                                  | C4/C5 改为 `ExtensionEvent`（见 §4.2 / §5.2）                                                           |
+| `session/index.ts:52`、`index.ts:275,485-494`、`extension/index.ts:54-62,165`                                                                                                          | 导出与注释                                                                    | C4/C5                                                                                                   |
+| `session/replay.ts:106-140`（`subagent.report` → AgentEvent）                                                                                                                          | 当前会话的重放投影                                                            | C5 删除，改由封存的 `uiPresentation` 走 `persistentUiEvents`（`replay.ts:295-320`，已存在）             |
+| `session/model-visible.ts:279-283`                                                                                                                                                     | 注释                                                                          | C4/C5                                                                                                   |
+| `observability/replay.ts:283-320` `legacyNativeEntryOf`                                                                                                                                | **v1 canonical fallback**                                                     | **B1 删除**                                                                                             |
+| `observability/types.ts:341,446`（`'work'`）、`:361,516`（`'subagent-report'`）                                                                                                        | 当前插件 `replayEntry` 还在产出这两档                                         | C4/C5：改走 `kind:'other'` + `extensionPayload`（`replay.ts:470-490` 已存在）                           |
+| `observability/replay-entry-validation.ts:212-221,293`                                                                                                                                 | 同上                                                                          | C5 删除（Work 那一档同理由 C4 删）                                                                      |
+| `observability/stats.ts:298-303`、`types.ts:105-109` `SubagentStats`、`index.ts:42`                                                                                                    | 当前统计                                                                      | C5 → G5                                                                                                 |
+| `observability/segments.ts:167,209,239-243`、`inspect.ts:65-87,132-142`、`types.ts:240-290`（`CHILD_ATTRIBUTIONS:'report'`、`ChildRunUsage.subagentId`、`ChildSessionLog.subagentId`） | 「派生运行类型」本体                                                          | C5 → G4                                                                                                 |
+| `composition/interceptors.ts:91,119-125` `RUN_INTERCEPTOR_ORDERS['work-injection'/'subagent-inbox']`                                                                                   | 领域键                                                                        | G6（与 C1/C2/C3 共用）                                                                                  |
+| `composition/agent-extensions.ts:41`、`agent.ts:76,178,272`、`catalog.ts:8,20,165`、`prompt-vars.ts:30`                                                                                | 点名注释                                                                      | C5 清理（台账 C=12 主要是这些）                                                                         |
 
 `protocol/member.ts`、`session/types.ts:248-267`（`member.wakeup`）、`replay-entry-validation.ts:222-226,294`
 属于 **C6**，但必须照 C5.2 的同一模式迁，不要另起一套。
@@ -58,6 +58,7 @@
 扫描口径：事件名、DTO 字段、工具名、assignee 键、session-id 记号、owner 包名。
 
 **Host（生产）**
+
 - `session-logs.ts:20-21,67-72`（`childSessionIdOf/isChildSessionId` + Team 的 `memberSessionIdOf`）、
   `:255-320`（`directChildOf` / `childLogsOf` 抠出 `subagentId`）→ G4；
 - 消费者（无需改语义，只换成通用函数）：`plugin-platform.ts:2,32`、`session-order.ts:12,72`、
@@ -73,6 +74,7 @@
 `kernel-plugin-wire.test.ts` 由 **A1 删除**。
 
 **CLI**
+
 - `view/translate.ts:21-23,271-365,460-465`（子代理 status/report 的专用行）→ G8；
 - `report/redact.ts:309`（`work.injected`）、`:343-365`（`subagent.report`）→ 类型离开 core 后
   编译期穷举表自然删掉，由 `extension` 那一键（`:390-405`）接住；
@@ -84,6 +86,7 @@
   （引 `SUBAGENT_CONFIG_KEY`）、`render/prompt.test.tsx:307`（注释）、`package/dependency-audit`。
 
 **App（生产）**
+
 - Work 转录：`model/transcript/transcript-work.ts`（整份 264 行）、`transcript-model.ts:27,255-260`、
   `transcript-types.ts:8,49,85,180`、`ui/transcript/TaskListCard.tsx`（整份 199 行）、`AppTranscript.tsx:81`；
 - 工作项树状态：`model/activity/work-tree.ts`（整份）、`conversation-work-tree.ts`（整份）、
@@ -225,20 +228,21 @@
 
 **迁走（整份搬，行为断言不放宽）**
 
-| 原位置 | 迁到 |
-| --- | --- |
-| `core/test/protocol/{work-events,work-depends,work-waiver}.test.ts`，以及 `increments` / `events.test.ts` 中 work 相关的 it | `plugin-work/test/wire/*` |
-| `core/test/protocol/subagent-events.test.ts`、`session/replay.test.ts` 中 subagent 的 it、`observability/{stats,inspect,replay,replay-entry-validation}.test.ts` 中 subagent / work 的 it | owner 测试；只剩中性的 G4/G5 契约留在 core |
-| App 的 `transcript-work-one-card`、`work-focus`、`work-title-lookup`、`delta-interleave`、`integration/work-tree`、`work-blocked-ref`、`conversation-work-tree`，以及 `active-dock-*` 中 task 的 it | `plugin-work/test/display/*`：断言描述符结构，不断言 DOM |
-| App 的 `subagent-{name-visible,still-running,failure-reason,dispatch-single-block,log-view}`、`integration/subagent-history-projection`、`app/composition/subagent-log`、`process-card` 中 subagent 的 it | `plugin-subagent/test/display/*` |
-| Host 测试（§2 清单） | `plugin-acceptance/test/host/` |
-| CLI 的 `view/translate`、`commands/replay`、`commands/plain` 中 subagent 的 it | `plugin-acceptance/test/cli/` |
+| 原位置                                                                                                                                                                                                    | 迁到                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `core/test/protocol/{work-events,work-depends,work-waiver}.test.ts`，以及 `increments` / `events.test.ts` 中 work 相关的 it                                                                               | `plugin-work/test/wire/*`                                |
+| `core/test/protocol/subagent-events.test.ts`、`session/replay.test.ts` 中 subagent 的 it、`observability/{stats,inspect,replay,replay-entry-validation}.test.ts` 中 subagent / work 的 it                 | owner 测试；只剩中性的 G4/G5 契约留在 core               |
+| App 的 `transcript-work-one-card`、`work-focus`、`work-title-lookup`、`delta-interleave`、`integration/work-tree`、`work-blocked-ref`、`conversation-work-tree`，以及 `active-dock-*` 中 task 的 it       | `plugin-work/test/display/*`：断言描述符结构，不断言 DOM |
+| App 的 `subagent-{name-visible,still-running,failure-reason,dispatch-single-block,log-view}`、`integration/subagent-history-projection`、`app/composition/subagent-log`、`process-card` 中 subagent 的 it | `plugin-subagent/test/display/*`                         |
+| Host 测试（§2 清单）                                                                                                                                                                                      | `plugin-acceptance/test/host/`                           |
+| CLI 的 `view/translate`、`commands/replay`、`commands/plain` 中 subagent 的 it                                                                                                                            | `plugin-acceptance/test/cli/`                            |
 
 **App 只留**：G1/G2/G3 通用渲染契约，用合成 owner 夹具（`fixture.plugin.example` 这类中性 id）。
 
 **gallery**：`app-preview.tsx`、`sections-transcript.tsx` 改用合成描述符；`team-board-preview.tsx` 留给 C6。
 
 **新增 Red**
+
 - (a) 在 App 里注入一条带 key 的 `plugin.*` 描述符，第二帧必须替换第一帧而不是新增；
 - (b) 不带 display 的 `plugin.*` 帧在 App 和 CLI 都不出行；
 - (c) `derivedSessionId` 的父会话不符时，`session.replay` 拒绝；
@@ -252,6 +256,7 @@
 扩成真实 catalog → 运行 → 描述符帧 → App 转录 → 回放四段。另加 `derived-session-replay-wire.test.ts`。
 
 **变异**（只针对新增的门禁和安全逻辑）：
+
 - 把 G3 父会话校验改成恒真，(c) 必须红；
 - 把 G4 的 `tail.includes(mark)` 删掉，(d) 必须红；
 - 让 G1 的 key 比较忽略 owner，跨 owner 撞键用例必须红。
@@ -352,12 +357,12 @@ C6 依赖 C4 ./wire 与 C5.4；C6 落地后才能关 Work 行
 
 ## 12. token 预估修正
 
-| 项 | 原估 | 修正 | 理由 |
-| --- | --- | --- | --- |
-| G（新增前置片） | — | 1.5–2.5 亿 | 8 个原语加 App/CLI 通用渲染和变异；被 C2/C3/C6/C7 复用 |
-| C4 Work | 3–5 亿 | 2.5–4 亿（不含 G） | Host 生产代码为零；但 App 的工作项卡和活动面板改造、依赖闭包删包验证比原来以为的重 |
-| C5 Subagent | 2.5–4 亿 | 2–3.5 亿（不含 G） | Core 观察层迁到 G4/G5；执行记录不走 iframe，省下 4.6b |
-| 合计 C4+C5+G | 5.5–9 亿 | 6–10 亿 | G 的成本在 C6 里摊回约 1–2 亿 |
+| 项              | 原估     | 修正               | 理由                                                                               |
+| --------------- | -------- | ------------------ | ---------------------------------------------------------------------------------- |
+| G（新增前置片） | —        | 1.5–2.5 亿         | 8 个原语加 App/CLI 通用渲染和变异；被 C2/C3/C6/C7 复用                             |
+| C4 Work         | 3–5 亿   | 2.5–4 亿（不含 G） | Host 生产代码为零；但 App 的工作项卡和活动面板改造、依赖闭包删包验证比原来以为的重 |
+| C5 Subagent     | 2.5–4 亿 | 2–3.5 亿（不含 G） | Core 观察层迁到 G4/G5；执行记录不走 iframe，省下 4.6b                              |
+| 合计 C4+C5+G    | 5.5–9 亿 | 6–10 亿            | G 的成本在 C6 里摊回约 1–2 亿                                                      |
 
 ## 13. 台账需要同步修正
 

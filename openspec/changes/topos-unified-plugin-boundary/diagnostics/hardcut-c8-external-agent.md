@@ -24,8 +24,8 @@
 4. 缺的通用原语只有五个，均不带 owner 名：①control 在途排空（3.6）②background controller 的
    contribution generation/id + transition revision ③`uiPresentation` 的 `agent-events` 变体 +
    `PluginSessionAccess.present()` ④`session-input` 认领贡献（含队列所有权）⑤会话展示字段扩两项
-   + `session.submit` 的 owner 附注。Team 成员委托与 Artifact 文件发布分别需要 **C6/C3 提供的
-   owner slot**，C8 只做消费方。
+   - `session.submit` 的 owner 附注。Team 成员委托与 Artifact 文件发布分别需要 **C6/C3 提供的
+     owner slot**，C8 只做消费方。
 5. 已知非阻塞问题（启动失败 + 附件清理失败时清理错误覆盖原始错误）根因已定位在 owner：
    `packages/topos-plugin-external-agent/src/node/task-process-control.ts:108-111`，修法见 §4.3。
 6. Token 预估由 6–11 亿修正为 **5–8.5 亿**（§9）。
@@ -37,36 +37,36 @@ ExternalHostFacade|external-agent\.runtime|topos\.external-agent|ExternalTask|Ex
 ExternalRuntime|external-agent\.`，外加 `@topos/plugin-external-agent`、`TOPOS_EXTERNAL_AGENT`、
 `local-cli`、`LOCAL_AGENT_LABELS`、`EXTERNAL_PROVIDER_ICONS`。
 
-| 维度 | 平台位置（file:line） | 归属 |
-| --- | --- | --- |
-| 平台 capability 键 | host `plugin-data-scopes.ts:11,64` `'external-agent.runtime'` | C8-3/C8-7 |
-| 事件名 | host `external-presentation.ts:49`、`external-file-versions.ts:15`、`history-replay.ts:138`（`topos.external-agent.frame`）；`summon-log.ts:70`（`.binding`）；app `transcript-foreign.ts:127`（`.message`）；trajectory `other-entry-projection.ts:38-45` | C8-2/C8-4 |
-| 历史事件名 | app `transcript-model.ts:106`（`topos.external-agent.replay-frame`） | **由 B1 删除** |
-| RPC 参数 | host `control.ts:61,211` `session.create.engine`；`control.ts:62,403-405` `session.queue.*` 特判；`session-submit-rpc.ts:19` `externalProject` | C8-3 |
-| Host DTO | host `types.ts:43` `hasExternalTasks`、`:45` `engine`、`:95` `externalInputSnapshot`、`:101,:132` `externalProject`；`run-queue.ts:31-38` | C8-3 |
-| Host 公共 API | host `host.ts:10-14,360,435,598-619,869` | C8-3 |
-| App DTO | app `client-envelope.ts:79,302`、`queued-item.ts:32-67`、`sessions-parse.ts:25-47`、`session-commands.ts:15,32,48`、`model/session.ts:8,10`、`live-state.ts:255,377`、`app-flows.ts:43,198,217,376,392`、`new-task.ts:82-85` | C8-6 |
-| 配置键 / env | cli `config.ts:46` `externalAgent: 'TOPOS_EXTERNAL_AGENT'`（与 manifest `capability.environmentKey` 重复，src 内零读取） | C8-1 |
-| 在线 projector | host `history-replay.ts:25,115`、`presentation-recovery.ts:18,72`；cli `replay.ts:13,154` | C8-2（CLI 那处**由 B1 删除**） |
-| 全局模型投影 | owner `runtime.ts:61` → `delivery.ts:38-45` `registerModelVisibleEvent`（进程全局、永不注销） | C8-2 |
-| 包依赖 / alias | host `package.json:46`、`vitest.config.ts:27-33`；cli `package.json:48`、`vitest.config.ts:24-34` | C8-7 |
-| Desktop | `topos-desktop/test/sidecar-bundle.test.ts:227`（从 owner 包取进程监督器） | C8-7 |
-| 跨插件适配 | host `external-output-files.ts:3`、`external-file-versions.ts:1`、`external-file-references.ts:7`、`external-presentation.ts:1`（Artifact）；`member-external-delegate.ts:46`、`agent-delegate.ts:4-7,109`、`run-wiring-team.ts:24-32,165-175,298`、`summon-external-runtime.ts:47-48`、`summon.ts:71,729`（Team） | C8-4/C8-5 |
+| 维度               | 平台位置（file:line）                                                                                                                                                                                                                                                                                              | 归属                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| 平台 capability 键 | host `plugin-data-scopes.ts:11,64` `'external-agent.runtime'`                                                                                                                                                                                                                                                      | C8-3/C8-7                      |
+| 事件名             | host `external-presentation.ts:49`、`external-file-versions.ts:15`、`history-replay.ts:138`（`topos.external-agent.frame`）；`summon-log.ts:70`（`.binding`）；app `transcript-foreign.ts:127`（`.message`）；trajectory `other-entry-projection.ts:38-45`                                                         | C8-2/C8-4                      |
+| 历史事件名         | app `transcript-model.ts:106`（`topos.external-agent.replay-frame`）                                                                                                                                                                                                                                               | **由 B1 删除**                 |
+| RPC 参数           | host `control.ts:61,211` `session.create.engine`；`control.ts:62,403-405` `session.queue.*` 特判；`session-submit-rpc.ts:19` `externalProject`                                                                                                                                                                     | C8-3                           |
+| Host DTO           | host `types.ts:43` `hasExternalTasks`、`:45` `engine`、`:95` `externalInputSnapshot`、`:101,:132` `externalProject`；`run-queue.ts:31-38`                                                                                                                                                                          | C8-3                           |
+| Host 公共 API      | host `host.ts:10-14,360,435,598-619,869`                                                                                                                                                                                                                                                                           | C8-3                           |
+| App DTO            | app `client-envelope.ts:79,302`、`queued-item.ts:32-67`、`sessions-parse.ts:25-47`、`session-commands.ts:15,32,48`、`model/session.ts:8,10`、`live-state.ts:255,377`、`app-flows.ts:43,198,217,376,392`、`new-task.ts:82-85`                                                                                       | C8-6                           |
+| 配置键 / env       | cli `config.ts:46` `externalAgent: 'TOPOS_EXTERNAL_AGENT'`（与 manifest `capability.environmentKey` 重复，src 内零读取）                                                                                                                                                                                           | C8-1                           |
+| 在线 projector     | host `history-replay.ts:25,115`、`presentation-recovery.ts:18,72`；cli `replay.ts:13,154`                                                                                                                                                                                                                          | C8-2（CLI 那处**由 B1 删除**） |
+| 全局模型投影       | owner `runtime.ts:61` → `delivery.ts:38-45` `registerModelVisibleEvent`（进程全局、永不注销）                                                                                                                                                                                                                      | C8-2                           |
+| 包依赖 / alias     | host `package.json:46`、`vitest.config.ts:27-33`；cli `package.json:48`、`vitest.config.ts:24-34`                                                                                                                                                                                                                  | C8-7                           |
+| Desktop            | `topos-desktop/test/sidecar-bundle.test.ts:227`（从 owner 包取进程监督器）                                                                                                                                                                                                                                         | C8-7                           |
+| 跨插件适配         | host `external-output-files.ts:3`、`external-file-versions.ts:1`、`external-file-references.ts:7`、`external-presentation.ts:1`（Artifact）；`member-external-delegate.ts:46`、`agent-delegate.ts:4-7,109`、`run-wiring-team.ts:24-32,165-175,298`、`summon-external-runtime.ts:47-48`、`summon.ts:71,729`（Team） | C8-4/C8-5                      |
 
 ## 3. 子切片总览与 DAG
 
-| 片 | 内容 | 依赖 | 可并行 |
-| --- | --- | --- | --- |
-| C8-0a | 通用 control 在途排空（3.6） | A1 合入后 | 与 0b/0c/1 并行 |
-| C8-0b | background controller generation/revision | A1 | 同上 |
-| C8-0c | owner 启动错误保真修复 | 无 | 随时 |
-| C8-1 | CLI：删 legacy-cli-compatibility 全轨、固定会话进 owner 子命令 | B1（replay.ts 同文件） | 与 0x、2 并行 |
-| C8-2 | 事件命名空间 + 封存模型投影 + `agent-events` 展示原语；删在线 projector | B1 | 与 1 并行 |
-| C8-3 | Host session-input / queue / create / list 去领域化 | C8-2 | — |
-| C8-4 | Team 成员委托与召唤改走 Team slot | C8-3 + C6 提供 slot | 与 C8-5、C8-6 并行 |
-| C8-5 | 文件认领/发布改走 Artifact slot | C8-2 + C3 提供 slot | 与 C8-4、C8-6 并行 |
-| C8-6 | App 影子实现 → owner surfaces（先出 UX 初稿） | 界面初稿可立即开工；删 DTO 需 C8-3 | 与 4/5 并行 |
-| C8-7 | 删 facade/capability、依赖/alias、Desktop 测试、终验 | 1–6 全部 | 最后 |
+| 片    | 内容                                                                    | 依赖                               | 可并行             |
+| ----- | ----------------------------------------------------------------------- | ---------------------------------- | ------------------ |
+| C8-0a | 通用 control 在途排空（3.6）                                            | A1 合入后                          | 与 0b/0c/1 并行    |
+| C8-0b | background controller generation/revision                               | A1                                 | 同上               |
+| C8-0c | owner 启动错误保真修复                                                  | 无                                 | 随时               |
+| C8-1  | CLI：删 legacy-cli-compatibility 全轨、固定会话进 owner 子命令          | B1（replay.ts 同文件）             | 与 0x、2 并行      |
+| C8-2  | 事件命名空间 + 封存模型投影 + `agent-events` 展示原语；删在线 projector | B1                                 | 与 1 并行          |
+| C8-3  | Host session-input / queue / create / list 去领域化                     | C8-2                               | —                  |
+| C8-4  | Team 成员委托与召唤改走 Team slot                                       | C8-3 + C6 提供 slot                | 与 C8-5、C8-6 并行 |
+| C8-5  | 文件认领/发布改走 Artifact slot                                         | C8-2 + C3 提供 slot                | 与 C8-4、C8-6 并行 |
+| C8-6  | App 影子实现 → owner surfaces（先出 UX 初稿）                           | 界面初稿可立即开工；删 DTO 需 C8-3 | 与 4/5 并行        |
+| C8-7  | 删 facade/capability、依赖/alias、Desktop 测试、终验                    | 1–6 全部                           | 最后               |
 
 ```text
 A1 ─┬─ C8-0a ─┐
@@ -96,7 +96,9 @@ export interface PluginInvocationLedger {
   begin(record: OwnedPluginContribution): { readonly signal: AbortSignal; end(): void };
   dispose(): void; // 注销 onDrain
 }
-export function createPluginInvocationLedger(registry: PluginContributionRegistry): PluginInvocationLedger;
+export function createPluginInvocationLedger(
+  registry: PluginContributionRegistry,
+): PluginInvocationLedger;
 ```
 
 - 键 = `generationKey(plugin)`（id@version#generation），值 = `Set<{controller, settled: Promise<void>}>`；
@@ -119,6 +121,7 @@ Wire：真 Host + 合成插件 `plugin.call` 阻塞中执行 `plugin.catalog.set
 ### 4.2 C8-0b background controller 的 generation 与 transition revision
 
 **现状缺陷**（host `src/plugin-background-services.ts`）：
+
 - `:263-272` `serviceRecordsOf` 在构造时**一次性**取 `list('background-service')`，`ServiceRecord`
   只有 `{plugin, contribution}`，无 contribution id；重新启用后的新 generation 永远起不来，反而会用
   旧 generation 的 `contribution` 对象 `start`；
@@ -126,15 +129,19 @@ Wire：真 Host + 合成插件 `plugin.call` 阻塞中执行 `plugin.catalog.set
   `enabledPluginIds.has(plugin.id)`——停用→再启用期间旧那次 `start` 兑现会被当成新一次装上。
 
 **最小设计**：
+
 ```ts
 type ServiceKey = `${string}@${string}#${number}/${string}`; // id@version#generation/contributionId
 interface ServiceSlot {
-  readonly key: ServiceKey; readonly record: OwnedPluginContribution;
+  readonly key: ServiceKey;
+  readonly record: OwnedPluginContribution;
   readonly contribution: PluginBackgroundServiceContribution;
-  revision: number;                         // 本槽最后一次被期望状态改写时的全局 revision
-  handle?: PluginBackgroundServiceHandle; starting?: Promise<void>;
+  revision: number; // 本槽最后一次被期望状态改写时的全局 revision
+  handle?: PluginBackgroundServiceHandle;
+  starting?: Promise<void>;
 }
 ```
+
 - 控制器持 `#revision`（单调递增）与 `#transition: Promise<void>`（串行链）。所有入口
   （`start`、`setEnabledPluginIds`、`registry.onActivate`、`registry.onDrain`、`close`）都只做
   `#transition = #transition.then(() => reconcile(++#revision))`；
@@ -155,13 +162,16 @@ interface ServiceSlot {
 ### 4.3 C8-0c 启动失败时清理错误覆盖原始错误
 
 根因：`packages/topos-plugin-external-agent/src/node/task-process-control.ts:108-111`
+
 ```ts
 } catch (error) {
   await attachment.close();   // 若这里抛，原始 launch 错误丢失
   throw error;
 }
 ```
+
 修法（与 plugin-runtime `generation-invocation-guards.ts:81-88` 既有约定一致）：
+
 ```ts
 } catch (error) {
   try {
@@ -172,6 +182,7 @@ interface ServiceSlot {
   throw error;
 }
 ```
+
 测试：`test/node/task-process-control.test.ts` 新增「launch 拒绝 E1 + close 拒绝 E2 → 拒因
 `AggregateError`，`cause===E1`、`errors` 依序为 `[E1,E2]`」；「仅 launch 失败 → 原样 E1」。
 变异：还原旧 catch 应红 1 条。其上游若有把 AggregateError 拍平成文案的地方，用
@@ -179,18 +190,18 @@ interface ServiceSlot {
 
 ## 5. C8-1 CLI：删兼容轨、固定会话归 owner
 
-| 文件 | 动作 |
-| --- | --- |
-| cli `src/cli.ts:36,127-182,211-222` | 删 `runLegacyCompatibility` 及调用；`runPluginCommand` 的上下文补 `sessionHost`（`createPluginSessionHost`）与 `processRuns` |
-| cli `src/commands/legacy-session-host.ts` | 改名 `plugin-session-host.ts`、导出改名；逻辑不变（它本就是通用 REPL 适配） |
-| cli `src/commands/plugin-command.ts:39,61` | 透传 `sessionHost/processRuns`，经 4.1 ledger |
-| cli `src/commands/config.ts:46` | 删 `externalAgent` 键（manifest `environmentKey` 已声明） |
-| cli `src/commands/replay.ts:13,154` | **由 B1 删除**（v2 下无 owner projector；若 B1 未删，C8-1 一并删） |
-| contract `src/legacy-cli-compatibility.ts`、`manifest.ts:56,327-330`、`types.ts:210` | 删字段与解析 |
-| runtime `src/legacy-cli-compatibilities.ts`、`index.ts` 导出、`activation.ts` 注册 | 删 |
-| node-api `index.ts:327-338` `PluginLegacyCliCompatibilityContribution` | 删；`cli-session.ts` 保留 |
-| owner `package.json` `declares.legacyCliCompatibilities`、`exports["./legacy-run"]`；`plugin.ts:18,92-96` | 删 |
-| owner `src/node/legacy-run.ts`（381 行） | 迁为 `src/node/cli-run.ts`，由 `cli-command.ts` 的 `run` 子命令调用：`topos external-agent run --agent <id> --project <dir> [--session <id>] [--authorize-task]`；`--session` 自动识别 binding 归 owner |
+| 文件                                                                                                      | 动作                                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| cli `src/cli.ts:36,127-182,211-222`                                                                       | 删 `runLegacyCompatibility` 及调用；`runPluginCommand` 的上下文补 `sessionHost`（`createPluginSessionHost`）与 `processRuns`                                                                            |
+| cli `src/commands/legacy-session-host.ts`                                                                 | 改名 `plugin-session-host.ts`、导出改名；逻辑不变（它本就是通用 REPL 适配）                                                                                                                             |
+| cli `src/commands/plugin-command.ts:39,61`                                                                | 透传 `sessionHost/processRuns`，经 4.1 ledger                                                                                                                                                           |
+| cli `src/commands/config.ts:46`                                                                           | 删 `externalAgent` 键（manifest `environmentKey` 已声明）                                                                                                                                               |
+| cli `src/commands/replay.ts:13,154`                                                                       | **由 B1 删除**（v2 下无 owner projector；若 B1 未删，C8-1 一并删）                                                                                                                                      |
+| contract `src/legacy-cli-compatibility.ts`、`manifest.ts:56,327-330`、`types.ts:210`                      | 删字段与解析                                                                                                                                                                                            |
+| runtime `src/legacy-cli-compatibilities.ts`、`index.ts` 导出、`activation.ts` 注册                        | 删                                                                                                                                                                                                      |
+| node-api `index.ts:327-338` `PluginLegacyCliCompatibilityContribution`                                    | 删；`cli-session.ts` 保留                                                                                                                                                                               |
+| owner `package.json` `declares.legacyCliCompatibilities`、`exports["./legacy-run"]`；`plugin.ts:18,92-96` | 删                                                                                                                                                                                                      |
+| owner `src/node/legacy-run.ts`（381 行）                                                                  | 迁为 `src/node/cli-run.ts`，由 `cli-command.ts` 的 `run` 子命令调用：`topos external-agent run --agent <id> --project <dir> [--session <id>] [--authorize-task]`；`--session` 自动识别 binding 归 owner |
 
 测试：删 cli `test/commands/external-agent.test.ts`（93/138 行那两条改写为通用
 「插件命令收到 sessionHost/processRuns」放 `test/plugin-cli-wire.test.ts`）；cli
@@ -212,17 +223,17 @@ node-api `PluginSessionAccess`（`index.ts:419-425`）增
 `present(sessionId, events, options?:{runId?:string}): Promise<void>`：Host 以 owner 命名空间
 `plugin.<pluginKey>.presentation` 追加扩展事件（记录先于发送，守「模型可见即已记录」），再 `emitFrame`。
 
-| 位置 | 动作 |
-| --- | --- |
-| owner 事件名 | `topos.external-agent.message/result/frame` → `plugin.topos_plugin_external_agent.{message,result}`，frame 改走 `present()`；manifest `declares.events` 同步 |
-| owner `delivery.ts:38-45`、`runtime.ts:61` | 删 `registerExternalProjection`；message/result 追加时内联封存 `modelProjection`（`{kind:'operation', …}` user 消息），projector 退为写入期纯函数 |
-| core `session/replay.ts` | `replayEvents` 遇 `uiPresentation.kind==='agent-events'` 原生展开，取代 `projectExtension` 回调中的 owner 解释 |
-| host `history-replay.ts:25,115,129-142` | 删 owner import 与 `projectExtension`；`compactExternalPending` → 通用 `compactPresentationPending`（判据 `uiPresentation.kind==='agent-events'`），`pending-compaction.ts` 注释去 owner 名 |
-| host `presentation-recovery.ts:18,72` | 同上删 projector；**当前会话恢复**（进程重启后 attach 到仍在跑的任务）= 通用重放已落盘帧 + owner lifecycle 恢复任务后继续 `present()`；**历史 replay 由 B1 删除** |
-| host `external-presentation.ts`（106 行） | 迁 owner（`src/node/presentation.ts`），经 `present()`；Artifact 那半见 C8-5 |
-| trajectory `src/model/other-entry-projection.ts:38-45` | 删两项静态表；`agent-events` 帧走通用路径，未知扩展落 `扩展消息` 兜底 |
-| app `transcript-foreign.ts:24,127-128`、`transcript-external-message.ts` | 删；帧作为普通 AgentEvent 进 transcript |
-| app `transcript-model.ts:106` | **由 B1 删除** |
+| 位置                                                                     | 动作                                                                                                                                                                                        |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| owner 事件名                                                             | `topos.external-agent.message/result/frame` → `plugin.topos_plugin_external_agent.{message,result}`，frame 改走 `present()`；manifest `declares.events` 同步                                |
+| owner `delivery.ts:38-45`、`runtime.ts:61`                               | 删 `registerExternalProjection`；message/result 追加时内联封存 `modelProjection`（`{kind:'operation', …}` user 消息），projector 退为写入期纯函数                                           |
+| core `session/replay.ts`                                                 | `replayEvents` 遇 `uiPresentation.kind==='agent-events'` 原生展开，取代 `projectExtension` 回调中的 owner 解释                                                                              |
+| host `history-replay.ts:25,115,129-142`                                  | 删 owner import 与 `projectExtension`；`compactExternalPending` → 通用 `compactPresentationPending`（判据 `uiPresentation.kind==='agent-events'`），`pending-compaction.ts` 注释去 owner 名 |
+| host `presentation-recovery.ts:18,72`                                    | 同上删 projector；**当前会话恢复**（进程重启后 attach 到仍在跑的任务）= 通用重放已落盘帧 + owner lifecycle 恢复任务后继续 `present()`；**历史 replay 由 B1 删除**                           |
+| host `external-presentation.ts`（106 行）                                | 迁 owner（`src/node/presentation.ts`），经 `present()`；Artifact 那半见 C8-5                                                                                                                |
+| trajectory `src/model/other-entry-projection.ts:38-45`                   | 删两项静态表；`agent-events` 帧走通用路径，未知扩展落 `扩展消息` 兜底                                                                                                                       |
+| app `transcript-foreign.ts:24,127-128`、`transcript-external-message.ts` | 删；帧作为普通 AgentEvent 进 transcript                                                                                                                                                     |
+| app `transcript-model.ts:106`                                            | **由 B1 删除**                                                                                                                                                                              |
 
 测试：core 新增 `test/session/replay-agent-events.test.ts`（展开、`modelProjection` 非 none 拒收）；
 host 删 `external-replay-performance`、`external-recovery`、`external-thinking-live`、`external-presentation`
@@ -234,13 +245,22 @@ host 删 `external-replay-performance`、`external-recovery`、`external-thinkin
 ## 7. C8-3 Host 会话输入、队列、创建与列表
 
 **原语 ④ `session-input`**（node-api 新贡献种类，plugin-runtime `session-inputs.ts` 物化）：
+
 ```ts
 interface PluginSessionInputContribution {
-  claim(ctx: { session:{sessionId,workspaceId}; input:{id,text,at,annotation?:JsonObject};
-               fromQueue:boolean; signal:AbortSignal }): Promise<'unclaimed' | { claimed: true }>;
-  queue?: { list(session): Promise<readonly QueuedItem[]>; act(session, action, params): Promise<void> };
+  claim(ctx: {
+    session: { sessionId; workspaceId };
+    input: { id; text; at; annotation?: JsonObject };
+    fromQueue: boolean;
+    signal: AbortSignal;
+  }): Promise<'unclaimed' | { claimed: true }>;
+  queue?: {
+    list(session): Promise<readonly QueuedItem[]>;
+    act(session, action, params): Promise<void>;
+  };
 }
 ```
+
 平台只做：幂等（`input-idempotency.ts` 的 `submitOnce` 保留）→ 按注册序问 claim，**至多一个**认领，多认领
 抛 `DUPLICATE_SESSION_INPUT_CLAIM` → 未认领交主模型。认领者若声明 `queue`，Host `session.queue.*`
 按「本会话最后认领者」转发，Host 不再镜像。**原语 ⑤**：`PluginSessionPresentation`（contract
@@ -248,16 +268,16 @@ interface PluginSessionInputContribution {
 `session.submit` 增 `annotations?: {[pluginId]: JsonObject}`（只交给该 pluginId 的 claim，Host 不读内容），
 取代 `externalProject`。
 
-| 文件 | 动作 |
-| --- | --- |
-| host `input-idempotency.ts:4,8,11,73-76,103-128` | 删 `@` 解析与 binding 读取；`externalProject`→`annotations` |
-| host `host.ts:10-14,360,435,598-619,869` | 删 engine 参数与 `configureExternalSession/withSessionEngine`；`dispatchInput` 首句改通用 `claimSessionInput` |
-| host `control.ts:61-62,211,403-405` | 删 `engine` 与 queue 特判；会话建好后 App 调 owner 已有 `external-agent.binding` control |
-| host `session-submit-rpc.ts:19`、`run-queue.ts:31-38`、`types.ts:43,45,95-101,132` | 删字段，改 `annotations`/`presentation` |
-| host `session-list.ts:7-9,16-26,81-95` | 删 facade 读取；`hidden` 由通用 `withPluginSessionPresentation`（`plugin-session-presentation.ts`）给出 |
-| host `external-agent-{session,queue,rpc,scope}.ts`、`external-conversation{,-input}.ts`、`external-input-references.ts`、`external-file-references.ts`、`external-file-notice.ts`、`external-handoff-approval.ts`、`external-file-scope.ts`（合计约 1450 行） | 迁 owner `src/node/session-input/*`；授权走既有 approval 通用访问 |
-| host `run-wiring.ts:39,467`、`external-agent-wiring.ts` | 删（owner `run` 贡献 `run-contribution.ts` 已提供同一配置口袋） |
-| owner | 新注册 `session-input`、`session-projection`（`hidden`/`reusable`/`title`） |
+| 文件                                                                                                                                                                                                                                                          | 动作                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| host `input-idempotency.ts:4,8,11,73-76,103-128`                                                                                                                                                                                                              | 删 `@` 解析与 binding 读取；`externalProject`→`annotations`                                                   |
+| host `host.ts:10-14,360,435,598-619,869`                                                                                                                                                                                                                      | 删 engine 参数与 `configureExternalSession/withSessionEngine`；`dispatchInput` 首句改通用 `claimSessionInput` |
+| host `control.ts:61-62,211,403-405`                                                                                                                                                                                                                           | 删 `engine` 与 queue 特判；会话建好后 App 调 owner 已有 `external-agent.binding` control                      |
+| host `session-submit-rpc.ts:19`、`run-queue.ts:31-38`、`types.ts:43,45,95-101,132`                                                                                                                                                                            | 删字段，改 `annotations`/`presentation`                                                                       |
+| host `session-list.ts:7-9,16-26,81-95`                                                                                                                                                                                                                        | 删 facade 读取；`hidden` 由通用 `withPluginSessionPresentation`（`plugin-session-presentation.ts`）给出       |
+| host `external-agent-{session,queue,rpc,scope}.ts`、`external-conversation{,-input}.ts`、`external-input-references.ts`、`external-file-references.ts`、`external-file-notice.ts`、`external-handoff-approval.ts`、`external-file-scope.ts`（合计约 1450 行） | 迁 owner `src/node/session-input/*`；授权走既有 approval 通用访问                                             |
+| host `run-wiring.ts:39,467`、`external-agent-wiring.ts`                                                                                                                                                                                                       | 删（owner `run` 贡献 `run-contribution.ts` 已提供同一配置口袋）                                               |
+| owner                                                                                                                                                                                                                                                         | 新注册 `session-input`、`session-projection`（`hidden`/`reusable`/`title`）                                   |
 
 测试：host 删 `external-agent-queue`、`external-queue-refresh`、`external-conversation*`、`external-agent-rpc`、
 `external-stop-resume`、`external-handoff-{approval,bridge}`、`external-file-{scope,notice-wire}` 等 12 个
@@ -268,9 +288,10 @@ annotation 只投给声明者）。变异：删「至多一个」检查、把 an
 ## 8. C8-4 / C8-5 / C8-6 / C8-7
 
 ### C8-4 Team 成员委托与召唤（与 C6 强耦合）
+
 - 需要 Team 提供 owner slot `@topos/plugin-team.member-runtimes`（**C6 定义**，即 `hardcut-c6-team.md`
   G7：`cardinality:'many'`，贡献 `{runtimeKind, probe(profile), run(task, signal) → MemberOutcome +
-  executionPresentationRef}`）；External 贡献 `local-cli`；召唤绑定由 Team 调 slot，Host 只剩通用 summon
+executionPresentationRef}`）；External 贡献 `local-cli`；召唤绑定由 Team 调 slot，Host 只剩通用 summon
   descriptor。成员执行帧（今 host `external-conversation.ts:294-340` 直写父转录）改为经 `present()` 写入并携带
   `workItemId` correlation，交 Team 并入团队卡——**C6-6 依赖这一点**，故 C8-2 的 `agent-events` 帧须预留
   `correlation?: {workItemId}` 字段。不新建 Work delegated-execution 槽（与 C6 二选一，取 C6 的 G7）。
@@ -283,6 +304,7 @@ annotation 只投给声明者）。变异：删「至多一个」检查、把 an
   External 里定义 Team 接口。**
 
 ### C8-5 文件认领与资料库发布（与 C3 耦合）
+
 - 需要 Artifact 提供 `@topos/plugin-artifact.library` slot（publish/supersede/versionsOf；**C3 定义**，当前
   `providedSlots: []`）。External 识别任务产物、阈值 16 MiB、去重；Artifact 负责版本事务。
 - 删 host `external-output-files.ts`（89）、`external-file-versions.ts`（35）、`external-presentation.ts:1` 的
@@ -290,6 +312,7 @@ annotation 只投给声明者）。变异：删「至多一个」检查、把 an
   Wire；单插件缺 Artifact 时任务照常、只少发布（明确降级，参照 `preview.seam`）。
 
 ### C8-6 App 影子实现 → owner surfaces（**必须先出 UX 初稿**）
+
 - 新增 owner `surface/` + `vite.surface.config.ts`（照 `topos-plugin-mcp` 布局），manifest `surfaces`：
   `route`（任务中心 = `ExternalAgentCenter/ExternalTasks/WorkspaceMonitor/ExternalTaskDetails/HandoffHistory`）、
   `settings`（`AgentConversationSettings/ContextPolicyForm/IncrementalContextSetting`）、`composer-addon`
@@ -311,6 +334,7 @@ annotation 只投给声明者）。变异：删「至多一个」检查、把 an
   `external-agent-app-package-ownership.test.ts` 升级为扫描 §2 全部符号。
 
 ### C8-7 收口
+
 - 删 host `external-agent-runtime.ts`（185）、`legacy-external-process-scope.ts`（74）、
   `plugin-data-scopes.ts:11,64`；owner `plugin-lifecycle.ts:30-…` 的 `ExternalRuntimePlatformPort` 与
   `EXTERNAL_RUNTIME_PLATFORM_CAPABILITY`（owner 只用 standalone 分支）。
@@ -341,20 +365,21 @@ pnpm --filter @topos/plugin-external-agent test
 pnpm --filter @topos/plugin-acceptance exec vitest run test/host test/cli test/package
 # 新增门禁的变异检验：4.1/4.2/4.3/§7 各列出的变异逐一改坏→记红条数→逐字节还原（sha256 比对）
 ```
+
 另：acceptance `platform-plugin-ownership.test.ts` 的 External 行由「白名单」改为「零」；台账一行改为
 「关闭」须附上述四件输出。
 
 ## 10. 与其它切片的冲突
 
-| 对方 | 冲突点 | 处理 |
-| --- | --- | --- |
-| A1 | host `host.ts`、`plugin-data-scopes.ts`、`plugin-catalog-rpc.ts`（background 启停入口） | C8-0b、C8-3 在 A1 合入后 rebase |
-| B1 | cli `replay.ts`；host `history-replay.ts`/`presentation-recovery.ts`；app `transcript-model.ts:106`；core replay | B1 先删历史半；C8-2 只加 `agent-events` 当前会话半 |
-| C3 Artifact | `library` slot 定义 | C3 定义、C8-5 消费；C3 未落前 C8-5 不开工 |
-| C6 Team | `member-runtimes` slot；core `protocol/member.ts:86`；app `member-turns.ts`/`TeamMemberCard.tsx`；host `run-wiring-team.ts`/`agent-delegate.ts`/`summon.ts` | 同文件热点，C8-4 与 C6 串行，建议 C6 先 |
-| C4 Work | owner 已消费 `@topos/plugin-work.executors`；C8 不改 Work | 无 |
-| D1 | `CAPABILITY_BLOCKS`/`host-capabilities` 中 External 条目、App `PLUGIN_SURFACES` | 留给 D1 统一退役，C8 不碰 |
-| 进行中 worktree | `fix-external-agent-replay-order`、`fix-external-check-record-defaults`、`fix-external-preview-notice-dedupe` | 前者被 B1/C8-2 吞没，建议关闭；后两者先合或并入 C8-3/C8-6 |
+| 对方            | 冲突点                                                                                                                                                      | 处理                                                      |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| A1              | host `host.ts`、`plugin-data-scopes.ts`、`plugin-catalog-rpc.ts`（background 启停入口）                                                                     | C8-0b、C8-3 在 A1 合入后 rebase                           |
+| B1              | cli `replay.ts`；host `history-replay.ts`/`presentation-recovery.ts`；app `transcript-model.ts:106`；core replay                                            | B1 先删历史半；C8-2 只加 `agent-events` 当前会话半        |
+| C3 Artifact     | `library` slot 定义                                                                                                                                         | C3 定义、C8-5 消费；C3 未落前 C8-5 不开工                 |
+| C6 Team         | `member-runtimes` slot；core `protocol/member.ts:86`；app `member-turns.ts`/`TeamMemberCard.tsx`；host `run-wiring-team.ts`/`agent-delegate.ts`/`summon.ts` | 同文件热点，C8-4 与 C6 串行，建议 C6 先                   |
+| C4 Work         | owner 已消费 `@topos/plugin-work.executors`；C8 不改 Work                                                                                                   | 无                                                        |
+| D1              | `CAPABILITY_BLOCKS`/`host-capabilities` 中 External 条目、App `PLUGIN_SURFACES`                                                                             | 留给 D1 统一退役，C8 不碰                                 |
+| 进行中 worktree | `fix-external-agent-replay-order`、`fix-external-check-record-defaults`、`fix-external-preview-notice-dedupe`                                               | 前者被 B1/C8-2 吞没，建议关闭；后两者先合或并入 C8-3/C8-6 |
 
 ## 11. 风险
 
@@ -370,14 +395,14 @@ pnpm --filter @topos/plugin-acceptance exec vitest run test/host test/cli test/p
 
 ## 12. Token 预估修正
 
-| 片 | 估算（亿） | 依据 |
-| --- | --- | --- |
-| C8-0a/0b/0c | 0.4–0.7 | 两个小原语 + 一处 catch，均有现成 registry drain 可复用 |
-| C8-1 | 0.3–0.5 | 纯删除 + 子命令迁移，CLI 测试 ~2100 行搬家 |
-| C8-2 | 0.6–1.0 | 一个协议变体 + 三处重放改写；历史半已归 B1 |
-| C8-3 | 1.0–1.6 | ~1450 行迁 owner + 新认领原语 + 12 个 Host 测试文件迁移 |
-| C8-4 | 0.4–0.8 | 依赖 C6 slot；~560 行 |
-| C8-5 | 0.2–0.4 | 依赖 C3 slot；~130 行 |
-| C8-6 | 1.8–3.0 | 6.5k 行 UI + 6.3k 行测试改为 surface，含 UX 初稿 |
-| C8-7 | 0.2–0.4 | 删除与终验 |
-| **合计** | **5–8.5** | 原 6–11：减去历史 replay/compat（归 B1）与 CLI 兼容胶囊；App surface 化仍是主成本 |
+| 片          | 估算（亿） | 依据                                                                              |
+| ----------- | ---------- | --------------------------------------------------------------------------------- |
+| C8-0a/0b/0c | 0.4–0.7    | 两个小原语 + 一处 catch，均有现成 registry drain 可复用                           |
+| C8-1        | 0.3–0.5    | 纯删除 + 子命令迁移，CLI 测试 ~2100 行搬家                                        |
+| C8-2        | 0.6–1.0    | 一个协议变体 + 三处重放改写；历史半已归 B1                                        |
+| C8-3        | 1.0–1.6    | ~1450 行迁 owner + 新认领原语 + 12 个 Host 测试文件迁移                           |
+| C8-4        | 0.4–0.8    | 依赖 C6 slot；~560 行                                                             |
+| C8-5        | 0.2–0.4    | 依赖 C3 slot；~130 行                                                             |
+| C8-6        | 1.8–3.0    | 6.5k 行 UI + 6.3k 行测试改为 surface，含 UX 初稿                                  |
+| C8-7        | 0.2–0.4    | 删除与终验                                                                        |
+| **合计**    | **5–8.5**  | 原 6–11：减去历史 replay/compat（归 B1）与 CLI 兼容胶囊；App surface 化仍是主成本 |
