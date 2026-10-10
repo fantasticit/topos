@@ -10,6 +10,9 @@
  * 守的是同一种病（那三张表就是这么散掉的），因此判据也照抄它：**扫插件的源码树，
  * 按前缀枚举而不是抄一份包名清单**——抄下来的那份漏掉下一个新插件时同样不报错。
  *
+ * **放在验收包而不在 App**：它扫的是官方插件的源码树，属于架构验收（design §20.1）；
+ * 放在 App 平台测试里，删掉任一官方插件包（删包终验）就会让「至少三块」那条断言失败。
+ *
  * 扫的是**呈现描述里的**那两个字段，不是任意的 `icon:` / `tone:`：插件源码里还有别的
  * 东西带这两个键（工具身份表就在界面这边，但插件自己也可能有配置项）。锚点因此是
  * `extensionDisplayEvent` / `ExtensionDisplay` 出现过的那些文件——它们就是 L0 的生产端。
@@ -20,9 +23,9 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { AGENT_ICON_KEYS, AGENT_TONES } from '@/shared/lib/agent-identity.js';
+import { AGENT_ICON_KEYS, AGENT_TONES } from '@topos/ui/shared/lib/agent-identity.js';
 
-const PACKAGES_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+const PACKAGES_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 /** 插件源码树，**按前缀枚举**（理由见文件头）。 */
 function pluginSourceDirs(): readonly string[] {
