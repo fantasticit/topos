@@ -1,5 +1,6 @@
 import type { Presentation } from '../../../../shared/lib/presentation.js';
-import type { ApprovalCandidate, AgentRequest, MemberExecutionRuntime } from '@topos/core/protocol';
+import type { ApprovalCandidate, AgentRequest } from '@topos/core/protocol';
+import type { MemberExecutionRuntime } from '@topos/plugin-team/browser';
 
 export type GuiRowKind =
   | 'text'

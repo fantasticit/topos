@@ -56,10 +56,10 @@ const SKILLS: readonly LaunchpadAsset[] = [
 const SUMMONS: readonly SummonCard[] = [
   {
     kind: 'expert',
+    provider: 'expert-package',
     id: 'researcher',
     lead: 'researcher',
     members: [],
-    source: 'package',
   },
 ];
 

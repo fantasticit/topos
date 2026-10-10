@@ -39,9 +39,9 @@ import {
   type MaterializedPluginExecutionGeneration,
 } from '@topos/plugin-runtime';
 
-import { ENV_KEYS, capabilityEnabled } from './config.js';
+import { ENV_KEYS } from './config.js';
 import { workspaceCatalogPromptProjection } from './runtime-scopes.js';
-import { expertSuiteOf, teamSuiteOf } from './expert-team.js';
+import { expertSuiteOf } from './expert-suite.js';
 import type { TurnRunOptions } from './runtime-options.js';
 import { pluginWiringOf, type CapabilityModelPorts } from './runtime-plugin-wiring.js';
 import { captureCliPluginGeneration, type CliPluginGeneration } from './plugin-generation.js';
@@ -94,9 +94,7 @@ async function modelPortsOf(
  *  - 子代理要一份专家来源（"以什么身份去干"的答案），工作区没有专家目录时它
  *    仍然装得上，只是派发会以"没有这个专家"被拒——那是一句
  *    模型看得懂、也改得动的话，比整块不装强。
- *  - 团队**必须有一份真的定义**：`TOPOS_TEAM` 点名，且工作区里读得出来。
- *    不点名即单人会话（绝大多数会话的正常形态），点名了却找不到就**如实报错**，
- *    不静默退回单人——那会让用户以为自己在带队，而黑板上一个字都不会有。
+ *  - 命令行不支持召唤（没有会话召唤状态），因此不装任何依赖召唤引用的协作物化。
  */
 export async function capabilitiesOf(
   run: RunContext,
@@ -157,9 +155,6 @@ export async function capabilitiesOf(
    * 用的名单少了插件带来的那些——两种都不响。
    */
   const experts = await expertSuiteOf(workspace, generation.experts.experts);
-  const team = capabilityEnabled(env, ENV_KEYS.team)
-    ? await teamSuiteOf(workspace, env, experts.source)
-    : undefined;
   const platformNeeds = materializePluginRunPlatformNeeds(contributions, enabledPluginIds);
   const delegatedWritableRootsByMode = await derivedWritableRootsOf(workspace, platformNeeds);
   const modelPorts = await modelPortsOf(workspace, contributions, enabledPluginIds);
@@ -191,7 +186,6 @@ export async function capabilitiesOf(
      */
     ...pluginWiringOf(
       workspace,
-      team,
       // 配置口袋与提示词变量由同一次 run 贡献原子产出，不能分两条协议读取。
       pluginRun,
       /*
@@ -206,14 +200,6 @@ export async function capabilitiesOf(
        * 命令行不构造任何能力专用的模型端口。
        */
       modelPorts,
-      /*
-       * **派生运行（子代理 / 团队成员）的额外可写根。**
-       *
-       * 在这里算而不在 `pluginWiringOf` 里：那个函数是同步的纯拼装，而算这一份要
-       * 读盘（两个落点必须先建出来，否则 Linux 的 bwrap 后端对不存在的 `--bind`
-       * source 直接 `die()`，那一轮的每条命令都起不来）。
-       */
-      delegatedWritableRootsByMode,
       generation,
       execution,
       workspaceCatalogPromptProjection(workspace),

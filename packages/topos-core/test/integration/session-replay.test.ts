@@ -46,8 +46,7 @@ const WORKSPACE_ID = 'w1';
  * 已**全部**由 core 自己投影：历史摘要（硬切 C1）与工作项注入（硬切 C4）都迁成了写入时内联封存
  * 模型判定的扩展事件（`fixture.history-rewrite` / `fixture.todo-note`，另有两条 `fixture.fact-note`），
  * 重放它们不需要任何插件在场，所以本文件不再就地装投影规则，「少装一个插件就静默跳过」的那条
- * 代价在这份录制上也已不存在。仍由 core 承载类型、投影在插件里的
- * `member.wakeup` 不在录制里，由 `test/session/model-visible.test.ts` 的跨包静态扫描守着。
+ * 代价在这份录制上也已不存在。
  */
 
 interface RecordedMessage {

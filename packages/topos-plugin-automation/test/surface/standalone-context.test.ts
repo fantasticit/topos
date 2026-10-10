@@ -58,7 +58,7 @@ describe('定时任务独立界面上下文', () => {
             lead: 'expert-one',
             members: ['expert-one'],
             skills: [],
-            source: 'package',
+            provider: 'expert-package',
           },
         ],
       };

@@ -35,11 +35,12 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  memberFrameOf,
   memberReportEvent,
   memberStartedEvent,
   memberStatusEvent,
   type MemberEvent,
-} from '@topos/core/protocol';
+} from '@topos/plugin-team/browser';
 
 import {
   applyFrame,
@@ -65,7 +66,7 @@ const REASON = '成员以 max_turns 收场';
 const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests: [] } as never;
 
 function frame(seq: number, event: MemberEvent): never {
-  return { kind: 'event', v: 2, ts: seq, runId: 'r1', seq, event } as never;
+  return { kind: 'event', v: 2, ts: seq, runId: 'r1', seq, event: memberFrameOf(event) } as never;
 }
 
 function project(...events: readonly MemberEvent[]): TranscriptState {

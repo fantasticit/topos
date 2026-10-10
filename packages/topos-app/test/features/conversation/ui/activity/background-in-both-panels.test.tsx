@@ -38,12 +38,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const TEAM: SummonCard = {
-  kind: 'team',
+  kind: 'group',
+  provider: '@fixture/roster',
   id: 'research-team',
   lead: 'chief-editor',
   displayName: '研究小组',
   members: ['chief-editor', 'researcher'],
-  source: 'package',
   people: {
     'chief-editor': { displayName: '沈砚', profession: '研究主编', role: 'leader' },
     researcher: { displayName: '林澈', profession: '课题研究员', role: 'member' },
@@ -62,7 +62,11 @@ const TREE: readonly WorkItemView[] = [
 ];
 
 function summonPort(): SummonPort {
-  return { experts: [], teams: [TEAM], summoned: { kind: 'team', id: 'research-team' } };
+  return {
+    experts: [],
+    groups: [TEAM],
+    summoned: { provider: '@fixture/roster', id: 'research-team' },
+  };
 }
 
 function backgroundPort(): BackgroundProcessPort {

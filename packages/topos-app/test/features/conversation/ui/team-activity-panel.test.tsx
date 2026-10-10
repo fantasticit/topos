@@ -8,6 +8,7 @@
  * **一条文案与颜色都不断**（`topos/no-presentation-assertion`）：判据全部落在
  * `data-*` 与结构上。
  */
+import { memberWire } from '../../../fixtures/member-wire.js';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -43,12 +44,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const TEAM: SummonCard = {
-  kind: 'team',
+  kind: 'group',
+  provider: '@fixture/roster',
   id: 'research-team',
   lead: 'chief-editor',
   displayName: '研究小组',
   members: ['chief-editor', 'researcher', 'reviewer'],
-  source: 'package',
   people: {
     'chief-editor': { displayName: '沈砚', profession: '研究主编', role: 'leader' },
     researcher: { displayName: '林澈', profession: '课题研究员', role: 'member' },
@@ -82,8 +83,8 @@ const TREE: readonly WorkItemView[] = [
 function summonPort(overrides: Partial<SummonPort> = {}): SummonPort {
   return {
     experts: [],
-    teams: [TEAM],
-    summoned: { kind: 'team', id: 'research-team' },
+    groups: [TEAM],
+    summoned: { provider: '@fixture/roster', id: 'research-team' },
     ...overrides,
   };
 }
@@ -143,7 +144,7 @@ describe('双形态：接缝在 ActiveDock', () => {
     render(
       <ActiveDock
         rows={[runningTask]}
-        summon={summonPort({ summoned: { kind: 'expert', id: 'researcher' } })}
+        summon={summonPort({ summoned: { provider: 'expert-package', id: 'researcher' } })}
       />,
     );
     expect(document.querySelector('[data-team-activity]')).toBeNull();
@@ -158,7 +159,10 @@ describe('双形态：接缝在 ActiveDock', () => {
     render(
       <ActiveDock
         rows={[runningTask]}
-        summon={summonPort({ teams: [], summoned: { kind: 'team', id: 'research-team' } })}
+        summon={summonPort({
+          groups: [],
+          summoned: { provider: '@fixture/roster', id: 'research-team' },
+        })}
       />,
     );
     expect(document.querySelector('[data-team-activity]')).toBeNull();
@@ -308,14 +312,14 @@ describe('团队定义读不出来时的降级', () => {
    * （`lead: ''`、`members: []`，**故意**保留可见）——**没有 `people` 那张表**。
    */
   const BROKEN = summonPort({
-    teams: [
+    groups: [
       {
-        kind: 'team',
+        kind: 'group',
+        provider: '@fixture/roster',
         id: 'research-team',
         lead: '',
         displayName: '研究小组',
         members: [],
-        source: 'package',
       },
     ],
   });
@@ -1015,7 +1019,14 @@ describe('选中项详情', () => {
  */
 describe('点一下滚到转录对应行', () => {
   function frameOf(seq: number, event: object): ServerFrame {
-    return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event } as never as ServerFrame;
+    return {
+      v: 2,
+      runId: 'r1',
+      seq,
+      ts: seq,
+      kind: 'event',
+      event: memberWire(event),
+    } as never as ServerFrame;
   }
 
   /** 树先发一帧增量；`started` 里那几位随后各发一帧 `member.started`。 */

@@ -14,12 +14,6 @@
  * 都在离用户最远的那一层抛错"的任务。这条约束由用例「存得进去的一定跑得起来」钉住。
  */
 import type { DocKey } from '@topos/core';
-/*
- * **值只许从 `@topos/core/protocol` 引**（`.eslintrc.cjs` 的第三条护栏）：
- * `SUMMON_KINDS` 是 `as const` 数组、是个值，`import type` 引不了它；而根入口
- * `@topos/core` 是明写的 Node 运行时入口，值导入会把 `node:fs` 拖进 webview。
- */
-import { SUMMON_KINDS } from '@topos/core/protocol';
 
 import { AutomationError } from './errors.js';
 
@@ -249,19 +243,19 @@ function readModelProfileId(value: unknown, fail: Fail): string | undefined {
 }
 
 /**
- * 召唤的专家或团队。**未知类型、缺标识一律拒，不猜也不退回"不召唤"**——与触发形态
- * 同一条道理：一个把 `kind` 拼错的用户宁可当场看到一条错，也不该得到一条悄悄没有
- * 召唤任何人的任务。
+ * 召唤的那一位（开放召唤引用 `{ provider, id }`）。**缺来源、缺标识一律拒，不猜也不退回
+ * "不召唤"**——与触发形态同一条道理：宁可当场看到一条错，也不该得到一条悄悄没有召唤任何人的
+ * 任务。旧形状（`{ kind, id }`）同样拒：它说不出由谁解释这个标识，请重新选择召唤对象。
  */
 function readSummon(value: unknown, fail: Fail): SummonRef | undefined {
   if (value === undefined) {
     return undefined;
   }
   if (!isRecord(value)) {
-    throw fail('「召唤的专家/团队」不是一个对象');
+    throw fail('「召唤的 Agent」不是一个对象');
   }
   return {
-    kind: readOneOf(value.kind, '召唤类型', SUMMON_KINDS, fail),
+    provider: readText(value.provider, '召唤来源', fail),
     id: readText(value.id, '召唤标识', fail),
   };
 }

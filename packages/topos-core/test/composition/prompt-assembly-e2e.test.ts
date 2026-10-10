@@ -17,8 +17,7 @@ afterEach(async () => {
 /*
  * 清单变量与 `workspaceRoot` 同一个先例：全量装配确实需要它们，给个假值即可。
  *
- * **团队那三个变量不在这里了**：它们随团队外置到了 `@topos/plugin-team`，
- * 由那个包经 `promptContext.vars` 递。core 的闭集里已经没有那三个名字。
+ * **协作角色那几个变量不在这里了**：它们随能力块外置，由那个包经 `promptContext.vars` 递。
  */
 const VARS = {
   workspaceRoot: '/tmp/ws',

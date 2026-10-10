@@ -57,7 +57,11 @@ import {
  * "做完了，且做在别处"。往里加一条等于宣告又外置了一块能力——那必须是一次
  * 显式的设计决定，而不是某次搬家里多写的一行。
  */
-const MOVED_TO_PLUGINS = ['member.wakeup'] as const;
+/**
+ * 外置到插件的模型可见事件**一律走插件命名空间**（`plugin.<pluginKey>.<local>`，design §23.3）：
+ * 硬切 C6 之后封存联合里不再有任何一支由插件承载类型，名单收敛成一条前缀判据。
+ */
+const isMovedToPlugin = (type: string): boolean => type.startsWith('plugin.');
 
 /**
  * P4 之后落地、因而从"没有产生机制"名单里摘掉的那些。
@@ -67,9 +71,8 @@ const MOVED_TO_PLUGINS = ['member.wakeup'] as const;
  * 自己写的，也没有外置——正是下面那段说的"由 core 的别的层生产"那一档，这个常量留着
  * 就是为了它。
  *
- * **其余几条仍然是空的，且这不是退化。** `member.wakeup` 确实落地了，
- * 但由它的能力 owner 注册，因此它挪进了
- * `MOVED_TO_PLUGINS`。core 的注册快照里于是只剩循环自己会写的那四种。
+ * **其余几条仍然是空的，且这不是退化。** 能力 owner 的事件都落在插件命名空间里
+ * （`isMovedToPlugin`）。core 的注册快照里于是只剩循环自己会写的那四种。
  *
  * 留着这个常量是为了让下面那条"注册快照的全集"断言的形状不变：**core 自己生产、
  * 却不在原始那四种之列**的模型可见事件写在这里。
@@ -87,7 +90,6 @@ const LANDED_LATER: readonly string[] = ['topos.language.reminder', 'topos.failu
 const STAGED_MODEL_VISIBLE = ['system.prompt', 'user.message', 'assistant.message', 'tool.result'];
 
 /** 上面几份名单的宽类型视图：拿运行时字符串去比对时用它们，免得每处都强转。 */
-const MOVED_NAMES: readonly string[] = MOVED_TO_PLUGINS;
 const MODEL_VISIBLE_NAMES: readonly string[] = MODEL_VISIBLE_EVENT_TYPES;
 
 /**
@@ -274,7 +276,7 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
 
   /** 封闭事件的投影实现已搬到对应插件：core 的注册快照里一条都不许有。 */
   it('前提对齐：插件事件不由 core 注册', () => {
-    expect(MODEL_VISIBLE_EVENT_TYPES.filter((type) => MOVED_NAMES.includes(type))).toEqual([]);
+    expect(MODEL_VISIBLE_EVENT_TYPES.filter(isMovedToPlugin)).toEqual([]);
     // 注册快照的全集也是既成事实，本 change 一个都没加。
     expect([...MODEL_VISIBLE_EVENT_TYPES].sort()).toEqual(
       [...STAGED_MODEL_VISIBLE, ...LANDED_LATER].sort(),
@@ -348,7 +350,7 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     expect(result.status).toBe('ok');
     // 裁剪确实发生过（两次请求，第二次更短），但它只改了这一次请求，没改日志。
     expect(fixture.transport.requests.length).toBe(2);
-    expect(eventTypesOf(records).filter((type) => MOVED_NAMES.includes(type))).toEqual([]);
+    expect(eventTypesOf(records).filter(isMovedToPlugin)).toEqual([]);
   });
 
   it('trimHistory 是截断不是摘要：输出恒为输入的子序列，不含任何新造的消息', () => {

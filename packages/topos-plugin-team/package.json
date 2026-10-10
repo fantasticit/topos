@@ -136,7 +136,7 @@
       "appActions": [],
       "events": [
         {
-          "id": "member.wakeup"
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi10ZWFt.member-wakeup"
         }
       ],
       "interceptors": [
@@ -150,6 +150,16 @@
           "attested": false
         }
       ],
+      "expertPackageProjections": [
+        {
+          "id": "package-members"
+        }
+      ],
+      "summonProviders": [
+        {
+          "id": "workspace-roster"
+        }
+      ],
       "backgroundServices": [],
       "lifecycles": [
         {
@@ -161,7 +171,11 @@
           "id": "team-runtime"
         }
       ],
-      "providedSlots": [],
+      "providedSlots": [
+        {
+          "id": "@topos/plugin-team.member-runtimes"
+        }
+      ],
       "consumedSlots": [
         {
           "id": "@topos/plugin-work.executors"
@@ -222,6 +236,7 @@
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
+    "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
     "@topos/plugin-ui-api": "workspace:*",
     "@topos/plugin-subagent": "workspace:*",

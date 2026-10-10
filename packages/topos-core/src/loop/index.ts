@@ -62,6 +62,7 @@ export { dispatchToolCalls, planLanes } from './pipeline.js';
 
 export type {
   AgentEventSink,
+  ClaimedEvent,
   ClaimSource,
   LoopRunOptions,
   LoopRunResult,

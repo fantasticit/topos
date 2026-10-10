@@ -39,9 +39,9 @@ function hostOnlyKnowing(id: string): ReturnType<typeof createFakeHost> {
         }
         return {
           experts: [],
-          teams: [
-            { id: 'research-brief', source: 'package' },
-            { id: 'bug-hunt', source: 'package' },
+          groups: [
+            { id: 'research-brief', provider: 'expert-package' },
+            { id: 'bug-hunt', provider: 'expert-package' },
           ],
         };
       }
@@ -118,15 +118,15 @@ describe('团队的展示面一路带到清单', () => {
     const bridge = {
       call: async () => ({
         experts: [],
-        teams: [
+        groups: [
           {
             id: 'review',
-            source: 'team-md',
+            provider: '@fixture/roster',
             removable: true,
             displayName: '评审团',
             displayDescription: '把变更评审到可以合并',
           },
-          { id: 'gpt-researcher-team', source: 'package', displayName: '深度研究团队' },
+          { id: 'gpt-researcher-team', provider: 'expert-package', displayName: '深度研究团队' },
         ],
       }),
       attach: () => undefined,
@@ -138,11 +138,17 @@ describe('团队的展示面一路带到清单', () => {
     expect(options).toEqual([
       {
         id: 'review',
+        provider: '@fixture/roster',
         builtin: false,
         displayName: '评审团',
         description: '把变更评审到可以合并',
       },
-      { id: 'gpt-researcher-team', builtin: true, displayName: '深度研究团队' },
+      {
+        id: 'gpt-researcher-team',
+        provider: 'expert-package',
+        builtin: true,
+        displayName: '深度研究团队',
+      },
     ]);
   });
 
@@ -152,14 +158,14 @@ describe('团队的展示面一路带到清单', () => {
     const bridge = {
       call: async () => ({
         experts: [],
-        teams: [{ id: 'review', source: 'team-md', removable: true }],
+        groups: [{ id: 'review', provider: '@fixture/roster', removable: true }],
       }),
       attach: () => undefined,
       detach: () => undefined,
     } as never;
 
     expect(await listTeamOptions(bridge, { workspaceId: 'w1' })).toEqual([
-      { id: 'review', builtin: false },
+      { id: 'review', provider: '@fixture/roster', builtin: false },
     ]);
   });
 });

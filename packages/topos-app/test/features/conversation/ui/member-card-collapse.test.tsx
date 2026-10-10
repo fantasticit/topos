@@ -8,6 +8,7 @@
  * 判据落在**结构**上：折叠之后抬头还在、正文与失败原因不在；再点一次全回来。
  * 一条文案、一条样式都不断（`topos/no-presentation-assertion`）。
  */
+import { memberWire } from '../../../fixtures/member-wire.js';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -24,7 +25,7 @@ afterEach(cleanup);
 const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests: [] } as never;
 
 function event(seq: number, body: Record<string, unknown>): ServerFrame {
-  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: memberWire(body) } as never;
 }
 
 /**

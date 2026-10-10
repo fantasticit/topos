@@ -13,7 +13,6 @@
  * 得到的是一条建不出来的任务，而 schema 上明明写着它合法。
  */
 import type { ToolInputSchema } from '@topos/core';
-import { SUMMON_KINDS } from '@topos/core/protocol';
 
 import {
   AUTOMATION_APPROVED_MODES,
@@ -143,12 +142,13 @@ const EFFECTIVE_RANGE = {
 
 const SUMMON = {
   type: 'object',
-  description: '到点时召唤哪位专家或哪支团队。不给即用默认 agent。',
+  description:
+    '到点时召唤哪一位 Agent 或哪一支 Agent 小队。不给即用默认 agent。provider 与 id 取召唤目录里那一条的同名两栏。',
   properties: {
-    kind: { type: 'string', enum: [...SUMMON_KINDS] },
+    provider: { type: 'string' },
     id: { type: 'string' },
   },
-  required: ['kind', 'id'],
+  required: ['provider', 'id'],
 };
 
 /**

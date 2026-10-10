@@ -14,6 +14,7 @@
  * 这个判据挡得住真正的回归——把 `<MarkdownBody>` 换回 `<p>{text}</p>`，
  * 渲染器一次都不会被调用。
  */
+import { memberWire } from '../fixtures/member-wire.js';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,7 +41,7 @@ const { emptyBoard } = await import('@/features/conversation/model/activity/team
 type Frame = Parameters<typeof applyFrame>[1];
 
 function event(seq: number, body: Record<string, unknown>): Frame {
-  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: memberWire(body) } as never;
 }
 
 /** 交给渲染器的每一段正文。 */

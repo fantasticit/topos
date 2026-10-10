@@ -7,15 +7,15 @@ import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js'
 afterEach(cleanup);
 
 const SUMMON = {
-  summoned: { kind: 'team', id: 'slide-team' },
+  summoned: { provider: '@fixture/roster', id: 'slide-team' },
   experts: [],
-  teams: [
+  groups: [
     {
-      kind: 'team',
+      kind: 'group',
       id: 'slide-team',
       lead: 'topos-coordinator',
       members: ['topos-coordinator', '开发成员', '评审成员'],
-      source: 'team-md',
+      provider: '@fixture/roster',
       people: {
         'topos-coordinator': { displayName: '主协调 Agent', role: 'leader' },
         开发成员: {

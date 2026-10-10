@@ -344,7 +344,6 @@ export const REPLAY_ENTRY_KINDS = [
   /** 一次等待裁决的审批请求；参数从同一日志内具有相同 callId 的工具调用关联。 */
   'approval-requested',
   'approval-resolved',
-  'member-wakeup',
   'notice',
   /** 配不上任何调用的工具结果。**它必须看得见**，见 `OrphanToolResult`。 */
   'orphan-tool-result',
@@ -462,13 +461,6 @@ export type ReplayEntry =
       readonly actualScope?: Extract<SessionEvent, { type: 'approval.resolved' }>['actualScope'];
       readonly ruleScope?: 'user' | 'workspace' | 'session';
       readonly ruleActive?: boolean;
-    })
-  | (ReplayEntryBase & {
-      readonly kind: 'member-wakeup';
-      readonly text: string;
-      readonly member: string;
-      readonly workItemId: string;
-      readonly status: 'completed' | 'failed' | 'interrupted';
     })
   | (ReplayEntryBase & {
       readonly kind: 'notice';

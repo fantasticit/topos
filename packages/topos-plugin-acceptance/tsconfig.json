@@ -75,6 +75,8 @@
       "@topos/plugin-mcp": ["../topos-plugin-mcp/src/index.ts"],
       "@topos/plugin-subagent/assignee": ["../topos-plugin-subagent/src/assignee.ts"],
       "@topos/plugin-subagent": ["../topos-plugin-subagent/src/index.ts"],
+      "@topos/plugin-team/browser": ["../topos-plugin-team/src/browser.ts"],
+      "@topos/plugin-team/node": ["../topos-plugin-team/src/node/index.ts"],
       "@topos/plugin-team": ["../topos-plugin-team/src/index.ts"],
       "@topos/plugin-automation/node/host-state": [
         "../topos-plugin-automation/src/node/host-state.ts"

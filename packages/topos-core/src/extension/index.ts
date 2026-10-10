@@ -45,12 +45,6 @@
  */
 export type { ExtensionEvent, ExtensionMetric } from '../session/types.js';
 export { EXTENSION_METRIC_KEY_PATTERN } from '../session/sealed-facts.js';
-/**
- * **仍有当前写入方的那条会话事件的类型**（团队成员唤醒），给搬走了实现的那个包用。工作项注入与
- * 子代理报告已在 C4 / C5 迁成插件命名空间下的扩展事件。它暂留在 core 的理由：v2 的当前事件仍由
- * core 承载，待 C6 迁成 `plugin.<pluginKey>.*` 扩展事件后再删（design §23.3）。
- */
-export type { MemberWakeupEvent } from '../session/types.js';
 
 /**
  * 从一次派生运行自己的日志里取**最后一段助手文本**当作它的结论。
@@ -203,12 +197,11 @@ export { fieldOf, stringField, toolFailure } from '../tools/types.js';
  * **原子写**，以及**专家配置的序列化**。两样都是被外置块逼出来的，理由同一条。
  *
  * `writeFileAtomic` 是全仓唯一那一份"写盘不许写到一半"的实现（`store/local/`）。
- * 落盘的资产来源（团队的 `<ws>/teams/<name>/TEAM.md`）跟着 `@topos/plugin-team` 走了，
- * 而它的 `save` 必须原子写。不转出的结果不是"它写不了"，是**它自己再写一份**——
+ * 插件自己落盘的配置来源随插件外置了，而它的 `save` 必须原子写。不转出的结果不是"它写不了"，是**它自己再写一份**——
  * 于是"怎么才算写安全了"有了两个答案，而两个答案迟早不一样。
  *
  * `serializeExpertConfig` 此前刻意不转出，理由写在 `expert/index.ts` 上：
- * 「写配置这件事只有 `expert_create` / `team_create` 一个消费者，而它在包内」。
+ * 「写配置这件事只有一个消费者」。
  * **那个消费者现在不在包内了**（`expert_create` 随团队管理面搬去了插件），于是那条
  * 理由的前提消失。转出它的代价与当初评估的一致——多一条"绕过工具直接写配置"的路径；
  * 而闸（不覆盖已有专家、白名单只能收窄）本来就在工具那一侧，跟着工具一起走了。

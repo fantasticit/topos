@@ -16,7 +16,7 @@ import teamPlugin from '@test-plugin/team';
 import workPlugin from '@test-plugin/work';
 
 import { ToposHost } from '@/host.js';
-import { writeSessionSummon } from '@/session-team.js';
+import { writeSessionSummon } from '@/session-summon.js';
 
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
@@ -149,14 +149,14 @@ describe('桌面宿主的缺省装配', () => {
   /**
    * **会话级的团队选择要真的进装配**（`topos-team-runtime` tasks 3/4）。
    *
-   * 判据必须落在**模型收到的工具表**上，不是"文档写进去了"：`session-team.ts` 自己
+   * 判据必须落在**模型收到的工具表**上，不是"文档写进去了"：会话召唤文档自己
    * 那几条用例只证明状态存得住，证明不了 `capabilitiesOf` 去读了它。这正是本仓
    * TDD 流程里 Wire 那一步——`orphanJobsOf` 就是有实现、有用例、零调用者的先例。
    */
   it('会话上选了团队，下一轮运行的工具表里就有黑板', async () => {
     const names = await toolsSeenByModel({}, async (host) => {
       await writeSessionSummon(await host.workspaceOf('w1'), 's-caps', {
-        kind: 'team',
+        provider: 'expert-package',
         id: 'gpt-researcher-team',
       });
     });
@@ -171,7 +171,7 @@ describe('桌面宿主的缺省装配', () => {
       {},
       async (host) => {
         await writeSessionSummon(await host.workspaceOf('w1'), 's-caps', {
-          kind: 'team',
+          provider: 'expert-package',
           id: 'gpt-researcher-team',
         });
       },
@@ -181,7 +181,7 @@ describe('桌面宿主的缺省装配', () => {
     expect(names).toContain('subagent_start');
   });
 
-  it('会话上显式选了"不带团队"时压过环境变量——用户关掉的东西不许自己回来', async () => {
+  it('会话上显式选了"不带"时没有黑板，环境变量也不再给初值', async () => {
     const names = await toolsSeenByModel({ TOPOS_TEAM: 'gpt-researcher-team' }, async (host) => {
       await writeSessionSummon(await host.workspaceOf('w1'), 's-caps', undefined);
     });
@@ -189,10 +189,10 @@ describe('桌面宿主的缺省装配', () => {
     expect(names).not.toContain('blackboard_write');
   });
 
-  it('会话没选过时仍跟着 TOPOS_TEAM——既有部署升级之后团队不会凭空消失', async () => {
+  it('会话没选过时不带任何团队：TOPOS_TEAM 不再点名带队（design §23.4）', async () => {
     const names = await toolsSeenByModel({ TOPOS_TEAM: 'gpt-researcher-team' });
 
-    expect(names).toContain('blackboard_write');
+    expect(names).not.toContain('blackboard_write');
   });
 
   /**

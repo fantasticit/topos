@@ -19,7 +19,6 @@ import {
   TOOL_ERROR_LABELS,
   TOOL_OUTCOME_LABELS,
   TOOL_PENDING_LABEL,
-  WAKEUP_STATUS_LABELS,
   replayEntryBodyOf,
   replayEntryHasBody,
   replayEntryViewOf,
@@ -53,7 +52,7 @@ describe('回放条目的措辞表', () => {
    * **没有一档漏出英文码。**
    *
    * 这一条正是上一轮返工的那件事：`?? kind` 那种兜底会让新增的一档悄悄把
-   * `member-wakeup` 拼进中文句子里，而屏幕上那句话看着毫无破绽。判据不看具体
+   * 内部档位码拼进中文句子里，而屏幕上那句话看着毫无破绽。判据不看具体
    * 措辞，看的是「值里有没有拉丁字母」——码全是拉丁字母，中文一个都没有。
    */
   it('每一档都是中文，一个拉丁字母都不带', () => {
@@ -80,13 +79,9 @@ describe('回放条目的措辞表', () => {
   });
 
   /** 别的几张闭集表同一条规矩：漏一档，屏幕上就是一段空白或一个英文码。 */
-  it('结果、协作通知状态、工具错误码三张表也全是中文', () => {
-    const values = [
-      ...Object.values(TOOL_OUTCOME_LABELS),
-      ...Object.values(WAKEUP_STATUS_LABELS),
-      ...Object.values(TOOL_ERROR_LABELS),
-    ];
-    expect(values.length).toBeGreaterThan(20);
+  it('结果、工具错误码两张表也全是中文', () => {
+    const values = [...Object.values(TOOL_OUTCOME_LABELS), ...Object.values(TOOL_ERROR_LABELS)];
+    expect(values.length).toBeGreaterThan(17);
     expect(values.filter((value) => value === '' || /[A-Za-z]/.test(value))).toEqual([]);
   });
 });

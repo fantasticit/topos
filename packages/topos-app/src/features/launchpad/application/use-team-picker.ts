@@ -19,9 +19,7 @@ import type { LaunchpadService } from '@/features/launchpad/model/launchpad-serv
  *
  * 因此这一份**退化成只喂 `/` 的清单**：谁在场（`currentTeam`）与选中谁
  * （`onPickTeam` 那次写）都交给召唤那一份。选一个团队与召唤一个专家团本来就是同一件事
- * ——宿主那边 `team.select` 自己就是 `applySummon(..., { kind: 'team', id })`
- * （`team-rpc.ts`），装配那一刻读的也是同一个字段（`run-wiring.ts` 的 `teamRuntimeOf`
- * 直接拿 `summon.ref.id` 当团队名去开黑板）。
+ * ——选中即按那一项的召唤来源（`provider`）落同一个会话字段，装配那一刻读的也是它。
  *
  * ## 清单每次打开都重新取
  *
@@ -29,6 +27,7 @@ import type { LaunchpadService } from '@/features/launchpad/model/launchpad-serv
  * 没有它——用户刚让它建完，选择器里却找不到。（工作区打开时那一份 `live.teams` 已经
  * 撤了，见 `topos-agent-ia` 第 3 步；这条路本来就不吃它。）
  */
+import { EXPERT_PACKAGE_SUMMON_PROVIDER } from '@topos/core/protocol';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { TeamChoice } from '../model/slash-picker.js';
@@ -119,7 +118,8 @@ export function useTeamPicker(input: TeamPickerInput): TeamPicker {
               onClear();
               return;
             }
-            onSummon({ kind: 'team', id: name });
+            const choice = teamChoices.find((one) => one.id === name);
+            onSummon({ provider: choice?.provider ?? EXPERT_PACKAGE_SUMMON_PROVIDER, id: name });
           },
         }),
   };

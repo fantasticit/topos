@@ -26,7 +26,6 @@
  * 正是 `AppComposer.tsx` 那条注释写死过的失败形态，且它不报错。所以这里不是「同一个
  * 入口两种解释」，是**两种语义各自绑在各自的 id 空间上**。
  */
-import type { SummonKind } from '@topos/core/protocol';
 
 import { type LaunchpadAsset } from '@/features/launchpad/model/launchpad-asset.js';
 import type { AvatarRef } from '../../../shared/lib/avatar-source.js';
@@ -42,6 +41,8 @@ import { cardAvatarOf, summonBlurbOf, summonMatches, type SummonCard } from './s
  */
 export interface TeamChoice {
   readonly id: string;
+  /** 谁能解释这个 `id`（召唤目录的 `provider`）；选中即按它召唤。 */
+  readonly provider: string;
   readonly builtin: boolean;
   /**
    * 团队自己声明的名字与一句话（后台 `team.list` 的 `displays`）。
@@ -72,11 +73,13 @@ export type SlashPickEffect =
   | { readonly on: 'command' }
   | { readonly on: 'mention'; readonly kind: 'expert' }
   | { readonly on: 'team' }
-  | { readonly on: 'summon'; readonly kind: SummonKind };
+  | { readonly on: 'summon' };
 
 export interface SlashPick {
   readonly kind: SlashPickKind;
   readonly id: string;
+  /** 召唤那两档：谁能解释这个 `id`（召唤目录的 `provider`），选中时与 `id` 一起回传。 */
+  readonly provider?: string | undefined;
   readonly title: string;
   readonly summary: string;
   /**
@@ -116,7 +119,7 @@ export function slashEffectOf(kind: SlashPickKind): SlashPickEffect {
     return { on: 'command' };
   }
   if (kind === 'summon-expert' || kind === 'summon-team') {
-    return { on: 'summon', kind: kind === 'summon-team' ? 'team' : 'expert' };
+    return { on: 'summon' };
   }
   if (kind === 'team') {
     return { on: 'team' };
@@ -274,6 +277,7 @@ function summonPicks(
     .map((card) => ({
       kind,
       id: card.id,
+      provider: card.provider,
       /*
        * 取的是卡片**原始的** `displayName`，不是 `summonLinesOf` 那个已经退过一次的
        * 大字：那一支缺席时给的是包 id，并进来就成了「gpt-researcher · 课题研究员」

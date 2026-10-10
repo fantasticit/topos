@@ -168,8 +168,8 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
 function useSurfaceShared(props: WorkspaceRoutesProps) {
   const { state, summon } = props;
   const summons = useMemo(
-    () => [...(summon?.experts ?? []), ...(summon?.teams ?? [])],
-    [summon?.experts, summon?.teams],
+    () => [...(summon?.experts ?? []), ...(summon?.groups ?? [])],
+    [summon?.experts, summon?.groups],
   );
   const summoned = summon?.summoned;
   const sessions = useMemo(

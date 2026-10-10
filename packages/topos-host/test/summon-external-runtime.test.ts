@@ -42,15 +42,23 @@ import {
   removeExternalProfile,
 } from '@topos/plugin-external-agent';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
+import { externalAgentPlugin } from '@topos/plugin-external-agent';
+import {
+  summonProviderContribution,
+  type PluginRegistrar,
+  type RegistrationHandle,
+} from '@topos/plugin-node-api';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { isHostError } from '@/errors.js';
 import { ToposHost } from '@test/test-host.js';
-import { summonOf } from '@/run-wiring-team.js';
+import { summonFactsOf as summonOf } from '@/run-wiring-summon.js';
+import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
 import type { WiringInput } from '@/run-wiring-types.js';
-import { writeSessionSummon, readSessionSummon } from '@/session-team.js';
+import { writeSessionSummon, readSessionSummon } from '@/session-summon.js';
 import {
   remoteRuntimeCopy,
   runtimeNotRoutedCopy,
@@ -64,6 +72,7 @@ import {
 import { mixedSupervisor, promptBody } from './external-conversation-fixture.js';
 import { pollExternal } from './external-poll.js';
 import { SAMPLE_PROFILE } from './support.js';
+import { summonProviderFixtureEntry, TEST_PLUGIN_CATALOG } from './capability-fixture.js';
 
 /** 这一位的行为指令。**取一句谁也不会顺手写出来的**，免得撞上正文里别处的字。 */
 const INSTRUCTIONS = '你是砚舟：只改动被点名的文件，改完逐条列出动过的行。';
@@ -157,7 +166,9 @@ async function withRig(
     env: {},
     transport,
     processSupervisor: fixture.supervisor,
+    pluginContributions: externalWithProfiles(),
   });
+  installPluginCatalog(host, [...TEST_PLUGIN_CATALOG, summonProviderFixtureEntry(PROFILES)]);
   try {
     await host.upsertModel(SAMPLE_PROFILE, 'secret-key');
     await host.selectModel('p1');
@@ -192,8 +203,71 @@ async function withRig(
   }
 }
 
+/**
+ * 一个**合成**的召唤目录提供方：按标识读工作区里写下的档案（`agents/<id>.json`），内置运行方式
+ * 交人格、外部运行方式交接管请求。平台用例据它验证宿主的接管胶水，不点名任何真实插件。
+ */
+const PROFILES = '@fixture/profiles';
+
+function externalWithProfiles() {
+  const registry = createPluginContributionRegistry();
+  const external = { id: '@topos/plugin-external-agent', version: '0.0.1', generation: 1 };
+  const scope = { kind: 'process' as const, id: external.id, epoch: 1 };
+  const registrar: PluginRegistrar = {
+    plugin: external,
+    manifest: {} as never,
+    register(kind, id, value): RegistrationHandle {
+      const revoke = registry.register(external, kind, id, value);
+      return { plugin: external, scope, contributionKind: kind, contributionId: id, revoke };
+    },
+  };
+  void externalAgentPlugin.activate(registrar);
+  registry.register(
+    { id: PROFILES, version: '1.0.0', generation: 1 },
+    'summon-provider',
+    'main',
+    summonProviderContribution({
+      list: () => [],
+      async resolve({ workspace }, id) {
+        const raw = await workspace.process.docs.read(
+          path.join(workspace.scope.paths.dir, 'agents', `${id}.json`),
+        );
+        if (raw === null) {
+          return undefined;
+        }
+        const profile = JSON.parse(raw) as typeof EXTERNAL_PROFILE & {
+          runtime: { kind: string; provider?: string; command?: string };
+        };
+        if (profile.runtime.kind === 'topos') {
+          return {
+            persona: {
+              source: id,
+              name: profile.expert,
+              description: profile.description,
+              tools: [],
+              body: profile.instructions,
+            },
+          };
+        }
+        return {
+          runtimeBinding: {
+            kind: profile.runtime.kind,
+            ...(profile.runtime.provider === undefined
+              ? {}
+              : { provider: profile.runtime.provider }),
+            ...(profile.runtime.command === undefined ? {} : { command: profile.runtime.command }),
+            instructions: profile.instructions,
+            displayName: profile.displayName,
+          },
+        };
+      },
+    }),
+  );
+  return registry;
+}
+
 function selectParams(id: string): Record<string, unknown> {
-  return { workspaceId: 'w1', sessionId: 's1', kind: 'expert', id };
+  return { workspaceId: 'w1', sessionId: 's1', provider: PROFILES, id };
 }
 
 /** **领域码在 `data.code`**，`error.code` 是 JSON-RPC 的数字码（恒 -32000）。 */
@@ -363,7 +437,7 @@ describe('召唤：外部运行方式的自建 Agent', () => {
         rig.call('summon.select', selectParams(EXTERNAL_PROFILE.id)),
         rig.call('summon.select', selectParams(second.id)),
       ]);
-      const summoned = await readSessionSummon(rig.workspace, 's1', rig.host.env);
+      const summoned = await readSessionSummon(rig.workspace, 's1');
       const binding = await readExternalBinding(rig.host.process.docs, 's1', {
         userId: rig.host.userId,
         workspaceId: 'w1',
@@ -455,7 +529,7 @@ describe('召唤：外部运行方式的自建 Agent', () => {
       const reply = await selecting;
 
       expect(failureOf(reply).code).toBe('SUMMON_NOT_FOUND');
-      expect(await readSessionSummon(rig.workspace, 's1', rig.host.env)).toBeUndefined();
+      expect(await readSessionSummon(rig.workspace, 's1')).toBeUndefined();
       expect(
         await readExternalBinding(rig.host.process.docs, 's1', {
           userId: rig.host.userId,
@@ -484,7 +558,11 @@ describe('召唤：外部运行方式的自建 Agent', () => {
       const originalWrite = docs.write.bind(docs);
       let rejected = false;
       docs.write = async (key, value) => {
-        if (!rejected && key.endsWith(path.join('s1', 'team.json')) && value.includes(second.id)) {
+        if (
+          !rejected &&
+          key.endsWith(path.join('s1', 'summon.json')) &&
+          value.includes(second.id)
+        ) {
           rejected = true;
           throw new Error('故障注入：状态写入失败');
         }
@@ -492,7 +570,7 @@ describe('召唤：外部运行方式的自建 Agent', () => {
       };
 
       const reply = await rig.call('summon.select', selectParams(second.id));
-      const summoned = await readSessionSummon(rig.workspace, 's1', rig.host.env);
+      const summoned = await readSessionSummon(rig.workspace, 's1');
       const binding = await readExternalBinding(rig.host.process.docs, 's1', {
         userId: rig.host.userId,
         workspaceId: 'w1',
@@ -580,7 +658,7 @@ describe('召唤：外部运行方式的自建 Agent', () => {
       }
 
       const reply = await rig.call('summon.select', selectParams(EXTERNAL_PROFILE.id));
-      const summoned = await readSessionSummon(rig.workspace, 's1', rig.host.env);
+      const summoned = await readSessionSummon(rig.workspace, 's1');
       const binding = await readExternalBinding(rig.host.process.docs, 's1', {
         userId: rig.host.userId,
         workspaceId: 'w1',
@@ -602,7 +680,7 @@ describe('召唤：外部运行方式的自建 Agent', () => {
       await writeProfile(rig.workspace, REMOTE_PROFILE);
 
       const reply = await rig.call('summon.select', selectParams(REMOTE_PROFILE.id));
-      const summoned = await readSessionSummon(rig.workspace, 's1', rig.host.env);
+      const summoned = await readSessionSummon(rig.workspace, 's1');
 
       expect(failureOf(reply).code).toBe('SUMMON_RUNTIME_UNSUPPORTED');
       expect(summoned).toBeUndefined();
@@ -618,7 +696,7 @@ describe('召唤：外部运行方式的自建 Agent', () => {
       await writeProfile(rig.workspace, EXTERNAL_PROFILE);
       // 绕开 `summon.select`，直接落一条旧会话那样的召唤记录。
       await writeSessionSummon(rig.workspace, 's1', {
-        kind: 'expert',
+        provider: PROFILES,
         id: EXTERNAL_PROFILE.id,
       });
 
@@ -700,7 +778,7 @@ describe('拒绝那几句：三段俱全，且点名是哪一位', () => {
   };
   const remote: ExternalSummonProfile = {
     ...local,
-    runtime: { kind: 'a2a', agentCardUrl: REMOTE_PROFILE.runtime.agentCardUrl as string },
+    runtime: { kind: 'a2a' },
   };
 
   it.each([

@@ -18,7 +18,7 @@ import type { AvatarRef } from '@/shared/lib/avatar-source.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
 import styles from '@/shared/ui/picker.module.css';
-import type { MemberExecutionRuntime } from '@topos/core/protocol';
+import type { MemberExecutionRuntime } from '@topos/plugin-team/browser';
 import { AgentProductIcon } from '@topos/ui/shared/ui/AgentProductIcon.js';
 import { cx } from '../../../shared/lib/cx.js';
 import type { ComposerFile, ComposerFileOrigin } from '../../../shared/lib/file-picker.js';

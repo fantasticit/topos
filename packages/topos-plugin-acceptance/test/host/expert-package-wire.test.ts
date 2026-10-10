@@ -27,6 +27,7 @@ import { skillPlugin } from '@topos/plugin-skill';
 import { migrateLegacyExpertSkills } from '@topos/plugin-skill';
 import subagentPlugin from '@test-plugin/subagent';
 import workPlugin from '@test-plugin/work';
+import teamPlugin from '@test-plugin/team';
 
 import type { ToposHost } from '@/host.js';
 import { dispatchControl } from '@/control.js';
@@ -136,6 +137,8 @@ async function runWithExpertPackage(summon = false, skillBehavior = true): Promi
     { id: '@topos/plugin-work', module: workPlugin },
     ...(skillBehavior ? [{ id: '@topos/plugin-skill', module: skillPlugin }] : []),
     { id: '@topos/plugin-subagent', module: subagentPlugin },
+    // 召唤带名单的专家包要有能让它协同的提供方在运行（G4 召唤闸）。
+    { id: '@topos/plugin-team', module: teamPlugin },
   ]);
   const skillManifest = parseToposPluginManifest(
     readFileSync(path.resolve(process.cwd(), '../topos-plugin-skill/package.json'), 'utf8'),
@@ -160,7 +163,7 @@ async function runWithExpertPackage(summon = false, skillBehavior = true): Promi
           params: {
             workspaceId: 'w1',
             sessionId: 's-pkg',
-            kind: 'team',
+            provider: 'expert-package',
             id: PLUGIN_ID,
           },
         });

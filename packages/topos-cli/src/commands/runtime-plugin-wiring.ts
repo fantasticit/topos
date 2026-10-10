@@ -13,7 +13,6 @@ import {
   type PluginModelBindingAccess,
   type PluginModelBindingStatus,
 } from '@topos/plugin-node-api';
-import { TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
 import {
   createPluginExtensionSlotAccess,
   PluginPromptFlagDeclarationError,
@@ -118,7 +117,6 @@ export interface CapabilityModelPorts {
  */
 export function pluginWiringOf(
   _workspace: WorkspaceContext,
-  team: TeamRuntimeConfig | undefined,
   /**
    * 这一次可发现的技能名称。**与专家那一栏同一条理由**（列表要 await，本函数是同步的）。
    *
@@ -132,19 +130,6 @@ export function pluginWiringOf(
    * 调用方从同一份模型文档快照算好。本函数保持同步，只把其中不含凭据的状态面放进 AgentConfig。
    */
   modelPorts: CapabilityModelPorts,
-  /**
-   * **派生运行（子代理 / 团队成员）的额外可写根**，绝对路径，且目录已经建好。
-   *
-   * 由调用方算好递进来，理由与上面几栏一字不差：算它要读盘（owner 声明的工作区落点必须
-   * 先存在，否则 Linux 的 bwrap 后端对不存在的 `--bind` source 直接 `die()`），
-   * 而本函数是同步的、只做拼装。
-   *
-   * **不给就是一个根都不开**，形状取 `undefined` 而不是空表——理由是与桌面宿主保持
-   * 同一个形状，**不是**因为下游分得开：`resolveSandboxPolicy` 对入参 `undefined` 与
-   * `[]` 产出的策略对象逐字节相同（`policy.ts` 里那句"空表与不声明不是一回事"说的是
-   * 它的**输出**，不是入参）。
-   */
-  derivedWritableRoots: import('@topos/core/deploy').DerivedWritableRootsByMode | undefined,
   pluginGeneration: CliPluginGeneration,
   catalog: MaterializedPluginExecutionGeneration,
   workspaceCatalogPrompts: PromptProjection = Object.freeze({
@@ -155,14 +140,6 @@ export function pluginWiringOf(
 ): Partial<AgentConfig> {
   const pluginContributions = pluginGeneration.snapshot.registry;
   const platformExtensions = {
-    /*
-     * 成员那一侧同一份（理由见上面子代理那一格）。这个宿主今天没有工作项执行体、
-     * 因而不真的起成员，但配置该是对的那一份——等哪天接上执行体，缺的那一格
-     * 不会有任何一处提醒。
-     */
-    ...(team === undefined
-      ? {}
-      : { [TEAM_CONFIG_KEY]: { ...team, extraWritableRootsByMode: derivedWritableRoots } }),
     /*
      * **交付面无条件装上**，与从前那个"缺省为真"的 `artifactTools` 逐字同义：
      * 产出交付物是任务的正常组成部分，而资料库不需要任何外部通道

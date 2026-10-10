@@ -30,9 +30,9 @@ it('会话清单保留宿主给出的召集身份，供协作目录归入原小�
       sessionId: 'team-task',
       workspaceId: 'w',
       phase: 'running',
-      summon: { kind: 'team', id: 'delivery' },
+      summon: { provider: '@fixture/roster', id: 'delivery' },
     },
   ]);
 
-  expect(session?.summon).toEqual({ kind: 'team', id: 'delivery' });
+  expect(session?.summon).toEqual({ provider: '@fixture/roster', id: 'delivery' });
 });

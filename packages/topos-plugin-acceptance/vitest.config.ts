@@ -28,6 +28,15 @@ export default defineConfig({
         '@test-plugin/skill': path.resolve(__dirname, '../topos-plugin-skill/src/plugin.ts'),
         '@test-plugin/subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/plugin.ts'),
         '@test-plugin/team': path.resolve(__dirname, '../topos-plugin-team/src/plugin.ts'),
+        '@topos/plugin-team/browser': path.resolve(
+          __dirname,
+          '../topos-plugin-team/src/browser.ts',
+        ),
+        '@topos/plugin-team/node': path.resolve(
+          __dirname,
+          '../topos-plugin-team/src/node/index.ts',
+        ),
+        '@topos/plugin-team': path.resolve(__dirname, '../topos-plugin-team/src/index.ts'),
         '@test-plugin/work': path.resolve(__dirname, '../topos-plugin-work/src/plugin.ts'),
         '@test-plugin/workflow': path.resolve(__dirname, '../topos-plugin-workflow/src/plugin.ts'),
         'proper-lockfile': path.resolve(

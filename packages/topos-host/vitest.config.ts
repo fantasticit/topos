@@ -17,7 +17,6 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉，于是那几个子入口会解析到 `src/index.ts`。
      */
     alias: {
-      '@test-plugin/team': path.resolve(__dirname, '../topos-plugin-team/src/plugin.ts'),
       '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
       '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
       '@test': path.resolve(__dirname, './test'),
@@ -83,8 +82,6 @@ export default defineConfig({
       // 随仓预制的专家包：它是资产 + 一个读取函数，同样指到 src（理由与上面一条同）。
       '@topos/experts': path.resolve(__dirname, '../topos-experts/src/index.ts'),
       // 能力块插件同理。
-      '@topos/plugin-team/node': path.resolve(__dirname, '../topos-plugin-team/src/node/index.ts'),
-      '@topos/plugin-team': path.resolve(__dirname, '../topos-plugin-team/src/index.ts'),
       // 通用激活与数据作用域是 Host 的生产 Wire；不得让测试悄悄落回过期 dist。
       '@topos/plugin-runtime': path.resolve(__dirname, '../topos-plugin-runtime/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),

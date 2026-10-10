@@ -758,14 +758,14 @@ describe('受限进程的环境表是擦除式，不是白名单', () => {
       env: {
         ...POSIX_HOST,
         TOPOS_HOME: '/Users/me/.topos',
-        TOPOS_TEAM: '发布组',
+        TOPOS_FIXTURE_GATE: '发布组',
         TOPOS_SANDBOX_MODE: 'workspace-write',
         topos_model_base_url: 'http://ip:port',
       },
     });
 
     expect(env['TOPOS_HOME']).toBeUndefined();
-    expect(env['TOPOS_TEAM']).toBeUndefined();
+    expect(env['TOPOS_FIXTURE_GATE']).toBeUndefined();
     expect(env['TOPOS_SANDBOX_MODE']).toBeUndefined();
     // 大小写不敏感：Windows 的环境变量名不区分大小写，正则也不许区分。
     expect(env['topos_model_base_url']).toBeUndefined();

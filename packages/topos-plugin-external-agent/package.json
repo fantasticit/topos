@@ -263,6 +263,11 @@
           "id": "@topos/plugin-artifact",
           "range": "^0.0.1",
           "required": false
+        },
+        {
+          "id": "@topos/plugin-team",
+          "range": "^0.0.1",
+          "required": false
         }
       ],
       "requires": [
@@ -437,6 +442,9 @@
       "consumedSlots": [
         {
           "id": "@topos/plugin-work.executors"
+        },
+        {
+          "id": "@topos/plugin-team.member-runtimes"
         }
       ]
     }

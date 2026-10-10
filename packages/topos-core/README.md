@@ -211,7 +211,6 @@ createProcessContext({ home, sandboxTelemetry: (fields) => metrics.emit(fields) 
       files/                      # ← 沙箱 workspace-write 的根，agent 只能写这里
       <plugin-private-assets>/
       workflows/<name>/WORKFLOW.md
-      teams/<name>/TEAM.md
       experts/<name>.json
       <plugin-data>/
       work/*.jsonl                # workspace 级工作项

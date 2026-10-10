@@ -49,15 +49,15 @@ function teamBridge(current: string | null = null): ReturnType<typeof createFake
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
         return {
           experts: [],
-          teams: [
-            { id: 'review', source: 'team-md', removable: true },
-            { id: 'research-brief', source: 'package' },
+          groups: [
+            { id: 'review', provider: '@fixture/roster', removable: true },
+            { id: 'research-brief', provider: 'expert-package' },
           ],
         };
       }
       if (method === 'summon.current') {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
-        return { summoned: current === null ? null : { kind: 'team', id: current } };
+        return { summoned: current === null ? null : { provider: '@fixture/roster', id: current } };
       }
       return inner(method, params);
     },
@@ -80,9 +80,9 @@ function growingTeamBridge(): ReturnType<typeof createFakeHost> {
         listed += 1;
         return {
           experts: [],
-          teams: (listed <= 1 ? ['review'] : ['review', 'fresh']).map((id) => ({
+          groups: (listed <= 1 ? ['review'] : ['review', 'fresh']).map((id) => ({
             id,
-            source: 'team-md',
+            provider: '@fixture/roster',
             removable: true,
           })),
         };
@@ -175,7 +175,7 @@ describe('/ 里的团队分区', () => {
 
     await waitFor(() => {
       expect(host.calls.find((one) => one.method === 'summon.select')?.params).toMatchObject({
-        kind: 'team',
+        provider: '@fixture/roster',
         id: 'review',
       });
     });

@@ -303,7 +303,7 @@ function countWorkspaceOf(host: ToposHost): {
  *
  * 墙钟这一层在并行环境里注定不稳：本机单独跑 75ms，根目录 `pnpm test` 六包并行下
  * 实测 1228ms——**差十六倍，任何"留几倍冗余"的预算都吃不住**。本仓为同一个病付过
- * 一次学费（`topos-team-runtime/handoff.md` 里 app 的 `testTimeout` 从 5s 抬到 20s，
+ * 一次学费（一份历史 handoff 里 app 的 `testTimeout` 从 5s 抬到 20s，
  * 而那份 handoff 自己写着「没治本」）。
  *
  * 而这条用例真正要防的东西是**操作次数**：多一趟全扫、每个会话重开一次工作区。

@@ -20,12 +20,12 @@ import type { WorkItemView } from '@topos/plugin-work/wire';
 
 function card(overrides: Partial<SummonCard> = {}): SummonCard {
   return {
-    kind: 'team',
+    kind: 'group',
+    provider: '@fixture/roster',
     id: 'research-team',
     lead: 'chief-editor',
     displayName: '研究小组',
     members: ['chief-editor', 'researcher', 'reviewer'],
-    source: 'package',
     people: {
       'chief-editor': { displayName: '沈砚', profession: '研究主编', role: 'leader' },
       researcher: { displayName: '林澈', profession: '课题研究员', role: 'member' },
@@ -41,12 +41,12 @@ function card(overrides: Partial<SummonCard> = {}): SummonCard {
  * `members: []`）——那是它**故意**保留可见的形态，不是我编的。
  */
 const BROKEN_CARD: SummonCard = {
-  kind: 'team',
+  kind: 'group',
+  provider: '@fixture/roster',
   id: 'research-team',
   lead: '',
   displayName: '研究小组',
   members: [],
-  source: 'package',
 };
 
 function item(overrides: Partial<WorkItemView> & { id: string }): WorkItemView {

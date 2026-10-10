@@ -1118,6 +1118,13 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
     （`ExtensionEvent.derivedSessionId`，inspect 改扫它），C5.5 的执行记录描述符块经 `session.replay` 的
     `parentSessionId` / `ownerPluginId` 走 Host 已有的结构校验。Host 与 vitest alias 中残余的 subagent 引用只在测试里。
 - [ ] 10.12 C6 Team（5–9 亿，含开放召唤；`TOPOS_TEAM` 删除）。
+  - [x] C6 第一阶段（分支 `feat/plugin-hardcut-team`，2026-10-09，落地记录 design §23.20）：C6-2 团队目录走 `dataDir`、
+        C6-1 成员帧与唤醒事件迁入 owner 命名空间并删 core 类型、C6-3 开放召唤引用（G4 `summonProviders`）、C6-4 Host / CLI 装配
+        归零与成员运行时槽（G7，External 已贡献 `local-cli`）、C6-8 前半（验收门禁 `team-platform-domain-bytes`，core / Host /
+        CLI / desktop 团队字节清零）。变异 10 组（9 组有红，Host 层启用集合判据与代状态冗余 0 红，如实记录）。
+  - [ ] C6-5 / C6-6 / C6-7 App：团队活动分区迁 Team inspector surface（S-APP-20，截图等价）；成员转录卡（S-APP-19）与启动台 /
+        输入区团队入口（S-APP-21）**待用户裁决**（design §23.18）；App 对 `@topos/plugin-team` 依赖、别名与 gallery 收尾；门禁待迁出
+        名单清空后 Team / Work / Subagent 三行重验关闭判据。
   - 接口变化（G4 已落地）：`memberSessionIdOf` / `isMemberSessionId` 已委托 core 派生会话原语，新增导出
     `MEMBER_SESSION_MARK`，manifest 登记 `derivedSessions: [{ mark: 'member', attested: false }]`，标识逐字节不变；
     `ChildSessionLog` 归属字段 `subagentId` 已改名 `localId`（成员不作证，仍按 `caller` 归属）；Host 已不为派生会话
@@ -1145,6 +1152,10 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   - [ ] 10.13.2 C8-4 Team 成员委托与召唤（等 C6 slot）：`member-external-delegate.ts`、`summon-external-runtime.ts`、
         `run-wiring-team.ts`、`agent-delegate.ts` 的 external 分支、`external-agent-scope.ts`，及 Host 侧对应用例与
         `external-conversation-fixture.ts` / `external-poll.ts` / `external-wire-fixture.ts`。
+        C6 第一阶段已完成其中一半：成员运行时槽（G7，`@topos/plugin-team.member-runtimes`，API 见 design §23.20）已提供，
+        External 已贡献 `local-cli`（`member-runtime.ts`），`member-external-delegate.ts` / `run-wiring-team.ts` /
+        `agent-delegate.ts` 已删除。**C8-4 剩余**：`summon-external-runtime.ts`（召唤外部运行方式档案时的会话绑定，现读提供方的
+        `runtimeBinding`）移入 External 并删除 `runtimeBinding` 过渡字段、`external-agent-scope.ts` 与对应 Host 用例。
   - [ ] 10.13.3 C8-6 App owner surfaces（先出 UX 初稿）：`features/external-agent/**`、实时帧类型
         `topos.external-agent.message`（App 按它画具名回复）、Host `legacy-external-session.ts`（`session.create.engine` /
         列表 `engine` / `hasExternalTasks` / `configureExternalSession`）、`external-agent-rpc.ts`、App 附注读回约定；插件停用时
@@ -1182,8 +1193,8 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **App 仍经 `@topos/plugin-work/wire` 过渡窄入口取工作项类型**（C4 引入，C6 / C8 删除）：团队活动面板与名册（C6）、
   活动面板过渡期成员行（`active-dock-legacy.ts`，C6；子代理那一支已随 C5 删除）、外部 Agent 任务列表刷新判据（C8）、`live-state` 的工作项树
   折叠只剩这几个消费者。Work 归属门禁对这一个窄入口登记了允许项，依赖门禁同。Work 台账行因此未关闭。
-- **Subagent 删包验证被 Team 挡住**（C5）：App / CLI / Host 仍依赖 `@topos/plugin-team`，删 {subagent, team, workflow} 闭包
-  装不起来；去掉 Team 依赖后的错误全部是 Team 模块。台账行保持「待迁出」，C6 后重验。（历史卡色调与派出 / 等待摘要两项已按
+- **Subagent 删包验证被 Team 挡住**（C5）：~~App / CLI / Host 仍依赖 `@topos/plugin-team`~~ C6 第一阶段后只剩 App 依赖
+  `@topos/plugin-team`，删 {subagent, team, workflow} 闭包仍装不起来。台账行保持「待迁出」，C6 后重验。（历史卡色调与派出 / 等待摘要两项已按
   S-APP-18 关闭。）
 - **命令行子代理行改按 G2 通用规则**（C5）：开始帧也打一行、收尾只摆结论首行、`topos replay` 历史行只有「称呼 · 终态」，
   不再逐字重放报告全文。
@@ -1204,6 +1215,11 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **运行级拦截器（agent extension 交出的那几条）不在验收包的座次展开快照里**：它们随派生运行装配，
   静态生成拿不到；座位由公示表数字集合断言与各 owner 自己的用例（如 subagent 的
   `agent-extension-wiring.test.ts`）守着。
+- **命令行不再带队**（C6-4，design §23.4）：`TOPOS_TEAM` 删除，CLI 没有召唤入口，Team 的运行贡献在 CLI 下不交团队与管理面配置。
+- **Team 停用时 External 显示 degraded**（C6-4）：External 消费 Team 的成员运行时槽并声明可选依赖，平台按「可选依赖缺失」判定。
+- **外部运行时接管仍由宿主胶水完成**（C6-3 过渡）：Team 的召唤提供方对外部运行方式的档案交 `runtimeBinding`，Host 的
+  `summon-external-runtime.ts` 据它绑定 External 会话；C8-4 移入 External 后删除 `runtimeBinding`。
+- **App 成员卡过渡期仍直读成员帧**（C6-1）：经 `@topos/plugin-team/browser` 的 `memberFramePayloadOf`，C6-6 按 §23.18 裁决改造后删除。
 - **会话检视分区槽生产零插件贡献**（G5 引入）：平台原语与合成夹具 Wire 已就绪，但任务 / 产出 / 团队三个分区仍由 App
   自带绘制（占 order 100/200/300）。C4 判定「任务」分区已是通用活动投影、不再迁（见上），产出 / 团队由 C3c / C6-5 迁移。
 - **surface 槽没有加载超时**（G5 核查）：一个握手后永不上报的分区会一直停在加载占位；需作为全部 surface

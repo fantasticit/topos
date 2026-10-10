@@ -4,12 +4,6 @@
  * 事件只描述"发生了什么"。工具展示快照走追加式物化回执，不改这些冻结事件的载荷；
  * 宿主只校验和渲染，不按工具名维护第二张文案表。
  */
-import type {
-  MemberProgressEvent,
-  MemberReportEvent,
-  MemberStartedEvent,
-  MemberStatusEvent,
-} from './member.js';
 
 /** 工具的粗粒度类别：宿主据此决定图标、危险度与折叠策略，无需认识具体工具名。 */
 export const TOOL_KINDS = ['read', 'write', 'exec', 'search', 'ask', 'other'] as const;
@@ -301,12 +295,6 @@ export type KnownAgentEvent =
   | ToolPendingEvent
   | ToolProgressEvent
   | ToolFinishedEvent
-  // 团队成员的三个事件定义在 `./member.js`：它们自成一个契约单元，塞进本文件会撑破行数上限。
-  // 成员是配置里的具名条目、由一项工作指派而起，定位靠「成员名 + 工作项标识」。
-  | MemberStartedEvent
-  | MemberStatusEvent
-  | MemberReportEvent
-  | MemberProgressEvent
   | NoticeEvent
   | ErrorEvent;
 
@@ -350,10 +338,6 @@ const KNOWN_EVENT_TYPES: Readonly<Record<KnownAgentEventType, true>> = {
   'tool.pending': true,
   'tool.progress': true,
   'tool.finished': true,
-  'member.started': true,
-  'member.status': true,
-  'member.report': true,
-  'member.progress': true,
   notice: true,
   error: true,
 };

@@ -13,7 +13,17 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { applyWorkOperation, createWorkStore, workRootOf } from '@topos/plugin-work';
-import { openBlackboard } from '@topos/plugin-team';
+import {
+  MEMBER_FRAME_TYPES,
+  MEMBER_REPORT_FRAME,
+  MEMBER_STATUS_FRAME,
+  openBlackboard,
+} from '@topos/plugin-team';
+import { teamsDirOf } from '@topos/plugin-team/node';
+import { writeSessionSummon } from '@/session-summon.js';
+
+/** 会话召唤工作区里写的那支小队（开放召唤引用，提供方是团队插件）。 */
+const SOLO = { provider: '@topos/plugin-team', id: 'solo' } as const;
 
 import type { ToposHost } from '@/host.js';
 
@@ -172,7 +182,11 @@ function memberFrameOf(envelope: unknown): Record<string, unknown> | undefined {
     type?: string;
     frame?: { kind?: string; event?: Record<string, unknown> };
   };
-  return one.type === 'frame' && one.frame?.kind === 'event' ? one.frame.event : undefined;
+  const event = one.type === 'frame' && one.frame?.kind === 'event' ? one.frame.event : undefined;
+  // 宿主信封里是线上原形（`{ type: <命名空间类型>, ...载荷 }`），解码器还没收进逃生舱。
+  return typeof event?.type === 'string' && MEMBER_FRAME_TYPES.includes(event.type)
+    ? event
+    : undefined;
 }
 
 /** 轮询到条件成立。**不睡固定时长**：那在慢机器上是 flaky、在快机器上是白等。 */
@@ -232,8 +246,12 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
         await provisionModel(host);
         await openWorkspace(host);
         const workspace = await host.workspaceOf('w1');
-        await workspace.process.docs.write(`${workspace.scope.paths.teams}/solo/TEAM.md`, TEAM_MD);
+        await workspace.process.docs.write(
+          `${teamsDirOf(workspace.scope.paths)}/solo/TEAM.md`,
+          TEAM_MD,
+        );
         await host.createSession('s1', 'w1');
+        await writeSessionSummon(await host.workspaceOf('w1'), 's1', SOLO);
         // **订阅排在提交之前**：顺序判据要的是完整的一条流，漏掉开头就无从比较。
         const marks: string[] = [];
         const listener = (envelope: unknown): void => {
@@ -293,9 +311,9 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
          * 那次运行**的 runId 迟到，而团长早就不在了、没人去黑板取结论。
          * 收场条件改成「模型说完了**且**派出去的人都回来了」之后，这个顺序必须反过来。
          */
-        expect(marks.indexOf('frame:member.report')).toBeGreaterThan(-1);
+        expect(marks.indexOf(`frame:${MEMBER_REPORT_FRAME}`)).toBeGreaterThan(-1);
         expect(marks.lastIndexOf('status:idle')).toBeGreaterThan(
-          marks.indexOf('frame:member.report'),
+          marks.indexOf(`frame:${MEMBER_REPORT_FRAME}`),
         );
 
         const board = openBlackboard({
@@ -308,7 +326,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
           { by: '撰稿', topic: 'w1' },
         ]);
       },
-      { transport: dispatchesToMember(), env: { TOPOS_TEAM: 'solo' } },
+      { transport: dispatchesToMember() },
     );
   }, 60_000);
 
@@ -331,7 +349,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
         await openWorkspace(host);
         const workspace = await host.workspaceOf('w1');
         await workspace.process.docs.write(
-          `${workspace.scope.paths.teams}/solo/TEAM.md`,
+          `${teamsDirOf(workspace.scope.paths)}/solo/TEAM.md`,
           LOCAL_TEAM_MD,
         );
         await workspace.process.docs.write(
@@ -343,6 +361,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
           LOCAL_AGENT,
         );
         await host.createSession('s1', 'w1');
+        await writeSessionSummon(await host.workspaceOf('w1'), 's1', SOLO);
         await host.submit('s1', '先看看名单', 'workspace-write');
         await waitIdle(host);
 
@@ -362,7 +381,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
          */
         expect(sent).toContain('local-claude-code（可写）［本机 Claude Code · /opt/code/project］');
       },
-      { transport, env: { TOPOS_TEAM: 'solo' } },
+      { transport },
     );
   }, 60_000);
 
@@ -382,7 +401,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
         await openWorkspace(host);
         const workspace = await host.workspaceOf('w1');
         await workspace.process.docs.write(
-          `${workspace.scope.paths.teams}/solo/TEAM.md`,
+          `${teamsDirOf(workspace.scope.paths)}/solo/TEAM.md`,
           BROKEN_TEAM_MD,
         );
         await workspace.process.docs.write(
@@ -390,6 +409,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
           BROKEN_EXPERT,
         );
         await host.createSession('s1', 'w1');
+        await writeSessionSummon(await host.workspaceOf('w1'), 's1', SOLO);
         const frames: Record<string, unknown>[] = [];
         const listener = (envelope: unknown): void => {
           const frame = memberFrameOf(envelope);
@@ -403,14 +423,14 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
         await waitIdle(host);
 
         const failure = await until(async () =>
-          frames.find((frame) => frame.type === 'member.status' && frame.status === 'failed'),
+          frames.find((frame) => frame.type === MEMBER_STATUS_FRAME && frame.status === 'failed'),
         );
 
         expect(failure).toMatchObject({ member: '撰稿', workItemId: 'w1' });
         // 成因必须在那一帧上：只说"失败了"与什么都不说，对用户是同一件事。
         expect(String(failure.reason ?? '')).toContain('apply_patch');
       },
-      { transport: dispatchesToMember(), env: { TOPOS_TEAM: 'solo' } },
+      { transport: dispatchesToMember() },
     );
   }, 60_000);
 
@@ -431,7 +451,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
         await openWorkspace(host);
         const workspace = await host.workspaceOf('w1');
         await workspace.process.docs.write(
-          `${workspace.scope.paths.teams}/solo/TEAM.md`,
+          `${teamsDirOf(workspace.scope.paths)}/solo/TEAM.md`,
           LOCAL_TEAM_MD,
         );
         await workspace.process.docs.write(
@@ -444,6 +464,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
           JSON.stringify({ ...JSON.parse(LOCAL_AGENT), id: 'agent-7f3a' }),
         );
         await host.createSession('s1', 'w1');
+        await writeSessionSummon(await host.workspaceOf('w1'), 's1', SOLO);
         await host.submit('s1', '先看看名单', 'workspace-write');
         await waitIdle(host);
 
@@ -451,7 +472,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
 
         expect(sent).toContain('local-claude-code（可写）［本机 Claude Code · /opt/code/project］');
       },
-      { transport, env: { TOPOS_TEAM: 'solo' } },
+      { transport },
     );
   }, 60_000);
 });

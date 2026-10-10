@@ -91,7 +91,6 @@ describe('scope/home 目录布局', () => {
       dir,
       manifest: path.join(dir, 'workspace.json'),
       files: path.join(dir, 'files'),
-      teams: path.join(dir, 'teams'),
       experts: path.join(dir, 'experts'),
       sessions: path.join(dir, 'sessions-v2'),
       security: path.join(dir, 'security'),

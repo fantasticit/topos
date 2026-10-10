@@ -15,12 +15,12 @@ import type { SummonCard } from '@/features/launchpad/model/summon-catalog.js';
 afterEach(cleanup);
 
 const TEAM: SummonCard = {
-  kind: 'team',
+  kind: 'group',
+  provider: '@fixture/roster',
   id: 'delivery',
   lead: 'topos-coordinator',
   displayName: '交付小队',
   members: [],
-  source: 'team-md',
   removable: true,
 };
 

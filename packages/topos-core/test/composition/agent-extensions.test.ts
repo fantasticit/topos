@@ -36,9 +36,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { AgentExtension } from '@/composition/agent-extensions';
 import { registerRunInterceptor } from '@/composition/interceptors';
 import { AGENT_PRE_STEP } from '@/loop/events';
-import type { ClaimSource } from '@/loop/index';
+import type { ClaimSource, ClaimedEvent } from '@/loop/index';
 import { createDisposer, type Disposer } from '@/registry/disposer';
-import type { ModelVisibleEvent } from '@/session/types';
 import type { Tool } from '@/tools/types';
 
 import { makeAgentFixture, type AgentFixture } from '../integration/support/agent-fixture';
@@ -103,7 +102,7 @@ function probe(
       : {
           claim: (base: ClaimSource): ClaimSource => {
             let woke = false;
-            return async (): Promise<readonly ModelVisibleEvent[]> => {
+            return async (): Promise<readonly ClaimedEvent[]> => {
               const claimed = await base();
               if (claimed.length > 0) {
                 log.push('claim:base');

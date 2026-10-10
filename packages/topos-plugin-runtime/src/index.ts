@@ -36,6 +36,15 @@ export {
   type SessionInputClaimRequest,
 } from './session-inputs.js';
 export {
+  InvalidSummonListingError,
+  listPluginSummonables,
+  pluginPackageGroupsAvailable,
+  removePluginSummonable,
+  resolvePluginSummon,
+  type PluginSummonable,
+  type PluginSummonLookup,
+} from './summon-providers.js';
+export {
   requiredPluginDependencyClosure,
   resolvePluginGraph,
   type PluginDependencyIssue,

@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { MEMBER_STARTED_FRAME, MEMBER_STATUS_FRAME } from '@/protocol/member-frames';
+import { memberFramesOf } from './support/member-frames';
+
 import type { AgentConfig } from '@core/composition/agent';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
 import {
@@ -123,7 +126,7 @@ async function makeBench(
     transport,
     retry: { baseDelayMs: 0, sleep: async () => {} },
     events: (event) => {
-      if (startedEventFails && event.type === 'member.started') {
+      if (startedEventFails && memberFramesOf([event])[0]?.type === MEMBER_STARTED_FRAME) {
         throw new Error('成员启动事件出口失败');
       }
       if (event.type === 'notice') {
@@ -132,8 +135,9 @@ async function makeBench(
           level: event.level,
         });
       }
-      if (event.type === 'member.status' && event.status === 'failed') {
-        memberFailures.push(event.workItemId);
+      const frame = memberFramesOf([event])[0];
+      if (frame?.type === MEMBER_STATUS_FRAME && frame.status === 'failed') {
+        memberFailures.push(String(frame.workItemId));
       }
     },
     ...wiring({ team, work: { store: configuredStore } }),

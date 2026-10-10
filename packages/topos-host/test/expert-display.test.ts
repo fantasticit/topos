@@ -10,7 +10,6 @@
  *     没写才逐字回退到 `description`。D1 的整条裁决在这里兑现：给模型的那句
  *     「只读，不改动任何文件」不该原样印在卡片上。**预制的那几份两句话都写了**，
  *     因此这条走的是正路而不是回退路；回退那一半由用户自己写的那份守着（上一条）。
- * 团队读取与成员展示属于 `@topos/plugin-team`，其行为用例随实现迁入插件包。
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';

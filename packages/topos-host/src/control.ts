@@ -331,15 +331,9 @@ const METHODS: Record<string, MethodHandler> = {
       ownerPluginId: optionalString(params, 'ownerPluginId'),
     }),
   /*
-   * **召唤四条**（`topos-expert-market` 第 8 步）：列出可召唤的 / 召唤一个 /
-   * 取消召唤 / 读当前带着谁。
-   *
-   * 与 `team.*` 并存而不是替掉它：那一批今天的语义是"这一段带哪个团队"，回的是
-   * 一个团队名；召唤多出来的那半件事（带着一位**专家**说话）它说不出口，而硬塞进
-   * 同一个字段的后果是旧界面拿一个专家名去 `team.read`，画出一张打不开的卡。
-   *
-   * 两批方法读写的是**同一个会话字段**（`session-team.ts` 那个判别联合），因此
-   * 它们不可能给出互相矛盾的答案——互斥是那个字段只有一个位置，不是两处各判一次。
+   * **召唤六条**（`topos-expert-market` 第 8 步；开放召唤引用，硬切 C6-3）：列出可召唤的 /
+   * 召唤一个 / 取消召唤 / 读当前带着谁 / 删除 / 取头像。读写的是**同一个会话字段**
+   * （`session-summon.ts`），互斥是那个字段只有一个位置，不是两处各判一次。
    */
   ...bindMethods(SUMMON_METHODS, handleSummon),
 };

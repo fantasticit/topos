@@ -57,10 +57,15 @@ function rejectingHost(current: string | null): HostParts {
       async call(method: string, params?: Record<string, unknown>): Promise<unknown> {
         calls.push({ method, params });
         if (method === 'summon.list') {
-          return { experts: [], teams: [{ kind: 'team', id: 'alpha', lead: 'lead' }] };
+          return {
+            experts: [],
+            groups: [{ provider: '@fixture/roster', id: 'alpha', lead: 'lead' }],
+          };
         }
         if (method === 'summon.current') {
-          return { summoned: current === null ? null : { kind: 'team', id: current } };
+          return {
+            summoned: current === null ? null : { provider: '@fixture/roster', id: current },
+          };
         }
         if (method === 'summon.select') {
           throw new Error('SUMMON_NOT_FOUND');
@@ -82,7 +87,10 @@ function stuckHost(): HostParts {
       async call(method: string, params?: Record<string, unknown>): Promise<unknown> {
         calls.push({ method, params });
         if (method === 'summon.list') {
-          return { experts: [], teams: [{ kind: 'team', id: 'alpha', lead: 'lead' }] };
+          return {
+            experts: [],
+            groups: [{ provider: '@fixture/roster', id: 'alpha', lead: 'lead' }],
+          };
         }
         if (method === 'summon.current') {
           return { summoned: null };
@@ -124,7 +132,7 @@ function Harness(props: { bridge: HostBridge; sessionId: string | null; seen: Se
       port.onClear?.();
       return;
     }
-    port.onSummon?.({ kind: 'team', id: name });
+    port.onSummon?.({ provider: '@fixture/roster', id: name });
   };
   return null;
 }

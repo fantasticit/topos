@@ -26,7 +26,12 @@ import type { EventBus } from '../registry/events.js';
 import type { ApprovalGate, ApprovalOutcome } from '../security/types.js';
 import type { InvariantOptions } from '../session/invariant.js';
 import type { SessionLog } from '../session/log.js';
-import type { ModelVisibleEvent, SessionId, ToolCallRecord } from '../session/types.js';
+import type {
+  ExtensionEvent,
+  ModelVisibleEvent,
+  SessionId,
+  ToolCallRecord,
+} from '../session/types.js';
 import type { Tool, ToolContext, ToolResult } from '../tools/types.js';
 
 import type { ToolFailureClass } from './failure.js';
@@ -46,14 +51,19 @@ export interface ToolCallOutcome {
   readonly durationMs: number;
 }
 
+/**
+ * 认领得到的一条输入：核心模型可见事件，或**封存了模型投影的扩展事件**（插件经认领源交出的
+ * 输入，例如成员收场的唤醒通知；投影只读事件自身封存的那一份，见 `session/model-visible.ts`）。
+ */
+export type ClaimedEvent = ModelVisibleEvent | ExtensionEvent;
+
 /** 一次认领：这一步要追加进日志、随后进入模型历史的事件。空数组即「空认领」。 */
 export interface StepClaim {
-  readonly inputs: readonly ModelVisibleEvent[];
+  readonly inputs: readonly ClaimedEvent[];
 }
 
 /** 认领源。返回空数组表示"当前没有新输入"。 */
-export type ClaimSource = () =>
-  readonly ModelVisibleEvent[] | Promise<readonly ModelVisibleEvent[]>;
+export type ClaimSource = () => readonly ClaimedEvent[] | Promise<readonly ClaimedEvent[]>;
 
 export const TURN_OUTCOMES = [
   /** 正常跑完了若干步。 */

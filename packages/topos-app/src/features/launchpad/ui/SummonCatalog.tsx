@@ -4,7 +4,6 @@ import { PencilSimple } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
-import { BRAND_NAME } from '../../../shared/lib/brand.js';
 import { cx } from '../../../shared/lib/cx.js';
 import { AgentAvatar } from '../../../shared/ui/AgentAvatar.js';
 import { EmptyState } from '../../../shared/ui/EmptyState.js';
@@ -19,6 +18,7 @@ import {
   summonMatches,
   summonTagsOf,
   type SummonCard,
+  summonRefOfCard,
 } from '../model/summon-catalog.js';
 import { cardFaceOf } from '@topos/ui/features/launchpad/ui/summon-face.js';
 import { SummonDetail, type SummonDetailActions } from './SummonDetail.js';
@@ -225,7 +225,7 @@ function SummonCardTile(props: {
       className={styles.card ?? ''}
       data-summon-card={card.id}
       data-summon-kind={card.kind}
-      data-summon-source={card.source}
+      data-summon-provider={card.provider}
       role="button"
       tabIndex={0}
       onClick={props.onOpen}
@@ -259,7 +259,7 @@ function SummonCardTile(props: {
             size="small"
             htmlType="button"
             className={styles.cardEditBtn ?? ''}
-            aria-label={`编辑 ${card.kind === 'team' ? 'Agent 小队' : 'Agent'} ${
+            aria-label={`编辑 ${card.kind === 'group' ? 'Agent 小队' : 'Agent'} ${
               card.displayName ?? card.id
             }`}
             data-summon-edit={card.id}
@@ -274,19 +274,17 @@ function SummonCardTile(props: {
           label={`${card.kind === 'expert' ? 'Agent' : 'Agent 小队'} ${card.id}`}
           scope="summon"
           message={
-            card.source === 'package'
-              ? `删除后将卸载提供该内容的整个插件；同一插件提供的工具、命令、其他 Agent 与 Agent 小队也会一并移除。已经载入的代码需要重新启动 ${BRAND_NAME} 才能彻底清除。`
-              : '删除后将从当前工作区移除这个 Agent 小队及其团章。此操作不会删除历史会话记录。'
+            card.kind === 'group'
+              ? '删除后将从当前工作区移除这个 Agent 小队及其团章。此操作不会删除历史会话记录。'
+              : '删除后将从当前工作区移除这个 Agent。此操作不会删除历史会话记录。'
           }
-          onConfirm={() =>
-            props.onRemove?.({ kind: card.kind, id: card.id }) ?? Promise.resolve(false)
-          }
+          onConfirm={() => props.onRemove?.(summonRefOfCard(card)) ?? Promise.resolve(false)}
         />
       ) : null}
       <span className={styles.cardAvatar} data-tone={tone} aria-hidden>
         <AgentAvatar
           {...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) })}
-          icon={card.kind === 'team' ? 'users-round' : 'bot'}
+          icon={card.kind === 'group' ? 'users-round' : 'bot'}
           fallback={cardFaceOf(card)}
           size={18}
           fill

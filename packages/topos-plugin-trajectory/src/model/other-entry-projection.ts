@@ -24,7 +24,6 @@ const STALE_CORE_EVENTS: Readonly<Record<string, KnownEvent>> = {
   'run.tools': { fact: '工具清单', sourceMeaning: 'tool-inventory' },
   'approval.requested': { fact: '审批请求', sourceMeaning: 'approval-request' },
   'approval.resolved': { fact: '审批结果', sourceMeaning: 'approval-result' },
-  'member.wakeup': { fact: '协作通知', sourceMeaning: 'collaboration-notice' },
 };
 
 const STALE_EXTENSION_EVENTS: Readonly<Record<string, KnownEvent>> = {

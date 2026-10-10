@@ -27,7 +27,6 @@ import {
   toolExtensionContribution,
 } from '@topos/plugin-node-api';
 import { SUBAGENT_CONFIG_KEY } from '@topos/plugin-subagent';
-import { TEAM_CONFIG_KEY } from '@topos/plugin-team';
 
 import { pluginWiringOf } from '@cli/commands/runtime-plugin-wiring.js';
 import { captureCliPluginGeneration } from '@cli/commands/plugin-generation.js';
@@ -62,7 +61,6 @@ async function wiringOf(
   derivedWritableRoots:
     | { readonly readOnly: readonly string[]; readonly workspaceWrite: readonly string[] }
     | undefined,
-  team?: unknown,
   includeDelegationOwner = true,
 ): Promise<Readonly<Record<string, unknown>>> {
   const { made, env } = home();
@@ -88,10 +86,8 @@ async function wiringOf(
   const generation = captureCliPluginGeneration(undefined);
   const wiring = pluginWiringOf(
     workspace,
-    team as never,
     pluginRun,
     { modelBindingStatus: { isBound: () => false } },
-    derivedWritableRoots,
     generation,
     generation.execution(),
   );
@@ -115,10 +111,8 @@ async function disabledCatalogToolExtensionCount(): Promise<number> {
   const generation = captureCliPluginGeneration(registry, new Set());
   const wiring = pluginWiringOf(
     workspace,
-    undefined,
     { extensions: {}, promptVars: {}, promptFlags: {}, optionalExpertToolNames: [] },
     { modelBindingStatus: { isBound: () => false } },
-    undefined,
     generation,
     generation.execution(),
   );
@@ -135,27 +129,27 @@ describe('命令行把派生运行的可写根递了下去', () => {
     expect(await disabledCatalogToolExtensionCount()).toBe(0);
   });
 
-  it('残留 Team 配置不能让 enabled 集合已排除的 owner 复活四个投影面', async () => {
+  it('enabled 集合已排除的 owner 不复活工具、扩展与提示词投影面', async () => {
     const { made, env } = home();
     const registry = createPluginContributionRegistry();
-    const owner = { id: '@fixture/team-owner', version: '1.0.0', generation: 1 };
+    const owner = { id: '@fixture/disabled-owner', version: '1.0.0', generation: 1 };
     registry.register(
       owner,
       'tool',
-      'team_probe',
+      'probe',
       toolExtensionContribution(() => []),
     );
     registry.register(
       owner,
       'interceptor',
-      'team_probe',
+      'probe',
       agentExtensionContribution(() => ({})),
     );
     registry.register(
       owner,
       'prompt',
-      'team_probe',
-      promptContribution({ dir: '/tmp/team-prompt', flagNames: ['teamLeader', 'teamAdmin'] }),
+      'probe',
+      promptContribution({ dir: '/tmp/probe-prompt', flagNames: ['probeLead', 'probeAdmin'] }),
     );
     const workspace = await openWorkspace(openProcess({ home: made.home, env }), {
       userId: 'local',
@@ -168,38 +162,29 @@ describe('命令行把派生运行的可写根递了下去', () => {
       lateOwner,
       'prompt',
       'late',
-      promptContribution({ dir: '/tmp/late-prompt', flagNames: ['teamLeader'] }),
+      promptContribution({ dir: '/tmp/late-prompt', flagNames: ['probeLead'] }),
     );
     const disabledGeneration = captureCliPluginGeneration(registry, new Set());
 
     const wiring = pluginWiringOf(
       workspace,
-      {
-        config: { name: '残留团队', charter: '只用于验证目录裁决。', members: [] },
-        actor: { team: '残留团队', role: 'lead' },
-      } as never,
       { extensions: {}, promptVars: {}, promptFlags: {}, optionalExpertToolNames: [] },
       { modelBindingStatus: { isBound: () => false } },
-      undefined,
       disabledGeneration,
       disabledGeneration.execution(),
       workspaceCatalogPromptProjection(workspace),
     );
 
-    expect(wiring.extensions?.[TEAM_CONFIG_KEY]).toBeDefined();
     expect(wiring.toolExtensions).toHaveLength(0);
     expect(wiring.agentExtensions).toEqual([]);
-    expect(wiring.promptContext?.flags).toMatchObject({ teamLeader: false, teamAdmin: false });
-    expect(wiring.promptContext?.vars).not.toHaveProperty('teamName');
+    expect(wiring.promptContext?.flags).toMatchObject({ probeLead: false, probeAdmin: false });
 
     const takeover = captureCliPluginGeneration(registry, new Set([lateOwner.id]));
     expect(() =>
       pluginWiringOf(
         workspace,
-        undefined,
         { extensions: {}, promptVars: {}, promptFlags: {}, optionalExpertToolNames: [] },
         { modelBindingStatus: { isBound: () => false } },
-        undefined,
         takeover,
         takeover.execution(),
         workspaceCatalogPromptProjection(workspace),
@@ -224,24 +209,9 @@ describe('命令行把派生运行的可写根递了下去', () => {
   });
 
   it('子代理整块关掉时，这一格连同那块一起不装', async () => {
-    const extensions = await wiringOf(ROOTS, undefined, false);
+    const extensions = await wiringOf(ROOTS, false);
 
     expect(extensions[SUBAGENT_CONFIG_KEY]).toBeUndefined();
-  });
-
-  /**
-   * 成员那一侧同一份。这个宿主今天没有工作项执行体、因而不真的起成员，但**配置该是
-   * 对的那一份**——等哪天接上执行体，缺的那一格不会有任何一处提醒。
-   */
-  it('团队那一格也拿到了同一份，且团队本身的其余配置没被覆盖掉', async () => {
-    const extensions = await wiringOf(ROOTS, {
-      config: { name: '调研组', charter: '把事情查清楚。', members: [] },
-      actor: { team: '调研组', role: 'lead' },
-    });
-
-    const team = extensions[TEAM_CONFIG_KEY] as { readonly config?: { readonly name?: string } };
-    expect(rootsOf(team)).toEqual(ROOTS);
-    expect(team.config?.name).toBe('调研组');
   });
 });
 

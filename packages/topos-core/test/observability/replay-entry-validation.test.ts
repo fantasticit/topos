@@ -85,13 +85,6 @@ const VALID_ENTRY_BY_KIND = {
     ruleScope: 'session',
     ruleActive: true,
   },
-  'member-wakeup': {
-    kind: 'member-wakeup',
-    text: '成员已完成',
-    member: 'reviewer',
-    workItemId: 'work-1',
-    status: 'completed',
-  },
   notice: { kind: 'notice', level: 'warn', message: '需要关注', code: 'attention' },
   'orphan-tool-result': {
     kind: 'orphan-tool-result',

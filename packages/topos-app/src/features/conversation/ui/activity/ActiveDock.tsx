@@ -21,7 +21,7 @@ import {
   useIsNarrowViewport,
 } from '@/features/conversation/ui/activity/dock-shell.js';
 import type { SummonPort } from '@/features/launchpad/application/index.js';
-import type { SummonCard } from '@/features/launchpad/model/index.js';
+import { cardOfRef, type SummonCard } from '@/features/launchpad/model/index.js';
 import { useLeavingRows } from '@/features/conversation/ui/activity/dock-presence.js';
 import {
   DockDisabledNote,
@@ -404,10 +404,11 @@ function GenericDock(props: {
  */
 function summonedTeamOf(summon: SummonPort | undefined): SummonCard | undefined {
   const ref = summon?.summoned;
-  if (summon === undefined || ref === null || ref === undefined || ref.kind !== 'team') {
+  if (summon === undefined || ref === null || ref === undefined) {
     return undefined;
   }
-  return summon.teams.find((card) => card.id === ref.id);
+  const card = cardOfRef(summon, ref);
+  return card?.kind === 'group' ? card : undefined;
 }
 
 /**

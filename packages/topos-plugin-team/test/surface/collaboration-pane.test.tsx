@@ -511,11 +511,11 @@ describe('智能体页面', () => {
     expect(
       agentIdentitiesOf([
         {
-          kind: 'team',
+          kind: 'group',
+          provider: 'expert-package',
           id: 'delivery',
           lead: 'coordinator',
           members: ['developer'],
-          source: 'package',
           people: { developer: { displayName: '开发工程师' } },
         },
       ]),
@@ -1862,8 +1862,16 @@ describe('Agent 小队目录：宿主递进来的那块', () => {
     );
     await user.click(paneTab('teams'));
 
-    const own = slot?.editActionOf?.({ id: 'delivery', source: 'team-md', removable: true });
-    const packaged = slot?.editActionOf?.({ id: 'bundled', source: 'package', removable: true });
+    const own = slot?.editActionOf?.({
+      id: 'delivery',
+      provider: '@topos/plugin-team',
+      removable: true,
+    });
+    const packaged = slot?.editActionOf?.({
+      id: 'bundled',
+      provider: 'expert-package',
+      removable: true,
+    });
 
     // 包里没有、也不该有一份 TEAM.md，而 team.save 只写 <ws>/teams/。
     expect(packaged).toBeUndefined();
@@ -1887,7 +1895,7 @@ describe('Agent 小队目录：宿主递进来的那块', () => {
     );
     await user.click(paneTab('teams'));
 
-    slot?.editActionOf?.({ id: 'delivery', source: 'team-md', removable: true })?.();
+    slot?.editActionOf?.({ id: 'delivery', provider: '@topos/plugin-team', removable: true })?.();
 
     await waitFor(() => expect(service.readTeam).toHaveBeenCalledWith('w1', 'delivery'));
     expect(await screen.findByRole('heading', { name: '编辑 Agent 小队' })).toBeTruthy();

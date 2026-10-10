@@ -140,7 +140,7 @@ describe('轨迹投影', () => {
     });
   });
 
-  it('把会话、审批与协作记录投影为可读语义，不暴露内部事件名', () => {
+  it('把会话与审批记录投影为可读语义，不暴露内部事件名', () => {
     const semanticReplay: SessionReplay = {
       events: 6,
       runs: [
@@ -165,31 +165,17 @@ describe('轨迹投影', () => {
               decision: 'allowed-once',
               source: 'user',
             },
-            {
-              kind: 'member-wakeup',
-              seq: 4,
-              text: '资料检索已完成。',
-              member: '检索成员',
-              workItemId: 'w1',
-              status: 'completed',
-            },
           ],
         },
       ],
     };
 
     const records = trajectoryOf(semanticReplay).records;
-    expect(records.map((record) => record.title)).toEqual([
-      '会话开始',
-      '会话派生',
-      '审批结果',
-      '协作通知',
-    ]);
+    expect(records.map((record) => record.title)).toEqual(['会话开始', '会话派生', '审批结果']);
     expect(records.map((record) => record.summary)).toEqual([
       '会话已开始',
       '从已有会话派生 · 复制 8 条记录',
       '已允许本次操作',
-      '资料检索已完成。',
     ]);
   });
 

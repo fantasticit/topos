@@ -1,5 +1,6 @@
 import {
   agentExtensionContribution,
+  expertPackageProjectionContribution,
   promptContribution,
   toolExtensionContribution,
   type PluginRegistrar,
@@ -9,7 +10,7 @@ import { WORK_EXECUTOR_SLOT } from '@topos/plugin-work';
 
 import { TEAM_ADMIN_TOOL_NAMES } from './admin-tools.js';
 import { AGENT_COLLABORATION_SURFACE } from './browser.js';
-import { MEMBER_WAKEUP_EVENT, memberWakeupReplayEntry, projectMemberWakeup } from './events.js';
+import { MEMBER_WAKEUP_EVENT, memberWakeupReplayEntry } from './events.js';
 import {
   TEAM_ADMIN_PROMPT_FLAG,
   TEAM_MEMBER_PROMPT_FLAG,
@@ -24,6 +25,8 @@ import { createTeamWorkExecutorProvider } from './work-executor.js';
 import { teamRunContribution } from './run-contribution.js';
 import { AGENT_CONTROL_METHODS, agentControl } from './node/agent-control.js';
 import { TEAM_CONTROL_METHODS, teamControl } from './node/team-control.js';
+import { packageMembersProjection, teamSummonProvider } from './node/summon-catalog.js';
+import { MEMBER_RUNTIMES_SLOT } from './member-runtimes.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -39,10 +42,8 @@ const plugin: ToposPluginModule = Object.freeze({
         promptContribution({ ...teamPromptDir(), flagNames: [promptId] }),
       );
     }
-    registrar.register('event', MEMBER_WAKEUP_EVENT, {
-      project: projectMemberWakeup,
-      replayEntry: memberWakeupReplayEntry,
-    });
+    // 模型投影已在写入时内联封存（`./events.ts`），这里只登记观察面的投影。
+    registrar.register('event', MEMBER_WAKEUP_EVENT, { replayEntry: memberWakeupReplayEntry });
     registrar.register(
       'interceptor',
       'team-agent-extension',
@@ -56,6 +57,19 @@ const plugin: ToposPluginModule = Object.freeze({
     }
     registrar.register('lifecycle', 'team-session', lifecycle.contribution);
     registrar.register('run', 'team-runtime', teamRunContribution());
+    // 召唤目录（G4）：工作区写的 Agent 小队与自建 Agent；带名单的专家包由本插件补名单。
+    registrar.register('summon-provider', 'workspace-roster', teamSummonProvider());
+    registrar.register(
+      'expert-package-projection',
+      'package-members',
+      expertPackageProjectionContribution({ project: packageMembersProjection }),
+    );
+    // 成员运行时槽（G7）：外部运行方式的成员由向本槽贡献同一运行方式的插件执行。
+    registrar.register(
+      'provided-slot',
+      MEMBER_RUNTIMES_SLOT,
+      Object.freeze({ cardinality: 'many', scope: 'process' }),
+    );
     registrar.register(
       'consumed-slot',
       WORK_EXECUTOR_SLOT,

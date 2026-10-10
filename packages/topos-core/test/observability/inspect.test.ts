@@ -261,11 +261,11 @@ describe('inspectRun：token 递归汇总子会话（design D4）', () => {
     );
   });
 
-  it('调用方没给 localId 的子会话按「调用方担保」归属——成员那一路只能这样', () => {
+  it('调用方没给 localId 的子会话按「调用方担保」归属——不作证的派生执行只能这样', () => {
     const detail = inspectRun(
       {
         records: parent,
-        children: [{ sessionId: 's--member-writer.w1', records: childLog('mr1', 400, 0) }],
+        children: [{ sessionId: 's--crew-writer.w1', records: childLog('mr1', 400, 0) }],
       },
       'r1',
     );

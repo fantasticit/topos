@@ -208,13 +208,7 @@ type ContextEntry = Extract<
   ReplayEntry,
   {
     kind:
-      | 'session-started'
-      | 'session-forked'
-      | 'approval-resolved'
-      | 'member-wakeup'
-      | 'notice'
-      | 'presented'
-      | 'other';
+      'session-started' | 'session-forked' | 'approval-resolved' | 'notice' | 'presented' | 'other';
   }
 >;
 
@@ -241,8 +235,6 @@ function contextEntryRecord(
         approvalDecisionSummary(entry.decision),
         entry,
       );
-    case 'member-wakeup':
-      return contextRecord(common, entry.kind, '协作通知', entry.text, entry);
     case 'notice':
       return contextRecord(common, entry.kind, '运行通知', entry.message, entry);
     case 'presented':

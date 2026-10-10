@@ -78,7 +78,7 @@ interface EditingState {
 const sameSummon = (left: SummonRef | null, right: SummonRef | null): boolean =>
   left === null || right === null
     ? left === right
-    : left.kind === right.kind && left.id === right.id;
+    : left.provider === right.provider && left.id === right.id;
 
 /** 两份草稿是不是一模一样。逐格比，**不比引用**——回执那一份是编辑页现造的。 */
 function sameDraft(left: AutomationDraft, right: AutomationDraft): boolean {

@@ -212,12 +212,14 @@ describe('闭集：不在其中的一律拒，不猜、不退回缺省', () => {
     );
   });
 
-  it('召唤：类型拼错拒，不悄悄退回"不召唤"', () => {
-    expect(codeOf(() => parse({ ...MINIMAL, summon: { kind: 'expret', id: 'x' } }))).toBe(
+  it('召唤：缺来源（含旧形状）拒，不悄悄退回"不召唤"', () => {
+    expect(codeOf(() => parse({ ...MINIMAL, summon: { kind: 'expert', id: 'x' } }))).toBe(
       'AUTOMATION_TASK_INVALID',
     );
-    expect(parse({ ...MINIMAL, summon: { kind: 'team', id: 'core' } }).summon).toEqual({
-      kind: 'team',
+    expect(
+      parse({ ...MINIMAL, summon: { provider: '@fixture/roster', id: 'core' } }).summon,
+    ).toEqual({
+      provider: '@fixture/roster',
       id: 'core',
     });
   });
@@ -270,7 +272,7 @@ describe('落盘形态：标识不在正文里，且读写是同一套', () => {
       enabled: true,
       workspaceId: 'ws-1',
       modelProfileId: 'default',
-      summon: { kind: 'expert', id: 'analyst' },
+      summon: { provider: 'expert-package', id: 'analyst' },
       approvedMode: 'workspace-write',
       timeZone: TZ,
       graceSeconds: 60,

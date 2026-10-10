@@ -33,8 +33,8 @@ import { createFakeHost } from '../fake-host.js';
 
 afterEach(cleanup);
 
-const REVIEW_TEAM = { kind: 'team', id: 'review', lead: 'lead', members: [] };
-const DESIGNER = { kind: 'expert', id: 'ui-designer', lead: 'UI', members: [] };
+const REVIEW_TEAM = { provider: '@fixture/roster', id: 'review', lead: 'lead', members: [] };
+const DESIGNER = { provider: 'expert-package', id: 'ui-designer', lead: 'UI', members: [] };
 
 /**
  * 一台既召唤得动专家与专家团、也答得出黑板的机器。
@@ -44,20 +44,20 @@ const DESIGNER = { kind: 'expert', id: 'ui-designer', lead: 'UI', members: [] };
 function machine() {
   const host = createFakeHost();
   const inner = host.call.bind(host);
-  let summoned: { kind: string; id: string } | null = null;
+  let summoned: { provider: string; id: string } | null = null;
   host.call = async (method, params) => {
     await inner(method, params);
     if (method === 'workspace.list') {
       return [{ id: 'w1', name: 'w1' }];
     }
     if (method === 'summon.list') {
-      return { experts: [DESIGNER], teams: [REVIEW_TEAM] };
+      return { experts: [DESIGNER], groups: [REVIEW_TEAM] };
     }
     if (method === 'summon.current') {
       return { summoned };
     }
     if (method === 'summon.select') {
-      summoned = { kind: String(params?.kind), id: String(params?.id) };
+      summoned = { provider: String(params?.provider), id: String(params?.id) };
       return { summoned };
     }
     if (method === 'summon.clear') {
@@ -204,7 +204,7 @@ describe('芯片与 / 说的是同一件事', () => {
       () => {
         const chip = document.querySelector('[data-summon-chip]');
         expect(chip?.getAttribute('data-summon-id')).toBe('review');
-        expect(chip?.getAttribute('data-summon-kind')).toBe('team');
+        expect(chip?.getAttribute('data-summon-kind')).toBe('group');
       },
       { timeout: 5_000 },
     );

@@ -13,7 +13,6 @@ import {
   unknownAgentEvent,
 } from '@/protocol/events';
 import type { AgentEvent, AgentEventType, RunStatus, Usage } from '@/protocol/events';
-import type { MemberEvent } from '@/protocol/member';
 
 describe('protocol/events 事件面', () => {
   it('覆盖运行、消息、工具、通知与错误五类事件', () => {
@@ -29,13 +28,6 @@ describe('protocol/events 事件面', () => {
       // 工具执行进度（次版本 3）：长命令不再是一整段静默。
       'tool.progress',
       'tool.finished',
-      // 团队成员的三类事件（次版本 12）：成员跑起来了就必须在界面上存在，
-      // 定位靠「成员名 + 工作项标识」——它们本身就是这次执行的键。
-      'member.started',
-      'member.status',
-      'member.report',
-      // 成员进度（次版本 31）：外部 Agent 跑起来之后"此刻在做什么"，只发给界面。
-      'member.progress',
       'notice',
       'error',
     ]);
@@ -127,47 +119,9 @@ function assertNever(value: never): never {
   throw new Error(`未覆盖的事件分支：${JSON.stringify(value)}`);
 }
 
-/**
- * 「起了一个 agent」那一组（成员）单独一支。
- *
- * 抽出去**不是为了好看**：主 switch 的分支数只会随协议增补继续涨，而次版本 12
- * 加进来的三个成员事件当场把它顶穿了圈复杂度上限。**正确反应不是关掉那条规则、
- * 也不是把几支合并成一句糊弄过去的摘要**，而是按"这一组是同一类东西"把它
- * 拆成自己的穷尽判定——两半各留一个 `assertNever`，将来哪一半多出一个类型，
- * 仍然是编译期立刻红，一处都没放松。
- */
-type CrewEvent = MemberEvent;
+const summarize = (event: AgentEvent): string => summarizeRest(event);
 
-/**
- * 判据是判别值的前缀。它是一个**未经编译器验证**的断言，但没有放松任何东西：
- * 将来 `member.*` 下多出一个类型，若它进了对应的联合，
- * `summarizeCrew` 的 `assertNever` 就不再是 `never`；若它没进，
- * `summarizeRest` 那一半会红。两条路都通向编译错误。
- */
-const isCrewEvent = (event: AgentEvent): event is CrewEvent => event.type.startsWith('member.');
-
-function summarizeCrew(event: CrewEvent): string {
-  switch (event.type) {
-    // 成员的摘要报的是**成员名**而不是专家名：同一个专家可以出现在两个位置上，
-    // 报专家就分不清是哪个成员在干。
-    case 'member.started':
-      return `member.started:${event.member}`;
-    // 进度只答"此刻在做什么"，没有状态可报。
-    case 'member.progress':
-      return `member.progress:${event.member}`;
-    // 两者都带终态，同一句摘要够用。
-    case 'member.status':
-    case 'member.report':
-      return `${event.type}:${event.status}`;
-    default:
-      return assertNever(event);
-  }
-}
-
-const summarize = (event: AgentEvent): string =>
-  isCrewEvent(event) ? summarizeCrew(event) : summarizeRest(event);
-
-function summarizeRest(event: Exclude<AgentEvent, CrewEvent>): string {
+function summarizeRest(event: AgentEvent): string {
   switch (event.type) {
     case 'run.started':
       return 'run.started';
@@ -259,17 +213,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       { type: 'tool.pending', callId: 'c1', name: 'Write', bytes: 4096 },
       { type: 'tool.progress', callId: 'c1', text: '› 12 passed' },
       { type: 'tool.finished', callId: 'c1', kind: 'exec', name: 'shell', status: 'ok' },
-      // 成员不带父标识，带的是它认领的那一项——层级长在工作项树上，帧里不放第二份。
-      { type: 'member.started', member: '排版', workItemId: 'w-2', expert: 'writer', task: 't' },
-      { type: 'member.status', member: '排版', workItemId: 'w-2', status: 'running' },
-      {
-        type: 'member.report',
-        member: '排版',
-        workItemId: 'w-2',
-        status: 'completed',
-        summary: 's',
-      },
-      { type: 'member.progress', member: '排版', workItemId: 'w-2', note: '在读一个文件' },
       { type: 'notice', level: 'warn', message: 'm' },
       { type: 'error', error: { code: 'E', message: 'm' } },
       unknownAgentEvent('plugin.x', { type: 'plugin.x' }),
@@ -284,10 +227,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       'tool.pending:Write',
       'tool.progress:c1',
       'tool.finished:ok',
-      'member.started:排版',
-      'member.status:running',
-      'member.report:completed',
-      'member.progress:排版',
       'notice:warn',
       'error:E',
       'unknown:plugin.x',
@@ -311,10 +250,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       'tool.pending': '工具入参生成中',
       'tool.progress': '工具进度',
       'tool.finished': '工具结束',
-      'member.started': '成员开始',
-      'member.status': '成员状态变更',
-      'member.report': '成员报告',
-      'member.progress': '成员进度',
       notice: '通知',
       error: '错误',
       [UNKNOWN_EVENT_TYPE]: '未知',

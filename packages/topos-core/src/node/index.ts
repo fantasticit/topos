@@ -28,11 +28,6 @@ export {
   type ExpertPackageManifestTransform,
   type NodeExpertPackage,
 } from './expert-package.js';
-/*
- * 团队来源的 Node 实现搬去了 `@topos/plugin-team/node`。目录布局
- * （`<ws>/teams/<name>/TEAM.md`）留在这里——它是运行时的地基，
- * 插件没装的时候那条路径照样存在（宿主的资产面读的就是它）。
- */
 export { createNodeSandboxHost } from './sandbox-host.js';
 export { createNodeSandboxProbe } from './sandbox-probe.js';
 export {

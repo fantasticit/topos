@@ -88,3 +88,53 @@ export function derivedSessionFixtureEntry(
     state: 'active',
   };
 }
+
+/**
+ * 一份**合成**的召唤目录提供方条目（G4）：只声明一个 `summonProviders`。平台用例据它验证开放召唤
+ * 引用的通用路径（并目录、只问指名提供方、提供方停用即召唤不了），不点名任何真实插件。
+ */
+export function summonProviderFixtureEntry(
+  id: string,
+  title = '合成目录',
+): PluginRuntimeCatalogEntry {
+  const manifest = parseToposPluginManifest(
+    JSON.stringify({
+      name: id,
+      version: '1.0.0',
+      toposPlugin: {
+        protocol: '1.0',
+        runtime: { entry: 'dist/plugin.js' },
+        capability: {
+          key: id.replaceAll(/[^a-z0-9-]/gu, '-').replace(/^-+/u, ''),
+          title,
+          description: '用于验证召唤目录。',
+          defaultEnabled: true,
+          dependencies: [],
+          requires: [],
+          modelSlots: [],
+        },
+        declares: {
+          tools: [],
+          prompts: [],
+          controls: [],
+          surfaces: [],
+          appActions: [],
+          events: [],
+          interceptors: [],
+          summonProviders: [{ id: 'main' }],
+          backgroundServices: [],
+          providedSlots: [],
+          consumedSlots: [],
+        },
+      },
+    }),
+  );
+  return {
+    manifest,
+    source: 'bundled',
+    nativeCapabilities: [],
+    packageRoot: path.join('/', 'fixture', id),
+    digest: `fixture:${id}`,
+    state: 'active',
+  };
+}

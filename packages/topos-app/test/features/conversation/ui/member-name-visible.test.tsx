@@ -8,6 +8,7 @@
  *
  * 判据落在**行为**上：名字（或退路）真的上了屏，且**不透明标识一个字符都不上屏**。
  */
+import { memberWire } from '../../../fixtures/member-wire.js';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -27,7 +28,7 @@ afterEach(() => {
 
 /** 帧的形状由协议定；这里只关心投影看见了什么。 */
 function frame(seq: number, event: Record<string, unknown>): never {
-  return { kind: 'event', v: 2, ts: seq, runId: 'r1', seq, event } as never;
+  return { kind: 'event', v: 2, ts: seq, runId: 'r1', seq, event: memberWire(event) } as never;
 }
 
 function feed(...events: readonly Record<string, unknown>[]): TranscriptState {

@@ -15,15 +15,7 @@ import {
   type WorkspaceContext,
 } from '@topos/core';
 import { builtinExpertPackages } from '@topos/experts';
-import {
-  assertTeamMembersExist,
-  expertPackageTeams,
-  overlayTeams,
-  type TeamRuntimeConfig,
-} from '@topos/plugin-team';
-import { createNodeTeamSource } from '@topos/plugin-team/node';
 
-import { ENV_KEYS, type EnvTable } from './config.js';
 import { EXPERT_PACKAGE_DEFAULTS } from './expert-package-defaults.js';
 
 /**
@@ -116,65 +108,4 @@ export async function expertSuiteOf(
      */
     definitions: expertDefinitionsOf(builtin.packages),
   };
-}
-
-/**
- * 团队身份：**点名才有，且必须读得出来**。
- *
- * 角色固定是 `leader`：命令行前面坐着的是那个下命令的人。给 `member` 会连带
- * 禁用子代理（编排权的定义本身），而那不是这个宿主要表达的意思。
- */
-export async function teamSuiteOf(
-  workspace: WorkspaceContext,
-  env: EnvTable,
-  /**
-   * 校验成员身份用的那份来源。**必须是这次真正装上的那一个**（含插件贡献的），
-   * 否则一个成员写着插件带来的专家名时会被判成"没有这个专家"，而它明明在。
-   */
-  experts: ExpertSource,
-): Promise<TeamRuntimeConfig | undefined> {
-  const name = env[ENV_KEYS.team]?.trim();
-  if (name === undefined || name === '') {
-    return undefined;
-  }
-  /*
-   * 团队来源在这里现造：**工作区自己写的那些盖过随仓预制的那些**。
-   *
-   * 随仓预制的那一层此前是 `createBuiltinTeams()`（三份 `TEAM.md`），现在是
-   * `@topos/experts` 里那三个 `expertType: team` 的包——它们与那三份 `TEAM.md`
-   * 本来就是同一批团队的两个版本（`topos-expert-market` 口子 ⑭），用户的裁决是
-   * 以 workbuddy 那套为准。团章因此是主理人的正文。
-   *
-   * **两个组合根这一条必须一样**：桌面那边的落点是 `host/src/team-source.ts`。
-   * 一处有一处没有的话，同一批资产在两处会给出不同的团队清单，而没有任何一处
-   * 说得出为什么（已知口子 ② 记的正是这类不对称）。
-   */
-  const builtin = await builtinExpertsOf();
-  const teams = overlayTeams(
-    createNodeTeamSource({ dir: workspace.scope.paths.teams }),
-    expertPackageTeams(builtin.packages.map((one) => one.roster)),
-  );
-  const config = await teams.load(name);
-  if (config === null) {
-    const available = await teams.list();
-    throw new Error(
-      `没有名为 ${name} 的团队。${
-        available.length === 0
-          ? `这个工作区里一个团队都没有登记（放在 ${workspace.scope.paths.teams} 下）。`
-          : `已登记的是：${available.join(' / ')}。`
-      }`,
-    );
-  }
-  /*
-   * 成员引用了不存在的专家绝不能静默通过：那样召集出来的团队会少一个人，
-   * 而少的那个人负责的活会安静地没人干。
-   *
-   * **不查团长**（`assertTeamMembersExist` 而不是 `assertTeamExpertsExist`）：
-   * 专家团包的团长是被召唤的那一位，`dispatchableOf` 刻意不把他放进 `ExpertSource`，
-   * 拿他去查必然查不到。完整那一条留给 `team_create`，理由整段写在那个函数上。
-   */
-  assertTeamMembersExist(config, await experts.list());
-  // `experts` 交下去而不是让成员执行体自己去 `workspace.experts` 取：那一层不含
-  // 插件与专家包贡献的成员（理由整段写在 `TeamRuntimeConfig.experts` 上）。
-  return { actor: { team: name, role: 'leader' }, config, experts };
 }

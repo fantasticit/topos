@@ -29,7 +29,7 @@ import { serializeTeamConfig } from '../serialize.js';
 import type { TeamConfig } from '../types.js';
 import type { TeamControlHost } from './agent-control-host.js';
 import { saveTeamAvatar } from './avatar-storage.js';
-import { createNodeTeamSource } from './source.js';
+import { createNodeTeamSource, teamsDirOf } from './source.js';
 
 export const TEAM_CONTROL_METHODS = [
   'team.save',
@@ -77,7 +77,7 @@ async function saveTeam(
     prepared.avatar = avatar;
   }
   const config = parseTeamConfig(serializeTeamConfig(prepared as unknown as TeamConfig), name);
-  const source = createNodeTeamSource({ dir: workspace.scope.paths.teams });
+  const source = createNodeTeamSource({ dir: teamsDirOf(workspace.scope.paths) });
   if (source.save === undefined) {
     throw new ControlError(
       'TEAM_READ_ONLY',
@@ -97,7 +97,7 @@ async function readTeam(
   display?: ReturnType<typeof teamDisplayOf>;
 }> {
   const name = requiredString(params, 'name');
-  const config = await createNodeTeamSource({ dir: workspace.scope.paths.teams }).load(name);
+  const config = await createNodeTeamSource({ dir: teamsDirOf(workspace.scope.paths) }).load(name);
   return config === null
     ? { body: null }
     : {
@@ -141,14 +141,14 @@ async function removeTeam(
   if (!isSafePathSegment(id)) {
     throw new ControlError('INVALID_PARAMS', `小队名称不合法：${id}`, { rpcCode: -32602 });
   }
-  const source = createNodeTeamSource({ dir: workspace.scope.paths.teams });
+  const source = createNodeTeamSource({ dir: teamsDirOf(workspace.scope.paths) });
   if ((await source.load(id)) === null) {
     throw new ControlError(
       'TEAM_NOT_FOUND',
       `无法删除 Agent 小队 ${id}：配置可能已被移除。请刷新目录后重试。`,
     );
   }
-  await rm(path.join(workspace.scope.paths.teams, id), { recursive: true });
+  await rm(path.join(teamsDirOf(workspace.scope.paths), id), { recursive: true });
   return { id, removed: true };
 }
 

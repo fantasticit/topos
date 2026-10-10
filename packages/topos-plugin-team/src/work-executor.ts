@@ -1,5 +1,5 @@
 import type { AgentConfig, Tool } from '@topos/core';
-import { memberStatusEvent } from '@topos/core/protocol';
+import { memberFrameOf, memberStatusEvent } from './protocol/member-frames.js';
 import {
   createWorkSettler,
   workStoreFor,
@@ -96,12 +96,14 @@ async function startMember(
     const member = memberParamsOf(item.assignee);
     if (member !== undefined && member !== '') {
       config.events?.(
-        memberStatusEvent({
-          member,
-          workItemId: item.id,
-          status: 'failed',
-          reason: error instanceof Error ? error.message : String(error),
-        }),
+        memberFrameOf(
+          memberStatusEvent({
+            member,
+            workItemId: item.id,
+            status: 'failed',
+            reason: error instanceof Error ? error.message : String(error),
+          }),
+        ),
       );
     }
     throw error;

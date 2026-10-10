@@ -61,13 +61,6 @@ describe('foldSessionReplay · 原生事件回放归声明 owner', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
       { type: 'extension', extType: 'plugin.p_Zml4dHVyZQ.injected', payload: { text: '待办' } },
-      {
-        type: 'member.wakeup',
-        text: '成员已收场',
-        member: '撰稿',
-        workItemId: 'w1',
-        status: 'completed',
-      },
       runSettled({ runId: 'r1' }),
     );
     const owner = (event: SessionEvent) =>
@@ -81,7 +74,6 @@ describe('foldSessionReplay · 原生事件回放归声明 owner', () => {
 
     expect(runAt(records, 0, undefined, owner).entries).toEqual([
       { kind: 'notice', seq: 2, level: 'info', message: 'owner：待办' },
-      { kind: 'other', seq: 3, eventType: 'member.wakeup' },
     ]);
   });
 
@@ -810,13 +802,6 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
       assistantMessage({ text: '在', toolCalls: [toolCall('c1', 'Read')] }),
       toolResult({ callId: 'c1', name: 'Read' }),
       {
-        type: 'member.wakeup',
-        text: '成员已收场',
-        member: '撰稿',
-        workItemId: 'w1',
-        status: 'failed',
-      },
-      {
         type: 'session.notice',
         level: 'warn',
         message: '端点降级',
@@ -849,26 +834,6 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
       parentSessionId: 'p',
       parentSeq: 3,
       seedCount: 1,
-    });
-  });
-
-  it('owner 缺席时 member.wakeup 降为通用条目，不再由 core 给 canonical 解释', () => {
-    const records = log(
-      runModel('r1', 'gpt-5'),
-      {
-        type: 'member.wakeup',
-        text: '成员「撰稿」已收场：工作项 w1 进了 done。',
-        member: '撰稿',
-        workItemId: 'w1',
-        status: 'completed',
-      },
-      runSettled({ runId: 'r1' }),
-    );
-
-    expect(entryAt(runAt(records, 0), 0)).toEqual({
-      kind: 'other',
-      seq: 2,
-      eventType: 'member.wakeup',
     });
   });
 
@@ -986,13 +951,6 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
         text: '看这张图',
         attachments: [{ locator: { kind: 'blob', id: 'b1' } as never }],
       },
-      {
-        type: 'member.wakeup',
-        text: '成员已收场',
-        member: '撰稿',
-        workItemId: 'w1',
-        status: 'failed',
-      },
       runSettled({ runId: 'r1' }),
     );
 
@@ -1005,7 +963,6 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
         extType: 'plugin.p_Zml4dHVyZQ.injected',
       },
       { kind: 'user', seq: 3, text: '看这张图', attachments: 1 },
-      { kind: 'other', seq: 4, eventType: 'member.wakeup' },
     ]);
   });
 });

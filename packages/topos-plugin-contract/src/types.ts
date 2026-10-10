@@ -263,6 +263,11 @@ export interface PluginContributionDeclarations {
   readonly fileSources?: readonly PluginFileSourceDeclaration[] | undefined;
   /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */
   readonly sessionInputs?: readonly unknown[] | undefined;
+  /**
+   * 召唤目录（G4，硬切 C6-3）：本插件列出并解释一批可召唤的条目，召唤引用的 `provider` 即本插件 id。
+   * 插件不在运行时这些条目召唤不了；平台不解析条目标识。
+   */
+  readonly summonProviders?: readonly unknown[] | undefined;
   readonly backgroundServices: readonly unknown[];
   readonly providedSlots: readonly unknown[];
   readonly consumedSlots: readonly unknown[];

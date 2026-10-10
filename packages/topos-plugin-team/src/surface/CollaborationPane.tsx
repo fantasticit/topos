@@ -1,7 +1,9 @@
 import { Alert, Button, Tabs } from 'antd';
 import { Cloud, Plus, Robot, UsersThree } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { SummonRef } from '@topos/core/protocol';
+import { EXPERT_PACKAGE_SUMMON_PROVIDER, type SummonRef } from '@topos/core/protocol';
+
+import { TEAM_SUMMON_PROVIDER } from '../browser.js';
 import type { AvatarRef } from '@topos/ui/agent.js';
 import type {
   AgentCatalogEntry,
@@ -57,8 +59,14 @@ export interface CollaborationTeam {
 export function teamEditable(team: {
   readonly removable?: true | undefined;
   readonly source?: 'package' | 'team-md' | undefined;
+  /** 宿主目录那张卡给的是提供方（召唤目录的 `provider`）：本插件自己的条目才改得动。 */
+  readonly provider?: string | undefined;
 }): boolean {
-  return team.removable === true && team.source !== 'package';
+  return (
+    team.removable === true &&
+    team.source !== 'package' &&
+    (team.provider === undefined || team.provider === TEAM_SUMMON_PROVIDER)
+  );
 }
 
 export interface CollaborationExpert {
@@ -547,7 +555,16 @@ export function CollaborationPane(props: {
                   ? {}
                   : {
                       onStart: (team: CollaborationTeam) => {
-                        props.onSummonTask?.({ kind: 'team', id: team.id }, '');
+                        props.onSummonTask?.(
+                          {
+                            provider:
+                              team.source === 'package'
+                                ? EXPERT_PACKAGE_SUMMON_PROVIDER
+                                : TEAM_SUMMON_PROVIDER,
+                            id: team.id,
+                          },
+                          '',
+                        );
                       },
                     })}
                 onEdit={(team) => editTeam(team.id)}

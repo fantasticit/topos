@@ -31,7 +31,6 @@ import type {
 import { segmentsOf, serializeMention } from '../../../shared/lib/mention.js';
 import { adviceOf, type FailureAdvice } from './run-inspect-view.js';
 
-type WakeupStatus = Extract<ReplayEntry, { kind: 'member-wakeup' }>['status'];
 type NoticeLevel = Extract<ReplayEntry, { kind: 'notice' }>['level'];
 type ToolOutcome = NonNullable<ReplayToolCall['outcome']>;
 type ToolErrorCode = NonNullable<ReplayToolCall['code']>;
@@ -46,17 +45,10 @@ export const REPLAY_ENTRY_LABELS: Readonly<Record<ReplayEntryKind, string>> = {
   assistant: '助手',
   'approval-requested': '审批请求',
   'approval-resolved': '审批结果',
-  'member-wakeup': '协作通知',
   notice: '提示',
   'orphan-tool-result': '无归属的工具结果',
   presented: '能力记录',
   other: '其他记录',
-};
-
-export const WAKEUP_STATUS_LABELS: Readonly<Record<WakeupStatus, string>> = {
-  completed: '已交付',
-  failed: '未完成',
-  interrupted: '已中止',
 };
 
 export const NOTICE_LEVEL_LABELS: Readonly<Record<NoticeLevel, string>> = {
@@ -298,8 +290,6 @@ function detailOf(entry: ReplayEntry): string {
       return `${entry.toolName} · ${entry.actionSummary}`;
     case 'approval-resolved':
       return approvalDecisionDetail(entry.decision);
-    case 'member-wakeup':
-      return joined(WAKEUP_STATUS_LABELS[entry.status], clamp(entry.text));
     case 'notice':
       return noticeDetail(entry);
     case 'orphan-tool-result':

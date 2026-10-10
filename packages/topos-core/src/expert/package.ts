@@ -40,6 +40,7 @@
  * 清单里真的有）：让一份 json 看起来声明得了命令与钩子而实际一条都不生效，
  * 是所有静默里最贵的一种。理由与 agent 定义拒收 `tools:` / `mode:` 一字不差。
  */
+import type { SummonShape } from '../protocol/summon.js';
 import { isSafePathSegment } from '../scope/paths.js';
 
 import { expertPackageExtensionsOf } from './package-extensions.js';
@@ -59,6 +60,14 @@ export const AGENT_FILE_EXTENSION = '.md';
 
 export const EXPERT_PACKAGE_KINDS = ['agent', 'team'] as const;
 export type ExpertPackageKind = (typeof EXPERT_PACKAGE_KINDS)[number];
+
+/**
+ * 专家包在召唤目录里的**形状**（design §23.4：`expertType: team` 是保留的资产格式）。带名单的
+ * 那一种是「一组」，其余是「一位」。平台只据它给卡片分组，协作语义归消费它的插件。
+ */
+export function expertPackageShapeOf(manifest: { readonly kind: ExpertPackageKind }): SummonShape {
+  return manifest.kind === 'team' ? 'group' : 'agent';
+}
 
 /**
  * 清单认识的全部键。**唯一真相**，错误信息也从这里取。

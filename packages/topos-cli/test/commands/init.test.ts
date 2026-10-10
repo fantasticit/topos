@@ -121,14 +121,9 @@ describe('topos init', () => {
       'workspaces',
       ANSWERS.workspaceId,
     );
-    const expected = [
-      path.join('experts', 'reviewer.json'),
-      path.join('experts', 'builder.json'),
-      path.join('teams', 'demo', 'TEAM.md'),
-    ];
+    const expected = [path.join('experts', 'reviewer.json'), path.join('experts', 'builder.json')];
     expect(firstCode).toBe(EXIT_CODES.OK);
     expect(expected.map((relative) => fs.existsSync(path.join(workspace, relative)))).toEqual([
-      true,
       true,
       true,
     ]);

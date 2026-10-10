@@ -12,6 +12,7 @@ import {
 } from '@/features/conversation/model/index.js';
 import type { SummonPort } from '@/features/launchpad/application/index.js';
 import { fileKeyOf, type FileEntry } from '@/features/file-sources/index.js';
+import { cardOfRef } from '@/features/launchpad/model/index.js';
 import { humanBytes } from '@/shared/lib/human-bytes.js';
 import type { WorkItemView } from '@topos/plugin-work/wire';
 
@@ -50,10 +51,11 @@ export function ConversationMonitor(props: {
     [props.rows, props.tree],
   );
   const currentTeam = props.summon?.summoned;
-  const team =
-    currentTeam?.kind === 'team'
-      ? props.summon?.teams.find((card) => card.id === currentTeam.id)
-      : undefined;
+  const summonedCard =
+    props.summon === undefined || currentTeam === undefined || currentTeam === null
+      ? undefined
+      : cardOfRef(props.summon, currentTeam);
+  const team = summonedCard?.kind === 'group' ? summonedCard : undefined;
   const processes = props.background?.view.items ?? [];
   const model = useMemo(
     () =>

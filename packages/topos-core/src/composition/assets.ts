@@ -42,8 +42,7 @@ export const BUILTIN_ASSETS_DIR = path.resolve(
 
 export const BUILTIN_EXPERTS_DIR = path.join(BUILTIN_ASSETS_DIR, 'experts');
 /*
- * **内置团队与可复用指令资产都不在这里了**：前者随加载器搬进
- * `@topos/plugin-team`，后者也搬进对应能力包。判据一字不差——资产要与**唯一的加载器**同包，
+ * **能力块自带的资产都不在这里了**：它们随各自的加载器搬进对应能力包。判据一字不差——资产要与**唯一的加载器**同包，
  * 否则"内置的从哪来"就有了两个答案。core 的 `assets/` 因此只剩 `experts/`。
  */
 
