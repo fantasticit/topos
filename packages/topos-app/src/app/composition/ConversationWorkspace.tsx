@@ -43,8 +43,10 @@ import type { WorkbarOverlayAction } from '@/app/shell/AppWorkbar.js';
 import type { DockPluginInfo } from '@/features/conversation/index.js';
 import {
   DerivedSessionLogProvider,
+  LiveInstanceProvider,
   PluginPresenceProvider,
 } from '@/features/conversation/index.js';
+import { useLiveInstancePortOf } from './use-live-instance-port.js';
 
 const NO_OWNERS: ReadonlySet<string> = new Set();
 
@@ -115,6 +117,13 @@ export interface ConversationWorkspaceProps {
         readonly bridge?: HostBridge | undefined;
         readonly surfaces: readonly PluginCatalogSurface[];
         readonly inspector?: Omit<InspectorSectionsInput, 'bridge' | 'conversation'> | undefined;
+        /** 实时卡实例的界面（design §23.21）。 */
+        readonly transcriptCards?:
+          | {
+              readonly surfaces: readonly PluginCatalogSurface[];
+              readonly onManagePlugins?: (() => void) | undefined;
+            }
+          | undefined;
         /** 插件转录卡与活动面板的处境：依赖图、停用态与插件名（design §23.9）。 */
         readonly activity?:
           | { readonly plugins: DockPluginInfo; readonly disabledOwners: ReadonlySet<string> }
@@ -219,6 +228,23 @@ function inspectorSectionsOf(
       };
 }
 
+/** 实时卡实例端口要的四样（design §23.21）：宿主桥、目录里的卡片界面、当前会话与「管理插件」。 */
+function liveInstanceInputOf(
+  props: Pick<ConversationWorkspaceProps, 'overlays' | 'sessionId' | 'current' | 'transcript'>,
+): Parameters<typeof useLiveInstancePortOf>[0] {
+  const cards = props.overlays?.transcriptCards;
+  return {
+    bridge: props.overlays?.bridge,
+    surfaces: cards?.surfaces,
+    conversation: {
+      sessionId: props.sessionId ?? '',
+      title: props.current?.preview ?? '',
+      pulse: props.transcript.lastSeq,
+    },
+    onManagePlugins: cards?.onManagePlugins,
+  };
+}
+
 /**
  * 回放补行要的这条会话的文件：资料库那张表的形状停在这一层，转录只认通用文件记录
  * （硬切 C3b）。按「表 + 会话」记一次：表里是会话查询那一份，线性扫一遍。
@@ -257,6 +283,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const openLibrary = useStableCallback(() => props.onOpenLibrary?.());
   const closeTranscriptPreview = useStableCallback(() => view.setTranscriptPreview(null));
   const monitorOpen = routeIsTranscript(props.route);
+  const liveInstances = useLiveInstancePortOf(liveInstanceInputOf(props));
   const inspector = useConversationInspector({
     sessionId: props.sessionId,
     workspaceFiles: props.workspaceFiles,
@@ -348,37 +375,39 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                       <ThumbnailSourceProvider source={props.onThumbnail}>
                         <PluginPresenceProvider disabledOwners={disabledOwnersOf(props)}>
                           <DerivedSessionLogProvider port={props.derivedSessionLog}>
-                            <TranscriptPane
-                              key={props.current?.sessionId ?? 'empty-transcript'}
-                              transcript={props.transcript}
-                              {...(props.historicalDurations === undefined
-                                ? {}
-                                : { historicalDurations: props.historicalDurations })}
-                              {...(props.historicalFinishedAts === undefined
-                                ? {}
-                                : { historicalFinishedAts: props.historicalFinishedAts })}
-                              {...(props.historicalRunIds === undefined
-                                ? {}
-                                : { historicalRunIds: props.historicalRunIds })}
-                              session={props.current}
-                              externalTurnActions={props.externalTurnActions}
-                              externalExecution={props.externalExecution}
-                              files={transcriptFiles}
-                              filesOmitted={props.filesOmitted}
-                              board={props.board}
-                              scrollPaneRef={view.setPane}
-                              {...(props.onOpenLibrary === undefined
-                                ? {}
-                                : { onOpenLibrary: openLibrary })}
-                              onOpenFile={openTranscriptArtifact}
-                              {...(visiblePreview === null
-                                ? {}
-                                : { sidePreviewId: visiblePreview.id })}
-                              onCloseSidePreview={closeTranscriptPreview}
-                              {...(props.onRetrieve === undefined
-                                ? {}
-                                : { onRetrieve: props.onRetrieve })}
-                            />
+                            <LiveInstanceProvider port={liveInstances}>
+                              <TranscriptPane
+                                key={props.current?.sessionId ?? 'empty-transcript'}
+                                transcript={props.transcript}
+                                {...(props.historicalDurations === undefined
+                                  ? {}
+                                  : { historicalDurations: props.historicalDurations })}
+                                {...(props.historicalFinishedAts === undefined
+                                  ? {}
+                                  : { historicalFinishedAts: props.historicalFinishedAts })}
+                                {...(props.historicalRunIds === undefined
+                                  ? {}
+                                  : { historicalRunIds: props.historicalRunIds })}
+                                session={props.current}
+                                externalTurnActions={props.externalTurnActions}
+                                externalExecution={props.externalExecution}
+                                files={transcriptFiles}
+                                filesOmitted={props.filesOmitted}
+                                board={props.board}
+                                scrollPaneRef={view.setPane}
+                                {...(props.onOpenLibrary === undefined
+                                  ? {}
+                                  : { onOpenLibrary: openLibrary })}
+                                onOpenFile={openTranscriptArtifact}
+                                {...(visiblePreview === null
+                                  ? {}
+                                  : { sidePreviewId: visiblePreview.id })}
+                                onCloseSidePreview={closeTranscriptPreview}
+                                {...(props.onRetrieve === undefined
+                                  ? {}
+                                  : { onRetrieve: props.onRetrieve })}
+                              />
+                            </LiveInstanceProvider>
                           </DerivedSessionLogProvider>
                         </PluginPresenceProvider>
                       </ThumbnailSourceProvider>

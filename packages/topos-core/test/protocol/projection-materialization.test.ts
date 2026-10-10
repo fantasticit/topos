@@ -124,6 +124,7 @@ describe('条目标记与活动摘要（U6 mark / U7 activity，design §23.9）
         progress: { done: 2, total: 5 },
         detail: '需先完成「核对三份发布说明的版本号」',
         tags: ['后台作业', { label: '等待审批', tone: 'amber' }],
+        waitingLabel: '等待复核',
       },
     };
 
@@ -160,6 +161,12 @@ describe('条目标记与活动摘要（U6 mark / U7 activity，design §23.9）
     ['身份章种子为空', { avatar: { seed: '' } }],
     ['关联键为空', { correlation: { key: '' } }],
     ['放置不在闭集内', { placement: 'sidebar' }],
+    ['等待措辞不是字符串', { activity: { kindLabel: '合成', waitingLabel: 1 } }],
+    /*
+     * 实时卡实例（design §23.21）只活在实时帧上：会话日志里不落界面实例，重开会话不出现，
+     * 插件停用后也不会有一份等着被别的界面打开的载荷——封存一律拒收这一格。
+     */
+    ['实时卡实例', { key: 'k', instance: { surface: 'cards', payload: {} } }],
   ])('非法字段（%s）整份描述符拒收', (_label, extra) => {
     expect(sealed({ title: '合成卡片', ...extra })).toBeUndefined();
   });

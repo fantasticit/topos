@@ -25,6 +25,7 @@ export {
   SURFACE_SUBSCRIPTION_ID_MAX_LENGTH,
   type SurfacePlatformCapability,
   type SurfaceReport,
+  type SurfaceInstancesPush,
   type SurfaceTopicPush,
   type SurfaceInputRequestAction,
   type SurfacePlatformRequest,

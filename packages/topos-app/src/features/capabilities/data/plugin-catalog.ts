@@ -310,6 +310,20 @@ export function catalogInspectorSurfaces(
   );
 }
 
+/**
+ * 实时卡实例的界面（`transcript-card` 槽，design §23.21）：连同停用插件的一并列出——停用插件的那一组
+ * 要说「所属插件已停用」，得知道它的标题。
+ */
+export function catalogTranscriptCardSurfaces(
+  catalog: readonly PluginCatalogRow[],
+): readonly PluginCatalogSurface[] {
+  return catalog.flatMap((plugin) =>
+    plugin.surfaces.filter(
+      (surface) => surface.slot === 'transcript-card' && surface.lifecycle === 'runtime',
+    ),
+  );
+}
+
 /** 设置弹窗里插件那一格的键：`plugin:<插件 id>:<界面 id>`。平台只拿它作身份，不解释里面的字。 */
 export type PluginSettingsPaneKey = `plugin:${string}`;
 

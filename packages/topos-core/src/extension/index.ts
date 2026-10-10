@@ -159,6 +159,7 @@ export type {
   DisplayField,
   DisplayFile,
   DisplayFileStatus,
+  DisplayInstance,
   DisplayItem,
   DisplayMark,
   DisplayPlacement,
@@ -168,6 +169,7 @@ export type {
 } from '../protocol/presentation.js';
 export {
   DISPLAY_FILE_STATUSES,
+  DISPLAY_INSTANCE_PAYLOAD_LIMIT,
   DISPLAY_MARKS,
   DISPLAY_PLACEMENTS,
   PRESENTATION_FIELD,

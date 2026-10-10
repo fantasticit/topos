@@ -155,7 +155,6 @@ export const PENDING_TEAM_SURFACE: readonly string[] = [
   'packages/topos-app/src/features/launchpad/ui/SummonDetail.tsx',
   'packages/topos-app/src/features/launchpad/ui/TeamCatalogSlot.tsx',
   'packages/topos-app/src/shared/lib/local-agent-label.ts',
-  'packages/topos-app/src/shared/lib/presentation.ts',
   'packages/topos-app/src/shared/ui/panes.module.css',
   'packages/topos-app/test/agent-builder-modal.fixture.tsx',
   'packages/topos-app/test/app/composition/conversation-monitor-model.test.ts',

@@ -8,6 +8,7 @@ export {
   PLUGIN_CATALOG_SETTINGS_GROUPS,
   activeCatalogSurfaces,
   catalogInspectorSurfaces,
+  catalogTranscriptCardSurfaces,
   loadPluginCatalog,
   pluginCatalogRowsOf,
   pluginSettingsPanesOf,

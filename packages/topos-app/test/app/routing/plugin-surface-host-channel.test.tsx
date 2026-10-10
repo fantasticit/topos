@@ -246,3 +246,51 @@ describe('界面容器：主题订阅与摘要上报经独占端口', () => {
     expect(received.map((data) => (data.outcome as { ok: boolean }).ok)).toEqual([false, false]);
   });
 });
+
+describe('界面容器：实时卡实例经独占端口推给界面（design §23.21）', () => {
+  it('连上时推一次这一组，之后每次变化整组再推', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const { bridge } = hostWithTopics();
+    const card = {
+      ...section,
+      slot: 'transcript-card' as const,
+      visibleWhen: undefined,
+      order: undefined,
+    };
+    const first = [{ key: 'm1', payload: { n: 1 } }];
+    const view = render(
+      <PluginSurfaceHost active bridge={bridge} surface={card} instances={first} />,
+    );
+    const frame = (await screen.findByTitle('夹具分区')) as HTMLIFrameElement;
+    const post = vi.spyOn(frame.contentWindow as Window, 'postMessage');
+    const received: unknown[] = [];
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: {
+          kind: 'topos.surface.connect',
+          nonce: 'section-nonce',
+          protocol: { major: 1, minor: 0 },
+          surfaceId: 'fixture-section',
+          generation: 1,
+        },
+      }),
+    );
+    // 首推在握手的同一拍排进端口；监听必须在那一拍之内挂上，才证明它不是后补的。
+    const calls = post.mock.calls as unknown as readonly [unknown, unknown, TestPort[]][];
+    const port = calls[0]?.[2]?.[0] as TestPort;
+    port.onmessage = (event) => received.push(event.data);
+    await waitFor(() => {
+      expect(received).toEqual([{ kind: 'topos.surface.instances', instances: first }]);
+    });
+
+    const next = [
+      { key: 'm1', payload: { n: 2 } },
+      { key: 'm2', payload: { n: 1 } },
+    ];
+    view.rerender(<PluginSurfaceHost active bridge={bridge} surface={card} instances={next} />);
+    await waitFor(() => {
+      expect(received.at(-1)).toEqual({ kind: 'topos.surface.instances', instances: next });
+    });
+  });
+});

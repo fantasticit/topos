@@ -229,6 +229,13 @@ export interface GuiRow {
   readonly viewArrival?: number | undefined;
   /** 命名空间卡片行：它替哪一次工具调用说话（同一轮、同 owner 才生效）。 */
   readonly absorbs?: { readonly callId: string; readonly runId: string | undefined } | undefined;
+  /**
+   * 命名空间卡片行：实时卡实例（design §23.21）。由 owner 的 `transcript-card` 槽界面画，界面不可用时
+   * 按 `view` 画通用卡。只在带键的实时帧上出现。
+   */
+  readonly viewInstance?:
+    | { readonly surface: string; readonly group?: string | undefined; readonly payload: unknown }
+    | undefined;
 }
 
 export interface TranscriptState {

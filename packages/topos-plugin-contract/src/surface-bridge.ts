@@ -57,6 +57,16 @@ export interface SurfaceTopicPush {
     | { readonly type: 'resync' };
 }
 
+/**
+ * App 经独占端口推给 `transcript-card` 槽界面的那一组实时卡实例（design §23.21）：同一段转录里连续的、
+ * 同一 owner 同一界面同一组键的实例，按转录顺序。连上时推一次，组内有变化即整组再推；只推给 owner
+ * 自己的界面。
+ */
+export interface SurfaceInstancesPush {
+  readonly kind: 'topos.surface.instances';
+  readonly instances: readonly { readonly key: string; readonly payload: unknown }[];
+}
+
 export type SurfacePlatformCapability = (typeof SURFACE_PLATFORM_CAPABILITIES)[number];
 
 export type SurfaceInputRequestAction =

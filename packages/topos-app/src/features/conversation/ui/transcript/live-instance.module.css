@@ -1,0 +1,93 @@
+/*
+ * 实时卡实例的平台态（S-APP-19b–d，design §23.21）。主体是 owner 的界面；这里只有占位、
+ * 说明行与 iframe 落点。零颜色字面量。
+ */
+.group {
+  position: relative;
+}
+
+.body {
+  position: relative;
+  transition: height 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.frame {
+  height: 100%;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.frame[data-ready='true'] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 120ms ease-out 40ms;
+}
+
+.frame :global(iframe) {
+  height: 100%;
+  min-height: 0;
+}
+
+.skeleton {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 6px 2px;
+}
+
+.skeleton i {
+  display: block;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--foreground) / 0.07);
+}
+
+.skeleton i:nth-child(2) {
+  width: 72%;
+}
+
+.skeleton i:nth-child(3) {
+  width: 48%;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 4px 0 6px;
+  color: hsl(var(--foreground) / 0.62);
+  font-size: var(--fs-xs);
+}
+
+.notice > svg {
+  flex: none;
+}
+
+.notice[data-live-instance='failed'] > svg {
+  color: hsl(var(--danger));
+}
+
+.link {
+  height: auto;
+  padding: 0;
+  font-size: var(--fs-xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body,
+  .frame[data-ready='true'] {
+    transition: none;
+  }
+}

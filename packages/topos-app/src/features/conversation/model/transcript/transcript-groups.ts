@@ -35,6 +35,49 @@ export function groupMembers(
   return out;
 }
 
+/** 一行实时卡实例归哪一组：(owner, 界面, 组键)。不是实例、或没有组键即不成组。 */
+function instanceGroupOf(row: GuiRow | undefined): string | undefined {
+  const instance = row?.kind === 'view' ? row.viewInstance : undefined;
+  if (instance === undefined || row?.pluginOwner === undefined) {
+    return undefined;
+  }
+  return JSON.stringify([row.pluginOwner, instance.surface, instance.group ?? `\u0000${row.id}`]);
+}
+
+/**
+ * 连着的、**同一 owner 同一界面同一组键**的实时卡实例收成一组（design §23.21），交给 owner 的那个
+ * `transcript-card` 界面画一次。不同 owner 的实例哪怕组键相同也不进同一组——一组只推给一个
+ * owner 的界面，别家的载荷不许混进来。没有组键的实例单独成组。
+ */
+export function groupInstances(
+  rows: readonly (GuiRow | readonly GuiRow[])[],
+): readonly (GuiRow | readonly GuiRow[])[] {
+  const out: (GuiRow | readonly GuiRow[])[] = [];
+  let lastGroup: string | undefined;
+  for (const entry of rows) {
+    const row = Array.isArray(entry) ? undefined : (entry as GuiRow);
+    const group = instanceGroupOf(row);
+    const last = out[out.length - 1];
+    if (group === undefined || row === undefined) {
+      lastGroup = undefined;
+      out.push(entry);
+      continue;
+    }
+    if (group === lastGroup && Array.isArray(last)) {
+      (last as GuiRow[]).push(row);
+    } else {
+      out.push([row]);
+    }
+    lastGroup = group;
+  }
+  return out;
+}
+
+/** 这一组是不是实时卡实例组（`groupInstances` 收出来的那种）。 */
+export function isInstanceGroup(rows: readonly GuiRow[]): boolean {
+  return rows[0]?.kind === 'view' && rows[0].viewInstance !== undefined;
+}
+
 /** 一条提示给人看的正文。 */
 function bodyOf(row: GuiRow): string {
   return row.text ?? row.preview ?? '';

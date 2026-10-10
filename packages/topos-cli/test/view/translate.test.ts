@@ -344,6 +344,28 @@ describe('扩展帧的通用渲染（G2 / U6）', () => {
     });
   });
 
+  it('实时卡实例（design §23.21）在终端里按通用规则每帧一行：只打描述，不打交给界面的载荷', () => {
+    const line = translateEvent(
+      unknown(NAMESPACED, {
+        display: {
+          title: '复核',
+          key: 'm1',
+          summary: '从代码侧定位问题',
+          state: '运行中',
+          instance: { surface: 'cards', group: 'g', payload: { secret: '只给界面的快照' } },
+        },
+      }),
+    );
+
+    expect(line).toEqual({
+      kind: 'note',
+      level: 'info',
+      text: '复核 · 从代码侧定位问题 · 运行中',
+      code: undefined,
+    });
+    expect(JSON.stringify(line)).not.toContain('只给界面的快照');
+  });
+
   it('文件块（U14）逐份接在标题后面打「名称 · 大小」，已取代的那份不打', () => {
     expect(
       translateEvent(

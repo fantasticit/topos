@@ -59,7 +59,9 @@ import {
   type MemberTurn,
 } from '@/features/conversation/model/transcript/member-turns.js';
 import {
+  groupInstances,
   groupMembers,
+  isInstanceGroup,
   isDurationOnly,
   mergeNotices,
 } from '@/features/conversation/model/transcript/transcript-groups.js';
@@ -75,6 +77,7 @@ import {
   type TranscriptState,
 } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TeamBoard } from '@/features/conversation/ui/activity/TeamBoard.js';
+import { LiveInstanceGroup } from '@/features/conversation/ui/transcript/LiveInstanceGroup.js';
 import { RequestCard } from '@/features/conversation/ui/requests/RequestCard.js';
 import { PluginViewCard } from '@/features/conversation/ui/transcript/PluginViewCard.js';
 import {
@@ -890,7 +893,27 @@ function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly 
   const ctx = { pendingIds: view.pendingIds, outcomes: view.outcomes };
   const nodes: ReactNode[] = [];
   const shown = rows.filter((row) => !isDurationOnly(row));
-  for (const entry of groupMembers(mergeNotices(shown))) {
+  for (const entry of groupInstances(groupMembers(mergeNotices(shown)))) {
+    if (Array.isArray(entry) && isInstanceGroup(entry as readonly GuiRow[])) {
+      const group = entry as readonly GuiRow[];
+      nodes.push(
+        <LiveInstanceGroup
+          key={`instances-${group[0]?.id ?? ''}`}
+          rows={group}
+          fallback={(rows) =>
+            rows.map((row) => (
+              <AssistantBodyRow
+                key={row.id}
+                row={row}
+                replying={view.replying}
+                onOpenLibrary={view.onOpenLibrary}
+              />
+            ))
+          }
+        />,
+      );
+      continue;
+    }
     if (Array.isArray(entry)) {
       nodes.push(groupNode(entry as readonly GuiRow[], view));
       continue;
@@ -1304,9 +1327,15 @@ export const TURN_LABELS: Readonly<Record<Exclude<TurnState, 'settled'>, string>
   cancelled: '已停止',
 };
 
-/** 胶囊上那句话：等插件卡时说「<类别词>运行中」（类别词由 owner 写），其余查表。 */
+/**
+ * 胶囊上那句话：等插件卡时说 owner 写的等待措辞，没写即「<类别词>运行中」（类别词由 owner 写），
+ * 其余查表。
+ */
 function turnLabelOf(state: Exclude<TurnState, 'settled'>, rows: readonly GuiRow[]): string {
-  const kind =
-    state === 'awaiting-activity' ? flyingCardOf(rows)?.view?.activity?.kindLabel : undefined;
+  const activity = state === 'awaiting-activity' ? flyingCardOf(rows)?.view?.activity : undefined;
+  if (activity?.waitingLabel !== undefined) {
+    return activity.waitingLabel;
+  }
+  const kind = activity?.kindLabel;
   return kind === undefined ? TURN_LABELS[state] : `${kind.text}${TURN_LABELS[state]}`;
 }

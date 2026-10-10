@@ -385,11 +385,19 @@ function activityOf(value: unknown): boolean {
   const raw = ownRecord(value);
   return (
     raw !== undefined &&
-    onlyKeys(raw, ['kindLabel', 'status', 'statusLabel', 'progress', 'detail', 'tags']) &&
+    onlyKeys(raw, [
+      'kindLabel',
+      'status',
+      'statusLabel',
+      'progress',
+      'detail',
+      'tags',
+      'waitingLabel',
+    ]) &&
     optional(raw, 'tags', tagsOf) &&
     nonEmpty(own(raw, 'kindLabel')) &&
     optional(raw, 'status', inSet(DISPLAY_MARKS)) &&
-    ['statusLabel', 'detail'].every((key) => optional(raw, key, isString)) &&
+    ['statusLabel', 'detail', 'waitingLabel'].every((key) => optional(raw, key, isString)) &&
     optional(raw, 'progress', progressOf)
   );
 }

@@ -115,7 +115,33 @@ export interface ExtensionActivity {
    * 说同一句话的那一枚由平台省掉。
    */
   readonly tags?: readonly DisplayTag[] | undefined;
+  /**
+   * 这一项还没完时，它所在那一段转录的状态胶囊上写什么（≤ 8 字，消费端截断）。缺席即
+   * 「<类别词>运行中」。例如派出去的一段过程回来之前，父段说的是「等待……」而不是「运行中」。
+   */
+  readonly waitingLabel?: string | undefined;
 }
+
+/**
+ * **实时卡实例**（design §23.21）：一张键控卡由 owner 自己的 `transcript-card` 槽界面画。
+ *
+ * 只对**实时**命名空间帧、且带 `key` 时生效；封存（落盘）描述符一律拒收这一格——实例不进会话日志，
+ * 重开会话不出现。身份是 (owner, `key`)：owner 由平台从帧类型解析，同 owner 同键后到者替换先到者、
+ * 位置取首帧，不同 owner 的同一键互不相干。平台把同一段转录里连续的、`(owner, surface, group)`
+ * 相同的实例收成一组，交给 owner 的那个界面画**一次**，并只把这一组的 `[{ key, payload }]` 推给它；
+ * 界面不可用（插件停用、打不开）时平台照描述符其余字段画通用卡。
+ */
+export interface DisplayInstance {
+  /** owner manifest 里 `transcript-card` 槽界面的 id。 */
+  readonly surface: string;
+  /** 成组键（不透明）；缺席即单独成组。 */
+  readonly group?: string | undefined;
+  /** 交给界面的快照（JSON；序列化后 ≤ {@link DISPLAY_INSTANCE_PAYLOAD_LIMIT} 字节，超限即按通用卡画）。 */
+  readonly payload: unknown;
+}
+
+/** 实时卡实例载荷的上限（UTF-8 字节）。 */
+export const DISPLAY_INSTANCE_PAYLOAD_LIMIT = 65_536;
 
 /**
  * 描述符放在哪里（C4 实现补充，design §23.9「实现差异」）。缺省即转录卡；`activity` 表示
@@ -245,6 +271,8 @@ export interface ExtensionDisplay {
    */
   readonly status?: DisplayMark | undefined;
   readonly placement?: DisplayPlacement | undefined;
+  /** 实时卡实例（design §23.21）：只在实时帧上有效，封存一律拒收。 */
+  readonly instance?: DisplayInstance | undefined;
 }
 
 export interface ExtensionDisplayEventInput {
