@@ -1183,7 +1183,8 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
           任务分 External 红 2、Team 不核归并键 Team 红 1、条目帧往下传 Team 红 1）。续作三处：判据改「提供方不在运行」含加载失败、
           收场不取消（判据退回 Host 红 3、收场不停监听 Host 红 1）；`transcript: false` 刷新与重开都不在顶层再回放（重放不看这一格
           core 红 1 / 验收红 2、External 退回 record 投递 验收红 1 / External 红 2）；过程卡与工具行折法迁入 `@topos/ui`、导轨复用
-          （卡内自画工具行 Team 红 1、压缩不报 omitted Team 红 2、记号计入省略数 ui 红 1），实现对照截图逐像素差异只在行内代码那一行。
+          （卡内自画工具行 Team 红 1、压缩不报 omitted Team 红 2、记号计入省略数 ui 红 1），实现对照截图逐像素差异只在行内代码那一行；收尾封存历史卡（不封存 Team 红 1 / 验收红 1、不同键 Team 红 1 / 验收红 1、回落在线
+          插件 Team 红 1 / 验收红 1、执行体不追加 Team 红 1）。
           均逐字节还原。
     - [ ] 10.13.3b 界面实现（Red → Green → Refactor → Wire），按 design §23.15「C8-6 实现项」：①宿主拒收只带错误码 + 归属插件标识；
           ②插件目录标题改「Agent 运行时」；③External 自有档案 route、撤 Team 的「Agent 运行时」页签（与 C6 协调）；④**回归修复**
@@ -1215,8 +1216,9 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - ~~**Subagent 删包验证被 Team 挡住**（C5）~~：C6 第二阶段后已重验通过（删 {team, subagent, workflow, 验收包} 后全仓 build 与
   平台五包 typecheck 零错误），台账行关闭。
 - ~~**成员卡里不再有执行导轨**（C6-6，B2 过渡）~~：**已关闭（C8-6 B1，design §23.23）**。成员的执行过程只在它的卡里出现
-  （`transcript: false`，刷新与重开同一个答案）；代价：重开会话时实时卡不在场，这段过程也不回到顶层（迁移前 D14 会回）。
-  导轨里的状态句（外部运行时提示）仍由 Team 自画，迁移前是 App 的提示行。
+  （`transcript: false`，刷新与重开同一个答案）；收尾时封存同键历史卡（`steps` 块），重开会话与 Team 撤销后都由它还原。
+  残留：历史卡是通用描述符卡，抬头与 Team 卡面不同（与子代理历史卡同一处置）；导轨状态句由 `ProcessSteps` 画一行说明，
+  迁移前是 App 的提示行。
 - **Team 界面里的 antd 按钮不吃 App 的 `antd-button.css` 全局覆盖**（C6-6，既有形态延续到新界面）：插件 iframe 只加载
   `tokens.css` 与本插件样式，hover 边框宽度钉在同一组变量上那条规则到不了这里（协作页面板从前就是这样）；成员卡样式表里
   已守住「不写 `border: 0 / none`」。

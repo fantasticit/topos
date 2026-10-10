@@ -3684,12 +3684,18 @@ typecheck 零错误（随后恢复，`--frozen-lockfile --offline` 复装）；�
   - **同一份内容同一时刻只出现一次**：core `agent-events` 判定增 `transcript: false`（只认 `false`）——这段帧由别处承载、只留作
     记录供写入方回读，重放不展开进转录（终端同）；node-api `present()` 增同名选项，Host 落盘时封存这一格且不推给在线客户端
     （与 `delivery: 'live'` 同用即拒）。External 成员任务的过程帧一律用它：判据封存在会话事实上，**刷新重连与重开会话同一个
-    答案**——成员的执行过程只在它的卡里出现；重开会话时卡（实时卡，不进日志）不在场，这段过程也不再回到顶层（与迁移前 D14
-    不同，那时会回到顶层段；这是「只出现一次」裁决的直接结果）。
+    答案**——运行中成员的执行过程只在它的实时卡里出现。
+  - **收尾时封存历史卡**（照 C5 子代理历史卡的先例）：成员收尾（完成 / 失败 / 被叫停；同一拍里的终态与报告只封一次）
+    时，Team 往团长会话日志追加 `plugin.<team>.member-history`，写入时封存一张描述符卡：抬头与实时卡同一套、**同键**、
+    卡级 `status`、不带实例与活动摘要；正文为失败原因（callout）、执行导轨（core 正文块第七种 `steps`：段落 / 工具帧原样 /
+    状态句，≤50 步，`omitted` 记截掉的更早步数，含实时阶段因上限丢掉的）、结论（>4000 字截断并注明见团队黑板）。回放时
+    平台按 (owner, key) 让它替换同键的实时卡：收尾后刷新（宿主内存帧 + 回放）与重开会话都只有一张；只读封存字节，Team
+    撤销后照样还原，不登记在线投影器。历史卡由 App 的通用描述符卡画，`steps` 块由 `@topos/ui` 的 `ProcessSteps` 画——
+    与实时导轨同一个组件（工具与思考是转录同一张 `ProcessCard`）。
   - **外观等价**：工具行与思考行用转录里同一张过程卡——`ProcessShell` / `ProcessCard` / `process-card.module.css` /
     `tool-input` / `tool-output` 迁入 `@topos/ui`（App 原路径留转出），新增 `@topos/ui` 的 `tool-row`：一行工具调用由帧折出的纯
     函数，App 转录与成员卡共用；`ProcessCard` 读结构化的 `ProcessRowView`。段落用与转录同一种正文容器（`data-md` + `MarkdownBody`）。
-    状态句（外部运行时的提示）是唯一自画的一档（迁移前是 App 的提示行，未进 `@topos/ui`）。
+    状态句（外部运行时的提示）由 `ProcessSteps` 画一行说明（迁移前是 App 的提示行，未进 `@topos/ui`）。
   - 折法共享带出的一处更正：省略字数不再把已截正文里的省略记号算进去（此前流式续写每到一片多算 3 个字符，同一段输出分片到达
     与一次到达报出的字数不同）。`tool-row` 认压缩过的进度帧自报的 `omitted`。
   - Team 节点侧不引 `@topos/ui`（不在本插件运行时依赖里），只做**不改变折出结果**的压缩（`member-tool-frames.ts`）：入参字符串
@@ -3713,6 +3719,24 @@ typecheck 零错误（随后恢复，`--frozen-lockfile --offline` 复装）；�
     ![B1 导轨实现（暗）](assets/ux-c8-member-trail-impl-dark.png)
     ![B1 导轨实现 390px（亮）](assets/ux-c8-member-trail-impl-narrow-light.png)
     ![B1 导轨实现 390px（暗）](assets/ux-c8-member-trail-impl-narrow-dark.png)
+
+  - **历史卡对照**（`assets/render-c8-member-history.mjs` 截 App 离线夹具 `gallery/member-history-impl.html`，真 `TranscriptPane`；
+    `assets/compare-c8-member-history.py` 把步骤块逐行与同一份现状基线的导轨比，两边各减去自己的底色只比字迹——历史卡画在
+    转录底上，实时卡画在卡面上）：
+
+    | 档        | 导轨像素 | 差 >16         | 差 >64 | 说明                                                              |
+    | --------- | -------- | -------------- | ------ | ----------------------------------------------------------------- |
+    | 亮 · 1280 | 101,626  | 398（0.39%）   | 226    | 全在含行内代码的那一行（亚像素起点），其余行最大差 14             |
+    | 暗 · 1280 | 101,626  | 7,450（7.3%）  | 258    | >64 全在行内代码那一行；其余是字边抗锯齿混入不同底色（最大差 30） |
+    | 亮 · 390  | 46,440   | 398（0.86%）   | 231    | 同亮 · 1280                                                       |
+    | 暗 · 390  | 46,440   | 7,569（16.3%） | 265    | 同暗 · 1280                                                       |
+
+    抬头不同是有意的：历史卡是平台的通用描述符卡（与子代理历史卡同一种），不是 Team 的卡面。
+
+    ![历史卡回放（亮）](assets/ux-c8-member-history-impl-light.png)
+    ![历史卡回放（暗）](assets/ux-c8-member-history-impl-dark.png)
+    ![历史卡回放 390px（亮）](assets/ux-c8-member-history-impl-narrow-light.png)
+    ![历史卡回放 390px（暗）](assets/ux-c8-member-history-impl-narrow-dark.png)
 
 - **Work 过渡入口**：App `features/external-agent/data/port.ts` 用 `WORK_DELTA_EVENT` 判「外部任务列表该重读了」，是 App 界面
   数据代码，交 C8-6 App 片随 `features/external-agent/**` 迁出时改订 External 已有的 `external-agent.monitor.changed` 主题；
