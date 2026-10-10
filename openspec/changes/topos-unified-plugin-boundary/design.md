@@ -946,6 +946,30 @@ broker，不由 iframe 直连。父 app CSP 只放行当前 host 协商得到的
 必须支持 `text/html` 入口及 catalog 允许的精确 MIME；URL fragment 承载 nonce，查询串与路径不得
 携带长期票据，避免日志与 referrer 泄漏。
 
+**裁定（2026-10-09，`fix/plugin-surface-csp`）：运行时注入样式走一次性 nonce，CORS 只对沙箱
+`null` 源的子资源。** 真实 Host 进程下复现：`sandbox="allow-scripts"` 的文档源是 `null`，Vite
+产物的 `<script type="module" crossorigin>` / `<link crossorigin>` 按 CORS 取而响应不带
+`Access-Control-Allow-Origin`，整页不执行；补上许可后，antd 的 CSS-in-JS 写进脚本创建的
+`<style>` 又被 `style-src 'self'` 全部拦下（`style.sheet === null`）。此前的用例与截图都没走真实
+响应头，因此没暴露。修法与约束：
+
+- **不放开 `'unsafe-inline'`**：混入文档的标记可借内联样式按选择器逐字外传页面内容。
+- Host 对**每一次**文档响应签发一枚新 nonce，写进该响应的 `style-src 'self' 'nonce-…'`，并在
+  `<head>` 起始处插入一行 `<meta property="csp-nonce" nonce="…">`（与 Vite 约定同名）交给文档；
+  同一会话地址重新载入也不复用。这是 Host 对插件 HTML 的唯一改动，插件包字节与摘要校验不变；
+  上文「app 不读取或改写插件 HTML」仍然成立。子资源的 CSP 不生效，不带 nonce。
+- `@topos/plugin-ui-api` 在 `connectPluginSurface` 最先一步接手这枚 nonce：此后**脚本创建**的每个
+  `<style>` 都盖上它（组件库、弹层滚动锁等一并覆盖），插件不在各自的 `ConfigProvider` 里传它。
+  解析器从标记造出的 `<style>` 不经这里，照旧被拦。能调 `createElement` 的只有 `script-src 'self'`
+  放行的插件自身脚本，它本就读得到 nonce，因此不扩大权限。未选 `ConfigProvider csp` 是因为它
+  够不着组件库之外的注入点，且要求十余个插件各改一处。
+- CORS：只对 `/plugin-surface/` 下、会话有效且摘要匹配的**子资源**响应，且请求 `Origin` 恰为
+  `null` 时给 `Access-Control-Allow-Origin: null`（附 `Vary: Origin`）；文档本身（经导航载入，
+  不需要）、拒绝响应、其它源与其它路径一律不给。地址本身是短期不可猜的会话能力，这句许可不扩大
+  谁能拿到地址。
+- Wire：`plugin-acceptance/test/host/surface-browser-isolation-wire.test.ts` 起真 Host、在真浏览器的
+  沙箱 iframe 里载入官方界面，断言无 CSP / CORS 拦截、注入样式全部生效且带 nonce。
+
 ### 12.7 首版 app bridge 能力
 
 首版能力名与参数 schema 固定在 `@topos/plugin-contract`，不允许迁移页面时临时加私有消息：

@@ -6,6 +6,7 @@ import {
   type PluginSurfaceRequest,
   type PluginSurfaceResponse,
 } from './index.js';
+import { adoptDocumentStyleNonce } from './style-nonce.js';
 
 interface ParentEndpoint {
   postMessage(message: unknown, targetOrigin: string): void;
@@ -22,6 +23,11 @@ export interface PluginSurfaceEnvironment {
    */
   addKeyListener?(listener: (event: KeyboardEvent) => void): void;
   removeKeyListener?(listener: (event: KeyboardEvent) => void): void;
+  /**
+   * 接手宿主为本次文档响应签发的样式 nonce（见 `style-nonce.ts`）。连接时最先调用，
+   * 早于界面渲染任何组件，于是组件库注入的样式都带着它。
+   */
+  adoptStyleNonce?(): void;
   randomId(): string;
 }
 
@@ -109,6 +115,9 @@ function browserEnvironment(): PluginSurfaceEnvironment {
     addMessageListener: (listener) => window.addEventListener('message', listener),
     removeMessageListener: (listener) => window.removeEventListener('message', listener),
     ...lateKeyListeners(),
+    adoptStyleNonce: () => {
+      adoptDocumentStyleNonce(document);
+    },
     randomId: () => crypto.randomUUID(),
   };
 }
@@ -268,6 +277,7 @@ export function connectPluginSurface(
     throw new Error('插件界面标识不能为空。');
   }
   const identity = identityOf(environment.href);
+  environment.adoptStyleNonce?.();
   return new Promise((resolve) => {
     const connected = (event: MessageEvent) => {
       const row = event.data as Record<string, unknown> | null;
