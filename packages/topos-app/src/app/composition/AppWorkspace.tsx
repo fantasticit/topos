@@ -2,6 +2,8 @@ import { WorkspaceHeader } from './WorkspaceHeader.js';
 import { AppComposerDock } from './AppComposerDock.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
 import { useExternalWorkflow, lastExternalInputOf } from './use-external-workflow.js';
+import { useHolderGate } from './use-holder-gate.js';
+import { refreshPluginCatalog } from './host-commands.js';
 import { PluginInputRequestSurfaces } from '@/app/composition/PluginInputRequestSurfaces.js';
 import { pluginComposerAddonsOf } from '@/app/composition/PluginComposerAddons.js';
 import { pluginComposerToolbarOf } from '@/app/composition/PluginComposerToolbar.js';
@@ -380,6 +382,23 @@ export function AppWorkspace(props: AppProps) {
     onNew: handleNew,
   });
   const fileColumn = useWorkspaceFileColumn(state, bridge);
+  const holder = useHolderGate({
+    bridge,
+    workspaceId: state.workspaceId,
+    sessionId: state.currentSessionId,
+    catalog: live.pluginCatalog,
+    switches: live.capabilities,
+    pulse: `${current?.phase ?? ''}:${live.lastError}`,
+    actions: {
+      onOpenPlugins: () => dispatch({ type: 'route', route: 'plugins' }),
+      onNewTask: () => void handleNew(),
+      onRetry: () => {
+        if (bridge !== undefined) {
+          void refreshPluginCatalog(bridge, dispatchLive);
+        }
+      },
+    },
+  });
 
   return (
     <PluginInputRequestSurfaces bridge={bridge} catalog={live.pluginCatalog}>
@@ -522,6 +541,7 @@ export function AppWorkspace(props: AppProps) {
             composer={
               <AppComposerDock
                 inputHistory={inputHistory}
+                holder={holder}
                 externalBinding={external.binding}
                 recipients={external.recipients}
                 state={{

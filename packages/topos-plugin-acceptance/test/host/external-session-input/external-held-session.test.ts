@@ -9,7 +9,7 @@ import path from 'node:path';
 
 import { expect, it } from 'vitest';
 
-import { openSessionLog, SESSION_HOLDER_UNAVAILABLE_MESSAGE, sessionHolderOf } from '@topos/core';
+import { openSessionLog, sessionHolderOf } from '@topos/core';
 import { upsertExternalProfile } from '@topos/plugin-external-agent';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
@@ -62,7 +62,7 @@ it('认领后写下归属；重启后插件缺席，提交 fail-closed 且不交
     restarted.selectWorkspace('workspace');
     await expect(restarted.submit('external', '继续', 'danger-full-access')).rejects.toMatchObject({
       code: 'SESSION_HOLDER_UNAVAILABLE',
-      message: SESSION_HOLDER_UNAVAILABLE_MESSAGE,
+      details: { pluginId: '@topos/plugin-external-agent' },
     });
     const log = openSessionLog({
       store: (await restarted.workspaceOf('workspace')).events,

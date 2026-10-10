@@ -39,6 +39,14 @@ import type { SlashCommand } from '@/shared/lib/slash.js';
 import { buildPayload } from '@/shared/lib/slash.js';
 import styles from '@/shared/ui/layout.module.css';
 import { ComposerThinking } from './ComposerThinking.js';
+import { HolderNotice, type HolderNoticeActions } from './HolderNotice.js';
+import {
+  holderPlaceholderOf,
+  type HolderGate,
+} from '@/features/conversation/model/composer/holder-gate.js';
+
+/** 提示卡正文的 id：输入区经 `aria-describedby` 指向它。全应用同一时刻只有一个输入坞。 */
+const HOLDER_NOTICE_BODY = 'composer-holder-notice-body';
 
 export interface ComposerDockProps {
   readonly recipients?: import('@/shared/lib/recipient.js').ComposerRecipients | undefined;
@@ -89,6 +97,16 @@ export interface ComposerDockProps {
    * 工作区时就是这一档），与 `summon` / `queue` 同一套待遇。
    */
   readonly workspaceFiles?: WorkspaceFilesPort | undefined;
+  /** 归属插件的处境（S-APP-13a/b/c）；缺席即放行。 */
+  readonly holder?:
+    { readonly gate: HolderGate; readonly actions: HolderNoticeActions } | undefined;
+}
+
+function lockOf(gate: HolderGate | undefined): 'input' | 'send' | undefined {
+  if (gate === undefined || gate.kind === 'open') {
+    return undefined;
+  }
+  return gate.kind === 'blocked' ? 'input' : 'send';
 }
 
 export function ComposerDock(props: ComposerDockProps): ReactElement | null {
@@ -131,6 +149,13 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
     >
       <SubmitError {...(props.submitError ?? { message: props.lastError })} />
       {props.beforeComposer}
+      {props.holder === undefined ? null : (
+        <HolderNotice
+          gate={props.holder.gate}
+          bodyId={HOLDER_NOTICE_BODY}
+          actions={props.holder.actions}
+        />
+      )}
       {/*
        * **排在输入框正上方**：它答的是"我刚说的那几句在哪儿"，与输入框是同一件事
        * 的两半。空队列时 `ComposerQueue` 自己返回 null，这里不必再判一次。
@@ -139,6 +164,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
       <AppComposer
         key={composerKey}
         history={props.inputHistory}
+        {...lockProps(props.holder?.gate)}
         recipients={queuedRecipientsOf(props)}
         workspaceId={state.workspaceId}
         sandboxMode={state.sandboxMode}
@@ -264,4 +290,17 @@ function useComposerScopeKey(workspaceId: string, sessionId: string | null): num
     (previous.workspaceId !== '' && previous.workspaceId !== workspaceId);
   scope.current = { workspaceId, sessionId, key: previous.key + (changed ? 1 : 0) };
   return scope.current.key;
+}
+
+function lockProps(gate: HolderGate | undefined) {
+  const lock = lockOf(gate);
+  if (lock === undefined || gate === undefined) {
+    return {};
+  }
+  const placeholder = holderPlaceholderOf(gate);
+  return {
+    lock,
+    lockDescription: HOLDER_NOTICE_BODY,
+    ...(placeholder === undefined ? {} : { placeholder }),
+  };
 }

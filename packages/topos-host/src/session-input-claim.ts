@@ -9,7 +9,6 @@ import {
   openSessionContext,
   openSessionLog,
   SESSION_HOLDER_UNAVAILABLE_CODE,
-  SESSION_HOLDER_UNAVAILABLE_MESSAGE,
   sessionHolderEvent,
   sessionHolderOf,
 } from '@topos/core';
@@ -56,10 +55,15 @@ function transformFor(host: ToposHost, session: PluginSessionRef) {
 const SESSION_HOLDER_DECLINED_MESSAGE =
   '此会话由插件处理，但插件这次没有接手这条输入。请稍后重试；如仍无法继续，请在「插件」页停用后重新启用该插件。';
 
-function holderUnavailable(): HostError {
-  return new HostError(SESSION_HOLDER_UNAVAILABLE_CODE, SESSION_HOLDER_UNAVAILABLE_MESSAGE, {
+/**
+ * 归属插件缺席：**只回错误码与插件标识**，不拼给人看的话（design §23.15 主会话裁定 ①）。App 与命令行
+ * 各自按自己的插件目录解析显示名，再经 core `sessionHolderNotice` 拼出三段式。
+ */
+function holderUnavailable(pluginId: string): HostError {
+  return new HostError(SESSION_HOLDER_UNAVAILABLE_CODE, SESSION_HOLDER_UNAVAILABLE_CODE, {
     rpcCode: -32010,
     httpStatus: 409,
+    details: { pluginId },
   });
 }
 
@@ -98,7 +102,7 @@ export async function claimSessionInput(
   if (holder !== undefined) {
     rememberSessionHolder(host, sessionId, holder);
     if (!(await holderPresent(host, holder))) {
-      throw holderUnavailable();
+      throw holderUnavailable(holder);
     }
   }
   if (host.pluginContributions === undefined) {
@@ -133,6 +137,7 @@ export async function claimSessionInput(
       throw new HostError(SESSION_HOLDER_UNAVAILABLE_CODE, SESSION_HOLDER_DECLINED_MESSAGE, {
         rpcCode: -32010,
         httpStatus: 409,
+        details: { pluginId: holder, declined: true },
       });
     }
     return false;
@@ -206,4 +211,26 @@ export async function forwardSessionQueue(
     },
     { transformInput: transformFor(host, session) },
   );
+}
+
+/**
+ * `session.holder`：这条会话的归属插件标识（日志里的归属事实），没有即 `null`。界面打开会话即按它
+ * 对上插件目录当前状态判断能不能继续，不等提交。只回标识，不回任何给人看的话。
+ */
+export async function sessionHolderFor(
+  host: ToposHost,
+  sessionId: string,
+  workspaceId?: string,
+): Promise<{ readonly pluginId: string | null }> {
+  const target =
+    workspaceId ?? host.sessions.get(sessionId)?.workspaceId ?? host.selectedWorkspaceId;
+  if (target === null || target === undefined) {
+    return { pluginId: null };
+  }
+  try {
+    const log = openSessionLog({ store: (await host.workspaceOf(target)).events, sessionId });
+    return { pluginId: sessionHolderOf(await log.records()) ?? null };
+  } catch {
+    return { pluginId: null };
+  }
 }

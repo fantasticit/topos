@@ -22,3 +22,8 @@ export * from './seq.js';
 export * from './summon.js';
 export * from './security.js';
 export * from './local-page.js';
+export {
+  sessionHolderNotice,
+  type SessionHolderNotice,
+  type SessionHolderStanding,
+} from './session-holder-notice.js';

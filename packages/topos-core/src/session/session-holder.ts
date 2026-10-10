@@ -41,11 +41,10 @@ export function sessionHolderOf(
   return undefined;
 }
 
-/**
- * 认领者缺席时给用户的那句话（三段式：发生了什么 / 为什么 / 下一步）。两个宿主共用这一份，
- * 不出现任何内部标识。
- */
-export const SESSION_HOLDER_UNAVAILABLE_MESSAGE =
-  '此会话由已停用的插件处理，暂时无法继续。请在「插件」页重新启用该插件后再试。';
+export {
+  sessionHolderNotice,
+  type SessionHolderNotice,
+  type SessionHolderStanding,
+} from '../protocol/session-holder-notice.js';
 
 export const SESSION_HOLDER_UNAVAILABLE_CODE = 'SESSION_HOLDER_UNAVAILABLE';

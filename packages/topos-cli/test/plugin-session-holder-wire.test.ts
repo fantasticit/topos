@@ -9,11 +9,13 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { SESSION_HOLDER_UNAVAILABLE_MESSAGE } from '@topos/core';
 import { pluginPackageDigest } from '@topos/plugin-runtime';
 
 import { runCli } from '@/cli.js';
-import { SESSION_HOLDER_PRESENT_MESSAGE } from '@/commands/session-holder.js';
+import {
+  SESSION_HOLDER_PRESENT_MESSAGE,
+  sessionHolderRefusalLine,
+} from '@/commands/session-holder.js';
 
 const roots: string[] = [];
 
@@ -134,13 +136,14 @@ describe('命令行的会话归属', () => {
         env: env(catalogs.empty),
       }),
     ).toBe(2);
-    expect(absent.err).toEqual([SESSION_HOLDER_UNAVAILABLE_MESSAGE]);
+    // 换成不含该插件的目录：按「不在目录」那一档说，且不回落到插件标识。
+    expect(absent.err).toEqual([sessionHolderRefusalLine({ kind: 'absent' })]);
 
     // 未归属的会话不受影响：照常进入主模型那条路（此处没配模型，报的是配置错误而不是归属）。
     const plain = io();
     await runCli(['run', '继续', '--session', 'plain-session'], plain.io, {
       env: env(catalogs.empty),
     });
-    expect(plain.err).not.toContain(SESSION_HOLDER_UNAVAILABLE_MESSAGE);
+    expect(plain.err).not.toContain(sessionHolderRefusalLine({ kind: 'absent' }));
   });
 });

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { openSessionLog, SESSION_HOLDER_UNAVAILABLE_MESSAGE, sessionHolderOf } from '@topos/core';
+import { openSessionLog, sessionHolderOf } from '@topos/core';
 import { parseToposPluginManifest } from '@topos/plugin-contract';
 import {
   sessionInputContribution,
@@ -16,6 +16,7 @@ import {
 } from '@topos/plugin-node-api';
 
 import { openHostPluginUserScope } from '@/plugin-data-scopes.js';
+import { sessionHolderFor } from '@/session-input-claim.js';
 import { startRuntimePlugins } from '@host-test/runtime-plugins.js';
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 
@@ -206,7 +207,11 @@ describe('会话输入认领穿过真实激活', () => {
             host.submit(SESSION.sessionId, '截走 第三句', 'read-only'),
           ).rejects.toMatchObject({
             code: 'SESSION_HOLDER_UNAVAILABLE',
-            message: SESSION_HOLDER_UNAVAILABLE_MESSAGE,
+            // 只回错误码与插件标识：给人看的话由 App / 命令行按插件目录拼（design §23.15 ①）。
+            details: { pluginId: '@fixture/holder' },
+          });
+          await expect(sessionHolderFor(host, SESSION.sessionId)).resolves.toEqual({
+            pluginId: '@fixture/holder',
           });
           expect(asked).toEqual([]);
           expect(

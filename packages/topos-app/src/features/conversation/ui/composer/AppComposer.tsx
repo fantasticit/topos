@@ -248,8 +248,27 @@ function SendRefusal({ message }: { message: string | undefined }) {
   return message === undefined ? null : <Alert type="warning" showIcon title={message} />;
 }
 
-function sendDisabled(stops: boolean, reason: string | undefined, uploading: boolean): boolean {
-  return !stops && (reason !== undefined || uploading);
+function sendDisabled(
+  stops: boolean,
+  reason: string | undefined,
+  uploading: boolean,
+  locked = false,
+): boolean {
+  return !stops && (locked || reason !== undefined || uploading);
+}
+
+/** 输入区整块收起（归属插件缺席）：`inert` 让它不可聚焦、不可输入，草稿留在原处。 */
+function lockAttributes(lock: 'input' | 'send' | undefined) {
+  if (lock === undefined) {
+    return {};
+  }
+  return lock === 'input'
+    ? { inert: true, 'aria-disabled': true, 'data-composer-lock': lock }
+    : { 'data-composer-lock': lock };
+}
+
+function lockDescribedBy(lock: 'input' | 'send' | undefined, description: string | undefined) {
+  return lock === undefined || description === undefined ? {} : { 'aria-describedby': description };
 }
 
 function HiddenInExternalSession(props: {
@@ -386,6 +405,12 @@ export function AppComposer(props: {
   externalToolbarLeading?: import('react').ReactNode;
   ariaLabel?: string;
   placeholder?: string;
+  /**
+   * 归属插件缺席 / 未就绪时收起输入（S-APP-13a/b/c）：`input` 整块不可用（草稿保留、不可聚焦），
+   * `send` 只禁用发送（草稿可编辑）。`lockDescription` 是提示卡正文的 id，读屏经它读到原因。
+   */
+  lock?: 'input' | 'send' | undefined;
+  lockDescription?: string | undefined;
 }) {
   const composerSendShortcut = props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
   const externalSession = props.externalSession === true;
@@ -398,6 +423,7 @@ export function AppComposer(props: {
   const [dismissedAt, setDismissedAt] = useState<string>();
   const recipient = recipientOf(draft);
   const blocked = recipientBlockedReason(props.sendBlockedReason, recipient);
+  const locked = props.lock !== undefined;
   const stopsInsteadOfSends = stopsRatherThanSends(props.busy, recipientBody(draft));
   const [plusOpen, setPlusOpen] = useState(false);
   /**
@@ -703,10 +729,12 @@ export function AppComposer(props: {
           styles.stack,
           props.placement === 'launchpad' ? styles.launchpad : styles.transcript,
         )}
+        {...lockAttributes(props.lock)}
       >
         <form
           ref={formRef}
           className={styles.form}
+          {...lockDescribedBy(props.lock, props.lockDescription)}
           // 有草稿时圆钮是发送钮，停止快捷键是这时的停止入口（见 `stopOnShortcut`）。
           onKeyDown={(event) => {
             stopOnShortcut(
@@ -755,7 +783,7 @@ export function AppComposer(props: {
               editorRef.current?.setText(submission.text);
               return;
             }
-            if (sendDisabled(false, blocked, uploadingNames.length > 0)) {
+            if (sendDisabled(false, blocked, uploadingNames.length > 0, locked)) {
               return;
             }
             props.onSend?.(
@@ -931,7 +959,12 @@ export function AppComposer(props: {
                      * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
                      */
                     busy={stopsInsteadOfSends}
-                    disabled={sendDisabled(stopsInsteadOfSends, blocked, uploadingNames.length > 0)}
+                    disabled={sendDisabled(
+                      stopsInsteadOfSends,
+                      blocked,
+                      uploadingNames.length > 0,
+                      locked,
+                    )}
                     sendShortcut={composerSendShortcut}
                     onStop={() => {
                       props.onStop?.();
