@@ -211,6 +211,7 @@ export async function sendLive(
       payload.modelProfileId,
       payload.thinkingValue,
       payload.externalProject,
+      payload.annotations,
     );
   } catch (error) {
     dispatchLive({

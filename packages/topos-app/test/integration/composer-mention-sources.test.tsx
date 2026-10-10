@@ -225,3 +225,45 @@ describe('`@` 列表底部的「插件已停用」提示（S-APP-17）', () => {
     expect(document.querySelector('[data-dormant-mention]')).toBeNull();
   });
 });
+
+describe('作为收件人登记的来源（design §23.15 v2 修订·偏差 2）', () => {
+  it('选中即放到草稿开头作为收件人，报出所属插件；主模型的选择器随之收起', async () => {
+    const onRecipient = vi.fn();
+    const port = mentions();
+    const recipientPort: MentionPort = {
+      ...port,
+      sections: port.sections.map((section) => ({ ...section, insert: 'recipient' as const })),
+    };
+    const view = render(
+      <AppComposer
+        mentions={recipientPort}
+        workspaceId="ws"
+        sandboxMode="workspace-write"
+        placement="transcript"
+        workspaces={[]}
+        dispatch={() => undefined}
+        onSend={vi.fn()}
+        onRecipient={onRecipient}
+      />,
+    );
+    (view.baseElement.querySelector('[data-composer-input]') as HTMLElement).focus();
+    await userEvent.keyboard('@');
+    await userEvent.click(
+      view.baseElement.querySelector('[data-mention-section] [data-mention-id="slide-reviewer"]')!,
+    );
+    await waitFor(() =>
+      expect(onRecipient).toHaveBeenLastCalledWith({
+        id: 'slide-reviewer',
+        label: '质量评审',
+        owner: OWNER,
+      }),
+    );
+    expect(
+      view.baseElement.querySelector(
+        '[data-mention-kind="agent"][data-mention-id="slide-reviewer"]',
+      ),
+    ).not.toBeNull();
+    // 沙箱档位只管主模型那一路：交给插件的这一句不摆它。
+    expect(view.baseElement.querySelector('[data-sandbox-mode]')).toBeNull();
+  });
+});

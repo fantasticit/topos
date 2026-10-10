@@ -12,6 +12,7 @@ import {
 import { iconKeyOf } from '@/shared/lib/agent-identity.js';
 import { AgentIcon } from '@/shared/ui/AgentIcon.js';
 
+import { useAddonVisible, useComposerPort } from './plugin-composer-port.js';
 import styles from './plugin-composer-toolbar.module.css';
 
 interface ToolbarBridge {
@@ -65,6 +66,8 @@ function ComposerPopoverAddon(props: {
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
 }) {
   const { surface } = props;
+  const visible = useAddonVisible(surface);
+  const composer = useComposerPort(surface.pluginId);
   const [open, setOpen] = useState(false);
   const openRef = useRef(open);
   openRef.current = open;
@@ -104,6 +107,7 @@ function ComposerPopoverAddon(props: {
           active
           appearance={props.appearance}
           bridge={props.bridge}
+          composer={composer}
           conversation={props.conversation}
           onDismiss={() => {
             // 只收起此刻开着的这一个；关着时 Esc 不该把焦点拽到触发钮上。
@@ -120,6 +124,9 @@ function ComposerPopoverAddon(props: {
       </div>
     </div>
   );
+  if (!visible) {
+    return null;
+  }
   return (
     <Popover
       trigger="click"
@@ -147,6 +154,7 @@ function ComposerPopoverAddon(props: {
         aria-label={report.label ?? surface.title}
         aria-expanded={open}
         title={surface.title}
+        {...(report.caption === undefined ? {} : { 'data-composer-addon-caption': 'true' })}
         icon={
           report.progress === undefined ? (
             <AgentIcon icon={iconKeyOf(surface.icon)} size={18} />
@@ -154,7 +162,9 @@ function ComposerPopoverAddon(props: {
             <ProgressRing progress={report.progress} />
           )
         }
-      />
+      >
+        {report.caption}
+      </Button>
     </Popover>
   );
 }

@@ -37,6 +37,8 @@ export async function submitTurn(
   modelProfileId?: string,
   thinkingValue?: string,
   externalProject?: string,
+  /** 交给插件的提交附注（U20）：输入坞只放进这一句交给的那个插件写下的那一份。 */
+  annotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>>,
 ): Promise<void> {
   /*
    * **模型跟着这一次提交走，不改全局默认。**
@@ -48,20 +50,22 @@ export async function submitTurn(
    * 没挑就**不带这个字段**，那表示"用全局默认"；带一个空串会被宿主当成点名了一个
    * 不存在的档案而报错。
    */
+  const legacy =
+    externalProject === undefined || externalProject.trim() === ''
+      ? undefined
+      : {
+          [await pluginOwnerOf(bridge, EXTERNAL_PROJECT_OWNER_CONTROL)]: {
+            project: externalProject,
+          },
+        };
+  const merged =
+    annotations === undefined && legacy === undefined ? undefined : { ...legacy, ...annotations };
   await bridge.call('session.submit', {
     sessionId,
     text,
     sandboxMode,
-    // 执行目录是写给外部 Agent 插件的附注（U20）：宿主只按插件标识原样转交，不读内容。
-    ...(externalProject === undefined || externalProject.trim() === ''
-      ? {}
-      : {
-          annotations: {
-            [await pluginOwnerOf(bridge, EXTERNAL_PROJECT_OWNER_CONTROL)]: {
-              project: externalProject,
-            },
-          },
-        }),
+    // 宿主只按插件标识原样转交，不读内容。
+    ...(merged === undefined ? {} : { annotations: merged }),
     ...(thinkingValue === undefined ? {} : { thinkingValue }),
     ...(modelProfileId === undefined || modelProfileId === '' ? {} : { modelProfileId }),
   });

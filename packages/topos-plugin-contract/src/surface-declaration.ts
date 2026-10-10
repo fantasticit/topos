@@ -26,12 +26,15 @@ const SURFACE_KEYS = [
   'entry',
   'lifecycle',
   'conversationVisibility',
+  'launch',
   'settingsPlacement',
   'settingsGroup',
   'description',
   'order',
   'visibleWhen',
   'navPlacement',
+  'composerPlacement',
+  'composerVisibility',
 ] as const;
 const SURFACE_SLOTS = [
   'route',
@@ -47,6 +50,8 @@ const SURFACE_VISIBILITIES = ['always', 'when-active'] as const;
 const SURFACE_NAV_PLACEMENTS = ['primary'] as const;
 const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline', 'popover'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
+const COMPOSER_PLACEMENTS = ['above', 'top', 'bottom'] as const;
+const COMPOSER_VISIBILITIES = ['always', 'addressed', 'held'] as const;
 function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
   const name = `toposPlugin.declares.surfaces[${index}]`;
   const raw = objectOf(value, name);
@@ -61,17 +66,7 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
   if (lifecycle === 'management' && slot !== 'settings') {
     return fail(`${name} 的 management 生命周期只允许用于 settings 槽。`);
   }
-  const conversationVisibility =
-    raw.conversationVisibility === undefined
-      ? undefined
-      : memberOf(
-          raw.conversationVisibility,
-          ['all', 'pinned'] as const,
-          `${name}.conversationVisibility`,
-        );
-  if (conversationVisibility !== undefined && slot !== 'conversation-overlay') {
-    return fail(`${name}.conversationVisibility 只允许用于 conversation-overlay 槽。`);
-  }
+  const overlay = overlayFieldsOf(raw, slot, name);
   const settingsPlacement =
     raw.settingsPlacement === undefined
       ? undefined
@@ -94,6 +89,7 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
     slot === 'route' && raw.navPlacement !== undefined
       ? routePlacementOf(raw, name)
       : inspectorPlacementOf(raw, slot, name);
+  const composer = composerPlacementOf(raw, slot, layout, name);
   return Object.freeze({
     id: stringOf(raw.id, `${name}.id`),
     title: stringOf(raw.title, `${name}.title`),
@@ -102,11 +98,77 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
     layout,
     entry: packagePathOf(raw.entry, `${name}.entry`),
     lifecycle,
-    ...(conversationVisibility === undefined ? {} : { conversationVisibility }),
+    ...overlay,
     ...(settingsPlacement === undefined ? {} : { settingsPlacement }),
     ...pane,
     ...placement,
+    ...composer,
   });
+}
+
+/**
+ * 输入框扩展的位置与出现时机（design §23.15 v2 修订·偏差 2）：只认 composer-addon 槽；位置只对
+ * inline 布局有意义（popover 本来就画在工具条上）。
+ */
+function composerPlacementOf(
+  raw: Record<string, unknown>,
+  slot: PluginSurfaceSlot,
+  layout: PluginSurfaceLayout,
+  name: string,
+): Pick<PluginSurfaceDeclaration, 'composerPlacement' | 'composerVisibility'> {
+  if (slot !== 'composer-addon') {
+    for (const key of ['composerPlacement', 'composerVisibility'] as const) {
+      if (raw[key] !== undefined) {
+        fail(`${name}.${key} 只允许用于 composer-addon 槽。`);
+      }
+    }
+    return {};
+  }
+  if (raw.composerPlacement !== undefined && layout !== 'inline') {
+    return fail(`${name}.composerPlacement 只允许用于 inline 布局。`);
+  }
+  const composerPlacement =
+    raw.composerPlacement === undefined
+      ? undefined
+      : memberOf(raw.composerPlacement, COMPOSER_PLACEMENTS, `${name}.composerPlacement`);
+  const composerVisibility =
+    raw.composerVisibility === undefined
+      ? undefined
+      : memberOf(raw.composerVisibility, COMPOSER_VISIBILITIES, `${name}.composerVisibility`);
+  return {
+    ...(composerPlacement === undefined ? {} : { composerPlacement }),
+    ...(composerVisibility === undefined ? {} : { composerVisibility }),
+  };
+}
+
+/** 会话观察面的两格（只认 conversation-overlay 槽）：只在固定展示会话出现、以及怎么打开。 */
+function overlayFieldsOf(
+  raw: Record<string, unknown>,
+  slot: PluginSurfaceSlot,
+  name: string,
+): Pick<PluginSurfaceDeclaration, 'conversationVisibility' | 'launch'> {
+  const conversationVisibility =
+    raw.conversationVisibility === undefined
+      ? undefined
+      : memberOf(
+          raw.conversationVisibility,
+          ['all', 'pinned'] as const,
+          `${name}.conversationVisibility`,
+        );
+  if (conversationVisibility !== undefined && slot !== 'conversation-overlay') {
+    return fail(`${name}.conversationVisibility 只允许用于 conversation-overlay 槽。`);
+  }
+  const launch =
+    raw.launch === undefined
+      ? undefined
+      : memberOf(raw.launch, ['surface'] as const, `${name}.launch`);
+  if (launch !== undefined && slot !== 'conversation-overlay') {
+    return fail(`${name}.launch 只允许用于 conversation-overlay 槽。`);
+  }
+  return {
+    ...(conversationVisibility === undefined ? {} : { conversationVisibility }),
+    ...(launch === undefined ? {} : { launch }),
+  };
 }
 
 /**

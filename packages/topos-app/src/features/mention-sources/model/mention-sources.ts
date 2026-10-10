@@ -20,6 +20,7 @@ interface CatalogRowWithMentions {
         readonly title: string;
         readonly hint?: string | undefined;
         readonly list: string;
+        readonly insert?: 'recipient' | undefined;
       }[]
     | undefined;
 }
@@ -31,6 +32,7 @@ export interface MentionSource {
   readonly title: string;
   readonly hint?: string | undefined;
   readonly list: string;
+  readonly insert?: 'recipient' | undefined;
 }
 
 export interface MentionCandidate {
@@ -53,6 +55,7 @@ export interface MentionSection {
   readonly source: string;
   readonly title: string;
   readonly hint?: string | undefined;
+  readonly insert?: 'recipient' | undefined;
   readonly candidates: readonly MentionCandidate[];
 }
 
@@ -90,6 +93,7 @@ export function mentionSourcesOf(
         title: source.title,
         list: source.list,
         ...(source.hint === undefined ? {} : { hint: source.hint }),
+        ...(source.insert === undefined ? {} : { insert: source.insert }),
         owner: plugin.id,
       })),
     )
@@ -193,6 +197,7 @@ export function mentionSectionOf(
     source: source.id,
     title: source.title,
     ...(source.hint === undefined ? {} : { hint: source.hint }),
+    ...(source.insert === undefined ? {} : { insert: source.insert }),
     candidates: candidates.slice(0, limit),
   };
 }
@@ -231,4 +236,21 @@ export function dormantMentionTextOf(dormant: DormantMentionSource): string {
   }
   const what = dormant.source === '' ? '' : `，暂时无法通过 @ 选择${dormant.source}`;
   return `「${dormant.title}」插件已停用${what}，输入的 @ 将作为普通文字发送给当前模型。如需使用，请打开「插件」页的「插件」页签，在「内置插件」一组中启用「${dormant.title}」。`;
+}
+
+/**
+ * 一位收件人归哪个插件：在作为收件人登记的那几节里按标识找，**恰好一家**才算——两家撞同一标识即
+ * 谁都不认（fail-closed，别让一家借另一家的收件人拿到附注）。
+ */
+export function recipientOwnerOf(
+  sections: readonly MentionSection[],
+  id: string,
+): string | undefined {
+  const owners = new Set(
+    sections
+      .filter((section) => section.insert === 'recipient')
+      .filter((section) => section.candidates.some((candidate) => candidate.id === id))
+      .map((section) => section.owner),
+  );
+  return owners.size === 1 ? [...owners][0] : undefined;
 }

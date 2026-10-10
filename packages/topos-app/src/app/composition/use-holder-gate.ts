@@ -58,7 +58,10 @@ export function useHolderGate(input: {
   }, [bridge, workspaceId, sessionId, catalog, switches, pulse]);
   const holder = answer?.sessionId === sessionId ? answer.pluginId : undefined;
   const gate = useMemo(() => holderGateOf(holder, catalog, switches), [holder, catalog, switches]);
-  return gate.kind === 'open' ? undefined : { gate, actions: input.actions };
+  return {
+    notice: gate.kind === 'open' ? undefined : { gate, actions: input.actions },
+    holderId: holder ?? undefined,
+  };
 }
 
 /** 组合根那一份装配：启停开关、阶段与报错作脉冲，三个动作接到路由、新建任务与重读目录。 */

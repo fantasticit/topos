@@ -146,8 +146,10 @@ export function useWorkspaceDiagnostics(
 }
 
 export function conversationOverlaySurfaces(catalog: readonly PluginCatalogRow[], pinned: boolean) {
+  // 只由插件界面打开的面板（`launch: 'surface'`）不在工作栏出按钮（design §23.15 v2 修订·裁决 ⑦）。
   return activeCatalogSurfaces(catalog, 'conversation-overlay').filter(
-    (surface) => surface.conversationVisibility !== 'pinned' || pinned,
+    (surface) =>
+      surface.launch !== 'surface' && (surface.conversationVisibility !== 'pinned' || pinned),
   );
 }
 

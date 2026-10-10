@@ -73,3 +73,9 @@ export {
  * `app/composition` 不直接伸手进本特性的私有文件。
  */
 export { useTranscriptPreviewResize } from '@/features/conversation/ui/transcript-preview-resize.js';
+export {
+  addonVisible,
+  draftAnswerOf,
+  useComposerAddress,
+  type ComposerAddress,
+} from '@/features/conversation/ui/composer/composer-address.js';

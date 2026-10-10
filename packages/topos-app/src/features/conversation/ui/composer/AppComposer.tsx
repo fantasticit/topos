@@ -23,6 +23,7 @@ import { type RequestAnswer } from '@/features/conversation/model/requests/pendi
 import { ComposerAttach } from '@/features/conversation/ui/composer/ComposerAttach.js';
 import { RecipientOptions } from './RecipientOptions.js';
 import { dormantFooterOf } from './DormantMentionNotes.js';
+import { useComposerAddress, type ComposerRecipientFact } from './composer-address.js';
 import { ExternalGrantRow } from './ExternalGrantRow.js';
 import { serializeMention } from '@/shared/lib/mention.js';
 import {
@@ -64,6 +65,7 @@ import {
 import {
   matchingMentions,
   mentionHintOf,
+  recipientOwnerOf,
   type MentionCandidate,
   type MentionPort,
   type MentionSection,
@@ -412,6 +414,11 @@ export function AppComposer(props: {
    */
   lock?: 'input' | 'send' | undefined;
   lockDescription?: string | undefined;
+  /** 草稿开头的收件人变了（标识、名字与所属插件）；由输入坞汇进「这一句交给谁」。 */
+  onRecipient?: ((recipient: ComposerRecipientFact | undefined) => void) | undefined;
+  /** 插件贡献的框内顶部一行与框内底部一行（composer-addon 槽，design §23.15 v2 修订·偏差 2）。 */
+  addonsTop?: import('react').ReactNode;
+  addonsBottom?: import('react').ReactNode;
 }) {
   const composerSendShortcut = props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
   const externalSession = props.externalSession === true;
@@ -425,6 +432,10 @@ export function AppComposer(props: {
   const recipient = recipientOf(draft);
   const blocked = recipientBlockedReason(props.sendBlockedReason, recipient);
   const locked = props.lock !== undefined;
+  const address = useComposerAddress();
+  // 这一句交给插件（有收件人，或这条会话归插件处理）时，主模型那几样选择不作数，收起。
+  const addressed = recipient !== undefined || address.holder !== undefined;
+  useRecipientReport(recipient, props.mentions?.sections, props.onRecipient);
   const stopsInsteadOfSends = stopsRatherThanSends(props.busy, recipientBody(draft));
   const [plusOpen, setPlusOpen] = useState(false);
   /**
@@ -676,6 +687,10 @@ export function AppComposer(props: {
     placeMention({ kind: 'file', id: file.id, label: file.name });
   };
   const pickCandidate = (candidate: MentionCandidate) => {
+    if (candidateIsRecipient(mentionSections, candidate)) {
+      editorRef.current?.setRecipient({ kind: 'agent', id: candidate.id, label: candidate.label });
+      return;
+    }
     placeMention({ kind: 'expert', id: candidate.id, label: candidate.label });
   };
   const pickRecipient = (option: ComposerRecipient) => {
@@ -851,6 +866,7 @@ export function AppComposer(props: {
                 }}
               />
               {props.externalHeader}
+              {props.addonsTop}
               <div className={styles.field}>
                 <ComposerEditor
                   ref={editorRef}
@@ -920,7 +936,7 @@ export function AppComposer(props: {
                     externalContent={props.externalToolbarLeading}
                   >
                     <ComposerFooter
-                      external={recipient !== undefined}
+                      external={addressed}
                       workspaceId={props.workspaceId}
                       workspaces={workspaces}
                       sandboxMode={props.sandboxMode}
@@ -943,7 +959,7 @@ export function AppComposer(props: {
                   <OptionalSummonChip external={externalSession} summon={props.summon} />
                 </div>
                 <div className={styles.toolbarRight}>
-                  <NativeControls external={externalSession || recipient !== undefined}>
+                  <NativeControls external={externalSession || addressed}>
                     {props.toolbarAddons}
                     <ComposerModel
                       models={props.models ?? []}
@@ -996,6 +1012,7 @@ export function AppComposer(props: {
                * 卡的下两角由它收，那圈描边一路到底。
                */}
               <ExternalGrantRow recipients={props.recipients} label={recipient?.label} />
+              {props.addonsBottom}
             </div>
           </div>
         </form>
@@ -1176,4 +1193,40 @@ function answering(
       {...(props.onSelectModel === undefined ? {} : { onSelectModel: props.onSelectModel })}
     />
   );
+}
+
+/** 这一位候选是不是作为收件人登记的那几节里的（按 owner 与来源对上那一节）。 */
+function candidateIsRecipient(
+  sections: readonly MentionSection[],
+  candidate: MentionCandidate,
+): boolean {
+  return sections.some(
+    (section) =>
+      section.owner === candidate.owner &&
+      section.source === candidate.source &&
+      section.insert === 'recipient',
+  );
+}
+
+/** 草稿开头的收件人一变（标识或所属插件）就报给输入坞；同一位不重复报。 */
+function useRecipientReport(
+  recipient: { readonly id: string; readonly label: string } | undefined,
+  sections: readonly MentionSection[] | undefined,
+  onRecipient: ((recipient: ComposerRecipientFact | undefined) => void) | undefined,
+): void {
+  const owner =
+    recipient === undefined ? undefined : recipientOwnerOf(sections ?? [], recipient.id);
+  const key =
+    recipient === undefined ? '' : `${recipient.id}\u0000${recipient.label}\u0000${owner ?? ''}`;
+  const latest = useRef(onRecipient);
+  latest.current = onRecipient;
+  useEffect(() => {
+    latest.current?.(
+      recipient === undefined
+        ? undefined
+        : { id: recipient.id, label: recipient.label, ...(owner === undefined ? {} : { owner }) },
+    );
+    // 只随键变：同一位收件人在每次按键时不重报。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 }
