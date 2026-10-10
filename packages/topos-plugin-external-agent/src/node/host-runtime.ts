@@ -218,7 +218,6 @@ export function createExternalHostFacade(
     get ready() {
       return runtime.ready;
     },
-    list: () => runtime.list(),
     readMonitor: (...args: Parameters<typeof runtime.monitor.read>) =>
       runtime.monitor.read(...args),
     subscribeMonitor: (...args: Parameters<typeof runtime.monitor.subscribe>) =>
@@ -233,13 +232,9 @@ export function createExternalHostFacade(
       runtime.manager.options.journal.read(...args),
     appendTaskEvent: (...args: Parameters<typeof runtime.manager.options.journal.append>) =>
       runtime.manager.options.journal.append(...args),
-    workForTask: (...args: Parameters<typeof runtime.manager.options.work>) =>
-      runtime.manager.options.work(...args),
     cancelTask: (...args: Parameters<typeof runtime.manager.cancel>) =>
       runtime.manager.cancel(...args),
     waitTask: (...args: Parameters<typeof runtime.manager.wait>) => runtime.manager.wait(...args),
-    readInbox: (...args: Parameters<typeof runtime.manager.inbox>) =>
-      runtime.manager.inbox(...args),
     diffTask: (...args: Parameters<typeof runtime.manager.diff>) => runtime.manager.diff(...args),
     mergeTask: (...args: Parameters<typeof runtime.manager.merge>) =>
       runtime.manager.merge(...args),
