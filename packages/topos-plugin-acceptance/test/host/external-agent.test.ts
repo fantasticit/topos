@@ -3,8 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { describe, expect, it } from 'vitest';
 import { ToposHost } from '../fixtures/external-test-host.js';
-import { dispatchControl } from '@/control.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
+import { blobText, createEngineSession, externalTasks } from '../fixtures/external-owner.js';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import type { ProcessSupervisor } from '@topos/plugin-external-agent';
 
@@ -65,13 +64,12 @@ describe('桌面外部引擎接线', () => {
     try {
       await host.createWorkspace('workspace', '工作空间');
       host.selectWorkspace('workspace');
-      const created = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'session.create',
-        params: { sessionId: 'direct-external', engine: { agent: 'codex', project } },
+      await createEngineSession(host, {
+        workspaceId: 'workspace',
+        sessionId: 'direct-external',
+        agent: 'codex',
+        project,
       });
-      expect('result' in created).toBe(true);
       await host.submit('direct-external', '执行任务', 'danger-full-access');
       await pollExternal(() => host.requests.list('direct-external').length).toBe(1);
       expect(launches).toBe(0);
@@ -81,13 +79,12 @@ describe('桌面外部引擎接线', () => {
         outcome: 'answered',
         choiceId: 'authorize-task',
       });
-      const runtime = externalRuntimeFor(host);
-      await pollExternal(async () => (await runtime.listTasks('direct-external'))[0]?.status).toBe(
-        'completed',
-      );
+      await pollExternal(
+        async () => (await externalTasks(host, 'direct-external'))[0]?.status,
+      ).toBe('completed');
       expect(launches).toBe(1);
-      const task = (await runtime.listTasks('direct-external'))[0]!;
-      expect(await runtime.readTaskInput(task.result!)).toBe('执行结果');
+      const task = (await externalTasks(host, 'direct-external'))[0]!;
+      expect(await blobText(host, task.result!)).toBe('执行结果');
     } finally {
       await host.closePluginDataScopes();
       host.dispose();

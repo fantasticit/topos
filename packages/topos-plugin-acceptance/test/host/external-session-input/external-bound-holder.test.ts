@@ -16,6 +16,7 @@ import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 import { dispatchControl } from '@/control.js';
 import { readSessionSummon } from '@/session-summon.js';
 
+import { createEngineSession } from '../../fixtures/external-owner.js';
 import { ToposHost } from '../../fixtures/external-test-host.js';
 import { externalWireFixture } from '../../fixtures/external-wire-fixture.js';
 
@@ -37,7 +38,9 @@ it('绑定之后从未提交即停用插件：归属已在日志里，首句 fai
       command: process.execPath,
       enabled: true,
     });
-    await first.createSession('external', 'workspace', {
+    await createEngineSession(first, {
+      workspaceId: 'workspace',
+      sessionId: 'external',
       agent: 'codex',
       project: fixture.project,
     });
@@ -99,7 +102,9 @@ it('固定引擎会话里召唤专家包被拒：只回错误码与归属插件�
       command: process.execPath,
       enabled: true,
     });
-    await host.createSession('external', 'workspace', {
+    await createEngineSession(host, {
+      workspaceId: 'workspace',
+      sessionId: 'external',
       agent: 'codex',
       project: fixture.project,
     });

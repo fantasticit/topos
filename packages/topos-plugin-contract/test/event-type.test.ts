@@ -5,7 +5,7 @@
  *
  *  - **可逆**：从线上类型能还原出写下它的插件 id，平台据此裁 owner；
  *  - **无碰撞**：不同的 `(pluginId, local)` 永远不会生成同一个类型。下划线化
- *    （`@topos/plugin-external-agent` → `topos_plugin_external_agent`）两条都不满足：
+ *    （`@scope/plugin-sample-runner` → `scope_plugin_sample_runner`）两条都不满足：
  *    `a-b` 与 `a_b` 撞成同一个键，也就没法唯一地反解。
  */
 import { describe, expect, it } from 'vitest';
@@ -18,7 +18,7 @@ import {
 } from '@/index.js';
 
 const IDS = [
-  '@topos/plugin-external-agent',
+  '@scope/plugin-sample-runner',
   '@scope/a-b',
   '@scope/a_b',
   'plain',
@@ -35,8 +35,8 @@ describe('pluginEventType', () => {
   });
 
   it('不是下划线化的写法：那种写法不可逆且会碰撞', () => {
-    expect(pluginEventType('@topos/plugin-external-agent', 'turn')).not.toBe(
-      'plugin.topos_plugin_external_agent.turn',
+    expect(pluginEventType('@scope/plugin-sample-runner', 'turn')).not.toBe(
+      'plugin.scope_plugin_sample_runner.turn',
     );
     expect(pluginEventType('@scope/a-b', 'x')).not.toBe(pluginEventType('@scope/a_b', 'x'));
   });
@@ -86,7 +86,7 @@ describe('parsePluginEventType', () => {
     // 'a' 的规范编码是 p_YQ；p_YR 解码出来同样是 'a'，但不是规范形——接受它就有两个
     // 线上类型指向同一个 owner，可逆性就破了。
     ['键不是规范编码', 'plugin.p_YR.x'],
-    ['下划线化的旧写法', 'plugin.topos_plugin_external_agent.turn'],
+    ['下划线化的旧写法', 'plugin.scope_plugin_sample_runner.turn'],
     ['local 段非法', `plugin.${pluginKeyOf('a')}.X`],
     ['local 段为空', `plugin.${pluginKeyOf('a')}.`],
     ['核心事件类型', 'run.started'],

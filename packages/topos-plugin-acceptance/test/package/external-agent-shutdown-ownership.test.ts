@@ -4,8 +4,9 @@ import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-const PACKAGE_ROOT = path.resolve(import.meta.dirname, '../..');
-const WORKSPACE_ROOT = path.resolve(PACKAGE_ROOT, '../..');
+// 硬切 C8-7：本条从 Host 包迁来——平台用例不再点 External 的名，门禁由验收包代守。
+const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '../../../..');
+const PACKAGE_ROOT = path.join(WORKSPACE_ROOT, 'packages/topos-host');
 const SCAN_ROOTS = [
   path.join(PACKAGE_ROOT, 'src'),
   path.join(PACKAGE_ROOT, 'test'),

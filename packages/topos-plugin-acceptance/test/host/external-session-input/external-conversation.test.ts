@@ -9,7 +9,12 @@ import { readExternalBinding } from '@topos/plugin-external-agent';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { ToposHost } from '../../fixtures/external-test-host.js';
 import { dispatchControl } from '@/control.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
+import {
+  externalTaskLog,
+  externalTasks,
+  sessionOf,
+  workOf,
+} from '../../fixtures/external-owner.js';
 import { replayHistoryInto } from '@/history-replay.js';
 import type { ServerFrame } from '@topos/core/protocol';
 import type { AgentEnvelope } from '@/types.js';
@@ -29,8 +34,7 @@ it('外部失败在当前对话发送具体原因与失败终态，父工作项�
     host.selectWorkspace('workspace');
     await host.createSession('parent', 'workspace');
     await host.submit('parent', '@agent{codex} 执行检查', 'read-only');
-    const runtime = externalRuntimeFor(host);
-    await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.status, {
+    await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status, {
       timeout: 10000,
     }).toBe('failed');
     const frames = host.sessions.framesAfter('parent', 0) as readonly ServerFrame[];
@@ -45,9 +49,9 @@ it('外部失败在当前对话发送具体原因与失败终态，父工作项�
       }),
     );
     expect(host.requests.list('parent')).toEqual([]);
-    const task = (await runtime.listTasks('parent'))[0]!;
+    const task = (await externalTasks(host, 'parent'))[0]!;
     expect(
-      (await (await runtime.workForTask(task)).load()).every((item) => item.status === 'failed'),
+      (await (await workOf(host, task)).load()).every((item) => item.status === 'failed'),
     ).toBe(true);
   } finally {
     await host.closePluginDataScopes();
@@ -137,9 +141,9 @@ it('停止后保留会话占用，直到 Provider 真实退出并完成结算', 
     expect(host.requests.list('parent')).toEqual([]);
     await pollExternal(() => fixture.starts.length).toBe(1);
     host.interruptSession('parent');
-    await pollExternal(
-      async () => (await externalRuntimeFor(host).listTasks('parent'))[0]?.status,
-    ).toBe('cancelled');
+    await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status).toBe(
+      'cancelled',
+    );
     expect(host.sessions.require('parent').phase).not.toBe('idle');
     release();
     await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
@@ -167,11 +171,10 @@ it.each([false, true])('未另选目录时直接使用工作区文件根（自�
     await mkdir(path.join(workspace.scope.root, 'files'), { recursive: true });
     await host.submit('parent', '@agent{codex} 使用默认目录', 'read-only');
     expect(host.requests.list('parent')).toEqual([]);
-    const runtime = externalRuntimeFor(host);
-    await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.status).toBe(
+    await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status).toBe(
       'completed',
     );
-    expect((await runtime.listTasks('parent'))[0]?.directory.project).toBe(
+    expect((await externalTasks(host, 'parent'))[0]?.directory.project).toBe(
       await realpath(workspace.scope.root),
     );
   } finally {
@@ -236,12 +239,11 @@ it('停止当前对话会取消外部追加队列，立即继续只执行新指�
     expect(host.requests.list('parent')).toEqual([]);
     await pollExternal(() => fixture.starts.length).toBe(1);
     await submit('取消前追加');
-    const runtime = externalRuntimeFor(host);
-    await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.queue.length).toBe(1);
+    await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.queue.length).toBe(1);
     host.interruptSession('parent');
     await submit('停止后继续');
     await pollExternal(() => fixture.starts.length).toBe(2);
-    await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.status).toBe(
+    await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status).toBe(
       'completed',
     );
     expect(fixture.prompts).toHaveLength(2);
@@ -252,7 +254,7 @@ it('停止当前对话会取消外部追加队列，立即继续只执行新指�
     expect(packet.instruction).toBe('停止后继续');
     expect(packet.messages.at(-1).status).toBe('cancelled');
     expect(fixture.prompts[1]).not.toContain('取消前追加');
-    expect((await runtime.listTasks('parent'))[0]?.queue).toEqual([]);
+    expect((await externalTasks(host, 'parent'))[0]?.queue).toEqual([]);
     await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
   } finally {
     await host.closePluginDataScopes();
@@ -303,15 +305,14 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
       method: 'session.create',
       params: { sessionId: 'parent' },
     });
-    const runtime = externalRuntimeFor(host);
     await host.createWorkspace('other', '另一个工作空间');
-    const otherOwner = await runtime.openSession('workspace', 'other');
-    const otherWorkspace = await runtime.openSession('other', 'parent');
+    const otherOwner = await sessionOf(host, 'workspace', 'other');
+    const otherWorkspace = await sessionOf(host, 'other', 'parent');
     for (const isolated of [otherOwner, otherWorkspace]) {
       await isolated.log.append([{ type: 'user.message', text: 'ISOLATED_HISTORY', at: 1 }]);
     }
     await (
-      await runtime.openSession('workspace', 'parent')
+      await sessionOf(host, 'workspace', 'parent')
     ).log.append([
       { type: 'user.message', text: 'NATIVE_CONTEXT', at: 1 },
       { type: 'assistant.message', text: 'NATIVE_REPLY', reasoning: 'PRIVATE_REASONING', at: 2 },
@@ -332,11 +333,11 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
       expect(host.requests.list('parent')).toEqual([]);
       await pollExternal(() => fixture.starts.length).toBe(index + 1);
       await pollExternal(async () =>
-        (await runtime.listTasks('parent')).every((task) => task.status === 'completed'),
+        (await externalTasks(host, 'parent')).every((task) => task.status === 'completed'),
       ).toBe(true);
       await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
     }
-    const tasks = await runtime.listTasks('parent');
+    const tasks = await externalTasks(host, 'parent');
     expect(tasks).toHaveLength(2);
     expect((await host.listSessions('workspace')).map((session) => session.sessionId)).not.toEqual(
       expect.arrayContaining(tasks.map((task) => task.sessionId)),
@@ -364,7 +365,7 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
     expect(fixture.prompts[2]).toContain('CLAUDE_REPLY');
     expect(fixture.prompts[2]).toContain('指令 0');
     expect(fixture.prompts[2]).toContain('指令 1');
-    const delivered = await Promise.all(tasks.map((task) => runtime.readTaskLog(task)));
+    const delivered = await Promise.all(tasks.map((task) => externalTaskLog(host, task)));
     expect(
       delivered
         .flat()
@@ -381,7 +382,7 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
       ),
     ).rejects.toThrow();
     expect(fixture.prompts).toHaveLength(3);
-    const logs = await runtime.readTaskLog(tasks[0]!);
+    const logs = await externalTaskLog(host, tasks[0]!);
     expect(
       logs.some(
         (row) =>
@@ -397,7 +398,7 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
       .journalOf('parent', 'native-after-external')
       .event({ type: 'notice', level: 'info', message: 'native' });
     expect(nativeFrame.runId).toBe('native-after-external');
-    const owner = await runtime.openSession('workspace', 'parent');
+    const owner = await sessionOf(host, 'workspace', 'parent');
     const records = await owner.log.records();
     expect(records.filter((record) => record.value.type === 'user.message')).toHaveLength(4);
     expect(

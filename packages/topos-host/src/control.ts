@@ -52,7 +52,6 @@ import { browseDirectoriesFor } from './directory-browse.js';
 import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-config.js';
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
-import { externalSelectionOf } from './external-agent-rpc.js';
 import { forwardSessionQueue, sessionHolderFor } from './session-input-claim.js';
 import { handleSecurity, SECURITY_METHODS } from './security-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
@@ -207,11 +206,7 @@ const METHODS: Record<string, MethodHandler> = {
       requiredString(params, 'sessionId'),
     ),
   'session.create': (host, params) =>
-    host.createSession(
-      optionalString(params, 'sessionId'),
-      optionalString(params, 'workspaceId'),
-      externalSelectionOf(params.engine),
-    ),
+    host.createSession(optionalString(params, 'sessionId'), optionalString(params, 'workspaceId')),
   'session.archive': archiveSessionFrom,
   /*
    * **归档页那四条。** 归档只打标记之后，被标记的那一批需要一个去处：

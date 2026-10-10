@@ -254,9 +254,6 @@ importers:
       '@topos/plugin-contract':
         specifier: workspace:*
         version: link:../topos-plugin-contract
-      '@topos/plugin-external-agent':
-        specifier: workspace:*
-        version: link:../topos-plugin-external-agent
       '@topos/plugin-node-api':
         specifier: workspace:*
         version: link:../topos-plugin-node-api
@@ -697,9 +694,6 @@ importers:
       '@topos/plugin-contract':
         specifier: workspace:*
         version: link:../topos-plugin-contract
-      '@topos/plugin-external-agent':
-        specifier: workspace:*
-        version: link:../topos-plugin-external-agent
       '@topos/plugin-node-api':
         specifier: workspace:*
         version: link:../topos-plugin-node-api

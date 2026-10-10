@@ -39,8 +39,7 @@
     "@topos/experts": "workspace:*",
     "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-runtime": "workspace:*",
-    "@topos/plugin-node-api": "workspace:*",
-    "@topos/plugin-external-agent": "workspace:*"
+    "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

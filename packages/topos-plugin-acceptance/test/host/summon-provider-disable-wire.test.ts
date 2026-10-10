@@ -23,7 +23,7 @@ import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
+import { externalTasks } from '../fixtures/external-owner.js';
 import { ToposHost } from '@/host.js';
 import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
 import { readSessionSummon } from '@/session-summon.js';
@@ -131,12 +131,11 @@ it('停用团队插件：在飞的外部任务被掐掉、外部绑定解除、�
       outcome: 'answered',
       choiceId: 'authorize-task',
     });
-    const runtime = externalRuntimeFor(host);
-    await pollExternal(async () => (await runtime.listTasks('s1'))[0]?.status).toBe('running');
+    await pollExternal(async () => (await externalTasks(host, 's1'))[0]?.status).toBe('running');
 
     await call('capability.set', { id: 'team', enabled: false });
 
-    await pollExternal(async () => (await runtime.listTasks('s1'))[0]?.status).toBe('cancelled');
+    await pollExternal(async () => (await externalTasks(host, 's1'))[0]?.status).toBe('cancelled');
     await pollExternal(async () => (await binding()) === undefined).toBe(true);
     expect(await readSessionSummon(workspace, 's1')).toBeUndefined();
     await pollExternal(() => host.sessions.require('s1').phase).toBe('idle');

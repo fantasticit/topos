@@ -1,0 +1,75 @@
+/**
+ * External Agent 领域字节扫描器（App 门禁与平台五包门禁共用）。按**领域字节**扫，不按包名：
+ * 命名空间、control 名、旧帧类型、旧 DTO 字段与 `External*` 组件 / 类型名，路径与正文都算。
+ */
+import { lstatSync, readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+
+const IGNORED_DIRECTORIES = new Set(['coverage', 'dist', 'node_modules', 'target']);
+
+export const EXTERNAL_DOMAIN_PATTERN = new RegExp(
+  [
+    'plugin-external-agent(?![a-z0-9-])',
+    'external-agent',
+    String.raw`topos\.external-agent`,
+    String.raw`\b[Ee]xternalAgent\w*`,
+    String.raw`\bExternal(?:Task|Scope|Runtime|Session|Host|Grant|Turn|Composer|Binding|Profile|Recipient|Execution)\w*`,
+    String.raw`\bexternal(?:Project|Binding|Turn|Grant|Execution|InputSnapshot|Entry)\w*`,
+    'hasExternalTasks',
+    'TOPOS_EXTERNAL_AGENT',
+    'LOCAL_AGENT_LABELS',
+    'legacyCliCompat',
+    'features/external',
+    '外部 Agent',
+  ].join('|'),
+  'u',
+);
+
+export interface DomainHit {
+  readonly file: string;
+  readonly line: number;
+  readonly token: string;
+}
+
+export function filesUnder(root: string): readonly string[] {
+  let stat;
+  try {
+    stat = lstatSync(root);
+  } catch {
+    return [];
+  }
+  if (stat.isFile()) {
+    return [root];
+  }
+  return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
+    const target = path.join(root, entry.name);
+    if (entry.isDirectory()) {
+      return IGNORED_DIRECTORIES.has(entry.name) ? [] : filesUnder(target);
+    }
+    return entry.isFile() ? [target] : [];
+  });
+}
+
+export function externalHitsIn(base: string, roots: readonly string[]): readonly DomainHit[] {
+  return roots.flatMap((root) =>
+    filesUnder(path.join(base, root)).flatMap((absolute) => {
+      const file = path.relative(base, absolute).replaceAll('\\', '/');
+      const pathHit = EXTERNAL_DOMAIN_PATTERN.exec(file);
+      const hits: DomainHit[] = pathHit === null ? [] : [{ file, line: 0, token: pathHit[0] }];
+      const bytes = readFileSync(absolute);
+      if (bytes.includes(0)) {
+        return hits;
+      }
+      bytes
+        .toString('utf8')
+        .split('\n')
+        .forEach((text, index) => {
+          const match = EXTERNAL_DOMAIN_PATTERN.exec(text);
+          if (match !== null) {
+            hits.push({ file, line: index + 1, token: match[0] });
+          }
+        });
+      return hits;
+    }),
+  );
+}

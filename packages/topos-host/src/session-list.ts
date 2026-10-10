@@ -4,7 +4,6 @@ import type { HostSession } from './types.js';
 import { byRecency, restoredSessionsOf, withCreatedAt } from './session-order.js';
 import { isDerivedSessionId, titledSessions } from './session-logs.js';
 import { isSessionArchived } from './archived-sessions.js';
-import { legacyExternalListing } from './legacy-external-session.js';
 import { openHostPluginUserScope } from './plugin-data-scopes.js';
 import { withPluginSessionPresentation } from './plugin-session-presentation.js';
 
@@ -30,9 +29,8 @@ export async function listHostSessions(
   workspaceId?: string,
 ): Promise<readonly HostSession[]> {
   await openHostPluginUserScope(host);
-  const legacy = await legacyExternalListing(host);
   const visible = (one: HostSession) => !isDerivedSessionId(one.sessionId);
-  const all = host.sessions.list().filter(visible).map(legacy.mark);
+  const all = host.sessions.list().filter(visible);
   const target = workspaceId ?? host.selectedWorkspaceId;
   if (target === null || target === undefined) {
     return byRecency(await withoutHidden(host, all));
@@ -81,5 +79,5 @@ export async function listHostSessions(
     target,
     byRecency([...dated, ...restored].filter(visible)),
   );
-  return Promise.all(titled.filter(listed).map((session) => legacy.decorate(session)));
+  return titled.filter(listed);
 }

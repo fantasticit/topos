@@ -45,6 +45,7 @@ export * from './summon-provider.js';
 export * from './run-contribution.js';
 export * from './cli-session.js';
 export * from './process-supervisor.js';
+export * from './user-runtime.js';
 export * from './peer-access.js';
 export * from './process-capability-provider.js';
 export * from './model-binding-access.js';

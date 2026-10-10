@@ -3,7 +3,8 @@ import path from 'node:path';
 
 import { expect, it } from 'vitest';
 
-const packageRoot = path.resolve(import.meta.dirname, '../..');
+// 硬切 C8-7：本条从 Host 包迁来——平台用例不再点 External 的名，门禁由验收包代守。
+const packageRoot = path.resolve(import.meta.dirname, '../../../topos-host');
 const srcRoot = path.join(packageRoot, 'src');
 
 function filesUnder(root: string): string[] {

@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import type { ProcessSupervisor } from '@topos/plugin-external-agent';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { ToposHost } from '../fixtures/external-test-host.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
+import { blobText, externalTasks } from '../fixtures/external-owner.js';
 
 it('真实宿主在正文前推送思考流，思考不混入最终结果和共享正文', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-thinking-'));
@@ -76,9 +76,8 @@ it('真实宿主在正文前推送思考流，思考不混入最终结果和共�
     expect(JSON.stringify(host.sessions.framesAfter('parent', 0))).not.toContain('FINAL_REPLY');
     release();
     await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
-    const runtime = externalRuntimeFor(host);
-    const [task] = await runtime.listTasks('parent', 'workspace');
-    expect(await runtime.readTaskInput(task!.result!)).toBe('FINAL_REPLY');
+    const [task] = await externalTasks(host, 'parent', 'workspace');
+    expect(await blobText(host, task!.result!)).toBe('FINAL_REPLY');
   } finally {
     release();
     await host.closePluginDataScopes();

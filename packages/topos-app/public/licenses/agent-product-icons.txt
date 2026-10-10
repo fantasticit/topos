@@ -1,4 +1,4 @@
-外部 Agent 品牌资源
+Agent 产品品牌资源
 
 Claude、OpenAI 与 Gemini SVG：取自 CC Switch 的 src/icons/extracted，原始图形来源为 Lobe Icons。
 https://github.com/farion1231/cc-switch/tree/main/src/icons/extracted

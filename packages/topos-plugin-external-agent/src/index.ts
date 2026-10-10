@@ -108,10 +108,4 @@ export { taskAtInstruction } from './task-directory.js';
 export { default as externalAgentPlugin } from './plugin.js';
 export { externalAgentWorkExecutorProvider } from './work-executor.js';
 export { createExternalAgentWorkExecutorProvider } from './work-executor.js';
-export {
-  createExternalPluginLifecycle,
-  EXTERNAL_RUNTIME_PLATFORM_CAPABILITY,
-  type ExternalHostFacade,
-  type ExternalRuntimeOpenAccess,
-  type ExternalRuntimePlatformPort,
-} from './plugin-lifecycle.js';
+export { createExternalPluginLifecycle, type ExternalHostFacade } from './plugin-lifecycle.js';

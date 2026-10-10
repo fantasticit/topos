@@ -47,6 +47,7 @@ describe('外部 Agent 插件入口', () => {
       ['control', 'external-agent.handoffs-pause'],
       ['control', 'external-agent.continuation-pause'],
       ['control', 'external-agent.monitor'],
+      ['control', 'external-agent.session.bind'],
       ['control', 'external-agent.check'],
       ['topic', 'external-agent.monitor.changed'],
       ['cli-command', 'external-agent'],

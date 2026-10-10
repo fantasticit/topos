@@ -29,7 +29,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import { dispatchControl } from '@/control.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
+import { externalTasks } from '../fixtures/external-owner.js';
 import { isHostError } from '@/errors.js';
 import { ToposHost } from '@/host.js';
 import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
@@ -427,12 +427,15 @@ describe('召唤外部运行方式的自建 Agent：交给外部 Agent 插件执
       await rig.call('summon.select', selectParams(CODEX_PROFILE.id));
       await rig.host.submit('s1', USER_TEXT, 'read-only');
       await rig.authorize();
-      const runtime = externalRuntimeFor(rig.host);
-      await pollExternal(async () => (await runtime.listTasks('s1'))[0]?.status).toBe('running');
+      await pollExternal(async () => (await externalTasks(rig.host, 's1'))[0]?.status).toBe(
+        'running',
+      );
 
       await rig.call('summon.clear', { workspaceId: 'w1', sessionId: 's1' });
 
-      await pollExternal(async () => (await runtime.listTasks('s1'))[0]?.status).toBe('cancelled');
+      await pollExternal(async () => (await externalTasks(rig.host, 's1'))[0]?.status).toBe(
+        'cancelled',
+      );
     }, true);
   });
 
