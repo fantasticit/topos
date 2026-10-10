@@ -4,13 +4,13 @@
  * 用户实测原话：「发起新的对话，新的轮次里会展示之前没有完成的任务、派出去的专家等，
  * 这是不对的，每个轮次是不一样的」。
  *
- * 实测到的帧序（`topos-team-lifecycle/proposal.md` §A2）是这样的：
+ * 实测到的帧序（成员生命周期那份提案的 §A2）是这样的：
  *
  * ```
  * frame:run.finished@seq13@r1
  * status:idle                    ← 界面已经落回空闲
- * frame:member.status@seq14@r1   ← 带的是**已经结束那次运行**的标识
- * frame:member.report@seq15@r1
+ * frame:<插件卡>@seq14@r1        ← 带的是**已经结束那次运行**的标识
+ * frame:<插件卡>@seq15@r1
  * ```
  *
  * 这三帧必然在 `idle` 之后到（成员比团长活得久，`settleMembers` 之后更晚），
@@ -19,7 +19,6 @@
  *
  * 判据落在用户看得到的那一层：**哪一块里有什么**。不测标志位。
  */
-import { memberOnWire } from '../fixtures/member-wire.js';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -37,7 +36,7 @@ const SESSION = 's1';
 const CARD_EVENT = pluginEventType(FIXTURE_OWNER, 'card');
 
 function frame(runId: string, seq: number, event: object): ServerFrame {
-  return { v: 2, runId, seq, ts: seq, kind: 'event', event: memberOnWire(event) } as never;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event } as never;
 }
 
 /** 走真实那条路：帧进 reducer——用户那一句也是一帧（见下面的 `saidBy`）。 */
@@ -97,26 +96,32 @@ function revealProcess(turn: Element | undefined): void {
   }
 }
 
-const MEMBER = { member: '撰稿', workItemId: 'w1', expert: 'writer' };
+/** 一张插件卡帧（线上原形：命名空间扩展帧 `{ type, display }`）。 */
+function card(key: string, label: string): object {
+  return {
+    type: CARD_EVENT,
+    display: cardDisplayOf({ key, items: [{ key: `item:${key}`, label }] }),
+  };
+}
 
 describe('上一轮的迟到帧', () => {
-  it('派出去的那队人落回它自己那一块，不落进新一轮', () => {
+  it('上一轮派出去的那件事迟到的更新落回它自己那一块，不落进新一轮', () => {
     let live = feed(emptyLive(), [
       frame('r1', 1, { type: 'message.delta', channel: 'answer', text: '这就派人去查' }),
+      frame('r1', 2, card('job', '查资料')),
     ]);
     live = saidBy(live, '再帮我看一件事');
     live = feed(live, [
       frame('r2', 1, { type: 'message.delta', channel: 'answer', text: '好' }),
-      // 上一轮派出去的人还在跑：这三帧带的是**已经结束那次运行**的标识。
-      frame('r1', 2, { type: 'member.started', ...MEMBER, task: '查资料' }),
-      frame('r1', 3, { type: 'member.report', ...MEMBER, status: 'completed', summary: '查完了' }),
+      // 上一轮派出去的那件事还在跑：同键的更新带的是**已经结束那次运行**的标识。
+      frame('r1', 3, card('job', '查完了')),
     ]);
 
     render(<TranscriptPane transcript={transcriptOf(live)} session={undefined} />);
     revealProcess(turnAt(0));
 
-    expect(turnAt(0)?.querySelector('[data-member-name="撰稿"]')).not.toBeNull();
-    expect(turnAt(1)?.querySelector('[data-member-name="撰稿"]')).toBeNull();
+    expect(turnAt(0)?.querySelector('[data-presentation-item="查完了"]')).not.toBeNull();
+    expect(turnAt(1)?.querySelector('[data-presentation-item="查完了"]')).toBeNull();
   });
 
   it('上一轮的插件迟到发来的新卡，归上一轮，不在新一轮里冒出来', () => {
@@ -127,10 +132,7 @@ describe('上一轮的迟到帧', () => {
     live = feed(live, [
       frame('r2', 1, { type: 'message.delta', channel: 'answer', text: '好' }),
       // 线上原形：命名空间扩展帧 `{ type, display }`，运行仍是上一轮的 r1。
-      frame('r1', 2, {
-        type: CARD_EVENT,
-        display: cardDisplayOf({ key: 'late', items: [{ key: 'item:w2', label: '核对引文' }] }),
-      }),
+      frame('r1', 2, card('late', '核对引文')),
     ]);
 
     render(<TranscriptPane transcript={transcriptOf(live)} session={undefined} />);
@@ -146,13 +148,13 @@ describe('上一轮的迟到帧', () => {
     ]);
     live = saidBy(live, '再帮我看一件事');
     live = feed(live, [
-      frame('r2', 1, { type: 'member.started', ...MEMBER, task: '换个角度再查' }),
-      frame('r1', 4, { type: 'member.status', member: '校对', workItemId: 'w0', status: 'failed' }),
+      frame('r2', 1, card('fresh', '换个角度再查')),
+      frame('r1', 4, card('stale', '校对')),
     ]);
 
     render(<TranscriptPane transcript={transcriptOf(live)} session={undefined} />);
 
-    expect(turnAt(1)?.querySelector('[data-member-name="撰稿"]')).not.toBeNull();
+    expect(turnAt(1)?.querySelector('[data-presentation-item="换个角度再查"]')).not.toBeNull();
   });
 
   it('不清空去重集：新一轮续传重发的帧不许再画一遍', () => {
@@ -163,7 +165,7 @@ describe('上一轮的迟到帧', () => {
     live = saidBy(live, '再帮我看一件事');
     live = feed(live, [
       answer,
-      frame('r1', 4, { type: 'member.status', ...MEMBER, status: 'completed' }),
+      frame('r1', 4, card('stale', '校对')),
       // 断线续传：服务端把这一轮已发过的帧再送一遍。
       answer,
     ]);

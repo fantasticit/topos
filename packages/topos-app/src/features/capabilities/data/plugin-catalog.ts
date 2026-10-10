@@ -2,6 +2,10 @@ import {
   catalogFileSourcesOf,
   type PluginCatalogFileSource,
 } from './plugin-catalog-file-sources.js';
+import {
+  catalogMentionSourcesOf,
+  type PluginCatalogMentionSource,
+} from './plugin-catalog-mention-sources.js';
 
 /** 目录只需要一条只读调用；不引宿主桥类型，好让验收用例跨包复用这份解析。 */
 interface CatalogSource {
@@ -100,6 +104,8 @@ export interface PluginCatalogRow {
   readonly dependencies?: readonly string[] | undefined;
   /** 通用文件来源（U15）：命令面板、`@` 候选、会话检视与转录回放只读这一份。 */
   readonly fileSources?: readonly PluginCatalogFileSource[] | undefined;
+  /** 通用 `@` 候选来源（design §23.22）。 */
+  readonly mentionSources?: readonly PluginCatalogMentionSource[] | undefined;
 }
 
 function memberOf<const T extends readonly string[]>(value: unknown, values: T): T[number] | null {
@@ -263,6 +269,7 @@ function catalogRowOf(value: unknown): PluginCatalogRow | null {
       controls,
       surfaces.filter((surface) => surface.slot === 'route').map((surface) => surface.id),
     ),
+    mentionSources: catalogMentionSourcesOf(row.mentionSources, controls),
   };
 }
 
@@ -299,6 +306,20 @@ export function catalogInspectorSurfaces(
   return catalog.flatMap((plugin) =>
     plugin.surfaces.filter(
       (surface): surface is PluginInspectorSurface => surface.slot === 'conversation-inspector',
+    ),
+  );
+}
+
+/**
+ * 实时卡实例的界面（`transcript-card` 槽，design §23.22）：连同停用插件的一并列出——停用插件的那一组
+ * 要说「所属插件已停用」，得知道它的标题。
+ */
+export function catalogTranscriptCardSurfaces(
+  catalog: readonly PluginCatalogRow[],
+): readonly PluginCatalogSurface[] {
+  return catalog.flatMap((plugin) =>
+    plugin.surfaces.filter(
+      (surface) => surface.slot === 'transcript-card' && surface.lifecycle === 'runtime',
     ),
   );
 }

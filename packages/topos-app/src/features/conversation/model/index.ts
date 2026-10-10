@@ -4,17 +4,7 @@ export {
   NO_DOCK_PLUGINS,
   type DockPlugins,
 } from '@/features/conversation/model/activity/active-dock.js';
-export { conversationWorkTreeOf } from '@/features/conversation/model/activity/conversation-work-tree.js';
 export type { ConversationService } from '@/features/conversation/model/conversation-service.js';
-export {
-  emptyBoard,
-  type TeamBoardData,
-} from '@/features/conversation/model/activity/team-board-data.js';
-export {
-  emptyWorkTrees,
-  foldWorkFrame,
-  type WorkTrees,
-} from '@/features/conversation/model/activity/work-tree.js';
 export {
   applyQueueEnvelope,
   type QueueSnapshots,

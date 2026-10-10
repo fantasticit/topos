@@ -39,7 +39,6 @@ describe('活跃条目浮坞接进对话页', () => {
     openInspector();
     expect(document.querySelector('[data-active-dock], [data-active-dock-badge]')).not.toBeNull();
     expect(document.querySelector('[data-active-dock-badge]')).toBeNull();
-    expect(document.querySelector('[data-team-activity-badge]')).toBeNull();
   });
 
   it('转录页没有活跃条目时不出现面板', () => {

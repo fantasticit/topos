@@ -1,20 +1,16 @@
 import { FileText } from '@phosphor-icons/react';
 import { Button } from 'antd';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import { ActiveDock } from '@/features/conversation/index.js';
 import type { DockPluginInfo } from '@/features/conversation/index.js';
 import {
-  conversationWorkTreeOf,
+  NO_DOCK_PLUGINS,
   type BackgroundProcessPort,
   type GuiRow,
-  type TeamBoardData,
 } from '@/features/conversation/model/index.js';
-import type { SummonPort } from '@/features/launchpad/application/index.js';
 import { fileKeyOf, type FileEntry } from '@/features/file-sources/index.js';
-import { cardOfRef } from '@/features/launchpad/model/index.js';
 import { humanBytes } from '@/shared/lib/human-bytes.js';
-import type { WorkItemView } from '@topos/plugin-work/wire';
 
 import { monitorModelOf, type MonitorModuleId } from './conversation-monitor-model.js';
 import styles from './conversation-monitor.module.css';
@@ -24,21 +20,41 @@ import {
   type InspectorSectionsInput,
 } from './InspectorSections.js';
 
-/** App 自带分区在检视排序轴上的位置；迁移给插件后沿用同一 order（design §23.7）。 */
+/** App 自带分区在检视排序轴上的位置（design §23.7）；插件分区与它们同一条轴。 */
 const NATIVE_ORDER: Readonly<Record<MonitorModuleId, number>> = {
   tasks: 100,
   outputs: 200,
-  team: 300,
 };
 const NO_SECTIONS: InspectorSectionsInput = { surfaces: [] };
+const NO_OWNERS: ReadonlySet<string> = new Set();
+
+/**
+ * 「任务」分区让位（design §23.22）：替活动行说话的分区所属插件，以及**它们依赖的插件**——依赖方向取
+ * 平台已知的插件依赖图，与活动面板去重同一张图；与它们无依赖关系的插件的行照常显示。
+ */
+function withAbsorbed(
+  plugins: DockPluginInfo | undefined,
+  absorbing: ReadonlySet<string>,
+): DockPluginInfo | undefined {
+  if (absorbing.size === 0) {
+    return plugins;
+  }
+  const base = plugins ?? { dock: NO_DOCK_PLUGINS, titleOf: () => '插件' };
+  const dock = base.dock;
+  return {
+    ...base,
+    dock: {
+      ...dock,
+      absorbed: (owner) =>
+        absorbing.has(owner) || [...absorbing].some((one) => dock.dependsOn(one, owner)),
+    },
+  };
+}
 
 export function ConversationMonitor(props: {
   rows: readonly GuiRow[];
-  tree: readonly WorkItemView[];
   files: readonly FileEntry[];
   sessionId: string | null;
-  summon?: SummonPort | undefined;
-  board: TeamBoardData;
   background?: BackgroundProcessPort | undefined;
   onOpenFile?: ((entry: FileEntry) => void) | undefined;
   /** 插件贡献的会话检视分区；与 App 自带分区按同一条 order 轴排列。 */
@@ -46,29 +62,19 @@ export function ConversationMonitor(props: {
   /** 插件的依赖图、停用态与插件名（活动行的去重、移除与说明）。 */
   plugins?: DockPluginInfo | undefined;
 }) {
-  const tree = useMemo(
-    () => conversationWorkTreeOf(props.rows, props.tree),
-    [props.rows, props.tree],
-  );
-  const currentTeam = props.summon?.summoned;
-  const summonedCard =
-    props.summon === undefined || currentTeam === undefined || currentTeam === null
-      ? undefined
-      : cardOfRef(props.summon, currentTeam);
-  const team = summonedCard?.kind === 'group' ? summonedCard : undefined;
+  const [absorbing, setAbsorbing] = useState<ReadonlySet<string>>(NO_OWNERS);
+  const plugins = useMemo(() => withAbsorbed(props.plugins, absorbing), [props.plugins, absorbing]);
   const processes = props.background?.view.items ?? [];
   const model = useMemo(
     () =>
       monitorModelOf({
         rows: props.rows,
-        tree,
         files: props.files,
         sessionId: props.sessionId,
-        plugins: props.plugins?.dock,
+        plugins: plugins?.dock,
         hasBackgroundProcesses: processes.length > 0,
-        hasTeam: team !== undefined,
       }),
-    [processes.length, props.files, props.plugins, props.rows, props.sessionId, team, tree],
+    [processes.length, props.files, plugins, props.rows, props.sessionId],
   );
 
   const nodes: Record<MonitorModuleId, ReactNode> = {
@@ -79,11 +85,10 @@ export function ConversationMonitor(props: {
           <span>{model.tasks.items.length + processes.length}</span>
         </div>
         <ActiveDock
-          rows={team === undefined ? props.rows : []}
-          tree={team === undefined ? tree : []}
+          rows={props.rows}
           background={props.background}
           embedded
-          {...(props.plugins === undefined ? {} : { plugins: props.plugins })}
+          {...(plugins === undefined ? {} : { plugins })}
         />
       </section>
     ),
@@ -114,21 +119,6 @@ export function ConversationMonitor(props: {
         </ul>
       </section>
     ),
-    team: (
-      <section className={styles.section} data-monitor-module="team">
-        <div className={styles.sectionHeading}>
-          <h2>团队</h2>
-          <span>{team?.members.length ?? 0}</span>
-        </div>
-        <ActiveDock
-          rows={props.rows}
-          tree={tree}
-          summon={props.summon}
-          board={props.board}
-          embedded
-        />
-      </section>
-    ),
   };
   const natives: InspectorNativeNode[] = model.modules.map((key) => ({
     key,
@@ -138,7 +128,11 @@ export function ConversationMonitor(props: {
 
   return (
     <div className={styles.monitor} data-monitor-pane="true">
-      <InspectorSections input={props.sections ?? NO_SECTIONS} natives={natives} />
+      <InspectorSections
+        input={props.sections ?? NO_SECTIONS}
+        natives={natives}
+        onAbsorbingOwners={setAbsorbing}
+      />
     </div>
   );
 }

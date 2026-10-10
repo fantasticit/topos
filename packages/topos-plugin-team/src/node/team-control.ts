@@ -163,7 +163,7 @@ function optionalNumber(params: Record<string, unknown>, field: string): number 
   return value;
 }
 
-async function readBlackboard(
+export async function readBlackboard(
   workspace: WorkspaceContext,
   params: Record<string, unknown>,
 ): Promise<{

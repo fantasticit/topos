@@ -1,4 +1,3 @@
-import { conversationWorkTreeOf } from '@/features/conversation/model/activity/conversation-work-tree.js';
 import { Button } from 'antd';
 import { CaretRight, ListChecks } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -10,25 +9,20 @@ import {
   type DockPlugins,
 } from '@/features/conversation/model/activity/active-dock.js';
 import type { BackgroundProcessPort } from '@/features/conversation/model/activity/background-processes.js';
-import type { TeamBoardData } from '@/features/conversation/model/activity/team-board-data.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { BackgroundProcessList } from '@/features/conversation/ui/activity/BackgroundProcessList.js';
-import { TeamActivityPanel } from '@/features/conversation/ui/activity/TeamActivityPanel.js';
 import styles from '@/features/conversation/ui/activity/active-dock.module.css';
 import {
   NARROW_BREAKPOINT_PX,
   navigateToDockTarget,
   useIsNarrowViewport,
 } from '@/features/conversation/ui/activity/dock-shell.js';
-import type { SummonPort } from '@/features/launchpad/application/index.js';
-import { cardOfRef, type SummonCard } from '@/features/launchpad/model/index.js';
 import { useLeavingRows } from '@/features/conversation/ui/activity/dock-presence.js';
 import {
   DockDisabledNote,
   DockOverflowNote,
   DockRow,
 } from '@/features/conversation/ui/activity/DockRows.js';
-import type { WorkItemView } from '@topos/plugin-work/wire';
 
 /**
  * 面板的抬头，与它在 `aria-label` 里的自称。
@@ -75,18 +69,7 @@ function useExpandedDockState(
   return [expanded, setExpanded];
 }
 
-/**
- * 全局进度那一格：整棵树 `done` / 全部，**不分人**。
- *
- * 「每位成员各自的 n/m」与「这位成员当前在做什么」两格**不做**
- * （`topos-team-activity` design.md D5 裁决）：线上每一条成员项的 `assignee` 都是同一个
- * 常量，成员名在协议明写要丢掉的 `params` 里，没有任何分组键。在界面上拿一个恒等于
- * 同一个值的字段冒充分组，得到的是一格看起来有意义、实际恒为「全体」的数字。
- *
- * **参考图里那格「0 消息」同样空着**，理由是同一条判据：dsh 数的是**未读积压**，
- * 而 topos 的黑板没有已读状态，能数的只有累计写入数——一个只增不减的计数器答不了
- * 「现在该做什么」，过不了 D6 那条「不翻页就得知道」的判据。
- */
+/** 全局进度那一格：全部活动条目 `done` / 全部，**不分插件**（平台汇总，不归任何插件）。 */
 function DockProgressBar(props: { done: number; total: number }) {
   const { done, total } = props;
   const ratio = total === 0 ? 0 : Math.round((done / total) * 100);
@@ -110,21 +93,9 @@ function DockProgressBar(props: { done: number; total: number }) {
 }
 
 /**
- * **通用形态**的活动面板：贴对话区右侧空白的只读面板。
- *
- * **两个来源，各答各的一半**（`topos-team-activity` design.md D5，取代
- * `topos-active-dock` 的 D4/D5）：
- *
- *  - `tree` 是当前会话那棵**工作项树的完整投影**——进度的分母、依赖的两端、以及这条
- *    会话一行都没建过的项，只有它说得出。它不是「第二份渲染」，是**第一份事实**。
- *  - `rows` 仍然要：成员名与专家名刻意没有上线，身份（图标 / 色调）只有转录行手里有。
- *
- * 仍然成立的两条：**自己不订阅任何东西**（纯派生，切会话换一份入参即可），
- * **不实现任何卡片内容**（黑板正文、`detail`、收场原因、产物一律只在转录里，D6）。
- * 点一下仍然滚到转录那一行（`data-dock-target` 那条锚点裁决继续有效）。
- *
- * **这条路在 `topos-team-orchestration` 二期里一个字都没改**：改的只是它上面多了一个
- * 判形态的壳（见 {@link ActiveDock}），以及断点与导航两件事搬去了 `dock-shell.ts`。
+ * 活动面板：会话检视「任务」分区里的只读列表。内容全部来自插件描述符的活动摘要（U7），
+ * **自己不订阅任何东西**（纯派生，切会话换一份入参即可），**不实现任何卡片内容**；点一下滚到
+ * 转录那一行（`data-dock-target` 那条锚点裁决继续有效）。
  */
 /**
  * 面板要的插件那一半：依赖图与停用态（去重与移除用）、插件名（超出说明与停用脚注用）、
@@ -140,7 +111,7 @@ const NO_PLUGIN_INFO: DockPluginInfo = { dock: NO_DOCK_PLUGINS, titleOf: () => '
 
 /** 「运行中」那一档：嵌在检视列里只看此刻在跑的那些。 */
 function isRunning(item: DockItem): boolean {
-  return item.kind === 'activity' ? item.status === 'running' : item.status === 'in_progress';
+  return item.status === 'running';
 }
 
 /** 有过活动行的插件（不论停没停用）——停用脚注只给本次打开期间见过、随后停用的那几个。 */
@@ -252,19 +223,14 @@ function DockList(props: {
 
 function GenericDock(props: {
   rows: readonly GuiRow[];
-  tree?: readonly WorkItemView[];
   background?: BackgroundProcessPort | undefined;
   activeOnly?: boolean | undefined;
   embedded?: boolean | undefined;
   plugins?: DockPluginInfo | undefined;
 }) {
   // 两遍都是对全部行的派生，按输入记住：面板随根组件每帧重渲，而行在别的会话来帧时不变。
-  const tree = props.tree ?? NO_TREE;
   const info = props.plugins ?? NO_PLUGIN_INFO;
-  const view = useMemo(
-    () => activeDockViewOf(props.rows, tree, info.dock),
-    [props.rows, tree, info.dock],
-  );
+  const view = useMemo(() => activeDockViewOf(props.rows, info.dock), [props.rows, info.dock]);
   const owners = useMemo(() => ownersOf(props.rows), [props.rows]);
   const recentlyDisabled = useRecentlyDisabled(owners, info.dock);
   const overflow = useMemo(
@@ -379,12 +345,7 @@ function GenericDock(props: {
         missingRowId={missingRowId}
         onNavigate={handleNavigate}
       />
-      {/*
-       * **后台进程那一节**。两种形态挂的是同一个组件（团队形态在
-       * `TeamActivityPanel` 里挂同一份），不是各写一份渲染——两处各写一份的后果不是
-       * 报错，是其中一份哪天被改好了而另一份没有（`dock-shell.ts` 的文件头记着上
-       * 一次）。两种形态互斥，因此同一条进程在一屏里不会出现两次。
-       */}
+      {/* **后台进程那一节**：与插件活动行无关，一条 `pnpm dev` 不因会话带着谁而变成另一件事。 */}
       {props.background === undefined ? null : (
         <BackgroundProcessList view={props.background.view} onStop={props.background.stop} />
       )}
@@ -395,47 +356,11 @@ function GenericDock(props: {
   );
 }
 
-/**
- * 这一段带着的那个团，在召唤目录里是哪一张卡。
- *
- * **认不出就当没带**（`teams` 还没拉回来的那一帧是真实存在的：`useSummon` 先报
- * `summoned`，清单晚一步到）。退回通用面板，而不是画一块什么都填不出来的空板——
- * 与协议对 `assignee` 那条「认不出就当没有」的处置同向。
- */
-function summonedTeamOf(summon: SummonPort | undefined): SummonCard | undefined {
-  const ref = summon?.summoned;
-  if (summon === undefined || ref === null || ref === undefined) {
-    return undefined;
-  }
-  const card = cardOfRef(summon, ref);
-  return card?.kind === 'group' ? card : undefined;
-}
-
-/**
- * 活动面板的**接缝**（`topos-team-orchestration` D7）：它只判形态，一行渲染都不做。
- *
- *  - 这一段带着团队 → {@link TeamActivityPanel}（名册、分段进度、依赖图）；
- *  - 否则 → {@link GenericDock}，**与二期之前逐字相同**。
- *
- * **接缝在这里而不在调用点**：`AppShell` 那一处只知道"现在该不该摆活动面板"，
- * 它没有理由知道"活动面板有两种"。判据挪到调用点的话，将来多一种形态就要同时改
- * 两个文件，而漏改的那一处不报错——它只是永远走通用那条路。
- */
-const NO_TREE: readonly WorkItemView[] = [];
-
 export function ActiveDock(props: {
   rows: readonly GuiRow[];
-  tree?: readonly WorkItemView[];
-  /** 这一段带着谁 + 召唤目录。**不给即恒走通用面板。** */
-  summon?: SummonPort | undefined;
-  /** 黑板：未读数由它与游标算出来（`unreadCountOf`），面板不重算一遍。 */
-  board?: TeamBoardData | undefined;
   /**
    * 后台进程那一节的内容与「停止」。**不给即那一节不存在**——与 `preview.seam`
    * 那条样板同向：接不上的结果是明确的少一块，不是一个点了没反应的按钮。
-   *
-   * 它**递给两种形态**，因为那一节与"这一段带不带团队"毫无关系：一条 `pnpm dev`
-   * 不因为召唤了一个专家团就变成另一件事。
    */
   background?: BackgroundProcessPort | undefined;
   activeOnly?: boolean | undefined;
@@ -443,24 +368,9 @@ export function ActiveDock(props: {
   /** 插件的依赖图、停用态、名字与「管理插件」去处（通用活动行的去重、移除与说明）。 */
   plugins?: DockPluginInfo | undefined;
 }) {
-  const given = props.tree ?? NO_TREE;
-  const tree = useMemo(() => conversationWorkTreeOf(props.rows, given), [props.rows, given]);
-  const team = summonedTeamOf(props.summon);
-  if (team !== undefined) {
-    return (
-      <TeamActivityPanel
-        card={team}
-        tree={tree}
-        embedded={props.embedded}
-        {...(props.board === undefined ? {} : { board: props.board })}
-        {...(props.background === undefined ? {} : { background: props.background })}
-      />
-    );
-  }
   return (
     <GenericDock
       rows={props.rows}
-      tree={tree}
       activeOnly={props.activeOnly}
       embedded={props.embedded}
       {...(props.background === undefined ? {} : { background: props.background })}

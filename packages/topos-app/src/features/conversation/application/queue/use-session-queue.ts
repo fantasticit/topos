@@ -2,7 +2,7 @@ import type { ConversationService } from '@/features/conversation/model/conversa
 /**
  * **把排队条接到宿主上**：当前会话排着什么、以及对它的四种操作。
  *
- * 做成一个 port 而不是往每一层加五个 props，与 `SummonPort` / `TeamPicker` 同一模式：
+ * 做成一个 port 而不是往每一层加五个 props，与 `SummonPort` 同一模式：
  * `App → AppShell → ComposerDock → ComposerQueue` 这条链上每一层只多认识一个名字。
  *
  * **没连上后台服务、或者还没有当前会话时返回 `undefined`**，那一档 `ComposerQueue`

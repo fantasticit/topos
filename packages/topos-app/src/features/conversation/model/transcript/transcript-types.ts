@@ -1,13 +1,10 @@
 import type { Presentation } from '../../../../shared/lib/presentation.js';
 import type { ApprovalCandidate, AgentRequest } from '@topos/core/protocol';
-import type { MemberExecutionRuntime } from '@topos/plugin-team/browser';
 
 export type GuiRowKind =
   | 'text'
   | 'think'
   | 'tool'
-  /** 团队成员的一次执行：团里的长期身份、受编排权约束。 */
-  | 'member'
   /**
    * 一份文件：插件经通用 `files` 文件块（U14）交出来的那一份。由所在那一轮的文件区画，
    * 不单独成行。平台不认识它从哪来——只有 owner、owner 给的不透明标识与名称。
@@ -34,18 +31,6 @@ export interface GuiRow {
   readonly callId?: string | undefined;
   readonly frozen: boolean;
   readonly preview?: string | undefined;
-  /**
-   * 这一行代表的工作项**领的是什么活**——一句不随进展改写的标题。
-   *
-   * **为什么不能复用 `preview`。** 成员卡上的 `preview` 是双职的：起手时是任务，
-   * 收到报告之后换成结论——那是卡片正确的行为（用户此刻要看的是"它得出了什么"）。
-   * 但 `workTitleOf` 要的是标题，拿 `preview` 去回查，一条已报告的成员项会把整段结论
-   * 当标题交出去（实测取到的是 `"结论：三条，其一……其二……其三……"`），随后被印在
-   * 工具卡摘要与受阻标签上。
-   *
-   * 所以起手那一帧把任务另存一份在这里，**后续任何一帧都不覆盖它**。只有成员行需要它：任务行的 `preview` 本来就是标题，回查时落回去即可。
-   */
-  readonly workTitle?: string | undefined;
   readonly text?: string | undefined;
   readonly seq: number;
   readonly role?: GuiRowRole | undefined;
@@ -74,16 +59,6 @@ export interface GuiRow {
   readonly durationMs?: number | undefined;
   readonly status?: string | undefined;
   readonly name?: string | undefined;
-  /**
-   * 这一行用的是**谁的本事**（`member.started` 的 `expert`）。
-   *
-   * 与 `name` 分开：成员行的 `name` 是成员名（团里的哪个位置），而同一个专家可以
-   * 出现在两个位置上。只留一个的话，界面要么显示一个看不出能力的代号，要么把两个
-   * 同专家的成员画成同一行。子代理没有这个问题——它匿名，`name` 直接就是专家。
-   */
-  readonly expert?: string | undefined;
-  /** 成员这一次实际采用的运行环境；旧日志缺席时界面不得按配置猜测。 */
-  readonly execution?: MemberExecutionRuntime | undefined;
   readonly originalRequest?: AgentRequest | undefined;
   readonly requestType?: 'permission' | 'input' | 'unknown' | undefined;
   readonly violationKind?: string | undefined;
@@ -120,7 +95,7 @@ export interface GuiRow {
   readonly parentId?: string | undefined;
   readonly locator?: string | undefined;
   /**
-   * **非正常收尾的原因**：一句给人读的话（协议的 `member.status.reason`）。
+   * **非正常收尾的原因**：一句给人读的话。
    *
    * 与 `status` 分开、也与 `preview` 分开：`status` 回答"它怎么收的尾"（闭集，程序据此
    * 分支），这一句回答"为什么"（开集，只有人读得懂），而 `preview` 是它得出了什么——
@@ -229,6 +204,13 @@ export interface GuiRow {
   readonly viewArrival?: number | undefined;
   /** 命名空间卡片行：它替哪一次工具调用说话（同一轮、同 owner 才生效）。 */
   readonly absorbs?: { readonly callId: string; readonly runId: string | undefined } | undefined;
+  /**
+   * 命名空间卡片行：实时卡实例（design §23.22）。由 owner 的 `transcript-card` 槽界面画，界面不可用时
+   * 按 `view` 画通用卡。只在带键的实时帧上出现。
+   */
+  readonly viewInstance?:
+    | { readonly surface: string; readonly group?: string | undefined; readonly payload: unknown }
+    | undefined;
 }
 
 export interface TranscriptState {

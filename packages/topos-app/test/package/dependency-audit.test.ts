@@ -35,22 +35,6 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  * `dayjs`：安全审计的日期范围控件使用 antd 的 `DatePicker`，其值类型就是 `Dayjs`。
  * 它本来也是 antd 的依赖；pnpm 严格依赖模式下必须在这里显式声明才能直接 import。
  *
- * `@topos/plugin-team`：**界面第二次引 `@topos/plugin-*`，而这一格与上一格正好相反
- * ——只有两个窄子入口 `./cursor` 与 `./member-ref` 进得来，裸包名进不来**。
- *
- *  - **`./cursor`** —— 黑板未读游标那一个模块，全部 import 都是纯类型，模块图闭包
- *    只有它自己（`topos-plugin-team/test/package/cursor-entry.test.ts` 钉住）。引它是
- *    为了让"还有几条没看"的判据**只有一份**：从前界面另抄了一份 `unreadCountOf`，
- *    而那份的注释声称"两份的一致性由宿主那条端到端用例守着"——**那是假话**，那条用例
- *    数的是运行时那一份，把界面这份的判据从 `>` 改成 `>=` 照样全绿。
- *  - **`./member-ref`** —— 成员 `ref` 的格式那一个模块（`memberRefOf` / `memberOfRef`），
- *    同样零运行时 import。引它的理由与上一条同构，而这一条是**修一条已经断掉的边界**：
- *    那个格式加团队限定之后，界面仍拿裸成员名去匹配名册——两人团队显示四张成员卡，
- *    而 `member:<团队>:<成员>` 被当人名摆到屏幕上。
- *  - **裸包名** —— `index.ts` 连着 `runtime.ts`（`node:path` / `node:url`）与
- *    `register.js` 的注册副作用。webview 里引它的失败形态与 `@topos/doctor/node`
- *    一模一样，是白屏。下面那张表里因此**只有子路径，没有裸包名**。
- *
  * `@topos/plugin-desktop-pet`：界面只消费 `./browser` 窄入口中的内置目录与当前动作结构。
  * 该入口不加载 Node 存储或安装工具；宠物身份和媒体资产由插件唯一持有，App 只负责呈现。
  *
@@ -73,11 +57,10 @@ const ALLOW = [
   '@topos/ui', // 通用浏览器 UI 基础包，插件与 app 共用。
   '@topos/doctor',
   '@topos/plugin-desktop-pet',
-  '@topos/plugin-team',
   /*
-   * 工作项插件：**过渡依赖，C6 删除**（硬切 C4，台账 Work 行）。只引 `./wire` 窄入口
-   * （线上形状与 diff/apply 纯函数，零运行时依赖），消费者只剩团队活动面板对工作项树的折叠；
-   * C6 把团队面板迁成 owner 描述符后连同下面说明符白名单那一格一起删。
+   * 工作项插件：**过渡依赖，C8 删除**（台账 Work 行）。只引 `./wire` 窄入口（线上形状与
+   * diff/apply 纯函数，零运行时依赖）；硬切 C6 之后唯一的消费者是外部 Agent 那一侧的工作项
+   * 增量判别（`features/external-agent/data/port.ts`），随 C8 把外部 Agent 迁出时一起删。
    */
   '@topos/plugin-work',
   'antd',
@@ -203,24 +186,7 @@ describe('依赖与层边界', () => {
       '@topos/plugin-contract',
       '@topos/doctor',
       '@topos/plugin-desktop-pet/browser',
-      /*
-       * **插件包在这张表上只有子路径，裸包名一个都不在**：`index.ts` 连着 `node:` 内置与
-       * `register.js` 的注册副作用，webview 引进去的失败形态是白屏；而游标模块的全部 import
-       * 要么纯类型、要么零依赖。**别把裸包名加进来。**
-       */
-      '@topos/plugin-team/cursor',
-      /*
-       * 第二个窄子入口。**同样只有子路径在表上**：成员 `ref` 的格式（造 + 解）住在那一个
-       * 模块里，全部 import 都是纯类型。界面引它，是为了让那个格式**只有一份**——上一轮
-       * 断掉正是因为它没有唯一归属：造在运行时、解在界面自己拼的字符串里。
-       */
-      '@topos/plugin-team/member-ref',
-      /*
-       * 成员帧的线上契约（硬切 C6-1 迁出 core 后的读端）。**过渡**：C6-6 改为 owner 键控描述符后删除。
-       * 入口只依赖 `@topos/core/protocol` 与 `@topos/plugin-contract`（浏览器安全）。
-       */
-      '@topos/plugin-team/browser',
-      /* 过渡窄入口，C6 删除（见上方运行时依赖白名单里工作项插件那一条）。 */
+      /* 过渡窄入口，C8 删除（见上方运行时依赖白名单里工作项插件那一条）。 */
       '@topos/plugin-work/wire',
     ]);
     const offenders = filesUnder(srcRoot).flatMap((file) => {

@@ -54,8 +54,8 @@ const WORKSPACE = 'ws-demo';
 const PREVIEW_PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAACZgbYnAAAAFklEQVQIHWNkYGD4z8DAwMgABYNHAAAeagIDG3H0gAAAAABJRU5ErkJggg==';
 const PREVIEW_MD = 'IyDku4rml6Xpl7LnrJQKCuS4gOihjOato+aWh+OAgg==';
-/** `?team=1`：这一段带着一个团，右侧换成团队活动面板。 */
-const TEAM_MODE = new URLSearchParams(location.search).get('team') === '1';
+/** `?group=1`：这一段召唤着一个小队（输入区的芯片与 `@` 候选都按它说）。 */
+const GROUP_MODE = new URLSearchParams(location.search).get('group') === '1';
 
 function frame(seq: number, event: object): ServerFrame {
   return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
@@ -149,34 +149,35 @@ function transcript(): TranscriptState {
 }
 
 /**
- * **一段带着团队的转录**（`?team=1`）。
+ * **一段召唤着小队的转录**（`?group=1`）。
  *
  * 这一档存在的理由只有一条：团队活动面板**没有别的地方能量**。它是绝对定位在
  * `.stage` 上的一层，宽高、折叠、徽章展开全部由那条真实的容器链决定——照着它复刻一个
  * 壳子出来量，量到的是复刻件的毛病。这一页跑的是真的 `App`，那条链因此是真的。
  */
-const TEAM_ID = 'research-team';
+const GROUP_ID = 'research-squad';
+const GROUP_PROVIDER = '@fixture/roster';
 
-const TEAM_LISTING = {
-  id: TEAM_ID,
+const GROUP_LISTING = {
+  id: GROUP_ID,
   lead: 'chief-editor',
   displayName: 'A股研究团队',
   members: [
     { id: 'chief-editor', name: '古见远', profession: '主理人', role: 'leader' },
-    { id: 'macro', name: '洪远见', profession: '宏观策略师', role: 'member' },
-    { id: 'market', name: '潘明哲', profession: '市场解读师', role: 'member' },
-    { id: 'single', name: '颜一深', profession: '个股研究员', role: 'member' },
-    { id: 'quant', name: '曾数理', profession: '量化研究员', role: 'member' },
-    { id: 'risk', name: '钟守正', profession: '风险审查员', role: 'member' },
-    { id: 'writer', name: '苏落笔', profession: '研报撰稿人', role: 'member' },
+    { id: 'macro', name: '洪远见', profession: '宏观策略师' },
+    { id: 'market', name: '潘明哲', profession: '市场解读师' },
+    { id: 'single', name: '颜一深', profession: '个股研究员' },
+    { id: 'quant', name: '曾数理', profession: '量化研究员' },
+    { id: 'risk', name: '钟守正', profession: '风险审查员' },
+    { id: 'writer', name: '苏落笔', profession: '研报撰稿人' },
   ],
-  source: 'team-md',
+  source: 'package',
 };
 
-function teamTranscript(): TranscriptState {
+function groupTranscript(): TranscriptState {
   const frames: readonly ServerFrame[] = [
     frame(1, { type: 'message.delta', text: MARKDOWN_BODY.slice(0, 900), channel: 'answer' }),
-    frame(2, previewCardEvent('run:team-preview', PREVIEW_TEAM_ITEMS)),
+    frame(2, previewCardEvent('run:group-preview', PREVIEW_TEAM_ITEMS)),
     frame(3, { type: 'message.delta', text: '\n\n上面三项已经分派下去。', channel: 'answer' }),
   ];
   return frames.reduce(applyFrame, emptyTranscript());
@@ -246,6 +247,9 @@ function previewBridge() {
     retrieve: { mediaType: 'text/markdown', bytes: PREVIEW_MD },
     thumbnail: { state: 'ready', mediaType: 'image/png', bytes: PREVIEW_PNG },
     files: LIBRARY,
+    mentions: GROUP_LISTING.members
+      .filter((one) => one.role !== 'leader')
+      .map((one) => ({ id: one.id, label: one.name, detail: `@${one.id} · 小搭内置` })),
   });
   /*
    * 首轮拉取（`bootstrapHost`）问的就是这两条，而它们的答案决定了引导页判不判成
@@ -316,14 +320,11 @@ function previewBridge() {
       revision: 'gallery-file-v1',
     },
     'workspace.browser.revision': 'gallery-file-v1',
-    /* `?team=1` 才把这一段说成"带着团队"，别的档照旧走通用活动面板。 */
-    'summon.list': { experts: [], teams: [TEAM_LISTING] },
-    'summon.current': TEAM_MODE ? { summoned: { kind: 'team', id: TEAM_ID } } : { summoned: null },
-    'team.blackboard.read': {
-      topics: ['t2'],
-      cursor: {},
-      entries: [{ seq: 1, by: 'market', topic: 't2', content: '盘面摘要', at: 1 }],
-    },
+    /* `?group=1` 才把这一段说成"召唤着小队"，别的档照旧。 */
+    'summon.list': { experts: [], groups: [{ ...GROUP_LISTING, provider: GROUP_PROVIDER }] },
+    'summon.current': GROUP_MODE
+      ? { summoned: { provider: GROUP_PROVIDER, id: GROUP_ID } }
+      : { summoned: null },
   };
   return {
     call: async (method: string, params?: unknown) => {
@@ -381,7 +382,7 @@ const CAPABILITIES: readonly CapabilityRow[] = [
     enabled: true,
     selfEnabled: true,
   },
-  { id: 'team', packageName: '@topos/plugin-team', enabled: true, selfEnabled: true },
+  { id: 'fixture-roster', packageName: '@fixture/plugin-roster', enabled: true, selfEnabled: true },
   {
     id: 'fixture-planner',
     packageName: '@fixture/plugin-planner',
@@ -571,8 +572,8 @@ function stateOf(): AppState {
 
 /** 这一页演哪一段：带团队的、长对话的、还是那段卡片全家福。 */
 function previewTranscript(): TranscriptState {
-  if (TEAM_MODE) {
-    return teamTranscript();
+  if (GROUP_MODE) {
+    return groupTranscript();
   }
   return new URLSearchParams(location.search).has('conversation')
     ? conversationPreview()

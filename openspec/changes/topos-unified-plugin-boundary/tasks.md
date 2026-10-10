@@ -11,7 +11,7 @@
 - [ ] 0.5 新增所有权红测：插件禁用或工作区关闭后，工具、提示词、事件监听、后台任务和界面面板均被回收。
 - [x] 0.6 在 migration ledger 中逐个插件列出工具、提示词、事件、配置、模型绑定、界面、后台作业、原生能力和旧调用点；未逐行关闭不得宣告该插件迁移完成。
   - `migration-ledger.md` 已覆盖 26 个 manifest owner，并以五平台包复扫计数、目标原语、行为/Wire
-    证据和待删除所有权持续对账；当前状态明确为 21 个关闭、5 个待迁出（以台账表格行实数为准）。此处勾选只表示台账机制与
+    证据和待删除所有权持续对账；当前状态明确为 23 个关闭、3 个待迁出（以台账表格行实数为准）。此处勾选只表示台账机制与
     逐 owner 基线已经建立，不表示剩余九个 owner 或最终零侵入验收完成。
 - [ ] 0.7 建立零插件基线：让全部 manifest-bearing 业务插件包不可解析，core/host/app 仍分别构建，host 以空 catalog 启动，app 只显示空插件 shell。
 - [ ] 0.8 建立平台产物扫描：从所有 manifest 与 ledger 生成领域字典，断言五个平台包、四 API 包及其代码/类型/构建/metadata/发行 staging 可达的 manifest-free 资产闭包不含对应静态字节；唯一例外是打包规范固定的精确 `plugin-catalog` payload root，不接受内容标签豁免。
@@ -1122,9 +1122,11 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         C6-1 成员帧与唤醒事件迁入 owner 命名空间并删 core 类型、C6-3 开放召唤引用（G4 `summonProviders`）、C6-4 Host / CLI 装配
         归零与成员运行时槽（G7，External 已贡献 `local-cli`）、C6-8 前半（验收门禁 `team-platform-domain-bytes`，core / Host /
         CLI / desktop 团队字节清零）。变异 10 组（9 组有红，Host 层启用集合判据与代状态冗余 0 红，如实记录）。
-  - [ ] C6-5 / C6-6 / C6-7 App：团队活动分区迁 Team inspector surface（S-APP-20，截图等价）；成员转录卡（S-APP-19）与启动台 /
-        输入区团队入口（S-APP-21）**待用户裁决**（design §23.18）；App 对 `@topos/plugin-team` 依赖、别名与 gallery 收尾；门禁待迁出
-        名单清空后 Team / Work / Subagent 三行重验关闭判据。
+  - [x] C6-5 / C6-6 / C6-7 App（分支 `feat/plugin-hardcut-team-app`，2026-10-09，UX 初稿与实现记录 design §23.22）：团队活动
+        分区迁 Team 的会话检视分区（S-APP-20）；成员转录卡迁实时卡实例（S-APP-19，用户裁决 B）；`/` 删团队分区、`@` 成员经通用
+        候选提供者（S-APP-21）；App 对 `@topos/plugin-team` 的依赖、别名、审计放行与 gallery 删除，门禁待迁出名单清空。
+        三行重验：Team、Subagent 关闭；Work 仍被 App 外部 Agent 那一处窄入口挡住（C8）。**执行导轨按 B2 过渡留在转录顶层，
+        B1 归 C8-4、待用户确认**（design §23.22「执行导轨」）。
   - 接口变化（G4 已落地）：`memberSessionIdOf` / `isMemberSessionId` 已委托 core 派生会话原语，新增导出
     `MEMBER_SESSION_MARK`，manifest 登记 `derivedSessions: [{ mark: 'member', attested: false }]`，标识逐字节不变；
     `ChildSessionLog` 归属字段 `subagentId` 已改名 `localId`（成员不作证，仍按 `caller` 归属）；Host 已不为派生会话
@@ -1199,12 +1201,17 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **归属事实只拦提交，不拦已在内存里接管**（C8-3 补）：宿主重启后、该会话下一次提交读到归属之前，别的插件的
   `sessionControl.adopt` 只受内存认领表约束；提交判据与「只问归属者」始终以日志为准。会话一旦绑定但从未提交过
   （`session.create.engine` 之后停用插件），日志里还没有归属，首句会落主模型——归属随 C8-6 改由绑定动作写入。
-- **App 仍经 `@topos/plugin-work/wire` 过渡窄入口取工作项类型**（C4 引入，C6 / C8 删除）：团队活动面板与名册（C6）、
-  活动面板过渡期成员行（`active-dock-legacy.ts`，C6；子代理那一支已随 C5 删除）、外部 Agent 任务列表刷新判据（C8）、`live-state` 的工作项树
-  折叠只剩这几个消费者。Work 归属门禁对这一个窄入口登记了允许项，依赖门禁同。Work 台账行因此未关闭。
-- **Subagent 删包验证被 Team 挡住**（C5）：~~App / CLI / Host 仍依赖 `@topos/plugin-team`~~ C6 第一阶段后只剩 App 依赖
-  `@topos/plugin-team`，删 {subagent, team, workflow} 闭包仍装不起来。台账行保持「待迁出」，C6 后重验。（历史卡色调与派出 / 等待摘要两项已按
-  S-APP-18 关闭。）
+- **App 仍经 `@topos/plugin-work/wire` 过渡窄入口取工作项类型**（C4 引入，C8 删除）：C6 之后只剩外部 Agent 任务列表刷新判据
+  （`features/external-agent/data/port.ts`，C8）。Work 归属门禁对这一个窄入口登记了允许项，依赖门禁同。Work 台账行因此未关闭。
+- ~~**Subagent 删包验证被 Team 挡住**（C5）~~：C6 第二阶段后已重验通过（删 {team, subagent, workflow, 验收包} 后全仓 build 与
+  平台五包 typecheck 零错误），台账行关闭。
+- **成员卡里不再有执行导轨**（C6-6，B2 过渡）：外部运行时的过程段仍画在转录顶层（D14 形态，段头带成员标签与目录）；B1
+  （External 经 G7 把结构化过程流交给 Team 在卡内自画）归 C8-4，待用户确认。
+- **Team 界面里的 antd 按钮不吃 App 的 `antd-button.css` 全局覆盖**（C6-6，既有形态延续到新界面）：插件 iframe 只加载
+  `tokens.css` 与本插件样式，hover 边框宽度钉在同一组变量上那条规则到不了这里（协作页面板从前就是这样）；成员卡样式表里
+  已守住「不写 `border: 0 / none`」。
+- **`@topos/ui` 仍持有成员语义的 DTO 与措辞表**（`SummonCard.people.role`、`ASSIGNEE_LABELS['topos.team.member']`、
+  `processIdentityOf({ kind: 'member' })`）：用例已随模块迁进 `@topos/ui`，归属随 D1 再定。
 - **命令行子代理行改按 G2 通用规则**（C5）：开始帧也打一行、收尾只摆结论首行、`topos replay` 历史行只有「称呼 · 终态」，
   不再逐字重放报告全文。
 - **会话检视列「任务」分区保留为 App 原生的通用活动分区**（C4，偏离 G 文档 K9，主会话 2026-10-08 已接受）。

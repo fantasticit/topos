@@ -1,0 +1,165 @@
+/**
+ * 输入框 `@` 列表里插件贡献的候选节（通用 `@` 候选提供者，design §23.22）。
+ *
+ * 平台只认来源给的节标题、名称、说明与头像种子：节标题原样画、候选选中插入一条 Agent 提及，
+ * 键盘上下走的是「外部接收方 → 插件候选 → 文件」同一条线。占位句里的词取有候选的来源声明的提示。
+ */
+import { cleanup, render, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
+import type { MentionPort } from '@/features/mention-sources/index.js';
+
+afterEach(cleanup);
+
+const OWNER = '@fixture/roster';
+
+function mentions(refresh = vi.fn()): MentionPort {
+  return {
+    refresh,
+    dormant: [],
+    sections: [
+      {
+        owner: OWNER,
+        source: 'people',
+        title: '当前可点名的 Agent',
+        hint: '可点名对象',
+        candidates: [
+          {
+            owner: OWNER,
+            source: 'people',
+            id: 'slide-developer',
+            label: '幻灯片开发',
+            detail: '@slide-developer · 本机 · Claude Code',
+            seed: 'slide-developer',
+            product: 'claude',
+          },
+          {
+            owner: OWNER,
+            source: 'people',
+            id: 'slide-reviewer',
+            label: '质量评审',
+            detail: '@slide-reviewer · 本机 · Codex',
+            product: 'codex',
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function composer(input: { onSend?: ReturnType<typeof vi.fn>; port?: MentionPort } = {}) {
+  const onSend = input.onSend ?? vi.fn();
+  return {
+    onSend,
+    view: render(
+      <AppComposer
+        mentions={input.port ?? mentions()}
+        workspaceId="ws"
+        sandboxMode="workspace-write"
+        placement="transcript"
+        files={[{ id: 'uploads/readme.md', name: 'readme.md', origin: 'workspace' }]}
+        workspaces={[]}
+        dispatch={() => undefined}
+        onSend={onSend}
+        onStop={() => undefined}
+        onSelectWorkspace={() => undefined}
+        onCreateWorkspace={() => undefined}
+      />,
+    ),
+  };
+}
+
+/* 浮层经 `DocumentOverlay` portal 到 `document.body`，因此一律查 `baseElement`。 */
+describe('`@` 列表里插件贡献的候选节', () => {
+  it.each([
+    [0, 'agent', 'codex'],
+    [1, 'expert', 'slide-developer'],
+    [3, 'file', 'uploads/readme.md'],
+  ])('外部接收方、插件候选和文件共存时，键盘索引 %i 选择正确对象', async (steps, kind, id) => {
+    const view = render(
+      <AppComposer
+        mentions={mentions()}
+        workspaceId="ws"
+        sandboxMode="workspace-write"
+        placement="transcript"
+        dispatch={vi.fn()}
+        onSend={vi.fn()}
+        files={[{ id: 'uploads/readme.md', name: 'readme.md', origin: 'workspace' }]}
+        recipients={{
+          options: [{ id: 'codex', label: 'Codex' }],
+          project: 'D:/project',
+          onOpen: vi.fn(),
+          onConfigure: vi.fn(),
+          onProjectChange: vi.fn(),
+        }}
+      />,
+    );
+    await userEvent.click(view.baseElement.querySelector('[data-composer-input]')!);
+    await userEvent.keyboard(`@${'{ArrowDown}'.repeat(Number(steps))}{Enter}`);
+    await waitFor(() => {
+      expect(
+        view.baseElement.querySelector(`[data-mention-kind="${kind}"][data-mention-id="${id}"]`),
+      ).not.toBeNull();
+    });
+  });
+
+  it('节标题、名称、说明原样来自来源；产品名取品牌图标；列表打开时重取一次', async () => {
+    const refresh = vi.fn();
+    const { view } = composer({ port: mentions(refresh) });
+    (view.baseElement.querySelector('[data-composer-input]') as HTMLElement).focus();
+    await userEvent.keyboard('@');
+
+    const section = view.baseElement.querySelector(
+      `[data-mention-section="people"][data-mention-owner="${OWNER}"]`,
+    );
+    expect(section?.textContent).toContain('当前可点名的 Agent');
+    const developer = section?.querySelector('[data-mention-id="slide-developer"]');
+    expect(developer?.getAttribute('data-mention-label')).toBe('幻灯片开发');
+    expect(developer?.textContent).toContain('@slide-developer · 本机 · Claude Code');
+    expect(developer?.querySelector('[data-agent-product-icon="claude"]')).not.toBeNull();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('针按名称、标识与说明过滤，过滤空了的节整节不摆', async () => {
+    const { view } = composer();
+    (view.baseElement.querySelector('[data-composer-input]') as HTMLElement).focus();
+    await userEvent.keyboard('@评审');
+
+    expect(view.baseElement.querySelector('[data-mention-id="slide-reviewer"]')).not.toBeNull();
+    expect(view.baseElement.querySelector('[data-mention-id="slide-developer"]')).toBeNull();
+    await userEvent.keyboard('{Backspace}{Backspace}没有这个人');
+    expect(view.baseElement.querySelector('[data-mention-section]')).toBeNull();
+  });
+
+  it('选中候选插入 Agent 提及，标识与名字一起随本轮消息发送', async () => {
+    const { view, onSend } = composer();
+    (view.baseElement.querySelector('[data-composer-input]') as HTMLElement).focus();
+    await userEvent.keyboard('@');
+    await userEvent.click(
+      view.baseElement.querySelector('[data-mention-section] [data-mention-id="slide-developer"]')!,
+    );
+
+    await waitFor(() => {
+      expect(
+        view.baseElement.querySelector(
+          '[data-mention-kind="expert"][data-mention-id="slide-developer"]',
+        ),
+      ).not.toBeNull();
+    });
+    await userEvent.click(view.baseElement.querySelector('[data-composer-send="send"]')!);
+    expect(String(onSend.mock.calls[0]?.[0]?.text ?? '')).toContain(
+      '@expert{slide-developer|幻灯片开发}',
+    );
+  });
+
+  it('占位句嵌入有候选的来源声明的提示；没有候选时退回只说文件', () => {
+    const { view } = composer();
+    expect(view.baseElement.querySelector('[data-composer-input]')?.textContent ?? '').toBe('');
+    expect(view.baseElement.innerHTML).toContain('@ 引用可点名对象或文件');
+    cleanup();
+    const empty = composer({ port: { refresh: vi.fn(), dormant: [], sections: [] } });
+    expect(empty.view.baseElement.innerHTML).toContain('@ 引用文件，/ 调用技能与 Agent');
+  });
+});

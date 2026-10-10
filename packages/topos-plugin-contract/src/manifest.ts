@@ -11,6 +11,7 @@ import {
 } from './types.js';
 import { parseDerivedSessionDeclarations } from './derived-session-declaration.js';
 import { parseFileSourceDeclarations } from './file-source-declaration.js';
+import { parseMentionSourceDeclarations } from './mention-source-declaration.js';
 import { parseMetricDeclarations } from './metric-declaration.js';
 import {
   arrayOf,
@@ -72,6 +73,7 @@ const CONTRIBUTION_KEYS = [
   'derivedSessions',
   'metrics',
   'fileSources',
+  'mentionSources',
   'sessionInputs',
   'summonProviders',
   'backgroundServices',
@@ -248,6 +250,14 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
             surfacesOf(raw.surfaces)
               .filter((surface) => surface.slot === 'route')
               .map((surface) => surface.id),
+          ),
+        }),
+    ...(raw.mentionSources === undefined
+      ? {}
+      : {
+          mentionSources: parseMentionSourceDeclarations(
+            raw.mentionSources,
+            stringArrayOf(raw.controls, 'toposPlugin.declares.controls'),
           ),
         }),
     ...(raw.sessionInputs === undefined

@@ -3,6 +3,12 @@ export { SubmitError, type SubmitErrorProps } from '@/features/conversation/ui/S
 export { ActiveDock, type DockPluginInfo } from '@/features/conversation/ui/activity/ActiveDock.js';
 export { PluginPresenceProvider } from '@/features/conversation/ui/transcript/plugin-card-context.js';
 export { DerivedSessionLogProvider } from '@/features/conversation/ui/transcript/DerivedSessionLogView.js';
+export { revealPluginCard } from '@/features/conversation/ui/transcript/reveal-card.js';
+export {
+  LiveInstanceProvider,
+  type LiveInstancePort,
+  type LiveInstanceSurfaceState,
+} from '@/features/conversation/ui/transcript/live-instance-context.js';
 export { ComposerDock } from '@/features/conversation/ui/composer/ComposerDock.js';
 export { type ComposerDockProps } from '@/features/conversation/ui/composer/ComposerDock.js';
 export { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';

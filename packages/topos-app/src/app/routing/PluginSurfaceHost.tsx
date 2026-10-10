@@ -2,6 +2,7 @@ import { Button } from 'antd';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   parseSurfacePlatformRequest,
+  type SurfaceInstancesPush,
   type SurfacePlatformRequest,
   type SurfaceReport,
 } from '@topos/plugin-contract';
@@ -14,6 +15,7 @@ import {
   type InputRequestPlatformPort,
   type InputRequestSurfaceRequest,
 } from './plugin-surface-input-request.js';
+import { performCatalogRead } from './plugin-surface-catalog.js';
 import styles from './plugin-surface-host.module.css';
 import {
   bindSurfacePort,
@@ -22,6 +24,12 @@ import {
   type SurfaceChannel,
 } from './plugin-surface-port.js';
 import { createSurfaceTopicBridge, type SurfaceTopicSource } from './plugin-surface-topics.js';
+import {
+  performAppearanceRequest,
+  type AppearancePlatformPort,
+} from './plugin-surface-appearance.js';
+
+export type { AppearancePlatformPort };
 
 interface SurfaceSession {
   readonly path: string;
@@ -40,6 +48,8 @@ interface PluginSurfaceHostProps {
     title: string;
     pulse: number;
     phase?: string | undefined;
+    /** 这段对话带着谁（召唤引用；平台概念，插件据它找召唤目录里那张卡）。 */
+    summon?: Readonly<{ provider: string; id: string }> | undefined;
   }>;
   readonly conversations?:
     | readonly {
@@ -51,6 +61,11 @@ interface PluginSurfaceHostProps {
     | undefined;
   readonly keepAwake?: boolean | undefined;
   readonly inputRequest?: InputRequestPlatformPort | undefined;
+  /**
+   * `transcript-card` 槽：交给界面的这一组实时卡实例（design §23.22）。连上时推一次，之后每次变化
+   * 整组再推；只经这次会话的独占端口到达。
+   */
+  readonly instances?: readonly { readonly key: string; readonly payload: unknown }[] | undefined;
   readonly models?: readonly unknown[] | undefined;
   readonly navigation?:
     | {
@@ -69,6 +84,11 @@ interface PluginSurfaceHostProps {
   /** 接收界面经 `surface.report` 上报的摘要；不给即拒收。 */
   readonly onReport?: ((report: SurfaceReport) => void) | undefined;
   readonly onConversation?: ((workspaceId: string, sessionId: string) => void) | undefined;
+  /**
+   * `conversation.reveal`：把转录滚到**本界面所属插件**自己的那张键控卡；回 `false` 即转录里此刻
+   * 没有那张卡。不给即拒收（design §23.22）。
+   */
+  readonly onReveal?: ((key: string) => boolean) | undefined;
   readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
   readonly onWorkspace?: ((workspaceId: string) => void) | undefined;
   readonly surface: PluginCatalogSurface;
@@ -76,19 +96,6 @@ interface PluginSurfaceHostProps {
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
   readonly workspaces?: readonly Readonly<{ id: string; name: string }>[] | undefined;
 }
-
-export interface AppearancePlatformPort {
-  tokens(): unknown | Promise<unknown>;
-  installThemePack(pack: Readonly<Record<string, unknown>>): unknown | Promise<unknown>;
-  applyTheme(appearance: Readonly<Record<string, unknown>>): unknown | Promise<unknown>;
-  previewThemePack(pack: Readonly<Record<string, unknown>>): unknown | Promise<unknown>;
-  clearPreview(): unknown | Promise<unknown>;
-}
-
-type AppearanceSurfaceRequest = Extract<
-  SurfacePlatformRequest,
-  { readonly capability: `appearance.${string}` }
->;
 
 type WorkspaceSurfaceRequest = Extract<
   SurfacePlatformRequest,
@@ -112,6 +119,7 @@ type SurfacePlatform = Pick<
   | 'navigation'
   | 'onCompose'
   | 'onConversation'
+  | 'onReveal'
   | 'onSaveKeepAwake'
   | 'onWorkspace'
   | 'summons'
@@ -180,10 +188,11 @@ function performRequest(
     return Promise.resolve({ accepted: true });
   }
   if (parsed.capability === 'catalog.read') {
-    if (parsed.input.kind === 'plugin') {
-      return bridge.call('plugin.catalog.read', { id: parsed.input.id });
-    }
-    return Promise.resolve({ items: platform[parsed.input.kind] ?? [] });
+    return performCatalogRead(
+      bridge,
+      parsed.input,
+      (kind) => (platform as unknown as Record<string, readonly unknown[] | undefined>)[kind],
+    );
   }
   if (parsed.capability === 'preference.read') {
     return Promise.resolve({ key: parsed.input.key, value: platform.keepAwake ?? false });
@@ -217,7 +226,10 @@ function performRequest(
     );
   }
   if (parsed.capability.startsWith('appearance.')) {
-    return performAppearanceRequest(platform.appearance, parsed as AppearanceSurfaceRequest);
+    return performAppearanceRequest(
+      platform.appearance,
+      parsed as Parameters<typeof performAppearanceRequest>[1],
+    );
   }
   if (parsed.capability === 'external.open') {
     return openExternalLink(window, parsed.input.url).then((accepted) => {
@@ -281,6 +293,11 @@ function performConversationRequest(
     platform.onConversation(target.workspaceId, target.sessionId);
     return Promise.resolve({ accepted: true });
   }
+  if (request.capability === 'conversation.reveal') {
+    return platform.onReveal === undefined
+      ? Promise.reject(new Error('转录定位当前不可用。'))
+      : Promise.resolve({ revealed: platform.onReveal(request.input.key) });
+  }
   if (request.capability === 'conversation.list') {
     return Promise.resolve({
       conversations: (platform.conversations ?? []).map((one) => ({
@@ -296,28 +313,6 @@ function performConversationRequest(
   return request.capability === 'conversation.current'
     ? Promise.resolve(platform.conversation)
     : bridge.call('session.replay', { sessionId: platform.conversation.sessionId });
-}
-
-function performAppearanceRequest(
-  appearance: AppearancePlatformPort | undefined,
-  request: AppearanceSurfaceRequest,
-): Promise<unknown> {
-  if (appearance === undefined) {
-    return Promise.reject(new Error('外观能力当前不可用。'));
-  }
-  if (request.capability === 'appearance.tokens') {
-    return Promise.resolve(appearance.tokens());
-  }
-  if (request.capability === 'appearance.installThemePack') {
-    return Promise.resolve(appearance.installThemePack(request.input.pack));
-  }
-  if (request.capability === 'appearance.applyTheme') {
-    return Promise.resolve(appearance.applyTheme(request.input.appearance));
-  }
-  if (request.capability === 'appearance.previewThemePack') {
-    return Promise.resolve(appearance.previewThemePack(request.input.pack));
-  }
-  return Promise.resolve(appearance.clearPreview());
 }
 
 export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
@@ -338,6 +333,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     ...(props.navigation === undefined ? {} : { navigation: props.navigation }),
     ...(props.onCompose === undefined ? {} : { onCompose: props.onCompose }),
     ...(props.onConversation === undefined ? {} : { onConversation: props.onConversation }),
+    ...(props.onReveal === undefined ? {} : { onReveal: props.onReveal }),
     ...(props.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: props.onSaveKeepAwake }),
     ...(props.onWorkspace === undefined ? {} : { onWorkspace: props.onWorkspace }),
     ...(props.summons === undefined ? {} : { summons: props.summons }),
@@ -346,6 +342,16 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   };
   const [session, setSession] = useState<SurfaceSession | null>(null);
   const [failed, setFailed] = useState(false);
+  const instances = useRef(props.instances);
+  instances.current = props.instances;
+  const pushInstances = useRef<((value: NonNullable<typeof props.instances>) => void) | undefined>(
+    undefined,
+  );
+  useEffect(() => {
+    if (props.instances !== undefined) {
+      pushInstances.current?.(props.instances);
+    }
+  }, [props.instances]);
   const onFailure = useRef(props.onFailure);
   onFailure.current = props.onFailure;
 
@@ -459,10 +465,18 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         '*',
         [channel.port2],
       );
+      pushInstances.current = (value) => {
+        const push: SurfaceInstancesPush = { kind: 'topos.surface.instances', instances: value };
+        channel.port1.postMessage(push);
+      };
+      if (instances.current !== undefined) {
+        pushInstances.current(instances.current);
+      }
     };
     window.addEventListener('message', connect);
     return () => {
       window.removeEventListener('message', connect);
+      pushInstances.current = undefined;
       disposePort?.();
     };
   }, [props.bridge, props.surface, session]);

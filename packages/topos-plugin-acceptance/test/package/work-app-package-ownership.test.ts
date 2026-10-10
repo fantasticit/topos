@@ -73,37 +73,14 @@ function ownershipLeaksIn(root: string): readonly OwnershipLeak[] {
 }
 
 /**
- * **过渡允许项（硬切 C4 引入，C6 / C8 删除）**：App 只许经 `@topos/plugin-work/wire` 这一个浏览器安全
- * 窄入口取工作项树的线上形状，消费者限于下表——团队活动面板 / 名册与其透传链（C6）、活动面板过渡期
- * 子代理 / 成员行（C5 / C6）、外部 Agent 任务列表刷新判据（C8）、live-state 的工作项树折叠，以及
- * 依赖配置。台账 Work 行因此未关闭。**表上每一项都必须仍然命中（不许留过期项）**，命中的行只许是窄入口；
+ * **过渡允许项（硬切 C4 引入，C8 删除）**：App 只许经 `@topos/plugin-work/wire` 这一个浏览器安全
+ * 窄入口取工作项的线上形状；硬切 C6 之后消费者只剩外部 Agent 任务列表刷新判据（C8）与依赖配置。
+ * 台账 Work 行因此未关闭。**表上每一项都必须仍然命中（不许留过期项）**，命中的行只许是窄入口；
  * 表外任何一处出现 Work 包名都算泄漏。
  */
 const TRANSITIONAL_WIRE_TOKEN = '@topos/plugin-work/wire';
 const TRANSITIONAL_FILES: ReadonlySet<string> = new Set([
-  'gallery/activity-mark-migrated.tsx',
-  'src/app/composition/conversation-monitor-model.ts',
-  'src/app/composition/conversation-selection.ts',
-  'src/app/composition/ConversationInspector.tsx',
-  'src/app/composition/ConversationMonitor.tsx',
-  'src/app/composition/ConversationWorkspace.tsx',
-  'src/features/conversation/model/activity/active-dock-legacy.ts',
-  'src/features/conversation/model/activity/active-dock.ts',
-  'src/features/conversation/model/activity/conversation-work-tree.ts',
-  'src/features/conversation/model/activity/team-activity-data.ts',
-  'src/features/conversation/model/activity/work-tree.ts',
-  'src/features/conversation/ui/activity/ActiveDock.tsx',
-  'src/features/conversation/ui/activity/TeamActivityPanel.tsx',
   'src/features/external-agent/data/port.ts',
-  'test/features/conversation/model/active-dock-activity.test.ts',
-  'test/features/conversation/model/activity/conversation-work-tree.test.ts',
-  'test/features/conversation/model/activity/team-activity-data.test.ts',
-  'test/features/conversation/model/activity/team-dag-geometry.test.ts',
-  'test/features/conversation/ui/active-dock-activity-panel.test.tsx',
-  'test/features/conversation/ui/activity/background-in-both-panels.test.tsx',
-  'test/features/conversation/ui/team-activity-panel.test.tsx',
-  'test/integration/team-activity-wire.test.tsx',
-  'test/integration/work-tree.test.ts',
   'tsconfig.json',
   'vitest.alias.ts',
 ]);
@@ -157,7 +134,7 @@ describe('Work owner 身份不侵入 App 包', () => {
       source: 'text',
       token: '@topos/plugin-work',
     });
-    const listed = leak('src/features/conversation/model/activity/work-tree.ts');
+    const listed = leak('src/features/external-agent/data/port.ts');
 
     expect(allowedTransitional(listed, "import { x } from '@topos/plugin-work';")).toBe(false);
     expect(allowedTransitional(listed, "import { x } from '@topos/plugin-work/wire';")).toBe(true);

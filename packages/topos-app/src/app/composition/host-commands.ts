@@ -1,6 +1,5 @@
 import { type UiSession } from '@/features/conversation/model/index.js';
 import { loadWorkspaceAssets } from '@/features/launchpad/data/index.js';
-// 取数据形状，不取组件——理由与 `host-parse.ts` 同一条，见 `team-board-data.ts`。
 import { type LiveAction } from '@/app/composition/live-state.js';
 import {
   loadCapabilities,
@@ -181,15 +180,6 @@ export async function loadWorkspaceScope(
   /*
    * 模型指派跟着能力块走（`capability.list` 的每一行自带 `models`），因此不在
    * 工作区开场路径重复读取；同一个事实不能有两个来源。
-   */
-  /*
-   * **黑板不在这里读。**
-   *
-   * 它是会话级的：读哪一块取决于**这条会话选了哪个团队**（`session-team.ts`），
-   * 而工作区刚打开时还没有会话。此前这里硬取 `teams[0]`——工作区目录里排在最前面
-   * 的那个——于是用户选了乙队，屏幕上摆的是甲队的结论，两块板都真实存在、都不报错。
-   *
-   * 现在整块板只有一个来源：`use-team-board.ts`，它手上有会话选中的那个团队。
    */
   dispatch({
     type: 'hydrate',

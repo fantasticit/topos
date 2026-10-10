@@ -48,12 +48,10 @@ import {
   DEFAULT_COMPOSER_SEND_SHORTCUT,
   type ComposerSendShortcut,
 } from '@/features/preferences/model/index.js';
-import type { SummonPort, TeamPicker } from '@/features/launchpad/application/index.js';
+import type { SummonPort } from '@/features/launchpad/application/index.js';
 import { SummonChip, handleSlashKey } from '@/features/launchpad/index.js';
 import {
   listedExperts,
-  cardOfRef,
-  rosterOf,
   slashAtLineStart,
   slashEffectOf,
   slashNeedle,
@@ -63,10 +61,13 @@ import {
   type SlashPick,
 } from '@/features/launchpad/model/index.js';
 import {
-  FilePicker,
-  type TeamAgentChoice,
-  type WorkspaceFilesHint,
-} from '@/features/workspaces/index.js';
+  matchingMentions,
+  mentionHintOf,
+  type MentionCandidate,
+  type MentionPort,
+  type MentionSection,
+} from '@/features/mention-sources/index.js';
+import { FilePicker, type WorkspaceFilesHint } from '@/features/workspaces/index.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type PendingRequest } from '@/platform/host/contracts/pending-request.js';
 import { cx } from '@/shared/lib/cx.js';
@@ -218,47 +219,29 @@ function composerAriaLabelProps(label: string | undefined): { ariaLabel?: string
   return label === undefined ? {} : { ariaLabel: label };
 }
 
-/** 当前会话已召唤小队中可被继续点名的执行成员；主协调者不在候选中。 */
-function teamAgentsOf(
-  summon: SummonPort | undefined,
-  needle: string | undefined,
-): readonly TeamAgentChoice[] {
-  const team = summon === undefined ? undefined : cardOfRef(summon, summon.summoned ?? null);
-  if (team?.kind !== 'group') {
-    return [];
-  }
-  const query = (needle ?? '').trim().toLocaleLowerCase();
-  return rosterOf(team)
-    .filter((person) => !person.lead)
-    .filter((person) => {
-      const displayName = person.displayName ?? person.profession ?? person.id;
-      return query === '' || `${displayName} ${person.id}`.toLocaleLowerCase().includes(query);
-    })
-    .map((person) => ({
-      id: person.expert ?? person.id,
-      displayName: person.displayName ?? person.profession ?? person.id,
-      ...(person.avatar === undefined ? {} : { avatar: person.avatar }),
-      ...(person.execution === undefined ? {} : { execution: person.execution }),
-    }));
+/** 插件贡献的 `@` 候选，按整张表的序号排成一条线（键盘上下走的就是它）。 */
+function flatMentions(sections: readonly MentionSection[]): readonly MentionCandidate[] {
+  return sections.flatMap((section) => section.candidates);
 }
 
 function pickerMentionOf(
-  agents: readonly TeamAgentChoice[],
+  mentions: readonly MentionCandidate[],
   files: readonly ComposerFile[],
   active: number,
 ): Mention | undefined {
-  const agent = agents[active];
-  if (agent !== undefined) {
-    return { kind: 'expert', id: agent.id, label: agent.displayName };
+  const candidate = mentions[active];
+  if (candidate !== undefined) {
+    return { kind: 'expert', id: candidate.id, label: candidate.label };
   }
-  const file = files[active - agents.length];
+  const file = files[active - mentions.length];
   return file === undefined ? undefined : { kind: 'file', id: file.id, label: file.name };
 }
 
-function composerPlaceholder(hasTeamAgents: boolean): string {
-  return hasTeamAgents
-    ? '输入任务描述；@ 引用小队成员或文件，/ 调用技能与 Agent'
-    : '输入任务描述；@ 引用文件，/ 调用技能与 Agent';
+/** 占位句：有候选的来源声明了提示词时把它嵌进去（「@ 引用<提示>或文件」）。 */
+function composerPlaceholder(hint: string | undefined): string {
+  return hint === undefined
+    ? '输入任务描述；@ 引用文件，/ 调用技能与 Agent'
+    : `输入任务描述；@ 引用${hint}或文件，/ 调用技能与 Agent`;
 }
 
 function SendRefusal({ message }: { message: string | undefined }) {
@@ -371,23 +354,14 @@ export function AppComposer(props: {
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
   /**
-   * 团队。**不给即 `/` 里那一分区整个不出现**——摆一个点了没反应的入口比不摆更糟。
-   *
-   * 它不是 mention：选中发的是一次真的状态变更（走 `summon.select`，见下面的
-   * `summon`），而 mention 只是往编辑器里插一段文本。两者在这一层长得像，语义完全不同。
-   *
-   * **它只管"能选什么"**：选中之后落到哪儿由 `summon` 那一份说了算——界面上
-   * 「这一段带着谁」只有一份真相，两份必然漂移（`use-team-picker.ts` 的头注释里
-   * 有两个实测形态，两边都零报错）。因此 `onPickTeam` 缺席时这一分区也不摆。
-   *
-   * **只剩 `/` 这一条路**：`+` 号里那一档与页脚那一格都撤了（`composer-team-removed.test.tsx`）。
+   * 插件经通用 `@` 候选提供者贡献的候选（design §23.22）。**不给即 `@` 列表里没有这几节**；
+   * 列表每次打开时 `refresh` 一次（插件那一侧的名单会在会话中途变）。
    */
-  teamPicker?: TeamPicker;
+  mentions?: MentionPort;
   /**
    * 召唤。**不给即 `/` 里那两分区、`+` 里那两档与下方那枚芯片全都不出现。**
    *
-   * 它与 `teamPicker` 是同一类东西（一次真的状态变更，落在宿主同一个字段上、互斥），
-   * 与普通文本候选不同：这一档会改变宿主会话状态。
+   * 与普通文本候选不同：这一档是一次真的状态变更（落在宿主的会话召唤字段上）。
    */
   summon?: SummonPort;
   /**
@@ -469,28 +443,27 @@ export function AppComposer(props: {
     askForWorkspaceFiles(atListing, onOpenFiles);
   }, [atListing, onOpenFiles]);
   /*
-   * 清单要露面之前先把团队那一份取回来。
-   *
-   * **不在这里另存一份团队清单**：走 `useTeamPicker` 的 `onOpenTeams`，那是唯一
-   * 出处，两份状态必然漂移。用 ref 拿它是因为它每次渲染都是新函数，进依赖数组会
-   * 变成每渲染一次取一次。
-   */
-  const openTeams = props.teamPicker?.onOpenTeams;
-  const openTeamsRef = useRef(openTeams);
-  openTeamsRef.current = openTeams;
-  /*
-   * 召唤目录同理，且理由一字不差：模型可以在会话中途装上一个新的专家包，而一份开场
-   * 缓存里没有它——用户刚让它装完，`/` 里却找不到。
+   * 清单要露面之前先把召唤目录取回来：模型可以在会话中途装上一个新的专家包，而一份开场
+   * 缓存里没有它——用户刚让它装完，`/` 里却找不到。用 ref 拿它是因为它每次渲染都是新函数，
+   * 进依赖数组会变成每渲染一次取一次。
    */
   const openSummon = props.summon?.onOpen;
   const openSummonRef = useRef(openSummon);
   openSummonRef.current = openSummon;
   useEffect(() => {
     if (listing) {
-      openTeamsRef.current?.();
       openSummonRef.current?.();
     }
   }, [listing]);
+  /* `@` 列表露面时把插件贡献的候选重取一次，理由同上。 */
+  const refreshMentions = props.mentions?.refresh;
+  const refreshMentionsRef = useRef(refreshMentions);
+  refreshMentionsRef.current = refreshMentions;
+  useEffect(() => {
+    if (atListing) {
+      refreshMentionsRef.current?.();
+    }
+  }, [atListing]);
   /* 用 ref 拿 `dispatch`，避免待填文本 effect 因函数身份变化重复执行。 */
   const dispatchRef = useRef(props.dispatch);
   dispatchRef.current = props.dispatch;
@@ -581,21 +554,19 @@ export function AppComposer(props: {
     setDraft(editor.serialized());
     setPlusOpen(false);
   };
-  const pickTeam = props.teamPicker?.onPickTeam;
   const pickSlash = (item: SlashPick) => {
     /*
-     * **团队与召唤这两支不走 mention。**
+     * **召唤这一支不走 mention。**
      *
-     * 可引用资产选中后插入结构化 mention 文本，模型可看可不看；团队与召唤是
-     * 真的状态变更——带不带团队决定这次运行装不装黑板、装不装编排权闸门、系统提示词
-     * 里有没有团章；召唤决定装不装那位专家的正文、进不进他那几份技能。全都在装配
-     * 那一刻定死，一段文本改变不了它们。顺手把它改成 mention 的效果是「用户选了，
+     * 可引用资产选中后插入结构化 mention 文本，模型可看可不看；召唤是真的状态变更——
+     * 它决定装不装那位专家（或那一组）的正文、进不进随包扩展。全都在装配那一刻定死，
+     * 一段文本改变不了它们。顺手把它改成 mention 的效果是「用户选了，
      * 界面上有个漂亮的芯片，而运行时一切照旧」，且不报错。
      *
      * **分流判据来自 `slashEffectOf`，不在这里再写一遍 `kind` 比对**：多一种 kind
      * 而这里漏认的话，它会静静地落进 mention 那一支——正是上面那句话描述的东西。
      *
-     * 草稿要自己收：`insertMention` 那条路顺带把 `/xxx` 换成了节点，这两条没有。
+     * 草稿要自己收：`insertMention` 那条路顺带把 `/xxx` 换成了节点，这一条没有。
      */
     const effect = slashEffectOf(item.kind);
     if (effect.on === 'mention') {
@@ -613,14 +584,10 @@ export function AppComposer(props: {
       editorRef.current?.setText(`/${item.id} `);
       return;
     }
-    if (effect.on === 'team') {
-      pickTeam?.(item.id);
-    } else {
-      props.summon?.onSummon?.({
-        provider: item.provider ?? EXPERT_PACKAGE_SUMMON_PROVIDER,
-        id: item.id,
-      });
-    }
+    props.summon?.onSummon?.({
+      provider: item.provider ?? EXPERT_PACKAGE_SUMMON_PROVIDER,
+      id: item.id,
+    });
     /*
      * **只吃掉那根针，不清空草稿。**
      *
@@ -648,7 +615,8 @@ export function AppComposer(props: {
     );
   }
   const files = matchingFiles(props.files ?? [], atNeedle ?? '');
-  const teamAgents = teamAgentsOf(props.summon, atNeedle);
+  const mentionSections = matchingMentions(props.mentions?.sections ?? [], atNeedle ?? '');
+  const mentions = flatMentions(mentionSections);
   const recipients = recipientChoices(props.recipients, atNeedle);
   const experts = listedExperts(props.assets ?? []);
   /*
@@ -673,17 +641,15 @@ export function AppComposer(props: {
            */
           commands: slashAtLineStart(draft) ? commands : [],
           experts,
-          // **选不动就不列**：`onPickTeam` 缺席时那几行点下去什么都不会发生。
-          teams: pickTeam === undefined ? [] : (props.teamPicker?.teamChoices ?? []),
           summonExperts: props.summon?.experts ?? [],
-          summonTeams: props.summon?.groups ?? [],
+          summonGroups: props.summon?.groups ?? [],
           needle,
         });
   const pickFile = (file: ComposerFile) => {
     placeMention({ kind: 'file', id: file.id, label: file.name });
   };
-  const pickAgent = (agent: TeamAgentChoice) => {
-    placeMention({ kind: 'expert', id: agent.id, label: agent.displayName });
+  const pickCandidate = (candidate: MentionCandidate) => {
+    placeMention({ kind: 'expert', id: candidate.id, label: candidate.label });
   };
   const pickRecipient = (option: ComposerRecipient) => {
     if (option.unavailableReason !== undefined) {
@@ -707,7 +673,7 @@ export function AppComposer(props: {
       setFileActive(
         stepActive(
           fileActive,
-          teamAgents.length + files.length + recipients.length,
+          mentions.length + files.length + recipients.length,
           event.key === 'ArrowDown' ? 1 : -1,
         ),
       );
@@ -722,7 +688,7 @@ export function AppComposer(props: {
       pickRecipient(selected);
       return true;
     }
-    const mention = pickerMentionOf(teamAgents, files, fileActive - recipients.length);
+    const mention = pickerMentionOf(mentions, files, fileActive - recipients.length);
     if (mention === undefined) {
       return false;
     }
@@ -816,7 +782,7 @@ export function AppComposer(props: {
             <div className={styles.body} data-composer-body="true">
               <DocumentOverlay anchor={formRef} open={atListing}>
                 <FilePicker
-                  agents={teamAgents}
+                  mentions={mentionSections}
                   compact={props.recipients !== undefined}
                   files={files}
                   active={fileActive - recipients.length}
@@ -832,7 +798,7 @@ export function AppComposer(props: {
                   }
                   canUpload={props.onUpload !== undefined}
                   {...workspaceFilesProps(props.workspaceFiles)}
-                  onPickAgent={pickAgent}
+                  onPickMention={pickCandidate}
                   onHover={(index) => setFileActive(index + recipients.length)}
                   onPick={pickFile}
                 />
@@ -859,7 +825,10 @@ export function AppComposer(props: {
                   text={draft}
                   history={props.history}
                   {...composerAriaLabelProps(props.ariaLabel)}
-                  placeholder={props.placeholder ?? composerPlaceholder(teamAgents.length > 0)}
+                  placeholder={
+                    props.placeholder ??
+                    composerPlaceholder(mentionHintOf(props.mentions?.sections ?? []))
+                  }
                   onChange={(text) => {
                     initializedRecipient.current = true;
                     setDraft(text);

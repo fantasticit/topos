@@ -1,4 +1,3 @@
-import { listTeamOptions } from '@/features/launchpad/data/catalog-commands.js';
 import {
   clearSummon,
   currentSummon,
@@ -18,6 +17,5 @@ export function createLaunchpadService(
     currentSummon: (scope) => currentSummon(bridge, scope),
     selectSummon: (input) => selectSummon(bridge, input),
     clearSummon: (scope) => clearSummon(bridge, scope),
-    listTeamOptions: (scope) => listTeamOptions(bridge, scope),
   };
 }

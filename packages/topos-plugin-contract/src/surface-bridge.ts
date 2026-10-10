@@ -12,6 +12,7 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'conversation.list',
   'conversation.open',
   'conversation.replay',
+  'conversation.reveal',
   'input-request.current',
   'input-request.answer',
   'external.open',
@@ -32,6 +33,12 @@ export const SURFACE_SUBSCRIPTION_ID_MAX_LENGTH = 128;
 /** 界面上报的主体高度上限（CSS 像素）；超出即视为契约违例而不是截断。 */
 export const SURFACE_REPORT_MAX_HEIGHT = 20_000;
 
+/** 界面要求转录滚到的那张卡的键长度上限（与描述符键同一档）。 */
+export const SURFACE_REVEAL_KEY_MAX_LENGTH = 128;
+
+/** 界面取头像时那条相对路径的长度上限：它是一个引用，不是载荷。 */
+export const SURFACE_AVATAR_PATH_MAX_LENGTH = 512;
+
 /** 界面上报的读屏名上限（字符数）；它是一句话，不是正文。 */
 export const SURFACE_REPORT_LABEL_MAX_LENGTH = 60;
 
@@ -46,6 +53,11 @@ export interface SurfaceReport {
   readonly active?: boolean | undefined;
   readonly progress?: number | undefined;
   readonly label?: string | undefined;
+  /**
+   * 会话检视分区（design §23.22）：这一分区可见时，它替**本插件及其依赖插件**说话，App 自带的
+   * 「任务」分区不再重复列这些插件的活动行。与它无依赖关系的插件的行照常显示。
+   */
+  readonly absorbsActivity?: boolean | undefined;
 }
 
 /** App 经独占端口推给界面的主题帧；`resync` 表示中间可能丢了事件，界面应重新取数。 */
@@ -55,6 +67,16 @@ export interface SurfaceTopicPush {
   readonly event:
     | { readonly type: 'message'; readonly seq: number; readonly payload: unknown }
     | { readonly type: 'resync' };
+}
+
+/**
+ * App 经独占端口推给 `transcript-card` 槽界面的那一组实时卡实例（design §23.22）：同一段转录里连续的、
+ * 同一 owner 同一界面同一组键的实例，按转录顺序。连上时推一次，组内有变化即整组再推；只推给 owner
+ * 自己的界面。
+ */
+export interface SurfaceInstancesPush {
+  readonly kind: 'topos.surface.instances';
+  readonly instances: readonly { readonly key: string; readonly payload: unknown }[];
 }
 
 export type SurfacePlatformCapability = (typeof SURFACE_PLATFORM_CAPABILITIES)[number];
@@ -75,7 +97,12 @@ export type SurfacePlatformRequest =
       readonly capability: 'catalog.read';
       readonly input:
         | { readonly kind: 'models' | 'assets' | 'summons' }
-        | { readonly kind: 'plugin'; readonly id: string };
+        | { readonly kind: 'plugin'; readonly id: string }
+        /**
+         * 召唤目录里一位的头像字节（`summons` 卡上的 `{ id, path }` 引用）。由宿主按已装的包与工作区
+         * 逐项核对，界面拿不到目录之外的文件。
+         */
+        | { readonly kind: 'avatar'; readonly id: string; readonly path: string };
     }
   | { readonly capability: 'preference.read'; readonly input: { readonly key: 'keepAwake' } }
   | {
@@ -91,6 +118,11 @@ export type SurfacePlatformRequest =
       readonly input: { readonly workspaceId: string; readonly sessionId: string };
     }
   | { readonly capability: 'conversation.replay'; readonly input: Readonly<Record<never, never>> }
+  /**
+   * 把转录滚到本插件的某张键控卡（design §23.22）：平台只在**调用方插件自己**的卡里找这个键，
+   * 回 `{ revealed }`；别家插件的卡不认。
+   */
+  | { readonly capability: 'conversation.reveal'; readonly input: { readonly key: string } }
   | { readonly capability: 'input-request.current'; readonly input: Readonly<Record<never, never>> }
   | {
       readonly capability: 'input-request.answer';
@@ -187,6 +219,15 @@ function parseCatalogRequest(
         input: { kind: input.kind as (typeof localKinds)[number] },
       };
     }
+    if (
+      exactKeys(input, ['kind', 'id', 'path']) &&
+      input.kind === 'avatar' &&
+      nonEmptyText(input.id) &&
+      nonEmptyText(input.path) &&
+      input.path.length <= SURFACE_AVATAR_PATH_MAX_LENGTH
+    ) {
+      return { capability, input: { kind: 'avatar', id: input.id, path: input.path } };
+    }
     return exactKeys(input, ['kind', 'id']) && input.kind === 'plugin' && nonEmptyText(input.id)
       ? { capability, input: { kind: 'plugin', id: input.id } }
       : null;
@@ -237,6 +278,13 @@ function parseConversationRequest(
     capability === 'conversation.replay'
   ) {
     return exactKeys(input, []) ? { capability, input: {} } : null;
+  }
+  if (capability === 'conversation.reveal') {
+    return exactKeys(input, ['key']) &&
+      nonEmptyText(input.key) &&
+      input.key.length <= SURFACE_REVEAL_KEY_MAX_LENGTH
+      ? { capability, input: { key: input.key } }
+      : null;
   }
   if (capability === 'conversation.open') {
     return exactKeys(input, ['workspaceId', 'sessionId']) &&
@@ -380,7 +428,7 @@ function validReportField(key: string, value: unknown): boolean {
       value.length <= SURFACE_REPORT_LABEL_MAX_LENGTH
     );
   }
-  return key === 'active' && typeof value === 'boolean';
+  return (key === 'active' || key === 'absorbsActivity') && typeof value === 'boolean';
 }
 
 function parseReportRequest(

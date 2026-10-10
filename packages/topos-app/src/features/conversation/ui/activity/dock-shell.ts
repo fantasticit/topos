@@ -1,11 +1,8 @@
 /**
  * 活动面板**两种形态共用的那一层壳**：折叠断点与"点一下滚到转录那一行"。
  *
- * 从 `ActiveDock.tsx` 里搬出来而不是抄一份（`topos-team-orchestration` D7）。团队形态
- * 与通用形态是两条渲染路，但**这两件事对它们完全相同**：同一个断点、同一套
- * `data-dock-target` 锚点、同一条三档降级链。抄一份的后果不是报错，是其中一份哪天被
- * 改好了而另一份没有——那正是这个仓库反复踩的形态（`assigneeLabelOf` 那次实测就在
- * `process-names.ts` 里记着）。
+ * 从 `ActiveDock.tsx` 里搬出来：活动面板与转录卡定位（`conversation.reveal`）共用同一个断点、
+ * 同一套 `data-dock-target` 锚点、同一条三档降级链。
  *
  * **搬运是逐字的**：这份文件里的实现与它在 `ActiveDock.tsx` 里的原样一字不差，
  * 连注释一起。通用形态那条路因此"一个字不改"。
@@ -42,7 +39,8 @@ function findRowAnchor(rowId: string): Element | null {
  * 卸载（`ProcessShell.tsx` 的 `{open ? content : null}`），但卡片自己的节点不卸载，
  * `PresentationCard` 在它的外层节点上留了一份 `data-dock-card-targets`（这张卡装着哪些
  * 条目锚点，JSON 数组；锚点由平台按 (owner, key) 生成，可能含逗号，故不用分隔串）。
- * 带活动摘要的整张卡把锚点挂在卡片自己的节点上，`TeamBoard` 干脆不折叠——都不需要这一档。
+ * 带活动摘要的整张卡把锚点挂在卡片自己的节点上；实时卡实例的一组把它装着的那几张卡的锚点
+ * 挂在组的外层节点上（iframe 里那一张的位置平台看不见）。
  */
 function targetsOf(card: Element): readonly string[] {
   try {

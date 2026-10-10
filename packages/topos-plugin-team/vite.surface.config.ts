@@ -11,6 +11,12 @@ export default defineConfig({
   build: {
     emptyOutDir: true,
     outDir: path.join(packageRoot, 'dist/surface-app'),
-    rollupOptions: { input: path.join(packageRoot, 'surface/index.html') },
+    rollupOptions: {
+      input: {
+        index: path.join(packageRoot, 'surface/index.html'),
+        'member-cards': path.join(packageRoot, 'surface/member-cards.html'),
+        'team-activity': path.join(packageRoot, 'surface/team-activity.html'),
+      },
+    },
   },
 });

@@ -1,5 +1,5 @@
 /**
- * 转录里**先把行归好堆**的那一层：连着的成员并成一次派活、刷屏的同码提示并成一条、
+ * 转录里**先把行归好堆**的那一层：连着的实时卡实例收成一组、刷屏的同码提示并成一条、
  * 挂得上工具行的请求认出来。
  *
  * 从 `AppTranscript.tsx` 分出来是行数逼出来的（那份文件贴着 500 行的上限），但这条线
@@ -8,31 +8,47 @@
  */
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 
+/** 一行实时卡实例归哪一组：(owner, 界面, 组键)。不是实例、或没有组键即不成组。 */
+function instanceGroupOf(row: GuiRow | undefined): string | undefined {
+  const instance = row?.kind === 'view' ? row.viewInstance : undefined;
+  if (instance === undefined || row?.pluginOwner === undefined) {
+    return undefined;
+  }
+  return JSON.stringify([row.pluginOwner, instance.surface, instance.group ?? `\u0000${row.id}`]);
+}
+
 /**
- * 连着的成员行归到**同一张团队黑板卡**。
- *
- * 与任务列表同一条道理：一轮派出去的几个人是**一次派活**，一人一张卡摆在转录里
- * 只是把这队人拆碎——而"这队人现在到哪一步了"恰恰只有摆在一起才看得出来。
- * 黑板的留言接在名册下面，两半都是这一次派活的账。
+ * 连着的、**同一 owner 同一界面同一组键**的实时卡实例收成一组（design §23.22），交给 owner 的那个
+ * `transcript-card` 界面画一次。不同 owner 的实例哪怕组键相同也不进同一组——一组只推给一个
+ * owner 的界面，别家的载荷不许混进来。没有组键的实例单独成组。
  */
-export function groupMembers(
+export function groupInstances(
   rows: readonly (GuiRow | readonly GuiRow[])[],
 ): readonly (GuiRow | readonly GuiRow[])[] {
   const out: (GuiRow | readonly GuiRow[])[] = [];
+  let lastGroup: string | undefined;
   for (const entry of rows) {
     const row = Array.isArray(entry) ? undefined : (entry as GuiRow);
+    const group = instanceGroupOf(row);
     const last = out[out.length - 1];
-    if (row?.kind !== 'member') {
+    if (group === undefined || row === undefined) {
+      lastGroup = undefined;
       out.push(entry);
       continue;
     }
-    if (Array.isArray(last) && (last as GuiRow[])[0]?.kind === 'member') {
+    if (group === lastGroup && Array.isArray(last)) {
       (last as GuiRow[]).push(row);
     } else {
       out.push([row]);
     }
+    lastGroup = group;
   }
   return out;
+}
+
+/** 这一组是不是实时卡实例组（`groupInstances` 收出来的那种）。 */
+export function isInstanceGroup(rows: readonly GuiRow[]): boolean {
+  return rows[0]?.kind === 'view' && rows[0].viewInstance !== undefined;
 }
 
 /** 一条提示给人看的正文。 */

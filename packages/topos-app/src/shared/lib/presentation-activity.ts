@@ -30,6 +30,7 @@ export const MARK_DEFAULT_LABELS: Readonly<Record<DisplayMark, string>> = {
 };
 
 const KIND_LABEL_LIMIT = 8;
+const WAITING_LABEL_LIMIT = 8;
 const STATUS_LABEL_LIMIT = 6;
 const DETAIL_LIMIT = 80;
 const SEED_LIMIT = 128;
@@ -104,6 +105,8 @@ export interface PresentationActivity {
   readonly statusLabel?: Clipped | undefined;
   readonly progress?: PresentationProgress | undefined;
   readonly detail?: string | undefined;
+  /** 这一项还没完时它所在那一段的状态胶囊上的话（≤ 8 字）；缺席即「<类别词>运行中」。 */
+  readonly waitingLabel?: string | undefined;
   /** 类别词后的标签（执行者、受阻原因），至多两枚。 */
   readonly tags: readonly { readonly label: string; readonly tone: AgentTone }[];
 }
@@ -140,6 +143,7 @@ export function activityOf(value: unknown): PresentationActivity | undefined {
   const statusLabel = statusLabelOf(raw, status);
   const progress = progressOf(raw.progress);
   const detail = clipped(raw.detail, DETAIL_LIMIT)?.text;
+  const waitingLabel = clipped(raw.waitingLabel, WAITING_LABEL_LIMIT)?.text;
   return {
     kindLabel,
     tags: activityTagsOf(raw.tags),
@@ -147,12 +151,20 @@ export function activityOf(value: unknown): PresentationActivity | undefined {
     ...(statusLabel === undefined ? {} : { statusLabel }),
     ...(progress === undefined ? {} : { progress }),
     ...(detail === undefined ? {} : { detail }),
+    ...(waitingLabel === undefined ? {} : { waitingLabel }),
   };
 }
 
 /** 身份章种子：不透明串，平台不认 Agent 名。 */
 export function avatarSeedOf(value: unknown): string | undefined {
   return tokenOf(recordOf(value)?.seed, SEED_LIMIT);
+}
+
+/** 身份章的图标种子：只在主种子读得出时才认（单独一颗图标种子没有意义）。 */
+export function avatarIconSeedOf(value: unknown): string | undefined {
+  return avatarSeedOf(value) === undefined
+    ? undefined
+    : tokenOf(recordOf(value)?.iconSeed, SEED_LIMIT);
 }
 
 export function correlationKeyOf(value: unknown): string | undefined {

@@ -5,7 +5,7 @@ import { useMemo } from 'react';
  *
  * ## 这份用例搬过一次家，搬家本身是那条修复的一部分
  *
- * 它原来钉在 `useTeamPicker` 上（`team-flush-spin.test.tsx`）。界面上「这一段带着谁」
+ * 它原来钉在旧的小队选择器上。界面上「这一段带着谁」
  * 此前有**两份互不通知的缓存**——团队那一份与召唤那一份读的是宿主同一个字段，
  * 而漂移的现象是「芯片说带着甲，`/` 里标着当前是乙」，两边都零报错。两份并作一份
  * （只剩 `useSummon`）之后，这条不变式的主人也跟着换了：**选一个团队就是召唤一个
@@ -106,7 +106,7 @@ function stuckHost(): HostParts {
 
 interface Seen {
   errors: number;
-  team: string | null;
+  picked: string | null;
   pick: (name: string | null) => void;
 }
 
@@ -126,7 +126,7 @@ function Harness(props: { bridge: HostBridge; sessionId: string | null; seen: Se
       setErrors((count) => count + 1);
     },
   });
-  props.seen.team = port.summoned?.id ?? null;
+  props.seen.picked = port.summoned?.id ?? null;
   props.seen.pick = (name) => {
     if (name === null) {
       port.onClear?.();
@@ -151,7 +151,7 @@ function selectsOf(host: HostParts): readonly unknown[] {
 }
 
 function newSeen(): Seen {
-  return { errors: 0, team: null, pick: () => undefined };
+  return { errors: 0, picked: null, pick: () => undefined };
 }
 
 describe('会话建出来之后把选好的那一位落下去', () => {
@@ -210,6 +210,6 @@ describe('会话建出来之后把选好的那一位落下去', () => {
     await pump(20);
 
     expect(seen.errors).toBe(1);
-    expect(seen.team).toBe('alpha');
+    expect(seen.picked).toBe('alpha');
   });
 });

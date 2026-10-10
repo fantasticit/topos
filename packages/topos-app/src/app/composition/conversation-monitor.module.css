@@ -41,8 +41,7 @@
   font-size: var(--fs-xs);
 }
 
-.section :global([data-active-dock]),
-.section :global([data-team-activity]) {
+.section :global([data-active-dock]) {
   position: static;
   width: 100%;
   max-height: none;
@@ -69,8 +68,7 @@
   display: none;
 }
 
-.section :global([data-active-dock-badge]),
-.section :global([data-team-activity-badge]) {
+.section :global([data-active-dock-badge]) {
   position: static;
   width: auto;
   max-width: 100%;

@@ -29,6 +29,7 @@ const catalog: readonly PluginRuntimeCatalogEntry[] = [
         fileSources: [
           { id: 'files', title: '夹具文件', list: 'fixture.list', read: 'fixture.read' },
         ],
+        mentionSources: [{ id: 'people', title: '夹具候选', hint: '候选', list: 'fixture.list' }],
         surfaces: [
           {
             id: 'fixture-workspace',
@@ -94,6 +95,9 @@ describe('plugin.list', () => {
               topics: ['fixture.changed'],
               fileSources: [
                 { id: 'files', title: '夹具文件', list: 'fixture.list', read: 'fixture.read' },
+              ],
+              mentionSources: [
+                { id: 'people', title: '夹具候选', hint: '候选', list: 'fixture.list' },
               ],
               surfaces: [
                 {

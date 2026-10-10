@@ -1,4 +1,8 @@
-import type { PluginFileSourceDeclaration, PluginSurfaceDeclaration } from '@topos/plugin-contract';
+import type {
+  PluginFileSourceDeclaration,
+  PluginMentionSourceDeclaration,
+  PluginSurfaceDeclaration,
+} from '@topos/plugin-contract';
 import type { PluginRuntimeCatalogEntry, PluginRuntimeSnapshot } from '@topos/plugin-runtime';
 
 import type { ToposHost } from './host.js';
@@ -57,6 +61,8 @@ export interface PluginCatalogRow {
   readonly dependencies: readonly string[];
   /** 通用文件来源（U15）：标题与三个方法名，App 的命令面板 / `@` / 会话检视只读这一份。 */
   readonly fileSources: readonly PluginFileSourceDeclaration[];
+  /** 通用 `@` 候选来源（design §23.22）：节标题、占位提示与列举方法名。 */
+  readonly mentionSources: readonly PluginMentionSourceDeclaration[];
 }
 
 /** 只投影跨进程所需的静态元数据；包路径与可执行入口永不发给 App。 */
@@ -80,6 +86,7 @@ export function listPluginCatalog(host: ToposHost): readonly PluginCatalogRow[] 
         ),
         topics: Object.freeze([...(entry.manifest.declares.topics ?? [])]),
         fileSources: Object.freeze([...(entry.manifest.declares.fileSources ?? [])]),
+        mentionSources: Object.freeze([...(entry.manifest.declares.mentionSources ?? [])]),
         surfaces: Object.freeze(
           entry.manifest.declares.surfaces.map(({ entry: _entry, ...surface }) =>
             Object.freeze(surface),

@@ -4,7 +4,7 @@
  * ## 这是一次回滚，所以要说清「这次为什么不一样」
  *
  * `AppPanes.tsx` 上一轮的注释写着「流程与专家两个页签都已撤（专家不再由用户手工挑）」，
- * 而 `composer-team-removed.test.tsx` 记下了理由：撤的是**让用户在发消息前手工挑一个
+ * 而斜杠分区那份移除用例记下了理由：撤的是**让用户在发消息前手工挑一个
  * 专家配置卡**——那要求他在还没开始干活时就答"该派谁"，而那正是他要 Topos 替他判断
  * 的事，何况那一挑只插一段文本、运行时一切照旧。
  *
@@ -54,7 +54,7 @@ const COMPANY: SummonCard = {
   members: ['tech-lead', 'engineer'],
   people: {
     'tech-lead': { displayName: '晓航', profession: '技术负责人', role: 'leader' },
-    engineer: { displayName: '阿远', profession: '开发工程师', role: 'member' },
+    engineer: { displayName: '阿远', profession: '开发工程师' },
   },
 };
 
@@ -79,7 +79,7 @@ function portOf(patch: Partial<SummonPort> = {}): SummonPort {
  */
 function renderCatalog(
   port: SummonPort,
-  kind: 'expert' | 'team' = 'expert',
+  kind: 'expert' | 'group' = 'expert',
   handlers: {
     onSummon?: (ref: SummonRef, prompt: string) => void;
     onRemove?: (ref: SummonRef) => Promise<boolean | void>;
@@ -286,7 +286,7 @@ describe('详情弹窗', () => {
     onSummonTask: (ref: SummonRef, prompt: string) => void = () => undefined,
   ) {
     const user = userEvent.setup();
-    const view = renderCatalog(port, tab === 'Agent' ? 'expert' : 'team', {
+    const view = renderCatalog(port, tab === 'Agent' ? 'expert' : 'group', {
       onSummon: onSummonTask,
     });
     const card = await waitFor(() => {
@@ -407,7 +407,7 @@ describe('详情弹窗', () => {
   /**
    * **用户截图里那个 `data-analyst data-analyst` 就长在这一列上。**
    *
-   * 宿主那侧 `teamDisplayOf` 已经把人名与职业**都**退到了 agent 名（`SummonMemberListing`
+   * 宿主那侧的展示归一已经把人名与职业**都**退到了 agent 名（`SummonMemberListing`
    * 那两栏的注释写着「缺省回退到职业 / 缺省回退到 id」），于是这一行拿到的两栏逐字
    * 相同——界面再各摆一行，同一个标识就印了两遍。
    */
@@ -445,7 +445,12 @@ describe('详情弹窗', () => {
  * 层级上会让用户在弹窗里找删除、在卡上找编辑。
  */
 describe('小队卡片上的编辑入口', () => {
-  const OWN = { ...COMPANY, id: 'delivery', source: 'team-md' as const, removable: true as const };
+  const OWN = {
+    ...COMPANY,
+    id: 'delivery',
+    source: 'workspace' as const,
+    removable: true as const,
+  };
   const PACKAGED = { ...COMPANY, id: 'bundled', source: 'package' as const };
 
   function editActionOf(card: { id: string }) {

@@ -22,8 +22,6 @@ import { clampOutput } from './tool-output.js';
 import { toolInputFieldsOf } from './tool-input.js';
 import { applyForeign } from './transcript-foreign.js';
 import { absorbedToolOf } from './transcript-namespaced.js';
-import { applyMember } from './transcript-member.js';
-import { memberFramePayloadOf } from '@topos/plugin-team/browser';
 import { insertRow } from './transcript-rows.js';
 import { seenWith } from './fold-batch.js';
 import { toolDetailKindOf } from '../../../../shared/lib/process-names.js';
@@ -223,14 +221,7 @@ function applyEvent(
    * `rowHasSurface` 滤掉——那正是"装了插件屏幕上什么都没有"的全部原因。
    */
   if (event.type === UNKNOWN_EVENT_TYPE) {
-    /*
-     * **成员帧走自己的一支**（过渡期，C6-6 改为 owner 键控描述符后删除）：成员帧是团队插件
-     * 命名空间下的逃生舱帧，读端取自 owner 的浏览器安全入口。
-     */
-    const member = memberFramePayloadOf(event);
-    return member === undefined
-      ? applyForeign(state, seq, seen, event, runId)
-      : applyMember(state, seq, seen, member, runId);
+    return applyForeign(state, seq, seen, event, runId);
   }
   if (TOOL_EVENTS.has(event.type)) {
     return upsertTool(state, seq, seen, event, runId);
@@ -585,18 +576,6 @@ function rowHasSurface(row: GuiRow): boolean {
    * 而那正是"这一轮产出了什么"唯一的痕迹。
    */
   if (row.kind === 'file') {
-    return true;
-  }
-  /*
-   * **派出去的人只要存在就看得见**，哪怕这一刻还不知道它领了什么活。
-   *
-   * 协议里成员的三帧**都带定位信息**，理由写得一字不差：断线续传后才接上来的
-   * 消费者**可能从未见过开始帧**（`protocol/member.ts`）。
-   * 而开始帧是唯一带任务与名字的那一帧——按"有没有正文"过滤的话，那种情况下整行连同
-   * 它的转圈一起从屏幕上消失，用户看到的是「没有人在跑」。这与工具行那一条同一个判断：
-   * 标题与状态本身就是这张卡要说的全部，不需要正文来证明自己发生过。
-   */
-  if (row.kind === 'member') {
     return true;
   }
   /*

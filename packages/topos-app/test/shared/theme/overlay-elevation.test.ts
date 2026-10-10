@@ -114,13 +114,12 @@ describe('浮层的投影与描边按层级归档', () => {
   /*
    * ── 二、抬起的控件：投影必须赢过 antd ────────────────────────────────
    *
-   * 这三处都是 antd 的 `Button`。把 antd 真正注入的那两条**照抄进来一起算层叠**
+   * 这两处都是 antd 的 `Button`。把 antd 真正注入的那两条**照抄进来一起算层叠**
    * （源序在后，与运行时一致），看最后谁给出 `box-shadow`。照抄的出处：
    * `antd/es/button/style/variant.js` 第 36 行与第 91 行。
    */
   const RAISED = [
     { file: 'features/conversation/ui/activity/active-dock.module.css', klass: 'badge' },
-    { file: 'features/conversation/ui/activity/team-activity.module.css', klass: 'badge' },
     { file: 'features/conversation/ui/transcript/scroll-to-latest.module.css', klass: 'jump' },
   ] as const;
 

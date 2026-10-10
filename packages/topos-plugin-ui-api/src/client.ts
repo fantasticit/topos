@@ -1,4 +1,4 @@
-import type { SurfaceReport, SurfaceTopicPush } from '@topos/plugin-contract';
+import type { SurfaceInstancesPush, SurfaceReport, SurfaceTopicPush } from '@topos/plugin-contract';
 
 import {
   PLUGIN_SURFACE_PROTOCOL,
@@ -52,6 +52,11 @@ export interface PluginSurfaceClient {
   ): () => void;
   /** 向 App 上报主体高度、计数与有无内容；标题行由 App 在 iframe 外绘制。 */
   report(summary: SurfaceReport): Promise<void>;
+  /**
+   * `transcript-card` 槽界面收这一组实时卡实例（design §23.22）。App 每次推整组快照；监听登记之前
+   * 已到的那一组立刻交给它。返回退订函数。
+   */
+  onInstances(listener: (instances: SurfaceInstancesPush['instances']) => void): () => void;
   close(): void;
 }
 
@@ -148,6 +153,59 @@ function topicPushOf(value: unknown): SurfaceTopicPush | null {
     : null;
 }
 
+function instancesPushOf(value: unknown): SurfaceInstancesPush | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const row = value as Record<string, unknown>;
+  if (row.kind !== 'topos.surface.instances' || !Array.isArray(row.instances)) {
+    return null;
+  }
+  const valid = row.instances.every(
+    (one) =>
+      typeof one === 'object' &&
+      one !== null &&
+      typeof (one as Record<string, unknown>).key === 'string' &&
+      (one as Record<string, unknown>).key !== '' &&
+      'payload' in one,
+  );
+  return valid ? (value as SurfaceInstancesPush) : null;
+}
+
+type InstancesListener = (instances: SurfaceInstancesPush['instances']) => void;
+
+/** 实时卡实例的收件处：留住最新一组，后到的监听立刻拿到它。 */
+function createInstanceFeed() {
+  const listeners = new Set<InstancesListener>();
+  let latest: SurfaceInstancesPush['instances'] | undefined;
+  return {
+    /** 是实例推送即收下并投递，回 `true`；否则 `false`。 */
+    receive(value: unknown): boolean {
+      const push = instancesPushOf(value);
+      if (push === null) {
+        return false;
+      }
+      latest = push.instances;
+      for (const listener of listeners) {
+        listener(push.instances);
+      }
+      return true;
+    },
+    add(listener: InstancesListener): () => void {
+      listeners.add(listener);
+      if (latest !== undefined) {
+        listener(latest);
+      }
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    clear(): void {
+      listeners.clear();
+    },
+  };
+}
+
 function deliverTopic(listeners: ReadonlyMap<string, TopicListener>, push: SurfaceTopicPush): void {
   const listener = listeners.get(push.subscriptionId);
   if (listener === undefined) {
@@ -195,8 +253,12 @@ function clientOf(
     { readonly resolve: (value: unknown) => void; readonly reject: (reason: Error) => void }
   >();
   const topics = new Map<string, TopicListener>();
+  const instances = createInstanceFeed();
   let closed = false;
   port.onmessage = (event) => {
+    if (instances.receive(event.data)) {
+      return;
+    }
     const push = topicPushOf(event.data);
     if (push !== null) {
       deliverTopic(topics, push);
@@ -252,6 +314,9 @@ function clientOf(
     async report(summary) {
       await this.call('surface.report', { ...summary });
     },
+    onInstances(listener) {
+      return instances.add(listener);
+    },
     close() {
       if (closed) {
         return;
@@ -259,6 +324,7 @@ function clientOf(
       closed = true;
       onClose();
       topics.clear();
+      instances.clear();
       port.onmessage = null;
       port.close();
       for (const request of pending.values()) {

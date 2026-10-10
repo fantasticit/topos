@@ -5,12 +5,7 @@ import { formatBytes } from '@/features/conversation/model/transcript/transcript
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { ProcessShell } from '@/features/conversation/ui/transcript/ProcessShell.js';
 import styles from '@/features/conversation/ui/transcript/process-card.module.css';
-import {
-  expertIdentityOf,
-  firstNonEmpty,
-  processIdentityOf,
-  processTitle,
-} from '@/shared/lib/agent-identity.js';
+import { firstNonEmpty, processIdentityOf, processTitle } from '@/shared/lib/agent-identity.js';
 import {
   PROCESS_KIND_LABELS,
   defaultOpenOf,
@@ -96,18 +91,7 @@ export function ProcessCard(props: {
  * 派出去的专家各有各的颜色。此前四类事共用两个灰图标，一屏过程得逐条读字才分得清。
  */
 function processIcon(row: GuiRow): ReactNode {
-  /*
-   * **派出去的那一类画脸，其余画图标。** 团队成员行手里有 `expert`（事件带来的专家名），
-   * 按它去查那张表；查不到就是这一位没有头像，退回身份图标——与「这个包没有声明 avatar」
-   * 走同一条降级，屏幕上不会多出一个破图。
-   */
-  return (
-    <AgentAvatar
-      fill
-      {...(row.expert === undefined ? {} : { agent: row.expert })}
-      icon={processIdentityOf(row).icon}
-    />
-  );
+  return <AgentAvatar fill icon={processIdentityOf(row).icon} />;
 }
 
 /** 这一行**是哪一类事**。工具调用不标——那是转录里的缺省形态；词从 `process-names.ts` 取。 */
@@ -115,20 +99,9 @@ function processTag(row: GuiRow): string | undefined {
   return PROCESS_KIND_LABELS[row.kind];
 }
 
-/**
- * 标题旁边那一行小字。
- *
- * 工具行来自入参摘要（`tool-input.ts`）；成员行是**它用的是谁的本事**——成员名回答
- * "团里的哪个位置"，专家回答"这个位置上用的是谁的本事"，缺了后者，一屏成员卡看不出
- * 各自的能力，而同一个专家本来就可以出现在两个位置上。
- */
+/** 标题旁边那一行小字：来自入参摘要（`tool-input.ts`）。 */
 function processSummary(row: GuiRow): string | undefined {
-  if (row.kind !== 'member') {
-    return row.summary;
-  }
-  // 内置专家显示中文称呼，用户自己写的原样显示标识（`agent-identity.ts`）。
-  const expert = row.expert ?? '';
-  return expert === '' ? undefined : expertIdentityOf(expert).label;
+  return row.summary;
 }
 
 /**
@@ -285,7 +258,7 @@ function RawOutputNote(props: { row: GuiRow }) {
 }
 
 function detailBody(row: GuiRow): string {
-  if (row.kind === 'member' || row.kind === 'tool') {
+  if (row.kind === 'tool') {
     /*
      * 没有输出的工具此前点开是空的——它们
      * 从头到尾一个字都不吐。入参正文因此是那一刻**唯一可看的东西**：

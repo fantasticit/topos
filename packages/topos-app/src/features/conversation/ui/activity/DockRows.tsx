@@ -1,24 +1,18 @@
 import { Button } from 'antd';
 
 import type {
-  DockDepends,
   DockItem,
   GenericDockItem,
 } from '@/features/conversation/model/activity/active-dock.js';
-import type { LegacyDockItem } from '@/features/conversation/model/activity/active-dock-legacy.js';
 import styles from '@/features/conversation/ui/activity/active-dock.module.css';
 import { markToneOf } from '@/features/conversation/ui/transcript/PresentationItems.js';
 import {
-  assigneeToneOf,
-  expertIdentityOf,
+  seededIdentityOf,
   noticeToneOf,
-  processIdentityOf,
-  taskToneOf,
   type AgentIconKey,
   type AgentTone,
 } from '@/shared/lib/agent-identity.js';
 import { mentionPlainText } from '@/shared/lib/mention.js';
-import { assigneeLabelOf } from '@/shared/lib/process-names.js';
 import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
 import { MentionText } from '@/shared/ui/MentionText.js';
 
@@ -39,17 +33,17 @@ function genericIdentityOf(item: GenericDockItem): Identity {
     return { tone: item.tone, icon: item.icon };
   }
   // 身份章种子是不透明串：平台用现有身份算法从它算色调、图标与头像，不认 Agent 名。
-  const identity = expertIdentityOf(item.avatarSeed);
-  return { tone: identity.tone, icon: identity.icon, agent: item.avatarSeed };
-}
-
-function legacyIdentityOf(item: LegacyDockItem): Identity {
-  const identity = processIdentityOf({ kind: item.kind, name: item.name, expert: item.expert });
-  return { tone: identity.tone, icon: identity.icon, agent: item.expert };
+  // 带图标种子时头像也随它（脸跟着「用的是谁的本事」走），色调仍按主种子。
+  const identity = seededIdentityOf(item.avatarSeed, item.avatarIconSeed);
+  return {
+    tone: identity.tone,
+    icon: identity.icon,
+    agent: item.avatarIconSeed ?? item.avatarSeed,
+  };
 }
 
 export function dockIdentityOf(item: DockItem): Identity {
-  return item.kind === 'activity' ? genericIdentityOf(item) : legacyIdentityOf(item);
+  return genericIdentityOf(item);
 }
 
 function Avatar(props: { identity: Identity }) {
@@ -145,69 +139,13 @@ function GenericHead(props: { item: GenericDockItem; identity: Identity }) {
   );
 }
 
-/**
- * 过渡期那一类（团队成员）的元信息：类别在左、执行者紧随其后，两格说同一句话时
- * 只留类别。C6 迁成描述符后删。
- */
-function LegacyHead(props: { item: LegacyDockItem; identity: Identity }) {
-  const { item, identity } = props;
-  const assigneeLabel = assigneeLabelOf(item.assignee);
-  const redundant = assigneeLabel === item.kindLabel;
-  return (
-    <>
-      <Avatar identity={identity} />
-      <span className={styles.rowText ?? ''}>
-        <Title title={item.title} />
-        <span className={styles.rowMeta ?? ''} data-dock-row-meta="">
-          <span className={styles.rowKind ?? ''} data-dock-row-kind="">
-            {item.kindLabel}
-          </span>
-          {assigneeLabel === undefined || redundant ? null : (
-            <span
-              className={styles.rowBadge ?? ''}
-              data-dock-row-badge=""
-              data-tone={item.assignee === undefined ? undefined : assigneeToneOf(item.assignee)}
-            >
-              {assigneeLabel}
-            </span>
-          )}
-        </span>
-      </span>
-      {item.statusLabel === undefined ? null : (
-        <StatusBadge
-          tone={taskToneOf(item.status)}
-          text={item.statusLabel}
-          full={item.statusLabel}
-        />
-      )}
-    </>
-  );
-}
-
-function dependsTextOf(depends: DockDepends): string {
-  const waiting = depends.waitingFor;
-  if (depends.pending === 1) {
-    return waiting === undefined
-      ? '需先完成 1 项前置工作项'
-      : `需先完成「${mentionPlainText(waiting)}」`;
-  }
-  const counted = `需先完成 ${String(depends.pending)} 项前置工作项`;
-  return waiting === undefined ? counted : `${counted}，当前等待「${waiting}」`;
-}
-
-/** 说明行：通用行取描述符的 `detail`；过渡期两类仍从树上算依赖（形状归 C6）。 */
-function DetailRow(props: { text: string; shape: 'link' | 'join'; depends?: DockDepends }) {
+/** 说明行：取描述符的 `detail`。 */
+function DetailRow(props: { text: string; shape: 'link' | 'join' }) {
   return (
     <span
       className={styles.rowDepends ?? ''}
       data-dock-row-depends=""
       data-depends-shape={props.shape}
-      {...(props.depends === undefined
-        ? {}
-        : {
-            'data-depends-count': props.depends.count,
-            'data-depends-pending': props.depends.pending,
-          })}
       title={props.text}
     >
       <span className={styles.dependsMark ?? ''} aria-hidden="true" />
@@ -217,17 +155,7 @@ function DetailRow(props: { text: string; shape: 'link' | 'join'; depends?: Dock
 }
 
 function detailOf(item: DockItem) {
-  if (item.kind === 'activity') {
-    return item.detail === undefined ? null : <DetailRow text={item.detail} shape="link" />;
-  }
-  const depends = item.depends;
-  return depends === undefined ? null : (
-    <DetailRow
-      text={dependsTextOf(depends)}
-      shape={depends.count > 1 ? 'join' : 'link'}
-      depends={depends}
-    />
-  );
+  return item.detail === undefined ? null : <DetailRow text={item.detail} shape="link" />;
 }
 
 export function DockRow(props: {
@@ -261,14 +189,10 @@ export function DockRow(props: {
         className={styles.rowButton ?? ''}
         {...(leaving ? { tabIndex: -1 } : { 'data-dock-row': item.rowId })}
         data-tone={identity.tone}
-        {...(item.kind === 'activity' ? { 'aria-label': spokenOf(item) } : {})}
+        aria-label={spokenOf(item)}
         onClick={() => props.onNavigate(item.rowId)}
       >
-        {item.kind === 'activity' ? (
-          <GenericHead item={item} identity={identity} />
-        ) : (
-          <LegacyHead item={item} identity={identity} />
-        )}
+        <GenericHead item={item} identity={identity} />
       </Button>
       {detailOf(item)}
       {props.missing ? (

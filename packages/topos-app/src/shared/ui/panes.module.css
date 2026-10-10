@@ -144,13 +144,6 @@
   padding: var(--card-padding);
 }
 
-.card[data-connector-kind='team'] :global(.ant-card-body) {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  align-items: center;
-  column-gap: var(--card-section-gap);
-}
-
 .card[data-connector-kind='capability'] :global(.ant-card-body) {
   padding: var(--card-padding);
 }

@@ -5,6 +5,7 @@ import { disabledOwnersOf, dockPluginInfoOf } from '@/app/composition/plugin-act
 import { conversationOverlaySurfaces } from '@/app/composition/use-root-derivations.js';
 import {
   catalogInspectorSurfaces,
+  catalogTranscriptCardSurfaces,
   type PluginCatalogRow,
 } from '@/features/capabilities/data/index.js';
 
@@ -27,6 +28,8 @@ export function useConversationOverlays(
     return {
       surfaces: conversationOverlaySurfaces(catalog, pinned),
       inspector: { surfaces: catalogInspectorSurfaces(catalog), onManagePlugins },
+      // 实时卡实例的界面（design §23.22）：转录里一组实例交给 owner 的哪个界面画。
+      transcriptCards: { surfaces: catalogTranscriptCardSurfaces(catalog), onManagePlugins },
       // 插件转录卡与活动面板的处境：依赖图、停用态与插件名（design §23.9）。
       activity: {
         plugins: dockPluginInfoOf(catalog, onManagePlugins),

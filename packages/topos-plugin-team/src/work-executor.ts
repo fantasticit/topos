@@ -16,6 +16,7 @@ import { MEMBER_ASSIGNEE_KIND, memberParamsOf } from './types.js';
 import { teamConfigOf, teamWorkContribution, type TeamRuntimeConfig } from './runtime.js';
 import type { MemberRegistry } from './member-registry.js';
 import { sameTeamWorkAttempt } from './work-attempt.js';
+import { withMemberCards } from './member-card-store.js';
 
 function problem(config: Partial<AgentConfig>, message: string): void {
   config.events?.({
@@ -89,13 +90,22 @@ async function startMember(
       ? {}
       : { extraWritableRootsByMode: runtime.extraWritableRootsByMode }),
   });
+  /*
+   * 成员帧照发，随后发这一位的整张成员卡（实时卡实例，design §23.22）；卡按会话记底稿，团队名进卡
+   * 供界面读黑板。
+   */
+  const emit = withMemberCards(
+    config.events ?? (() => {}),
+    context.run.session.sessionId,
+    runtime.config.name,
+  );
   let started;
   try {
-    started = await starter(item, { emit: config.events ?? (() => {}) });
+    started = await starter(item, { emit });
   } catch (error) {
     const member = memberParamsOf(item.assignee);
     if (member !== undefined && member !== '') {
-      config.events?.(
+      emit(
         memberFrameOf(
           memberStatusEvent({
             member,

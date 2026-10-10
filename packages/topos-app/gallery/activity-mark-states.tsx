@@ -283,7 +283,6 @@ function States() {
         >
           <ActiveDock
             rows={DOCK_ROWS}
-            tree={[]}
             plugins={infoOf(disabled)}
             {...(narrow ? { embedded: true } : {})}
           />

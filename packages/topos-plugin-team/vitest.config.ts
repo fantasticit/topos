@@ -22,6 +22,7 @@ export default defineConfig({
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
       '@topos/plugin-ui-api': path.resolve(__dirname, '../topos-plugin-ui-api/src/index.ts'),
+      '@topos/plugin-work/wire': path.resolve(__dirname, '../topos-plugin-work/src/wire/index.ts'),
       '@topos/plugin-work/node': path.resolve(__dirname, '../topos-plugin-work/src/node/index.ts'),
       '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
       '@topos/plugin-subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/index.ts'),
@@ -42,6 +43,8 @@ export default defineConfig({
     globals: false,
     environment: 'node',
     include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
+    // 真浏览器那一组走 `vitest.browser.config.ts`（`pnpm test:browser`）。
+    exclude: ['test/**/*.browser.test.ts'],
     setupFiles: ['./test/surface-setup.ts'],
     testTimeout: 30_000,
     coverage: {

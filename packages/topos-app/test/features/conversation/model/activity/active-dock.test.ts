@@ -78,7 +78,7 @@ function rowsOf(activities: readonly Activity[], before: readonly GuiRow[] = [])
 }
 
 function anchorsOf(rows: readonly GuiRow[], plugins?: DockPlugins): readonly string[] {
-  return activeDockViewOf(rows, [], plugins).items.map((item) => item.rowId);
+  return activeDockViewOf(rows, plugins).items.map((item) => item.rowId);
 }
 
 const anchor = activityAnchorOf;
@@ -90,7 +90,7 @@ describe('活动面板：排序与原位替换', () => {
       { owner: BETA, key: 'b', status: 'pending' },
       { owner: ALPHA, key: 'a', status: 'blocked', title: '换过的标题' },
     ]);
-    const items = activeDockViewOf(rows, []).items;
+    const items = activeDockViewOf(rows).items;
 
     expect(items.map((item) => item.rowId)).toEqual([anchor(ALPHA, 'a'), anchor(BETA, 'b')]);
     expect([items[0]?.title, items[0]?.status]).toEqual(['换过的标题', 'blocked']);
@@ -101,7 +101,7 @@ describe('活动面板：排序与原位替换', () => {
       { owner: ALPHA, key: 'a', status: 'running' },
       { owner: ALPHA, key: 'a', bare: true },
     ]);
-    expect(activeDockViewOf(rows, [])).toMatchObject({
+    expect(activeDockViewOf(rows)).toMatchObject({
       items: [],
       progress: { done: 0, total: 0 },
     });
@@ -111,7 +111,7 @@ describe('活动面板：排序与原位替换', () => {
     const rows = rowsOf([
       { owner: ALPHA, key: 'a', status: 'running', progress: { done: 5, total: 3 } },
     ]);
-    const items = activeDockViewOf(rows, []).items;
+    const items = activeDockViewOf(rows).items;
     expect(items.map((item) => item.rowId)).toEqual([anchor(ALPHA, 'a')]);
     expect(items[0]?.kind === 'activity' ? items[0].progress : 'legacy').toBeUndefined();
   });
@@ -131,7 +131,7 @@ describe('活动面板：同一关联键的跨插件去重', () => {
     const rows = rowsOf([...shared, { owner: ALPHA, key: 'c', status: 'running' }]);
 
     expect(anchorsOf(rows, betaDependsOnAlpha)).toEqual([anchor(BETA, 'b'), anchor(ALPHA, 'c')]);
-    expect(activeDockViewOf(rows, [], betaDependsOnAlpha).progress.total).toBe(2);
+    expect(activeDockViewOf(rows, betaDependsOnAlpha).progress.total).toBe(2);
   });
 
   it('方向反过来时留的是另一方', () => {
@@ -145,7 +145,7 @@ describe('活动面板：同一关联键的跨插件去重', () => {
   it('两插件互不依赖时两行都保留——撞键不能藏掉别人的行', () => {
     const rows = rowsOf(shared);
     expect(anchorsOf(rows)).toEqual([anchor(ALPHA, 'a'), anchor(BETA, 'b')]);
-    expect(activeDockViewOf(rows, []).progress.total).toBe(2);
+    expect(activeDockViewOf(rows).progress.total).toBe(2);
   });
 });
 
@@ -155,14 +155,14 @@ describe('活动面板：终态与停用', () => {
       { owner: ALPHA, key: 'a', status },
       { owner: ALPHA, key: 'b', status: 'running' },
     ]);
-    const view = activeDockViewOf(rows, []);
+    const view = activeDockViewOf(rows);
 
     expect(view.items.map((item) => item.rowId)).toEqual([anchor(ALPHA, 'b')]);
     expect(view.progress).toEqual({ done: status === 'done' ? 1 : 0, total: 2 });
   });
 
   it('没有状态的行照样进面板，但不计进总进度', () => {
-    const view = activeDockViewOf(rowsOf([{ owner: ALPHA, key: 'a' }]), []);
+    const view = activeDockViewOf(rowsOf([{ owner: ALPHA, key: 'a' }]));
     expect([view.items.length, view.progress.total]).toEqual([1, 0]);
   });
 
@@ -176,7 +176,7 @@ describe('活动面板：终态与停用', () => {
       dependsOn: () => false,
       disabled: (owner) => owner === BETA,
     };
-    const view = activeDockViewOf(rows, [], betaDisabled);
+    const view = activeDockViewOf(rows, betaDisabled);
 
     expect(view.items.map((item) => item.rowId)).toEqual([anchor(ALPHA, 'a')]);
     expect(view.progress).toEqual({ done: 0, total: 1 });
@@ -191,7 +191,7 @@ describe('活动面板：每插件上限', () => {
       status: 'running',
     }));
     const rows = rowsOf([...many, { owner: BETA, key: 'b', status: 'running' }]);
-    const view = activeDockViewOf(rows, []);
+    const view = activeDockViewOf(rows);
     const alphaShown = view.items.filter(
       (item) => item.kind === 'activity' && item.owner === ALPHA,
     );
@@ -206,39 +206,12 @@ describe('活动面板：每插件上限', () => {
   });
 });
 
-describe('活动面板：过渡期的子代理 / 成员行', () => {
-  const memberRow: GuiRow = {
-    id: 'member::侦查手::w-1',
-    kind: 'member',
-    seq: 0,
-    frozen: false,
-    name: '侦查手',
-    status: 'running',
-  };
-
-  it('与通用行同关联键时留过渡期那一行，并替那一项计进总进度', () => {
-    const rows = rowsOf(
-      [{ owner: ALPHA, key: 'a', status: 'running', correlation: 'w-1' }],
-      [memberRow],
-    );
-    const view = activeDockViewOf(rows, []);
-
-    expect(view.items.map((item) => [item.kind, item.rowId])).toEqual([
-      ['member', 'member::侦查手::w-1'],
-    ]);
-    expect(view.progress.total).toBe(1);
-  });
-
-  it('没有替下任何通用行的过渡期行不计进总进度', () => {
-    const view = activeDockViewOf([memberRow], []);
-    expect([view.items.length, view.progress.total]).toEqual([1, 0]);
-  });
-
+describe('活动面板：不进面板的行', () => {
   it('文件与 tool 不进面板', () => {
     const rows: readonly GuiRow[] = [
       { id: 'file-1', kind: 'file', seq: 1, frozen: false, name: '报告.md' },
       { id: 'tool-1', kind: 'tool', seq: 2, frozen: false, name: 'Read' },
     ];
-    expect(activeDockViewOf(rows, []).items).toEqual([]);
+    expect(activeDockViewOf(rows).items).toEqual([]);
   });
 });

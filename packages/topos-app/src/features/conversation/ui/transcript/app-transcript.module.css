@@ -164,14 +164,7 @@
 }
 
 .assistant {
-  /*
-   * **这里此前还有一条成员段的缩进**（`--turn-nest-step` + `[data-turn-owner='member']`
-   * 的 `margin-inline-start`）。成员不再单独成段之后它没有作用对象了：执行流并进了
-   * 名册里那一位自己的卡（`design.md` D10）。
-   *
-   * 吸附不到落点时那一段仍会在顶层出现（D14），**但那时也不缩进**——缩进说的是
-   * "被名册里那一位派出来的"，而名册此刻不在场，这句话无从说起。
-   */
+  /* 外部运行时那一段与本产品自己那一段同一条左缘：段与段之间不靠缩进表达从属。 */
   --assistant-content-inset: 0px;
   display: flex;
   flex-direction: column;
@@ -747,7 +740,6 @@
  */
 .turnState[data-turn-state='thinking'],
 .turnState[data-turn-state='awaiting-activity'],
-.turnState[data-turn-state='awaiting-member'],
 .turnState[data-turn-state='running'] {
   --tone: var(--tone-blue);
 }

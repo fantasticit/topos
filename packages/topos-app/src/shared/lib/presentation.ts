@@ -16,7 +16,7 @@
  * |---|---|---|---|---|---|
  * | `ProcessCard` | 图标+色调+标题+摘要+标签+状态 | markdown / 普通正文 / 纯文本 | — | — | — |
  * | 清单卡（硬切 C4 起由插件描述符画） | 图标+标题+"3/7" | — | — | 归属 / 受阻 | 每项：标记+标题+标签+状态 |
- * | `TeamBoard` | — | 留言正文 | — | — | 名册：图标+名字+专家+状态 |
+ * | 名册卡（现由 owner 的实时卡实例画） | — | 留言正文 | — | — | 名册：图标+名字+专家+状态 |
  * | `FileRow` | 图标+名字+大小 | — | — | — | — |
  * | `NoticeRow` | — | 一句话+码 | — | — | — |
  * | `ExpertCardPreview` | 图标+色调+名字 | 描述 | **未知键照列** | 工具名 | — |
@@ -38,11 +38,16 @@
  *  3. **认不出的不硬造**。给不出标题的描述就不是描述：那时退回通用提示行
  *     （`AppTranscript` 的兜底），而不是画一张无名卡。
  */
-import { PRESENTATION_FIELD, isDerivedSessionId } from '@topos/core/protocol';
+import {
+  DISPLAY_INSTANCE_PAYLOAD_LIMIT,
+  PRESENTATION_FIELD,
+  isDerivedSessionId,
+} from '@topos/core/protocol';
 
 import { iconKeyOf, toneOf, type AgentIconKey, type AgentTone } from './agent-identity.js';
 import {
   activityOf,
+  avatarIconSeedOf,
   avatarSeedOf,
   correlationKeyOf,
   markOf,
@@ -146,6 +151,8 @@ export interface Presentation {
   readonly blocks: readonly PresentationBlock[];
   /** 身份章种子（U7）：平台从它算头像与色调。 */
   readonly avatarSeed?: string | undefined;
+  /** 身份章的图标种子（色调仍按 `avatarSeed`）。 */
+  readonly avatarIconSeed?: string | undefined;
   /** 跨插件去重键（U7）。 */
   readonly correlationKey?: string | undefined;
   readonly activity?: PresentationActivity | undefined;
@@ -329,6 +336,39 @@ const CONTROL_LIMIT = 128;
 export interface PresentationControl {
   readonly key?: string | undefined;
   readonly absorbsToolCallId?: string | undefined;
+  /** 实时卡实例（design §23.22）：只与 `key` 一起生效；形状不对或载荷超限即缺席（按通用卡画）。 */
+  readonly instance?: PresentationInstance | undefined;
+}
+
+export interface PresentationInstance {
+  readonly surface: string;
+  readonly group?: string | undefined;
+  readonly payload: unknown;
+}
+
+/** 实时卡实例载荷上限（UTF-8 字节），与协议层同值。 */
+const INSTANCE_PAYLOAD_LIMIT = DISPLAY_INSTANCE_PAYLOAD_LIMIT;
+
+function payloadFits(payload: unknown): boolean {
+  try {
+    const text = JSON.stringify(payload);
+    return text !== undefined && new TextEncoder().encode(text).length <= INSTANCE_PAYLOAD_LIMIT;
+  } catch {
+    return false;
+  }
+}
+
+function instanceOf(value: unknown): PresentationInstance | undefined {
+  const record = recordOf(value);
+  const surface = controlOf(record?.surface);
+  if (record === undefined || surface === undefined || !('payload' in record)) {
+    return undefined;
+  }
+  const group = record.group === undefined ? undefined : controlOf(record.group);
+  if ((record.group !== undefined && group === undefined) || !payloadFits(record.payload)) {
+    return undefined;
+  }
+  return { surface, ...(group === undefined ? {} : { group }), payload: record.payload };
 }
 
 function controlOf(value: unknown): string | undefined {
@@ -341,9 +381,11 @@ export function presentationControlOf(value: unknown): PresentationControl {
   const record = recordOf(value);
   const key = controlOf(record?.key);
   const absorbsToolCallId = controlOf(record?.absorbsToolCallId);
+  const instance = key === undefined ? undefined : instanceOf(record?.instance);
   return {
     ...(key === undefined ? {} : { key }),
     ...(absorbsToolCallId === undefined ? {} : { absorbsToolCallId }),
+    ...(instance === undefined ? {} : { instance }),
   };
 }
 
@@ -387,6 +429,7 @@ function filesFieldOf(raw: unknown): Pick<Presentation, 'files'> {
 /** 活动与身份那几格（U7）。读不出的一律当缺席。 */
 function activityFieldsOf(record: Record<string, unknown>): Partial<Presentation> {
   const avatarSeed = avatarSeedOf(record.avatar);
+  const avatarIconSeed = avatarIconSeedOf(record.avatar);
   const correlationKey = correlationKeyOf(record.correlation);
   const activity = activityOf(record.activity);
   const placement = placementOf(record.placement);
@@ -394,6 +437,7 @@ function activityFieldsOf(record: Record<string, unknown>): Partial<Presentation
   return {
     ...(status === undefined ? {} : { status }),
     ...(avatarSeed === undefined ? {} : { avatarSeed }),
+    ...(avatarIconSeed === undefined ? {} : { avatarIconSeed }),
     ...(correlationKey === undefined ? {} : { correlationKey }),
     ...(activity === undefined ? {} : { activity }),
     ...(placement === undefined ? {} : { placement }),

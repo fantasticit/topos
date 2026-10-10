@@ -4,8 +4,7 @@
  * **一个色值字面量都没有**（`rules/frontend-theming.md`）：全部走 `tokens.css` 的通道
  * 与档位，`--tone` 由元素上的 `data-tone` 落（`tokens.css` 里那张映射表）。
  *
- * 这一节挂在两种形态的面板里（`ActiveDock` 的 `GenericDock` 与 `TeamActivityPanel`），
- * 两处共用这一份样式，与共用同一个组件是同一条理由。
+ * 这一节只挂在 `ActiveDock` 里。
  */
 
 .section {

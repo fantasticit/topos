@@ -68,7 +68,7 @@ describe('卡头状态字的色调档', () => {
         status: 'done',
       }),
     ]);
-    const view = activeDockViewOf(rows, []);
+    const view = activeDockViewOf(rows);
     expect(view.items).toHaveLength(0);
     expect(view.progress).toEqual({ done: 0, total: 0 });
   });

@@ -4,10 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConversationMonitor } from '@/app/composition/ConversationMonitor.js';
 import type { InspectorSectionsInput } from '@/app/composition/InspectorSections.js';
-import type { TeamBoardData } from '@/features/conversation/model/index.js';
 import type { PluginInspectorSurface } from '@/features/capabilities/data/plugin-catalog.js';
 import type { FileEntry } from '@/features/file-sources/index.js';
 import { asFileEntry } from '@/../test/fixtures/file-entries';
+import type { GuiRow } from '@/features/conversation/model/index.js';
+
+import { activityRows } from '../../fixtures/plugin-activity.js';
 
 vi.mock('@/features/conversation/index.js', () => ({
   ActiveDock: () => <div data-active-dock-stub="true" />,
@@ -44,8 +46,6 @@ afterEach(() => {
   cleanup();
   globalThis.MessageChannel = NativeMessageChannel;
 });
-
-const board = {} as TeamBoardData;
 
 function section(
   overrides: Partial<PluginInspectorSurface> & Pick<PluginInspectorSurface, 'id' | 'title'>,
@@ -99,17 +99,12 @@ function fileOf(id: string) {
   });
 }
 
-function monitor(sections: InspectorSectionsInput, files: readonly FileEntry[] = []) {
-  return (
-    <ConversationMonitor
-      rows={[]}
-      tree={[]}
-      files={files}
-      sessionId="s1"
-      board={board}
-      sections={sections}
-    />
-  );
+function monitor(
+  sections: InspectorSectionsInput,
+  files: readonly FileEntry[] = [],
+  rows: readonly GuiRow[] = [],
+) {
+  return <ConversationMonitor rows={rows} files={files} sessionId="s1" sections={sections} />;
 }
 
 const ports = new Map<string, TestPort>();
@@ -338,5 +333,34 @@ describe('会话检视分区槽', () => {
     expect(sectionElement('two')?.hasAttribute('inert')).toBe(true);
     expect(sectionElement('one')?.querySelector('[data-inspector-count]')?.textContent).toBe('2');
     expect(sectionElement('one')?.querySelector('iframe')).not.toBeNull();
+  });
+
+  /*
+   * 让位（design §23.22）：分区报了 `absorbsActivity` 且可见时，「任务」分区不再重复它所属插件的
+   * 活动行；与它无依赖关系的插件的行照常在——插件不能借这一格藏别人的行。
+   */
+  it('分区报了替活动行说话且可见时，任务分区让出它所属插件的行，别家的行照常在', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const owner = '@fixture/section-owner';
+    const surfaces = [section({ id: 'absorbing', title: '替身', visibleWhen: 'when-active' })];
+    const own = activityRows([{ key: 'a', owner, status: 'running' }]);
+    const view = render(monitor({ surfaces, bridge: okBridge() }, [], own));
+    await waitFor(() => expect(view.container.querySelector('iframe')).not.toBeNull());
+    expect(view.container.querySelector('[data-monitor-module="tasks"]')).not.toBeNull();
+
+    // 可见、但明说不替活动行说话：照常在。
+    await report('absorbing', { active: true, absorbsActivity: false });
+    expect(view.container.querySelector('[data-monitor-module="tasks"]')).not.toBeNull();
+
+    await report('absorbing', { active: true, absorbsActivity: true });
+    expect(view.container.querySelector('[data-monitor-module="tasks"]')).toBeNull();
+
+    const others = activityRows([{ key: 'b', owner: '@fixture/unrelated', status: 'running' }]);
+    view.rerender(monitor({ surfaces, bridge: okBridge() }, [], [...own, ...others]));
+    expect(view.container.querySelector('[data-monitor-module="tasks"]')).not.toBeNull();
+
+    await report('absorbing', { active: false, absorbsActivity: true });
+    view.rerender(monitor({ surfaces, bridge: okBridge() }, [], own));
+    expect(view.container.querySelector('[data-monitor-module="tasks"]')).not.toBeNull();
   });
 });

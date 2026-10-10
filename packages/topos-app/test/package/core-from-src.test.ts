@@ -21,7 +21,6 @@ import { TEST_ALIAS } from '../../vitest.alias.js';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const coreSrc = path.resolve(packageRoot, '../topos-core/src');
 const doctorSrc = path.resolve(packageRoot, '../topos-doctor/src');
-const teamSrc = path.resolve(packageRoot, '../topos-plugin-team/src');
 
 /**
  * 界面引得动的入口 → 它所在包的 `src/`。界面只许引这几个（见 `.eslintrc.cjs`）。
@@ -30,10 +29,6 @@ const teamSrc = path.resolve(packageRoot, '../topos-plugin-team/src');
  * `no-restricted-imports` 与 `dependency-audit.test.ts` 的白名单两道各挡一遍。它在这里
  * 是为了让几份投影与转录用例真的拿 core 的实现去造事件，而不是在界面这一侧抄一份副本。
  * 它同样要指到 `src`：对着一份过期构建对账，与不对账没有区别。
- *
- * `@topos/plugin-team/cursor` 是黑板未读游标那一个模块——**未读的判据全仓只有这一份**，
- * 界面与运行时引的是同一个文件。它必须指到 `src`：指到 `dist` 的话，把判据在源码里
- * 改坏，界面这几十条用例照样全绿，而"只有一份"这句话立刻退化成"只有一份过期的"。
  */
 const SRC_OF: Readonly<Record<string, string>> = {
   '@topos/core/protocol': coreSrc,
@@ -42,14 +37,6 @@ const SRC_OF: Readonly<Record<string, string>> = {
   '@topos/core/plugin-commands': coreSrc,
   '@topos/core': coreSrc,
   '@topos/doctor': doctorSrc,
-  '@topos/plugin-team/surface': teamSrc,
-  '@topos/plugin-team/cursor': teamSrc,
-  /*
-   * `@topos/plugin-team/member-ref` 是成员 `ref` 的格式那一个模块——**造与解全仓只有
-   * 这一份**，界面与运行时用的是同一个文件。它必须指到 `src`，理由与上一格逐字相同：
-   * 指到 `dist` 的话，把 `memberOfRef` 在源码里改坏，界面这几十条用例照样全绿。
-   */
-  '@topos/plugin-team/member-ref': teamSrc,
 };
 
 /**

@@ -39,7 +39,6 @@ export const FAKE_FILE_CATALOG = pluginCatalogRowsOf([FAKE_FILE_SOURCE_PLUGIN]);
 
 const FAKE_PLUGINS: readonly { readonly id: string; readonly controls: readonly string[] }[] = [
   { id: 'fixture.desktop-pet', controls: ['desktop-pet.pets.list'] },
-  { id: 'fixture.team', controls: ['team.blackboard.read'] },
   FAKE_FILE_SOURCE_PLUGIN,
 ];
 

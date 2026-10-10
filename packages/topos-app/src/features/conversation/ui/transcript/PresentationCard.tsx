@@ -10,7 +10,7 @@ import {
 import { DerivedSessionLogEntry } from '@/features/conversation/ui/transcript/DerivedSessionLogView.js';
 import { ProcessShell } from '@/features/conversation/ui/transcript/ProcessShell.js';
 import processStyles from '@/features/conversation/ui/transcript/process-card.module.css';
-import { expertIdentityOf } from '@/shared/lib/agent-identity.js';
+import { seededIdentityOf } from '@/shared/lib/agent-identity.js';
 import type {
   Presentation,
   PresentationBlock,
@@ -63,8 +63,8 @@ function CardIcon(props: { view: Presentation; stalled: boolean }) {
     return (
       <AgentAvatar
         fill
-        agent={props.view.avatarSeed}
-        icon={expertIdentityOf(props.view.avatarSeed).icon}
+        agent={props.view.avatarIconSeed ?? props.view.avatarSeed}
+        icon={seededIdentityOf(props.view.avatarSeed, props.view.avatarIconSeed).icon}
       />
     );
   }
@@ -134,7 +134,9 @@ export function PresentationCard(props: { view: Presentation } & PresentationCar
         'data-status': view.status ?? view.activity?.status,
         // 身份章种子在时色调随身份走（与头像同一套算法），否则取描述符的色调。
         'data-tone':
-          view.avatarSeed === undefined ? view.tone : expertIdentityOf(view.avatarSeed).tone,
+          view.avatarSeed === undefined
+            ? view.tone
+            : seededIdentityOf(view.avatarSeed, view.avatarIconSeed).tone,
         // 降级后落到哪一枚必须看得见：不然"降级了"和"崩了"在外面长得一样。
         'data-presentation-icon': view.icon,
         'data-presentation-blocks': String(body.length),

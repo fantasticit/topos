@@ -56,7 +56,7 @@ export function SummonCatalogPane(props: {
   onRemove?: ((ref: SummonRef) => Promise<boolean | void>) | undefined;
   /**
    * 这张卡能不能在调用方那儿改，**以及点了之后做什么——判据与动作是同一格**
-   * （`@topos/ui` 的 `TeamCatalogSlotProps.editActionOf`，那儿写着为什么不拆成两格）。
+   * ——拆成两格的话，「摆了编辑入口却没有动作」这一档就可能出现。
    * **给不出即那张卡上不摆编辑入口。**
    */
   editActionOf?: ((card: SummonCard) => (() => void) | undefined) | undefined;
