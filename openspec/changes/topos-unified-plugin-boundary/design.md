@@ -3425,3 +3425,25 @@ project, access{level,extraDirs?}, member, sessionId, workspaceId, signal, onPro
 **未完成（台账 Team 行保持「待迁出」）**：App 的 C6-5 / C6-6 / C6-7（§23.18，两项待裁决）与 App 对 `@topos/plugin-team`
 的依赖；因此 Work（App 的 `@topos/plugin-work/wire` 过渡入口仍被团队活动面板等使用）与 Subagent（删包闭包仍被 App 的 Team
 依赖挡住，Host / CLI 已不挡）两行也不满足关闭判据。
+
+### 23.21 硬切 C8-4 External 召唤接管落地记录（2026-10-09）
+
+分支 `feat/plugin-hardcut-external-agent-runtime`。诊断 `diagnostics/hardcut-c8-external-agent.md` §8 C8-4。
+
+- **node-api**：删 `PluginSummonRuntimeBinding` 与 `PluginSummonResolution.runtimeBinding`；解释结果增 `unrouted?: { message }`
+  （这一位不由主模型作答，装配到它即 `SUMMON_NOT_ROUTED`，文字原样用提供方那一句）；提供方增可选
+  `transition(ctx: PluginSummonTransitionContext)`，`ctx = { workspace, sessionId, previous?, next?, slots, commit() }`，`previous/next`
+  只给本目录的条目。
+- **runtime**：`transitionPluginSummon(registry, change, commit, enabled)`——只问在运行且实现了 `transition` 的提供方，前一位的提供方
+  在外层（先收回）、后一位的在内层（再接管），同一提供方只问一次；每层 `commit` 恰好一次，否则 `SummonTransitionCommitError`。
+- **Host**：`applySummon` 在改选锁内先 `resolveSummon` 校验、再 `transitionPluginSummon`（`slots` 按启用集合裁），最内层写会话文档与
+  `summon.selected` 留痕；不再认识外部运行时、绑定或其事件。
+- **Team**：召唤提供方的 `transition` 经成员运行时槽找承担档案运行方式的**恰好一个**贡献者调可选 `adoptSession`（G7 契约增
+  `MemberRuntimeSessionRequest`），其余实现了接管的贡献者收到不带档案的请求（收回）；外部运行方式档案的 `resolve` 回 `unrouted`。
+  G7 任务增 `correlationKey`（工作项标识），供 C6-6 把成员过程帧并入团队卡。
+- **External**：`summon-session.ts` 承接原 Host 绑定逻辑；留痕事件改 `plugin.<key>.binding`（封存 `none`/`none`）；成员任务存
+  `correlationKey` 并在每一帧 `present()` 带 `correlation.key`。召唤来的绑定**不写会话归属**：归属事实不随取消召唤撤销，写了会让
+  取消召唤后的下一句被拒；External 缺席时的 fail-closed 由 `unrouted` 兜住。
+- **偏差**：①不在召唤里的会话改选（例如固定引擎会话改召唤专家包）不再清掉固定引擎绑定——此前 Host 一律清；固定引擎会话本身由
+  C8-6 删除。②Team 停用时取消召唤无法通知 External 解绑（tasks「已知口子」）。③召唤 RPC 码 `SUMMON_RUNTIME_NOT_BOUND` 改为通用
+  `SUMMON_NOT_ROUTED`；新增歧义并入 `SUMMON_NEEDS_CAPABILITY`。

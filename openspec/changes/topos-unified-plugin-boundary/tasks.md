@@ -1149,13 +1149,22 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         `topos run --session` 一律拒绝（`SESSION_HOLDER_UNAVAILABLE`，CLI 退出码 2），CLI 插件命令的会话也记归属。
         变异：不持久归属 红 2、缺席放行 红 2、按内存认领代替日志事实 红 3、不限只问归属者 红 1、CLI 不拦 红 1、
         CLI 不记归属 红 1。
-  - [ ] 10.13.2 C8-4 Team 成员委托与召唤（等 C6 slot）：`member-external-delegate.ts`、`summon-external-runtime.ts`、
-        `run-wiring-team.ts`、`agent-delegate.ts` 的 external 分支、`external-agent-scope.ts`，及 Host 侧对应用例与
-        `external-conversation-fixture.ts` / `external-poll.ts` / `external-wire-fixture.ts`。
-        C6 第一阶段已完成其中一半：成员运行时槽（G7，`@topos/plugin-team.member-runtimes`，API 见 design §23.20）已提供，
-        External 已贡献 `local-cli`（`member-runtime.ts`），`member-external-delegate.ts` / `run-wiring-team.ts` /
-        `agent-delegate.ts` 已删除。**C8-4 剩余**：`summon-external-runtime.ts`（召唤外部运行方式档案时的会话绑定，现读提供方的
-        `runtimeBinding`）移入 External 并删除 `runtimeBinding` 过渡字段、`external-agent-scope.ts` 与对应 Host 用例。
+  - [x] 10.13.2 C8-4 Team 成员委托与召唤（2026-10-09，design §23.21）：C6 第一阶段已删 `member-external-delegate.ts` /
+        `run-wiring-team.ts` / `agent-delegate.ts` 并提供 G7 槽；本片删 Host `summon-external-runtime.ts`、`external-agent-scope.ts`
+        （并入 C8-6 待删的 `legacy-external-session.ts`）与 node-api 过渡字段 `runtimeBinding` / `PluginSummonRuntimeBinding`，
+        Host 召唤留痕不再写 `topos.external-agent.binding`。新通用原语：召唤提供方可选 `transition(ctx)`（改选前后涉及本目录时由平台在
+        改选锁内调用，`commit()` 恰好一次，带进程级 `slots`；runtime `transitionPluginSummon`），解释结果 `unrouted:{message}`（装配时
+        `SUMMON_NOT_ROUTED`）。Team 的召唤提供方经 G7 找恰好一个 `local-cli` 贡献者调可选 `adoptSession`，其余收回；缺席 / 歧义
+        `SUMMON_NEEDS_CAPABILITY`、A2A `SUMMON_RUNTIME_UNSUPPORTED`（三段式随迁 Team）；External 的 `adoptSession` 迁入原绑定逻辑
+        （那一档取当下那一条、同位不动、落定失败恢复、解绑掐在飞任务、`SUMMON_RUNTIME_UNAVAILABLE`，留痕改为 owner 命名空间
+        `binding` 事件）。G7 任务增 `correlationKey`（= 工作项标识），External 成员任务的每一帧 `present()` 带 `correlation.key`。
+        **回归修复**：召唤来的绑定不再写会话归属（`holdSession`），否则取消召唤后下一句被 `SESSION_HOLDER_UNAVAILABLE` 拒绝。
+        Host 用例迁 acceptance `summon-external-runtime-wire`（Team + External 真实目录，16 条，含 External 停用时召唤被拒、召唤后停用
+        下一句不交主模型）。变异（均逐字节还原）：G7 歧义仍选第一个 Team 红 1；档案交给所有贡献者（跨 owner）Team 红 2；Host 槽不按
+        启用集合（External 停用仍解析出运行时）验收红 1；装配不读 `unrouted` Host 红 1 + 验收红 2；不核对 commit Runtime 红 1；
+        帧不带归并键 External 红 1；召唤绑定仍写归属 验收红 1。
+        **未做**：`external-conversation-fixture.ts` / `external-poll.ts` / `external-wire-fixture.ts` 仍被 Host 的
+        `external-agent` / `external-startup-failure` / `external-thinking-live` 与验收包十余条用例共用，随 C8-6/C8-7 一并迁。
   - [ ] 10.13.3 C8-6 App owner surfaces（先出 UX 初稿）：`features/external-agent/**`、实时帧类型
         `topos.external-agent.message`（App 按它画具名回复）、Host `legacy-external-session.ts`（`session.create.engine` /
         列表 `engine` / `hasExternalTasks` / `configureExternalSession`）、`external-agent-rpc.ts`、App 附注读回约定；插件停用时
@@ -1217,8 +1226,8 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   `agent-extension-wiring.test.ts`）守着。
 - **命令行不再带队**（C6-4，design §23.4）：`TOPOS_TEAM` 删除，CLI 没有召唤入口，Team 的运行贡献在 CLI 下不交团队与管理面配置。
 - **Team 停用时 External 显示 degraded**（C6-4）：External 消费 Team 的成员运行时槽并声明可选依赖，平台按「可选依赖缺失」判定。
-- **外部运行时接管仍由宿主胶水完成**（C6-3 过渡）：Team 的召唤提供方对外部运行方式的档案交 `runtimeBinding`，Host 的
-  `summon-external-runtime.ts` 据它绑定 External 会话；C8-4 移入 External 后删除 `runtimeBinding`。
+- **外部运行时接管已归 owner**（C8-4）：Team 经召唤 `transition` + G7 `adoptSession` 交 External 绑定；Team 停用时取消召唤
+  无法通知 External 解绑（提供方不在运行），旧绑定会继续被认领，直到 Team 重新启用后再改选一次——平台不替插件解绑，如实记录。
 - **App 成员卡过渡期仍直读成员帧**（C6-1）：经 `@topos/plugin-team/browser` 的 `memberFramePayloadOf`，C6-6 按 §23.18 裁决改造后删除。
 - **会话检视分区槽生产零插件贡献**（G5 引入）：平台原语与合成夹具 Wire 已就绪，但任务 / 产出 / 团队三个分区仍由 App
   自带绘制（占 order 100/200/300）。C4 判定「任务」分区已是通用活动投影、不再迁（见上），产出 / 团队由 C3c / C6-5 迁移。
