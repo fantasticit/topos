@@ -28,7 +28,7 @@ import { openSessionContext } from '@topos/core';
 import { prepareExternalInputReferences } from '@topos/plugin-external-agent/node';
 import { materializePluginExternalInput } from '@topos/plugin-runtime';
 import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
-import { ToposHost } from '@host-test/test-host.js';
+import { ToposHost } from '../fixtures/external-test-host.js';
 
 let cleanup: (() => Promise<void>) | undefined;
 /** 这次 fixture 的家目录。两份技能要种在同一层，否则测不出"两处各换各的"。 */

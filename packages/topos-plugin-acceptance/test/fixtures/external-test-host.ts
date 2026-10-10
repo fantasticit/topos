@@ -4,7 +4,7 @@ import { externalAgentPlugin } from '@topos/plugin-external-agent';
 import type { PluginRegistrar, RegistrationHandle } from '@topos/plugin-node-api';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
-import { TEST_PLUGIN_CATALOG } from './capability-fixture.js';
+import { OFFICIAL_PLUGIN_CATALOG } from './official-plugin-catalog.js';
 
 /** 需要随仓插件行为的纵向用例统一从真实 manifest 夹具装配宿主。 */
 export class ToposHost extends RuntimeToposHost {
@@ -13,7 +13,7 @@ export class ToposHost extends RuntimeToposHost {
       ...options,
       pluginContributions: options.pluginContributions ?? externalPluginContributions(),
     });
-    installPluginCatalog(this, TEST_PLUGIN_CATALOG);
+    installPluginCatalog(this, OFFICIAL_PLUGIN_CATALOG);
   }
 }
 

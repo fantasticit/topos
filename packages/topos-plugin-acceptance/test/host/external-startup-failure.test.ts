@@ -4,10 +4,10 @@ import os from 'node:os';
 import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { upsertExternalProfile } from '@topos/plugin-external-agent';
-import { ToposHost } from '@test/test-host.js';
+import { ToposHost } from '../fixtures/external-test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { replayHistoryInto } from '@/history-replay.js';
-import { pollExternal } from '@test/external-poll.js';
+import { pollExternal } from '../fixtures/external-poll.js';
 
 it.each(['claude', 'codex', 'gemini', 'antigravity'] as const)(
   '%s 真实子进程启动失败的原文进入 @ 对话和历史回放',

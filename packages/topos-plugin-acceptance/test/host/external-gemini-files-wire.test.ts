@@ -5,11 +5,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
-import { ToposHost } from '@host-test/test-host.js';
+import { ToposHost } from '../fixtures/external-test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
-import { mixedSupervisor } from '@host-test/external-conversation-fixture.js';
+import { mixedSupervisor } from '../fixtures/external-conversation-fixture.js';
 
 import { externalWithArtifactContributions } from '../fixtures/artifact-host.js';
 import { upsertExternalProfile } from '@topos/plugin-external-agent';

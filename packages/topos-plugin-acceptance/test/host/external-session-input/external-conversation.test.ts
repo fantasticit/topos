@@ -1,5 +1,5 @@
 import { EXTERNAL_RESULT_EVENT } from '@topos/plugin-external-agent';
-import { mixedSupervisor, promptBody } from '@host-test/external-conversation-fixture.js';
+import { mixedSupervisor, promptBody } from '../../fixtures/external-conversation-fixture.js';
 import { externalProjectNote } from '../../fixtures/external-project-note.js';
 import { mkdtemp, rm, mkdir, realpath, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import os from 'node:os';
 import { expect, it } from 'vitest';
 import { readExternalBinding } from '@topos/plugin-external-agent';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
-import { ToposHost } from '@host-test/test-host.js';
+import { ToposHost } from '../../fixtures/external-test-host.js';
 import { dispatchControl } from '@/control.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { replayHistoryInto } from '@/history-replay.js';
@@ -421,4 +421,4 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
     await rm(home, { recursive: true, force: true });
   }
 });
-import { pollExternal } from '@host-test/external-poll.js';
+import { pollExternal } from '../../fixtures/external-poll.js';

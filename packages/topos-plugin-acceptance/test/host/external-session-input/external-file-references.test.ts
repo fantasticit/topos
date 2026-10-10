@@ -7,9 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
-import { ToposHost } from '@host-test/test-host.js';
-import { mixedSupervisor } from '@host-test/external-conversation-fixture.js';
-import { pollExternal } from '@host-test/external-poll.js';
+import { ToposHost } from '../../fixtures/external-test-host.js';
+import { mixedSupervisor } from '../../fixtures/external-conversation-fixture.js';
+import { pollExternal } from '../../fixtures/external-poll.js';
 import { externalProjectNote } from '../../fixtures/external-project-note.js';
 
 function submitWith(host: ToposHost, text: string, project: string) {

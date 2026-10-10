@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { describe, expect, it } from 'vitest';
-import { ToposHost } from '@test/test-host.js';
+import { ToposHost } from '../fixtures/external-test-host.js';
 import { dispatchControl } from '@/control.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
@@ -95,4 +95,4 @@ describe('桌面外部引擎接线', () => {
     }
   });
 });
-import { pollExternal } from '@test/external-poll.js';
+import { pollExternal } from '../fixtures/external-poll.js';
