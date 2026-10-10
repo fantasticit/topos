@@ -11,9 +11,7 @@ import {
   DOCK_PER_OWNER_LIMIT,
   type DockPlugins,
 } from '@/features/conversation/model/activity/active-dock.js';
-import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { ActiveDock, type DockPluginInfo } from '@/features/conversation/ui/activity/ActiveDock.js';
-import type { WorkItemView } from '@topos/plugin-work/wire';
 
 import { activityRows, FIXTURE_OWNER } from '../../../fixtures/plugin-activity.js';
 
@@ -75,15 +73,7 @@ describe('活动面板：总进度', () => {
    * （不做「每位成员各自的 n/m」与累计消息计数）。不要把它算进变异检验成绩。
    */
   it('不出现按成员分的进度、也不出现累计消息计数', () => {
-    const member: GuiRow = {
-      id: 'member::侦查手::m1',
-      kind: 'member',
-      seq: 1,
-      frozen: false,
-      name: '侦查手',
-      status: 'running',
-    };
-    render(<ActiveDock rows={[member]} />);
+    render(<ActiveDock rows={activityRows([{ key: 'a', status: 'running' }])} />);
     const panel = document.querySelector('[data-active-dock]');
     expect(panel?.querySelector('[data-dock-member-progress]')).toBeNull();
     expect(panel?.querySelector('[data-dock-message-count]')).toBeNull();
@@ -153,70 +143,5 @@ describe('活动面板：每插件上限与停用', () => {
       <ActiveDock rows={rows} plugins={infoOf({ disabled: (owner) => owner === FIXTURE_OWNER })} />,
     );
     expect(document.querySelector('[data-dock-disabled]')).toBeNull();
-  });
-});
-
-describe('活动面板：过渡期成员行的依赖那一格', () => {
-  function itemOf(overrides: Partial<WorkItemView> & { readonly id: string }): WorkItemView {
-    return {
-      title: `任务 ${overrides.id}`,
-      status: 'pending',
-      scope: 'session',
-      assignee: 'topos.team.member',
-      ...overrides,
-    };
-  }
-
-  const member: GuiRow = {
-    id: 'member::侦查手::t3',
-    kind: 'member',
-    seq: 1,
-    frozen: false,
-    name: '侦查手',
-    status: 'running',
-  };
-
-  function dependsNode(): Element | null | undefined {
-    return document
-      .querySelector(`[data-dock-row="${member.id}"]`)
-      ?.parentElement?.querySelector('[data-dock-row-depends]');
-  }
-
-  it('单前置画成一条连线，条数与还差几项都摆在结构上', () => {
-    const tree = [
-      itemOf({ id: 't1', title: '收集资料' }),
-      itemOf({ id: 't3', status: 'blocked', dependsOn: ['t1'] }),
-    ];
-    render(<ActiveDock rows={[member]} tree={tree} />);
-    const depends = dependsNode();
-    expect([
-      depends?.getAttribute('data-depends-shape'),
-      depends?.getAttribute('data-depends-count'),
-      depends?.getAttribute('data-depends-pending'),
-    ]).toEqual(['link', '1', '1']);
-  });
-
-  it('多前置画成一次汇合', () => {
-    const tree = [
-      itemOf({ id: 't1', title: '收集资料' }),
-      itemOf({ id: 't2', title: '整理提纲' }),
-      itemOf({ id: 't3', status: 'blocked', dependsOn: ['t1', 't2'] }),
-    ];
-    render(<ActiveDock rows={[member]} tree={tree} />);
-    const depends = dependsNode();
-    expect([
-      depends?.getAttribute('data-depends-shape'),
-      depends?.getAttribute('data-depends-count'),
-      depends?.getAttribute('data-depends-pending'),
-    ]).toEqual(['join', '2', '2']);
-  });
-
-  it('悬空的前置照样摆这一格，但整块文字里不出现那个标识', () => {
-    const tree = [itemOf({ id: 't3', dependsOn: ['op4qu3-not-on-tree'] })];
-    render(<ActiveDock rows={[member]} tree={tree} />);
-    const depends = dependsNode();
-    expect(depends).not.toBeNull();
-    expect(depends?.textContent?.includes('op4qu3-not-on-tree')).toBe(false);
-    expect(depends?.getAttribute('title')?.includes('op4qu3-not-on-tree')).toBe(false);
   });
 });

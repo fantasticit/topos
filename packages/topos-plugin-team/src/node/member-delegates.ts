@@ -342,9 +342,11 @@ export function memberDelegateFor(options: MemberDelegateOptions): MemberDelegat
   if (options.profile.runtime.kind === 'topos') {
     return undefined;
   }
-  const delegate =
-    options.profile.runtime.kind === 'local-cli'
-      ? localRuntimeDelegate(options)
-      : a2aDelegate(options);
-  return Object.assign(delegate, { execution: memberExecutionOf(options.profile) });
+  const local = options.profile.runtime.kind === 'local-cli';
+  const delegate = local ? localRuntimeDelegate(options) : a2aDelegate(options);
+  return Object.assign(delegate, {
+    execution: memberExecutionOf(options.profile),
+    // 本机那一家在哪个目录里干活（成员卡抬头那一格）；远程服务没有本机目录。
+    ...(local ? { project: options.profile.workdir ?? options.cwd } : {}),
+  });
 }

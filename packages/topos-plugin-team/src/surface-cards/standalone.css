@@ -1,0 +1,12 @@
+/* 成员卡界面：透明底、无外边距，高度由内容决定（平台按上报的高度给落点）。 */
+html,
+body,
+#root {
+  margin: 0;
+  background: transparent;
+}
+
+body {
+  color: hsl(var(--foreground));
+  font-family: var(--font-sans, Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif);
+}

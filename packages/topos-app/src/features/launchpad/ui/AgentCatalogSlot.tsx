@@ -14,9 +14,9 @@ import { SummonCatalogPane } from './SummonCatalog.js';
  *
  * ## 为什么要这一层，而不是把 `SummonCatalogPane` 直接塞进那个位置
  *
- * 与 `TeamCatalogSlot` 逐字同一个理由，外加一条：**「这一位是运行时的影子，不列」
- * 这件事只有页面答得出来。** 判据要看档案的运行方式与 agent 名，而宿主这份清单上
- * 没有这两栏（整段依据在 `@topos/plugin-team` 的 `isRuntimeShadow` 上）。
+ * **因为「改过了」得有人去重新取一次清单**（宿主那份 `summon.list` 没有推送），外加一条：
+ * **「这一位是运行时的影子，不列」这件事只有页面答得出来。** 判据要看档案的运行方式与
+ * agent 名，而宿主这份清单上没有这两栏（整段依据在提供这批条目的插件那一侧）。
  *
  * 另外两件同样只有页面知道：改这一位要读回一整份档案再开表单，删这一位走的是
  * `agent.remove`（它还要连带清掉那份专家资产）。**宿主那条 `summon.remove` 不认自建
@@ -46,7 +46,7 @@ export function AgentCatalogSlot(props: {
   onRemove?: ((ref: SummonRef) => Promise<boolean | void>) | undefined;
 }) {
   /*
-   * **刷新函数进 ref，依赖里只留 `revision`**（与 `TeamCatalogSlot` 同一条）：
+   * **刷新函数进 ref，依赖里只留 `revision`**：
    * `summon.onOpen` 每次父组件重渲都是一个新闭包，写进依赖数组会让这个 effect
    * 每一帧发一次网络请求，而模型流式输出时这棵子树每一帧都重渲。
    */

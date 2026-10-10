@@ -14,10 +14,9 @@ import 'antd/dist/reset.css';
 import './gallery.css';
 import type { Section } from './pane.js';
 import { cardSections } from './sections-cards.js';
-import { panelSections } from './sections-panels.js';
 import { rowSections } from './sections-transcript.js';
 
-const SECTIONS: readonly Section[] = [...rowSections(), ...cardSections(), ...panelSections()];
+const SECTIONS: readonly Section[] = [...rowSections(), ...cardSections()];
 
 function SectionView(props: { section: Section; scheme: ColorScheme }) {
   const { section } = props;

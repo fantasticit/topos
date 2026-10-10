@@ -40,8 +40,8 @@ const WIRE = [
     blockedBy: 'fixture-foundation',
   },
   {
-    id: 'team',
-    packageName: '@topos/plugin-team',
+    id: 'fixture-roster',
+    packageName: '@fixture/plugin-roster',
     enabled: false,
     selfEnabled: false,
     requires: ['fixture-foundation'],
@@ -107,7 +107,7 @@ describe('宿主发来的能力块清单', () => {
     expect(rows.map((one) => one.id)).toEqual([
       'fixture-foundation',
       'fixture-dependent',
-      'team',
+      'fixture-roster',
       'fixture-locked',
       'fixture-pinned',
       'fixture',
@@ -169,7 +169,7 @@ describe('能力块列表', () => {
     ).toEqual([
       '@fixture/plugin-foundation',
       '@fixture/plugin-dependent',
-      '@topos/plugin-team',
+      '@fixture/plugin-roster',
       '@fixture/plugin-locked',
       '@fixture/plugin-pinned',
     ]);
@@ -203,9 +203,9 @@ describe('能力块列表', () => {
     const set = vi.fn();
     render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} onSetEnabled={set} />);
 
-    await user.click(document.querySelector('[data-capability-toggle="team"]')!);
+    await user.click(document.querySelector('[data-capability-toggle="fixture-roster"]')!);
 
-    expect(set.mock.calls).toEqual([['team', true]]);
+    expect(set.mock.calls).toEqual([['fixture-roster', true]]);
   });
 
   it('钉死的那一块根本不给开关，但说得出为什么', () => {
@@ -238,7 +238,7 @@ describe('能力块列表', () => {
 
   /**
    * **裁决一**：停用是**下次运行生效**。本轮的工具表与团章在 `createAgent` 那一刻
-   * 就定死了，中途热插会让「模型可见即已记录」当场断掉（与 `teamAdmin.select` 同源）。
+   * 就定死了，中途热插会让「模型可见即已记录」当场断掉（与召唤选择同源）。
    * 界面必须把这件事说出来，否则用户会以为正在跑的这一轮已经换了装配。
    */
   it('整组标着「下次运行生效」——不说的话用户会以为当场换了装配', () => {

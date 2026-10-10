@@ -16,13 +16,11 @@ import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
 import { PresentationCard } from '@/features/conversation/ui/transcript/PresentationCard.js';
 import { presentationOf } from '@/shared/lib/presentation.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
-import type { WorkItemView } from '@topos/plugin-work/wire';
 import 'antd/dist/reset.css';
 import '@/shared/theme/tokens.css';
 import '@/shared/theme/antd-button.css';
 import '@/shared/ui/markdown.css';
 
-import { row } from './fixtures.js';
 import { Pane } from './pane.js';
 import { previewAgentRows, previewRows, type PreviewItem } from './plugin-cards.js';
 
@@ -85,16 +83,6 @@ const GENERIC = presentationOf({
   ],
 });
 
-/** 过渡期的成员行仍读工作项树（C6 迁走）。 */
-const TREE: readonly WorkItemView[] = [
-  {
-    id: 'wi-a1',
-    title: '查清渠道包的签名要求',
-    status: 'in_progress',
-    assignee: 'topos.team.member',
-  },
-] as unknown as readonly WorkItemView[];
-
 const DOCK_ROWS: readonly GuiRow[] = [
   ...previewRows({
     activities: [
@@ -130,14 +118,6 @@ const DOCK_ROWS: readonly GuiRow[] = [
     ],
   }),
   ...AGENT,
-  row('member', {
-    id: 'member::阿岚::wi-a1',
-    name: '阿岚',
-    expert: 'researcher',
-    preview: '查清渠道包的签名要求',
-    status: 'running',
-    frozen: false,
-  }),
 ];
 
 const CARD_ROWS: readonly GuiRow[] = [
@@ -162,7 +142,7 @@ function Migrated() {
             ['--dock-height' as string]: '0px',
           }}
         >
-          <ActiveDock rows={DOCK_ROWS} tree={TREE} />
+          <ActiveDock rows={DOCK_ROWS} />
         </div>
       </div>
     </ConfigProvider>

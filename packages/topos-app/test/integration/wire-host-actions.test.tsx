@@ -43,14 +43,14 @@ async function waitUntil(predicate: () => boolean): Promise<void> {
 function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost {
   const answers: Record<string, unknown> = {
     'workspace.list': [{ id: 'main', name: 'main' }],
-    /* 「智能体」那一屏由 `team` 这块能力点亮；不给这一行的话它整屏 `return null`。 */
+    /* 目录里至少有一块启用的能力：一块都没有时那一屏整屏 `return null`。 */
     'capability.list': [
       {
-        id: 'team',
+        id: 'fixture-roster',
         enabled: true,
         selfEnabled: true,
         requires: [],
-        packageName: '@topos/plugin-team',
+        packageName: '@fixture/plugin-roster',
       },
     ],
     'session.list-all': rows['session.list'] ?? [],

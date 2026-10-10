@@ -15,6 +15,7 @@ import {
   type InputRequestPlatformPort,
   type InputRequestSurfaceRequest,
 } from './plugin-surface-input-request.js';
+import { performCatalogRead } from './plugin-surface-catalog.js';
 import styles from './plugin-surface-host.module.css';
 import {
   bindSurfacePort,
@@ -47,6 +48,8 @@ interface PluginSurfaceHostProps {
     title: string;
     pulse: number;
     phase?: string | undefined;
+    /** 这段对话带着谁（召唤引用；平台概念，插件据它找召唤目录里那张卡）。 */
+    summon?: Readonly<{ provider: string; id: string }> | undefined;
   }>;
   readonly conversations?:
     | readonly {
@@ -81,6 +84,11 @@ interface PluginSurfaceHostProps {
   /** 接收界面经 `surface.report` 上报的摘要；不给即拒收。 */
   readonly onReport?: ((report: SurfaceReport) => void) | undefined;
   readonly onConversation?: ((workspaceId: string, sessionId: string) => void) | undefined;
+  /**
+   * `conversation.reveal`：把转录滚到**本界面所属插件**自己的那张键控卡；回 `false` 即转录里此刻
+   * 没有那张卡。不给即拒收（design §23.21）。
+   */
+  readonly onReveal?: ((key: string) => boolean) | undefined;
   readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
   readonly onWorkspace?: ((workspaceId: string) => void) | undefined;
   readonly surface: PluginCatalogSurface;
@@ -111,6 +119,7 @@ type SurfacePlatform = Pick<
   | 'navigation'
   | 'onCompose'
   | 'onConversation'
+  | 'onReveal'
   | 'onSaveKeepAwake'
   | 'onWorkspace'
   | 'summons'
@@ -179,10 +188,11 @@ function performRequest(
     return Promise.resolve({ accepted: true });
   }
   if (parsed.capability === 'catalog.read') {
-    if (parsed.input.kind === 'plugin') {
-      return bridge.call('plugin.catalog.read', { id: parsed.input.id });
-    }
-    return Promise.resolve({ items: platform[parsed.input.kind] ?? [] });
+    return performCatalogRead(
+      bridge,
+      parsed.input,
+      (kind) => (platform as unknown as Record<string, readonly unknown[] | undefined>)[kind],
+    );
   }
   if (parsed.capability === 'preference.read') {
     return Promise.resolve({ key: parsed.input.key, value: platform.keepAwake ?? false });
@@ -283,6 +293,11 @@ function performConversationRequest(
     platform.onConversation(target.workspaceId, target.sessionId);
     return Promise.resolve({ accepted: true });
   }
+  if (request.capability === 'conversation.reveal') {
+    return platform.onReveal === undefined
+      ? Promise.reject(new Error('转录定位当前不可用。'))
+      : Promise.resolve({ revealed: platform.onReveal(request.input.key) });
+  }
   if (request.capability === 'conversation.list') {
     return Promise.resolve({
       conversations: (platform.conversations ?? []).map((one) => ({
@@ -318,6 +333,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     ...(props.navigation === undefined ? {} : { navigation: props.navigation }),
     ...(props.onCompose === undefined ? {} : { onCompose: props.onCompose }),
     ...(props.onConversation === undefined ? {} : { onConversation: props.onConversation }),
+    ...(props.onReveal === undefined ? {} : { onReveal: props.onReveal }),
     ...(props.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: props.onSaveKeepAwake }),
     ...(props.onWorkspace === undefined ? {} : { onWorkspace: props.onWorkspace }),
     ...(props.summons === undefined ? {} : { summons: props.summons }),

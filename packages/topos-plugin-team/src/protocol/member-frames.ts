@@ -181,6 +181,8 @@ export interface MemberStartedEvent extends MemberRef {
   readonly task: string;
   /** 这次运行实际采用的执行环境；旧事件中缺席时消费者不得猜测。 */
   readonly execution?: MemberExecutionRuntime;
+  /** 本机执行时它在哪个目录里干活；不在本机即缺席。 */
+  readonly project?: string;
 }
 
 /**
@@ -281,6 +283,7 @@ export interface MemberStartedInput {
   readonly expert: string;
   readonly task: string;
   readonly execution?: MemberExecutionRuntime | undefined;
+  readonly project?: string | undefined;
 }
 
 export function memberStartedEvent(input: MemberStartedInput): MemberStartedEvent {
@@ -291,6 +294,7 @@ export function memberStartedEvent(input: MemberStartedInput): MemberStartedEven
     expert: input.expert,
     task: input.task,
     ...optional('execution', input.execution),
+    ...optional('project', input.project),
   };
 }
 

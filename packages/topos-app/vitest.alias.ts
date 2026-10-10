@@ -51,36 +51,9 @@ export const TEST_ALIAS: Readonly<Record<string, string>> = {
    */
   '@topos/core': path.resolve(here, '../topos-core/src/index.ts'),
   /*
-   * 专家团那个插件包，**只有 `./cursor` 这一个窄入口进得了界面**。
-   *
-   * 它转出的是黑板未读游标那一个模块，模块图闭包只有它自己（全部 import 都是纯类型），
-   * 由 `topos-plugin-team/test/package/cursor-entry.test.ts` 钉住。界面引它，是为了让
-   * 未读的判据（`unreadCountOf`）**只有一份**——从前界面另抄了一份，而那份的注释声称
-   * 有宿主用例守着，实际上没有：那条用例数的是运行时那一份。
-   *
-   * **裸包名故意不在这张表上。** 那一份连着 `runtime.ts`（`node:path` / `node:url`）与
-   * `register.js` 的注册副作用，webview 引进去的失败形态是白屏。裸包名不登记别名：
-   * 登记它反而等于给危险入口铺一条跑得通的路。挡它的是
-   * `test/package/dependency-audit.test.ts` 里
-   * 那张按 import 说明符逐个比对的表。
-   */
-  // 插件页的元数据出口（纯常量），`plugin-surfaces.ts` 同步读它。
-  '@topos/plugin-team/browser': path.resolve(here, '../topos-plugin-team/src/browser.ts'),
-  '@topos/plugin-team/surface': path.resolve(here, '../topos-plugin-team/src/surface'),
-  '@topos/plugin-team/cursor': path.resolve(here, '../topos-plugin-team/src/blackboard-cursor.ts'),
-  /*
-   * 第二个窄入口，理由与上一格逐字相同：**成员 `ref` 的格式全仓只许有一份**。
-   *
-   * 它此前没有归属——造在 `types.ts`、解在界面自己拼的字符串里，于是加团队限定那一次
-   * 只改了造的那一端，界面仍拿裸成员名去匹配名册：两人团队显示四张卡、真实成员全部
-   * 「未分派」、`member:<团队>:<成员>` 直接当人名上屏。指到 `dist` 的话，把
-   * `memberOfRef` 在源码里改坏，界面这几十条用例照样全绿。
-   */
-  '@topos/plugin-team/member-ref': path.resolve(here, '../topos-plugin-team/src/member-ref.ts'),
-  /*
    * 工作项插件的 `./wire` 线上契约窄入口（零运行时依赖，`plugin-work/test/wire/entry.test.ts`
-   * 守着）。**过渡入口，C6 删除**：硬切 C4 之后只剩团队活动面板仍直接折叠工作项树，
-   * 待 C6 把团队面板迁成 owner 描述符后，这一格与依赖一起删掉（台账 Work 行未关闭的原因）。
+   * 守着）。**过渡入口，C8 删除**：硬切 C6 之后只剩外部 Agent 那一侧的工作项增量判别
+   * 仍引它，随 C8 一起删掉（台账 Work 行未关闭的原因）。
    */
   '@topos/plugin-work/wire': path.resolve(here, '../topos-plugin-work/src/wire/index.ts'),
   '@': path.resolve(here, 'src'),

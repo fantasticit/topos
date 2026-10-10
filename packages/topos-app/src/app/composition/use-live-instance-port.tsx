@@ -6,12 +6,18 @@
  */
 import { useMemo } from 'react';
 
-import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
+import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
-import type { LiveInstancePort, LiveInstanceSurfaceState } from '@/features/conversation/index.js';
+import {
+  revealPluginCard,
+  type LiveInstancePort,
+  type LiveInstanceSurfaceState,
+} from '@/features/conversation/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { useStableArray } from '@/shared/lib/use-stable-array.js';
 
 const LIVE_STATES = new Set(['active', 'degraded']);
+const NO_SUMMONS: readonly unknown[] = [];
 
 type InstanceBridge = Pick<HostBridge, 'call' | 'openPluginTopic' | 'previewOrigin'>;
 
@@ -31,14 +37,24 @@ export function liveInstanceStateOf(
     : { kind: 'disabled', title: found.title };
 }
 
+type ConversationInput = NonNullable<Parameters<typeof PluginSurfaceHost>[0]['conversation']>;
+
 export function useLiveInstancePortOf(input: {
   readonly bridge: InstanceBridge | undefined;
   readonly surfaces: readonly PluginCatalogSurface[] | undefined;
-  readonly conversation: Readonly<{ sessionId: string; title: string; pulse: number }>;
+  readonly appearance?: AppearancePlatformPort | undefined;
+  readonly summons?: readonly unknown[] | undefined;
+  readonly conversation: ConversationInput;
   readonly onManagePlugins?: (() => void) | undefined;
 }): LiveInstancePort | undefined {
-  const { bridge, surfaces, onManagePlugins } = input;
-  const { sessionId, title, pulse } = input.conversation;
+  const { bridge, surfaces, onManagePlugins, appearance } = input;
+  // 入参每次渲染都现造：按内容钉住身份，免得端口每帧都换、每一组界面都跟着重渲。
+  const summons = useStableArray(input.summons ?? NO_SUMMONS);
+  const conversationKey = JSON.stringify(input.conversation);
+  const conversation = useMemo(
+    () => JSON.parse(conversationKey) as ConversationInput,
+    [conversationKey],
+  );
   return useMemo(() => {
     if (bridge === undefined || surfaces === undefined) {
       return undefined;
@@ -57,7 +73,10 @@ export function useLiveInstancePortOf(input: {
             key={render.generation}
             active
             bridge={bridge}
-            conversation={{ sessionId, title, pulse }}
+            conversation={conversation}
+            {...(appearance === undefined ? {} : { appearance })}
+            summons={summons}
+            onReveal={(key) => revealPluginCard(render.owner, key)}
             instances={render.instances}
             onReport={render.onReport}
             onFailure={render.onFailure}
@@ -67,5 +86,5 @@ export function useLiveInstancePortOf(input: {
       },
       ...(onManagePlugins === undefined ? {} : { onManagePlugins }),
     };
-  }, [bridge, surfaces, onManagePlugins, sessionId, title, pulse]);
+  }, [bridge, surfaces, onManagePlugins, appearance, summons, conversation]);
 }

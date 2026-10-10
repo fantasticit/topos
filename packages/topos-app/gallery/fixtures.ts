@@ -108,7 +108,7 @@ export const BASH_OUTPUT = `$ pnpm -C packages/topos-app test
       Tests  1 failed | 53 passed (54)`;
 
 export const GREP_OUTPUT = `src/transcript-types.ts:4:export type GuiRowKind =
-src/AppTranscript.tsx:1033:const PROCESS_KINDS = new Set(['think', 'tool', 'member']);
+src/AppTranscript.tsx:1033:const PROCESS_KINDS = new Set(['think', 'tool']);
 src/ProcessCard.tsx:26:export function ProcessCard(props: {`;
 
 export const READ_OUTPUT = `\`\`\`ts
@@ -222,80 +222,3 @@ export const SESSION_FILES: readonly FileEntry[] = [
     sessionId: 'ses-demo',
   },
 ];
-
-/**
- * 一次派活的账：**成员行 + 黑板**。留言的主题就是那条工作项的标识
- * （`composition/member.ts` 的 `postToBoard`），界面按它把结论归到写下它的那位名下。
- */
-export const MEMBER_ROWS = [
-  {
-    id: 'member::阿岚::wi-a1',
-    kind: 'member' as const,
-    seq: 1,
-    frozen: false,
-    name: '阿岚',
-    expert: 'researcher',
-    preview: '查清 antd 6 的 Alert 到底认哪个属性',
-    status: 'running',
-  },
-  {
-    id: 'member::小满::wi-a2',
-    kind: 'member' as const,
-    seq: 2,
-    frozen: false,
-    name: '小满',
-    expert: 'debugger',
-    preview: '定位色带在圆角处露白的根因',
-    status: 'running',
-  },
-  {
-    id: 'member::老周::wi-a3',
-    kind: 'member' as const,
-    seq: 3,
-    frozen: true,
-    name: '老周',
-    expert: 'implementer',
-    preview: '把色带从伪元素改成左边框',
-    status: 'completed',
-  },
-  {
-    id: 'member::值班::wi-a4',
-    kind: 'member' as const,
-    seq: 4,
-    frozen: true,
-    name: '值班',
-    // 认不出的专家：原样显示标识，不吞掉也不编一个名字。
-    expert: 'sre-oncall',
-    preview: '值班记录对不上，端点连不通',
-    status: 'failed',
-  },
-];
-
-export const BOARD = {
-  topics: ['wi-a3', 'wi-a4'],
-  entries: [
-    {
-      seq: 1,
-      by: '老周',
-      topic: 'wi-a3',
-      content: '色带改成左边框之后圆角两头不再露白；伪元素那版是直条，包不住圆角。',
-      at: 1_755_398_000_000,
-    },
-    {
-      seq: 2,
-      by: '值班',
-      topic: 'wi-a4',
-      content: '端点连不上，三次重试都超时。\n\n（未正常收尾：MODEL_TIMEOUT）',
-      at: 1_755_399_000_000,
-    },
-  ],
-  /*
-   * 第一条读过、第二条没读，于是这块板的 `unreadCountOf` 出来是 1 而不是 2。
-   *
-   * **陈列页上看不见这个数**：未读今天只落在 `data-board-unread` 这个机检把手上，
-   * 没有任何一处把它渲染成文字（`team-board.module.css` 里一个 `attr()` 都没有，
-   * 陈列自己也不读 data 属性）。这一格给的是一个**非平凡的取值**，好让二期把未读接上
-   * 界面的那天，陈列上摆的不是"未读恒等于总条数"那个退化形态。
-   */
-  cursor: { 'wi-a3': 1 },
-};

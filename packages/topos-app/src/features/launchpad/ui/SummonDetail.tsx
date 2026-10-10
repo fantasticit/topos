@@ -221,7 +221,7 @@ export function SummonDetail(props: {
 /**
  * 名单上的一行。**两行字走 `memberLinesOf`**，与卡片同一条。
  *
- * 此前这里是「人名退到职业、职业退到 agent 名」，而宿主那侧 `teamDisplayOf` 已经
+ * 此前这里是「人名退到职业、职业退到 agent 名」，而提供名单的那一侧已经
  * 把两栏都退到了 `id`——两处各退一次的结果是同一个标识一大一小印两遍
  * （`data-analyst data-analyst`）。现在第二行与第一行相同即整行不摆。
  */

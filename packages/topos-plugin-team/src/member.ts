@@ -268,6 +268,8 @@ export interface MemberDelegate {
   (input: MemberDelegateInput): Promise<string>;
   /** 与这一个可调用执行体绑定，避免“记录的是甲、实际调用的是乙”。 */
   readonly execution?: MemberExecutionRuntime;
+  /** 本机执行时它在哪个目录里干活（成员卡抬头那一格）；不在本机即缺席。 */
+  readonly project?: string | undefined;
 }
 
 /**
@@ -616,6 +618,7 @@ function beginMemberExecution(input: {
   readonly name: string;
   readonly member: TeamMember;
   readonly execution: MemberExecutionRuntime;
+  readonly project?: string | undefined;
   readonly members: MemberRegistry;
   readonly emit: AgentEventSink;
 }): {
@@ -639,6 +642,7 @@ function beginMemberExecution(input: {
           expert: input.member.expert,
           task: taskOf(input.item),
           execution: input.execution,
+          ...(input.project === undefined ? {} : { project: input.project }),
         }),
       ),
     );
@@ -712,6 +716,7 @@ export function createMemberStarter(
       name,
       member,
       execution,
+      ...(delegate?.project === undefined ? {} : { project: delegate.project }),
       members: starterOptions.members,
       emit: options.emit,
     });

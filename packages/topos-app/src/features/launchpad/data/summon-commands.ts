@@ -3,12 +3,6 @@ import { type SessionScope } from '@/features/launchpad/model/summon-scope.js';
  * **召唤那四条控制面方法**（`summon.list` / `summon.current` / `summon.select` /
  * `summon.clear`，`topos-expert-market` D4 第 8 步）。
  *
- * ## 为什么不与 `team.*` 合成一份
- *
- * 宿主那侧已经答过一次（`summon-rpc.ts`）：`team.current` 今天回 `{ name }`，让它多回
- * 一个专家名的最省事落法是把专家名塞进 `name`，于是旧界面会拿那个名字去 `team.read`，
- * 画出一张打不开的卡。界面这侧照抄那条裁决——两批方法并存，旧的那批语义一个字没变。
- *
  * ## 失败一律往上抛
  *
  * 那条规矩是用三次实测换来的：`catch { return [] }` 让

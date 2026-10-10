@@ -80,7 +80,6 @@ function Preview() {
         files={[]}
         filesOmitted={0}
         fileActions={{ canReveal: () => false, reveal: async () => undefined }}
-        board={{ topics: [], entries: [], cursor: {} }}
         route="transcript"
         sessionId="preview-session"
         management={

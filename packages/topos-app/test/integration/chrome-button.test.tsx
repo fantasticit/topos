@@ -27,7 +27,6 @@ const CHROME_CSS = [
   'app/shell/nav-item.module.css',
   'shared/ui/sidebar.module.css',
   'shared/ui/picker.module.css',
-  'features/conversation/ui/activity/team-board.module.css',
   'features/conversation/ui/requests/composer-answer.module.css',
 ];
 

@@ -1,12 +1,9 @@
 /**
- * **同一件事在面板上只出一条，哪怕转录里给了它两行。**
+ * **同一件事在面板上只出一条，哪怕转录里给了它两行**（硬切 C6 之后只剩通用行之间的合并）。
  *
- * 过渡期（硬切 C4 之后、C6 之前）同一个工作项可以同时有两行：owner 发的通用活动行
- * （`correlation.key` 是工作项标识）与转录里的成员行（`member::<成员>::<workId>`）。两行
- * **行标识本来就不同**，按它去重等于没去重；判据必须是它们指向的关联键。
- *
- * **留下的那一条要是带身份的那个**：成员行手里有成员名与专家（面板据此算图标与色调，与
- * 转录卡同源），通用行没有。这条判据与帧序无关。
+ * 两个插件可以为同一个工作项各发一条活动行（`correlation.key` 相同）。两行**行标识本来就不同**，
+ * 按它去重等于没去重；判据是关联键。**留下的是依赖方**：它在依赖图上站在被依赖方之上、说得更具体；
+ * 互不依赖的两行都保留——一个插件不能借撞键藏掉另一个插件的行。这条判据与帧序无关。
  */
 import { unknownAgentEvent, type ServerFrame } from '@topos/core/protocol';
 import { pluginEventType } from '@topos/plugin-contract';
@@ -19,15 +16,23 @@ import {
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 
-const OWNER = '@fixture/ledger';
+const LEDGER = '@fixture/ledger';
+const ROSTER = '@fixture/roster';
 
-function activityRow(correlation: string): GuiRow {
-  const type = pluginEventType(OWNER, 'activity');
+/** 名册插件依赖账本插件。 */
+const ROSTER_ON_LEDGER = {
+  dependsOn: (dependent: string, dependency: string) =>
+    dependent === ROSTER && dependency === LEDGER,
+  disabled: () => false,
+};
+
+function activityRow(owner: string, correlation: string, seq = 1): GuiRow {
+  const type = pluginEventType(owner, 'activity');
   const frame = {
     v: 2,
     runId: 'r1',
-    seq: 1,
-    ts: 1,
+    seq,
+    ts: seq,
     kind: 'event',
     event: unknownAgentEvent(type, {
       type,
@@ -47,31 +52,30 @@ function activityRow(correlation: string): GuiRow {
   return row;
 }
 
-function memberRow(member: string, workId: string): GuiRow {
-  return {
-    id: `member::${member}::${workId}`,
-    kind: 'member',
-    seq: 2,
-    frozen: false,
-    name: member,
-    expert: 'researcher',
-    status: 'running',
-  };
+function ownersOf(rows: readonly GuiRow[], plugins = ROSTER_ON_LEDGER): readonly string[] {
+  return activeDockViewOf(rows, plugins).items.map((item) => item.owner);
 }
 
 describe('面板对同一件事只出一条', () => {
-  it('通用活动行与成员行指向同一项时合成一条，留下的是带身份的成员行', () => {
-    const view = activeDockViewOf([activityRow('w1'), memberRow('阿岚', 'w1')], []);
-    expect(view.items.map((item) => item.kind)).toEqual(['member']);
+  it('两个插件指向同一项、且一方依赖另一方时合成一条，留下的是依赖方', () => {
+    expect(ownersOf([activityRow(LEDGER, 'w1'), activityRow(ROSTER, 'w1', 2)])).toEqual([ROSTER]);
   });
 
-  it('先来的是成员行时同样只出一条，且仍是它', () => {
-    const view = activeDockViewOf([memberRow('阿岚', 'w1'), activityRow('w1')], []);
-    expect(view.items.map((item) => item.kind)).toEqual(['member']);
+  it('先来的是依赖方时同样只出一条，且仍是它', () => {
+    expect(ownersOf([activityRow(ROSTER, 'w1'), activityRow(LEDGER, 'w1', 2)])).toEqual([ROSTER]);
   });
 
   it('指向不同项的两行各自出一条', () => {
-    const view = activeDockViewOf([activityRow('w1'), memberRow('阿岚', 'w2')], []);
-    expect(view.items.map((item) => item.kind)).toEqual(['activity', 'member']);
+    expect(ownersOf([activityRow(LEDGER, 'w1'), activityRow(ROSTER, 'w2', 2)])).toEqual([
+      LEDGER,
+      ROSTER,
+    ]);
+  });
+
+  it('互不依赖的两个插件撞了键，两行都留', () => {
+    const unrelated = { dependsOn: () => false, disabled: () => false };
+    expect(
+      ownersOf([activityRow(LEDGER, 'w1'), activityRow(ROSTER, 'w1', 2)], unrelated),
+    ).toHaveLength(2);
   });
 });

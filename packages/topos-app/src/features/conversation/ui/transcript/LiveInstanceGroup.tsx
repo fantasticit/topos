@@ -10,6 +10,7 @@ import { ArrowClockwise, PlugsConnected, Warning } from '@phosphor-icons/react';
 import { Button } from 'antd';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { activityAnchorOf } from '@/features/conversation/model/activity/activity-anchor.js';
 import type { GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 
 import { useLiveInstancePort } from './live-instance-context.js';
@@ -96,6 +97,11 @@ export function LiveInstanceGroup(props: {
     setStatus((previous) => ({ phase: 'failed', height: previous.height }));
   }, []);
   const state = useMemo(() => port?.stateOf(owner, surface), [port, owner, surface]);
+  /*
+   * 这一组装着哪些卡的锚点（平台按 (owner, key) 生成）：活动面板与 `conversation.reveal` 点到其中
+   * 一张时滚到这一组（iframe 里那一张卡的位置平台看不见）。
+   */
+  const targets = JSON.stringify(instances.map((one) => activityAnchorOf(owner, one.key)));
   if (port === undefined || state === undefined || state.kind === 'missing') {
     return <>{props.fallback(props.rows)}</>;
   }
@@ -107,6 +113,7 @@ export function LiveInstanceGroup(props: {
         data-live-instance={failed ? 'failed' : 'disabled'}
         data-live-owner={owner}
         data-live-surface={surface}
+        data-dock-card-targets={targets}
       >
         <Notice
           state={failed ? 'failed' : 'disabled'}
@@ -131,6 +138,7 @@ export function LiveInstanceGroup(props: {
       data-live-instance={status.phase}
       data-live-owner={owner}
       data-live-surface={surface}
+      data-dock-card-targets={targets}
     >
       <div
         className={styles.body}

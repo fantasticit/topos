@@ -3,10 +3,6 @@ import {
   applyQueueEnvelope,
   applySessionMaterializationFrame,
   emptyTranscript,
-  emptyWorkTrees,
-  foldWorkFrame,
-  frameRunIdOf,
-  seenKeyOf,
   withoutRequest,
   type FoldBatch,
   type QueueSnapshots,
@@ -14,7 +10,6 @@ import {
   type RequestOutcomeStatus,
   type TranscriptState,
   type UiSession,
-  type WorkTrees,
 } from '@/features/conversation/model/index.js';
 import { appendRun, emptyLedger, type RunLedger } from '@/features/diagnostics/model/index.js';
 import { liveFilesOf, withLiveFiles, type FileEntry } from '@/features/file-sources/index.js';
@@ -29,14 +24,12 @@ import { type PendingRequest } from '@/platform/host/contracts/pending-request.j
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { decodeServerFrame, parseServerFrame, type ServerFrame } from '@topos/core/protocol';
 
-// 取数据形状，不取组件——理由见 `team-board-data.ts`：这条边把整条组件链拖进了状态层。
 import {
   NO_PLUGIN_COMMANDS,
   failedReadAfter,
   type PluginCommandListing,
   type PluginCommandsRead,
 } from '@/features/capabilities/model/index.js';
-import { emptyBoard, type TeamBoardData } from '@/features/conversation/model/index.js';
 import type { AgentEnvelope, SessionPhase } from '../../platform/host/contracts/client-envelope.js';
 
 /*
@@ -87,18 +80,6 @@ export interface LiveState {
   /** 两阶段展示物化尚未恢复的会话；与某一行 transcript 分开存放。 */
   readonly materializationPendingSessions: ReadonlySet<string>;
   /**
-   * 每条会话那棵**工作项树的完整投影**（`work-tree.ts`）。与 `transcripts` 并列、
-   * 同一个键空间，但答的不是同一个问题。
-   *
-   * **它与 `TranscriptState.rows` 不许互相顶替**：`rows` 是"这条会话见过的那部分"
-   * （`transcript-work.ts` 的 `resetRows` 明写没见过的项不建行，那条纪律继续有效），
-   * 这一份是"树上此刻有什么"。拿 `rows` 去算「n/m 完成」会分母缺项、画依赖图会出悬空
-   * 边——而长运行与跨会话正是活动面板存在的全部理由（`design.md` D5）。
-   *
-   * **纯派生、只读**：它是帧的折叠，没有任何一处写回。
-   */
-  readonly workTrees: WorkTrees;
-  /**
    * 这个客户端**见过哪几次运行、各自怎么收的场**（`run-ledger.ts`）。
    *
    * 与转录分开：转录记的是"屏幕上该出现什么"，台账记的是"哪一次运行、什么标识"。
@@ -132,8 +113,6 @@ export interface LiveState {
     readonly opened: number;
   } | null;
   readonly experts: readonly ListedAsset[];
-  /** 当前会话所属团队的黑板。**只追加**：它是"谁得出了什么结论"的账。 */
-  readonly board: TeamBoardData;
   /*
    * **这里从前有两格具名模型字段。** 它们是「哪一块能力用哪个模型」
    * 这条指派在主模型配置上的两个具名字段，现在住在能力块自己那一行里
@@ -215,7 +194,6 @@ export type LiveAction =
       readonly files?: readonly FileEntry[];
       readonly filesOmitted?: number;
       readonly experts?: readonly ListedAsset[];
-      readonly board?: TeamBoardData;
       readonly capabilities?: readonly CapabilityRow[];
       readonly pluginCatalog?: readonly PluginCatalogRow[];
       readonly pluginCommands?: PluginCommandListing;
@@ -275,7 +253,6 @@ export function emptyLive(): LiveState {
     queues: {},
     transcripts: {},
     materializationPendingSessions: new Set(),
-    workTrees: emptyWorkTrees(),
     runs: emptyLedger(),
     workspaces: [],
     models: [],
@@ -285,7 +262,6 @@ export function emptyLive(): LiveState {
     filesOmitted: 0,
     pagePreview: null,
     experts: [],
-    board: emptyBoard(),
     catalogRevision: 0,
     pluginCommands: NO_PLUGIN_COMMANDS,
     pluginCommandsRead: 'pending',
@@ -574,15 +550,6 @@ function applyOneFrame(
   }
   const current = state.transcripts[sessionId] ?? emptyTranscript();
   /*
-   * **工作项树与转录共用同一道去重闸。**
-   *
-   * 协议的接收半边（`applyWorkDelta`）刻意**不幂等**：对一个已有的项再来一次 `added`
-   * 是"两端对不上"的硬证据，它会报失步。而断线重连后服务端把已发过的帧再送一遍是常态
-   * （`TranscriptState.seen` 存在的全部理由），另起一套判据的话，一次正常的重连就会把
-   * 一棵好端端的树判成失步。判据因此就是转录那一份，一个字不另写。
-   */
-  const fresh = !current.seen.has(seenKeyOf(frameRunIdOf(frame), frame.seq));
-  /*
    * **回放这件事要一路带到投影里。** 历史会话的帧是宿主现投影出来的
    * （`history-replay.ts`），帧头的 `ts` 是此刻、收场那一帧的 `wallMs` 写死 0。
    * 不告诉投影层这一点，昨天那段对话下面会写着「0 毫秒」，而屏幕上毫无破绽。
@@ -622,11 +589,6 @@ function applyOneFrame(
     transcripts: { ...state.transcripts, [sessionId]: nextTranscript },
     materializationPendingSessions,
     files: withLiveFiles(state.files, liveFilesOf(frame, sessionId, frameWorkspaceId, Date.now())),
-    /*
-     * **树在这里折**，与转录同一帧、同一处。分两处收帧的话两份记录迟早对不上，
-     * 而对不上的形态是面板说"三项在跑"、转录里一项都没有（或者反过来）。
-     */
-    workTrees: fresh ? foldWorkFrame(state.workTrees, sessionId, frame) : state.workTrees,
     /*
      * **台账在这里喂**，与转录同一帧。分两处收帧的话，两份记录迟早对不上，
      * 而对不上的形态是诊断页里有一次运行、转录里没有（或者反过来）。

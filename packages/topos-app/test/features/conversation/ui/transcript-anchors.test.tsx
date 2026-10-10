@@ -2,17 +2,15 @@
  * 转录给可导航的行带上锚点（`data-dock-target`）。**行级，不是卡级**：
  * 见 `openspec/changes/topos-active-dock/design.md` D4。
  *
- * 插件的键控清单卡（`PresentationCard`）把多条条目装进一张卡、`TeamBoard` 把成段的
- * `member` 行聚合成一张团队卡——锚点必须挂在**每一行自己渲染出来的节点**上，
+ * 插件的键控清单卡（`PresentationCard`）把多条条目装进一张卡——锚点必须挂在**每一行自己渲染
+ * 出来的节点**上（实时卡实例组画在 owner 的界面里，平台看不见组内位置，组外层的锚点表见
+ * `live-instance-group.test.tsx`），
  * 不能挂在聚合卡上，否则同一张卡里的每一行都会滚到同一处，面板的逐行导航
  * 当场失效（3.4 的变异检验就是钉这一条）。
  */
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { emptyBoard } from '@/features/conversation/model/activity/team-board-data.js';
-import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
-import { TeamBoard } from '@/features/conversation/ui/activity/TeamBoard.js';
 import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.js';
 import { PresentationCard } from '@/features/conversation/ui/transcript/PresentationCard.js';
 import { activityAnchorOf } from '@/features/conversation/ui/transcript/plugin-card-context.js';
@@ -52,55 +50,6 @@ describe('同一张插件清单卡里的多条条目，各自查得到自己的�
     expect(second).not.toBeNull();
     expect(first).not.toBe(second);
     expect(first?.hasAttribute('data-dock-card-targets')).toBe(false);
-  });
-});
-
-describe('团队卡内的 member 行按标识查得到', () => {
-  it('成员卡带着自己那一行的锚点', () => {
-    const rows: readonly GuiRow[] = [
-      {
-        id: 'member-a1',
-        kind: 'member',
-        seq: 1,
-        frozen: false,
-        name: '侦查手',
-        expert: 'researcher',
-        status: 'running',
-      },
-    ];
-    render(<TeamBoard rows={rows} board={emptyBoard()} />);
-
-    expect(document.querySelector('[data-dock-target="member-a1"]')).not.toBeNull();
-  });
-
-  it('两位成员各自查得到自己的锚点，不是同一个节点', () => {
-    const rows: readonly GuiRow[] = [
-      {
-        id: 'member-a1',
-        kind: 'member',
-        seq: 1,
-        frozen: false,
-        name: '侦查手',
-        expert: 'researcher',
-        status: 'running',
-      },
-      {
-        id: 'member-a2',
-        kind: 'member',
-        seq: 2,
-        frozen: false,
-        name: '撰稿手',
-        expert: 'writer',
-        status: 'running',
-      },
-    ];
-    render(<TeamBoard rows={rows} board={emptyBoard()} />);
-
-    const first = document.querySelector('[data-dock-target="member-a1"]');
-    const second = document.querySelector('[data-dock-target="member-a2"]');
-    expect(first).not.toBeNull();
-    expect(second).not.toBeNull();
-    expect(first).not.toBe(second);
   });
 });
 

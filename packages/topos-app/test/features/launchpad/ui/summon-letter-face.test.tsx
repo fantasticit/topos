@@ -57,7 +57,7 @@ const SQUAD: SummonCard = {
   members: ['tech-lead', 'engineer'],
   people: {
     'tech-lead': { displayName: '晓航', profession: '技术负责人', role: 'leader' },
-    engineer: { displayName: '阿远', profession: '开发工程师', role: 'member' },
+    engineer: { displayName: '阿远', profession: '开发工程师' },
   },
 };
 

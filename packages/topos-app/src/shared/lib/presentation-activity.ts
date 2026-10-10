@@ -160,6 +160,13 @@ export function avatarSeedOf(value: unknown): string | undefined {
   return tokenOf(recordOf(value)?.seed, SEED_LIMIT);
 }
 
+/** 身份章的图标种子：只在主种子读得出时才认（单独一颗图标种子没有意义）。 */
+export function avatarIconSeedOf(value: unknown): string | undefined {
+  return avatarSeedOf(value) === undefined
+    ? undefined
+    : tokenOf(recordOf(value)?.iconSeed, SEED_LIMIT);
+}
+
 export function correlationKeyOf(value: unknown): string | undefined {
   return tokenOf(recordOf(value)?.key);
 }

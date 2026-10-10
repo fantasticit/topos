@@ -84,8 +84,6 @@ const SUMMARIES: Readonly<Record<string, (input: unknown) => string | undefined>
   PowerShell: (input) => firstLine(textOf(input, 'command') ?? '') || undefined,
   Glob: (input) => joined(textOf(input, 'path'), textOf(input, 'pattern')),
   Grep: (input) => joined(textOf(input, 'path'), textOf(input, 'pattern')),
-  blackboard_read: (input) => textOf(input, 'team'),
-  blackboard_write: (input) => joined(textOf(input, 'team'), textOf(input, 'title')),
   ask_user: (input) => firstLine(textOrFirstOf(input, 'prompt') ?? '') || undefined,
 };
 

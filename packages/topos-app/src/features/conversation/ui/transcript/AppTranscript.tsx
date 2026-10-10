@@ -28,23 +28,14 @@ export type ExternalExecutionLookup = (instructionId: string) =>
       readonly provider?: 'codex' | 'claude' | 'gemini' | 'antigravity';
       readonly project?: string;
       /**
-       * **这一段挂在哪位成员名下**（团队派活那条路才有）。
+       * **这一段替谁跑的**（外部运行时那一侧说得出时才有，例如一次被委托的任务）。
        *
-       * 与 `speaker` 是两个问题：那一格是**产品名**（`Claude Code`），这一格是**团里的
-       * 哪个位置**（`复核` / `勘察`）。只留产品名的后果实测过——团长会话里 9195 条成员
-       * 执行帧，每一条只说得出 `agent: "Claude Code"`；同一个产品上并行跑着的两位成员，
-       * 在屏幕上是同一个人。
-       *
-       * 缺席即「这不是成员派出来的那条任务」，界面据此把这一段判成 `external` 而不是
-       * `member`——**不编一个名字**。
+       * 与 `speaker` 是两个问题：那一格是**产品名**，这一格是**这一段挂在谁名下**。只留产品名
+       * 的话，同一个产品上并行跑着的两段在屏幕上是同一个人。缺席即不摆，**不编一个名字**。
        */
-      readonly member?: string;
+      readonly label?: string;
     }
   | undefined;
-import {
-  emptyBoard,
-  type TeamBoardData,
-} from '@/features/conversation/model/activity/team-board-data.js';
 import {
   collapseTurnFiles,
   dedupeIdsByRunOf,
@@ -55,12 +46,7 @@ import {
   type TranscriptFileRecord,
 } from '@/features/conversation/model/transcript/transcript-files.js';
 import {
-  splitMemberTurns,
-  type MemberTurn,
-} from '@/features/conversation/model/transcript/member-turns.js';
-import {
   groupInstances,
-  groupMembers,
   isInstanceGroup,
   isDurationOnly,
   mergeNotices,
@@ -76,7 +62,6 @@ import {
   type TranscriptBlock,
   type TranscriptState,
 } from '@/features/conversation/model/transcript/transcript-types.js';
-import { TeamBoard } from '@/features/conversation/ui/activity/TeamBoard.js';
 import { LiveInstanceGroup } from '@/features/conversation/ui/transcript/LiveInstanceGroup.js';
 import { RequestCard } from '@/features/conversation/ui/requests/RequestCard.js';
 import { PluginViewCard } from '@/features/conversation/ui/transcript/PluginViewCard.js';
@@ -180,11 +165,6 @@ function TranscriptPaneView(props: {
   onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
   scrollPaneRef?: ((node: HTMLDivElement | null) => void) | undefined;
   /**
-   * 这条会话所属团队的黑板。**运行时产物，属于对话流**——它此前只长在连接器页那排
-   * 静态目录里，于是派完一队人，转录里一个字都没有（见 `TeamBoard.tsx`）。
-   */
-  board?: TeamBoardData;
-  /**
    * 历史日志 `run.settled.usage.wallMs` 按运行顺序折出的真实墙钟。
    * 不能用回放帧末尾那个现编的 0，也不能用帧时刻相减伪造。
    */
@@ -238,7 +218,6 @@ function TranscriptPaneView(props: {
         finishedAts: props.historicalFinishedAts ?? NO_VALUES,
         runIds: props.historicalRunIds ?? NO_VALUES,
         pendingHead,
-        externalExecution: props.externalExecution,
         sessionFiles,
       }),
     [
@@ -247,11 +226,10 @@ function TranscriptPaneView(props: {
       props.historicalFinishedAts,
       props.historicalRunIds,
       pendingHead,
-      props.externalExecution,
       sessionFiles,
     ],
   );
-  const { blocks, split, durationByRowId, finishedAtByRowId, historicalFilesByBlock } = layout;
+  const { blocks, durationByRowId, finishedAtByRowId, historicalFilesByBlock } = layout;
   const phase = props.session?.phase ?? SETTLED;
   const pendingIds = useMemo(
     () => pendingRequests?.map((item) => item.id) ?? NO_VALUES,
@@ -327,15 +305,12 @@ function TranscriptPaneView(props: {
                     ) : (
                       <AssistantTurn
                         rows={block.rows}
-                        memberTurns={split.turns}
-                        ownedWorkItems={split.ownedWorkItems}
                         externalTurnActions={props.externalTurnActions}
                         externalExecution={props.externalExecution}
                         today={today}
                         phase={item.index === blocks.length - 1 ? phase : SETTLED}
                         pendingIds={pendingIds}
                         outcomes={outcomes}
-                        board={props.board ?? NO_BOARD}
                         historicalDurationMs={firstDefined(block.rows, durationByRowId)}
                         historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
                         historicalFiles={historicalFilesByBlock.get(block.rows[0]?.id ?? '') ?? []}
@@ -400,7 +375,6 @@ function VirtualTurn(props: {
 
 const NO_VALUES: readonly never[] = [];
 const NO_OUTCOMES: NonNullable<UiSession['requestOutcomes']> = {};
-const NO_BOARD = emptyBoard();
 
 /** 转录从行到块的那条派生链。纯函数，由 `TranscriptPaneView` 按输入记忆。 */
 function transcriptLayoutOf(input: {
@@ -409,7 +383,6 @@ function transcriptLayoutOf(input: {
   finishedAts: readonly (number | undefined)[];
   runIds: readonly (string | undefined)[];
   pendingHead: string | undefined;
-  externalExecution: ExternalExecutionLookup | undefined;
   sessionFiles: readonly TranscriptFileRecord[];
 }) {
   /*
@@ -439,12 +412,7 @@ function transcriptLayoutOf(input: {
    * 加上被那条折叠行代表的那一批。三个时刻各对应一个踩过的坑，全文在 `dedupeIdsByRunOf`。
    */
   const dedupeIdsByRun = dedupeIdsByRunOf(rows, collapsed.folded);
-  /*
-   * **成员的执行段不作为顶层段渲染**（D10）：它并进名册里那一位自己的卡，
-   * 一位成员在一屏里只画一次。吸附不到落点的那些原样留在这里（D14）。
-   */
-  const split = splitMemberTurns(groupTurns(rows), input.externalExecution);
-  const blocks = split.blocks;
+  const blocks = groupTurns(rows);
   /*
    * 实时那一路已经标成旧版的文件，回放补行里也不该再出现：两路说的是同一份文件。
    */
@@ -458,7 +426,7 @@ function transcriptLayoutOf(input: {
     files,
     dedupeIdsByRun,
   );
-  return { blocks, split, durationByRowId, finishedAtByRowId, historicalFilesByBlock };
+  return { blocks, durationByRowId, finishedAtByRowId, historicalFilesByBlock };
 }
 
 function durationRowsOf(
@@ -621,24 +589,24 @@ function TurnFace(props: {
 }
 
 /**
- * 这一轮的**段头**：谁 / 跑在谁身上 / 到哪一步 / 在哪儿干的。四格，直接 `@` 与团队成员
- * 走**同一个**组件——两边各画一份的下场就是这次要修的毛病本身（团队那一边少了整段身份）。
+ * 这一轮的**段头**：谁 / 跑在谁身上 / 到哪一步 / 在哪儿干的。四格，本产品自己那一段与外部运行时
+ * 那一段走**同一个**组件——两边各画一份的下场是其中一边少了整段身份。
  *
  * 从 `AssistantTurn` 里分出来是圈复杂度逼出来的（那个函数已到上限），但这条线本来就该在：
  * 段头只认这六个值，它不需要知道有多少行、有没有产物、这一轮跑了多久。
  */
 function TurnHead(props: {
-  owner: TurnOwner;
   state: TurnState;
   /** 胶囊上那句话（等插件卡时随类别词走）；缺席即按状态查表。 */
   label?: string | undefined;
   showState?: boolean;
   speaker: string | undefined;
-  member: string | undefined;
+  /** 这一段挂在谁名下（外部运行时说得出时）。 */
+  whose: string | undefined;
   provider: 'codex' | 'claude' | 'gemini' | 'antigravity' | undefined;
   project: string | undefined;
 }) {
-  const { owner, state, speaker, member, provider, project } = props;
+  const { state, speaker, whose, provider, project } = props;
   return (
     <header className={styles.head} data-assistant-head="true">
       <span
@@ -650,16 +618,16 @@ function TurnHead(props: {
       </span>
       <div className={styles.meta}>
         {/*
-         * **名字答"团里的哪个位置"，副名答"跑在谁身上"。**
+         * **名字答"这一段挂在谁名下"，副名答"跑在谁身上"。**
          *
-         * 两格分开是因为它们是两个问题：同一个 Agent 产品上可以同时跑着两位成员，
-         * 只留产品名，那两段在屏幕上就是同一个人。成员名缺席（`@` 出来的那条路）时
-         * 副名整个不摆——产品名此刻已经在主名那一格上，摆两遍等于重复一次。
+         * 两格分开是因为它们是两个问题：同一个 Agent 产品上可以同时跑着两段，只留产品名，
+         * 那两段在屏幕上就是同一个人。说不出挂在谁名下（`@` 出来的那条路）时副名整个不摆——
+         * 产品名此刻已经在主名那一格上，摆两遍等于重复一次。
          */}
         <span className={styles.name} data-assistant-name="true">
-          {member ?? speaker ?? BRAND_NAME}
+          {whose ?? speaker ?? BRAND_NAME}
         </span>
-        {owner !== 'member' || speaker === undefined ? null : (
+        {whose === undefined || speaker === undefined ? null : (
           <span className={styles.via} data-turn-via={speaker}>
             {speaker}
           </span>
@@ -668,7 +636,7 @@ function TurnHead(props: {
           {/*
            * **一枚带圆点的胶囊**：形状与文字各说一遍，色最后说一遍。
            * 四处（段根、摆不摆、字、色）读的是同一个 `state`，分开判会漏档——
-           * 「团长在等成员」此前正是漏在主 Agent 那一支的缺省里，屏幕上写着「已完成」。
+           * 「主 Agent 在等派出去的过程」此前正是漏在缺省里，屏幕上写着「已完成」。
            *
            * **色不在这里**：胶囊上写的是与段根同名同值的 `data-turn-state`，八档色由
            * `app-transcript.module.css` 按这个值挑（`rules/frontend-theming.md` 方式 B）。
@@ -700,10 +668,6 @@ function TurnHead(props: {
 }
 
 function AssistantTurn(props: {
-  /** 各位成员被摘下来的执行流，名册卡按成员名取（D10）。 */
-  memberTurns?: ReadonlyMap<string, MemberTurn> | undefined;
-  /** 整条转录里有主的工作项，黑板留言区据此去重（D13）。 */
-  ownedWorkItems?: ReadonlySet<string> | undefined;
   externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   externalExecution?: ExternalExecutionLookup | undefined;
   rows: readonly GuiRow[];
@@ -711,7 +675,6 @@ function AssistantTurn(props: {
   phase: UiSession['phase'];
   pendingIds: readonly string[];
   outcomes: UiSession['requestOutcomes'];
-  board: TeamBoardData;
   onOpenLibrary?: (() => void) | undefined;
   onOpenFile?: ((id: string) => void) | undefined;
   onRetrieve?: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined;
@@ -741,15 +704,8 @@ function AssistantTurn(props: {
   const speaker = props.rows.find((row) => row.speaker !== undefined)?.speaker;
   const runId = props.rows.find((row) => row.speaker !== undefined)?.runId;
   const meta = speaker === undefined ? undefined : props.externalExecution?.(runId ?? '');
-  /*
-   * **这一段的主人**，三档互斥。
-   *
-   * `speaker` 只答得出"这一段是另一个进程跑出来的"；是不是**某位成员**在跑，只有任务
-   * 那一侧知道（`origin: 'member'` 与随任务存下的成员名）。少了这一档，团长的协调动作与
-   * 成员的执行动作在转录里长得一模一样——实测团长会话里 9195 条成员执行帧，每一条只
-   * 说得出 `agent: "Claude Code"`。
-   */
-  const owner = ownerOf(speaker, meta?.member);
+  /* **这一段的主人**：本产品自己的 agent，或另一个进程（`speaker` 有值）。 */
+  const owner = speaker === undefined ? 'host' : 'external';
   const processRows = completedProcessRowsOf(
     props.rows,
     state,
@@ -763,9 +719,6 @@ function AssistantTurn(props: {
     replying: REPLYING_STATES.has(state),
     pendingIds: props.pendingIds,
     outcomes: props.outcomes ?? {},
-    board: props.board,
-    ...(props.memberTurns === undefined ? {} : { memberTurns: props.memberTurns }),
-    ownedWorkItems: props.ownedWorkItems ?? new Set<string>(),
     ...(props.onOpenLibrary === undefined ? {} : { onOpenLibrary: props.onOpenLibrary }),
     ...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile }),
   };
@@ -777,14 +730,13 @@ function AssistantTurn(props: {
       data-turn-owner={owner}
       data-turn-state={state}
       {...(speaker === undefined ? {} : { 'data-external-turn': speaker })}
-      {...(meta?.member === undefined ? {} : { 'data-member-turn': meta.member })}
+      {...(meta?.label === undefined ? {} : { 'data-turn-label': meta.label })}
       {...(state === 'settled' ? {} : { 'data-external-state': state })}
     >
       <TurnHead
-        owner={owner}
         state={state}
         speaker={speaker}
-        member={meta?.member}
+        whose={meta?.label}
         provider={meta?.provider}
         project={meta?.project}
         {...(state === 'settled' ? {} : { label: turnLabelOf(state, props.rows) })}
@@ -866,25 +818,12 @@ function AssistantTurn(props: {
  * 在下；用户答完之后它仍钉在末尾，后面每一条新消息都被推到它上方。用户看到的是
  * "这个表单卡住不走了"，而真正发生的是它从来就没有位置。
  */
-/**
- * 画这一段表面要用到的全部外部依赖。**提成命名类型**是因为它现在要原样再递一层：
- * 名册卡里那条导轨画的是同一批行，画法由 `groupNode` 把这份上下文递回
- * `assistantSurface` 得到（见那里的说明）。
- */
+/** 画这一段表面要用到的全部外部依赖。 */
 interface SurfaceView {
   /** 这一轮还没收场（理由见 `REPLYING_STATES`）。 */
   replying: boolean;
   pendingIds: readonly string[];
   outcomes: NonNullable<UiSession['requestOutcomes']>;
-  board: TeamBoardData;
-  memberTurns?: ReadonlyMap<string, MemberTurn> | undefined;
-  ownedWorkItems: ReadonlySet<string>;
-  /**
-   * 这一批行**没有段尾的产物棚**（名册卡里那条导轨就是）。
-   *
-   * 置起来之后产物行由导轨自己画——否则它们两条路都落不着，屏幕上凭空少一批文件。
-   */
-  shelfless?: boolean | undefined;
   onOpenLibrary?: (() => void) | undefined;
   onOpenFile?: ((id: string) => void) | undefined;
 }
@@ -893,7 +832,7 @@ function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly 
   const ctx = { pendingIds: view.pendingIds, outcomes: view.outcomes };
   const nodes: ReactNode[] = [];
   const shown = rows.filter((row) => !isDurationOnly(row));
-  for (const entry of groupInstances(groupMembers(mergeNotices(shown)))) {
+  for (const entry of groupInstances(mergeNotices(shown))) {
     if (Array.isArray(entry) && isInstanceGroup(entry as readonly GuiRow[])) {
       const group = entry as readonly GuiRow[];
       nodes.push(
@@ -914,25 +853,9 @@ function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly 
       );
       continue;
     }
-    if (Array.isArray(entry)) {
-      nodes.push(groupNode(entry as readonly GuiRow[], view));
-      continue;
-    }
     const row = entry as GuiRow;
     if (row.kind === 'file') {
-      /*
-       * **产物行由段级的棚子画**（`AssistantTurn` 收集之后交给 `FileShelf`），
-       * 所以这里跳过——**除非这一段根本不会成为一个段**。
-       *
-       * 成员的执行流被摘进名册卡之后正是这一档：它不再有段尾的棚子，而这里又跳过，
-       * 于是成员产出的每一个文件在屏幕上彻底消失，且没有任何一处报错
-       * （独立评审实测：同一份帧，走合并路径时文件名全 DOM 检索不到）。
-       * 那是 §5.2 点名的"静悄悄少显示"。
-       */
-      if (view.shelfless !== true) {
-        continue;
-      }
-      nodes.push(<AssistantBodyRow key={row.id} row={row} onOpenLibrary={view.onOpenLibrary} />);
+      // 产物行由段级的棚子画（`AssistantTurn` 收集之后交给 `FileShelf`）。
       continue;
     }
     if (row.kind === 'request') {
@@ -951,35 +874,8 @@ function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly 
   return nodes;
 }
 
-/** 成段的行画成一次派活的黑板（连着的成员行）。 */
-function groupNode(rows: readonly GuiRow[], view: SurfaceView): ReactNode {
-  const key = rows[0]?.id ?? 'group';
-  return (
-    <TeamBoard
-      key={key}
-      rows={rows}
-      board={view.board}
-      {...(view.memberTurns === undefined ? {} : { memberTurns: view.memberTurns })}
-      ownedWorkItems={view.ownedWorkItems}
-      /*
-       * **导轨的行怎么画，由这里递过去**：名册卡摆的是同一批行，画法必须与转录里
-       * 那一段逐像素相同（`rules/ux-design-principles.md` §4.2：同一类东西用同一套
-       * 视觉语言）。递函数而不是让 `TeamBoard` 自己 import：那会绕成一个环
-       * （`AppTranscript` → `TeamBoard` → `AppTranscript`）。
-       *
-       * 递归到自己是安全的：成员段里没有 `kind: 'member'` 的行——那是团长段才有的。
-       */
-      renderTrail={(trail) => assistantSurface(trail, { ...view, shelfless: true })}
-    />
-  );
-}
-
-/*
- * `member` 不在里面：成员行走 `TeamBoard`（一次派活一张卡，名册 + 黑板）。走到这里的
- * 成员行是漏网的，画成一张孤零零的过程卡只会让同一队人在屏幕上出现两次。
- */
 const PROCESS_KINDS = new Set(['think', 'tool']);
-const TURN_PROCESS_KINDS = new Set(['think', 'tool', 'member']);
+const TURN_PROCESS_KINDS = PROCESS_KINDS;
 
 /**
  * 这一行算不算「过程」（轮次收场后收进过程摘要）。命名空间插件的转录卡（键控清单卡一类）
@@ -1038,14 +934,13 @@ function completedProcessRowsOf(
 /**
  * **这一轮还没收场**的那几种状态。
  *
- * 等人确认、等插件派出去的那段过程、等成员回来都算：它们回来之后模型还要接着说。在这几档之间来回
+ * 等人确认、等插件派出去的那段过程回来都算：它们回来之后模型还要接着说。在这几档之间来回
  * 切的时候，这个判断保持不变——判据要是在它们之间翻转，已定稿的那几段就会在「上色」与
  * 「不上色」之间来回跳，那正是要修的闪烁。
  */
 const REPLYING_STATES: ReadonlySet<TurnState> = new Set([
   'thinking',
   'awaiting-activity',
-  'awaiting-member',
   'needs-input',
   'running',
 ]);
@@ -1219,53 +1114,22 @@ function flyingCardOf(rows: readonly GuiRow[]): GuiRow | undefined {
 const UNSETTLED_ACTIVITY: ReadonlySet<string> = new Set(['running', 'pending', 'blocked']);
 
 /**
- * 这一段的**主人**：`host`（本产品自己的 agent）/ `member`（团队里那位成员）/
- * `external`（用户亲手 `@` 出来的那一位）。
- *
- * **三档互斥，且这个函数是唯一的判处**：`speaker` 只分得出前一档与后两档，
- * 「是不是某位成员在跑」只有任务那一侧知道。分成两处各判一次，其中一处迟早会把一位
- * 成员当成一次 `@`——而团长与成员分不分得开，正是团队这一屏唯一要回答的问题。
- */
-function ownerOf(speaker: string | undefined, member: string | undefined): TurnOwner {
-  if (speaker === undefined) {
-    return 'host';
-  }
-  return member === undefined ? 'external' : 'member';
-}
-
-type TurnOwner = 'host' | 'member' | 'external';
-
-/**
- * 一位成员**还在跑**。与 {@link flyingCardOf} 分开：成员是团里的长期身份，插件卡是 owner 派出去
- * 的一段隔离过程——把两者并成"派出去的人"，屏幕上就再也说不出团长在等的是哪一种。
- */
-function memberFlying(rows: readonly GuiRow[]): boolean {
-  return rows.some((row) => row.kind === 'member' && row.status === 'running');
-}
-
-/**
  * 这一轮此刻是什么状态。**闭集，且是判据的唯一出处**——段根的 `data-turn-state`、
  * 胶囊摆不摆、胶囊上的字与色，四处读的都是这一个返回值。
  *
  * 此前它是两处：外部那一位走 `externalExecutionOf`（一枚带圆点的胶囊），主 Agent 走
  * `assistantStatus`（一行灰字）。同一个屏幕上两种说法，而**漏档只会漏在被遗忘的那一处**
- * ——「团长在等成员」这一档此前就落在主 Agent 那一支的缺省里，屏幕上写的是「已完成」，
- * 而它一件事都没办完。
+ * ——「主 Agent 在等派出去的那段过程」这一档此前就落在主 Agent 那一支的缺省里，屏幕上写的是
+ * 「已完成」，而它一件事都没办完。
  *
  * ## 为什么外部那几档排在最前
  *
- * `speaker` 有值即"这一段是另一个进程跑出来的"，那时会话相位说的是**团长**到哪一步了，
- * 与这一段无关。先判它，才不会让团长的相位去盖一位成员的终态。
- *
- * ## 为什么成员排在插件卡前面
- *
- * 两者都在跑时哪一句都成立，取成员：它是团里的具名身份、活得比这一轮长，而插件派出去的那段
- * 过程随轮次散。让更耐久的那件事说话。
+ * `speaker` 有值即"这一段是另一个进程跑出来的"，那时会话相位说的是**主 Agent** 到哪一步了，
+ * 与这一段无关。先判它，才不会让主 Agent 的相位去盖那一段的终态。
  */
 type TurnState =
   | 'thinking'
   | 'awaiting-activity'
-  | 'awaiting-member'
   | 'needs-input'
   | 'running'
   | 'completed'
@@ -1286,9 +1150,6 @@ function turnStateOf(rows: readonly GuiRow[], phase: UiSession['phase']): TurnSt
   }
   // 派出去的人还没回来，这一轮就没完——哪怕主 Agent 这边已经没事干了。
   const idleOrBusy = phase === 'idle' || phase === 'running' || phase === 'queued';
-  if (idleOrBusy && memberFlying(rows)) {
-    return 'awaiting-member';
-  }
   if (idleOrBusy && flyingCardOf(rows) !== undefined) {
     return 'awaiting-activity';
   }
@@ -1319,7 +1180,6 @@ export const TURN_LABELS: Readonly<Record<Exclude<TurnState, 'settled'>, string>
   thinking: '思考中',
   // 这一档的字随卡片的类别词走（`turnLabelOf`），这里是类别词缺席时的退路。
   'awaiting-activity': '运行中',
-  'awaiting-member': '等待成员',
   'needs-input': '待确认',
   running: '执行中',
   completed: '已完成',

@@ -2,19 +2,13 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { Button } from 'antd';
 
 import { PagePreviewPane } from '@/features/conversation/index.js';
-import type {
-  BackgroundProcessPort,
-  GuiRow,
-  TeamBoardData,
-} from '@/features/conversation/model/index.js';
+import type { BackgroundProcessPort, GuiRow } from '@/features/conversation/model/index.js';
 import { FilePreviewPane } from '@/features/file-preview/index.js';
 import type { FileEntry } from '@/features/file-sources/index.js';
 import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
-import type { SummonPort } from '@/features/launchpad/application/index.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import styles from '@/shared/ui/layout.module.css';
-import type { WorkItemView } from '@topos/plugin-work/wire';
 
 import { ConversationMonitor } from './ConversationMonitor.js';
 import type { InspectorSectionsInput } from './InspectorSections.js';
@@ -169,9 +163,6 @@ export function ConversationInspector(props: {
   readonly sessionId: string | null;
   readonly paneRef: (node: HTMLDivElement | null) => void;
   readonly rows: readonly GuiRow[];
-  readonly tree: readonly WorkItemView[];
-  readonly summon?: SummonPort | undefined;
-  readonly board: TeamBoardData;
   readonly background?: BackgroundProcessPort | undefined;
   readonly workspaceFiles:
     | {
@@ -196,11 +187,8 @@ export function ConversationInspector(props: {
       panel: (
         <ConversationMonitor
           rows={props.rows}
-          tree={props.tree}
           files={props.files}
           sessionId={props.sessionId}
-          summon={props.summon}
-          board={props.board}
           background={props.background}
           onOpenFile={props.view.openFileEntry}
           sections={props.sections}

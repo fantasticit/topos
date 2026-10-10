@@ -29,16 +29,10 @@ afterEach(() => {
   cleanup();
 });
 
-/** 一位还在跑的团队成员：过渡期那一类行。 */
-const runningMember: GuiRow = {
-  id: 'member::侦查手::m1',
-  kind: 'member',
-  seq: 40,
-  frozen: false,
-  name: '侦查手',
-  expert: 'researcher',
-  status: 'running',
-};
+/** 另一个插件里还在跑的一条。 */
+const runningElsewhere = activityRows([
+  { key: 'm', owner: '@fixture/roster', status: 'running' },
+])[0] as GuiRow;
 
 const running = activityRows([{ key: 'a', status: 'running' }]);
 const runningAndBlocked = activityRows([
@@ -109,14 +103,12 @@ describe('活动面板：点击导航', () => {
     expect(document.querySelector('[data-dock-row-missing]')).not.toBeNull();
   });
 
-  it('面板内不出现卡片正文——没有清单、团队名册、黑板的标记', () => {
-    render(<ActiveDock rows={[...running, runningMember]} />);
+  it('面板内不出现卡片正文——没有清单与实时卡实例的标记', () => {
+    render(<ActiveDock rows={[...running, runningElsewhere]} />);
     const panel = document.querySelector('[data-active-dock]');
     expect(panel).not.toBeNull();
     expect(panel?.querySelector('[data-presentation-item]')).toBeNull();
-    expect(panel?.querySelector('[data-team-board]')).toBeNull();
-    expect(panel?.querySelector('[data-member-roster]')).toBeNull();
-    expect(panel?.querySelector('[data-board-entries]')).toBeNull();
+    expect(panel?.querySelector('[data-live-instance]')).toBeNull();
   });
 });
 
@@ -129,7 +121,7 @@ describe('活动面板：布局与折叠', () => {
 
   it('窄于断点时折叠成徽章，且徽章上是活跃条目数', () => {
     setViewportWidth(NARROW_VIEWPORT);
-    render(<ActiveDock rows={[...runningAndBlocked, runningMember]} />);
+    render(<ActiveDock rows={[...runningAndBlocked, runningElsewhere]} />);
     const badge = document.querySelector('[data-active-dock-badge]');
     expect(badge).not.toBeNull();
     expect(badge?.querySelector('[data-active-dock-count]')?.textContent).toBe('3');

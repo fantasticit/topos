@@ -27,30 +27,26 @@ describe('任务监控按当前会话事实组配模块', () => {
   it('没有任何事实时不注册局部模块，只进入总空态', () => {
     const model = monitorModelOf({
       rows: [],
-      tree: [],
       files: [],
       sessionId: 's1',
       hasBackgroundProcesses: false,
-      hasTeam: false,
     });
 
     expect(model.modules).toEqual([]);
   });
 
-  it('只注册有内容的模块，并按任务、产出、团队排序', () => {
+  it('只注册有内容的模块，并按任务、产出排序', () => {
     const model = monitorModelOf({
       rows: [
         ...activityRows([{ key: 'a1', status: 'running', statusLabel: '运行中' }]),
         row({ id: 'tool-1', kind: 'tool', name: 'external__workspace__read_file' }),
       ],
-      tree: [],
       files: [fileOf('current', 's1'), fileOf('other', 's2')],
       sessionId: 's1',
       hasBackgroundProcesses: false,
-      hasTeam: true,
     });
 
-    expect(model.modules).toEqual(['tasks', 'outputs', 'team']);
+    expect(model.modules).toEqual(['tasks', 'outputs']);
     expect(model.outputs.map((item) => item.id)).toEqual(['current']);
   });
 
@@ -58,11 +54,9 @@ describe('任务监控按当前会话事实组配模块', () => {
     const cleaned = { ...fileOf('removed', 's1'), removed: true };
     const model = monitorModelOf({
       rows: [row({ id: 'tool-1', kind: 'tool', name: 'Read' })],
-      tree: [],
       files: [cleaned],
       sessionId: 's1',
       hasBackgroundProcesses: false,
-      hasTeam: false,
     });
 
     expect(model.modules).toEqual([]);

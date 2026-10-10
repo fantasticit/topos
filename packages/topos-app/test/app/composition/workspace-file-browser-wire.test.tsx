@@ -31,7 +31,6 @@ function Surface(props: { call: HostBridge['call']; route?: MainRoute; observer?
     files: [],
     filesOmitted: 0,
     fileActions: { canReveal: () => false, reveal: async () => undefined },
-    board: { topics: [], entries: [], cursor: {} },
     route,
     sessionId: state.currentSessionId,
     management: null,

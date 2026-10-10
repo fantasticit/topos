@@ -1,5 +1,5 @@
 /**
- * 转录里**先把行归好堆**的那一层：连着的成员并成一次派活、刷屏的同码提示并成一条、
+ * 转录里**先把行归好堆**的那一层：连着的实时卡实例收成一组、刷屏的同码提示并成一条、
  * 挂得上工具行的请求认出来。
  *
  * 从 `AppTranscript.tsx` 分出来是行数逼出来的（那份文件贴着 500 行的上限），但这条线
@@ -7,33 +7,6 @@
  * 它们各自测得动，也不必为了改一条合并规则去翻一整份组件。
  */
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
-
-/**
- * 连着的成员行归到**同一张团队黑板卡**。
- *
- * 与任务列表同一条道理：一轮派出去的几个人是**一次派活**，一人一张卡摆在转录里
- * 只是把这队人拆碎——而"这队人现在到哪一步了"恰恰只有摆在一起才看得出来。
- * 黑板的留言接在名册下面，两半都是这一次派活的账。
- */
-export function groupMembers(
-  rows: readonly (GuiRow | readonly GuiRow[])[],
-): readonly (GuiRow | readonly GuiRow[])[] {
-  const out: (GuiRow | readonly GuiRow[])[] = [];
-  for (const entry of rows) {
-    const row = Array.isArray(entry) ? undefined : (entry as GuiRow);
-    const last = out[out.length - 1];
-    if (row?.kind !== 'member') {
-      out.push(entry);
-      continue;
-    }
-    if (Array.isArray(last) && (last as GuiRow[])[0]?.kind === 'member') {
-      (last as GuiRow[]).push(row);
-    } else {
-      out.push([row]);
-    }
-  }
-  return out;
-}
 
 /** 一行实时卡实例归哪一组：(owner, 界面, 组键)。不是实例、或没有组键即不成组。 */
 function instanceGroupOf(row: GuiRow | undefined): string | undefined {

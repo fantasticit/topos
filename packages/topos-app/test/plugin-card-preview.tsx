@@ -34,7 +34,7 @@ const capabilities: CapabilityRow[] = [
   }),
   row('document-reader', '@acme/plugin-document-reader', { models: [reader] }),
   row('fixture-foundation', '@fixture/plugin-foundation'),
-  row('team', '@topos/plugin-team'),
+  row('fixture-roster', '@fixture/plugin-roster'),
   row('fixture-planner', '@fixture/plugin-planner', {
     title: '任务规划',
     description: '为当前任务提供结构化规划能力。',

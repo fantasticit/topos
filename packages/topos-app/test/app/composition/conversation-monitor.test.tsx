@@ -5,8 +5,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConversationMonitor } from '@/app/composition/ConversationMonitor.js';
-import type { GuiRow, TeamBoardData } from '@/features/conversation/model/index.js';
-import type { SummonPort } from '@/features/launchpad/application/index.js';
+import type { GuiRow } from '@/features/conversation/model/index.js';
 
 import { activityRows } from '../../fixtures/plugin-activity.js';
 import { asFileEntry } from '@/../test/fixtures/file-entries';
@@ -15,26 +14,10 @@ vi.mock('@/features/conversation/index.js', () => ({
   ActiveDock: () => <div data-active-dock-stub="true" />,
 }));
 
-const board = {} as TeamBoardData;
 const monitorCss = readFileSync(
   path.resolve(process.cwd(), 'src/app/composition/conversation-monitor.module.css'),
   'utf8',
 );
-const teamSummon: SummonPort = {
-  experts: [],
-  groups: [
-    {
-      kind: 'group',
-      provider: '@fixture/roster',
-      id: 'research',
-      lead: 'lead',
-      members: ['lead', 'macro', 'market'],
-      displayName: '研究团队',
-    },
-  ],
-  summoned: { provider: '@fixture/roster', id: 'research' },
-};
-
 function fileOf(id: string, sessionId = 's1') {
   return asFileEntry({
     id,
@@ -55,9 +38,9 @@ function row(overrides: Partial<GuiRow> & Pick<GuiRow, 'id' | 'kind'>): GuiRow {
 afterEach(cleanup);
 
 describe('ConversationMonitor', () => {
-  it('嵌入的当前活动与团队活动共用无外框工作面', () => {
+  it('嵌入的当前活动是无外框工作面', () => {
     const surface = monitorCss.match(
-      /\.section :global\(\[data-active-dock\]\),\s*\.section :global\(\[data-team-activity\]\)\s*\{(?<body>[^}]*)\}/u,
+      /\.section :global\(\[data-active-dock\]\)\s*\{(?<body>[^}]*)\}/u,
     )?.groups?.body;
 
     expect(surface).toBeDefined();
@@ -69,9 +52,7 @@ describe('ConversationMonitor', () => {
   });
 
   it('没有会话事实时只渲染总空态', () => {
-    const { container } = render(
-      <ConversationMonitor rows={[]} tree={[]} files={[]} sessionId="s1" board={board} />,
-    );
+    const { container } = render(<ConversationMonitor rows={[]} files={[]} sessionId="s1" />);
 
     expect(container.querySelectorAll('[data-monitor-module]')).toHaveLength(0);
     expect(container.querySelector('[data-monitor-empty]')).not.toBeNull();
@@ -82,10 +63,10 @@ describe('ConversationMonitor', () => {
     const { container, getByRole } = render(
       <ConversationMonitor
         rows={[row({ id: 'tool-1', kind: 'tool', name: 'external__workspace__read_file' })]}
-        tree={[]}
+
         files={[fileOf('report')]}
         sessionId="s1"
-        board={board}
+
         onOpenFile={onOpenArtifact}
       />,
     );
@@ -97,7 +78,7 @@ describe('ConversationMonitor', () => {
     expect(onOpenArtifact).toHaveBeenCalledWith(expect.objectContaining({ id: 'report' }));
   });
 
-  it('按稳定顺序平铺任务、产出、团队', () => {
+  it('按稳定顺序平铺任务、产出', () => {
     const activity = activityRows([{ key: 'a1', status: 'running', statusLabel: '运行中' }]);
     const { container } = render(
       <ConversationMonitor
@@ -105,11 +86,9 @@ describe('ConversationMonitor', () => {
           ...activity,
           row({ id: 'tool-1', kind: 'tool', name: 'external__workspace__read_file' }),
         ]}
-        tree={[]}
+
         files={[fileOf('report')]}
         sessionId="s1"
-        summon={teamSummon}
-        board={board}
       />,
     );
 
@@ -117,7 +96,7 @@ describe('ConversationMonitor', () => {
       [...container.querySelectorAll('[data-monitor-module]')].map((node) =>
         node.getAttribute('data-monitor-module'),
       ),
-    ).toEqual(['tasks', 'outputs', 'team']);
+    ).toEqual(['tasks', 'outputs']);
     expect(container.querySelector('[role="tablist"]')).toBeNull();
   });
 });

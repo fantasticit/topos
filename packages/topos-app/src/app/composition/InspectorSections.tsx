@@ -3,7 +3,7 @@ import { Button } from 'antd';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';
 
-import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
+import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import type { PluginInspectorSurface } from '@/features/capabilities/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
@@ -13,6 +13,7 @@ type SectionBridge = Pick<HostBridge, 'call' | 'openPluginTopic' | 'previewOrigi
 import monitorStyles from './conversation-monitor.module.css';
 import styles from './inspector-sections.module.css';
 import {
+  absorbingOwnersOf,
   disabledFootnoteOf,
   inspectorLayoutOf,
   inspectorSectionKey,
@@ -29,10 +30,18 @@ export interface InspectorSectionsInput {
   /** 目录里全部 conversation-inspector 分区，含停用插件的（供停用脚注取标题）。 */
   readonly surfaces: readonly PluginInspectorSurface[];
   readonly bridge?: SectionBridge | undefined;
-  readonly conversation?: Readonly<{ sessionId: string; title: string; pulse: number }> | undefined;
+  readonly conversation?: SectionConversation | undefined;
   /** 打开「插件」页的「插件」页签。 */
   readonly onManagePlugins?: (() => void) | undefined;
+  /** 分区界面的外观端口（亮暗与字号以平台为准）。 */
+  readonly appearance?: AppearancePlatformPort | undefined;
+  /** 召唤目录（`catalog.read` 的 `summons`，头像与名册取这一份）。 */
+  readonly summons?: readonly unknown[] | undefined;
+  /** 把转录滚到某个插件自己的键控卡（`conversation.reveal`）。 */
+  readonly onReveal?: ((owner: string, key: string) => boolean) | undefined;
 }
+
+type SectionConversation = NonNullable<Parameters<typeof PluginSurfaceHost>[0]['conversation']>;
 
 export interface InspectorNativeNode extends InspectorNativeModule {
   readonly node: ReactNode;
@@ -94,6 +103,8 @@ function useSectionStatuses(bridge: SectionBridge | undefined) {
 export function InspectorSections(props: {
   readonly input: InspectorSectionsInput;
   readonly natives: readonly InspectorNativeNode[];
+  /** 此刻替活动行说话的分区所属插件（design §23.21）；App 自带的「任务」分区据此让位。 */
+  readonly onAbsorbingOwners?: ((owners: ReadonlySet<string>) => void) | undefined;
 }) {
   const { input } = props;
   const bridge = useLastBridge(input.bridge);
@@ -108,6 +119,12 @@ export function InspectorSections(props: {
   });
   const nodes = new Map(props.natives.map((native) => [native.key, native.node]));
   const footnote = disabledFootnoteOf(layout.disabledTitles);
+  const absorbing = absorbingOwnersOf({ surfaces: input.surfaces, statuses });
+  const absorbingKey = [...absorbing].sort().join('\u0000');
+  const onAbsorbing = props.onAbsorbingOwners;
+  useEffect(() => {
+    onAbsorbing?.(new Set(absorbingKey === '' ? [] : absorbingKey.split('\u0000')));
+  }, [absorbingKey, onAbsorbing]);
   const hasSections = layout.entries.some((entry) => entry.kind === 'section');
 
   return (
@@ -142,6 +159,9 @@ export function InspectorSections(props: {
             frozen={frozen}
             bridge={bridge}
             conversation={input.conversation}
+            appearance={input.appearance}
+            summons={input.summons}
+            onReveal={input.onReveal}
             onManagePlugins={input.onManagePlugins}
             onStatus={(next) => update(entry.key, next)}
           />
@@ -175,6 +195,9 @@ function InspectorSection(props: {
   readonly frozen: boolean;
   readonly bridge: SectionBridge | undefined;
   readonly conversation: InspectorSectionsInput['conversation'];
+  readonly appearance: InspectorSectionsInput['appearance'];
+  readonly summons: InspectorSectionsInput['summons'];
+  readonly onReveal: InspectorSectionsInput['onReveal'];
   readonly onManagePlugins: (() => void) | undefined;
   readonly onStatus: (next: StatusUpdate) => void;
 }) {
@@ -190,6 +213,7 @@ function InspectorSection(props: {
         active: summary.active ?? previous.active,
         count: summary.count ?? previous.count,
         height: summary.height ?? previous.height,
+        absorbsActivity: summary.absorbsActivity ?? previous.absorbsActivity,
       })),
     [onStatus],
   );
@@ -250,6 +274,11 @@ function InspectorSection(props: {
               active
               bridge={props.bridge}
               {...(props.conversation === undefined ? {} : { conversation: props.conversation })}
+              {...(props.appearance === undefined ? {} : { appearance: props.appearance })}
+              {...(props.summons === undefined ? {} : { summons: props.summons })}
+              {...(props.onReveal === undefined
+                ? {}
+                : { onReveal: (key: string) => props.onReveal?.(surface.pluginId, key) === true })}
               onFailure={onFailure}
               onReport={onReport}
               surface={surface}

@@ -10,7 +10,7 @@
  * 才是用户读得到的那一份。
  *
  * **硬绑本包的 `src/`**：跨包去读别人的目录常量违反包边界，`@topos/ui` 与
- * `@topos/plugin-team` 各有自己那一份同形的用例。**`@topos/experts` 一条都不扫**——
+ * 各插件包各有自己那一份同形的用例。**`@topos/experts` 一条都不扫**——
  * 那个包是照抄进来的第三方素材，不是运行时。
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';

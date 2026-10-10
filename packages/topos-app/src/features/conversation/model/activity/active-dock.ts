@@ -14,8 +14,8 @@
  *     总数（去重后计；已因终态离开面板的仍计入；停用插件的移出），不归任何插件；
  *  5. **上限**：每个插件最多 12 行（按首帧先后），超出的不画、只报数。
  *
- * 团队成员那一类在迁成描述符之前仍由 `active-dock-legacy.ts` 从转录行与工作项树算出
- * （C6 删除），并入同一张列表。
+ * 另有一条**让位**：会话检视里某个插件的分区报了 `absorbsActivity` 且可见时，该插件及其依赖插件的
+ * 行由那个分区说，这里不再重复（`DockPlugins.absorbed`，design §23.21）。
  */
 import type { GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { activityAnchorOf } from '@/features/conversation/model/activity/activity-anchor.js';
@@ -27,16 +27,6 @@ import {
   type PresentationActivity,
   type PresentationProgress,
 } from '@/shared/lib/presentation-activity.js';
-import type { WorkItemView } from '@topos/plugin-work/wire';
-
-import {
-  legacyDockItemsOf,
-  workIdOfRow,
-  type DockDepends,
-  type LegacyDockItem,
-} from './active-dock-legacy.js';
-
-export { workIdOfRow, type DockDepends };
 
 /** 每个插件在面板上最多几行。 */
 export const DOCK_PER_OWNER_LIMIT = 12;
@@ -46,6 +36,8 @@ export interface DockPlugins {
   /** `dependent` 是否（传递地）依赖 `dependency`。 */
   readonly dependsOn: (dependent: string, dependency: string) => boolean;
   readonly disabled: (owner: string) => boolean;
+  /** 这个插件的行此刻由会话检视里的某个分区说（让位，不进面板也不计进度）。 */
+  readonly absorbed?: ((owner: string) => boolean) | undefined;
 }
 
 export const NO_DOCK_PLUGINS: DockPlugins = {
@@ -67,11 +59,12 @@ export interface GenericDockItem {
   readonly detail?: string | undefined;
   readonly tags: PresentationActivity['tags'];
   readonly avatarSeed?: string | undefined;
+  readonly avatarIconSeed?: string | undefined;
   readonly icon: AgentIconKey;
   readonly tone: AgentTone;
 }
 
-export type DockItem = GenericDockItem | LegacyDockItem;
+export type DockItem = GenericDockItem;
 
 export interface DockProgress {
   readonly done: number;
@@ -93,7 +86,7 @@ export interface DockView {
 interface Candidate {
   readonly item: DockItem;
   readonly index: number;
-  readonly owner: string | undefined;
+  readonly owner: string;
   readonly correlation: string | undefined;
   /** 这一行此刻还该不该留在面板上（终态即离开）。 */
   readonly open: boolean;
@@ -135,6 +128,7 @@ function genericCandidates(rows: readonly GuiRow[]): readonly Candidate[] {
       ...(activity.progress === undefined ? {} : { progress: activity.progress }),
       ...(activity.detail === undefined ? {} : { detail: activity.detail }),
       ...(view.avatarSeed === undefined ? {} : { avatarSeed: view.avatarSeed }),
+      ...(view.avatarIconSeed === undefined ? {} : { avatarIconSeed: view.avatarIconSeed }),
       icon: view.icon,
       tone: view.tone,
     };
@@ -151,36 +145,15 @@ function genericCandidates(rows: readonly GuiRow[]): readonly Candidate[] {
   });
 }
 
-function legacyCandidates(
-  rows: readonly GuiRow[],
-  tree: readonly WorkItemView[],
-): readonly Candidate[] {
-  return legacyDockItemsOf(rows, tree).map(({ item, index, done }) => ({
-    item,
-    index,
-    owner: undefined,
-    correlation: item.workId,
-    open: !done,
-    counted: countedOf(item.status),
-  }));
-}
-
 /**
- * 同一个关联键下留谁。过渡期的成员行（`owner` 缺席）一律留下；通用行之间只在依赖图上
- * 有向可达时合并、留依赖方；互不依赖的两行都保留。
+ * 同一个关联键下留谁：只在依赖图上有向可达时合并、留依赖方；互不依赖的两行都保留（一个插件
+ * 不能借撞键藏掉另一个插件的行）。
  */
 function survivorsOf(group: readonly Candidate[], plugins: DockPlugins): readonly Candidate[] {
-  if (group.some((one) => one.owner === undefined)) {
-    return group.filter((one) => one.owner === undefined).slice(0, 1);
-  }
   return group.filter(
     (one) =>
       !group.some(
-        (other) =>
-          other.owner !== one.owner &&
-          other.owner !== undefined &&
-          one.owner !== undefined &&
-          plugins.dependsOn(other.owner, one.owner),
+        (other) => other.owner !== one.owner && plugins.dependsOn(other.owner, one.owner),
       ),
   );
 }
@@ -189,8 +162,6 @@ interface Merged {
   readonly candidate: Candidate;
   /** 被合并各行中最早的首帧。 */
   readonly position: number;
-  /** 合并掉了别的行（过渡期行据此才计进总进度）。 */
-  readonly absorbed: boolean;
 }
 
 function dedupe(candidates: readonly Candidate[], plugins: DockPlugins): readonly Merged[] {
@@ -198,7 +169,7 @@ function dedupe(candidates: readonly Candidate[], plugins: DockPlugins): readonl
   const out: Merged[] = [];
   for (const candidate of candidates) {
     if (candidate.correlation === undefined) {
-      out.push({ candidate, position: candidate.index, absorbed: false });
+      out.push({ candidate, position: candidate.index });
       continue;
     }
     groups.set(candidate.correlation, [...(groups.get(candidate.correlation) ?? []), candidate]);
@@ -206,24 +177,15 @@ function dedupe(candidates: readonly Candidate[], plugins: DockPlugins): readonl
   for (const group of groups.values()) {
     const position = Math.min(...group.map((one) => one.index));
     const survivors = survivorsOf(group, plugins);
-    const absorbed = survivors.length < group.length;
     for (const candidate of survivors) {
-      out.push({
-        candidate,
-        position: survivors.length === 1 ? position : candidate.index,
-        absorbed,
-      });
+      out.push({ candidate, position: survivors.length === 1 ? position : candidate.index });
     }
   }
   return out.sort((left, right) => left.position - right.position);
 }
 
 function progressOf(merged: readonly Merged[]): DockProgress {
-  // 过渡期行只在它替下了某个通用行时计数——现状的分母本来就是工作项树，不含没有树的派出行。
-  const counted = merged.filter(
-    ({ candidate, absorbed }) =>
-      candidate.counted !== undefined && (candidate.owner !== undefined || absorbed),
-  );
+  const counted = merged.filter(({ candidate }) => candidate.counted !== undefined);
   return {
     done: counted.filter(({ candidate }) => candidate.counted === 'done').length,
     total: counted.length,
@@ -239,10 +201,6 @@ function capped(merged: readonly Merged[]): Pick<DockView, 'items' | 'overflow'>
       continue;
     }
     const owner = candidate.owner;
-    if (owner === undefined) {
-      items.push(candidate.item);
-      continue;
-    }
     const count = shown.get(owner) ?? 0;
     if (count >= DOCK_PER_OWNER_LIMIT) {
       overflow.set(owner, (overflow.get(owner) ?? 0) + 1);
@@ -257,11 +215,11 @@ function capped(merged: readonly Merged[]): Pick<DockView, 'items' | 'overflow'>
 /** 面板的全部内容。**纯函数**：同一份入参永远算出同一份结果。 */
 export function activeDockViewOf(
   rows: readonly GuiRow[],
-  tree: readonly WorkItemView[],
   plugins: DockPlugins = NO_DOCK_PLUGINS,
 ): DockView {
-  const candidates = [...genericCandidates(rows), ...legacyCandidates(rows, tree)].filter(
-    (candidate) => candidate.owner === undefined || !plugins.disabled(candidate.owner),
+  const candidates = genericCandidates(rows).filter(
+    (candidate) =>
+      !plugins.disabled(candidate.owner) && plugins.absorbed?.(candidate.owner) !== true,
   );
   const merged = dedupe(candidates, plugins);
   return { ...capped(merged), progress: progressOf(merged) };

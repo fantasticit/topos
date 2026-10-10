@@ -8,7 +8,7 @@ import { useMemo } from 'react';
  * 「RPC 发出去了没有、参数对不对」，而不是落在某个 state 上——state 对而 RPC 没发，
  * 正是那个形态本身。
  *
- * 会话刚建出来那一刻的竞态与 `use-team-picker.test.tsx` 是同一个：一次读可能先于写
+ * 会话刚建出来那一刻的竞态与 从前那份选择器用例是同一个：一次读可能先于写
  * 被宿主处理（读到旧值）却晚于写才回话，把刚落下去的选择盖回去。
  */
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';

@@ -23,7 +23,7 @@
  *
  * 缩进到底缩了几个像素、窄窗口下退让到多少，jsdom 不做布局（`getBoundingClientRect`
  * 全是 0），量不出来。那一半由无头 Chrome 实测，数字记在
- * `openspec/changes/topos-team-external-convergence/tasks.md` 里。这一份守的是**规则在不在**
+ * 对应那份收敛提案的 `tasks.md` 里。这一份守的是**规则在不在**
  * ——同一条坦白 `answer-card-height.test.ts` 与 `skill-install-path-wraps.test.ts` 都写过。
  */
 import { readFileSync, readdirSync } from 'node:fs';
@@ -158,22 +158,9 @@ describe('已经没人消费的规则', () => {
   });
 });
 
-describe('成员段不再单独成段，因此也没有缩进规则（D10 / D14）', () => {
-  /**
-   * **成员的执行流并进了名册里那一位自己的卡**，顶层不再有"成员段"这种东西——
-   * 那条缩进规则于是没有作用对象。
-   *
-   * 吸附不到落点时它仍会在顶层出现（成员的身份三帧不落盘，回放时名册卡不在场），
-   * **但那时也不缩进**：缩进说的是"被名册里那一位派出来的"，而名册不在场时这句话
-   * 无从说起。合并那一层由 `team-member-merge.test.tsx` 钉，这里守的是样式表这一侧
-   * 不许再长出第二套身份表达。
-   */
-  it('样式表里没有按成员挑出来的那一档', () => {
-    expect(blockOf(".assistant[data-turn-owner='member']")).toBe('');
-  });
-
-  /** 团长段与直接 `@` 段一格未动——它们本来就不从属于谁。 */
-  it('团长段与直接 @ 段也没有自己的缩进', () => {
+describe('外部执行段没有缩进规则（D10 / D14）', () => {
+  /** 主 Agent 段与外部执行段一格未动——它们本来就不从属于谁（平台只认这两种段主）。 */
+  it('主 Agent 段与外部执行段都没有自己的缩进', () => {
     expect(blockOf(".assistant[data-turn-owner='host']")).toBe('');
     expect(blockOf(".assistant[data-turn-owner='external']")).toBe('');
   });

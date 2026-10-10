@@ -32,7 +32,7 @@
  *
  * ## 判据走文本审计，不走组件渲染——除了三处 antd 中转
  *
- * 这些容器各自的 fixture（`GuiRow` / `Presentation` / `TeamBoardData` 等协议类型）
+ * 这些容器各自的 fixture（`GuiRow` / `Presentation` 等协议类型）
  * 都不轻，渲染测试会为了凑数据把大量精力花在与本条无关的地方；而"这个属性有没有
  * 被写在这个文件里"是一件在文本上就能判真假的事——与 `native-chrome-css.test.ts`
  * 审计 CSS 结构同一条路子。**但这条等价关系只对原生 DOM 元素成立**：源码里写了
@@ -96,14 +96,6 @@ const EXPECTED: Readonly<Record<string, number>> = {
    * （`callout`，非正常收尾的原因），用户要抄它去搜、去贴 issue。
    */
   'features/conversation/ui/transcript/PresentationCard.tsx': 4,
-  /** 团队黑板留言一处：成员那几处搬去了 `TeamMemberCard.tsx`（D10 拆卡）。 */
-  'features/conversation/ui/activity/TeamBoard.tsx': 1,
-  /**
-   * 成员卡三处：**派活指令原文**（用户要抄它去复现）、**失败原因**（要抄去搜、去贴
-   * issue）、**结论正文**（这张卡存在的意义）。执行流那一段不在这里数——它由
-   * `ProcessCard.tsx` 自己那三档管，画法是转录递进来的同一套。
-   */
-  'features/conversation/ui/activity/TeamMemberCard.tsx': 3,
   /*
    * 通用文件预览的正文（`FilePreviewBody` 两处、`DiffView` 一处）已迁到 `@topos/ui`
    * （硬切 C3c），不在 App 的 src 下，由 `topos-ui` 那一侧的源码扫描守着。

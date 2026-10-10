@@ -25,7 +25,6 @@ import type {
   TranscriptState,
 } from '@/features/conversation/model/transcript/transcript-types.js';
 import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
-import { TeamTaskChip } from '@/features/conversation/ui/activity/TeamTaskChip.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 
 import { activityRows, cardFrameOf, rowsOfFrames } from '../../../fixtures/plugin-activity.js';
@@ -92,9 +91,7 @@ describe('工作项标题里的引用', () => {
    * ——变异检验实测过：把活动坞那一行退回裸标题，用例一条都不红。
    */
   it('活动卡片上不出现内部文法，而标题确实画出来了', () => {
-    const { container } = render(
-      <ActiveDock rows={activity()} board={{ topics: [], entries: [], cursor: {} }} />,
-    );
+    const { container } = render(<ActiveDock rows={activity()} />);
     // 面板缺省收着，只摆一枚计数徽章——**不点开就什么都没渲染**，那正是上一版假绿的成因。
     fireEvent.click(container.querySelector('[data-active-dock-badge]') as Element);
 
@@ -103,26 +100,12 @@ describe('工作项标题里的引用', () => {
   });
 
   /**
-   * 工作项芯片单独测一次：它出现在团队那一屏（名册、依赖图、详情），而那一屏要凑齐
-   * 一整套团队数据才画得出来——**组件级这一条更直接，也更钉得住**。
-   */
-  it('工作项芯片上不出现内部文法，短号与标题都在', () => {
-    const { container } = render(
-      <TeamTaskChip code="t1" title={TITLE} tone="blue" phase="active" layout="block" />,
-    );
-
-    expect(container.textContent ?? '').toContain('t1');
-    expect(container.textContent ?? '').toContain('做个上海城市历史和旅游的 ppt');
-    expect(everythingIn(container)).not.toContain('@expert{');
-  });
-
-  /**
    * **对照组：芯片真的画出来了。**
    *
    * 判据查的是芯片节点本身，不是"文本里有没有那个名字"——引用的 `label === id` 时，
    * `mentionPlainText` 的输出同样含那个串。
    * 只断名字的话，**把任意一处 `MentionText` 换成 `mentionPlainText` 用例全绿**
-   * （独立评审实测，而那正是本次在 `TeamDag` 上真实犯过的错）。
+   * （独立评审实测，而那正是本次在依赖图组件上真实犯过的错）。
    */
   it('引用画成了芯片，不是降级成纯文本', () => {
     const { container } = render(<TranscriptPane transcript={dispatched()} session={IDLE} />);

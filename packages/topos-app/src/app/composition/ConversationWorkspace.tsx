@@ -17,7 +17,6 @@ import { useBackgroundProcesses } from '@/features/conversation/application/inde
 import type {
   ConversationService,
   DerivedSessionLogPort,
-  TeamBoardData,
 } from '@/features/conversation/model/index.js';
 import { transcriptFilesOf, type TranscriptState } from '@/features/conversation/model/index.js';
 import { ThumbnailSourceProvider, type ThumbnailSource } from '@/features/conversation/index.js';
@@ -26,7 +25,6 @@ import type { FileEntry } from '@/features/file-sources/index.js';
 import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
 import { cx } from '@/shared/lib/cx.js';
 import styles from '@/shared/ui/layout.module.css';
-import type { WorkItemView } from '@topos/plugin-work/wire';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
@@ -45,6 +43,7 @@ import {
   DerivedSessionLogProvider,
   LiveInstanceProvider,
   PluginPresenceProvider,
+  revealPluginCard,
 } from '@/features/conversation/index.js';
 import { useLiveInstancePortOf } from './use-live-instance-port.js';
 
@@ -80,7 +79,6 @@ export interface ConversationWorkspaceProps {
   filesOmitted: number;
   /** 打开 / 定位文件的口子，一律按 owner 路由。 */
   fileActions: Pick<ConversationFilePorts, 'canReveal' | 'reveal'>;
-  board: TeamBoardData;
   /**
    * 会话那一族的宿主口子。这里只用它取后台进程那一节的内容与「停止」。
    * **没连上时是 `undefined`**，那一节因此整个不存在——接不上的结果是明确的少一块，
@@ -89,7 +87,6 @@ export interface ConversationWorkspaceProps {
   conversationService?: ConversationService | undefined;
   /** 卡片上执行记录入口的回读端口（U11）。没连上后台服务、或没有当前会话时不给。 */
   derivedSessionLog?: DerivedSessionLogPort | undefined;
-  workTree?: readonly WorkItemView[] | undefined;
   summon?: SummonPort | undefined;
   actions?: HostActions | undefined;
   readonly route: MainRoute;
@@ -211,8 +208,31 @@ function inspectorIsVisible(route: MainRoute, visible: boolean): boolean {
 }
 
 /** 检视分区要的三样：目录分区、宿主桥与当前会话；不给目录即不挂任何插件分区。 */
+/** 召唤目录（会话内插件界面经 `catalog.read` 的 `summons` 读这一份）。 */
+function summonCardsOf(summon: SummonPort | undefined): readonly unknown[] {
+  return summon === undefined ? [] : [...summon.experts, ...summon.groups];
+}
+
+/** 会话内插件界面看到的当前会话：标识、标题、脉冲与这段对话带着谁。 */
+function conversationOfProps(
+  props: Pick<ConversationWorkspaceProps, 'sessionId' | 'current' | 'transcript' | 'summon'>,
+) {
+  const summoned = props.summon?.summoned;
+  return {
+    sessionId: props.sessionId ?? '',
+    title: props.current?.preview ?? '',
+    pulse: props.transcript.lastSeq,
+    ...(summoned === null || summoned === undefined
+      ? {}
+      : { summon: { provider: summoned.provider, id: summoned.id } }),
+  };
+}
+
 function inspectorSectionsOf(
-  props: Pick<ConversationWorkspaceProps, 'overlays' | 'sessionId' | 'current' | 'transcript'>,
+  props: Pick<
+    ConversationWorkspaceProps,
+    'overlays' | 'sessionId' | 'current' | 'transcript' | 'summon'
+  >,
 ): InspectorSectionsInput | undefined {
   const inspector = props.overlays?.inspector;
   return inspector === undefined
@@ -220,27 +240,27 @@ function inspectorSectionsOf(
     : {
         ...inspector,
         bridge: props.overlays?.bridge,
-        conversation: {
-          sessionId: props.sessionId ?? '',
-          title: props.current?.preview ?? '',
-          pulse: props.transcript.lastSeq,
-        },
+        appearance: props.overlays?.appearance,
+        summons: summonCardsOf(props.summon),
+        onReveal: revealPluginCard,
+        conversation: conversationOfProps(props),
       };
 }
 
 /** 实时卡实例端口要的四样（design §23.21）：宿主桥、目录里的卡片界面、当前会话与「管理插件」。 */
 function liveInstanceInputOf(
-  props: Pick<ConversationWorkspaceProps, 'overlays' | 'sessionId' | 'current' | 'transcript'>,
+  props: Pick<
+    ConversationWorkspaceProps,
+    'overlays' | 'sessionId' | 'current' | 'transcript' | 'summon'
+  >,
 ): Parameters<typeof useLiveInstancePortOf>[0] {
   const cards = props.overlays?.transcriptCards;
   return {
     bridge: props.overlays?.bridge,
     surfaces: cards?.surfaces,
-    conversation: {
-      sessionId: props.sessionId ?? '',
-      title: props.current?.preview ?? '',
-      pulse: props.transcript.lastSeq,
-    },
+    appearance: props.overlays?.appearance,
+    summons: summonCardsOf(props.summon),
+    conversation: conversationOfProps(props),
     onManagePlugins: cards?.onManagePlugins,
   };
 }
@@ -393,7 +413,6 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                                 externalExecution={props.externalExecution}
                                 files={transcriptFiles}
                                 filesOmitted={props.filesOmitted}
-                                board={props.board}
                                 scrollPaneRef={view.setPane}
                                 {...(props.onOpenLibrary === undefined
                                   ? {}
@@ -448,9 +467,6 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                 sessionId={props.sessionId}
                 paneRef={resize.paneRef}
                 rows={props.transcript.rows}
-                tree={props.workTree ?? []}
-                summon={props.summon}
-                board={props.board}
                 background={background}
                 workspaceFiles={props.workspaceFiles}
                 view={props.view}

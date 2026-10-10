@@ -92,8 +92,8 @@ export function useExternalWorkflow(input: {
     (instructionId: string) => {
       const task = tasks.find((item) => item.turns?.some((turn) => turn.id === instructionId));
       /*
-       * **成员名只在成员派出来的那条任务上有。** 缺席即「这是用户亲手 @ 出来的那一次」，
-       * 转录据此把这一段判成 `external` 而不是 `member`——不编一个名字。
+       * **这一段挂在谁名下**只在被委托的那条任务上有（外部运行时的任务表说得出）。缺席即
+       * 「这是用户亲手 @ 出来的那一次」——不编一个名字。
        */
       return task === undefined
         ? undefined
@@ -104,7 +104,7 @@ export function useExternalWorkflow(input: {
               task.previousDirectory ??
               task.directory
             ).cwd,
-            ...(task.member === undefined ? {} : { member: task.member }),
+            ...(task.member === undefined ? {} : { label: task.member }),
           };
     },
     [tasks],

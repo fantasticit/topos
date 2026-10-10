@@ -6,7 +6,7 @@ import { PluginInputRequestSurfaces } from '@/app/composition/PluginInputRequest
 import { pluginComposerAddonsOf } from '@/app/composition/PluginComposerAddons.js';
 import { pluginComposerToolbarOf } from '@/app/composition/PluginComposerToolbar.js';
 import { composerShortcutSaverOf } from '@/app/composition/composer-shortcut-saver.js';
-import { transcriptOf, workTreeOf } from '@/app/composition/conversation-selection.js';
+import { transcriptOf } from '@/app/composition/conversation-selection.js';
 
 import { type AppProps } from '@/app/app-props.js';
 import { AppProviders } from '@/app/composition/AppProviders.js';
@@ -65,11 +65,7 @@ import { useSessionNotifications } from '@/app/composition/use-notify.js';
 import { useConversationFileState } from '@/app/composition/use-conversation-files.js';
 import { AppShell, ShellTitlebarTools } from '@/app/shell/AppShell.js';
 import { NativeWindowControls } from '@/app/shell/WindowControls.js';
-import {
-  useSessionAttach,
-  useSessionQueue,
-  useTeamBoardRefresh,
-} from '@/features/conversation/application/index.js';
+import { useSessionAttach, useSessionQueue } from '@/features/conversation/application/index.js';
 import {
   emptyTranscript,
   sessionMaterializationPending,
@@ -77,7 +73,7 @@ import {
 import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
 import { useSummon } from '@/features/launchpad/application/index.js';
 import { useMentionCandidates } from '@/features/mention-sources/index.js';
-import { avatarsByAgentOf, summonedGroupOf } from '@/features/launchpad/model/index.js';
+import { avatarsByAgentOf } from '@/features/launchpad/model/index.js';
 import { useWorkspaceFiles } from '@/features/workspaces/application/index.js';
 import { canControlDesktopSystem } from '@/platform/desktop/desktop-system.js';
 import { reportTo } from '@/shared/lib/report-error.js';
@@ -191,7 +187,6 @@ export function AppWorkspace(props: AppProps) {
   const current = useCurrentSession(state, sessions, dispatch, appearanceFailed, petEnabled);
   const historicalRuns = useHistoryRuns(bridge, state.currentSessionId, state.workspaceId);
   const transcript = transcriptOf(live.transcripts, state.currentSessionId, props.transcript);
-  const workTree = workTreeOf(live.workTrees, state.currentSessionId);
   const workspaces = live.connected ? live.workspaces : (props.workspaces ?? NO_WORKSPACES);
   const models = live.connected ? live.models : (props.models ?? []);
   const currentModelId = live.currentModelId ?? props.currentModelId ?? null;
@@ -324,28 +319,6 @@ export function AppWorkspace(props: AppProps) {
   const liveAssets = useLaunchpadAssets(live.experts, workspaceId);
   const assets = live.connected ? liveAssets : (props.assets ?? []);
   const composerPlacement = composerPlacementOf(state.route);
-  /*
-   * 黑板跟着**这条会话召唤的那个团**走，不是工作区登记的第一个——两者不一样的时候，
-   * 后者读回来的是别人团里的结论，而屏幕上看不出区别（见 `use-team-board.ts`）。
-   *
-   * **收的是召唤那一份，不是团队清单那一份。** 两者此前是两块互不通知的缓存，而只有
-   * 后者会因一次 `/` 重取：用户从芯片或 `+` 召唤一个专家团，成员卡照常出现（那来自
-   * agent 事件），而看板的「留言」区一直是空的，直到他碰巧敲一次 `/`。零报错。
-   *
-   * **`summoned.id` 就是黑板的键**：装配那一侧 `teamRuntimeOf` 直接拿它当团队名开板
-   * （`run-wiring.ts` 的 `actor: { team: teamName }`），两处因此不可能指向两块板。
-   * 召唤的是一位专家时给 `null`——那时确实没有团队，看板该清空。
-   */
-  const summonedTeam = summonedGroupOf(summon, summon.summoned)?.id ?? null;
-  useTeamBoardRefresh(
-    conversationService,
-    state.currentSessionId,
-    transcript ?? emptyTranscript(),
-    summonedTeam,
-    live.board,
-    workspaceId,
-    dispatchLive,
-  );
   const {
     handleSelectModel,
     handleCreateWorkspace,
@@ -526,11 +499,9 @@ export function AppWorkspace(props: AppProps) {
             externalExecution={external.execution}
             {...historicalColumns}
             {...fileState.conversationProps}
-            board={live.board}
             conversationService={conversationService}
             overlays={{ appearance, bridge, ...conversationOverlays }}
             derivedSessionLog={derivedLogs}
-            workTree={workTree}
             summon={summon}
             actions={actions}
             {...{ route: state.route, sessionId: state.currentSessionId }}

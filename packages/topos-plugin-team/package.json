@@ -121,7 +121,9 @@
         "team.read",
         "team.remove",
         "team.blackboard.read",
-        "team.mentions.list"
+        "team.mentions.list",
+        "team.cards.board",
+        "team.activity.read"
       ],
       "mentionSources": [
         {
@@ -140,6 +142,26 @@
           "layout": "page",
           "lifecycle": "runtime",
           "entry": "dist/surface-app/index.html"
+        },
+        {
+          "id": "member-cards",
+          "title": "成员卡片",
+          "icon": "users-round",
+          "slot": "transcript-card",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/member-cards.html"
+        },
+        {
+          "id": "team-activity",
+          "title": "团队",
+          "icon": "users-round",
+          "slot": "conversation-inspector",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "order": 300,
+          "visibleWhen": "when-active",
+          "entry": "dist/surface-app/team-activity.html"
         }
       ],
       "appActions": [],
@@ -238,6 +260,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
@@ -271,7 +294,9 @@
     "@testing-library/user-event": "^14.6.1",
     "jsdom": "^26.0.0",
     "eslint-plugin-react": "^7.37.1",
-    "eslint-plugin-react-hooks": "^4.6.2"
+    "eslint-plugin-react-hooks": "^4.6.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright": "1.62.1"
   },
   "topos": {
     "runtimeDependencies": [

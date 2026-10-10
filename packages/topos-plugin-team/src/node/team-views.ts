@@ -13,6 +13,16 @@ import { EXPERT_PACKAGE_SUMMON_PROVIDER, summonRefOf, type SummonRef } from '@to
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
 import { TEAM_SUMMON_PROVIDER } from '../browser.js';
+import {
+  applyWorkOperation,
+  createWorkStore,
+  workItemViewOf,
+  workRootOf,
+} from '@topos/plugin-work';
+
+import { memberCardBookOf } from '../member-card-store.js';
+import { involvedWorkTreeOf } from './activity-tree.js';
+import { readBlackboard } from './team-control.js';
 import { configuredRuntimeLabelOf } from '../runtime-label.js';
 import { createNodeTeamSource, teamsDirOf } from './source.js';
 import {
@@ -23,7 +33,11 @@ import {
   type SummonMemberListing,
 } from './summon-catalog.js';
 
-export const TEAM_VIEW_METHODS = ['team.mentions.list'] as const;
+export const TEAM_VIEW_METHODS = [
+  'team.mentions.list',
+  'team.cards.board',
+  'team.activity.read',
+] as const;
 
 /** 一次召唤的名单与（专家包那一种的）头像所属包。 */
 export interface SummonedRoster {
@@ -104,6 +118,55 @@ export async function mentionCandidatesOf(
       };
     });
   return { items };
+}
+
+/**
+ * 成员卡那块黑板（design §23.21）：记录、团长的游标，以及**这条会话里有卡的工作项**——留言区据此
+ * 判哪些留言已在某张卡上说过。有卡的工作项取本插件自己的卡底稿（按会话），不由界面拼。
+ */
+export async function cardBoardOf(
+  context: PluginControlContext,
+  params: Record<string, unknown>,
+): Promise<Readonly<Record<string, unknown>>> {
+  const team = typeof params.team === 'string' && params.team !== '' ? params.team : undefined;
+  const sessionId = typeof params.sessionId === 'string' ? params.sessionId : undefined;
+  if (team === undefined || sessionId === undefined) {
+    throw new ControlError('INVALID_PARAMS', '读取成员卡黑板需要团队与会话。', { rpcCode: -32602 });
+  }
+  const board = await readBlackboard(await workspaceOf(context, params), { team });
+  return { ...board, owned: [...memberCardBookOf(sessionId).workItems()] };
+}
+
+/**
+ * 团队活动分区的数据（硬切 C6-5）：本会话涉及的工作项（直接读工作项插件的存储，与它发给界面的
+ * 是同一份事实）与这块黑板的游标（未读数由界面按记录与游标算）。名册来自平台的召唤目录，不在这里。
+ */
+export async function teamActivityOf(
+  context: PluginControlContext,
+  params: Record<string, unknown>,
+): Promise<Readonly<Record<string, unknown>>> {
+  const sessionId = typeof params.sessionId === 'string' ? params.sessionId : undefined;
+  if (sessionId === undefined || sessionId === '') {
+    throw new ControlError('INVALID_PARAMS', '读取团队活动需要会话。', { rpcCode: -32602 });
+  }
+  const team = typeof params.team === 'string' && params.team !== '' ? params.team : undefined;
+  const workspace = await workspaceOf(context, params);
+  const root = workRootOf(workspace.scope.dir);
+  const store = workspace.process.storage.createEventStore(root);
+  const items = await createWorkStore({
+    session: { sessionId, streamId: `session-${sessionId}`, store },
+    workspaceStore: store,
+    applyOperation: applyWorkOperation,
+  }).load();
+  const tree = involvedWorkTreeOf(
+    items.map(workItemViewOf),
+    memberCardBookOf(sessionId).workItems(),
+  );
+  if (team === undefined) {
+    return { tree };
+  }
+  const board = await readBlackboard(workspace, { team });
+  return { tree, board: { entries: board.entries, cursor: board.cursor } };
 }
 
 export const teamViewControl = controlContribution(

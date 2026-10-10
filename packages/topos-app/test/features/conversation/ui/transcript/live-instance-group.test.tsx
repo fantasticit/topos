@@ -19,6 +19,7 @@ import type {
   LiveInstanceRenderInput,
 } from '@/features/conversation/ui/transcript/live-instance-context.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
+import { activityAnchorOf } from '@/features/conversation/ui/transcript/plugin-card-context.js';
 
 afterEach(cleanup);
 
@@ -132,5 +133,20 @@ describe('一组实时卡实例', () => {
       expect(view.container.querySelectorAll('[data-row="view"]').length).toBe(2);
       cleanup();
     }
+  });
+
+  /*
+   * 卡画在 owner 的界面里，平台看不见那一张在 iframe 里的位置：组的外层带着组里每一张卡的锚点
+   * （平台按 (owner, key) 生成），活动面板与 `conversation.reveal` 点到其中任一张都滚到这一组。
+   */
+  it('组的外层带着组里每一张卡的锚点，且按 owner 生成', () => {
+    const { port } = portOf({ kind: 'available', title: '成员卡片' });
+    const view = pane(port);
+    const group = view.container.querySelector('[data-live-instance]');
+
+    expect(JSON.parse(group?.getAttribute('data-dock-card-targets') ?? '[]')).toEqual([
+      activityAnchorOf(OWNER, 'm1'),
+      activityAnchorOf(OWNER, 'm2'),
+    ]);
   });
 });

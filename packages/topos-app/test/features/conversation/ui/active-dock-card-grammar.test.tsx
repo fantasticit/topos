@@ -17,7 +17,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
-import { taskToneOf } from '@/shared/lib/agent-identity.js';
 
 import { pluginEventType } from '@topos/plugin-contract';
 
@@ -75,26 +74,26 @@ const threeKinds: readonly GuiRow[] = [
       activity: { kindLabel: '合成条目', status: 'running' },
     }),
   ]),
-  {
-    id: 'member::侦查手::m1',
-    kind: 'member',
-    seq: 30,
-    frozen: false,
-    name: '侦查手',
-    expert: 'researcher',
-    status: 'running',
-  },
+  ...activityRows([{ key: 'c', owner: '@fixture/roster', status: 'running' }]),
 ];
 
-const memberRow = threeKinds[2] as GuiRow;
+/** 一条没有可数状态的通用行。 */
+const quietRow = activityRows([{ key: 'q' }])[0] as GuiRow;
 
-describe('活动面板：通用行（含带身份章的转录卡）与过渡期成员共用一套卡片语法', () => {
+/** 带一枚标签的通用行：标签说的话与类别词相同或不同。 */
+function taggedRow(label: string): GuiRow {
+  return activityRows([
+    { key: 't', status: 'running', kindLabel: '合成条目', tags: [{ label, tone: 'blue' }] },
+  ])[0] as GuiRow;
+}
+
+describe('活动面板：通用行（含带身份章的转录卡）共用一套卡片语法', () => {
   it('三条各占一张卡，卡上标着自己是哪一类', () => {
     render(<ActiveDock rows={threeKinds} />);
     expect(cardsOf().map((card) => card.getAttribute('data-dock-kind'))).toEqual([
       'activity',
       'activity',
-      'member',
+      'activity',
     ]);
   });
 
@@ -116,8 +115,8 @@ describe('活动面板：通用行（含带身份章的转录卡）与过渡期�
     }
   });
 
-  it('执行者那枚徽章插在类别与状态之间，不打乱其余槽位', () => {
-    render(<ActiveDock rows={[{ ...memberRow, assignee: 'job' }]} />);
+  it('标签那枚徽章插在类别与状态之间，不打乱其余槽位', () => {
+    render(<ActiveDock rows={[taggedRow('后台')]} />);
     expect(slotOrderOf(cardsOf()[0] as Element)).toEqual([
       'data-dock-row-avatar',
       'data-dock-row-title',
@@ -143,21 +142,17 @@ describe('活动面板：通用行（含带身份章的转录卡）与过渡期�
   });
 });
 
-describe('活动面板：过渡期成员的类别与执行者不说两遍同一句话', () => {
-  /**
-   * 成员行的执行者恒为「团队成员」，与它的类别词逐字相同。同一张卡上把同一件事说两遍，
-   * 读者会去找那个并不存在的差别。**对拍两处渲染出的文本，不断言那个词本身。**
-   */
-  it('执行者与类别说同一句话时，只留类别那一格', () => {
-    render(<ActiveDock rows={[{ ...memberRow, assignee: 'topos.team.member' }]} />);
+describe('活动面板：类别与标签不说两遍同一句话', () => {
+  /** 同一张卡上把同一件事说两遍，读者会去找那个并不存在的差别。对拍两处文本，不断言那个词本身。 */
+  it('标签与类别说同一句话时，只留类别那一格', () => {
+    render(<ActiveDock rows={[taggedRow('合成条目')]} />);
     const card = cardsOf()[0] as Element;
-    expect(card.getAttribute('data-dock-kind')).toBe('member');
     expect(card.querySelector('[data-dock-row-kind]')).not.toBeNull();
     expect(card.querySelector('[data-dock-row-badge]')).toBeNull();
   });
 
-  it('执行者说的是另一件事时，两格都在，且内容不同', () => {
-    render(<ActiveDock rows={[{ ...memberRow, assignee: 'job' }]} />);
+  it('标签说的是另一件事时，两格都在，且内容不同', () => {
+    render(<ActiveDock rows={[taggedRow('后台')]} />);
     const card = cardsOf()[0] as Element;
     const kind = card.querySelector('[data-dock-row-kind]')?.textContent;
     const badge = card.querySelector('[data-dock-row-badge]')?.textContent;
@@ -166,7 +161,7 @@ describe('活动面板：过渡期成员的类别与执行者不说两遍同一�
     expect(badge).not.toBe(kind);
   });
 
-  it('通用行没有执行者那一格——描述符里本来就没有这个字段', () => {
+  it('没有标签的通用行没有那一格', () => {
     render(<ActiveDock rows={activityRows([{ key: 'a', status: 'running' }])} />);
     expect(cardsOf()[0]?.querySelector('[data-dock-row-badge]')).toBeNull();
   });
@@ -190,7 +185,7 @@ describe('活动面板：抬头与无障碍名', () => {
 
   /** 没有可数的进度时进度那一格不摆，但抬头照样在——那一格答的不是进度。 */
   it('没有进度可报时抬头仍然在', () => {
-    render(<ActiveDock rows={[memberRow]} />);
+    render(<ActiveDock rows={[quietRow]} />);
     expect(document.querySelector('[data-dock-progress]')).toBeNull();
     expect(document.querySelector('[data-dock-heading]')).not.toBeNull();
   });
@@ -241,26 +236,5 @@ describe('活动面板：抬头与无障碍名', () => {
     expect(badge).not.toBeNull();
     fireEvent.click(badge as HTMLElement);
     expect(document.querySelector('[data-active-dock]')).not.toBeNull();
-  });
-});
-
-describe('活动面板：过渡期两类的状态徽章色调按状态走', () => {
-  /**
-   * 过渡期行的状态是工作项树的枚举，色调与转录卡同一个函数（`taskToneOf`）；通用行的色调
-   * 按闭集查表，由 `active-dock-panel.test.tsx` 钉住。
-   */
-  it.each(['blocked', 'in_progress', 'pending'])(
-    'status=%s 的卡片，状态徽章取 taskToneOf 的那一档',
-    (status) => {
-      render(<ActiveDock rows={[{ ...memberRow, status }]} />);
-      const badge = document.querySelector(
-        `[data-dock-row="${memberRow.id}"] [data-dock-row-status]`,
-      );
-      expect(badge?.getAttribute('data-tone')).toBe(taskToneOf(status));
-    },
-  );
-
-  it('这三种状态确实落在三个不同档位上', () => {
-    expect(new Set(['blocked', 'in_progress', 'pending'].map(taskToneOf)).size).toBe(3);
   });
 });

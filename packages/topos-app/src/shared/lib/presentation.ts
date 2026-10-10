@@ -47,6 +47,7 @@ import {
 import { iconKeyOf, toneOf, type AgentIconKey, type AgentTone } from './agent-identity.js';
 import {
   activityOf,
+  avatarIconSeedOf,
   avatarSeedOf,
   correlationKeyOf,
   markOf,
@@ -150,6 +151,8 @@ export interface Presentation {
   readonly blocks: readonly PresentationBlock[];
   /** 身份章种子（U7）：平台从它算头像与色调。 */
   readonly avatarSeed?: string | undefined;
+  /** 身份章的图标种子（色调仍按 `avatarSeed`）。 */
+  readonly avatarIconSeed?: string | undefined;
   /** 跨插件去重键（U7）。 */
   readonly correlationKey?: string | undefined;
   readonly activity?: PresentationActivity | undefined;
@@ -426,6 +429,7 @@ function filesFieldOf(raw: unknown): Pick<Presentation, 'files'> {
 /** 活动与身份那几格（U7）。读不出的一律当缺席。 */
 function activityFieldsOf(record: Record<string, unknown>): Partial<Presentation> {
   const avatarSeed = avatarSeedOf(record.avatar);
+  const avatarIconSeed = avatarIconSeedOf(record.avatar);
   const correlationKey = correlationKeyOf(record.correlation);
   const activity = activityOf(record.activity);
   const placement = placementOf(record.placement);
@@ -433,6 +437,7 @@ function activityFieldsOf(record: Record<string, unknown>): Partial<Presentation
   return {
     ...(status === undefined ? {} : { status }),
     ...(avatarSeed === undefined ? {} : { avatarSeed }),
+    ...(avatarIconSeed === undefined ? {} : { avatarIconSeed }),
     ...(correlationKey === undefined ? {} : { correlationKey }),
     ...(activity === undefined ? {} : { activity }),
     ...(placement === undefined ? {} : { placement }),
