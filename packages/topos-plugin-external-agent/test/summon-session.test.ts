@@ -7,9 +7,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { readExternalConfig, removeExternalProfile, upsertExternalProfile } from '@/config.js';
 import { externalMemberRuntime } from '@/member-runtime.js';
-import { readExternalBinding } from '@/session-binding.js';
+import { bindExternalSession, readExternalBinding } from '@/session-binding.js';
 import {
   EXTERNAL_SUMMON_BINDING_EVENT,
+  releaseExternalSummonSession,
   runtimeProfileOf,
   runtimeUnavailableCopy,
   type ExternalSummonProfile,
@@ -59,7 +60,7 @@ async function rig() {
       commit,
     });
   const binding = () => readExternalBinding(docs, 's1', SCOPE);
-  return { docs, appended, cancelTask, adopt, binding };
+  return { docs, appended, cancelTask, adopt, binding, ports };
 }
 
 describe('召唤接管：绑定', () => {
@@ -155,6 +156,36 @@ describe('召唤接管：解绑', () => {
 
     expect(await binding()).toBeUndefined();
     expect(cancelTask).toHaveBeenCalledWith('t1', 's1', 'w1');
+  });
+});
+
+describe('平台收回（召唤提供方停用、召唤由平台取消）', () => {
+  it('召唤来的绑定解除并掐掉在飞的任务', async () => {
+    const { adopt, binding, docs, cancelTask, ports } = await rig();
+    await adopt(PROFILE);
+    const key = (await docs.list()).find((one) => one.includes('/sessions/'))!;
+    await docs.write(key, JSON.stringify({ ...(await binding())!, taskId: 't1' }));
+
+    await releaseExternalSummonSession(ports, { sessionId: 's1', workspaceId: 'w1' });
+
+    expect(await binding()).toBeUndefined();
+    expect(cancelTask).toHaveBeenCalledWith('t1', 's1', 'w1');
+  });
+
+  it('固定执行引擎的绑定不是召唤给的：原样留着', async () => {
+    const { binding, docs, cancelTask, ports } = await rig();
+    await bindExternalSession(docs, {
+      engine: 'external',
+      ...SCOPE,
+      sessionId: 's1',
+      agent: 'claude',
+      project: '/ws',
+    });
+
+    await releaseExternalSummonSession(ports, { sessionId: 's1', workspaceId: 'w1' });
+
+    expect(await binding()).toMatchObject({ agent: 'claude' });
+    expect(cancelTask).not.toHaveBeenCalled();
   });
 });
 

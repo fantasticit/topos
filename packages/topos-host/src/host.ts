@@ -10,8 +10,8 @@ import { disposeUploads } from './upload-stream.js';
 import { configureExternalSession, withSessionEngine } from './legacy-external-session.js';
 import type { ExternalSessionSelection } from '@topos/plugin-external-agent';
 import type { ProcessSupervisor } from '@topos/plugin-node-api';
-import { claimSessionInput } from './session-input-claim.js';
-import { publishedQueueOf } from './plugin-session-control.js';
+import { claimSessionInput, primeSessionHolder } from './session-input-claim.js';
+import { queueEnvelopeOf } from './plugin-session-control.js';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -62,13 +62,9 @@ import {
 } from './model-doc.js';
 import { defaultDriver } from './run-driver.js';
 import { reserveAuditedRun } from './run-dispatch.js';
-import {
-  cancelQueuedInput,
-  drainAfterRun,
-  pumpQueuedSessions,
-  publicQueueItems,
-} from './run-queue.js';
+import { cancelQueuedInput, drainAfterRun, pumpQueuedSessions } from './run-queue.js';
 import { wireHostServices } from './host-wiring.js';
+import { stopSummonProviderDrain } from './summon-release.js';
 import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
 import { clearSessionArchived, markSessionArchived } from './archived-sessions.js';
@@ -239,6 +235,7 @@ export class ToposHost {
       return this.disposing;
     }
     disposeUploads(this);
+    stopSummonProviderDrain(this);
     // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。
     this.stopPumping();
     stopPluginRunPreparations(this);
@@ -272,6 +269,8 @@ export class ToposHost {
   }
 
   closePluginBackgroundServices(): Promise<void> {
+    // 收场第一步：此后的插件排空是进程退出，不是插件失败——召唤不因此取消。
+    stopSummonProviderDrain(this);
     return this.pluginBackgroundServices.close();
   }
 
@@ -357,10 +356,7 @@ export class ToposHost {
    */
   emitQueue(sessionId: string): void {
     // 认领者发布过自己的队列快照就用它（它的队列不在平台手里），否则是平台队列。
-    const items = publicQueueItems(
-      publishedQueueOf(this, sessionId) ?? this.sessions.queueOf(sessionId),
-    );
-    this.deliverScoped(sessionId, { type: 'queue', sessionId, items });
+    this.deliverScoped(sessionId, queueEnvelopeOf(this, sessionId));
   }
 
   /**
@@ -433,6 +429,8 @@ export class ToposHost {
        * 不会错，换来的是这一份的构造只有一个落点。
        */
       this.emitQueue(sessionId);
+      // 归属事实只在日志里：读出来记下再补一份，恢复空窗才认得出这条会话归谁（S-APP-14）。
+      void primeSessionHolder(this, sessionId);
     }
     return this.presentationRecovery.schedule(sessionId, listener);
   }

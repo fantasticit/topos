@@ -17,21 +17,24 @@
  * └────────────────────────────────────────────────────────────┘
  * ```
  *
- * **执行导轨不在这张卡里**（design §23.22 S-APP-19e，选项 B2）：外部运行时那一段执行流属于外部运行时
- * 插件、由平台的转录画在顶层；本插件的隔离界面画不了别家插件的行。
+ * **执行导轨回到卡里**（执行导轨 B1，design §23.22）：外部运行时把成员执行的段落、工具步骤与状态经
+ * 成员运行时槽交回本插件（`MemberRuntimeTask.onActivity`），折成卡上的 `trail`，由 `@topos/ui` 的
+ * `ProcessSteps` 画：工具与思考用转录里同一张过程卡，段落用同一种正文容器。
  */
 import { Button } from 'antd';
 import { CaretDown, CaretRight } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { expertIdentityOf, memberIdentityOf } from '@topos/ui/shared/lib/agent-identity.js';
 import { PROCESS_KIND_LABELS, processState } from '@topos/ui/shared/lib/process-names.js';
 import { AgentAvatar } from '@topos/ui/shared/ui/AgentAvatar.js';
 import { MarkdownBody } from '@topos/ui/shared/ui/MarkdownBody.js';
+import { ProcessSteps } from '@topos/ui/shared/ui/ProcessSteps.js';
 import { AgentProductIcon, agentProductProviderOf } from '@topos/ui/shared/ui/AgentProductIcon.js';
 
 import { BRAND_NAME } from '../brand.js';
 import { localAgentLabelOf } from '../runtime-label.js';
+import type { MemberTrailEntry } from '../protocol/member-cards.js';
 import type { TeamMemberRow } from './model.js';
 import styles from './member-board.module.css';
 
@@ -141,10 +144,12 @@ function headlineOf(assignment: string): string {
  *  1. **与标题同文就不摆**——`preview` 在"起手了、既没进度也没结论"那一刻就是任务原文
  *     本身，而标题行已经摆着它的第一行。实测跑砸那一档正是这样：`member.status` 只带
  *     状态与原因、不带结论，屏幕上于是同一段字出现两遍。
- *  2. **收场之后摆 `task`**——那时它是结论（本插件折叠时覆盖的），是这张卡的产出；
- *  3. 跑着时它是最新一句进度，照摆（执行段由平台的转录画在顶层，不在这张卡里）。
+ *  2. **收场之后摆 `task`**——那时它是结论（本插件折叠时覆盖的），是这张卡的产出。
+ *     收场那一档**不看导轨**：结论与导轨并排，一个答"它得出了什么"，一个答"它凭什么"。
+ *  3. **跑着时导轨在场就不摆**——那句进度已经被导轨说过了（`rules/ux-design-principles.md`
+ *     §4.1）。导轨不在场（内置专家、还没有过程）时它是唯一那句，照摆。
  */
-function bodyOf(member: TeamMemberRow): string | undefined {
+function bodyOf(member: TeamMemberRow, trailRows: number): string | undefined {
   const text = member.task.trim();
   if (text === '' || text === (member.workTitle ?? '').trim()) {
     return undefined;
@@ -152,7 +157,36 @@ function bodyOf(member: TeamMemberRow): string | undefined {
   if (member.status !== 'running') {
     return member.task;
   }
-  return member.task;
+  return trailRows > 0 ? undefined : member.task;
+}
+
+/**
+ * 执行导轨：卡内滚动（42vh 封顶由样式表定），**跑着的时候贴底跟随最新一条**——"它此刻在干什么"
+ * 正是等待期间唯一有价值的信息；收场之后不再拽滚动条，用户要往回读。
+ */
+function Trail(props: {
+  trail: readonly MemberTrailEntry[];
+  running: boolean;
+  omitted?: number | undefined;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { running, trail } = props;
+  useEffect(() => {
+    const node = ref.current;
+    if (node === null || !running) {
+      return;
+    }
+    node.scrollTop = node.scrollHeight;
+  }, [running, trail]);
+  return (
+    <div ref={ref} className={styles.trail} data-member-trail-rows={String(trail.length)}>
+      {/*
+       * 行由 `@topos/ui` 的 `ProcessSteps` 画：工具与思考是转录同一张过程卡，段落是同一种正文容器；
+       * 收尾后封存的历史卡在回放里用的也是它。
+       */}
+      <ProcessSteps steps={trail} live={running} omitted={props.omitted} />
+    </div>
+  );
 }
 
 /** 领的是什么活：一行标题 + 点开的原文。**说不出就整格不摆**，不编一个标题。 */
@@ -298,7 +332,8 @@ export function TeamMemberCard(props: { member: TeamMemberRow }) {
   const [collapsed, setCollapsed] = useState(false);
   const reason = failureReasonOf(member);
   const running = member.status === 'running';
-  const body = bodyOf(member);
+  const trail = member.trail ?? [];
+  const body = bodyOf(member, trail.length);
   return (
     <article
       className={styles.expert}
@@ -310,6 +345,8 @@ export function TeamMemberCard(props: { member: TeamMemberRow }) {
         member.execution?.kind === 'local-cli' ? member.execution.provider : undefined
       }
       data-member-collapsed={String(collapsed)}
+      // 这张卡里画着这一位的执行导轨；转录顶层因此不会再有同一位成员的过程段（D10）。
+      data-member-turn-merged={trail.length > 0 ? 'true' : undefined}
       data-tone={memberIdentityOf(member.member, member.expert).tone}
       // 活跃条目浮坞按这个属性把面板一行滚到它对应的转录行；挂在这一位成员自己的
       // 节点上，不是外层的团队卡——见 `openspec/changes/topos-active-dock/design.md` D4。
@@ -365,6 +402,9 @@ export function TeamMemberCard(props: { member: TeamMemberRow }) {
             <p className={styles.reason} data-member-reason="" data-selectable>
               {reason}
             </p>
+          )}
+          {trail.length === 0 ? null : (
+            <Trail trail={trail} running={running} omitted={member.trailOmitted} />
           )}
           {body === undefined || body.trim() === '' ? null : (
             /*

@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { DisabledRouteState, PluginSurfaceHost } from '../routing/PluginSurfaceHost.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
-import { type ExternalAgentPort } from '@/features/external-agent/index.js';
 import { connectorHandlers } from '@/app/composition/app-flows.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import { type AppAction } from '@/app/composition/app-state.js';
@@ -27,7 +26,6 @@ interface WorkspaceRoutesProps {
   appearance?: AppearancePlatformPort | undefined;
   bridge?: HostBridge | undefined;
   onCompose: (text: string) => void;
-  externalAgents?: ExternalAgentPort | undefined;
   actions?: HostActions | undefined;
   workspaces: readonly ListedWorkspace[];
   onSelectWorkspace: (workspaceId: string) => void;

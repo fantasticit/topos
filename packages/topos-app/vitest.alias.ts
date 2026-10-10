@@ -50,11 +50,5 @@ export const TEST_ALIAS: Readonly<Record<string, string>> = {
    * 排前面会把那三个窄入口一并吃掉，而失败形态是一堆莫名其妙的 undefined。
    */
   '@topos/core': path.resolve(here, '../topos-core/src/index.ts'),
-  /*
-   * 工作项插件的 `./wire` 线上契约窄入口（零运行时依赖，`plugin-work/test/wire/entry.test.ts`
-   * 守着）。**过渡入口，C8 删除**：硬切 C6 之后只剩外部 Agent 那一侧的工作项增量判别
-   * 仍引它，随 C8 一起删掉（台账 Work 行未关闭的原因）。
-   */
-  '@topos/plugin-work/wire': path.resolve(here, '../topos-plugin-work/src/wire/index.ts'),
   '@': path.resolve(here, 'src'),
 };

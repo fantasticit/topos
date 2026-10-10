@@ -9,6 +9,8 @@ describe('插件界面平台能力契约', () => {
       'workspace.list',
       'workspace.select',
       'composer.insertText',
+      'composer.draft',
+      'composer.annotate',
       'catalog.read',
       'preference.read',
       'preference.write',
@@ -32,6 +34,8 @@ describe('插件界面平台能力契约', () => {
       'topic.unsubscribe',
       'surface.report',
       'surface.dismiss',
+      'surface.openPanel',
+      'surface.panel',
     ]);
     expect(parseSurfacePlatformRequest('workspace.current', {})).toEqual({
       capability: 'workspace.current',
@@ -208,5 +212,40 @@ describe('插件界面平台能力契约', () => {
         route: 'transcript',
       }),
     ).toBeNull();
+  });
+
+  it('输入框附注与面板参数是受限小 JSON；草稿与面板读回不带参数', () => {
+    expect(parseSurfacePlatformRequest('composer.draft', {})).toEqual({
+      capability: 'composer.draft',
+      input: {},
+    });
+    expect(parseSurfacePlatformRequest('composer.draft', { owner: 'x' })).toBeNull();
+    expect(parseSurfacePlatformRequest('composer.annotate', { value: null })).toEqual({
+      capability: 'composer.annotate',
+      input: { value: null },
+    });
+    expect(
+      parseSurfacePlatformRequest('composer.annotate', { value: { project: '/repo' } }),
+    ).toEqual({ capability: 'composer.annotate', input: { value: { project: '/repo' } } });
+    expect(
+      parseSurfacePlatformRequest('composer.annotate', { value: { big: 'x'.repeat(5000) } }),
+    ).toBeNull();
+    expect(parseSurfacePlatformRequest('composer.annotate', { value: ['x'] })).toBeNull();
+    expect(
+      parseSurfacePlatformRequest('surface.openPanel', { surface: 'details', input: { id: 't' } }),
+    ).toEqual({
+      capability: 'surface.openPanel',
+      input: { surface: 'details', input: { id: 't' } },
+    });
+    expect(parseSurfacePlatformRequest('surface.openPanel', { surface: '', input: {} })).toBeNull();
+    expect(parseSurfacePlatformRequest('surface.panel', {})).toEqual({
+      capability: 'surface.panel',
+      input: {},
+    });
+    expect(parseSurfacePlatformRequest('surface.report', { caption: 'sample' })).toEqual({
+      capability: 'surface.report',
+      input: { caption: 'sample' },
+    });
+    expect(parseSurfacePlatformRequest('surface.report', { caption: 'x'.repeat(25) })).toBeNull();
   });
 });

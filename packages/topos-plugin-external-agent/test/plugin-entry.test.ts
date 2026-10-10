@@ -34,6 +34,7 @@ describe('外部 Agent 插件入口', () => {
       ['control', 'external-agent.context-policy'],
       ['control', 'external-agent.incremental-context'],
       ['control', 'external-agent.binding'],
+      ['control', 'external-agent.mentions.list'],
       ['control', 'external-agent.tasks'],
       ['control', 'external-agent.inspect'],
       ['control', 'external-agent.logs'],
@@ -49,6 +50,15 @@ describe('外部 Agent 插件入口', () => {
       ['control', 'external-agent.check'],
       ['topic', 'external-agent.monitor.changed'],
       ['cli-command', 'external-agent'],
+      // 本插件自己的八块隔离界面（design §23.15）。
+      ['surface', 'agent-runtimes'],
+      ['surface', 'agent-conversation'],
+      ['surface', 'agent-runs'],
+      ['surface', 'task-details'],
+      ['surface', 'turn-footer'],
+      ['surface', 'grant-row'],
+      ['surface', 'session-identity'],
+      ['surface', 'session-directory'],
     ]);
 
     for (const eventType of [EXTERNAL_MESSAGE_EVENT, EXTERNAL_RESULT_EVENT]) {

@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   parseSurfacePlatformRequest,
   type SurfaceInstancesPush,
-  type SurfacePlatformRequest,
   type SurfaceReport,
 } from '@topos/plugin-contract';
 
@@ -25,6 +24,19 @@ import {
 } from './plugin-surface-port.js';
 import { createSurfaceTopicBridge, type SurfaceTopicSource } from './plugin-surface-topics.js';
 import {
+  isHostingRequest,
+  performHostingRequest,
+  type SurfaceComposerPort,
+  type SurfacePanelOpener,
+} from './plugin-surface-hosting.js';
+import { useSurfaceOwnRoutes, useSurfacePanelOpener } from './plugin-surface-panel-context.js';
+import {
+  performConversationRequest,
+  performWorkspaceRequest,
+  type ConversationSurfaceRequest,
+  type WorkspaceSurfaceRequest,
+} from './plugin-surface-requests.js';
+import {
   performAppearanceRequest,
   type AppearancePlatformPort,
 } from './plugin-surface-appearance.js';
@@ -43,6 +55,10 @@ interface PluginSurfaceHostProps {
   readonly appearance?: AppearancePlatformPort | undefined;
   readonly assets?: readonly unknown[] | undefined;
   readonly bridge?: PluginSurfaceBridge | undefined;
+  /** 输入框扩展：读草稿开头收件人、写本插件的提交附注（已按本插件绑好）。 */
+  readonly composer?: SurfaceComposerPort | undefined;
+  /** 面板：打开它时交的那份参数（`surface.panel` 读回）。 */
+  readonly panelInput?: Readonly<Record<string, unknown>> | undefined;
   readonly conversation?: Readonly<{
     sessionId: string;
     title: string;
@@ -97,18 +113,10 @@ interface PluginSurfaceHostProps {
   readonly workspaces?: readonly Readonly<{ id: string; name: string }>[] | undefined;
 }
 
-type WorkspaceSurfaceRequest = Extract<
-  SurfacePlatformRequest,
-  { readonly capability: `workspace.${string}` }
->;
-
-type ConversationSurfaceRequest = Extract<
-  SurfacePlatformRequest,
-  { readonly capability: `conversation.${string}` }
->;
-
 type SurfacePlatform = Pick<
   PluginSurfaceHostProps,
+  | 'composer'
+  | 'panelInput'
   | 'assets'
   | 'appearance'
   | 'conversation'
@@ -125,7 +133,7 @@ type SurfacePlatform = Pick<
   | 'summons'
   | 'workspace'
   | 'workspaces'
->;
+> & { readonly openPanel?: SurfacePanelOpener | undefined };
 
 interface PluginSurfaceBridge extends SurfaceTopicSource {
   readonly previewOrigin?: string | undefined;
@@ -175,6 +183,9 @@ function performRequest(
   }
   if (isChannelRequest(parsed)) {
     return performChannelRequest(channel, parsed);
+  }
+  if (isHostingRequest(parsed)) {
+    return performHostingRequest(surface.pluginId, platform, parsed);
   }
   if (parsed.capability.startsWith('workspace.')) {
     return performWorkspaceRequest(platform, parsed as WorkspaceSurfaceRequest);
@@ -250,71 +261,6 @@ function performRequest(
   });
 }
 
-function performWorkspaceRequest(
-  platform: SurfacePlatform,
-  request: WorkspaceSurfaceRequest,
-): Promise<unknown> {
-  if (request.capability === 'workspace.current') {
-    return platform.workspace === undefined
-      ? Promise.reject(new Error('当前没有可用的工作区。'))
-      : Promise.resolve({ workspace: platform.workspace });
-  }
-  if (request.capability === 'workspace.list') {
-    return Promise.resolve({
-      currentWorkspaceId: platform.workspace?.id ?? null,
-      workspaces: platform.workspaces ?? [],
-    });
-  }
-  const workspaceId = request.input.workspaceId;
-  if (
-    !platform.workspaces?.some((workspace) => workspace.id === workspaceId) ||
-    platform.onWorkspace === undefined
-  ) {
-    return Promise.reject(new Error('目标工作区不可用。'));
-  }
-  platform.onWorkspace(workspaceId);
-  return Promise.resolve({ accepted: true });
-}
-
-function performConversationRequest(
-  bridge: PluginSurfaceBridge,
-  platform: SurfacePlatform,
-  request: ConversationSurfaceRequest,
-): Promise<unknown> {
-  if (request.capability === 'conversation.open') {
-    const target = platform.conversations?.find(
-      (conversation) =>
-        conversation.workspaceId === request.input.workspaceId &&
-        conversation.sessionId === request.input.sessionId,
-    );
-    if (target === undefined || platform.onConversation === undefined) {
-      return Promise.reject(new Error('目标会话不可用。'));
-    }
-    platform.onConversation(target.workspaceId, target.sessionId);
-    return Promise.resolve({ accepted: true });
-  }
-  if (request.capability === 'conversation.reveal') {
-    return platform.onReveal === undefined
-      ? Promise.reject(new Error('转录定位当前不可用。'))
-      : Promise.resolve({ revealed: platform.onReveal(request.input.key) });
-  }
-  if (request.capability === 'conversation.list') {
-    return Promise.resolve({
-      conversations: (platform.conversations ?? []).map((one) => ({
-        workspaceId: one.workspaceId,
-        sessionId: one.sessionId,
-        ...(one.title === undefined ? {} : { title: one.title }),
-      })),
-    });
-  }
-  if (platform.conversation === undefined) {
-    return Promise.reject(new Error('当前没有可用的会话。'));
-  }
-  return request.capability === 'conversation.current'
-    ? Promise.resolve(platform.conversation)
-    : bridge.call('session.replay', { sessionId: platform.conversation.sessionId });
-}
-
 export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const report = useRef(props.onReport);
@@ -322,7 +268,13 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const dismiss = useRef(props.onDismiss);
   dismiss.current = props.onDismiss;
   const platform = useRef<SurfacePlatform>({});
+  const openPanel = useSurfacePanelOpener();
+  const ownRoutes = useSurfaceOwnRoutes()?.(props.surface.pluginId);
   platform.current = {
+    ...(props.navigation === undefined && ownRoutes !== undefined ? { navigation: ownRoutes } : {}),
+    ...(openPanel === undefined ? {} : { openPanel }),
+    ...(props.composer === undefined ? {} : { composer: props.composer }),
+    ...(props.panelInput === undefined ? {} : { panelInput: props.panelInput }),
     ...(props.appearance === undefined ? {} : { appearance: props.appearance }),
     ...(props.assets === undefined ? {} : { assets: props.assets }),
     ...(props.conversation === undefined ? {} : { conversation: props.conversation }),

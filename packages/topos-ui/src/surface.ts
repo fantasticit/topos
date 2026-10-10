@@ -139,14 +139,6 @@ export interface SurfaceContext {
   readonly sessions?: readonly SurfaceSession[] | undefined;
   readonly currentSessionId?: string | undefined;
   /**
-   * **一块由宿主渲染、由页面摆位置的配置面。**
-   *
-   * 今天唯一的消费者是「智能体」页的「外部 Agent」那一档：那套配置面住在宿主里
-   * （`external.*` 端口在那儿），而页面是插件的——插件不许反向引用宿主。样板取自
-   * `preview.seam`：**缺省一个都不接**，不接的结果是页面上明确的降级，不是错误。
-   */
-  readonly externalAgentsSlot?: ReactNode | undefined;
-  /**
    * **Agent 那一档的整片目录**（召唤得动的那些，连同这个工作区自建的），由宿主渲染。
    *
    * 它读的是 `summon.list`，而那套端口住在宿主这一侧。**不给即那一档没有目录**

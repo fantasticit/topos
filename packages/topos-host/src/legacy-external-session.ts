@@ -7,8 +7,10 @@
  * （`session-input-claim.ts`、`plugin-session-presentation.ts`）。
  */
 import { realpath, stat } from 'node:fs/promises';
+import { sessionHolderEvent, sessionHolderOf } from '@topos/core';
 import {
   bindExternalSession,
+  EXTERNAL_AGENT_PLUGIN_ID,
   readExternalBinding,
   readExternalConfig,
   sessionCacheKey,
@@ -76,8 +78,16 @@ export async function configureExternalSession(
     session.sessionId,
     externalScopeFor(host, session.sessionId, session.workspaceId),
   );
-  if (binding === undefined && (await context.log.records()).length > 0) {
+  const records = await context.log.records();
+  if (binding === undefined && records.length > 0) {
     throw new Error('已有原生会话不能切换执行引擎，请创建新会话。');
+  }
+  /*
+   * **绑定这一刻就写归属**（design §23.15 S-APP-12）：先写归属事实、再落绑定。只在第一次认领时
+   * 写的话，「绑定之后还没说过一句就停用插件」那条会话的首句会落到主模型上。
+   */
+  if (sessionHolderOf(records) === undefined) {
+    await context.log.append([sessionHolderEvent(EXTERNAL_AGENT_PLUGIN_ID, Date.now())]);
   }
   await bindExternalSession(host.process.docs, {
     engine: 'external',

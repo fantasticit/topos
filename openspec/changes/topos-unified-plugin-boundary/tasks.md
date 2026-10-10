@@ -1177,6 +1177,19 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
           已裁决（2026-10-08）：用户 ②运行记录并入「任务监控」分区、⑤停用后 `@` 候选列表底部提示；主会话 ①宿主只回错误码 + 插件标识、
           文字由 App/CLI 按显示名拼、插件标题统一为「Agent 运行时」，③档案页为 External 自有 route，④「尚未发布」由平台推断，
           ⑥未就绪禁用发送。设计层未决：无；实现项 5 已裁决：删除 `NewEngineSession` 与浮动 `taskCards`（用户裁决，2026-10-08）。
+    - [x] 10.13.3c 行为与非界面部分（2026-10-10，design §23.23）：绑定即写归属（变异 不写归属 验收红 1）；归属会话召唤
+          fail-closed `SUMMON_SESSION_HELD`（放行 Host 红 2）；召唤提供方停用时平台统一取消召唤并收回代管方（不盯排空 验收红 1、
+          认领前不补做 验收红 2、External 收回不解绑 验收红 2）；执行导轨 B1（成员帧照旧推送 验收红 1 / External 红 2、出口不按
+          任务分 External 红 2、Team 不核归并键 Team 红 1、条目帧往下传 Team 红 1）。续作三处：判据改「提供方不在运行」含加载失败、
+          收场不取消（判据退回 Host 红 3、收场不停监听 Host 红 1）；`transcript: false` 刷新与重开都不在顶层再回放（重放不看这一格
+          core 红 1 / 验收红 2、External 退回 record 投递 验收红 1 / External 红 2）；过程卡与工具行折法迁入 `@topos/ui`、导轨复用
+          （卡内自画工具行 Team 红 1、压缩不报 omitted Team 红 2、记号计入省略数 ui 红 1），实现对照截图逐像素差异只在行内代码那一行；收尾封存历史卡（不封存 Team 红 1 / 验收红 1、不同键 Team 红 1 / 验收红 1、回落在线
+          插件 Team 红 1 / 验收红 1、执行体不追加 Team 红 1）。
+          均逐字节还原。
+    - [x] 10.13.3b′ App 界面迁移部分（2026-10-10，分支 `feat/plugin-hardcut-external-agent-app`，design §23.15「v2 修订」与
+          「C8-6 App 界面迁移实现记录」）：平台原语六组（归属插件处境 + `session.holder`、恢复空窗、`@` 停用说明行、`speech`
+          帧、输入框放置位/收件人/附注、插件面板）；App `features/external-agent` 整体迁入 External `src/surface`，八块 owner
+          界面；App 领域字节门禁零命中；Work 的 App 过渡窄入口删除；真 Host Wire 与 39 张实现截图。遗留见实现记录末尾。
     - [ ] 10.13.3b 界面实现（Red → Green → Refactor → Wire），按 design §23.15「C8-6 实现项」：①宿主拒收只带错误码 + 归属插件标识；
           ②插件目录标题改「Agent 运行时」；③External 自有档案 route、撤 Team 的「Agent 运行时」页签（与 C6 协调）；④**回归修复**
           「智能体 → Agent 运行时」页签自 `e584410b2` 起正文为空，补用例；⑤`NewEngineSession` 与浮动 `taskCards` 删除（用户裁决，2026-10-08）；
@@ -1200,13 +1213,16 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   `publishQueue` 推送快照；重启后首个快照出现在 owner 下次汇报时。
 - **归属事实只拦提交，不拦已在内存里接管**（C8-3 补）：宿主重启后、该会话下一次提交读到归属之前，别的插件的
   `sessionControl.adopt` 只受内存认领表约束；提交判据与「只问归属者」始终以日志为准。会话一旦绑定但从未提交过
-  （`session.create.engine` 之后停用插件），日志里还没有归属，首句会落主模型——归属随 C8-6 改由绑定动作写入。
+  （`session.create.engine` 之后停用插件），日志里还没有归属，首句会落主模型——~~归属随 C8-6 改由绑定动作写入~~
+  **已关闭（C8-6，design §23.23）**：绑定动作即写归属。
 - **App 仍经 `@topos/plugin-work/wire` 过渡窄入口取工作项类型**（C4 引入，C8 删除）：C6 之后只剩外部 Agent 任务列表刷新判据
   （`features/external-agent/data/port.ts`，C8）。Work 归属门禁对这一个窄入口登记了允许项，依赖门禁同。Work 台账行因此未关闭。
 - ~~**Subagent 删包验证被 Team 挡住**（C5）~~：C6 第二阶段后已重验通过（删 {team, subagent, workflow, 验收包} 后全仓 build 与
   平台五包 typecheck 零错误），台账行关闭。
-- **成员卡里不再有执行导轨**（C6-6，B2 过渡）：外部运行时的过程段仍画在转录顶层（D14 形态，段头带成员标签与目录）；B1
-  （External 经 G7 把结构化过程流交给 Team 在卡内自画）归 C8-4，待用户确认。
+- ~~**成员卡里不再有执行导轨**（C6-6，B2 过渡）~~：**已关闭（C8-6 B1，design §23.23）**。成员的执行过程只在它的卡里出现
+  （`transcript: false`，刷新与重开同一个答案）；收尾时封存同键历史卡（`steps` 块），重开会话与 Team 撤销后都由它还原。
+  残留：历史卡是通用描述符卡，抬头与 Team 卡面不同（与子代理历史卡同一处置）；导轨状态句由 `ProcessSteps` 画一行说明，
+  迁移前是 App 的提示行。
 - **Team 界面里的 antd 按钮不吃 App 的 `antd-button.css` 全局覆盖**（C6-6，既有形态延续到新界面）：插件 iframe 只加载
   `tokens.css` 与本插件样式，hover 边框宽度钉在同一组变量上那条规则到不了这里（协作页面板从前就是这样）；成员卡样式表里
   已守住「不写 `border: 0 / none`」。
@@ -1233,8 +1249,9 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   `agent-extension-wiring.test.ts`）守着。
 - **命令行不再带队**（C6-4，design §23.4）：`TOPOS_TEAM` 删除，CLI 没有召唤入口，Team 的运行贡献在 CLI 下不交团队与管理面配置。
 - **Team 停用时 External 显示 degraded**（C6-4）：External 消费 Team 的成员运行时槽并声明可选依赖，平台按「可选依赖缺失」判定。
-- **外部运行时接管已归 owner**（C8-4）：Team 经召唤 `transition` + G7 `adoptSession` 交 External 绑定；Team 停用时取消召唤
-  无法通知 External 解绑（提供方不在运行），旧绑定会继续被认领，直到 Team 重新启用后再改选一次——平台不替插件解绑，如实记录。
+- **外部运行时接管已归 owner**（C8-4）：Team 经召唤 `transition` + G7 `adoptSession` 交 External 绑定。~~Team 停用时取消召唤
+  无法通知 External 解绑~~ **已关闭（C8-6，design §23.23）**：代管方登记 + 平台收回，判据「提供方此刻不在运行」（含加载失败）；
+  宿主正常收场不取消。
 - **App 成员卡过渡期仍直读成员帧**（C6-1）：经 `@topos/plugin-team/browser` 的 `memberFramePayloadOf`，C6-6 按 §23.18 裁决改造后删除。
 - **会话检视分区槽生产零插件贡献**（G5 引入）：平台原语与合成夹具 Wire 已就绪，但任务 / 产出 / 团队三个分区仍由 App
   自带绘制（占 order 100/200/300）。C4 判定「任务」分区已是通用活动投影、不再迁（见上），产出 / 团队由 C3c / C6-5 迁移。

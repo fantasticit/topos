@@ -235,3 +235,37 @@ export async function adoptExternalSummonSession(
     },
   );
 }
+
+/**
+ * **平台收回**（召唤提供方已停用，召唤由平台取消；session-input 贡献的 `release`）。
+ *
+ * 只收召唤来的绑定（`summoned` 在）：固定执行引擎的会话不是召唤给的，召唤取消与它无关。
+ * 与认领共用同一把提交锁，收回之后到达的一句读到的就是「没有绑定」，不会再被本插件认领。
+ */
+export async function releaseExternalSummonSession(
+  ports: ExternalSummonPorts | undefined,
+  session: { readonly sessionId: string; readonly workspaceId: string },
+): Promise<void> {
+  if (ports === undefined) {
+    return;
+  }
+  const scope = { userId: ports.userId, workspaceId: session.workspaceId };
+  await runExternalSubmissionExclusive(
+    ports.docs,
+    ports.userId,
+    session.sessionId,
+    session.workspaceId,
+    async () => {
+      const existing = await readExternalBinding(ports.docs, session.sessionId, scope);
+      if (existing?.summoned === undefined) {
+        return;
+      }
+      await clearExternalBinding(ports.docs, session.sessionId, scope);
+      if (existing.taskId !== undefined) {
+        await ports.runtime
+          .cancelTask(existing.taskId, session.sessionId, session.workspaceId)
+          .catch(() => undefined);
+      }
+    },
+  );
+}

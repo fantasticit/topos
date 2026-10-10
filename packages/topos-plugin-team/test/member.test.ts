@@ -37,6 +37,7 @@ import {
   MEMBER_SESSION_MARK,
   memberSessionIdOf,
 } from '@/member';
+import { memberActivityFramePayloadOf } from '@/member-activity';
 import { createMemberRegistry } from '@/member-registry';
 import { openBlackboard } from '@/index';
 import { teamConfigOf } from '@/runtime';
@@ -94,6 +95,39 @@ describe('外部 Agent 成员', () => {
       ),
     ).toBe(true);
     expect(fixture.transport.requests).toHaveLength(0);
+  });
+
+  it('外部执行体交回的过程条目经同一个帧出口交给成员卡那一层，带着这位成员与这项工作', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const base = {
+      ...BASE,
+      ...wiring({ team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM } }),
+    } as never;
+    const leader = fixture.agent(base);
+    const emitted: AgentEvent[] = [];
+    const starter = createMemberStarter(fixture.run, base, {
+      members: createMemberRegistry(),
+      inheritedTools: leader.tools,
+      experts: fixture.run.session.workspace.experts,
+      delegate:
+        async () =>
+        async ({ onActivity }) => {
+          onActivity?.({ kind: 'status', text: '读完 README', level: 'info' });
+          return '外部评审完成。';
+        },
+    });
+
+    const item = itemFor('审阅');
+    const started = await starter(item, { emit: (event) => emitted.push(event) });
+    await started.done;
+
+    expect(emitted.map(memberActivityFramePayloadOf).filter(Boolean)).toEqual([
+      {
+        member: '审阅',
+        workItemId: item.id,
+        entry: { kind: 'status', text: '读完 README', level: 'info' },
+      },
+    ]);
   });
 
   /*

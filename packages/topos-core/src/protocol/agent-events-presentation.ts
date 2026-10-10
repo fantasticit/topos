@@ -12,7 +12,9 @@
  *  2. `runId` 只决定重放时这些帧归入哪一轮，平台用一个中性包裹帧携带它；
  *  3. `correlation.key` 平台不解释，原样交给消费方归并；
  *  4. `portable` 只许协议已知事件——它是给不认识插件私有帧的宿主（终端）用的等价呈现，
- *     再夹带私有帧就失去了意义。
+ *     再夹带私有帧就失去了意义；
+ *  5. `transcript: false`：这段帧由别处承载（例如派活方自己的卡片），只留作记录、供写入方
+ *     回读——重放时平台不把它展开进转录。判据只在这条事实上，刷新重连与重开会话同一个答案。
  */
 import {
   isAgentEventType,
@@ -38,6 +40,8 @@ export interface AgentEventsPresentationV1 {
   readonly correlation?: { readonly key: string };
   /** 只含协议已知事件的等价呈现，供不认识私有帧的宿主（终端）使用。 */
   readonly portable?: readonly AgentEvent[];
+  /** `false` 即只留作记录、重放不进转录（缺省进转录）。只认 `false`。 */
+  readonly transcript?: false;
 }
 
 type Raw = Readonly<Record<string, unknown>>;
@@ -86,7 +90,7 @@ function correlationOf(value: unknown): { readonly key: string } | undefined | n
     : null;
 }
 
-const KEYS = ['version', 'kind', 'events', 'runId', 'correlation', 'portable'];
+const KEYS = ['version', 'kind', 'events', 'runId', 'correlation', 'portable', 'transcript'];
 
 /** 严格读取一份 `agent-events` 判定；任何一格不合规整份拒收（`undefined`）。 */
 export function agentEventsPresentationOf(raw: Raw): AgentEventsPresentationV1 | undefined {
@@ -100,6 +104,7 @@ export function agentEventsPresentationOf(raw: Raw): AgentEventsPresentationV1 |
     events === undefined ||
     (raw.portable !== undefined && portable === undefined) ||
     (raw.runId !== undefined && !nonEmpty(raw.runId)) ||
+    (raw.transcript !== undefined && raw.transcript !== false) ||
     correlation === null
   ) {
     return undefined;
@@ -111,6 +116,7 @@ export function agentEventsPresentationOf(raw: Raw): AgentEventsPresentationV1 |
     ...(raw.runId === undefined ? {} : { runId: raw.runId as string }),
     ...(correlation === undefined ? {} : { correlation }),
     ...(portable === undefined ? {} : { portable }),
+    ...(raw.transcript === false ? { transcript: false as const } : {}),
   };
 }
 

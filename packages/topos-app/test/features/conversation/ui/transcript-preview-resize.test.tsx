@@ -290,22 +290,9 @@ describe('对话区与预览区的分隔条', () => {
     );
   });
 
-  it('当前会话有 Agent 执行时注册独立标签，执行消失后回退任务监控', () => {
-    const initial = workspaceProps(false);
-    const agentActivity = <div data-agent-activity-fixture="true" />;
-    const { rerender } = render(
-      <ConversationWorkspace {...initial} agentActivity={agentActivity} />,
-    );
+  it('检视列不再有「Agent 活动」页签：运行记录是「任务监控」里插件贡献的分区', () => {
+    render(<ConversationWorkspace {...workspaceProps(false)} />);
     openInspector();
-
-    const agentTab = screen.getByRole('tab', { name: 'Agent 活动' });
-    expect(agentTab).not.toBeNull();
-    fireEvent.click(agentTab);
-    expect(agentTab.getAttribute('aria-selected')).toBe('true');
-    expect(document.querySelector('[data-agent-activity-fixture]')).not.toBeNull();
-
-    rerender(<ConversationWorkspace {...initial} />);
-
     expect(screen.queryByRole('tab', { name: 'Agent 活动' })).toBeNull();
     expect(screen.getByRole('tab', { name: '任务监控' }).getAttribute('aria-selected')).toBe(
       'true',

@@ -89,8 +89,6 @@ const EXPECTED: Readonly<Record<string, number>> = {
    * 不给选中等于逼他照着屏幕手敲一串 URL。
    */
   'features/conversation/ui/requests/RequestCard.tsx': 4,
-  /** 工具与成员详情三档：失败原因、纯文本输出、markdown 正文。 */
-  'features/conversation/ui/transcript/ProcessCard.tsx': 3,
   /**
    * 演示文稿的正文块，markdown、散文与纯文本三档都算——都是模型写出来的内容；外加**说明块**
    * （`callout`，非正常收尾的原因），用户要抄它去搜、去贴 issue。
@@ -98,7 +96,8 @@ const EXPECTED: Readonly<Record<string, number>> = {
   'features/conversation/ui/transcript/PresentationCard.tsx': 4,
   /*
    * 通用文件预览的正文（`FilePreviewBody` 两处、`DiffView` 一处）已迁到 `@topos/ui`
-   * （硬切 C3c），不在 App 的 src 下，由 `topos-ui` 那一侧的源码扫描守着。
+   * （硬切 C3c），过程卡（`ProcessCard` 详情三档：失败原因、纯文本输出、markdown 正文）也已迁去
+   * （C8-6，与插件界面里的执行导轨共用），不在 App 的 src 下，由 `topos-ui` 那一侧的源码扫描守着。
    */
   /** 会话被锁时那句宿主原话——注释自己写着"排障时唯一的线索"。 */
   'features/conversation/ui/SubmitError.tsx': 1,
@@ -226,10 +225,11 @@ function enclosingOpenTag(source: string, index: number): string | null {
   return source.slice(start, end + 1);
 }
 
-describe('迁到 @topos/ui 的通用文件预览同样接上 [data-selectable]', () => {
+describe('迁到 @topos/ui 的通用文件预览与过程卡同样接上 [data-selectable]', () => {
   it.each([
     ['../../topos-ui/src/shared/file-preview/ui/FilePreviewBody.tsx', 2],
     ['../../topos-ui/src/shared/file-preview/ui/DiffView.tsx', 1],
+    ['../../topos-ui/src/shared/ui/ProcessCard.tsx', 3],
   ])('%s 出现 %i 次', (file, expected) => {
     expect(occurrences(read(file), 'data-selectable')).toBe(expected);
   });

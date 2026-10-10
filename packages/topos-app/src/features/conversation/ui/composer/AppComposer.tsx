@@ -21,17 +21,10 @@ import type {
 } from '@/features/conversation/model/composer/composer-state.js';
 import { type RequestAnswer } from '@/features/conversation/model/requests/pending-request.js';
 import { ComposerAttach } from '@/features/conversation/ui/composer/ComposerAttach.js';
-import { RecipientOptions } from './RecipientOptions.js';
-import { ExternalGrantRow } from './ExternalGrantRow.js';
+import { dormantFooterOf } from './DormantMentionNotes.js';
+import { useComposerAddress, type ComposerRecipientFact } from './composer-address.js';
 import { serializeMention } from '@/shared/lib/mention.js';
-import {
-  recipientChoices,
-  recipientBlockedReason,
-  recipientOf,
-  recipientBody,
-  type ComposerRecipients,
-  type ComposerRecipient,
-} from '@/shared/lib/recipient.js';
+import { recipientBlockedReason, recipientOf, recipientBody } from '@/shared/lib/recipient.js';
 import {
   ComposerEditor,
   type ComposerEditorHandle,
@@ -63,6 +56,7 @@ import {
 import {
   matchingMentions,
   mentionHintOf,
+  recipientOwnerOf,
   type MentionCandidate,
   type MentionPort,
   type MentionSection,
@@ -248,27 +242,31 @@ function SendRefusal({ message }: { message: string | undefined }) {
   return message === undefined ? null : <Alert type="warning" showIcon title={message} />;
 }
 
-function sendDisabled(stops: boolean, reason: string | undefined, uploading: boolean): boolean {
-  return !stops && (reason !== undefined || uploading);
+function sendDisabled(
+  stops: boolean,
+  reason: string | undefined,
+  uploading: boolean,
+  locked = false,
+): boolean {
+  return !stops && (locked || reason !== undefined || uploading);
 }
 
-function HiddenInExternalSession(props: {
-  external: boolean;
-  children: import('react').ReactNode;
-}) {
-  return props.external ? null : <>{props.children}</>;
+/** 输入区整块收起（归属插件缺席）：`inert` 让它不可聚焦、不可输入，草稿留在原处。 */
+function lockAttributes(lock: 'input' | 'send' | undefined) {
+  if (lock === undefined) {
+    return {};
+  }
+  return lock === 'input'
+    ? { inert: true, 'aria-disabled': true, 'data-composer-lock': lock }
+    : { 'data-composer-lock': lock };
 }
 
-function ExternalSessionSlot(props: {
-  external: boolean;
-  externalContent: import('react').ReactNode;
-  children: import('react').ReactNode;
-}) {
-  return props.external ? props.externalContent : <>{props.children}</>;
+function lockDescribedBy(lock: 'input' | 'send' | undefined, description: string | undefined) {
+  return lock === undefined || description === undefined ? {} : { 'aria-describedby': description };
 }
 
-function OptionalSummonChip(props: { external: boolean; summon: SummonPort | undefined }) {
-  if (props.external || props.summon === undefined) {
+function OptionalSummonChip(props: { summon: SummonPort | undefined }) {
+  if (props.summon === undefined) {
     return null;
   }
   return <SummonChip summon={props.summon} />;
@@ -293,7 +291,6 @@ function AttachmentUploadStatus(props: { readonly names: readonly string[] }) {
 export function AppComposer(props: {
   /** 这条会话里用户说过的话；原样交给编辑器，上下键翻（`composer-history.ts`）。 */
   history?: readonly string[] | undefined;
-  recipients?: ComposerRecipients | undefined;
   thinkingControl?: import('react').ReactNode;
   thinkingValue?: string | undefined;
   sendBlockedReason?: string | undefined;
@@ -380,24 +377,34 @@ export function AppComposer(props: {
    * 与运行时保留名撞名的命令会被 `composeSlashCommands` 挡掉。
    */
   commands?: readonly SlashCommand[];
-  /** 固定到外部运行时的会话：保留文件能力，收起只对主模型生效的装配项。 */
-  externalSession?: boolean;
-  externalHeader?: import('react').ReactNode;
-  externalToolbarLeading?: import('react').ReactNode;
   ariaLabel?: string;
   placeholder?: string;
+  /**
+   * 归属插件缺席 / 未就绪时收起输入（S-APP-13a/b/c）：`input` 整块不可用（草稿保留、不可聚焦），
+   * `send` 只禁用发送（草稿可编辑）。`lockDescription` 是提示卡正文的 id，读屏经它读到原因。
+   */
+  lock?: 'input' | 'send' | undefined;
+  lockDescription?: string | undefined;
+  /** 草稿开头的收件人变了（标识、名字与所属插件）；由输入坞汇进「这一句交给谁」。 */
+  onRecipient?: ((recipient: ComposerRecipientFact | undefined) => void) | undefined;
+  /** 插件贡献的框内顶部一行与框内底部一行（composer-addon 槽，design §23.15 v2 修订·偏差 2）。 */
+  addonsTop?: import('react').ReactNode;
+  addonsBottom?: import('react').ReactNode;
 }) {
   const composerSendShortcut = props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
-  const externalSession = props.externalSession === true;
   const workspaces = props.workspaces ?? [];
   const formRef = useRef<HTMLFormElement>(null);
   const editorRef = useRef<ComposerEditorHandle>(null);
   const [draft, setDraft] = useState('');
-  const initializedRecipient = useRef(false);
   const [cursorText, setCursorText] = useState('');
   const [dismissedAt, setDismissedAt] = useState<string>();
   const recipient = recipientOf(draft);
   const blocked = recipientBlockedReason(props.sendBlockedReason, recipient);
+  const locked = props.lock !== undefined;
+  const address = useComposerAddress();
+  // 这一句交给插件（有收件人，或这条会话归插件处理）时，主模型那几样选择不作数，收起。
+  const addressed = recipient !== undefined || address.holder !== undefined;
+  useRecipientReport(recipient, props.mentions?.sections, props.onRecipient);
   const stopsInsteadOfSends = stopsRatherThanSends(props.busy, recipientBody(draft));
   const [plusOpen, setPlusOpen] = useState(false);
   /**
@@ -411,16 +418,10 @@ export function AppComposer(props: {
   const [uploadingNames, setUploadingNames] = useState<string[]>([]);
   const [slashActive, setSlashActive] = useState(0);
   const [fileActive, setFileActive] = useState(0);
-  const needle = externalSession ? undefined : slashNeedle(cursorText);
+  const needle = slashNeedle(cursorText);
   const listing = needle !== undefined;
   const atNeedle = activeFileNeedle(cursorText, dismissedAt);
   const atListing = atNeedle !== undefined;
-  const openRecipients = props.recipients?.onOpen;
-  useEffect(() => {
-    if (atListing) {
-      openRecipients?.();
-    }
-  }, [atListing, openRecipients]);
   useEffect(() => {
     setSlashActive(0);
   }, [needle]);
@@ -473,19 +474,6 @@ export function AppComposer(props: {
    * "点了『开发插件』，输入框里什么都没有"。
    */
   const [editorReady, setEditorReady] = useState(false);
-  const initialRecipient = props.recipients?.initial;
-  useEffect(() => {
-    if (
-      initializedRecipient.current ||
-      !editorReady ||
-      initialRecipient === undefined ||
-      editorRef.current === null
-    ) {
-      return;
-    }
-    initializedRecipient.current = true;
-    queueMicrotask(() => editorRef.current?.setRecipient({ kind: 'agent', ...initialRecipient }));
-  }, [editorReady, initialRecipient]);
   /*
    * 接住召唤开场白、提交失败原文或队列撤回项。与上面同理：等编辑器真的
    * 挂上（`immediatelyRender: false`）、推到微任务里再填（`setContent` 内部走
@@ -608,7 +596,7 @@ export function AppComposer(props: {
         ...props,
         placement: props.placement,
         composerSendShortcut,
-        external: pendingExternalRecipient(draft, props.recipients),
+        external: recipientOf(draft) !== undefined,
       },
       workspaces,
       props.pending,
@@ -617,7 +605,6 @@ export function AppComposer(props: {
   const files = matchingFiles(props.files ?? [], atNeedle ?? '');
   const mentionSections = matchingMentions(props.mentions?.sections ?? [], atNeedle ?? '');
   const mentions = flatMentions(mentionSections);
-  const recipients = recipientChoices(props.recipients, atNeedle);
   const experts = listedExperts(props.assets ?? []);
   /*
    * **这一份算一次，清单与提交路径都吃它。** 两处各算一次的后果是"清单上没有这条
@@ -649,15 +636,11 @@ export function AppComposer(props: {
     placeMention({ kind: 'file', id: file.id, label: file.name });
   };
   const pickCandidate = (candidate: MentionCandidate) => {
-    placeMention({ kind: 'expert', id: candidate.id, label: candidate.label });
-  };
-  const pickRecipient = (option: ComposerRecipient) => {
-    if (option.unavailableReason !== undefined) {
+    if (candidateIsRecipient(mentionSections, candidate)) {
+      editorRef.current?.setRecipient({ kind: 'agent', id: candidate.id, label: candidate.label });
       return;
     }
-    editorRef.current?.setRecipient(
-      option.id === '' ? undefined : { kind: 'agent', id: option.id, label: option.label },
-    );
+    placeMention({ kind: 'expert', id: candidate.id, label: candidate.label });
   };
   const handleFileKey = (event: KeyboardEvent): boolean => {
     if (!atListing) {
@@ -671,24 +654,14 @@ export function AppComposer(props: {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       setFileActive(
-        stepActive(
-          fileActive,
-          mentions.length + files.length + recipients.length,
-          event.key === 'ArrowDown' ? 1 : -1,
-        ),
+        stepActive(fileActive, mentions.length + files.length, event.key === 'ArrowDown' ? 1 : -1),
       );
       return true;
     }
     if (!['Enter', 'Tab'].includes(event.key) || event.shiftKey) {
       return false;
     }
-    const selected = recipients[fileActive];
-    if (selected !== undefined) {
-      event.preventDefault();
-      pickRecipient(selected);
-      return true;
-    }
-    const mention = pickerMentionOf(mentions, files, fileActive - recipients.length);
+    const mention = pickerMentionOf(mentions, files, fileActive);
     if (mention === undefined) {
       return false;
     }
@@ -703,10 +676,12 @@ export function AppComposer(props: {
           styles.stack,
           props.placement === 'launchpad' ? styles.launchpad : styles.transcript,
         )}
+        {...lockAttributes(props.lock)}
       >
         <form
           ref={formRef}
           className={styles.form}
+          {...lockDescribedBy(props.lock, props.lockDescription)}
           // 有草稿时圆钮是发送钮，停止快捷键是这时的停止入口（见 `stopOnShortcut`）。
           onKeyDown={(event) => {
             stopOnShortcut(
@@ -755,7 +730,7 @@ export function AppComposer(props: {
               editorRef.current?.setText(submission.text);
               return;
             }
-            if (sendDisabled(false, blocked, uploadingNames.length > 0)) {
+            if (sendDisabled(false, blocked, uploadingNames.length > 0, locked)) {
               return;
             }
             props.onSend?.(
@@ -763,7 +738,6 @@ export function AppComposer(props: {
                 workspaceId: props.workspaceId,
                 sandboxMode: props.sandboxMode,
                 text: submission.text,
-                ...(recipient === undefined ? {} : { externalProject: props.recipients?.project }),
                 ...modelChoice(props.currentModelId),
                 ...(props.thinkingValue === undefined
                   ? {}
@@ -783,24 +757,16 @@ export function AppComposer(props: {
               <DocumentOverlay anchor={formRef} open={atListing}>
                 <FilePicker
                   mentions={mentionSections}
-                  compact={props.recipients !== undefined}
                   files={files}
-                  active={fileActive - recipients.length}
-                  hideEmpty={recipients.length > 0}
-                  leading={
-                    <RecipientOptions
-                      port={props.recipients}
-                      options={recipients}
-                      active={fileActive}
-                      onHover={setFileActive}
-                      onPick={pickRecipient}
-                    />
-                  }
+                  active={fileActive}
                   canUpload={props.onUpload !== undefined}
                   {...workspaceFilesProps(props.workspaceFiles)}
                   onPickMention={pickCandidate}
-                  onHover={(index) => setFileActive(index + recipients.length)}
+                  onHover={setFileActive}
                   onPick={pickFile}
+                  footer={dormantFooterOf(props.mentions?.dormant, () =>
+                    props.dispatch({ type: 'route', route: 'plugins' }),
+                  )}
                 />
               </DocumentOverlay>
               <DocumentOverlay anchor={formRef} open={listing}>
@@ -818,7 +784,7 @@ export function AppComposer(props: {
                   setAttachRefusal('');
                 }}
               />
-              {props.externalHeader}
+              {props.addonsTop}
               <div className={styles.field}>
                 <ComposerEditor
                   ref={editorRef}
@@ -830,7 +796,6 @@ export function AppComposer(props: {
                     composerPlaceholder(mentionHintOf(props.mentions?.sections ?? []))
                   }
                   onChange={(text) => {
-                    initializedRecipient.current = true;
                     setDraft(text);
                     setCursorText(text);
                   }}
@@ -853,27 +818,25 @@ export function AppComposer(props: {
               <AttachmentUploadStatus names={uploadingNames} />
               <div className={styles.toolbar}>
                 <div className={styles.toolbarLeft} data-composer-tools="left">
-                  <HiddenInExternalSession external={externalSession}>
-                    <ComposerPlus
-                      renderAttachment={(close) =>
-                        props.onUpload === undefined ? null : (
-                          <ComposerAttach
-                            menu
-                            upload={props.onUpload}
-                            uploadPath={props.onUploadPath}
-                            onRefused={setAttachRefusal}
-                            onUploadStatus={trackUpload}
-                            onAttached={(mention) => {
-                              placeMention(mention);
-                              close();
-                            }}
-                          />
-                        )
-                      }
-                      {...(props.summon === undefined ? {} : { summon: props.summon })}
-                      onOpenChange={setPlusOpen}
-                    />
-                  </HiddenInExternalSession>
+                  <ComposerPlus
+                    renderAttachment={(close) =>
+                      props.onUpload === undefined ? null : (
+                        <ComposerAttach
+                          menu
+                          upload={props.onUpload}
+                          uploadPath={props.onUploadPath}
+                          onRefused={setAttachRefusal}
+                          onUploadStatus={trackUpload}
+                          onAttached={(mention) => {
+                            placeMention(mention);
+                            close();
+                          }}
+                        />
+                      )
+                    }
+                    {...(props.summon === undefined ? {} : { summon: props.summon })}
+                    onOpenChange={setPlusOpen}
+                  />
                   {props.onUpload === undefined ? null : (
                     <ComposerAttach
                       upload={props.onUpload}
@@ -883,21 +846,16 @@ export function AppComposer(props: {
                       onAttached={placeMention}
                     />
                   )}
-                  <ExternalSessionSlot
-                    external={externalSession}
-                    externalContent={props.externalToolbarLeading}
-                  >
-                    <ComposerFooter
-                      external={recipient !== undefined}
-                      workspaceId={props.workspaceId}
-                      workspaces={workspaces}
-                      sandboxMode={props.sandboxMode}
-                      dispatch={props.dispatch}
-                      onSelectWorkspace={props.onSelectWorkspace}
-                      onCreateWorkspace={props.onCreateWorkspace}
-                      onRevealWorkspace={props.onRevealWorkspace}
-                    />
-                  </ExternalSessionSlot>
+                  <ComposerFooter
+                    external={addressed}
+                    workspaceId={props.workspaceId}
+                    workspaces={workspaces}
+                    sandboxMode={props.sandboxMode}
+                    dispatch={props.dispatch}
+                    onSelectWorkspace={props.onSelectWorkspace}
+                    onCreateWorkspace={props.onCreateWorkspace}
+                    onRevealWorkspace={props.onRevealWorkspace}
+                  />
                   {/*
                    * **紧挨着「+」**：那个按钮是"去召唤"，这枚芯片是"现在带着谁"，
                    * 一件事的两半。此前它自成一行夹在工具条与页脚之间，用户要在两处
@@ -908,10 +866,10 @@ export function AppComposer(props: {
                    *
                    * 没召唤时什么都不渲染（`SummonChip` 自己早返回），工具条不留空档。
                    */}
-                  <OptionalSummonChip external={externalSession} summon={props.summon} />
+                  <OptionalSummonChip summon={props.summon} />
                 </div>
                 <div className={styles.toolbarRight}>
-                  <NativeControls external={externalSession || recipient !== undefined}>
+                  <NativeControls external={addressed}>
                     {props.toolbarAddons}
                     <ComposerModel
                       models={props.models ?? []}
@@ -931,7 +889,12 @@ export function AppComposer(props: {
                      * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
                      */
                     busy={stopsInsteadOfSends}
-                    disabled={sendDisabled(stopsInsteadOfSends, blocked, uploadingNames.length > 0)}
+                    disabled={sendDisabled(
+                      stopsInsteadOfSends,
+                      blocked,
+                      uploadingNames.length > 0,
+                      locked,
+                    )}
                     sendShortcut={composerSendShortcut}
                     onStop={() => {
                       props.onStop?.();
@@ -946,19 +909,7 @@ export function AppComposer(props: {
                   />
                 </div>
               </div>
-              {/*
-               * **这一条就是"这次要授权什么"的全部**：交给谁、什么范围、什么时候生效、
-               * 管多久，一行说完；可改的那几格在展开态。它取代了从前散在两行的四样东西
-               * （页脚那句「发送即授权本次任务」、「发送给 X」、一枚同名的目录标签、
-               * 一枚没有标签的齿轮）。默认档位不在这里决定，见 `external-grant.ts`。
-               *
-               * **它在卡里，不在卡下面。** 摆成兄弟节点时这一格是叠在输入框下面的第二张卡：
-               * 卡有完整一圈描边与四角圆，而它**没有左右描边、上两角是直角**——
-               * 于是卡的弧线内侧露出它的方角，卡那圈描边到它这里断掉（`topos-external-grant-radius`
-               * 的初稿把那一幕拍下来了）。进到卡里之后，它的左右边界就是卡自己的边界，
-               * 卡的下两角由它收，那圈描边一路到底。
-               */}
-              <ExternalGrantRow recipients={props.recipients} label={recipient?.label} />
+              {props.addonsBottom}
             </div>
           </div>
         </form>
@@ -969,13 +920,6 @@ export function AppComposer(props: {
 
 function NativeControls(props: { external: boolean; children: import('react').ReactNode }) {
   return props.external ? null : <>{props.children}</>;
-}
-
-function pendingExternalRecipient(
-  draft: string,
-  recipients: ComposerRecipients | undefined,
-): boolean {
-  return recipientOf(draft) !== undefined || recipients?.initial !== undefined;
 }
 
 function AnsweringComposer(props: {
@@ -1139,4 +1083,40 @@ function answering(
       {...(props.onSelectModel === undefined ? {} : { onSelectModel: props.onSelectModel })}
     />
   );
+}
+
+/** 这一位候选是不是作为收件人登记的那几节里的（按 owner 与来源对上那一节）。 */
+function candidateIsRecipient(
+  sections: readonly MentionSection[],
+  candidate: MentionCandidate,
+): boolean {
+  return sections.some(
+    (section) =>
+      section.owner === candidate.owner &&
+      section.source === candidate.source &&
+      section.insert === 'recipient',
+  );
+}
+
+/** 草稿开头的收件人一变（标识或所属插件）就报给输入坞；同一位不重复报。 */
+function useRecipientReport(
+  recipient: { readonly id: string; readonly label: string } | undefined,
+  sections: readonly MentionSection[] | undefined,
+  onRecipient: ((recipient: ComposerRecipientFact | undefined) => void) | undefined,
+): void {
+  const owner =
+    recipient === undefined ? undefined : recipientOwnerOf(sections ?? [], recipient.id);
+  const key =
+    recipient === undefined ? '' : `${recipient.id}\u0000${recipient.label}\u0000${owner ?? ''}`;
+  const latest = useRef(onRecipient);
+  latest.current = onRecipient;
+  useEffect(() => {
+    latest.current?.(
+      recipient === undefined
+        ? undefined
+        : { id: recipient.id, label: recipient.label, ...(owner === undefined ? {} : { owner }) },
+    );
+    // 只随键变：同一位收件人在每次按键时不重报。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 }

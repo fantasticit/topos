@@ -46,6 +46,13 @@ function swapped(items: readonly QueuedItem[], index: number, delta: number): re
 
 export function ComposerQueue(props: ComposerQueueProps): ReactElement | null {
   const [dragging, setDragging] = useState<string | null>(null);
+  if (props.restoring === true) {
+    return (
+      <div className={styles.bar} data-queue-bar="" data-queue-restoring="true" role="status">
+        <span className={styles.restoring}>正在恢复排队的指令…</span>
+      </div>
+    );
+  }
   if (props.items.length === 0) {
     return null;
   }

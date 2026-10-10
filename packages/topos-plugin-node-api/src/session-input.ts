@@ -88,8 +88,23 @@ export interface PluginSessionQueueContext {
   transformInput(text: string): Promise<string>;
 }
 
+/**
+ * 平台收回一条会话时交给代管方的事实。今天只有一种原因：这条会话的召唤由平台取消了——召唤提供方
+ * 已停用，它没有机会自己收回（`summon-cancelled`）。
+ */
+export interface PluginSessionReleaseContext {
+  readonly session: PluginSessionRef;
+  readonly reason: 'summon-cancelled';
+}
+
 export interface PluginSessionInputContribution {
   claim(context: PluginSessionInputContext): Promise<PluginSessionInputClaim>;
+  /**
+   * 平台收回本插件代管的会话（可选）。只对召唤提供方落定时登记为代管方
+   * （`PluginSummonCommitOptions.delegates`）的那些会话调用；本插件据此解绑、停下在飞的任务，
+   * 此后不再认领这条会话的输入。不实现即不能被登记为代管方。
+   */
+  release?(context: PluginSessionReleaseContext): Promise<void>;
   /** 本插件接管的会话自带队列时提供；平台的 session.queue.* 只转给本会话的认领者。 */
   readonly queue?:
     | {
@@ -129,7 +144,8 @@ export interface PluginSessionPhaseOptions {
 
 /**
  * 认领者经它汇报会话状态。端口由平台按调用方确切 generation 签发，身份不由插件自报；
- * 下列方法除 `adopt` 外只对「本插件认领/接管的会话」生效，否则抛 PLUGIN_SESSION_NOT_OWNED。
+ * 下列方法除 `adopt` 与（归属者的）`publishQueue` 外只对「本插件认领/接管的会话」生效，否则抛
+ * PLUGIN_SESSION_NOT_OWNED。
  */
 export interface PluginSessionControl {
   /** 接管一条当前无人认领、且平台没在跑的会话（例如恢复后继续接力）；被别的插件占着就拒。 */
@@ -145,7 +161,10 @@ export interface PluginSessionControl {
   ask(session: PluginSessionRef, request: InputRequest): Promise<PluginSessionAnswer>;
   /** 用户停止这条会话时回调；触发前平台已撤掉本会话停着的提问。返回取消订阅。 */
   onStop(session: PluginSessionRef, listener: (reason: string) => void): () => void;
-  /** 本插件自带队列的公开快照；`undefined` 表示交还平台队列。 */
+  /**
+   * 本插件自带队列的公开快照；`undefined` 表示交还平台队列。没有认领这条会话时也可以发（例如宿主重启后
+   * 一激活就先为自己占着的会话报一份）：平台只认会话归属事实上的那一位报的，归属是别的插件即拒。
+   */
   publishQueue(
     session: PluginSessionRef,
     items: readonly PluginSessionQueueItem[] | undefined,

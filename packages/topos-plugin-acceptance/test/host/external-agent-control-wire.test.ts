@@ -38,6 +38,7 @@ const METHODS = [
   'external-agent.continuation-pause',
   'external-agent.monitor',
   'external-agent.check',
+  'external-agent.mentions.list',
 ] as const;
 
 const MONITOR_TOPIC = 'external-agent.monitor.changed';

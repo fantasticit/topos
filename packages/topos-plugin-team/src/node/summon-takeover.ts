@@ -146,7 +146,14 @@ export async function transitionSummonTakeover(
             : {}),
           commit: inner,
         }),
-    () => context.commit(),
+    /*
+     * 接管的那一个登记为代管方：本插件以后停用、来不及自己收回时，平台据它取消召唤并让它解绑
+     * （不登记的后果是那条会话一直被它认领下去）。
+     */
+    () =>
+      context.commit(
+        adopter === undefined || profile === undefined ? undefined : { delegates: [adopter] },
+      ),
   );
   await chain();
 }

@@ -32,6 +32,7 @@ export {
   DuplicateSessionInputClaimError,
   InvalidSessionInputClaimError,
   pluginSessionQueueDeclared,
+  releasePluginSessionInput,
   type PluginSessionInputClaimResult,
   type SessionInputClaimRequest,
 } from './session-inputs.js';
@@ -39,12 +40,14 @@ export {
   InvalidSummonListingError,
   listPluginSummonables,
   pluginPackageGroupsAvailable,
+  pluginSummonProviderRunning,
   removePluginSummonable,
   resolvePluginSummon,
   SummonTransitionCommitError,
   transitionPluginSummon,
   type PluginSummonable,
   type PluginSummonChange,
+  type PluginSummonCommitOutcome,
   type PluginSummonLookup,
 } from './summon-providers.js';
 export {

@@ -2968,6 +2968,77 @@ C8-6（`tasks.md` §10.13.3，诊断 `diagnostics/hardcut-c8-external-agent.md` 
 
 **仍未决**：无设计层未决项。实现项 5 的「确认删除 `NewEngineSession`」是本稿建议，待主会话确认。
 
+**v2 修订（2026-10-10，实现前裁决）**：
+
+- **用户裁决 ⑦ 外部任务详情 = 平台面板（选项 A）**。详情（用量 / 输入 / 日志 / 差异 / 合并 / 交接 / 续接暂停）的入口迁入
+  owner 的 `transcript-card` 与 `conversation-inspector` 隔离界面后，iframe 盖不住整个 App，抽屉画不出来。裁决：新增通用能力
+  `surface.openPanel { surface, input }`——只许打开**调用方插件自己**声明的 `conversation-overlay` 槽界面，`input` 为受限小 JSON
+  （序列化后 ≤ 4 KiB），面板位置与外框由 App 决定，面板经 `surface.panel` 读回这份 `input`。该槽增声明 `launch: 'surface'`：
+  仅由本插件界面打开、**不在工作栏出按钮**。外观与现状右侧抽屉等价（贴右、遮罩、Esc 与关闭钮收起），因此不另画屏；
+  插件停用时面板随入口撤下。否决：B 跳到「Agent 运行时」页面（看一次详情就离开会话）、C 就地展开（以折叠解决「多」）。
+- **用户裁决 ⑧ 引导页「使用 Agent 运行时」按钮删除**（模型步骤不再提供外部运行时捷径；`@` 委派照常可用）。
+- **实现偏差 1（主会话接受）**：外部轮次的具名回复不整张交给 iframe。owner 命名空间实时帧带一组中性**发言者**字段
+  （名称、产品种子、挂名、目录），App 的通用轮次组件照现有段头与正文绘制（与基线同、工具行仍归同一段、不受实例载荷
+  64 KiB 限制）；owner 的 `transcript-card` 实例卡只画轮次脚注（用量 / 查看详情）。S-APP-11 图中「transcript-card」虚线框
+  应理解为只覆盖脚注一行。
+- **实现偏差 2（主会话接受）**：`composer-addon` 新增放置位（命名不含领域词）——框内顶部一行（身份 / 收件人）、工具条
+  `popover`（目录选择，既有布局）、框内底部一行（授权）；新增通用能力「读草稿开头收件人」与「写本插件的提交附注
+  `annotations[owner]`」（只写调用方自己的键，跨 owner 读写一律拒绝、fail-closed）；通用规则：草稿开头的收件人来自插件 `@`
+  来源时，隐藏主模型的工作区与沙箱选择（与现状 `ComposerFooter` 同）。三处位置与 S-APP-11 / S-APP-12 图一致，不另画屏。
+
+#### C8-6 App 界面迁移实现记录（2026-10-10，分支 `feat/plugin-hardcut-external-agent-app`）
+
+**平台原语**（命名不含领域词）：
+
+- 归属插件处境（S-APP-13a/b/c）：宿主拒收只回 `SESSION_HOLDER_UNAVAILABLE` + `details.pluginId`；新增 `session.holder` 只回归属
+  插件标识。core/protocol `sessionHolderNotice`（三档，不回落标识），App 打开会话即问、对上目录状态**与启停开关**（下次运行才生效
+  的插件关掉后运行状态仍在跑，宿主已按开关拒收）：停用 / 不在目录整块 `inert`（草稿保留），启动中禁发送，启动失败给「重试」；
+  CLI 按本次目录解析显示名拼一行。召唤被拒 `SUMMON_SESSION_HELD` 同样由 App 按显示名拼（`summonSessionHeldNotice`；CLI 没有召唤，不涉及）。
+- 恢复空窗（S-APP-14）：归属插件本代在场、尚未发布队列快照 ⇒ queue 信封带 `restoring`，App 在排队条位置画占位；attach 时从日志
+  读出归属事实。**依赖 owner 激活后对持有的会话发布一次快照（空也发）**，否则占位不撤（交接给行为部分）。
+- `@` 停用说明行（S-APP-17）：判据来自目录与启停开关；来源标题由清单提供；说明行不是候选（内层 `role=listbox` +
+  `aria-describedby`）。
+- `speech` 帧（偏差 1）：命名空间帧载荷 `speech { messageId, text, done, replace, channel, status, speaker{name, product, label,
+where} }`，App 通用轮次组件照画；行标识含 owner 键；App 不再按名字认任何私有帧。External 改发 `plugin.<key>.speech`，轮次开跑另发
+  一张键控实例 `plugin.<key>.turn`（`turn-footer` 界面画用量与「查看详情」）。
+- 输入框扩展（偏差 2）：`composerPlacement`（above/top/bottom）、`composerVisibility`（always/addressed/**held**——固定会话里的身份
+  行与目录只看会话归属，为此在初稿两档之外补了这一档）、`@` 来源 `insert: recipient`、`composer.draft` / `composer.annotate`（只对
+  调用方说它自己的收件人、只写它自己的附注；两家撞同一收件人标识即谁都不认）、`surface.report.caption`。提交附注取代
+  `externalProject`，队列原样回显。
+- 插件面板（裁决 ⑦）：`surface.openPanel` / `surface.panel`、`conversation-overlay.launch: 'surface'`；App 画成右侧抽屉，只开调用方
+  自己的面板；会话内界面另可经 `navigation.targets` 拿到**本插件自己**的页面句柄。
+
+**External 的八块界面**：`agent-runtimes`（route）、`agent-conversation`（settings pane，work-mode 组）、`agent-runs`（inspector，
+order 150 排在「任务」之后，when-active，未完成计数，详情开面板）、`task-details`（面板）、`turn-footer`（transcript-card）、
+`grant-row`（bottom/addressed）、`session-identity`（top/held）、`session-directory`（popover/held，触发钮短名经 caption）；`@` 来源
+`local-runtimes`（control `external-agent.mentions.list`）。界面取数一律经本插件 control，刷新订本插件监控主题（替代 App 的
+`WORK_DELTA_EVENT` 判据）。插件标题与 CLI 命令标题统一为「Agent 运行时」。
+
+**App 删除**：`features/external-agent/**`、`use-external-workflow`、`ExternalComposer` 分支、`RecipientOptions`、授权行与目录、
+「Agent 活动」页签、浮动 `taskCards`、`NewEngineSession`、引导页按钮（裁决 ⑧）、设置「Agent 对话」平台格、会话 `engine` /
+`hasExternalTasks` / `externalProject` 一路、对 `@topos/plugin-work` 的依赖；Team 页签里的空正文槽与 `@topos/ui` `externalAgentsSlot`。
+
+**对照截图**（`assets/render-c8-6-impl.mjs`，`ux-c8-6-impl-*.png`，13 画面 × 亮 / 暗 / 390px）：检视分区、授权行、详情正文、运行时页面与
+基线组件逐项同（同一份组件迁移）；13a/b/c、14、17 与 v2 初稿同。**与初稿不同处**：①轮次脚注是转录里一张独立的小卡（偏差 1，原在段尾
+操作行）；②授权行里的目录不再有原生目录选择器（隔离界面拿不到，点开即输入框）；③「Agent 运行」分区在恢复空窗里走平台通用「载入中」
+占位，没有 S-APP-14 那句专门文案；④固定会话的执行目录只读。
+
+**门禁**：验收新增 `external-agent-app-domain-bytes`（App 源码 / 用例 / gallery / 配置零命中，待迁出名单为空；唯一豁免是 App 自己的退役
+叫法门禁里那个词）；Work 的 App 过渡允许表删除（App 包内 Work 包名零命中）；`platform-test-tree-isolation` 的 `KNOWN_APP_DEBT` 无
+External 条目。
+
+**Wire**：`session-holder-gate-wire`（真 Host 归属事实 → 目录与开关 → 收起；拒收只回码与标识；恢复空窗到首个快照）、
+`external-speech-frame-wire`（External 真帧 → App 转录；旧帧类型不再被认）、`external-agent-surfaces-wire`（真 Host 八块界面进目录且
+交付得出页面、带界面会话 `plugin.call` 落到 owner、`@` 来源作为收件人登记并列出本机运行时、停用后说明行按显示名说话）。
+
+**变异**（均逐字节还原）：忽略启停开关 App 红 1 + 验收红 1；收起不禁发送 红 2；不在目录放行 红 2；空窗判据恒假 / 忽略已发布快照
+各验收红 1；`@` 说明行在插件启用时仍出现 红 1；speech 行标识去掉 owner 红 1、speech 分支短路 红 19；App 重新按名字认旧帧 验收红 1；
+草稿对别家说出收件人 红 1；附注落给说不清的一家 红 1；面板交出伪造调用方 红 1；面板不核插件 红 1；会话内页面句柄不按插件过滤 红 1。
+
+**遗留**：Host `legacy-external-session.ts`（`session.create.engine` 等，App 已不读，验收用例仍借它造固定会话，随 C8-7）；Work 行关闭仍
+受平台标识残留阻塞（台账）；Team「Agent 运行时」页签结构（独立页里本就隐藏）随 Team 自行收；授权行目录无原生选择器；恢复空窗依赖
+owner 主动发布首个快照。
+
 ### 23.16 转录文件块 C3b（U14 `files` 文件块，2026-10-09）
 
 **原语**。`DisplayBlock` 增第五种 `{ kind: 'files', files: DisplayFile[] }`，`DisplayFile =
@@ -3476,8 +3547,11 @@ project, access{level,extraDirs?}, member, sessionId, workspaceId, signal, onPro
 - **External**：`summon-session.ts` 承接原 Host 绑定逻辑；留痕事件改 `plugin.<key>.binding`（封存 `none`/`none`）；成员任务存
   `correlationKey` 并在每一帧 `present()` 带 `correlation.key`。召唤来的绑定**不写会话归属**：归属事实不随取消召唤撤销，写了会让
   取消召唤后的下一句被拒；External 缺席时的 fail-closed 由 `unrouted` 兜住。
-- **偏差**：①不在召唤里的会话改选（例如固定引擎会话改召唤专家包）不再清掉固定引擎绑定——此前 Host 一律清；固定引擎会话本身由
-  C8-6 删除。②Team 停用时取消召唤无法通知 External 解绑（tasks「已知口子」）。③召唤 RPC 码 `SUMMON_RUNTIME_NOT_BOUND` 改为通用
+- **偏差**：①~~不在召唤里的会话改选（例如固定引擎会话改召唤专家包）不再清掉固定引擎绑定——此前 Host 一律清；固定引擎会话本身由
+  C8-6 删除。~~ **更正（C8-6，主会话裁定 fail-closed）**：整条归属插件的会话（日志里有 `topos.session.holder`）召唤任何一位
+  一律拒绝（`SUMMON_SESSION_HELD`，`details.pluginId` = 归属插件），文字由 App / CLI 按插件目录显示名拼三段式；取消召唤照常放行。
+  不再出现「召唤落了盘、说话的仍是归属插件」。②~~Team 停用时取消召唤无法通知 External 解绑（tasks「已知口子」）。~~ **已收口（C8-6）**：提供方落定时
+  `commit({ delegates })` 登记代管方，提供方停用时平台取消召唤并调代管方 `session-input.release`，见 §23.23。③召唤 RPC 码 `SUMMON_RUNTIME_NOT_BOUND` 改为通用
   `SUMMON_NOT_ROUTED`；新增歧义并入 `SUMMON_NEEDS_CAPABILITY`。
 
 ### 23.22 硬切 C6 第二阶段 App 迁移 UX 初稿（S-APP-19 … S-APP-21，v1，2026-10-09，状态：已实现，执行导轨待确认）
@@ -3651,3 +3725,100 @@ typecheck 零错误（随后恢复，`--frozen-lockfile --offline` 复装）；�
 
 收尾后的验证：`platform-plugin-ownership` 12/12；验收包全量 785/785；core 3308、Team 964（另真浏览器 4）、App 3380 + 真浏览器
 131、Host 1176、CLI 1029、`@topos/ui` 101、runtime 328、contract 157 通过；`pnpm test:tools` 241 通过。
+
+### 23.23 C8-6 行为与非界面部分落地记录（2026-10-10）
+
+分支 `feat/plugin-hardcut-external-agent-behavior`。界面迁移（App 与 External 的 surface）由并行的 C8-6 App 片承担。
+
+- **绑定即写归属**（§23.15 S-APP-12）：Host `session.create` 的固定执行引擎绑定先写 `topos.session.holder` 再落绑定；
+  归属插件缺席的拒收（`SESSION_HOLDER_UNAVAILABLE`）在 `details.pluginId` 带归属插件标识，界面据它按插件目录拼三段式。
+  命令行的插件命令本就在每一轮开跑前记归属，绑定与首轮在同一次调用里，不另改。
+- **归属会话召唤 fail-closed**（更正 §23.21 偏差 ①）：日志里有归属事实的会话，`summon.select` 一律拒
+  `SUMMON_SESSION_HELD`（`details.pluginId`），取消召唤放行。
+- **召唤提供方停用时平台统一取消召唤**（关 §23.21 偏差 ②）。新原语（领域中性）：
+  - node-api `PluginSummonTransitionContext.commit(options?: PluginSummonCommitOptions)`，`{ delegates?: string[] }`——
+    改选后那一位的提供方登记代管方（会话交给了谁接管）；
+  - node-api `PluginSessionInputContribution.release?({ session, reason: 'summon-cancelled' })`——平台收回代管方；
+  - runtime `transitionPluginSummon(…, commit: ({ delegates }) => …)` 校验代管方（在运行、实现 `release`、≤8、只认后一位
+    提供方交的），`releasePluginSessionInput(registry, pluginId, context, enabled)` 只交给指名的插件；
+  - Host 召唤状态文档 `summon.json` 增 `delegates`；`summon-release.ts`：判据只有一个——**提供方此刻不在运行**（runtime
+    `pluginSummonProviderRunning`，与召唤、装配判「提供方不在运行」同一个函数：停用、撤销、排空、加载失败、降级到不可用一律
+    算）。三个触发点：提供方那一代排空时扫内存会话；宿主启动、启用集合兑现后在后台扫盘上各工作区的会话（加载失败不会排空）；
+    每一次提交认领前对这一条再判（锁外先判，有事才进改选锁）。取消 = 收回代管方 → 写「不带」→ 留痕。排空处理器只排扫描、
+    不阻塞、不报错（处理器失败会让那一代落成 `disabled-with-leaks`）。**宿主正常收场不算**：收场第一步
+    `closePluginBackgroundServices` 先停监听，进程退出时的排空不取消召唤（区分进程退出与插件失败）。
+  - Team 接管的那一个登记为代管方；External `release` 只解召唤来的绑定并掐在飞任务，固定引擎绑定不动。
+- **执行导轨 B1**（取代 §23.22 的 B2 过渡，与用户裁决「成员卡外观不变」一致）：G7 `MemberRuntimeTask.onActivity`，
+  运行时把成员执行的中性过程条目（`text` 段落 / `tool` 工具帧原样 / `status` 状态，各带 `correlationKey`）只交回派活那一次
+  调用；External 按成员任务独有的会话标识登记出口。Team 只收归并键对得上的条目，经进程内帧交给成员卡那一层折成 `trail`，原始
+  条目帧不往下传；成员卡恢复导轨（跑着时导轨在场不另摆进度正文、贴底跟随、流光照旧）。
+  - **同一份内容同一时刻只出现一次**：core `agent-events` 判定增 `transcript: false`（只认 `false`）——这段帧由别处承载、只留作
+    记录供写入方回读，重放不展开进转录（终端同）；node-api `present()` 增同名选项，Host 落盘时封存这一格且不推给在线客户端
+    （与 `delivery: 'live'` 同用即拒）。External 成员任务的过程帧一律用它：判据封存在会话事实上，**刷新重连与重开会话同一个
+    答案**——运行中成员的执行过程只在它的实时卡里出现。
+  - **收尾时封存历史卡**（照 C5 子代理历史卡的先例）：成员收尾（完成 / 失败 / 被叫停；同一拍里的终态与报告只封一次）
+    时，Team 往团长会话日志追加 `plugin.<team>.member-history`，写入时封存一张描述符卡：抬头与实时卡同一套、**同键**、
+    卡级 `status`、不带实例与活动摘要；正文为失败原因（callout）、执行导轨（core 正文块第七种 `steps`：段落 / 工具帧原样 /
+    状态句，≤50 步，`omitted` 记截掉的更早步数，含实时阶段因上限丢掉的）、结论（>4000 字截断并注明见团队黑板）。回放时
+    平台按 (owner, key) 让它替换同键的实时卡：收尾后刷新（宿主内存帧 + 回放）与重开会话都只有一张；只读封存字节，Team
+    撤销后照样还原，不登记在线投影器。历史卡由 App 的通用描述符卡画，`steps` 块由 `@topos/ui` 的 `ProcessSteps` 画——
+    与实时导轨同一个组件（工具与思考是转录同一张 `ProcessCard`）。
+  - **外观等价**：工具行与思考行用转录里同一张过程卡——`ProcessShell` / `ProcessCard` / `process-card.module.css` /
+    `tool-input` / `tool-output` 迁入 `@topos/ui`（App 原路径留转出），新增 `@topos/ui` 的 `tool-row`：一行工具调用由帧折出的纯
+    函数，App 转录与成员卡共用；`ProcessCard` 读结构化的 `ProcessRowView`。段落用与转录同一种正文容器（`data-md` + `MarkdownBody`）。
+    状态句（外部运行时的提示）由 `ProcessSteps` 画一行说明（迁移前是 App 的提示行，未进 `@topos/ui`）。
+  - 折法共享带出的一处更正：省略字数不再把已截正文里的省略记号算进去（此前流式续写每到一片多算 3 个字符，同一段输出分片到达
+    与一次到达报出的字数不同）。`tool-row` 认压缩过的进度帧自报的 `omitted`。
+  - Team 节点侧不引 `@topos/ui`（不在本插件运行时依赖里），只做**不改变折出结果**的压缩（`member-tool-frames.ts`）：入参字符串
+    截到 2000（折法只取入参正文前 2000 字、摘要第一行与留存入参前 200 字）、进度并成头尾各 1000 字 + `omitted`、pending 只留最后
+    一帧；界面按 `tool-row` 折成行。用例逐字比对压缩前后折出的行（几千帧、单帧 5 万字两档）。
+  - **实现对照**（`assets/render-c8-member-trail.mjs` 截 Team 的成员卡实现真身；`assets/compare-c8-member-trail.py` 与 C6 S-APP-19
+    现状基线 `ux-c6-member-cards-baseline-*.png` 的每一张卡的导轨逐行比对，24px 一行、±3px 内对齐；字体平滑取基线那页的浏览器
+    缺省）：
+
+    | 档                    | 导轨像素 | 差 >16 的像素 | 差 >64 的像素 | 来源                                                                 |
+    | --------------------- | -------- | ------------- | ------------- | -------------------------------------------------------------------- |
+    | 亮 · 1280（卡宽 880） | 101,626  | 403（0.40%）  | 234           | 全部落在含行内代码 `inheritLayout` 的那一行（含与下一行交界 1 像素） |
+    | 暗 · 1280             | 101,626  | 403（0.40%）  | 238           | 同上                                                                 |
+    | 亮 · 390（卡宽 242）  | 46,440   | 403（0.87%）  | 234           | 同上                                                                 |
+    | 暗 · 390              | 46,440   | 403（0.87%）  | 238           | 同上                                                                 |
+
+    其余 7（宽屏 4）行逐像素为 0。那一行的差异是等宽字形的亚像素起点不同（同一字形、整体横移不足 1 像素引起的抗锯齿抖动，
+    见放大对照）。卡片导轨以外的差异（抬头运行环境一格、头像）是 C6 第二阶段已记录的既有差异，与本片无关。
+
+    ![B1 导轨实现（亮）](assets/ux-c8-member-trail-impl-light.png)
+    ![B1 导轨实现（暗）](assets/ux-c8-member-trail-impl-dark.png)
+    ![B1 导轨实现 390px（亮）](assets/ux-c8-member-trail-impl-narrow-light.png)
+    ![B1 导轨实现 390px（暗）](assets/ux-c8-member-trail-impl-narrow-dark.png)
+
+  - **历史卡对照**（`assets/render-c8-member-history.mjs` 截 App 离线夹具 `gallery/member-history-impl.html`，真 `TranscriptPane`；
+    `assets/compare-c8-member-history.py` 把步骤块逐行与同一份现状基线的导轨比原像素）。历史卡声明 `surface: 'card'`（core 描述符
+    闭集新增，只认 `card`）：平台照描述符画卡时套与插件实时卡同一套卡面表面（卡面底色、一圈边、卡片圆角、内边距），
+    `ProcessShell` 的 `flush` 让正文贴卡面内边距、竖线由步骤块自己画——同一张成员卡运行中与收尾后同一套表面：
+
+    | 档        | 导轨像素 | 差 >16       | 差 >64 | 说明                                                   |
+    | --------- | -------- | ------------ | ------ | ------------------------------------------------------ |
+    | 亮 · 1280 | 101,626  | 402（0.40%） | 234    | 全在含行内代码的那一行（亚像素起点），其余行逐像素为 0 |
+    | 暗 · 1280 | 101,626  | 402（0.40%） | 238    | 同上                                                   |
+    | 亮 · 390  | 46,440   | 403（0.87%） | 234    | 同上（另 1 像素在与下一行交界）                        |
+    | 暗 · 390  | 46,440   | 403（0.87%） | 238    | 同上                                                   |
+
+    与实时卡导轨的对照数字（上一张表）逐档相同。抬头仍是平台通用描述符卡的抬头（与子代理历史卡同一种）。
+
+    ![历史卡回放（亮）](assets/ux-c8-member-history-impl-light.png)
+    ![历史卡回放（暗）](assets/ux-c8-member-history-impl-dark.png)
+    ![历史卡回放 390px（亮）](assets/ux-c8-member-history-impl-narrow-light.png)
+    ![历史卡回放 390px（暗）](assets/ux-c8-member-history-impl-narrow-dark.png)
+
+- **宿主重启后的队列快照**（S-APP-14 的另一半，合入 C8-6 App 迁移后补）：平台在归属插件本代发布快照之前把它占着的会话的排队条
+  画成「正在恢复」占位；External 此前只在任务状态变化时发布，一条安静的固定引擎会话会一直停在占位上。
+  - **Host（领域中性）**：会话控制端口的 `publishQueue` 在**没有认领**这条会话时也收——只给可能的归属者用：快照按（会话, 发布者）
+    分开记，读时只认会话日志里归属事实上的那一位（别的插件报的覆盖不了、也不作数）；归属已知是别的插件、或此刻有别的插件认领
+    着，一律拒（`PLUGIN_SESSION_NOT_OWNED`）。认领后的快照照旧优先，认领者发布时清掉自己那份无认领快照。
+  - **External**：用户作用域打开、运行时恢复完之后，逐条读固定执行引擎的绑定（召唤来的绑定不写归属，不在此列），按绑定任务的
+    排队报一份快照——**空队列也报**；任务记录读不出照报空队列，不让界面停在占位上。
+  - 变异（均逐字节还原）：External 激活不报 验收红 1；Host 拒收归属者的快照 验收红 1；读时不按归属者取（别的插件覆盖）Host 红 2。
+    全量验证曾暴露「别的插件认领着时仍放行无认领快照」与既有用例冲突，已收紧。
+- **Work 过渡入口**：App `features/external-agent/data/port.ts` 用 `WORK_DELTA_EVENT` 判「外部任务列表该重读了」，是 App 界面
+  数据代码，交 C8-6 App 片随 `features/external-agent/**` 迁出时改订 External 已有的 `external-agent.monitor.changed` 主题；
+  不源于 External / Host 的数据形状，本片不改。

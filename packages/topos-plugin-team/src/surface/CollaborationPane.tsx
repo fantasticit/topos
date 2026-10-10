@@ -1,6 +1,6 @@
 import { Alert, Button, Tabs } from 'antd';
 import { Cloud, Plus, Robot, UsersThree } from '@phosphor-icons/react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EXPERT_PACKAGE_SUMMON_PROVIDER, type SummonRef } from '@topos/core/protocol';
 
 import { TEAM_SUMMON_PROVIDER } from '../browser.js';
@@ -144,15 +144,6 @@ export function CollaborationPane(props: {
   readonly experts: readonly CollaborationExpert[];
   readonly agentIdentities?: readonly CollaborationAgentIdentity[] | undefined;
   readonly teams: readonly CollaborationTeam[];
-  /**
-   * 「外部 Agent」那一档的配置面，**由宿主递进来**。
-   *
-   * 它住在宿主那一侧（`external.*` 那套端口在那儿），而这一屏是插件的——插件不许
-   * 反向引用宿主。于是照 `preview.seam` 那条样板办：这里只留一个位置，**缺省一个
-   * 都不接**，不接的结果是明确的降级而不是错误——那一档仍有「接入远程 Agent」，
-   * 照样做得成事。命令行宿主本来就不该有这一格。
-   */
-  readonly externalAgents?: ReactNode | undefined;
   /**
    * **Agent 那一档的整片目录**，由宿主渲染（卡片网格 + 点开的详情弹窗）。
    *
@@ -577,14 +568,7 @@ export function CollaborationPane(props: {
             label: <TabLabel tab="external" icon={Cloud} label="Agent 运行时" />,
             children: (
               <div className={styles.view} data-collaboration-view="external">
-                {/*
-                 * **这一档的正文只剩宿主那份配置面**：它管的是已经装在这台机器上的
-                 * 命令行 Agent（Claude Code / Codex 一类），那是用户来这一档最常办的事。
-                 * 接一个新的远程服务是一次性动作，收进标题右边那枚按钮打开的弹窗
-                 * （`topos-agent-squad-ux` UX-04）。**宿主不给即正文整块不出现**，
-                 * 不摆一句「暂无」——那一档仍有接入远程这条路，不是一处缺陷。
-                 */}
-                {props.externalAgents}
+                {/* 本机运行时的档案页由提供它的插件自己出页面（design §23.15 裁定 ③），这一档只剩接入远程。 */}
                 {teamEnabled ? (
                   <RemoteAgentDialog
                     open={remote}

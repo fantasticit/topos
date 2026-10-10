@@ -20,6 +20,29 @@ export const TEAM_ACTIVITY_SURFACE = 'team-activity';
 /** 成组键：连着的成员卡收成一块名册（与迁移前「连续成员成组」同一条规则）。 */
 export const MEMBER_CARDS_GROUP = 'members';
 
+/**
+ * 执行导轨上的一行（执行导轨 B1）：外部运行时交回的过程条目折叠后的样子。段落按 `id` 合并成一段，
+ * 工具步骤按 `id` 更新状态。**只给界面画**，不进团长上下文、不进黑板。
+ */
+export type MemberTrailEntry =
+  | { readonly kind: 'text'; readonly id: string; readonly text: string; readonly thinking?: true }
+  /**
+   * 一个工具步骤：它的帧（压缩过、不改变折出结果，见 `member-tool-frames.ts`）。界面按与转录同一份
+   * 折法（`@topos/ui` 的 `tool-row`）折成一行，由转录同一张过程卡画。
+   */
+  | { readonly kind: 'tool'; readonly id: string; readonly frames: readonly MemberTrailToolFrame[] }
+  | { readonly kind: 'status'; readonly text: string; readonly level: 'info' | 'warn' };
+
+/** 工具步骤的一帧（协议工具帧原样，外加压缩时的 `omitted`）。 */
+export type MemberTrailToolFrame = Readonly<Record<string, unknown>> & { readonly type: string };
+
+const TOOL_FRAME_TYPES = new Set([
+  'tool.pending',
+  'tool.started',
+  'tool.progress',
+  'tool.finished',
+]);
+
 /** 一张成员卡的快照。**每帧都是完整的一份**，界面拿到即画，不与上一份合并。 */
 export interface MemberCardPayload {
   /** 卡的键（成员 + 工作项）。**只做 key，不上屏**。 */
@@ -43,6 +66,10 @@ export interface MemberCardPayload {
   readonly project?: string | undefined;
   /** 这一位所在的团队（界面据它读黑板）。 */
   readonly team?: string | undefined;
+  /** 执行导轨：外部运行时交回的过程（按到达顺序，有上限）。没有过程即缺席。 */
+  readonly trail?: readonly MemberTrailEntry[] | undefined;
+  /** 导轨因上限从最早那头丢掉的行数（界面据它说一句「较早的 N 步未保留」）。 */
+  readonly trailOmitted?: number | undefined;
 }
 
 function text(value: unknown): string | undefined {
@@ -60,6 +87,50 @@ function executionOf(value: unknown): MemberExecutionRuntime | undefined {
   return raw.kind === 'local-cli' && typeof raw.provider === 'string'
     ? { kind: 'local-cli', provider: raw.provider }
     : undefined;
+}
+
+function toolFramesOf(value: unknown): readonly MemberTrailToolFrame[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const frames = value.filter(
+    (one): one is MemberTrailToolFrame =>
+      typeof one === 'object' &&
+      one !== null &&
+      TOOL_FRAME_TYPES.has(String((one as { type?: unknown }).type)),
+  );
+  return frames.length === 0 ? undefined : frames;
+}
+
+function trailEntryOf(value: unknown): MemberTrailEntry | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const raw = value as Record<string, unknown>;
+  const id = text(raw.id);
+  const body = text(raw.text);
+  if (raw.kind === 'text' && id !== undefined && body !== undefined) {
+    return { kind: 'text', id, text: body, ...(raw.thinking === true ? { thinking: true } : {}) };
+  }
+  const frames = toolFramesOf(raw.frames);
+  if (raw.kind === 'tool' && id !== undefined && frames !== undefined) {
+    return { kind: 'tool', id, frames };
+  }
+  if (raw.kind === 'status' && body !== undefined) {
+    return { kind: 'status', text: body, level: raw.level === 'info' ? 'info' : 'warn' };
+  }
+  return undefined;
+}
+
+function trailOf(value: unknown): readonly MemberTrailEntry[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const entries = value.flatMap((one) => {
+    const entry = trailEntryOf(one);
+    return entry === undefined ? [] : [entry];
+  });
+  return entries.length === 0 ? undefined : entries;
 }
 
 /** 界面侧的防御性读取：认不出的整张不画（缺键、缺成员名或缺工作项）。 */
@@ -81,6 +152,13 @@ export function memberCardPayloadOf(value: unknown): MemberCardPayload | undefin
     locator: text(raw.locator),
     project: text(raw.project),
     team: text(raw.team),
+    trail: trailOf(raw.trail),
+    trailOmitted:
+      typeof raw.trailOmitted === 'number' &&
+      Number.isSafeInteger(raw.trailOmitted) &&
+      raw.trailOmitted > 0
+        ? raw.trailOmitted
+        : undefined,
   };
   return {
     id,

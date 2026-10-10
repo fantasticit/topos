@@ -2,7 +2,7 @@ import type { SessionEvent } from '@topos/core';
 import type { AgentEvent, ToolKind } from '@topos/core/protocol';
 import { externalFileMessage, externalFilePaths } from './file-message.js';
 import type { ExternalPresentationOptions } from './live-presentation.js';
-import { externalMessageEvent } from './conversation-message.js';
+import { externalMessageEvent, speakerOfTask, speechFieldsOf } from './conversation-message.js';
 import { createProviderPresentation, providerThought } from './presentation.js';
 import type { ProviderEvent } from './ports.js';
 import { taskAtInstruction } from './task-directory.js';
@@ -145,7 +145,7 @@ function interruptedFrames(
       events.push(
         externalMessageEvent(
           id,
-          task.profile.name,
+          speakerOfTask(task, id.split(':')[0]),
           externalFileMessage(text),
           true,
           true,
@@ -233,16 +233,13 @@ function interruptedStateFrames(
 ): AgentEvent[] {
   const ids = new Set<string>();
   for (const frame of taskFrames(task, logged)) {
-    if (frame.type !== '$unknown' || typeof frame.payload !== 'object' || frame.payload === null) {
-      continue;
-    }
-    const id = (frame.payload as Record<string, unknown>).messageId;
-    if (typeof id === 'string' && id.endsWith(':__topos_state') && !finished.has(id)) {
+    const id = speechFieldsOf(frame)?.messageId;
+    if (id !== undefined && id.endsWith(':__topos_state') && !finished.has(id)) {
       ids.add(id);
     }
   }
   return [...ids].map((id) =>
-    externalMessageEvent(id, task.profile.name, '', true, true, 'cancelled'),
+    externalMessageEvent(id, speakerOfTask(task, id.split(':')[0]), '', true, true, 'cancelled'),
   );
 }
 
@@ -275,7 +272,7 @@ function thinkingFrames(
       : [
           externalMessageEvent(
             messageId,
-            task.profile.name,
+            speakerOfTask(task, id),
             chunks.join(''),
             true,
             true,
@@ -297,25 +294,13 @@ function finishedThinkingMessages(logged: readonly SessionEvent[]): Set<unknown>
   return new Set(
     logged.flatMap((event) => {
       const frame = externalPresentedFrameOf(event)?.event;
-      if (
-        frame?.type !== '$unknown' ||
-        typeof frame.payload !== 'object' ||
-        frame.payload === null
-      ) {
-        return [];
-      }
-      const payload = frame.payload as Record<string, unknown>;
-      return payload.channel === 'thinking' && payload.done === true ? [payload.messageId] : [];
+      const speech = frame === undefined ? undefined : speechFieldsOf(frame);
+      return speech?.thinking === true && speech.done ? [speech.messageId] : [];
     }),
   );
 }
 
 function finishedMessageId(frame: AgentEvent): string | undefined {
-  if (frame.type !== '$unknown' || typeof frame.payload !== 'object' || frame.payload === null) {
-    return undefined;
-  }
-  const payload = frame.payload as Record<string, unknown>;
-  return payload.done === true && typeof payload.messageId === 'string'
-    ? payload.messageId
-    : undefined;
+  const speech = speechFieldsOf(frame);
+  return speech?.done === true ? speech.messageId : undefined;
 }

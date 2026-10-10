@@ -9,7 +9,7 @@ import { type RetrievedPayload } from '@/features/file-preview/index.js';
  */
 export type InlineFilePhase = 'collapsed' | 'loading' | 'expanded' | 'failed';
 
-/** 三档。有前一版时默认停在「差异」——打开"外部 Agent 改了什么"，第一眼要看的是改动本身。 */
+/** 三档。有前一版时默认停在「差异」——打开"另一位发言者改了什么"，第一眼要看的是改动本身。 */
 export type InlineFileTab = 'diff' | 'before' | 'after';
 
 export interface InlineFileInput {

@@ -21,14 +21,7 @@ export type { PluginSettingsPaneEntry, PluginSettingsPaneKey };
 
 /** 平台自己的那几格。插件的格不在这里——它们由目录里 `settingsPlacement: 'pane'` 的界面生成。 */
 export type PlatformSettingsPane =
-  | 'agent-conversation'
-  | 'shortcuts'
-  | 'model'
-  | 'user'
-  | 'profile'
-  | 'archived'
-  | 'diagnostics'
-  | 'security';
+  'shortcuts' | 'model' | 'user' | 'profile' | 'archived' | 'diagnostics' | 'security';
 
 export type SettingsPane = PlatformSettingsPane | PluginSettingsPaneKey;
 
@@ -60,7 +53,6 @@ export interface SettingsNavSection {
 
 /** 每一格的标题。**一处定义**：导航按钮与右侧表头各写一遍必然漂移。 */
 export const PANE_TITLES: Readonly<Record<PlatformSettingsPane, string>> = {
-  'agent-conversation': 'Agent 对话',
   shortcuts: '快捷键',
   model: '模型',
   user: '通用',
@@ -71,7 +63,6 @@ export const PANE_TITLES: Readonly<Record<PlatformSettingsPane, string>> = {
 };
 
 export const PANE_DESCRIPTIONS: Readonly<Record<PlatformSettingsPane, string>> = {
-  'agent-conversation': '上下文发送、自动摘要与会话续接',
   shortcuts: '全局操作与输入方式',
   model: '模型档案与默认模型',
   user: '后台运行、通知与称呼',
@@ -98,7 +89,7 @@ export const PANE_DESCRIPTIONS: Readonly<Record<PlatformSettingsPane, string>> =
  * 配置与记录。把它夹在中间，会把「模型与能力」和「数据与安全」这两组配置项劈开。
  */
 export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
-  { id: 'work-mode', title: '工作方式', panes: ['agent-conversation'] },
+  { id: 'work-mode', title: '工作方式', panes: [] },
   { id: 'preferences', title: '偏好设置', panes: ['user', 'shortcuts'] },
   { id: 'model', title: '模型与能力', panes: ['model'] },
   { id: 'data-security', title: '数据与安全', panes: ['profile', 'security', 'diagnostics'] },

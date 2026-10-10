@@ -3,10 +3,12 @@ import {
   type AgentEventsPresentationV1,
 } from './agent-events-presentation.js';
 import { isDerivedSessionId } from './derived-session.js';
+import { displayStepsBlockOf } from './steps-block.js';
 import {
   DISPLAY_FILE_STATUSES,
   DISPLAY_MARKS,
   DISPLAY_PLACEMENTS,
+  DISPLAY_SURFACES,
   type ExtensionDisplay,
 } from './presentation.js';
 
@@ -272,6 +274,9 @@ function displayBlockOf(value: unknown): boolean {
   if (kind === 'derived-session') {
     return derivedSessionBlockOf(raw);
   }
+  if (kind === 'steps') {
+    return displayStepsBlockOf(raw);
+  }
   return listBlockOf(raw, kind);
 }
 
@@ -428,7 +433,8 @@ function activityFieldsValid(raw: Raw): boolean {
     optional(raw, 'status', inSet(DISPLAY_MARKS)) &&
     optional(raw, 'avatar', avatarValid) &&
     optional(raw, 'correlation', singleKeyOf('key')) &&
-    optional(raw, 'placement', inSet(DISPLAY_PLACEMENTS))
+    optional(raw, 'placement', inSet(DISPLAY_PLACEMENTS)) &&
+    optional(raw, 'surface', inSet(DISPLAY_SURFACES))
   );
 }
 
@@ -459,6 +465,7 @@ function displayOf(value: unknown): ExtensionDisplay | undefined {
       'activity',
       'status',
       'placement',
+      'surface',
     ]) ||
     !nonEmpty(own(raw, 'title')) ||
     !keyedValid(raw) ||

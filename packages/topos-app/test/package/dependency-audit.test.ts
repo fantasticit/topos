@@ -57,12 +57,6 @@ const ALLOW = [
   '@topos/ui', // 通用浏览器 UI 基础包，插件与 app 共用。
   '@topos/doctor',
   '@topos/plugin-desktop-pet',
-  /*
-   * 工作项插件：**过渡依赖，C8 删除**（台账 Work 行）。只引 `./wire` 窄入口（线上形状与
-   * diff/apply 纯函数，零运行时依赖）；硬切 C6 之后唯一的消费者是外部 Agent 那一侧的工作项
-   * 增量判别（`features/external-agent/data/port.ts`），随 C8 把外部 Agent 迁出时一起删。
-   */
-  '@topos/plugin-work',
   'antd',
   'dayjs',
   /*
@@ -186,8 +180,6 @@ describe('依赖与层边界', () => {
       '@topos/plugin-contract',
       '@topos/doctor',
       '@topos/plugin-desktop-pet/browser',
-      /* 过渡窄入口，C8 删除（见上方运行时依赖白名单里工作项插件那一条）。 */
-      '@topos/plugin-work/wire',
     ]);
     const offenders = filesUnder(srcRoot).flatMap((file) => {
       const text = readFileSync(file, 'utf8');

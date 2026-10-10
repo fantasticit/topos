@@ -33,6 +33,8 @@ import {
   type MemberExecutionRuntime,
 } from './protocol/member-frames.js';
 import { localAgentLabelOf } from './runtime-label.js';
+import { memberActivityFramePayloadOf, type MemberActivityFrame } from './member-activity.js';
+import { foldTrail, type StreamLedger } from './member-trail.js';
 
 /** 一条会话至多记这么多张卡、进程至多记这么多条会话：底稿不是档案。 */
 const CARDS_PER_SESSION = 200;
@@ -228,13 +230,51 @@ export function memberCardFrameOf(card: MemberCardPayload): UnknownAgentEvent {
 export interface MemberCardBook {
   /** 把一帧成员帧并进对应那张卡；不是成员帧即 `undefined`。 */
   apply(event: AgentEvent, team?: string): MemberCardPayload | undefined;
+  /**
+   * 把一条过程条目并进那张卡的执行导轨（执行导轨 B1）。返回更新后的卡；这一次不值得整张重发
+   * （流式段落还没攒够）时返回 `undefined`。
+   */
+  activity(frame: MemberActivityFrame, team?: string): MemberCardPayload | undefined;
   /** 这条会话里有卡的工作项（黑板留言区据此判哪些留言已在某张卡上说过）。 */
   workItems(): ReadonlySet<string>;
 }
 
 function createBook(): MemberCardBook {
   const cards = new Map<string, MemberCardPayload>();
+  const streams = new Map<string, StreamLedger>();
+  const remember = (card: MemberCardPayload): void => {
+    // 位置取首帧：更新原位替换，不挪到末尾（与平台「同键后到者替换、位置取首帧」同向）。
+    cards.set(card.id, card);
+    while (cards.size > CARDS_PER_SESSION) {
+      const oldest = cards.keys().next().value as string;
+      cards.delete(oldest);
+      streams.delete(oldest);
+    }
+  };
   return {
+    activity(frame, team) {
+      const id = `${frame.member}::${frame.workItemId}`;
+      const existing = cards.get(id);
+      let ledger = streams.get(id);
+      if (ledger === undefined) {
+        ledger = new Map();
+        streams.set(id, ledger);
+      }
+      const folded = foldTrail(existing?.trail, frame.entry, ledger);
+      const kept = team ?? existing?.team;
+      const omitted = (existing?.trailOmitted ?? 0) + folded.dropped;
+      const card: MemberCardPayload = {
+        ...(existing ?? { expert: '', task: '', status: 'running' }),
+        id,
+        member: frame.member,
+        workItemId: frame.workItemId,
+        ...(kept === undefined ? {} : { team: kept }),
+        ...(folded.trail.length === 0 ? {} : { trail: folded.trail }),
+        ...(omitted === 0 ? {} : { trailOmitted: omitted }),
+      };
+      remember(card);
+      return folded.changed ? card : undefined;
+    },
     apply(event, team) {
       const frame = memberFramePayloadOf(event as never);
       if (frame === undefined) {
@@ -256,12 +296,10 @@ function createBook(): MemberCardBook {
         member,
         workItemId,
         ...(kept === undefined ? {} : { team: kept }),
+        ...(existing?.trail === undefined ? {} : { trail: existing.trail }),
+        ...(existing?.trailOmitted === undefined ? {} : { trailOmitted: existing.trailOmitted }),
       };
-      // 位置取首帧：更新原位替换，不挪到末尾（与平台「同键后到者替换、位置取首帧」同向）。
-      cards.set(id, card);
-      while (cards.size > CARDS_PER_SESSION) {
-        cards.delete(cards.keys().next().value as string);
-      }
+      remember(card);
       return card;
     },
     workItems() {
@@ -290,18 +328,53 @@ export function memberCardBookOf(sessionId: string): MemberCardBook {
 
 /**
  * 成员帧出口外面套一层：帧照发，随后发这一位的整张卡。团队名进卡（界面据它读黑板）。
+ *
+ * `seal`：一位成员在一项工作上**收尾**（报告或终态）时交出那张卡的封存历史事件（`member-history.ts`）。
+ * 同一拍里先后到的终态与报告只封一次（取最后那份），同一张卡也只封一次——卡在实时阶段只是实时卡
+ * 实例（不进日志），回放靠这一条。
  */
 export function withMemberCards(
   emit: AgentEventSink,
   sessionId: string,
   team?: string,
+  seal?: (card: MemberCardPayload) => void,
 ): AgentEventSink {
   const book = memberCardBookOf(sessionId);
+  const sealed = new Set<string>();
+  const pending = new Map<string, MemberCardPayload>();
+  const flush = (): void => {
+    for (const [id, card] of pending) {
+      pending.delete(id);
+      if (!sealed.has(id)) {
+        sealed.add(id);
+        seal?.(card);
+      }
+    }
+  };
   return (event) => {
+    /*
+     * 过程条目只并进卡、不往下传：成员的执行过程只在它自己的卡里出现，不作为原始帧进团长的帧流
+     * （执行导轨 B1）。
+     */
+    const activity = memberActivityFramePayloadOf(event);
+    if (activity !== undefined) {
+      const updated = book.activity(activity, team);
+      if (updated !== undefined) {
+        emit(memberCardFrameOf(updated));
+      }
+      return;
+    }
     emit(event);
     const card = book.apply(event, team);
-    if (card !== undefined) {
-      emit(memberCardFrameOf(card));
+    if (card === undefined) {
+      return;
+    }
+    emit(memberCardFrameOf(card));
+    if (seal !== undefined && card.status !== 'running' && !sealed.has(card.id)) {
+      if (pending.size === 0) {
+        queueMicrotask(flush);
+      }
+      pending.set(card.id, card);
     }
   };
 }

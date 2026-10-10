@@ -210,3 +210,28 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/*
+ * **过程步骤块**（C8-6）：收尾后封存的执行导轨。与插件卡片里那条导轨同一套降档：整段降一档字号、
+ * 左边一条竖线、颜色退一档——它在卡里是结论的凭据，不是这一轮的主角。行本身由 `@topos/ui` 画。
+ */
+.steps {
+  --fs-base: var(--fs-sm);
+  --fs-sm: var(--fs-xs);
+
+  min-width: 0;
+  padding-left: 10px;
+  border-left: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground) / 0.78);
+}
+
+/*
+ * **卡面表面**（`surface: 'card'`，C8-6）：与插件界面里同一类实时卡同一套表面——卡面底色、一圈边、
+ * 卡片圆角、同样的内边距。同一张卡运行中与收尾后回放长得一样。
+ */
+.surfaceCard {
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}

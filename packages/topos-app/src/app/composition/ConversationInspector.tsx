@@ -22,7 +22,7 @@ const WorkspaceFileBrowser = lazy(() =>
   })),
 );
 
-export type InspectorTabId = 'monitor' | 'agents' | 'files' | 'browser' | 'file-preview';
+export type InspectorTabId = 'monitor' | 'files' | 'browser' | 'file-preview';
 
 type InspectorView = Pick<
   ReturnType<typeof useWorkspaceNavigation>,
@@ -52,7 +52,6 @@ export function useConversationInspector(props: {
     | undefined;
   readonly view: InspectorView;
   readonly onOpenWorkspaceFiles: () => void;
-  readonly agentActivityAvailable: boolean;
 }): ConversationInspectorState {
   const compact = useCompactViewport();
   const [activeTab, setActiveTab] = useState<InspectorTabId>('monitor');
@@ -101,12 +100,11 @@ export function useConversationInspector(props: {
       activeTab === 'monitor' ||
       activeTab === 'files' ||
       activeTab === 'browser' ||
-      (activeTab === 'agents' && props.agentActivityAvailable) ||
       (activeTab === 'file-preview' && artifactOpen);
     if (!activeExists) {
       setActiveTab('monitor');
     }
-  }, [activeTab, artifactOpen, props.agentActivityAvailable]);
+  }, [activeTab, artifactOpen]);
   const close = useCallback(() => {
     setRequestedVisible(false);
     props.workspaceFiles?.onClose();
@@ -176,7 +174,6 @@ export function ConversationInspector(props: {
   readonly files: readonly FileEntry[];
   readonly fileActions: Pick<ConversationFilePorts, 'canReveal' | 'reveal'>;
   readonly onOpenExternally?: ((url: string) => void) | undefined;
-  readonly agentActivity?: ReactNode;
   readonly sections?: InspectorSectionsInput | undefined;
   readonly activityPlugins?: DockPluginInfo | undefined;
 }) {
@@ -197,9 +194,6 @@ export function ConversationInspector(props: {
       ),
     },
   ];
-  if (props.agentActivity !== undefined) {
-    tabs.push({ id: 'agents', label: 'Agent 活动', panel: props.agentActivity });
-  }
   tabs.push({
     id: 'files',
     label: '工作区文件',

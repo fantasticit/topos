@@ -287,3 +287,87 @@ describe('召唤改选的接管', () => {
     expect(commit).not.toHaveBeenCalled();
   });
 });
+
+describe('召唤改选：代管方登记', () => {
+  const DELEGATE: PluginIdentity = { id: '@fixture/delegate', version: '1.0.0', generation: 1 };
+
+  function withDelegate(release: boolean) {
+    const registry = registryWith(
+      [
+        ONE,
+        {
+          list: () => [],
+          resolve: () => ({}),
+          async transition(context) {
+            await context.commit(
+              context.next === undefined ? undefined : { delegates: [DELEGATE.id] },
+            );
+          },
+        },
+      ],
+      [
+        TWO,
+        {
+          list: () => [],
+          resolve: () => ({}),
+          async transition(context) {
+            // 前一位的提供方说不出后一位由谁代管：它交的不算。
+            await context.commit({ delegates: [DELEGATE.id] });
+          },
+        },
+      ],
+    );
+    registry.register(DELEGATE, 'session-input', 'main', {
+      claim: async () => ({ kind: 'unclaimed' }),
+      ...(release ? { release: async () => undefined } : {}),
+    });
+    return registry;
+  }
+
+  it('改选后那一位的提供方交的代管方原样交给平台落定', async () => {
+    const commit = vi.fn(async () => undefined);
+
+    await transitionPluginSummon(
+      withDelegate(true),
+      { ...CHANGE, previous: { provider: TWO.id, id: 'a' }, next: { provider: ONE.id, id: 'b' } },
+      commit,
+    );
+
+    expect(commit).toHaveBeenCalledWith({ delegates: [DELEGATE.id] });
+  });
+
+  it('前一位的提供方交的代管方不算；取消召唤没有代管方', async () => {
+    const commit = vi.fn(async () => undefined);
+    const registry = withDelegate(true);
+
+    await transitionPluginSummon(
+      registry,
+      {
+        ...CHANGE,
+        previous: { provider: TWO.id, id: 'a' },
+        next: { provider: 'expert-package', id: 'x' },
+      },
+      commit,
+    );
+    await transitionPluginSummon(
+      registry,
+      { ...CHANGE, previous: { provider: ONE.id, id: 'a' } },
+      commit,
+    );
+
+    expect(commit.mock.calls).toEqual([[{ delegates: [] }], [{ delegates: [] }]]);
+  });
+
+  it('代管方不在运行或收回不了即这次改选失败，平台不落定', async () => {
+    const commit = vi.fn(async () => undefined);
+    const next = { provider: ONE.id, id: 'b' };
+
+    await expect(
+      transitionPluginSummon(withDelegate(false), { ...CHANGE, next }, commit),
+    ).rejects.toBeInstanceOf(SummonTransitionCommitError);
+    await expect(
+      transitionPluginSummon(withDelegate(true), { ...CHANGE, next }, commit, new Set([ONE.id])),
+    ).rejects.toBeInstanceOf(SummonTransitionCommitError);
+    expect(commit).not.toHaveBeenCalled();
+  });
+});

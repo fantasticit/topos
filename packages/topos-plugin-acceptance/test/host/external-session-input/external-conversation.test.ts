@@ -39,7 +39,9 @@ it('外部失败在当前对话发送具体原因与失败终态，父工作项�
     expect(events).toContainEqual(
       expect.objectContaining({
         type: '$unknown',
-        payload: expect.objectContaining({ status: 'failed', done: true }),
+        payload: expect.objectContaining({
+          speech: expect.objectContaining({ status: 'failed', done: true }),
+        }),
       }),
     );
     expect(host.requests.list('parent')).toEqual([]);

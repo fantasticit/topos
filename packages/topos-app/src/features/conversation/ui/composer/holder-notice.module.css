@@ -1,0 +1,87 @@
+/*
+ * 归属插件缺席 / 未就绪的提示卡（S-APP-13a/b/c）。颜色全部走 tokens.css 的 token。
+ * 未就绪是过渡态：中性底；停用、不在目录与启动失败：琥珀色的淡底与描边。图形与文字各说一遍，
+ * 不只靠颜色。出现 / 撤下 120ms 淡入淡出、不位移；减少动态效果下即时切换。
+ */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+  animation: holder-notice-in 120ms var(--ease-out);
+}
+
+.notice[data-tone='warning'] {
+  border-color: hsl(var(--tone-amber) / 0.45);
+  background: hsl(var(--tone-amber) / 0.08);
+}
+
+.mark {
+  display: inline-flex;
+  flex: none;
+  padding-top: 1px;
+  color: hsl(var(--subtle));
+}
+
+.notice[data-tone='warning'] .mark {
+  color: hsl(var(--tone-amber));
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+
+.title {
+  font-weight: var(--weight-title);
+  overflow-wrap: anywhere;
+}
+
+.body {
+  color: hsl(var(--subtle));
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-self: center;
+}
+
+@media (max-width: 760px) {
+  .notice {
+    flex-wrap: wrap;
+  }
+
+  .actions {
+    flex-basis: 100%;
+    padding-left: 28px;
+  }
+}
+
+@keyframes holder-notice-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice {
+    animation: none;
+  }
+}

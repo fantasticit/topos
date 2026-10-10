@@ -53,7 +53,7 @@ import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
 import { externalSelectionOf } from './external-agent-rpc.js';
-import { forwardSessionQueue } from './session-input-claim.js';
+import { forwardSessionQueue, sessionHolderFor } from './session-input-claim.js';
 import { handleSecurity, SECURITY_METHODS } from './security-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
@@ -194,6 +194,12 @@ const METHODS: Record<string, MethodHandler> = {
   // **内存里活着的 + 盘上留下的**：只报前者，客户端一重启就看不到昨天的对话了。
   'session.list': (host, params) => host.listSessions(optionalString(params, 'workspaceId')),
   'session.list-all': (host) => host.listAllSessions(),
+  'session.holder': (host, params) =>
+    sessionHolderFor(
+      host,
+      requiredString(params, 'sessionId'),
+      optionalString(params, 'workspaceId'),
+    ),
   'session.is-empty': (host, params) =>
     sessionIsEmpty(
       host,

@@ -53,6 +53,25 @@ describe('agent-events 展示判定的重放', () => {
     expect(runScopedReplayFrameOf(scoped[0])).toEqual({ event: PRIVATE, runId: 'turn-1' });
   });
 
+  it('只留作记录的那段（transcript: false）不进转录，终端也不展开；只认 false', () => {
+    const sealed = {
+      version: 1,
+      kind: 'agent-events',
+      events: [PRIVATE],
+      runId: 'turn-1',
+      correlation: { key: 'wi-1' },
+      portable: PORTABLE,
+      transcript: false,
+    };
+
+    expect(uiPresentationOf(sealed)).toMatchObject({ kind: 'agent-events', transcript: false });
+    expect(body(replayEvents([record(1, { uiPresentation: sealed })]))).toEqual([]);
+    expect(
+      body(replayEvents([record(1, { uiPresentation: sealed })], { agentEvents: 'portable' })),
+    ).toEqual([]);
+    expect(uiPresentationOf({ ...sealed, transcript: true })).toBeUndefined();
+  });
+
   it('终端取标准等价呈现且不套包裹；没有等价呈现才退回原帧', () => {
     const sealed = {
       version: 1,

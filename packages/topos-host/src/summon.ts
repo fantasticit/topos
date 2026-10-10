@@ -16,12 +16,15 @@ import path from 'node:path';
 
 import {
   expertPackageShapeOf,
+  openSessionLog,
+  sessionHolderOf,
   type AgentDefinition,
   type LoadedExpertPackage,
   type WorkspaceContext,
 } from '@topos/core';
 import {
   EXPERT_PACKAGE_SUMMON_PROVIDER,
+  SUMMON_SESSION_HELD_CODE,
   type SummonRef,
   type SummonShape,
 } from '@topos/core/protocol';
@@ -42,7 +45,7 @@ import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
 import { hostExpertPackagesOf } from './host-expert-packages.js';
-import { readSessionSummon, writeSessionSummon } from './session-summon.js';
+import { readSessionSummonState, writeSessionSummon } from './session-summon.js';
 import { recordSummon } from './summon-log.js';
 
 const localSummonTransitions = new WeakMap<object, Map<string, Promise<void>>>();
@@ -251,6 +254,25 @@ export async function removeSummonable(
 }
 
 /**
+ * **整条归属插件的会话一律不许改召唤**（fail-closed，design §23.21 偏差 ① 的更正）。
+ *
+ * 这类会话的每一句由归属插件认领，主模型这条路走不到：放行召唤只会得到一枚「看起来召唤了」的
+ * 芯片，而说话的仍是归属插件。错误只带码与归属插件标识，文字由界面按插件目录的显示名拼。
+ */
+async function refuseHeldSession(workspace: WorkspaceContext, sessionId: string): Promise<void> {
+  const holder = sessionHolderOf(
+    await openSessionLog({ store: workspace.events, sessionId }).records(),
+  );
+  if (holder !== undefined) {
+    // 与归属插件缺席同一条约定：消息就是码，给人看的话由 App / CLI 按插件目录的显示名拼。
+    throw new HostError(SUMMON_SESSION_HELD_CODE, SUMMON_SESSION_HELD_CODE, {
+      httpStatus: 409,
+      details: { pluginId: holder },
+    });
+  }
+}
+
+/**
  * 改选这条会话带着谁。**串行**：同一会话的两次改选不交错；改选前后涉及的提供方先各自接管或
  * 收回这条会话（`transition`，例如交给别处执行），再由平台落定——写会话文档、留一条「用户召唤了
  * 谁」的扩展事件，写不进日志即回滚会话文档。平台不知道提供方接管时做了什么。
@@ -261,10 +283,12 @@ export async function applySummon(
   sessionId: string,
   summoned: SummonRef | undefined,
 ): Promise<void> {
-  const key = path.posix.join('summon-transitions', workspace.workspaceId, `${sessionId}.json`);
   const transition = async () => {
-    const previous = await readSessionSummon(workspace, sessionId);
+    const before = await readSessionSummonState(workspace, sessionId);
+    const previous = before.summoned;
     if (summoned !== undefined) {
+      // 取消召唤放行（它不会把任何一位带进这条会话）；召唤一位才拒。
+      await refuseHeldSession(workspace, sessionId);
       await resolveSummon(host, workspace, summoned);
     }
     const enabled = await enabledPluginIdsOf(host);
@@ -279,24 +303,37 @@ export async function applySummon(
           enabledPluginIds: enabled,
         }),
       },
-      async () => {
-        await writeSessionSummon(workspace, sessionId, summoned);
+      async ({ delegates }) => {
+        await writeSessionSummon(workspace, sessionId, summoned, delegates);
         try {
           await recordSummon(workspace, sessionId, summoned);
         } catch (cause) {
-          await writeSessionSummon(workspace, sessionId, previous);
+          await writeSessionSummon(workspace, sessionId, previous, before.delegates);
           throw cause;
         }
       },
       enabled,
     );
   };
+  await runSummonExclusive(workspace, sessionId, transition);
+}
+
+/** 同一会话的召唤改选串行（改选、平台收回共用这一把锁）。 */
+export async function runSummonExclusive<T>(
+  workspace: WorkspaceContext,
+  sessionId: string,
+  task: () => Promise<T>,
+): Promise<T> {
+  const key = path.posix.join('summon-transitions', workspace.workspaceId, `${sessionId}.json`);
   const exclusive = workspace.process.docs.runExclusive;
   if (exclusive !== undefined) {
-    await exclusive.call(workspace.process.docs, key, transition);
-    return;
+    return exclusive.call(workspace.process.docs, key, task) as Promise<T>;
   }
-  await runLocalSummonTransition(workspace.process.docs, key, transition);
+  let result: T | undefined;
+  await runLocalSummonTransition(workspace.process.docs, key, async () => {
+    result = await task();
+  });
+  return result as T;
 }
 
 async function runLocalSummonTransition(

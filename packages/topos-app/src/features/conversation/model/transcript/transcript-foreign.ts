@@ -24,7 +24,6 @@ import { insertRow } from './transcript-rows.js';
 import { applyNamespaced } from './transcript-namespaced.js';
 import { type GuiRow, type TranscriptState } from './transcript-types.js';
 import { PRESENTATION_FIELD, presentationOf } from '../../../../shared/lib/presentation.js';
-import { applyExternalMessage } from './transcript-external-message.js';
 
 function recordOf(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -127,12 +126,6 @@ export function applyForeign(
 ): TranscriptState {
   const type = stringOf(event.unknownType) ?? '$unknown';
   const payload = recordOf(event.payload);
-  if (type === 'topos.external-agent.message') {
-    const message = applyExternalMessage(state, seq, seen, payload, runId);
-    if (message !== undefined) {
-      return message;
-    }
-  }
   const plugin = parsePluginEventType(type);
   if (plugin !== undefined) {
     return applyNamespaced(state, seq, seen, { type, payload, runId, owner: plugin });

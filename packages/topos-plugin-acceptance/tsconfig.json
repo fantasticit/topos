@@ -42,6 +42,10 @@
       "@topos/app/mention-sources": [
         "../topos-app/src/features/mention-sources/application/use-mention-candidates.ts"
       ],
+      "@topos/app/holder-gate": [
+        "../topos-app/src/features/conversation/model/composer/holder-gate.ts"
+      ],
+      "@topos/app/queued-item": ["../topos-app/src/platform/host/contracts/queued-item.ts"],
       "@topos/app/mention-source-model": [
         "../topos-app/src/features/mention-sources/model/mention-sources.ts"
       ],

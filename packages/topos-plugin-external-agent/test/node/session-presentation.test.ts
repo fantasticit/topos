@@ -7,12 +7,13 @@ import type {
   PluginSessionPresenter,
 } from '@topos/plugin-node-api';
 import type { ExternalTask } from '@/task-types.js';
-import { EXTERNAL_MESSAGE_FRAME } from '@/conversation-message.js';
+import { EXTERNAL_SPEECH_FRAME } from '@/conversation-message.js';
 import {
   createExternalSessionPresentation,
   withSessionPresentation,
 } from '@/node/session-presentation.js';
 import type { ExternalRuntimeBaseOptions } from '@/node/host-runtime.js';
+import { createMemberActivityRouter, type MemberActivity } from '@/member-activity.js';
 import { memoryFileLibrary } from './file-library-fixture.js';
 
 interface Presented {
@@ -120,6 +121,68 @@ describe('过程帧经平台呈现端口落盘并推送', () => {
   });
 });
 
+describe('成员任务的过程流交给派活方（执行导轨 B1）', () => {
+  const event = {
+    kind: 'provider' as const,
+    at: 1,
+    instructionId: 'turn',
+    data: { kind: 'text' as const, text: 'MEMBER-STEP' },
+  };
+
+  it('成员任务的帧只落盘不推送，并按归并键交给登记了这次任务的出口', async () => {
+    const presenter = recordingPresenter();
+    const memberActivity = createMemberActivityRouter();
+    const seen: MemberActivity[] = [];
+    memberActivity.register('member-a', 'w-1', (one) => seen.push(one));
+    const presentation = createExternalSessionPresentation({
+      openSession: async () => owner,
+      presenter,
+      files: memoryFileLibrary(),
+      memberActivity,
+    });
+
+    await presentation.observe(
+      { ...taskOf('member'), sessionId: 'member-a', correlationKey: 'w-1' },
+      event,
+    );
+
+    expect(presenter.calls.length).toBeGreaterThan(0);
+    expect(new Set(presenter.calls.map((call) => call.options?.transcript))).toEqual(
+      new Set([false]),
+    );
+    expect(seen.map((one) => one.key)).toEqual(seen.map(() => 'w-1'));
+    expect(JSON.stringify(seen)).toContain('MEMBER-STEP');
+  });
+
+  it('别的成员任务的过程一条都到不了这个出口；不是成员任务照旧推送', async () => {
+    const presenter = recordingPresenter();
+    const memberActivity = createMemberActivityRouter();
+    const seen: MemberActivity[] = [];
+    memberActivity.register('member-a', 'w-1', (one) => seen.push(one));
+    const presentation = createExternalSessionPresentation({
+      openSession: async () => owner,
+      presenter,
+      files: memoryFileLibrary(),
+      memberActivity,
+    });
+
+    await presentation.observe(
+      { ...taskOf('member'), sessionId: 'member-b', correlationKey: 'w-2' },
+      event,
+    );
+    const member = presenter.calls.splice(0);
+    await presentation.observe(
+      { ...taskOf(), sessionId: 'member-a' },
+      { ...event, instructionId: 'turn-2' },
+    );
+
+    expect(seen).toEqual([]);
+    // 成员任务即使没有出口也只留作记录；不是成员任务照旧进转录。
+    expect(new Set(member.map((call) => call.options?.transcript))).toEqual(new Set([false]));
+    expect(presenter.calls.map((call) => call.options?.transcript)).not.toContain(false);
+  });
+});
+
 describe('拼装宿主端口与插件自建呈现', () => {
   const host = {
     openSession: async () => owner,
@@ -147,8 +210,8 @@ describe('拼装宿主端口与插件自建呈现', () => {
     expect(presenter.calls).toHaveLength(1);
     expect(presenter.calls[0]?.options).toMatchObject({ runId: 'turn', delivery: 'live' });
     expect(presenter.calls[0]?.events[0]).toMatchObject({
-      unknownType: EXTERNAL_MESSAGE_FRAME,
-      payload: { messageId: 'turn:m1', text: '公开消息' },
+      unknownType: EXTERNAL_SPEECH_FRAME,
+      payload: { speech: { messageId: 'turn:m1', text: '公开消息' } },
     });
     options.notify(taskOf(), undefined);
     expect(host.notify).toHaveBeenCalledWith(taskOf(), undefined);

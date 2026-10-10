@@ -147,6 +147,11 @@ export interface PluginSurfaceDeclaration {
   readonly lifecycle: PluginSurfaceLifecycle;
   /** 会话观察面是否只在固定展示会话出现；其他槽不得声明。 */
   readonly conversationVisibility?: 'all' | 'pinned' | undefined;
+  /**
+   * 会话观察面怎么打开（仅 conversation-overlay 槽，design §23.15 v2 修订·裁决 ⑦）：缺省由工作栏按钮
+   * 打开；`surface` 只由本插件自己的界面经 `surface.openPanel` 打开，工作栏不出按钮。
+   */
+  readonly launch?: 'surface' | undefined;
   /** 设置界面进入插件详情或平台诊断区；其他槽不得声明。 */
   readonly settingsPlacement?: PluginSettingsPlacement | undefined;
   /** `settingsPlacement: 'pane'` 时必填：这一格进左栏的哪个平台分组；其它放置不得声明。 */
@@ -159,7 +164,20 @@ export interface PluginSurfaceDeclaration {
   readonly visibleWhen?: PluginSurfaceVisibility | undefined;
   /** 侧栏入口放置（闭集，仅 route 槽）：`primary` 即进一级导航，此时 `order` 必填。 */
   readonly navPlacement?: 'primary' | undefined;
+  /**
+   * 输入框扩展画在哪（仅 composer-addon 槽的 inline 布局，design §23.15 v2 修订·偏差 2）：`above` 输入框
+   * 上方（缺省）、`top` 框内顶部一行、`bottom` 框内底部一行。
+   */
+  readonly composerPlacement?: PluginComposerPlacement | undefined;
+  /**
+   * 输入框扩展何时出现（仅 composer-addon 槽）：`always`（缺省）；`addressed` 只在这一句交给本插件时——
+   * 草稿开头的收件人来自本插件的 `@` 来源，或这条会话归本插件处理；`held` 只在这条会话归本插件处理时。
+   */
+  readonly composerVisibility?: PluginComposerVisibility | undefined;
 }
+
+export type PluginComposerPlacement = 'above' | 'top' | 'bottom';
+export type PluginComposerVisibility = 'always' | 'addressed' | 'held';
 
 /** CLI 宿主可发现的顶层命令；处理器只在受信 Node 入口激活后注册。 */
 export interface PluginCliCommandDeclaration {
@@ -248,6 +266,11 @@ export interface PluginMentionSourceDeclaration {
   readonly title: string;
   readonly hint?: string | undefined;
   readonly list: string;
+  /**
+   * 选中后怎么落进草稿（design §23.15 v2 修订·偏差 2）：缺省在光标处插一条提及；`recipient` 把它
+   * 放到草稿开头作为这一句的收件人（整句交给它，主模型的选择器随之收起）。
+   */
+  readonly insert?: 'recipient' | undefined;
 }
 
 export interface PluginContributionDeclarations {

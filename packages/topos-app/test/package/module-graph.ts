@@ -145,7 +145,6 @@ const FEATURE_DEPENDENCIES: Readonly<Record<string, readonly string[]>> = {
    * 显示标识）必须与主输入区逐字同源——各写一份的现象是同一位在两个输入区上叫两个名字。
    * 方向与 `conversation → launchpad` 一致，仍然无环。
    */
-  'external-agent': ['conversation', 'preferences', 'launchpad'],
   conversation: [
     'preferences',
     'workspaces',

@@ -53,6 +53,43 @@ export interface MemberRuntimeTask {
    * （`present()` 的 `correlation.key`），本插件据它把帧并入那位成员的卡片。
    */
   readonly correlationKey?: string | undefined;
+  /**
+   * 结构化过程流（执行导轨 B1）：运行时把这一次任务的过程条目只交到这里，每一条带回
+   * `correlationKey`。不给即运行时不交过程（成员卡只有身份、指令、结论与原因）。
+   */
+  readonly onActivity?: ((activity: MemberRuntimeActivity) => void) | undefined;
+}
+
+/**
+ * 运行时交回的一条**过程条目**（执行导轨 B1，design §23.22）：成员执行的段落、工具步骤与状态。
+ * 本插件把它们并进那位成员的卡，在自己的界面里画执行导轨——运行时自己不再把这些过程画到团长
+ * 对话的顶层。
+ */
+export type MemberRuntimeActivityEntry =
+  /** 一段话：`replace` 为真即整段替换同 `id` 的那一段，否则追加；`done` 即这一段说完了。 */
+  | {
+      readonly kind: 'text';
+      readonly id: string;
+      readonly text: string;
+      readonly replace: boolean;
+      readonly done: boolean;
+      readonly thinking?: true | undefined;
+    }
+  /**
+   * 一个工具步骤的一帧（`tool.pending` / `tool.started` / `tool.progress` / `tool.finished` 原样）：
+   * 本插件按与转录同一份折法（`@topos/ui` 的 `tool-row`）把同 `id` 的帧折成一行。
+   */
+  | {
+      readonly kind: 'tool';
+      readonly id: string;
+      readonly frame: Readonly<Record<string, unknown>>;
+    }
+  | { readonly kind: 'status'; readonly text: string; readonly level: 'info' | 'warn' };
+
+export interface MemberRuntimeActivity {
+  /** 归并键：原样是 {@link MemberRuntimeTask.correlationKey}；对不上的条目本插件一律不收。 */
+  readonly key: string;
+  readonly entry: MemberRuntimeActivityEntry;
 }
 
 export interface MemberRuntimeOutcome {

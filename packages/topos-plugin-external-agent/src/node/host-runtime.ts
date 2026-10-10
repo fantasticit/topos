@@ -9,6 +9,7 @@ import { readExternalConfig } from '../config.js';
 import { createConversationSubmitter } from '../conversation.js';
 import { createDirectSubmitter } from '../direct.js';
 import { resumeExternalDelivery } from '../delivery-resolution.js';
+import type { MemberActivityRouter } from '../member-activity.js';
 import { createExternalMemberTaskRunner } from '../member-task-runner.js';
 import { createExternalMonitor } from '../monitor.js';
 import { createExternalProfileQueries } from '../profile-queries.js';
@@ -66,12 +67,18 @@ export interface ExternalOwnedRuntimeOptions extends ServicePorts {
   /** 会话呈现由本插件经平台呈现端口自建（`session-presentation.ts`）；缺席即不恢复过程帧。 */
   readonly presentationRecovery?: ExternalPresentationRecoveryPort | undefined;
   readonly createConversationChild: (request: ConversationCommand) => Promise<string>;
+  /** 成员任务的过程流出口（`member-activity.ts`）；呈现端口缺席（命令行）时没有。 */
+  readonly memberActivity?: MemberActivityRouter | undefined;
 }
 
 /** 呈现之外的全部端口：本插件拼上会话输入（`session-input/`）之后交给呈现那一层。 */
 export type ExternalRuntimeBaseOptions = Omit<
   ExternalOwnedRuntimeOptions,
-  'publishedMessage' | 'observeExecution' | 'resultReady' | 'presentationRecovery'
+  | 'publishedMessage'
+  | 'observeExecution'
+  | 'resultReady'
+  | 'presentationRecovery'
+  | 'memberActivity'
 >;
 
 /**
@@ -170,7 +177,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     ...service,
     monitor,
     adapters,
-    memberTaskRunner: createExternalMemberTaskRunner(service.manager),
+    memberTaskRunner: createExternalMemberTaskRunner(service.manager, options.memberActivity),
     openSession: sessions.open,
     profiles,
     closeSession: sessions.closeSession,

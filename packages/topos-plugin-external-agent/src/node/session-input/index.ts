@@ -23,11 +23,14 @@ import { inputTaskAuthorizer } from '../../authorization.js';
 import { parseAgentAddress, type ConversationCommand } from '../../conversation.js';
 import type { ProviderEvent } from '../../ports.js';
 import { sessionCacheKey } from '../../scope.js';
+import type { ExternalSummonPorts } from '../../plugin-lifecycle.js';
 import { readExternalBinding } from '../../session-binding.js';
+import { releaseExternalSummonSession } from '../../summon-session.js';
 import type { AuthorizeTask, ExternalTask } from '../../task-types.js';
 import { bindingForRoutedInput, createBoundSessionInputs } from './bound-session.js';
 import { createExternalSessionInputContext, type ExternalSessionInputPorts } from './context.js';
 import { createConversationInputs } from './conversation.js';
+import { publishHeldQueues } from './held-queues.js';
 import { actOnExternalQueue } from './queue.js';
 import type { ExternalRuntimeBaseOptions, ExternalRuntimeHostOptions } from '../host-runtime.js';
 
@@ -105,6 +108,15 @@ export function createExternalSessionInputs(ports: ExternalSessionInputPorts) {
       return inputTaskAuthorizer((request) => host.ask(session, request))(authorization);
     }) satisfies AuthorizeTask,
     isDelegated: (session: PluginSessionRef) => delegated.has(session),
+    /** 激活后先为本插件占着的会话各报一份队列快照（空队列也报，`held-queues.ts`）。 */
+    publishHeldQueues: () =>
+      publishHeldQueues({
+        userId: ports.userId,
+        docs: ports.docs,
+        control: ports.control,
+        task: (taskId, sessionId, workspaceId) =>
+          ports.runtime().getTask(taskId, sessionId, workspaceId),
+      }),
     async quiesce(): Promise<void> {
       host.close();
       await conversations.quiesce();
@@ -122,11 +134,14 @@ export async function createConversationChild(request: ConversationCommand): Pro
 /** 平台按注册顺序问的那个认领者；本插件这一代还没打开用户作用域时一句都不认领。 */
 export function externalSessionInputContribution(
   current: () => ExternalSessionInputs | undefined,
+  summonPorts: () => ExternalSummonPorts | undefined = () => undefined,
 ): PluginSessionInputContribution {
   return sessionInputContribution({
     async claim(context) {
       return (await current()?.claim(context)) ?? { kind: 'unclaimed' };
     },
+    // 平台收回召唤来的会话（召唤提供方停用时）：解绑并掐掉在飞的任务。
+    release: (context) => releaseExternalSummonSession(summonPorts(), context.session),
     queue: {
       async act(session, action, params, context) {
         const inputs = current();

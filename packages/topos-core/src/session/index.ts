@@ -138,7 +138,9 @@ export { createModelRequestAssembler } from './request.js';
 export {
   SESSION_HOLDER_EVENT,
   SESSION_HOLDER_UNAVAILABLE_CODE,
-  SESSION_HOLDER_UNAVAILABLE_MESSAGE,
+  sessionHolderNotice,
+  type SessionHolderNotice,
+  type SessionHolderStanding,
   sessionHolderEvent,
   sessionHolderOf,
 } from './session-holder.js';

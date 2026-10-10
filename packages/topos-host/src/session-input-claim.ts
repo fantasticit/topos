@@ -9,7 +9,6 @@ import {
   openSessionContext,
   openSessionLog,
   SESSION_HOLDER_UNAVAILABLE_CODE,
-  SESSION_HOLDER_UNAVAILABLE_MESSAGE,
   sessionHolderEvent,
   sessionHolderOf,
 } from '@topos/core';
@@ -38,6 +37,7 @@ import {
   sessionClaimantOf,
 } from './plugin-session-control.js';
 import { userTurnFrame } from './session-frames.js';
+import { cancelOrphanedSummon, settledSummonSweeps } from './summon-release.js';
 import type { QueuedInput } from './types.js';
 
 const QUEUE_PREFIX = 'session.queue.';
@@ -56,10 +56,15 @@ function transformFor(host: ToposHost, session: PluginSessionRef) {
 const SESSION_HOLDER_DECLINED_MESSAGE =
   '此会话由插件处理，但插件这次没有接手这条输入。请稍后重试；如仍无法继续，请在「插件」页停用后重新启用该插件。';
 
-function holderUnavailable(): HostError {
-  return new HostError(SESSION_HOLDER_UNAVAILABLE_CODE, SESSION_HOLDER_UNAVAILABLE_MESSAGE, {
+/**
+ * 归属插件缺席：**只回错误码与插件标识**，不拼给人看的话（design §23.15 主会话裁定 ①）。App 与命令行
+ * 各自按自己的插件目录解析显示名，再经 core `sessionHolderNotice` 拼出三段式。
+ */
+function holderUnavailable(pluginId: string): HostError {
+  return new HostError(SESSION_HOLDER_UNAVAILABLE_CODE, SESSION_HOLDER_UNAVAILABLE_CODE, {
     rpcCode: -32010,
     httpStatus: 409,
+    details: { pluginId },
   });
 }
 
@@ -89,6 +94,12 @@ export async function claimSessionInput(
 ): Promise<boolean> {
   const record = host.sessions.require(sessionId);
   const session = { sessionId, workspaceId: record.workspaceId };
+  /*
+   * 召唤提供方已停用的会话先取消召唤、收回代管方，再问认领：不然代管方照旧认领这一句，
+   * 用户停掉的那个插件交出去的执行方仍在替它作答。排着的排空扫描先等它做完。
+   */
+  await settledSummonSweeps(host);
+  await cancelOrphanedSummon(host, await host.workspaceOf(record.workspaceId), sessionId);
   // 会话归属事实只从日志读：宿主重启、换宿主打开都是同一个判据，不依赖内存认领表。
   const log = openSessionLog({
     store: (await host.workspaceOf(record.workspaceId)).events,
@@ -98,7 +109,7 @@ export async function claimSessionInput(
   if (holder !== undefined) {
     rememberSessionHolder(host, sessionId, holder);
     if (!(await holderPresent(host, holder))) {
-      throw holderUnavailable();
+      throw holderUnavailable(holder);
     }
   }
   if (host.pluginContributions === undefined) {
@@ -133,6 +144,7 @@ export async function claimSessionInput(
       throw new HostError(SESSION_HOLDER_UNAVAILABLE_CODE, SESSION_HOLDER_DECLINED_MESSAGE, {
         rpcCode: -32010,
         httpStatus: 409,
+        details: { pluginId: holder, declined: true },
       });
     }
     return false;
@@ -206,4 +218,35 @@ export async function forwardSessionQueue(
     },
     { transformInput: transformFor(host, session) },
   );
+}
+
+/**
+ * `session.holder`：这条会话的归属插件标识（日志里的归属事实），没有即 `null`。界面打开会话即按它
+ * 对上插件目录当前状态判断能不能继续，不等提交。只回标识，不回任何给人看的话。
+ */
+export async function sessionHolderFor(
+  host: ToposHost,
+  sessionId: string,
+  workspaceId?: string,
+): Promise<{ readonly pluginId: string | null }> {
+  const target =
+    workspaceId ?? host.sessions.get(sessionId)?.workspaceId ?? host.selectedWorkspaceId;
+  if (target === null || target === undefined) {
+    return { pluginId: null };
+  }
+  try {
+    const log = openSessionLog({ store: (await host.workspaceOf(target)).events, sessionId });
+    return { pluginId: sessionHolderOf(await log.records()) ?? null };
+  } catch {
+    return { pluginId: null };
+  }
+}
+
+/** 把日志里的归属事实记进内存表，有归属就再发一份队列快照。读不出按没有归属处理。 */
+export async function primeSessionHolder(host: ToposHost, sessionId: string): Promise<void> {
+  const { pluginId } = await sessionHolderFor(host, sessionId);
+  if (pluginId !== null) {
+    rememberSessionHolder(host, sessionId, pluginId);
+    host.emitQueue(sessionId);
+  }
 }
