@@ -2968,6 +2968,24 @@ C8-6（`tasks.md` §10.13.3，诊断 `diagnostics/hardcut-c8-external-agent.md` 
 
 **仍未决**：无设计层未决项。实现项 5 的「确认删除 `NewEngineSession`」是本稿建议，待主会话确认。
 
+**v2 修订（2026-10-10，实现前裁决）**：
+
+- **用户裁决 ⑦ 外部任务详情 = 平台面板（选项 A）**。详情（用量 / 输入 / 日志 / 差异 / 合并 / 交接 / 续接暂停）的入口迁入
+  owner 的 `transcript-card` 与 `conversation-inspector` 隔离界面后，iframe 盖不住整个 App，抽屉画不出来。裁决：新增通用能力
+  `surface.openPanel { surface, input }`——只许打开**调用方插件自己**声明的 `conversation-overlay` 槽界面，`input` 为受限小 JSON
+  （序列化后 ≤ 4 KiB），面板位置与外框由 App 决定，面板经 `surface.panel` 读回这份 `input`。该槽增声明 `launch: 'surface'`：
+  仅由本插件界面打开、**不在工作栏出按钮**。外观与现状右侧抽屉等价（贴右、遮罩、Esc 与关闭钮收起），因此不另画屏；
+  插件停用时面板随入口撤下。否决：B 跳到「Agent 运行时」页面（看一次详情就离开会话）、C 就地展开（以折叠解决「多」）。
+- **用户裁决 ⑧ 引导页「使用 Agent 运行时」按钮删除**（模型步骤不再提供外部运行时捷径；`@` 委派照常可用）。
+- **实现偏差 1（主会话接受）**：外部轮次的具名回复不整张交给 iframe。owner 命名空间实时帧带一组中性**发言者**字段
+  （名称、产品种子、挂名、目录），App 的通用轮次组件照现有段头与正文绘制（与基线同、工具行仍归同一段、不受实例载荷
+  64 KiB 限制）；owner 的 `transcript-card` 实例卡只画轮次脚注（用量 / 查看详情）。S-APP-11 图中「transcript-card」虚线框
+  应理解为只覆盖脚注一行。
+- **实现偏差 2（主会话接受）**：`composer-addon` 新增放置位（命名不含领域词）——框内顶部一行（身份 / 收件人）、工具条
+  `popover`（目录选择，既有布局）、框内底部一行（授权）；新增通用能力「读草稿开头收件人」与「写本插件的提交附注
+  `annotations[owner]`」（只写调用方自己的键，跨 owner 读写一律拒绝、fail-closed）；通用规则：草稿开头的收件人来自插件 `@`
+  来源时，隐藏主模型的工作区与沙箱选择（与现状 `ComposerFooter` 同）。三处位置与 S-APP-11 / S-APP-12 图一致，不另画屏。
+
 ### 23.16 转录文件块 C3b（U14 `files` 文件块，2026-10-09）
 
 **原语**。`DisplayBlock` 增第五种 `{ kind: 'files', files: DisplayFile[] }`，`DisplayFile =
