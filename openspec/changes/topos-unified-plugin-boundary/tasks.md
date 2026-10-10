@@ -884,9 +884,9 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [x] 10.4 A4 删除 plugin-runtime installed 管线（0.5–1 亿）。
 - [x] 10.5 B1 协议 v2：新存储目录、删除 v1 解释层与历史 compat 物化链；改写 CLAUDE.md 协议条款
       （2–3.5 亿）。依赖 A1。
-- [ ] 10.6 S1 模型绑定密钥隔离：删除共享 legacy `resolve` 与差集判定，image-understanding 改
+- [x] 10.6 S1 模型绑定密钥隔离：删除共享 legacy `resolve` 与差集判定，image-understanding 改
       owner-bound（0.5–1 亿）。
-- [ ] 10.7 G 共享通用原语前置片（合并设计见 `diagnostics/hardcut-g-shared-primitives.md`，3–5 亿）。
+- [x] 10.7 G 共享通用原语前置片（合并设计见 `diagnostics/hardcut-g-shared-primitives.md`，3–5 亿）。
   - [x] 10.7.1 G1（不含 U3 `dataDir`）：U1 插件事件命名——contract `pluginEventType` /
         `parsePluginEventType` / `PLUGIN_EVENT_TYPE_PREFIX`（`plugin.<pluginKeyOf(id)>.<local>`，local
         `[a-z0-9-]{1,48}`，解析拒非规范键，可逆无碰撞）+ core/protocol `PLUGIN_EVENT_PREFIX` /
@@ -1012,7 +1012,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         正则漏 compaction / 去掉不分大小写各红 1、扫描面退回三包首轮存活、补钉子用例后红 1。
         **偏差 / 待确认**：CLI 提醒句改与 App 同一句（不再带阈值）；Trajectory 压缩记录标题随通用描述改字；
         一行说明截断不认 `@` 提及；用量浮层实现截图为肉眼对照、未逐像素。
-- [ ] 10.9 C3 Artifact：C3a Core/Host/CLI/插件间 control → C3b 转录文件块 → C3c 资料库页 owner
+- [x] 10.9 C3 Artifact：C3a Core/Host/CLI/插件间 control → C3b 转录文件块 → C3c 资料库页 owner
       surface（7–12 亿）。
   - [x] C3a Core/Host/CLI/External 集成层迁出（分支 `feat/plugin-hardcut-artifact-core`，2026-10-08）：
         发布 / 取代改由 owner 以 `pluginEventType('@topos/plugin-artifact', 'published' | 'superseded')` 的
@@ -1082,7 +1082,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         描述还原（原已知口子关闭）。
   - 已知口子：记忆设置 iframe 的主题 token 由 owner 自带一份，主题包与用户字号不进入该页（与知识库等 surface
     同一现状）。
-- [ ] 10.11 C4 Work（2.5–4 亿）→ C5 Subagent（2–3.5 亿）；App 层 C4→C5→C6 串行。
+- [x] 10.11 C4 Work（2.5–4 亿）→ C5 Subagent（2–3.5 亿）；App 层 C4→C5→C6 串行。
   - [x] C4 Work（分支 `feat/plugin-hardcut-work`，2026-10-08）：①线上契约 `protocol/work.ts` / `work-sync.ts` 整份迁入 owner 的
         浏览器安全窄入口 `@topos/plugin-work/wire`，`work.delta` / `work.focus` / `job-settled` 改 `pluginEventType`，core 已知事件表与
         导出删去；②`work.injected` 改为 `plugin.<key>.injected` 扩展事件，内联封存模型投影、`uiPresentation: none`，owner `replayEntry`
@@ -1117,7 +1117,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
     已改名 `localId`，`'report'` 改 `'attested'`。C5.3 把 `subagent.report` 改成扩展事件时须同片补通用作证字段
     （`ExtensionEvent.derivedSessionId`，inspect 改扫它），C5.5 的执行记录描述符块经 `session.replay` 的
     `parentSessionId` / `ownerPluginId` 走 Host 已有的结构校验。Host 与 vitest alias 中残余的 subagent 引用只在测试里。
-- [ ] 10.12 C6 Team（5–9 亿，含开放召唤；`TOPOS_TEAM` 删除）。
+- [x] 10.12 C6 Team（5–9 亿，含开放召唤；`TOPOS_TEAM` 删除）。
   - [x] C6 第一阶段（分支 `feat/plugin-hardcut-team`，2026-10-09，落地记录 design §23.20）：C6-2 团队目录走 `dataDir`、
         C6-1 成员帧与唤醒事件迁入 owner 命名空间并删 core 类型、C6-3 开放召唤引用（G4 `summonProviders`）、C6-4 Host / CLI 装配
         归零与成员运行时槽（G7，External 已贡献 `local-cli`）、C6-8 前半（验收门禁 `team-platform-domain-bytes`，core / Host /
@@ -1131,7 +1131,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
     `MEMBER_SESSION_MARK`，manifest 登记 `derivedSessions: [{ mark: 'member', attested: false }]`，标识逐字节不变；
     `ChildSessionLog` 归属字段 `subagentId` 已改名 `localId`（成员不作证，仍按 `caller` 归属）；Host 已不为派生会话
     import `@topos/plugin-team`（其余 Host 引用归 C6-4）。`isMemberSessionId` 现只看最外一层派生（原实现取第一处记号）。
-- [ ] 10.13 C8 External Agent（5–9 亿，含 CLI `run --agent` 兼容轨删除与 owner 子命令）。
+- [x] 10.13 C8 External Agent（5–9 亿，含 CLI `run --agent` 兼容轨删除与 owner 子命令）。
   - [x] 10.13.1 第一阶段·非界面层（分支 `feat/plugin-hardcut-external-agent`，2026-10-08，裁决 design §23.14）：
         C8-1 删 contract/runtime/node-api/CLI 四处 `legacyCliCompatibilities` 全轨，固定会话改 owner 子命令
         `topos external-agent run --agent <档案> --project <目录> [--session] [--authorize-task]`，CLI 插件命令统一给通用
