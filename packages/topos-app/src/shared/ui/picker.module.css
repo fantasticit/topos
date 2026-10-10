@@ -25,6 +25,35 @@
   flex-direction: column;
 }
 
+/* 候选那一组的语义容器：只承担 `role=listbox`，不参与排版（行仍是 `.panel` 的直接弹性子项）。 */
+.options {
+  display: contents;
+}
+
+/* 列表底部常驻的说明行：不是候选，与上方候选以一道分隔线隔开；窄窗口里动作折到文字下方。 */
+.footnote {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 4px;
+  padding: 8px 10px 6px;
+  border-top: 1px solid hsl(var(--border));
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  color: hsl(var(--foreground) / 0.7);
+}
+
+.footnote > span {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .footnote {
+    flex-wrap: wrap;
+  }
+}
+
 .panel[data-compact='true'] {
   right: auto;
   width: min(340px, calc(100% - 24px));

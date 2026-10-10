@@ -163,3 +163,65 @@ describe('`@` 列表里插件贡献的候选节', () => {
     expect(empty.view.baseElement.innerHTML).toContain('@ 引用文件，/ 调用技能与 Agent');
   });
 });
+
+describe('`@` 列表底部的「插件已停用」提示（S-APP-17）', () => {
+  const dormant = { owner: '@fixture/dormant', title: '合成插件', source: '合成来源' };
+
+  function withDormant(list: MentionPort['dormant'], dispatch = vi.fn()) {
+    const onSend = vi.fn();
+    render(
+      <AppComposer
+        mentions={{ ...mentions(), dormant: list }}
+        workspaceId="ws"
+        sandboxMode="workspace-write"
+        placement="transcript"
+        files={[{ id: 'uploads/readme.md', name: 'readme.md', origin: 'workspace' }]}
+        workspaces={[]}
+        dispatch={dispatch}
+        onSend={onSend}
+        onStop={() => undefined}
+        onSelectWorkspace={() => undefined}
+        onCreateWorkspace={() => undefined}
+      />,
+    );
+    return { onSend, dispatch };
+  }
+
+  it('有已停用的来源才出现；不是候选，方向键跳过它；按钮去插件页；不拦发送', async () => {
+    const user = userEvent.setup();
+    const { onSend, dispatch } = withDormant([dormant]);
+    await user.click(document.querySelector('[data-composer] [contenteditable]')!);
+    await user.keyboard('@');
+    await waitFor(() =>
+      expect(document.querySelector('[data-dormant-mention="true"]')).not.toBeNull(),
+    );
+    const listbox = document.querySelector('[data-at-menu] [role="listbox"]');
+    expect(listbox?.getAttribute('aria-describedby')).toBe(
+      document.querySelector('[data-dormant-mention-notes]')?.id,
+    );
+    expect(listbox?.contains(document.querySelector('[data-dormant-mention]'))).toBe(false);
+    const options = document.querySelectorAll('[data-at-menu] [role="option"]').length;
+    for (let step = 0; step < options + 2; step += 1) {
+      await user.keyboard('{ArrowDown}');
+      expect(
+        document.querySelector('[data-dormant-mention] [data-picker-active="true"]'),
+      ).toBeNull();
+    }
+    await user.click(document.querySelector('[data-dormant-mention-action="plugins"]')!);
+    expect(dispatch).toHaveBeenCalledWith({ type: 'route', route: 'plugins' });
+
+    await user.click(document.querySelector('[data-composer] [contenteditable]')!);
+    await user.keyboard('{Escape}手打的 @合成来源 一句话');
+    await user.click(document.querySelector('[data-composer-send]')!);
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it('来源所属插件都在运行时不出现', async () => {
+    const user = userEvent.setup();
+    withDormant([]);
+    await user.click(document.querySelector('[data-composer] [contenteditable]')!);
+    await user.keyboard('@');
+    await waitFor(() => expect(document.querySelector('[data-at-menu]')).not.toBeNull());
+    expect(document.querySelector('[data-dormant-mention]')).toBeNull();
+  });
+});

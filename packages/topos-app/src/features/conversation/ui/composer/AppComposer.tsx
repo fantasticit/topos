@@ -22,6 +22,7 @@ import type {
 import { type RequestAnswer } from '@/features/conversation/model/requests/pending-request.js';
 import { ComposerAttach } from '@/features/conversation/ui/composer/ComposerAttach.js';
 import { RecipientOptions } from './RecipientOptions.js';
+import { dormantFooterOf } from './DormantMentionNotes.js';
 import { ExternalGrantRow } from './ExternalGrantRow.js';
 import { serializeMention } from '@/shared/lib/mention.js';
 import {
@@ -829,6 +830,9 @@ export function AppComposer(props: {
                   onPickMention={pickCandidate}
                   onHover={(index) => setFileActive(index + recipients.length)}
                   onPick={pickFile}
+                  footer={dormantFooterOf(props.mentions?.dormant, () =>
+                    props.dispatch({ type: 'route', route: 'plugins' }),
+                  )}
                 />
               </DocumentOverlay>
               <DocumentOverlay anchor={formRef} open={listing}>

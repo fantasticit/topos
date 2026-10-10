@@ -28,12 +28,14 @@ export interface MentionScope {
 
 export interface MentionPort {
   readonly sections: readonly MentionSection[];
-  /** 所属插件已停用的来源（C8-6 的通用提示行据此画，本片不画）。 */
+  /** 所属插件已停用的来源：`@` 列表底部据此画一行通用提示（S-APP-17）。 */
   readonly dormant: readonly DormantMentionSource[];
   refresh(): void;
 }
 
 type CatalogRows = Parameters<typeof mentionSourcesOf>[0];
+
+const NO_SWITCHES: readonly { readonly packageName: string; readonly enabled: boolean }[] = [];
 
 function paramsOf(scope: MentionScope): Record<string, unknown> {
   return {
@@ -78,9 +80,18 @@ export function useMentionCandidates(input: {
   readonly bridge: MentionBridge | undefined;
   readonly catalog: CatalogRows;
   readonly scope: MentionScope;
+  /** 启停开关：关着的插件不列它的来源、改记为已停用。 */
+  readonly switches?: readonly { readonly packageName: string; readonly enabled: boolean }[];
 }): MentionPort {
-  const sources = useMemo(() => mentionSourcesOf(input.catalog), [input.catalog]);
-  const dormant = useMemo(() => dormantMentionSourcesOf(input.catalog), [input.catalog]);
+  const switches = input.switches ?? NO_SWITCHES;
+  const sources = useMemo(
+    () => mentionSourcesOf(input.catalog, switches),
+    [input.catalog, switches],
+  );
+  const dormant = useMemo(
+    () => dormantMentionSourcesOf(input.catalog, switches),
+    [input.catalog, switches],
+  );
   const key = scopeKeyOf(input.scope, sources);
   const [answer, setAnswer] = useState<{
     readonly key: string;

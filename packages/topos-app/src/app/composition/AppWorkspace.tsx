@@ -247,6 +247,7 @@ export function AppWorkspace(props: AppProps) {
   const mentions = useMentionCandidates({
     bridge,
     catalog: live.pluginCatalog,
+    switches: live.capabilities,
     scope: {
       workspaceId: state.workspaceId,
       sessionId: state.currentSessionId ?? undefined,

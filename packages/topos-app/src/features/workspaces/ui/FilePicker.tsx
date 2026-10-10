@@ -102,6 +102,11 @@ export function FilePicker(props: {
   onHover: (index: number) => void;
   onPickMention?: ((candidate: MentionCandidate) => void) | undefined;
   onPick: (file: ComposerFile) => void;
+  /**
+   * 列表底部常驻的说明行（例如 S-APP-17「提供 @ 选项的插件已停用」）。**不是候选**：方向键跳过它，
+   * 里面的按钮可 Tab 到达；候选列表经 `aria-describedby` 指向它。
+   */
+  footer?: { readonly id: string; readonly node: import('react').ReactNode } | undefined;
 }) {
   /*
    * **面板向上开，高度得让给"上面还剩多少"**（同 `SlashPicker`，理由整段写在
@@ -133,38 +138,44 @@ export function FilePicker(props: {
       className={styles.panel}
       data-at-menu="true"
       data-compact={props.compact === true ? 'true' : undefined}
-      role="listbox"
       {...(maxHeight === undefined ? {} : { style: { maxHeight } })}
     >
-      {props.leading}
-      {notices.map((notice) => (
-        <div key={notice} className={styles.notice} data-file-notice={notice}>
-          {NOTICE_TEXT[notice]}
-        </div>
-      ))}
-      {mentions.map((section, index) => (
-        <MentionRows
-          key={`${section.owner}\u0000${section.source}`}
-          section={section}
-          offset={offsetOf(mentions, index)}
-          active={props.active}
-          onHover={props.onHover}
-          onPick={props.onPickMention ?? (() => undefined)}
-        />
-      ))}
-      {SECTIONS.map((section) => (
-        <FileSection
-          key={section.origin}
-          origin={section.origin}
-          label={section.label}
-          files={props.files}
-          offset={mentionCount}
-          active={props.active}
-          onHover={props.onHover}
-          onPick={props.onPick}
-        />
-      ))}
-      {blank ? <EmptyFiles canUpload={props.canUpload} /> : null}
+      <div
+        className={styles.options}
+        role="listbox"
+        {...(props.footer === undefined ? {} : { 'aria-describedby': props.footer.id })}
+      >
+        {props.leading}
+        {notices.map((notice) => (
+          <div key={notice} className={styles.notice} data-file-notice={notice}>
+            {NOTICE_TEXT[notice]}
+          </div>
+        ))}
+        {mentions.map((section, index) => (
+          <MentionRows
+            key={`${section.owner}\u0000${section.source}`}
+            section={section}
+            offset={offsetOf(mentions, index)}
+            active={props.active}
+            onHover={props.onHover}
+            onPick={props.onPickMention ?? (() => undefined)}
+          />
+        ))}
+        {SECTIONS.map((section) => (
+          <FileSection
+            key={section.origin}
+            origin={section.origin}
+            label={section.label}
+            files={props.files}
+            offset={mentionCount}
+            active={props.active}
+            onHover={props.onHover}
+            onPick={props.onPick}
+          />
+        ))}
+        {blank ? <EmptyFiles canUpload={props.canUpload} /> : null}
+      </div>
+      {props.footer?.node}
     </div>
   );
 }

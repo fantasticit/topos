@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   dormantMentionSourcesOf,
+  dormantMentionTextOf,
   matchingMentions,
   mentionHintOf,
   mentionSectionOf,
@@ -47,8 +48,24 @@ describe('目录里的来源', () => {
 
     expect(mentionSourcesOf(catalog).map((one) => one.owner)).toEqual(['@fixture/a', '@fixture/b']);
     expect(dormantMentionSourcesOf(catalog)).toEqual([
-      { owner: '@fixture/c', title: '@fixture/c 的标题' },
+      { owner: '@fixture/c', title: '@fixture/c 的标题', source: SOURCE.title },
     ]);
+  });
+
+  it('开关关着即停用：来源不再列出、改记为已停用；显示名为空时不回落到插件标识', () => {
+    const catalog = [
+      { ...row('@fixture/a', 'active'), capability: { title: ' ' } },
+      row('@fixture/b', 'active'),
+    ];
+    const switches = [{ packageName: '@fixture/a', enabled: false }];
+
+    expect(mentionSourcesOf(catalog, switches).map((one) => one.owner)).toEqual(['@fixture/b']);
+    const [dormant] = dormantMentionSourcesOf(catalog, switches);
+    expect(dormant).toEqual({ owner: '@fixture/a', source: SOURCE.title });
+    expect(dormantMentionTextOf(dormant!)).not.toContain('@fixture/a');
+    expect(
+      dormantMentionTextOf({ owner: '@fixture/b', title: '合成插件', source: '合成来源' }),
+    ).toContain('「合成插件」');
   });
 });
 

@@ -56,10 +56,15 @@ export interface MentionSection {
   readonly candidates: readonly MentionCandidate[];
 }
 
-/** 所属插件已停用的来源（C8-6 在 `@` 列表底部据此画一行通用提示；本片不画）。 */
+/**
+ * 所属插件已停用的来源（S-APP-17：`@` 列表底部据此画一行通用提示）。`title` 是插件**给人看的
+ * 显示名**，解析不到即缺席——绝不回落到插件标识；`source` 是这份来源自己的标题（「通过 @ 选择
+ * <它>」），由插件清单提供，平台不写。
+ */
 export interface DormantMentionSource {
   readonly owner: string;
-  readonly title: string;
+  readonly title?: string | undefined;
+  readonly source: string;
 }
 
 const LIVE_STATES = new Set(['active', 'degraded']);
@@ -74,9 +79,10 @@ function bySourceKey(a: MentionSource, b: MentionSource): number {
 /** 目录里正在运行的插件登记的来源，按 (owner, id) 字典序——顺序不取决于目录先后。 */
 export function mentionSourcesOf(
   catalog: readonly CatalogRowWithMentions[],
+  switches: readonly MentionSwitch[] = [],
 ): readonly MentionSource[] {
   return catalog
-    .filter((plugin) => LIVE_STATES.has(plugin.state))
+    .filter((plugin) => LIVE_STATES.has(plugin.state) && !switchedOff(plugin, switches))
     .flatMap((plugin) =>
       // owner 由平台按目录行写在最后：来源对象里自带的任何 `owner` 一律被盖掉。
       (plugin.mentionSources ?? []).map((source) => ({
@@ -90,12 +96,35 @@ export function mentionSourcesOf(
     .sort(bySourceKey);
 }
 
+/** 启停开关（`capability.list`）：关着即停用，不等运行状态跟上（与宿主同一判据）。 */
+interface MentionSwitch {
+  readonly packageName: string;
+  readonly enabled: boolean;
+}
+
+function switchedOff(plugin: { readonly id: string }, switches: readonly MentionSwitch[]): boolean {
+  return switches.some((one) => one.packageName === plugin.id && !one.enabled);
+}
+
+/** 一个插件一行：已停用（运行状态不在跑，或开关关着）且声明过 `@` 来源。 */
 export function dormantMentionSourcesOf(
   catalog: readonly CatalogRowWithMentions[],
+  switches: readonly MentionSwitch[] = [],
 ): readonly DormantMentionSource[] {
   return catalog
-    .filter((plugin) => !LIVE_STATES.has(plugin.state) && (plugin.mentionSources ?? []).length > 0)
-    .map((plugin) => ({ owner: plugin.id, title: plugin.capability?.title ?? plugin.id }))
+    .filter(
+      (plugin) =>
+        (!LIVE_STATES.has(plugin.state) || switchedOff(plugin, switches)) &&
+        (plugin.mentionSources ?? []).length > 0,
+    )
+    .map((plugin) => {
+      const title = plugin.capability?.title.trim();
+      return {
+        owner: plugin.id,
+        source: plugin.mentionSources?.[0]?.title ?? '',
+        ...(title === undefined || title === '' ? {} : { title }),
+      };
+    })
     .sort((a, b) => a.owner.localeCompare(b.owner));
 }
 
@@ -193,4 +222,13 @@ export function matchingMentions(
 export function mentionHintOf(sections: readonly MentionSection[]): string | undefined {
   return sections.find((section) => section.candidates.length > 0 && section.hint !== undefined)
     ?.hint;
+}
+
+/** 提示行的那句话（S-APP-17）：有显示名说出名字与去处，没有就用通用说法。 */
+export function dormantMentionTextOf(dormant: DormantMentionSource): string {
+  if (dormant.title === undefined) {
+    return '一个提供 @ 选项的插件已停用，输入的 @ 将作为普通文字发送给当前模型。';
+  }
+  const what = dormant.source === '' ? '' : `，暂时无法通过 @ 选择${dormant.source}`;
+  return `「${dormant.title}」插件已停用${what}，输入的 @ 将作为普通文字发送给当前模型。如需使用，请打开「插件」页的「插件」页签，在「内置插件」一组中启用「${dormant.title}」。`;
 }
