@@ -98,7 +98,7 @@ export const WORK_PROMPT_FLAG = 'work';
  * order 从 26 挪到 51，**相对次序一字未变**（此前 24 < 26 < 33/34/35，
  * 现在 50 < 51 < 64/66/68），净效果与其余能力节一致：整体移到安全约束节之后。
  */
-export const APPROVAL_PROMPT_FLAG = 'approval';
+export const APPROVAL_PROMPT_FLAG = 'work-approval';
 
 /** 视图注入失败的留痕码。结构化，消费者据它分流，不必匹配文案。 */
 export const WORK_INJECT_FAILED_CODE = 'topos.work.inject-failed';

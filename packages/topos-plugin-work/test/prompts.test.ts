@@ -8,7 +8,7 @@
  * **两条各守一件事**：
  *
  *  - `work` 那一节讲的是工作项怎么建、怎么推、怎么标受阻；
- *  - `approval` 那一节讲的是"需要审批的工作项，先登记为等待审批的受阻，再进入进行中"。
+ *  - `work-approval` 那一节讲的是"需要审批的工作项，先登记为等待审批的受阻，再进入进行中"。
  *    它跟着工作项走而不是留在 core，理由写在 `APPROVAL_PROMPT_FLAG` 上——没有工作项面
  *    的部署读到它，得到的是一段关于自己没有的东西的指令。
  */
@@ -84,7 +84,7 @@ describe('本包的提示词节按标志开关', () => {
 
     await plugin.activate(registrar);
 
-    expect(registered.map(({ id }) => id).sort()).toEqual(['approval', 'work']);
+    expect(registered.map(({ id }) => id).sort()).toEqual(['work', 'work-approval']);
     expect(registered.map(({ value }) => value)).toEqual([workPromptDir(), workPromptDir()]);
 
     const uniqueDirectories = [
@@ -109,10 +109,10 @@ describe('本包的提示词节按标志开关', () => {
         vars: VARS,
       });
 
-      expect(closed.sections.some(({ id }) => id === 'work' || id === 'approval')).toBe(false);
+      expect(closed.sections.some(({ id }) => id === 'work' || id === 'work-approval')).toBe(false);
       expect(
         opened.sections
-          .filter(({ id }) => id === 'work' || id === 'approval')
+          .filter(({ id }) => id === 'work' || id === 'work-approval')
           .map(({ id, order, source: sectionSource }) => ({ id, order, source: sectionSource })),
       ).toEqual([
         {
@@ -121,7 +121,7 @@ describe('本包的提示词节按标志开关', () => {
           source: `${WORK_PROMPTS_DIR}/50-work.md`,
         },
         {
-          id: 'approval',
+          id: 'work-approval',
           order: 51,
           source: `${WORK_PROMPTS_DIR}/51-approval.md`,
         },
@@ -156,9 +156,9 @@ describe('本包的提示词节按标志开关', () => {
       [WORK_CATALOG_PROMPT_FLAG]: true,
     });
 
-    expect(closed.sections.some((section) => section.id === 'approval')).toBe(false);
+    expect(closed.sections.some((section) => section.id === 'work-approval')).toBe(false);
     expect(closed.text).not.toContain('先登记为等待审批');
-    expect(opened.sections.some((section) => section.id === 'approval')).toBe(true);
+    expect(opened.sections.some((section) => section.id === 'work-approval')).toBe(true);
     expect(opened.text).toContain('先登记为等待审批');
   });
 
@@ -201,6 +201,6 @@ describe('本包的提示词节按标志开关', () => {
       opened.sections.findIndex((section) => section.id === id);
 
     expect(orderOf('safety')).toBeLessThan(orderOf('work'));
-    expect(orderOf('work')).toBeLessThan(orderOf('approval'));
+    expect(orderOf('work')).toBeLessThan(orderOf('work-approval'));
   });
 });

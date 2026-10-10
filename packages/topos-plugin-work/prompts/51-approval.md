@@ -1,5 +1,5 @@
 ---
-id: approval
+id: work-approval
 order: 51
 when: plugin.topos_plugin_work
 ---
