@@ -1,0 +1,14 @@
+/*
+ * 过程步骤（执行导轨）里自画的两档：段落容器只占宽度（排版归共用的 markdown 样式），状态句与
+ * 「较早的步骤已省略」一行是低对比说明。工具与思考是过程卡，样式在 `process-card.module.css`。
+ */
+.text {
+  min-width: 0;
+}
+
+.status,
+.omitted {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: hsl(var(--foreground) / 0.66);
+}

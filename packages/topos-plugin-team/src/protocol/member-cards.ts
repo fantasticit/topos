@@ -68,6 +68,8 @@ export interface MemberCardPayload {
   readonly team?: string | undefined;
   /** 执行导轨：外部运行时交回的过程（按到达顺序，有上限）。没有过程即缺席。 */
   readonly trail?: readonly MemberTrailEntry[] | undefined;
+  /** 导轨因上限从最早那头丢掉的行数（界面据它说一句「较早的 N 步未保留」）。 */
+  readonly trailOmitted?: number | undefined;
 }
 
 function text(value: unknown): string | undefined {
@@ -151,6 +153,12 @@ export function memberCardPayloadOf(value: unknown): MemberCardPayload | undefin
     project: text(raw.project),
     team: text(raw.team),
     trail: trailOf(raw.trail),
+    trailOmitted:
+      typeof raw.trailOmitted === 'number' &&
+      Number.isSafeInteger(raw.trailOmitted) &&
+      raw.trailOmitted > 0
+        ? raw.trailOmitted
+        : undefined,
   };
   return {
     id,

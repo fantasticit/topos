@@ -23,6 +23,8 @@ export interface TrailFold {
   readonly trail: readonly MemberTrailEntry[];
   /** 这一次是否值得重发整卡。 */
   readonly changed: boolean;
+  /** 这一次因上限从最早那头丢掉了几行（卡上累计成「较早的 N 步未保留」）。 */
+  readonly dropped: number;
 }
 
 function tail(text: string): string {
@@ -37,14 +39,14 @@ function sizeOf(entry: MemberTrailEntry): number {
   return entry.text.length;
 }
 
-function bounded(rows: MemberTrailEntry[]): MemberTrailEntry[] {
+function bounded(rows: MemberTrailEntry[], changed: boolean): TrailFold {
   let next = rows.length > TRAIL_ROWS ? rows.slice(rows.length - TRAIL_ROWS) : rows;
   let total = next.reduce((sum, one) => sum + sizeOf(one), 0);
   while (total > TRAIL_TEXT_BUDGET && next.length > 1) {
     total -= sizeOf(next[0]!);
     next = next.slice(1);
   }
-  return next;
+  return { trail: next, changed, dropped: rows.length - next.length };
 }
 
 /** 每张卡记一笔「上次重发之后这一段又多了几个字」。 */
@@ -85,10 +87,10 @@ export function foldTrail(
   const rows = [...(trail ?? [])];
   if (entry.kind === 'text') {
     if (entry.text === '' && !rows.some((one) => one.kind === 'text' && one.id === entry.id)) {
-      return { trail: trail ?? [], changed: false };
+      return { trail: trail ?? [], changed: false, dropped: 0 };
     }
     const changed = foldText(rows, entry, ledger);
-    return { trail: bounded(rows), changed };
+    return bounded(rows, changed);
   }
   if (entry.kind === 'tool') {
     const index = rows.findIndex((one) => one.kind === 'tool' && one.id === entry.id);
@@ -107,8 +109,8 @@ export function foldTrail(
     } else {
       rows[index] = next;
     }
-    return { trail: bounded(rows), changed: true };
+    return bounded(rows, true);
   }
   rows.push({ kind: 'status', text: tail(entry.text), level: entry.level });
-  return { trail: bounded(rows), changed: true };
+  return bounded(rows, true);
 }

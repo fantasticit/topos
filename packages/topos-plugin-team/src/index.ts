@@ -230,6 +230,11 @@ export * from './protocol/member-frames.js';
 export * from './protocol/member-cards.js';
 export { memberCardDisplayOf, memberCardFrameOf, withMemberCards } from './member-card-store.js';
 export { memberActivityFrameOf, type MemberActivityFrame } from './member-activity.js';
+export {
+  MEMBER_HISTORY_EVENT,
+  memberHistoryDisplayOf,
+  memberHistoryEventOf,
+} from './member-history.js';
 export { createTeamWorkExecutorProvider } from './work-executor.js';
 
 export {

@@ -70,7 +70,7 @@ describe('成员卡里的执行导轨', () => {
       ['t1', 'false', null],
       ['t2', 'true', 'failed'],
     ]);
-    expect(trail?.querySelectorAll('[data-trail-kind="status"]')).toHaveLength(1);
+    expect(trail?.querySelectorAll('[data-step-kind="status"]')).toHaveLength(1);
     expect(card?.querySelector('[data-member-body]')).toBeNull();
     expect(card?.querySelector('[data-member-flow]')).not.toBeNull();
   });

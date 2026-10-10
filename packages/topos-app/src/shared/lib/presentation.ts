@@ -40,9 +40,11 @@
  */
 import {
   DISPLAY_INSTANCE_PAYLOAD_LIMIT,
+  DISPLAY_STEPS_LIMIT,
   PRESENTATION_FIELD,
   isDerivedSessionId,
 } from '@topos/core/protocol';
+import type { ProcessStepView } from '@topos/ui/shared/ui/ProcessSteps.js';
 
 import { iconKeyOf, toneOf, type AgentIconKey, type AgentTone } from './agent-identity.js';
 import {
@@ -106,7 +108,7 @@ export interface PresentationItem {
 }
 
 /**
- * 正文块。**四种，不许递归**。
+ * 正文块。**六种，不许递归**（`steps` 由 C8-6 加入：封存的执行导轨）。
  *
  * 块里不能再套块：那一步跨过去就成了"用 JSON 写 React"——深度无界意味着渲染成本
  * 无界，也意味着无障碍结构（标题层级、列表语义）再也保证不了。现有五张卡没有一张
@@ -121,6 +123,12 @@ export type PresentationBlock =
   | { readonly kind: 'fields'; readonly fields: readonly PresentationField[] }
   | { readonly kind: 'chips'; readonly chips: readonly PresentationChip[] }
   | { readonly kind: 'items'; readonly items: readonly PresentationItem[] }
+  /** 过程步骤（C8-6）：收尾后封存的执行导轨，由 `@topos/ui` 的 `ProcessSteps` 画。 */
+  | {
+      readonly kind: 'steps';
+      readonly steps: readonly ProcessStepView[];
+      readonly omitted?: number | undefined;
+    }
   | PresentationDerivedSession;
 
 /**
@@ -289,7 +297,62 @@ function blockOf(raw: unknown): PresentationBlock | undefined {
     const items = kept(record.items, itemOf);
     return items.length === 0 ? undefined : { kind: 'items', items };
   }
+  if (record.kind === 'steps') {
+    return stepsOf(record);
+  }
   return record.kind === 'derived-session' ? derivedSessionOf(record) : undefined;
+}
+
+const TOOL_STEP_FRAMES: ReadonlySet<string> = new Set([
+  'tool.pending',
+  'tool.started',
+  'tool.progress',
+  'tool.finished',
+]);
+
+function stepOf(raw: unknown): ProcessStepView | undefined {
+  const record = recordOf(raw);
+  if (record === undefined) {
+    return undefined;
+  }
+  if (record.kind === 'text' && typeof record.text === 'string') {
+    const text = record.text.slice(0, TEXT_LIMIT);
+    return record.thinking === true
+      ? { kind: 'text', text, thinking: true }
+      : { kind: 'text', text };
+  }
+  if (record.kind === 'status' && typeof record.text === 'string') {
+    return {
+      kind: 'status',
+      text: record.text.slice(0, TEXT_LIMIT),
+      level: record.level === 'info' ? 'info' : 'warn',
+    };
+  }
+  const frames = Array.isArray(record.frames)
+    ? record.frames.filter(
+        (frame): frame is Readonly<Record<string, unknown>> =>
+          recordOf(frame) !== undefined &&
+          TOOL_STEP_FRAMES.has(String((frame as { type?: unknown }).type)),
+      )
+    : [];
+  return record.kind === 'tool' &&
+    typeof record.id === 'string' &&
+    record.id !== '' &&
+    frames.length > 0
+    ? { kind: 'tool', id: record.id, frames }
+    : undefined;
+}
+
+/** 过程步骤块：步数按协议上限截，截掉的更早步数原样带着（界面据它说一句「已省略」）。 */
+function stepsOf(record: Record<string, unknown>): PresentationBlock | undefined {
+  const steps = kept(record.steps, stepOf).slice(-DISPLAY_STEPS_LIMIT);
+  const omitted =
+    typeof record.omitted === 'number' && Number.isSafeInteger(record.omitted) && record.omitted > 0
+      ? record.omitted
+      : undefined;
+  return steps.length === 0
+    ? undefined
+    : { kind: 'steps', steps, ...(omitted === undefined ? {} : { omitted }) };
 }
 
 /** 执行记录入口：标识必须是派生会话格式，三段称呼缺一即整块丢掉（不摆一个点了读不到的入口）。 */

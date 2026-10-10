@@ -712,17 +712,3 @@
   border-top: 1px solid hsl(var(--border));
   font-size: var(--fs-base);
 }
-
-/*
- * **导轨里的行**（执行导轨 B1）：工具与思考是转录里同一张过程卡（`@topos/ui` 的样式），这里不写；
- * 段落与转录里同一种正文容器（只占宽度，排版归共用的 markdown 样式）；状态句是唯一自画的一档。
- */
-.trailText {
-  min-width: 0;
-}
-
-.trailStatus {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: hsl(var(--foreground) / 0.66);
-}

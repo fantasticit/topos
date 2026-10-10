@@ -18,8 +18,8 @@
  * ```
  *
  * **执行导轨回到卡里**（执行导轨 B1，design §23.22）：外部运行时把成员执行的段落、工具步骤与状态经
- * 成员运行时槽交回本插件（`MemberRuntimeTask.onActivity`），折成卡上的 `trail`，由这里画：工具与思考
- * 用转录里同一张过程卡（`@topos/ui`），段落用同一种正文容器（`TrailRow`）。
+ * 成员运行时槽交回本插件（`MemberRuntimeTask.onActivity`），折成卡上的 `trail`，由 `@topos/ui` 的
+ * `ProcessSteps` 画：工具与思考用转录里同一张过程卡，段落用同一种正文容器。
  */
 import { Button } from 'antd';
 import { CaretDown, CaretRight } from '@phosphor-icons/react';
@@ -29,8 +29,7 @@ import { expertIdentityOf, memberIdentityOf } from '@topos/ui/shared/lib/agent-i
 import { PROCESS_KIND_LABELS, processState } from '@topos/ui/shared/lib/process-names.js';
 import { AgentAvatar } from '@topos/ui/shared/ui/AgentAvatar.js';
 import { MarkdownBody } from '@topos/ui/shared/ui/MarkdownBody.js';
-import { mergedToolRow, toolRowFieldsOf } from '@topos/ui/shared/lib/tool-row.js';
-import { ProcessCard, type ProcessRowView } from '@topos/ui/shared/ui/ProcessCard.js';
+import { ProcessSteps } from '@topos/ui/shared/ui/ProcessSteps.js';
 import { AgentProductIcon, agentProductProviderOf } from '@topos/ui/shared/ui/AgentProductIcon.js';
 
 import { BRAND_NAME } from '../brand.js';
@@ -161,65 +160,15 @@ function bodyOf(member: TeamMemberRow, trailRows: number): string | undefined {
   return trailRows > 0 ? undefined : member.task;
 }
 
-/** 一个工具步骤的帧 → 一行过程（与转录同一份折法，`@topos/ui` 的 `tool-row`）。 */
-function toolRowOf(
-  id: string,
-  frames: readonly Readonly<Record<string, unknown>>[],
-): ProcessRowView & { readonly id: string } {
-  let row: (ProcessRowView & { readonly id: string }) | undefined;
-  for (const frame of frames) {
-    row = mergedToolRow(row, { id, ...toolRowFieldsOf(row, frame, id) });
-  }
-  return row ?? { id, kind: 'tool', callId: id, frozen: false };
-}
-
-/**
- * 导轨上的一行。**工具与思考用转录里同一张过程卡**（`@topos/ui` 的 `ProcessCard`，行由与转录同一份
- * 折法折出），段落用与转录同一种正文容器——迁移前导轨就是转录渲染器原样画进来的，这里不另造一套。
- * 状态句（外部运行时的提示）是唯一自画的一档。
- */
-function TrailRow(props: { entry: MemberTrailEntry; live: boolean }) {
-  const { entry } = props;
-  if (entry.kind === 'tool') {
-    return <ProcessCard row={toolRowOf(entry.id, entry.frames)} />;
-  }
-  if (entry.kind === 'text' && entry.thinking === true) {
-    return (
-      <ProcessCard row={{ kind: 'think', id: entry.id, text: entry.text, frozen: !props.live }} />
-    );
-  }
-  if (entry.kind === 'text') {
-    return (
-      <div
-        className={styles.trailText}
-        data-row="text"
-        data-role="assistant"
-        data-trail-kind="text"
-        data-frozen={String(!props.live)}
-        data-md="true"
-        data-selectable
-        data-stream={props.live ? 'live' : 'static'}
-      >
-        <MarkdownBody
-          text={entry.text}
-          live={props.live}
-          animating={props.live && entry.text !== ''}
-        />
-      </div>
-    );
-  }
-  return (
-    <p className={styles.trailStatus} data-trail-kind="status" data-trail-level={entry.level}>
-      {entry.text}
-    </p>
-  );
-}
-
 /**
  * 执行导轨：卡内滚动（42vh 封顶由样式表定），**跑着的时候贴底跟随最新一条**——"它此刻在干什么"
  * 正是等待期间唯一有价值的信息；收场之后不再拽滚动条，用户要往回读。
  */
-function Trail(props: { trail: readonly MemberTrailEntry[]; running: boolean }) {
+function Trail(props: {
+  trail: readonly MemberTrailEntry[];
+  running: boolean;
+  omitted?: number | undefined;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const { running, trail } = props;
   useEffect(() => {
@@ -231,13 +180,11 @@ function Trail(props: { trail: readonly MemberTrailEntry[]; running: boolean }) 
   }, [running, trail]);
   return (
     <div ref={ref} className={styles.trail} data-member-trail-rows={String(trail.length)}>
-      {trail.map((entry, index) => (
-        <TrailRow
-          key={entry.kind === 'status' ? `status:${String(index)}` : `${entry.kind}:${entry.id}`}
-          entry={entry}
-          live={running && index === trail.length - 1}
-        />
-      ))}
+      {/*
+       * 行由 `@topos/ui` 的 `ProcessSteps` 画：工具与思考是转录同一张过程卡，段落是同一种正文容器；
+       * 收尾后封存的历史卡在回放里用的也是它。
+       */}
+      <ProcessSteps steps={trail} live={running} omitted={props.omitted} />
     </div>
   );
 }
@@ -456,7 +403,9 @@ export function TeamMemberCard(props: { member: TeamMemberRow }) {
               {reason}
             </p>
           )}
-          {trail.length === 0 ? null : <Trail trail={trail} running={running} />}
+          {trail.length === 0 ? null : (
+            <Trail trail={trail} running={running} omitted={member.trailOmitted} />
+          )}
           {body === undefined || body.trim() === '' ? null : (
             /*
              * **结论是 markdown，不是纯文本。** 成员写回来的东西与子代理报告、助手正文

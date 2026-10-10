@@ -176,7 +176,27 @@ export const DISPLAY_FILE_STATUSES = ['current', 'superseded'] as const;
 export type DisplayFileStatus = (typeof DISPLAY_FILE_STATUSES)[number];
 
 /**
- * 正文块。**六种，不许递归**——块里不能再套块（`files` 由 U14、`derived-session` 由 U11 加入）。
+ * 过程步骤块里的一步（C8-6）：一段已经收尾的执行过程按步骤摆——一段话、一次工具调用、一句状态。
+ *
+ * 工具调用不预先摘要：`frames` 是它的协议工具帧原样（`tool.pending` / `tool.started` /
+ * `tool.progress` / `tool.finished`，进度帧可带 `omitted` 自报压缩掉的字数），界面按与转录同一份
+ * 折法折成一行、用转录同一张过程卡画——同一次调用在转录里与在卡里长得一样。
+ */
+export type DisplayStep =
+  | { readonly kind: 'text'; readonly text: string; readonly thinking?: true | undefined }
+  | {
+      readonly kind: 'tool';
+      readonly id: string;
+      readonly frames: readonly Readonly<Record<string, unknown>>[];
+    }
+  | { readonly kind: 'status'; readonly text: string; readonly level: 'info' | 'warn' };
+
+/** 一个步骤块至多这么多步；更早的由 owner 截掉并在 `omitted` 里说出省了几步。 */
+export const DISPLAY_STEPS_LIMIT = 50;
+
+/**
+ * 正文块。**七种，不许递归**——块里不能再套块（`files` 由 U14、`derived-session` 由 U11、`steps` 由
+ * C8-6 加入：成员卡收尾后封存的历史卡要在回放里还原那条执行导轨）。
  *
  * 这个闭集是从界面上已经存在的五张卡倒推出来的（论证在 `topos-app/src/presentation.ts`
  * 的文件头），不是设计出来的。**要加第五种必须先有一张现存的卡需要它**，且渲染器那边
@@ -200,6 +220,12 @@ export type DisplayBlock =
    * 命令行逐份打 `名称 · 大小`。
    */
   | { readonly kind: 'files'; readonly files: readonly DisplayFile[] }
+  /** 过程步骤（C8-6）：`omitted` 是截掉的更早步数（缺席即没截）。 */
+  | {
+      readonly kind: 'steps';
+      readonly steps: readonly DisplayStep[];
+      readonly omitted?: number | undefined;
+    }
   | DerivedSessionBlock;
 
 /**

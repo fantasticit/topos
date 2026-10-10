@@ -3,6 +3,7 @@ import {
   type AgentEventsPresentationV1,
 } from './agent-events-presentation.js';
 import { isDerivedSessionId } from './derived-session.js';
+import { displayStepsBlockOf } from './steps-block.js';
 import {
   DISPLAY_FILE_STATUSES,
   DISPLAY_MARKS,
@@ -271,6 +272,9 @@ function displayBlockOf(value: unknown): boolean {
   }
   if (kind === 'derived-session') {
     return derivedSessionBlockOf(raw);
+  }
+  if (kind === 'steps') {
+    return displayStepsBlockOf(raw);
   }
   return listBlockOf(raw, kind);
 }

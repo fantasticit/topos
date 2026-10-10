@@ -8,6 +8,7 @@ import {
   type ItemsContext,
 } from '@/features/conversation/ui/transcript/PresentationItems.js';
 import { DerivedSessionLogEntry } from '@/features/conversation/ui/transcript/DerivedSessionLogView.js';
+import { ProcessSteps } from '@topos/ui/shared/ui/ProcessSteps.js';
 import { ProcessShell } from '@/features/conversation/ui/transcript/ProcessShell.js';
 import processStyles from '@topos/ui/shared/ui/process-card.module.css';
 import { seededIdentityOf } from '@/shared/lib/agent-identity.js';
@@ -199,6 +200,14 @@ function Block(props: { block: PresentationBlock; context: ItemsContext }) {
   }
   if (block.kind === 'items') {
     return <ItemsBlock items={block.items} context={props.context} />;
+  }
+  if (block.kind === 'steps') {
+    // 封存的执行导轨：与插件卡片里实时那一份同一个组件（工具与思考是转录同一张过程卡）。
+    return (
+      <div className={styles.steps} data-presentation-block="steps">
+        <ProcessSteps steps={block.steps} omitted={block.omitted} />
+      </div>
+    );
   }
   return null;
 }

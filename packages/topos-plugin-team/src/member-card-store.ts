@@ -262,6 +262,7 @@ function createBook(): MemberCardBook {
       }
       const folded = foldTrail(existing?.trail, frame.entry, ledger);
       const kept = team ?? existing?.team;
+      const omitted = (existing?.trailOmitted ?? 0) + folded.dropped;
       const card: MemberCardPayload = {
         ...(existing ?? { expert: '', task: '', status: 'running' }),
         id,
@@ -269,6 +270,7 @@ function createBook(): MemberCardBook {
         workItemId: frame.workItemId,
         ...(kept === undefined ? {} : { team: kept }),
         ...(folded.trail.length === 0 ? {} : { trail: folded.trail }),
+        ...(omitted === 0 ? {} : { trailOmitted: omitted }),
       };
       remember(card);
       return folded.changed ? card : undefined;
@@ -295,6 +297,7 @@ function createBook(): MemberCardBook {
         workItemId,
         ...(kept === undefined ? {} : { team: kept }),
         ...(existing?.trail === undefined ? {} : { trail: existing.trail }),
+        ...(existing?.trailOmitted === undefined ? {} : { trailOmitted: existing.trailOmitted }),
       };
       remember(card);
       return card;
@@ -325,13 +328,29 @@ export function memberCardBookOf(sessionId: string): MemberCardBook {
 
 /**
  * 成员帧出口外面套一层：帧照发，随后发这一位的整张卡。团队名进卡（界面据它读黑板）。
+ *
+ * `seal`：一位成员在一项工作上**收尾**（报告或终态）时交出那张卡的封存历史事件（`member-history.ts`）。
+ * 同一拍里先后到的终态与报告只封一次（取最后那份），同一张卡也只封一次——卡在实时阶段只是实时卡
+ * 实例（不进日志），回放靠这一条。
  */
 export function withMemberCards(
   emit: AgentEventSink,
   sessionId: string,
   team?: string,
+  seal?: (card: MemberCardPayload) => void,
 ): AgentEventSink {
   const book = memberCardBookOf(sessionId);
+  const sealed = new Set<string>();
+  const pending = new Map<string, MemberCardPayload>();
+  const flush = (): void => {
+    for (const [id, card] of pending) {
+      pending.delete(id);
+      if (!sealed.has(id)) {
+        sealed.add(id);
+        seal?.(card);
+      }
+    }
+  };
   return (event) => {
     /*
      * 过程条目只并进卡、不往下传：成员的执行过程只在它自己的卡里出现，不作为原始帧进团长的帧流
@@ -347,8 +366,15 @@ export function withMemberCards(
     }
     emit(event);
     const card = book.apply(event, team);
-    if (card !== undefined) {
-      emit(memberCardFrameOf(card));
+    if (card === undefined) {
+      return;
+    }
+    emit(memberCardFrameOf(card));
+    if (seal !== undefined && card.status !== 'running' && !sealed.has(card.id)) {
+      if (pending.size === 0) {
+        queueMicrotask(flush);
+      }
+      pending.set(card.id, card);
     }
   };
 }
