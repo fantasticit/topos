@@ -98,8 +98,9 @@ describe('externalFileReferences', () => {
     const unavailable = libraryOf(async () => {
       throw new ExternalFileLibraryUnavailableError();
     });
+    const failure = new Error('fixture-disk');
     const broken = libraryOf(async () => {
-      throw new Error('磁盘坏了');
+      throw failure;
     });
 
     const absentMessage = await externalFileReferences(
@@ -118,7 +119,7 @@ describe('externalFileReferences', () => {
     expect(unavailableMessage).toBe(absentMessage);
     await expect(
       externalFileReferences(fixture.owner, '@file{lib-1}', 'local', broken),
-    ).rejects.toThrow('磁盘坏了');
+    ).rejects.toBe(failure);
   });
 
   it('一次超过 16 份引用时拒绝，一份副本都不写', async () => {
