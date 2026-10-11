@@ -1236,8 +1236,9 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **Team 界面里的 antd 按钮不吃 App 的 `antd-button.css` 全局覆盖**（C6-6，既有形态延续到新界面）：插件 iframe 只加载
   `tokens.css` 与本插件样式，hover 边框宽度钉在同一组变量上那条规则到不了这里（协作页面板从前就是这样）；成员卡样式表里
   已守住「不写 `border: 0 / none`」。
-- **`@topos/ui` 仍持有成员语义的 DTO 与措辞表**（`SummonCard.people.role`、`ASSIGNEE_LABELS['topos.team.member']`、
-  `processIdentityOf({ kind: 'member' })`）：用例已随模块迁进 `@topos/ui`，归属随 D1 再定。
+- ~~**`@topos/ui` 仍持有成员语义的 DTO 与措辞表**~~ **已关闭（D1，`af6393928`）**：名单行主理人判定改中性布尔 `lead`，
+  `memberIdentityOf` 并入 `seededIdentityOf`，零生产者的 `kind: 'member'` 分支与 `PROCESS_KIND_LABELS` 删除、「成员」退路词迁回
+  Team 成员卡；`ASSIGNEE_LABELS['topos.team.member']` 在本基线已不存在。
 - **命令行子代理行改按 G2 通用规则**（C5）：开始帧也打一行、收尾只摆结论首行、`topos replay` 历史行只有「称呼 · 终态」，
   不再逐字重放报告全文。
 - **会话检视列「任务」分区保留为 App 原生的通用活动分区**（C4，偏离 G 文档 K9，主会话 2026-10-08 已接受）。
@@ -1282,7 +1283,13 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   调用」这一档，App 理论上也能经 `plugin.call` 调 `library.publish-file`（只能写入调用方给的字节，不读路径）。
   需要时另立「调用方限定」的声明位。
 - **后台服务启用集合仍由 Host 外部推送**（G3）：`setEnabledPluginIds` 的 `runnable` 集合与 registry
-  的 active 状态双轨并存，D1 把启用判定迁入 plugin-runtime 时收成一处。
+  的 active 状态双轨并存。D1 已把集合的**计算**收成一处（`resolvePluginEnablement` 的 `requested` / `runnable`），
+  推送仍由 Host 在开放监听前与每次拨动后做（`refreshPluginBackgroundServices`）。
+- **CLAUDE.md / AGENTS.md 第 49 行仍写「十三个全部进 `CAPABILITY_BLOCKS`」与 `capability.set-model`**（D1 遗留）：
+  项目指令文件由用户改，实现代理不改；应改为「启用判定只有 `resolvePluginEnablement` 一处」与 `plugin.set-model`。
+- **桌面端「环境变量压过钉死」**（D1 偏差，design §23.26）：此前桌面端钉死压过环境变量；只在部署方显式设置钉死插件的环境键时可见。
+- **桌面端仍不读清单 `defaultEnabled`**（D1，与迁移前一致）：偏好表只记关掉的那些，桌面端为每个插件给出显式偏好；
+  将来随仓出现 `defaultEnabled: false` 的插件时，落盘格式需加「显式打开」一栏。
 - **v1 会话与历史所有权账本留在盘上**（B1 引入）：`<ws>/sessions/` 下的 v1 会话不再被列出、读取或写入，
   `<home>/users/<u>/security/legacy-ownership` 也不再被创建或读取；两处都不删除用户数据，也没有任何迁移
   或"打开旧会话"的入口。会话统计与列表从 v2 起重新计数。
