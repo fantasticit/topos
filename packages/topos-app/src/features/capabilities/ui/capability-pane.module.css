@@ -115,16 +115,6 @@
   overflow-wrap: anywhere;
 }
 
-/* 包名走等宽：那是他拿去写配置、去搜的那个词，不是一句话。 */
-.id {
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  color: hsl(var(--foreground) / 0.45);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .badge {
   flex-shrink: 0;
   white-space: nowrap;

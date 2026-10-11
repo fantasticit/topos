@@ -67,7 +67,7 @@ export function CapabilityModelDialog(props: {
             <CapabilityGlyph icon={props.block.icon} size={18} />
           </span>
           <span>
-            <strong>{props.block.title ?? props.block.packageName} · 模型配置</strong>
+            <strong>{props.block.title ?? '未命名插件'} · 模型配置</strong>
             <small>{props.block.packageName}</small>
           </span>
         </span>

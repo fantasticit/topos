@@ -1210,7 +1210,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   - [x] 10.15a 能力块退役（非界面）：启用判据迁入 `resolvePluginEnablement`，Host / CLI 两个组合根接线，`capability.*` →
         `plugin.list` 启用栏 + `plugin.set-enabled` / `plugin.set-model`（design §23.26）
   - [x] 10.15b S-APP-29 UX 初稿与 spec 就绪（内置插件卡不再显示包级标识，design §23.26，状态：初稿）
-  - [ ] 10.15c S-APP-29 界面实现与对照验收
+  - [x] 10.15c S-APP-29 界面实现与对照验收（design §23.26 实现验收）
 
 依赖：A1→{A2,A3,A4,B1}；G 依赖 A1、B1；C 各片依赖 G；D1 最后。合计约 49–80 亿（不含 C9）。
 

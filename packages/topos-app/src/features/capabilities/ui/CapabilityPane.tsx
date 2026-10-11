@@ -110,8 +110,8 @@ function CapabilityCard(props: {
             <CapabilityGlyph icon={block.icon} />
           </span>
           <span className={styles.title}>
-            <span className={styles.name}>{block.title ?? block.packageName}</span>
-            <span className={styles.id}>{block.packageName}</span>
+            {/* 只用清单显示名；包名是内部标识，只留在机器属性上（design §23.26 S-APP-29）。 */}
+            <span className={styles.name}>{block.title ?? '未命名插件'}</span>
           </span>
           <CapabilityBadge block={block} />
         </header>

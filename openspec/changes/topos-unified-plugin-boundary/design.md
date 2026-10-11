@@ -3926,4 +3926,12 @@ Work，必须随删，而 Host / CLI 仍以生产依赖 External（运行时门�
 验收映射：亮 / 暗、390px 窄窗口无横向溢出（渲染脚本自检）；键盘焦点顺序因少了一个非交互节点而不变；长名称照旧在标题行内省略。
 不含规则判定不了的产品问题。
 
+**实现验收（S-APP-29）**：`IMPL=1 node assets/render-d1-capability-card.mjs` 截实现真身，脚本自检名称下不再有第二行、亮 / 暗 /
+390px 无横向溢出；与设计图逐卡对照一致（名称、说明、徽标、原因段、模型摘要、开关位置不变，卡片收短一行）。缺显示名时的退路由
+包名改为「未命名插件」（清单 title 必填，真机走不到；模型配置弹窗标题同改）。
+
+![S-APP-29 实现验收（亮）](assets/ux-d1-capability-card-impl-light.png)
+![S-APP-29 实现验收（暗）](assets/ux-d1-capability-card-impl-dark.png)
+![S-APP-29 实现验收 390px（亮）](assets/ux-d1-capability-card-impl-narrow-light.png)
+
 **`@topos/ui` 成员语义（同片，非界面）**：见 tasks §10.15 已知口子更新；不改任何像素。

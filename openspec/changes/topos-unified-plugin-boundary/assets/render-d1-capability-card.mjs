@@ -8,6 +8,9 @@
  * 现状：截「插件」页内置插件一组的真身。目标：同一屏上只去掉名称下那一行包级标识
  * （`[data-capability] header` 标题列的第二行），其余一个像素都不动——这正是本次改动的全部。
  * 两张截图并排合成一张「现状 / 目标」对照图。
+ *
+ * `IMPL=1`：界面实现之后截实现真身（不删任何节点），输出 `ux-d1-capability-card-impl-*.png`
+ * 作「实现验收」，与上面的「设计」图对照；实现后若仍找得到名称下第二行即报错。
  */
 import { createRequire } from 'node:module';
 
@@ -21,6 +24,30 @@ const out = (name) => new URL(name, import.meta.url).pathname;
 const origin = process.env.PREVIEW_ORIGIN ?? 'http://127.0.0.1:5397';
 const WIDE = { width: 1440, height: 1800 };
 const NARROW = { width: 390, height: 4200 };
+const IMPL = process.env.IMPL === '1';
+
+/** 实现验收：名称下不应再有第二行。 */
+async function implShot(browser, scheme, viewport, name) {
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+  await page.goto(`${origin}/app.html?route=plugins&scheme=${scheme}`);
+  await page.waitForSelector('[data-capability]');
+  await page.evaluate(() => globalThis.document.fonts.ready);
+  await noOverflow(page, `${scheme} ${String(viewport.width)} 实现`);
+  const stray = await page.evaluate(
+    () =>
+      [...globalThis.document.querySelectorAll('[data-capability] header')].filter(
+        (header) => (header.children[1]?.children.length ?? 0) > 1,
+      ).length,
+  );
+  if (stray > 0) {
+    throw new Error(`实现后仍有 ${String(stray)} 张卡在名称下多一行`);
+  }
+  await page
+    .locator('[data-capability-group]')
+    .first()
+    .screenshot({ path: out(name) });
+  await page.close();
+}
 
 async function noOverflow(page, label) {
   const overflow = await page.evaluate(
@@ -84,22 +111,28 @@ async function compose(browser, shots, scheme, name, width) {
 
 const browser = await chromium.launch();
 try {
-  for (const scheme of ['light', 'dark']) {
+  if (IMPL) {
+    await implShot(browser, 'light', WIDE, 'ux-d1-capability-card-impl-light.png');
+    await implShot(browser, 'dark', WIDE, 'ux-d1-capability-card-impl-dark.png');
+    await implShot(browser, 'light', NARROW, 'ux-d1-capability-card-impl-narrow-light.png');
+  } else {
+    for (const scheme of ['light', 'dark']) {
+      await compose(
+        browser,
+        await capture(browser, scheme, WIDE),
+        scheme,
+        `ux-d1-capability-card-v1-${scheme}.png`,
+        2400,
+      );
+    }
     await compose(
       browser,
-      await capture(browser, scheme, WIDE),
-      scheme,
-      `ux-d1-capability-card-v1-${scheme}.png`,
-      2400,
+      await capture(browser, 'light', NARROW),
+      'light',
+      'ux-d1-capability-card-v1-narrow-light.png',
+      900,
     );
   }
-  await compose(
-    browser,
-    await capture(browser, 'light', NARROW),
-    'light',
-    'ux-d1-capability-card-v1-narrow-light.png',
-    900,
-  );
 } finally {
   await browser.close();
 }

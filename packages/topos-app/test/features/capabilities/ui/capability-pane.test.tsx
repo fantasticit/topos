@@ -159,7 +159,7 @@ describe('能力块列表', () => {
     ).toBe('brain');
   });
 
-  it('每一块画一行，且都标着自己是哪个包——用户要拿这个词去搜、去写配置', () => {
+  it('每一块画一行，包名只留在机器属性上', () => {
     render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} />);
 
     expect(
@@ -173,6 +173,23 @@ describe('能力块列表', () => {
       '@fixture/plugin-locked',
       '@fixture/plugin-pinned',
     ]);
+  });
+
+  /** S-APP-29（design §23.26）：卡面只用清单显示名，包名与能力键是内部标识，不上屏。 */
+  it('卡面上不出现插件包名或能力键', () => {
+    render(
+      <CapabilityPane
+        capabilities={capabilityRowsOf(
+          WIRE.map((row) => ({ ...row, title: `显示名-${row.id.length}` })),
+        )}
+      />,
+    );
+
+    for (const card of document.querySelectorAll('[data-capability]')) {
+      const text = card.textContent ?? '';
+      expect(text).not.toContain(card.getAttribute('data-capability-package') ?? '\u0000');
+      expect(text).not.toContain(card.getAttribute('data-capability') ?? '\u0000');
+    }
   });
 
   /**
