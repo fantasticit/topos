@@ -10,7 +10,7 @@ import type { EnvTable } from './config.js';
 
 /**
  * 激活前的单个插件裁决：在整张候选表上求判据再取这一个（依赖级联与「钉死项的必需依赖强制开启」
- * 都要整张表）。只给单个清单时只判它自己那一档。
+ * 都要整张表）。只给单个清单时同样按级联判：运行期依赖指向缺席插件即不激活。
  */
 export function cliPluginEnabled(
   manifest: ToposPluginManifest,
@@ -19,7 +19,7 @@ export function cliPluginEnabled(
 ): boolean {
   const { states } = resolvePluginEnablement({ manifests: candidates, environment: env });
   const state = states.find((one) => one.pluginId === manifest.id);
-  return candidates.length === 1 ? (state?.selfEnabled ?? false) : (state?.enabled ?? false);
+  return state?.enabled ?? false;
 }
 
 /** 一次运行的启用快照与进程启动使用同一判据。 */

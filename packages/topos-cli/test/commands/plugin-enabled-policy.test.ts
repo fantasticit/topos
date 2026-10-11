@@ -88,3 +88,9 @@ it('激活裁决在整张候选表上判：钉死项的必需依赖不被环境�
   expect(cliPluginEnabled(base, env, [base, pinnedKeeper])).toBe(true);
   expect(cliPluginEnabled(base, env, [base, keeper])).toBe(false);
 });
+
+it('单个清单也按级联判：运行期依赖指向缺席插件时不激活', () => {
+  const orphan = manifest('@fixture/orphan', [], undefined, ['@fixture/absent']);
+
+  expect(cliPluginEnabled(orphan, {})).toBe(false);
+});
