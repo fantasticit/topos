@@ -42,11 +42,13 @@ function machO(cpu: keyof typeof MACHO_CPU): Buffer {
   return bytes;
 }
 
-function fatMachO(cpus: readonly (keyof typeof MACHO_CPU)[]): Buffer {
-  const bytes = Buffer.alloc(64);
-  bytes.writeUInt32BE(0xcafebabe, 0);
+function fatMachO(cpus: readonly (keyof typeof MACHO_CPU)[], wide = false): Buffer {
+  // 64 位 fat 头（cafebabf）每个架构条目 32 字节，32 位的是 20 字节。
+  const stride = wide ? 32 : 20;
+  const bytes = Buffer.alloc(8 + cpus.length * stride + 16);
+  bytes.writeUInt32BE(wide ? 0xcafebabf : 0xcafebabe, 0);
   bytes.writeUInt32BE(cpus.length, 4);
-  cpus.forEach((cpu, index) => bytes.writeUInt32BE(MACHO_CPU[cpu], 8 + index * 20));
+  cpus.forEach((cpu, index) => bytes.writeUInt32BE(MACHO_CPU[cpu], 8 + index * stride));
   return bytes;
 }
 
@@ -86,6 +88,16 @@ describe('按文件头认原生二进制', () => {
   it.each([
     ['Mach-O arm64', machO('arm64'), { format: 'macho', cpus: ['arm64'] }],
     ['universal Mach-O', fatMachO(['x64', 'arm64']), { format: 'macho', cpus: ['x64', 'arm64'] }],
+    [
+      '64 位 fat 头的 universal Mach-O',
+      fatMachO(['x64', 'arm64'], true),
+      { format: 'macho', cpus: ['x64', 'arm64'] },
+    ],
+    [
+      '三个架构的 64 位 fat 头（末项超过 64 字节也要读到）',
+      fatMachO(['x64', 'x64', 'arm64'], true),
+      { format: 'macho', cpus: ['x64', 'x64', 'arm64'] },
+    ],
     ['PE x64', pe('x64'), { format: 'pe', cpus: ['x64'] }],
     ['ELF arm64', elf('arm64'), { format: 'elf', cpus: ['arm64'] }],
   ])('%s', async (_label, bytes, kind) => {

@@ -21,7 +21,7 @@ import { open, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 /** 头部读这么多就够判格式与架构（PE 的 `e_lfanew` 指向更远处时另读）。 */
-const HEAD_BYTES = 64;
+const HEAD_BYTES = 256;
 
 const MACHO_CPU = Object.freeze({ 0x0100000c: 'arm64', 0x01000007: 'x64' });
 const PE_MACHINE = Object.freeze({ 0x8664: 'x64', 0xaa64: 'arm64', 0x014c: 'ia32' });
@@ -57,18 +57,24 @@ function machOThin(head) {
 /**
  * universal（fat）Mach-O 与 Java class 文件同用 `cafebabe`。Java 在第 4–7 字节放版本号
  * （主版本 ≥ 45），fat 头在那里放架构数（实际不超过个位数），以此区分。
+ * 64 位 fat 头用 `cafebabf`（Java 不用），每个架构条目 32 字节而不是 20 字节。
  */
 function machOFat(head) {
-  if (head.length < 8 || head.readUInt32BE(0) !== 0xcafebabe) {
+  if (head.length < 8) {
     return undefined;
   }
+  const magic = head.readUInt32BE(0);
+  if (magic !== 0xcafebabe && magic !== 0xcafebabf) {
+    return undefined;
+  }
+  const stride = magic === 0xcafebabf ? 32 : 20;
   const count = head.readUInt32BE(4);
   if (count === 0 || count > 20) {
     return undefined;
   }
   const cpus = [];
-  for (let index = 0; index < count && 8 + index * 20 + 4 <= head.length; index += 1) {
-    cpus.push(MACHO_CPU[head.readUInt32BE(8 + index * 20)] ?? 'unknown');
+  for (let index = 0; index < count && 8 + index * stride + 4 <= head.length; index += 1) {
+    cpus.push(MACHO_CPU[head.readUInt32BE(8 + index * stride)] ?? 'unknown');
   }
   return { format: 'macho', cpus };
 }
