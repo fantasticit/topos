@@ -1,13 +1,13 @@
-# 硬切 handoff（2026-10-10）
+# 硬切 handoff（2026-10-10，2026-10-11 更新至 D1 完成）
 
-> 接手前先读：本文件 → `design.md` §23（硬切裁决与各片落地记录，§23.1–23.25）→ `tasks.md` §10 与
+> 接手前先读：本文件 → `design.md` §23（硬切裁决与各片落地记录，§23.1–23.27）→ `tasks.md` §10 与
 > 「已知口子（§10）」→ `migration-ledger.md`。本文件只记当前状态与接手方式，裁决理由以 design 为准。
 
 ## 1. 一句话现状
 
 旧 `toposKernel` 轨、installed 来源、协议 v1 解释层与历史 compat 链已整块删除；26 个迁移对象中
 **25 个关闭**（本轮新关 Workflow、Context、Memory、Artifact、Subagent、Team、External Agent、Work），
-**Desktop Pet 按用户裁决本轮延后**（唯一待迁出）。剩余工作是 D1 横切收尾与 C9。
+**Desktop Pet 按用户裁决本轮延后**（唯一待迁出）。D1 横切收尾已完成，剩余是 C9 与桌面端打包验收。
 
 ## 2. 分支与 PR
 
@@ -43,28 +43,19 @@
 
 ## 4. 剩余工作（建议顺序）
 
-1. **D1 横切收尾**（tasks §10.15），清单以 tasks「已知口子（§10）」与 `diagnostics/hardcut-c9-d1.md` 为准，主要有：
-   - `host-capabilities.ts` 启用判定迁入 plugin-runtime，`capability.*` 三条 RPC 并入 `plugin.*`，
-     `CAPABILITY_BLOCKS` 退役；
-   - `@topos/ui` 仍持有成员语义（`SummonCard.people.role`、`processIdentityOf({kind:'member'})` 等）；
-   - 能力卡名称下显示包级标识（违反措辞规则）；
-   - ~~插件 surface 内的确认气泡 Esc 认领目前由 Memory 自带 `OwnedPopconfirm`，应下沉为 ui-api 通用组件~~（已下沉为
-     `@topos/ui/shared/ui/OwnedPopconfirm.js`，design §23.26）；
-   - ~~surface 槽统一加载超时常量~~（已立，design §23.26）；G5 检视分区槽仍零生产贡献；
-   - Tauri `topos-plugin` scheme/CSP；`scope/home.ts` 的 `pluginsDir`；`thirdParty`、`guardModelVisibleProjector`、
-     `extensionEventType` 去留；插件伪造投影无告警出口；
-   - ~~「仅限插件间调用」的 control 档~~（已立 `declares.peerOnlyControls`，design §23.26）；
-   - 推送前独立审查（2026-10-10）留下的可选项：插件间调用授权只到「声明了依赖」粒度，未到方法级
-     （`plugin-runtime/src/plugin-peer-access.ts:58-68`）；~~surface 会话表只在访问时清过期项，长跑会积累~~
-     （已改为签发前清理，design §23.26）；公开队列快照原样回显所有 owner 的 `annotations`
-     （`host/src/types.ts:94`，目前无经 surface 泄露的路径）；
-   - acceptance `test/host/external-delegation.test.ts`「主 Agent 委派后确实启动进程…」在负载约 24 时偶发
-     「请先停止任务，再审阅或合入」（用例在任务停止前取 diff，等待条件未对准前置状态），低负载单跑 6/6 通过，
-     根因未修；
-   - 删除已零消费者的旧式 control 类型 `@topos/core/plugin-control` 的 `ControlContribution<Context>`（旧式形状曾让
-     Team 的 agent/team control 拿到 `ToposHost` 全量对象，已由 `0aeec4e4a`、`08d40d2bc`、`5e91ca07a` 封死：调用期只认
-     平台契约，激活期不合格即 `PLUGIN_CONTRIBUTION_INVALID`）；
-   - 收尾时对全部已关闭插件跑一轮 `--closure` 与 `--empty` 终验。
+D1 横切收尾**已完成**（2026-10-11，三片 tidy / surface / capabilities 合入并经三轮增量审查，见 design §23.26、
+§23.27）：`CAPABILITY_BLOCKS` 与 `host-capabilities.ts` 退役，启用判定统一为 plugin-runtime 的
+`resolvePluginEnablement`，`capability.*` 并入 `plugin.*`（`plugin.set-enabled` / `plugin.set-model`）；钉死项及其
+必需依赖（含传递）永远开启，环境变量与旧偏好关不掉，被依赖的卡片锁定并说明原因；能力卡不再显示包名；
+`@topos/ui` 去成员语义；surface 统一 10 秒加载超时、会话表签发前清理、`declares.peerOnlyControls`、通用
+`OwnedPopconfirm`；旧式 control 类型、`pluginsDir`、`thirdParty` 删除；插件伪造投影有诊断出口；控制面断开即中止
+插件调用；审阅入口等待执行收尾（修复刚完成任务被误拒）。D1 之后仍开放的小项：
+
+1. **可选遗留**：插件间调用授权只到「声明了依赖」粒度、未到方法级（`plugin-runtime/src/plugin-peer-access.ts`）；
+   公开队列快照原样回显所有 owner 的 `annotations`（`host/src/types.ts`，目前无经 surface 泄露的路径）；
+   `SURFACE_LOAD_TIMEOUT_MS` 从请求会话起算，Windows 冷启动加杀毒扫描时 management 类界面有误判超时余地，
+   可考虑改为从 iframe load 起算握手；G5 检视分区槽仍零生产贡献；各插件 Dropdown 菜单的 Esc 行为与
+   External Agent 弹出层未核实；Tauri `topos-plugin` scheme/CSP 未动。
 2. **C9 Desktop Pet**（用户裁决延后）：需另立 change 设计通用插件窗口能力与 signed companion；
    先做 WKWebView/WebView2 透明叠加实证。桌宠素材约占发行目录 1.1 GB。
 3. **桌面端打包验收**：`tauri://` 父源是否为安全上下文未核实（surface 已改用 `getRandomValues`，
@@ -113,3 +104,10 @@
 - 删包终验：`--empty` 通过；`@topos/plugin-work --closure`（连带删除 context、external-agent、memory、subagent、team、
   workflow）全部步骤通过；`@topos/plugin-external-agent --closure` 在 C8-7 分支上通过。
 - 推送时的 pre-push 完整门禁结果以 PR 描述为准。
+
+D1 合入后（2026-10-11，集成分支 6abfdecab 起至推送 HEAD）：`external-delegation` 偶发根因已修（`815ab9dd5`：终态先落盘、
+执行后摘除，审阅入口等待收尾）；D1 三片合入后完整验证 0 失败——`pnpm -r test` 16983 通过、`pnpm -r test:coverage` 0 失败、
+acceptance 860 条、`@topos/app` 与 `@topos/plugin-team` test:browser 全过；删包终验 `--empty` 与 work（连带 7 包）、
+artifact、external-agent、memory 各自 `--closure` 全部通过。其后的增量（钉死项回退与依赖强制开启、`plugin.set-enabled`
+参数校验、装载期拒绝坏模型槽与重复能力键、`requiredBy` 锁定、CLI 全清单级联、非宿主错误走兜底句）各自补测与变异，
+经三轮独立审查「可推送」。
