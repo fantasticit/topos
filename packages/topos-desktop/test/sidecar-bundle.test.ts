@@ -842,6 +842,8 @@ describe('打包用哪一份 Node', () => {
         binariesDir: target,
         env: { TOPOS_NODE_VERSION: 'v22.17.0' },
         sidecarDir: target,
+        // 落点必须指进临时目录：缺省是真实的 src-tauri/plugin-catalog，铺完后的原生二进制门禁会扫它。
+        pluginCatalogDir: target,
         stageNodeBinary: async () => path.join(target, 'topos-host.exe'),
         stagePluginCatalog: async () => target,
         stageSidecar: async () => target,

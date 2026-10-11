@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -22,7 +22,12 @@ afterEach(async () => {
   );
 });
 
-async function plugin(root: string, directory: string, name: string): Promise<void> {
+async function plugin(
+  root: string,
+  directory: string,
+  name: string,
+  extra: Readonly<Record<string, unknown>> = {},
+): Promise<void> {
   const packageRoot = path.join(root, 'packages', directory);
   await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
   await writeFile(
@@ -34,6 +39,7 @@ async function plugin(root: string, directory: string, name: string): Promise<vo
     JSON.stringify({
       name,
       version: '1.0.0',
+      ...extra,
       toposPlugin: {
         protocol: '1.0',
         runtime: { entry: 'dist/plugin.js' },
@@ -267,5 +273,84 @@ describe('workspace bundled catalog', () => {
     const tampered = await loadBundledPluginCandidates(catalog, catalogRoot);
     expect(tampered.candidates).toEqual([]);
     expect(tampered.rejected).toMatchObject([{ code: 'PLUGIN_DEPENDENCY_DIGEST_MISMATCH' }]);
+  });
+});
+
+function desktopPolicy(name: string): string {
+  return JSON.stringify({
+    version: 1,
+    profiles: {
+      desktop: {
+        plugins: [{ package: name, trusted: true, removable: false, nativeCapabilities: [] }],
+      },
+    },
+  });
+}
+
+async function workspaceAndCatalog(prefix: string): Promise<readonly [string, string]> {
+  const root = await mkdtemp(path.join(os.tmpdir(), `${prefix}-workspace-`));
+  const catalogRoot = await mkdtemp(path.join(os.tmpdir(), `${prefix}-catalog-`));
+  roots.push(root, catalogRoot);
+  return [root, catalogRoot];
+}
+
+/** 在工作区根 node_modules 下放一个最小包；`fields` 合入它的 package.json。 */
+async function npmPackage(
+  root: string,
+  name: string,
+  fields: Readonly<Record<string, unknown>> = {},
+): Promise<void> {
+  const dir = path.join(root, 'node_modules', name);
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    path.join(dir, 'package.json'),
+    JSON.stringify({ name, version: '1.0.0', main: 'index.js', ...fields }),
+  );
+  await writeFile(path.join(dir, 'index.js'), 'module.exports = 1;\n');
+}
+
+describe('catalog 的原生可选依赖按目标平台选', () => {
+  async function nativeFanOut(root: string, installed: readonly string[]): Promise<void> {
+    await plugin(root, 'selected', '@fixture/selected', {
+      dependencies: { 'native-parent': '1.0.0' },
+    });
+    await npmPackage(root, 'native-parent', {
+      optionalDependencies: { 'native-fakeos-a': '1.0.0', 'native-fakeos-b': '1.0.0' },
+    });
+    for (const variant of installed) {
+      await npmPackage(root, `native-${variant}`, { os: [variant], cpu: ['x64'] });
+    }
+  }
+
+  it('铺的是目标平台那一份，不是构建机那一份', async () => {
+    const [root, catalogRoot] = await workspaceAndCatalog('topos-native-target');
+    await nativeFanOut(root, ['fakeos-a', 'fakeos-b']);
+
+    await stageWorkspaceBundledPluginCatalog(
+      root,
+      desktopPolicy('@fixture/selected'),
+      'desktop',
+      catalogRoot,
+      { target: { os: 'fakeos-b', cpu: 'x64' } },
+    );
+    const modules = await readdir(path.join(catalogRoot, 'node_modules'));
+
+    expect(modules).toContain('native-fakeos-b');
+    expect(modules).not.toContain('native-fakeos-a');
+  });
+
+  it('目标平台那一份没装时当场报错，不静默铺一棵到目标机器上加载即炸的树', async () => {
+    const [root, catalogRoot] = await workspaceAndCatalog('topos-native-missing');
+    await nativeFanOut(root, ['fakeos-a']);
+
+    await expect(
+      stageWorkspaceBundledPluginCatalog(
+        root,
+        desktopPolicy('@fixture/selected'),
+        'desktop',
+        catalogRoot,
+        { target: { os: 'fakeos-b', cpu: 'x64' } },
+      ),
+    ).rejects.toThrow(/native-fakeos-b/u);
   });
 });

@@ -134,6 +134,7 @@ export {
 export {
   generateWorkspaceBundledPluginCatalog,
   stageWorkspaceBundledPluginCatalog,
+  type StageWorkspaceBundledPluginCatalogOptions,
 } from './workspace-catalog.js';
 export {
   stageRuntimeDependencies,

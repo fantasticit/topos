@@ -39,6 +39,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { assertNativeBinariesMatchTarget } from './native-binary-gate.mjs';
 import { stageExternalRuntimeDependencies } from './stage-runtime-dependencies.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -131,6 +132,11 @@ function platformOfTriple(triple) {
     return 'win32';
   }
   return triple.includes('darwin') ? 'darwin' : 'linux';
+}
+
+/** 三元组 → 依赖铺设按哪个平台裁决可选原生包（与 package.json 的 `os` / `cpu` 同一口径）。 */
+export function dependencyTargetOf(triple) {
+  return { os: platformOfTriple(triple), cpu: triple.startsWith('aarch64') ? 'arm64' : 'x64' };
 }
 
 /** 受限令牌启动器的包名（`topos-windows-runnable` D-W6）。 */
@@ -266,14 +272,27 @@ function desktopCatalogPackageNames() {
   );
 }
 
-/** 生成独立 catalog 物理根；插件字节不再靠 Host 依赖闭包进入 sidecar。 */
-export async function stagePluginCatalog(target = PLUGIN_CATALOG_DIR) {
+/**
+ * 生成独立 catalog 物理根；插件字节不再靠 Host 依赖闭包进入 sidecar。
+ *
+ * **三元组必须传下来**：catalog 的依赖闭包里有按平台分发的原生包（sharp、koffi），
+ * 不传就按构建机裁决——交叉打 Windows 包时装进去的是 darwin-arm64 的 Mach-O。
+ */
+export async function stagePluginCatalog(target = PLUGIN_CATALOG_DIR, triple = hostTriple()) {
   // `prepare-bundle` 会先加载本模块、再构建运行时包。这里必须延迟加载产物，
   // 否则干净检出尚无 `dist/` 时，连构建步骤本身都进不去。
   const { stageWorkspaceBundledPluginCatalog } =
     await import('../../topos-plugin-runtime/dist/index.js');
   const policyText = await readFile(PLUGIN_POLICY_FILE, 'utf8');
-  const catalog = await stageWorkspaceBundledPluginCatalog(repoRoot, policyText, 'desktop', target);
+  const catalog = await stageWorkspaceBundledPluginCatalog(
+    repoRoot,
+    policyText,
+    'desktop',
+    target,
+    {
+      target: dependencyTargetOf(triple),
+    },
+  );
   await writeFile(
     path.join(target, 'plugin-catalog.json'),
     `${JSON.stringify(catalog, undefined, 2)}\n`,
@@ -417,10 +436,7 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
     copy,
     repoRoot,
     packages: SIDECAR_PACKAGES,
-    target: {
-      os: platformOfTriple(triple),
-      cpu: triple.startsWith('aarch64') ? 'arm64' : 'x64',
-    },
+    target: dependencyTargetOf(triple),
     // 受限令牌启动器只服务 Windows，而它的清单没有声明 `os`，按可选依赖的平台判定挡不住它。
     // 只在非 Windows 目标上排除：Windows 目标仍由图遍历补齐它的依赖闭包，
     // `stageWindowsLauncher` 再逐环断言并补铺目标平台的原生包。
@@ -577,12 +593,16 @@ export async function buildSidecar(
   const stage = options.stageSidecar ?? stageSidecar;
   const stageNode = options.stageNodeBinary ?? stageNodeBinary;
   const stageCatalog = options.stagePluginCatalog ?? stagePluginCatalog;
+  const assertBinaries = options.assertNativeBinaries ?? assertNativeBinariesMatchTarget;
   const nodeVersion = nodeVersionForStamp(source, env);
   // 三元组要传下去：铺哪一份原生二进制由**目标**决定，不由这台机器决定。
   await stage(sidecarDir, triple);
-  await stageCatalog(pluginCatalogDir);
+  await stageCatalog(pluginCatalogDir, triple);
   const binary = await stageNode(triple, source, binariesDir);
   await writeStamp(triple, sidecarDir, nodeVersion);
+  // 最后一道：整个发行目录里的原生二进制都按文件头核一遍目标格式与架构。
+  // `binaries/` 只核本次放进去的那一件——那个目录里可能还留着别的三元组的旧料。
+  await assertBinaries([sidecarDir, pluginCatalogDir, binary], triple);
   return { sidecar: sidecarDir, pluginCatalog: pluginCatalogDir, binary };
 }
 

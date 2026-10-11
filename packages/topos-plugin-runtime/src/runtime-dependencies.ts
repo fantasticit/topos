@@ -195,14 +195,96 @@ function platformFieldAllows(field: unknown, value: string): boolean {
   return allowed.length === 0 || allowed.includes(value);
 }
 
-async function supportsTarget(
+function platformRestricted(field: unknown): boolean {
+  return Array.isArray(field) && field.length > 0;
+}
+
+type TargetFit = 'neutral' | 'match' | 'foreign';
+
+/** 可选包对目标平台的适配：不限平台、限定且适用、限定但不适用。 */
+async function targetFitOf(
   packageRoot: string,
   target: RuntimeDependencyTarget,
-): Promise<boolean> {
+): Promise<TargetFit> {
   const manifest = await manifestOf(packageRoot);
-  return (
-    platformFieldAllows(manifest.os, target.os) && platformFieldAllows(manifest.cpu, target.cpu)
+  if (
+    !platformFieldAllows(manifest.os, target.os) ||
+    !platformFieldAllows(manifest.cpu, target.cpu)
+  ) {
+    return 'foreign';
+  }
+  return platformRestricted(manifest.os) || platformRestricted(manifest.cpu) ? 'match' : 'neutral';
+}
+
+/** 一个包的可选依赖按目标平台裁决后的结果，用来判断「目标那一份是不是没装」。 */
+interface OptionalOutcome {
+  readonly unresolved: string[];
+  readonly foreign: string[];
+  matched: boolean;
+}
+
+function optionalOutcome(): OptionalOutcome {
+  return { unresolved: [], foreign: [], matched: false };
+}
+
+/**
+ * 按平台分发原生变体的包（sharp → `@img/sharp-<平台>-<架构>`、koffi →
+ * `@koromix/koffi-<平台>-<架构>`）：本机那一份装着、却不适用于目标，同时还有可选依赖
+ * 根本没装、也没有任何一份适用于目标——说明目标平台的那一份就在没装的里面。
+ *
+ * 此时静默跳过等于铺出一棵在目标机器上一加载就炸的树（交叉打包实测撞到过：Windows 包里
+ * 只有 darwin-arm64 的 sharp 与 koffi），因此当场抛。纯粹只为别的平台准备的可选包
+ * （如只在 macOS 上有的 fsevents）没有「未安装的兄弟」，不会误判。
+ */
+function assertTargetVariantInstalled(
+  owner: string,
+  outcome: OptionalOutcome,
+  target: RuntimeDependencyTarget,
+): void {
+  if (outcome.matched || outcome.foreign.length === 0 || outcome.unresolved.length === 0) {
+    return;
+  }
+  throw new Error(
+    `${owner} 按平台分发原生可选依赖：本机装着的 ${outcome.foreign.join('、')} 不适用于目标 ` +
+      `${target.os}-${target.cpu}，而适用于目标的那一份没有安装（未解析：${outcome.unresolved.join('、')}）。` +
+      '装进包里不会报错，到目标机器上一加载就失败。交叉打包前先让 pnpm 装上目标平台的可选依赖' +
+      '（根 package.json 的 pnpm.supportedArchitectures 加入目标 os / cpu 后重跑 pnpm install），' +
+      '或在目标平台上打包。',
   );
+}
+
+/**
+ * 解析一条依赖边并按目标平台裁决。返回 `undefined` 表示这条可选边不进图；
+ * 裁决结果记进 `outcome`，供 {@link assertTargetVariantInstalled} 判断目标那一份是否缺装。
+ */
+async function resolveDependency(
+  dependency: DependencyReference,
+  consumer: string,
+  target: RuntimeDependencyTarget,
+  outcome: OptionalOutcome,
+): Promise<string | undefined> {
+  let resolved: string;
+  try {
+    resolved = await packageRootOf(dependency.name, path.join(consumer, 'package.json'));
+  } catch (error) {
+    if (dependency.optional) {
+      outcome.unresolved.push(dependency.name);
+      return undefined;
+    }
+    throw error;
+  }
+  if (!dependency.optional) {
+    return resolved;
+  }
+  const fit = await targetFitOf(resolved, target);
+  if (fit === 'foreign') {
+    outcome.foreign.push(dependency.name);
+    return undefined;
+  }
+  if (fit === 'match') {
+    outcome.matched = true;
+  }
+  return resolved;
 }
 
 async function dependencyGraph(
@@ -227,20 +309,12 @@ async function dependencyGraph(
     }
     const dependencies: DependencyNode[] = [];
     graph.set(source, dependencies);
+    const outcome = optionalOutcome();
     // eslint-disable-next-line no-await-in-loop -- 图按已解析包逐层展开，顺序决定确定输出。
     for (const dependency of await dependenciesOf(source, true)) {
-      let child: string;
-      try {
-        // eslint-disable-next-line no-await-in-loop -- 每条边必须从真实消费者位置解析。
-        child = await packageRootOf(dependency.name, path.join(source, 'package.json'));
-      } catch (error) {
-        if (dependency.optional) {
-          continue;
-        }
-        throw error;
-      }
-      // eslint-disable-next-line no-await-in-loop -- 可选原生包必须在入图前按目标平台裁决。
-      if (dependency.optional && !(await supportsTarget(child, target))) {
+      // eslint-disable-next-line no-await-in-loop -- 每条边必须从真实消费者位置解析。
+      const child = await resolveDependency(dependency, source, target, outcome);
+      if (child === undefined) {
         continue;
       }
       dependencies.push({ name: dependency.name, source: child });
@@ -251,6 +325,7 @@ async function dependencyGraph(
         pending.push(child);
       }
     }
+    assertTargetVariantInstalled(source, outcome, target);
   }
   return { graph, canonical };
 }
@@ -330,6 +405,7 @@ export async function stageRuntimeDependencies(
   const roots: DependencyRoot[] = [];
   for (const workspacePackage of options.packages) {
     const source = path.join(options.repoRoot, 'packages', workspacePackage.dir);
+    const outcome = optionalOutcome();
     // eslint-disable-next-line no-await-in-loop -- 根包的声明逐包读取，保持调用方顺序。
     for (const dependency of await dependenciesOf(source, true)) {
       if (
@@ -339,21 +415,9 @@ export async function stageRuntimeDependencies(
       ) {
         continue;
       }
-      let resolved: string;
-      try {
-        // eslint-disable-next-line no-await-in-loop -- 必须从声明依赖的工作区包位置解析。
-        resolved = await packageRootOf(dependency.name, path.join(source, 'package.json'));
-      } catch (error) {
-        if (dependency.optional) {
-          continue;
-        }
-        throw error;
-      }
-      // eslint-disable-next-line no-await-in-loop -- 根级可选包同样要按目标平台裁决。
-      if (dependency.optional && !(await supportsTarget(resolved, target))) {
-        continue;
-      }
-      if (options.exclude?.includes(dependency.name)) {
+      // eslint-disable-next-line no-await-in-loop -- 必须从声明依赖的工作区包位置解析；根级可选包同样按目标平台裁决。
+      const resolved = await resolveDependency(dependency, source, target, outcome);
+      if (resolved === undefined || options.exclude?.includes(dependency.name)) {
         continue;
       }
       roots.push({
@@ -362,6 +426,7 @@ export async function stageRuntimeDependencies(
         source: resolved,
       });
     }
+    assertTargetVariantInstalled(source, outcome, target);
   }
   await stageGraph({ ...options, target }, roots);
 }

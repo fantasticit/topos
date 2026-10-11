@@ -10,7 +10,7 @@ import {
   type BundledPluginPackage,
 } from './bundled-catalog.js';
 import { pluginPackageDigest } from './package-digest.js';
-import { stageRuntimeDependencies } from './runtime-dependencies.js';
+import { stageRuntimeDependencies, type RuntimeDependencyTarget } from './runtime-dependencies.js';
 
 /** 只摘要发行策略选中的包：未选中的包不进目录，摘要它只会白读整棵包树。 */
 async function workspacePluginPackages(
@@ -74,11 +74,20 @@ function copyFilter(packageRoot: string): (source: string) => boolean {
   };
 }
 
+export interface StageWorkspaceBundledPluginCatalogOptions {
+  /**
+   * 发行物要跑在哪个平台上。按平台分发的可选原生依赖（sharp、koffi 的二进制包）
+   * 由它裁决，**不由构建机决定**；不给即按本机，只适用于本机自用的目录。
+   */
+  readonly target?: RuntimeDependencyTarget | undefined;
+}
+
 export async function stageWorkspaceBundledPluginCatalog(
   workspaceRoot: string,
   policyText: string,
   profile: string,
   catalogRoot: string,
+  options: StageWorkspaceBundledPluginCatalogOptions = {},
 ): Promise<BundledPluginCatalog> {
   const resolvedWorkspace = path.resolve(workspaceRoot);
   const resolvedCatalog = path.resolve(catalogRoot);
@@ -132,6 +141,7 @@ export async function stageWorkspaceBundledPluginCatalog(
       consumer: relative,
     })),
     includeWorkspaceDependencies: true,
+    target: options.target,
     copy: async (dependencySource, target) =>
       cp(dependencySource, path.join(resolvedCatalog, target), {
         recursive: true,
