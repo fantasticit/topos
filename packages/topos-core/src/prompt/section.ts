@@ -399,18 +399,12 @@ export function assertOrderAllowed(
  *
  * 错误里写出该写成什么前缀：只说"不行"帮不到插件作者，而这道闸拦下的一定是他的代码。
  *
- * ## 两个调用点，覆盖面不同，这是刻意的
+ * ## 只有一个调用点：`createPromptRegistry().register()`
  *
- * 1. `createPromptRegistry().register()`——**代码注册**的节，凡 plugin 来源一律要前缀。
- * 2. `watch.ts` 的 `loadDirectory`——**目录**读进来的节，**只对标了
- *    `PromptDirectory.thirdParty` 的目录**跑这一判。
- *
- * 第二条上那个条件不是权宜：仓内能力块贡献的也是目录、origin 也是 `plugin`，
- * 而它们的节使用各自声明的标识，一个都不带第三方前缀——那是对的，它们是
- * **编译期**随仓发布、id 早与 core 协调过的东西。判据写在 `PromptDirectory.thirdParty`
- * 上。它唯一的写入点曾是旧 `toposKernel` 轨的注册面，随 design §23.1 删除；如今没有任何
- * 来源打这个标记，这一判暂时无人触发——删闸还是给发行目录打标记，交 D1 裁决
- * （`topos-unified-plugin-boundary` tasks §10「已知口子」）。
+ * **代码注册**的节，凡 plugin 来源一律要前缀。**目录**读进来的节（`watch.ts` 的
+ * `loadDirectory`）不跑这一判：目录只来自发行目录，插件节使用各自声明的短名，与 core
+ * 协调过。从前为运行时导入的三方目录留过 `PromptDirectory.thirdParty` 标记开闸，它的唯一
+ * 写入点随旧 toposKernel 轨删除，D1 连字段带闸一并删去。
  *
  * **带作用域的包名从前在这里是一条死路**（`@acme/thing` → 前缀 `_acme_thing.`，而 `ID`
  * 首字符不许是下划线），已修：`sanitizePluginId` 现在保证产出以字母或数字开头，于是
