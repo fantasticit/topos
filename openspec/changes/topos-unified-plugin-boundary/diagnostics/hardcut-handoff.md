@@ -7,7 +7,7 @@
 
 旧 `toposKernel` 轨、installed 来源、协议 v1 解释层与历史 compat 链已整块删除；26 个迁移对象中
 **25 个关闭**（本轮新关 Workflow、Context、Memory、Artifact、Subagent、Team、External Agent、Work），
-**Desktop Pet 按用户裁决本轮延后**（唯一待迁出）。D1 横切收尾已完成，剩余是 C9 与桌面端打包验收。
+**Desktop Pet 按用户裁决本轮延后**（唯一待迁出）。D1 横切收尾已完成，桌面端打包验收已做（Windows 交叉编译包的 catalog 原生依赖缺陷待修，见 §4 第 3 项），剩余是 C9。
 
 ## 2. 分支与 PR
 
@@ -58,8 +58,14 @@ D1 横切收尾**已完成**（2026-10-11，三片 tidy / surface / capabilities
    External Agent 弹出层未核实；Tauri `topos-plugin` scheme/CSP 未动。
 2. **C9 Desktop Pet**（用户裁决延后）：需另立 change 设计通用插件窗口能力与 signed companion；
    先做 WKWebView/WebView2 透明叠加实证。桌宠素材约占发行目录 1.1 GB。
-3. **桌面端打包验收**：`tauri://` 父源是否为安全上下文未核实（surface 已改用 `getRandomValues`，
-   但第三方 `@nslide/sdk-react` 仍有一处无回退的 `randomUUID`）；打包请用 `desktop-packaging` 技能。
+3. **桌面端打包验收**（2026-10-11 已做，全文见 `hardcut-desktop-acceptance.md`）：macOS aarch64 `.app`/dmg
+   签名与 sidecar 全部通过；包内 sidecar 下「我的文件」与记忆设置在 Chromium 与 WKWebView（`tauri://` 父源 +
+   应用 CSP 的合成探针）中零 CSP / CORS 违规、样式带 nonce 生效；**`tauri://` 父源与插件 iframe 在 WKWebView 中
+   实测为安全上下文**（`randomUUID` 可用），但真 `小搭.app` 进程内未测（本机有运行中的同 bundle id 实例）。
+   **未关闭的缺陷**：Windows 交叉编译包的 `plugin-catalog/` 混入 3 件 darwin-arm64 原生模块（sharp / libvips /
+   koffi）且缺 win32-x64 版本——`stagePluginCatalog` 不按目标三元组取原生依赖；预期 Windows 上经
+   `plugin-node-api` 监督器起子进程的插件与桌宠激活会失败（未实机验证）。NSIS 安装器因本机无 `makensis` 未产出，
+   Windows 真机运行未验证。
 
 ## 5. 接手须知（踩过的坑）
 
