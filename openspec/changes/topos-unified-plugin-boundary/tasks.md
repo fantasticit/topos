@@ -1297,7 +1297,8 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   推送仍由 Host 在开放监听前与每次拨动后做（`refreshPluginBackgroundServices`）。
 - **CLAUDE.md / AGENTS.md 第 49 行仍写「十三个全部进 `CAPABILITY_BLOCKS`」与 `capability.set-model`**（D1 遗留）：
   项目指令文件由用户改，实现代理不改；应改为「启用判定只有 `resolvePluginEnablement` 一处」与 `plugin.set-model`。
-- **桌面端「环境变量压过钉死」**（D1 偏差，design §23.27）：此前桌面端钉死压过环境变量；只在部署方显式设置钉死插件的环境键时可见。
+- **命令行不再能以环境键关掉钉死插件**（D1，用户裁决 2026-10-11「钉死项优先」，design §23.27）：桌面端行为不变；
+  命令行此前不认钉死，如今 `TOPOS_ARTIFACT=0` 等对钉死插件不起作用。
 - **桌面端仍不读清单 `defaultEnabled`**（D1，与迁移前一致）：偏好表只记关掉的那些，桌面端为每个插件给出显式偏好；
   将来随仓出现 `defaultEnabled: false` 的插件时，落盘格式需加「显式打开」一栏。
 - **v1 会话与历史所有权账本留在盘上**（B1 引入）：`<ws>/sessions/` 下的 v1 会话不再被列出、读取或写入，

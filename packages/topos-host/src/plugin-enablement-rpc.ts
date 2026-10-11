@@ -159,18 +159,19 @@ export async function setPluginEnabled(
   params: Record<string, unknown>,
 ): Promise<readonly PluginListRow[]> {
   const { capability } = catalogEntryOf(host, requiredString(params, 'pluginId')).manifest;
+  // 钉死在前：钉死项的环境键不起作用（用户裁决 2026-10-11），拒绝理由只能是钉死。
+  if (capability.pinnedReason !== undefined) {
+    throw new HostError(
+      'PLUGIN_PINNED',
+      `「${capability.title}」是必备插件，无法停用：${capability.pinnedReason}`,
+    );
+  }
   const envKey = capability.environmentKey;
   if (envKey !== undefined && host.env[envKey] !== undefined) {
     throw new HostError(
       'PLUGIN_LOCKED',
       `「${capability.title}」由部署环境变量 ${envKey} 控制，无法在界面中更改。` +
         '如需更改，请修改该环境变量后重启应用。',
-    );
-  }
-  if (capability.pinnedReason !== undefined) {
-    throw new HostError(
-      'PLUGIN_PINNED',
-      `「${capability.title}」是必备插件，无法停用：${capability.pinnedReason}`,
     );
   }
   const disabled = new Set(await readDisabledCapabilities(host.process.docs));

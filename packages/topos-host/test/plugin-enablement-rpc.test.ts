@@ -378,6 +378,38 @@ describe('plugin.list / plugin.set-enabled', () => {
     );
   });
 
+  /** 用户裁决 2026-10-11：钉死项永远开启，环境变量对它不起作用。 */
+  it('钉死项不受环境变量关闭，拨动时按钉死拒绝而不是按环境变量锁定', async () => {
+    await withHost(
+      async (host) => {
+        const row = rowOf(await list(host), 'pinned-env');
+        expect(row.enabled).toBe(true);
+        expect(row.lockedBy).toBeUndefined();
+
+        const reply = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 10,
+          method: 'plugin.set-enabled',
+          params: { pluginId: '@fixture/pinned-env', enabled: false },
+        });
+        expect('error' in reply && (reply.error.data as { code?: string } | undefined)?.code).toBe(
+          'PLUGIN_PINNED',
+        );
+      },
+      {
+        env: { TOPOS_FIXTURE_PINNED: '0' },
+        pluginCatalog: syntheticPluginCatalog([
+          syntheticPluginManifest({
+            id: '@fixture/pinned-env',
+            key: 'pinned-env',
+            pinnedReason: '平台测试需要验证固定启用。',
+            environmentKey: 'TOPOS_FIXTURE_PINNED',
+          }),
+        ]),
+      },
+    );
+  });
+
   it('环境变量锁定项拒绝用户覆盖', async () => {
     await withHost(
       async (host) => {

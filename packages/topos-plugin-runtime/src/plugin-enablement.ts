@@ -3,13 +3,13 @@
  *
  * ## 四档，先到先得
  *
- * 1. **部署方环境变量**（manifest `capability.environmentKey`）：显式设置即锁定，界面拨不动；
- * 2. **钉死**（`capability.pinnedReason`）：不可停用；
+ * 1. **钉死**（`capability.pinnedReason`）：永远开启，环境变量与偏好都关不掉；
+ * 2. **部署方环境变量**（manifest `capability.environmentKey`）：只对非钉死项生效，显式设置即锁定，界面拨不动；
  * 3. **用户偏好**（宿主落盘的显式选择，按能力键）；
  * 4. **清单缺省**（`capability.defaultEnabled`）。
  *
- * 环境变量压过钉死：钉死是界面层「拨不动」的理由，部署方在进程外显式关掉是另一个层级的决定
- * ——命令行一直如此，桌面端从前反过来，两个组合根对同一份清单给出不同答案（D1 收成这一处）。
+ * 钉死压过环境变量（用户裁决 2026-10-11，与桌面端此前行为一致）：钉死的插件是产品形态本身，
+ * 部署方的环境键对它不起作用，因此也不报「由环境变量锁定」。
  *
  * ## 级联
  *
@@ -97,11 +97,11 @@ function selfEnabledOf(
   input: PluginEnablementInput,
   locked: boolean | undefined,
 ): boolean {
-  if (locked !== undefined) {
-    return locked;
-  }
   if (manifest.capability.pinnedReason !== undefined) {
     return true;
+  }
+  if (locked !== undefined) {
+    return locked;
   }
   return input.preferences?.get(manifest.capability.key) ?? manifest.capability.defaultEnabled;
 }
@@ -113,7 +113,10 @@ function stateOf(
 ): PluginEnablementState {
   const { capability } = manifest;
   const envKey = capability.environmentKey;
-  const locked = envKey === undefined ? undefined : environmentSwitchOf(input.environment[envKey]);
+  const locked =
+    envKey === undefined || capability.pinnedReason !== undefined
+      ? undefined
+      : environmentSwitchOf(input.environment[envKey]);
   const selfEnabled = selfEnabledOf(manifest, input, locked);
   const blockedBy = capability.requires.find((id) => !enabled.has(id));
   return Object.freeze({

@@ -125,7 +125,7 @@ describe('插件启用判据', () => {
     expect(result.states.map((one) => one.key)).toEqual(['orphan', 'left', 'right']);
   });
 
-  it('钉死的不可被偏好关掉；环境变量显式设置时锁定并压过钉死与偏好', () => {
+  it('钉死的不可被偏好关掉', () => {
     const pinned = resolvePluginEnablement({
       manifests: [PINNED],
       environment: {},
@@ -136,16 +136,31 @@ describe('插件启用判据', () => {
       pinned: '平台测试需要固定启用。',
     });
     expect(stateOf(pinned, PINNED.id).lockedBy).toBeUndefined();
-    const locked = resolvePluginEnablement({
-      manifests: [PINNED, BASE],
-      environment: { FIXTURE_PINNED: 'off', FIXTURE_BASE: '1' },
+  });
+
+  /** 用户裁决 2026-10-11：钉死项永远开启，环境变量只开关非钉死项。 */
+  it('钉死项被环境变量要求关闭时仍开启，且不报环境变量锁定', () => {
+    const result = resolvePluginEnablement({
+      manifests: [PINNED],
+      environment: { FIXTURE_PINNED: 'off' },
+    });
+    expect(stateOf(result, PINNED.id)).toMatchObject({ enabled: true, selfEnabled: true });
+    expect(stateOf(result, PINNED.id).lockedBy).toBeUndefined();
+  });
+
+  it('非钉死项照常受环境变量控制，并压过用户偏好', () => {
+    const on = resolvePluginEnablement({
+      manifests: [BASE],
+      environment: { FIXTURE_BASE: '1' },
       preferences: new Map([['base', false]]),
     });
-    expect(stateOf(locked, PINNED.id)).toMatchObject({
-      enabled: false,
-      lockedBy: 'FIXTURE_PINNED',
+    expect(stateOf(on, BASE.id)).toMatchObject({ enabled: true, lockedBy: 'FIXTURE_BASE' });
+    const off = resolvePluginEnablement({
+      manifests: [BASE],
+      environment: { FIXTURE_BASE: 'off' },
+      preferences: new Map([['base', true]]),
     });
-    expect(stateOf(locked, BASE.id)).toMatchObject({ enabled: true, lockedBy: 'FIXTURE_BASE' });
+    expect(stateOf(off, BASE.id)).toMatchObject({ enabled: false, lockedBy: 'FIXTURE_BASE' });
   });
 
   it('requested 是开着且必需依赖闭合的集合；runnable 再限定为已加载', () => {

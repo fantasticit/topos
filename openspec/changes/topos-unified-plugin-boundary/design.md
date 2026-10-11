@@ -3927,10 +3927,11 @@ D1 横切收尾里与插件界面 / 插件调用面相关的四件，均为平�
 **非界面部分（已落地，`5120b6932`）**
 
 - **唯一判据**：`@topos/plugin-runtime` 的 `resolvePluginEnablement({ manifests, environment, preferences?, loaded? })`。
-  顺序为环境变量锁定 > 钉死 > 用户偏好 > 清单 `defaultEnabled`；运行期依赖（`capability.requires`）未开、缺失或成环即关，
+  顺序为钉死 > 环境变量锁定（只对非钉死项）> 用户偏好 > 清单 `defaultEnabled`；运行期依赖（`capability.requires`）未开、缺失或成环即关，
   `blockedBy` 为插件 id；产出 `states`（依赖优先、同层按能力键）、`requested`（交激活控制器）、`runnable`（再限定已加载）。
-  零插件成立。**偏差**：桌面端此前「钉死压过环境变量」，命令行相反；统一为「环境变量压过钉死」（部署方在进程外显式关掉，
-  比界面层的「拨不动」高一层），桌面端只在部署方显式设置钉死插件的环境键时可见差异。
+  零插件成立。**行为变化**：保持钉死项优先（用户裁决 2026-10-11）——钉死项永远开启，环境变量只开关非钉死项，钉死项不报
+  `lockedBy`，`plugin.set-enabled` 对钉死项按 `PLUGIN_PINNED` 拒绝；与桌面端此前行为一致。命令行此前不认钉死，部署方曾能以
+  环境键关掉钉死插件，现在不能（如 `TOPOS_ARTIFACT=0` 不再关掉 Artifact）；命令行新增的运行期依赖级联保留。
 - Host 删 `host-capabilities.ts`，运行装配、召唤、命令表、`capabilities.isEnabled`、后台服务刷新经 `enabled-plugin-set.ts`
   走同一判据；桌面端「缺省全开、拨掉才关」以「每个插件一条显式偏好」表达，落盘格式不变。CLI 的
   `cliPluginEnabled` / `enabledCliPluginIds` 走同一判据（新增运行期依赖级联），删除自带的 `capabilityEnabled`。
