@@ -85,6 +85,9 @@
 - **Hook 的相对路径误判**：`cd ../..` 后 commit 会被 guard-git-branch 当成在 main 上操作；一律用绝对路径。
 - **推送门禁**：push 前须独立审查并 `node tools/guard-push-review.mjs --record`；主检出目录有用户自己未提交的
   package.json/lockfile 改动，缺 `yaml` 依赖导致 husky pre-push 起不来，不要在那里 push 或 install。
+- **测试里建合成 git 仓库必须剥掉 `GIT_*` 环境**：pre-push 导出的 `GIT_DIR` 指向主仓库，删包终验用例曾在钩子内
+  把主仓库改成 `core.bare=true` 并写入测试身份（已由 `25b8bb0ed` 修复，复用
+  `tools/affected-push-git.mjs` 的 `withoutGitRepositoryEnvironment`）。新增此类用例同样照做。
 - **本机 SDK 欠账**：Rust 用例加 `SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk`。
 
 ## 6. Token 实耗
