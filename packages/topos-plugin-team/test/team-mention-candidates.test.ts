@@ -10,6 +10,7 @@ import type { PluginControlContext } from '@topos/plugin-node-api';
 import { handleTeamControl } from '@/node/team-control.js';
 import { teamViewControl } from '@/node/team-views.js';
 
+import { teamControlContextOf } from './support/control-context.js';
 import { makeAgentFixture } from './support/agent-fixture.js';
 
 const TEAM_PROVIDER = '@topos/plugin-team';
@@ -43,14 +44,9 @@ async function withWorkspace(
   packages: readonly LoadedExpertPackage[] = [],
 ) {
   const fixture = await makeAgentFixture({ attempts: [] });
-  const legacyHost = {
-    process: fixture.runtime,
-    env: {},
-    selectedWorkspaceId: 'w1',
-    workspaceOf: async () => fixture.workspace,
-  };
+  const controlContext = teamControlContextOf(fixture.workspace);
   try {
-    await handleTeamControl(legacyHost, 'team.save', {
+    await handleTeamControl(controlContext, 'team.save', {
       config: {
         name: 'quality-team',
         displayName: '质量小队',

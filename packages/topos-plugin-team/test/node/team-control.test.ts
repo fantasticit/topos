@@ -12,16 +12,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { handleTeamControl } from '@/node/team-control.js';
 
 import { makeAgentFixture, type AgentFixture } from '../support/agent-fixture.js';
+import { teamControlContextOf } from '../support/control-context.js';
 
 let fixture: AgentFixture;
 
 function host(selected: { readonly selectedWorkspaceId?: string } = { selectedWorkspaceId: 'w1' }) {
-  return {
-    process: fixture.runtime,
-    env: {},
-    ...selected,
-    workspaceOf: async () => fixture.workspace,
-  };
+  return teamControlContextOf(fixture.workspace, { workspaceId: selected.selectedWorkspaceId });
 }
 
 const CONFIG = {

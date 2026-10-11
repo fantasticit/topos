@@ -9,12 +9,8 @@ import {
   type ExpertName,
   type WorkspaceContext,
 } from '@topos/core';
-import {
-  asRecord,
-  ControlError,
-  requiredString,
-  type ControlContribution,
-} from '@topos/core/plugin-control';
+import { asRecord, ControlError, requiredString } from '@topos/core/plugin-control';
+import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 import { workRootOf } from '@topos/plugin-work';
 
 import { teamDisplayOf } from '../display.js';
@@ -27,7 +23,7 @@ import { openBlackboard } from '../blackboard.js';
 import { parseTeamConfig } from '../parse.js';
 import { serializeTeamConfig } from '../serialize.js';
 import type { TeamConfig } from '../types.js';
-import type { TeamControlHost } from './agent-control-host.js';
+import { controlWorkspaceOf } from './control-workspace.js';
 import { saveTeamAvatar } from './avatar-storage.js';
 import { createNodeTeamSource, teamsDirOf } from './source.js';
 
@@ -47,17 +43,6 @@ function optionalString(params: Record<string, unknown>, field: string): string 
     throw new ControlError('INVALID_PARAMS', `${field} 必须是非空字符串。`, { rpcCode: -32602 });
   }
   return value;
-}
-
-async function workspaceOf(
-  host: TeamControlHost,
-  params: Record<string, unknown>,
-): Promise<WorkspaceContext> {
-  const id = optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId;
-  if (id === undefined) {
-    throw new ControlError('WORKSPACE_REQUIRED', '请先选择一个工作空间后重试。');
-  }
-  return host.workspaceOf(id);
 }
 
 async function saveTeam(
@@ -210,11 +195,11 @@ export async function readBlackboard(
 }
 
 export async function handleTeamControl(
-  host: TeamControlHost,
+  context: PluginControlContext,
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
-  const workspace = await workspaceOf(host, params);
+  const workspace = await controlWorkspaceOf(context, params);
   if (method === 'team.save') {
     return saveTeam(workspace, params);
   }
@@ -230,7 +215,4 @@ export async function handleTeamControl(
   throw new ControlError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
 }
 
-export const teamControl = {
-  methods: TEAM_CONTROL_METHODS,
-  handle: handleTeamControl,
-} satisfies ControlContribution<TeamControlHost>;
+export const teamControl = controlContribution(TEAM_CONTROL_METHODS, handleTeamControl);

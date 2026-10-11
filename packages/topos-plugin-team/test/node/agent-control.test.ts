@@ -15,20 +15,17 @@ import { handleAgentControl } from '@/node/agent-control.js';
 import { handleTeamControl } from '@/node/team-control.js';
 
 import { makeAgentFixture, type AgentFixture } from '../support/agent-fixture.js';
+import { teamControlContextOf } from '../support/control-context.js';
 
 let fixture: AgentFixture;
 
 function hostOf(
   overrides: { selectedWorkspaceId?: string | undefined; env?: Record<string, string> } = {},
 ) {
-  const workspaceOf = vi.fn(async () => fixture.workspace);
-  const selected = 'selectedWorkspaceId' in overrides ? overrides.selectedWorkspaceId : 'w1';
-  return {
-    process: fixture.runtime,
-    env: overrides.env ?? {},
-    ...(selected === undefined ? {} : { selectedWorkspaceId: selected }),
-    workspaceOf,
-  };
+  return teamControlContextOf(fixture.workspace, {
+    ...('selectedWorkspaceId' in overrides ? { workspaceId: overrides.selectedWorkspaceId } : {}),
+    environment: overrides.env ?? {},
+  });
 }
 
 function profile(overrides: Record<string, unknown> = {}) {
@@ -67,7 +64,7 @@ describe('选哪个工作区', () => {
   it('显式给的优先；给了空串是参数错误；都没有时要求先选', async () => {
     const host = hostOf();
     await handleAgentControl(host, 'team.agents.list', { workspaceId: 'w9' });
-    expect(host.workspaceOf).toHaveBeenCalledWith('w9');
+    expect(host.contextOf).toHaveBeenCalledWith('w9');
 
     await expect(
       handleAgentControl(host, 'team.agents.list', { workspaceId: ' ' }),

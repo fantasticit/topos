@@ -3,17 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { handleAgentControl } from '@/node/agent-control.js';
 import { handleTeamControl } from '@/node/team-control.js';
 
+import { teamControlContextOf } from './support/control-context.js';
 import { makeAgentFixture } from './support/agent-fixture.js';
 
 describe('团队插件的 Agent 控制面', () => {
   it('经插件自己的 handler 保存、列举并删除档案与专家资产', async () => {
     const fixture = await makeAgentFixture({ attempts: [] });
-    const host = {
-      process: fixture.runtime,
-      env: {},
-      selectedWorkspaceId: 'w1',
-      workspaceOf: async () => fixture.workspace,
-    };
+    const host = teamControlContextOf(fixture.workspace);
     try {
       const saved = await handleAgentControl(host, 'team.agents.save', {
         profile: {
@@ -46,12 +42,7 @@ describe('团队插件的 Agent 控制面', () => {
 describe('团队插件的小队控制面', () => {
   it('经插件自己的 handler 保存、读取并删除工作区小队', async () => {
     const fixture = await makeAgentFixture({ attempts: [] });
-    const host = {
-      process: fixture.runtime,
-      env: {},
-      selectedWorkspaceId: 'w1',
-      workspaceOf: async () => fixture.workspace,
-    };
+    const host = teamControlContextOf(fixture.workspace);
     try {
       const config = {
         name: 'quality-team',
@@ -80,12 +71,7 @@ describe('团队插件的小队控制面', () => {
 
   it('读取小队时由插件自己的专家资产补齐主理人的展示身份', async () => {
     const fixture = await makeAgentFixture({ attempts: [] });
-    const host = {
-      process: fixture.runtime,
-      env: {},
-      selectedWorkspaceId: 'w1',
-      workspaceOf: async () => fixture.workspace,
-    };
+    const host = teamControlContextOf(fixture.workspace);
     try {
       await fixture.workspace.process.docs.write(
         `${fixture.workspace.scope.paths.experts}/lead.json`,
