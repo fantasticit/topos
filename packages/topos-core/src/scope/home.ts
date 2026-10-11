@@ -13,8 +13,9 @@
  *         events-00000.jsonl    # 分片
  *         spans.jsonl
  *         spill/<callId>.txt
- *   plugins/<pkg>/
  * ```
+ *
+ * 旧 toposKernel 轨的 `plugins/<pkg>/` 安装目录已随它退场（插件由发行目录交付），布局里不再派生。
  *
  * 本模块**只算路径，不碰文件系统**：创建目录、读写文件一律走 store 接缝（design D4）。
  * 每一个来自外部的标识符都经 `assertSafePathSegment` 校验——
@@ -139,11 +140,9 @@ export interface SessionPaths {
 export interface AgentHomeLayout {
   readonly root: string;
   readonly usersDir: string;
-  readonly pluginsDir: string;
   user(userId: string): UserPaths;
   workspace(userId: string, workspaceId: string): WorkspacePaths;
   session(userId: string, workspaceId: string, sessionId: string): SessionPaths;
-  plugin(packageName: string): string;
 }
 
 export interface ResolveAgentHomeInput {
@@ -201,17 +200,6 @@ export function formatEventSegmentName(index: number): string {
   return `${EVENT_SEGMENT_PREFIX}${String(index).padStart(EVENT_SEGMENT_DIGITS, '0')}${EVENT_SEGMENT_SUFFIX}`;
 }
 
-function pluginSegments(packageName: string): string[] {
-  const parts = packageName.split('/');
-  if (parts.length > 2 || (parts.length === 2 && !(parts[0] ?? '').startsWith('@'))) {
-    throw new ScopeError(
-      'INVALID_PATH_SEGMENT',
-      `plugin 包名只允许 <name> 或 @<scope>/<name> 两种形态，收到：${packageName}`,
-    );
-  }
-  return parts.map((part) => assertSafePathSegment(part, 'plugin'));
-}
-
 function buildUserPaths(usersDir: string, userId: string): UserPaths {
   const dir = path.join(usersDir, assertSafePathSegment(userId, 'userId'));
   return Object.freeze({
@@ -252,7 +240,6 @@ export function createAgentHomeLayout(root: string): AgentHomeLayout {
   }
   const normalizedRoot = normalizeLexically(root);
   const usersDir = path.join(normalizedRoot, 'users');
-  const pluginsDir = path.join(normalizedRoot, 'plugins');
 
   const user = (userId: string): UserPaths => buildUserPaths(usersDir, userId);
   const workspace = (userId: string, workspaceId: string): WorkspacePaths =>
@@ -261,11 +248,9 @@ export function createAgentHomeLayout(root: string): AgentHomeLayout {
   return Object.freeze({
     root: normalizedRoot,
     usersDir,
-    pluginsDir,
     user,
     workspace,
     session: (userId: string, workspaceId: string, sessionId: string) =>
       buildSessionPaths(workspace(userId, workspaceId), sessionId),
-    plugin: (packageName: string) => path.join(pluginsDir, ...pluginSegments(packageName)),
   });
 }

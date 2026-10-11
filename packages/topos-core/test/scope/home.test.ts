@@ -117,17 +117,6 @@ describe('scope/home 目录布局', () => {
     expect(() => formatEventSegmentName(1.5)).toThrow(/分片序号/);
   });
 
-  it('插件目录支持 scope 包名', () => {
-    expect(layout.plugin('foo')).toBe(path.join(root, 'plugins', 'foo'));
-    expect(layout.plugin('@acme/foo')).toBe(path.join(root, 'plugins', '@acme', 'foo'));
-  });
-
-  it('非法包名被拒绝', () => {
-    expect(() => layout.plugin('a/b/c')).toThrow(/plugin/);
-    expect(() => layout.plugin('acme/foo')).toThrow(/plugin/);
-    expect(() => layout.plugin('../escape')).toThrow(/plugin/);
-  });
-
   it.each([
     ['..', '穿越父目录'],
     ['a/b', '含分隔符'],
@@ -138,10 +127,18 @@ describe('scope/home 目录布局', () => {
     expect(() => layout.session('u1', 'w1', bad)).toThrow(/sessionId/);
   });
 
-  it('根路径与 users / plugins 两个顶层目录', () => {
+  it('根路径与 users 顶层目录；不再派生插件安装目录', () => {
     expect(layout.root).toBe(root);
     expect(layout.usersDir).toBe(path.join(root, 'users'));
-    expect(layout.pluginsDir).toBe(path.join(root, 'plugins'));
+    // 旧 toposKernel 轨的 `<home>/plugins/<pkg>` 随 A1 退场：插件由发行目录交付，
+    // 布局里不再有这一格（D1 删，零生产消费者）。
+    expect(Object.keys(layout).sort()).toEqual([
+      'root',
+      'session',
+      'user',
+      'usersDir',
+      'workspace',
+    ]);
   });
 
   it('根路径必须是绝对路径', () => {
