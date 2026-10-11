@@ -3,6 +3,10 @@ import path from 'node:path';
 import type { ToposPluginModule } from '@topos/plugin-node-api';
 
 import type { BundledPluginCatalog, BundledPluginCatalogEntry } from './bundled-catalog.js';
+import {
+  duplicateCapabilityIdentities,
+  pluginModelSlotIssueOf,
+} from './capability-declarations.js';
 import type { BundledExecutablePluginCandidate } from './candidate-pipeline.js';
 import { pluginPackageDigest } from './package-digest.js';
 import {
@@ -19,7 +23,8 @@ export type BundledPluginLoadErrorCode =
   | 'PLUGIN_DEPENDENCY_DIGEST_FAILED'
   | 'PLUGIN_DIGEST_MISMATCH'
   | 'PLUGIN_DIGEST_FAILED'
-  | 'PLUGIN_ENTRY_INVALID';
+  | 'PLUGIN_ENTRY_INVALID'
+  | 'PLUGIN_MANIFEST_INVALID';
 
 export interface RejectedBundledPlugin {
   readonly pluginId: string;
@@ -175,8 +180,14 @@ export async function loadBundledPluginCandidates(
     });
   }
   const importModule = options.importModule ?? importPluginModule;
+  const duplicates = duplicateCapabilityIdentities(catalog.entries.map((entry) => entry.manifest));
   const loaded = await Promise.all(
-    catalog.entries.map(async (entry) => candidateOf(entry, catalogRoot, importModule)),
+    catalog.entries.map(async (entry) => {
+      const issue = duplicates.get(entry.manifest.id) ?? pluginModelSlotIssueOf(entry.manifest);
+      return issue === undefined
+        ? candidateOf(entry, catalogRoot, importModule)
+        : rejected(entry, 'PLUGIN_MANIFEST_INVALID', issue);
+    }),
   );
   return Object.freeze({
     candidates: Object.freeze(loaded.filter(isCandidate)),

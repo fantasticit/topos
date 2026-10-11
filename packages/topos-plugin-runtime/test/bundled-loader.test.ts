@@ -143,3 +143,88 @@ describe('bundled plugin loader', () => {
     expect(importModule).not.toHaveBeenCalled();
   });
 });
+
+describe('目录装载期的能力声明校验', () => {
+  function withCapability(
+    catalog: BundledPluginCatalog,
+    id: string,
+    capability: Partial<ToposPluginManifest['capability']>,
+  ): BundledPluginCatalog['entries'][number] {
+    const [entry] = catalog.entries;
+    if (entry === undefined) {
+      throw new Error('夹具缺少条目');
+    }
+    return {
+      ...entry,
+      manifest: {
+        ...entry.manifest,
+        id,
+        capability: { ...entry.manifest.capability, ...capability },
+      },
+    };
+  }
+
+  async function load(
+    catalogRoot: string,
+    catalog: BundledPluginCatalog,
+    entries: BundledPluginCatalog['entries'],
+  ) {
+    const importModule = vi.fn(async () => ({ default: { activate: vi.fn() } }));
+    return {
+      importModule,
+      result: await loadBundledPluginCandidates({ ...catalog, entries }, catalogRoot, {
+        importModule,
+      }),
+    };
+  }
+
+  it('两个插件共用一个能力键或环境键时一并拒绝，不按目录顺序择一', async () => {
+    const { catalogRoot, catalog } = await fixture();
+    const { result } = await load(catalogRoot, catalog, [
+      withCapability(catalog, '@fixture/a', { key: 'shared' }),
+      withCapability(catalog, '@fixture/b', { key: 'shared' }),
+      withCapability(catalog, '@fixture/c', { key: 'c', environmentKey: 'FIXTURE_SHARED' }),
+      withCapability(catalog, '@fixture/d', { key: 'd', environmentKey: 'FIXTURE_SHARED' }),
+      withCapability(catalog, '@fixture/e', { key: 'e', environmentKey: 'FIXTURE_E' }),
+    ]);
+
+    expect(result.candidates.map((one) => one.manifest.id)).toEqual(['@fixture/e']);
+    expect(result.rejected.map((one) => [one.pluginId, one.code])).toEqual([
+      ['@fixture/a', 'PLUGIN_MANIFEST_INVALID'],
+      ['@fixture/b', 'PLUGIN_MANIFEST_INVALID'],
+      ['@fixture/c', 'PLUGIN_MANIFEST_INVALID'],
+      ['@fixture/d', 'PLUGIN_MANIFEST_INVALID'],
+    ]);
+  });
+
+  it('模型槽声明不合法的插件在装载期拒绝，其余照常', async () => {
+    const { catalogRoot, catalog } = await fixture();
+    const valid = {
+      key: 'fixture.model',
+      title: '合成模型',
+      requirements: { anyOf: [{ purpose: 'chat' }] },
+    };
+    const invalid = [
+      null,
+      {},
+      { ...valid, requirements: {} },
+      { ...valid, requirements: { anyOf: [] } },
+      { ...valid, key: ' ' },
+      { ...valid, title: '' },
+      { ...valid, hint: '' },
+    ];
+    const { result } = await load(catalogRoot, catalog, [
+      withCapability(catalog, '@fixture/ok', { key: 'ok', modelSlots: [valid] }),
+      ...invalid.map((slot, index) =>
+        withCapability(catalog, `@fixture/bad-${String(index)}`, {
+          key: `bad-${String(index)}`,
+          modelSlots: [slot],
+        }),
+      ),
+    ]);
+
+    expect(result.candidates.map((one) => one.manifest.id)).toEqual(['@fixture/ok']);
+    expect(result.rejected).toHaveLength(invalid.length);
+    expect(result.rejected.every((one) => one.code === 'PLUGIN_MANIFEST_INVALID')).toBe(true);
+  });
+});
