@@ -135,8 +135,12 @@ export {
  * 要注册一种执行者的执行体，从那个包引 `createWorkExecutorRegistry`。
  */
 
-/** 扩展事件的线上类型（D4）。承载它的是既有的 `$unknown` 逃生舱，协议不抬次版本。 */
-export { extensionEventType, isExtensionEventType } from '../protocol/events.js';
+/**
+ * 扩展事件的线上类型判据（D4）。承载它的是既有的 `$unknown` 逃生舱，协议不抬次版本。
+ * 拼接出口 `extensionEventType` 不再转出：插件经 `extensionDisplayEvent` 等 U1 原语造事件，
+ * 撞名闸由原语在 core 内部调用（D1 裁决）。
+ */
+export { isExtensionEventType } from '../protocol/events.js';
 
 /** 扩展事件的重放展示载荷必须由扩展显式最小化，观察层不默认透传私有正文。 */
 export type { ExtensionReplayPayloadProjector } from './replay-payload.js';

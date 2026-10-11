@@ -49,6 +49,17 @@ describe('扩展事件的线上类型', () => {
     // 没有命名空间的名字不是扩展事件——`notice` / `error` 这种裸名是核心保留的形状。
     expect(isExtensionEventType('recalled')).toBe(false);
   });
+
+  /**
+   * 插件经 U1 原语（`extensionDisplayEvent` / 插件事件前缀）造事件；裸拼接出口只剩 core
+   * 内部那一个调用者（`extensionDisplayEvent` 的撞名闸），不再经插件入口转出。
+   */
+  it('插件入口 `@topos/core/extension` 不再转出拼接出口 `extensionEventType`', async () => {
+    const entry = (await import('@/extension/index')) as Record<string, unknown>;
+
+    expect(entry.extensionEventType).toBeUndefined();
+    expect(typeof entry.extensionDisplayEvent).toBe('function');
+  });
 });
 
 describe('中转：解码再编码，一个字节都不许磨掉', () => {
