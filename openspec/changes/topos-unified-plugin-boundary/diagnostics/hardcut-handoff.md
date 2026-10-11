@@ -60,6 +60,9 @@
    - acceptance `test/host/external-delegation.test.ts`「主 Agent 委派后确实启动进程…」在负载约 24 时偶发
      「请先停止任务，再审阅或合入」（用例在任务停止前取 diff，等待条件未对准前置状态），低负载单跑 6/6 通过，
      根因未修；
+   - 删除已零消费者的旧式 control 类型 `@topos/core/plugin-control` 的 `ControlContribution<Context>`（旧式形状曾让
+     Team 的 agent/team control 拿到 `ToposHost` 全量对象，已由 `0aeec4e4a`、`08d40d2bc`、`5e91ca07a` 封死：调用期只认
+     平台契约，激活期不合格即 `PLUGIN_CONTRIBUTION_INVALID`）；
    - 收尾时对全部已关闭插件跑一轮 `--closure` 与 `--empty` 终验。
 2. **C9 Desktop Pet**（用户裁决延后）：需另立 change 设计通用插件窗口能力与 signed companion；
    先做 WKWebView/WebView2 透明叠加实证。桌宠素材约占发行目录 1.1 GB。
