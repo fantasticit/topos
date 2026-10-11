@@ -21,7 +21,7 @@ import {
   removalPlan,
   stagedCatalogLeaks,
 } from './plugin-removal-plan.mjs';
-import { withoutGitRepositoryEnvironment } from './affected-push-git.mjs';
+import { withoutGitRepositoryEnvironment } from './affected-tests.mjs';
 import {
   parseArguments,
   verifyPluginRemoval,
