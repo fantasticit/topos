@@ -50,14 +50,12 @@ import {
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
 import { pluginClientAppearanceExtension } from './plugin-client-appearance.js';
-import { pluginIdsForEnabledCapabilities } from './enabled-plugin-set.js';
+import { enabledPluginIdsOf } from './enabled-plugin-set.js';
 import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
-import { readDisabledCapabilities } from './capability-state.js';
 import { derivedWritableRootsOf } from './derived-writable-roots.js';
 import { autoCompactEnabled, readDesktopConfig } from './desktop-config.js';
 import { readModelDoc } from './model-doc.js';
 import { hostExpertPackagesOf, hostPackagedExpertsOf } from './host-expert-packages.js';
-import { capabilityBlocksOf, capabilityEnabledSet } from './host.js';
 import type { ToposHost } from './host.js';
 import { runSummonOf, summonFactsOf, type SummonFacts } from './run-wiring-summon.js';
 import type { ModelProfile } from './types.js';
@@ -204,21 +202,13 @@ interface WiringFacts {
  */
 async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
   /*
-   * **这一轮开了哪几块，只问一处**（`host-capabilities.ts`）。
+   * **这一轮开了哪几个插件，只问一处**（`@topos/plugin-runtime` 的 `resolvePluginEnablement`，
+   * 经 `enabled-plugin-set.ts` 读盘上偏好）。
    *
-   * 从前这里逐条 `capabilityEnabled(env, ...)`，并在旁边手写能力依赖。那会让同一件事
-   * 出现两份实现然后漂移。现在依赖由清单与能力解析器裁决，本文件只读最终结论。
-   *
-   * 用户偏好从盘上读（`capabilities/disabled.json`）：**这是「下次运行生效」
-   * 落地的那一行**——每次装配读一次，本轮的工具表在 `createAgent` 那一刻定死，
-   * 中途改盘上的偏好影响不到已经在跑的这一轮。
+   * 用户偏好每次装配读一次：**这是「下次运行生效」落地的那一行**——本轮的工具表在
+   * `createAgent` 那一刻定死，中途改盘上的偏好影响不到已经在跑的这一轮。
    */
-  const blocks = capabilityBlocksOf(input.host);
-  const enabled = capabilityEnabledSet({
-    blocks,
-    env: input.host.env,
-    disabled: await readDisabledCapabilities(input.host.process.docs),
-  });
+  const enabledPluginIds = await enabledPluginIdsOf(input.host);
   /*
    * **专家包贡献的专家叠在这里，一次**。这一行就是「预制专家真能被召唤」的落点：
    * 收集面收下来的东西若不叠进这条链，卡片上照样念它的名字，而模型手上一个都没有。
@@ -238,7 +228,6 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    * **模型文档只读一次**：同一轮装配里所有模型绑定共用同一快照。
    * 分开读取会让同一轮装配落在不同快照上。
    */
-  const enabledPluginIds = pluginIdsForEnabledCapabilities(input.host, enabled);
   const models = await modelResourcesOf(input, enabledPluginIds);
   const pluginGeneration = capturePluginContributionGenerationSnapshot(
     input.host.pluginContributions,

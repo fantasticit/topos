@@ -44,10 +44,8 @@ import {
   materializePluginProcessCommandReservations,
 } from '@topos/plugin-runtime';
 
-import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
-import { readDisabledCapabilities } from './capability-state.js';
 import type { ToposHost } from './host.js';
-import { resolveEnabledPlugins } from './enabled-plugin-set.js';
+import { enabledPluginIdsOf } from './enabled-plugin-set.js';
 
 /**
  * 这个宿主的内置斜杠命令名单。**空表是事实，不是待办**（理由见文件头第 1 条）。
@@ -151,13 +149,7 @@ function counterpartsOf(
  * 拉取式：能力开关与工作区切换都会改变这张表，客户端在那之后重问一次。
  */
 export async function listPluginCommands(host: ToposHost): Promise<PluginCommandListing> {
-  const disabled = await readDisabledCapabilities(host.process.docs);
-  const enabled = capabilityEnabledSet({
-    blocks: capabilityBlocksOf(host),
-    env: host.env,
-    disabled,
-  });
-  const enabledPluginIds = resolveEnabledPlugins(host, enabled).runnable;
+  const enabledPluginIds = await enabledPluginIdsOf(host);
   const reservedBy = await reservationOwnersOf(host, enabledPluginIds);
   const resolution = resolvePluginCommands({
     builtins: DESKTOP_BUILTIN_COMMANDS,

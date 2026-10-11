@@ -1,8 +1,8 @@
 /**
- * **能力块**那一半（`capability.*`）：「内置插件」一组的启用、停用与模型指派。
+ * 「插件」页内置插件一组的启用、停用与模型指派，走通用插件管理面：`plugin.list` 每一行的
+ * `enablement` 栏、`plugin.set-enabled`、`plugin.set-model`（D1，旧的 `capability.*` 已退役）。
  *
- * 拨一下是一档可来回拨的偏好，多数在下一次运行时生效；能力块的退役归 D1
- * （design §23），在那之前它与插件目录（`plugin-catalog.ts`）是两条读取路径。
+ * 拨一下是一档可来回拨的偏好，多数在下一次运行时生效。
  */
 import {
   type CapabilityModelBinding,
@@ -10,65 +10,80 @@ import {
 } from '@/platform/host/contracts/capability-listings.js';
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
 
-/** 进程级的能力块表。**宿主不认这两条方法时给空表**，代价至多是那一栏为空。 */
+/** 进程级的插件开关表。**宿主不认这条方法时给空表**，代价至多是那一栏为空。 */
 export async function loadCapabilities(bridge: HostBridge): Promise<CapabilityRow[]> {
-  return capabilityRowsOf(await bridge.call('capability.list').catch(() => []));
+  return capabilityRowsOf(await bridge.call('plugin.list').catch(() => []));
 }
 
 /**
- * 拨一块。
+ * 拨一个插件。
  *
- * **回执是整张表**，因为拨一块会带着别的块一起变（工作项是三块的地基）。
- * 拨不动时（钉死的、被环境变量锁住的、不认识的标识）宿主抛错，这里给 `undefined`
- * ——界面据此不刷新，用户看到的仍是改之前那份真实状态。
+ * **回执是整张表**，因为拨一个会带着依赖它的那几个一起变。拨不动时（钉死的、被环境变量锁住的、
+ * 不认识的标识）宿主抛错，这里给 `undefined`——界面据此不刷新，用户看到的仍是改之前那份真实状态。
  */
 export async function setCapabilityEnabled(
   bridge: HostBridge,
-  id: string,
+  pluginId: string,
   enabled: boolean,
 ): Promise<CapabilityRow[] | undefined> {
-  const raw = await bridge.call('capability.set', { id, enabled }).catch(() => undefined);
+  const raw = await bridge.call('plugin.set-enabled', { pluginId, enabled }).catch(() => undefined);
   return raw === undefined ? undefined : capabilityRowsOf(raw);
 }
 
+function recordOf(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
 /**
- * 线上那张表。**缺字段的那一行不该把整张表拖垮**：老宿主不回 `capability.*` 时
- * 这里就是空表，而不是一次崩溃。
+ * `plugin.list` 那张表投影成开关行。**缺字段的那一行不该把整张表拖垮**：没有启用栏或缺标识的
+ * 行挑掉。`blockedBy` 在线上是插件 id，这里换成那一行的能力键，与 `id` 同一个键空间。
  */
 export function capabilityRowsOf(value: unknown): CapabilityRow[] {
-  return (Array.isArray(value) ? value : []).flatMap((row) => {
-    if (typeof row !== 'object' || row === null) {
+  const rows = (Array.isArray(value) ? value : []).flatMap((row) => {
+    const item = recordOf(row);
+    const capability = recordOf(item?.capability);
+    const enablement = recordOf(item?.enablement);
+    if (
+      item === undefined ||
+      typeof item.id !== 'string' ||
+      typeof capability?.key !== 'string' ||
+      enablement === undefined
+    ) {
       return [];
     }
-    const item = row as Record<string, unknown>;
-    if (typeof item.id !== 'string') {
-      return [];
-    }
-    return [
-      {
-        id: item.id,
-        packageName:
-          typeof item.packageName === 'string' ? item.packageName : `@topos/plugin-${item.id}`,
-        enabled: item.enabled === true,
-        // 缺省按"自己那一档是开的"：老宿主不回它时，界面不该把一行开着的能力
-        // 画成"用户自己关掉的"。
-        selfEnabled: item.selfEnabled !== false,
-        ...(typeof item.title === 'string' ? { title: item.title } : {}),
-        ...(typeof item.description === 'string' ? { description: item.description } : {}),
-        ...(item.activation === 'immediate' || item.activation === 'next-run'
-          ? { activation: item.activation }
-          : {}),
-        ...(iconOf(item.icon) === undefined ? {} : { icon: iconOf(item.icon) }),
-        ...(typeof item.activationDescription === 'string'
-          ? { activationDescription: item.activationDescription }
-          : {}),
-        ...(typeof item.pinned === 'string' ? { pinned: item.pinned } : {}),
-        ...(typeof item.lockedBy === 'string' ? { lockedBy: item.lockedBy } : {}),
-        ...(typeof item.blockedBy === 'string' ? { blockedBy: item.blockedBy } : {}),
-        ...(typeof item.needsConfig === 'string' ? { needsConfig: item.needsConfig } : {}),
-        ...(Array.isArray(item.models) ? { models: modelSlotsOf(item.models) } : {}),
-      },
-    ];
+    return [{ pluginId: item.id, key: capability.key, capability, enablement }];
+  });
+  const keyOf = new Map(rows.map((row) => [row.pluginId, row.key]));
+  return rows.map(({ pluginId, key, capability, enablement: item }) => {
+    const blockedBy =
+      typeof item.blockedBy === 'string'
+        ? (keyOf.get(item.blockedBy) ?? item.blockedBy)
+        : undefined;
+    return {
+      id: key,
+      packageName: pluginId,
+      enabled: item.enabled === true,
+      // 缺省按"自己那一档是开的"：不该把一行开着的插件画成"用户自己关掉的"。
+      selfEnabled: item.selfEnabled !== false,
+      ...(typeof capability.title === 'string' ? { title: capability.title } : {}),
+      ...(typeof capability.description === 'string'
+        ? { description: capability.description }
+        : {}),
+      ...(item.activation === 'immediate' || item.activation === 'next-run'
+        ? { activation: item.activation }
+        : {}),
+      ...(iconOf(capability.icon) === undefined ? {} : { icon: iconOf(capability.icon) }),
+      ...(typeof item.activationDescription === 'string'
+        ? { activationDescription: item.activationDescription }
+        : {}),
+      ...(typeof item.pinned === 'string' ? { pinned: item.pinned } : {}),
+      ...(typeof item.lockedBy === 'string' ? { lockedBy: item.lockedBy } : {}),
+      ...(blockedBy === undefined ? {} : { blockedBy }),
+      ...(typeof item.needsConfig === 'string' ? { needsConfig: item.needsConfig } : {}),
+      ...(Array.isArray(item.models) ? { models: modelSlotsOf(item.models) } : {}),
+    };
   });
 }
 
@@ -157,7 +172,7 @@ function requirementsOf(raw: unknown): CapabilityModelBinding['requirements'] | 
 }
 
 /**
- * 给一块能力指派（或取消指派）模型档案。
+ * 给一个插件声明的模型槽指派（或取消指派）模型档案。
  *
  * **回执是整张表**，理由与 `setCapabilityEnabled` 逐字相同：这一下会改变某一行的
  * 「还差一件配置」。失败给 `undefined`——界面据此不刷新，用户看到的仍是改之前那份
@@ -165,13 +180,13 @@ function requirementsOf(raw: unknown): CapabilityModelBinding['requirements'] | 
  */
 export async function setCapabilityModel(
   bridge: HostBridge,
-  id: string,
+  pluginId: string,
   key: string,
   profileId: string | null,
 ): Promise<CapabilityRow[] | undefined> {
   const raw = await bridge
-    .call('capability.set-model', {
-      id,
+    .call('plugin.set-model', {
+      pluginId,
       key,
       ...(profileId === null ? {} : { profileId }),
     })

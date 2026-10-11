@@ -46,12 +46,27 @@ const PLUGIN_CATALOG = syntheticPluginCatalog([
   syntheticPluginManifest({ id: '@fixture/independent', key: 'independent' }),
 ]);
 
+interface PluginListRowShape {
+  readonly id: string;
+  readonly capability: { readonly key: string };
+  readonly enablement: Omit<CapabilityRowShape, 'id' | 'packageName'>;
+}
+
+/** 按能力键标识（与落盘偏好同一个键）。 */
+function rowsOf(value: unknown): CapabilityRowShape[] {
+  return (value as readonly PluginListRowShape[]).map((row) => ({
+    id: row.capability.key,
+    packageName: row.id,
+    ...row.enablement,
+  }));
+}
+
 async function list(host: Parameters<typeof dispatchControl>[0]): Promise<CapabilityRowShape[]> {
-  const reply = await dispatchControl(host, { jsonrpc: '2.0', id: 1, method: 'capability.list' });
+  const reply = await dispatchControl(host, { jsonrpc: '2.0', id: 1, method: 'plugin.list' });
   if (!('result' in reply)) {
-    throw new Error('capability.list 没有回结果');
+    throw new Error('plugin.list 没有回结果');
   }
-  return reply.result as CapabilityRowShape[];
+  return rowsOf(reply.result);
 }
 
 function rowOf(rows: readonly CapabilityRowShape[], id: string): CapabilityRowShape {
@@ -99,7 +114,19 @@ async function optionalDependencyRuntime() {
   return { root, runtime };
 }
 
-describe('capability.list / capability.set', () => {
+describe('plugin.list / plugin.set-enabled', () => {
+  it('旧的 capability.* 管理方法已退役，按未知方法拒绝', async () => {
+    await withHost(
+      async (host) => {
+        for (const method of ['capability.list', 'capability.set', 'capability.set-model']) {
+          const reply = await dispatchControl(host, { jsonrpc: '2.0', id: 9, method, params: {} });
+          expect('error' in reply && reply.error.code).toBe(-32601);
+        }
+      },
+      { pluginCatalog: PLUGIN_CATALOG },
+    );
+  });
+
   it('目录中的插件全部列出且缺省启用', async () => {
     await withHost(
       async (host) => {
@@ -118,11 +145,11 @@ describe('capability.list / capability.set', () => {
         const reply = await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 2,
-          method: 'capability.set',
-          params: { id: 'independent', enabled: false },
+          method: 'plugin.set-enabled',
+          params: { pluginId: '@fixture/independent', enabled: false },
         });
 
-        expect('result' in reply && (reply.result as CapabilityRowShape[]).length).toBe(4);
+        expect('result' in reply && rowsOf(reply.result).length).toBe(4);
         expect([...(await readDisabledCapabilities(host.process.docs))]).toEqual(['independent']);
         expect(rowOf(await list(host), 'independent').enabled).toBe(false);
       },
@@ -150,16 +177,16 @@ describe('capability.list / capability.set', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 20,
-          method: 'capability.set',
-          params: { id: 'independent', enabled: false },
+          method: 'plugin.set-enabled',
+          params: { pluginId: '@fixture/independent', enabled: false },
         });
         expect(closes).toBe(1);
 
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 21,
-          method: 'capability.set',
-          params: { id: 'independent', enabled: true },
+          method: 'plugin.set-enabled',
+          params: { pluginId: '@fixture/independent', enabled: true },
         });
         expect(starts).toBe(2);
       },
@@ -199,8 +226,8 @@ describe('capability.list / capability.set', () => {
           await dispatchControl(host, {
             jsonrpc: '2.0',
             id: 25,
-            method: 'capability.set',
-            params: { id: 'provider', enabled: false },
+            method: 'plugin.set-enabled',
+            params: { pluginId: '@fixture/provider', enabled: false },
           });
           expect(await pluginState(host, '@fixture/consumer')).toBe('degraded');
           expect(
@@ -210,8 +237,8 @@ describe('capability.list / capability.set', () => {
           await dispatchControl(host, {
             jsonrpc: '2.0',
             id: 26,
-            method: 'capability.set',
-            params: { id: 'provider', enabled: true },
+            method: 'plugin.set-enabled',
+            params: { pluginId: '@fixture/provider', enabled: true },
           });
           expect(await pluginState(host, '@fixture/consumer')).toBe('active');
         },
@@ -284,8 +311,8 @@ describe('capability.list / capability.set', () => {
           await dispatchControl(host, {
             jsonrpc: '2.0',
             id: 22,
-            method: 'capability.set',
-            params: { id: 'independent', enabled: false },
+            method: 'plugin.set-enabled',
+            params: { pluginId: '@fixture/independent', enabled: false },
           });
           expect(() => stale.assertActive()).toThrowError(ScopeExpiredError);
           expect([...closed].sort()).toEqual(['session:1', 'user:1', 'workspace:1']);
@@ -294,8 +321,8 @@ describe('capability.list / capability.set', () => {
           await dispatchControl(host, {
             jsonrpc: '2.0',
             id: 23,
-            method: 'capability.set',
-            params: { id: 'independent', enabled: true },
+            method: 'plugin.set-enabled',
+            params: { pluginId: '@fixture/independent', enabled: true },
           });
           const reattached = await openHostPluginSessionScope(host, 'w', 's');
           expect(reattached).toBe(session);
@@ -320,14 +347,14 @@ describe('capability.list / capability.set', () => {
         const reply = await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 3,
-          method: 'capability.set',
-          params: { id: 'base', enabled: false },
+          method: 'plugin.set-enabled',
+          params: { pluginId: '@fixture/base', enabled: false },
         });
-        const rows = ('result' in reply ? reply.result : []) as CapabilityRowShape[];
+        const rows = rowsOf('result' in reply ? reply.result : []);
 
         expect(rowOf(rows, 'base').enabled).toBe(false);
         expect(rowOf(rows, 'dependent').enabled).toBe(false);
-        expect(rowOf(rows, 'dependent').blockedBy).toBe('base');
+        expect(rowOf(rows, 'dependent').blockedBy).toBe('@fixture/base');
         expect(rowOf(rows, 'independent').enabled).toBe(true);
       },
       { pluginCatalog: PLUGIN_CATALOG },
@@ -340,8 +367,8 @@ describe('capability.list / capability.set', () => {
         const reply = await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 4,
-          method: 'capability.set',
-          params: { id: 'pinned', enabled: false },
+          method: 'plugin.set-enabled',
+          params: { pluginId: '@fixture/pinned', enabled: false },
         });
 
         expect('error' in reply && reply.error.message.length > 0).toBe(true);
@@ -358,8 +385,8 @@ describe('capability.list / capability.set', () => {
         const reply = await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 5,
-          method: 'capability.set',
-          params: { id: 'dependent', enabled: true },
+          method: 'plugin.set-enabled',
+          params: { pluginId: '@fixture/dependent', enabled: true },
         });
 
         expect('error' in reply).toBe(true);
@@ -378,8 +405,8 @@ describe('capability.list / capability.set', () => {
         const reply = await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 6,
-          method: 'capability.set',
-          params: { id: 'independent', enabled: false },
+          method: 'plugin.set-enabled',
+          params: { pluginId: '@fixture/independent', enabled: false },
         });
 
         expect('result' in reply).toBe(true);
@@ -394,8 +421,8 @@ describe('capability.list / capability.set', () => {
         const reply = await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 7,
-          method: 'capability.set',
-          params: { id: 'missing', enabled: false },
+          method: 'plugin.set-enabled',
+          params: { pluginId: '@fixture/missing', enabled: false },
         });
 
         expect('error' in reply).toBe(true);

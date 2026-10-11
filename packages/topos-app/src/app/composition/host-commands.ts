@@ -2,9 +2,8 @@ import { type UiSession } from '@/features/conversation/model/index.js';
 import { loadWorkspaceAssets } from '@/features/launchpad/data/index.js';
 import { type LiveAction } from '@/app/composition/live-state.js';
 import {
-  loadCapabilities,
+  capabilityRowsOf,
   loadPluginCommands,
-  loadPluginCatalog,
   pluginCatalogRowsOf,
 } from '@/features/capabilities/data/index.js';
 import { asSessions } from '@/features/conversation/data/index.js';
@@ -73,13 +72,15 @@ async function loadInitial(
   const workspaces = asWorkspaces(await bridge.call('workspace.list'));
   const modelDoc = asModelDoc(await bridge.call('model.list'));
   /*
-   * 能力块是**进程级**的，不随工作区变，因此留在这一层拉一次。
+   * 插件目录与开关是**进程级**的，不随工作区变，因此留在这一层拉一次：同一份 `plugin.list`
+   * 投影成目录与开关两张表，不各问一次（两次之间插进一次启停，两张表就对不上）。
    *
-   * **老宿主不认这条方法时给空表**（`loadCapabilities` 自己吞掉），首轮拉取
-   * 不该因为多问了一句而整个失败——那会让一台正常的机器弹出建工作区的引导。
+   * **宿主不答时给空表**，首轮拉取不该因为多问了一句而整个失败——那会让一台正常的机器
+   * 弹出建工作区的引导。
    */
-  const capabilities = await loadCapabilities(bridge);
-  const pluginCatalog = await loadPluginCatalog(bridge);
+  const listed: unknown = await bridge.call('plugin.list').catch(() => []);
+  const capabilities = capabilityRowsOf(listed);
+  const pluginCatalog = pluginCatalogRowsOf(listed);
   dispatch({
     type: 'hydrate',
     workspaces,
@@ -178,7 +179,7 @@ export async function loadWorkspaceScope(
    * 看到的从来就不是这一份。
    */
   /*
-   * 模型指派跟着能力块走（`capability.list` 的每一行自带 `models`），因此不在
+   * 模型指派跟着插件走（`plugin.list` 每一行的启用栏自带 `models`），因此不在
    * 工作区开场路径重复读取；同一个事实不能有两个来源。
    */
   dispatch({

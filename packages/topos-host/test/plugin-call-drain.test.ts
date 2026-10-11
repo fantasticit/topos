@@ -99,8 +99,8 @@ describe('plugin.call 在途排空', () => {
           const disabling = dispatchControl(host, {
             jsonrpc: '2.0',
             id: 2,
-            method: 'capability.set',
-            params: { id: 'drain-owner', enabled: false },
+            method: 'plugin.set-enabled',
+            params: { pluginId: OWNER.id, enabled: false },
           }).then((result) => {
             disabled = true;
             return result;

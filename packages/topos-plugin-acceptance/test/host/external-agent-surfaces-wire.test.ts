@@ -33,6 +33,14 @@ import {
 } from '../fixtures/official-plugin-runtime.js';
 
 const EXTERNAL = '@topos/plugin-external-agent';
+
+/** `plugin.list` 每一行的启用栏 → App `@` 来源要的开关表（与 App 的 `capabilityRowsOf` 同一投影）。 */
+function switchesOf(rows: unknown): { packageName: string; enabled: boolean }[] {
+  return (rows as { id: string; enablement: { enabled: boolean } }[]).map((row) => ({
+    packageName: row.id,
+    enabled: row.enablement.enabled,
+  }));
+}
 let plugins: OfficialPluginRuntimeFixture;
 
 beforeAll(async () => {
@@ -164,10 +172,7 @@ describe('External 的界面穿真 Host 进 App', () => {
           call: (method: string, params?: Record<string, unknown>) => rpc(host, method, params),
         };
         const rows = pluginCatalogRowsOf(await rpc(host, 'plugin.list'));
-        const switches = (await rpc(host, 'capability.list')) as {
-          packageName: string;
-          enabled: boolean;
-        }[];
+        const switches = switchesOf(await rpc(host, 'plugin.list'));
         const sources = mentionSourcesOf(rows, switches).filter((one) => one.owner === EXTERNAL);
         expect(sources).toEqual([
           {
@@ -184,11 +189,9 @@ describe('External 的界面穿真 Host 进 App', () => {
           expect.arrayContaining(['codex', 'claude']),
         );
 
-        await rpc(host, 'capability.set', { id: 'external-agent', enabled: false });
-        const off = (await rpc(host, 'capability.list')) as {
-          packageName: string;
-          enabled: boolean;
-        }[];
+        const off = switchesOf(
+          await rpc(host, 'plugin.set-enabled', { pluginId: EXTERNAL, enabled: false }),
+        );
         const after = pluginCatalogRowsOf(await rpc(host, 'plugin.list'));
         expect(mentionSourcesOf(after, off).some((one) => one.owner === EXTERNAL)).toBe(false);
         const [dormant] = dormantMentionSourcesOf(after, off).filter(

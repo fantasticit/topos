@@ -18,7 +18,8 @@ export function CapabilityModelDialog(props: {
   onClose: () => void;
   afterClose: () => void;
   onSetModel?:
-    ((id: string, key: string, profileId: string | null) => boolean | Promise<boolean>) | undefined;
+    | ((pluginId: string, key: string, profileId: string | null) => boolean | Promise<boolean>)
+    | undefined;
 }) {
   const slots = props.block.models ?? [];
   const [draft, setDraft] = useState<ModelSelection>(() =>
@@ -45,7 +46,7 @@ export function CapabilityModelDialog(props: {
       for (const slot of slots) {
         const selected = draft[slot.key] ?? null;
         if (selected !== slot.profileId) {
-          const saved = await props.onSetModel(props.block.id, slot.key, selected);
+          const saved = await props.onSetModel(props.block.packageName, slot.key, selected);
           if (!saved) {
             return;
           }

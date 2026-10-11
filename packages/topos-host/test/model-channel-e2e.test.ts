@@ -96,7 +96,7 @@ describe('模型渠道真实接线冒烟', () => {
         }
         return [
           {
-            capabilityId: entry.manifest.capability.key,
+            pluginId: entry.manifest.id,
             slotKey: (slot as Readonly<Record<string, unknown>>).key as string,
           },
         ];
@@ -189,8 +189,8 @@ describe('模型渠道真实接线冒烟', () => {
         defaultProfileIndex: 0,
       });
       const ids = (created as { result: { ids: string[] } }).result.ids;
-      await rpc(host, 'capability.set-model', {
-        id: bindingTarget.capabilityId,
+      await rpc(host, 'plugin.set-model', {
+        pluginId: bindingTarget.pluginId,
         key: bindingTarget.slotKey,
         profileId: ids[1],
       });

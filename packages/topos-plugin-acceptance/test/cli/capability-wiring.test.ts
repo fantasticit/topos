@@ -367,8 +367,9 @@ describe('技能安装工具接到了模型手上', () => {
  * `TOPOS_SHELL` 都是取值；正式插件声明的环境键才是部署门闩，由目录通用读取（硬切 C6-4 之后
  * 组合根不再直接读任何一个插件的门闩）。
  *
- * 扫的是**源码里 `capabilityEnabled` 的实参**，不是某张手抄的名单——手抄的那份
- * 漏掉下一个新开关时同样不报错，而这正是那次误用的形态本身。
+ * 扫的是**源码里自行解释环境开关的调用**，不是某张手抄的名单——手抄的那份漏掉下一个新开关时
+ * 同样不报错，而这正是那次误用的形态本身。D1 之后开关的解释只在 `@topos/plugin-runtime` 的
+ * `resolvePluginEnablement` 里，命令行源码里一处都不该有。
  */
 describe('布尔开关那一档', () => {
   it('组合根不再直接读取任何插件的环境门闩', async () => {
@@ -392,8 +393,8 @@ describe('布尔开关那一档', () => {
     const switches = new Set<string>();
     for (const file of files) {
       const text = await readFile(file, 'utf8');
-      for (const matched of text.matchAll(/capabilityEnabled\(\s*env\s*,\s*ENV_KEYS\.(\w+)/g)) {
-        switches.add(matched[1] as string);
+      if (/\bcapabilityEnabled\(|\benvironmentSwitchOf\(/.test(text)) {
+        switches.add(path.relative(root, file));
       }
     }
 

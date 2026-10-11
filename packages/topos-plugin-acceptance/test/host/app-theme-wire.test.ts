@@ -271,14 +271,14 @@ describe('外观插件后台服务', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 'disable-theme',
-          method: 'capability.set',
-          params: { id: 'app-theme', enabled: false },
+          method: 'plugin.set-enabled',
+          params: { pluginId: '@topos/plugin-app-theme', enabled: false },
         });
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 'enable-theme',
-          method: 'capability.set',
-          params: { id: 'app-theme', enabled: true },
+          method: 'plugin.set-enabled',
+          params: { pluginId: '@topos/plugin-app-theme', enabled: true },
         });
 
         try {

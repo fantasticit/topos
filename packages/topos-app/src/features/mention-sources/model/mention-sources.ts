@@ -100,7 +100,7 @@ export function mentionSourcesOf(
     .sort(bySourceKey);
 }
 
-/** 启停开关（`capability.list`）：关着即停用，不等运行状态跟上（与宿主同一判据）。 */
+/** 启停开关（`plugin.list` 的启用栏）：关着即停用，不等运行状态跟上（与宿主同一判据）。 */
 interface MentionSwitch {
   readonly packageName: string;
   readonly enabled: boolean;

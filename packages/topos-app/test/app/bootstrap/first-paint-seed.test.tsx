@@ -119,17 +119,6 @@ it('宿主说这几块关着，缓存里那几个入口当场消失', async () =
   const host = createFakeHost();
   const original = host.call.bind(host);
   host.call = async (method, params) => {
-    if (method === 'capability.list') {
-      return [
-        { id: 'reader', packageName: '@fixture/reader', enabled: false, selfEnabled: false },
-        {
-          id: 'fixture-planner',
-          packageName: '@fixture/scheduler',
-          enabled: false,
-          selfEnabled: false,
-        },
-      ];
-    }
     if (method === 'plugin.list') {
       return [];
     }
@@ -163,11 +152,8 @@ it('能力清单先到、外观仍在读取时，不把默认宠物写进缓存'
   const original = host.call.bind(host);
   let capabilitiesLoaded = false;
   host.call = async (method, params) => {
-    if (method === 'capability.list') {
-      capabilitiesLoaded = true;
-      return [];
-    }
     if (method === 'plugin.list') {
+      capabilitiesLoaded = true;
       return [
         {
           id: '@fixture/reader',
@@ -205,9 +191,6 @@ it('能力清单已到但权威外观读取失败时，不把当前画面写进�
   const original = host.call.bind(host);
   let petListingFailed = false;
   host.call = async (method, params) => {
-    if (method === 'capability.list') {
-      return [];
-    }
     if (method === 'plugin.call' && params?.method === 'desktop-pet.pets.list') {
       petListingFailed = true;
       throw new Error('宠物清单读取失败');
@@ -224,9 +207,6 @@ it('首轮拉取走完之后，屏幕上这一份被记下来给下一次开机�
   const host = createFakeHost();
   const original = host.call.bind(host);
   host.call = async (method, params) => {
-    if (method === 'capability.list') {
-      return [{ id: 'reader', packageName: '@fixture/reader', enabled: true, selfEnabled: true }];
-    }
     if (method === 'plugin.list') {
       return [
         {
@@ -235,7 +215,8 @@ it('首轮拉取走完之后，屏幕上这一份被记下来给下一次开机�
           digest: 'sha256:reader',
           source: 'bundled',
           state: 'active',
-          capability: { title: '资料阅读', description: '阅读资料', icon: null },
+          capability: { key: 'reader', title: '资料阅读', description: '阅读资料', icon: null },
+          enablement: { enabled: true, selfEnabled: true },
           surfaces: [
             {
               id: 'reader',

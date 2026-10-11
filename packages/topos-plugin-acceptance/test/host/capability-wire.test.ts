@@ -1,7 +1,7 @@
 /**
  * **在界面上停用一个能力块，下一次运行真的不装它。**
  *
- * 这条是 Wire：`capabilityStatesOf` 自己那几条用例只证明解析对，证明不了
+ * 这条是 Wire：`resolvePluginEnablement` 自己那几条用例只证明解析对，证明不了
  * `run-wiring.ts` 去读了盘上那份偏好。判据因此落在**传输层收到的请求**上
  * ——那是模型真正看见的那一份（`agent.tools` 不作数，core 那边修过一个两者不一致的缺陷）。
  *

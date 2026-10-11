@@ -16,7 +16,7 @@ import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { capabilityRowsOf } from '@/features/capabilities/data/capability-commands.js';
+import { flatCapabilityRowsOf as capabilityRowsOf } from '../../../plugin-list-wire.js';
 import { CapabilityPane } from '@/features/capabilities/ui/CapabilityPane.js';
 
 afterEach(() => {
@@ -123,7 +123,7 @@ describe('宿主发来的能力块清单', () => {
     expect(rows.find((one) => one.id === 'fixture')?.selfEnabled).toBe(true);
   });
 
-  it('宿主不认识 capability.list 时给空表——那一栏空着，别的什么都不该受影响', () => {
+  it('宿主不答 plugin.list 时给空表——那一栏空着，别的什么都不该受影响', () => {
     expect(capabilityRowsOf(undefined)).toEqual([]);
   });
 });
@@ -188,14 +188,14 @@ describe('能力块列表', () => {
     expect(new Set(kinds)).toEqual(new Set(['capability']));
   });
 
-  it('拨掉一块时把标识与目标状态原样交出去', async () => {
+  it('拨掉一块时把插件标识与目标状态原样交出去', async () => {
     const user = userEvent.setup();
     const set = vi.fn();
     render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} onSetEnabled={set} />);
 
     await user.click(document.querySelector('[data-capability-toggle="fixture-foundation"]')!);
 
-    expect(set.mock.calls).toEqual([['fixture-foundation', false]]);
+    expect(set.mock.calls).toEqual([['@fixture/plugin-foundation', false]]);
   });
 
   it('自己那一档是关着的，点一下是开回来', async () => {
@@ -205,7 +205,7 @@ describe('能力块列表', () => {
 
     await user.click(document.querySelector('[data-capability-toggle="fixture-roster"]')!);
 
-    expect(set.mock.calls).toEqual([['fixture-roster', true]]);
+    expect(set.mock.calls).toEqual([['@fixture/plugin-roster', true]]);
   });
 
   it('钉死的那一块根本不给开关，但说得出为什么', () => {

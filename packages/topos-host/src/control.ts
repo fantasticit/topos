@@ -35,12 +35,11 @@ import {
   reorderQueue,
   updateQueued,
 } from './run-queue.js';
-import { handleCapability } from './capability-rpc.js';
+import { listPluginRows, setPluginEnabled, setPluginModel } from './plugin-enablement-rpc.js';
 import { doctorCheck } from './doctor-check.js';
 import { handleModel, MODEL_METHODS } from './model-rpc.js';
 import { foldOptionsOf, runInspect, sessionReplay, statsOverview } from './observability-rpc.js';
 import { listPluginCommands } from './plugin-command-rpc.js';
-import { listPluginCatalog } from './plugin-catalog-rpc.js';
 import { readPluginSharedCatalog } from './plugin-shared-catalog-rpc.js';
 import { callPluginControl } from './plugin-call-rpc.js';
 import { openPluginSurface } from './plugin-surface.js';
@@ -78,7 +77,13 @@ type MethodHandler = (
 ) => Promise<unknown> | unknown;
 
 const METHODS: Record<string, MethodHandler> = {
-  'plugin.list': (host) => listPluginCatalog(host),
+  /*
+   * 插件管理面：列出来（受开关管理的行带启用状态与模型指派）、拨一下、给插件声明的模型槽
+   * 指派档案。三条都回整张表——拨一个会带着依赖它的那几个一起变。
+   */
+  'plugin.list': (host) => listPluginRows(host),
+  'plugin.set-enabled': setPluginEnabled,
+  'plugin.set-model': setPluginModel,
   // 插件贡献的斜杠命令：生效的那张表，加上每一条没生效的理由（`plugin-command-rpc.ts`）。
   'plugin.commands': (host) => listPluginCommands(host),
   'plugin.catalog.read': readPluginSharedCatalog,
@@ -179,7 +184,7 @@ const METHODS: Record<string, MethodHandler> = {
    * 不会去设环境变量，那等于这个功能永远不发生。搬进桌面配置之后读那一侧不必再加
    * 方法：`desktop.settings` 回的就是整份 `DesktopConfig`，这一格跟着一起出去。
    *
-   * 与 `capability.set-model` 同一条路子直接写盘，不经 `ToposHost` 的方法：那份文件
+   * 与 `plugin.set-model` 同一条路子直接写盘，不经 `ToposHost` 的方法：那份文件
    * 已经顶到有效行上限，而这一下没有任何只有宿主实例才知道的东西。
    */
   'desktop.remember-auto-compact': (host, params) => rememberAutoCompact(host, params),
@@ -297,14 +302,6 @@ const METHODS: Record<string, MethodHandler> = {
     return { ok: true };
   },
   ...bindMethods(ASSET_METHODS, handleAsset),
-  /*
-   * 能力块三条：列出来、拨一下、**给它指派一个模型**。
-   *
-   * 第三条是「插件要用的模型，配置跟着插件走」的落点：它不认识具体能力，
-   * 只认识「哪一块、哪一格槽、指到哪个档案」——因此再来一块要模型的能力时，
-   * 这里一行都不用改。
-   */
-  ...bindMethods(['capability.list', 'capability.set', 'capability.set-model'], handleCapability),
   ...bindMethods(SECURITY_METHODS, handleSecurity),
   /*
    * 可观测性四件套（`topos-observability` §8）。

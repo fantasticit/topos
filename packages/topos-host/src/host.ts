@@ -90,7 +90,7 @@ import {
   renameWorkspaceListing,
 } from './workspace-registry.js';
 import { createHostSecurity, type HostSecurity } from './host-security.js';
-import { capabilityBlocksOf } from './host-capabilities.js';
+import { pluginModelSlots } from './plugin-model-slots.js';
 import {
   closeHostPluginDataScopes,
   closeHostPluginSessionScope,
@@ -107,13 +107,6 @@ import { disposeHostProcessPolicy } from './host-process-policy-wire.js';
  */
 export type { HostOptions } from './host-options.js';
 import type { HostOptions } from './host-options.js';
-
-/*
- * 可选能力的开关与判定搬到了 `host-capabilities.ts`（本文件已到有效行上限）。
- * **从这里转出一次**：`run-driver.ts` 与几个用例都从 `host.js` 取它们，
- * 改 import 路径与这次改动无关，白白扩大 diff。
- */
-export * from './host-capabilities.js';
 
 export type FrameListener = (envelope: AgentEnvelope) => void;
 
@@ -816,7 +809,7 @@ export class ToposHost {
    * 档案面那四件事的实体在 `model-doc.ts`（那份文件本来就是这一摊，而这份顶到了
    * `max-lines` 的 500 行上限）。这里只留转发，公开面一个字没变。
    */
-  readonly listModels = () => listModelsFor(this.process.docs, capabilityBlocksOf(this));
+  readonly listModels = () => listModelsFor(this.process.docs, pluginModelSlots(this));
 
   async upsertModel(profile: ModelProfile | LegacyHostModelProfile, apiKey: string | undefined) {
     return upsertModelFor(this.process.docs, profile, apiKey);

@@ -1,60 +1,46 @@
-import { requiredPluginDependencyClosure } from '@topos/plugin-runtime';
+/**
+ * 宿主这一侧只做一件事：把目录与落盘偏好交给判据。**开不开的判定一个字都不在这里**——唯一判据是
+ * `@topos/plugin-runtime` 的 `resolvePluginEnablement`，命令行用的是同一个函数。
+ *
+ * 桌面端「缺省全开、用户拨掉才关」：偏好表只记关掉的那些（`capability-state.ts`），因此每个
+ * 受管插件都给出一条显式偏好，清单的 `defaultEnabled` 在桌面端不起作用（与迁移前一致）。
+ */
+import { resolvePluginEnablement, type PluginEnablement } from '@topos/plugin-runtime';
+import type { ToposPluginManifest } from '@topos/plugin-contract';
 
-import { capabilityEnabledSet, capabilityBlocksOf } from './host-capabilities.js';
 import { readDisabledCapabilities } from './capability-state.js';
 import type { ToposHost } from './host.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
 
-export interface EnabledPluginResolution {
-  /** 用户/部署策略请求启用；用于 activation controller，包含当前 disabled 的待重启 generation。 */
-  readonly requested: ReadonlySet<string>;
-  /** 已处于 active/degraded 且可进入 background/run 的集合。 */
-  readonly runnable: ReadonlySet<string>;
-}
-
-/** capability key → plugin id 的唯一领域无关投影。 */
-export function resolveEnabledPlugins(
+/** 由已读出的关闭集合求解；同一次请求里需要复用偏好时直接调这个。 */
+export function pluginEnablementFrom(
   host: ToposHost,
-  enabledCapabilities: ReadonlySet<string>,
-): EnabledPluginResolution {
+  disabled: ReadonlySet<string>,
+): PluginEnablement {
   const catalog = pluginCatalogOf(host);
-  const manifests = catalog.map((entry) => entry.manifest);
-  const requested = requiredPluginDependencyClosure(
+  const manifests: readonly ToposPluginManifest[] = catalog.map((entry) => entry.manifest);
+  return resolvePluginEnablement({
     manifests,
-    new Set(
+    environment: host.env,
+    preferences: new Map(
+      manifests.map((manifest) => [
+        manifest.capability.key,
+        !disabled.has(manifest.capability.key),
+      ]),
+    ),
+    loaded: new Set(
       catalog
-        .filter((entry) => enabledCapabilities.has(entry.manifest.capability.key))
+        .filter((entry) => entry.state === 'active' || entry.state === 'degraded')
         .map((entry) => entry.manifest.id),
     ),
-  );
-  const runnable = requiredPluginDependencyClosure(
-    manifests,
-    new Set(
-      catalog
-        .filter(
-          (entry) =>
-            requested.has(entry.manifest.id) &&
-            (entry.state === 'active' || entry.state === 'degraded'),
-        )
-        .map((entry) => entry.manifest.id),
-    ),
-  );
-  return Object.freeze({ requested, runnable });
-}
-
-/** 同一份能力裁决投影成可进入本轮生命周期的插件所有者集合。 */
-export async function enabledPluginIdsOf(host: ToposHost): Promise<ReadonlySet<string>> {
-  const enabled = capabilityEnabledSet({
-    blocks: capabilityBlocksOf(host),
-    env: host.env,
-    disabled: await readDisabledCapabilities(host.process.docs),
   });
-  return resolveEnabledPlugins(host, enabled).runnable;
 }
 
-export function pluginIdsForEnabledCapabilities(
-  host: ToposHost,
-  enabled: ReadonlySet<string>,
-): ReadonlySet<string> {
-  return resolveEnabledPlugins(host, enabled).runnable;
+export async function pluginEnablementOf(host: ToposHost): Promise<PluginEnablement> {
+  return pluginEnablementFrom(host, await readDisabledCapabilities(host.process.docs));
+}
+
+/** 可进入本轮生命周期（后台服务、运行装配、召唤、命令表）的插件所有者集合。 */
+export async function enabledPluginIdsOf(host: ToposHost): Promise<ReadonlySet<string>> {
+  return (await pluginEnablementOf(host)).runnable;
 }

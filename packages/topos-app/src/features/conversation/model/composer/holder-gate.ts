@@ -35,7 +35,7 @@ function titleOf(row: HolderCatalogRow): string | undefined {
   return title === undefined || title === '' ? undefined : title;
 }
 
-/** 启停开关（`capability.list`）：插件按包名对上；它与运行状态是两件事，宿主两样都看。 */
+/** 启停开关（`plugin.list` 的启用栏）：插件按包名对上；它与运行状态是两件事，宿主两样都看。 */
 interface HolderSwitch {
   readonly packageName: string;
   readonly enabled: boolean;

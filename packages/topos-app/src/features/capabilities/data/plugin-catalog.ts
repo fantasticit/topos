@@ -7,11 +7,6 @@ import {
   type PluginCatalogMentionSource,
 } from './plugin-catalog-mention-sources.js';
 
-/** 目录只需要一条只读调用；不引宿主桥类型，好让验收用例跨包复用这份解析。 */
-interface CatalogSource {
-  call(method: string, params?: Record<string, unknown>): Promise<unknown>;
-}
-
 const COMPOSER_PLACEMENTS = ['above', 'top', 'bottom'] as const;
 
 const STATES = [
@@ -309,10 +304,6 @@ export function pluginCatalogRowsOf(value: unknown): PluginCatalogRow[] {
     const parsed = catalogRowOf(row);
     return parsed === null ? [] : [parsed];
   });
-}
-
-export async function loadPluginCatalog(bridge: CatalogSource): Promise<PluginCatalogRow[]> {
-  return pluginCatalogRowsOf(await bridge.call('plugin.list').catch(() => []));
 }
 
 export function activeCatalogSurfaces(

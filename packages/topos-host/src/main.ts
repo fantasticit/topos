@@ -22,7 +22,7 @@ import {
 } from './host-process-policy-wire.js';
 import { createLocalProcessPolicy } from './local-process-deployment.js';
 
-import { refreshPluginBackgroundServices } from './capability-rpc.js';
+import { refreshPluginBackgroundServices } from './plugin-enablement-rpc.js';
 import { sweepOrphanedSummons } from './summon-release.js';
 import { createBootstrapBook, type BootstrapBook } from './bootstrap-credential.js';
 import { launcherIdentityOf } from './launcher-identity.js';

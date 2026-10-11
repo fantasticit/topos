@@ -3,7 +3,7 @@ import { listAllSessionEntries, firstUserTextOf, isDerivedSessionId } from './se
 import { doctorCheck } from './doctor-check.js';
 import { readHealth, daemonHeartbeatPath } from './health/index.js';
 import { deleteWorkspaceFile, renameWorkspaceFile } from './file-mutations.js';
-import { readDisabledCapabilities } from './capability-state.js';
+import { pluginEnablementOf } from './enabled-plugin-set.js';
 import type { ToposHost } from './host.js';
 import type { SummonRef } from '@topos/core/protocol';
 import { applySummon } from './summon.js';
@@ -39,8 +39,11 @@ export function createPluginPlatform(host: ToposHost) {
     },
     deleteWorkspaceFile,
     renameWorkspaceFile,
-    isCapabilityEnabled: async (id: string) =>
-      !(await readDisabledCapabilities(host.process.docs)).has(id),
+    /*
+     * 与运行装配同一个判据（含环境变量锁定与依赖级联）；不归开关管理的键没有任何一处关得掉它。
+     */
+    isCapabilityEnabled: async (key: string) =>
+      (await pluginEnablementOf(host)).states.find((state) => state.key === key)?.enabled ?? true,
     selectSummon: (workspace: string, session: string, summon: SummonRef) =>
       selectSessionSummon(host, workspace, session, summon),
   };

@@ -87,6 +87,7 @@ describe('plugin.list', () => {
               source: 'bundled',
               state: 'active',
               capability: {
+                key: 'catalog-surface',
                 title: '目录夹具',
                 description: '证明宿主只投影公共插件契约。',
                 icon: null,
@@ -118,6 +119,7 @@ describe('plugin.list', () => {
                 },
               ],
               dependencies: ['@fixture/base'],
+              enablement: { enabled: true, selfEnabled: true, activation: 'next-run' },
             },
           ],
         });

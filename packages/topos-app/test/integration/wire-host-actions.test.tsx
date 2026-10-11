@@ -13,6 +13,7 @@ import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
 
 import { createFakeHost, FAKE_FILE_METHODS } from '../fake-host.js';
+import { pluginListWireOf } from '../plugin-list-wire.js';
 import { asFileEntry } from '@/../test/fixtures/file-entries';
 import { FILE_OWNER } from '@/../test/fixtures/file-frames';
 
@@ -34,6 +35,15 @@ async function waitUntil(predicate: () => boolean): Promise<void> {
   }
 }
 
+const ENABLED_SWITCH = pluginListWireOf([
+  {
+    id: 'fixture-roster',
+    enabled: true,
+    selfEnabled: true,
+    packageName: '@fixture/plugin-roster',
+  },
+]);
+
 /**
  * 让假宿主对某几个方法给出想要的回答，其余照旧。
  *
@@ -43,16 +53,6 @@ async function waitUntil(predicate: () => boolean): Promise<void> {
 function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost {
   const answers: Record<string, unknown> = {
     'workspace.list': [{ id: 'main', name: 'main' }],
-    /* 目录里至少有一块启用的能力：一块都没有时那一屏整屏 `return null`。 */
-    'capability.list': [
-      {
-        id: 'fixture-roster',
-        enabled: true,
-        selfEnabled: true,
-        requires: [],
-        packageName: '@fixture/plugin-roster',
-      },
-    ],
     'session.list-all': rows['session.list'] ?? [],
     ...rows,
   };
@@ -65,6 +65,10 @@ function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost
         throw controlled;
       }
       return controlled ?? reply;
+    }
+    if (method === 'plugin.list' && !('plugin.list' in answers)) {
+      /* 目录里至少有一块启用的能力：一块都没有时那一屏整屏 `return null`。 */
+      return [...(reply as unknown[]), ...ENABLED_SWITCH];
     }
     return method in answers ? answers[method] : reply;
   };

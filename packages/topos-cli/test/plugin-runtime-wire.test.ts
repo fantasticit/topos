@@ -199,7 +199,14 @@ describe('CLI 插件 runtime Wire', () => {
     expect(
       cliPluginEnabled(
         {
-          capability: { defaultEnabled: false, environmentKey: 'TOPOS_FIXTURE_PLUGIN' },
+          id: '@fixture/plugin',
+          capability: {
+            key: 'fixture-plugin',
+            defaultEnabled: false,
+            environmentKey: 'TOPOS_FIXTURE_PLUGIN',
+            requires: [],
+            dependencies: [],
+          },
         } as never,
         {},
       ),
