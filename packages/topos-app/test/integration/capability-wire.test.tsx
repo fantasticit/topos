@@ -162,7 +162,9 @@ describe('插件管理面的启停与模型指派', () => {
   });
 
   it('宿主拒绝启停时经错误提示通道说出宿主给的理由，并把开关弹回真实状态', async () => {
-    const refusal = new Error('宿主给的拒绝理由');
+    const refusal = Object.assign(new Error('宿主给的拒绝理由'), {
+      data: { code: 'PLUGIN_PINNED' },
+    });
     const bridge = fakeBridge({ 'plugin.set-enabled': refusal, 'plugin.list': WIRE });
     const dispatch = vi.fn();
     const actions = createHostActions(bridge, 'workspace-1', dispatch);
@@ -210,6 +212,21 @@ describe('插件管理面的启停与模型指派', () => {
       expect.objectContaining({ type: 'hydrate', pluginCommandsRead: 'ok' }),
     );
     expect(dispatch).toHaveBeenCalledWith({ type: 'hydrate', pluginCatalog: [] });
+  });
+
+  it('非宿主业务错误（连接断开等）不把技术文本给用户，走兜底句', async () => {
+    const broken = new Error('connection closed: socket hang up');
+    const bridge = fakeBridge({ 'plugin.set-enabled': broken, 'plugin.list': WIRE });
+    const dispatch = vi.fn();
+    const actions = createHostActions(bridge, 'workspace-1', dispatch);
+
+    await actions.setCapabilityEnabled('@fixture/plugin-pinned', false);
+
+    const shown = dispatch.mock.calls
+      .map(([action]) => action as { type: string; message?: string })
+      .find((action) => action.type === 'error');
+    expect(shown?.message).toBeDefined();
+    expect(shown?.message).not.toContain(broken.message);
   });
 
   it('宿主拒绝启停时不重读命令表——表没有变', async () => {

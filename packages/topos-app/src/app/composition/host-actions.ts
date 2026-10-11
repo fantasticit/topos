@@ -22,7 +22,7 @@ import {
 import { revealWorkspace } from '@/features/workspaces/data/index.js';
 import type { HostBridge } from '../../platform/host/host-bridge.js';
 import type { LiveAction } from './live-state.js';
-import { messageOf } from '@/shared/lib/report-error.js';
+import { codeOf, messageOf } from '@/shared/lib/report-error.js';
 
 /**
  * 界面能对宿主做的那些事，**都已经绑好当前工作区**。
@@ -170,8 +170,11 @@ async function toggleCapability(
   } catch (error) {
     const capabilities = await loadCapabilities(bridge);
     const title = capabilities.find((row) => row.packageName === pluginId)?.title ?? '该插件';
-    // 宿主的拒绝理由（钉死、被必备插件依赖、环境变量锁定）原样说出来；宿主没给话时才用通用句。
-    const message = messageOf(error);
+    /*
+     * 只有宿主的业务拒绝（带宿主错误码：钉死、被必备插件依赖、环境变量锁定）才原样说出宿主的理由；
+     * 连接断开等非宿主错误的文本是技术细节，不给用户，走通用句（rules/user-facing-copy.md）。
+     */
+    const message = codeOf(error) === undefined ? '' : messageOf(error);
     dispatch({
       type: 'error',
       message:
