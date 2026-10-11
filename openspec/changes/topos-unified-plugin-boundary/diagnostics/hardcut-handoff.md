@@ -50,13 +50,13 @@
    - 能力卡名称下显示包级标识（违反措辞规则）；
    - ~~插件 surface 内的确认气泡 Esc 认领目前由 Memory 自带 `OwnedPopconfirm`，应下沉为 ui-api 通用组件~~（已下沉为
      `@topos/ui/shared/ui/OwnedPopconfirm.js`，design §23.26）；
-   - surface 槽统一加载超时常量；G5 检视分区槽仍零生产贡献；
+   - ~~surface 槽统一加载超时常量~~（已立，design §23.26）；G5 检视分区槽仍零生产贡献；
    - Tauri `topos-plugin` scheme/CSP；`scope/home.ts` 的 `pluginsDir`；`thirdParty`、`guardModelVisibleProjector`、
      `extensionEventType` 去留；插件伪造投影无告警出口；
-   - 「仅限插件间调用」的 control 档（Artifact 文件 control 目前对 `plugin.call` 也开放）；
+   - ~~「仅限插件间调用」的 control 档~~（已立 `declares.peerOnlyControls`，design §23.26）；
    - 推送前独立审查（2026-10-10）留下的可选项：插件间调用授权只到「声明了依赖」粒度，未到方法级
-     （`plugin-runtime/src/plugin-peer-access.ts:58-68`）；surface 会话表只在访问时清过期项，长跑会积累
-     （`host/src/plugin-surface.ts:128-136`）；公开队列快照原样回显所有 owner 的 `annotations`
+     （`plugin-runtime/src/plugin-peer-access.ts:58-68`）；~~surface 会话表只在访问时清过期项，长跑会积累~~
+     （已改为签发前清理，design §23.26）；公开队列快照原样回显所有 owner 的 `annotations`
      （`host/src/types.ts:94`，目前无经 surface 泄露的路径）；
    - acceptance `test/host/external-delegation.test.ts`「主 Agent 委派后确实启动进程…」在负载约 24 时偶发
      「请先停止任务，再审阅或合入」（用例在任务停止前取 diff，等待条件未对准前置状态），低负载单跑 6/6 通过，

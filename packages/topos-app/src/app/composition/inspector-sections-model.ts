@@ -16,11 +16,16 @@ export interface InspectorSectionSurface {
   readonly visibleWhen: 'always' | 'when-active';
 }
 
-/** 平台态的唯一判据：`loading` 未答复、`ready` 已上报过摘要、`failed` 会话未能打开。 */
+/**
+ * 平台态的唯一判据：`loading` 未答复、`ready` 已上报过摘要、`failed` 会话未能打开或在统一
+ * 加载时限内没有上报。
+ */
 export type InspectorSectionPhase = 'loading' | 'ready' | 'failed';
 
 export interface InspectorSectionStatus {
   readonly phase: InspectorSectionPhase;
+  /** `failed` 的原因：打开时出错（`open`），或时限内没有上报（`timeout`）。 */
+  readonly failure?: 'open' | 'timeout' | undefined;
   /** 界面自报有无内容；未上报前为 undefined。 */
   readonly active?: boolean | undefined;
   /** 界面上报的计数；未上报前不显示数字（不显示 0）。 */

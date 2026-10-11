@@ -4,6 +4,11 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import type { SurfaceReport } from '@topos/plugin-contract';
 
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
+import {
+  SURFACE_LOAD_TIMEOUT_MS,
+  useSurfaceLoadTimeout,
+  type SurfaceFailureReason,
+} from '@/app/routing/plugin-surface-load.js';
 import type { PluginInspectorSurface } from '@/features/capabilities/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
@@ -218,8 +223,17 @@ function InspectorSection(props: {
     [onStatus],
   );
   const onFailure = useCallback(
-    () => onStatus((previous) => ({ phase: 'failed', height: previous.height })),
+    (failure: SurfaceFailureReason) =>
+      onStatus((previous) =>
+        previous.phase === 'failed'
+          ? previous
+          : { phase: 'failed', failure, height: previous.height },
+      ),
     [onStatus],
+  );
+  // 分区以「首次上报」为就绪：握手了却一直不上报的，同样在统一加载时限后转失败态。断连冻结期间不计时。
+  useSurfaceLoadTimeout(status.phase === 'loading' && !props.frozen, generation, () =>
+    onFailure('timeout'),
   );
   const reload = () => {
     focusAfterReload.current = true;
@@ -253,7 +267,12 @@ function InspectorSection(props: {
         )}
       </div>
       {status.phase === 'failed' ? (
-        <SectionFailure title={surface.title} onReload={reload} onManage={props.onManagePlugins} />
+        <SectionFailure
+          title={surface.title}
+          failure={status.failure ?? 'open'}
+          onReload={reload}
+          onManage={props.onManagePlugins}
+        />
       ) : (
         <div
           className={styles.body}
@@ -292,16 +311,22 @@ function InspectorSection(props: {
 
 function SectionFailure(props: {
   readonly title: string;
+  readonly failure: SurfaceFailureReason;
   readonly onReload: () => void;
   readonly onManage: (() => void) | undefined;
 }) {
+  const cause =
+    props.failure === 'timeout'
+      ? `未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载`
+      : '在打开时出错';
   return (
-    <div className={styles.failure} role="alert">
+    <div className={styles.failure} role="alert" data-inspector-failure={props.failure}>
       <p className={styles.failureTitle}>
         <Warning aria-hidden="true" size={16} />「{props.title}」分区未能加载
       </p>
       <p>
-        该分区的插件界面在打开时出错，其余分区不受影响。请重新加载此分区；如仍无法显示，请打开「插件」页的「插件」页签查看「
+        该分区的插件界面{cause}
+        ，其余分区不受影响。请重新加载此分区；如仍无法显示，请打开「插件」页的「插件」页签查看「
         {props.title}」的状态。
       </p>
       <div className={styles.actions}>
