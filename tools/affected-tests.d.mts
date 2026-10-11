@@ -37,6 +37,9 @@ export interface AffectedTestRun {
 }
 
 export function parsePushUpdates(input: string): PushUpdate[];
+export function scrubGitRepositoryEnvironment(
+  environment: Record<string, string | undefined>,
+): Record<string, string | undefined>;
 export function withoutGitRepositoryEnvironment(
   environment: Readonly<Record<string, string | undefined>>,
 ): Record<string, string | undefined>;

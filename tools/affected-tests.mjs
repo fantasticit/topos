@@ -26,6 +26,7 @@ import {
   git,
   parsePushUpdates,
   pushContextProblem,
+  scrubGitRepositoryEnvironment,
   validatePushContext,
   withoutGitRepositoryEnvironment,
 } from './affected-push-git.mjs';
@@ -60,6 +61,7 @@ export {
   duplicatedTargetKeys,
   parsePushUpdates,
   pushContextProblem,
+  scrubGitRepositoryEnvironment,
   withoutGitRepositoryEnvironment,
 };
 

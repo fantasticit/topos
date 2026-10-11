@@ -2,8 +2,11 @@
 import { readFileSync } from 'node:fs';
 
 import { runAffectedTestsForPush } from './affected-tests.mjs';
-import { git } from './affected-push-git.mjs';
+import { git, scrubGitRepositoryEnvironment } from './affected-push-git.mjs';
 import { runBasicChecksForPush } from './push-basic-checks.mjs';
+
+// 钩子导出的 GIT_DIR 等不得传给构建与测试子进程（见 scrubGitRepositoryEnvironment）。
+scrubGitRepositoryEnvironment(process.env);
 
 try {
   const repoRoot = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim();
