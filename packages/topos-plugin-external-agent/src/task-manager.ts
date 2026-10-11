@@ -391,8 +391,9 @@ export class ExternalManager {
     fingerprint: string,
     targetBranch?: string,
     workspaceId?: string,
+    signal?: AbortSignal,
   ): Promise<{ conflict: boolean }> {
-    return this.withStableWorkspace(id, owner, workspaceId, async (task) => {
+    return this.withStableWorkspace(id, owner, workspaceId, signal, async (task) => {
       const result = await this.options.workspace.merge(task.directory, fingerprint, targetBranch);
       const outcome = result.conflict ? 'failed' : 'succeeded';
       await this.options.audit(task, 'external-agent.merge', outcome);
@@ -406,8 +407,9 @@ export class ExternalManager {
     owner: string,
     targetBranch?: string,
     workspaceId?: string,
+    signal?: AbortSignal,
   ): Promise<DifferencePreview> {
-    return this.withStableWorkspace(id, owner, workspaceId, (task) =>
+    return this.withStableWorkspace(id, owner, workspaceId, signal, (task) =>
       this.options.workspace.diff(task.directory, targetBranch),
     );
   }
@@ -416,9 +418,17 @@ export class ExternalManager {
     id: string,
     owner: string,
     workspaceId: string | undefined,
+    signal: AbortSignal | undefined,
     action: (task: ExternalTask) => Promise<T>,
   ): Promise<T> {
-    const initial = await settledReviewTarget(this.repository, this.active, id, owner, workspaceId);
+    const initial = await settledReviewTarget(
+      this.repository,
+      this.active,
+      id,
+      owner,
+      workspaceId,
+      signal,
+    );
     if (initial.directory.git === undefined) {
       throw new Error('当前任务没有 Git 工作树。');
     }

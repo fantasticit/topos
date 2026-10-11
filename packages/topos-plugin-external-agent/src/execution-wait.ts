@@ -30,33 +30,52 @@ export function settlingExecution(
   return active.done;
 }
 
-/** 等收尾结束或到达上限，二者先到者为准；收尾自身的失败由执行路径记录，这里不重抛。 */
-export async function awaitSettling(done: Promise<void>, limitMs: number): Promise<void> {
+/**
+ * 等收尾结束、到达上限或调用方中止，三者先到者为准；收尾自身的失败由执行路径记录，这里不重抛。
+ * 中止只结束等待，是否拒绝由调用方按信号裁决（见 `settledReviewTarget`）。
+ */
+export async function awaitSettling(
+  done: Promise<void>,
+  limitMs: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (signal?.aborted === true) {
+    return;
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let stop!: () => void;
   const limit = new Promise<void>((resolve) => {
+    stop = resolve;
     timer = setTimeout(resolve, limitMs);
   });
+  signal?.addEventListener('abort', stop, { once: true });
   try {
     await Promise.race([done.catch(() => undefined), limit]);
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
   }
 }
 
-/** 读取审阅目标：终态已落盘但执行体仍在收尾时，先等收尾（有上限）再重读，交给原守卫裁决。 */
+/**
+ * 读取审阅目标：终态已落盘但执行体仍在收尾时，先等收尾（有上限）再重读，交给原守卫裁决。
+ * 调用方中止（如客户端断开）时立即停止等待并按中止原因拒绝，不空等满上限。
+ */
 export async function settledReviewTarget(
   repository: TaskRepository,
   active: Pick<ExternalWorkExecutionMap<ActiveExternalExecution>, 'get'>,
   id: string,
   owner: string,
   workspaceId: string | undefined,
+  signal?: AbortSignal,
 ): Promise<ExternalTask> {
   const task = await repository.get(id, owner, workspaceId);
   const settling = settlingExecution(task, active.get(id));
   if (settling === undefined) {
     return task;
   }
-  await awaitSettling(settling, REVIEW_SETTLE_LIMIT_MS);
+  await awaitSettling(settling, REVIEW_SETTLE_LIMIT_MS, signal);
+  signal?.throwIfAborted();
   return repository.get(id, owner, workspaceId);
 }
 
