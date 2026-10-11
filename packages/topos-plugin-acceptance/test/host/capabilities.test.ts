@@ -138,10 +138,11 @@ describe('桌面宿主的缺省装配', () => {
     expect(names).toContain('subagent_start');
   });
 
-  it('每块都关得掉', async () => {
+  /** 工作项是钉死的上下文插件的必需依赖，关不掉（用户裁决 2026-10-11，design §23.27）；其余照常可关。 */
+  it('可关的都关得掉；被必备插件依赖的工作项 TOPOS_WORK=0 也关不掉', async () => {
     const names = await toolsSeenByModel({ TOPOS_WORK: '0', TOPOS_SUBAGENT: '0' });
 
-    expect(names).not.toContain('work_create');
+    expect(names).toContain('work_create');
     expect(names).not.toContain('subagent_start');
   });
 

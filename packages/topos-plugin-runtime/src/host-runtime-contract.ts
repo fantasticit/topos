@@ -23,7 +23,15 @@ export interface PluginRuntimeHostOptions {
   };
   /** 可信 proof 的验证与追加导入；必须先于任何插件 manifest 读取。 */
   readonly beforeDiscovery?: () => Promise<void>;
-  readonly enabled?: (manifest: ToposPluginManifest, source: PluginCandidateSource) => boolean;
+  /**
+   * 启动时的启用裁决。第三个参数是全部候选清单：判据（`resolvePluginEnablement`）要整张表才判得出
+   * 级联与「钉死项的必需依赖强制开启」，只看单个清单会与运行装配给出不同答案。
+   */
+  readonly enabled?: (
+    manifest: ToposPluginManifest,
+    source: PluginCandidateSource,
+    candidates: readonly ToposPluginManifest[],
+  ) => boolean;
   /** 发现与摘要校验之后、执行任何行为入口之前的通用迁移/策略门闩。 */
   readonly beforeActivation?: (
     catalog: readonly PluginRuntimeCatalogEntry[],

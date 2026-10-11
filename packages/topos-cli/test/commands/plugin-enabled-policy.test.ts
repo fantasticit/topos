@@ -2,7 +2,7 @@ import type { ToposPluginManifest } from '@topos/plugin-contract';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 import { expect, it } from 'vitest';
 
-import { enabledCliPluginIds } from '@/commands/plugin-enabled-policy.js';
+import { cliPluginEnabled, enabledCliPluginIds } from '@/commands/plugin-enabled-policy.js';
 
 function manifest(
   id: string,
@@ -70,4 +70,21 @@ it('CLI 与桌面宿主同一判据：运行期依赖被环境变量关掉时，
 
   expect([...enabledCliPluginIds(registry, {})].sort()).toEqual([base.id, runtimeDependent.id]);
   expect([...enabledCliPluginIds(registry, { TOPOS_FIXTURE_BASE: 'off' })]).toEqual([]);
+});
+
+/** 启动激活的裁决要整张候选表：钉死项的必需依赖被环境变量要求关闭时仍激活（design §23.27）。 */
+it('激活裁决在整张候选表上判：钉死项的必需依赖不被环境变量关掉', () => {
+  const base = manifest('@fixture/base', [], 'TOPOS_FIXTURE_BASE');
+  const keeper: ToposPluginManifest = {
+    ...manifest('@fixture/keeper', [{ id: base.id, range: '^1.0.0', required: true }]),
+  };
+  const pinnedKeeper: ToposPluginManifest = {
+    ...keeper,
+    capability: { ...keeper.capability, pinnedReason: '平台测试需要固定启用。' },
+  };
+  const env = { TOPOS_FIXTURE_BASE: '0' };
+
+  expect(cliPluginEnabled(base, env)).toBe(false);
+  expect(cliPluginEnabled(base, env, [base, pinnedKeeper])).toBe(true);
+  expect(cliPluginEnabled(base, env, [base, keeper])).toBe(false);
 });

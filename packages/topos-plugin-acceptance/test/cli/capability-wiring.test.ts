@@ -288,17 +288,18 @@ describe('缺省装配：五块能力都在模型手上', () => {
 });
 
 describe('每块都关得掉', () => {
-  it('关掉工作项，工作项与流程一起消失——流程没有可落的地方', async () => {
+  /** 工作项是钉死的上下文插件的必需依赖：与钉死项同等强制开启（用户裁决 2026-10-11，design §23.27）。 */
+  it('工作项被必备插件依赖，TOPOS_WORK=0 关不掉，依赖它的流程照旧', async () => {
     const temp = home();
 
     const { model, env } = await runOnce(temp, { TOPOS_WORK: '0' });
     const names = toolNames(model);
 
-    expect(names).not.toContain('work_create');
-    expect(names).not.toContain('workflow_load');
+    expect(names).toContain('work_create');
+    expect(names).toContain('workflow_load');
     const sections = await sectionsOf(env);
-    expect(sections).not.toContain('24-work.md');
-    expect(sections).not.toContain('60-workflow.md');
+    expect(sections).toContain('50-work.md');
+    expect(sections).toContain('60-workflow.md');
   });
 
   it('关掉子代理，只有子代理消失', async () => {

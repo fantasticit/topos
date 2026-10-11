@@ -1,7 +1,7 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import { describe, expect, it } from 'vitest';
 
-import { environmentSwitchOf, pinnedDependentOf, resolvePluginEnablement } from '@/index.js';
+import { environmentSwitchOf, resolvePluginEnablement } from '@/index.js';
 
 function plugin(
   id: string,
@@ -164,26 +164,22 @@ describe('插件启用判据', () => {
   });
 
   it('必需依赖（dependencies）与运行期依赖同一个依据：关掉即带着关，states 与 requested 一致', () => {
-    const pinnedConsumer = plugin('@fixture/pinned-consumer', {
-      pinnedReason: '平台测试需要固定启用。',
+    const consumer = plugin('@fixture/consumer', {
       dependencies: [{ id: BASE.id, range: '^1.0.0', required: true }],
     });
     const result = resolvePluginEnablement({
-      manifests: [BASE, pinnedConsumer],
+      manifests: [BASE, consumer],
       environment: {},
       preferences: new Map([['base', false]]),
     });
-    expect(stateOf(result, pinnedConsumer.id)).toMatchObject({
-      enabled: false,
-      blockedBy: BASE.id,
-    });
-    expect(result.requested.has(pinnedConsumer.id)).toBe(false);
+    expect(stateOf(result, consumer.id)).toMatchObject({ enabled: false, blockedBy: BASE.id });
     for (const state of result.states) {
       expect(result.requested.has(state.pluginId)).toBe(state.enabled);
     }
   });
 
-  it('钉死项的必需依赖（含传递）可查：谁因它被钉住', () => {
+  /** 主会话裁定（依据用户「钉死项永远开启」）：钉死项的必需依赖（含传递）同等强制开启。 */
+  describe('钉死项的必需依赖', () => {
     const middle = plugin('@fixture/middle', { requires: [BASE.id] });
     const pinnedTop = plugin('@fixture/pinned-top', {
       pinnedReason: '平台测试需要固定启用。',
@@ -194,10 +190,31 @@ describe('插件启用判据', () => {
       dependencies: [{ id: OPT_IN.id, range: '^1.0.0', required: false }],
     });
     const manifests = [BASE, middle, pinnedTop, OPT_IN, optionalUser];
-    expect(pinnedDependentOf(manifests, BASE.id)).toBe(pinnedTop.id);
-    expect(pinnedDependentOf(manifests, middle.id)).toBe(pinnedTop.id);
-    expect(pinnedDependentOf(manifests, OPT_IN.id)).toBeUndefined();
-    expect(pinnedDependentOf(manifests, pinnedTop.id)).toBeUndefined();
+
+    it('环境变量与旧偏好都关不掉，且说出被谁钉住、不报环境变量锁定', () => {
+      const result = resolvePluginEnablement({
+        manifests,
+        environment: { FIXTURE_BASE: '0' },
+        preferences: new Map([
+          ['base', false],
+          ['middle', false],
+        ]),
+      });
+      for (const id of [BASE.id, middle.id, pinnedTop.id]) {
+        expect(stateOf(result, id).enabled).toBe(true);
+        expect(result.requested.has(id)).toBe(true);
+      }
+      expect(stateOf(result, BASE.id)).toMatchObject({ requiredBy: [pinnedTop.id] });
+      expect(stateOf(result, BASE.id).lockedBy).toBeUndefined();
+      expect(stateOf(result, middle.id).requiredBy).toEqual([pinnedTop.id]);
+    });
+
+    it('可选依赖不被钉住；钉死项自身不带 requiredBy', () => {
+      const result = resolvePluginEnablement({ manifests, environment: {} });
+      expect(stateOf(result, OPT_IN.id).requiredBy).toBeUndefined();
+      expect(stateOf(result, OPT_IN.id).enabled).toBe(false);
+      expect(stateOf(result, pinnedTop.id).requiredBy).toBeUndefined();
+    });
   });
 
   it('requested 是开着且必需依赖闭合的集合；runnable 再限定为已加载', () => {

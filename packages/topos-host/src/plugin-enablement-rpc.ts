@@ -20,11 +20,7 @@ import {
   type ModelProfileDoc,
 } from '@topos/core';
 import type { ToposPluginManifest } from '@topos/plugin-contract';
-import {
-  pinnedDependentOf,
-  type PluginEnablementState,
-  type PluginRuntimeCatalogEntry,
-} from '@topos/plugin-runtime';
+import type { PluginEnablementState, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 
 import { readDisabledCapabilities, writeDisabledCapabilities } from './capability-state.js';
 import { pluginEnablementFrom } from './enabled-plugin-set.js';
@@ -55,6 +51,8 @@ export interface PluginEnablementRow {
   readonly lockedBy?: string | undefined;
   /** 带着它一起关的运行期依赖（插件 id）。 */
   readonly blockedBy?: string | undefined;
+  /** （传递地）把它当必需依赖的钉死插件 id；有值即固定启用、不可拨。 */
+  readonly requiredBy?: readonly string[] | undefined;
   /** 开着，但还差模型指派，相应功能因此不会出现。 */
   readonly needsConfig?: string | undefined;
   readonly models?: readonly PluginModelBinding[] | undefined;
@@ -105,6 +103,7 @@ export function pluginEnablementRowOf(
     ...(state.pinned === undefined ? {} : { pinned: state.pinned }),
     ...(state.lockedBy === undefined ? {} : { lockedBy: state.lockedBy }),
     ...(state.blockedBy === undefined ? {} : { blockedBy: state.blockedBy }),
+    ...(state.requiredBy === undefined ? {} : { requiredBy: state.requiredBy }),
     ...(needsConfig === undefined ? {} : { needsConfig }),
     ...(models.length === 0 ? {} : { models: Object.freeze(models) }),
   });
@@ -168,7 +167,12 @@ function enabledParamOf(params: Record<string, unknown>): boolean {
  * 拨不动的三种理由，按先后：钉死；被某个钉死插件（传递地）当作必需依赖（只在停用时）；部署环境
  * 变量锁定。钉死在前：钉死项的环境键不起作用（用户裁决 2026-10-11），拒绝理由只能是钉死。
  */
-function assertSwitchable(host: ToposHost, manifest: ToposPluginManifest, enabled: boolean): void {
+function assertSwitchable(
+  host: ToposHost,
+  manifest: ToposPluginManifest,
+  enabled: boolean,
+  requiredBy: readonly string[] | undefined,
+): void {
   const { capability } = manifest;
   if (capability.pinnedReason !== undefined) {
     throw new HostError(
@@ -176,10 +180,11 @@ function assertSwitchable(host: ToposHost, manifest: ToposPluginManifest, enable
       `「${capability.title}」是必备插件，无法停用：${capability.pinnedReason}`,
     );
   }
-  const manifests = pluginCatalogOf(host).map((entry) => entry.manifest);
-  const pinnedBy = enabled ? undefined : pinnedDependentOf(manifests, manifest.id);
+  const pinnedBy = enabled ? undefined : requiredBy?.[0];
   if (pinnedBy !== undefined) {
-    const title = manifests.find((one) => one.id === pinnedBy)?.capability.title ?? pinnedBy;
+    const title =
+      pluginCatalogOf(host).find((one) => one.manifest.id === pinnedBy)?.manifest.capability
+        .title ?? pinnedBy;
     throw new HostError(
       'PLUGIN_REQUIRED_BY_PINNED',
       `「${capability.title}」是必备插件「${title}」运行所需的插件，无法停用。`,
@@ -203,8 +208,11 @@ export async function setPluginEnabled(
 ): Promise<readonly PluginListRow[]> {
   const { manifest } = catalogEntryOf(host, requiredString(params, 'pluginId'));
   const enabled = enabledParamOf(params);
-  assertSwitchable(host, manifest, enabled);
   const disabled = new Set(await readDisabledCapabilities(host.process.docs));
+  const state = pluginEnablementFrom(host, disabled).states.find(
+    (one) => one.pluginId === manifest.id,
+  );
+  assertSwitchable(host, manifest, enabled, state?.requiredBy);
   if (enabled) {
     disabled.delete(manifest.capability.key);
   } else {

@@ -3,7 +3,7 @@
  *
  * ## 四档，先到先得
  *
- * 1. **钉死**（`capability.pinnedReason`）：永远开启，环境变量与偏好都关不掉；
+ * 1. **钉死**（`capability.pinnedReason`）及其（传递）必需依赖：永远开启，环境变量与偏好都关不掉；
  * 2. **部署方环境变量**（manifest `capability.environmentKey`）：只对非钉死项生效，显式设置即锁定，界面拨不动；
  * 3. **用户偏好**（宿主落盘的显式选择，按能力键）；
  * 4. **清单缺省**（`capability.defaultEnabled`）。
@@ -45,6 +45,8 @@ export interface PluginEnablementState {
   readonly blockedBy?: string | undefined;
   /** 不可停用的理由（清单原文）。 */
   readonly pinned?: string | undefined;
+  /** （传递地）把它当必需依赖的钉死插件 id；有值即与钉死项同等强制开启。钉死项自身不带。 */
+  readonly requiredBy?: readonly string[] | undefined;
 }
 
 export interface PluginEnablement {
@@ -77,33 +79,29 @@ function requiredIdsOf(manifest: ToposPluginManifest): readonly string[] {
 }
 
 /**
- * 谁因为这个插件被钉住：返回（传递地）把它当必需依赖的那个钉死插件 id，没有即 `undefined`。
- * 「钉死项永远开启」（用户裁决 2026-10-11）因此延伸到它的必需依赖——宿主据此拒绝用户关掉它们。
+ * 谁因为这个插件被钉住：插件 id → （传递地）把它当必需依赖的钉死插件 id（按 id 排序）。
+ * 主会话裁定（依据用户「钉死项永远开启」，2026-10-11）：这些依赖与钉死项同等强制开启，
+ * 环境变量与旧偏好都关不掉，判据、界面摘要与运行集合三者一致。
  */
-export function pinnedDependentOf(
+function pinnedDependentsOf(
   manifests: readonly ToposPluginManifest[],
-  pluginId: string,
-): string | undefined {
+): ReadonlyMap<string, readonly string[]> {
   const byId = new Map(manifests.map((manifest) => [manifest.id, manifest]));
-  for (const manifest of manifests) {
-    if (manifest.capability.pinnedReason === undefined || manifest.id === pluginId) {
-      continue;
-    }
+  const owners = new Map<string, string[]>();
+  for (const pinned of manifests.filter((one) => one.capability.pinnedReason !== undefined)) {
     const seen = new Set<string>();
-    const pending = [...requiredIdsOf(manifest)];
+    const pending = [...requiredIdsOf(pinned)];
     while (pending.length > 0) {
       const id = pending.pop() as string;
-      if (id === pluginId) {
-        return manifest.id;
-      }
       const next = byId.get(id);
-      if (next !== undefined && !seen.has(id)) {
+      if (next !== undefined && id !== pinned.id && !seen.has(id)) {
         seen.add(id);
+        owners.set(id, [...(owners.get(id) ?? []), pinned.id].sort());
         pending.push(...requiredIdsOf(next));
       }
     }
   }
-  return undefined;
+  return owners;
 }
 
 function byKey(left: ToposPluginManifest, right: ToposPluginManifest): number {
@@ -139,8 +137,9 @@ function selfEnabledOf(
   manifest: ToposPluginManifest,
   input: PluginEnablementInput,
   locked: boolean | undefined,
+  forced: boolean,
 ): boolean {
-  if (manifest.capability.pinnedReason !== undefined) {
+  if (forced) {
     return true;
   }
   if (locked !== undefined) {
@@ -153,14 +152,14 @@ function stateOf(
   manifest: ToposPluginManifest,
   input: PluginEnablementInput,
   enabled: ReadonlySet<string>,
+  requiredBy: readonly string[] | undefined,
 ): PluginEnablementState {
   const { capability } = manifest;
   const envKey = capability.environmentKey;
+  const forced = capability.pinnedReason !== undefined || requiredBy !== undefined;
   const locked =
-    envKey === undefined || capability.pinnedReason !== undefined
-      ? undefined
-      : environmentSwitchOf(input.environment[envKey]);
-  const selfEnabled = selfEnabledOf(manifest, input, locked);
+    envKey === undefined || forced ? undefined : environmentSwitchOf(input.environment[envKey]);
+  const selfEnabled = selfEnabledOf(manifest, input, locked, forced);
   const blockedBy = requiredIdsOf(manifest).find((id) => !enabled.has(id));
   return Object.freeze({
     pluginId: manifest.id,
@@ -170,14 +169,16 @@ function stateOf(
     ...(locked === undefined ? {} : { lockedBy: envKey }),
     ...(blockedBy === undefined || !selfEnabled ? {} : { blockedBy }),
     ...(capability.pinnedReason === undefined ? {} : { pinned: capability.pinnedReason }),
+    ...(requiredBy === undefined || capability.pinnedReason !== undefined ? {} : { requiredBy }),
   });
 }
 
 /** 一份清单 + 环境 + 偏好 → 每个插件开不开、为什么，以及交给生命周期的两个集合。 */
 export function resolvePluginEnablement(input: PluginEnablementInput): PluginEnablement {
   const enabled = new Set<string>();
+  const pinnedBy = pinnedDependentsOf(input.manifests);
   const states = dependencyOrder(input.manifests).map((manifest) => {
-    const state = stateOf(manifest, input, enabled);
+    const state = stateOf(manifest, input, enabled, pinnedBy.get(manifest.id));
     if (state.enabled) {
       enabled.add(state.pluginId);
     }

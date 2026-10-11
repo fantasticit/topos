@@ -160,7 +160,8 @@ export async function runCli(
       onProjectionDropped: (notice) => {
         io.err(projectionDroppedLogLine(notice).trimEnd());
       },
-      enabled: (manifest) => cliPluginEnabled(manifest, resolvedEnv),
+      enabled: (manifest, _source, candidates) =>
+        cliPluginEnabled(manifest, resolvedEnv, candidates),
       beforeActivation: async (catalog) => {
         const migrationContext = createProcessContext({ home });
         try {

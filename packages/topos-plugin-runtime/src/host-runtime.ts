@@ -387,11 +387,13 @@ export async function startPluginRuntimeHost(
     options.enabled ?? ((manifest: ToposPluginManifest) => manifest.capability.defaultEnabled);
   const protocolBlocks = pluginProtocolBlocks(candidates);
   const blocked = await activationBlocksOf(candidates, protocolBlocks, options.beforeActivation);
+  const manifests = candidates.map((candidate) => candidate.manifest);
   const requested = new Set(
     candidates
       .filter(
         (candidate) =>
-          !blocked.has(candidate.manifest.id) && enabled(candidate.manifest, candidate.source),
+          !blocked.has(candidate.manifest.id) &&
+          enabled(candidate.manifest, candidate.source, manifests),
       )
       .map((candidate) => candidate.manifest.id),
   );

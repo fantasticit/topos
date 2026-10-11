@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { readDisabledCapabilities } from '@/capability-state.js';
+import { readDisabledCapabilities, writeDisabledCapabilities } from '@/capability-state.js';
 import { dispatchControl } from '@/control.js';
 import { backgroundServiceContribution, controlContribution } from '@topos/plugin-node-api';
 import {
@@ -29,6 +29,17 @@ interface CapabilityRowShape {
   readonly lockedBy?: string;
   readonly blockedBy?: string;
 }
+
+/** 钉死项必需依赖一个普通插件。 */
+const PINNED_CONSUMER_CATALOG = syntheticPluginCatalog([
+  syntheticPluginManifest({ id: '@fixture/foundation', key: 'foundation' }),
+  syntheticPluginManifest({
+    id: '@fixture/pinned-consumer',
+    key: 'pinned-consumer',
+    pinnedReason: '平台测试需要验证固定启用。',
+    dependencies: [{ id: '@fixture/foundation', range: '0.0.1', required: true }],
+  }),
+]);
 
 const PLUGIN_CATALOG = syntheticPluginCatalog([
   syntheticPluginManifest({ id: '@fixture/base', key: 'base' }),
@@ -433,6 +444,32 @@ describe('plugin.list / plugin.set-enabled', () => {
   });
 
   /** 钉死项永远开启（用户裁决 2026-10-11）延伸到它的必需依赖：用户关不掉，states 与运行集合不分岔。 */
+  it('钉死项的必需依赖：旧偏好关着也照常开启，行上说出被谁钉住', async () => {
+    await withHost(
+      async (host) => {
+        await writeDisabledCapabilities(host.process.docs, new Set(['foundation']));
+        const reply = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 14,
+          method: 'plugin.list',
+        });
+        const rows = ('result' in reply ? reply.result : []) as readonly {
+          id: string;
+          enablement: { enabled: boolean; requiredBy?: readonly string[] };
+        }[];
+        const foundation = rows.find((row) => row.id === '@fixture/foundation')?.enablement;
+        expect(foundation).toMatchObject({
+          enabled: true,
+          requiredBy: ['@fixture/pinned-consumer'],
+        });
+        expect(rows.find((row) => row.id === '@fixture/pinned-consumer')?.enablement.enabled).toBe(
+          true,
+        );
+      },
+      { pluginCatalog: PINNED_CONSUMER_CATALOG },
+    );
+  });
+
   it('钉死项的必需依赖拒绝停用且不写盘；重新启用照常', async () => {
     await withHost(
       async (host) => {
@@ -455,17 +492,7 @@ describe('plugin.list / plugin.set-enabled', () => {
         });
         expect('result' in enable).toBe(true);
       },
-      {
-        pluginCatalog: syntheticPluginCatalog([
-          syntheticPluginManifest({ id: '@fixture/foundation', key: 'foundation' }),
-          syntheticPluginManifest({
-            id: '@fixture/pinned-consumer',
-            key: 'pinned-consumer',
-            pinnedReason: '平台测试需要验证固定启用。',
-            dependencies: [{ id: '@fixture/foundation', range: '0.0.1', required: true }],
-          }),
-        ]),
-      },
+      { pluginCatalog: PINNED_CONSUMER_CATALOG },
     );
   });
 
