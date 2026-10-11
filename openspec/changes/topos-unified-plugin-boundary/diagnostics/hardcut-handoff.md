@@ -43,7 +43,7 @@
 
 ## 4. 剩余工作（建议顺序）
 
-D1 横切收尾**已完成**（2026-10-11，三片 tidy / surface / capabilities 合入并经三轮增量审查，见 design §23.26、
+D1 横切收尾**已完成**（2026-10-11，三片 tidy / surface / capabilities 合入并经四轮增量审查（前两轮「需修改后再审」，第三轮「可推送」，第四轮确认最后两处小修），见 design §23.26、
 §23.27）：`CAPABILITY_BLOCKS` 与 `host-capabilities.ts` 退役，启用判定统一为 plugin-runtime 的
 `resolvePluginEnablement`，`capability.*` 并入 `plugin.*`（`plugin.set-enabled` / `plugin.set-model`）；钉死项及其
 必需依赖（含传递）永远开启，环境变量与旧偏好关不掉，被依赖的卡片锁定并说明原因；能力卡不再显示包名；
@@ -110,4 +110,4 @@ D1 合入后（2026-10-11，集成分支 6abfdecab 起至推送 HEAD）：`exter
 acceptance 860 条、`@topos/app` 与 `@topos/plugin-team` test:browser 全过；删包终验 `--empty` 与 work（连带 7 包）、
 artifact、external-agent、memory 各自 `--closure` 全部通过。其后的增量（钉死项回退与依赖强制开启、`plugin.set-enabled`
 参数校验、装载期拒绝坏模型槽与重复能力键、`requiredBy` 锁定、CLI 全清单级联、非宿主错误走兜底句）各自补测与变异，
-经三轮独立审查「可推送」。
+经四轮增量审查：前两轮「需修改后再审」，第三轮「可推送」，第四轮确认最后两处小修。
