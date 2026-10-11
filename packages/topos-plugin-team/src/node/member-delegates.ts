@@ -247,6 +247,22 @@ function bearerTokenOf(options: MemberDelegateOptions): string | undefined {
   return (options.credentialEnv ?? options.env)[runtime.bearerTokenEnv];
 }
 
+/** 远程 A2A 成员请求失败的种类：调用方与用例按 `code` 区分，不读文案。 */
+export type RemoteMemberErrorCode = 'remote-http-failed' | 'remote-rpc-error';
+
+export class RemoteMemberError extends Error {
+  readonly code: RemoteMemberErrorCode;
+  /** 对端给的原始状态：HTTP 失败是 `{ status }`，JSON-RPC 错误是 `{ error }`。 */
+  readonly details: Readonly<Record<string, unknown>>;
+
+  constructor(code: RemoteMemberErrorCode, message: string, details: Record<string, unknown>) {
+    super(message);
+    this.name = 'RemoteMemberError';
+    this.code = code;
+    this.details = details;
+  }
+}
+
 async function rpc(
   options: MemberDelegateOptions,
   endpoint: string,
@@ -272,11 +288,19 @@ async function rpc(
     signal,
   });
   if (!response.ok) {
-    throw new Error(`远程 Agent 请求失败（HTTP ${response.status}）`);
+    throw new RemoteMemberError(
+      'remote-http-failed',
+      `远程 Agent 请求失败（HTTP ${response.status}）`,
+      { status: response.status },
+    );
   }
   const envelope = recordOf(await response.json());
   if (envelope.error !== undefined) {
-    throw new Error(`远程 Agent 返回错误：${JSON.stringify(envelope.error)}`);
+    throw new RemoteMemberError(
+      'remote-rpc-error',
+      `远程 Agent 返回错误：${JSON.stringify(envelope.error)}`,
+      { error: envelope.error },
+    );
   }
   return envelope.result;
 }

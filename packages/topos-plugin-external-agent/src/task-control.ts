@@ -78,16 +78,24 @@ function optionalString(params: Record<string, unknown>, field: string): string 
   return params[field] === undefined ? undefined : requiredString(params, field);
 }
 
+interface TaskChangeIdentity {
+  readonly taskId: string;
+  readonly sessionId: string;
+  readonly workspaceId: string;
+  /** 调用方（如界面请求）的中止信号：断开后审阅入口不再空等执行体收尾。 */
+  readonly signal: AbortSignal | undefined;
+}
+
 async function handleTaskChange(
   method: string,
   params: Record<string, unknown>,
-  identity: { readonly taskId: string; readonly sessionId: string; readonly workspaceId: string },
+  identity: TaskChangeIdentity,
   status: unknown,
   scope: PluginDataScopeHandle,
   runtime: ExternalTaskControlRuntime,
   runtimeForScope: RuntimeForScope,
 ): Promise<unknown> {
-  const { taskId, sessionId, workspaceId } = identity;
+  const { taskId, sessionId, workspaceId, signal } = identity;
   if (method === 'external-agent.cancel') {
     const cancelled = await runtime.cancelTask(taskId, sessionId, workspaceId);
     assertRuntimeCurrent(scope, runtime, runtimeForScope);
@@ -102,6 +110,7 @@ async function handleTaskChange(
       sessionId,
       optionalString(params, 'targetBranch'),
       workspaceId,
+      signal,
     );
     assertRuntimeCurrent(scope, runtime, runtimeForScope);
     return diff;
@@ -113,6 +122,7 @@ async function handleTaskChange(
     fingerprint,
     optionalString(params, 'targetBranch'),
     workspaceId,
+    signal,
   );
   assertRuntimeCurrent(scope, runtime, runtimeForScope);
   return merged;
@@ -210,7 +220,7 @@ export function createExternalTaskControl(runtimeForScope: RuntimeForScope) {
           return handleTaskChange(
             method,
             params,
-            { taskId, sessionId, workspaceId },
+            { taskId, sessionId, workspaceId, signal: context.signal },
             task.status,
             scope,
             runtime,

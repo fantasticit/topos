@@ -407,7 +407,7 @@ describe('External Agent 任务变更控制', () => {
     },
   );
 
-  it('落定任务按旧顺序解析参数并调用 facade', async () => {
+  it('落定任务按旧顺序解析参数并调用 facade，并把调用方中止信号交给收尾等待', async () => {
     const scope = userScope();
     const task = { id: 'task-a', status: 'completed' };
     const diffTask = vi.fn().mockResolvedValue({ fingerprint: 'review' });
@@ -421,15 +421,25 @@ describe('External Agent 任务变更控制', () => {
     const control = createExternalTaskControl(() => runtime as never);
     const base = { sessionId: 'owner', workspaceId: 'workspace-a', taskId: 'task-a' };
 
-    await control.handle(context(scope), 'external-agent.diff', { ...base, targetBranch: 'main' });
-    await control.handle(context(scope), 'external-agent.merge', {
+    const { signal } = new AbortController();
+    const caller = { ...context(scope), signal };
+
+    await control.handle(caller, 'external-agent.diff', { ...base, targetBranch: 'main' });
+    await control.handle(caller, 'external-agent.merge', {
       ...base,
       fingerprint: 'review',
       targetBranch: 'main',
     });
 
-    expect(diffTask).toHaveBeenCalledWith('task-a', 'owner', 'main', 'workspace-a');
-    expect(mergeTask).toHaveBeenCalledWith('task-a', 'owner', 'review', 'main', 'workspace-a');
+    expect(diffTask).toHaveBeenCalledWith('task-a', 'owner', 'main', 'workspace-a', signal);
+    expect(mergeTask).toHaveBeenCalledWith(
+      'task-a',
+      'owner',
+      'review',
+      'main',
+      'workspace-a',
+      signal,
+    );
   });
 
   it('变更操作在途时 scope 或 facade 换代均不返回旧结果', async () => {

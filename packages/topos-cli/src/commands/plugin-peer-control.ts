@@ -17,6 +17,7 @@ import type {
 } from '@topos/plugin-node-api';
 import {
   createPluginPeerAccess,
+  isPlatformControlContribution,
   type OwnedPluginContribution,
   type PluginContributionRegistry,
   type PluginPeerControlInvoker,
@@ -39,23 +40,23 @@ export class CliPeerControlUnavailableError extends Error {
   }
 }
 
+/**
+ * 契约判据与宿主调用期共用 plugin-runtime 的 `isPlatformControlContribution`（不在这里另抄一份）；
+ * CLI 只在其上追加自己的两条：目标贡献须真的声明了此方法，且不需要用户作用域数据句柄。
+ */
 function platformControlOf(
   record: OwnedPluginContribution,
   method: string,
 ): PluginControlContribution {
-  const value = record.value as Partial<PluginControlContribution> | null | undefined;
+  const value = record.value;
   if (
-    typeof value !== 'object' ||
-    value === null ||
-    value.api !== 'topos.platform-control.v1' ||
-    !Array.isArray(value.methods) ||
+    !isPlatformControlContribution(value) ||
     !value.methods.includes(method) ||
-    typeof value.handle !== 'function' ||
     value.dataScope !== undefined
   ) {
     throw new CliPeerControlUnavailableError();
   }
-  return value as PluginControlContribution;
+  return value;
 }
 
 function contextOf(

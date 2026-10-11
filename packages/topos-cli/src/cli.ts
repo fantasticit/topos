@@ -15,6 +15,7 @@ import { createProcessContext } from '@topos/core';
 import {
   migrationBlocksOf,
   runPluginMigrations,
+  projectionDroppedLogLine,
   startFilesystemPluginRuntimeHost,
 } from '@topos/plugin-runtime';
 
@@ -155,6 +156,10 @@ export async function runCli(
     const catalogRoot = resolvedEnv.TOPOS_PLUGIN_CATALOG_ROOT?.trim();
     const plugins = await startFilesystemPluginRuntimeHost({
       ...(catalogRoot === undefined || catalogRoot === '' ? {} : { bundledRoot: catalogRoot }),
+      // 插件伪造投影被守卫丢弃时在 stderr 留一行痕，不带事件载荷。
+      onProjectionDropped: (notice) => {
+        io.err(projectionDroppedLogLine(notice).trimEnd());
+      },
       enabled: (manifest) => cliPluginEnabled(manifest, resolvedEnv),
       beforeActivation: async (catalog) => {
         const migrationContext = createProcessContext({ home });

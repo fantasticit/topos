@@ -19,8 +19,7 @@
  *   摘要消息。本文件用「输出恒为输入的子序列」把这条界线钉死。
  *
  * - `PLUGIN_ORDER_RANGE` 是提示词分节给插件**预留**的 order 区间常量（`src/prompt/section.ts`），
- *   `AgentHomeLayout.pluginsDir` 同理只是一个目录布局常量。二者都不是加载器，
- *   因此进白名单，但要连同「它只是个冻结的区间」一起钉住。
+ *   不是加载器，因此进白名单，但要连同「它只是个冻结的区间」一起钉住。
  */
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';

@@ -5,6 +5,7 @@ import type { BundledPluginCatalog } from './bundled-catalog.js';
 import type { BundledPluginLoadOptions } from './bundled-loader.js';
 import type { PluginActivationOutcome, PluginCandidateSource } from './candidate-pipeline.js';
 import type { PluginContributionRegistry } from './contribution-registry.js';
+import type { PluginProjectionDroppedListener } from './projection-diagnostics.js';
 
 export interface PluginRuntimeDiagnostic {
   readonly source: PluginCandidateSource;
@@ -27,6 +28,8 @@ export interface PluginRuntimeHostOptions {
   readonly beforeActivation?: (
     catalog: readonly PluginRuntimeCatalogEntry[],
   ) => Promise<readonly PluginPreActivationBlock[]>;
+  /** 插件投影被守卫丢弃时的诊断出口（组合根接到自己的日志）；缺席即静默降级。 */
+  readonly onProjectionDropped?: PluginProjectionDroppedListener;
 }
 
 export interface PluginPreActivationBlock {

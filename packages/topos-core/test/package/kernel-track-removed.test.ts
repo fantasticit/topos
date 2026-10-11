@@ -36,9 +36,13 @@ const REMOVED_FILES = [
  * 旧轨那一族的名字：parser（清单字段与解析）、trust（授信账本）、loader / discovery /
  * registrar（`loadKernelPlugins` / `discoverKernelPlugins` / `createKernelPluginRegistry`
  * 与 `bootKernelPlugins` / `surveyKernelPlugins` / `revokeKernelPluginTrust`）。
+ *
+ * 外加旧式 control 形状 `ControlContribution<Context>`（`plugin-control` 入口）：它不带平台
+ * 契约标记，曾让插件 control 拿到宿主全量对象；平台契约是 `@topos/plugin-node-api` 的
+ * `PluginControlContribution`，这个名字整词匹配，不误伤带前缀的那些。
  */
 const LEGACY_SYMBOL =
-  /KernelPlugin|kernelPlugin|toposKernel|PluginTrust|pluginTrust|TrustLedger|trustLedger|TRUST_LEDGER|plugin-trust\.json|KERNEL_REGISTER_KEYS|PLUGIN_NOTICE_CODES|PLUGIN_KERNEL_MANIFEST_FIELD|promptDirectoriesMissedByOpenWorkspace|pluginPromptDirectory|registerPluginModelVisibleEvent|registerPluginRunInterceptor/u;
+  /KernelPlugin|kernelPlugin|toposKernel|PluginTrust|pluginTrust|TrustLedger|trustLedger|TRUST_LEDGER|plugin-trust\.json|KERNEL_REGISTER_KEYS|PLUGIN_NOTICE_CODES|PLUGIN_KERNEL_MANIFEST_FIELD|promptDirectoriesMissedByOpenWorkspace|pluginPromptDirectory|registerPluginModelVisibleEvent|registerPluginRunInterceptor|^ControlContribution$/u;
 
 function sourceFiles(dir: string): readonly string[] {
   return readdirSync(dir).flatMap((entry) => {

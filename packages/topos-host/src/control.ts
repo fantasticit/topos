@@ -57,7 +57,15 @@ import { handleSecurity, SECURITY_METHODS } from './security-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
 
-export async function dispatchControl(host: ToposHost, raw: unknown): Promise<JsonRpcResponse> {
+/**
+ * `signal` 是**调用方**的中止信号（控制面连接断开即中止）；目前只有 `plugin.call` 把它
+ * 交给插件 control 的上下文，其余方法不读。
+ */
+export async function dispatchControl(
+  host: ToposHost,
+  raw: unknown,
+  signal?: AbortSignal,
+): Promise<JsonRpcResponse> {
   let request: JsonRpcRequest;
   try {
     request = parseJsonRpc(raw);
@@ -65,7 +73,7 @@ export async function dispatchControl(host: ToposHost, raw: unknown): Promise<Js
     return failure(null, error);
   }
   try {
-    const result = await handle(host, request.method, request.params);
+    const result = await handle(host, request.method, request.params, signal);
     return rpcSuccess(request.id, result);
   } catch (error) {
     return failure(request.id, error);
@@ -75,6 +83,7 @@ export async function dispatchControl(host: ToposHost, raw: unknown): Promise<Js
 type MethodHandler = (
   host: ToposHost,
   params: Record<string, unknown>,
+  signal?: AbortSignal,
 ) => Promise<unknown> | unknown;
 
 const METHODS: Record<string, MethodHandler> = {
@@ -348,7 +357,12 @@ function bindMethods(
   );
 }
 
-async function handle(host: ToposHost, method: string, rawParams: unknown): Promise<unknown> {
+async function handle(
+  host: ToposHost,
+  method: string,
+  rawParams: unknown,
+  signal: AbortSignal | undefined,
+): Promise<unknown> {
   const params = rawParams === undefined ? {} : asRecord(rawParams, 'params');
   // 本会话的认领者自带队列时，队列控制面整个转给它；别的插件拿不到这条会话的队列。
   const forwarded = await forwardSessionQueue(host, method, params);
@@ -359,7 +373,7 @@ async function handle(host: ToposHost, method: string, rawParams: unknown): Prom
   if (run === undefined) {
     throw new HostError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
   }
-  return run(host, params);
+  return run(host, params, signal);
 }
 
 /**

@@ -146,9 +146,10 @@ describe('远程任务轮询到终态', () => {
     const pending = runWith(fetcher, { signal: controller.signal });
     await vi.waitFor(() => expect(methodsOf(fetcher)).toEqual(['message/send']));
 
-    controller.abort(new Error('用户停止'));
+    const reason = new Error('fixture-stop');
+    controller.abort(reason);
 
-    await expect(pending).rejects.toThrow('用户停止');
+    await expect(pending).rejects.toBe(reason);
     expect(methodsOf(fetcher)).toEqual(['message/send']);
   });
 
@@ -168,11 +169,14 @@ describe('远程任务轮询到终态', () => {
 });
 
 describe('请求本身失败', () => {
-  it('HTTP 失败与 JSON-RPC 错误都报出来', async () => {
-    await expect(runWith(fetcherOf(new Response('', { status: 502 })))).rejects.toThrow('502');
+  it('HTTP 失败与 JSON-RPC 错误都报出来，按错误码区分并带上对端给的状态', async () => {
+    await expect(runWith(fetcherOf(new Response('', { status: 502 })))).rejects.toMatchObject({
+      code: 'remote-http-failed',
+      details: { status: 502 },
+    });
     await expect(
       runWith(fetcherOf(json({ jsonrpc: '2.0', id: 'x', error: { code: -32000 } }))),
-    ).rejects.toThrow('-32000');
+    ).rejects.toMatchObject({ code: 'remote-rpc-error', details: { error: { code: -32000 } } });
   });
 });
 

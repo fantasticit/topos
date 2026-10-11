@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { REVIEW_SETTLE_LIMIT_MS } from '@/execution-wait.js';
 import { createExternalManager } from '@/task-manager.js';
 import type { ExternalManagerOptions } from '@/task-types.js';
 import type { DifferencePreview } from '@/workspace.js';
@@ -140,9 +141,69 @@ it('收尾超过等待上限时，审阅仍按原守卫拒绝', async () => {
   const state = track(manager.diff(task.id, 'owner'));
   await drain();
   expect(state.settled).toBeUndefined();
-  await vi.advanceTimersByTimeAsync(60_000);
+  await vi.advanceTimersByTimeAsync(REVIEW_SETTLE_LIMIT_MS - 1);
+  await drain();
+  expect(state.settled).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(2);
   await drain();
   expect(state.settled).toBe('rejected');
+  expect(diff).not.toHaveBeenCalled();
+
+  vi.useRealTimers();
+  settling.open();
+  await manager.dispose();
+});
+
+it('调用方中止时立即停止等待收尾，按中止原因拒绝，不空等满上限', async () => {
+  const settling = gate();
+  const { fixture, manager, diff } = reviewFixture(() => ({
+    afterInstruction: () => settling.opened,
+  }));
+  const task = await manager.dispatch(fixture.request, async () => true);
+  await expect.poll(async () => (await manager.repository.get(task.id)).status).toBe('completed');
+
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const controller = new AbortController();
+  const pending = manager.diff(task.id, 'owner', undefined, undefined, controller.signal);
+  const state = track(pending);
+  await drain();
+  expect(state.settled).toBeUndefined();
+
+  const reason = new Error('fixture-disconnect');
+  controller.abort(reason);
+  await drain();
+  // 没有快进任何计时器：拒绝只能来自中止信号，而不是等待上限。
+  await expect(pending).rejects.toBe(reason);
+  expect(diff).not.toHaveBeenCalled();
+
+  vi.useRealTimers();
+  settling.open();
+  await manager.dispose();
+});
+
+it('调用方信号在进入审阅之前就已中止时，不等收尾直接拒绝', async () => {
+  const settling = gate();
+  const { fixture, manager, diff } = reviewFixture(() => ({
+    afterInstruction: () => settling.opened,
+  }));
+  const task = await manager.dispatch(fixture.request, async () => true);
+  await expect.poll(async () => (await manager.repository.get(task.id)).status).toBe('completed');
+
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const reason = new Error('fixture-gone');
+  const pending = manager.merge(
+    task.id,
+    'owner',
+    'fingerprint',
+    undefined,
+    undefined,
+    AbortSignal.abort(reason),
+  );
+  const state = track(pending);
+  await drain();
+  // 未快进计时器：已中止的信号不得先挂一个等待上限的计时器再说。
+  expect(state.settled).toBe('rejected');
+  await expect(pending).rejects.toBe(reason);
   expect(diff).not.toHaveBeenCalled();
 
   vi.useRealTimers();

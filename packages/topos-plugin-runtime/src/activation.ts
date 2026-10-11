@@ -1,10 +1,9 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import {
-  fabricatedStrings,
+  guardModelVisibleProjector,
   registerExtensionReplayPayload,
   registerModelVisibleEvent,
   type ModelVisibleProjector,
-  type Projection,
 } from '@topos/core/extension';
 import type {
   PluginIdentity,
@@ -15,6 +14,7 @@ import type {
 
 import { activationFailureHasLeaks, PluginActivationRollbackError } from './activation-failure.js';
 import { platformControlViolationOf } from './control-contract.js';
+import type { PluginProjectionDroppedNotice } from './projection-diagnostics.js';
 import { createScopeEpoch } from './scope.js';
 
 export type PluginActivationFailureState = 'failed' | 'disabled-with-leaks';
@@ -31,6 +31,8 @@ export interface PluginContributionSink {
   completeActivation?(plugin: PluginIdentity): void | Promise<void>;
   failActivation?(plugin: PluginIdentity, state?: PluginActivationFailureState): void;
   drain?(plugin: PluginIdentity): Promise<unknown>;
+  /** 插件投影被守卫丢弃时的诊断出口；每份登记至多报一次，缺席即静默降级。 */
+  projectionDropped?(notice: PluginProjectionDroppedNotice): void;
 }
 
 export interface PluginActivationRequest extends ToposPluginModule {
@@ -174,10 +176,69 @@ function drainErrorsOf(value: unknown): readonly unknown[] {
     : [];
 }
 
+/**
+ * 插件投影器一律套 core 的投影守卫：拼接即按次降级成「投影器不在场」。降级本身仍是静默的
+ * 正确行为，但**同一份登记的第一次**经 `onDropped` 说出来——否则伪造投影在任何地方都不留痕。
+ */
+function guardedPluginProjector(
+  contributionId: string,
+  project: ModelVisibleProjector<unknown>,
+  onDropped: (() => void) | undefined,
+): ModelVisibleProjector {
+  let reported = false;
+  const guarded = guardModelVisibleProjector(contributionId, project, () => {
+    if (!reported) {
+      reported = true;
+      onDropped?.();
+    }
+  });
+  return guarded as unknown as ModelVisibleProjector;
+}
+
+function projectionDroppedReporter(
+  sink: PluginContributionSink | undefined,
+  plugin: PluginIdentity,
+  eventType: string,
+): () => void {
+  const { id: pluginId, version, generation } = plugin;
+  return () => sink?.projectionDropped?.({ pluginId, version, generation, eventType });
+}
+
+/** 已声明贡献的两处登记（运行期投影 / 重放 + 贡献账本），任一失败即逆序撤销已登记的部分。 */
+function registerDeclared(
+  sink: PluginContributionSink | undefined,
+  plugin: PluginIdentity,
+  contribution: PluginContribution,
+): {
+  readonly revokeFromRuntime: readonly (() => void)[];
+  readonly revokeFromSink: (() => void) | undefined;
+} {
+  const { kind, id, value, declaration } = contribution;
+  let revokeFromRuntime: readonly (() => void)[] = [];
+  let revokeFromSink: (() => void) | undefined;
+  try {
+    revokeFromRuntime = runtimeRegistrations(
+      kind,
+      id,
+      value,
+      projectionDroppedReporter(sink, plugin, id),
+    );
+    revokeFromSink = sink?.register(plugin, kind, id, value, declaration);
+  } catch (error) {
+    revokeFromSink?.();
+    for (const revoke of [...revokeFromRuntime].reverse()) {
+      revoke();
+    }
+    throw error;
+  }
+  return { revokeFromRuntime, revokeFromSink };
+}
+
 function runtimeRegistrations(
   contributionKind: string,
   contributionId: string,
   value: unknown,
+  onDropped?: () => void,
 ): readonly (() => void)[] {
   if (contributionKind !== 'event') {
     return [];
@@ -196,13 +257,15 @@ function runtimeRegistrations(
   const registrations: (() => void)[] = [];
   try {
     if (typeof project === 'function') {
-      const projector = project as ModelVisibleProjector<unknown>;
-      const guarded = (event: unknown): Projection | undefined => {
-        const projection = projector(event);
-        return fabricatedStrings(event, projection).length === 0 ? projection : undefined;
-      };
       registrations.push(
-        registerModelVisibleEvent(contributionId, guarded as unknown as ModelVisibleProjector),
+        registerModelVisibleEvent(
+          contributionId,
+          guardedPluginProjector(
+            contributionId,
+            project as ModelVisibleProjector<unknown>,
+            onDropped,
+          ),
+        ),
       );
     }
     if (typeof replayPayload === 'function') {
@@ -314,25 +377,12 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
         contributions.push(contributionOf(contributionKind, contributionId, value, undefined));
         return handle;
       }
-      let revokeFromRuntime: readonly (() => void)[] = [];
-      let revokeFromSink: (() => void) | undefined;
       const declaration = declarationOf(request.manifest, contributionKind, contributionId);
-      try {
-        revokeFromRuntime = runtimeRegistrations(contributionKind, contributionId, value);
-        revokeFromSink = request.contributionSink?.register(
-          plugin,
-          contributionKind,
-          contributionId,
-          value,
-          declaration,
-        );
-      } catch (error) {
-        revokeFromSink?.();
-        for (const revoke of [...revokeFromRuntime].reverse()) {
-          revoke();
-        }
-        throw error;
-      }
+      const { revokeFromRuntime, revokeFromSink } = registerDeclared(
+        request.contributionSink,
+        plugin,
+        { kind: contributionKind, id: contributionId, value, declaration },
+      );
       const handle = registration(plugin, contributionKind, contributionId, () =>
         revokeRegistrationParts([revokeContribution, ...revokeFromRuntime, revokeFromSink]),
       );

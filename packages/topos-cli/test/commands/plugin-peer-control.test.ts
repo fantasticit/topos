@@ -76,6 +76,7 @@ async function fixture(
   options: {
     readonly dependsOn?: readonly string[];
     readonly dataScope?: 'user';
+    readonly methods?: readonly unknown[];
     readonly handle?: Handle;
   } = {},
 ) {
@@ -87,7 +88,7 @@ async function fixture(
   registry.beginActivation(TARGET, manifestOf(TARGET.id, { controls: ['target.read'] }));
   registry.register(TARGET, 'control', 'target.read', {
     api: 'topos.platform-control.v1',
-    methods: ['target.read'],
+    methods: options.methods ?? ['target.read'],
     ...(options.dataScope === undefined ? {} : { dataScope: options.dataScope }),
     handle,
   });
@@ -185,6 +186,23 @@ describe('CLI 插件命令拿到的插件间调用端口', () => {
 
     expect(await codeOf(peers.call(TARGET.id, 'target.hidden'))).toBe('PLUGIN_PEER_UNDECLARED');
     expect(hidden).not.toHaveBeenCalled();
+  });
+
+  it('不满足平台 control 契约的贡献在 CLI 里同样拒绝——判据与宿主共用同一份', async () => {
+    // 账本直接写入、绕过激活期契约门：调用期这道防线不许是 CLI 自抄的宽松版。
+    const { registry, handle } = await fixture({ methods: ['target.read', 42] });
+    const peers = cliPeerAccess({ registry, runtime, userId: 'user-1' }, CALLER);
+
+    expect(await codeOf(peers.call(TARGET.id, 'target.read'))).toBe('PLUGIN_CONTROL_UNAVAILABLE');
+    expect(handle).not.toHaveBeenCalled();
+  });
+
+  it('贡献自己的 methods 不含所调方法时拒绝（CLI 追加的方法判据）', async () => {
+    const { registry, handle } = await fixture({ methods: ['target.other'] });
+    const peers = cliPeerAccess({ registry, runtime, userId: 'user-1' }, CALLER);
+
+    expect(await codeOf(peers.call(TARGET.id, 'target.read'))).toBe('PLUGIN_CONTROL_UNAVAILABLE');
+    expect(handle).not.toHaveBeenCalled();
   });
 
   it('需要用户作用域句柄的 control 在 CLI 里 fail-closed', async () => {
