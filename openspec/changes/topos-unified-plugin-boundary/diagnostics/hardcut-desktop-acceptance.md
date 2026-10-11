@@ -220,11 +220,13 @@ koffi 3.1.5 都以「按平台的可选依赖」分发二进制（各自 `os` / 
   且没有任何一份适用于目标——当场报错并提示 `pnpm.supportedArchitectures`，不静默跳过。只为别的平台准备、
   没有「未安装兄弟」的可选包（如 fsevents）不受影响。
 - **打包门禁** `scripts/native-binary-gate.mjs`：`buildSidecar` 末尾按文件头扫 `sidecar/`、`plugin-catalog/` 与本次
-  放进 `binaries/` 的 Node。Mach-O（含 universal，与 Java class 的 `cafebabe` 区分）、PE（`MZ` 且 `e_lfanew`
+  放进 `binaries/` 的 Node。Mach-O（含 universal 的 32 位 `cafebabe` 与 64 位 `cafebabf` 两种 fat 头，与 Java class 的 `cafebabe` 区分；头部读 256 字节）、PE（`MZ` 且 `e_lfanew`
   处真有 `PE\0\0`）、ELF 三种；格式或架构与目标不符即失败。不看文件名。全目录扫一遍约 3 秒。
 - catalog 只收 `package.json#files` 声明 + `package.json` + README/LICENSE（npm 发布语义）；未声明 `files`
   或 `files` 含通配 / 子路径即报错。目录摘要与复制用同一文件集。26 个官方插件的 `files` 均已覆盖运行期所需，
-  无需补 `files`（`runtime-dependency-closure` 的纯 Node 加载判据全过即证）。
+  无需补 `files`。证据有两层：`runtime-dependency-closure` 的纯 Node 加载判据只证明入口 `import` 得起来；激活后才读的
+  `prompts/`、`assets/` 等另经逐个核对各插件 `fileURLToPath(import.meta.url)` / `new URL(…, import.meta.url)` 指向的目录
+  全在各自 `files` 内（被排除的 `surface/` 是 vite 源码，产物在 `dist/`）。
 
 ### 6.3 用例与变异
 
