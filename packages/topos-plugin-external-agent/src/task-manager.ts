@@ -30,6 +30,7 @@ import {
 import { scheduleInstruction } from './task-scheduling.js';
 import type { DifferencePreview } from './workspace.js';
 import { TaskReviewLeases } from './task-review-leases.js';
+import { settledReviewTarget, waitOrAbort } from './execution-wait.js';
 
 export class ExternalManager {
   public readonly repository: TaskRepository;
@@ -417,7 +418,7 @@ export class ExternalManager {
     workspaceId: string | undefined,
     action: (task: ExternalTask) => Promise<T>,
   ): Promise<T> {
-    const initial = await this.repository.get(id, owner, workspaceId);
+    const initial = await settledReviewTarget(this.repository, this.active, id, owner, workspaceId);
     if (initial.directory.git === undefined) {
       throw new Error('当前任务没有 Git 工作树。');
     }
@@ -498,22 +499,6 @@ export class ExternalManager {
     );
     await reconcileTerminalWork(this.repository, this.options);
     await recoverHandoffs(this.repository, this.options.lifecycleId, this.options.ownerAlive);
-  }
-}
-
-async function waitOrAbort(done: Promise<void>, signal: AbortSignal): Promise<void> {
-  let resolve!: () => void;
-  const aborted = new Promise<void>((finish) => {
-    resolve = finish;
-  });
-  signal.addEventListener('abort', resolve, { once: true });
-  try {
-    if (signal.aborted) {
-      return;
-    }
-    await Promise.race([done, aborted]);
-  } finally {
-    signal.removeEventListener('abort', resolve);
   }
 }
 
