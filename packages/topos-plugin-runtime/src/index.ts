@@ -77,7 +77,13 @@ export {
   type PluginGenerationDrainOptions,
   type PluginGenerationDrainResult,
   type PluginGenerationState,
+  type PluginContributionRegistryOptions,
 } from './contribution-registry.js';
+export {
+  projectionDroppedLogLine,
+  type PluginProjectionDroppedListener,
+  type PluginProjectionDroppedNotice,
+} from './projection-diagnostics.js';
 export {
   createPluginInvocationLedger,
   PluginGenerationDrainingError,

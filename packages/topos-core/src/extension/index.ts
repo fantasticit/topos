@@ -65,10 +65,17 @@ export {
    * 判据，而不是各抄一遍然后慢慢分叉。
    */
   fabricatedStrings,
+  /**
+   * D3 判据的**运行期强制**：插件运行时登记插件投影器时套上它，拼接即按次降级，
+   * 并经回调把「谁的哪种事件被丢弃」交给宿主的诊断出口。
+   */
+  guardModelVisibleProjector,
   modelVisibleKeys,
   modelVisibleProjectorOf,
   projectionKeyOf,
   registerModelVisibleEvent,
+  type FabricatedProjectionNotice,
+  type GuardedModelVisibleProjector,
 } from '../session/model-visible.js';
 
 /**

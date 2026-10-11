@@ -34,5 +34,8 @@ export async function startFilesystemPluginRuntimeHost(
     ...(options.beforeActivation === undefined
       ? {}
       : { beforeActivation: options.beforeActivation }),
+    ...(options.onProjectionDropped === undefined
+      ? {}
+      : { onProjectionDropped: options.onProjectionDropped }),
   });
 }

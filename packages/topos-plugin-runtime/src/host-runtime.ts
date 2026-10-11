@@ -402,7 +402,11 @@ export async function startPluginRuntimeHost(
   const active = candidates.filter(
     (candidate) => !blocked.has(candidate.manifest.id) && runnable.has(candidate.manifest.id),
   );
-  const registry = createPluginContributionRegistry();
+  const registry = createPluginContributionRegistry(
+    options.onProjectionDropped === undefined
+      ? {}
+      : { onProjectionDropped: options.onProjectionDropped },
+  );
   for (const candidate of candidates) {
     registry.declareManifest(candidate.manifest);
   }

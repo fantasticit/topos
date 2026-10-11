@@ -3,6 +3,10 @@ import type { ToposPluginManifest } from '@topos/plugin-contract';
 
 import { PluginActivationRollbackError } from './activation-failure.js';
 import type { PluginActivationFailureState } from './activation.js';
+import type {
+  PluginProjectionDroppedListener,
+  PluginProjectionDroppedNotice,
+} from './projection-diagnostics.js';
 
 export interface OwnedPluginContribution {
   readonly plugin: PluginIdentity;
@@ -36,6 +40,13 @@ export interface PluginContributionRegistry {
     plugin: PluginIdentity,
     options?: PluginGenerationDrainOptions,
   ): Promise<PluginGenerationDrainResult>;
+  /** 激活期登记的投影守卫经它报「投影被丢弃」；组合根没接出口时为空操作。 */
+  projectionDropped?(notice: PluginProjectionDroppedNotice): void;
+}
+
+export interface PluginContributionRegistryOptions {
+  /** 插件投影被守卫丢弃时的诊断出口（只带插件身份与事件类型，不带载荷）。 */
+  readonly onProjectionDropped?: PluginProjectionDroppedListener;
 }
 
 export type PluginGenerationState =
@@ -230,7 +241,9 @@ function drainGeneration(
   return draining;
 }
 
-export function createPluginContributionRegistry(): PluginContributionRegistry {
+export function createPluginContributionRegistry(
+  options: PluginContributionRegistryOptions = {},
+): PluginContributionRegistry {
   const records = new Map<string, OwnedPluginContribution>();
   const states = new Map<string, PluginGenerationState>();
   const drains = new Map<string, Promise<PluginGenerationDrainResult>>();
@@ -239,6 +252,9 @@ export function createPluginContributionRegistry(): PluginContributionRegistry {
   const manifests = new Map<string, ToposPluginManifest>();
   const catalogManifests = new Map<string, ToposPluginManifest>();
   return Object.freeze({
+    projectionDropped(notice: PluginProjectionDroppedNotice) {
+      options.onProjectionDropped?.(notice);
+    },
     declareManifest(manifest: ToposPluginManifest) {
       catalogManifests.set(manifest.id, manifest);
     },

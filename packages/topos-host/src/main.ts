@@ -10,6 +10,7 @@ import {
 import {
   migrationBlocksOf,
   runPluginMigrations,
+  projectionDroppedLogLine,
   startFilesystemPluginRuntimeHost,
   type PluginRuntimeCatalogEntry,
   type PluginRuntimeHost,
@@ -430,6 +431,10 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
       options.pluginCatalogRoot ?? nonBlank(options.env?.TOPOS_PLUGIN_CATALOG_ROOT);
     const plugins = await startFilesystemPluginRuntimeHost({
       ...(catalogRoot === undefined ? {} : { bundledRoot: catalogRoot }),
+      // 插件伪造投影被守卫丢弃时留一行痕（经 stderr 捕获进 sidecar 日志），不带事件载荷。
+      onProjectionDropped: (notice) => {
+        stderr.write(projectionDroppedLogLine(notice));
+      },
       beforeActivation: async (catalog) => {
         const migrationContext = createProcessContext({ home: target.home });
         try {
