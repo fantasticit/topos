@@ -141,4 +141,59 @@ describe('插件间 control 调用 Wire', () => {
       await fixture.dispose();
     }
   });
+
+  it('仅限插件间调用的方法：插件间调用照常，界面与宿主外部经 plugin.call 一律拒绝', async () => {
+    const fixture = await startRuntimePlugins([
+      {
+        manifest: syntheticPluginManifest({
+          id: PROVIDER,
+          key: 'peer-provider',
+          controls: ['provider.echo'],
+          peerOnlyControls: ['provider.echo'],
+        }),
+        activate(registrar) {
+          registrar.register(
+            'control',
+            'provider.echo',
+            controlContribution(['provider.echo'], async () => ({ echoed: true })),
+          );
+        },
+      },
+      {
+        manifest: syntheticPluginManifest({
+          id: CONSUMER,
+          key: 'peer-consumer',
+          controls: ['consumer.relay'],
+          dependencies: [{ id: PROVIDER, range: '0.0.1', required: false }],
+        }),
+        activate(registrar) {
+          registrar.register('control', 'consumer.relay', relay('consumer.relay'));
+        },
+      },
+    ]);
+    try {
+      await withHost(
+        async (host) => {
+          expect(await relayCall(host, CONSUMER, 'consumer.relay', 'provider.echo')).toMatchObject({
+            result: { ok: { echoed: true } },
+          });
+          expect(
+            await dispatchControl(host, {
+              jsonrpc: '2.0',
+              id: 'direct',
+              method: 'plugin.call',
+              params: { pluginId: PROVIDER, method: 'provider.echo', params: {} },
+            }),
+          ).toMatchObject({ error: { data: { code: 'PLUGIN_CONTROL_PEER_ONLY' } } });
+        },
+        {
+          pluginCatalog: fixture.runtime.catalog,
+          pluginContributions: fixture.runtime.registry,
+          pluginActivationControl: fixture.runtime,
+        },
+      );
+    } finally {
+      await fixture.dispose();
+    }
+  });
 });

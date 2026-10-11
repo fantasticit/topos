@@ -1273,9 +1273,9 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - ~~**插件间 control 调用 CLI 未接**~~（G3 引入，C3a 已接）：CLI 插件命令与生命周期都签发 `peers`。残留：
   CLI 的目标侧上下文只有通用运行资源（无工作区/揭示/HTML 预览端口），`dataScope: 'user'` 的 control 在 CLI
   fail-closed；CLI 目前没有外部 Agent 运行时，External→Artifact 在 CLI 下没有生产调用点，只有验收 Wire。
-- **Artifact 三个文件 control 对 `plugin.call` 同样开放**（C3a 引入）：manifest 声明的 control 没有「仅限插件间
-  调用」这一档，App 理论上也能经 `plugin.call` 调 `library.publish-file`（只能写入调用方给的字节，不读路径）。
-  需要时另立「调用方限定」的声明位。
+- ~~**Artifact 三个文件 control 对 `plugin.call` 同样开放**（C3a 引入）~~：**已关闭（D1，design §23.26）**。清单新增
+  `declares.peerOnlyControls`，Host `plugin.call` 对其中的方法返回 `PLUGIN_CONTROL_PEER_ONLY`，插件间调用照常；Artifact
+  已声明这三个方法。
 - **后台服务启用集合仍由 Host 外部推送**（G3）：`setEnabledPluginIds` 的 `runnable` 集合与 registry
   的 active 状态双轨并存，D1 把启用判定迁入 plugin-runtime 时收成一处。
 - **v1 会话与历史所有权账本留在盘上**（B1 引入）：`<ws>/sessions/` 下的 v1 会话不再被列出、读取或写入，

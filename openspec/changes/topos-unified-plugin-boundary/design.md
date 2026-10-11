@@ -3889,3 +3889,16 @@ typecheck 零错误（随后恢复，`--frozen-lockfile --offline` 复装）；�
 通过。**删包终验未过**：`verify-plugin-removal @topos/plugin-work --closure` 在 plan 一步失败——External 以 `required: true` 依赖
 Work，必须随删，而 Host / CLI 仍以生产依赖 External（运行时门面，C8-7 在删）。因此本片**不**把 Work 行改「关闭」，台账仍为
 23 关闭 / 3 待迁出；C8-7 合入后只需重跑删包终验。
+
+### 23.26 D1 surface 通用化落地记录（2026-10-10）
+
+D1 横切收尾里与插件界面 / 插件调用面相关的四件，均为平台通用机制，命名不含任何插件领域词。
+
+- **surface 会话表签发前清理过期项**：`host/src/plugin-surface.ts` 的会话表从前只在**被访问时**删过期项，签发后再没人
+  访问的会话（界面关闭、iframe 从未加载）一直留着。现在每次签发前顺手清一遍，表的规模以「最近一个会话有效期（5 分钟）
+  内签发过的会话数」为界；不另起定时器（宿主没有为它新增生命周期的必要，签发是唯一让表变大的动作）。
+- **「仅限插件间调用」的 control 档**：清单新增 `declares.peerOnlyControls`（`controls` 的子集、不得重复；也不得包含文件来源 /
+  `@` 候选来源点名的方法——那些由 App 经 `plugin.call` 调用，标上就永远调不通，解析期即拒绝）。Host `plugin.call` 对这类
+  方法一律返回 `PLUGIN_CONTROL_PEER_ONLY`（带不带界面会话都一样），插件间调用走 `invokePeerControl`、不经过这道判据，照常。
+  Artifact 把 `library.publish-file` / `library.restore-versions` / `library.fetch-reference` 标为仅限插件间调用（唯一生产调用方是
+  External 经 `peers.call`）。CLI 没有 `plugin.call` 这一入口，不涉及。

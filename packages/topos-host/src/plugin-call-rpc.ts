@@ -257,6 +257,14 @@ export async function callPluginControl(
       rpcCode: -32601,
     });
   }
+  if (plugin.manifest.declares.peerOnlyControls?.includes(method) === true) {
+    // 只供插件间调用（`peers.call` 走 `invokePeerControl`，不经过这里）：界面与宿主外部一律拒绝。
+    throw new HostError(
+      'PLUGIN_CONTROL_PEER_ONLY',
+      '此插件操作只能由其它插件调用，不能从界面直接执行。',
+      { rpcCode: -32601 },
+    );
+  }
   const input = params.params === undefined ? {} : asRecord(params.params, 'params.params');
   const selected = registeredControl(host, pluginId, method);
   if (selected.control.dataScope === 'user') {
