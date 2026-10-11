@@ -39,6 +39,7 @@ async function plugin(
     JSON.stringify({
       name,
       version: '1.0.0',
+      files: ['dist'],
       ...extra,
       toposPlugin: {
         protocol: '1.0',
@@ -187,6 +188,7 @@ describe('workspace bundled catalog', () => {
         name: '@fixture/selected',
         version: '1.0.0',
         type: 'module',
+        files: ['dist'],
         dependencies: { 'fixture-dependency': '1.0.0' },
         toposPlugin: {
           protocol: '1.0',
@@ -308,6 +310,60 @@ async function npmPackage(
   );
   await writeFile(path.join(dir, 'index.js'), 'module.exports = 1;\n');
 }
+
+describe('catalog 只收发行文件', () => {
+  it('staged 插件只含 files 声明与 package.json / README，不带 src、test、coverage，入口仍可由纯 Node 加载', async () => {
+    const [root, catalogRoot] = await workspaceAndCatalog('topos-published-files');
+    await plugin(root, 'selected', '@fixture/selected', { type: 'module' });
+    const packageRoot = path.join(root, 'packages', 'selected');
+    for (const [relative, text] of [
+      ['src/plugin.ts', 'export {};\n'],
+      ['test/plugin.test.ts', 'export {};\n'],
+      ['coverage/index.html', '<html></html>\n'],
+      ['README.md', '# fixture\n'],
+      ['tsconfig.json', '{}\n'],
+    ] as const) {
+      await mkdir(path.dirname(path.join(packageRoot, relative)), { recursive: true });
+      await writeFile(path.join(packageRoot, relative), text);
+    }
+
+    const catalog = await stageWorkspaceBundledPluginCatalog(
+      root,
+      desktopPolicy('@fixture/selected'),
+      'desktop',
+      catalogRoot,
+    );
+    const staged = path.join(catalogRoot, catalog.entries[0]?.packageRoot ?? '');
+
+    expect((await readdir(staged)).sort()).toEqual(['README.md', 'dist', 'package.json']);
+    const loaded = await loadBundledPluginCandidates(catalog, catalogRoot);
+    expect(loaded.rejected).toEqual([]);
+    const { stdout } = await execFileAsync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `const plugin = await import(${JSON.stringify(pathToFileURL(path.join(staged, 'dist', 'plugin.js')).href)}); console.log(typeof plugin.activate);`,
+      ],
+      { cwd: catalogRoot },
+    );
+    expect(stdout.trim()).toBe('function');
+  });
+
+  it('未声明 files 的插件拒绝进 catalog，不退回整包照搬', async () => {
+    const [root, catalogRoot] = await workspaceAndCatalog('topos-no-files');
+    await plugin(root, 'selected', '@fixture/selected', { files: undefined });
+
+    await expect(
+      stageWorkspaceBundledPluginCatalog(
+        root,
+        desktopPolicy('@fixture/selected'),
+        'desktop',
+        catalogRoot,
+      ),
+    ).rejects.toThrow(/files/u);
+  });
+});
 
 describe('catalog 的原生可选依赖按目标平台选', () => {
   async function nativeFanOut(root: string, installed: readonly string[]): Promise<void> {

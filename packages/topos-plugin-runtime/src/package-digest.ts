@@ -8,6 +8,18 @@ function sha256(value: string | Uint8Array): string {
 
 interface PluginPackageDigestOptions {
   readonly ignoredRootDirectories?: readonly string[];
+  /** 给了就只摘要根目录下这些条目（发行文件集）；不给则摘要整棵树。 */
+  readonly includedRootEntries?: ReadonlySet<string>;
+}
+
+function skippedAtRoot(
+  entry: { readonly name: string; isDirectory(): boolean },
+  options: PluginPackageDigestOptions,
+): boolean {
+  if (options.includedRootEntries !== undefined && !options.includedRootEntries.has(entry.name)) {
+    return true;
+  }
+  return entry.isDirectory() && options.ignoredRootDirectories?.includes(entry.name) === true;
 }
 
 async function fileDigests(
@@ -18,11 +30,7 @@ async function fileDigests(
   const lines: string[] = [];
   for (const entry of await readdir(current, { withFileTypes: true })) {
     const full = path.join(current, entry.name);
-    if (
-      current === root &&
-      entry.isDirectory() &&
-      options.ignoredRootDirectories?.includes(entry.name) === true
-    ) {
+    if (current === root && skippedAtRoot(entry, options)) {
       continue;
     }
     if (entry.isSymbolicLink()) {

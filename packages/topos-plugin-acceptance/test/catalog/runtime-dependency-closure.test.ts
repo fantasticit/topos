@@ -194,6 +194,24 @@ async function browserPackagesUnder(root: string): Promise<readonly string[]> {
   return [...found].sort();
 }
 
+/**
+ * 铺进目录的插件包根下，不在 npm 发布语义（`files` + `package.json` + README / LICENSE）
+ * 里的条目。`src/`、`test/`、`coverage/` 曾整包随 catalog 进了安装包。上面那条纯 Node
+ * 加载判据与本条同在一个用例里：只收发行文件之后，入口仍须加载得起来。
+ */
+async function unpublishedEntries(packageRoot: string): Promise<readonly string[]> {
+  const files = (
+    JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as {
+      readonly files?: readonly string[];
+    }
+  ).files;
+  // 包根下的 node_modules 是铺设出来的局部依赖闭包，不是包自身内容。
+  const published = new Set([...(files ?? []), 'package.json', 'node_modules']);
+  return (await readdir(packageRoot))
+    .filter((name) => !published.has(name) && !/^(?:readme|license|licence)(?:\..*)?$/iu.test(name))
+    .sort();
+}
+
 const PLUGINS = workspacePlugins();
 const DISTRIBUTED = distributedPackages();
 
@@ -230,6 +248,7 @@ describe('官方插件的后台依赖闭包', () => {
         expect(await probeInPlainNode(runtimeEntry, await deferredSpecifiers(packageRoot))).toEqual(
           { activate: 'function', missing: [] },
         );
+        expect(await unpublishedEntries(packageRoot)).toEqual([]);
         expect(await browserPackagesUnder(staged.root)).toEqual([]);
       } finally {
         await staged.dispose();

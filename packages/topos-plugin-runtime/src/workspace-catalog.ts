@@ -12,6 +12,57 @@ import {
 import { pluginPackageDigest } from './package-digest.js';
 import { stageRuntimeDependencies, type RuntimeDependencyTarget } from './runtime-dependencies.js';
 
+/** npm 无论 `files` 怎么写都会随包发布的根文件。 */
+const ALWAYS_PUBLISHED = /^(?:readme|license|licence)(?:\..*)?$/iu;
+
+/**
+ * 插件包按 npm 发布语义要进发行物的根条目：`package.json#files` 声明的、
+ * `package.json` 本身，以及 README / LICENSE。`src/`、`test/`、`coverage/` 之类
+ * 开发期目录不在其中——此前整包照搬，它们随 catalog 一起进了安装包。
+ *
+ * 运行期确实要读的文件不在 `files` 里，正确做法是把它补进那个包的 `files`，
+ * 而不是在这里放宽。为保持判定简单可核，`files` 只接受根层名字，不接受通配与子路径。
+ */
+async function publishedRootEntries(
+  packageRoot: string,
+  manifest: Readonly<Record<string, unknown>>,
+): Promise<ReadonlySet<string>> {
+  const files = manifest.files;
+  if (!Array.isArray(files) || files.some((one) => typeof one !== 'string')) {
+    throw new Error(
+      `插件 ${String(manifest.name)} 未声明 package.json#files：发行物只收声明过的文件，请先补上。`,
+    );
+  }
+  const declared = new Set<string>();
+  for (const raw of files as string[]) {
+    const name = raw.replace(/^\.\//u, '').replace(/\/+$/u, '');
+    if (name === '' || /[\\/*?{}[\]!]/u.test(name) || name === 'node_modules') {
+      throw new Error(
+        `插件 ${String(manifest.name)} 的 files 条目「${raw}」不受支持：只接受根层的文件或目录名。`,
+      );
+    }
+    declared.add(name);
+  }
+  const included = new Set<string>();
+  for (const entry of await readdir(packageRoot, { withFileTypes: true })) {
+    if (
+      declared.has(entry.name) ||
+      entry.name === 'package.json' ||
+      (entry.isFile() && ALWAYS_PUBLISHED.test(entry.name))
+    ) {
+      included.add(entry.name);
+    }
+  }
+  return included;
+}
+
+async function publishedRootEntriesAt(packageRoot: string): Promise<ReadonlySet<string>> {
+  const manifest = JSON.parse(
+    await readFile(path.join(packageRoot, 'package.json'), 'utf8'),
+  ) as Readonly<Record<string, unknown>>;
+  return publishedRootEntries(packageRoot, manifest);
+}
+
 /** 只摘要发行策略选中的包：未选中的包不进目录，摘要它只会白读整棵包树。 */
 async function workspacePluginPackages(
   workspaceRoot: string,
@@ -38,7 +89,7 @@ async function workspacePluginPackages(
     }
     // eslint-disable-next-line no-await-in-loop -- digest order must follow the sorted package inventory.
     const digest = await pluginPackageDigest(packageRoot, {
-      ignoredRootDirectories: ['node_modules'],
+      includedRootEntries: await publishedRootEntries(packageRoot, parsed),
     });
     found.push(
       Object.freeze({
@@ -67,10 +118,17 @@ export async function generateWorkspaceBundledPluginCatalog(
   );
 }
 
-function copyFilter(packageRoot: string): (source: string) => boolean {
+function copyFilter(
+  packageRoot: string,
+  published?: ReadonlySet<string>,
+): (source: string) => boolean {
   return (source) => {
     const relative = path.relative(packageRoot, source);
-    return relative !== 'node_modules' && !relative.startsWith(`node_modules${path.sep}`);
+    if (relative === '') {
+      return true;
+    }
+    const head = relative.split(path.sep)[0] ?? '';
+    return head !== 'node_modules' && (published === undefined || published.has(head));
   };
 }
 
@@ -123,7 +181,12 @@ export async function stageWorkspaceBundledPluginCatalog(
     );
     const stagingDestination = path.resolve(resolvedCatalog, stagingRelative);
     // eslint-disable-next-line no-await-in-loop -- staging order follows the resolved dependency graph.
-    await cp(source, stagingDestination, { recursive: true, filter: copyFilter(source) });
+    const published = await publishedRootEntriesAt(source);
+    // eslint-disable-next-line no-await-in-loop -- staging order follows the resolved dependency graph.
+    await cp(source, stagingDestination, {
+      recursive: true,
+      filter: copyFilter(source, published),
+    });
     // eslint-disable-next-line no-await-in-loop -- copied bytes are verified before entering the catalog.
     const copiedSourceDigest = await pluginPackageDigest(stagingDestination, {
       ignoredRootDirectories: ['node_modules'],
