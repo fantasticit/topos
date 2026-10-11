@@ -3902,3 +3902,10 @@ D1 横切收尾里与插件界面 / 插件调用面相关的四件，均为平�
   方法一律返回 `PLUGIN_CONTROL_PEER_ONLY`（带不带界面会话都一样），插件间调用走 `invokePeerControl`、不经过这道判据，照常。
   Artifact 把 `library.publish-file` / `library.restore-versions` / `library.fetch-reference` 标为仅限插件间调用（唯一生产调用方是
   External 经 `peers.call`）。CLI 没有 `plugin.call` 这一入口，不涉及。
+- **插件界面浮层认领 Esc 下沉为通用组件**：Memory 自带的 `OwnedPopconfirm` 下沉到插件界面共用的组件出口
+  `@topos/ui/shared/ui/OwnedPopconfirm.js`（不放 `@topos/plugin-ui-api`：那个包是不带 React 的浏览器桥，界面组件历来经
+  `@topos/ui` 出），拆成 hook `useOwnedEscape(open, onEscape, anchor)` 与确认气泡 `OwnedPopconfirm`（可受控、可不受控）。打开期间在
+  `window` 捕获阶段认领 Esc（`preventDefault` + `stopPropagation`，即 ui-api 转发 `surface.dismiss` 的判据），只收起这一层，焦点
+  回到触发按钮；再按一次才轮到外层。改用方：Memory 删除确认、技能删除确认、远程通道的三处确认气泡、MCP 服务卡「更多」弹出层。
+  未改：各插件的 `Dropdown` 菜单（antd 菜单自己处理键盘导航，另行核实后再定），External Agent 的弹出层（本片避开该包）。
+  不改变可见外观，只改变一次 Esc 关掉几层，无需 UX 初稿。

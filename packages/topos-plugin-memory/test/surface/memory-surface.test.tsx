@@ -244,6 +244,8 @@ describe('记忆设置界面', () => {
       }
     };
     window.addEventListener('keydown', platformDismiss);
+    // 焦点先移进气泡（键盘用户 Tab 进去的样子），收起后应回到触发它的按钮。
+    document.querySelector<HTMLElement>('.ant-popconfirm .ant-btn:not(.ant-btn-primary)')?.focus();
     try {
       await user.keyboard('{Escape}');
       await waitFor(() => expect(confirmOpen()).toBe(false));

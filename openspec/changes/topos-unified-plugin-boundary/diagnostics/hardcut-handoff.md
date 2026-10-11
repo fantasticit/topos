@@ -48,7 +48,8 @@
      `CAPABILITY_BLOCKS` 退役；
    - `@topos/ui` 仍持有成员语义（`SummonCard.people.role`、`processIdentityOf({kind:'member'})` 等）；
    - 能力卡名称下显示包级标识（违反措辞规则）；
-   - 插件 surface 内的确认气泡 Esc 认领目前由 Memory 自带 `OwnedPopconfirm`，应下沉为 ui-api 通用组件；
+   - ~~插件 surface 内的确认气泡 Esc 认领目前由 Memory 自带 `OwnedPopconfirm`，应下沉为 ui-api 通用组件~~（已下沉为
+     `@topos/ui/shared/ui/OwnedPopconfirm.js`，design §23.26）；
    - surface 槽统一加载超时常量；G5 检视分区槽仍零生产贡献；
    - Tauri `topos-plugin` scheme/CSP；`scope/home.ts` 的 `pluginsDir`；`thirdParty`、`guardModelVisibleProjector`、
      `extensionEventType` 去留；插件伪造投影无告警出口；

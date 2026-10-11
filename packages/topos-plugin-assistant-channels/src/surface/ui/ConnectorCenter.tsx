@@ -5,10 +5,11 @@ import {
   type ConnectorDefinition,
   type ConnectorListing,
 } from '../model/connector-types.js';
-import { Alert, Button, Empty, Input, Modal, Popconfirm, Select, Spin, Switch, Tag } from 'antd';
+import { Alert, Button, Empty, Input, Modal, Select, Spin, Switch, Tag } from 'antd';
 import { ArrowUpRight, ArrowsClockwise, Link, Plus } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { randomSurfaceId } from '@topos/plugin-ui-api';
+import { OwnedPopconfirm } from '@topos/ui/shared/ui/OwnedPopconfirm.js';
 import { connectorCardAction, connectorNeedsAttention } from '../model/connector-center-state.js';
 import { ConnectorProviderIcon } from './ConnectorProviderIcon.js';
 import { ConnectorSetup } from './ConnectorSetup.js';
@@ -383,7 +384,7 @@ export function ConnectorManagement(props: {
         </div>
         <div className={styles.toolbar}>
           <Button onClick={props.onReauthorize}>重新授权与配置</Button>
-          <Popconfirm
+          <OwnedPopconfirm
             classNames={{ root: styles.deleteConfirm ?? '' }}
             title="删除此连接？"
             description="删除连接后将停止接收任务并清除凭据，历史对话保留。"
@@ -405,7 +406,7 @@ export function ConnectorManagement(props: {
             <Button danger disabled={props.busy}>
               删除连接
             </Button>
-          </Popconfirm>
+          </OwnedPopconfirm>
         </div>
         {props.preferences}
         <h3>发送测试</h3>
