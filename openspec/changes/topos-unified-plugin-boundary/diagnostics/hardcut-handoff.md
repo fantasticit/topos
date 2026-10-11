@@ -7,7 +7,7 @@
 
 旧 `toposKernel` 轨、installed 来源、协议 v1 解释层与历史 compat 链已整块删除；26 个迁移对象中
 **25 个关闭**（本轮新关 Workflow、Context、Memory、Artifact、Subagent、Team、External Agent、Work），
-**Desktop Pet 按用户裁决本轮延后**（唯一待迁出）。D1 横切收尾已完成，桌面端打包验收已做（Windows 交叉编译包的 catalog 原生依赖缺陷待修，见 §4 第 3 项），剩余是 C9。
+**Desktop Pet 按用户裁决本轮延后**（唯一待迁出）。D1 横切收尾已完成，桌面端打包验收已做，其中查出的 Windows 交叉编译包 catalog 原生依赖缺陷已修复并复验（见 §4 第 3 项），剩余是 C9。
 
 ## 2. 分支与 PR
 
@@ -57,15 +57,17 @@ D1 横切收尾**已完成**（2026-10-11，三片 tidy / surface / capabilities
    可考虑改为从 iframe load 起算握手；G5 检视分区槽仍零生产贡献；各插件 Dropdown 菜单的 Esc 行为与
    External Agent 弹出层未核实；Tauri `topos-plugin` scheme/CSP 未动。
 2. **C9 Desktop Pet**（用户裁决延后）：需另立 change 设计通用插件窗口能力与 signed companion；
-   先做 WKWebView/WebView2 透明叠加实证。桌宠素材约占发行目录 1.1 GB。
+   先做 WKWebView/WebView2 透明叠加实证。桌宠图集在发行物里有三份（catalog 的 `assets/` 与 `dist/surface-app`
+   各 471 MB，另一份内嵌在主程序的界面产物里），合计约 1.4 GB（`hardcut-desktop-acceptance.md` §6.6）。
 3. **桌面端打包验收**（2026-10-11 已做，全文见 `hardcut-desktop-acceptance.md`）：macOS aarch64 `.app`/dmg
    签名与 sidecar 全部通过；包内 sidecar 下「我的文件」与记忆设置在 Chromium 与 WKWebView（`tauri://` 父源 +
    应用 CSP 的合成探针）中零 CSP / CORS 违规、样式带 nonce 生效；**`tauri://` 父源与插件 iframe 在 WKWebView 中
    实测为安全上下文**（`randomUUID` 可用），但真 `小搭.app` 进程内未测（本机有运行中的同 bundle id 实例）。
-   **未关闭的缺陷**：Windows 交叉编译包的 `plugin-catalog/` 混入 3 件 darwin-arm64 原生模块（sharp / libvips /
-   koffi）且缺 win32-x64 版本——`stagePluginCatalog` 不按目标三元组取原生依赖；预期 Windows 上经
-   `plugin-node-api` 监督器起子进程的插件与桌宠激活会失败（未实机验证）。NSIS 安装器因本机无 `makensis` 未产出，
-   Windows 真机运行未验证。
+   **曾查出的缺陷已修复**（验收记录 §6）：Windows 交叉编译包的 `plugin-catalog/` 混入 darwin-arm64 原生模块——根因是
+   catalog 铺设不按目标三元组裁决可选原生依赖；现在三元组一路传到依赖铺设，目标变体缺装当场报错，
+   `buildSidecar` 末尾加了按文件头核格式与架构的原生二进制门禁。catalog 也改为只收 `package.json#files`。
+   复验：Windows 免安装包零 Mach-O，sharp / koffi 均为 win32-x64；dmg 1,682,240,008 → 1,672,625,607 字节，
+   封存文件 31,601 → 28,073。NSIS 安装器因本机无 `makensis` 未产出，Windows 真机运行未验证。
 
 ## 5. 接手须知（踩过的坑）
 

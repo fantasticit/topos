@@ -13,7 +13,7 @@
 | 包内 sidecar 下插件界面（CSP nonce / null 源 CORS） | **通过**：「我的文件」`library` 与记忆设置 `memory-settings` 在 Chromium 与 WKWebView 两种引擎下零 CSP / CORS 违规、样式全部带 nonce 生效              |
 | `tauri://` 父源下插件 iframe 的安全上下文           | **WKWebView 合成探针实测为真**（父页与 iframe 均 `isSecureContext === true`、`crypto.randomUUID` 可用）；**真 `小搭.app` 进程内未实测**（原因见 §4.3） |
 | Windows x64 交叉编译                                | 主程序与 Node 宿主均为正确 PE、`sidecar.json` 为目标值；NSIS 安装器因本机无 `makensis` 未产出（技能所述的可接受失败），已收免安装版 zip 并全部校验     |
-| **Windows 包内混入 Mach-O**                         | **不通过——产品缺陷**：`plugin-catalog/` 里有 3 件 darwin-arm64 原生模块，且缺对应的 win32-x64 版本（§3.4）。按约定停在这里报告，未绕过                 |
+| **Windows 包内混入 Mach-O**                         | 初验**不通过**（§3.4）；**已修复并复验通过**：重打的 Windows 包零 Mach-O、win32-x64 原生模块齐全（§6）                                                 |
 
 ## 1. 门禁与前置
 
@@ -200,3 +200,82 @@ CSP，握手桥接脚本放成同源外链（`script-src 'self'`）；`WKUserScr
   `target/portable/小搭-0.0.1-windows-x64-portable.zip`。
 - 下载件、`llvm-rc`、探针脚本与 Swift 程序、临时 `TOPOS_HOME` 均在会话 scratchpad，未进仓库。
 - `src-tauri/binaries/` 当前是 Windows 那份（`topos-host-x86_64-pc-windows-msvc.exe`）；下次打别的 triple 前照技能先清。
+
+## 6. 修复与复验（2026-10-11，提交 `06e3f3c9d` / `b614b2cb1` / `791a14fa0`）
+
+### 6.1 根因核实
+
+读代码确认 §3.4 的推断成立：`stagePluginCatalog(target)` 不收三元组，`stageWorkspaceBundledPluginCatalog`
+调 `stageRuntimeDependencies` 时**不传 `target`**，后者缺省取 `process.platform` / `process.arch`。sharp 0.34.4 与
+koffi 3.1.5 都以「按平台的可选依赖」分发二进制（各自 `os` / `cpu` 字段），而根 `package.json` 的
+`pnpm.supportedArchitectures` 已让 `@img/sharp-win32-x64` 与 `@koromix/koffi-win32-x64` 装在本机
+（`node_modules/.pnpm` 里都在）——**料是有的，只是按构建机裁决把它们筛掉了**。新门禁对上一轮留在
+`src-tauri/` 的 Windows 产物复扫，报出的正是同样 3 件。
+
+### 6.2 修法
+
+- `stageWorkspaceBundledPluginCatalog` 新增 `options.target`；`buildSidecar` 把三元组传给 `stagePluginCatalog`，
+  经 `dependencyTargetOf(triple)` 与 sidecar 主体同一口径裁决。
+- 依赖铺设新增「目标变体缺装」判定：某包的可选依赖里，本机装着的平台变体不适用于目标、又有可选依赖未安装、
+  且没有任何一份适用于目标——当场报错并提示 `pnpm.supportedArchitectures`，不静默跳过。只为别的平台准备、
+  没有「未安装兄弟」的可选包（如 fsevents）不受影响。
+- **打包门禁** `scripts/native-binary-gate.mjs`：`buildSidecar` 末尾按文件头扫 `sidecar/`、`plugin-catalog/` 与本次
+  放进 `binaries/` 的 Node。Mach-O（含 universal，与 Java class 的 `cafebabe` 区分）、PE（`MZ` 且 `e_lfanew`
+  处真有 `PE\0\0`）、ELF 三种；格式或架构与目标不符即失败。不看文件名。全目录扫一遍约 3 秒。
+- catalog 只收 `package.json#files` 声明 + `package.json` + README/LICENSE（npm 发布语义）；未声明 `files`
+  或 `files` 含通配 / 子路径即报错。目录摘要与复制用同一文件集。26 个官方插件的 `files` 均已覆盖运行期所需，
+  无需补 `files`（`runtime-dependency-closure` 的纯 Node 加载判据全过即证）。
+
+### 6.3 用例与变异
+
+| 变异                                                    | 结果                                                                                  |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 门禁放过一切外平台（判定恒假）                          | `native-binary-gate.test.ts` 红 4 条                                                  |
+| 门禁只核格式不核架构                                    | 红 1 条                                                                               |
+| `buildSidecar` 不把三元组传给 catalog                   | 红 1 条（接线用例）                                                                   |
+| `stageWorkspaceBundledPluginCatalog` 不把 target 往下传 | `workspace-catalog.test.ts` 红 1 条                                                   |
+| 目标变体缺装时不报错                                    | 红 1 条                                                                               |
+| 发行文件集放宽为「除 node_modules 外全收」              | `workspace-catalog.test.ts` 红 1 条；acceptance `runtime-dependency-closure` 红 26 条 |
+| 复制不按文件集过滤（摘要仍按文件集）                    | `runtime-dependency-closure` 红 26 条（staging 摘要不一致）                           |
+
+未被单元用例覆盖的一处：`build-sidecar.mjs` 的 `stagePluginCatalog` 内部漏传 `target`（它要跑完整 catalog 铺设，
+单测没有替身口）——由门禁兜底，并由下面的真实交叉打包证明。另：门禁加上后当场揪出 `sidecar-bundle.test.ts`
+一条用例没给 `pluginCatalogDir`、一直缺省指向真实 `src-tauri/plugin-catalog`，已改为临时目录。
+
+全部用例：`topos-desktop` `pnpm test`（prepare-bundle + vitest 150 条 + cargo 96 条，带 `SDKROOT`）全过；
+`@topos/plugin-runtime` 364 条、`pnpm test:tools` 257 条全过；acceptance `runtime-dependency-closure`（27 条）与
+`desktop-plugin-catalog-staging`（5 条）全过。
+
+### 6.4 Windows x64 复验（同 §3 的备料与命令，Node v22.17.0，先清 `src-tauri/binaries`）
+
+- 日志同样有 `Built application at: …/topos-desktop.exe`，随后 `makensis.exe` 缺失——安装器仍未产出（同 §3.2）。
+- `sidecar/sidecar.json`：`triple: x86_64-pc-windows-msvc`，`node: v22.17.0`。
+- `plugin-catalog/node_modules/@img` 只有 `colour`、`sharp-win32-x64`；`@koromix` 只有 `koffi-win32-x64`。
+- 免安装版按 `preparePortableStaging` + `validatePortableTree`（通过）铺 staging，Python `zipfile` 压包：
+  `小搭-0.0.1-windows-x64-portable.zip` **1,668,051,796 字节、28,095 个条目**，sha256
+  `07f8619cb9bb718d4237e7cc5bcb57e38b83dc355a5bc254175c71230d7b4f8d`；UTF-8 位未置 0 个、顶层唯一、`testzip()` 为 `None`、
+  macOS 垃圾 0。
+- 解包全量 `file` 扫描：**Mach-O / ELF 0 件**。PE 共 7 件，全为 x86-64：`小搭.exe`（GUI）、`topos-host.exe`、
+  sidecar 与 catalog 各一份 `koffi.node`、`sharp-win32-x64.node`、`libvips-cpp-8.17.2.dll`、`libvips-42.dll`。
+- Windows 真机运行仍未验证（本机无 Windows）。
+
+### 6.5 macOS aarch64 重打与体积对比
+
+`codesign --verify --deep --strict` 退出 0；`flags=0x10002(adhoc,runtime)`；包内 Node `v24.21.0`（同 §2，未对齐 CI）；
+`Contents/Resources` 下 PE / ELF 0 件；catalog 里是 darwin-arm64 的 sharp / libvips / koffi。
+
+| 产物               | 修复前                         | 修复后                          | 差                |
+| ------------------ | ------------------------------ | ------------------------------- | ----------------- |
+| dmg                | 1,682,240,008 字节             | 1,672,625,607 字节              | −9.6 MB           |
+| `.app`（`du -sh`） | 2.0 GB                         | 2.0 GB（`du -sk` 2,076,876 KB） | 低于 `du -h` 精度 |
+| 签名封存文件数     | 31,601                         | 28,073                          | −3,528            |
+| Windows 免安装 zip | 1,680,067,672 字节 / 31,625 条 | 1,668,051,796 字节 / 28,095 条  | −12.0 MB / −3,530 |
+
+dmg sha256 `71bad2c9a3e0ce0e72c6bb97993b4b634d323f0113e201595542cc2bc98d5e49`。砍掉的是 26 个插件的 `src/`、`test/`、
+`coverage/` 与配置文件（本机源码树统计约 44 MB 未压缩、3,528 个文件，其中 coverage 31 MB——它取决于本机是否跑过覆盖率）。
+
+### 6.6 桌宠图集现状（C9，本片未动）
+
+体积大头没变：`plugin-catalog` 里 desktop-pet 一个包 942 MB = `assets/` 471 MB + `dist/`（几乎全是 `surface-app`）
+471 MB，两份同样的图集；主程序 `topos-desktop` 514,919,392 字节，内嵌的界面产物里还有第三份。三份合计约 1.4 GB，
+占 `.app` 的大半。去重属 C9（已延后），这里只记数字。
