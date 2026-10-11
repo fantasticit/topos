@@ -31,6 +31,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
+import { withoutGitRepositoryEnvironment } from './affected-push-git.mjs';
 import {
   BUNDLES_FILE,
   EXEMPT_PACKAGES,
@@ -131,8 +132,14 @@ function stagedCatalogProblem(root, forbidden) {
   return leaked.length === 0 ? undefined : `${STAGED_CATALOG} 仍含：${leaked.join(', ')}`;
 }
 
+/**
+ * **剥掉调用方 hook 导出的仓库环境**：pre-push 里 `GIT_DIR` 等指向主仓库，不剥会让
+ * 一次性 worktree 的 git 操作落到原仓库上（`affected-tests` 同一条纪律）。
+ */
+const GIT_ENV = withoutGitRepositoryEnvironment(process.env);
+
 function git(cwd, args) {
-  const done = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const done = spawnSync('git', args, { cwd, encoding: 'utf8', env: GIT_ENV });
   if (done.status !== 0) {
     throw new Error(`git ${args.join(' ')} 失败：${done.stderr.trim()}`);
   }
@@ -207,7 +214,7 @@ function runStep(step, root, logDir) {
   const done = spawnSync(step.command, step.args, {
     cwd: root,
     encoding: 'utf8',
-    env: process.env,
+    env: GIT_ENV,
     maxBuffer: 512 * 1024 * 1024,
   });
   const output = `${done.stdout ?? ''}${done.stderr ?? ''}${done.error ? String(done.error) : ''}`;
@@ -225,11 +232,12 @@ function runStep(step, root, logDir) {
 
 function cleanup(repoRoot, scratch, worktree) {
   spawnSync('git', ['worktree', 'remove', '--force', worktree], {
+    env: GIT_ENV,
     cwd: repoRoot,
     encoding: 'utf8',
   });
   rmSync(scratch, { recursive: true, force: true });
-  spawnSync('git', ['worktree', 'prune'], { cwd: repoRoot, encoding: 'utf8' });
+  spawnSync('git', ['worktree', 'prune'], { cwd: repoRoot, encoding: 'utf8', env: GIT_ENV });
 }
 
 function runSteps(steps, worktree, logDir, onStep) {

@@ -21,6 +21,7 @@ import {
   removalPlan,
   stagedCatalogLeaks,
 } from './plugin-removal-plan.mjs';
+import { withoutGitRepositoryEnvironment } from './affected-push-git.mjs';
 import {
   parseArguments,
   verifyPluginRemoval,
@@ -115,7 +116,11 @@ function tempDir(prefix: string): string {
 }
 
 function runGit(cwd: string, ...args: string[]): string {
-  const done = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const done = spawnSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: withoutGitRepositoryEnvironment(process.env),
+  });
   if (done.status !== 0) {
     throw new Error(`git ${args.join(' ')}: ${done.stderr}`);
   }
