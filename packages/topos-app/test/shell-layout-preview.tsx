@@ -114,6 +114,8 @@ function Preview() {
           <div
             className={layout.workArea}
             data-inspector-open={String(contentMode === 'conversation')}
+            /* 与 `useInspectorOverlayFocus` 同一个判据：覆盖层几何只读这个属性。 */
+            data-inspector-overlay={String(contentMode === 'conversation' && compactViewport)}
             data-work-area="true"
           >
             <section className={layout.conversationColumn}>

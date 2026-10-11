@@ -35,6 +35,7 @@ import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
 import { ConversationInspector, useConversationInspector } from './ConversationInspector.js';
 import { ConversationViews } from './ConversationViews.js';
+import { useInspectorOverlayFocus } from './use-inspector-overlay-focus.js';
 import type { SessionReplay } from '@topos/core/observability';
 
 export interface ConversationWorkspaceProps {
@@ -192,6 +193,8 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
    * 两处各写一遍同一个表达式，就是"判据有两份"那个毛病的下一次发作。
    */
   const resizable = inspectorVisible && !inspector.compact;
+  /** 窄屏覆盖层盖满对话列时，被盖住的那一列摘出键盘与读屏序列；宽屏不摘。 */
+  const overlay = useInspectorOverlayFocus(inspectorVisible, inspector.compact);
   const resize = useTranscriptPreviewResize();
   const head = headRequest(props.current?.pendingRequests ?? []);
   const pending = props.route === 'transcript' ? head : undefined;
@@ -226,9 +229,14 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
              * 整块预览压成八个像素宽。
              */
             data-transcript-preview-resizable={String(resizable)}
+            {...overlay.workArea}
             style={resize.style}
           >
-            <div className={styles.conversationColumn} data-conversation-column="true">
+            <div
+              className={styles.conversationColumn}
+              data-conversation-column="true"
+              {...overlay.column}
+            >
               {monitorOpen ? header : null}
               <div className={styles.stage} data-scroll-stage="true">
                 <div

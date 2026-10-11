@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>窄窗口侧边栏覆盖层 v19 初稿</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      body {
+        margin: 0;
+        padding: 32px;
+        background: hsl(var(--muted));
+        color: hsl(var(--foreground));
+        font: 14px/1.5 -apple-system, 'PingFang SC', sans-serif;
+      }
+      h1 { margin: 0 0 4px; font-size: 20px; }
+      .lede { margin: 0 0 24px; color: hsl(var(--foreground) / 0.72); }
+      .grid { display: grid; grid-template-columns: repeat(4, 390px); gap: 24px; }
+      figure { margin: 0; }
+      figcaption { margin-bottom: 8px; font-weight: 600; }
+      figcaption small { display: block; font-weight: 400; color: hsl(var(--foreground) / 0.64); }
+      .shot { position: relative; width: 390px; height: 844px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); overflow: hidden; background: hsl(var(--card)); }
+      .shot img { display: block; width: 390px; height: 844px; }
+      .mark { position: absolute; border: 2px dashed hsl(var(--danger)); border-radius: var(--radius-control); }
+      .mark.ok { border-style: solid; border-color: hsl(var(--tone-green)); }
+      .tag { position: absolute; padding: 2px 8px; border-radius: var(--radius-pill); background: hsl(var(--danger)); color: hsl(var(--card)); font-size: 12px; font-weight: 600; }
+      .tag.ok { background: hsl(var(--tone-green)); }
+      ol { margin: 24px 0 0; padding-left: 20px; max-width: 1640px; }
+    </style>
+  </head>
+  <body>
+    <h1>v19 · 窄窗口（≤ 760px）侧边栏覆盖层自带实色表面（初稿）</h1>
+    <p class="lede">390 × 844 视口，真实应用壳截图；修改后两张为在真实应用上注入拟议样式后的渲染，不是示意图。</p>
+    <div class="grid">
+      <figure>
+        <figcaption>亮色 · 修改前<small>覆盖层透明，对话正文与输入框透出</small></figcaption>
+        <div class="shot"><img src="conversation-inspector-v19-before-light.png" alt="" />
+          <span class="mark" style="left:60px;top:100px;width:300px;height:420px"></span><span class="tag" style="left:64px;top:76px">① 对话正文与任务卡片叠字</span>
+          <span class="mark" style="left:14px;top:640px;width:362px;height:192px"></span><span class="tag" style="left:18px;top:612px">② 输入框压在覆盖层上</span>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>亮色 · 修改后<small>覆盖层取浮层实色，正文不再透出</small></figcaption>
+        <div class="shot"><img src="conversation-inspector-v19-proposal-light.png" alt="" />
+          <span class="mark ok" style="left:4px;top:110px;width:382px;height:696px"></span><span class="tag ok" style="left:8px;top:812px">--material-background</span>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>暗色 · 修改前<small>同一缺陷，暗色档对比更差</small></figcaption>
+        <div class="shot"><img src="conversation-inspector-v19-before-dark.png" alt="" />
+          <span class="mark" style="left:60px;top:100px;width:300px;height:420px"></span><span class="tag" style="left:64px;top:76px">① 对话正文与任务卡片叠字</span>
+          <span class="mark" style="left:14px;top:640px;width:362px;height:192px"></span><span class="tag" style="left:18px;top:612px">② 输入框压在覆盖层上</span>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>暗色 · 修改后<small>与工作纸同色，看不出接缝</small></figcaption>
+        <div class="shot"><img src="conversation-inspector-v19-proposal-dark.png" alt="" />
+          <span class="mark ok" style="left:4px;top:110px;width:382px;height:696px"></span><span class="tag ok" style="left:8px;top:812px">--material-background</span>
+        </div>
+      </figure>
+    </div>
+    <ol>
+      <li>宽窗口（> 760px）不变：右栏仍是同一张工作纸的第二列，外壳保持透明（v15 裁决继续成立）。</li>
+      <li>窄窗口里右栏不再是「第二列」而是压在正文之上的覆盖层，归 UI 层：底取 <code>--material-background</code>，图片主题下也保持实色（浮层底下是正文，不是壁纸）。</li>
+      <li>覆盖层铺满工作区，没有可见的被遮内容，因此不加遮罩；关闭仍是 ×、Esc 与标题栏开关三条同一行为，焦点留在开关上，关闭后回到原对话位置；减少动态效果下标签内容淡入取消。</li>
+    </ol>
+  </body>
+</html>
