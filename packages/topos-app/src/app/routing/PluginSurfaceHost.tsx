@@ -40,6 +40,7 @@ import {
   performAppearanceRequest,
   type AppearancePlatformPort,
 } from './plugin-surface-appearance.js';
+import { SURFACE_LOAD_TIMEOUT_MS, type SurfaceFailureReason } from './plugin-surface-load.js';
 
 export type { AppearancePlatformPort };
 
@@ -90,8 +91,11 @@ interface PluginSurfaceHostProps {
       }
     | undefined;
   readonly onCompose?: ((text: string) => void) | undefined;
-  /** 会话打不开或地址无效时通知外层；外层可换成自己的失败态（检视分区即如此）。 */
-  readonly onFailure?: (() => void) | undefined;
+  /**
+   * 会话打不开、地址无效（`open`）或在统一加载时限内没有完成握手（`timeout`）时通知外层；
+   * 外层可换成自己的失败态（检视分区即如此）。
+   */
+  readonly onFailure?: ((reason: SurfaceFailureReason) => void) | undefined;
   /**
    * 界面经 `surface.dismiss` 请求收起承载它的浮层（焦点在 iframe 内按 Esc）。不给即拒收；
    * 返回 `false` 表示此刻没有打开的浮层可收。只经这次会话的独占端口到达，会话一换旧端口即作废。
@@ -293,7 +297,9 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     ...(props.workspaces === undefined ? {} : { workspaces: props.workspaces }),
   };
   const [session, setSession] = useState<SurfaceSession | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<SurfaceFailureReason | null>(null);
+  // 本次加载的统一时限计时器：握手成功即撤销（见 `SURFACE_LOAD_TIMEOUT_MS`）。
+  const loadTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const instances = useRef(props.instances);
   instances.current = props.instances;
   const pushInstances = useRef<((value: NonNullable<typeof props.instances>) => void) | undefined>(
@@ -308,18 +314,25 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   onFailure.current = props.onFailure;
 
   useEffect(() => {
-    if (failed) {
-      onFailure.current?.();
+    if (failure !== null) {
+      onFailure.current?.(failure);
     }
-  }, [failed]);
+  }, [failure]);
 
   useEffect(() => {
     setSession(null);
-    setFailed(false);
+    setFailure(null);
     if (!props.active || props.bridge === undefined) {
       return;
     }
     let disposed = false;
+    // 从请求会话起算；先失败的（会话打不开）保留自己的原因，不被超时覆盖。
+    const timer = setTimeout(() => {
+      if (!disposed) {
+        setFailure((previous) => previous ?? 'timeout');
+      }
+    }, SURFACE_LOAD_TIMEOUT_MS);
+    loadTimer.current = timer;
     void props.bridge
       .call('plugin.surface.open', {
         pluginId: props.surface.pluginId,
@@ -336,16 +349,17 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
           return;
         }
         if (!disposed) {
-          setFailed(true);
+          setFailure('open');
         }
       })
       .catch(() => {
         if (!disposed) {
-          setFailed(true);
+          setFailure('open');
         }
       });
     return () => {
       disposed = true;
+      clearTimeout(timer);
     };
   }, [props.active, props.bridge, props.surface.id, props.surface.pluginId]);
 
@@ -379,6 +393,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         return;
       }
       window.removeEventListener('message', connect);
+      clearTimeout(loadTimer.current);
       const channel = new MessageChannel();
       const bridge = props.bridge as PluginSurfaceBridge;
       const topics = createSurfaceTopicBridge({
@@ -439,15 +454,15 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   if (props.bridge === undefined) {
     return <SurfaceState state="degraded" text="后台服务连接中断。重新连接后将恢复此界面。" />;
   }
-  if (failed) {
-    return <SurfaceState state="failed" text="插件界面未能打开。请返回插件页检查状态后重试。" />;
+  if (failure !== null) {
+    return <FailedState reason={failure} />;
   }
   if (session === null) {
     return <SurfaceState state="loading" text="正在载入插件界面…" />;
   }
   const src = surfaceUrl(props.bridge, session.path);
   return src === null ? (
-    <SurfaceState state="failed" text="插件界面地址无效。请返回插件页后重试。" />
+    <SurfaceState state="failed" reason="open" text="插件界面地址无效。请返回插件页后重试。" />
   ) : (
     <iframe
       ref={frame}
@@ -485,12 +500,31 @@ export function DisabledRouteState(props: {
   );
 }
 
-function SurfaceState(props: { readonly state: string; readonly text: string }) {
+function FailedState(props: { readonly reason: SurfaceFailureReason }) {
+  return (
+    <SurfaceState
+      state="failed"
+      reason={props.reason}
+      text={
+        props.reason === 'timeout'
+          ? `插件界面未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载。请返回插件页检查状态后重试。`
+          : '插件界面未能打开。请返回插件页检查状态后重试。'
+      }
+    />
+  );
+}
+
+function SurfaceState(props: {
+  readonly state: string;
+  readonly reason?: SurfaceFailureReason | undefined;
+  readonly text: string;
+}) {
   return (
     <section
       aria-live="polite"
       className={styles.state}
       data-surface-state={props.state}
+      data-surface-failure={props.reason}
       role={props.state === 'failed' ? 'alert' : 'status'}
     >
       <p>{props.text}</p>

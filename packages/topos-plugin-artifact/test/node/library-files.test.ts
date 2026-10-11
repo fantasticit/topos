@@ -9,10 +9,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createProcessContext } from '@core/composition/index';
 import type { AgentEvent } from '@topos/core/protocol';
+import { parseToposPluginManifest } from '@topos/plugin-contract';
 import type { PluginControlContext } from '@topos/plugin-node-api';
 
 import { artifactFrameOf } from '@/artifact/view.js';
 import { ARTIFACT_CONTROL_METHODS, handleArtifactControl } from '@/node/control.js';
+import { ARTIFACT_FILE_CONTROL_METHODS } from '@/node/library-files.js';
 import { libraryForControl } from '@/node/library-query.js';
 
 const homes: string[] = [];
@@ -182,6 +184,16 @@ describe('三个操作都在清单里声明', () => {
         'library.restore-versions',
         'library.fetch-reference',
       ]),
+    );
+  });
+
+  it('三个文件操作只供其它插件调用：清单把它们标为仅限插件间调用，其余操作不标', async () => {
+    const manifest = parseToposPluginManifest(
+      await readFile(path.resolve(__dirname, '../../package.json'), 'utf8'),
+    );
+
+    expect([...(manifest.declares.peerOnlyControls ?? [])].sort()).toEqual(
+      [...ARTIFACT_FILE_CONTROL_METHODS].sort(),
     );
   });
 });

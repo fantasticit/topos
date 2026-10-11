@@ -277,6 +277,11 @@ export interface PluginContributionDeclarations {
   readonly tools: readonly PluginToolDeclaration[];
   readonly prompts: readonly unknown[];
   readonly controls: readonly string[];
+  /**
+   * 只供其它插件经 `peers.call` 调用的 control（`controls` 的子集）。平台对界面与宿主外部经
+   * `plugin.call` 的直接调用一律拒绝；插件间调用照常。缺省即全部 control 两条路都开放。
+   */
+  readonly peerOnlyControls?: readonly string[] | undefined;
   readonly topics?: readonly string[] | undefined;
   readonly surfaces: readonly PluginSurfaceDeclaration[];
   readonly appActions: readonly unknown[];

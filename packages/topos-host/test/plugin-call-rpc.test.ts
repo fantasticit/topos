@@ -13,6 +13,7 @@ import { openWorkspace, withHost } from './support.js';
 
 function catalogOf(
   state: PluginRuntimeCatalogEntry['state'],
+  peerOnlyControls?: readonly string[],
 ): readonly PluginRuntimeCatalogEntry[] {
   return [
     {
@@ -34,6 +35,7 @@ function catalogOf(
           tools: [],
           prompts: [],
           controls: ['fixture.read'],
+          ...(peerOnlyControls === undefined ? {} : { peerOnlyControls }),
           surfaces: [
             {
               id: 'fixture-route',
@@ -191,6 +193,41 @@ describe('plugin.call', () => {
         });
       },
       { pluginCatalog: catalogOf('disabled'), pluginContributions: registry },
+    );
+  });
+
+  it('仅限插件间调用的方法拒绝经 plugin.call 直接调用，无论是否带界面会话', async () => {
+    const registry = createPluginContributionRegistry();
+    const handle = vi.fn(async () => ({ ok: true }));
+    registry.register(
+      { id: '@fixture/control-owner', version: '1.0.0', generation: 1 },
+      'control',
+      'fixture.read',
+      controlContribution(['fixture.read'], handle),
+    );
+
+    await withHost(
+      async (host) => {
+        const opened = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'plugin.surface.open',
+          params: { pluginId: '@fixture/control-owner', surfaceId: 'fixture-route' },
+        });
+        const sessionToken =
+          'result' in opened ? (opened.result as { sessionToken: string }).sessionToken : '';
+        expect(await dispatchControl(host, request('fixture.read'))).toMatchObject({
+          error: { data: { code: 'PLUGIN_CONTROL_PEER_ONLY' } },
+        });
+        expect(
+          await dispatchControl(host, request('fixture.read', {}, sessionToken)),
+        ).toMatchObject({ error: { data: { code: 'PLUGIN_CONTROL_PEER_ONLY' } } });
+        expect(handle).not.toHaveBeenCalled();
+      },
+      {
+        pluginCatalog: catalogOf('active', ['fixture.read']),
+        pluginContributions: registry,
+      },
     );
   });
 

@@ -79,6 +79,24 @@ function sessionsOf(host: ToposHost): Map<string, SurfaceSession> {
   return created;
 }
 
+/**
+ * 清掉已过期的会话。过期会话本来就被 `liveSession` 拒绝，但从前只在**被访问时**删除——
+ * 一个签发后再没人访问的会话（界面关掉、iframe 从未加载）会一直留在表里，长跑的宿主
+ * 越积越多。每次签发前顺手清一遍：表的大小因此以「最近一个 TTL 内签发过的会话数」为界。
+ */
+function sweepExpired(table: Map<string, SurfaceSession>, now: number): void {
+  for (const [token, session] of table) {
+    if (session.expiresAt <= now) {
+      table.delete(token);
+    }
+  }
+}
+
+/** 此刻表里留着的会话数（含尚未清掉的过期项）；供诊断与用例观测表的规模。 */
+export function pluginSurfaceSessionCount(host: ToposHost): number {
+  return sessionsOf(host).size;
+}
+
 function available(state: string, lifecycle: 'runtime' | 'management'): boolean {
   return lifecycle === 'management' || state === 'active' || state === 'degraded';
 }
@@ -100,6 +118,9 @@ export function openPluginSurface(
       '此插件界面当前不可用。请检查插件状态或返回插件页重新启用。',
     );
   }
+  const table = sessionsOf(host);
+  const now = Date.now();
+  sweepExpired(table, now);
   const token = randomBytes(24).toString('base64url');
   const session: SurfaceSession = Object.freeze({
     token,
@@ -110,9 +131,9 @@ export function openPluginSurface(
     digest: plugin.digest,
     entry: surface.entry,
     lifecycle: surface.lifecycle,
-    expiresAt: Date.now() + SESSION_TTL_MS,
+    expiresAt: now + SESSION_TTL_MS,
   });
-  sessionsOf(host).set(token, session);
+  table.set(token, session);
   const query = new URLSearchParams({
     nonce: session.nonce,
     generation: '1',

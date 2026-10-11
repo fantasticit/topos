@@ -3,16 +3,17 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { pluginPackageDigest, type PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
-import { servePluginSurface } from '@/plugin-surface.js';
+import { pluginSurfaceSessionCount, servePluginSurface } from '@/plugin-surface.js';
 
 import { withHost } from './support.js';
 
 const roots: string[] = [];
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
@@ -278,6 +279,33 @@ describe('plugin.surface.open', () => {
           new URL(result?.path ?? '/', 'http://127.0.0.1'),
         );
         expect(probe).toMatchObject({ status: 403, body: '' });
+      },
+      { pluginCatalog: catalog },
+    );
+  });
+
+  it('签发新会话前清掉已过期、再没人访问过的会话，表不随长跑累积', async () => {
+    const catalog = await catalogOf('active');
+    await withHost(
+      async (host) => {
+        const open = (id: number) =>
+          dispatchControl(host, {
+            jsonrpc: '2.0',
+            id,
+            method: 'plugin.surface.open',
+            params: { pluginId: '@fixture/surface-host', surfaceId: 'fixture-route' },
+          });
+        const start = Date.now();
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+        await open(1);
+        await open(2);
+        await open(3);
+        expect(pluginSurfaceSessionCount(host)).toBe(3);
+
+        // 越过会话有效期之后，前三个会话一次都没再被访问；下一次签发应把它们清掉。
+        clock.mockReturnValue(start + 6 * 60 * 1_000);
+        await open(4);
+        expect(pluginSurfaceSessionCount(host)).toBe(1);
       },
       { pluginCatalog: catalog },
     );

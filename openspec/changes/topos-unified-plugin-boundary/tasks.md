@@ -1261,8 +1261,8 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **App 成员卡过渡期仍直读成员帧**（C6-1）：经 `@topos/plugin-team/browser` 的 `memberFramePayloadOf`，C6-6 按 §23.18 裁决改造后删除。
 - **会话检视分区槽生产零插件贡献**（G5 引入）：平台原语与合成夹具 Wire 已就绪，但任务 / 产出 / 团队三个分区仍由 App
   自带绘制（占 order 100/200/300）。C4 判定「任务」分区已是通用活动投影、不再迁（见上），产出 / 团队由 C3c / C6-5 迁移。
-- **surface 槽没有加载超时**（G5 核查）：一个握手后永不上报的分区会一直停在加载占位；需作为全部 surface
-  槽共用的平台常量另行裁决，见 design §23.7 裁定 6。
+- ~~**surface 槽没有加载超时**（G5 核查）~~：**已关闭（D1，design §23.26）**。全部 surface 槽共用 `SURFACE_LOAD_TIMEOUT_MS`
+  （10 秒，至握手为止），会话检视分区另以首次上报为就绪、同一常量计时；超时进入既有「未能加载」态。
 - ~~**插件伪造投影已无告警出口**（A1 引入）：旧轨 `fabricatedProjectionSink` 是全仓唯一把投影守卫降级
   说出来的出口，随 `kernel-plugins.ts` 删除；新轨 `plugin-runtime/src/activation.ts` 的守卫降级是静默的。
   bundled 插件今天本来就走静默那一路，不是退化，但「有告警」的路径一条都不剩，待 D1 决定是否补一条 notice。~~
@@ -1283,9 +1283,9 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   （`29356de77`）；外部任务审阅的收尾等待响应调用方中止（`49a2e9582`），宿主把控制面连接断开作为 `plugin.call`
   的调用方信号与排空信号合并交给 control（`52549b86f`）；Team / External 用例改按错误码与对象身份断言
   （`9de622971`）；零消费者的旧式 `ControlContribution<Context>` 删除（`df2b2ac0e`）。
-- **Artifact 三个文件 control 对 `plugin.call` 同样开放**（C3a 引入）：manifest 声明的 control 没有「仅限插件间
-  调用」这一档，App 理论上也能经 `plugin.call` 调 `library.publish-file`（只能写入调用方给的字节，不读路径）。
-  需要时另立「调用方限定」的声明位。
+- ~~**Artifact 三个文件 control 对 `plugin.call` 同样开放**（C3a 引入）~~：**已关闭（D1，design §23.26）**。清单新增
+  `declares.peerOnlyControls`，Host `plugin.call` 对其中的方法返回 `PLUGIN_CONTROL_PEER_ONLY`，插件间调用照常；Artifact
+  已声明这三个方法。
 - **后台服务启用集合仍由 Host 外部推送**（G3）：`setEnabledPluginIds` 的 `runnable` 集合与 registry
   的 active 状态双轨并存，D1 把启用判定迁入 plugin-runtime 时收成一处。
 - **v1 会话与历史所有权账本留在盘上**（B1 引入）：`<ws>/sessions/` 下的 v1 会话不再被列出、读取或写入，

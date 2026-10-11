@@ -1,7 +1,8 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
+import { SURFACE_LOAD_TIMEOUT_MS } from '@/app/routing/plugin-surface-load.js';
 import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
@@ -454,5 +455,118 @@ describe('通用插件界面容器', () => {
     await waitFor(() => expect(response).toHaveBeenCalledTimes(19));
     expect(response.mock.calls[18]?.[0].data.outcome.ok).toBe(false);
     expect(call).toHaveBeenCalledTimes(bridgeCallsBeforeRejectedCatalog);
+  });
+});
+
+describe('统一加载时限', () => {
+  const opened = {
+    path: '/plugin-surface/opaque/dist/surface.html',
+    nonce: 'surface-nonce',
+    sessionToken: 'surface-session',
+    generation: 1,
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function advance(ms: number): Promise<void> {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  function failureOf(): string | null {
+    return (
+      document
+        .querySelector('[data-surface-state="failed"]')
+        ?.getAttribute('data-surface-failure') ?? null
+    );
+  }
+
+  it('握手后一直不连接的界面在时限后进入未能加载态，并通知外层原因', async () => {
+    vi.useFakeTimers();
+    const onFailure = vi.fn();
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(async () => opened)}
+        surface={surface}
+        onFailure={onFailure}
+      />,
+    );
+    await advance(0);
+    expect(screen.queryByTitle('夹具页面')).not.toBeNull();
+
+    await advance(SURFACE_LOAD_TIMEOUT_MS - 1);
+    expect(failureOf()).toBeNull();
+    expect(onFailure).not.toHaveBeenCalled();
+
+    await advance(1);
+    expect(failureOf()).toBe('timeout');
+    expect(screen.queryByTitle('夹具页面')).toBeNull();
+    expect(onFailure).toHaveBeenCalledWith('timeout');
+  });
+
+  it('会话请求一直不答复时同样在时限后失败', async () => {
+    vi.useFakeTimers();
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(() => new Promise(() => undefined))}
+        surface={surface}
+      />,
+    );
+    await advance(SURFACE_LOAD_TIMEOUT_MS);
+    expect(failureOf()).toBe('timeout');
+  });
+
+  it('会话打不开时保留「打开时出错」，不被随后的时限覆盖', async () => {
+    vi.useFakeTimers();
+    const onFailure = vi.fn();
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(async () => Promise.reject(new Error('session failed')))}
+        surface={surface}
+        onFailure={onFailure}
+      />,
+    );
+    await advance(SURFACE_LOAD_TIMEOUT_MS * 2);
+    expect(failureOf()).toBe('open');
+    expect(onFailure).toHaveBeenCalledTimes(1);
+    expect(onFailure).toHaveBeenCalledWith('open');
+  });
+
+  it('时限内完成握手的界面不受时限影响', async () => {
+    vi.useFakeTimers();
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const onFailure = vi.fn();
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(async () => opened)}
+        surface={surface}
+        onFailure={onFailure}
+      />,
+    );
+    await advance(0);
+    const frame = screen.getByTitle('夹具页面') as HTMLIFrameElement;
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: {
+          kind: 'topos.surface.connect',
+          nonce: 'surface-nonce',
+          protocol: { major: 1, minor: 0 },
+          surfaceId: 'fixture-route',
+          generation: 1,
+        },
+      }),
+    );
+    await advance(SURFACE_LOAD_TIMEOUT_MS * 3);
+    expect(failureOf()).toBeNull();
+    expect(screen.queryByTitle('夹具页面')).not.toBeNull();
+    expect(onFailure).not.toHaveBeenCalled();
   });
 });

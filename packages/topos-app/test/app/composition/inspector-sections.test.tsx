@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConversationMonitor } from '@/app/composition/ConversationMonitor.js';
+import { SURFACE_LOAD_TIMEOUT_MS } from '@/app/routing/plugin-surface-load.js';
 import type { InspectorSectionsInput } from '@/app/composition/InspectorSections.js';
 import type { PluginInspectorSurface } from '@/features/capabilities/data/plugin-catalog.js';
 import type { FileEntry } from '@/features/file-sources/index.js';
@@ -261,6 +262,9 @@ describe('会话检视分区槽', () => {
     const failed = sectionElement('broken');
     expect(failed?.getAttribute('data-visible')).toBe('true');
     expect(failed?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(
+      failed?.querySelector('[data-inspector-failure]')?.getAttribute('data-inspector-failure'),
+    ).toBe('open');
     expect(failed?.querySelector('iframe')).toBeNull();
     expect(sectionElement('fine')?.querySelector('iframe')).not.toBeNull();
 
@@ -277,6 +281,44 @@ describe('会话检视分区槽', () => {
     await waitFor(() => expect(sectionElement('broken')?.querySelector('iframe')).not.toBeNull());
     expect(bridge.call.mock.calls.length).toBe(opensBefore + 1);
     expect(document.activeElement).toBe(sectionElement('broken')?.querySelector('h2'));
+  });
+
+  it('握手后一直不上报的分区在统一加载时限后转失败态，其余分区不受影响', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+      render(
+        monitor({
+          surfaces: [
+            section({ id: 'silent', title: '不上报', order: 10 }),
+            section({ id: 'fine', title: '正常', order: 20 }),
+          ],
+          bridge: okBridge(),
+        }),
+      );
+      await waitFor(() => expect(sectionElement('silent')?.querySelector('iframe')).not.toBeNull());
+      await waitFor(() => expect(sectionElement('fine')?.querySelector('iframe')).not.toBeNull());
+      await report('fine', { count: 2 });
+      handshake('silent');
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(SURFACE_LOAD_TIMEOUT_MS / 2);
+      });
+      expect(sectionElement('silent')?.getAttribute('data-section-state')).toBe('loading');
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(SURFACE_LOAD_TIMEOUT_MS);
+      });
+      const silent = sectionElement('silent');
+      expect(silent?.getAttribute('data-section-state')).toBe('failed');
+      expect(
+        silent?.querySelector('[data-inspector-failure]')?.getAttribute('data-inspector-failure'),
+      ).toBe('timeout');
+      expect(silent?.querySelector('iframe')).toBeNull();
+      expect(sectionElement('fine')?.getAttribute('data-section-state')).toBe('ready');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('本次打开期间刚停用的插件：分区移除，底部脚注指向插件页；一开始就停用的不提示', async () => {

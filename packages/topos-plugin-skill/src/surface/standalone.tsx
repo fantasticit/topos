@@ -1,20 +1,10 @@
 import { MagnifyingGlass, Plus, Trash, UploadSimple } from '@phosphor-icons/react';
-import {
-  Alert,
-  Button,
-  Checkbox,
-  ConfigProvider,
-  Empty,
-  Input,
-  Modal,
-  Popconfirm,
-  Select,
-  Spin,
-} from 'antd';
+import { Alert, Button, Checkbox, ConfigProvider, Empty, Input, Modal, Select, Spin } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { OwnedPopconfirm } from '@topos/ui/shared/ui/OwnedPopconfirm.js';
 
 import {
   skillWorkspaceListingOf,
@@ -329,7 +319,7 @@ export function SkillCatalog(props: {
                   <Plus size={18} />
                 </Button>
                 {item.removable === true ? (
-                  <Popconfirm
+                  <OwnedPopconfirm
                     title={`删除技能 ${label}`}
                     description="删除后将移除这份技能；若存在同名的上层版本，将重新显示该版本。"
                     okText="删除"
@@ -339,7 +329,7 @@ export function SkillCatalog(props: {
                     <Button type="text" danger aria-label={`删除${label}`}>
                       <Trash size={17} />
                     </Button>
-                  </Popconfirm>
+                  </OwnedPopconfirm>
                 ) : null}
               </article>
             );

@@ -2,6 +2,7 @@ import { Alert, Button, Popover, Tag } from 'antd';
 import { DotsThree, Eye, Pencil, Power, Trash, Wrench } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 import { confirmOverlay } from '@topos/ui/shared/ui/AppOverlay.js';
+import { useOwnedEscape } from '@topos/ui/shared/ui/OwnedPopconfirm.js';
 
 import { type McpServerRow, type McpTestResult } from '@/surface/model/mcp-types.js';
 import { messageOf, secretSummary } from '../model/mcp-view-helpers.js';
@@ -20,6 +21,9 @@ export function McpServerCard(props: {
 }) {
   const [busy, setBusy] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreAnchor = useRef<HTMLButtonElement>(null);
+  // 「更多」弹出层开着时 Esc 只收起它，不越过它去关承载本界面的外层。
+  useOwnedEscape(moreOpen, () => setMoreOpen(false), moreAnchor);
   const [error, setError] = useState<{ readonly title: string; readonly reason: string } | null>(
     null,
   );
@@ -205,6 +209,7 @@ export function McpServerCard(props: {
           }
         >
           <Button
+            ref={moreAnchor}
             size="small"
             data-mcp-more={props.server.id}
             aria-label={`更多服务操作「${props.server.name}」`}

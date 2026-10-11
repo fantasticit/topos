@@ -2093,6 +2093,7 @@ v1 七条未决问题的裁定：理由按显示名称展示、下一步只指�
    均无任何加载超时常量**，因此 G5 不设加载超时，失败态原因只有「打开时出错」；上文「未在 10 秒内
    完成加载」与「运行中出错 / 已停止响应」两条原因随之未实现（运行中出错另需 `diagnostics.reportSurfaceError`
    能力，见 §12.7，尚无实现）。若要超时，应作为全部 surface 槽共用的一个平台常量另行裁决。
+   **后续（D1，§23.26）**：已立统一常量 `SURFACE_LOAD_TIMEOUT_MS = 10_000`，「未在 10 秒内完成加载」这条原因随之实现。
 7. §12.2 slot 清单已由 G5 实现提交补写本槽裁决。
 
 实现差异（如实记录）：
@@ -3889,3 +3890,34 @@ typecheck 零错误（随后恢复，`--frozen-lockfile --offline` 复装）；�
 通过。**删包终验未过**：`verify-plugin-removal @topos/plugin-work --closure` 在 plan 一步失败——External 以 `required: true` 依赖
 Work，必须随删，而 Host / CLI 仍以生产依赖 External（运行时门面，C8-7 在删）。因此本片**不**把 Work 行改「关闭」，台账仍为
 23 关闭 / 3 待迁出；C8-7 合入后只需重跑删包终验。
+
+### 23.26 D1 surface 通用化落地记录（2026-10-10）
+
+D1 横切收尾里与插件界面 / 插件调用面相关的四件，均为平台通用机制，命名不含任何插件领域词。
+
+- **surface 会话表签发前清理过期项**：`host/src/plugin-surface.ts` 的会话表从前只在**被访问时**删过期项，签发后再没人
+  访问的会话（界面关闭、iframe 从未加载）一直留着。现在每次签发前顺手清一遍，表的规模以「最近一个会话有效期（5 分钟）
+  内签发过的会话数」为界；不另起定时器（宿主没有为它新增生命周期的必要，签发是唯一让表变大的动作）。
+- **「仅限插件间调用」的 control 档**：清单新增 `declares.peerOnlyControls`（`controls` 的子集、不得重复；也不得包含文件来源 /
+  `@` 候选来源点名的方法——那些由 App 经 `plugin.call` 调用，标上就永远调不通，解析期即拒绝）。Host `plugin.call` 对这类
+  方法一律返回 `PLUGIN_CONTROL_PEER_ONLY`（带不带界面会话都一样），插件间调用走 `invokePeerControl`、不经过这道判据，照常。
+  Artifact 把 `library.publish-file` / `library.restore-versions` / `library.fetch-reference` 标为仅限插件间调用（唯一生产调用方是
+  External 经 `peers.call`）。CLI 没有 `plugin.call` 这一入口，不涉及。
+- **插件界面浮层认领 Esc 下沉为通用组件**：Memory 自带的 `OwnedPopconfirm` 下沉到插件界面共用的组件出口
+  `@topos/ui/shared/ui/OwnedPopconfirm.js`（不放 `@topos/plugin-ui-api`：那个包是不带 React 的浏览器桥，界面组件历来经
+  `@topos/ui` 出），拆成 hook `useOwnedEscape(open, onEscape, anchor)` 与确认气泡 `OwnedPopconfirm`（可受控、可不受控）。打开期间在
+  `window` 捕获阶段认领 Esc（`preventDefault` + `stopPropagation`，即 ui-api 转发 `surface.dismiss` 的判据），只收起这一层，焦点
+  回到触发按钮；再按一次才轮到外层。改用方：Memory 删除确认、技能删除确认、远程通道的三处确认气泡、MCP 服务卡「更多」弹出层。
+  未改：各插件的 `Dropdown` 菜单（antd 菜单自己处理键盘导航，另行核实后再定），External Agent 的弹出层（本片避开该包）。
+  不改变可见外观，只改变一次 Esc 关掉几层，无需 UX 初稿。
+- **全部 surface 槽统一加载时限**：App 新增平台常量 `SURFACE_LOAD_TIMEOUT_MS = 10_000`（`app/routing/plugin-surface-load.ts`），
+  由唯一的界面容器 `PluginSurfaceHost` 执行，因此 route、settings、transcript-card、composer-addon、conversation-overlay / panel、
+  input-request、会话检视分区一律适用，无需逐槽接线。判据：从请求界面会话起算，到界面完成握手（`topos.surface.connect`）为止；
+  会话请求一直不答复同样计入。超时即转入该槽**既有**的「未能加载」态（`data-surface-state="failed"`，经 `onFailure('timeout')`
+  通知外层，外层自带失败态的照旧换成自己的），iframe 随之卸下，迟到的握手无处投递；先发生的「打开时出错」保留原因，不被超时覆盖。
+  会话检视分区以「首次上报」为就绪（§23.7 裁定 1/2），握手了却一直不上报的分区另由 `InspectorSections` 以同一常量计时，断连冻结
+  期间不计时。**取值理由**：界面资源经本机回环地址交付，正常冷启动在数百毫秒到两三秒之间；十秒留足慢机器与首次加载组件库的余量，
+  又不至于让用户对着占位长时间干等；与 §23.7 初稿 S-APP-06c 已画出的「未在 10 秒内完成加载」一致。
+  **可见行为对照**：不新造视觉——通用容器的失败卡与 S-APP-06c 分区失败卡都是既有实现，只是多了一条原因文字（通用容器
+  「插件界面未在 10 秒内完成加载。请返回插件页检查状态后重试。」，分区「该分区的插件界面未在 10 秒内完成加载，其余分区不受影响。」，
+  后者即初稿 S-APP-06c 板注规定的原因句，见 `assets/inspector-slots-v1.html`；失败卡版式即 `ux-inspector-slots-v1-failed-{light,dark}.png`），因此不另出 UX 初稿，以本条与 S-APP-06c 对照验收。

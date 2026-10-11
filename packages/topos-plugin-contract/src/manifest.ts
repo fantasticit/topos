@@ -13,6 +13,7 @@ import { parseDerivedSessionDeclarations } from './derived-session-declaration.j
 import { parseFileSourceDeclarations } from './file-source-declaration.js';
 import { parseMentionSourceDeclarations } from './mention-source-declaration.js';
 import { parseMetricDeclarations } from './metric-declaration.js';
+import { parsePeerOnlyControls } from './peer-only-control-declaration.js';
 import {
   arrayOf,
   fail,
@@ -54,6 +55,7 @@ const CONTRIBUTION_KEYS = [
   'tools',
   'prompts',
   'controls',
+  'peerOnlyControls',
   'topics',
   'surfaces',
   'appActions',
@@ -178,6 +180,22 @@ function capabilityOf(value: unknown, pluginId: string): PluginCapabilityDeclara
 function contributionsOf(value: unknown): PluginContributionDeclarations {
   const raw = objectOf(value, 'toposPlugin.declares');
   rejectUnknown(raw, CONTRIBUTION_KEYS, 'toposPlugin.declares');
+  const declarations = sourceDeclarationsOf(raw);
+  if (raw.peerOnlyControls === undefined) {
+    return declarations;
+  }
+  return Object.freeze({
+    ...declarations,
+    peerOnlyControls: parsePeerOnlyControls(
+      raw.peerOnlyControls,
+      declarations.controls,
+      declarations.fileSources,
+      declarations.mentionSources,
+    ),
+  });
+}
+
+function sourceDeclarationsOf(raw: Record<string, unknown>): PluginContributionDeclarations {
   return Object.freeze({
     tools: parseToolDeclarations(raw.tools),
     prompts: arrayOf(raw.prompts, 'toposPlugin.declares.prompts'),

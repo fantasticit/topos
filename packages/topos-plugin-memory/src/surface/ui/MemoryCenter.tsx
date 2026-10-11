@@ -30,7 +30,7 @@ import {
   memoryTagsOf,
 } from '../model/memory-center-view.js';
 import { MemoryProblemsAlert } from './MemoryProblemsAlert.js';
-import { OwnedPopconfirm } from './OwnedPopconfirm.js';
+import { OwnedPopconfirm } from '@topos/ui/shared/ui/OwnedPopconfirm.js';
 import styles from './memory-center.module.css';
 
 const EMPTY: MemorySnapshot = {

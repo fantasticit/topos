@@ -97,6 +97,11 @@
         "library.restore-versions",
         "library.fetch-reference"
       ],
+      "peerOnlyControls": [
+        "library.publish-file",
+        "library.restore-versions",
+        "library.fetch-reference"
+      ],
       "topics": [
         "artifact.library.changed"
       ],
