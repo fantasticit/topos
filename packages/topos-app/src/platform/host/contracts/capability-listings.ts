@@ -24,6 +24,11 @@ export interface CapabilityRow {
   /** 被哪一块带着关了。 */
   readonly blockedBy?: string | undefined;
   /**
+   * 哪些必备（钉死）插件运行依赖它（插件 id）。有值即与钉死项同等固定启用、不给开关；
+   * 界面按开关表解析成显示名，不把标识吐给用户（design §23.27）。
+   */
+  readonly requiredBy?: readonly string[] | undefined;
+  /**
    * **开着，但还差一件配置**，因此工具仍然不在模型手里。有值即把这句话摆出来。
    *
    * 与上面三条的分工：那三条回答"这一格为什么拨不动 / 为什么是关的"，这一条回答

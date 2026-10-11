@@ -152,12 +152,27 @@ describe('插件管理面的启停与模型指派', () => {
     ]);
   });
 
-  it('宿主拒绝时给不出回执——界面据此不刷新，用户看到的仍是真实状态', async () => {
-    const bridge = fakeBridge({ 'plugin.set-enabled': new Error('停不掉') });
+  it('宿主拒绝时不吞错：把宿主的拒绝原样交给调用方', async () => {
+    const refusal = new Error('停不掉');
+    const bridge = fakeBridge({ 'plugin.set-enabled': refusal });
 
-    await expect(
-      setCapabilityEnabled(bridge, '@fixture/plugin-pinned', false),
-    ).resolves.toBeUndefined();
+    await expect(setCapabilityEnabled(bridge, '@fixture/plugin-pinned', false)).rejects.toBe(
+      refusal,
+    );
+  });
+
+  it('宿主拒绝启停时经错误提示通道说出宿主给的理由，并把开关弹回真实状态', async () => {
+    const refusal = new Error('宿主给的拒绝理由');
+    const bridge = fakeBridge({ 'plugin.set-enabled': refusal, 'plugin.list': WIRE });
+    const dispatch = vi.fn();
+    const actions = createHostActions(bridge, 'workspace-1', dispatch);
+
+    await actions.setCapabilityEnabled('@fixture/plugin-pinned', false);
+
+    expect(dispatch).toHaveBeenCalledWith({ type: 'error', message: refusal.message });
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'hydrate', capabilities: expect.any(Array) }),
+    );
   });
 
   it('模型保存失败通过接线返回 false，配置弹窗据此留在原处', async () => {

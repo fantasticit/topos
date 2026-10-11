@@ -103,6 +103,7 @@ function CapabilityCard(props: {
       {...(block.pinned === undefined ? {} : { 'data-capability-pinned': 'true' })}
       {...(block.lockedBy === undefined ? {} : { 'data-capability-locked-by': block.lockedBy })}
       {...(block.blockedBy === undefined ? {} : { 'data-capability-blocked-by': block.blockedBy })}
+      {...(block.requiredBy === undefined ? {} : { 'data-capability-required-by': 'true' })}
     >
       <div className={styles.card}>
         <header className={styles.head}>
@@ -129,6 +130,7 @@ function CapabilityCard(props: {
             />
             <CapabilityActions
               block={block}
+              capabilities={props.capabilities}
               {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
             />
           </div>
@@ -198,6 +200,13 @@ function CapabilityReason(props: { block: CapabilityRow; capabilities: readonly 
   if (block.pinned !== undefined) {
     return <p className={styles.summary}>固定启用：{block.pinned}</p>;
   }
+  if (block.requiredBy !== undefined) {
+    return (
+      <p className={styles.summary} data-capability-reason="required-by">
+        {requiredByReasonOf(block, props.capabilities)}
+      </p>
+    );
+  }
   if (block.lockedBy !== undefined) {
     return (
       <p className={styles.summary}>
@@ -220,6 +229,19 @@ function CapabilityReason(props: { block: CapabilityRow; capabilities: readonly 
     return <p className={styles.summary}>{block.activationDescription}</p>;
   }
   return null;
+}
+
+/**
+ * 被必备插件依赖时的原因句（design §23.27）：说清状态、原因与用户能做什么，必备插件按开关表里的
+ * 显示名称呼，不吐插件标识。
+ */
+function requiredByReasonOf(block: CapabilityRow, capabilities: readonly CapabilityRow[]): string {
+  const names = (block.requiredBy ?? [])
+    .map((id) => capabilities.find((candidate) => candidate.packageName === id)?.title)
+    .filter((title): title is string => title !== undefined)
+    .map((title) => `「${title}」`);
+  const owners = names.length === 0 ? '必备插件' : `必备插件${names.join('、')}`;
+  return `固定启用：${owners}运行时依赖此项，因此此项无法单独停用，会随其保持启用。`;
 }
 
 /**
@@ -282,25 +304,35 @@ function CapabilityModelSummary(props: {
  */
 function CapabilityActions(props: {
   block: CapabilityRow;
+  capabilities: readonly CapabilityRow[];
   onSetEnabled?: ((pluginId: string, enabled: boolean) => void) | undefined;
 }) {
   const { block, onSetEnabled } = props;
-  const fixed = block.pinned !== undefined || block.lockedBy !== undefined;
+  const fixed =
+    block.pinned !== undefined || block.requiredBy !== undefined || block.lockedBy !== undefined;
   if (onSetEnabled === undefined || block.blockedBy !== undefined) {
     return null;
   }
   if (fixed) {
+    const pinnedLike = block.pinned !== undefined || block.requiredBy !== undefined;
     return (
-      <Tooltip title={block.pinned ?? `此项由环境变量 ${block.lockedBy ?? ''} 控制。`}>
+      <Tooltip
+        title={
+          block.pinned ??
+          (block.requiredBy === undefined
+            ? `此项由环境变量 ${block.lockedBy ?? ''} 控制。`
+            : requiredByReasonOf(block, props.capabilities))
+        }
+      >
         <span className={styles.fixed} tabIndex={0}>
-          {block.pinned === undefined ? '由部署策略管理' : '固定启用'}
+          {pinnedLike ? '固定启用' : '由部署策略管理'}
         </span>
       </Tooltip>
     );
   }
   return (
     <div className={styles.actions}>
-      <Tooltip title={block.packageName}>
+      <Tooltip title={block.title}>
         <Button
           size="small"
           type={block.selfEnabled ? 'default' : 'primary'}

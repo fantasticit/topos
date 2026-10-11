@@ -22,6 +22,7 @@ import {
 import { revealWorkspace } from '@/features/workspaces/data/index.js';
 import type { HostBridge } from '../../platform/host/host-bridge.js';
 import type { LiveAction } from './live-state.js';
+import { messageOf } from '@/shared/lib/report-error.js';
 
 /**
  * 界面能对宿主做的那些事，**都已经绑好当前工作区**。
@@ -163,15 +164,20 @@ async function toggleCapability(
   enabled: boolean,
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
-  const rows = await setCapabilityEnabled(bridge, pluginId, enabled);
-  if (rows === undefined) {
+  let rows: Awaited<ReturnType<typeof setCapabilityEnabled>>;
+  try {
+    rows = await setCapabilityEnabled(bridge, pluginId, enabled);
+  } catch (error) {
     const capabilities = await loadCapabilities(bridge);
     const title = capabilities.find((row) => row.packageName === pluginId)?.title ?? '该插件';
+    // 宿主的拒绝理由（钉死、被必备插件依赖、环境变量锁定）原样说出来；宿主没给话时才用通用句。
+    const message = messageOf(error);
     dispatch({
       type: 'error',
       message:
-        `「${title}」无法切换：该项为必备能力，或由环境变量控制。` +
-        '请在「插件」页查看该项卡片上的说明，其中写明了当前由哪一项决定。',
+        message !== ''
+          ? message
+          : `「${title}」无法切换。请在「插件」页查看该项卡片上的说明，其中写明了当前由哪一项决定。`,
     });
     // 拉一次真实状态回来：用户点过的那个开关得弹回它本来的样子。
     dispatch({ type: 'hydrate', capabilities });

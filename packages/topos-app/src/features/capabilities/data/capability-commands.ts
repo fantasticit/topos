@@ -18,16 +18,16 @@ export async function loadCapabilities(bridge: HostBridge): Promise<CapabilityRo
 /**
  * 拨一个插件。
  *
- * **回执是整张表**，因为拨一个会带着依赖它的那几个一起变。拨不动时（钉死的、被环境变量锁住的、
- * 不认识的标识）宿主抛错，这里给 `undefined`——界面据此不刷新，用户看到的仍是改之前那份真实状态。
+ * **回执是整张表**，因为拨一个会带着依赖它的那几个一起变。拨不动时（钉死的、被必备插件依赖的、
+ * 被环境变量锁住的、不认识的标识）宿主的拒绝**原样抛给调用方**，由它经错误提示通道说出宿主给的
+ * 理由——吞成 `undefined` 的话，那句理由就丢了。
  */
 export async function setCapabilityEnabled(
   bridge: HostBridge,
   pluginId: string,
   enabled: boolean,
-): Promise<CapabilityRow[] | undefined> {
-  const raw = await bridge.call('plugin.set-enabled', { pluginId, enabled }).catch(() => undefined);
-  return raw === undefined ? undefined : capabilityRowsOf(raw);
+): Promise<CapabilityRow[]> {
+  return capabilityRowsOf(await bridge.call('plugin.set-enabled', { pluginId, enabled }));
 }
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
@@ -81,6 +81,11 @@ export function capabilityRowsOf(value: unknown): CapabilityRow[] {
       ...(typeof item.pinned === 'string' ? { pinned: item.pinned } : {}),
       ...(typeof item.lockedBy === 'string' ? { lockedBy: item.lockedBy } : {}),
       ...(blockedBy === undefined ? {} : { blockedBy }),
+      ...(Array.isArray(item.requiredBy) && item.requiredBy.length > 0
+        ? {
+            requiredBy: item.requiredBy.filter((one): one is string => typeof one === 'string'),
+          }
+        : {}),
       ...(typeof item.needsConfig === 'string' ? { needsConfig: item.needsConfig } : {}),
       ...(Array.isArray(item.models) ? { models: modelSlotsOf(item.models) } : {}),
     };

@@ -225,6 +225,40 @@ describe('能力块列表', () => {
     expect(set.mock.calls).toEqual([['@fixture/plugin-roster', true]]);
   });
 
+  /** design §23.27：钉死项的必需依赖复用锁定态，不给开关、说出被哪个必备插件钉住（显示名，不吐标识）。 */
+  it('被必备插件依赖的那一块不给开关，原因里是必备插件的显示名而不是标识', () => {
+    render(
+      <CapabilityPane
+        capabilities={capabilityRowsOf([
+          {
+            id: 'fixture-base',
+            packageName: '@fixture/plugin-base',
+            title: '地基显示名',
+            enabled: true,
+            selfEnabled: true,
+            requiredBy: ['@fixture/plugin-keeper'],
+          },
+          {
+            id: 'fixture-keeper',
+            packageName: '@fixture/plugin-keeper',
+            title: '必备显示名',
+            enabled: true,
+            selfEnabled: true,
+            pinned: '产品形态本身。',
+          },
+        ])}
+        onSetEnabled={() => undefined}
+      />,
+    );
+
+    const card = rowOf('fixture-base');
+    expect(card?.getAttribute('data-capability-required-by')).toBe('true');
+    expect(card?.querySelector('[data-capability-toggle]')).toBeNull();
+    const reason = card?.querySelector('[data-capability-reason="required-by"]')?.textContent ?? '';
+    expect(reason).toContain('必备显示名');
+    expect(reason).not.toContain('@fixture/plugin-keeper');
+  });
+
   it('钉死的那一块根本不给开关，但说得出为什么', () => {
     render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} onSetEnabled={() => undefined} />);
 
