@@ -243,6 +243,12 @@ MCP 服务迁移基线为 `S-MCP-01`（`assets/ux-mcp-surface-parity-v1-light.pn
 
 ![S-PLUGIN-A2-05 亮色：命令列表读取失败](../../assets/ux-plugin-page-a2-v2-error-light.png)
 
+D1 的内置插件卡基线为 `S-APP-29`（design §23.26；`assets/ux-d1-capability-card-v1-light.png`、`…-dark.png`、
+`…-narrow-light.png`），状态为“UX 初稿 v1 / 2026-10-10 / 未确认”，设计源 `assets/render-d1-capability-card.mjs`。
+内置插件卡 SHALL 只以清单显示名作名称，SHALL NOT 在卡面上显示插件包名或能力键；其余元素与 `S-PLUGIN-A2` 相同。
+
+![S-APP-29 内置插件卡不再显示包级标识（亮）](../../assets/ux-d1-capability-card-v1-light.png)
+
 会话检视分区槽基线为 `S-APP-06`（`assets/ux-inspector-slots-v1-light.png`、
 `assets/ux-inspector-slots-v1-dark.png`、三个新增态逐张 `assets/ux-inspector-slots-v1-{loading,failed,disabled}-{light,dark}.png`
 与 `assets/ux-inspector-slots-v1-narrow.png`；现状对照 `assets/ux-inspector-slots-v1-baseline-*.png`），状态为

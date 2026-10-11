@@ -3889,3 +3889,41 @@ typecheck 零错误（随后恢复，`--frozen-lockfile --offline` 复装）；�
 通过。**删包终验未过**：`verify-plugin-removal @topos/plugin-work --closure` 在 plan 一步失败——External 以 `required: true` 依赖
 Work，必须随删，而 Host / CLI 仍以生产依赖 External（运行时门面，C8-7 在删）。因此本片**不**把 Work 行改「关闭」，台账仍为
 23 关闭 / 3 待迁出；C8-7 合入后只需重跑删包终验。
+
+### 23.26 D1 能力块退役：启用唯一判据、管理面并入 `plugin.*`、内置插件卡不再显示包级标识（2026-10-10）
+
+**非界面部分（已落地，`5120b6932`）**
+
+- **唯一判据**：`@topos/plugin-runtime` 的 `resolvePluginEnablement({ manifests, environment, preferences?, loaded? })`。
+  顺序为环境变量锁定 > 钉死 > 用户偏好 > 清单 `defaultEnabled`；运行期依赖（`capability.requires`）未开、缺失或成环即关，
+  `blockedBy` 为插件 id；产出 `states`（依赖优先、同层按能力键）、`requested`（交激活控制器）、`runnable`（再限定已加载）。
+  零插件成立。**偏差**：桌面端此前「钉死压过环境变量」，命令行相反；统一为「环境变量压过钉死」（部署方在进程外显式关掉，
+  比界面层的「拨不动」高一层），桌面端只在部署方显式设置钉死插件的环境键时可见差异。
+- Host 删 `host-capabilities.ts`，运行装配、召唤、命令表、`capabilities.isEnabled`、后台服务刷新经 `enabled-plugin-set.ts`
+  走同一判据；桌面端「缺省全开、拨掉才关」以「每个插件一条显式偏好」表达，落盘格式不变。CLI 的
+  `cliPluginEnabled` / `enabledCliPluginIds` 走同一判据（新增运行期依赖级联），删除自带的 `capabilityEnabled`。
+- **RPC 硬切**：`plugin.list` 每行加 `capability.key` 与 `enablement`（启用、自身档、生效时机、钉死 / 锁定 / 阻断、模型槽与
+  「还差一件配置」）；新增 `plugin.set-enabled` / `plugin.set-model`（按插件 id，回整张表）；`capability.list/set/set-model`
+  删除，返回未知方法，不留别名。App 首轮只问一次 `plugin.list`，目录与开关两张表出自同一份回答。
+
+**界面部分：S-APP-29 内置插件卡名称下不再显示包级标识（UX 初稿 v1，2026-10-10，状态：初稿）**
+
+现状：「插件」页「内置插件」一组的每张卡在名称下用等宽小字再摆一行 npm 包名（`@topos/plugin-…`）。这违反
+`rules/user-facing-copy.md` 禁令一（不许把内部标识当名词抛给用户），也违反 `rules/ux-design-principles.md`「不许把内部
+标识吐给用户」。原用例的理由是「用户要拿这个词去搜、去写配置」：搜索在本页不存在，写配置的那一处（环境变量）在
+锁定说明里已经由卡片自己说出变量名，包名不是用户完成任何动作的必要信息。
+
+目标：只删名称下那一行；名称（清单 `capability.title`，清单校验必填）、说明、状态徽标、原因段、模型摘要与开关不变，
+卡片高度相应收短一行。`data-capability-package` 等机器属性保留（不上屏）。
+
+![S-APP-29 现状 / 目标（亮）](assets/ux-d1-capability-card-v1-light.png)
+![S-APP-29 现状 / 目标（暗）](assets/ux-d1-capability-card-v1-dark.png)
+![S-APP-29 现状 / 目标 390px（亮）](assets/ux-d1-capability-card-v1-narrow-light.png)
+
+设计源：`assets/render-d1-capability-card.mjs`（整壳预览 `gallery/app-preview.tsx` 真实组件截图，目标图只在 DOM 上删去那一行）。
+
+交互约定：无新增交互；入口、开关、模型配置弹窗、钉死 / 锁定 / 依赖阻断 / 还差配置几种状态的呈现均与现状相同（图中逐一可见）。
+验收映射：亮 / 暗、390px 窄窗口无横向溢出（渲染脚本自检）；键盘焦点顺序因少了一个非交互节点而不变；长名称照旧在标题行内省略。
+不含规则判定不了的产品问题。
+
+**`@topos/ui` 成员语义（同片，非界面）**：见 tasks §10.15 已知口子更新；不改任何像素。
