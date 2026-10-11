@@ -1247,8 +1247,9 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **派生会话隐藏按格式判，范围比此前略宽**（G4 引入）：此前只认 `--sub-` / `--member-`，现在任何
   `<会话>--<3–16 个小写字母>-<…>` 形状的标识都不进任务列表与对话计数，与有无插件登记无关。界面与 CLI 生成的会话
   标识是 uuid，不会撞上；手工指定的会话名若恰好是这个形状会被当成派生会话隐藏。
-- **`extensionEventType` 是否删除仍归 D1**（G1 遗留）：U1 原语已有生产调用者（Context / Memory 写入，App、CLI、
-  core 回放解析），旧拼接出口仍在。
+- ~~**`extensionEventType` 是否删除仍归 D1**（G1 遗留）：U1 原语已有生产调用者（Context / Memory 写入，App、CLI、
+  core 回放解析），旧拼接出口仍在。~~ **已关闭（D1，`23497028c`）**：`@topos/core/extension` 不再转出它；
+  函数本身留在 `protocol/events`，唯一调用者是 `extensionDisplayEvent` 的撞名闸。
 - **运行级拦截器（agent extension 交出的那几条）不在验收包的座次展开快照里**：它们随派生运行装配，
   静态生成拿不到；座位由公示表数字集合断言与各 owner 自己的用例（如 subagent 的
   `agent-extension-wiring.test.ts`）守着。
@@ -1262,17 +1263,26 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   自带绘制（占 order 100/200/300）。C4 判定「任务」分区已是通用活动投影、不再迁（见上），产出 / 团队由 C3c / C6-5 迁移。
 - **surface 槽没有加载超时**（G5 核查）：一个握手后永不上报的分区会一直停在加载占位；需作为全部 surface
   槽共用的平台常量另行裁决，见 design §23.7 裁定 6。
-- **插件伪造投影已无告警出口**（A1 引入）：旧轨 `fabricatedProjectionSink` 是全仓唯一把投影守卫降级
+- ~~**插件伪造投影已无告警出口**（A1 引入）：旧轨 `fabricatedProjectionSink` 是全仓唯一把投影守卫降级
   说出来的出口，随 `kernel-plugins.ts` 删除；新轨 `plugin-runtime/src/activation.ts` 的守卫降级是静默的。
-  bundled 插件今天本来就走静默那一路，不是退化，但「有告警」的路径一条都不剩，待 D1 决定是否补一条 notice。
-- **`PromptDirectory.thirdParty` 与 `guardModelVisibleProjector` 已零生产消费者**（A3 引入）：二者唯一的
+  bundled 插件今天本来就走静默那一路，不是退化，但「有告警」的路径一条都不剩，待 D1 决定是否补一条 notice。~~
+  **已关闭（D1，`2577bca9b`）**：激活改用 core 的 `guardModelVisibleProjector`，每份登记第一次丢弃经
+  `PluginRuntimeHostOptions.onProjectionDropped` 报出（只含插件标识、版本、代际、事件类型），宿主写 sidecar 日志、
+  命令行写 stderr。
+- ~~**`PromptDirectory.thirdParty` 与 `guardModelVisibleProjector` 已零生产消费者**（A3 引入）：二者唯一的
   写入点 / 调用点是被删的旧注册面 `kernel-plugin-contrib.ts`。作为纯原语保留在 core（`prompt/watch.ts`、
   `session/model-visible.ts`），节 id 前缀闸因此无人触发；删闸还是给发行目录打标记、以及新轨
-  `plugin-runtime/src/activation.ts` 是否改用该守卫，交 D1 决定。
-- **`scope/home.ts` 的 `pluginsDir` / `plugin()` 在 A1 之后零生产消费者**，A3 未删（不在本片文件清单内），交 D1。
+  `plugin-runtime/src/activation.ts` 是否改用该守卫，交 D1 决定。~~ **已关闭（D1）**：`thirdParty` 连同目录侧
+  前缀闸删除（`6e4248577`，代码注册的节照旧过前缀闸）；守卫由新轨激活使用并经 `@topos/core/extension` 转出（`2577bca9b`）。
+- ~~**`scope/home.ts` 的 `pluginsDir` / `plugin()` 在 A1 之后零生产消费者**，A3 未删（不在本片文件清单内），交 D1。~~
+  **已关闭（D1，`d25096017`）**：两格与包名分段校验删除。
 - ~~**插件间 control 调用 CLI 未接**~~（G3 引入，C3a 已接）：CLI 插件命令与生命周期都签发 `peers`。残留：
   CLI 的目标侧上下文只有通用运行资源（无工作区/揭示/HTML 预览端口），`dataScope: 'user'` 的 control 在 CLI
   fail-closed；CLI 目前没有外部 Agent 运行时，External→Artifact 在 CLI 下没有生产调用点，只有验收 Wire。
+- ~~**D1 小项与审查遗留**~~ **已关闭（D1）**：CLI 插件间 control 调用期判据复用 `isPlatformControlContribution`
+  （`29356de77`）；外部任务审阅的收尾等待响应调用方中止（`49a2e9582`），宿主把控制面连接断开作为 `plugin.call`
+  的调用方信号与排空信号合并交给 control（`52549b86f`）；Team / External 用例改按错误码与对象身份断言
+  （`9de622971`）；零消费者的旧式 `ControlContribution<Context>` 删除（`df2b2ac0e`）。
 - **Artifact 三个文件 control 对 `plugin.call` 同样开放**（C3a 引入）：manifest 声明的 control 没有「仅限插件间
   调用」这一档，App 理论上也能经 `plugin.call` 调 `library.publish-file`（只能写入调用方给的字节，不读路径）。
   需要时另立「调用方限定」的声明位。
