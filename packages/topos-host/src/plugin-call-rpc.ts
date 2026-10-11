@@ -172,18 +172,24 @@ function invocationFailure(error: unknown): unknown {
   );
 }
 
-/** 经在途账本执行一次 control：排空时中止并等待，排空后兑现的结果改报「结果未知」。 */
+/**
+ * 经在途账本执行一次 control：排空时中止并等待，排空后兑现的结果改报「结果未知」。
+ * 调用方信号（控制面连接断开）与本代排空信号合并交给 control，二者任一中止即中止。
+ */
 async function invokeTracked<T>(
   host: ToposHost,
   record: OwnedPluginContribution,
   call: (signal: AbortSignal) => Promise<T>,
+  requestSignal?: AbortSignal,
 ): Promise<T> {
   const registry = host.pluginContributions;
   if (registry === undefined) {
     return unavailableControl();
   }
   try {
-    return await pluginInvocationLedgerOf(registry).invoke(record, call);
+    return await pluginInvocationLedgerOf(registry).invoke(record, (signal) =>
+      call(requestSignal === undefined ? signal : AbortSignal.any([signal, requestSignal])),
+    );
   } catch (error) {
     throw invocationFailure(error);
   }
@@ -244,6 +250,7 @@ export async function invokePeerControl(
 export async function callPluginControl(
   host: ToposHost,
   params: Record<string, unknown>,
+  requestSignal?: AbortSignal,
 ): Promise<unknown> {
   const pluginId = requiredString(params, 'pluginId');
   const method = requiredString(params, 'method');
@@ -262,17 +269,24 @@ export async function callPluginControl(
   if (selected.control.dataScope === 'user') {
     const ready = await scopedControl(host, pluginId, method);
     assertScopedControlActive(host, ready.record, ready.scope);
-    return invokeTracked(host, ready.record, (signal) =>
-      ready.control.handle(
-        controlContextOf(host, ready.record, signal, ready.scope),
-        method,
-        input,
-      ),
+    return invokeTracked(
+      host,
+      ready.record,
+      (signal) =>
+        ready.control.handle(
+          controlContextOf(host, ready.record, signal, ready.scope),
+          method,
+          input,
+        ),
+      requestSignal,
     );
   }
   assertControlActive(host, selected.record);
   const { control, record } = selected;
-  return invokeTracked(host, record, (signal) =>
-    control.handle(controlContextOf(host, record, signal), method, input),
+  return invokeTracked(
+    host,
+    record,
+    (signal) => control.handle(controlContextOf(host, record, signal), method, input),
+    requestSignal,
   );
 }

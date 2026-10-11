@@ -463,6 +463,11 @@ function wrap(options: WrapOptions): ListeningHost {
 }
 
 function attachControl(host: ToposHost, socket: Duplex): void {
+  // 连接断开即中止：在途 plugin.call 的 control 据此停下有界等待，不在没人收结果的连接上空等。
+  const disconnected = new AbortController();
+  socket.once('close', () => {
+    disconnected.abort(new Error('控制面连接已断开'));
+  });
   const ws = attachWs(
     socket,
     async (text) => {
@@ -479,7 +484,7 @@ function attachControl(host: ToposHost, socket: Duplex): void {
         );
         return;
       }
-      const response = await dispatchControl(host, raw);
+      const response = await dispatchControl(host, raw, disconnected.signal);
       ws.send(JSON.stringify(response));
     },
     /*
