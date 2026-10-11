@@ -176,6 +176,11 @@ describe('Artifact 插件命令经真实目录进入 CLI', () => {
       TOPOS_PLUGIN_CATALOG_ROOT: artifactRoot,
       TOPOS_ARTIFACT: '0',
     });
+    const lockedArtifact = await runCli(
+      ['artifact', 'list'],
+      { out: (line) => lockedOut.push(line), err: () => undefined },
+      { env: lockedEnv },
+    );
     const lockedHelp = await runCli(
       ['--help'],
       { out: (line) => lockedOut.push(line), err: () => undefined },
@@ -185,7 +190,7 @@ describe('Artifact 插件命令经真实目录进入 CLI', () => {
     const failedLibrary = await invoke(['library'], failedRoot);
     const failedHelp = await invoke(['--help'], failedRoot);
 
-    expect(lockedHelp).toBe(0);
+    expect([lockedArtifact, lockedHelp]).toEqual([0, 0]);
     expect(lockedOut.join('\n')).toContain('topos artifact');
     expect([failedArtifact.code, failedLibrary.code, failedHelp.code]).toEqual([2, 2, 0]);
     expect(failedHelp.out.join('\n')).not.toContain('topos artifact');
