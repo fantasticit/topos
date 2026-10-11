@@ -53,7 +53,7 @@ const COMPANY: SummonCard = {
   category: '研发',
   members: ['tech-lead', 'engineer'],
   people: {
-    'tech-lead': { displayName: '晓航', profession: '技术负责人', role: 'leader' },
+    'tech-lead': { displayName: '晓航', profession: '技术负责人', lead: true },
     engineer: { displayName: '阿远', profession: '开发工程师' },
   },
 };
@@ -417,7 +417,7 @@ describe('详情弹窗', () => {
       members: ['data-analyst'],
       lead: 'data-analyst',
       people: {
-        'data-analyst': { displayName: 'data-analyst', profession: 'data-analyst', role: 'leader' },
+        'data-analyst': { displayName: 'data-analyst', profession: 'data-analyst', lead: true },
       },
     };
     await openDetail(portOf({ groups: [flat] }), 'Agent 小队', 'software-company');

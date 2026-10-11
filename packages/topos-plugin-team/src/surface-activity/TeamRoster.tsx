@@ -28,7 +28,7 @@ import type { TeamMemberActivity, TeamMemberState, TeamMemberView } from './team
 import { TeamTaskChip } from './TeamTaskChip.js';
 import styles from './team-activity.module.css';
 import type { AgentTone } from '@topos/ui/shared/lib/agent-identity.js';
-import { memberIdentityOf } from '@topos/ui/shared/lib/agent-identity.js';
+import { seededIdentityOf } from '@topos/ui/shared/lib/agent-identity.js';
 import { cx } from '@topos/ui/shared/lib/cx.js';
 import { mentionPlainText } from '@topos/ui/shared/lib/mention.js';
 import { blockedReasonLabelOf } from '@topos/ui/shared/lib/process-names.js';
@@ -236,7 +236,7 @@ function activityLinesOf(activity: TeamMemberActivity): { text: string; hint: st
 function TeamMemberBody(props: { member: TeamMemberView }) {
   const member = props.member;
   // 与转录里那一位的行同一个函数、同一份输入（成员名）：两处对同一个人给出同一份身份。
-  const identity = memberIdentityOf(member.id, '');
+  const identity = seededIdentityOf(member.id, '');
   const activity = activityLinesOf(member.activity);
   return (
     <>
@@ -321,7 +321,7 @@ function TeamMemberCard(props: {
   onNavigate: (rowIds: readonly string[]) => void;
 }) {
   const member = props.member;
-  const identity = memberIdentityOf(member.id, '');
+  const identity = seededIdentityOf(member.id, '');
   const anchors = member.anchorRowIds;
   const marks = {
     'data-team-member': member.id,

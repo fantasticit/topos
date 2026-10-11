@@ -42,11 +42,12 @@ function later<T>(value: T): Promise<T> {
   });
 }
 
-const CAPABILITIES = [
-  { id: 'reviewer', packageName: '@fixture/reviewer' },
-  { id: 'reader', packageName: '@fixture/reader' },
-  { id: 'scheduler', packageName: '@fixture/scheduler' },
-].map((capability) => ({ ...capability, enabled: true, selfEnabled: true }));
+/** 每个目录插件的能力键：`plugin.list` 每一行都带启用栏（开关表与目录同一份回答）。 */
+const KEYS: Readonly<Record<string, string>> = {
+  '@fixture/reviewer': 'reviewer',
+  '@fixture/reader': 'reader',
+  '@fixture/scheduler': 'scheduler',
+};
 
 const PLUGINS = [
   ...[
@@ -59,7 +60,13 @@ const PLUGINS = [
     digest: `sha256:${plugin.route}`,
     source: 'bundled',
     state: 'active',
-    capability: { title: plugin.title, description: plugin.title, icon: null },
+    capability: {
+      key: KEYS[plugin.id],
+      title: plugin.title,
+      description: plugin.title,
+      icon: null,
+    },
+    enablement: { enabled: true, selfEnabled: true },
     controls: [],
     surfaces: [
       {
@@ -89,9 +96,6 @@ const bridge: HostBridge = {
     if (method === 'desktop.settings') {
       // 带上称呼：不带的话引导页会盖住整屏，而这一页要量的是外壳自己。
       return later({ appearance: { scheme }, displayName: '示例用户' });
-    }
-    if (method === 'capability.list') {
-      return later(CAPABILITIES);
     }
     if (method === 'plugin.list') {
       return later(PLUGINS);

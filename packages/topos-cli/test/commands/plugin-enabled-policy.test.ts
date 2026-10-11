@@ -8,6 +8,7 @@ function manifest(
   id: string,
   dependencies: ToposPluginManifest['capability']['dependencies'] = [],
   environmentKey?: string,
+  requires: readonly string[] = [],
 ): ToposPluginManifest {
   return {
     id,
@@ -20,7 +21,7 @@ function manifest(
       description: id,
       defaultEnabled: true,
       dependencies,
-      requires: [],
+      requires,
       modelSlots: [],
       ...(environmentKey === undefined ? {} : { environmentKey }),
     },
@@ -55,4 +56,18 @@ it('CLI 环境策略停用依赖时剔除 required 消费方，但保留 optiona
   }
 
   expect([...enabledCliPluginIds(registry, { TOPOS_FIXTURE_BASE: '0' })]).toEqual([optional.id]);
+});
+
+it('CLI 与桌面宿主同一判据：运行期依赖被环境变量关掉时，声明它的插件一并不启用', async () => {
+  const registry = createPluginContributionRegistry();
+  const base = manifest('@fixture/base', [], 'TOPOS_FIXTURE_BASE');
+  const runtimeDependent = manifest('@fixture/runtime-dependent', [], undefined, [base.id]);
+  for (const value of [base, runtimeDependent]) {
+    const identity = { id: value.id, version: value.version, generation: 1 };
+    registry.beginActivation(identity, value);
+    await registry.completeActivation(identity);
+  }
+
+  expect([...enabledCliPluginIds(registry, {})].sort()).toEqual([base.id, runtimeDependent.id]);
+  expect([...enabledCliPluginIds(registry, { TOPOS_FIXTURE_BASE: 'off' })]).toEqual([]);
 });

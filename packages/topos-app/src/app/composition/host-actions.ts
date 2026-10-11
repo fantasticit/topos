@@ -56,14 +56,14 @@ export interface HostActions {
   /** 把一条归档掉的任务放回任务列表。归档提示里的撤销用它。 */
   unarchiveSession(sessionId: string): Promise<readonly UiSession[] | undefined>;
   /** 拨一个能力块。连接器即时启停，其余能力在下一次运行装配时生效。 */
-  setCapabilityEnabled(id: string, enabled: boolean): Promise<void>;
+  setCapabilityEnabled(pluginId: string, enabled: boolean): Promise<void>;
   /**
    * 给一块能力指派（或取消指派）它要用的那个模型档案。
    *
    * 这条动作不认识任何具体能力，只认识「哪一块、哪一格槽、指到哪个档案」；
    * 因此新增模型消费者不需要扩展平台动作面。
    */
-  setCapabilityModel(id: string, key: string, profileId: string | null): Promise<boolean>;
+  setCapabilityModel(pluginId: string, key: string, profileId: string | null): Promise<boolean>;
   readAsset(kind: PlatformAssetKind, name: string): Promise<string | undefined>;
   removeSummon(ref: SummonRef): Promise<boolean>;
   writeAsset(kind: PlatformAssetKind, name: string, body: string): Promise<boolean>;
@@ -134,15 +134,15 @@ async function openWorkspaceFolder(
  */
 async function assignCapabilityModel(
   bridge: HostBridge,
-  id: string,
+  pluginId: string,
   key: string,
   profileId: string | null,
   dispatch: (action: LiveAction) => void,
 ): Promise<boolean> {
-  const rows = await setCapabilityModel(bridge, id, key, profileId);
+  const rows = await setCapabilityModel(bridge, pluginId, key, profileId);
   if (rows === undefined) {
     const capabilities = await loadCapabilities(bridge);
-    const title = capabilities.find((row) => row.id === id)?.title ?? '该插件能力';
+    const title = capabilities.find((row) => row.packageName === pluginId)?.title ?? '该插件';
     dispatch({
       type: 'error',
       message:
@@ -159,14 +159,14 @@ async function assignCapabilityModel(
 
 async function toggleCapability(
   bridge: HostBridge,
-  id: string,
+  pluginId: string,
   enabled: boolean,
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
-  const rows = await setCapabilityEnabled(bridge, id, enabled);
+  const rows = await setCapabilityEnabled(bridge, pluginId, enabled);
   if (rows === undefined) {
     const capabilities = await loadCapabilities(bridge);
-    const title = capabilities.find((row) => row.id === id)?.title ?? '该插件能力';
+    const title = capabilities.find((row) => row.packageName === pluginId)?.title ?? '该插件';
     dispatch({
       type: 'error',
       message:

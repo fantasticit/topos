@@ -117,8 +117,8 @@ describe('插件间 control 调用 Wire', () => {
           const disabling = dispatchControl(host, {
             jsonrpc: '2.0',
             id: 'disable-provider',
-            method: 'capability.set',
-            params: { id: 'peer-provider', enabled: false },
+            method: 'plugin.set-enabled',
+            params: { pluginId: PROVIDER, enabled: false },
           });
           // 中止由停用流程异步触发：以 abort 事件为准等待，而不是轮询固定次数。
           await aborted;

@@ -7,7 +7,7 @@
  * 记成一份启用白名单的话，缺省那一档就得靠"表是空的时候当成全开"来表达，而那句话
  * 在读的每一处都得再想一遍。名字里因此写死这件事（`disabled`）。
  *
- * **判定不在这里**：谁压过谁、谁带着谁一起关，唯一的答案在 `host-capabilities.ts`。
+ * **判定不在这里**：谁压过谁、谁带着谁一起关，唯一的答案在 `@topos/plugin-runtime` 的 `resolvePluginEnablement`。
  * 这一层只负责把那个集合存进去、读出来。
  */
 import type { DocStore } from '@topos/core';

@@ -3,7 +3,7 @@
  *
  * `CapabilityPane` 自己那几条用例只证明它画得对，证明不了有人在用它——本仓为
  * 「有实现、有用例、零调用者」栽过（`orphanJobsOf`）。这里的判据因此落在
- * **同一屏上两组都在**、**点一下真的发出了 `capability.set`**、**拨成功之后命令表
+ * **同一屏上两组都在**、**点一下真的发出了 `plugin.set-enabled`**、**拨成功之后命令表
  * 真的被重读** 三件事上。
  *
  * 旧的「内核级插件」一组已随 `toposKernel` 轨删除（design §23.6）：页签正文只剩
@@ -20,6 +20,8 @@ import {
   setCapabilityEnabled,
 } from '@/features/capabilities/data/capability-commands.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+
+import { pluginListWireOf } from '../plugin-list-wire.js';
 
 afterEach(() => {
   cleanup();
@@ -53,6 +55,9 @@ const CAPS = [
     pinned: '产品形态本身。',
   },
 ];
+
+/** 同一张表的线上形状（`plugin.list` 行 + 启用栏）。 */
+const WIRE = pluginListWireOf(CAPS);
 
 function fakeBridge(replies: Readonly<Record<string, unknown>>): HostBridge & {
   readonly calls: Array<{ method: string; params?: Record<string, unknown> }>;
@@ -100,20 +105,20 @@ describe('插件页把两组分开列', () => {
     expect(document.querySelectorAll('[data-capability]').length).toBe(2);
   });
 
-  it('拨一块时把标识与目标状态交给回调', async () => {
+  it('拨一块时把插件标识与目标状态交给回调', async () => {
     const user = userEvent.setup();
     const set = vi.fn();
     render(<PluginsPane defaultTab="plugins" capabilities={CAPS} onSetCapabilityEnabled={set} />);
 
     await user.click(document.querySelector('[data-capability-toggle="fixture-foundation"]')!);
 
-    expect(set.mock.calls).toEqual([['fixture-foundation', false]]);
+    expect(set.mock.calls).toEqual([['@fixture/plugin-foundation', false]]);
   });
 });
 
-describe('能力块那两条 RPC', () => {
-  it('列表走 capability.list', async () => {
-    const bridge = fakeBridge({ 'capability.list': CAPS });
+describe('插件管理面的启停与模型指派', () => {
+  it('列表走 plugin.list 的启用栏', async () => {
+    const bridge = fakeBridge({ 'plugin.list': WIRE });
 
     await expect(loadCapabilities(bridge)).resolves.toEqual([
       {
@@ -130,36 +135,41 @@ describe('能力块那两条 RPC', () => {
         pinned: '产品形态本身。',
       },
     ]);
-    expect(bridge.calls).toEqual([{ method: 'capability.list' }]);
+    expect(bridge.calls).toEqual([{ method: 'plugin.list' }]);
   });
 
-  it('拨一下走 capability.set，且**回执就是整张表**——地基一关，别的块当场跟着变', async () => {
-    const bridge = fakeBridge({ 'capability.set': CAPS });
+  it('拨一下走 plugin.set-enabled，且**回执就是整张表**——地基一关，别的块当场跟着变', async () => {
+    const bridge = fakeBridge({ 'plugin.set-enabled': WIRE });
 
-    const rows = await setCapabilityEnabled(bridge, 'fixture-foundation', false);
+    const rows = await setCapabilityEnabled(bridge, '@fixture/plugin-foundation', false);
 
     expect(rows?.map((one) => one.id)).toEqual(['fixture-foundation', 'fixture-pinned']);
     expect(bridge.calls).toEqual([
-      { method: 'capability.set', params: { id: 'fixture-foundation', enabled: false } },
+      {
+        method: 'plugin.set-enabled',
+        params: { pluginId: '@fixture/plugin-foundation', enabled: false },
+      },
     ]);
   });
 
   it('宿主拒绝时给不出回执——界面据此不刷新，用户看到的仍是真实状态', async () => {
-    const bridge = fakeBridge({ 'capability.set': new Error('停不掉') });
+    const bridge = fakeBridge({ 'plugin.set-enabled': new Error('停不掉') });
 
-    await expect(setCapabilityEnabled(bridge, 'fixture-pinned', false)).resolves.toBeUndefined();
+    await expect(
+      setCapabilityEnabled(bridge, '@fixture/plugin-pinned', false),
+    ).resolves.toBeUndefined();
   });
 
   it('模型保存失败通过接线返回 false，配置弹窗据此留在原处', async () => {
     const bridge = fakeBridge({
-      'capability.set-model': new Error('档案已删除'),
-      'capability.list': CAPS,
+      'plugin.set-model': new Error('档案已删除'),
+      'plugin.list': WIRE,
     });
     const dispatch = vi.fn();
     const actions = createHostActions(bridge, 'workspace-1', dispatch);
 
     await expect(
-      actions.setCapabilityModel('document-reader', 'acme.document-reader', 'missing'),
+      actions.setCapabilityModel('@acme/plugin-document-reader', 'acme.document-reader', 'missing'),
     ).resolves.toBe(false);
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
   });
@@ -167,17 +177,17 @@ describe('能力块那两条 RPC', () => {
   it('启停成功后重读一次命令表与插件目录，并把新表灌回界面', async () => {
     const listing = { commands: [], rejected: [] };
     const bridge = fakeBridge({
-      'capability.set': CAPS,
+      'plugin.set-enabled': WIRE,
       'plugin.commands': listing,
       'plugin.list': [],
     });
     const dispatch = vi.fn();
     const actions = createHostActions(bridge, 'workspace-1', dispatch);
 
-    await actions.setCapabilityEnabled('fixture-foundation', false);
+    await actions.setCapabilityEnabled('@fixture/plugin-foundation', false);
 
     expect(bridge.calls.map((one) => one.method)).toEqual([
-      'capability.set',
+      'plugin.set-enabled',
       'plugin.commands',
       'plugin.list',
     ]);
@@ -189,15 +199,15 @@ describe('能力块那两条 RPC', () => {
 
   it('宿主拒绝启停时不重读命令表——表没有变', async () => {
     const bridge = fakeBridge({
-      'capability.set': new Error('停不掉'),
-      'capability.list': CAPS,
+      'plugin.set-enabled': new Error('停不掉'),
+      'plugin.list': WIRE,
       'plugin.commands': { commands: [], rejected: [] },
     });
     const actions = createHostActions(bridge, 'workspace-1', vi.fn());
 
-    await actions.setCapabilityEnabled('fixture-pinned', false);
+    await actions.setCapabilityEnabled('@fixture/plugin-pinned', false);
 
-    expect(bridge.calls.some((one) => one.method === 'plugin.commands')).toBe(false);
-    expect(bridge.calls.some((one) => one.method === 'plugin.list')).toBe(false);
+    // 拒绝之后只重读一次开关表把开关弹回去；命令表没有变，不重读。
+    expect(bridge.calls.map((one) => one.method)).toEqual(['plugin.set-enabled', 'plugin.list']);
   });
 });

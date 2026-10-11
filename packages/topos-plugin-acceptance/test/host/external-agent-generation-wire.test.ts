@@ -147,8 +147,8 @@ function setEnabled(host: ToposHost, enabled: boolean) {
   return dispatchControl(host, {
     jsonrpc: '2.0',
     id: `capability-${String(enabled)}`,
-    method: 'capability.set',
-    params: { id: 'external-agent', enabled },
+    method: 'plugin.set-enabled',
+    params: { pluginId: '@topos/plugin-external-agent', enabled },
   });
 }
 

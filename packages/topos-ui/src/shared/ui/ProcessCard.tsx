@@ -4,12 +4,7 @@ import type { ReactNode } from 'react';
 import { firstNonEmpty, processIdentityOf, processTitle } from '../lib/agent-identity.js';
 import type { ProcessRowView } from '../lib/process-row.js';
 import { formatBytes } from '../lib/format-bytes.js';
-import {
-  PROCESS_KIND_LABELS,
-  defaultOpenOf,
-  processState,
-  toolDetailKindOf,
-} from '../lib/process-names.js';
+import { defaultOpenOf, processState, toolDetailKindOf } from '../lib/process-names.js';
 import { AgentAvatar } from './AgentAvatar.js';
 import { MarkdownBody } from './MarkdownBody.js';
 import { ProcessShell } from './ProcessShell.js';
@@ -23,18 +18,11 @@ export function ProcessCard<Row extends ProcessRowView>(props: {
   const row: ProcessRowView = props.row;
   const title = processTitle(row);
   const summary = processSummary(row);
-  /*
-   * 名字编不出来时，标题退到的**正是这枚标签的那个词**（`PROCESS_KIND_LABELS`）。
-   * 那种时候标签就不再摆了——同一个词并排出现两次，读起来像两件事。
-   */
-  const kindTag = processTag(row);
-  const tag = kindTag === title ? undefined : kindTag;
   return (
     <ProcessShell
       defaultOpen={defaultOpenOf(row)}
       title={title}
       icon={processIcon(row)}
-      {...(tag === undefined ? {} : { tag })}
       {...(summary === undefined ? {} : { summary })}
       {...(row.status === undefined ? {} : { state: processState(row.status) })}
       pinned={props.children}
@@ -92,11 +80,6 @@ export function ProcessCard<Row extends ProcessRowView>(props: {
  */
 function processIcon(row: ProcessRowView): ReactNode {
   return <AgentAvatar fill icon={processIdentityOf(row).icon} />;
-}
-
-/** 这一行**是哪一类事**。工具调用不标——那是转录里的缺省形态；词从 `process-names.ts` 取。 */
-function processTag(row: ProcessRowView): string | undefined {
-  return PROCESS_KIND_LABELS[row.kind];
 }
 
 /** 标题旁边那一行小字：来自入参摘要（`tool-input.ts`）。 */

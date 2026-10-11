@@ -38,7 +38,7 @@ interface TeamBoardData {
 import { applyFrame, emptyTranscript } from './support.js';
 import { type CardTranscript as TranscriptState } from './support.js';
 import { TranscriptPane } from './support.js';
-import { expertIdentityOf, memberIdentityOf } from '@topos/ui/shared/lib/agent-identity.js';
+import { expertIdentityOf, seededIdentityOf } from '@topos/ui/shared/lib/agent-identity.js';
 import { processState } from '@topos/ui/shared/lib/process-names.js';
 
 afterEach(() => {
@@ -315,7 +315,7 @@ describe('留言区只画还没有别处说过的那些（D13）', () => {
     const entry = document.querySelector('[data-entry-by="reviewer"]');
 
     expect(entry?.getAttribute('data-tone')).toBe(card?.getAttribute('data-tone'));
-    expect(entry?.textContent?.includes(memberIdentityOf('reviewer', 'fact-checker').label)).toBe(
+    expect(entry?.textContent?.includes(seededIdentityOf('reviewer', 'fact-checker').label)).toBe(
       true,
     );
     // 名册上写的是成员名，落款不许改口叫成另一个称呼。

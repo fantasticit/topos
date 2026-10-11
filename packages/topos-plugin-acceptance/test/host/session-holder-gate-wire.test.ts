@@ -67,17 +67,24 @@ async function rpc(host: ToposHost, method: string, params?: Record<string, unkn
   return reply;
 }
 
+/** `plugin.list` 每一行的启用栏 → App 归属闸要的开关表（与 App 的 `capabilityRowsOf` 同一投影）。 */
+function switchesOf(rows: unknown): { packageName: string; enabled: boolean }[] {
+  return (rows as { id: string; enablement: { enabled: boolean } }[]).map((row) => ({
+    packageName: row.id,
+    enabled: row.enablement.enabled,
+  }));
+}
+
 async function gateOf(host: ToposHost, sessionId: string) {
   const holder = await rpc(host, 'session.holder', { sessionId });
   const catalog = await rpc(host, 'plugin.list');
-  const switches = await rpc(host, 'capability.list');
-  if (!('result' in holder) || !('result' in catalog) || !('result' in switches)) {
+  if (!('result' in holder) || !('result' in catalog)) {
     throw new Error('RPC 失败');
   }
   return holderGateOf(
     (holder.result as { pluginId: string | null }).pluginId,
     pluginCatalogRowsOf(catalog.result),
-    switches.result as { packageName: string; enabled: boolean }[],
+    switchesOf(catalog.result),
   );
 }
 
@@ -108,7 +115,10 @@ describe('归属插件处境穿真 Host 进 App', () => {
           host.emitStatus('held', 'idle');
           expect((await gateOf(host, 'held')).kind).toBe('open');
 
-          const disabled = await rpc(host, 'capability.set', { id: 'holder', enabled: false });
+          const disabled = await rpc(host, 'plugin.set-enabled', {
+            pluginId: HOLDER,
+            enabled: false,
+          });
           expect('result' in disabled).toBe(true);
           const gate = await gateOf(host, 'held');
           expect(gate.kind).toBe('blocked');

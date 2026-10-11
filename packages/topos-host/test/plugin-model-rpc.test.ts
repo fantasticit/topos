@@ -1,5 +1,5 @@
 /**
- * **给一块能力指派模型**（`capability.set-model`）。
+ * **给一块能力指派模型**（`plugin.set-model`）。
  *
  * 模型指派住在通用绑定表里，键由声明它的包拥有；平台不为具体能力增加具名字段。
  *
@@ -110,27 +110,35 @@ async function setModel(
   const reply = await dispatchControl(host, {
     jsonrpc: '2.0',
     id: 1,
-    method: 'capability.set-model',
+    method: 'plugin.set-model',
     params,
   });
   if (!('result' in reply)) {
     return { ok: false, rows: [] };
   }
-  return { ok: true, rows: reply.result as readonly { id: string; needsConfig?: string }[] };
+  return {
+    ok: true,
+    rows: (
+      reply.result as readonly {
+        capability: { key: string };
+        enablement: { needsConfig?: string };
+      }[]
+    ).map((row) => ({ id: row.capability.key, ...row.enablement })),
+  };
 }
 
 async function bindingsOf(host: Host): Promise<Readonly<Record<string, string>>> {
   return (await readModelDoc(host.process.docs)).bindings;
 }
 
-describe('capability.set-model', () => {
+describe('plugin.set-model', () => {
   it('指派之后落在绑定表里，而回执是整张能力表', async () => {
     await withHost(
       async (host) => {
         await plantProfiles(host);
 
         const { ok, rows } = await setModel(host, {
-          id: 'model-reader',
+          pluginId: '@fixture/model-reader',
           key: READER,
           profileId: 'v1',
         });
@@ -138,7 +146,7 @@ describe('capability.set-model', () => {
         expect(ok).toBe(true);
         expect(await bindingsOf(host)).toEqual({ [READER]: 'v1' });
         /*
-         * **回执给整张表**，与 `capability.set` 同一条理由：这一下会改变某一行的
+         * **回执给整张表**，与 `plugin.set-enabled` 同一条理由：这一下会改变某一行的
          * 「还差一件配置」，只回被点的那一行的话，界面上别的行要等下次刷新才跟上。
          */
         expect(rows.find((one) => one.id === 'model-reader')?.needsConfig).toBeUndefined();
@@ -155,9 +163,9 @@ describe('capability.set-model', () => {
     await withHost(
       async (host) => {
         await plantProfiles(host);
-        await setModel(host, { id: 'model-reader', key: READER, profileId: 'v1' });
+        await setModel(host, { pluginId: '@fixture/model-reader', key: READER, profileId: 'v1' });
 
-        await setModel(host, { id: 'model-writer', key: WRITER, profileId: 'd1' });
+        await setModel(host, { pluginId: '@fixture/model-writer', key: WRITER, profileId: 'd1' });
 
         expect(await bindingsOf(host)).toEqual({ [READER]: 'v1', [WRITER]: 'd1' });
       },
@@ -169,10 +177,10 @@ describe('capability.set-model', () => {
     await withHost(
       async (host) => {
         await plantProfiles(host);
-        await setModel(host, { id: 'model-reader', key: READER, profileId: 'v1' });
-        await setModel(host, { id: 'model-writer', key: WRITER, profileId: 'd1' });
+        await setModel(host, { pluginId: '@fixture/model-reader', key: READER, profileId: 'v1' });
+        await setModel(host, { pluginId: '@fixture/model-writer', key: WRITER, profileId: 'd1' });
 
-        await setModel(host, { id: 'model-reader', key: READER });
+        await setModel(host, { pluginId: '@fixture/model-reader', key: READER });
 
         expect(await bindingsOf(host)).toEqual({ [WRITER]: 'd1' });
       },
@@ -190,7 +198,7 @@ describe('capability.set-model', () => {
         await plantProfiles(host);
 
         const { ok } = await setModel(host, {
-          id: 'model-reader',
+          pluginId: '@fixture/model-reader',
           key: READER,
           profileId: '没有这个',
         });
@@ -208,7 +216,7 @@ describe('capability.set-model', () => {
         await plantProfiles(host);
 
         const { ok } = await setModel(host, {
-          id: 'model-reader',
+          pluginId: '@fixture/model-reader',
           key: READER,
           profileId: 'd1',
         });
@@ -226,7 +234,7 @@ describe('capability.set-model', () => {
         await plantProfiles(host, null);
 
         const { ok } = await setModel(host, {
-          id: 'model-reader',
+          pluginId: '@fixture/model-reader',
           key: READER,
           profileId: 'v1',
         });
@@ -250,18 +258,20 @@ describe('capability.set-model', () => {
         const reply = await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 1,
-          method: 'capability.list',
+          method: 'plugin.list',
           params: {},
         });
         const rows =
           'result' in reply
             ? (reply.result as readonly {
                 id: string;
-                needsConfig?: string;
-                models?: readonly { profileId: string | null }[];
+                enablement: {
+                  needsConfig?: string;
+                  models?: readonly { profileId: string | null }[];
+                };
               }[])
             : [];
-        const state = rows.find((row) => row.id === 'model-reader');
+        const state = rows.find((row) => row.id === '@fixture/model-reader')?.enablement;
 
         expect(state?.needsConfig).toBeDefined();
         expect(state?.models?.[0]?.profileId).toBeNull();
@@ -280,7 +290,7 @@ describe('capability.set-model', () => {
         await plantProfiles(host);
 
         const { ok } = await setModel(host, {
-          id: 'model-reader',
+          pluginId: '@fixture/model-reader',
           key: WRITER,
           profileId: 'v1',
         });
@@ -298,7 +308,11 @@ describe('capability.set-model', () => {
       async (host) => {
         await plantProfiles(host);
 
-        const { ok } = await setModel(host, { id: '没有这一块', key: READER, profileId: 'v1' });
+        const { ok } = await setModel(host, {
+          pluginId: '@fixture/没有这一块',
+          key: READER,
+          profileId: 'v1',
+        });
 
         expect(ok).toBe(false);
         expect(await bindingsOf(host)).toEqual({});

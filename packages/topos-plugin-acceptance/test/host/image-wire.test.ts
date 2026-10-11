@@ -115,7 +115,7 @@ async function requestSeenByModel(configured: Configured): Promise<TransportRequ
   await withHost(
     async (host: ToposHost) => {
       await provisionModel(host);
-      // 走的是 `capability.set-model` 那条 RPC 底下的同一个函数，
+      // 走的是 `plugin.set-model` 那条 RPC 底下的同一个函数，
       // 不是自己往盘上写——写盘的形状对不对本身就是这条链的一段。
       if (configured.vision === true) {
         await assignModel(host, IMAGE_UNDERSTANDING_MODEL_SLOT.key, 'p1');

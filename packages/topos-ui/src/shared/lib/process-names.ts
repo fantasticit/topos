@@ -62,21 +62,6 @@ export function toolDetailKindOf(name: unknown): 'markdown' | 'plain' {
 export const TASK_LIST_LABEL = '任务列表';
 
 /**
- * 一行过程**是哪一类事**。
- *
- * 一处定义，两个用途：卡片上那枚标签，以及**名字实在编不出来时的退路**。
- * 两者必须是同一个词——不是同一个词的话，同一行会同时出现「成员」和另一个
- * 说法，用户读到的是两件事。
- *
- * 退路为什么不是行标识：成员的行标识里裹着工作项标识（给模型看的不透明串）。把它们摆到屏幕上
- * 就是这次要修的那个毛病本身（同款实测过两次：「等待专家 1391874d-…」）。
- * 一个说得清类别的词，比一串给模型看的字符强。
- */
-export const PROCESS_KIND_LABELS: Readonly<Record<string, string>> = {
-  member: '成员',
-};
-
-/**
  * 受阻卡在什么上。**四档要配齐**：`awaiting-quota` 是 `BLOCK_REASON_KINDS` 里的正式
  * 一档（`plugin-work` 的 `tools.ts` 还在提示词里教模型怎么写它），漏掉的后果是屏幕上
  * 出现字面量 `awaiting-quota`。

@@ -53,12 +53,12 @@ export interface SummonPerson {
   readonly execution?: SummonPersonExecution | undefined;
 }
 
-/** 名单上一行的原始形状。`role` 是宿主给的主理人判定，**有它就以它为准**。 */
+/** 名单上一行的原始形状。`lead` 是提供目录的一方给的主理人判定，**有它就以它为准**。 */
 interface RawPerson {
   readonly expert?: string;
   readonly displayName?: string;
   readonly profession?: string;
-  readonly role?: 'leader' | 'member';
+  readonly lead?: boolean;
   /** 这一位的头像，**相对包根**。取字节走 `summon.avatar`，见 `avatar-source.ts`。 */
   readonly avatar?: string;
   readonly execution?: SummonPersonExecution;
@@ -180,8 +180,8 @@ function membersOf(value: unknown): {
  * **`name` 是人名那一栏**（清单实物里成员的 `name` 就是人名，而索引这张表的键是
  * `id`），因此它与 `displayName` 是同一件事的两个写法。
  *
- * **`role` 有就以它为准**：宿主那侧（`summon.ts` 的 `SummonMemberListing`）已经按
- * 「三处点名」算出了谁是主理人，界面再拿 `lead` 字段比对一次就是第二处判定，
+ * **`lead` 有就以它为准**：提供目录的一方已经按「三处点名」算出了谁是主理人，
+ * 界面再拿卡片的 `lead` 字段比对一次就是第二处判定，
  * 而两份说法不一致时没有任何一处会报错。
  */
 function personOf(raw: Record<string, unknown>): RawPerson | undefined {
@@ -189,14 +189,14 @@ function personOf(raw: Record<string, unknown>): RawPerson | undefined {
     textOf(raw.displayName) ?? (textOf(raw.id) === undefined ? undefined : textOf(raw.name));
   const profession = textOf(raw.profession);
   const expert = textOf(raw.expert);
-  const role = raw.role === 'leader' || raw.role === 'member' ? raw.role : undefined;
+  const lead = typeof raw.lead === 'boolean' ? raw.lead : undefined;
   const avatar = textOf(raw.avatar);
   const execution = executionOf(raw.execution);
   if (
     displayName === undefined &&
     profession === undefined &&
     expert === undefined &&
-    role === undefined &&
+    lead === undefined &&
     avatar === undefined &&
     execution === undefined
   ) {
@@ -206,7 +206,7 @@ function personOf(raw: Record<string, unknown>): RawPerson | undefined {
     ...(displayName === undefined ? {} : { displayName }),
     ...(profession === undefined ? {} : { profession }),
     ...(expert === undefined ? {} : { expert }),
-    ...(role === undefined ? {} : { role }),
+    ...(lead === undefined ? {} : { lead }),
     ...(avatar === undefined ? {} : { avatar }),
     ...(execution === undefined ? {} : { execution }),
   };
@@ -391,7 +391,7 @@ export function cardsInCategory(
  * 主理人不在 `members` 里时也要出现——他是被召唤之后说话的那一位，名单上没有他
  * 的话，用户会以为这个团里没人负责。
  *
- * **谁是主理人以宿主给的 `role` 为准**（`SummonMemberListing.role`），它没给时才退回
+ * **谁是主理人以名单行自带的 `lead` 为准**，它没给时才退回
  * 与 `lead` 比对。反过来（永远自己比对）等于在界面上再答一遍同一个问题，而两份说法
  * 不一致时没有任何一处会报错。
  */
@@ -403,7 +403,7 @@ export function rosterOf(card: SummonCard): readonly SummonPerson[] {
     const person = card.people?.[id];
     return {
       id,
-      lead: person?.role === undefined ? id === lead : person.role === 'leader',
+      lead: person?.lead ?? id === lead,
       ...(person?.displayName === undefined ? {} : { displayName: person.displayName }),
       ...(person?.expert === undefined ? {} : { expert: person.expert }),
       ...(person?.profession === undefined ? {} : { profession: person.profession }),

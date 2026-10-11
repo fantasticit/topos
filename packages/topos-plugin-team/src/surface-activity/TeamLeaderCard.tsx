@@ -17,7 +17,7 @@
  */
 import type { TeamLeaderView } from './team-activity-data.js';
 import styles from './team-activity.module.css';
-import { memberIdentityOf } from '@topos/ui/shared/lib/agent-identity.js';
+import { seededIdentityOf } from '@topos/ui/shared/lib/agent-identity.js';
 import { AgentAvatar } from '@topos/ui/shared/ui/AgentAvatar.js';
 
 /**
@@ -37,11 +37,11 @@ function summaryOf(leader: TeamLeaderView): string {
 export function TeamLeaderCard(props: { leader: TeamLeaderView }) {
   const leader = props.leader;
   /*
-   * 色调与图标走 `memberIdentityOf`——与转录里那一位的行同一个函数、同一份输入
+   * 色调与图标走 `seededIdentityOf`——与转录里那一位的行同一个函数、同一份输入
    * （成员名），面板与转录因此对同一个人给出同一份身份。这里没有专家名可用
    * （名册只给人名与职业），空串会落到 `expertIdentityOf` 的兜底图标，那正是要的。
    */
-  const identity = memberIdentityOf(leader.id, '');
+  const identity = seededIdentityOf(leader.id, '');
   return (
     <div
       className={styles.leader ?? ''}

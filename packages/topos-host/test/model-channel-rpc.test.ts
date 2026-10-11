@@ -401,8 +401,8 @@ describe('模型渠道 RPC', () => {
         defaultProfileIndex: 0,
       });
       const profileId = (created as { result: { ids: string[] } }).result.ids[0]!;
-      await rpc(host, 'capability.set-model', {
-        id: 'sample',
+      await rpc(host, 'plugin.set-model', {
+        pluginId: '@fixture/model-slot-sample',
         key: 'acme.sample:organizer',
         profileId,
       });
@@ -436,8 +436,8 @@ describe('模型渠道 RPC', () => {
         defaultProfileIndex: 0,
       });
       const ids = (created as { result: { ids: string[] } }).result.ids;
-      await rpc(host, 'capability.set-model', {
-        id: 'sample',
+      await rpc(host, 'plugin.set-model', {
+        pluginId: '@fixture/model-slot-sample',
         key: 'acme.sample:organizer',
         profileId: ids[1],
       });
@@ -492,8 +492,8 @@ describe('模型渠道 RPC', () => {
 
       const refused = await rpc(host, 'model.profile.update', draft);
       const unchanged = await rpc(host, 'model.list');
-      await rpc(host, 'capability.set-model', {
-        id: 'sample',
+      await rpc(host, 'plugin.set-model', {
+        pluginId: '@fixture/model-slot-sample',
         key: 'acme.sample:organizer',
         profileId: id,
       });

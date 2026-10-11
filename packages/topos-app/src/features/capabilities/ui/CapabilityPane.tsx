@@ -25,7 +25,7 @@ import { RejectedCommands } from './RejectedCommands.js';
  */
 export function CapabilityPane(props: {
   capabilities: readonly CapabilityRow[];
-  onSetEnabled?: ((id: string, enabled: boolean) => void) | undefined;
+  onSetEnabled?: ((pluginId: string, enabled: boolean) => void) | undefined;
   /**
    * 可选的模型档案。配置弹窗的候选就是它，与「设置 → 模型」读取同一份清单
    * （`model.list`，不带密钥）。
@@ -33,7 +33,8 @@ export function CapabilityPane(props: {
   models?: readonly ListedModel[] | undefined;
   /** 给一块能力指派（或取消指派）模型。**不给即只显示不给改**。 */
   onSetModel?:
-    ((id: string, key: string, profileId: string | null) => boolean | Promise<boolean>) | undefined;
+    | ((pluginId: string, key: string, profileId: string | null) => boolean | Promise<boolean>)
+    | undefined;
   /** 挂到各卡的被拒命令，键是包名。不给或没有条目即不画那一段。 */
   commandRejections?: ReadonlyMap<string, readonly ShownRejection[]> | undefined;
 }) {
@@ -76,9 +77,10 @@ function CapabilityCard(props: {
   capabilities: readonly CapabilityRow[];
   models: readonly ListedModel[];
   rejections: readonly ShownRejection[];
-  onSetEnabled?: ((id: string, enabled: boolean) => void) | undefined;
+  onSetEnabled?: ((pluginId: string, enabled: boolean) => void) | undefined;
   onSetModel?:
-    ((id: string, key: string, profileId: string | null) => boolean | Promise<boolean>) | undefined;
+    | ((pluginId: string, key: string, profileId: string | null) => boolean | Promise<boolean>)
+    | undefined;
 }) {
   const { block } = props;
   const [configuring, setConfiguring] = useState(false);
@@ -108,8 +110,8 @@ function CapabilityCard(props: {
             <CapabilityGlyph icon={block.icon} />
           </span>
           <span className={styles.title}>
-            <span className={styles.name}>{block.title ?? block.packageName}</span>
-            <span className={styles.id}>{block.packageName}</span>
+            {/* 只用清单显示名；包名是内部标识，只留在机器属性上（design §23.27 S-APP-29）。 */}
+            <span className={styles.name}>{block.title ?? '未命名插件'}</span>
           </span>
           <CapabilityBadge block={block} />
         </header>
@@ -152,7 +154,7 @@ function CapabilityCard(props: {
 /**
  * 两档：已启用（绿）、已停用（中性）。**没有第三档**——它不会"坏掉"。
  *
- * **措辞必须时态中性。** 这一栏的数据源是 `capability.list` → `capabilityStatesOf`，
+ * **措辞必须时态中性。** 这一栏的数据源是 `plugin.list` 的启用栏 → `resolvePluginEnablement`，
  * 读的是**刚落盘的那份偏好**，而装配在下一次运行时才读同一份文档。因此它表达的是
  * 「设置成了什么」，不是「这一轮在跑什么」。
  *
@@ -227,7 +229,7 @@ function CapabilityReason(props: { block: CapabilityRow; capabilities: readonly 
  * 档案的属性，设置页就得认识每一块用模型的能力，用户也得在两个页面之间来回。
  *
  * 一块能力声明了几个槽，配置弹窗就摆几个选择器；这里不认识具体能力——槽是
- * 宿主从插件包里读出来的（`capability.list` 的 `models`）。
+ * 宿主从插件包里读出来的（`plugin.list` 启用栏的 `models`）。
  *
  * **没有槽的块整栏不出现**，不是摆一个空的：那一栏对它们没有任何意义。
  */
@@ -280,7 +282,7 @@ function CapabilityModelSummary(props: {
  */
 function CapabilityActions(props: {
   block: CapabilityRow;
-  onSetEnabled?: ((id: string, enabled: boolean) => void) | undefined;
+  onSetEnabled?: ((pluginId: string, enabled: boolean) => void) | undefined;
 }) {
   const { block, onSetEnabled } = props;
   const fixed = block.pinned !== undefined || block.lockedBy !== undefined;
@@ -304,7 +306,7 @@ function CapabilityActions(props: {
           type={block.selfEnabled ? 'default' : 'primary'}
           data-capability-toggle={block.id}
           onClick={() => {
-            onSetEnabled(block.id, !block.selfEnabled);
+            onSetEnabled(block.packageName, !block.selfEnabled);
           }}
         >
           {block.selfEnabled ? '停用' : '启用'}

@@ -242,3 +242,10 @@ export {
   registerStaticExpertPackageMigrations,
   type StaticExpertPackageMigrationSource,
 } from './expert-package-migrations.js';
+export {
+  environmentSwitchOf,
+  resolvePluginEnablement,
+  type PluginEnablement,
+  type PluginEnablementInput,
+  type PluginEnablementState,
+} from './plugin-enablement.js';

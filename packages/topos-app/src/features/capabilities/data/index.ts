@@ -1,4 +1,5 @@
 export {
+  capabilityRowsOf,
   loadCapabilities,
   setCapabilityEnabled,
   setCapabilityModel,
@@ -9,7 +10,6 @@ export {
   activeCatalogSurfaces,
   catalogInspectorSurfaces,
   catalogTranscriptCardSurfaces,
-  loadPluginCatalog,
   pluginCatalogRowsOf,
   pluginSettingsPanesOf,
   type PluginCatalogRow,

@@ -47,6 +47,8 @@ export interface PluginCatalogRow {
   readonly source: PluginRuntimeCatalogEntry['source'];
   readonly state: PluginRuntimeCatalogEntry['state'];
   readonly capability: {
+    /** 开关偏好落盘用的稳定键（清单 `capability.key`）。 */
+    readonly key: string;
     readonly title: string;
     readonly description: string;
     readonly icon: Readonly<Record<string, unknown>> | null;
@@ -76,6 +78,7 @@ export function listPluginCatalog(host: ToposHost): readonly PluginCatalogRow[] 
         source: entry.source,
         state: entry.state,
         capability: Object.freeze({
+          key: entry.manifest.capability.key,
           title: entry.manifest.capability.title,
           description: entry.manifest.capability.description,
           icon: entry.manifest.capability.icon ?? null,

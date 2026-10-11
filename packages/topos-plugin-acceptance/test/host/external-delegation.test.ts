@@ -501,7 +501,7 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
   }
 }, 40000);
 
-it('真实发行目录经 capability.set 停用并重新启用后，现存 scope 接入新 generation', async () => {
+it('真实发行目录经 plugin.set-enabled 停用并重新启用后，现存 scope 接入新 generation', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-capability-cycle-'));
   const host = new ToposHost({
     home,
@@ -518,8 +518,8 @@ it('真实发行目录经 capability.set 停用并重新启用后，现存 scope
     const disabled = await dispatchControl(host, {
       jsonrpc: '2.0',
       id: 31,
-      method: 'capability.set',
-      params: { id: 'external-agent', enabled: false },
+      method: 'plugin.set-enabled',
+      params: { pluginId: '@topos/plugin-external-agent', enabled: false },
     });
     expect(disabled).not.toHaveProperty('error');
     await expect(externalTasks(host, 'owner', 'workspace')).rejects.toThrow();
@@ -527,8 +527,8 @@ it('真实发行目录经 capability.set 停用并重新启用后，现存 scope
     const enabled = await dispatchControl(host, {
       jsonrpc: '2.0',
       id: 32,
-      method: 'capability.set',
-      params: { id: 'external-agent', enabled: true },
+      method: 'plugin.set-enabled',
+      params: { pluginId: '@topos/plugin-external-agent', enabled: true },
     });
     expect(enabled).not.toHaveProperty('error');
     await expect(externalTasks(host, 'owner', 'workspace')).resolves.toEqual([]);

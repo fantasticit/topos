@@ -11,7 +11,9 @@ interface SyntheticPluginOptions {
   readonly defaultEnabled?: boolean;
   readonly requires?: readonly string[];
   readonly dependencies?: ToposPluginManifest['capability']['dependencies'];
-  readonly modelSlots?: readonly Record<string, unknown>[];
+  readonly modelSlots?: readonly unknown[];
+  readonly activation?: 'immediate' | 'next-run';
+  readonly activationDescription?: string;
   readonly controls?: readonly string[];
   readonly peerOnlyControls?: readonly string[];
   readonly topics?: readonly string[];
@@ -42,6 +44,10 @@ export function syntheticPluginManifest(options: SyntheticPluginOptions): ToposP
             ? {}
             : { environmentKey: options.environmentKey }),
           ...(options.pinnedReason === undefined ? {} : { pinnedReason: options.pinnedReason }),
+          ...(options.activation === undefined ? {} : { activation: options.activation }),
+          ...(options.activationDescription === undefined
+            ? {}
+            : { activationDescription: options.activationDescription }),
         },
         declares: {
           tools: [],

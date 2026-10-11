@@ -301,11 +301,11 @@ describe('团队成员名单', () => {
           id: 't',
           lead: 'lead',
           members: [
-            { id: 'lead', role: 'leader', execution: { kind: 'topos' } },
+            { id: 'lead', lead: true, execution: { kind: 'topos' } },
             {
               id: 'developer',
               expert: 'slide-developer',
-              role: 'member',
+              lead: false,
               execution: { kind: 'local-cli', provider: 'claude' },
             },
           ],
@@ -328,11 +328,11 @@ describe('团队成员名单', () => {
   });
 
   /**
-   * 宿主那侧已经按「三处点名」算出了谁是主理人（`SummonMemberListing.role`）。界面
-   * 再拿 `lead` 比对一次就是第二处判定，而两份说法不一致时没有任何一处会报错——
-   * 这一条把「以宿主那份为准」钉死：`lead` 与 `role` 故意指向不同的人。
+   * 提供目录的一方已经按「三处点名」算出了谁是主理人（名单行的 `lead`）。界面
+   * 再拿卡片的 `lead` 比对一次就是第二处判定，而两份说法不一致时没有任何一处会报错——
+   * 这一条把「以名单行那份为准」钉死：卡片的 `lead` 与名单行的 `lead` 故意指向不同的人。
    */
-  it('宿主给了 role 就以它为准，不拿 lead 再判一次', () => {
+  it('名单行给了 lead 就以它为准，不拿卡片的 lead 再判一次', () => {
     const catalog = asSummonCatalog({
       experts: [],
       groups: [
@@ -342,8 +342,8 @@ describe('团队成员名单', () => {
           id: 't',
           lead: 'engineer',
           members: [
-            { id: 'engineer', role: 'member' },
-            { id: 'tech-lead', role: 'leader' },
+            { id: 'engineer', lead: false },
+            { id: 'tech-lead', lead: true },
           ],
         },
       ],
@@ -396,9 +396,9 @@ describe('agent 名 → 头像', () => {
           lead: 'chief',
           avatar: 'avatars/squad.png',
           members: [
-            { id: 'chief', role: 'leader', avatar: 'avatars/chief.png' },
-            { id: 'writer', role: 'member', avatar: 'avatars/writer.png' },
-            { id: 'nameless', role: 'member' },
+            { id: 'chief', lead: true, avatar: 'avatars/chief.png' },
+            { id: 'writer', lead: false, avatar: 'avatars/writer.png' },
+            { id: 'nameless', lead: false },
           ],
         },
       ],

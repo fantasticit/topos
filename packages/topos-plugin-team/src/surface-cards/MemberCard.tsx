@@ -25,8 +25,8 @@ import { Button } from 'antd';
 import { CaretDown, CaretRight } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
-import { expertIdentityOf, memberIdentityOf } from '@topos/ui/shared/lib/agent-identity.js';
-import { PROCESS_KIND_LABELS, processState } from '@topos/ui/shared/lib/process-names.js';
+import { expertIdentityOf, seededIdentityOf } from '@topos/ui/shared/lib/agent-identity.js';
+import { processState } from '@topos/ui/shared/lib/process-names.js';
 import { AgentAvatar } from '@topos/ui/shared/ui/AgentAvatar.js';
 import { MarkdownBody } from '@topos/ui/shared/ui/MarkdownBody.js';
 import { ProcessSteps } from '@topos/ui/shared/ui/ProcessSteps.js';
@@ -43,12 +43,14 @@ import styles from './member-board.module.css';
  *
  * **名字空掉时不许画一张只有图标的空卡**——续传时可能只收到状态帧（那一帧按协议
  * 不带名字），此前那种情况下名册上是一张什么都没有的卡片，比不画还糟：用户看到
- * 一个方块，说不出它是谁、也说不出它是什么。退路与转录那边同一份词
- * （`PROCESS_KIND_LABELS`），且**绝不退到不透明标识**。
+ * 一个方块，说不出它是谁、也说不出它是什么。退到类别词，且**绝不退到不透明标识**。
  */
 export function rosterName(name: string): string {
-  return name.trim() === '' ? (PROCESS_KIND_LABELS.member ?? '') : name;
+  return name.trim() === '' ? MEMBER_KIND_LABEL : name;
 }
+
+/** 名字编不出来时的类别词（本插件拥有；平台 `@topos/ui` 不持有成员语义）。 */
+const MEMBER_KIND_LABEL = '成员';
 
 /**
  * 名字旁边那一格「用的是谁的本事」。只要事件给了专家，就必须摆出来。
@@ -281,7 +283,7 @@ function MemberHead(props: {
       <span className={styles.expertFace} aria-hidden="true">
         <AgentAvatar
           agent={member.expert}
-          icon={memberIdentityOf(member.member, member.expert).icon}
+          icon={seededIdentityOf(member.member, member.expert).icon}
           fallback={runtimeIconOf(member)}
           size={15}
           fill
@@ -347,7 +349,7 @@ export function TeamMemberCard(props: { member: TeamMemberRow }) {
       data-member-collapsed={String(collapsed)}
       // 这张卡里画着这一位的执行导轨；转录顶层因此不会再有同一位成员的过程段（D10）。
       data-member-turn-merged={trail.length > 0 ? 'true' : undefined}
-      data-tone={memberIdentityOf(member.member, member.expert).tone}
+      data-tone={seededIdentityOf(member.member, member.expert).tone}
       // 活跃条目浮坞按这个属性把面板一行滚到它对应的转录行；挂在这一位成员自己的
       // 节点上，不是外层的团队卡——见 `openspec/changes/topos-active-dock/design.md` D4。
       data-dock-target={member.id}

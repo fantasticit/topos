@@ -1,0 +1,150 @@
+/**
+ * 插件**这一轮开不开**的唯一判据（D1：从 Host 的能力块投影迁来，Host 与 CLI 两个组合根共用）。
+ *
+ * ## 四档，先到先得
+ *
+ * 1. **部署方环境变量**（manifest `capability.environmentKey`）：显式设置即锁定，界面拨不动；
+ * 2. **钉死**（`capability.pinnedReason`）：不可停用；
+ * 3. **用户偏好**（宿主落盘的显式选择，按能力键）；
+ * 4. **清单缺省**（`capability.defaultEnabled`）。
+ *
+ * 环境变量压过钉死：钉死是界面层「拨不动」的理由，部署方在进程外显式关掉是另一个层级的决定
+ * ——命令行一直如此，桌面端从前反过来，两个组合根对同一份清单给出不同答案（D1 收成这一处）。
+ *
+ * ## 级联
+ *
+ * 运行期启用依赖（`capability.requires`，插件 id）没开，这一个也不开，并说出被谁带着关
+ * （`blockedBy`）。依赖不在目录里或成环时同样不开——宁可少装，不装一个缺地基的。
+ * 零插件时结果为空，不依赖任何具体插件。
+ */
+import type { ToposPluginManifest } from '@topos/plugin-contract';
+
+import { requiredPluginDependencyClosure } from './dependency-graph.js';
+
+export interface PluginEnablementInput {
+  /** 可由开关管理的插件清单（宿主决定哪些来源进入这张表）。 */
+  readonly manifests: readonly ToposPluginManifest[];
+  readonly environment: Readonly<Record<string, string | undefined>>;
+  /** 用户的显式选择：能力键 → 开 / 关。缺席即按清单缺省。 */
+  readonly preferences?: ReadonlyMap<string, boolean> | undefined;
+  /** 已加载成功（active / degraded）的插件 id；缺省视为全部已加载。 */
+  readonly loaded?: ReadonlySet<string> | undefined;
+}
+
+export interface PluginEnablementState {
+  readonly pluginId: string;
+  readonly key: string;
+  /** 级联之后的结论。 */
+  readonly enabled: boolean;
+  /** 它自己那一档；与 `enabled` 不同时说明被依赖带着关了。 */
+  readonly selfEnabled: boolean;
+  /** 锁定它的环境变量名。 */
+  readonly lockedBy?: string | undefined;
+  /** 带着它一起关的运行期依赖（插件 id）。 */
+  readonly blockedBy?: string | undefined;
+  /** 不可停用的理由（清单原文）。 */
+  readonly pinned?: string | undefined;
+}
+
+export interface PluginEnablement {
+  /** 依赖优先、同层按能力键排序。 */
+  readonly states: readonly PluginEnablementState[];
+  /** 判定为开、且必需依赖闭合的插件 id——交给激活控制器。 */
+  readonly requested: ReadonlySet<string>;
+  /** 其中已加载成功、可进入后台服务与运行装配的插件 id。 */
+  readonly runnable: ReadonlySet<string>;
+}
+
+/** 环境变量开关的解释：未设置为 `undefined`；`0` / `false` / `off` / 空串为关，其余为开。 */
+export function environmentSwitchOf(raw: string | undefined): boolean | undefined {
+  if (raw === undefined) {
+    return undefined;
+  }
+  return !['0', 'false', 'off', ''].includes(raw.trim().toLowerCase());
+}
+
+function byKey(left: ToposPluginManifest, right: ToposPluginManifest): number {
+  return left.capability.key.localeCompare(right.capability.key);
+}
+
+/** 依赖优先的稳定顺序；成环的那几个按键排在最后（判定时它们会因依赖未开而关）。 */
+function dependencyOrder(manifests: readonly ToposPluginManifest[]): ToposPluginManifest[] {
+  const known = new Set(manifests.map((manifest) => manifest.id));
+  const remaining = new Map(manifests.map((manifest) => [manifest.id, manifest]));
+  const emitted = new Set<string>();
+  const ordered: ToposPluginManifest[] = [];
+  while (remaining.size > 0) {
+    const ready = [...remaining.values()]
+      .filter((manifest) =>
+        manifest.capability.requires.every((id) => emitted.has(id) || !known.has(id)),
+      )
+      .sort(byKey);
+    if (ready.length === 0) {
+      ordered.push(...[...remaining.values()].sort(byKey));
+      break;
+    }
+    for (const manifest of ready) {
+      remaining.delete(manifest.id);
+      emitted.add(manifest.id);
+      ordered.push(manifest);
+    }
+  }
+  return ordered;
+}
+
+function selfEnabledOf(
+  manifest: ToposPluginManifest,
+  input: PluginEnablementInput,
+  locked: boolean | undefined,
+): boolean {
+  if (locked !== undefined) {
+    return locked;
+  }
+  if (manifest.capability.pinnedReason !== undefined) {
+    return true;
+  }
+  return input.preferences?.get(manifest.capability.key) ?? manifest.capability.defaultEnabled;
+}
+
+function stateOf(
+  manifest: ToposPluginManifest,
+  input: PluginEnablementInput,
+  enabled: ReadonlySet<string>,
+): PluginEnablementState {
+  const { capability } = manifest;
+  const envKey = capability.environmentKey;
+  const locked = envKey === undefined ? undefined : environmentSwitchOf(input.environment[envKey]);
+  const selfEnabled = selfEnabledOf(manifest, input, locked);
+  const blockedBy = capability.requires.find((id) => !enabled.has(id));
+  return Object.freeze({
+    pluginId: manifest.id,
+    key: capability.key,
+    enabled: selfEnabled && blockedBy === undefined,
+    selfEnabled,
+    ...(locked === undefined ? {} : { lockedBy: envKey }),
+    ...(blockedBy === undefined || !selfEnabled ? {} : { blockedBy }),
+    ...(capability.pinnedReason === undefined ? {} : { pinned: capability.pinnedReason }),
+  });
+}
+
+/** 一份清单 + 环境 + 偏好 → 每个插件开不开、为什么，以及交给生命周期的两个集合。 */
+export function resolvePluginEnablement(input: PluginEnablementInput): PluginEnablement {
+  const enabled = new Set<string>();
+  const states = dependencyOrder(input.manifests).map((manifest) => {
+    const state = stateOf(manifest, input, enabled);
+    if (state.enabled) {
+      enabled.add(state.pluginId);
+    }
+    return state;
+  });
+  const requested = requiredPluginDependencyClosure(input.manifests, enabled);
+  const loaded = input.loaded;
+  const runnable =
+    loaded === undefined
+      ? requested
+      : requiredPluginDependencyClosure(
+          input.manifests,
+          new Set([...requested].filter((id) => loaded.has(id))),
+        );
+  return Object.freeze({ states: Object.freeze(states), requested, runnable });
+}

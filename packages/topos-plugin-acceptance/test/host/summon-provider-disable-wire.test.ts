@@ -2,7 +2,7 @@
  * **召唤提供方被停用时，平台统一取消它名下的召唤**（C8-6 Wire：真宿主 + 真插件运行时的启停 +
  * 真团队插件 + 真外部 Agent 插件）。
  *
- * 链路：用户在「插件」页停用团队插件（`capability.set`）→ 那一代排空 → 宿主扫到召唤指向它的会话 →
+ * 链路：用户在「插件」页停用团队插件（`plugin.set-enabled`）→ 那一代排空 → 宿主扫到召唤指向它的会话 →
  * 逐个调登记过的代管方（外部 Agent 插件）的 `release` → 它解绑、掐掉在飞的任务 → 平台落「不带」。
  * 团队插件那时已不在运行，**一步都不靠它**。
  *
@@ -102,7 +102,7 @@ it('停用团队插件：在飞的外部任务被掐掉、外部绑定解除、�
     processSupervisor: fixture.supervisor,
     pluginContributions: plugins.host.registry,
   });
-  // 带上启停控制：`capability.set` 真的让那一代排空。
+  // 带上启停控制：`plugin.set-enabled` 真的让那一代排空。
   installPluginCatalog(host, plugins.host.catalog, plugins.host);
   const call = (method: string, params: Record<string, unknown>) => {
     nextId += 1;
@@ -138,7 +138,7 @@ it('停用团队插件：在飞的外部任务被掐掉、外部绑定解除、�
      */
     await pollExternal(() => fixture.prompts.length).toBe(1);
 
-    await call('capability.set', { id: 'team', enabled: false });
+    await call('plugin.set-enabled', { pluginId: '@topos/plugin-team', enabled: false });
 
     await pollExternal(async () => (await externalTasks(host, 's1'))[0]?.status).toBe('cancelled');
     await pollExternal(async () => (await binding()) === undefined).toBe(true);
@@ -150,7 +150,9 @@ it('停用团队插件：在飞的外部任务被掐掉、外部绑定解除、�
     await pollExternal(() => transport.requests.length).toBe(1);
     expect(fixture.prompts).toHaveLength(1);
   } finally {
-    await call('capability.set', { id: 'team', enabled: true }).catch(() => undefined);
+    await call('plugin.set-enabled', { pluginId: '@topos/plugin-team', enabled: true }).catch(
+      () => undefined,
+    );
     await host.closePluginDataScopes();
     await host.releaseSessionLocks();
     host.dispose();

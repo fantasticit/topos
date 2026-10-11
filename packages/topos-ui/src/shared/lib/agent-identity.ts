@@ -14,7 +14,7 @@
  *     清单的三种动作，Windows 的 `PowerShell` 与 `Bash` 是同一件事——它们必须同色，
  *     否则色调就成了噪音而不是索引。
  */
-import { PROCESS_KIND_LABELS, toolLabelOf } from './process-names.js';
+import { toolLabelOf } from './process-names.js';
 
 /** 色调档位。**与 `tokens.css` 的 `--tone-*` 一一对应**，多一档少一档都要两边一起改。 */
 export const AGENT_TONES = [
@@ -170,26 +170,15 @@ export function expertIdentityOf(name: string): AgentIdentity {
 }
 
 /**
- * 一位**团队成员**的身份：名字是它自己的，图标跟着专家走。
- *
- * 与 `expertIdentityOf` 分开的理由就是这次要修的毛病：成员的显示名必须是**成员名**
- * （团里的哪个位置），否则两个同专家的成员在屏幕上长得一模一样；而"用的是谁的本事"
- * 由图标承担——同一份本事同一个符号，一屏扫过去认得出。
- *
- * 色调按**成员名**取（`toneOfName` 同名恒定）：跟着专家取色的话，同专家的两位又会
- * 撞成同一种颜色，色调就不再是认人的索引了。
- */
-export function memberIdentityOf(member: string, expert: string): AgentIdentity {
-  return { label: member, tone: toneOfName(member), icon: expertIdentityOf(expert).icon };
-}
-
-/**
- * 插件身份章（`avatar: { seed, iconSeed? }`）的身份：两颗都是不透明串，平台不认 Agent 名。只有
- * `seed` 时按 {@link expertIdentityOf} 一颗种子定全部；带 `iconSeed` 时色调按 `seed` 散列、图标按
- * `iconSeed` 取——与 {@link memberIdentityOf} 同一条规则（同本事同图标、不同名不同色）。
+ * 身份章（`avatar: { seed, iconSeed? }`）的身份：两颗都是不透明串，平台不认 Agent 名、也不认任何
+ * 插件的角色。只有 `seed` 时按 {@link expertIdentityOf} 一颗种子定全部；带 `iconSeed` 时名字与色调
+ * 按 `seed`（`toneOfName` 同名恒定）、图标按 `iconSeed` 取——同一份本事同一个符号，不同名不同色：
+ * 跟着图标种子取色的话，同本事的两位会撞成同一种颜色，色调就不再是认人的索引。
  */
 export function seededIdentityOf(seed: string, iconSeed?: string): AgentIdentity {
-  return iconSeed === undefined ? expertIdentityOf(seed) : memberIdentityOf(seed, iconSeed);
+  return iconSeed === undefined
+    ? expertIdentityOf(seed)
+    : { label: seed, tone: toneOfName(seed), icon: expertIdentityOf(iconSeed).icon };
 }
 
 /**
@@ -231,20 +220,13 @@ export function toolIdentityOf(name: string | undefined, presentation?: unknown)
 }
 
 /**
- * 一行过程的身份。**派出去的人跟着名字走**——它显示的是"派出去的那个人"，
- * 而不是"调用了某个派发工具"。
+ * 一行过程的身份：思考流一种固定身份，其余按工具身份（插件工具由 owner 的展示回执决定）。
  */
 export function processIdentityOf(row: {
   readonly kind: string;
   readonly name?: string | undefined;
-  readonly expert?: string | undefined;
   readonly uiPresentation?: unknown;
 }): AgentIdentity {
-  // 成员跟着**成员名**走（`name` 是成员名，`expert` 只决定图标）：跟着专家走的话，
-  // 同专家的两位在屏幕上撞成同一种颜色，色调就不再是认人的索引。
-  if (row.kind === 'member') {
-    return memberIdentityOf(row.name ?? '', row.expert ?? '');
-  }
   if (row.kind === 'think') {
     return { label: '思考', tone: 'amber', icon: 'brain' };
   }
@@ -271,7 +253,7 @@ export function firstNonEmpty(...parts: Array<string | undefined>): string {
  * "什么色调、什么图标"，这里回答"叫什么"，两者共用同一份回退顺序，因此放在同一个
  * 文件里：拆成两处，"专家名编不出来就退到类别词"这条判断迟早会在其中一处漂移。
  *
- * `ProcessCard.tsx`（转录里 `tool` / `think` / `member` 几类的渲染）
+ * `ProcessCard.tsx`（转录里 `tool` / `think` 几类的渲染）
  * 与 `active-dock.ts`（活跃条目浮坞的纯派生）都从这里取——面板与卡片必须说同一个
  * 标题，用词不一样会让用户以为是两件事。
  */
@@ -281,13 +263,6 @@ export function processTitle(row: {
   readonly preview?: string | undefined;
   readonly uiPresentation?: unknown;
 }): string {
-  /*
-   * 成员的标题是**成员名**，不是任务、更不是行标识（那里面裹着不透明的工作项标识）。
-   * 编不出名字时退到类别词，不把标识摆给用户看——一个说得清类别的词至少是真的。
-   */
-  if (row.kind === 'member') {
-    return firstNonEmpty(row.name, PROCESS_KIND_LABELS.member);
-  }
   if (row.kind === 'tool') {
     // 工具名换成给人看的名字。**认不出的原样显示**，见 process-names.ts。
     return row.name === undefined ? firstNonEmpty(row.preview) : processIdentityOf(row).label;

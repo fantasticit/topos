@@ -156,13 +156,19 @@ function propertyValueOf(
 }
 
 function galleryCapabilityRows(): readonly Record<string, string | boolean | undefined>[] {
-  const file = path.join(WORKSPACE_ROOT, 'packages', 'topos-app', 'gallery', 'app-preview.tsx');
+  const file = path.join(
+    WORKSPACE_ROOT,
+    'packages',
+    'topos-app',
+    'gallery',
+    'preview-capabilities.ts',
+  );
   const source = ts.createSourceFile(
     file,
     readFileSync(file, 'utf8'),
     ts.ScriptTarget.Latest,
     true,
-    ts.ScriptKind.TSX,
+    ts.ScriptKind.TS,
   );
   const declaration = source.statements
     .filter(ts.isVariableStatement)

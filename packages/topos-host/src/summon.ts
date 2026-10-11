@@ -38,9 +38,7 @@ import {
   transitionPluginSummon,
 } from '@topos/plugin-runtime';
 
-import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
-import { readDisabledCapabilities } from './capability-state.js';
-import { pluginIdsForEnabledCapabilities } from './enabled-plugin-set.js';
+import { enabledPluginIdsOf } from './enabled-plugin-set.js';
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
@@ -68,15 +66,6 @@ export interface SummonCatalog {
   readonly experts: readonly SummonListing[];
   /** 一组（带名单）。 */
   readonly groups: readonly SummonListing[];
-}
-
-async function enabledPluginIdsOf(host: ToposHost): Promise<ReadonlySet<string>> {
-  const enabled = capabilityEnabledSet({
-    blocks: capabilityBlocksOf(host),
-    env: host.env,
-    disabled: await readDisabledCapabilities(host.process.docs),
-  });
-  return pluginIdsForEnabledCapabilities(host, enabled);
 }
 
 /**
