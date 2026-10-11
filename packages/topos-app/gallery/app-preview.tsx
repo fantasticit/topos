@@ -248,7 +248,7 @@ function previewBridge() {
     thumbnail: { state: 'ready', mediaType: 'image/png', bytes: PREVIEW_PNG },
     files: LIBRARY,
     mentions: GROUP_LISTING.members
-      .filter((one) => one.role !== 'leader')
+      .filter((one) => one.lead !== true)
       .map((one) => ({ id: one.id, label: one.name, detail: `@${one.id} · 小搭内置` })),
   });
   /*
