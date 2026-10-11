@@ -107,7 +107,7 @@ async function syntheticPluginCatalog(): Promise<string> {
   await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
   await writeFile(
     path.join(packageRoot, 'dist', 'plugin.js'),
-    "export function activate(registrar) { registrar.register('control', 'ping', { ok: true }); }\n",
+    "export function activate(registrar) { registrar.register('control', 'ping', { api: 'topos.platform-control.v1', methods: ['ping'], handle: async () => ({ ok: true }) }); }\n",
   );
   await writeFile(
     path.join(packageRoot, 'dist', 'migrate.js'),
@@ -180,7 +180,10 @@ describe('起来之后盘上留下的那几样', () => {
     const { daemon } = await start({ home, pluginCatalogRoot });
 
     expect(daemon.plugins.registry.list('control')).toEqual([
-      expect.objectContaining({ id: 'ping', value: { ok: true } }),
+      expect.objectContaining({
+        id: 'ping',
+        value: expect.objectContaining({ api: 'topos.platform-control.v1', methods: ['ping'] }),
+      }),
     ]);
     expect(JSON.parse(await readFile(path.join(home, SYSTEM_CONFIG_KEY), 'utf8'))).toMatchObject({
       extensions: { fixture: { migrated: true } },
@@ -211,7 +214,10 @@ describe('起来之后盘上留下的那几样', () => {
     const legacyStore = path.join(process.layout.user('local').security, 'legacy-ownership');
 
     expect(daemon.plugins.registry.list('control')).toEqual([
-      expect.objectContaining({ id: 'ping', value: { ok: true } }),
+      expect.objectContaining({
+        id: 'ping',
+        value: expect.objectContaining({ api: 'topos.platform-control.v1', methods: ['ping'] }),
+      }),
     ]);
     await expect(
       readFile(path.join(legacyStore, 'claims-v1', 'events-00000.jsonl')),

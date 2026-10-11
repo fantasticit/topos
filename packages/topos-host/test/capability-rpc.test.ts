@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { readDisabledCapabilities } from '@/capability-state.js';
 import { dispatchControl } from '@/control.js';
-import { backgroundServiceContribution } from '@topos/plugin-node-api';
+import { backgroundServiceContribution, controlContribution } from '@topos/plugin-node-api';
 import {
   activatePlugin,
   createPluginContributionRegistry,
@@ -251,7 +251,11 @@ describe('capability.list / capability.set', () => {
             openWorkspace: () => lifecycleResource('workspace', generation, opened, closed),
             openSession: () => lifecycleResource('session', generation, opened, closed),
           });
-          registrar.register('control', 'ping', { generation });
+          registrar.register(
+            'control',
+            'ping',
+            controlContribution(['ping'], async () => generation),
+          );
         },
       });
     let activation: Awaited<ReturnType<typeof activatePlugin>> | undefined = await activate();

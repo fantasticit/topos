@@ -22,18 +22,18 @@ type FailureMode = 'load' | 'activate' | 'rollback' | 'dynamic-rollback' | 'scop
 
 function pluginSource(mode: FailureMode): string {
   if (mode === 'activate') {
-    return "let activations = 0; export function activate(registrar) { activations += 1; registrar.register('control', 'attached', {}); if (activations === 1) throw new Error('INITIAL_ATTACH_FAILED'); }\n";
+    return "let activations = 0; export function activate(registrar) { activations += 1; registrar.register('control', 'attached', { api: 'topos.platform-control.v1', methods: ['attached'], handle: async () => null }); if (activations === 1) throw new Error('INITIAL_ATTACH_FAILED'); }\n";
   }
   if (mode === 'rollback') {
-    return "export function activate(registrar) { registrar.register('control', 'attached', {}, () => { throw new Error('INITIAL_ROLLBACK_FAILED'); }); throw new Error('INITIAL_ATTACH_FAILED'); }\n";
+    return "export function activate(registrar) { registrar.register('control', 'attached', { api: 'topos.platform-control.v1', methods: ['attached'], handle: async () => null }, () => { throw new Error('INITIAL_ROLLBACK_FAILED'); }); throw new Error('INITIAL_ATTACH_FAILED'); }\n";
   }
   if (mode === 'dynamic-rollback') {
-    return "let activations = 0; export function activate(registrar) { activations += 1; registrar.register('control', 'attached', {}, activations === 2 ? () => { throw new Error('DYNAMIC_ROLLBACK_FAILED'); } : () => {}); if (activations === 2) throw new Error('DYNAMIC_ATTACH_FAILED'); }\n";
+    return "let activations = 0; export function activate(registrar) { activations += 1; registrar.register('control', 'attached', { api: 'topos.platform-control.v1', methods: ['attached'], handle: async () => null }, activations === 2 ? () => { throw new Error('DYNAMIC_ROLLBACK_FAILED'); } : () => {}); if (activations === 2) throw new Error('DYNAMIC_ATTACH_FAILED'); }\n";
   }
   if (mode === 'scope-rollback') {
     return "export function activate(registrar) { registrar.register('lifecycle', 'a-prepare', { openUser() { return { close() { throw new Error('SCOPE_CLOSE_FAILED'); } }; } }); registrar.register('lifecycle', 'z-fail', { openUser() { throw new Error('SCOPE_ATTACH_FAILED'); } }); }\n";
   }
-  return "export function activate(registrar) { registrar.register('control', 'attached', {}); }\n";
+  return "export function activate(registrar) { registrar.register('control', 'attached', { api: 'topos.platform-control.v1', methods: ['attached'], handle: async () => null }); }\n";
 }
 
 async function initialFailureFixture(mode: FailureMode): Promise<{

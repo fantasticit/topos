@@ -14,6 +14,7 @@ import type {
 } from '@topos/plugin-node-api';
 
 import { activationFailureHasLeaks, PluginActivationRollbackError } from './activation-failure.js';
+import { platformControlViolationOf } from './control-contract.js';
 import { createScopeEpoch } from './scope.js';
 
 export type PluginActivationFailureState = 'failed' | 'disabled-with-leaks';
@@ -54,7 +55,8 @@ export interface PluginContribution {
 }
 
 export class PluginActivationError extends Error {
-  readonly code: 'PLUGIN_UNDECLARED' | 'PLUGIN_CONTRIBUTION_CONFLICT';
+  readonly code:
+    'PLUGIN_UNDECLARED' | 'PLUGIN_CONTRIBUTION_CONFLICT' | 'PLUGIN_CONTRIBUTION_INVALID';
 
   constructor(code: PluginActivationError['code'], message: string) {
     super(message);
@@ -102,6 +104,25 @@ function declaredKeys(manifest: ToposPluginManifest): ReadonlySet<string> {
     ...idsOf(declarations.providedSlots).map((id) => `provided-slot:${id}`),
     ...idsOf(declarations.consumedSlots).map((id) => `consumed-slot:${id}`),
   ]);
+}
+
+/** 注册期契约门：目前只有 control 有平台契约标记，不合格即激活失败（fail-closed）。 */
+function assertContributionContract(
+  plugin: PluginIdentity,
+  kind: string,
+  id: string,
+  value: unknown,
+): void {
+  if (kind !== 'control') {
+    return;
+  }
+  const violation = platformControlViolationOf(id, value);
+  if (violation !== undefined) {
+    throw new PluginActivationError(
+      'PLUGIN_CONTRIBUTION_INVALID',
+      `插件 ${plugin.id} 注册的 control:${id} ${violation}。`,
+    );
+  }
 }
 
 function declarationOf(manifest: ToposPluginManifest, kind: string, id: string): unknown {
@@ -286,6 +307,7 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
           `插件 ${plugin.id} 重复注册贡献 ${key}。`,
         );
       }
+      assertContributionContract(plugin, contributionKind, contributionId, value);
       if (!declared.has(key)) {
         const handle = registration(plugin, contributionKind, contributionId, revokeContribution);
         handles.push(handle);

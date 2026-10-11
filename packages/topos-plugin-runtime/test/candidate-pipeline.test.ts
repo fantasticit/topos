@@ -1,5 +1,5 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
-import type { ToposPluginModule } from '@topos/plugin-node-api';
+import { controlContribution, type ToposPluginModule } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -38,10 +38,12 @@ const manifest: ToposPluginManifest = {
   },
 };
 
+const STATUS_CONTROL = controlContribution(['status'], async () => 'status');
+
 function candidate(dispose: () => void): BundledExecutablePluginCandidate {
   const module: ToposPluginModule = {
     activate(registrar) {
-      registrar.register('control', 'status', { handle: 'status' }, dispose);
+      registrar.register('control', 'status', STATUS_CONTROL, dispose);
     },
   };
   return {
@@ -319,7 +321,7 @@ describe('统一插件候选管线', () => {
         plugin: expect.objectContaining({ id: manifest.id }),
         kind: 'control',
         id: 'status',
-        value: { handle: 'status' },
+        value: STATUS_CONTROL,
       }),
     ]);
 

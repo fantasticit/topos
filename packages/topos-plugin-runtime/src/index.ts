@@ -87,6 +87,7 @@ export {
   type PluginInvocationTicket,
   pluginInvocationLedgerOf,
 } from './plugin-invocation-ledger.js';
+export { isPlatformControlContribution, platformControlViolationOf } from './control-contract.js';
 export {
   createPluginPeerAccess,
   PluginPeerCallError,

@@ -29,7 +29,7 @@ async function revokeFixture(): Promise<{
     await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
     await writeFile(
       path.join(packageRoot, 'dist', 'plugin.js'),
-      `export function activate(registrar) { registrar.register('control', ${JSON.stringify(key)}, {}); }\n`,
+      `export function activate(registrar) { registrar.register('control', ${JSON.stringify(key)}, { api: 'topos.platform-control.v1', methods: [${JSON.stringify(key)}], handle: async () => null }); }\n`,
     );
     await writeFile(
       path.join(packageRoot, 'dist', 'expert-compat.js'),

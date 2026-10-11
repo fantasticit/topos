@@ -1,5 +1,6 @@
 import {
   createPluginPeerAccess,
+  isPlatformControlContribution,
   type OwnedPluginContribution,
   PluginInvocationError,
   pluginInvocationLedgerOf,
@@ -50,20 +51,8 @@ function callablePlugin(host: ToposHost, pluginId: string): PluginRuntimeCatalog
 }
 
 function controlValue(record: OwnedPluginContribution | undefined): ControlContributionLike | null {
-  if (record === undefined || typeof record.value !== 'object' || record.value === null) {
-    return null;
-  }
-  const value = record.value as Readonly<Record<string, unknown>>;
-  if (
-    value.api !== 'topos.platform-control.v1' ||
-    !Array.isArray(value.methods) ||
-    !value.methods.every((method) => typeof method === 'string') ||
-    typeof value.handle !== 'function' ||
-    ('dataScope' in value && value.dataScope !== 'user')
-  ) {
-    return null;
-  }
-  return value as unknown as ControlContributionLike;
+  // 判据与注册期契约门（plugin-runtime 的激活）是同一份；这里是调用期的第二道防线。
+  return record !== undefined && isPlatformControlContribution(record.value) ? record.value : null;
 }
 
 interface RegisteredControl {

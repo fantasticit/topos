@@ -45,7 +45,7 @@ async function syntheticCatalog(
       "import { writeFileSync } from 'node:fs';",
       'export function activate(registrar) {',
       `  writeFileSync(${JSON.stringify(activated)}, 'yes');`,
-      `  registrar.register('control', 'ping', {}, () => writeFileSync(${JSON.stringify(revoked)}, 'yes'));`,
+      `  registrar.register('control', 'ping', { api: 'topos.platform-control.v1', methods: ['ping'], handle: async () => null }, () => writeFileSync(${JSON.stringify(revoked)}, 'yes'));`,
       `  registrar.register('lifecycle', 'main', { openRun() { writeFileSync(${JSON.stringify(runOpened)}, 'yes'); return { close() {} }; } });`,
       `  registrar.register('consumed-slot', '@fixture/executors', { execute() {} });`,
       '}',
