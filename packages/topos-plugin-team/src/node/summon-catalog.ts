@@ -40,7 +40,8 @@ export interface SummonMemberListing {
   readonly expert: string;
   readonly displayName: string;
   readonly profession: string;
-  readonly role: 'leader' | 'member';
+  /** 是不是被召唤之后说话的那一位（团长）。平台与界面只认这个中性布尔，不认团队角色。 */
+  readonly lead: boolean;
   readonly avatar?: string;
   /** 这位成员按当前 Agent 档案配置的运行环境；仅供选择前辨认，不替代启动帧事实。 */
   readonly execution?: MemberExecutionRuntime;
@@ -111,7 +112,7 @@ export function membersListingOf(
         expert: row.expert,
         displayName: row.displayName,
         profession: row.profession,
-        role: row.role,
+        lead: row.role === 'leader',
         ...(avatar === undefined ? {} : { avatar }),
         ...(execution === undefined ? {} : { execution }),
       });

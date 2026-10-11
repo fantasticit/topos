@@ -24,9 +24,9 @@ function card(overrides: Partial<SummonCard> = {}): SummonCard {
     displayName: '研究小组',
     members: ['chief-editor', 'researcher', 'reviewer'],
     people: {
-      'chief-editor': { displayName: '沈砚', profession: '研究主编', role: 'leader' },
-      researcher: { displayName: '林澈', profession: '课题研究员', role: 'member' },
-      reviewer: { displayName: '周稚', profession: '草稿审稿人', role: 'member' },
+      'chief-editor': { displayName: '沈砚', profession: '研究主编', lead: true },
+      researcher: { displayName: '林澈', profession: '课题研究员', lead: false },
+      reviewer: { displayName: '周稚', profession: '草稿审稿人', lead: false },
     },
     ...overrides,
   };
@@ -912,8 +912,8 @@ describe('assigneeRef 是运行时造的那把键，不是手抄的裸成员名'
       {
         members: ['chief-editor', ODD_MEMBER],
         people: {
-          'chief-editor': { displayName: '沈砚', profession: '研究主编', role: 'leader' },
-          [ODD_MEMBER]: { displayName: '周稚', profession: '草稿审稿人', role: 'member' },
+          'chief-editor': { displayName: '沈砚', profession: '研究主编', lead: true },
+          [ODD_MEMBER]: { displayName: '周稚', profession: '草稿审稿人', lead: false },
         },
       },
     );

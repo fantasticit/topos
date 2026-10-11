@@ -163,7 +163,7 @@ const GROUP_LISTING = {
   lead: 'chief-editor',
   displayName: 'A股研究团队',
   members: [
-    { id: 'chief-editor', name: '古见远', profession: '主理人', role: 'leader' },
+    { id: 'chief-editor', name: '古见远', profession: '主理人', lead: true },
     { id: 'macro', name: '洪远见', profession: '宏观策略师' },
     { id: 'market', name: '潘明哲', profession: '市场解读师' },
     { id: 'single', name: '颜一深', profession: '个股研究员' },

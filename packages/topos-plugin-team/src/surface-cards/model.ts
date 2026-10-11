@@ -2,7 +2,7 @@
  * 成员卡界面的数据形状（硬切 C6-6，自 App `team-experts.ts` / `team-board-data.ts` 迁入）。
  * 浏览器安全：只依赖本插件的线上形状与游标窄模块。
  */
-import { memberIdentityOf, type AgentIdentity } from '@topos/ui/shared/lib/agent-identity.js';
+import { seededIdentityOf, type AgentIdentity } from '@topos/ui/shared/lib/agent-identity.js';
 
 import { emptyCursor, unreadCountOf, type BlackboardCursor } from '../blackboard-cursor.js';
 import type { MemberCardPayload } from '../protocol/member-cards.js';
@@ -37,5 +37,5 @@ export { unreadCountOf };
  */
 export function signerIdentityOf(by: string, members: readonly TeamMemberRow[]): AgentIdentity {
   const member = members.find((row) => row.member === by);
-  return memberIdentityOf(by, member?.expert ?? '');
+  return seededIdentityOf(by, member?.expert ?? '');
 }

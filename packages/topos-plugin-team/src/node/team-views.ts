@@ -103,7 +103,7 @@ export async function mentionCandidatesOf(
   }
   const roster = await summonedRosterOf(context, await workspaceOf(context, params), summon);
   const items = (roster?.members ?? [])
-    .filter((member) => member.role !== 'leader')
+    .filter((member) => !member.lead)
     .slice(0, limitOf(params.limit))
     .map((member) => {
       const id = member.expert === '' ? member.id : member.expert;

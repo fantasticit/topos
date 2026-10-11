@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AgentEvent } from '@topos/core';
-import { memberIdentityOf, seededIdentityOf } from '@topos/ui/shared/lib/agent-identity.js';
+import { seededIdentityOf } from '@topos/ui/shared/lib/agent-identity.js';
 
 import { memberActivityFrameOf } from '@/member-activity.js';
 import { memberCardBookOf, memberCardDisplayOf, withMemberCards } from '@/member-card-store.js';
@@ -201,7 +201,7 @@ describe('成员卡帧', () => {
     const avatar = memberCardDisplayOf(card).avatar;
 
     expect(seededIdentityOf(avatar?.seed ?? '', avatar?.iconSeed)).toEqual(
-      memberIdentityOf('复核', 'reviewer'),
+      seededIdentityOf('复核', 'reviewer'),
     );
   });
 });

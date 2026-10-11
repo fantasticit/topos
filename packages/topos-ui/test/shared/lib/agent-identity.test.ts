@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AGENT_TONES,
   expertIdentityOf,
-  memberIdentityOf,
+  seededIdentityOf,
   noticeToneOf,
   processIdentityOf,
   requestToneOf,
@@ -126,26 +126,26 @@ describe('专家身份', () => {
  * 与"图标改按成员名取"，因为它们断言的是屏幕上的字。判据于是挪到这一层：
  * 这两条判断本来就该在纯函数里立住。
  */
-describe('成员身份', () => {
+describe('双种子身份章（名字 / 色调一颗，图标一颗）', () => {
   it('同一个专家的两位成员不撞色——色调是用来认人的', () => {
-    const lan = memberIdentityOf('阿岚', 'researcher');
-    const man = memberIdentityOf('小满', 'researcher');
+    const lan = seededIdentityOf('阿岚', 'researcher');
+    const man = seededIdentityOf('小满', 'researcher');
 
     expect(lan.tone).not.toBe(man.tone);
     expect(AGENT_TONES).toContain(lan.tone);
   });
 
   it('图标跟着专家走：同专家的两位同图标，换了专家就换图标', () => {
-    expect(memberIdentityOf('阿岚', 'researcher').icon).toBe(
-      memberIdentityOf('小满', 'researcher').icon,
+    expect(seededIdentityOf('阿岚', 'researcher').icon).toBe(
+      seededIdentityOf('小满', 'researcher').icon,
     );
-    expect(memberIdentityOf('阿岚', 'researcher').icon).not.toBe(
-      memberIdentityOf('阿岚', 'writer').icon,
+    expect(seededIdentityOf('阿岚', 'researcher').icon).not.toBe(
+      seededIdentityOf('阿岚', 'writer').icon,
     );
   });
 
-  it('成员行的名字是成员名，不是专家名', () => {
-    const identity = processIdentityOf({ kind: 'member', name: '阿岚', expert: 'researcher' });
+  it('名字取种子，不是图标种子', () => {
+    const identity = seededIdentityOf('阿岚', 'researcher');
 
     expect(identity.label).toBe('阿岚');
     expect(identity.icon).toBe(expertIdentityOf('researcher').icon);

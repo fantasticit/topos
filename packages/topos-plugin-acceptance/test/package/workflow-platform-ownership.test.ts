@@ -10,7 +10,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { AGENT_ICON_KEYS } from '@topos/ui/shared/lib/agent-identity.js';
-import { PROCESS_KIND_LABELS } from '@topos/ui/shared/lib/process-names.js';
 
 const workspaceRoot = path.resolve(process.cwd(), '../..');
 const packagesRoot = path.join(workspaceRoot, 'packages');
@@ -158,7 +157,12 @@ describe('共享 UI 不把 Workflow 当成一种转录行', () => {
       'utf8',
     );
 
-    expect(Object.hasOwn(PROCESS_KIND_LABELS, 'workflow')).toBe(false);
+    const names = readFileSync(
+      path.join(packagesRoot, 'topos-ui', 'src', 'shared', 'lib', 'process-names.ts'),
+      'utf8',
+    );
+
+    expect(names.includes('workflow')).toBe(false);
     expect(identity.includes("row.kind === 'workflow'")).toBe(false);
   });
 });
