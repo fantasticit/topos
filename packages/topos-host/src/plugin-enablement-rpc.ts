@@ -20,7 +20,11 @@ import {
   type ModelProfileDoc,
 } from '@topos/core';
 import type { ToposPluginManifest } from '@topos/plugin-contract';
-import type { PluginEnablementState, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+import {
+  pinnedDependentOf,
+  type PluginEnablementState,
+  type PluginRuntimeCatalogEntry,
+} from '@topos/plugin-runtime';
 
 import { readDisabledCapabilities, writeDisabledCapabilities } from './capability-state.js';
 import { pluginEnablementFrom } from './enabled-plugin-set.js';
@@ -153,17 +157,33 @@ function catalogEntryOf(host: ToposHost, pluginId: string): PluginRuntimeCatalog
   return entry;
 }
 
-/** `plugin.set-enabled`：钉死与环境变量锁定的拨不动，并说出理由。 */
-export async function setPluginEnabled(
-  host: ToposHost,
-  params: Record<string, unknown>,
-): Promise<readonly PluginListRow[]> {
-  const { capability } = catalogEntryOf(host, requiredString(params, 'pluginId')).manifest;
-  // 钉死在前：钉死项的环境键不起作用（用户裁决 2026-10-11），拒绝理由只能是钉死。
+function enabledParamOf(params: Record<string, unknown>): boolean {
+  if (typeof params.enabled !== 'boolean') {
+    throw new HostError('INVALID_PARAMS', 'enabled 必须是布尔值。', { rpcCode: -32602 });
+  }
+  return params.enabled;
+}
+
+/**
+ * 拨不动的三种理由，按先后：钉死；被某个钉死插件（传递地）当作必需依赖（只在停用时）；部署环境
+ * 变量锁定。钉死在前：钉死项的环境键不起作用（用户裁决 2026-10-11），拒绝理由只能是钉死。
+ */
+function assertSwitchable(host: ToposHost, manifest: ToposPluginManifest, enabled: boolean): void {
+  const { capability } = manifest;
   if (capability.pinnedReason !== undefined) {
     throw new HostError(
       'PLUGIN_PINNED',
       `「${capability.title}」是必备插件，无法停用：${capability.pinnedReason}`,
+    );
+  }
+  const manifests = pluginCatalogOf(host).map((entry) => entry.manifest);
+  const pinnedBy = enabled ? undefined : pinnedDependentOf(manifests, manifest.id);
+  if (pinnedBy !== undefined) {
+    const title = manifests.find((one) => one.id === pinnedBy)?.capability.title ?? pinnedBy;
+    throw new HostError(
+      'PLUGIN_REQUIRED_BY_PINNED',
+      `「${capability.title}」是必备插件「${title}」运行所需的插件，无法停用。`,
+      { details: { pluginId: manifest.id, requiredBy: pinnedBy } },
     );
   }
   const envKey = capability.environmentKey;
@@ -174,11 +194,21 @@ export async function setPluginEnabled(
         '如需更改，请修改该环境变量后重启应用。',
     );
   }
+}
+
+/** `plugin.set-enabled`：拨不动的说出理由（{@link assertSwitchable}），`enabled` 必须是布尔。 */
+export async function setPluginEnabled(
+  host: ToposHost,
+  params: Record<string, unknown>,
+): Promise<readonly PluginListRow[]> {
+  const { manifest } = catalogEntryOf(host, requiredString(params, 'pluginId'));
+  const enabled = enabledParamOf(params);
+  assertSwitchable(host, manifest, enabled);
   const disabled = new Set(await readDisabledCapabilities(host.process.docs));
-  if (params.enabled === true) {
-    disabled.delete(capability.key);
+  if (enabled) {
+    disabled.delete(manifest.capability.key);
   } else {
-    disabled.add(capability.key);
+    disabled.add(manifest.capability.key);
   }
   await writeDisabledCapabilities(host.process.docs, disabled);
   await refreshPluginBackgroundServices(host);

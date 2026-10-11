@@ -244,6 +244,7 @@ export {
 } from './expert-package-migrations.js';
 export {
   environmentSwitchOf,
+  pinnedDependentOf,
   resolvePluginEnablement,
   type PluginEnablement,
   type PluginEnablementInput,

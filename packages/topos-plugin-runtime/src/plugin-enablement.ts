@@ -13,7 +13,8 @@
  *
  * ## 级联
  *
- * 运行期启用依赖（`capability.requires`，插件 id）没开，这一个也不开，并说出被谁带着关
+ * 运行期启用依赖（`capability.requires`）与必需依赖（`capability.dependencies` 中 `required: true`）
+ * 是同一个依据（{@link requiredIdsOf}）：任一没开，这一个也不开，并说出被谁带着关
  * （`blockedBy`）。依赖不在目录里或成环时同样不开——宁可少装，不装一个缺地基的。
  * 零插件时结果为空，不依赖任何具体插件。
  */
@@ -63,6 +64,48 @@ export function environmentSwitchOf(raw: string | undefined): boolean | undefine
   return !['0', 'false', 'off', ''].includes(raw.trim().toLowerCase());
 }
 
+/** 开这一个之前必须开着的那些插件 id：运行期依赖 ∪ 必需依赖。states、requested、排序同一个依据。 */
+function requiredIdsOf(manifest: ToposPluginManifest): readonly string[] {
+  return [
+    ...new Set([
+      ...manifest.capability.requires,
+      ...manifest.capability.dependencies
+        .filter((dependency) => dependency.required)
+        .map((dependency) => dependency.id),
+    ]),
+  ];
+}
+
+/**
+ * 谁因为这个插件被钉住：返回（传递地）把它当必需依赖的那个钉死插件 id，没有即 `undefined`。
+ * 「钉死项永远开启」（用户裁决 2026-10-11）因此延伸到它的必需依赖——宿主据此拒绝用户关掉它们。
+ */
+export function pinnedDependentOf(
+  manifests: readonly ToposPluginManifest[],
+  pluginId: string,
+): string | undefined {
+  const byId = new Map(manifests.map((manifest) => [manifest.id, manifest]));
+  for (const manifest of manifests) {
+    if (manifest.capability.pinnedReason === undefined || manifest.id === pluginId) {
+      continue;
+    }
+    const seen = new Set<string>();
+    const pending = [...requiredIdsOf(manifest)];
+    while (pending.length > 0) {
+      const id = pending.pop() as string;
+      if (id === pluginId) {
+        return manifest.id;
+      }
+      const next = byId.get(id);
+      if (next !== undefined && !seen.has(id)) {
+        seen.add(id);
+        pending.push(...requiredIdsOf(next));
+      }
+    }
+  }
+  return undefined;
+}
+
 function byKey(left: ToposPluginManifest, right: ToposPluginManifest): number {
   return left.capability.key.localeCompare(right.capability.key);
 }
@@ -76,7 +119,7 @@ function dependencyOrder(manifests: readonly ToposPluginManifest[]): ToposPlugin
   while (remaining.size > 0) {
     const ready = [...remaining.values()]
       .filter((manifest) =>
-        manifest.capability.requires.every((id) => emitted.has(id) || !known.has(id)),
+        requiredIdsOf(manifest).every((id) => emitted.has(id) || !known.has(id)),
       )
       .sort(byKey);
     if (ready.length === 0) {
@@ -118,7 +161,7 @@ function stateOf(
       ? undefined
       : environmentSwitchOf(input.environment[envKey]);
   const selfEnabled = selfEnabledOf(manifest, input, locked);
-  const blockedBy = capability.requires.find((id) => !enabled.has(id));
+  const blockedBy = requiredIdsOf(manifest).find((id) => !enabled.has(id));
   return Object.freeze({
     pluginId: manifest.id,
     key: capability.key,

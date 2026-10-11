@@ -3932,6 +3932,14 @@ D1 横切收尾里与插件界面 / 插件调用面相关的四件，均为平�
   零插件成立。**行为变化**：保持钉死项优先（用户裁决 2026-10-11）——钉死项永远开启，环境变量只开关非钉死项，钉死项不报
   `lockedBy`，`plugin.set-enabled` 对钉死项按 `PLUGIN_PINNED` 拒绝；与桌面端此前行为一致。命令行此前不认钉死，部署方曾能以
   环境键关掉钉死插件，现在不能（如 `TOPOS_ARTIFACT=0` 不再关掉 Artifact）；命令行新增的运行期依赖级联保留。
+- **依赖单一依据**（增量审查 2026-10-11）：运行期依赖 `capability.requires` 与必需依赖 `capability.dependencies[required]`
+  取并集，排序、`blockedBy`、`requested` 同一个依据——此前 states 只看前者、`requested` 只看后者，钉死项的必需依赖被关后
+  卡片仍显示已启用而运行集合里已没有它。两件都做：① 判据取并集，states 与 requested 永不分岔；② 「钉死项永远开启」延伸到
+  它（传递）的必需依赖——`plugin.set-enabled` 拒绝停用这些依赖（`PLUGIN_REQUIRED_BY_PINNED`，判定为 runtime 的
+  `pinnedDependentOf`）。部署方用环境变量关掉钉死项的依赖仍会如实显示钉死项被带着关（不再谎报已启用）。
+  `plugin.set-enabled` 的 `enabled` 必须是布尔，否则 -32602，不当成关。
+- **能力声明在目录装载期校验**：模型槽形状不合法、能力键或环境键与别的插件重复（冲突各方一并拒绝）的插件由 bundled
+  loader 以 `PLUGIN_MANIFEST_INVALID` 拒绝，按既有失败态缺席；不再在读 `plugin.list` 时抛错拖垮整张表。
 - Host 删 `host-capabilities.ts`，运行装配、召唤、命令表、`capabilities.isEnabled`、后台服务刷新经 `enabled-plugin-set.ts`
   走同一判据；桌面端「缺省全开、拨掉才关」以「每个插件一条显式偏好」表达，落盘格式不变。CLI 的
   `cliPluginEnabled` / `enabledCliPluginIds` 走同一判据（新增运行期依赖级联），删除自带的 `capabilityEnabled`。

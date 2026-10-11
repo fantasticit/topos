@@ -410,6 +410,65 @@ describe('plugin.list / plugin.set-enabled', () => {
     );
   });
 
+  it('enabled 不是布尔（漏传、字符串）一律按参数错误拒绝，不当成关', async () => {
+    await withHost(
+      async (host) => {
+        for (const params of [
+          { pluginId: '@fixture/independent' },
+          { pluginId: '@fixture/independent', enabled: 'false' },
+          { pluginId: '@fixture/independent', enabled: 0 },
+        ]) {
+          const reply = await dispatchControl(host, {
+            jsonrpc: '2.0',
+            id: 11,
+            method: 'plugin.set-enabled',
+            params,
+          });
+          expect('error' in reply && reply.error.code).toBe(-32602);
+        }
+        expect([...(await readDisabledCapabilities(host.process.docs))]).toEqual([]);
+      },
+      { pluginCatalog: PLUGIN_CATALOG },
+    );
+  });
+
+  /** 钉死项永远开启（用户裁决 2026-10-11）延伸到它的必需依赖：用户关不掉，states 与运行集合不分岔。 */
+  it('钉死项的必需依赖拒绝停用且不写盘；重新启用照常', async () => {
+    await withHost(
+      async (host) => {
+        const reply = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 12,
+          method: 'plugin.set-enabled',
+          params: { pluginId: '@fixture/foundation', enabled: false },
+        });
+        expect('error' in reply && (reply.error.data as { code?: string } | undefined)?.code).toBe(
+          'PLUGIN_REQUIRED_BY_PINNED',
+        );
+        expect([...(await readDisabledCapabilities(host.process.docs))]).toEqual([]);
+
+        const enable = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 13,
+          method: 'plugin.set-enabled',
+          params: { pluginId: '@fixture/foundation', enabled: true },
+        });
+        expect('result' in enable).toBe(true);
+      },
+      {
+        pluginCatalog: syntheticPluginCatalog([
+          syntheticPluginManifest({ id: '@fixture/foundation', key: 'foundation' }),
+          syntheticPluginManifest({
+            id: '@fixture/pinned-consumer',
+            key: 'pinned-consumer',
+            pinnedReason: '平台测试需要验证固定启用。',
+            dependencies: [{ id: '@fixture/foundation', range: '0.0.1', required: true }],
+          }),
+        ]),
+      },
+    );
+  });
+
   it('环境变量锁定项拒绝用户覆盖', async () => {
     await withHost(
       async (host) => {

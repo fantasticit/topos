@@ -1,7 +1,7 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import { describe, expect, it } from 'vitest';
 
-import { environmentSwitchOf, resolvePluginEnablement } from '@/index.js';
+import { environmentSwitchOf, pinnedDependentOf, resolvePluginEnablement } from '@/index.js';
 
 function plugin(
   id: string,
@@ -163,6 +163,43 @@ describe('插件启用判据', () => {
     expect(stateOf(off, BASE.id)).toMatchObject({ enabled: false, lockedBy: 'FIXTURE_BASE' });
   });
 
+  it('必需依赖（dependencies）与运行期依赖同一个依据：关掉即带着关，states 与 requested 一致', () => {
+    const pinnedConsumer = plugin('@fixture/pinned-consumer', {
+      pinnedReason: '平台测试需要固定启用。',
+      dependencies: [{ id: BASE.id, range: '^1.0.0', required: true }],
+    });
+    const result = resolvePluginEnablement({
+      manifests: [BASE, pinnedConsumer],
+      environment: {},
+      preferences: new Map([['base', false]]),
+    });
+    expect(stateOf(result, pinnedConsumer.id)).toMatchObject({
+      enabled: false,
+      blockedBy: BASE.id,
+    });
+    expect(result.requested.has(pinnedConsumer.id)).toBe(false);
+    for (const state of result.states) {
+      expect(result.requested.has(state.pluginId)).toBe(state.enabled);
+    }
+  });
+
+  it('钉死项的必需依赖（含传递）可查：谁因它被钉住', () => {
+    const middle = plugin('@fixture/middle', { requires: [BASE.id] });
+    const pinnedTop = plugin('@fixture/pinned-top', {
+      pinnedReason: '平台测试需要固定启用。',
+      dependencies: [{ id: middle.id, range: '^1.0.0', required: true }],
+    });
+    const optionalUser = plugin('@fixture/optional-user', {
+      pinnedReason: '平台测试需要固定启用。',
+      dependencies: [{ id: OPT_IN.id, range: '^1.0.0', required: false }],
+    });
+    const manifests = [BASE, middle, pinnedTop, OPT_IN, optionalUser];
+    expect(pinnedDependentOf(manifests, BASE.id)).toBe(pinnedTop.id);
+    expect(pinnedDependentOf(manifests, middle.id)).toBe(pinnedTop.id);
+    expect(pinnedDependentOf(manifests, OPT_IN.id)).toBeUndefined();
+    expect(pinnedDependentOf(manifests, pinnedTop.id)).toBeUndefined();
+  });
+
   it('requested 是开着且必需依赖闭合的集合；runnable 再限定为已加载', () => {
     const result = resolvePluginEnablement({
       manifests: [BASE, DEPENDENT, OPT_IN],
@@ -188,7 +225,8 @@ describe('插件启用判据', () => {
       manifests: [BASE, loose],
       environment: { FIXTURE_BASE: '0' },
     });
-    expect(stateOf(result, loose.id).enabled).toBe(true);
+    // 必需依赖与运行期依赖同一个依据（D1 增量审查）：判为关并说出被谁带着关，与 requested 一致。
+    expect(stateOf(result, loose.id)).toMatchObject({ enabled: false, blockedBy: BASE.id });
     expect(result.requested.has(loose.id)).toBe(false);
   });
 
