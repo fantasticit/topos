@@ -9,8 +9,12 @@
  * 只记一次工作区选择的调用若整份覆写，用户名会被悄悄清掉，下次启动换一个
  * 用户目录，界面上一片空白而没有任何解释。
  */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
+import { desktopConfigFile } from '@/desktop-config.js';
 import { ToposHost } from '@/host.js';
 import { withHost } from './support.js';
 
@@ -38,15 +42,11 @@ describe('桌面端设置', () => {
     });
   });
 
-  it('后台运行与桌宠独立运行缺省关闭，客户端通知缺省开启', async () => {
+  it('后台运行缺省关闭，客户端通知缺省开启', async () => {
     await withHost(async (host) => {
       const settings = await host.desktopSettings();
 
-      expect([settings.keepAwake, settings.petIndependent, settings.clientNotifications]).toEqual([
-        undefined,
-        undefined,
-        undefined,
-      ]);
+      expect([settings.keepAwake, settings.clientNotifications]).toEqual([undefined, undefined]);
     });
   });
 
@@ -58,8 +58,6 @@ describe('桌面端设置', () => {
         skinId: 'user-aa',
         font: 'Menlo, monospace',
         typeSize: 12,
-        petVisible: false,
-        petScale: 4,
       });
       const again = new ToposHost({ home, homedir: home, env: {} });
       try {
@@ -68,24 +66,43 @@ describe('桌面端设置', () => {
           settings.workspaceId,
           settings.appearance?.skinId,
           settings.appearance?.scheme,
-          settings.appearance?.petVisible,
-          settings.appearance?.petScale,
-        ]).toEqual(['ws-b', 'user-aa', 'dark', false, 4]);
+        ]).toEqual(['ws-b', 'user-aa', 'dark']);
       } finally {
         again.dispose();
       }
     });
   });
 
-  it('遗留外观只把桌宠缩放当作不透明有限数值保存', async () => {
+  /*
+   * 已移除特性（桌面宠物，design §23.28）留在盘上的字段是用户数据：宿主不再读它们，
+   * 读到也不报错；但一次无关的写入不许把它们从盘上抹掉。
+   */
+  it('盘上遗留的桌宠字段读取时忽略，写入别的设置时原样保留', async () => {
     await withHost(async (host, home) => {
-      await host.rememberAppearance({ petScale: 4.01 });
-      const again = new ToposHost({ home, homedir: home, env: {} });
-      try {
-        expect((await again.desktopSettings()).appearance?.petScale).toBe(4.01);
-      } finally {
-        again.dispose();
-      }
+      const legacy = {
+        petIndependent: true,
+        appearance: { scheme: 'dark', petVisible: false, selectedPetId: 'legacy', petScale: 2 },
+      };
+      mkdirSync(path.dirname(desktopConfigFile(home)), { recursive: true });
+      writeFileSync(desktopConfigFile(home), JSON.stringify(legacy));
+
+      const read = await host.desktopSettings();
+      expect(read).toEqual({ appearance: { scheme: 'dark' } });
+
+      await host.rememberWorkspace('ws-b');
+      await host.rememberAppearance({ font: 'Menlo, monospace' });
+
+      expect(JSON.parse(readFileSync(desktopConfigFile(home), 'utf8'))).toEqual({
+        workspaceId: 'ws-b',
+        petIndependent: true,
+        appearance: {
+          scheme: 'dark',
+          font: 'Menlo, monospace',
+          petVisible: false,
+          selectedPetId: 'legacy',
+          petScale: 2,
+        },
+      });
     });
   });
 });

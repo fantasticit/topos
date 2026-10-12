@@ -20,13 +20,8 @@ export function appearancePatchOf(params: Record<string, unknown>): DesktopAppea
     ...text('font'),
     ...text('skinId'),
     ...text('monoFont'),
-    ...text('selectedPetId'),
     ...number('typeSize'),
     ...number('codeSize'),
-    ...(typeof params.petScale === 'number' && Number.isFinite(params.petScale)
-      ? { petScale: params.petScale }
-      : {}),
     ...(typeof params.fontSmoothing === 'boolean' ? { fontSmoothing: params.fontSmoothing } : {}),
-    ...(typeof params.petVisible === 'boolean' ? { petVisible: params.petVisible } : {}),
   };
 }
