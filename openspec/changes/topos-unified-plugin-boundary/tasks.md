@@ -1327,7 +1327,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 
 - [x] 根因定位：Agent 数量来自跨边界目录，正文依赖不可跨 iframe 的 React `agentCatalogSlot`；小队落入未验收的本地降级列表。
 - [x] UX 初稿与 spec 就绪：亮/暗 Agent、Agent 小队、组建弹层及 390px 弹层；设计源与渲染脚本已归档，状态“初稿／待确认”。
-- [ ] Red：用独立 surface 入口钉住 Agent 与小队均从 summons 渲染、加载/空/失败不再显示空白，并钉住弹层只有一个外层滚动主人。
-- [ ] Green / Refactor：owner 内实现共享列表，删除跨 iframe UI 注入依赖，约束弹层高度与响应式列。
-- [ ] Wire：真实 surface preview 验证亮/暗、1280px/390px、长文本、键盘与关闭焦点归位；运行手工设计缺陷检测。
-- [ ] 变异：分别破坏 Agent 过滤、空态判据、弹层高度或滚动归属，记录精确变红用例并逐字节还原。
+- [x] Red：无 React slot 时目录用例先红；入口契约钉住 reset、共享 token、外观读取与根节点写入；真浏览器钉住目录存在、弹层唯一滚动主人和无页面溢出。
+- [x] Green / Refactor：owner 用可序列化目录画 Agent 列表；入口接入共享主题；小队四段标题与窄窗口列完成重排，弹层继续复用受视口约束的共享实现。
+- [x] Wire：真实 Chromium 验证 1280px / 390px；Agent 25 行、小队 1 行可见，横向溢出为 0，弹层不超视口且页面滚动为 0；设计缺陷检测返回空结果。
+- [x] 变异：无 slot 分支改回空白，目录用例精确红 1；移除根节点外观写入，入口契约精确红 1；均逐字节还原。

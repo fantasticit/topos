@@ -422,7 +422,7 @@ SHALL 与现状截图视觉等价，`S-APP-07d` 所列三处修正（`pending` �
 ### Requirement: 智能体 owner surface 必须自行渲染目录
 
 Team 插件的隔离 route surface SHALL 仅从跨边界目录数据渲染 Agent 与 Agent 小队，SHALL NOT 依赖宿主注入 React 节点、
-渲染函数或其它不可序列化 UI。S-TEAM-01（design §23.29，UX 初稿 v1，2026-10-12，状态：初稿；可编辑源
+渲染函数或其它不可序列化 UI。S-TEAM-01（design §23.29，UX 初稿 v1，2026-10-12，状态：已实现待验收；可编辑源
 `assets/agent-catalog-owner-surface-v1.html`）约束两个目录与组建小队弹层。
 
 ![S-TEAM-01 Agent 目录（亮）](../../assets/ux-agent-catalog-owner-surface-v1-agents-light.png)

@@ -4124,7 +4124,7 @@ petIndependent` 与 `desktop.remember-pet-independent`；Desktop 的 `desktop-pe
   332 MB；签名封存文件 28,073 → 26,965。tauri 的 `bundle_dmg.sh` 在本机无界面环境下失败（Finder 排版步骤），dmg 改用
   `hdiutil create -format UDZO` 直出作近似：307,834,662 字节（此前 tauri dmg 1,672,625,607 字节；两者布局不同，只作量级对比）。
 
-### 23.29 智能体 owner surface 目录与组建弹层修复（S-TEAM-01，v1，2026-10-12，状态：初稿）
+### 23.29 智能体 owner surface 目录与组建弹层修复（S-TEAM-01，v1，2026-10-12，状态：已实现待验收）
 
 **根因裁决**：C6 硬切后，「智能体」一级页面运行在 Team 插件自己的隔离 iframe 中，但 Agent 目录正文仍通过
 `SurfaceContext.agentCatalogSlot` 接收宿主的 React 渲染函数。函数与 React 节点不能跨 iframe；独立入口只取得
@@ -4156,3 +4156,12 @@ petIndependent` 与 `desktop.remember-pet-independent`；Desktop 的 `desktop-pe
 **验收映射**：亮/暗 1280px 覆盖 Agent、Agent 小队和弹层；390px 覆盖弹层单列与无横向溢出；长名称、长摘要、零条目、
 加载、失败、禁用管理动作分别验证；键盘可遍历页签、主动作、目录行和菜单，弹层焦点受限且关闭后归位。图片为实现前初稿，
 状态“待确认”，不得写成用户已确认。
+
+**实现记录（2026-10-12）**：Team owner 在没有 `agentCatalogSlot` 时，直接把跨边界 summons 与工作区档案折成共享列表；
+数量与正文由同一份数据求得，随应用提供项与工作区项只在管理动作上分流。独立入口补齐 Ant Design reset、共享主题 token，
+并读取 `appearance.tokens` 设置根节点与 `ConfigProvider`，不再继承 iframe 浏览器缺省样式。小队标题栅格按真实四段信息重排，
+窄窗口只保留名称与来源。真浏览器验收在 1280px 与 390px 下均无横向溢出；两张创建弹层均低于视口，页面滚动距离为 0，
+正文滚动后标题与动作条位移均为 0。实现仍保留旧 slot 作为进程内兼容入口，但独立 surface 不再依赖它。
+
+变异记录：将无 slot 分支改回 `null`，目录用例精确红 1（找不到「研究员」）；移除根节点外观写入，入口契约用例精确红 1；
+两次均逐字节恢复。手工设计缺陷检测对四个界面实现文件返回空结果。
