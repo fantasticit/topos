@@ -1331,3 +1331,15 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [x] Green / Refactor：owner 用可序列化目录画 Agent 列表；入口接入共享主题；小队四段标题与窄窗口列完成重排，弹层继续复用受视口约束的共享实现。
 - [x] Wire：真实 Chromium 验证 1280px / 390px；Agent 25 行、小队 1 行可见，横向溢出为 0，弹层不超视口且页面滚动为 0；设计缺陷检测返回空结果。
 - [x] 变异：无 slot 分支改回空白，目录用例精确红 1；移除根节点外观写入，入口契约精确红 1；均逐字节还原。
+
+### S-APP-31 整页插件界面改为协议注册的嵌入模块（2026-10-12）
+
+- [x] 根因定位：全量 iframe 把「插件实现不进 App bundle」误写成执行域要求，切断主题、portal、滚动与可组合边界；各 owner 的局部 CSS 修复形成第二套壳，无法保持 main UX 等价。
+- [x] UX 初稿与 spec 就绪：智能体、Automation 的亮／暗宽屏与智能体 390px；真实头像、单一页边距、单一滚动 owner、连续工作面；设计源与渲染脚本已归档，状态“初稿／待确认”。
+- [ ] 协议 Red：`execution` 闭集、缺省 isolated、embedded 来源／槽位约束、声明与 contribution 同 owner/generation 对齐；App 目录解析不泄露包路径。
+- [ ] 资源 Red：Host 签发 session-bound ESM URL；Desktop `topos-plugin:` 只代理该短期会话资源；摘要、路径、generation、MIME、CORS、缓存与撤销逐项 fail closed。
+- [ ] App Red：通用加载器不含插件 id 分支；embedded 与 isolated 共用请求 dispatcher、加载失败态和生命周期；卸载调用 disposer，旧 session 请求被拒。
+- [ ] Owner Green：Team、Skill、MCP、External Agent、Automation、Artifact、Assistant Channels、Wiki 的 route／页面级 settings 入口注册自包含 embedded 模块；App 不新增任一插件包依赖。
+- [ ] UX Green：恢复真实头像、列表信息层级、搜索／筛选／详情／编辑等 main 基线能力；删除 owner 根的页面 padding、viewport 高度、不透明页面底与嵌套页面滚动。
+- [ ] Wire：开发桌面端逐页核对智能体、技能、MCP、Agent 运行时、Automation；亮／暗、1440px、390px、键盘、减少动态效果、弹层与右键菜单；记录加载时序与实现验收图。
+- [ ] 变异：至少破坏执行域来源判据、摘要校验、共享 dispatcher 与 disposer 各一次；记录精确红灯数量并逐字节还原。

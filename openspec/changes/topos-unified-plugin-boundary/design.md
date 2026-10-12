@@ -4165,3 +4165,52 @@ petIndependent` 与 `desktop.remember-pet-independent`；Desktop 的 `desktop-pe
 
 变异记录：将无 slot 分支改回 `null`，目录用例精确红 1（找不到「研究员」）；移除根节点外观写入，入口契约用例精确红 1；
 两次均逐字节恢复。手工设计缺陷检测对四个界面实现文件返回空结果。
+
+### 23.30 整页插件界面改为协议注册的嵌入模块（S-APP-31，v1，2026-10-12，状态：初稿／待确认）
+
+**根因裁决**：§12 的安全模型把「插件界面不能进入 App bundle」错误地收窄成「所有插件界面都必须在 iframe」。这两个命题
+并不等价。现有硬切把 `route`、页面级 `settings` 与转录内联界面放进同一种独立文档，直接切断了宿主的主题、字体、弹层根、
+滚动所有权与 React 可组合边界。后续 Skill、MCP、Automation、External Agent 与 Team 分别复制主题令牌、页面 padding、加载壳和
+降级列表，只能得到第二套外壳；截图中的黑底嵌亮壳、双重页边距、右键「Open Frame in New Window」、页面空白、头像丢失与嵌套
+滚动是同一根因的不同表现，不是五个独立 CSS 缺陷。
+
+本节撤销「所有 Surface 一律 iframe」，但**不撤销插件所有权边界**，更不恢复 main 上曾经存在的静态插件表：
+
+1. `PluginSurfaceDeclaration` 新增闭集 `execution: 'embedded' | 'isolated'`，缺省 `isolated` 保持旧插件兼容；同信任、随应用发布的
+   `route` 与页面级 `settings` 声明 `embedded`，转录卡片、输入框附加、会话浮层等需要独立故障或安全边界的界面继续声明
+   `isolated`。Host 对来源与槽位做 fail-closed 校验，第三方或未授信来源不得申请 `embedded`。
+2. 插件激活时仍由自己的 `registrar.register('surface', id, contribution)` 注册实现入口与导出名；manifest 只声明能力上限。Host
+   只在同一 owner、同一 generation 的声明与贡献相符时签发短期 Surface 会话。App 不 import 插件包、不维护插件 id switch，
+   也不接收包路径；它只拿到会话绑定的模块 URL、执行域与协议版本。
+3. `embedded` 入口是自包含 ESM，导出版本化 `mountPluginSurface(container, port)`。App 的通用加载器创建普通 DOM 容器并动态
+   import 签发模块；插件在容器内建立自己的 React root，卸载时返回 disposer。`port` 只暴露现有 schema 校验后的请求、主题、
+   topic 与生命周期能力，不暴露 App store、App React root、原始 sidecar transport 或文件系统对象。App bundle 中仍没有任何
+   插件实现字节。
+4. `isolated` 继续使用 `<iframe sandbox="allow-scripts">` 与一次性 nonce / MessagePort。两种执行域共用同一套 Surface request
+   dispatcher、session token、owner/generation 校验、加载/失败态与排空语义；区别只在模块装载和端口运输，不再复制业务协议。
+5. 嵌入模块资源继续由 Desktop 的 `topos-plugin:` 受控协议交付。Host 在每次请求重新核对 catalog 摘要、owner、generation、
+   session 与包内路径；响应使用精确 MIME、`no-store`、`nosniff`。旧的无会话 `/plugin-asset/<id>/<path>` 不恢复。
+
+**UX 初稿**：S-APP-31 恢复 main 已建立的信息层级，而不恢复它的静态装配。页面标题、宿主正文与插件内容处于同一文档工作面；
+横向页边距只由 `--space-page-inline` 提供一次，纵向滚动只归宿主 `.body`，插件根不再设置 viewport 高度或页面级 padding；真实头像、
+长摘要、弹层与焦点环由 owner 自己渲染，但继承同一主题与 portal 文档。定时任务空态不再出现暗色矩形。窄窗口保持同一信息顺序，
+只隐藏次要元数据，不截断主动作。
+
+![S-APP-31 智能体嵌入 Surface（亮）](assets/ux-embedded-surface-parity-v1-agents-light.png)
+
+![S-APP-31 定时任务嵌入 Surface（暗）](assets/ux-embedded-surface-parity-v1-automation-dark.png)
+
+![S-APP-31 智能体嵌入 Surface（390px）](assets/ux-embedded-surface-parity-v1-agents-narrow-light.png)
+
+完整亮／暗稿还包括 `ux-embedded-surface-parity-v1-{agents,automation}-{light,dark}.png`。可编辑源：
+`assets/embedded-surface-parity-v1.html`；确定性渲染：`assets/render-embedded-surface-parity.mjs`。
+
+**交互与状态**：入口、页签、筛选、添加、编辑、删除、详情与既有 owner 流程不变；加载时使用与最终内容同尺寸的静态骨架，失败时
+保留页面标题与真实重试动作，空态明确说明下一步。插件停用、升级或 Surface 离开当前路由时立即调用 disposer，取消订阅并撤销旧
+session。弹层使用宿主文档 portal，关闭后焦点回到触发控件。模块首次打开按需加载，后续在同一摘要 URL 下复用浏览器模块缓存，
+不得为等待 iframe 握手阻塞首屏。`prefers-reduced-motion` 下取消位移与补间，状态仍由文字、边界和焦点表达。
+
+**验收映射**：智能体覆盖真实头像、Agent／小队切换、长名称、详情与组建弹层；技能覆盖列表而非等高卡片、搜索／来源筛选与长说明；
+MCP 覆盖目录、配置与授权；Agent 运行时覆盖首屏骨架、增量状态与保存；Automation 覆盖空态、列表、编辑与运行记录。每页在亮／暗、
+1440px、390px、键盘与减少动态效果下对照；检查只有一层页边距、一条页面滚动、无 iframe 右键菜单、无背景断层。图片为实现前初稿，
+状态“待确认”，不得写成用户已确认。
