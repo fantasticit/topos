@@ -9,9 +9,8 @@
  * - import 任何带 `toposPlugin` manifest 的 workspace 包——含 `import type`、动态 import、
  *   `require` 与 `vi.mock`。带 manifest 的包名单从 `packages/*\/package.json` 动态生成，不手写。
  *
- * App 的测试树有一批存量（导入插件的 wire 与浏览器入口），由并行进行中的 App 迁移收走；在此
- * 之前它们登记在 `KNOWN_APP_DEBT` 里。**这张表只许缩短**：新增违规当场红，表里的文件不再违规
- * 时同样红，逼着把那一行删掉。
+ * App 测试树曾有一张存量豁免表（`KNOWN_APP_DEBT`），登记的全是桌宠用例；桌宠特性移除
+ * （design §23.28）后它清零并随之删除，此后五棵测试树一律零豁免。
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -30,19 +29,6 @@ const BUNDLES_FILE_NAME = 'topos-plugin-bundles';
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs', '.jsx']);
 const SPECIFIER =
   /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*|\bvi\.mock\s*\(\s*)['"]([^'"]+)['"]/gu;
-
-const KNOWN_APP_DEBT = [
-  'packages/topos-app/test/app/bootstrap/first-paint-seed.test.tsx',
-  'packages/topos-app/test/assets/pets/builtin-atlas.test.ts',
-  'packages/topos-app/test/desktop-pet-video.fixture.tsx',
-  'packages/topos-app/test/features/conversation/model/desktop-pet-catalog.test.ts',
-  'packages/topos-app/test/features/conversation/ui/composer/desktop-pet-webgl.browser.test.ts',
-  'packages/topos-app/test/features/conversation/ui/composer/desktop-pet.test.tsx',
-  'packages/topos-app/test/features/conversation/ui/composer/standalone-desktop-pet.test.tsx',
-  'packages/topos-app/test/integration/appearance-sync.test.ts',
-  'packages/topos-app/test/package/desktop-pet-engine-ownership.test.ts',
-  'packages/topos-app/test/platform/desktop/standalone-pet-window.test.ts',
-] as const;
 
 /** 带 `toposPlugin` manifest 的 workspace 包名。 */
 function manifestPackageNames(): readonly string[] {
@@ -120,15 +106,8 @@ function platformTestTreeViolations(): readonly TestTreeViolation[] {
 }
 
 describe('平台五包测试树与官方插件隔离', () => {
-  it('不读取发行清单、不 import 带 manifest 的插件包（App 存量除外）', () => {
-    const debt = new Set<string>(KNOWN_APP_DEBT);
-    const fresh = platformTestTreeViolations().filter((violation) => !debt.has(violation.file));
-    expect(fresh).toEqual([]);
-  });
-
-  it('App 存量表只许缩短：表里每个文件都仍在违规', () => {
-    const violating = new Set(platformTestTreeViolations().map((violation) => violation.file));
-    expect(KNOWN_APP_DEBT.filter((file) => !violating.has(file))).toEqual([]);
+  it('不读取发行清单、不 import 带 manifest 的插件包', () => {
+    expect(platformTestTreeViolations()).toEqual([]);
   });
 
   it('判据认得出各种 import 形态与清单读取，不误伤平台 API 包', () => {

@@ -12,12 +12,6 @@ import {
   type SkinManifest,
 } from '../../../shared/theme/skin.js';
 import type { ComposerSendShortcut } from '../model/composer-shortcut.js';
-import { listDesktopPets } from './desktop-pet-control.js';
-import {
-  desktopPetChoiceOf,
-  isDesktopPetScale,
-  type InstalledDesktopPet,
-} from '@topos/plugin-desktop-pet/browser';
 
 let composerShortcutHydrationRequestId = 0;
 
@@ -42,13 +36,11 @@ export async function pullAppearance(
   dispatch({ type: 'begin-composer-send-shortcut-hydration', requestId });
   // 两次读盘互不依赖，同时发出去；设置先回来就先把快捷键落地，不等皮肤清单。
   const listing = settled(bridge.call('appearance.theme-packs'));
-  const petListing = settled(listDesktopPets(bridge));
   const stored = await bridge.call('desktop.settings');
   const composerSendShortcut = composerSendShortcutOf(stored);
   dispatch({ type: 'hydrate-composer-send-shortcut', requestId, shortcut: composerSendShortcut });
   const settings = asSettings(stored);
   const skins = asSkins(await listing);
-  dispatch({ type: 'pets', pets: asPets(await petListing) });
   dispatch({ type: 'hydrate-appearance', skins, appearance: settings });
   return { listed: skins.map((skin) => skin.id) };
 }
@@ -70,12 +62,10 @@ export async function adoptAppearance(
   dispatch: (action: PreferenceAction) => void,
 ): Promise<{ listed: readonly string[] }> {
   const listing = settled(bridge.call('appearance.theme-packs'));
-  const petListing = settled(listDesktopPets(bridge));
   const settings = asSettings(await bridge.call('desktop.settings'));
   // 读不出来就抛，理由见 `pullAppearance`。这一条比那一条更要紧：推送**没有第二次
   // 机会**（`pullAppearance` 至少还会随重连再灌一遍），静默清空之后就那样了。
   const skins = asSkins(await listing);
-  dispatch({ type: 'pets', pets: asPets(await petListing) });
   /*
    * **先把清单本身重读一遍。**
    *
@@ -120,12 +110,6 @@ export async function adoptAppearance(
   if (Object.keys(typography).length > 0) {
     dispatch({ type: 'appearance', appearance: typography });
   }
-  if (settings.petVisible !== undefined) {
-    dispatch({ type: 'pet-visibility', visible: settings.petVisible });
-  }
-  if (settings.petScale !== undefined) {
-    dispatch({ type: 'pet-scale', scale: settings.petScale });
-  }
   return { listed: skins.map((entry) => entry.id) };
 }
 
@@ -139,14 +123,7 @@ export async function pushAppearance(bridge: HostBridge, state: AppearanceSnapsh
     codeSize: state.codeSize,
     motion: state.motion,
     fontSmoothing: state.fontSmoothing,
-    petVisible: state.petVisible,
-    selectedPetId: state.selectedPetId,
-    petScale: state.petScale,
   });
-}
-
-function petScalePatch(value: unknown): Pick<StoredAppearance, 'petScale'> {
-  return isDesktopPetScale(value) ? { petScale: value } : {};
 }
 
 function asSettings(value: unknown): StoredAppearance {
@@ -167,17 +144,7 @@ function asSettings(value: unknown): StoredAppearance {
     ...(typeof row.codeSize === 'number' ? { codeSize: row.codeSize } : {}),
     ...(row.motion === 'system' || row.motion === 'reduce' ? { motion: row.motion } : {}),
     ...(typeof row.fontSmoothing === 'boolean' ? { fontSmoothing: row.fontSmoothing } : {}),
-    ...(typeof row.petVisible === 'boolean' ? { petVisible: row.petVisible } : {}),
-    ...(typeof row.selectedPetId === 'string' ? { selectedPetId: row.selectedPetId } : {}),
-    ...petScalePatch(row.petScale),
   };
-}
-
-function asPets(value: unknown): InstalledDesktopPet[] {
-  return (Array.isArray(value) ? value : []).flatMap((entry) => {
-    const pet = desktopPetChoiceOf(entry);
-    return pet?.origin === 'user' ? [{ ...pet, origin: 'user' }] : [];
-  });
 }
 
 function composerSendShortcutOf(value: unknown): ComposerSendShortcut | undefined {

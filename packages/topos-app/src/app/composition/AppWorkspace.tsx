@@ -62,7 +62,6 @@ import {
 import { useHistoryRuns } from '@/app/composition/use-history-durations.js';
 import { useHostActions, usePluginCommandsRetry } from '@/app/composition/use-host-actions.js';
 import { useCatalogInvalidation } from '@/app/composition/use-catalog-invalidation.js';
-import { useCurrentSession } from '@/app/composition/use-current-session.js';
 import { useSessionNotifications } from '@/app/composition/use-notify.js';
 import { useConversationFileState } from '@/app/composition/use-conversation-files.js';
 import { AppShell, ShellTitlebarTools } from '@/app/shell/AppShell.js';
@@ -153,8 +152,7 @@ export function AppWorkspace(props: AppProps) {
    */
   useSessionAttach(conversationService, state.currentSessionId);
   const composerShortcutSaver = composerShortcutSaverOf(bridge, dispatchLive);
-  const desktopPreferences = desktopPreferencePortsOf(bridge, dispatchLive, live.capabilities);
-  const petEnabled = desktopPreferences.desktopPetEnabled;
+  const desktopPreferences = desktopPreferencePortsOf(bridge, dispatchLive);
   const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
   const retryPluginCommands = usePluginCommandsRetry(bridge, dispatchLive);
   useCatalogInvalidation(bridge, live.openedWorkspaceId ?? '', live.catalogRevision, dispatchLive);
@@ -183,10 +181,9 @@ export function AppWorkspace(props: AppProps) {
     bridge,
     bootstrapped: live.bootstrapped,
     keepAwake: live.keepAwake,
-    petIndependent: live.petIndependent,
     dispatch: dispatchLive,
   });
-  const current = useCurrentSession(state, sessions, dispatch, appearanceFailed, petEnabled);
+  const current = sessions.find((session) => session.sessionId === state.currentSessionId);
   const historicalRuns = useHistoryRuns(bridge, state.currentSessionId, state.workspaceId);
   const transcript = transcriptOf(live.transcripts, state.currentSessionId, props.transcript);
   const workspaces = live.connected ? live.workspaces : (props.workspaces ?? NO_WORKSPACES);

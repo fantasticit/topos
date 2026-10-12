@@ -16,12 +16,4 @@ export const PREFERENCES_TEST_TARGETS = [
       'test/integration/settings-frame.test.tsx',
     ],
   ],
-  [
-    'packages/topos-app/src/features/preferences/ui/PetCenter.tsx',
-    ['test/integration/pet-settings.test.tsx', 'test/integration/desktop-settings-wire.test.tsx'],
-  ],
-  [
-    'packages/topos-app/src/features/preferences/ui/pet-center.module.css',
-    ['test/integration/pet-settings.test.tsx'],
-  ],
 ];

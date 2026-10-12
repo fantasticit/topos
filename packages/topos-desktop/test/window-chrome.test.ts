@@ -19,6 +19,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const conf = JSON.parse(readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')) as {
   app: {
     windows: readonly {
+      readonly label?: string;
       readonly titleBarStyle?: string;
       readonly hiddenTitle?: boolean;
       readonly decorations?: boolean;
@@ -46,8 +47,8 @@ describe('沉浸式标题栏', () => {
     });
   });
 
-  it('主窗口保留系统边框，独立桌宠窗口明确移除边框', () => {
-    expect(windows.map((one) => one.decorations ?? true)).toEqual([true, false]);
+  it('只有一个主窗口，且保留系统边框', () => {
+    expect(windows.map((one) => [one.label, one.decorations ?? true])).toEqual([['main', true]]);
   });
 
   it('Windows 平台配置完整复写窗口并只关闭主窗口系统标题栏', () => {

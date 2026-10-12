@@ -25,27 +25,6 @@
         "decorations": true,
         "transparent": false,
         "backgroundColor": "#F1F1F3"
-      },
-      {
-        "label": "desktop-pet",
-        "title": "小搭桌宠",
-        "url": "index.html?surface=desktop-pet",
-        "width": 248,
-        "height": 292,
-        "minWidth": 248,
-        "minHeight": 234,
-        "maxWidth": 824,
-        "maxHeight": 868,
-        "dragDropEnabled": false,
-        "resizable": false,
-        "decorations": false,
-        "transparent": true,
-        "backgroundColor": "#00000000",
-        "alwaysOnTop": true,
-        "skipTaskbar": true,
-        "shadow": false,
-        "visible": false,
-        "focus": false
       }
     ],
     "security": {

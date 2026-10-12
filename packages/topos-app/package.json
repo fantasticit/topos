@@ -53,7 +53,6 @@
     "@topos/core": "workspace:*",
     "@topos/doctor": "workspace:*",
     "@topos/plugin-contract": "workspace:*",
-    "@topos/plugin-desktop-pet": "workspace:*",
     "@topos/ui": "workspace:*",
     "antd": "^6.6.0",
     "dayjs": "^1.11.11",

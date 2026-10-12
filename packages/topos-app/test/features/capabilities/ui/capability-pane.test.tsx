@@ -315,8 +315,8 @@ describe('能力块列表', () => {
             activationDescription: '更改立即生效。',
           },
           {
-            id: 'desktop-pet',
-            packageName: '@topos/plugin-desktop-pet',
+            id: 'live-overlay',
+            packageName: '@fixture/live-overlay',
             enabled: true,
             selfEnabled: true,
             requires: [],
@@ -328,7 +328,7 @@ describe('能力块列表', () => {
     );
 
     expect(rowOf('live-sync')?.getAttribute('data-capability-effect')).toBe('immediate');
-    expect(rowOf('desktop-pet')?.getAttribute('data-capability-effect')).toBe('immediate');
+    expect(rowOf('live-overlay')?.getAttribute('data-capability-effect')).toBe('immediate');
     expect(rowOf('fixture-foundation')?.getAttribute('data-capability-effect')).toBe('next-run');
   });
 

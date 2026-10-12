@@ -42,8 +42,6 @@ import type { AgentEnvelope, SessionPhase } from '../../platform/host/contracts/
 export interface LiveState {
   /** 锁屏后是否阻止设备因空闲睡眠。 */
   readonly keepAwake: boolean;
-  /** 关闭主窗口后是否保留后台服务与桌面宠物。 */
-  readonly petIndependent: boolean;
   /** 是否发送任务状态的桌面通知。 */
   readonly clientNotifications: boolean;
   /**
@@ -186,7 +184,6 @@ export type LiveAction =
       readonly userName?: string | undefined;
       readonly nameSkipped?: boolean | undefined;
       readonly keepAwake?: boolean | undefined;
-      readonly petIndependent?: boolean | undefined;
       readonly clientNotifications?: boolean | undefined;
       /** 首轮拉取走完时置一次。**只置不清**——断线重连不该让引导页重新闪一遍。 */
       readonly bootstrapped?: true | undefined;
@@ -253,7 +250,6 @@ export function localPagePreviewOf(
 export function emptyLive(): LiveState {
   return {
     keepAwake: false,
-    petIndependent: false,
     clientNotifications: true,
     sessions: [],
     queues: {},

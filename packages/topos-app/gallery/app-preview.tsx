@@ -22,7 +22,6 @@ import 'antd/dist/reset.css';
 import { withComposerAddon } from './composer-addon-preview.js';
 import { conversationPreview } from './conversation-preview.js';
 import { EXPERTS, MARKDOWN_BODY, SKILLS } from './fixtures.js';
-import { PREVIEW_PETS } from './preview-pets.js';
 import {
   createPreviewPluginFixture,
   PREVIEW_FILE_OWNER,
@@ -243,7 +242,6 @@ const MODELS: readonly ListedModel[] = [
  */
 function previewBridge() {
   const plugins = createPreviewPluginFixture({
-    pets: PREVIEW_PETS,
     retrieve: { mediaType: 'text/markdown', bytes: PREVIEW_MD },
     thumbnail: { state: 'ready', mediaType: 'image/png', bytes: PREVIEW_PNG },
     files: LIBRARY,

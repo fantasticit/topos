@@ -12,11 +12,6 @@ export {
 export { ComposerDock } from '@/features/conversation/ui/composer/ComposerDock.js';
 export { type ComposerDockProps } from '@/features/conversation/ui/composer/ComposerDock.js';
 export { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
-export { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
-export {
-  StandaloneDesktopPet,
-  type StandaloneDesktopPetSnapshot,
-} from '@/features/conversation/ui/composer/StandaloneDesktopPet.js';
 export { ComposerAnswer } from '@/features/conversation/ui/requests/ComposerAnswer.js';
 export { ComposerQueue } from '@/features/conversation/ui/queue/ComposerQueue.js';
 export { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';

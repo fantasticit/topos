@@ -12,7 +12,6 @@ const ROWS = [
 
 function fixture() {
   return createPreviewPluginFixture({
-    pets: ['pet'],
     retrieve: { bytes: 'body' },
     thumbnail: { state: 'ready' },
     files: ROWS,
@@ -32,7 +31,7 @@ describe('整壳预览的插件控制分派', () => {
 
   it('错误 owner、未声明方法与畸形信封一律拒绝', () => {
     const rejected = [
-      { pluginId: 'fixture.desktop-pet', method: 'files.read' },
+      { pluginId: 'fixture.other', method: 'files.read' },
       { pluginId: PREVIEW_FILE_OWNER, method: 'files.unknown' },
       undefined,
     ];

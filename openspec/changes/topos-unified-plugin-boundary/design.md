@@ -1828,8 +1828,11 @@ surface 和重连契约。browser-only 不在本 change 的实现或验收范围
 
 ### 23.4 其余裁决（2026-10-07 用户裁决）
 
-- **Desktop Pet（C9）本轮延后**：台账该行保持「待迁出」并列入已知欠账；D1 的删包终验跳过它。
-  通用插件窗口能力、透明叠加实证与 signed companion 留待另立 change；
+- ~~**Desktop Pet（C9）本轮延后**：台账该行保持「待迁出」并列入已知欠账；D1 的删包终验跳过它。
+  通用插件窗口能力、透明叠加实证与 signed companion 留待另立 change；~~
+  **用户裁决（2026-10-11）：丢弃桌宠特性，C9 取消。** 不做通用插件窗口能力、透明叠加实证与 signed
+  companion，也不迁出；插件包与五平台包里的全部残留整块删除，台账该行记为「已移除」。用户盘上已有的宠物
+  数据与偏好保留、不读、不迁移。界面初稿与实现记录见 §23.28；`diagnostics/hardcut-c9-d1.md` 的 C9 部分随之作废；
 - **`<ws>/work/` 旧工作项**中的裸 `subagent`/`member` assignee 不兼容：读到即给出明确错误、不执行、
   不迁移；
 - **CLI `TOPOS_TEAM` 删除**，不改名；召唤改由插件经开放召唤引用提供；
@@ -3988,3 +3991,58 @@ D1 横切收尾里与插件界面 / 插件调用面相关的四件，均为平�
 ![S-APP-29 实现验收 390px（亮）](assets/ux-d1-capability-card-impl-narrow-light.png)
 
 **`@topos/ui` 成员语义（同片，非界面）**：见 tasks §10.15 已知口子更新；不改任何像素。
+
+### 23.28 移除桌面宠物：可见入口 UX 初稿（S-APP-30，v1，2026-10-11，状态：初稿）
+
+依据：用户裁决（2026-10-11）丢弃桌宠特性、C9 取消（§23.4）。本节只管用户看得见的那一半；包、Desktop 原生窗口与
+命令、Host 配置字段等非界面删除见实现记录。
+
+现状 → 目标（局部图，不重画整页；虚线框为删除的元素，其余元素外观不变、相邻元素顺次补位）：
+
+1. **「插件」页 · 内置插件**：「桌面宠物」整张卡消失，不留停用态、不留占位；
+2. **设置导航**：插件贡献的「桌面宠物」设置项与其页面一并消失，导航不留空入口；
+3. **输入框旁的宠物**：插件贡献的 composer 附加界面消失，输入框宽度与工具条不变；
+4. **桌面上的独立宠物窗口**：桌面端不再创建该窗口；关闭主窗口时是隐藏还是退出，只由既有的「后台运行」设置决定
+   （此前「桌宠独立运行且可见」也会让关闭只隐藏，该分支随之删除）。
+
+![S-APP-30 现状 / 目标（亮）](assets/ux-remove-desktop-pet-v1-light.png)
+![S-APP-30 现状 / 目标（暗）](assets/ux-remove-desktop-pet-v1-dark.png)
+![S-APP-30 现状 / 目标 390px（亮）](assets/ux-remove-desktop-pet-v1-narrow-light.png)
+
+设计源：`assets/remove-desktop-pet-v1.html`（引用 App 主题 token），渲染脚本 `assets/render-remove-desktop-pet.mjs`
+（亮 / 暗 / 390px，自检无横向溢出）。
+
+交互约定：无新增交互、无新状态。入口整体删除而非禁用，因此不存在空态、禁用态或错误态需要新画；用户此前保存的宠物
+数据与偏好留在磁盘上不删除、也不再读取，界面上不出现任何关于它们的提示（与 §23.3 旧会话目录同一处置）。
+验收映射：亮 / 暗、390px 窄窗口无横向溢出；「插件」页与设置导航的键盘焦点顺序只是少了被删的那一项；不含规则判定
+不了的产品问题。
+
+#### 23.28 实现记录（2026-10-11，分支 `feat/remove-desktop-pet`）
+
+初稿提交在前（`29d979dd5`），删除在后，先后由 git 历史证明。界面上四处入口全部是「整体删除」：插件卡与设置项本来
+由清单贡献，插件包与发行条目删除后自然消失；输入框附加界面同理；独立窗口随 Desktop 的静态窗口一起删除。没有新增
+任何可见元素，因此实现验收按初稿逐项核对删除即可，不另截实现图。
+
+- **删除面**：`@topos/plugin-desktop-pet` 整包（含 287 个 LFS 对象）与发行条目；App 的宠物组件、引擎钩子、
+  独立窗口桥、偏好同步、状态字段与首帧缓存字段、gallery 宠物夹具；Host 的 `petVisible/selectedPetId/petScale/
+petIndependent` 与 `desktop.remember-pet-independent`；Desktop 的 `desktop-pet` 窗口（两份配置）、能力边界里的窗口
+  标签、8 条宠物命令与独立运行开关、`desktop_pet_pointer.rs`、透明度强制与只为它存在的 `objc2-app-kit` /
+  `objc2-web-kit`（`show_main_window` 不再暴露给页面），关窗策略收敛为「后台运行且托盘在」才隐藏；
+  `build-sidecar` 的 `sidecarAssets` 退出口；`tools/pet-video` 与宠物发布 / 审计 / 拼条脚本、`docs/topos-pet-publishing.md`、
+  根脚本 `pet:*`、`create-desktop-pet` 技能与 `publish-pet.mjs`（连同只服务它们的 `sharp`、`ffmpeg-static`）；
+  验收包的桌宠所有权用例；`.gitattributes` 中的 LFS 规则；平台测试树门禁 `KNOWN_APP_DEBT` 十条清零后删表。
+- **用户数据**：盘上不删任何东西。`<数据根>/desktop/pets/`、文档区 `plugin-settings/desktop-pet.json` 与
+  `plugins/desktop-pet/` 不再有读者；`desktop/config.json` 里的遗留字段读取时静默忽略，写配置改为垫在盘上原样对象
+  之上，因此无关写入不会抹掉它们（Host 用例钉住，去掉垫底或外观垫底各精确红 1 条）。`topos.first-paint.v2` 只是绘制
+  缓存，读取时忽略宠物字段、不抬版本，下次写回时自然消失；`topos.desktop-pet.snapshot` 不再读写。
+  `desktop.remember-pet-independent` 此后按未知方法拒绝。
+- **台账**：Desktop Pet 行记为「已移除」（不是「关闭」：关闭指迁出后平台零引用，这里是特性不再存在）；
+  `platform-plugin-ownership` 认这一状态，并要求该包确实不在仓里（反转判据精确红 1 条）。
+- **验证**：全仓 build / typecheck / lint 通过；`pnpm -r test` 41 个包全过（App 488 文件 2978 条、Host 211 / 1183、
+  验收 186 / 738、Desktop vitest 147 + cargo 91）；`pnpm -r test:coverage` 全过（Host 93.42 / 89.21 / 96.17 / 93.42，
+  阈值 93 / 87 / 95 / 93）；`pnpm test:tools` 239 条；App 与 Team 的 `test:browser` 103（1 跳过）与 4 条；
+  `node tools/verify-plugin-removal.mjs --empty` 结论通过；锁文件 `prettier --check` 与 `--frozen-lockfile --offline` 通过。
+- **体积（macOS aarch64 本机包，ad-hoc 签名，`codesign --verify --deep --strict` 退 0）**：`小搭.app` 2.0 GB（`du -sk`
+  2,076,876 KB）→ 597 MB（610,840 KB）；主程序 `topos-desktop` 514,919,392 → 22,913,728 字节；`plugin-catalog/` 1.3 GB →
+  332 MB；签名封存文件 28,073 → 26,965。tauri 的 `bundle_dmg.sh` 在本机无界面环境下失败（Finder 排版步骤），dmg 改用
+  `hdiutil create -format UDZO` 直出作近似：307,834,662 字节（此前 tauri dmg 1,672,625,607 字节；两者布局不同，只作量级对比）。

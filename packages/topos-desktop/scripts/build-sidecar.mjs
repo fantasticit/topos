@@ -275,7 +275,7 @@ function desktopCatalogPackageNames() {
 /**
  * 生成独立 catalog 物理根；插件字节不再靠 Host 依赖闭包进入 sidecar。
  *
- * **三元组必须传下来**：catalog 的依赖闭包里有按平台分发的原生包（sharp、koffi），
+ * **三元组必须传下来**：catalog 的依赖闭包里有按平台分发的原生包（如 koffi），
  * 不传就按构建机裁决——交叉打 Windows 包时装进去的是 darwin-arm64 的 Mach-O。
  */
 export async function stagePluginCatalog(target = PLUGIN_CATALOG_DIR, triple = hostTriple()) {
@@ -351,21 +351,6 @@ function runtimeWorkspacePackages() {
  */
 const PACKAGE_PARTS = Object.freeze(['package.json', 'dist', 'prompts', 'assets']);
 
-/**
- * 每个工作区包在 sidecar 里需要的部分。
- *
- * 大多数插件的 `assets/` 是 Node 运行时资产（内置技能、团队等），
- * 必须跟着 sidecar。桌宠高帧素材则只由 `./browser` 入口在 Vite 构建时消费；
- * 再拷进 sidecar 会把同一批 458 MB 图像重复分发，后台进程却一张都不读。
- * 因此由包清单显式声明 `topos.sidecarAssets: false`；默认仍然保守地携带。
- */
-function packagePartsOf(packageRoot) {
-  const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
-  return manifest.topos?.sidecarAssets === false
-    ? PACKAGE_PARTS.filter((part) => part !== 'assets')
-    : PACKAGE_PARTS;
-}
-
 /** 浏览器 surface 由独立插件目录分发；sidecar 只携带 Node 运行时代码。 */
 function nodeRuntimePartFilter(partRoot, part) {
   if (part !== 'dist') {
@@ -421,7 +406,7 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
     }
     const from = path.join(repoRoot, 'packages', one.dir);
     const into = path.join('node_modules', ...one.name.split('/'));
-    for (const part of packagePartsOf(from)) {
+    for (const part of PACKAGE_PARTS) {
       const partRoot = path.join(from, part);
       if (await exists(partRoot)) {
         await cp(partRoot, path.join(target, into, part), {

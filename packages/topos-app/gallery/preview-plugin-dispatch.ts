@@ -108,20 +108,9 @@ export const PREVIEW_PLUGIN_CATALOG = [
       { id: 'members', title: '当前小队成员', hint: '小队成员', list: PREVIEW_MENTION_METHOD },
     ],
   },
-  {
-    id: 'fixture.desktop-pet',
-    version: '0.0.1',
-    digest: 'sha256:desktop-pet',
-    source: 'bundled',
-    state: 'active',
-    capability: { title: '桌面宠物', description: '桌面宠物目录', icon: null },
-    controls: ['desktop-pet.pets.list'],
-    surfaces: [],
-  },
 ] as const;
 
 export function createPreviewPluginFixture(input: {
-  readonly pets: unknown;
   readonly retrieve: unknown;
   readonly thumbnail: unknown;
   readonly files: readonly PreviewFileRow[];
@@ -132,9 +121,6 @@ export function createPreviewPluginFixture(input: {
     catalog: PREVIEW_PLUGIN_CATALOG,
     call(params: unknown): unknown {
       const call = params as { pluginId?: unknown; method?: unknown; params?: unknown } | undefined;
-      if (call?.pluginId === 'fixture.desktop-pet' && call.method === 'desktop-pet.pets.list') {
-        return input.pets;
-      }
       if (call?.pluginId === PREVIEW_MENTION_OWNER && call.method === PREVIEW_MENTION_METHOD) {
         const summoned = (call.params as { summon?: unknown } | undefined)?.summon !== undefined;
         return { items: summoned ? (input.mentions ?? []) : [] };

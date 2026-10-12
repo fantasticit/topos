@@ -1,10 +1,6 @@
 import { useMemo } from 'react';
 
-import {
-  firstPaintSurfaces,
-  useFirstPaintHint,
-  type FirstPaintPetHint,
-} from '@/app/bootstrap/first-paint.js';
+import { firstPaintSurfaces, useFirstPaintHint } from '@/app/bootstrap/first-paint.js';
 import { activeCatalogSurfaces } from '@/features/capabilities/data/index.js';
 import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 import type { MainRoute } from '@/app/routing/nav.js';
@@ -50,7 +46,7 @@ interface PluginNavSource {
   readonly bootstrapped: boolean;
 }
 
-interface FirstPaintVisualHint extends FirstPaintPetHint {
+interface FirstPaintVisualHint {
   readonly scheme: ColorScheme;
 }
 
@@ -94,7 +90,6 @@ export function usePluginNav(
         })),
       [surfaces],
     ),
-    visual,
     source.bootstrapped && appearanceReady,
   );
   return useMemo(

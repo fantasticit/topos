@@ -86,13 +86,6 @@ export async function setBackgroundEnabled(
   await invokeRequired(globals, 'set_background_enabled', { enabled });
 }
 
-export async function setDesktopPetIndependent(
-  globals: DesktopSystemGlobals,
-  enabled: boolean,
-): Promise<void> {
-  await invokeRequired(globals, 'set_desktop_pet_independent', { enabled });
-}
-
 export async function setAutostart(globals: DesktopSystemGlobals, enabled: boolean): Promise<void> {
   await invokeRequired(globals, 'set_autostart', { enabled });
 }

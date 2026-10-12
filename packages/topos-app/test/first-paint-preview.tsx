@@ -79,20 +79,10 @@ const PLUGINS = [
       },
     ],
   })),
-  {
-    id: '@fixture/desktop-pet',
-    version: '1.0.0',
-    digest: 'sha256:desktop-pet',
-    source: 'bundled',
-    state: 'active',
-    capability: { title: '桌面伙伴', description: '桌面伙伴', icon: null },
-    controls: ['desktop-pet.pets.list'],
-    surfaces: [],
-  },
 ];
 
 const bridge: HostBridge = {
-  async call(method, params) {
+  async call(method) {
     if (method === 'desktop.settings') {
       // 带上称呼：不带的话引导页会盖住整屏，而这一页要量的是外壳自己。
       return later({ appearance: { scheme }, displayName: '示例用户' });
@@ -101,11 +91,7 @@ const bridge: HostBridge = {
       return later(PLUGINS);
     }
     if (method === 'plugin.call') {
-      const call = params as Readonly<Record<string, unknown>> | undefined;
-      if (call?.pluginId !== '@fixture/desktop-pet' || call.method !== 'desktop-pet.pets.list') {
-        throw new Error('首屏夹具收到了未声明的插件控制调用。');
-      }
-      return later([]);
+      throw new Error('首屏夹具收到了未声明的插件控制调用。');
     }
     if (method === 'workspace.list') {
       return later([{ id: 'main', name: '示例工作区' }]);
