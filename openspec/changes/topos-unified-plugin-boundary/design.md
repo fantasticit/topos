@@ -924,6 +924,13 @@ S-MCP-02 约定：
 - 连接器两列、管理入口、配置与重新连接操作保持现状；720px 以下仍切换为单列；
 - 加载、空态、失败态与管理子页沿用同一透明根面和同一外观令牌，不得只修成功目录态。
 
+实现记录（2026-10-12）：MCP route 与配置请求 surface 均在首次渲染前读取
+`appearance.tokens`，把明暗、字号与字体平滑落到文档根，并通过 `@topos/ui` 的共享
+`antdTheme` 驱动 Ant Design。独立 surface CSS 删除自有亮暗色板和系统主题媒体查询；route 根
+删除第二圈页面级 padding，HTML、body 与根节点保持透明。新增包内外观接缝与页边距守卫；将
+route padding 故意改回 `0 20px` 后精确红 1 条，逐字节还原后全包测试、类型、lint 与 surface
+构建通过。初稿状态仍为待确认，不把实现记录冒充用户确认。
+
 迁移约定：
 
 - MCP 插件声明一个 `route` surface；App 只从 catalog 生成导航并托管通用 iframe，不保存插件 id、
