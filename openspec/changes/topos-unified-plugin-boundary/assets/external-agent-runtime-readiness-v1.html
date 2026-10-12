@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S-EXT-01 Agent 运行时首屏与页边距初稿</title>
+    <script>
+      const params = new URLSearchParams(location.search);
+      document.documentElement.dataset.scheme = params.get('scheme') === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.state = params.get('state') === 'loading' ? 'loading' : 'ready';
+    </script>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { min-height: 100%; margin: 0; background: hsl(var(--workspace-surface)); color: hsl(var(--foreground)); font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+      body { padding: var(--space-page-title-block) var(--space-page-inline) var(--space-page-block); }
+      h1, h2, p { margin: 0; }
+      h1 { font-size: 24px; font-weight: 650; letter-spacing: -0.022em; }
+      .surface { display: grid; gap: var(--space-tab-body); margin-top: var(--space-page-block); background: transparent; }
+      .intro { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: hsl(var(--foreground) / 0.72); font-size: var(--fs-sm); }
+      .info { display: grid; width: 32px; height: 32px; flex: none; place-items: center; border: 0; border-radius: var(--radius-control); background: transparent; color: hsl(var(--foreground) / 0.72); font: inherit; }
+      .info:focus-visible { outline: 2px solid hsl(var(--focus-ring)); outline-offset: 2px; }
+      .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-card); }
+      .card { display: grid; min-height: 278px; grid-template-rows: auto auto auto 1fr; gap: 20px; padding: 20px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); background: var(--surface-content); }
+      .head { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+      .mark { display: grid; width: 40px; height: 40px; place-items: center; border-radius: var(--radius-control); background: hsl(var(--muted)); font-weight: 700; }
+      .identity { display: grid; gap: 4px; }
+      h2 { font-size: var(--fs-base); }
+      .status, label { color: hsl(var(--foreground) / 0.65); font-size: var(--fs-xs); }
+      label { display: grid; gap: 6px; }
+      input { min-height: 38px; padding: 6px 12px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); background: hsl(var(--card)); color: hsl(var(--foreground)); font: inherit; }
+      .toggle { width: 34px; height: 20px; border-radius: 999px; background: hsl(var(--foreground)); }
+      .toggle::after { display: block; width: 16px; height: 16px; margin: 2px 2px 2px auto; border-radius: 50%; background: hsl(var(--background)); content: ''; }
+      .loading-card { grid-template-rows: 40px repeat(2, 58px) 1fr; }
+      .bar { border-radius: var(--radius-control); background: hsl(var(--muted)); }
+      .loading-card .bar:nth-child(1) { width: 44%; }
+      .loading-card .bar:nth-child(2), .loading-card .bar:nth-child(3) { width: 100%; }
+      .loading-card .bar:nth-child(4) { width: 24%; height: 32px; align-self: end; }
+      [data-state='loading'] .ready, [data-state='ready'] .loading { display: none; }
+      .caption { color: hsl(var(--subtle)); font-size: var(--fs-xs); }
+      @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <h1>Agent 运行时</h1>
+    <main class="surface">
+      <header class="intro"><p>在对话中 @ 选择 Agent，使用本机登录配置。</p><button class="info" type="button" aria-label="Agent 运行时使用说明">ⓘ</button></header>
+      <section class="grid ready" aria-label="Agent 运行时配置">
+        <article class="card"><div class="head"><span class="mark" aria-hidden="true">C</span><div class="identity"><h2>Claude Code</h2><span class="status">版本不兼容 · 检查于 10/11 19:44</span></div><span class="toggle" aria-hidden="true"></span></div><label>程序路径<input value="claude" readonly /></label><label>模型<input value="跟随 CLI 默认" readonly /></label></article>
+        <article class="card"><div class="head"><span class="mark" aria-hidden="true">O</span><div class="identity"><h2>Codex</h2><span class="status">版本不兼容 · 检查于 10/11 19:44</span></div><span class="toggle" aria-hidden="true"></span></div><label>程序路径<input value="codex" readonly /></label><label>模型<input value="gpt-6-astra" readonly /></label></article>
+      </section>
+      <section class="grid loading" aria-label="正在加载 Agent 运行时配置" aria-busy="true">
+        <article class="card loading-card"><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span></article>
+        <article class="card loading-card"><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span></article>
+      </section>
+      <p class="caption">S-EXT-01 · v1 · 2026-10-12 · UX 初稿 · 待确认</p>
+    </main>
+  </body>
+</html>

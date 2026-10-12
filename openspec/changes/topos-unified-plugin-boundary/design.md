@@ -3092,6 +3092,27 @@ External 条目。
 受平台标识残留阻塞（台账）；Team「Agent 运行时」页签结构（独立页里本就隐藏）随 Team 自行收；授权行目录无原生选择器；恢复空窗依赖
 owner 主动发布首个快照。
 
+#### Agent 运行时档案页首屏修订（S-EXT-01，v1，2026-10-12，UX 初稿，待确认）
+
+用户实机截图暴露两处迁移回归：宿主 route 已提供页面级边距，owner surface 又重复提供一层，导致说明行和卡片相对标题二次缩进；
+surface 又在外观读取完成、React 挂载之后才读取档案，首屏请求被串行化，等待时还把尚未返回的列表误画成空态。
+
+可编辑设计源为 `assets/external-agent-runtime-readiness-v1.html`，确定性渲染脚本为
+`assets/render-external-agent-runtime-readiness.mjs`。初稿保持既有两列配置卡与信息密度，只修正接缝与加载顺序：
+
+- 宿主是页面标题、工作面和页面级边距的唯一来源；surface 根透明且不再提供页面级 padding，说明行、卡片与宿主标题共用同一左边界；
+- surface 建立连接后并发读取外观与档案；档案未就绪时画与最终两列卡片同栅格、同尺寸的静态骨架，`aria-busy=true`，不画旋转器；
+- 骨架原位替换为真实卡片；只有档案请求成功且列表确实为空时才显示空态，失败沿用 S-APP-15 的局部三段式错误；
+- 减少动态效果下原位即时替换；常规档位也不为首屏内容增加逐卡入场动画。
+
+![S-EXT-01 加载态（亮）](assets/ux-external-agent-runtime-readiness-v1-loading-light.png)
+
+![S-EXT-01 内容态（亮）](assets/ux-external-agent-runtime-readiness-v1-ready-light.png)
+
+![S-EXT-01 加载态（暗）](assets/ux-external-agent-runtime-readiness-v1-loading-dark.png)
+
+![S-EXT-01 内容态（暗）](assets/ux-external-agent-runtime-readiness-v1-ready-dark.png)
+
 ### 23.16 转录文件块 C3b（U14 `files` 文件块，2026-10-09）
 
 **原语**。`DisplayBlock` 增第五种 `{ kind: 'files', files: DisplayFile[] }`，`DisplayFile =

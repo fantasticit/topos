@@ -355,6 +355,7 @@ SHALL 与现状截图视觉等价，`S-APP-07d` 所列三处修正（`pending` �
 - **AND** 归属插件已启用但尚未就绪时 SHALL 显示中性过渡态、保留草稿并禁用发送（`S-APP-13c`）
 - **AND** 本代认领者尚未发布过队列快照时，平台 SHALL 推断为「尚未发布」并显示恢复占位，SHALL NOT 显示空态文案或隐藏排队条（`S-APP-14`）
 - **AND** 档案页 SHALL 为 External 自有的 `route` 页面；加载中、失败、停用三态 SHALL 复用 §23.7 / §23.13 的通用实现（`S-APP-15`）；新建任务不复用已绑定会话 SHALL 与现状等价（`S-APP-16`）
+- **AND** 档案页 SHALL 遵循 `S-EXT-01`（design §23.15）：宿主 SHALL 是页面级边距的唯一来源；连接建立后 SHALL 并发读取外观与档案；档案未就绪时 SHALL 显示与最终卡片同栅格的静态骨架且 SHALL NOT 显示空态，只有成功返回空列表后才显示空态
 - **AND** 插件目录中存在已停用、且声明了 `@` 收件人扩展的插件时，`@` 候选列表底部 SHALL 显示一行含该插件显示名的提示，说明 `@` 将作为普通文字发送，并给出「前往「插件」页」；该提示 SHALL NOT 拦截发送或进入转录（`S-APP-17`，用户裁决）
 - **AND** 亮色、暗色、1280px、390px、键盘焦点、长文本与减少动态效果 SHALL 分别对照验证
 
@@ -365,6 +366,10 @@ SHALL 与现状截图视觉等价，`S-APP-07d` 所列三处修正（`pending` �
 ![S-APP-14 宿主重启后的恢复占位（亮）](../../assets/ux-external-agent-surfaces-v2-s14-light.png)
 
 ![S-APP-17 @ 候选列表底部提示（亮）](../../assets/ux-external-agent-surfaces-v2-s17-light.png)
+
+![S-EXT-01 Agent 运行时首屏加载态（亮）](../../assets/ux-external-agent-runtime-readiness-v1-loading-light.png)
+
+![S-EXT-01 Agent 运行时内容态（亮）](../../assets/ux-external-agent-runtime-readiness-v1-ready-light.png)
 
 #### Scenario: 消息通道 surface 行为等价迁移
 
