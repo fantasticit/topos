@@ -419,6 +419,35 @@ SHALL 与现状截图视觉等价，`S-APP-07d` 所列三处修正（`pending` �
 - **AND** 已有上一次成功结果时 SHALL 保留并标明其为上一次读取的结果，不得以空表覆盖
 - **AND** 重试 SHALL 再次调用 `plugin.commands`；成功后提示 SHALL 消失
 
+### Requirement: 智能体 owner surface 必须自行渲染目录
+
+Team 插件的隔离 route surface SHALL 仅从跨边界目录数据渲染 Agent 与 Agent 小队，SHALL NOT 依赖宿主注入 React 节点、
+渲染函数或其它不可序列化 UI。S-TEAM-01（design §23.29，UX 初稿 v1，2026-10-12，状态：初稿；可编辑源
+`assets/agent-catalog-owner-surface-v1.html`）约束两个目录与组建小队弹层。
+
+![S-TEAM-01 Agent 目录（亮）](../../assets/ux-agent-catalog-owner-surface-v1-agents-light.png)
+
+![S-TEAM-01 Agent 小队目录（亮）](../../assets/ux-agent-catalog-owner-surface-v1-teams-light.png)
+
+![S-TEAM-01 组建小队弹层（亮）](../../assets/ux-agent-catalog-owner-surface-v1-modal-light.png)
+
+#### Scenario: 目录数量与正文来自同一份跨边界数据
+
+- **GIVEN** `catalog.read({ kind: 'summons' })` 返回 Agent 与 Agent 小队
+- **WHEN** Team 的隔离 route surface 完成加载
+- **THEN** 页签数量与正文 SHALL 从同一份目录求得，任一项均不得因宿主未提供 React slot 而缺席
+- **AND** Agent 与小队 SHALL 使用同一套列表层级，不得一档为空、一档退化成另一套卡片或裸列表
+- **AND** 加载、空列表与读取失败 SHALL 分别有可辨状态，均不得呈现为无说明的空白正文
+
+#### Scenario: 组建小队弹层受视口约束
+
+- **GIVEN** 用户从 Agent 小队页签打开组建小队弹层
+- **WHEN** 窗口为 1280px 或 390px，且表单或候选 Agent 超出首屏
+- **THEN** 标题与底部动作 SHALL 固定，弹层正文 SHALL 是唯一的外层滚动容器
+- **AND** 弹层 SHALL 不高于可视区域、不得产生横向溢出，窄窗口 SHALL 改为单列
+- **AND** Esc、取消与关闭 SHALL 只关闭当前浮层并把焦点交回触发按钮
+- **AND** 亮色、暗色、长名称、长摘要、键盘与减少动态效果 SHALL 分别对照验证
+
 ### Requirement: app effect 不依赖 surface
 
 app SHALL 在 host 连接层处理版本化通用 app effects，不要求对应插件 surface 已打开。处理器 SHALL

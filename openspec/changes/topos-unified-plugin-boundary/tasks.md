@@ -1322,3 +1322,12 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **owner 缺席时原生事件回放降为通用条目**（B1 引入）：canonical fallback 删除后，`work.injected` /
   `subagent.report` / `member.wakeup` 在 owner 停用的会话回放里不再是结构化条目；无回执的插件工具原样
   显示名字。这是 §15 允许的降级，C 阶段各 owner 改写成携带内联判定的扩展事件后消失。
+
+### S-TEAM-01 智能体 owner surface 目录修复（2026-10-12）
+
+- [x] 根因定位：Agent 数量来自跨边界目录，正文依赖不可跨 iframe 的 React `agentCatalogSlot`；小队落入未验收的本地降级列表。
+- [x] UX 初稿与 spec 就绪：亮/暗 Agent、Agent 小队、组建弹层及 390px 弹层；设计源与渲染脚本已归档，状态“初稿／待确认”。
+- [ ] Red：用独立 surface 入口钉住 Agent 与小队均从 summons 渲染、加载/空/失败不再显示空白，并钉住弹层只有一个外层滚动主人。
+- [ ] Green / Refactor：owner 内实现共享列表，删除跨 iframe UI 注入依赖，约束弹层高度与响应式列。
+- [ ] Wire：真实 surface preview 验证亮/暗、1280px/390px、长文本、键盘与关闭焦点归位；运行手工设计缺陷检测。
+- [ ] 变异：分别破坏 Agent 过滤、空态判据、弹层高度或滚动归属，记录精确变红用例并逐字节还原。

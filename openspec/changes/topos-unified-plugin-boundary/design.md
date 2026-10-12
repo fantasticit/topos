@@ -4123,3 +4123,36 @@ petIndependent` 与 `desktop.remember-pet-independent`；Desktop 的 `desktop-pe
   2,076,876 KB）→ 597 MB（610,840 KB）；主程序 `topos-desktop` 514,919,392 → 22,913,728 字节；`plugin-catalog/` 1.3 GB →
   332 MB；签名封存文件 28,073 → 26,965。tauri 的 `bundle_dmg.sh` 在本机无界面环境下失败（Finder 排版步骤），dmg 改用
   `hdiutil create -format UDZO` 直出作近似：307,834,662 字节（此前 tauri dmg 1,672,625,607 字节；两者布局不同，只作量级对比）。
+
+### 23.29 智能体 owner surface 目录与组建弹层修复（S-TEAM-01，v1，2026-10-12，状态：初稿）
+
+**根因裁决**：C6 硬切后，「智能体」一级页面运行在 Team 插件自己的隔离 iframe 中，但 Agent 目录正文仍通过
+`SurfaceContext.agentCatalogSlot` 接收宿主的 React 渲染函数。函数与 React 节点不能跨 iframe；独立入口只取得
+`catalog.read({ kind: 'summons' })`，因此页签数量能从同一份目录算出，正文却没有任何可渲染内容。Agent 小队走了本地
+降级列表，所以没有消失，但形成了与旧宿主卡片完全不同、未经 owner surface 尺寸验收的第二套界面。修复不撤销 iframe，
+而是让 owner 使用已经跨边界取得的 summons 数据自行渲染 Agent 与小队目录；宿主不再向插件注入 UI。
+
+目录采用一行一项：左侧身份图形，中间名称、来源与一行能力摘要，右侧只放运行方式或成员头像与人数，末端保留管理动作。
+不再使用多列卡片，长说明在单行内省略并由详情提供完整信息；「随应用提供」是来源说明，不当作状态色。两档目录共享
+相同的行高、边界、文字层级与页签到正文间距。成功加载后确实为空时显示明确空态；加载中画与最终行相同的静态骨架；
+读取失败保留页签与主动作，在正文显示三段式错误和重试。不得用空白正文表示任何状态。
+
+组建小队继续使用浮层，但高度封顶为视口减去外边距：标题和底部动作固定，正文是唯一的页面级滚动容器；宽屏两列，
+640px 以下改单列。候选 Agent 名单可在正文内按既有上限独立滚动，不能再让整个浮层高于视口或出现外壳与表单两条纵向滚动条。
+
+![S-TEAM-01 Agent 目录（亮）](assets/ux-agent-catalog-owner-surface-v1-agents-light.png)
+![S-TEAM-01 Agent 小队目录（亮）](assets/ux-agent-catalog-owner-surface-v1-teams-light.png)
+![S-TEAM-01 组建小队弹层（亮）](assets/ux-agent-catalog-owner-surface-v1-modal-light.png)
+![S-TEAM-01 组建小队弹层 390px（亮）](assets/ux-agent-catalog-owner-surface-v1-modal-narrow-light.png)
+
+暗色对应图为 `ux-agent-catalog-owner-surface-v1-{agents,teams,modal}-dark.png`。可编辑源：
+`assets/agent-catalog-owner-surface-v1.html`；确定性渲染：`assets/render-agent-catalog-owner-surface.mjs`。
+
+**交互约定**：入口与页签不变；点击目录行打开既有详情，末端菜单只对可编辑的工作区条目出现；添加、编辑、删除与创建
+仍走既有 control，取消、右上角关闭与 Esc 均只关闭当前浮层并把焦点交回触发按钮。进入详情不改变列表滚动位置。
+展开/关闭沿用应用浮层既有 motion（进入 180–240ms、退出 140–200ms）；`prefers-reduced-motion` 下取消位移和淡入，遮罩、
+边框与焦点仍明确表达浮层状态。
+
+**验收映射**：亮/暗 1280px 覆盖 Agent、Agent 小队和弹层；390px 覆盖弹层单列与无横向溢出；长名称、长摘要、零条目、
+加载、失败、禁用管理动作分别验证；键盘可遍历页签、主动作、目录行和菜单，弹层焦点受限且关闭后归位。图片为实现前初稿，
+状态“待确认”，不得写成用户已确认。
