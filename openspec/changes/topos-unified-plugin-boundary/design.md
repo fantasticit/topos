@@ -3113,6 +3113,13 @@ surface 又在外观读取完成、React 挂载之后才读取档案，首屏请
 
 ![S-EXT-01 内容态（暗）](assets/ux-external-agent-runtime-readiness-v1-ready-dark.png)
 
+**实现验收（2026-10-12）**：`IMPL=1` 通过同一渲染脚本截取 owner 的真实 `RuntimesPage`，亮暗两档均由平台外观令牌驱动；
+surface 根不再提供横向页边距，说明行与卡片从根左边界起排。加载态由组件用例验证为静态同栅格骨架，档案预取由挂载用例验证在外观请求完成前已经启动。
+
+![S-EXT-01 实现内容态（亮）](assets/ux-external-agent-runtime-readiness-v1-impl-ready-light.png)
+
+![S-EXT-01 实现内容态（暗）](assets/ux-external-agent-runtime-readiness-v1-impl-ready-dark.png)
+
 ### 23.16 转录文件块 C3b（U14 `files` 文件块，2026-10-09）
 
 **原语**。`DisplayBlock` 增第五种 `{ kind: 'files', files: DisplayFile[] }`，`DisplayFile =

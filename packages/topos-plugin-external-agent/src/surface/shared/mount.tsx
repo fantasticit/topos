@@ -17,13 +17,17 @@ import './surface.css';
 
 const BUTTON_CONFIG = { autoInsertSpace: false } as const;
 
-export async function mountSurface(
+type Prepared<Data> = Data extends undefined ? undefined : Promise<Data>;
+
+export async function mountSurface<Data = undefined>(
   surfaceId: string,
   render: (
     client: PluginSurfaceClient,
     appearance: SurfaceAppearance,
     root: HTMLElement,
+    prepared: Prepared<Data>,
   ) => ReactNode,
+  preload?: ((client: PluginSurfaceClient) => Promise<Data>) | undefined,
 ): Promise<void> {
   const element = document.querySelector<HTMLElement>('#root');
   if (element === null) {
@@ -31,6 +35,8 @@ export async function mountSurface(
   }
   try {
     const client = await connectPluginSurface(surfaceId);
+    const prepared = preload?.(client) as Prepared<Data>;
+    void prepared?.catch(() => undefined);
     const appearance = await surfaceAppearanceOf(client);
     paintSurfaceRoot(document.documentElement, appearance);
     createRoot(element).render(
@@ -39,7 +45,7 @@ export async function mountSurface(
         theme={antdTheme(appearance.scheme, appearance.typeSize)}
         button={BUTTON_CONFIG}
       >
-        {render(client, appearance, element)}
+        {render(client, appearance, element, prepared)}
       </ConfigProvider>,
     );
   } catch {

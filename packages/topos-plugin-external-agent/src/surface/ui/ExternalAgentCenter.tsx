@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Dropdown, Input, Popover, Switch, Tooltip } from 'antd';
 import { OperationError } from './OperationError.js';
+import { RuntimeCatalogSkeleton } from './RuntimeCatalogSkeleton.js';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import {
   ArrowSquareOut,
@@ -19,24 +20,29 @@ import {
   EXTERNAL_PROVIDER_GUIDES,
   type ExternalAgentPort,
   type ExternalCheck,
+  type ExternalAgentCatalog,
   type ExternalProfile,
   type Availability,
 } from '../model/types.js';
 import styles from './external-agent.module.css';
 
-export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
+export function ExternalAgentCenter(props: {
+  port: ExternalAgentPort;
+  initialCatalog?: Promise<ExternalAgentCatalog> | undefined;
+}) {
   const [profiles, setProfiles] = useState<readonly ExternalProfile[]>([]);
   const [checks, setChecks] = useState<readonly ExternalCheck[]>([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let disposed = false;
     let version = 0;
-    const refresh = () => {
+    const refresh = (initial = false) => {
       const request = ++version;
-      void props.port
-        .list()
+      const catalog = initial && retry === 0 ? props.initialCatalog : undefined;
+      void (catalog ?? props.port.list())
         .then((catalog) => {
           if (!disposed && request === version) {
             setProfiles(catalog.profiles);
@@ -48,15 +54,20 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
           if (!disposed) {
             setError(String(failure));
           }
+        })
+        .finally(() => {
+          if (!disposed && request === version) {
+            setLoading(false);
+          }
         });
     };
-    refresh();
+    refresh(true);
     const unsubscribe = props.port.watchCatalog?.(refresh);
     return () => {
       disposed = true;
       unsubscribe?.();
     };
-  }, [props.port, retry]);
+  }, [props.initialCatalog, props.port, retry]);
   return (
     <section className={styles.center}>
       <header className={styles.centerHeading}>
@@ -99,7 +110,8 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
           />
         </Popover>
       </header>
-      {error ? (
+      {loading ? <RuntimeCatalogSkeleton /> : null}
+      {!loading && error ? (
         <OperationError
           title="运行时配置未能加载或更新"
           error={error}
@@ -107,44 +119,50 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
           retry={() => setRetry((value) => value + 1)}
         />
       ) : null}
-      <div className={styles.grid}>
-        {profiles.map((profile) => (
-          <ProfileCard
-            key={profile.id}
-            profile={profile}
-            lastCheck={checks.find((check) => check.profileId === profile.id)}
-            port={props.port}
-            onRemove={() => setProfiles((items) => items.filter((item) => item.id !== profile.id))}
-          />
-        ))}
-      </div>
-      {profiles.length === 0 && !error ? (
+      {!loading ? (
+        <div className={styles.grid}>
+          {profiles.map((profile) => (
+            <ProfileCard
+              key={profile.id}
+              profile={profile}
+              lastCheck={checks.find((check) => check.profileId === profile.id)}
+              port={props.port}
+              onRemove={() =>
+                setProfiles((items) => items.filter((item) => item.id !== profile.id))
+              }
+            />
+          ))}
+        </div>
+      ) : null}
+      {!loading && profiles.length === 0 && !error ? (
         <p>暂无 Agent 运行时档案。可恢复内置档案后指定程序路径。</p>
       ) : null}
-      <div className={styles.actions}>
-        {(['codex', 'claude', 'antigravity', 'gemini'] as const)
-          .filter((provider) => !profiles.some((item) => item.id === provider))
-          .map((provider) => (
-            <Button
-              key={provider}
-              onClick={() => {
-                const profile: ExternalProfile = {
-                  id: provider,
-                  provider,
-                  name: EXTERNAL_PROVIDER_NAMES[provider],
-                  command: provider === 'antigravity' ? 'agy' : provider,
-                  enabled: true,
-                };
-                void props.port
-                  .upsert(profile)
-                  .then(() => setProfiles((items) => [...items, profile]))
-                  .catch((failure: unknown) => setError(String(failure)));
-              }}
-            >
-              恢复 {EXTERNAL_PROVIDER_NAMES[provider]} 档案
-            </Button>
-          ))}
-      </div>
+      {!loading ? (
+        <div className={styles.actions}>
+          {(['codex', 'claude', 'antigravity', 'gemini'] as const)
+            .filter((provider) => !profiles.some((item) => item.id === provider))
+            .map((provider) => (
+              <Button
+                key={provider}
+                onClick={() => {
+                  const profile: ExternalProfile = {
+                    id: provider,
+                    provider,
+                    name: EXTERNAL_PROVIDER_NAMES[provider],
+                    command: provider === 'antigravity' ? 'agy' : provider,
+                    enabled: true,
+                  };
+                  void props.port
+                    .upsert(profile)
+                    .then(() => setProfiles((items) => [...items, profile]))
+                    .catch((failure: unknown) => setError(String(failure)));
+                }}
+              >
+                恢复 {EXTERNAL_PROVIDER_NAMES[provider]} 档案
+              </Button>
+            ))}
+        </div>
+      ) : null}
     </section>
   );
 }
