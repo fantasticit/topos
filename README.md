@@ -48,10 +48,8 @@ import 走 `@/` 别名）。因此给一个包加内置资产时，「加进现�
 
 ## 快速开始
 
-需要 Node ≥ 22、pnpm 与 [Git LFS](https://git-lfs.com)（桌宠图集走 LFS；没装的话检出的是指针文本，
-桌宠加载失败、资产用例变红）。clone 之前执行一次 `git lfs install`；若已经 clone，补一句
-`git lfs pull`。LFS 对象由 `.husky/pre-push` 在门禁通过后上传——**跳过钩子推送的人要自己补一句
-`git lfs push origin <分支>`**，否则远端只有指针。
+需要 Node ≥ 22 与 pnpm。推送还需要 [Git LFS](https://git-lfs.com)：当前检出里已没有 LFS 管理的文件，
+但 `.husky/pre-push` 仍会检查它并在门禁通过后上传 LFS 对象（历史分支上可能还有）。
 
 ```bash
 pnpm install

@@ -275,7 +275,7 @@ function desktopCatalogPackageNames() {
 /**
  * 生成独立 catalog 物理根；插件字节不再靠 Host 依赖闭包进入 sidecar。
  *
- * **三元组必须传下来**：catalog 的依赖闭包里有按平台分发的原生包（sharp、koffi），
+ * **三元组必须传下来**：catalog 的依赖闭包里有按平台分发的原生包（如 koffi），
  * 不传就按构建机裁决——交叉打 Windows 包时装进去的是 darwin-arm64 的 Mach-O。
  */
 export async function stagePluginCatalog(target = PLUGIN_CATALOG_DIR, triple = hostTriple()) {

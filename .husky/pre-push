@@ -4,7 +4,7 @@
 # husky 接管了 core.hooksPath，`git lfs install` 装的钩子不会生效，LFS 对象要在末尾由这里上传；
 # 漏掉这一步，远端只收到指针、收不到文件。缺 git-lfs 放在最前面检查，免得门禁跑完才失败。
 if ! command -v git-lfs >/dev/null 2>&1; then
-  echo "本仓库的桌宠图集由 Git LFS 管理，但未找到 git-lfs。请先安装 git-lfs 并执行 git lfs install，再推送。" >&2
+  echo "推送需要 Git LFS 上传历史分支上的大文件对象，但未找到 git-lfs。请先安装 git-lfs 并执行 git lfs install，再推送。" >&2
   exit 2
 fi
 

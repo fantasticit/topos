@@ -576,67 +576,6 @@ describe('推送涉及的测试范围', () => {
     );
   });
 
-  test('桌宠组件与光效样式变化只运行桌宠行为用例', () => {
-    const actual = repositoryWorkspaces();
-    const files = [
-      'packages/topos-app/src/features/conversation/ui/composer/DesktopPet.tsx',
-      'packages/topos-app/src/features/conversation/ui/composer/desktop-pet.module.css',
-    ];
-    const affected = affectedWorkspaceNames(files, actual);
-    const plans = testPlansForChanges(files, affected, actual, true);
-
-    expect(plans).toContainEqual({
-      script: 'test:files',
-      packages: ['@topos/app'],
-      tests: [
-        'test/features/conversation/ui/composer/desktop-pet.test.tsx',
-        'test/package/module-boundaries.test.ts',
-      ],
-    });
-    expect(longCoverageScopeProblem(files, actual)).toBeNull();
-  });
-
-  test('桌宠编排器、片段播放器和减少动态偏好运行精确行为回归', () => {
-    const actual = repositoryWorkspaces();
-    const files = [
-      'packages/topos-app/src/features/conversation/ui/composer/pet-director.ts',
-      'packages/topos-app/src/features/conversation/ui/composer/pet-clip-player.ts',
-      'packages/topos-app/src/shared/ui/use-prefers-reduced-motion.ts',
-    ];
-    const affected = affectedWorkspaceNames(files, actual);
-    const plans = testPlansForChanges(files, affected, actual, true);
-
-    expect(plans).toContainEqual({
-      script: 'test:files',
-      packages: ['@topos/app'],
-      tests: [
-        'test/features/conversation/ui/composer/desktop-pet.test.tsx',
-        'test/features/conversation/ui/composer/pet-clip-player.test.ts',
-        'test/features/conversation/ui/composer/pet-director.test.ts',
-        'test/package/module-boundaries.test.ts',
-      ],
-    });
-    expect(longCoverageScopeProblem(files, actual)).toBeNull();
-  });
-
-  test('独立桌宠桥变化运行退出、恢复与组件行为用例', () => {
-    const actual = repositoryWorkspaces();
-    const files = ['packages/topos-app/src/platform/desktop/standalone-pet-window.ts'];
-    const affected = affectedWorkspaceNames(files, actual);
-    const plans = testPlansForChanges(files, affected, actual, true);
-
-    expect(plans).toContainEqual({
-      script: 'test:files',
-      packages: ['@topos/app'],
-      tests: [
-        'test/features/conversation/ui/composer/standalone-desktop-pet.test.tsx',
-        'test/package/module-boundaries.test.ts',
-        'test/platform/desktop/standalone-pet-window.test.ts',
-      ],
-    });
-    expect(longCoverageScopeProblem(files, actual)).toBeNull();
-  });
-
   test('文件栏分栏变化运行组件、接线和真实浏览器布局用例', () => {
     const actual = repositoryWorkspaces();
     const files = [

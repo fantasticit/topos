@@ -28,6 +28,3 @@ third
 # Claude Code 的 worktree 功能把检出直接放在仓库内（每个都带 node_modules，实测 13G）。
 # pre-push 用 `git status --porcelain --untracked-files=all` 判洁净，不忽略就会永久堵死推送。
 .claude/worktrees/
-
-# 本地验证素材管线用的演示视频宠物（例如用第三方素材构建的 demo-*），不入库。
-packages/topos-plugin-desktop-pet/assets/pets/video/demo-*/

@@ -19,20 +19,6 @@ pnpm -r run build && pnpm -r run lint && pnpm -r run typecheck && pnpm -r run te
 
 撞上了就重跑一次：多半是抓到了另一个 agent 的中间态，几分钟后自己就好。
 
-## 打包前确认桌宠图集不是 LFS 指针
-
-`packages/topos-plugin-desktop-pet/assets/pets/**/*.webp` 由 Git LFS 管理。没装 git-lfs、或者装之前就
-`git worktree add` 出来的工作树，检出的是 132 字节的指针文本——vite 照样打进包里，**安装包装得上、
-桌宠加载不出来**，而本技能其余的 `file -b` 只查二进制，看不见它。
-
-```bash
-git lfs ls-files | grep -v ' \* '        # 必须没有输出：`-` 表示该文件只是指针
-find packages/topos-plugin-desktop-pet/assets/pets -type f -name '*.webp' -exec file -b {} + | sort -u
-                                          # 必须只有一种：RIFF (little-endian) data, Web/P image…
-```
-
-有输出或出现 `ASCII text`：`git lfs install && git lfs pull` 后重来。
-
 ## 一、macOS（原生，最省事）
 
 ```bash
@@ -111,13 +97,12 @@ codesign -dv --verbose=2 "$A" 2>&1 | grep Sealed       # 要有 Sealed Resources
 
 ### 备料
 
-| 料                         | 怎么来                                | 少了会怎样                                                              |
-| -------------------------- | ------------------------------------- | ----------------------------------------------------------------------- |
-| Windows 版 `node.exe`      | 下 `node-v<版本>-win-x64.zip` 解出来  | `assertNodeBinaryFormat` 当场抛，消息里直接告诉你用 `TOPOS_NODE_BINARY` |
-| `@koromix/koffi-win32-x64` | `pnpm install` 装可选依赖时就有       | `stageWindowsLauncher` 当场抛                                           |
-| `@img/sharp-win32-x64`     | 同上（插件目录 `plugin-catalog/` 用） | 依赖铺设当场抛「适用于目标的那一份没有安装」                            |
-| MSVC 链接                  | `cargo-xwin`（自带 Windows SDK）      | 链接期报一堆找不到符号                                                  |
-| `llvm-rc`                  | 见下「llvm-rc 从哪来」                | `build.rs` 里 `tauri-winres` panic：`NotAttempted("llvm-rc")`           |
+| 料                         | 怎么来                               | 少了会怎样                                                              |
+| -------------------------- | ------------------------------------ | ----------------------------------------------------------------------- |
+| Windows 版 `node.exe`      | 下 `node-v<版本>-win-x64.zip` 解出来 | `assertNodeBinaryFormat` 当场抛，消息里直接告诉你用 `TOPOS_NODE_BINARY` |
+| `@koromix/koffi-win32-x64` | `pnpm install` 装可选依赖时就有      | `stageWindowsLauncher` 当场抛                                           |
+| MSVC 链接                  | `cargo-xwin`（自带 Windows SDK）     | 链接期报一堆找不到符号                                                  |
+| `llvm-rc`                  | 见下「llvm-rc 从哪来」               | `build.rs` 里 `tauri-winres` panic：`NotAttempted("llvm-rc")`           |
 
 #### llvm-rc 从哪来
 
@@ -351,12 +336,12 @@ cat src-tauri/sidecar/sidecar.json                    # triple 与 node 都必�
 
 ```bash
 find <解出的包根> -type f -print0 | xargs -0 file | grep -E 'Mach-O|ELF'   # Windows 包：必须无输出
-ls <包根>/plugin-catalog/node_modules/@img <包根>/plugin-catalog/node_modules/@koromix
-                                          # Windows x64 包：只该有 *-win32-x64（外加 @img/colour）
+ls <包根>/plugin-catalog/node_modules/@koromix
+                                          # Windows x64 包：只该有 *-win32-x64
 ```
 
 曾经撞到过：门禁加上之前，交叉打的 Windows 包里 `plugin-catalog/` 装着 darwin-arm64 的 sharp 与 koffi，
-win32-x64 的一件都没有——包打得出来、装得上，桌宠一激活就失败。
+win32-x64 的一件都没有——包打得出来、装得上，依赖原生模块的插件一激活就失败。
 
 绿色版还要多验一步：按上面那几条路径规则确认 `topos-host.exe`、`sidecar/bin/topos-host.mjs` 与
 `plugin-catalog/plugin-catalog.json` 真的落在该在的位置。
@@ -375,8 +360,7 @@ win32-x64 的一件都没有——包打得出来、装得上，桌宠一激活�
 ## 已知的坑
 
 - **NSIS 那份改不出免安装版**：`nsis` target 只出安装器，绿色版必须自己收集文件。
-- **包很大，zip 一次要点时间，别以为卡住了**：`plugin-catalog/` 1 GB 以上（大头是桌宠图集，
-  在 catalog 里 `assets/` 与 `dist/surface-app` 各一份，另一份在主程序内嵌的界面里），免安装版 zip 约 1.6 GB、
-  三万多个条目。体积数字以 `openspec/changes/topos-unified-plugin-boundary/diagnostics/hardcut-desktop-acceptance.md` 的最新记录为准。
+- **包不小，zip 一次要点时间，别以为卡住了**：`plugin-catalog/` 带着全部发行插件的产物与运行期依赖，
+  免安装版 zip 有上万个条目。体积数字以 `openspec/changes/topos-unified-plugin-boundary/diagnostics/hardcut-desktop-acceptance.md` 的最新记录为准。
 - **插件目录只收 `package.json#files`**（外加 `package.json` 与 README / LICENSE）。插件运行期要读的文件
   不在 `files` 里时，补进那个包的 `files`，别去放宽 staging。

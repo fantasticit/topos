@@ -161,8 +161,7 @@
     "@topos/ui": "workspace:*",
     "antd": "^6.6.0",
     "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "sharp": "0.34.4"
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@testing-library/react": "^16.2.0",
@@ -187,8 +186,7 @@
     "runtimeDependencies": [
       "@topos/core",
       "@topos/plugin-node-api",
-      "@topos/skills",
-      "sharp"
+      "@topos/skills"
     ]
   }
 }
