@@ -88,8 +88,12 @@ body,
 
 .skill-detail > span:last-child {
   grid-column: 1 / -1;
+  display: -webkit-box;
+  overflow: hidden;
   color: hsl(var(--subtle));
   line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .skill-avatar {
