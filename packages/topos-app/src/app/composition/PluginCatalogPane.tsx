@@ -1,5 +1,5 @@
-import { Button, Card } from 'antd';
-import { PuzzlePiece, Sliders } from '@phosphor-icons/react';
+import { Button } from 'antd';
+import { PuzzlePiece, Sliders, WarningCircle } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
@@ -20,9 +20,12 @@ interface SelectedSettings {
   readonly surface: PluginCatalogSurface;
 }
 
-function statusOf(state: PluginCatalogRow['state']): string {
-  if (state === 'active' || state === 'degraded') {
-    return '可用';
+function statusOf(state: PluginCatalogRow['state']): string | null {
+  if (state === 'active') {
+    return null;
+  }
+  if (state === 'degraded') {
+    return '部分可用';
   }
   if (state === 'disabled') {
     return '已停用';
@@ -58,21 +61,34 @@ export function PluginCatalogPane(props: {
   return (
     <section className={styles.group} data-plugin-catalog-group="true">
       <header className={styles.groupHead}>
-        <PuzzlePiece size={14} aria-hidden="true" />
         <strong>可配置的插件</strong>
-        <span>以下插件提供单独的设置页面；启用与停用请在下方「内置插件」一组中操作</span>
+        <span className={styles.groupCount}>{plugins.length}</span>
+        <span className={styles.groupHint}>
+          以下插件提供单独的设置页面；启用与停用请在下方「内置插件」一组中操作
+        </span>
       </header>
-      <div className={styles.grid}>
+      <div className={styles.list} role="list" data-plugin-catalog-list="true">
         {plugins.map((plugin) => {
           const settings = settingsSurfaceOf(plugin);
+          const status = statusOf(plugin.state);
           return (
-            <Card key={plugin.id} className={styles.card ?? ''} data-catalog-plugin={plugin.id}>
-              <div className={styles.heading}>
-                <strong>{plugin.capability.title}</strong>
-                <span data-plugin-state={plugin.state}>{statusOf(plugin.state)}</span>
+            <article
+              key={plugin.id}
+              className={styles.row}
+              role="listitem"
+              data-catalog-plugin={plugin.id}
+            >
+              <span className={styles.icon} aria-hidden="true">
+                <PuzzlePiece size={20} />
+              </span>
+              <div className={styles.content}>
+                <div className={styles.heading}>
+                  <strong>{plugin.capability.title}</strong>
+                  {status === null ? null : <span data-plugin-state={plugin.state}>{status}</span>}
+                </div>
+                <p>{plugin.capability.description}</p>
+                <RejectedCommands items={props.commandRejections?.get(plugin.id) ?? []} />
               </div>
-              <p>{plugin.capability.description}</p>
-              <RejectedCommands items={props.commandRejections?.get(plugin.id) ?? []} />
               {settings === null || props.bridge === undefined ? null : (
                 <Button
                   size="small"
@@ -83,20 +99,22 @@ export function PluginCatalogPane(props: {
                   打开设置
                 </Button>
               )}
-            </Card>
+            </article>
           );
         })}
         {orphans.length === 0 ? null : (
-          <Card
-            className={`${styles.card ?? ''} ${styles.orphan ?? ''}`}
-            data-catalog-orphan="true"
-          >
-            <div className={styles.heading}>
-              <strong>未归属的命令</strong>
+          <article className={styles.row} role="listitem" data-catalog-orphan="true">
+            <span className={styles.orphanIcon} aria-hidden="true">
+              <WarningCircle size={20} />
+            </span>
+            <div className={styles.content}>
+              <div className={styles.heading}>
+                <strong>未归属的命令</strong>
+              </div>
+              <p>以下命令的提供方未能在当前插件目录中识别，因此无法归入某一插件。</p>
+              <RejectedCommands items={orphans} />
             </div>
-            <p>以下命令的提供方未能在当前插件目录中识别，因此无法归入某一张插件卡。</p>
-            <RejectedCommands items={orphans} />
-          </Card>
+          </article>
         )}
       </div>
       <AppModal

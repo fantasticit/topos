@@ -42,7 +42,7 @@ export function PluginsPane(props: {
   /** 重新读一次命令表。不给即错误提示里没有「重试」。 */
   onRetryPluginCommands?: (() => Promise<void>) | undefined;
   /** 拨一个能力块。**不给即整组只读**——摆一个点了没反应的开关比不摆更糟。 */
-  onSetCapabilityEnabled?: ((id: string, enabled: boolean) => void) | undefined;
+  onSetCapabilityEnabled?: ((id: string, enabled: boolean) => void | Promise<void>) | undefined;
   defaultTab?: 'plugins';
   /** 主页面拆分后的展示范围；省略时保留完整目录，供嵌入场景兼容。 */
   page?: 'all' | 'plugins';
