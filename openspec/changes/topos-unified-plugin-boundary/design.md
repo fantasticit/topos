@@ -788,6 +788,21 @@ Skill 整页迁入隔离 surface 时**不重做视觉与信息架构**。以下�
 
 ![S-SKILL-01 暗色：Skill route surface 保持既有目录布局](assets/ux-skill-surface-parity-v1-dark.png)
 
+2026-10-12 的真实桌面截图显示，迁移实现没有兑现 S-SKILL-01 已经写明的主题令牌约定：宿主处于
+亮色时，surface 按系统媒体查询刷成暗色；宿主 route 正文已经给出页边距，surface 又加一圈
+padding。以下局部修订只固定宿主接缝，继续复用 S-SKILL-01 已确认的四列目录，不改变技能操作或
+信息密度：**S-SKILL-02，v2，2026-10-12，UX 初稿，待确认**。可编辑源为
+`assets/skill-surface-alignment-v2.html`，亮暗两张图直接引用产品 `tokens.css` 渲染。
+
+![S-SKILL-02 亮色：宿主与 Skill surface 共用工作面和左边界](assets/ux-skill-surface-alignment-v2-light.png)
+
+![S-SKILL-02 暗色：由宿主外观令牌决定整页档位](assets/ux-skill-surface-alignment-v2-dark.png)
+
+S-SKILL-02 约定：route 标题继续由宿主绘制；surface 根透明且不另加页面级 padding；首次渲染前
+读取 `appearance.tokens`，同步文档根与 Ant Design 主题；读取失败退回亮色，不猜系统设置。加载、
+空态、失败态、详情和安装弹层均使用同一外观接缝。本修订不授权改变 S-SKILL-01 的四列、两列、
+单列响应式结构，也不处理技能说明正文的内容裁剪策略。
+
 迁移约定：
 
 - 入口仍是「插件 → 技能」与「管理技能」动作；App 只按 manifest 的 route surface 导航，不能保存
@@ -811,6 +826,7 @@ Skill 整页迁入隔离 surface 时**不重做视觉与信息架构**。以下�
 | 加入新任务                      | 复用既有卡片加号设计  | 新会话成功后才插入引用；失败不污染旧会话；不得自动提交         |
 | 加载、断连、停用与 surface 崩溃 | S-APP-01 / S-APP-02   | 平台通用降级；旧列表不被空表覆盖；重连换新 session/MessagePort |
 | 390px、长名称、键盘、减少动态   | 两套基线 + 通用容器   | 单列、可见焦点、静态处理中状态、亮暗主题令牌与无裁切焦点环     |
+| 宿主与 surface 的背景、页边距   | S-SKILL-02 亮/暗      | 单一工作面；同一左边界；宿主令牌决定明暗；iframe 根透明        |
 
 #### 12.5.2 消息通道 route 与会话观察面迁移基线
 

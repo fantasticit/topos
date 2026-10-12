@@ -216,6 +216,14 @@ draining、failed 与 incompatible 状态。状态判据 SHALL 有唯一来源�
 可编辑源为同名 HTML。它们 SHALL 约束通用容器的信息层级、返回路径、状态与降级；插件内部业务
 页面只要求行为等价，不得借本次架构迁移重设计。
 
+Skill route surface 与宿主的视觉接缝由 `S-SKILL-02`
+（`assets/ux-skill-surface-alignment-v2-light.png` 与
+`assets/ux-skill-surface-alignment-v2-dark.png`）约束，状态为“UX 初稿 v2 / 2026-10-12 /
+待确认”，可编辑源为 `assets/skill-surface-alignment-v2.html`。宿主 SHALL 是页面背景与 route
+页边距的唯一来源；Skill surface SHALL 保持根面透明、不得增加第二圈页面级横向内边距，并 SHALL
+在首次渲染前以 `appearance.tokens` 同步文档根与 Ant Design 主题。系统
+`prefers-color-scheme` SHALL NOT 覆盖宿主已经选择的明暗档；S-SKILL-01 的目录信息架构保持有效。
+
 消息通道迁移基线为 `S-CHANNEL-01`（`assets/ux-assistant-channel-surface-v1-light.png` 与
 `assets/ux-assistant-channel-surface-v1-dark.png`），状态为“UX 初稿 v1 / 2026-10-01 / 待实现对照”，
 可编辑源为 `assets/assistant-channel-surface-v1.html`。它 SHALL 固定目录、固定会话入口、通道设置、
