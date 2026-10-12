@@ -540,7 +540,8 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   - [x] CLI 已接入通用 `run` 贡献物化：组合根只转交工作区与已授信专家包，插件原子返回配置口袋和提示词变量；CLI 不再单独走旧 `prompt` 变量物化路径。此项修复了 Skill `skillRoster` 缺失导致模型请求前失败的真实断点。独立验收 80 个套件、146 条全部通过；临时切断 `run` 物化后能力纵切 12 条中 8 条精确变红，已逐字节恢复。App 整页 surface、Host 的 Skill 领域字节与 core 冻结协议兼容面仍待迁出，因此 7.2 保持未完成。
   - [x] Skill 整页 surface 的 UX 前置基线已归档为 S-SKILL-01 v1：复用既有已确认目录设计，明确入口、搜索/筛选、详情、安装、删除、加入新任务、加载/失败/停用、亮暗主题、390px、键盘与减少动态效果；图片与 spec 单独提交后再进入实现。
   - [x] Skill route 的背景与页边距修订已归档为 S-SKILL-02 v2：继续复用 S-SKILL-01 的四列目录，iframe 根透明，宿主作为工作面与页边距的唯一来源，亮暗由 `appearance.tokens` 决定；亮暗初稿、可编辑 HTML 与 spec 先于实现单独提交。
-  - [ ] 按 S-SKILL-02 修复 Skill surface 的外观握手、Ant Design 主题和重复页边距，并完成亮暗、窄窗、加载/空态/失败态的实现对照。
+  - [x] 按 S-SKILL-02 修复 Skill surface 的外观握手、Ant Design 主题和重复页边距：首次渲染前读取 `appearance.tokens`，文档根与 `ConfigProvider` 使用同一档位，iframe 根透明且任意响应式档位不再叠加页面级横向 padding。包内 33 套件 225 条、类型检查、lint、Vite 构建与 Impeccable 布局审计通过；把根 padding 改回 `0 20px` 时精确红 1 条，已还原。
+  - [ ] 补录 S-SKILL-02 的真实桌面亮暗、390px、加载/空态/失败态实现对照；UX 状态在用户确认前保持“待确认”。
   - [x] Skill 插件已声明并构建独立 `skills` route surface：目录、来源筛选、工作区切换、头像、正文读写、删除、压缩包安装与规范化技能引用均由插件自己的 browser/service/UI 实现，只调用通用 `workspace.*`、`composer.insertText` 与声明过的 `control.call`。插件全量 31 套件、198 条通过，类型检查、lint、Vite 构建和 UI 机械检测通过。App 旧页签与旧用例的物理删除正在进行，7.2 保持未完成。
   - [x] Skill 已完成五平台物理归零：App 删除旧目录、安装、头像、休眠发现、斜杠兼容与状态投影；Core 删除工具类别、专家默认工具、观测统计和领域协议联合中的 Skill 所有权，改由插件运行贡献声明可选专家工具；Host/CLI 只消费通用运行物化与命令保留表，CLI 删除静态包依赖；Desktop 删除专用打包断言。manifest 派生所有权门禁覆盖五平台整棵文本树，临时向 App 注入包名后精确报告 1 个文件/1 个标识，逐字节恢复后通过。插件全量 31 套件 200 条、App 定向 15 套件 115 条、Core 47 条、Host 9 条、CLI 31 条及六包类型/lint 均通过。
 - [x] 7.3 迁移 `@topos/plugin-app-theme`。

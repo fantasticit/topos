@@ -1,9 +1,12 @@
+import 'antd/dist/reset.css';
+import '@topos/ui/shared/theme/tokens.css';
 import { MagnifyingGlass, Plus, Trash, UploadSimple } from '@phosphor-icons/react';
 import { Alert, Button, Checkbox, ConfigProvider, Empty, Input, Modal, Select, Spin } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 import { OwnedPopconfirm } from '@topos/ui/shared/ui/OwnedPopconfirm.js';
 
 import {
@@ -11,6 +14,11 @@ import {
   type SkillSurfaceItem,
   type SkillSurfaceWorkspaceListing,
 } from '../browser.js';
+import {
+  paintSurfaceRoot,
+  surfaceAppearanceOf,
+  type SkillSurfaceAppearance,
+} from './appearance.js';
 import { createSkillSurfaceService, type SkillSurfaceService } from './skill-surface-service.js';
 import './standalone.css';
 
@@ -359,13 +367,21 @@ export function SkillCatalog(props: {
   );
 }
 
-async function renderSkillSurface(root: Root, client: PluginSurfaceClient): Promise<void> {
+async function renderSkillSurface(
+  root: Root,
+  client: PluginSurfaceClient,
+  appearance: SkillSurfaceAppearance,
+): Promise<void> {
   const listing = skillWorkspaceListingOf(await client.call('workspace.list'));
   if (listing === null) {
     throw new Error('当前工作区信息不可用。');
   }
   root.render(
-    <ConfigProvider locale={zhCN}>
+    <ConfigProvider
+      locale={zhCN}
+      theme={antdTheme(appearance.scheme, appearance.typeSize)}
+      button={{ autoInsertSpace: false }}
+    >
       <SkillCatalog client={client} listing={listing} />
     </ConfigProvider>,
   );
@@ -374,7 +390,9 @@ async function renderSkillSurface(root: Root, client: PluginSurfaceClient): Prom
 export async function mountSkillSurface(element: HTMLElement): Promise<() => void> {
   const root = createRoot(element);
   const client = await connectPluginSurface('skills');
-  await renderSkillSurface(root, client);
+  const appearance = await surfaceAppearanceOf(client);
+  paintSurfaceRoot(document.documentElement, appearance);
+  await renderSkillSurface(root, client, appearance);
   return () => {
     root.unmount();
     client.close();

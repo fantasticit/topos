@@ -1,24 +1,5 @@
 :root {
-  color-scheme: light dark;
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
-  --background: 240 6% 95%;
-  --foreground: 240 6% 11%;
-  --card: 0 0% 100%;
-  --border: 240 6% 88%;
-  --subtle: 240 4% 46%;
-  --hover-bg: hsl(var(--foreground) / 0.055);
-  --focus-ring: 0 0 0 2px hsl(211 100% 44% / 0.45);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: 0 0% 0%;
-    --foreground: 240 6% 96%;
-    --card: 240 6% 11%;
-    --border: 240 6% 20%;
-    --subtle: 240 5% 65%;
-    --hover-bg: hsl(var(--foreground) / 0.08);
-  }
+  font-family: var(--font), ui-sans-serif, system-ui, sans-serif;
 }
 
 html,
@@ -27,7 +8,7 @@ body,
   min-width: 0;
   min-height: 100%;
   margin: 0;
-  background: hsl(var(--background));
+  background: transparent;
   color: hsl(var(--foreground));
 }
 
@@ -38,7 +19,7 @@ body,
 }
 
 .skill-page {
-  padding: 24px clamp(28px, 4vw, 56px);
+  padding: 0;
 }
 
 .skill-toolbar {
@@ -72,7 +53,7 @@ body,
 }
 
 .skill-card:focus-within {
-  box-shadow: var(--focus-ring);
+  outline: var(--focus-ring);
 }
 
 .skill-detail {
@@ -95,8 +76,7 @@ body,
 }
 
 .skill-detail:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: var(--focus-ring);
 }
 
 .skill-detail strong {
@@ -137,7 +117,7 @@ body,
 
 .skill-editor {
   margin-top: 8px;
-  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  font-family: var(--font-mono);
   line-height: 1.6;
 }
 
@@ -160,10 +140,6 @@ body,
 }
 
 @media (max-width: 520px) {
-  .skill-page {
-    padding-inline: 20px;
-  }
-
   .skill-toolbar {
     grid-template-columns: 1fr auto;
   }
