@@ -162,6 +162,7 @@ describe('能力块列表', () => {
   it('每一块画一行，包名只留在机器属性上', () => {
     render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} />);
 
+    expect(document.querySelector('[data-capability-list]')?.getAttribute('role')).toBe('list');
     expect(
       [...document.querySelectorAll('[data-capability]')].map((one) =>
         one.getAttribute('data-capability-package'),
@@ -173,6 +174,11 @@ describe('能力块列表', () => {
       '@fixture/plugin-locked',
       '@fixture/plugin-pinned',
     ]);
+    expect(
+      [...document.querySelectorAll('[data-capability]')].every(
+        (one) => one.getAttribute('role') === 'listitem',
+      ),
+    ).toBe(true);
   });
 
   /** S-APP-29（design §23.27）：卡面只用清单显示名，包名与能力键是内部标识，不上屏。 */
@@ -213,6 +219,39 @@ describe('能力块列表', () => {
     await user.click(document.querySelector('[data-capability-toggle="fixture-foundation"]')!);
 
     expect(set.mock.calls).toEqual([['@fixture/plugin-foundation', false]]);
+  });
+
+  it('允许更改的条目用开关暴露当前状态', () => {
+    render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} onSetEnabled={() => undefined} />);
+
+    const toggle = document.querySelector('[data-capability-toggle="fixture-foundation"]');
+    expect(toggle?.getAttribute('role')).toBe('switch');
+    expect(toggle?.getAttribute('aria-checked')).toBe('true');
+    expect(toggle?.getAttribute('aria-label')).toBe('「未命名插件」启用状态');
+  });
+
+  it('切换尚未完成时锁住命中区，避免重复提交', async () => {
+    const user = userEvent.setup();
+    let finish: (() => void) | undefined;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const set = vi.fn(() => pending);
+    render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} onSetEnabled={set} />);
+
+    const target = document.querySelector<HTMLElement>(
+      '[data-capability-toggle-target="fixture-foundation"]',
+    )!;
+    await user.click(target);
+
+    expect(
+      (document.querySelector('[data-capability-toggle="fixture-foundation"]') as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    await user.click(target);
+    expect(set).toHaveBeenCalledTimes(1);
+
+    finish?.();
   });
 
   it('自己那一档是关着的，点一下是开回来', async () => {

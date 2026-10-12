@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S-MCP-02 MCP 服务背景与页边距初稿</title>
+    <script>
+      const scheme = new URLSearchParams(location.search).get('scheme');
+      document.documentElement.dataset.scheme = scheme === 'dark' ? 'dark' : 'light';
+    </script>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        min-height: 100%;
+        margin: 0;
+        background: hsl(var(--workspace-surface));
+        color: hsl(var(--foreground));
+        font-family:
+          Inter,
+          ui-sans-serif,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+      }
+
+      body {
+        padding: var(--space-page-title-block) var(--space-page-inline) var(--space-page-block);
+      }
+
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+
+      h1 {
+        font-size: 24px;
+        font-weight: 650;
+        letter-spacing: -0.022em;
+      }
+
+      .surface {
+        display: grid;
+        gap: var(--space-tab-body);
+        margin-top: var(--space-page-block);
+        background: transparent;
+      }
+
+      .toolbar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .toolbar p {
+        flex: 1;
+        color: hsl(var(--foreground) / 0.72);
+        font-size: var(--fs-base);
+      }
+
+      button {
+        min-height: 36px;
+        padding: 6px 14px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-control);
+        background: hsl(var(--card));
+        color: hsl(var(--foreground));
+        font: inherit;
+      }
+
+      button:focus-visible {
+        outline: 2px solid hsl(var(--focus-ring));
+        outline-offset: 2px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-card);
+      }
+
+      .card {
+        display: grid;
+        min-height: 190px;
+        grid-template-rows: auto 1fr auto;
+        gap: var(--card-section-gap);
+        padding: var(--card-padding);
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: var(--surface-content);
+      }
+
+      .head {
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .mark {
+        display: grid;
+        width: 40px;
+        height: 40px;
+        place-items: center;
+        border-radius: var(--radius-control);
+        background: hsl(var(--muted));
+        font-weight: 700;
+      }
+
+      h2 {
+        font-size: var(--fs-base);
+      }
+
+      .tag {
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+      }
+
+      .description {
+        max-width: 68ch;
+        color: hsl(var(--foreground) / 0.72);
+        line-height: 1.65;
+      }
+
+      .card button {
+        justify-self: start;
+      }
+
+      .caption {
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+      }
+
+      @media (max-width: 720px) {
+        .toolbar {
+          align-items: stretch;
+          flex-direction: column;
+        }
+
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>MCP 服务</h1>
+    <main class="surface">
+      <div class="toolbar">
+        <p>连接外部应用，在不同对话中读取资料、创建内容和执行操作。</p>
+        <button type="button">管理连接与自定义接入</button>
+      </div>
+      <section class="grid" aria-label="外部应用连接器">
+        <article class="card">
+          <div class="head">
+            <span class="mark" aria-hidden="true">C</span>
+            <h2>Canva</h2>
+            <span class="tag">用户授权</span>
+          </div>
+          <p class="description">创建和编辑设计，搜索素材与品牌内容，并导出已授权作品。</p>
+          <button type="button">配置连接</button>
+        </article>
+        <article class="card">
+          <div class="head">
+            <span class="mark" aria-hidden="true">飞</span>
+            <h2>飞书连接器</h2>
+            <span class="tag">用户授权</span>
+          </div>
+          <p class="description">调用飞书文档、多维表格及其他已授权业务工具。</p>
+          <button type="button">重新连接</button>
+        </article>
+        <article class="card">
+          <div class="head">
+            <span class="mark" aria-hidden="true">G</span>
+            <h2>GitHub</h2>
+            <span class="tag">用户授权</span>
+          </div>
+          <p class="description">查询仓库、议题与拉取请求，并执行已授权的代码协作操作。</p>
+          <button type="button">管理连接</button>
+        </article>
+        <article class="card">
+          <div class="head">
+            <span class="mark" aria-hidden="true">邮</span>
+            <h2>网易邮箱</h2>
+            <span class="tag">用户授权</span>
+          </div>
+          <p class="description">搜索和阅读邮件，通过已授权邮箱发送邮件。</p>
+          <button type="button">配置连接</button>
+        </article>
+      </section>
+      <p class="caption">S-MCP-02 · v2 · 2026-10-12 · UX 初稿 · 待确认</p>
+    </main>
+  </body>
+</html>

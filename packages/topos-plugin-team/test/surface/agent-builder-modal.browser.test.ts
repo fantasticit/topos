@@ -38,6 +38,8 @@ interface ModalScroll {
   readonly footerMoved: number;
   /** 弹窗高度与视口高度之差；正数即弹窗比视口高。 */
   readonly overflow: number;
+  /** 弹窗左右任一侧超出视口的距离。0 即完整留在视口内。 */
+  readonly horizontalOverflow: number;
   /** 文档自己可滚的距离。**整页不该滚。** */
   readonly pageScrollable: number;
   /** 滚完之后正文真的位移了多少——0 即这次"滚"根本没发生，上面两条会假绿。 */
@@ -85,6 +87,7 @@ const PROBE = String.raw`(async () => {
     ...boxes.slice(1).map((box, index) => box.left - boxes[index].right),
   );
   const before = { header: header.getBoundingClientRect().top, footer: footer.getBoundingClientRect().top };
+  const modalBox = modal.getBoundingClientRect();
   const scrollable = body.scrollHeight - body.clientHeight;
   body.scrollTop = body.scrollHeight;
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -94,7 +97,8 @@ const PROBE = String.raw`(async () => {
     scrolled: round(body.scrollTop),
     headerMoved: round(Math.abs(header.getBoundingClientRect().top - before.header)),
     footerMoved: round(Math.abs(footer.getBoundingClientRect().top - before.footer)),
-    overflow: round(modal.getBoundingClientRect().height - window.innerHeight),
+    overflow: round(modalBox.height - window.innerHeight),
+    horizontalOverflow: round(Math.max(0, -modalBox.left, modalBox.right - window.innerWidth)),
     pageScrollable: round(document.documentElement.scrollHeight - window.innerHeight),
   };
 })()`;
@@ -104,6 +108,11 @@ let browser: Browser;
 let page: Page;
 let agent: ModalScroll;
 let team: ModalScroll;
+let narrowTeam: ModalScroll;
+let agentRows = 0;
+let teamRows = 0;
+let catalogHorizontalOverflow = 0;
+let narrowCatalogHorizontalOverflow = 0;
 
 async function openAndProbe(action: string): Promise<ModalScroll> {
   await page.getByRole('button', { name: action }).click();
@@ -148,10 +157,34 @@ beforeAll(async () => {
   page.on('pageerror', (error) => console.error(error));
   await page.goto(`${server.resolvedUrls?.local[0] ?? ''}test/surface/agent-builder-modal.html`);
   await page.locator('[data-view="agent-collaboration"] .ant-tabs-nav').waitFor();
+  agentRows = await page.locator('[data-agent-catalog="owner"] [data-agent-row]').count();
+  catalogHorizontalOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
   agent = await openAndProbe('添加 Agent');
   await page.locator('[data-tab="teams"]').click();
+  teamRows = await page.locator('[data-team-row]').count();
   team = await openAndProbe('组建 Agent 小队');
-  console.log(JSON.stringify({ agent, team }, null, 1));
+  await page.setViewportSize({ width: 390, height: VIEWPORT.height });
+  narrowCatalogHorizontalOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  narrowTeam = await openAndProbe('组建 Agent 小队');
+  console.log(
+    JSON.stringify(
+      {
+        agentRows,
+        teamRows,
+        catalogHorizontalOverflow,
+        narrowCatalogHorizontalOverflow,
+        agent,
+        team,
+        narrowTeam,
+      },
+      null,
+      1,
+    ),
+  );
 });
 
 afterAll(async () => {
@@ -160,6 +193,19 @@ afterAll(async () => {
 });
 
 describe('两张创建表单的弹窗', () => {
+  it('owner 在真浏览器里画出 Agent 与小队目录，页面没有横向溢出', () => {
+    expect(agentRows).toBeGreaterThan(0);
+    expect(teamRows).toBeGreaterThan(0);
+    expect(catalogHorizontalOverflow).toBeLessThanOrEqual(0);
+  });
+
+  it('390px 窗口下目录与组建弹层均不横向溢出', () => {
+    expect(narrowCatalogHorizontalOverflow).toBeLessThanOrEqual(0);
+    expect(narrowTeam.horizontalOverflow).toBe(0);
+    expect(narrowTeam.overflow).toBeLessThanOrEqual(0);
+    expect(narrowTeam.pageScrollable).toBe(0);
+  });
+
   it('两张表都比这个视口高，因此这一组量得到"谁在滚"', () => {
     // 不成立的话下面几条全是假绿：一张装得下的表当然不需要谁滚。
     expect(agent.scrollable).toBeGreaterThan(0);

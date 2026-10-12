@@ -403,9 +403,8 @@ export function connectorHandlers(actions: HostActions | undefined) {
     return {};
   }
   return {
-    onSetCapabilityEnabled: (id: string, enabled: boolean) => {
-      void actions.setCapabilityEnabled(id, enabled);
-    },
+    onSetCapabilityEnabled: (id: string, enabled: boolean) =>
+      actions.setCapabilityEnabled(id, enabled),
     /*
      * 给一块能力指派模型。**它与上面那条是两件事**：那条答"许不许用"，这条答
      * "用哪个模型"，两件都能让工具从模型手里消失，而卡片上分别说得出是哪一个。

@@ -216,6 +216,14 @@ draining、failed 与 incompatible 状态。状态判据 SHALL 有唯一来源�
 可编辑源为同名 HTML。它们 SHALL 约束通用容器的信息层级、返回路径、状态与降级；插件内部业务
 页面只要求行为等价，不得借本次架构迁移重设计。
 
+Skill route surface 与宿主的视觉接缝由 `S-SKILL-02`
+（`assets/ux-skill-surface-alignment-v2-light.png` 与
+`assets/ux-skill-surface-alignment-v2-dark.png`）约束，状态为“UX 初稿 v2 / 2026-10-12 /
+待确认”，可编辑源为 `assets/skill-surface-alignment-v2.html`。宿主 SHALL 是页面背景与 route
+页边距的唯一来源；Skill surface SHALL 保持根面透明、不得增加第二圈页面级横向内边距，并 SHALL
+在首次渲染前以 `appearance.tokens` 同步文档根与 Ant Design 主题。系统
+`prefers-color-scheme` SHALL NOT 覆盖宿主已经选择的明暗档；S-SKILL-01 的目录信息架构保持有效。
+
 消息通道迁移基线为 `S-CHANNEL-01`（`assets/ux-assistant-channel-surface-v1-light.png` 与
 `assets/ux-assistant-channel-surface-v1-dark.png`），状态为“UX 初稿 v1 / 2026-10-01 / 待实现对照”，
 可编辑源为 `assets/assistant-channel-surface-v1.html`。它 SHALL 固定目录、固定会话入口、通道设置、
@@ -231,6 +239,14 @@ MCP 服务迁移基线为 `S-MCP-01`（`assets/ux-mcp-surface-parity-v1-light.pn
 “UX 初稿 v1 / 2026-10-02 / 待实现对照”，可编辑源为 `assets/mcp-surface-parity-v1.html`。它 SHALL
 固定目录、搜索、添加、导入、编辑、测试后启用、查看工具、取消和凭据不回显的既有行为；App SHALL NOT
 保留 MCP DTO、组件、业务文案、图标、control 调用或专用 RPC。
+
+MCP route surface 与宿主的视觉接缝由 `S-MCP-02`
+（`assets/ux-mcp-surface-alignment-v2-light.png` 与
+`assets/ux-mcp-surface-alignment-v2-dark.png`）约束，状态为“UX 初稿 v2 / 2026-10-12 /
+待确认”，可编辑源为 `assets/mcp-surface-alignment-v2.html`。宿主 SHALL 是页面背景与 route
+页边距的唯一来源；MCP surface SHALL 保持根面透明、不得增加第二圈页面级横向内边距，并 SHALL
+在首次渲染前以 `appearance.tokens` 同步文档根与 Ant Design 主题。系统
+`prefers-color-scheme` SHALL NOT 覆盖宿主已经选择的明暗档。
 
 硬切 A2 的插件页基线为 `S-PLUGIN-A2`（design §23.6；`assets/ux-plugin-page-a2-v2-empty-light.png`、
 `…-empty-dark.png`、`…-rejected-light.png`、`…-rejected-dark.png`、`…-rejected-narrow.png`、
@@ -339,6 +355,7 @@ SHALL 与现状截图视觉等价，`S-APP-07d` 所列三处修正（`pending` �
 - **AND** 归属插件已启用但尚未就绪时 SHALL 显示中性过渡态、保留草稿并禁用发送（`S-APP-13c`）
 - **AND** 本代认领者尚未发布过队列快照时，平台 SHALL 推断为「尚未发布」并显示恢复占位，SHALL NOT 显示空态文案或隐藏排队条（`S-APP-14`）
 - **AND** 档案页 SHALL 为 External 自有的 `route` 页面；加载中、失败、停用三态 SHALL 复用 §23.7 / §23.13 的通用实现（`S-APP-15`）；新建任务不复用已绑定会话 SHALL 与现状等价（`S-APP-16`）
+- **AND** 档案页 SHALL 遵循 `S-EXT-01`（design §23.15）：宿主 SHALL 是页面级边距的唯一来源；连接建立后 SHALL 并发读取外观与档案；档案未就绪时 SHALL 显示与最终卡片同栅格的静态骨架且 SHALL NOT 显示空态，只有成功返回空列表后才显示空态
 - **AND** 插件目录中存在已停用、且声明了 `@` 收件人扩展的插件时，`@` 候选列表底部 SHALL 显示一行含该插件显示名的提示，说明 `@` 将作为普通文字发送，并给出「前往「插件」页」；该提示 SHALL NOT 拦截发送或进入转录（`S-APP-17`，用户裁决）
 - **AND** 亮色、暗色、1280px、390px、键盘焦点、长文本与减少动态效果 SHALL 分别对照验证
 
@@ -349,6 +366,10 @@ SHALL 与现状截图视觉等价，`S-APP-07d` 所列三处修正（`pending` �
 ![S-APP-14 宿主重启后的恢复占位（亮）](../../assets/ux-external-agent-surfaces-v2-s14-light.png)
 
 ![S-APP-17 @ 候选列表底部提示（亮）](../../assets/ux-external-agent-surfaces-v2-s17-light.png)
+
+![S-EXT-01 Agent 运行时首屏加载态（亮）](../../assets/ux-external-agent-runtime-readiness-v1-loading-light.png)
+
+![S-EXT-01 Agent 运行时内容态（亮）](../../assets/ux-external-agent-runtime-readiness-v1-ready-light.png)
 
 #### Scenario: 消息通道 surface 行为等价迁移
 
@@ -397,6 +418,35 @@ SHALL 与现状截图视觉等价，`S-APP-07d` 所列三处修正（`pending` �
 - **THEN** 页签正文顶部 SHALL 出现三段式错误提示与「重试」动作，App 状态 SHALL 区分“读取失败”与“有效且为空”
 - **AND** 已有上一次成功结果时 SHALL 保留并标明其为上一次读取的结果，不得以空表覆盖
 - **AND** 重试 SHALL 再次调用 `plugin.commands`；成功后提示 SHALL 消失
+
+### Requirement: 智能体 owner surface 必须自行渲染目录
+
+Team 插件的隔离 route surface SHALL 仅从跨边界目录数据渲染 Agent 与 Agent 小队，SHALL NOT 依赖宿主注入 React 节点、
+渲染函数或其它不可序列化 UI。S-TEAM-01（design §23.29，UX 初稿 v1，2026-10-12，状态：已实现待验收；可编辑源
+`assets/agent-catalog-owner-surface-v1.html`）约束两个目录与组建小队弹层。
+
+![S-TEAM-01 Agent 目录（亮）](../../assets/ux-agent-catalog-owner-surface-v1-agents-light.png)
+
+![S-TEAM-01 Agent 小队目录（亮）](../../assets/ux-agent-catalog-owner-surface-v1-teams-light.png)
+
+![S-TEAM-01 组建小队弹层（亮）](../../assets/ux-agent-catalog-owner-surface-v1-modal-light.png)
+
+#### Scenario: 目录数量与正文来自同一份跨边界数据
+
+- **GIVEN** `catalog.read({ kind: 'summons' })` 返回 Agent 与 Agent 小队
+- **WHEN** Team 的隔离 route surface 完成加载
+- **THEN** 页签数量与正文 SHALL 从同一份目录求得，任一项均不得因宿主未提供 React slot 而缺席
+- **AND** Agent 与小队 SHALL 使用同一套列表层级，不得一档为空、一档退化成另一套卡片或裸列表
+- **AND** 加载、空列表与读取失败 SHALL 分别有可辨状态，均不得呈现为无说明的空白正文
+
+#### Scenario: 组建小队弹层受视口约束
+
+- **GIVEN** 用户从 Agent 小队页签打开组建小队弹层
+- **WHEN** 窗口为 1280px 或 390px，且表单或候选 Agent 超出首屏
+- **THEN** 标题与底部动作 SHALL 固定，弹层正文 SHALL 是唯一的外层滚动容器
+- **AND** 弹层 SHALL 不高于可视区域、不得产生横向溢出，窄窗口 SHALL 改为单列
+- **AND** Esc、取消与关闭 SHALL 只关闭当前浮层并把焦点交回触发按钮
+- **AND** 亮色、暗色、长名称、长摘要、键盘与减少动态效果 SHALL 分别对照验证
 
 ### Requirement: app effect 不依赖 surface
 

@@ -788,6 +788,26 @@ Skill 整页迁入隔离 surface 时**不重做视觉与信息架构**。以下�
 
 ![S-SKILL-01 暗色：Skill route surface 保持既有目录布局](assets/ux-skill-surface-parity-v1-dark.png)
 
+2026-10-12 的真实桌面截图显示，迁移实现没有兑现 S-SKILL-01 已经写明的主题令牌约定：宿主处于
+亮色时，surface 按系统媒体查询刷成暗色；宿主 route 正文已经给出页边距，surface 又加一圈
+padding。以下局部修订只固定宿主接缝，继续复用 S-SKILL-01 已确认的四列目录，不改变技能操作或
+信息密度：**S-SKILL-02，v2，2026-10-12，UX 初稿，待确认**。可编辑源为
+`assets/skill-surface-alignment-v2.html`，亮暗两张图直接引用产品 `tokens.css` 渲染。
+
+![S-SKILL-02 亮色：宿主与 Skill surface 共用工作面和左边界](assets/ux-skill-surface-alignment-v2-light.png)
+
+![S-SKILL-02 暗色：由宿主外观令牌决定整页档位](assets/ux-skill-surface-alignment-v2-dark.png)
+
+S-SKILL-02 约定：route 标题继续由宿主绘制；surface 根透明且不另加页面级 padding；首次渲染前
+读取 `appearance.tokens`，同步文档根与 Ant Design 主题；读取失败退回亮色，不猜系统设置。加载、
+空态、失败态、详情和安装弹层均使用同一外观接缝。本修订不授权改变 S-SKILL-01 的四列、两列、
+单列响应式结构，也不处理技能说明正文的内容裁剪策略。
+
+实现记录（2026-10-12）：Skill surface 已在首次渲染前读取 `appearance.tokens`，把同一份明暗与字号
+同时落到文档根和 Ant Design `ConfigProvider`；页面根改为透明且所有响应式档位的页面级 padding 均为
+零。包内回归用例分别钉住外观握手、失败时亮色降级、根节点写入、任意响应式档位无第二圈横向边距，
+并禁止重新引入系统明暗媒体查询。S-SKILL-02 仍保持“待确认”，实现记录不冒充用户验收。
+
 迁移约定：
 
 - 入口仍是「插件 → 技能」与「管理技能」动作；App 只按 manifest 的 route surface 导航，不能保存
@@ -811,6 +831,7 @@ Skill 整页迁入隔离 surface 时**不重做视觉与信息架构**。以下�
 | 加入新任务                      | 复用既有卡片加号设计  | 新会话成功后才插入引用；失败不污染旧会话；不得自动提交         |
 | 加载、断连、停用与 surface 崩溃 | S-APP-01 / S-APP-02   | 平台通用降级；旧列表不被空表覆盖；重连换新 session/MessagePort |
 | 390px、长名称、键盘、减少动态   | 两套基线 + 通用容器   | 单列、可见焦点、静态处理中状态、亮暗主题令牌与无裁切焦点环     |
+| 宿主与 surface 的背景、页边距   | S-SKILL-02 亮/暗      | 单一工作面；同一左边界；宿主令牌决定明暗；iframe 根透明        |
 
 #### 12.5.2 消息通道 route 与会话观察面迁移基线
 
@@ -904,6 +925,33 @@ UX 初稿，待实现对照**。可编辑源为 `assets/mcp-surface-parity-v1.ht
 
 ![S-MCP-01 窄屏：390px 单列目录](assets/ux-mcp-surface-parity-v1-narrow.png)
 
+2026-10-12 的真实桌面截图暴露出迁移基线没有管住 iframe 与宿主的接缝：宿主处于亮色时，
+surface 仍按系统媒体查询刷出暗色整面；宿主已经给 route 正文提供页边距，surface 又加一圈
+`padding`，形成「白色页面里嵌一块缩进的黑页」。以下局部修订固定接缝，不改变连接器目录的
+信息架构与行为：**S-MCP-02，v2，2026-10-12，UX 初稿，待确认**。可编辑源为
+`assets/mcp-surface-alignment-v2.html`，亮暗两张图均直接引用产品 `tokens.css` 渲染。
+
+![S-MCP-02 亮色：宿主与 MCP surface 共用工作面和左边界](assets/ux-mcp-surface-alignment-v2-light.png)
+
+![S-MCP-02 暗色：由宿主外观令牌决定整页档位](assets/ux-mcp-surface-alignment-v2-dark.png)
+
+S-MCP-02 约定：
+
+- route 标题继续由宿主绘制；surface 根保持透明，不再重复绘制页面背景；
+- 宿主与 surface 正文共用 `--space-page-inline` 形成的左边界，surface 不另加页面级横向
+  `padding`；卡片内部仍用卡片自己的内边距；
+- surface 首次渲染前读取 `appearance.tokens`，把 `scheme`、字号和字体平滑状态落到文档根，
+  Ant Design `ConfigProvider` 同步使用相同明暗算法；读取失败降级为亮色，不猜系统设置；
+- 连接器两列、管理入口、配置与重新连接操作保持现状；720px 以下仍切换为单列；
+- 加载、空态、失败态与管理子页沿用同一透明根面和同一外观令牌，不得只修成功目录态。
+
+实现记录（2026-10-12）：MCP route 与配置请求 surface 均在首次渲染前读取
+`appearance.tokens`，把明暗、字号与字体平滑落到文档根，并通过 `@topos/ui` 的共享
+`antdTheme` 驱动 Ant Design。独立 surface CSS 删除自有亮暗色板和系统主题媒体查询；route 根
+删除第二圈页面级 padding，HTML、body 与根节点保持透明。新增包内外观接缝与页边距守卫；将
+route padding 故意改回 `0 20px` 后精确红 1 条，逐字节还原后全包测试、类型、lint 与 surface
+构建通过。初稿状态仍为待确认，不把实现记录冒充用户确认。
+
 迁移约定：
 
 - MCP 插件声明一个 `route` surface；App 只从 catalog 生成导航并托管通用 iframe，不保存插件 id、
@@ -931,6 +979,7 @@ UX 初稿，待实现对照**。可编辑源为 `assets/mcp-surface-parity-v1.ht
 | 凭据配置与来源显示                | 复用既有凭据输入流程     | write-only secret/handle；不回显原值；日志与错误不含密文     |
 | 加载、空态、失败、停用与断连      | S-APP-01 / S-APP-02      | 保留安全清单；平台统一降级；重连换新 session/MessagePort     |
 | 390px、长文本、键盘与减少动态效果 | S-MCP-01 窄屏 + 通用容器 | 单列、无横向裁切、可见焦点、静态处理中反馈、状态不只依赖颜色 |
+| 宿主与 surface 的背景、页边距     | S-MCP-02 亮/暗           | 单一工作面；同一左边界；宿主令牌决定明暗；iframe 根透明      |
 
 该基线不授权把 MCP 领域概念提升为平台能力。进程、网络、凭据、配置文档和工具注册只通过身份无关且
 受策略约束的平台端口提供；服务生命周期、协议适配、配置 schema、测试语义与工具投影继续归 MCP 插件。
@@ -3043,6 +3092,34 @@ External 条目。
 受平台标识残留阻塞（台账）；Team「Agent 运行时」页签结构（独立页里本就隐藏）随 Team 自行收；授权行目录无原生选择器；恢复空窗依赖
 owner 主动发布首个快照。
 
+#### Agent 运行时档案页首屏修订（S-EXT-01，v1，2026-10-12，UX 初稿，待确认）
+
+用户实机截图暴露两处迁移回归：宿主 route 已提供页面级边距，owner surface 又重复提供一层，导致说明行和卡片相对标题二次缩进；
+surface 又在外观读取完成、React 挂载之后才读取档案，首屏请求被串行化，等待时还把尚未返回的列表误画成空态。
+
+可编辑设计源为 `assets/external-agent-runtime-readiness-v1.html`，确定性渲染脚本为
+`assets/render-external-agent-runtime-readiness.mjs`。初稿保持既有两列配置卡与信息密度，只修正接缝与加载顺序：
+
+- 宿主是页面标题、工作面和页面级边距的唯一来源；surface 根透明且不再提供页面级 padding，说明行、卡片与宿主标题共用同一左边界；
+- surface 建立连接后并发读取外观与档案；档案未就绪时画与最终两列卡片同栅格、同尺寸的静态骨架，`aria-busy=true`，不画旋转器；
+- 骨架原位替换为真实卡片；只有档案请求成功且列表确实为空时才显示空态，失败沿用 S-APP-15 的局部三段式错误；
+- 减少动态效果下原位即时替换；常规档位也不为首屏内容增加逐卡入场动画。
+
+![S-EXT-01 加载态（亮）](assets/ux-external-agent-runtime-readiness-v1-loading-light.png)
+
+![S-EXT-01 内容态（亮）](assets/ux-external-agent-runtime-readiness-v1-ready-light.png)
+
+![S-EXT-01 加载态（暗）](assets/ux-external-agent-runtime-readiness-v1-loading-dark.png)
+
+![S-EXT-01 内容态（暗）](assets/ux-external-agent-runtime-readiness-v1-ready-dark.png)
+
+**实现验收（2026-10-12）**：`IMPL=1` 通过同一渲染脚本截取 owner 的真实 `RuntimesPage`，亮暗两档均由平台外观令牌驱动；
+surface 根不再提供横向页边距，说明行与卡片从根左边界起排。加载态由组件用例验证为静态同栅格骨架，档案预取由挂载用例验证在外观请求完成前已经启动。
+
+![S-EXT-01 实现内容态（亮）](assets/ux-external-agent-runtime-readiness-v1-impl-ready-light.png)
+
+![S-EXT-01 实现内容态（暗）](assets/ux-external-agent-runtime-readiness-v1-impl-ready-dark.png)
+
 ### 23.16 转录文件块 C3b（U14 `files` 文件块，2026-10-09）
 
 **原语**。`DisplayBlock` 增第五种 `{ kind: 'files', files: DisplayFile[] }`，`DisplayFile =
@@ -4046,3 +4123,45 @@ petIndependent` 与 `desktop.remember-pet-independent`；Desktop 的 `desktop-pe
   2,076,876 KB）→ 597 MB（610,840 KB）；主程序 `topos-desktop` 514,919,392 → 22,913,728 字节；`plugin-catalog/` 1.3 GB →
   332 MB；签名封存文件 28,073 → 26,965。tauri 的 `bundle_dmg.sh` 在本机无界面环境下失败（Finder 排版步骤），dmg 改用
   `hdiutil create -format UDZO` 直出作近似：307,834,662 字节（此前 tauri dmg 1,672,625,607 字节；两者布局不同，只作量级对比）。
+
+### 23.29 智能体 owner surface 目录与组建弹层修复（S-TEAM-01，v1，2026-10-12，状态：已实现待验收）
+
+**根因裁决**：C6 硬切后，「智能体」一级页面运行在 Team 插件自己的隔离 iframe 中，但 Agent 目录正文仍通过
+`SurfaceContext.agentCatalogSlot` 接收宿主的 React 渲染函数。函数与 React 节点不能跨 iframe；独立入口只取得
+`catalog.read({ kind: 'summons' })`，因此页签数量能从同一份目录算出，正文却没有任何可渲染内容。Agent 小队走了本地
+降级列表，所以没有消失，但形成了与旧宿主卡片完全不同、未经 owner surface 尺寸验收的第二套界面。修复不撤销 iframe，
+而是让 owner 使用已经跨边界取得的 summons 数据自行渲染 Agent 与小队目录；宿主不再向插件注入 UI。
+
+目录采用一行一项：左侧身份图形，中间名称、来源与一行能力摘要，右侧只放运行方式或成员头像与人数，末端保留管理动作。
+不再使用多列卡片，长说明在单行内省略并由详情提供完整信息；「随应用提供」是来源说明，不当作状态色。两档目录共享
+相同的行高、边界、文字层级与页签到正文间距。成功加载后确实为空时显示明确空态；加载中画与最终行相同的静态骨架；
+读取失败保留页签与主动作，在正文显示三段式错误和重试。不得用空白正文表示任何状态。
+
+组建小队继续使用浮层，但高度封顶为视口减去外边距：标题和底部动作固定，正文是唯一的页面级滚动容器；宽屏两列，
+640px 以下改单列。候选 Agent 名单可在正文内按既有上限独立滚动，不能再让整个浮层高于视口或出现外壳与表单两条纵向滚动条。
+
+![S-TEAM-01 Agent 目录（亮）](assets/ux-agent-catalog-owner-surface-v1-agents-light.png)
+![S-TEAM-01 Agent 小队目录（亮）](assets/ux-agent-catalog-owner-surface-v1-teams-light.png)
+![S-TEAM-01 组建小队弹层（亮）](assets/ux-agent-catalog-owner-surface-v1-modal-light.png)
+![S-TEAM-01 组建小队弹层 390px（亮）](assets/ux-agent-catalog-owner-surface-v1-modal-narrow-light.png)
+
+暗色对应图为 `ux-agent-catalog-owner-surface-v1-{agents,teams,modal}-dark.png`。可编辑源：
+`assets/agent-catalog-owner-surface-v1.html`；确定性渲染：`assets/render-agent-catalog-owner-surface.mjs`。
+
+**交互约定**：入口与页签不变；点击目录行打开既有详情，末端菜单只对可编辑的工作区条目出现；添加、编辑、删除与创建
+仍走既有 control，取消、右上角关闭与 Esc 均只关闭当前浮层并把焦点交回触发按钮。进入详情不改变列表滚动位置。
+展开/关闭沿用应用浮层既有 motion（进入 180–240ms、退出 140–200ms）；`prefers-reduced-motion` 下取消位移和淡入，遮罩、
+边框与焦点仍明确表达浮层状态。
+
+**验收映射**：亮/暗 1280px 覆盖 Agent、Agent 小队和弹层；390px 覆盖弹层单列与无横向溢出；长名称、长摘要、零条目、
+加载、失败、禁用管理动作分别验证；键盘可遍历页签、主动作、目录行和菜单，弹层焦点受限且关闭后归位。图片为实现前初稿，
+状态“待确认”，不得写成用户已确认。
+
+**实现记录（2026-10-12）**：Team owner 在没有 `agentCatalogSlot` 时，直接把跨边界 summons 与工作区档案折成共享列表；
+数量与正文由同一份数据求得，随应用提供项与工作区项只在管理动作上分流。独立入口补齐 Ant Design reset、共享主题 token，
+并读取 `appearance.tokens` 设置根节点与 `ConfigProvider`，不再继承 iframe 浏览器缺省样式。小队标题栅格按真实四段信息重排，
+窄窗口只保留名称与来源。真浏览器验收在 1280px 与 390px 下均无横向溢出；两张创建弹层均低于视口，页面滚动距离为 0，
+正文滚动后标题与动作条位移均为 0。实现仍保留旧 slot 作为进程内兼容入口，但独立 surface 不再依赖它。
+
+变异记录：将无 slot 分支改回 `null`，目录用例精确红 1（找不到「研究员」）；移除根节点外观写入，入口契约用例精确红 1；
+两次均逐字节恢复。手工设计缺陷检测对四个界面实现文件返回空结果。

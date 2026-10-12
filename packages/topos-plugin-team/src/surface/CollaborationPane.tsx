@@ -1,6 +1,6 @@
 import { Alert, Button, Tabs } from 'antd';
 import { Cloud, Plus, Robot, UsersThree } from '@phosphor-icons/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EXPERT_PACKAGE_SUMMON_PROVIDER, type SummonRef } from '@topos/core/protocol';
 
 import { TEAM_SUMMON_PROVIDER } from '../browser.js';
@@ -14,7 +14,7 @@ import type {
 } from '@topos/ui/surface.js';
 
 import type { AgentProfile } from '../agent-profile.js';
-import { TeamCatalogView } from './CatalogViews.js';
+import { AgentCatalogView, TeamCatalogView, type CatalogAgent } from './CatalogViews.js';
 import { RemoteAgentDialog } from './AgentDialogs.js';
 import { AgentEditorView } from './AgentEditor.js';
 import { isRuntimeShadow } from './runtime-shadow.js';
@@ -153,7 +153,8 @@ export function CollaborationPane(props: {
    *
    * **它是渲染函数**：改、删、以及「这一位是运行时的影子，不列」这三件只有这一屏
    * 知道的事要递回去（整段理由在 `@topos/ui` 的 `AgentCatalogSlot` 上）。
-   * **不给即那一档没有目录**——命令行宿主本来就没有 `summon.list`。
+   * **不给即由 owner 用已经取得的目录数据画列表**：隔离 iframe 不可能接收 React
+   * 渲染函数，命令行宿主也没有 `summon.list`，两者都必须是可见降级而不是空白。
    */
   readonly agentCatalog?: AgentCatalogSlot | undefined;
   /**
@@ -331,6 +332,26 @@ export function CollaborationPane(props: {
     [profiles],
   );
   const catalogAgentCount = builtins.length + listedProfiles.length;
+  const catalogAgents: readonly CatalogAgent[] = useMemo(() => {
+    const entries = [
+      ...builtins.map((item) => ({
+        id: item.id,
+        name: item.displayName ?? item.id,
+        description: item.description,
+        runtime: 'topos',
+        workspace: false,
+      })),
+      ...listedProfiles.map((item) => ({
+        id: item.id,
+        name: item.displayName,
+        description: item.description,
+        runtime: item.runtime.kind,
+        ...(item.runtime.kind === 'local-cli' ? { provider: item.runtime.provider } : {}),
+        workspace: true,
+      })),
+    ];
+    return [...new Map(entries.map((item) => [item.id, item])).values()];
+  }, [builtins, listedProfiles]);
   const saveTeam = async (draft: TeamDraft, avatar?: AvatarUpload) => {
     if (avatar === undefined) {
       await props.service.saveTeam(props.workspaceId, draft);
@@ -445,6 +466,36 @@ export function CollaborationPane(props: {
       setRemote(true);
     }
   };
+  let renderedAgentCatalog: ReactNode;
+  if (props.agentCatalog === undefined) {
+    renderedAgentCatalog = (
+      <AgentCatalogView
+        agents={catalogAgents}
+        onEdit={(agent) => {
+          const profile = listedProfiles.find((item) => item.id === agent.id);
+          if (profile !== undefined) {
+            setEditingAgent(profile);
+            setBuilder('agent');
+          }
+        }}
+        onDelete={async (agent) => {
+          const profile = listedProfiles.find((item) => item.id === agent.id);
+          if (profile !== undefined) {
+            await removeAgent(profile);
+          }
+        }}
+      />
+    );
+  } else if (!loaded) {
+    renderedAgentCatalog = null;
+  } else {
+    renderedAgentCatalog = props.agentCatalog({
+      omits: (agent) => shadowIds.has(agent.id),
+      editActionOf: agentEditActionOf,
+      removeActionOf: agentRemoveActionOf,
+      revision,
+    });
+  }
 
   return (
     <section className={styles.workbench} data-view="agent-collaboration">
@@ -517,16 +568,10 @@ export function CollaborationPane(props: {
                  * 改不动也删不掉，于是 `editActionOf` / `removeActionOf` 对它们回
                  * `undefined`，那张卡上不摆这两枚。
                  *
-                 * **宿主不给即这一档没有目录**——命令行宿主本来就没有 `summon.list`。
+                 * **宿主不给即 owner 自己画列表**：独立 surface 的 iframe 不可能接收
+                 * React 渲染函数；数量与正文必须来自同一份可序列化目录。
                  */}
-                {!loaded
-                  ? null
-                  : props.agentCatalog?.({
-                      omits: (agent) => shadowIds.has(agent.id),
-                      editActionOf: agentEditActionOf,
-                      removeActionOf: agentRemoveActionOf,
-                      revision,
-                    })}
+                {renderedAgentCatalog}
               </section>
             ),
           },

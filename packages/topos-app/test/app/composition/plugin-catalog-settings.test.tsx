@@ -38,6 +38,19 @@ const PLUGIN: PluginCatalogRow = {
 };
 
 describe('目录驱动的插件设置入口', () => {
+  it('设置入口按列表与列表项暴露给辅助技术', () => {
+    const view = render(
+      <PluginCatalogPane catalog={[PLUGIN]} knownPackageNames={['fixture.known']} />,
+    );
+
+    expect(view.container.querySelector('[data-plugin-catalog-list]')?.getAttribute('role')).toBe(
+      'list',
+    );
+    expect(
+      view.container.querySelector('[data-catalog-plugin="fixture.known"]')?.getAttribute('role'),
+    ).toBe('listitem');
+  });
+
   it('已有旧能力卡的插件仍由 manifest surface 提供设置，不被静态去重吞掉', () => {
     const view = render(
       <PluginCatalogPane

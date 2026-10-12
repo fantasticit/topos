@@ -539,6 +539,9 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   - [x] Host 中四份 Skill/跨插件行为测试已原样迁入 `@topos/plugin-acceptance`，Host 的 Skill devDependency、Vitest alias、源码别名断言与包名注释均删除；默认测试 catalog 改从唯一发行策略的 desktop profile 投影，不再维护 13 项官方插件目录副本。迁入用例 17/17、Host catalog/control 定向 27/27 通过；向 Host 夹具临时塞回 Skill 包名后零侵入门禁精确红 1 条并点名文件，已还原。App 整页 surface、Host 的 Skill 领域字节与 core 冻结协议兼容面仍待迁出，因此 7.2 保持未完成。
   - [x] CLI 已接入通用 `run` 贡献物化：组合根只转交工作区与已授信专家包，插件原子返回配置口袋和提示词变量；CLI 不再单独走旧 `prompt` 变量物化路径。此项修复了 Skill `skillRoster` 缺失导致模型请求前失败的真实断点。独立验收 80 个套件、146 条全部通过；临时切断 `run` 物化后能力纵切 12 条中 8 条精确变红，已逐字节恢复。App 整页 surface、Host 的 Skill 领域字节与 core 冻结协议兼容面仍待迁出，因此 7.2 保持未完成。
   - [x] Skill 整页 surface 的 UX 前置基线已归档为 S-SKILL-01 v1：复用既有已确认目录设计，明确入口、搜索/筛选、详情、安装、删除、加入新任务、加载/失败/停用、亮暗主题、390px、键盘与减少动态效果；图片与 spec 单独提交后再进入实现。
+  - [x] Skill route 的背景与页边距修订已归档为 S-SKILL-02 v2：继续复用 S-SKILL-01 的四列目录，iframe 根透明，宿主作为工作面与页边距的唯一来源，亮暗由 `appearance.tokens` 决定；亮暗初稿、可编辑 HTML 与 spec 先于实现单独提交。
+  - [x] 按 S-SKILL-02 修复 Skill surface 的外观握手、Ant Design 主题和重复页边距：首次渲染前读取 `appearance.tokens`，文档根与 `ConfigProvider` 使用同一档位，iframe 根透明且任意响应式档位不再叠加页面级横向 padding。包内 33 套件 225 条、类型检查、lint、Vite 构建与 Impeccable 布局审计通过；把根 padding 改回 `0 20px` 时精确红 1 条，已还原。
+  - [ ] 补录 S-SKILL-02 的真实桌面亮暗、390px、加载/空态/失败态实现对照；UX 状态在用户确认前保持“待确认”。
   - [x] Skill 插件已声明并构建独立 `skills` route surface：目录、来源筛选、工作区切换、头像、正文读写、删除、压缩包安装与规范化技能引用均由插件自己的 browser/service/UI 实现，只调用通用 `workspace.*`、`composer.insertText` 与声明过的 `control.call`。插件全量 31 套件、198 条通过，类型检查、lint、Vite 构建和 UI 机械检测通过。App 旧页签与旧用例的物理删除正在进行，7.2 保持未完成。
   - [x] Skill 已完成五平台物理归零：App 删除旧目录、安装、头像、休眠发现、斜杠兼容与状态投影；Core 删除工具类别、专家默认工具、观测统计和领域协议联合中的 Skill 所有权，改由插件运行贡献声明可选专家工具；Host/CLI 只消费通用运行物化与命令保留表，CLI 删除静态包依赖；Desktop 删除专用打包断言。manifest 派生所有权门禁覆盖五平台整棵文本树，临时向 App 注入包名后精确报告 1 个文件/1 个标识，逐字节恢复后通过。插件全量 31 套件 200 条、App 定向 15 套件 115 条、Core 47 条、Host 9 条、CLI 31 条及六包类型/lint 均通过。
 - [x] 7.3 迁移 `@topos/plugin-app-theme`。
@@ -551,6 +554,8 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [x] 7.5 迁移 `@topos/plugin-image-generation`。
 - [x] 7.6 迁移 `@topos/plugin-mcp`。
   - [x] MCP 服务整页 route surface 的 UX 前置基线已归档为 S-MCP-01 v1：保持目录、搜索、添加、导入、编辑、测试后启用、查看工具、取消与凭据不回显的既有顺序，覆盖亮暗主题、390px、长文本、键盘、加载/空态/失败/停用、三帧反馈和减少动态效果；三张图片、可编辑 HTML 与 spec 先于实现单独提交。
+  - [x] MCP route 的背景与页边距修订已归档为 S-MCP-02 v2：iframe 根面透明，宿主作为工作面与页边距的唯一来源，亮暗由 `appearance.tokens` 决定；亮暗初稿、可编辑 HTML 与 spec 先于实现单独提交。
+  - [x] 按 S-MCP-02 修复 MCP surface 的外观握手、Ant Design 主题和重复页边距：route 与配置请求 surface 共用平台外观和 `@topos/ui` 的 Ant Design 主题，根面透明，route 不再重复提供页面 padding；4 条定向用例、全包测试、类型、lint、surface 构建与 Impeccable 布局机检通过。将 route padding 故意改回 `0 20px` 后精确红 1 条，已逐字节还原。亮暗初稿已对照，状态仍为待确认。
   - [x] MCP CLI 命令的清单、参数解析、配置管理、秘密输入、连接测试和退出码已迁回插件自有 `cli-command:mcp` 贡献；CLI 删除 `McpArgs` 联合、解析/分派分支、帮助正文和两份实现文件，只增加身份无关的可选 TTY/stdin/secret 输入端口。原 20 条命令用例迁入插件并扩为 21 条；真实发行目录纵切 2 条通过。把运行时注册名改坏后纵切精确红 1 条，逐字节恢复后转绿。CLI 的 MCP 动态工具运行装配仍待迁出，因此 7.6 保持未完成。
   - [x] MCP 的 12 个管理 control 已全部迁回插件：配置读写/导入/脱敏、测试后启用、连接会话代际、提供方解析、凭据清理及连接器接入状态同处一个插件闭包；App 只按 manifest 动态发现所有者并走 `plugin.call`，Host 不再注册任何 `mcp.*` 专用 RPC。通用 control 上下文只增加身份无关的当前工作区、进程环境、能力启停与扩展槽端口。真实发行目录 Wire 覆盖清单、写入落盘和扩展槽目录；把 `mcp.upsert` 声明改坏后官方目录激活精确失败，已还原。旧 Host 实现与测试文件仍待物理删除，因此 7.6 保持未完成。
   - [x] 新增领域无关的运行附件协议：`run` 贡献可在组合根完成基础 AgentConfig 后顺序变换配置，并在成功、失败和中止路径逆序释放；平台不解释附件字段。MCP 插件用它自行打开运行时、注入工具/收尾器/边界、迁移旧工作区授权并发出诊断。CLI 已删除 MCP 包依赖、Vitest alias、环境键、运行体 import 和全部专用装配，源码文本扫描只剩零项；依赖与领域边界门禁、40 条运行回归、插件四层作用域 Wire 及 runtime 顺序/逆序用例通过。Host 主模型运行也已切到同一附件协议，但配置提示、旧授权兼容池、连接器宿主状态及遗留文件仍待迁出，因此 7.6 保持未完成。
@@ -1177,6 +1182,12 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
           已裁决（2026-10-08）：用户 ②运行记录并入「任务监控」分区、⑤停用后 `@` 候选列表底部提示；主会话 ①宿主只回错误码 + 插件标识、
           文字由 App/CLI 按显示名拼、插件标题统一为「Agent 运行时」，③档案页为 External 自有 route，④「尚未发布」由平台推断，
           ⑥未就绪禁用发送。设计层未决：无；实现项 5 已裁决：删除 `NewEngineSession` 与浮动 `taskCards`（用户裁决，2026-10-08）。
+    - [x] 10.13.3d S-EXT-01 UX 初稿与 spec 就绪（2026-10-12，design §23.15，状态：待确认）：档案 route 由宿主独占页面级边距；
+          首屏以同栅格静态骨架覆盖外观与档案并发读取期间，不再把未返回的档案误画成空态。可编辑 HTML、确定性渲染脚本及亮暗加载/内容四图已归档。
+    - [x] 10.13.3e 按 S-EXT-01 修复重复页边距与串行首屏：route 根去除第二层页面级 padding；连接后立即预取档案并与外观请求并行，
+          React 挂载后复用该请求；未就绪时显示同栅格静态骨架，成功空列表才显示空态。全包 164 个测试文件、890 条用例通过（另 3 条既有跳过），
+          类型、lint、surface 构建与 Impeccable 检测通过；三项变异（恢复 20px 横向边距、把预取移回外观请求之后、取消初始 loading）各精确红 1，均逐字节还原；
+          亮暗实现真身截图已归档。
     - [x] 10.13.3c 行为与非界面部分（2026-10-10，design §23.23）：绑定即写归属（变异 不写归属 验收红 1）；归属会话召唤
           fail-closed `SUMMON_SESSION_HELD`（放行 Host 红 2）；召唤提供方停用时平台统一取消召唤并收回代管方（不盯排空 验收红 1、
           认领前不补做 验收红 2、External 收回不解绑 验收红 2）；执行导轨 B1（成员帧照旧推送 验收红 1 / External 红 2、出口不按
@@ -1311,3 +1322,12 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **owner 缺席时原生事件回放降为通用条目**（B1 引入）：canonical fallback 删除后，`work.injected` /
   `subagent.report` / `member.wakeup` 在 owner 停用的会话回放里不再是结构化条目；无回执的插件工具原样
   显示名字。这是 §15 允许的降级，C 阶段各 owner 改写成携带内联判定的扩展事件后消失。
+
+### S-TEAM-01 智能体 owner surface 目录修复（2026-10-12）
+
+- [x] 根因定位：Agent 数量来自跨边界目录，正文依赖不可跨 iframe 的 React `agentCatalogSlot`；小队落入未验收的本地降级列表。
+- [x] UX 初稿与 spec 就绪：亮/暗 Agent、Agent 小队、组建弹层及 390px 弹层；设计源与渲染脚本已归档，状态“初稿／待确认”。
+- [x] Red：无 React slot 时目录用例先红；入口契约钉住 reset、共享 token、外观读取与根节点写入；真浏览器钉住目录存在、弹层唯一滚动主人和无页面溢出。
+- [x] Green / Refactor：owner 用可序列化目录画 Agent 列表；入口接入共享主题；小队四段标题与窄窗口列完成重排，弹层继续复用受视口约束的共享实现。
+- [x] Wire：真实 Chromium 验证 1280px / 390px；Agent 25 行、小队 1 行可见，横向溢出为 0，弹层不超视口且页面滚动为 0；设计缺陷检测返回空结果。
+- [x] 变异：无 slot 分支改回空白，目录用例精确红 1；移除根节点外观写入，入口契约精确红 1；均逐字节还原。

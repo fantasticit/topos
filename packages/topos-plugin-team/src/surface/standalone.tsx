@@ -1,5 +1,8 @@
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { TEAM_SUMMON_PROVIDER } from '../browser.js';
+import 'antd/dist/reset.css';
+import '@topos/ui/shared/theme/tokens.css';
+import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useMemo, useState } from 'react';
@@ -7,6 +10,11 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import { CollaborationPane } from './CollaborationPane.js';
 import { createCollaborationService } from './service.js';
+import {
+  paintSurfaceRoot,
+  surfaceAppearanceOf,
+  type SurfaceAppearance,
+} from '../surface-shared/platform.js';
 import {
   descriptionOf,
   loadTeamSurfaceContext,
@@ -68,10 +76,18 @@ function TeamSurfaceApp(props: {
   );
 }
 
-async function renderTeam(root: Root, client: PluginSurfaceClient): Promise<void> {
+async function renderTeam(
+  root: Root,
+  client: PluginSurfaceClient,
+  appearance: SurfaceAppearance,
+): Promise<void> {
   const context = await loadTeamSurfaceContext(client);
   root.render(
-    <ConfigProvider locale={zhCN}>
+    <ConfigProvider
+      locale={zhCN}
+      theme={antdTheme(appearance.scheme, appearance.typeSize)}
+      button={{ autoInsertSpace: false }}
+    >
       <TeamSurfaceApp client={client} context={context} />
     </ConfigProvider>,
   );
@@ -80,7 +96,9 @@ async function renderTeam(root: Root, client: PluginSurfaceClient): Promise<void
 export async function mountTeamSurface(element: HTMLElement): Promise<() => void> {
   const root = createRoot(element);
   const client = await connectPluginSurface('agent-collaboration');
-  await renderTeam(root, client);
+  const appearance = await surfaceAppearanceOf(client);
+  paintSurfaceRoot(document.documentElement, appearance);
+  await renderTeam(root, client, appearance);
   return () => {
     root.unmount();
     client.close();
