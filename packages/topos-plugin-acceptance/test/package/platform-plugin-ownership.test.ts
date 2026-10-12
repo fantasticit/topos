@@ -264,17 +264,7 @@ function ownershipPackageNames(): readonly string[] {
       throw new Error(`迁移台账分区 ${kind} 的表头、分隔行或行数不符合结构契约。`);
     }
     for (const row of rows.slice(2)) {
-      const ownerCell = row[0];
-      const status = row[5];
-      const owner =
-        ownerCell === undefined ? undefined : /^`(@topos\/[a-z0-9-]+)`$/u.exec(ownerCell)?.[1];
-      if (
-        owner === undefined ||
-        status === undefined ||
-        !['入口已统一', '运行装配单轨', '待迁出', '关闭'].includes(status)
-      ) {
-        throw new Error(`迁移台账含无法解析的 owner/status：${row.join(' | ')}`);
-      }
+      const { owner, status } = ledgerRowOf(row);
       if (status === '关闭') {
         if (owners.has(owner)) {
           throw new Error(`迁移台账重复关闭 owner：${owner}。`);
@@ -289,9 +279,29 @@ function ownershipPackageNames(): readonly string[] {
   return [...owners].sort();
 }
 
-function packageDirectoryOf(packageName: string): string {
+/** 台账一行的 owner 与状态；认不出即抛。 */
+function ledgerRowOf(row: readonly string[]): { readonly owner: string; readonly status: string } {
+  const ownerCell = row[0];
+  const status = row[5];
+  const owner =
+    ownerCell === undefined ? undefined : /^`(@topos\/[a-z0-9-]+)`$/u.exec(ownerCell)?.[1];
+  if (
+    owner === undefined ||
+    status === undefined ||
+    !['入口已统一', '运行装配单轨', '待迁出', '关闭', '已移除'].includes(status)
+  ) {
+    throw new Error(`迁移台账含无法解析的 owner/status：${row.join(' | ')}`);
+  }
+  // 「已移除」是特性本身不再存在（design §23.28），不是迁出后关闭：包必须真的不在仓里。
+  if (status === '已移除' && manifestDirectoryOf(owner) !== undefined) {
+    throw new Error(`迁移台账标为已移除的 owner 包仍在仓里：${owner}。`);
+  }
+  return { owner, status };
+}
+
+function manifestDirectoryOf(packageName: string): string | undefined {
   const packagesRoot = path.join(WORKSPACE_ROOT, 'packages');
-  const directory = readdirSync(packagesRoot).find((candidate) => {
+  return readdirSync(packagesRoot).find((candidate) => {
     const packageFile = path.join(packagesRoot, candidate, 'package.json');
     try {
       const manifest = parseToposPluginManifest(readFileSync(packageFile, 'utf8'));
@@ -300,6 +310,10 @@ function packageDirectoryOf(packageName: string): string {
       return false;
     }
   });
+}
+
+function packageDirectoryOf(packageName: string): string {
+  const directory = manifestDirectoryOf(packageName);
   if (directory === undefined) {
     throw new Error(`迁移台账声明的已关闭 owner 包不存在：${packageName}。`);
   }

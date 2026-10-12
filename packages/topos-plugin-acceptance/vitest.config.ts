@@ -19,10 +19,6 @@ export default defineConfig({
           '../topos-plugin-automation/src/plugin.ts',
         ),
         '@test-plugin/context': path.resolve(__dirname, '../topos-plugin-context/src/plugin.ts'),
-        '@test-plugin/desktop-pet-migration': path.resolve(
-          __dirname,
-          '../topos-plugin-desktop-pet/src/migrate.ts',
-        ),
         '@topos/plugin-context': path.resolve(__dirname, '../topos-plugin-context/src/index.ts'),
         '@test-plugin/memory': path.resolve(__dirname, '../topos-plugin-memory/src/plugin.ts'),
         '@test-plugin/skill': path.resolve(__dirname, '../topos-plugin-skill/src/plugin.ts'),
@@ -122,10 +118,6 @@ export default defineConfig({
         '@topos/plugin-external-agent': path.resolve(
           __dirname,
           '../topos-plugin-external-agent/src/index.ts',
-        ),
-        '@topos/plugin-desktop-pet': path.resolve(
-          __dirname,
-          '../topos-plugin-desktop-pet/src/index.ts',
         ),
         '@topos/plugin-app-theme': path.resolve(
           __dirname,
