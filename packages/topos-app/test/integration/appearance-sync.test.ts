@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_DESKTOP_PET } from '@topos/plugin-desktop-pet/browser';
 import { applyAppearance, DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
 import type { SkinManifest } from '@/shared/theme/skin.js';
 import { applyThemeTokens } from '@/shared/theme/theme-tokens.js';
@@ -14,103 +13,19 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { createAppearanceFakeHost } from '../fake-host.js';
 
 describe('从宿主灌回外观', () => {
-  it('不把宿主遗留外观里的越界数值消费为有效桌宠缩放', async () => {
+  it('宿主外观里遗留的已移除字段被静默忽略，其余照常灌回', async () => {
     const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) =>
-      method === 'desktop.settings' ? { appearance: { petScale: 4.01 } } : original(method, params);
-    let state = initialState();
-
-    await pullAppearance(host, (action) => {
-      state = reduceApp(state, action);
-    });
-
-    expect(state.petScale).toBe(1);
-  });
-
-  it('不把宿主返回的视频动作包误接成图集宠物', async () => {
-    const host = createAppearanceFakeHost();
-    const original = host.call.bind(host);
-    const actions = [
-      'idle',
-      'run-right',
-      'run-left',
-      'wave',
-      'jump',
-      'failed',
-      'waiting',
-      'working',
-      'review',
-    ].map((id, row) => ({
-      id,
-      row,
-      src: `data:video/webm;base64,${String(row)}`,
-      poster: 'data:image/webp;base64,AA==',
-    }));
-    host.call = async (method, params) => {
-      if (method === 'plugin.call' && params?.method === 'desktop-pet.pets.list') {
-        return [
-          {
-            id: 'video-pet',
-            name: '视频宠物',
-            description: '使用独立视频动作。',
-            spritesheet: 'data:image/webp;base64,AA==',
-            origin: 'user',
-            columns: 8,
-            rows: 11,
-            cellWidth: 192,
-            cellHeight: 208,
-            motion: { renderer: 'topos-video', actions },
-          },
-        ];
-      }
-      return original(method, params);
-    };
-    let state = initialState();
-
-    await pullAppearance(host, (action) => {
-      state = reduceApp(state, action);
-    });
-
-    expect(state.pets).toEqual([]);
-  });
-
-  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
-    '拒绝宿主返回的遗留宠物版本字段 %s',
-    async (field) => {
-      const host = createAppearanceFakeHost();
-      const original = host.call.bind(host);
-      host.call = async (method, params) =>
-        method === 'plugin.call' && params?.method === 'desktop-pet.pets.list'
-          ? [{ ...DEFAULT_DESKTOP_PET, origin: 'user', [field]: 2 }]
-          : original(method, params);
-      let state = initialState();
-
-      await pullAppearance(host, (action) => {
-        state = reduceApp(state, action);
-      });
-
-      expect(state.pets).toEqual([]);
-    },
-  );
-
-  it('拒绝宿主返回的动作项版本字段', async () => {
-    const host = createAppearanceFakeHost();
-    const original = host.call.bind(host);
-    host.call = async (method, params) =>
-      method === 'plugin.call' && params?.method === 'desktop-pet.pets.list'
-        ? [
-            {
-              ...DEFAULT_DESKTOP_PET,
-              origin: 'user',
-              motion: {
-                ...DEFAULT_DESKTOP_PET.motion,
-                actions: DEFAULT_DESKTOP_PET.motion.actions.map((action, index) =>
-                  index === 0 ? { ...action, schemaVersion: 2 } : action,
-                ),
-              },
+      method === 'desktop.settings'
+        ? {
+            appearance: {
+              scheme: 'dark',
+              petVisible: false,
+              selectedPetId: 'legacy',
+              petScale: 4.01,
             },
-          ]
+          }
         : original(method, params);
     let state = initialState();
 
@@ -118,40 +33,10 @@ describe('从宿主灌回外观', () => {
       state = reduceApp(state, action);
     });
 
-    expect(state.pets).toEqual([]);
+    expect(state.scheme).toBe('dark');
+    expect(Object.keys(state).filter((key) => key.startsWith('pet'))).toEqual([]);
+    expect(host.calls.some((call) => call.method === 'plugin.call')).toBe(false);
   });
-
-  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
-    '拒绝宿主把版本字段 %s 藏进宠物、动作清单或动作项元数据',
-    async (field) => {
-      const host = createAppearanceFakeHost();
-      const original = host.call.bind(host);
-      const pet = { ...DEFAULT_DESKTOP_PET, origin: 'user' as const };
-      host.call = async (method, params) =>
-        method === 'plugin.call' && params?.method === 'desktop-pet.pets.list'
-          ? [
-              { ...pet, metadata: { [field]: 2 } },
-              { ...pet, motion: { ...pet.motion, metadata: { [field]: 2 } } },
-              {
-                ...pet,
-                motion: {
-                  ...pet.motion,
-                  actions: pet.motion.actions.map((action, index) =>
-                    index === 0 ? { ...action, metadata: { [field]: 2 } } : action,
-                  ),
-                },
-              },
-            ]
-          : original(method, params);
-      let state = initialState();
-
-      await pullAppearance(host, (action) => {
-        state = reduceApp(state, action);
-      });
-
-      expect(state.pets).toEqual([]);
-    },
-  );
 
   it('desktop.settings 里的发送快捷键会灌回输入框设置', async () => {
     const host = createAppearanceFakeHost();
@@ -502,9 +387,6 @@ describe('把外观推回宿主', () => {
     await pushAppearance(host, {
       ...DEFAULT_APPEARANCE,
       scheme: 'dark',
-      petVisible: true,
-      selectedPetId: 'mai-senpai',
-      petScale: 1,
       font: 'system-ui',
       typeSize: 15,
       skin: {
@@ -829,25 +711,15 @@ describe('读盘并发', () => {
               answerSettings = resolve;
             });
           }
-          if (method === 'plugin.list') {
-            return Promise.resolve([
-              { id: 'fixture.desktop-pet', controls: ['desktop-pet.pets.list'] },
-            ]);
-          }
           return Promise.resolve([]);
         },
       } as unknown as HostBridge;
       const sync = await import('@/features/preferences/data/appearance-sync.js');
       const done = sync[name](bridge, () => undefined);
       await vi.waitFor(() => {
-        expect(asked).toContain('plugin.call');
+        expect(asked).toContain('appearance.theme-packs');
       });
-      expect([...asked].sort()).toEqual([
-        'appearance.theme-packs',
-        'desktop.settings',
-        'plugin.call',
-        'plugin.list',
-      ]);
+      expect([...asked].sort()).toEqual(['appearance.theme-packs', 'desktop.settings']);
       answerSettings({});
       await done;
     },

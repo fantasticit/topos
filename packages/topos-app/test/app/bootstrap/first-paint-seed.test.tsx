@@ -15,7 +15,6 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { App } from '@/app/App.js';
 import { FIRST_PAINT_KEY } from '@/app/bootstrap/first-paint.js';
 import { initialState } from '@/app/composition/app-state.js';
-import { DESKTOP_PET_STANDALONE_STORAGE_KEY } from '@topos/plugin-desktop-pet/browser';
 import { createFakeHost } from '../../fake-host.js';
 
 afterEach(() => {
@@ -31,18 +30,8 @@ beforeEach(() => {
 function remember(
   scheme: string,
   surfaces: readonly { readonly id: string; readonly title: string; readonly icon: string }[],
-  pet?: { readonly visible: boolean; readonly id: string; readonly scale: number },
 ): void {
-  localStorage.setItem(
-    FIRST_PAINT_KEY,
-    JSON.stringify({
-      scheme,
-      surfaces,
-      ...(pet === undefined
-        ? {}
-        : { petVisible: pet.visible, selectedPetId: pet.id, petScale: pet.scale }),
-    }),
-  );
+  localStorage.setItem(FIRST_PAINT_KEY, JSON.stringify({ scheme, surfaces }));
 }
 
 /** 侧栏上那几个插件入口，按出现顺序。 */
@@ -59,33 +48,6 @@ it('没有缓存时初始配色仍是今天那一档', () => {
 it('上一次是暗色，初始配色就是暗色', () => {
   remember('dark', []);
   expect(initialState().scheme).toBe('dark');
-});
-
-it('上一次选择的桌宠直接进入初始状态，不先画默认宠物', () => {
-  remember('dark', [], { visible: true, id: 'mai-senpai', scale: 2 });
-  expect(initialState()).toMatchObject({
-    petVisible: true,
-    selectedPetId: 'mai-senpai',
-    petScale: 2,
-  });
-});
-
-it('旧版首帧缓存没有宠物字段时，从现有独立桌宠快照迁移', () => {
-  remember('dark', []);
-  localStorage.setItem(
-    DESKTOP_PET_STANDALONE_STORAGE_KEY,
-    JSON.stringify({
-      visible: false,
-      selectedPetId: 'mai-senpai',
-      petScale: 2,
-      phase: 'idle',
-    }),
-  );
-  expect(initialState()).toMatchObject({
-    petVisible: false,
-    selectedPetId: 'mai-senpai',
-    petScale: 2,
-  });
 });
 
 it('缓存坏了退回今天那一档，不抛', () => {
@@ -147,7 +109,7 @@ it('首轮拉取回话之前，一个字都不往缓存里写', () => {
   expect(localStorage.getItem(FIRST_PAINT_KEY)).toBeNull();
 });
 
-it('能力清单先到、外观仍在读取时，不把默认宠物写进缓存', async () => {
+it('能力清单先到、外观仍在读取时，不把当前画面写进缓存', async () => {
   const host = createFakeHost();
   const original = host.call.bind(host);
   let capabilitiesLoaded = false;
@@ -189,17 +151,17 @@ it('能力清单先到、外观仍在读取时，不把默认宠物写进缓存'
 it('能力清单已到但权威外观读取失败时，不把当前画面写进缓存', async () => {
   const host = createFakeHost();
   const original = host.call.bind(host);
-  let petListingFailed = false;
+  let themeListingFailed = false;
   host.call = async (method, params) => {
-    if (method === 'plugin.call' && params?.method === 'desktop-pet.pets.list') {
-      petListingFailed = true;
-      throw new Error('宠物清单读取失败');
+    if (method === 'appearance.theme-packs') {
+      themeListingFailed = true;
+      throw new Error('主题清单读取失败');
     }
     return original(method, params);
   };
 
   render(<App bridge={host} />);
-  await waitFor(() => expect(petListingFailed).toBe(true));
+  await waitFor(() => expect(themeListingFailed).toBe(true));
   expect(localStorage.getItem(FIRST_PAINT_KEY)).toBeNull();
 });
 
@@ -228,23 +190,10 @@ it('首轮拉取走完之后，屏幕上这一份被记下来给下一次开机�
             },
           ],
         },
-        {
-          id: 'fixture.desktop-pet',
-          version: '0.0.1',
-          digest: 'sha256:desktop-pet',
-          source: 'bundled',
-          state: 'active',
-          capability: { title: '桌面宠物', description: '桌面宠物', icon: null },
-          controls: ['desktop-pet.pets.list'],
-          surfaces: [],
-        },
       ];
     }
     if (method === 'desktop.settings') {
       return { appearance: { scheme: 'dark' } };
-    }
-    if (method === 'plugin.call' && params?.method === 'desktop-pet.pets.list') {
-      return [];
     }
     return original(method, params);
   };
@@ -253,9 +202,6 @@ it('首轮拉取走完之后，屏幕上这一份被记下来给下一次开机�
     expect(JSON.parse(localStorage.getItem(FIRST_PAINT_KEY) ?? 'null')).toEqual({
       scheme: 'dark',
       surfaces: [{ id: 'reader', title: '资料阅读', icon: 'book-open' }],
-      petVisible: true,
-      selectedPetId: 'mai-senpai',
-      petScale: 1,
     });
   });
 });

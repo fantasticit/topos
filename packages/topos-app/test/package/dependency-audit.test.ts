@@ -35,9 +35,6 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  * `dayjs`：安全审计的日期范围控件使用 antd 的 `DatePicker`，其值类型就是 `Dayjs`。
  * 它本来也是 antd 的依赖；pnpm 严格依赖模式下必须在这里显式声明才能直接 import。
  *
- * `@topos/plugin-desktop-pet`：界面只消费 `./browser` 窄入口中的内置目录与当前动作结构。
- * 该入口不加载 Node 存储或安装工具；宠物身份和媒体资产由插件唯一持有，App 只负责呈现。
- *
  * `@nslide/sdk-react`：只在打开 PPTX 原件时动态加载的浏览器只读阅读器。SDK 与它的
  * `@nslide/sdk` 依赖都以固定 tarball 随仓归档，生产构建不读取开发机上的 nslide 工作树；
  * 入口不在首屏图中，真实 Chromium 用例约束 React 19 宿主下的导入和画布渲染。
@@ -56,7 +53,6 @@ const ALLOW = [
   '@topos/plugin-contract',
   '@topos/ui', // 通用浏览器 UI 基础包，插件与 app 共用。
   '@topos/doctor',
-  '@topos/plugin-desktop-pet',
   'antd',
   'dayjs',
   /*
@@ -179,7 +175,6 @@ describe('依赖与层边界', () => {
       '@topos/core/thinking',
       '@topos/plugin-contract',
       '@topos/doctor',
-      '@topos/plugin-desktop-pet/browser',
     ]);
     const offenders = filesUnder(srcRoot).flatMap((file) => {
       const text = readFileSync(file, 'utf8');

@@ -38,7 +38,6 @@ const FAKE_FILE_SOURCE_PLUGIN = {
 export const FAKE_FILE_CATALOG = pluginCatalogRowsOf([FAKE_FILE_SOURCE_PLUGIN]);
 
 const FAKE_PLUGINS: readonly { readonly id: string; readonly controls: readonly string[] }[] = [
-  { id: 'fixture.desktop-pet', controls: ['desktop-pet.pets.list'] },
   FAKE_FILE_SOURCE_PLUGIN,
 ];
 
@@ -61,9 +60,6 @@ function assertPluginControlOwner(params: Record<string, unknown> | undefined): 
 function fakePluginControlResponse(
   params: Record<string, unknown> | undefined,
 ): unknown | undefined {
-  if (params?.method === 'desktop-pet.pets.list') {
-    return [];
-  }
   if (params?.method === FAKE_FILE_METHODS.list) {
     return { items: [], total: 0 };
   }
