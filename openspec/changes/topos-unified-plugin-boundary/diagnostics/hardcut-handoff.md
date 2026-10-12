@@ -1,7 +1,28 @@
-# 硬切 handoff（2026-10-10，2026-10-11 更新至 D1 完成、桌宠移除）
+# 硬切 handoff（2026-10-10，2026-10-11 更新至 D1 完成、桌宠移除、交接 Codex）
 
 > 接手前先读：本文件 → `design.md` §23（硬切裁决与各片落地记录，§23.1–23.28）→ `tasks.md` §10 与
 > 「已知口子（§10）」→ `migration-ledger.md`。本文件只记当前状态与接手方式，裁决理由以 design 为准。
+
+## 0. 立即要做的事（Codex 接手从这里开始）
+
+集成分支本地 HEAD **`dc73b7169`**，远端 PR #237 仍停在 **`2237d536b`**。本地领先的内容：
+
+- `f955afb68`：合入 `feat/remove-desktop-pet`（整块移除桌宠，已独立审查「可推送」并记录）。
+- `dc73b7169`：`model-channels.test.tsx`「删除确认暴露实际引用影响」改为 `waitFor` 等确认框正文。
+  该用例在 `f955afb68` 的 pre-push `test:coverage` 门禁里偶发失败（`expected null not to be null`），单跑 4/4 通过。
+  推断根因：删除确认走命令式 `confirmOverlay`，异步挂到独立 React 根，点击返回时未必已渲染；被测代码
+  （`src/features/models/ui/ModelCenter.tsx` 的 `removeChannel`）近期未被桌宠移除改动，**判断非本次引入**。
+  **未完成**：高负载下连跑 ≥20 次的复现与修复后 0 失败验证（调试代理中途被停）。
+
+按顺序：
+
+1. 在本 worktree 用 `pnpm --filter @topos/app exec vitest run --coverage test/integration/model-channels.test.tsx`
+   在负载下连跑 ≥20 次确认 0 失败（可选：在 `dc73b7169^` 上对比失败率以证根因）。
+2. 对 `dc73b7169` 做独立审查 → `node tools/guard-push-review.mjs --record` → `git push`（**严禁 `--no-verify`**；
+   pre-push 完整门禁约 30–60 分钟；在本 worktree push，不要在主检出 `/Users/custw/Documents/code/topos` push）。
+3. push 后执行 `git -C /Users/custw/Documents/code/topos config --get core.bare` 确认仍为 `false`（历史上钩子曾把它改坏，见 §5）。
+4. 更新 PR #237 描述：Desktop Pet 已移除；台账 25 关闭 + 1 已移除；`.app` 2.0 GB → 597 MB、dmg 约 1.67 GB → 308 MB；C9 取消。
+5. 然后做 §4 第 1 项的可选遗留（每项独立 worktree/分支，合入集成分支）。
 
 ## 1. 一句话现状
 
@@ -18,6 +39,7 @@
   PR 目标分支是 `feat/unified-plugin-boundary`（不是 main），**未合并**。
 - 各切片 worktree 均在 `/Users/custw/Documents/code/topos-worktrees/` 下（`feat-plugin-hardcut-*`、
   `fix-*`），已全部合入集成分支，可在 PR 合并后清理。
+- 本地保留未推送：`feat/desktop-pet-plugin-window`（C9 设计稿，95ff8bf2f）与 `backup/remove-desktop-pet`，均可删除。
 - 独立任务：PR #236（`fix/inspector-narrow-overlay` → main，窄窗口检视列实色表面与 inert），已推送待合并。
 - `fix/plugin-team-summon-catalog-import`：修 #234 基线上 plugin-team 的 TS2307，已合入集成分支。
 
@@ -56,7 +78,9 @@ D1 横切收尾**已完成**（2026-10-11，三片 tidy / surface / capabilities
    公开队列快照原样回显所有 owner 的 `annotations`（`host/src/types.ts`，目前无经 surface 泄露的路径）；
    `SURFACE_LOAD_TIMEOUT_MS` 从请求会话起算，Windows 冷启动加杀毒扫描时 management 类界面有误判超时余地，
    可考虑改为从 iframe load 起算握手；G5 检视分区槽仍零生产贡献；各插件 Dropdown 菜单的 Esc 行为与
-   External Agent 弹出层未核实；Tauri `topos-plugin` scheme/CSP 未动。
+   External Agent 弹出层未核实；Tauri `topos-plugin` scheme/CSP 未动；`native-binary-gate.mjs` 的 `filesUnder`
+   不跟随符号链接，应补注释说明。桌宠移除审查附带的可选项：合成仓库的 `runGit` 宜加
+   `GIT_CONFIG_GLOBAL=/dev/null` 或临时 HOME；新远端时 LFS 的 `rev-list` 偏慢；台账汇总计数未重新扫描。
 2. ~~**C9 Desktop Pet**~~ **已取消并移除**（用户裁决 2026-10-11）：插件包、图集与五平台包残留全部删除，
    不再需要通用插件窗口能力与 signed companion。用户盘上的宠物数据与偏好保留不读。体积变化见 design §23.28。
 3. **桌面端打包验收**（2026-10-11 已做，全文见 `hardcut-desktop-acceptance.md`）：macOS aarch64 `.app`/dmg
@@ -119,3 +143,6 @@ acceptance 860 条、`@topos/app` 与 `@topos/plugin-team` test:browser 全过�
 artifact、external-agent、memory 各自 `--closure` 全部通过。其后的增量（钉死项回退与依赖强制开启、`plugin.set-enabled`
 参数校验、装载期拒绝坏模型槽与重复能力键、`requiredBy` 锁定、CLI 全清单级联、非宿主错误走兜底句）各自补测与变异，
 经四轮增量审查：前两轮「需修改后再审」，第三轮「可推送」，第四轮确认最后两处小修。
+
+桌宠移除合入后（`f955afb68`）：首次 push 在 `test:coverage` 被 `model-channels` 偶发失败挡下，其余门禁步骤已过；
+修复见 §0，**尚未重新推送**。
