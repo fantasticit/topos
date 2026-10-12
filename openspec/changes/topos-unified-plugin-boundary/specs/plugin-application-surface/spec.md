@@ -232,6 +232,14 @@ MCP 服务迁移基线为 `S-MCP-01`（`assets/ux-mcp-surface-parity-v1-light.pn
 固定目录、搜索、添加、导入、编辑、测试后启用、查看工具、取消和凭据不回显的既有行为；App SHALL NOT
 保留 MCP DTO、组件、业务文案、图标、control 调用或专用 RPC。
 
+MCP route surface 与宿主的视觉接缝由 `S-MCP-02`
+（`assets/ux-mcp-surface-alignment-v2-light.png` 与
+`assets/ux-mcp-surface-alignment-v2-dark.png`）约束，状态为“UX 初稿 v2 / 2026-10-12 /
+待确认”，可编辑源为 `assets/mcp-surface-alignment-v2.html`。宿主 SHALL 是页面背景与 route
+页边距的唯一来源；MCP surface SHALL 保持根面透明、不得增加第二圈页面级横向内边距，并 SHALL
+在首次渲染前以 `appearance.tokens` 同步文档根与 Ant Design 主题。系统
+`prefers-color-scheme` SHALL NOT 覆盖宿主已经选择的明暗档。
+
 硬切 A2 的插件页基线为 `S-PLUGIN-A2`（design §23.6；`assets/ux-plugin-page-a2-v2-empty-light.png`、
 `…-empty-dark.png`、`…-rejected-light.png`、`…-rejected-dark.png`、`…-rejected-narrow.png`、
 `…-builtin-light.png`、`…-error-light.png`、`…-error-dark.png` 与局部对照图

@@ -904,6 +904,26 @@ UX 初稿，待实现对照**。可编辑源为 `assets/mcp-surface-parity-v1.ht
 
 ![S-MCP-01 窄屏：390px 单列目录](assets/ux-mcp-surface-parity-v1-narrow.png)
 
+2026-10-12 的真实桌面截图暴露出迁移基线没有管住 iframe 与宿主的接缝：宿主处于亮色时，
+surface 仍按系统媒体查询刷出暗色整面；宿主已经给 route 正文提供页边距，surface 又加一圈
+`padding`，形成「白色页面里嵌一块缩进的黑页」。以下局部修订固定接缝，不改变连接器目录的
+信息架构与行为：**S-MCP-02，v2，2026-10-12，UX 初稿，待确认**。可编辑源为
+`assets/mcp-surface-alignment-v2.html`，亮暗两张图均直接引用产品 `tokens.css` 渲染。
+
+![S-MCP-02 亮色：宿主与 MCP surface 共用工作面和左边界](assets/ux-mcp-surface-alignment-v2-light.png)
+
+![S-MCP-02 暗色：由宿主外观令牌决定整页档位](assets/ux-mcp-surface-alignment-v2-dark.png)
+
+S-MCP-02 约定：
+
+- route 标题继续由宿主绘制；surface 根保持透明，不再重复绘制页面背景；
+- 宿主与 surface 正文共用 `--space-page-inline` 形成的左边界，surface 不另加页面级横向
+  `padding`；卡片内部仍用卡片自己的内边距；
+- surface 首次渲染前读取 `appearance.tokens`，把 `scheme`、字号和字体平滑状态落到文档根，
+  Ant Design `ConfigProvider` 同步使用相同明暗算法；读取失败降级为亮色，不猜系统设置；
+- 连接器两列、管理入口、配置与重新连接操作保持现状；720px 以下仍切换为单列；
+- 加载、空态、失败态与管理子页沿用同一透明根面和同一外观令牌，不得只修成功目录态。
+
 迁移约定：
 
 - MCP 插件声明一个 `route` surface；App 只从 catalog 生成导航并托管通用 iframe，不保存插件 id、
@@ -931,6 +951,7 @@ UX 初稿，待实现对照**。可编辑源为 `assets/mcp-surface-parity-v1.ht
 | 凭据配置与来源显示                | 复用既有凭据输入流程     | write-only secret/handle；不回显原值；日志与错误不含密文     |
 | 加载、空态、失败、停用与断连      | S-APP-01 / S-APP-02      | 保留安全清单；平台统一降级；重连换新 session/MessagePort     |
 | 390px、长文本、键盘与减少动态效果 | S-MCP-01 窄屏 + 通用容器 | 单列、无横向裁切、可见焦点、静态处理中反馈、状态不只依赖颜色 |
+| 宿主与 surface 的背景、页边距     | S-MCP-02 亮/暗           | 单一工作面；同一左边界；宿主令牌决定明暗；iframe 根透明      |
 
 该基线不授权把 MCP 领域概念提升为平台能力。进程、网络、凭据、配置文档和工具注册只通过身份无关且
 受策略约束的平台端口提供；服务生命周期、协议适配、配置 schema、测试语义与工具投影继续归 MCP 插件。
