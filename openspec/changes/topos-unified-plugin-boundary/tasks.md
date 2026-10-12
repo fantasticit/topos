@@ -1202,8 +1202,11 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         控制方法与通用原语断言。新门禁 `external-agent-platform-domain-bytes`（平台五包整树 + 轨迹源码零命中）。变异（均逐字节还原）：
         Host 恢复 owner import 验收红 2；绑定不写归属 owner 红 1 / 验收红 2；委派会话不经 owner 工厂 验收红 1；宿主不交注入启动口
         验收红 7。删包终验 `--closure` 与 `--empty` 见台账行。
-- [ ] 10.14 C9 Desktop Pet —— **本轮延后**（design §23.4），保持已知欠账。
+- [x] 10.14 ~~C9 Desktop Pet —— 本轮延后~~ **已取消**：用户裁决（2026-10-11）丢弃桌宠特性，不迁出，整块删除（design §23.4、§23.28），
+      台账行记为「已移除」。
   - [x] 10.14a S-APP-30 UX 初稿与 design 就绪（移除桌面宠物的可见入口，design §23.28，状态：初稿）
+  - [x] 10.14b 删除：App 界面与偏好、Host 配置字段与 RPC、Desktop 窗口 / 命令 / 指针穿透、插件包与发行条目、素材管线与制作技能、
+        验收包桌宠用例与 `KNOWN_APP_DEBT`；用户盘上数据保留不读（design §23.28 实现记录）
 - [ ] 10.15 D1 横切收尾：`host-capabilities` 启用判定迁入 plugin-runtime、`capability.*` 并入
       `plugin.*`、文案表插件行、平台包依赖与 alias、Tauri `topos-plugin` scheme/CSP；
       `tools/verify-plugin-removal.mjs` 按依赖闭包逐个删包 + 空 catalog 终验（Desktop Pet 除外，2–4 亿）。

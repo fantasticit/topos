@@ -1,13 +1,14 @@
-# 硬切 handoff（2026-10-10，2026-10-11 更新至 D1 完成）
+# 硬切 handoff（2026-10-10，2026-10-11 更新至 D1 完成、桌宠移除）
 
-> 接手前先读：本文件 → `design.md` §23（硬切裁决与各片落地记录，§23.1–23.27）→ `tasks.md` §10 与
+> 接手前先读：本文件 → `design.md` §23（硬切裁决与各片落地记录，§23.1–23.28）→ `tasks.md` §10 与
 > 「已知口子（§10）」→ `migration-ledger.md`。本文件只记当前状态与接手方式，裁决理由以 design 为准。
 
 ## 1. 一句话现状
 
 旧 `toposKernel` 轨、installed 来源、协议 v1 解释层与历史 compat 链已整块删除；26 个迁移对象中
 **25 个关闭**（本轮新关 Workflow、Context、Memory、Artifact、Subagent、Team、External Agent、Work），
-**Desktop Pet 按用户裁决本轮延后**（唯一待迁出）。D1 横切收尾已完成，桌面端打包验收已做，其中查出的 Windows 交叉编译包 catalog 原生依赖缺陷已修复并复验（见 §4 第 3 项），剩余是 C9。
+**Desktop Pet 按用户裁决（2026-10-11）整块移除**（C9 取消，台账行「已移除」，design §23.28；分支
+`feat/remove-desktop-pet`）。D1 横切收尾已完成，桌面端打包验收已做，其中查出的 Windows 交叉编译包 catalog 原生依赖缺陷已修复并复验（见 §4 第 3 项）。
 
 ## 2. 分支与 PR
 
@@ -56,9 +57,8 @@ D1 横切收尾**已完成**（2026-10-11，三片 tidy / surface / capabilities
    `SURFACE_LOAD_TIMEOUT_MS` 从请求会话起算，Windows 冷启动加杀毒扫描时 management 类界面有误判超时余地，
    可考虑改为从 iframe load 起算握手；G5 检视分区槽仍零生产贡献；各插件 Dropdown 菜单的 Esc 行为与
    External Agent 弹出层未核实；Tauri `topos-plugin` scheme/CSP 未动。
-2. **C9 Desktop Pet**（用户裁决延后）：需另立 change 设计通用插件窗口能力与 signed companion；
-   先做 WKWebView/WebView2 透明叠加实证。桌宠图集在发行物里有三份（catalog 的 `assets/` 与 `dist/surface-app`
-   各 471 MB，另一份内嵌在主程序的界面产物里），合计约 1.4 GB（`hardcut-desktop-acceptance.md` §6.6）。
+2. ~~**C9 Desktop Pet**~~ **已取消并移除**（用户裁决 2026-10-11）：插件包、图集与五平台包残留全部删除，
+   不再需要通用插件窗口能力与 signed companion。用户盘上的宠物数据与偏好保留不读。体积变化见 design §23.28。
 3. **桌面端打包验收**（2026-10-11 已做，全文见 `hardcut-desktop-acceptance.md`）：macOS aarch64 `.app`/dmg
    签名与 sidecar 全部通过；包内 sidecar 下「我的文件」与记忆设置在 Chromium 与 WKWebView（`tauri://` 父源 +
    应用 CSP 的合成探针）中零 CSP / CORS 违规、样式带 nonce 生效；**`tauri://` 父源与插件 iframe 在 WKWebView 中
@@ -97,7 +97,7 @@ D1 横切收尾**已完成**（2026-10-11，三片 tidy / surface / capabilities
 
 本会话含 58 个子代理，截至 2026-10-10 约 **39.4 亿 token**（98% 为缓存读，11744 次模型调用）。
 单片实耗：删除类切片 0.1–0.4 亿，大界面迁移片 0.5–1.0 亿，集成合并每次约 0.05–0.1 亿。
-按新打法的原预估是 49–80 亿；剩余 D1 预计 1–3 亿，C9 另计。
+按新打法的原预估是 49–80 亿；D1 已完成；C9 已取消（改为整块删除）。
 
 ## 7. 本次推送时的验证结果
 
