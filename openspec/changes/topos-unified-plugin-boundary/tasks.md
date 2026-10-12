@@ -1203,6 +1203,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         Host 恢复 owner import 验收红 2；绑定不写归属 owner 红 1 / 验收红 2；委派会话不经 owner 工厂 验收红 1；宿主不交注入启动口
         验收红 7。删包终验 `--closure` 与 `--empty` 见台账行。
 - [ ] 10.14 C9 Desktop Pet —— **本轮延后**（design §23.4），保持已知欠账。
+  - [x] 10.14a S-APP-30 UX 初稿与 design 就绪（移除桌面宠物的可见入口，design §23.28，状态：初稿）
 - [ ] 10.15 D1 横切收尾：`host-capabilities` 启用判定迁入 plugin-runtime、`capability.*` 并入
       `plugin.*`、文案表插件行、平台包依赖与 alias、Tauri `topos-plugin` scheme/CSP；
       `tools/verify-plugin-removal.mjs` 按依赖闭包逐个删包 + 空 catalog 终验（Desktop Pet 除外，2–4 亿）。
