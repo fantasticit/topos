@@ -9,12 +9,17 @@
  * 只记一次工作区选择的调用若整份覆写，用户名会被悄悄清掉，下次启动换一个
  * 用户目录，界面上一片空白而没有任何解释。
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import fs, { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { desktopConfigFile } from '@/desktop-config.js';
+import {
+  desktopConfigFile,
+  readDesktopConfig,
+  writeDesktopBoolean,
+  writeDesktopConfig,
+} from '@/desktop-config.js';
 import { ToposHost } from '@/host.js';
 import { withHost } from './support.js';
 
@@ -77,6 +82,39 @@ describe('桌面端设置', () => {
    * 已移除特性（桌面宠物，design §23.28）留在盘上的字段是用户数据：宿主不再读它们，
    * 读到也不报错；但一次无关的写入不许把它们从盘上抹掉。
    */
+  it('类型非法的已知字段留在盘上、读取时忽略，直到写入合法值把它盖掉', async () => {
+    await withHost(async (host, home) => {
+      mkdirSync(path.dirname(desktopConfigFile(home)), { recursive: true });
+      writeFileSync(desktopConfigFile(home), JSON.stringify({ keepAwake: 'yes' }));
+
+      expect((await host.desktopSettings()).keepAwake).toBeUndefined();
+      await host.rememberWorkspace('ws-a');
+      expect(JSON.parse(readFileSync(desktopConfigFile(home), 'utf8'))).toEqual({
+        keepAwake: 'yes',
+        workspaceId: 'ws-a',
+      });
+
+      writeDesktopBoolean(home, 'keepAwake', true);
+      expect(JSON.parse(readFileSync(desktopConfigFile(home), 'utf8')).keepAwake).toBe(true);
+    });
+  });
+
+  it('写一次配置只读一次盘：已知字段与原样对象出自同一份内容', async () => {
+    await withHost(async (_host, home) => {
+      mkdirSync(path.dirname(desktopConfigFile(home)), { recursive: true });
+      writeFileSync(desktopConfigFile(home), JSON.stringify({ user: 'u1' }));
+      const reads = vi.spyOn(fs, 'readFileSync');
+      try {
+        writeDesktopConfig(home, { workspaceId: 'ws-a' });
+        const configReads = reads.mock.calls.filter(([file]) => file === desktopConfigFile(home));
+        expect(configReads).toHaveLength(1);
+      } finally {
+        reads.mockRestore();
+      }
+      expect(readDesktopConfig(home)).toEqual({ user: 'u1', workspaceId: 'ws-a' });
+    });
+  });
+
   it('盘上遗留的桌宠字段读取时忽略，写入别的设置时原样保留', async () => {
     await withHost(async (host, home) => {
       const legacy = {

@@ -135,14 +135,13 @@ function nonBlank(value: unknown): string | undefined {
  * 它自己的配置。
  */
 export function readDesktopConfig(home: string): DesktopConfig {
-  let raw: string;
+  return desktopConfigOf(rawDesktopConfig(home));
+}
+
+/** 从盘上原样对象挑出认识且类型合法的那几格；其余一律忽略。 */
+function desktopConfigOf(raw: Readonly<Record<string, unknown>>): DesktopConfig {
   try {
-    raw = fs.readFileSync(desktopConfigFile(home), 'utf8');
-  } catch {
-    return {};
-  }
-  try {
-    const parsed = JSON.parse(raw) as {
+    const parsed = raw as {
       user?: unknown;
       displayName?: unknown;
       nameSkipped?: unknown;
@@ -219,6 +218,10 @@ function displayNamePatch(value: string | undefined): { displayName?: string | u
  * 盘上那份的原样对象。**写回时垫在最底下**：读取只认识的那几格之外，盘上可能还有
  * 已移除特性留下的字段（例如桌宠的显隐、选择、倍率与独立运行，design §23.28）。
  * 它们是用户数据，宿主不再读，但也不该因为一次无关的写入被悄悄抹掉。
+ *
+ * 同理，**类型非法的已知字段**（例如手改成 `"keepAwake": "yes"`）也原样留在盘上：读取时它
+ * 照旧被忽略，直到某次写入给这一格一个合法值把它盖掉。读与写只读一次盘，`current` 由同一份
+ * 原样对象推导，两次读之间不存在被别的写者插入的窗口。
  */
 function rawObjectOf(value: unknown): Readonly<Record<string, unknown>> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -237,7 +240,7 @@ function rawDesktopConfig(home: string): Readonly<Record<string, unknown>> {
 export function writeDesktopConfig(home: string, patch: DesktopConfig): void {
   const file = desktopConfigFile(home);
   const raw = rawDesktopConfig(home);
-  const current = readDesktopConfig(home);
+  const current = desktopConfigOf(raw);
   const appearance =
     patch.appearance === undefined
       ? current.appearance
