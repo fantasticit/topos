@@ -760,7 +760,11 @@ describe('模型渠道设置', () => {
     await user.click(document.querySelector('[data-model-channel="c1"]')!);
     await user.click(document.querySelector('[aria-label="删除配置"]')!);
 
-    expect(document.querySelector('[data-model-reference-impact="1"]')).not.toBeNull();
+    // 确认框走 antd 的命令式 confirm：它先 setTimeout 再用独立的 React 根渲染，点击返回时
+    // 未必已挂上。等的是确认框正文本身出现，不是赌 userEvent 的尾随 tick 排在它后面。
+    await waitFor(() =>
+      expect(document.querySelector('[data-model-reference-impact="1"]')).not.toBeNull(),
+    );
   });
 });
 
