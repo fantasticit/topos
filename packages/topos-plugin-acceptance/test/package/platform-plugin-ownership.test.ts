@@ -95,6 +95,43 @@ const PLUGIN_CATALOG_PAYLOAD_ROOTS = new Set(['packages/topos-desktop/src-tauri/
  * 例如 updater 的 “workflow”），与 `target` 一样是构建产物，不是平台源码。
  */
 const TAURI_GENERATED_ROOTS = new Set(['packages/topos-desktop/src-tauri/gen']);
+/**
+ * 台账「已移除」owner 的冻结标识（design §23.28）。包已不在仓里，标识无法再从 manifest 派生，
+ * 只能在这里冻结：插件 id、能力键、工具 / control / run / surface / 迁移来源 id，以及只为它存在过的
+ * 平台侧名字（Tauri 命令与事件、Host RPC、App 存储键与广播通道）。它们与已关闭 owner 的 manifest
+ * 标识并进同一次平台整树扫描。**只许增不许删**：每张表有一条长度下限，删一条必然红。
+ */
+const REMOVED_OWNER_IDENTIFIERS: Readonly<Record<string, readonly string[]>> = {
+  '@topos/plugin-desktop-pet': [
+    '@topos/plugin-desktop-pet',
+    'desktop-pet',
+    'desktop_pet_install',
+    'desktop-pet.preferences.read',
+    'desktop-pet.preferences.write',
+    'desktop-pet.pets.list',
+    'desktop-pet.runtime',
+    'desktop-pet-settings',
+    'desktop-pet-composer',
+    'legacy-desktop-pet-preferences',
+    'desktop-pet-owner-settings',
+    'desktop.remember-pet-independent',
+    'desktop-pet-visibility-request',
+    'topos.desktop-pet',
+    'topos.desktop-pet.snapshot',
+    'set_desktop_pet_independent',
+    'set_desktop_pet_visible',
+    'desktop_pet_visibility_state',
+    'set_desktop_pet_scale',
+    'desktop_pet_geometry',
+    'set_desktop_pet_position',
+    'desktop_pet_cursor',
+    'set_desktop_pet_hit_region',
+    'set_desktop_pet_input_busy',
+  ],
+};
+const REMOVED_OWNER_IDENTIFIER_FLOOR: Readonly<Record<string, number>> = {
+  '@topos/plugin-desktop-pet': 24,
+};
 const SKILL_OWNER_DIRECTORY = 'topos-plugin-skill';
 const SKILL_IDENTIFIER_HISTORY = [
   'PLUGIN_DEV_SKILL',
@@ -293,10 +330,60 @@ function ledgerRowOf(row: readonly string[]): { readonly owner: string; readonly
     throw new Error(`迁移台账含无法解析的 owner/status：${row.join(' | ')}`);
   }
   // 「已移除」是特性本身不再存在（design §23.28），不是迁出后关闭：包必须真的不在仓里。
-  if (status === '已移除' && manifestDirectoryOf(owner) !== undefined) {
-    throw new Error(`迁移台账标为已移除的 owner 包仍在仓里：${owner}。`);
+  if (status === '已移除') {
+    assertRemovedOwnerAbsent(WORKSPACE_ROOT, owner);
   }
   return { owner, status };
+}
+
+/** `pnpm-workspace.yaml` 的 `packages:` 列表展开成工作区包目录（只认 `x` 与 `x/*` 两种写法）。 */
+function workspacePackageDirectories(root: string): readonly string[] {
+  const yaml = readFileSync(path.join(root, 'pnpm-workspace.yaml'), 'utf8');
+  const block = /^packages:\n((?:[ \t]+-[^\n]*\n?)+)/mu.exec(yaml)?.[1] ?? '';
+  const patterns = [...block.matchAll(/-\s*['"]?([^'"\s#]+)['"]?/gu)].map(
+    (match) => match[1] ?? '',
+  );
+  return patterns.flatMap((pattern) => {
+    if (!pattern.endsWith('/*')) {
+      return [pattern];
+    }
+    const parent = pattern.slice(0, -2);
+    const parentRoot = path.join(root, parent);
+    return existsSync(parentRoot)
+      ? readdirSync(parentRoot, { withFileTypes: true })
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => `${parent}/${entry.name}`)
+      : [];
+  });
+}
+
+/** 工作区里 `package.json#name` 等于该名的包目录；不看有没有插件清单。 */
+function workspacePackageNamed(root: string, packageName: string): string | undefined {
+  return workspacePackageDirectories(root).find((directory) => {
+    try {
+      const manifest = JSON.parse(
+        readFileSync(path.join(root, directory, 'package.json'), 'utf8'),
+      ) as { readonly name?: unknown };
+      return manifest.name === packageName;
+    } catch {
+      return false;
+    }
+  });
+}
+
+function assertRemovedOwnerAbsent(root: string, owner: string): void {
+  const directory = workspacePackageNamed(root, owner);
+  if (directory !== undefined) {
+    throw new Error(`迁移台账标为已移除的 owner 包仍在仓里：${owner}（${directory}）。`);
+  }
+}
+
+/** 台账里状态为「已移除」的 owner。 */
+function removedLedgerOwners(): readonly string[] {
+  const ledger = readFileSync(LEDGER_FILE, 'utf8');
+  return [...ledger.matchAll(/^\| `(@topos\/[a-z0-9-]+)` .*\| 已移除 \|$/gmu)]
+    .map((match) => match[1] ?? '')
+    .sort();
 }
 
 function manifestDirectoryOf(packageName: string): string | undefined {
@@ -420,6 +507,14 @@ const GENERIC_WORD_EXEMPTIONS: readonly { readonly file: string; readonly word: 
    * 能力键；把它改写成门禁认不出的拼法反而是藏匿。
    */
   { file: 'packages/topos-core/test/loop/scope.test.ts', word: 'work' },
+  /*
+   * 已移除的桌宠独立运行 RPC（design §23.28）：Host 用例按名调用它、断言它以未知方法被拒——
+   * 这是防回流的反向断言本身，不是残留。只对这一个文件、这一个名字豁免。
+   */
+  {
+    file: 'packages/topos-host/test/control-desktop-rpc.test.ts',
+    word: 'desktop.remember-pet-independent',
+  },
 ];
 
 function genericWordExempt(relativePath: string, identifier: string): boolean {
@@ -495,7 +590,9 @@ function imagePluginPlatformEntries(): readonly TextEntry[] {
 
 describe('已迁移插件的平台零侵入门禁', () => {
   it('五平台、四公共 API 与共享 UI 不复制 ledger 已关闭 owner 的 manifest 稳定标识', () => {
-    const identifiers = ownedIdentifiers();
+    const identifiers = [
+      ...new Set([...ownedIdentifiers(), ...Object.values(REMOVED_OWNER_IDENTIFIERS).flat()]),
+    ];
     const iconKeys = iconVocabulary();
     const leaks = PROTECTED_PACKAGES.flatMap((packageName) => {
       const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
@@ -522,6 +619,44 @@ describe('已迁移插件的平台零侵入门禁', () => {
       };
     });
     expect(summary, `共发现 ${leaks.length} 处 ledger 已关闭 owner 标识残留。`).toEqual([]);
+  });
+
+  it('台账每个「已移除」owner 都有冻结标识表，表只许增不许删', () => {
+    const owners = removedLedgerOwners();
+    expect(owners.length).toBeGreaterThan(0);
+    expect(Object.keys(REMOVED_OWNER_IDENTIFIERS).sort()).toEqual(owners);
+    expect(Object.keys(REMOVED_OWNER_IDENTIFIER_FLOOR).sort()).toEqual(owners);
+    for (const owner of owners) {
+      const list = REMOVED_OWNER_IDENTIFIERS[owner] ?? [];
+      expect(list).toContain(owner);
+      expect(new Set(list).size).toBe(list.length);
+      expect(list.length).toBeGreaterThanOrEqual(REMOVED_OWNER_IDENTIFIER_FLOOR[owner] ?? Infinity);
+    }
+  });
+
+  it('「已移除」按工作区 package.json 的 name 判定，不依赖插件清单', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-removed-owner-'));
+    try {
+      writeFileSync(
+        path.join(root, 'pnpm-workspace.yaml'),
+        'packages:\n  - packages/*\n  - tools\n',
+      );
+      mkdirSync(path.join(root, 'packages', 'gone'), { recursive: true });
+      mkdirSync(path.join(root, 'tools'));
+      writeFileSync(
+        path.join(root, 'tools', 'package.json'),
+        JSON.stringify({ name: '@topos/tools' }),
+      );
+      expect(() => assertRemovedOwnerAbsent(root, '@topos/plugin-gone')).not.toThrow();
+      writeFileSync(
+        path.join(root, 'packages', 'gone', 'package.json'),
+        JSON.stringify({ name: '@topos/plugin-gone' }),
+      );
+      expect(() => assertRemovedOwnerAbsent(root, '@topos/plugin-gone')).toThrow('仍在仓里');
+      expect(() => assertRemovedOwnerAbsent(root, '@topos/tools')).toThrow('仍在仓里');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('通用技术词豁免只在列出的文件里、只对列出的那个词生效', () => {
