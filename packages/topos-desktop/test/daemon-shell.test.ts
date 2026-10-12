@@ -150,23 +150,8 @@ describe('壳退出时怎么带走后台服务', () => {
     expect(lib).not.toContain('kill_sidecar');
   });
 
-  it('桌宠工具栏不再暴露整应用退出命令', () => {
+  it('页面拿不到整应用退出命令', () => {
     expect(lib).not.toContain('fn quit_application(');
-  });
-
-  it('桌宠原生关闭回写主窗口，并在显隐成功后才提交关闭判据', () => {
-    const setter = functionBody(lib, 'fn set_desktop_pet_visible(');
-    const closeHandler = lib.slice(lib.indexOf('if window.label() == "desktop-pet"'));
-    expect(closeHandler).toContain('emit_to("main", DESKTOP_PET_VISIBILITY_REQUEST, false)');
-    expect(lib).toContain('fn desktop_pet_visibility_state(');
-    expect(setter.indexOf('window.show()')).toBeLessThan(
-      setter.indexOf('desktop_pet_visible.store(visible'),
-    );
-    expect(setter.indexOf('window.hide()')).toBeLessThan(
-      setter.indexOf('desktop_pet_visible.store(visible'),
-    );
-    const compensation = closeHandler.indexOf('desktop_pet_visible.store(true');
-    expect(closeHandler.indexOf('window.show()')).toBeLessThan(compensation);
   });
 
   /**

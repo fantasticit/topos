@@ -26,7 +26,6 @@
 
 mod background_notifications;
 mod daemon;
-mod desktop_pet_pointer;
 mod system_preferences;
 #[cfg(any(target_os = "windows", test))]
 mod taskbar_icon;
@@ -42,7 +41,7 @@ use tauri::path::BaseDirectory;
 use tauri::{
   menu::{Menu, MenuItem},
   tray::TrayIconBuilder,
-  AppHandle, Emitter, Manager, RunEvent, WindowEvent,
+  AppHandle, Manager, RunEvent, WindowEvent,
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_autostart::MacosLauncher;
@@ -65,22 +64,10 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "set_autostart",
   "set_keep_awake",
   "set_background_enabled",
-  "set_desktop_pet_independent",
   "request_notification_permission",
   "set_window_shortcut",
   "toggle_fullscreen",
-  "set_desktop_pet_visible",
-  "desktop_pet_visibility_state",
-  "set_desktop_pet_scale",
-  "desktop_pet_geometry",
-  "set_desktop_pet_position",
-  "desktop_pet_cursor",
-  "set_desktop_pet_hit_region",
-  "set_desktop_pet_input_busy",
-  "show_main_window",
 ];
-
-const DESKTOP_PET_VISIBILITY_REQUEST: &str = "desktop-pet-visibility-request";
 
 #[tauri::command]
 fn set_window_shortcut(app: AppHandle, binding: String) -> Result<(), String> {
@@ -162,12 +149,6 @@ struct Daemon {
    * 缺省 `false` 是安全的那一侧：真装上了 `setup` 会把它置为 `true`。
    */
   tray_installed: AtomicBool,
-  /** 独立桌宠窗口当前是否可见；与独立运行偏好共同裁决主窗口关闭策略。 */
-  desktop_pet_visible: AtomicBool,
-  /** 壳层是否已经收到过一次真实的桌宠显隐结果。 */
-  desktop_pet_visibility_initialized: AtomicBool,
-  /** 关闭主窗口后是否由桌宠继续承担应用入口。 */
-  desktop_pet_independent: AtomicBool,
 }
 
 #[derive(serde::Serialize)]
@@ -175,13 +156,6 @@ struct Daemon {
 struct DesktopSystemState {
   autostart: bool,
   notification_permission: &'static str,
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct DesktopPetVisibilityState {
-  initialized: bool,
-  visible: bool,
 }
 
 #[tauri::command]
@@ -231,217 +205,6 @@ fn set_background_enabled(state: tauri::State<'_, Daemon>, enabled: bool) -> Res
     background_activation_allowed(held.is_some())?;
   }
   state.background_enabled.store(enabled, Ordering::SeqCst);
-  Ok(())
-}
-
-#[tauri::command]
-fn set_desktop_pet_independent(state: tauri::State<'_, Daemon>, enabled: bool) {
-  state.desktop_pet_independent.store(enabled, Ordering::SeqCst);
-}
-
-#[tauri::command]
-fn set_desktop_pet_visible(app: AppHandle, visible: bool) -> Result<(), String> {
-  let window = app
-    .get_webview_window("desktop-pet")
-    .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?;
-  if visible {
-    enforce_desktop_pet_transparency(&app)?;
-    window.show().map_err(|error| error.to_string())?;
-    enforce_desktop_pet_transparency(&app)?;
-  } else {
-    window.hide().map_err(|error| error.to_string())?;
-  }
-  if let Some(state) = app.try_state::<Daemon>() {
-    state.desktop_pet_visible.store(visible, Ordering::SeqCst);
-    state
-      .desktop_pet_visibility_initialized
-      .store(true, Ordering::SeqCst);
-  }
-  Ok(())
-}
-
-#[tauri::command]
-fn desktop_pet_visibility_state(state: tauri::State<'_, Daemon>) -> DesktopPetVisibilityState {
-  DesktopPetVisibilityState {
-    initialized: state
-      .desktop_pet_visibility_initialized
-      .load(Ordering::SeqCst),
-    visible: state.desktop_pet_visible.load(Ordering::SeqCst),
-  }
-}
-
-const DESKTOP_PET_SCALE_MIN: f64 = 0.7;
-const DESKTOP_PET_SCALE_MAX: f64 = 4.0;
-const DESKTOP_PET_BASE_SIZE: f64 = 192.0;
-const DESKTOP_PET_WINDOW_MIN_WIDTH: f64 = 248.0;
-const DESKTOP_PET_WINDOW_WIDTH_GUTTER: f64 = 56.0;
-const DESKTOP_PET_WINDOW_HEIGHT_GUTTER: f64 = 100.0;
-
-fn desktop_pet_window_size(scale: f64) -> Result<tauri::LogicalSize<f64>, String> {
-  if !scale.is_finite() || !(DESKTOP_PET_SCALE_MIN..=DESKTOP_PET_SCALE_MAX).contains(&scale) {
-    return Err("桌宠缩放比例超出 70%–400% 的有效范围。".to_owned());
-  }
-  Ok(tauri::LogicalSize::new(
-    (DESKTOP_PET_WINDOW_WIDTH_GUTTER + DESKTOP_PET_BASE_SIZE * scale)
-      .max(DESKTOP_PET_WINDOW_MIN_WIDTH),
-    DESKTOP_PET_WINDOW_HEIGHT_GUTTER + DESKTOP_PET_BASE_SIZE * scale,
-  ))
-}
-
-#[tauri::command]
-fn set_desktop_pet_scale(app: AppHandle, scale: f64) -> Result<(), String> {
-  let window = app
-    .get_webview_window("desktop-pet")
-    .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?;
-  window
-    .set_size(desktop_pet_window_size(scale)?)
-    .map_err(|error| error.to_string())?;
-  enforce_desktop_pet_transparency(&app)
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct DesktopPetRect {
-  x: f64,
-  y: f64,
-  width: f64,
-  height: f64,
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct DesktopPetGeometry {
-  window: DesktopPetRect,
-  work_area: DesktopPetRect,
-}
-
-/**
- * 桌宠窗口的位置与所在显示器的工作区（逻辑坐标）。漫游与甩抛以工作区为边界，
- * 所以取窗口**当前**所在的那块屏，而不是主屏。
- */
-#[tauri::command]
-fn desktop_pet_geometry(app: AppHandle) -> Result<DesktopPetGeometry, String> {
-  let window = app
-    .get_webview_window("desktop-pet")
-    .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?;
-  let scale = window.scale_factor().map_err(|error| error.to_string())?;
-  let position = window
-    .outer_position()
-    .map_err(|error| error.to_string())?
-    .to_logical::<f64>(scale);
-  let size = window
-    .outer_size()
-    .map_err(|error| error.to_string())?
-    .to_logical::<f64>(scale);
-  let monitor = window
-    .current_monitor()
-    .map_err(|error| error.to_string())?
-    .or(window.primary_monitor().map_err(|error| error.to_string())?)
-    .ok_or_else(|| "找不到桌宠所在的显示器。".to_owned())?;
-  let monitor_scale = monitor.scale_factor();
-  let area = monitor.work_area();
-  let area_position = area.position.to_logical::<f64>(monitor_scale);
-  let area_size = area.size.to_logical::<f64>(monitor_scale);
-  Ok(DesktopPetGeometry {
-    window: DesktopPetRect { x: position.x, y: position.y, width: size.width, height: size.height },
-    work_area: DesktopPetRect {
-      x: area_position.x,
-      y: area_position.y,
-      width: area_size.width,
-      height: area_size.height,
-    },
-  })
-}
-
-#[tauri::command]
-fn set_desktop_pet_position(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
-  if !x.is_finite() || !y.is_finite() {
-    return Err("桌宠位置无效。".to_owned());
-  }
-  app
-    .get_webview_window("desktop-pet")
-    .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?
-    .set_position(tauri::LogicalPosition::new(x, y))
-    .map_err(|error| error.to_string())
-}
-
-#[derive(serde::Serialize)]
-struct DesktopPetCursor {
-  x: f64,
-  y: f64,
-}
-
-/**
- * 全局光标位置（逻辑坐标，与 `desktop_pet_geometry` 的窗口位置同一坐标系）。
- * 拖拽独立窗口时以它为准：指针事件的视口坐标以正在移动的窗口为原点，
- * 用「视口坐标 + 窗口位置」推算会因为窗口位置滞后而来回跳。
- */
-#[tauri::command]
-fn desktop_pet_cursor(app: AppHandle) -> Result<DesktopPetCursor, String> {
-  let cursor = app.cursor_position().map_err(|error| error.to_string())?;
-  // tao 在 macOS 上用**主屏**的缩放把全局点坐标换成物理像素（`util::cursor_position`），
-  // 所以要除以主屏缩放才回到与窗口位置同一套的全局点坐标。除以窗口当前的缩放，
-  // 窗口一越过缩放不同的两块屏，换算系数突变，拖拽中的光标位置整段跳。
-  let scale = app
-    .primary_monitor()
-    .ok()
-    .flatten()
-    .map_or(1.0, |monitor| monitor.scale_factor());
-  Ok(DesktopPetCursor { x: cursor.x / scale, y: cursor.y / scale })
-}
-
-#[tauri::command]
-fn set_desktop_pet_hit_region(
-  state: tauri::State<'_, desktop_pet_pointer::PointerState>,
-  x: f64,
-  y: f64,
-  width: f64,
-  height: f64,
-) {
-  let valid = [x, y, width, height].iter().all(|value| value.is_finite()) && width > 0.0 && height > 0.0;
-  let mut hit = state.hit.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-  *hit = valid.then_some(desktop_pet_pointer::Rect { x, y, width, height });
-}
-
-#[tauri::command]
-fn set_desktop_pet_input_busy(state: tauri::State<'_, desktop_pet_pointer::PointerState>, busy: bool) {
-  state.busy.store(busy, Ordering::SeqCst);
-}
-
-fn enforce_desktop_pet_transparency(app: &AppHandle) -> Result<(), String> {
-  let window = app
-    .get_webview_window("desktop-pet")
-    .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?;
-  window
-    .set_background_color(Some(tauri::utils::config::Color(0, 0, 0, 0)))
-    .map_err(|error| error.to_string())?;
-  enforce_native_desktop_pet_transparency(&window)
-}
-
-#[cfg(target_os = "macos")]
-fn enforce_native_desktop_pet_transparency(window: &tauri::WebviewWindow) -> Result<(), String> {
-  window
-    .with_webview(|webview| unsafe {
-      use objc2_app_kit::{NSColor, NSWindow};
-      use objc2_foundation::{ns_string, NSNumber, NSObjectNSKeyValueCoding};
-      use objc2_web_kit::WKWebView;
-
-      let view: &WKWebView = &*webview.inner().cast();
-      let native_window: &NSWindow = &*webview.ns_window().cast();
-      let clear = NSColor::clearColor();
-
-      native_window.setOpaque(false);
-      native_window.setHasShadow(false);
-      native_window.setBackgroundColor(Some(&clear));
-      let no = NSNumber::numberWithBool(false);
-      view.setValue_forKey(Some(&no), ns_string!("drawsBackground"));
-      view.setUnderPageBackgroundColor(Some(&clear));
-    })
-    .map_err(|error| error.to_string())
-}
-
-#[cfg(not(target_os = "macos"))]
-fn enforce_native_desktop_pet_transparency(_window: &tauri::WebviewWindow) -> Result<(), String> {
   Ok(())
 }
 
@@ -1511,20 +1274,14 @@ enum CloseBehavior {
  * 这一档确实牺牲了"关掉窗口后任务继续跑"，但那是一个**装不上托盘的机器上本来就
  * 残缺的承诺**；相比之下"退不掉的应用"更坏。托盘装不上时壳会往 stderr 记一行。
  */
-fn close_behavior(
-  background_enabled: bool,
-  pet_independent: bool,
-  pet_visible: bool,
-  tray_installed: bool,
-) -> CloseBehavior {
-  if (background_enabled || (pet_independent && pet_visible)) && tray_installed {
+fn close_behavior(background_enabled: bool, tray_installed: bool) -> CloseBehavior {
+  if background_enabled && tray_installed {
     CloseBehavior::Hide
   } else {
     CloseBehavior::Exit
   }
 }
 
-#[tauri::command]
 fn show_main_window(app: AppHandle) {
   if let Some(window) = app.get_webview_window("main") {
     let _ = window.unminimize();
@@ -1619,7 +1376,6 @@ pub fn run() {
     .plugin(tauri_plugin_notification::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
     .manage(Daemon::default())
-    .manage(desktop_pet_pointer::PointerState::default())
     /*
      * **插件前端资源的自定义协议。**
      *
@@ -1653,30 +1409,18 @@ pub fn run() {
       set_autostart,
       set_keep_awake,
       set_background_enabled,
-      set_desktop_pet_independent,
       request_notification_permission,
       set_window_shortcut,
-      toggle_fullscreen,
-      set_desktop_pet_visible,
-      desktop_pet_visibility_state,
-      set_desktop_pet_scale,
-      desktop_pet_geometry,
-      set_desktop_pet_position,
-      desktop_pet_cursor,
-      set_desktop_pet_hit_region,
-      set_desktop_pet_input_busy,
-      show_main_window
+      toggle_fullscreen
     ])
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;
       shortcuts::initialize(app.handle());
-      enforce_desktop_pet_transparency(app.handle())?;
       #[cfg(target_os = "windows")]
       if let Some(window) = app.get_webview_window("main") {
         let theme = window.theme().unwrap_or(tauri::Theme::Light);
         taskbar_icon::install(&window, theme)?;
       }
-      desktop_pet_pointer::start(app.handle());
       let handle = app.handle().clone();
       /*
        * **连一次，不是守着它。**
@@ -1739,26 +1483,6 @@ pub fn run() {
         rescue_main_window(window.app_handle(), window_rescue::MOVED_MIN_VISIBLE);
       }
       if let WindowEvent::CloseRequested { api, .. } = event {
-        if window.label() == "desktop-pet" {
-          api.prevent_close();
-          if window.hide().is_ok() {
-            let app = window.app_handle();
-            if let Some(state) = app.try_state::<Daemon>() {
-              state.desktop_pet_visible.store(false, Ordering::SeqCst);
-              state
-                .desktop_pet_visibility_initialized
-                .store(true, Ordering::SeqCst);
-            }
-            if app.emit_to("main", DESKTOP_PET_VISIBILITY_REQUEST, false).is_err() {
-              if window.show().is_ok() {
-                if let Some(state) = app.try_state::<Daemon>() {
-                  state.desktop_pet_visible.store(true, Ordering::SeqCst);
-                }
-              }
-            }
-          }
-          return;
-        }
         /*
          * 未开启后台运行时，关窗口就是退出；开启后只隐藏。
          *
@@ -1772,21 +1496,10 @@ pub fn run() {
         let background_enabled = state
           .as_ref()
           .is_some_and(|one| one.background_enabled.load(Ordering::SeqCst));
-        let pet_visible = state
-          .as_ref()
-          .is_some_and(|one| one.desktop_pet_visible.load(Ordering::SeqCst));
-        let pet_independent = state
-          .as_ref()
-          .is_some_and(|one| one.desktop_pet_independent.load(Ordering::SeqCst));
         let tray_installed = state
           .as_ref()
           .is_some_and(|one| one.tray_installed.load(Ordering::SeqCst));
-        match close_behavior(
-          background_enabled,
-          pet_independent,
-          pet_visible,
-          tray_installed,
-        ) {
+        match close_behavior(background_enabled, tray_installed) {
           CloseBehavior::Hide => {
             api.prevent_close();
             let _ = window.hide();
@@ -1824,22 +1537,6 @@ mod tests {
   use super::*;
 
   #[test]
-  fn 独立桌宠窗口随缩放同步尺寸() {
-    let compact = desktop_pet_window_size(0.7).unwrap();
-    assert_eq!(compact.width, 248.0);
-    assert!((compact.height - 234.4).abs() < f64::EPSILON * 234.4);
-    assert_eq!(
-      desktop_pet_window_size(1.0).unwrap(),
-      tauri::LogicalSize::new(248.0, 292.0)
-    );
-    assert_eq!(
-      desktop_pet_window_size(4.0).unwrap(),
-      tauri::LogicalSize::new(824.0, 868.0)
-    );
-    assert!(desktop_pet_window_size(4.1).is_err());
-  }
-
-  #[test]
   fn 日志到顶才轮转() {
     assert!(!should_rotate(0));
     assert!(!should_rotate(LOG_MAX_BYTES - 1));
@@ -1848,10 +1545,8 @@ mod tests {
 
   #[test]
   fn 启用后台运行后关窗隐藏_关闭时关窗退出() {
-    assert_eq!(close_behavior(true, false, false, true), CloseBehavior::Hide);
-    assert_eq!(close_behavior(false, false, true, true), CloseBehavior::Exit);
-    assert_eq!(close_behavior(false, true, true, true), CloseBehavior::Hide);
-    assert_eq!(close_behavior(false, true, false, true), CloseBehavior::Exit);
+    assert_eq!(close_behavior(true, true), CloseBehavior::Hide);
+    assert_eq!(close_behavior(false, true), CloseBehavior::Exit);
   }
 
   /**
@@ -1863,8 +1558,8 @@ mod tests {
    */
   #[test]
   fn 装不上托盘时关窗一律退出() {
-    assert_eq!(close_behavior(true, true, true, false), CloseBehavior::Exit);
-    assert_eq!(close_behavior(false, false, false, false), CloseBehavior::Exit);
+    assert_eq!(close_behavior(true, false), CloseBehavior::Exit);
+    assert_eq!(close_behavior(false, false), CloseBehavior::Exit);
   }
 
   #[test]
