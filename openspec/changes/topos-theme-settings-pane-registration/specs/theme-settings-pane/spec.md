@@ -1,5 +1,10 @@
 # 应用主题设置面板注册规范
 
+初稿状态：**S-THEME-01 · v1 · 2026-10-12 · 用户已确认**
+设计源：[draft.html](../../assets/draft.html)
+
+![S-THEME-01 应用主题设置入口归位](../../assets/ux-theme-settings-pane-v1.png)
+
 ## ADDED Requirements
 
 ### Requirement: 应用主题通过插件设置面板协议注册入口
