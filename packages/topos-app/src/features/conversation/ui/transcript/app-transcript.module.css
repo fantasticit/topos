@@ -1,5 +1,6 @@
 .transcriptLayout {
   position: relative;
+  container-type: inline-size;
   display: grid;
   width: 100%;
   grid-template-columns: minmax(0, 1fr);
@@ -16,7 +17,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-page-block) var(--space-page-inline) 32px;
-  padding-left: calc(var(--space-page-inline) + 30px);
 }
 
 .list {
