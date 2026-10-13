@@ -1404,3 +1404,12 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
       53 份、357 条用例、类型、lint、双模式 surface 构建与 Impeccable 检测通过。
 - [ ] Wire：重建插件发行并在最新 dev desktop 核对亮／暗背景连续、单一滚动、全局 portal 与关闭焦点。
 - [x] 变异：Memory owner 退回 isolated 后清单用例精确红 1 条；逐字节还原后 3 条全绿。
+
+### S-APP-35B 我的文件恢复固定一级入口（2026-10-13）
+
+- [x] 根因定位：“我的文件” owner 清单撤掉 primary 声明后被通用规则归入“更多”；宿主绘制顺序也与既有“primary 在插件目录前”裁决不一致。
+- [x] UX 初稿与 spec 就绪：“我的文件”由 owner 声明最低 primary order，固定紧邻“新建任务”；App 不识别插件或页面身份。
+- [ ] Red：清单声明、一级入口顺序与“更多”排除行为先建立失败用例。
+- [ ] Green / Refactor：恢复 owner 声明，并按通用 placement/order 把 primary 与 overflow 投影到各自稳定位置。
+- [ ] Wire：重建插件发行并在最新 dev desktop 核对展开／折叠入口顺序、导航与选中态。
+- [ ] 变异：移除 owner primary 声明后定向用例必须转红，随后逐字节还原。

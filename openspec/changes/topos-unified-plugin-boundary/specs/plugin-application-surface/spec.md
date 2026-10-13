@@ -565,6 +565,14 @@ S-APP-31（design §23.30，UX 初稿 v1，2026-10-12，状态：初稿／待确
 - **AND** 没有缺省 surface 时 SHALL 不渲染空的「更多」入口；折叠侧栏与键盘操作 SHALL 保持所有缺省页面可达
 - **AND** 技能是否常驻 SHALL 由技能插件的通用 `navPlacement` 清单字段声明；App SHALL NOT 静态导入技能或任何其它插件代码
 
+#### Scenario: 我的文件由 owner 注册为固定一级入口（S-APP-35B）
+
+- **GIVEN** 产物 owner 的“我的文件” route surface 声明 `navPlacement: primary` 与最低一级导航 order
+- **WHEN** App 渲染展开或折叠侧栏
+- **THEN** “我的文件” SHALL 作为固定一级入口紧邻“新建任务”，不得进入“更多”菜单
+- **AND** 其他 primary surface SHALL 继续按 order 排列，宿主“插件”入口随后呈现，缺省 surface SHALL 继续聚合进“更多”
+- **AND** App SHALL 只消费通用 placement、order、标题、图标与 route ID，不得识别产物插件 ID、surface ID 或“我的文件”标题
+
 #### Scenario: 弹窗内插件正文不绘制第二张页面（S-APP-36）
 
 - **GIVEN** 插件 surface 由宿主弹窗承载，且 owner 能以 embedded ESM 提供同一界面
