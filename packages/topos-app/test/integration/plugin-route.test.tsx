@@ -102,6 +102,45 @@ describe('插件路由：有一个够得着的去处', () => {
 
     expect(view.container.querySelector('[data-nav-more]')).toBeNull();
   });
+
+  it('primary 插件页只选中自己，不保留新建任务的选中态', () => {
+    const view = render(
+      <AppSidebar
+        additionalNav={[{ id: 'library', title: '我的文件', icon: null, primary: true }]}
+        state={sidebarState('library')}
+        dispatch={vi.fn()}
+        workspaces={[]}
+      />,
+    );
+
+    expect(view.container.querySelector('[data-nav="new"]')?.getAttribute('data-active')).toBe(
+      'false',
+    );
+    expect(
+      view.container.querySelector('[data-nav-route="library"]')?.getAttribute('data-active'),
+    ).toBe('true');
+  });
+
+  it('primary 插件入口紧邻新建任务，宿主插件目录随后，缺省页面最后聚合进更多', () => {
+    const view = render(
+      <AppSidebar
+        additionalNav={[
+          { id: 'library', title: '我的文件', icon: null, primary: true },
+          { id: 'skills', title: '技能', icon: null, primary: true },
+          { id: 'calendar', title: '日历', icon: null },
+        ]}
+        state={sidebarState('launchpad')}
+        dispatch={vi.fn()}
+        workspaces={[]}
+      />,
+    );
+
+    expect(
+      [...view.container.querySelectorAll('[data-nav]')].map((node) =>
+        node.getAttribute('data-nav'),
+      ),
+    ).toEqual(['new', 'library', 'skills', 'catalog', 'more']);
+  });
 });
 
 describe('插件路由：挂载目录声明的隔离页面', () => {

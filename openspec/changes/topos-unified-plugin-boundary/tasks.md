@@ -1409,7 +1409,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 
 - [x] 根因定位：“我的文件” owner 清单撤掉 primary 声明后被通用规则归入“更多”；宿主绘制顺序也与既有“primary 在插件目录前”裁决不一致。
 - [x] UX 初稿与 spec 就绪：“我的文件”由 owner 声明最低 primary order，固定紧邻“新建任务”；App 不识别插件或页面身份。
-- [ ] Red：清单声明、一级入口顺序与“更多”排除行为先建立失败用例。
-- [ ] Green / Refactor：恢复 owner 声明，并按通用 placement/order 把 primary 与 overflow 投影到各自稳定位置。
-- [ ] Wire：重建插件发行并在最新 dev desktop 核对展开／折叠入口顺序、导航与选中态。
-- [ ] 变异：移除 owner primary 声明后定向用例必须转红，随后逐字节还原。
+- [x] Red：清单声明、一级入口顺序与“更多”排除行为先建立失败用例；实现前产物清单与 App 顺序各精确红 1 条。
+- [x] Green / Refactor：恢复 owner 声明，并按通用 placement/order 把 primary 与 overflow 投影到各自稳定位置；App 不识别插件或页面身份。
+- [x] Wire：重建插件发行并启动最新 dev desktop（Vite `127.0.0.1:5173`、sidecar `127.0.0.1:52991`）；原生窗口核对展开态顺序为“新建任务 → 我的文件 → 技能 → 插件 → 更多”，点击后进入真实文件列表且仅“我的文件”保留选中态；折叠态共用同一 DOM 顺序并由集成用例守住。
+- [x] 变异：移除 owner primary 声明、把宿主插件目录移回 primary 前方、让技能 owner 复用 order 0 时，三份定向用例各精确红 1 条，随后逐字节还原。

@@ -571,6 +571,7 @@ S-APP-31（design §23.30，UX 初稿 v1，2026-10-12，状态：初稿／待确
 - **WHEN** App 渲染展开或折叠侧栏
 - **THEN** “我的文件” SHALL 作为固定一级入口紧邻“新建任务”，不得进入“更多”菜单
 - **AND** 其他 primary surface SHALL 继续按 order 排列，宿主“插件”入口随后呈现，缺省 surface SHALL 继续聚合进“更多”
+- **AND** 随应用发布的 primary surface SHALL 使用全局唯一 order，发行门禁 SHALL 拒绝重复占位
 - **AND** App SHALL 只消费通用 placement、order、标题、图标与 route ID，不得识别产物插件 ID、surface ID 或“我的文件”标题
 
 #### Scenario: 弹窗内插件正文不绘制第二张页面（S-APP-36）

@@ -53,7 +53,7 @@ describe('产物插件的通用文件来源登记（U15）', () => {
     ]);
   });
 
-  it('文件页保持缺省导航位置，由宿主聚合进更多菜单', async () => {
+  it('文件页由 owner 注册为最低顺序的固定一级入口', async () => {
     const { parseToposPluginManifest } = await import('@topos/plugin-contract');
     const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
     const surface = parseToposPluginManifest(text).declares.surfaces.find(
@@ -61,6 +61,6 @@ describe('产物插件的通用文件来源登记（U15）', () => {
     );
 
     expect(surface).toBeDefined();
-    expect(surface).not.toHaveProperty('navPlacement');
+    expect(surface).toMatchObject({ navPlacement: 'primary', order: 0 });
   });
 });

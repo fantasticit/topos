@@ -96,6 +96,14 @@ export function AppSidebar(props: {
   const collapsed = state.sidebarCollapsed;
   const loading = props.loading === true;
   const newTaskShortcut = shortcutLabel(state.appShortcuts.newTask);
+  const primaryPluginNav = useMemo(
+    () => (props.additionalNav ?? []).filter((item) => item.primary === true),
+    [props.additionalNav],
+  );
+  const overflowPluginNav = useMemo(
+    () => (props.additionalNav ?? []).filter((item) => item.primary !== true),
+    [props.additionalNav],
+  );
   /*
    * **侧栏只按状态筛，按名字找去命令面板。**
    *
@@ -160,6 +168,12 @@ export function AppSidebar(props: {
                 {collapsed ? undefined : '新建任务'}
               </Button>
             </SidebarTooltip>
+            <SidebarPluginNavigation
+              items={primaryPluginNav}
+              activeRoute={state.route}
+              collapsed={collapsed}
+              onSelect={(route) => dispatch({ type: 'route', route })}
+            />
             {PRIMARY_NAV.map((id) => (
               <NavButton
                 key={id}
@@ -175,7 +189,7 @@ export function AppSidebar(props: {
               />
             ))}
             <SidebarPluginNavigation
-              items={props.additionalNav ?? []}
+              items={overflowPluginNav}
               activeRoute={state.route}
               collapsed={collapsed}
               onSelect={(route) => dispatch({ type: 'route', route })}

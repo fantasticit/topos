@@ -855,7 +855,7 @@ describe('壳布局', () => {
     );
   });
 
-  it('插件管理排在声明进一级的界面之前，缺省界面只进入更多菜单', async () => {
+  it('声明进一级的界面排在插件管理之前，缺省界面只进入更多菜单', async () => {
     const user = userEvent.setup();
     const routes: string[] = [];
     render(
@@ -878,7 +878,7 @@ describe('壳布局', () => {
       [...document.querySelectorAll('[data-nav]')]
         .map((one) => one.getAttribute('data-nav'))
         .filter((id) => id !== 'new'),
-    ).toEqual(['catalog', 'fixture-files', 'more']);
+    ).toEqual(['fixture-files', 'catalog', 'more']);
     expect(document.querySelector('[data-nav-route="fixture-planner"]')).toBeNull();
     await user.click(document.querySelector('[data-nav="more"]')!);
     expect(document.querySelector('[data-nav-route="fixture-planner"]')).not.toBeNull();
