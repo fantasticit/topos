@@ -8,8 +8,8 @@
 
 - **GIVEN** 宿主通过协议装载应用主题 embedded Surface
 - **WHEN** 当前待应用档位与宿主此刻的已渲染档位不同
-- **THEN** 插件内容 SHALL 继续继承宿主的 Ant Design 主题上下文，直至宿主统一应用新的外观
-- **AND** 插件 SHALL NOT 按待应用档位在内容内部创建第二层主题上下文
+- **THEN** 插件内容 SHALL 从宿主文档根读取当前已渲染的亮／暗档位，并用该档位配置自身 Ant Design 控件
+- **AND** 插件 SHALL NOT 按待应用档位提前切换局部控件主题
 - **AND** App SHALL NOT 导入主题插件实现或按插件 ID 提供样式特判
 
 #### Scenario: 主题模式使用结构化预览
