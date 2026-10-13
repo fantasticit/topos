@@ -20,10 +20,10 @@
 
 ![宽屏暗色初稿](assets/ux-app-theme-catalog-v2-dark.png)
 
-版本：v2  
-日期：2026-10-12  
-状态：初稿／待确认  
-可编辑源：`assets/app-theme-catalog-v2.html`  
+版本：v2
+日期：2026-10-12
+状态：初稿／待确认
+可编辑源：`assets/app-theme-catalog-v2.html`
 确定性渲染：`assets/render-app-theme-catalog-v2.mjs`
 
 ## 空间与信息层级
