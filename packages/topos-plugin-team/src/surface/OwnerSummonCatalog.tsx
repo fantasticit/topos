@@ -36,8 +36,8 @@ export function OwnerSummonCatalog(props: {
     () => props.cards.filter((card) => props.omits?.(card) !== true),
     [props.cards, props.omits],
   );
-  const [openId, setOpenId] = useState<string>();
-  const open = cards.find((card) => card.id === openId);
+  const [openRef, setOpenRef] = useState<SummonRef>();
+  const open = cards.find((card) => card.provider === openRef?.provider && card.id === openRef.id);
   if (cards.length === 0) {
     return <div className={styles.empty}>还没有可用的智能体。</div>;
   }
@@ -48,7 +48,7 @@ export function OwnerSummonCatalog(props: {
           <CatalogCard
             card={card}
             key={`${card.provider}:${card.id}`}
-            onOpen={() => setOpenId(card.id)}
+            onOpen={() => setOpenRef(summonRefOfCard(card))}
           />
         ))}
       </div>
@@ -56,7 +56,7 @@ export function OwnerSummonCatalog(props: {
         <CatalogDetail
           card={open}
           actions={props.actionsOf?.(open)}
-          onClose={() => setOpenId(undefined)}
+          onClose={() => setOpenRef(undefined)}
           onSummon={props.onSummon}
         />
       )}

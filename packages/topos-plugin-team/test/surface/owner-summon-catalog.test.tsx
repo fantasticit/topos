@@ -22,6 +22,14 @@ const DESIGNER: SummonCard = {
   avatar: 'avatars/ui-designer.png',
 };
 
+const WORKSPACE_DESIGNER: SummonCard = {
+  ...DESIGNER,
+  provider: 'workspace-team',
+  displayName: '工作区设计师',
+  displayDescription: '只处理当前工作区的设计任务。',
+  quickPrompts: ['整理当前工作区的组件规范'],
+};
+
 afterEach(cleanup);
 
 describe('Team owner 的 Agent 卡片目录', () => {
@@ -40,6 +48,22 @@ describe('Team owner 的 Agent 卡片目录', () => {
     expect(onSummon).toHaveBeenCalledWith(
       { provider: 'expert-package', id: 'ui-designer' },
       '审查当前页面的视觉层级',
+    );
+  });
+
+  it('不同提供方使用同一标识时，详情和召唤仍属于被点击的卡片', async () => {
+    const user = userEvent.setup();
+    const onSummon = vi.fn();
+    render(<OwnerSummonCatalog cards={[DESIGNER, WORKSPACE_DESIGNER]} onSummon={onSummon} />);
+
+    await user.click(screen.getByRole('button', { name: /工作区设计师/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('只处理当前工作区的设计任务。')).not.toBeNull();
+
+    await user.click(within(dialog).getByRole('button', { name: '整理当前工作区的组件规范' }));
+    expect(onSummon).toHaveBeenCalledWith(
+      { provider: 'workspace-team', id: 'ui-designer' },
+      '整理当前工作区的组件规范',
     );
   });
 
