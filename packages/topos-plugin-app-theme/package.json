@@ -89,7 +89,10 @@
           "slot": "settings",
           "layout": "panel",
           "entry": "dist/surface-app/index.html",
-          "lifecycle": "runtime"
+          "lifecycle": "runtime",
+          "settingsPlacement": "pane",
+          "settingsGroup": "preferences",
+          "description": "主题、壁纸、字体与动效"
         }
       ],
       "appActions": [],
