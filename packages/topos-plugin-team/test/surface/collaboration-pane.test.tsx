@@ -464,6 +464,9 @@ describe('智能体页面', () => {
       />,
     );
     await waitFor(() => expect(catalogService.listAgents).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(typeof slot?.editActionOf?.({ id: 'claude-developer' })).toBe('function'),
+    );
 
     // 随应用提供的那一张：它不在这个工作区的档案里，因此给不出编辑动作。
     expect(slot?.editActionOf?.({ id: 'builtin-reviewer' })).toBeUndefined();

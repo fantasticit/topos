@@ -45,6 +45,12 @@ async function hoverFrameOf(page: Page, id: string): Promise<HoverFrame> {
 async function expectStableHover(page: Page, id: string): Promise<void> {
   const option = page.locator(`[data-theme-option="${id}"]`);
   await option.scrollIntoViewIfNeeded();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
   const before = await hoverFrameOf(page, id);
   await option.hover();
   await page.evaluate(
@@ -54,6 +60,7 @@ async function expectStableHover(page: Page, id: string): Promise<void> {
       }),
   );
   expect(await hoverFrameOf(page, id)).toEqual(before);
+  await page.mouse.move(0, 0);
 }
 
 it('主题列表按需加载预览且悬停不改变卡片几何与滚动范围', async () => {
