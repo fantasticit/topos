@@ -52,4 +52,15 @@ describe('产物插件的通用文件来源登记（U15）', () => {
       },
     ]);
   });
+
+  it('文件页保持缺省导航位置，由宿主聚合进更多菜单', async () => {
+    const { parseToposPluginManifest } = await import('@topos/plugin-contract');
+    const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
+    const surface = parseToposPluginManifest(text).declares.surfaces.find(
+      (one) => one.id === 'library',
+    );
+
+    expect(surface).toBeDefined();
+    expect(surface).not.toHaveProperty('navPlacement');
+  });
 });

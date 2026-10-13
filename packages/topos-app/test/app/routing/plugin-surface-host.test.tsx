@@ -66,6 +66,62 @@ function bridgeOf(call: HostBridge['call']): HostBridge {
 }
 
 describe('通用插件界面容器', () => {
+  it('embedded surface 动态挂载插件注册模块，卸载时调用 disposer，且不创建 iframe', async () => {
+    const dispose = vi.fn();
+    const onCreateConversation = vi.fn();
+    const mount = vi.fn(
+      async (element: HTMLElement, client: { call(method: string, input?: object): unknown }) => {
+        element.textContent = '插件已挂载';
+        await client.call('workspace.list');
+        await client.call('conversation.create', {
+          summon: { provider: 'expert-package', id: 'ui-designer' },
+          prompt: '审查当前页面',
+        });
+        await client.call('conversation.create', { prompt: '@skill{research}' });
+        return dispose;
+      },
+    );
+    const loadModule = vi.fn(async () => ({ mountPluginSurface: mount }));
+    const call = vi.fn(async (method: string) =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/surface.js',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+            execution: 'embedded',
+            exportName: 'mountPluginSurface',
+          }
+        : { workspaces: [] },
+    );
+    const view = render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(call)}
+        loadModule={loadModule}
+        onCreateConversation={onCreateConversation}
+        surface={{ ...surface, execution: 'embedded' }}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-plugin-surface]')?.textContent).toContain('插件已挂载'),
+    );
+    expect(screen.queryByTitle('夹具页面')).toBeNull();
+    expect(loadModule).toHaveBeenCalledTimes(1);
+    expect(onCreateConversation).toHaveBeenCalledWith(
+      { provider: 'expert-package', id: 'ui-designer' },
+      '审查当前页面',
+    );
+    expect(onCreateConversation).toHaveBeenCalledWith(undefined, '@skill{research}');
+    expect(call).toHaveBeenCalledWith('plugin.surface.open', {
+      pluginId: '@fixture/unseen-plugin',
+      surfaceId: 'fixture-route',
+    });
+    view.unmount();
+    expect(dispose).toHaveBeenCalledTimes(1);
+  });
+
   it('只凭目录 surface 请求短期会话，并创建仅 allow-scripts 的 iframe', async () => {
     const call = vi.fn(async () => ({
       path: '/plugin-surface/opaque/dist/surface.html',

@@ -310,22 +310,25 @@ async fn mint_ticket(app: AppHandle) -> Result<String, String> {
   Ok(minted.ticket)
 }
 
-/// 从自定义协议的 URI 里取出「插件 id / 资源路径」那一段。
+/// 从自定义协议的 URI 里取出插件资源或已签发 Surface 会话路径。
 ///
 /// 两个平台的形态不一样，都得认：
 ///  - macOS / Linux：`topos-plugin://localhost/plugin-asset/<id>/<path>`
 ///  - Windows（WebView2）：`http://topos-plugin.localhost/plugin-asset/<id>/<path>`
+///  - 嵌入式界面：两种源下的 `/plugin-surface/<session>/<path>`
 ///
-/// **只认这一个前缀**，其余一律不转发——这条协议存在的唯一理由就是插件资源，
+/// **只认这两个前缀**，其余一律不转发——这条协议存在的唯一理由就是插件资源，
 /// 让它能指向后台服务上任意一条路由等于白送一个代理。
 fn plugin_asset_path(uri: &str) -> Option<String> {
-  let rest = uri.split_once("/plugin-asset/")?.1;
+  let (prefix, rest) = ["/plugin-asset/", "/plugin-surface/"]
+    .into_iter()
+    .find_map(|prefix| uri.split_once(prefix).map(|(_, rest)| (prefix, rest)))?;
   if rest.is_empty() {
     return None;
   }
   // 查询串与 fragment 在这条路上没有意义，且不该被原样带给后台服务。
   let clean = rest.split(['?', '#']).next().unwrap_or(rest);
-  (!clean.is_empty()).then(|| format!("/plugin-asset/{clean}"))
+  (!clean.is_empty()).then(|| format!("{prefix}{clean}"))
 }
 
 /// 一条给页面的拒绝。**带上原因**：插件资源加载不出来时，页面上什么都不显示，
@@ -1703,6 +1706,10 @@ mod tests {
     assert_eq!(
       plugin_asset_path("http://topos-plugin.localhost/plugin-asset/demo/ui%2Findex.js"),
       Some("/plugin-asset/demo/ui%2Findex.js".to_string())
+    );
+    assert_eq!(
+      plugin_asset_path("topos-plugin://localhost/plugin-surface/session/ui%2Findex.js"),
+      Some("/plugin-surface/session/ui%2Findex.js".to_string())
     );
   }
 

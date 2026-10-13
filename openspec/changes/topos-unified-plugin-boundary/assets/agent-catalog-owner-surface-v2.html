@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S-TEAM-02 智能体卡片目录初稿</title>
+    <script>
+      const params = new URLSearchParams(location.search);
+      document.documentElement.dataset.scheme = params.get('scheme') === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.view = params.get('view') || 'agents';
+    </script>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { min-height: 100%; margin: 0; background: hsl(var(--workspace-surface)); color: hsl(var(--foreground)); font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+      body { padding: var(--space-page-title-block) var(--space-page-inline) var(--space-page-block); }
+      h1, h2, p { margin: 0; }
+      h1 { font-size: 24px; font-weight: 650; letter-spacing: -.022em; }
+      button { font: inherit; }
+      .tabs { display: flex; align-items: end; gap: 28px; margin-top: var(--space-page-block); border-bottom: 1px solid hsl(var(--border)); }
+      .tab { position: relative; padding: 0 0 13px; border: 0; background: transparent; color: hsl(var(--foreground) / .62); }
+      .tab.on { color: hsl(var(--primary)); font-weight: 650; }
+      .tab.on::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; background: hsl(var(--primary)); content: ''; }
+      .tab em { margin-left: 6px; color: hsl(var(--foreground) / .42); font-style: normal; font-weight: 500; }
+      .primary { min-height: 36px; margin: 0 0 8px auto; padding: 0 15px; border: 0; border-radius: var(--radius-control); background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; margin-top: var(--space-tab-body); }
+      .card { min-height: 196px; padding: 20px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-panel); background: hsl(var(--card)); cursor: pointer; }
+      .card:hover { border-color: hsl(var(--primary) / .48); box-shadow: var(--shadow-sm); }
+      .avatar { width: 48px; height: 48px; border-radius: 14px; object-fit: cover; background: hsl(var(--muted)); }
+      .avatar.fallback { display: grid; place-items: center; color: hsl(var(--foreground) / .75); font-weight: 700; }
+      .title { margin-top: 14px; font-size: var(--fs-base); font-weight: 650; }
+      .profession { margin-top: 3px; color: hsl(var(--foreground) / .5); font-size: var(--fs-xs); }
+      .desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 12px; color: hsl(var(--foreground) / .62); font-size: var(--fs-xs); line-height: 1.55; }
+      .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+      .tag { padding: 2px 8px; border-radius: 999px; background: hsl(var(--tone-blue) / .12); color: hsl(var(--tone-blue)); font-size: 11px; }
+      .team { display: none; }
+      [data-view='teams'] .agents { display: none; }
+      [data-view='teams'] .team { display: grid; }
+      [data-view='detail'] .page { filter: saturate(.8); opacity: .36; }
+      .mask { position: fixed; inset: 0; display: none; place-items: center; padding: 24px; background: hsl(var(--foreground) / .24); }
+      [data-view='detail'] .mask { display: grid; }
+      .modal { width: min(640px, 100%); max-height: calc(100vh - 48px); overflow: auto; padding: 28px; border: 1px solid hsl(var(--border)); border-radius: calc(var(--radius-panel) + 4px); background: hsl(var(--card)); box-shadow: 0 24px 72px hsl(var(--foreground) / .22); }
+      .modalHead { display: flex; align-items: center; gap: 14px; }
+      .modalHead .title { margin-top: 0; font-size: var(--fs-lg); }
+      .close { margin-left: auto; border: 0; background: transparent; color: hsl(var(--foreground) / .55); font-size: 24px; }
+      .section { margin-top: 22px; }
+      .section h2 { color: hsl(var(--foreground) / .55); font-size: var(--fs-xs); }
+      .section p { margin-top: 8px; color: hsl(var(--foreground) / .78); font-size: var(--fs-sm); line-height: 1.65; }
+      .prompt { width: 100%; margin-top: 8px; padding: 10px 12px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); background: transparent; color: inherit; text-align: left; }
+      .foot { display: flex; gap: 8px; margin-top: 24px; padding-top: 18px; border-top: 1px solid hsl(var(--border)); }
+      .foot .primary { flex: 1; margin: 0; }
+      @media (max-width: 560px) {
+        body { padding: 24px 20px; }
+        .tabs { gap: 18px; }
+        .grid { grid-template-columns: 1fr; }
+        .mask { padding: 12px; }
+        .modal { max-height: calc(100vh - 24px); padding: 20px; }
+      }
+      @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <h1>智能体</h1>
+      <nav class="tabs"><button class="tab on">Agent <em>21</em></button><button class="tab">Agent 小队 <em>10</em></button><button class="primary">＋ 添加 Agent</button></nav>
+      <section class="grid agents">
+        <article class="card"><img class="avatar" src="../../../../packages/topos-experts/avatars/ui-designer.png" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'avatar fallback',textContent:'设'}))" /><h2 class="title">规范范</h2><p class="profession">设计系统专家</p><p class="desc">基于品牌参考建立设计系统，并输出高质量界面与组件规范。</p><div class="tags"><span class="tag">界面设计</span><span class="tag">设计系统</span></div></article>
+        <article class="card"><span class="avatar fallback">磐</span><h2 class="title">磐石石</h2><p class="profession">系统架构师</p><p class="desc">深耕分布式系统和高并发架构，将复杂业务转化为优雅技术方案。</p><div class="tags"><span class="tag">架构</span><span class="tag">工程</span></div></article>
+        <article class="card"><span class="avatar fallback">文</span><h2 class="title">文爆爆</h2><p class="profession">内容策略专家</p><p class="desc">规划内容结构、统一表达，并完成多平台内容的创作与校对。</p><div class="tags"><span class="tag">内容</span><span class="tag">品牌</span></div></article>
+        <article class="card"><span class="avatar fallback">数</span><h2 class="title">数妙妙</h2><p class="profession">数据分析专家</p><p class="desc">将复杂数据转化为战略洞察，提供指标诊断与决策报告。</p><div class="tags"><span class="tag">分析</span><span class="tag">洞察</span></div></article>
+      </section>
+      <section class="grid team">
+        <article class="card"><span class="avatar fallback">研</span><h2 class="title">深度研究团队</h2><p class="profession">8 名成员</p><p class="desc">按五阶段协作完成调研、规划、研究、写作与发布。</p></article>
+        <article class="card"><span class="avatar fallback">工</span><h2 class="title">工程保障团队</h2><p class="profession">7 名成员</p><p class="desc">覆盖代码审查、架构评估、事故响应与部署保障。</p></article>
+      </section>
+    </main>
+    <div class="mask">
+      <section class="modal" role="dialog" aria-modal="true">
+        <header class="modalHead"><span class="avatar fallback">规</span><div><h2 class="title">规范范</h2><p class="profession">设计系统专家</p></div><button class="close">×</button></header>
+        <section class="section"><h2>能力介绍</h2><p>基于品牌参考建立可复用的设计系统，统一视觉、交互与组件实现。</p></section>
+        <section class="section"><h2>擅长领域</h2><div class="tags"><span class="tag">界面设计</span><span class="tag">设计系统</span><span class="tag">组件规范</span></div></section>
+        <section class="section"><h2>试试这样问我</h2><button class="prompt">为当前功能整理一份可执行的界面规范</button><button class="prompt">审查这组页面的视觉层级与一致性</button></section>
+        <footer class="foot"><button class="primary">✦ 召唤 规范范</button></footer>
+      </section>
+    </div>
+  </body>
+</html>

@@ -181,6 +181,106 @@ describe('能力块列表', () => {
     ).toBe(true);
   });
 
+  /** S-APP-37：先分可开关与固定启用，再在各段内把配置缺口交给用户。 */
+  it('按可开关待配置、可开关普通、固定待配置、固定普通四档稳定排序', () => {
+    render(
+      <CapabilityPane
+        capabilities={capabilityRowsOf([
+          {
+            id: 'fixed-first',
+            packageName: '@fixture/fixed-first',
+            enabled: true,
+            selfEnabled: true,
+            pinned: '产品形态本身。',
+          },
+          {
+            id: 'ordinary-first',
+            packageName: '@fixture/ordinary-first',
+            enabled: true,
+            selfEnabled: true,
+          },
+          {
+            id: 'config-first',
+            packageName: '@fixture/config-first',
+            enabled: true,
+            selfEnabled: true,
+            needsConfig: '尚未完成配置。',
+          },
+          {
+            id: 'ordinary-second',
+            packageName: '@fixture/ordinary-second',
+            enabled: true,
+            selfEnabled: true,
+          },
+          {
+            id: 'config-fixed',
+            packageName: '@fixture/config-fixed',
+            enabled: true,
+            selfEnabled: true,
+            pinned: '产品形态本身。',
+            needsConfig: '尚未完成配置。',
+          },
+          {
+            id: 'fixed-second',
+            packageName: '@fixture/fixed-second',
+            enabled: true,
+            selfEnabled: true,
+            requiredBy: ['@fixture/fixed-first'],
+          },
+        ])}
+      />,
+    );
+
+    expect(
+      [...document.querySelectorAll('[data-capability]')].map((row) =>
+        row.getAttribute('data-capability'),
+      ),
+    ).toEqual([
+      'config-first',
+      'ordinary-first',
+      'ordinary-second',
+      'config-fixed',
+      'fixed-first',
+      'fixed-second',
+    ]);
+  });
+
+  it('模型配置入口与启停状态共用每行末端动作区', () => {
+    render(
+      <CapabilityPane
+        capabilities={capabilityRowsOf([
+          {
+            id: 'model-backed',
+            packageName: '@fixture/model-backed',
+            enabled: true,
+            selfEnabled: true,
+            models: [
+              {
+                key: 'fixture.model',
+                label: '处理模型',
+                requirements: { anyOf: [{ purpose: 'chat' }] },
+                profileId: null,
+              },
+            ],
+          },
+        ])}
+        models={[]}
+        onSetEnabled={() => undefined}
+        onSetModel={() => true}
+      />,
+    );
+
+    const row = rowOf('model-backed');
+    const actions = row?.querySelector('[data-capability-actions]');
+    expect(actions).not.toBeNull();
+    expect(actions?.contains(row?.querySelector('[data-capability-model-config]') ?? null)).toBe(
+      true,
+    );
+    expect(actions?.contains(row?.querySelector('[data-capability-toggle]') ?? null)).toBe(true);
+    expect(actions?.lastElementChild).toBe(row?.querySelector('[data-capability-model-config]'));
+    expect(row?.lastElementChild).toBe(actions);
+  });
+
   /** S-APP-29（design §23.27）：卡面只用清单显示名，包名与能力键是内部标识，不上屏。 */
   it('卡面上不出现插件包名或能力键', () => {
     render(

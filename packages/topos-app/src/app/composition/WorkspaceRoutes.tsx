@@ -45,7 +45,7 @@ interface WorkspaceRoutesProps {
   onRetryPluginCommands?: (() => Promise<void>) | undefined;
   dispatch: (action: AppAction) => void;
   summon?: SummonPort | undefined;
-  onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
+  onCreateConversation?: ((ref: SummonRef | undefined, prompt: string) => void) | undefined;
   onSubmitCollaboration?: ((ref: SummonRef, prompt: string) => void) | undefined;
   assets: readonly LaunchpadAsset[];
   state: AppState;
@@ -131,6 +131,9 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             dispatch({ type: 'workspace', workspaceId });
             dispatch({ type: 'select-session', sessionId });
           }}
+          {...(props.onCreateConversation === undefined
+            ? {}
+            : { onCreateConversation: props.onCreateConversation })}
           onSaveKeepAwake={props.onSaveKeepAwake}
           onWorkspace={props.onSelectWorkspace}
           surface={surface}

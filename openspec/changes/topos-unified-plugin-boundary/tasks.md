@@ -607,6 +607,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   - [x] 通用后台服务控制器按启用插件 id 集合停启贡献；capability 切换及 daemon 开放监听前均从同一份状态表投影插件集合，不再要求每个后台插件在 `capability-rpc` 写专用分支。`close()` 支持异步 disposer、逆序等待并返回幂等 Promise，生产 unwind 与测试夹具都在撤销插件/清理数据根前等待。15 条后台/capability 用例、启动接线用例、Host 类型与 lint 通过；消息通道旧专用启动分支尚未删除。
   - [x] 消息通道唯一 `ConnectorManager`、provider 适配、远程 Agent 分发、自动化待投递轮询、九个 control、run 物化和 `connector_send` 已收进一次 activation 闭包；App 九项操作全部按 manifest 发现后走 `plugin.call`。Host 删除 `connectors/{catalog-providers,dispatch,files,plugin-providers,rpc,tools,wiring}.ts`、11 份领域测试、专用启动/能力分支、包依赖与 Vitest alias，整包对消息通道包名、工具名和 control 方法的扫描归零。插件 23 套件 78 条、App 传输 6 条、Host 排除系统 Node 20 无全局 `WebSocket` 的 8 个环境用例文件后 259 套件 1478 条通过；切断后台注册、待投递首轮或让 App 恢复专用 RPC，各有 1 条精确变红并逐字节还原。完整 Host 复扫还暴露 MCP wrapper 曾暗中依赖被删除的消息通道代理来屏蔽 core 私有重绑定符号，现已改成显式转发公开注册面，MCP provider 装载/调用/撤销 16 条回归通过。自动化完整运行 600 条通过，唯一失败为本机 Node 20 不支持 `--experimental-strip-types` 的既有进程锁用例；界面迁移与旧 App 模块删除见下一条。
   - [x] 消息通道 route 与固定会话 conversation-overlay 已迁入插件自构建的两个隔离 HTML 入口；App 删除助理设置页、通道组件、DTO、九项 control 适配器与视觉夹具，只保留 catalog 驱动的通用 surface host。打开固定会话只经严格校验工作区归属的 `conversation.open`；固定会话覆盖层由通用 `conversationVisibility: pinned` 声明筛选。跨插件连接器目录改为 manifest `catalogs` + Node `catalog` 贡献，Host 只做唯一活动所有者与声明/注册对账，App 不再解析连接器 DTO。插件真实双入口构建通过，App/Host/contract/runtime 定向用例与插件全套用例覆盖接线；浏览器闭包及 App 领域字节扫描用于阻止回流。
+  - [x] MCP 连接器凭据弹窗正文不再读取宿主根级 `--card` 重画表面，而是透出插件 `ConfigProvider` 已确定的 Modal 容器表面；网易邮箱真实 dev desktop 弹窗复验中标题、正文和操作条恢复为连续白色工作面，遮罩仍覆盖全局。共享骨架回归用例经 Red → Green，并以恢复宿主变量的变异精确杀死 1 条。
   - [x] 最后一段平台静态知识已清零：消息通道 capability key、catalog id 与 provider slot 继续由插件自有 manifest/入口持有，避免改名破坏既有停用偏好与插件间槽契约；App 一级路由改成领域无关的 `plugins`，`catalog.read` 用 `{ kind: 'plugin', id }` 转发任意 manifest 目录，不再特判消息通道；core 旧内核清单、Host/CLI/App 授信夹具、五平台独立 `connectors` 领域键及 App 旧页面符号全部删除。插件 27 份 85 条、三个 provider 共 20 份 73 条、core 4 份 76 条、App 11 份 166 条、CLI 18 条、Host 23 条、contract 2 条及五平台所有权门禁通过，受影响包类型检查通过。把目录转发临时写死后 App Wire 精确红 1 条；向 App 放回旧 `ConnectorsPane` 页面符号后零侵入门禁精确红 1 条；两处均逐字节还原并复验通过。
 - [ ] 7.10 迁移 `@topos/plugin-desktop-pet`。
   - [x] 桌宠安装工具的用户数据根改由插件 `run` contribution 从通用工作区上下文自行物化；Host 删除 capability key、配置口袋与工具工厂的三处专用装配。真实发行目录纵切证明工具随插件启用进入模型、随停用撤销；插件入口/物化行为共 74 条、Host 类型检查与独立 Wire 通过。独立 companion 及 App/Desktop 专用实现仍待迁出，因此 7.10 保持未完成。
@@ -1332,6 +1333,15 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [x] Wire：真实 Chromium 验证 1280px / 390px；Agent 25 行、小队 1 行可见，横向溢出为 0，弹层不超视口且页面滚动为 0；设计缺陷检测返回空结果。
 - [x] 变异：无 slot 分支改回空白，目录用例精确红 1；移除根节点外观写入，入口契约精确红 1；均逐字节还原。
 
+### S-TEAM-02 智能体卡片、详情与召唤恢复（2026-10-12）
+
+- [x] 根因定位：S-TEAM-01 把跨协议的完整 `SummonCatalog` 压平成 owner 本地行数据，丢弃头像、职业、标签、快捷提示与成员信息；同时 `onSummonTask` 没有对应的 surface 请求，导致详情与召唤链路一起消失。这不是 iframe 的必然后果，而是 owner surface 在改成协议注册时做了有损映射。
+- [x] UX v2 初稿与 spec 就绪：恢复三列身份卡片、真实头像、职业、简介与能力标签；点击或键盘打开全局详情弹层，弹层内展示快捷提示和单一召唤主动作；亮／暗、Agent／Agent 小队、窄屏与详情态设计源及验收图已归档。
+- [x] Red：卡片点击打开详情、快捷提示携带 `SummonRef` 与提示词召唤、真实头像来源、Enter／Space 键盘进入详情、完整目录跨 standalone context 保真、协议请求解析与 App 通用分发均先建立失败用例。
+- [x] Green / Refactor：Team owner 自己渲染完整 `SummonCard`，经 `conversation.create` 协议请求召唤；App 只提供通用 `onCreateConversation` 平台能力并接回既有 `onSummonTask`，没有引入 Team 包、插件 id 分支或具体智能体界面代码；embedded ESM 与宿主共用主题、portal 和页面滚动。
+- [x] 验证：Team 100 份／1044 条全量用例通过；App、协议、UI API 与共享 UI 的定向用例、类型、lint、生产构建通过；Team isolated／embedded 双模式构建通过。将键盘进入条件改成 Escape 后精确红 1 条，随后逐字节还原并重跑 Team 全量绿灯。
+- [x] Wire：最新 dev desktop 真实数据验收通过：21 个 Agent 恢复三列卡片与真实头像；详情遮罩覆盖整窗，能力介绍、标签、快捷提示和“召唤”动作完整；关闭弹层后页面连续滚动，无 iframe 内层滚动或内容裁切。开发版窗口保持运行，供用户继续验证。
+
 ### S-APP-31 整页插件界面改为协议注册的嵌入模块（2026-10-12）
 
 - [x] 根因定位：全量 iframe 把「插件实现不进 App bundle」误写成执行域要求，切断主题、portal、滚动与可组合边界；各 owner 的局部 CSS 修复形成第二套壳，无法保持 main UX 等价。
@@ -1340,6 +1350,57 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [ ] 资源 Red：Host 签发 session-bound ESM URL；Desktop `topos-plugin:` 只代理该短期会话资源；摘要、路径、generation、MIME、CORS、缓存与撤销逐项 fail closed。
 - [ ] App Red：通用加载器不含插件 id 分支；embedded 与 isolated 共用请求 dispatcher、加载失败态和生命周期；卸载调用 disposer，旧 session 请求被拒。
 - [ ] Owner Green：Team、Skill、MCP、External Agent、Automation、Artifact、Assistant Channels、Wiki 的 route／页面级 settings 入口注册自包含 embedded 模块；App 不新增任一插件包依赖。
+- [x] 应用主题设置回归：插件声明并注册 `embedded` 设置入口；宿主弹窗只保留一层标题、背景、边距与滚动，App 不新增 owner 特例或插件依赖。
+- [x] 消息助理回归：route 与会话设置均注册 `embedded` ESM；页面不另刷背景，连接管理弹层 portal 到应用文档并覆盖整窗；App 不新增 owner 特例或插件依赖。插件 88 条用例、类型、lint、双模式 surface 构建与 Impeccable 检测通过；最新开发桌面端验证连续背景和整窗遮罩。变异先揭出子串断言 0 红，收紧为精确导出后同一错误别名精确红 1，均逐字节还原。
 - [ ] UX Green：恢复真实头像、列表信息层级、搜索／筛选／详情／编辑等 main 基线能力；删除 owner 根的页面 padding、viewport 高度、不透明页面底与嵌套页面滚动。
+  - [x] 技能目录 UX 补稿 S-APP-31-SKILL 已归档：亮／暗宽屏与 390px，列表取代等高卡片，长说明、来源、加入新任务和删除动作均有明确位置，状态保持“初稿／待确认”。
+  - [x] 技能 owner 按 S-APP-31-SKILL 实现列表层级；真实 dev desktop 重启后 10 份技能的长名称、长说明、来源、真实头像／降级头像、加入新任务与删除动作均进入同一行列表，目录具有 `list`／`listitem` 语义。搜索、来源筛选、详情、安装、加入新任务与删除由 7 条 Surface 行为用例覆盖；插件全包 33 份、227 条用例、类型、lint、双模式构建与 Impeccable 检测通过。将列表语义改为 `group` 的变异精确红 1 条并逐字节还原；App 未引入插件代码或技能特判。
+  - [x] 知识库 owner 改为注册 embedded ESM；独立文档背景、viewport 壳与 iframe 边界退出生产路径，宿主仍是页边距和页面滚动的唯一 owner。真实 dev desktop 重启后空态背景连续、工具栏和空态只保留一层宿主边距；插件 28 份、179 条用例、类型与双模式构建通过。将执行域改回 `isolated` 的变异精确红 1 条并逐字节还原；App 未引入 Wiki 代码或特判。
 - [ ] Wire：开发桌面端逐页核对智能体、技能、MCP、Agent 运行时、Automation；亮／暗、1440px、390px、键盘、减少动态效果、弹层与右键菜单；记录加载时序与实现验收图。
 - [ ] 变异：至少破坏执行域来源判据、摘要校验、共享 dispatcher 与 disposer 各一次；记录精确红灯数量并逐字节还原。
+
+### S-APP-32 目录树状态切换布局稳定（2026-10-12）
+
+- [x] 根因定位：空闲状态移除 13px 图标，非空闲状态插入图标与 8px flex 间距，宿主相位广播导致行内内容横移 21px。
+- [x] UX 初稿与 spec 就绪：固定状态轨道；空闲无伪语义；状态字形、颜色、动效与减少动态效果行为保持不变；亮／暗稿已归档，状态“初稿／待确认”。
+- [x] Red：相位切换前后状态轨道保持同一 DOM 身份，空闲无状态语义，非空闲状态进入既有轨道；实现前精确红 1 条，既有 2 条同文件用例保持绿灯。
+- [x] Green / Refactor：会话行固定保留 13px 状态轨道，不改变选择、attach、归档与状态组件职责。
+- [x] Wire：最新 dev desktop HMR 后按无障碍名称连续选择 `researcher` 与“你好”，目录保持同一滚动位置和 32px 行高；标题与时间起点不因选中和 attach 横移。
+- [x] 变异：空闲态改回移除固定轨道后稳定性用例精确红 1 条、既有 2 条保持绿灯，随后逐字节还原。
+
+### S-APP-33 内置插件状态排序与紧凑列表（2026-10-12）
+
+- [x] 根因定位：清单直接沿用宿主顺序；模型摘要与配置入口占据正文列，导致状态混排、行高膨胀和动作轴漂移。
+- [x] UX 初稿与 spec 就绪：待配置 → 普通 → 固定启用；同档稳定；配置入口统一进入最右动作区；亮／暗稿已归档，状态“初稿／待确认”。
+- [x] Red：行为用例约束三档稳定排序与配置入口属于每行末端动作区；实现前精确红 2 条，既有 20 条保持绿灯。
+- [x] Green / Refactor：实现通用稳定排序投影和紧凑三列行，不引入插件 ID、包名或 owner 组件特判；模型配置与启停协议保持不变。App 完整 488 份、2987 条用例、类型、lint、生产构建与 Impeccable 布局检测通过。
+- [ ] Wire：最新 dev desktop 已 HMR 到本次实现；待系统解锁后核对真实插件顺序、配置入口、开关、固定状态及窄窗口折行。
+- [x] 变异：将待配置优先级降为普通后排序用例精确红 1 条、其余 21 条保持绿灯，随后逐字节还原。
+
+### S-APP-34 技能目录、只读 Markdown 详情与新对话（2026-10-12）
+
+- [x] 根因定位：详情是直接绑定 `skill.read`／`skill.write` 的源码编辑器；加号只写当前 composer；`conversation.create` 把召唤引用错误设为必填。
+- [x] UX 初稿与 spec 就绪：三列紧凑卡片、真实头像、右上角新对话动作、只读 Markdown 详情；亮／暗、390px 与详情稿已归档，状态“初稿／待确认”。
+- [x] Red：详情 Markdown 语义、无编辑／保存、加号创建新对话、通用可选召唤协议与 App 新会话编排先建立失败用例；实现前技能 Surface 精确红 6 条。
+- [x] Green / Refactor：技能 owner 使用只含静态语义与安全清洗的轻量 Markdown 阅读器并剥离 frontmatter；不打包转录专用 Shiki／Mermaid，embedded 产物由 16,246.92 kB（gzip 3,248.06 kB）降至 1,764.57 kB（gzip 444.63 kB）。App 只扩展通用新对话 effect，不引入技能代码、技能 ID 或技能语法特判。技能全包 34 份 230 条、协议全包 16 份 165 条、App 全包 489 份 2988 条、三包类型与 lint、双模式构建通过。
+- [ ] Wire：最新开发桌面端已完成全量插件发行重建并启动（App `127.0.0.1:5173`、sidecar `127.0.0.1:50367`）；当前 macOS 锁屏，待用户解锁后核对真实头像、三／二／一列重排、详情滚动、Markdown 标题／列表／代码与加号新建对话。
+- [x] 变异：把新对话 effect 退回 `composer.insertText` 精确红 1 条；frontmatter 首次在 UI 层变异为 0 红，按规则把断言下沉到正文规范化函数后，同一变异精确红 1 条。两处均逐字节还原。
+
+### S-APP-35 插件页面入口聚合为动态「更多」（2026-10-12）
+
+- [x] 根因定位：协议缺省 route surface 被 App 逐项平铺为一级导航；这不是 iframe 或插件 owner 的限制。
+- [x] UX 初稿与 spec 就绪：插件、技能常驻；其余目录页面进入动态「更多」；亮／暗稿已归档，状态“初稿／待确认”。
+- [x] Red：缺省页面仅在打开「更多」后可达；primary 页面保持一级；当前子页选中父入口；空集合不画触发器。
+- [x] Green / Refactor：App 只消费通用目录元数据；技能 owner 声明 primary，文件 owner 回到缺省档；无插件 ID、包名或组件特判。
+- [x] Wire：全量插件发行重新构建，最新 dev desktop 已启动（Vite `127.0.0.1:5173`、sidecar 端口 `51526`）；原生视觉核对因 macOS 当前锁屏待解锁验收。
+- [x] 变异：把缺省页面重新平铺后定向行为用例精确红 3 条；逐字节还原并重跑通过。
+
+### S-APP-36 记忆与轨迹弹窗移除独立页面白底（2026-10-12）
+
+- [x] 根因定位：两个 owner 仍以缺省 isolated HTML 进入宿主弹窗，独立文档 `html/body/#root` 再绘制一层 `--card`。
+- [x] UX 初稿与 spec 就绪：宿主独占一张连续弹窗表面；owner 正文透明；亮／暗稿已归档，状态“初稿／待确认”。
+- [x] Red：两个清单与运行时 contribution 必须注册同一个 embedded ESM；挂载使用宿主签发 client，卸载不关闭宿主 client。
+- [x] Green / Refactor：Memory、Trajectory owner 增 embedded 入口并保留 standalone 调试入口；App 无 owner 特判与插件依赖。两包全量
+      53 份、357 条用例、类型、lint、双模式 surface 构建与 Impeccable 检测通过。
+- [ ] Wire：重建插件发行并在最新 dev desktop 核对亮／暗背景连续、单一滚动、全局 portal 与关闭焦点。
+- [x] 变异：Memory owner 退回 isolated 后清单用例精确红 1 条；逐字节还原后 3 条全绿。

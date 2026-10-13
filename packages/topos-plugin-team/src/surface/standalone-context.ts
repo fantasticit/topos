@@ -1,29 +1,17 @@
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
+import {
+  asSummonCatalog,
+  type SummonCatalog,
+} from '@topos/ui/features/launchpad/model/summon-catalog.js';
 
 export interface WorkspaceListing {
   readonly currentWorkspaceId: string;
   readonly workspaces: readonly { readonly id: string; readonly name: string }[];
 }
 
-export interface SummonCard {
-  readonly kind: 'expert' | 'group';
-  readonly provider: string;
-  readonly id: string;
-  readonly lead: string;
-  readonly members: readonly string[];
-  readonly displayName?: string;
-  readonly displayDescription?: string;
-  readonly description?: string;
-  readonly removable?: true;
-  readonly avatar?: string;
-  readonly people?: Readonly<
-    Record<string, { readonly expert?: string; readonly displayName?: string }>
-  >;
-}
-
 export interface TeamSurfaceContext {
   readonly listing: WorkspaceListing;
-  readonly summons: readonly SummonCard[];
+  readonly summons: SummonCatalog;
 }
 
 function recordOf(value: unknown): Readonly<Record<string, unknown>> | null {
@@ -52,26 +40,15 @@ function workspaceListingOf(value: unknown): WorkspaceListing | null {
     : null;
 }
 
-function summonsOf(value: unknown): readonly SummonCard[] {
+function summonsOf(value: unknown): SummonCatalog {
   const items = recordOf(value)?.items;
   if (!Array.isArray(items)) {
-    return [];
+    return asSummonCatalog({ experts: [], groups: [] });
   }
-  return items.filter((item): item is SummonCard => {
-    const row = recordOf(item);
-    return (
-      row !== null &&
-      (row.kind === 'expert' || row.kind === 'group') &&
-      typeof row.provider === 'string' &&
-      typeof row.id === 'string' &&
-      typeof row.lead === 'string' &&
-      Array.isArray(row.members)
-    );
+  return asSummonCatalog({
+    experts: items.filter((item) => recordOf(item)?.kind === 'expert'),
+    groups: items.filter((item) => recordOf(item)?.kind === 'group'),
   });
-}
-
-export function descriptionOf(item: SummonCard): string | undefined {
-  return item.displayDescription ?? item.description;
 }
 
 export async function loadTeamSurfaceContext(

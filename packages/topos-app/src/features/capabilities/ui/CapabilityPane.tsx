@@ -1,6 +1,6 @@
 import { Button, Switch, Tooltip } from 'antd';
 import { Lock, Sliders } from '@phosphor-icons/react';
-import { useRef, useState, type RefObject } from 'react';
+import { useRef, useState } from 'react';
 
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
@@ -39,6 +39,7 @@ export function CapabilityPane(props: {
   /** 挂到各卡的被拒命令，键是包名。不给或没有条目即不画那一段。 */
   commandRejections?: ReadonlyMap<string, readonly ShownRejection[]> | undefined;
 }) {
+  const orderedCapabilities = orderedCapabilitiesOf(props.capabilities);
   return (
     <section className={styles.group} data-capability-group="true" data-capability-scope="next-run">
       {/*
@@ -58,7 +59,7 @@ export function CapabilityPane(props: {
         <p className={styles.empty}>当前没有可管理的内置插件。</p>
       ) : (
         <div className={styles.list} role="list" data-capability-list="true">
-          {props.capabilities.map((block) => (
+          {orderedCapabilities.map((block) => (
             <CapabilityListRow
               key={block.id}
               block={block}
@@ -73,6 +74,30 @@ export function CapabilityPane(props: {
       )}
     </section>
   );
+}
+
+/**
+ * 先分可开关与固定启用，再在各段内把需要用户继续处理的配置缺口放在最前。
+ * 这样固定启用但仍需配置的插件不会插进可开关项之间；同档只比较原始下标，
+ * 插件清单仍然拥有自己的内部顺序，App 不另造一张插件表。
+ */
+function orderedCapabilitiesOf(capabilities: readonly CapabilityRow[]): CapabilityRow[] {
+  return capabilities
+    .map((block, index) => ({ block, index }))
+    .sort(
+      (left, right) =>
+        capabilityOrderOf(left.block) - capabilityOrderOf(right.block) || left.index - right.index,
+    )
+    .map(({ block }) => block);
+}
+
+function capabilityOrderOf(block: CapabilityRow): number {
+  const fixed =
+    block.pinned !== undefined || block.requiredBy !== undefined || block.lockedBy !== undefined;
+  if (!fixed) {
+    return block.needsConfig === undefined ? 1 : 0;
+  }
+  return block.needsConfig === undefined ? 3 : 2;
 }
 
 function CapabilityListRow(props: {
@@ -122,20 +147,27 @@ function CapabilityListRow(props: {
         <p className={styles.description}>{block.description ?? '扩展当前任务可以使用的能力。'}</p>
         <CapabilityReason block={block} capabilities={props.capabilities} />
         <RejectedCommands items={props.rejections} />
-        <CapabilityModelSummary
-          block={block}
-          models={props.models}
-          editable={props.onSetModel !== undefined}
-          triggerRef={configTrigger}
-          onOpen={openModelDialog}
-        />
+        <CapabilityModelSummary block={block} models={props.models} />
       </div>
-      {showActions || block.pinned !== undefined || block.requiredBy !== undefined ? (
-        <CapabilityActions
-          block={block}
-          capabilities={props.capabilities}
-          {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
-        />
+      {showActions || (block.models?.length ?? 0) > 0 ? (
+        <div className={styles.actions} data-capability-actions="true">
+          <CapabilityEnableAction
+            block={block}
+            capabilities={props.capabilities}
+            {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
+          />
+          {(block.models?.length ?? 0) > 0 ? (
+            <Button
+              ref={configTrigger}
+              size="small"
+              icon={<Sliders size={14} />}
+              data-capability-model-config={block.id}
+              onClick={openModelDialog}
+            >
+              {props.onSetModel === undefined ? '查看模型配置' : '配置模型'}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
       {dialogMounted ? (
         <CapabilityModelDialog
@@ -230,13 +262,7 @@ function requiredByReasonOf(block: CapabilityRow, capabilities: readonly Capabil
  *
  * **没有槽的块整栏不出现**，不是摆一个空的：那一栏对它们没有任何意义。
  */
-function CapabilityModelSummary(props: {
-  block: CapabilityRow;
-  models: readonly ListedModel[];
-  editable: boolean;
-  triggerRef: RefObject<HTMLButtonElement | null>;
-  onOpen: () => void;
-}) {
+function CapabilityModelSummary(props: { block: CapabilityRow; models: readonly ListedModel[] }) {
   const slots = props.block.models ?? [];
   if (slots.length === 0) {
     return null;
@@ -260,15 +286,6 @@ function CapabilityModelSummary(props: {
             : `${assigned.length}/${slots.length} 已配置`}
         </span>
       </span>
-      <Button
-        ref={props.triggerRef}
-        size="small"
-        icon={<Sliders size={14} />}
-        data-capability-model-config={props.block.id}
-        onClick={props.onOpen}
-      >
-        {props.editable ? '配置模型' : '查看模型配置'}
-      </Button>
     </div>
   );
 }
@@ -277,7 +294,7 @@ function CapabilityModelSummary(props: {
  * 开关。**三种情况下根本不摆**：钉死的、被环境变量锁住的、被地基带着关掉的。
  * 摆一个点了必然失败的开关，比不摆更糟——用户会以为是自己点错了。
  */
-function CapabilityActions(props: {
+function CapabilityEnableAction(props: {
   block: CapabilityRow;
   capabilities: readonly CapabilityRow[];
   onSetEnabled?: SetCapabilityEnabled | undefined;
@@ -320,30 +337,28 @@ function CapabilityActions(props: {
     }
   };
   return (
-    <div className={styles.actions}>
-      <Tooltip title={actionLabel}>
-        <span
-          className={styles.toggleTarget}
-          data-capability-toggle-target={block.id}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              void commit(!block.selfEnabled);
-            }
+    <Tooltip title={actionLabel}>
+      <span
+        className={styles.toggleTarget}
+        data-capability-toggle-target={block.id}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            void commit(!block.selfEnabled);
+          }
+        }}
+      >
+        <Switch
+          size="small"
+          checked={block.selfEnabled}
+          disabled={pending}
+          loading={pending}
+          aria-label={controlLabel}
+          data-capability-toggle={block.id}
+          onChange={(enabled) => {
+            void commit(enabled);
           }}
-        >
-          <Switch
-            size="small"
-            checked={block.selfEnabled}
-            disabled={pending}
-            loading={pending}
-            aria-label={controlLabel}
-            data-capability-toggle={block.id}
-            onChange={(enabled) => {
-              void commit(enabled);
-            }}
-          />
-        </span>
-      </Tooltip>
-    </div>
+        />
+      </span>
+    </Tooltip>
   );
 }

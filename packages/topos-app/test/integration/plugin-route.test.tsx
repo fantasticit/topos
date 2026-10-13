@@ -34,7 +34,7 @@ describe('插件路由：有一个够得着的去处', () => {
     expect(view.container.querySelector('[data-nav-route="calendar"]')).toBeNull();
   });
 
-  it('点击目录贡献的入口就切到对应路由', async () => {
+  it('缺省目录入口收进更多，选择后切到对应路由并关闭菜单', async () => {
     const user = userEvent.setup();
     const dispatch = vi.fn();
     const view = render(
@@ -46,12 +46,16 @@ describe('插件路由：有一个够得着的去处', () => {
       />,
     );
 
-    await user.click(view.container.querySelector('[data-nav-route="calendar"]') as Element);
+    expect(view.container.querySelector('[data-nav-route="calendar"]')).toBeNull();
+    await user.click(screen.getByRole('button', { name: '更多' }));
+    await user.click(document.querySelector('[data-nav-route="calendar"]') as Element);
 
     expect(dispatch.mock.calls).toEqual([[{ type: 'route', route: 'calendar' }]]);
+    await waitFor(() => expect(document.querySelector('[data-nav-route="calendar"]')).toBeNull());
   });
 
-  it('当前插件页的入口处于选中状态', () => {
+  it('当前缺省插件页让更多入口和对应菜单项都处于选中状态', async () => {
+    const user = userEvent.setup();
     const view = render(
       <AppSidebar
         additionalNav={[{ id: 'calendar', title: '日历', icon: null }]}
@@ -61,9 +65,16 @@ describe('插件路由：有一个够得着的去处', () => {
       />,
     );
 
+    expect(view.container.querySelector('[data-nav-more]')?.getAttribute('data-active')).toBe(
+      'true',
+    );
+    expect(view.container.querySelector('[data-nav-more]')?.getAttribute('aria-current')).toBe(
+      'page',
+    );
+    await user.click(screen.getByRole('button', { name: '更多' }));
     expect(
-      view.container.querySelector('[data-nav-route="calendar"]')?.getAttribute('data-active'),
-    ).toBe('true');
+      document.querySelector('[data-nav-route="calendar"]')?.getAttribute('aria-current'),
+    ).toBe('page');
   });
 
   it('插件入口不进入一级导航闭集', () => {
@@ -77,6 +88,19 @@ describe('插件路由：有一个够得着的去处', () => {
     );
 
     expect(view.container.querySelector('[data-nav="calendar"]')).toBeNull();
+  });
+
+  it('没有缺省目录入口时不显示空的更多菜单', () => {
+    const view = render(
+      <AppSidebar
+        additionalNav={[{ id: 'featured', title: '精选', icon: null, primary: true }]}
+        state={sidebarState('launchpad')}
+        dispatch={vi.fn()}
+        workspaces={[]}
+      />,
+    );
+
+    expect(view.container.querySelector('[data-nav-more]')).toBeNull();
   });
 });
 

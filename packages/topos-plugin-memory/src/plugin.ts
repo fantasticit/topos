@@ -51,8 +51,8 @@ const plugin: ToposPluginModule = Object.freeze({
       MEMORY_SETTINGS_SURFACE.id,
       Object.freeze({
         definition: MEMORY_SETTINGS_SURFACE,
-        entry: './surface/standalone.js',
-        export: 'mount',
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountPluginSurface',
       }),
     );
   },

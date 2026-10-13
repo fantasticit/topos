@@ -1,9 +1,13 @@
+import 'antd/dist/reset.css';
+import '@topos/ui/shared/theme/tokens.css';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useMemo, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 import { createWikiService } from './data/wiki-service.js';
+import { paintSurfaceRoot, surfaceAppearanceOf, type WikiSurfaceAppearance } from './appearance.js';
 import { WikiRoute } from './ui/WikiPane.js';
 import './standalone.css';
 
@@ -59,29 +63,47 @@ function WikiSurfaceApp(props: {
   );
 }
 
-async function renderWiki(root: Root, client: PluginSurfaceClient): Promise<void> {
+async function renderWiki(
+  root: Root,
+  client: PluginSurfaceClient,
+  appearance: WikiSurfaceAppearance,
+): Promise<void> {
   const listing = await client.call('workspace.list');
   if (!isWorkspaceListing(listing)) {
     throw new Error('当前工作区信息不可用。');
   }
   root.render(
-    <ConfigProvider locale={zhCN}>
+    <ConfigProvider
+      locale={zhCN}
+      theme={antdTheme(appearance.scheme, appearance.typeSize)}
+      button={{ autoInsertSpace: false }}
+    >
       <WikiSurfaceApp client={client} listing={listing} />
     </ConfigProvider>,
   );
 }
 
-export async function mountWikiSurface(element: HTMLElement): Promise<() => void> {
+export async function mountWikiSurface(
+  element: HTMLElement,
+  providedClient?: PluginSurfaceClient,
+): Promise<() => void> {
   const root = createRoot(element);
-  const client = await connectPluginSurface('wiki');
-  await renderWiki(root, client);
+  const ownsClient = providedClient === undefined;
+  const client = providedClient ?? (await connectPluginSurface('wiki'));
+  const appearance = await surfaceAppearanceOf(client);
+  if (ownsClient) {
+    paintSurfaceRoot(document.documentElement, appearance);
+  }
+  await renderWiki(root, client, appearance);
   return () => {
     root.unmount();
-    client.close();
+    if (ownsClient) {
+      client.close();
+    }
   };
 }
 
-const element = document.querySelector<HTMLElement>('#root');
+const element = document.querySelector<HTMLElement>('[data-plugin-standalone="wiki"]');
 if (element !== null) {
   void mountWikiSurface(element).catch(() => {
     element.dataset.surfaceState = 'failed';

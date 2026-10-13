@@ -1,5 +1,6 @@
 /** 插件界面的工作区与会话两组请求（从 `PluginSurfaceHost.tsx` 分出，那份文件贴着行数上限）。 */
 import type { SurfacePlatformRequest } from '@topos/plugin-contract';
+import type { SummonRef } from '@topos/core/protocol';
 
 export type WorkspaceSurfaceRequest = Extract<
   SurfacePlatformRequest,
@@ -28,6 +29,8 @@ interface RequestPlatform {
       }[]
     | undefined;
   readonly onConversation?: ((workspaceId: string, sessionId: string) => void) | undefined;
+  readonly onCreateConversation?:
+    ((summon: SummonRef | undefined, prompt: string) => void) | undefined;
   readonly onReveal?: ((key: string) => boolean) | undefined;
 }
 
@@ -62,6 +65,13 @@ export function performConversationRequest(
   platform: RequestPlatform,
   request: ConversationSurfaceRequest,
 ): Promise<unknown> {
+  if (request.capability === 'conversation.create') {
+    if (platform.onCreateConversation === undefined) {
+      return Promise.reject(new Error('创建任务当前不可用。'));
+    }
+    platform.onCreateConversation(request.input.summon, request.input.prompt);
+    return Promise.resolve({ accepted: true });
+  }
   if (request.capability === 'conversation.open') {
     const target = platform.conversations?.find(
       (conversation) =>

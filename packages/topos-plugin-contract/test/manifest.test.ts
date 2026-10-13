@@ -405,6 +405,7 @@ describe('统一插件清单', () => {
               slot: 'route',
               layout: 'workspace',
               entry: 'dist/surfaces/workspace.html',
+              execution: 'embedded',
               lifecycle: 'runtime',
             },
             {
@@ -455,6 +456,7 @@ describe('统一插件清单', () => {
         slot: 'route',
         layout: 'workspace',
         entry: 'dist/surfaces/workspace.html',
+        execution: 'embedded',
         lifecycle: 'runtime',
       },
       {
@@ -487,6 +489,33 @@ describe('统一插件清单', () => {
         lifecycle: 'runtime',
       },
     ]);
+  });
+
+  it('界面执行域只接受 embedded 或 isolated，缺省保持 isolated 兼容', () => {
+    const source = JSON.parse(manifest()) as {
+      toposPlugin: { declares: Record<string, unknown> };
+    };
+    const route = {
+      id: 'fixture-route',
+      title: '夹具页面',
+      icon: 'puzzle',
+      slot: 'route',
+      layout: 'page',
+      entry: 'dist/surfaces/index.js',
+      lifecycle: 'runtime',
+    };
+    source.toposPlugin.declares.surfaces = [route];
+    expect(
+      parseToposPluginManifest(JSON.stringify(source)).declares.surfaces[0],
+    ).not.toHaveProperty('execution');
+    source.toposPlugin.declares.surfaces = [{ ...route, execution: 'isolated' }];
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.surfaces[0]).toMatchObject({
+      execution: 'isolated',
+    });
+    source.toposPlugin.declares.surfaces = [{ ...route, execution: 'same-realm' }];
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrowError(
+      PluginManifestError,
+    );
   });
 
   it('拒绝在非 settings 界面上声明设置区放置位置', () => {

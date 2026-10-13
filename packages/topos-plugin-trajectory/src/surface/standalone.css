@@ -52,6 +52,10 @@ body,
   background: hsl(var(--card));
 }
 
+[data-plugin-surface-root] {
+  background: transparent;
+}
+
 *,
 *::before,
 *::after {

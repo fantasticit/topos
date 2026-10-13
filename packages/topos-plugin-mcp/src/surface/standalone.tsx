@@ -29,20 +29,30 @@ function renderMcp(
   );
 }
 
-export async function mountMcpSurface(element: HTMLElement): Promise<() => void> {
+export async function mountMcpSurface(
+  element: HTMLElement,
+  providedClient?: PluginSurfaceClient,
+): Promise<() => void> {
   const root = createRoot(element);
-  const client = await connectPluginSurface('mcp');
+  const ownsClient = providedClient === undefined;
+  const client = providedClient ?? (await connectPluginSurface('mcp'));
   const appearance = await surfaceAppearanceOf(client);
-  paintSurfaceRoot(document.documentElement, appearance);
+  if (providedClient === undefined) {
+    paintSurfaceRoot(document.documentElement, appearance);
+  }
   renderMcp(root, client, appearance);
   return () => {
     root.unmount();
-    client.close();
+    if (ownsClient) {
+      client.close();
+    }
   };
 }
 
 const element =
-  typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('#root');
+  typeof document === 'undefined'
+    ? null
+    : document.querySelector<HTMLElement>('[data-plugin-standalone="mcp"]');
 if (element !== null) {
   void mountMcpSurface(element).catch(() => {
     element.dataset.surfaceState = 'failed';

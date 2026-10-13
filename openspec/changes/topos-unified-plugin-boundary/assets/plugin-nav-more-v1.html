@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S-APP-35 插件入口收进更多</title>
+    <style>
+      :root { color-scheme:light; --shell:#f5f6f7; --side:#eef0f2; --text:#171923; --muted:#6f7480; --line:#dfe2e6; --hover:#dde1e5; --panel:#fff; --accent:#1677ff; --shadow:0 16px 42px rgb(15 23 42 / 16%); }
+      html[data-theme='dark'] { color-scheme:dark; --shell:#111316; --side:#191b1f; --text:#f5f5f6; --muted:#a3a7b0; --line:#34373d; --hover:#292c31; --panel:#202227; --accent:#69a9ff; --shadow:0 18px 48px rgb(0 0 0 / 46%); }
+      * { box-sizing:border-box; }
+      body { margin:0; background:#000; color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif; }
+      main { position:relative; width:1040px; height:760px; margin:24px auto; overflow:hidden; border-radius:24px; background:var(--shell); }
+      aside { width:272px; height:100%; padding:30px 20px; border-right:1px solid var(--line); background:var(--side); }
+      .brand { margin:0 12px 34px; font-size:24px; font-weight:760; letter-spacing:-1px; }
+      nav { display:flex; flex-direction:column; gap:5px; }
+      .nav { display:flex; align-items:center; gap:12px; min-height:44px; padding:0 14px; border-radius:11px; color:var(--muted); font-size:15px; }
+      .nav.active { background:var(--hover); color:var(--text); font-weight:650; }
+      .icon { display:grid; place-items:center; width:20px; color:currentColor; font-size:17px; }
+      .section { margin:28px 14px 10px; color:var(--muted); font-size:12px; font-weight:650; }
+      .popover { position:absolute; top:188px; left:250px; width:246px; padding:8px; border:1px solid var(--line); border-radius:16px; background:var(--panel); box-shadow:var(--shadow); }
+      .popover::before { content:""; position:absolute; top:24px; left:-7px; width:12px; height:12px; border-left:1px solid var(--line); border-bottom:1px solid var(--line); background:var(--panel); transform:rotate(45deg); }
+      .menu { position:relative; display:flex; flex-direction:column; gap:2px; }
+      .item { display:grid; grid-template-columns:24px minmax(0,1fr) 18px; align-items:center; gap:10px; min-height:42px; padding:0 10px; border-radius:9px; color:var(--text); font-size:14px; }
+      .item.selected { background:color-mix(in srgb,var(--accent) 12%,transparent); color:var(--accent); font-weight:650; }
+      .check { opacity:0; }
+      .selected .check { opacity:1; }
+      .canvas { position:absolute; inset:0 0 0 272px; padding:46px 52px; }
+      h1 { margin:0 0 12px; font-size:28px; }
+      p { max-width:590px; margin:0; color:var(--muted); line-height:1.65; }
+      .rule { margin-top:32px; height:1px; background:var(--line); }
+      .note { margin-top:26px; display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+      .card { padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
+      .card strong { display:block; margin-bottom:6px; font-size:13px; }
+      .card span { color:var(--muted); font-size:12px; line-height:1.5; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <aside>
+        <div class="brand">小搭</div>
+        <nav aria-label="主导航">
+          <div class="nav"><span class="icon">✎</span><span>新建任务</span></div>
+          <div class="nav"><span class="icon">▦</span><span>插件</span></div>
+          <div class="nav"><span class="icon">✦</span><span>技能</span></div>
+          <div class="nav active"><span class="icon">⌘</span><span>更多</span></div>
+        </nav>
+        <div class="section">工作区（1） · 任务（5）</div>
+      </aside>
+      <section class="popover" aria-label="更多插件页面">
+        <div class="menu">
+          <div class="item"><span>▤</span><span>我的文件</span><span class="check">✓</span></div>
+          <div class="item"><span>◷</span><span>定时任务</span><span class="check">✓</span></div>
+          <div class="item"><span>◫</span><span>消息助理</span><span class="check">✓</span></div>
+          <div class="item"><span>⌁</span><span>MCP 服务</span><span class="check">✓</span></div>
+          <div class="item"><span>▭</span><span>知识库</span><span class="check">✓</span></div>
+          <div class="item"><span>⌘</span><span>Agent 运行时</span><span class="check">✓</span></div>
+          <div class="item selected"><span>♧</span><span>智能体</span><span class="check">✓</span></div>
+        </div>
+      </section>
+      <section class="canvas">
+        <h1>智能体</h1>
+        <p>插件仍按协议注册独立页面；宿主只把缺省入口聚合进“更多”，不会识别页面属于哪个具体插件。</p>
+        <div class="rule"></div>
+        <div class="note">
+          <div class="card"><strong>一级导航</strong><span>只放高频、跨任务入口；位置稳定。</span></div>
+          <div class="card"><strong>更多</strong><span>按目录顺序列出其余已注册页面。</span></div>
+          <div class="card"><strong>当前页面</strong><span>父入口与菜单项同时给出明确选中态。</span></div>
+        </div>
+      </section>
+    </main>
+    <script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light';</script>
+  </body>
+</html>

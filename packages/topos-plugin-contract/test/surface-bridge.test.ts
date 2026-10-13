@@ -18,6 +18,7 @@ describe('插件界面平台能力契约', () => {
       'navigation.open',
       'conversation.current',
       'conversation.list',
+      'conversation.create',
       'conversation.open',
       'conversation.replay',
       'conversation.reveal',
@@ -144,6 +145,26 @@ describe('插件界面平台能力契约', () => {
       input: {},
     });
     expect(
+      parseSurfacePlatformRequest('conversation.create', {
+        summon: { provider: 'expert-package', id: 'ui-designer' },
+        prompt: '审查当前页面',
+      }),
+    ).toEqual({
+      capability: 'conversation.create',
+      input: {
+        summon: { provider: 'expert-package', id: 'ui-designer' },
+        prompt: '审查当前页面',
+      },
+    });
+    expect(
+      parseSurfacePlatformRequest('conversation.create', {
+        prompt: '@skill{research}',
+      }),
+    ).toEqual({
+      capability: 'conversation.create',
+      input: { prompt: '@skill{research}' },
+    });
+    expect(
       parseSurfacePlatformRequest('conversation.open', {
         workspaceId: 'workspace-one',
         sessionId: 'session-one',
@@ -194,6 +215,12 @@ describe('插件界面平台能力契约', () => {
     expect(parseSurfacePlatformRequest('appearance.previewThemePack', { pack: [] })).toBeNull();
     expect(parseSurfacePlatformRequest('appearance.clearPreview', { extra: true })).toBeNull();
     expect(parseSurfacePlatformRequest('conversation.replay', { sessionId: 'forged' })).toBeNull();
+    expect(
+      parseSurfacePlatformRequest('conversation.create', {
+        summon: { provider: '', id: 'ui-designer' },
+        prompt: '',
+      }),
+    ).toBeNull();
     expect(
       parseSurfacePlatformRequest('input-request.answer', {
         action: { kind: 'choice', choiceId: '', value: '继续' },

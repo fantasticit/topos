@@ -55,7 +55,8 @@ const client: MemorySurfaceClient = {
 } as unknown as MemorySurfaceClient;
 
 const root = document.getElementById('root') as HTMLElement;
-void mountMemorySurface(root, async () => client).then(() => {
+document.documentElement.dataset['scheme'] = query.get('scheme') === 'dark' ? 'dark' : 'light';
+void mountMemorySurface(root, client).then(() => {
   if (query.get('edit') !== '1') {
     return;
   }

@@ -150,7 +150,6 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     >
       <h1 style={{ margin: '0 0 12px', fontSize: 'var(--fs-xl)', fontWeight: 600 }}>插件</h1>
       <PluginsPane
-        defaultTab="plugins"
         bridge={{ call: async () => undefined }}
         pluginCatalog={catalog}
         capabilities={capabilities}

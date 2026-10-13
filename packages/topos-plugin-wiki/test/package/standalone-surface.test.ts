@@ -7,14 +7,24 @@ const packageRoot = fileURLToPath(new URL('../../', import.meta.url));
 const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as {
   readonly scripts: { readonly build: string };
   readonly toposPlugin: {
-    readonly declares: { readonly surfaces: readonly [{ readonly entry: string }] };
+    readonly declares: {
+      readonly surfaces: readonly [
+        { readonly id: string; readonly entry: string; readonly execution: string },
+      ];
+    };
   };
 };
 
 describe('知识库独立界面', () => {
-  it('manifest 指向由插件自己构建的 HTML 文档', () => {
-    expect(manifest.toposPlugin.declares.surfaces[0].entry).toBe('dist/surface-app/index.html');
-    expect(manifest.scripts.build).toContain('vite build');
+  it('manifest 声明由插件自己构建的嵌入式知识库页面', () => {
+    expect(manifest.toposPlugin.declares.surfaces).toEqual([
+      expect.objectContaining({
+        id: 'wiki',
+        entry: 'dist/surface-app/embedded.js',
+        execution: 'embedded',
+      }),
+    ]);
+    expect(manifest.scripts.build).toContain('--mode embedded');
   });
 
   it('浏览器入口只经通用 UI API 与宿主通信', () => {

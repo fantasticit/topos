@@ -31,6 +31,14 @@ describe('记忆插件入口', () => {
       ['control', 'memory.settings.update'],
       ['surface', 'memory-settings'],
     ]);
+    expect(
+      register.mock.calls.find(([kind, id]) => kind === 'surface' && id === 'memory-settings')?.[2],
+    ).toEqual(
+      expect.objectContaining({
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountPluginSurface',
+      }),
+    );
     const context = register.mock.calls.find(
       (call) => call[0] === 'event' && call[1] === 'plugin.p_QHRvcG9zL3BsdWdpbi1tZW1vcnk.context',
     )?.[2] as {

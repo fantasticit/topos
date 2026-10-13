@@ -7,19 +7,19 @@ import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useMemo, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { AgentAvatarProvider } from '@topos/ui/agent.js';
+import { summonBlurbOf } from '@topos/ui/features/launchpad/model/summon-catalog.js';
 
 import { CollaborationPane } from './CollaborationPane.js';
+import { OwnerSummonCatalog } from './OwnerSummonCatalog.js';
 import { createCollaborationService } from './service.js';
 import {
   paintSurfaceRoot,
+  surfaceAvatarSource,
   surfaceAppearanceOf,
   type SurfaceAppearance,
 } from '../surface-shared/platform.js';
-import {
-  descriptionOf,
-  loadTeamSurfaceContext,
-  type TeamSurfaceContext,
-} from './standalone-context.js';
+import { loadTeamSurfaceContext, type TeamSurfaceContext } from './standalone-context.js';
 import './standalone.css';
 
 function TeamSurfaceApp(props: {
@@ -34,45 +34,82 @@ function TeamSurfaceApp(props: {
       }),
     [props.client],
   );
-  const experts = props.context.summons.filter((item) => item.kind === 'expert');
+  const experts = props.context.summons.experts;
+  const groups = props.context.summons.groups;
   return (
-    <CollaborationPane
-      service={service}
-      teamEnabled
-      externalEnabled={false}
-      workspaceId={workspaceId}
-      workspaces={props.context.listing.workspaces}
-      onWorkspace={(id) => {
-        void props.client
-          .call('workspace.select', { workspaceId: id })
-          .then(() => setWorkspaceId(id));
-      }}
-      experts={experts.map((item) => ({
-        id: item.lead === '' ? item.id : item.lead,
-        ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
-        ...(descriptionOf(item) === undefined ? {} : { description: descriptionOf(item) }),
-      }))}
-      agentIdentities={experts.flatMap((item) => [
-        ...(item.lead === ''
-          ? []
-          : [{ id: item.lead, displayName: item.displayName ?? item.lead }]),
-        ...item.members.map((member) => ({
-          id: item.people?.[member]?.expert ?? member,
-          displayName: item.people?.[member]?.displayName ?? member,
-        })),
-      ])}
-      teams={props.context.summons
-        .filter((item) => item.kind === 'group')
-        .map((item) => ({
+    <AgentAvatarProvider source={surfaceAvatarSource(props.client)}>
+      <CollaborationPane
+        service={service}
+        teamEnabled
+        externalEnabled={false}
+        workspaceId={workspaceId}
+        workspaces={props.context.listing.workspaces}
+        onWorkspace={(id) => {
+          void props.client
+            .call('workspace.select', { workspaceId: id })
+            .then(() => setWorkspaceId(id));
+        }}
+        experts={experts.map((item) => ({
+          id: item.lead === '' ? item.id : item.lead,
+          ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
+          ...(summonBlurbOf(item) === '' ? {} : { description: summonBlurbOf(item) }),
+        }))}
+        agentIdentities={experts.flatMap((item) => [
+          ...(item.lead === ''
+            ? []
+            : [{ id: item.lead, displayName: item.displayName ?? item.lead }]),
+          ...item.members.map((member) => ({
+            id: item.people?.[member]?.expert ?? member,
+            displayName: item.people?.[member]?.displayName ?? member,
+          })),
+        ])}
+        teams={groups.map((item) => ({
           id: item.id,
           members: item.members.map((member) => item.people?.[member]?.expert ?? member),
           source: item.provider === TEAM_SUMMON_PROVIDER ? 'team-md' : 'package',
           ...(item.removable === true ? { removable: true as const } : {}),
           ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
-          ...(descriptionOf(item) === undefined ? {} : { description: descriptionOf(item) }),
+          ...(summonBlurbOf(item) === '' ? {} : { description: summonBlurbOf(item) }),
           ...(item.avatar === undefined ? {} : { avatar: { id: item.id, path: item.avatar } }),
         }))}
-    />
+        agentCatalog={(slot) => (
+          <OwnerSummonCatalog
+            cards={experts}
+            omits={(card) => slot.omits?.({ id: card.id }) === true}
+            actionsOf={(card) => ({
+              ...(slot.editActionOf?.({ id: card.id }) === undefined
+                ? {}
+                : { onEdit: slot.editActionOf({ id: card.id }) }),
+              ...(slot.removeActionOf?.({ id: card.id }) === undefined
+                ? {}
+                : { onRemove: slot.removeActionOf({ id: card.id }) }),
+            })}
+            onSummon={(ref, prompt) => {
+              void props.client.call('conversation.create', { summon: ref, prompt });
+            }}
+          />
+        )}
+        teamCatalog={(slot) => (
+          <OwnerSummonCatalog
+            cards={groups}
+            actionsOf={(card) => ({
+              ...(slot.editActionOf?.(card) === undefined
+                ? {}
+                : { onEdit: slot.editActionOf(card) }),
+              ...(slot.removeActionOf?.(card) === undefined
+                ? {}
+                : { onRemove: slot.removeActionOf(card) }),
+            })}
+            onSummon={(ref, prompt) => {
+              void props.client.call('conversation.create', { summon: ref, prompt });
+            }}
+          />
+        )}
+        onSummonTask={(ref, prompt) => {
+          void props.client.call('conversation.create', { summon: ref, prompt });
+        }}
+      />
+    </AgentAvatarProvider>
   );
 }
 
@@ -93,19 +130,29 @@ async function renderTeam(
   );
 }
 
-export async function mountTeamSurface(element: HTMLElement): Promise<() => void> {
+export async function mountTeamSurface(
+  element: HTMLElement,
+  providedClient?: PluginSurfaceClient,
+): Promise<() => void> {
   const root = createRoot(element);
-  const client = await connectPluginSurface('agent-collaboration');
+  const ownsClient = providedClient === undefined;
+  const client = providedClient ?? (await connectPluginSurface('agent-collaboration'));
   const appearance = await surfaceAppearanceOf(client);
-  paintSurfaceRoot(document.documentElement, appearance);
+  if (providedClient === undefined) {
+    paintSurfaceRoot(document.documentElement, appearance);
+  }
   await renderTeam(root, client, appearance);
   return () => {
     root.unmount();
-    client.close();
+    if (ownsClient) {
+      client.close();
+    }
   };
 }
 
-const element = document.querySelector<HTMLElement>('#root');
+const element = document.querySelector<HTMLElement>(
+  '[data-plugin-standalone="agent-collaboration"]',
+);
 if (element !== null) {
   void mountTeamSurface(element).catch(() => {
     element.dataset.surfaceState = 'failed';

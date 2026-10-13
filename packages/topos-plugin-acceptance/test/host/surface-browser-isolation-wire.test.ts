@@ -1,6 +1,6 @@
 /**
- * **Wire**：官方插件的隔离界面经真实 Host 监听端口、在真浏览器的 `sandbox="allow-scripts"`
- * iframe 里载入（design §12.6 裁定 2026-10-09）。
+ * **Wire**：官方插件的 isolated 界面经真实 Host 监听端口、在真浏览器的
+ * `sandbox="allow-scripts"` iframe 里载入（design §12.6 裁定 2026-10-09）。
  *
  * 此前的用例与截图都没走真实响应头，于是两处缺陷一直没暴露：沙箱文档源是 `null`，构建产物
  * 按 CORS 取的模块脚本与样式表缺许可、整页不执行；组件库运行时注入的 `<style>` 撞上
@@ -163,7 +163,8 @@ async function loadSurface(host: ToposHost, port: number, surfaceId: string) {
 }
 
 describe('官方插件界面在真实 Host 下的隔离载入', () => {
-  for (const surfaceId of ['library', 'memory-settings']) {
+  // embedded 界面由 App 动态 import 并挂载，不得把模块 URL 当成 iframe 文档导航。
+  for (const surfaceId of ['library']) {
     it(`${surfaceId}：无 CSP / CORS 拦截，组件库样式带 nonce 生效`, async () => {
       await withHost(
         async (host) => {

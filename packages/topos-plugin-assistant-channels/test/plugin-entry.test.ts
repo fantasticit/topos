@@ -33,5 +33,19 @@ describe('助理消息通道插件入口', () => {
       ['surface', ASSISTANT_CHANNEL_ROUTE_SURFACE.id],
       ['surface', ASSISTANT_CHANNEL_OVERLAY_SURFACE.id],
     ]);
+    const route = register.mock.calls.find(
+      (call) => call[0] === 'surface' && call[1] === ASSISTANT_CHANNEL_ROUTE_SURFACE.id,
+    )?.[2] as { entry?: string; export?: string } | undefined;
+    const overlay = register.mock.calls.find(
+      (call) => call[0] === 'surface' && call[1] === ASSISTANT_CHANNEL_OVERLAY_SURFACE.id,
+    )?.[2] as { entry?: string; export?: string } | undefined;
+    expect(route).toMatchObject({
+      entry: 'dist/surface-app/embedded.js',
+      export: 'mountAssistantChannelSurface',
+    });
+    expect(overlay).toMatchObject({
+      entry: 'dist/surface-app/embedded.js',
+      export: 'mountAssistantChannelOverlay',
+    });
   });
 });

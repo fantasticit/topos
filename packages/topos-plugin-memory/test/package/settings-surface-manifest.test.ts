@@ -13,6 +13,7 @@ interface SurfaceRow {
   readonly id: string;
   readonly slot: string;
   readonly entry: string;
+  readonly execution?: string;
   readonly settingsPlacement?: string;
   readonly settingsGroup?: string;
 }
@@ -27,25 +28,29 @@ async function surfaces(): Promise<readonly SurfaceRow[]> {
 describe('记忆设置界面的清单声明', () => {
   it('恰好一格设置弹窗界面，放在「模型与能力」组', async () => {
     expect(
-      (await surfaces()).map(({ id, slot, entry, settingsPlacement, settingsGroup }) => ({
-        id,
-        slot,
-        entry,
-        settingsPlacement,
-        settingsGroup,
-      })),
+      (await surfaces()).map(
+        ({ id, slot, entry, execution, settingsPlacement, settingsGroup }) => ({
+          id,
+          slot,
+          entry,
+          execution,
+          settingsPlacement,
+          settingsGroup,
+        }),
+      ),
     ).toEqual([
       {
         id: 'memory-settings',
         slot: 'settings',
-        entry: 'dist/surface-app/index.html',
+        entry: 'dist/surface-app/embedded.js',
+        execution: 'embedded',
         settingsPlacement: 'pane',
         settingsGroup: 'model',
       },
     ]);
   });
 
-  it('iframe 入口握手用的界面 id 与清单一致，页面入口指向它', async () => {
+  it('独立调试入口握手用的界面 id 与清单一致', async () => {
     const [row] = await surfaces();
     const standalone = await readFile(
       path.join(process.cwd(), 'src/surface/standalone.tsx'),
@@ -56,5 +61,17 @@ describe('记忆设置界面的清单声明', () => {
     expect(standalone).toContain(`connectPluginSurface('${row?.id ?? ''}')`);
     expect(MEMORY_SETTINGS_SURFACE.id).toBe(row?.id);
     expect(html).toContain('src="../src/surface/standalone.tsx"');
+  });
+
+  it('嵌入式产物由插件自己构建', async () => {
+    const manifest = JSON.parse(
+      await readFile(path.join(process.cwd(), 'package.json'), 'utf8'),
+    ) as {
+      readonly scripts: { readonly build: string };
+    };
+    const embedded = await readFile(path.join(process.cwd(), 'src/surface/embedded.ts'), 'utf8');
+
+    expect(manifest.scripts.build).toContain('--mode embedded');
+    expect(embedded).toContain('mountPluginSurface');
   });
 });

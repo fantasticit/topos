@@ -77,21 +77,18 @@ export function MemorySurfaceApp(props: {
   );
 }
 
-/** 连上平台、读一次当前工作区、挂上记忆页；返回卸载函数。连接方式由调用方给（用例换成假的）。 */
+/** 用宿主持有的客户端挂载记忆页；连接的生命周期仍归宿主。 */
 export async function mountMemorySurface(
   element: HTMLElement,
-  connect: () => Promise<MemorySurfaceClient>,
+  client: MemorySurfaceClient,
 ): Promise<() => void> {
-  const client = await connect();
   const [workspaceId, scheme] = await Promise.all([
     currentWorkspaceIdOf(client),
     surfaceSchemeOf(client),
   ]);
-  document.documentElement.dataset['scheme'] = scheme;
   const root = createRoot(element);
   root.render(<MemorySurfaceApp client={client} workspaceId={workspaceId} scheme={scheme} />);
   return () => {
     root.unmount();
-    client.close();
   };
 }

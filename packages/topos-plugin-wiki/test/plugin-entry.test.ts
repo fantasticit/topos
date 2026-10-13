@@ -26,5 +26,13 @@ describe('知识库插件入口', () => {
       cardinality: 'many',
       scope: 'run',
     });
+    expect(
+      register.mock.calls.find(([kind, id]) => kind === 'surface' && id === 'wiki')?.[2],
+    ).toEqual(
+      expect.objectContaining({
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountPluginSurface',
+      }),
+    );
   });
 });
