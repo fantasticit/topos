@@ -24,6 +24,7 @@ const SURFACE_KEYS = [
   'slot',
   'layout',
   'entry',
+  'execution',
   'lifecycle',
   'conversationVisibility',
   'launch',
@@ -50,6 +51,7 @@ const SURFACE_VISIBILITIES = ['always', 'when-active'] as const;
 const SURFACE_NAV_PLACEMENTS = ['primary'] as const;
 const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline', 'popover'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
+const SURFACE_EXECUTIONS = ['embedded', 'isolated'] as const;
 const COMPOSER_PLACEMENTS = ['above', 'top', 'bottom'] as const;
 const COMPOSER_VISIBILITIES = ['always', 'addressed', 'held'] as const;
 function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
@@ -97,6 +99,9 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
     slot,
     layout,
     entry: packagePathOf(raw.entry, `${name}.entry`),
+    ...(raw.execution === undefined
+      ? {}
+      : { execution: memberOf(raw.execution, SURFACE_EXECUTIONS, `${name}.execution`) }),
     lifecycle,
     ...overlay,
     ...(settingsPlacement === undefined ? {} : { settingsPlacement }),

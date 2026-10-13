@@ -8,7 +8,14 @@
   min-height: 100%;
   flex-direction: column;
   gap: 14px;
-  margin-top: -12px;
+  margin-top: 0;
+}
+
+.pluginContent {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-tab-body);
 }
 
 .pluginTabs {

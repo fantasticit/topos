@@ -18,9 +18,9 @@ import { ConversationWorkspace } from '@/app/composition/ConversationWorkspace.j
 import { WorkspaceRoutes } from '@/app/composition/WorkspaceRoutes.js';
 import {
   composerPlacementOf,
+  conversationTaskHandlerOf,
   shouldFollowSession,
   submitErrorOf,
-  summonTaskHandlerOf,
   sidebarHandlers,
   workspaceRevealProps,
 } from '@/app/composition/app-flows.js';
@@ -252,11 +252,6 @@ export function AppWorkspace(props: AppProps) {
     },
   });
   /*
-   * 技能页上那句「另有 N 个技能由已安装的专家提供」。**自带技能跟着主人走**那条裁决
-   * 的必要配套：没有它，用户装了一批专家包而技能页上一份都不出现，且那是一片正常的
-   * 空白（`use-dormant-skills.ts` 的头注释里有全文）。
-   */
-  /*
    * 目录页那条「召唤」通栏：**开一个新任务**再把他召上去，顺带把开场白填进输入框。
    *
    * 与 `summon.onSummon`（`/`、`+`、芯片那三处）**不是同一件事**：那三处是"这一次
@@ -266,7 +261,7 @@ export function AppWorkspace(props: AppProps) {
    *
    * **没有召唤能力就不给这个口子**（没连上宿主），于是那条通栏根本不摆。
    */
-  const summonTask = summonTaskHandlerOf({
+  const createConversation = conversationTaskHandlerOf({
     bridge,
     workspaceId: state.workspaceId,
     workspaces: live.workspaces,
@@ -607,7 +602,7 @@ export function AppWorkspace(props: AppProps) {
                   onRetryPluginCommands={retryPluginCommands}
                   dispatch={dispatch}
                   summon={summon}
-                  onSummonTask={summonTask}
+                  onCreateConversation={createConversation}
                   onSubmitCollaboration={collaborationTask}
                   assets={assets}
                   state={{ ...state, sessions }}

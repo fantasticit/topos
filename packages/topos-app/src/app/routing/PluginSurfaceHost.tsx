@@ -41,15 +41,16 @@ import {
   type AppearancePlatformPort,
 } from './plugin-surface-appearance.js';
 import { SURFACE_LOAD_TIMEOUT_MS, type SurfaceFailureReason } from './plugin-surface-load.js';
+import type { EmbeddedSurfaceModule } from './EmbeddedPluginSurface.js';
+import type { SummonRef } from '@topos/core/protocol';
+import { PluginSurfaceEmbedded } from './PluginSurfaceEmbedded.js';
+import {
+  pluginSurfaceUrl,
+  surfaceSessionOf,
+  type SurfaceSession,
+} from './plugin-surface-session.js';
 
 export type { AppearancePlatformPort };
-
-interface SurfaceSession {
-  readonly path: string;
-  readonly nonce: string;
-  readonly sessionToken: string;
-  readonly generation: number;
-}
 
 interface PluginSurfaceHostProps {
   readonly active: boolean;
@@ -77,6 +78,8 @@ interface PluginSurfaceHostProps {
       }[]
     | undefined;
   readonly keepAwake?: boolean | undefined;
+  /** 测试注入口；生产使用原生动态 import，URL 由 Host 短期会话签发。 */
+  readonly loadModule?: ((url: string) => Promise<EmbeddedSurfaceModule>) | undefined;
   readonly inputRequest?: InputRequestPlatformPort | undefined;
   /**
    * `transcript-card` 槽：交给界面的这一组实时卡实例（design §23.22）。连上时推一次，之后每次变化
@@ -104,6 +107,9 @@ interface PluginSurfaceHostProps {
   /** 接收界面经 `surface.report` 上报的摘要；不给即拒收。 */
   readonly onReport?: ((report: SurfaceReport) => void) | undefined;
   readonly onConversation?: ((workspaceId: string, sessionId: string) => void) | undefined;
+  /** 插件界面请求创建一件新任务，可选带上召唤对象；平台决定真正的路由与会话落盘。 */
+  readonly onCreateConversation?:
+    ((summon: SummonRef | undefined, prompt: string) => void) | undefined;
   /**
    * `conversation.reveal`：把转录滚到**本界面所属插件**自己的那张键控卡；回 `false` 即转录里此刻
    * 没有那张卡。不给即拒收（design §23.22）。
@@ -131,6 +137,7 @@ type SurfacePlatform = Pick<
   | 'navigation'
   | 'onCompose'
   | 'onConversation'
+  | 'onCreateConversation'
   | 'onReveal'
   | 'onSaveKeepAwake'
   | 'onWorkspace'
@@ -142,35 +149,6 @@ type SurfacePlatform = Pick<
 interface PluginSurfaceBridge extends SurfaceTopicSource {
   readonly previewOrigin?: string | undefined;
   call(method: string, params?: Record<string, unknown>): Promise<unknown>;
-}
-
-function sessionOf(value: unknown): SurfaceSession | null {
-  if (typeof value !== 'object' || value === null) {
-    return null;
-  }
-  const row = value as Record<string, unknown>;
-  return typeof row.path === 'string' &&
-    typeof row.nonce === 'string' &&
-    typeof row.sessionToken === 'string' &&
-    typeof row.generation === 'number'
-    ? {
-        path: row.path,
-        nonce: row.nonce,
-        sessionToken: row.sessionToken,
-        generation: row.generation,
-      }
-    : null;
-}
-
-function surfaceUrl(bridge: PluginSurfaceBridge, path: string): string | null {
-  if (bridge.previewOrigin === undefined) {
-    return null;
-  }
-  try {
-    return new URL(path, bridge.previewOrigin).toString();
-  } catch {
-    return null;
-  }
 }
 
 function performRequest(
@@ -289,6 +267,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     ...(props.navigation === undefined ? {} : { navigation: props.navigation }),
     ...(props.onCompose === undefined ? {} : { onCompose: props.onCompose }),
     ...(props.onConversation === undefined ? {} : { onConversation: props.onConversation }),
+    onCreateConversation: props.onCreateConversation,
     ...(props.onReveal === undefined ? {} : { onReveal: props.onReveal }),
     ...(props.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: props.onSaveKeepAwake }),
     ...(props.onWorkspace === undefined ? {} : { onWorkspace: props.onWorkspace }),
@@ -325,6 +304,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     if (!props.active || props.bridge === undefined) {
       return;
     }
+    const bridge = props.bridge;
     let disposed = false;
     // 从请求会话起算；先失败的（会话打不开）保留自己的原因，不被超时覆盖。
     const timer = setTimeout(() => {
@@ -333,17 +313,17 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       }
     }, SURFACE_LOAD_TIMEOUT_MS);
     loadTimer.current = timer;
-    void props.bridge
+    void bridge
       .call('plugin.surface.open', {
         pluginId: props.surface.pluginId,
         surfaceId: props.surface.id,
       })
       .then((value) => {
-        const parsed = sessionOf(value);
+        const parsed = surfaceSessionOf(value);
         if (
           !disposed &&
           parsed !== null &&
-          surfaceUrl(props.bridge as PluginSurfaceBridge, parsed.path) !== null
+          pluginSurfaceUrl(bridge.previewOrigin, parsed.path) !== null
         ) {
           setSession(parsed);
           return;
@@ -425,7 +405,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       frame.current?.contentWindow?.postMessage(
         {
           kind: 'topos.surface.connected',
-          protocol: { major: 1, minor: 0 },
+          protocol: { major: 1, minor: 1 },
           surfaceId: props.surface.id,
           generation: session.generation,
         },
@@ -460,7 +440,41 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   if (session === null) {
     return <SurfaceState state="loading" text="正在载入插件界面…" />;
   }
-  const src = surfaceUrl(props.bridge, session.path);
+  const src = pluginSurfaceUrl(props.bridge.previewOrigin, session.path, session.execution);
+  if (session.execution === 'embedded') {
+    const bridge = props.bridge;
+    return (
+      <PluginSurfaceEmbedded
+        exportName={session.exportName}
+        fallback={
+          <SurfaceState
+            state="failed"
+            reason="open"
+            text="插件界面地址无效。请返回插件页后重试。"
+          />
+        }
+        instances={props.instances}
+        loadModule={props.loadModule ?? defaultModuleLoader}
+        onDismiss={props.onDismiss}
+        onFailure={() => setFailure('open')}
+        onReady={() => clearTimeout(loadTimer.current)}
+        onReport={props.onReport}
+        perform={(request, channel) =>
+          performRequest(
+            bridge,
+            props.surface,
+            session.sessionToken,
+            platform.current,
+            request,
+            channel,
+          )
+        }
+        source={bridge}
+        src={src}
+        surface={props.surface}
+      />
+    );
+  }
   return src === null ? (
     <SurfaceState state="failed" reason="open" text="插件界面地址无效。请返回插件页后重试。" />
   ) : (
@@ -473,6 +487,10 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       title={props.surface.title}
     />
   );
+}
+
+function defaultModuleLoader(url: string): Promise<EmbeddedSurfaceModule> {
+  return import(/* @vite-ignore */ url) as Promise<EmbeddedSurfaceModule>;
 }
 
 /**

@@ -401,6 +401,10 @@ export function CollaborationPane(props: {
           void editTeam(team.id).catch(() => undefined);
         }
       : undefined;
+  const teamRemoveActionOf = (entry: TeamCatalogEntry): (() => Promise<void>) | undefined => {
+    const team = teams.find((item) => item.id === entry.id);
+    return team === undefined || !teamEditable(team) ? undefined : () => removeTeam(team);
+  };
   const removeTeam = async (team: CollaborationTeam) => {
     setError('');
     try {
@@ -586,7 +590,13 @@ export function CollaborationPane(props: {
                 agents={agents}
                 {...(props.teamCatalog === undefined
                   ? {}
-                  : { catalog: props.teamCatalog({ editActionOf, revision }) })}
+                  : {
+                      catalog: props.teamCatalog({
+                        editActionOf,
+                        removeActionOf: teamRemoveActionOf,
+                        revision,
+                      }),
+                    })}
                 {...(props.onSummonTask === undefined
                   ? {}
                   : {

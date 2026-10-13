@@ -25,8 +25,8 @@ const plugin: ToposPluginModule = Object.freeze({
       MCP_ROUTE_SURFACE.id,
       Object.freeze({
         definition: MCP_ROUTE_SURFACE,
-        entry: './surface/standalone.js',
-        export: 'mountMcpSurface',
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountPluginSurface',
       }),
     );
     registrar.register(

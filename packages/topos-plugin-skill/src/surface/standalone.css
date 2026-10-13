@@ -24,7 +24,7 @@ body,
 
 .skill-toolbar {
   display: grid;
-  grid-template-columns: auto 1fr auto minmax(180px, 260px) 132px minmax(140px, 180px);
+  grid-template-columns: auto auto auto minmax(220px, 1fr) 132px minmax(140px, 180px);
   gap: 12px;
   align-items: center;
   margin-bottom: 16px;
@@ -37,33 +37,39 @@ body,
 
 .skill-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .skill-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 32px;
-  gap: 4px;
-  min-height: 160px;
-  overflow: hidden;
+  position: relative;
+  min-width: 0;
+  min-height: 148px;
   border: 1px solid hsl(var(--border));
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   background: hsl(var(--card));
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
 }
 
-.skill-card:focus-within {
-  outline: var(--focus-ring);
+.skill-card:hover {
+  border-color: var(--card-hover-border);
+  box-shadow: var(--shadow-sm);
 }
 
 .skill-detail {
   display: grid;
-  grid-row: 1 / span 2;
-  grid-template-columns: 40px minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  width: 100%;
+  height: 100%;
   min-width: 0;
-  padding: 20px 8px 20px 20px;
+  min-height: 146px;
+  padding: 20px 58px 42px 20px;
   border: 0;
+  border-radius: inherit;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -71,34 +77,68 @@ body,
   cursor: pointer;
 }
 
-.skill-detail:hover {
-  background: var(--hover-bg);
-}
-
 .skill-detail:focus-visible {
   outline: var(--focus-ring);
+  outline-offset: -3px;
 }
 
-.skill-detail strong {
+.skill-copy {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.skill-copy strong {
   overflow: hidden;
-  align-self: center;
+  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.skill-detail > span:last-child {
-  grid-column: 1 / -1;
+.skill-description {
+  display: -webkit-box;
+  overflow: hidden;
   color: hsl(var(--subtle));
-  line-height: 1.6;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.skill-actions {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.skill-origin {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  left: 82px;
+  overflow: hidden;
+  color: hsl(var(--subtle));
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skill-use,
+.skill-remove {
+  width: 36px;
+  height: 36px;
 }
 
 .skill-avatar {
-  width: 40px;
-  height: 40px;
+  width: 48px;
+  height: 48px;
   display: grid;
   object-fit: cover;
   place-items: center;
-  border-radius: 10px;
+  border-radius: 13px;
   background: var(--hover-bg);
   font-weight: 650;
 }
@@ -115,10 +155,26 @@ body,
   margin-bottom: 16px;
 }
 
-.skill-editor {
-  margin-top: 8px;
-  font-family: var(--font-mono);
-  line-height: 1.6;
+.skill-reader-modal .ant-modal-body {
+  max-height: min(66vh, 680px);
+  overflow-y: auto;
+  padding: 26px 32px 34px;
+}
+
+.skill-reader,
+.skill-reader-state {
+  max-width: 72ch;
+  margin-inline: auto;
+}
+
+.skill-reader-state {
+  display: grid;
+  min-height: 280px;
+  place-items: center;
+}
+
+.skill-reader .markdown-flow {
+  line-height: 1.72;
 }
 
 .skill-install-hint {
@@ -134,12 +190,21 @@ body,
 }
 
 @media (max-width: 900px) {
+  .skill-toolbar {
+    grid-template-columns: auto auto auto minmax(180px, 1fr) 132px;
+  }
+
+  .skill-toolbar > .ant-select:last-child:nth-child(6) {
+    grid-column: 4 / -1;
+    width: 100%;
+  }
+
   .skill-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 620px) {
   .skill-toolbar {
     grid-template-columns: 1fr auto;
   }
@@ -152,6 +217,21 @@ body,
 
   .skill-grid {
     grid-template-columns: 1fr;
+  }
+
+  .skill-card,
+  .skill-detail {
+    min-height: 132px;
+  }
+
+  .skill-reader-modal {
+    max-width: calc(100vw - 24px);
+    margin: 12px auto;
+  }
+
+  .skill-reader-modal .ant-modal-body {
+    max-height: calc(100vh - 196px);
+    padding: 22px 20px 30px;
   }
 }
 

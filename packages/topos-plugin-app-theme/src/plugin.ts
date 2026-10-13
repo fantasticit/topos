@@ -31,8 +31,8 @@ const plugin: ToposPluginModule = Object.freeze({
       APP_THEME_SURFACE.id,
       Object.freeze({
         definition: APP_THEME_SURFACE,
-        entry: './surface/standalone.js',
-        export: 'mount',
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountPluginSurface',
       }),
     );
     registrar.register(

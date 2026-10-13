@@ -94,22 +94,40 @@ app SHALL 依据 manifest、management 与运行时句柄渲染通用界面槽�
 - **THEN** app SHALL 使用事件中封存的闭合 fallback descriptor
 - **AND** SHALL NOT 恢复 work/team/subagent/artifact 等事件 switch
 
-### Requirement: 隔离界面执行域
+### Requirement: 协议声明界面执行域
 
-插件界面 SHALL 运行在与 app 主 JavaScript realm 隔离的执行域中。插件 SHALL NOT 直接 import app 内部模块、访问 host transport、读取凭据或遍历主界面 DOM。
+插件界面 SHALL 通过 manifest 声明与激活期 surface contribution 注册选择 `embedded` 或 `isolated` 执行域。App SHALL 只实现
+通用 Surface 容器和版本化 UI port，不得 import、按插件 id 分支或在自身 bundle 中保存具体插件实现。
 
-#### Scenario: 界面入口执行
+#### Scenario: 同信任整页界面嵌入主文档
 
-- **GIVEN** app 准备加载插件界面入口
+- **GIVEN** 随应用发布且已授信的插件声明一个 `execution: 'embedded'` 的 `route` 或页面级 `settings` surface
+- **WHEN** manifest 声明与同 owner、同 generation 的运行时 contribution 相符
+- **THEN** host SHALL 签发绑定摘要、owner、surface、generation 与短期 session 的 ESM URL
+- **AND** app SHALL 动态加载该 URL，并调用版本化 `mountPluginSurface(container, port)`
+- **AND** 插件 SHALL 在通用容器内建立并卸载自己的渲染根，继承宿主文档的主题、字体、弹层根与滚动上下文
+- **AND** App SHALL NOT 获得或 import 插件组件、DTO、store、文案或包路径
+- **AND** UI port SHALL NOT 暴露 App store、App React root、原始 sidecar transport 或文件系统对象
+
+#### Scenario: 隔离界面入口执行
+
+- **GIVEN** surface 声明 `execution: 'isolated'` 或未声明执行域
 - **WHEN** 隔离容器启动
 - **THEN** iframe SHALL 只带 `sandbox="allow-scripts"`
 - **AND** 插件 SHALL 只获得版本化的 UI bridge、主题令牌、国际化消息和获授权贡献句柄
 - **AND** SHALL NOT 获得 app store、React root、原始 sidecar transport 或文件系统对象
 
+#### Scenario: 未授信插件申请嵌入执行域
+
+- **GIVEN** 非随应用发布、摘要不匹配或未授信的插件声明 `execution: 'embedded'`
+- **WHEN** host 校验目录或签发 Surface 会话
+- **THEN** host SHALL fail closed，且不得向 App 签发模块 URL
+- **AND** SHALL NOT 静默降级为在主文档执行
+
 #### Scenario: 插件界面崩溃
 
 - **GIVEN** 一个插件界面抛出未处理错误
-- **WHEN** 隔离容器检测到崩溃
+- **WHEN** 通用 Surface 容器检测到装载、挂载或运行失败
 - **THEN** app SHALL 只替换该插件所属 surface 为失败态
 - **AND** app 主界面及其他插件 surface SHALL 继续工作
 
@@ -139,6 +157,13 @@ app SHALL 依据 manifest、management 与运行时句柄渲染通用界面槽�
 - **THEN** app SHALL 用 `event.source` 与一次性 session nonce 验证发送方
 - **AND** 验证后 SHALL 转交独占 `MessagePort`
 - **AND** app SHALL 关闭该 surface 的全局 `message` 监听
+
+#### Scenario: embedded port 与 isolated broker 共用请求裁决
+
+- **GIVEN** embedded 模块经函数 port 发起请求，或 isolated iframe 经 MessagePort 发起同一请求
+- **WHEN** App 处理请求
+- **THEN** 两者 SHALL 进入同一份 schema、owner、surface、权限、速率、取消与生命周期校验
+- **AND** SHALL NOT 因 transport 不同复制或放宽业务能力判据
 
 ### Requirement: surface 资源隔离交付
 
@@ -421,8 +446,9 @@ SHALL 与现状截图视觉等价，`S-APP-07d` 所列三处修正（`pending` �
 
 ### Requirement: 智能体 owner surface 必须自行渲染目录
 
-Team 插件的隔离 route surface SHALL 仅从跨边界目录数据渲染 Agent 与 Agent 小队，SHALL NOT 依赖宿主注入 React 节点、
-渲染函数或其它不可序列化 UI。S-TEAM-01（design §23.29，UX 初稿 v1，2026-10-12，状态：已实现待验收；可编辑源
+Team 插件的 route surface SHALL 由插件注册并自行渲染 Agent 与 Agent 小队，App SHALL NOT 注入 React 节点、渲染函数或其它
+插件专用 UI。目录数据可经版本化 UI port 跨边界取得；执行域改为 embedded 后仍不得恢复 App 静态 import。S-TEAM-01
+（design §23.29，UX 初稿 v1，2026-10-12，状态：已实现待验收；可编辑源
 `assets/agent-catalog-owner-surface-v1.html`）约束两个目录与组建小队弹层。
 
 ![S-TEAM-01 Agent 目录（亮）](../../assets/ux-agent-catalog-owner-surface-v1-agents-light.png)
@@ -434,7 +460,7 @@ Team 插件的隔离 route surface SHALL 仅从跨边界目录数据渲染 Agent
 #### Scenario: 目录数量与正文来自同一份跨边界数据
 
 - **GIVEN** `catalog.read({ kind: 'summons' })` 返回 Agent 与 Agent 小队
-- **WHEN** Team 的隔离 route surface 完成加载
+- **WHEN** Team 的协议注册 route surface 完成加载
 - **THEN** 页签数量与正文 SHALL 从同一份目录求得，任一项均不得因宿主未提供 React slot 而缺席
 - **AND** Agent 与小队 SHALL 使用同一套列表层级，不得一档为空、一档退化成另一套卡片或裸列表
 - **AND** 加载、空列表与读取失败 SHALL 分别有可辨状态，均不得呈现为无说明的空白正文
@@ -447,6 +473,114 @@ Team 插件的隔离 route surface SHALL 仅从跨边界目录数据渲染 Agent
 - **AND** 弹层 SHALL 不高于可视区域、不得产生横向溢出，窄窗口 SHALL 改为单列
 - **AND** Esc、取消与关闭 SHALL 只关闭当前浮层并把焦点交回触发按钮
 - **AND** 亮色、暗色、长名称、长摘要、键盘与减少动态效果 SHALL 分别对照验证
+
+#### Scenario: Agent 卡片保留完整身份与详情（S-TEAM-02）
+
+- **GIVEN** `catalog.read({ kind: 'summons' })` 返回 Agent 或 Agent 小队的展示字段与头像引用
+- **WHEN** Team owner 渲染智能体目录
+- **THEN** 每一项 SHALL 以卡片呈现名称、能力摘要和可用的职业／领域信息，不能降级成只剩首字母与来源的裸行
+- **AND** 头像引用 SHALL 经 `catalog.read({ kind: 'avatar' })` 按需读取，只有缺失或读取失败时才 SHALL 使用名字首字兜底
+- **AND** 鼠标点击、Enter 与 Space SHALL 打开同一详情弹层，详情 SHALL 展示能力、领域、快捷提问及可用的小队成员信息
+- **AND** 页面 SHALL 只有宿主正文一个滚动主人，窄窗口 SHALL 退为单列且不得横向溢出
+
+#### Scenario: 详情通过平台协议召唤
+
+- **GIVEN** Agent 详情弹层已经打开且平台提供创建任务能力
+- **WHEN** 用户选择快捷提问或点击详情底部的召唤主动作
+- **THEN** Team owner SHALL 经版本化 surface 平台能力提交召唤引用与开场白
+- **AND** App SHALL 创建新任务、选择该召唤对象并带入开场白，不得要求 App 静态 import Team 插件组件
+- **AND** 成功后详情 SHALL 关闭并导航到新任务；能力不可用时召唤动作 SHALL 不出现，不得呈现为点击无响应
+
+### Requirement: 嵌入式整页 Surface 恢复宿主版式与既有功能
+
+S-APP-31（design §23.30，UX 初稿 v1，2026-10-12，状态：初稿／待确认；可编辑源
+`assets/embedded-surface-parity-v1.html`）约束 route 与页面级 settings Surface 的连续工作面、真实内容与装载性能。
+
+![S-APP-31 智能体嵌入 Surface（亮）](../../assets/ux-embedded-surface-parity-v1-agents-light.png)
+
+![S-APP-31 定时任务嵌入 Surface（暗）](../../assets/ux-embedded-surface-parity-v1-automation-dark.png)
+
+#### Scenario: 宿主与插件页面只有一层版式
+
+- **GIVEN** embedded route surface 已挂载到 App 的通用正文容器
+- **WHEN** 用户在智能体、技能、MCP 服务、Agent 运行时或定时任务页面滚动和打开弹层
+- **THEN** 横向页边距 SHALL 只由宿主 `--space-page-inline` 提供一次，页面级纵向滚动 SHALL 只有宿主一个 owner
+- **AND** 插件根 SHALL NOT 设置第二层页面 padding、viewport 高度、不透明页面底色或嵌套页面滚动
+- **AND** 弹层、主题、字体、焦点环与滚动条 SHALL 使用同一宿主文档环境
+- **AND** 页面 SHALL 不出现 iframe 的浏览器右键菜单
+
+#### Scenario: 既有页面能力等价恢复
+
+- **GIVEN** main 基线具有真实头像、目录、搜索、筛选、配置、编辑、删除、详情、空态与错误态
+- **WHEN** 对应 owner 改由 embedded 模块注册并渲染
+- **THEN** 上述能力 SHALL 保持，且不得以首字母占位、空白正文或截断卡片替代可用数据
+- **AND** 智能体 SHALL 展示可解析的真实头像；技能 SHALL 使用清晰列表层级；Automation SHALL 不出现与宿主主题相反的整块背景
+- **AND** 知识库 SHALL 与宿主保持连续背景，工作区选择、刷新、整理、空态、目录与阅读区 SHALL 由 Wiki owner 自行渲染，不得以独立文档底色或 iframe 滚动壳包裹
+- **AND** 技能目录 SHALL 遵循 `S-APP-31-SKILL`：一行一项、名称和说明不被卡片外壳裁切，宽屏来源与动作分栏，390px 下主动作仍可见；详情、安装、删除、搜索和来源筛选行为保持等价
+- **AND** 加载、空、失败与禁用 SHALL 分别可辨，失败 SHALL 提供真实可执行的恢复动作
+- **AND** 亮色、暗色、1440px、390px、键盘与减少动态效果 SHALL 分别对照验证
+
+#### Scenario: 首屏按需加载并可取消
+
+- **GIVEN** 用户首次进入 embedded route surface
+- **WHEN** App 请求会话、加载模块并挂载 owner 界面
+- **THEN** 页面 SHALL 立即显示与最终布局同尺寸的宿主加载态，不等待 iframe 握手
+- **AND** 同一摘要的后续打开 SHALL 复用模块缓存，不重复下载实现字节
+- **AND** 离开路由、停用、升级或连接换代 SHALL 调用 disposer、取消订阅并拒绝旧 session 的迟到请求
+
+#### Scenario: 目录树相位切换不重排
+
+- **GIVEN** 侧栏目录同时包含空闲与非空闲会话
+- **WHEN** 用户选择一条会话，且宿主随后广播运行、排队、待确认、失败或空闲相位
+- **THEN** 每行 SHALL 保留同尺寸的状态轨道，标题、时间、命中区域与行高 SHALL 不因状态图标出现或消失而移动
+- **AND** 空闲轨道 SHALL 不暴露伪状态语义，非空闲状态 SHALL 保留既有可访问名称、字形与减少动态效果行为
+
+#### Scenario: 内置插件列表优先暴露待配置项（S-APP-33）
+
+- **GIVEN** `plugin.list` 同时返回缺少额外配置、普通可管理与固定启用的能力块
+- **WHEN** App 渲染「内置插件」列表
+- **THEN** `needsConfig` 有值的条目 SHALL 排在最前，`pinned` 或 `requiredBy` 表示的固定启用条目 SHALL 排在最后，其余条目 SHALL 位于两者之间
+- **AND** 同一档内 SHALL 保留宿主清单顺序，不得按插件 ID、包名或 App 内置表重排
+- **AND** 每行 SHALL 使用同一末端动作区域容纳模型配置入口、启停开关或固定状态；配置入口不得留在正文中部
+- **AND** 模型摘要 SHALL 保持可读但不得把条目扩成独立卡片；窄窗口动作 SHALL 按 DOM 顺序折到正文下方且仍可由键盘到达
+- **AND** 排序与布局 SHALL 只消费 `CapabilityRow` 的协议字段，不得静态导入或识别具体插件实现
+
+#### Scenario: 技能目录以只读详情和新对话为主路径（S-APP-34）
+
+- **GIVEN** 技能 owner surface 已取得技能目录与某份技能的 Markdown 正文
+- **WHEN** 用户浏览目录、打开详情或点击卡片加号
+- **THEN** 宽屏目录 SHALL 以三列紧凑卡片展示真实头像、名称、说明与来源，窄屏 SHALL 重排为单列且不得裁切卡片动作
+- **AND** 卡片主体 SHALL 打开剥离 YAML frontmatter 的只读 Markdown 详情，不得提供正文编辑框、保存动作或写控制调用
+- **AND** 卡片加号 SHALL 通过通用 `conversation.create` 创建新对话并预置该技能的 `@skill{name}` 引用，不得修改当前会话草稿
+- **AND** `conversation.create` SHALL 允许不带召唤引用的通用创建；App SHALL 只编排新会话与预置草稿，不得识别技能 ID、技能语法或静态导入技能插件
+- **AND** 搜索、来源筛选、安装与可删除技能的删除能力 SHALL 保持，详情和目录动作 SHALL 均可由键盘到达
+
+#### Scenario: 缺省插件页面聚合进动态更多菜单（S-APP-35）
+
+- **GIVEN** 插件目录同时包含 `navPlacement: primary` 与缺省的 route surface
+- **WHEN** App 渲染侧栏导航
+- **THEN** 宿主「插件」与 primary surface SHALL 作为稳定一级入口，缺省 surface SHALL 只在单一「更多」菜单中呈现
+- **AND** 「更多」菜单 SHALL 按目录既有顺序使用 surface 提供的标题、图标与 route ID，不得按插件 ID、包名或 App 内置表重建
+- **AND** 当前路由属于缺省 surface 时，「更多」触发器与对应菜单项 SHALL 具有可访问的当前状态；选择菜单项 SHALL 导航并关闭菜单
+- **AND** 没有缺省 surface 时 SHALL 不渲染空的「更多」入口；折叠侧栏与键盘操作 SHALL 保持所有缺省页面可达
+- **AND** 技能是否常驻 SHALL 由技能插件的通用 `navPlacement` 清单字段声明；App SHALL NOT 静态导入技能或任何其它插件代码
+
+#### Scenario: 弹窗内插件正文不绘制第二张页面（S-APP-36）
+
+- **GIVEN** 插件 surface 由宿主弹窗承载，且 owner 能以 embedded ESM 提供同一界面
+- **WHEN** 用户打开该插件弹窗
+- **THEN** owner SHALL 通过协议注册 `execution: embedded` 的模块入口，正文根 SHALL NOT 绘制独立文档背景、viewport 壳或嵌套页面滚动
+- **AND** 宿主 SHALL 继续独占弹窗表面、标题、遮罩、portal 与滚动边界，owner 只绘制自己的正文与交互状态
+- **AND** App SHALL NOT 为记忆、轨迹或其它具体 owner 导入包、枚举插件 ID 或添加背景特判
+- **AND** isolated 独立调试入口 MAY 保留自己的文档背景，但不得作为生产弹窗入口
+
+#### Scenario: 侧栏页脚跨路由保持原位（S-APP-37）
+
+- **GIVEN** 侧栏已展开或折叠，且中间任务目录可能滚动
+- **WHEN** 用户在宿主页、embedded 插件页与 isolated 插件页之间切换
+- **THEN** 「设置」入口 SHALL 始终占据侧栏最后一行，不得随正文路由、iframe 尺寸或任务内容移动
+- **AND** 展开态 SHALL 与一级导航复用相同的行高、左右内边距、图标轨道和命中宽度，不得依赖 Ant Button 缺省几何
+- **AND** 折叠态 SHALL 保留统一的 40px 图标命中区，且中间目录滚动不得影响页脚位置
 
 ### Requirement: app effect 不依赖 surface
 

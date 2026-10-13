@@ -12,8 +12,8 @@ describe('轨迹插件入口', () => {
       'surface',
       'trajectory',
       expect.objectContaining({
-        entry: './surface/standalone.js',
-        export: 'mountTrajectorySurface',
+        entry: './surface/embedded.js',
+        export: 'mountPluginSurface',
       }),
     );
   });

@@ -37,6 +37,7 @@ import nav from './nav-item.module.css';
 import { TaskCountsLabel, TaskListEmpty } from './SidebarTaskLabel.js';
 import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
 import { SidebarTooltip } from './SidebarTooltip.js';
+import { SidebarPluginNavigation } from './SidebarPluginNavigation.js';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
   catalog: SquaresFour,
@@ -51,7 +52,7 @@ export function AppSidebar(props: {
     id: MainRoute;
     title: string;
     icon: ReactNode;
-    /** 进侧栏一级（「新建任务」之后、「插件」之前）；缺省进插件扩展组。 */
+    /** 进侧栏一级；缺省进入动态「更多」菜单。 */
     primary?: boolean;
   }[];
   /**
@@ -159,17 +160,6 @@ export function AppSidebar(props: {
                 {collapsed ? undefined : '新建任务'}
               </Button>
             </SidebarTooltip>
-            {(props.additionalNav ?? [])
-              .filter((surface) => surface.primary === true)
-              .map((surface) => (
-                <PrimaryPluginNavButton
-                  key={surface.id}
-                  surface={surface}
-                  collapsed={collapsed}
-                  active={state.route === surface.id}
-                  onClick={() => dispatch({ type: 'route', route: surface.id })}
-                />
-              ))}
             {PRIMARY_NAV.map((id) => (
               <NavButton
                 key={id}
@@ -184,33 +174,12 @@ export function AppSidebar(props: {
                 }}
               />
             ))}
-            {Boolean(props.additionalNav?.some((surface) => surface.primary !== true)) && (
-              <div
-                className={styles.pluginNav}
-                role="group"
-                aria-label="插件扩展"
-                data-nav-group="plugins"
-                data-collapsed={String(collapsed)}
-              >
-                {(props.additionalNav ?? [])
-                  .filter((surface) => surface.primary !== true)
-                  .map((surface) => (
-                    <SidebarTooltip active={collapsed} title={surface.title} key={surface.id}>
-                      <Button
-                        type="text"
-                        className={nav.item ?? ''}
-                        data-nav-route={surface.id}
-                        data-active={String(state.route === surface.id)}
-                        aria-label={surface.title}
-                        icon={surface.icon}
-                        onClick={() => dispatch({ type: 'route', route: surface.id })}
-                      >
-                        {collapsed ? undefined : surface.title}
-                      </Button>
-                    </SidebarTooltip>
-                  ))}
-              </div>
-            )}
+            <SidebarPluginNavigation
+              items={props.additionalNav ?? []}
+              activeRoute={state.route}
+              collapsed={collapsed}
+              onSelect={(route) => dispatch({ type: 'route', route })}
+            />
             {/*
              * **折起来时，任务列表得有个够得着的入口。**
              *
@@ -398,7 +367,11 @@ export function AppSidebar(props: {
             <SidebarTooltip active={collapsed} title="设置">
               <Button
                 type="text"
+                htmlType="button"
+                block={!collapsed}
+                className={nav.item ?? ''}
                 data-open-settings="true"
+                data-active={String(state.route === 'settings')}
                 aria-label="设置"
                 icon={
                   <GearSix size={16} weight={state.route === 'settings' ? 'fill' : 'regular'} />
@@ -481,36 +454,6 @@ function selectWorkspaceSession(
 
 function navActive(id: PrimaryNavId, route: MainRoute): boolean {
   return routeForNav(id) === route;
-}
-
-/**
- * 插件声明进侧栏一级的入口（`navPlacement: 'primary'`）：长相与内置一级入口逐格相同，
- * 标题与图标取 manifest，平台不认识它是哪一页。
- */
-function PrimaryPluginNavButton(props: {
-  surface: { readonly id: string; readonly title: string; readonly icon: ReactNode };
-  active: boolean;
-  collapsed: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <SidebarTooltip active={props.collapsed} title={props.surface.title}>
-      <Button
-        type="text"
-        htmlType="button"
-        block={!props.collapsed}
-        className={nav.item ?? ''}
-        data-nav={props.surface.id}
-        data-nav-route={props.surface.id}
-        data-active={String(props.active)}
-        aria-label={props.surface.title}
-        icon={props.surface.icon}
-        onClick={props.onClick}
-      >
-        {props.collapsed ? undefined : props.surface.title}
-      </Button>
-    </SidebarTooltip>
-  );
 }
 
 function NavButton(props: {

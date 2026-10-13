@@ -58,8 +58,14 @@ it('未知夹具插件只靠 plugin.list 即可出现入口并进入隔离面板
   };
 
   const { container } = render(<App bridge={bridge} initial={initialState()} />);
+  const more = await waitFor(() => {
+    const node = container.querySelector('[data-nav-more]');
+    expect(node).not.toBeNull();
+    return node!;
+  });
+  fireEvent.click(more);
   const nav = await waitFor(() => {
-    const node = container.querySelector('[data-nav-route="fixture-route"]');
+    const node = document.querySelector('[data-nav-route="fixture-route"]');
     expect(node).not.toBeNull();
     return node!;
   });

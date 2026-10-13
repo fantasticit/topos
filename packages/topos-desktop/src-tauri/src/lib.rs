@@ -310,22 +310,25 @@ async fn mint_ticket(app: AppHandle) -> Result<String, String> {
   Ok(minted.ticket)
 }
 
-/// 从自定义协议的 URI 里取出「插件 id / 资源路径」那一段。
+/// 从自定义协议的 URI 里取出插件资源或已签发 Surface 会话路径。
 ///
 /// 两个平台的形态不一样，都得认：
 ///  - macOS / Linux：`topos-plugin://localhost/plugin-asset/<id>/<path>`
 ///  - Windows（WebView2）：`http://topos-plugin.localhost/plugin-asset/<id>/<path>`
+///  - 嵌入式界面：两种源下的 `/plugin-surface/<session>/<path>`
 ///
-/// **只认这一个前缀**，其余一律不转发——这条协议存在的唯一理由就是插件资源，
+/// **只认这两个前缀**，其余一律不转发——这条协议存在的唯一理由就是插件资源，
 /// 让它能指向后台服务上任意一条路由等于白送一个代理。
 fn plugin_asset_path(uri: &str) -> Option<String> {
-  let rest = uri.split_once("/plugin-asset/")?.1;
+  let (prefix, rest) = ["/plugin-asset/", "/plugin-surface/"]
+    .into_iter()
+    .find_map(|prefix| uri.split_once(prefix).map(|(_, rest)| (prefix, rest)))?;
   if rest.is_empty() {
     return None;
   }
   // 查询串与 fragment 在这条路上没有意义，且不该被原样带给后台服务。
   let clean = rest.split(['?', '#']).next().unwrap_or(rest);
-  (!clean.is_empty()).then(|| format!("/plugin-asset/{clean}"))
+  (!clean.is_empty()).then(|| format!("{prefix}{clean}"))
 }
 
 /// 一条给页面的拒绝。**带上原因**：插件资源加载不出来时，页面上什么都不显示，
@@ -517,13 +520,33 @@ fn bundled_host_entry(app: &AppHandle) -> Option<PathBuf> {
     .filter(|path| path.is_file())
 }
 
+/// 从两种落点中选出本次真正交给宿主的插件目录。
+///
+/// `tauri dev` 会把资源**增量**铺进 `target/debug`，但不会清掉上一轮留下的文件。
+/// 插件目录的生产依赖摘要覆盖整棵依赖树；旧文件混进来后，完整性校验会正确地拒绝所有
+/// 插件。开发版因此优先使用 `build-sidecar.mjs` 刚生成的源目录。发行版仍只认随包资源，
+/// 绝不能把构建机上的绝对路径带进产品。
+fn plugin_catalog_from_paths(
+  packaged: Option<PathBuf>,
+  source: &std::path::Path,
+  prefer_source: bool,
+) -> Option<PathBuf> {
+  let valid = |path: PathBuf| path.join("plugin-catalog.json").is_file().then_some(path);
+  if prefer_source {
+    valid(source.to_path_buf()).or_else(|| packaged.and_then(valid))
+  } else {
+    packaged.and_then(valid)
+  }
+}
+
 /// 独立插件目录根。目录文件与插件包都由同一份发行策略在构建期生成。
 fn bundled_plugin_catalog(app: &AppHandle) -> Option<PathBuf> {
-  app
+  let packaged = app
     .path()
     .resolve("plugin-catalog", BaseDirectory::Resource)
-    .ok()
-    .filter(|path| path.join("plugin-catalog.json").is_file())
+    .ok();
+  let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("plugin-catalog");
+  plugin_catalog_from_paths(packaged, &source, cfg!(debug_assertions))
 }
 
 /// 起后台服务用哪个可执行文件。**优先用包里那一份**，PATH 那条是开发期兜底。
@@ -1584,6 +1607,35 @@ mod tests {
     assert_eq!(bundled_node_name(false), "topos-host");
   }
 
+  #[test]
+  fn 开发版优先使用未被_tauri_复制污染的插件目录() {
+    let root = std::env::temp_dir().join(format!(
+      "topos-plugin-catalog-{}-{}",
+      std::process::id(),
+      std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("系统时间早于 Unix 纪元")
+        .as_nanos()
+    ));
+    let source = root.join("source");
+    let packaged = root.join("packaged");
+    std::fs::create_dir_all(&source).expect("建不了源目录");
+    std::fs::create_dir_all(&packaged).expect("建不了资源目录");
+    std::fs::write(source.join("plugin-catalog.json"), "{}\n").expect("写不了源目录文件");
+    std::fs::write(packaged.join("plugin-catalog.json"), "{}\n").expect("写不了资源目录文件");
+
+    assert_eq!(
+      plugin_catalog_from_paths(Some(packaged.clone()), &source, true),
+      Some(source.clone())
+    );
+    assert_eq!(
+      plugin_catalog_from_paths(Some(packaged.clone()), &source, false),
+      Some(packaged)
+    );
+
+    std::fs::remove_dir_all(root).expect("清不了测试目录");
+  }
+
   /**
    * **兜底的最后一档：两条路都走不通时，那句话得说得出下一步。**
    *
@@ -1654,6 +1706,10 @@ mod tests {
     assert_eq!(
       plugin_asset_path("http://topos-plugin.localhost/plugin-asset/demo/ui%2Findex.js"),
       Some("/plugin-asset/demo/ui%2Findex.js".to_string())
+    );
+    assert_eq!(
+      plugin_asset_path("topos-plugin://localhost/plugin-surface/session/ui%2Findex.js"),
+      Some("/plugin-surface/session/ui%2Findex.js".to_string())
     );
   }
 

@@ -16,5 +16,13 @@ describe('应用主题插件入口', () => {
       ['surface', 'appearance-settings'],
       ['background-service', 'theme-directory-watch'],
     ]);
+    expect(register).toHaveBeenCalledWith(
+      'surface',
+      'appearance-settings',
+      expect.objectContaining({
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountPluginSurface',
+      }),
+    );
   });
 });

@@ -37,17 +37,16 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 4px;
 }
 
 .row {
   display: grid;
   min-width: 0;
-  grid-template-columns: var(--control-h-xl) minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 16px;
-  padding: 12px;
-  border-radius: var(--radius-card);
+  grid-template-columns: var(--control-h-lg) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 8px;
+  border-bottom: 1px solid hsl(var(--border) / 0.72);
   background: transparent;
   transition: background-color var(--motion);
 }
@@ -68,8 +67,8 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: var(--control-h-xl);
-  height: var(--control-h-xl);
+  width: var(--control-h-lg);
+  height: var(--control-h-lg);
   border-radius: var(--radius-control);
   background: hsl(var(--tone) / 0.14);
   color: hsl(var(--tone));
@@ -79,7 +78,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .title {
@@ -102,7 +101,7 @@
   gap: 6px;
   margin: 0;
   font-size: var(--fs-xs);
-  line-height: 1.6;
+  line-height: 1.45;
   color: hsl(var(--foreground) / 0.6);
 }
 
@@ -110,7 +109,7 @@
   margin: 0;
   color: hsl(var(--foreground) / 0.64);
   font-size: var(--fs-xs);
-  line-height: 1.6;
+  line-height: 1.45;
 }
 
 .summary code {
@@ -123,8 +122,10 @@
 
 .actions {
   display: flex;
+  align-self: center;
   align-items: center;
   justify-content: flex-end;
+  gap: 10px;
   min-width: var(--control-h-lg);
   min-height: var(--control-h-lg);
 }
@@ -166,24 +167,21 @@
  * 它从前在「设置 → 模型」那一屏上（每张档案卡两枚图标），于是用户要在两个页面之间
  * 来回：能力的开关在这边，能力用哪个模型在那边。
  *
- * 排在 `.actions` 之前、`.summary` 之后：先说「这一块是什么、现在什么处境」，
- * 再给它要配的东西，最后才是开关。
+ * 摘要留在正文阅读轴；开关、固定状态和配置入口统一进入末端 `.actions` 动作轴，
+ * 避免某一块因为多一个配置动作就把正文撑成另一种卡片。
  */
 .modelSummary {
   display: flex;
-  width: min(100%, 560px);
   min-width: 0;
   align-items: center;
-  gap: 12px;
-  margin-top: 5px;
+  gap: 6px;
 }
 
 .modelSummaryText {
   display: flex;
-  flex: 1;
   min-width: 0;
-  flex-direction: column;
-  gap: 2px;
+  align-items: baseline;
+  gap: 6px;
 }
 
 .modelSummaryText small {
@@ -270,7 +268,7 @@
   }
 
   .row {
-    grid-template-columns: var(--control-h-xl) minmax(0, 1fr);
+    grid-template-columns: var(--control-h-lg) minmax(0, 1fr);
     align-items: start;
     gap: 10px 12px;
     padding-inline: 4px;
@@ -286,6 +284,12 @@
   .modelSummary {
     align-items: flex-start;
     flex-wrap: wrap;
+  }
+
+  .modelSummaryText {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
   }
 
   .modelSummaryText > span {

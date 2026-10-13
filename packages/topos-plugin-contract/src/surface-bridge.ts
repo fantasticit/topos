@@ -1,3 +1,5 @@
+import { createConversationInputOf, type CreateConversationInput } from './surface-conversation.js';
+
 export const SURFACE_PLATFORM_CAPABILITIES = [
   'workspace.current',
   'workspace.list',
@@ -12,6 +14,7 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'navigation.open',
   'conversation.current',
   'conversation.list',
+  'conversation.create',
   'conversation.open',
   'conversation.replay',
   'conversation.reveal',
@@ -145,6 +148,7 @@ export type SurfacePlatformRequest =
   | { readonly capability: 'navigation.open'; readonly input: { readonly handle: string } }
   | { readonly capability: 'conversation.current'; readonly input: Readonly<Record<never, never>> }
   | { readonly capability: 'conversation.list'; readonly input: Readonly<Record<never, never>> }
+  | { readonly capability: 'conversation.create'; readonly input: CreateConversationInput }
   | {
       readonly capability: 'conversation.open';
       readonly input: { readonly workspaceId: string; readonly sessionId: string };
@@ -362,6 +366,10 @@ function parseConversationRequest(
       input.key.length <= SURFACE_REVEAL_KEY_MAX_LENGTH
       ? { capability, input: { key: input.key } }
       : null;
+  }
+  if (capability === 'conversation.create') {
+    const parsed = createConversationInputOf(input);
+    return parsed === null ? null : { capability, input: parsed };
   }
   if (capability === 'conversation.open') {
     return exactKeys(input, ['workspaceId', 'sessionId']) &&

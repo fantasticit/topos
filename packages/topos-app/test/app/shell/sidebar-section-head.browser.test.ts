@@ -194,3 +194,47 @@ it('节头不画自己的底，普通档与壁纸档都不画', async () => {
     await page.close();
   }
 }, 60_000);
+
+/**
+ * **页脚不是 Ant Button 自己的一套尺寸。**
+ *
+ * 用户看到「我的文件」切换后设置入口错位；真实 Tauri 窗口排除了路由改变侧栏高度，
+ * 剩下的缺口是这枚按钮没有复用侧栏导航几何。这里同时守两层：展开态左右边线与一级
+ * 导航一致；换到另一路由后，页脚的屏幕位置和命中尺寸逐项不变。
+ */
+it('设置入口复用导航几何，跨路由保持原位', async () => {
+  const page = await openSidebar();
+  try {
+    const measure = async () =>
+      page.evaluate(() => {
+        const navItem = document.querySelector('[data-sidebar] [data-nav="catalog"]');
+        const settings = document.querySelector('[data-open-settings]');
+        if (!(navItem instanceof HTMLElement) || !(settings instanceof HTMLElement)) {
+          throw new Error('量不到侧栏导航或设置入口');
+        }
+        const navBox = navItem.getBoundingClientRect();
+        const settingsBox = settings.getBoundingClientRect();
+        return {
+          nav: { left: navBox.left, right: navBox.right, height: navBox.height },
+          settings: {
+            left: settingsBox.left,
+            right: settingsBox.right,
+            top: settingsBox.top,
+            bottom: settingsBox.bottom,
+            height: settingsBox.height,
+          },
+        };
+      });
+
+    const before = await measure();
+    expect(before.settings.left).toBeCloseTo(before.nav.left, 0);
+    expect(before.settings.right).toBeCloseTo(before.nav.right, 0);
+    expect(before.settings.height).toBeCloseTo(before.nav.height, 0);
+
+    await page.click('[data-nav="catalog"]');
+    const after = await measure();
+    expect(after.settings).toEqual(before.settings);
+  } finally {
+    await page.close();
+  }
+}, 60_000);

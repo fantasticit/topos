@@ -5,11 +5,12 @@ import {
   type ConnectorDefinition,
   type ConnectorListing,
 } from '../model/connector-types.js';
-import { Alert, Button, Empty, Input, Modal, Select, Spin, Switch, Tag } from 'antd';
+import { Alert, Button, Empty, Input, Select, Spin, Switch, Tag } from 'antd';
 import { ArrowUpRight, ArrowsClockwise, Link, Plus } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { randomSurfaceId } from '@topos/plugin-ui-api';
 import { OwnedPopconfirm } from '@topos/ui/shared/ui/OwnedPopconfirm.js';
+import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import { connectorCardAction, connectorNeedsAttention } from '../model/connector-center-state.js';
 import { ConnectorProviderIcon } from './ConnectorProviderIcon.js';
 import { ConnectorSetup } from './ConnectorSetup.js';
@@ -204,7 +205,7 @@ export function ConnectorCenter(props: {
       <p className={styles.note}>
         连接器让外部消息成为任务入口。自定义工具服务在「MCP 服务」中管理。
       </p>
-      <Modal
+      <AppModal
         open={selected !== undefined}
         title={selected?.name}
         onCancel={() => setSelected(undefined)}
@@ -278,7 +279,7 @@ export function ConnectorCenter(props: {
             </div>
           </div>
         )}
-      </Modal>
+      </AppModal>
       {setup === undefined ? null : (
         <ConnectorSetup
           definition={setup.definition}
@@ -351,7 +352,7 @@ export function ConnectorManagement(props: {
   const one = props.connection;
   const bindings = props.data.bindings.filter((binding) => binding.connectionId === one.id);
   return (
-    <Modal open title={one.name} onCancel={props.onClose} footer={null} width={760}>
+    <AppModal open title={one.name} onCancel={props.onClose} footer={null} width={760}>
       <div className={styles.setup}>
         {props.error === '' ? null : <Alert type="error" title={props.error} showIcon />}
         <p>
@@ -495,6 +496,6 @@ export function ConnectorManagement(props: {
           }
         />
       )}
-    </Modal>
+    </AppModal>
   );
 }

@@ -87,7 +87,7 @@ export function createSkillSurfaceService(client: PluginSurfaceClient): SkillSur
           );
     },
     async use(name) {
-      await client.call('composer.insertText', { text: `@skill{${name}}` });
+      await client.call('conversation.create', { prompt: `@skill{${name}}` });
     },
   };
   return Object.freeze(service);

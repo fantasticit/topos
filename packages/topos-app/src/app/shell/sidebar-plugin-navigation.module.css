@@ -1,0 +1,51 @@
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 236px;
+  max-height: min(520px, 70vh);
+  overflow-y: auto;
+}
+
+.menuItem:global(.ant-btn) {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 14px;
+  gap: 10px;
+  justify-content: stretch;
+  min-height: 38px;
+  height: auto;
+  padding: 7px 10px;
+  color: hsl(var(--foreground) / 0.78);
+  text-align: left;
+}
+
+.menuItem[data-active='true'] {
+  background: var(--active-bg);
+  color: hsl(var(--foreground));
+  font-weight: 500;
+}
+
+.menuItem:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-offset));
+}
+
+.menuTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.check {
+  visibility: hidden;
+}
+
+.menuItem[data-active='true'] .check {
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menuItem:global(.ant-btn) {
+    transition: none;
+  }
+}

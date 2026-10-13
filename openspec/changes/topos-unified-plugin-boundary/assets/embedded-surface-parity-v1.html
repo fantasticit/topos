@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S-APP-31 嵌入式插件界面等价恢复初稿</title>
+    <script>
+      const params = new URLSearchParams(location.search);
+      document.documentElement.dataset.scheme = params.get('scheme') === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.view = params.get('view') || 'agents';
+    </script>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { width: 100%; min-height: 100%; margin: 0; background: hsl(var(--workspace-surface)); color: hsl(var(--foreground)); font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+      body { min-width: 320px; }
+      button, input { font: inherit; }
+      button { color: inherit; }
+      .shell { display: grid; min-height: 100vh; grid-template-columns: 232px minmax(0, 1fr); }
+      .sidebar { position: sticky; top: 0; height: 100vh; padding: 30px 18px; border-right: 1px solid hsl(var(--border)); background: hsl(var(--muted) / .54); }
+      .brand { display: flex; align-items: center; gap: 10px; margin: 14px 10px 40px; font-size: 20px; font-weight: 720; letter-spacing: -.02em; }
+      .brand img { width: 28px; height: 28px; object-fit: contain; }
+      .nav { display: grid; gap: 4px; }
+      .nav button { display: flex; min-height: 42px; align-items: center; gap: 11px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; text-align: left; }
+      .nav button[data-active='true'] { background: hsl(var(--foreground) / .08); font-weight: 650; }
+      .nav button > :first-child { width: 19px; flex: none; color: hsl(var(--foreground) / .58); text-align: center; }
+      .main { min-width: 0; }
+      .workbar { position: sticky; top: 0; z-index: 2; display: flex; min-height: 92px; align-items: end; padding: var(--space-page-title-block) var(--space-page-inline) 18px; background: hsl(var(--workspace-surface) / .96); }
+      .workbar h1 { margin: 0; font-size: 24px; font-weight: 680; letter-spacing: -.025em; }
+      .surface { padding: 20px var(--space-page-inline) 40px; }
+      .toolbar { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid hsl(var(--border)); }
+      .tabs { display: flex; align-self: stretch; gap: 26px; }
+      .tab { position: relative; border: 0; background: transparent; color: hsl(var(--foreground) / .58); }
+      .tab[data-active='true'] { color: hsl(var(--foreground)); font-weight: 650; }
+      .tab[data-active='true']::after { position: absolute; right: 0; bottom: -13px; left: 0; height: 2px; background: hsl(var(--foreground)); content: ''; }
+      .tab em { margin-left: 5px; color: hsl(var(--foreground) / .42); font-style: normal; font-weight: 500; }
+      .spacer { flex: 1; }
+      .primary { min-height: 36px; padding: 0 15px; border: 1px solid hsl(var(--foreground)); border-radius: var(--radius-control); background: hsl(var(--foreground)); color: hsl(var(--background)); }
+      .list { margin-top: 10px; }
+      .row { display: grid; min-height: 92px; grid-template-columns: 52px minmax(0, 1fr) auto 34px; align-items: center; gap: 16px; border-bottom: 1px solid hsl(var(--border)); }
+      .avatar { width: 46px; height: 46px; overflow: hidden; border-radius: 13px; background: hsl(var(--muted)); }
+      .avatar img { width: 100%; height: 100%; object-fit: cover; }
+      .copy { min-width: 0; }
+      .titleline { display: flex; min-width: 0; align-items: center; gap: 9px; }
+      h2 { overflow: hidden; margin: 0; font-size: var(--fs-base); font-weight: 680; text-overflow: ellipsis; white-space: nowrap; }
+      .origin { flex: none; padding: 2px 8px; border: 1px solid hsl(var(--border)); border-radius: 999px; color: hsl(var(--foreground) / .54); font-size: 11px; }
+      .desc { overflow: hidden; margin: 6px 0 0; color: hsl(var(--foreground) / .55); font-size: var(--fs-xs); line-height: 1.55; text-overflow: ellipsis; white-space: nowrap; }
+      .meta { color: hsl(var(--foreground) / .48); font-size: var(--fs-xs); white-space: nowrap; }
+      .more { min-width: 32px; min-height: 32px; border: 0; background: transparent; color: hsl(var(--foreground) / .52); font-size: 18px; }
+      .automation { display: none; }
+      [data-view='automation'] .agents { display: none; }
+      [data-view='automation'] .automation { display: block; }
+      [data-view='automation'] .nav button[data-route='agents'] { background: transparent; font-weight: 400; }
+      [data-view='automation'] .nav button[data-route='automation'] { background: hsl(var(--foreground) / .08); font-weight: 650; }
+      .automation .toolbar { align-items: end; }
+      .automation .lead { margin: 18px 0 0; color: hsl(var(--foreground) / .55); font-size: var(--fs-xs); }
+      .empty { display: grid; min-height: 360px; place-items: center; text-align: center; }
+      .empty strong { display: block; font-size: 16px; }
+      .empty p { max-width: 42ch; margin: 8px 0 18px; color: hsl(var(--foreground) / .52); line-height: 1.65; }
+      .secondary { min-height: 34px; padding: 0 14px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); background: hsl(var(--workspace-surface)); }
+      .note { margin-top: 22px; color: hsl(var(--foreground) / .38); font-size: 11px; }
+      @media (max-width: 720px) {
+        .shell { grid-template-columns: 72px minmax(0, 1fr); }
+        .sidebar { padding-inline: 10px; }
+        .brand { justify-content: center; margin-inline: 0; }
+        .brand b, .nav button > :last-child { display: none; }
+        .nav button { justify-content: center; padding: 0; }
+        .workbar { min-height: 78px; }
+        .surface { padding-top: 12px; }
+        .toolbar { flex-wrap: wrap; }
+        .tabs { width: 100%; }
+        .spacer { display: none; }
+        .primary { margin-left: auto; }
+        .row { grid-template-columns: 44px minmax(0, 1fr) 32px; gap: 12px; }
+        .avatar { width: 40px; height: 40px; border-radius: 11px; }
+        .meta { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand"><img src="../../../../packages/topos-app/src/assets/xiaoda-mark.png" alt="" /><b>小搭</b></div>
+        <nav class="nav" aria-label="主导航">
+          <button><span>＋</span><span>新建任务</span></button>
+          <button data-route="automation"><span>◷</span><span>定时任务</span></button>
+          <button><span>⌘</span><span>插件</span></button>
+          <button data-route="agents" data-active="true"><span>♧</span><span>智能体</span></button>
+        </nav>
+      </aside>
+      <main class="main">
+        <header class="workbar"><h1 class="agents">智能体</h1><h1 class="automation">定时任务</h1></header>
+        <section class="surface agents">
+          <div class="toolbar">
+            <div class="tabs"><button class="tab" data-active="true">Agent <em>21</em></button><button class="tab">Agent 小队 <em>10</em></button></div>
+            <span class="spacer"></span><button class="primary">＋ 添加 Agent</button>
+          </div>
+          <div class="list">
+            <article class="row"><span class="avatar"><img src="../../../../packages/topos-experts/assets/senior-developer/avatars/expert.png" alt="" /></span><div class="copy"><div class="titleline"><h2>主协调 Agent</h2><span class="origin">随应用提供</span></div><p class="desc">理解目标、拆解任务并协调多个专业角色汇总结论。</p></div><span class="meta">Topos 内置</span><button class="more">···</button></article>
+            <article class="row"><span class="avatar"><img src="../../../../packages/topos-experts/assets/a-share-analysis/avatars/market-reader.png" alt="" /></span><div class="copy"><div class="titleline"><h2>市场研判专家</h2><span class="origin">随应用提供</span></div><p class="desc">结合市场结构与交易信息，识别关键变化和风险。</p></div><span class="meta">Topos 内置</span><button class="more">···</button></article>
+            <article class="row"><span class="avatar"><img src="../../../../packages/topos-experts/assets/ui-designer/avatars/expert.png" alt="" /></span><div class="copy"><div class="titleline"><h2>界面设计专家</h2><span class="origin">随应用提供</span></div><p class="desc">审查信息架构、视觉层级、交互状态与可访问性。</p></div><span class="meta">Topos 内置</span><button class="more">···</button></article>
+            <article class="row"><span class="avatar"><img src="../../../../packages/topos-experts/assets/backend-architect/avatars/expert.png" alt="" /></span><div class="copy"><div class="titleline"><h2>后端架构师</h2><span class="origin">工作区</span></div><p class="desc">评估系统边界、数据模型与可演进的实现路径。</p></div><span class="meta">Codex</span><button class="more">···</button></article>
+          </div>
+          <p class="note">S-APP-31 · v1 · 2026-10-12 · UX 初稿 · 待确认 · 页面只有宿主一层边距与一条纵向滚动</p>
+        </section>
+        <section class="surface automation">
+          <div class="toolbar"><div class="tabs"><button class="tab" data-active="true">我的任务</button><button class="tab">任务模板</button><button class="tab">运行记录</button></div><span class="spacer"></span><button class="secondary">手动添加</button><button class="primary">对话创建</button></div>
+          <p class="lead">按计划自动运行任务，每次结果都保存在运行记录中。</p>
+          <div class="empty"><div><strong>还没有定时任务</strong><p>通过对话快速创建自动化，或从常用模板开始。</p><button class="primary">创建定时任务</button></div></div>
+          <p class="note">插件模块挂载在宿主文档中，背景、主题、弹层根和滚动所有权与应用保持一致。</p>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

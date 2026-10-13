@@ -26,8 +26,8 @@ const plugin: ToposPluginModule = Object.freeze({
       AUTOMATION_SURFACE.id,
       Object.freeze({
         definition: AUTOMATION_SURFACE,
-        entry: './surface/entry.js',
-        export: 'automationSurface',
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountPluginSurface',
       }),
     );
     registrar.register(

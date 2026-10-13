@@ -7,7 +7,11 @@ import { act, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { mountMemorySurface, type MemorySurfaceClient } from '@/surface/memory-surface.js';
+import {
+  mountMemorySurface,
+  surfaceSchemeOf,
+  type MemorySurfaceClient,
+} from '@/surface/memory-surface.js';
 
 const USER_MEMORY = {
   id: 'user-1',
@@ -99,7 +103,7 @@ async function mount(client: MemorySurfaceClient): Promise<HTMLElement> {
   const element = document.createElement('div');
   document.body.append(element);
   await act(async () => {
-    unmount = await mountMemorySurface(element, async () => client);
+    unmount = await mountMemorySurface(element, client);
   });
   return element;
 }
@@ -114,13 +118,8 @@ describe('记忆设置界面跟随平台的配色', () => {
           ? { appearance: { scheme: 'dark' } }
           : { currentWorkspaceId: 'ws1', workspaces: [{ id: 'ws1', name: 'ws1' }] },
     };
-    await mount(dark);
-    expect(document.documentElement.dataset['scheme']).toBe('dark');
-    act(() => unmount?.());
-    unmount = undefined;
-
-    await mount(fakeClient('ws1'));
-    expect(document.documentElement.dataset['scheme']).toBe('light');
+    expect(await surfaceSchemeOf(dark)).toBe('dark');
+    expect(await surfaceSchemeOf(fakeClient('ws1'))).toBe('light');
   });
 });
 
@@ -204,13 +203,15 @@ describe('记忆设置界面', () => {
     ]);
   });
 
-  it('卸载时同时关掉与平台的连接', async () => {
+  it('嵌入式挂载不修改宿主文档外观，也不关闭宿主持有的连接', async () => {
     const client = fakeClient('ws1');
+    document.documentElement.dataset['scheme'] = 'host-owned';
     await mount(client);
     act(() => unmount?.());
     unmount = undefined;
 
-    expect(client.close).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.dataset['scheme']).toBe('host-owned');
+    expect(client.close).not.toHaveBeenCalled();
   });
 
   /*

@@ -44,6 +44,9 @@ export interface TeamCatalogSlotProps {
    * **不给即一张卡都不摆编辑入口。**
    */
   readonly editActionOf?: ((entry: TeamCatalogEntry) => (() => void) | undefined) | undefined;
+  /** 这一支能不能删除，以及删除动作；不给即详情里不摆删除入口。 */
+  readonly removeActionOf?:
+    ((entry: TeamCatalogEntry) => (() => Promise<void>) | undefined) | undefined;
   /**
    * 页面在这一屏上改过几次小队。**变了就该重新取一次目录**——宿主那份清单没有推送，
    * 不看这一格的话，用户刚建完一支小队、回到目录里找不到它。

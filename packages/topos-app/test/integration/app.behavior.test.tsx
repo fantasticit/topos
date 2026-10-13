@@ -855,7 +855,7 @@ describe('壳布局', () => {
     );
   });
 
-  it('插件声明进一级的界面排在「新建任务」之后、「插件」之前，点开即进它的路由', async () => {
+  it('插件管理排在声明进一级的界面之前，缺省界面只进入更多菜单', async () => {
     const user = userEvent.setup();
     const routes: string[] = [];
     render(
@@ -878,13 +878,11 @@ describe('壳布局', () => {
       [...document.querySelectorAll('[data-nav]')]
         .map((one) => one.getAttribute('data-nav'))
         .filter((id) => id !== 'new'),
-    ).toEqual(['fixture-files', 'catalog']);
-    expect(
-      document.querySelector('[data-nav-group="plugins"] [data-nav-route="fixture-planner"]'),
-    ).not.toBeNull();
-    expect(
-      document.querySelector('[data-nav-group="plugins"] [data-nav-route="fixture-files"]'),
-    ).toBeNull();
+    ).toEqual(['catalog', 'fixture-files', 'more']);
+    expect(document.querySelector('[data-nav-route="fixture-planner"]')).toBeNull();
+    await user.click(document.querySelector('[data-nav="more"]')!);
+    expect(document.querySelector('[data-nav-route="fixture-planner"]')).not.toBeNull();
+    expect(document.querySelector('[role="menu"] [data-nav-route="fixture-files"]')).toBeNull();
     await user.click(document.querySelector('[data-nav="fixture-files"]')!);
     expect(routes).toEqual(['fixture-files']);
   });
@@ -900,13 +898,9 @@ describe('壳布局', () => {
   it('插件管理页不再内嵌任何具体插件的页面', async () => {
     render(<App initial={{ ...initialState(), route: 'plugins' }} />);
     await waitFor(() =>
-      expect(
-        document
-          .querySelector('[data-tab="plugins"]')
-          ?.closest('[role="tab"]')
-          ?.getAttribute('aria-selected'),
-      ).toBe('true'),
+      expect(document.querySelector('[data-plugin-page-content]')).not.toBeNull(),
     );
+    expect(document.querySelector('[data-view="plugins"] [role="tablist"]')).toBeNull();
   });
 
   it('设置浮层左栏可切到模型页，关后会话仍在', async () => {

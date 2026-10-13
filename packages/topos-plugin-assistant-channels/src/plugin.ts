@@ -67,8 +67,8 @@ const plugin: ToposPluginModule = Object.freeze({
       ASSISTANT_CHANNEL_ROUTE_SURFACE.id,
       Object.freeze({
         definition: ASSISTANT_CHANNEL_ROUTE_SURFACE,
-        entry: './surface/entry.js',
-        export: 'assistantChannelRouteSurface',
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountAssistantChannelSurface',
       }),
     );
     registrar.register(
@@ -76,8 +76,8 @@ const plugin: ToposPluginModule = Object.freeze({
       ASSISTANT_CHANNEL_OVERLAY_SURFACE.id,
       Object.freeze({
         definition: ASSISTANT_CHANNEL_OVERLAY_SURFACE,
-        entry: './surface/entry.js',
-        export: 'assistantChannelOverlaySurface',
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountAssistantChannelOverlay',
       }),
     );
   },
