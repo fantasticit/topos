@@ -602,11 +602,19 @@ PLAYWRIGHT_MODULE="$(pwd)/packages/topos-app/node_modules/playwright" \
 
 ## 12. app surface
 
-### 12.1 为什么不用主 realm 动态 import
+### 12.1 主 realm 动态 import：只给内置插件，按完全信任对待
+
+> **修订（2026-10-13，§23.30 裁决）**：本节原标题「为什么不用主 realm 动态 import」、原结论「一律改用独立
+> realm」已被 §23.30 部分撤销。下文第一段保留为原始论证，结论以本节末尾与 §23.30 为准。
 
 当前运行时 UI 只是把插件 JS `import()` 到 app 同一个 realm。它既没有正式 surface 注册协议，也让
 插件拿到 `window`、`document` 和应用全部内存。继续沿用这条路，会在“零侵入”与“权限边界”之间
 二选一。本设计不接受伪隔离，因此改用真正独立 realm。
+
+修订后的结论：**不接受伪隔离**这一条不变，变的是适用范围。主 realm 动态 import（`execution: 'embedded'`）
+**不提供任何隔离**，因此只对与 App 同等信任的代码开放——即随应用发布的 bundled 插件（§23.2 之后这是唯一来源）；
+它要的是「正式 surface 注册协议」与「零侵入」，不再假装有权限边界。凡需要权限边界的场合（非内置来源，或内置插件
+里需要独立故障域的转录卡、输入区附加、会话浮层）仍走 §12.3 的独立 realm。
 
 ### 12.2 surface 清单
 
@@ -662,7 +670,11 @@ surface JS，只显示 app 根据静态 manifest 生成的通用状态页。即�
 
 ### 12.3 隔离与消息能力
 
-- 每个 surface 在 `<iframe sandbox="allow-scripts">` 中运行；首期不得加入 `allow-same-origin`、
+> **修订（2026-10-13，§23.30 裁决）**：下列条款约束 `execution: 'isolated'`（缺省执行域）。`embedded` 不在
+> iframe 里运行，下列「隔离」条款对它**不成立**：它只与 isolated 共用请求 schema、owner/session 校验与生命周期，
+> 而这些校验在同 realm 下只是 API 约定，不是安全边界（见 §23.30）。
+
+- 每个 isolated surface 在 `<iframe sandbox="allow-scripts">` 中运行；首期不得加入 `allow-same-origin`、
   `allow-forms`、`allow-popups`、`allow-top-navigation` 或 `allow-downloads`；
 - 因 sandbox 后 origin 为 opaque，首帧只用 `event.source + session nonce` 验证，并立即转交独占
   `MessagePort`；握手完成后关闭全局 `message` 监听，不能用 `event.origin` 冒充身份；
@@ -1817,6 +1829,10 @@ surface 和重连契约。browser-only 不在本 change 的实现或验收范围
 
 零侵入能做到，但插件获得主页面全部权限，且无法可靠卸载。闭包、CSP 与一次性票据都不是 realm
 隔离。否决。
+
+**修订（2026-10-13）**：对**非内置来源**仍然否决；对 bundled 插件由 §23.30 改为接受，前提与代价写在那里。
+上面那句「闭包、CSP 与一次性票据都不是 realm 隔离」原样成立——§23.30 正是因此把 embedded 定为完全信任，
+而不是把 port 当成边界。
 
 ### 让 core 认识每一种插件领域接口
 
@@ -4194,7 +4210,7 @@ Team 插件不得调用 App 私有函数，App 也不得静态 import Team 组�
 宽屏网格按可用宽度自动排 2–4 列，卡片不设固定裁切高度；窄屏退为单列。页面仍只有宿主正文一个滚动主人，详情弹层正文内部在
 短窗口滚动，背景页面不滚。弹层关闭后焦点回到原卡片；`prefers-reduced-motion` 下取消位移动画但保留遮罩、边界和焦点状态。
 
-### 23.30 整页插件界面改为协议注册的嵌入模块（S-APP-31，v1，2026-10-12，状态：初稿／待确认）
+### 23.30 整页插件界面改为协议注册的嵌入模块（S-APP-31，v1，2026-10-12；执行域裁决：已裁决（2026-10-13 用户裁决），UX 初稿：待确认）
 
 **根因裁决**：§12 的安全模型把「插件界面不能进入 App bundle」错误地收窄成「所有插件界面都必须在 iframe」。这两个命题
 并不等价。现有硬切把 `route`、页面级 `settings` 与转录内联界面放进同一种独立文档，直接切断了宿主的主题、字体、弹层根、
@@ -4206,18 +4222,40 @@ Team 插件不得调用 App 私有函数，App 也不得静态 import Team 组�
 
 1. `PluginSurfaceDeclaration` 新增闭集 `execution: 'embedded' | 'isolated'`，缺省 `isolated` 保持旧插件兼容；同信任、随应用发布的
    `route` 与页面级 `settings` 声明 `embedded`，转录卡片、输入框附加、会话浮层等需要独立故障或安全边界的界面继续声明
-   `isolated`。Host 对来源与槽位做 fail-closed 校验，第三方或未授信来源不得申请 `embedded`。
+   `isolated`。Host 对来源与槽位做 fail-closed 校验，非 `bundled` 来源一律不得申请 `embedded`（见下方「执行域安全裁决」）。
 2. 插件激活时仍由自己的 `registrar.register('surface', id, contribution)` 注册实现入口与导出名；manifest 只声明能力上限。Host
    只在同一 owner、同一 generation 的声明与贡献相符时签发短期 Surface 会话。App 不 import 插件包、不维护插件 id switch，
    也不接收包路径；它只拿到会话绑定的模块 URL、执行域与协议版本。
 3. `embedded` 入口是自包含 ESM，导出版本化 `mountPluginSurface(container, port)`。App 的通用加载器创建普通 DOM 容器并动态
-   import 签发模块；插件在容器内建立自己的 React root，卸载时返回 disposer。`port` 只暴露现有 schema 校验后的请求、主题、
-   topic 与生命周期能力，不暴露 App store、App React root、原始 sidecar transport 或文件系统对象。App bundle 中仍没有任何
+   import 签发模块；插件在容器内建立自己的 React root，卸载时返回 disposer。`port` 是**API 约定**：它只把现有 schema 校验后的
+   请求、主题、topic 与生命周期能力交给插件，App 不主动把 store、React root、原始 sidecar transport 或文件系统对象递给插件。
+   **这不是安全边界**——同一 realm 里插件模块不经 port 也够得着这些东西（见下方「执行域安全裁决」）。App bundle 中仍没有任何
    插件实现字节。
 4. `isolated` 继续使用 `<iframe sandbox="allow-scripts">` 与一次性 nonce / MessagePort。两种执行域共用同一套 Surface request
    dispatcher、session token、owner/generation 校验、加载/失败态与排空语义；区别只在模块装载和端口运输，不再复制业务协议。
 5. 嵌入模块资源继续由 Desktop 的 `topos-plugin:` 受控协议交付。Host 在每次请求重新核对 catalog 摘要、owner、generation、
    session 与包内路径；响应使用精确 MIME、`no-store`、`nosniff`。旧的无会话 `/plugin-asset/<id>/<path>` 不恢复。
+
+**执行域安全裁决（2026-10-13 用户裁决，正式）**：接受 `embedded`，并且**明确它是完全信任**，不是另一种隔离。
+
+- **前提**：§23.1–§23.5 已裁定「没有第三方插件」——旧 `toposKernel` 轨删除、`<TOPOS_HOME>/plugins/` 不参与 discovery、
+  运行时只装发行 catalog 选中的 bundled 插件。bundled 插件与 App 同仓、同发行、同签名，其代码与 App 自身代码地位相同，
+  对它们设防不改变攻击面：能改 bundled 插件字节的人同样能改 App 字节。
+- **embedded 等于完全信任**：插件模块经动态 `import()` 进入 App 主 realm、与 App 同源。它能直接拿到 `window`、`document`、
+  App 的全部内存（store、React 树、已建立的 sidecar 连接），以及 `window.__TAURI_INTERNALS__`——后者意味着
+  `invoke('mint_ticket')` 可以换一张握手票据，进而建立一条与 App 权限**一字不差**的完整控制面连接（见
+  `packages/topos-desktop/src-tauri/src/lib.rs` 的 `mint_ticket`）。
+- **同 realm 下 port 不是边界**：「port 不暴露 App store／原始 transport」「请求经同一份 schema、owner、session 校验」
+  只约束**守规矩的插件经 port 走的那条路**，用来保持协议形状、所有权归属与可替换性；它挡不住插件绕开 port。设计、spec、
+  代码注释与验收记录一律不得把它写成安全隔离。真正的安全门只有一道：**Host 只给 `source === 'bundled'` 的插件签发
+  embedded 会话**（`packages/topos-host/src/plugin-surface.ts`，用例以合成的非 bundled 目录条目证明该分支会拒绝）；App
+  目录解析同样整条丢弃非 bundled 来源的行。
+- **为什么可以接受**：在只有 bundled 来源的前提下，iframe 隔离防的是一个不存在的对手，代价却是真实的——主题、字体、
+  portal、滚动所有权全部断开（本节根因段）。权衡后选择同 realm。
+- **重新放开非内置来源时的硬条件**：将来若另立 change 放开任何非 bundled 来源（§23.2 的「未来真有第三方插件」），该来源的
+  插件**必须回到 `isolated`**；或者在放开之前，先给 `mint_ticket` 与全部 Tauri IPC 做**调用来源隔离**（例如按 webview／
+  frame 来源或 capability 作用域区分 App 自身与插件模块，使插件模块拿不到票据与原生命令），并重新评审本裁决。只改
+  `plugin.source` 判据、不做这两件之一，等于把第三方代码放进 App 的完全信任域。
 
 **UX 初稿**：S-APP-31 恢复 main 已建立的信息层级，而不恢复它的静态装配。页面标题、宿主正文与插件内容处于同一文档工作面；
 横向页边距只由 `--space-page-inline` 提供一次，纵向滚动只归宿主 `.body`，插件根不再设置 viewport 高度或页面级 padding；真实头像、

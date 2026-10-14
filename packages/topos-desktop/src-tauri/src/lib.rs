@@ -287,8 +287,10 @@ struct MintedTicket {
 ///
 /// 这是页面唯一的取证途径。它换来的那条连接与壳手里那把会话凭证换来的是同一条
 /// 控制面，**权限一字不差**——这条 invoke 买到的是"页面上不驻留长期凭证"，
-/// 不是"页面里的代码够不到控制面"。后者要一层真的隔离，本轮没做，裁决写在
-/// `topos-app/src/features/capabilities/data/plugin-surface.ts`。
+/// 不是"页面里的代码够不到控制面"。后者要一层真的隔离，本轮没做：主 realm 里的
+/// embedded 插件界面同样调得到这条命令，因此 embedded 只给内置插件、按完全信任对待；
+/// 放开非内置来源前必须先给这条命令与其余 IPC 做调用来源隔离。裁决写在
+/// `openspec/changes/topos-unified-plugin-boundary/design.md` §23.30「执行域安全裁决」。
 #[tauri::command]
 async fn mint_ticket(app: AppHandle) -> Result<String, String> {
   let Some(session) = session_of(&app) else {

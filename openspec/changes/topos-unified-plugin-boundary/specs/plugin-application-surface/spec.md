@@ -107,7 +107,14 @@ app SHALL 依据 manifest、management 与运行时句柄渲染通用界面槽�
 - **AND** app SHALL 动态加载该 URL，并调用版本化 `mountPluginSurface(container, port)`
 - **AND** 插件 SHALL 在通用容器内建立并卸载自己的渲染根，继承宿主文档的主题、字体、弹层根与滚动上下文
 - **AND** App SHALL NOT 获得或 import 插件组件、DTO、store、文案或包路径
-- **AND** UI port SHALL NOT 暴露 App store、App React root、原始 sidecar transport 或文件系统对象
+- **AND** UI port SHALL NOT 主动交出 App store、App React root、原始 sidecar transport 或文件系统对象（API 约定，不是安全边界）
+
+#### Scenario: embedded 执行域按完全信任对待
+
+- **GIVEN** 一个 surface 以 `execution: 'embedded'` 装入 App 主 realm
+- **THEN** 设计与实现 SHALL 视其与 App 自身代码同等信任：它能触及 `window`、`document`、App 全部内存与 `__TAURI_INTERNALS__`（含 `mint_ticket`）
+- **AND** port 的 schema / owner / session 校验 SHALL NOT 被描述或依赖为对该插件的安全隔离
+- **AND** host SHALL 只为 `source === 'bundled'` 的插件签发 embedded 会话；放开任何非 bundled 来源前 SHALL 先让该来源回到 `isolated`，或先为 `mint_ticket` 与 Tauri IPC 做调用来源隔离（design §23.30）
 
 #### Scenario: 隔离界面入口执行
 
@@ -119,7 +126,7 @@ app SHALL 依据 manifest、management 与运行时句柄渲染通用界面槽�
 
 #### Scenario: 未授信插件申请嵌入执行域
 
-- **GIVEN** 非随应用发布、摘要不匹配或未授信的插件声明 `execution: 'embedded'`
+- **GIVEN** 来源不是 `bundled`、摘要不匹配或未授信的插件声明 `execution: 'embedded'`
 - **WHEN** host 校验目录或签发 Surface 会话
 - **THEN** host SHALL fail closed，且不得向 App 签发模块 URL
 - **AND** SHALL NOT 静默降级为在主文档执行

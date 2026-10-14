@@ -1358,6 +1358,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   - [x] 知识库 owner 改为注册 embedded ESM；独立文档背景、viewport 壳与 iframe 边界退出生产路径，宿主仍是页边距和页面滚动的唯一 owner。真实 dev desktop 重启后空态背景连续、工具栏和空态只保留一层宿主边距；插件 28 份、179 条用例、类型与双模式构建通过。将执行域改回 `isolated` 的变异精确红 1 条并逐字节还原；App 未引入 Wiki 代码或特判。
 - [ ] Wire：开发桌面端逐页核对智能体、技能、MCP、Agent 运行时、Automation；亮／暗、1440px、390px、键盘、减少动态效果、弹层与右键菜单；记录加载时序与实现验收图。
 - [ ] 变异：至少破坏执行域来源判据、摘要校验、共享 dispatcher 与 disposer 各一次；记录精确红灯数量并逐字节还原。
+- [x] 执行域安全裁决落档（2026-10-13 用户裁决）：embedded = 完全信任、只给 bundled；§12.1 / §12.3 / §21 同步修订，port「不暴露 store／transport」改写为 API 约定而非安全边界；`lib.rs` `mint_ticket` 注释改指 §23.30。放开非内置来源前必须回到 isolated 或先做 IPC 调用来源隔离。
 
 ### S-APP-32 目录树状态切换布局稳定（2026-10-12）
 
