@@ -106,8 +106,8 @@ describe('插件路由：有一个够得着的去处', () => {
   it('primary 插件页只选中自己，不保留新建任务的选中态', () => {
     const view = render(
       <AppSidebar
-        additionalNav={[{ id: 'library', title: '我的文件', icon: null, primary: true }]}
-        state={sidebarState('library')}
+        additionalNav={[{ id: 'featured', title: '精选', icon: null, primary: true }]}
+        state={sidebarState('featured')}
         dispatch={vi.fn()}
         workspaces={[]}
       />,
@@ -117,7 +117,7 @@ describe('插件路由：有一个够得着的去处', () => {
       'false',
     );
     expect(
-      view.container.querySelector('[data-nav-route="library"]')?.getAttribute('data-active'),
+      view.container.querySelector('[data-nav-route="featured"]')?.getAttribute('data-active'),
     ).toBe('true');
   });
 
@@ -125,8 +125,8 @@ describe('插件路由：有一个够得着的去处', () => {
     const view = render(
       <AppSidebar
         additionalNav={[
-          { id: 'library', title: '我的文件', icon: null, primary: true },
-          { id: 'skills', title: '技能', icon: null, primary: true },
+          { id: 'featured', title: '精选', icon: null, primary: true },
+          { id: 'gallery', title: '图库', icon: null, primary: true },
           { id: 'calendar', title: '日历', icon: null },
         ]}
         state={sidebarState('launchpad')}
@@ -139,7 +139,7 @@ describe('插件路由：有一个够得着的去处', () => {
       [...view.container.querySelectorAll('[data-nav]')].map((node) =>
         node.getAttribute('data-nav'),
       ),
-    ).toEqual(['new', 'library', 'skills', 'catalog', 'more']);
+    ).toEqual(['new', 'featured', 'gallery', 'catalog', 'more']);
   });
 });
 
