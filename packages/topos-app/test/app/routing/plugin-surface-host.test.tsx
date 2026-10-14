@@ -122,6 +122,53 @@ describe('通用插件界面容器', () => {
     expect(dispose).toHaveBeenCalledTimes(1);
   });
 
+  it('新建任务的召唤提供方按发起界面的插件与其目录依赖裁决', async () => {
+    const onCreateConversation = vi.fn();
+    const outcomes: string[] = [];
+    const mount = vi.fn(async (_element: HTMLElement, client: { call: typeof call }) => {
+      for (const provider of ['@fixture/roster', '@fixture/unseen-plugin', '@fixture/stranger']) {
+        outcomes.push(
+          await client
+            .call('conversation.create', { summon: { provider, id: 'lead' }, prompt: '开始' })
+            .then(
+              () => `${provider}:accepted`,
+              () => `${provider}:rejected`,
+            ),
+        );
+      }
+      return () => undefined;
+    });
+    const call = vi.fn(async (method: string, _input?: object): Promise<unknown> =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/surface.js',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+            execution: 'embedded',
+            exportName: 'mountPluginSurface',
+          }
+        : {},
+    );
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(call)}
+        loadModule={async () => ({ mountPluginSurface: mount })}
+        onCreateConversation={onCreateConversation}
+        surface={{ ...surface, execution: 'embedded', ownerDependencies: ['@fixture/roster'] }}
+      />,
+    );
+
+    await waitFor(() => expect(outcomes).toHaveLength(3));
+    expect(outcomes).toEqual([
+      '@fixture/roster:accepted',
+      '@fixture/unseen-plugin:accepted',
+      '@fixture/stranger:rejected',
+    ]);
+    expect(onCreateConversation).toHaveBeenCalledTimes(2);
+  });
+
   it('只凭目录 surface 请求短期会话，并创建仅 allow-scripts 的 iframe', async () => {
     const call = vi.fn(async () => ({
       path: '/plugin-surface/opaque/dist/surface.html',

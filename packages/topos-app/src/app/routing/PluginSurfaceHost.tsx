@@ -33,7 +33,6 @@ import { useSurfaceOwnRoutes, useSurfacePanelOpener } from './plugin-surface-pan
 import {
   performConversationRequest,
   performWorkspaceRequest,
-  type ConversationSurfaceRequest,
   type WorkspaceSurfaceRequest,
 } from './plugin-surface-requests.js';
 import {
@@ -209,7 +208,7 @@ function performRequest(
     return Promise.resolve({ accepted: true });
   }
   if (parsed.capability.startsWith('conversation.')) {
-    return performConversationRequest(bridge, platform, parsed as ConversationSurfaceRequest);
+    return performConversationRequest(bridge, platform, parsed, surface);
   }
   if (parsed.capability.startsWith('input-request.')) {
     return performInputRequest(

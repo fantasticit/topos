@@ -139,4 +139,30 @@ describe('通用插件目录', () => {
       row.id,
     ]);
   });
+  it('界面带上所属插件声明的依赖，供新建任务时裁决召唤提供方', () => {
+    const row = {
+      id: '@fixture/owner',
+      version: '1.0.0',
+      digest: 'sha256:fixture',
+      source: 'bundled',
+      state: 'active',
+      capability: { title: '依赖夹具', description: '带依赖。', icon: null },
+      surfaces: [
+        {
+          id: 'fixture-route',
+          title: '夹具页面',
+          icon: 'puzzle',
+          slot: 'route',
+          layout: 'workspace',
+          lifecycle: 'runtime',
+        },
+      ],
+    };
+
+    const [withDeps] = pluginCatalogRowsOf([{ ...row, dependencies: ['@fixture/roster'] }]);
+    const [withoutDeps] = pluginCatalogRowsOf([row]);
+
+    expect(withDeps?.surfaces[0]?.ownerDependencies).toEqual(['@fixture/roster']);
+    expect(withoutDeps?.surfaces[0]?.ownerDependencies).toBeUndefined();
+  });
 });

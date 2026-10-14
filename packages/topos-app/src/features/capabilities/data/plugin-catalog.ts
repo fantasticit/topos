@@ -76,6 +76,11 @@ export interface PluginCatalogSurface {
   readonly visibleWhen?: (typeof VISIBILITIES)[number] | undefined;
   /** 所属插件清单声明的主题；界面只能订阅这里列出的，缺省即一个都不能订阅。 */
   readonly topics?: readonly string[] | undefined;
+  /**
+   * 所属插件声明依赖的插件 id（含可选依赖）。界面经 `conversation.create` 带召唤对象时，
+   * 提供方只许是本插件、这里列出的依赖或平台自己的专家包（design §23.30）。
+   */
+  readonly ownerDependencies?: readonly string[] | undefined;
   /** route 槽：`primary` 即入口进侧栏一级（design §23.19 裁决 1），此时 `order` 有值。 */
   readonly navPlacement?: 'primary' | undefined;
   /** composer-addon 槽（inline）：画在输入框上方（缺省）、框内顶部或框内底部。 */
@@ -201,7 +206,12 @@ function hostingOf(
 
 function surfaceOf(
   value: unknown,
-  owner: { readonly id: string; readonly state: PluginCatalogState; readonly topics: string[] },
+  owner: {
+    readonly id: string;
+    readonly state: PluginCatalogState;
+    readonly topics: string[];
+    readonly dependencies: string[];
+  },
 ): PluginCatalogSurface | null {
   const row = recordOf(value);
   if (row === null) {
@@ -245,6 +255,7 @@ function surfaceOf(
     ...settings,
     ...placement,
     topics: owner.topics,
+    ...(owner.dependencies.length === 0 ? {} : { ownerDependencies: owner.dependencies }),
   };
 }
 
@@ -273,7 +284,8 @@ function catalogRowOf(value: unknown): PluginCatalogRow | null {
     return null;
   }
   const topics = stringsOf(row.topics);
-  const owner = { id: row.id, state, topics };
+  const dependencies = stringsOf(row.dependencies);
+  const owner = { id: row.id, state, topics, dependencies };
   const surfaces = (Array.isArray(row.surfaces) ? row.surfaces : []).flatMap((surface) => {
     const parsed = surfaceOf(surface, owner);
     return parsed === null ? [] : [parsed];
@@ -295,7 +307,7 @@ function catalogRowOf(value: unknown): PluginCatalogRow | null {
     controls,
     topics,
     surfaces,
-    dependencies: stringsOf(row.dependencies),
+    dependencies,
     fileSources: catalogFileSourcesOf(
       row.fileSources,
       controls,

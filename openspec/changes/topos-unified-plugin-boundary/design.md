@@ -4257,6 +4257,12 @@ Team 插件不得调用 App 私有函数，App 也不得静态 import Team 组�
   frame 来源或 capability 作用域区分 App 自身与插件模块，使插件模块拿不到票据与原生命令），并重新评审本裁决。只改
   `plugin.source` 判据、不做这两件之一，等于把第三方代码放进 App 的完全信任域。
 
+**`conversation.create` 的召唤归属（2026-10-13）**：插件界面经 `conversation.create` 带 `summon` 新建任务时，App 的通用
+请求裁决只放行 `summon.provider` 为**发起界面所属插件自己**、**该插件清单声明依赖的插件**（目录行 `dependencies`，含可选依赖），
+或平台自己的 `expert-package`（不属于任何插件，任何 runtime 界面经 `catalog.read` 本就读得到）；其余一律以明确错误拒绝、不触达
+平台。「有权使用」即「声明了依赖」：召唤目录对界面是公开可读的，但以别家插件的身份发起召唤必须经清单显式声明。这条判据对
+embedded 与 isolated 一视同仁；对 embedded 而言它同样只是 API 约定（见上一段）。
+
 **UX 初稿**：S-APP-31 恢复 main 已建立的信息层级，而不恢复它的静态装配。页面标题、宿主正文与插件内容处于同一文档工作面；
 横向页边距只由 `--space-page-inline` 提供一次，纵向滚动只归宿主 `.body`，插件根不再设置 viewport 高度或页面级 padding；真实头像、
 长摘要、弹层与焦点环由 owner 自己渲染，但继承同一主题与 portal 文档。定时任务空态不再出现暗色矩形。窄窗口保持同一信息顺序，
