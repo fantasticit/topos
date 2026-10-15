@@ -104,8 +104,10 @@ describe('工作项插件经通用宿主边界接线', () => {
     const enabledSystem = JSON.stringify(
       enabled.messages.find((message) => message.role === 'system'),
     );
-    expect(enabledSystem).toContain('工作项是一棵树，不是一张平铺清单');
-    expect(enabledSystem).toContain('需要审批的工作项，顺序是');
+    // 结构判据：两节的标题与第一件工具名，不钉具体句子（句子随改字漂移，节与工具不随）。
+    expect(enabledSystem).toContain('## 工作项');
+    expect(enabledSystem).toContain('## 审批');
+    expect(enabledSystem).toContain('`work_create`');
 
     const disabled = await modelRequest(true);
     expect(
@@ -114,7 +116,7 @@ describe('工作项插件经通用宿主边界接线', () => {
     const disabledSystem = JSON.stringify(
       disabled.messages.find((message) => message.role === 'system'),
     );
-    expect(disabledSystem).not.toContain('工作项是一棵树，不是一张平铺清单');
-    expect(disabledSystem).not.toContain('需要审批的工作项，顺序是');
+    expect(disabledSystem).not.toContain('## 工作项');
+    expect(disabledSystem).not.toContain('## 审批');
   });
 });
