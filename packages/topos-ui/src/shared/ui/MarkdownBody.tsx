@@ -1,0 +1,265 @@
+import type { ReactNode } from 'react';
+import { Streamdown, defaultRemarkPlugins } from 'streamdown';
+import 'streamdown/styles.css';
+
+import { useColorScheme } from '../theme/use-scheme.js';
+import { MarkdownImage } from './MarkdownImage.js';
+import { createLazyCodePlugin } from './lazy-code-plugin.js';
+import { createLazyMermaidPlugin } from './lazy-mermaid-plugin.js';
+import { isFigureParagraph } from './markdown-figure.js';
+import { liveSegmentsOf } from './markdown-live-segments.js';
+import {
+  remarkAgentLineBreaks,
+  remarkDropEmptyCode,
+  remarkTrimAutolinks,
+} from './markdown-remark.js';
+import {
+  MarkdownLink,
+  MentionInlineCode,
+  MentionListItem,
+  MentionParagraph,
+} from './MentionText.js';
+
+/**
+ * 转录里的 markdown。
+ *
+ * 三样东西是**接线**，不是装饰：
+ *
+ *  1. **代码高亮**（`@streamdown/code`，内核是 Shiki）。此前这里用一个自制的 `pre`
+ *     顶掉了 Streamdown 的代码块，于是满屏代码全是同一种灰——那次改动要解决的是
+ *     "短代码下面空出 200px"，代价却是把高亮一起丢了。空白那件事现在由
+ *     `app-transcript.module.css` 里那条 `contain-intrinsic-size` 覆盖治住。
+ *  2. **Mermaid 图**（`@streamdown/mermaid`）。模型画流程图、时序图用的就是它，
+ *     不接的话用户看到的是一段 `graph TD` 源码。
+ *  3. **两套主题跟着界面走**。Shiki 一次出两套色（亮/暗都写进 token 的行内样式），
+ *     Mermaid 只认一个 `theme`——所以它必须知道现在是哪一套，而这个事实在根节点的
+ *     `data-scheme` 上（`useColorScheme`）。
+ *
+ * 插件实例**建在模块级**：它们内部各自缓存高亮器与 mermaid 实例，每次渲染重建一个
+ * 等于把缓存扔掉，一屏十几个代码块就会重复初始化十几次。
+ */
+// 高亮插件用自己那一份：shiki 核心上色时才加载，理由在 `lazy-code-plugin.ts`。
+const CODE_PLUGIN = createLazyCodePlugin({ themes: ['github-light', 'github-dark'] });
+// 图表插件用自己那一份：mermaid 本体画图时才加载，理由在 `lazy-mermaid-plugin.ts`。
+const MERMAID_PLUGIN = createLazyMermaidPlugin();
+/*
+ * **传给 `Streamdown` 的非原始值钉成模块常量。**
+ *
+ * 它的 `memo` 比较器按**引用**比 `shikiTheme` 与 `plugins`。在 JSX 里现写字面量，
+ * 那道 memo 就永远不命中：流式输出每来一个 delta，转录里每一条历史回复都整段重新
+ * 解析一遍。实测 60 轮的会话每个 delta 重渲 66ms，两处都钉住之后 9ms（只钉一处
+ * 仍是 65ms）。用例在 `test/shared/ui/markdown-rerender.test.tsx`。
+ */
+const SHIKI_THEMES: ['github-light', 'github-dark'] = ['github-light', 'github-dark'];
+const LIVE_PLUGINS = {};
+/*
+ * **定稿的插件表按深浅色各一份。** 两份装的是同一组插件实例，身份各自稳定；Streamdown
+ * 的比较器不看 `mermaid` 配置，只看 `plugins` 的身份——只留一份的话，切换深浅色时它
+ * 跳过重渲，已经画出来的图停在旧主题（`markdown-mermaid-scheme.test.tsx`）。
+ */
+const STATIC_PLUGINS_LIGHT = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
+const STATIC_PLUGINS_DARK = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
+
+/**
+ * **默认那两条要自己带上。**
+ *
+ * `remarkPlugins` 不是追加而是**替换**——传了这个属性，Streamdown 自己那份
+ * （`gfm` 与 `codeMeta`）就一条都不装了，表格、删除线、任务列表当场全没。
+ * 所以先把它导出的默认表摊开，再接自己这两条；顺序也是它要的：`gfm` 先跑。
+ *
+ * 摆在模块级：这个数组每渲染一次新建一个，Streamdown 内部按引用记忆化的那几处
+ * （`remarkPlugins` 进了 `Block` 的比较条件）就每帧全部失效。
+ */
+const REMARK_PLUGINS = [
+  ...Object.values(defaultRemarkPlugins),
+  remarkAgentLineBreaks,
+  remarkDropEmptyCode,
+  /*
+   * **排在 `gfm` 后面**：它收拾的正是 `gfm` 自动链接留下的烂摊子（地址把后面的中文
+   * 正文一起吃了），跑在前面就什么都看不到——那时树上还没有 `link` 节点。
+   */
+  remarkTrimAutolinks,
+];
+
+/** 与 `tokens.css` 同一个字体栈：图里的字和正文不该是两种字。 */
+const DIAGRAM_FONT = 'var(--font), ui-sans-serif, system-ui, sans-serif';
+
+/*
+ * **组件表同样钉成模块常量**，而且这一条比上面那几格更要紧。
+ *
+ * Streamdown 每次拿到新的组件表，都会给 `code` 现包一层新组件（它要把 `inlineCode`
+ * 分流出去）。组件类型一换，React 就把代码块整块卸载重挂——流式中那一段每来一个
+ * delta，里面已经写完的代码块就闪一次（实测 4 个 delta 4 次）。用户原话：「模型还在
+ * 回复消息的时候 codeblock……会闪烁。」
+ */
+const COMPONENTS = {
+  p: MarkdownParagraph,
+  li: MentionListItem,
+  inlineCode: MentionInlineCode,
+  /*
+   * **链接必须自己接管。** Streamdown 默认把它渲染成一个带 Tailwind 类的
+   * `<button>`——本仓没有 Tailwind，那串类不生效；而按钮的点击会
+   * `window.open(url, '_blank')`，在桌面壳里就是弹出一个新窗口。
+   * 语义也一并丢了（右键没有「复制链接地址」）。理由全文在 `MarkdownLink` 上。
+   */
+  a: MarkdownLink,
+  /* 图片也必须自己接管：那层壳固定带一颗下载按钮，理由全文在 `MarkdownImage` 上。 */
+  img: MarkdownImage,
+};
+const PLAIN_EMAIL_COMPONENTS = { ...COMPONENTS, a: PlainEmailLink };
+
+interface MarkdownBodyProps {
+  text: string;
+  live: boolean;
+  animating?: boolean;
+  plainEmailLinks?: boolean;
+}
+
+/**
+ * **流式中的长正文分段交给 Streamdown**，定稿之后仍是一整份。
+ *
+ * 每来一个增量，整段都要重新切块、重新协调：40k 字符时一个增量 66ms，思考流陷入循环
+ * 时页面就此卡死。分段之后前面各段文本不变，被 Streamdown 的 memo 整段跳过，每个增量
+ * 只重新解析尾段（`markdown-live-segments.ts`，用例 `markdown-live-cost.test.tsx`）。
+ *
+ * 段与段之间的边距由两个修饰类接上（`markdown.css`）：各段根节点的首尾子元素原本被
+ * 清零边距，分段处不清，排出来与整段一样。
+ */
+export function MarkdownBody(props: MarkdownBodyProps): ReactNode {
+  const segments = props.live ? liveSegmentsOf(props.text) : [props.text];
+  if (segments.length === 1) {
+    return <MarkdownFlow {...props} className="markdown-flow" />;
+  }
+  const last = segments.length - 1;
+  return (
+    <div>
+      {segments.map((segment, index) => (
+        <MarkdownFlow
+          // 边界稳定（`liveSegmentsOf`），第几段就是这一段的身份。
+          key={index}
+          {...props}
+          text={segment}
+          animating={index === last && props.animating === true}
+          className={segmentClassOf(index, last)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function segmentClassOf(index: number, last: number): string {
+  return [
+    'markdown-flow',
+    ...(index > 0 ? ['markdown-flow-after'] : []),
+    ...(index < last ? ['markdown-flow-before'] : []),
+  ].join(' ');
+}
+
+function MarkdownFlow(props: MarkdownBodyProps & { className: string }): ReactNode {
+  const dark = useColorScheme() === 'dark';
+  const staticPlugins = dark ? STATIC_PLUGINS_DARK : STATIC_PLUGINS_LIGHT;
+  return (
+    <Streamdown
+      className={props.className}
+      mode={props.live ? 'streaming' : 'static'}
+      parseIncompleteMarkdown={props.live}
+      isAnimating={props.animating === true}
+      /*
+       * **只开代码块的复制，别的控件一律不开。**
+       *
+       * 转录那一层的「复制」拷的是整轮回复，而用户要的常常是其中一段代码——代码块自带
+       * 横向滚动，长行手动拖选拖不全。
+       *
+       * 下载 / 全屏 / 表格那几档仍然关着：它们按 Tailwind 排版（本仓没有 Tailwind），
+       * 开出来是一排没有边框没有间距的裸按钮——那正是这里当初把 `controls` 整个关掉的
+       * 原因。复制这一颗的样式由 `markdown.css` 自己补。
+       *
+       * **不走"接管 `pre` / `code` 自己画一个"那条路**：实测两条都不成立——接管 `code`
+       * 会拆掉 `pre > code` 那层标准嵌套，接管 `pre` 会**顶掉 Shiki 的高亮壳**
+       * （`transcript-code.test.ts` 那条「代码块交给 Streamdown 的高亮壳」当场变红），
+       * 而代码高亮比一颗按钮重要得多。
+       */
+      controls={{ code: { copy: true, download: false }, table: false, mermaid: false }}
+      /*
+       * 按钮的 `title` 是它读屏与悬停时唯一的说明，缺省是英文的 "Copy Code"。
+       * 只覆盖用得上的那一条：整张表抄下来的话，下次它加一个键我们这份就悄悄过期了。
+       */
+      translations={{ copyCode: '复制代码' } as never}
+      lineNumbers={false}
+      /* 两条变换各自的理由写在 `markdown-remark.ts` 上，都是冲着"外部程序写的正文"去的。 */
+      remarkPlugins={REMARK_PLUGINS}
+      components={props.plainEmailLinks ? PLAIN_EMAIL_COMPONENTS : COMPONENTS}
+      /*
+       * **流式期间不挂高亮，定稿之后才挂。**
+       *
+       * `@streamdown/code` 的缓存键里带着 `code.length` 与末尾 100 字符
+       * （它 `dist` 里那个 `x()`）——流式时每多一个字符键就变、缓存永不命中，
+       * `highlight()` 当帧返回 `null`（这一帧没有高亮），异步算完再回调塞进去。
+       * 于是**每个字符都走一遍「无色 → 有色」**，屏幕上就是代码块一直在闪。
+       *
+       * 实测：74 字符的代码逐字符喂进去，74 帧里当帧拿到结果的次数是 **0**；
+       * 内容不变时重复 5 次全部命中。所以不是"高亮慢"，是"流式的每一帧对它
+       * 都是全新内容"——这条在插件那一侧改不了，只能不在那个阶段用它。
+       *
+       * 代价是流式时代码没有颜色。换来的是它**稳定**：定稿那一刻一次上色，
+       * 只跳一次，且跳在用户本来就在等的那个节点上。
+       *
+       * **Mermaid 一起关，而且它更该关**：那个插件（`@streamdown/mermaid`）连缓存
+       * 都没有，每一帧都真跑一次 `mermaid.render()`——而流式中途的图定义大多是
+       * 半截的，`suppressErrorRendering` 把失败吞掉，屏幕上就是一张图反复出现又
+       * 消失。一次完整渲染的代价也远大于一次高亮。定稿之前先让用户看着源码长出来。
+       */
+      plugins={props.live ? LIVE_PLUGINS : staticPlugins}
+      shikiTheme={SHIKI_THEMES}
+      mermaid={{
+        config: {
+          theme: dark ? 'dark' : 'default',
+          fontFamily: DIAGRAM_FONT,
+          /*
+           * 图里的字要和正文一个量级。Mermaid 的缺省是 16px，摆在 14px 的正文旁边，
+           * 一张时序图会比它要解释的那段话还抢眼。
+           */
+          themeVariables: { fontSize: '13px' },
+          // 图跟着容器宽度走：写死宽度的图在侧栏收起时会横向溢出。
+          flowchart: { useMaxWidth: true },
+          sequence: {
+            useMaxWidth: true,
+            actorFontSize: 13,
+            messageFontSize: 12,
+            noteFontSize: 12,
+          },
+        },
+      }}
+    >
+      {props.text}
+    </Streamdown>
+  );
+}
+
+type ParagraphProps = React.ComponentProps<typeof MentionParagraph>;
+
+/**
+ * **段落自己说清"我这一段就是一张图"。**
+ *
+ * 判据（以及为什么判在这一层）写在 `isFigureParagraph` 上；这里只负责把结论挂成
+ * `data-md-figure`，剩下的交给 `markdown.css`。`MentionParagraph` 把收到的属性原样
+ * 展开到 `<p>` 上（`domProps`），所以挂得上去。
+ *
+ * 那一处断言是为了绕开类型这一格：`HTMLAttributes` 不声明 `data-*`（JSX 只对内建元素
+ * 放行这类属性，对组件不放行），而运行时它一路直达 DOM。
+ */
+function MarkdownParagraph(props: ParagraphProps): ReactNode {
+  if (!isFigureParagraph(props.node)) {
+    return <MentionParagraph {...props} />;
+  }
+  const marked = { ...props, 'data-md-figure': '' } as ParagraphProps;
+  return <MentionParagraph {...marked} />;
+}
+
+function PlainEmailLink(props: React.ComponentProps<typeof MarkdownLink>) {
+  return props.href?.startsWith('mailto:') ? (
+    <span>{props.children}</span>
+  ) : (
+    <MarkdownLink {...props} />
+  );
+}

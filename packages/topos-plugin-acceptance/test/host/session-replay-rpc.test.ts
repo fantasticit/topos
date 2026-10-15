@@ -9,8 +9,16 @@ import { appendFile } from 'node:fs/promises';
 import { openSessionLog } from '@topos/core';
 import type { ModelStreamChunk, ModelTransport, SessionEvent, TransportRequest } from '@topos/core';
 import type { SessionReplay } from '@topos/core/observability';
-import { MEMORY_CONTEXT_EVENT, memoryContextEvent } from '@topos/plugin-memory';
-import { childSessionIdOf } from '@topos/plugin-subagent';
+import { pluginKeyOf } from '@topos/plugin-contract';
+import { WORK_INJECTED_EVENT, workInjectedEvent } from '@topos/plugin-work';
+import {
+  COMPACTION_FINISHED_EVENT,
+  COMPACTION_STARTED_EVENT,
+  COMPACTION_SUMMARY_EVENT,
+  compactionFinishedEvent,
+  compactionStartedEvent,
+  compactionSummaryEvent,
+} from '@topos/plugin-context';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
@@ -32,7 +40,7 @@ import {
 let plugins: OfficialPluginRuntimeFixture;
 
 beforeAll(async () => {
-  plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-memory']));
+  plugins = await startOfficialPluginRuntimeFixture(new Set<string>());
 });
 
 afterAll(async () => {
@@ -185,25 +193,28 @@ describe('session.replay', () => {
     const contextPlugins = await startOfficialPluginRuntimeFixture(
       new Set(['@topos/plugin-context', '@topos/plugin-work']),
     );
-    const events = [
+    const events: readonly SessionEvent[] = [
       { type: 'run.model', runId: 'r1', model: 'demo' },
-      {
-        type: 'compaction.started',
+      compactionStartedEvent({
         compactionId: 'cmp-1',
         lifecycleId: 'life-1',
         candidateSeq: 2,
         throughSeq: 1,
         instruction: '整理历史',
-      },
-      { type: 'compaction.summary', summary: '完整摘要', replacesThroughSeq: 1 },
-      {
-        type: 'compaction.finished',
-        compactionId: 'cmp-1',
-        outcome: 'completed',
-        summarySeq: 3,
-      },
+      }),
+      compactionSummaryEvent({ text: '完整摘要', replacesThroughSeq: 1 }),
+      compactionFinishedEvent({ compactionId: 'cmp-1', outcome: 'completed', summarySeq: 3 }),
       { type: 'run.settled', runId: 'r1', status: 'ok', usage: usageOf(1), steps: 1 },
-    ] as const satisfies readonly SessionEvent[];
+    ];
+    const neutral = [
+      ['other', COMPACTION_STARTED_EVENT],
+      ['other', COMPACTION_SUMMARY_EVENT],
+      ['other', COMPACTION_FINISHED_EVENT],
+    ];
+    const neutralOf = (entries: SessionReplay['runs'][number]['entries'] | undefined) =>
+      entries?.map((entry) =>
+        entry.kind === 'other' ? [entry.kind, entry.extType] : [entry.kind],
+      );
     try {
       await platformWithHost(
         async (host) => {
@@ -213,15 +224,7 @@ describe('session.replay', () => {
           const replayed = resultOf<ReplayResult>(
             await replay(host, { sessionId: 'empty-catalog-context-replay' }),
           );
-          expect(
-            replayed.replay.runs[0]?.entries.map((entry) =>
-              entry.kind === 'other' ? [entry.kind, entry.eventType] : [entry.kind],
-            ),
-          ).toEqual([
-            ['other', 'compaction.started'],
-            ['other', 'compaction.summary'],
-            ['other', 'compaction.finished'],
-          ]);
+          expect(neutralOf(replayed.replay.runs[0]?.entries)).toEqual(neutral);
         },
         { pluginCatalog: [] },
       );
@@ -234,25 +237,36 @@ describe('session.replay', () => {
           const active = resultOf<ReplayResult>(
             await replay(host, { sessionId: 'context-replay' }),
           );
-          expect(active.replay.runs[0]?.entries.map((entry) => entry.kind)).toEqual([
-            'compaction-lock',
-            'compaction-summary',
-            'compaction-lock',
+          const owned = active.replay.runs[0]?.entries ?? [];
+          expect(owned.map((entry) => entry.kind)).toEqual(['presented', 'presented', 'presented']);
+          // owner 由平台按注册者填写；诊断页说明一行取「标题 · 摘要 · 状态」，正文取文本块。
+          expect(
+            owned.map((entry) =>
+              entry.kind === 'presented'
+                ? [entry.owner, entry.display.tag, entry.display.title, entry.display.summary]
+                : [],
+            ),
+          ).toEqual([
+            [
+              pluginKeyOf('@topos/plugin-context'),
+              '压缩过程',
+              '开始',
+              '折叠第 1 条及之前的对话（原定第 2 条，为不切断工具调用而回退）',
+            ],
+            [
+              pluginKeyOf('@topos/plugin-context'),
+              '压缩摘要',
+              '取代了第 1 条之前的对话',
+              '完整摘要',
+            ],
+            [pluginKeyOf('@topos/plugin-context'), '压缩过程', '结束', '完成'],
           ]);
 
           await contextPlugins.host.revoke();
           const revoked = resultOf<ReplayResult>(
             await replay(host, { sessionId: 'context-replay' }),
           );
-          expect(
-            revoked.replay.runs[0]?.entries.map((entry) =>
-              entry.kind === 'other' ? [entry.kind, entry.eventType] : [entry.kind],
-            ),
-          ).toEqual([
-            ['other', 'compaction.started'],
-            ['other', 'compaction.summary'],
-            ['other', 'compaction.finished'],
-          ]);
+          expect(neutralOf(revoked.replay.runs[0]?.entries)).toEqual(neutral);
         },
         {
           pluginCatalog: contextPlugins.host.catalog,
@@ -264,27 +278,27 @@ describe('session.replay', () => {
     }
   });
 
-  it('Work 的冻结 v1 回放在空 catalog、owner 活动与撤销后保持 canonical', async () => {
+  it('Work 注入回放只在 owner 活动时出 presented，空 catalog 与撤销后降为通用条目', async () => {
     const workPlugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-work']));
+    const injected = workInjectedEvent({ text: '当前工作项', workIds: ['work-1', 'work-2'] });
     const events = [
       { type: 'run.model', runId: 'r1', model: 'demo' },
-      { type: 'work.injected', text: '当前工作项', workIds: ['work-1', 'work-2'] },
+      injected,
       { type: 'run.settled', runId: 'r1', status: 'ok', usage: usageOf(1), steps: 1 },
     ] as const satisfies readonly SessionEvent[];
+    const generic = {
+      kind: 'other',
+      seq: 2,
+      eventType: 'extension',
+      extType: WORK_INJECTED_EVENT,
+    };
     try {
       await platformWithHost(
         async (host) => {
           await openWorkspace(host);
           await writeSession(host, 'w1', 'work-empty', events);
           const empty = resultOf<ReplayResult>(await replay(host, { sessionId: 'work-empty' }));
-          expect(empty.replay.runs[0]?.entries).toEqual([
-            {
-              kind: 'work',
-              seq: 2,
-              text: '当前工作项',
-              workIds: ['work-1', 'work-2'],
-            },
-          ]);
+          expect(empty.replay.runs[0]?.entries).toEqual([generic]);
         },
         { pluginCatalog: [] },
       );
@@ -297,16 +311,23 @@ describe('session.replay', () => {
           const active = resultOf<ReplayResult>(await replay(host, { sessionId: 'work-replay' }));
           expect(active.replay.runs[0]?.entries).toEqual([
             {
-              kind: 'work',
+              kind: 'presented',
               seq: 2,
-              text: '当前工作项',
-              workIds: ['work-1', 'work-2'],
+              eventType: 'extension',
+              extType: WORK_INJECTED_EVENT,
+              owner: pluginKeyOf('@topos/plugin-work'),
+              display: {
+                title: '当前工作项',
+                tag: '任务清单',
+                state: '2 项',
+                blocks: [{ kind: 'text', text: '当前工作项', format: 'plain' }],
+              },
             },
           ]);
 
           await workPlugins.host.revoke();
           const revoked = resultOf<ReplayResult>(await replay(host, { sessionId: 'work-replay' }));
-          expect(revoked.replay.runs[0]?.entries).toEqual(active.replay.runs[0]?.entries);
+          expect(revoked.replay.runs[0]?.entries).toEqual([generic]);
         },
         {
           pluginCatalog: workPlugins.host.catalog,
@@ -391,47 +412,6 @@ describe('session.replay', () => {
         inputs: [100, 5],
         turns: [1, 1],
         durations: [1_234, 1_234],
-      });
-    });
-  });
-
-  it('组合根把扩展层的最小化投影器显式递给回放，记忆正文可渐进披露', async () => {
-    await withHost(async (host) => {
-      await openWorkspace(host);
-      const memoryText = '发布之前先核对迁移脚本';
-      await writeSession(host, 'w1', 's1', [
-        { type: 'run.model', runId: 'r1', model: 'demo' },
-        memoryContextEvent({
-          text: `<topos-memory-context>${memoryText}</topos-memory-context>`,
-          query: '怎么发布',
-          runId: 'r1',
-          turnId: 'r1:0',
-          records: [
-            {
-              id: 'memory-1',
-              revision: 1,
-              scope: 'workspace',
-              recall: 'relevant',
-              text: memoryText,
-              source: 'user',
-              reasons: ['lexical'],
-            },
-          ],
-          budget: { limitTokens: 512, usedTokens: 20, truncated: false },
-          fallback: [],
-        }),
-        { type: 'run.settled', runId: 'r1', status: 'ok', usage: usageOf(1), steps: 1 },
-      ]);
-
-      const result = resultOf<ReplayResult>(await replay(host, { sessionId: 's1' }));
-      const entry = result.replay.runs[0]?.entries.find(
-        (candidate) => candidate.kind === 'other' && candidate.extType === MEMORY_CONTEXT_EVENT,
-      );
-
-      expect(entry).toMatchObject({ extType: MEMORY_CONTEXT_EVENT });
-      expect(entry?.kind === 'other' ? entry.extensionPayload : undefined).toEqual({
-        records: [{ text: memoryText }],
-        degraded: false,
       });
     });
   });
@@ -529,61 +509,5 @@ describe('session.replay', () => {
     } finally {
       second.dispose();
     }
-  });
-
-  /**
-   * **派生会话直接就能回放，这条 RPC 一个字都不用改。**
-   *
-   * 这一条守的是一个**复用决定**：界面上那个「查看子代理执行记录」的入口读的就是
-   * 这条方法，落点是 `childSessionIdOf(父会话, 子代理)`。它成立的前提是
-   * `session.replay` 对派生会话**没有任何特殊处理**——`sessionReplay` 只按标识读那份
-   * 日志再折叠，而 `isDerivedSessionId` 那道过滤只长在 `session.list` 与统计遍历上。
-   *
-   * 没有这条用例，那个前提只是一次代码阅读的结论：哪天有人顺手在这条路上也加一道
-   * 「派生的不给看」（`session.list` 那道正是这么来的，理由还完全正当），界面上那个
-   * 入口会安静地变成一句错误，而 app 那一侧的用例全绿——它们喂的是替身。
-   */
-  it('子代理那条派生会话，用它自己的标识就回放得出来', async () => {
-    await withHost(async (host) => {
-      await openWorkspace(host);
-      const childId = childSessionIdOf('s1', 'sa-9');
-      await writeSession(host, 'w1', 's1', okRun('r1', 100));
-      await writeSession(host, 'w1', childId, okRun('r1-sub-sa-9', 7));
-
-      const result = resultOf<ReplayResult>(await replay(host, { sessionId: childId }));
-
-      // 回的是**子代理自己那次运行**，不是父会话那一次——两者的 runId 与用量都不同。
-      expect({
-        sessionId: result.sessionId,
-        runIds: result.replay.runs.map((one) => one.runId),
-        inputs: result.replay.runs.map((one) => one.tokens?.inputTokens),
-      }).toEqual({
-        sessionId: childId,
-        runIds: ['r1-sub-sa-9'],
-        inputs: [7],
-      });
-    });
-  });
-
-  /**
-   * **没派过子代理时是一份空回放，不是一条错误。**
-   *
-   * 界面据此把「这个子代理还没留下记录」与「日志坏了」分成两句话说，而两者的下一步
-   * 完全不同。合成一句的话，用户在子代理刚起来的那一两秒里会读到一条读取失败。
-   */
-  it('落点上一条日志都没有时给空回放，界面据此说"还没有记录"', async () => {
-    await withHost(async (host) => {
-      await openWorkspace(host);
-      await writeSession(host, 'w1', 's1', okRun('r1', 100));
-
-      const result = resultOf<ReplayResult>(
-        await replay(host, { sessionId: childSessionIdOf('s1', 'never-started') }),
-      );
-
-      expect({ events: result.replay.events, runs: result.replay.runs.length }).toEqual({
-        events: 0,
-        runs: 0,
-      });
-    });
   });
 });

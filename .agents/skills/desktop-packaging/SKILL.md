@@ -19,20 +19,6 @@ pnpm -r run build && pnpm -r run lint && pnpm -r run typecheck && pnpm -r run te
 
 撞上了就重跑一次：多半是抓到了另一个 agent 的中间态，几分钟后自己就好。
 
-## 打包前确认桌宠图集不是 LFS 指针
-
-`packages/topos-plugin-desktop-pet/assets/pets/**/*.webp` 由 Git LFS 管理。没装 git-lfs、或者装之前就
-`git worktree add` 出来的工作树，检出的是 132 字节的指针文本——vite 照样打进包里，**安装包装得上、
-桌宠加载不出来**，而本技能其余的 `file -b` 只查二进制，看不见它。
-
-```bash
-git lfs ls-files | grep -v ' \* '        # 必须没有输出：`-` 表示该文件只是指针
-find packages/topos-plugin-desktop-pet/assets/pets -type f -name '*.webp' -exec file -b {} + | sort -u
-                                          # 必须只有一种：RIFF (little-endian) data, Web/P image…
-```
-
-有输出或出现 `ASCII text`：`git lfs install && git lfs pull` 后重来。
-
 ## 一、macOS（原生，最省事）
 
 ```bash
@@ -41,7 +27,11 @@ TOPOS_TARGET_TRIPLE=aarch64-apple-darwin \
   pnpm exec tauri build --target aarch64-apple-darwin
 ```
 
-产物两个，都在 `src-tauri/target/aarch64-apple-darwin/release/` 下：`bundle/macos/象外.app` 与 `bundle/dmg/象外_<版本>_aarch64.dmg`。**落点随 `--target` 变**。
+产物两个，都在 `src-tauri/target/aarch64-apple-darwin/release/` 下：`bundle/macos/小搭.app` 与 `bundle/dmg/小搭_<版本>_aarch64.dmg`（产品名取 `tauri.conf.json` 的 `productName`，现为「小搭」）。**落点随 `--target` 变**。
+
+**本机链接会撞 SDK 欠账**：凡要链接的步骤临时带上
+`SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk`（原因见 CLAUDE.md「已知欠账」；
+别写进任何脚本）。§2 交叉编译同理。
 
 **macOS 原生包里那份 Node 是构建机自己的那个。** `nodeBinarySource()`
 （`build-sidecar.mjs`）先 `trim()` 再判空，**空串与纯空白也回退**，所以不给那个环境变量时，
@@ -85,7 +75,7 @@ TOPOS_TARGET_TRIPLE=aarch64-apple-darwin \
 签名这一层的坏法**不体现在二进制格式上**，`file -b` 全绿也照样起不来：
 
 ```bash
-A=".../bundle/macos/象外.app"
+A=".../bundle/macos/小搭.app"
 codesign --verify --deep --strict "$A"                 # 要退 0；报 "no resources" 就是没签
 codesign -dv --verbose=2 "$A" 2>&1 | grep Sealed       # 要有 Sealed Resources
 "$A/Contents/MacOS/topos-host" -e 'console.log(process.version)'   # 要打印版本，不是退 133
@@ -147,6 +137,11 @@ curl -fsSL https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.1
 
 Node 版本要与 CI 的 `NODE_VERSION` 对齐（见那份 workflow）。
 
+两个原生包「`pnpm install` 时就有」是因为根 `package.json` 的 `pnpm.supportedArchitectures`
+列了 `current` + `win32` / `x64`。sidecar 与 `plugin-catalog/` **都按目标三元组取料**
+（`buildSidecar` 把三元组传给 `stageSidecar` 与 `stagePluginCatalog`）；目标那一份没装时铺设当场报错，
+不会退回去装构建机那一份。
+
 ### 打
 
 ```bash
@@ -158,7 +153,9 @@ TOPOS_NODE_VERSION=v22.17.0 \
   pnpm exec tauri build --target x86_64-pc-windows-msvc --runner cargo-xwin
 ```
 
-产物：`src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/象外_<版本>_x64-setup.exe`。
+产物：`src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/小搭_<版本>_x64-setup.exe`。
+
+开打之前先 `rm -rf src-tauri/binaries`（理由见 §1）；`SDKROOT` 照 §1 带上。
 
 日志里这几条**是正常的**，别当成失败：
 
@@ -169,7 +166,7 @@ TOPOS_NODE_VERSION=v22.17.0 \
 **只要免安装版的话，最后一条失败是可以收下的**：macOS 上没有 `makensis.exe`，于是
 `failed to bundle project: failed to run command makensis.exe` ——**这一步之前 exe 已经
 链接好了**（日志上一行就是 `Built application at: .../topos-desktop.exe`），而绿色版要的
-三样料到这时全都齐了。想确认就看有没有那行 `Built application at:`，别看最后的退出码。
+四样料（主程序、`topos-host.exe`、`sidecar/`、`plugin-catalog/`）到这时全都齐了。想确认就看有没有那行 `Built application at:`，别看最后的退出码。
 
 ## 三、Windows 免安装版（绿色版）
 
@@ -179,19 +176,22 @@ Windows 上的 `topos-desktop.exe` **不是自包含的**，所以绿色版是�
 
 - `bundled_node()` → `current_exe().parent().join("topos-host.exe")`，即 **exe 同级**，文件名写死
 - `sidecar_entry()` → `BaseDirectory::Resource`，而 `tauri-utils` 的 `resource_dir_from` 里 **Windows 直接返回 exe 所在目录**
+- `bundled_plugin_catalog()` → 同样按 `BaseDirectory::Resource` 解析 `plugin-catalog`，且要求里面有 `plugin-catalog.json`；
+  找不到就不给后台服务传插件目录，**界面起得来、插件一个都没有**
 
-于是三样平铺在一起即可（与 NSIS 装出来的布局一致）：
+于是平铺在一起即可（与 NSIS 装出来的布局一致；以 `scripts/portable-package.mjs` 的
+`preparePortableStaging` 为准）：
 
 ```
-象外/
-  象外.exe         ← target/<triple>/release/topos-desktop.exe，可改名
+小搭-<版本>-windows-x64-portable/
+  小搭.exe         ← target/<triple>/release/topos-desktop.exe，可改名
   topos-host.exe   ← 同目录那个，名字不许改
-  sidecar/         ← 同目录那个整份
+  sidecar/         ← src-tauri/sidecar 整份
+  plugin-catalog/  ← src-tauri/plugin-catalog 整份（插件包 + 它们的 node_modules + plugin-catalog.json）
+  使用说明.txt     ← portableReadme() 生成，告诉用户别把 exe 单独拷走
 ```
 
-主程序可以改名（`bundled_node_name()` 写死找 `topos-host.exe`，与主程序叫什么无关）；**另外两样的名字不能动**。
-
-打完压成 zip，并在里面放一份说明——用户第一眼要知道"别把 exe 单独拷走"。
+主程序可以改名（`bundled_node_name()` 写死找 `topos-host.exe`，与主程序叫什么无关）；**其余几样的名字不能动**。
 
 ### 固定入口与输出目录
 
@@ -204,8 +204,9 @@ Windows 上的 `topos-desktop.exe` **不是自包含的**，所以绿色版是�
 ```
 
 这是刻意的门禁不是缺陷（脚本用 Windows 自带 `tar.exe` 跟随目录联接写 ZIP，那套机制本身
-只有 Windows 有）。**在 macOS 上要免安装版，走 §2 交叉编译出三样料，再照本节后面的布局
-规则自己收集**——布局由 Rust 侧的两条路径规则决定，与用什么工具打包无关。输出路径和
+只有 Windows 有）。**在 macOS 上要免安装版，走 §2 交叉编译出四样料，再直接调用
+`portable-package.mjs` 导出的 `preparePortableStaging` 铺 staging（它在 macOS 上用目录软链）、
+`validatePortableTree` 校验**——别手抄布局：手抄最容易漏掉的就是 `plugin-catalog/` 与 `使用说明.txt`。输出路径和
 文件名照下面这份，别另起一套。**压包那一步千万别直接 `zip -r`**：本章末尾
 「在 macOS 上压这个 zip」那节说明了为什么，踩进去打出来的是个中文名全乱的废包。
 
@@ -218,7 +219,7 @@ pnpm --filter topos-desktop package:portable
 产物固定落在：
 
 ```text
-packages/topos-desktop/src-tauri/target/portable/象外-<版本>-windows-x64-portable.zip
+packages/topos-desktop/src-tauri/target/portable/小搭-<版本>-windows-x64-portable.zip
 ```
 
 脚本会计算源码与 Release 产物的内容指纹；两边都没变时复用现有 Release，只重新生成
@@ -246,13 +247,13 @@ worktree 同时请求时串行执行，异常退出遗留的死进程锁会在�
 
 ### 在 macOS 上压这个 zip：文件名编码会把包直接废掉
 
-产品名「象外」是中文，而**macOS 自带的 `zip` 不写 UTF-8 文件名标记**（ZIP 通用位 11）。
+产品名「小搭」是中文，而**macOS 自带的 `zip` 不写 UTF-8 文件名标记**（ZIP 通用位 11）。
 它打出来的包在 Windows 上解压会得到乱码的文件夹名与主程序名，用户根本无从下手。
 **这一条不体现在任何 `file -b` 校验上**，本机 `unzip` 解出来也完全正常，只有到了
 Windows 才暴露。
 
 在本机验出这一位的办法是拿 Python 读（`flag_bits & 0x800`，见下）——它对未置位的名字
-按 **CP437** 回退解码，「象外」会打成 `Φ▒íσñû`。**别把这串当成 Windows 上会看到的样子**：
+按 **CP437** 回退解码，「小搭」会打成 `σ░ÅµÉ¡`。**别把这串当成 Windows 上会看到的样子**：
 资源管理器用的是系统 ANSI 代码页（简体中文是 GBK），乱得不一样。判据是那一位，
 不是某串具体的乱码。
 
@@ -261,19 +262,18 @@ Windows 才暴露。
 - `zip -UN=UTF8` —— Apple 改过的 Info-ZIP 3.0 不认：`short option 'N' not supported`
 - `ditto -c -k` —— 同样不写标记，而且它还会把顶层目录吃掉，只打里面的内容
 
-可用的是 Python 的 `zipfile`：非 ASCII 名字它会自动置上那一位。16454 个条目 / 345 MB
-实测 9 秒，比 `Compress-Archive` 那条路快得多：
+可用的是 Python 的 `zipfile`：非 ASCII 名字它会自动置上那一位，比 `Compress-Archive` 那条路快得多：
 
 **顶层目录名必须与正规脚本一致**：`portable-package.mjs` 的
-`folderName = `象外-${version}-windows-x64-portable``。手工收集时另起一个短名字
-（比如只叫 `象外`），包能用，但与 CI 产物对不上，拿到的人会以为下错了东西。
+`folderName = `小搭-${version}-windows-x64-portable``。手工收集时另起一个短名字
+（比如只叫 `小搭`），包能用，但与 CI 产物对不上，拿到的人会以为下错了东西。
 
 ```python
 import os, zipfile
 
-# 布局：<staging>/象外-0.0.1-windows-x64-portable/{象外.exe, topos-host.exe, sidecar/}
+# 布局：<staging>/小搭-0.0.1-windows-x64-portable/{小搭.exe, topos-host.exe, 使用说明.txt, sidecar/, plugin-catalog/}
 staging = ".../target/portable/stage"          # ← 内层文件夹的**父目录**
-folder  = "象外-0.0.1-windows-x64-portable"
+folder  = "小搭-0.0.1-windows-x64-portable"
 out     = ".../target/portable/" + folder + ".zip"
 
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
@@ -287,7 +287,7 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
 ```
 
 **`relpath` 的基准取错，就复刻了上面刚说的 `ditto` 那个毛病**：基准若给成
-`os.path.join(staging, folder)`，压出来的顶层直接是 `象外.exe` / `sidecar/`，
+`os.path.join(staging, folder)`，压出来的顶层直接是 `小搭.exe` / `sidecar/`，
 外壳没了——而 UTF-8 那道校验对它全绿，抓不出来。`followlinks=True` 是因为
 铺 staging 时可能用硬链接或目录联接。
 
@@ -306,13 +306,14 @@ bad = [i.filename for i in z.infolist()
 #    文件，压根不写目录条目，照字面找会得出"包是坏的"。
 tops = {n.split("/")[0] for n in names}
 
-# 3. 那四样在位；4. CRC 全对；5. 零个 macOS 垃圾
+# 3. 必需件在位（小搭.exe、topos-host.exe、使用说明.txt、sidecar/bin/topos-host.mjs、
+#    sidecar/sidecar.json、plugin-catalog/plugin-catalog.json、koffi win32 .node）；
+# 4. CRC 全对；5. 零个 macOS 垃圾
 z.testzip()
 ```
 
-`bad` 与 `testzip()` 都要是 `None`/空，`tops` 只有一项。再把 `象外.exe` /
-`topos-host.exe` / `koffi.node` 抽出来跑一遍 §四 的 `file -b`——**手工压包绕过了
-`package-portable.mjs` 的全部校验，这几步得自己补回来。**
+`bad` 与 `testzip()` 都要是 `None`/空，`tops` 只有一项。再解出来跑一遍 §四 的全包扫描——
+**手工压包绕过了 `package-portable.mjs` 的全部校验，这几步得自己补回来。**
 
 **`sort`、`cut` 这类命令在这里会报 `Illegal byte sequence`**，别拿它们做这道校验：
 不是中文名本身有问题，是 macOS 的 `unzip -l` 把名字打成了非法 UTF-8 字节。
@@ -328,7 +329,22 @@ file -b src-tauri/sidecar/node_modules/@koromix/koffi-win32-x64/win32_x64/koffi.
 cat src-tauri/sidecar/sidecar.json                    # triple 与 node 都必须和目标输入一致
 ```
 
-**一件 Mach-O 都不许有。** 绿色版还要多验一步：按上面那两条路径规则确认 `topos-host.exe` 与 `sidecar/bin/topos-host.mjs` 真的落在该在的位置。
+**一件 Mach-O 都不许有——范围是整个包，不只是上面几件。** `buildSidecar` 末尾有一道门禁
+（`scripts/native-binary-gate.mjs`）按文件头（Mach-O / PE / ELF，不看文件名）扫 `sidecar/`、
+`plugin-catalog/` 与本次放进 `binaries/` 的 Node，格式或架构与目标不符就让构建失败；打完仍要对
+**解出来的成品**再扫一遍，因为主程序与打包步骤在那道门禁之后：
+
+```bash
+find <解出的包根> -type f -print0 | xargs -0 file | grep -E 'Mach-O|ELF'   # Windows 包：必须无输出
+ls <包根>/plugin-catalog/node_modules/@koromix
+                                          # Windows x64 包：只该有 *-win32-x64
+```
+
+曾经撞到过：门禁加上之前，交叉打的 Windows 包里 `plugin-catalog/` 装着 darwin-arm64 的 sharp 与 koffi，
+win32-x64 的一件都没有——包打得出来、装得上，依赖原生模块的插件一激活就失败。
+
+绿色版还要多验一步：按上面那几条路径规则确认 `topos-host.exe`、`sidecar/bin/topos-host.mjs` 与
+`plugin-catalog/plugin-catalog.json` 真的落在该在的位置。
 
 **交叉打包时 `TOPOS_NODE_BINARY` 与 `TOPOS_NODE_VERSION` 必须成对提供。** 前者决定实际复制
 进包的目标平台 Node，后者写入 `sidecar.json`；自定义 Node 却不提供版本时，`buildSidecar`
@@ -344,4 +360,7 @@ cat src-tauri/sidecar/sidecar.json                    # triple 与 node 都必�
 ## 已知的坑
 
 - **NSIS 那份改不出免安装版**：`nsis` target 只出安装器，绿色版必须自己收集文件。
-- **`sidecar/` 有 80 MB 上下、6000 多个文件**（内置 Node + node_modules），zip 一次要点时间，别以为卡住了。
+- **包不小，zip 一次要点时间，别以为卡住了**：`plugin-catalog/` 带着全部发行插件的产物与运行期依赖，
+  免安装版 zip 有上万个条目。体积数字以 `openspec/changes/topos-unified-plugin-boundary/diagnostics/hardcut-desktop-acceptance.md` 的最新记录为准。
+- **插件目录只收 `package.json#files`**（外加 `package.json` 与 README / LICENSE）。插件运行期要读的文件
+  不在 `files` 里时，补进那个包的 `files`，别去放宽 staging。

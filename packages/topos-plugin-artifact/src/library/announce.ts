@@ -1,7 +1,7 @@
 /**
  * 发布宣告：**协议上那两个产物事件的唯一发出点**（design D8）。
  *
- * `artifact.published` 与 `artifact.superseded` 的投影函数早就写好了（`artifact/view.ts`），
+ * 发布帧与取代帧（`artifact/view.ts`，硬切 C3a 起是本插件命名空间下的两种 agent 事件）早就写好了，
  * 编解码往返也测过——但在此之前**没有任何生产路径会发出它们**。一个只在测试里
  * 出现过的事件，和没有这个事件的区别只在文档上：宿主界面里"这次跑出了什么"
  * 仍然只能等运行结束后去翻资料库。
@@ -18,18 +18,18 @@ import type { Artifact } from '../artifact/types.js';
 import type { PublishArtifactInput } from '../artifact/publish.js';
 import type { ArtifactPreviewInput } from '../artifact/view.js';
 import type { PreviewSeam } from '@topos/core';
-import type { ArtifactPublishedEvent, ArtifactSupersededEvent } from '@topos/core/protocol';
+import type { UnknownAgentEvent } from '@topos/core/protocol';
 
 import type { ArtifactLibrary } from './library.js';
 
 /**
  * 事件出口。
  *
- * 刻意只收这两种事件，而不是整个 `AgentEventSink`：本模块发不出别的东西，
- * 把出口写宽等于允许它将来悄悄发点别的。宿主那个更宽的 sink 照样传得进来
+ * 只收命名空间帧（`$unknown` 那一支），而不是整个 `AgentEventSink`：本模块发不出别的
+ * 东西，把出口写宽等于允许它将来悄悄发点别的。宿主那个更宽的 sink 照样传得进来
  * （接受更宽入参的函数可以顶替接受更窄入参的位置）。
  */
-export type ArtifactAnnouncer = (event: ArtifactPublishedEvent | ArtifactSupersededEvent) => void;
+export type ArtifactAnnouncer = (event: UnknownAgentEvent) => void;
 
 export interface AnnouncePublicationsOptions {
   readonly library: ArtifactLibrary;
@@ -72,7 +72,7 @@ export function announcePublications(options: AnnouncePublicationsOptions): Arti
       const summary = await previewOf(preview, artifact);
       emit(artifactPublishedEvent(artifact, summary));
       if (artifact.supersedes !== undefined) {
-        emit(artifactSupersededEvent(artifact.supersedes, artifact.id));
+        emit(artifactSupersededEvent(artifact.supersedes, artifact));
       }
       return artifact;
     },

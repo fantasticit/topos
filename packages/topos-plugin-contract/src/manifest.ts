@@ -1,5 +1,4 @@
 import {
-  PluginManifestError,
   type PluginCapabilityDeclaration,
   type PluginCatalogDeclaration,
   type PluginCliCommandDeclaration,
@@ -8,14 +7,23 @@ import {
   type PluginExpertDeclaration,
   type PluginExpertPackageMigrationDeclaration,
   type PluginProtocolVersion,
-  type PluginSurfaceDeclaration,
-  type PluginSurfaceLayout,
-  type PluginSurfaceLifecycle,
-  type PluginSurfaceSlot,
   type ToposPluginManifest,
 } from './types.js';
-import { parsePluginCompatDeclaration } from './compat-declaration.js';
-import { parseLegacyCliCompatibilities } from './legacy-cli-compatibility.js';
+import { parseDerivedSessionDeclarations } from './derived-session-declaration.js';
+import { parseFileSourceDeclarations } from './file-source-declaration.js';
+import { parseMentionSourceDeclarations } from './mention-source-declaration.js';
+import { parseMetricDeclarations } from './metric-declaration.js';
+import { parsePeerOnlyControls } from './peer-only-control-declaration.js';
+import {
+  arrayOf,
+  fail,
+  memberOf,
+  objectOf,
+  packagePathOf,
+  rejectUnknown,
+  stringOf,
+} from './manifest-fields.js';
+import { surfacesOf } from './surface-declaration.js';
 import { parsePluginMigrationDeclaration } from './migration-declaration.js';
 import { parseProcessCapabilityRequests } from './process-capability.js';
 import { parseToolDeclarations } from './tool-declaration.js';
@@ -23,7 +31,6 @@ import { parseToolDeclarations } from './tool-declaration.js';
 const DECLARATION_KEYS = [
   'protocol',
   'runtime',
-  'compat',
   'migration',
   'capability',
   'declares',
@@ -48,12 +55,12 @@ const CONTRIBUTION_KEYS = [
   'tools',
   'prompts',
   'controls',
+  'peerOnlyControls',
   'topics',
   'surfaces',
   'appActions',
   'catalogs',
   'cliCommands',
-  'legacyCliCompatibilities',
   'diagnostics',
   'events',
   'interceptors',
@@ -65,71 +72,20 @@ const CONTRIBUTION_KEYS = [
   'expertPackageProjections',
   'sessionProjections',
   'sessionPolicies',
+  'derivedSessions',
+  'metrics',
+  'fileSources',
+  'mentionSources',
+  'sessionInputs',
+  'summonProviders',
   'backgroundServices',
   'providedSlots',
   'consumedSlots',
 ] as const;
-const SURFACE_KEYS = [
-  'id',
-  'title',
-  'icon',
-  'slot',
-  'layout',
-  'entry',
-  'lifecycle',
-  'conversationVisibility',
-  'settingsPlacement',
-] as const;
-const SURFACE_SLOTS = [
-  'route',
-  'settings',
-  'transcript-card',
-  'composer-addon',
-  'conversation-overlay',
-  'input-request',
-] as const;
-const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
-const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
 const CLI_COMMAND_KEYS = ['id', 'title', 'description'] as const;
 const CATALOG_KEYS = ['id', 'projectionTarget'] as const;
 const EXPERT_KEYS = ['id'] as const;
 const EXPERT_PACKAGE_MIGRATION_KEYS = ['id', 'entry'] as const;
-
-function fail(message: string, cause?: unknown): never {
-  throw new PluginManifestError(message, cause === undefined ? undefined : { cause });
-}
-
-function objectOf(value: unknown, name: string): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return fail(`${name} 必须是对象。`);
-  }
-  return value as Record<string, unknown>;
-}
-
-function rejectUnknown(
-  value: Record<string, unknown>,
-  allowed: readonly string[],
-  name: string,
-): void {
-  const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
-  if (unknown.length > 0) {
-    fail(`${name} 含未知字段：${unknown.join('、')}。`);
-  }
-}
-
-function stringOf(value: unknown, name: string): string {
-  if (typeof value !== 'string' || value.trim() === '') {
-    return fail(`${name} 必须是非空字符串。`);
-  }
-  return value;
-}
-
-function arrayOf(value: unknown, name: string): readonly unknown[] {
-  if (!Array.isArray(value)) {
-    return fail(`${name} 必须是数组。`);
-  }
-  return Object.freeze([...value]);
-}
 
 function stringArrayOf(value: unknown, name: string): readonly string[] {
   const items = arrayOf(value, name);
@@ -172,89 +128,6 @@ function protocolOf(value: unknown): PluginProtocolVersion {
     return fail('toposPlugin.protocol 必须是 major.minor。');
   }
   return Object.freeze({ major: Number(match[1]), minor: Number(match[2]) });
-}
-
-function packagePathOf(value: unknown, name: string): string {
-  const path = stringOf(value, name);
-  const segments = path.split('/');
-  if (
-    path.startsWith('/') ||
-    path.includes('\\') ||
-    path.includes('\0') ||
-    /^[A-Za-z]:/u.test(path) ||
-    segments.some((segment) => segment === '' || segment === '.' || segment === '..')
-  ) {
-    return fail(`${name} 必须位于插件包根内。`);
-  }
-  return path;
-}
-
-function memberOf<const T extends readonly string[]>(
-  value: unknown,
-  values: T,
-  name: string,
-): T[number] {
-  const text = stringOf(value, name);
-  if (!values.includes(text)) {
-    return fail(`${name} 必须是 ${values.join('、')} 之一。`);
-  }
-  return text as T[number];
-}
-
-function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
-  const name = `toposPlugin.declares.surfaces[${index}]`;
-  const raw = objectOf(value, name);
-  rejectUnknown(raw, SURFACE_KEYS, name);
-  const slot = memberOf(raw.slot, SURFACE_SLOTS, `${name}.slot`) as PluginSurfaceSlot;
-  const layout = memberOf(raw.layout, SURFACE_LAYOUTS, `${name}.layout`) as PluginSurfaceLayout;
-  const lifecycle = memberOf(
-    raw.lifecycle,
-    SURFACE_LIFECYCLES,
-    `${name}.lifecycle`,
-  ) as PluginSurfaceLifecycle;
-  if (lifecycle === 'management' && slot !== 'settings') {
-    return fail(`${name} 的 management 生命周期只允许用于 settings 槽。`);
-  }
-  const conversationVisibility =
-    raw.conversationVisibility === undefined
-      ? undefined
-      : memberOf(
-          raw.conversationVisibility,
-          ['all', 'pinned'] as const,
-          `${name}.conversationVisibility`,
-        );
-  if (conversationVisibility !== undefined && slot !== 'conversation-overlay') {
-    return fail(`${name}.conversationVisibility 只允许用于 conversation-overlay 槽。`);
-  }
-  const settingsPlacement =
-    raw.settingsPlacement === undefined
-      ? undefined
-      : memberOf(
-          raw.settingsPlacement,
-          ['plugin', 'diagnostics'] as const,
-          `${name}.settingsPlacement`,
-        );
-  if (settingsPlacement !== undefined && slot !== 'settings') {
-    return fail(`${name}.settingsPlacement 只允许用于 settings 槽。`);
-  }
-  if (slot === 'input-request' && layout !== 'inline') {
-    return fail(`${name} 的 input-request 槽只允许使用 inline 布局。`);
-  }
-  return Object.freeze({
-    id: stringOf(raw.id, `${name}.id`),
-    title: stringOf(raw.title, `${name}.title`),
-    icon: stringOf(raw.icon, `${name}.icon`),
-    slot,
-    layout,
-    entry: packagePathOf(raw.entry, `${name}.entry`),
-    lifecycle,
-    ...(conversationVisibility === undefined ? {} : { conversationVisibility }),
-    ...(settingsPlacement === undefined ? {} : { settingsPlacement }),
-  });
-}
-
-function surfacesOf(value: unknown): readonly PluginSurfaceDeclaration[] {
-  return Object.freeze(arrayOf(value, 'toposPlugin.declares.surfaces').map(surfaceOf));
 }
 
 function capabilityOf(value: unknown, pluginId: string): PluginCapabilityDeclaration {
@@ -307,6 +180,22 @@ function capabilityOf(value: unknown, pluginId: string): PluginCapabilityDeclara
 function contributionsOf(value: unknown): PluginContributionDeclarations {
   const raw = objectOf(value, 'toposPlugin.declares');
   rejectUnknown(raw, CONTRIBUTION_KEYS, 'toposPlugin.declares');
+  const declarations = sourceDeclarationsOf(raw);
+  if (raw.peerOnlyControls === undefined) {
+    return declarations;
+  }
+  return Object.freeze({
+    ...declarations,
+    peerOnlyControls: parsePeerOnlyControls(
+      raw.peerOnlyControls,
+      declarations.controls,
+      declarations.fileSources,
+      declarations.mentionSources,
+    ),
+  });
+}
+
+function sourceDeclarationsOf(raw: Record<string, unknown>): PluginContributionDeclarations {
   return Object.freeze({
     tools: parseToolDeclarations(raw.tools),
     prompts: arrayOf(raw.prompts, 'toposPlugin.declares.prompts'),
@@ -324,11 +213,6 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
         : Object.freeze(
             arrayOf(raw.cliCommands, 'toposPlugin.declares.cliCommands').map(cliCommandOf),
           ),
-    ...(raw.legacyCliCompatibilities === undefined
-      ? {}
-      : {
-          legacyCliCompatibilities: parseLegacyCliCompatibilities(raw.legacyCliCompatibilities),
-        }),
     diagnostics:
       raw.diagnostics === undefined
         ? Object.freeze([])
@@ -370,6 +254,37 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
       ? {}
       : {
           sessionPolicies: arrayOf(raw.sessionPolicies, 'toposPlugin.declares.sessionPolicies'),
+        }),
+    ...(raw.derivedSessions === undefined
+      ? {}
+      : { derivedSessions: parseDerivedSessionDeclarations(raw.derivedSessions) }),
+    ...(raw.metrics === undefined ? {} : { metrics: parseMetricDeclarations(raw.metrics) }),
+    ...(raw.fileSources === undefined
+      ? {}
+      : {
+          fileSources: parseFileSourceDeclarations(
+            raw.fileSources,
+            stringArrayOf(raw.controls, 'toposPlugin.declares.controls'),
+            surfacesOf(raw.surfaces)
+              .filter((surface) => surface.slot === 'route')
+              .map((surface) => surface.id),
+          ),
+        }),
+    ...(raw.mentionSources === undefined
+      ? {}
+      : {
+          mentionSources: parseMentionSourceDeclarations(
+            raw.mentionSources,
+            stringArrayOf(raw.controls, 'toposPlugin.declares.controls'),
+          ),
+        }),
+    ...(raw.sessionInputs === undefined
+      ? {}
+      : { sessionInputs: arrayOf(raw.sessionInputs, 'toposPlugin.declares.sessionInputs') }),
+    ...(raw.summonProviders === undefined
+      ? {}
+      : {
+          summonProviders: arrayOf(raw.summonProviders, 'toposPlugin.declares.summonProviders'),
         }),
     backgroundServices: arrayOf(raw.backgroundServices, 'toposPlugin.declares.backgroundServices'),
     providedSlots: arrayOf(raw.providedSlots, 'toposPlugin.declares.providedSlots'),
@@ -469,7 +384,6 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
   }
   const metadata = openObject(extensions?.metadata, 'toposPlugin.extensions.metadata');
   const migration = parsePluginMigrationDeclaration(raw.migration);
-  const compat = parsePluginCompatDeclaration(raw.compat);
   const nativeCapabilities = parseProcessCapabilityRequests(runtime.nativeCapabilities);
   return Object.freeze({
     id: stringOf(pkg.name, 'name'),
@@ -479,7 +393,6 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
       entry: packagePathOf(runtime.entry, 'toposPlugin.runtime.entry'),
       ...(runtime.nativeCapabilities === undefined ? {} : { nativeCapabilities }),
     }),
-    ...(compat === undefined ? {} : { compat }),
     ...(migration === undefined ? {} : { migration }),
     capability: capabilityOf(raw.capability, stringOf(pkg.name, 'name')),
     declares: contributionsOf(raw.declares),

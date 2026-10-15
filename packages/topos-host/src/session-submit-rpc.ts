@@ -1,6 +1,7 @@
 import type { ToposHost } from './host.js';
 import type { SandboxOption } from './types.js';
 import { optionalString, requiredString } from './json-rpc.js';
+import { submitAnnotationsOf } from './submit-annotations.js';
 
 export function submitFrom(
   host: ToposHost,
@@ -16,6 +17,6 @@ export function submitFrom(
     undefined,
     undefined,
     optionalString(params, 'thinkingValue'),
-    optionalString(params, 'externalProject'),
+    submitAnnotationsOf(params.annotations),
   );
 }

@@ -200,11 +200,5 @@ describe('项目 skill 组织', () => {
     expect(workflow.indexOf('pnpm -r run build')).toBeLessThan(
       workflow.indexOf('pnpm -r run typecheck'),
     );
-    expect(skill).toContain('packages/topos-plugin-desktop-pet/assets/pets/**/*.webp');
-    expect(skill).not.toContain('packages/topos-app/src/assets/pets/**/*.webp');
-    expect(skill).toContain(
-      "find packages/topos-plugin-desktop-pet/assets/pets -type f -name '*.webp' -exec file -b {} + | sort -u",
-    );
-    expect(skill).not.toContain('find packages/topos-app/src/assets/pets');
   });
 });

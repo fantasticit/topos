@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AGENT_PRE_STEP, type SessionEvent, type SessionLog } from '@topos/core';
 import type { AgentExtensionContext } from '@topos/core/extension';
 import { EXTERNAL_AGENT_NAMESPACE } from '@/config.js';
-import { EXTERNAL_RESULT_EVENT } from '@/delivery.js';
+import { EXTERNAL_RESULT_EVENT } from '@/session-events.js';
 import { EXTERNAL_LIST_TOOL_NAME } from '@/tools.js';
 import { EXTERNAL_PROMPTS_DIR, externalAgentExtension, externalPromptDir } from '@/runtime.js';
 import type { ExternalToolsOptions } from '@/tools.js';
@@ -66,7 +66,7 @@ function runFixture(overrides: { sessionId?: string; workspaceId?: string; userI
         },
       },
     },
-    config: { extensions: { [EXTERNAL_AGENT_NAMESPACE]: options } },
+    config: { ask: async () => ({ outcome: 'cancelled' }) },
   } as unknown as AgentExtensionContext;
   return { base, manager, context, rows, attached, options };
 }
@@ -91,21 +91,18 @@ function extensionFor(fixture: ReturnType<typeof runFixture>) {
  * ——判松了，一次运行会拿到另一条会话的外部任务工具面与另一条会话的收件箱。
  */
 describe('外部 Agent 运行时扩展', () => {
-  it('会话、工作区、用户三者全对上才装，任何一格不符即整块不装', () => {
+  it('运行不归本插件这一代（生命周期查不到）或用户不符时整块不装', () => {
     const fixture = runFixture();
-    const extend = extensionFor(fixture);
 
-    expect(extend(fixture.context)).not.toBe(undefined);
-    expect(extend(runFixture({ sessionId: 'another-session' }).context)).toBe(undefined);
-    expect(extend(runFixture({ workspaceId: 'another-workspace' }).context)).toBe(undefined);
-    expect(extend(runFixture({ userId: 'another-user' }).context)).toBe(undefined);
+    expect(extensionFor(fixture)(fixture.context)).not.toBe(undefined);
+    expect(externalAgentExtension(() => undefined)(fixture.context)).toBe(undefined);
+    expect(extensionFor(fixture)(runFixture({ userId: 'another-user' }).context)).toBe(undefined);
   });
 
-  it('没有 Host 私有配置口袋时从真实运行上下文装出六件工具', () => {
+  it('没有任何组合根私有配置口袋时从真实运行上下文装出六件工具', () => {
     const fixture = runFixture();
-    const context = { ...fixture.context, config: { extensions: {} } } as AgentExtensionContext;
 
-    expect(extensionFor(fixture)(context)?.tools?.map((tool) => tool.name)).toHaveLength(6);
+    expect(extensionFor(fixture)(fixture.context)?.tools?.map((tool) => tool.name)).toHaveLength(6);
   });
 
   it('装上之后带来外部 Agent 那张工具面', () => {

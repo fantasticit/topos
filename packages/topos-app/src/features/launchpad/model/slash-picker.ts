@@ -1,15 +1,14 @@
 /**
  * `/` 唤起清单的纯数据面：针、过滤、键盘步进。
  *
- * 清单含可引用资产、召唤得动的专家与专家团、专家配置卡与团队。桌面端没有实现 CLI 那套
+ * 清单含插件命令、召唤得动的专家与一组、专家配置卡。桌面端没有实现 CLI 那套
  * `/help` `/new`，列出来只会点了没反应。
  *
  * ## `kind` 是一条语义分界线，不只是个图标开关
  *
  * 可引用资产被选中时走 `placeMention`，往编辑器里插入结构化 mention 文本；
- * **团队与召唤被选中时不许插任何文本**，它们各要发一次 RPC——
- * 带不带团队决定这次运行装不装黑板、装不装编排权闸门、系统提示词里有没有团章，
- * 召唤决定装不装那位专家的正文与随包扩展，全都在装配那一刻定死，一段
+ * **召唤被选中时不许插任何文本**，它要发一次 RPC——召唤决定装不装那位专家（或那一组）
+ * 的正文与随包扩展，全都在装配那一刻定死，一段
  * 文本改变不了它们。消费端（`AppComposer` 的 `pickSlash`）必须按 `kind` 分流。
  *
  * ## 为什么「专家」在这份清单里有两档，而它们不是重复
@@ -17,7 +16,7 @@
  * 本仓有两种叫专家的东西，`summon.ts` 的头注释列了一张表：
  *
  *  - **专家配置卡**（`<ws>/experts/*.json`）：有工具白名单 / 模式 / 档位，**没有正文**，
- *    `subagent_start` 按名派它。`kind: 'expert'`，选中插 mention。
+ *    派发工具按名派它。`kind: 'expert'`，选中插 mention。
  *  - **专家包**（`expert.json` + `agents/*.md`）：有正文、成员表与随包扩展，**没有
  *    工具面**，召唤认的就是它。`kind: 'summon-expert'`，选中即真召唤。
  *
@@ -26,7 +25,6 @@
  * 正是 `AppComposer.tsx` 那条注释写死过的失败形态，且它不报错。所以这里不是「同一个
  * 入口两种解释」，是**两种语义各自绑在各自的 id 空间上**。
  */
-import type { SummonKind } from '@topos/core/protocol';
 
 import { type LaunchpadAsset } from '@/features/launchpad/model/launchpad-asset.js';
 import type { AvatarRef } from '../../../shared/lib/avatar-source.js';
@@ -34,25 +32,7 @@ import type { SlashCommand } from '../../../shared/lib/slash.js';
 import { personLabelOf } from './asset-label.js';
 import { cardAvatarOf, summonBlurbOf, summonMatches, type SummonCard } from './summon-catalog.js';
 
-/**
- * 选择器里的一项团队。`builtin` 决定副标题写不写「包自带」。
- *
- * 住在这里而不是某个组件里，是因为**这是团队仅剩的那个入口**：`+` 号那一档与页脚
- * 那一格都撤了之后，还在读这个形状的只有 `/` 这条路和喂给它的 `use-team-picker`。
- */
-export interface TeamChoice {
-  readonly id: string;
-  readonly builtin: boolean;
-  /**
-   * 团队自己声明的名字与一句话（后台 `team.list` 的 `displays`）。
-   *
-   * **两栏都可缺席**：团章坏掉时只剩标识，而那一个恰恰是用户最需要看见、以便去修的。
-   */
-  readonly displayName?: string | undefined;
-  readonly description?: string | undefined;
-}
-
-export type SlashPickKind = 'command' | 'summon-expert' | 'summon-team' | 'expert' | 'team';
+export type SlashPickKind = 'command' | 'summon-expert' | 'summon-group' | 'expert';
 
 /**
  * 选中之后到底会发生什么。**由 `kind` 唯一决定**（见本文件头注释）。
@@ -71,12 +51,13 @@ export type SlashPickEffect =
    */
   | { readonly on: 'command' }
   | { readonly on: 'mention'; readonly kind: 'expert' }
-  | { readonly on: 'team' }
-  | { readonly on: 'summon'; readonly kind: SummonKind };
+  | { readonly on: 'summon' };
 
 export interface SlashPick {
   readonly kind: SlashPickKind;
   readonly id: string;
+  /** 召唤那两档：谁能解释这个 `id`（召唤目录的 `provider`），选中时与 `id` 一起回传。 */
+  readonly provider?: string | undefined;
   readonly title: string;
   readonly summary: string;
   /**
@@ -97,12 +78,10 @@ export interface SlashPickSource {
    */
   readonly commands?: readonly SlashCommand[] | undefined;
   readonly experts: readonly LaunchpadAsset[];
-  /** 可选：宿主不支持选团队时这一分区整个不出现。 */
-  readonly teams?: readonly TeamChoice[] | undefined;
   /** 召唤得动的专家包。**不给即这一分区整个不出现**，不是摆一行空的。 */
   readonly summonExperts?: readonly SummonCard[] | undefined;
-  /** 召唤得动的专家团。 */
-  readonly summonTeams?: readonly SummonCard[] | undefined;
+  /** 召唤得动的一组（召唤目录的 `groups` 那一栏）。 */
+  readonly summonGroups?: readonly SummonCard[] | undefined;
   readonly needle: string;
 }
 
@@ -115,17 +94,11 @@ export function slashEffectOf(kind: SlashPickKind): SlashPickEffect {
   if (kind === 'command') {
     return { on: 'command' };
   }
-  if (kind === 'summon-expert' || kind === 'summon-team') {
-    return { on: 'summon', kind: kind === 'summon-team' ? 'team' : 'expert' };
-  }
-  if (kind === 'team') {
-    return { on: 'team' };
+  if (kind === 'summon-expert' || kind === 'summon-group') {
+    return { on: 'summon' };
   }
   return { on: 'mention', kind };
 }
-
-/** 包自带的那几个标一句，与 `+` 号里那一档同一句话。 */
-const BUILTIN_NOTE = '内置';
 
 /**
  * 正在挑斜杠项时返回 `/` 后面的针；否则 `undefined`。
@@ -203,33 +176,11 @@ export function slashPicks(source: SlashPickSource): readonly SlashPick[] {
   const experts = source.experts.filter(
     (asset) => !ownAgents.has(asset.id) && matches(needle, asset.id, asset.summary ?? ''),
   );
-  /*
-   * **随仓预制的团队不列两遍。**
-   *
-   * `team.list` 的「包自带」那一半与 `summon.list` 的专家团**是同一批东西**：预制团队
-   * 只剩专家包一种表示（`team-source.ts` 的 `expertPackageTeams`），两条 RPC 各读了它
-   * 一次。屏幕上因此同一个团队出现两行——召唤那一行写着「深度研究团队」加一句介绍，
-   * 团队那一行写着 `gpt-researcher-team` 加一句「内置」，而它们选中之后做的事一模一样
-   * （`use-team-picker` 的 `onPickTeam` 内部走的就是 `summon.select`）。
-   *
-   * 留召唤那一档、滤掉这一档，判据是"哪一份说得更清楚"。
-   *
-   * **只滤「包自带」那一半。** 工作区自己写的团队撞上同名的包时**照列**：那是用户
-   * 自己的东西，而且装配那一刻盖在包上面的正是它（`overlayTeams`）——按名字一律滤掉
-   * 的话，屏幕上只剩包那一份的名字与介绍，而真正被装进这一轮的是另一个团队。
-   */
-  const summoned = new Set((source.summonTeams ?? []).map((card) => card.id));
-  const teams = (source.teams ?? []).filter(
-    (team) =>
-      !(team.builtin && summoned.has(team.id)) &&
-      matches(needle, team.id, `${team.displayName ?? ''} ${noteOf(team)}`),
-  );
   return [
     ...commandPicks(source.commands, needle),
     ...summonPicks(source.summonExperts, 'summon-expert', needle),
-    ...summonPicks(source.summonTeams, 'summon-team', needle),
+    ...summonPicks(source.summonGroups, 'summon-group', needle),
     ...experts.map((asset) => assetPick(asset)),
-    ...teams.map((team) => teamPick(team)),
   ];
 }
 
@@ -274,6 +225,7 @@ function summonPicks(
     .map((card) => ({
       kind,
       id: card.id,
+      provider: card.provider,
       /*
        * 取的是卡片**原始的** `displayName`，不是 `summonLinesOf` 那个已经退过一次的
        * 大字：那一支缺席时给的是包 id，并进来就成了「gpt-researcher · 课题研究员」
@@ -342,34 +294,5 @@ function assetPick(asset: LaunchpadAsset): SlashPick {
       fallback: asset.id,
     }),
     summary: asset.summary ?? '',
-  };
-}
-
-/**
- * 团队那一行的副标题：**有介绍就写介绍**，没有才退到「内置」这个出处标记。
- *
- * 顺序不能反：一句「这个团队是干什么的」比「它是随包发来的」有用得多，而后者只在
- * 前者缺席时才值得占用这一行——原来那一版恒写出处，于是三行团队的副标题一模一样。
- */
-function noteOf(team: TeamChoice): string {
-  const described = (team.description ?? '').trim();
-  if (described !== '') {
-    return described;
-  }
-  return team.builtin ? BUILTIN_NOTE : '';
-}
-
-/**
- * 一个团队 → 一行。**标题写团队自己声明的名字**（`displayName`），缺席才退到标识。
- *
- * 与专家那两档同一个函数：团队没有"职业"这一栏，`personLabelOf` 因此只写一级。
- * `id` 仍是标识，选中时原样回传。
- */
-function teamPick(team: TeamChoice): SlashPick {
-  return {
-    kind: 'team',
-    id: team.id,
-    title: personLabelOf({ displayName: team.displayName, fallback: team.id }),
-    summary: noteOf(team),
   };
 }

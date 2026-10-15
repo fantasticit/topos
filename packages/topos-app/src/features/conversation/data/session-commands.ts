@@ -9,17 +9,8 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
  * （`history-replay.ts`），于是一条刚建好的会话会收到一份由 `session.started` 投影
  * 出来的、带着回放收尾提示的空历史。订阅只留一个落点，这种事就问不出来。
  */
-export async function startSession(
-  bridge: HostBridge,
-  workspaceId: string,
-  engine?: { agent: string; project: string },
-): Promise<UiSession> {
-  return asSession(
-    await bridge.call('session.create', {
-      workspaceId,
-      ...(engine === undefined ? {} : { engine }),
-    }),
-  );
+export async function startSession(bridge: HostBridge, workspaceId: string): Promise<UiSession> {
+  return asSession(await bridge.call('session.create', { workspaceId }));
 }
 
 export async function submitTurn(
@@ -29,7 +20,8 @@ export async function submitTurn(
   sandboxMode: string,
   modelProfileId?: string,
   thinkingValue?: string,
-  externalProject?: string,
+  /** 交给插件的提交附注（U20）：输入坞只放进这一句交给的那个插件写下的那一份。 */
+  annotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>>,
 ): Promise<void> {
   /*
    * **模型跟着这一次提交走，不改全局默认。**
@@ -45,7 +37,8 @@ export async function submitTurn(
     sessionId,
     text,
     sandboxMode,
-    ...(externalProject === undefined || externalProject.trim() === '' ? {} : { externalProject }),
+    // 宿主只按插件标识原样转交，不读内容。
+    ...(annotations === undefined ? {} : { annotations }),
     ...(thinkingValue === undefined ? {} : { thinkingValue }),
     ...(modelProfileId === undefined || modelProfileId === '' ? {} : { modelProfileId }),
   });

@@ -21,16 +21,3 @@ it('App 不携带消息通道插件的组件、控制方法或私有标识', () 
 
   expect(leaks).toEqual([]);
 });
-
-it('团队黑板调用只认 control 声明，不固定官方插件 owner', () => {
-  const file = path.join(
-    source,
-    'features',
-    'conversation',
-    'data',
-    'activity',
-    'board-commands.ts',
-  );
-
-  expect(readFileSync(file, 'utf8')).not.toContain('@topos/plugin-team');
-});

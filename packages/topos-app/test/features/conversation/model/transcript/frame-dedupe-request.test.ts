@@ -20,7 +20,7 @@ import type { ServerFrame } from '@topos/core/protocol';
 
 function delta(seq: number, text: string): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq,
     ts: seq,
@@ -31,7 +31,7 @@ function delta(seq: number, text: string): ServerFrame {
 
 function request(seq: number): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq,
     ts: seq,
@@ -70,7 +70,7 @@ describe('中间夹着一条 request 帧', () => {
 
     // 新一轮运行，seq 从头开始，内容必须进得来。
     state = applyFrame(state, {
-      v: 1,
+      v: 2,
       runId: 'r2',
       seq: 1,
       ts: 1,

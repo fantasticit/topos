@@ -1,6 +1,6 @@
 # 外部 Agent
 
-桌面端在当前对话输入 `@`，选择 Codex 或 Claude Code，再直接提交指令；一条消息一个执行者，可在同一对话切换。主动 @ 并发送即授权本次任务，不再弹二次审批；回复留在当前对话，重新选择同一档案与目录会继续其独立外部会话。选择返回象外即可继续原生对话。CLI 继续使用下文的 `--agent`，首期没有终端 @ 补全菜单。
+桌面端在当前对话输入 `@`，选择 Codex 或 Claude Code，再直接提交指令；一条消息一个执行者，可在同一对话切换。主动 @ 并发送即授权本次任务，不再弹二次审批；回复留在当前对话，重新选择同一档案与目录会继续其独立外部会话。选择返回象外即可继续原生对话。CLI 使用下文的 `topos external-agent run`，首期没有终端 @ 补全菜单。
 
 通过 Topos 指挥本机 Codex 或 Claude Code。插件使用外部 CLI 自己的登录态和配置；直接外部会话不需要 Topos 主模型。模型委派仍由 Topos 主 Agent 发起。
 
@@ -22,7 +22,7 @@ topos external-agent list
 topos external-agent upsert codex --provider codex --name Codex --command codex --enabled true --model gpt-5.4-mini
 topos external-agent upsert claude --provider claude --name "Claude Code" --command claude --enabled true
 topos external-agent check codex
-topos run --agent codex --project D:/Projects/project
+topos external-agent run --agent codex --project D:/Projects/project
 ```
 
 交互模式中核对并回答任务授权。运行中回车提交追加指令；停止后可继续原会话。创建新会话会使用新的任务和 Provider 会话。
@@ -30,14 +30,16 @@ topos run --agent codex --project D:/Projects/project
 非交互调用必须显式授权本次任务；普通确认参数不授予外部执行权限：
 
 ```powershell
-topos run "完善参数检查并补充测试" --agent codex --project D:/Projects/project --session external-review --authorize-external-task
-topos run "继续检查边界条件" --session external-review --authorize-external-task
+topos external-agent run "完善参数检查并补充测试" --agent codex --project D:/Projects/project --session external-review --authorize-task
+topos external-agent run "继续检查边界条件" --session external-review --authorize-task
 topos external-agent tasks
 topos external-agent inspect TASK_ID --session external-review
 topos external-agent logs TASK_ID --session external-review
 topos external-agent diff TASK_ID --session external-review
 topos external-agent merge TASK_ID --session external-review --fingerprint REVIEW_FINGERPRINT
 ```
+
+续用已绑定的会话只需 `--session`，执行引擎与项目目录不可更换。顶层 `topos run` 不再接受 `--agent`、`--project` 与 `--authorize-external-task`（随协议 v2 删除，不做兼容提示）。
 
 `TASK_ID` 取自任务列表，`REVIEW_FINGERPRINT` 取自刚刚审阅的差异。源目录为 detached HEAD 时，在 `diff` 和 `merge` 中同时指定 `--target-branch`。另一个仍存活的宿主正在管理任务时，必须回到原宿主追加或停止；查询仍然可用。配置命令还支持 `remove`，任务命令还支持 `cancel`。
 
@@ -61,3 +63,7 @@ Windows 支持常见 `.cmd` 入口。为避免批处理二次解析改变参数�
 本次真实验收环境为 Windows、Codex `0.139.0`、模型 `gpt-5.4-mini`。未指定模型会使用本机 CLI 默认配置，其可用性取决于版本和账户；检查就绪不保证每个模型均可执行。Claude Code 未出现在本机 PATH，其协议已有模拟契约验证，真实运行兼容性尚未验收。
 
 架构、UX 事前设计和逐项验证见 [设计 change](../../openspec/changes/topos-external-agent/design.md) 与 [验收记录](../../openspec/changes/topos-external-agent/verification.md)。
+
+## 品牌资源与许可
+
+界面里的 Claude、OpenAI（Codex）、Gemini 与 Antigravity 标志随本插件包分发，来源与许可见 [`licenses/agent-product-icons.txt`](licenses/agent-product-icons.txt)：前三者取自 CC Switch / Lobe Icons（MIT），Antigravity 为 Google 官方 Press Assets，Google 保留其品牌与商标权。

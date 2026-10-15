@@ -143,11 +143,11 @@ describe('列出已归档任务', () => {
     }
   });
 
-  it('派生会话（子代理、团队成员）一条都不列', async () => {
+  it('派生会话一条都不列', async () => {
     const host = await openHost();
     try {
-      await plant(host, 's1--sub-1', '子代理跑的');
-      await host.archiveSession('s1--sub-1');
+      await plant(host, 's1--fix-1', '派生执行跑的');
+      await host.archiveSession('s1--fix-1');
 
       expect((await listArchivedTasks(host, 'w1')).tasks).toEqual([]);
     } finally {

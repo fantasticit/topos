@@ -7,42 +7,23 @@
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  --background: 240 6% 95%;
-  --foreground: 240 6% 11%;
-  --card: 0 0% 100%;
-  --border: 240 6% 88%;
-  --subtle: 240 4% 46%;
-  --muted: 240 5% 91%;
-  --surface-content: hsl(var(--card));
-  --card-hover-border: hsl(211 100% 44% / 0.72);
-  --space-tab-body: 16px;
-  --radius-control: 8px;
-  --radius-card: 12px;
-  --shadow-sm: 0 1px 3px hsl(240 6% 11% / 0.13);
-  --fs-base: 14px;
-}
-
-:root[data-scheme='dark'] {
-  --background: 240 6% 9%;
-  --foreground: 240 6% 96%;
-  --card: 240 5% 13%;
-  --border: 240 5% 24%;
-  --subtle: 240 5% 65%;
-  --muted: 240 5% 18%;
 }
 
 html,
-body,
-#root {
+body {
   width: 100%;
   min-height: 100%;
   margin: 0;
-  background: hsl(var(--card));
+  background: transparent;
   color: hsl(var(--foreground));
 }
 
 body {
   padding: 20px;
+}
+
+[data-plugin-standalone] {
+  min-height: 100%;
 }
 
 *,
@@ -51,7 +32,7 @@ body {
   box-sizing: border-box;
 }
 
-#root[data-surface-state='failed'] {
+[data-plugin-standalone][data-surface-state='failed'] {
   display: grid;
   min-height: 240px;
   place-items: center;

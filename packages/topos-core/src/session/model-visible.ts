@@ -276,10 +276,7 @@ export function guardModelVisibleProjector<E = SessionEvent>(
 /*
  * ── core 自带的四条投影规则 ───────────────────────────────────────────────
  *
- * 另外四种（`compaction.summary` / `work.injected` / `subagent.report` /
- * `member.wakeup`）的**类型**仍在 `types.ts`（已冻进 v1、
- * 已写进历史会话日志，搬走等于改线上契约），但**投影规则跟着实现搬去了各自的插件包**。
- * 旧 `memory.injected` 已降为仅供观察层读取的记账事件，不再属于模型可见联合。
+ * 插件交给模型的输入一律是写入时封存了投影的扩展事件，core 不再为任何插件保留事件类型。
  */
 
 function text(value: string): ModelContentBlock {

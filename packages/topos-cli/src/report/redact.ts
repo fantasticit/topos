@@ -108,8 +108,6 @@ export type ValuePolicy =
   | 'text'
   /** 协议不解释的载荷：降级为脱敏后的文本。 */
   | 'payload'
-  /** 标量数组。 */
-  | 'scalar-list'
   /**
    * 只留末段的名字数组。
    *
@@ -171,12 +169,12 @@ function applyRule(rule: FieldRule, value: unknown, redactor: Redactor): Redacte
       ? { value: undefined, omitted: 0 }
       : { value: redactor.payload(value), omitted: 0 };
   }
-  if (rule === 'scalar-list' || rule === 'name-list') {
+  if (rule === 'name-list') {
     if (!Array.isArray(value)) {
       return { value: undefined, omitted: 1 };
     }
     const items = value
-      .map((item) => scalarOf(rule === 'name-list' ? lastSegment(item) : item, redactor))
+      .map((item) => scalarOf(lastSegment(item), redactor))
       .filter((item) => item !== undefined);
     return { value: items, omitted: 0 };
   }
@@ -305,8 +303,6 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
       list: { locator: 'scalar', mediaType: 'scalar', bytes: 'scalar', name: 'text' },
     },
   }),
-  'memory.injected': eventMap({ scope: 'scalar', text: 'text', source: 'scalar' }),
-  'work.injected': eventMap({ text: 'text', workIds: 'scalar-list' }),
   /*
    * 一次运行怎么收的场、烧了多少（协议次版本 14）。
    *
@@ -331,58 +327,6 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
     steps: 'scalar',
     errorCode: 'scalar',
     interruptedBy: 'scalar',
-  }),
-  /**
-   * 子代理的汇报。`text` 是子代理自己写的正文，与 `tool.result.output` 同一档，
-   * 走 `text`（脱敏器会处理里面的路径与密钥形状）。
-   *
-   * `locator` 出去的是**定位符本身**而不是内容：它是内容寻址的键，取字节要另一条
-   * 权限路径。少了它，一份现场里"这次汇报被溢出截过"这件事就无从判断——
-   * 而那恰恰是排查"子代理说的话怎么只有半截"时第一个要看的东西。
-   */
-  'subagent.report': eventMap({
-    text: 'text',
-    subagentId: 'scalar',
-    status: 'scalar',
-    // 专家名是**不透明标签**（`protocol/subagent.ts`），不是路径也不是正文。
-    expert: 'scalar',
-    locator: 'scalar',
-  }),
-  /**
-   * 团队成员落终态之后把团长叫醒的那条通知（协议次版本 15）。
-   *
-   * `text` 是**进模型上下文的全文**（含"去黑板按 topic=… 取"那句包裹说明），与
-   * `subagent.report.text` 同一档，走 `text`。它里面**没有成员的结论**——结论只在
-   * 黑板上（D5），这条只说"去哪儿取"。
-   *
-   * 另外三个都是标识：成员名与工作项标识是团队配置 / 模型给的名字，终态是闭集里的
-   * 一个枚举值。它们必须出现在现场里——少了它们，一条"某某回来了"就再也对不上是
-   * 哪条工作项，而那正是排查"团长为什么没去取结论"时第一个要看的东西。
-   */
-  'member.wakeup': eventMap({
-    text: 'text',
-    member: 'scalar',
-    workItemId: 'scalar',
-    status: 'scalar',
-  }),
-  'compaction.summary': eventMap({
-    summary: 'text',
-    replacesThroughSeq: 'scalar',
-    audience: 'payload',
-  }),
-  'compaction.started': eventMap({
-    compactionId: 'scalar',
-    lifecycleId: 'scalar',
-    candidateSeq: 'scalar',
-    throughSeq: 'scalar',
-    instruction: 'text',
-    audience: 'payload',
-  }),
-  'compaction.finished': eventMap({
-    compactionId: 'scalar',
-    outcome: 'scalar',
-    reason: 'text',
-    summarySeq: 'scalar',
   }),
   /**
    * 能力块自带的会话事件（`topos-pluggable-core` D1/D4）。

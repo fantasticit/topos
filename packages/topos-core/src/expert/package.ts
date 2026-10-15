@@ -1,5 +1,5 @@
 /**
- * 专家包的清单：一份 `expert.json` 的文本 → **谁是主 agent、谁是 subagent、
+ * 专家包的清单：一份 `expert.json` 的文本 → **谁是主 agent、谁是成员 agent、
  * 它们的定义与插件扩展数据落在包里的哪个命名空间**。
  *
  * ## 判据是三处点名，不是 `agents[]`
@@ -17,7 +17,7 @@
  * | 清单里的位置 | 它是什么 |
  * | --- | --- |
  * | `agentName` / `teamInfo.leadAgent` | **主 agent**：被召唤时正文替换 `persona` |
- * | `teamInfo.memberAgents[]` | **subagent**：主理人派得动 |
+ * | `teamInfo.memberAgents[]` | **成员 agent**：主理人派得动 |
  * | 三处都没点到 | **不装** |
  *
  * 最后一行是刻意的：默认装上的话，作者往 `agents/` 里放一份草稿就会多出一个模型
@@ -40,6 +40,7 @@
  * 清单里真的有）：让一份 json 看起来声明得了命令与钩子而实际一条都不生效，
  * 是所有静默里最贵的一种。理由与 agent 定义拒收 `tools:` / `mode:` 一字不差。
  */
+import type { SummonShape } from '../protocol/summon.js';
 import { isSafePathSegment } from '../scope/paths.js';
 
 import { expertPackageExtensionsOf } from './package-extensions.js';
@@ -59,6 +60,14 @@ export const AGENT_FILE_EXTENSION = '.md';
 
 export const EXPERT_PACKAGE_KINDS = ['agent', 'team'] as const;
 export type ExpertPackageKind = (typeof EXPERT_PACKAGE_KINDS)[number];
+
+/**
+ * 专家包在召唤目录里的**形状**（design §23.4：`expertType: team` 是保留的资产格式）。带名单的
+ * 那一种是「一组」，其余是「一位」。平台只据它给卡片分组，协作语义归消费它的插件。
+ */
+export function expertPackageShapeOf(manifest: { readonly kind: ExpertPackageKind }): SummonShape {
+  return manifest.kind === 'team' ? 'group' : 'agent';
+}
 
 /**
  * 清单认识的全部键。**唯一真相**，错误信息也从这里取。
@@ -119,7 +128,7 @@ export interface ExpertPackageManifest extends ExpertPackageDisplay {
   readonly description?: string | undefined;
   /** 主 agent 的名字。被召唤时它的正文替换 `persona` 那一节。 */
   readonly lead: string;
-  /** subagent 的名字，按声明顺序。主理人派得动它们。 */
+  /** 成员 agent 的名字，按声明顺序。主理人派得动它们。 */
   readonly members: readonly string[];
   /** agent 定义所在目录，**相对包根**、已规范化（`./agents/` → `agents`）。 */
   readonly agentsDir: string;
@@ -221,7 +230,7 @@ function kindOf(raw: Record<string, unknown>, source: string): ExpertPackageKind
   return declared as ExpertPackageKind;
 }
 
-/** 名册：主 agent 一个、subagent 若干。**三处点名之外一个都不收。** */
+/** 名册：主 agent 一个、成员 agent 若干。**三处点名之外一个都不收。** */
 function rosterFieldsOf(
   raw: Record<string, unknown>,
   kind: ExpertPackageKind,
@@ -314,7 +323,7 @@ export function parseExpertPackage(source: string, text: string): ExpertPackageM
 }
 
 /**
- * 这个包**要装的全部执行者**：主 agent 在前，subagent 按声明顺序在后。
+ * 这个包**要装的全部执行者**：主 agent 在前，成员 agent 按声明顺序在后。
  *
  * 它就是那条判据的落点——`agents` 字段一个字都不参与。
  */

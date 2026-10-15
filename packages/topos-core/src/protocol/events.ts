@@ -4,14 +4,6 @@
  * 事件只描述"发生了什么"。工具展示快照走追加式物化回执，不改这些冻结事件的载荷；
  * 宿主只校验和渲染，不按工具名维护第二张文案表。
  */
-import type {
-  MemberProgressEvent,
-  MemberReportEvent,
-  MemberStartedEvent,
-  MemberStatusEvent,
-} from './member.js';
-import type { SubagentReportEvent, SubagentStartedEvent, SubagentStatusEvent } from './subagent.js';
-import type { WorkDeltaEvent, WorkFocusEvent } from './work.js';
 
 /** 工具的粗粒度类别：宿主据此决定图标、危险度与折叠策略，无需认识具体工具名。 */
 export const TOOL_KINDS = ['read', 'write', 'exec', 'search', 'ask', 'other'] as const;
@@ -279,123 +271,6 @@ export interface ToolFinishedEvent {
   readonly error?: ToposError;
 }
 
-/**
- * 预览摘要在协议上的形态。三项都可缺。
- *
- * `thumbnail` 与 `locator` 一样是**不透明定位符**，不是地址：把它换成 `<img src>` 能用的
- * 东西是宿主的职责。协议给出 URL 就等于假定取回一定经 HTTP，而命令行那一端根本没有
- * HTTP——它把定位符解析成本地路径。
- */
-export interface ArtifactPreviewView {
-  readonly thumbnail?: string;
-  readonly excerpt?: string;
-  readonly pages?: number;
-  readonly resource?: {
-    readonly locator: string;
-    readonly mediaType: string;
-  };
-}
-
-/**
- * 产物在协议上的形态（`topos-artifacts` design D8）。
- *
- * **这里没有下载地址，只有不透明定位符。** 这不是省事，是分层：授权属于宿主，
- * Web 宿主把定位符换成一个带授权的端点，命令行把它解析成本地路径。协议一旦写进
- * 一个 URL，就同时假定了「存在 HTTP」「授权已经做完」「这个地址此刻有效」三件事，
- * 而三件里没有一件是协议能保证的——事件是会被落进日志、隔天回放的。
- *
- * `kind` 刻意是**不透明字符串**而不是枚举：粗分类的取值集合归产物模块所有，
- * 协议照抄一份，两边迟早漂移；更要紧的是，对端将来多出一档新分类时，
- * 枚举会让整条帧当场被拒——而那正是"次版本只表达多了些什么"要防的事。
- */
-export interface ArtifactView {
-  /** 不透明标识。**不得从中解析出名称、路径或时间。** */
-  readonly id: string;
-  readonly name: string;
-  readonly kind: string;
-  readonly mediaType: string;
-  readonly bytes: number;
-  /** 内容摘要，供完整性校验与去重判断。 */
-  readonly digest: string;
-  readonly createdAt: number;
-  readonly labels: readonly string[];
-  /** 溯源。会话标识不在其列：事件流本身已经属于某次会话。 */
-  readonly origin: {
-    readonly runId: string;
-    readonly workItemId?: string;
-    readonly tool?: string;
-  };
-  /** 不透明定位符。**宿主负责把它转成本端可用的取回方式。** */
-  readonly locator: string;
-  readonly preview?: ArtifactPreviewView;
-}
-
-/**
- * 一件产物已发布。
- *
- * 新增本事件属**次版本**变更：老端把它当未知类型经 `$unknown` 逃生舱接住，
- * 降级成一行通用提示。降级方向安全——少显示一张产物卡片，不会让任何既有判定出错。
- */
-export interface ArtifactPublishedEvent {
-  readonly type: 'artifact.published';
-  readonly artifact: ArtifactView;
-}
-
-/**
- * 一件产物被另一件取代。
- *
- * **只发标识，不发整份视图**：取代关系是链上的一条边，接收方手里已经有两端的元数据
- * （各自的 `artifact.published` 早已发过）。重发一整份视图既浪费，又制造出
- * 「同一件产物有两份可能不一致的元数据」这种没人处理得了的形态。
- *
- * 同属**次版本**变更，理由与上一条一字不差：老端经逃生舱接住，退回"并列显示两个版本"
- * 的旧观感——那正是版本链没被声明时本来就会出现的形态，不是新的错误状态。
- */
-export interface ArtifactSupersededEvent {
-  readonly type: 'artifact.superseded';
-  /** 被取代的那一件。 */
-  readonly id: string;
-  /** 取代它的那一件。 */
-  readonly by: string;
-}
-
-/**
- * 上下文用量临近上限（`topos-context` 的「上下文临近上限时提醒」）。
- *
- * **这是事前的估算，不是端点的回执。** 端点从不在请求前告诉你还剩多少，撞上限时给的
- * 也只是一句措辞各异的错误（识别它是 `model/overflow.ts` 的活）。本事件由本端在发出
- * 请求之前算出来，好让宿主还来得及压缩或者问用户。
- *
- * 三个数一个都不能少：
- *
- *  - **缺 `estimatedTokens`**，宿主只能显示一句"快满了"，既不能画进度条也不能定策略；
- *  - **缺 `limitTokens`**，估算值就是个没有分母的数字——20 万在两百万的窗口里毫无意义；
- *  - **缺阈值**，宿主分不清这是"刚过第一档"还是"已经踩到最后一档"，而两者的处置
- *    （提示一句 vs 立刻压缩）完全不同。
- *
- * `thresholdTokens` 与 `thresholdRatio` **都带**，看似冗余，其实不然：比例是配置里写的
- * 那个数，绝对值是本端实际拿去比较的那个数，两者之间隔着一次取整。接收方自己再算一遍
- * 就等于复制本端的取整规则，而那条规则将来一改，两端的判断就会在边界上分岔。
- *
- * **`limitTokens` 是配置来的**：兼容端点普遍不报自己的上下文窗口，这个数只能由宿主按
- * 模型名配置。事件如实把它带上，正是为了让"它是谁说的"这件事在事后可查。
- *
- * 新增本事件属**次版本**变更：老端把它当未知类型经 `$unknown` 逃生舱接住，
- * 降级成一行通用提示或干脆不显示——它不改变任何既有判定，最坏也只是回到增补之前
- * 「没有提醒」的状态。
- */
-export interface ContextPressureEvent {
-  readonly type: 'context.pressure';
-  /** 估算的用量。**是估计不是精确值**，量级正确、方向偏高（见 `context/estimate.ts`）。 */
-  readonly estimatedTokens: number;
-  /** 本端认定的上下文上限，来自配置而非端点。 */
-  readonly limitTokens: number;
-  /** 触发的阈值，占上限的比例。 */
-  readonly thresholdRatio: number;
-  /** 该阈值折成的绝对 token 数——本端实际拿来比较的就是它。 */
-  readonly thresholdTokens: number;
-}
-
 export interface NoticeEvent {
   readonly type: 'notice';
   readonly level: NoticeLevel;
@@ -420,29 +295,6 @@ export type KnownAgentEvent =
   | ToolPendingEvent
   | ToolProgressEvent
   | ToolFinishedEvent
-  | ArtifactPublishedEvent
-  | ArtifactSupersededEvent
-  | ContextPressureEvent
-  // 工作项的两个事件定义在 `./work.js`：协议层要**自己声明**一份工作项的线上形状
-  // （不引运行时的 `WorkItem`），那份形状连同增量语义的理由塞进本文件会撑破行数上限，
-  // 且它本就是一个独立的契约单元，与"发生了什么"这一层不是一回事。
-  | WorkDeltaEvent
-  | WorkFocusEvent
-  // 子代理的三个事件定义在 `./subagent.js`，分文件的理由与工作项那两个一字不差：
-  // 协议层要**自己声明**一份子代理的线上形状（不引运行时的 `SubagentSpec` /
-  // `SubagentReport`），那份形状连同"为什么中间过程一条都不上线"的理由塞进本文件
-  // 会撑破行数上限，且它本就是一个独立的契约单元。
-  | SubagentStartedEvent
-  | SubagentStatusEvent
-  | SubagentReportEvent
-  // 团队成员的三个事件定义在 `./member.js`，分文件的理由与上面两组一字不差。
-  // 它们与子代理那三个**不是同一组**：成员是配置里的具名条目、由一项工作指派而起，
-  // 因此定位靠「成员名 + 工作项标识」而不是一个不透明标识加父子链。合并成一组
-  // 就要在字段上再分一次流，而那正是"三类而不是一类"要防的猜谜。
-  | MemberStartedEvent
-  | MemberStatusEvent
-  | MemberReportEvent
-  | MemberProgressEvent
   | NoticeEvent
   | ErrorEvent;
 
@@ -486,18 +338,6 @@ const KNOWN_EVENT_TYPES: Readonly<Record<KnownAgentEventType, true>> = {
   'tool.pending': true,
   'tool.progress': true,
   'tool.finished': true,
-  'artifact.published': true,
-  'artifact.superseded': true,
-  'context.pressure': true,
-  'work.delta': true,
-  'work.focus': true,
-  'subagent.started': true,
-  'subagent.status': true,
-  'subagent.report': true,
-  'member.started': true,
-  'member.status': true,
-  'member.report': true,
-  'member.progress': true,
   notice: true,
   error: true,
 };

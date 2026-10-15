@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <rect width="1280" height="720" fill="#f5f5f7"/>
+  <text x="72" y="72" font-family="system-ui, sans-serif" font-size="30" font-weight="650" fill="#1c1c1e">主题卡片 hover 稳定性 · 局部初稿 v1</text>
+  <text x="72" y="112" font-family="system-ui, sans-serif" font-size="18" fill="#6e6e73">卡片留在网格格子内；状态反馈不制造位移、投影裁切或滚动溢出</text>
+
+  <rect x="72" y="156" width="536" height="468" rx="24" fill="#ffffff" stroke="#dedee3"/>
+  <text x="104" y="204" font-family="system-ui, sans-serif" font-size="20" font-weight="650" fill="#b42318">修改前 · 外溢</text>
+  <rect x="104" y="244" width="472" height="300" rx="18" fill="#faf7ef" stroke="#ded7c8"/>
+  <rect x="154" y="294" width="360" height="192" rx="14" fill="#f1f5fb" stroke="#242424" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="154" y="410" width="360" height="76" fill="#f6efe2"/>
+  <rect x="180" y="324" width="76" height="66" rx="10" fill="#718197"/>
+  <rect x="284" y="330" width="166" height="14" rx="7" fill="#828791"/>
+  <rect x="284" y="360" width="166" height="48" rx="10" fill="#233044"/>
+  <text x="180" y="458" font-family="system-ui, sans-serif" font-size="22" fill="#242424">石墨</text>
+  <path d="M122 278h36M122 278l14-12M122 278l14 12M546 278h-36M546 278l-14-12M546 278l-14 12" fill="none" stroke="#b42318" stroke-width="3" stroke-linecap="round"/>
+  <text x="104" y="584" font-family="system-ui, sans-serif" font-size="17" fill="#6e6e73">hoverable 阴影越过格子，在滚动边缘被裁切</text>
+
+  <rect x="672" y="156" width="536" height="468" rx="24" fill="#ffffff" stroke="#dedee3"/>
+  <text x="704" y="204" font-family="system-ui, sans-serif" font-size="20" font-weight="650" fill="#18794e">修改后 · 稳定</text>
+  <rect x="704" y="244" width="472" height="300" rx="18" fill="#faf7ef" stroke="#ded7c8"/>
+  <rect x="760" y="294" width="360" height="192" rx="14" fill="#f1f5fb" stroke="#545454"/>
+  <rect x="760" y="410" width="360" height="76" fill="#f6efe2"/>
+  <rect x="786" y="324" width="76" height="66" rx="10" fill="#718197"/>
+  <rect x="890" y="330" width="166" height="14" rx="7" fill="#828791"/>
+  <rect x="890" y="360" width="166" height="48" rx="10" fill="#233044"/>
+  <text x="786" y="458" font-family="system-ui, sans-serif" font-size="22" fill="#242424">石墨</text>
+  <rect x="748" y="282" width="384" height="216" rx="18" fill="none" stroke="#18794e" stroke-width="2" stroke-dasharray="8 8"/>
+  <text x="704" y="584" font-family="system-ui, sans-serif" font-size="17" fill="#6e6e73">边框／表面反馈留在固定盒内，网格与滚动范围不变</text>
+
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity=".3"/>
+    </filter>
+  </defs>
+</svg>

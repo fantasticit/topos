@@ -47,7 +47,7 @@ describe('Windows 批处理入口的参数闸', () => {
     pretend('win32');
 
     expect(() =>
-      validateBatchArguments('codex.cmd', ['--model', 'gpt-5', 'C:/work space/repo']),
+      validateBatchArguments('codex.cmd', ['--model', 'gpt-5', 'C:/my space/repo']),
     ).not.toThrow();
   });
 });

@@ -9,9 +9,9 @@
  * 两条纪律写在这个文件里，别处不许再有第二份：
  *
  *  1. **注入的全部文本写在事件里**（design §7 推论一）。`WorkView.text` 连同它的
- *     包裹说明一起原样落进 `work.injected`，`session/derive.ts` 只做一次搬运，
+ *     包裹说明一起原样落进注入事件（`./events.ts`），封存的投影只做一次搬运，
  *     不拼任何前缀。否则那段前缀就是"模型看得见却没被记录"的内容，不变量当场破功。
- *  2. **注入必须幂等**。`topos-work-tree/proposal.md` 裁决了「`work.injected` 消息
+ *  2. **注入必须幂等**。`topos-work-tree/proposal.md` 裁决了「工作项注入消息
  *     照常可被压缩遮蔽」，代价就是这一条：树没变就不许重复注入，否则每一步都在制造
  *     新的、要被遮蔽的冗余快照，压缩省下的空间被它们吃回去。
  *
@@ -23,9 +23,11 @@
  * 本模块**不碰任何 I/O**：吃一份工作项集合，吐一个视图；要落事件时经 `WorkInjectionPort`
  * 这个窄接缝（`SessionLog` 天然满足它）。
  */
-import type { SessionEvent, WorkInjectedEvent } from '@topos/core';
+import type { SessionEvent } from '@topos/core';
 import type { StoredRecord } from '@topos/core';
 import { maskBoundaryOf } from '@topos/core/extension';
+
+import { workInjectedEvent, workInjectedTextOf } from './events.js';
 
 import type { BlockReason, WorkAssignee, WorkId, WorkItem, WorkStatus, WorkView } from './types.js';
 
@@ -440,8 +442,9 @@ export function lastVisibleWorkInjection(
   const boundary = maskBoundaryOf(records, audience);
   let last: string | undefined;
   for (const record of records) {
-    if (record.value.type === 'work.injected' && record.seq > boundary) {
-      last = record.value.text;
+    const text = workInjectedTextOf(record.value);
+    if (text !== undefined && record.seq > boundary) {
+      last = text;
     }
   }
   return last;
@@ -489,12 +492,10 @@ export async function injectWorkView(options: InjectWorkViewOptions): Promise<Wo
     return { injected: false, view, skipped: 'unchanged' };
   }
 
-  const base = {
-    type: 'work.injected',
-    text: view.text,
-    workIds: view.items.map((one) => one.id),
-  } as const;
-  const event: WorkInjectedEvent = options.at === undefined ? base : { ...base, at: options.at };
+  const event = workInjectedEvent(
+    { text: view.text, workIds: view.items.map((one) => one.id) },
+    options.at,
+  );
   await options.log.append([event]);
   return { injected: true, view };
 }

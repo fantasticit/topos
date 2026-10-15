@@ -25,6 +25,7 @@ const METHODS = [
   'external-agent.context-policy',
   'external-agent.incremental-context',
   'external-agent.binding',
+  'external-agent.session.bind',
   'external-agent.tasks',
   'external-agent.inspect',
   'external-agent.logs',
@@ -38,6 +39,7 @@ const METHODS = [
   'external-agent.continuation-pause',
   'external-agent.monitor',
   'external-agent.check',
+  'external-agent.mentions.list',
 ] as const;
 
 const MONITOR_TOPIC = 'external-agent.monitor.changed';
@@ -174,6 +176,17 @@ describe('External Agent 配置控制面装配', () => {
           },
         }),
       ).toHaveProperty('result');
+      // 宿主的建会话不再认识执行引擎：旧 `engine` 参数一个字节都不落成绑定。
+      expect(
+        await pluginCall(host, 'external-agent.binding', { sessionId: 'engine' }),
+      ).toMatchObject({ result: null });
+      expect(
+        await pluginCall(host, 'external-agent.session.bind', {
+          sessionId: 'engine',
+          agent: 'codex',
+          project: host.process.home,
+        }),
+      ).toMatchObject({ result: { sessionId: 'engine', workspaceId: 'workspace-a' } });
       expect(
         await pluginCall(host, 'external-agent.binding', { sessionId: 'engine' }),
       ).toMatchObject({

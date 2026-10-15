@@ -10,12 +10,8 @@
  * 因此这一层里**没有一个字是给人看的文案**：所有失败都以码计数，措辞留给消费者。
  */
 import type { RunStatus } from '../protocol/events.js';
-import type {
-  MemoryScope,
-  RunToolDefinition,
-  SessionEvent,
-  SessionEventType,
-} from '../session/types.js';
+import type { ExtensionDisplay } from '../protocol/presentation.js';
+import type { RunToolDefinition, SessionEvent, SessionEventType } from '../session/types.js';
 import type { StoredRecord } from '../store/types.js';
 import type { ToolErrorCode } from '../tools/types.js';
 
@@ -102,12 +98,6 @@ export interface MessageStats {
   readonly assistant: number;
 }
 
-export interface SubagentStats {
-  readonly reports: number;
-  /** 专家名 → 次数。**不点专家时是通用子代理**，那些不进这张表，只计进 `reports`。 */
-  readonly experts: CountMap;
-}
-
 /**
  * 一份（或多份合并后的）会话日志折出来的使用统计。
  *
@@ -159,8 +149,18 @@ export interface SessionStats {
   readonly longestSessionMs: number;
   /** 工具名 → 调用次数，取自 `assistant.message.toolCalls[].name`。 */
   readonly tools: CountMap;
-  readonly subagents: SubagentStats;
+  /**
+   * 扩展事件计量（G5）：`<插件键>.<计量键>` → 次数与标签分组。键由 `metricStatsKeyOf` 拼，
+   * 标题由 owner 在 manifest `declares.metrics` 登记，界面按目录配。
+   */
+  readonly metrics: Readonly<Record<string, MetricStats>>;
   readonly failures: FailureStats;
+}
+
+/** 一种计量的账：总次数，以及按标签分组的次数（没带标签的只计进总数）。 */
+export interface MetricStats {
+  readonly count: number;
+  readonly labels: CountMap;
 }
 
 export interface FoldStatsOptions {
@@ -240,16 +240,17 @@ export interface RunToolCall {
 
 /** 归属的依据。用于说清「这份子会话为什么算在这次运行头上」。 */
 export const CHILD_ATTRIBUTIONS = [
-  /** 段内有一条 `subagent.report` 的 `subagentId` 与它对得上。**精确**。 */
-  'report',
-  /** 调用方直说它属于这次运行。成员那一路只能这样：父日志里没有指向成员会话的结构化链接。 */
+  /** 段内有一条扩展事件为这条派生会话作证（`derivedSessionId` 与它的标识相同）。**精确**。 */
+  'attested',
+  /** 调用方直说它属于这次运行。不在父日志里作证的插件只能这样。 */
   'caller',
 ] as const;
 export type ChildAttribution = (typeof CHILD_ATTRIBUTIONS)[number];
 
 export interface ChildRunUsage {
   readonly sessionId: string;
-  readonly subagentId?: string;
+  /** 派生会话的本地标识（`parseDerivedSessionId(sessionId).localId`）；只对作证型插件给出。 */
+  readonly localId?: string;
   readonly attribution: ChildAttribution;
   /**
    * 这份子会话**自己烧的**。缺席即它一条 `run.settled` 都没有——「没有数据」不是 0。
@@ -274,13 +275,14 @@ export interface ChildSessionLog {
   readonly sessionId: string;
   readonly records: SessionRecords;
   /**
-   * 派它出去时的子代理标识（`subagent.report.subagentId` 那个值）。
+   * 派生会话的本地标识（`parseDerivedSessionId(sessionId).localId`）。宿主只对登记了
+   * `attested` 的插件给出（design §23.10）。
    *
-   * 给了就**必须在段内被报告过**才算这次运行的——同一个会话的两次运行各派了一个
-   * 子代理时，这是唯一能把它们分开的东西。不给则按 `caller` 归属，即调用方自己
+   * 给了就**必须在段内被作证过**才算这次运行的——同一个会话的两次运行各派生了一条
+   * 会话时，这是唯一能把它们分开的东西。不给则按 `caller` 归属，即调用方自己
    * 担保它属于这次运行。
    */
-  readonly subagentId?: string;
+  readonly localId?: string;
   readonly children?: readonly ChildSessionLog[];
 }
 
@@ -337,32 +339,19 @@ export const REPLAY_ENTRY_KINDS = [
   'system-prompt',
   /** 首个模型请求前冻结的本轮工具清单。 */
   'run-tools',
-  'memory',
-  'work',
   'user',
   'assistant',
   /** 一次等待裁决的审批请求；参数从同一日志内具有相同 callId 的工具调用关联。 */
   'approval-requested',
   'approval-resolved',
-  'compaction-summary',
-  /**
-   * 一次压缩的**开始与收场**（`compaction.started` / `compaction.finished`）。
-   *
-   * 它们此前落在逃生舱里，于是诊断页上写着「未知记录类型 compaction.started」——
-   * 而它们**不是**未知类型：两者都在协议 v1 里，字段齐全（遮蔽到哪一条、边界被推移
-   * 过没有、结局是完成还是失败、失败的原因原文）。逃生舱里那一档的定义是"认不出的
-   * 事件类型，含将来新增的"，把两个 core 自己定义的事件放进去是漏了一档，不是逃生。
-   *
-   * 摆出来的价值很具体：一次压缩的三条记录（开始 → 摘要 → 收场）连起来才回答得了
-   * 「这段历史是什么时候、按什么边界、被换成了哪一段摘要」，而那正是用户翻这一页
-   * 要找的东西。
-   */
-  'compaction-lock',
-  'subagent-report',
-  'member-wakeup',
   'notice',
   /** 配不上任何调用的工具结果。**它必须看得见**，见 `OrphanToolResult`。 */
   'orphan-tool-result',
+  /**
+   * owner 解释得出来的扩展事件（G2 / U5）。载荷就是转录同一闭集的呈现描述，不是第二套
+   * 展示词汇。来源依次是活动 owner 的投影、事件上封存的描述符；都没有才落 `other`。
+   */
+  'presented',
   /**
    * 上面已知类型都不是的那些（主要是**将来新增的事件类型**与未登记扩展）。
    *
@@ -386,7 +375,7 @@ export interface ReplayEntryBase {
  * 一次工具调用在回放里的样子。
  *
  * 与 `RunToolCall` 同源（两者都由 `segments.ts` 的 `scanSegment` 扫出来），
- * 只是这一侧多带了入参与结果字数——`memory_search ✓ 312 字`、`Inspect ✓ catalog`
+ * 只是这一侧多带了入参与结果字数——`Grep ✓ 312 字`、`Inspect ✓ catalog`
  * 这两栏没有它们就写不出来。
  */
 export interface ReplayToolCall {
@@ -437,17 +426,6 @@ export type ReplayEntry =
       readonly tools: readonly RunToolDefinition[];
     })
   | (ReplayEntryBase & {
-      readonly kind: 'memory';
-      readonly scope: MemoryScope;
-      readonly text: string;
-      readonly source?: string;
-    })
-  | (ReplayEntryBase & {
-      readonly kind: 'work';
-      readonly text: string;
-      readonly workIds?: readonly string[];
-    })
-  | (ReplayEntryBase & {
       readonly kind: 'user';
       readonly text: string;
       /** 附件**条数**。定位符不带出来：回放页显示的是「带了几份」，取正文是另一条路。 */
@@ -485,48 +463,6 @@ export type ReplayEntry =
       readonly ruleActive?: boolean;
     })
   | (ReplayEntryBase & {
-      readonly kind: 'compaction-summary';
-      readonly text: string;
-      readonly replacesThroughSeq: number;
-      readonly audience?: Readonly<Record<string, string>>;
-    })
-  | (ReplayEntryBase & {
-      readonly kind: 'compaction-lock';
-      /** 开始标记还是收场标记。 */
-      readonly phase: 'started' | 'finished';
-      /** 同一次压缩的两条记录靠它配对。 */
-      readonly compactionId: string;
-      /** `started`：实际遮蔽到的日志序号（已按工具调用与结果的配对推移过）。 */
-      readonly throughSeq?: number;
-      /**
-       * `started`：调用方给出的候选序号。**与 `throughSeq` 不同即说明边界被推移过**
-       * ——那件事本身要看得见，否则"为什么少压了两条"在事后是答不出来的。
-       */
-      readonly candidateSeq?: number;
-      readonly instruction?: string;
-      readonly audience?: Readonly<Record<string, string>>;
-      /** `finished`：完成 / 失败 / 孤儿锁被回收。 */
-      readonly outcome?: 'completed' | 'failed' | 'abandoned';
-      /** `finished` 且非 `completed` 时的原因原文。 */
-      readonly reason?: string;
-      /** `finished` 且完成时，对应摘要事件的日志序号。 */
-      readonly summarySeq?: number;
-    })
-  | (ReplayEntryBase & {
-      readonly kind: 'subagent-report';
-      readonly text: string;
-      readonly subagentId: string;
-      readonly status: 'completed' | 'failed' | 'interrupted';
-      readonly expert?: string;
-    })
-  | (ReplayEntryBase & {
-      readonly kind: 'member-wakeup';
-      readonly text: string;
-      readonly member: string;
-      readonly workItemId: string;
-      readonly status: 'completed' | 'failed' | 'interrupted';
-    })
-  | (ReplayEntryBase & {
       readonly kind: 'notice';
       readonly level: 'info' | 'warn';
       readonly message: string;
@@ -541,6 +477,14 @@ export type ReplayEntry =
       readonly outputChars: number;
       readonly outputPreview?: string;
       readonly outputTruncated?: boolean;
+    })
+  | (ReplayEntryBase & {
+      readonly kind: 'presented';
+      readonly eventType: SessionEventType;
+      readonly extType?: string;
+      /** 事件 owner 的 pluginKey，由平台填写（解析事件类型或按投影的注册者），插件自报不算。 */
+      readonly owner: string;
+      readonly display: ExtensionDisplay;
     })
   | (ReplayEntryBase & {
       readonly kind: 'other';

@@ -2,7 +2,7 @@ import type { PluginControlContext, PluginDataScopeHandle } from '@topos/plugin-
 import { createPluginExtensionSlotAccess } from '@topos/plugin-runtime';
 
 import type { ToposHost } from './host.js';
-import { kernelExpertPackagesOf } from './kernel-plugins.js';
+import { hostExpertPackagesOf } from './host-expert-packages.js';
 import { createPluginAgentAccess } from './plugin-agent-access.js';
 import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
 import { createPluginHtmlPreviewAccess } from './plugin-html-preview-access.js';
@@ -33,7 +33,7 @@ export function createPluginPlatformContext(
     capabilities: { isEnabled: platform.isCapabilityEnabled },
     clientAppearance: createPluginClientAppearanceAccess(host),
     workspace: createPluginWorkspaceAccess(host),
-    expertPackages: { list: () => kernelExpertPackagesOf(host) },
+    expertPackages: { list: () => hostExpertPackagesOf(host) },
     agent: createPluginAgentAccess(host),
     diagnostics: platform.diagnostics,
     extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),

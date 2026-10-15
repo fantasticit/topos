@@ -222,16 +222,16 @@ describe('铺出来的包树', () => {
     await rm(staged, { recursive: true, force: true });
   }, 120_000);
 
-  it('铺包后的外部 Agent 监督器能加载原生依赖并运行受管进程', async () => {
+  it('铺包后的平台进程监督器能加载原生依赖并运行受管进程', async () => {
     const entry = pathToFileURL(
-      path.join(staged, 'node_modules/@topos/plugin-external-agent/dist/node/index.js'),
+      path.join(staged, 'node_modules/@topos/plugin-node-api/dist/node/index.js'),
     ).href;
     const script = `
       const { createNodeProcessSupervisor } = await import(${JSON.stringify(entry)});
-      const supervisor = createNodeProcessSupervisor();
+      const supervisor = createNodeProcessSupervisor({ resolveProgram: async (command) => command });
       try {
         const child = await supervisor.launch({ command: process.execPath,
-          args: ['-e', 'process.stdout.write("PACKAGED_EXTERNAL_AGENT")'],
+          args: ['-e', 'process.stdout.write("PACKAGED_PROCESS_SUPERVISOR")'],
           cwd: process.cwd(), env: process.env, stdout: bytes => process.stdout.write(bytes),
           stderr: bytes => process.stderr.write(bytes) });
         child.end();
@@ -248,7 +248,7 @@ describe('铺出来的包树', () => {
         timeout: 15000,
       },
     );
-    expect(result.stdout).toBe('PACKAGED_EXTERNAL_AGENT');
+    expect(result.stdout).toBe('PACKAGED_PROCESS_SUPERVISOR');
   });
 
   /**
@@ -277,33 +277,6 @@ describe('铺出来的包树', () => {
 
   it('宿主自带的人格节铺进去了', () => {
     expect(existsSync(path.join(staged, 'prompts', '05-persona.md'))).toBe(true);
-  });
-
-  it('声明不携带 sidecar 资产的发行插件只进独立 catalog', () => {
-    const catalog = JSON.parse(
-      readFileSync(path.join(PLUGIN_CATALOG_DIR, 'plugin-catalog.json'), 'utf8'),
-    ) as {
-      entries: readonly {
-        manifest: { id: string };
-        packageRoot: string;
-      }[];
-    };
-    const packages = catalog.entries.flatMap((entry) => {
-      const manifest = JSON.parse(
-        readFileSync(path.join(PLUGIN_CATALOG_DIR, entry.packageRoot, 'package.json'), 'utf8'),
-      ) as { name?: string; topos?: { sidecarAssets?: boolean } };
-      return manifest.topos?.sidecarAssets === false && manifest.name === entry.manifest.id
-        ? [entry.manifest.id]
-        : [];
-    });
-
-    expect(packages.length).toBeGreaterThan(0);
-    const sidecarPackages = SIDECAR_PACKAGES.map((entry) => entry.name);
-    for (const packageName of packages) {
-      expect(DESKTOP_CATALOG_PACKAGES).toContain(packageName);
-      expect(sidecarPackages).not.toContain(packageName);
-      expect(existsSync(path.join(staged, 'node_modules', ...packageName.split('/')))).toBe(false);
-    }
   });
 
   /**
@@ -338,39 +311,6 @@ describe('铺出来的包树', () => {
       existsSync(path.join(core, 'prompts')),
       existsSync(createRequire(path.join(core, 'package.json')).resolve('openai')),
     ]).toEqual([true, true, true, true, true]);
-  });
-
-  it('发行插件的外部运行时依赖按真实依赖树铺入 catalog', () => {
-    const catalog = JSON.parse(
-      readFileSync(path.join(PLUGIN_CATALOG_DIR, 'plugin-catalog.json'), 'utf8'),
-    ) as {
-      entries: readonly {
-        manifest: { id: string };
-        packageRoot: string;
-      }[];
-    };
-    const selected = new Set(DESKTOP_CATALOG_PACKAGES);
-    const consumers = catalog.entries.flatMap((entry) => {
-      if (!selected.has(entry.manifest.id)) {
-        return [];
-      }
-      const manifestFile = path.join(PLUGIN_CATALOG_DIR, entry.packageRoot, 'package.json');
-      const manifest = JSON.parse(readFileSync(manifestFile, 'utf8')) as {
-        dependencies?: Readonly<Record<string, string>>;
-      };
-      return Object.hasOwn(manifest.dependencies ?? {}, 'proper-lockfile') ? [manifestFile] : [];
-    });
-    expect(consumers.length).toBeGreaterThan(0);
-
-    for (const manifestFile of consumers) {
-      const consumer = createRequire(manifestFile);
-      const lock = consumer.resolve('proper-lockfile');
-      const dependencies = createRequire(lock);
-      expect(typeof dependencies('graceful-fs').readFile).toBe('function');
-      expect(typeof dependencies('retry').operation).toBe('function');
-      expect(dependencies('signal-exit')).toBeDefined();
-      expect(typeof consumer('proper-lockfile').lock).toBe('function');
-    }
   });
 
   it('发行策略选择的每个插件入口都能从独立 catalog 解析运行时依赖', async () => {
@@ -728,18 +668,6 @@ describe('交叉打包时的 Node', () => {
  * 一处定义之后，新增一个要铺的包时，忘了构建它这件事在结构上就不可能发生。
  */
 describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
-  it('catalog 包名只从 desktop 发行策略读取，平台不复制提供方名单', () => {
-    const policy = JSON.parse(
-      readFileSync(
-        path.join(root, '..', '..', 'distribution', 'topos-plugin-bundles.json'),
-        'utf8',
-      ),
-    ) as { profiles: { desktop: { plugins: readonly { package: string }[] } } };
-    expect(DESKTOP_CATALOG_PACKAGES).toEqual(
-      policy.profiles.desktop.plugins.map((selection) => selection.package),
-    );
-  });
-
   it('独立 catalog 根包含策略选择的每个插件及其运行入口', () => {
     const catalog = JSON.parse(
       readFileSync(path.join(PLUGIN_CATALOG_DIR, 'plugin-catalog.json'), 'utf8'),
@@ -914,6 +842,8 @@ describe('打包用哪一份 Node', () => {
         binariesDir: target,
         env: { TOPOS_NODE_VERSION: 'v22.17.0' },
         sidecarDir: target,
+        // 落点必须指进临时目录：缺省是真实的 src-tauri/plugin-catalog，铺完后的原生二进制门禁会扫它。
+        pluginCatalogDir: target,
         stageNodeBinary: async () => path.join(target, 'topos-host.exe'),
         stagePluginCatalog: async () => target,
         stageSidecar: async () => target,

@@ -15,31 +15,29 @@ import {
   emptyTranscript,
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import { createFakeHost } from '../fake-host.js';
+import { publishedFileFrame } from '@/../test/fixtures/file-frames';
 
 afterEach(cleanup);
 
 it('转录里的产物行拿到了取件口，因此画的是可展开的内嵌文件卡', async () => {
   const transcript = applyFrame(emptyTranscript(), {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 1,
     ts: 1,
     kind: 'event',
-    event: {
-      type: 'artifact.published',
-      artifact: {
-        id: 'a1',
-        name: 'src/answer.ts',
-        kind: 'code',
-        mediaType: 'text/plain',
-        bytes: 18,
-        digest: 'sha256-a1',
-        createdAt: 1,
-        labels: [],
-        origin: { runId: 'r1' },
-        locator: 'blob://a1',
-      },
-    },
+    event: publishedFileFrame({
+      id: 'a1',
+      name: 'src/answer.ts',
+      kind: 'code',
+      mediaType: 'text/plain',
+      bytes: 18,
+      digest: 'sha256-a1',
+      createdAt: 1,
+      labels: [],
+      origin: { runId: 'r1' },
+      locator: 'blob://a1',
+    }),
   } as never);
   const retrieve = vi.fn(async () =>
     Promise.resolve({ mediaType: 'text/plain', bytes: btoa('const answer = 42;') }),
@@ -76,26 +74,23 @@ it('转录里的产物行拿到了取件口，因此画的是可展开的内嵌�
  */
 it('点开内嵌卡再放大，屏幕上只有一份预览，收起后列宽回得去', async () => {
   const transcript = applyFrame(emptyTranscript(), {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 1,
     ts: 1,
     kind: 'event',
-    event: {
-      type: 'artifact.published',
-      artifact: {
-        id: 'a1',
-        name: 'src/answer.ts',
-        kind: 'code',
-        mediaType: 'text/plain',
-        bytes: 18,
-        digest: 'sha256-a1',
-        createdAt: 1,
-        labels: [],
-        origin: { runId: 'r1' },
-        locator: 'blob://a1',
-      },
-    },
+    event: publishedFileFrame({
+      id: 'a1',
+      name: 'src/answer.ts',
+      kind: 'code',
+      mediaType: 'text/plain',
+      bytes: 18,
+      digest: 'sha256-a1',
+      createdAt: 1,
+      labels: [],
+      origin: { runId: 'r1' },
+      locator: 'blob://a1',
+    }),
   } as never);
   const retrieve = vi.fn(async () =>
     Promise.resolve({ mediaType: 'text/plain', bytes: btoa('const answer = 42;') }),

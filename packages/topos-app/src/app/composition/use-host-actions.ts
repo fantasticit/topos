@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import type { HostBridge } from '../../platform/host/host-bridge.js';
 import { createHostActions, type HostActions } from './host-actions.js';
+import { refreshPluginCommands } from './host-commands.js';
 import type { LiveAction } from './live-state.js';
 
 /**
@@ -30,4 +31,19 @@ export function useHostActions(
      */
     [bridge, openedWorkspaceId, dispatch],
   );
+}
+
+/**
+ * 插件页错误提示里的「重试」：重读一次命令表。**不依赖已打开的工作区**——命令表是
+ * 进程级的，一个工作区都没有时读失败也得重试得了。
+ */
+export function usePluginCommandsRetry(
+  bridge: HostBridge | undefined,
+  dispatch: (action: LiveAction) => void,
+): (() => Promise<void>) | undefined {
+  const retry = useCallback(
+    () => (bridge === undefined ? Promise.resolve() : refreshPluginCommands(bridge, dispatch)),
+    [bridge, dispatch],
+  );
+  return bridge === undefined ? undefined : retry;
 }

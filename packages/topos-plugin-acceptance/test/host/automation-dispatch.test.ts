@@ -18,7 +18,7 @@ import {
 import type { AutomationTask } from '@topos/plugin-automation';
 import { isHostError } from '@/errors.js';
 import { createPluginPlatformContext } from '@/plugin-platform-context.js';
-import { readSessionSummon } from '@/session-team.js';
+import { readSessionSummon } from '@/session-summon.js';
 
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 
@@ -149,14 +149,15 @@ describe('交付', () => {
         await provisionModel(host);
 
         await createAutomationDispatch(createPluginPlatformContext(host))(
-          taskOf({ summon: { kind: 'expert', id: 'ui-designer' } }),
+          taskOf({ summon: { provider: 'expert-package', id: 'ui-designer' } }),
           WINDOW,
         );
 
         const workspace = await host.workspaceOf('w1');
-        expect(
-          await readSessionSummon(workspace, automationSessionIdOf('daily', T0), host.env),
-        ).toEqual({ kind: 'expert', id: 'ui-designer' });
+        expect(await readSessionSummon(workspace, automationSessionIdOf('daily', T0))).toEqual({
+          provider: 'expert-package',
+          id: 'ui-designer',
+        });
       },
       { driver: async () => undefined },
     );
@@ -172,7 +173,7 @@ describe('交付', () => {
 
         const workspace = await host.workspaceOf('w1');
         expect(
-          await readSessionSummon(workspace, automationSessionIdOf('daily', T0), host.env),
+          await readSessionSummon(workspace, automationSessionIdOf('daily', T0)),
         ).toBeUndefined();
       },
       { driver: async () => undefined },
@@ -195,7 +196,7 @@ describe('交付', () => {
 
         await expect(
           createAutomationDispatch(createPluginPlatformContext(host))(
-            taskOf({ summon: { kind: 'expert', id: '查无此人' } }),
+            taskOf({ summon: { provider: 'expert-package', id: '查无此人' } }),
             WINDOW,
           ),
         ).rejects.toThrow(/查无此人/);

@@ -58,18 +58,6 @@ export interface ProcessCapabilityRequestV1 {
   readonly executables: readonly ProcessExecutableRequestV1[];
 }
 
-/**
- * 冻结历史协议的兼容入口与精确所有权自述；自述本身不构成权威 claim。
- * v1 只有一个声明式数据单文件 compat capsule：event/tool 共用其 version 与规范入口路径+原始字节摘要。
- */
-export interface PluginCompatDeclaration {
-  readonly entry: string;
-  readonly version: string;
-  readonly legacyEventVersions: readonly string[];
-  readonly ownedLegacyEventTypes: readonly string[];
-  readonly ownedLegacyToolIds: readonly string[];
-}
-
 export interface PluginLegacySourceDeclaration {
   /** 插件在迁移入口中引用该来源的稳定标识。 */
   readonly id: string;
@@ -128,10 +116,26 @@ export type PluginSurfaceSlot =
   | 'transcript-card'
   | 'composer-addon'
   | 'conversation-overlay'
-  | 'input-request';
-export type PluginSurfaceLayout = 'page' | 'workspace' | 'panel' | 'inline';
+  | 'input-request'
+  | 'conversation-inspector';
+/** 会话检视分区何时占位：始终占位，或只在界面自报有内容时占位。 */
+export type PluginSurfaceVisibility = 'always' | 'when-active';
+/** `popover`：输入框工具条上的触发钮 + 平台浮层（只对 composer-addon 槽合法，design §23.11）。 */
+export type PluginSurfaceLayout = 'page' | 'workspace' | 'panel' | 'inline' | 'popover';
 export type PluginSurfaceLifecycle = 'runtime' | 'management';
-export type PluginSettingsPlacement = 'plugin' | 'diagnostics';
+export type PluginSurfaceExecution = 'embedded' | 'isolated';
+export type PluginSettingsPlacement = 'plugin' | 'diagnostics' | 'pane';
+/**
+ * 设置弹窗左栏的平台分组（U16）。**平台闭集、不含任何能力名**：插件只能选组，不能起组名；
+ * 组标题由平台定。「已归档」不在其中——那一组放的是内容，不是设置。
+ */
+export const PLUGIN_SETTINGS_GROUPS = [
+  'work-mode',
+  'preferences',
+  'model',
+  'data-security',
+] as const;
+export type PluginSettingsGroup = (typeof PLUGIN_SETTINGS_GROUPS)[number];
 
 /** 插件自有的静态界面声明；实现入口始终相对插件包根。 */
 export interface PluginSurfaceDeclaration {
@@ -141,30 +145,48 @@ export interface PluginSurfaceDeclaration {
   readonly slot: PluginSurfaceSlot;
   readonly layout: PluginSurfaceLayout;
   readonly entry: string;
+  /** 缺省为 isolated；同信任整页界面可声明 embedded，由宿主再次校验来源与运行时贡献。 */
+  readonly execution?: PluginSurfaceExecution | undefined;
   readonly lifecycle: PluginSurfaceLifecycle;
   /** 会话观察面是否只在固定展示会话出现；其他槽不得声明。 */
   readonly conversationVisibility?: 'all' | 'pinned' | undefined;
+  /**
+   * 会话观察面怎么打开（仅 conversation-overlay 槽，design §23.15 v2 修订·裁决 ⑦）：缺省由工作栏按钮
+   * 打开；`surface` 只由本插件自己的界面经 `surface.openPanel` 打开，工作栏不出按钮。
+   */
+  readonly launch?: 'surface' | undefined;
   /** 设置界面进入插件详情或平台诊断区；其他槽不得声明。 */
   readonly settingsPlacement?: PluginSettingsPlacement | undefined;
+  /** `settingsPlacement: 'pane'` 时必填：这一格进左栏的哪个平台分组；其它放置不得声明。 */
+  readonly settingsGroup?: PluginSettingsGroup | undefined;
+  /** `settingsPlacement: 'pane'` 时必填：左栏这一格与右栏表头下的一行说明；其它放置不得声明。 */
+  readonly description?: string | undefined;
+  /** 排序键（升序）：conversation-inspector 槽必填；route 槽声明 navPlacement 时必填。 */
+  readonly order?: number | undefined;
+  /** 会话检视分区何时占位；仅 conversation-inspector 槽声明且必填。 */
+  readonly visibleWhen?: PluginSurfaceVisibility | undefined;
+  /** 侧栏入口放置（闭集，仅 route 槽）：`primary` 即进一级导航，此时 `order` 必填。 */
+  readonly navPlacement?: 'primary' | undefined;
+  /**
+   * 输入框扩展画在哪（仅 composer-addon 槽的 inline 布局，design §23.15 v2 修订·偏差 2）：`above` 输入框
+   * 上方（缺省）、`top` 框内顶部一行、`bottom` 框内底部一行。
+   */
+  readonly composerPlacement?: PluginComposerPlacement | undefined;
+  /**
+   * 输入框扩展何时出现（仅 composer-addon 槽）：`always`（缺省）；`addressed` 只在这一句交给本插件时——
+   * 草稿开头的收件人来自本插件的 `@` 来源，或这条会话归本插件处理；`held` 只在这条会话归本插件处理时。
+   */
+  readonly composerVisibility?: PluginComposerVisibility | undefined;
 }
+
+export type PluginComposerPlacement = 'above' | 'top' | 'bottom';
+export type PluginComposerVisibility = 'always' | 'addressed' | 'held';
 
 /** CLI 宿主可发现的顶层命令；处理器只在受信 Node 入口激活后注册。 */
 export interface PluginCliCommandDeclaration {
   readonly id: string;
   readonly title: string;
   readonly description: string;
-}
-
-/**
- * 插件所有的旧 CLI alias；宿主只静态认领，行为由同一 owner 的活跃运行贡献提供。
- * triggerOptions 按 `--` 前的完整原始 token 匹配；`--option=value` 不等同于 `--option`。
- */
-export interface PluginLegacyCliCompatibilityDeclaration {
-  readonly id: string;
-  readonly version: 1;
-  readonly command: string;
-  readonly triggerOptions: readonly string[];
-  readonly removeIn: string;
 }
 
 /** 多个插件界面可读取的只读目录；内容由唯一插件所有者在运行时提供。 */
@@ -194,21 +216,80 @@ export interface PluginToolDeclaration {
         readonly kind: 'descriptor';
         readonly version: 1;
         readonly tone: string;
+        /** 工具调用摘要规格：从入参的哪几个顶层键取一行摘要（平台纯函数计算）。 */
+        readonly summary?:
+          { readonly from: 'input'; readonly fields: readonly [string, ...string[]] } | undefined;
       }
     | undefined;
+}
+
+/**
+ * 插件登记的一种派生会话记号（G4 / U11）。派生会话标识由 core `derivedSessionIdOf` 生成，
+ * 宿主按目录把记号归到登记它的插件；两个插件登记同一个记号时两边都不认。
+ */
+export interface PluginDerivedSessionDeclaration {
+  readonly mark: string;
+  /** 该插件为每条派生会话在父会话日志里留作证事件；缺省为假。 */
+  readonly attested: boolean;
+}
+
+/**
+ * 插件登记的一种计量（G5）：资料页「用得最多的」那一栏里一张排行卡。平台按 (插件, 键) 计次数、
+ * 按标签分组，标题原样显示为「<标题>共 N 次」。
+ */
+export interface PluginMetricDeclaration {
+  readonly key: string;
+  readonly title: string;
+}
+
+/**
+ * 插件登记的一种通用文件来源（U15，design §23.19）：命令面板、`@` 候选、会话检视与转录回放
+ * 只读这一种描述。方法字段都是本插件 `declares.controls` 里的方法名；缺省的那几样即平台不摆
+ * 对应入口（无缩略图退回文件行、无说明不弹浮层、无定位不摆「打开文件位置」）。
+ */
+export interface PluginFileSourceDeclaration {
+  readonly id: string;
+  readonly title: string;
+  readonly list: string;
+  readonly read: string;
+  readonly thumbnail?: string | undefined;
+  readonly explain?: string | undefined;
+  readonly reveal?: string | undefined;
+  /** 「在……中查看」打开的那个本插件 route 槽界面（缺省即不摆这个入口）。 */
+  readonly surface?: string | undefined;
+}
+
+/**
+ * 插件登记的一份 `@` 候选来源（design §23.22）：`@` 列表里一节 Agent 提及候选。`title` 是节标题，
+ * `hint` 在有候选时嵌进输入框占位句；`list` 是本插件 `declares.controls` 里的方法名。平台只按被调的
+ * 来源标注条目归属，不解析候选标识。
+ */
+export interface PluginMentionSourceDeclaration {
+  readonly id: string;
+  readonly title: string;
+  readonly hint?: string | undefined;
+  readonly list: string;
+  /**
+   * 选中后怎么落进草稿（design §23.15 v2 修订·偏差 2）：缺省在光标处插一条提及；`recipient` 把它
+   * 放到草稿开头作为这一句的收件人（整句交给它，主模型的选择器随之收起）。
+   */
+  readonly insert?: 'recipient' | undefined;
 }
 
 export interface PluginContributionDeclarations {
   readonly tools: readonly PluginToolDeclaration[];
   readonly prompts: readonly unknown[];
   readonly controls: readonly string[];
+  /**
+   * 只供其它插件经 `peers.call` 调用的 control（`controls` 的子集）。平台对界面与宿主外部经
+   * `plugin.call` 的直接调用一律拒绝；插件间调用照常。缺省即全部 control 两条路都开放。
+   */
+  readonly peerOnlyControls?: readonly string[] | undefined;
   readonly topics?: readonly string[] | undefined;
   readonly surfaces: readonly PluginSurfaceDeclaration[];
   readonly appActions: readonly unknown[];
   readonly catalogs?: readonly PluginCatalogDeclaration[] | undefined;
   readonly cliCommands?: readonly PluginCliCommandDeclaration[] | undefined;
-  readonly legacyCliCompatibilities?:
-    readonly PluginLegacyCliCompatibilityDeclaration[] | undefined;
   readonly diagnostics?: readonly unknown[] | undefined;
   readonly events: readonly unknown[];
   readonly interceptors: readonly unknown[];
@@ -220,6 +301,18 @@ export interface PluginContributionDeclarations {
   readonly expertPackageProjections?: readonly unknown[] | undefined;
   readonly sessionProjections?: readonly unknown[] | undefined;
   readonly sessionPolicies?: readonly unknown[] | undefined;
+  readonly derivedSessions?: readonly PluginDerivedSessionDeclaration[] | undefined;
+  readonly metrics?: readonly PluginMetricDeclaration[] | undefined;
+  readonly fileSources?: readonly PluginFileSourceDeclaration[] | undefined;
+  /** 通用 `@` 候选来源（design §23.22）：与文件来源并存、互不读对方。 */
+  readonly mentionSources?: readonly PluginMentionSourceDeclaration[] | undefined;
+  /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */
+  readonly sessionInputs?: readonly unknown[] | undefined;
+  /**
+   * 召唤目录（G4，硬切 C6-3）：本插件列出并解释一批可召唤的条目，召唤引用的 `provider` 即本插件 id。
+   * 插件不在运行时这些条目召唤不了；平台不解析条目标识。
+   */
+  readonly summonProviders?: readonly unknown[] | undefined;
   readonly backgroundServices: readonly unknown[];
   readonly providedSlots: readonly unknown[];
   readonly consumedSlots: readonly unknown[];
@@ -231,6 +324,15 @@ export interface PluginSessionPresentation {
   readonly icon?: string | undefined;
   readonly pinned?: boolean | undefined;
   readonly notifyNeedsInput?: boolean | undefined;
+  /**
+   * 这条会话不进会话列表（U20）。只收字面量 `true`：「不隐藏」就是不写，平台不接受
+   * `false` 这种需要与另一个提供方比大小的取值。
+   */
+  readonly hidden?: true | undefined;
+  /**
+   * 这条会话不能被当成空白会话复用（U20）。只收字面量 `false`：缺省即可复用。
+   */
+  readonly reusable?: false | undefined;
 }
 
 export interface ToposPluginManifest {
@@ -238,7 +340,6 @@ export interface ToposPluginManifest {
   readonly version: string;
   readonly protocol: PluginProtocolVersion;
   readonly runtime: PluginRuntimeDeclaration;
-  readonly compat?: PluginCompatDeclaration | undefined;
   readonly migration?: PluginMigrationDeclaration | undefined;
   readonly capability: PluginCapabilityDeclaration;
   readonly declares: PluginContributionDeclarations;

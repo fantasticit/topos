@@ -14,14 +14,14 @@ import { isAborted, note, type RunState } from './state.js';
 import { runStep } from './step.js';
 import {
   TURN_NOTICE_CODES,
-  type ModelVisibleEvent,
+  type ClaimedEvent,
   type StepClaim,
   type TurnOutcome,
   type TurnRecord,
 } from './types.js';
 
 interface TurnCursor {
-  claimed: readonly ModelVisibleEvent[];
+  claimed: readonly ClaimedEvent[];
   owesTools: boolean;
   steps: number;
   outcome: TurnOutcome;
@@ -122,7 +122,7 @@ function haltReasonOf(state: RunState): string {
 export async function runTurn(
   state: RunState,
   turnIndex: number,
-  firstClaim: readonly ModelVisibleEvent[],
+  firstClaim: readonly ClaimedEvent[],
 ): Promise<TurnRecord> {
   await note(state, TURN_NOTICE_CODES.started, `轮次 ${turnIndex} 开始。`);
   const cursor: TurnCursor = {

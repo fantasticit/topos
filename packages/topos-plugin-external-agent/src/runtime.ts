@@ -6,7 +6,8 @@ import type { AgentExtension } from '@topos/core/extension';
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
 import { inputTaskAuthorizer } from './authorization.js';
 import { createExternalTools, type ExternalToolsOptions } from './tools.js';
-import { deliverExternalInbox, registerExternalProjection } from './delivery.js';
+import type { ExternalSessionSelection } from './session-binding.js';
+import { deliverExternalInbox } from './delivery.js';
 
 export const EXTERNAL_PROMPTS_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -19,32 +20,39 @@ export function externalPromptDir(): { dir: string; origin: SectionOrigin } {
   };
 }
 
-export type ExternalAgentHostRunPort = Omit<ExternalToolsOptions, 'manager' | 'profiles' | 'list'>;
-
 interface ExternalAgentRunRuntime {
   readonly manager: ExternalToolsOptions['manager'];
   readonly profiles: ExternalToolsOptions['profiles'];
   readonly list: ExternalToolsOptions['list'];
 }
 
+/**
+ * 委派任务的会话怎么来：组合根交了用户资源时，本插件新建一条普通会话并把它固定交给所选运行时
+ * （`session-bind.ts`）；没交（命令行按轮次装配）时只取一个标识，任务会话由任务日志按需落盘。
+ */
+export type ExternalSessionFactory = (
+  workspaceId: string,
+  selection: ExternalSessionSelection,
+) => Promise<string>;
+
 export function externalAgentExtension(
   runtimeFor: (run: Parameters<AgentExtension>[0]['run']) => ExternalAgentRunRuntime | undefined,
+  sessionFactoryFor: (
+    run: Parameters<AgentExtension>[0]['run'],
+  ) => ExternalSessionFactory | undefined = () => undefined,
 ): AgentExtension {
   return ({ run, config }) => {
-    const host = config.extensions?.[EXTERNAL_AGENT_NAMESPACE] as
-      ExternalAgentHostRunPort | undefined;
     const runtime = runtimeFor(run);
-    if (
-      runtime === undefined ||
-      (host !== undefined && host.ownerSessionId !== run.session.sessionId) ||
-      (host !== undefined && host.workspaceId !== run.session.workspace.workspaceId) ||
-      runtime.manager.options.userId !== run.session.workspace.userId
-    ) {
+    if (runtime === undefined || runtime.manager.options.userId !== run.session.workspace.userId) {
       return undefined;
     }
     const workspace = run.session.workspace;
-    const runOptions: ExternalAgentHostRunPort = host ?? {
-      createSession: async () => randomUUID(),
+    const createSession = sessionFactoryFor(run);
+    const runOptions = {
+      createSession: async (selection: ExternalSessionSelection) =>
+        createSession === undefined
+          ? randomUUID()
+          : createSession(workspace.workspaceId, selection),
       ownerSessionId: run.session.sessionId,
       workspaceId: workspace.workspaceId,
       project: workspace.scope.root,
@@ -58,7 +66,6 @@ export function externalAgentExtension(
       profiles: runtime.profiles,
       list: runtime.list,
     };
-    registerExternalProjection();
     return {
       tools: createExternalTools(options),
       prepare: () =>

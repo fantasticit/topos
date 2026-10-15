@@ -6,10 +6,9 @@ import {
   applyFrame,
   emptyTranscript,
 } from '@/features/conversation/model/transcript/transcript-model.js';
+import { pluginEventType } from '@topos/plugin-contract';
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { type LaunchpadAsset } from '@/features/launchpad/model/launchpad-asset.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
-import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import '@/shared/theme/antd-button.css';
@@ -20,10 +19,22 @@ import '@/shared/theme/native-chrome.css';
 import '@/shared/ui/markdown.css';
 import type { ServerFrame } from '@topos/core/protocol';
 import 'antd/dist/reset.css';
+import { withComposerAddon } from './composer-addon-preview.js';
 import { conversationPreview } from './conversation-preview.js';
 import { EXPERTS, MARKDOWN_BODY, SKILLS } from './fixtures.js';
-import { PREVIEW_PETS } from './preview-pets.js';
-import { createPreviewPluginFixture } from './preview-plugin-dispatch.js';
+import {
+  createPreviewPluginFixture,
+  PREVIEW_FILE_OWNER,
+  type PreviewFileRow,
+} from './preview-plugin-dispatch.js';
+import { withInspectorSections } from './inspector-section-preview.js';
+import {
+  PREVIEW_CONVERSATION_ITEMS,
+  PREVIEW_TEAM_ITEMS,
+  previewAgentEvent,
+  previewCardEvent,
+} from './plugin-cards.js';
+import { CAPABILITY_WIRE } from './preview-capabilities.js';
 
 /**
  * **整壳预览**：用假数据把真实的 `App` 跑起来（侧栏、顶栏、转录、输入区、设置、
@@ -42,24 +53,29 @@ const WORKSPACE = 'ws-demo';
 const PREVIEW_PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAACZgbYnAAAAFklEQVQIHWNkYGD4z8DAwMgABYNHAAAeagIDG3H0gAAAAABJRU5ErkJggg==';
 const PREVIEW_MD = 'IyDku4rml6Xpl7LnrJQKCuS4gOihjOato+aWh+OAgg==';
-const CONTEXT_USAGE = {
-  estimatedTokens: 58_000,
-  limitTokens: 200_000,
-  limitSource: 'configured',
-  unsizedBlobs: 0,
-  parts: [
-    { kind: 'system', estimatedTokens: 12_000 },
-    { kind: 'conversation', estimatedTokens: 34_000 },
-    { kind: 'tools', estimatedTokens: 8000 },
-    { kind: 'injected', estimatedTokens: 4000 },
-  ],
-};
+/** `?group=1`：这一段召唤着一个小队（输入区的芯片与 `@` 候选都按它说）。 */
+const GROUP_MODE = new URLSearchParams(location.search).get('group') === '1';
 
-/** `?team=1`：这一段带着一个团，右侧换成团队活动面板。 */
-const TEAM_MODE = new URLSearchParams(location.search).get('team') === '1';
+function frame(seq: number, event: object): ServerFrame {
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
+}
 
-function frame(seq: number, event: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
+/** 资料库插件的发布帧（命名空间事件，解码后落在逃生舱里）：正文是一个通用文件块。 */
+const PUBLISHED_FRAME_TYPE = pluginEventType(PREVIEW_FILE_OWNER, 'published');
+
+function published(file: {
+  readonly id: string;
+  readonly name: string;
+  readonly bytes: number;
+}): Record<string, unknown> {
+  return {
+    type: '$unknown',
+    unknownType: PUBLISHED_FRAME_TYPE,
+    payload: {
+      type: PUBLISHED_FRAME_TYPE,
+      display: { title: '已发布产物', blocks: [{ kind: 'files', files: [file] }] },
+    },
+  };
 }
 
 function transcript(): TranscriptState {
@@ -79,27 +95,18 @@ function transcript(): TranscriptState {
       text: '```ts\nexport const A = 1;\n```',
     }),
     frame(5, { type: 'tool.finished', callId: 'c1', name: 'Read' }),
-    frame(6, {
-      type: 'subagent.started',
-      id: 'sa1',
-      expert: 'researcher',
-      task: '查清 antd 6 的 Alert 认哪个属性',
-    }),
-    frame(7, {
-      type: 'work.delta',
-      added: [
-        { id: 'w1', title: '把各类行的渲染路径列成矩阵', status: 'in_progress', assignee: 'self' },
-        { id: 'w2', title: '夜里跑一遍完整 e2e', status: 'in_progress', assignee: 'job' },
-        {
-          id: 'w3',
-          title: '确认要不要补 replay 接线',
-          status: 'blocked',
-          assignee: 'user',
-          blocked: { kind: 'awaiting-user' },
-        },
-        { id: 'w4', title: '读一遍投影分支', status: 'done', assignee: 'self' },
-      ],
-    }),
+    frame(
+      6,
+      previewAgentEvent({
+        key: 'sa1',
+        title: '课题研究员',
+        seed: 'researcher',
+        summary: '查清 antd 6 的 Alert 认哪个属性',
+        status: 'running',
+        statusLabel: '运行中',
+      }),
+    ),
+    frame(7, previewCardEvent('run:preview', PREVIEW_CONVERSATION_ITEMS)),
     frame(8, { type: 'message.delta', text: '\n\n结论在上面那张表里。', channel: 'answer' }),
     /*
      * **三件产物：两份不同类型的文件、一张图。**
@@ -108,22 +115,16 @@ function transcript(): TranscriptState {
      * 唯一带"右侧预览"入口的行。少了它们，输入坞与预览列的分栏、卡片右侧那枚
      * 图标的对齐、图片灯箱的工具条，在验收台上一个都看不见。
      */
-    frame(9, {
-      type: 'artifact.published',
-      artifact: {
+    frame(
+      9,
+      published({
         id: 'p1',
         name: '2026-第三季度经营复盘与下一阶段行动方案.pptx',
         bytes: 2_416_000,
-      },
-    }),
-    frame(10, {
-      type: 'artifact.published',
-      artifact: { id: 'p2', name: '项目交付验收记录.pdf', bytes: 842_000 },
-    }),
-    frame(11, {
-      type: 'artifact.published',
-      artifact: { id: 'p3', name: '界面验收截图.png', bytes: 23_456 },
-    }),
+      }),
+    ),
+    frame(10, published({ id: 'p2', name: '项目交付验收记录.pdf', bytes: 842_000 })),
+    frame(11, published({ id: 'p3', name: '界面验收截图.png', bytes: 23_456 })),
     frame(12, {
       type: 'tool.started',
       callId: 'inspect-1',
@@ -147,42 +148,35 @@ function transcript(): TranscriptState {
 }
 
 /**
- * **一段带着团队的转录**（`?team=1`）。
+ * **一段召唤着小队的转录**（`?group=1`）。
  *
  * 这一档存在的理由只有一条：团队活动面板**没有别的地方能量**。它是绝对定位在
  * `.stage` 上的一层，宽高、折叠、徽章展开全部由那条真实的容器链决定——照着它复刻一个
  * 壳子出来量，量到的是复刻件的毛病。这一页跑的是真的 `App`，那条链因此是真的。
  */
-const TEAM_ID = 'research-team';
+const GROUP_ID = 'research-squad';
+const GROUP_PROVIDER = '@fixture/roster';
 
-const TEAM_LISTING = {
-  id: TEAM_ID,
+const GROUP_LISTING = {
+  id: GROUP_ID,
   lead: 'chief-editor',
   displayName: 'A股研究团队',
   members: [
-    { id: 'chief-editor', name: '古见远', profession: '主理人', role: 'leader' },
-    { id: 'macro', name: '洪远见', profession: '宏观策略师', role: 'member' },
-    { id: 'market', name: '潘明哲', profession: '市场解读师', role: 'member' },
-    { id: 'single', name: '颜一深', profession: '个股研究员', role: 'member' },
-    { id: 'quant', name: '曾数理', profession: '量化研究员', role: 'member' },
-    { id: 'risk', name: '钟守正', profession: '风险审查员', role: 'member' },
-    { id: 'writer', name: '苏落笔', profession: '研报撰稿人', role: 'member' },
+    { id: 'chief-editor', name: '古见远', profession: '主理人', lead: true },
+    { id: 'macro', name: '洪远见', profession: '宏观策略师' },
+    { id: 'market', name: '潘明哲', profession: '市场解读师' },
+    { id: 'single', name: '颜一深', profession: '个股研究员' },
+    { id: 'quant', name: '曾数理', profession: '量化研究员' },
+    { id: 'risk', name: '钟守正', profession: '风险审查员' },
+    { id: 'writer', name: '苏落笔', profession: '研报撰稿人' },
   ],
-  source: 'team-md',
+  source: 'package',
 };
 
-function teamTranscript(): TranscriptState {
+function groupTranscript(): TranscriptState {
   const frames: readonly ServerFrame[] = [
     frame(1, { type: 'message.delta', text: MARKDOWN_BODY.slice(0, 900), channel: 'answer' }),
-    frame(2, {
-      type: 'work.delta',
-      reset: true,
-      added: [
-        { id: 't1', title: '梳理本周宏观数据', status: 'done', assignee: { ref: 'macro' } },
-        { id: 't2', title: '解读今日盘面', status: 'in_progress', assignee: { ref: 'market' } },
-        { id: 't3', title: '筛选重点个股', status: 'todo', assignee: { ref: 'single' } },
-      ],
-    }),
+    frame(2, previewCardEvent('run:group-preview', PREVIEW_TEAM_ITEMS)),
     frame(3, { type: 'message.delta', text: '\n\n上面三项已经分派下去。', channel: 'answer' }),
   ];
   return frames.reduce(applyFrame, emptyTranscript());
@@ -248,12 +242,12 @@ const MODELS: readonly ListedModel[] = [
  */
 function previewBridge() {
   const plugins = createPreviewPluginFixture({
-    pets: PREVIEW_PETS,
-    search: hereRows(),
-    searchAll: LIBRARY,
     retrieve: { mediaType: 'text/markdown', bytes: PREVIEW_MD },
     thumbnail: { state: 'ready', mediaType: 'image/png', bytes: PREVIEW_PNG },
-    contextUsage: CONTEXT_USAGE,
+    files: LIBRARY,
+    mentions: GROUP_LISTING.members
+      .filter((one) => one.lead !== true)
+      .map((one) => ({ id: one.id, label: one.name, detail: `@${one.id} · 小搭内置` })),
   });
   /*
    * 首轮拉取（`bootstrapHost`）问的就是这两条，而它们的答案决定了引导页判不判成
@@ -280,33 +274,31 @@ function previewBridge() {
     },
     // 引导页的第三步判的是「怎么称呼你」，答不上来它就还会拦在预览前面。
     'desktop.settings': { displayName: '赵旭', rememberedWorkspaceId: WORKSPACE },
-    'plugin.list': plugins.catalog,
+    /*
+     * `?filesPlugin=disabled` 把那个合成文件插件演成停用（路由停在它的一级页上时的原位说明）。
+     */
+    'plugin.list': [
+      ...(new URLSearchParams(location.search).get('filesPlugin') === 'disabled'
+        ? plugins.catalog.map((row) =>
+            row.id === PREVIEW_FILE_OWNER ? { ...row, state: 'disabled' } : row,
+          )
+        : plugins.catalog),
+      ...CAPABILITY_WIRE,
+    ],
     /*
      * **任务与产物也要答。** 连上之后界面用的是 live 那一份，答不上来它就是空表——
      * 侧栏写着「任务 (0)」、命令面板搜什么都搜不到，而这一页要看的恰恰是**有东西**
      * 时的样子。与下面喂给 `App` 的 props 取同一份常量，同 `workspace.list` 一条理由。
      *
-     * **四条都要答**：面板缺省问当前工作区那两条（`session.list` / `library.search`），
-     * 扩大范围后问跨工作区那两条（`-all`）——少答一条，那一档在这一页上就是空的。
-     *
-     * **两条产物方法答的形状不一样**，见 `hereRows`：拿同一份常量答两条，这一页就演不出
-     * 界面"给单空间那档的行盖出处"那一步，还会让一件文件在两份清单里长得不一样。
-     */
-    /*
-     * **插件页此前在这一页上是一张空表。** 不答 `capability.list` 的后果不是"少一块
-     * 数据"，而是整屏只剩一个标题与一行说明——那一页的所有取舍（卡片的底、网格的
-     * 疏密、开关那一排）在验收台上一个都看不见，只能回到真机截图去判。
-     * 卡片是这一页的主体，主体演不出来的验收台不算验收台。
+     * **文件来源也要答**：命令面板、`@` 候选与检视「产出」问的是合成的通用文件来源
+     * （`preview-plugin-dispatch.ts`），答不上来那几格在这一页上就是空的。
      */
     /*
      * **取件口那两条也要答**：缩略图答不上来，图片产物会退回内嵌文件行（那是刻意的
      * 降级，但这一页要看的是接上之后的样子）；原件答不上来，卡片展开是一片骨架。
      */
-    'capability.list': CAPABILITIES,
     'session.list': SESSIONS,
     'session.list-all': SESSIONS,
-    'library.search': hereRows(),
-    'library.search-all': LIBRARY,
     'workspace.browser.list': {
       entries: [
         { name: 'src', path: 'src', kind: 'directory' },
@@ -321,17 +313,21 @@ function previewBridge() {
       revision: 'gallery-file-v1',
     },
     'workspace.browser.revision': 'gallery-file-v1',
-    /* `?team=1` 才把这一段说成"带着团队"，别的档照旧走通用活动面板。 */
-    'summon.list': { experts: [], teams: [TEAM_LISTING] },
-    'summon.current': TEAM_MODE ? { summoned: { kind: 'team', id: TEAM_ID } } : { summoned: null },
-    'team.blackboard.read': {
-      topics: ['t2'],
-      cursor: {},
-      entries: [{ seq: 1, by: 'market', topic: 't2', content: '盘面摘要', at: 1 }],
-    },
+    /* `?group=1` 才把这一段说成"召唤着小队"，别的档照旧。 */
+    'summon.list': { experts: [], groups: [{ ...GROUP_LISTING, provider: GROUP_PROVIDER }] },
+    'summon.current': GROUP_MODE
+      ? { summoned: { provider: GROUP_PROVIDER, id: GROUP_ID } }
+      : { summoned: null },
   };
   return {
     call: async (method: string, params?: unknown) => {
+      // `?surface=pending`：界面会话一直不回，演 route 槽的「正在载入」态。
+      if (
+        method === 'plugin.surface.open' &&
+        new URLSearchParams(location.search).get('surface') === 'pending'
+      ) {
+        return new Promise<never>(() => undefined);
+      }
       if (method === 'plugin.call') {
         return plugins.call(params);
       }
@@ -360,82 +356,7 @@ function previewBridge() {
   };
 }
 
-/**
- * 当前工作区那一档（`library.search`）按 Artifact owner 的 control 契约答**不带
- * `workspaceId`**的行；跨空间那一档（`library.search-all`）逐行写出处。照着这个形状答，
- * 界面那一步“自己把出处盖上”才演得到。
- */
-function hereRows(): readonly LibraryRow[] {
-  return LIBRARY.filter((row) => row.workspaceId === WORKSPACE).map(
-    ({ workspaceId: _workspaceId, ...rest }) => rest,
-  );
-}
-
-/*
- * 喂给插件页的那张表。**四种状态各来一行**，因为这一页要验的正是它们长得分不分得开：
- * 普通可拨的、被地基带着关的（`blockedBy`）、钉死的（`pinned`）、开着但还差配置的
- * （`needsConfig` + `models`）。全给成"已启用、可停用"那一种，卡片上那一排就永远
- * 只演得出一个形态。
- */
-const CAPABILITIES: readonly CapabilityRow[] = [
-  {
-    id: 'fixture-foundation',
-    packageName: '@fixture/plugin-foundation',
-    enabled: true,
-    selfEnabled: true,
-  },
-  { id: 'subagent', packageName: '@topos/plugin-subagent', enabled: true, selfEnabled: true },
-  { id: 'team', packageName: '@topos/plugin-team', enabled: true, selfEnabled: true },
-  {
-    id: 'fixture-planner',
-    packageName: '@fixture/plugin-planner',
-    title: '任务规划',
-    description: '为当前任务提供结构化规划能力。',
-    enabled: true,
-    selfEnabled: true,
-  },
-  {
-    id: 'fixture-pinned',
-    packageName: '@fixture/plugin-pinned',
-    enabled: true,
-    selfEnabled: true,
-    pinned: '桌面客户端的核心能力之一：停用后，模型将无法记住此前对话中确认过的事实。',
-  },
-  { id: 'fixture-budget', packageName: '@fixture/budget', enabled: true, selfEnabled: true },
-  { id: 'artifact', packageName: '@topos/plugin-artifact', enabled: true, selfEnabled: true },
-  { id: 'fixture', packageName: '@fixture/catalog', enabled: true, selfEnabled: true },
-  {
-    id: 'extension-reader',
-    packageName: '@fixture/extension-reader',
-    enabled: true,
-    selfEnabled: true,
-  },
-  {
-    id: 'document-reader',
-    packageName: '@acme/plugin-document-reader',
-    enabled: true,
-    selfEnabled: true,
-    needsConfig: '尚未指定文档读取模型，因此扩展工具暂不可用。',
-    models: [
-      {
-        key: 'acme.document-reader',
-        label: '文档读取模型',
-        hint: '需要支持文档所需的输入模态',
-        requirements: { anyOf: [{ purpose: 'chat', inputModalities: ['image'] }] },
-        profileId: null,
-      },
-    ],
-  },
-  {
-    id: 'fixture-theme-provider',
-    packageName: '@fixture/theme-provider',
-    enabled: false,
-    selfEnabled: true,
-    blockedBy: 'artifact',
-  },
-];
-
-const LIBRARY: readonly LibraryRow[] = [
+const LIBRARY: readonly PreviewFileRow[] = [
   {
     id: 'a1',
     name: 'review-transcript.md',
@@ -557,9 +478,7 @@ const SESSIONS: AppState['sessions'] = [
 function stateOf(): AppState {
   const params = new URLSearchParams(location.search);
   let route: AppState['route'] = 'transcript';
-  if (params.has('library')) {
-    route = 'library';
-  } else if (params.has('launchpad')) {
+  if (params.has('launchpad')) {
     route = 'launchpad';
   } else if (params.get('route') !== null) {
     // `?route=` 直接指一屏：管理页与插件页都靠它，不必为每一屏各加一个开关参数。
@@ -577,8 +496,8 @@ function stateOf(): AppState {
 
 /** 这一页演哪一段：带团队的、长对话的、还是那段卡片全家福。 */
 function previewTranscript(): TranscriptState {
-  if (TEAM_MODE) {
-    return teamTranscript();
+  if (GROUP_MODE) {
+    return groupTranscript();
   }
   return new URLSearchParams(location.search).has('conversation')
     ? conversationPreview()
@@ -589,7 +508,7 @@ const root = document.getElementById('root');
 if (root !== null) {
   createRoot(root).render(
     <App
-      bridge={previewBridge()}
+      bridge={withInspectorSections(withComposerAddon(previewBridge()))}
       initial={{
         ...stateOf(),
         scheme: new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light',
@@ -598,7 +517,6 @@ if (root !== null) {
       workspaces={WORKSPACES}
       models={MODELS}
       currentModelId="sonnet"
-      library={LIBRARY}
       transcript={previewTranscript()}
     />,
   );

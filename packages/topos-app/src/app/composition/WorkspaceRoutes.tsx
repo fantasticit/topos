@@ -1,20 +1,17 @@
 import { useMemo } from 'react';
-import { PluginSurfaceHost } from '../routing/PluginSurfaceHost.js';
+import { DisabledRouteState, PluginSurfaceHost } from '../routing/PluginSurfaceHost.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
-import { type ExternalAgentPort } from '@/features/external-agent/index.js';
-import { connectorHandlers, libraryHandlers } from '@/app/composition/app-flows.js';
+import { connectorHandlers } from '@/app/composition/app-flows.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import { type AppAction } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import {
-  type KernelPluginListing,
   type PluginCommandListing,
+  type PluginCommandsRead,
 } from '@/features/capabilities/model/index.js';
 import { LazyPluginsPane } from '@/app/composition/lazy-routes.js';
-import { LazyLibraryPane } from '@/features/library/index.js';
 import type { SummonPort } from '@/features/launchpad/application/index.js';
 import { type LaunchpadAsset } from '@/features/launchpad/model/index.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import {
@@ -29,20 +26,6 @@ interface WorkspaceRoutesProps {
   appearance?: AppearancePlatformPort | undefined;
   bridge?: HostBridge | undefined;
   onCompose: (text: string) => void;
-  onAddFilesToTask?:
-    ((rows: readonly LibraryRow[], signal: AbortSignal) => Promise<void>) | undefined;
-  externalAgents?: ExternalAgentPort | undefined;
-  library: readonly LibraryRow[];
-  /** 宿主按上限没有回的件数。「我的文件」页顶那句降级交代靠它。 */
-  libraryOmitted: number;
-  /**
-   * 取一件产物的内容。**第二格是出处，必填**：「我的文件」那一页是跨工作区的，
-   * 这一格少一环，宿主就拿当前工作区去查别处的 id。
-   */
-  onRetrieve: (
-    id: string,
-    workspaceId: string | undefined,
-  ) => Promise<{ mediaType: string; bytes: string } | undefined>;
   actions?: HostActions | undefined;
   workspaces: readonly ListedWorkspace[];
   onSelectWorkspace: (workspaceId: string) => void;
@@ -56,11 +39,13 @@ interface WorkspaceRoutesProps {
   capabilities: readonly CapabilityRow[];
   pluginCatalog?: readonly PluginCatalogRow[] | undefined;
   models: readonly ListedModel[];
-  kernelPlugins: KernelPluginListing;
   pluginCommands: PluginCommandListing;
+  pluginCommandsRead?: PluginCommandsRead | undefined;
+  /** 插件页错误提示里的「重试」。不依赖已打开的工作区：命令表是进程级的。 */
+  onRetryPluginCommands?: (() => Promise<void>) | undefined;
   dispatch: (action: AppAction) => void;
   summon?: SummonPort | undefined;
-  onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
+  onCreateConversation?: ((ref: SummonRef | undefined, prompt: string) => void) | undefined;
   onSubmitCollaboration?: ((ref: SummonRef, prompt: string) => void) | undefined;
   assets: readonly LaunchpadAsset[];
   state: AppState;
@@ -76,17 +61,6 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   );
   return (
     <>
-      {state.route === 'library' ? (
-        <LazyLibraryPane
-          items={props.library}
-          omitted={props.libraryOmitted}
-          workspaces={props.workspaces}
-          sessions={state.sessions}
-          onAddToTask={props.onAddFilesToTask}
-          onRetrieve={props.onRetrieve}
-          {...libraryHandlers(props.actions)}
-        />
-      ) : null}
       {pluginPage ? (
         <LazyPluginsPane
           appearance={props.appearance}
@@ -101,16 +75,24 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
            * 于是用户要在两个页面之间来回找同一件事。
            */
           models={props.models}
-          kernelPlugins={props.kernelPlugins}
           /*
            * **没生效的那些命令摆在插件页上。** 用户装了插件、命令
            * 没出现，他会来这一页找答案——把答案放在他不会去的地方
            * 等于没放。
            */
           commandRejections={props.pluginCommands.rejected}
+          pluginCommandsRead={props.pluginCommandsRead}
+          onRetryPluginCommands={props.onRetryPluginCommands}
           {...connectorHandlers(props.actions)}
         />
       ) : null}
+      {disabledRouteOf(props.pluginCatalog ?? [], state.route, catalogRoutes) ===
+      undefined ? null : (
+        <DisabledRouteState
+          title={disabledRouteOf(props.pluginCatalog ?? [], state.route, catalogRoutes) ?? ''}
+          onOpenPlugins={() => dispatch({ type: 'route', route: 'plugins' })}
+        />
+      )}
       {catalogRoutes.map((surface) => (
         <PluginSurfaceHost
           key={`${surface.pluginId}:${surface.id}`}
@@ -149,6 +131,9 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             dispatch({ type: 'workspace', workspaceId });
             dispatch({ type: 'select-session', sessionId });
           }}
+          {...(props.onCreateConversation === undefined
+            ? {}
+            : { onCreateConversation: props.onCreateConversation })}
           onSaveKeepAwake={props.onSaveKeepAwake}
           onWorkspace={props.onSelectWorkspace}
           surface={surface}
@@ -160,6 +145,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           conversations={state.sessions.map((session) => ({
             workspaceId: session.workspaceId,
             sessionId: session.sessionId,
+            ...(session.preview === undefined ? {} : { title: session.preview }),
           }))}
           {...(currentWorkspace === undefined
             ? {}
@@ -183,8 +169,8 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
 function useSurfaceShared(props: WorkspaceRoutesProps) {
   const { state, summon } = props;
   const summons = useMemo(
-    () => [...(summon?.experts ?? []), ...(summon?.teams ?? [])],
-    [summon?.experts, summon?.teams],
+    () => [...(summon?.experts ?? []), ...(summon?.groups ?? [])],
+    [summon?.experts, summon?.groups],
   );
   const summoned = summon?.summoned;
   const sessions = useMemo(
@@ -197,4 +183,25 @@ function useSurfaceShared(props: WorkspaceRoutesProps) {
     [state.sessions, state.currentSessionId, summoned],
   );
   return { summons, sessions };
+}
+
+/**
+ * 当前路由是不是一个**此刻不在运行**的插件 route 槽界面：是就答它的标题（停用说明用），
+ * 否则 `undefined`。正在运行的界面由下面的承载器自己画，这里不插手。
+ */
+function disabledRouteOf(
+  catalog: readonly PluginCatalogRow[],
+  route: string,
+  running: readonly { readonly id: string }[],
+): string | undefined {
+  if (running.some((surface) => surface.id === route)) {
+    return undefined;
+  }
+  for (const plugin of catalog) {
+    const surface = plugin.surfaces.find((one) => one.slot === 'route' && one.id === route);
+    if (surface !== undefined) {
+      return surface.title;
+    }
+  }
+  return undefined;
 }

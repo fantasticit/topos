@@ -17,8 +17,7 @@ afterEach(async () => {
 /*
  * 清单变量与 `workspaceRoot` 同一个先例：全量装配确实需要它们，给个假值即可。
  *
- * **团队那三个变量不在这里了**：它们随团队外置到了 `@topos/plugin-team`，
- * 由那个包经 `promptContext.vars` 递。core 的闭集里已经没有那三个名字。
+ * **协作角色那几个变量不在这里了**：它们随能力块外置，由那个包经 `promptContext.vars` 递。
  */
 const VARS = {
   workspaceRoot: '/tmp/ws',
@@ -60,8 +59,8 @@ describe('组合根接线：按能力装配系统提示词', () => {
     }
     // 可复用指令节的指纹已随能力所有者走；这条用例守的是
     // 「系统提示词整份落进了会话日志」，不是「某一节在不在」。
-    // Artifact owner 没装时，core 不得静态复活它的工具或目录语义。
-    expect(prompt.text).not.toContain('artifact_publish');
+    // 交付能力的 owner 没装时，core 不得静态复活它的目录语义；它的工具名在平台里
+    // 根本不许出现，由验收包的平台零侵入门禁守。
     expect(prompt.text).not.toContain('out/');
   });
 

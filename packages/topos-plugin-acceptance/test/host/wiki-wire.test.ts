@@ -34,6 +34,7 @@ beforeAll(async () => {
     source: 'bundled',
     packageRoot,
     digest: 'fixture-wiki',
+    nativeCapabilities: [],
     state: 'active',
   });
   activation = await activatePlugin({
@@ -133,7 +134,7 @@ describe('知识库插件经通用宿主边界接线', () => {
           const response = await dispatchControl(host, {
             jsonrpc: '2.0',
             id: 'wiki-commands',
-            method: 'plugin.kernel.commands',
+            method: 'plugin.commands',
           });
           if (!('result' in response)) {
             throw new Error(`读取插件动作失败：${JSON.stringify(response)}`);

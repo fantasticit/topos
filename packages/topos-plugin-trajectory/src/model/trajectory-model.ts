@@ -60,6 +60,39 @@ function toolInventoryText(tools: Extract<ReplayEntry, { kind: 'run-tools' }>['t
   return definitions.length === 0 ? heading : [heading, ...definitions].join('\n\n');
 }
 
+/**
+ * owner 解释得出来的扩展事件（G2 / U5）：只读描述里的通用字段，不认任何 owner。
+ * 标题取标签（「这是哪一类事」），摘要取描述摘要、退回正文或标题，详情取文本块。
+ */
+function presentedRecord(
+  common: { readonly id: string; readonly runKey: string; readonly sourceSeq: number },
+  entry: Extract<ReplayEntry, { kind: 'presented' }>,
+): TrajectoryRecord {
+  const display = entry.display;
+  const text = (display.blocks ?? [])
+    .flatMap((block) =>
+      block.kind === 'text' && block.text.trim() !== '' ? [block.text.trim()] : [],
+    )
+    .join('\n\n');
+  const title = display.tag ?? display.title;
+  const record = contextRecord(
+    common,
+    entry.kind,
+    title,
+    display.summary ?? (text === '' ? display.title : text),
+    entry,
+  );
+  return {
+    ...record,
+    detail: {
+      ...record.detail,
+      text: text === '' ? display.title : text,
+      projectionState: 'projected-extension',
+      sourceMeaning: 'extension-event',
+    },
+  };
+}
+
 function otherRecord(
   common: { readonly id: string; readonly runKey: string; readonly sourceSeq: number },
   entry: Extract<ReplayEntry, { kind: 'other' }>,
@@ -175,17 +208,7 @@ type ContextEntry = Extract<
   ReplayEntry,
   {
     kind:
-      | 'memory'
-      | 'work'
-      | 'compaction-summary'
-      | 'session-started'
-      | 'session-forked'
-      | 'approval-resolved'
-      | 'subagent-report'
-      | 'member-wakeup'
-      | 'notice'
-      | 'compaction-lock'
-      | 'other';
+      'session-started' | 'session-forked' | 'approval-resolved' | 'notice' | 'presented' | 'other';
   }
 >;
 
@@ -212,20 +235,10 @@ function contextEntryRecord(
         approvalDecisionSummary(entry.decision),
         entry,
       );
-    case 'memory':
-      return contextRecord(common, entry.kind, '记忆', entry.text, entry);
-    case 'work':
-      return contextRecord(common, entry.kind, '工作上下文', entry.text, entry);
-    case 'compaction-summary':
-      return contextRecord(common, entry.kind, '上下文摘要', entry.text, entry);
-    case 'subagent-report':
-      return contextRecord(common, entry.kind, '协作结果', entry.text, entry);
-    case 'member-wakeup':
-      return contextRecord(common, entry.kind, '协作通知', entry.text, entry);
     case 'notice':
       return contextRecord(common, entry.kind, '运行通知', entry.message, entry);
-    case 'compaction-lock':
-      return compactionRecord(common, entry);
+    case 'presented':
+      return presentedRecord(common, entry);
     case 'other': {
       return otherRecord(common, entry);
     }
@@ -245,27 +258,6 @@ function approvalDecisionSummary(
     case 'unavailable':
       return '审批通道不可用';
   }
-}
-
-function compactionRecord(
-  common: { readonly id: string; readonly runKey: string; readonly sourceSeq: number },
-  entry: Extract<ReplayEntry, { kind: 'compaction-lock' }>,
-): TrajectoryRecord {
-  if (entry.phase === 'started') {
-    const summary =
-      entry.throughSeq === undefined
-        ? '开始整理上下文'
-        : `开始整理上下文 · 实际整理至记录 #${String(entry.throughSeq)}`;
-    const record = contextRecord(common, entry.kind, '上下文整理', summary, entry);
-    return entry.instruction === undefined
-      ? record
-      : { ...record, detail: { ...record.detail, text: entry.instruction } };
-  }
-  const summary =
-    entry.outcome === 'completed' && entry.summarySeq !== undefined
-      ? `已完成 · 摘要写入记录 #${String(entry.summarySeq)}`
-      : (entry.reason ?? '上下文整理结束');
-  return contextRecord(common, entry.kind, '上下文整理', summary, entry);
 }
 
 function entryRecord(runKey: string, entry: ReplayEntry): TrajectoryRecord {

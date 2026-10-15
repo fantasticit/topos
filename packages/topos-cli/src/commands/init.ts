@@ -104,7 +104,7 @@ export async function runSetup(deps: InitDeps): Promise<number> {
   let scaffolded: readonly string[] = [];
   try {
     await applySetup(runtime, values);
-    // **顺手把工作区建出来并铺上仍保留的既有样例**：Agent 配置与演示团队维持
+    // **顺手把工作区建出来并铺上仍保留的既有样例**：两份 Agent 配置维持
     // 现有首次使用路径；CLI 不再写入流程目录无法发现的扁平文件。
     const workspace = await openWorkspace(runtime, {
       userId: values.userId,

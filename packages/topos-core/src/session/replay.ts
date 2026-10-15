@@ -46,6 +46,10 @@ import {
   inspectProjectionMaterialization,
 } from './projection-materialization.js';
 import { PRESENTATION_FIELD } from '../protocol/presentation.js';
+import {
+  runScopedReplayFrame,
+  type AgentEventsPresentationV1,
+} from '../protocol/agent-events-presentation.js';
 
 /** 一条会话事实投影成的协议事件。空数组表示"这条不呈现"。 */
 function projectRecord(
@@ -101,41 +105,6 @@ function projectRecord(
           level: event.level,
           message: event.message,
           ...(event.code === undefined ? {} : { code: event.code }),
-        },
-      ];
-    case 'subagent.report':
-      /*
-       * **子代理在历史里唯一的痕迹。**
-       *
-       * 三个 `subagent.*` 是 agent 事件，跑完就散；日志里只剩这一条会话事件。
-       * 不投影它的后果是"重开应用就没有子代理了"——而"报告可疑时回头查它是怎么
-       * 得出来的"这件事**最常发生在事后**：用户看完结论、过一会儿觉得不对，
-       * 重开应用去查。缺了这条规则，那个入口只在窗口还没关时存在。
-       *
-       * **只搬运日志里真有的那几样**，缺的一律不补：
-       *
-       *  - `expert` **现在两头都有了**：日志里是次版本 14 补的，线上是次版本 24 补的
-       *    （`protocol/subagent.ts`）。于是这里从"搬不了"变成"照搬"——历史那张卡因此
-       *    说得出派的是谁。**但老日志里没有它**（次版本 14 之前落的，以及压根没点专家
-       *    的那些），那时**一个字都不补**：编出来的名字会被用户读成事实，而缺席该退到
-       *    类别词，那是界面既有的降级路径（`agent-identity.ts` 的 `processTitle`）。
-       *  - **没有 `parentId`**：层级只活在 agent 事件里。补一个"根子代理"等于断言
-       *    它不是别人派的，而日志答不出这句话。
-       *  - **没有任务说明、没有开始时刻**：那两样只在 `subagent.started` 上。
-       *
-       * `summary` 取的是 `text`——落盘的是**进模型上下文的全文**（含
-       * `renderSubagentReport` 那段包裹说明），日志里没有第二份"只有结论"的正文。
-       * 去解析包裹、把结论摘出来是在猜格式，那正是「投影不得凭空拼接」的另一面：
-       * 摘错一次，屏幕上那句话就不再是当初模型读到的那句。
-       */
-      return [
-        {
-          type: 'subagent.report',
-          id: event.subagentId,
-          status: event.status,
-          ...(event.expert === undefined ? {} : { expert: event.expert }),
-          summary: event.text,
-          ...(event.locator === undefined ? {} : { locator: event.locator }),
         },
       ];
     case 'session.forked':
@@ -222,13 +191,21 @@ function materializationState(records: readonly StoredRecord<SessionEvent>[]): {
   };
 }
 
-interface ReplayOptions {
+export interface ReplayOptions {
+  /**
+   * 插件封存的 `agent-events` 怎么展开：`native`（缺省）原样展开私有帧，给认得它们的
+   * 客户端；`portable` 有标准等价呈现就用它，给不认识私有帧的宿主（终端）。两种都只读
+   * 日志里封存的字节，不回调任何在线投影器。
+   */
+  readonly agentEvents?: 'native' | 'portable';
+  /**
+   * 宿主自己的本地投影钩子（例如命令行插在运行边界上的临时标记）。只在事件没有封存
+   * 展示判定时才问它；**不得**拿它回调插件的在线投影器——插件的展示一律在写入时封存。
+   */
   readonly projectExtension?: (
     event: Extract<SessionEvent, { type: 'extension' }>,
     messageId: string,
   ) => readonly AgentEvent[] | undefined;
-  readonly sessionId?: string;
-  readonly legacyOwnedEventTypes?: ReadonlySet<string>;
 }
 
 interface ReplayProjectionContext {
@@ -288,6 +265,8 @@ function toolReceiptReplayEvents(
     toolPresentationReceiptEvent({
       callId: receipt.callId,
       uiPresentation: receipt.uiPresentation,
+      // owner 随已校验的持久回执回放：同 owner 吸收（U6）在回放里才对得上。
+      ...(receipt.owner === undefined ? {} : { owner: receipt.owner }),
     }),
   ];
 }
@@ -316,7 +295,26 @@ function persistentUiEvents(
       }),
     ];
   }
+  if (persistent?.kind === 'agent-events') {
+    // 只留作记录的那段（由别处承载）不进转录：刷新重连与重开会话同一个答案。
+    return persistent.transcript === false ? [] : agentEventFrames(persistent, ctx.options);
+  }
   return ctx.options.projectExtension?.(record.value, `log-${record.seq}`);
+}
+
+/** 封存的帧原样展开；带轮次标识时套一层中性包裹，让客户端把它们归入那一轮。 */
+function agentEventFrames(
+  presentation: AgentEventsPresentationV1,
+  options: ReplayOptions,
+): readonly AgentEvent[] {
+  if (options.agentEvents === 'portable') {
+    // 终端不分轮次、也不认包裹帧：有标准等价呈现就只给它，没有才退回原帧。
+    return presentation.portable ?? presentation.events;
+  }
+  const runId = presentation.runId;
+  return runId === undefined
+    ? presentation.events
+    : presentation.events.map((frame) => runScopedReplayFrame(frame, runId));
 }
 
 function extensionReplayEvents(
@@ -339,7 +337,7 @@ function projectReplayRecord(
   record: StoredRecord<SessionEvent>,
   ctx: ReplayProjectionContext,
 ): readonly AgentEvent[] {
-  if (ctx.materialized.receiptSeqs.has(record.seq) || ctx.hiddenSources.has(record.seq)) {
+  if (ctx.hiddenSources.has(record.seq)) {
     return [];
   }
   if (record.value.type === 'extension') {
@@ -366,16 +364,7 @@ export function replayEvents(
   const bySeq = new Map(records.map((record) => [record.seq, record] as const));
   const { incompletePending, conflictedPending, verifiedReceiptSeqs, hiddenSources } =
     materializationState(records);
-  const started = records.find(
-    (record): record is StoredRecord<Extract<SessionEvent, { type: 'session.started' }>> =>
-      record.value.type === 'session.started',
-  );
-  const inferredSessionId = options.sessionId ?? started?.value.sessionId;
-  const materialized = inspectProjectionMaterialization(
-    inferredSessionId ?? '',
-    records,
-    options.legacyOwnedEventTypes,
-  );
+  const materialized = inspectProjectionMaterialization(records);
   const context: ReplayProjectionContext = {
     approvals,
     bySeq,

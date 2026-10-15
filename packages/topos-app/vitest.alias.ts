@@ -21,6 +21,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const TEST_ALIAS: Readonly<Record<string, string>> = {
   '@topos/ui': path.resolve(here, '../topos-ui/src'),
   '@topos/plugin-contract': path.resolve(here, '../topos-plugin-contract/src/index.ts'),
+  '@topos/plugin-ui-api': path.resolve(here, '../topos-plugin-ui-api/src/index.ts'),
   '@topos/core/thinking': path.resolve(here, '../topos-core/src/model/thinking.ts'),
   '@topos/core/protocol': path.resolve(here, '../topos-core/src/protocol/index.ts'),
   /*
@@ -42,56 +43,12 @@ export const TEST_ALIAS: Readonly<Record<string, string>> = {
    * **core 的根入口只给用例，`src/` 一律引不到它**（ESLint 的 `no-restricted-imports`
    * 与 `test/package/dependency-audit.test.ts` 的白名单两道各挡一遍）。
    *
-   * 它在这里，是为了让内核插件授信卡片那张标签表能**真的对着 core 的
-   * `KERNEL_REGISTER_KEYS` 数**。抄一份常量过来会把"两处必然漂移"重犯一遍——桌面端
-   * 那张卡漏掉 `prompts` / `commands` 两档、还把 `interceptors` 念成「（无）」，
-   * 正是这么坏的，而当时那句"有一条对账用例守着"的注释是假的。
+   * 它在这里，是为了让几份投影与转录用例能**真的拿 core 的实现去造事件**（会话日志
+   * 投影、工作区命令、子代理历史），而不是在界面这一侧抄一份会漂移的副本。
    *
    * **必须排在所有 `@topos/core/*` 子路径之后**：别名按「完全相等或前缀 + `/`」匹配，
    * 排前面会把那三个窄入口一并吃掉，而失败形态是一堆莫名其妙的 undefined。
    */
   '@topos/core': path.resolve(here, '../topos-core/src/index.ts'),
-  /*
-   * 专家团那个插件包，**只有 `./cursor` 这一个窄入口进得了界面**。
-   *
-   * 它转出的是黑板未读游标那一个模块，模块图闭包只有它自己（全部 import 都是纯类型），
-   * 由 `topos-plugin-team/test/package/cursor-entry.test.ts` 钉住。界面引它，是为了让
-   * 未读的判据（`unreadCountOf`）**只有一份**——从前界面另抄了一份，而那份的注释声称
-   * 有宿主用例守着，实际上没有：那条用例数的是运行时那一份。
-   *
-   * **裸包名故意不在这张表上。** 那一份连着 `runtime.ts`（`node:path` / `node:url`）与
-   * `register.js` 的注册副作用，webview 引进去的失败形态是白屏。裸包名不登记别名：
-   * 登记它反而等于给危险入口铺一条跑得通的路。挡它的是
-   * `test/package/dependency-audit.test.ts` 里
-   * 那张按 import 说明符逐个比对的表。
-   */
-  // 插件页的元数据出口（纯常量），`plugin-surfaces.ts` 同步读它。
-  '@topos/plugin-team/browser': path.resolve(here, '../topos-plugin-team/src/browser.ts'),
-  '@topos/plugin-team/surface': path.resolve(here, '../topos-plugin-team/src/surface'),
-  '@topos/plugin-team/cursor': path.resolve(here, '../topos-plugin-team/src/blackboard-cursor.ts'),
-  /*
-   * 第二个窄入口，理由与上一格逐字相同：**成员 `ref` 的格式全仓只许有一份**。
-   *
-   * 它此前没有归属——造在 `types.ts`、解在界面自己拼的字符串里，于是加团队限定那一次
-   * 只改了造的那一端，界面仍拿裸成员名去匹配名册：两人团队显示四张卡、真实成员全部
-   * 「未分派」、`member:<团队>:<成员>` 直接当人名上屏。指到 `dist` 的话，把
-   * `memberOfRef` 在源码里改坏，界面这几十条用例照样全绿。
-   */
-  '@topos/plugin-team/member-ref': path.resolve(here, '../topos-plugin-team/src/member-ref.ts'),
-  /*
-   * 子代理那个插件包，**只有 `./session-id` 这一个窄入口在表上，裸包名不在**。
-   *
-   * 那份文件零依赖（`plugin-subagent/test/session-id.test.ts` 守着它一行 import 都
-   * 没有），因此 webview 引得动；而裸包名 `.` 那一半会引入运行时依赖与
-   * `register.js` 的副作用——界面一个字都不许引。
-   *
-   * **不给裸包名登记别名是刻意的**：真有人误引时，它会解析到 `node_modules` 里那份
-   * `dist`（也就是完整的运行时），而不是安静地拿到半个模块。挡它的那道在
-   * `test/package/dependency-audit.test.ts` 的说明符白名单上——那张表里只有窄入口。
-   */
-  '@topos/plugin-subagent/session-id': path.resolve(
-    here,
-    '../topos-plugin-subagent/src/session-id.ts',
-  ),
   '@': path.resolve(here, 'src'),
 };

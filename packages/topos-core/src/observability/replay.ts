@@ -35,6 +35,8 @@ import {
   type Segment,
 } from './segments.js';
 import { addUsage, ZERO_TOKENS } from './tokens.js';
+import { isPluginEventType } from '../protocol/plugin-event.js';
+
 import { validReplayEntryContent } from './replay-entry-validation.js';
 import type {
   ReplayEntry,
@@ -280,49 +282,6 @@ function baseOf(record: StoredRecord<SessionEvent>, includeDuration = true) {
 }
 
 /**
- * 冻结进 v1 的四类裸原生事件仍由 Core 保留 canonical 兼容解释。
- *
- * 在签名 ownership proof 与受信 compat capsule 落地前，manifest 的自报声明不能证明
- * 历史所有权；因此这些事件必须先于运行时 owner projector 解释，避免错误或恶意插件
- * 抢占同名事件并重写既有日志。owner descriptor 目前只用于等价性对账，不能覆盖这里。
- */
-function legacyNativeEntryOf(event: SessionEvent): ReplayEntryContent | undefined {
-  switch (event.type) {
-    case 'memory.injected':
-      return {
-        kind: 'memory',
-        scope: event.scope,
-        text: event.text,
-        ...(event.source === undefined ? {} : { source: event.source }),
-      };
-    case 'work.injected':
-      return {
-        kind: 'work',
-        text: event.text,
-        ...(event.workIds === undefined ? {} : { workIds: event.workIds }),
-      };
-    case 'subagent.report':
-      return {
-        kind: 'subagent-report',
-        text: event.text,
-        subagentId: event.subagentId,
-        status: event.status,
-        ...(event.expert === undefined ? {} : { expert: event.expert }),
-      };
-    case 'member.wakeup':
-      return {
-        kind: 'member-wakeup',
-        text: event.text,
-        member: event.member,
-        workItemId: event.workItemId,
-        status: event.status,
-      };
-    default:
-      return undefined;
-  }
-}
-
-/**
  * 一条记录 → 一条条目。
  *
  * `assistant.message` 的工具调用由调用方回填（配对判据在 `scanSegment` 里，只此一份），
@@ -336,9 +295,7 @@ function entryOf(
   const event = record.value;
   const base = baseOf(record, event.type !== 'approval.resolved');
   try {
-    const projected = validReplayEntryContent(
-      legacyNativeEntryOf(event) ?? eventEntryProjector?.(event),
-    );
+    const projected = validReplayEntryContent(eventEntryProjector?.(event));
     if (projected !== undefined) {
       return { ...projected, ...base } as ReplayEntry;
     }
@@ -442,6 +399,25 @@ function tailEntryOf(
 }
 
 /** `tailEntryOf` 再拆一半，只为守住复杂度与函数行数门禁。 */
+/**
+ * 第二级来源（G2 / U5）：命名空间扩展事件写入时封存的描述符。
+ *
+ * 只读事件自己带着的那一份——owner 停用后也还原得出结构化条目，**不查询任何在线投影器**，
+ * 也不按事件类型猜。owner 取类型里的 pluginKey 段（只判形状；规范性由写入侧 contract 保证）。
+ */
+function sealedPresentedOf(event: ExtensionEvent): ReplayEntryContent | undefined {
+  if (event.uiPresentation?.kind !== 'descriptor' || !isPluginEventType(event.extType)) {
+    return undefined;
+  }
+  return validReplayEntryContent({
+    kind: 'presented',
+    eventType: 'extension',
+    extType: event.extType,
+    owner: event.extType.split('.')[1],
+    display: event.uiPresentation.descriptor,
+  });
+}
+
 function finalEntryOf(
   event: SessionEvent,
   base: ReturnType<typeof baseOf>,
@@ -467,6 +443,10 @@ function finalEntryOf(
         ...toolOutputFieldsOf(event.output),
       };
     default: {
+      const presented = event.type === 'extension' ? sealedPresentedOf(event) : undefined;
+      if (presented !== undefined) {
+        return { ...presented, ...base } as ReplayEntry;
+      }
       /*
        * 逃生舱。**扩展事件多带一栏 `extType`**：`type` 对那一支恒等于字符串
        * `extension`（信封的名字），十个能力块落下的记录只带 `type` 就长成同一条，

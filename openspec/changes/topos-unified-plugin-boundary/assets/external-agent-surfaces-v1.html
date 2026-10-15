@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>外部 Agent 界面迁移初稿 v1</title>
+    <!--
+      S-APP-11 … S-APP-17 外部 Agent 界面迁入 owner surface（硬切 C8-6）· UX 初稿 v1 · 2026-10-08 · 状态：被替代（由 v2 替代，见 external-agent-surfaces-v2.html；渲染用 VERSION=v1）。
+      配色一律引真实的 tokens.css，零颜色字面量。暗色由 `:root[data-scheme='dark']` 驱动（?scheme=dark）；
+      ?frame= 选帧，?narrow=1 切 390px。渲染脚本见同目录 render-external-agent-surfaces.mjs。
+      蓝色虚线框与其角标是**设计标注层**（标出 iframe 归属），不是界面元素；所有内容均为示例数据。
+    -->
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      const query = new URLSearchParams(location.search);
+      if (query.get('scheme') === 'dark') document.documentElement.dataset.scheme = 'dark';
+      if (query.get('narrow') === '1') document.documentElement.dataset.narrow = 'true';
+      document.documentElement.dataset.frame = query.get('frame') ?? 's11';
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; padding: 0 0 32px;
+        background: hsl(var(--background)); color: hsl(var(--foreground));
+        font-family: var(--font); font-size: var(--fs-md); line-height: 1.5;
+      }
+      button { font: inherit; color: inherit; }
+      code { font-family: var(--font-mono); font-size: 0.92em; }
+      .banner {
+        display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline;
+        padding: 14px 40px; background: hsl(var(--muted)); border-bottom: 1px solid hsl(var(--border));
+        font-size: var(--fs-xs); color: hsl(var(--subtle));
+      }
+      .banner strong { color: hsl(var(--foreground)); font-size: var(--fs-sm); }
+      .badge { padding: 1px 8px; border-radius: var(--radius-pill); border: 1px solid hsl(var(--tone-amber)); color: hsl(var(--tone-amber)); }
+      .stage { padding: 24px 40px 0; }
+      .note { margin: 0 0 14px; max-width: 1180px; font-size: var(--fs-sm); color: hsl(var(--subtle)); }
+      .note b { color: hsl(var(--foreground)); }
+      .frame { display: none; }
+      [data-frame='s11'] .frame[data-id='s11'], [data-frame='s12'] .frame[data-id='s12'],
+      [data-frame='s13a'] .frame[data-id='s13a'], [data-frame='s13b'] .frame[data-id='s13b'],
+      [data-frame='s13c'] .frame[data-id='s13c'], [data-frame='s14'] .frame[data-id='s14'],
+      [data-frame='s15'] .frame[data-id='s15'], [data-frame='s16'] .frame[data-id='s16'],
+      [data-frame='s17'] .frame[data-id='s17'] { display: block; }
+
+      /* ── 窗口外框：侧栏 + 会话列 + 检视列（照现状 AppShell / ConversationWorkspace） ── */
+      .win {
+        display: flex; width: 1200px; height: 680px; overflow: hidden;
+        background: hsl(var(--workspace-surface)); border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-modal); box-shadow: var(--shadow-lg);
+      }
+      .side { width: 216px; flex-shrink: 0; padding: 18px 10px; background: hsl(var(--sidebar-surface)); border-right: 1px solid hsl(var(--border)); font-size: var(--fs-sm); }
+      .side .brand { padding: 0 8px 14px; font-weight: 700; font-size: var(--fs-lg); }
+      .side .nav { padding: 6px 8px; border-radius: var(--radius-control); }
+      .side .ws { margin-top: 14px; padding: 4px 8px; color: hsl(var(--subtle)); font-size: var(--fs-xs); }
+      .side .task { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: var(--radius-control); white-space: nowrap; overflow: hidden; }
+      .side .task span:first-child { overflow: hidden; text-overflow: ellipsis; }
+      .side .task.on { background: var(--active-bg); font-weight: 600; }
+      .side .task small { color: hsl(var(--subtle)); }
+      .conv { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+      .conv-head { padding: 14px 28px; border-bottom: 1px solid hsl(var(--border)); font-size: var(--fs-sm); display: flex; justify-content: space-between; }
+      .conv-body { flex: 1; overflow: hidden; padding: 22px 40px 0; display: flex; flex-direction: column; gap: 16px; }
+      .inspector { width: 300px; flex-shrink: 0; border-left: 1px solid hsl(var(--border)); padding: 14px 14px; background: hsl(var(--card)); font-size: var(--fs-sm); }
+      .tabs { display: flex; gap: 4px; padding: 3px; border-radius: var(--radius-control); background: hsl(var(--muted)); margin-bottom: 12px; }
+      .tabs span { flex: 1; text-align: center; padding: 4px; border-radius: calc(var(--radius-control) - 2px); color: hsl(var(--subtle)); font-size: var(--fs-xs); }
+      .tabs span.on { background: hsl(var(--card)); color: hsl(var(--foreground)); font-weight: 600; box-shadow: var(--shadow-sm); }
+      .sec-h { display: flex; justify-content: space-between; font-weight: 600; padding: 4px 2px 8px; font-size: var(--fs-sm); }
+      .sec-h small { color: hsl(var(--subtle)); font-weight: 400; }
+
+      /* ── 转录 ── */
+      .user { align-self: flex-end; max-width: 70%; padding: 8px 14px; border-radius: 18px; background: hsl(var(--muted)); }
+      .chip { display: inline-block; padding: 0 6px; border-radius: var(--radius-chip); background: var(--mention-bg); }
+      .reply { max-width: 92%; padding: 14px 16px; border-radius: var(--radius-card); background: hsl(var(--card)); border: 1px solid hsl(var(--border)); }
+      .reply .who { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+      .reply .who i { width: 26px; height: 26px; border-radius: 50%; border: 1px solid hsl(var(--border)); display: grid; place-items: center; font-style: normal; font-size: var(--fs-xs); font-family: var(--font-mono); }
+      .state-pill { margin-left: 2px; padding: 0 8px; border-radius: var(--radius-pill); font-size: var(--fs-2xs); font-weight: 600; color: hsl(var(--tone-green)); background: hsl(var(--tone-green) / 0.12); }
+      .reply p { margin: 8px 0 0; }
+      .turn-actions { margin-top: 10px; display: flex; gap: 14px; font-size: var(--fs-xs); color: hsl(var(--subtle)); }
+
+      /* ── 输入框（照现状 AppComposer：圆角卡、工具条、发送钮） ── */
+      .dock { padding: 10px 40px 18px; }
+      .composer { position: relative; border-radius: 24px; background: var(--composer-surface, hsl(var(--card))); border: 1px solid var(--composer-border, hsl(var(--border))); box-shadow: var(--composer-shadow, var(--shadow-md)); }
+      .composer .input { min-height: 70px; padding: 16px 18px 6px; color: hsl(var(--foreground)); }
+      .composer .input .ph { color: hsl(var(--subtle)); }
+      .toolbar { display: flex; align-items: center; gap: 14px; padding: 6px 12px 12px 16px; font-size: var(--fs-sm); color: hsl(var(--foreground) / 0.8); }
+      .toolbar .grow { flex: 1; }
+      .send { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: hsl(var(--foreground)); color: hsl(var(--background)); font-weight: 700; }
+      .grant { display: flex; gap: 10px; align-items: center; padding: 7px 14px; border-top: 1px solid hsl(var(--border)); border-radius: 0 0 24px 24px; background: hsl(var(--tone-amber) / 0.07); font-size: var(--fs-xs); color: hsl(var(--subtle)); }
+      .grant b { color: hsl(var(--foreground)); }
+      .grant em { font-style: normal; font-weight: 600; color: hsl(var(--tone-amber)); }
+      .composer.off { opacity: 1; }
+      .composer.off .input, .composer.off .toolbar { color: hsl(var(--subtle)); }
+      .composer.off .send { background: hsl(var(--muted)); color: hsl(var(--subtle)); }
+      .addon-row { display: flex; align-items: center; gap: 8px; padding: 12px 18px 0; font-size: var(--fs-sm); }
+      .addon-row strong { font-weight: 600; }
+      .addon-row .dim { color: hsl(var(--subtle)); }
+
+      /* ── 提示卡（三段式；状态由图形 + 文字表达，不只靠颜色） ── */
+      .notice { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 10px; padding: 12px 14px; border-radius: var(--radius-panel); border: 1px solid hsl(var(--tone-amber) / 0.45); background: hsl(var(--tone-amber) / 0.08); font-size: var(--fs-sm); }
+      .notice .glyph { flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid hsl(var(--tone-amber)); color: hsl(var(--tone-amber)); display: grid; place-items: center; font-size: var(--fs-2xs); font-weight: 700; }
+      .notice .body { flex: 1; min-width: 0; }
+      .notice strong { display: block; }
+      .notice p { margin: 2px 0 0; color: hsl(var(--foreground) / 0.8); }
+      .notice .acts { display: flex; gap: 8px; flex-shrink: 0; align-self: center; }
+      .notice.neutral { border-color: hsl(var(--border)); background: hsl(var(--muted) / 0.6); }
+      .notice.neutral .glyph { border-color: hsl(var(--subtle)); color: hsl(var(--subtle)); }
+      .btn { padding: 4px 12px; border-radius: var(--radius-control); border: 1px solid hsl(var(--border)); background: hsl(var(--card)); font-size: var(--fs-sm); white-space: nowrap; }
+      .btn.primary { background: hsl(var(--foreground)); color: hsl(var(--background)); border-color: transparent; }
+      .bars { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
+      .bars i { display: block; height: 10px; border-radius: 5px; background: hsl(var(--muted)); }
+      .bars i:nth-child(2) { width: 82%; } .bars i:nth-child(3) { width: 56%; }
+      .sr { font-size: var(--fs-2xs); color: hsl(var(--tone-blue)); font-family: var(--font-mono); }
+
+      /* ── 排队条（照现状 ComposerQueue） ── */
+      .queue { margin: 0 14px; padding: 6px 10px; border: 1px solid hsl(var(--border)); border-bottom: none; border-radius: 14px 14px 0 0; background: hsl(var(--card)); font-size: var(--fs-sm); }
+      .queue li { list-style: none; display: flex; gap: 10px; align-items: center; padding: 4px 0; }
+      .queue ul { margin: 0; padding: 0; }
+      .queue .grip { color: hsl(var(--subtle)); font-family: var(--font-mono); }
+
+      /* ── 监控分区（照现状 WorkspaceMonitor 卡） ── */
+      .run { padding: 10px 12px; margin-bottom: 8px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); }
+      .run .t { display: flex; justify-content: space-between; font-weight: 600; }
+      .run .t span { font-weight: 400; font-size: var(--fs-xs); color: hsl(var(--tone-blue)); }
+      .run p { margin: 4px 0 0; font-size: var(--fs-xs); color: hsl(var(--subtle)); }
+      .empty { padding: 26px 8px; text-align: center; }
+      .empty strong { display: block; } .empty p { margin: 4px 0 10px; font-size: var(--fs-xs); color: hsl(var(--subtle)); }
+      .wrong { position: relative; opacity: 0.55; }
+      .wrong::after { content: ''; position: absolute; inset: 0; border: 2px solid hsl(var(--danger)); border-radius: var(--radius-card); }
+      .verdict { margin: 6px 0 8px; font-size: var(--fs-xs); font-weight: 600; }
+      .verdict.no { color: hsl(var(--danger)); } .verdict.yes { color: hsl(var(--tone-green)); }
+
+      /* ── 设计标注层：iframe 归属（不是界面元素） ── */
+      .own { position: relative; outline: 1.5px dashed hsl(var(--tone-blue) / 0.75); outline-offset: 3px; border-radius: 6px; }
+      .own > .tag { position: absolute; top: -12px; right: 8px; padding: 0 6px; background: hsl(var(--background)); color: hsl(var(--tone-blue)); font-size: var(--fs-2xs); font-family: var(--font-mono); line-height: 1.4; z-index: 2; white-space: nowrap; }
+      .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; font-size: var(--fs-xs); color: hsl(var(--subtle)); }
+      .legend i { display: inline-block; width: 18px; height: 10px; outline: 1.5px dashed hsl(var(--tone-blue) / 0.75); margin-right: 6px; vertical-align: middle; }
+
+      /* ── 对比两栏 ── */
+      .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; max-width: 1200px; }
+      .col h3 { margin: 0 0 4px; font-size: var(--fs-sm); }
+      .col .sub { margin: 0 0 12px; font-size: var(--fs-xs); color: hsl(var(--subtle)); }
+      .panel { padding: 18px; border-radius: var(--radius-modal); border: 1px solid hsl(var(--border)); background: hsl(var(--workspace-surface)); }
+      .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; max-width: 1200px; }
+      .route-head { padding: 0 0 10px; border-bottom: 1px solid hsl(var(--border)); margin-bottom: 14px; }
+      .route-head h4 { margin: 0; font-size: var(--fs-md); } .route-head p { margin: 2px 0 0; font-size: var(--fs-xs); color: hsl(var(--subtle)); }
+      .mini-nav { display: flex; gap: 6px; margin-bottom: 12px; font-size: var(--fs-xs); }
+      .mini-nav span { padding: 3px 10px; border-radius: var(--radius-pill); border: 1px solid hsl(var(--border)); }
+      .mini-nav span.on { background: var(--active-bg); font-weight: 600; }
+      .popover { width: 420px; border-radius: var(--radius-panel); border: 1px solid hsl(var(--border)); background: hsl(var(--card)); box-shadow: var(--shadow-lg); font-size: var(--fs-sm); }
+      .popover .row { display: flex; gap: 10px; padding: 8px 12px; } .popover .row.on { background: var(--hover-bg); }
+      .popover .grp { padding: 8px 12px 2px; font-size: var(--fs-2xs); color: hsl(var(--subtle)); font-weight: 600; }
+      .popover .foot { padding: 8px 12px; border-top: 1px solid hsl(var(--border)); font-size: var(--fs-xs); color: hsl(var(--subtle)); }
+      table.eq { border-collapse: collapse; font-size: var(--fs-xs); max-width: 1200px; margin-top: 16px; }
+      table.eq td, table.eq th { border: 1px solid hsl(var(--border)); padding: 6px 10px; text-align: left; vertical-align: top; }
+      table.eq th { background: hsl(var(--muted)); }
+
+      /* ── 窄窗口 390px：侧栏与检视列收起，会话列占满 ── */
+      [data-narrow='true'] .banner, [data-narrow='true'] .stage { padding-left: 16px; padding-right: 16px; }
+      [data-narrow='true'] .win { width: 100%; height: auto; overflow: visible; }
+      [data-narrow='true'] .conv-body { min-height: 360px; }
+      [data-narrow='true'] .side, [data-narrow='true'] .inspector { display: none; }
+      [data-narrow='true'] .conv-body { padding: 16px 16px 0; }
+      [data-narrow='true'] .dock { padding: 10px 12px 14px; }
+      [data-narrow='true'] .notice { flex-wrap: wrap; }
+      [data-narrow='true'] .notice .acts { width: 100%; padding-left: 32px; }
+      [data-narrow='true'] .pair, [data-narrow='true'] .three { grid-template-columns: 1fr; }
+      [data-narrow='true'] .user, [data-narrow='true'] .reply { max-width: 100%; }
+      [data-narrow='true'] .grant { flex-wrap: wrap; }
+      [data-narrow='true'] .note { font-size: var(--fs-xs); }
+    </style>
+  </head>
+  <body>
+    <div class="banner">
+      <strong>外部 Agent 界面迁入插件自有界面（C8-6）</strong>
+      <span>S-APP-11 … S-APP-17</span><span>UX 初稿 v1 · 2026-10-08</span><span class="badge">状态：初稿</span>
+      <span id="frame-name"></span>
+    </div>
+    <main class="stage">
+
+      <!-- ───────────── S-APP-11 目标态：会话页归属标注（与现状等价） ───────────── -->
+      <section class="frame" data-id="s11" data-name="S-APP-11 目标态 · 会话页的插件界面归属">
+        <p class="note"><b>与现状视觉等价</b>（对照 baseline-mention / composer / monitor）。迁移只改变「谁画」：蓝色虚线内由外部 Agent 插件在隔离界面里绘制，
+          虚线外是平台通用件（转录、输入框外壳、发送钮、检视列标题行）。用户可见的字、顺序与位置不变；「Agent 活动」从独立页签并入「任务监控」页签的一个分区，见未决 2。</p>
+        <div class="win">
+          <aside class="side">
+            <div class="brand">小搭</div>
+            <div class="nav">新建任务</div><div class="nav">我的文件</div><div class="nav">插件</div>
+            <div class="ws">项目研发 · 任务 (3)</div>
+            <div class="task on"><span>检查参数校验</span><small>10/08</small></div>
+            <div class="task"><span>整理接口文档</span><small>10/07</small></div>
+            <div class="task"><span>复核发布清单</span><small>10/06</small></div>
+          </aside>
+          <section class="conv">
+            <div class="conv-head"><span>检查参数校验</span><span>⧉</span></div>
+            <div class="conv-body">
+              <div class="user"><span class="chip">@Codex</span> 检查参数校验并补充测试。</div>
+              <div class="reply own"><span class="tag">transcript-card · 插件</span>
+                <div class="who"><i>&gt;_</i>Codex <span class="state-pill">● 已完成</span></div>
+                <p>已检查输入边界并补充对应测试。修改保存在独立工作树中，可以继续追加指令或审阅差异。</p>
+                <div class="turn-actions"><span>sample · 工作树</span><span>输入 42K tokens</span><span>查看差异</span></div>
+              </div>
+            </div>
+            <div class="dock">
+              <div class="composer">
+                <div class="addon-row own"><span class="tag">composer-addon · 插件</span><span class="chip">@Codex</span></div>
+                <div class="input"><span class="ph">输入任务描述；@ 引用文件，/ 调用技能与 Agent</span></div>
+                <div class="toolbar"><span>＋</span><span class="own"><span class="tag">composer-addon</span>▭ sample ⌄</span><span class="grow"></span><span class="send">↑</span></div>
+                <div class="grant own"><span class="tag">composer-addon · 插件</span><span style="flex:1">⛉ 发送后立即授权 <b>Codex</b> 执行本次任务，范围为<em>不受限制</em>：可以读写当前登录账户能访问的任何文件；目录不构成强制边界。</span><span class="btn">查看并调整</span></div>
+              </div>
+            </div>
+          </section>
+          <aside class="inspector">
+            <div class="tabs"><span class="on">任务监控</span><span>文件</span></div>
+            <div class="sec-h">Agent 运行 <small>1</small></div>
+            <div class="own"><span class="tag">conversation-inspector · 插件</span>
+              <div class="run"><div class="t">Codex<span>运行中</span></div><p>复核接口与行为测试</p><p>最近输入 42K tokens · 等待执行 1 条指令</p></div>
+            </div>
+          </aside>
+        </div>
+        <div class="legend"><span><i></i>插件在隔离界面中绘制（设计标注，界面上不出现）</span><span>其余为平台通用件</span></div>
+      </section>
+
+      <!-- ───────────── S-APP-12 固定执行引擎的会话：绑定前 / 后 ───────────── -->
+      <section class="frame" data-id="s12" data-name="S-APP-12 固定执行引擎的会话 · 绑定前后">
+        <p class="note"><b>交互变化</b>：现状里，固定由某个 Agent 运行时执行的会话会<b>整块换掉输入框</b>（专用输入区，左）；迁移后输入框保持通用件，
+          插件在输入框顶部贡献一行身份与目录（右）。绑定动作本身即写入会话归属（不等第一句提交），所以「绑定后从未发言就停用插件」也落到 S-APP-13a，不会把首句交给主模型。</p>
+        <div class="pair">
+          <div class="col"><h3>现状（基线 baseline-bound）</h3><p class="sub">专用输入区：标题行「Codex · 继续外部会话」，底部目录与「停止当前执行」</p>
+            <div class="panel">
+              <div class="composer" style="border-radius: 14px">
+                <div class="addon-row"><strong>Codex</strong><span class="dim">继续外部会话</span></div>
+                <div class="input"><span class="ph">输入任务描述；@ 引用文件</span></div>
+                <div class="toolbar"><span class="dim">D:/Projects/sample</span><span class="grow"></span><span class="send">↑</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="col"><h3>迁移后（目标）</h3><p class="sub">通用输入框不变；插件贡献身份行与目录；不显示主模型选择（与现状一致）</p>
+            <div class="panel">
+              <div class="composer">
+                <div class="addon-row own"><span class="tag">composer-addon · 插件</span><strong>Codex</strong><span class="dim">· 继续外部会话</span></div>
+                <div class="input"><span class="ph">输入任务描述；@ 引用文件</span></div>
+                <div class="toolbar"><span>＋</span><span class="own"><span class="tag">composer-addon</span>▭ sample</span><span class="grow"></span><span class="send">↑</span></div>
+              </div>
+              <p class="note" style="margin: 12px 0 0">执行中：身份行右侧显示「执行中，可追加指令」，发送钮变为停止（平台通用的停止，与普通会话同一位置）；待授权时平台的待答卡照常盖在输入框上（与现状一致）。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── S-APP-13a 归属插件已停用 ───────────── -->
+      <section class="frame" data-id="s13a" data-name="S-APP-13a 归属插件已停用 · 会话页">
+        <p class="note"><b>新增态</b>：打开一条由已停用插件处理的会话。转录照常可读（记录随会话日志重放）；输入区<b>先于发送</b>就禁用，提示卡三段式。
+          现状要等用户发出一句、宿主拒收后才在输入框上方报错。草稿保留不清空；插件重新启用后提示即刻撤下、输入区恢复，无需刷新。</p>
+        <div class="win">
+          <aside class="side">
+            <div class="brand">小搭</div>
+            <div class="nav">新建任务</div><div class="nav">我的文件</div><div class="nav">插件</div>
+            <div class="ws">项目研发 · 任务 (3)</div>
+            <div class="task on"><span>修复登录超时</span><small>10/08</small></div>
+            <div class="task"><span>检查参数校验</span><small>10/08</small></div>
+          </aside>
+          <section class="conv">
+            <div class="conv-head"><span>修复登录超时</span><span>⧉</span></div>
+            <div class="conv-body">
+              <div class="user">修复登录接口在弱网下的超时重试。</div>
+              <div class="reply">
+                <div class="who"><i>&gt;_</i>Codex <span class="state-pill">● 已完成</span></div>
+                <p>已把重试间隔改为指数退避并补充用例，修改保存在任务工作树中。</p>
+              </div>
+            </div>
+            <div class="dock">
+              <div class="notice" role="status">
+                <span class="glyph" aria-hidden="true">!</span>
+                <div class="body">
+                  <strong>此会话暂时无法继续</strong>
+                  <p>它由「外部 Agent」插件处理，该插件已停用。请打开「插件」页的「插件」页签，在「内置插件」一组中启用「外部 Agent」后重试。</p>
+                </div>
+                <div class="acts"><span class="btn">前往「插件」页</span></div>
+              </div>
+              <div class="composer off" aria-disabled="true">
+                <div class="input"><span class="ph">启用「外部 Agent」后可继续此会话</span></div>
+                <div class="toolbar"><span>＋</span><span class="grow"></span><span class="send">↑</span></div>
+              </div>
+            </div>
+          </section>
+          <aside class="inspector">
+            <div class="tabs"><span class="on">任务监控</span><span>文件</span></div>
+            <p class="note" style="font-size: var(--fs-xs)">当前会话尚无可监控内容。</p>
+            <p class="note" style="font-size: var(--fs-2xs)">（「Agent 运行」分区随插件停用撤下；打开会话前已停用，按 §23.7 裁定 4 不显示停用脚注）</p>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ───────────── S-APP-13b 归属插件已不在目录 ───────────── -->
+      <section class="frame" data-id="s13b" data-name="S-APP-13b 归属插件已不在目录">
+        <p class="note"><b>新增态</b>：归属插件已被撤销或不在本版本的插件目录中——「插件」页里找不到它，因此<b>不得</b>指向「插件」页。下一步改为真实存在的「新建任务」。</p>
+        <div class="pair">
+          <div class="col"><h3>提示卡 + 禁用的输入区</h3><p class="sub">插件名不可得时不编名字</p>
+            <div class="panel">
+              <div class="notice" role="status">
+                <span class="glyph" aria-hidden="true">!</span>
+                <div class="body">
+                  <strong>此会话无法继续</strong>
+                  <p>处理它的插件不在当前版本的插件目录中，已有记录仍可查看。如需继续这项工作，请新建任务。</p>
+                </div>
+                <div class="acts"><span class="btn">新建任务</span></div>
+              </div>
+              <div class="composer off" aria-disabled="true">
+                <div class="input"><span class="ph">此会话无法继续</span></div>
+                <div class="toolbar"><span>＋</span><span class="grow"></span><span class="send">↑</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="col"><h3>文案核对（rules/user-facing-copy.md）</h3><p class="sub">宿主现有原话 <code>SESSION_HOLDER_UNAVAILABLE_MESSAGE</code></p>
+            <div class="panel" style="font-size: var(--fs-sm)">
+              <p style="margin-top: 0">「此会话由已停用的插件处理，暂时无法继续。请在「插件」页重新启用该插件后再试。」</p>
+              <p>① 发生了什么 ✓ ② 为什么 ✓ ③ 下一步 <b>不合格</b>：「该插件」没有名字，用户在「插件」页无从找起；
+                「「插件」页」页与页签同名，规则要求写全「「插件」页的「插件」页签，在「内置插件」一组中」；
+                「已停用」对「不在目录」一档不成立。</p>
+              <p style="margin-bottom: 0">裁定建议：App 按归属插件标识从插件目录取<b>界面上显示的标题</b>拼 13a 文案；取不到标题即 13b；宿主原话保留为命令行与兜底，
+                并改为「此会话由一个当前不可用的插件处理，暂时无法继续。请打开「插件」页的「插件」页签确认该插件已启用后重试。」（见未决 1）。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── S-APP-13c 归属插件在场但未接手 ───────────── -->
+      <section class="frame" data-id="s13c" data-name="S-APP-13c 归属插件在场但尚未就绪">
+        <p class="note"><b>新增态</b>：归属插件已启用但尚未就绪（宿主刚启动、插件正在启动，或其输入框扩展尚未载入）。这是过渡态而非错误：中性色、不禁止编辑草稿，只禁止发送；
+          就绪后提示撤下、发送钮恢复，焦点不跳。启动失败才转为右栏的三段式（同 13a 的位置与形状）。</p>
+        <div class="pair">
+          <div class="col"><h3>启动中 / 扩展载入中</h3><p class="sub">读屏：role=status「正在启动「外部 Agent」」；无旋转器、无扫光</p>
+            <div class="panel">
+              <div class="notice neutral" role="status">
+                <span class="glyph" aria-hidden="true">…</span>
+                <div class="body"><strong>「外部 Agent」正在启动</strong><p>就绪后即可继续此会话，您可以先输入内容。</p></div>
+              </div>
+              <div class="composer">
+                <div class="addon-row"><div class="bars" style="width: 160px"><i></i></div></div>
+                <div class="input">请把重试上限也改成可配置的</div>
+                <div class="toolbar"><span>＋</span><span class="grow"></span><span class="send" style="background: hsl(var(--muted)); color: hsl(var(--subtle))">↑</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="col"><h3>启动失败</h3><p class="sub">读屏：role=alert；两个动作都真实存在</p>
+            <div class="panel">
+              <div class="notice" role="alert">
+                <span class="glyph" aria-hidden="true">!</span>
+                <div class="body"><strong>「外部 Agent」未能启动，此会话暂时无法继续</strong>
+                  <p>插件在启动时出错，已输入的内容会保留。请重试；仍然失败时，打开「插件」页的「插件」页签查看「外部 Agent」的状态。</p></div>
+                <div class="acts"><span class="btn primary">重试</span><span class="btn">前往「插件」页</span></div>
+              </div>
+              <div class="composer off" aria-disabled="true">
+                <div class="input">请把重试上限也改成可配置的</div>
+                <div class="toolbar"><span>＋</span><span class="grow"></span><span class="send">↑</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── S-APP-14 宿主重启后队列空窗 ───────────── -->
+      <section class="frame" data-id="s14" data-name="S-APP-14 宿主重启后 · 队列与运行记录尚未恢复">
+        <p class="note"><b>新增态</b>：宿主重启后，排队的指令与运行记录要等插件重新发布才可见。平台必须区分「尚未发布」与「已发布且为空」——前者画恢复占位，<b>不得</b>画
+          「还没有 Agent 运行记录」或让排队条消失（左：错误画法，现状空态组件在这一刻会这样画）。插件发布首个快照后占位原位替换为真实内容。</p>
+        <div class="pair">
+          <div class="col"><h3 class="verdict no">✕ 不允许：空窗被画成「没有」</h3><p class="sub">基线 baseline-monitor-empty 的空态在重启空窗里出现</p>
+            <div class="panel">
+              <div class="sec-h">Agent 运行</div>
+              <div class="run wrong"><div class="empty"><strong>还没有 Agent 运行记录</strong><p>在输入框中输入 @，选择 Agent 后发送任务。</p><span class="btn">返回输入区</span></div></div>
+              <div class="composer" style="margin-top: 18px"><div class="input"><span class="ph">输入任务描述；@ 引用文件</span></div><div class="toolbar"><span>＋</span><span class="grow"></span><span class="send">↑</span></div></div>
+            </div>
+          </div>
+          <div class="col"><h3 class="verdict yes">✓ 目标：恢复占位</h3><p class="sub">读屏：role=status「正在恢复运行状态」「正在恢复排队的指令」</p>
+            <div class="panel">
+              <div class="sec-h">Agent 运行</div>
+              <div class="run"><div class="bars"><i></i><i></i><i></i></div><p>正在恢复运行状态，后台服务刚刚重新启动。</p></div>
+              <div style="margin-top: 18px">
+                <div class="queue" role="status"><ul><li><span class="grip">⋮⋮</span><span style="color: hsl(var(--subtle))">正在恢复排队的指令…</span></li></ul></div>
+                <div class="composer"><div class="input"><span class="ph">输入任务描述；@ 引用文件</span></div><div class="toolbar"><span>＋</span><span class="grow"></span><span class="send">↑</span></div></div>
+              </div>
+              <p class="note" style="margin: 12px 0 0">恢复期间新发出的指令照常排队（由插件认领），首个快照到达后与恢复的指令一并显示；归属插件在此期间停用即转 S-APP-13a。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── S-APP-15 owner surface 三态 ───────────── -->
+      <section class="frame" data-id="s15" data-name="S-APP-15 插件界面的加载中 / 失败 / 停用">
+        <p class="note"><b>复用 §23.7（G5）通用约定，不另造</b>：加载中 = 标题行由平台画、正文三条静态占位条；失败 = 三段式 +「重新加载」「前往「插件」页」；停用 = 入口撤下，本次打开期间一行说明。
+          上排为「智能体 → Agent 运行时」页（route），下排为输入框扩展与转录卡片。</p>
+        <div class="three">
+          <div class="panel"><div class="mini-nav"><span>Agent</span><span>Agent 小队</span><span class="on">Agent 运行时</span></div>
+            <div class="route-head"><h4>Agent 运行时</h4><p>在对话中 @ 选择 Agent，使用本机登录配置。</p></div>
+            <div class="bars" role="status"><i></i><i></i><i></i></div><p class="sr">role=status 正在载入「Agent 运行时」</p></div>
+          <div class="panel"><div class="mini-nav"><span>Agent</span><span>Agent 小队</span><span class="on">Agent 运行时</span></div>
+            <div class="route-head"><h4>Agent 运行时</h4><p>在对话中 @ 选择 Agent，使用本机登录配置。</p></div>
+            <div class="notice" role="alert" style="flex-wrap: wrap"><span class="glyph">!</span><div class="body"><strong>「Agent 运行时」未能加载</strong>
+              <p>该页面的插件界面在打开时出错，已保存的配置不受影响。请重新加载；如仍无法显示，请打开「插件」页的「插件」页签查看「外部 Agent」的状态。</p></div>
+              <div class="acts" style="width: 100%; padding-left: 32px"><span class="btn primary">重新加载</span><span class="btn">前往「插件」页</span></div></div></div>
+          <div class="panel"><div class="mini-nav"><span class="on">Agent</span><span>Agent 小队</span></div>
+            <p class="note" style="font-size: var(--fs-xs)">「Agent 运行时」一档撤下，落回同组第一档；本次打开期间一行说明：</p>
+            <div class="notice neutral"><span class="glyph">i</span><div class="body"><p style="margin: 0">外部 Agent已停用，「Agent 运行时」已从此处移除。如需重新使用，请在「插件」页启用。</p></div></div></div>
+        </div>
+        <div class="three" style="margin-top: 18px">
+          <div class="panel"><h3 style="margin: 0 0 8px; font-size: var(--fs-sm)">输入框扩展 · 载入中</h3>
+            <div class="composer"><div class="addon-row"><div class="bars" style="width: 140px"><i></i></div></div><div class="input"><span class="ph">输入任务描述</span></div><div class="toolbar"><span>＋</span><span class="grow"></span><span class="send">↑</span></div></div>
+            <p class="note" style="margin: 8px 0 0; font-size: var(--fs-xs)">普通会话：未就绪前 @ 列表不出现 Agent 运行时，发送照常（交主模型）；固定执行引擎的会话按 13c。</p></div>
+          <div class="panel"><h3 style="margin: 0 0 8px; font-size: var(--fs-sm)">输入框扩展 · 失败</h3>
+            <div class="composer"><div class="addon-row" role="alert"><span style="color: hsl(var(--tone-amber))">!</span><span class="dim">「外部 Agent」的输入选项未能加载，其余输入功能不受影响。</span><span class="btn">重新加载</span></div><div class="input"><span class="ph">输入任务描述</span></div><div class="toolbar"><span>＋</span><span class="grow"></span><span class="send">↑</span></div></div></div>
+          <div class="panel"><h3 style="margin: 0 0 8px; font-size: var(--fs-sm)">转录卡片 · 插件停用</h3>
+            <div class="reply" style="max-width: 100%"><div class="who"><i>&gt;_</i>Codex <span class="state-pill">● 已完成</span></div><p>已把重试间隔改为指数退避并补充用例。</p>
+              <p style="font-size: var(--fs-xs); color: hsl(var(--subtle))">所属插件已停用，以上为停用前的最后状态。</p></div>
+            <p class="note" style="margin: 8px 0 0; font-size: var(--fs-xs)">正文与具名来自已记录的事件，照常显示；「查看差异」等插件动作撤下（复用 S-APP-07 脚注）。</p></div>
+        </div>
+      </section>
+
+      <!-- ───────────── S-APP-16 新建任务与空白会话复用 ───────────── -->
+      <section class="frame" data-id="s16" data-name="S-APP-16 新建任务不复用已绑定的会话（等价）">
+        <p class="note"><b>等价，无新增可见态</b>。侧栏「新建任务」会复用一条空白会话；已绑定执行引擎或已有外部任务的会话从不被复用。
+          现状判据是两格专用字段，迁移后改由插件声明「不可复用」，用户看到的行为不变。App 内没有创建固定执行引擎会话的入口（<code>NewEngineSession</code> 无调用者），本稿不新增。</p>
+        <div class="pair">
+          <div class="col"><h3>侧栏：一条刚绑定、尚未发言的会话</h3><p class="sub">点「新建任务」→ 新建一条，不跳回它</p>
+            <div class="panel"><aside class="side" style="width: 100%; border: none; background: transparent">
+              <div class="nav" style="outline: 2px solid hsl(var(--tone-blue) / 0.5)">新建任务</div><div class="ws">项目研发 · 任务 (2)</div>
+              <div class="task"><span>新任务 · Codex</span><small>10/08</small></div><div class="task"><span>检查参数校验</span><small>10/08</small></div></aside></div></div>
+          <div class="col"><h3>判据对照</h3><p class="sub">只换来源，不换结果</p>
+            <table class="eq"><tr><th>现状（App 读）</th><th>迁移后（插件声明）</th><th>可见结果</th></tr>
+              <tr><td>会话带执行引擎</td><td>不可复用</td><td>不复用（等价）</td></tr>
+              <tr><td>会话有外部任务</td><td>不可复用</td><td>不复用（等价）</td></tr>
+              <tr><td>插件停用后</td><td>声明随插件撤下，但会话已非空白</td><td>不复用（等价）</td></tr></table></div>
+        </div>
+      </section>
+
+      <!-- ───────────── S-APP-17 插件停用后普通 @ ───────────── -->
+      <section class="frame" data-id="s17" data-name="S-APP-17 插件停用后普通 @ 的提示（建议，未决）">
+        <p class="note"><b>建议，未决</b>：插件停用后，普通会话里手打的「@Codex」不再成为提及芯片，按普通文本交给主模型（主会话已裁定可接受）。
+          方案 A 不提示（缺省态不摆标记）；方案 B 只在 @ 列表底部说一次，且只在「这条会话此前确有由该插件处理的回复」时出现。推荐 B。</p>
+        <div class="pair">
+          <div class="col"><h3>方案 A：不提示</h3><p class="sub">@ 列表只剩文件、技能与 Agent；文字原样发出</p>
+            <div class="panel"><div class="popover"><div class="grp">文件</div><div class="row on">▤ src/login/retry.ts</div><div class="grp">Agent</div><div class="row">◎ 代码审查员</div></div>
+              <div class="composer" style="margin-top: 12px"><div class="input">@Codex 把重试上限改成可配置的</div><div class="toolbar"><span>＋</span><span class="grow"></span><span class="send">↑</span></div></div></div></div>
+          <div class="col"><h3>方案 B：@ 列表底部一行说明（推荐）</h3><p class="sub">不弹窗、不拦发送、不进转录</p>
+            <div class="panel"><div class="popover"><div class="grp">文件</div><div class="row on">▤ src/login/retry.ts</div><div class="grp">Agent</div><div class="row">◎ 代码审查员</div>
+              <div class="foot">「外部 Agent」已停用，本机 Agent 运行时暂不可选；以 @ 开头的文字将交给当前模型处理。<span class="btn" style="margin-left: 6px">管理插件</span></div></div>
+              <div class="composer" style="margin-top: 12px"><div class="input">@Codex 把重试上限改成可配置的</div><div class="toolbar"><span>＋</span><span class="grow"></span><span class="send">↑</span></div></div></div></div>
+        </div>
+      </section>
+    </main>
+    <script>
+      const shown = document.querySelector(`.frame[data-id='${document.documentElement.dataset.frame}']`);
+      document.getElementById('frame-name').textContent = shown?.dataset.name ?? '';
+    </script>
+  </body>
+</html>

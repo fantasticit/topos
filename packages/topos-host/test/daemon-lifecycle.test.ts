@@ -9,7 +9,6 @@
  *
  * 逐条对应 §6 与 §4 交回来的两份接线清单，外加 §2 自己那几件。
  */
-import { generateKeyPairSync } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,12 +16,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createProcessContext, SYSTEM_CONFIG_KEY } from '@topos/core';
-import {
-  generateLegacyOwnershipCatalogPayload,
-  pluginPackageDigest,
-  signLegacyOwnershipCatalogPayload,
-  type LegacyOwnershipProofImported,
-} from '@topos/plugin-runtime';
+import { pluginPackageDigest } from '@topos/plugin-runtime';
 
 import { readDaemonEndpoint } from '@/daemon-endpoint.js';
 import { createRotatingLog, parseHeartbeat, readHealth } from '@/health/index.js';
@@ -113,7 +107,7 @@ async function syntheticPluginCatalog(): Promise<string> {
   await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
   await writeFile(
     path.join(packageRoot, 'dist', 'plugin.js'),
-    "export function activate(registrar) { registrar.register('control', 'ping', { ok: true }); }\n",
+    "export function activate(registrar) { registrar.register('control', 'ping', { api: 'topos.platform-control.v1', methods: ['ping'], handle: async () => ({ ok: true }) }); }\n",
   );
   await writeFile(
     path.join(packageRoot, 'dist', 'migrate.js'),
@@ -174,51 +168,6 @@ async function syntheticPluginCatalog(): Promise<string> {
   return root;
 }
 
-async function writeSyntheticOwnershipRelease(root: string): Promise<void> {
-  const keyId = 'release-host-wire';
-  const keys = generateKeyPairSync('ed25519');
-  const payload = generateLegacyOwnershipCatalogPayload({
-    issuer: 'topos-release',
-    claims: [
-      {
-        kind: 'event',
-        id: 'legacy.host-wire.event',
-        owner: { kind: 'plugin', pluginId: '@fixture/host-wire' },
-        compatVersion: '1.0.0',
-        compatDigest: `sha256:${'a'.repeat(64)}`,
-      },
-    ],
-  });
-  const proof = signLegacyOwnershipCatalogPayload(Buffer.from(payload), keyId, keys.privateKey);
-  const compatRoot = path.join(root, 'compat');
-  await mkdir(compatRoot, { recursive: true });
-  await Promise.all([
-    writeFile(
-      path.join(compatRoot, 'legacy-ownership-trust-keys.json'),
-      JSON.stringify({
-        schema: 'topos.legacy-ownership-trust-keys',
-        version: 1,
-        keys: [
-          {
-            keyId,
-            algorithm: 'Ed25519',
-            publicKeyPem: keys.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
-          },
-        ],
-      }),
-    ),
-    writeFile(path.join(compatRoot, 'legacy-ownership-catalog.json'), payload),
-    writeFile(
-      path.join(compatRoot, 'legacy-ownership-catalog.sig.json'),
-      JSON.stringify({
-        algorithm: proof.algorithm,
-        keyId: proof.keyId,
-        signatureBase64url: proof.signatureBase64url,
-      }),
-    ),
-  ]);
-}
-
 describe('起来之后盘上留下的那几样', () => {
   it('组合根只给 catalog 根即可激活贡献，并在停止时全部回收', async () => {
     const pluginCatalogRoot = await syntheticPluginCatalog();
@@ -231,7 +180,10 @@ describe('起来之后盘上留下的那几样', () => {
     const { daemon } = await start({ home, pluginCatalogRoot });
 
     expect(daemon.plugins.registry.list('control')).toEqual([
-      expect.objectContaining({ id: 'ping', value: { ok: true } }),
+      expect.objectContaining({
+        id: 'ping',
+        value: expect.objectContaining({ api: 'topos.platform-control.v1', methods: ['ping'] }),
+      }),
     ]);
     expect(JSON.parse(await readFile(path.join(home, SYSTEM_CONFIG_KEY), 'utf8'))).toMatchObject({
       extensions: { fixture: { migrated: true } },
@@ -242,19 +194,35 @@ describe('起来之后盘上留下的那几样', () => {
     expect(daemon.plugins.registry.list()).toEqual([]);
   });
 
-  it('组合根在插件发现前验签并持久化平台历史所有权发行资产', async () => {
+  /**
+   * 历史所有权链随 v1 断代删除（design §23.3）：发行目录里残留的旧 compat 资产不再被读取，
+   * 用户安全目录下也不再新建 `legacy-ownership` 流；已有的那份不读不删。
+   */
+  it('发行目录残留的历史所有权资产不再被读取，也不在用户安全目录建账', async () => {
     const pluginCatalogRoot = await syntheticPluginCatalog();
-    await writeSyntheticOwnershipRelease(pluginCatalogRoot);
+    await mkdir(path.join(pluginCatalogRoot, 'compat'), { recursive: true });
+    await writeFile(path.join(pluginCatalogRoot, 'compat', 'legacy-ownership-catalog.json'), '{');
     const home = await tempHome();
     dirs.push(home);
+    await writeFile(
+      path.join(home, SYSTEM_CONFIG_KEY),
+      JSON.stringify({ version: 2, legacy: true, extensions: {} }),
+    );
 
     const { daemon } = await start({ home, pluginCatalogRoot });
     const process = createProcessContext({ home });
-    const store = process.storage.createEventStore<LegacyOwnershipProofImported>(
-      path.join(process.layout.user('local').security, 'legacy-ownership'),
-    );
+    const legacyStore = path.join(process.layout.user('local').security, 'legacy-ownership');
 
-    expect(await store.lastSeq('claims-v1')).toBe(1);
+    expect(daemon.plugins.registry.list('control')).toEqual([
+      expect.objectContaining({
+        id: 'ping',
+        value: expect.objectContaining({ api: 'topos.platform-control.v1', methods: ['ping'] }),
+      }),
+    ]);
+    await expect(
+      readFile(path.join(legacyStore, 'claims-v1', 'events-00000.jsonl')),
+    ).rejects.toThrow();
+    expect(await process.docs.list(legacyStore)).toEqual([]);
 
     process.dispose();
     await daemon.stop();

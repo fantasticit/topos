@@ -204,11 +204,14 @@ export function ProfileCenter(props: {
             title={`工具 · 共 ${countTextOf(view.toolCalls)} 次`}
             entries={view.tools}
           />
-          <RankCard
-            group="experts"
-            title={`Agent · 子代理共 ${countTextOf(view.subagentReports)} 次`}
-            entries={view.experts}
-          />
+          {view.metrics.map((metric) => (
+            <RankCard
+              key={metric.group}
+              group={metric.group}
+              title={`${metric.title}共 ${countTextOf(metric.count)} 次`}
+              entries={metric.entries}
+            />
+          ))}
           <RankCard group="models" title="模型 · 按运行次数统计" entries={view.models} />
         </div>
       </section>

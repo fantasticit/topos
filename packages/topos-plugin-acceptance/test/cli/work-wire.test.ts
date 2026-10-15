@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -79,23 +79,6 @@ function workAssigneeBranches(request: { readonly tools?: readonly unknown[] } |
   return Array.isArray(values) ? values : [];
 }
 
-const TEAM_MD = [
-  '---',
-  'name: demo',
-  'description: 演示团队',
-  'leader: chief-editor',
-  '---',
-  '',
-  '## 团章',
-  '',
-  '完成交付。',
-  '',
-  '## 成员',
-  '',
-  '- 撰稿: writer [可写]',
-  '',
-].join('\n');
-
 describe('工作项插件经统一目录进入命令行组合根', () => {
   it('工具与两节提示词同时到达模型请求', async () => {
     const home = tempHome();
@@ -124,38 +107,5 @@ describe('工作项插件经统一目录进入命令行组合根', () => {
     expect(messages).toContain('工作项是一棵树，不是一张平铺清单');
     expect(messages).toContain('需要审批的工作项，顺序是');
     expect(workAssigneeBranches(request)).not.toContain('member');
-  });
-
-  it('选中团队后由真实执行槽把 member 分支送进 work_create schema', async () => {
-    const home = tempHome();
-    const teamDir = path.join(
-      home.home,
-      'users',
-      'local',
-      'workspaces',
-      'default',
-      'teams',
-      'demo',
-    );
-    await mkdir(teamDir, { recursive: true });
-    await writeFile(path.join(teamDir, 'TEAM.md'), TEAM_MD);
-    const model = fakeModel([saysTurn('好')]);
-    const errors: string[] = [];
-    await runCli(
-      ['run', '整理团队工作项', '--session', 'team-work-cli-wire'],
-      { out: () => undefined, err: (line) => errors.push(line) },
-      {
-        env: home.env({ TOPOS_TEAM: 'demo' }),
-        now: () => FIXED_TS,
-        connect: createInProcessConnector({
-          modelTransport: model,
-          now: () => FIXED_TS,
-          pluginContributions: pluginHost.registry,
-        }),
-      },
-    );
-
-    expect(errors).toEqual([]);
-    expect(workAssigneeBranches(model.requests[0])).toContain('member');
   });
 });

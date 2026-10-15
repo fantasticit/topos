@@ -84,6 +84,11 @@ export interface ExternalTask {
    * 用户在团队配置里读得懂的那个名字（`rules/user-facing-copy.md`）。
    */
   readonly member?: string;
+  /**
+   * **呈现归并键**（成员任务才有，派活方给的不透明串）：这条任务经平台呈现端口落下的每一帧都
+   * 带上它（`correlation.key`），派活方据它把帧并到自己的卡片上。不上屏、不进模型。
+   */
+  readonly correlationKey?: string;
   readonly settlements?: readonly {
     readonly instruction: TaskInstruction;
     readonly status: 'failed' | 'cancelled';
@@ -193,6 +198,8 @@ export interface DispatchExternalTask {
   readonly origin?: ExternalTaskOrigin;
   /** 见 {@link ExternalTask.member}。只有成员派出的那条任务写它。 */
   readonly member?: string;
+  /** 见 {@link ExternalTask.correlationKey}。 */
+  readonly correlationKey?: string;
   readonly delivery?: 'conversation';
   /**
    * 这一位在本机能做到什么份上（见 `ports.ts` 的 `ExternalAccess`）。
@@ -212,4 +219,14 @@ export interface DispatchExternalTask {
   readonly profile: AgentProfile;
   readonly project: string;
   readonly text: string;
+}
+
+/** 成员派出的那条任务才带的两格（{@link ExternalTask.member} / `correlationKey`）；缺省不写键。 */
+export function memberTaskFields(
+  request: Pick<DispatchExternalTask, 'member' | 'correlationKey'>,
+): Pick<ExternalTask, 'member' | 'correlationKey'> {
+  return {
+    ...(request.member === undefined ? {} : { member: request.member }),
+    ...(request.correlationKey === undefined ? {} : { correlationKey: request.correlationKey }),
+  };
 }

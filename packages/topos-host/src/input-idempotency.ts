@@ -1,14 +1,12 @@
 import type { SandboxOption } from './types.js';
 import type { UnattendedPreapproval } from '@topos/core';
 import { materializePluginSessionPolicy } from '@topos/plugin-runtime';
-import { externalScopeFor } from './external-agent-scope.js';
 import { snapshotInput } from './thinking-snapshot.js';
 import type { ToposHost } from './host.js';
 import type { QueuedInput, HostSession } from './types.js';
-import { parseAgentAddress } from '@topos/plugin-external-agent';
 import { readSessionLog } from './session-logs.js';
 import { randomUUID } from 'node:crypto';
-import { readExternalBinding } from '@topos/plugin-external-agent';
+import { claimSessionInput } from './session-input-claim.js';
 const submissions = new WeakMap<object, Map<string, Promise<unknown>>>();
 /**
  * 同进程合并表保留多少条。
@@ -70,11 +68,13 @@ export async function submitUserInput(
   thinkingValue?: string,
 ): Promise<HostSession> {
   const submit = async () => {
-    if (
-      parseAgentAddress(input.text) !== undefined ||
-      (await readExternalBinding(host.process.docs, sessionId, externalScopeFor(host, sessionId)))
-    ) {
-      return dispatch({ ...input, id: input.inputId ?? randomUUID(), at: Date.now() });
+    /*
+     * 幂等合并之后、主模型解析之前先问认领者：被插件接手的一句不需要主模型（没配模型也
+     * 能用），也就不做思考档快照。认领者抛错原样抛给提交方，不回落主模型。
+     */
+    const raw: QueuedInput = { ...input, id: input.inputId ?? randomUUID(), at: Date.now() };
+    if (await claimSessionInput(host, sessionId, raw, false)) {
+      return host.sessions.require(sessionId);
     }
     const { profile } = await host.requireModel(input.modelProfileId);
     return dispatch(snapshotInput(profile, input, thinkingValue));
@@ -100,7 +100,7 @@ export type SubmitInputArgs = [
   preapproval?: UnattendedPreapproval,
   inputId?: string,
   thinkingValue?: string,
-  externalProject?: string,
+  annotations?: QueuedInput['annotations'],
 ];
 
 /** 身份与时刻只在首次提交生成，队列恢复复用已记录的输入。 */
@@ -114,7 +114,7 @@ export async function submitHostInput(
     preapproval,
     inputId,
     thinkingValue,
-    externalProject,
+    annotations,
   ]: SubmitInputArgs,
   dispatch: (sessionId: string, input: QueuedInput) => Promise<HostSession>,
 ): Promise<HostSession> {
@@ -125,7 +125,7 @@ export async function submitHostInput(
       text,
       preapproval,
       inputId,
-      externalProject,
+      ...(annotations === undefined ? {} : { annotations }),
       ...(await materializePluginSessionPolicy(host.pluginContributions, {
         runtime: host.process,
         userId: host.userId,

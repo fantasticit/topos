@@ -4,28 +4,6 @@ import { initialState, reduceApp } from '@/app/composition/app-state.js';
 import { themePackFixture } from '../fixtures/theme-pack.js';
 
 describe('外观状态', () => {
-  it('桌宠默认显示，可以关闭，并从宿主配置恢复', () => {
-    expect(initialState().petVisible).toBe(true);
-    expect(initialState().petScale).toBe(1);
-
-    const hidden = reduceApp(initialState(), { type: 'pet-visibility', visible: false });
-    expect(hidden.petVisible).toBe(false);
-
-    const restored = reduceApp(initialState(), {
-      type: 'hydrate-appearance',
-      skins: [],
-      appearance: { petVisible: false },
-    });
-    expect(restored.petVisible).toBe(false);
-
-    const resized = reduceApp(initialState(), { type: 'pet-scale', scale: 0.8 });
-    expect(resized.petScale).toBe(0.8);
-
-    const enlarged = reduceApp(initialState(), { type: 'pet-scale', scale: 4 });
-    expect(enlarged.petScale).toBe(4);
-    expect(reduceApp(initialState(), { type: 'pet-scale', scale: 4.1 }).petScale).toBe(4);
-  });
-
   it('补丁只改给的字段，其余保持缺省', () => {
     const next = reduceApp(initialState(), {
       type: 'appearance',
@@ -139,7 +117,7 @@ describe('外观状态', () => {
 
 describe('发送快捷键状态', () => {
   it('切换发送方式只更新快捷键设置', () => {
-    const current = { ...initialState(), route: 'library' as const };
+    const current = { ...initialState(), route: 'files-page' as const };
     const next = reduceApp(current, {
       type: 'composer-send-shortcut',
       shortcut: 'enter',
@@ -263,12 +241,12 @@ describe('开场白落进输入框', () => {
    */
   it('回报空串时只清那一格，不碰用户此刻在看的那一屏', () => {
     const next = reduceApp(
-      { ...initialState(), route: 'library', pendingPrompt: '帮我画一个登录页' },
+      { ...initialState(), route: 'files-page', pendingPrompt: '帮我画一个登录页' },
       { type: 'compose-prompt', text: '' },
     );
 
     expect(next.pendingPrompt).toBe('');
-    expect(next.route).toBe('library');
+    expect(next.route).toBe('files-page');
   });
 });
 

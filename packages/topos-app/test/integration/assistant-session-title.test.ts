@@ -27,12 +27,12 @@ it('通道任务名称优先于消息标题，并始终排在普通任务之前'
 it('会话清单保留宿主给出的召集身份，供协作目录归入原小队', () => {
   const [session] = asSessions([
     {
-      sessionId: 'team-task',
+      sessionId: 'group-task',
       workspaceId: 'w',
       phase: 'running',
-      summon: { kind: 'team', id: 'delivery' },
+      summon: { provider: '@fixture/roster', id: 'delivery' },
     },
   ]);
 
-  expect(session?.summon).toEqual({ kind: 'team', id: 'delivery' });
+  expect(session?.summon).toEqual({ provider: '@fixture/roster', id: 'delivery' });
 });

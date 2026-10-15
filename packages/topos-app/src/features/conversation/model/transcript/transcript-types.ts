@@ -1,18 +1,15 @@
 import type { Presentation } from '../../../../shared/lib/presentation.js';
-import type { ApprovalCandidate, AgentRequest, MemberExecutionRuntime } from '@topos/core/protocol';
+import type { ApprovalCandidate, AgentRequest } from '@topos/core/protocol';
 
 export type GuiRowKind =
   | 'text'
   | 'think'
   | 'tool'
-  | 'task'
-  | 'subagent'
   /**
-   * 团队成员的一次执行。**与 `subagent` 分开的一类**：子代理是一次性的上下文防火墙，
-   * 成员是团里的长期身份、受编排权约束。并成一类，界面就再也说不出这一行是哪一种。
+   * 一份文件：插件经通用 `files` 文件块（U14）交出来的那一份。由所在那一轮的文件区画，
+   * 不单独成行。平台不认识它从哪来——只有 owner、owner 给的不透明标识与名称。
    */
-  | 'member'
-  | 'artifact'
+  | 'file'
   /**
    * **本端不认识的东西自己说的那张卡**（`transcript-foreign.ts`）。
    *
@@ -28,25 +25,19 @@ export type GuiRowKind =
 export type GuiRowRole = 'user' | 'assistant';
 
 export interface GuiRow {
+  /** 另一位发言者的名字（插件帧的 `speech`）；缺席即本产品自己的 agent。 */
   readonly speaker?: string;
+  /** 发言者的产品种子（取品牌图标，认不出落通用图标）。 */
+  readonly speakerProduct?: string | undefined;
+  /** 这一段挂在谁名下。 */
+  readonly speakerLabel?: string | undefined;
+  /** 这一段在哪个目录里做的。 */
+  readonly speakerWhere?: string | undefined;
   readonly id: string;
   readonly kind: GuiRowKind;
   readonly callId?: string | undefined;
   readonly frozen: boolean;
   readonly preview?: string | undefined;
-  /**
-   * 这一行代表的工作项**领的是什么活**——一句不随进展改写的标题。
-   *
-   * **为什么不能复用 `preview`。** 成员 / 子代理卡上的 `preview` 是双职的：起手时是任务，
-   * 收到报告之后换成结论——那是卡片正确的行为（用户此刻要看的是"它得出了什么"）。
-   * 但 `workTitleOf` 要的是标题，拿 `preview` 去回查，一条已报告的成员项会把整段结论
-   * 当标题交出去（实测取到的是 `"结论：三条，其一……其二……其三……"`），随后被印在
-   * 工具卡摘要与受阻标签上。
-   *
-   * 所以起手那一帧把任务另存一份在这里，**后续任何一帧都不覆盖它**。只有那两支执行者
-   * 的行需要它：任务行的 `preview` 本来就是标题，回查时落回去即可。
-   */
-  readonly workTitle?: string | undefined;
   readonly text?: string | undefined;
   readonly seq: number;
   readonly role?: GuiRowRole | undefined;
@@ -75,16 +66,6 @@ export interface GuiRow {
   readonly durationMs?: number | undefined;
   readonly status?: string | undefined;
   readonly name?: string | undefined;
-  /**
-   * 这一行用的是**谁的本事**（`member.started` 的 `expert`）。
-   *
-   * 与 `name` 分开：成员行的 `name` 是成员名（团里的哪个位置），而同一个专家可以
-   * 出现在两个位置上。只留一个的话，界面要么显示一个看不出能力的代号，要么把两个
-   * 同专家的成员画成同一行。子代理没有这个问题——它匿名，`name` 直接就是专家。
-   */
-  readonly expert?: string | undefined;
-  /** 成员这一次实际采用的运行环境；旧日志缺席时界面不得按配置猜测。 */
-  readonly execution?: MemberExecutionRuntime | undefined;
   readonly originalRequest?: AgentRequest | undefined;
   readonly requestType?: 'permission' | 'input' | 'unknown' | undefined;
   readonly violationKind?: string | undefined;
@@ -116,11 +97,12 @@ export interface GuiRow {
   readonly summary?: string | undefined;
   /** 入参正文（JSON）。没有输出的工具靠它才有得可展开。 */
   readonly argsText?: string | undefined;
+  /** 入参顶层短字符串的有界副本：回执晚到时按摘要规格重算用（`tool-input.ts`）。 */
+  readonly subjectInput?: Readonly<Record<string, string>> | undefined;
   readonly parentId?: string | undefined;
   readonly locator?: string | undefined;
   /**
-   * **非正常收尾的原因**：一句给人读的话（协议的 `subagent.status.reason` /
-   * `member.status.reason`）。
+   * **非正常收尾的原因**：一句给人读的话。
    *
    * 与 `status` 分开、也与 `preview` 分开：`status` 回答"它怎么收的尾"（闭集，程序据此
    * 分支），这一句回答"为什么"（开集，只有人读得懂），而 `preview` 是它得出了什么——
@@ -134,7 +116,7 @@ export interface GuiRow {
    */
   readonly reason?: string | undefined;
   /**
-   * 产物有多大（`artifact.published` 的 `bytes`）。
+   * 文件有多大（文件块里那一份的 `bytes`）。
    *
    * 与 `argBytes` 分开：那个是"入参正在传输"的一行状态，这个是一件已经落库的东西的
    * 大小。混用会让「接收入参 8.2 KB」和「这份文件 8.2 KB」变成同一个字段。
@@ -162,22 +144,26 @@ export interface GuiRow {
    */
   readonly runId?: string | undefined;
   /**
-   * 这一行代表的是**还有多少件产物没画出来**，而不是一件产物。
+   * 这一行代表的是**还有多少份文件没画出来**，而不是一份文件。
    *
-   * 一轮的交付物列表有上限（`transcript-artifacts.ts`）；超出的那些收进这一行，
-   * 点它去资料库。**只有折叠行有这一格**——它同时是"这一行不是文件"的判据。
+   * 一轮的文件列表有上限（`transcript-files.ts`）；超出的那些收进这一行，
+   * 点它去「我的文件」。**只有折叠行有这一格**——它同时是"这一行不是文件"的判据。
    */
   readonly overflow?: number | undefined;
   /**
-   * 这件产物**顶替了哪一件**（`artifact.superseded` 的 `id`，落在 `by` 那一行上）。
+   * 这份文件**顶替了同一 owner 的哪一份**（文件块里那一份的 `replaces`）。
    *
    * 有值即"这是一次修改"，没有即"这是新出现的一份"。同时是内嵌预览取「改前」那一版
-   * 的钥匙——它是产物标识，不是路径，界面凭它去资料库取旧内容。
+   * 的钥匙——它是 owner 给的不透明标识，不是路径，界面凭它取旧内容。
    */
   readonly supersedes?: string | undefined;
   /**
-   * 这件事**谁在干**：`self` / `job` / `subagent` / `member` / `user`
-   * （协议的 `WorkItemView.assignee`，不透明分类）。
+   * 文件行上 owner 给的那个不透明标识（文件块里的 `id`）。行标识另带 owner，
+   * 取内容、打开预览用的是这一格。
+   */
+  readonly fileId?: string | undefined;
+  /**
+   * 这件事**谁在干**：执行者的不透明分类（过渡期成员行从工作项树上取）。
    *
    * 它必须一路带到界面：少了它，一条正在后台跑的作业和一条 agent 自己顺手记下的
    * 清单项在屏幕上长得一模一样——用户没有任何办法看出"有东西在背后跑着"。
@@ -196,29 +182,6 @@ export interface GuiRow {
    */
   readonly argBytes?: number | undefined;
   /**
-   * 受阻卡在什么上（协议的 `WorkBlockedView.kind`，同样不透明）。
-   *
-   * 只有 `status === 'blocked'` 时有意义。没有它，界面只能画一个灰掉的"受阻"，
-   * 说不出等的是人、是依赖，还是配额。
-   */
-  readonly blockedKind?: string | undefined;
-  /**
-   * 受阻时**去看哪个东西**（协议的 `WorkBlockedView.ref`）。
-   *
-   * 与 `blockedKind` 分开是因为它们是两个问题：那个答"为什么停着"（等依赖 / 等审批 /
-   * 等回复 / 等配额，闭集，界面据此分支），这个答"停在谁身上"（开集，一个可定位的
-   * 标识——等依赖时是被等那一项的 `id`，等回复时是那次请求的标识）。只留 `kind`
-   * 的后果是：一条「等待依赖」的项在屏幕上只是一个不动的标记，没有任何东西说得出
-   * 该去推树上的哪一项，而那正是用户此刻唯一需要知道的事。
-   *
-   * **它是内部标识，不是给人读的一句话**：界面拿它反查另一行、画依赖连线，屏幕上
-   * 露出的仍是那一行自己的标题（`rules/user-facing-copy.md`）。
-   *
-   * **缺席就是缺席**：上游没给标识时不写这个键，界面才判得出"没有可定位的对象"，
-   * 而不是拿一个空串去反查一条不存在的项。
-   */
-  readonly blockedRef?: string | undefined;
-  /**
    * 这一条提示**连着重复了几次**。只有渲染层合并出来的行才有。
    *
    * 投影层不合并：它记的是事实，"发生过三次"和"发生过一次"是两回事。合并是
@@ -235,6 +198,26 @@ export interface GuiRow {
   readonly view?: Presentation | undefined;
   /** 工具所有者随事件封存的展示数据；渲染时按 UI 闭集校验与降级。 */
   readonly uiPresentation?: unknown;
+  /** 工具行：回执里的 owner（插件标识）。只用于「同 owner 才可吸收」的判定（G2 / U6）。 */
+  readonly toolOwner?: string | undefined;
+  /** 命名空间卡片行：平台从事件类型解析出的 owner（插件标识），插件自报不算。 */
+  readonly pluginOwner?: string | undefined;
+  /** 命名空间卡片行：描述符的键（键控替换与活动面板导航锚点都按 (owner, key) 生成）。 */
+  readonly viewKey?: string | undefined;
+  /**
+   * 命名空间卡片行的**到达次序**（本会话内单调递增）。帧序号按运行各自计数、跨运行不可比，
+   * 「该插件最新一张卡」这类判据（焦点只认最新那张）只能按它比。
+   */
+  readonly viewArrival?: number | undefined;
+  /** 命名空间卡片行：它替哪一次工具调用说话（同一轮、同 owner 才生效）。 */
+  readonly absorbs?: { readonly callId: string; readonly runId: string | undefined } | undefined;
+  /**
+   * 命名空间卡片行：实时卡实例（design §23.22）。由 owner 的 `transcript-card` 槽界面画，界面不可用时
+   * 按 `view` 画通用卡。只在带键的实时帧上出现。
+   */
+  readonly viewInstance?:
+    | { readonly surface: string; readonly group?: string | undefined; readonly payload: unknown }
+    | undefined;
 }
 
 export interface TranscriptState {

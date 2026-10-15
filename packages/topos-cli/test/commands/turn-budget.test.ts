@@ -37,13 +37,13 @@ afterEach(async () => {
 /**
  * 连着调 `count` 次工具再收口。
  *
- * 用 `memory_search` 是刻意的：查不到也是**成功**，于是不会先撞上失败预算
+ * 用 `Glob` 是刻意的：平台自带、查不到也是**成功**，于是不会先撞上失败预算
  * （`DEFAULT_MAX_TOOL_FAILURES` 是 12，用会失败的工具就测不到轮数了）。
  */
 function busyModel(count: number): FakeModel {
   const turns: ModelTurn[] = [];
   for (let index = 0; index < count; index += 1) {
-    turns.push(callsToolTurn(`c${String(index)}`, 'memory_search', { text: '查一下' }));
+    turns.push(callsToolTurn(`c${String(index)}`, 'Glob', { pattern: '*.nothing-here' }));
   }
   turns.push(saysTurn('做完了'));
   return fakeModel(turns);

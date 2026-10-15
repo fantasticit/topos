@@ -5,9 +5,8 @@
  * 两处各抄了一份工作区 + 权限。抄的代价不是啰嗦，是**漏抄不会报错**——加一格只改
  * 一处的话，另一摆下用户仍然看不见它，而没有任何一处会失败。
  *
- * **这里曾经有第三格**（团队）。它连同 `teamPicker` 这个入参一起撤了——入参从
- * `App` 一路传到这儿，而这个渲染体从来没读过它，两摆都没有。团队现在只从 `/` 选
- * （`slash-picker.ts`），用例在 `composer-team-removed.test.tsx`。
+ * **这里曾经有第三格**（召唤一组）。它连同对应的入参一起撤了——入参从 `App` 一路传到这儿，
+ * 而这个渲染体从来没读过它，两摆都没有。召唤现在只从 `/` 与 `+` 选（`slash-picker.ts`）。
  */
 import type {
   ComposerAction,
@@ -18,6 +17,7 @@ import { ComposerWorkspace } from '@/features/conversation/ui/composer/ComposerW
 import styles from '@/features/conversation/ui/composer/app-composer.module.css';
 
 export function ComposerFooter(props: {
+  /** 这一句交给插件：沙箱档位不适用，不摆。 */
   external?: boolean | undefined;
   workspaceId: string;
   workspaces: readonly { id: string; name: string }[];
@@ -41,12 +41,10 @@ export function ComposerFooter(props: {
         {...(props.onRevealWorkspace === undefined ? {} : { onReveal: props.onRevealWorkspace })}
       />
       {/*
-       * **交给外部 Agent 那一档，这一格空着。**
+       * **交给插件收件人那一档，这一格空着。**
        *
-       * 它从前摆的是「发送即授权本次任务」——一句后果说明，被摆在这一排最重的位置上，
-       * 而真正的主语（交给谁、什么范围）在下一行、更轻。授权那件事现在整条归
-       * `ExternalGrantRow`（就在这一排下面），一句话说清发给谁、能动哪儿、什么时候
-       * 生效、管多久。沙箱那一枚在这一档本来就不适用：外部命令行不穿本机沙箱接缝。
+       * 这一句交给插件（草稿开头有收件人，或会话归插件处理）时，本机沙箱档位只管主模型那一路，
+       * 不适用；授权与范围由收件人所属插件在输入框底部那一行自己说（design §23.15 v2 修订·偏差 2）。
        */}
       {props.external ? null : (
         <ComposerPermission

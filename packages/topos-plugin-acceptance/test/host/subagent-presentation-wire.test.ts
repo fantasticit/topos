@@ -102,7 +102,7 @@ async function runToIdle(host: ToposHost, seen: AgentEnvelope[]): Promise<void> 
 }
 
 describe('Subagent 工具展示描述的持久纵切', () => {
-  it('三件 descriptor 与 v1 identity 对账，真实回执在撤销后仍从日志恢复 App/UI 身份', async () => {
+  it('三件 descriptor 原样落到身份上，真实回执在撤销后仍从日志恢复 App/UI 身份', async () => {
     const plugins = await startOfficialPluginRuntimeFixture(
       new Set(['@topos/plugin-subagent', '@topos/plugin-work']),
     );
@@ -113,20 +113,24 @@ describe('Subagent 工具展示描述的持久纵切', () => {
       const declarations = subagent?.manifest.declares.tools ?? [];
       expect(
         declarations.map((tool) => {
-          const legacy = toolIdentityOf(tool.id);
+          const identity = toolIdentityOf(tool.id, {
+            title: tool.title,
+            tone: tool.presentation?.tone,
+            icon: tool.icon?.name,
+          });
           return {
             id: tool.id,
             complete:
               tool.title !== undefined &&
               tool.icon !== undefined &&
               tool.presentation !== undefined,
-            legacyEquivalent:
-              tool.title === legacy.label &&
-              tool.icon?.name === legacy.icon &&
-              tool.presentation?.tone === legacy.tone,
+            descriptorIdentity:
+              tool.title === identity.label &&
+              tool.icon?.name === identity.icon &&
+              tool.presentation?.tone === identity.tone,
           };
         }),
-      ).toEqual(TOOL_NAMES.map((id) => ({ id, complete: true, legacyEquivalent: true })));
+      ).toEqual(TOOL_NAMES.map((id) => ({ id, complete: true, descriptorIdentity: true })));
       const expertsDeclaration = declarations.find((tool) => tool.id === TOOL_NAME);
       if (
         expertsDeclaration?.title === undefined ||
@@ -174,7 +178,11 @@ describe('Subagent 工具展示描述的持久纵切', () => {
               .filter((frame) => frame.kind === 'event')
               .map((frame) => toolPresentationReceiptOf(frame.event))
               .filter((receipt) => receipt?.callId === CALL_ID),
-          ).toContainEqual({ callId: CALL_ID, uiPresentation: expectedPresentation });
+          ).toContainEqual({
+            callId: CALL_ID,
+            owner: '@topos/plugin-subagent',
+            uiPresentation: expectedPresentation,
+          });
 
           const workspace = await host.workspaceOf('w1');
           const records = await openSessionLog({

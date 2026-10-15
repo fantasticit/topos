@@ -15,16 +15,13 @@ import type { BlobLocator } from '../store/types.js';
  * 要被预览的那一件东西。**本地端口，不是从交付面引过来的类型**（`CollectorLibrary`
  * 是同一条先例）。
  *
- * 这五个字段此前直接写成 `Artifact`，于是 `src/preview/**` 反向依赖 `src/artifact/**`。
- * 交付面搬进 `@topos/plugin-artifact` 之后那三行会变成 bare import，而
- * `test/preview/dependency-audit.test.ts` 断言本目录**一个非相对 import 都没有**
- * （"连 `node:` 内置都不碰"）——预览是 proposal 点名的"做对了的样板"，
- * 不该被交付面拖走。
+ * 字段由本目录自己声明，不从任何交付面插件引类型：`test/preview/dependency-audit.test.ts`
+ * 断言本目录**一个非相对 import 都没有**（"连 `node:` 内置都不碰"）——预览是 proposal
+ * 点名的"做对了的样板"，不该被交付面拖走。
  *
- * `kind` 因此从 `ArtifactKind` 放宽成 `string`，而这不是一次降级：协议上那个字段
- * （`ArtifactView.kind`）本来就是 `string`，理由写在它自己的注释里——**取值集合归
- * 产生它的那一块所有，接收方认不出显示个通用图标即可**。预览接缝在这件事上正是
- * 接收方：它拿 `kind` 只做一件事，原样放进降级形态里交给界面。
+ * `kind` 是 `string` 而不是枚举：**取值集合归产生它的那一块所有，接收方认不出显示个
+ * 通用图标即可**。预览接缝在这件事上正是接收方：它拿 `kind` 只做一件事，原样放进
+ * 降级形态里交给界面。
  */
 export interface PreviewSubject {
   /** 粗分类。**不透明字符串**：谁在扩充这个集合是交付面的事，不是预览的事。 */
@@ -56,7 +53,7 @@ export interface PreviewResource {
  * 刻意只有这三项：它们是**呈现无关**的（一段文本、一个定位符、一个计数），
  * 换一套界面不用改协议。多加一项"渲染好的 HTML"之类，核心就得认识渲染结果了。
  */
-export interface ArtifactPreview {
+export interface FilePreview {
   /** 缩略图的不透明定位符。**不是地址**：转成本端可用形式是宿主的职责。 */
   readonly thumbnail?: BlobLocator | undefined;
   /** 文本摘录。 */
@@ -122,14 +119,14 @@ export interface PreviewProvider {
   readonly name: string;
   /** 声明能处理的媒体类型或文件名。**不读内容**——嗅探是提供方自己的事。 */
   supports(mediaType: string, name?: string): boolean;
-  generate(input: PreviewInput): Promise<ArtifactPreview>;
+  generate(input: PreviewInput): Promise<FilePreview>;
 }
 
 /** 一次预览的结果。没有失败分支：`descriptor` 永远有值。 */
 export interface PreviewOutcome {
   readonly descriptor: PreviewDescriptor;
   /** 提供方产出的摘要；降级时缺省。 */
-  readonly preview?: ArtifactPreview | undefined;
+  readonly preview?: FilePreview | undefined;
   /** 产出它的提供方名；无人处理时缺省。 */
   readonly provider?: string | undefined;
   /** 为什么只有降级形态；有 `preview` 时缺省。 */

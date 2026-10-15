@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto';
 
+import { EXPERT_PACKAGE_SUMMON_PROVIDER } from '@topos/core/protocol';
 import { currentModelProfile, expertsWithPlugins, type InputResponder } from '@topos/core';
 import { createPluginExtensionSlotAccess, planPluginRunPreparations } from '@topos/plugin-runtime';
 
 import { enabledPluginIdsOf } from './enabled-plugin-set.js';
 import { autoCompactEnabled, readDesktopConfig } from './desktop-config.js';
 import type { ToposHost } from './host.js';
-import { kernelExpertPackagesOf, kernelPluginExpertsOf } from './kernel-plugins.js';
+import { hostExpertPackagesOf, hostPackagedExpertsOf } from './host-expert-packages.js';
 import { readModelDoc } from './model-doc.js';
 import { drainAfterRun } from './run-queue.js';
-import { readSessionSummon } from './session-team.js';
+import { readSessionSummon } from './session-summon.js';
 import type { RunSubmit } from './types.js';
 
 const activePreparations = new WeakMap<ToposHost, Set<() => void>>();
@@ -33,7 +34,7 @@ export async function deferPluginRunPreparation(
   const workspace = await host.workspaceOf(host.sessions.require(submit.sessionId).workspaceId);
   const controller = new AbortController();
   const ask = preparationResponder(host, submit.sessionId);
-  const selected = await readSessionSummon(workspace, submit.sessionId, host.env);
+  const selected = await readSessionSummon(workspace, submit.sessionId);
   const modelDoc = await readModelDoc(host.process.docs);
   const profile = currentModelProfile({
     ...modelDoc,
@@ -45,7 +46,7 @@ export async function deferPluginRunPreparation(
     profile.contextWindow > 0
       ? profile.contextWindow
       : undefined;
-  const experts = expertsWithPlugins(workspace.experts, await kernelPluginExpertsOf(host));
+  const experts = expertsWithPlugins(workspace.experts, await hostPackagedExpertsOf(host));
   const preparation = await planPluginRunPreparations(
     host.pluginContributions,
     {
@@ -57,8 +58,10 @@ export async function deferPluginRunPreparation(
         automaticModelHistoryRewrite: autoCompactEnabled(readDesktopConfig(host.process.home)),
       },
       experts,
-      expertPackages: await kernelExpertPackagesOf(host),
-      ...(selected === undefined ? {} : { selectedExpertPackageId: selected.id }),
+      expertPackages: await hostExpertPackagesOf(host),
+      ...(selected?.provider === EXPERT_PACKAGE_SUMMON_PROVIDER
+        ? { selectedExpertPackageId: selected.id }
+        : {}),
       sessionId: submit.sessionId,
       environment: host.env,
       input: ask,

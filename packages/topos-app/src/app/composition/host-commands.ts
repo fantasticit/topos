@@ -1,15 +1,11 @@
 import { type UiSession } from '@/features/conversation/model/index.js';
 import { loadWorkspaceAssets } from '@/features/launchpad/data/index.js';
-// 取数据形状，不取组件——理由与 `host-parse.ts` 同一条，见 `team-board-data.ts`。
 import { type LiveAction } from '@/app/composition/live-state.js';
 import {
-  loadCapabilities,
-  loadKernelPlugins,
+  capabilityRowsOf,
   loadPluginCommands,
-  loadPluginCatalog,
-  loadPluginSurfaces,
+  pluginCatalogRowsOf,
 } from '@/features/capabilities/data/index.js';
-import { type KernelPluginRow } from '@/features/capabilities/model/index.js';
 import { asSessions } from '@/features/conversation/data/index.js';
 import { asModelDoc } from '@/features/models/data/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
@@ -18,37 +14,42 @@ import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listin
 import type { HostBridge } from '../../platform/host/host-bridge.js';
 
 /**
- * 把已授信插件的前端资源拉进这一页。
+ * 重读一次插件命令表，并把结果（或失败）灌回界面。
  *
- * 时机是首轮拉取的**最后一步**：它要的那份名单（谁批过、谁装上了）正是上一句
- * 刚拿到的。放在更早等于自己再问一遍宿主。
- *
- * **等它走完**，不是 fire-and-forget：插件的前端代码可能要在界面画第一帧之前挂上
- * 自己的东西，而"有时候赶上了有时候没赶上"是最难查的一类问题。代价是启动多等
- * 若干次往返，且只在真有已授信插件时才发生（一台都没批过的机器上这里是空转）。
- *
- * **没有前端资源的插件不报错**：绝大多数插件都没有，那是常态不是故障。
- * 真出问题的（没批过、内容变了、顶层代码抛了）逐条说出来——静默的后果是
- * 用户看到一个少了一块的界面，而任何一处都没有解释。
+ * **失败不抛、也不以空表覆盖**：命令表读不到不该让首轮拉取整个失败（那会让一台
+ * 正常的机器弹出建工作区的引导），而空表的意思是「全部生效」——两者都是假话。
+ * 失败记成 `pluginCommandsRead: 'failed'`，插件页据此画错误提示与「重试」。
  */
-async function loadTrustedPluginSurfaces(
-  plugins: readonly KernelPluginRow[],
+export async function refreshPluginCommands(
+  bridge: HostBridge,
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
-  await loadPluginSurfaces({
-    plugins,
-    onOutcome: (outcome) => {
-      if (outcome.loaded || outcome.absent) {
-        return;
-      }
-      dispatch({
-        type: 'error',
-        message:
-          `插件「${outcome.pluginId}」的界面部分未能加载：${outcome.reason ?? '后台服务未说明原因。'}` +
-          '该插件的其余功能不受影响。请在「插件」页确认它的内容未被改动，必要时重新批准。',
-      });
-    },
-  });
+  try {
+    const pluginCommands = await loadPluginCommands(bridge);
+    dispatch({ type: 'hydrate', pluginCommands, pluginCommandsRead: 'ok' });
+  } catch {
+    dispatch({ type: 'hydrate', pluginCommandsRead: 'failed' });
+  }
+}
+
+/**
+ * 重读插件目录。启停与目录变更都会改变哪些插件界面可用（runtime 界面要求插件 active，
+ * 停用即撤销）；只在首轮读一次的话，停用之后界面还挂着、启用之后界面不出现。
+ *
+ * **失败保留原表**：空表的意思是「一个插件都没有」，那是假话。
+ */
+export async function refreshPluginCatalog(
+  bridge: HostBridge,
+  dispatch: (action: LiveAction) => void,
+): Promise<void> {
+  try {
+    dispatch({
+      type: 'hydrate',
+      pluginCatalog: pluginCatalogRowsOf(await bridge.call('plugin.list')),
+    });
+  } catch {
+    // 下一次失效信封或启停会再读一次。
+  }
 }
 
 /**
@@ -71,35 +72,15 @@ async function loadInitial(
   const workspaces = asWorkspaces(await bridge.call('workspace.list'));
   const modelDoc = asModelDoc(await bridge.call('model.list'));
   /*
-   * 能力块是**进程级**的，不随工作区变，因此留在这一层拉一次。
+   * 插件目录与开关是**进程级**的，不随工作区变，因此留在这一层拉一次：同一份 `plugin.list`
+   * 投影成目录与开关两张表，不各问一次（两次之间插进一次启停，两张表就对不上）。
    *
-   * **老宿主不认这条方法时给空表**（`loadCapabilities` 自己吞掉），首轮拉取
-   * 不该因为多问了一句而整个失败——那会让一台正常的机器弹出建工作区的引导。
+   * **宿主不答时给空表**，首轮拉取不该因为多问了一句而整个失败——那会让一台正常的机器
+   * 弹出建工作区的引导。
    */
-  const capabilities = await loadCapabilities(bridge);
-  const pluginCatalog = await loadPluginCatalog(bridge);
-  /*
-   * 内核级插件同样是进程级的，也**另走一条方法**：它与能力块的极性相反——能力块
-   * 缺省全开、随时拨得回来，这一档缺省不加载，唯一的闸是用户在插件页上的一次点头，
-   * 而那一点**收不回来**（`import()` 之后 ESM 没有卸载）。
-   *
-   * **这条方法一行插件代码都不执行**（宿主那边只读目录、算摘要、查账本），
-   * 因此在首轮拉取里问它是安全的；不问的后果没有任何现象——待批列表永远是空的，
-   * 而用户只会以为这台机器上没有内核插件。老宿主不认它时给空表（自己吞掉）。
-   */
-  const kernelPlugins = await loadKernelPlugins(bridge);
-  /*
-   * 插件贡献的**斜杠命令**，同样是进程级的（命令跟着插件走，不跟着工作区走），
-   * 因此也留在这一层拉一次。
-   *
-   * **与上面那条分开一问**：那一条一行插件代码都不执行，这一条要宿主真的把包装
-   * 起来才答得出。合成一条的话，"列一下有哪些待批插件"就会顺手把它们全 import
-   * 进去——而那正是授信门禁存在的前提被绕开的样子。
-   *
-   * **它会变**：用户在插件页上批准一个插件之后要重问一次（`host-actions.ts` 的
-   * `trustKernelPlugin`）。老宿主不认这条方法时给空表（自己吞掉）。
-   */
-  const pluginCommands = await loadPluginCommands(bridge);
+  const listed: unknown = await bridge.call('plugin.list').catch(() => []);
+  const capabilities = capabilityRowsOf(listed);
+  const pluginCatalog = pluginCatalogRowsOf(listed);
   dispatch({
     type: 'hydrate',
     workspaces,
@@ -108,10 +89,7 @@ async function loadInitial(
     currentModelId: modelDoc.currentId,
     capabilities,
     pluginCatalog,
-    kernelPlugins,
-    pluginCommands,
   });
-  await loadTrustedPluginSurfaces(kernelPlugins.plugins, dispatch);
   /*
    * **开在上次那个工作区上**，而不是列表里的第一个。
    *
@@ -131,7 +109,6 @@ async function loadInitial(
     userName: displayNameOf(settings),
     nameSkipped: nameSkippedOf(settings),
     keepAwake: booleanSettingOf(settings, 'keepAwake', false),
-    petIndependent: booleanSettingOf(settings, 'petIndependent', false),
     clientNotifications: booleanSettingOf(settings, 'clientNotifications', true),
   });
   const remembered = rememberedWorkspaceOf(settings);
@@ -140,6 +117,11 @@ async function loadInitial(
     await loadWorkspaceScope(bridge, opening.id, dispatch);
     return;
   }
+  /*
+   * 插件命令表：命令跟着插件走，但保留名有工作区级的一份，因此打开工作区时由
+   * `loadWorkspaceScope` 在选中之后读；一个工作区都没有时在这里读进程级那一份。
+   */
+  await refreshPluginCommands(bridge, dispatch);
   /*
    * **一个工作区都没有时仍问一次会话。**
    *
@@ -168,7 +150,7 @@ async function loadInitial(
  * 用户快速点两下，第二次的 `select` 可能排在第一次的资产查询之前，
  * 于是界面上出现 A 的资产配 B 的会话。带上标识，每一问自己说清问的是谁。
  *
- * 插件不在这里：它是**进程级**的，不随工作区变。
+ * 插件目录与能力块不在这里：它们是**进程级**的，不随工作区变。命令表例外（见下文）。
  */
 export async function loadWorkspaceScope(
   bridge: HostBridge,
@@ -176,6 +158,11 @@ export async function loadWorkspaceScope(
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
   await bridge.call('workspace.select', { workspaceId });
+  /*
+   * **选中之后重读命令表**：宿主按「当前工作区」合入工作区级保留名，选中之前读到的
+   * 那一份可能把此刻该拒的命令放进了输入框。
+   */
+  await refreshPluginCommands(bridge, dispatch);
   const sessions = await listAllSessions(bridge, workspaceId);
   const { experts } = await loadWorkspaceAssets(bridge, workspaceId);
   /*
@@ -191,17 +178,8 @@ export async function loadWorkspaceScope(
    * 看到的从来就不是这一份。
    */
   /*
-   * 模型指派跟着能力块走（`capability.list` 的每一行自带 `models`），因此不在
+   * 模型指派跟着插件走（`plugin.list` 每一行的启用栏自带 `models`），因此不在
    * 工作区开场路径重复读取；同一个事实不能有两个来源。
-   */
-  /*
-   * **黑板不在这里读。**
-   *
-   * 它是会话级的：读哪一块取决于**这条会话选了哪个团队**（`session-team.ts`），
-   * 而工作区刚打开时还没有会话。此前这里硬取 `teams[0]`——工作区目录里排在最前面
-   * 的那个——于是用户选了乙队，屏幕上摆的是甲队的结论，两块板都真实存在、都不报错。
-   *
-   * 现在整块板只有一个来源：`use-team-board.ts`，它手上有会话选中的那个团队。
    */
   dispatch({
     type: 'hydrate',

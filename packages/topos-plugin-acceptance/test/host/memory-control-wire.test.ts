@@ -111,7 +111,7 @@ describe('Memory 插件控制面装配', () => {
       const created = resultOf(createdReply) as { readonly id: string; readonly revision: number };
       expect(createdReply).toMatchObject({ result: { revision: 1, source: 'user' } });
       await host.process.docs.write(
-        `${workspace.scope.paths.memory}/records/${storageKey('bad')}.json`,
+        `${workspace.scope.paths.dataDir('memory')}/records/${storageKey('bad')}.json`,
         '{',
       );
       expect(
@@ -187,7 +187,7 @@ describe('Memory 插件控制面装配', () => {
         ),
       ).toEqual({ removed: true });
 
-      const proposalDir = `${workspace.scope.paths.memory}/proposals`;
+      const proposalDir = `${workspace.scope.paths.dataDir('memory')}/proposals`;
       await host.process.docs.write(
         `${proposalDir}/${storageKey('accept-me')}.json`,
         proposal('accept-me', '接受后写入', 1),

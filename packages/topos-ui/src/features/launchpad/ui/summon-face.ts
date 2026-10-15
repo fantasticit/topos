@@ -42,7 +42,7 @@ import {
  * 与旁边那行字同源：字母与名字是同一件事的两种长度，两处各取各的必然对不上。
  */
 export function cardFaceOf(card: SummonCard): string | undefined {
-  return card.kind === 'team' ? undefined : initialsFallback(summonLinesOf(card).title);
+  return card.kind === 'group' ? undefined : initialsFallback(summonLinesOf(card).title);
 }
 
 /** 名单上一位没设头像时那一格的字。与卡片同一条：取的是那一行的大字。 */

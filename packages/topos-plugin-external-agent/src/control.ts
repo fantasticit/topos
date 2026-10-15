@@ -18,7 +18,37 @@ export const EXTERNAL_AGENT_CONTROL_METHODS = [
   'external-agent.context-policy',
   'external-agent.incremental-context',
   'external-agent.binding',
+  'external-agent.mentions.list',
 ] as const;
+
+/** 明确不可用的几种观测（与档案页同一套说法）；未检查或认证未知仍可选。 */
+const UNAVAILABLE: Readonly<Record<string, string>> = {
+  incompatible: '需更新',
+  'not-installed': '未安装',
+  'not-authenticated': '需登录',
+};
+
+/**
+ * `@` 候选（design §23.15 v2 修订·偏差 2，作为收件人登记）：已启用的本机运行时档案。条目只交名字、
+ * 产品种子与一句状态，平台不认识它们是谁；明确不可用的写在说明里。
+ */
+async function mentionCandidates(docs: Parameters<typeof readExternalConfig>[0]) {
+  const config = await readExternalConfig(docs);
+  return {
+    items: config.profiles
+      .filter((profile) => profile.enabled)
+      .map((profile) => {
+        const state = config.checks.find((check) => check.profileId === profile.id)?.state;
+        const reason = state === undefined ? undefined : UNAVAILABLE[state];
+        return {
+          id: profile.id,
+          label: profile.name,
+          product: profile.provider,
+          ...(reason === undefined ? {} : { detail: reason }),
+        };
+      }),
+  };
+}
 
 function docsOf(context: PluginControlContext) {
   if (context.runtime === undefined) {
@@ -76,6 +106,9 @@ async function handleExternalAgentControl(
   }
   if (method === 'external-agent.binding') {
     return externalBinding(context, params);
+  }
+  if (method === 'external-agent.mentions.list') {
+    return mentionCandidates(docs);
   }
   throw new Error('不支持的外部 Agent 插件操作。');
 }

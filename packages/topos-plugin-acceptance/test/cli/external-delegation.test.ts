@@ -16,8 +16,8 @@ import { closeCliPluginDataScopes } from '@cli/commands/plugin-data-scopes.js';
 import { createTurnRunBody } from '@cli/commands/runtime-run-body.js';
 import { openProcess, openSession, openWorkspace } from '@cli/commands/runtime-scopes.js';
 import { fakeModel, saysTurn } from '@cli-test/fixtures/agent-home.js';
-import { externalWireFixture } from '@cli-test/fixtures/external-wire.js';
-import { createExternalProcessPlatformFixture } from '@cli-test/fixtures/external-process-platform.js';
+import { externalWireFixture } from '../fixtures/cli-external/external-wire.js';
+import { createExternalProcessPlatformFixture } from '../fixtures/cli-external/external-process-platform.js';
 
 let catalogRoot = '';
 let pluginHost: PluginRuntimeHost;

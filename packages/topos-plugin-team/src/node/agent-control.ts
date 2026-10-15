@@ -2,25 +2,21 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import { parseExpertConfig, type WorkspaceContext } from '@topos/core';
-import {
-  asRecord,
-  ControlError,
-  requiredString,
-  type ControlContribution,
-} from '@topos/core/plugin-control';
+import { asRecord, ControlError, requiredString } from '@topos/core/plugin-control';
+import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
 import { parseAgentProfile, type AgentProfile } from '../agent-profile.js';
-import { createNodeTeamSource } from './source.js';
+import { createNodeTeamSource, teamsDirOf } from './source.js';
 import { createNodeAgentProfileSource, type AgentProfileSource } from './agent-profile-source.js';
 import { probeA2aAgent } from './a2a-agent.js';
 import { saveAgentAvatar } from './avatar-storage.js';
-import type { TeamControlHost } from './agent-control-host.js';
+import { controlWorkspaceOf } from './control-workspace.js';
 
 export const AGENT_CONTROL_METHODS = [
-  'agent.list',
-  'agent.save',
-  'agent.remove',
-  'agent.remote.probe',
+  'team.agents.list',
+  'team.agents.save',
+  'team.agents.remove',
+  'team.agents.probe',
 ] as const;
 
 function optionalString(params: Record<string, unknown>, field: string): string | undefined {
@@ -98,7 +94,7 @@ async function saveAgent(
 }
 
 async function teamsUsingExpert(workspace: WorkspaceContext, expert: string): Promise<string[]> {
-  const source = createNodeTeamSource({ dir: workspace.scope.paths.teams });
+  const source = createNodeTeamSource({ dir: teamsDirOf(workspace.scope.paths) });
   const names = await source.list();
   const referenced = await Promise.all(
     names.map(async (name) => {
@@ -144,34 +140,23 @@ async function removeAgent(
   return { id, removed: true };
 }
 
-async function workspaceOf(
-  host: TeamControlHost,
-  params: Record<string, unknown>,
-): Promise<WorkspaceContext> {
-  const id = optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId;
-  if (id === undefined) {
-    throw new ControlError('WORKSPACE_REQUIRED', '请先选择一个工作空间后重试。');
-  }
-  return host.workspaceOf(id);
-}
-
 export async function handleAgentControl(
-  host: TeamControlHost,
+  context: PluginControlContext,
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
-  const workspace = await workspaceOf(host, params);
-  if (method === 'agent.list') {
+  const workspace = await controlWorkspaceOf(context, params);
+  if (method === 'team.agents.list') {
     return { profiles: await sourceOf(workspace).listProfiles() };
   }
-  if (method === 'agent.save') {
+  if (method === 'team.agents.save') {
     return saveAgent(workspace, params);
   }
-  if (method === 'agent.remove') {
+  if (method === 'team.agents.remove') {
     return removeAgent(workspace, params);
   }
   const tokenEnv = optionalString(params, 'bearerTokenEnv');
-  const token = tokenEnv === undefined ? undefined : host.env[tokenEnv];
+  const token = tokenEnv === undefined ? undefined : context.environment?.[tokenEnv];
   if (tokenEnv !== undefined && token === undefined) {
     throw new ControlError(
       'AGENT_CREDENTIAL_MISSING',
@@ -181,7 +166,4 @@ export async function handleAgentControl(
   return probeA2aAgent(fetch, requiredString(params, 'agentCardUrl'), token);
 }
 
-export const agentControl = {
-  methods: AGENT_CONTROL_METHODS,
-  handle: handleAgentControl,
-} satisfies ControlContribution<TeamControlHost>;
+export const agentControl = controlContribution(AGENT_CONTROL_METHODS, handleAgentControl);

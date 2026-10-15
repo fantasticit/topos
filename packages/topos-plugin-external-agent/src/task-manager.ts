@@ -14,7 +14,7 @@ import type {
 } from './task-types.js';
 import { createInstructionWork } from './task-work.js';
 import { executeInstruction } from './task-execution.js';
-import { EXTERNAL_QUEUE_PROMOTION } from './task-types.js';
+import { EXTERNAL_QUEUE_PROMOTION, memberTaskFields } from './task-types.js';
 import { recoverHandoffs } from './handoff-recovery.js';
 import {
   failInstruction,
@@ -30,6 +30,7 @@ import {
 import { scheduleInstruction } from './task-scheduling.js';
 import type { DifferencePreview } from './workspace.js';
 import { TaskReviewLeases } from './task-review-leases.js';
+import { settledReviewTarget, waitOrAbort } from './execution-wait.js';
 
 export class ExternalManager {
   public readonly repository: TaskRepository;
@@ -97,7 +98,7 @@ export class ExternalManager {
     const at = Date.now();
     const task: ExternalTask = {
       ...(request.origin === undefined ? {} : { origin: request.origin }),
-      ...(request.member === undefined ? {} : { member: request.member }),
+      ...memberTaskFields(request),
       ...(request.delivery === undefined ? {} : { delivery: request.delivery }),
       userId: this.options.userId,
       id,
@@ -390,8 +391,9 @@ export class ExternalManager {
     fingerprint: string,
     targetBranch?: string,
     workspaceId?: string,
+    signal?: AbortSignal,
   ): Promise<{ conflict: boolean }> {
-    return this.withStableWorkspace(id, owner, workspaceId, async (task) => {
+    return this.withStableWorkspace(id, owner, workspaceId, signal, async (task) => {
       const result = await this.options.workspace.merge(task.directory, fingerprint, targetBranch);
       const outcome = result.conflict ? 'failed' : 'succeeded';
       await this.options.audit(task, 'external-agent.merge', outcome);
@@ -405,8 +407,9 @@ export class ExternalManager {
     owner: string,
     targetBranch?: string,
     workspaceId?: string,
+    signal?: AbortSignal,
   ): Promise<DifferencePreview> {
-    return this.withStableWorkspace(id, owner, workspaceId, (task) =>
+    return this.withStableWorkspace(id, owner, workspaceId, signal, (task) =>
       this.options.workspace.diff(task.directory, targetBranch),
     );
   }
@@ -415,9 +418,17 @@ export class ExternalManager {
     id: string,
     owner: string,
     workspaceId: string | undefined,
+    signal: AbortSignal | undefined,
     action: (task: ExternalTask) => Promise<T>,
   ): Promise<T> {
-    const initial = await this.repository.get(id, owner, workspaceId);
+    const initial = await settledReviewTarget(
+      this.repository,
+      this.active,
+      id,
+      owner,
+      workspaceId,
+      signal,
+    );
     if (initial.directory.git === undefined) {
       throw new Error('当前任务没有 Git 工作树。');
     }
@@ -498,22 +509,6 @@ export class ExternalManager {
     );
     await reconcileTerminalWork(this.repository, this.options);
     await recoverHandoffs(this.repository, this.options.lifecycleId, this.options.ownerAlive);
-  }
-}
-
-async function waitOrAbort(done: Promise<void>, signal: AbortSignal): Promise<void> {
-  let resolve!: () => void;
-  const aborted = new Promise<void>((finish) => {
-    resolve = finish;
-  });
-  signal.addEventListener('abort', resolve, { once: true });
-  try {
-    if (signal.aborted) {
-      return;
-    }
-    await Promise.race([done, aborted]);
-  } finally {
-    signal.removeEventListener('abort', resolve);
   }
 }
 

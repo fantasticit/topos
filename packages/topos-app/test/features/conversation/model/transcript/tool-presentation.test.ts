@@ -10,7 +10,7 @@ import {
 describe('工具所有者展示快照', () => {
   it('从服务端帧进入转录行，未知 tone/icon 在 UI 闭集降级', () => {
     const started = applyFrame(emptyTranscript(), {
-      v: 1,
+      v: 2,
       vMinor: 35,
       runId: 'run-presented',
       seq: 1,
@@ -24,7 +24,7 @@ describe('工具所有者展示快照', () => {
       },
     });
     const presented = applyFrame(started, {
-      v: 1,
+      v: 2,
       vMinor: 35,
       runId: 'run-presented',
       seq: 2,
@@ -40,7 +40,7 @@ describe('工具所有者展示快照', () => {
       }),
     });
     const state = applyFrame(presented, {
-      v: 1,
+      v: 2,
       vMinor: 35,
       runId: 'run-presented',
       seq: 3,
@@ -70,7 +70,7 @@ describe('工具所有者展示快照', () => {
 
   it('回执内层 runId 决定归属，不会误改外层传输轮次的同名调用', () => {
     const first = applyFrame(emptyTranscript(), {
-      v: 1,
+      v: 2,
       vMinor: 35,
       runId: 'outer-run',
       seq: 1,
@@ -79,7 +79,7 @@ describe('工具所有者展示快照', () => {
       event: { type: 'tool.started', callId: 'same-call', kind: 'other', name: 'outer-tool' },
     });
     const started = applyFrame(first, {
-      v: 1,
+      v: 2,
       vMinor: 35,
       runId: 'inner-run',
       seq: 1,
@@ -88,7 +88,7 @@ describe('工具所有者展示快照', () => {
       event: { type: 'tool.started', callId: 'same-call', kind: 'other', name: 'inner-tool' },
     });
     const state = applyFrame(started, {
-      v: 1,
+      v: 2,
       vMinor: 35,
       runId: 'outer-run',
       seq: 2,

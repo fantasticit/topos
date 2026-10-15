@@ -37,7 +37,6 @@ function declaredDevelopmentDependencies(): Readonly<Record<string, string>> {
 }
 
 const ENTRIES = {
-  '@topos/plugin-desktop-pet': '../topos-plugin-desktop-pet/src/index.ts',
   '@topos/plugin-external-agent': '../topos-plugin-external-agent/src/index.ts',
   '@topos/plugin-external-agent/node': '../topos-plugin-external-agent/src/node/index.ts',
 } as const;
@@ -45,7 +44,6 @@ const ENTRIES = {
 describe('验收包只加载一份插件源码身份', () => {
   it('直接导入的插件均由验收包声明为依赖', () => {
     const dependencies = declaredDevelopmentDependencies();
-    expect(dependencies['@topos/plugin-desktop-pet']).toBe('workspace:*');
     expect(dependencies['@topos/plugin-external-agent']).toBe('workspace:*');
   });
 

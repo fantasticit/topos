@@ -4,9 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { parseToposPluginManifest, type ToposPluginManifest } from '@topos/plugin-contract';
-import { requiredPluginDependencyClosure } from '@topos/plugin-runtime';
-
-import { capabilityBlocksFromManifests, capabilityEnabledSet } from '@/host-capabilities.js';
+import { requiredPluginDependencyClosure, resolvePluginEnablement } from '@topos/plugin-runtime';
 
 import {
   workspacePluginManifests,
@@ -256,6 +254,27 @@ function syntheticManifest(
   );
 }
 
+/** 钉死或被钉死项（传递地）必需依赖的插件：与钉死项同等强制开启。 */
+function forcedOn(manifests: readonly ToposPluginManifest[], pluginId: string): boolean {
+  const state = resolvePluginEnablement({ manifests, environment: {} }).states.find(
+    (one) => one.pluginId === pluginId,
+  );
+  return state?.pinned !== undefined || state?.requiredBy !== undefined;
+}
+
+/** 只关掉一个能力键时，经平台唯一判据判为开着的插件（级联之后、闭包之前）。 */
+function enabledPluginsWithout(
+  manifests: readonly ToposPluginManifest[],
+  key: string,
+): ReadonlySet<string> {
+  const { states } = resolvePluginEnablement({
+    manifests,
+    environment: {},
+    preferences: new Map([[key, false]]),
+  });
+  return new Set(states.filter((state) => state.enabled).map((state) => state.pluginId));
+}
+
 describe('provider 的平台零侵入门禁', () => {
   it('扫描所有发行 profile，并按真实 manifest id 映射而不是猜目录名', () => {
     const records = workspacePluginManifests();
@@ -288,23 +307,18 @@ describe('provider 的平台零侵入门禁', () => {
       expect(packageDependenciesOf(provider)[owner.id]).toBe('workspace:*');
     }
 
-    const blocks = capabilityBlocksFromManifests(manifests);
     for (const owner of new Set(relations.map((relation) => relation.owner))) {
       const dependents = relations.filter((relation) => relation.owner.id === owner.id);
-      const enabledCapabilities = capabilityEnabledSet({
-        blocks,
-        env: {},
-        disabled: new Set([owner.capability.key]),
-      });
-      const requested = new Set(
-        manifests
-          .filter((manifest) => enabledCapabilities.has(manifest.capability.key))
-          .map((manifest) => manifest.id),
-      );
+      const requested = enabledPluginsWithout(manifests, owner.capability.key);
       const runnable = requiredPluginDependencyClosure(manifests, requested);
+      // 钉死项及其（传递）必需依赖关不掉（用户裁决 2026-10-11，design §23.27）：owner 仍开着。
+      const forced = forcedOn(manifests, owner.id);
+      expect(requested.has(owner.id)).toBe(forced);
 
       for (const { provider } of dependents) {
-        expect(requested.has(provider.manifest.id)).toBe(false);
+        if (!forced) {
+          expect(requested.has(provider.manifest.id)).toBe(false);
+        }
         expect(runnable.has(provider.manifest.id)).toBe(requested.has(provider.manifest.id));
       }
     }
@@ -314,21 +328,11 @@ describe('provider 的平台零侵入门禁', () => {
     const distributed = distributedManifests(workspacePluginManifests());
     const manifests = distributed.map(({ manifest }) => manifest);
     const optional = providerSlotDependencies(distributed).filter((relation) => !relation.required);
-    const blocks = capabilityBlocksFromManifests(manifests);
 
     expect(optional.length).toBeGreaterThan(0);
     for (const { owner, provider } of optional) {
       expect(provider.manifest.capability.requires).not.toContain(owner.id);
-      const enabledCapabilities = capabilityEnabledSet({
-        blocks,
-        env: {},
-        disabled: new Set([owner.capability.key]),
-      });
-      const requested = new Set(
-        manifests
-          .filter((manifest) => enabledCapabilities.has(manifest.capability.key))
-          .map((manifest) => manifest.id),
-      );
+      const requested = enabledPluginsWithout(manifests, owner.capability.key);
 
       expect(requested.has(provider.manifest.id)).toBe(true);
       expect(requiredPluginDependencyClosure(manifests, requested).has(provider.manifest.id)).toBe(

@@ -67,16 +67,14 @@ export const TOOL_ERROR_CODES = [
   'no-match',
   'multiple-matches',
   'resource-not-found',
-  /** 资料库里没有这个产物标识。 */
-  'artifact-not-found',
   /**
-   * 产物存在，但内容已被保留策略清理。
+   * 资源存在过，但内容已被移除（例如被保留策略清理）。
    *
-   * 与 `artifact-not-found` **必须分开**：前者说「换一个标识再试」，
+   * 与 `resource-not-found` **必须分开**：前者说「换一个标识再试」，
    * 后者说「这份东西确实存在过，但它的内容没了」。合成一个码，
    * 模型就只能对着一句「找不到」反复猜自己是不是记错了标识。
    */
-  'artifact-cleaned',
+  'resource-removed',
   /** 审批后重新解析出的真实目标不再落在本次实际授权范围内，工具从未执行。 */
   'approval-target-changed',
   'read-failed',

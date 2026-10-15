@@ -37,28 +37,28 @@ afterEach(cleanup);
  */
 const REVIEWER: SummonCard = {
   kind: 'expert',
+  provider: 'expert-package',
   id: 'reviewer',
   lead: 'reviewer',
   displayName: '评审员',
   profession: '变更复核',
   displayDescription: '按工作项参与协作',
   members: [],
-  source: 'package',
   workspaceId: 'w1',
 };
 
 /** 一个小队：没有一张脸，那一格该留给「这是一群人」那枚图标。 */
 const SQUAD: SummonCard = {
-  kind: 'team',
+  kind: 'group',
+  provider: '@fixture/roster',
   id: 'review-squad',
   lead: 'tech-lead',
   displayName: '评审小队',
   members: ['tech-lead', 'engineer'],
   people: {
-    'tech-lead': { displayName: '晓航', profession: '技术负责人', role: 'leader' },
-    engineer: { displayName: '阿远', profession: '开发工程师', role: 'member' },
+    'tech-lead': { displayName: '晓航', profession: '技术负责人', lead: true },
+    engineer: { displayName: '阿远', profession: '开发工程师' },
   },
-  source: 'package',
 };
 
 function faceOf(root: Element | null): Element | null {

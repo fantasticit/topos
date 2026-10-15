@@ -26,8 +26,8 @@ import type {
   UiPresentationV1,
 } from '../protocol/projection-materialization.js';
 /*
- * **只取类型**。`tools/` 与本模块此前互相值引过（`memory-tools.ts` 值引 `MEMORY_SCOPES`，
- * 那条边随记忆外置一起没了）；type-only 在编译后整条擦除，运行时不会再长出环。
+ * **只取类型**。`tools/` 与本模块此前互相值引过（那条边随能力块外置一起没了）；
+ * type-only 在编译后整条擦除，运行时不会再长出环。
  */
 import type { ToolAttachmentRef, ToolErrorCode } from '../tools/types.js';
 
@@ -162,118 +162,8 @@ export interface ToolResultEvent extends SessionEventBase {
   readonly approvalId?: string;
 }
 
-/**
- * 记忆的作用域。**四级**：运行 / 会话 / 工作区 / 用户。
- *
- * `run` 是 P8 补上的第四级——P1 只留了三级，而 spec 与 design §12 一直说的是四级。
- * 两个独立实施者各自撞到同一处后补齐：少了它，`memory.injected` 表达不出运行级注入，
- * 而"这条记忆活到什么时候"就只能靠调用方自己记着。
- *
- * 寿命分两档：`user` / `workspace` 落盘长期存活且**只由显式写入产生**；
- * `session` / `run` 只活在对应作用域的生命周期里——它们的生存期就是那个作用域本身。
- *
- * **它留在 core 只为描述已经写入日志的旧记录**。当前记忆实现拥有自己的记录模型，
- * 不再生产 `memory.injected`，也不再把它投影进模型历史。
- */
-export const MEMORY_SCOPES = ['run', 'session', 'workspace', 'user'] as const;
-export type MemoryScope = (typeof MEMORY_SCOPES)[number];
-
-/**
- * 旧记忆注入记录。当前记忆机制已由 `topos.memory.context` 扩展事件直接替换；
- * 这条旧记录仅供观察层读取，不属于模型可见输入，也没有生产者或投影器。
- */
-export interface MemoryInjectedEvent extends SessionEventBase {
-  readonly type: 'memory.injected';
-  readonly scope: MemoryScope;
-  readonly text: string;
-  readonly source?: string;
-}
-
-/** 工作项注入（todo 提醒等）。 */
-export interface WorkInjectedEvent extends SessionEventBase {
-  readonly type: 'work.injected';
-  readonly text: string;
-  readonly workIds?: readonly string[];
-}
-
-/**
- * 压缩摘要。它**顶掉** `replacesThroughSeq` 及之前派生出的全部消息，
- * 因此压缩同样只是投影规则的一部分，而不是"另存一份被裁剪的历史"。
- *
- * **发它的代码与投影它的规则都在 `@topos/plugin-context`**：core 只留类型。
- */
-export interface CompactionSummaryEvent extends SessionEventBase {
-  readonly type: 'compaction.summary';
-  readonly summary: string;
-  readonly replacesThroughSeq: number;
-  /** 新日志可限制摘要及其遮蔽只对匹配受众生效；缺省保持旧日志的全局语义。 */
-  readonly audience?: Readonly<Record<string, string>>;
-}
-
-/**
- * 子代理的报告。
- *
- * **专用事件而不是骑在 `work.injected` 上**，三条理由：
- *
- *  1. design §7 的推论就是「新增一种模型可见输入 = 新增一个会话事件」——骑在别的
- *     事件上省下的是一次类型改动，付出的是"这条记录到底是什么"从此要靠猜；
- *  2. 工作项视图的幂等指纹取自"最近一条仍然可见的 `work.injected` 正文"，报告混进去
- *     会顶替它，让下一步的工作项视图白白重发一遍；
- *  3. 溢出的定位符需要**结构化落点**（与 `ToolResultEvent` 同一条规矩）——写在正文里
- *     的定位符，枚举时只能靠解析文案。
- *
- * `text` 是进模型上下文的**全文**（含包裹说明）：投影只做搬运，不拼任何东西。
- */
-export interface SubagentReportEvent extends SessionEventBase {
-  readonly type: 'subagent.report';
-  readonly text: string;
-  readonly subagentId: string;
-  readonly status: 'completed' | 'failed' | 'interrupted';
-  /**
-   * 派它出去时点的那个专家。**不透明字符串**，与 `SubagentStartedEvent.expert` 同源。
-   *
-   * 那一条是 agent 事件，跑完就散了；于是"哪个专家用得最多"这种再自然不过的问题
-   * 从日志里答不出来——日志里只剩一个 `subagentId`，而那是个随机标识。
-   *
-   * **缺省是允许的**：老日志没有它，且专家本来就可以不点（那时是通用子代理）。
-   */
-  readonly expert?: string;
-  /** 完整产出的定位符（发生过溢出时）。 */
-  readonly locator?: BlobLocator;
-}
-
-/**
- * 团队成员落终态之后，把团长**叫醒**的那一条。
- *
- * **是通知，不是结论**：正文说的是"哪条工作项进了什么终态、去黑板按什么主题取"，
- * 结论本身仍然只在黑板上。把结论塞进这条路等于把 D5 禁掉的父子直连收件箱换个名字
- * 重开一遍（`topos-team-runtime` D5：成员的结论不走父子直连通道）。
- *
- * **专用事件而不是骑在 `user.message` 上**：那会让一条运行时通知在转录里长得像
- * 用户说的话，而按 `role === 'user'` 分块的界面会据此另起一块。也不骑在
- * `work.injected` 上——工作项视图的幂等指纹取自"最近一条仍然可见的 `work.injected`
- * 正文"，混进去会顶替它、让下一步的工作项视图白白重发一遍（`subagent.report`
- * 为同一条理由也开了自己的事件）。
- *
- * `text` 是进模型上下文的**全文**：投影只做搬运，不拼任何东西（design §7）。
- */
-export interface MemberWakeupEvent extends SessionEventBase {
-  readonly type: 'member.wakeup';
-  readonly text: string;
-  readonly member: string;
-  readonly workItemId: string;
-  readonly status: 'completed' | 'failed' | 'interrupted';
-}
-
 export type ModelVisibleEvent =
-  | SystemPromptEvent
-  | UserMessageEvent
-  | AssistantMessageEvent
-  | ToolResultEvent
-  | WorkInjectedEvent
-  | CompactionSummaryEvent
-  | SubagentReportEvent
-  | MemberWakeupEvent;
+  SystemPromptEvent | UserMessageEvent | AssistantMessageEvent | ToolResultEvent;
 
 // ── 记账事件 ──────────────────────────────────────────────────────────────
 
@@ -419,64 +309,6 @@ export interface ApprovalResolvedEvent extends SessionEventBase {
   readonly ruleActive?: boolean;
 }
 
-/**
- * 压缩的**开始标记**（锁的前半）。
- *
- * 锁以日志记录表达，而不是进程内的一把互斥量：进程内的锁随进程一起消失，
- * 崩在压缩中间的运行事后没有任何痕迹可查——日志里会留下一条摘要，却无从判断
- * 那次压缩到底做完了没有。写进日志之后，「未闭合的开始标记」本身就是证据。
- *
- * `lifecycleId` 是**发起方的运行时生命周期标识**（一次进程/运行时实例一个）。
- * 它回答的是「这把锁还有主吗」：同一生命周期的未闭合锁意味着压缩正在进行（或刚在
- * 本进程内写失败），别人不许插队也不许替它宣布结束；来自别的生命周期的未闭合锁则
- * 永远不会有人来闭合它，那是孤儿锁，须被显式回收（`@topos/plugin-context` 的 `lock.ts`）。
- *
- * `instruction` 是生成摘要时发给模型的那段指令原文。留它是为了让那次调用的输入
- * **可从日志逐字重建**——调用的另一半（被遮蔽区间的投影）本来就在日志里。
- *
- * **发它的代码在 `@topos/plugin-context`**：core 只留类型（它已冻进 v1）。
- */
-export interface CompactionStartedEvent extends SessionEventBase {
-  readonly type: 'compaction.started';
-  readonly compactionId: string;
-  readonly lifecycleId: string;
-  /** 调用方给出的候选遮蔽序号。与 `throughSeq` 不同即说明边界被推移过。 */
-  readonly candidateSeq: number;
-  /** 实际遮蔽到的日志序号（已按工具调用与结果的配对推移）。 */
-  readonly throughSeq: number;
-  readonly instruction: string;
-  /** 生成调用使用的受众；与 instruction 一起保证调用输入可以从日志精确重建。 */
-  readonly audience?: Readonly<Record<string, string>>;
-}
-
-/**
- * 一次压缩的收场。
- *
- * - `completed`：摘要已落盘，遮蔽生效；
- * - `failed`：摘要**没能生成**（模型调用失败或回了空摘要）。这是本进程已知的事实，
- *   因此如实记下来，而不是把锁悬着——悬着的锁与「进程死在压缩中间」无从区分；
- * - `abandoned`：孤儿锁被回收。日志删不掉，所以"处理孤儿锁"只能是补一条写明原因的
- *   结束标记；悄悄当它不存在等于把事故现场抹掉。
- */
-export const COMPACTION_OUTCOMES = ['completed', 'failed', 'abandoned'] as const;
-export type CompactionOutcome = (typeof COMPACTION_OUTCOMES)[number];
-
-/**
- * 压缩的**结束标记**（锁的后半）。
- *
- * **必须最后写入**：先写它再写摘要的实现，会在两次写入之间的崩溃里留下一条
- * 声称压缩已完成、却没有摘要的记录——那是一条谎报，比没有记录更坏。
- */
-export interface CompactionFinishedEvent extends SessionEventBase {
-  readonly type: 'compaction.finished';
-  readonly compactionId: string;
-  readonly outcome: CompactionOutcome;
-  /** 非 `completed` 时的原因原文。 */
-  readonly reason?: string;
-  /** `completed` 时摘要事件所在的序号。 */
-  readonly summarySeq?: number;
-}
-
 // ── 扩展事件的信封 ────────────────────────────────────────────────────────
 
 /**
@@ -508,6 +340,24 @@ export interface ExtensionEvent extends SessionEventBase {
   /** 新事件可内联封存判定；冻结旧事件由独立 receipt 绑定。 */
   readonly modelProjection?: ModelProjectionV1;
   readonly uiPresentation?: UiPresentationV1;
+  /**
+   * 作证（U11，design §23.10）：本事件为这条**由本会话派生**的会话作证——那条派生会话的
+   * 用量算进本会话这一段运行。写入时校验：必须是派生会话格式，且父会话就是本会话。
+   */
+  readonly derivedSessionId?: SessionId;
+  /**
+   * 计量（G5）：本事件计一次 `key`，可带一个分组标签（例如「派了哪位」）。键由 owner 在
+   * manifest `declares.metrics` 里登记标题；平台只计数，不解释键与标签。写入时校验形状。
+   */
+  readonly metric?: ExtensionMetric;
+}
+
+/** 扩展事件携带的一次计量。 */
+export interface ExtensionMetric {
+  /** `[a-z][a-z0-9-]{0,31}`，在 owner 内唯一。 */
+  readonly key: string;
+  /** 分组标签：非空、至多 120 字。 */
+  readonly label?: string;
 }
 
 export type BookkeepingEvent =
@@ -518,10 +368,7 @@ export type BookkeepingEvent =
   | SessionForkedEvent
   | SessionNoticeEvent
   | ApprovalRequestedEvent
-  | ApprovalResolvedEvent
-  | MemoryInjectedEvent
-  | CompactionStartedEvent
-  | CompactionFinishedEvent;
+  | ApprovalResolvedEvent;
 
 export type SessionEvent = ModelVisibleEvent | BookkeepingEvent | ExtensionEvent;
 export type ModelVisibleEventType = ModelVisibleEvent['type'];

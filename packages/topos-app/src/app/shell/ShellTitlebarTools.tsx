@@ -1,4 +1,10 @@
-import { DotsThree, GearSix, MagnifyingGlass, NotePencil, SidebarSimple } from '@phosphor-icons/react';
+import {
+  DotsThree,
+  GearSix,
+  MagnifyingGlass,
+  NotePencil,
+  SidebarSimple,
+} from '@phosphor-icons/react';
 import { Button, Dropdown } from 'antd';
 
 import type { AppShortcuts } from '@/features/preferences/model/index.js';

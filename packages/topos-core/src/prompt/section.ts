@@ -146,7 +146,7 @@ const PLUGIN_ID_LEADING_UNDERSCORE = /^_+/;
 /**
  * 把插件 id 净化成一个**以字母或数字开头、只含 `[A-Za-z0-9_]`** 的形态。
  *
- * **这是全仓那一套净化规则的唯一定义**，`composition/kernel-plugin-contrib.ts` 的
+ * **这是全仓那一套净化规则的唯一定义**，`composition/plugin-prompt-flag.ts` 的
  * `pluginPromptFlag`（合成提示词标志）与本文件的 `pluginSectionIdPrefix`（节 id 前缀）
  * 都从这里长出来。两处各抄一遍会分叉，而分叉的形态是：插件作者按标志的拼法写 `when`、
  * 按前缀的另一种拼法写 id，其中一处对、另一处错，且错的那一处才报错。
@@ -399,18 +399,12 @@ export function assertOrderAllowed(
  *
  * 错误里写出该写成什么前缀：只说"不行"帮不到插件作者，而这道闸拦下的一定是他的代码。
  *
- * ## 两个调用点，覆盖面不同，这是刻意的
+ * ## 只有一个调用点：`createPromptRegistry().register()`
  *
- * 1. `createPromptRegistry().register()`——**代码注册**的节，凡 plugin 来源一律要前缀。
- * 2. `watch.ts` 的 `loadDirectory`——**目录**读进来的节，**只对标了
- *    `PromptDirectory.thirdParty` 的目录**跑这一判。
- *
- * 第二条上那个条件不是权宜：仓内能力块贡献的也是目录、origin 也是 `plugin`，
- * 而它们的节使用各自声明的标识，一个都不带第三方前缀——那是对的，它们是
- * **编译期**随仓发布、id 早与 core 协调过的东西。要拦的是**运行时**从
- * `<TOPOS_HOME>/plugins/` 动态导入、没有人审过它 id 的那一拨。判据写在
- * `PromptDirectory.thirdParty` 上，标记由 `composition/kernel-plugin-contrib.ts` 的
- * `pluginPromptDirectory` 一律改写着打上，插件自己说了不算。
+ * **代码注册**的节，凡 plugin 来源一律要前缀。**目录**读进来的节（`watch.ts` 的
+ * `loadDirectory`）不跑这一判：目录只来自发行目录，插件节使用各自声明的短名，与 core
+ * 协调过。从前为运行时导入的三方目录留过 `PromptDirectory.thirdParty` 标记开闸，它的唯一
+ * 写入点随旧 toposKernel 轨删除，D1 连字段带闸一并删去。
  *
  * **带作用域的包名从前在这里是一条死路**（`@acme/thing` → 前缀 `_acme_thing.`，而 `ID`
  * 首字符不许是下划线），已修：`sanitizePluginId` 现在保证产出以字母或数字开头，于是

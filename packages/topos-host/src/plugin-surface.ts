@@ -11,20 +11,30 @@ import { pluginCatalogOf } from './plugin-catalog-rpc.js';
 
 const PREFIX = '/plugin-surface/';
 const SESSION_TTL_MS = 5 * 60 * 1_000;
-const CSP = [
-  "default-src 'none'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "img-src 'self' data:",
-  "font-src 'self'",
-  "connect-src 'none'",
-  "frame-src 'none'",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'none'",
-].join('; ');
+/**
+ * 界面资源的 CSP。`style-src` 只认包内样式表与**这一次文档响应**签发的 nonce
+ * （design §12.6 裁定 2026-10-09）：组件库的 CSS-in-JS 运行时把样式写进脚本创建的
+ * `<style>`，不给 nonce 就整套作废；而放开 `'unsafe-inline'` 等于让任何混进文档的标记
+ * 都能带样式进来（CSS 选择器足以把页面里的字逐字外传）。子资源不是文档，CSP 对它们
+ * 不生效，因此不带 nonce——nonce 只属于签发它的那一次文档响应。
+ */
+function cspOf(styleNonce?: string): string {
+  return [
+    "default-src 'none'",
+    "script-src 'self'",
+    styleNonce === undefined ? "style-src 'self'" : `style-src 'self' 'nonce-${styleNonce}'`,
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'none'",
+    "frame-src 'none'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join('; ');
+}
+const DOCUMENT_TYPE = 'text/html; charset=utf-8';
 const CONTENT_TYPES: Readonly<Record<string, string>> = Object.freeze({
-  '.html': 'text/html; charset=utf-8',
+  '.html': DOCUMENT_TYPE,
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -43,12 +53,15 @@ interface SurfaceSession {
   readonly packageRoot: string;
   readonly digest: string;
   readonly entry: string;
+  readonly execution: 'embedded' | 'isolated';
+  readonly exportName?: string | undefined;
   readonly lifecycle: 'runtime' | 'management';
   readonly expiresAt: number;
 }
 
 interface HttpRequestLike {
   readonly method?: string | null | undefined;
+  readonly headers?: Readonly<Record<string, string | readonly string[] | undefined>> | undefined;
 }
 
 interface HttpResponseLike {
@@ -68,6 +81,24 @@ function sessionsOf(host: ToposHost): Map<string, SurfaceSession> {
   return created;
 }
 
+/**
+ * 清掉已过期的会话。过期会话本来就被 `liveSession` 拒绝，但从前只在**被访问时**删除——
+ * 一个签发后再没人访问的会话（界面关掉、iframe 从未加载）会一直留在表里，长跑的宿主
+ * 越积越多。每次签发前顺手清一遍：表的大小因此以「最近一个 TTL 内签发过的会话数」为界。
+ */
+function sweepExpired(table: Map<string, SurfaceSession>, now: number): void {
+  for (const [token, session] of table) {
+    if (session.expiresAt <= now) {
+      table.delete(token);
+    }
+  }
+}
+
+/** 此刻表里留着的会话数（含尚未清掉的过期项）；供诊断与用例观测表的规模。 */
+export function pluginSurfaceSessionCount(host: ToposHost): number {
+  return sessionsOf(host).size;
+}
+
 function available(state: string, lifecycle: 'runtime' | 'management'): boolean {
   return lifecycle === 'management' || state === 'active' || state === 'degraded';
 }
@@ -76,7 +107,14 @@ export function openPluginSurface(
   host: ToposHost,
   pluginId: string,
   surfaceId: string,
-): Readonly<{ path: string; nonce: string; sessionToken: string; generation: number }> {
+): Readonly<{
+  path: string;
+  nonce: string;
+  sessionToken: string;
+  generation: number;
+  execution: 'embedded' | 'isolated';
+  exportName?: string | undefined;
+}> {
   const plugin = pluginCatalogOf(host).find((entry) => entry.manifest.id === pluginId);
   const surface = plugin?.manifest.declares.surfaces.find((entry) => entry.id === surfaceId);
   if (
@@ -89,6 +127,21 @@ export function openPluginSurface(
       '此插件界面当前不可用。请检查插件状态或返回插件页重新启用。',
     );
   }
+  const execution = surface.execution ?? 'isolated';
+  const embedded =
+    execution === 'embedded' ? embeddedSurfaceContribution(host, pluginId, surfaceId) : undefined;
+  if (
+    execution === 'embedded' &&
+    (plugin.source !== 'bundled' || embedded === undefined || embedded.entry !== surface.entry)
+  ) {
+    throw new HostError(
+      'PLUGIN_SURFACE_UNAVAILABLE',
+      '此插件界面当前不可用。请检查插件状态或返回插件页重新启用。',
+    );
+  }
+  const table = sessionsOf(host);
+  const now = Date.now();
+  sweepExpired(table, now);
   const token = randomBytes(24).toString('base64url');
   const session: SurfaceSession = Object.freeze({
     token,
@@ -97,11 +150,13 @@ export function openPluginSurface(
     surfaceId,
     packageRoot: plugin.packageRoot,
     digest: plugin.digest,
-    entry: surface.entry,
+    entry: embedded?.entry ?? surface.entry,
+    execution,
+    ...(embedded === undefined ? {} : { exportName: embedded.exportName }),
     lifecycle: surface.lifecycle,
-    expiresAt: Date.now() + SESSION_TTL_MS,
+    expiresAt: now + SESSION_TTL_MS,
   });
-  sessionsOf(host).set(token, session);
+  table.set(token, session);
   const query = new URLSearchParams({
     nonce: session.nonce,
     generation: '1',
@@ -111,7 +166,37 @@ export function openPluginSurface(
     nonce: session.nonce,
     sessionToken: token,
     generation: 1,
+    execution,
+    ...(embedded === undefined ? {} : { exportName: embedded.exportName }),
   });
+}
+
+function embeddedSurfaceContribution(
+  host: ToposHost,
+  pluginId: string,
+  surfaceId: string,
+): { readonly entry: string; readonly exportName: string } | undefined {
+  const active = new Set(
+    host.pluginContributions?.activePlugins().map((plugin) => `${plugin.id}\0${plugin.generation}`),
+  );
+  const record = host.pluginContributions
+    ?.list('surface')
+    .find(
+      (candidate) =>
+        candidate.plugin.id === pluginId &&
+        candidate.id === surfaceId &&
+        active.has(`${candidate.plugin.id}\0${candidate.plugin.generation}`),
+    );
+  if (typeof record?.value !== 'object' || record.value === null) {
+    return undefined;
+  }
+  const value = record.value as Readonly<Record<string, unknown>>;
+  return typeof value.entry === 'string' &&
+    value.entry.trim() !== '' &&
+    typeof value.export === 'string' &&
+    value.export.trim() !== ''
+    ? { entry: value.entry, exportName: value.export }
+    : undefined;
 }
 
 function liveSession(host: ToposHost, token: string): SurfaceSession | null {
@@ -167,14 +252,45 @@ function sessionRequestOf(
   return { session, relativePath };
 }
 
-function headers(contentType: string): Record<string, string> {
+function headers(contentType: string, styleNonce?: string): Record<string, string> {
   return {
     'Cache-Control': 'no-store',
     'Content-Type': contentType,
-    'Content-Security-Policy': CSP,
+    'Content-Security-Policy': cspOf(styleNonce),
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
   };
+}
+
+/**
+ * 子资源的 CORS 许可：**只答沙箱文档的 `null` 源，只答界面子资源**。
+ *
+ * `sandbox="allow-scripts"` 让文档源变成不透明的 `null`，构建产物里的
+ * `<script type="module" crossorigin>`、`<link crossorigin>` 与字体都按 CORS 取，
+ * 不答这一句整页一行脚本都不执行。文档本身经导航载入、不需要它，因此不给——
+ * 否则任何不透明源页面都能凭地址把文档连同 nonce 读走。别的源、别的路径、拒绝的响应
+ * 一律不给。地址本身是短期、不可猜的会话能力，这句许可不扩大谁能拿到地址。
+ */
+function subresourceCorsHeaders(request: HttpRequestLike): Record<string, string> {
+  const origin = request.headers?.['origin'];
+  return origin === 'null'
+    ? { 'Access-Control-Allow-Origin': 'null', Vary: 'Origin' }
+    : { Vary: 'Origin' };
+}
+
+/**
+ * 把本次响应的样式 nonce 交给界面：在 `<head>` 起始处插一行
+ * `<meta property="csp-nonce" nonce="…">`（与 Vite 的约定同名，界面桥据它给脚本创建的
+ * `<style>` 盖上 nonce）。文档其余字节原样交付；没有 `<head>` 就插在最前。
+ * nonce 走 `nonce` 属性而不是 `content`：浏览器对带 nonce 的元素做 nonce 隐藏，
+ * 标记层面读不到它，只有脚本经 IDL 属性读得到。
+ */
+function documentWithStyleNonce(bytes: Buffer, styleNonce: string): Buffer {
+  const text = bytes.toString('utf8');
+  const meta = `<meta property="csp-nonce" nonce="${styleNonce}">`;
+  const head = /<head(?:\s[^>]*)?>/iu.exec(text);
+  const at = head === null ? 0 : head.index + head[0].length;
+  return Buffer.from(`${text.slice(0, at)}${meta}${text.slice(at)}`, 'utf8');
 }
 
 async function safeResource(session: SurfaceSession, relativePath: string): Promise<Buffer | null> {
@@ -222,7 +338,14 @@ export async function servePluginSurface(
     response.end();
     return true;
   }
-  response.writeHead(200, headers(contentType));
+  if (contentType === DOCUMENT_TYPE) {
+    // 每次文档响应一枚新 nonce：同一会话地址被重新载入时也不复用上一枚。
+    const styleNonce = randomBytes(18).toString('base64url');
+    response.writeHead(200, headers(contentType, styleNonce));
+    response.end(documentWithStyleNonce(bytes, styleNonce));
+    return true;
+  }
+  response.writeHead(200, { ...headers(contentType), ...subresourceCorsHeaders(request) });
   response.end(bytes);
   return true;
 }

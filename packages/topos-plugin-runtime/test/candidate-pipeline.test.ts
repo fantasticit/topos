@@ -1,5 +1,5 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
-import type { ToposPluginModule } from '@topos/plugin-node-api';
+import { controlContribution, type ToposPluginModule } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -7,7 +7,6 @@ import {
   createPluginContributionRegistry,
   materializePluginSlots,
   type BundledExecutablePluginCandidate,
-  type InstalledPluginCandidate,
   type PluginCandidate,
 } from '@/index.js';
 
@@ -39,10 +38,12 @@ const manifest: ToposPluginManifest = {
   },
 };
 
+const STATUS_CONTROL = controlContribution(['status'], async () => 'status');
+
 function candidate(dispose: () => void): BundledExecutablePluginCandidate {
   const module: ToposPluginModule = {
     activate(registrar) {
-      registrar.register('control', 'status', { handle: 'status' }, dispose);
+      registrar.register('control', 'status', STATUS_CONTROL, dispose);
     },
   };
   return {
@@ -73,25 +74,6 @@ describe('统一插件候选管线', () => {
       }),
     ]);
     expect(load).not.toHaveBeenCalled();
-  });
-
-  it('installed 来源先执行协议裁决且没有可执行入口', async () => {
-    const incompatible: InstalledPluginCandidate = {
-      manifest: { ...manifest, protocol: { major: 2, minor: 0 } },
-      source: 'installed',
-      packageRoot: '/plugins/installed/fixture',
-      digest: 'sha256-installed-fixture',
-    };
-
-    const result = await activateCandidates([incompatible]);
-
-    expect(result.outcomes).toEqual([
-      expect.objectContaining({
-        pluginId: manifest.id,
-        state: 'incompatible',
-        code: 'PLUGIN_PROTOCOL_MAJOR_UNSUPPORTED',
-      }),
-    ]);
   });
 
   it('相同主版本的更高次版本继续激活', async () => {
@@ -209,67 +191,67 @@ describe('统一插件候选管线', () => {
   });
 
   it('可选依赖缺席时消费方仍激活并报告 degraded', async () => {
-    const memoryManifest: ToposPluginManifest = {
+    const notesManifest: ToposPluginManifest = {
       ...manifest,
-      id: '@topos/plugin-memory',
+      id: '@fixture/plugin-notes',
       capability: {
         ...manifest.capability,
-        dependencies: [{ id: '@topos/plugin-work', range: '^0.0.1', required: false }],
+        dependencies: [{ id: '@fixture/plugin-tracker', range: '^0.0.1', required: false }],
       },
       declares: {
         ...manifest.declares,
         controls: [],
-        consumedSlots: [{ id: '@topos/plugin-work.executors' }],
+        consumedSlots: [{ id: '@fixture/plugin-tracker.executors' }],
       },
     };
-    const memory: PluginCandidate = {
+    const notes: PluginCandidate = {
       ...candidate(vi.fn()),
-      manifest: memoryManifest,
+      manifest: notesManifest,
       load: async () => ({
         activate(registrar) {
-          registrar.register('consumed-slot', '@topos/plugin-work.executors', { memory: true });
+          registrar.register('consumed-slot', '@fixture/plugin-tracker.executors', { notes: true });
         },
       }),
     };
 
-    const result = await activateCandidates([memory]);
+    const result = await activateCandidates([notes]);
 
     expect(result.outcomes).toEqual([
       expect.objectContaining({
-        pluginId: memoryManifest.id,
+        pluginId: notesManifest.id,
         state: 'degraded',
         code: 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
-        contributionKeys: ['consumed-slot:@topos/plugin-work.executors'],
+        contributionKeys: ['consumed-slot:@fixture/plugin-tracker.executors'],
       }),
     ]);
-    expect(result.activation(memoryManifest.id)).toBeDefined();
+    expect(result.activation(notesManifest.id)).toBeDefined();
   });
 
   it('可选依赖存在时提供方先激活、消费方后激活，并物化槽贡献', async () => {
     const order: string[] = [];
     const registry = createPluginContributionRegistry();
-    const slot = '@topos/plugin-work.executors';
-    const workManifest: ToposPluginManifest = {
+    const slot = '@fixture/plugin-tracker.executors';
+    const trackerManifest: ToposPluginManifest = {
       ...manifest,
-      id: '@topos/plugin-work',
+      id: '@fixture/plugin-tracker',
       version: '0.0.1',
       declares: { ...manifest.declares, controls: [], providedSlots: [{ id: slot }] },
     };
-    const memoryManifest: ToposPluginManifest = {
+    const notesManifest: ToposPluginManifest = {
       ...manifest,
-      id: '@topos/plugin-memory',
+      id: '@fixture/plugin-notes',
       capability: {
         ...manifest.capability,
-        dependencies: [{ id: workManifest.id, range: '^0.0.1', required: false }],
+        dependencies: [{ id: trackerManifest.id, range: '^0.0.1', required: false }],
       },
       declares: { ...manifest.declares, controls: [], consumedSlots: [{ id: slot }] },
     };
-    const work: PluginCandidate = {
+    const tracker: PluginCandidate = {
       ...candidate(vi.fn()),
-      manifest: workManifest,
+      manifest: trackerManifest,
       load: async () => ({
         activate(registrar) {
-          order.push('activate:work');
+          order.push('activate:tracker');
           registrar.register(
             'provided-slot',
             slot,
@@ -278,43 +260,48 @@ describe('统一插件候选管线', () => {
               cardinality: 'many',
             },
             () => {
-              order.push('dispose:work');
+              order.push('dispose:tracker');
             },
           );
         },
       }),
     };
-    const memory: PluginCandidate = {
+    const notes: PluginCandidate = {
       ...candidate(vi.fn()),
-      manifest: memoryManifest,
+      manifest: notesManifest,
       load: async () => ({
         activate(registrar) {
-          order.push('activate:memory');
-          registrar.register('consumed-slot', slot, { memory: true }, () => {
-            order.push('dispose:memory');
+          order.push('activate:notes');
+          registrar.register('consumed-slot', slot, { notes: true }, () => {
+            order.push('dispose:notes');
           });
         },
       }),
     };
 
-    const result = await activateCandidates([memory, work], { contributionSink: registry });
+    const result = await activateCandidates([notes, tracker], { contributionSink: registry });
 
-    expect(order).toEqual(['activate:work', 'activate:memory']);
+    expect(order).toEqual(['activate:tracker', 'activate:notes']);
     expect(result.outcomes).toEqual([
-      expect.objectContaining({ pluginId: memoryManifest.id, state: 'active' }),
-      expect.objectContaining({ pluginId: workManifest.id, state: 'active' }),
+      expect.objectContaining({ pluginId: notesManifest.id, state: 'active' }),
+      expect.objectContaining({ pluginId: trackerManifest.id, state: 'active' }),
     ]);
     expect(materializePluginSlots(registry)).toEqual([
       expect.objectContaining({
         id: slot,
-        owner: expect.objectContaining({ id: workManifest.id }),
+        owner: expect.objectContaining({ id: trackerManifest.id }),
         consumers: [
-          expect.objectContaining({ plugin: expect.objectContaining({ id: memoryManifest.id }) }),
+          expect.objectContaining({ plugin: expect.objectContaining({ id: notesManifest.id }) }),
         ],
       }),
     ]);
     await result.revoke();
-    expect(order).toEqual(['activate:work', 'activate:memory', 'dispose:memory', 'dispose:work']);
+    expect(order).toEqual([
+      'activate:tracker',
+      'activate:notes',
+      'dispose:notes',
+      'dispose:tracker',
+    ]);
   });
 
   it('通用注册表按 owner 暴露贡献，并在停用后先移除再执行插件清理', async () => {
@@ -334,7 +321,7 @@ describe('统一插件候选管线', () => {
         plugin: expect.objectContaining({ id: manifest.id }),
         kind: 'control',
         id: 'status',
-        value: { handle: 'status' },
+        value: STATUS_CONTROL,
       }),
     ]);
 

@@ -553,6 +553,19 @@
 }
 
 /*
+ * 状态轨道始终占 13px：相位广播不能让图标和 8px flex 间距凭空插入，进而把整行正文横推。
+ * 空闲时这里只剩一个无语义空槽；非空闲状态仍由 `SessionStatus` 独自提供名称与图标。
+ */
+.statusSlot {
+  display: inline-flex;
+  width: 13px;
+  height: 13px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+/*
  * 状态标记。**三档分色**：跑着的是蓝、等人拍板的是暖色、炸了的是红，其余压成次要灰。
  *
  * 此前 `error` 与 `needs-input` 共用一种红——而那两件事要人做的动作完全不同：
@@ -631,7 +644,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 4px 0;
+  flex: none;
+  padding: 8px 0 0;
   border-top: 1px solid hsl(var(--border));
 }
 
@@ -692,16 +706,4 @@
   width: 260px;
   max-height: 60vh;
   overflow-y: auto;
-}
-
-.pluginNav {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-}
-
-.sider[data-collapsed='true'] .pluginNav {
-  align-items: center;
-  width: auto;
 }

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 let server: ViteDevServer;
@@ -41,15 +41,26 @@ async function openPage(): Promise<Page> {
   return page;
 }
 
-describe('插件页滚轮接力', () => {
-  it('鼠标停在没有溢出内容的卡片内部时仍能滚动页面', async () => {
+describe('插件页列表滚动', () => {
+  it('开关的指针命中区至少为 32px', async () => {
     const page = await openPage();
     try {
-      const card = page.locator('[data-capability="fixture-pinned"] .ant-card-body');
+      const box = await page.locator('[data-capability-toggle-target="plugin-2"]').boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(32);
+      expect(box?.height).toBeGreaterThanOrEqual(32);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('普通列表项不接管滚动，滚轮直接移动页面', async () => {
+    const page = await openPage();
+    try {
+      const row = page.locator('[data-capability="fixture-pinned"]');
       const scroll = page.locator('[data-plugin-scroll]');
-      expect(await card.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+      expect(await row.evaluate((el) => getComputedStyle(el).overflowY)).toBe('visible');
       expect(await scroll.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-      await card.hover();
+      await row.hover();
       await page.mouse.wheel(0, 350);
       await page.waitForFunction(
         () => (document.querySelector('[data-plugin-scroll]')?.scrollTop ?? 0) > 0,
@@ -60,42 +71,17 @@ describe('插件页滚轮接力', () => {
     }
   });
 
-  it('长卡片还有内容时先滚动内部内容', async () => {
+  it('长列表项完整展开，鼠标停在正文上仍滚动页面', async () => {
     const page = await openPage();
     try {
-      const card = page.locator('[data-capability="plugin-1"] .ant-card-body');
+      const row = page.locator('[data-capability="plugin-1"]');
       const scroll = page.locator('[data-plugin-scroll]');
-      expect(await card.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-      await card.hover();
-      await page.mouse.wheel(0, 100);
+      expect(await row.evaluate((el) => getComputedStyle(el).overflowY)).toBe('visible');
+      expect(await row.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+      await row.hover();
+      await page.mouse.wheel(0, 350);
       await page.waitForFunction(
-        () =>
-          (document.querySelector('[data-capability="plugin-1"] .ant-card-body')?.scrollTop ?? 0) >
-          0,
-      );
-      expect(await scroll.evaluate((el) => el.scrollTop)).toBe(0);
-    } finally {
-      await page.close();
-    }
-  });
-
-  it('长卡片到底后继续滚动页面', async () => {
-    const page = await openPage();
-    try {
-      const card = page.locator('[data-capability="plugin-1"] .ant-card-body');
-      const scroll = page.locator('[data-plugin-scroll]');
-      expect(await card.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-      await card.evaluate((el) => {
-        el.scrollTop = el.scrollHeight;
-      });
-      await card.hover();
-      // 连续滚动直到外层页面响应；浏览器可能先消耗卡片边界的亚像素余量。
-      await vi.waitFor(
-        async () => {
-          await page.mouse.wheel(0, 350);
-          expect(await scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-        },
-        { timeout: 3_000, interval: 100 },
+        () => (document.querySelector('[data-plugin-scroll]')?.scrollTop ?? 0) > 0,
       );
       expect(await scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
     } finally {

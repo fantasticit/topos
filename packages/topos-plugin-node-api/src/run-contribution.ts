@@ -11,6 +11,7 @@ import type {
   WorkspaceContext,
 } from '@topos/core';
 import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
+import type { PluginRunSummon } from './summon-provider.js';
 
 /**
  * 运行贡献可用的 owner-scoped 辅助模型调用面。
@@ -42,6 +43,12 @@ export interface PluginRunContext {
   readonly experts: ExpertSource;
   readonly expertPackages: readonly LoadedExpertPackage[];
   readonly selectedExpertPackageId?: string | undefined;
+  /** 本轮所属会话；组合根不在会话里装配时缺席。 */
+  readonly sessionId?: string | undefined;
+  /** 组合根进程的环境变量快照（只读）；插件按需取自己声明过的键与凭据。 */
+  readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
+  /** 这段对话带着谁（开放召唤引用，G4）；组合根不支持召唤时缺席。 */
+  readonly summon?: PluginRunSummon | undefined;
   /** 平台按沙箱权限档位授权给派生执行体的额外可写根；不给即没有额外授权。 */
   readonly delegatedWritableRootsByMode?:
     | {

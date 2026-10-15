@@ -71,12 +71,12 @@ function summonOf(value: unknown): value is SummonCard {
   const row = recordOf(value);
   return (
     row !== null &&
-    (row.kind === 'expert' || row.kind === 'team') &&
+    (row.kind === 'expert' || row.kind === 'group') &&
+    typeof row.provider === 'string' &&
     typeof row.id === 'string' &&
     typeof row.lead === 'string' &&
     strings(row.members) &&
-    strings(row.skills) &&
-    (row.source === 'package' || row.source === 'team-md')
+    strings(row.skills)
   );
 }
 

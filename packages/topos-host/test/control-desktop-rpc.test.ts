@@ -106,21 +106,28 @@ describe('桌面状态经控制面写下去', () => {
     });
   });
 
-  it('后台运行、桌宠独立运行与客户端通知经控制面保存，且不覆盖现有设置', async () => {
+  it('后台运行与客户端通知经控制面保存，且不覆盖现有设置', async () => {
     await withHost(async (host, home) => {
       await call(host, 'desktop.remember-workspace', { workspaceId: 'w1' });
       await call(host, 'desktop.remember-background', { enabled: true });
-      await call(host, 'desktop.remember-pet-independent', { enabled: true });
       await call(host, 'desktop.remember-client-notifications', { enabled: false });
 
       expect(readDesktopConfig(home)).toEqual(
         expect.objectContaining({
           workspaceId: 'w1',
           keepAwake: true,
-          petIndependent: true,
           clientNotifications: false,
         }),
       );
+    });
+  });
+
+  it('已移除的桌宠独立运行方法按未知方法拒绝，不写盘', async () => {
+    await withHost(async (host, home) => {
+      const reply = await call(host, 'desktop.remember-pet-independent', { enabled: true });
+
+      expect('error' in reply && reply.error.code).toBe(-32601);
+      expect(readDesktopConfig(home)).toEqual({});
     });
   });
 
@@ -133,20 +140,6 @@ describe('桌面状态经控制面写下去', () => {
       expect('result' in loaded ? loaded.result : null).toEqual(
         expect.objectContaining({ composerSendShortcut: 'enter' }),
       );
-    });
-  });
-
-  it('记忆设置不再由桌面专用 RPC 或桌面配置托管', async () => {
-    await withHost(async (host, home) => {
-      await call(host, 'desktop.remember-composer-shortcut', { shortcut: 'enter' });
-      const refused = await call(host, 'desktop.remember-memory-proposals', { enabled: true });
-
-      const config = readDesktopConfig(home);
-      expect(config.composerSendShortcut).toBe('enter');
-      expect(config).not.toHaveProperty('memoryProposals');
-      expect('error' in refused).toBe(true);
-      const loaded = await call(host, 'desktop.settings');
-      expect('result' in loaded ? loaded.result : null).not.toHaveProperty('memoryProposals');
     });
   });
 
@@ -185,8 +178,6 @@ describe('桌面状态经控制面写下去', () => {
         typeSize: 15,
         font: 'Sans',
         skinId: 'skin-1',
-        petVisible: false,
-        petScale: 4,
       });
     });
   });

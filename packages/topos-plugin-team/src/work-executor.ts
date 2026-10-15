@@ -1,5 +1,5 @@
-import type { AgentConfig, Tool } from '@topos/core';
-import { memberStatusEvent } from '@topos/core/protocol';
+import { openSessionLog, type AgentConfig, type Tool } from '@topos/core';
+import { memberFrameOf, memberStatusEvent } from './protocol/member-frames.js';
 import {
   createWorkSettler,
   workStoreFor,
@@ -16,6 +16,8 @@ import { MEMBER_ASSIGNEE_KIND, memberParamsOf } from './types.js';
 import { teamConfigOf, teamWorkContribution, type TeamRuntimeConfig } from './runtime.js';
 import type { MemberRegistry } from './member-registry.js';
 import { sameTeamWorkAttempt } from './work-attempt.js';
+import { withMemberCards } from './member-card-store.js';
+import { memberHistoryEventOf } from './member-history.js';
 
 function problem(config: Partial<AgentConfig>, message: string): void {
   config.events?.({
@@ -89,19 +91,40 @@ async function startMember(
       ? {}
       : { extraWritableRootsByMode: runtime.extraWritableRootsByMode }),
   });
+  /*
+   * 成员帧照发，随后发这一位的整张成员卡（实时卡实例，design §23.22）；卡按会话记底稿，团队名进卡
+   * 供界面读黑板。
+   */
+  const session = context.run.session;
+  const emit = withMemberCards(
+    config.events ?? (() => {}),
+    session.sessionId,
+    runtime.config.name,
+    /*
+     * 收尾时封存一张历史卡进团长会话日志（`member-history.ts`）：实时卡不进日志，重开会话靠它还原。
+     * 另开一份日志句柄写——这一位可能比团长那一轮活得久，那一轮的会话上下文那时已经收场。
+     */
+    (card) => {
+      void openSessionLog({ store: session.workspace.events, sessionId: session.sessionId })
+        .append([memberHistoryEventOf(card)])
+        .catch(() => undefined);
+    },
+  );
   let started;
   try {
-    started = await starter(item, { emit: config.events ?? (() => {}) });
+    started = await starter(item, { emit });
   } catch (error) {
     const member = memberParamsOf(item.assignee);
     if (member !== undefined && member !== '') {
-      config.events?.(
-        memberStatusEvent({
-          member,
-          workItemId: item.id,
-          status: 'failed',
-          reason: error instanceof Error ? error.message : String(error),
-        }),
+      emit(
+        memberFrameOf(
+          memberStatusEvent({
+            member,
+            workItemId: item.id,
+            status: 'failed',
+            reason: error instanceof Error ? error.message : String(error),
+          }),
+        ),
       );
     }
     throw error;

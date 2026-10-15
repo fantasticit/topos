@@ -22,12 +22,11 @@ const uiSrcDir = path.resolve(srcDir, '../../topos-ui/src');
 const CHROME_CSS = [
   'shared/ui/composer-menu.module.css',
   'features/launchpad/ui/asset-picker.module.css',
-  'features/conversation/ui/transcript/process-card.module.css',
+  'shared/ui/process-card.module.css',
   'features/conversation/ui/composer/app-composer.module.css',
   'app/shell/nav-item.module.css',
   'shared/ui/sidebar.module.css',
   'shared/ui/picker.module.css',
-  'features/conversation/ui/activity/team-board.module.css',
   'features/conversation/ui/requests/composer-answer.module.css',
 ];
 

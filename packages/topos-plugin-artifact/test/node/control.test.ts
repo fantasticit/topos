@@ -231,3 +231,56 @@ describe('Artifact 插件控制面', () => {
     }
   });
 });
+
+describe('通用文件来源列举（U15）', () => {
+  it('只交平台认得的条目字段，按会话 / 工作区 / 名称筛选并带上限与总数', async () => {
+    const one = await fixture();
+    try {
+      const first = await publish(one.context, 'notes.md', '一');
+      await publish(one.context, 'chart.csv', '二');
+      await publish(one.context, 'other.md', '三', 'text/plain', 'target');
+
+      const all = (await handleArtifactControl(one.context, 'library.file-list', {
+        limit: 10,
+      })) as { items: Record<string, unknown>[]; total: number };
+      const narrowed = await handleArtifactControl(one.context, 'library.file-list', {
+        workspaceId: 'source',
+        query: 'NOTES',
+        sessionId: 's1',
+        limit: 10,
+      });
+      const capped = await handleArtifactControl(one.context, 'library.file-list', { limit: 1 });
+
+      expect(all.total).toBe(3);
+      expect(Object.keys(all.items[0] ?? {}).sort()).toEqual(
+        [
+          'bytes',
+          'id',
+          'mediaType',
+          'name',
+          'runId',
+          'sessionId',
+          'typeLabel',
+          'updatedAt',
+          'workspaceId',
+        ].sort(),
+      );
+      expect(narrowed).toEqual({
+        total: 1,
+        items: [expect.objectContaining({ id: first.id, name: 'notes.md', workspaceId: 'source' })],
+      });
+      expect(capped).toMatchObject({ total: 3, items: [expect.any(Object)] });
+      expect(
+        await handleArtifactControl(one.context, 'library.file-explain', { id: first.id }),
+      ).toEqual({ state: 'available', text: expect.any(String), name: 'notes.md' });
+      expect(
+        await handleArtifactControl(one.context, 'library.file-explain', { id: 'absent' }),
+      ).toEqual({ state: 'missing', text: expect.any(String) });
+      await expect(
+        handleArtifactControl(one.context, 'library.file-list', { limit: 0 }),
+      ).rejects.toMatchObject({ code: 'INVALID_PARAMS' });
+    } finally {
+      one.dispose();
+    }
+  });
+});

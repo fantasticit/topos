@@ -1,7 +1,7 @@
 import { defaultWorkspaceRoot, openWorkspaceContext } from '@topos/core';
 import type { ToposHost } from './host.js';
 import { ensureSandboxRoot } from './sandbox-root.js';
-import { workspacePromptDirs } from './kernel-plugins.js';
+import { workspacePromptDirs } from './workspace-prompt-dirs.js';
 
 export async function createHostWorkspace(
   host: ToposHost,
@@ -16,7 +16,7 @@ export async function createHostWorkspace(
     ...(name === undefined ? {} : { name }),
     createIfMissing: true,
     root: target,
-    promptDirs: workspacePromptDirs(host, workspaceId),
+    promptDirs: workspacePromptDirs(host),
   });
   await ensureSandboxRoot(workspace);
   return workspace;

@@ -16,12 +16,14 @@ import {
   type AgentEventSink,
   AGENT_PRE_STEP,
   type Disposer,
+  type ClaimedEvent,
   type ModelVisibleEvent,
   type RunContext,
   type SessionLog,
 } from '@topos/core';
 import { maskBoundaryOf } from '@topos/core/extension';
 
+import { userMemoryDirOf, workspaceMemoryDirOf } from './paths.js';
 import { memoryContextDisplayEvent, memoryContextShouldDisplay } from './display.js';
 import {
   MEMORY_CONTEXT_EVENT,
@@ -180,8 +182,8 @@ export function createMemoryRepositoryPersistenceFor(
   const repository = createMemoryRepository({
     docs: runtime.docs,
     workspaceId: workspace.scope.workspaceId,
-    userMemoryDir: runtime.layout.user(workspace.scope.userId).memoryDir,
-    workspaceMemoryDir: workspace.scope.paths.memory,
+    userMemoryDir: userMemoryDirOf(runtime.layout.user(workspace.scope.userId)),
+    workspaceMemoryDir: workspaceMemoryDirOf(workspace.scope.paths),
     sessionRecords: state.records,
     sessionHistory: state.history,
     runRecords: [],
@@ -333,7 +335,7 @@ export function attachMemoryContext(options: AttachMemoryContextOptions): Dispos
  * 全新会话的第一步查询为空、一条记忆都注不进去；此后每一步都拿**上一轮**的
  * 问题去检索，命中默默变差。
  */
-function queryOf(inputs: readonly ModelVisibleEvent[]): string {
+function queryOf(inputs: readonly ClaimedEvent[]): string {
   return inputs
     .filter(
       (one): one is Extract<ModelVisibleEvent, { type: 'user.message' }> =>

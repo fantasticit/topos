@@ -12,6 +12,7 @@ import {
   selectModelProfile,
   upsertModelChannel,
   upsertModelProfile,
+  type ModelBindingSlot,
   type ModelChannel,
   type ModelDefaults,
   type ModelModality,
@@ -21,7 +22,7 @@ import {
 } from '@topos/core';
 
 import { HostError } from './errors.js';
-import { capabilityBlocksOf, type CapabilityBlock } from './host-capabilities.js';
+import { pluginModelSlots } from './plugin-model-slots.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
 import { listModelsFor, mutateModelDoc, readModelDoc, selectModelFor } from './model-doc.js';
 import type { ToposHost } from './host.js';
@@ -293,17 +294,15 @@ async function createMany(host: ToposHost, params: Record<string, unknown>) {
 function incompatibleReferences(
   doc: ModelProfileDoc,
   profile: ModelProfile,
-  blocks: readonly CapabilityBlock[],
+  slots: readonly ModelBindingSlot[],
 ): readonly string[] {
   const references: string[] = [];
   if (doc.currentId === profile.id && !isModelCompatible(profile, MAIN_MODEL_REQUIREMENTS)) {
     references.push('默认对话模型');
   }
-  for (const block of blocks) {
-    for (const slot of block.models ?? []) {
-      if (doc.bindings[slot.key] === profile.id && !isModelCompatible(profile, slot.requirements)) {
-        references.push(slot.label);
-      }
+  for (const slot of slots) {
+    if (doc.bindings[slot.key] === profile.id && !isModelCompatible(profile, slot.requirements)) {
+      references.push(slot.label);
     }
   }
   return references;
@@ -332,14 +331,12 @@ function incompatibleReferenceError(references: readonly string[]): HostError {
 function clearIncompatible(
   doc: ModelProfileDoc,
   profile: ModelProfile,
-  blocks: readonly CapabilityBlock[],
+  slots: readonly ModelBindingSlot[],
 ): ModelProfileDoc {
   const nextBindings = { ...doc.bindings };
-  for (const block of blocks) {
-    for (const slot of block.models ?? []) {
-      if (nextBindings[slot.key] === profile.id && !isModelCompatible(profile, slot.requirements)) {
-        delete nextBindings[slot.key];
-      }
+  for (const slot of slots) {
+    if (nextBindings[slot.key] === profile.id && !isModelCompatible(profile, slot.requirements)) {
+      delete nextBindings[slot.key];
     }
   }
   return {
@@ -363,15 +360,15 @@ async function updateProfile(host: ToposHost, params: Record<string, unknown>) {
           rpcCode: -32602,
         });
       }
-      const blocks = capabilityBlocksOf(host);
-      const references = incompatibleReferences(doc, profile, blocks);
+      const slots = pluginModelSlots(host);
+      const references = incompatibleReferences(doc, profile, slots);
       if (
         references.length > 0 &&
         (confirmed === undefined || !sameReferences(references, confirmed))
       ) {
         throw incompatibleReferenceError(references);
       }
-      const base = references.length === 0 ? doc : clearIncompatible(doc, profile, blocks);
+      const base = references.length === 0 ? doc : clearIncompatible(doc, profile, slots);
       return {
         doc: upsertModelProfile(base, profile),
         result: { id, clearedReferences: references },
@@ -403,7 +400,7 @@ export async function handleModel(
   params: Record<string, unknown>,
 ): Promise<unknown> {
   if (method === 'model.list') {
-    return listModelsFor(host.process.docs, capabilityBlocksOf(host));
+    return listModelsFor(host.process.docs, pluginModelSlots(host));
   }
   if (method === 'model.select') {
     return selectModelFor(host.process.docs, requiredString(params, 'profileId'));

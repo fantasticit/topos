@@ -36,7 +36,7 @@ function finished(
   interruptedBy?: string,
 ): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 9,
     ts: 9,

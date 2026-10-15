@@ -3,16 +3,17 @@
  *
  * ## 三条拦截器，坐三个位置
  *
- * | id | order | 挂在哪 | 为什么在这个位置 |
+ * | id | 座次（order） | 挂在哪 | 为什么在这个位置 |
  * |---|---|---|---|
- * | `spill` | 20 | `tools.post-execute` | 截断要发生在结果进上下文之前，与注入无关 |
- * | `context-compaction` | 25 | `agent.pre-step` | **必须排在三条注入之前**：它遮蔽历史 |
- * | `context-pressure` | 60 | `agent.request` | 请求已装配、即将发出——它报的就是那一份 |
+ * | `spill` | `output-transform`（20） | `tools.post-execute` | 截断要发生在结果进上下文之前，与注入无关 |
+ * | `context-compaction` | `history-rewrite`（25） | `agent.pre-step` | **必须排在三个注入座位之前**：它遮蔽历史 |
+ * | `context-pressure` | `request-observe`（60） | `agent.request` | 请求已装配、即将发出——它报的就是那一份 |
  *
  * 后两条是**同一块能力的两半，位置恰好相反**。压缩那一半靠 `order` 排（它与三条
  * 注入同挂一个拦截点），数字一律引 core 的 `RUN_INTERCEPTOR_ORDERS`：那是一条
- * **跨包**约束（中间夹着 `@topos/plugin-memory` 的注入，order 40），自带数字等于
- * 让一条跨包约束有两个出处。
+ * **跨包**约束（中间夹着别的插件坐的三个注入座位，30/40/50），自带数字等于
+ * 让一条跨包约束有两个出处。跨包的那条次序由验收包在全部官方插件激活后断言
+ * （`topos-plugin-acceptance/test/catalog/interceptor-seating.test.ts`）。
  *
  * 估算那一半**已经不靠数字了**：它搬到了 `agent/request`，而那个拦截点整个派发在
  * `agent/pre-step` 之后——"排在三条注入之后"从此是结构，不是约定。搬家的理由是
@@ -40,7 +41,7 @@ import { contextConfigOf, spillConfigOf } from './runtime.js';
 import { attachSpillPolicy } from './spill-policy.js';
 
 /** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
-export const CONTEXT_PLUGIN_ID = '@topos/plugin-context';
+export { CONTEXT_PLUGIN_ID } from './events.js';
 
 /**
  * 溢出策略：注册在进程级总线上，一次运行一份，跑完就摘。
@@ -160,15 +161,19 @@ function attachContextPressureHook({ run, config }: RunInterceptorContext): Disp
 }
 
 export const CONTEXT_RUN_INTERCEPTORS = Object.freeze([
-  Object.freeze({ id: 'spill', order: RUN_INTERCEPTOR_ORDERS.spill, attach: attachSpill }),
+  Object.freeze({
+    id: 'tool-output-spill',
+    order: RUN_INTERCEPTOR_ORDERS['output-transform'],
+    attach: attachSpill,
+  }),
   Object.freeze({
     id: 'context-compaction',
-    order: RUN_INTERCEPTOR_ORDERS['context-compaction'],
+    order: RUN_INTERCEPTOR_ORDERS['history-rewrite'],
     attach: attachContextCompaction,
   }),
   Object.freeze({
     id: 'context-pressure',
-    order: RUN_INTERCEPTOR_ORDERS['context-pressure'],
+    order: RUN_INTERCEPTOR_ORDERS['request-observe'],
     attach: attachContextPressureHook,
   }),
 ]);

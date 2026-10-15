@@ -32,6 +32,7 @@ function open(overrides: Partial<Parameters<typeof CommandPalette>[0]> = {}) {
         { id: 'w-2', name: '供应链' },
       ]}
       files={[{ id: 'f-1', name: '绩效校准说明.md', workspaceId: 'w-1' }]}
+      filesTitle="我的文件"
       busy={false}
       scheme="light"
       onAction={onAction}

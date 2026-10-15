@@ -2,11 +2,16 @@ import type { SessionEvent } from '@topos/core';
 import type { AgentEvent, ToolKind } from '@topos/core/protocol';
 import { externalFileMessage, externalFilePaths } from './file-message.js';
 import type { ExternalPresentationOptions } from './live-presentation.js';
-import { externalMessageEvent } from './conversation-message.js';
+import { externalMessageEvent, speakerOfTask, speechFieldsOf } from './conversation-message.js';
 import { createProviderPresentation, providerThought } from './presentation.js';
 import type { ProviderEvent } from './ports.js';
 import { taskAtInstruction } from './task-directory.js';
 import type { ExternalTask, TaskEvent } from './task-types.js';
+import {
+  EXTERNAL_FILES_RESTORED_EVENT,
+  EXTERNAL_RESULT_EVENT,
+  externalPresentedFrameOf,
+} from './session-events.js';
 
 /** 从任务日志补齐展示事实；只通过宿主提供的持久化与文件端口产生副作用。 */
 export async function restorePresentationFiles(
@@ -25,12 +30,15 @@ export async function restorePresentationFiles(
   }
   const succeeded = await restoreRecordedFiles(task, records, logged, port);
   if (succeeded) {
+    // 恢复标记只给本插件自己回读：不进模型、不上屏。
     await owner.log.append([
       {
         type: 'extension',
-        extType: 'topos.external-agent.files-restored-v9',
+        extType: EXTERNAL_FILES_RESTORED_EVENT,
         at: Date.now(),
         payload: { taskId: task.id },
+        modelProjection: { version: 1, kind: 'none' },
+        uiPresentation: { version: 1, kind: 'none' },
       },
     ]);
   }
@@ -40,7 +48,7 @@ function hasRecoveryMarker(task: ExternalTask, logged: readonly SessionEvent[]):
   return logged.some(
     (value) =>
       value.type === 'extension' &&
-      value.extType === 'topos.external-agent.files-restored-v9' &&
+      value.extType === EXTERNAL_FILES_RESTORED_EVENT &&
       value.payload.taskId === task.id,
   );
 }
@@ -111,10 +119,7 @@ function presentationMapper(
 function startedToolCalls(logged: readonly SessionEvent[]): Set<string> {
   return new Set(
     logged.flatMap((event) => {
-      if (event.type !== 'extension' || event.extType !== 'topos.external-agent.frame') {
-        return [];
-      }
-      const frame = event.payload.event as AgentEvent;
+      const frame = externalPresentedFrameOf(event)?.event;
       return frame?.type === 'tool.started' ? [frame.callId] : [];
     }),
   );
@@ -140,7 +145,7 @@ function interruptedFrames(
       events.push(
         externalMessageEvent(
           id,
-          task.profile.name,
+          speakerOfTask(task, id.split(':')[0]),
           externalFileMessage(text),
           true,
           true,
@@ -190,7 +195,7 @@ function settledInstructions(
       .map(({ event }) => event.instructionId),
     ...logged.flatMap((value) =>
       value.type === 'extension' &&
-      value.extType === 'topos.external-agent.result' &&
+      value.extType === EXTERNAL_RESULT_EVENT &&
       value.payload.taskId === task.id &&
       (typeof value.payload.instructionId === 'string' || value.payload.instructionId === undefined)
         ? [value.payload.instructionId]
@@ -228,16 +233,13 @@ function interruptedStateFrames(
 ): AgentEvent[] {
   const ids = new Set<string>();
   for (const frame of taskFrames(task, logged)) {
-    if (frame.type !== '$unknown' || typeof frame.payload !== 'object' || frame.payload === null) {
-      continue;
-    }
-    const id = (frame.payload as Record<string, unknown>).messageId;
-    if (typeof id === 'string' && id.endsWith(':__topos_state') && !finished.has(id)) {
+    const id = speechFieldsOf(frame)?.messageId;
+    if (id !== undefined && id.endsWith(':__topos_state') && !finished.has(id)) {
       ids.add(id);
     }
   }
   return [...ids].map((id) =>
-    externalMessageEvent(id, task.profile.name, '', true, true, 'cancelled'),
+    externalMessageEvent(id, speakerOfTask(task, id.split(':')[0]), '', true, true, 'cancelled'),
   );
 }
 
@@ -270,7 +272,7 @@ function thinkingFrames(
       : [
           externalMessageEvent(
             messageId,
-            task.profile.name,
+            speakerOfTask(task, id),
             chunks.join(''),
             true,
             true,
@@ -283,43 +285,22 @@ function thinkingFrames(
 
 function taskFrames(task: ExternalTask, logged: readonly SessionEvent[]): AgentEvent[] {
   return logged.flatMap((value) => {
-    if (
-      value.type !== 'extension' ||
-      value.extType !== 'topos.external-agent.frame' ||
-      value.payload.taskId !== task.id
-    ) {
-      return [];
-    }
-    return [value.payload.event as AgentEvent];
+    const presented = externalPresentedFrameOf(value);
+    return presented?.taskId === task.id ? [presented.event] : [];
   });
 }
 
 function finishedThinkingMessages(logged: readonly SessionEvent[]): Set<unknown> {
   return new Set(
     logged.flatMap((event) => {
-      if (event.type !== 'extension' || event.extType !== 'topos.external-agent.frame') {
-        return [];
-      }
-      const frame = event.payload.event as AgentEvent;
-      if (
-        frame?.type !== '$unknown' ||
-        typeof frame.payload !== 'object' ||
-        frame.payload === null
-      ) {
-        return [];
-      }
-      const payload = frame.payload as Record<string, unknown>;
-      return payload.channel === 'thinking' && payload.done === true ? [payload.messageId] : [];
+      const frame = externalPresentedFrameOf(event)?.event;
+      const speech = frame === undefined ? undefined : speechFieldsOf(frame);
+      return speech?.thinking === true && speech.done ? [speech.messageId] : [];
     }),
   );
 }
 
 function finishedMessageId(frame: AgentEvent): string | undefined {
-  if (frame.type !== '$unknown' || typeof frame.payload !== 'object' || frame.payload === null) {
-    return undefined;
-  }
-  const payload = frame.payload as Record<string, unknown>;
-  return payload.done === true && typeof payload.messageId === 'string'
-    ? payload.messageId
-    : undefined;
+  const speech = speechFieldsOf(frame);
+  return speech?.done === true ? speech.messageId : undefined;
 }

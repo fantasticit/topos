@@ -2,11 +2,9 @@
  * `@topos/plugin-context` —— 上下文管理：溢出、压缩、临近提醒。
  *
  * 它此前是 `@topos/core` 的 `src/context/` + `src/tools/blob-read.ts` +
- * `prompts/36-context.md`。外置之后 core 那边留下的只有**词汇表**：
- * `CompactionSummaryEvent` / `CompactionStartedEvent` / `CompactionFinishedEvent`
- * 已经冻进 v1、已经写进历史会话日志，搬走它们等于改一次线上契约（协调裁决二）；
- * 协议事件 `context.pressure` 同理，留在 `protocol/`。
- * **一条实现、一条投影规则、一个 `attach` 都没留下。**
+ * `prompts/36-context.md`。硬切（design §23）之后 core 连**词汇表**也不留：
+ * 压缩的三条会话事件是本包命名空间下的扩展事件（`events.ts`，判定写入时内联封存），
+ * 临近上限的提醒是一条平台通用的 `notice`。**一条实现、一个类型、一个 `attach` 都没留下。**
  *
  * ## 这一层的共同形态是「策略」
  *
@@ -41,9 +39,11 @@ export { estimateContextTokens, type EstimatableMessage, type TokenEstimate } fr
 
 export {
   CONTEXT_LIMIT_ASSUMED_CODE,
+  CONTEXT_PRESSURE_CODE,
   DEFAULT_PRESSURE_THRESHOLDS,
   PRESSURE_ESTIMATE_FAILED_CODE,
   attachContextPressure,
+  pressureNotice,
   type ContextLimitSource,
   type ContextPressureOptions,
   type PressureHistorySource,
@@ -80,7 +80,22 @@ export {
   type AutoCompactionOptions,
 } from './auto-compact.js';
 
-export { COMPACTION_SUMMARY_EVENT, projectCompactionSummary } from './events.js';
+export {
+  COMPACTION_FINISHED_EVENT,
+  COMPACTION_OUTCOMES,
+  COMPACTION_STARTED_EVENT,
+  COMPACTION_SUMMARY_EVENT,
+  compactionFinishedEvent,
+  compactionFinishedOf,
+  compactionStartedEvent,
+  compactionStartedOf,
+  compactionSummaryEvent,
+  compactionSummaryOf,
+  type CompactionFinished,
+  type CompactionOutcome,
+  type CompactionStarted,
+  type CompactionSummary,
+} from './events.js';
 
 export {
   BLOB_END_NOTE,

@@ -44,6 +44,11 @@ import type { SubagentRegistry } from './registry.js';
 import { SubagentError, subagentParamsOf } from './types.js';
 
 export const SUBAGENT_TOOL_NAMES = ['subagent_start', 'subagent_wait', 'subagent_experts'] as const;
+
+/** 派出子代理的那件工具：卡片吸收的就是它的工具卡。 */
+export const SUBAGENT_START_TOOL = SUBAGENT_TOOL_NAMES[0];
+/** 等待子代理收尾的那件工具：它的工具卡由同键吸收卡接替（`tool-cards.ts`）。 */
+export const SUBAGENT_WAIT_TOOL = SUBAGENT_TOOL_NAMES[1];
 export type SubagentToolName = (typeof SUBAGENT_TOOL_NAMES)[number];
 
 /** 并发容器项的标识与标题。**固定标识**：同一次会话里复用同一个容器，不是每次新建一个。 */
@@ -126,6 +131,10 @@ export interface SubagentToolsOptions {
   readonly ask?: InputResponder | undefined;
   /** 本次运行的中止信号，透传给应答通道。不给就等于用户按停之后那道题还挂着。 */
   readonly signal?: AbortSignal | undefined;
+  /** 这份入参属于哪次调用（卡片吸收工具卡用）。不给即卡片不吸收。 */
+  readonly callIdOf?: ((input: unknown) => string | undefined) | undefined;
+  /** 账本将要起这名子代理：它由哪次调用派出。 */
+  readonly dispatched?: ((subagentId: string, callId: string | undefined) => void) | undefined;
 }
 
 const START_SCHEMA: ToolInputSchema = {
@@ -675,7 +684,7 @@ function startTool(options: SubagentToolsOptions): Tool {
       '不要换个说法重试，先按他给的理由改写 task。',
     inputSchema: START_SCHEMA,
     kind: 'other',
-    name: 'subagent_start',
+    name: SUBAGENT_START_TOOL,
     async execute(input: unknown): Promise<ToolResult> {
       const expert = stringField(input, 'expert');
       const task = stringField(input, 'task');
@@ -735,8 +744,10 @@ function startTool(options: SubagentToolsOptions): Tool {
           if (blocked !== undefined) {
             return toolFailure('invalid-input', blocked);
           }
+          const id = options.newId();
+          options.dispatched?.(id, options.callIdOf?.(input));
           const running = await options.registry.start({
-            id: options.newId(),
+            id,
             expert,
             task,
             parentId: SUBAGENT_CONTAINER_ID,

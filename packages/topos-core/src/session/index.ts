@@ -17,14 +17,12 @@ export type {
   AssistantMessageEvent,
   BlobBlock,
   BookkeepingEvent,
-  CompactionSummaryEvent,
   ExtensionEvent,
+  ExtensionMetric,
   InvariantMode,
   InvariantReport,
   InvariantViolation,
   InvariantViolationCode,
-  MemoryInjectedEvent,
-  MemoryScope,
   MessageAttachment,
   MessageOrigin,
   ModelContentBlock,
@@ -49,12 +47,10 @@ export type {
   ToolResultEvent,
   ToolUseBlock,
   UserMessageEvent,
-  WorkInjectedEvent,
 } from './types.js';
 export {
   INVARIANT_MODES,
   INVARIANT_VIOLATION_CODES,
-  MEMORY_SCOPES,
   MODEL_ROLES,
   MODEL_VISIBLE_EVENT_TYPES,
   isModelVisible,
@@ -139,3 +135,12 @@ export type {
   ModelRequestAssemblerOptions,
 } from './request.js';
 export { createModelRequestAssembler } from './request.js';
+export {
+  SESSION_HOLDER_EVENT,
+  SESSION_HOLDER_UNAVAILABLE_CODE,
+  sessionHolderNotice,
+  type SessionHolderNotice,
+  type SessionHolderStanding,
+  sessionHolderEvent,
+  sessionHolderOf,
+} from './session-holder.js';

@@ -65,7 +65,7 @@ describe('桌面后台偏好恢复', () => {
     window.__TAURI_INTERNALS__ = { invoke };
 
     try {
-      const ports = desktopPreferencePortsOf(bridge, dispatch, []);
+      const ports = desktopPreferencePortsOf(bridge, dispatch);
       await expect(ports.onSaveKeepAwake?.(false)).rejects.toThrow('REMEMBER_FAILED');
     } finally {
       delete window.__TAURI_INTERNALS__;

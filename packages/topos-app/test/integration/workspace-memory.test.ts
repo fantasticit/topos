@@ -67,9 +67,6 @@ describe('重开时回到上次那个工作区', () => {
     const methods = host.calls.map((call) => call.method);
     expect(methods).toContain('session.list');
     expect(methods).toContain('expert.list');
-    expect(methods).not.toContain('workflow.list');
-    expect(methods).not.toContain('workflow.read');
-    expect(methods).not.toContain('workflow.write');
     expect(hydrates.some((action) => Object.hasOwn(action, 'workflows'))).toBe(false);
     expect(state.experts).toEqual([{ name: 'memory-expert', description: '来自当前工作区' }]);
   });
@@ -126,10 +123,10 @@ describe('在 app 里新建工作区', () => {
   it('挑了文件夹时把它作为 root 一起发出去', async () => {
     const host = hostWithMemory();
 
-    await createWorkspace(host, 'myproject', () => undefined, 'D:\\work\\myproject');
+    await createWorkspace(host, 'myproject', () => undefined, 'D:\\projects\\myproject');
 
     const created = host.calls.find((call) => call.method === 'workspace.create');
-    expect(created?.params?.root).toBe('D:\\work\\myproject');
+    expect(created?.params?.root).toBe('D:\\projects\\myproject');
   });
 
   /** 没挑文件夹时**不带这个键**——送一个 undefined 与"用缺省"在协议上不是一回事。 */

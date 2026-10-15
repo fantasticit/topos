@@ -62,9 +62,6 @@ describe('切换工作区', () => {
     for (const method of ['session.list', 'expert.list']) {
       expect(methods).toContain(method);
     }
-    for (const method of ['workflow.list', 'workflow.read', 'workflow.write']) {
-      expect(methods).not.toContain(method);
-    }
     expect(state.experts).toEqual([
       { name: 'workspace-expert', description: '来自切换后的工作区' },
     ]);
@@ -75,19 +72,20 @@ describe('切换工作区', () => {
    *
    * 两条理由，各自独立：
    *
-   *  1. `library.search-all` 是**跨工作区**的（宿主遍历这个用户的每一个空间，每行自带
+   *  1. 资料库的全量列举是**跨工作区**的（宿主遍历这个用户的每一个空间，每行自带
    *     `workspaceId`）。切一个空间它答出来的是同一份——把它和技能、专家归成一类，
    *     等于用一次全量拉取去"刷新"一样根本不随工作区变的东西。
    *  2. 那一次全量实测答出 32532 行、13.4 MB，而开场没有任何消费者：转录与输入区要的
-   *     是当前会话那几件（`use-session-library.ts`），资料库那一页进页会自己重拉
-   *     （`AppLibrary` 挂载时那一下）。
+   *     是当前会话那几件（`use-session-files.ts`），「我的文件」那一页进页会自己重拉
+   *     （它现在是文件来源 owner 自己的页面）。
    */
   it('资料库不在这一列——它是跨工作区的，切空间答出来的是同一份', async () => {
     const host = pluginAwareHost();
 
     await loadWorkspaceScope(host, 'ws-b', () => undefined);
 
-    expect(methodsOf(host)).not.toContain('library.search-all');
+    // 切空间这一列里根本不该有插件控制调用：文件来源只按当前会话问。
+    expect(methodsOf(host)).not.toContain('plugin.call');
   });
 
   it('**每一问都带上 workspaceId**：只靠 host 记住选中项，并发切换会串台', async () => {

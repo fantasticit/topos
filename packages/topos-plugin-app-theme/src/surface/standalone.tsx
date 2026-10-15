@@ -1,3 +1,5 @@
+import 'antd/dist/reset.css';
+import '@topos/ui/shared/theme/tokens.css';
 import {
   Button,
   ColorPicker,
@@ -7,14 +9,14 @@ import {
   Select,
   Slider,
   Switch,
-  Upload,
 } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
+import { useColorScheme } from '@topos/ui/shared/theme/use-scheme.js';
 
-import { themePackFromImage } from './image-theme.js';
 import {
   appearanceSnapshotOf,
   type AppearanceSurfaceSnapshot,
@@ -30,8 +32,8 @@ import {
   themePackWithoutOverlay,
   type SurfaceOverlayPatch,
 } from './theme-pack.js';
-import { ThemePreview } from './theme-preview.js';
 import { saveAndInstallThemePack } from './theme-install.js';
+import { SchemeSection, ThemeCatalog } from './theme-catalog.js';
 import './standalone.css';
 
 const TYPE_SIZES = [12, 14, 15, 16, 17, 18, 20, 22];
@@ -49,7 +51,20 @@ function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message.trim() !== '' ? error.message : fallback;
 }
 
-function AppearanceSurface(props: { readonly client: PluginSurfaceClient }) {
+/** embedded 控件跟随宿主已渲染档位；独立页才以自己的快照为准。 */
+export function controlSchemeOf(
+  inheritHostTheme: boolean,
+  hostScheme: SurfaceAppearance['scheme'],
+  currentScheme: SurfaceAppearance['scheme'],
+): SurfaceAppearance['scheme'] {
+  return inheritHostTheme ? hostScheme : currentScheme;
+}
+
+function AppearanceSurface(props: {
+  readonly client: PluginSurfaceClient;
+  readonly inheritHostTheme: boolean;
+}) {
+  const hostScheme = useColorScheme();
   const [snapshot, setSnapshot] = useState<AppearanceSurfaceSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -84,140 +99,53 @@ function AppearanceSurface(props: { readonly client: PluginSurfaceClient }) {
       setError(messageOf(reason, '主题未能保存。请稍后重试。')),
     );
   };
+  const controlScheme = controlSchemeOf(props.inheritHostTheme, hostScheme, current.scheme);
   return (
-    <main>
-      <header>
-        <h1>外观</h1>
-        <p>主题、壁纸、字体与动效</p>
-      </header>
-      {error === null ? null : (
-        <div role="alert" className="error">
-          {error}
-        </div>
-      )}
-      <SchemeSection current={current} apply={apply} />
-      <ThemePacks
-        client={props.client}
-        current={current}
-        packs={snapshot.themePacks}
-        apply={apply}
-        install={savePack}
-        onRemove={(id) => {
-          const next = removedThemePack(snapshot, id);
-          setSnapshot(next);
-          if (next.appearance.themeId !== current.themeId) {
-            void props.client
-              .call('appearance.applyTheme', { appearance: next.appearance })
-              .catch((reason: unknown) =>
-                setError(messageOf(reason, '外观设置未能保存。请稍后重试。')),
-              );
-          }
-        }}
-        onError={setError}
-      />
-      {currentPack === undefined || !hasWallpaper(currentPack) ? null : (
-        <OverlaySection
-          client={props.client}
-          pack={currentPack}
-          scheme={current.scheme}
-          onDraft={(pack) =>
-            setSnapshot((value) => (value === null ? value : installedThemePack(value, pack)))
-          }
-          onCommit={savePack}
-        />
-      )}
-      <TypographySection current={current} apply={apply} />
-    </main>
-  );
-}
-
-function SchemeSection(props: {
-  readonly current: SurfaceAppearance;
-  readonly apply: (patch: Partial<SurfaceAppearance>) => void;
-}) {
-  return (
-    <section>
-      <h2>主题</h2>
-      <Segmented
-        value={props.current.scheme}
-        options={[
-          { value: 'light', label: '浅色' },
-          { value: 'dark', label: '深色' },
-        ]}
-        onChange={(scheme) => props.apply({ scheme: scheme as SurfaceAppearance['scheme'] })}
-      />
-    </section>
-  );
-}
-
-function ThemePacks(props: {
-  readonly client: PluginSurfaceClient;
-  readonly current: SurfaceAppearance;
-  readonly packs: readonly SurfaceThemePack[];
-  readonly apply: (patch: Partial<SurfaceAppearance>) => void;
-  readonly install: (pack: SurfaceThemePack) => void;
-  readonly onRemove: (id: string) => void;
-  readonly onError: (message: string) => void;
-}) {
-  const remove = (pack: SurfaceThemePack) => {
-    void props.client
-      .callControl('theme.skin.remove', { id: pack.id })
-      .then(() => props.onRemove(pack.id))
-      .catch((reason: unknown) => props.onError(messageOf(reason, '主题未能删除。')));
-  };
-  return (
-    <section>
-      <h2>样式</h2>
-      <div className="theme-grid">
-        {props.packs.map((pack) => (
-          <div
-            className="theme-card"
-            data-active={String(pack.id === props.current.themeId)}
-            key={pack.id}
-          >
-            <Button type="text" onClick={() => props.apply({ themeId: pack.id })}>
-              <ThemePreview pack={pack} />
-              <span>{pack.name}</span>
-            </Button>
-            {pack.origin === 'user' ? (
-              <Button type="text" size="small" onClick={() => remove(pack)}>
-                删除
-              </Button>
-            ) : null}
+    <ConfigProvider theme={antdTheme(controlScheme, current.typeSize)}>
+      <main data-appearance-theme-context={props.inheritHostTheme ? 'host' : 'standalone'}>
+        <header>
+          <h1>外观</h1>
+          <p>主题、壁纸、字体与动效</p>
+        </header>
+        {error === null ? null : (
+          <div role="alert" className="error">
+            {error}
           </div>
-        ))}
-        <Upload
-          accept="image/*"
-          maxCount={1}
-          showUploadList={false}
-          beforeUpload={(file) => {
-            void themePackFromImage(file, props.current.scheme).then((pack) => {
-              if (pack !== undefined) {
-                props.install(pack);
-              }
-            });
-            return false;
+        )}
+        <SchemeSection current={current} apply={apply} />
+        <ThemeCatalog
+          client={props.client}
+          current={current}
+          packs={snapshot.themePacks}
+          apply={apply}
+          install={savePack}
+          onRemove={(id) => {
+            const next = removedThemePack(snapshot, id);
+            setSnapshot(next);
+            if (next.appearance.themeId !== current.themeId) {
+              void props.client
+                .call('appearance.applyTheme', { appearance: next.appearance })
+                .catch((reason: unknown) =>
+                  setError(messageOf(reason, '外观设置未能保存。请稍后重试。')),
+                );
+            }
           }}
-        >
-          <Button>从图片创建</Button>
-        </Upload>
-        <Upload
-          accept="application/json,.json"
-          maxCount={1}
-          showUploadList={false}
-          beforeUpload={(file) => {
-            void file
-              .text()
-              .then((text) => JSON.parse(text) as SurfaceThemePack)
-              .then(props.install)
-              .catch(() => props.onError('主题包无法安装。请检查文件格式后重试。'));
-            return false;
-          }}
-        >
-          <Button>安装主题包</Button>
-        </Upload>
-      </div>
-    </section>
+          onError={setError}
+        />
+        {currentPack === undefined || !hasWallpaper(currentPack) ? null : (
+          <OverlaySection
+            client={props.client}
+            pack={currentPack}
+            scheme={current.scheme}
+            onDraft={(pack) =>
+              setSnapshot((value) => (value === null ? value : installedThemePack(value, pack)))
+            }
+            onCommit={savePack}
+          />
+        )}
+        <TypographySection current={current} apply={apply} />
+      </main>
+    </ConfigProvider>
   );
 }
 
@@ -394,19 +322,32 @@ function NumberSetting(props: {
   );
 }
 
-export async function mount(element: HTMLElement): Promise<void> {
-  const client = await connectPluginSurface('appearance-settings');
-  createRoot(element).render(
+export async function mountAppearanceSurface(
+  element: HTMLElement,
+  providedClient?: PluginSurfaceClient,
+): Promise<() => void> {
+  const ownsClient = providedClient === undefined;
+  const client = providedClient ?? (await connectPluginSurface('appearance-settings'));
+  const root = createRoot(element);
+  root.render(
     <ConfigProvider locale={zhCN}>
-      <AppearanceSurface client={client} />
+      <AppearanceSurface client={client} inheritHostTheme={providedClient !== undefined} />
     </ConfigProvider>,
   );
+  return () => {
+    root.unmount();
+    if (ownsClient) {
+      client.close();
+    }
+  };
 }
 
-const root = document.querySelector<HTMLElement>('#root');
-if (root !== null) {
-  void mount(root).catch(() => {
-    root.dataset.surfaceState = 'failed';
-    root.textContent = '外观设置暂时无法打开。请检查插件状态后重试。';
+const element = document.querySelector<HTMLElement>(
+  '[data-plugin-standalone="appearance-settings"]',
+);
+if (element !== null) {
+  void mountAppearanceSurface(element).catch(() => {
+    element.dataset.surfaceState = 'failed';
+    element.textContent = '外观设置暂时无法打开。请检查插件状态后重试。';
   });
 }

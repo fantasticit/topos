@@ -18,6 +18,8 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { MEMBER_WAKEUP_EVENT } from '@/events';
+
 import { createMemberStarter } from '@/member';
 import { createMemberRegistry, type MemberRegistry } from '@/member-registry';
 import {
@@ -258,7 +260,7 @@ describe('运行的收场条件：模型说完了，且这次派出去的人都�
 
     // 只有"运行还活着"时那一次唤醒才变得成模型请求——请求数就是有区分力的那一层。
     expect(fixture.transport.requests.length).toBe(2);
-    const woken = textOfSource(fixture.transport.requests[1], 'member.wakeup');
+    const woken = textOfSource(fixture.transport.requests[1], MEMBER_WAKEUP_EVENT);
     expect(woken).toContain('w1');
     expect(woken).toContain('blackboard_read');
     // 唤醒是**信号不是管道**：结论只在黑板上（D5 不动）。
@@ -272,9 +274,12 @@ describe('运行的收场条件：模型说完了，且这次派出去的人都�
      * 它就是一段模型可见却未被记录的内容，不变量当场破功——而只断言"有这条事件"
      * 对那种写法完全免疫。
      */
-    const logged = (await fixture.records()).find((event) => event.type === 'member.wakeup');
-    expect(logged).toMatchObject({ member: '撰稿', workItemId: 'w1', status: 'completed' });
-    expect(woken).toBe((logged as { text: string }).text);
+    const logged = (await fixture.records()).find(
+      (event) => event.type === 'extension' && event.extType === MEMBER_WAKEUP_EVENT,
+    );
+    const payload = (logged as { payload?: { text?: string } } | undefined)?.payload;
+    expect(payload).toMatchObject({ member: '撰稿', workItemId: 'w1', status: 'completed' });
+    expect(woken).toBe(payload?.text);
   }, 30_000);
 
   /**

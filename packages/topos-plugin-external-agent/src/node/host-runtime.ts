@@ -4,10 +4,12 @@ import type { ProcessContext, WorkspaceContext } from '@topos/core';
 import type { DuplexProcess, ProcessLaunch, ProcessSupervisor } from '@topos/plugin-node-api';
 
 import { createExternalAdapters } from '../adapters.js';
+import { createExternalFileLibrary, type ExternalFileLibrary } from '../file-library.js';
 import { readExternalConfig } from '../config.js';
 import { createConversationSubmitter } from '../conversation.js';
 import { createDirectSubmitter } from '../direct.js';
 import { resumeExternalDelivery } from '../delivery-resolution.js';
+import type { MemberActivityRouter } from '../member-activity.js';
 import { createExternalMemberTaskRunner } from '../member-task-runner.js';
 import { createExternalMonitor } from '../monitor.js';
 import { createExternalProfileQueries } from '../profile-queries.js';
@@ -62,9 +64,32 @@ export interface ExternalOwnedRuntimeOptions extends ServicePorts {
   readonly openWorkspace: (workspaceId: string) => Promise<WorkspaceContext>;
   readonly abortConversations: () => void | Promise<void>;
   readonly recoveryFailed: (taskId: string, error: unknown) => void;
-  readonly presentationRecovery: ExternalPresentationRecoveryPort;
+  /** 会话呈现由本插件经平台呈现端口自建（`session-presentation.ts`）；缺席即不恢复过程帧。 */
+  readonly presentationRecovery?: ExternalPresentationRecoveryPort | undefined;
   readonly createConversationChild: (request: ConversationCommand) => Promise<string>;
+  /** 成员任务的过程流出口（`member-activity.ts`）；呈现端口缺席（命令行）时没有。 */
+  readonly memberActivity?: MemberActivityRouter | undefined;
 }
+
+/** 呈现之外的全部端口：本插件拼上会话输入（`session-input/`）之后交给呈现那一层。 */
+export type ExternalRuntimeBaseOptions = Omit<
+  ExternalOwnedRuntimeOptions,
+  | 'publishedMessage'
+  | 'observeExecution'
+  | 'resultReady'
+  | 'presentationRecovery'
+  | 'memberActivity'
+>;
+
+/**
+ * 组合根交来的那一半：会话与工作区打开、审计、工作项帧等宿主 I/O。呈现（过程帧、结论
+ * 回显、恢复）经平台呈现端口自建；任务状态汇报、交接授权与对话收场经平台会话控制端口
+ * 自建（`session-input/`），都不再由宿主实现。
+ */
+export type ExternalRuntimeHostOptions = Omit<
+  ExternalRuntimeBaseOptions,
+  'notify' | 'authorizeHandoff' | 'abortConversations' | 'createConversationChild'
+>;
 
 function externalProfileQueries(
   options: ExternalOwnedRuntimeOptions,
@@ -128,10 +153,13 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     audit: options.audit,
   });
   const profiles = async () => (await readExternalConfig(options.context.docs)).profiles;
+  const presentationRecovery = options.presentationRecovery;
   const recovery = createExternalRecovery(() =>
-    recoverExternalPresentation(service.manager, options.presentationRecovery, (task, error) =>
-      options.recoveryFailed(task.id, error),
-    ),
+    presentationRecovery === undefined
+      ? service.manager.recover()
+      : recoverExternalPresentation(service.manager, presentationRecovery, (task, error) =>
+          options.recoveryFailed(task.id, error),
+        ),
   );
   const queries = externalProfileQueries(options, supervisor, environment);
   let quiescing: Promise<void> | undefined;
@@ -149,7 +177,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     ...service,
     monitor,
     adapters,
-    memberTaskRunner: createExternalMemberTaskRunner(service.manager),
+    memberTaskRunner: createExternalMemberTaskRunner(service.manager, options.memberActivity),
     openSession: sessions.open,
     profiles,
     closeSession: sessions.closeSession,
@@ -180,12 +208,16 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
 export type ExternalOwnedRuntime = ReturnType<typeof createExternalOwnedRuntime>;
 
 /** Host 只拿用例级端口；领域 manager、adapter 与资源关闭权留在插件生命周期内。 */
-export function createExternalHostFacade(runtime: ExternalOwnedRuntime) {
+export function createExternalHostFacade(
+  runtime: ExternalOwnedRuntime,
+  files: ExternalFileLibrary = createExternalFileLibrary(undefined),
+) {
   return Object.freeze({
+    /** 文件入库端口（经插件间调用到资料库插件）；宿主准备外部输入引用时同样走它。 */
+    files,
     get ready() {
       return runtime.ready;
     },
-    list: () => runtime.list(),
     readMonitor: (...args: Parameters<typeof runtime.monitor.read>) =>
       runtime.monitor.read(...args),
     subscribeMonitor: (...args: Parameters<typeof runtime.monitor.subscribe>) =>
@@ -200,13 +232,9 @@ export function createExternalHostFacade(runtime: ExternalOwnedRuntime) {
       runtime.manager.options.journal.read(...args),
     appendTaskEvent: (...args: Parameters<typeof runtime.manager.options.journal.append>) =>
       runtime.manager.options.journal.append(...args),
-    workForTask: (...args: Parameters<typeof runtime.manager.options.work>) =>
-      runtime.manager.options.work(...args),
     cancelTask: (...args: Parameters<typeof runtime.manager.cancel>) =>
       runtime.manager.cancel(...args),
     waitTask: (...args: Parameters<typeof runtime.manager.wait>) => runtime.manager.wait(...args),
-    readInbox: (...args: Parameters<typeof runtime.manager.inbox>) =>
-      runtime.manager.inbox(...args),
     diffTask: (...args: Parameters<typeof runtime.manager.diff>) => runtime.manager.diff(...args),
     mergeTask: (...args: Parameters<typeof runtime.manager.merge>) =>
       runtime.manager.merge(...args),

@@ -24,7 +24,6 @@
   width: 100%;
   overflow: visible;
   background: transparent;
-  border: 1px solid transparent;
   /*
    * **外壳圆角是一个变量，沿 DOM 传下去。**
    *
@@ -37,9 +36,7 @@
 
   border-radius: var(--composer-radius);
   padding: 0;
-  transition:
-    border-color var(--motion),
-    box-shadow var(--motion);
+  transition: box-shadow var(--motion);
 }
 
 :global(html[data-bg-image='on']) .form {

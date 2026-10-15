@@ -7,11 +7,9 @@ import { createHostWorkspace } from './workspace-creation.js';
 import { listHostSessions } from './session-list.js';
 import { finishHostDisposal } from './host-disposal.js';
 import { disposeUploads } from './upload-stream.js';
-import { configureExternalSession, withSessionEngine } from './external-agent-session.js';
-import type { ExternalSessionSelection } from '@topos/plugin-external-agent';
 import type { ProcessSupervisor } from '@topos/plugin-node-api';
-import { routeExternalUserInput } from './external-conversation.js';
-import { externalQueueOf, refreshExternalQueue } from './external-agent-queue.js';
+import { claimSessionInput, primeSessionHolder } from './session-input-claim.js';
+import { queueEnvelopeOf } from './plugin-session-control.js';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -62,13 +60,9 @@ import {
 } from './model-doc.js';
 import { defaultDriver } from './run-driver.js';
 import { reserveAuditedRun } from './run-dispatch.js';
-import {
-  cancelQueuedInput,
-  drainAfterRun,
-  pumpQueuedSessions,
-  publicQueueItems,
-} from './run-queue.js';
+import { cancelQueuedInput, drainAfterRun, pumpQueuedSessions } from './run-queue.js';
 import { wireHostServices } from './host-wiring.js';
+import { stopSummonProviderDrain } from './summon-release.js';
 import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
 import { clearSessionArchived, markSessionArchived } from './archived-sessions.js';
@@ -96,7 +90,7 @@ import {
   renameWorkspaceListing,
 } from './workspace-registry.js';
 import { createHostSecurity, type HostSecurity } from './host-security.js';
-import { capabilityBlocksOf } from './host-capabilities.js';
+import { pluginModelSlots } from './plugin-model-slots.js';
 import {
   closeHostPluginDataScopes,
   closeHostPluginSessionScope,
@@ -113,13 +107,6 @@ import { disposeHostProcessPolicy } from './host-process-policy-wire.js';
  */
 export type { HostOptions } from './host-options.js';
 import type { HostOptions } from './host-options.js';
-
-/*
- * 可选能力的开关与判定搬到了 `host-capabilities.ts`（本文件已到有效行上限）。
- * **从这里转出一次**：`run-driver.ts` 与几个用例都从 `host.js` 取它们，
- * 改 import 路径与这次改动无关，白白扩大 diff。
- */
-export * from './host-capabilities.js';
 
 export type FrameListener = (envelope: AgentEnvelope) => void;
 
@@ -159,8 +146,8 @@ export class ToposHost {
   /** 见 `HostOptions.transport`：不给即按当前模型档案现造。 */
   readonly transport: ModelTransport | undefined;
   readonly env: Readonly<Record<string, string | undefined>>;
-  /** 见 `HostOptions.pluginTrust`：**不给就一个未授信的内核插件都不加载**。 */
-  readonly pluginTrust: HostOptions['pluginTrust'];
+  /** 见 `HostOptions.expertPackages`：不给即收随仓预制那一批。 */
+  readonly expertPackages: HostOptions['expertPackages'];
   /** 见 `HostOptions.onPluginNotice`：不给即写 `stderr`。 */
   readonly onPluginNotice: HostOptions['onPluginNotice'];
   readonly pluginContributions: HostOptions['pluginContributions'];
@@ -200,7 +187,7 @@ export class ToposHost {
     this.driver = options.driver ?? defaultDriver;
     this.transport = options.transport;
     this.env = options.env ?? process.env;
-    this.pluginTrust = options.pluginTrust;
+    this.expertPackages = options.expertPackages;
     this.onPluginNotice = options.onPluginNotice;
     this.pluginContributions = options.pluginContributions;
     this.pluginBackgroundServices = createPluginBackgroundServices(this);
@@ -239,6 +226,7 @@ export class ToposHost {
       return this.disposing;
     }
     disposeUploads(this);
+    stopSummonProviderDrain(this);
     // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。
     this.stopPumping();
     stopPluginRunPreparations(this);
@@ -272,6 +260,8 @@ export class ToposHost {
   }
 
   closePluginBackgroundServices(): Promise<void> {
+    // 收场第一步：此后的插件排空是进程退出，不是插件失败——召唤不因此取消。
+    stopSummonProviderDrain(this);
     return this.pluginBackgroundServices.close();
   }
 
@@ -284,7 +274,7 @@ export class ToposHost {
    * 报告那一帧丢了），压住的是一个没有兜底的等待——会话就此卡死，此后每一句话都
    * 只是入队，永远没人来跑它。用户看到的是发出去没有任何反应。
    *
-   * 「还有没有活儿在跑」交给界面自己看：`subagent.started` 之后没有报告就是在跑，
+   * 「还有没有活儿在跑」交给界面自己看：插件卡的活动摘要还是「运行中」就是在跑，
    * 那张卡片本来就在转。用相位去表达它，等于让一个显示需求去动门闩。
    */
   emitStatus(sessionId: string, phase: SessionPhase, reason?: string, stopped?: boolean): void {
@@ -356,10 +346,8 @@ export class ToposHost {
    * 那一档的说明）。
    */
   emitQueue(sessionId: string): void {
-    const items = publicQueueItems(
-      externalQueueOf(this, sessionId) ?? this.sessions.queueOf(sessionId),
-    );
-    this.deliverScoped(sessionId, { type: 'queue', sessionId, items });
+    // 认领者发布过自己的队列快照就用它（它的队列不在平台手里），否则是平台队列。
+    this.deliverScoped(sessionId, queueEnvelopeOf(this, sessionId));
   }
 
   /**
@@ -432,7 +420,8 @@ export class ToposHost {
        * 不会错，换来的是这一份的构造只有一个落点。
        */
       this.emitQueue(sessionId);
-      void refreshExternalQueue(this, sessionId);
+      // 归属事实只在日志里：读出来记下再补一份，恢复空窗才认得出这条会话归谁（S-APP-14）。
+      void primeSessionHolder(this, sessionId);
     }
     return this.presentationRecovery.schedule(sessionId, listener);
   }
@@ -528,22 +517,21 @@ export class ToposHost {
   /**
    * 这个工作区里**用户的那些对话**。
    *
-   * **派生会话一律不列**——子代理（`childSessionIdOf`）与团队成员
-   * （`memberSessionIdOf`）两种都是。它们跑在自己的会话上，而那些日志与用户的对话
+   * **派生会话一律不列**——任何插件经 core `derivedSessionIdOf` 开出来的会话都是
+   * （design §23.10，按格式判，不认插件）。它们跑在自己的会话上，而那些日志与用户的对话
    * 住在同一个 `<ws>/sessions/` 目录。不挡的话，sidecar 一重启、界面一刷新，
    * 任务列表里就多出几条裸 UUID——用户从来没开过这些对话。而且派生标识
    * **以父标识开头**，侧栏一截断，屏幕上就是两行看着一模一样的记录。
    *
    * 判定用 `isDerivedSessionId`（`session-logs.ts`）**这一个**，不在这里另写一条：
-   * 成员那一路正是这么漏掉的——本方法当初只挡了 `--sub-`，而统计那一侧两种都挡，
-   * 于是同一个宿主的两处对"这是不是用户的对话"给出相反答案。成员会话在本宿主上
-   * 真的会开出来，不是理论上的形状。
+   * 当初只挡一种派生会话、而统计那一侧两种都挡，同一个宿主的两处对"这是不是用户的对话"
+   * 给出过相反答案。
    *
    * **两路都要挡**：盘上恢复的那一路，和内存里正跑着的那一路。只挡前者的话，
    * 正在动的那个派生会话照样冒出来，而它恰恰是用户最可能看见的那一个。
    *
-   * 藏起来不等于丢掉：子代理的进展以 `subagent.*` 事件回到**父会话的转录**里，
-   * 成员走 `member.*`，那才是它们该出现的地方；结论还带着 `locator` 进资料库。
+   * 藏起来不等于丢掉：派生执行的进展以 owner 的键控卡回到**父会话的转录**里，
+   * 成员走 `member.*`，那才是它们该出现的地方。
    */
   async listSessions(workspaceId?: string): Promise<readonly HostSession[]> {
     return listHostSessions(this, workspaceId);
@@ -595,7 +583,8 @@ export class ToposHost {
   async createSession(
     sessionId: string | undefined,
     workspaceId: string | undefined,
-    engine?: ExternalSessionSelection,
+    /** 进列表、通知客户端之前的准备；失败整条撤回（见 `PluginUserRuntime.createSession`）。 */
+    prepare?: (session: HostSession) => Promise<void>,
   ): Promise<HostSession> {
     const workspace = workspaceId ?? this.selectedWorkspaceId;
     if (workspace === null || workspace === undefined) {
@@ -607,16 +596,17 @@ export class ToposHost {
      * **记下这一刻**：一条刚建、还没说过话的会话在盘上一个字节都没有，
      * 它的时刻只可能来自这里。没有它，新建的任务在列表里排到哪儿全看运气。
      */
-    const created = this.sessions.create(id, workspace, Date.now());
+    const session = this.sessions.create(id, workspace, Date.now());
     try {
       await openHostPluginSessionScope(this, workspace, id);
-      await configureExternalSession(this, created, engine);
+      await prepare?.(session);
     } catch (error) {
       this.sessions.remove(id);
+      // 准备失败的那条会话连插件数据作用域一起收回：它从未进过列表，也不该留着作用域。
+      await closeHostPluginSessionScope(this, workspace, id).catch(() => undefined);
       await this.heldLocks.release(id);
       throw error;
     }
-    const session = await withSessionEngine(this, created);
     /*
      * **先说"多了一条"，再说它的相位。**
      *
@@ -819,7 +809,7 @@ export class ToposHost {
    * 档案面那四件事的实体在 `model-doc.ts`（那份文件本来就是这一摊，而这份顶到了
    * `max-lines` 的 500 行上限）。这里只留转发，公开面一个字没变。
    */
-  readonly listModels = () => listModelsFor(this.process.docs, capabilityBlocksOf(this));
+  readonly listModels = () => listModelsFor(this.process.docs, pluginModelSlots(this));
 
   async upsertModel(profile: ModelProfile | LegacyHostModelProfile, apiKey: string | undefined) {
     return upsertModelFor(this.process.docs, profile, apiKey);
@@ -866,7 +856,11 @@ export class ToposHost {
   ): Promise<HostSession> {
     // 先解析一次：档案不存在时**在派活之前**就报错，而不是让 run 起来再炸。
     await this.adoptIfOnDisk(sessionId);
-    if (await routeExternalUserInput(this, sessionId, input, fromQueue)) {
+    /*
+     * 直提那一句已在 `submitUserInput` 问过认领者（在模型解析之前）；队列放行的这一句
+     * 再问一次，排队时留下的私有状态随之交回排队的那个插件。
+     */
+    if (fromQueue && (await claimSessionInput(this, sessionId, input, true))) {
       return this.sessions.require(sessionId);
     }
     await this.requireModel(input.modelProfileId);

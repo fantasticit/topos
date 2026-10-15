@@ -2,7 +2,7 @@
  * `agents/<name>.md` 的解析（`topos-expert-market` D3.5 ①）。
  *
  * 本文件钉住的核心不是「能读出三项」，而是**读不出来时会怎样**——与
- * `parseExpertConfig` / `parseTeamConfig` 同一条纪律：静默的形态在提示词这一层
+ * `parseExpertConfig` 同一条纪律：静默的形态在提示词这一层
  * 尤其贵，因为它的现象是「这个专家有时候像它、有时候不像」，而没有任何一处会报错。
  *
  * 两条闭集的判据分别钉在两处：

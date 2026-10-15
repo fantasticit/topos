@@ -20,6 +20,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { COMPACTION_SUMMARY_EVENT } from '@/events';
 import { CONTEXT_CONFIG_KEY } from '@/runtime';
 import type { AgentConfig } from '@core/composition/agent';
 import { attachRunInterceptors } from '@core/composition/interceptors';
@@ -205,8 +206,10 @@ describe('压缩之后的缓存基线', () => {
     }
 
     // 压缩确实动过手：锁开过，但摘要没落盘。
-    const types = (await session.log.records()).map((record) => record.value.type);
-    expect(types).not.toContain('compaction.summary');
+    const types = (await session.log.records()).map((record) =>
+      record.value.type === 'extension' ? record.value.extType : record.value.type,
+    );
+    expect(types).not.toContain(COMPACTION_SUMMARY_EVENT);
     expect(harness.cache.rebases).toBe(0);
   });
 });

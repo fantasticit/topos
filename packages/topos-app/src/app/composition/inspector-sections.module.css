@@ -1,0 +1,174 @@
+/*
+ * 会话检视分区槽的平台态（S-APP-06b–e）。分区外框、标题行与间距沿用
+ * conversation-monitor.module.css，与 App 自带分区逐像素同一套。
+ */
+
+.hidden {
+  height: 0;
+  overflow: hidden;
+}
+
+.title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* 主体：iframe 的落点；高度取界面上报值，沿下沿生长。 */
+.body {
+  position: relative;
+  border-radius: var(--radius-control);
+  transition: height 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.body:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.frame {
+  height: 100%;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.frame[data-ready='true'] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 120ms ease-out 40ms;
+}
+
+.frame :global(iframe) {
+  height: 100%;
+  min-height: 0;
+}
+
+.skeleton {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 6px 2px;
+}
+
+.skeleton i {
+  display: block;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--foreground) / 0.07);
+}
+
+.skeleton i:nth-child(2) {
+  width: 72%;
+}
+
+.skeleton i:nth-child(3) {
+  width: 48%;
+}
+
+[data-inspector-pending] {
+  position: static;
+  padding-top: 18px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.failure {
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--border));
+  border-left: 3px solid hsl(var(--danger));
+  border-radius: var(--radius-card);
+  background: hsl(var(--muted) / 0.6);
+}
+
+.failure p {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.72);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.failure .failureTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  color: hsl(var(--foreground));
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+.failureTitle svg {
+  flex: none;
+  color: hsl(var(--danger));
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.degraded {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 2px;
+  padding: 8px 10px;
+  border: 1px solid hsl(var(--tone-amber) / 0.45);
+  border-radius: var(--radius-control);
+  color: hsl(var(--foreground));
+  font-size: var(--fs-xs);
+}
+
+.degraded svg {
+  flex: none;
+  color: hsl(var(--tone-amber));
+}
+
+section[data-frozen='true'] {
+  opacity: 0.55;
+}
+
+.footnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground) / 0.58);
+  font-size: var(--fs-2xs);
+}
+
+.footnote .link {
+  height: auto;
+  padding: 0;
+  color: hsl(var(--foreground));
+  font-size: var(--fs-2xs);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body,
+  .frame[data-ready='true'] {
+    transition: none;
+  }
+}

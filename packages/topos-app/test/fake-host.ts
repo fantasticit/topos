@@ -1,29 +1,44 @@
+import { pluginCatalogRowsOf } from '@/features/capabilities/data/index.js';
+import { FILE_OWNER } from './fixtures/file-frames.js';
 import { type AgentEnvelope } from '@/platform/host/contracts/client-envelope.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { RpcError } from '@/platform/host/rpc-client.js';
 
 function rejectRemovedLegacyMethod(method: string): void {
-  if (method.startsWith('library.')) {
+  if (method.startsWith('plugin.kernel.')) {
     throw new RpcError(-32601, 'unknown method', { code: 'UNKNOWN_METHOD' });
   }
 }
 
-const ARTIFACT_CONTROLS = [
-  'library.search',
-  'library.search-all',
-  'library.reveal',
-  'library.delete',
-  'library.explain',
-  'library.retrieve',
-  'library.thumbnail',
-  'library.attach',
-];
+/**
+ * 合成的通用文件来源（U15）：与 `fixtures/file-frames.ts` 的文件块 owner 同一个插件，
+ * 实时文件行与回放补行因此都按它路由。用例按这几个方法名应答，不写真实插件的名字。
+ */
+export const FAKE_FILE_METHODS = {
+  list: 'files.list',
+  read: 'files.read',
+  thumbnail: 'files.thumbnail',
+  explain: 'files.explain',
+  reveal: 'files.reveal',
+} as const;
 
-const FAKE_PLUGINS = [
-  { id: 'fixture.desktop-pet', controls: ['desktop-pet.pets.list'] },
-  { id: 'fixture.artifact', controls: ARTIFACT_CONTROLS },
-  { id: 'fixture.context', controls: ['context.usage'] },
-  { id: 'fixture.team', controls: ['team.blackboard.read'] },
+const FAKE_FILE_SOURCE_PLUGIN = {
+  id: FILE_OWNER,
+  version: '1.0.0',
+  digest: 'sha256:fixture-files',
+  source: 'bundled',
+  state: 'active',
+  capability: { title: '文件夹具', description: '合成文件来源。', icon: null },
+  controls: Object.values(FAKE_FILE_METHODS),
+  surfaces: [],
+  fileSources: [{ id: 'files', title: '我的文件', ...FAKE_FILE_METHODS }],
+};
+
+/** 已解码的那一行目录（`useSessionFiles` 一类直接吃目录的用例用）。 */
+export const FAKE_FILE_CATALOG = pluginCatalogRowsOf([FAKE_FILE_SOURCE_PLUGIN]);
+
+const FAKE_PLUGINS: readonly { readonly id: string; readonly controls: readonly string[] }[] = [
+  FAKE_FILE_SOURCE_PLUGIN,
 ];
 
 function assertPluginControlOwner(params: Record<string, unknown> | undefined): void {
@@ -45,21 +60,8 @@ function assertPluginControlOwner(params: Record<string, unknown> | undefined): 
 function fakePluginControlResponse(
   params: Record<string, unknown> | undefined,
 ): unknown | undefined {
-  if (params?.method === 'context.usage') {
-    return {
-      estimatedTokens: 0,
-      limitTokens: 1_000_000,
-      limitSource: 'assumed',
-      unsizedBlobs: 0,
-      parts: [],
-    };
-  }
-  if (
-    params?.method === 'desktop-pet.pets.list' ||
-    params?.method === 'library.search' ||
-    params?.method === 'library.search-all'
-  ) {
-    return [];
+  if (params?.method === FAKE_FILE_METHODS.list) {
+    return { items: [], total: 0 };
   }
   return undefined;
 }
@@ -103,6 +105,9 @@ export function createFakeHost(): HostBridge & {
       }
       if (method === 'plugin.list') {
         return FAKE_PLUGINS;
+      }
+      if (method === 'plugin.commands') {
+        return { commands: [], rejected: [] };
       }
       if (method === 'plugin.call') {
         assertPluginControlOwner(params);

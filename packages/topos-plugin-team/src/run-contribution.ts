@@ -1,7 +1,10 @@
 import type { AgentConfig, Tool } from '@topos/core';
 import { runContribution, type PluginRunContribution } from '@topos/plugin-node-api';
 
+import { teamRunFactsOf } from './node/runtime-facts.js';
 import {
+  TEAM_ADMIN_CONFIG_KEY,
+  TEAM_CONFIG_KEY,
   TEAM_ADMIN_PROMPT_FLAG,
   TEAM_MEMBER_PROMPT_FLAG,
   TEAM_PROMPT_FLAG,
@@ -76,11 +79,22 @@ function assertProjectionStable(config: AgentConfig): void {
   );
 }
 
-/** Team 对最终运行配置投影角色提示；组合根只提供配置事实，不解释角色语义。 */
+/**
+ * Team 的运行贡献：从通用运行事实（召唤引用、工作区、专家、专家包、可写根、环境）物化本轮的
+ * 团队与管理面配置，再对最终运行配置投影角色提示。组合根不解释任何团队语义（硬切 C6-4）。
+ */
 export function teamRunContribution(): PluginRunContribution {
   return runContribution({
     platformNeeds: { delegatedWritableRoots: true },
-    materialize: () => ({}),
+    materialize: async (context) => {
+      const facts = await teamRunFactsOf(context);
+      return {
+        extensions: {
+          ...(facts.team === undefined ? {} : { [TEAM_CONFIG_KEY]: facts.team }),
+          ...(facts.admin === undefined ? {} : { [TEAM_ADMIN_CONFIG_KEY]: facts.admin }),
+        },
+      };
+    },
     attach: (context) => {
       const config = projectedConfig(context.config);
       return Object.freeze({

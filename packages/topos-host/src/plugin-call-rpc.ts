@@ -1,5 +1,13 @@
-import type { OwnedPluginContribution, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+import {
+  createPluginPeerAccess,
+  isPlatformControlContribution,
+  type OwnedPluginContribution,
+  PluginInvocationError,
+  pluginInvocationLedgerOf,
+  type PluginRuntimeCatalogEntry,
+} from '@topos/plugin-runtime';
 import type {
+  PluginControlContext,
   PluginControlContribution,
   PluginDataScopeHandle,
   PluginIdentity,
@@ -13,20 +21,14 @@ import { openHostPluginUserScope } from './plugin-data-scopes.js';
 import { createPluginPlatformContext } from './plugin-platform-context.js';
 import { assertPluginSurfaceControlSession } from './plugin-surface.js';
 
-interface LegacyControlContributionLike {
-  readonly methods: readonly string[];
-  readonly handle: (
-    context: ToposHost,
-    method: string,
-    params: Record<string, unknown>,
-  ) => Promise<unknown>;
-}
-
-type ControlContributionLike = LegacyControlContributionLike | PluginControlContribution;
-
-function isPlatformControl(control: ControlContributionLike): control is PluginControlContribution {
-  return 'api' in control && control.api === 'topos.platform-control.v1';
-}
+/**
+ * **只认平台 control 契约**（`api: 'topos.platform-control.v1'`）。
+ *
+ * 硬切前另有一支「旧式」贡献：只要带 `methods` + `handle` 就被执行，并把整个 `ToposHost`
+ * 交给插件——绕过 dataScope、peers 与平台上下文的收窄。它已无生产调用者（design §23.1），
+ * 但一个漏写 `api` 的贡献就会悄悄拿到宿主全量对象，因此整支删除：不带契约标记一律不可用。
+ */
+type ControlContributionLike = PluginControlContribution;
 
 function callablePlugin(host: ToposHost, pluginId: string): PluginRuntimeCatalogEntry {
   const plugin = pluginCatalogOf(host).find((entry) => entry.manifest.id === pluginId);
@@ -49,19 +51,8 @@ function callablePlugin(host: ToposHost, pluginId: string): PluginRuntimeCatalog
 }
 
 function controlValue(record: OwnedPluginContribution | undefined): ControlContributionLike | null {
-  if (record === undefined || typeof record.value !== 'object' || record.value === null) {
-    return null;
-  }
-  const value = record.value as Readonly<Record<string, unknown>>;
-  if (
-    !Array.isArray(value.methods) ||
-    !value.methods.every((method) => typeof method === 'string') ||
-    typeof value.handle !== 'function' ||
-    ('dataScope' in value && value.dataScope !== 'user')
-  ) {
-    return null;
-  }
-  return value as unknown as ControlContributionLike;
+  // 判据与注册期契约门（plugin-runtime 的激活）是同一份；这里是调用期的第二道防线。
+  return record !== undefined && isPlatformControlContribution(record.value) ? record.value : null;
 }
 
 interface RegisteredControl {
@@ -154,17 +145,112 @@ async function scopedControl(
   }
   const identity = activeScopeIdentity(scope);
   const selected = registeredControl(host, pluginId, method, identity);
-  if (!isPlatformControl(selected.control) || selected.control.dataScope !== 'user') {
+  if (selected.control.dataScope !== 'user') {
     return unavailableControl();
   }
   assertScopedControlActive(host, selected.record, scope);
   return { control: selected.control, record: selected.record, scope };
 }
 
+function invocationFailure(error: unknown): unknown {
+  if (!(error instanceof PluginInvocationError)) {
+    return error;
+  }
+  if (error.code === 'PLUGIN_CONTROL_OUTCOME_UNKNOWN') {
+    return new HostError(
+      'PLUGIN_CONTROL_OUTCOME_UNKNOWN',
+      '插件在操作执行期间被停用，无法确认该操作是否已生效。请重新启用插件并查看当前状态后，再决定是否重试。',
+      { cause: error },
+    );
+  }
+  return new HostError(
+    'PLUGIN_CONTROL_UNAVAILABLE',
+    '此插件操作当前不可用。请重新加载插件后重试。',
+    {
+      cause: error,
+    },
+  );
+}
+
+/**
+ * 经在途账本执行一次 control：排空时中止并等待，排空后兑现的结果改报「结果未知」。
+ * 调用方信号（控制面连接断开）与本代排空信号合并交给 control，二者任一中止即中止。
+ */
+async function invokeTracked<T>(
+  host: ToposHost,
+  record: OwnedPluginContribution,
+  call: (signal: AbortSignal) => Promise<T>,
+  requestSignal?: AbortSignal,
+): Promise<T> {
+  const registry = host.pluginContributions;
+  if (registry === undefined) {
+    return unavailableControl();
+  }
+  try {
+    return await pluginInvocationLedgerOf(registry).invoke(record, (signal) =>
+      call(requestSignal === undefined ? signal : AbortSignal.any([signal, requestSignal])),
+    );
+  } catch (error) {
+    throw invocationFailure(error);
+  }
+}
+
+/** 本次调用的平台上下文：通用端口 + 本代排空信号 + 绑定本代身份的插件间调用端口。 */
+function controlContextOf(
+  host: ToposHost,
+  record: OwnedPluginContribution,
+  signal: AbortSignal,
+  scope?: PluginDataScopeHandle,
+): PluginControlContext {
+  const registry = host.pluginContributions;
+  return Object.freeze({
+    ...createPluginPlatformContext(host, scope),
+    signal,
+    ...(registry === undefined
+      ? {}
+      : {
+          peers: createPluginPeerAccess({
+            registry,
+            caller: record.plugin,
+            invoke: (target, method, params, peerSignal) =>
+              invokePeerControl(host, target, method, params, peerSignal),
+          }),
+        }),
+  });
+}
+
+/**
+ * 插件间调用的目标侧执行：只接受标准 control，user 作用域必须与选定目标同代。
+ * control 上下文与生命周期上下文（`plugin-data-scopes.ts`）签发的端口共用这一份。
+ */
+export async function invokePeerControl(
+  host: ToposHost,
+  record: OwnedPluginContribution,
+  method: string,
+  params: Readonly<Record<string, unknown>>,
+  signal: AbortSignal,
+): Promise<unknown> {
+  const control = controlValue(record);
+  if (control === null || !control.methods.includes(method)) {
+    return unavailableControl();
+  }
+  if (control.dataScope !== 'user') {
+    return control.handle(controlContextOf(host, record, signal), method, { ...params });
+  }
+  const ready = await scopedControl(host, record.plugin.id, method);
+  if (!sameIdentity(ready.record.plugin, record.plugin)) {
+    return unavailableControl();
+  }
+  return ready.control.handle(controlContextOf(host, ready.record, signal, ready.scope), method, {
+    ...params,
+  });
+}
+
 /** 固定 wire 方法；插件方法只在自身清单和按归属绑定的运行时注册表中出现。 */
 export async function callPluginControl(
   host: ToposHost,
   params: Record<string, unknown>,
+  requestSignal?: AbortSignal,
 ): Promise<unknown> {
   const pluginId = requiredString(params, 'pluginId');
   const method = requiredString(params, 'method');
@@ -178,15 +264,37 @@ export async function callPluginControl(
       rpcCode: -32601,
     });
   }
+  if (plugin.manifest.declares.peerOnlyControls?.includes(method) === true) {
+    // 只供插件间调用（`peers.call` 走 `invokePeerControl`，不经过这里）：界面与宿主外部一律拒绝。
+    throw new HostError(
+      'PLUGIN_CONTROL_PEER_ONLY',
+      '此插件操作只能由其它插件调用，不能从界面直接执行。',
+      { rpcCode: -32601 },
+    );
+  }
   const input = params.params === undefined ? {} : asRecord(params.params, 'params.params');
   const selected = registeredControl(host, pluginId, method);
-  if (isPlatformControl(selected.control) && selected.control.dataScope === 'user') {
+  if (selected.control.dataScope === 'user') {
     const ready = await scopedControl(host, pluginId, method);
     assertScopedControlActive(host, ready.record, ready.scope);
-    return ready.control.handle(createPluginPlatformContext(host, ready.scope), method, input);
+    return invokeTracked(
+      host,
+      ready.record,
+      (signal) =>
+        ready.control.handle(
+          controlContextOf(host, ready.record, signal, ready.scope),
+          method,
+          input,
+        ),
+      requestSignal,
+    );
   }
   assertControlActive(host, selected.record);
-  return isPlatformControl(selected.control)
-    ? selected.control.handle(createPluginPlatformContext(host), method, input)
-    : selected.control.handle(host, method, input);
+  const { control, record } = selected;
+  return invokeTracked(
+    host,
+    record,
+    (signal) => control.handle(controlContextOf(host, record, signal), method, input),
+    requestSignal,
+  );
 }

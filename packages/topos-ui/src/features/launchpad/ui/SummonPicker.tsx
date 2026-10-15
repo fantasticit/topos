@@ -9,6 +9,7 @@ import { EmptyState } from '../../../shared/ui/EmptyState.js';
 import {
   cardAvatarOf,
   sameSummon,
+  summonRefOfCard,
   summonBlurbOf,
   summonLinesOf,
   summonMatches,
@@ -144,7 +145,7 @@ export function SummonPicker(props: {
 }
 
 function isCurrent(card: SummonCard, summoned: SummonRef | null): boolean {
-  return sameSummon({ kind: card.kind, id: card.id }, summoned);
+  return sameSummon(summonRefOfCard(card), summoned);
 }
 
 function SummonRow(props: {
@@ -168,13 +169,13 @@ function SummonRow(props: {
       data-summon-kind={card.kind}
       {...(props.current ? { 'data-summon-current': 'true' } : {})}
       onClick={() => {
-        props.onPick({ kind: card.kind, id: card.id });
+        props.onPick(summonRefOfCard(card));
       }}
     >
       <span className={styles.avatar} data-tone={tone} aria-hidden>
         <AgentAvatar
           {...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) })}
-          icon={card.kind === 'team' ? 'users-round' : 'bot'}
+          icon={card.kind === 'group' ? 'users-round' : 'bot'}
           fallback={cardFaceOf(card)}
           size={15}
           fill

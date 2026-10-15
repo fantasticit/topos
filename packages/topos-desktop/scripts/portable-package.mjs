@@ -15,11 +15,6 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 
-import {
-  catalogRequiresLegacyOwnershipRelease,
-  LEGACY_OWNERSHIP_RELEASE_FILES,
-} from './stage-legacy-ownership-release.mjs';
-
 export const WINDOWS_X64_TRIPLE = 'x86_64-pc-windows-msvc';
 export const PORTABLE_CACHE_VERSION = 3;
 export const WINDOWS_RELEASE_BUILD_RECIPE = Object.freeze({
@@ -253,14 +248,6 @@ export async function validatePortableTree(root) {
     ['使用说明', path.join(root, '使用说明.txt')],
   ];
   await Promise.all(required.map(([label, file]) => assertFile(file, label)));
-  const catalog = JSON.parse(await readFile(catalogFile, 'utf8'));
-  if (catalogRequiresLegacyOwnershipRelease(catalog)) {
-    await Promise.all(
-      LEGACY_OWNERSHIP_RELEASE_FILES.map((name) =>
-        assertFile(path.join(root, 'plugin-catalog', 'compat', name), `历史所有权发行资产 ${name}`),
-      ),
-    );
-  }
   const stamp = JSON.parse(await readFile(path.join(root, 'sidecar', 'sidecar.json'), 'utf8'));
   if (stamp.triple !== WINDOWS_X64_TRIPLE) {
     throw new Error(`sidecar 目标三元组应为 ${WINDOWS_X64_TRIPLE}，实际为 ${String(stamp.triple)}`);

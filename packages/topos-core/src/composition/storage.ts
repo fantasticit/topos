@@ -33,7 +33,7 @@ export interface StorageProvider {
   /** 二进制对象：根是 `AGENT_HOME/blobs`。 */
   createBlobStore(root: string): BlobStore;
   /**
-   * 事件流：根是 `<workspace>/sessions`（会话日志）或 `<workspace>/library`（产物索引），
+   * 事件流：根是 `<workspace>/sessions`（会话日志）或插件在工作区下自有的只追加索引，
    * **一个工作区各一份**。
    *
    * 载荷类型由调用方给，缺省是会话事件。存储本身不认识载荷（`StreamId` 是不透明键，

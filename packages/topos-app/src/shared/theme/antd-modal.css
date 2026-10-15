@@ -147,9 +147,16 @@
   padding-inline: var(--space-panel);
 }
 
-/* 保持正文纯色：local/scroll 背景在 WebKit 的滚动条预留区会留下阴影残块。 */
+/*
+ * 正文不另画表面，直接透出 Modal 容器自己的主题色。
+ *
+ * 这里不能读取宿主根上的 `--card`：嵌入式插件会用自己的 ConfigProvider 注册弹窗主题，
+ * portal 虽然落在宿主 document 下，React 主题上下文仍属于插件。此前正文被宿主变量重画，
+ * 标题和页脚则由插件的 Modal token 绘制，同一只弹窗因此出现白边框夹着浅灰正文。
+ * `transparent` 仍会压过 ui-material.css 的滚动阴影背景，但唯一的底色交还给容器。
+ */
 .ant-modal-root .ant-modal-wrap .ant-modal.ant-modal > * > .ant-modal-body {
-  background: hsl(var(--card));
+  background: transparent;
 }
 
 /*

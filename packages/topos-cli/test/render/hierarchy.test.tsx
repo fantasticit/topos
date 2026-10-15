@@ -9,7 +9,6 @@ import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { RunFooter } from '@/render/app.js';
-import { FrozenArtifactRow } from '@/render/artifact-row.js';
 import { LAYOUT } from '@/render/theme.js';
 import { FrozenNoteRow, FrozenTextBlock } from '@/render/stream.js';
 import { FrozenToolRow } from '@/render/tools.js';
@@ -111,24 +110,6 @@ describe('主轴 gutter', () => {
           detail: undefined,
           outputLines: 0,
           outputRecent: [],
-        }}
-        ascii={true}
-      />,
-    );
-    expect(collectMarginLeft(tree)).toContain(LAYOUT.gutter);
-  });
-
-  it('产出行使用主轴 gutter', () => {
-    const tree = treeOf(
-      <FrozenArtifactRow
-        artifact={{
-          kind: 'artifact',
-          id: 'a1',
-          name: 'report.md',
-          bytes: 12,
-          category: 'file',
-          labels: [],
-          excerpt: undefined,
         }}
         ascii={true}
       />,

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { createPluginContributionRegistry } from '@/contribution-registry.js';
 import { capturePluginContributionGenerationSnapshot } from '@/contribution-generation-snapshot.js';
 
-const FIRST = { id: '@fixture/team', version: '1.0.0', generation: 1 } as const;
-const SECOND = { id: '@fixture/team', version: '1.0.0', generation: 2 } as const;
+const FIRST = { id: '@fixture/roster', version: '1.0.0', generation: 1 } as const;
+const SECOND = { id: '@fixture/roster', version: '1.0.0', generation: 2 } as const;
 
 describe('插件贡献 generation 快照', () => {
   it('捕获后 owner 进入 draining 时立即拒绝', async () => {

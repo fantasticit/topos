@@ -9,14 +9,19 @@ describe('插件界面平台能力契约', () => {
       'workspace.list',
       'workspace.select',
       'composer.insertText',
+      'composer.draft',
+      'composer.annotate',
       'catalog.read',
       'preference.read',
       'preference.write',
       'navigation.targets',
       'navigation.open',
       'conversation.current',
+      'conversation.list',
+      'conversation.create',
       'conversation.open',
       'conversation.replay',
+      'conversation.reveal',
       'input-request.current',
       'input-request.answer',
       'external.open',
@@ -26,6 +31,12 @@ describe('插件界面平台能力契约', () => {
       'appearance.previewThemePack',
       'appearance.clearPreview',
       'control.call',
+      'topic.subscribe',
+      'topic.unsubscribe',
+      'surface.report',
+      'surface.dismiss',
+      'surface.openPanel',
+      'surface.panel',
     ]);
     expect(parseSurfacePlatformRequest('workspace.current', {})).toEqual({
       capability: 'workspace.current',
@@ -58,6 +69,25 @@ describe('插件界面平台能力契约', () => {
       input: { kind: 'plugin', id: 'fixture-records' },
     });
     expect(
+      parseSurfacePlatformRequest('catalog.read', {
+        kind: 'avatar',
+        id: 'pkg-group',
+        path: 'avatars/helper.png',
+      }),
+    ).toEqual({
+      capability: 'catalog.read',
+      input: { kind: 'avatar', id: 'pkg-group', path: 'avatars/helper.png' },
+    });
+    // 头像引用两格都必填、路径有上限、不带别的字段（design §23.22）。
+    for (const input of [
+      { kind: 'avatar', id: 'pkg', path: '' },
+      { kind: 'avatar', path: 'a.png' },
+      { kind: 'avatar', id: 'pkg', path: 'a'.repeat(513) },
+      { kind: 'avatar', id: 'pkg', path: 'a.png', extra: 1 },
+    ]) {
+      expect(parseSurfacePlatformRequest('catalog.read', input)).toBeNull();
+    }
+    expect(
       parseSurfacePlatformRequest('preference.write', {
         key: 'keepAwake',
         value: true,
@@ -66,6 +96,18 @@ describe('插件界面平台能力契约', () => {
       capability: 'preference.write',
       input: { key: 'keepAwake', value: true },
     });
+    expect(parseSurfacePlatformRequest('conversation.reveal', { key: 'm1::w1' })).toEqual({
+      capability: 'conversation.reveal',
+      input: { key: 'm1::w1' },
+    });
+    for (const input of [{ key: '' }, { key: 'k'.repeat(129) }, { key: 'k', owner: 'x' }]) {
+      expect(parseSurfacePlatformRequest('conversation.reveal', input)).toBeNull();
+    }
+    expect(parseSurfacePlatformRequest('surface.report', { absorbsActivity: true })).toEqual({
+      capability: 'surface.report',
+      input: { absorbsActivity: true },
+    });
+    expect(parseSurfacePlatformRequest('surface.report', { absorbsActivity: 'yes' })).toBeNull();
     expect(parseSurfacePlatformRequest('appearance.tokens', {})).toEqual({
       capability: 'appearance.tokens',
       input: {},
@@ -101,6 +143,26 @@ describe('插件界面平台能力契约', () => {
     expect(parseSurfacePlatformRequest('conversation.current', {})).toEqual({
       capability: 'conversation.current',
       input: {},
+    });
+    expect(
+      parseSurfacePlatformRequest('conversation.create', {
+        summon: { provider: 'expert-package', id: 'ui-designer' },
+        prompt: '审查当前页面',
+      }),
+    ).toEqual({
+      capability: 'conversation.create',
+      input: {
+        summon: { provider: 'expert-package', id: 'ui-designer' },
+        prompt: '审查当前页面',
+      },
+    });
+    expect(
+      parseSurfacePlatformRequest('conversation.create', {
+        prompt: '@skill{research}',
+      }),
+    ).toEqual({
+      capability: 'conversation.create',
+      input: { prompt: '@skill{research}' },
     });
     expect(
       parseSurfacePlatformRequest('conversation.open', {
@@ -154,6 +216,12 @@ describe('插件界面平台能力契约', () => {
     expect(parseSurfacePlatformRequest('appearance.clearPreview', { extra: true })).toBeNull();
     expect(parseSurfacePlatformRequest('conversation.replay', { sessionId: 'forged' })).toBeNull();
     expect(
+      parseSurfacePlatformRequest('conversation.create', {
+        summon: { provider: '', id: 'ui-designer' },
+        prompt: '',
+      }),
+    ).toBeNull();
+    expect(
       parseSurfacePlatformRequest('input-request.answer', {
         action: { kind: 'choice', choiceId: '', value: '继续' },
       }),
@@ -171,5 +239,40 @@ describe('插件界面平台能力契约', () => {
         route: 'transcript',
       }),
     ).toBeNull();
+  });
+
+  it('输入框附注与面板参数是受限小 JSON；草稿与面板读回不带参数', () => {
+    expect(parseSurfacePlatformRequest('composer.draft', {})).toEqual({
+      capability: 'composer.draft',
+      input: {},
+    });
+    expect(parseSurfacePlatformRequest('composer.draft', { owner: 'x' })).toBeNull();
+    expect(parseSurfacePlatformRequest('composer.annotate', { value: null })).toEqual({
+      capability: 'composer.annotate',
+      input: { value: null },
+    });
+    expect(
+      parseSurfacePlatformRequest('composer.annotate', { value: { project: '/repo' } }),
+    ).toEqual({ capability: 'composer.annotate', input: { value: { project: '/repo' } } });
+    expect(
+      parseSurfacePlatformRequest('composer.annotate', { value: { big: 'x'.repeat(5000) } }),
+    ).toBeNull();
+    expect(parseSurfacePlatformRequest('composer.annotate', { value: ['x'] })).toBeNull();
+    expect(
+      parseSurfacePlatformRequest('surface.openPanel', { surface: 'details', input: { id: 't' } }),
+    ).toEqual({
+      capability: 'surface.openPanel',
+      input: { surface: 'details', input: { id: 't' } },
+    });
+    expect(parseSurfacePlatformRequest('surface.openPanel', { surface: '', input: {} })).toBeNull();
+    expect(parseSurfacePlatformRequest('surface.panel', {})).toEqual({
+      capability: 'surface.panel',
+      input: {},
+    });
+    expect(parseSurfacePlatformRequest('surface.report', { caption: 'sample' })).toEqual({
+      capability: 'surface.report',
+      input: { caption: 'sample' },
+    });
+    expect(parseSurfacePlatformRequest('surface.report', { caption: 'x'.repeat(25) })).toBeNull();
   });
 });

@@ -19,15 +19,20 @@ export default defineConfig({
           '../topos-plugin-automation/src/plugin.ts',
         ),
         '@test-plugin/context': path.resolve(__dirname, '../topos-plugin-context/src/plugin.ts'),
-        '@test-plugin/desktop-pet-migration': path.resolve(
-          __dirname,
-          '../topos-plugin-desktop-pet/src/migrate.ts',
-        ),
         '@topos/plugin-context': path.resolve(__dirname, '../topos-plugin-context/src/index.ts'),
         '@test-plugin/memory': path.resolve(__dirname, '../topos-plugin-memory/src/plugin.ts'),
         '@test-plugin/skill': path.resolve(__dirname, '../topos-plugin-skill/src/plugin.ts'),
         '@test-plugin/subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/plugin.ts'),
         '@test-plugin/team': path.resolve(__dirname, '../topos-plugin-team/src/plugin.ts'),
+        '@topos/plugin-team/browser': path.resolve(
+          __dirname,
+          '../topos-plugin-team/src/browser.ts',
+        ),
+        '@topos/plugin-team/node': path.resolve(
+          __dirname,
+          '../topos-plugin-team/src/node/index.ts',
+        ),
+        '@topos/plugin-team': path.resolve(__dirname, '../topos-plugin-team/src/index.ts'),
         '@test-plugin/work': path.resolve(__dirname, '../topos-plugin-work/src/plugin.ts'),
         '@test-plugin/workflow': path.resolve(__dirname, '../topos-plugin-workflow/src/plugin.ts'),
         'proper-lockfile': path.resolve(
@@ -114,10 +119,6 @@ export default defineConfig({
           __dirname,
           '../topos-plugin-external-agent/src/index.ts',
         ),
-        '@topos/plugin-desktop-pet': path.resolve(
-          __dirname,
-          '../topos-plugin-desktop-pet/src/index.ts',
-        ),
         '@topos/plugin-app-theme': path.resolve(
           __dirname,
           '../topos-plugin-app-theme/src/index.ts',
@@ -131,6 +132,51 @@ export default defineConfig({
           '../topos-plugin-artifact/src/plugin.ts',
         ),
         '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),
+        '@topos/app/plugin-catalog': path.resolve(
+          __dirname,
+          '../topos-app/src/features/capabilities/data/plugin-catalog.ts',
+        ),
+        '@topos/app/file-sources': path.resolve(
+          __dirname,
+          '../topos-app/src/features/file-sources/data/file-source-calls.ts',
+        ),
+        '@topos/app/file-source-model': path.resolve(
+          __dirname,
+          '../topos-app/src/features/file-sources/model/file-sources.ts',
+        ),
+        '@topos/app/mention-sources': path.resolve(
+          __dirname,
+          '../topos-app/src/features/mention-sources/application/use-mention-candidates.ts',
+        ),
+        '@topos/app/queued-item': path.resolve(
+          __dirname,
+          '../topos-app/src/platform/host/contracts/queued-item.ts',
+        ),
+        '@topos/app/holder-gate': path.resolve(
+          __dirname,
+          '../topos-app/src/features/conversation/model/composer/holder-gate.ts',
+        ),
+        '@topos/app/mention-source-model': path.resolve(
+          __dirname,
+          '../topos-app/src/features/mention-sources/model/mention-sources.ts',
+        ),
+        '@topos/app/inspector-sections-model': path.resolve(
+          __dirname,
+          '../topos-app/src/app/composition/inspector-sections-model.ts',
+        ),
+        '@topos/app/surface-port': path.resolve(
+          __dirname,
+          '../topos-app/src/app/routing/plugin-surface-port.ts',
+        ),
+        '@topos/app/surface-topics': path.resolve(
+          __dirname,
+          '../topos-app/src/app/routing/plugin-surface-topics.ts',
+        ),
+        '@topos/app/plugin-topic-client': path.resolve(
+          __dirname,
+          '../topos-app/src/platform/host/plugin-topic-client.ts',
+        ),
+        '@topos/plugin-ui-api': path.resolve(__dirname, '../topos-plugin-ui-api/src/index.ts'),
         '@topos/app/transcript': path.resolve(
           __dirname,
           '../topos-app/src/features/conversation/model/transcript/index.ts',
@@ -150,6 +196,10 @@ export default defineConfig({
         ),
         '@topos/plugin-skill': path.resolve(__dirname, '../topos-plugin-skill/src/index.ts'),
         '@topos/plugin-work/plugin': path.resolve(__dirname, '../topos-plugin-work/src/plugin.ts'),
+        '@topos/plugin-work/wire': path.resolve(
+          __dirname,
+          '../topos-plugin-work/src/wire/index.ts',
+        ),
         '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
         '@topos/plugin-subagent/assignee': path.resolve(
           __dirname,

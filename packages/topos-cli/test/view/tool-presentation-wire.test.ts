@@ -21,6 +21,12 @@ const CALL_ID = 'synthetic-call';
 const TOOL_NAME = 'synthetic.tool';
 const OWNER = 'synthetic.owner';
 const IDENTITY = { title: 'Synthetic title', tone: 'neutral', icon: 'spark' };
+/** 规格选的字段刻意不在通用短字段表里：通用摘要会挑 `query`，规格挑 `alpha`。 */
+const SPEC_IDENTITY = {
+  ...IDENTITY,
+  summary: { from: 'input' as const, fields: ['alpha'] as [string, ...string[]] },
+};
+const SPEC_INPUT = { query: 'generic query', alpha: 'owner subject' };
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) {
@@ -54,7 +60,7 @@ function liveTranslated(events: readonly AgentEvent[]): readonly ViewEvent[] {
   const view = createSessionView();
   return events.flatMap((event, index) =>
     view.ingest({
-      v: 1,
+      v: 2,
       runId: RUN_ID,
       seq: index + 1,
       ts: index,
@@ -73,13 +79,16 @@ function frozenTool(events: readonly ViewEvent[]): FrozenTool {
   return tool;
 }
 
-function replayRecords(): readonly StoredRecord<SessionEvent>[] {
+function replayRecords(
+  identity: typeof IDENTITY | typeof SPEC_IDENTITY = IDENTITY,
+  input: unknown = { query: 'safe summary' },
+): readonly StoredRecord<SessionEvent>[] {
   const assistant: SessionEvent = {
     type: 'assistant.message',
-    toolCalls: [{ callId: CALL_ID, name: TOOL_NAME, input: { query: 'safe summary' } }],
+    toolCalls: [{ callId: CALL_ID, name: TOOL_NAME, input }],
   };
   const targetDigest = digest(assistant);
-  const descriptorDigest = digest({ owner: OWNER, toolName: TOOL_NAME, uiPresentation: IDENTITY });
+  const descriptorDigest = digest({ owner: OWNER, toolName: TOOL_NAME, uiPresentation: identity });
   const values: readonly SessionEvent[] = [
     { type: 'session.started', sessionId: 'session' },
     assistant,
@@ -94,7 +103,7 @@ function replayRecords(): readonly StoredRecord<SessionEvent>[] {
             callId: CALL_ID,
             toolName: TOOL_NAME,
             owner: OWNER,
-            uiPresentation: IDENTITY,
+            uiPresentation: identity,
             descriptorDigest,
           },
         ],
@@ -107,7 +116,7 @@ function replayRecords(): readonly StoredRecord<SessionEvent>[] {
         callId: CALL_ID,
         toolName: TOOL_NAME,
         owner: OWNER,
-        uiPresentation: IDENTITY,
+        uiPresentation: identity,
         descriptorDigest,
         targetSeq: 2,
         targetDigest,
@@ -127,7 +136,7 @@ describe('CLI 通用工具展示回执 Wire', () => {
   it('实时帧的 runId 是权威，回执内层归属冲突时拒绝投影', () => {
     const view = createSessionView();
     const events = view.ingest({
-      v: 1,
+      v: 2,
       runId: RUN_ID,
       seq: 1,
       ts: 0,
@@ -195,5 +204,64 @@ describe('CLI 通用工具展示回执 Wire', () => {
     );
 
     expect(frozenTool(events)).toMatchObject({ name: TOOL_NAME, detail: 'generic query' });
+  });
+
+  describe('回执里的摘要规格', () => {
+    const started: AgentEvent = {
+      type: 'tool.started',
+      callId: CALL_ID,
+      name: TOOL_NAME,
+      kind: 'other',
+      input: SPEC_INPUT,
+    };
+    const finished: AgentEvent = {
+      type: 'tool.finished',
+      callId: CALL_ID,
+      name: TOOL_NAME,
+      kind: 'other',
+      status: 'ok',
+    };
+    const receipt = toolPresentationReceiptEvent({
+      callId: CALL_ID,
+      uiPresentation: SPEC_IDENTITY,
+    });
+    const runStarted: AgentEvent = { type: 'run.started', runId: RUN_ID, sessionId: 'session' };
+
+    it('回执先到（入参未到）：入参一到就按规格出摘要', () => {
+      const pending: AgentEvent = {
+        type: 'tool.pending',
+        callId: CALL_ID,
+        name: TOOL_NAME,
+        bytes: 9,
+      };
+      const live = liveTranslated([runStarted, pending, receipt, started, finished]);
+
+      expect(frozenTool(live)).toMatchObject({ name: IDENTITY.title, detail: 'owner subject' });
+    });
+
+    it('入参先到：回执晚到时活跃行与收尾行都改用规格摘要', () => {
+      const live = liveTranslated([runStarted, started, receipt, finished]);
+      const active = reduceAll(EMPTY_TRANSCRIPT, live.slice(0, -1), createLedger());
+
+      expect(active.activeTools).toMatchObject([{ detail: 'owner subject' }]);
+      expect(frozenTool(live)).toMatchObject({ detail: 'owner subject' });
+    });
+
+    it('持久回放从封存回执里的规格重算，与实时一致', () => {
+      const replay = translated(replayEvents(replayRecords(SPEC_IDENTITY, SPEC_INPUT)));
+
+      expect(frozenTool(replay)).toMatchObject({ name: IDENTITY.title, detail: 'owner subject' });
+    });
+
+    it('规格字段缺席时不出摘要，不回落到通用摘要', () => {
+      const live = liveTranslated([
+        runStarted,
+        { ...started, input: { query: 'generic query' } } as AgentEvent,
+        receipt,
+        finished,
+      ]);
+
+      expect(frozenTool(live).detail).toBeUndefined();
+    });
   });
 });

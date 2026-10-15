@@ -8,7 +8,7 @@
  * 由 `test/preview/dependency-audit.test.ts` 机检。
  */
 import type {
-  ArtifactPreview,
+  FilePreview,
   PreviewBlobReader,
   PreviewDescriptor,
   PreviewInput,
@@ -28,16 +28,16 @@ export interface PreviewSeam {
   /** 已登记的提供方名，供宿主自查这套装配到底接了什么。 */
   readonly providers: readonly string[];
   /** 生成预览。**永不抛异常**：降级形态是可用状态，不是缺陷。 */
-  preview(artifact: PreviewSubject): Promise<PreviewOutcome>;
+  preview(subject: PreviewSubject): Promise<PreviewOutcome>;
 }
 
 /** 降级形态：四项全部来自元数据，一个字节的内容都不用读。 */
-function descriptorOf(artifact: PreviewSubject): PreviewDescriptor {
+function descriptorOf(subject: PreviewSubject): PreviewDescriptor {
   return {
-    kind: artifact.kind,
-    mediaType: artifact.mediaType,
-    name: artifact.name,
-    bytes: artifact.bytes,
+    kind: subject.kind,
+    mediaType: subject.mediaType,
+    name: subject.name,
+    bytes: subject.bytes,
   };
 }
 
@@ -72,12 +72,12 @@ function selectProvider(
  * 只留协议认识的三项，其余一律丢掉：提供方多塞的字段会一路流到线上，
  * 而线上格式是冻结的。全空即视同没有产出——一份空摘要对界面等同于没有提供方。
  */
-function normalize(result: unknown): ArtifactPreview | undefined {
+function normalize(result: unknown): FilePreview | undefined {
   if (typeof result !== 'object' || result === null) {
     return undefined;
   }
-  const raw = result as ArtifactPreview;
-  const preview: ArtifactPreview = {
+  const raw = result as FilePreview;
+  const preview: FilePreview = {
     ...(typeof raw.thumbnail === 'string' && raw.thumbnail !== ''
       ? { thumbnail: raw.thumbnail }
       : {}),
@@ -97,19 +97,19 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function inputOf(artifact: PreviewSubject, blobs: PreviewBlobReader | undefined): PreviewInput {
+function inputOf(subject: PreviewSubject, blobs: PreviewBlobReader | undefined): PreviewInput {
   return {
-    locator: artifact.locator,
-    mediaType: artifact.mediaType,
-    bytes: artifact.bytes,
-    name: artifact.name,
-    digest: artifact.digest,
+    locator: subject.locator,
+    mediaType: subject.mediaType,
+    bytes: subject.bytes,
+    name: subject.name,
+    digest: subject.digest,
     async read(): Promise<Uint8Array> {
       if (blobs === undefined) {
         // 拒绝，而不是给一份空内容：后者会让提供方产出一个"看着成功"的空摘要。
         throw new Error('本次装配没有接对象库，预览提供方取不到产物内容。');
       }
-      return blobs.get(artifact.locator);
+      return blobs.get(subject.locator);
     },
     async write(content: Uint8Array): Promise<string> {
       if (blobs?.put === undefined) {
@@ -126,9 +126,9 @@ export function createPreviewSeam(options: PreviewSeamOptions = {}): PreviewSeam
   return Object.freeze({
     providers: providers.map((provider) => provider.name),
 
-    async preview(artifact: PreviewSubject): Promise<PreviewOutcome> {
-      const descriptor = descriptorOf(artifact);
-      const selected = selectProvider(providers, artifact.mediaType, artifact.name);
+    async preview(subject: PreviewSubject): Promise<PreviewOutcome> {
+      const descriptor = descriptorOf(subject);
+      const selected = selectProvider(providers, subject.mediaType, subject.name);
       if (selected.provider === undefined) {
         return {
           descriptor,
@@ -140,7 +140,7 @@ export function createPreviewSeam(options: PreviewSeamOptions = {}): PreviewSeam
       const provider = selected.provider;
       let produced: unknown;
       try {
-        produced = await provider.generate(inputOf(artifact, options.blobs));
+        produced = await provider.generate(inputOf(subject, options.blobs));
       } catch (error) {
         // 一次预览失败不该把调用方带下水：预览是锦上添花，名称和大小一直都在。
         return {

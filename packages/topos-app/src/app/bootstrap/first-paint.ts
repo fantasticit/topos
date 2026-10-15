@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 
-import { isDesktopPetScale } from '@topos/plugin-desktop-pet/browser';
 import type { ColorScheme } from '@/shared/theme/theme.js';
 
 /**
@@ -23,8 +22,10 @@ import type { ColorScheme } from '@/shared/theme/theme.js';
  *  - 拉取一到，无条件覆盖——不比较、不合并、不"以新的为准"这种需要判断的说法；
  *  - 两者不一致时以拉取为准，并当场把这一份改写成拉取说的那样；
  *  - **缺失、损坏、被清空、存储压根不让碰**，一律退回今天的行为（亮色 + 无插件入口），
- *    不报错、不白屏。配色是整份提示的锚点，读不出来就整份作废；后加的宠物字段逐格降级，
- *    让旧缓存继续可用，也不让一格损坏拖掉已经有效的配色与入口。
+ *    不报错、不白屏。配色是整份提示的锚点，读不出来就整份作废。
+ *
+ * 旧缓存里可能还带着已移除特性留下的字段（例如桌宠的选择、显隐与倍率，design §23.28）：
+ * 读取时只认上面这几格、其余一律忽略，不抬键名版本——下一次写回时它们自然消失。
  *
  * 因此它永远不会让屏幕停在一个盘上没有的状态上：最坏的情况是第一帧画错一次，
  * 而那恰好就是不装它时每一次开机的样子。
@@ -37,8 +38,6 @@ import type { ColorScheme } from '@/shared/theme/theme.js';
  * **不记任务与工作区**。那两样是真的要等数据——记住上一次的清单，等于在启动瞬间
  * 摆出一份可能已经过期的列表，而用户会去点它。该有的是加载态，不是旧答案。
  *
- * **会记桌宠选择、显隐和倍率**。它们与配色一样是稳定的绘制偏好；不预知的结果是先画
- * 默认宠物，再在宿主回话后突然替换，正是这份提示要消除的启动闪烁。
  */
 export const FIRST_PAINT_KEY = 'topos.first-paint.v2';
 
@@ -46,21 +45,15 @@ export interface FirstPaintHint {
   readonly scheme: ColorScheme;
   /** 上一次亮着的通用插件入口；只用于权威目录到达前的首帧。 */
   readonly surfaces: readonly FirstPaintSurfaceHint[];
-  readonly petVisible?: boolean;
-  readonly selectedPetId?: string;
-  readonly petScale?: number;
 }
 
 export interface FirstPaintSurfaceHint {
   readonly id: string;
   readonly title: string;
   readonly icon: string;
-}
-
-export interface FirstPaintPetHint {
-  readonly petVisible: boolean;
-  readonly selectedPetId: string;
-  readonly petScale: number;
+  /** 入口进侧栏一级（design §23.19 裁决 1）；缺省即插件扩展组。 */
+  readonly navPlacement?: 'primary' | undefined;
+  readonly order?: number | undefined;
 }
 
 /**
@@ -85,7 +78,16 @@ function surfacesOf(value: unknown): readonly FirstPaintSurfaceHint[] {
     return typeof row.id === 'string' &&
       typeof row.title === 'string' &&
       typeof row.icon === 'string'
-      ? [{ id: row.id, title: row.title, icon: row.icon }]
+      ? [
+          {
+            id: row.id,
+            title: row.title,
+            icon: row.icon,
+            ...(row.navPlacement === 'primary' && typeof row.order === 'number'
+              ? { navPlacement: 'primary' as const, order: row.order }
+              : {}),
+          },
+        ]
       : [];
   });
 }
@@ -101,24 +103,13 @@ export function readFirstPaintHint(
     if (raw === null) {
       return undefined;
     }
-    const parsed = JSON.parse(raw) as {
-      scheme?: unknown;
-      surfaces?: unknown;
-      petVisible?: unknown;
-      selectedPetId?: unknown;
-      petScale?: unknown;
-    };
+    const parsed = JSON.parse(raw) as { scheme?: unknown; surfaces?: unknown };
     if (parsed.scheme !== 'light' && parsed.scheme !== 'dark') {
       return undefined;
     }
     return {
       scheme: parsed.scheme,
       surfaces: surfacesOf(parsed.surfaces),
-      ...(typeof parsed.petVisible === 'boolean' ? { petVisible: parsed.petVisible } : {}),
-      ...(typeof parsed.selectedPetId === 'string' && parsed.selectedPetId.length > 0
-        ? { selectedPetId: parsed.selectedPetId }
-        : {}),
-      ...(isDesktopPetScale(parsed.petScale) ? { petScale: parsed.petScale } : {}),
     };
   } catch {
     // 损坏、被清空、存储不让碰——三者的处置相同：当作没记过。
@@ -136,13 +127,7 @@ export function writeFirstPaintHint(
   try {
     storage.setItem(
       FIRST_PAINT_KEY,
-      JSON.stringify({
-        scheme: hint.scheme,
-        surfaces: [...hint.surfaces],
-        ...(hint.petVisible === undefined ? {} : { petVisible: hint.petVisible }),
-        ...(hint.selectedPetId === undefined ? {} : { selectedPetId: hint.selectedPetId }),
-        ...(hint.petScale === undefined ? {} : { petScale: hint.petScale }),
-      }),
+      JSON.stringify({ scheme: hint.scheme, surfaces: [...hint.surfaces] }),
     );
   } catch {
     // 记不下只影响下一次开机的第一帧，本次运行一切照常。
@@ -173,14 +158,13 @@ export function firstPaintSurfaces(
 export function useFirstPaintHint(
   scheme: ColorScheme,
   surfaces: readonly FirstPaintSurfaceHint[],
-  pet: FirstPaintPetHint,
   ready: boolean,
 ): void {
   // 依赖表拿拼好的串，不拿数组：入口表每次渲染都是新数组，而根组件每收一帧就渲染一次。
   /*
    * **分隔符写成 `\0` 转义，不许写字面 NUL 字节。**
    *
-   * 本仓退役过这个写法：`use-team-board.ts` 当年用了两个字面 NUL，git 因此把整个文件
+   * 本仓退役过这个写法：一份运行时模块当年用了两个字面 NUL，git 因此把整个文件
    * 判成二进制——**那个文件里的任何改动在 PR 上都不可评审**，一轮 1276 字节的修复
    * 没有任何人读得到（整段事故记在 `.gitattributes` 里）。
    *
@@ -194,12 +178,6 @@ export function useFirstPaintHint(
     if (!ready) {
       return;
     }
-    writeFirstPaintHint({
-      scheme,
-      surfaces: surfacesOf(JSON.parse(key)),
-      petVisible: pet.petVisible,
-      selectedPetId: pet.selectedPetId,
-      petScale: pet.petScale,
-    });
-  }, [scheme, key, pet.petScale, pet.petVisible, pet.selectedPetId, ready]);
+    writeFirstPaintHint({ scheme, surfaces: surfacesOf(JSON.parse(key)) });
+  }, [scheme, key, ready]);
 }

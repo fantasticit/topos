@@ -22,7 +22,8 @@
       "@topos/core/extension": ["../topos-core/src/extension/index.ts"],
       "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
       "@topos/core": ["../topos-core/src/index.ts"],
-      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"]
+      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
+      "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

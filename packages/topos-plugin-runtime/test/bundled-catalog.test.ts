@@ -154,9 +154,9 @@ describe('bundled plugin catalog', () => {
   });
 
   it('可选依赖缺席时仍生成消费方目录，存在时按提供方优先排序并记录闭包', () => {
-    const work = manifest('@topos/plugin-work');
-    const memory = manifest('@topos/plugin-memory', [
-      { id: work.id, range: '^1.0.0', required: false },
+    const tracker = manifest('@fixture/plugin-tracker');
+    const notes = manifest('@fixture/plugin-notes', [
+      { id: tracker.id, range: '^1.0.0', required: false },
     ]);
     const policy = (plugins: readonly string[]) =>
       parsePluginDistributionPolicy(
@@ -175,18 +175,18 @@ describe('bundled plugin catalog', () => {
         }),
       );
 
-    const memoryOnly = generateBundledPluginCatalog(policy([memory.id]), 'desktop', [
-      { manifest: memory, packageRoot: '/repo/memory', digest: 'sha256:memory' },
+    const notesOnly = generateBundledPluginCatalog(policy([notes.id]), 'desktop', [
+      { manifest: notes, packageRoot: '/repo/notes', digest: 'sha256:notes' },
     ]);
-    const together = generateBundledPluginCatalog(policy([memory.id, work.id]), 'desktop', [
-      { manifest: memory, packageRoot: '/repo/memory', digest: 'sha256:memory' },
-      { manifest: work, packageRoot: '/repo/work', digest: 'sha256:work' },
+    const together = generateBundledPluginCatalog(policy([notes.id, tracker.id]), 'desktop', [
+      { manifest: notes, packageRoot: '/repo/notes', digest: 'sha256:notes' },
+      { manifest: tracker, packageRoot: '/repo/tracker', digest: 'sha256:tracker' },
     ]);
 
-    expect(memoryOnly.entries.map((one) => one.manifest.id)).toEqual([memory.id]);
-    expect(memoryOnly.entries[0]?.dependencyClosure).toEqual([]);
-    expect(together.entries.map((one) => one.manifest.id)).toEqual([work.id, memory.id]);
-    expect(together.entries[1]?.dependencyClosure).toEqual([work.id]);
+    expect(notesOnly.entries.map((one) => one.manifest.id)).toEqual([notes.id]);
+    expect(notesOnly.entries[0]?.dependencyClosure).toEqual([]);
+    expect(together.entries.map((one) => one.manifest.id)).toEqual([tracker.id, notes.id]);
+    expect(together.entries[1]?.dependencyClosure).toEqual([tracker.id]);
   });
 
   it.each([

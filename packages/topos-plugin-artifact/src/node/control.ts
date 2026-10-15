@@ -16,6 +16,17 @@ import {
   searchLibrary,
   workspaceIdOf,
 } from './library-query.js';
+import {
+  ARTIFACT_FILE_CONTROL_METHODS,
+  handleArtifactFileControl,
+  isArtifactFileControlMethod,
+} from './library-files.js';
+import {
+  explainFileSource,
+  FILE_SOURCE_EXPLAIN_METHOD,
+  FILE_SOURCE_LIST_METHOD,
+  listFileSource,
+} from './library-file-source.js';
 import { revealArtifact } from './library-reveal.js';
 import { thumbnailArtifact } from './library-thumbnail.js';
 
@@ -28,6 +39,9 @@ export const ARTIFACT_CONTROL_METHODS = [
   'library.attach',
   'library.reveal',
   'library.delete',
+  FILE_SOURCE_LIST_METHOD,
+  FILE_SOURCE_EXPLAIN_METHOD,
+  ...ARTIFACT_FILE_CONTROL_METHODS,
 ] as const;
 
 async function attachArtifact(
@@ -125,6 +139,12 @@ export async function handleArtifactControl(
   if (method === 'library.search-all') {
     return searchAllLibraries(context, artifactQueryOf(params));
   }
+  if (method === FILE_SOURCE_LIST_METHOD) {
+    return listFileSource(context, params);
+  }
+  if (isArtifactFileControlMethod(method)) {
+    return handleArtifactFileControl(context, method, params);
+  }
   const workspaceId = workspaceIdOf(context, params);
   if (method === 'library.search') {
     return searchLibrary(context, workspaceId);
@@ -137,6 +157,9 @@ export async function handleArtifactControl(
   }
   const library = libraryForControl(context, workspaceId);
   const id = requiredId(params);
+  if (method === FILE_SOURCE_EXPLAIN_METHOD) {
+    return explainFileSource(library, id);
+  }
   if (method === 'library.explain') {
     return explainArtifact(library, id);
   }

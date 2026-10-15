@@ -16,6 +16,7 @@ import {
   TOOL_PRESENTATION_COMPLETED_TYPE,
   toolPresentationCompletedPendingSeqOf,
 } from '../protocol/tool-presentation.js';
+import { SESSION_ID_PATTERN } from '../protocol/derived-session.js';
 import type { EventBus, SerialEventDefinition } from '../registry/events.js';
 import { defineEvent } from '../registry/events.js';
 
@@ -27,6 +28,7 @@ import {
 } from './fork-rebase.js';
 import { inspectPresentationMaterialization } from './presentation-materialization.js';
 import { digestOf } from './provenance.js';
+import { sealedFactProblemOf } from './sealed-facts.js';
 import {
   ProjectionMaterializationError,
   canonicalSessionEventDigest,
@@ -73,8 +75,8 @@ export interface SessionAppended {
 export const SESSION_EVENT_APPENDED: SerialEventDefinition<SessionAppended> =
   defineEvent<SessionAppended>('session', 'event.appended');
 
-/** 与 store 的流 id 同一套字符集：会话 id 也绝不能拼出路径。 */
-const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+/** 与 store 的流 id 同一套字符集：会话 id 也绝不能拼出路径。文法只定义一次（派生会话标识同用它）。 */
+const SESSION_ID = SESSION_ID_PATTERN;
 
 /** 缺省映射：会话 id 直接当流 id 用。语义上仍是两个概念，只是取值相同。 */
 export function streamIdForSession(sessionId: SessionId): StreamId {
@@ -202,7 +204,7 @@ class DefaultSessionLog implements SessionLog {
 
   private assertProjectionReceipts(records: readonly StoredRecord<SessionEvent>[]): void {
     try {
-      inspectProjectionMaterialization(this.sessionId, records);
+      inspectProjectionMaterialization(records);
     } catch (error) {
       if (!(error instanceof ProjectionMaterializationError)) {
         throw error;
@@ -294,7 +296,18 @@ class DefaultSessionLog implements SessionLog {
     }
   }
 
+  /** 封存事实（作证、计量）不合规即整批拒写（`sealed-facts.ts`）。 */
+  private assertSealedFacts(batch: readonly SessionEvent[]): void {
+    for (const event of batch) {
+      const problem = sealedFactProblemOf(event, this.sessionId);
+      if (problem !== undefined) {
+        throw new SessionError('PROJECTION_MATERIALIZATION_CONFLICT', problem);
+      }
+    }
+  }
+
   async append(batch: readonly SessionEvent[]): Promise<{ from: number; to: number }> {
+    this.assertSealedFacts(batch);
     const persisted = this.timedBatch(batch);
     return this.withPublicationLease(async () => {
       const range = await this.appendAtomically(persisted);
@@ -307,6 +320,7 @@ class DefaultSessionLog implements SessionLog {
     initial: readonly SessionEvent[],
     completionOf: (range: { from: number; to: number }) => readonly SessionEvent[],
   ): Promise<{ from: number; to: number }> {
+    this.assertSealedFacts(initial);
     const persisted = this.timedBatch(initial);
     return this.withPublicationLease(async () => {
       const initialRange = await this.appendAtomically(persisted);
@@ -501,9 +515,7 @@ export async function forkSession(input: ForkSessionInput): Promise<SessionLog> 
   let rebased: readonly SessionEvent[];
   try {
     assertForkPresentationBoundary(parentRecords, atSeq);
-    rebased = rebaseForkRecords(seed, FIRST_FORK_SEED_SEQ, {
-      childSessionId: input.sessionId,
-    });
+    rebased = rebaseForkRecords(seed, FIRST_FORK_SEED_SEQ);
   } catch (error) {
     if (!(error instanceof ForkRebaseError)) {
       throw error;

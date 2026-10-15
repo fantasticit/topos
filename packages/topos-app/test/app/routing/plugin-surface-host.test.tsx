@@ -1,7 +1,8 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
+import { SURFACE_LOAD_TIMEOUT_MS } from '@/app/routing/plugin-surface-load.js';
 import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
@@ -65,6 +66,109 @@ function bridgeOf(call: HostBridge['call']): HostBridge {
 }
 
 describe('通用插件界面容器', () => {
+  it('embedded surface 动态挂载插件注册模块，卸载时调用 disposer，且不创建 iframe', async () => {
+    const dispose = vi.fn();
+    const onCreateConversation = vi.fn();
+    const mount = vi.fn(
+      async (element: HTMLElement, client: { call(method: string, input?: object): unknown }) => {
+        element.textContent = '插件已挂载';
+        await client.call('workspace.list');
+        await client.call('conversation.create', {
+          summon: { provider: 'expert-package', id: 'ui-designer' },
+          prompt: '审查当前页面',
+        });
+        await client.call('conversation.create', { prompt: '@skill{research}' });
+        return dispose;
+      },
+    );
+    const loadModule = vi.fn(async () => ({ mountPluginSurface: mount }));
+    const call = vi.fn(async (method: string) =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/surface.js',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+            execution: 'embedded',
+            exportName: 'mountPluginSurface',
+          }
+        : { workspaces: [] },
+    );
+    const view = render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(call)}
+        loadModule={loadModule}
+        onCreateConversation={onCreateConversation}
+        surface={{ ...surface, execution: 'embedded' }}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-plugin-surface]')?.textContent).toContain('插件已挂载'),
+    );
+    expect(screen.queryByTitle('夹具页面')).toBeNull();
+    expect(loadModule).toHaveBeenCalledTimes(1);
+    expect(onCreateConversation).toHaveBeenCalledWith(
+      { provider: 'expert-package', id: 'ui-designer' },
+      '审查当前页面',
+    );
+    expect(onCreateConversation).toHaveBeenCalledWith(undefined, '@skill{research}');
+    expect(call).toHaveBeenCalledWith('plugin.surface.open', {
+      pluginId: '@fixture/unseen-plugin',
+      surfaceId: 'fixture-route',
+    });
+    view.unmount();
+    expect(dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('新建任务的召唤提供方按发起界面的插件与其目录依赖裁决', async () => {
+    const onCreateConversation = vi.fn();
+    const outcomes: string[] = [];
+    const mount = vi.fn(async (_element: HTMLElement, client: { call: typeof call }) => {
+      for (const provider of ['@fixture/roster', '@fixture/unseen-plugin', '@fixture/stranger']) {
+        outcomes.push(
+          await client
+            .call('conversation.create', { summon: { provider, id: 'lead' }, prompt: '开始' })
+            .then(
+              () => `${provider}:accepted`,
+              () => `${provider}:rejected`,
+            ),
+        );
+      }
+      return () => undefined;
+    });
+    const call = vi.fn(async (method: string, _input?: object): Promise<unknown> =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/surface.js',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+            execution: 'embedded',
+            exportName: 'mountPluginSurface',
+          }
+        : {},
+    );
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(call)}
+        loadModule={async () => ({ mountPluginSurface: mount })}
+        onCreateConversation={onCreateConversation}
+        surface={{ ...surface, execution: 'embedded', ownerDependencies: ['@fixture/roster'] }}
+      />,
+    );
+
+    await waitFor(() => expect(outcomes).toHaveLength(3));
+    expect(outcomes).toEqual([
+      '@fixture/roster:accepted',
+      '@fixture/unseen-plugin:accepted',
+      '@fixture/stranger:rejected',
+    ]);
+    expect(onCreateConversation).toHaveBeenCalledTimes(2);
+  });
+
   it('只凭目录 surface 请求短期会话，并创建仅 allow-scripts 的 iframe', async () => {
     const call = vi.fn(async () => ({
       path: '/plugin-surface/opaque/dist/surface.html',
@@ -454,5 +558,118 @@ describe('通用插件界面容器', () => {
     await waitFor(() => expect(response).toHaveBeenCalledTimes(19));
     expect(response.mock.calls[18]?.[0].data.outcome.ok).toBe(false);
     expect(call).toHaveBeenCalledTimes(bridgeCallsBeforeRejectedCatalog);
+  });
+});
+
+describe('统一加载时限', () => {
+  const opened = {
+    path: '/plugin-surface/opaque/dist/surface.html',
+    nonce: 'surface-nonce',
+    sessionToken: 'surface-session',
+    generation: 1,
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function advance(ms: number): Promise<void> {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  function failureOf(): string | null {
+    return (
+      document
+        .querySelector('[data-surface-state="failed"]')
+        ?.getAttribute('data-surface-failure') ?? null
+    );
+  }
+
+  it('握手后一直不连接的界面在时限后进入未能加载态，并通知外层原因', async () => {
+    vi.useFakeTimers();
+    const onFailure = vi.fn();
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(async () => opened)}
+        surface={surface}
+        onFailure={onFailure}
+      />,
+    );
+    await advance(0);
+    expect(screen.queryByTitle('夹具页面')).not.toBeNull();
+
+    await advance(SURFACE_LOAD_TIMEOUT_MS - 1);
+    expect(failureOf()).toBeNull();
+    expect(onFailure).not.toHaveBeenCalled();
+
+    await advance(1);
+    expect(failureOf()).toBe('timeout');
+    expect(screen.queryByTitle('夹具页面')).toBeNull();
+    expect(onFailure).toHaveBeenCalledWith('timeout');
+  });
+
+  it('会话请求一直不答复时同样在时限后失败', async () => {
+    vi.useFakeTimers();
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(() => new Promise(() => undefined))}
+        surface={surface}
+      />,
+    );
+    await advance(SURFACE_LOAD_TIMEOUT_MS);
+    expect(failureOf()).toBe('timeout');
+  });
+
+  it('会话打不开时保留「打开时出错」，不被随后的时限覆盖', async () => {
+    vi.useFakeTimers();
+    const onFailure = vi.fn();
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(async () => Promise.reject(new Error('session failed')))}
+        surface={surface}
+        onFailure={onFailure}
+      />,
+    );
+    await advance(SURFACE_LOAD_TIMEOUT_MS * 2);
+    expect(failureOf()).toBe('open');
+    expect(onFailure).toHaveBeenCalledTimes(1);
+    expect(onFailure).toHaveBeenCalledWith('open');
+  });
+
+  it('时限内完成握手的界面不受时限影响', async () => {
+    vi.useFakeTimers();
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const onFailure = vi.fn();
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(async () => opened)}
+        surface={surface}
+        onFailure={onFailure}
+      />,
+    );
+    await advance(0);
+    const frame = screen.getByTitle('夹具页面') as HTMLIFrameElement;
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: {
+          kind: 'topos.surface.connect',
+          nonce: 'surface-nonce',
+          protocol: { major: 1, minor: 0 },
+          surfaceId: 'fixture-route',
+          generation: 1,
+        },
+      }),
+    );
+    await advance(SURFACE_LOAD_TIMEOUT_MS * 3);
+    expect(failureOf()).toBeNull();
+    expect(screen.queryByTitle('夹具页面')).not.toBeNull();
+    expect(onFailure).not.toHaveBeenCalled();
   });
 });

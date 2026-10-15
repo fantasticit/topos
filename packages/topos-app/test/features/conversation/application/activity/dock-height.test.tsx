@@ -160,10 +160,7 @@ describe('滚动区真的按这个变量让位', () => {
  * 变量"**，而不是某个具体数字——与上面滚动区那一条同一个判据。
  */
 describe('浮在转录上的面板也按这个变量让位', () => {
-  const panels = [
-    'features/conversation/ui/activity/active-dock.module.css',
-    'features/conversation/ui/activity/team-activity.module.css',
-  ];
+  const panels = ['features/conversation/ui/activity/active-dock.module.css'];
 
   for (const file of panels) {
     it(`${file} 的面板高度上限引用 --dock-height`, () => {

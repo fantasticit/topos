@@ -73,9 +73,8 @@ describe('组合根装配 agent：工具面', () => {
     /*
      * **core 自己装出来的就是内置表本身，一个字都不多。**
      *
-     * `blob_read`、产物三件套（`artifact_*`）都不在这里：前者随溢出搬去了
-     * `@topos/plugin-context`，后者随交付面搬去了 `@topos/plugin-artifact`，
-     * 两者都经 `toolExtensions` 贡献进来。core 自己装出来的表里再出现它们，
+     * 插件贡献的工具都不在这里：溢出回读与产物那几件工具各随自己的插件
+     * 搬走，都经 `toolExtensions` 贡献进来。core 自己装出来的表里再出现它们，
      * 就意味着有人把插件的东西写回了内置表——那会让「没装那个插件的部署」
      * 拿到一个每次调用都失败的工具。
      */
@@ -105,8 +104,8 @@ describe('组合根装配 agent：工具面', () => {
 
     /*
      * 整体替换换掉的是**内置表**，`ask_user` 那一档与能力块贡献的那些都不在其中。
-     * 两张表里都没有 `blob_read` 与 `artifact_*`：它们分别由 `@topos/plugin-context`
-     * 与 `@topos/plugin-artifact` 经 `toolExtensions` 贡献，core 单独装配时压根不存在，
+     * 两张表里都没有插件贡献的工具（溢出回读与 `artifact_*`）：它们由各自的插件
+     * 经 `toolExtensions` 贡献，core 单独装配时压根不存在，
      * 也就谈不上被整体替换换掉或保留。
      */
     expect(replaced.tools.map((tool) => tool.name)).toEqual(['HostTool']);
@@ -159,7 +158,7 @@ describe('组合根装配 agent：工具面', () => {
       replayEvents(await fixture.session.log.records())
         .map(toolPresentationReceiptOf)
         .filter(Boolean),
-    ).toContainEqual({ callId: 'c1', uiPresentation });
+    ).toContainEqual({ callId: 'c1', uiPresentation, owner: expect.any(String) });
   });
 
   it('工作区根就是沙箱边界，且解析过——全局只此一份事实', async () => {
@@ -288,13 +287,12 @@ describe('组合根装配 agent：端点与审批', () => {
   /*
    * 这里原本有两条溢出用例（`outputLimit 接的是溢出策略：…` 与
    * `spill: false 时输出原样进日志…`）。**溢出整块已经不在 core 了**——
-   * `attachSpillPolicy` 住在 `@topos/plugin-context/src/spill-policy.ts`，
-   * 由该包的 `register.ts` 以 order 20 注册成拦截器，`outputLimit` / `spill`
+   * 溢出策略住在提供它的插件里，由该包以 order 20 注册成拦截器，`outputLimit` / `spill`
    * 也不再是 `AgentConfig` 的字段（改走 `AgentConfig.extensions` 那个不透明口袋）。
    *
    * 留在这里会变成空头支票：core 里没有任何东西会截断，那条"截断了"永远红、
    * 那条"没截断"永远绿——两条都不再对任何实现施加约束。等价覆盖应当由
-   * `@topos/plugin-context` 自己的用例承担。
+   * 那个插件自己的用例承担。
    */
 
   it('已关闭的运行装配不出 agent：关掉的作用域不该还能开出新东西', async () => {

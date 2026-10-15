@@ -1,18 +1,20 @@
 export { SidebarSessionRow } from '@/features/conversation/ui/SidebarSessionRow.js';
 export { SubmitError, type SubmitErrorProps } from '@/features/conversation/ui/SubmitError.js';
-export { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
+export { ActiveDock, type DockPluginInfo } from '@/features/conversation/ui/activity/ActiveDock.js';
+export { PluginPresenceProvider } from '@/features/conversation/ui/transcript/plugin-card-context.js';
+export { DerivedSessionLogProvider } from '@/features/conversation/ui/transcript/DerivedSessionLogView.js';
+export { revealPluginCard } from '@/features/conversation/ui/transcript/reveal-card.js';
+export {
+  LiveInstanceProvider,
+  type LiveInstancePort,
+  type LiveInstanceSurfaceState,
+} from '@/features/conversation/ui/transcript/live-instance-context.js';
 export { ComposerDock } from '@/features/conversation/ui/composer/ComposerDock.js';
 export { type ComposerDockProps } from '@/features/conversation/ui/composer/ComposerDock.js';
 export { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
-export { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
-export {
-  StandaloneDesktopPet,
-  type StandaloneDesktopPetSnapshot,
-} from '@/features/conversation/ui/composer/StandaloneDesktopPet.js';
 export { ComposerAnswer } from '@/features/conversation/ui/requests/ComposerAnswer.js';
 export { ComposerQueue } from '@/features/conversation/ui/queue/ComposerQueue.js';
 export { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
-export type { ExternalExecutionLookup } from '@/features/conversation/ui/transcript/AppTranscript.js';
 export { ConversationSearch } from '@/features/conversation/ui/transcript/ConversationSearch.js';
 export { ScrollToLatest } from '@/features/conversation/ui/transcript/ScrollToLatest.js';
 export {
@@ -66,3 +68,18 @@ export {
  * `app/composition` 不直接伸手进本特性的私有文件。
  */
 export { useTranscriptPreviewResize } from '@/features/conversation/ui/transcript-preview-resize.js';
+export {
+  addonVisible,
+  draftAnswerOf,
+  useComposerAddress,
+  type ComposerAddress,
+} from '@/features/conversation/ui/composer/composer-address.js';
+export {
+  holderGateOf,
+  holderPlaceholderOf,
+  type HolderGate,
+} from '@/features/conversation/model/composer/holder-gate.js';
+export {
+  HolderNotice,
+  type HolderNoticeActions,
+} from '@/features/conversation/ui/composer/HolderNotice.js';

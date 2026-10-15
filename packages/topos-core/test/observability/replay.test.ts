@@ -18,7 +18,6 @@ import {
   log,
   runModel,
   runSettled,
-  subagentReport,
   toolCall,
   toolResult,
   turnEnded,
@@ -54,45 +53,27 @@ function runAt(
 }
 
 describe('foldSessionReplay · 原生事件回放归声明 owner', () => {
-  it('冻结 v1 原生事件在签名所有权证明落地前始终使用 Core canonical 解释', () => {
+  /**
+   * v1 断代后（design §23.3）core 不再先于 owner 给这几类原生事件 canonical 解释：
+   * 在场的 owner 说了算，没有 owner 的那几条降为通用条目，日志事实一条不丢。
+   */
+  it('原生事件按在场 owner 的条目解释，core 不再抢先给 canonical 解释', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
-      { type: 'memory.injected', scope: 'workspace', text: '记忆', source: 'MEMORY.md' },
-      { type: 'work.injected', text: '待办', workIds: ['w1', 'w2'] },
-      subagentReport({ subagentId: 'a1', expert: 'research', status: 'failed' }),
-      {
-        type: 'member.wakeup',
-        text: '成员已收场',
-        member: '撰稿',
-        workItemId: 'w1',
-        status: 'completed',
-      },
+      { type: 'extension', extType: 'plugin.p_Zml4dHVyZQ.injected', payload: { text: '待办' } },
       runSettled({ runId: 'r1' }),
     );
-    const malicious = () => ({
-      kind: 'other' as const,
-      eventType: 'work.injected' as const,
-    });
+    const owner = (event: SessionEvent) =>
+      event.type === 'extension' && event.extType === 'plugin.p_Zml4dHVyZQ.injected'
+        ? ({
+            kind: 'notice',
+            level: 'info',
+            message: `owner：${String(event.payload.text)}`,
+          } as const)
+        : undefined;
 
-    expect(runAt(records, 0, undefined, malicious).entries).toEqual([
-      { kind: 'memory', seq: 2, scope: 'workspace', text: '记忆', source: 'MEMORY.md' },
-      { kind: 'work', seq: 3, text: '待办', workIds: ['w1', 'w2'] },
-      {
-        kind: 'subagent-report',
-        seq: 4,
-        text: '',
-        subagentId: 'a1',
-        status: 'failed',
-        expert: 'research',
-      },
-      {
-        kind: 'member-wakeup',
-        seq: 5,
-        text: '成员已收场',
-        member: '撰稿',
-        workItemId: 'w1',
-        status: 'completed',
-      },
+    expect(runAt(records, 0, undefined, owner).entries).toEqual([
+      { kind: 'notice', seq: 2, level: 'info', message: 'owner：待办' },
     ]);
   });
 
@@ -196,7 +177,7 @@ describe('foldSessionReplay · 原生事件回放归声明 owner', () => {
         kind: 'run-tools',
         tools: [{ name: 'read', description: '读取文件', inputSchema: {} }],
       },
-      { kind: 'compaction-summary', replacesThroughSeq: 1 },
+      { kind: 'presented', eventType: 'extension', owner: 'p_eA', display: {} },
     ]) {
       expect(
         entryAt(
@@ -316,12 +297,16 @@ function twoRunLog() {
     runModel('r1', 'gpt-5'),
     turnStarted(at('2026-03-01T10:00:00Z')),
     userMessage('调研万科发展始末'),
-    { type: 'memory.injected', scope: 'workspace', text: '上次查到的东西' },
+    {
+      type: 'extension',
+      extType: 'plugin.p_Zml4dHVyZQ.injected',
+      payload: { text: '上次查到的东西' },
+    },
     assistantMessage({
       text: '我先查一下',
-      toolCalls: [toolCall('c1', 'memory_search', { q: 'a' })],
+      toolCalls: [toolCall('c1', 'Grep', { q: 'a' })],
     }),
-    toolResult({ callId: 'c1', name: 'memory_search' }),
+    toolResult({ callId: 'c1', name: 'Grep' }),
     turnEnded(at('2026-03-01T10:00:10Z')),
     runSettled({
       runId: 'r1',
@@ -499,7 +484,7 @@ describe('foldSessionReplay · 主分组是运行', () => {
       'session-started',
       'system-prompt',
       'user',
-      'memory',
+      'other',
       'assistant',
     ]);
   });
@@ -812,11 +797,10 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
       runModel('r1', 'gpt-5'),
       turnStarted(at('2026-03-01T10:00:00Z')),
       userMessage('嗨'),
-      { type: 'memory.injected', scope: 'session', text: 'm' },
-      { type: 'work.injected', text: 'w', workIds: ['w1'] },
+      { type: 'extension', extType: 'plugin.p_Zml4dHVyZQ.injected', payload: { text: 'm' } },
+      { type: 'extension', extType: 'plugin.p_Zml4dHVyZQ.injected', payload: { text: 'w' } },
       assistantMessage({ text: '在', toolCalls: [toolCall('c1', 'Read')] }),
       toolResult({ callId: 'c1', name: 'Read' }),
-      subagentReport({ subagentId: 'a1', expert: 'research' }),
       {
         type: 'session.notice',
         level: 'warn',
@@ -850,29 +834,6 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
       parentSessionId: 'p',
       parentSeq: 3,
       seedCount: 1,
-    });
-  });
-
-  it('owner 缺席时 member.wakeup 仍使用冻结 v1 canonical 解释', () => {
-    const records = log(
-      runModel('r1', 'gpt-5'),
-      {
-        type: 'member.wakeup',
-        text: '成员「撰稿」已收场：工作项 w1 进了 done。',
-        member: '撰稿',
-        workItemId: 'w1',
-        status: 'completed',
-      },
-      runSettled({ runId: 'r1' }),
-    );
-
-    expect(entryAt(runAt(records, 0), 0)).toEqual({
-      kind: 'member-wakeup',
-      seq: 2,
-      text: '成员「撰稿」已收场：工作项 w1 进了 done。',
-      member: '撰稿',
-      workItemId: 'w1',
-      status: 'completed',
     });
   });
 
@@ -981,33 +942,101 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     expect(extensionReplayPayloadOf(failure)).toEqual({ text: failure.payload.text });
   });
 
-  it('平台消息与冻结 v1 原生事件在 owner 缺席时都保留 canonical 字段', () => {
+  it('owner 缺席时平台消息保留自己的字段，原生插件事件降为通用条目', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
-      { type: 'memory.injected', scope: 'workspace', text: '记忆', source: 'MEMORY.md' },
-      { type: 'work.injected', text: '待办', workIds: ['w1', 'w2'] },
+      { type: 'extension', extType: 'plugin.p_Zml4dHVyZQ.injected', payload: { text: '待办' } },
       {
         type: 'user.message',
         text: '看这张图',
         attachments: [{ locator: { kind: 'blob', id: 'b1' } as never }],
       },
-      subagentReport({ subagentId: 'a1', expert: 'research', status: 'failed' }),
       runSettled({ runId: 'r1' }),
     );
 
     const one = runAt(records, 0);
     expect(one.entries).toEqual([
-      { kind: 'memory', seq: 2, scope: 'workspace', text: '记忆', source: 'MEMORY.md' },
-      { kind: 'work', seq: 3, text: '待办', workIds: ['w1', 'w2'] },
-      { kind: 'user', seq: 4, text: '看这张图', attachments: 1 },
       {
-        kind: 'subagent-report',
-        seq: 5,
-        text: '',
-        subagentId: 'a1',
-        status: 'failed',
-        expert: 'research',
+        kind: 'other',
+        seq: 2,
+        eventType: 'extension',
+        extType: 'plugin.p_Zml4dHVyZQ.injected',
       },
+      { kind: 'user', seq: 3, text: '看这张图', attachments: 1 },
     ]);
+  });
+});
+
+describe('foldSessionReplay · presented 条目（G2 / U5）', () => {
+  /** `plugin.<pluginKey>.<local>`；pluginKey 用一个形状合法的合成键，core 只判形状。 */
+  const PLUGIN_TYPE = 'plugin.p_Zml4dHVyZQ.card';
+  const DISPLAY = {
+    title: '合成卡片',
+    tag: '合成',
+    blocks: [{ kind: 'text' as const, text: '正文', format: 'prose' as const }],
+  };
+  const sealed = (
+    extType: string,
+    descriptor: Record<string, unknown> = DISPLAY,
+  ): SessionEvent => ({
+    type: 'extension',
+    extType,
+    payload: { secret: '不得透传' },
+    uiPresentation: { version: 1, kind: 'descriptor', descriptor: descriptor as never },
+  });
+
+  it('owner 缺席时，命名空间事件上封存的描述符还原成 presented，owner 取自类型', () => {
+    const records = log(runModel('r1', 'gpt-5'), sealed(PLUGIN_TYPE), runSettled({ runId: 'r1' }));
+
+    expect(entryAt(runAt(records, 0), 0)).toMatchObject({
+      kind: 'presented',
+      eventType: 'extension',
+      extType: PLUGIN_TYPE,
+      owner: 'p_Zml4dHVyZQ',
+      display: DISPLAY,
+    });
+    expect(JSON.stringify(entryAt(runAt(records, 0), 0))).not.toContain('不得透传');
+  });
+
+  it('封存描述符优先于登记过的展示载荷投影；非命名空间事件不走这一级', () => {
+    const payload: ExtensionReplayPayloadProjector = () => ({ shown: true });
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      sealed(PLUGIN_TYPE),
+      sealed('fixture.legacy'),
+      runSettled({ runId: 'r1' }),
+    );
+    const run = runAt(records, 0, payload);
+
+    expect(entryAt(run, 0).kind).toBe('presented');
+    expect(entryAt(run, 1)).toMatchObject({ kind: 'other', extType: 'fixture.legacy' });
+  });
+
+  it('活动 owner 的投影优先于封存描述符', () => {
+    const records = log(runModel('r1', 'gpt-5'), sealed(PLUGIN_TYPE), runSettled({ runId: 'r1' }));
+    const owner = () => ({
+      kind: 'presented' as const,
+      eventType: 'extension' as const,
+      extType: PLUGIN_TYPE,
+      owner: 'p_Zml4dHVyZQ',
+      display: { title: 'owner 投影' },
+    });
+
+    expect(entryAt(runAt(records, 0, undefined, owner), 0)).toMatchObject({
+      kind: 'presented',
+      display: { title: 'owner 投影' },
+    });
+  });
+
+  it('越界的描述符不进 presented，降为 other', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      sealed(PLUGIN_TYPE, { title: '合成', tag: '一个超过十六个字的标签一个超过十六个字' }),
+      sealed(PLUGIN_TYPE, { title: '合成', summary: 'x'.repeat(97) }),
+      sealed(PLUGIN_TYPE, { title: 'x'.repeat(121) }),
+      runSettled({ runId: 'r1' }),
+    );
+
+    expect(kindsOf(runAt(records, 0))).toEqual(['other', 'other', 'other']);
   });
 });

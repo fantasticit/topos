@@ -12,10 +12,7 @@ import {
   isUnknownAgentEvent,
   unknownAgentEvent,
 } from '@/protocol/events';
-import type { AgentEvent, AgentEventType, ArtifactView, RunStatus, Usage } from '@/protocol/events';
-import type { MemberEvent } from '@/protocol/member';
-import type { SubagentEvent } from '@/protocol/subagent';
-import type { WorkItemView } from '@/protocol/work';
+import type { AgentEvent, AgentEventType, RunStatus, Usage } from '@/protocol/events';
 
 describe('protocol/events 事件面', () => {
   it('覆盖运行、消息、工具、通知与错误五类事件', () => {
@@ -31,25 +28,6 @@ describe('protocol/events 事件面', () => {
       // 工具执行进度（次版本 3）：长命令不再是一整段静默。
       'tool.progress',
       'tool.finished',
-      // 交付面的两个事件（次版本 6）：产出即可见，取代关系显式落到线上。
-      'artifact.published',
-      'artifact.superseded',
-      // 事前的上下文临近提醒（次版本 7）：请求发出之前给宿主一个决策窗口。
-      'context.pressure',
-      // 工作项树的增量同步与焦点（次版本 8）：全量重发是每步都要付的成本。
-      'work.delta',
-      'work.focus',
-      // 子代理的三类事件（次版本 9）：开始 / 状态变更 / 报告，层级由 parentId 表达。
-      'subagent.started',
-      'subagent.status',
-      'subagent.report',
-      // 团队成员的三类事件（次版本 12）：成员跑起来了就必须在界面上存在，
-      // 定位靠「成员名 + 工作项标识」——它们本身就是这次执行的键。
-      'member.started',
-      'member.status',
-      'member.report',
-      // 成员进度（次版本 31）：外部 Agent 跑起来之后"此刻在做什么"，只发给界面。
-      'member.progress',
       'notice',
       'error',
     ]);
@@ -141,85 +119,9 @@ function assertNever(value: never): never {
   throw new Error(`未覆盖的事件分支：${JSON.stringify(value)}`);
 }
 
-/** 一份最小的产物视图。本文件只关心事件的判别与穷尽，形状细节在 artifact-events 里钉。 */
-const sampleArtifactView: ArtifactView = {
-  id: 'art-2',
-  name: 'report.pdf',
-  kind: 'document',
-  mediaType: 'application/pdf',
-  bytes: 1,
-  digest: 'd',
-  createdAt: 1,
-  labels: [],
-  origin: { runId: 'run-1' },
-  locator: 'l',
-};
+const summarize = (event: AgentEvent): string => summarizeRest(event);
 
-/** 一份最小的工作项视图。形状细节在 work-events 里钉，这里只关心判别与穷尽。 */
-const sampleWorkItemView: WorkItemView = {
-  id: 'w-1',
-  title: '写基准',
-  status: 'in_progress',
-  scope: 'session',
-  assignee: 'self',
-};
-
-/**
- * 两个只为摘要服务的小助手。
- *
- * 把 `??` 从下面那个 switch 里挪出来是有意的：那个函数的分支数**只会随协议增补
- * 继续涨**，而圈复杂度上限是硬的。缺省值的处理与"覆盖了哪些事件"无关，
- * 放在这里既不掩盖任何分支，也不占那份预算。
- */
-const countOf = (list: readonly unknown[] | undefined): number => (list ?? []).length;
-const labelOf = (id: string | undefined): string => id ?? '-';
-
-/**
- * 「起了一个 agent」那两组（子代理、成员）单独一支。
- *
- * 抽出去**不是为了好看**：主 switch 的分支数只会随协议增补继续涨，而次版本 12
- * 加进来的三个成员事件当场把它顶穿了圈复杂度上限。**正确反应不是关掉那条规则、
- * 也不是把几支合并成一句糊弄过去的摘要**，而是按"这两组是同一类东西"把它们
- * 拆成自己的穷尽判定——两半各留一个 `assertNever`，将来哪一半多出一个类型，
- * 仍然是编译期立刻红，一处都没放松。
- */
-type CrewEvent = SubagentEvent | MemberEvent;
-
-/**
- * 判据是判别值的前缀。它是一个**未经编译器验证**的断言，但没有放松任何东西：
- * 将来 `member.*` / `subagent.*` 下多出一个类型，若它进了对应的联合，
- * `summarizeCrew` 的 `assertNever` 就不再是 `never`；若它没进，
- * `summarizeRest` 那一半会红。两条路都通向编译错误。
- */
-const isCrewEvent = (event: AgentEvent): event is CrewEvent =>
-  event.type.startsWith('subagent.') || event.type.startsWith('member.');
-
-function summarizeCrew(event: CrewEvent): string {
-  switch (event.type) {
-    case 'subagent.started':
-      return `subagent.started:${event.expert}`;
-    // 成员的摘要报的是**成员名**而不是专家名：同一个专家可以出现在两个位置上，
-    // 报专家就分不清是哪个成员在干——这正是成员事件比子代理多带一个字段的理由。
-    case 'member.started':
-      return `member.started:${event.member}`;
-    // 进度只答"此刻在做什么"，没有状态可报。
-    case 'member.progress':
-      return `member.progress:${event.member}`;
-    // 四者都带终态，同一句摘要够用。
-    case 'subagent.status':
-    case 'subagent.report':
-    case 'member.status':
-    case 'member.report':
-      return `${event.type}:${event.status}`;
-    default:
-      return assertNever(event);
-  }
-}
-
-const summarize = (event: AgentEvent): string =>
-  isCrewEvent(event) ? summarizeCrew(event) : summarizeRest(event);
-
-function summarizeRest(event: Exclude<AgentEvent, CrewEvent>): string {
+function summarizeRest(event: AgentEvent): string {
   switch (event.type) {
     case 'run.started':
       return 'run.started';
@@ -237,16 +139,6 @@ function summarizeRest(event: Exclude<AgentEvent, CrewEvent>): string {
       return `tool.pending:${event.name}`;
     case 'tool.finished':
       return `tool.finished:${event.status}`;
-    case 'artifact.published':
-      return `artifact.published:${event.artifact.id}`;
-    case 'artifact.superseded':
-      return `artifact.superseded:${event.by}`;
-    case 'context.pressure':
-      return `context.pressure:${event.thresholdRatio}`;
-    case 'work.delta':
-      return `work.delta:${countOf(event.changed)}`;
-    case 'work.focus':
-      return `work.focus:${labelOf(event.id)}`;
     case 'notice':
       return `notice:${event.level}`;
     case 'error':
@@ -279,14 +171,6 @@ function summarizeStale(event: EventWithNewKind): string {
     case 'tool.started':
     case 'tool.progress':
     case 'tool.finished':
-    case 'artifact.published':
-    case 'artifact.superseded':
-    case 'context.pressure':
-    case 'work.delta':
-    case 'work.focus':
-    case 'subagent.started':
-    case 'subagent.status':
-    case 'subagent.report':
     case 'notice':
     case 'error':
     case UNKNOWN_EVENT_TYPE:
@@ -329,32 +213,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       { type: 'tool.pending', callId: 'c1', name: 'Write', bytes: 4096 },
       { type: 'tool.progress', callId: 'c1', text: '› 12 passed' },
       { type: 'tool.finished', callId: 'c1', kind: 'exec', name: 'shell', status: 'ok' },
-      { type: 'artifact.published', artifact: sampleArtifactView },
-      { type: 'artifact.superseded', id: 'art-1', by: 'art-2' },
-      {
-        type: 'context.pressure',
-        estimatedTokens: 168_000,
-        limitTokens: 200_000,
-        thresholdRatio: 0.8,
-        thresholdTokens: 160_000,
-      },
-      { type: 'work.delta', changed: [sampleWorkItemView] },
-      { type: 'work.focus', id: 'w-1' },
-      // 根子代理不带 parentId，子代理带——层级就在帧里，界面不必反推。
-      { type: 'subagent.started', id: 'sa-1', expert: 'researcher', mode: 'one-shot', task: 't' },
-      { type: 'subagent.status', id: 'sa-2', parentId: 'sa-1', status: 'running' },
-      { type: 'subagent.report', id: 'sa-2', parentId: 'sa-1', status: 'completed', summary: 's' },
-      // 成员不带父标识，带的是它认领的那一项——层级长在工作项树上，帧里不放第二份。
-      { type: 'member.started', member: '排版', workItemId: 'w-2', expert: 'writer', task: 't' },
-      { type: 'member.status', member: '排版', workItemId: 'w-2', status: 'running' },
-      {
-        type: 'member.report',
-        member: '排版',
-        workItemId: 'w-2',
-        status: 'completed',
-        summary: 's',
-      },
-      { type: 'member.progress', member: '排版', workItemId: 'w-2', note: '在读一个文件' },
       { type: 'notice', level: 'warn', message: 'm' },
       { type: 'error', error: { code: 'E', message: 'm' } },
       unknownAgentEvent('plugin.x', { type: 'plugin.x' }),
@@ -369,18 +227,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       'tool.pending:Write',
       'tool.progress:c1',
       'tool.finished:ok',
-      'artifact.published:art-2',
-      'artifact.superseded:art-2',
-      'context.pressure:0.8',
-      'work.delta:1',
-      'work.focus:w-1',
-      'subagent.started:researcher',
-      'subagent.status:running',
-      'subagent.report:completed',
-      'member.started:排版',
-      'member.status:running',
-      'member.report:completed',
-      'member.progress:排版',
       'notice:warn',
       'error:E',
       'unknown:plugin.x',
@@ -404,18 +250,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       'tool.pending': '工具入参生成中',
       'tool.progress': '工具进度',
       'tool.finished': '工具结束',
-      'artifact.published': '产物已发布',
-      'artifact.superseded': '产物被取代',
-      'context.pressure': '上下文临近上限',
-      'work.delta': '工作项增量',
-      'work.focus': '工作项焦点',
-      'subagent.started': '子代理开始',
-      'subagent.status': '子代理状态变更',
-      'subagent.report': '子代理报告',
-      'member.started': '成员开始',
-      'member.status': '成员状态变更',
-      'member.report': '成员报告',
-      'member.progress': '成员进度',
       notice: '通知',
       error: '错误',
       [UNKNOWN_EVENT_TYPE]: '未知',

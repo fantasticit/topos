@@ -79,17 +79,23 @@ async function renderAutomation(root: Root, client: PluginSurfaceClient): Promis
   );
 }
 
-export async function mountAutomationSurface(element: HTMLElement): Promise<() => void> {
+export async function mountAutomationSurface(
+  element: HTMLElement,
+  providedClient?: PluginSurfaceClient,
+): Promise<() => void> {
   const root = createRoot(element);
-  const client = await connectPluginSurface('automation');
+  const ownsClient = providedClient === undefined;
+  const client = providedClient ?? (await connectPluginSurface('automation'));
   await renderAutomation(root, client);
   return () => {
     root.unmount();
-    client.close();
+    if (ownsClient) {
+      client.close();
+    }
   };
 }
 
-const element = document.querySelector<HTMLElement>('#root');
+const element = document.querySelector<HTMLElement>('[data-plugin-standalone="automation"]');
 if (element !== null) {
   void mountAutomationSurface(element).catch(() => {
     element.dataset.surfaceState = 'failed';

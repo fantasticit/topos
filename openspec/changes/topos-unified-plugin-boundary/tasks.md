@@ -11,7 +11,7 @@
 - [ ] 0.5 新增所有权红测：插件禁用或工作区关闭后，工具、提示词、事件监听、后台任务和界面面板均被回收。
 - [x] 0.6 在 migration ledger 中逐个插件列出工具、提示词、事件、配置、模型绑定、界面、后台作业、原生能力和旧调用点；未逐行关闭不得宣告该插件迁移完成。
   - `migration-ledger.md` 已覆盖 26 个 manifest owner，并以五平台包复扫计数、目标原语、行为/Wire
-    证据和待删除所有权持续对账；当前状态明确为 17 个关闭、9 个待迁出。此处勾选只表示台账机制与
+    证据和待删除所有权持续对账；当前状态明确为 23 个关闭、3 个待迁出（以台账表格行实数为准）。此处勾选只表示台账机制与
     逐 owner 基线已经建立，不表示剩余九个 owner 或最终零侵入验收完成。
 - [ ] 0.7 建立零插件基线：让全部 manifest-bearing 业务插件包不可解析，core/host/app 仍分别构建，host 以空 catalog 启动，app 只显示空插件 shell。
 - [ ] 0.8 建立平台产物扫描：从所有 manifest 与 ledger 生成领域字典，断言五个平台包、四 API 包及其代码/类型/构建/metadata/发行 staging 可达的 manifest-free 资产闭包不含对应静态字节；唯一例外是打包规范固定的精确 `plugin-catalog` payload root，不接受内容标签豁免。
@@ -50,7 +50,7 @@
 - [ ] 2.2 新增唯一发行策略 `distribution/topos-plugin-bundles.json`，只选择 CLI/desktop 的 bundled 集合、信任与 native allowlist，不复制插件贡献事实。
 - [ ] 2.3 从发行策略与插件 manifest 生成 bundled plugin catalog；不再从 host 的 `package.json` 依赖闭包猜插件集合。
 - [x] 2.3b 发行 staging 必须携带每个插件的生产依赖闭包；隔离目录中不得依赖工作区 Vitest alias 或原包 `node_modules` 才能激活。
-- [ ] 2.3a 从 migration ledger/既有受信 manifest 生成并签名 `plugin-catalog/compat/legacy-ownership-catalog.json`，覆盖 frozen v1 event/tool owner 与 compat digest；fresh profile 在 installed discovery 前验证导入，备份/会话导出携带所需 proof。
+- [x] 2.3a **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~从 migration ledger/既有受信 manifest 生成并签名 `plugin-catalog/compat/legacy-ownership-catalog.json`，覆盖 frozen v1 event/tool owner 与 compat digest；fresh profile 在 installed discovery 前验证导入，备份/会话导出携带所需 proof。~~
 - [ ] 2.4 实现 installed plugin discovery、完整性校验、信任状态和禁用态加载。
 - [ ] 2.5 统一 bundled/installed 的排序、依赖解析、权限裁决和激活顺序。
 - [ ] 2.6 打包阶段校验各平台插件入口及静态资源均进入产物；缺失时构建失败。
@@ -113,11 +113,11 @@
 - [ ] 3.9a 物理迁出 host 的 `external-*`、`team-*`、`work-*`、`memory-*`、`mcp-*`、`connectors/**`、`assistants/**`、`library-*`、`skill-*`、`app-theme-*` 及自动化诊断实现；不保留 thin wrapper/re-export。
 - [ ] 3.10 Wire：CLI 与桌面组合根只注入平台接缝、策略和来源，不再组装具体插件内部贡献。
 - [ ] 3.11 把 core 中所有 manifest 插件领域 codec、类型、联合成员、闭合枚举、路径字段、具名模型端口与投影分支迁回所属插件；ledger 至少覆盖 work/subagent/team/context、`memory.injected`、`artifact.*`、MCP requirement/configuration、skill/team/image-generation kind、image describe/generate port 与 scope/home 的 memory/work/skills/workflows/teams/library 字段；冻结 v1 事件名和 wire bytes 不变。
-- [ ] 3.11a 为缺少内嵌判定的每个旧插件事件实现插件自有 `compat.entry` 与追加式 `projection.materialized(operation|none)` receipt；任一未知旧事件缺 receipt 时 fail-closed，不能只物化有文本的事件；同 target identity 非字节相同 receipt 冲突必须 fail-closed。
-- [ ] 3.11b 给 compat manifest 增加无 glob 的 `ownedLegacyEventTypes`；先验证/导入发行 catalog 或 portable proof 的 append-only event-type→plugin/capsule digest claim，随后 manifest 只能对账并提供 capsule、不能创建 claim；当前引用清零或卸载都不得删除/让出，至少保留到未来主版本终止 v1 导入；源码不保留官方映射。
-- [ ] 3.11e 禁止 installed manifest 单凭自报创建 legacy claim；只接受发行签名 catalog 或会话/备份携带的可验证 ownership proof，fresh import 先合并 proof 再解析事件/发现插件，未知无 proof 类型 fail-closed。
-- [ ] 3.11d 为冻结 tool call/result 的裸 legacy tool id 持久化 append-only toolId→owner/presentation-compat digest tombstone（core 工具记 platform owner）；卸载后不得由另一插件复用，晚导入只接受原 owner capsule。
-- [ ] 3.11c 改造 session fork/import：建立完整 parent→child seq mapping，重绑定 receipt identity，并重基准化 receipt/内联 generic projection 中所有 seq-bearing 字段（至少 replace.replacesThroughSeq）；必要时重算新 extension digest，冻结插件 event value bytes 不改；用 compaction replace 对照验证模型历史与 mask boundary 等价。
+- [x] 3.11a **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~为缺少内嵌判定的每个旧插件事件实现插件自有 `compat.entry` 与追加式 `projection.materialized(operation|none)` receipt；任一未知旧事件缺 receipt 时 fail-closed，不能只物化有文本的事件；同 target identity 非字节相同 receipt 冲突必须 fail-closed。~~
+- [x] 3.11b **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~给 compat manifest 增加无 glob 的 `ownedLegacyEventTypes`；先验证/导入发行 catalog 或 portable proof 的 append-only event-type→plugin/capsule digest claim，随后 manifest 只能对账并提供 capsule、不能创建 claim；当前引用清零或卸载都不得删除/让出，至少保留到未来主版本终止 v1 导入；源码不保留官方映射。~~
+- [x] 3.11e **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~禁止 installed manifest 单凭自报创建 legacy claim；只接受发行签名 catalog 或会话/备份携带的可验证 ownership proof，fresh import 先合并 proof 再解析事件/发现插件，未知无 proof 类型 fail-closed。~~
+- [x] 3.11d **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~为冻结 tool call/result 的裸 legacy tool id 持久化 append-only toolId→owner/presentation-compat digest tombstone（core 工具记 platform owner）；卸载后不得由另一插件复用，晚导入只接受原 owner capsule。~~
+- [ ] 3.11c **receipt 部分 §23.3 撤销**（B1 删除投影回执重绑；内联 `modelProjection` 的 replace 边界重基准保留）：改造 session fork/import：建立完整 parent→child seq mapping，重绑定 receipt identity，并重基准化 receipt/内联 generic projection 中所有 seq-bearing 字段（至少 replace.replacesThroughSeq）；必要时重算新 extension digest，冻结插件 event value bytes 不改；用 compaction replace 对照验证模型历史与 mask boundary 等价。
   - [x] Fork 首批重基准已落地：一次建立完整 parent→child 映射，重绑已有 tool presentation
         `targetSeq`/`pendingSeq`，拒绝截断 staged batch 与映射缺口；`compaction.summary`
         的 `replacesThroughSeq` 已按同一映射重写，真实 `forkSession` 对照保证模型历史等价且
@@ -133,7 +133,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
       `replace.replacesThroughSeq`；仓库尚无独立 portable import 写入路径，后续新增时必须复用该原语。
       五项变异分别杀死 last-wins、错误 `at` 摘要、live projector 覆盖、fork 不重基准与缺 receipt 当
       `none`；Core 全包 311 files/3426 tests 通过，3.11c 仍等 portable import 与整条历史管线完成后再勾选。
-  - [x] R2 Contract/Runtime：实现只复制事件字段的声明式 compat DSL 与纯解释器；own-property JSON Pointer、显式 `none`、规则穷尽、资源上限与 fabricated-string 防线全部 fail-closed。
+  - [x] R2 **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~Contract/Runtime：实现只复制事件字段的声明式 compat DSL 与纯解释器；own-property JSON Pointer、显式 `none`、规则穷尽、资源上限与 fabricated-string 防线全部 fail-closed。~~
         Contract 的 v1 closed schema 要求权威 claim 集与 model/UI 规则逐项一一对应；分支必须显式
         `else none`，输出模板只允许结构枚举、协议版本 1 与事件 JSON Pointer 复制，不能携带正文
         literal。Runtime 在解释前把普通 JSON 规范化为稳定键序，拒绝 accessor、Proxy、原型对象、
@@ -141,10 +141,10 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         namespace 只接受唯一 default data 且再次过 schema。两包全量测试、类型、lint、build 通过；
         危险 pointer、缺 claim、隐式 else、Proxy 与未知字段五项变异均精确变红并已还原。R2 不接
         production replay，R3 authority 与 R4 materializer 仍保持未完成。
-  - [ ] R3 Runtime/发行：把签名 ownership catalog、平台信任键、append-only registry 与 desktop/portable staging 真正 Wire；proof 先于 discovery，manifest 只能对账，installed 自报与卸载让出均拒绝。
-  - [ ] R4 Runtime：实现与 enabled/activation/generation 分离的可恢复 materializer coordinator；每个被 claim 事件写 model/UI 两类 receipt，崩溃续跑、CAS/lease 与 publication gate 通过真实 SessionLog Wire。
-  - [ ] R5 External owner：为 `topos.external-agent.message/result` 发布声明式 model/UI 规则、正式 capsule 与发行 claim；字段 denylist、显式 `none`、摘要篡改及 current-projector 漂移变异全部通过。
-  - [ ] R6 CLI：只消费内联判定/受信 receipts，删除 `projectConversationTextReplay` import、runtime dependency、alias 与临时 ownership 白名单；active/disabled/revoked/uninstalled-after-materialized 等价，未物化缺包/不可信/冲突均 fail-closed 后才删 fallback。
+  - [x] R3 **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~Runtime/发行：把签名 ownership catalog、平台信任键、append-only registry 与 desktop/portable staging 真正 Wire；proof 先于 discovery，manifest 只能对账，installed 自报与卸载让出均拒绝。~~
+  - [x] R4 **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~Runtime：实现与 enabled/activation/generation 分离的可恢复 materializer coordinator；每个被 claim 事件写 model/UI 两类 receipt，崩溃续跑、CAS/lease 与 publication gate 通过真实 SessionLog Wire。~~
+  - [x] R5 **§23.3 撤销**（v1 断代，历史物化链于 B1 删除；External 当前事件回放与 `run --agent` 归 C8）：~~External owner：为 `topos.external-agent.message/result` 发布声明式 model/UI 规则、正式 capsule 与发行 claim；字段 denylist、显式 `none`、摘要篡改及 current-projector 漂移变异全部通过。~~
+  - [x] R6 **§23.3 撤销**（v1 断代，历史物化链于 B1 删除；External 当前事件回放与 `run --agent` 归 C8）：~~CLI：只消费内联判定/受信 receipts，删除 `projectConversationTextReplay` import、runtime dependency、alias 与临时 ownership 白名单；active/disabled/revoked/uninstalled-after-materialized 等价，未物化缺包/不可信/冲突均 fail-closed 后才删 fallback。~~
   - [ ] R6 之后仍保持 EA-5 全局债务准确：Host/App online projector、transcript fallback、presentation facade 与 Artifact slot 未真实 Wire 前，3.8a/3.8b/3.11a/3.11b/3.11c/3.11e/4.6b/7.11 不得提前勾选。
 - [ ] 3.12 实现与 `activate()` 分离的受限 `migration.entry` 和可恢复迁移 saga：授信/启用分离、必需源齐全后再规划、逐源原子替换、输入摘要、source/总 receipt、失败保留、崩溃续跑、幂等重试与降级策略；migration result 可含仅命中 declared slot 的 secretWrites，完整 plan 对同 doc/path 或 secret slot 多源写做 canonical 冲突检查，vault 以 migration/plugin/slot/plan digest 幂等写且 receipt 不含明文。
 - [ ] 3.12a 把 legacy source 声明细化为 locator + JSON Pointer/数组成员 selector；全局归并跨 profile/proof claims，共享源清理只做带 digest/version CAS 的字段级 patch并经跨进程 coordinator 串行化，未知/未迁 consumer 永不删除，整源删除等待所有 consumer 总 receipt + retention barrier。
@@ -378,13 +378,19 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   - [x] 仅组合根持有的 `AuxiliaryModelBindingAccess` 已提供 `embedding(key, options)` 与
         `completePrompt(key, options)`；`AuxiliaryModelTransportFactory` 只由两个组合根注入。allowlist 为
         必填构造参数、构造时快照并缺省拒绝，未授权键返回 `undefined` 且 transport factory 零调用。
-        注入共享 `AgentConfig` 的仍是单独新建、frozen 且只含 `resolve` 的 legacy
-        `PluginModelBindingAccess`；它仍会暴露 apiKey，且尚未按 owner 隔离，因此不声称整个 access
-        已收口凭据或 Memory owner 已能安全消费。Host/CLI 在原子迁移前仍识别 Memory 槽键，
+        注入共享 `AgentConfig` 的曾是只含 `resolve` 的 legacy `PluginModelBindingAccess`（会交出 apiKey、
+        未按 owner 隔离）；它已由下方 C2-0 一条撤销。Host/CLI 在原子迁移前仍识别 Memory 槽键，
         但只经组合根 auxiliary access 调用。独立 Acceptance 的源码结构门禁守住两个槽的能力对应，
         synthetic 行为用例守住 legacy facade 不含新方法及未授权零 transport 调用；真实 Host/CLI
         禁用、撤销与错误键的零 transport Wire 留待 owner 原子迁移。Memory owner、后台整理、持久化配置、界面与平台直接依赖
         仍待迁出，因此 6.5 保持未完成。
+  - [x] C2-0 安全：撤销共享 legacy `resolve`（诊断 `diagnostics/hardcut-c2-memory.md` §3 C2-0）。
+        图像理解改用 `ownerBoundModelToolExtensionContribution`；共享口袋换成只含 `isBound` 的
+        `topos.platform.model-binding-status`；删除 `PLUGIN_MODEL_BINDINGS_CONFIG_KEY`、
+        `pluginModelBindingAccessOf` 与 `MaterializedPluginModelBindingSlots.legacy`，三份访问面的
+        allowlist 只取 owner-bound 槽，未认领槽 fail-closed；`AuxiliaryModelBindingAccess` 不再带 `resolve`。
+        Host/CLI 真实 catalog Wire 以图像生成插件身份探测共享口袋的全部数据与函数，交不出图像理解的
+        明文 apiKey 且识图工具仍在。
   - [x] Memory 候选任务的运行所有权已从 Host 迁回 owner：插件 activation 建立 generation 级后台状态，
         run contribution 用私有 per-run cell 发布候选 runtime，Work consumed-slot 只在通用 `ready(finalConfig)`
         后解析最终 `WorkStore`；执行池、租约标识、恢复扩展、调度器与结构化告警均由 Memory 持有。
@@ -533,6 +539,9 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   - [x] Host 中四份 Skill/跨插件行为测试已原样迁入 `@topos/plugin-acceptance`，Host 的 Skill devDependency、Vitest alias、源码别名断言与包名注释均删除；默认测试 catalog 改从唯一发行策略的 desktop profile 投影，不再维护 13 项官方插件目录副本。迁入用例 17/17、Host catalog/control 定向 27/27 通过；向 Host 夹具临时塞回 Skill 包名后零侵入门禁精确红 1 条并点名文件，已还原。App 整页 surface、Host 的 Skill 领域字节与 core 冻结协议兼容面仍待迁出，因此 7.2 保持未完成。
   - [x] CLI 已接入通用 `run` 贡献物化：组合根只转交工作区与已授信专家包，插件原子返回配置口袋和提示词变量；CLI 不再单独走旧 `prompt` 变量物化路径。此项修复了 Skill `skillRoster` 缺失导致模型请求前失败的真实断点。独立验收 80 个套件、146 条全部通过；临时切断 `run` 物化后能力纵切 12 条中 8 条精确变红，已逐字节恢复。App 整页 surface、Host 的 Skill 领域字节与 core 冻结协议兼容面仍待迁出，因此 7.2 保持未完成。
   - [x] Skill 整页 surface 的 UX 前置基线已归档为 S-SKILL-01 v1：复用既有已确认目录设计，明确入口、搜索/筛选、详情、安装、删除、加入新任务、加载/失败/停用、亮暗主题、390px、键盘与减少动态效果；图片与 spec 单独提交后再进入实现。
+  - [x] Skill route 的背景与页边距修订已归档为 S-SKILL-02 v2：继续复用 S-SKILL-01 的四列目录，iframe 根透明，宿主作为工作面与页边距的唯一来源，亮暗由 `appearance.tokens` 决定；亮暗初稿、可编辑 HTML 与 spec 先于实现单独提交。
+  - [x] 按 S-SKILL-02 修复 Skill surface 的外观握手、Ant Design 主题和重复页边距：首次渲染前读取 `appearance.tokens`，文档根与 `ConfigProvider` 使用同一档位，iframe 根透明且任意响应式档位不再叠加页面级横向 padding。包内 33 套件 225 条、类型检查、lint、Vite 构建与 Impeccable 布局审计通过；把根 padding 改回 `0 20px` 时精确红 1 条，已还原。
+  - [ ] 补录 S-SKILL-02 的真实桌面亮暗、390px、加载/空态/失败态实现对照；UX 状态在用户确认前保持“待确认”。
   - [x] Skill 插件已声明并构建独立 `skills` route surface：目录、来源筛选、工作区切换、头像、正文读写、删除、压缩包安装与规范化技能引用均由插件自己的 browser/service/UI 实现，只调用通用 `workspace.*`、`composer.insertText` 与声明过的 `control.call`。插件全量 31 套件、198 条通过，类型检查、lint、Vite 构建和 UI 机械检测通过。App 旧页签与旧用例的物理删除正在进行，7.2 保持未完成。
   - [x] Skill 已完成五平台物理归零：App 删除旧目录、安装、头像、休眠发现、斜杠兼容与状态投影；Core 删除工具类别、专家默认工具、观测统计和领域协议联合中的 Skill 所有权，改由插件运行贡献声明可选专家工具；Host/CLI 只消费通用运行物化与命令保留表，CLI 删除静态包依赖；Desktop 删除专用打包断言。manifest 派生所有权门禁覆盖五平台整棵文本树，临时向 App 注入包名后精确报告 1 个文件/1 个标识，逐字节恢复后通过。插件全量 31 套件 200 条、App 定向 15 套件 115 条、Core 47 条、Host 9 条、CLI 31 条及六包类型/lint 均通过。
 - [x] 7.3 迁移 `@topos/plugin-app-theme`。
@@ -545,6 +554,8 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [x] 7.5 迁移 `@topos/plugin-image-generation`。
 - [x] 7.6 迁移 `@topos/plugin-mcp`。
   - [x] MCP 服务整页 route surface 的 UX 前置基线已归档为 S-MCP-01 v1：保持目录、搜索、添加、导入、编辑、测试后启用、查看工具、取消与凭据不回显的既有顺序，覆盖亮暗主题、390px、长文本、键盘、加载/空态/失败/停用、三帧反馈和减少动态效果；三张图片、可编辑 HTML 与 spec 先于实现单独提交。
+  - [x] MCP route 的背景与页边距修订已归档为 S-MCP-02 v2：iframe 根面透明，宿主作为工作面与页边距的唯一来源，亮暗由 `appearance.tokens` 决定；亮暗初稿、可编辑 HTML 与 spec 先于实现单独提交。
+  - [x] 按 S-MCP-02 修复 MCP surface 的外观握手、Ant Design 主题和重复页边距：route 与配置请求 surface 共用平台外观和 `@topos/ui` 的 Ant Design 主题，根面透明，route 不再重复提供页面 padding；4 条定向用例、全包测试、类型、lint、surface 构建与 Impeccable 布局机检通过。将 route padding 故意改回 `0 20px` 后精确红 1 条，已逐字节还原。亮暗初稿已对照，状态仍为待确认。
   - [x] MCP CLI 命令的清单、参数解析、配置管理、秘密输入、连接测试和退出码已迁回插件自有 `cli-command:mcp` 贡献；CLI 删除 `McpArgs` 联合、解析/分派分支、帮助正文和两份实现文件，只增加身份无关的可选 TTY/stdin/secret 输入端口。原 20 条命令用例迁入插件并扩为 21 条；真实发行目录纵切 2 条通过。把运行时注册名改坏后纵切精确红 1 条，逐字节恢复后转绿。CLI 的 MCP 动态工具运行装配仍待迁出，因此 7.6 保持未完成。
   - [x] MCP 的 12 个管理 control 已全部迁回插件：配置读写/导入/脱敏、测试后启用、连接会话代际、提供方解析、凭据清理及连接器接入状态同处一个插件闭包；App 只按 manifest 动态发现所有者并走 `plugin.call`，Host 不再注册任何 `mcp.*` 专用 RPC。通用 control 上下文只增加身份无关的当前工作区、进程环境、能力启停与扩展槽端口。真实发行目录 Wire 覆盖清单、写入落盘和扩展槽目录；把 `mcp.upsert` 声明改坏后官方目录激活精确失败，已还原。旧 Host 实现与测试文件仍待物理删除，因此 7.6 保持未完成。
   - [x] 新增领域无关的运行附件协议：`run` 贡献可在组合根完成基础 AgentConfig 后顺序变换配置，并在成功、失败和中止路径逆序释放；平台不解释附件字段。MCP 插件用它自行打开运行时、注入工具/收尾器/边界、迁移旧工作区授权并发出诊断。CLI 已删除 MCP 包依赖、Vitest alias、环境键、运行体 import 和全部专用装配，源码文本扫描只剩零项；依赖与领域边界门禁、40 条运行回归、插件四层作用域 Wire 及 runtime 顺序/逆序用例通过。Host 主模型运行也已切到同一附件协议，但配置提示、旧授权兼容池、连接器宿主状态及遗留文件仍待迁出，因此 7.6 保持未完成。
@@ -596,6 +607,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   - [x] 通用后台服务控制器按启用插件 id 集合停启贡献；capability 切换及 daemon 开放监听前均从同一份状态表投影插件集合，不再要求每个后台插件在 `capability-rpc` 写专用分支。`close()` 支持异步 disposer、逆序等待并返回幂等 Promise，生产 unwind 与测试夹具都在撤销插件/清理数据根前等待。15 条后台/capability 用例、启动接线用例、Host 类型与 lint 通过；消息通道旧专用启动分支尚未删除。
   - [x] 消息通道唯一 `ConnectorManager`、provider 适配、远程 Agent 分发、自动化待投递轮询、九个 control、run 物化和 `connector_send` 已收进一次 activation 闭包；App 九项操作全部按 manifest 发现后走 `plugin.call`。Host 删除 `connectors/{catalog-providers,dispatch,files,plugin-providers,rpc,tools,wiring}.ts`、11 份领域测试、专用启动/能力分支、包依赖与 Vitest alias，整包对消息通道包名、工具名和 control 方法的扫描归零。插件 23 套件 78 条、App 传输 6 条、Host 排除系统 Node 20 无全局 `WebSocket` 的 8 个环境用例文件后 259 套件 1478 条通过；切断后台注册、待投递首轮或让 App 恢复专用 RPC，各有 1 条精确变红并逐字节还原。完整 Host 复扫还暴露 MCP wrapper 曾暗中依赖被删除的消息通道代理来屏蔽 core 私有重绑定符号，现已改成显式转发公开注册面，MCP provider 装载/调用/撤销 16 条回归通过。自动化完整运行 600 条通过，唯一失败为本机 Node 20 不支持 `--experimental-strip-types` 的既有进程锁用例；界面迁移与旧 App 模块删除见下一条。
   - [x] 消息通道 route 与固定会话 conversation-overlay 已迁入插件自构建的两个隔离 HTML 入口；App 删除助理设置页、通道组件、DTO、九项 control 适配器与视觉夹具，只保留 catalog 驱动的通用 surface host。打开固定会话只经严格校验工作区归属的 `conversation.open`；固定会话覆盖层由通用 `conversationVisibility: pinned` 声明筛选。跨插件连接器目录改为 manifest `catalogs` + Node `catalog` 贡献，Host 只做唯一活动所有者与声明/注册对账，App 不再解析连接器 DTO。插件真实双入口构建通过，App/Host/contract/runtime 定向用例与插件全套用例覆盖接线；浏览器闭包及 App 领域字节扫描用于阻止回流。
+  - [x] MCP 连接器凭据弹窗正文不再读取宿主根级 `--card` 重画表面，而是透出插件 `ConfigProvider` 已确定的 Modal 容器表面；网易邮箱真实 dev desktop 弹窗复验中标题、正文和操作条恢复为连续白色工作面，遮罩仍覆盖全局。共享骨架回归用例经 Red → Green，并以恢复宿主变量的变异精确杀死 1 条。
   - [x] 最后一段平台静态知识已清零：消息通道 capability key、catalog id 与 provider slot 继续由插件自有 manifest/入口持有，避免改名破坏既有停用偏好与插件间槽契约；App 一级路由改成领域无关的 `plugins`，`catalog.read` 用 `{ kind: 'plugin', id }` 转发任意 manifest 目录，不再特判消息通道；core 旧内核清单、Host/CLI/App 授信夹具、五平台独立 `connectors` 领域键及 App 旧页面符号全部删除。插件 27 份 85 条、三个 provider 共 20 份 73 条、core 4 份 76 条、App 11 份 166 条、CLI 18 条、Host 23 条、contract 2 条及五平台所有权门禁通过，受影响包类型检查通过。把目录转发临时写死后 App Wire 精确红 1 条；向 App 放回旧 `ConnectorsPane` 页面符号后零侵入门禁精确红 1 条；两处均逐字节还原并复验通过。
 - [ ] 7.10 迁移 `@topos/plugin-desktop-pet`。
   - [x] 桌宠安装工具的用户数据根改由插件 `run` contribution 从通用工作区上下文自行物化；Host 删除 capability key、配置口袋与工具工厂的三处专用装配。真实发行目录纵切证明工具随插件启用进入模型、随停用撤销；插件入口/物化行为共 74 条、Host 类型检查与独立 Wire 通过。独立 companion 及 App/Desktop 专用实现仍待迁出，因此 7.10 保持未完成。
@@ -840,3 +852,576 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [ ] 9.6 运行 CLI 与桌面真实 smoke test；桌面原生编译按仓库已知 SDK 绕法验证。
 - [ ] 9.7 运行同一 app 对 local-host 与 remote-host 的协议一致性、断线重连、surface 隔离与权限 smoke test。
 - [ ] 9.8 按独立评审流程审阅 proposal/design/specs/实现，处理所有 blocker 后再合并。
+
+## 10. 硬切切片（2026-10-07，裁决见 design §23）
+
+每片一个叠在 `feat/unified-plugin-boundary` 上的分支/worktree/PR；诊断与实现分两个代理，诊断结论在
+`diagnostics/hardcut-*.md`。括号内为修正后的预估总 token。
+
+- [x] 10.0 S0 记录裁决（design §23）、切片表与八份诊断。
+- [x] 10.1 A1 Host 删除旧 kernel 轨，预制专家包改由 Host 专家包来源接手，删除两个 installedRoot
+      生产入口，斜杠命令改为 `plugin.commands`（2.5–4.5 亿）。
+- [x] 10.2 A2 App 删除旧管理面与同 realm loader，斜杠命令切新来源并在目录/开关变更后重拉；先出
+      UX 初稿（2–3.3 亿）。与 A1 同日合并。
+  - [x] 10.2.1 UX 初稿与 spec 已就绪（2026-10-07，**初稿 v2，未经用户确认**；v2 替代同日 v1）：design §23.6
+        `S-PLUGIN-A2-01/02/02N/03/04/05`，图片 `assets/ux-plugin-page-a2-v2-*.png`，设计源
+        `assets/plugin-page-after-kernel-removal-v2.html`；`specs/plugin-application-surface/spec.md` 已引用并加两条验收场景。
+  - [x] 10.2.2 v1 七条未决问题已由主会话裁定（design §23.6「已裁定」），`rules/user-facing-copy.md` 的组名说法已改正。
+        仍未决（design §23.6「仍未决」）：①保留名的占用方名称来源；②声明类错误无修复动作；③冲突双方都不可停用；
+        ④能力卡显示包级标识；⑤宿主与插件代码中五处「在「能力」一组中」文案需在实现时同步。
+  - [x] 10.2.3 界面实现（Red→Green→Refactor→Wire），在 10.2.1 的提交之后。KernelPlugin* 一族、同 realm
+        `loadPluginSurfaces()` 与 `kernelPlugins` 状态/动作/Wire 已删；斜杠命令读 `plugin.commands`，在目录变更
+        （`catalog` 信封）、能力启停成功、选中工作区之后重拉；读取失败记为 `failed`/`stale`，不落空表。
+        Host 在 `rejected` 上补 `counterparts`（撞名对方 / 保留名占用方的插件 id），App 按 catalog 解析显示名称自行
+        组句（未决①②③已按主会话裁定落地：解析不到写「未识别的插件」；无可执行动作时写「请将应用更新到最新版本；
+        如仍未生效，请联系管理员」——已核实应用内没有更新入口，桌面壳 `check_update` 恒为假且界面零调用者）。
+        未决⑤五处「在「能力」一组中」已改为「内置插件」；未决④（能力卡显示包级标识）归 D1。源码门禁
+        `topos-app/test/package/kernel-track-removed.test.ts`（变异：注入 `plugin.kernel.commands` 与注释中的
+        `KernelPlugin` 各红一次）。`SummonListing.providerId` 已从 Host 与 `@topos/ui` 删除；插件目录来源只认 `bundled`。
+  - [x] 10.2.4 对照验收：亮/暗、1440px/390px、键盘焦点，截图标「实现验收」并记录与初稿的偏差。
+        图：`assets/ux-plugin-page-a2-impl-{empty,rejected,error}-{light,dark}.png`、`…-builtin-light.png`、
+        `…-{rejected,error}-narrow.png`（`test/plugin-page-a2.fixture.tsx` + `plugin-page-a2.browser.test.ts`，
+        `TOPOS_A2_SHOTS=<目录>` 时出图）。偏差：①声明不合法的理由不带〈问题〉明细（core 只在 `reason` 整句里给出，
+        且明细含 `send / insert` 一类内部字面量），改写为「声明不完整或不符合要求」+ 更新/联系管理员；②Tab 从页签到
+        「重试」之间会先经过 antd tabpanel 容器（自带 tabIndex），「重试」仍先于第一张卡的按钮；③目录组网格改为
+        `align-items: start`，带段落的卡不再把同排卡撑高（与初稿一致）。
+- [x] 10.3 A3 Core 删除旧 parser/trust/loader/discovery/registrar 与旧导出；`plugin/types.ts` 瘦身，
+      `pluginPromptFlag` 与专家贡献类型迁出（1–1.8 亿）。
+- [x] 10.4 A4 删除 plugin-runtime installed 管线（0.5–1 亿）。
+- [x] 10.5 B1 协议 v2：新存储目录、删除 v1 解释层与历史 compat 物化链；改写 CLAUDE.md 协议条款
+      （2–3.5 亿）。依赖 A1。
+- [x] 10.6 S1 模型绑定密钥隔离：删除共享 legacy `resolve` 与差集判定，image-understanding 改
+      owner-bound（0.5–1 亿）。
+- [x] 10.7 G 共享通用原语前置片（合并设计见 `diagnostics/hardcut-g-shared-primitives.md`，3–5 亿）。
+  - [x] 10.7.1 G1（不含 U3 `dataDir`）：U1 插件事件命名——contract `pluginEventType` /
+        `parsePluginEventType` / `PLUGIN_EVENT_TYPE_PREFIX`（`plugin.<pluginKeyOf(id)>.<local>`，local
+        `[a-z0-9-]{1,48}`，解析拒非规范键，可逆无碰撞）+ core/protocol `PLUGIN_EVENT_PREFIX` /
+        `isPluginEventType`（只判形状），验收包断言两份前缀一致；U2 拦截器座次键改为阶段名
+        （`output-observe` … `post-step`），九个数字一律不动，五个 owner 一次改完，验收包固定全部官方
+        插件激活后的 `(id, order)` 展开序列（改名前跑出基线、改名后逐项一致），core 新增座次表领域中性
+        门禁；plugin-context 去掉对 plugin-memory 的 devDependency，跨插件用例迁入验收包。
+  - [x] 10.7.2 G1 余项 U3 `dataDir`（分支 `feat/plugin-hardcut-data-dir`）：core `scope/home.ts` 的
+        `UserPaths.dataDir(name)` / `WorkspacePaths.dataDir(name)` → `<作用域目录>/<name>`，不加前缀；`name`
+        先过 `assertSafePathSegment`，再限小写字母数字与连字符单段 1–64 位（`assertDataDirName`，防大小写不敏感
+        文件系统与 Windows 尾点绕过保留表），命中 `CORE_RESERVED_DATA_DIR_NAMES`（`profile.json`、`security`、
+        `workspaces`、`workspace.json`、`files`、`experts`、`sessions`、`sessions-v2`、`blobs`；按 K8 裁决不含
+        `teams`）一律 `INVALID_PATH_SEGMENT`；用例断言 core 布局占用的每个名字都在保留表内。两个组合根都经
+        `createProcessContext` 取同一布局。Wire：plugin-memory 新增 `src/paths.ts`，十二处调用改走 `dataDir('memory')`，
+        `test/paths.test.ts` 以字面量基线逐字节核对并经真实写盘验证落点，源码扫描禁止再读旧字段；验收包
+        `test/data-dir-roots.test.ts` 起 CLI 与 Host 真实进程上下文，断言基线快照（用户层 `memory`/`automation`/
+        `integrations`，工作区层 `memory`/`teams`/`agents`/`work`/`workflows`/`library`）两边逐字节相同、拒绝两边一致。
+        变异：放过保留名/放过非法段/拼接加前缀/保留表漏 `sessions-v2`/放开大小写各红 7/14/4/2/1 条；Memory 目录名改坏/
+        候选拼接改坏/用户层取错名各红 5/4/2 条；CLI 另起根红 2 条；均逐字节还原。**未做**（留给 C 各片）：core
+        `memoryDir`/`memory`/`teams` 字段删除（C2/C6）；其余插件（Automation、MCP、Team、Work、Workflow、Artifact）
+        仍自拼路径；`dataDir` 不做插件间归属登记，两个插件申请同名目录不会被拒。
+  - [x] G2 展示与回放原语（分支 `feat/plugin-hardcut-presentation-primitives`，裁决 design §23.8；C7 整片并入作首个 Wire）：
+        U4 工具摘要声明式规格——manifest `presentation.summary {from:'input', fields}`，contract 严格解析、core
+        `ToolUiPresentation.summary` 随回执与 `descriptorDigest` 封存、runtime 逐字段比对，App 转录与 CLI（富渲染与纯文本）
+        共用 core `toolSubjectOf` 从已记录入参计算，回执先到 / 入参先到两种帧序、持久回放与 owner 撤销后回放均有 Wire
+        （Host + CLI 两个组合根，Workflow 真实工具）；前后截图逐字节一致（`assets/ux-g2-tool-summary-*`）。
+        U5 回放条目 `presented`——来源依次为活动 owner 投影（owner 由 runtime 按注册者填写）、命名空间事件封存描述符、
+        `other`，App 诊断页与 trajectory 通用渲染，acceptance 合成插件穿真实 Host `session.replay`。
+        U6 带键描述符——`key` / `absorbsToolCallId`（实时回执增带 `owner`），App 对命名空间帧做键控整张替换、
+        同 owner 吸收工具卡、无描述只记序号；CLI 只按通用描述符打「标题 · 摘要 · 状态」、命名空间无描述帧静默，
+        生产 Wire 为现网 Memory 带描述扩展帧（不再显示为「不认识的事件」），App 键控以两个合成插件穿真实 Host。
+        **未做**：U6 `DisplayItem.mark` 与 U7 `ExtensionActivity`（新可见态，须先出 UX 初稿，协议未开放、封存即拒收）；
+        Memory 改产 `presented`（C2-2，两页措辞取舍须 UX 定，见 §23.8）。
+        变异（均逐字节还原）：U4 descriptorMatches 去 summary 比对红 1、toolSubjectOf 忽略字段选择红 1/3/4（core/App/CLI）、
+        App 入参先到不重算红 4 + Host Wire 红 1、CLI 纯文本忽略规格红 2 + CLI Wire 红 1、CLI 与 App 表重新点名
+        Workflow 各令两道门禁红、contract 丢弃规格红 10；U6 吸收不看 owner 红 2/2（两种方向）+ Host Wire 红 1、键控标识不含
+        owner 红 1、命名空间无描述帧退回提示行红 1、实时回执不带 owner 令 Host Wire 红 1、CLI 只认 `topos.` 前缀红 2、
+        CLI 命名空间无描述帧不静默红 1、图标名豁免放宽/不看图标名各红 1；U5 放过超长描述红 4、owner 缺席不读封存描述符
+        红 2 + Host Wire 红 1、runtime 不覆盖自报 owner 红 1 + Host Wire 红 1。
+  - [x] G3 运行期生命周期与跨插件调用（U8/U9/U10，分支 `feat/plugin-hardcut-control-drain`）：
+        plugin-runtime `PluginInvocationLedger` 挂 `registry.onDrain`，Host `plugin.call` 与 CLI 插件顶层命令
+        经同一账本（排空先 abort 再等结束、不设第二个定时器、排空后 begin 拒绝、迟到兑现报
+        `PLUGIN_CONTROL_OUTCOME_UNKNOWN`）；Host 后台服务按 `id@version#generation/contributionId` 建槽、
+        串行 reconcile 现读注册表、revision 三重比对、迟到实例关闭不安装；`PluginControlContext.peers`
+        插件间 control 调用以调用方 `capability.dependencies` + 目标 `declares.controls` 声明式授权，未声明
+        fail-closed，经目标侧账本。Wire：External Agent 档案检查后台服务经真实 Host 停用/启用两轮；插件间
+        调用以 acceptance 合成依赖对穿真实 Host。另修 External 启动失败时清理错误覆盖原错误（AggregateError）。
+        变异：U8 删 abort/删 await settled/删 begin 状态检查各红 2/2/1 条；U9 去 revision 比对/改回快照/去三重比对/
+        drain 不等待各红 1/1/2/2 条；U10 放过未声明目标/已换代调用方/未声明方法/目标排空不中止各红 2/1/1/1 条；
+        清理错误覆盖原错误红 1 条；均逐字节还原。
+  - [x] G4 派生会话身份与执行记录入口（U11，吸收原 C5.4；分支 `feat/plugin-hardcut-derived-sessions`，裁决 design §23.10）：
+        core/protocol `derivedSessionIdOf` / `parseDerivedSessionId` / `isDerivedSessionId` / `derivedSessionOwnersOf`
+        （格式 `<父会话>--<记号>-<本地标识>`，记号 `[a-z]{3,16}`，生成即往返校验、拒伪造嵌套记号，撞记号两边都不认）；
+        contract manifest `declares.derivedSessions: [{ mark, attested? }]`（与 core 文法由验收包逐字比对）；
+        Subagent（`sub`，作证型）与 Team（`member`）同一提交委托通用函数，**标识逐字节不变**（否决 G 文档的
+        `--d.<pluginKey>.` 记号，理由见 §23.10：两层 uuid 嵌套超 128 字符上限）。Host `session-logs.ts` 对两个插件包的
+        import 归零，归属按目录 manifest 现建；`run.inspect` 子会话只收有唯一登记者的直接派生会话；`session.replay` 增
+        `parentSessionId` / `ownerPluginId`，读派生会话须声明来处且三项核对，否则 `DERIVED_SESSION_REJECTED`；
+        `@topos/plugin-subagent` 移入 Host devDependencies。observability `subagentId` → `localId`、`'report'` → `'attested'`。
+        App 子代理卡片入口改为声明来处，界面无变化。Wire：acceptance `test/host/derived-session-wire.test.ts`（真实目录，
+        列表 / 回放 / 跨插件拒读 / 用量归属 / 拿掉登记者后无归属）；CLI 侧无派生会话消费者，两插件在 CLI 里经同一生成函数。
+        变异（均逐字节还原）：生成不做往返校验、解析放过本地标识含 `--`、撞记号不作废 core 各红 1；replay 去父会话校验
+        Host 红 1 + 验收红 1、去 owner 校验 Host 红 1 + 验收红 2、未登记记号按声明放行 Host 红 2 + 验收红 1、不声明来处直接读
+        派生会话放行 1 + 1、Host 回落按插件名认领 1 + 1、用量收无人认领的派生会话 1 + 1；contract 去记号文法校验红 2。
+        **未做**（零生产者，留给 C5，见 §23.10 偏差）：`ExtensionEvent.derivedSessionId`、`DisplayBlock` `derived-session`、
+        `DerivedSessionLogView`。
+  - [x] G5 UX 初稿与 spec 已就绪：`S-APP-06` 会话检视分区槽，UX 初稿 v1、2026-10-07、状态「初稿」
+        （未经用户确认）；design §23.7、`specs/plugin-application-surface/spec.md`「会话检视分区的新增可见态」；
+        设计源 `assets/inspector-slots-v1.html`，渲染 `assets/render-inspector-slots.mjs`；现状对照
+        `assets/ux-inspector-slots-v1-baseline-*.png`。
+        未决：①分区计数由 surface 上报还是挪进 iframe；②`when-active` 判据归 surface 上报还是 host topic；
+        ③任务分区与团队分区的互斥（现状 App 在有团队时把任务行交给团队分区）迁移后归 C4/C6 谁裁决；
+        ④停用脚注常驻还是仅在本次打开期间刚停用时显示；⑤390px 下检视列透明叠在对话之上的既有缺陷
+        是否由 G5 顺带修复；⑥10 秒加载超时取值未与其它槽统一；⑦design §12.2 slot 清单裁决仍待 G5 实现提交补写。
+  - [x] G5 界面实现（Red → Green → Refactor → Wire，2026-10-08）：contract `conversation-inspector`
+        槽（`order` / `visibleWhen`）与 `topic.subscribe|unsubscribe` / `surface.report`；ui-api
+        `subscribe(topic, onMessage, onResync, onError?)` 与 `report()`；App 主题桥（身份取界面所属插件、
+        未声明 fail-closed、撤销即关、断开推一次 resync）、检视编排与 S-APP-06b–d 平台态；启停与目录失效后
+        重读插件目录。Wire：App `test/integration/inspector-section-wire.test.tsx`（目录 → 检视列 → 停用脚注）
+        与 acceptance `test/app/inspector-section-topic-wire.test.ts`（真 Host 主题会话 + App 桥 + ui-api 客户端）。
+        变异：放行未声明主题 App 红 4；停用后仍投递 App 红 4、验收红 1；跨插件串主题 App 红 1、验收红 1；
+        不发 resync App 红 3，均已逐字节还原。主会话对 7 条未决的裁定与实现差异写在 design §23.7。
+  - [x] G5 对照验收（2026-10-08）：`assets/ux-inspector-slots-v1-impl-*.png` 亮/暗 × 1440 与 390；
+        不注入分区时与现状基线逐像素一致。断连态与键盘焦点由用例覆盖，无截图；减少动态效果为 CSS 降级未截图。
+        分区主体前后截图等价仍由 C3c/C4/C6-5 各自提供。
+  - [x] U6 mark / U7 activity UX 初稿就绪（v2，2026-10-08，状态「初稿」，替代同日 v1）：`S-APP-07`（条目标记）/
+        `S-APP-08`（活动摘要）；design §23.9（§23.8 已被 G2 落地记录占用，故顺延）、
+        `specs/plugin-application-surface/spec.md`「条目标记与活动摘要的新增可见态」；设计源 `assets/activity-mark-v2.html`，
+        渲染 `assets/render-activity-mark.mjs`（缺省 v2）；现状基线 `assets/ux-activity-mark-v1-baseline-*.png`（夹具
+        `packages/topos-app/gallery/activity-mark-baseline.html`，真实组件、不连宿主）；v1 保留为被替代版本。
+        v1 九条未决与 v2 三条均已裁决（详见 §23.9 裁决记录）：闭集 `done | running | pending | blocked | failed | stopped`
+        采纳，插件不能指定标记与徽章颜色，U7 删 `tone`、徽章色调由同一闭集 `status` 决定、增 `detail`（主会话）；
+        ①条目 `tag` 改 `tags`（≤2）（主会话）；②增 `focused`，同插件以最新一帧为准、旧卡焦点消失（主会话，C4 不可行再回改）；
+        ③⑧`pending` 静态虚线圆、`stopped` 禁止圆、活动标题加省略号，借迁移修正，三处不再以逐像素等价为证（用户）；
+        ④描述符 `avatar: {seed}`（主会话）；⑤`correlation.key` 去重只留依赖方，互不依赖两行都保留（安全约束，主会话）；
+        ⑥总进度由平台按 `status` 汇总，读屏名「活动进度」（主会话）；⑦窄窗口带标签条目折第二行，接受（主会话）；
+        ⑨Memory 回放条目统一为「参考记忆」，诊断页与轨迹页都改，交 C2-2（用户）。当前无仍未决问题。
+  - [x] U6 mark / U7 activity 界面实现与对照验收（随 C4 落地，2026-10-08，design §23.9「实现记录」）：协议开放
+        `mark`（六值闭集）/ `tags`（≤2）/ `focused` / 条目 `key` 与 `avatar` / `correlation` / `activity` / `placement`，封存校验严格、
+        App 解码防御性；App 通用条目标记渲染（`PresentationItems.tsx`）、插件卡处境（焦点只认该插件最新一张卡、停用停转与脚注、
+        平台生成锚点）、活动面板通用投影（首帧排序、依赖方去重、互不依赖两行都留、终态离开计入总进度、停用移除与脚注、每插件 12 行
+        上限）；CLI 对 `placement: activity` 静默。首个生产者 C4 Work 已提供前后截图对照；C5/C6 迁移时各自对照。
+- [x] 10.8 C7 Workflow（0.5–0.9 亿）→ C1 Context（2.5–4 亿，一次改完全部拦截器座次）。
+  - [x] C7 Workflow（并入 G2，2026-10-08）：`load/start` 摘要由 owner manifest 声明，App 摘要表两行与 CLI 零消费者的
+        `TOPOS_WORKFLOW` 映射删除；Host/App/CLI/UI 包内的 Workflow 自检与样本名移入
+        `plugin-acceptance/test/package/workflow-platform-ownership.test.ts` 或换中性名，新增五平台整树不点名 Workflow
+        工具名 / 包名 / 环境门闩的门禁；台账行关闭（图标闭集里的 `workflow` 是图标名，门禁只对两份闭集文件豁免）。
+        删包证据：移走 `packages/topos-plugin-workflow` 并从 `distribution/topos-plugin-bundles.json` 删掉其条目后，
+        除 acceptance 外全仓 typecheck 与 build 均通过（随后原样还原）。
+  - [x] C1 Context（分支 `feat/plugin-hardcut-context`，落地记录 design §23.12，台账行关闭）：三条压缩事件改为
+        `pluginEventType` 生成的扩展事件、写入时内联封存 `modelProjection`（摘要为通用 `replace`、载荷为空）/
+        `uiPresentation: none`，诊断页由 owner 投影成 `presented`（前后截图逐字节一致，`assets/ux-c1-replay-entries-*`）；
+        临近提醒改发通用 `notice`；用量入口迁为 owner popover surface（U13：契约 `layout: 'popover'` +
+        `surface.report.progress/label`，App `PluginComposerToolbar`，实现验收 `assets/ux-composer-popover-addon-v1-impl-*`）；
+        Core 删除 `Compaction*Event` / `ContextPressureEvent` / 两种专用回放条目 / 派生重绑特判，App / CLI / Trajectory 删除
+        专用分支；平台中性改名 `WindowUsage` / `pending-coalesce`、删 `spillDir`；owner 标识改名 `context-management` /
+        `tool-output-spill`；平台历史测试改合成扩展事件或删除（Core 归属自检、`@topos/ui` 的 `blob_read` 身份用例）。
+        关闭四件：五包领域字节扫描为零；删包后除 acceptance 外 build/typecheck 通过；空 catalog 与撤销回放降级、
+        停用 fail-closed；owner 191 条用例通过。
+        变异（均逐字节还原）：契约 popover 槽限制失效 / progress 上界放开 / label 不限长各红 1；owner 判断逻辑忙停不收窄 /
+        不丢迟到响应 / 打开不认上升沿 / 换会话不清空各红 1（最后一项首轮存活，补用例后红 1）；App 换会话不清上报 /
+        无会话出钮 / 浮层进上方一行 / 工具条不看布局各红 1（最后一项首轮存活，补用例后红 1）；门禁 core 注入 / desktop 注入 /
+        正则漏 compaction / 去掉不分大小写各红 1、扫描面退回三包首轮存活、补钉子用例后红 1。
+        **偏差 / 待确认**：CLI 提醒句改与 App 同一句（不再带阈值）；Trajectory 压缩记录标题随通用描述改字；
+        一行说明截断不认 `@` 提及；用量浮层实现截图为肉眼对照、未逐像素。
+- [x] 10.9 C3 Artifact：C3a Core/Host/CLI/插件间 control → C3b 转录文件块 → C3c 资料库页 owner
+      surface（7–12 亿）。
+  - [x] C3a Core/Host/CLI/External 集成层迁出（分支 `feat/plugin-hardcut-artifact-core`，2026-10-08）：
+        发布 / 取代改由 owner 以 `pluginEventType('@topos/plugin-artifact', 'published' | 'superseded')` 的
+        命名空间 agent 帧发出，视图形状（`ArtifactView` 等）迁入 owner `artifact/view.ts`，发布帧内联通用
+        `display` + `message`、取代帧带 `message`（**偏差**：二者是跑完即散的 agent 帧，不进会话日志、从不进模型
+        请求，无 `modelProjection` 可封存；「封存」落在帧内联的通用描述上）；Core 删四个类型与已知事件登记，
+        `artifact-not-found` / `artifact-cleaned` 并为中性 `resource-not-found` / `resource-removed`，预览接缝
+        `ArtifactPreview` 改名 `FilePreview`，注释中性化。Artifact 新增三个可被调用的 control
+        `library.publish-file` / `library.restore-versions` / `library.fetch-reference`（版本事务、取代帧补齐、按
+        标识交付字节，内容 base64 往返）；External 以**可选依赖**声明 Artifact，`createExternalFileLibrary(peers)`
+        是唯一调用半边，`restoreExternalFileVersions` 迁入 External；Host 的 `external-output-files` 只剩认领与
+        读字节、`external-file-versions` 删除、引用取字节经 External 门面的 `files`，Host / CLI 的
+        `@topos/plugin-artifact` 生产 import、vitest alias、`package.json` 依赖归零。U10 运行期一半：
+        `PluginScopeContext.peers` 由 `createPluginDataScopeRuntime(registry, { peerInvoker })` 按生命周期贡献的
+        确切 generation 签发（授权与账本同 `createPluginPeerAccess`）；Host 与 CLI 两个组合根都接上，CLI 另给
+        `PluginCliCommandContext.peers`（`topos-cli/src/commands/plugin-peer-control.ts`，目标侧只给通用运行资源，
+        `dataScope: 'user'` 的 control 在 CLI fail-closed）。CLI 产物专用 view / frozen 行 / 展开面板删除，改走 G2
+        通用渲染。进程授权 `authorizeProcessLaunch` 把 `degraded`（可选依赖缺席仍在跑的那一代）视同 `active`，
+        否则停用 Artifact 会连带拒绝 External 的档案检查进程。App 只做最小适配：`shared/lib/artifact-frames.ts`
+        认回两种帧，转录产物行与资料库实时补行视觉不变（转录用例断言逐条不改）。Host 依赖真实 Artifact 的 11 份
+        用例迁入 acceptance（`test/host/artifact-library/**`、`external-*-files-wire`、`fixtures/artifact-host.ts`），
+        Host 侧认领用例改用合成入库端口。门禁 `artifact-platform-ownership` 扩到五包按领域字节扫描，App 残留按
+        C3b / C3c 逐文件棘轮清单（61 份）。Wire：真实 Host + External + Artifact 入库/取代/回放/降级四条、真实 CLI
+        组合下 External 清单授权到 Artifact 与 CLI 数据作用域签发两条、CLI 通用渲染一条。变异（均逐字节还原）：
+        门禁 Host/CLI/Core/App 清单外注入各红 1、清单多一项红 1、删 `library.` 判据红 2；U10 放过未声明依赖红
+        runtime 3 / CLI 1 / 验收 2，放过未声明方法红 runtime 2 / CLI 1，CLI 端口绕过平台授权与账本红 CLI 3，
+        CLI / Host 数据作用域不接执行体各红验收 2 / 5；进程授权放过未运行状态红 1。
+  - [x] C3b 转录文件块（分支 `feat/plugin-hardcut-artifact-transcript`，2026-10-09，裁决与截图见 design §23.16）：
+        U14 `files` 文件块落地——core `DisplayFile`（不透明标识 / 名称 / 大小 / 媒体类型 / 不透明定位符 / 状态 /
+        `replaces`，封存闭集），App 解码器把文件块摘成 `Presentation.files`；按 key 覆盖落在文件条目
+        （(owner, id) 后到者整条替换、位置取首帧，`replaces` 只改同一 owner，指向不存在的文件不改别的行，已取代的
+        不因重发复活；**偏差**：不用 `ExtensionDisplay.key` 整张替换，那会把新版挪回旧版那一轮）。Artifact 发布帧
+        `display` 换成一个文件块，取代帧补 `display`（取代者 + `replaces`）；CLI 通用渲染逐份接「名称 · 大小」。
+        App：转录产物行、取代改写与 `shared/lib/artifact-frames.ts` 删除，行类别 `file`，产物棚等改名为通用文件块
+        （`FileShelf` / `ImageFileGrid` / `ImageFileTile` / `FileIdentity` / `transcript-files` / `transcript-file-block`）；
+        回放补行改收通用 `TranscriptFileRecord`（组合根 `transcriptFilesOf` 从资料库会话查询映射，C3c 换文件来源）；
+        转录本地预览 / 解释兜底删除（产线从不走到，打开文件只经宿主那一份预览）；通用文件预览迁为
+        `features/file-preview`、截断提示迁 `shared/ui`、缩略图契约另立 `FileThumbnail`；资料库页实时补行自带对 owner
+        发布帧的过渡读法（C3c）。门禁 C3b 组 11 份清零并删去，C3c 组随预览迁出删 5 份、余 45 份。
+        前后截图亮/暗 × 宽/窄 + 差异档六张逐字节一致（`assets/ux-c3b-file-shelf-*`）。
+        Wire：真实宿主 + 真实 Artifact 两次运行发布与取代 → App 转录取代者一行、旧版不上屏，撤销 owner 后回放无
+        文件行；External 封存的文件帧回放进文件区；CLI 真实组合发布与取代各打一行文件名。
+        变异（均逐字节还原）：文件行身份不带 owner 红 1（跨 owner 用例）；`replaces` 不标旧版红 6；回放补行断掉红 8；
+        封存判据放过未知字段红 1；解码器不截断红 1；CLI 打出已取代的那份红 1。
+        **已知口子**：补行与实时行按不透明 id 去重、不带 owner（补行说不出 owner）；取内容 / 缩略图仍按裸 id 走组合根，
+        不按 owner 路由（C3c 文件来源接上后收口）；`onOpenLibrary` / 折叠行「在我的文件中查看」仍指资料库页（C3c）。
+  - [x] C3c 资料库页 owner surface（分支 `feat/plugin-hardcut-artifact-library`，design §23.19，台账行关闭）：
+    - [x] UX 初稿 S-APP-25 … 28（基线 + 目标 + iframe 三态 + 浮层边界 + 入口两案，亮 / 暗 / 390px）；2026-10-09 用户裁决三项均选 A
+          （入口原位 `navPlacement: primary`、浮层留在 iframe 内、「添加到任务」走 `composer.insertText`）。
+    - [x] U15 通用文件来源：契约 / Host 投影 / Artifact 来源与两个 control / App 命令面板、`@`、检视「产出」、转录补行
+          改读条目并按 owner 路由；C3b 两个口子收口；门禁 C3c 清单 45 → 27 份。变异与截图等价见 §23.19 实现记录。
+    - [x] 通用文件预览 / 正文排版 / 主题原语迁入 `@topos/ui`（App 原路径转接）；「我的文件」页迁入 Artifact route 槽隔离界面，
+          `navPlacement` 闭集 + `fileSources[].surface` + `conversation.list`；App 删资料库路由 / 宿主动作 / 实时补行 / DTO，「在……中查看」
+          改开来源声明的界面，停用原位说明；门禁 C3c 清单清零并删除；删包闭包（Artifact + 验收包 + 发行目录条目）build / typecheck 通过已还原；
+          实现截图与基线逐像素对照（宽窗 12 / 32 像素、窄窗 0）。变异与已知差异见 design §23.19 实现记录（第二段）。
+    - [ ] **平台缺陷（另立任务）**：宿主 `/plugin-surface/` 的 CSP `style-src 'self'` 拦下 antd 运行时样式、且缺 `Access-Control-Allow-Origin`
+          使沙箱界面的模块脚本 / 样式表按 CORS 加载失败——所有 vite 打包的隔离界面在真浏览器里都受影响，需裁决 CSP 放开方式（nonce 或 'unsafe-inline'）。
+- [x] 10.10 C2 Memory（2.5–4 亿）。台账行已关闭（证据见台账）。
+  - [x] UX 初稿 S-MEMORY-01 v1 与 design §23.13 就绪（两种放置对比，推荐方案 A）；**2026-10-08 用户裁决采用方案 A**，
+        组名「模型与能力」，停用提示文案见 design §23.13。
+  - [x] C2-1 Core 记忆作用域表与 `memoryDir`/`paths.memory` 删除（原子提交）；C2-2 回放 `presented`「参考记忆」；
+        C2-5 工具摘要规格；C2-8 非设置部分（CLI `TOPOS_MEMORY`、Host/CLI/Core/App/UI 点名用例与注释）；
+        验收领域字节门禁 `memory-platform-domain-bytes`（含只许缩的待迁出名单，变异三处各精确红 1 条）；
+        acceptance 补声明 `@topos/plugin-memory`、`@topos/plugin-context` devDependency。
+  - [x] C2-6 / C2-7 设置页迁 owner surface（S-MEMORY-01 方案 A，实现验收见 design §23.13）；门禁待迁出名单已清空，台账行已改「关闭」。
+  - [x] 记忆上下文事件改为 `plugin.<pluginKey>.context` 并内联封存模型投影与展示描述；owner 停用后回放由封存
+        描述还原（原已知口子关闭）。
+  - 已知口子：记忆设置 iframe 的主题 token 由 owner 自带一份，主题包与用户字号不进入该页（与知识库等 surface
+    同一现状）。
+- [x] 10.11 C4 Work（2.5–4 亿）→ C5 Subagent（2–3.5 亿）；App 层 C4→C5→C6 串行。
+  - [x] C4 Work（分支 `feat/plugin-hardcut-work`，2026-10-08）：①线上契约 `protocol/work.ts` / `work-sync.ts` 整份迁入 owner 的
+        浏览器安全窄入口 `@topos/plugin-work/wire`，`work.delta` / `work.focus` / `job-settled` 改 `pluginEventType`，core 已知事件表与
+        导出删去；②`work.injected` 改为 `plugin.<key>.injected` 扩展事件，内联封存模型投影、`uiPresentation: none`，owner `replayEntry`
+        产通用 `presented`，core `WorkInjectedEvent` 与观察面 `work` 档、CLI 脱敏条目删除；③§23.4 旧工作项裸 `subagent` / `member`
+        执行者读到即 `legacy-assignee` 明确报错、不执行、不迁移；④U6/U7 首个生产者：owner 按会话维护清单卡归属与焦点，发键控清单卡
+        与每项活动行，App 删除 `TaskListCard` / `transcript-work.ts` / `'task'` 行种类 / `work_*` 摘要表 / 活动面板工作项分支，
+        `work_create` 摘要改由 manifest 声明；⑤Host 的 Work 用例迁入验收包、Host 依赖与别名删除；Wire：验收包
+        `work-cards-wire`（真 catalog → 真 Host → 描述符帧 → App 转录）与 `session-replay-rpc`（presented / 撤销降级）。
+        变异：旧执行者闸 4/2/1/1、封存闭集（mark/status/标签上限）各 1、App 标记闭集 2、owner 生产者（开工不撤/空卡不撤/基线建卡/焦点不排后）
+        1/2/1/1、CLI 活动帧不静默 1，活动面板去重见下方已知口子前的记录；均逐字节还原。**Work 行未关闭**：App 仍经
+        `@topos/plugin-work/wire` 过渡窄入口给团队活动面板（C6）与外部 Agent 任务列表刷新判据（C8）取类型，见已知口子。
+        追加（2026-10-08，用户裁决）：`work_update` / `work_waive` / `work_query` 摘要由 owner 同键吸收卡恢复（design §23.9「工具卡
+        吸收」），回放回执补带 `owner`；Wire：验收包 `work-tool-absorb-wire`（实时与撤销后回放）。变异：跨 owner 吸收放行 1、回查失败
+        仍吸收 2+1（验收）、回放不读封存描述符 2+1（验收）、回放回执丢 owner 1+1（验收），均逐字节还原。
+  - [ ] C5 Subagent（分支 `feat/plugin-hardcut-subagent`，2026-10-09，落地记录 design §23.17；**台账行未关闭**）：
+        ①报告改 `plugin.<key>.report` 扩展事件，内联封存模型投影 / 历史卡描述符 / 作证 `derivedSessionId` / 计量 `metric`，
+        回放产通用 `presented`；线上只发 owner 键控卡（开始 / 收尾，`correlation.key` = 工作项标识，吸收派发工具卡）；
+        ②U11 三件零生产者原语随本片落地（`ExtensionEvent.derivedSessionId`、`derived-session` 块、App `DerivedSessionLogView`），
+        另增文本块 `callout`；G5 计量（`SessionStats.metrics`、Host 计量卡配装、资料页排行卡）替代 `SubagentStats`；
+        ③删 core `protocol/subagent.ts`（含 `continuable`）、`SubagentReportEvent`、会话→AgentEvent 重放投影、`'subagent-report'`
+        回放档，CLI 专用翻译 / 脱敏 / 死环境键，Host / CLI / App 依赖与别名，App `'subagent'` 行种类与过渡代码、活动面板子代理
+        分支与门禁允许项，UI 措辞表两键；④Wire：验收包 `host/subagent-cards-wire`（真派出 → 卡 → App 转录 → 作证计量 → 计量卡 →
+        撤销后回放）、`cli/subagent-cards-cli-wire`（打行 + 撤销后 `topos replay`）；补修 App 统计总览解码丢 `metrics`。
+        截图：活动面板 0 差异，实时卡与执行记录弹窗等价。关闭判据：①平台领域字节为 0②删包闭包被 Team 挡住（去掉 Team 依赖后错误
+        全部是 Team 模块，待 C6 后重验）③空 catalog 通过④owner 用例通过。变异见 §23.17（16 组，均逐字节还原）。
+  - [x] C5 后续（用户裁决 2026-10-09，S-APP-18，design §23.17 子节，UX 初稿 → 实现 → 截图验收）：①`ExtensionDisplay` 卡级
+        `status`（六值闭集，只管卡头色调、不进活动面板，缺席回落 `activity.status`），子代理历史卡填写；②派出 / 等待两张工具卡由
+        owner 同键吸收卡接替（入参 + 结果、称呼解析不出不吸收、派出只落日志），App 两条摘要与回查删除，平台领域字节清零。
+  - 接口变化（G4 已落地）：C5.4 整体由 G4 完成。`childSessionIdOf` / `isChildSessionId` 已委托 core
+    `derivedSessionIdOf` / `parseDerivedSessionId`，`session-id.ts` 新增 `SUBAGENT_PLUGIN_ID` / `SUBAGENT_SESSION_MARK`，
+    manifest 登记 `derivedSessions: [{ mark: 'sub', attested: true }]`；`ChildSessionLog` / `ChildRunUsage` 的 `subagentId`
+    已改名 `localId`，`'report'` 改 `'attested'`。C5.3 把 `subagent.report` 改成扩展事件时须同片补通用作证字段
+    （`ExtensionEvent.derivedSessionId`，inspect 改扫它），C5.5 的执行记录描述符块经 `session.replay` 的
+    `parentSessionId` / `ownerPluginId` 走 Host 已有的结构校验。Host 与 vitest alias 中残余的 subagent 引用只在测试里。
+- [x] 10.12 C6 Team（5–9 亿，含开放召唤；`TOPOS_TEAM` 删除）。
+  - [x] C6 第一阶段（分支 `feat/plugin-hardcut-team`，2026-10-09，落地记录 design §23.20）：C6-2 团队目录走 `dataDir`、
+        C6-1 成员帧与唤醒事件迁入 owner 命名空间并删 core 类型、C6-3 开放召唤引用（G4 `summonProviders`）、C6-4 Host / CLI 装配
+        归零与成员运行时槽（G7，External 已贡献 `local-cli`）、C6-8 前半（验收门禁 `team-platform-domain-bytes`，core / Host /
+        CLI / desktop 团队字节清零）。变异 10 组（9 组有红，Host 层启用集合判据与代状态冗余 0 红，如实记录）。
+  - [x] C6-5 / C6-6 / C6-7 App（分支 `feat/plugin-hardcut-team-app`，2026-10-09，UX 初稿与实现记录 design §23.22）：团队活动
+        分区迁 Team 的会话检视分区（S-APP-20）；成员转录卡迁实时卡实例（S-APP-19，用户裁决 B）；`/` 删团队分区、`@` 成员经通用
+        候选提供者（S-APP-21）；App 对 `@topos/plugin-team` 的依赖、别名、审计放行与 gallery 删除，门禁待迁出名单清空。
+        三行重验：Team、Subagent 关闭；Work 仍被 App 外部 Agent 那一处窄入口挡住（C8）。**执行导轨按 B2 过渡留在转录顶层，
+        B1 归 C8-4、待用户确认**（design §23.22「执行导轨」）。
+  - 接口变化（G4 已落地）：`memberSessionIdOf` / `isMemberSessionId` 已委托 core 派生会话原语，新增导出
+    `MEMBER_SESSION_MARK`，manifest 登记 `derivedSessions: [{ mark: 'member', attested: false }]`，标识逐字节不变；
+    `ChildSessionLog` 归属字段 `subagentId` 已改名 `localId`（成员不作证，仍按 `caller` 归属）；Host 已不为派生会话
+    import `@topos/plugin-team`（其余 Host 引用归 C6-4）。`isMemberSessionId` 现只看最外一层派生（原实现取第一处记号）。
+- [x] 10.13 C8 External Agent（5–9 亿，含 CLI `run --agent` 兼容轨删除与 owner 子命令）。
+  - [x] 10.13.1 第一阶段·非界面层（分支 `feat/plugin-hardcut-external-agent`，2026-10-08，裁决 design §23.14）：
+        C8-1 删 contract/runtime/node-api/CLI 四处 `legacyCliCompatibilities` 全轨，固定会话改 owner 子命令
+        `topos external-agent run --agent <档案> --project <目录> [--session] [--authorize-task]`，CLI 插件命令统一给通用
+        `sessionHost` 与按 exact owner 签发的 `processRuns`，删零读取的 `TOPOS_EXTERNAL_AGENT`，CLI 帮助/README 同步，
+        依赖真实 External 的 CLI 用例迁入 acceptance `test/cli/external-run/`；C8-2 U18 会话呈现原语，External
+        message/result/files-restored 改 `pluginEventType` 并写入时内联封存模型与展示判定，删除进程全局投影登记，过程帧经
+        `present()`，Host 历史/恢复重放与 CLI `topos replay` 不再借 owner 投影器，trajectory 删两行静态表；C8-5 Host 的
+        external-presentation / output-files / file-scope / file-notice 迁入 owner；C8-3 U19 会话输入认领与 U20
+        hidden/reusable/annotations，Host 外部输入路由、`@` 直接指挥、固定引擎会话、队列镜像、输入与文件引用、交接授权迁回
+        owner。变异（均逐字节还原）：CLI 替他人签发 processRuns 红 2、不传 processRuns 红 2（不带 registry 签发 0 红，
+        registry 只管代存活，由 cli-process-platform 单测覆盖）；U18 先发后写红 1、重放不展开红 3、不复验代红 1、终端不取
+        portable 红 1、结论不封存模型判定红 3；U19/U20 双认领 红 runtime 2 / Host 1、附注广播 红 1/1、control 不校验认领者
+        红 Host 1 + 验收 1、队列转给非认领者 红 1、claim 抛错回落主模型 红 2、hidden 不过滤 红 Host 1 + 验收 1、排空不交还
+        红 1、owner 丢 hidden 投影 红 1/1；`forwardSessionQueue` 的 `claimant === undefined` 判据杀不死（与快照判据冗余）。
+        补（主会话裁定，fail-closed）：整条归属的会话认领时写归属事实 `topos.session.holder`（core
+        `sessionHolderEvent/Of`，随日志重建），之后只问归属者；归属者缺席（停用/撤销/不在目录）Host 提交与 CLI
+        `topos run --session` 一律拒绝（`SESSION_HOLDER_UNAVAILABLE`，CLI 退出码 2），CLI 插件命令的会话也记归属。
+        变异：不持久归属 红 2、缺席放行 红 2、按内存认领代替日志事实 红 3、不限只问归属者 红 1、CLI 不拦 红 1、
+        CLI 不记归属 红 1。
+  - [x] 10.13.2 C8-4 Team 成员委托与召唤（2026-10-09，design §23.21）：C6 第一阶段已删 `member-external-delegate.ts` /
+        `run-wiring-team.ts` / `agent-delegate.ts` 并提供 G7 槽；本片删 Host `summon-external-runtime.ts`、`external-agent-scope.ts`
+        （并入 C8-6 待删的 `legacy-external-session.ts`）与 node-api 过渡字段 `runtimeBinding` / `PluginSummonRuntimeBinding`，
+        Host 召唤留痕不再写 `topos.external-agent.binding`。新通用原语：召唤提供方可选 `transition(ctx)`（改选前后涉及本目录时由平台在
+        改选锁内调用，`commit()` 恰好一次，带进程级 `slots`；runtime `transitionPluginSummon`），解释结果 `unrouted:{message}`（装配时
+        `SUMMON_NOT_ROUTED`）。Team 的召唤提供方经 G7 找恰好一个 `local-cli` 贡献者调可选 `adoptSession`，其余收回；缺席 / 歧义
+        `SUMMON_NEEDS_CAPABILITY`、A2A `SUMMON_RUNTIME_UNSUPPORTED`（三段式随迁 Team）；External 的 `adoptSession` 迁入原绑定逻辑
+        （那一档取当下那一条、同位不动、落定失败恢复、解绑掐在飞任务、`SUMMON_RUNTIME_UNAVAILABLE`，留痕改为 owner 命名空间
+        `binding` 事件）。G7 任务增 `correlationKey`（= 工作项标识），External 成员任务的每一帧 `present()` 带 `correlation.key`。
+        **回归修复**：召唤来的绑定不再写会话归属（`holdSession`），否则取消召唤后下一句被 `SESSION_HOLDER_UNAVAILABLE` 拒绝。
+        Host 用例迁 acceptance `summon-external-runtime-wire`（Team + External 真实目录，16 条，含 External 停用时召唤被拒、召唤后停用
+        下一句不交主模型）。变异（均逐字节还原）：G7 歧义仍选第一个 Team 红 1；档案交给所有贡献者（跨 owner）Team 红 2；Host 槽不按
+        启用集合（External 停用仍解析出运行时）验收红 1；装配不读 `unrouted` Host 红 1 + 验收红 2；不核对 commit Runtime 红 1；
+        帧不带归并键 External 红 1；召唤绑定仍写归属 验收红 1。
+        **未做**：`external-conversation-fixture.ts` / `external-poll.ts` / `external-wire-fixture.ts` 仍被 Host 的
+        `external-agent` / `external-startup-failure` / `external-thinking-live` 与验收包十余条用例共用，随 C8-6/C8-7 一并迁。
+  - [ ] 10.13.3 C8-6 App owner surfaces（先出 UX 初稿）：`features/external-agent/**`、实时帧类型
+        `topos.external-agent.message`（App 按它画具名回复）、Host `legacy-external-session.ts`（`session.create.engine` /
+        列表 `engine` / `hasExternalTasks` / `configureExternalSession`）、`external-agent-rpc.ts`、App 附注读回约定；插件停用时
+        `@` 与固定引擎会话落主模型，需由界面说明。
+    - [x] 10.13.3a UX 初稿与 spec 就绪（2026-10-08，design §23.15，屏幕 S-APP-11 … S-APP-17 + S-APP-11b，**v2**，状态：初稿）：
+          设计源 `assets/external-agent-surfaces-v2.html`，PNG 10 屏 × 亮/暗 + 7 张 390px；现状基线 6 组（真实组件离线夹具）；v1 被替代、留作历史。
+          spec `plugin-application-surface` 场景「External Agent 界面迁移的等价与新增可见态」同步到 v2。
+          已裁决（2026-10-08）：用户 ②运行记录并入「任务监控」分区、⑤停用后 `@` 候选列表底部提示；主会话 ①宿主只回错误码 + 插件标识、
+          文字由 App/CLI 按显示名拼、插件标题统一为「Agent 运行时」，③档案页为 External 自有 route，④「尚未发布」由平台推断，
+          ⑥未就绪禁用发送。设计层未决：无；实现项 5 已裁决：删除 `NewEngineSession` 与浮动 `taskCards`（用户裁决，2026-10-08）。
+    - [x] 10.13.3d S-EXT-01 UX 初稿与 spec 就绪（2026-10-12，design §23.15，状态：待确认）：档案 route 由宿主独占页面级边距；
+          首屏以同栅格静态骨架覆盖外观与档案并发读取期间，不再把未返回的档案误画成空态。可编辑 HTML、确定性渲染脚本及亮暗加载/内容四图已归档。
+    - [x] 10.13.3e 按 S-EXT-01 修复重复页边距与串行首屏：route 根去除第二层页面级 padding；连接后立即预取档案并与外观请求并行，
+          React 挂载后复用该请求；未就绪时显示同栅格静态骨架，成功空列表才显示空态。全包 164 个测试文件、890 条用例通过（另 3 条既有跳过），
+          类型、lint、surface 构建与 Impeccable 检测通过；三项变异（恢复 20px 横向边距、把预取移回外观请求之后、取消初始 loading）各精确红 1，均逐字节还原；
+          亮暗实现真身截图已归档。
+    - [x] 10.13.3c 行为与非界面部分（2026-10-10，design §23.23）：绑定即写归属（变异 不写归属 验收红 1）；归属会话召唤
+          fail-closed `SUMMON_SESSION_HELD`（放行 Host 红 2）；召唤提供方停用时平台统一取消召唤并收回代管方（不盯排空 验收红 1、
+          认领前不补做 验收红 2、External 收回不解绑 验收红 2）；执行导轨 B1（成员帧照旧推送 验收红 1 / External 红 2、出口不按
+          任务分 External 红 2、Team 不核归并键 Team 红 1、条目帧往下传 Team 红 1）。续作三处：判据改「提供方不在运行」含加载失败、
+          收场不取消（判据退回 Host 红 3、收场不停监听 Host 红 1）；`transcript: false` 刷新与重开都不在顶层再回放（重放不看这一格
+          core 红 1 / 验收红 2、External 退回 record 投递 验收红 1 / External 红 2）；过程卡与工具行折法迁入 `@topos/ui`、导轨复用
+          （卡内自画工具行 Team 红 1、压缩不报 omitted Team 红 2、记号计入省略数 ui 红 1），实现对照截图逐像素差异只在行内代码那一行；收尾封存历史卡（不封存 Team 红 1 / 验收红 1、不同键 Team 红 1 / 验收红 1、回落在线
+          插件 Team 红 1 / 验收红 1、执行体不追加 Team 红 1）。
+          均逐字节还原。
+    - [x] 10.13.3b′ App 界面迁移部分（2026-10-10，分支 `feat/plugin-hardcut-external-agent-app`，design §23.15「v2 修订」与
+          「C8-6 App 界面迁移实现记录」）：平台原语六组（归属插件处境 + `session.holder`、恢复空窗、`@` 停用说明行、`speech`
+          帧、输入框放置位/收件人/附注、插件面板）；App `features/external-agent` 整体迁入 External `src/surface`，八块 owner
+          界面；App 领域字节门禁零命中；Work 的 App 过渡窄入口删除；真 Host Wire 与 39 张实现截图。遗留见实现记录末尾。
+    - [ ] 10.13.3b 界面实现（Red → Green → Refactor → Wire），按 design §23.15「C8-6 实现项」：①宿主拒收只带错误码 + 归属插件标识；
+          ②插件目录标题改「Agent 运行时」；③External 自有档案 route、撤 Team 的「Agent 运行时」页签（与 C6 协调）；④**回归修复**
+          「智能体 → Agent 运行时」页签自 `e584410b2` 起正文为空，补用例；⑤`NewEngineSession` 与浮动 `taskCards` 删除（用户裁决，2026-10-08）；
+          ⑥首项「绑定动作即写入归属」。完成后补「实现验收」截图逐屏对照。
+  - [x] 10.13.4 C8-7 收口（2026-10-10，design §23.24）：删 Host `external-agent-{runtime,wiring,rpc}.ts`、
+        `legacy-external-session.ts`、`legacy-external-process-scope.ts`、`HostSession.engine/hasExternalTasks`、Host/CLI 依赖、alias
+        与审计白名单，owner `ExternalRuntimePlatformPort`；宿主 I/O 改由通用能力 `PLUGIN_USER_RUNTIME_CAPABILITY`（`open()` 受用户作用域
+        守卫）供给，owner 自拼；固定引擎会话绑定迁入 owner（`external-agent.session.bind`，取代 `session.create.engine`），委派子会话经
+        owner 会话工厂。Desktop 铺包用例改取平台监督器；Host/CLI 点名 External 的门禁迁入验收包；验收约二十份 External 用例改经 owner
+        控制方法与通用原语断言。新门禁 `external-agent-platform-domain-bytes`（平台五包整树 + 轨迹源码零命中）。变异（均逐字节还原）：
+        Host 恢复 owner import 验收红 2；绑定不写归属 owner 红 1 / 验收红 2；委派会话不经 owner 工厂 验收红 1；宿主不交注入启动口
+        验收红 7。删包终验 `--closure` 与 `--empty` 见台账行。
+- [x] 10.14 ~~C9 Desktop Pet —— 本轮延后~~ **已取消**：用户裁决（2026-10-11）丢弃桌宠特性，不迁出，整块删除（design §23.4、§23.28），
+      台账行记为「已移除」。
+  - [x] 10.14a S-APP-30 UX 初稿与 design 就绪（移除桌面宠物的可见入口，design §23.28，状态：初稿）
+  - [x] 10.14b 删除：App 界面与偏好、Host 配置字段与 RPC、Desktop 窗口 / 命令 / 指针穿透、插件包与发行条目、素材管线与制作技能、
+        验收包桌宠用例与 `KNOWN_APP_DEBT`；用户盘上数据保留不读（design §23.28 实现记录）
+- [ ] 10.15 D1 横切收尾：`host-capabilities` 启用判定迁入 plugin-runtime、`capability.*` 并入
+      `plugin.*`、文案表插件行、平台包依赖与 alias、Tauri `topos-plugin` scheme/CSP；
+      `tools/verify-plugin-removal.mjs` 按依赖闭包逐个删包 + 空 catalog 终验（Desktop Pet 除外，2–4 亿）。
+
+  - [x] 10.15a 能力块退役（非界面）：启用判据迁入 `resolvePluginEnablement`，Host / CLI 两个组合根接线，`capability.*` →
+        `plugin.list` 启用栏 + `plugin.set-enabled` / `plugin.set-model`（design §23.27）
+  - [x] 10.15b S-APP-29 UX 初稿与 spec 就绪（内置插件卡不再显示包级标识，design §23.27，状态：初稿）
+  - [x] 10.15c S-APP-29 界面实现与对照验收（design §23.27 实现验收）
+
+依赖：A1→{A2,A3,A4,B1}；G 依赖 A1、B1；C 各片依赖 G；D1 最后。合计约 49–80 亿（不含 C9）。
+
+### 已知口子（§10）
+
+- **普通会话里的 `@` 提及在 External 停用后按普通文本交给主模型**（C8-3，主会话裁定可接受）：只有整条归属的
+  会话（固定执行引擎，认领时 `holdSession`）写入归属事实 `topos.session.holder` 并在认领者缺席时 fail-closed；
+  逐句认领的 `@` 直接指挥不写归属。
+- **宿主重启后外部任务队列要等 owner 再发布才显示**（C8-3，接受）：attach 不再向运行时拉队列，认领者经
+  `publishQueue` 推送快照；重启后首个快照出现在 owner 下次汇报时。
+- **归属事实只拦提交，不拦已在内存里接管**（C8-3 补）：宿主重启后、该会话下一次提交读到归属之前，别的插件的
+  `sessionControl.adopt` 只受内存认领表约束；提交判据与「只问归属者」始终以日志为准。会话一旦绑定但从未提交过
+  （`session.create.engine` 之后停用插件），日志里还没有归属，首句会落主模型——~~归属随 C8-6 改由绑定动作写入~~
+  **已关闭（C8-6，design §23.23）**：绑定动作即写归属。
+- **App 仍经 `@topos/plugin-work/wire` 过渡窄入口取工作项类型**（C4 引入，C8 删除）：C6 之后只剩外部 Agent 任务列表刷新判据
+  （`features/external-agent/data/port.ts`，C8）。Work 归属门禁对这一个窄入口登记了允许项，依赖门禁同。Work 台账行因此未关闭。
+- ~~**Subagent 删包验证被 Team 挡住**（C5）~~：C6 第二阶段后已重验通过（删 {team, subagent, workflow, 验收包} 后全仓 build 与
+  平台五包 typecheck 零错误），台账行关闭。
+- ~~**成员卡里不再有执行导轨**（C6-6，B2 过渡）~~：**已关闭（C8-6 B1，design §23.23）**。成员的执行过程只在它的卡里出现
+  （`transcript: false`，刷新与重开同一个答案）；收尾时封存同键历史卡（`steps` 块），重开会话与 Team 撤销后都由它还原。
+  残留：历史卡是通用描述符卡，抬头与 Team 卡面不同（与子代理历史卡同一处置）；导轨状态句由 `ProcessSteps` 画一行说明，
+  迁移前是 App 的提示行。
+- **Team 界面里的 antd 按钮不吃 App 的 `antd-button.css` 全局覆盖**（C6-6，既有形态延续到新界面）：插件 iframe 只加载
+  `tokens.css` 与本插件样式，hover 边框宽度钉在同一组变量上那条规则到不了这里（协作页面板从前就是这样）；成员卡样式表里
+  已守住「不写 `border: 0 / none`」。
+- ~~**`@topos/ui` 仍持有成员语义的 DTO 与措辞表**~~ **已关闭（D1，`af6393928`）**：名单行主理人判定改中性布尔 `lead`，
+  `memberIdentityOf` 并入 `seededIdentityOf`，零生产者的 `kind: 'member'` 分支与 `PROCESS_KIND_LABELS` 删除、「成员」退路词迁回
+  Team 成员卡；`ASSIGNEE_LABELS['topos.team.member']` 在本基线已不存在。
+- **命令行子代理行改按 G2 通用规则**（C5）：开始帧也打一行、收尾只摆结论首行、`topos replay` 历史行只有「称呼 · 终态」，
+  不再逐字重放报告全文。
+- **会话检视列「任务」分区保留为 App 原生的通用活动分区**（C4，偏离 G 文档 K9，主会话 2026-10-08 已接受）。
+- **清单卡归属只活在进程内存**（C4）：进程重启后再动的旧项落进新一轮的卡；转录卡本就不进会话日志。
+- ~~`work_update` / `work_waive` / `work_query` 无工具卡摘要~~（C4）：已关闭（2026-10-08，用户裁决），由 owner 发同键吸收卡恢复，
+  不新增原语（design §23.9「工具卡吸收」）。CLI 清单卡帧与吸收卡帧按 G2 规则每帧一行。
+- **轨迹页工作项注入条目标题由「工作上下文」改为「任务清单」**（C4，主会话 2026-10-08 已接受）。
+- **封存描述符型 `presented` 暂无生产写入者**（G2 引入）：键控已由 C4 清单卡、`presented` 的 owner 投影一级来源已由
+  C1 Context / C2 Memory / C4 注入事件、命名空间吸收（`absorbsToolCallId`）已由 C4 工具吸收卡首次生产（回放回执随之补带
+  `owner`）；封存描述符二级来源已由 C5 子代理报告事件首次生产（撤销后回放由封存历史卡还原，验收包 `subagent-cards-wire` / `subagent-cards-cli-wire`）。
+- **CLI 终端只追加，键控替换与吸收工具卡不适用**（G2 偏差）：每一帧照实打一行，design §23.8 已记。
+- **派生会话隐藏按格式判，范围比此前略宽**（G4 引入）：此前只认 `--sub-` / `--member-`，现在任何
+  `<会话>--<3–16 个小写字母>-<…>` 形状的标识都不进任务列表与对话计数，与有无插件登记无关。界面与 CLI 生成的会话
+  标识是 uuid，不会撞上；手工指定的会话名若恰好是这个形状会被当成派生会话隐藏。
+- ~~**`extensionEventType` 是否删除仍归 D1**（G1 遗留）：U1 原语已有生产调用者（Context / Memory 写入，App、CLI、
+  core 回放解析），旧拼接出口仍在。~~ **已关闭（D1，`23497028c`）**：`@topos/core/extension` 不再转出它；
+  函数本身留在 `protocol/events`，唯一调用者是 `extensionDisplayEvent` 的撞名闸。
+- **运行级拦截器（agent extension 交出的那几条）不在验收包的座次展开快照里**：它们随派生运行装配，
+  静态生成拿不到；座位由公示表数字集合断言与各 owner 自己的用例（如 subagent 的
+  `agent-extension-wiring.test.ts`）守着。
+- **命令行不再带队**（C6-4，design §23.4）：`TOPOS_TEAM` 删除，CLI 没有召唤入口，Team 的运行贡献在 CLI 下不交团队与管理面配置。
+- **Team 停用时 External 显示 degraded**（C6-4）：External 消费 Team 的成员运行时槽并声明可选依赖，平台按「可选依赖缺失」判定。
+- **外部运行时接管已归 owner**（C8-4）：Team 经召唤 `transition` + G7 `adoptSession` 交 External 绑定。~~Team 停用时取消召唤
+  无法通知 External 解绑~~ **已关闭（C8-6，design §23.23）**：代管方登记 + 平台收回，判据「提供方此刻不在运行」（含加载失败）；
+  宿主正常收场不取消。
+- **App 成员卡过渡期仍直读成员帧**（C6-1）：经 `@topos/plugin-team/browser` 的 `memberFramePayloadOf`，C6-6 按 §23.18 裁决改造后删除。
+- **会话检视分区槽生产零插件贡献**（G5 引入）：平台原语与合成夹具 Wire 已就绪，但任务 / 产出 / 团队三个分区仍由 App
+  自带绘制（占 order 100/200/300）。C4 判定「任务」分区已是通用活动投影、不再迁（见上），产出 / 团队由 C3c / C6-5 迁移。
+- ~~**surface 槽没有加载超时**（G5 核查）~~：**已关闭（D1，design §23.26）**。全部 surface 槽共用 `SURFACE_LOAD_TIMEOUT_MS`
+  （10 秒，至握手为止），会话检视分区另以首次上报为就绪、同一常量计时；超时进入既有「未能加载」态。
+- ~~**插件伪造投影已无告警出口**（A1 引入）：旧轨 `fabricatedProjectionSink` 是全仓唯一把投影守卫降级
+  说出来的出口，随 `kernel-plugins.ts` 删除；新轨 `plugin-runtime/src/activation.ts` 的守卫降级是静默的。
+  bundled 插件今天本来就走静默那一路，不是退化，但「有告警」的路径一条都不剩，待 D1 决定是否补一条 notice。~~
+  **已关闭（D1，`2577bca9b`）**：激活改用 core 的 `guardModelVisibleProjector`，每份登记第一次丢弃经
+  `PluginRuntimeHostOptions.onProjectionDropped` 报出（只含插件标识、版本、代际、事件类型），宿主写 sidecar 日志、
+  命令行写 stderr。
+- ~~**`PromptDirectory.thirdParty` 与 `guardModelVisibleProjector` 已零生产消费者**（A3 引入）：二者唯一的
+  写入点 / 调用点是被删的旧注册面 `kernel-plugin-contrib.ts`。作为纯原语保留在 core（`prompt/watch.ts`、
+  `session/model-visible.ts`），节 id 前缀闸因此无人触发；删闸还是给发行目录打标记、以及新轨
+  `plugin-runtime/src/activation.ts` 是否改用该守卫，交 D1 决定。~~ **已关闭（D1）**：`thirdParty` 连同目录侧
+  前缀闸删除（`6e4248577`，代码注册的节照旧过前缀闸）；守卫由新轨激活使用并经 `@topos/core/extension` 转出（`2577bca9b`）。
+- ~~**`scope/home.ts` 的 `pluginsDir` / `plugin()` 在 A1 之后零生产消费者**，A3 未删（不在本片文件清单内），交 D1。~~
+  **已关闭（D1，`d25096017`）**：两格与包名分段校验删除。
+- ~~**插件间 control 调用 CLI 未接**~~（G3 引入，C3a 已接）：CLI 插件命令与生命周期都签发 `peers`。残留：
+  CLI 的目标侧上下文只有通用运行资源（无工作区/揭示/HTML 预览端口），`dataScope: 'user'` 的 control 在 CLI
+  fail-closed；CLI 目前没有外部 Agent 运行时，External→Artifact 在 CLI 下没有生产调用点，只有验收 Wire。
+- ~~**D1 小项与审查遗留**~~ **已关闭（D1）**：CLI 插件间 control 调用期判据复用 `isPlatformControlContribution`
+  （`29356de77`）；外部任务审阅的收尾等待响应调用方中止（`49a2e9582`），宿主把控制面连接断开作为 `plugin.call`
+  的调用方信号与排空信号合并交给 control（`52549b86f`）；Team / External 用例改按错误码与对象身份断言
+  （`9de622971`）；零消费者的旧式 `ControlContribution<Context>` 删除（`df2b2ac0e`）。
+- ~~**Artifact 三个文件 control 对 `plugin.call` 同样开放**（C3a 引入）~~：**已关闭（D1，design §23.26）**。清单新增
+  `declares.peerOnlyControls`，Host `plugin.call` 对其中的方法返回 `PLUGIN_CONTROL_PEER_ONLY`，插件间调用照常；Artifact
+  已声明这三个方法。
+- **后台服务启用集合仍由 Host 外部推送**（G3）：`setEnabledPluginIds` 的 `runnable` 集合与 registry
+  的 active 状态双轨并存。D1 已把集合的**计算**收成一处（`resolvePluginEnablement` 的 `requested` / `runnable`），
+  推送仍由 Host 在开放监听前与每次拨动后做（`refreshPluginBackgroundServices`）。
+- **CLAUDE.md / AGENTS.md 第 49 行仍写「十三个全部进 `CAPABILITY_BLOCKS`」与 `capability.set-model`**（D1 遗留）：
+  项目指令文件由用户改，实现代理不改；应改为「启用判定只有 `resolvePluginEnablement` 一处」与 `plugin.set-model`。
+- **命令行不再能以环境键关掉钉死插件**（D1，用户裁决 2026-10-11「钉死项优先」，design §23.27）：桌面端行为不变；
+  命令行此前不认钉死，如今 `TOPOS_ARTIFACT=0` 等对钉死插件不起作用。
+- **桌面端仍不读清单 `defaultEnabled`**（D1，与迁移前一致）：偏好表只记关掉的那些，桌面端为每个插件给出显式偏好；
+  将来随仓出现 `defaultEnabled: false` 的插件时，落盘格式需加「显式打开」一栏。
+- **v1 会话与历史所有权账本留在盘上**（B1 引入）：`<ws>/sessions/` 下的 v1 会话不再被列出、读取或写入，
+  `<home>/users/<u>/security/legacy-ownership` 也不再被创建或读取；两处都不删除用户数据，也没有任何迁移
+  或"打开旧会话"的入口。会话统计与列表从 v2 起重新计数。
+- **owner 缺席时原生事件回放降为通用条目**（B1 引入）：canonical fallback 删除后，`work.injected` /
+  `subagent.report` / `member.wakeup` 在 owner 停用的会话回放里不再是结构化条目；无回执的插件工具原样
+  显示名字。这是 §15 允许的降级，C 阶段各 owner 改写成携带内联判定的扩展事件后消失。
+
+### S-TEAM-01 智能体 owner surface 目录修复（2026-10-12）
+
+- [x] 根因定位：Agent 数量来自跨边界目录，正文依赖不可跨 iframe 的 React `agentCatalogSlot`；小队落入未验收的本地降级列表。
+- [x] UX 初稿与 spec 就绪：亮/暗 Agent、Agent 小队、组建弹层及 390px 弹层；设计源与渲染脚本已归档，状态“初稿／待确认”。
+- [x] Red：无 React slot 时目录用例先红；入口契约钉住 reset、共享 token、外观读取与根节点写入；真浏览器钉住目录存在、弹层唯一滚动主人和无页面溢出。
+- [x] Green / Refactor：owner 用可序列化目录画 Agent 列表；入口接入共享主题；小队四段标题与窄窗口列完成重排，弹层继续复用受视口约束的共享实现。
+- [x] Wire：真实 Chromium 验证 1280px / 390px；Agent 25 行、小队 1 行可见，横向溢出为 0，弹层不超视口且页面滚动为 0；设计缺陷检测返回空结果。
+- [x] 变异：无 slot 分支改回空白，目录用例精确红 1；移除根节点外观写入，入口契约精确红 1；均逐字节还原。
+
+### S-TEAM-02 智能体卡片、详情与召唤恢复（2026-10-12）
+
+- [x] 根因定位：S-TEAM-01 把跨协议的完整 `SummonCatalog` 压平成 owner 本地行数据，丢弃头像、职业、标签、快捷提示与成员信息；同时 `onSummonTask` 没有对应的 surface 请求，导致详情与召唤链路一起消失。这不是 iframe 的必然后果，而是 owner surface 在改成协议注册时做了有损映射。
+- [x] UX v2 初稿与 spec 就绪：恢复三列身份卡片、真实头像、职业、简介与能力标签；点击或键盘打开全局详情弹层，弹层内展示快捷提示和单一召唤主动作；亮／暗、Agent／Agent 小队、窄屏与详情态设计源及验收图已归档。
+- [x] Red：卡片点击打开详情、快捷提示携带 `SummonRef` 与提示词召唤、真实头像来源、Enter／Space 键盘进入详情、完整目录跨 standalone context 保真、协议请求解析与 App 通用分发均先建立失败用例。
+- [x] Green / Refactor：Team owner 自己渲染完整 `SummonCard`，经 `conversation.create` 协议请求召唤；App 只提供通用 `onCreateConversation` 平台能力并接回既有 `onSummonTask`，没有引入 Team 包、插件 id 分支或具体智能体界面代码；embedded ESM 与宿主共用主题、portal 和页面滚动。
+- [x] 验证：Team 100 份／1044 条全量用例通过；App、协议、UI API 与共享 UI 的定向用例、类型、lint、生产构建通过；Team isolated／embedded 双模式构建通过。将键盘进入条件改成 Escape 后精确红 1 条，随后逐字节还原并重跑 Team 全量绿灯。
+- [x] Wire：最新 dev desktop 真实数据验收通过：21 个 Agent 恢复三列卡片与真实头像；详情遮罩覆盖整窗，能力介绍、标签、快捷提示和“召唤”动作完整；关闭弹层后页面连续滚动，无 iframe 内层滚动或内容裁切。开发版窗口保持运行，供用户继续验证。
+
+### S-APP-31 整页插件界面改为协议注册的嵌入模块（2026-10-12）
+
+- [x] 根因定位：全量 iframe 把「插件实现不进 App bundle」误写成执行域要求，切断主题、portal、滚动与可组合边界；各 owner 的局部 CSS 修复形成第二套壳，无法保持 main UX 等价。
+- [x] UX 初稿与 spec 就绪：智能体、Automation 的亮／暗宽屏与智能体 390px；真实头像、单一页边距、单一滚动 owner、连续工作面；设计源与渲染脚本已归档，状态“初稿／待确认”。
+- [ ] 协议 Red：`execution` 闭集、缺省 isolated、embedded 来源／槽位约束、声明与 contribution 同 owner/generation 对齐；App 目录解析不泄露包路径。
+- [ ] 资源 Red：Host 签发 session-bound ESM URL；Desktop `topos-plugin:` 只代理该短期会话资源；摘要、路径、generation、MIME、CORS、缓存与撤销逐项 fail closed。
+- [ ] App Red：通用加载器不含插件 id 分支；embedded 与 isolated 共用请求 dispatcher、加载失败态和生命周期；卸载调用 disposer，旧 session 请求被拒。
+- [ ] Owner Green：Team、Skill、MCP、External Agent、Automation、Artifact、Assistant Channels、Wiki 的 route／页面级 settings 入口注册自包含 embedded 模块；App 不新增任一插件包依赖。
+- [x] 应用主题设置回归：插件声明并注册 `embedded` 设置入口；宿主弹窗只保留一层标题、背景、边距与滚动，App 不新增 owner 特例或插件依赖。
+- [x] 消息助理回归：route 与会话设置均注册 `embedded` ESM；页面不另刷背景，连接管理弹层 portal 到应用文档并覆盖整窗；App 不新增 owner 特例或插件依赖。插件 88 条用例、类型、lint、双模式 surface 构建与 Impeccable 检测通过；最新开发桌面端验证连续背景和整窗遮罩。变异先揭出子串断言 0 红，收紧为精确导出后同一错误别名精确红 1，均逐字节还原。
+- [ ] UX Green：恢复真实头像、列表信息层级、搜索／筛选／详情／编辑等 main 基线能力；删除 owner 根的页面 padding、viewport 高度、不透明页面底与嵌套页面滚动。
+  - [x] 技能目录 UX 补稿 S-APP-31-SKILL 已归档：亮／暗宽屏与 390px，列表取代等高卡片，长说明、来源、加入新任务和删除动作均有明确位置，状态保持“初稿／待确认”。
+  - [x] 技能 owner 按 S-APP-31-SKILL 实现列表层级；真实 dev desktop 重启后 10 份技能的长名称、长说明、来源、真实头像／降级头像、加入新任务与删除动作均进入同一行列表，目录具有 `list`／`listitem` 语义。搜索、来源筛选、详情、安装、加入新任务与删除由 7 条 Surface 行为用例覆盖；插件全包 33 份、227 条用例、类型、lint、双模式构建与 Impeccable 检测通过。将列表语义改为 `group` 的变异精确红 1 条并逐字节还原；App 未引入插件代码或技能特判。
+  - [x] 知识库 owner 改为注册 embedded ESM；独立文档背景、viewport 壳与 iframe 边界退出生产路径，宿主仍是页边距和页面滚动的唯一 owner。真实 dev desktop 重启后空态背景连续、工具栏和空态只保留一层宿主边距；插件 28 份、179 条用例、类型与双模式构建通过。将执行域改回 `isolated` 的变异精确红 1 条并逐字节还原；App 未引入 Wiki 代码或特判。
+- [ ] Wire：开发桌面端逐页核对智能体、技能、MCP、Agent 运行时、Automation；亮／暗、1440px、390px、键盘、减少动态效果、弹层与右键菜单；记录加载时序与实现验收图。
+- [ ] 变异：至少破坏执行域来源判据、摘要校验、共享 dispatcher 与 disposer 各一次；记录精确红灯数量并逐字节还原。
+- [x] 执行域安全裁决落档（2026-10-13 用户裁决）：embedded = 完全信任、只给 bundled；§12.1 / §12.3 / §21 同步修订，port「不暴露 store／transport」改写为 API 约定而非安全边界；`lib.rs` `mint_ticket` 注释改指 §23.30。放开非内置来源前必须回到 isolated 或先做 IPC 调用来源隔离。
+- **已知口子：embedded 样式只有两份主样式加了作用域**（2026-10-13 评估，未修）。`tools/vite-embedded-surface.mjs` 只给
+  `standalone.css` 与 `shared/surface.css` 加 `[data-plugin-surface-root]` 前缀、剥掉 antd reset / tokens / markdown；其余样式原样
+  进 `__toposSurfaceCss`，挂载时作为 `<style>` 插进宿主文档。按当前构建产物逐条审计：assistant-channels、mcp、memory、wiki、
+  app-theme、skill 没有未加作用域的全局选择器（CSS modules 带哈希类名，不与宿主类名相撞）；automation 3 条、external-agent 2 条、
+  team 1 条是 `[data-…] ._hashed` 形态，仍被哈希类名限定；**trajectory 有约 1,500 条 monaco 全局选择器**（`.monaco-editor …`）。
+  App 经 `@topos/ui` 同样加载同一版本 monaco 且宿主没有覆写 monaco 样式，因此眼下是重复而非污染；但插件这份出现在文档靠后位置，
+  一旦宿主日后用同等特异度覆写 monaco（或共享 CSS module）的规则，插件挂载期间会把宿主覆写压回去。antd 组件样式走 CSS-in-JS
+  运行时注入 `document.head`，按主题哈希隔离，不经这条路径。**没有一刀切地给全部注入样式加作用域**：插件的弹层、模态与 monaco
+  溢出部件都 portal 到 `document.body`（design §23.30 要求弹层用宿主文档 portal），加了根作用域它们会整片失去样式，改动面不再是
+  小改。收口方向：要么给 portal 容器也打 `data-plugin-surface-root` 并统一加作用域，要么在构建期拒收非 CSS-module 的全局选择器、
+  把 monaco 这类第三方全局样式改为与宿主共享一份；任一方向都需先出用例与逐插件回归。
+
+### S-APP-32 目录树状态切换布局稳定（2026-10-12）
+
+- [x] 根因定位：空闲状态移除 13px 图标，非空闲状态插入图标与 8px flex 间距，宿主相位广播导致行内内容横移 21px。
+- [x] UX 初稿与 spec 就绪：固定状态轨道；空闲无伪语义；状态字形、颜色、动效与减少动态效果行为保持不变；亮／暗稿已归档，状态“初稿／待确认”。
+- [x] Red：相位切换前后状态轨道保持同一 DOM 身份，空闲无状态语义，非空闲状态进入既有轨道；实现前精确红 1 条，既有 2 条同文件用例保持绿灯。
+- [x] Green / Refactor：会话行固定保留 13px 状态轨道，不改变选择、attach、归档与状态组件职责。
+- [x] Wire：最新 dev desktop HMR 后按无障碍名称连续选择 `researcher` 与“你好”，目录保持同一滚动位置和 32px 行高；标题与时间起点不因选中和 attach 横移。
+- [x] 变异：空闲态改回移除固定轨道后稳定性用例精确红 1 条、既有 2 条保持绿灯，随后逐字节还原。
+
+### S-APP-33 内置插件状态排序与紧凑列表（2026-10-12）
+
+- [x] 根因定位：清单直接沿用宿主顺序；模型摘要与配置入口占据正文列，导致状态混排、行高膨胀和动作轴漂移。
+- [x] UX 初稿与 spec 就绪：待配置 → 普通 → 固定启用；同档稳定；配置入口统一进入最右动作区；亮／暗稿已归档，状态“初稿／待确认”。
+- [x] Red：行为用例约束三档稳定排序与配置入口属于每行末端动作区；实现前精确红 2 条，既有 20 条保持绿灯。
+- [x] Green / Refactor：实现通用稳定排序投影和紧凑三列行，不引入插件 ID、包名或 owner 组件特判；模型配置与启停协议保持不变。App 完整 488 份、2987 条用例、类型、lint、生产构建与 Impeccable 布局检测通过。
+- [ ] Wire：最新 dev desktop 已 HMR 到本次实现；待系统解锁后核对真实插件顺序、配置入口、开关、固定状态及窄窗口折行。
+- [x] 变异：将待配置优先级降为普通后排序用例精确红 1 条、其余 21 条保持绿灯，随后逐字节还原。
+
+### S-APP-34 技能目录、只读 Markdown 详情与新对话（2026-10-12）
+
+- [x] 根因定位：详情是直接绑定 `skill.read`／`skill.write` 的源码编辑器；加号只写当前 composer；`conversation.create` 把召唤引用错误设为必填。
+- [x] UX 初稿与 spec 就绪：三列紧凑卡片、真实头像、右上角新对话动作、只读 Markdown 详情；亮／暗、390px 与详情稿已归档，状态“初稿／待确认”。
+- [x] Red：详情 Markdown 语义、无编辑／保存、加号创建新对话、通用可选召唤协议与 App 新会话编排先建立失败用例；实现前技能 Surface 精确红 6 条。
+- [x] Green / Refactor：技能 owner 使用只含静态语义与安全清洗的轻量 Markdown 阅读器并剥离 frontmatter；不打包转录专用 Shiki／Mermaid，embedded 产物由 16,246.92 kB（gzip 3,248.06 kB）降至 1,764.57 kB（gzip 444.63 kB）。App 只扩展通用新对话 effect，不引入技能代码、技能 ID 或技能语法特判。技能全包 34 份 230 条、协议全包 16 份 165 条、App 全包 489 份 2988 条、三包类型与 lint、双模式构建通过。
+- [ ] Wire：最新开发桌面端已完成全量插件发行重建并启动（App `127.0.0.1:5173`、sidecar `127.0.0.1:50367`）；当前 macOS 锁屏，待用户解锁后核对真实头像、三／二／一列重排、详情滚动、Markdown 标题／列表／代码与加号新建对话。
+- [x] 变异：把新对话 effect 退回 `composer.insertText` 精确红 1 条；frontmatter 首次在 UI 层变异为 0 红，按规则把断言下沉到正文规范化函数后，同一变异精确红 1 条。两处均逐字节还原。
+
+### S-APP-35 插件页面入口聚合为动态「更多」（2026-10-12）
+
+- [x] 根因定位：协议缺省 route surface 被 App 逐项平铺为一级导航；这不是 iframe 或插件 owner 的限制。
+- [x] UX 初稿与 spec 就绪：插件、技能常驻；其余目录页面进入动态「更多」；亮／暗稿已归档，状态“初稿／待确认”。
+- [x] Red：缺省页面仅在打开「更多」后可达；primary 页面保持一级；当前子页选中父入口；空集合不画触发器。
+- [x] Green / Refactor：App 只消费通用目录元数据；技能 owner 声明 primary，文件 owner 回到缺省档；无插件 ID、包名或组件特判。
+- [x] Wire：全量插件发行重新构建，最新 dev desktop 已启动（Vite `127.0.0.1:5173`、sidecar 端口 `51526`）；原生视觉核对因 macOS 当前锁屏待解锁验收。
+- [x] 变异：把缺省页面重新平铺后定向行为用例精确红 3 条；逐字节还原并重跑通过。
+
+### S-APP-36 记忆与轨迹弹窗移除独立页面白底（2026-10-12）
+
+- [x] 根因定位：两个 owner 仍以缺省 isolated HTML 进入宿主弹窗，独立文档 `html/body/#root` 再绘制一层 `--card`。
+- [x] UX 初稿与 spec 就绪：宿主独占一张连续弹窗表面；owner 正文透明；亮／暗稿已归档，状态“初稿／待确认”。
+- [x] Red：两个清单与运行时 contribution 必须注册同一个 embedded ESM；挂载使用宿主签发 client，卸载不关闭宿主 client。
+- [x] Green / Refactor：Memory、Trajectory owner 增 embedded 入口并保留 standalone 调试入口；App 无 owner 特判与插件依赖。两包全量
+      53 份、357 条用例、类型、lint、双模式 surface 构建与 Impeccable 检测通过。
+- [ ] Wire：重建插件发行并在最新 dev desktop 核对亮／暗背景连续、单一滚动、全局 portal 与关闭焦点。
+- [x] 变异：Memory owner 退回 isolated 后清单用例精确红 1 条；逐字节还原后 3 条全绿。
+
+### S-APP-35B 我的文件恢复固定一级入口（2026-10-13）
+
+- [x] 根因定位：“我的文件” owner 清单撤掉 primary 声明后被通用规则归入“更多”；宿主绘制顺序也与既有“primary 在插件目录前”裁决不一致。
+- [x] UX 初稿与 spec 就绪：“我的文件”由 owner 声明最低 primary order，固定紧邻“新建任务”；App 不识别插件或页面身份。
+- [x] Red：清单声明、一级入口顺序与“更多”排除行为先建立失败用例；实现前产物清单与 App 顺序各精确红 1 条。
+- [x] Green / Refactor：恢复 owner 声明，并按通用 placement/order 把 primary 与 overflow 投影到各自稳定位置；App 不识别插件或页面身份。
+- [x] Wire：重建插件发行并启动最新 dev desktop（Vite `127.0.0.1:5173`、sidecar `127.0.0.1:52991`）；原生窗口核对展开态顺序为“新建任务 → 我的文件 → 技能 → 插件 → 更多”，点击后进入真实文件列表且仅“我的文件”保留选中态；折叠态共用同一 DOM 顺序并由集成用例守住。
+- [x] 变异：移除 owner primary 声明、把宿主插件目录移回 primary 前方、让技能 owner 复用 order 0 时，三份定向用例各精确红 1 条，随后逐字节还原。

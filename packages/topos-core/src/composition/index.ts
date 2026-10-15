@@ -135,8 +135,7 @@ export {
   type WorkspaceEntry,
 } from './system-config.js';
 /*
- * **跨工作空间的产物总览搬去了 `@topos/plugin-artifact`**（`searchUserArtifacts`）：
- * 它遍历的是资料库，而 core 已经不认识"资料库"这个词。
+ * 跨工作空间的交付物总览归对应的插件 owner：它遍历的是插件自己的索引，core 不认识它。
  */
 
 export type { PromptCapabilityConfig, PromptFlagName, PromptFlags } from './prompt-flags.js';
@@ -175,7 +174,7 @@ export { createAgent } from './agent.js';
  *
  * 它与工具贡献、拦截器两个口子的差别只有一条，而那一条决定了它必须单独存在——
  * **它在工具面装好之后、专家白名单裁剪之前求值一次**，因此一次安装可以同时交出
- * 工具与钩子，且两者出自同一个实例。work / subagent / team 三块要的正是这个点，
+ * 工具与钩子，且两者出自同一个实例。工作项、派生执行、团队三块要的正是这个点，
  * 论证写在 `agent-extensions.ts` 的文件头（那个"环"其实不是环）。
  */
 export type {
@@ -207,38 +206,6 @@ export {
 } from './interceptors.js';
 
 /**
- * 内核级插件的装配（D7）：**发现 → 授信 → 真的 import**。
- *
- * 转出的是这个装配函数本身，**不是它内部用的那些工厂**（`createNodePluginTrustStore`
- * 一类）——包外没有第二个装配点，因此也没有第二种「授信账本落在哪」的答案。
- */
-export {
-  bootKernelPlugins,
-  createKernelPluginRegistry,
-  /**
-   * 「盘上有什么、哪些批过」这一问。**不执行任何插件代码**，因此宿主可以在用户
-   * 点头之前把机器事实摆到界面上——桌面那一屏的全部前提就是这一条。
-   */
-  revokeKernelPluginTrust,
-  surveyKernelPlugins,
-  type KernelPluginBootOptions,
-  type KernelPluginBootResult,
-  /** 插件 `activate(registry)` 收到的那一份。**写插件的人引的是这个类型**。 */
-  type KernelPluginRegistry,
-  /** 收集面。**只有组合根该拿它**——插件不该看得见自己之外还注册了什么。 */
-  type KernelPluginRegistrar,
-  type KernelPluginSurvey,
-  type KernelPluginSurveyEntry,
-  /** 一次专家贡献，记在贡献它的那个包名下。**组合根拿它去叠链**。 */
-  type KernelPluginExpertContribution,
-  /** 一次命令贡献，同上。 */
-  type KernelPluginCommandContribution,
-  /** 一个提示词目录贡献，`origin` 已被注册面改写成贡献者。 */
-  type KernelPluginPromptContribution,
-  type KernelPluginToolContribution,
-} from './kernel-plugins.js';
-
-/**
  * 插件的提示词标志：`plugin.` + 净化过的插件 id。
  *
  * **必须转出去，而且必须只有这一份。** 两个组合根都要算它（把它并进
@@ -250,26 +217,7 @@ export {
  * 正则不许下划线开头）——两份影子当场与真身分叉，算出来的标志与提示词节实际要求的
  * 对不上，**而没有任何一处会红**。这一行转出就是那次事故的补丁。
  */
-export { pluginPromptFlag } from './kernel-plugin-contrib.js';
-
-/**
- * 「这些插件的提示词目录，被一个**在它们装上之前就已经打开**的工作区错过了。」
- *
- * **必须转出，理由与上面那一行一模一样**：桌面端要它（客户端进门第一件事
- * `workspace.list` 会把每个工作区都开一遍，而那发生在插件装配之前），而不转出的
- * 后果已经真实发生过——宿主照着先例又抄了一份影子。
- *
- * `undefined` 与 `[]` 在这里**不是同一件事**：`undefined` 表示一个工作区都没开过
- * （命令行首次装配），答案必须是"没有人错过"；`[]` 表示开着的那个一个目录都没带，
- * 那才是真的全错过。合成一个的后果是命令行每次启动都对着刚装好的插件说
- * "下次打开才生效"。
- */
-export {
-  promptDirectoriesMissedByOpenWorkspace,
-  type MissedPromptDirectory,
-  type OpenWorkspacePromptDirs,
-  type PromptDirectoryContribution,
-} from './kernel-plugin-contrib.js';
+export { pluginPromptFlag } from './plugin-prompt-flag.js';
 
 /**
  * 把插件贡献的专家叠进那条链。
@@ -292,11 +240,6 @@ export {
   type CollectExpertPackagesOptions,
   type ExpertPackageCollection,
   type LoadedExpertPackage,
+  type PackagedExpertContribution,
   type RejectedExpertPackage,
 } from './expert-packages.js';
-
-/**
- * 连清单都没读出来的那些。**类型转出去，工厂不转**：宿主要把它们摆进插件页
- * （看不见就修不动），而"去哪个目录扫、怎么算摘要"仍然只有组合根一个答案。
- */
-export type { RejectedKernelPlugin } from '../node/kernel-plugins.js';

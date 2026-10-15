@@ -9,85 +9,29 @@ import {
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.js';
-import { TaskListCard } from '@/features/conversation/ui/transcript/TaskListCard.js';
-import { PROCESS_KIND_LABELS } from '@/shared/lib/process-names.js';
 import type { ServerFrame } from '@topos/core/protocol';
+
+import {
+  cardFrameOf,
+  rowsOfFrames,
+  type FixtureItem,
+} from '../../../../fixtures/plugin-activity.js';
 
 afterEach(cleanup);
 
 function eventFrame(seq: number, event: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: 'r', seq, ts: seq, kind: 'event', event } as never;
+  return { v: 2, runId: 'r', seq, ts: seq, kind: 'event', event } as never;
 }
 
-const startedRoot = eventFrame(1, {
-  type: 'subagent.started',
-  id: 'root',
-  expert: 'planner',
-  mode: 'one-shot',
-  task: '定方案',
-});
-
-const startedChild = eventFrame(2, {
-  type: 'subagent.started',
-  id: 'child',
-  parentId: 'root',
-  expert: 'researcher',
-  mode: 'one-shot',
-  task: '查端点',
-});
-
-const statusFrame = eventFrame(3, {
-  type: 'subagent.status',
-  id: 'placeholder',
-  status: 'running',
-});
-
-const subagentRow: GuiRow = {
-  id: 'subagent-child',
-  kind: 'subagent',
+const toolRow: GuiRow = {
+  id: 'c1',
+  kind: 'tool',
+  callId: 'c1',
   seq: 1,
   frozen: false,
-  name: 'researcher',
-  preview: 'inspect',
-  status: 'running',
+  name: 'Write',
+  preview: '- 一\n- 二\n\n```sh\nls\n```',
 };
-
-describe('子代理投影', () => {
-  it('子代理按 parentId 挂树，interrupted 不是 failed', () => {
-    let state = applyFrame(emptyTranscript(), startedRoot);
-    state = applyFrame(state, startedChild); // parentId: root
-    state = applyFrame(state, {
-      ...statusFrame,
-      event: { type: 'subagent.status', id: 'child', status: 'interrupted' },
-    } as never);
-    expect(state.rows.find((row) => row.id === 'subagent-child')?.parentId).toBe('root');
-    expect(state.rows.find((row) => row.id === 'subagent-child')?.status).toBe('interrupted');
-  });
-
-  it('started 写入 name=expert、preview=task', () => {
-    const state = applyFrame(emptyTranscript(), startedChild);
-    const row = state.rows.find((item) => item.id === 'subagent-child');
-    expect(row?.name).toBe('researcher');
-    expect(row?.preview).toBe('查端点');
-  });
-
-  it('report 写入 preview=summary 与 locator', () => {
-    let state = applyFrame(emptyTranscript(), startedChild);
-    state = applyFrame(
-      state,
-      eventFrame(4, {
-        type: 'subagent.report',
-        id: 'child',
-        status: 'completed',
-        summary: '结论：三处调用点',
-        locator: 'sha256:9f2b',
-      }),
-    );
-    const row = state.rows.find((item) => item.id === 'subagent-child');
-    expect(row?.preview).toBe('结论：三处调用点');
-    expect(row?.locator).toBe('sha256:9f2b');
-  });
-});
 
 function headChildHosting(head: Element, slot: Element): Element | undefined {
   return Array.from(head.children).find((child) => child === slot || child.contains(slot));
@@ -110,120 +54,14 @@ describe('过程卡片', () => {
     );
   });
 
-  it('过程区按 kind 分卡，子代理摆预制专家的中文名', () => {
-    render(<ProcessCard row={subagentRow} />);
-    expect(document.querySelector('[data-row="subagent"]')?.getAttribute('data-status')).toBe(
-      'running',
-    );
-    const title = document.querySelector('[data-process-title]');
-    expect(title?.getAttribute('data-process-title')).toBe('课题研究员');
-  });
-
-  it('用户自己写的专家原样显示标识——硬造中文名比露出标识更糟', () => {
-    render(<ProcessCard row={{ ...subagentRow, name: 'sre-oncall' }} />);
-    const title = document.querySelector('[data-process-title]');
-    expect(title?.getAttribute('data-process-title')).toBe('sre-oncall');
-  });
-
-  /**
-   * **缺专家名时标题退到类别词。**
-   *
-   * 这一条原先断言的是「标题回退到 `preview`」，理由是"别把唯一正文藏进空折叠区"。
-   * 那条理由**已经不成立**：正文另有落点（摘要行或折叠区，见下面两条），标题不必再兼职。
-   *
-   * 而它继续兼职是有代价的：历史会话里那条 `subagent.report` 的正文是**进模型上下文
-   * 的全文**（包裹说明 + 结论），写进 `preview` 之后再当标题，卡头就是一整段报告。
-   * 标题回答的是"叫什么"，而一份报告不是一个名字。
-   */
-  it('缺专家名时标题退到类别词', () => {
-    render(<ProcessCard row={{ ...subagentRow, name: undefined }} />);
-    const title = document.querySelector('[data-process-title]');
-
-    expect(title?.getAttribute('data-process-title')).toBe(PROCESS_KIND_LABELS.subagent);
-  });
-
-  /**
-   * **正文摆在哪儿，看这一行说不说得出自己领的活。**
-   *
-   * `workTitle` 只由 `subagent.started` 写下，它在就说明这一行是实时那条链上来的，
-   * `preview` 是它领的任务或那句裸结论——摆进摘要行，卡片收起来也说得出它在做什么。
-   *
-   * 摘要与正文逐字相同，因此**不给箭头**：一个点开是刚读过那句话的交互比没有交互糟。
-   * （原先这里断的是 `document.querySelector('details')`，而 `ProcessShell` 根本不渲染
-   * `<details>`——那条断言恒真，什么都没守住。）
-   */
-  it('实时那条链上，正文落在摘要行，且不给一个骗人的箭头', () => {
-    render(<ProcessCard row={{ ...subagentRow, name: undefined, workTitle: '查端点' }} />);
-
-    expect(
-      document.querySelector('[data-process-summary]')?.getAttribute('data-process-summary'),
-    ).toBe('inspect');
-    expect(document.querySelector('[data-process-toggle]')).toBeNull();
-  });
-
-  /**
-   * **历史那条链上不摆摘要行。**
-   *
-   * 没有 `workTitle` 就说明这一行是从日志里那条 `subagent.report` 投影出来的，
-   * `preview` 是含包裹说明的报告全文——首行那句包裹说明裹着一个不透明的子代理标识，
-   * 而它短到一个字都截不掉。摆上去等于让屏幕上常驻一串标识，`process-names.ts` 那条
-   * 裁决（"退路为什么不是行标识"）禁的正是这件事。
-   *
-   * **正文一个字没丢**：它改由折叠区收着，箭头因此反而出现了——用户主动点开才读到，
-   * 且读到的是模型当初看到的那段原文。
-   */
-  it('历史那条链上不摆摘要行，正文改由折叠区收着', () => {
-    render(<ProcessCard row={{ ...subagentRow, name: undefined }} />);
-
-    expect(document.querySelector('[data-process-summary]')).toBeNull();
-    expect(document.querySelector('[data-process-toggle]')).not.toBeNull();
-  });
-
-  /*
-   * **这条原先要求的正是那个 bug**：它断言退路是行标识（`subagent-child`）。
-   * 而子代理标识按协议是不透明串（`protocol/subagent.ts` 明说不得从中解析出名称），
-   * 摆到屏幕上用户读到的是「1391874d-6d2c-…」——一行里没有一个字是给他的，
-   * 与「任务列表 cmsk-research → in_progress」是同一款毛病。退路改成类别词。
-   */
-  it('专家名和 preview 都缺时标题退到类别词，绝不摆行标识', () => {
-    render(
-      <ProcessCard
-        row={{ ...subagentRow, name: undefined, preview: undefined, id: 'subagent-child' }}
-      />,
-    );
-    const title = document
-      .querySelector('[data-process-title]')
-      ?.getAttribute('data-process-title');
-
-    expect(title).toBe(PROCESS_KIND_LABELS.subagent);
-    expect(title?.includes('subagent-child')).toBe(false);
-    // 标题已经是那个词了，标签就不再说第二遍。
-    expect(document.querySelector('[data-process-tag]')).toBeNull();
-  });
-
-  it('interrupted 与 failed 分值', () => {
-    const { unmount } = render(<ProcessCard row={{ ...subagentRow, status: 'interrupted' }} />);
-    expect(document.querySelector('[data-row="subagent"]')?.getAttribute('data-status')).toBe(
-      'interrupted',
-    );
-    unmount();
-    render(<ProcessCard row={{ ...subagentRow, status: 'failed' }} />);
-    expect(document.querySelector('[data-row="subagent"]')?.getAttribute('data-status')).toBe(
-      'failed',
-    );
-  });
-
   it('有 locator 才渲染打开资料库入口', () => {
     const onOpenLibrary = vi.fn();
     render(
-      <ProcessCard
-        row={{ ...subagentRow, locator: 'sha256:9f2b' }}
-        onOpenLibrary={onOpenLibrary}
-      />,
+      <ProcessCard row={{ ...toolRow, locator: 'sha256:9f2b' }} onOpenLibrary={onOpenLibrary} />,
     );
     const open = document.querySelector('[data-open-library]');
     expect(open).not.toBeNull();
-    expect(document.querySelector('[data-row="subagent"]')?.getAttribute('data-locator')).toBe(
+    expect(document.querySelector('[data-row="tool"]')?.getAttribute('data-locator')).toBe(
       'sha256:9f2b',
     );
     fireEvent.click(open as HTMLElement);
@@ -231,40 +69,19 @@ describe('过程卡片', () => {
   });
 
   it('没有 locator 不装成可点', () => {
-    render(<ProcessCard row={subagentRow} onOpenLibrary={() => undefined} />);
+    render(<ProcessCard row={toolRow} onOpenLibrary={() => undefined} />);
     expect(document.querySelector('[data-open-library]')).toBeNull();
-    expect(
-      document.querySelector('[data-row="subagent"]')?.getAttribute('data-locator'),
-    ).toBeNull();
+    expect(document.querySelector('[data-row="tool"]')?.getAttribute('data-locator')).toBeNull();
   });
 
   it('子卡带 data-parent，不解析 id', () => {
-    render(<ProcessCard row={{ ...subagentRow, parentId: 'root' }} />);
-    expect(document.querySelector('[data-row="subagent"]')?.getAttribute('data-parent')).toBe(
-      'root',
-    );
+    render(<ProcessCard row={{ ...toolRow, parentId: 'root' }} />);
+    expect(document.querySelector('[data-row="tool"]')?.getAttribute('data-parent')).toBe('root');
   });
 });
 
-const toolRow: GuiRow = {
-  id: 'c1',
-  kind: 'tool',
-  callId: 'c1',
-  seq: 1,
-  frozen: false,
-  name: 'Write',
-  preview: '- 一\n- 二\n\n```sh\nls\n```',
-};
-
-/**
- * 折叠那几条要一张**真的有东西可展开**的卡。
- *
- * `subagentRow` 的正文只有一行，而那一行现在已经由标题栏的摘要摆出来了
- * （`ProcessCard.processSummary`）——`hasDetail` 因此判它不可展开，连折叠头都不是
- * 按钮。那不是这几条要测的性质：它们测的是折叠**机制**（默认开合、各卡各管各的），
- * 载体得先满足"有内容"这个前提。多给一行就够。
- */
-const roomyRow: GuiRow = { ...subagentRow, preview: '第一行\n第二行' };
+/** 折叠那几条要一张**真的有东西可展开**的卡：多行正文的工具行。 */
+const roomyRow: GuiRow = { ...toolRow, preview: '第一行\n第二行' };
 
 describe('过程卡片可折叠', () => {
   it('运行中的默认展开，点头部就收起', async () => {
@@ -287,8 +104,8 @@ describe('过程卡片可折叠', () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     render(
       <>
-        <ProcessCard row={{ ...roomyRow, id: 'subagent-a', parentId: 'a' }} />
-        <ProcessCard row={{ ...roomyRow, id: 'subagent-b', parentId: 'b' }} />
+        <ProcessCard row={{ ...roomyRow, id: 'tool-a', parentId: 'a' }} />
+        <ProcessCard row={{ ...roomyRow, id: 'tool-b', parentId: 'b' }} />
       </>,
     );
     const first = document.querySelector('[data-parent="a"]');
@@ -358,86 +175,76 @@ describe('过程卡片详情走 markdown', () => {
   });
 });
 
-const taskRows: readonly GuiRow[] = [
-  {
-    id: 'task-t1',
-    kind: 'task',
-    seq: 1,
-    frozen: false,
-    preview: '注册插件',
-    status: 'in_progress',
-  },
-  { id: 'task-t2', kind: 'task', seq: 1, frozen: true, preview: '写测试', status: 'done' },
-];
+/** 中性合成 owner 的键控清单卡：转录里一张通用 `PresentationCard`（硬切 C4 之后的形态）。 */
+function cardRows(
+  cards: readonly { readonly items: readonly FixtureItem[]; readonly expanded?: boolean }[],
+) {
+  return rowsOfFrames(
+    cards.map((card, index) =>
+      cardFrameOf(index + 1, {
+        key: 'run:r1',
+        items: card.items,
+        ...(card.expanded === undefined ? {} : { initiallyExpanded: card.expanded }),
+      }),
+    ),
+  );
+}
 
-describe('任务列表卡片', () => {
-  it('多条任务归到同一张卡，每项一行', () => {
-    render(<TaskListCard rows={taskRows} />);
-    expect(document.querySelectorAll('[data-task-list]')).toHaveLength(1);
-    expect(document.querySelectorAll('[data-task-list] [data-row="task"]')).toHaveLength(2);
+function renderPane(rows: readonly GuiRow[]): void {
+  render(
+    <TranscriptPane
+      transcript={{ rows, lastSeq: rows.length, seen: new Set<string>() }}
+      session={undefined}
+    />,
+  );
+}
+
+describe('插件清单卡', () => {
+  it('同一把键后到的帧整张替换先到的那张，转录里只有一张卡', () => {
+    renderPane(
+      cardRows([
+        { items: [{ key: 'item:1', label: '注册插件', mark: 'running' }] },
+        {
+          items: [
+            { key: 'item:1', label: '注册插件', mark: 'done' },
+            { key: 'item:2', label: '写测试', mark: 'running' },
+          ],
+        },
+      ]),
+    );
+    expect(document.querySelectorAll('[data-dock-card-targets]')).toHaveLength(1);
+    expect(
+      [...document.querySelectorAll('[data-presentation-item]')].map((node) =>
+        node.getAttribute('data-mark'),
+      ),
+    ).toEqual(['done', 'running']);
   });
 
-  it('还有在跑的就展开，全干完了默认收起', async () => {
+  it('描述符要求初始收起时收起，点开后条目出现', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
-    const { unmount } = render(<TaskListCard rows={taskRows} />);
-    expect(document.querySelector('[data-process-content]')).not.toBeNull();
-    unmount();
-    render(<TaskListCard rows={[taskRows[1] as GuiRow]} />);
-    expect(document.querySelector('[data-process-content]')).toBeNull();
+    renderPane(
+      cardRows([{ items: [{ key: 'item:1', label: '写测试', mark: 'done' }], expanded: false }]),
+    );
+    expect(document.querySelector('[data-presentation-item]')).toBeNull();
     await user.click(document.querySelector('[data-process-toggle]') as HTMLElement);
-    expect(document.querySelectorAll('[data-task-list] [data-row="task"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-presentation-item]')).toHaveLength(1);
   });
 
-  it('每一项保留焦点标记与状态', () => {
-    render(<TaskListCard rows={[{ ...(taskRows[0] as GuiRow), focused: true }]} />);
-    const item = document.querySelector('[data-row="task"]');
-    expect(item?.getAttribute('data-work-focus')).toBe('true');
-    expect(item?.getAttribute('data-status')).toBe('in_progress');
-  });
-
-  it('转录里连着的任务行归到同一张任务列表卡', () => {
-    render(
-      <TranscriptPane
-        transcript={{ rows: taskRows, lastSeq: 1, seen: new Set<string>() }}
-        session={undefined}
-      />,
+  it('条目标题里的专家引用画成 mention 芯片，不是原文', () => {
+    renderPane(
+      cardRows([
+        {
+          items: [
+            { key: 'item:s1', label: '@expert{reviewer} 检查一个地铁牌', mark: 'pending' },
+            { key: 'item:e1', label: '@expert{writer} 华为调研', mark: 'pending' },
+          ],
+        },
+      ]),
     );
-    expect(document.querySelectorAll('[data-task-list]')).toHaveLength(1);
-    expect(document.querySelectorAll('[data-task-list] [data-row="task"]')).toHaveLength(2);
-  });
-
-  it('标题里的专家引用画成 mention 芯片，不是原文', () => {
-    render(
-      <TaskListCard
-        rows={[
-          {
-            id: 'task-s1',
-            kind: 'task',
-            seq: 1,
-            frozen: false,
-            preview: '@expert{reviewer} 检查一个地铁牌',
-            status: 'todo',
-          },
-          {
-            id: 'task-e1',
-            kind: 'task',
-            seq: 1,
-            frozen: false,
-            preview: '@expert{writer} 华为调研',
-            status: 'todo',
-          },
-        ]}
-      />,
+    const ids = [...document.querySelectorAll('[data-mention-kind="expert"]')].map((node) =>
+      node.getAttribute('data-mention-id'),
     );
-    expect(
-      document.querySelector(
-        '[data-task="task-s1"] [data-mention-kind="expert"][data-mention-id="reviewer"]',
-      ),
-    ).not.toBeNull();
-    expect(
-      document.querySelector(
-        '[data-task="task-e1"] [data-mention-kind="expert"][data-mention-id="writer"]',
-      ),
-    ).not.toBeNull();
+    expect(ids).toEqual(['reviewer', 'writer']);
+    expect(document.body.textContent?.includes('@expert{')).toBe(false);
   });
 });

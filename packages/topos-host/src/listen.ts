@@ -102,7 +102,7 @@ function isLoopback(address: string): boolean {
  *
  * daemon 化之后本进程多半由 launchd / systemd 拉起，而它们对 stdout 的处置是
  * **重定向进一个日志文件或系统日志**。于是那把控制面全部方法的令牌
- * （`session.submit` / `model.channel.upsert` / **`plugin.kernel.approve`**）会以明文长期躺在
+ * （`session.submit` / `model.channel.upsert`）会以明文长期躺在
  * 一份没人管权限、也没人轮转的文件里——这比 §4 刚刚修掉的那个洞更坏：`daemon.json`
  * 至少是 0600、至少是一次性的、至少兑掉就没了。**在同一次改动里一边堵一个洞一边开
  * 一个更大的，等于没改。**
@@ -463,6 +463,11 @@ function wrap(options: WrapOptions): ListeningHost {
 }
 
 function attachControl(host: ToposHost, socket: Duplex): void {
+  // 连接断开即中止：在途 plugin.call 的 control 据此停下有界等待，不在没人收结果的连接上空等。
+  const disconnected = new AbortController();
+  socket.once('close', () => {
+    disconnected.abort(new Error('控制面连接已断开'));
+  });
   const ws = attachWs(
     socket,
     async (text) => {
@@ -479,7 +484,7 @@ function attachControl(host: ToposHost, socket: Duplex): void {
         );
         return;
       }
-      const response = await dispatchControl(host, raw);
+      const response = await dispatchControl(host, raw, disconnected.signal);
       ws.send(JSON.stringify(response));
     },
     /*

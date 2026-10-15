@@ -23,9 +23,17 @@
  * 而**兜底档只在真有无分类的卡时才出现**。
  */
 
-import type { MemberExecutionRuntime, SummonKind, SummonRef } from '@topos/core/protocol';
+import type { SummonRef } from '@topos/core/protocol';
 
 import { forgetAvatarsWithPrefix, type AvatarRef } from '../../../shared/lib/avatar-source.js';
+
+/**
+ * 名单上一位的运行环境（召唤目录读出来的事实，形状由提供目录的插件给，这里只防御性解码）。
+ */
+export type SummonPersonExecution =
+  | { readonly kind: 'topos' }
+  | { readonly kind: 'local-cli'; readonly provider: string }
+  | { readonly kind: 'a2a' };
 
 /** 名单上的一位。`lead` 是主理人标记，**它只有一个真相源**：清单三处点名的那位。 */
 export interface SummonPerson {
@@ -42,31 +50,34 @@ export interface SummonPerson {
    */
   readonly avatar?: AvatarRef | undefined;
   /** 团队目录读取时这位成员配置的运行环境。 */
-  readonly execution?: MemberExecutionRuntime | undefined;
+  readonly execution?: SummonPersonExecution | undefined;
 }
 
-/** 名单上一行的原始形状。`role` 是宿主给的主理人判定，**有它就以它为准**。 */
+/** 名单上一行的原始形状。`lead` 是提供目录的一方给的主理人判定，**有它就以它为准**。 */
 interface RawPerson {
   readonly expert?: string;
   readonly displayName?: string;
   readonly profession?: string;
-  readonly role?: 'leader' | 'member';
+  readonly lead?: boolean;
   /** 这一位的头像，**相对包根**。取字节走 `summon.avatar`，见 `avatar-source.ts`。 */
   readonly avatar?: string;
-  readonly execution?: MemberExecutionRuntime;
+  readonly execution?: SummonPersonExecution;
 }
 
+/** 卡片落在哪一栏：一位（`expert`）或一组（`group`，带名单）。由宿主目录的两栏决定。 */
+export type SummonCardKind = 'expert' | 'group';
+
 export interface SummonCard {
-  readonly kind: SummonKind;
+  readonly kind: SummonCardKind;
+  /** 谁能解释这个 id（`expert-package` 或提供它的插件 id）；召唤时与 `id` 一起原样回传。 */
+  readonly provider: string;
   readonly id: string;
   /** 被召唤之后说话的那一位。包那一路是主 agent 名，`TEAM.md` 那一路是团长。 */
   readonly lead: string;
   /** 模型面那一句（`description`）。展示面缺席时它顶上。 */
   readonly description?: string | undefined;
   readonly members: readonly string[];
-  readonly source: 'package' | 'team-md';
   readonly removable?: true | undefined;
-  readonly providerId?: string | undefined;
   readonly displayName?: string | undefined;
   readonly profession?: string | undefined;
   readonly displayDescription?: string | undefined;
@@ -96,7 +107,7 @@ export interface SummonCard {
 
 export interface SummonCatalog {
   readonly experts: readonly SummonCard[];
-  readonly teams: readonly SummonCard[];
+  readonly groups: readonly SummonCard[];
 }
 
 /** 没有分类的那些落这一档。**它只在真有无分类的卡时出现。** */
@@ -106,7 +117,7 @@ export const UNCATEGORIZED = '未分类';
 const MAX_TAGS = 3;
 
 export function emptySummonCatalog(): SummonCatalog {
-  return { experts: [], teams: [] };
+  return { experts: [], groups: [] };
 }
 
 function textOf(value: unknown): string | undefined {
@@ -169,8 +180,8 @@ function membersOf(value: unknown): {
  * **`name` 是人名那一栏**（清单实物里成员的 `name` 就是人名，而索引这张表的键是
  * `id`），因此它与 `displayName` 是同一件事的两个写法。
  *
- * **`role` 有就以它为准**：宿主那侧（`summon.ts` 的 `SummonMemberListing`）已经按
- * 「三处点名」算出了谁是主理人，界面再拿 `lead` 字段比对一次就是第二处判定，
+ * **`lead` 有就以它为准**：提供目录的一方已经按「三处点名」算出了谁是主理人，
+ * 界面再拿卡片的 `lead` 字段比对一次就是第二处判定，
  * 而两份说法不一致时没有任何一处会报错。
  */
 function personOf(raw: Record<string, unknown>): RawPerson | undefined {
@@ -178,14 +189,14 @@ function personOf(raw: Record<string, unknown>): RawPerson | undefined {
     textOf(raw.displayName) ?? (textOf(raw.id) === undefined ? undefined : textOf(raw.name));
   const profession = textOf(raw.profession);
   const expert = textOf(raw.expert);
-  const role = raw.role === 'leader' || raw.role === 'member' ? raw.role : undefined;
+  const lead = typeof raw.lead === 'boolean' ? raw.lead : undefined;
   const avatar = textOf(raw.avatar);
   const execution = executionOf(raw.execution);
   if (
     displayName === undefined &&
     profession === undefined &&
     expert === undefined &&
-    role === undefined &&
+    lead === undefined &&
     avatar === undefined &&
     execution === undefined
   ) {
@@ -195,13 +206,13 @@ function personOf(raw: Record<string, unknown>): RawPerson | undefined {
     ...(displayName === undefined ? {} : { displayName }),
     ...(profession === undefined ? {} : { profession }),
     ...(expert === undefined ? {} : { expert }),
-    ...(role === undefined ? {} : { role }),
+    ...(lead === undefined ? {} : { lead }),
     ...(avatar === undefined ? {} : { avatar }),
     ...(execution === undefined ? {} : { execution }),
   };
 }
 
-function executionOf(value: unknown): MemberExecutionRuntime | undefined {
+function executionOf(value: unknown): SummonPersonExecution | undefined {
   if (typeof value !== 'object' || value === null) {
     return undefined;
   }
@@ -233,29 +244,28 @@ function peopleTableOf(value: unknown): SummonCard['people'] {
 }
 
 /**
- * 一条清单 → 一张卡。**`kind` 以外层那一栏为准**，不听数据自己声明的：一条摆在
- * `experts` 里却声明成 `team` 的数据会让召唤发错 `kind`，而宿主当场拒
- * （`summon.ts`：不比对 `kind` 的话，「它是一位专家还是一个团」于是有了两个答案）。
+ * 一条清单 → 一张卡。**`kind` 以外层那一栏为准**，不听数据自己声明的形状；`provider` 缺席的
+ * 条目召唤不了（宿主拒收），整张不画。
  */
-function cardOf(raw: unknown, kind: SummonKind): SummonCard | undefined {
+function cardOf(raw: unknown, kind: SummonCardKind): SummonCard | undefined {
   if (typeof raw !== 'object' || raw === null) {
     return undefined;
   }
   const item = raw as Record<string, unknown>;
   const id = textOf(item.id);
-  if (id === undefined) {
+  const provider = textOf(item.provider);
+  if (id === undefined || provider === undefined) {
     return undefined;
   }
   const { members, people } = membersOf(item.members);
   const table = peopleTableOf(item.people) ?? people;
   return {
     kind,
+    provider,
     id,
     lead: textOf(item.lead) ?? '',
     members,
-    source: item.source === 'team-md' ? 'team-md' : 'package',
     ...(item.removable === true ? { removable: true as const } : {}),
-    ...(textOf(item.providerId) === undefined ? {} : { providerId: textOf(item.providerId) }),
     ...(textOf(item.description) === undefined ? {} : { description: textOf(item.description) }),
     ...(textOf(item.displayName) === undefined ? {} : { displayName: textOf(item.displayName) }),
     ...(textOf(item.profession) === undefined ? {} : { profession: textOf(item.profession) }),
@@ -273,7 +283,7 @@ function cardOf(raw: unknown, kind: SummonKind): SummonCard | undefined {
   };
 }
 
-function bucketOf(raw: unknown, kind: SummonKind): readonly SummonCard[] {
+function bucketOf(raw: unknown, kind: SummonCardKind): readonly SummonCard[] {
   if (!Array.isArray(raw)) {
     return [];
   }
@@ -287,7 +297,7 @@ export function asSummonCatalog(raw: unknown): SummonCatalog {
   const body = raw as Record<string, unknown>;
   return {
     experts: bucketOf(body.experts, 'expert'),
-    teams: bucketOf(body.teams, 'team'),
+    groups: bucketOf(body.groups, 'group'),
   };
 }
 
@@ -381,7 +391,7 @@ export function cardsInCategory(
  * 主理人不在 `members` 里时也要出现——他是被召唤之后说话的那一位，名单上没有他
  * 的话，用户会以为这个团里没人负责。
  *
- * **谁是主理人以宿主给的 `role` 为准**（`SummonMemberListing.role`），它没给时才退回
+ * **谁是主理人以名单行自带的 `lead` 为准**，它没给时才退回
  * 与 `lead` 比对。反过来（永远自己比对）等于在界面上再答一遍同一个问题，而两份说法
  * 不一致时没有任何一处会报错。
  */
@@ -393,7 +403,7 @@ export function rosterOf(card: SummonCard): readonly SummonPerson[] {
     const person = card.people?.[id];
     return {
       id,
-      lead: person?.role === undefined ? id === lead : person.role === 'leader',
+      lead: person?.lead ?? id === lead,
       ...(person?.displayName === undefined ? {} : { displayName: person.displayName }),
       ...(person?.expert === undefined ? {} : { expert: person.expert }),
       ...(person?.profession === undefined ? {} : { profession: person.profession }),
@@ -431,7 +441,30 @@ export function sameSummon(left: SummonRef | null, right: SummonRef | null): boo
   if (left === null || right === null) {
     return left === right;
   }
-  return left.kind === right.kind && left.id === right.id;
+  return left.provider === right.provider && left.id === right.id;
+}
+
+/** 这张卡的召唤引用（召唤 / 取消 / 删除都原样回传这两栏）。 */
+export function summonRefOfCard(card: Pick<SummonCard, 'provider' | 'id'>): SummonRef {
+  return { provider: card.provider, id: card.id };
+}
+
+/** 引用指到的那张卡，且它是「一组」；不是一组或找不到即 `undefined`。 */
+export function summonedGroupOf(
+  catalog: SummonCatalog,
+  ref: SummonRef | null | undefined,
+): SummonCard | undefined {
+  const card = cardOfRef(catalog, ref ?? null);
+  return card?.kind === 'group' ? card : undefined;
+}
+
+/** 引用指到的那张卡（两栏一起找）。 */
+export function cardOfRef(catalog: SummonCatalog, ref: SummonRef | null): SummonCard | undefined {
+  return ref === null
+    ? undefined
+    : [...catalog.experts, ...catalog.groups].find((card) =>
+        sameSummon(summonRefOfCard(card), ref),
+      );
 }
 
 /**
@@ -496,12 +529,12 @@ export function cardAvatarOf(card: SummonCard): AvatarRef | undefined {
  * 它来自事件（`GuiRow.expert`），既没有包 id 也没有路径。这张表是那三处唯一的落点。
  *
  * **专家名在整份目录里当作全局唯一**，这与运行时的事实一致：`expertDefinitionsOf`
- * 把所有包的 agent 并进同一个命名空间，`subagent_start` 的 `expert` 认的就是那个名字。
+ * 把所有包的 agent 并进同一个命名空间，派发工具的 `expert` 认的就是那个名字。
  * 撞名时先出现的赢——与那一侧的行为对齐，而不是在这里另发明一条规则。
  */
 export function avatarsByAgentOf(catalog: SummonCatalog): ReadonlyMap<string, AvatarRef> {
   const table = new Map<string, AvatarRef>();
-  for (const card of [...catalog.experts, ...catalog.teams]) {
+  for (const card of [...catalog.experts, ...catalog.groups]) {
     for (const person of rosterOf(card)) {
       if (person.avatar !== undefined && !table.has(person.id)) {
         table.set(person.id, person.avatar);

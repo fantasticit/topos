@@ -1,21 +1,17 @@
 /**
- * **四本账仍然是一个进程一份。**
+ * **三本账仍然是一个进程一份。**
  *
- * design §1 否掉"两个进程并存"用的就是这条：会话锁、模型限流账本、预算、插件授信
+ * design §1 否掉"两个进程并存"用的就是这条：会话锁、模型限流账本、预算
  * **全是进程级单例**，两份各记各的 → "我只跑了一个任务，配额却少了两份"。daemon 化
- * 把桌面那一侧收成一个执行者，这四本账因此必须仍然只有一份——本用例逐条自证。
+ * 把桌面那一侧收成一个执行者，这三本账因此必须仍然只有一份——本用例逐条自证。
  *
- * 四条的"一份"落在**不同的层**上，这个区别比结论重要：
+ * 三条的"一份"落在**不同的层**上，这个区别比结论重要：
  *
  *  - **会话锁**在盘上，跨进程；判据是存活性探测，第二个执行者取不到。
  *  - **限流账本**是模块级 `Map`，一个进程一份，**跨宿主实例共用**（额度是端点按账户
  *    算的，按宿主各造一份就又回到"限了等于没限"）。
  *  - **预算**是宿主一份：同一个宿主上所有会话共用它。于是"一个进程只装一个宿主"
  *    不是风格问题——两个宿主就是两份并发上限。
- *  - **插件授信**分两层，而这两层的答案不一样：盘上那本账（`users/plugin-trust.json`）
- *    **是跨进程的**（重启一次不该让用户把所有插件重批一遍），而"这次批准兑现了没有"
- *    与"这个插件的代码被拉进哪个进程了"是**每个执行者各一份**。两个执行者就是两份
- *    注册表、两套拦截器、两份工具表。
  *
  * ## 范围：只在 host 包内自证
  *
@@ -24,15 +20,9 @@
  * 账本仍会分叉。这是 design §1 明确认下的账（改法要新增一条 CLI → host 的依赖边，
  * 并把"命令行能不能离线单跑"绑死在守护进程上），不是本用例的遗漏。
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { HostError } from '@/errors.js';
 import { ToposHost } from '@/host.js';
-import { createDesktopHost } from '@/main.js';
-import { approveKernelPlugin, confirmKernelPlugin, listKernelPlugins } from '@/kernel-trust.js';
 import { rateLimiterFor, resetRateLimiters } from '@/rate-limit-registry.js';
 
 import { holdDriver, openWorkspace, provisionModel, tempHome, withHost } from './support.js';
@@ -159,126 +149,5 @@ describe('预算：宿主一份，所有会话共用', () => {
     const homeB = await tempHome();
 
     expect(hostOn(homeA).runBudget).not.toBe(hostOn(homeB).runBudget);
-  });
-});
-
-/**
- * 在 `<home>/plugins/<id>/` 下种一个**真能被 import** 的内核插件。
- *
- * 形状照 `kernel-trust-desk.test.ts` 那份来：授信这条链上唯一无法被替身伪造的事实
- * 就是"它到底被拉进这个进程没有"，而那要一份真的能跑的模块。
- */
-function plantPlugin(home: string, id: string): void {
-  const root = path.join(home, 'plugins', id);
-  mkdirSync(root, { recursive: true });
-  writeFileSync(
-    path.join(root, 'package.json'),
-    JSON.stringify({
-      name: id,
-      version: '1.0.0',
-      toposKernel: { entry: 'index.mjs', registers: { tools: [`${id}_tool`] } },
-    }),
-  );
-  writeFileSync(
-    path.join(root, 'index.mjs'),
-    'export function activate(registry) {\n' +
-      '  registry.addToolExtension(() => [\n' +
-      '    {\n' +
-      `      name: '${id}_tool',\n` +
-      "      description: '插件自带的工具',\n" +
-      "      inputSchema: { type: 'object', properties: {}, required: [] },\n" +
-      "      execute: async () => ({ ok: true, output: '' }),\n" +
-      '    },\n' +
-      '  ]);\n' +
-      '}\n',
-  );
-}
-
-/** 桌面组合根造出来的那种宿主：`pluginTrust` 那条通道是它自己接上的。 */
-function desktopHostOn(home: string): ToposHost {
-  const host = createDesktopHost({ home, userId: 'local' });
-  hosts.push(host);
-  return host;
-}
-
-/** 装配走到授信闸时递给确认通道的那一份。 */
-function trustRequest(home: string, id: string, digest: string) {
-  return {
-    id,
-    root: path.join(home, 'plugins', id),
-    digest,
-    registers: {
-      tools: [`${id}_tool`],
-      interceptors: [],
-      executors: [],
-      events: [],
-      experts: [],
-      ui: [],
-      prompts: [],
-      commands: [],
-    },
-  };
-}
-
-async function digestOf(host: ToposHost, id: string): Promise<string> {
-  const found = (await listKernelPlugins(host)).plugins.find((one) => one.id === id);
-  if (found === undefined) {
-    throw new Error(`种下去的插件 ${id} 没被列出来，夹具坏了`);
-  }
-  return found.digest;
-}
-
-describe('插件授信：批准兑现一次，加载是每个执行者各做一遍', () => {
-  it('批过之后那次许可就没了——重放不了', async () => {
-    const home = await tempHome();
-    plantPlugin(home, 'demo');
-    const host = desktopHostOn(home);
-    const digest = await digestOf(host, 'demo');
-
-    // 先证明这次批准是**真的成立**的，否则下面那条断言会因为"压根没批上"而通过。
-    expect((await approveKernelPlugin(host, 'demo', digest)).loaded).toBe(true);
-
-    /*
-     * **取出即作废。** 留着的话，下一轮装配撞上同一份内容就会被它放过去，
-     * 而那一次点头早已过期——那道闸防的正是"模型给自己装了个插件"。
-     */
-    expect(await confirmKernelPlugin(host, trustRequest(home, 'demo', digest))).toBe(false);
-  });
-
-  it('第一个执行者装上了，同一数据根上的第二个仍然是"没装"', async () => {
-    const home = await tempHome();
-    plantPlugin(home, 'demo');
-    const first = desktopHostOn(home);
-    await approveKernelPlugin(first, 'demo', await digestOf(first, 'demo'));
-
-    const second = desktopHostOn(home);
-
-    /*
-     * 盘上那本账（`users/plugin-trust.json`）是跨进程的，**这是刻意的**：重启一次不该
-     * 让用户把所有插件重批一遍。跨不过去的是**装配**——"这个插件的代码有没有被拉进这个
-     * 进程"是每个执行者各自的事实。两个执行者就是两份注册表、两套拦截器、两份工具表，
-     * 而没有任何一处会说它们不一样。
-     */
-    expect((await listKernelPlugins(second)).plugins.find((one) => one.id === 'demo')?.loaded).toBe(
-      false,
-    );
-  });
-});
-
-describe('拒绝是默认', () => {
-  it('没有任何一次批准时，授信通道一律答否', async () => {
-    const home = await tempHome();
-    const host = hostOn(home);
-
-    await expect(
-      confirmKernelPlugin(host, trustRequest(home, 'never-approved', 'whatever')),
-    ).resolves.toBe(false);
-  });
-
-  it('不存在的插件批不动，且错误带得出下一步', async () => {
-    const home = await tempHome();
-    const host = hostOn(home);
-
-    await expect(approveKernelPlugin(host, 'nope', 'd')).rejects.toBeInstanceOf(HostError);
   });
 });

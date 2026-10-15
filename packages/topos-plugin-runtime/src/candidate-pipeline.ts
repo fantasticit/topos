@@ -5,8 +5,6 @@ import type {
   ToposPluginModule,
 } from '@topos/plugin-node-api';
 
-import type { InstalledSealedObjectReference } from './installed-object-format.js';
-
 import {
   activatePlugin,
   type PluginActivation,
@@ -21,13 +19,8 @@ import { resolvePluginGraph, type PluginDependencyIssue } from './dependency-gra
 import { nativeCapabilityUnavailable } from './native-capability-policy.js';
 import { pluginProtocolIncompatibility } from './protocol-negotiation.js';
 
-export type PluginCandidateSource = 'bundled' | 'installed';
-
-/** 宿主从自包含 capsule 入口路径与原始字节计算的身份；event/tool 共用。 */
-export interface PluginCompatArtifactIdentity {
-  readonly version: string;
-  readonly digest: string;
-}
+/** 插件只认发行 catalog（design §23.2）；非内置安装来源已删除。 */
+export type PluginCandidateSource = 'bundled';
 
 interface PluginCandidateBase {
   readonly manifest: ToposPluginManifest;
@@ -38,29 +31,16 @@ interface PluginCandidateBase {
   readonly nativeCapabilities?: readonly string[] | undefined;
   /** 发行 profile 提供的只读原生能力 ceiling；不得从 manifest 推导。 */
   readonly nativeCapabilityPolicies?: Readonly<Record<string, unknown>> | undefined;
-  readonly compatArtifact?: PluginCompatArtifactIdentity | undefined;
-}
-
-export interface InstalledPluginCandidate extends PluginCandidateBase {
-  readonly source: 'installed';
-  readonly sealedObject?: InstalledSealedObjectReference | undefined;
 }
 
 export interface BundledExecutablePluginCandidate extends PluginCandidateBase {
   readonly source: 'bundled';
-  loadCompat?(): Promise<unknown>;
   load(): Promise<ToposPluginModule>;
   loadMigration?(): Promise<ToposPluginMigrationModule>;
   loadExpertPackageMigration?(entry: string): Promise<PluginExpertPackageMigrationContribution>;
 }
 
-export type PluginCandidate = InstalledPluginCandidate | BundledExecutablePluginCandidate;
-
-export function isBundledExecutablePluginCandidate(
-  candidate: PluginCandidate,
-): candidate is BundledExecutablePluginCandidate {
-  return candidate.source === 'bundled';
-}
+export type PluginCandidate = BundledExecutablePluginCandidate;
 
 export interface PluginActivationOutcome {
   readonly pluginId: string;
@@ -86,14 +66,6 @@ export interface PluginPipelineOptions {
 
 function unavailable(pluginId: string, code: string, reason: string): PluginActivationOutcome {
   return Object.freeze({ pluginId, state: 'unavailable', code, reason, contributionKeys: [] });
-}
-
-export function installedExecutorUnavailable(pluginId: string): PluginActivationOutcome {
-  return unavailable(
-    pluginId,
-    'PLUGIN_INSTALLED_EXECUTOR_UNAVAILABLE',
-    '用户安装插件尚未建立受控执行器，不能在主进程执行。',
-  );
 }
 
 function nativeEligibleCandidates(
@@ -164,17 +136,6 @@ function activated(outcome: PluginActivationOutcome | undefined): boolean {
   return outcome?.state === 'active' || outcome?.state === 'degraded';
 }
 
-function blocksInstalledCandidate(
-  candidate: PluginCandidate,
-  outcomes: Map<string, PluginActivationOutcome>,
-): candidate is InstalledPluginCandidate {
-  if (isBundledExecutablePluginCandidate(candidate)) {
-    return false;
-  }
-  outcomes.set(candidate.manifest.id, installedExecutorUnavailable(candidate.manifest.id));
-  return true;
-}
-
 export async function activateCandidates(
   candidates: readonly PluginCandidate[],
   options: PluginPipelineOptions = {},
@@ -227,9 +188,6 @@ export async function activateCandidates(
         manifest.id,
         unavailable(manifest.id, 'PLUGIN_CANDIDATE_MISSING', '候选入口不存在。'),
       );
-      continue;
-    }
-    if (blocksInstalledCandidate(candidate, outcomes)) {
       continue;
     }
     try {

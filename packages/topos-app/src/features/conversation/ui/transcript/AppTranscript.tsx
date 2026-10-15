@@ -8,58 +8,22 @@ import { type UiSession } from '@/features/conversation/model/session.js';
 import { noticeToneOf } from '@/shared/lib/agent-identity.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 // 时刻与耗时的说法**全应用只有一份**——理由见 `moment-text.ts`。
-import { EXTERNAL_PROVIDER_ICONS } from '@/shared/ui/provider-brand-icons.js';
+import { AgentProductIcon, agentProductProviderOf } from '@topos/ui/shared/ui/AgentProductIcon.js';
 import { ProductAvatar } from '@/shared/ui/ProductAvatar.js';
-import { ProviderIcon } from '@/shared/ui/ProviderIcon.js';
 import { cx } from '@/shared/lib/cx.js';
 
-/**
- * 这一轮**是谁、在哪儿干的**。
- *
- * 键是那一轮的运行标识（外部那条路上它同时是本轮指令的标识，`externalTurnActions` 用的
- * 是同一个键）。**由上层查**：转录只认自己手上的行，而"这一轮属于哪个外部任务"住在
- * 外部 Agent 那一侧的任务表里。
- *
- * 查不到就交 `undefined`，界面据此少摆一格而不是编一个——历史回放、非 Git 目录、
- * 宿主还没答上来，都会走到这一档。
- */
-export type ExternalExecutionLookup = (instructionId: string) =>
-  | {
-      readonly provider?: 'codex' | 'claude' | 'gemini' | 'antigravity';
-      readonly project?: string;
-      /**
-       * **这一段挂在哪位成员名下**（团队派活那条路才有）。
-       *
-       * 与 `speaker` 是两个问题：那一格是**产品名**（`Claude Code`），这一格是**团里的
-       * 哪个位置**（`复核` / `勘察`）。只留产品名的后果实测过——团长会话里 9195 条成员
-       * 执行帧，每一条只说得出 `agent: "Claude Code"`；同一个产品上并行跑着的两位成员，
-       * 在屏幕上是同一个人。
-       *
-       * 缺席即「这不是成员派出来的那条任务」，界面据此把这一段判成 `external` 而不是
-       * `member`——**不编一个名字**。
-       */
-      readonly member?: string;
-    }
-  | undefined;
 import {
-  emptyBoard,
-  type TeamBoardData,
-} from '@/features/conversation/model/activity/team-board-data.js';
-import { sessionArtifactsOf } from '@/features/conversation/model/session-files.js';
-import {
-  collapseTurnArtifacts,
+  collapseTurnFiles,
   dedupeIdsByRunOf,
-  shelfArtifacts,
-} from '@/features/conversation/model/transcript/transcript-artifacts.js';
-import type { SubagentLogPort } from '@/features/conversation/model/transcript/subagent-log.js';
+  fileKeyOf,
+  historicalFileRowOf,
+  recordKeyOf,
+  shelfFiles,
+  type TranscriptFileRecord,
+} from '@/features/conversation/model/transcript/transcript-files.js';
 import {
-  splitMemberTurns,
-  type MemberTurn,
-} from '@/features/conversation/model/transcript/member-turns.js';
-import {
-  dispatchToolIds,
-  groupMembers,
-  groupTasks,
+  groupInstances,
+  isInstanceGroup,
   isDurationOnly,
   mergeNotices,
 } from '@/features/conversation/model/transcript/transcript-groups.js';
@@ -74,13 +38,17 @@ import {
   type TranscriptBlock,
   type TranscriptState,
 } from '@/features/conversation/model/transcript/transcript-types.js';
-import { TeamBoard } from '@/features/conversation/ui/activity/TeamBoard.js';
+import { LiveInstanceGroup } from '@/features/conversation/ui/transcript/LiveInstanceGroup.js';
 import { RequestCard } from '@/features/conversation/ui/requests/RequestCard.js';
-import { PresentationCard } from '@/features/conversation/ui/transcript/PresentationCard.js';
+import { PluginViewCard } from '@/features/conversation/ui/transcript/PluginViewCard.js';
+import {
+  LatestCardsProvider,
+  latestCardArrivalOf,
+} from '@/features/conversation/ui/transcript/plugin-card-context.js';
+import { hasUnsettledMark } from '@/features/conversation/ui/transcript/PresentationItems.js';
 import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.js';
-import { TaskListCard } from '@/features/conversation/ui/transcript/TaskListCard.js';
 import { TurnProcessSummary } from '@/features/conversation/ui/transcript/TurnProcessSummary.js';
-import { ArtifactRow, ArtifactShelf } from '@/features/conversation/ui/transcript/ArtifactShelf.js';
+import { FileRow, FileShelf } from '@/features/conversation/ui/transcript/FileShelf.js';
 import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.js';
 import { MessageCopyButton } from '@/features/conversation/ui/transcript/MessageCopyButton.js';
 import { UserMessageCopy } from '@/features/conversation/ui/transcript/UserMessageCopy.js';
@@ -90,20 +58,8 @@ import {
   useTranscriptVirtualizer,
 } from '@/features/conversation/ui/transcript/use-transcript-virtualizer.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
-import {
-  ExplainOverlay,
-  LibraryTruncationNotice,
-  PreviewOverlay,
-  openLibraryRow,
-  type RetrievedPayload,
-} from '@/features/library/index.js';
-import {
-  libraryIndexOf,
-  libraryItemOf,
-  type ArtifactExplanation,
-  type LibraryIndex,
-} from '@/features/library/model/index.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { FileTruncationNotice } from '@/shared/ui/FileTruncationNotice.js';
+import { type RetrievedPayload } from '@/features/file-preview/index.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { durationTextOf, timeTextOf } from '@/shared/lib/moment-text.js';
 
@@ -159,32 +115,29 @@ const SETTLED: UiSession['phase'] = 'idle';
 
 function TranscriptPaneView(props: {
   footer?: import('react').ReactNode;
-  externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
-  externalExecution?: ExternalExecutionLookup | undefined;
   transcript: TranscriptState;
   session: UiSession | undefined;
-  library?: readonly LibraryRow[];
   /**
-   * 上面那份产物表里，**宿主按上限没有回的件数**。
+   * 回放时补回来的这条会话的文件（硬切 C3b）。文件块走跑完就散的帧，重开历史会话时
+   * 转录里没有它们；组合根按会话查一次文件来源交到这里，按 `runId` 放回产出它的那一轮。
+   * **已按会话筛好**：转录不认识记录从哪来。
+   */
+  files?: readonly TranscriptFileRecord[];
+  /**
+   * 上面那份文件表里，**宿主按上限没有回的件数**。
    *
    * 有它就在转录顶上说一句「这条任务共产生 N 份文件，此处显示最近 M 份」。
    * 不说的话用户看到的是产物凭空少了一批，而没有任何一处解释得了
    * （`rules/user-facing-copy.md`：静默降级不可接受）。
    */
-  libraryOmitted?: number;
+  filesOmitted?: number;
   onOpenLibrary?: () => void;
   onOpenFile?: (id: string) => void;
   /** 工作区级那份预览此刻摆的是哪一件，以及怎么关掉它。内嵌卡的互斥盯的是这一格。 */
   sidePreviewId?: string | undefined;
   onCloseSidePreview?: (() => void) | undefined;
   onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
-  onExplain?: (id: string) => Promise<ArtifactExplanation | undefined>;
   scrollPaneRef?: ((node: HTMLDivElement | null) => void) | undefined;
-  /**
-   * 这条会话所属团队的黑板。**运行时产物，属于对话流**——它此前只长在连接器页那排
-   * 静态目录里，于是派完一队人，转录里一个字都没有（见 `TeamBoard.tsx`）。
-   */
-  board?: TeamBoardData;
   /**
    * 历史日志 `run.settled.usage.wallMs` 按运行顺序折出的真实墙钟。
    * 不能用回放帧末尾那个现编的 0，也不能用帧时刻相减伪造。
@@ -199,57 +152,32 @@ function TranscriptPaneView(props: {
    * 与诊断页的失败清单同一条（`FailureGroupList`）。传进来是为了测得出跨天那一档。
    */
   today?: number;
-  /**
-   * 回读子代理执行记录的口子。**只读**（见 `SubagentLogView.tsx` 的文件头）。
-   *
-   * **不给即那个入口整个不出现**：没连上后台服务、还没有当前会话时就是这一档，
-   * 摆一个点了只会说"读不到"的按钮，比不摆糟。
-   */
-  subagentLog?: SubagentLogPort | undefined;
 }) {
-  const [preview, setPreview] = useState<(RetrievedPayload & { id: string; name: string }) | null>(
-    null,
-  );
   const [mountedAt] = useState(() => Date.now());
   const today = props.today ?? mountedAt;
-  const [explained, setExplained] = useState<ArtifactExplanation | null>(null);
-  /*
-   * **按标识查一条产物走表，不扫整份数组**（全文在 `library-index.ts`）。
-   * 这一路挂在"点开转录里的一行"上，每点一次扫一遍是它本来就不该有的形状。
-   */
-  const libraryIndex = useMemo(() => libraryIndexOf(props.library ?? []), [props.library]);
   /*
    * **事件回调在这里钉住身份。** 上游每次渲染都现造它们，而下面的用户消息、过程卡都是
    * `memo` 过的；这几样只在点击时调用，取最新那一份即可（`useStableCallback`）。
    * 「给没给」本身仍然要跟着入参走——界面据它决定摆不摆那个入口。
+   *
+   * **打开一份文件只有一处**：宿主给的 `onOpenFile`（工作区级那份预览，它自己既开预览
+   * 也接解释）。转录从前在没给它时自己立一份本地预览兜底，两套互不知情的状态同时
+   * 立起来就是「点一次两块面板、列宽收不回」；那份兜底随资料库页的浮层一起留在了
+   * 资料库那一侧（硬切 C3b），没给 `onOpenFile` 即文件不可点。
    */
-  const openFileNow = mentionFileOpener(props, libraryIndex, setPreview, setExplained);
-  const stableOpenFile = useStableCallback((id: string) => openFileNow?.(id));
-  const onOpenFile = openFileNow === undefined ? undefined : stableOpenFile;
+  const stableOpenFile = useStableCallback((id: string) => props.onOpenFile?.(id));
+  const onOpenFile = props.onOpenFile === undefined ? undefined : stableOpenFile;
   const stableOpenLibrary = useStableCallback(() => props.onOpenLibrary?.());
   const onOpenLibrary = props.onOpenLibrary === undefined ? undefined : stableOpenLibrary;
   const stableRetrieve = useStableCallback((id: string) =>
     props.onRetrieve === undefined ? Promise.resolve(undefined) : props.onRetrieve(id),
   );
   const onRetrieve = props.onRetrieve === undefined ? undefined : stableRetrieve;
-  /*
-   * **此刻真正立着的那份预览是谁。** 宿主给了 `onOpenFile` 时立起来的是工作区级那份
-   * （`props.sidePreviewId`），没给时才是本地这份。内嵌卡的互斥要盯的是**立着的那一份**——
-   * 盯错了状态的下场是判据恒假、互斥一次都不触发，而组件孤立态的用例照样全绿。
-   */
-  const sidePreviewId = props.sidePreviewId ?? preview?.id;
+  const sidePreviewId = props.sidePreviewId;
   const closeSidePreview = useStableCallback(() => {
     props.onCloseSidePreview?.();
-    setPreview(null);
   });
-  /*
-   * **这一遍是整份产物表上的线性扫描**，因此按"表 + 会话"记忆一次：会话没换、表没换
-   * 时不必每次重画都重算。上限落地之后表已经小了，但这一句本来就不该跟着每一帧走。
-   */
-  const sessionArtifacts = useMemo(
-    () => sessionArtifactsOf(props.library ?? [], props.session?.sessionId ?? null),
-    [props.library, props.session?.sessionId],
-  );
+  const sessionFiles = props.files ?? NO_VALUES;
   const pendingRequests = props.session?.pendingRequests;
   const pendingHead = pendingRequests?.[0]?.id;
   /*
@@ -264,8 +192,7 @@ function TranscriptPaneView(props: {
         finishedAts: props.historicalFinishedAts ?? NO_VALUES,
         runIds: props.historicalRunIds ?? NO_VALUES,
         pendingHead,
-        externalExecution: props.externalExecution,
-        sessionArtifacts,
+        sessionFiles,
       }),
     [
       props.transcript.rows,
@@ -273,11 +200,10 @@ function TranscriptPaneView(props: {
       props.historicalFinishedAts,
       props.historicalRunIds,
       pendingHead,
-      props.externalExecution,
-      sessionArtifacts,
+      sessionFiles,
     ],
   );
-  const { blocks, split, durationByRowId, finishedAtByRowId, artifactRowsByBlock } = layout;
+  const { blocks, durationByRowId, finishedAtByRowId, historicalFilesByBlock } = layout;
   const phase = props.session?.phase ?? SETTLED;
   const pendingIds = useMemo(
     () => pendingRequests?.map((item) => item.id) ?? NO_VALUES,
@@ -285,6 +211,10 @@ function TranscriptPaneView(props: {
   );
   const outcomes = props.session?.requestOutcomes ?? NO_OUTCOMES;
   const blockKeys = useMemo(() => blocks.map(blockKeyOf), [blocks]);
+  const latestCards = useMemo(
+    () => latestCardArrivalOf(props.transcript.rows),
+    [props.transcript.rows],
+  );
   const estimateTurnSize = useCallback(
     (index: number) =>
       blocks[index]?.kind === 'user' ? USER_TURN_ESTIMATE : ASSISTANT_TURN_ESTIMATE,
@@ -301,109 +231,82 @@ function TranscriptPaneView(props: {
     [scrollPaneRef, setPane],
   );
   return (
-    <section
-      data-view="transcript"
-      data-preview-open={String(preview !== null)}
-      className={styles.transcriptLayout}
-    >
-      <div
-        className={styles.conversationPane}
-        data-scroll-pane="true"
-        data-primary-scroll-region="true"
-        ref={setScrollPane}
-      >
-        <div className={styles.list}>
-          {/*
-           * **少显示了就得说出来，且要说在正文之前。**
-           *
-           * 这一份产物表是带上限拉回来的（`SESSION_LIBRARY_LIMIT`）。不说的话，
-           * 一条产出过六万份文件的会话在屏幕上看起来就是"产物少了一批"，而用户没有
-           * 任何办法分辨那是被截断了还是根本没生成。
-           */}
-          <LibraryTruncationNotice
-            surface="transcript"
-            shown={sessionArtifacts.length}
-            omitted={props.libraryOmitted ?? 0}
-          />
-          <div
-            className={styles.virtualCanvas}
-            data-transcript-virtual-canvas="true"
-            ref={virtual.setCanvas}
-            style={{ height: virtual.totalSize }}
-          >
-            {virtual.visibleItems.map((item) => {
-              const block = blocks[item.index];
-              if (block === undefined) {
-                return null;
-              }
-              return (
-                <VirtualTurn
-                  key={item.key}
-                  item={item}
-                  last={item.index === blocks.length - 1}
-                  measure={virtual.measureElement}
-                >
-                  {block.kind === 'user' ? (
-                    <UserTurn
-                      row={block.row}
-                      today={today}
-                      {...(onOpenFile === undefined ? {} : { onOpenFile })}
-                    />
-                  ) : (
-                    <AssistantTurn
-                      rows={block.rows}
-                      memberTurns={split.turns}
-                      ownedWorkItems={split.ownedWorkItems}
-                      externalTurnActions={props.externalTurnActions}
-                      externalExecution={props.externalExecution}
-                      today={today}
-                      phase={item.index === blocks.length - 1 ? phase : SETTLED}
-                      pendingIds={pendingIds}
-                      outcomes={outcomes}
-                      board={props.board ?? NO_BOARD}
-                      historicalDurationMs={firstDefined(block.rows, durationByRowId)}
-                      historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
-                      historicalArtifacts={artifactRowsByBlock.get(block.rows[0]?.id ?? '') ?? []}
-                      onOpenLibrary={onOpenLibrary}
-                      {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
-                      {...(onRetrieve === undefined ? {} : { onRetrieve })}
-                      {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
-                      onCloseSidePreview={closeSidePreview}
-                      {...(props.subagentLog === undefined
-                        ? {}
-                        : { subagentLog: props.subagentLog })}
-                    />
-                  )}
-                </VirtualTurn>
-              );
-            })}
+    <LatestCardsProvider latest={latestCards}>
+      <section data-view="transcript" className={styles.transcriptLayout}>
+        <div
+          className={styles.conversationPane}
+          data-scroll-pane="true"
+          data-primary-scroll-region="true"
+          ref={setScrollPane}
+        >
+          <div className={styles.list}>
+            {/*
+             * **少显示了就得说出来，且要说在正文之前。**
+             *
+             * 这一份文件表是带上限拉回来的（组合根的会话查询）。不说的话，
+             * 一条产出过六万份文件的会话在屏幕上看起来就是"产物少了一批"，而用户没有
+             * 任何办法分辨那是被截断了还是根本没生成。
+             */}
+            <FileTruncationNotice
+              surface="transcript"
+              shown={sessionFiles.length}
+              omitted={props.filesOmitted ?? 0}
+            />
+            <div
+              className={styles.virtualCanvas}
+              data-transcript-virtual-canvas="true"
+              ref={virtual.setCanvas}
+              style={{ height: virtual.totalSize }}
+            >
+              {virtual.visibleItems.map((item) => {
+                const block = blocks[item.index];
+                if (block === undefined) {
+                  return null;
+                }
+                return (
+                  <VirtualTurn
+                    key={item.key}
+                    item={item}
+                    last={item.index === blocks.length - 1}
+                    measure={virtual.measureElement}
+                  >
+                    {block.kind === 'user' ? (
+                      <UserTurn
+                        row={block.row}
+                        today={today}
+                        {...(onOpenFile === undefined ? {} : { onOpenFile })}
+                      />
+                    ) : (
+                      <AssistantTurn
+                        rows={block.rows}
+                        today={today}
+                        phase={item.index === blocks.length - 1 ? phase : SETTLED}
+                        pendingIds={pendingIds}
+                        outcomes={outcomes}
+                        historicalDurationMs={firstDefined(block.rows, durationByRowId)}
+                        historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
+                        historicalFiles={historicalFilesByBlock.get(block.rows[0]?.id ?? '') ?? []}
+                        onOpenLibrary={onOpenLibrary}
+                        {...(onOpenFile === undefined ? {} : { onOpenFile: onOpenFile })}
+                        {...(onRetrieve === undefined ? {} : { onRetrieve })}
+                        {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
+                        onCloseSidePreview={closeSidePreview}
+                      />
+                    )}
+                  </VirtualTurn>
+                );
+              })}
+            </div>
+            {props.footer}
           </div>
-          {props.footer}
         </div>
-      </div>
-      <ConversationOutline
-        activeId={virtual.activeKey}
-        blocks={blocks}
-        onNavigate={virtual.scrollToKey}
-      />
-      {preview === null ? null : (
-        <div className={styles.transcriptPreview}>
-          <PreviewOverlay
-            item={preview}
-            metadata={props.library?.find((item) => item.id === preview.id)}
-            onClose={() => setPreview(null)}
-          />
-        </div>
-      )}
-      {explained === null ? null : (
-        <ExplainOverlay
-          explained={explained}
-          onClose={() => {
-            setExplained(null);
-          }}
+        <ConversationOutline
+          activeId={virtual.activeKey}
+          blocks={blocks}
+          onNavigate={virtual.scrollToKey}
         />
-      )}
-    </section>
+      </section>
+    </LatestCardsProvider>
   );
 }
 
@@ -444,7 +347,6 @@ function VirtualTurn(props: {
 
 const NO_VALUES: readonly never[] = [];
 const NO_OUTCOMES: NonNullable<UiSession['requestOutcomes']> = {};
-const NO_BOARD = emptyBoard();
 
 /** 转录从行到块的那条派生链。纯函数，由 `TranscriptPaneView` 按输入记忆。 */
 function transcriptLayoutOf(input: {
@@ -453,8 +355,7 @@ function transcriptLayoutOf(input: {
   finishedAts: readonly (number | undefined)[];
   runIds: readonly (string | undefined)[];
   pendingHead: string | undefined;
-  externalExecution: ExternalExecutionLookup | undefined;
-  sessionArtifacts: readonly LibraryRow[];
+  sessionFiles: readonly TranscriptFileRecord[];
 }) {
   /*
    * **先过滤，再取末尾那一窗。**
@@ -471,7 +372,7 @@ function transcriptLayoutOf(input: {
    * 对话内容就展示错乱了」说的正是这一段。
    */
   const surfaceAll = surfaceRows(input.rows);
-  const collapsed = collapseTurnArtifacts(surfaceAll);
+  const collapsed = collapseTurnFiles(surfaceAll);
   const surface = collapsed.rows;
   const surfaceBlocks = groupTurns(surface);
   const durationByRowId = durationRowsOf(surfaceBlocks, input.durations);
@@ -483,25 +384,21 @@ function transcriptLayoutOf(input: {
    * 加上被那条折叠行代表的那一批。三个时刻各对应一个踩过的坑，全文在 `dedupeIdsByRunOf`。
    */
   const dedupeIdsByRun = dedupeIdsByRunOf(rows, collapsed.folded);
+  const blocks = groupTurns(rows);
   /*
-   * **成员的执行段不作为顶层段渲染**（D10）：它并进名册里那一位自己的卡，
-   * 一位成员在一屏里只画一次。吸附不到落点的那些原样留在这里（D14）。
+   * 实时那一路已经标成旧版的文件，回放补行里也不该再出现：两路说的是同一份文件。
    */
-  const split = splitMemberTurns(groupTurns(rows), input.externalExecution);
-  const blocks = split.blocks;
   const superseded = new Set(
-    input.rows
-      .filter((row) => row.kind === 'artifact' && row.status === 'superseded')
-      .map((row) => row.id),
+    input.rows.filter((row) => row.kind === 'file' && row.status === 'superseded').map(fileKeyOf),
   );
-  const artifacts = input.sessionArtifacts.filter((item) => !superseded.has(`artifact-${item.id}`));
-  const artifactRowsByBlock = artifactRowsByBlockOf(
+  const files = input.sessionFiles.filter((item) => !superseded.has(recordKeyOf(item)));
+  const historicalFilesByBlock = historicalFilesByBlockOf(
     surfaceBlocks,
     input.runIds,
-    artifacts,
+    files,
     dedupeIdsByRun,
   );
-  return { blocks, split, durationByRowId, finishedAtByRowId, artifactRowsByBlock };
+  return { blocks, durationByRowId, finishedAtByRowId, historicalFilesByBlock };
 }
 
 function durationRowsOf(
@@ -546,32 +443,19 @@ function assistantValuesByRowIdOf<T>(
   return byRow;
 }
 
-/** 资料库条目转成转录产物行；历史回放据 `runId` 把它放回原助手轮次。 */
-function artifactRowOfLibraryItem(item: LibraryRow): GuiRow {
-  return {
-    id: `artifact-${item.id}`,
-    kind: 'artifact',
-    seq: 0,
-    frozen: true,
-    name: item.name,
-    bytes: item.bytes,
-  };
-}
-
 /**
- * 资料库里属于每一轮的产物，**去掉那一轮转录里已经有的**。
+ * 回放补回来的文件里属于每一轮的那些，**去掉那一轮转录里已经有的**。
  *
- * `live` 由 `dedupeIdsByRunOf` 给出：这一轮已经在屏幕上有交代的那些产物（画出来的行 +
+ * `live` 由 `dedupeIdsByRunOf` 给出：这一轮已经在屏幕上有交代的那些文件（画出来的行 +
  * 被折叠行代表的那一批）。三个时刻的理由都写在那个函数上。
  *
- * 历史回放那一档天然不受影响，但**理由不是 `runId` 对不上**：`artifact.published` 是
- * agent 事件、不进会话日志（见 `plugin-artifact/src/register.ts` 的文件头），回放里
- * 压根没有产物行，集合因此为空，资料库那一路照常整批挂上。
+ * 历史回放那一档天然不受影响，但**理由不是 `runId` 对不上**：文件块走的是 agent 帧、
+ * 不进会话日志，回放里压根没有文件行，集合因此为空，补行那一路照常整批挂上。
  */
-function artifactRowsByBlockOf(
+function historicalFilesByBlockOf(
   blocks: ReturnType<typeof groupTurns>,
   historicalRunIds: readonly (string | undefined)[],
-  artifacts: readonly LibraryRow[],
+  files: readonly TranscriptFileRecord[],
   live: ReadonlyMap<string, ReadonlySet<string>>,
 ): ReadonlyMap<string, readonly GuiRow[]> {
   const byBlock = new Map<string, readonly GuiRow[]>();
@@ -587,10 +471,9 @@ function artifactRowsByBlockOf(
       continue;
     }
     const known = live.get(runId) ?? new Set<string>();
-    const rows = artifacts
-      .filter((artifact) => artifact.runId === runId)
-      .map(artifactRowOfLibraryItem)
-      .filter((row) => !known.has(row.id));
+    const rows = files
+      .filter((file) => file.runId === runId && !known.has(recordKeyOf(file)))
+      .map(historicalFileRowOf);
     for (const row of block.rows) {
       byBlock.set(row.id, rows);
     }
@@ -658,63 +541,59 @@ const UserTurn = memo(function UserTurn(props: {
  * 三档，判据只此一处：本机那一位有品牌标志就用它自己的；认不出是哪一家时退回一枚终端
  * 图标（历史回放、宿主还没答上来都会走到这一档）；其余是产品自己的标志。
  */
-function TurnFace(props: {
-  speaker: string | undefined;
-  provider: 'codex' | 'claude' | 'gemini' | 'antigravity' | undefined;
-}) {
+function TurnFace(props: { speaker: string | undefined; product: string | undefined }) {
   if (props.speaker === undefined) {
     return <ProductAvatar className={styles.brandAvatar} />;
   }
-  if (props.provider === undefined) {
-    return <Terminal size={18} aria-hidden="true" />;
-  }
-  return (
-    <ProviderIcon
-      provider={props.provider}
-      icon={EXTERNAL_PROVIDER_ICONS[props.provider]}
-      size={20}
-    />
+  const product = props.product === undefined ? undefined : agentProductProviderOf(props.product);
+  return product === undefined ? (
+    <Terminal size={18} aria-hidden="true" />
+  ) : (
+    <AgentProductIcon provider={product} />
   );
 }
 
 /**
- * 这一轮的**段头**：谁 / 跑在谁身上 / 到哪一步 / 在哪儿干的。四格，直接 `@` 与团队成员
- * 走**同一个**组件——两边各画一份的下场就是这次要修的毛病本身（团队那一边少了整段身份）。
+ * 这一轮的**段头**：谁 / 跑在谁身上 / 到哪一步 / 在哪儿干的。四格，本产品自己那一段与另一位发言者
+ * 那一段走**同一个**组件——两边各画一份的下场是其中一边少了整段身份。
  *
  * 从 `AssistantTurn` 里分出来是圈复杂度逼出来的（那个函数已到上限），但这条线本来就该在：
  * 段头只认这六个值，它不需要知道有多少行、有没有产物、这一轮跑了多久。
  */
 function TurnHead(props: {
-  owner: TurnOwner;
   state: TurnState;
+  /** 胶囊上那句话（等插件卡时随类别词走）；缺席即按状态查表。 */
+  label?: string | undefined;
   showState?: boolean;
   speaker: string | undefined;
-  member: string | undefined;
-  provider: 'codex' | 'claude' | 'gemini' | 'antigravity' | undefined;
+  /** 这一段挂在谁名下（另一位发言者说得出时）。 */
+  whose: string | undefined;
+  /** 发言者的产品种子（插件帧 `speech` 给的不透明值）。 */
+  product: string | undefined;
   project: string | undefined;
 }) {
-  const { owner, state, speaker, member, provider, project } = props;
+  const { state, speaker, whose, product, project } = props;
   return (
     <header className={styles.head} data-assistant-head="true">
       <span
-        className={cx(styles.avatar, speaker !== undefined && styles.externalAvatar)}
+        className={cx(styles.avatar, speaker !== undefined && styles.speakerAvatar)}
         data-assistant-avatar="true"
-        {...(provider === undefined ? {} : { 'data-provider': provider })}
+        {...(product === undefined ? {} : { 'data-provider': product })}
       >
-        <TurnFace speaker={speaker} provider={provider} />
+        <TurnFace speaker={speaker} product={product} />
       </span>
       <div className={styles.meta}>
         {/*
-         * **名字答"团里的哪个位置"，副名答"跑在谁身上"。**
+         * **名字答"这一段挂在谁名下"，副名答"跑在谁身上"。**
          *
-         * 两格分开是因为它们是两个问题：同一个 Agent 产品上可以同时跑着两位成员，
-         * 只留产品名，那两段在屏幕上就是同一个人。成员名缺席（`@` 出来的那条路）时
-         * 副名整个不摆——产品名此刻已经在主名那一格上，摆两遍等于重复一次。
+         * 两格分开是因为它们是两个问题：同一个 Agent 产品上可以同时跑着两段，只留产品名，
+         * 那两段在屏幕上就是同一个人。说不出挂在谁名下（`@` 出来的那条路）时副名整个不摆——
+         * 产品名此刻已经在主名那一格上，摆两遍等于重复一次。
          */}
         <span className={styles.name} data-assistant-name="true">
-          {member ?? speaker ?? BRAND_NAME}
+          {whose ?? speaker ?? BRAND_NAME}
         </span>
-        {owner !== 'member' || speaker === undefined ? null : (
+        {whose === undefined || speaker === undefined ? null : (
           <span className={styles.via} data-turn-via={speaker}>
             {speaker}
           </span>
@@ -723,7 +602,7 @@ function TurnHead(props: {
           {/*
            * **一枚带圆点的胶囊**：形状与文字各说一遍，色最后说一遍。
            * 四处（段根、摆不摆、字、色）读的是同一个 `state`，分开判会漏档——
-           * 「团长在等成员」此前正是漏在主 Agent 那一支的缺省里，屏幕上写着「已完成」。
+           * 「主 Agent 在等派出去的过程」此前正是漏在缺省里，屏幕上写着「已完成」。
            *
            * **色不在这里**：胶囊上写的是与段根同名同值的 `data-turn-state`，八档色由
            * `app-transcript.module.css` 按这个值挑（`rules/frontend-theming.md` 方式 B）。
@@ -735,7 +614,7 @@ function TurnHead(props: {
           {state === 'settled' || props.showState === false ? null : (
             <span className={styles.turnState} data-turn-state={state}>
               <i aria-hidden="true" />
-              {TURN_LABELS[state]}
+              {props.label ?? TURN_LABELS[state]}
             </span>
           )}
         </div>
@@ -746,7 +625,7 @@ function TurnHead(props: {
        * （非 Git 目录、历史回放、宿主还没答上来都可能没有），不编一个。
        */}
       {project === undefined ? null : (
-        <span className={styles.externalWhere} data-external-where={project}>
+        <span className={styles.speakerWhere} data-speaker-where={project}>
           {project}
         </span>
       )}
@@ -755,27 +634,19 @@ function TurnHead(props: {
 }
 
 function AssistantTurn(props: {
-  /** 各位成员被摘下来的执行流，名册卡按成员名取（D10）。 */
-  memberTurns?: ReadonlyMap<string, MemberTurn> | undefined;
-  /** 整条转录里有主的工作项，黑板留言区据此去重（D13）。 */
-  ownedWorkItems?: ReadonlySet<string> | undefined;
-  externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
-  externalExecution?: ExternalExecutionLookup | undefined;
   rows: readonly GuiRow[];
   today: number;
   phase: UiSession['phase'];
   pendingIds: readonly string[];
   outcomes: UiSession['requestOutcomes'];
-  board: TeamBoardData;
   onOpenLibrary?: (() => void) | undefined;
-  onOpenArtifact?: ((id: string) => void) | undefined;
+  onOpenFile?: ((id: string) => void) | undefined;
   onRetrieve?: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined;
   sidePreviewId?: string | undefined;
   onCloseSidePreview?: (() => void) | undefined;
   historicalDurationMs?: number | undefined;
   historicalFinishedAt?: number | undefined;
-  historicalArtifacts?: readonly GuiRow[] | undefined;
-  subagentLog?: SubagentLogPort | undefined;
+  historicalFiles?: readonly GuiRow[] | undefined;
 }) {
   const textRows = props.rows.filter((row) => row.kind === 'text');
   const text = () => textRows.map((row) => row.text ?? '').join('\n');
@@ -784,28 +655,20 @@ function AssistantTurn(props: {
   const settlementRow = props.rows.find((row) => row.durationMs !== undefined);
   const durationMs = settlementRow?.durationMs ?? props.historicalDurationMs;
   const finishedAt = settlementRow?.at ?? props.historicalFinishedAt;
-  const liveArtifacts = props.rows.filter((row) => row.kind === 'artifact');
-  const liveArtifactIds = new Set(liveArtifacts.map((row) => row.id));
+  const liveFiles = props.rows.filter((row) => row.kind === 'file');
+  const liveFileKeys = new Set(liveFiles.map(fileKeyOf));
   /*
-   * 两路合流：实时那一路已经折过一次，历史那一路是从资料库按 `runId` 直接挂上来的
-   * （`artifactRowsByBlockOf`），一次都没折过。棚层这一折两路都盖得住。
+   * 两路合流：实时那一路已经折过一次，回放那一路是按 `runId` 直接挂上来的
+   * （`historicalFilesByBlockOf`），一次都没折过。棚层这一折两路都盖得住。
    */
-  const artifacts = shelfArtifacts([
-    ...liveArtifacts,
-    ...(props.historicalArtifacts ?? []).filter((row) => !liveArtifactIds.has(row.id)),
+  const files = shelfFiles([
+    ...liveFiles,
+    ...(props.historicalFiles ?? []).filter((row) => !liveFileKeys.has(fileKeyOf(row))),
   ]);
   const speaker = props.rows.find((row) => row.speaker !== undefined)?.speaker;
-  const runId = props.rows.find((row) => row.speaker !== undefined)?.runId;
-  const meta = speaker === undefined ? undefined : props.externalExecution?.(runId ?? '');
-  /*
-   * **这一段的主人**，三档互斥。
-   *
-   * `speaker` 只答得出"这一段是另一个进程跑出来的"；是不是**某位成员**在跑，只有任务
-   * 那一侧知道（`origin: 'member'` 与随任务存下的成员名）。少了这一档，团长的协调动作与
-   * 成员的执行动作在转录里长得一模一样——实测团长会话里 9195 条成员执行帧，每一条只
-   * 说得出 `agent: "Claude Code"`。
-   */
-  const owner = ownerOf(speaker, meta?.member);
+  const meta = props.rows.find((row) => row.speaker !== undefined);
+  /* **这一段的主人**：本产品自己的 agent，或另一个进程（`speaker` 有值）。 */
+  const owner = speaker === undefined ? 'host' : 'speaker';
   const processRows = completedProcessRowsOf(
     props.rows,
     state,
@@ -814,38 +677,32 @@ function AssistantTurn(props: {
     props.outcomes ?? {},
   );
   const summarized = processRows.length > 0;
-  const contentRows = summarized
-    ? props.rows.filter((row) => !TURN_PROCESS_KINDS.has(row.kind))
-    : props.rows;
+  const contentRows = summarized ? props.rows.filter((row) => !isProcessRow(row)) : props.rows;
   const surfaceView: SurfaceView = {
     replying: REPLYING_STATES.has(state),
     pendingIds: props.pendingIds,
     outcomes: props.outcomes ?? {},
-    board: props.board,
-    ...(props.memberTurns === undefined ? {} : { memberTurns: props.memberTurns }),
-    ownedWorkItems: props.ownedWorkItems ?? new Set<string>(),
     ...(props.onOpenLibrary === undefined ? {} : { onOpenLibrary: props.onOpenLibrary }),
-    ...(props.onOpenArtifact === undefined ? {} : { onOpenArtifact: props.onOpenArtifact }),
-    ...(props.subagentLog === undefined ? {} : { subagentLog: props.subagentLog }),
+    ...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile }),
   };
   return (
     <article
-      className={cx(styles.assistant, speaker !== undefined && styles.externalTurn)}
+      className={cx(styles.assistant, speaker !== undefined && styles.speakerTurn)}
       data-role="assistant"
       data-outline-target={props.rows[0]?.id}
       data-turn-owner={owner}
       data-turn-state={state}
-      {...(speaker === undefined ? {} : { 'data-external-turn': speaker })}
-      {...(meta?.member === undefined ? {} : { 'data-member-turn': meta.member })}
-      {...(state === 'settled' ? {} : { 'data-external-state': state })}
+      {...(speaker === undefined ? {} : { 'data-speaker-turn': speaker })}
+      {...(meta?.speakerLabel === undefined ? {} : { 'data-turn-label': meta.speakerLabel })}
+      {...(state === 'settled' ? {} : { 'data-speaker-state': state })}
     >
       <TurnHead
-        owner={owner}
         state={state}
         speaker={speaker}
-        member={meta?.member}
-        provider={meta?.provider}
-        project={meta?.project}
+        whose={meta?.speakerLabel}
+        product={meta?.speakerProduct}
+        project={meta?.speakerWhere}
+        {...(state === 'settled' ? {} : { label: turnLabelOf(state, props.rows) })}
         showState={!summarized}
       />
       <div className={styles.body} data-assistant-body="true">
@@ -863,19 +720,19 @@ function AssistantTurn(props: {
          * 没有就不摆：历史回放的收场帧带的是投影现编的 0（`session/replay.ts`），
          * 投影那一层已经把它拦下了。
          */}
-        {artifacts.length === 0 ? null : (
+        {files.length === 0 ? null : (
           <section
             className={styles.turnArtifacts}
             data-turn-artifacts="true"
             data-turn-artifact-count={String(
-              artifacts.filter((row) => row.overflow === undefined).length,
+              files.filter((row) => row.overflow === undefined).length,
             )}
             aria-label="本轮产物"
           >
-            <ArtifactShelf
-              rows={artifacts}
+            <FileShelf
+              rows={files}
               onOpenLibrary={props.onOpenLibrary}
-              onOpenArtifact={props.onOpenArtifact}
+              onOpenFile={props.onOpenFile}
               onRetrieve={props.onRetrieve}
               sidePreviewId={props.sidePreviewId}
               onCloseSidePreview={props.onCloseSidePreview}
@@ -893,9 +750,6 @@ function AssistantTurn(props: {
               marker={{ 'data-copy-row': copyId }}
             />
           )}
-          {props.rows.some((row) => row.speaker)
-            ? props.externalTurnActions?.(props.rows.find((row) => row.speaker)?.runId ?? '')
-            : null}
           {durationMs === undefined || summarized ? null : (
             <span className={styles.duration} data-assistant-duration={String(durationMs)}>
               {durationTextOf(durationMs)}
@@ -924,62 +778,44 @@ function AssistantTurn(props: {
  * 在下；用户答完之后它仍钉在末尾，后面每一条新消息都被推到它上方。用户看到的是
  * "这个表单卡住不走了"，而真正发生的是它从来就没有位置。
  */
-/**
- * 画这一段表面要用到的全部外部依赖。**提成命名类型**是因为它现在要原样再递一层：
- * 名册卡里那条导轨画的是同一批行，画法由 `groupNode` 把这份上下文递回
- * `assistantSurface` 得到（见那里的说明）。
- */
+/** 画这一段表面要用到的全部外部依赖。 */
 interface SurfaceView {
   /** 这一轮还没收场（理由见 `REPLYING_STATES`）。 */
   replying: boolean;
   pendingIds: readonly string[];
   outcomes: NonNullable<UiSession['requestOutcomes']>;
-  board: TeamBoardData;
-  memberTurns?: ReadonlyMap<string, MemberTurn> | undefined;
-  ownedWorkItems: ReadonlySet<string>;
-  /**
-   * 这一批行**没有段尾的产物棚**（名册卡里那条导轨就是）。
-   *
-   * 置起来之后产物行由导轨自己画——否则它们两条路都落不着，屏幕上凭空少一批文件。
-   */
-  shelfless?: boolean | undefined;
   onOpenLibrary?: (() => void) | undefined;
-  onOpenArtifact?: ((id: string) => void) | undefined;
-  subagentLog?: SubagentLogPort | undefined;
+  onOpenFile?: ((id: string) => void) | undefined;
 }
 
 function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly ReactNode[] {
   const ctx = { pendingIds: view.pendingIds, outcomes: view.outcomes };
-  /*
-   * **派出成功的那张工具卡先撤下来**，子代理卡接手说这件事（`dispatchToolIds`）。
-   *
-   * 撤在算 `nested` 之前：那一步要的是"宿主行真的在屏幕上"，拿撤掉之前的行去算，
-   * 挂在它上面的审批会被判成有落点、随后连同宿主一起消失。
-   */
-  const dispatched = dispatchToolIds(rows);
-  const kept = rows.filter((row) => !dispatched.has(row.id));
   const nodes: ReactNode[] = [];
-  const shown = kept.filter((row) => !isDurationOnly(row));
-  for (const entry of groupMembers(mergeNotices(groupTasks(shown)))) {
-    if (Array.isArray(entry)) {
-      nodes.push(groupNode(entry as readonly GuiRow[], view));
+  const shown = rows.filter((row) => !isDurationOnly(row));
+  for (const entry of groupInstances(mergeNotices(shown))) {
+    if (Array.isArray(entry) && isInstanceGroup(entry as readonly GuiRow[])) {
+      const group = entry as readonly GuiRow[];
+      nodes.push(
+        <LiveInstanceGroup
+          key={`instances-${group[0]?.id ?? ''}`}
+          rows={group}
+          fallback={(rows) =>
+            rows.map((row) => (
+              <AssistantBodyRow
+                key={row.id}
+                row={row}
+                replying={view.replying}
+                onOpenLibrary={view.onOpenLibrary}
+              />
+            ))
+          }
+        />,
+      );
       continue;
     }
     const row = entry as GuiRow;
-    if (row.kind === 'artifact') {
-      /*
-       * **产物行由段级的棚子画**（`AssistantTurn` 收集之后交给 `ArtifactShelf`），
-       * 所以这里跳过——**除非这一段根本不会成为一个段**。
-       *
-       * 成员的执行流被摘进名册卡之后正是这一档：它不再有段尾的棚子，而这里又跳过，
-       * 于是成员产出的每一个文件在屏幕上彻底消失，且没有任何一处报错
-       * （独立评审实测：同一份帧，走合并路径时文件名全 DOM 检索不到）。
-       * 那是 §5.2 点名的"静悄悄少显示"。
-       */
-      if (view.shelfless !== true) {
-        continue;
-      }
-      nodes.push(<AssistantBodyRow key={row.id} row={row} onOpenLibrary={view.onOpenLibrary} />);
+    if (row.kind === 'file') {
+      // 产物行由段级的棚子画（`AssistantTurn` 收集之后交给 `FileShelf`）。
       continue;
     }
     if (row.kind === 'request') {
@@ -992,46 +828,39 @@ function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly 
         row={row}
         replying={view.replying}
         onOpenLibrary={view.onOpenLibrary}
-        subagentLog={view.subagentLog}
       ></AssistantBodyRow>,
     );
   }
   return nodes;
 }
 
-/** 成段的行画成哪一张卡：一份任务清单，还是一次派活的黑板。 */
-function groupNode(rows: readonly GuiRow[], view: SurfaceView): ReactNode {
-  const key = rows[0]?.id ?? 'group';
-  if (rows[0]?.kind === 'member') {
-    return (
-      <TeamBoard
-        key={key}
-        rows={rows}
-        board={view.board}
-        {...(view.memberTurns === undefined ? {} : { memberTurns: view.memberTurns })}
-        ownedWorkItems={view.ownedWorkItems}
-        /*
-         * **导轨的行怎么画，由这里递过去**：名册卡摆的是同一批行，画法必须与转录里
-         * 那一段逐像素相同（`rules/ux-design-principles.md` §4.2：同一类东西用同一套
-         * 视觉语言）。递函数而不是让 `TeamBoard` 自己 import：那会绕成一个环
-         * （`AppTranscript` → `TeamBoard` → `AppTranscript`）。
-         *
-         * 递归到自己是安全的：成员段里没有 `kind: 'member'` 的行——那是团长段才有的。
-         */
-        renderTrail={(trail) => assistantSurface(trail, { ...view, shelfless: true })}
-      />
-    );
-  }
-  return <TaskListCard key={key} rows={rows} />;
+const PROCESS_KINDS = new Set(['think', 'tool']);
+const TURN_PROCESS_KINDS = PROCESS_KINDS;
+
+/**
+ * 这一行算不算「过程」（轮次收场后收进过程摘要）。命名空间插件的转录卡（键控清单卡一类）
+ * 与工具卡同属过程；只喂活动面板的描述符根本不上屏，不在此列。
+ */
+function isProcessRow(row: GuiRow): boolean {
+  return (
+    TURN_PROCESS_KINDS.has(row.kind) ||
+    (row.kind === 'view' && row.pluginOwner !== undefined && row.view?.placement !== 'activity')
+  );
 }
 
-/*
- * `task` 与 `member` 都不在里面：任务行走 `TaskListCard`（一份清单一张卡），
- * 成员行走 `TeamBoard`（一次派活一张卡，名册 + 黑板）。走到这里的成员行是漏网的，
- * 画成一张孤零零的过程卡只会让同一队人在屏幕上出现两次。
- */
-const PROCESS_KINDS = new Set(['think', 'tool', 'subagent']);
-const TURN_PROCESS_KINDS = new Set(['think', 'tool', 'task', 'subagent', 'member']);
+/** 过程还在走：未冻结的过程行，或插件卡的活动摘要 / 条目标记仍未终结。 */
+function isActiveProcess(row: GuiRow): boolean {
+  if (row.kind === 'view') {
+    const status = row.view?.activity?.status;
+    return (
+      (status !== undefined && UNSETTLED_ACTIVITY.has(status)) ||
+      (row.view?.blocks ?? []).some(
+        (block) => block.kind === 'items' && hasUnsettledMark(block.items),
+      )
+    );
+  }
+  return row.frozen === false;
+}
 
 /**
  * 只有能确认成功、没有在飞过程、也没有待处理请求的轮次才能收进“已完成”。
@@ -1055,24 +884,23 @@ function completedProcessRowsOf(
       row.kind === 'request' &&
       (pendingIds.includes(row.id) || (row.frozen === false && outcomes[row.id] === undefined)),
   );
-  const active = rows.some((row) => TURN_PROCESS_KINDS.has(row.kind) && row.frozen === false);
+  const active = rows.some((row) => isProcessRow(row) && isActiveProcess(row));
   if (unresolved || active) {
     return [];
   }
-  return rows.filter((row) => TURN_PROCESS_KINDS.has(row.kind));
+  return rows.filter(isProcessRow);
 }
 
 /**
  * **这一轮还没收场**的那几种状态。
  *
- * 等人确认、等子代理、等成员回来都算：它们回来之后模型还要接着说。在这几档之间来回
+ * 等人确认、等插件派出去的那段过程回来都算：它们回来之后模型还要接着说。在这几档之间来回
  * 切的时候，这个判断保持不变——判据要是在它们之间翻转，已定稿的那几段就会在「上色」与
  * 「不上色」之间来回跳，那正是要修的闪烁。
  */
 const REPLYING_STATES: ReadonlySet<TurnState> = new Set([
   'thinking',
-  'awaiting-subagent',
-  'awaiting-member',
+  'awaiting-activity',
   'needs-input',
   'running',
 ]);
@@ -1086,18 +914,13 @@ const AssistantBodyRow = memo(function AssistantBodyRow(props: {
   replying?: boolean | undefined;
   children?: ReactNode;
   onOpenLibrary?: (() => void) | undefined;
-  subagentLog?: SubagentLogPort | undefined;
 }) {
   if (props.row.kind === 'text') {
     return <AssistantText row={props.row} replying={props.replying === true} />;
   }
   if (PROCESS_KINDS.has(props.row.kind)) {
     return (
-      <ProcessCard
-        row={props.row}
-        onOpenLibrary={props.onOpenLibrary}
-        subagentLog={props.subagentLog}
-      >
+      <ProcessCard row={props.row} onOpenLibrary={props.onOpenLibrary}>
         {props.children}
       </ProcessCard>
     );
@@ -1109,8 +932,8 @@ const AssistantBodyRow = memo(function AssistantBodyRow(props: {
    * 没有正文的那些（`run.started` 一类）在 `rowHasSurface` 那一层就滤掉了，
    * 走不到这里。
    */
-  if (props.row.kind === 'artifact') {
-    return <ArtifactRow row={props.row} onOpenLibrary={props.onOpenLibrary} />;
+  if (props.row.kind === 'file') {
+    return <FileRow row={props.row} onOpenLibrary={props.onOpenLibrary} />;
   }
   /*
    * **自己带了呈现描述的行，照着画。**
@@ -1120,7 +943,7 @@ const AssistantBodyRow = memo(function AssistantBodyRow(props: {
    * 只按块的种类选 DOM，一个字节的外来 JS 都不跑。
    */
   if (props.row.view !== undefined) {
-    return <PresentationCard view={props.row.view} />;
+    return <PluginViewCard row={props.row} view={props.row.view} />;
   }
   /*
    * **兜底是一行提示，不是 `null`。**
@@ -1229,67 +1052,44 @@ function AssistantText(props: { row: GuiRow; replying: boolean }) {
 }
 
 /**
- * 还有没有子代理在飞。
+ * 这一轮里还在跑的那张插件卡（转录卡带活动摘要且状态未终结），没有即 `undefined`。
  *
- * 判据是**行**，不是相位：相位说的是"那次运行"，而子代理跑在别处，父运行早早
- * 就收尾了。拿相位去表达它试过一次，代价是会话被卡死——`submit` 的门闩就挂在
- * 相位上（见 `topos-host` 的 `session-not-stranded.test.ts`）。
- *
- * `applySubagent` 在 `subagent.started` 时把行标成 `running`，收到报告才改终态；
- * 所以"有没有还在转的子代理行"就是这个问题的完整答案。
+ * 判据是**卡**，不是相位：相位说的是"那次运行"，而插件派出去的那段过程跑在别处，父运行早早
+ * 就收尾了。拿相位去表达它试过一次，代价是会话被卡死——`submit` 的门闩就挂在相位上（见
+ * `topos-host` 的 `session-not-stranded.test.ts`）。owner 在开始时发「运行中」、收尾时改终态，
+ * 所以"有没有还在转的卡"就是这个问题的完整答案；状态词由类别词说（「<类别>运行中」）。
  */
-function subagentFlying(rows: readonly GuiRow[]): boolean {
-  return rows.some((row) => row.kind === 'subagent' && row.status === 'running');
+function flyingCardOf(rows: readonly GuiRow[]): GuiRow | undefined {
+  return rows.find(
+    (row) =>
+      row.kind === 'view' &&
+      row.pluginOwner !== undefined &&
+      row.view?.placement !== 'activity' &&
+      row.view?.activity?.status !== undefined &&
+      UNSETTLED_ACTIVITY.has(row.view.activity.status),
+  );
 }
 
-/**
- * 这一段的**主人**：`host`（本产品自己的 agent）/ `member`（团队里那位成员）/
- * `external`（用户亲手 `@` 出来的那一位）。
- *
- * **三档互斥，且这个函数是唯一的判处**：`speaker` 只分得出前一档与后两档，
- * 「是不是某位成员在跑」只有任务那一侧知道。分成两处各判一次，其中一处迟早会把一位
- * 成员当成一次 `@`——而团长与成员分不分得开，正是团队这一屏唯一要回答的问题。
- */
-function ownerOf(speaker: string | undefined, member: string | undefined): TurnOwner {
-  if (speaker === undefined) {
-    return 'host';
-  }
-  return member === undefined ? 'external' : 'member';
-}
-
-type TurnOwner = 'host' | 'member' | 'external';
-
-/**
- * 一位成员**还在跑**。与 {@link subagentFlying} 分开：成员是团里的长期身份，子代理是
- * 一次性的上下文防火墙——把两者并成"派出去的人"，屏幕上就再也说不出团长在等的是哪一种。
- */
-function memberFlying(rows: readonly GuiRow[]): boolean {
-  return rows.some((row) => row.kind === 'member' && row.status === 'running');
-}
+/** 活动摘要里「还没完」的那几档（与条目标记同一闭集）。 */
+const UNSETTLED_ACTIVITY: ReadonlySet<string> = new Set(['running', 'pending', 'blocked']);
 
 /**
  * 这一轮此刻是什么状态。**闭集，且是判据的唯一出处**——段根的 `data-turn-state`、
  * 胶囊摆不摆、胶囊上的字与色，四处读的都是这一个返回值。
  *
- * 此前它是两处：外部那一位走 `externalExecutionOf`（一枚带圆点的胶囊），主 Agent 走
+ * 此前它是两处：另一位发言者走一枚带圆点的胶囊，主 Agent 走
  * `assistantStatus`（一行灰字）。同一个屏幕上两种说法，而**漏档只会漏在被遗忘的那一处**
- * ——「团长在等成员」这一档此前就落在主 Agent 那一支的缺省里，屏幕上写的是「已完成」，
- * 而它一件事都没办完。
+ * ——「主 Agent 在等派出去的那段过程」这一档此前就落在主 Agent 那一支的缺省里，屏幕上写的是
+ * 「已完成」，而它一件事都没办完。
  *
  * ## 为什么外部那几档排在最前
  *
- * `speaker` 有值即"这一段是另一个进程跑出来的"，那时会话相位说的是**团长**到哪一步了，
- * 与这一段无关。先判它，才不会让团长的相位去盖一位成员的终态。
- *
- * ## 为什么成员排在子代理前面
- *
- * 两者都在跑时哪一句都成立，取成员：它是团里的具名身份、活得比这一轮长，而子代理匿名、
- * 随轮次散。让更耐久的那件事说话。
+ * `speaker` 有值即"这一段是另一个进程跑出来的"，那时会话相位说的是**主 Agent** 到哪一步了，
+ * 与这一段无关。先判它，才不会让主 Agent 的相位去盖那一段的终态。
  */
 type TurnState =
   | 'thinking'
-  | 'awaiting-subagent'
-  | 'awaiting-member'
+  | 'awaiting-activity'
   | 'needs-input'
   | 'running'
   | 'completed'
@@ -1310,11 +1110,8 @@ function turnStateOf(rows: readonly GuiRow[], phase: UiSession['phase']): TurnSt
   }
   // 派出去的人还没回来，这一轮就没完——哪怕主 Agent 这边已经没事干了。
   const idleOrBusy = phase === 'idle' || phase === 'running' || phase === 'queued';
-  if (idleOrBusy && memberFlying(rows)) {
-    return 'awaiting-member';
-  }
-  if (idleOrBusy && subagentFlying(rows)) {
-    return 'awaiting-subagent';
+  if (idleOrBusy && flyingCardOf(rows) !== undefined) {
+    return 'awaiting-activity';
   }
   if (phase === 'running' || phase === 'queued') {
     return 'thinking';
@@ -1341,8 +1138,8 @@ function turnStateOf(rows: readonly GuiRow[], phase: UiSession['phase']): TurnSt
  */
 export const TURN_LABELS: Readonly<Record<Exclude<TurnState, 'settled'>, string>> = {
   thinking: '思考中',
-  'awaiting-subagent': '子代理运行中',
-  'awaiting-member': '等待成员',
+  // 这一档的字随卡片的类别词走（`turnLabelOf`），这里是类别词缺席时的退路。
+  'awaiting-activity': '运行中',
   'needs-input': '待确认',
   running: '执行中',
   completed: '已完成',
@@ -1350,43 +1147,15 @@ export const TURN_LABELS: Readonly<Record<Exclude<TurnState, 'settled'>, string>
   cancelled: '已停止',
 };
 
-function mentionFileOpener(
-  props: {
-    library?: readonly LibraryRow[];
-    onOpenFile?: (id: string) => void;
-    onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
-    onExplain?: (id: string) => Promise<ArtifactExplanation | undefined>;
-  },
-  index: LibraryIndex,
-  setPreview: (value: (RetrievedPayload & { id: string; name: string }) | null) => void,
-  setExplained: (value: ArtifactExplanation | null) => void,
-): ((id: string) => void) | undefined {
-  if (
-    props.onOpenFile === undefined &&
-    props.onRetrieve === undefined &&
-    props.onExplain === undefined
-  ) {
-    return undefined;
+/**
+ * 胶囊上那句话：等插件卡时说 owner 写的等待措辞，没写即「<类别词>运行中」（类别词由 owner 写），
+ * 其余查表。
+ */
+function turnLabelOf(state: Exclude<TurnState, 'settled'>, rows: readonly GuiRow[]): string {
+  const activity = state === 'awaiting-activity' ? flyingCardOf(rows)?.view?.activity : undefined;
+  if (activity?.waitingLabel !== undefined) {
+    return activity.waitingLabel;
   }
-  return (id: string) => {
-    /*
-     * **同一份内容只开一处。**
-     *
-     * 这里从前先 `onOpenFile?.(id)`（工作区级那份预览）**再**自己 `openLibraryRow`
-     * 到转录本地那份——两套互不知情的状态同时立起来，用户点一次得到两块一模一样的
-     * 面板；而栅格靠本地那份的 `data-preview-open` 换档，关掉其中一份另一份还立着，
-     * 转录列宽就再也收不回去。
-     *
-     * 宿主给了 `onOpenFile` 就整条交给它（它自己既开预览也接解释，见
-     * `use-workspace-navigation.ts` 的 `openArtifactRow`）；本地那份**只在没有它时兜底**。
-     */
-    if (props.onOpenFile !== undefined) {
-      props.onOpenFile(id);
-      return;
-    }
-    if (props.onRetrieve === undefined && props.onExplain === undefined) {
-      return;
-    }
-    void openLibraryRow(libraryItemOf(id, index), props, setPreview, setExplained);
-  };
+  const kind = activity?.kindLabel;
+  return kind === undefined ? TURN_LABELS[state] : `${kind.text}${TURN_LABELS[state]}`;
 }

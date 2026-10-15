@@ -5,9 +5,7 @@ import type { SummonRef } from '@topos/core/protocol';
 import type { PluginSessionPresentation } from '@topos/plugin-contract';
 
 export interface UiSession {
-  readonly hasExternalTasks?: boolean;
   readonly presentation?: PluginSessionPresentation;
-  readonly engine?: { readonly agent: string; readonly project: string };
   readonly sessionId: string;
   readonly workspaceId: string;
   readonly phase: SessionPhase;

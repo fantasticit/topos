@@ -1,0 +1,40 @@
+/* 固定执行会话的身份行与执行目录浮层。颜色全部走平台令牌。 */
+.identity {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px var(--conversation-body-inset, 16px) 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.runtime {
+  overflow: hidden;
+  flex: none;
+  max-width: 60%;
+  font-weight: var(--weight-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.state {
+  color: hsl(var(--subtle));
+}
+
+.directory {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 2px;
+  font-size: var(--fs-sm);
+}
+
+.path {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+}
+
+.hint {
+  color: hsl(var(--subtle));
+}

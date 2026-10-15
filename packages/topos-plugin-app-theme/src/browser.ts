@@ -5,4 +5,7 @@ export const APP_THEME_SURFACE = Object.freeze({
   layout: 'panel' as const,
   title: '外观',
   icon: 'palette',
+  settingsPlacement: 'pane' as const,
+  settingsGroup: 'preferences' as const,
+  description: '主题、壁纸、字体与动效',
 });

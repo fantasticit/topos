@@ -164,7 +164,7 @@ describe('模型档案与召唤：两格都是可选的，选了就不能无声�
       ...DAILY,
       taskId: 'with-model-and-summon',
       modelProfileId: 'profile-fast',
-      summon: { kind: 'expert', id: 'data-analyst' },
+      summon: { provider: 'expert-package', id: 'data-analyst' },
     };
     await f.store.writeTask(task);
 
@@ -177,7 +177,7 @@ describe('模型档案与召唤：两格都是可选的，选了就不能无声�
       summon?: unknown;
     };
     expect(raw.modelProfileId).toBe('profile-fast');
-    expect(raw.summon).toEqual({ kind: 'expert', id: 'data-analyst' });
+    expect(raw.summon).toEqual({ provider: 'expert-package', id: 'data-analyst' });
   });
 
   it('召唤一个团队同样往返，`kind` 不被悄悄改写', async () => {
@@ -185,7 +185,7 @@ describe('模型档案与召唤：两格都是可选的，选了就不能无声�
     const task: AutomationTask = {
       ...DAILY,
       taskId: 'with-team',
-      summon: { kind: 'team', id: 'growth-squad' },
+      summon: { provider: '@fixture/roster', id: 'growth-squad' },
     };
     await f.store.writeTask(task);
 
@@ -219,14 +219,14 @@ describe('模型档案与召唤：两格都是可选的，选了就不能无声�
     expect(task.summon).toBeUndefined();
   });
 
-  it('召唤类型不在闭集里，或标识缺失，一律拒——不猜、不退回"不召唤"', async () => {
+  it('召唤缺来源（含旧形状）或标识缺失，一律拒——不猜、不退回"不召唤"', async () => {
     const f = await fixture();
     for (const [name, summon] of [
-      ['kind', { kind: 'agent', id: 'x' }],
-      ['no-id', { kind: 'expert' }],
-      ['no-kind', { id: 'x' }],
+      ['old-shape', { kind: 'expert', id: 'x' }],
+      ['no-id', { provider: 'expert-package' }],
+      ['no-provider', { id: 'x' }],
       ['not-object', 'data-analyst'],
-      ['null-id', { kind: 'expert', id: null }],
+      ['null-id', { provider: 'expert-package', id: null }],
     ] as const) {
       await f.seedTask(`summon-${name}.json`, { summon });
       expect(await codeOf(() => f.store.readTask(`summon-${name}`))).toBe(
@@ -251,7 +251,7 @@ describe('模型档案与召唤：两格都是可选的，选了就不能无声�
     await f.store.writeTask({
       ...DAILY,
       modelProfileId: 'profile-fast',
-      summon: { kind: 'expert', id: 'data-analyst' },
+      summon: { provider: 'expert-package', id: 'data-analyst' },
     });
 
     await f.store.writeTask(DAILY);
@@ -266,13 +266,13 @@ describe('模型档案与召唤：两格都是可选的，选了就不能无声�
     const task: AutomationTask = {
       ...DAILY,
       modelProfileId: 'profile-fast',
-      summon: { kind: 'team', id: 'growth-squad' },
+      summon: { provider: '@fixture/roster', id: 'growth-squad' },
     };
     await f.store.appendRun({ task, windowKey: 'w-1', status: 'succeeded' });
 
     const runs = await f.freshStore().listRuns('daily-report');
     expect(runs[0]?.task.modelProfileId).toBe('profile-fast');
-    expect(runs[0]?.task.summon).toEqual({ kind: 'team', id: 'growth-squad' });
+    expect(runs[0]?.task.summon).toEqual({ provider: '@fixture/roster', id: 'growth-squad' });
   });
 });
 

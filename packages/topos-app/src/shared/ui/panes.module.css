@@ -8,7 +8,14 @@
   min-height: 100%;
   flex-direction: column;
   gap: 14px;
-  margin-top: -12px;
+  margin-top: 0;
+}
+
+.pluginContent {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-tab-body);
 }
 
 .pluginTabs {
@@ -142,13 +149,6 @@
   grid-auto-rows: min-content;
   column-gap: var(--card-section-gap);
   padding: var(--card-padding);
-}
-
-.card[data-connector-kind='team'] :global(.ant-card-body) {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  align-items: center;
-  column-gap: var(--card-section-gap);
 }
 
 .card[data-connector-kind='capability'] :global(.ant-card-body) {

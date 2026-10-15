@@ -59,7 +59,7 @@ function frame(sessionId: string, seq: number) {
     type: 'frame' as const,
     sessionId,
     frame: {
-      v: 1,
+      v: 2,
       runId: 'r1',
       seq,
       ts: seq,
@@ -78,7 +78,7 @@ describe('用户正在别的页面上', () => {
         initial={{
           ...initialState(),
           currentSessionId: 's1',
-          route: 'library',
+          route: 'plugins',
           // 会话要在列表里，侧栏才渲染得出那个正向信号。
           sessions: [{ sessionId: 's1', workspaceId: 'w', phase: 'running', pendingRequests: [] }],
         }}

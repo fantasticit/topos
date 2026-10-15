@@ -1,0 +1,63 @@
+/**
+ * 插件界面的两组承载类请求（design §23.15 v2 修订）：输入框扩展读草稿开头收件人、写自己的提交附注
+ * （`composer.*`）；打开本插件自己的面板、面板读回打开它时交的参数（`surface.openPanel` /
+ * `surface.panel`）。**一律按调用方插件取它自己的那一份**，归属由平台按界面会话所属插件定。
+ */
+import type { SurfacePlatformRequest } from '@topos/plugin-contract';
+
+/** 输入框扩展那一路：由承载它的输入框按调用方插件绑定好再交进来。 */
+export interface SurfaceComposerPort {
+  draft(): unknown;
+  annotate(value: Readonly<Record<string, unknown>> | null): void;
+}
+
+/** 打开插件面板：只认调用方插件自己的面板；打不开即回 `false`。 */
+export type SurfacePanelOpener = (
+  pluginId: string,
+  surfaceId: string,
+  input: Readonly<Record<string, unknown>>,
+) => boolean;
+
+export type HostingRequest = Extract<
+  SurfacePlatformRequest,
+  {
+    readonly capability: `composer.${'draft' | 'annotate'}` | 'surface.openPanel' | 'surface.panel';
+  }
+>;
+
+export function isHostingRequest(request: SurfacePlatformRequest): request is HostingRequest {
+  return (
+    request.capability === 'composer.draft' ||
+    request.capability === 'composer.annotate' ||
+    request.capability === 'surface.openPanel' ||
+    request.capability === 'surface.panel'
+  );
+}
+
+export function performHostingRequest(
+  pluginId: string,
+  platform: {
+    readonly composer?: SurfaceComposerPort | undefined;
+    readonly openPanel?: SurfacePanelOpener | undefined;
+    readonly panelInput?: Readonly<Record<string, unknown>> | undefined;
+  },
+  request: HostingRequest,
+): Promise<unknown> {
+  if (request.capability === 'surface.panel') {
+    return Promise.resolve({ input: platform.panelInput ?? {} });
+  }
+  if (request.capability === 'surface.openPanel') {
+    const opened = platform.openPanel?.(pluginId, request.input.surface, request.input.input);
+    return opened === true
+      ? Promise.resolve({ accepted: true })
+      : Promise.reject(new Error('目标面板不可用。'));
+  }
+  if (platform.composer === undefined) {
+    return Promise.reject(new Error('当前位置不在输入框里。'));
+  }
+  if (request.capability === 'composer.draft') {
+    return Promise.resolve(platform.composer.draft());
+  }
+  platform.composer.annotate(request.input.value);
+  return Promise.resolve({ accepted: true });
+}

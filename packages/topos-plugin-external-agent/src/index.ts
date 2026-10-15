@@ -23,7 +23,7 @@ export * from './session-binding.js';
 export * from './service.js';
 export * from './direct.js';
 export * from './conversation.js';
-export * from './conversation-replay.js';
+export * from './session-events.js';
 export * from './conversation-message.js';
 export * from './member-task-runner.js';
 export * from './profile-queries.js';
@@ -46,6 +46,16 @@ export {
 } from './presentation.js';
 export { externalFileMessage, externalFilePaths } from './file-message.js';
 export { presentationRunId } from './presentation-frame.js';
+export {
+  EXTERNAL_FILE_SOURCE,
+  ExternalFileLibraryUnavailableError,
+  FILE_LIBRARY_PLUGIN_ID,
+  createExternalFileLibrary,
+  type ExternalFileLibrary,
+  type ExternalFilePublishInput,
+  type ExternalFilePublished,
+} from './file-library.js';
+export { restoreExternalFileVersions } from './file-versions.js';
 export {
   createExternalPresentation,
   type ExternalPresentationOptions,
@@ -98,9 +108,4 @@ export { taskAtInstruction } from './task-directory.js';
 export { default as externalAgentPlugin } from './plugin.js';
 export { externalAgentWorkExecutorProvider } from './work-executor.js';
 export { createExternalAgentWorkExecutorProvider } from './work-executor.js';
-export {
-  createExternalPluginLifecycle,
-  EXTERNAL_RUNTIME_PLATFORM_CAPABILITY,
-  type ExternalHostFacade,
-  type ExternalRuntimePlatformPort,
-} from './plugin-lifecycle.js';
+export { createExternalPluginLifecycle, type ExternalHostFacade } from './plugin-lifecycle.js';

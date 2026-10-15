@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { TEAM_SUMMON_PROVIDER } from '../browser.js';
 import type { SurfaceDefinition, SurfaceProps } from '@topos/ui/surface.js';
 
 import { AGENT_COLLABORATION_SURFACE } from '../browser.js';
@@ -54,20 +55,17 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
         }))}
       agentIdentities={agentIdentitiesOf(context.summons)}
       teams={context.summons
-        .filter((item) => item.kind === 'team')
+        .filter((item) => item.kind === 'group')
         .map((item) => ({
           id: item.id,
           members: item.members.map((member) => item.people?.[member]?.expert ?? member),
-          source: item.source,
+          source: item.provider === TEAM_SUMMON_PROVIDER ? 'team-md' : 'package',
           ...(item.avatar === undefined ? {} : { avatar: { id: item.id, path: item.avatar } }),
           ...(item.removable === true ? { removable: true as const } : {}),
           ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
           ...(descriptionOf(item) === undefined ? {} : { description: descriptionOf(item) }),
         }))}
       {...(context.onPickFolder === undefined ? {} : { onPickFolder: context.onPickFolder })}
-      {...(context.externalAgentsSlot === undefined
-        ? {}
-        : { externalAgents: context.externalAgentsSlot })}
       {...(context.agentCatalogSlot === undefined
         ? {}
         : { agentCatalog: context.agentCatalogSlot })}

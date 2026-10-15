@@ -20,23 +20,25 @@
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
 import type { SummonListing } from '@/summon.js';
 
+import { builtinPlus } from './expert-package-fixture.js';
 import { openWorkspace, withHost } from './support.js';
 
 interface Catalog {
   readonly experts: readonly SummonListing[];
-  readonly teams: readonly SummonListing[];
+  readonly groups: readonly SummonListing[];
 }
 
 async function withCatalog(
   run: (host: ToposHost, catalog: Catalog, home: string) => Promise<void>,
   seed?: (home: string) => void,
 ): Promise<void> {
+  let planted = '';
   await withHost(
     async (host: ToposHost, home: string) => {
       await openWorkspace(host);
@@ -46,11 +48,16 @@ async function withCatalog(
         method: 'summon.list',
         params: { workspaceId: 'w1' },
       })) as { result?: Catalog };
-      await run(host, reply.result ?? { experts: [], teams: [] }, home);
+      await run(host, reply.result ?? { experts: [], groups: [] }, home);
     },
     {
-      ...(seed === undefined ? {} : { seed }),
-      pluginTrust: vi.fn(async (): Promise<boolean> => true),
+      seed: (home: string): void => {
+        planted = home;
+        seed?.(home);
+      },
+      expertPackages: builtinPlus(() =>
+        seed === undefined ? [] : [{ id: LEAKY_ID, root: leakyRoot(planted) }],
+      ),
     },
   );
 }
@@ -79,31 +86,6 @@ async function callAvatar(host: ToposHost, params: Record<string, unknown>): Pro
 }
 
 describe('召唤目录里的头像', () => {
-  it('清单里有那条相对包根的路径，而不是字节', async () => {
-    await withCatalog(async (_host, catalog) => {
-      const expert = entryOf(catalog.experts, 'ui-designer');
-
-      expect(expert.avatar).toBe('avatars/expert.png');
-      /*
-       * **不是字节这一条要断言到。** 少了它，一个"顺手把整张图塞进清单"的实现
-       * 照样让上面那条绿——而那正是这次分成两条方法要避开的东西。
-       */
-      expect(JSON.stringify(catalog).length).toBeLessThan(200_000);
-    });
-  });
-
-  /** 团队那一路：包级一张、名单上每一位各一张。少了后者，一个团的成员全是同一枚图标。 */
-  it('团队的名单上每一位各带各的头像', async () => {
-    await withCatalog(async (_host, catalog) => {
-      const team = entryOf(catalog.teams, 'gpt-researcher-team');
-
-      expect(team.avatar).toBe('avatars/team.png');
-      const withFace = team.members.filter((one) => one.avatar !== undefined);
-      expect(withFace.length).toBe(team.members.length);
-      expect(new Set(withFace.map((one) => one.avatar)).size).toBe(withFace.length);
-    });
-  });
-
   it('summon.avatar 取得回那张图的字节与类型', async () => {
     await withCatalog(async (host, catalog) => {
       const expert = entryOf(catalog.experts, 'ui-designer');
@@ -137,14 +119,9 @@ describe('召唤目录里的头像', () => {
    *
    * ## 软链为什么在**装载之后**才造
    *
-   * 第一版是随包一起种下去的，而那一版是**假绿的**：插件的授信摘要对带软链的目录
-   * 整个拒装（「它指向的内容进不了摘要，而 import 照样会跟过去」），于是这里拿到的
-   * 是一句「没有装着这个包」——realpath 那道闸一次都没走到。变异实测确认过：把那道
-   * 闸整条删掉，用例照绿。
-   *
-   * 装载之后再造，走的就是这条方法自己那道闸。这也正是它在生产里唯一够得着的形态
-   * ——随仓的 `assets/` **不过授信那道闸**（`topos-experts` 的文件头写着理由），
-   * 一条种在那里的软链没有任何前置会拦它。
+   * 装载之后再造，走的就是这条方法自己那道闸，而不是任何装载期的前置检查。这也正是
+   * 它在生产里唯一够得着的形态——随仓的 `assets/` 没有装载期摘要，一条种在那里的
+   * 软链没有任何前置会拦它。
    */
   it('包内软链指到包外时被拒', async () => {
     await withCatalog(async (host, _catalog, home) => {
@@ -193,7 +170,7 @@ describe('召唤目录里的头像', () => {
    */
   it('包内软链指到包内时照常取得到字节', async () => {
     await withCatalog(async (host, _catalog, home) => {
-      const inside = path.join(home, 'plugins', LEAKY_ID, 'avatars', 'real.png');
+      const inside = path.join(leakyRoot(home), 'avatars', 'real.png');
       writeFileSync(inside, Buffer.from('89504e470d0a1a0a', 'hex'));
       relink(home, inside);
 
@@ -235,14 +212,18 @@ describe('召唤目录里的头像', () => {
 /** 包 id 与那个装着"包外文件"的专家包。软链那几条用例专用。 */
 const LEAKY_ID = 'leaky-expert';
 
+/** 包种在临时 home 下的一个普通目录里，经 `HostOptions.expertPackages` 注入。 */
+function leakyRoot(home: string): string {
+  return path.join(home, 'expert-fixtures', LEAKY_ID);
+}
+
 /**
  * 把已装好的那个包里的头像换成一条指向 `target` 的软链。
  *
- * **只能在装载之后调**：插件的授信摘要对带软链的目录整个拒装，随包种下去的软链
- * 拿到的是一句「没有装着这个包」，那道闸一次都走不到（详见上面那条用例的正文）。
+ * **只能在装载之后调**（详见上面那条用例的正文）。
  */
 function relink(home: string, target: string): void {
-  const face = path.join(home, 'plugins', LEAKY_ID, 'avatars', 'leaked.png');
+  const face = path.join(leakyRoot(home), 'avatars', 'leaked.png');
   rmSync(face);
   symlinkSync(target, face);
 }
@@ -254,18 +235,9 @@ function relink(home: string, target: string): void {
  * 而"包外"这个性质与目标是不是系统文件无关。
  */
 function plantLeakyExpert(home: string): void {
-  const root = path.join(home, 'plugins', LEAKY_ID);
+  const root = leakyRoot(home);
   mkdirSync(path.join(root, 'agents'), { recursive: true });
   mkdirSync(path.join(root, 'avatars'), { recursive: true });
-  writeFileSync(
-    path.join(root, 'package.json'),
-    JSON.stringify({
-      name: LEAKY_ID,
-      version: '1.0.0',
-      toposKernel: { entry: 'index.mjs', registers: { experts: [LEAKY_ID] } },
-    }),
-  );
-  writeFileSync(path.join(root, 'index.mjs'), 'export function activate() {}\n');
   writeFileSync(
     path.join(root, 'expert.json'),
     JSON.stringify({

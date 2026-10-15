@@ -6,5 +6,6 @@ export {
   frameRunIdOf,
   mergeFrameBatch,
   seenKeyOf,
+  surfaceRows,
 } from './transcript-model.js';
 export type { GuiRow, TranscriptState } from './transcript-types.js';

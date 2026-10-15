@@ -166,28 +166,32 @@ describe('Artifact 插件命令经真实目录进入 CLI', () => {
     expect(help.out.join('\n')).toContain('topos library');
   });
 
-  it('停用或激活失败时两个命令与帮助都消失', async () => {
-    const disabledOut: string[] = [];
-    const disabledEnv = home.env({
+  /**
+   * Artifact 是钉死插件：钉死项永远开启，部署方的环境键对它不起作用（用户裁决 2026-10-11，
+   * design §23.27）。因此 `TOPOS_ARTIFACT=0` 时命令与帮助仍在；激活失败时两个命令与帮助都消失。
+   */
+  it('钉死插件不受环境键关闭；激活失败时两个命令与帮助都消失', async () => {
+    const lockedOut: string[] = [];
+    const lockedEnv = home.env({
       TOPOS_PLUGIN_CATALOG_ROOT: artifactRoot,
       TOPOS_ARTIFACT: '0',
     });
-    const disabledArtifact = await runCli(
+    const lockedArtifact = await runCli(
       ['artifact', 'list'],
-      { out: (line) => disabledOut.push(line), err: () => undefined },
-      { env: disabledEnv },
+      { out: (line) => lockedOut.push(line), err: () => undefined },
+      { env: lockedEnv },
     );
-    const disabledHelp = await runCli(
+    const lockedHelp = await runCli(
       ['--help'],
-      { out: (line) => disabledOut.push(line), err: () => undefined },
-      { env: disabledEnv },
+      { out: (line) => lockedOut.push(line), err: () => undefined },
+      { env: lockedEnv },
     );
     const failedArtifact = await invoke(['artifact', 'list'], failedRoot);
     const failedLibrary = await invoke(['library'], failedRoot);
     const failedHelp = await invoke(['--help'], failedRoot);
 
-    expect([disabledArtifact, disabledHelp]).toEqual([2, 0]);
-    expect(disabledOut.join('\n')).not.toContain('topos artifact');
+    expect([lockedArtifact, lockedHelp]).toEqual([0, 0]);
+    expect(lockedOut.join('\n')).toContain('topos artifact');
     expect([failedArtifact.code, failedLibrary.code, failedHelp.code]).toEqual([2, 2, 0]);
     expect(failedHelp.out.join('\n')).not.toContain('topos artifact');
     expect(failedHelp.out.join('\n')).not.toContain('topos library');

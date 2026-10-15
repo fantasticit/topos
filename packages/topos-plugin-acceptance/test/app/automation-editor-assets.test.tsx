@@ -85,7 +85,7 @@ describe('编辑页那颗「技能」按钮只列技能', () => {
           id: 'researcher',
           lead: 'researcher',
           members: [],
-          source: 'package',
+          provider: 'expert-package',
         },
       ],
     });
@@ -119,7 +119,7 @@ describe('编辑页那颗「技能」按钮只列技能', () => {
           id: 'researcher',
           lead: 'researcher',
           members: [],
-          source: 'package',
+          provider: 'expert-package',
         },
       ],
     });

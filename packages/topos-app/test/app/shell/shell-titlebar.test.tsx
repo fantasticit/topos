@@ -28,11 +28,7 @@ describe('桌面标题栏承载窗口级入口', () => {
   });
 
   it('侧栏关闭后在搜索与更多之间补出新建任务，且不把任务标题塞进第一层', () => {
-    render(
-      <App
-        initial={{ ...initialState(), workspaceId: 'w1', sidebarCollapsed: true }}
-      />,
-    );
+    render(<App initial={{ ...initialState(), workspaceId: 'w1', sidebarCollapsed: true }} />);
 
     const titlebar = document.querySelector('[data-shell-titlebar]');
     const tools = Array.from(titlebar?.querySelectorAll('button') ?? []);

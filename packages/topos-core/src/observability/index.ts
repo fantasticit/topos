@@ -8,6 +8,7 @@
 export { dayKeyOf, longestStreakOf, streakEndingOn } from './calendar.js';
 export { emptyStats, foldStats, mergeStats, rankOf, totalOf } from './stats.js';
 export { inspectRun } from './inspect.js';
+export { metricStatsKeyOf } from './metrics.js';
 export {
   foldSessionReplay,
   isReplayProjectionConflictError,
@@ -25,6 +26,7 @@ export type {
   FoldStatsOptions,
   InspectRunInput,
   MessageStats,
+  MetricStats,
   ModelStat,
   RankEntry,
   ReplayEntry,
@@ -39,7 +41,6 @@ export type {
   SessionReplay,
   SessionReplayRun,
   SessionStats,
-  SubagentStats,
   TokenStats,
   TokenTotals,
 } from './types.js';

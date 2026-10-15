@@ -52,6 +52,8 @@ import { openProcess, openWorkspace } from '@cli/commands/runtime.js';
 import { fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
 import type { FakeModel, TempHome } from '@cli-test/fixtures/agent-home.js';
 
+import { modelSecretLeaksOf, spyOnSharedExtensions } from '../fixtures/model-secret-probe.js';
+
 const FIXED_TS = 1_700_000_000_000;
 const SESSION_ID = 'sess-image';
 const homes: TempHome[] = [];
@@ -307,6 +309,36 @@ describe('指派了图像生成模型的机器', () => {
 
     expect(toolNames(model)).not.toContain('image_describe');
     expect(await sectionsOf(env)).not.toContain('54-vision.md');
+  });
+});
+
+/**
+ * **共享配置口袋里一把密钥都不许有**（桌面那侧 `host/image-wire.test.ts` 的同名一条）。
+ * 以图像生成插件的身份去摸图像理解的槽：命令行组合根同样不得把明文 apiKey 放进
+ * 所有同进程插件共享的 `AgentConfig.extensions`。
+ */
+describe('别的插件经共享配置拿不到图像理解的模型密钥', () => {
+  it('两块都指派时，共享口袋交不出明文 apiKey，而识图工具仍在', async () => {
+    const temp = home();
+    await plantProfile(temp, { understanding: true, generation: true });
+    const spy = spyOnSharedExtensions(pluginHost.registry, '@topos/plugin-image-generation');
+    try {
+      const { model } = await runOnce(temp);
+
+      expect(toolNames(model)).toContain('image_describe');
+      expect(spy.seen.length).toBeGreaterThan(0);
+      for (const extensions of spy.seen) {
+        expect(
+          await modelSecretLeaksOf(
+            extensions,
+            ['topos.image-understanding', 'topos.image-generation'],
+            'sk-共用',
+          ),
+        ).toEqual([]);
+      }
+    } finally {
+      spy.revoke();
+    }
   });
 });
 

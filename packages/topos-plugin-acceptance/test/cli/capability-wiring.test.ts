@@ -24,7 +24,6 @@ import { runCli } from '@cli/cli.js';
 import { ENV_KEYS } from '@cli/commands/config.js';
 import { createInProcessConnector } from '@cli/commands/connect.js';
 import { openProcess, openWorkspace } from '@cli/commands/runtime.js';
-import { scaffoldWorkspace } from '@cli/commands/scaffold.js';
 
 import { callsToolTurn, fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
 import type { FakeModel, TempHome } from '@cli-test/fixtures/agent-home.js';
@@ -289,23 +288,24 @@ describe('缺省装配：五块能力都在模型手上', () => {
 });
 
 describe('每块都关得掉', () => {
-  it('关掉工作项，工作项与流程一起消失——流程没有可落的地方', async () => {
+  /** 工作项是钉死的上下文插件的必需依赖：与钉死项同等强制开启（用户裁决 2026-10-11，design §23.27）。 */
+  it('工作项被必备插件依赖，TOPOS_WORK=0 关不掉，依赖它的流程照旧', async () => {
     const temp = home();
 
     const { model, env } = await runOnce(temp, { TOPOS_WORK: '0' });
     const names = toolNames(model);
 
-    expect(names).not.toContain('work_create');
-    expect(names).not.toContain('workflow_load');
+    expect(names).toContain('work_create');
+    expect(names).toContain('workflow_load');
     const sections = await sectionsOf(env);
-    expect(sections).not.toContain('24-work.md');
-    expect(sections).not.toContain('60-workflow.md');
+    expect(sections).toContain('50-work.md');
+    expect(sections).toContain('60-workflow.md');
   });
 
   it('关掉子代理，只有子代理消失', async () => {
     const temp = home();
 
-    const { model, env } = await runOnce(temp, { [ENV_KEYS.subagent]: '0' });
+    const { model, env } = await runOnce(temp, { TOPOS_SUBAGENT: '0' });
 
     expect(toolNames(model)).not.toContain('subagent_start');
     expect(toolNames(model)).toContain('work_create');
@@ -315,7 +315,8 @@ describe('每块都关得掉', () => {
   it('关掉流程，工作项还在', async () => {
     const temp = home();
 
-    const { model, env } = await runOnce(temp, { [ENV_KEYS.workflow]: '0' });
+    // 门闩名由 owner manifest 的 `environmentKey` 声明，CLI 通用读取，不再有平台映射。
+    const { model, env } = await runOnce(temp, { TOPOS_WORKFLOW: '0' });
 
     expect(toolNames(model)).not.toContain('workflow_load');
     expect(toolNames(model)).toContain('work_create');
@@ -336,70 +337,15 @@ describe('团队要一个真的定义，不凭空造身份', () => {
     }
   });
 
-  it('点名了一个工作区里并不存在的团队：**如实报错**，不是静默退回单人', async () => {
-    const temp = home();
-
-    const code = await runCli(['run', '干点活', '--session', 'sess-noteam'], SILENT, {
-      env: temp.env({ [ENV_KEYS.team]: '并不存在的团队' }),
-      now: () => FIXED_TS,
-      connect: createInProcessConnector({
-        modelTransport: fakeModel([saysTurn('好')]),
-        pluginContributions: plugins.registry,
-      }),
-    });
-
-    // 静默退回单人会话的话，用户会以为自己在带队，而黑板上一个字都不会有。
-    expect(code).not.toBe(0);
-  });
-
   it('catalog 快照停用 Team 时运行成功，工具与提示词节都不复活', async () => {
     const temp = home();
 
-    const { model, env } = await runOnce(temp, { [ENV_KEYS.team]: '0' });
+    // 门闩名由 owner manifest 的 `environmentKey` 声明，CLI 通用读取。
+    const { model, env } = await runOnce(temp, { TOPOS_TEAM: '0' });
 
     expect(toolNames(model)).not.toContain('team_start');
     expect(toolNames(model)).not.toContain('blackboard_write');
     expect(await sectionsOf(env)).not.toContain('68-team.md');
-  });
-});
-
-describe('样例铺好之后，团队与专家真的用得上', () => {
-  it('点名铺好的那个团队：黑板与团队那一节都在', async () => {
-    const temp = home();
-    const env = temp.env({ [ENV_KEYS.team]: 'demo' });
-    // 先把工作区建出来并铺样例——`topos init` / `ws new` 走的是同一个函数。
-    const runtime = openProcess({ home: temp.home, env });
-    try {
-      const workspace = await openWorkspace(runtime, {
-        userId: 'local',
-        workspaceId: 'default',
-        createIfMissing: true,
-      });
-      try {
-        await scaffoldWorkspace(workspace);
-      } finally {
-        workspace.dispose();
-      }
-    } finally {
-      runtime.dispose();
-    }
-
-    const model = fakeModel([saysTurn('好')]);
-    await runCli(['run', '干点活', '--session', SESSION_ID], SILENT, {
-      env,
-      now: () => FIXED_TS,
-      connect: createInProcessConnector({
-        modelTransport: model,
-        now: () => FIXED_TS,
-        pluginContributions: plugins.registry,
-      }),
-    });
-
-    expect(toolNames(model)).toContain('blackboard_write');
-    expect(await sectionsOf(env)).toContain('68-team.md');
-    expect(JSON.stringify(model.requests[0]?.messages ?? [])).toContain(
-      '目标：把交给这个团队的事做完',
-    );
   });
 });
 
@@ -419,14 +365,15 @@ describe('技能安装工具接到了模型手上', () => {
  * **哪几个环境键是布尔开关，哪几个不是。**
  *
  * `ENV_KEYS` 是一张混装的平表：`TOPOS_HOME` / `TOPOS_WORKSPACE` / `TOPOS_MODEL` /
- * `TOPOS_SHELL` 都是取值；正式插件声明的环境键才是部署门闩。`TOPOS_TEAM` 同时承担
- * 部署门闩和缺省团队名：false-like 值停用插件，其余非空值继续作为团队名。
+ * `TOPOS_SHELL` 都是取值；正式插件声明的环境键才是部署门闩，由目录通用读取（硬切 C6-4 之后
+ * 组合根不再直接读任何一个插件的门闩）。
  *
- * 扫的是**源码里 `capabilityEnabled` 的实参**，不是某张手抄的名单——手抄的那份
- * 漏掉下一个新开关时同样不报错，而这正是那次误用的形态本身。
+ * 扫的是**源码里自行解释环境开关的调用**，不是某张手抄的名单——手抄的那份漏掉下一个新开关时
+ * 同样不报错，而这正是那次误用的形态本身。D1 之后开关的解释只在 `@topos/plugin-runtime` 的
+ * `resolvePluginEnablement` 里，命令行源码里一处都不该有。
  */
 describe('布尔开关那一档', () => {
-  it('只有尚未迁移的组合根兼容路径直接读取插件环境门闩', async () => {
+  it('组合根不再直接读取任何插件的环境门闩', async () => {
     const { readFile, readdir } = await import('node:fs/promises');
     const path = await import('node:path');
 
@@ -447,13 +394,14 @@ describe('布尔开关那一档', () => {
     const switches = new Set<string>();
     for (const file of files) {
       const text = await readFile(file, 'utf8');
-      for (const matched of text.matchAll(/capabilityEnabled\(\s*env\s*,\s*ENV_KEYS\.(\w+)/g)) {
-        switches.add(matched[1] as string);
+      if (/\bcapabilityEnabled\(|\benvironmentSwitchOf\(/.test(text)) {
+        switches.add(path.relative(root, file));
       }
     }
 
     // 元断言：扫空了的话下面那条恒真，而这正是本轮抓到过的一次假绿。
-    expect(switches.size).toBeGreaterThan(0);
-    expect([...switches].sort()).toEqual(['team']);
+    expect(files.length).toBeGreaterThan(10);
+    expect(files.some((file) => file.endsWith('config.ts'))).toBe(true);
+    expect([...switches].sort()).toEqual([]);
   });
 });

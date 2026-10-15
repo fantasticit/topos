@@ -13,11 +13,11 @@
  * ## 引它**不等于**装上了
  *
  * `plugin.ts` 通过统一 registrar 贡献工具扩展；组合根只装载 catalog，不引本包实现。
- * 运行时还需要平台通用的模型绑定资源，缺失或本槽未绑定时贡献返回空表：
+ * 运行时还需要平台按 owner 交来的那一份模型绑定，本槽未绑定时贡献返回空表：
  *
  *  1. manifest 声明 `topos.image-generation` 模型槽；
- *  2. registrar 声明 `image_generate` 工具；
- *  3. 平台每轮注入一次 `topos.platform.model-bindings`，不是本插件专用端口。
+ *  2. registrar 以 owner-bound 形态声明 `image_generate` 工具；
+ *  3. 平台每轮只把本槽的绑定交给本插件，共享配置口袋里没有任何凭据。
  *
  * ## 从前还有第三件，删了
  *

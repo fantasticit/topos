@@ -470,43 +470,6 @@ describe('最近一条被折叠的输出', () => {
 
     expect(state.lastCollapsed).toBeUndefined();
   });
-
-  it('长产出摘录占 Ctrl+O，并清掉上一件工具折叠', () => {
-    const ledger = createLedger();
-    const withTool = reduceReplAll(
-      emptyReplView(EMPTY_TRANSCRIPT),
-      [
-        { kind: 'tool-started', callId: 'c', name: 'bash', category: 'exec', detail: undefined },
-        { kind: 'tool-progress', callId: 'c', text: '甲\n乙\n' },
-        {
-          kind: 'tool-finished',
-          callId: 'c',
-          name: 'bash',
-          category: 'exec',
-          outcome: 'ok',
-          durationMs: 1,
-          detail: undefined,
-        },
-      ],
-      ledger,
-    );
-    const state = reduceRepl(
-      withTool,
-      {
-        kind: 'artifact-published',
-        id: 'a1',
-        name: 'page.html',
-        category: 'document',
-        bytes: 100,
-        labels: [],
-        excerpt: '一\n二\n三\n四\n五',
-      },
-      ledger,
-    );
-
-    expect(state.lastArtifact).toMatchObject({ id: 'a1', name: 'page.html' });
-    expect(state.lastCollapsed).toBeUndefined();
-  });
 });
 
 describe('批内合并进度，但不跨轮次合并', () => {

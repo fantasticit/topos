@@ -36,7 +36,7 @@ afterEach(() => {
 
 function delta(seq: number) {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq,
     ts: seq,

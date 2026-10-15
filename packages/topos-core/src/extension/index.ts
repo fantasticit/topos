@@ -43,24 +43,8 @@
  * **`PROVENANCE` 不在这里，也不在任何地方**：投影器交出的是纯数据 `Projection`，
  * 印章由 core 在调用之后盖。扩展因此永远造不出一条合法的 `ModelMessage`。
  */
-export type { ExtensionEvent } from '../session/types.js';
-/**
- * **已经冻进 v1 的三条会话事件的类型**，给搬走了实现的那三个包用。
- *
- * 它们留在 core 的理由与 `MemoryInjectedEvent` / `CompactionSummaryEvent` 一字不差：
- * 已经写进历史会话日志，改名或搬走都是一次线上契约变更（协调裁决一）。发它们的代码
- * 与投影它们的规则都由各自的能力 owner 提供。
- *
- * **转出在扩展面而不是主入口**，且这一条是被逼的而不是审美：`protocol/subagent.ts`
- * 里有一个同名的 `SubagentReportEvent`（那是 **agent 事件**，跑完就散了），
- * 而主入口 `export * from './protocol/index.js'`。两者同名不同物，摆在同一个入口上
- * 就是一次重名冲突；分在两个入口，引的人也被逼着说清自己要的是哪一个。
- */
-export type {
-  MemberWakeupEvent,
-  SubagentReportEvent,
-  WorkInjectedEvent,
-} from '../session/types.js';
+export type { ExtensionEvent, ExtensionMetric } from '../session/types.js';
+export { EXTENSION_METRIC_KEY_PATTERN } from '../session/sealed-facts.js';
 
 /**
  * 从一次派生运行自己的日志里取**最后一段助手文本**当作它的结论。
@@ -81,10 +65,17 @@ export {
    * 判据，而不是各抄一遍然后慢慢分叉。
    */
   fabricatedStrings,
+  /**
+   * D3 判据的**运行期强制**：插件运行时登记插件投影器时套上它，拼接即按次降级，
+   * 并经回调把「谁的哪种事件被丢弃」交给宿主的诊断出口。
+   */
+  guardModelVisibleProjector,
   modelVisibleKeys,
   modelVisibleProjectorOf,
   projectionKeyOf,
   registerModelVisibleEvent,
+  type FabricatedProjectionNotice,
+  type GuardedModelVisibleProjector,
 } from '../session/model-visible.js';
 
 /**
@@ -144,8 +135,12 @@ export {
  * 要注册一种执行者的执行体，从那个包引 `createWorkExecutorRegistry`。
  */
 
-/** 扩展事件的线上类型（D4）。承载它的是既有的 `$unknown` 逃生舱，协议不抬次版本。 */
-export { extensionEventType, isExtensionEventType } from '../protocol/events.js';
+/**
+ * 扩展事件的线上类型判据（D4）。承载它的是既有的 `$unknown` 逃生舱，协议不抬次版本。
+ * 拼接出口 `extensionEventType` 不再转出：插件经 `extensionDisplayEvent` 等 U1 原语造事件，
+ * 撞名闸由原语在 core 内部调用（D1 裁决）。
+ */
+export { isExtensionEventType } from '../protocol/events.js';
 
 /** 扩展事件的重放展示载荷必须由扩展显式最小化，观察层不默认透传私有正文。 */
 export type { ExtensionReplayPayloadProjector } from './replay-payload.js';
@@ -162,20 +157,35 @@ export { extensionReplayPayloadOf, registerExtensionReplayPayload } from './repl
  *
  *  1. **`display` 不是模型可见的**。它只进帧流，不进模型请求，不登记投影器，
  *     也不写会话日志——「模型可见即已记录」是单向的，对它一无要求。代价是重放
- *     历史会话时看不见这些卡片，与 `work.delta` / `subagent.*` 今天的处境相同。
+ *     历史会话时看不见这些卡片，与能力块那些跑完就散的 agent 帧今天的处境相同。
  *  2. **协议不抬次版本**。走的是 `codec.ts` 早就有的 `$unknown` 逃生舱，
  *     一个字都没加。
  *  3. **给一句 `message`**。读不出描述的对端（命令行、更老的界面）退回那一行，
  *     这是明确的降级；不给的话它退到摆出你的线上类型名。
  */
 export type {
+  DerivedSessionBlock,
   DisplayBlock,
   DisplayChip,
   DisplayField,
+  DisplayFile,
+  DisplayFileStatus,
+  DisplayInstance,
   DisplayItem,
+  DisplayMark,
+  DisplayPlacement,
+  DisplayTag,
+  ExtensionActivity,
   ExtensionDisplay,
 } from '../protocol/presentation.js';
-export { PRESENTATION_FIELD, extensionDisplayEvent } from '../protocol/presentation.js';
+export {
+  DISPLAY_FILE_STATUSES,
+  DISPLAY_INSTANCE_PAYLOAD_LIMIT,
+  DISPLAY_MARKS,
+  DISPLAY_PLACEMENTS,
+  PRESENTATION_FIELD,
+  extensionDisplayEvent,
+} from '../protocol/presentation.js';
 
 /**
  * **写一个工具要用的三个碎件**，以及溢出预览。
@@ -200,13 +210,12 @@ export { fieldOf, stringField, toolFailure } from '../tools/types.js';
  * **原子写**，以及**专家配置的序列化**。两样都是被外置块逼出来的，理由同一条。
  *
  * `writeFileAtomic` 是全仓唯一那一份"写盘不许写到一半"的实现（`store/local/`）。
- * 落盘的资产来源（团队的 `<ws>/teams/<name>/TEAM.md`）跟着 `@topos/plugin-team` 走了，
- * 而它的 `save` 必须原子写。不转出的结果不是"它写不了"，是**它自己再写一份**——
+ * 插件自己落盘的配置来源随插件外置了，而它的 `save` 必须原子写。不转出的结果不是"它写不了"，是**它自己再写一份**——
  * 于是"怎么才算写安全了"有了两个答案，而两个答案迟早不一样。
  *
  * `serializeExpertConfig` 此前刻意不转出，理由写在 `expert/index.ts` 上：
- * 「写配置这件事只有 `expert_create` / `team_create` 一个消费者，而它在包内」。
- * **那个消费者现在不在包内了**（`expert_create` 随团队管理面搬去了插件），于是那条
+ * 「写配置这件事只有一个消费者」。
+ * **那个消费者现在不在包内了**（新建专家的工具随管理面搬去了插件），于是那条
  * 理由的前提消失。转出它的代价与当初评估的一致——多一条"绕过工具直接写配置"的路径；
  * 而闸（不覆盖已有专家、白名单只能收窄）本来就在工具那一侧，跟着工具一起走了。
  * 放在**扩展作者面**而不是主入口，是为了让这条代价至少只对写插件的人可见。

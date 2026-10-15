@@ -4,7 +4,7 @@
  * ## 这是一次回滚，所以要说清「这次为什么不一样」
  *
  * `AppPanes.tsx` 上一轮的注释写着「流程与专家两个页签都已撤（专家不再由用户手工挑）」，
- * 而 `composer-team-removed.test.tsx` 记下了理由：撤的是**让用户在发消息前手工挑一个
+ * 而斜杠分区那份移除用例记下了理由：撤的是**让用户在发消息前手工挑一个
  * 专家配置卡**——那要求他在还没开始干活时就答"该派谁"，而那正是他要 Topos 替他判断
  * 的事，何况那一挑只插一段文本、运行时一切照旧。
  *
@@ -30,6 +30,7 @@ afterEach(cleanup);
 
 const DESIGNER: SummonCard = {
   kind: 'expert',
+  provider: 'expert-package',
   id: 'ui-designer',
   lead: 'UI Designer',
   profession: '界面设计师',
@@ -39,11 +40,11 @@ const DESIGNER: SummonCard = {
   quickPrompts: ['帮我画一个登录页'],
   category: '设计',
   members: [],
-  source: 'package',
 };
 
 const COMPANY: SummonCard = {
-  kind: 'team',
+  kind: 'group',
+  provider: '@fixture/roster',
   id: 'software-company',
   lead: 'tech-lead',
   profession: '软件公司',
@@ -52,16 +53,15 @@ const COMPANY: SummonCard = {
   category: '研发',
   members: ['tech-lead', 'engineer'],
   people: {
-    'tech-lead': { displayName: '晓航', profession: '技术负责人', role: 'leader' },
-    engineer: { displayName: '阿远', profession: '开发工程师', role: 'member' },
+    'tech-lead': { displayName: '晓航', profession: '技术负责人', lead: true },
+    engineer: { displayName: '阿远', profession: '开发工程师' },
   },
-  source: 'package',
 };
 
 function portOf(patch: Partial<SummonPort> = {}): SummonPort {
   return {
     experts: [DESIGNER],
-    teams: [COMPANY],
+    groups: [COMPANY],
     summoned: null,
     onOpen: () => undefined,
     onSummon: () => undefined,
@@ -79,7 +79,7 @@ function portOf(patch: Partial<SummonPort> = {}): SummonPort {
  */
 function renderCatalog(
   port: SummonPort,
-  kind: 'expert' | 'team' = 'expert',
+  kind: 'expert' | 'group' = 'expert',
   handlers: {
     onSummon?: (ref: SummonRef, prompt: string) => void;
     onRemove?: (ref: SummonRef) => Promise<boolean | void>;
@@ -87,7 +87,7 @@ function renderCatalog(
 ) {
   return render(
     <SummonCatalogPane
-      cards={kind === 'expert' ? port.experts : port.teams}
+      cards={kind === 'expert' ? port.experts : port.groups}
       query=""
       {...(handlers.onSummon === undefined ? {} : { onSummon: handlers.onSummon })}
       {...(handlers.onRemove === undefined ? {} : { onRemove: handlers.onRemove })}
@@ -105,7 +105,7 @@ describe('卡片', () => {
   it('第三方专家经过二次确认才删除，内置专家没有删除入口', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const onRemoveSummon = vi.fn(async () => true);
-    const removable = { ...DESIGNER, removable: true as const, providerId: 'designer-plugin' };
+    const removable = { ...DESIGNER, removable: true as const };
     const builtin = { ...DESIGNER, id: 'builtin-designer' };
     renderCatalog(portOf({ experts: [removable, builtin] }), 'expert', {
       onRemove: onRemoveSummon,
@@ -118,7 +118,7 @@ describe('卡片', () => {
       document.querySelector('[data-summon-remove-confirm="ui-designer"]') as HTMLElement,
     );
 
-    expect(onRemoveSummon).toHaveBeenCalledWith({ kind: 'expert', id: 'ui-designer' });
+    expect(onRemoveSummon).toHaveBeenCalledWith({ provider: 'expert-package', id: 'ui-designer' });
   });
 
   /**
@@ -202,11 +202,11 @@ describe('卡片', () => {
   it('只有 name / description 的包：卡上只有一行身份，不把同一个标识印两遍', async () => {
     const bare: SummonCard = {
       kind: 'expert',
+      provider: 'expert-package',
       id: 'data-analyst',
       lead: 'data-analyst',
       description: '做数据分析。',
       members: [],
-      source: 'package',
     };
     const { view } = await openExperts(portOf({ experts: [bare] }));
 
@@ -286,7 +286,7 @@ describe('详情弹窗', () => {
     onSummonTask: (ref: SummonRef, prompt: string) => void = () => undefined,
   ) {
     const user = userEvent.setup();
-    const view = renderCatalog(port, tab === 'Agent' ? 'expert' : 'team', {
+    const view = renderCatalog(port, tab === 'Agent' ? 'expert' : 'group', {
       onSummon: onSummonTask,
     });
     const card = await waitFor(() => {
@@ -317,7 +317,7 @@ describe('详情弹窗', () => {
     await user.click(document.querySelector('[data-summon-do]') as HTMLElement);
 
     expect(onSummonTask).toHaveBeenCalledWith(
-      { kind: 'expert', id: 'ui-designer' },
+      { provider: 'expert-package', id: 'ui-designer' },
       '帮我画一个登录页',
     );
     await waitFor(() => {
@@ -341,7 +341,10 @@ describe('详情弹窗', () => {
 
     await user.click(document.querySelector('[data-summon-do]') as HTMLElement);
 
-    expect(onSummonTask).toHaveBeenCalledWith({ kind: 'expert', id: 'ui-designer' }, '');
+    expect(onSummonTask).toHaveBeenCalledWith(
+      { provider: 'expert-package', id: 'ui-designer' },
+      '',
+    );
   });
 
   it('「试试这样问我」点一下：同一次动作，只是换了这一句开场白', async () => {
@@ -359,7 +362,7 @@ describe('详情弹窗', () => {
     );
 
     expect(onSummonTask).toHaveBeenCalledWith(
-      { kind: 'expert', id: 'ui-designer' },
+      { provider: 'expert-package', id: 'ui-designer' },
       '帮我画一个登录页',
     );
   });
@@ -404,7 +407,7 @@ describe('详情弹窗', () => {
   /**
    * **用户截图里那个 `data-analyst data-analyst` 就长在这一列上。**
    *
-   * 宿主那侧 `teamDisplayOf` 已经把人名与职业**都**退到了 agent 名（`SummonMemberListing`
+   * 宿主那侧的展示归一已经把人名与职业**都**退到了 agent 名（`SummonMemberListing`
    * 那两栏的注释写着「缺省回退到职业 / 缺省回退到 id」），于是这一行拿到的两栏逐字
    * 相同——界面再各摆一行，同一个标识就印了两遍。
    */
@@ -414,10 +417,10 @@ describe('详情弹窗', () => {
       members: ['data-analyst'],
       lead: 'data-analyst',
       people: {
-        'data-analyst': { displayName: 'data-analyst', profession: 'data-analyst', role: 'leader' },
+        'data-analyst': { displayName: 'data-analyst', profession: 'data-analyst', lead: true },
       },
     };
-    await openDetail(portOf({ teams: [flat] }), 'Agent 小队', 'software-company');
+    await openDetail(portOf({ groups: [flat] }), 'Agent 小队', 'software-company');
 
     const row = document.querySelector('[data-summon-member="data-analyst"]');
     expect(row).not.toBeNull();
@@ -442,7 +445,12 @@ describe('详情弹窗', () => {
  * 层级上会让用户在弹窗里找删除、在卡上找编辑。
  */
 describe('小队卡片上的编辑入口', () => {
-  const OWN = { ...COMPANY, id: 'delivery', source: 'team-md' as const, removable: true as const };
+  const OWN = {
+    ...COMPANY,
+    id: 'delivery',
+    source: 'workspace' as const,
+    removable: true as const,
+  };
   const PACKAGED = { ...COMPANY, id: 'bundled', source: 'package' as const };
 
   function editActionOf(card: { id: string }) {

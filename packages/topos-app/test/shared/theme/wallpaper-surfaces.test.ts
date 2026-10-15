@@ -224,76 +224,9 @@ describe('壁纸档下的内容层', () => {
   });
 
   /**
-   * **表格那一处让位落在表体与表头两个落点上，而且只在壁纸档。**
+   * **转录里另一位发言者 那一轮的卡也是内容层。**
    *
-   * 少一个落点，用户看到的仍是一张贴在壁纸上的白表；写成不分档的话，没有壁纸时表头
-   * 会丢掉组件库给它的那点灰。
-   *
-   * 变异：删掉 `.ant-table-thead > tr > th` 那个落点，这一条红。
-   */
-  it('我的文件那张表在壁纸档把组件库刷的两层底一起让开', () => {
-    const wallpaper = parseCss(sheet('features/library/ui/app-library.module.css'))
-      .declarations.filter(
-        (one) =>
-          one.property === 'background' &&
-          one.selector.includes("[data-bg-image='on']") &&
-          one.value === 'var(--surface-content)',
-      )
-      .map((one) => one.selector);
-
-    expect(wallpaper.some((one) => one.endsWith('.ant-table'))).toBe(true);
-    expect(wallpaper.some((one) => one.includes('.ant-table-thead'))).toBe(true);
-  });
-
-  /**
-   * **插件页的外部 Agent 卡片同样是内容层。**
-   *
-   * 外部 Agent 的 CLI 卡**不是组件库画的底**（逐个量过：卡片元素自己那条模块规则就是唯一一层，
-   * 祖先链上从 `.grid` 到 `body` 全是 `rgba(0, 0, 0, 0)`），所以判据落在模块样式上。
-   *
-   * 样式直接写在 `background` 上，因此判据指向实际模块规则。
-   */
-  it('外部 Agent 卡片在壁纸档不挡光，没有壁纸时仍是实色', () => {
-    const cards: readonly (readonly [string, string, string])[] = [
-      ['features/external-agent/ui/external-agent.module.css', '.card', 'background'],
-    ];
-
-    for (const [relative, selector, property] of cards) {
-      const locals = localVariables(parseCss(sheet(relative)).declarations);
-      const value = ruleOf(relative, selector, property);
-
-      expect(moduleOpacityOf(value, locals, { 'data-bg-image': 'on' })).toBe(0);
-      expect(moduleOpacityOf(value, locals, {})).toBe(1);
-    }
-  });
-
-  /**
-   * **卡片里的那些"井"不跟着透。**
-   *
-   * 输入框、下拉框底下压着的不是壁纸而是卡片自己让出去的那片空，透了就没有井沿了
-   * ——用户看到的是一排只剩一圈描边的空框。这条裁决上一轮定在 `.composer`
-   * 与 `.taskSearch` 上，这里照同一条走。
-   *
-   * 它同时是**这份改动唯一的护栏**：外部 Agent 那份样式里有三处 `hsl(var(--card))`，
-   * 一次 sed 全替会把选择框与输入坞一起掀掉，而屏幕上不会有任何东西报错。
-   */
-  it('外部 Agent 那一页里的输入井在壁纸档仍是实色', () => {
-    const relative = 'features/external-agent/ui/external-agent.module.css';
-    const locals = localVariables(parseCss(sheet(relative)).declarations);
-
-    for (const selector of ['.center select', '.composer']) {
-      expect(
-        moduleOpacityOf(ruleOf(relative, selector, 'background'), locals, {
-          'data-bg-image': 'on',
-        }),
-      ).toBe(1);
-    }
-  });
-
-  /**
-   * **转录里外部 Agent 那一轮的卡也是内容层。**
-   *
-   * 用户原话：图片主题下，对话区里外部 Agent 那一轮（品牌标志 + 路径 + 状态胶囊 +
+   * 用户原话：图片主题下，对话区里另一位发言者 那一轮（品牌标志 + 路径 + 状态胶囊 +
    * 若干执行命令行）**整张卡是一块不透明的深色，壁纸透不上来**。它是这一批「内容层
    * 让路」里漏掉的一处：转录正文本身早就不刷底了，只有这一张卡自己画了一层。
    *
@@ -301,10 +234,10 @@ describe('壁纸档下的内容层', () => {
    * `var(--surface-content)`，字面上既没有 `transparent` 也没有 `color-mix`，
    * 只认字面的判据会当它还是实色——本文件上方那两段注释记着这条教训。
    */
-  it('转录里外部 Agent 那一轮的卡在壁纸档不挡光，没有壁纸时仍是实色', () => {
+  it('转录里另一位发言者 那一轮的卡在壁纸档不挡光，没有壁纸时仍是实色', () => {
     const relative = 'features/conversation/ui/transcript/app-transcript.module.css';
     const locals = localVariables(parseCss(sheet(relative)).declarations);
-    const value = ruleOf(relative, '.externalTurn', 'background');
+    const value = ruleOf(relative, '.speakerTurn', 'background');
 
     expect(moduleOpacityOf(value, locals, { 'data-bg-image': 'on' })).toBe(0);
     expect(moduleOpacityOf(value, locals, {})).toBe(1);
@@ -314,7 +247,7 @@ describe('壁纸档下的内容层', () => {
    * **同一份样式里那枚身份徽章不跟着透**——它不是「面」，是一张图的衬底。
    *
    * `.avatar` 是段头那枚 28×28 的圆槽，里面压着品牌标志（`object-fit: cover`）。
-   * 它与紧挨着的 `.externalAvatar`（「品牌标志用裸槽，不垫底色」）是**一对**裁决：
+   * 它与紧挨着的 `.speakerAvatar`（「品牌标志用裸槽，不垫底色」）是**一对**裁决：
    * 外部那一档故意不垫，主代理这一档故意垫。让它跟着透，标志就直接压在任意一张壁纸上，
    * 而那张图没有描边，最亮与最暗两端都会糊。
    *
@@ -355,10 +288,8 @@ describe('壁纸档下的内容层', () => {
    * 哪一份漏掉，那一页的壁纸就还是透不出来——而屏幕上不会有任何东西报错。
    */
   it('用户点名的那几张面都读同一个 token，不再各写一份实色', () => {
-    for (const relative of [
-      'features/library/ui/app-library.module.css',
-      'features/launchpad/ui/asset-preview.module.css',
-    ]) {
+    // 「我的文件」那张表已随页面迁入 owner 的隔离界面（硬切 C3c），由 owner 包的用例守着。
+    for (const relative of ['features/launchpad/ui/asset-preview.module.css']) {
       const declarations = parseCss(sheet(relative)).declarations;
       // `var(--card)` 这一个 token，不是任何以它开头的名字：`--card-surface-bg`
       // 是卡片内部那颗按钮自己的槽，与面板色无关。

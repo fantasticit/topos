@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { initialState } from '@/app/composition/app-state.js';
 import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
-import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { asFileEntry } from '@/../test/fixtures/file-entries';
 
 const SESSION = 's1';
 const PAGE = { sessionId: SESSION, url: 'http://127.0.0.1:56417/', opened: 1 };
-const ROW = {
+const ROW = asFileEntry({
   id: 'a1',
   name: 'report.md',
   kind: 'document',
@@ -17,7 +17,19 @@ const ROW = {
   sessionId: SESSION,
   workspaceId: 'w1',
   mediaType: 'text/markdown',
-} as unknown as LibraryRow;
+});
+const READ = async () => ({ mediaType: 'text/markdown', bytes: '' });
+const FILE_ACTIONS = {
+  sources: [],
+  refOf: () => undefined,
+  entryOf: () => undefined,
+  retrieve: READ,
+  thumbnail: async () => ({ state: 'none' as const }),
+  read: READ,
+  explain: async () => undefined,
+  canReveal: () => false,
+  reveal: async () => undefined,
+};
 
 afterEach(() => {
   cleanup();
@@ -26,9 +38,9 @@ afterEach(() => {
 function navigation() {
   return renderHook(() =>
     useWorkspaceNavigation({
-      library: [ROW],
+      files: [ROW],
       pagePreview: PAGE,
-      onRetrieve: async () => ({ mediaType: 'text/markdown', bytes: '' }),
+      fileActions: FILE_ACTIONS,
       onStop: () => undefined,
       current: undefined,
       state: { ...initialState(), currentSessionId: SESSION, route: 'transcript' },
@@ -49,7 +61,7 @@ describe('浏览器与文件预览的状态共存', () => {
     const { result } = navigation();
 
     await act(async () => {
-      result.current.openArtifactRow(ROW);
+      result.current.openFileEntry(ROW);
     });
 
     expect(result.current.visiblePage?.url).toBe(PAGE.url);

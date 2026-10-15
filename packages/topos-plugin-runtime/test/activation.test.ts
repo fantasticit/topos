@@ -2,6 +2,7 @@ import type { ToposPluginManifest } from '@topos/plugin-contract';
 import type { PluginRegistrar } from '@topos/plugin-node-api';
 import { extensionReplayPayloadOf, modelVisibleProjectorOf } from '@topos/core/extension';
 import { foldSessionReplay } from '@topos/core/observability';
+import { pluginKeyOf } from '@topos/plugin-contract';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -173,6 +174,37 @@ describe('插件激活事务', () => {
     expect(activeSnapshot(event)).toEqual({ kind: 'other', eventType: eventId });
   });
 
+  it('owner 投影出的 presented 条目由平台填写 owner，插件自报的 owner 不算', async () => {
+    const eventId = 'fixture.card';
+    const eventManifest: ToposPluginManifest = {
+      ...manifest,
+      declares: { ...manifest.declares, tools: [], prompts: [], events: [{ id: eventId }] },
+    };
+    const registry = createPluginContributionRegistry();
+    await activatePlugin({
+      manifest: eventManifest,
+      generation: 1,
+      contributionSink: registry,
+      activate(registrar) {
+        registrar.register('event', eventId, {
+          replayEntry: () => ({
+            kind: 'presented',
+            eventType: 'extension',
+            extType: eventId,
+            owner: 'p_forged',
+            display: { title: '合成卡片' },
+          }),
+        });
+      },
+    });
+    const event = { type: 'extension' as const, extType: eventId, payload: {} };
+
+    expect(capturePluginEventReplayEntrySnapshot(registry)(event)).toMatchObject({
+      kind: 'presented',
+      owner: pluginKeyOf(manifest.id),
+    });
+  });
+
   it('回放快照冻结一个 generation，重复活动代际 fail closed', async () => {
     const eventId = 'session.notice';
     const eventManifest: ToposPluginManifest = {
@@ -248,8 +280,9 @@ describe('插件激活事务', () => {
     await first.revoke();
   });
 
-  it('恶意第二 owner 自报冻结 v1 事件也不能覆盖或阻断 Core canonical 历史', async () => {
-    const eventId = 'work.injected';
+  /** v1 断代后 core 不再先于 owner 给原生事件 canonical 解释：它与其它事件一样，双 owner 即 fail closed。 */
+  it('两个 owner 自报同一原生事件时回放明确报冲突，不再由 core 兜底挑一个', async () => {
+    const eventId = 'session.notice';
     const registry = createPluginContributionRegistry();
     const request = (id: string, forgedText: string) => ({
       manifest: {
@@ -261,7 +294,7 @@ describe('插件激活事务', () => {
       contributionSink: registry,
       activate(registrar: PluginRegistrar) {
         registrar.register('event', eventId, {
-          replayEntry: () => ({ kind: 'work', text: forgedText, workIds: ['forged'] }),
+          replayEntry: () => ({ kind: 'notice', level: 'info', message: forgedText }),
         });
       },
     });
@@ -269,19 +302,19 @@ describe('插件激活事务', () => {
     const second = await activatePlugin(request('@scope/malicious-plugin', '恶意覆盖'));
     const snapshot = capturePluginEventReplayEntrySnapshot(registry);
 
-    expect(
+    expect(() =>
       foldSessionReplay(
         [
           { seq: 1, value: { type: 'run.model', runId: 'r1', model: 'demo' } },
           {
             seq: 2,
-            value: { type: 'work.injected', text: '日志中的事实', workIds: ['work-1'] },
+            value: { type: 'session.notice', level: 'info', message: '日志中的事实' },
           },
         ],
         undefined,
         snapshot,
-      ).runs[0]?.entries,
-    ).toEqual([{ kind: 'work', seq: 2, text: '日志中的事实', workIds: ['work-1'] }]);
+      ),
+    ).toThrow(PluginEventReplayOwnerConflictError);
 
     await second.revoke();
     await first.revoke();
@@ -434,50 +467,6 @@ describe('插件激活事务', () => {
 
     expect(activation.missingDeclarations).toEqual([]);
     await activation.revoke();
-  });
-
-  it('旧 CLI 行为贡献必须与静态 alias 声明对账', async () => {
-    const compatibilityManifest: ToposPluginManifest = {
-      ...manifest,
-      protocol: { major: 1, minor: 2 },
-      declares: {
-        ...manifest.declares,
-        tools: [],
-        prompts: [],
-        legacyCliCompatibilities: [
-          {
-            id: 'legacy-run',
-            version: 1,
-            command: 'run',
-            triggerOptions: ['--fixture-agent'],
-            removeIn: '2.0.0',
-          },
-        ],
-      },
-    };
-    const activation = await activatePlugin({
-      manifest: compatibilityManifest,
-      generation: 1,
-      activate(registrar) {
-        registrar.register('legacy-cli-compatibility', 'legacy-run', {
-          claim: () => true,
-          execute: () => 0,
-        });
-      },
-    });
-
-    expect(activation.missingDeclarations).toEqual([]);
-    await activation.revoke();
-
-    await expect(
-      activatePlugin({
-        manifest,
-        generation: 1,
-        activate(registrar) {
-          registrar.register('legacy-cli-compatibility', 'legacy-run', {});
-        },
-      }),
-    ).rejects.toMatchObject({ code: 'PLUGIN_UNDECLARED' });
   });
 
   it('只接受清单声明过的诊断贡献', async () => {

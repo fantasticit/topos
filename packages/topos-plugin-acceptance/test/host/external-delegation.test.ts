@@ -5,11 +5,18 @@ import os from 'node:os';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { ToposHost } from '@/host.js';
 import { dispatchControl } from '@/control.js';
-import { externalRuntimeFor, externalRuntimeIfOpen } from '@/external-agent-runtime.js';
+import {
+  createEngineSession,
+  externalTask,
+  externalTaskLog,
+  externalTasks,
+  sessionOf,
+  workOf,
+} from '../fixtures/external-owner.js';
 import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
-import { bindExternalSession, upsertExternalProfile } from '@topos/plugin-external-agent';
-import { externalWireFixture } from '@host-test/external-wire-fixture.js';
-import type { TransportContext, TransportRequest } from '@topos/core';
+import { EXTERNAL_AGENT_PLUGIN_ID, upsertExternalProfile } from '@topos/plugin-external-agent';
+import { externalWireFixture } from '../fixtures/external-wire-fixture.js';
+import { sessionHolderOf, type TransportContext, type TransportRequest } from '@topos/core';
 
 import {
   startOfficialPluginRuntimeFixture,
@@ -128,14 +135,15 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
       choiceId: 'authorize-task',
     });
     await secondRequestEntered.promise;
-    const runtime = externalRuntimeFor(host);
-    const task = (await runtime.listTasks('owner'))[0]!;
-    const leasedWork = await runtime.workForTask(task);
+    const task = (await externalTasks(host, 'owner'))[0]!;
+    // 委派会话由 owner 自己的会话工厂新建：宿主登记了它，归属事实写给了本插件。
+    expect(host.sessions.get(task.sessionId)?.workspaceId).toBe('workspace');
+    expect(
+      sessionHolderOf(await (await sessionOf(host, 'workspace', task.sessionId)).log.records()),
+    ).toBe(EXTERNAL_AGENT_PLUGIN_ID);
     releaseSecondRequest.resolve();
     await expect.poll(() => host.sessions.require('owner').phase, { timeout: 10000 }).toBe('idle');
-    const fallbackWork = await runtime.workForTask(task);
-    expect(fallbackWork).not.toBe(leasedWork);
-    await expect(fallbackWork.load()).resolves.toEqual(expect.any(Array));
+    await expect((await workOf(host, task)).load()).resolves.toEqual(expect.any(Array));
     await expect
       .poll(
         async () =>
@@ -149,9 +157,9 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
     expect(task.status).toBe('running');
     await writeFile(path.join(fixture.project, 'release'), '');
     await expect
-      .poll(async () => (await runtime.listTasks('owner'))[0]?.status, { timeout: 10000 })
+      .poll(async () => (await externalTasks(host, 'owner'))[0]?.status, { timeout: 10000 })
       .toBe('completed');
-    const completed = (await runtime.listTasks('owner'))[0]!;
+    const completed = (await externalTasks(host, 'owner'))[0]!;
     const owner = plugins.host.catalog.find((entry) =>
       entry.manifest.declares.controls.includes('external-agent.tasks'),
     );
@@ -298,7 +306,9 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
           paused: true,
         }),
       );
-      expect(await runtime.getTask(completed.id)).toMatchObject({ [field]: true });
+      expect(await externalTask(host, completed.id, 'owner', 'workspace')).toMatchObject({
+        [field]: true,
+      });
       resultOf(
         await callTaskControl(`resume-${method}`, method, {
           sessionId: 'owner',
@@ -307,7 +317,9 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
           paused: false,
         }),
       );
-      expect(await runtime.getTask(completed.id)).toMatchObject({ [field]: false });
+      expect(await externalTask(host, completed.id, 'owner', 'workspace')).toMatchObject({
+        [field]: false,
+      });
     }
     expect(
       await callTaskControl('resume-without-confirmation', 'external-agent.resume-pending', {
@@ -326,7 +338,10 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
         confirmed: true,
       }),
     ).toHaveProperty('error');
-    expect(await runtime.getTask(completed.id)).toMatchObject({ status: 'completed', queue: [] });
+    expect(await externalTask(host, completed.id, 'owner', 'workspace')).toMatchObject({
+      status: 'completed',
+      queue: [],
+    });
     for (const [id, params] of [
       [
         'wrong-session',
@@ -384,19 +399,23 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
     const scopes = [
       { sessionId: 'scope-a', workspaceId: 'workspace', text: '目标任务' },
       { sessionId: 'scope-b', workspaceId: 'workspace', text: '同工作区干扰任务' },
-      { sessionId: 'scope-a', workspaceId: 'other-workspace', text: '同会话标识干扰任务' },
     ] as const;
+    // 两条固定引擎会话各提交一句、各自拒绝授权：任务各归各的会话。
     const isolated = [];
     for (const { sessionId, workspaceId, text } of scopes) {
-      await bindExternalSession(host.process.docs, {
-        engine: 'external',
-        userId: host.userId,
-        agent: 'codex',
-        project,
-        sessionId,
-        workspaceId,
+      await createEngineSession(host, { workspaceId, sessionId, agent: 'codex', project });
+      await host.submit(sessionId, text, 'danger-full-access');
+      await expect.poll(() => host.requests.list(sessionId).length, { timeout: 10000 }).toBe(1);
+      host.requests.answer(sessionId, host.requests.list(sessionId)[0]!.id, {
+        type: 'input',
+        outcome: 'cancelled',
       });
-      isolated.push(await runtime.submit(sessionId, workspaceId, text, async () => false));
+      await expect
+        .poll(async () => (await externalTasks(host, sessionId, workspaceId))[0]?.status, {
+          timeout: 10000,
+        })
+        .toBe('cancelled');
+      isolated.push((await externalTasks(host, sessionId, workspaceId))[0]!);
     }
     expect(taskIdsOf(await listTasks('scope-a-workspace', 'scope-a', 'workspace'))).toEqual([
       isolated[0]!.id,
@@ -404,9 +423,7 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
     expect(taskIdsOf(await listTasks('scope-b-workspace', 'scope-b', 'workspace'))).toEqual([
       isolated[1]!.id,
     ]);
-    expect(taskIdsOf(await listTasks('scope-a-other', 'scope-a', 'other-workspace'))).toEqual([
-      isolated[2]!.id,
-    ]);
+    expect(taskIdsOf(await listTasks('scope-a-other', 'scope-a', 'other-workspace'))).toEqual([]);
     expect(
       await dispatchControl(host, {
         jsonrpc: '2.0',
@@ -416,31 +433,33 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
       }),
     ).toMatchObject({ error: { code: -32601, data: { code: 'UNKNOWN_METHOD' } } });
     await rm(path.join(fixture.project, 'release'), { force: true });
-    await host.createSession('cancel-owner', 'workspace');
-    await bindExternalSession(host.process.docs, {
-      engine: 'external',
-      userId: host.userId,
+    await createEngineSession(host, {
+      workspaceId: 'workspace',
+      sessionId: 'cancel-owner',
       agent: 'codex',
       project,
-      sessionId: 'cancel-owner',
-      workspaceId: 'workspace',
     });
-    const cancellable = await runtime.submit(
-      'cancel-owner',
-      'workspace',
-      '第一条待取消指令',
-      async () => true,
-    );
+    await host.submit('cancel-owner', '第一条待取消指令', 'danger-full-access');
+    await expect.poll(() => host.requests.list('cancel-owner').length, { timeout: 10000 }).toBe(1);
+    host.requests.answer('cancel-owner', host.requests.list('cancel-owner')[0]!.id, {
+      type: 'input',
+      outcome: 'answered',
+      choiceId: 'authorize-task',
+    });
     await expect
-      .poll(async () => (await runtime.getTask(cancellable.id, 'cancel-owner')).status)
+      .poll(async () => (await externalTasks(host, 'cancel-owner', 'workspace'))[0]?.status, {
+        timeout: 10000,
+      })
       .toBe('running');
-    const queued = await runtime.submit(
-      'cancel-owner',
-      'workspace',
-      '第二条排队指令',
-      async () => true,
-    );
-    expect(queued.queue).toHaveLength(1);
+    const cancellable = (await externalTasks(host, 'cancel-owner', 'workspace'))[0]!;
+    await host.submit('cancel-owner', '第二条排队指令', 'danger-full-access');
+    await expect
+      .poll(
+        async () =>
+          (await externalTask(host, cancellable.id, 'cancel-owner', 'workspace')).queue.length,
+        { timeout: 10000 },
+      )
+      .toBe(1);
     const runningMerge = await callTaskControl('running-merge', 'external-agent.merge', {
       sessionId: 'cancel-owner',
       workspaceId: 'workspace',
@@ -462,12 +481,17 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
     expect(cancelled.status).toBe('cancelled');
     expect(cancelled.queue).toEqual([]);
     expect(cancelled.settlements?.map((entry) => entry.status)).toContain('cancelled');
-    expect((await runtime.waitTask(task.id, 'owner')).status).toBe('completed');
-    expect((await runtime.readInbox('owner', 'workspace')).length).toBe(1);
+    await expect
+      .poll(async () => (await externalTask(host, task.id, 'owner', 'workspace')).status, {
+        timeout: 10000,
+      })
+      .toBe('completed');
     await host.submit('owner', '读取结果', 'danger-full-access');
     await expect.poll(() => host.sessions.require('owner').phase, { timeout: 10000 }).toBe('idle');
     expect(JSON.stringify(fixture.requests.at(-1)?.messages)).toContain('EXTERNAL_RESULT_PROOF');
-    expect(JSON.stringify(await runtime.readTaskLog(task))).not.toContain('TOPOS_SECRET_SENTINEL');
+    expect(JSON.stringify(await externalTaskLog(host, task))).not.toContain(
+      'TOPOS_SECRET_SENTINEL',
+    );
   } finally {
     releaseSecondRequest.resolve();
     await host.closePluginDataScopes();
@@ -477,7 +501,7 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
   }
 }, 40000);
 
-it('真实发行目录经 capability.set 停用并重新启用后，现存 scope 接入新 generation', async () => {
+it('真实发行目录经 plugin.set-enabled 停用并重新启用后，现存 scope 接入新 generation', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-capability-cycle-'));
   const host = new ToposHost({
     home,
@@ -488,29 +512,26 @@ it('真实发行目录经 capability.set 停用并重新启用后，现存 scope
   try {
     await host.createWorkspace('workspace', '工作空间');
     await host.createSession('owner', 'workspace');
-    const first = externalRuntimeFor(host);
-    await first.openSession('workspace', 'owner');
+    // 宿主不持有本插件的运行时：经 owner 的任务控制面探它在不在、换没换代。
+    await expect(externalTasks(host, 'owner', 'workspace')).resolves.toEqual([]);
 
     const disabled = await dispatchControl(host, {
       jsonrpc: '2.0',
       id: 31,
-      method: 'capability.set',
-      params: { id: 'external-agent', enabled: false },
+      method: 'plugin.set-enabled',
+      params: { pluginId: '@topos/plugin-external-agent', enabled: false },
     });
     expect(disabled).not.toHaveProperty('error');
-    expect(externalRuntimeIfOpen(host)).toBeUndefined();
-    await expect(first.openSession('workspace', 'late')).rejects.toThrow('已关闭');
+    await expect(externalTasks(host, 'owner', 'workspace')).rejects.toThrow();
 
     const enabled = await dispatchControl(host, {
       jsonrpc: '2.0',
       id: 32,
-      method: 'capability.set',
-      params: { id: 'external-agent', enabled: true },
+      method: 'plugin.set-enabled',
+      params: { pluginId: '@topos/plugin-external-agent', enabled: true },
     });
     expect(enabled).not.toHaveProperty('error');
-    const next = externalRuntimeFor(host);
-    expect(next.openSession).not.toBe(first.openSession);
-    await expect(next.openSession('workspace', 'owner')).resolves.toBeDefined();
+    await expect(externalTasks(host, 'owner', 'workspace')).resolves.toEqual([]);
   } finally {
     await host.closePluginDataScopes();
     await host.dispose();

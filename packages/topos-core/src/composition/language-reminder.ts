@@ -20,7 +20,7 @@
  * 存在的座次约束**，断言在 `test/composition/interceptor-order.test.ts` 末尾。
  *
  * 此处原本还写着「又必须在上下文估算（60）之前」——**那是编的**：估算挂在
- * `agent/request` 上（`@topos/plugin-context` 的 `pressure.ts`），这一条挂在
+ * `agent/request` 上（由提供它的插件挂载），这一条挂在
  * `agent/pre-step`，两个不同事件上的处理器之间 order 数字不产生任何先后关系，
  * 同一步里 pre-step 永远先跑。独立评审实测证伪：55→65 当时红 1 条，而红的正是那条
  * 写着这个约束的断言本身——把它从「三条注入」那张表里摘掉之后，55→65 与 55→80 都

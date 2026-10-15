@@ -80,12 +80,24 @@
       "appActions": [],
       "events": [
         {
-          "id": "subagent.report"
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1zdWJhZ2VudA.report"
         }
       ],
       "interceptors": [
         {
           "id": "subagent-agent-extension"
+        }
+      ],
+      "derivedSessions": [
+        {
+          "mark": "sub",
+          "attested": true
+        }
+      ],
+      "metrics": [
+        {
+          "key": "expert-dispatch",
+          "title": "Agent · 子代理"
         }
       ],
       "backgroundServices": [],
@@ -156,5 +168,12 @@
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
     "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api",
+      "@topos/plugin-work"
+    ]
   }
 }

@@ -10,15 +10,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  isImageArtifactRow,
-  splitImageArtifacts,
+  isImageFileRow,
+  splitImageFiles,
 } from '@/features/conversation/model/transcript/transcript-images.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 
 function row(id: string, name?: string, extra: Partial<GuiRow> = {}): GuiRow {
   return {
     id,
-    kind: 'artifact',
+    kind: 'file',
     seq: 1,
     ...(name === undefined ? {} : { name }),
     ...extra,
@@ -27,16 +27,16 @@ function row(id: string, name?: string, extra: Partial<GuiRow> = {}): GuiRow {
 
 describe('转录里的图片产物', () => {
   it('按名字认图，认不出的一律不当图', () => {
-    expect(isImageArtifactRow(row('a', 'page-99.png'))).toBe(true);
-    expect(isImageArtifactRow(row('b', 'shots/a.JPG'))).toBe(true);
-    expect(isImageArtifactRow(row('c', 'logo.svg'))).toBe(true);
-    expect(isImageArtifactRow(row('d', 'diagram.psd'))).toBe(false);
-    expect(isImageArtifactRow(row('e', 'report.md'))).toBe(false);
-    expect(isImageArtifactRow(row('f'))).toBe(false);
+    expect(isImageFileRow(row('a', 'page-99.png'))).toBe(true);
+    expect(isImageFileRow(row('b', 'shots/a.JPG'))).toBe(true);
+    expect(isImageFileRow(row('c', 'logo.svg'))).toBe(true);
+    expect(isImageFileRow(row('d', 'diagram.psd'))).toBe(false);
+    expect(isImageFileRow(row('e', 'report.md'))).toBe(false);
+    expect(isImageFileRow(row('f'))).toBe(false);
   });
 
   it('折叠行永远不是图——它代表的是"还有多少件没画"，不是一件产物', () => {
-    expect(isImageArtifactRow(row('g', 'x.png', { overflow: 4 }))).toBe(false);
+    expect(isImageFileRow(row('g', 'x.png', { overflow: 4 }))).toBe(false);
   });
 
   it('分流保序：图归图、其余归其余，各自内部次序不动', () => {
@@ -48,7 +48,7 @@ describe('转录里的图片产物', () => {
       row('5', 'c.png'),
     ];
 
-    const split = splitImageArtifacts(rows);
+    const split = splitImageFiles(rows);
 
     expect(split.images.map((each) => each.id)).toEqual(['1', '3', '5']);
     expect(split.others.map((each) => each.id)).toEqual(['2', '4']);

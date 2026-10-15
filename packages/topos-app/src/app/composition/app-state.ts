@@ -2,16 +2,13 @@ import { readFirstPaintHint } from '@/app/bootstrap/first-paint.js';
 import { withoutRequest, type UiSession } from '@/features/conversation/model/index.js';
 import { loadAppShortcuts } from '@/features/preferences/data/index.js';
 import type { PreferenceAction } from '@/features/preferences/model/index.js';
-import type { InstalledDesktopPet } from '@/features/preferences/model/index.js';
 import {
   DEFAULT_COMPOSER_SEND_SHORTCUT,
   type AppShortcuts,
   type ComposerSendShortcut,
 } from '@/features/preferences/model/index.js';
-import { readStandalonePetSnapshot } from '@/platform/desktop/standalone-pet-window.js';
 import { type Appearance } from '@/shared/theme/appearance-types.js';
 import { DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
-import { clampDesktopPetScale } from '@topos/plugin-desktop-pet/browser';
 import type { SandboxChoice } from '../../shared/lib/slash.js';
 import { NATIVE_SKIN, nativeSkinOf, type SkinManifest } from '../../shared/theme/skin.js';
 import type { MainRoute } from '../routing/nav.js';
@@ -32,10 +29,6 @@ export interface AppState {
   readonly codeSize: Appearance['codeSize'];
   readonly motion: Appearance['motion'];
   readonly fontSmoothing: Appearance['fontSmoothing'];
-  readonly petVisible: boolean;
-  readonly selectedPetId: string;
-  readonly petScale: number;
-  readonly pets: readonly InstalledDesktopPet[];
   readonly skin: SkinManifest;
   readonly skins: readonly SkinManifest[];
   readonly sessions: readonly UiSession[];
@@ -63,10 +56,6 @@ export interface AppState {
 
 export function initialState(): AppState {
   const firstPaint = readFirstPaintHint();
-  const previousPet =
-    typeof localStorage === 'undefined' ? undefined : readStandalonePetSnapshot(localStorage);
-  const initialPets: readonly InstalledDesktopPet[] =
-    previousPet?.pet?.origin === 'user' ? [{ ...previousPet.pet, origin: 'user' }] : [];
   return {
     currentSessionId: null,
     overlay: 'none',
@@ -88,10 +77,6 @@ export function initialState(): AppState {
     codeSize: DEFAULT_APPEARANCE.codeSize,
     motion: DEFAULT_APPEARANCE.motion,
     fontSmoothing: DEFAULT_APPEARANCE.fontSmoothing,
-    petVisible: firstPaint?.petVisible ?? previousPet?.visible ?? true,
-    selectedPetId: firstPaint?.selectedPetId ?? previousPet?.selectedPetId ?? 'mai-senpai',
-    petScale: firstPaint?.petScale ?? previousPet?.petScale ?? 1,
-    pets: initialPets,
     skin: NATIVE_SKIN,
     skins: [],
     sessions: [],
@@ -216,10 +201,6 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
   if (action.type === 'appearance') {
     return patchAppearance(state, action.appearance);
   }
-  const petState = reducePetPreferences(state, action);
-  if (petState !== undefined) {
-    return petState;
-  }
   if (action.type === 'skin') {
     return selectSkin(state, action.skin);
   }
@@ -248,19 +229,6 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
     return { ...state, appShortcuts: action.shortcuts };
   }
   return answerRequest(state, action);
-}
-
-function reducePetPreferences(state: AppState, action: AppAction): AppState | undefined {
-  if (action.type === 'pet-visibility') {
-    return { ...state, petVisible: action.visible };
-  }
-  if (action.type === 'pet-selection') {
-    return { ...state, selectedPetId: action.id };
-  }
-  if (action.type === 'pet-scale') {
-    return { ...state, petScale: clampDesktopPetScale(action.scale) };
-  }
-  return action.type === 'pets' ? { ...state, pets: action.pets } : undefined;
 }
 
 function answerRequest(state: AppState, action: AppAction): AppState {
@@ -332,7 +300,7 @@ function composePrompt(state: AppState, text: string, keepRoute: boolean): AppSt
  *
  * **但「落位」不是「切换」。** 启动时工作区从空串落到第一个可用的那个（宿主
  * `workspace.list` 回来之后），那不是用户换了视野，而是视野第一次有了值。把它也当成
- * 切换的话，用户一进来就被从他原来那一屏甩到起始页——实测形态是带 `route: 'library'`
+ * 切换的话，用户一进来就被从他原来那一屏甩到起始页——实测形态是带着「我的文件」那一页的路由
  * 启动，启动期那次落位当场把路由改回 `launchpad`，资料库根本没机会渲染。
  * 切到自己身上同理，是空操作。
  */
@@ -415,9 +383,6 @@ function hydrateAppearance(
     codeSize: appearance.codeSize ?? state.codeSize,
     motion: appearance.motion ?? state.motion,
     fontSmoothing: appearance.fontSmoothing ?? state.fontSmoothing,
-    petVisible: appearance.petVisible ?? state.petVisible,
-    selectedPetId: appearance.selectedPetId ?? state.selectedPetId,
-    petScale: appearance.petScale ?? state.petScale,
   };
 }
 

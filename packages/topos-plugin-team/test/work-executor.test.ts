@@ -1,4 +1,8 @@
+import { openSessionLog } from '@topos/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { MEMBER_STARTED_FRAME, MEMBER_STATUS_FRAME } from '@/protocol/member-frames';
+import { memberFramesOf } from './support/member-frames';
 
 import type { AgentConfig } from '@core/composition/agent';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
@@ -14,6 +18,7 @@ import {
   type WorkStore,
 } from '@topos/plugin-work';
 
+import { MEMBER_HISTORY_EVENT } from '@/member-history';
 import { createMemberRegistry, type MemberRegistry } from '@/member-registry';
 import { createTeamWorkExecutorProvider } from '@/work-executor';
 import { memberAssignee, type TeamConfig } from '@/types';
@@ -123,7 +128,7 @@ async function makeBench(
     transport,
     retry: { baseDelayMs: 0, sleep: async () => {} },
     events: (event) => {
-      if (startedEventFails && event.type === 'member.started') {
+      if (startedEventFails && memberFramesOf([event])[0]?.type === MEMBER_STARTED_FRAME) {
         throw new Error('成员启动事件出口失败');
       }
       if (event.type === 'notice') {
@@ -132,8 +137,9 @@ async function makeBench(
           level: event.level,
         });
       }
-      if (event.type === 'member.status' && event.status === 'failed') {
-        memberFailures.push(event.workItemId);
+      const frame = memberFramesOf([event])[0];
+      if (frame?.type === MEMBER_STATUS_FRAME && frame.status === 'failed') {
+        memberFailures.push(String(frame.workItemId));
       }
     },
     ...wiring({ team, work: { store: configuredStore } }),
@@ -435,6 +441,33 @@ describe('Team 成员工作执行体', () => {
       expect((await itemOf(bench!.store, 'w1'))?.status).toBe('done');
     });
     expect(bench.notices).toEqual([]);
+  });
+
+  it('真实成员执行体收尾时把历史卡封存进团长会话日志（回放靠它还原）', async () => {
+    bench = await makeBench(true);
+    await seed(bench.store, item('w1', '撰稿'));
+    expect(
+      (await bench.store.apply([{ kind: 'update', id: 'w1', status: 'in_progress' }])).ok,
+    ).toBe(true);
+    await bench.transport.arrived();
+    bench.transport.open('有效结论');
+
+    const run = bench.fixture.run;
+    await vi.waitFor(async () => {
+      const records = await openSessionLog({
+        store: run.session.workspace.events,
+        sessionId: run.session.sessionId,
+      }).records();
+      const history = records.filter(
+        (record) =>
+          record.value.type === 'extension' && record.value.extType === MEMBER_HISTORY_EVENT,
+      );
+      expect(history).toHaveLength(1);
+      expect(history[0]?.value).toMatchObject({
+        payload: { member: '撰稿', workItemId: 'w1', status: 'completed' },
+        uiPresentation: { kind: 'descriptor' },
+      });
+    });
   });
 
   it('缺少 experts 时回滚失败并释放该成员的执行名额', async () => {

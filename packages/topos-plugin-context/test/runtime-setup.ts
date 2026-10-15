@@ -1,34 +1,16 @@
-import {
-  registerExtensionReplayPayload,
-  registerModelVisibleEvent,
-  registerRunInterceptor,
-} from '@topos/core/extension';
+import { registerModelVisibleEvent, registerRunInterceptor } from '@topos/core/extension';
 
-import { memoryContextReplayPayload } from '@memory/display';
-import {
-  MEMORY_CONTEXT_EVENT,
-  projectMemoryContext,
-  type MemoryContextEvent,
-} from '@memory/events';
-import { MEMORY_RUN_INTERCEPTORS } from '@memory/register';
-import { WORK_INJECTED_EVENT, projectWorkInjected } from '@work/events';
 import { workInjectionInterceptor } from '@work/runtime';
 
-import { COMPACTION_SUMMARY_EVENT, projectCompactionSummary } from '@/events';
 import { CONTEXT_RUN_INTERCEPTORS } from '@/register';
 
-registerModelVisibleEvent(COMPACTION_SUMMARY_EVENT, projectCompactionSummary);
+import { RUN_SLOT_EVENT, projectRunSlot, type RunSlotEvent } from './support/run-slot';
+
 for (const interceptor of CONTEXT_RUN_INTERCEPTORS) {
   registerRunInterceptor(interceptor);
 }
 
-registerModelVisibleEvent<MemoryContextEvent>(MEMORY_CONTEXT_EVENT, projectMemoryContext);
-registerExtensionReplayPayload(MEMORY_CONTEXT_EVENT, (event) =>
-  memoryContextReplayPayload((event as MemoryContextEvent).payload),
-);
-for (const interceptor of MEMORY_RUN_INTERCEPTORS) {
-  registerRunInterceptor(interceptor);
-}
+registerModelVisibleEvent<RunSlotEvent>(RUN_SLOT_EVENT, projectRunSlot);
 
-registerModelVisibleEvent(WORK_INJECTED_EVENT, projectWorkInjected);
+// 工作项注入写入时内联封存模型投影（硬切 C4），不需要再登记投影器。
 registerRunInterceptor(workInjectionInterceptor);

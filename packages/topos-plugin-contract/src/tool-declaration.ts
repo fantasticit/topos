@@ -30,6 +30,35 @@ function rejectUnknown(
   }
 }
 
+/** 与 core `TOOL_SUBJECT_MAX_FIELDS` 同值；验收包断言两边一致。 */
+export const TOOL_SUBJECT_MAX_FIELDS = 4;
+const SUMMARY_FIELD = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
+
+/** 摘要规格只描述「从入参的哪几个顶层键取」，平台纯函数据此计算，不执行插件代码。 */
+function summaryOf(value: unknown, name: string) {
+  const summary = objectOf(value, name);
+  rejectUnknown(summary, ['from', 'fields'], name);
+  if (summary.from !== 'input') {
+    return fail(`${name}.from 必须是 input。`);
+  }
+  const fields = summary.fields;
+  if (
+    !Array.isArray(fields) ||
+    fields.length === 0 ||
+    fields.length > TOOL_SUBJECT_MAX_FIELDS ||
+    fields.some((field) => typeof field !== 'string' || !SUMMARY_FIELD.test(field)) ||
+    new Set(fields).size !== fields.length
+  ) {
+    return fail(
+      `${name}.fields 必须是 1–${String(TOOL_SUBJECT_MAX_FIELDS)} 个互不相同的顶层字段名。`,
+    );
+  }
+  return Object.freeze({
+    from: 'input' as const,
+    fields: Object.freeze([...(fields as string[])]) as unknown as readonly [string, ...string[]],
+  });
+}
+
 function toolOf(value: unknown, index: number): PluginToolDeclaration {
   const name = `toposPlugin.declares.tools[${index}]`;
   const raw = objectOf(value, name);
@@ -48,7 +77,7 @@ function toolOf(value: unknown, index: number): PluginToolDeclaration {
     return fail(`${name}.icon.kind 必须是 symbol。`);
   }
   const presentation = objectOf(raw.presentation, `${name}.presentation`);
-  rejectUnknown(presentation, ['kind', 'version', 'tone'], `${name}.presentation`);
+  rejectUnknown(presentation, ['kind', 'version', 'tone', 'summary'], `${name}.presentation`);
   if (presentation.kind !== 'descriptor' || presentation.version !== 1) {
     return fail(`${name}.presentation 必须是 descriptor v1。`);
   }
@@ -60,6 +89,9 @@ function toolOf(value: unknown, index: number): PluginToolDeclaration {
       kind: 'descriptor',
       version: 1,
       tone: stringOf(presentation.tone, `${name}.presentation.tone`),
+      ...(presentation.summary === undefined
+        ? {}
+        : { summary: summaryOf(presentation.summary, `${name}.presentation.summary`) }),
     }),
   });
 }

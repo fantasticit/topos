@@ -38,7 +38,7 @@ import type { AgentEnvelope } from '@/types.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
 
-const PLUGIN_EVENT_TYPE = 'topos.work.list';
+const PLUGIN_EVENT_TYPE = 'topos.notes.list';
 
 /** 一次照着产线形状走的插件事件：`extensionDisplayEvent` 造，`journal.event` 发。 */
 const pluginDriver: RunDriver = (host, submit) => {
@@ -47,7 +47,7 @@ const pluginDriver: RunDriver = (host, submit) => {
     submit.sessionId,
     journal.event(
       extensionDisplayEvent({
-        pluginId: 'topos.work',
+        pluginId: 'topos.notes',
         name: 'list',
         message: '任务清单：3 项',
         display: { kind: 'list', title: '任务清单' } as never,
@@ -126,7 +126,7 @@ describe('批量信封里的插件事件', () => {
     const journal = createServerJournal({ runId: 'replay-s' });
     const frame = journal.event(
       extensionDisplayEvent({
-        pluginId: 'topos.work',
+        pluginId: 'topos.notes',
         name: 'list',
         message: '任务清单：3 项',
         display: { kind: 'list', title: '任务清单' } as never,

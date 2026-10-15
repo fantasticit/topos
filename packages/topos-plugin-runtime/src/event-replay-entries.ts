@@ -5,6 +5,8 @@ import {
   type ReplayEntryContent,
 } from '@topos/core/observability';
 
+import { pluginKeyOf } from '@topos/plugin-contract';
+
 import { capturePluginContributionGenerationSnapshot } from './contribution-generation-snapshot.js';
 import type { PluginContributionRegistry } from './contribution-registry.js';
 
@@ -21,6 +23,21 @@ function replayEntryProjectorOf(value: unknown): EventReplayEntryProjector | und
   }
   const replayEntry = (value as Readonly<Record<string, unknown>>).replayEntry;
   return typeof replayEntry === 'function' ? (replayEntry as EventReplayEntryProjector) : undefined;
+}
+
+/**
+ * `presented` 条目的 owner 由平台按投影的注册者填写（G2 / U5）：插件自报的 owner 一律覆盖，
+ * 否则插件 A 的投影能把条目记到插件 B 名下。
+ */
+function ownedBy(
+  projector: EventReplayEntryProjector,
+  pluginId: string,
+): EventReplayEntryProjector {
+  const owner = pluginKeyOf(pluginId);
+  return (event) => {
+    const entry = projector(event);
+    return entry?.kind === 'presented' ? { ...entry, owner } : entry;
+  };
 }
 
 function eventTypeOf(event: SessionEvent): string {
@@ -61,7 +78,7 @@ export function capturePluginEventReplayEntrySnapshot(
       conflicts.add(record.id);
       continue;
     }
-    projectors.set(record.id, projector);
+    projectors.set(record.id, ownedBy(projector, record.plugin.id));
   }
   return (event: SessionEvent): ReplayEntryContent | undefined => {
     const eventType = eventTypeOf(event);

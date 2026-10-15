@@ -2,6 +2,11 @@ import { expect, it, vi } from 'vitest';
 import type { SessionContext, SessionEvent } from '@topos/core';
 import type { AgentEvent } from '@topos/core/protocol';
 import { createExternalPresentation, type ExternalTask, type TaskEvent } from '@/index.js';
+import {
+  EXTERNAL_PRESENTATION_EVENT,
+  EXTERNAL_RESULT_EVENT,
+  externalPresentedFrameOf,
+} from '@/session-events.js';
 
 function fixture() {
   const saved: SessionEvent[] = [];
@@ -31,16 +36,18 @@ function fixture() {
   } as unknown as SessionContext;
   const record = async (subject: ExternalTask, events: readonly AgentEvent[]) => {
     saved.push(
-      ...events.map((event): SessionEvent => ({
-        type: 'extension',
-        extType: 'topos.external-agent.frame',
-        at: 1,
-        payload: {
-          taskId: subject.id,
-          instructionId: subject.current?.id,
-          event,
-        },
-      })),
+      // 与平台呈现端口落盘的形状一致：一帧一条、封存 agent-events。
+      ...events.map(
+        (event): SessionEvent =>
+          ({
+            type: 'extension',
+            extType: EXTERNAL_PRESENTATION_EVENT,
+            at: 1,
+            payload: { taskId: subject.id, instructionId: subject.current?.id },
+            modelProjection: { version: 1, kind: 'none' },
+            uiPresentation: { version: 1, kind: 'agent-events', events: [event] },
+          }) as SessionEvent,
+      ),
     );
     emitted.push(...events);
   };
@@ -82,9 +89,10 @@ function fixture() {
     },
   };
   const frames = () =>
-    saved.flatMap((event) =>
-      event.type === 'extension' && event.payload.event ? [event.payload.event as AgentEvent] : [],
-    );
+    saved.flatMap((event) => {
+      const presented = externalPresentedFrameOf(event);
+      return presented === undefined ? [] : [presented.event];
+    });
   return { saved, emitted, published, forgetFiles, task, options, text, tool, frames };
 }
 
@@ -161,7 +169,7 @@ it('中断恢复不会把已投递的旧轮次再次生成为取消消息', asyn
   const f = fixture();
   f.saved.push({
     type: 'extension',
-    extType: 'topos.external-agent.result',
+    extType: EXTERNAL_RESULT_EVENT,
     at: 0,
     payload: {
       taskId: f.task.id,
@@ -203,9 +211,11 @@ it('轮次启动后只有思考分片也实时呈现，并按取消结算', asyn
   expect(f.emitted).toContainEqual(
     expect.objectContaining({
       payload: expect.objectContaining({
-        messageId: 'turn:__topos_state',
-        agent: 'Claude Code',
-        done: false,
+        speech: expect.objectContaining({
+          messageId: 'turn:__topos_state',
+          speaker: expect.objectContaining({ name: 'Claude Code' }),
+          done: false,
+        }),
       }),
     }),
   );
@@ -227,9 +237,11 @@ it('轮次启动后只有思考分片也实时呈现，并按取消结算', asyn
   expect(f.emitted).toContainEqual(
     expect.objectContaining({
       payload: expect.objectContaining({
-        channel: 'thinking',
-        text: 'EXTERNAL_THOUGHT',
-        done: false,
+        speech: expect.objectContaining({
+          channel: 'thinking',
+          text: 'EXTERNAL_THOUGHT',
+          done: false,
+        }),
       }),
     }),
   );
@@ -245,10 +257,12 @@ it('轮次启动后只有思考分片也实时呈现，并按取消结算', asyn
   expect(f.emitted).toContainEqual(
     expect.objectContaining({
       payload: expect.objectContaining({
-        channel: 'thinking',
-        text: 'EXTERNAL_THOUGHT',
-        done: true,
-        status: 'cancelled',
+        speech: expect.objectContaining({
+          channel: 'thinking',
+          text: 'EXTERNAL_THOUGHT',
+          done: true,
+          status: 'cancelled',
+        }),
       }),
     }),
   );
@@ -411,16 +425,18 @@ it('恢复思考事实幂等，并冻结只启动过的轮次身份', async () =
     .filter(
       (event) =>
         event.type === '$unknown' &&
-        (event.payload as { channel?: string; done?: boolean }).channel === 'thinking' &&
-        (event.payload as { done?: boolean }).done === true,
+        (event.payload as { speech?: { channel?: string } }).speech?.channel === 'thinking' &&
+        (event.payload as { speech?: { done?: boolean } }).speech?.done === true,
     );
   expect(thoughts).toHaveLength(1);
   expect(f.frames()).toContainEqual(
     expect.objectContaining({
       payload: expect.objectContaining({
-        messageId: 'turn:__topos_state',
-        done: true,
-        status: 'cancelled',
+        speech: expect.objectContaining({
+          messageId: 'turn:__topos_state',
+          done: true,
+          status: 'cancelled',
+        }),
       }),
     }),
   );

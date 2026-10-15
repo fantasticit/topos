@@ -11,7 +11,14 @@ function clientWith(reply: unknown = {}) {
     async (_method: string, _params?: Readonly<Record<string, unknown>>) => reply,
   );
   return {
-    client: { call, callControl, close: vi.fn() },
+    client: {
+      call,
+      callControl,
+      subscribe: vi.fn(() => () => undefined),
+      report: vi.fn(async () => undefined),
+      onInstances: vi.fn(() => () => undefined),
+      close: vi.fn(),
+    },
     call,
     callControl,
   };

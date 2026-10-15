@@ -14,10 +14,10 @@ const workspace = (relative: string): ComposerFile => ({
   origin: 'workspace',
 });
 
-const artifact = (id: string, name: string): ComposerFile => ({ id, name, origin: 'session' });
+const sessionFile = (id: string, name: string): ComposerFile => ({ id, name, origin: 'session' });
 
 describe('matchingFiles', () => {
-  const files = [workspace('报告.md'), workspace('照片/封面.png'), artifact('a1', 'notes.bin')];
+  const files = [workspace('报告.md'), workspace('照片/封面.png'), sessionFile('a1', 'notes.bin')];
 
   it('目录前缀不参与匹配——`uploads` 里的字母不该命中每一份', () => {
     // 这六个字母都在 `uploads/` 里。命中的必须只有名字里真有它们的那些。

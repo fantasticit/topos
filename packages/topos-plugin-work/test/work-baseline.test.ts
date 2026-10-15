@@ -13,7 +13,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { publishingWorkStore } from '@/publish';
-import type { WorkDeltaEvent } from '@core/protocol/index';
+import type { WorkDeltaEvent } from '@/wire/view';
+
+import { deltasOf } from './support/frames';
 import type { WorkApplyResult, WorkItem, WorkStore } from '@/index';
 
 function itemOf(id: string, title: string): WorkItem {
@@ -53,7 +55,10 @@ function collect(initial: readonly WorkItem[]): {
 } {
   const seen: WorkDeltaEvent[] = [];
   return {
-    store: publishingWorkStore({ store: fakeStore(initial), emit: (event) => seen.push(event) }),
+    store: publishingWorkStore({
+      store: fakeStore(initial),
+      emit: (event) => seen.push(...deltasOf([event])),
+    }),
     seen,
   };
 }

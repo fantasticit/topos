@@ -1,3 +1,4 @@
+import { EXTERNAL_RESULT_EVENT } from '@/session-events.js';
 import { expect, it } from 'vitest';
 import { readConversation } from '@/conversation-read.js';
 
@@ -23,7 +24,7 @@ it('一份结果的输入与回复落在分页两侧时，下一页仍能读到�
       seq: 19,
       value: {
         type: 'extension' as const,
-        extType: 'topos.external-agent.result',
+        extType: EXTERNAL_RESULT_EVENT,
         payload: { delivery: 'conversation', inputText: 'INPUT', bodyText: 'OUTPUT' },
       },
     },

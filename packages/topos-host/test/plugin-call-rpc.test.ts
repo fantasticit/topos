@@ -13,6 +13,7 @@ import { openWorkspace, withHost } from './support.js';
 
 function catalogOf(
   state: PluginRuntimeCatalogEntry['state'],
+  peerOnlyControls?: readonly string[],
 ): readonly PluginRuntimeCatalogEntry[] {
   return [
     {
@@ -34,6 +35,7 @@ function catalogOf(
           tools: [],
           prompts: [],
           controls: ['fixture.read'],
+          ...(peerOnlyControls === undefined ? {} : { peerOnlyControls }),
           surfaces: [
             {
               id: 'fixture-route',
@@ -98,7 +100,12 @@ describe('plugin.call', () => {
       );
     }
 
-    for (const value of [null, { methods: 'fixture.read', handle: vi.fn() }]) {
+    // 旧式贡献（不带平台 control 契约标记）一律不可用：它曾把整个宿主对象交给插件。
+    for (const value of [
+      null,
+      { methods: 'fixture.read', handle: vi.fn() },
+      { methods: ['fixture.read'], handle: vi.fn() },
+    ]) {
       const registry = createPluginContributionRegistry();
       registry.register(
         { id: '@fixture/control-owner', version: '1.0.0', generation: 1 },
@@ -119,7 +126,7 @@ describe('plugin.call', () => {
 
   it('只按插件归属和静态声明调用运行时注册的 control', async () => {
     const registry = createPluginContributionRegistry();
-    const handle = vi.fn(async (_host, method: string, params: Record<string, unknown>) => ({
+    const handle = vi.fn(async (_context, method: string, params: Record<string, unknown>) => ({
       method,
       value: params.value,
     }));
@@ -127,7 +134,7 @@ describe('plugin.call', () => {
       { id: '@fixture/control-owner', version: '1.0.0', generation: 1 },
       'control',
       'fixture.read',
-      { methods: ['fixture.read'], handle },
+      controlContribution(['fixture.read'], handle),
     );
 
     await withHost(
@@ -145,7 +152,9 @@ describe('plugin.call', () => {
           request('fixture.read', { value: 7 }, sessionToken),
         );
         expect(reply).toMatchObject({ result: { method: 'fixture.read', value: 7 } });
-        expect(handle).toHaveBeenCalledWith(host, 'fixture.read', { value: 7 });
+        expect(handle).toHaveBeenCalledWith(expect.anything(), 'fixture.read', { value: 7 });
+        // 交给插件的是收窄过的平台上下文，绝不是宿主对象本身。
+        expect(handle.mock.calls[0]?.[0]).not.toBe(host);
       },
       { pluginCatalog: catalogOf('active'), pluginContributions: registry },
     );
@@ -157,7 +166,7 @@ describe('plugin.call', () => {
       { id: '@fixture/other-owner', version: '1.0.0', generation: 1 },
       'control',
       'fixture.read',
-      { methods: ['fixture.read'], handle: vi.fn() },
+      controlContribution(['fixture.read'], vi.fn()),
     );
 
     await withHost(
@@ -187,13 +196,48 @@ describe('plugin.call', () => {
     );
   });
 
+  it('仅限插件间调用的方法拒绝经 plugin.call 直接调用，无论是否带界面会话', async () => {
+    const registry = createPluginContributionRegistry();
+    const handle = vi.fn(async () => ({ ok: true }));
+    registry.register(
+      { id: '@fixture/control-owner', version: '1.0.0', generation: 1 },
+      'control',
+      'fixture.read',
+      controlContribution(['fixture.read'], handle),
+    );
+
+    await withHost(
+      async (host) => {
+        const opened = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'plugin.surface.open',
+          params: { pluginId: '@fixture/control-owner', surfaceId: 'fixture-route' },
+        });
+        const sessionToken =
+          'result' in opened ? (opened.result as { sessionToken: string }).sessionToken : '';
+        expect(await dispatchControl(host, request('fixture.read'))).toMatchObject({
+          error: { data: { code: 'PLUGIN_CONTROL_PEER_ONLY' } },
+        });
+        expect(
+          await dispatchControl(host, request('fixture.read', {}, sessionToken)),
+        ).toMatchObject({ error: { data: { code: 'PLUGIN_CONTROL_PEER_ONLY' } } });
+        expect(handle).not.toHaveBeenCalled();
+      },
+      {
+        pluginCatalog: catalogOf('active', ['fixture.read']),
+        pluginContributions: registry,
+      },
+    );
+  });
+
   it('params 只接受对象，不把任意 wire 值交给插件', async () => {
     const registry = createPluginContributionRegistry();
     registry.register(
       { id: '@fixture/control-owner', version: '1.0.0', generation: 1 },
       'control',
       'fixture.read',
-      { methods: ['fixture.read'], handle: vi.fn() },
+      controlContribution(['fixture.read'], vi.fn()),
     );
     await withHost(
       async (host) => {

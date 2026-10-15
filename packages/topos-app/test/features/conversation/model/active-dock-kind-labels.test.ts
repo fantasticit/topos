@@ -1,86 +1,43 @@
 /**
- * **类别那一格的词，一个都不是这里新造的。**
+ * 活动面板的**类别词**从哪来。
  *
- * 卡片语法给三类各留了一格「这是什么」（`DockItem.kindLabel`）。它有两条约束，
- * 这份用例各钉一条：
- *
- *  1. **三类都填得出，且三类互不相同**——一格三类共用却分不开三类，等于没有这一格。
- *  2. **词是从既有的两张表逐字取的**，不是面板自己发明的第三份措辞
- *     （`active-dock.ts` 头一段的纪律原话：「面板不新造任何一个词」）。
- *     `member` 那一档尤其要紧：它必须与 `ASSIGNEE_LABELS['topos.team.member']`
- *     **逐字相同**，因为面板靠这两句话比对去重（成员项的执行者恒为「团队成员」，
- *     两格若一个写「成员」一个写「团队成员」，去重比不出来，同一张卡上会读到两遍）。
- *
- * 判据落在「两处对拍」而不是断言某个字面量（`topos/no-presentation-assertion`）：
- * 表里的词改了，这份用例跟着改，不会无理由地红；而其中一处漂了，它当场红。
+ * 通用活动行的类别词由插件描述符给（`activity.kindLabel`），平台不新造（硬切 C6 之后面板上
+ * 不再有任何一类由平台从措辞表取）。
  */
+import { unknownAgentEvent, type ServerFrame } from '@topos/core/protocol';
+import { pluginEventType } from '@topos/plugin-contract';
 import { describe, expect, it } from 'vitest';
 
 import { activeDockViewOf } from '@/features/conversation/model/activity/active-dock.js';
-import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
-import { ASSIGNEE_LABELS, PROCESS_KIND_LABELS } from '@/shared/lib/process-names.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import {
+  applyFrame,
+  emptyTranscript,
+} from '@/features/conversation/model/transcript/transcript-model.js';
 
-function rowOf(overrides: Partial<GuiRow> & Pick<GuiRow, 'id' | 'kind'>): GuiRow {
-  return { seq: 1, frozen: false, status: 'running', ...overrides };
-}
+describe('活动面板：类别词', () => {
+  it('通用活动行的类别词与状态原样取自描述符，平台不改写', () => {
+    const type = pluginEventType('@fixture/sync', 'activity');
+    const frame = {
+      v: 2,
+      runId: 'r1',
+      seq: 1,
+      ts: 1,
+      kind: 'event',
+      event: unknownAgentEvent(type, {
+        type,
+        display: {
+          title: '同步目录',
+          key: 'k1',
+          placement: 'activity',
+          activity: { kindLabel: '同步任务', status: 'blocked' },
+        },
+      }),
+    } as unknown as ServerFrame;
+    const item = activeDockViewOf(applyFrame(emptyTranscript(), frame).rows).items[0];
 
-function itemOf(overrides: Partial<WorkItemView> & { readonly id: string }): WorkItemView {
-  return {
-    title: `工作项 ${overrides.id}`,
-    status: 'in_progress',
-    scope: 'session',
-    assignee: 'self',
-    ...overrides,
-  };
-}
-
-/** 三类各一条，按 `activeDockViewOf` 里出现的顺序取回它们的 `kindLabel`。 */
-function labelsOfThreeKinds(): Record<string, string | undefined> {
-  const rows: readonly GuiRow[] = [
-    rowOf({ id: 'task-t1', kind: 'task', preview: '注册插件', status: 'in_progress' }),
-    rowOf({ id: 'subagent-s1', kind: 'subagent', name: 'researcher' }),
-    rowOf({ id: 'member::侦查手::m1', kind: 'member', name: '侦查手', expert: 'researcher' }),
-  ];
-  const items = activeDockViewOf(rows, []).items;
-  return Object.fromEntries(items.map((item) => [item.kind, item.kindLabel]));
-}
-
-describe('活动面板：三类的类别词', () => {
-  it('三类各填得出一格，且互不相同——分不开三类等于没有这一格', () => {
-    const labels = labelsOfThreeKinds();
-    const values = Object.values(labels);
-    expect(Object.keys(labels).sort()).toEqual(['member', 'subagent', 'task']);
-    expect(values.filter((value) => value !== undefined && value !== '')).toHaveLength(3);
-    expect(new Set(values).size).toBe(3);
-  });
-
-  it('子代理一档逐字取自 PROCESS_KIND_LABELS，不新造措辞', () => {
-    expect(labelsOfThreeKinds()['subagent']).toBe(PROCESS_KIND_LABELS['subagent']);
-  });
-
-  /**
-   * 这一条守的是**去重比得出来**：面板把类别与执行者两格逐字比对，重了就只留一格。
-   * 一旦这里退回 `PROCESS_KIND_LABELS.member`（「成员」），比对失效，成员卡上会同时
-   * 出现「成员」与「团队成员」。
-   */
-  it('团队成员那一档逐字等于执行者表里的同一句话', () => {
-    expect(labelsOfThreeKinds()['member']).toBe(ASSIGNEE_LABELS['topos.team.member']);
-  });
-
-  it('这条会话没建过行的那一档（只在工作项树上）同样填得出类别', () => {
-    const items = activeDockViewOf([], [itemOf({ id: 'w-9', scope: 'workspace' })]).items;
-    expect(items.map((item) => [item.kind, item.kindLabel])).toEqual([
-      ['task', labelsOfThreeKinds()['task']],
+    expect(item?.kind === 'activity' ? [item.kindLabel.full, item.status] : []).toEqual([
+      '同步任务',
+      'blocked',
     ]);
-  });
-
-  /**
-   * 状态那枚徽章的色调要按状态取（`taskToneOf`），因此派生层必须把**状态枚举**原样带上，
-   * 而不是只留一个中文词——从措辞反查颜色等于在界面层新建一张表。
-   */
-  it('状态枚举原样带出，供面板算徽章色调', () => {
-    const rows: readonly GuiRow[] = [rowOf({ id: 'task-t1', kind: 'task', status: 'blocked' })];
-    expect(activeDockViewOf(rows, []).items[0]?.status).toBe('blocked');
   });
 });

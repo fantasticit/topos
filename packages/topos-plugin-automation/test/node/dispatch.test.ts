@@ -72,7 +72,7 @@ function agentAccess() {
 it('只经标准 agent 端口创建会话、选择专家并提交运行', async () => {
   const runtime = await processContext();
   const ports = agentAccess();
-  const summon = { kind: 'expert' as const, id: 'reviewer' };
+  const summon = { provider: 'expert-package', id: 'reviewer' };
 
   await createAutomationDispatch({ runtime, userId: 'local', agent: ports.agent })(
     taskOf({ summon, modelProfileId: 'reasoning' }),

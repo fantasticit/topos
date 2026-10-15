@@ -26,7 +26,7 @@ const permissions: ProcessPermissionsV1 = {
   restart: { maxAttempts: 1, windowMs: 60_000 },
 };
 
-function catalog(source: 'bundled' | 'installed' = 'bundled'): ProcessAuthorizationCatalogEntryV1 {
+function catalog(): ProcessAuthorizationCatalogEntryV1 {
   return {
     manifest: {
       id: 'fixture.process',
@@ -54,7 +54,7 @@ function catalog(source: 'bundled' | 'installed' = 'bundled'): ProcessAuthorizat
       },
       contributions: {},
     } as unknown as ToposPluginManifest,
-    source,
+    source: 'bundled',
     digest: DIGEST,
     nativeCapabilities: ['process'],
     state: 'active',
@@ -117,6 +117,16 @@ describe('process policy broker', () => {
   it('只把四层交集内的 packaged launch 变成 backend 可接收的授权描述', () => {
     const result = authorize();
     expect(result).toMatchObject({ ok: true, authorized: { executable: grant.executable } });
+  });
+
+  it('可选依赖缺席而降级运行的那一代照常授权；未运行的状态一律 fail-closed', () => {
+    expect(authorize({ catalog: { ...catalog(), state: 'degraded' } }).ok).toBe(true);
+    for (const state of ['disabled', 'failed', 'unavailable', 'incompatible', 'pending']) {
+      expect(authorize({ catalog: { ...catalog(), state } })).toMatchObject({
+        ok: false,
+        code: 'plugin-inactive',
+      });
+    }
   });
 
   it.each([
@@ -298,7 +308,7 @@ describe('process policy broker', () => {
   });
 
   it('system executable 只接受用户确认的绝对路径和摘要精确绑定', () => {
-    const systemCatalog = catalog('installed');
+    const systemCatalog = catalog();
     const request = systemCatalog.manifest.runtime.nativeCapabilities?.[0];
     const systemManifest = {
       ...systemCatalog.manifest,

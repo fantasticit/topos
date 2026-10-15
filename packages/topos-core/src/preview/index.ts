@@ -10,7 +10,7 @@
  * 机检见 `test/preview/dependency-audit.test.ts`。
  */
 export type {
-  ArtifactPreview,
+  FilePreview,
   PreviewBlobReader,
   PreviewDegradeReason,
   PreviewDescriptor,

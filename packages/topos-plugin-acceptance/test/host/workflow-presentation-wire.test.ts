@@ -24,6 +24,8 @@ import { startOfficialPluginRuntimeFixture } from '../fixtures/official-plugin-r
 
 const SESSION_ID = 'workflow-presentation';
 const CALL_ID = 'workflow-list-call';
+const LOAD_CALL_ID = 'workflow-load-call';
+const LOAD_NAME = 'release-review';
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 function workflowListTransport(): ModelTransport {
@@ -38,6 +40,14 @@ function workflowListTransport(): ModelTransport {
         yield { type: 'tool_call_start', callId: CALL_ID, name: 'workflow_list' };
         yield { type: 'tool_call_input_delta', callId: CALL_ID, partialJson: '{}' };
         yield { type: 'tool_call_end', callId: CALL_ID };
+        // 流式入参：回执跟在 pending 首帧之后发出，那一刻入参还没到。
+        yield { type: 'tool_call_start', callId: LOAD_CALL_ID, name: 'workflow_load' };
+        yield {
+          type: 'tool_call_input_delta',
+          callId: LOAD_CALL_ID,
+          partialJson: JSON.stringify({ name: LOAD_NAME }),
+        };
+        yield { type: 'tool_call_end', callId: LOAD_CALL_ID };
         yield { type: 'stop', reason: 'tool_use' };
       } else {
         yield { type: 'text_delta', text: '完成' };
@@ -83,7 +93,7 @@ async function runToIdle(host: ToposHost, seen: AgentEnvelope[]): Promise<void> 
 }
 
 describe('Workflow 工具展示描述的持久纵切', () => {
-  it('真实 manifest 产生回执，runtime 撤销后历史仍从日志快照恢复 App/UI 身份', async () => {
+  it('真实 manifest 产生回执，runtime 撤销后历史仍从日志快照恢复 App/UI 身份与摘要', async () => {
     const plugins = await startOfficialPluginRuntimeFixture(
       new Set(['@topos/plugin-subagent', '@topos/plugin-work', '@topos/plugin-workflow']),
     );
@@ -116,6 +126,9 @@ describe('Workflow 工具展示描述的持久纵切', () => {
         tone: listDeclaration.presentation.tone,
         icon: listDeclaration.icon.name,
       };
+      const loadSummary = declarations.find((tool) => tool.id === 'workflow_load')?.presentation
+        ?.summary;
+      expect(loadSummary).toBeDefined();
 
       await withHost(
         async (host) => {
@@ -140,7 +153,21 @@ describe('Workflow 工具展示描述的持久纵切', () => {
               .filter((frame) => frame.kind === 'event')
               .map((frame) => toolPresentationReceiptOf(frame.event))
               .filter((receipt) => receipt?.callId === CALL_ID),
-          ).toContainEqual({ callId: CALL_ID, uiPresentation: expectedPresentation });
+          ).toContainEqual({
+            callId: CALL_ID,
+            owner: '@topos/plugin-workflow',
+            uiPresentation: expectedPresentation,
+          });
+          expect(
+            liveFrames
+              .filter((frame) => frame.kind === 'event')
+              .map((frame) => toolPresentationReceiptOf(frame.event))
+              .find((receipt) => receipt?.callId === LOAD_CALL_ID)?.uiPresentation.summary,
+          ).toEqual(loadSummary);
+          const liveTranscript = liveFrames.reduce(applyFrame, emptyTranscript());
+          expect(liveTranscript.rows.find((item) => item.callId === LOAD_CALL_ID)?.summary).toBe(
+            LOAD_NAME,
+          );
 
           const workspace = await host.workspaceOf('w1');
           const records = await openSessionLog({
@@ -163,6 +190,15 @@ describe('Workflow 工具展示描述的持久纵切', () => {
             targetSeq: expect.any(Number),
             targetDigest: expect.any(String),
           });
+          expect(
+            records
+              .map((record) =>
+                record.value.type === 'extension'
+                  ? toolPresentationReceiptOf(record.value.payload)
+                  : undefined,
+              )
+              .find((receipt) => receipt?.callId === LOAD_CALL_ID)?.uiPresentation.summary,
+          ).toEqual(loadSummary);
 
           await plugins.host.revoke();
           expect(
@@ -191,6 +227,10 @@ describe('Workflow 工具展示描述的持久纵切', () => {
             frozen: true,
             uiPresentation: expectedPresentation,
           });
+          // owner 已撤销：摘要只能来自日志里封存的规格 + 已记录入参。
+          expect(transcript.rows.find((item) => item.callId === LOAD_CALL_ID)?.summary).toBe(
+            LOAD_NAME,
+          );
           expect(processIdentityOf(row ?? { kind: 'tool' })).toEqual({
             label: expectedPresentation.title,
             tone: expectedPresentation.tone,

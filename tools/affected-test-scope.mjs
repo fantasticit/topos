@@ -29,7 +29,6 @@ export const SOURCE_AUDIT_TESTS = new Map([
     [
       'test/shared/lib/tool-labels.test.ts',
       'test/shared/lib/plugin-display-vocabulary.test.ts',
-      'test/features/capabilities/ui/kernel-plugin-registers-parity.test.ts',
       'test/integration/user-stop-reason-single-source.test.ts',
       'test/integration/vite-plugin-host.test.ts',
     ],
@@ -64,11 +63,6 @@ const ASSET_AUDIT_TESTS = new Map([
     // 内置技能的目录名就是 `skill list` 里的那一行。
     'packages/topos-plugin-skill/assets/skills/',
     [['@topos/cli', ['test/commands/skill.test.ts']]],
-  ],
-  [
-    // 桌宠高帧资产由插件持有，应用的字节级图集用例跨包审计它们。
-    'packages/topos-plugin-desktop-pet/assets/pets/',
-    [['@topos/app', ['test/assets/pets/builtin-atlas.test.ts']]],
   ],
   [
     // 预制专家的正文要走完六段才到模型，宿主那条用例咬着正文里的一句。

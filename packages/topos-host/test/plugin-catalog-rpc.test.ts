@@ -17,15 +17,19 @@ const catalog: readonly PluginRuntimeCatalogEntry[] = [
         title: '目录夹具',
         description: '证明宿主只投影公共插件契约。',
         defaultEnabled: true,
-        dependencies: [],
+        dependencies: [{ id: '@fixture/base', range: '^1.0.0', required: false }],
         requires: [],
         modelSlots: [],
       },
       declares: {
         tools: [],
         prompts: [],
-        controls: [],
+        controls: ['fixture.list', 'fixture.read'],
         topics: ['fixture.changed'],
+        fileSources: [
+          { id: 'files', title: '夹具文件', list: 'fixture.list', read: 'fixture.read' },
+        ],
+        mentionSources: [{ id: 'people', title: '夹具候选', hint: '候选', list: 'fixture.list' }],
         surfaces: [
           {
             id: 'fixture-workspace',
@@ -83,12 +87,19 @@ describe('plugin.list', () => {
               source: 'bundled',
               state: 'active',
               capability: {
+                key: 'catalog-surface',
                 title: '目录夹具',
                 description: '证明宿主只投影公共插件契约。',
                 icon: null,
               },
-              controls: [],
+              controls: ['fixture.list', 'fixture.read'],
               topics: ['fixture.changed'],
+              fileSources: [
+                { id: 'files', title: '夹具文件', list: 'fixture.list', read: 'fixture.read' },
+              ],
+              mentionSources: [
+                { id: 'people', title: '夹具候选', hint: '候选', list: 'fixture.list' },
+              ],
               surfaces: [
                 {
                   id: 'fixture-workspace',
@@ -107,6 +118,8 @@ describe('plugin.list', () => {
                   lifecycle: 'runtime',
                 },
               ],
+              dependencies: ['@fixture/base'],
+              enablement: { enabled: true, selfEnabled: true, activation: 'next-run' },
             },
           ],
         });

@@ -59,6 +59,27 @@ describe('插件顶层命令分派', () => {
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({ argv: ['one', 'two'] }));
   });
 
+  it('每轮工作目录的进程附件只按命令的 exact owner 签发；不提供签发器时命令拿不到它', async () => {
+    const registry = createPluginContributionRegistry();
+    const seen: unknown[] = [];
+    registry.register(plugin, 'cli-command', 'example', {
+      execute: (invocation: { processRuns?: unknown }) => {
+        seen.push(invocation.processRuns);
+        return 0;
+      },
+    });
+    const provider = { open: vi.fn() };
+    const processRunsFor = vi.fn(() => provider);
+
+    await dispatchPluginCliCommand(['example'], captureCliPluginGeneration(registry), context, {
+      processRunsFor,
+    });
+    await dispatchPluginCliCommand(['example'], captureCliPluginGeneration(registry), context);
+
+    expect(processRunsFor.mock.calls).toEqual([[plugin]]);
+    expect(seen).toEqual([provider, undefined]);
+  });
+
   it('缺省 ceiling/grant 为空时，插件命令拿到的 process access 始终拒绝', async () => {
     const registry = createPluginContributionRegistry();
     registry.register(plugin, 'cli-command', 'example', {
@@ -100,5 +121,38 @@ describe('插件顶层命令分派', () => {
     ).resolves.toBe(7);
     expect(capturedIdentity).toMatchObject({ plugin, kind: 'run' });
     expect(() => capturedScope?.assertActive()).toThrow('已失效');
+  });
+  it('所属插件代排空时中止在途命令并等它结束；之后兑现的退出码报告为结果未知', async () => {
+    const registry = createPluginContributionRegistry();
+    let release!: (code: number) => void;
+    let observed: AbortSignal | undefined;
+    registry.register(plugin, 'cli-command', 'example', {
+      execute: (invocation: { readonly signal?: AbortSignal }) => {
+        observed = invocation.signal;
+        return new Promise<number>((resolve) => {
+          release = resolve;
+        });
+      },
+    });
+    const generation = captureCliPluginGeneration(registry);
+    const running = dispatchPluginCliCommand(['example'], generation, context)!.then(
+      () => undefined,
+      (error: unknown) => (error as { readonly code?: string }).code,
+    );
+    await vi.waitFor(() => expect(observed).toBeDefined());
+
+    let drained = false;
+    const draining = registry.drain(plugin).then(() => {
+      drained = true;
+    });
+    expect(observed?.aborted).toBe(true);
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
+    expect(drained).toBe(false);
+
+    release(0);
+    await draining;
+    await expect(running).resolves.toBe('PLUGIN_CONTROL_OUTCOME_UNKNOWN');
   });
 });

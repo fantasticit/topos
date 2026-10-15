@@ -6,13 +6,7 @@ import {
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
 
-import {
-  LEGACY_MEMORY_INJECTED_EVENT,
-  MEMORY_CONTEXT_EVENT,
-  legacyMemoryInjectedReplayEntry,
-  memoryContextReplayEntry,
-  projectMemoryContext,
-} from './events.js';
+import { MEMORY_CONTEXT_EVENT, memoryContextReplayEntry, projectMemoryContext } from './events.js';
 import { memoryPromptDir } from './index.js';
 import { MEMORY_RUN_INTERCEPTORS, memoryToolExtension } from './register.js';
 import { MEMORY_PROMPT_FLAG } from './runtime.js';
@@ -21,6 +15,7 @@ import { WORK_EXECUTOR_SLOT } from '@topos/plugin-work';
 import { memoryProposalWorkExecutorProvider } from './proposal-work-provider.js';
 import { MEMORY_CONTROL_METHODS, memoryControl } from './node/control.js';
 import { createMemoryProposalOwner } from './proposal-owner.js';
+import { MEMORY_SETTINGS_SURFACE } from './settings-surface.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -42,9 +37,6 @@ const plugin: ToposPluginModule = Object.freeze({
         replayEntry: memoryContextReplayEntry,
       }),
     );
-    registrar.register('event', LEGACY_MEMORY_INJECTED_EVENT, {
-      replayEntry: legacyMemoryInjectedReplayEntry,
-    });
     for (const interceptor of MEMORY_RUN_INTERCEPTORS) {
       registrar.register('interceptor', interceptor.id, runInterceptorContribution(interceptor));
     }
@@ -54,6 +46,15 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const method of MEMORY_CONTROL_METHODS) {
       registrar.register('control', method, memoryControl);
     }
+    registrar.register(
+      'surface',
+      MEMORY_SETTINGS_SURFACE.id,
+      Object.freeze({
+        definition: MEMORY_SETTINGS_SURFACE,
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountPluginSurface',
+      }),
+    );
   },
 });
 

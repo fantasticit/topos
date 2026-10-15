@@ -7,7 +7,8 @@ import { initialState } from '@/app/composition/app-state.js';
 import { bootstrapHost } from '@/app/composition/host-commands.js';
 import { emptyLive, reduceLive } from '@/app/composition/live-state.js';
 
-import { createFakeHost } from '../fake-host.js';
+import { createFakeHost, FAKE_FILE_METHODS } from '../fake-host.js';
+import { FILE_OWNER } from '@/../test/fixtures/file-frames';
 
 afterEach(() => {
   cleanup();
@@ -162,7 +163,7 @@ describe('界面接线宿主', () => {
       type: 'frame',
       sessionId,
       frame: {
-        v: 1,
+        v: 2,
         runId: 'r1',
         seq: 1,
         ts: 1,
@@ -223,7 +224,7 @@ describe('界面接线宿主', () => {
       type: 'frame',
       sessionId: 's1',
       frame: {
-        v: 1,
+        v: 2,
         runId: 'r1',
         seq: 1,
         ts: 1,
@@ -346,9 +347,8 @@ describe('bootstrap 解析', () => {
 });
 
 describe('控制面响应解析', () => {
-  it('忽略残缺行并保留合法工作区/会话/模型/资料库', async () => {
+  it('忽略残缺行并保留合法工作区/会话/模型', async () => {
     const { ensureWorkspace } = await import('@/features/workspaces/data/workspace-commands.js');
-    const { loadAllArtifacts } = await import('@/features/library/data/library-commands.js');
     const { modelListOf } = await import('@/features/models/data/model-list.js');
     const { startSession } = await import('@/features/conversation/data/session-commands.js');
     const host = createFakeHost();
@@ -392,12 +392,6 @@ describe('控制面响应解析', () => {
           ],
         };
       }
-      if (method === 'plugin.call' && params?.method === 'library.search-all') {
-        return [
-          { id: 'a1', name: 'n', kind: 'blob', status: 'cleaned', bytes: 3, createdAt: 1 },
-          9,
-        ];
-      }
       if (method === 'expert.list') {
         return ['alpha', 2];
       }
@@ -413,15 +407,6 @@ describe('控制面响应解析', () => {
       state.modelChannels[0]?.apiKeySet,
       state.models[0]?.available,
     ]).toEqual(['w1', 'sx', true, false]);
-    /*
-     * **资料库那一栏单问一次。**
-     *
-     * 启动路径不再顺手拉一份全量（那一次实测答出 32532 行、13.4 MB，且在开场没有任何
-     * 消费者，见 `library-on-demand.test.tsx`）。而这条用例要守的是**逐字段重建**——
-     * 残缺行整条丢掉、合法行原样留下——那件事发生在 `asLibrary` 里，与谁在什么时候
-     * 调它无关。所以判据照旧，只是不再假装它发生在开场那几问里。
-     */
-    expect((await loadAllArtifacts(host)).rows.map((row) => row.status)).toEqual(['cleaned']);
     const selected = await ensureWorkspace(host, 'w1', state.workspaces);
     const session = await startSession(host, selected.id);
     const models = modelListOf({ currentId: 'p1', profiles: [{ id: 'p1' }] });
@@ -468,14 +453,15 @@ describe('会话订阅与产物接在 App 上', () => {
     expect(host.attached).toEqual(['sa']);
   });
 
-  it('同时只问这条任务自己那几件产物，且把会话带给宿主', async () => {
+  it('同时只问这条任务自己那几份文件，且带着 owner 与会话问文件来源', async () => {
     const host = await openFirstSession();
 
     await waitUntil(() =>
       host.calls.some(
         (item) =>
           item.method === 'plugin.call' &&
-          item.params?.method === 'library.search-all' &&
+          item.params?.pluginId === FILE_OWNER &&
+          item.params?.method === FAKE_FILE_METHODS.list &&
           (item.params.params as Record<string, unknown> | undefined)?.sessionId === 'sa',
       ),
     );
@@ -484,7 +470,7 @@ describe('会话订阅与产物接在 App 上', () => {
       host.calls.filter(
         (item) =>
           item.method === 'plugin.call' &&
-          item.params?.method === 'library.search-all' &&
+          item.params?.method === FAKE_FILE_METHODS.list &&
           (item.params.params as Record<string, unknown> | undefined)?.sessionId === undefined,
       ),
     ).toEqual([]);

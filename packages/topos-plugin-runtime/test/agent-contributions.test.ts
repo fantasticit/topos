@@ -1,4 +1,4 @@
-import type { ToolExtension } from '@topos/core';
+import type { Tool, ToolExtension } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import {
@@ -307,7 +307,6 @@ describe('agent contributions', () => {
     ).toEqual([]);
     expect(materializePluginModelBindingSlots(registry, enabled)).toEqual({
       ownerBound: new Set(),
-      legacy: new Set(),
     });
     expect(resolve).not.toHaveBeenCalled();
     expect(factory).not.toHaveBeenCalled();
@@ -339,15 +338,15 @@ describe('agent contributions', () => {
     expect(
       materializeAgentContributions(registry, enabled, undefined, { resolve }).toolExtensions,
     ).toEqual([]);
+    // 新 generation 只在 manifest 声明了槽、没登记 owner-bound 贡献：不得回落进任何解析集合。
     expect(materializePluginModelBindingSlots(registry, enabled)).toEqual({
       ownerBound: new Set(),
-      legacy: new Set(['new.slot']),
     });
     expect(resolve).not.toHaveBeenCalled();
     expect(factory).not.toHaveBeenCalled();
   });
 
-  it('legacy 槽投影排除 owner-bound 槽且不识别插件包名', async () => {
+  it('manifest 声明却没有 owner-bound 贡献认领的槽 fail-closed，且不识别插件包名', async () => {
     const registry = createPluginContributionRegistry();
     const plugin = { id: '@fixture/arbitrary-model-owner', version: '1.0.0', generation: 1 };
     registry.beginActivation(
@@ -365,11 +364,10 @@ describe('agent contributions', () => {
 
     const slots = materializePluginModelBindingSlots(registry);
 
-    expect([...slots.ownerBound]).toEqual(['owned.slot']);
-    expect([...slots.legacy]).toEqual(['legacy.slot']);
+    expect(slots).toEqual({ ownerBound: new Set(['owned.slot']) });
   });
 
-  it('运行贡献显式消费的 manifest 槽进入 owner-bound 而不再泄漏给 legacy facade', async () => {
+  it('运行贡献显式消费的 manifest 槽进入 owner-bound，未消费的槽不进入任何集合', async () => {
     const registry = createPluginContributionRegistry();
     const plugin = { id: '@fixture/run-model-owner', version: '1.0.0', generation: 1 };
     registry.beginActivation(
@@ -393,8 +391,7 @@ describe('agent contributions', () => {
 
     const slots = materializePluginModelBindingSlots(registry);
 
-    expect([...slots.ownerBound]).toEqual(['run.embedding', 'run.organizer']);
-    expect([...slots.legacy]).toEqual(['legacy.slot']);
+    expect(slots).toEqual({ ownerBound: new Set(['run.embedding', 'run.organizer']) });
   });
 
   it('运行贡献不能把未由同 owner manifest 声明的槽放进辅助调用面', async () => {
@@ -414,7 +411,7 @@ describe('agent contributions', () => {
     );
   });
 
-  it('停用或撤销的运行贡献不投影辅助槽，manifest 未被贡献消费的槽保持 legacy', async () => {
+  it('停用或撤销的运行贡献不投影辅助槽，manifest 未被贡献消费的槽 fail-closed', async () => {
     const registry = createPluginContributionRegistry();
     const plugin = { id: '@fixture/run-model-disabled', version: '1.0.0', generation: 1 };
     registry.beginActivation(
@@ -431,17 +428,14 @@ describe('agent contributions', () => {
 
     expect(materializePluginModelBindingSlots(registry, new Set())).toEqual({
       ownerBound: new Set(),
-      legacy: new Set(),
     });
     expect(materializePluginModelBindingSlots(registry)).toEqual({
       ownerBound: new Set(['consumed.slot']),
-      legacy: new Set(['manifest-only.slot']),
     });
 
     await registry.drain(plugin);
     expect(materializePluginModelBindingSlots(registry)).toEqual({
       ownerBound: new Set(),
-      legacy: new Set(),
     });
   });
 
@@ -587,6 +581,47 @@ describe('agent contributions', () => {
     const [extension] = materializeAgentContributions(registry).toolExtensions;
 
     expect(() => extension?.({} as never)).toThrow('PLUGIN_TOOL_DESCRIPTOR_MISMATCH');
+  });
+
+  it('摘要规格随 manifest descriptor 封进工具展示，运行时自报不一致即拒绝', () => {
+    const plugin = { id: '@fixture/summary', version: '1.0.0', generation: 1 };
+    const summary = { from: 'input' as const, fields: ['alpha', 'beta'] as [string, ...string[]] };
+    const descriptor = {
+      id: 'declared',
+      title: '合成工具',
+      icon: { kind: 'symbol' as const, name: 'plug' },
+      presentation: { kind: 'descriptor' as const, version: 1 as const, tone: 'cyan', summary },
+    };
+    const extensionOf = (uiPresentation?: Tool['uiPresentation']) => {
+      const registry = createPluginContributionRegistry();
+      registry.register(
+        plugin,
+        'tool',
+        'declared',
+        toolExtensionContribution(() => [
+          {
+            name: 'declared',
+            description: '已声明',
+            inputSchema: { type: 'object', properties: {} },
+            ...(uiPresentation === undefined ? {} : { uiPresentation }),
+            execute: async () => ({ ok: true, output: '完成' }),
+          },
+        ]),
+        descriptor,
+      );
+      const [extension] = materializeAgentContributions(registry).toolExtensions;
+      return () => extension?.({} as never)[0];
+    };
+    const base = { title: descriptor.title, icon: 'plug', tone: 'cyan' };
+
+    expect(extensionOf()()).toMatchObject({ uiPresentation: { ...base, summary } });
+    expect(extensionOf({ ...base, summary })()).toMatchObject({
+      uiPresentation: { ...base, summary },
+    });
+    expect(extensionOf({ ...base, summary: { from: 'input', fields: ['beta', 'alpha'] } })).toThrow(
+      'PLUGIN_TOOL_DESCRIPTOR_MISMATCH',
+    );
+    expect(extensionOf(base)).toThrow('PLUGIN_TOOL_DESCRIPTOR_MISMATCH');
   });
 
   it('AgentExtension 工具同样由 manifest 注入 owner 与展示 descriptor', () => {

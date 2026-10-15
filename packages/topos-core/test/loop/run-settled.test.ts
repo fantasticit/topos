@@ -72,7 +72,7 @@ describe('会话日志里的运行收场记录', () => {
   /**
    * **总和不是单次**：`usage.inputTokens` 是每一步的累加，工具循环每一步重发整段历史，
    * 二十步就是二十倍。上下文插件曾拿总和当"一次请求吃下了多少"去证伪窗口配置
-   * （`topos-plugin-context` 的 `limit-sanity.ts`），`peakInputTokens` 是给它的正确那个数。
+   * （窗口配置的一致性检查），`peakInputTokens` 是给它的正确那个数。
    */
   it('多步运行记下单次请求的最大输入量，含缓存，且不等于各步之和', async () => {
     fixture = await makeLoopFixture([

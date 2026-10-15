@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>应用主题设置入口归位</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --canvas: #f3f4f6;
+        --surface: #ffffff;
+        --subtle: #f7f7f8;
+        --active: #eceef1;
+        --line: #dfe2e6;
+        --text: #17191c;
+        --muted: #60656d;
+        --accent: #1268d3;
+        --danger: #a53b36;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 32px;
+        background: var(--canvas);
+        color: var(--text);
+        font: 14px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+      }
+      h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+      .meta { margin: 4px 0 24px; color: var(--muted); }
+      .layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); gap: 22px; }
+      .label { margin: 0 0 8px; font-size: 13px; font-weight: 650; }
+      .settings, .plugins {
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--surface);
+      }
+      .settings { min-height: 570px; display: grid; grid-template-columns: 226px 1fr; }
+      nav { padding: 24px 14px; background: var(--subtle); border-right: 1px solid var(--line); }
+      .group { margin: 17px 10px 6px; color: var(--muted); font-size: 12px; font-weight: 650; }
+      .group:first-child { margin-top: 0; }
+      .nav-item { padding: 9px 12px; border-radius: 9px; font-weight: 560; }
+      .nav-item.active { background: var(--active); }
+      main { padding: 28px 30px; }
+      main h2 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+      main > p { margin: 4px 0 24px; color: var(--muted); }
+      .theme-section { padding: 22px 0; border-top: 1px solid var(--line); }
+      .theme-section h3 { margin: 0 0 5px; font-size: 15px; }
+      .theme-section p { margin: 0; color: var(--muted); }
+      .swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+      .swatch { height: 92px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; display: flex; align-items: end; font-weight: 620; }
+      .swatch.active { outline: 2px solid var(--text); outline-offset: -3px; }
+      .plugins { padding: 18px; }
+      .plugins h2 { margin: 0; font-size: 18px; }
+      .plugins > p { margin: 3px 0 16px; color: var(--muted); }
+      .plugin-row { display: grid; grid-template-columns: 48px 1fr auto; gap: 14px; align-items: center; padding: 16px 0; border-top: 1px solid var(--line); }
+      .icon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; background: var(--active); font-size: 20px; }
+      .name { font-weight: 660; }
+      .desc { color: var(--muted); }
+      .state { color: var(--muted); white-space: nowrap; }
+      .removed { margin-top: 20px; padding: 13px 14px; border: 1px dashed var(--danger); border-radius: 12px; color: var(--danger); }
+      .removed strong { display: block; color: var(--text); }
+      .arrow { margin-right: 7px; font-size: 17px; }
+      @media (max-width: 820px) {
+        body { padding: 18px; }
+        .layout { grid-template-columns: 1fr; }
+        .settings { grid-template-columns: 1fr; }
+        nav { display: flex; gap: 6px; overflow: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px; }
+        .group { display: none; }
+        .nav-item { white-space: nowrap; }
+        .swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>应用主题设置入口归位</h1>
+    <p class="meta">S-THEME-01 · v1 · 2026-10-12 · 插件按协议注册，全局设置统一承载</p>
+    <div class="layout">
+      <section>
+        <p class="label">保留：设置 › 偏好设置 › 外观</p>
+        <div class="settings">
+          <nav aria-label="设置导航">
+            <div class="group">偏好设置</div>
+            <div class="nav-item">通用</div>
+            <div class="nav-item">快捷键</div>
+            <div class="nav-item active">外观</div>
+            <div class="group">模型与能力</div>
+            <div class="nav-item">模型</div>
+            <div class="group">数据与安全</div>
+            <div class="nav-item">安全中心</div>
+            <div class="nav-item">诊断</div>
+          </nav>
+          <main>
+            <h2>外观</h2>
+            <p>主题、壁纸、字体与动效</p>
+            <div class="theme-section">
+              <h3>主题</h3>
+              <p>选择适合当前工作环境的界面风格。</p>
+              <div class="swatches">
+                <div class="swatch">清晰</div>
+                <div class="swatch">纸张</div>
+                <div class="swatch active">墨水</div>
+                <div class="swatch">石墨</div>
+              </div>
+            </div>
+            <div class="theme-section">
+              <h3>字体与动效</h3>
+              <p>设置界面字号、代码字体和减少动态效果。</p>
+            </div>
+          </main>
+        </div>
+      </section>
+      <section>
+        <p class="label">插件页：保留插件状态，删除重复设置入口</p>
+        <div class="plugins">
+          <h2>内置插件</h2>
+          <p>随应用一同提供的基础能力。</p>
+          <div class="plugin-row">
+            <div class="icon">A</div>
+            <div>
+              <div class="name">应用主题</div>
+              <div class="desc">管理主题包、主视觉和排版设置。</div>
+            </div>
+            <div class="state">固定启用</div>
+          </div>
+          <div class="plugin-row">
+            <div class="icon">定</div>
+            <div>
+              <div class="name">定时任务</div>
+              <div class="desc">按计划执行后台任务。</div>
+            </div>
+            <div class="state">已启用</div>
+          </div>
+          <div class="removed">
+            <strong><span class="arrow">×</span>不再显示「打开设置」</strong>
+            主题设置只有全局设置中的一个入口，不再打开第二层弹窗。
+          </div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

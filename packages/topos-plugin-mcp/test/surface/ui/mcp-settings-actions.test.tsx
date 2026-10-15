@@ -74,6 +74,41 @@ describe('MCP 服务操作', () => {
     await waitFor(() => expect(target.remove).toHaveBeenCalledWith('remote'));
   });
 
+  /*
+   * 承载本界面的外层由 ui-api 客户端收起：它把没被 `preventDefault` / `stopPropagation` 认领的
+   * Esc 转成 `surface.dismiss`。这里用同一判据、排在队尾的监听代表那一路。
+   */
+  it('「更多」弹出层开着时 Esc 只收起它并认领；再按 Esc 才轮到外层', async () => {
+    const user = userEvent.setup();
+    const target = targetOf();
+    render(<McpCenter port={target.port} />);
+    await waitFor(() => expect(document.querySelector('[data-mcp-more="remote"]')).not.toBeNull());
+    const more = document.querySelector<HTMLElement>('[data-mcp-more="remote"]')!;
+    await user.click(more);
+    await waitFor(() => expect(more.getAttribute('aria-expanded')).toBe('true'));
+
+    const dismissed: string[] = [];
+    const platformDismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.cancelBubble) {
+        dismissed.push('outer');
+      }
+    };
+    window.addEventListener('keydown', platformDismiss);
+    // 焦点先移进弹出层（键盘用户 Tab 进去的样子），收起后应回到触发它的按钮。
+    document.querySelector<HTMLElement>('[data-mcp-edit="remote"]')?.focus();
+    try {
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(more.getAttribute('aria-expanded')).toBe('false'));
+      expect(dismissed).toEqual([]);
+      expect(document.activeElement).toBe(more);
+
+      await user.keyboard('{Escape}');
+      expect(dismissed).toEqual(['outer']);
+    } finally {
+      window.removeEventListener('keydown', platformDismiss);
+    }
+  });
+
   it('工具页支持重新发现，并可按层级返回服务详情和列表', async () => {
     const user = userEvent.setup();
     const target = targetOf();

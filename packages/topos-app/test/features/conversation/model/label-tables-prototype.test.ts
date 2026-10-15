@@ -2,10 +2,9 @@
  * **措辞表的键全部来自不可信输入，因此一个都不许沿原型链查。**
  *
  * `process-names.ts` 里那三张表都是对象字面量，于是它们带着 `Object.prototype`。
- * 三处查表的键各有各的来源，没有一处是本端产出的：
+ * 两处查表的键各有各的来源，没有一处是本端产出的：
  *
  *  - 工具名由模型 / 外部工具提供方给（`toolLabelOf`）；
- *  - `assignee` 在协议里是**不透明字符串**（`assigneeLabelOf`）；
  *  - `WorkBlockedView.kind` 同样是不透明分类，且 `transcript-work.ts` 对它**零校验**
  *    （`typeof === 'string'` 就收）。
  *
@@ -19,7 +18,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { assigneeLabelOf, blockedReasonLabelOf, toolLabelOf } from '@/shared/lib/process-names.js';
+import { blockedReasonLabelOf, toolLabelOf } from '@/shared/lib/process-names.js';
 
 /** `Object.prototype` 上拿得到东西的那几个键。`__proto__` 是 getter，同样不该命中。 */
 const PROTOTYPE_KEYS = [
@@ -47,17 +46,15 @@ describe('措辞表不沿原型链查', () => {
    * 少了这一条，`toolLabelOf('toString')` 返回的是一个函数——而返回类型写着 `string`，
    * 编译器一个字都不会说。
    */
-  it('工具名与执行者：原型链上的键原样返回，不是一个函数', () => {
+  it('工具名：原型链上的键原样返回，不是一个函数', () => {
     for (const key of PROTOTYPE_KEYS) {
       expect(toolLabelOf(key), key).toBe(key);
-      expect(assigneeLabelOf(key), key).toBe(key);
     }
   });
 
   /** 钉住这一组真的在测东西：正常的键仍然查得到，且不等于键本身。 */
   it('正常的键照查不误', () => {
     expect(toolLabelOf('Read')).not.toBe('Read');
-    expect(assigneeLabelOf('job')).not.toBe('job');
     expect(blockedReasonLabelOf('awaiting-user')).not.toBe(blockedReasonLabelOf(STRANGER));
   });
 });

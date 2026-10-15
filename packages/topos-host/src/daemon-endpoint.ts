@@ -11,7 +11,6 @@
  *
  * 这里从前落的是**控制面的长期令牌**，而那把令牌是控制面**全部方法**的权限：
  * `session.submit`（任意提示词 → 任意工具）、`model.channel.upsert`（改端点 → 把密钥外发到别处）、
- * `plugin.kernel.approve`（内核级插件授信，**那道闸防的正是"模型给自己装插件"**）、
  * `session.takeover`、`host.shutdown`。
  *
  * **现在落的是一次性引导凭据**（`bootstrap-credential.ts`）：兑一次换成会话凭证，

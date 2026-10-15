@@ -25,20 +25,6 @@ function printed(events: readonly ViewEvent[], ascii = true): readonly string[] 
   return lines;
 }
 
-it('历史产物只陈述事实，不嵌入可能已经不可用的命令', () => {
-  const event: ViewEvent = {
-    kind: 'artifact-published',
-    id: 'a1',
-    name: 'report.md',
-    category: 'document',
-    bytes: 3,
-    labels: [],
-    excerpt: undefined,
-  };
-
-  expect(plainLine(event, true)).not.toContain('topos artifact get');
-});
-
 const SUMMARY = {
   inputTokens: 3,
   outputTokens: 4,
@@ -672,42 +658,6 @@ describe('符号降级', () => {
 });
 
 /**
- * 产出的行内呈现（tasks 9.3）。
- *
- * 非交互模式同样要给出取回命令：管道对面的人照样要把东西拿到手，
- * 而"去查文档"是这条链上最容易断掉的一环。
- */
-describe('产出行', () => {
-  function artifact(id: string, name: string, bytes: number): ViewEvent {
-    return {
-      kind: 'artifact-published',
-      id,
-      name,
-      category: 'document',
-      bytes,
-      labels: [],
-      excerpt: undefined,
-    };
-  }
-
-  it('产出行保留名称与大小，但不嵌入可能失效的插件命令', () => {
-    const lines = printed([artifact('a3f9c1', 'report.md', 2_517_000)]);
-
-    const text = lines.join('\n');
-    expect(text).toContain('report.md');
-    expect(text).toContain('2.4 MB');
-    expect(text).not.toContain('topos artifact get');
-  });
-
-  it('取代事件也留下一行，不会被悄悄丢掉', () => {
-    const lines = printed([{ kind: 'artifact-superseded', id: 'old', by: 'new' }]);
-
-    expect(lines.join('\n')).toContain('old');
-    expect(lines.join('\n')).toContain('new');
-  });
-});
-
-/**
  * **多行正文的提示，码另起一行。**
  *
  * `withDetail` 用两个空格把码贴在整条的末尾，这在单行提示上没问题——全仓此前每一条
@@ -718,7 +668,7 @@ describe('产出行', () => {
  * 或"永远不挪"都能蒙混过去。
  */
 describe('多行正文的提示', () => {
-  const CODE = 'subagent.report';
+  const CODE = 'fixture.note';
 
   function note(text: string): ViewEvent {
     return { kind: 'note', level: 'info', text, code: CODE };
@@ -736,5 +686,58 @@ describe('多行正文的提示', () => {
 
     expect(line.includes('\n')).toBe(false);
     expect(line.endsWith(CODE)).toBe(true);
+  });
+});
+
+describe('纯文本模式的回执摘要规格', () => {
+  const subjectOf = (input: unknown) =>
+    typeof input === 'object' && input !== null && 'alpha' in input
+      ? String((input as { alpha: unknown }).alpha)
+      : undefined;
+  const presentation: ViewEvent = {
+    kind: 'tool-presentation',
+    runId: 'run-a',
+    callId: 'spec-call',
+    identity: { title: 'Spec title', tone: 'neutral', icon: 'spark' },
+    subjectOf,
+  };
+  const started: ViewEvent = {
+    kind: 'tool-started',
+    runId: 'run-a',
+    callId: 'spec-call',
+    name: 'synthetic.tool',
+    category: 'other',
+    detail: 'generic detail',
+    subjectInput: { alpha: 'owner subject' },
+  };
+  const finished: ViewEvent = {
+    kind: 'tool-finished',
+    runId: 'run-a',
+    callId: 'spec-call',
+    name: 'synthetic.tool',
+    category: 'other',
+    outcome: 'ok',
+    durationMs: undefined,
+    detail: undefined,
+  };
+  const runStarted: ViewEvent = { kind: 'run-started', runId: 'run-a', sessionId: 'session' };
+
+  it('回执先到：开始行按规格摆摘要，不用通用摘要', () => {
+    const lines = printed([runStarted, presentation, started, finished]);
+
+    expect(lines).toContain('▶ Spec title  owner subject');
+    expect(lines.join('\n')).not.toContain('generic detail');
+  });
+
+  it('开始行已落后回执才到：补的那一行带上规格摘要', async () => {
+    const lines: string[] = [];
+    const printer = createPlainPrinter((line) => lines.push(line), true);
+    printer.handle(runStarted);
+    printer.handle(started);
+    await Promise.resolve();
+    printer.handle(presentation);
+    printer.handle(finished);
+
+    expect(lines).toContain('▶ Spec title  owner subject');
   });
 });

@@ -1,0 +1,1496 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>活动摘要与卡片标记初稿 v1</title>
+    <!--
+      S-APP-07（U6 条目标记 mark）/ S-APP-08（U7 活动摘要 activity）· UX 初稿 v1 · 2026-10-08 · 状态：初稿。
+      配色一律引真实的 tokens.css，零颜色字面量（rules/ux-design-principles.md §6.2）；图标为
+      @phosphor-icons/react regular 字重的原始路径（与 App 同一套图标库），以 <symbol> 内联。
+      暗色档由 :root[data-scheme='dark'] 驱动：?scheme=dark 切换；?narrow=1 切到 390px 窄窗口版式。
+      渲染脚本见同目录 render-activity-mark.mjs。全部内容均为示例数据。
+    -->
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      const query = new URLSearchParams(location.search);
+      if (query.get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+      if (query.get('narrow') === '1') {
+        document.documentElement.dataset.narrow = 'true';
+      }
+    </script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 40px 36px 48px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: var(--font);
+        font-size: var(--fs-md);
+        line-height: 1.5;
+      }
+
+      .page {
+        width: 1368px;
+        margin: 0 auto;
+      }
+
+      .title-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 8px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: var(--fs-2xl);
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+
+      .meta {
+        font-size: var(--fs-xs);
+        color: hsl(var(--subtle));
+      }
+
+      .lede {
+        max-width: 92ch;
+        margin: 0 0 28px;
+        font-size: var(--fs-sm);
+        color: var(--conversation-secondary);
+      }
+
+      .board {
+        display: grid;
+        gap: 28px;
+      }
+
+      .screen {
+        padding: 24px 26px 26px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+      }
+
+      .screen-head {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        margin-bottom: 4px;
+      }
+
+      .screen-id {
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        color: hsl(var(--tone-blue));
+        font-variant-numeric: tabular-nums;
+      }
+
+      h2 {
+        margin: 0;
+        font-size: var(--fs-lg);
+        font-weight: 620;
+      }
+
+      .screen-note {
+        max-width: 110ch;
+        margin: 0 0 18px;
+        font-size: var(--fs-xs);
+        color: var(--conversation-secondary);
+      }
+
+      .cols {
+        display: grid;
+        gap: 24px;
+        align-items: start;
+      }
+
+      .cols-2 {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
+
+      .cols-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .cols-dock {
+        grid-template-columns: repeat(3, 316px) minmax(0, 1fr);
+      }
+
+      .stage {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .stage-label {
+        margin: 0;
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        color: hsl(var(--foreground) / 0.72);
+      }
+
+      .stage-label small {
+        font-weight: 400;
+        color: hsl(var(--subtle));
+      }
+
+      .surface {
+        padding: 16px 18px;
+        border-radius: var(--radius-card);
+        background: hsl(var(--background));
+      }
+
+      .notes {
+        margin: 0;
+        padding-left: 18px;
+        font-size: var(--fs-xs);
+        line-height: 1.6;
+        color: var(--conversation-secondary);
+      }
+
+      .notes li + li {
+        margin-top: 4px;
+      }
+
+      .notes b {
+        color: hsl(var(--foreground));
+        font-weight: 600;
+      }
+
+      svg.i {
+        display: block;
+        width: 14px;
+        height: 14px;
+        fill: currentColor;
+      }
+
+      svg.i.sm {
+        width: 13px;
+        height: 13px;
+      }
+
+      /* ---------- 闭集表 ---------- */
+      table.set {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: var(--fs-xs);
+      }
+
+      table.set th,
+      table.set td {
+        padding: 8px 10px;
+        border-bottom: 1px solid hsl(var(--border));
+        text-align: left;
+        vertical-align: middle;
+      }
+
+      table.set th {
+        font-weight: 600;
+        color: hsl(var(--subtle));
+      }
+
+      table.set code {
+        font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+        font-size: 0.95em;
+      }
+
+      .glyph {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: hsl(var(--tone));
+      }
+
+      .glyph.muted {
+        color: hsl(var(--foreground) / 0.45);
+      }
+
+      .proposal {
+        color: hsl(var(--subtle));
+      }
+
+      /* ---------- 转录卡（ProcessShell 版式复刻） ---------- */
+      .shell-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 2px 0;
+        font-size: var(--fs-sm);
+        color: var(--conversation-secondary);
+      }
+
+      .shell-head .state {
+        font-size: var(--fs-xs);
+        color: hsl(var(--foreground) / 0.55);
+      }
+
+      .shell-head .tag {
+        height: 20px;
+        padding: 0 7px;
+        border-radius: var(--radius-chip);
+        background: hsl(var(--muted));
+        font-size: var(--fs-xs);
+        line-height: 20px;
+        color: hsl(var(--foreground) / 0.8);
+      }
+
+      .shell-head .caret {
+        transform: rotate(-90deg);
+      }
+
+      .shell-body {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin: 6px 0 0 7px;
+        padding-left: 14px;
+        border-left: 1px solid hsl(var(--border));
+      }
+
+      .task {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 8px;
+        border-left: 2px solid transparent;
+        border-radius: var(--radius-chip);
+        font-size: var(--fs-sm);
+        line-height: 1.5;
+      }
+
+      .task .mark {
+        display: inline-flex;
+        flex-shrink: 0;
+        width: 13px;
+        align-items: center;
+        color: hsl(var(--tone));
+      }
+
+      .task .label {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        line-height: 1.45;
+        word-break: break-word;
+      }
+
+      .task .chip {
+        flex-shrink: 0;
+        height: 22px;
+        padding: 0 7px;
+        border-radius: var(--radius-chip);
+        background: hsl(var(--tone) / 0.14);
+        font-size: var(--fs-xs);
+        line-height: 22px;
+        color: hsl(var(--tone));
+      }
+
+      .task .word {
+        flex-shrink: 0;
+        font-size: var(--fs-xs);
+        color: hsl(var(--foreground) / 0.55);
+      }
+
+      .task[data-mark='blocked'] .word,
+      .task[data-mark='failed'] .word {
+        color: hsl(var(--tone));
+      }
+
+      .task[data-mark='done'] .label,
+      .task[data-mark='failed'] .label,
+      .task[data-mark='stopped'] .label {
+        color: hsl(var(--foreground) / 0.45);
+      }
+
+      .task[data-mark='stopped'] .mark {
+        color: hsl(var(--foreground) / 0.45);
+      }
+
+      .task[data-focus='true'] {
+        border-left-color: hsl(var(--tone));
+        background: hsl(var(--tone) / 0.06);
+      }
+
+      .task[data-focus='true'] .label {
+        font-weight: 600;
+      }
+
+      /* 现状通用条目：带色带。用于对照「没有 mark 时的条目」。 */
+      .task.generic[data-tone] {
+        border-left-color: hsl(var(--tone) / 0.55);
+      }
+
+      .task .mark.empty {
+        visibility: hidden;
+      }
+
+      .task .meta-wrap {
+        display: contents;
+      }
+
+      .spin {
+        animation: spin 1.2s linear infinite;
+      }
+
+      .frozen .spin,
+      .reduced .spin {
+        animation: none;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .spin {
+          animation: none;
+        }
+      }
+
+      .footnote {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin: 6px 0 0 8px;
+        font-size: var(--fs-2xs);
+        line-height: 1.5;
+        color: hsl(var(--foreground) / 0.55);
+      }
+
+      .link {
+        border: 0;
+        padding: 0;
+        background: none;
+        font: inherit;
+        color: hsl(var(--tone-blue));
+        cursor: pointer;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+
+      .focus-demo {
+        outline: var(--focus-ring);
+        outline-offset: 2px;
+        border-radius: 4px;
+      }
+
+      /* ---------- 活动面板（ActiveDock 版式复刻） ---------- */
+      .dock {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        width: 284px;
+        padding: 12px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+        box-shadow: var(--shadow-md);
+      }
+
+      .dock-head {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 0 2px 10px;
+        border-bottom: 1px solid hsl(var(--border));
+      }
+
+      .dock-title-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 22px;
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        color: hsl(var(--foreground) / 0.72);
+      }
+
+      .dock-title-row svg {
+        color: hsl(var(--subtle));
+      }
+
+      .progress {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+        font-variant-numeric: tabular-nums;
+      }
+
+      .track {
+        flex: 1;
+        height: 4px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--muted));
+        overflow: hidden;
+      }
+
+      .fill {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: hsl(var(--foreground));
+      }
+
+      .dock-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .dcard {
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        overflow: hidden;
+      }
+
+      .dbtn {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 10px 12px;
+        font-size: var(--fs-xs);
+      }
+
+      .avatar {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: var(--radius-chip);
+        background: hsl(var(--tone) / 0.14);
+        color: hsl(var(--tone));
+      }
+
+      .avatar svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      .dtext {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+      }
+
+      .dtitle {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        word-break: break-word;
+        font-size: var(--fs-sm);
+        font-weight: 560;
+        line-height: 1.35;
+      }
+
+      .dmeta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+      }
+
+      .dmeta .count {
+        font-variant-numeric: tabular-nums;
+        color: hsl(var(--foreground) / 0.72);
+      }
+
+      .dmeta .sep {
+        color: hsl(var(--foreground) / 0.3);
+      }
+
+      .pill {
+        flex-shrink: 0;
+        height: 22px;
+        padding: 0 8px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--tone) / 0.12);
+        font-size: var(--fs-2xs);
+        line-height: 22px;
+        color: hsl(var(--tone));
+      }
+
+      .ddetail {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 0 10px 8px 22px;
+        font-size: var(--fs-2xs);
+        line-height: 1.4;
+        color: hsl(var(--foreground) / 0.55);
+      }
+
+      .ddetail .hook {
+        flex-shrink: 0;
+        width: 12px;
+        height: 9px;
+        border-left: 1px solid hsl(var(--foreground) / 0.25);
+        border-bottom: 1px solid hsl(var(--foreground) / 0.25);
+        border-bottom-left-radius: 3px;
+      }
+
+      .ddetail span:last-child {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+      }
+
+      .dmissing {
+        margin: 0 10px 8px;
+        padding: 5px 8px;
+        border-radius: var(--radius-chip);
+        background: hsl(var(--tone) / 0.1);
+        font-size: var(--fs-2xs);
+        line-height: 1.4;
+        color: hsl(var(--tone));
+      }
+
+      .overflow-line {
+        padding: 2px 4px 0;
+        font-size: var(--fs-2xs);
+        line-height: 1.5;
+        color: hsl(var(--foreground) / 0.55);
+      }
+
+      .dock-foot {
+        padding: 8px 2px 0;
+        border-top: 1px solid hsl(var(--border));
+        font-size: var(--fs-2xs);
+        line-height: 1.5;
+        color: hsl(var(--foreground) / 0.55);
+      }
+
+      .callout {
+        display: grid;
+        grid-template-columns: 22px minmax(0, 1fr);
+        gap: 4px 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: var(--fs-xs);
+        color: var(--conversation-secondary);
+      }
+
+      .callout .n {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        border-radius: var(--radius-pill);
+        border: 1px solid hsl(var(--foreground) / 0.3);
+        font-size: var(--fs-2xs);
+        font-variant-numeric: tabular-nums;
+        color: hsl(var(--foreground) / 0.72);
+      }
+
+      .pin {
+        position: relative;
+      }
+
+      .anatomy .dbtn {
+        padding-top: 22px;
+      }
+
+      .anatomy .dmeta {
+        gap: 14px;
+        margin-top: 8px;
+      }
+
+      .anatomy .ddetail {
+        padding-top: 10px;
+      }
+
+      .pin::after {
+        content: attr(data-pin);
+        position: absolute;
+        top: -15px;
+        left: -4px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        border-radius: var(--radius-pill);
+        border: 1px solid hsl(var(--foreground) / 0.3);
+        background: hsl(var(--card));
+        font-size: 10px;
+        line-height: 1;
+        color: hsl(var(--foreground) / 0.72);
+      }
+
+      /* ---------- 运动三帧 ---------- */
+      .frames {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .frame {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .frame .dcard.entering {
+        opacity: 0.55;
+        clip-path: inset(0 0 45% 0);
+        margin-bottom: -26px;
+      }
+
+      .frame .dcard.leaving {
+        opacity: 0.4;
+        clip-path: inset(0 0 55% 0);
+        margin-bottom: -32px;
+      }
+
+      .frame-cap {
+        font-size: var(--fs-2xs);
+        line-height: 1.5;
+        color: hsl(var(--subtle));
+      }
+
+      .ghost {
+        border-style: dashed;
+      }
+
+      .narrow-only {
+        display: none;
+      }
+
+      /* ---------- 窄窗口 390px ---------- */
+      :root[data-narrow='true'] body {
+        padding: 16px;
+      }
+
+      :root[data-narrow='true'] .page {
+        width: 100%;
+      }
+
+      :root[data-narrow='true'] .board,
+      :root[data-narrow='true'] .lede {
+        display: none;
+      }
+
+      :root[data-narrow='true'] .narrow-only {
+        display: grid;
+        gap: 18px;
+      }
+
+      :root[data-narrow='true'] .title-row {
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      :root[data-narrow='true'] h1 {
+        font-size: var(--fs-lg);
+      }
+
+      .narrow-only .dock {
+        width: 100%;
+      }
+
+      .narrow-only .task.has-chips {
+        flex-wrap: wrap;
+        row-gap: 2px;
+      }
+
+      .narrow-only .task.has-chips .label {
+        flex-basis: calc(100% - 21px);
+      }
+
+      .narrow-only .task.has-chips .meta-wrap {
+        display: flex;
+        flex-basis: 100%;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        padding-left: 21px;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        align-self: flex-end;
+        height: 36px;
+        padding: 0 11px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-pill);
+        background: hsl(var(--card));
+        box-shadow: var(--shadow-md);
+        font-size: var(--fs-xs);
+      }
+
+      .badge .num {
+        padding: 0 6px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--foreground));
+        color: hsl(var(--background));
+        font-size: var(--fs-2xs);
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="i-check" viewBox="0 0 256 256"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z" /></symbol>
+      <symbol id="i-notch" viewBox="0 0 256 256"><path d="M232,128a104,104,0,0,1-208,0c0-41,23.81-78.36,60.66-95.27a8,8,0,0,1,6.68,14.54C60.15,61.59,40,93.27,40,128a88,88,0,0,0,176,0c0-34.73-20.15-66.41-51.34-80.73a8,8,0,0,1,6.68-14.54C208.19,49.64,232,87,232,128Z" /></symbol>
+      <symbol id="i-warning" viewBox="0 0 256 256"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z" /></symbol>
+      <symbol id="i-warncircle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm-8-80V80a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,172Z" /></symbol>
+      <symbol id="i-dashed" viewBox="0 0 256 256"><path d="M96.26,37.05A8,8,0,0,1,102,27.29a104.11,104.11,0,0,1,52,0,8,8,0,0,1-2,15.75,8.15,8.15,0,0,1-2-.26,88.09,88.09,0,0,0-44,0A8,8,0,0,1,96.26,37.05ZM53.79,55.14a104.05,104.05,0,0,0-26,45,8,8,0,0,0,15.42,4.27,88,88,0,0,1,22-38.09A8,8,0,0,0,53.79,55.14ZM43.21,151.55a8,8,0,1,0-15.42,4.28,104.12,104.12,0,0,0,26,45,8,8,0,0,0,11.41-11.22A88.14,88.14,0,0,1,43.21,151.55ZM150,213.22a88,88,0,0,1-44,0,8,8,0,1,0-4,15.49,104.11,104.11,0,0,0,52,0,8,8,0,0,0-4-15.49ZM222.65,146a8,8,0,0,0-9.85,5.58,87.91,87.91,0,0,1-22,38.08,8,8,0,1,0,11.42,11.21,104,104,0,0,0,26-45A8,8,0,0,0,222.65,146Zm-9.86-41.54a8,8,0,0,0,15.42-4.28,104,104,0,0,0-26-45,8,8,0,1,0-11.41,11.22A88,88,0,0,1,212.79,104.45Z" /></symbol>
+      <symbol id="i-prohibit" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm88,104a87.56,87.56,0,0,1-20.41,56.28L71.72,60.4A88,88,0,0,1,216,128ZM40,128A87.56,87.56,0,0,1,60.41,71.72L184.28,195.6A88,88,0,0,1,40,128Z" /></symbol>
+      <symbol id="i-listchecks" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H128a8,8,0,0,1,0-16h88A8,8,0,0,1,224,128ZM128,72h88a8,8,0,0,0,0-16H128a8,8,0,0,0,0,16Zm88,112H128a8,8,0,0,0,0,16h88a8,8,0,0,0,0-16ZM82.34,42.34,56,68.69,45.66,58.34A8,8,0,0,0,34.34,69.66l16,16a8,8,0,0,0,11.32,0l32-32A8,8,0,0,0,82.34,42.34Zm0,64L56,132.69,45.66,122.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Zm0,64L56,196.69,45.66,186.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Z" /></symbol>
+      <symbol id="i-binoculars" viewBox="0 0 256 256"><path d="M237.2,151.87v0a47.1,47.1,0,0,0-2.35-5.45L193.26,51.8a7.82,7.82,0,0,0-1.66-2.44,32,32,0,0,0-45.26,0A8,8,0,0,0,144,55V80H112V55a8,8,0,0,0-2.34-5.66,32,32,0,0,0-45.26,0,7.82,7.82,0,0,0-1.66,2.44L21.15,146.4a47.1,47.1,0,0,0-2.35,5.45v0A48,48,0,1,0,112,168V96h32v72a48,48,0,1,0,93.2-16.13ZM76.71,59.75a16,16,0,0,1,19.29-1v73.51a47.9,47.9,0,0,0-46.79-9.92ZM64,200a32,32,0,1,1,32-32A32,32,0,0,1,64,200ZM160,58.74a16,16,0,0,1,19.29,1l27.5,62.58A47.9,47.9,0,0,0,160,132.25ZM192,200a32,32,0,1,1,32-32A32,32,0,0,1,192,200Z" /></symbol>
+      <symbol id="i-caret" viewBox="0 0 256 256"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z" /></symbol>
+    </svg>
+    <div class="page">
+      <div class="title-row">
+        <h1>活动摘要与卡片标记</h1>
+        <span class="meta">S-APP-07 / S-APP-08 · UX 初稿 v1 · 2026-10-08 · 状态：初稿（未经用户确认）</span>
+      </div>
+      <p class="lede">
+        U6 <b>条目标记</b>（展示描述符条目上的 <code>mark</code>）与 U7 <b>活动摘要</b>（描述符上的 <code>activity</code>，由活动面板通用投影）。
+        迁移后工作项、子代理、团队三类现有卡片与活动行<b>视觉等价</b>（对照同目录 <code>ux-activity-mark-v1-baseline-*.png</code>）；本稿只设计通用化后新增的状态：
+        插件停用、未知取值、多个插件并存、长文本与无障碍。标记与状态徽章的颜色<b>只由闭集取值决定</b>，插件不能指定颜色。
+      </p>
+
+      <div class="board">
+        <!-- ===================== S-APP-07a/b ===================== -->
+        <section class="screen" data-capture="mark">
+          <div class="screen-head">
+            <span class="screen-id">S-APP-07a · 07b</span>
+            <h2>条目标记：闭集与迁移后的清单卡</h2>
+          </div>
+          <p class="screen-note">
+            标记是条目「当下处于哪一档」的唯一判据：图形、色调、状态字颜色与读屏名都从同一个取值查表得出。左表是建议闭集；右侧是工作项清单卡改由通用条目渲染后的样子——与现状逐项相同（对照基线 cards）。
+          </p>
+          <div class="cols cols-2">
+            <div class="stage">
+              <p class="stage-label">07a 建议闭集 <small>六个取值，缺席 = 不画标记</small></p>
+              <table class="set">
+                <thead>
+                  <tr>
+                    <th>取值</th>
+                    <th>图形（等价现状）</th>
+                    <th>色调</th>
+                    <th>缺省读屏名</th>
+                    <th>标题</th>
+                    <th>建议修正（待裁决）</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>done</code></td>
+                    <td><span class="glyph" data-tone="green"><svg class="i sm"><use href="#i-check" /></svg>对勾</span></td>
+                    <td>green</td>
+                    <td>已完成</td>
+                    <td>淡化</td>
+                    <td class="proposal">—</td>
+                  </tr>
+                  <tr>
+                    <td><code>running</code></td>
+                    <td><span class="glyph" data-tone="blue"><svg class="i sm spin"><use href="#i-notch" /></svg>缺口圆，旋转</span></td>
+                    <td>blue</td>
+                    <td>运行中</td>
+                    <td>常规</td>
+                    <td class="proposal">—</td>
+                  </tr>
+                  <tr>
+                    <td><code>pending</code></td>
+                    <td><span class="glyph" data-tone="slate"><svg class="i sm spin"><use href="#i-notch" /></svg>缺口圆，旋转</span></td>
+                    <td>slate</td>
+                    <td>待办</td>
+                    <td>常规</td>
+                    <td class="proposal"><span class="glyph" data-tone="slate"><svg class="i sm"><use href="#i-dashed" /></svg>虚线圆，静止</span></td>
+                  </tr>
+                  <tr>
+                    <td><code>blocked</code></td>
+                    <td><span class="glyph" data-tone="amber"><svg class="i sm"><use href="#i-warning" /></svg>三角叹号</span></td>
+                    <td>amber，状态字同色</td>
+                    <td>受阻</td>
+                    <td>常规</td>
+                    <td class="proposal">—</td>
+                  </tr>
+                  <tr>
+                    <td><code>failed</code></td>
+                    <td><span class="glyph" data-tone="rose"><svg class="i sm"><use href="#i-warncircle" /></svg>圆形叹号</span></td>
+                    <td>rose，状态字同色</td>
+                    <td>失败</td>
+                    <td>淡化</td>
+                    <td class="proposal">—</td>
+                  </tr>
+                  <tr>
+                    <td><code>stopped</code></td>
+                    <td><span class="glyph muted"><svg class="i sm"><use href="#i-check" /></svg>对勾，灰</span></td>
+                    <td>前景 45%</td>
+                    <td>已停止</td>
+                    <td>淡化</td>
+                    <td class="proposal"><span class="glyph muted"><svg class="i sm"><use href="#i-prohibit" /></svg>禁止圆，灰</span></td>
+                  </tr>
+                </tbody>
+              </table>
+              <ul class="notes">
+                <li><b>插件不能给标记上色</b>：条目自带的 <code>tone</code> 在有 <code>mark</code> 时只作用于条目标签，不作用于标记、不画左侧色带。</li>
+                <li><b>不只靠颜色</b>：每一档都有自己的图形；条目没写状态字时，标记带上表中的读屏名（视觉上不另加文字）。</li>
+                <li><b>缺省态不摆标记</b>：不带 <code>mark</code> 的条目不画任何标记；同一块里只要有一条带标记，整块预留 13px 标记位，保证标题左缘对齐。</li>
+                <li>右列两处修正会改变现状画面（「待办」不该转圈；「已停止」不该是对勾），属可见变化，需用户裁决后才进实现。</li>
+              </ul>
+            </div>
+            <div class="stage">
+              <p class="stage-label">07b 迁移后：工作项清单卡（通用条目 + 标记）<small>与现状逐项相同</small></p>
+              <div class="surface">
+                <div class="shell-head" data-tone="green">
+                  <span class="glyph" data-tone="blue"><svg class="i spin"><use href="#i-notch" /></svg></span>
+                  <span style="color: hsl(var(--foreground) / 0.8)">任务列表</span>
+                  <span class="state">3/6</span>
+                  <svg class="i sm caret" style="transform: rotate(-90deg)"><use href="#i-caret" /></svg>
+                </div>
+                <div class="shell-body">
+                  <div class="task" data-mark="done" data-tone="green">
+                    <span class="mark"><svg class="i sm"><use href="#i-check" /></svg></span>
+                    <span class="label">梳理发布清单的现有条目</span>
+                    <span class="word">已完成</span>
+                  </div>
+                  <div class="task" data-mark="running" data-tone="blue" data-focus="true">
+                    <span class="mark"><svg class="i sm spin"><use href="#i-notch" /></svg></span>
+                    <span class="label">核对三份发布说明的版本号</span>
+                    <span class="word">运行中</span>
+                  </div>
+                  <div class="task" data-mark="blocked" data-tone="amber">
+                    <span class="mark"><svg class="i sm"><use href="#i-warning" /></svg></span>
+                    <span class="label">复核安装包签名</span>
+                    <span class="chip" data-tone="violet">子代理</span>
+                    <span class="chip" data-tone="amber">等待审批</span>
+                    <span class="word">受阻</span>
+                  </div>
+                  <div class="task" data-mark="pending" data-tone="slate">
+                    <span class="mark"><svg class="i sm spin"><use href="#i-notch" /></svg></span>
+                    <span class="label">整理待确认的变更项</span>
+                    <span class="word">待办</span>
+                  </div>
+                  <div class="task" data-mark="failed" data-tone="rose">
+                    <span class="mark"><svg class="i sm"><use href="#i-warncircle" /></svg></span>
+                    <span class="label">在 Windows 上复跑安装流程</span>
+                    <span class="word">失败</span>
+                  </div>
+                  <div class="task" data-mark="stopped" data-tone="slate">
+                    <span class="mark"><svg class="i sm"><use href="#i-check" /></svg></span>
+                    <span class="label">归档上一版的评审记录</span>
+                    <span class="word">已取消</span>
+                  </div>
+                </div>
+              </div>
+              <ul class="notes">
+                <li>状态字（已完成 / 运行中 / 已取消）由插件写在条目 <code>state</code> 里，平台原样显示；平台只按 <code>mark</code> 决定图形与颜色。</li>
+                <li>第三行要两枚标签（执行者 + 受阻原因）、第二行要焦点色带——现有 <code>DisplayItem</code> 只有一个 <code>tag</code>、没有焦点字段，见未决问题 1、2。</li>
+                <li>卡头的转圈图标与「3/6」沿用卡片级 <code>icon</code> / <code>state</code>，不由标记推导。</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== S-APP-07c ===================== -->
+        <section class="screen" data-capture="mark-degrade">
+          <div class="screen-head">
+            <span class="screen-id">S-APP-07c</span>
+            <h2>条目标记的降级、长文本与减少动态效果</h2>
+          </div>
+          <p class="screen-note">
+            标记是插件交来的数据，平台对它只做闭集查表。认不出的取值不猜、不落到某个缺省图形——那会对用户说一句假话。
+          </p>
+          <div class="cols cols-3">
+            <div class="stage">
+              <p class="stage-label">未知取值与混合块</p>
+              <div class="surface">
+                <div class="shell-head">
+                  <svg class="i"><use href="#i-listchecks" /></svg>
+                  <span style="color: hsl(var(--foreground) / 0.8)">同步记录</span>
+                  <span class="tag">数据同步</span>
+                  <span class="state">2/4</span>
+                </div>
+                <div class="shell-body">
+                  <div class="task" data-mark="done" data-tone="green">
+                    <span class="mark"><svg class="i sm"><use href="#i-check" /></svg></span>
+                    <span class="label">读取上游目录</span>
+                    <span class="word">已完成</span>
+                  </div>
+                  <div class="task" data-mark="unknown">
+                    <span class="mark empty"></span>
+                    <span class="label">比对本地副本</span>
+                    <span class="word">校验中</span>
+                  </div>
+                  <div class="task">
+                    <span class="mark empty"></span>
+                    <span class="label">写入差异报告</span>
+                  </div>
+                  <div class="task" data-mark="done" data-tone="green">
+                    <span class="mark"><svg class="i sm"><use href="#i-check" /></svg></span>
+                    <span class="label">通知订阅者</span>
+                    <span class="word">已完成</span>
+                  </div>
+                </div>
+              </div>
+              <ul class="notes">
+                <li>第二行 <code>mark: "verifying"</code> 不在闭集：标记位留空，插件写的状态字照常显示；不画问号、不落到「运行中」。</li>
+                <li>第三行没带 <code>mark</code>：同样留空位，标题与上下对齐。</li>
+                <li>整块没有任何一条带标记时，不预留标记位，版式与现状通用条目相同（含左侧色带）。</li>
+              </ul>
+            </div>
+            <div class="stage">
+              <p class="stage-label">插件已停用（卡片仍在对话记录中）</p>
+              <div class="surface frozen">
+                <div class="shell-head">
+                  <svg class="i"><use href="#i-listchecks" /></svg>
+                  <span style="color: hsl(var(--foreground) / 0.8)">同步记录</span>
+                  <span class="tag">数据同步</span>
+                  <span class="state">1/3</span>
+                </div>
+                <div class="shell-body">
+                  <div class="task" data-mark="done" data-tone="green">
+                    <span class="mark"><svg class="i sm"><use href="#i-check" /></svg></span>
+                    <span class="label">读取上游目录</span>
+                    <span class="word">已完成</span>
+                  </div>
+                  <div class="task" data-mark="running" data-tone="blue">
+                    <span class="mark"><svg class="i sm spin"><use href="#i-notch" /></svg></span>
+                    <span class="label">比对本地副本</span>
+                    <span class="word">运行中</span>
+                  </div>
+                  <div class="task" data-mark="pending" data-tone="slate">
+                    <span class="mark"><svg class="i sm spin"><use href="#i-notch" /></svg></span>
+                    <span class="label">写入差异报告</span>
+                    <span class="word">待办</span>
+                  </div>
+                </div>
+                <div class="footnote">所属插件已停用，以上为停用前的最后状态。</div>
+              </div>
+              <ul class="notes">
+                <li>卡片是已记录的历史，<b>不因停用而消失</b>；但「运行中」「待办」此刻已不会再推进，<b>标记停止旋转</b>（图形不变，只撤运动）。</li>
+                <li>卡片底部一行低对比脚注，只在<b>插件处于停用且卡上仍有未终结标记</b>（running / pending / blocked）时出现；全部终结的卡不加脚注。</li>
+                <li>不提供「重新启用」按钮：此处不执行插件代码。转录中不重复指路，入口在活动面板的脚注（S-APP-08b）。</li>
+              </ul>
+            </div>
+            <div class="stage">
+              <p class="stage-label">长文本 · 焦点 · 减少动态效果</p>
+              <div class="surface reduced">
+                <div class="shell-body" style="margin-top: 0">
+                  <div class="task" data-mark="running" data-tone="blue">
+                    <span class="mark"><svg class="i sm spin"><use href="#i-notch" /></svg></span>
+                    <span class="label">核对三份发布说明中的版本号、发布日期与兼容性声明，并把不一致之处整理成一份差异清单交给评审人</span>
+                    <span class="chip" data-tone="blue">后台作业</span>
+                    <span class="word">运行中</span>
+                  </div>
+                  <div class="task focus-demo" data-mark="blocked" data-tone="amber">
+                    <span class="mark"><svg class="i sm"><use href="#i-warning" /></svg></span>
+                    <span class="label">复核安装包签名</span>
+                    <span class="chip" data-tone="amber">等待「核对三份发布说明的版本号」</span>
+                    <span class="word">受阻</span>
+                  </div>
+                  <div class="task" data-mark="pending" data-tone="slate">
+                    <span class="mark"><svg class="i sm spin"><use href="#i-notch" /></svg></span>
+                    <span class="label">整理待确认的变更项</span>
+                    <span class="word">待办</span>
+                  </div>
+                </div>
+              </div>
+              <ul class="notes">
+                <li>条目标题最多两行后省略，悬浮提示与读屏名给全文；标签与状态字不收缩、不截断（标签上限 16 字由解码器截）。</li>
+                <li>条目本身不可聚焦（与现状一致）；键盘焦点停在卡头的展开按钮上。图中焦点环仅示意读屏顺序：标记读屏名 → 标题 → 标签 → 状态字。</li>
+                <li><b>减少动态效果</b>：缺口圆静止。此时「运行中」与「待办」图形相同，只剩颜色与状态字区分——这正是 07a 建议把「待办」改为虚线圆的理由。</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== S-APP-08a ===================== -->
+        <section class="screen" data-capture="activity">
+          <div class="screen-head">
+            <span class="screen-id">S-APP-08a</span>
+            <h2>活动摘要：迁移后的活动面板与一行的构成</h2>
+          </div>
+          <p class="screen-note">
+            活动面板对「带 <code>activity</code> 的最新键控描述符」做通用投影，不再认识工作项、子代理、团队成员三类。左一为迁移后画面（与基线 dock 逐项相同）；左二为新增的逐项进度；右侧是一行的字段来源。
+          </p>
+          <div class="cols cols-dock">
+            <div class="stage">
+              <p class="stage-label">迁移后（等价现状）</p>
+              <aside class="dock" aria-label="当前活动">
+                <div class="dock-head">
+                  <div class="dock-title-row"><span>当前活动</span><svg class="i sm"><use href="#i-caret" /></svg></div>
+                  <span class="progress"><span class="track"><span class="fill" style="width: 25%"></span></span>1/4</span>
+                </div>
+                <ul class="dock-list">
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="green"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">核对三份发布说明的版本号</span><span class="dmeta">工作项</span></span>
+                      <span class="pill" data-tone="blue">运行中</span>
+                    </div>
+                  </li>
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="green"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">复核安装包签名</span><span class="dmeta">工作项</span></span>
+                      <span class="pill" data-tone="amber">受阻</span>
+                    </div>
+                    <div class="ddetail"><span class="hook"></span><span>需先完成「核对三份发布说明的版本号」</span></div>
+                  </li>
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="teal"><svg class="i"><use href="#i-binoculars" /></svg></span>
+                      <span class="dtext"><span class="dtitle">课题研究员</span><span class="dmeta">子代理</span></span>
+                      <span class="pill" data-tone="blue">运行中</span>
+                    </div>
+                  </li>
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="teal"><svg class="i"><use href="#i-binoculars" /></svg></span>
+                      <span class="dtext"><span class="dtitle">阿岚</span><span class="dmeta">团队成员</span></span>
+                      <span class="pill" data-tone="blue">运行中</span>
+                    </div>
+                  </li>
+                </ul>
+              </aside>
+            </div>
+            <div class="stage">
+              <p class="stage-label">新增：逐项进度 <small>只在插件给出时出现</small></p>
+              <aside class="dock" aria-label="当前活动">
+                <div class="dock-head">
+                  <div class="dock-title-row"><span>当前活动</span><svg class="i sm"><use href="#i-caret" /></svg></div>
+                  <span class="progress"><span class="track"><span class="fill" style="width: 25%"></span></span>1/4</span>
+                </div>
+                <ul class="dock-list">
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="teal"><svg class="i"><use href="#i-binoculars" /></svg></span>
+                      <span class="dtext"><span class="dtitle">课题研究员</span><span class="dmeta">子代理<span class="sep">·</span><span class="count" aria-label="进度 3 / 7">3/7</span></span></span>
+                      <span class="pill" data-tone="blue">运行中</span>
+                    </div>
+                  </li>
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="teal"><svg class="i"><use href="#i-binoculars" /></svg></span>
+                      <span class="dtext"><span class="dtitle">阿岚</span><span class="dmeta">团队成员</span></span>
+                      <span class="pill" data-tone="blue">运行中</span>
+                    </div>
+                  </li>
+                </ul>
+              </aside>
+              <ul class="notes">
+                <li>进度只写成「完成数/总数」文字，放在类别词后，以「·」隔开；不加进度条或环——一行里再画一条条，会与面板顶部的总进度争同一个视觉通道。</li>
+                <li>读屏名「进度 3 / 7」。</li>
+              </ul>
+            </div>
+            <div class="stage">
+              <p class="stage-label">一行的字段来源</p>
+              <aside class="dock anatomy" aria-label="当前活动" style="box-shadow: none">
+                <ul class="dock-list">
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar pin" data-pin="1" data-tone="green"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext">
+                        <span class="dtitle pin" data-pin="2" style="overflow: visible">复核安装包签名</span>
+                        <span class="dmeta"><span class="pin" data-pin="3">工作项</span><span class="sep">·</span><span class="count pin" data-pin="4">2/5</span></span>
+                      </span>
+                      <span class="pill pin" data-pin="5" data-tone="amber">受阻</span>
+                    </div>
+                    <div class="ddetail"><span class="hook"></span><span class="pin" data-pin="6">需先完成「核对三份发布说明的版本号」</span></div>
+                  </li>
+                </ul>
+              </aside>
+            </div>
+            <div class="stage">
+              <ol class="callout">
+                <li class="n">1</li>
+                <li>身份章：描述符自身的 <code>icon</code> 与 <code>tone</code>（既有闭集：图标表 + 九档色调；认不出落中性档）。按 Agent 名取头像与色调的那一半见未决问题 4。</li>
+                <li class="n">2</li>
+                <li>标题：描述符 <code>title</code>，至多两行后省略（<code>.rowTitle</code> 的既有意图），悬浮与读屏给全文。现状基线里长标题在一行内被硬裁、无省略号，见未决问题 8。</li>
+                <li class="n">3</li>
+                <li>类别词：<code>activity.kindLabel</code>（≤ 8 字）。现状「工作项 / 子代理 / 团队成员」由各 owner 写入，平台不再持有这张表。</li>
+                <li class="n">4</li>
+                <li>逐项进度：<code>activity.progress</code>，非负整数且 <code>done ≤ total</code>、<code>total ≥ 1</code>，否则整格不出。</li>
+                <li class="n">5</li>
+                <li>状态徽章：<b>色调只由 <code>activity.status</code>（与条目标记同一闭集）决定</b>；文字取 <code>activity.statusLabel</code>（≤ 6 字），缺席时取闭集的缺省词。<b>建议删去 G 文档 U7 草案里的 <code>tone</code></b>，插件不能给徽章上色。</li>
+                <li class="n">6</li>
+                <li>说明行：建议新增 <code>activity.detail</code>（≤ 80 字，最多两行），承载现状的依赖那一格；单前置 / 多前置的折线形状属团队设计，归 C6。</li>
+              </ol>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== S-APP-08b ===================== -->
+        <section class="screen" data-capture="activity-degrade">
+          <div class="screen-head">
+            <span class="screen-id">S-APP-08b</span>
+            <h2>活动摘要的降级：插件停用、未知状态、无效进度、找不到对应记录</h2>
+          </div>
+          <p class="screen-note">活动面板只回答「此刻还没结束的事」。插件停用后它已没有「此刻」，所以行直接移除；这件事本身要说出来一次，否则用户会以为活动丢了。</p>
+          <div class="cols cols-dock">
+            <div class="stage">
+              <p class="stage-label">插件刚停用 <small>本次打开期间</small></p>
+              <aside class="dock" aria-label="当前活动">
+                <div class="dock-head">
+                  <div class="dock-title-row"><span>当前活动</span><svg class="i sm"><use href="#i-caret" /></svg></div>
+                  <span class="progress"><span class="track"><span class="fill" style="width: 25%"></span></span>1/4</span>
+                </div>
+                <ul class="dock-list">
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="green"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">核对三份发布说明的版本号</span><span class="dmeta">工作项</span></span>
+                      <span class="pill" data-tone="blue">运行中</span>
+                    </div>
+                  </li>
+                </ul>
+                <div class="dock-foot">「数据同步」已停用，其活动不再显示。<button class="link" type="button">管理插件</button></div>
+              </aside>
+              <ul class="notes">
+                <li>停用插件的行即时移除，其余行合拢；总进度只统计仍在的来源。</li>
+                <li>脚注只在本次面板打开期间刚发生停用时出现，面板卸载即清空（与 §23.7 裁定 4 同一规则）；「管理插件」打开「插件」页的「插件」页签。</li>
+                <li>停用后面板若再无任何行，整块不显示（沿用现状），脚注随之不显示。</li>
+              </ul>
+            </div>
+            <div class="stage">
+              <p class="stage-label">未知状态 · 无效进度</p>
+              <aside class="dock" aria-label="当前活动">
+                <ul class="dock-list">
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="slate"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">比对本地副本</span><span class="dmeta">同步任务</span></span>
+                      <span class="pill" data-tone="slate">校验中</span>
+                    </div>
+                  </li>
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="slate"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">写入差异报告</span><span class="dmeta">同步任务</span></span>
+                    </div>
+                  </li>
+                </ul>
+              </aside>
+              <ul class="notes">
+                <li><code>status</code> 认不出、但给了 <code>statusLabel</code>：徽章落中性档、原样显示文字（上行）。</li>
+                <li>两者都缺或只有认不出的 <code>status</code>：不画徽章（下行）——没有状态可说时不编一个。</li>
+                <li><code>progress</code> 为 <code>{done: 5, total: 3}</code> 或 <code>total: 0</code>：整格不出（下行无「n/m」），不夹取、不显示 0/0。</li>
+              </ul>
+            </div>
+            <div class="stage">
+              <p class="stage-label">找不到对应的对话记录</p>
+              <aside class="dock" aria-label="当前活动">
+                <ul class="dock-list">
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="green"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">归并上周的发布记录</span><span class="dmeta">工作项</span></span>
+                      <span class="pill" data-tone="slate">待办</span>
+                    </div>
+                    <div class="dmissing" data-tone="amber">该条目不在当前对话记录中，可能来自其他会话或已超出显示范围</div>
+                  </li>
+                </ul>
+              </aside>
+              <ul class="notes">
+                <li>点击一行滚到它对应的卡片（锚点由平台按 owner + key 生成，插件不写 DOM 锚点）；找不到时沿用现状提示，文字不变。</li>
+              </ul>
+            </div>
+            <div class="stage">
+              <ul class="notes">
+                <li><b>行何时离开面板</b>：该键的最新描述符不再带 <code>activity</code>；或 <code>status</code> 为 <code>done</code> / <code>failed</code> / <code>stopped</code>（与现状「终态即离开」一致，现状失败项同样不留在面板里）；或所属插件停用；或切换会话。</li>
+                <li><b>未知 <code>icon</code> / <code>tone</code></b>：沿用既有降级（兜底图标 + 中性档），见左二。</li>
+                <li><b>标题为空</b>：描述符本身不成立，整行不出（与转录同一判据）。</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== S-APP-08c ===================== -->
+        <section class="screen" data-capture="activity-stack">
+          <div class="screen-head">
+            <span class="screen-id">S-APP-08c</span>
+            <h2>多个插件的活动并存：排序、上限与长文本</h2>
+          </div>
+          <p class="screen-note">平台不认识插件之间的轻重，因此不按插件分组、不按插件排序：一张平铺列表，按每个键第一次出现的先后排，后续更新原位替换。</p>
+          <div class="cols cols-dock">
+            <div class="stage">
+              <p class="stage-label">三个来源交错</p>
+              <aside class="dock" aria-label="当前活动">
+                <div class="dock-head">
+                  <div class="dock-title-row"><span>当前活动</span><svg class="i sm"><use href="#i-caret" /></svg></div>
+                  <span class="progress"><span class="track"><span class="fill" style="width: 40%"></span></span>2/5</span>
+                </div>
+                <ul class="dock-list">
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="green"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">核对三份发布说明的版本号</span><span class="dmeta">工作项</span></span>
+                      <span class="pill" data-tone="blue">运行中</span>
+                    </div>
+                  </li>
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="slate"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">比对本地副本</span><span class="dmeta">同步任务<span class="sep">·</span><span class="count">12/40</span></span></span>
+                      <span class="pill" data-tone="blue">运行中</span>
+                    </div>
+                  </li>
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="teal"><svg class="i"><use href="#i-binoculars" /></svg></span>
+                      <span class="dtext"><span class="dtitle">课题研究员</span><span class="dmeta">子代理</span></span>
+                      <span class="pill" data-tone="amber">受阻</span>
+                    </div>
+                    <div class="ddetail"><span class="hook"></span><span>等待您批准访问外部目录</span></div>
+                  </li>
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="green"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">复核安装包签名</span><span class="dmeta">工作项</span></span>
+                      <span class="pill" data-tone="slate">待办</span>
+                    </div>
+                  </li>
+                </ul>
+              </aside>
+              <ul class="notes">
+                <li>顺序 = 各键首帧的先后，跨插件交错；更新不挪位。受阻行不置顶——置顶会让列表在每次状态变化时重排，用户刚点开的那一行跳走。</li>
+                <li>顶部总进度：仅当恰有一个来源声明它时显示，见未决问题 6。</li>
+              </ul>
+            </div>
+            <div class="stage">
+              <p class="stage-label">单个插件超出上限</p>
+              <aside class="dock" aria-label="当前活动">
+                <ul class="dock-list">
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="slate"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">同步第 11 批目录</span><span class="dmeta">同步任务</span></span>
+                      <span class="pill" data-tone="blue">运行中</span>
+                    </div>
+                  </li>
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="slate"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">同步第 12 批目录</span><span class="dmeta">同步任务</span></span>
+                      <span class="pill" data-tone="slate">待办</span>
+                    </div>
+                  </li>
+                </ul>
+                <div class="overflow-line">「数据同步」另有 7 项活动未显示，可在对话记录中查看。</div>
+                <ul class="dock-list">
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="green"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">核对三份发布说明的版本号</span><span class="dmeta">工作项</span></span>
+                      <span class="pill" data-tone="blue">运行中</span>
+                    </div>
+                  </li>
+                </ul>
+              </aside>
+              <ul class="notes">
+                <li>每个插件最多 12 行（按首帧先后取前 12），超出的不画；在该插件最后一行之后放一行纯文字说明省了几项。面板总行数不设上限，列表在面板内纵向滚动（沿用现状）。</li>
+                <li>说明行不可点：「对话记录」本身就在左侧，可滚动到达；不另造入口。</li>
+                <li>收起后的徽章数字计入未显示的项（它回答「还有多少事没完」）。</li>
+              </ul>
+            </div>
+            <div class="stage">
+              <p class="stage-label">长文本</p>
+              <aside class="dock" aria-label="当前活动">
+                <ul class="dock-list">
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="green"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">核对三份发布说明中的版本号、发布日期与兼容性声明，并整理差异清单</span><span class="dmeta">跨会话工作项…<span class="sep">·</span><span class="count">128/1024</span></span></span>
+                      <span class="pill" data-tone="amber">等待审…</span>
+                    </div>
+                    <div class="ddetail"><span class="hook"></span><span>需先完成「把不一致之处整理成一份差异清单并交给评审人确认，确认后再进入签名复核」</span></div>
+                  </li>
+                </ul>
+              </aside>
+              <ul class="notes">
+                <li>标题至多两行后省略；类别词超 8 字、状态词超 6 字由解码器截断并以「…」收尾；说明行最多两行后省略。</li>
+                <li>所有截断处悬浮提示与读屏名给全文：按钮读屏名 =「标题，类别，进度 n / m，状态」。</li>
+              </ul>
+            </div>
+            <div class="stage">
+              <ul class="notes">
+                <li><b>同一件事被两个插件各报一行</b>（例如派给子代理的工作项：工作项与子代理都有活动）——平台按 (owner, key) 去重，跨插件分不出是同一件事。现状面板靠工作项标识合并、留带身份的那条；通用化后需要一个跨插件的关联键，见未决问题 5。</li>
+                <li><b>键盘</b>：Tab 顺序为收起按钮 → 各行按列表顺序 → 停用脚注里的「管理插件」；说明行与超出说明不进 Tab 序列。</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== S-APP-08d ===================== -->
+        <section class="screen" data-capture="motion">
+          <div class="screen-head">
+            <span class="screen-id">S-APP-08d</span>
+            <h2>运动三帧与减少动态效果</h2>
+          </div>
+          <p class="screen-note">
+            现状活动行出现与离开都是即时切换（只有导航到卡片时的高亮有动画）。通用化后行的增减会更频繁——多个插件交替上报——因此补一套与 §23.7 相同参数的进出场。时长与缓动沿用 rules/ux-design-principles.md §3.1。
+          </p>
+          <div class="frames">
+            <div class="frame">
+              <p class="stage-label">① 触发：某插件首次上报带 activity 的描述符</p>
+              <aside class="dock" style="box-shadow: none">
+                <ul class="dock-list">
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="green"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">核对三份发布说明的版本号</span><span class="dmeta">工作项</span></span>
+                      <span class="pill" data-tone="blue">运行中</span>
+                    </div>
+                  </li>
+                  <li class="dcard ghost" style="height: 18px; border-color: hsl(var(--foreground) / 0.2)"></li>
+                </ul>
+              </aside>
+              <span class="frame-cap">0 ms：在列表中按首帧顺序就位，占位从 0 开始。上方行全程不动。</span>
+            </div>
+            <div class="frame">
+              <p class="stage-label">② 过渡中</p>
+              <aside class="dock" style="box-shadow: none">
+                <ul class="dock-list">
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="green"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">核对三份发布说明的版本号</span><span class="dmeta">工作项</span></span>
+                      <span class="pill" data-tone="blue">运行中</span>
+                    </div>
+                  </li>
+                  <li class="dcard entering">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="slate"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">比对本地副本</span><span class="dmeta">同步任务</span></span>
+                      <span class="pill" data-tone="blue">运行中</span>
+                    </div>
+                  </li>
+                </ul>
+              </aside>
+              <span class="frame-cap">≈100 ms：高度自上沿向下展开 200 ms cubic-bezier(.2,0,0,1)；内容延迟 40 ms 淡入 120 ms。</span>
+            </div>
+            <div class="frame">
+              <p class="stage-label">③ 就位；离开时反向</p>
+              <aside class="dock" style="box-shadow: none">
+                <ul class="dock-list">
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="green"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">核对三份发布说明的版本号</span><span class="dmeta">工作项</span></span>
+                      <span class="pill" data-tone="blue">运行中</span>
+                    </div>
+                  </li>
+                  <li class="dcard">
+                    <div class="dbtn">
+                      <span class="avatar" data-tone="slate"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                      <span class="dtext"><span class="dtitle">比对本地副本</span><span class="dmeta">同步任务</span></span>
+                      <span class="pill" data-tone="blue">运行中</span>
+                    </div>
+                  </li>
+                </ul>
+              </aside>
+              <span class="frame-cap">200 ms：就位。行终结或插件停用时：内容先淡出 80 ms，高度收起 160 ms cubic-bezier(.4,0,1,1)，下方行上移补位。状态徽章换档只换文字与色调，不做位移。</span>
+            </div>
+          </div>
+          <ul class="notes" style="margin-top: 14px">
+            <li><b>减少动态效果</b>：行的进出即时切换；条目标记与卡头的缺口圆停止旋转。状态由徽章文字、标记图形与说明行表达，不依赖运动；不写 0 ms 过渡冒充有动画。</li>
+            <li>条目标记换档（例如运行中 → 已完成）即时替换图形，不做形变；同一张卡整张替换时（U6 键控），卡头钉在首帧位置不动。</li>
+          </ul>
+        </section>
+      </div>
+
+      <!-- ===================== 窄窗口 ===================== -->
+      <div class="narrow-only">
+        <p class="meta">S-APP-07 / S-APP-08 · 窄窗口 390px</p>
+        <div class="stage">
+          <p class="stage-label">活动面板收起为徽章（沿用现状）</p>
+          <span class="badge"><svg class="i"><use href="#i-listchecks" /></svg>当前活动<span class="num">5</span></span>
+        </div>
+        <div class="stage">
+          <p class="stage-label">展开后占满宽度 <small>含停用脚注与超出说明</small></p>
+          <aside class="dock" aria-label="当前活动">
+            <div class="dock-head">
+              <div class="dock-title-row"><span>当前活动</span><svg class="i sm"><use href="#i-caret" /></svg></div>
+              <span class="progress"><span class="track"><span class="fill" style="width: 25%"></span></span>1/4</span>
+            </div>
+            <ul class="dock-list">
+              <li class="dcard">
+                <div class="dbtn">
+                  <span class="avatar" data-tone="green"><svg class="i"><use href="#i-listchecks" /></svg></span>
+                  <span class="dtext"><span class="dtitle">核对三份发布说明的版本号</span><span class="dmeta">工作项</span></span>
+                  <span class="pill" data-tone="blue">运行中</span>
+                </div>
+              </li>
+              <li class="dcard">
+                <div class="dbtn">
+                  <span class="avatar" data-tone="teal"><svg class="i"><use href="#i-binoculars" /></svg></span>
+                  <span class="dtext"><span class="dtitle">课题研究员</span><span class="dmeta">子代理<span class="sep">·</span><span class="count">3/7</span></span></span>
+                  <span class="pill" data-tone="amber">受阻</span>
+                </div>
+                <div class="ddetail"><span class="hook"></span><span>等待您批准访问外部目录</span></div>
+              </li>
+            </ul>
+            <div class="overflow-line">「数据同步」另有 3 项活动未显示，可在对话记录中查看。</div>
+            <div class="dock-foot">「图像生成」已停用，其活动不再显示。<button class="link" type="button">管理插件</button></div>
+          </aside>
+        </div>
+        <div class="stage">
+          <p class="stage-label">清单卡：标签与状态字折到第二行</p>
+          <div class="surface">
+            <div class="shell-head">
+              <span class="glyph" data-tone="blue"><svg class="i spin"><use href="#i-notch" /></svg></span>
+              <span style="color: hsl(var(--foreground) / 0.8)">任务列表</span>
+              <span class="state">1/3</span>
+            </div>
+            <div class="shell-body">
+              <div class="task" data-mark="done" data-tone="green">
+                <span class="mark"><svg class="i sm"><use href="#i-check" /></svg></span>
+                <span class="label">梳理发布清单的现有条目</span>
+                <span class="meta-wrap"><span class="word">已完成</span></span>
+              </div>
+              <div class="task has-chips" data-mark="blocked" data-tone="amber">
+                <span class="mark"><svg class="i sm"><use href="#i-warning" /></svg></span>
+                <span class="label">复核安装包签名，并确认渠道包与官网包使用同一证书</span>
+                <span class="meta-wrap"><span class="chip" data-tone="violet">子代理</span><span class="chip" data-tone="amber">等待审批</span><span class="word">受阻</span></span>
+              </div>
+              <div class="task" data-mark="pending" data-tone="slate">
+                <span class="mark"><svg class="i sm spin"><use href="#i-notch" /></svg></span>
+                <span class="label">整理待确认的变更项</span>
+                <span class="meta-wrap"><span class="word">待办</span></span>
+              </div>
+            </div>
+          </div>
+          <ul class="notes">
+            <li>卡片宽度 &lt; 420px 时，标签与状态字整组换到第二行、与标题左缘对齐；标题不再被标签挤成一两个字。这是窄窗口下相对现状的变化（现状同一行硬挤），见未决问题 7。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

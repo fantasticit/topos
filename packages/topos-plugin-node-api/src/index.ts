@@ -18,6 +18,7 @@ import type { PluginDataScopeHandle } from './data-scope.js';
 import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
 import type { PluginCliSessionHost } from './cli-session.js';
 import type { PluginProcessAccess } from './process-supervisor.js';
+import type { PluginPeerAccess } from './peer-access.js';
 
 export type {
   AgentRequest,
@@ -29,12 +30,23 @@ export type {
   ToolExtension,
 } from '@topos/core';
 export { resolveWithinWorkspace } from '@topos/core';
+/**
+ * 插件事件类型的唯一生成出口与插件键（G1 / U1）。插件经本包取用，不各自拼
+ * `plugin.<pluginKey>.<local>`——拼错的类型在平台眼里就不再是插件事件。
+ */
+export { parsePluginEventType, pluginEventType, pluginKeyOf } from '@topos/plugin-contract';
+export type { ParsedPluginEventType, PluginEventType } from '@topos/plugin-contract';
 export * from './input-outcome.js';
 export * from './extension-slot-access.js';
 export * from './data-scope.js';
+export * from './session-presenter.js';
+export * from './session-input.js';
+export * from './summon-provider.js';
 export * from './run-contribution.js';
 export * from './cli-session.js';
 export * from './process-supervisor.js';
+export * from './user-runtime.js';
+export * from './peer-access.js';
 export * from './process-capability-provider.js';
 export * from './model-binding-access.js';
 export * from './owner-bound-model-tool.js';
@@ -304,13 +316,17 @@ export interface PluginCliCommandContext {
   readonly isProcessAlive: (pid: number) => boolean;
   /** CLI 组合根按 exact owner 与本次 invocation scope 签发；缺省没有任何 executable grant。 */
   readonly processes?: PluginProcessAccess | undefined;
-  /** 旧持续会话按 exact owner 绑定；每轮工作目录产生独立、可回收的 run scope。 */
+  /** 插件持续会话按 exact owner 绑定；每轮工作目录产生独立、可回收的 run scope。 */
   readonly processRuns?: import('./process-supervisor.js').PluginProcessRunAttachmentProvider;
   readonly isTty?: boolean | undefined;
   readonly readStdin?: (() => Promise<string>) | undefined;
   readonly readSecret?: ((label: string) => Promise<string>) | undefined;
   /** 由 CLI 组合根提供的通用持续会话呈现器；插件只实现会话，不拥有终端 UI。 */
   readonly sessionHost?: PluginCliSessionHost | undefined;
+  /** 命令所属插件代开始排空时中止；语义同 `PluginControlContext.signal`。 */
+  readonly signal?: AbortSignal | undefined;
+  /** 按命令所属插件 generation 签发的插件间 control 调用端口；授权同 `PluginControlContext.peers`。 */
+  readonly peers?: PluginPeerAccess | undefined;
 }
 
 export interface PluginCliCommandContribution {
@@ -320,18 +336,6 @@ export interface PluginCliCommandContribution {
 export function cliCommandContribution(
   contribution: PluginCliCommandContribution,
 ): PluginCliCommandContribution {
-  return Object.freeze(contribution);
-}
-
-/** 随 owner 行为激活的旧 CLI 兼容贡献；claim 只判断这次 argv 是否属于该所有者。 */
-export interface PluginLegacyCliCompatibilityContribution {
-  claim(context: PluginCliCommandContext): boolean | Promise<boolean>;
-  execute(context: PluginCliCommandContext): number | Promise<number>;
-}
-
-export function legacyCliCompatibilityContribution(
-  contribution: PluginLegacyCliCompatibilityContribution,
-): PluginLegacyCliCompatibilityContribution {
   return Object.freeze(contribution);
 }
 
@@ -527,6 +531,13 @@ export interface PluginControlContext {
   readonly htmlPreview?: PluginHtmlPreviewAccess | undefined;
   /** 贡献显式申请后，宿主注入与 owner lifecycle 同代的用户作用域句柄。 */
   readonly userScope?: PluginDataScopeHandle | undefined;
+  /**
+   * 本次调用所属插件代开始排空时中止。中止后才兑现的结果不会回传，宿主改报「结果未知」；
+   * 变更类方法应在提交前检查它。
+   */
+  readonly signal?: AbortSignal | undefined;
+  /** 按调用方 generation 签发的插件间 control 调用端口；宿主不提供时为缺省。 */
+  readonly peers?: PluginPeerAccess | undefined;
 }
 
 export interface PluginControlContribution {

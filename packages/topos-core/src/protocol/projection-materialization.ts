@@ -1,7 +1,16 @@
-import type { ExtensionDisplay } from './presentation.js';
-
-export const MODEL_PROJECTION_RECEIPT_TYPE = 'topos.projection.model-materialized';
-export const UI_PRESENTATION_RECEIPT_TYPE = 'topos.projection.ui-materialized';
+import {
+  agentEventsPresentationOf,
+  type AgentEventsPresentationV1,
+} from './agent-events-presentation.js';
+import { isDerivedSessionId } from './derived-session.js';
+import { displayStepsBlockOf } from './steps-block.js';
+import {
+  DISPLAY_FILE_STATUSES,
+  DISPLAY_MARKS,
+  DISPLAY_PLACEMENTS,
+  DISPLAY_SURFACES,
+  type ExtensionDisplay,
+} from './presentation.js';
 
 export type ProjectionContentBlock =
   | { readonly kind: 'text' | 'reasoning'; readonly text: string }
@@ -57,28 +66,8 @@ export type UiPresentationV1 =
         | { readonly kind: 'blob'; readonly locator: string; readonly digest: string };
       readonly fallback: ExtensionDisplay;
     }
+  | AgentEventsPresentationV1
   | { readonly version: 1; readonly kind: 'none' };
-
-interface ReceiptIdentityV1 {
-  readonly version: 1;
-  readonly sessionId: string;
-  readonly targetSeq: number;
-  readonly targetEventDigest: string;
-  readonly projectorVersion: string;
-  readonly compatDigest: `sha256:${string}`;
-}
-
-export type ProjectionReceiptV1 =
-  | (ReceiptIdentityV1 & {
-      readonly type: typeof MODEL_PROJECTION_RECEIPT_TYPE;
-      readonly receiptKind: 'model-projection';
-      readonly projection: ModelProjectionV1;
-    })
-  | (ReceiptIdentityV1 & {
-      readonly type: typeof UI_PRESENTATION_RECEIPT_TYPE;
-      readonly receiptKind: 'ui-presentation';
-      readonly presentation: UiPresentationV1;
-    });
 
 type Raw = Readonly<Record<string, unknown>>;
 type ModelRole = 'system' | 'user' | 'assistant' | 'tool';
@@ -100,10 +89,6 @@ function nonEmpty(value: unknown): value is string {
 
 function digest(value: unknown): value is string {
   return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
-}
-
-function artifactDigest(value: unknown): value is `sha256:${string}` {
-  return typeof value === 'string' && /^sha256:[a-f0-9]{64}$/.test(value);
 }
 
 function onlyKeys(raw: Raw, allowed: readonly string[]): boolean {
@@ -254,7 +239,11 @@ function displayBlockOf(value: unknown): boolean {
     return (
       onlyKeys(raw, ['kind', 'text', 'format']) &&
       typeof own(raw, 'text') === 'string' &&
-      (format === undefined || format === 'markdown' || format === 'plain' || format === 'prose')
+      (format === undefined ||
+        format === 'markdown' ||
+        format === 'plain' ||
+        format === 'prose' ||
+        format === 'callout')
     );
   }
   if (kind === 'fields' && onlyKeys(raw, ['kind', 'fields']) && Array.isArray(own(raw, 'fields'))) {
@@ -282,20 +271,178 @@ function displayBlockOf(value: unknown): boolean {
       );
     });
   }
-  if (kind === 'items' && onlyKeys(raw, ['kind', 'items']) && Array.isArray(own(raw, 'items'))) {
-    return (own(raw, 'items') as unknown[]).every((entry) => {
-      const item = ownRecord(entry);
-      return (
-        item !== undefined &&
-        onlyKeys(item, ['label', 'tone', 'state', 'tag']) &&
-        typeof own(item, 'label') === 'string' &&
-        ['tone', 'state', 'tag'].every(
-          (key) => own(item, key) === undefined || typeof own(item, key) === 'string',
-        )
-      );
-    });
+  if (kind === 'derived-session') {
+    return derivedSessionBlockOf(raw);
   }
-  return false;
+  if (kind === 'steps') {
+    return displayStepsBlockOf(raw);
+  }
+  return listBlockOf(raw, kind);
+}
+
+/** 只装一张列表的两种块：条目列表与文件块（U14）。 */
+const LIST_BLOCKS: Readonly<Record<string, (entry: unknown) => boolean>> = {
+  items: displayItemOf,
+  files: displayFileOf,
+};
+
+function listBlockOf(raw: Raw, kind: unknown): boolean {
+  const valid =
+    typeof kind === 'string' && Object.hasOwn(LIST_BLOCKS, kind) ? LIST_BLOCKS[kind] : undefined;
+  const list = valid === undefined ? undefined : own(raw, kind as string);
+  return (
+    valid !== undefined &&
+    onlyKeys(raw, ['kind', kind as string]) &&
+    Array.isArray(list) &&
+    (list as unknown[]).every(valid)
+  );
+}
+
+/** 文件块里的一份（U14）：标识与名称必填，字节数为非负整数，状态在闭集内。 */
+function displayFileOf(entry: unknown): boolean {
+  const file = ownRecord(entry);
+  const bytes = file === undefined ? undefined : own(file, 'bytes');
+  return (
+    file !== undefined &&
+    onlyKeys(file, ['id', 'name', 'bytes', 'mediaType', 'locator', 'status', 'replaces']) &&
+    nonEmpty(own(file, 'id')) &&
+    nonEmpty(own(file, 'name')) &&
+    (bytes === undefined || (Number.isSafeInteger(bytes) && Number(bytes) >= 0)) &&
+    ['mediaType', 'locator'].every((key) => optional(file, key, isString)) &&
+    optional(file, 'status', inSet(DISPLAY_FILE_STATUSES)) &&
+    optional(file, 'replaces', nonEmpty)
+  );
+}
+
+/** 执行记录入口（U11）：标识必须是派生会话格式，三段称呼非空，`settled` 只许布尔。 */
+function derivedSessionBlockOf(raw: Raw): boolean {
+  const sessionId = own(raw, 'sessionId');
+  return (
+    onlyKeys(raw, ['kind', 'sessionId', 'label', 'title', 'subject', 'settled']) &&
+    typeof sessionId === 'string' &&
+    isDerivedSessionId(sessionId) &&
+    ['label', 'title', 'subject'].every((key) => nonEmpty(own(raw, key))) &&
+    optional(raw, 'settled', (value) => typeof value === 'boolean')
+  );
+}
+
+function optional(raw: Raw, key: string, valid: (value: unknown) => boolean): boolean {
+  return own(raw, key) === undefined || valid(own(raw, key));
+}
+
+function isString(value: unknown): boolean {
+  return typeof value === 'string';
+}
+
+function inSet(set: readonly string[]): (value: unknown) => boolean {
+  return (value) => typeof value === 'string' && set.includes(value);
+}
+
+/** 条目标签：字符串，或只带 `label` / `tone` 的一枚。至多两枚（U6）。 */
+function displayTagOf(value: unknown): boolean {
+  if (typeof value === 'string') {
+    return true;
+  }
+  const tag = ownRecord(value);
+  return (
+    tag !== undefined &&
+    onlyKeys(tag, ['label', 'tone']) &&
+    isString(own(tag, 'label')) &&
+    optional(tag, 'tone', isString)
+  );
+}
+
+function tagsOf(value: unknown): boolean {
+  return Array.isArray(value) && value.length <= 2 && value.every(displayTagOf);
+}
+
+function displayItemOf(entry: unknown): boolean {
+  const item = ownRecord(entry);
+  return (
+    item !== undefined &&
+    onlyKeys(item, ['label', 'tone', 'state', 'tags', 'mark', 'focused', 'key']) &&
+    isString(own(item, 'label')) &&
+    ['tone', 'state'].every((key) => optional(item, key, isString)) &&
+    optional(item, 'tags', tagsOf) &&
+    optional(item, 'mark', inSet(DISPLAY_MARKS)) &&
+    optional(item, 'focused', (value) => typeof value === 'boolean') &&
+    optional(item, 'key', nonEmpty)
+  );
+}
+
+function progressOf(value: unknown): boolean {
+  const raw = ownRecord(value);
+  const done = raw === undefined ? undefined : own(raw, 'done');
+  const total = raw === undefined ? undefined : own(raw, 'total');
+  return (
+    raw !== undefined &&
+    onlyKeys(raw, ['done', 'total']) &&
+    Number.isSafeInteger(done) &&
+    Number.isSafeInteger(total) &&
+    Number(done) >= 0 &&
+    Number(total) >= 1 &&
+    Number(done) <= Number(total)
+  );
+}
+
+/** 活动摘要（U7）：类别词必填；状态在标记闭集内；插件不能给徽章上色（没有 `tone`）。 */
+function activityOf(value: unknown): boolean {
+  const raw = ownRecord(value);
+  return (
+    raw !== undefined &&
+    onlyKeys(raw, [
+      'kindLabel',
+      'status',
+      'statusLabel',
+      'progress',
+      'detail',
+      'tags',
+      'waitingLabel',
+    ]) &&
+    optional(raw, 'tags', tagsOf) &&
+    nonEmpty(own(raw, 'kindLabel')) &&
+    optional(raw, 'status', inSet(DISPLAY_MARKS)) &&
+    ['statusLabel', 'detail', 'waitingLabel'].every((key) => optional(raw, key, isString)) &&
+    optional(raw, 'progress', progressOf)
+  );
+}
+
+/** 只含一个非空字符串字段的小对象（身份章种子、关联键）。 */
+function singleKeyOf(field: string): (value: unknown) => boolean {
+  return (value) => {
+    const raw = ownRecord(value);
+    return raw !== undefined && onlyKeys(raw, [field]) && nonEmpty(own(raw, field));
+  };
+}
+
+/** 身份章：一个非空的种子，外加一个可选的非空图标种子（design §23.22）。 */
+function avatarValid(value: unknown): boolean {
+  const raw = ownRecord(value);
+  return (
+    raw !== undefined &&
+    onlyKeys(raw, ['seed', 'iconSeed']) &&
+    nonEmpty(own(raw, 'seed')) &&
+    (own(raw, 'iconSeed') === undefined || nonEmpty(own(raw, 'iconSeed')))
+  );
+}
+
+/** 活动与身份那几格（U6 / U7，design §23.9）。 */
+function activityFieldsValid(raw: Raw): boolean {
+  return (
+    optional(raw, 'activity', activityOf) &&
+    optional(raw, 'status', inSet(DISPLAY_MARKS)) &&
+    optional(raw, 'avatar', avatarValid) &&
+    optional(raw, 'correlation', singleKeyOf('key')) &&
+    optional(raw, 'placement', inSet(DISPLAY_PLACEMENTS)) &&
+    optional(raw, 'surface', inSet(DISPLAY_SURFACES))
+  );
+}
+
+/** 键控两格（G2 / U6）：缺席或非空字符串。 */
+function keyedValid(raw: Raw): boolean {
+  return ['key', 'absorbsToolCallId'].every(
+    (key) => own(raw, key) === undefined || nonEmpty(own(raw, key)),
+  );
 }
 
 function displayOf(value: unknown): ExtensionDisplay | undefined {
@@ -311,8 +458,18 @@ function displayOf(value: unknown): ExtensionDisplay | undefined {
       'summary',
       'state',
       'blocks',
+      'key',
+      'absorbsToolCallId',
+      'avatar',
+      'correlation',
+      'activity',
+      'status',
+      'placement',
+      'surface',
     ]) ||
     !nonEmpty(own(raw, 'title')) ||
+    !keyedValid(raw) ||
+    !activityFieldsValid(raw) ||
     ['icon', 'tone', 'tag', 'summary', 'state'].some(
       (key) => own(raw, key) !== undefined && typeof own(raw, key) !== 'string',
     ) ||
@@ -327,6 +484,11 @@ function displayOf(value: unknown): ExtensionDisplay | undefined {
   return raw as unknown as ExtensionDisplay;
 }
 
+/** 严格读取一份呈现描述（封存、回放共用这一份闭集判据）。 */
+export function extensionDisplayOf(value: unknown): ExtensionDisplay | undefined {
+  return displayOf(value);
+}
+
 export function uiPresentationOf(value: unknown): UiPresentationV1 | undefined {
   const raw = ownRecord(value);
   if (raw === undefined || own(raw, 'version') !== 1) {
@@ -335,6 +497,9 @@ export function uiPresentationOf(value: unknown): UiPresentationV1 | undefined {
   const kind = own(raw, 'kind');
   if (kind === 'none') {
     return { version: 1, kind };
+  }
+  if (kind === 'agent-events') {
+    return agentEventsPresentationOf(raw);
   }
   const descriptor = displayOf(own(raw, 'descriptor'));
   if (kind === 'descriptor') {
@@ -374,57 +539,4 @@ export function uiPresentationOf(value: unknown): UiPresentationV1 | undefined {
         payloadRef,
         fallback,
       };
-}
-
-export function projectionReceiptOf(value: unknown): ProjectionReceiptV1 | undefined {
-  const raw = ownRecord(value);
-  if (
-    raw === undefined ||
-    own(raw, 'version') !== 1 ||
-    !nonEmpty(own(raw, 'sessionId')) ||
-    !Number.isSafeInteger(own(raw, 'targetSeq')) ||
-    Number(own(raw, 'targetSeq')) < 1 ||
-    !digest(own(raw, 'targetEventDigest')) ||
-    !nonEmpty(own(raw, 'projectorVersion')) ||
-    !artifactDigest(own(raw, 'compatDigest'))
-  ) {
-    return undefined;
-  }
-  const identity = {
-    version: 1 as const,
-    sessionId: own(raw, 'sessionId') as string,
-    targetSeq: Number(own(raw, 'targetSeq')),
-    targetEventDigest: own(raw, 'targetEventDigest') as string,
-    projectorVersion: own(raw, 'projectorVersion') as string,
-    compatDigest: own(raw, 'compatDigest') as `sha256:${string}`,
-  };
-  if (
-    own(raw, 'type') === MODEL_PROJECTION_RECEIPT_TYPE &&
-    own(raw, 'receiptKind') === 'model-projection'
-  ) {
-    const projection = modelProjectionOf(own(raw, 'projection'));
-    return projection === undefined
-      ? undefined
-      : {
-          ...identity,
-          type: MODEL_PROJECTION_RECEIPT_TYPE,
-          receiptKind: 'model-projection',
-          projection,
-        };
-  }
-  if (
-    own(raw, 'type') === UI_PRESENTATION_RECEIPT_TYPE &&
-    own(raw, 'receiptKind') === 'ui-presentation'
-  ) {
-    const presentation = uiPresentationOf(own(raw, 'presentation'));
-    return presentation === undefined
-      ? undefined
-      : {
-          ...identity,
-          type: UI_PRESENTATION_RECEIPT_TYPE,
-          receiptKind: 'ui-presentation',
-          presentation,
-        };
-  }
-  return undefined;
 }

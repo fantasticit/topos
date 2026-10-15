@@ -9,12 +9,8 @@ import {
   type ExpertName,
   type WorkspaceContext,
 } from '@topos/core';
-import {
-  asRecord,
-  ControlError,
-  requiredString,
-  type ControlContribution,
-} from '@topos/core/plugin-control';
+import { asRecord, ControlError, requiredString } from '@topos/core/plugin-control';
+import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 import { workRootOf } from '@topos/plugin-work';
 
 import { teamDisplayOf } from '../display.js';
@@ -27,9 +23,9 @@ import { openBlackboard } from '../blackboard.js';
 import { parseTeamConfig } from '../parse.js';
 import { serializeTeamConfig } from '../serialize.js';
 import type { TeamConfig } from '../types.js';
-import type { TeamControlHost } from './agent-control-host.js';
+import { controlWorkspaceOf } from './control-workspace.js';
 import { saveTeamAvatar } from './avatar-storage.js';
-import { createNodeTeamSource } from './source.js';
+import { createNodeTeamSource, teamsDirOf } from './source.js';
 
 export const TEAM_CONTROL_METHODS = [
   'team.save',
@@ -49,17 +45,6 @@ function optionalString(params: Record<string, unknown>, field: string): string 
   return value;
 }
 
-async function workspaceOf(
-  host: TeamControlHost,
-  params: Record<string, unknown>,
-): Promise<WorkspaceContext> {
-  const id = optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId;
-  if (id === undefined) {
-    throw new ControlError('WORKSPACE_REQUIRED', '请先选择一个工作空间后重试。');
-  }
-  return host.workspaceOf(id);
-}
-
 async function saveTeam(
   workspace: WorkspaceContext,
   params: Record<string, unknown>,
@@ -77,7 +62,7 @@ async function saveTeam(
     prepared.avatar = avatar;
   }
   const config = parseTeamConfig(serializeTeamConfig(prepared as unknown as TeamConfig), name);
-  const source = createNodeTeamSource({ dir: workspace.scope.paths.teams });
+  const source = createNodeTeamSource({ dir: teamsDirOf(workspace.scope.paths) });
   if (source.save === undefined) {
     throw new ControlError(
       'TEAM_READ_ONLY',
@@ -97,7 +82,7 @@ async function readTeam(
   display?: ReturnType<typeof teamDisplayOf>;
 }> {
   const name = requiredString(params, 'name');
-  const config = await createNodeTeamSource({ dir: workspace.scope.paths.teams }).load(name);
+  const config = await createNodeTeamSource({ dir: teamsDirOf(workspace.scope.paths) }).load(name);
   return config === null
     ? { body: null }
     : {
@@ -141,14 +126,14 @@ async function removeTeam(
   if (!isSafePathSegment(id)) {
     throw new ControlError('INVALID_PARAMS', `小队名称不合法：${id}`, { rpcCode: -32602 });
   }
-  const source = createNodeTeamSource({ dir: workspace.scope.paths.teams });
+  const source = createNodeTeamSource({ dir: teamsDirOf(workspace.scope.paths) });
   if ((await source.load(id)) === null) {
     throw new ControlError(
       'TEAM_NOT_FOUND',
       `无法删除 Agent 小队 ${id}：配置可能已被移除。请刷新目录后重试。`,
     );
   }
-  await rm(path.join(workspace.scope.paths.teams, id), { recursive: true });
+  await rm(path.join(teamsDirOf(workspace.scope.paths), id), { recursive: true });
   return { id, removed: true };
 }
 
@@ -163,7 +148,7 @@ function optionalNumber(params: Record<string, unknown>, field: string): number 
   return value;
 }
 
-async function readBlackboard(
+export async function readBlackboard(
   workspace: WorkspaceContext,
   params: Record<string, unknown>,
 ): Promise<{
@@ -210,11 +195,11 @@ async function readBlackboard(
 }
 
 export async function handleTeamControl(
-  host: TeamControlHost,
+  context: PluginControlContext,
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
-  const workspace = await workspaceOf(host, params);
+  const workspace = await controlWorkspaceOf(context, params);
   if (method === 'team.save') {
     return saveTeam(workspace, params);
   }
@@ -230,7 +215,4 @@ export async function handleTeamControl(
   throw new ControlError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
 }
 
-export const teamControl = {
-  methods: TEAM_CONTROL_METHODS,
-  handle: handleTeamControl,
-} satisfies ControlContribution<TeamControlHost>;
+export const teamControl = controlContribution(TEAM_CONTROL_METHODS, handleTeamControl);

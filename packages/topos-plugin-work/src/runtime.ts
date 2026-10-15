@@ -37,7 +37,6 @@ import {
   type PluginRunAttachmentContext,
   type PluginRunContribution,
 } from '@topos/plugin-node-api';
-import { workFocusEvent } from '@topos/core/protocol';
 import {
   RUN_INTERCEPTOR_ORDERS,
   type AgentExtension,
@@ -54,7 +53,7 @@ import type { StalledWorkDispatch, WorkExecutorAccess } from './executors.js';
 import { rollbackStalledWorkDispatch, type StalledWorkRollback } from './stalled-dispatch.js';
 import { createJobManager, type JobManager } from './job.js';
 import { workRootOf } from './path.js';
-import { publishingWorkStore } from './publish.js';
+import { emitWorkFocus, presentedWorkStore } from './presenter.js';
 import { reclaimOrphanWork } from './reclaim.js';
 import { createWorkSettler } from './settle.js';
 import {
@@ -67,10 +66,10 @@ import { createWorkTools } from './tools.js';
 import type { WorkAssigneeContribution, WorkOperationGate } from './tools.js';
 import { WORK_NAMESPACE } from './types.js';
 import type { WorkId, WorkItem, WorkStore } from './types.js';
+import { withWorkToolCards } from './tool-cards.js';
 import { injectWorkView } from './view.js';
-
-/** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
-export const WORK_PLUGIN_ID = '@topos/plugin-work';
+// 本包的 id 取自线上契约那一份：提示词目录的来源标识与事件类型用的是同一个字符串。
+import { WORK_PLUGIN_ID } from './wire/events.js';
 
 /** 标准插件目录为本包合成的能力标志；两节提示词共享同一个开关。 */
 export const WORK_CATALOG_PROMPT_FLAG = pluginPromptFlag(WORK_PLUGIN_ID);
@@ -99,7 +98,7 @@ export const WORK_PROMPT_FLAG = 'work';
  * order 从 26 挪到 51，**相对次序一字未变**（此前 24 < 26 < 33/34/35，
  * 现在 50 < 51 < 64/66/68），净效果与其余能力节一致：整体移到安全约束节之后。
  */
-export const APPROVAL_PROMPT_FLAG = 'approval';
+export const APPROVAL_PROMPT_FLAG = 'work-approval';
 
 /** 视图注入失败的留痕码。结构化，消费者据它分流，不必匹配文案。 */
 export const WORK_INJECT_FAILED_CODE = 'topos.work.inject-failed';
@@ -369,8 +368,7 @@ export function workStoreFor(run: RunContext, config: WorkHostConfig): WorkStore
     return hit;
   }
   const raw = work.store ?? createWorkStoreFor(run);
-  const published =
-    config.events === undefined ? raw : publishingWorkStore({ store: raw, emit: config.events });
+  const published = presentedWorkStore(run, raw, config.events);
   const executors = work.executorAccess;
   const dispatching =
     executors === undefined
@@ -622,7 +620,7 @@ function attachWorkInjection({ run, config }: RunInterceptorContext): Disposer |
        */
       if (view.focusId !== lastFocus) {
         lastFocus = view.focusId;
-        config.events?.(workFocusEvent(lastFocus));
+        emitWorkFocus(run, config.events, lastFocus);
       }
     } catch (error) {
       config.events?.({
@@ -639,8 +637,8 @@ function attachWorkInjection({ run, config }: RunInterceptorContext): Disposer |
 /** 每步注入那一条拦截器，座次仍来自 core 的公示表（跨块约束不许有第二份出处）。 */
 export const workInjectionInterceptor = Object.freeze({
   id: 'work-injection',
-  order: RUN_INTERCEPTOR_ORDERS['work-injection'],
-  attach: attachWorkInjection,
+  order: RUN_INTERCEPTOR_ORDERS['inject-early'],
+  attach: withWorkToolCards(attachWorkInjection, workStoreFor),
 });
 
 /**

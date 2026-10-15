@@ -10,7 +10,7 @@ const PLUGIN: PluginCatalogRow = {
   id: '@fixture/diagnostics',
   version: '1.0.0',
   digest: 'fixture',
-  source: 'installed',
+  source: 'bundled',
   state: 'active',
   capability: { title: '诊断夹具', description: '验证清单放置。', icon: null },
   surfaces: [

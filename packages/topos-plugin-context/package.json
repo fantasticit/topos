@@ -8,7 +8,7 @@
       "entry": "dist/plugin.js"
     },
     "capability": {
-      "key": "context",
+      "key": "context-management",
       "title": "上下文管理",
       "description": "管理工具结果溢出、对话压缩与上下文容量提醒。",
       "icon": {
@@ -45,28 +45,38 @@
       ],
       "prompts": [
         {
-          "id": "context"
+          "id": "context-management"
         }
       ],
       "controls": [
         "context.usage"
       ],
-      "surfaces": [],
+      "surfaces": [
+        {
+          "id": "context-usage",
+          "title": "上下文用量",
+          "icon": "database",
+          "slot": "composer-addon",
+          "layout": "popover",
+          "entry": "dist/surface-app/composer/index.html",
+          "lifecycle": "runtime"
+        }
+      ],
       "appActions": [],
       "events": [
         {
-          "id": "compaction.summary"
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1jb250ZXh0.compaction-summary"
         },
         {
-          "id": "compaction.started"
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1jb250ZXh0.compaction-started"
         },
         {
-          "id": "compaction.finished"
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1jb250ZXh0.compaction-finished"
         }
       ],
       "interceptors": [
         {
-          "id": "spill"
+          "id": "tool-output-spill"
         },
         {
           "id": "context-compaction"
@@ -104,28 +114,40 @@
   },
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "dependencies": {
     "@topos/core": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
-    "@topos/plugin-work": "workspace:*"
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/plugin-work": "workspace:*",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
-    "@topos/plugin-memory": "workspace:*",
     "@types/node": "^22.7.4",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",
     "@vitest/coverage-v8": "^2.1.2",
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
+    "jsdom": "^26.0.0",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
     "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
   }
 }

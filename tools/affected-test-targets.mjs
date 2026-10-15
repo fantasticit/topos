@@ -213,14 +213,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   ['tools/push-basic-checks.mjs', ['push-basic-checks.test.ts']],
   ['tools/push-basic-checks.d.mts', ['push-basic-checks.test.ts']],
   ['tools/push-basic-checks.test.ts', ['push-basic-checks.test.ts']],
-  ...['run-wiring', 'external-agent-wiring'].map((name) => [
-    `packages/topos-host/src/${name}.ts`,
-    [
-      'test/external-delegation.test.ts',
-      'test/external-runtime-cleanup.test.ts',
-      'test/capability-blocks.test.ts',
-    ],
-  ]),
+  ['packages/topos-host/src/run-wiring.ts', ['test/capability-blocks.test.ts']],
   ['tools/affected-tests.test.ts', ['affected-tests.test.ts']],
   ['tools/guard-push-review.mjs', ['guard-push-review.test.ts']],
   ['tools/guard-push-review.test.ts', ['guard-push-review.test.ts']],
@@ -267,7 +260,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   /*
    * 一轮的产物列表折叠（行数上限、折叠行代表哪一批、资料库那一路怎么去重）。
    *
-   * **清单是量出来的，不是猜的**：把 `TURN_ARTIFACT_LIMIT` 放大到十万（等于不折）跑全包，
+   * **清单是量出来的，不是猜的**：把 `TURN_FILE_LIMIT` 放大到十万（等于不折）跑全包，
    * 红的只有 `artifact-overflow.test.tsx` 一份。`turn-scope.test.tsx` 一并登记是因为它走的是
    * 同一条路（产物落在产出它的那一轮），改折叠时它是最先受影响的邻居。
    *
@@ -275,7 +268,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
    * 不必在这里重复。
    */
   [
-    'packages/topos-app/src/features/conversation/model/transcript/transcript-artifacts.ts',
+    'packages/topos-app/src/features/conversation/model/transcript/transcript-files.ts',
     [
       'test/features/conversation/ui/transcript/artifact-overflow.test.tsx',
       'test/features/conversation/ui/turn-scope.test.tsx',
@@ -338,7 +331,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
     [
       'test/integration/host-actions.test.ts',
       'test/integration/skill-install-wire.test.ts',
-      'test/integration/kernel-plugin-trust.test.tsx',
+      'test/integration/capability-wire.test.tsx',
       'test/integration/composer-attach-wire.test.tsx',
     ],
   ],
@@ -371,7 +364,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
       'test/integration/workspace-memory.test.ts',
       'test/integration/app.live.test.tsx',
       'test/integration/asset-descriptions.test.tsx',
-      'test/integration/kernel-plugin-trust.test.tsx',
+      'test/integration/plugin-slash-wire.test.tsx',
       'test/integration/session-archive.test.tsx',
       'test/integration/session-queue-wire.test.tsx',
       'test/integration/team-board.test.tsx',

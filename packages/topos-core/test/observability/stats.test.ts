@@ -8,7 +8,6 @@ import {
   log,
   runModel,
   runSettled,
-  subagentReport,
   toolCall,
   toolResult,
   turnEnded,
@@ -34,7 +33,6 @@ describe('foldStats：从一份会话日志重建数字', () => {
         toolResult({ callId: 'c2', name: 'Inspect' }),
         assistantMessage({ text: '看完了', toolCalls: [toolCall('c3', 'Bash')] }),
         toolResult({ callId: 'c3', name: 'Bash' }),
-        subagentReport({ subagentId: 's1', expert: 'researcher' }),
         turnEnded(at('2026-03-01T10:05:00Z')),
         runSettled({
           runId: 'r1',
@@ -68,7 +66,6 @@ describe('foldStats：从一份会话日志重建数字', () => {
       },
     });
     expect(stats.tools).toEqual({ Bash: 2, Inspect: 1 });
-    expect(stats.subagents).toEqual({ reports: 1, experts: { researcher: 1 } });
     expect(rankOf(stats.tools)).toEqual([
       { name: 'Bash', count: 2 },
       { name: 'Inspect', count: 1 },
@@ -402,7 +399,6 @@ describe('mergeStats：跨会话与跨工作区的折叠', () => {
     log(
       runModel('r3', 'claude-opus'),
       turnStarted(at('2026-03-02T09:00:00Z')),
-      subagentReport({ subagentId: 's1', expert: 'reviewer' }),
       turnEnded(at('2026-03-02T09:05:00Z')),
       runSettled({
         runId: 'r3',

@@ -35,7 +35,7 @@ describe('dev server 的文件监听', () => {
      * **`dist` 必须限定在本包，不许写成通配。** 工作区里 `node_modules` 底下的
      * `@topos` 各包是指向 `packages` 里对应目录的软链，通配的 dist 会把它们的产物
      * 一并忽略——
-     * 而桌面端正是从它们的 `dist` 取代码的。实测过一次：改完 `@topos/plugin-team`
+     * 而桌面端正是从它们的 `dist` 取代码的。实测过一次：改完某个插件包
      * 重建产物，屏幕上毫无变化，因为 dev server 被告知"别看那里"。
      */
     expect(ignored, 'dist 被写成了通配，会连带忽略工作区包的产物').not.toContain("'**/dist/**'");

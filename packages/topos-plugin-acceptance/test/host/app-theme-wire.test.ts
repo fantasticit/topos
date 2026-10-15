@@ -28,6 +28,7 @@ import {
 } from '@topos/core';
 import { toolPresentationReceiptOf } from '@topos/core/protocol';
 import { parseToposPluginManifest } from '@topos/plugin-contract';
+import { pluginCatalogRowsOf, pluginSettingsPanesOf } from '@topos/app/plugin-catalog';
 import { applyFrame, emptyTranscript, type GuiRow } from '@topos/app/transcript';
 import appThemePlugin from '@topos/plugin-app-theme/plugin';
 import skillPlugin from '@topos/plugin-skill/plugin';
@@ -71,6 +72,7 @@ beforeAll(async () => {
       source: 'bundled',
       packageRoot,
       digest: `fixture-${directory}`,
+      nativeCapabilities: [],
       state: 'active',
     });
     activations.push(
@@ -88,6 +90,65 @@ afterAll(async () => {
   for (const activation of activations.reverse()) {
     await activation.revoke();
   }
+});
+
+describe('外观设置面板的真实目录接线', () => {
+  it('Host 目录保留设置放置，App 只生成一格且界面会话可打开', async () => {
+    await withHost(
+      async (host: ToposHost) => {
+        await openWorkspace(host);
+        const listReply = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 'list-theme-settings-owner',
+          method: 'plugin.list',
+          params: {},
+        });
+        if (!('result' in listReply)) {
+          throw new Error(`读取插件目录失败：${JSON.stringify(listReply)}`);
+        }
+
+        const rows = pluginCatalogRowsOf(listReply.result);
+        const owner = rows.find((row) => row.id === '@topos/plugin-app-theme');
+        if (owner === undefined) {
+          throw new Error('应用主题没有进入 Host 插件目录。');
+        }
+        expect(owner.state).toBe('active');
+        expect(
+          owner.surfaces.find((surface) => surface.id === 'appearance-settings'),
+        ).toMatchObject({
+          slot: 'settings',
+          lifecycle: 'runtime',
+          settingsPlacement: 'pane',
+          settingsGroup: 'preferences',
+          description: '主题、壁纸、字体与动效',
+        });
+
+        expect(
+          pluginSettingsPanesOf(rows)
+            .filter((pane) => pane.surface.pluginId === owner.id)
+            .map(({ key, group, title }) => ({ key, group, title })),
+        ).toEqual([
+          {
+            key: 'plugin:@topos/plugin-app-theme:appearance-settings',
+            group: 'preferences',
+            title: '外观',
+          },
+        ]);
+
+        const openReply = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 'open-theme-settings-surface',
+          method: 'plugin.surface.open',
+          params: { pluginId: owner.id, surfaceId: 'appearance-settings' },
+        });
+        expect('result' in openReply ? openReply.result : null).toMatchObject({
+          path: expect.stringMatching(/^\/plugin-surface\//u),
+          sessionToken: expect.any(String),
+        });
+      },
+      { pluginContributions, pluginCatalog },
+    );
+  });
 });
 
 function recordingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
@@ -270,14 +331,14 @@ describe('外观插件后台服务', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 'disable-theme',
-          method: 'capability.set',
-          params: { id: 'app-theme', enabled: false },
+          method: 'plugin.set-enabled',
+          params: { pluginId: '@topos/plugin-app-theme', enabled: false },
         });
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 'enable-theme',
-          method: 'capability.set',
-          params: { id: 'app-theme', enabled: true },
+          method: 'plugin.set-enabled',
+          params: { pluginId: '@topos/plugin-app-theme', enabled: true },
         });
 
         try {
@@ -502,7 +563,7 @@ async function runScripted(options: {
         );
       const replayed = replayEvents(records);
       const frames = replayed.map((event, index) => ({
-        v: 1 as const,
+        v: 2 as const,
         vMinor: 35,
         runId: 'replay-app-theme',
         seq: index + 1,

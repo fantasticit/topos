@@ -42,8 +42,8 @@ async function bundledFixture(
   await writeFile(
     path.join(packageRoot, 'dist', 'plugin.js'),
     options.failSecondActivation === true
-      ? "let activations = 0; export function activate(registrar) { activations += 1; if (activations === 2) throw new Error('SECOND_ACTIVATION_FAILED'); registrar.register('control', 'ping', { ok: true }); registrar.register('surface', 'fixture-route', {}); }\n"
-      : "export function activate(registrar) { registrar.register('control', 'ping', { ok: true }); registrar.register('surface', 'fixture-route', {}); }\n",
+      ? "let activations = 0; export function activate(registrar) { activations += 1; if (activations === 2) throw new Error('SECOND_ACTIVATION_FAILED'); registrar.register('control', 'ping', { api: 'topos.platform-control.v1', methods: ['ping'], handle: async () => null }); registrar.register('surface', 'fixture-route', {}); }\n"
+      : "export function activate(registrar) { registrar.register('control', 'ping', { api: 'topos.platform-control.v1', methods: ['ping'], handle: async () => null }); registrar.register('surface', 'fixture-route', {}); }\n",
   );
   await writeFile(
     path.join(packageRoot, 'dist', 'migrate.js'),
@@ -248,7 +248,10 @@ describe('通用插件 host runtime', () => {
       }),
     ]);
     expect(runtime.registry.list('control')).toEqual([
-      expect.objectContaining({ id: 'ping', value: { ok: true } }),
+      expect.objectContaining({
+        id: 'ping',
+        value: expect.objectContaining({ api: 'topos.platform-control.v1', methods: ['ping'] }),
+      }),
     ]);
     expect(runtime.registry.activePlugins()).toEqual([
       expect.objectContaining({ id: '@fixture/runtime-host', generation: 1 }),

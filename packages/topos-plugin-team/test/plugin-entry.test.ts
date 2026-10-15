@@ -1,7 +1,7 @@
 import type { PluginRegistrar } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
-import { memberWakeupReplayEntry, projectMemberWakeup } from '@/events.js';
+import { MEMBER_WAKEUP_EVENT, memberWakeupReplayEntry } from '@/events.js';
 import plugin from '@/plugin.js';
 
 describe('团队插件入口', () => {
@@ -20,30 +20,37 @@ describe('团队插件入口', () => {
 
     expect(registered.sort()).toEqual([
       'consumed-slot:@topos/plugin-work.executors',
-      'control:agent.list',
-      'control:agent.remote.probe',
-      'control:agent.remove',
-      'control:agent.save',
+      'control:team.activity.read',
+      'control:team.agents.list',
+      'control:team.agents.probe',
+      'control:team.agents.remove',
+      'control:team.agents.save',
       'control:team.blackboard.read',
+      'control:team.cards.board',
+      'control:team.mentions.list',
       'control:team.read',
       'control:team.remove',
       'control:team.save',
-      'event:member.wakeup',
+      `event:${MEMBER_WAKEUP_EVENT}`,
+      'expert-package-projection:package-members',
       'interceptor:team-agent-extension',
       'lifecycle:team-session',
       'prompt:teamAdmin',
       'prompt:teamLeader',
       'prompt:teamMember',
+      'provided-slot:@topos/plugin-team.member-runtimes',
       'run:team-runtime',
+      'summon-provider:workspace-roster',
       'surface:agent-collaboration',
+      'surface:member-cards',
+      'surface:team-activity',
       'tool:blackboard_read',
       'tool:blackboard_write',
       'tool:expert_create',
       'tool:team_create',
       'tool:team_start',
     ]);
-    expect(contributions.get('event:member.wakeup')).toEqual({
-      project: projectMemberWakeup,
+    expect(contributions.get(`event:${MEMBER_WAKEUP_EVENT}`)).toEqual({
       replayEntry: memberWakeupReplayEntry,
     });
   });

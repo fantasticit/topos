@@ -15,6 +15,9 @@ export function sessionPresentationOf(value: unknown): PluginSessionPresentation
     ...(typeof source.notifyNeedsInput === 'boolean'
       ? { notifyNeedsInput: source.notifyNeedsInput }
       : {}),
+    // 这两格只认一个字面量（U20）：缺省即「进列表」「可复用」。
+    ...(source.hidden === true ? { hidden: true } : {}),
+    ...(source.reusable === false ? { reusable: false } : {}),
   };
   return Object.keys(presentation).length === 0 ? undefined : presentation;
 }

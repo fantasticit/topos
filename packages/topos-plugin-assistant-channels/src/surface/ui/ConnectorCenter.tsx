@@ -5,9 +5,12 @@ import {
   type ConnectorDefinition,
   type ConnectorListing,
 } from '../model/connector-types.js';
-import { Alert, Button, Empty, Input, Modal, Popconfirm, Select, Spin, Switch, Tag } from 'antd';
+import { Alert, Button, Empty, Input, Select, Spin, Switch, Tag } from 'antd';
 import { ArrowUpRight, ArrowsClockwise, Link, Plus } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { randomSurfaceId } from '@topos/plugin-ui-api';
+import { OwnedPopconfirm } from '@topos/ui/shared/ui/OwnedPopconfirm.js';
+import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import { connectorCardAction, connectorNeedsAttention } from '../model/connector-center-state.js';
 import { ConnectorProviderIcon } from './ConnectorProviderIcon.js';
 import { ConnectorSetup } from './ConnectorSetup.js';
@@ -202,7 +205,7 @@ export function ConnectorCenter(props: {
       <p className={styles.note}>
         连接器让外部消息成为任务入口。自定义工具服务在「MCP 服务」中管理。
       </p>
-      <Modal
+      <AppModal
         open={selected !== undefined}
         title={selected?.name}
         onCancel={() => setSelected(undefined)}
@@ -276,7 +279,7 @@ export function ConnectorCenter(props: {
             </div>
           </div>
         )}
-      </Modal>
+      </AppModal>
       {setup === undefined ? null : (
         <ConnectorSetup
           definition={setup.definition}
@@ -349,7 +352,7 @@ export function ConnectorManagement(props: {
   const one = props.connection;
   const bindings = props.data.bindings.filter((binding) => binding.connectionId === one.id);
   return (
-    <Modal open title={one.name} onCancel={props.onClose} footer={null} width={760}>
+    <AppModal open title={one.name} onCancel={props.onClose} footer={null} width={760}>
       <div className={styles.setup}>
         {props.error === '' ? null : <Alert type="error" title={props.error} showIcon />}
         <p>
@@ -382,7 +385,7 @@ export function ConnectorManagement(props: {
         </div>
         <div className={styles.toolbar}>
           <Button onClick={props.onReauthorize}>重新授权与配置</Button>
-          <Popconfirm
+          <OwnedPopconfirm
             classNames={{ root: styles.deleteConfirm ?? '' }}
             title="删除此连接？"
             description="删除连接后将停止接收任务并清除凭据，历史对话保留。"
@@ -404,7 +407,7 @@ export function ConnectorManagement(props: {
             <Button danger disabled={props.busy}>
               删除连接
             </Button>
-          </Popconfirm>
+          </OwnedPopconfirm>
         </div>
         {props.preferences}
         <h3>发送测试</h3>
@@ -424,7 +427,7 @@ export function ConnectorManagement(props: {
             loading={props.busy}
             onClick={() => {
               if (target !== undefined) {
-                props.onTest(target, crypto.randomUUID());
+                props.onTest(target, randomSurfaceId());
               }
             }}
           >
@@ -493,6 +496,6 @@ export function ConnectorManagement(props: {
           }
         />
       )}
-    </Modal>
+    </AppModal>
   );
 }

@@ -3,6 +3,7 @@ import {
   useRequestInteraction,
 } from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
 /* eslint-disable max-lines -- 输入、待答与装配状态需保持同一组件文件，后续单独拆分。 */
+import { EXPERT_PACKAGE_SUMMON_PROVIDER } from '@topos/core/protocol';
 import { DEFAULT_APP_SHORTCUTS, shortcutMatches } from '@/features/preferences/model/index.js';
 import { Alert } from 'antd';
 import { DocumentOverlay } from '@topos/ui/shared/ui/DocumentOverlay.js';
@@ -18,20 +19,12 @@ import type {
   ComposerAction,
   ComposerState,
 } from '@/features/conversation/model/composer/composer-state.js';
-import type { ContextUsage } from '@/features/conversation/model/composer/context-usage.js';
 import { type RequestAnswer } from '@/features/conversation/model/requests/pending-request.js';
 import { ComposerAttach } from '@/features/conversation/ui/composer/ComposerAttach.js';
-import { RecipientOptions } from './RecipientOptions.js';
-import { ExternalGrantRow } from './ExternalGrantRow.js';
+import { dormantFooterOf } from './DormantMentionNotes.js';
+import { useComposerAddress, type ComposerRecipientFact } from './composer-address.js';
 import { serializeMention } from '@/shared/lib/mention.js';
-import {
-  recipientChoices,
-  recipientBlockedReason,
-  recipientOf,
-  recipientBody,
-  type ComposerRecipients,
-  type ComposerRecipient,
-} from '@/shared/lib/recipient.js';
+import { recipientBlockedReason, recipientOf, recipientBody } from '@/shared/lib/recipient.js';
 import {
   ComposerEditor,
   type ComposerEditorHandle,
@@ -40,7 +33,6 @@ import { ComposerFooter } from '@/features/conversation/ui/composer/ComposerFoot
 import { ComposerPlus } from '@/features/conversation/ui/composer/ComposerPlus.js';
 import { ComposerSendButton as SendButton } from '@/features/conversation/ui/composer/ComposerSendButton.js';
 import { ComposerShortcutPicker } from '@/features/conversation/ui/composer/ComposerShortcutPicker.js';
-import { ContextUsagePopover } from '@/features/conversation/ui/composer/ContextUsagePopover.js';
 import { SlashPicker } from '@/features/conversation/ui/composer/SlashPicker.js';
 import styles from '@/features/conversation/ui/composer/app-composer.module.css';
 import { ComposerAnswer } from '@/features/conversation/ui/requests/ComposerAnswer.js';
@@ -49,11 +41,10 @@ import {
   DEFAULT_COMPOSER_SEND_SHORTCUT,
   type ComposerSendShortcut,
 } from '@/features/preferences/model/index.js';
-import type { SummonPort, TeamPicker } from '@/features/launchpad/application/index.js';
+import type { SummonPort } from '@/features/launchpad/application/index.js';
 import { SummonChip, handleSlashKey } from '@/features/launchpad/index.js';
 import {
   listedExperts,
-  rosterOf,
   slashAtLineStart,
   slashEffectOf,
   slashNeedle,
@@ -63,10 +54,14 @@ import {
   type SlashPick,
 } from '@/features/launchpad/model/index.js';
 import {
-  FilePicker,
-  type TeamAgentChoice,
-  type WorkspaceFilesHint,
-} from '@/features/workspaces/index.js';
+  matchingMentions,
+  mentionHintOf,
+  recipientOwnerOf,
+  type MentionCandidate,
+  type MentionPort,
+  type MentionSection,
+} from '@/features/mention-sources/index.js';
+import { FilePicker, type WorkspaceFilesHint } from '@/features/workspaces/index.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type PendingRequest } from '@/platform/host/contracts/pending-request.js';
 import { cx } from '@/shared/lib/cx.js';
@@ -218,77 +213,60 @@ function composerAriaLabelProps(label: string | undefined): { ariaLabel?: string
   return label === undefined ? {} : { ariaLabel: label };
 }
 
-/** 当前会话已召唤小队中可被继续点名的执行成员；主协调者不在候选中。 */
-function teamAgentsOf(
-  summon: SummonPort | undefined,
-  needle: string | undefined,
-): readonly TeamAgentChoice[] {
-  if (summon?.summoned?.kind !== 'team') {
-    return [];
-  }
-  const team = summon.teams.find((one) => one.id === summon.summoned?.id);
-  if (team === undefined) {
-    return [];
-  }
-  const query = (needle ?? '').trim().toLocaleLowerCase();
-  return rosterOf(team)
-    .filter((person) => !person.lead)
-    .filter((person) => {
-      const displayName = person.displayName ?? person.profession ?? person.id;
-      return query === '' || `${displayName} ${person.id}`.toLocaleLowerCase().includes(query);
-    })
-    .map((person) => ({
-      id: person.expert ?? person.id,
-      displayName: person.displayName ?? person.profession ?? person.id,
-      ...(person.avatar === undefined ? {} : { avatar: person.avatar }),
-      ...(person.execution === undefined ? {} : { execution: person.execution }),
-    }));
+/** 插件贡献的 `@` 候选，按整张表的序号排成一条线（键盘上下走的就是它）。 */
+function flatMentions(sections: readonly MentionSection[]): readonly MentionCandidate[] {
+  return sections.flatMap((section) => section.candidates);
 }
 
 function pickerMentionOf(
-  agents: readonly TeamAgentChoice[],
+  mentions: readonly MentionCandidate[],
   files: readonly ComposerFile[],
   active: number,
 ): Mention | undefined {
-  const agent = agents[active];
-  if (agent !== undefined) {
-    return { kind: 'expert', id: agent.id, label: agent.displayName };
+  const candidate = mentions[active];
+  if (candidate !== undefined) {
+    return { kind: 'expert', id: candidate.id, label: candidate.label };
   }
-  const file = files[active - agents.length];
+  const file = files[active - mentions.length];
   return file === undefined ? undefined : { kind: 'file', id: file.id, label: file.name };
 }
 
-function composerPlaceholder(hasTeamAgents: boolean): string {
-  return hasTeamAgents
-    ? '输入任务描述；@ 引用小队成员或文件，/ 调用技能与 Agent'
-    : '输入任务描述；@ 引用文件，/ 调用技能与 Agent';
+/** 占位句：有候选的来源声明了提示词时把它嵌进去（「@ 引用<提示>或文件」）。 */
+function composerPlaceholder(hint: string | undefined): string {
+  return hint === undefined
+    ? '输入任务描述；@ 引用文件，/ 调用技能与 Agent'
+    : `输入任务描述；@ 引用${hint}或文件，/ 调用技能与 Agent`;
 }
 
 function SendRefusal({ message }: { message: string | undefined }) {
   return message === undefined ? null : <Alert type="warning" showIcon title={message} />;
 }
 
-function sendDisabled(stops: boolean, reason: string | undefined, uploading: boolean): boolean {
-  return !stops && (reason !== undefined || uploading);
+function sendDisabled(
+  stops: boolean,
+  reason: string | undefined,
+  uploading: boolean,
+  locked = false,
+): boolean {
+  return !stops && (locked || reason !== undefined || uploading);
 }
 
-function HiddenInExternalSession(props: {
-  external: boolean;
-  children: import('react').ReactNode;
-}) {
-  return props.external ? null : <>{props.children}</>;
+/** 输入区整块收起（归属插件缺席）：`inert` 让它不可聚焦、不可输入，草稿留在原处。 */
+function lockAttributes(lock: 'input' | 'send' | undefined) {
+  if (lock === undefined) {
+    return {};
+  }
+  return lock === 'input'
+    ? { inert: true, 'aria-disabled': true, 'data-composer-lock': lock }
+    : { 'data-composer-lock': lock };
 }
 
-function ExternalSessionSlot(props: {
-  external: boolean;
-  externalContent: import('react').ReactNode;
-  children: import('react').ReactNode;
-}) {
-  return props.external ? props.externalContent : <>{props.children}</>;
+function lockDescribedBy(lock: 'input' | 'send' | undefined, description: string | undefined) {
+  return lock === undefined || description === undefined ? {} : { 'aria-describedby': description };
 }
 
-function OptionalSummonChip(props: { external: boolean; summon: SummonPort | undefined }) {
-  if (props.external || props.summon === undefined) {
+function OptionalSummonChip(props: { summon: SummonPort | undefined }) {
+  if (props.summon === undefined) {
     return null;
   }
   return <SummonChip summon={props.summon} />;
@@ -313,7 +291,6 @@ function AttachmentUploadStatus(props: { readonly names: readonly string[] }) {
 export function AppComposer(props: {
   /** 这条会话里用户说过的话；原样交给编辑器，上下键翻（`composer-history.ts`）。 */
   history?: readonly string[] | undefined;
-  recipients?: ComposerRecipients | undefined;
   thinkingControl?: import('react').ReactNode;
   thinkingValue?: string | undefined;
   sendBlockedReason?: string | undefined;
@@ -323,9 +300,11 @@ export function AppComposer(props: {
   composerSendShortcut?: ComposerSendShortcut;
   stopShortcut?: string;
   onComposerSendShortcutChange?: ((shortcut: ComposerSendShortcut) => void) | undefined;
-  onLoadContextUsage?: (() => Promise<ContextUsage>) | undefined;
-  /** 「该重算上下文用量了」的信号，今天是会话相位（理由见 `ContextUsagePopover`）。 */
-  contextUsageRevision?: string | number | undefined;
+  /**
+   * 插件贡献的工具条触发钮（`composer-addon` 槽、`popover` 布局，design §23.11）。
+   * 由组合根按插件目录装配；输入框只负责把它们放在模型选择之前，不认识它们是什么。
+   */
+  toolbarAddons?: import('react').ReactNode;
   assets?: readonly LaunchpadAsset[];
   workspaces?: readonly { id: string; name: string }[];
   /**
@@ -372,23 +351,14 @@ export function AppComposer(props: {
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
   /**
-   * 团队。**不给即 `/` 里那一分区整个不出现**——摆一个点了没反应的入口比不摆更糟。
-   *
-   * 它不是 mention：选中发的是一次真的状态变更（走 `summon.select`，见下面的
-   * `summon`），而 mention 只是往编辑器里插一段文本。两者在这一层长得像，语义完全不同。
-   *
-   * **它只管"能选什么"**：选中之后落到哪儿由 `summon` 那一份说了算——界面上
-   * 「这一段带着谁」只有一份真相，两份必然漂移（`use-team-picker.ts` 的头注释里
-   * 有两个实测形态，两边都零报错）。因此 `onPickTeam` 缺席时这一分区也不摆。
-   *
-   * **只剩 `/` 这一条路**：`+` 号里那一档与页脚那一格都撤了（`composer-team-removed.test.tsx`）。
+   * 插件经通用 `@` 候选提供者贡献的候选（design §23.22）。**不给即 `@` 列表里没有这几节**；
+   * 列表每次打开时 `refresh` 一次（插件那一侧的名单会在会话中途变）。
    */
-  teamPicker?: TeamPicker;
+  mentions?: MentionPort;
   /**
    * 召唤。**不给即 `/` 里那两分区、`+` 里那两档与下方那枚芯片全都不出现。**
    *
-   * 它与 `teamPicker` 是同一类东西（一次真的状态变更，落在宿主同一个字段上、互斥），
-   * 与普通文本候选不同：这一档会改变宿主会话状态。
+   * 与普通文本候选不同：这一档是一次真的状态变更（落在宿主的会话召唤字段上）。
    */
   summon?: SummonPort;
   /**
@@ -407,24 +377,34 @@ export function AppComposer(props: {
    * 与运行时保留名撞名的命令会被 `composeSlashCommands` 挡掉。
    */
   commands?: readonly SlashCommand[];
-  /** 固定到外部运行时的会话：保留文件能力，收起只对主模型生效的装配项。 */
-  externalSession?: boolean;
-  externalHeader?: import('react').ReactNode;
-  externalToolbarLeading?: import('react').ReactNode;
   ariaLabel?: string;
   placeholder?: string;
+  /**
+   * 归属插件缺席 / 未就绪时收起输入（S-APP-13a/b/c）：`input` 整块不可用（草稿保留、不可聚焦），
+   * `send` 只禁用发送（草稿可编辑）。`lockDescription` 是提示卡正文的 id，读屏经它读到原因。
+   */
+  lock?: 'input' | 'send' | undefined;
+  lockDescription?: string | undefined;
+  /** 草稿开头的收件人变了（标识、名字与所属插件）；由输入坞汇进「这一句交给谁」。 */
+  onRecipient?: ((recipient: ComposerRecipientFact | undefined) => void) | undefined;
+  /** 插件贡献的框内顶部一行与框内底部一行（composer-addon 槽，design §23.15 v2 修订·偏差 2）。 */
+  addonsTop?: import('react').ReactNode;
+  addonsBottom?: import('react').ReactNode;
 }) {
   const composerSendShortcut = props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
-  const externalSession = props.externalSession === true;
   const workspaces = props.workspaces ?? [];
   const formRef = useRef<HTMLFormElement>(null);
   const editorRef = useRef<ComposerEditorHandle>(null);
   const [draft, setDraft] = useState('');
-  const initializedRecipient = useRef(false);
   const [cursorText, setCursorText] = useState('');
   const [dismissedAt, setDismissedAt] = useState<string>();
   const recipient = recipientOf(draft);
   const blocked = recipientBlockedReason(props.sendBlockedReason, recipient);
+  const locked = props.lock !== undefined;
+  const address = useComposerAddress();
+  // 这一句交给插件（有收件人，或这条会话归插件处理）时，主模型那几样选择不作数，收起。
+  const addressed = recipient !== undefined || address.holder !== undefined;
+  useRecipientReport(recipient, props.mentions?.sections, props.onRecipient);
   const stopsInsteadOfSends = stopsRatherThanSends(props.busy, recipientBody(draft));
   const [plusOpen, setPlusOpen] = useState(false);
   /**
@@ -438,16 +418,10 @@ export function AppComposer(props: {
   const [uploadingNames, setUploadingNames] = useState<string[]>([]);
   const [slashActive, setSlashActive] = useState(0);
   const [fileActive, setFileActive] = useState(0);
-  const needle = externalSession ? undefined : slashNeedle(cursorText);
+  const needle = slashNeedle(cursorText);
   const listing = needle !== undefined;
   const atNeedle = activeFileNeedle(cursorText, dismissedAt);
   const atListing = atNeedle !== undefined;
-  const openRecipients = props.recipients?.onOpen;
-  useEffect(() => {
-    if (atListing) {
-      openRecipients?.();
-    }
-  }, [atListing, openRecipients]);
   useEffect(() => {
     setSlashActive(0);
   }, [needle]);
@@ -470,28 +444,27 @@ export function AppComposer(props: {
     askForWorkspaceFiles(atListing, onOpenFiles);
   }, [atListing, onOpenFiles]);
   /*
-   * 清单要露面之前先把团队那一份取回来。
-   *
-   * **不在这里另存一份团队清单**：走 `useTeamPicker` 的 `onOpenTeams`，那是唯一
-   * 出处，两份状态必然漂移。用 ref 拿它是因为它每次渲染都是新函数，进依赖数组会
-   * 变成每渲染一次取一次。
-   */
-  const openTeams = props.teamPicker?.onOpenTeams;
-  const openTeamsRef = useRef(openTeams);
-  openTeamsRef.current = openTeams;
-  /*
-   * 召唤目录同理，且理由一字不差：模型可以在会话中途装上一个新的专家包，而一份开场
-   * 缓存里没有它——用户刚让它装完，`/` 里却找不到。
+   * 清单要露面之前先把召唤目录取回来：模型可以在会话中途装上一个新的专家包，而一份开场
+   * 缓存里没有它——用户刚让它装完，`/` 里却找不到。用 ref 拿它是因为它每次渲染都是新函数，
+   * 进依赖数组会变成每渲染一次取一次。
    */
   const openSummon = props.summon?.onOpen;
   const openSummonRef = useRef(openSummon);
   openSummonRef.current = openSummon;
   useEffect(() => {
     if (listing) {
-      openTeamsRef.current?.();
       openSummonRef.current?.();
     }
   }, [listing]);
+  /* `@` 列表露面时把插件贡献的候选重取一次，理由同上。 */
+  const refreshMentions = props.mentions?.refresh;
+  const refreshMentionsRef = useRef(refreshMentions);
+  refreshMentionsRef.current = refreshMentions;
+  useEffect(() => {
+    if (atListing) {
+      refreshMentionsRef.current?.();
+    }
+  }, [atListing]);
   /* 用 ref 拿 `dispatch`，避免待填文本 effect 因函数身份变化重复执行。 */
   const dispatchRef = useRef(props.dispatch);
   dispatchRef.current = props.dispatch;
@@ -501,19 +474,6 @@ export function AppComposer(props: {
    * "点了『开发插件』，输入框里什么都没有"。
    */
   const [editorReady, setEditorReady] = useState(false);
-  const initialRecipient = props.recipients?.initial;
-  useEffect(() => {
-    if (
-      initializedRecipient.current ||
-      !editorReady ||
-      initialRecipient === undefined ||
-      editorRef.current === null
-    ) {
-      return;
-    }
-    initializedRecipient.current = true;
-    queueMicrotask(() => editorRef.current?.setRecipient({ kind: 'agent', ...initialRecipient }));
-  }, [editorReady, initialRecipient]);
   /*
    * 接住召唤开场白、提交失败原文或队列撤回项。与上面同理：等编辑器真的
    * 挂上（`immediatelyRender: false`）、推到微任务里再填（`setContent` 内部走
@@ -582,21 +542,19 @@ export function AppComposer(props: {
     setDraft(editor.serialized());
     setPlusOpen(false);
   };
-  const pickTeam = props.teamPicker?.onPickTeam;
   const pickSlash = (item: SlashPick) => {
     /*
-     * **团队与召唤这两支不走 mention。**
+     * **召唤这一支不走 mention。**
      *
-     * 可引用资产选中后插入结构化 mention 文本，模型可看可不看；团队与召唤是
-     * 真的状态变更——带不带团队决定这次运行装不装黑板、装不装编排权闸门、系统提示词
-     * 里有没有团章；召唤决定装不装那位专家的正文、进不进他那几份技能。全都在装配
-     * 那一刻定死，一段文本改变不了它们。顺手把它改成 mention 的效果是「用户选了，
+     * 可引用资产选中后插入结构化 mention 文本，模型可看可不看；召唤是真的状态变更——
+     * 它决定装不装那位专家（或那一组）的正文、进不进随包扩展。全都在装配那一刻定死，
+     * 一段文本改变不了它们。顺手把它改成 mention 的效果是「用户选了，
      * 界面上有个漂亮的芯片，而运行时一切照旧」，且不报错。
      *
      * **分流判据来自 `slashEffectOf`，不在这里再写一遍 `kind` 比对**：多一种 kind
      * 而这里漏认的话，它会静静地落进 mention 那一支——正是上面那句话描述的东西。
      *
-     * 草稿要自己收：`insertMention` 那条路顺带把 `/xxx` 换成了节点，这两条没有。
+     * 草稿要自己收：`insertMention` 那条路顺带把 `/xxx` 换成了节点，这一条没有。
      */
     const effect = slashEffectOf(item.kind);
     if (effect.on === 'mention') {
@@ -614,11 +572,10 @@ export function AppComposer(props: {
       editorRef.current?.setText(`/${item.id} `);
       return;
     }
-    if (effect.on === 'team') {
-      pickTeam?.(item.id);
-    } else {
-      props.summon?.onSummon?.({ kind: effect.kind, id: item.id });
-    }
+    props.summon?.onSummon?.({
+      provider: item.provider ?? EXPERT_PACKAGE_SUMMON_PROVIDER,
+      id: item.id,
+    });
     /*
      * **只吃掉那根针，不清空草稿。**
      *
@@ -639,15 +596,15 @@ export function AppComposer(props: {
         ...props,
         placement: props.placement,
         composerSendShortcut,
-        external: pendingExternalRecipient(draft, props.recipients),
+        external: recipientOf(draft) !== undefined,
       },
       workspaces,
       props.pending,
     );
   }
   const files = matchingFiles(props.files ?? [], atNeedle ?? '');
-  const teamAgents = teamAgentsOf(props.summon, atNeedle);
-  const recipients = recipientChoices(props.recipients, atNeedle);
+  const mentionSections = matchingMentions(props.mentions?.sections ?? [], atNeedle ?? '');
+  const mentions = flatMentions(mentionSections);
   const experts = listedExperts(props.assets ?? []);
   /*
    * **这一份算一次，清单与提交路径都吃它。** 两处各算一次的后果是"清单上没有这条
@@ -671,25 +628,19 @@ export function AppComposer(props: {
            */
           commands: slashAtLineStart(draft) ? commands : [],
           experts,
-          // **选不动就不列**：`onPickTeam` 缺席时那几行点下去什么都不会发生。
-          teams: pickTeam === undefined ? [] : (props.teamPicker?.teamChoices ?? []),
           summonExperts: props.summon?.experts ?? [],
-          summonTeams: props.summon?.teams ?? [],
+          summonGroups: props.summon?.groups ?? [],
           needle,
         });
   const pickFile = (file: ComposerFile) => {
     placeMention({ kind: 'file', id: file.id, label: file.name });
   };
-  const pickAgent = (agent: TeamAgentChoice) => {
-    placeMention({ kind: 'expert', id: agent.id, label: agent.displayName });
-  };
-  const pickRecipient = (option: ComposerRecipient) => {
-    if (option.unavailableReason !== undefined) {
+  const pickCandidate = (candidate: MentionCandidate) => {
+    if (candidateIsRecipient(mentionSections, candidate)) {
+      editorRef.current?.setRecipient({ kind: 'agent', id: candidate.id, label: candidate.label });
       return;
     }
-    editorRef.current?.setRecipient(
-      option.id === '' ? undefined : { kind: 'agent', id: option.id, label: option.label },
-    );
+    placeMention({ kind: 'expert', id: candidate.id, label: candidate.label });
   };
   const handleFileKey = (event: KeyboardEvent): boolean => {
     if (!atListing) {
@@ -703,24 +654,14 @@ export function AppComposer(props: {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       setFileActive(
-        stepActive(
-          fileActive,
-          teamAgents.length + files.length + recipients.length,
-          event.key === 'ArrowDown' ? 1 : -1,
-        ),
+        stepActive(fileActive, mentions.length + files.length, event.key === 'ArrowDown' ? 1 : -1),
       );
       return true;
     }
     if (!['Enter', 'Tab'].includes(event.key) || event.shiftKey) {
       return false;
     }
-    const selected = recipients[fileActive];
-    if (selected !== undefined) {
-      event.preventDefault();
-      pickRecipient(selected);
-      return true;
-    }
-    const mention = pickerMentionOf(teamAgents, files, fileActive - recipients.length);
+    const mention = pickerMentionOf(mentions, files, fileActive);
     if (mention === undefined) {
       return false;
     }
@@ -735,10 +676,12 @@ export function AppComposer(props: {
           styles.stack,
           props.placement === 'launchpad' ? styles.launchpad : styles.transcript,
         )}
+        {...lockAttributes(props.lock)}
       >
         <form
           ref={formRef}
           className={styles.form}
+          {...lockDescribedBy(props.lock, props.lockDescription)}
           // 有草稿时圆钮是发送钮，停止快捷键是这时的停止入口（见 `stopOnShortcut`）。
           onKeyDown={(event) => {
             stopOnShortcut(
@@ -787,7 +730,7 @@ export function AppComposer(props: {
               editorRef.current?.setText(submission.text);
               return;
             }
-            if (sendDisabled(false, blocked, uploadingNames.length > 0)) {
+            if (sendDisabled(false, blocked, uploadingNames.length > 0, locked)) {
               return;
             }
             props.onSend?.(
@@ -795,7 +738,6 @@ export function AppComposer(props: {
                 workspaceId: props.workspaceId,
                 sandboxMode: props.sandboxMode,
                 text: submission.text,
-                ...(recipient === undefined ? {} : { externalProject: props.recipients?.project }),
                 ...modelChoice(props.currentModelId),
                 ...(props.thinkingValue === undefined
                   ? {}
@@ -814,25 +756,17 @@ export function AppComposer(props: {
             <div className={styles.body} data-composer-body="true">
               <DocumentOverlay anchor={formRef} open={atListing}>
                 <FilePicker
-                  agents={teamAgents}
-                  compact={props.recipients !== undefined}
+                  mentions={mentionSections}
                   files={files}
-                  active={fileActive - recipients.length}
-                  hideEmpty={recipients.length > 0}
-                  leading={
-                    <RecipientOptions
-                      port={props.recipients}
-                      options={recipients}
-                      active={fileActive}
-                      onHover={setFileActive}
-                      onPick={pickRecipient}
-                    />
-                  }
+                  active={fileActive}
                   canUpload={props.onUpload !== undefined}
                   {...workspaceFilesProps(props.workspaceFiles)}
-                  onPickAgent={pickAgent}
-                  onHover={(index) => setFileActive(index + recipients.length)}
+                  onPickMention={pickCandidate}
+                  onHover={setFileActive}
                   onPick={pickFile}
+                  footer={dormantFooterOf(props.mentions?.dormant, () =>
+                    props.dispatch({ type: 'route', route: 'plugins' }),
+                  )}
                 />
               </DocumentOverlay>
               <DocumentOverlay anchor={formRef} open={listing}>
@@ -850,16 +784,18 @@ export function AppComposer(props: {
                   setAttachRefusal('');
                 }}
               />
-              {props.externalHeader}
+              {props.addonsTop}
               <div className={styles.field}>
                 <ComposerEditor
                   ref={editorRef}
                   text={draft}
                   history={props.history}
                   {...composerAriaLabelProps(props.ariaLabel)}
-                  placeholder={props.placeholder ?? composerPlaceholder(teamAgents.length > 0)}
+                  placeholder={
+                    props.placeholder ??
+                    composerPlaceholder(mentionHintOf(props.mentions?.sections ?? []))
+                  }
                   onChange={(text) => {
-                    initializedRecipient.current = true;
                     setDraft(text);
                     setCursorText(text);
                   }}
@@ -882,27 +818,25 @@ export function AppComposer(props: {
               <AttachmentUploadStatus names={uploadingNames} />
               <div className={styles.toolbar}>
                 <div className={styles.toolbarLeft} data-composer-tools="left">
-                  <HiddenInExternalSession external={externalSession}>
-                    <ComposerPlus
-                      renderAttachment={(close) =>
-                        props.onUpload === undefined ? null : (
-                          <ComposerAttach
-                            menu
-                            upload={props.onUpload}
-                            uploadPath={props.onUploadPath}
-                            onRefused={setAttachRefusal}
-                            onUploadStatus={trackUpload}
-                            onAttached={(mention) => {
-                              placeMention(mention);
-                              close();
-                            }}
-                          />
-                        )
-                      }
-                      {...(props.summon === undefined ? {} : { summon: props.summon })}
-                      onOpenChange={setPlusOpen}
-                    />
-                  </HiddenInExternalSession>
+                  <ComposerPlus
+                    renderAttachment={(close) =>
+                      props.onUpload === undefined ? null : (
+                        <ComposerAttach
+                          menu
+                          upload={props.onUpload}
+                          uploadPath={props.onUploadPath}
+                          onRefused={setAttachRefusal}
+                          onUploadStatus={trackUpload}
+                          onAttached={(mention) => {
+                            placeMention(mention);
+                            close();
+                          }}
+                        />
+                      )
+                    }
+                    {...(props.summon === undefined ? {} : { summon: props.summon })}
+                    onOpenChange={setPlusOpen}
+                  />
                   {props.onUpload === undefined ? null : (
                     <ComposerAttach
                       upload={props.onUpload}
@@ -912,21 +846,16 @@ export function AppComposer(props: {
                       onAttached={placeMention}
                     />
                   )}
-                  <ExternalSessionSlot
-                    external={externalSession}
-                    externalContent={props.externalToolbarLeading}
-                  >
-                    <ComposerFooter
-                      external={recipient !== undefined}
-                      workspaceId={props.workspaceId}
-                      workspaces={workspaces}
-                      sandboxMode={props.sandboxMode}
-                      dispatch={props.dispatch}
-                      onSelectWorkspace={props.onSelectWorkspace}
-                      onCreateWorkspace={props.onCreateWorkspace}
-                      onRevealWorkspace={props.onRevealWorkspace}
-                    />
-                  </ExternalSessionSlot>
+                  <ComposerFooter
+                    external={addressed}
+                    workspaceId={props.workspaceId}
+                    workspaces={workspaces}
+                    sandboxMode={props.sandboxMode}
+                    dispatch={props.dispatch}
+                    onSelectWorkspace={props.onSelectWorkspace}
+                    onCreateWorkspace={props.onCreateWorkspace}
+                    onRevealWorkspace={props.onRevealWorkspace}
+                  />
                   {/*
                    * **紧挨着「+」**：那个按钮是"去召唤"，这枚芯片是"现在带着谁"，
                    * 一件事的两半。此前它自成一行夹在工具条与页脚之间，用户要在两处
@@ -937,16 +866,11 @@ export function AppComposer(props: {
                    *
                    * 没召唤时什么都不渲染（`SummonChip` 自己早返回），工具条不留空档。
                    */}
-                  <OptionalSummonChip external={externalSession} summon={props.summon} />
+                  <OptionalSummonChip summon={props.summon} />
                 </div>
                 <div className={styles.toolbarRight}>
-                  {/* `revision` 的类型显式收 `undefined`（缺席即"没有重算信号"），
-                    因此这里直接传——条件展开只会给这个函数再添一分圈复杂度。 */}
-                  <NativeControls external={externalSession || recipient !== undefined}>
-                    <ContextUsagePopover
-                      load={props.onLoadContextUsage}
-                      revision={props.contextUsageRevision}
-                    />
+                  <NativeControls external={addressed}>
+                    {props.toolbarAddons}
                     <ComposerModel
                       models={props.models ?? []}
                       currentModelId={props.currentModelId ?? null}
@@ -965,7 +889,12 @@ export function AppComposer(props: {
                      * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
                      */
                     busy={stopsInsteadOfSends}
-                    disabled={sendDisabled(stopsInsteadOfSends, blocked, uploadingNames.length > 0)}
+                    disabled={sendDisabled(
+                      stopsInsteadOfSends,
+                      blocked,
+                      uploadingNames.length > 0,
+                      locked,
+                    )}
                     sendShortcut={composerSendShortcut}
                     onStop={() => {
                       props.onStop?.();
@@ -980,19 +909,7 @@ export function AppComposer(props: {
                   />
                 </div>
               </div>
-              {/*
-               * **这一条就是"这次要授权什么"的全部**：交给谁、什么范围、什么时候生效、
-               * 管多久，一行说完；可改的那几格在展开态。它取代了从前散在两行的四样东西
-               * （页脚那句「发送即授权本次任务」、「发送给 X」、一枚同名的目录标签、
-               * 一枚没有标签的齿轮）。默认档位不在这里决定，见 `external-grant.ts`。
-               *
-               * **它在卡里，不在卡下面。** 摆成兄弟节点时这一格是叠在输入框下面的第二张卡：
-               * 卡有完整一圈描边与四角圆，而它**没有左右描边、上两角是直角**——
-               * 于是卡的弧线内侧露出它的方角，卡那圈描边到它这里断掉（`topos-external-grant-radius`
-               * 的初稿把那一幕拍下来了）。进到卡里之后，它的左右边界就是卡自己的边界，
-               * 卡的下两角由它收，那圈描边一路到底。
-               */}
-              <ExternalGrantRow recipients={props.recipients} label={recipient?.label} />
+              {props.addonsBottom}
             </div>
           </div>
         </form>
@@ -1003,13 +920,6 @@ export function AppComposer(props: {
 
 function NativeControls(props: { external: boolean; children: import('react').ReactNode }) {
   return props.external ? null : <>{props.children}</>;
-}
-
-function pendingExternalRecipient(
-  draft: string,
-  recipients: ComposerRecipients | undefined,
-): boolean {
-  return recipientOf(draft) !== undefined || recipients?.initial !== undefined;
 }
 
 function AnsweringComposer(props: {
@@ -1173,4 +1083,40 @@ function answering(
       {...(props.onSelectModel === undefined ? {} : { onSelectModel: props.onSelectModel })}
     />
   );
+}
+
+/** 这一位候选是不是作为收件人登记的那几节里的（按 owner 与来源对上那一节）。 */
+function candidateIsRecipient(
+  sections: readonly MentionSection[],
+  candidate: MentionCandidate,
+): boolean {
+  return sections.some(
+    (section) =>
+      section.owner === candidate.owner &&
+      section.source === candidate.source &&
+      section.insert === 'recipient',
+  );
+}
+
+/** 草稿开头的收件人一变（标识或所属插件）就报给输入坞；同一位不重复报。 */
+function useRecipientReport(
+  recipient: { readonly id: string; readonly label: string } | undefined,
+  sections: readonly MentionSection[] | undefined,
+  onRecipient: ((recipient: ComposerRecipientFact | undefined) => void) | undefined,
+): void {
+  const owner =
+    recipient === undefined ? undefined : recipientOwnerOf(sections ?? [], recipient.id);
+  const key =
+    recipient === undefined ? '' : `${recipient.id}\u0000${recipient.label}\u0000${owner ?? ''}`;
+  const latest = useRef(onRecipient);
+  latest.current = onRecipient;
+  useEffect(() => {
+    latest.current?.(
+      recipient === undefined
+        ? undefined
+        : { id: recipient.id, label: recipient.label, ...(owner === undefined ? {} : { owner }) },
+    );
+    // 只随键变：同一位收件人在每次按键时不重报。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 }

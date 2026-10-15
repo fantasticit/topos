@@ -14,9 +14,14 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { parseServerFrame, wireFrameOf, UNKNOWN_EVENT_TYPE } from '@/protocol/index.js';
+import {
+  parseServerFrame,
+  PROTOCOL_MAJOR_VERSION,
+  wireFrameOf,
+  UNKNOWN_EVENT_TYPE,
+} from '@/protocol/index.js';
 
-const HEAD = { v: 1, runId: 'r1', seq: 1, ts: 1 } as const;
+const HEAD = { v: PROTOCOL_MAJOR_VERSION, runId: 'r1', seq: 1, ts: 1 } as const;
 
 function eventFrame(event: unknown): Record<string, unknown> {
   return { ...HEAD, kind: 'event', event };
@@ -27,12 +32,12 @@ describe('一帧的线上形状', () => {
     const wire = wireFrameOf(
       eventFrame({
         type: UNKNOWN_EVENT_TYPE,
-        unknownType: 'topos.work.list',
-        payload: { type: 'topos.work.list', message: '三项' },
+        unknownType: 'topos.notes.list',
+        payload: { type: 'topos.notes.list', message: '三项' },
       }),
     ) as { event: Record<string, unknown> };
 
-    expect(wire.event).toEqual({ type: 'topos.work.list', message: '三项' });
+    expect(wire.event).toEqual({ type: 'topos.notes.list', message: '三项' });
   });
 
   /**
@@ -86,8 +91,8 @@ describe('一帧的线上形状', () => {
       unknownType: UNKNOWN_EVENT_TYPE,
       payload: {
         type: UNKNOWN_EVENT_TYPE,
-        unknownType: 'topos.work.list',
-        payload: { type: 'topos.work.list' },
+        unknownType: 'topos.notes.list',
+        payload: { type: 'topos.notes.list' },
       },
     });
 
@@ -101,8 +106,8 @@ describe('一帧的线上形状', () => {
   it('过两次和过一次一样', () => {
     const frame = eventFrame({
       type: UNKNOWN_EVENT_TYPE,
-      unknownType: 'topos.work.list',
-      payload: { type: 'topos.work.list', message: '三项' },
+      unknownType: 'topos.notes.list',
+      payload: { type: 'topos.notes.list', message: '三项' },
     });
     const once = wireFrameOf(frame);
 

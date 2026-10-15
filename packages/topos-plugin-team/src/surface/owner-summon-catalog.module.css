@@ -1,0 +1,217 @@
+.catalog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tab-body);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+.card {
+  position: relative;
+  min-height: 196px;
+  border-radius: var(--radius-panel);
+  cursor: pointer;
+  transition:
+    border-color var(--motion),
+    box-shadow var(--motion);
+}
+.card :global(.ant-card-body) {
+  padding: var(--card-padding);
+}
+.card:hover,
+.card:focus-visible {
+  border-color: var(--card-hover-border);
+  box-shadow: var(--shadow-sm);
+}
+.card:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.cardAvatar,
+.detailAvatar,
+.memberAvatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: var(--radius-panel);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+}
+.cardAvatar {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 12px;
+}
+.cardAvatar [data-agent-avatar] {
+  font-size: 16px;
+  font-weight: 650;
+}
+.cardTitle {
+  display: block;
+  overflow: hidden;
+  color: hsl(var(--foreground));
+  font-size: var(--fs-base);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cardSubtitle {
+  display: block;
+  margin-top: 3px;
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-xs);
+}
+.cardBlurb {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 10px;
+  color: hsl(var(--foreground) / 0.62);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+.tagRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--card-tag-height);
+  padding: 0 var(--card-tag-padding);
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone) / 0.12);
+  color: hsl(var(--tone));
+  font-size: var(--fs-2xs);
+}
+.empty {
+  display: grid;
+  min-height: 220px;
+  place-items: center;
+  color: hsl(var(--foreground) / 0.52);
+  text-align: center;
+}
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.detailHead {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.detailAvatar {
+  width: 52px;
+  height: 52px;
+}
+.detailAvatar [data-agent-avatar] {
+  font-size: 19px;
+  font-weight: 650;
+}
+.detailIdentity {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.detailIdentity strong {
+  overflow: hidden;
+  font-size: var(--fs-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detailIdentity span {
+  color: hsl(var(--foreground) / 0.52);
+  font-size: var(--fs-xs);
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sectionTitle {
+  color: hsl(var(--foreground) / 0.55);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+}
+.section p {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.8);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+}
+.prompt {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  padding: 8px 12px;
+  border-color: hsl(var(--border));
+  white-space: normal;
+  text-align: left;
+}
+.roster {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.memberAvatar {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-control);
+}
+.memberCopy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.memberCopy strong {
+  font-size: var(--fs-sm);
+}
+.memberCopy span {
+  color: hsl(var(--foreground) / 0.52);
+  font-size: var(--fs-xs);
+}
+.lead {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone-amber) / 0.16);
+  color: hsl(var(--tone-amber));
+  font-size: var(--fs-2xs);
+}
+.detailFoot {
+  display: flex;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid hsl(var(--border));
+}
+.summonButton {
+  flex: 1;
+}
+@container collaboration (max-width: 560px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .detailFoot {
+    flex-wrap: wrap;
+  }
+  .summonButton {
+    flex-basis: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}

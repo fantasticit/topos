@@ -1,7 +1,7 @@
 import { openWorkspaceContext, type WorkspaceContext } from '@topos/core';
 
 import type { ToposHost } from './host.js';
-import { workspacePromptDirs } from './kernel-plugins.js';
+import { workspacePromptDirs } from './workspace-prompt-dirs.js';
 import { openHostPluginWorkspaceScope } from './plugin-data-scopes.js';
 import { restoreSandboxRoot } from './sandbox-root.js';
 
@@ -18,7 +18,7 @@ export async function workspaceContextForHost(
   const workspace = await openWorkspaceContext(host.process, {
     userId: host.userId,
     workspaceId,
-    promptDirs: workspacePromptDirs(host, workspaceId),
+    promptDirs: workspacePromptDirs(host),
   });
   await restoreSandboxRoot(workspace);
   workspaces.set(workspaceId, workspace);

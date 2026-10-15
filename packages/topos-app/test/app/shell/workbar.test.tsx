@@ -137,7 +137,7 @@ describe('沉浸式工作栏说得出当前状态', () => {
   });
 
   it('没有对话时不占一块空标题', () => {
-    render(<AppWorkbar route="library" connected={true} />);
+    render(<AppWorkbar route="plugins" connected={true} />);
 
     expect(document.querySelector('[data-workbar-thread]')).toBeNull();
   });
@@ -150,7 +150,7 @@ describe('沉浸式工作栏说得出当前状态', () => {
     render(<AppWorkbar route="launchpad" connected={true} />);
     expect(document.querySelector('[data-testid="workbar-title"]')).toBeNull();
 
-    for (const route of ['library', 'plugins'] as const) {
+    for (const route of ['plugins'] as const) {
       cleanup();
       render(<AppWorkbar route={route} connected={true} />);
       expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(route);
@@ -169,10 +169,10 @@ describe('沉浸式工作栏说得出当前状态', () => {
    * 字是文案，改得动，“谁出标题”改不得。
    */
   it('自带工作台导航的插件也走同一条标题带', () => {
-    render(<AppWorkbar route="agent-collaboration" routeTitle="智能体" connected={true} />);
+    render(<AppWorkbar route="fixture-workbench" routeTitle="智能体" connected={true} />);
 
     expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(
-      'agent-collaboration',
+      'fixture-workbench',
     );
   });
 
@@ -186,7 +186,7 @@ describe('沉浸式工作栏说得出当前状态', () => {
     expect(screen.getByTestId('workbar-title').textContent).toBe('插件页面');
 
     cleanup();
-    render(<AppWorkbar route="library" connected={true} />);
+    render(<AppWorkbar route="fixture-files" routeTitle="示例页" connected={true} />);
     expect(screen.getByTestId('workbar').hasAttribute('data-workbar-surface')).toBe(false);
   });
 });
@@ -223,7 +223,7 @@ describe('只呈现有真实能力的信息', () => {
       screen.getByTestId('workbar').querySelectorAll('[data-window-controls-balance]'),
     ).toHaveLength(0);
 
-    for (const route of ['library', 'plugins', 'fixture-planner'] as const) {
+    for (const route of ['plugins', 'fixture-planner'] as const) {
       cleanup();
       render(<AppWorkbar route={route} connected={true} />);
 

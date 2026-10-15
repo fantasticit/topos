@@ -24,9 +24,11 @@ import { bindExternalSession, externalAgentPlugin } from '@topos/plugin-external
 import { skillPlugin, USER_SKILLS_DIRNAME } from '@topos/plugin-skill';
 import workPlugin from '@test-plugin/work';
 
-import { prepareConversationInput } from '@/external-conversation-input.js';
+import { openSessionContext } from '@topos/core';
+import { prepareExternalInputReferences } from '@topos/plugin-external-agent/node';
+import { materializePluginExternalInput } from '@topos/plugin-runtime';
 import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
-import { ToposHost } from '@host-test/test-host.js';
+import { ToposHost } from '../fixtures/external-test-host.js';
 
 let cleanup: (() => Promise<void>) | undefined;
 /** 这次 fixture 的家目录。两份技能要种在同一层，否则测不出"两处各换各的"。 */
@@ -64,7 +66,7 @@ async function fixture(skill?: { name: string; body: string; layer?: 'workspace'
     ]),
   });
   cleanup = async () => {
-    // 收尾三步与 `external-file-references.test.ts` 同序：插件数据作用域先关，再弃宿主、删目录。
+    // 收尾三步与 `external-session-input/external-file-references.test.ts` 同序：插件数据作用域先关，再弃宿主、删目录。
     await host.closePluginDataScopes();
     await host.dispose();
     await rm(home, { recursive: true, force: true });
@@ -85,14 +87,16 @@ async function fixture(skill?: { name: string; body: string; layer?: 'workspace'
   return { host, workspace };
 }
 
+/** 交给外部 Agent 的那段正文：与宿主认领路径同一份插件输入转换，再形成文件副本。 */
 async function deliver(host: ToposHost, text: string): Promise<string> {
-  const prepared = await prepareConversationInput(
-    host,
-    'parent',
-    { id: 'input', text: `@agent{codex} ${text}`, at: 1, sandboxMode: 'read-only' },
-    { agent: 'codex', text },
-  );
-  return prepared.address.text;
+  const owner = openSessionContext(await host.workspaceOf('workspace'), { sessionId: 'parent' });
+  const prepared = await prepareExternalInputReferences(owner, text, {
+    userId: host.userId,
+    files: undefined,
+    transformInput: (value) =>
+      materializePluginExternalInput(host.pluginContributions, owner, value),
+  });
+  return prepared.deliveredText;
 }
 
 it('用户级那一层的技能也解得出路径，按它读出来就是那份正文', async () => {

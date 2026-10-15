@@ -1,3 +1,5 @@
+import { extensionDisplayOf } from '../protocol/projection-materialization.js';
+
 import type { ReplayEntryContent, ReplayEntryKind } from './types.js';
 
 type RecordValue = Readonly<Record<string, unknown>>;
@@ -8,12 +10,6 @@ function enumValues<Value extends string>(values: Record<Value, true>): readonly
   return Object.keys(values);
 }
 
-const MEMORY_SCOPES = enumValues({
-  run: true,
-  session: true,
-  workspace: true,
-  user: true,
-} satisfies Record<EntryOf<'memory'>['scope'], true>);
 const APPROVAL_MODES = enumValues({
   standard: true,
   strict: true,
@@ -46,8 +42,7 @@ const TOOL_ERROR_CODES = enumValues({
   'no-match': true,
   'multiple-matches': true,
   'resource-not-found': true,
-  'artifact-not-found': true,
-  'artifact-cleaned': true,
+  'resource-removed': true,
   'approval-target-changed': true,
   'read-failed': true,
   'write-failed': true,
@@ -73,8 +68,6 @@ const isRecord: Guard = (value) =>
 const isUnknown: Guard = () => true;
 const isStringArray: Guard = (value) =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
-const isStringRecord: Guard = (value) =>
-  isRecord(value) && Object.values(value as RecordValue).every((item) => typeof item === 'string');
 
 function arrayOf(itemGuard: Guard): Guard {
   return (value) => Array.isArray(value) && value.every(itemGuard);
@@ -133,6 +126,21 @@ const isReplayToolCall: Guard = (value) =>
     },
   );
 
+/** presented 的展示上限：这一页是一行标签 + 一行说明，正文另有展开区。 */
+const PRESENTED_LIMITS = { tag: 16, summary: 96, title: 120 } as const;
+
+const isNonEmptyString: Guard = (value) => typeof value === 'string' && value !== '';
+
+const isPresentedDisplay: Guard = (value) => {
+  const display = extensionDisplayOf(value);
+  return (
+    display !== undefined &&
+    display.title.length <= PRESENTED_LIMITS.title &&
+    (display.tag ?? '').length <= PRESENTED_LIMITS.tag &&
+    (display.summary ?? '').length <= PRESENTED_LIMITS.summary
+  );
+};
+
 const entryValidators = {
   'session-started': (record) => hasShape(record, { sessionId: isString }, { cwd: isString }),
   'session-forked': (record) =>
@@ -148,9 +156,6 @@ const entryValidators = {
       { sections: isStringArray, promptHash: isString, inherited: isBoolean },
     ),
   'run-tools': (record) => hasShape(record, { tools: arrayOf(isRunToolDefinition) }),
-  memory: (record) =>
-    hasShape(record, { scope: oneOf(MEMORY_SCOPES), text: isString }, { source: isString }),
-  work: (record) => hasShape(record, { text: isString }, { workIds: isStringArray }),
   user: (record) => hasShape(record, { text: isString, attachments: isNumber }),
   assistant: (record) =>
     hasShape(
@@ -189,43 +194,6 @@ const entryValidators = {
         ruleActive: isBoolean,
       },
     ),
-  'compaction-summary': (record) =>
-    hasShape(
-      record,
-      { text: isString, replacesThroughSeq: isNumber },
-      { audience: isStringRecord },
-    ),
-  'compaction-lock': (record) =>
-    hasShape(
-      record,
-      { phase: oneOf(['started', 'finished']), compactionId: isString },
-      {
-        throughSeq: isNumber,
-        candidateSeq: isNumber,
-        instruction: isString,
-        audience: isStringRecord,
-        outcome: oneOf(['completed', 'failed', 'abandoned']),
-        reason: isString,
-        summarySeq: isNumber,
-      },
-    ),
-  'subagent-report': (record) =>
-    hasShape(
-      record,
-      {
-        text: isString,
-        subagentId: isString,
-        status: oneOf(['completed', 'failed', 'interrupted']),
-      },
-      { expert: isString },
-    ),
-  'member-wakeup': (record) =>
-    hasShape(record, {
-      text: isString,
-      member: isString,
-      workItemId: isString,
-      status: oneOf(['completed', 'failed', 'interrupted']),
-    }),
   notice: (record) =>
     hasShape(record, { level: oneOf(['info', 'warn']), message: isString }, { code: isString }),
   'orphan-tool-result': (record) =>
@@ -243,6 +211,12 @@ const entryValidators = {
         outputTruncated: isBoolean,
       },
     ),
+  presented: (record) =>
+    hasShape(
+      record,
+      { eventType: isString, owner: isNonEmptyString, display: isPresentedDisplay },
+      { extType: isString },
+    ),
   other: (record) =>
     hasShape(record, { eventType: isString }, { extType: isString, extensionPayload: isRecord }),
 } satisfies Record<ReplayEntryKind, (record: RecordValue) => boolean>;
@@ -252,8 +226,6 @@ const entryFields = {
   'session-forked': ['parentSessionId', 'parentSeq', 'seedCount'],
   'system-prompt': ['text', 'sections', 'promptHash', 'inherited'],
   'run-tools': ['tools'],
-  memory: ['scope', 'text', 'source'],
-  work: ['text', 'workIds'],
   user: ['text', 'attachments'],
   assistant: ['text', 'reasoning', 'toolCalls'],
   'approval-requested': [
@@ -278,20 +250,6 @@ const entryFields = {
     'ruleScope',
     'ruleActive',
   ],
-  'compaction-summary': ['text', 'replacesThroughSeq', 'audience'],
-  'compaction-lock': [
-    'phase',
-    'compactionId',
-    'throughSeq',
-    'candidateSeq',
-    'instruction',
-    'audience',
-    'outcome',
-    'reason',
-    'summarySeq',
-  ],
-  'subagent-report': ['text', 'subagentId', 'status', 'expert'],
-  'member-wakeup': ['text', 'member', 'workItemId', 'status'],
   notice: ['level', 'message', 'code'],
   'orphan-tool-result': [
     'callId',
@@ -302,6 +260,7 @@ const entryFields = {
     'outputPreview',
     'outputTruncated',
   ],
+  presented: ['eventType', 'extType', 'owner', 'display'],
   other: ['eventType', 'extType', 'extensionPayload'],
 } as const satisfies Record<ReplayEntryKind, readonly string[]>;
 

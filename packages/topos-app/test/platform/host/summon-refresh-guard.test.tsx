@@ -5,9 +5,9 @@ import { useMemo } from 'react';
  *
  * ## 这份用例搬过一次家，搬家本身是那条修复的一部分
  *
- * 它原来钉在 `useTeamPicker` 上（`team-picker-explicit-none.test.tsx`）。界面上
+ * 它原来钉在旧的小队选择器上。界面上
  * 「这一段带着谁」此前有**两份互不通知的缓存**——团队那一份与召唤那一份读的是宿主
- * 同一个字段（`session-team.ts` 那份判别联合），漂移的现象是「芯片说带着甲，
+ * 同一个字段（会话状态里那份判别联合），漂移的现象是「芯片说带着甲，
  * `/` 里标着当前是乙」，两边都零报错。两份并作一份（只剩 `useSummon`）之后，
  * 这条不变式的主人也跟着换了。
  *
@@ -38,9 +38,9 @@ afterEach(() => {
 
 const CATALOG = {
   experts: [],
-  teams: [
-    { kind: 'team', id: 'review', lead: 'lead' },
-    { kind: 'team', id: 'beta', lead: 'lead' },
+  groups: [
+    { provider: '@fixture/roster', id: 'review', lead: 'lead' },
+    { provider: '@fixture/roster', id: 'beta', lead: 'lead' },
   ],
 };
 
@@ -75,7 +75,7 @@ describe('落盘在途时的刷新', () => {
           return CATALOG;
         }
         if (method === 'summon.current') {
-          return { summoned: { kind: 'team', id: 'review' } };
+          return { summoned: { provider: '@fixture/roster', id: 'review' } };
         }
         if (method === 'summon.select') {
           // 写卡在途中（真宿主上就是一次慢的写）：这一段正是用户敲 `/` 的那一段。
@@ -87,14 +87,14 @@ describe('落盘在途时的刷新', () => {
     const { result, rerender } = mount(bridge);
 
     act(() => {
-      result.current.onSummon?.({ kind: 'team', id: 'beta' });
+      result.current.onSummon?.({ provider: '@fixture/roster', id: 'beta' });
     });
     rerender({ sessionId: 's1' });
     await act(async () => {
       result.current.onOpen?.();
     });
 
-    expect(result.current.summoned).toEqual({ kind: 'team', id: 'beta' });
+    expect(result.current.summoned).toEqual({ provider: '@fixture/roster', id: 'beta' });
   });
 
   /**
@@ -107,7 +107,10 @@ describe('落盘在途时的刷新', () => {
    */
   it('晚于落盘才回话的那次读，不许盖掉刚落下去的选择', async () => {
     const inner = createFakeHost();
-    let selected: { kind: string; id: string } | null = { kind: 'team', id: 'review' };
+    let selected: { provider: string; id: string } | null = {
+      provider: '@fixture/roster',
+      id: 'review',
+    };
     let reads = 0;
     let landWrite = (): void => undefined;
     let answerRead = (): void => undefined;
@@ -138,7 +141,7 @@ describe('落盘在途时的刷新', () => {
         }
         if (method === 'summon.select') {
           await write;
-          selected = { kind: String(params?.kind), id: String(params?.id) };
+          selected = { provider: String(params?.provider), id: String(params?.id) };
           return { summoned: selected };
         }
         return inner.call(method, params);
@@ -147,7 +150,7 @@ describe('落盘在途时的刷新', () => {
     const { result, rerender } = mount(bridge);
 
     act(() => {
-      result.current.onSummon?.({ kind: 'team', id: 'beta' });
+      result.current.onSummon?.({ provider: '@fixture/roster', id: 'beta' });
     });
     rerender({ sessionId: 's1' });
     // 落盘在途时打开选择器：这一次读拿到的是旧的那一位。
@@ -163,6 +166,6 @@ describe('落盘在途时的刷新', () => {
       answerRead();
     });
 
-    expect(result.current.summoned).toEqual({ kind: 'team', id: 'beta' });
+    expect(result.current.summoned).toEqual({ provider: '@fixture/roster', id: 'beta' });
   });
 });

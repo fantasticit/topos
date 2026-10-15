@@ -100,7 +100,6 @@ describe('设置弹窗：头部钉住，内容自己滚', () => {
         onLoadStats={async () => ({}) as never}
         onCheckDoctor={async () => ({}) as never}
         onInspectRun={async () => ({}) as never}
-        memory={{} as never}
       />,
     );
     const items = [...document.querySelectorAll('[data-settings-pane]')];
@@ -109,7 +108,6 @@ describe('设置弹窗：头部钉住，内容自己滚', () => {
       'user',
       'shortcuts',
       'model',
-      'memory',
       'profile',
       'diagnostics',
     ]);
@@ -126,7 +124,6 @@ describe('设置弹窗：头部钉住，内容自己滚', () => {
         onLoadStats={async () => ({}) as never}
         onCheckDoctor={async () => ({}) as never}
         onInspectRun={async () => ({}) as never}
-        memory={{} as never}
         archived={{} as never}
         security={{} as never}
       />,

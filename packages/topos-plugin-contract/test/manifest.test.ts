@@ -153,43 +153,35 @@ describe('统一插件清单', () => {
     expect(parsed.protocol).toEqual({ major: 1, minor: 1 });
   });
 
-  it('旧命令行 alias 声明精确命令、触发参数与退役版本', () => {
-    const parsed = parseToposPluginManifest(
-      manifest({
-        protocol: '1.2',
-        declares: {
-          tools: [],
-          prompts: [],
-          controls: [],
-          surfaces: [],
-          appActions: [],
-          legacyCliCompatibilities: [
-            {
-              id: 'legacy-run',
-              version: 1,
-              command: 'run',
-              triggerOptions: ['--fixture-profile', '--fixture-root', '--approve-fixture-task'],
-              removeIn: '2.0.0',
-            },
-          ],
-          events: [],
-          interceptors: [],
-          backgroundServices: [],
-          providedSlots: [],
-          consumedSlots: [],
-        },
-      }),
-    );
-
-    expect(parsed.declares.legacyCliCompatibilities).toEqual([
-      {
-        id: 'legacy-run',
-        version: 1,
-        command: 'run',
-        triggerOptions: ['--fixture-profile', '--fixture-root', '--approve-fixture-task'],
-        removeIn: '2.0.0',
-      },
-    ]);
+  it('旧命令行兼容声明随协议 v2 删除：清单里出现即整份拒收，不静默忽略', () => {
+    expect(() =>
+      parseToposPluginManifest(
+        manifest({
+          protocol: '1.2',
+          declares: {
+            tools: [],
+            prompts: [],
+            controls: [],
+            surfaces: [],
+            appActions: [],
+            legacyCliCompatibilities: [
+              {
+                id: 'legacy-run',
+                version: 1,
+                command: 'run',
+                triggerOptions: ['--fixture-profile'],
+                removeIn: '2.0.0',
+              },
+            ],
+            events: [],
+            interceptors: [],
+            backgroundServices: [],
+            providedSlots: [],
+            consumedSlots: [],
+          },
+        }),
+      ),
+    ).toThrowError(PluginManifestError);
   });
 
   it('诊断目标只声明稳定标识，实现留在受信入口', () => {
@@ -214,6 +206,32 @@ describe('统一插件清单', () => {
 
     expect(parsed.declares.diagnostics).toEqual([{ id: 'catalog' }]);
     expect(parsed.protocol).toEqual({ major: 1, minor: 2 });
+  });
+
+  it('会话输入认领只声明稳定标识；不是数组即整份拒收', () => {
+    const source = JSON.parse(manifest()) as {
+      toposPlugin: { declares: Record<string, unknown> };
+    };
+    source.toposPlugin.declares.sessionInputs = [{ id: 'mentions' }];
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.sessionInputs).toEqual([
+      { id: 'mentions' },
+    ]);
+    expect(parseToposPluginManifest(manifest()).declares.sessionInputs).toBeUndefined();
+    source.toposPlugin.declares.sessionInputs = { id: 'mentions' };
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
+  });
+
+  it('召唤目录只声明稳定标识；不是数组即整份拒收', () => {
+    const source = JSON.parse(manifest()) as {
+      toposPlugin: { declares: Record<string, unknown> };
+    };
+    source.toposPlugin.declares.summonProviders = [{ id: 'roster' }];
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.summonProviders).toEqual([
+      { id: 'roster' },
+    ]);
+    expect(parseToposPluginManifest(manifest()).declares.summonProviders).toBeUndefined();
+    source.toposPlugin.declares.summonProviders = { id: 'roster' };
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
   });
 
   it('专家包兼容迁移声明独立静态入口，投影只声明稳定标识', () => {
@@ -332,66 +350,17 @@ describe('统一插件清单', () => {
     ).toThrowError(/包根/u);
   });
 
-  it('严格解析历史兼容声明中的版本、入口与精确标识', () => {
-    const parsed = parseToposPluginManifest(
-      manifest({
-        compat: {
-          entry: 'dist/compat.js',
-          version: '1.0.0',
-          legacyEventVersions: ['1.0'],
-          ownedLegacyEventTypes: ['legacy.synthetic.event'],
-          ownedLegacyToolIds: ['legacy_synthetic_tool'],
-        },
-      }),
-    );
-
-    expect(parsed.compat).toEqual({
-      entry: 'dist/compat.js',
-      version: '1.0.0',
-      legacyEventVersions: ['1.0'],
-      ownedLegacyEventTypes: ['legacy.synthetic.event'],
-      ownedLegacyToolIds: ['legacy_synthetic_tool'],
-    });
-  });
-
-  it('历史兼容声明至少拥有一个事件或工具标识', () => {
+  it('compat 键已随 v1 断代删除，出现即按未知键拒绝（design §23.3）', () => {
     expect(() =>
       parseToposPluginManifest(
         manifest({
           compat: {
             entry: 'dist/compat.js',
             version: '1.0.0',
-            legacyEventVersions: [],
-            ownedLegacyEventTypes: [],
+            legacyEventVersions: ['1.0'],
+            ownedLegacyEventTypes: ['legacy.synthetic.event'],
             ownedLegacyToolIds: [],
           },
-        }),
-      ),
-    ).toThrowError(PluginManifestError);
-  });
-
-  it.each([
-    { version: '', ownedLegacyEventTypes: ['legacy.synthetic.event'] },
-    { version: '1.0.0', entry: '../compat.js' },
-    { version: '1.0.0', ownedLegacyEventTypes: ['legacy.*'] },
-    { version: '1.0.0', ownedLegacyToolIds: ['/legacy_.+/'] },
-    { version: '1.0.0', ownedLegacyToolIds: [' legacy_synthetic_tool'] },
-    {
-      version: '1.0.0',
-      ownedLegacyEventTypes: ['legacy.synthetic.event', 'legacy.synthetic.event'],
-    },
-  ])('拒绝不精确或不闭合的历史兼容声明 %#', (override) => {
-    const compat = {
-      entry: 'dist/compat.js',
-      legacyEventVersions: ['1.0'],
-      ownedLegacyEventTypes: [],
-      ownedLegacyToolIds: [],
-      ...override,
-    };
-    expect(() =>
-      parseToposPluginManifest(
-        manifest({
-          compat,
         }),
       ),
     ).toThrowError(PluginManifestError);
@@ -436,6 +405,7 @@ describe('统一插件清单', () => {
               slot: 'route',
               layout: 'workspace',
               entry: 'dist/surfaces/workspace.html',
+              execution: 'embedded',
               lifecycle: 'runtime',
             },
             {
@@ -486,6 +456,7 @@ describe('统一插件清单', () => {
         slot: 'route',
         layout: 'workspace',
         entry: 'dist/surfaces/workspace.html',
+        execution: 'embedded',
         lifecycle: 'runtime',
       },
       {
@@ -518,6 +489,33 @@ describe('统一插件清单', () => {
         lifecycle: 'runtime',
       },
     ]);
+  });
+
+  it('界面执行域只接受 embedded 或 isolated，缺省保持 isolated 兼容', () => {
+    const source = JSON.parse(manifest()) as {
+      toposPlugin: { declares: Record<string, unknown> };
+    };
+    const route = {
+      id: 'fixture-route',
+      title: '夹具页面',
+      icon: 'puzzle',
+      slot: 'route',
+      layout: 'page',
+      entry: 'dist/surfaces/index.js',
+      lifecycle: 'runtime',
+    };
+    source.toposPlugin.declares.surfaces = [route];
+    expect(
+      parseToposPluginManifest(JSON.stringify(source)).declares.surfaces[0],
+    ).not.toHaveProperty('execution');
+    source.toposPlugin.declares.surfaces = [{ ...route, execution: 'isolated' }];
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.surfaces[0]).toMatchObject({
+      execution: 'isolated',
+    });
+    source.toposPlugin.declares.surfaces = [{ ...route, execution: 'same-realm' }];
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrowError(
+      PluginManifestError,
+    );
   });
 
   it('拒绝在非 settings 界面上声明设置区放置位置', () => {

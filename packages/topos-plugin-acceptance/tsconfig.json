@@ -17,7 +17,6 @@
       "@test-plugin/artifact": ["../topos-plugin-artifact/src/plugin.ts"],
       "@test-plugin/automation": ["../topos-plugin-automation/src/plugin.ts"],
       "@test-plugin/context": ["../topos-plugin-context/src/plugin.ts"],
-      "@test-plugin/desktop-pet-migration": ["../topos-plugin-desktop-pet/src/migrate.ts"],
       "@test-plugin/memory": ["../topos-plugin-memory/src/plugin.ts"],
       "@test-plugin/skill": ["../topos-plugin-skill/src/plugin.ts"],
       "@test-plugin/subagent": ["../topos-plugin-subagent/src/plugin.ts"],
@@ -33,6 +32,32 @@
       "@topos/plugin-artifact/node": ["../topos-plugin-artifact/src/node/index.ts"],
       "@topos/plugin-artifact/plugin": ["../topos-plugin-artifact/src/plugin.ts"],
       "@topos/plugin-artifact": ["../topos-plugin-artifact/src/index.ts"],
+      "@topos/app/plugin-catalog": [
+        "../topos-app/src/features/capabilities/data/plugin-catalog.ts"
+      ],
+      "@topos/app/file-sources": [
+        "../topos-app/src/features/file-sources/data/file-source-calls.ts"
+      ],
+      "@topos/app/mention-sources": [
+        "../topos-app/src/features/mention-sources/application/use-mention-candidates.ts"
+      ],
+      "@topos/app/holder-gate": [
+        "../topos-app/src/features/conversation/model/composer/holder-gate.ts"
+      ],
+      "@topos/app/queued-item": ["../topos-app/src/platform/host/contracts/queued-item.ts"],
+      "@topos/app/mention-source-model": [
+        "../topos-app/src/features/mention-sources/model/mention-sources.ts"
+      ],
+      "@topos/app/file-source-model": [
+        "../topos-app/src/features/file-sources/model/file-sources.ts"
+      ],
+      "@topos/app/inspector-sections-model": [
+        "../topos-app/src/app/composition/inspector-sections-model.ts"
+      ],
+      "@topos/app/surface-port": ["../topos-app/src/app/routing/plugin-surface-port.ts"],
+      "@topos/app/surface-topics": ["../topos-app/src/app/routing/plugin-surface-topics.ts"],
+      "@topos/app/plugin-topic-client": ["../topos-app/src/platform/host/plugin-topic-client.ts"],
+      "@topos/plugin-ui-api": ["../topos-plugin-ui-api/src/index.ts"],
       "@topos/app/transcript": ["../topos-app/src/features/conversation/model/transcript/index.ts"],
       "@topos/app/session-materialization": [
         "../topos-app/src/features/conversation/model/session-materialization.ts"
@@ -44,6 +69,7 @@
       "@topos/plugin-work": ["../topos-plugin-work/src/index.ts"],
       "@topos/plugin-workflow/node": ["../topos-plugin-workflow/src/node/index.ts"],
       "@topos/plugin-runtime": ["../topos-plugin-runtime/src/index.ts"],
+      "@topos/plugin-node-api/node": ["../topos-plugin-node-api/src/node/index.ts"],
       "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
       "@topos/plugin-automation": ["../topos-plugin-automation/src/index.ts"],
       "@topos/plugin-automation/node": ["../topos-plugin-automation/src/node/index.ts"],
@@ -51,13 +77,14 @@
         "../topos-plugin-automation/src/node/diagnostics/*"
       ],
       "@topos/plugin-context": ["../topos-plugin-context/src/index.ts"],
-      "@topos/plugin-desktop-pet": ["../topos-plugin-desktop-pet/src/index.ts"],
       "@topos/plugin-external-agent/node": ["../topos-plugin-external-agent/src/node/index.ts"],
       "@topos/plugin-external-agent": ["../topos-plugin-external-agent/src/index.ts"],
       "@topos/plugin-memory": ["../topos-plugin-memory/src/index.ts"],
       "@topos/plugin-mcp": ["../topos-plugin-mcp/src/index.ts"],
       "@topos/plugin-subagent/assignee": ["../topos-plugin-subagent/src/assignee.ts"],
       "@topos/plugin-subagent": ["../topos-plugin-subagent/src/index.ts"],
+      "@topos/plugin-team/browser": ["../topos-plugin-team/src/browser.ts"],
+      "@topos/plugin-team/node": ["../topos-plugin-team/src/node/index.ts"],
       "@topos/plugin-team": ["../topos-plugin-team/src/index.ts"],
       "@topos/plugin-automation/node/host-state": [
         "../topos-plugin-automation/src/node/host-state.ts"

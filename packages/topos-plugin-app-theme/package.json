@@ -88,8 +88,12 @@
           "icon": "palette",
           "slot": "settings",
           "layout": "panel",
-          "entry": "dist/surface-app/index.html",
-          "lifecycle": "runtime"
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime",
+          "settingsPlacement": "pane",
+          "settingsGroup": "preferences",
+          "description": "主题、壁纸、字体与动效"
         }
       ],
       "appActions": [],
@@ -139,7 +143,7 @@
     "**/*.css"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts",
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",
@@ -152,6 +156,7 @@
     "@topos/core": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
     "@topos/plugin-ui-api": "workspace:*",
+    "@topos/ui": "workspace:*",
     "antd": "^6.6.0",
     "react": "19.2.8",
     "react-dom": "19.2.8"
@@ -172,5 +177,11 @@
     "@vitejs/plugin-react": "^4.3.4",
     "playwright": "1.62.1",
     "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
   }
 }

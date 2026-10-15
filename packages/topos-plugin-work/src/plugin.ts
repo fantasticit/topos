@@ -6,7 +6,7 @@ import {
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
 
-import { WORK_INJECTED_EVENT, projectWorkInjected, workInjectedReplayEntry } from './events.js';
+import { WORK_INJECTED_EVENT, workInjectedReplayEntry } from './events.js';
 import { WORK_EXECUTOR_SLOT } from './executors.js';
 import {
   APPROVAL_PROMPT_FLAG,
@@ -28,10 +28,8 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const promptId of [WORK_PROMPT_FLAG, APPROVAL_PROMPT_FLAG]) {
       registrar.register('prompt', promptId, workPromptDir());
     }
-    registrar.register('event', WORK_INJECTED_EVENT, {
-      project: projectWorkInjected,
-      replayEntry: workInjectedReplayEntry,
-    });
+    // 模型投影已在写入时内联封存（`./events.ts`），这里只登记观察面的投影。
+    registrar.register('event', WORK_INJECTED_EVENT, { replayEntry: workInjectedReplayEntry });
     registrar.register(
       'interceptor',
       workInjectionInterceptor.id,

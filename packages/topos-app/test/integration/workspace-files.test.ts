@@ -13,18 +13,19 @@ import {
   unreferenceableCount,
   type WorkspaceFileRow,
 } from '@/features/workspaces/model/workspace-files.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { asFileEntry } from '@/../test/fixtures/file-entries';
 
-const artifact = (id: string, sessionId: string, name = `${id}.bin`): LibraryRow => ({
-  id,
-  name,
-  kind: 'document',
-  status: 'available',
-  bytes: 1,
-  createdAt: 1,
-  mediaType: 'text/plain',
-  sessionId,
-});
+const fileOf = (id: string, sessionId: string, name = `${id}.bin`) =>
+  asFileEntry({
+    id,
+    name,
+    kind: 'document',
+    status: 'available',
+    bytes: 1,
+    createdAt: 1,
+    mediaType: 'text/plain',
+    sessionId,
+  });
 
 const dropped = (relative: string, name: string): WorkspaceFileRow => ({
   path: `uploads/${relative}`,
@@ -35,7 +36,7 @@ describe('composerFilesOf', () => {
   it('工作区文件不受会话过滤：连一条会话都还没有时也列得出来', () => {
     const files = composerFilesOf({
       workspaceFiles: [dropped('报告.md', '报告.md')],
-      library: [],
+      files: [],
       sessionId: null,
     });
 
@@ -46,7 +47,7 @@ describe('composerFilesOf', () => {
   it('别的会话产的东西照旧滤掉，本会话的照旧留下', () => {
     const files = composerFilesOf({
       workspaceFiles: [],
-      library: [artifact('a1', 's1'), artifact('a2', 's2')],
+      files: [fileOf('a1', 's1'), fileOf('a2', 's2')],
       sessionId: 's1',
     });
 
@@ -57,7 +58,7 @@ describe('composerFilesOf', () => {
   it('两类同时在场时工作区文件排在前面——用户刚放进去的那一份是他要挑的', () => {
     const files = composerFilesOf({
       workspaceFiles: [dropped('新的.png', '新的.png')],
-      library: [artifact('a1', 's1')],
+      files: [fileOf('a1', 's1')],
       sessionId: 's1',
     });
 
@@ -67,7 +68,7 @@ describe('composerFilesOf', () => {
   it('与产物重名时两条都在，且各自指向自己那一份', () => {
     const files = composerFilesOf({
       workspaceFiles: [dropped('报告.md', '报告.md')],
-      library: [artifact('a1', 's1', '报告.md')],
+      files: [fileOf('a1', 's1', '报告.md')],
       sessionId: 's1',
     });
 
@@ -78,7 +79,7 @@ describe('composerFilesOf', () => {
   it('工作区文件的标识就是工作区相对路径——模型据此拿到精确指向', () => {
     const files = composerFilesOf({
       workspaceFiles: [dropped('照片/第一批/封面.png', '封面.png')],
-      library: [],
+      files: [],
       sessionId: 's1',
     });
 
@@ -109,7 +110,7 @@ describe('引用不了的名字', () => {
         ...bad.map((name) => dropped(name, name)),
         dropped('好名字.md', '好名字.md'),
       ],
-      library: [],
+      files: [],
       sessionId: null,
     });
 
@@ -134,7 +135,7 @@ describe('引用不了的名字', () => {
   it('产物即使显示名带花括号也照旧列出', () => {
     const files = composerFilesOf({
       workspaceFiles: [],
-      library: [artifact('a1', 's1', '报告{第二版}.md')],
+      files: [fileOf('a1', 's1', '报告{第二版}.md')],
       sessionId: 's1',
     });
 

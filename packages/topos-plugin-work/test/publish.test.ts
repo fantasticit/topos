@@ -1,12 +1,12 @@
 /**
  * **工作项动了，界面要看得见。**
  *
- * 协议为工作树留了两条事件（`work.delta` / `work.focus`，次版本 8），界面那边
- * `TaskListCard` 也早就写好了在等它们。而 `diffWorkItemViews`——`work.delta` 的
+ * 线上为工作树留了两条事件（增量帧与焦点帧，见 `src/wire`），界面那边
+ * `TaskListCard` 也早就写好了在等它们。而 `diffWorkItemViews`——增量帧的
  * **唯一**生产者——**全仓零调用者**；`WorkItemView` 除了协议模块自己，没有任何
  * 生产方或消费方。
  *
- * 实测（宿主帧埋点）：`work_create` 返回 `status: "ok"`，而一帧 `work.delta`
+ * 实测（宿主帧埋点）：`work_create` 返回 `status: "ok"`，而一帧增量
  * 都没发。用户看到的是「任务列表」这张卡点开永远是空的——不是渲染错，是那条
  * 事件从来没人发过。这正是 CLAUDE.md 点名的那种欠账（「有实现、有用例、有导出，
  * 全仓零调用者」）。
@@ -20,11 +20,12 @@ import type { AgentEvent } from '@core/protocol/events';
 
 import { WORK_CONFIG_KEY, workItemViewOf, workStoreFor, workToolExtension } from '@/index';
 import type { WorkAssignee } from '@/index';
-import { applyWorkDelta } from '@core/protocol/work-sync';
-import type { WorkDeltaEvent, WorkItemView } from '@core/protocol/work';
+import { applyWorkDelta } from '@/wire/sync';
+import type { WorkDeltaEvent, WorkItemView } from '@/wire/view';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { deltasOf } from './support/frames';
 
 let fixture: AgentFixture | undefined;
 
@@ -96,7 +97,7 @@ async function runWithWork(): Promise<readonly AgentEvent[]> {
 }
 
 function deltas(seen: readonly AgentEvent[]): readonly WorkDeltaEvent[] {
-  return seen.filter((event) => event.type === 'work.delta') as unknown as WorkDeltaEvent[];
+  return deltasOf(seen);
 }
 
 describe('工作项的增量真的发得出去', () => {

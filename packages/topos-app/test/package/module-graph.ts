@@ -76,7 +76,8 @@ export function graphOf(sources: ReadonlyMap<string, string>): Edge[] {
       } else if (specifier.startsWith('.')) {
         candidate = path.posix.normalize(path.posix.join(path.posix.dirname(from), specifier));
       }
-      if (candidate === undefined) {
+      // 跳出 src 的相对路径是另一个包（App 的样式表转接 @topos/ui 的真身），按外部依赖记。
+      if (candidate === undefined || candidate.startsWith('../')) {
         return { from, to: specifier, typeOnly, external: true, missing: false };
       }
       const stem = candidate.replace(/\.js$/, '');
@@ -144,11 +145,24 @@ const FEATURE_DEPENDENCIES: Readonly<Record<string, readonly string[]>> = {
    * 显示标识）必须与主输入区逐字同源——各写一份的现象是同一位在两个输入区上叫两个名字。
    * 方向与 `conversation → launchpad` 一致，仍然无环。
    */
-  'external-agent': ['conversation', 'preferences', 'launchpad'],
-  conversation: ['preferences', 'workspaces', 'launchpad', 'models', 'library', 'diagnostics'],
+  conversation: [
+    'preferences',
+    'workspaces',
+    'launchpad',
+    'models',
+    'diagnostics',
+    'file-preview',
+    // 通用文件来源（U15，硬切 C3c）：回放补行、`@` 候选与检视「产出」只读这一种条目。
+    'file-sources',
+    // 通用 `@` 候选提供者（design §23.22）：输入框 `@` 列表里插件贡献的那几节。
+    'mention-sources',
+  ],
   // 命令面板把已有的东西汇到一个输入框里：任务来自 conversation，键位来自 preferences。
   'command-palette': ['conversation', 'preferences'],
-  workspaces: ['launchpad', 'library'],
+  // `@` 列表画插件贡献的候选节（design §23.22），只读候选的形状。
+  workspaces: ['launchpad', 'file-preview', 'mention-sources'],
+  // 通用文件来源（U15）：预览栏取回的内容形状与「为什么打不开」的说明来自通用文件预览。
+  'file-sources': ['file-preview'],
 };
 
 // 仅允许已有的原生交互适配器：它们不访问宿主业务状态。

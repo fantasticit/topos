@@ -32,11 +32,18 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
-    "vitest": "^2.1.2",
+    "@nslide/sdk-react": "file:../../vendor/nslide/nslide-sdk-react-0.1.0-topos.7.tgz",
+    "@streamdown/code": "^1.1.1",
+    "@streamdown/mermaid": "^1.0.2",
+    "@types/node": "^22.7.4",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "@types/node": "^22.7.4",
-    "typescript": "^5.6.2"
+    "mermaid": "^11.16.1",
+    "monaco-editor": "^0.56.0",
+    "shiki": "^3.23.0",
+    "streamdown": "^2.5.0",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2"
   },
   "files": [
     "dist"

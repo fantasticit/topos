@@ -66,10 +66,10 @@ const SKILLS: readonly LaunchpadAsset[] = [
 const SUMMONS: readonly SummonCard[] = [
   {
     kind: 'expert',
+    provider: 'expert-package',
     id: 'researcher',
     lead: 'researcher',
     members: [],
-    source: 'package',
   },
 ];
 
@@ -521,7 +521,7 @@ describe('工作区、模型、技能、专家', () => {
     await user.click(pick('[data-automation-summon]'));
     await user.click(pick('[data-summon-id="researcher"]'));
 
-    expect(view.latest()?.summon).toEqual({ kind: 'expert', id: 'researcher' });
+    expect(view.latest()?.summon).toEqual({ provider: 'expert-package', id: 'researcher' });
   });
 });
 

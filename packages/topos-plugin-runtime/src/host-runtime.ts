@@ -1,10 +1,7 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import type { PluginIdentity } from '@topos/plugin-node-api';
 
-import {
-  loadBundledPluginCandidates,
-  loadBundledPluginCandidatesWithCompatAuthority,
-} from './bundled-loader.js';
+import { loadBundledPluginCandidates } from './bundled-loader.js';
 import { activatePlugin, type PluginActivation } from './activation.js';
 import {
   activationFailureHasLeaks,
@@ -14,8 +11,6 @@ import {
 } from './activation-failure.js';
 import {
   activateCandidates,
-  installedExecutorUnavailable,
-  isBundledExecutablePluginCandidate,
   type PluginCandidate,
   type PluginPipelineResult,
 } from './candidate-pipeline.js';
@@ -23,7 +18,6 @@ import {
   createPluginContributionRegistry,
   type PluginContributionRegistry,
 } from './contribution-registry.js';
-import { VERIFIED_LEGACY_COMPAT_AUTHORITY } from './compat-authority.js';
 import type {
   PluginPreActivationBlock,
   PluginRuntimeHost,
@@ -35,16 +29,7 @@ import {
   executableCompatibilityCandidatesOf,
 } from './native-capability-policy.js';
 import { pluginProtocolBlocks } from './protocol-negotiation.js';
-import {
-  installedDiscoveryOf,
-  type InstalledDiscoveryProvider,
-} from './runtime-installed-discovery.js';
-import {
-  createInstalledPluginLifecycle,
-  type InstalledPluginLifecycle,
-} from './installed-lifecycle.js';
 import { registerStaticCompatibilities } from './static-compatibilities.js';
-import { selectPluginCandidates } from './candidate-selection.js';
 import {
   initialRuntimeVerdictsOf,
   RuntimeSnapshotPublisher,
@@ -306,10 +291,6 @@ class RuntimeActivationControl {
     if (candidate === undefined) {
       return;
     }
-    if (!isBundledExecutablePluginCandidate(candidate)) {
-      this.#setVerdict(pluginId, installedExecutorUnavailable(pluginId));
-      return;
-    }
     const dependencyMissing = candidate.manifest.capability.dependencies.some(
       (dependency) => dependency.required && !this.#activations.has(dependency.id),
     );
@@ -375,8 +356,6 @@ function createRuntimeState(
   registry: PluginContributionRegistry,
   pipeline: PluginPipelineResult,
   revokeCompatibility: () => void,
-  compatAuthorityEstablished: boolean,
-  installedLifecycle: InstalledPluginLifecycle | undefined,
 ) {
   const control = new RuntimeActivationControl(
     candidates,
@@ -389,91 +368,67 @@ function createRuntimeState(
   );
   return Object.freeze({
     control,
-    snapshots: new RuntimeSnapshotPublisher(
-      candidates,
-      blocked,
-      control,
-      compatAuthorityEstablished,
-      installedLifecycle,
-    ),
+    snapshots: new RuntimeSnapshotPublisher(candidates, blocked, control),
   });
 }
 
-export async function startPluginRuntimeHostWithInstalledDiscovery(
+export async function startPluginRuntimeHost(
   options: PluginRuntimeHostOptions,
-  installedDiscovery?: InstalledDiscoveryProvider | undefined,
 ): Promise<PluginRuntimeHost> {
-  await options.beforeInstalledDiscovery?.();
-  const compatAuthorityEstablished = options[VERIFIED_LEGACY_COMPAT_AUTHORITY] === true;
-  const loadBundled = compatAuthorityEstablished
-    ? loadBundledPluginCandidatesWithCompatAuthority
-    : loadBundledPluginCandidates;
+  await options.beforeDiscovery?.();
   const bundled =
     options.bundled === undefined
       ? { candidates: [], rejected: [] }
-      : await loadBundled(options.bundled.catalog, options.bundled.root, {
+      : await loadBundledPluginCandidates(options.bundled.catalog, options.bundled.root, {
           importModule: options.bundled.importModule,
         });
-  const installed = await installedDiscoveryOf(options, installedDiscovery);
-  const selection = selectPluginCandidates(
-    bundled.candidates,
-    installed.candidates,
-    options.allowInstalledOverride ?? false,
-  );
-  const installedLifecycle =
-    options.installedLifecycle === undefined
-      ? undefined
-      : await createInstalledPluginLifecycle(
-          options.installedLifecycle,
-          selection.candidates.filter((candidate) => candidate.source === 'installed'),
-        );
+  const candidates = bundled.candidates;
   const enabled =
     options.enabled ?? ((manifest: ToposPluginManifest) => manifest.capability.defaultEnabled);
-  const protocolBlocks = pluginProtocolBlocks(selection.candidates);
-  const blocked = await activationBlocksOf(
-    selection.candidates,
-    protocolBlocks,
-    options.beforeActivation,
-  );
+  const protocolBlocks = pluginProtocolBlocks(candidates);
+  const blocked = await activationBlocksOf(candidates, protocolBlocks, options.beforeActivation);
+  const manifests = candidates.map((candidate) => candidate.manifest);
   const requested = new Set(
-    selection.candidates
+    candidates
       .filter(
         (candidate) =>
-          !blocked.has(candidate.manifest.id) && enabled(candidate.manifest, candidate.source),
+          !blocked.has(candidate.manifest.id) &&
+          enabled(candidate.manifest, candidate.source, manifests),
       )
       .map((candidate) => candidate.manifest.id),
   );
   const runnable = requiredPluginDependencyClosure(
-    selection.candidates.map((candidate) => candidate.manifest),
+    candidates.map((candidate) => candidate.manifest),
     requested,
   );
-  const active = selection.candidates.filter(
+  const active = candidates.filter(
     (candidate) => !blocked.has(candidate.manifest.id) && runnable.has(candidate.manifest.id),
   );
-  const registry = createPluginContributionRegistry();
-  for (const candidate of selection.candidates) {
+  const registry = createPluginContributionRegistry(
+    options.onProjectionDropped === undefined
+      ? {}
+      : { onProjectionDropped: options.onProjectionDropped },
+  );
+  for (const candidate of candidates) {
     registry.declareManifest(candidate.manifest);
   }
   const revokeCompatibility = registerStaticCompatibilities(
     registry,
-    executableCompatibilityCandidatesOf(selection.candidates, blocked),
+    executableCompatibilityCandidatesOf(candidates, blocked),
   );
   const pipeline = await activateCandidates(active, { contributionSink: registry });
   const { control, snapshots } = createRuntimeState(
-    selection.candidates,
+    candidates,
     active,
     blocked,
     registry,
     pipeline,
     revokeCompatibility,
-    compatAuthorityEstablished,
-    installedLifecycle,
   );
-  const diagnostics = [
-    ...bundled.rejected.map((rejected) => ({ ...rejected, source: 'bundled' as const })),
-    ...installed.rejected.map((rejected) => ({ ...rejected, source: 'installed' as const })),
-    ...selection.diagnostics,
-  ];
+  const diagnostics = bundled.rejected.map((rejected) => ({
+    ...rejected,
+    source: 'bundled' as const,
+  }));
   const runtime: PluginRuntimeHost = {
     registry,
     get catalog() {
@@ -484,7 +439,6 @@ export async function startPluginRuntimeHostWithInstalledDiscovery(
     get disabledPluginIds() {
       return snapshots.snapshot().disabledPluginIds;
     },
-    ...(installedLifecycle === undefined ? {} : { installedLifecycle }),
     snapshot() {
       return snapshots.snapshot();
     },
@@ -497,6 +451,3 @@ export async function startPluginRuntimeHostWithInstalledDiscovery(
   };
   return Object.freeze(runtime);
 }
-
-export const startPluginRuntimeHost = (options: PluginRuntimeHostOptions) =>
-  startPluginRuntimeHostWithInstalledDiscovery(options);

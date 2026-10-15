@@ -2,9 +2,8 @@ import type { LaunchpadService } from '@/features/launchpad/model/launchpad-serv
 /**
  * **召唤在界面上的全部状态**：召唤得动谁、这一段带着谁、以及用户刚点的那一下。
  *
- * 形状照抄 `use-team-picker.ts`，因为它们是同一件事的两个取值——「这一段带着谁」
- * 在宿主那边落在同一个字段上，专家与团队互斥（D4）。照抄的不只是结构，还有那份
- * 用三次实测换来的纪律，逐条说明：
+ * 形状是一个 port，因为「这一段带着谁」在宿主那边落在同一个字段上，专家与一组互斥（D4）。
+ * 那份用三次实测换来的纪律，逐条说明：
  *
  *  1. **两个 state，不是一个。** `hostSummon` 是宿主报的事实，`pendingSummon` 是用户
  *     在会话建出来之前选的那个（`undefined` = 没选过，`null` = 显式取消）。合成一个
@@ -44,7 +43,7 @@ export interface SummonPortInput {
  */
 export interface SummonPort {
   readonly experts: readonly SummonCard[];
-  readonly teams: readonly SummonCard[];
+  readonly groups: readonly SummonCard[];
   /** 屏幕上标成「当前」的那位：还没落盘的选择优先，否则跟宿主报的走。 */
   readonly summoned: SummonRef | null;
   /** 选择器要露面了，重新取一次目录。**不给即不刷新**，不是"点了没反应"。 */
@@ -116,7 +115,7 @@ export function useSummon(input: SummonPortInput): SummonPort {
   const ready = service !== undefined;
   return {
     experts: catalog.experts,
-    teams: catalog.teams,
+    groups: catalog.groups,
     /*
      * **`undefined` 才叫「没选过」**，`null` 是一个真的选择（显式取消）。写成
      * `pending ?? hostSummon` 的话这两者被 `??` 合成一类，于是用户点「取消召唤」

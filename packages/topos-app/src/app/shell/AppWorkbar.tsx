@@ -4,13 +4,12 @@ import { Button, Tooltip } from 'antd';
 
 import { MentionText } from '../../shared/ui/MentionText.js';
 import type { MainRoute } from '../routing/nav.js';
-import { PluginSurfaceIcon } from './PluginSurfaceIcon.js';
+import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 import styles from './app-workbar.module.css';
 
 /** 工作栏只呈现对当前工作有用的上下文。 */
 const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
   workspaces: '工作区',
-  library: '我的文件',
   plugins: '插件',
 };
 

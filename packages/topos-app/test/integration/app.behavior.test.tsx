@@ -15,31 +15,21 @@ import {
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import { ComposerWorkspace } from '@/features/conversation/ui/composer/ComposerWorkspace.js';
 import { launchpadEntries } from '@/features/launchpad/model/launchpad-asset.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { buildPayload, resolveSlash } from '@/shared/lib/slash.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
+import { cardFrameOf, FIXTURE_OWNER, rowsOfFrames } from '../fixtures/plugin-activity.js';
+import { asFileEntries } from '@/../test/fixtures/file-entries';
+import { AppSidebar } from '@/app/shell/AppSidebar.js';
+
 function frame(partial: object): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 1,
     ts: 1,
     ...partial,
   } as ServerFrame;
-}
-
-function libraryItem(partial: Partial<LibraryRow> & Pick<LibraryRow, 'id'>): LibraryRow {
-  return {
-    name: partial.name ?? partial.id,
-    kind: 'document',
-    status: 'available',
-    bytes: 12,
-    createdAt: 1,
-    mediaType: 'text/plain',
-    sessionId: 's1',
-    ...partial,
-  };
 }
 
 function session(partial: Partial<UiSession> & Pick<UiSession, 'sessionId'>): UiSession {
@@ -49,14 +39,6 @@ function session(partial: Partial<UiSession> & Pick<UiSession, 'sessionId'>): Ui
     pendingRequests: [],
     ...partial,
   };
-}
-
-async function pickLibraryKind(
-  user: ReturnType<typeof userEvent.setup>,
-  kind: string,
-): Promise<void> {
-  await user.click(document.querySelector('[data-library-kind-filter] [role="combobox"]')!);
-  await user.click(document.querySelector(`[data-kind-option="${kind}"]`)!);
 }
 
 afterEach(() => {
@@ -109,12 +91,12 @@ describe('信息架构', () => {
   /**
    * 已撤下的领域入口不再由 App 保留兼容标识。
    */
-  it('助理收入设置，一级导航只剩我的文件与插件', () => {
+  it('助理收入设置，平台自有的一级导航只剩插件', () => {
     /*
-     * **「我的文件」紧跟「新建任务」**：那两格是同一件事的两头——开一件新的，
-     * 和回去找已经有的。插件是配置，天然排在日常工作去处之后。
+     * 「我的文件」是 Artifact 声明进一级的插件界面（design §23.19 裁决 1），不在这张表里；
+     * 插件是配置，天然排在日常工作去处之后。
      */
-    expect(PRIMARY_NAV).toEqual(['library', 'catalog']);
+    expect(PRIMARY_NAV).toEqual(['catalog']);
     expect(FORBIDDEN_NAV.some((id) => (PRIMARY_NAV as readonly string[]).includes(id))).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('tasks')).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('assistant')).toBe(false);
@@ -125,7 +107,8 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-nav="assistant"]')).toBeNull();
     expect(document.querySelector('[data-nav="new"]')).not.toBeNull();
     expect(document.querySelector('[data-new-task]')).not.toBeNull();
-    expect(document.querySelector('[data-nav="library"]')).not.toBeNull();
+    // 没有目录（无宿主）时没有任何插件声明一级入口，平台不凭空摆一个。
+    expect(document.querySelector('[data-nav-route]')).toBeNull();
     expect(document.querySelector('[data-nav="catalog"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
     expect(document.querySelector('[data-nav="plugins"]')).toBeNull();
@@ -422,46 +405,17 @@ describe('转录', () => {
     ]);
   });
 
-  it('工作项增量画成 task 行，子代理开始画成 subagent 行', () => {
-    let state = emptyTranscript();
-    state = applyFrame(
-      state,
-      frame({
-        kind: 'event',
-        seq: 1,
-        event: {
-          type: 'work.delta',
-          added: [
-            {
-              id: 't1',
-              title: '注册插件',
-              status: 'in_progress',
-              scope: 'session',
-              assignee: 'self',
-            },
-          ],
-        },
+  it('插件清单卡帧画成 view 行（owner 由事件类型解析）', () => {
+    const state = applyFrame(
+      emptyTranscript(),
+      cardFrameOf(1, {
+        key: 'run:r1',
+        items: [{ key: 'item:t1', label: '注册插件', mark: 'running' }],
       }),
     );
-    state = applyFrame(
-      state,
-      frame({
-        kind: 'event',
-        seq: 2,
-        event: {
-          type: 'subagent.started',
-          id: 'sa-1',
-          expert: 'researcher',
-          mode: 'one-shot',
-          task: 'inspect',
-        },
-      }),
-    );
-    expect(state.rows.map((row) => [row.kind, row.id, row.preview, row.status])).toEqual([
-      ['task', 'task-t1', '注册插件', 'in_progress'],
-      ['subagent', 'subagent-sa-1', 'inspect', 'running'],
+    expect(state.rows.map((row) => [row.kind, row.pluginOwner, row.viewKey])).toEqual([
+      ['view', FIXTURE_OWNER, 'run:r1'],
     ]);
-    expect(state.rows.find((row) => row.id === 'subagent-sa-1')?.name).toBe('researcher');
   });
 
   it('重复 seq 不第二次呈现', () => {
@@ -644,10 +598,10 @@ describe('转录呈现', () => {
           seen: new Set<string>(),
           rows: [{ id: 'a', kind: 'text', frozen: true, seq: 1, text: 'done' }],
         }}
-        library={[
-          libraryItem({ id: 'f1', name: '工作汇报.pptx', bytes: 215450, sessionId: 'a' }),
-          libraryItem({ id: 'f2', name: 'other.md', sessionId: 'b' }),
-        ]}
+        files={asFileEntries([
+          { id: 'f1', name: '工作汇报.pptx', bytes: 215450, sessionId: 'a' },
+          { id: 'f2', name: 'other.md', sessionId: 'b' },
+        ])}
       />,
     );
     expect(document.querySelector('[data-artifact-all]')).toBeNull();
@@ -658,7 +612,7 @@ describe('转录呈现', () => {
       <App
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
         transcript={{
-          lastSeq: 4,
+          lastSeq: 3,
           seen: new Set<string>(),
           rows: [
             { id: 'th', kind: 'think', frozen: true, seq: 1, text: 'plan first' },
@@ -671,34 +625,21 @@ describe('转录呈现', () => {
               name: 'Read',
               preview: 'Read · path',
             },
-            {
-              id: 'task',
-              kind: 'task',
-              frozen: false,
-              seq: 3,
-              preview: '注册插件',
-              status: 'in_progress',
-              focused: true,
-            },
-            {
-              id: 'sa',
-              kind: 'subagent',
-              frozen: false,
-              seq: 4,
-              name: 'researcher',
-              preview: 'inspect',
-              status: 'running',
-            },
+            ...rowsOfFrames([
+              cardFrameOf(3, {
+                key: 'run:r1',
+                items: [{ key: 'item:t1', label: '注册插件', mark: 'running', focused: true }],
+              }),
+            ]),
           ],
         }}
       />,
     );
     expect(document.querySelector('[data-assistant-body] [data-row="think"]')).not.toBeNull();
     expect(document.querySelector('[data-assistant-body] [data-row="tool"]')).not.toBeNull();
-    expect(document.querySelector('[data-assistant-body] [data-row="task"]')).not.toBeNull();
-    expect(document.querySelector('[data-assistant-body] [data-row="subagent"]')).not.toBeNull();
+    expect(document.querySelector('[data-assistant-body] [data-row="view"]')).not.toBeNull();
     expect(
-      document.querySelector('[data-assistant-body] [data-row="task"][data-work-focus="true"]'),
+      document.querySelector('[data-assistant-body] [data-row="view"] [data-item-focus="true"]'),
     ).not.toBeNull();
     unmount();
     render(
@@ -713,9 +654,8 @@ describe('转录呈现', () => {
     );
     expect(document.querySelector('[data-row="think"]')).toBeNull();
     expect(document.querySelector('[data-row="tool"]')).toBeNull();
-    expect(document.querySelector('[data-row="task"]')).toBeNull();
-    expect(document.querySelector('[data-row="subagent"]')).toBeNull();
-    expect(document.querySelector('[data-work-focus="true"]')).toBeNull();
+    expect(document.querySelector('[data-row="view"]')).toBeNull();
+    expect(document.querySelector('[data-item-focus="true"]')).toBeNull();
   });
 });
 
@@ -787,105 +727,6 @@ describe('输入条、斜杠与审批', () => {
         { type: 'answer', requestId: 'pa' },
       ).sessions.map((item) => item.pendingRequests.length),
     ).toEqual([0, 1]);
-  });
-});
-
-describe('资料库与连接器', () => {
-  it('资料库列表能区分已清理与可用，已清理不可取回', async () => {
-    render(
-      <App
-        initial={{ ...initialState(), route: 'library' }}
-        library={[
-          libraryItem({
-            id: 'ok',
-            name: 'notes.md',
-            status: 'available',
-            kind: 'document',
-            mediaType: 'text/markdown',
-          }),
-          libraryItem({
-            id: 'gone',
-            name: 'old.bin',
-            status: 'cleaned',
-            kind: 'other',
-            mediaType: 'application/octet-stream',
-          }),
-        ]}
-      />,
-    );
-    // 这一页按路由懒加载（`lazy-routes.tsx` / `LazyLibraryPane`），先等它出现。
-    await waitFor(() => expect(document.querySelector('[data-library-id="gone"]')).not.toBeNull());
-    expect(document.querySelector('[data-library-id="gone"]')?.getAttribute('data-retrieve')).toBe(
-      'blocked',
-    );
-    expect(
-      document.querySelector('[data-library-id="ok"]')?.getAttribute('data-library-status'),
-    ).toBe('available');
-    expect(document.querySelector('[data-library-cloud]')).toBeNull();
-  });
-
-  it('资料库扁表可按类型和名称收窄', async () => {
-    const user = userEvent.setup();
-    render(
-      <App
-        initial={{ ...initialState(), route: 'library' }}
-        library={[
-          libraryItem({
-            id: 'a',
-            name: 'chart.svg',
-            kind: 'image',
-            mediaType: 'image/svg+xml',
-            sessionId: 's1',
-          }),
-          libraryItem({
-            id: 'b',
-            name: 'notes.md',
-            kind: 'document',
-            mediaType: 'text/markdown',
-            sessionId: 's2',
-          }),
-        ]}
-      />,
-    );
-    // 这一页按路由懒加载（`lazy-routes.tsx` / `LazyLibraryPane`），先等它出现。
-    await waitFor(() => expect(document.querySelector('[data-library-id="a"]')).not.toBeNull());
-    expect(document.querySelector('[data-library-group]')).toBeNull();
-    expect(document.querySelector('[data-library-id="b"]')).not.toBeNull();
-    await pickLibraryKind(user, 'image');
-    expect(document.querySelector('[data-library-id="a"]')).not.toBeNull();
-    expect(document.querySelector('[data-library-id="b"]')).toBeNull();
-    await pickLibraryKind(user, '');
-    await user.type(document.querySelector('[data-library-search]')!, 'notes');
-    expect(document.querySelector('[data-library-id="b"]')).not.toBeNull();
-    expect(document.querySelector('[data-library-id="a"]')).toBeNull();
-  });
-
-  it('点可用项打开预览，已清理项不取回', async () => {
-    const user = userEvent.setup();
-    const retrieved: string[] = [];
-    render(
-      <App
-        initial={{ ...initialState(), route: 'library' }}
-        library={[
-          libraryItem({ id: 'txt', name: 'readme.md', mediaType: 'text/markdown', bytes: 5 }),
-          libraryItem({ id: 'gone', name: 'old.bin', status: 'cleaned' }),
-        ]}
-        onRetrieve={async (id) => {
-          retrieved.push(id);
-          return { mediaType: 'text/markdown', bytes: 'aGVsbG8=' };
-        }}
-      />,
-    );
-    // 这一页按路由懒加载（`lazy-routes.tsx` / `LazyLibraryPane`），先等它出现。
-    await waitFor(() => expect(document.querySelector('[data-library-id="gone"]')).not.toBeNull());
-    await user.click(document.querySelector('[data-library-id="gone"]')!);
-    expect(retrieved).toEqual([]);
-    expect(document.querySelector('[data-preview-overlay]')).toBeNull();
-    await user.click(document.querySelector('[data-library-id="txt"]')!);
-    expect(retrieved).toEqual(['txt']);
-    expect(
-      document.querySelector('[data-preview-overlay]')?.getAttribute('data-preview-mode'),
-    ).toBe('markdown');
   });
 });
 
@@ -1014,13 +855,36 @@ describe('壳布局', () => {
     );
   });
 
-  it('资料库是一级导航，点开进资料库', async () => {
+  it('声明进一级的界面排在插件管理之前，缺省界面只进入更多菜单', async () => {
     const user = userEvent.setup();
-    render(<App />);
-    expect(document.querySelector('[data-nav="more"]')).toBeNull();
-    await user.click(document.querySelector('[data-nav="library"]')!);
-    expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('library');
-    expect(document.querySelector('[data-view="library"]')).not.toBeNull();
+    const routes: string[] = [];
+    render(
+      <AppSidebar
+        state={initialState()}
+        dispatch={(action) => {
+          if (action.type === 'route') {
+            routes.push(action.route);
+          }
+        }}
+        workspaces={[]}
+        additionalNav={[
+          { id: 'fixture-files', title: '示例一级页', icon: null, primary: true },
+          { id: 'fixture-planner', title: '示例扩展页', icon: null },
+        ]}
+      />,
+    );
+
+    expect(
+      [...document.querySelectorAll('[data-nav]')]
+        .map((one) => one.getAttribute('data-nav'))
+        .filter((id) => id !== 'new'),
+    ).toEqual(['fixture-files', 'catalog', 'more']);
+    expect(document.querySelector('[data-nav-route="fixture-planner"]')).toBeNull();
+    await user.click(document.querySelector('[data-nav="more"]')!);
+    expect(document.querySelector('[data-nav-route="fixture-planner"]')).not.toBeNull();
+    expect(document.querySelector('[role="menu"] [data-nav-route="fixture-files"]')).toBeNull();
+    await user.click(document.querySelector('[data-nav="fixture-files"]')!);
+    expect(routes).toEqual(['fixture-files']);
   });
 
   it('插件是一级导航，点开进通用插件页', async () => {
@@ -1034,13 +898,9 @@ describe('壳布局', () => {
   it('插件管理页不再内嵌任何具体插件的页面', async () => {
     render(<App initial={{ ...initialState(), route: 'plugins' }} />);
     await waitFor(() =>
-      expect(
-        document
-          .querySelector('[data-tab="plugins"]')
-          ?.closest('[role="tab"]')
-          ?.getAttribute('aria-selected'),
-      ).toBe('true'),
+      expect(document.querySelector('[data-plugin-page-content]')).not.toBeNull(),
     );
+    expect(document.querySelector('[data-view="plugins"] [role="tablist"]')).toBeNull();
   });
 
   it('设置浮层左栏可切到模型页，关后会话仍在', async () => {

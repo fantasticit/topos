@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { stampWorkspace } from '@/app/composition/WorkspacePalette.js';
-import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { asFileEntry } from '@/../test/fixtures/file-entries';
 
-const row: LibraryRow = {
+const row = asFileEntry({
   id: 'a1',
   name: '绩效校准说明.md',
   kind: 'document',
@@ -12,7 +12,7 @@ const row: LibraryRow = {
   createdAt: 1,
   mediaType: 'text/markdown',
   sessionId: 's1',
-};
+});
 
 describe('给单空间那一档的产物盖出处', () => {
   it('宿主不写 workspaceId，界面自己盖上——不盖的话整批会被范围过滤滤掉', () => {

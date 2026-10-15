@@ -340,10 +340,11 @@ export function newAutomationTaskId(
 function asSummonRef(value: unknown): SummonRef | undefined {
   const raw = recordOf(value);
   const id = stringOf(raw.id);
-  if (id === '' || (raw.kind !== 'expert' && raw.kind !== 'team')) {
+  const provider = stringOf(raw.provider);
+  if (id === '' || provider === '') {
     return undefined;
   }
-  return { kind: raw.kind, id };
+  return { provider, id };
 }
 
 /**

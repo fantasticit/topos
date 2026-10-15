@@ -11,6 +11,7 @@ import type { SummonPort } from '../application/use-summon.js';
 import {
   cardAvatarOf,
   sameSummon,
+  summonRefOfCard,
   summonLinesOf,
   type SummonCard,
 } from '../model/summon-catalog.js';
@@ -33,7 +34,7 @@ import styles from './summon.module.css';
  *
  * 但**不进页脚**：那两格（工作区、权限）是**常驻**的，回答的是「这次运行怎么装配的」；
  * 召唤是三态里只有一态才出现的东西。塞进去会让那一排的格数随会话变，而
- * `composer-team-removed.test.tsx` 恰恰把「恰好两格」钉成了规格——那条规格是上一次
+ * `composer-entry-cells.test.tsx` 恰恰把「恰好两格」钉成了规格——那条规格是上一次
  * 有人往页脚加东西时留下的护栏，不该顺手拆掉。
  *
  * ## 目录里找不到它时仍然挂着
@@ -44,7 +45,7 @@ import styles from './summon.module.css';
  *
  * ## 后半句那个运行时名
  *
- * 会话绑到外部运行时之后，这一枚要同时答「这是谁」与「它跑在哪」（
+ * 会话绑到另一位发言者之后，这一枚要同时答「这是谁」与「它跑在哪」（
  * `openspec/changes/topos-summoned-external-composer` D2）。**给的是名字不是标识**：
  * 调用方在 `binding-identity.ts` 里把档案标识换成用户给那条运行时起的名字，查不到
  * 就不给这个入参——这一枚一个字都不许自己去编。**不给即后半句整个不出现**，
@@ -69,8 +70,8 @@ export function SummonChip(props: { summon: SummonPort; runtime?: string | undef
   if (summoned === null) {
     return null;
   }
-  const cards = [...props.summon.experts, ...props.summon.teams];
-  const card = cards.find((one) => sameSummon({ kind: one.kind, id: one.id }, summoned));
+  const cards = [...props.summon.experts, ...props.summon.groups];
+  const card = cards.find((one) => sameSummon(summonRefOfCard(one), summoned));
   return (
     <div className={styles.chipBar} data-summon-bar="true">
       {/* ref 挂在**包着按钮与面板的那一层**：只挂面板的话，点芯片本身会先被判成
@@ -82,7 +83,7 @@ export function SummonChip(props: { summon: SummonPort; runtime?: string | undef
           className={styles.chip ?? ''}
           data-summon-chip="true"
           data-summon-id={summoned.id}
-          data-summon-kind={summoned.kind}
+          data-summon-kind={card?.kind}
           data-tone={toneOfName(summoned.id)}
           {...(props.runtime === undefined ? {} : { 'data-summon-runtime': props.runtime })}
           aria-expanded={open}
@@ -97,7 +98,7 @@ export function SummonChip(props: { summon: SummonPort; runtime?: string | undef
             {...(card === undefined || cardAvatarOf(card) === undefined
               ? {}
               : { avatar: cardAvatarOf(card) })}
-            icon={summoned.kind === 'team' ? 'users-round' : 'bot'}
+            icon={card?.kind === 'group' ? 'users-round' : 'bot'}
             size={13}
           />
           <span className={styles.chipLabel}>

@@ -19,7 +19,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
 
-import { createFakeHost } from '../fake-host.js';
+import { createFakeHost, FAKE_FILE_METHODS } from '../fake-host.js';
 
 afterEach(() => {
   cleanup();
@@ -128,19 +128,23 @@ describe('工作区文件进 @ 选择器', () => {
     });
     const original = host.call.bind(host);
     host.call = async (method, params) => {
-      if (method === 'plugin.call' && params?.method === 'library.search-all') {
-        return [
-          {
-            id: 'a-other',
-            name: '别人的产物.md',
-            kind: 'document',
-            status: 'available',
-            bytes: 3,
-            createdAt: 1,
-            mediaType: 'text/plain',
-            sessionId: '另一条会话',
-          },
-        ];
+      if (method === 'plugin.call' && params?.method === FAKE_FILE_METHODS.list) {
+        return {
+          total: 1,
+          items: [
+            {
+              id: 'a-other',
+              name: '别人的产物.md',
+              kind: 'document',
+              status: 'available',
+              bytes: 3,
+              createdAt: 1,
+              mediaType: 'text/plain',
+              sessionId: '另一条会话',
+              workspaceId: 'main',
+            },
+          ],
+        };
       }
       return original(method, params);
     };

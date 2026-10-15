@@ -9,7 +9,7 @@
  * 断言写不出来的时候，正确反应不是放宽它，是**换一层去断言**。这里断言的是结构：
  * 落配置文件的地方都走同一个 `writeFileAtomic`，没有第二份实现。两份实现里迟早
  * 有一份漏掉 `fsync`——而漏掉的那一份在掉电时留下一个名字换好了、内容还在页缓存里
- * 的空文件，那是一份半截的 `TEAM.md`（团长与成员的界线当场消失）或半截的
+ * 的空文件，那是一份半截的配置文件（界线当场消失）或半截的
  * `workspace.json`（整个工作区打不开）。
  *
  * **不是禁止全仓用 `writeFile`**：写工作区里的普通文件、写产物、写日志段都该用它，
@@ -30,7 +30,7 @@ const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const CONFIG_WRITERS = [
   'src/store/local/doc-store.ts',
   // 专家配置：写坏一半就是一份 JSON 读不回来，而引用它的成员当场起不来——
-  // 与半截的 `TEAM.md` 同一档，不是"坏一行还能续写"的那种文件。
+  // 与半截的配置文件同一档，不是"坏一行还能续写"的那种文件。
   'src/node/expert-source.ts',
 ];
 

@@ -46,7 +46,14 @@ function fixtureOf(items: readonly Record<string, unknown>[]) {
     },
   );
   return {
-    client: { call, callControl, close: vi.fn() } satisfies PluginSurfaceClient,
+    client: {
+      call,
+      callControl,
+      subscribe: vi.fn(() => () => undefined),
+      report: vi.fn(async () => undefined),
+      onInstances: vi.fn(() => () => undefined),
+      close: vi.fn(),
+    } satisfies PluginSurfaceClient,
     call,
     callControl,
   };
@@ -58,6 +65,33 @@ const listing = {
 } as const;
 
 describe('技能插件独立界面', () => {
+  it('目录以紧凑卡片呈现完整技能集合', async () => {
+    const fixture = fixtureOf([
+      { name: 'slides', displayName: '演示文稿', description: '创建、生成、制作或编辑演示文稿' },
+      { name: 'research', displayName: '深度研究', description: '检索、比较并汇总来源' },
+    ]);
+    render(<SkillCatalog client={fixture.client} listing={listing} />);
+
+    const catalog = await screen.findByRole('list', { name: '技能目录' });
+    expect(catalog.querySelectorAll('[role="listitem"]')).toHaveLength(2);
+    expect(catalog.querySelectorAll('.skill-card')).toHaveLength(2);
+  });
+
+  it('卡片加号直接使用技能发起新对话且不会误开详情', async () => {
+    const user = userEvent.setup();
+    const fixture = fixtureOf([
+      { name: 'research', displayName: '深度研究', description: '检索、比较并汇总来源' },
+    ]);
+    render(<SkillCatalog client={fixture.client} listing={listing} />);
+
+    await user.click(await screen.findByRole('button', { name: '使用深度研究发起新对话' }));
+
+    expect(fixture.call).toHaveBeenCalledWith('conversation.create', {
+      prompt: '@skill{research}',
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('显示描述并按名称或描述搜索，且每份技能只出现一次', async () => {
     const user = userEvent.setup();
     const fixture = fixtureOf([
@@ -68,7 +102,7 @@ describe('技能插件独立界面', () => {
     const view = render(<SkillCatalog client={fixture.client} listing={listing} />);
 
     await screen.findByText('把模糊问题查清楚');
-    expect(view.container.querySelectorAll('.skill-detail')).toHaveLength(3);
+    expect(view.container.querySelectorAll('.skill-card')).toHaveLength(3);
     await user.type(screen.getByLabelText('搜索技能'), '走查');
     expect(screen.queryByText('把模糊问题查清楚')).toBeNull();
     expect(screen.getByText('对照清单走查')).not.toBeNull();
@@ -77,24 +111,43 @@ describe('技能插件独立界面', () => {
     expect(screen.getByText('手写的')).not.toBeNull();
   });
 
-  it('打开已有技能并把修改后的正文写回当前工作区', async () => {
+  it('打开已有技能时剥离 frontmatter 并渲染只读 Markdown', async () => {
     const user = userEvent.setup();
     const fixture = fixtureOf([{ name: 'research', origin: 'workspace', removable: true }]);
+    fixture.callControl.mockImplementation(async (method: string) => {
+      if (method === 'skill.list') {
+        return [{ name: 'research', origin: 'workspace', removable: true }];
+      }
+      return method === 'skill.read'
+        ? {
+            body: '---\nname: research\ndescription: 研究\n---\n# 研究指南\n\n- 查找来源\n- 核对事实',
+          }
+        : {};
+    });
     const view = render(<SkillCatalog client={fixture.client} listing={listing} />);
 
     await screen.findByText('research');
     await user.click(view.container.querySelector('.skill-detail')!);
-    const editor = await screen.findByLabelText('技能正文');
-    await user.clear(editor);
-    await user.type(editor, '# 新正文');
-    await user.click(document.querySelector('.ant-modal-footer .ant-btn-primary')!);
+    expect(await screen.findByRole('heading', { name: '研究指南' })).not.toBeNull();
+    expect(screen.getAllByRole('list').some((list) => list.textContent?.includes('查找来源'))).toBe(
+      true,
+    );
+    expect(screen.queryByText('name: research')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: '技能正文' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '保存' })).toBeNull();
+  });
 
-    await waitFor(() => {
-      expect(fixture.callControl).toHaveBeenCalledWith('skill.write', {
-        workspaceId: 'ws-1',
-        name: 'research',
-        body: '# 新正文',
-      });
+  it('详情主动作使用同一技能发起新对话', async () => {
+    const user = userEvent.setup();
+    const fixture = fixtureOf([{ name: 'research', displayName: '深度研究' }]);
+    const view = render(<SkillCatalog client={fixture.client} listing={listing} />);
+
+    await screen.findByText('深度研究');
+    await user.click(view.container.querySelector('.skill-detail')!);
+    await user.click(await screen.findByRole('button', { name: '使用此技能发起新对话' }));
+
+    expect(fixture.call).toHaveBeenCalledWith('conversation.create', {
+      prompt: '@skill{research}',
     });
   });
 
@@ -119,6 +172,46 @@ describe('技能插件独立界面', () => {
         name: 'mapping',
       });
     });
+  });
+
+  /*
+   * 承载本界面的外层由 ui-api 客户端收起：它把没被 `preventDefault` / `stopPropagation` 认领的
+   * Esc 转成 `surface.dismiss`。这里用同一判据、排在队尾的监听代表那一路。
+   */
+  it('删除确认气泡开着时 Esc 只收起气泡并认领；再按 Esc 才轮到外层', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const fixture = fixtureOf([{ name: 'mapping', origin: 'user', removable: true }]);
+    render(<SkillCatalog client={fixture.client} listing={listing} />);
+
+    await screen.findByText('mapping');
+    const remove = screen.getByRole('button', { name: '删除mapping' });
+    await user.click(remove);
+    const confirmOpen = () =>
+      [...document.querySelectorAll('.ant-popconfirm')].some(
+        (node) => !node.classList.contains('ant-popover-hidden'),
+      );
+    await waitFor(() => expect(confirmOpen()).toBe(true));
+
+    const dismissed: string[] = [];
+    const platformDismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.cancelBubble) {
+        dismissed.push('outer');
+      }
+    };
+    window.addEventListener('keydown', platformDismiss);
+    // 焦点先移进气泡（键盘用户 Tab 进去的样子），收起后应回到触发它的按钮。
+    document.querySelector<HTMLElement>('.ant-popconfirm .ant-btn:not(.ant-btn-primary)')?.focus();
+    try {
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(confirmOpen()).toBe(false));
+      expect(dismissed).toEqual([]);
+      expect(document.activeElement).toBe(remove);
+
+      await user.keyboard('{Escape}');
+      expect(dismissed).toEqual(['outer']);
+    } finally {
+      window.removeEventListener('keydown', platformDismiss);
+    }
   });
 
   it('同名压缩包必须明确允许覆盖后才安装', async () => {

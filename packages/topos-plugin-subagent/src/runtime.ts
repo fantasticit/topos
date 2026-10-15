@@ -20,7 +20,6 @@ import { RUN_INTERCEPTOR_ORDERS, type AgentExtension } from '@topos/core/extensi
 import { runContribution, type PluginRunContribution } from '@topos/plugin-node-api';
 import { workConfigOf } from '@topos/plugin-work';
 
-import { deliverPendingReports, type ReportInbox } from './report.js';
 import { createSubagentSuite, type SubagentSuiteConfig } from './suite.js';
 import type { SubagentRegistry } from './registry.js';
 
@@ -87,13 +86,13 @@ export function subagentConfigOf(config: SubagentHostConfig): SubagentConfig | u
  *
  * **收尾不许把运行拖下水**：等待或投递出问题，最多是少看一眼报告。
  */
-async function settleSubagents(
-  run: RunContext,
-  subagents: { registry: SubagentRegistry; inbox: ReportInbox },
-): Promise<void> {
+async function settleSubagents(subagents: {
+  registry: SubagentRegistry;
+  deliver(): Promise<unknown>;
+}): Promise<void> {
   try {
     await subagents.registry.waitFor();
-    await deliverPendingReports({ log: run.session.log, inbox: subagents.inbox });
+    await subagents.deliver();
   } catch {
     // 见上：少一份报告，比把一次跑完了的运行拖成失败便宜得多。
   }
@@ -131,14 +130,14 @@ export function subagentAgentExtension(): AgentExtension {
           id: 'subagent-inbox',
           // 座次由 core 的公示表给：它与 `work-injection`(30)、`memory-injection`(40)
           // 的相对次序是**跨包**约束，自带一个数字等于让它有两个出处。
-          order: RUN_INTERCEPTOR_ORDERS['subagent-inbox'],
+          order: RUN_INTERCEPTOR_ORDERS['inject-late'],
           // 钩子闭着**上面这一个** suite。座次没变，变的只是它从哪来。
           attach: () => subagents.attach(),
         },
       ],
       settle: async () => {
         try {
-          await settleSubagents(run, subagents);
+          await settleSubagents(subagents);
         } finally {
           activeRegistries.delete(run);
         }

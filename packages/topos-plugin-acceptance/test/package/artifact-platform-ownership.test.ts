@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -115,5 +115,98 @@ describe('Artifact owner 私有目录知识不侵入 Core', () => {
     });
 
     expect(leaks).toEqual([]);
+  });
+});
+
+/**
+ * 硬切 C3a 的平台门禁：五个平台包按**领域字节**扫，而不只是包名。
+ *
+ * 五包一处都不许有：App 的转录文件块已在 C3b 改读通用 `files` 文件块；命令面板、`@` 候选、
+ * 会话检视与转录补行在 C3c 改读通用文件来源（U15），「我的文件」页迁入 Artifact 的 route 槽
+ * 隔离界面——残留清单随之清零并删除（design §23.19）。
+ */
+const PLATFORM_PACKAGES = ['topos-core', 'topos-host', 'topos-app', 'topos-cli', 'topos-desktop'];
+const PLATFORM_SCAN_ROOTS = ['src', 'gallery', 'src-tauri/src'];
+const PLATFORM_SCAN_FILES = [
+  'package.json',
+  'tsconfig.json',
+  'vitest.config.ts',
+  'vitest.browser.config.ts',
+];
+const ARTIFACT_DOMAIN_BYTES = new RegExp(
+  [
+    String.raw`artifact\.(?:published|superseded)`,
+    String.raw`\bArtifact(?:View|PreviewView|PublishedEvent|SupersededEvent|Preview)\b`,
+    String.raw`\bartifact_(?:draft|publish|search|read)\b`,
+    String.raw`['"\x60]library\.[a-z-]+['"\x60]`,
+    String.raw`\bLibraryRow\b`,
+    String.raw`artifact-listings`,
+    String.raw`features/library`,
+    String.raw`artifact-(?:not-found|cleaned)`,
+    String.raw`@topos/plugin-artifact`,
+    String.raw`topos-plugin-artifact`,
+    String.raw`\bartifactLibraryFor\b`,
+    String.raw`\bannouncedArtifacts\b`,
+    String.raw`\bFrozenArtifact\b`,
+  ].join('|'),
+  'u',
+);
+const SKIPPED = new Set(['node_modules', 'dist', 'target', 'plugin-catalog', 'gen', 'coverage']);
+
+function platformFilesOf(packageDir: string): readonly string[] {
+  const root = path.join(workspaceRoot, 'packages', packageDir);
+  const walk = (dir: string): readonly string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const target = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        return SKIPPED.has(entry.name) ? [] : walk(target);
+      }
+      return entry.isFile() ? [target] : [];
+    });
+  return [
+    ...PLATFORM_SCAN_ROOTS.map((relative) => path.join(root, relative))
+      .filter((dir) => existsSync(dir))
+      .flatMap(walk),
+    ...PLATFORM_SCAN_FILES.map((relative) => path.join(root, relative)).filter((file) =>
+      existsSync(file),
+    ),
+  ];
+}
+
+/** 命中领域字节的文件，路径相对包根。 */
+function artifactDomainHitsOf(
+  packageDir: string,
+  read: (file: string) => string = (file) => readFileSync(file, 'utf8'),
+): readonly string[] {
+  const root = path.join(workspaceRoot, 'packages', packageDir);
+  return platformFilesOf(packageDir)
+    .filter((file) => ARTIFACT_DOMAIN_BYTES.test(read(file)))
+    .map((file) => path.relative(root, file).split(path.sep).join('/'))
+    .sort();
+}
+
+describe('Artifact 领域字节不侵入五个平台包（硬切 C3a）', () => {
+  it('Core、Host、App、CLI、Desktop 整树零命中', () => {
+    const hits = PLATFORM_PACKAGES.flatMap((name) =>
+      artifactDomainHitsOf(name).map((file) => `${name}/${file}`),
+    );
+
+    expect(hits).toEqual([]);
+  });
+
+  it('扫描器认得出每一类领域字节，不靠包名一项撑场', () => {
+    const samples = [
+      "type: 'artifact.published'",
+      'ArtifactView',
+      'artifact_publish',
+      "method: 'library.search'",
+      'LibraryRow',
+      "from '@topos/plugin-artifact'",
+      "'artifact-cleaned'",
+      'artifactLibraryFor(workspace)',
+    ];
+
+    expect(samples.filter((sample) => !ARTIFACT_DOMAIN_BYTES.test(sample))).toEqual([]);
+    expect(ARTIFACT_DOMAIN_BYTES.test("type: 'resource-removed'")).toBe(false);
   });
 });

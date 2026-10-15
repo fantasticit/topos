@@ -137,8 +137,7 @@ export interface AgentConfig extends ToolSuiteConfig {
          * 为什么判定在这里而不是调用方先裁好再传：工具表是分槽拼起来的
          * （`createToolSuite` 之后还要追加子代理面），调用方手里那份是**第一个槽**，
          * 裁它只裁掉了八分之一。实测过的形态：只读专家白名单只有 `Read`，最终拿到
-         * 8 个工具，含 `artifact_publish` 与 `subagent_start`（两者今天都由插件贡献，
-         * 而那条路同样绕过第一个槽）。
+         * 8 个工具，其中两件由插件贡献（那条路同样绕过第一个槽）。
          */
         readonly toolNames?: readonly string[] | undefined;
       }
@@ -175,7 +174,7 @@ export interface AgentConfig extends ToolSuiteConfig {
    * **随 `...base` 一层层传下去**，与 `toolExtensions` / `extensions` 同一条路：
    * 派生出去的运行（子代理、团队成员）拿到同一批扩展。这不需要额外的裁剪——
    * **每条扩展按自己的配置决定装不装**，而派生配置里该关的东西早就关掉了
-   * （`childAgentConfig` 清 `work`、`memberAgentConfig` 与它都清 `members`）。
+   * （派生配置由各自的 owner 裁掉不该继承的扩展配置）。
    * 靠"别继承"来关一块能力是第二处判定，而两处判定必然漂移。
    */
   readonly agentExtensions?: readonly AgentExtension[] | undefined;
@@ -268,8 +267,7 @@ async function recordPrompt(
     /*
      * **核心闭集只剩 `workspaceRoot` 一个了。**
      *
-     * 可复用指令清单随对应能力走了，团章那三样随
-     * `@topos/plugin-team`，专家清单随 `@topos/plugin-subagent`——闭集的判据是
+     * 可复用指令清单与协作角色变量随对应能力走了，专家清单随派生执行的那个插件——闭集的判据是
      * "core 自己 `prompts/` 里插值到的那些"，节走了变量就必须跟着走，
      * 否则核心那份兜底值会**压掉**插件递进来的真值（那一节照常渲染、事实被掏空）。
      *
@@ -362,7 +360,9 @@ function presentedEventSink(
   }
   const presentations = new Map(
     tools.flatMap((tool) =>
-      tool.uiPresentation === undefined ? [] : [[tool.name, tool.uiPresentation] as const],
+      tool.uiPresentation === undefined
+        ? []
+        : [[tool.name, { uiPresentation: tool.uiPresentation, owner: tool.owner }] as const],
     ),
   );
   const presented = new Set<string>();
@@ -374,10 +374,17 @@ function presentedEventSink(
         event.type === 'tool.finished') &&
       !presented.has(event.callId)
     ) {
-      const uiPresentation = presentations.get(event.name);
-      if (uiPresentation !== undefined) {
+      const presentation = presentations.get(event.name);
+      if (presentation !== undefined) {
         presented.add(event.callId);
-        sink(toolPresentationReceiptEvent({ callId: event.callId, uiPresentation }));
+        // owner 随实时回执下发：界面据此判定「同 owner 的卡片才可吸收这张工具卡」（G2 / U6）。
+        sink(
+          toolPresentationReceiptEvent({
+            callId: event.callId,
+            uiPresentation: presentation.uiPresentation,
+            ...(presentation.owner === undefined ? {} : { owner: presentation.owner }),
+          }),
+        );
       }
     }
   };
@@ -411,8 +418,8 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
   /*
    * **白名单在出口上过一遍**，不在任何一个中间槽上。
    *
-   * 装配是分槽拼的，而白名单此前只裁第一个槽——其后的 ask / work / team /
-   * artifact / extra / 能力块贡献的那些，加上这里刚追加的子代理面，
+   * 装配是分槽拼的，而白名单此前只裁第一个槽——其后的 ask / 能力块 / 协作 /
+   * extra / 能力块贡献的那些，加上这里刚追加的子代理面，
    * 全部绕过了它。专家配置里 `tools` 是必填字段，解析器那句注释写得很死：
    * 「白名单缺席不等于全都给」。既然如此，它就得管住最终这张表。
    *

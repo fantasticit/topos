@@ -1,6 +1,6 @@
 /**
  * 名册 → **真的装得上的执行者**：主 agent 变成一份 `persona` 覆盖，成员变成一份
- * `ExpertSource`（`subagent_start` 按名取得到的那种）。
+ * `ExpertSource`（派发工具按名取得到的那种）。
  *
  * ## 只读被点名的那几份文件
  *
@@ -50,7 +50,7 @@ export interface ExpertPackageRoster {
   readonly lead: AgentDefinition;
   /** 主 agent 的正文换成的那份覆盖。**id 恒为 `persona`**，调用方指定不了。 */
   readonly persona: PromptSectionOverride;
-  /** subagent 的定义，按声明顺序。 */
+  /** 成员 agent 的定义，按声明顺序。 */
   readonly members: readonly AgentDefinition[];
 }
 

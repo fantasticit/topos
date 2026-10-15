@@ -1,4 +1,4 @@
-import type { Tool, ToolExtension } from '@topos/core';
+import type { Tool, ToolExtension, ToolUiPresentation } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import type {
   OwnerBoundModelToolExtensionContribution,
@@ -24,7 +24,13 @@ interface ManifestToolDescriptor {
   readonly title?: string | undefined;
   readonly icon?: { readonly kind: 'symbol'; readonly name: string } | undefined;
   readonly presentation?:
-    { readonly kind: 'descriptor'; readonly version: 1; readonly tone: string } | undefined;
+    | {
+        readonly kind: 'descriptor';
+        readonly version: 1;
+        readonly tone: string;
+        readonly summary?: ToolUiPresentation['summary'];
+      }
+    | undefined;
 }
 
 interface OwnedToolExtension {
@@ -51,7 +57,9 @@ function objectOf(value: unknown): Readonly<Record<string, unknown>> | undefined
     : undefined;
 }
 
-function manifestPresentationOf(manifest: ManifestToolDescriptor | undefined) {
+function manifestPresentationOf(
+  manifest: ManifestToolDescriptor | undefined,
+): ToolUiPresentation | undefined {
   return manifest?.title === undefined ||
     manifest.icon === undefined ||
     manifest.presentation === undefined
@@ -60,17 +68,33 @@ function manifestPresentationOf(manifest: ManifestToolDescriptor | undefined) {
         title: manifest.title,
         icon: manifest.icon.name,
         tone: manifest.presentation.tone,
+        ...(manifest.presentation.summary === undefined
+          ? {}
+          : { summary: manifest.presentation.summary }),
       };
 }
 
-function descriptorMatches(
-  runtime: { readonly title: string; readonly icon: string; readonly tone: string },
-  manifest: { readonly title: string; readonly icon: string; readonly tone: string },
+/** 摘要规格逐字段比对：顺序即优先级，换序就是另一份规格。 */
+function summaryMatches(
+  runtime: ToolUiPresentation['summary'],
+  manifest: ToolUiPresentation['summary'],
 ): boolean {
+  if (runtime === undefined || manifest === undefined) {
+    return runtime === manifest;
+  }
+  return (
+    runtime.from === manifest.from &&
+    runtime.fields.length === manifest.fields.length &&
+    runtime.fields.every((field, index) => field === manifest.fields[index])
+  );
+}
+
+function descriptorMatches(runtime: ToolUiPresentation, manifest: ToolUiPresentation): boolean {
   return (
     runtime.title === manifest.title &&
     runtime.icon === manifest.icon &&
-    runtime.tone === manifest.tone
+    runtime.tone === manifest.tone &&
+    summaryMatches(runtime.summary, manifest.summary)
   );
 }
 

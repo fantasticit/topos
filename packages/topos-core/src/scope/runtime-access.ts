@@ -395,8 +395,8 @@ export function runtimeCriticalPaths(home: string): readonly string[] {
  * `<ws>/sessions` 与显式开放的那几个可写根，密钥落在 AGENT_HOME 根下，没有包含关系。
  * 这种排除不会漏，但前提是「开放哪些根」只有这一个产出口。
  *
- * **刻意不含**：`root`（可写根，本来就读得到）、`library`（产物索引，发布即不可变
- * 靠它在可写范围外成立）、`work` / `memory`（有各自的结构化工具，走文件系统读
+ * **刻意不含**：`root`（可写根，本来就读得到）、插件的只追加索引（发布即不可变
+ * 靠它在可写范围外成立）、插件数据目录（有各自的结构化工具，走文件系统读
  * 等于绕开那些工具的语义）、以及 AGENT_HOME 根本身。
  */
 export function runtimeReadableRoots(

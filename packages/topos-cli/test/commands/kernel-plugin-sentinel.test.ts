@@ -58,6 +58,19 @@ describe('CLI 不再执行旧 toposKernel 包', () => {
     expect(existsSync(marker)).toBe(false);
   });
 
+  /**
+   * `<TOPOS_HOME>/plugins/` 不再参与发现（design §23.2）。判据落在盘上：安装来源一旦
+   * 接回来，staging 会先把候选物化进 `<home>/plugins.objects/`，与候选是否合法无关。
+   */
+  it('插件运行时不读 <home>/plugins/，不物化安装候选', async () => {
+    const temp = home();
+    plantExecutableKernelSentinel(temp.home);
+
+    await runCli(['--help'], SILENT, { env: temp.env(), homedir: temp.home });
+
+    expect(existsSync(path.join(temp.home, 'plugins.objects'))).toBe(false);
+  });
+
   it('top-level 插件命令入口不 import 旧包', async () => {
     const temp = home();
     const marker = plantExecutableKernelSentinel(temp.home);

@@ -47,3 +47,37 @@ describe('会话展示投影', () => {
     );
   });
 });
+
+describe('会话展示的字面量字段', () => {
+  function registryWith(projection: Readonly<Record<string, unknown>>) {
+    const registry = createPluginContributionRegistry();
+    registry.register(
+      { id: '@fixture/owner', version: '1.0.0', generation: 1 },
+      'session-projection',
+      'main',
+      sessionProjectionContribution({ project: () => projection as never }),
+    );
+    return registry;
+  }
+
+  it('hidden 只收 true、reusable 只收 false，原样物化', async () => {
+    await expect(
+      materializePluginSessionPresentation(
+        registryWith({ hidden: true, reusable: false }),
+        CONTEXT,
+      ),
+    ).resolves.toEqual({ hidden: true, reusable: false });
+  });
+
+  it.each([{ hidden: false }, { hidden: 'yes' }, { reusable: true }, { reusable: 0 }])(
+    '取别的值整份投影拒收：%o',
+    async (projection) => {
+      await expect(
+        materializePluginSessionPresentation(
+          registryWith({ title: '别的字段也不留', ...projection }),
+          CONTEXT,
+        ),
+      ).rejects.toThrow('INVALID_SESSION_PROJECTION');
+    },
+  );
+});

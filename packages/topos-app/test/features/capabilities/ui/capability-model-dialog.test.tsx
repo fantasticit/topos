@@ -2,7 +2,7 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { capabilityRowsOf } from '@/features/capabilities/data/capability-commands.js';
+import { flatCapabilityRowsOf as capabilityRowsOf } from '../../../plugin-list-wire.js';
 import { CapabilityPane } from '@/features/capabilities/ui/CapabilityPane.js';
 
 afterEach(() => {
@@ -227,7 +227,11 @@ describe('要模型的那几块', () => {
     expect(onSetModel).not.toHaveBeenCalled();
     await userEvent.click(document.querySelector('[data-capability-model-save]') as Element);
 
-    expect(onSetModel).toHaveBeenCalledWith('document-reader', 'acme.document-reader', 'p2');
+    expect(onSetModel).toHaveBeenCalledWith(
+      '@acme/plugin-document-reader',
+      'acme.document-reader',
+      'p2',
+    );
   });
 
   it('保存失败时保留弹窗与草稿，允许用户直接重试', async () => {

@@ -2,6 +2,8 @@ import { type QueuedItem } from '@/platform/host/contracts/queued-item.js';
 
 export interface ComposerQueueProps {
   readonly items: readonly QueuedItem[];
+  /** 恢复空窗（S-APP-14）：此刻的 `items` 不作数，排队条位置画一行「正在恢复」占位。 */
+  readonly restoring?: boolean | undefined;
   /** 立即执行：中止当前运行，优先处理这一项。 */
   readonly onPromote: (id: string) => void;
   readonly onRemove: (id: string) => void;

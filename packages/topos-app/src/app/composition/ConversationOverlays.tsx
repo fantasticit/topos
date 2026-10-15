@@ -50,6 +50,11 @@ export function ConversationOverlays(props: {
               appearance={props.appearance}
               bridge={props.bridge}
               conversation={props.conversation}
+              onDismiss={() => {
+                // 焦点在界面里按 Esc（界面自己的层没认领）：收起这一层，焦点由弹窗按惯例还给入口。
+                props.onClose();
+                return true;
+              }}
               surface={props.surface}
             />
           )}

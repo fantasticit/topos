@@ -12,7 +12,7 @@ describe('通用插件目录', () => {
         id: '@fixture/unseen-plugin',
         version: '1.0.0',
         digest: 'sha256:fixture',
-        source: 'installed',
+        source: 'bundled',
         state: 'active',
         capability: {
           title: '未知夹具',
@@ -122,5 +122,47 @@ describe('通用插件目录', () => {
     ]);
 
     expect(rows).toEqual([expect.objectContaining({ id: '@fixture/partial', surfaces: [] })]);
+  });
+
+  it('来源不是随应用发布的行整条丢掉——安装来源已删除，界面没有它的展示分支', () => {
+    const row = {
+      id: '@fixture/legacy-installed',
+      version: '1.0.0',
+      digest: 'sha256:fixture',
+      state: 'active',
+      capability: { title: '旧来源夹具', description: '不应出现。', icon: null },
+      surfaces: [],
+    };
+
+    expect(pluginCatalogRowsOf([{ ...row, source: 'installed' }])).toEqual([]);
+    expect(pluginCatalogRowsOf([{ ...row, source: 'bundled' }]).map((one) => one.id)).toEqual([
+      row.id,
+    ]);
+  });
+  it('界面带上所属插件声明的依赖，供新建任务时裁决召唤提供方', () => {
+    const row = {
+      id: '@fixture/owner',
+      version: '1.0.0',
+      digest: 'sha256:fixture',
+      source: 'bundled',
+      state: 'active',
+      capability: { title: '依赖夹具', description: '带依赖。', icon: null },
+      surfaces: [
+        {
+          id: 'fixture-route',
+          title: '夹具页面',
+          icon: 'puzzle',
+          slot: 'route',
+          layout: 'workspace',
+          lifecycle: 'runtime',
+        },
+      ],
+    };
+
+    const [withDeps] = pluginCatalogRowsOf([{ ...row, dependencies: ['@fixture/roster'] }]);
+    const [withoutDeps] = pluginCatalogRowsOf([row]);
+
+    expect(withDeps?.surfaces[0]?.ownerDependencies).toEqual(['@fixture/roster']);
+    expect(withoutDeps?.surfaces[0]?.ownerDependencies).toBeUndefined();
   });
 });

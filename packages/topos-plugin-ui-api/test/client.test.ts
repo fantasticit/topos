@@ -60,7 +60,7 @@ describe('surface client', () => {
     expect(posted).toEqual([
       {
         kind: 'topos.surface.connect',
-        protocol: { major: 1, minor: 0 },
+        protocol: { major: 1, minor: 1 },
         nonce: 'nonce-1',
         surfaceId: 'fixture-route',
         generation: 3,
@@ -94,4 +94,48 @@ describe('surface client', () => {
     channel.port1.close();
     channel.port2.close();
   });
+
+  it('界面里没人接手的 Esc 经独占端口转成 surface.dismiss；被 preventDefault / stopPropagation 认领的、组字中的与关闭后的都不转', async () => {
+    const channel = new MessageChannel();
+    const { environment } = environmentOf(channel);
+    let keyListener: ((event: KeyboardEvent) => void) | undefined;
+    const capabilities: string[] = [];
+    channel.port2.onmessage = (event) => {
+      capabilities.push((event.data as { capability: string }).capability);
+    };
+    const client = await connectPluginSurface('fixture-route', {
+      ...environment,
+      addKeyListener(next) {
+        keyListener = next;
+      },
+      removeKeyListener(next) {
+        if (keyListener === next) {
+          keyListener = undefined;
+        }
+      },
+    });
+    const press = (init: Partial<KeyboardEvent>) =>
+      keyListener?.({
+        key: 'Escape',
+        isComposing: false,
+        defaultPrevented: false,
+        ...init,
+      } as KeyboardEvent);
+    press({ defaultPrevented: true });
+    press({ cancelBubble: true });
+    press({ isComposing: true });
+    press({ key: 'Enter' });
+    press({});
+    await until(() => capabilities.length > 0);
+    expect(capabilities).toEqual(['surface.dismiss']);
+    client.close();
+    expect(keyListener).toBeUndefined();
+    channel.port2.close();
+  });
 });
+
+async function until(condition: () => boolean): Promise<void> {
+  for (let tick = 0; tick < 200 && !condition(); tick += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}

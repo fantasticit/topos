@@ -3,7 +3,7 @@ import { createAutomationService } from '@topos/plugin-automation/surface/data/a
 /**
  * 「定时任务」这一块**被停用之后，这一屏说什么**。
  *
- * 能力块缺省全开、界面上关得掉（`host-capabilities.ts` 那一格明写不给 `pinned`：
+ * 能力块缺省全开、界面上关得掉（该插件清单不给 `pinnedReason`：
  * "我不想让它在我不在场时替我跑东西"是这一块的要求，不是它的缺陷）。关掉之后调度
  * 循环当拍就不再交付（`loop.ts` 每一拍读一次开关），于是屏幕上那些"下一次 09:00"
  * 全部变成假话——**而没有任何一处会报错**。这一份用例守的就是那句话被说出来了。
@@ -14,7 +14,7 @@ import { createAutomationService } from '@topos/plugin-automation/surface/data/a
  *  2. **说明不是报错**：这一页读得出来、任务也都还在，只是不再被执行。把它画成
  *     `role="alert"` 的失败段，用户会以为自己的任务没了。
  *  3. **"还没问到"不许被说成"已停用"**。`capabilities` 是空表有两种来路——还没连上
- *     宿主，以及宿主老得不回 `capability.list`。两种都不是"用户关掉了它"，而那句话
+ *     宿主，以及宿主老得不回开关表。两种都不是"用户关掉了它"，而那句话
  *     一旦说出口就是一条用户无法证伪的假话（他去插件页一看，那一格明明开着）。
  *
  * 断言一律落在 `data-*` 与端口字段上，不断措辞（`topos/no-presentation-assertion`）。
@@ -67,7 +67,7 @@ describe('能力开关读的是这一块自己那一行', () => {
   });
 
   /**
-   * **空表不是"关着"。** 还没连上宿主、以及老宿主不回 `capability.list`，两种都会
+   * **空表不是"关着"。** 还没连上宿主、以及老宿主不回开关表，两种都会
    * 得到空表；把它读成"用户关掉了它"，界面就会在开场那一帧对着一个什么都没做的
    * 用户宣布他停用了这一块。
    */
@@ -131,11 +131,22 @@ describe('停用时这一页说得出为什么', () => {
  * 缺省是空表，空表的结论恰好是"不下结论"）。本仓有过实证：`orphanJobsOf` 有实现、
  * 有用例、有导出，全仓零调用者。因此这两条从插件 Surface 打起，钉住上下文接线。
  */
-function hostWithCapabilities(rows: readonly unknown[]): ReturnType<typeof createFakeHost> {
+function hostWithCapabilities(
+  rows: readonly { id: string; packageName: string; enabled: boolean; selfEnabled: boolean }[],
+): ReturnType<typeof createFakeHost> {
   const host = createFakeHost();
   const inner = host.call.bind(host);
   host.call = async (method, params) =>
-    method === 'capability.list' ? rows : inner(method, params);
+    method === 'plugin.list'
+      ? [
+          ...((await inner(method, params)) as unknown[]),
+          ...rows.map(({ id, packageName, ...enablement }) => ({
+            id: packageName,
+            capability: { key: id },
+            enablement,
+          })),
+        ]
+      : inner(method, params);
   return host;
 }
 

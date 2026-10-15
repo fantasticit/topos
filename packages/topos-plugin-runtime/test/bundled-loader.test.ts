@@ -20,23 +20,12 @@ afterEach(async () => {
   );
 });
 
-function manifest(withCompat = false): ToposPluginManifest {
+function manifest(): ToposPluginManifest {
   return {
     id: '@fixture/bundled',
     version: '1.0.0',
     protocol: { major: 1, minor: 0 },
     runtime: { entry: 'dist/plugin.js' },
-    ...(withCompat
-      ? {
-          compat: {
-            entry: 'dist/compat.js',
-            version: '1.0.0',
-            legacyEventVersions: ['1.0'],
-            ownedLegacyEventTypes: ['legacy.fixture.event'],
-            ownedLegacyToolIds: [],
-          },
-        }
-      : {}),
     capability: {
       key: 'catalog-fixture',
       title: '目录夹具',
@@ -61,7 +50,7 @@ function manifest(withCompat = false): ToposPluginManifest {
   };
 }
 
-async function fixture(compatSource?: string): Promise<{
+async function fixture(): Promise<{
   readonly catalogRoot: string;
   readonly packageRoot: string;
   readonly catalog: BundledPluginCatalog;
@@ -72,9 +61,6 @@ async function fixture(compatSource?: string): Promise<{
   await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
   await writeFile(path.join(packageRoot, 'package.json'), '{}');
   await writeFile(path.join(packageRoot, 'dist', 'plugin.js'), 'export default {};');
-  if (compatSource !== undefined) {
-    await writeFile(path.join(packageRoot, 'dist', 'compat.js'), compatSource);
-  }
   const digest = await pluginPackageDigest(packageRoot);
   return {
     catalogRoot,
@@ -84,7 +70,7 @@ async function fixture(compatSource?: string): Promise<{
       profile: 'desktop',
       entries: [
         {
-          manifest: manifest(compatSource !== undefined),
+          manifest: manifest(),
           packageRoot,
           digest,
           pluginKey: 'fixture',
@@ -141,41 +127,104 @@ describe('bundled plugin loader', () => {
     expect(importModule).not.toHaveBeenCalled();
   });
 
-  it('public bundled loader 只返回 capsule identity，不暴露未对账 loader', async () => {
-    const { catalogRoot, catalog } = await fixture('export default { trusted: true };\n');
+  it('bundled 候选只暴露行为入口，不再带任何历史兼容 loader', async () => {
+    const { catalogRoot, catalog } = await fixture();
     const importModule = vi.fn(async (specifier: string) => ({ specifier }));
 
     const result = await loadBundledPluginCandidates(catalog, catalogRoot, { importModule });
 
     expect(result.rejected).toEqual([]);
-    expect(result.candidates[0]?.compatArtifact).toEqual({
-      version: '1.0.0',
-      digest: expect.stringMatching(/^sha256:[a-f0-9]{64}$/u),
-    });
     const candidate = result.candidates[0]!;
-    expect(Reflect.ownKeys(candidate)).not.toContain('loadCompat');
+    expect(Reflect.ownKeys(candidate)).not.toContain('compatArtifact');
     expect(Object.getOwnPropertySymbols(candidate)).toEqual([]);
     expect(
       Reflect.ownKeys(candidate).filter((key) => typeof Reflect.get(candidate, key) === 'function'),
     ).toEqual(['load', 'loadExpertPackageMigration']);
     expect(importModule).not.toHaveBeenCalled();
   });
+});
 
-  it('bundled capsule 的字符串代码攻击与 installed 一样在捕获期拒绝', async () => {
-    const { catalogRoot, catalog } = await fixture(
-      "export default globalThis.eval('({ trusted: false })');\n",
-    );
-    const importModule = vi.fn();
+describe('目录装载期的能力声明校验', () => {
+  function withCapability(
+    catalog: BundledPluginCatalog,
+    id: string,
+    capability: Partial<ToposPluginManifest['capability']>,
+  ): BundledPluginCatalog['entries'][number] {
+    const [entry] = catalog.entries;
+    if (entry === undefined) {
+      throw new Error('夹具缺少条目');
+    }
+    return {
+      ...entry,
+      manifest: {
+        ...entry.manifest,
+        id,
+        capability: { ...entry.manifest.capability, ...capability },
+      },
+    };
+  }
 
-    const result = await loadBundledPluginCandidates(catalog, catalogRoot, { importModule });
-
-    expect(result.candidates).toEqual([]);
-    expect(result.rejected).toEqual([
-      expect.objectContaining({
-        code: 'PLUGIN_ENTRY_INVALID',
-        reason: expect.stringMatching(/声明式数据/u),
+  async function load(
+    catalogRoot: string,
+    catalog: BundledPluginCatalog,
+    entries: BundledPluginCatalog['entries'],
+  ) {
+    const importModule = vi.fn(async () => ({ default: { activate: vi.fn() } }));
+    return {
+      importModule,
+      result: await loadBundledPluginCandidates({ ...catalog, entries }, catalogRoot, {
+        importModule,
       }),
+    };
+  }
+
+  it('两个插件共用一个能力键或环境键时一并拒绝，不按目录顺序择一', async () => {
+    const { catalogRoot, catalog } = await fixture();
+    const { result } = await load(catalogRoot, catalog, [
+      withCapability(catalog, '@fixture/a', { key: 'shared' }),
+      withCapability(catalog, '@fixture/b', { key: 'shared' }),
+      withCapability(catalog, '@fixture/c', { key: 'c', environmentKey: 'FIXTURE_SHARED' }),
+      withCapability(catalog, '@fixture/d', { key: 'd', environmentKey: 'FIXTURE_SHARED' }),
+      withCapability(catalog, '@fixture/e', { key: 'e', environmentKey: 'FIXTURE_E' }),
     ]);
-    expect(importModule).not.toHaveBeenCalled();
+
+    expect(result.candidates.map((one) => one.manifest.id)).toEqual(['@fixture/e']);
+    expect(result.rejected.map((one) => [one.pluginId, one.code])).toEqual([
+      ['@fixture/a', 'PLUGIN_MANIFEST_INVALID'],
+      ['@fixture/b', 'PLUGIN_MANIFEST_INVALID'],
+      ['@fixture/c', 'PLUGIN_MANIFEST_INVALID'],
+      ['@fixture/d', 'PLUGIN_MANIFEST_INVALID'],
+    ]);
+  });
+
+  it('模型槽声明不合法的插件在装载期拒绝，其余照常', async () => {
+    const { catalogRoot, catalog } = await fixture();
+    const valid = {
+      key: 'fixture.model',
+      title: '合成模型',
+      requirements: { anyOf: [{ purpose: 'chat' }] },
+    };
+    const invalid = [
+      null,
+      {},
+      { ...valid, requirements: {} },
+      { ...valid, requirements: { anyOf: [] } },
+      { ...valid, key: ' ' },
+      { ...valid, title: '' },
+      { ...valid, hint: '' },
+    ];
+    const { result } = await load(catalogRoot, catalog, [
+      withCapability(catalog, '@fixture/ok', { key: 'ok', modelSlots: [valid] }),
+      ...invalid.map((slot, index) =>
+        withCapability(catalog, `@fixture/bad-${String(index)}`, {
+          key: `bad-${String(index)}`,
+          modelSlots: [slot],
+        }),
+      ),
+    ]);
+
+    expect(result.candidates.map((one) => one.manifest.id)).toEqual(['@fixture/ok']);
+    expect(result.rejected).toHaveLength(invalid.length);
+    expect(result.rejected.every((one) => one.code === 'PLUGIN_MANIFEST_INVALID')).toBe(true);
   });
 });

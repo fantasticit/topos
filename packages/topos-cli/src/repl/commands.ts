@@ -39,7 +39,7 @@ import {
   type ResolvedPluginCommand,
 } from '@topos/core/plugin-commands';
 
-import { contextUsage, formatContextUsage } from '../render/usage.js';
+import { windowUsage, formatWindowUsage } from '../render/usage.js';
 import type { UsageSettings } from '../render/usage.js';
 
 import type { ReplStateStore } from './state.js';
@@ -213,7 +213,7 @@ const context: SlashCommand = {
         `缓存读 ${facts.usage.cacheReadTokens} / 写 ${facts.usage.cacheWriteTokens}`,
     );
     // 与状态栏共用同一个算法与同一份设置：两处各算各的，用户没法判断该信哪一个。
-    ctx.out(`上下文：${formatContextUsage(contextUsage(facts.usage, settings))}`);
+    ctx.out(`上下文：${formatWindowUsage(windowUsage(facts.usage, settings))}`);
     if (settings.window === undefined) {
       ctx.out(`上下文窗口大小未配置（${WINDOW_ENV}）：这里不猜一个窗口去算比例。`);
     }

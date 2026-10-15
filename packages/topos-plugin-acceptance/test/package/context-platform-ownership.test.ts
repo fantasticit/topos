@@ -15,14 +15,33 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '../../../..');
-const PLATFORM_ROOTS = ['topos-host', 'topos-app', 'topos-cli'].map((name) =>
-  path.join(WORKSPACE_ROOT, 'packages', name),
+/** 平台五包（design §23.5 关闭判据一）。整棵包目录都扫，测试、文档与夹具一并算。 */
+const PLATFORM_ROOTS = ['topos-core', 'topos-host', 'topos-app', 'topos-cli', 'topos-desktop'].map(
+  (name) => path.join(WORKSPACE_ROOT, 'packages', name),
+);
+/**
+ * 桌面构建写出的 gitignore 产物：plugin-catalog 是官方插件包的逐字节暂存（本来就含 Context
+ * 包），gen 是 tauri-build 生成的权限 schema，target 是 Rust 构建目录。都不是平台源码；
+ * `platform-plugin-ownership.test.ts` 对它们同样豁免。
+ */
+const GENERATED_ROOTS = new Set(
+  ['plugin-catalog', 'gen', 'target'].map((name) =>
+    path.join(WORKSPACE_ROOT, 'packages', 'topos-desktop', 'src-tauri', name),
+  ),
 );
 const HOST_ROOT = path.join(WORKSPACE_ROOT, 'packages', 'topos-host');
 const CLI_ROOT = path.join(WORKSPACE_ROOT, 'packages', 'topos-cli');
 const IGNORED_DIRECTORIES = new Set(['coverage', 'dist', 'node_modules']);
+/**
+ * Context 的领域字节（硬切 C1）：包名与目录名，外加它曾经写进平台的每一个领域词——压缩事件与
+ * 回放条目、临近提醒事件、用量 control 与用量组件、回读工具名与工具名单。**不分大小写**：
+ * `COMPACTION_*`、`ContextUsagePopover` 与 `contextUsage` 是同一类残留。
+ *
+ * 平台里同名异义的通用词已改用中性名（CLI 的窗口占用计量 `WindowUsage`、Host 的帧合并
+ * `pending-coalesce`），因此这里不需要任何豁免。
+ */
 const CONTEXT_OWNER_PATTERN =
-  /@topos\/plugin-context(?![a-z0-9-])|topos-plugin-context(?![a-z0-9-])/gu;
+  /@topos\/plugin-context(?![a-z0-9-])|topos-plugin-context(?![a-z0-9-])|compaction|context\.pressure|context\.usage|contextusage|contextpressure|blob_read|context_tool_names|contexttoolname/giu;
 const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true });
 
 interface OwnershipLeak {
@@ -45,7 +64,7 @@ function entriesIn(root: string): readonly ScannedEntry[] {
       const target = path.join(root, entry.name);
       if (entry.isDirectory()) {
         const directory = { file: target, readableFile: false };
-        return IGNORED_DIRECTORIES.has(entry.name)
+        return IGNORED_DIRECTORIES.has(entry.name) || GENERATED_ROOTS.has(target)
           ? [directory]
           : [directory, ...entriesIn(target)];
       }
@@ -137,13 +156,19 @@ function propertyValueOf(
 }
 
 function galleryCapabilityRows(): readonly Record<string, string | boolean | undefined>[] {
-  const file = path.join(WORKSPACE_ROOT, 'packages', 'topos-app', 'gallery', 'app-preview.tsx');
+  const file = path.join(
+    WORKSPACE_ROOT,
+    'packages',
+    'topos-app',
+    'gallery',
+    'preview-capabilities.ts',
+  );
   const source = ts.createSourceFile(
     file,
     readFileSync(file, 'utf8'),
     ts.ScriptTarget.Latest,
     true,
-    ts.ScriptKind.TSX,
+    ts.ScriptKind.TS,
   );
   const declaration = source.statements
     .filter(ts.isVariableStatement)
@@ -174,7 +199,7 @@ function galleryCapabilityRows(): readonly Record<string, string | boolean | und
 }
 
 describe('Context owner 身份不侵入平台包', () => {
-  it('Host、App 与 CLI 整棵包目录不保存 Context 的包名或目录名', () => {
+  it('平台五包整棵目录不保存 Context 的包名、目录名或任何领域字节', () => {
     expect(PLATFORM_ROOTS.flatMap(ownershipLeaksIn)).toEqual([]);
   });
 
@@ -194,7 +219,8 @@ describe('Context owner 身份不侵入平台包', () => {
     expect(rows.slice(fixtureIndex - 1, fixtureIndex + 2).map(({ id }) => id)).toEqual([
       'fixture-pinned',
       'fixture-budget',
-      'artifact',
+      // 后邻原是 Artifact 那一行；Artifact 关闭后它在平台里换成中性的文件来源夹具（硬切 C3c）。
+      'fixture-files',
     ]);
   });
 
@@ -255,6 +281,77 @@ describe('Context owner 身份不侵入平台包', () => {
     } finally {
       rmSync(root, { force: true, recursive: true });
     }
+  });
+
+  it('扫描面恰好是平台五包，且每一包都真的存在', () => {
+    expect(PLATFORM_ROOTS.map((root) => path.basename(root))).toEqual([
+      'topos-core',
+      'topos-host',
+      'topos-app',
+      'topos-cli',
+      'topos-desktop',
+    ]);
+    for (const root of PLATFORM_ROOTS) {
+      expect(entriesIn(root).some(({ readableFile }) => readableFile)).toBe(true);
+    }
+  });
+
+  it('领域词不分大小写逐个命中', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-context-domain-'));
+    try {
+      writeFileSync(
+        path.join(root, 'fixture.txt'),
+        [
+          "type: 'compaction.summary'",
+          'COMPACTION_OUTCOMES',
+          "case 'context.pressure':",
+          "callPluginControl(bridge, 'context.usage')",
+          'ContextUsagePopover',
+          'contextPressureFields',
+          'blob_read',
+          'CONTEXT_TOOL_NAMES',
+        ].join('\n'),
+        'utf8',
+      );
+
+      expect(ownershipLeaksIn(root).map(({ line, token }) => ({ line, token }))).toEqual([
+        { line: 1, token: 'compaction' },
+        { line: 2, token: 'COMPACTION' },
+        { line: 3, token: 'context.pressure' },
+        { line: 4, token: 'context.usage' },
+        { line: 5, token: 'ContextUsage' },
+        { line: 6, token: 'contextPressure' },
+        { line: 7, token: 'blob_read' },
+        { line: 8, token: 'CONTEXT_TOOL_NAMES' },
+      ]);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  it('通用词不误报：窗口占用计量、帧合并与普通的上下文字样', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-context-generic-'));
+    try {
+      writeFileSync(
+        path.join(root, 'fixture.txt'),
+        'WindowUsage\npending-coalesce\nProcessContext\ncontext.runId\nblobRead\n',
+        'utf8',
+      );
+
+      expect(ownershipLeaksIn(root)).toEqual([]);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  it('只豁免桌面构建产物那三个精确目录', () => {
+    const generated = [...GENERATED_ROOTS].map((root) => path.relative(WORKSPACE_ROOT, root));
+
+    expect(generated).toEqual([
+      'packages/topos-desktop/src-tauri/plugin-catalog',
+      'packages/topos-desktop/src-tauri/gen',
+      'packages/topos-desktop/src-tauri/target',
+    ]);
   });
 
   it('近似名称 contextual 与 context-fork 不会被误报', () => {

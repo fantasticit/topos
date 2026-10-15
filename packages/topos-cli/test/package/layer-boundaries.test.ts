@@ -9,7 +9,7 @@
  * 覆盖 ESLint 够不着的动态 `import()` 与字符串拼出来的模块名。两道都要有：
  * lint 配置本身也可能被改掉，而改掉它不会让任何测试变红——除非有这一条。
  */
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -132,76 +132,12 @@ describe('插件顶层命令所有权', () => {
     expect(sources.every((source) => attachmentBinding.test(source))).toBe(true);
   });
 
-  it('External Agent 命令不在 CLI 静态 parser、分派器或帮助中保留 fallback', () => {
-    const commands = path.join(srcRoot, 'commands');
-    const staticOwners = [
-      'external-agent.ts',
-      'external-args.ts',
-      'external-run.ts',
-      'external-runtime.ts',
-      'external-session.ts',
-    ].filter((file) => existsSync(path.join(commands, file)));
-    const platformSources = ['args.ts', 'dispatch.ts', 'run.ts'].filter((file) => {
-      const source = readFileSync(path.join(commands, file), 'utf8');
-      return /external-agent|--agent|--project|authorizeExternalTask/u.test(source);
-    });
-    const directImports = filesUnder(srcRoot)
-      .filter((file) => path.basename(file) !== 'replay.ts')
-      .filter((file) => mentions(readFileSync(file, 'utf8'), '@topos/plugin-external-agent'))
-      .map((file) => path.relative(packageRoot, file));
-
-    expect({ staticOwners, platformSources, directImports }).toEqual({
-      staticOwners: [],
-      platformSources: [],
-      directImports: [],
-    });
-  });
-
-  it('Workflow 命令语法与行为不在 CLI 命令树保留静态 owner 或 fallback', () => {
-    const commands = path.join(srcRoot, 'commands');
-    const legacyOwners = ['workflow.ts', 'workflow-command.ts', 'workflow-args.ts'].filter((file) =>
-      existsSync(path.join(commands, file)),
-    );
-    const forbidden = [
-      /\bworkflowCommand\b/u,
-      /\bparseWorkflowTemplate\b/u,
-      /\bformatWorkflowDiagnostics\b/u,
-      /\btoWorkflowDiagnostic\b/u,
-      /\bWORKFLOW_FILE_NAME\b/u,
-      /\bpaths\.workflows\b/u,
-      /\blook-first\.md\b/u,
-      /kind\s*:\s*['"]workflow['"]/u,
-      /['"]expert['"]\s*\|\s*['"]workflow['"]/u,
-      /command\.kind\s*===\s*['"]workflow['"]/u,
-    ];
-    const offenders = sourcesIn('commands')
-      .filter((file) => path.basename(file.path) !== 'runtime-plugin-wiring.ts')
-      .flatMap((file) => {
-        const code = file.text.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '');
-        return forbidden.filter((pattern) => pattern.test(code)).map(() => file.path);
-      });
-
-    expect({ legacyOwners, offenders }).toEqual({ legacyOwners: [], offenders: [] });
-  });
-
-  it('CLI 组合根不创建 raw supervisor，也不直接调用 External standalone runtime', () => {
+  it('CLI 组合根不创建 raw supervisor', () => {
     const offenders = filesUnder(srcRoot)
       .map((file) => ({ path: path.relative(packageRoot, file), text: readFileSync(file, 'utf8') }))
-      .filter((file) =>
-        /createNodeProcessSupervisor|createStandaloneExternalRuntime|\bProcessSupervisor\b/u.test(
-          file.text,
-        ),
-      )
+      .filter((file) => /createNodeProcessSupervisor|\bProcessSupervisor\b/u.test(file.text))
       .map((file) => file.path);
 
     expect(offenders).toEqual([]);
-  });
-});
-
-describe('legacy authority 尚未接入发行信任锚', () => {
-  it('CLI 组合根不创建占位 ownership registry', () => {
-    const source = readFileSync(path.join(srcRoot, 'cli.ts'), 'utf8');
-
-    expect(source).not.toMatch(/createLegacyOwnershipRegistry|legacyOwnershipTrustKey/u);
   });
 });

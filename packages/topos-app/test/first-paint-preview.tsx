@@ -42,24 +42,43 @@ function later<T>(value: T): Promise<T> {
   });
 }
 
-const CAPABILITIES = [
-  { id: 'reviewer', packageName: '@fixture/reviewer' },
-  { id: 'reader', packageName: '@fixture/reader' },
-  { id: 'scheduler', packageName: '@fixture/scheduler' },
-].map((capability) => ({ ...capability, enabled: true, selfEnabled: true }));
+/** 每个目录插件的能力键：`plugin.list` 每一行都带启用栏（开关表与目录同一份回答）。 */
+const KEYS: Readonly<Record<string, string>> = {
+  '@fixture/reviewer': 'reviewer',
+  '@fixture/reader': 'reader',
+  '@fixture/scheduler': 'scheduler',
+};
 
 const PLUGINS = [
   ...[
-    { id: '@fixture/reviewer', route: 'reviewer', title: '审阅管理', icon: 'users-three' },
-    { id: '@fixture/reader', route: 'reader', title: '资料阅读', icon: 'book-open' },
-    { id: '@fixture/scheduler', route: 'planner', title: '计划管理', icon: 'clipboard-text' },
+    {
+      id: '@fixture/reviewer',
+      route: 'reviewer',
+      title: '审阅管理',
+      icon: 'users-three',
+      order: 10,
+    },
+    { id: '@fixture/reader', route: 'reader', title: '资料阅读', icon: 'book-open', order: 20 },
+    {
+      id: '@fixture/scheduler',
+      route: 'planner',
+      title: '计划管理',
+      icon: 'clipboard-text',
+      order: 30,
+    },
   ].map((plugin) => ({
     id: plugin.id,
     version: '1.0.0',
     digest: `sha256:${plugin.route}`,
     source: 'bundled',
     state: 'active',
-    capability: { title: plugin.title, description: plugin.title, icon: null },
+    capability: {
+      key: KEYS[plugin.id],
+      title: plugin.title,
+      description: plugin.title,
+      icon: null,
+    },
+    enablement: { enabled: true, selfEnabled: true },
     controls: [],
     surfaces: [
       {
@@ -69,39 +88,28 @@ const PLUGINS = [
         slot: 'route',
         layout: 'page',
         lifecycle: 'runtime',
+        /*
+         * 声明为一级入口：缺省入口聚合进「更多」菜单、菜单未打开时不在 DOM 里，
+         * 这一页量的是「首帧就画出来的入口」，所以三个都占一级。
+         */
+        navPlacement: 'primary',
+        order: plugin.order,
       },
     ],
   })),
-  {
-    id: '@fixture/desktop-pet',
-    version: '1.0.0',
-    digest: 'sha256:desktop-pet',
-    source: 'bundled',
-    state: 'active',
-    capability: { title: '桌面伙伴', description: '桌面伙伴', icon: null },
-    controls: ['desktop-pet.pets.list'],
-    surfaces: [],
-  },
 ];
 
 const bridge: HostBridge = {
-  async call(method, params) {
+  async call(method) {
     if (method === 'desktop.settings') {
       // 带上称呼：不带的话引导页会盖住整屏，而这一页要量的是外壳自己。
       return later({ appearance: { scheme }, displayName: '示例用户' });
-    }
-    if (method === 'capability.list') {
-      return later(CAPABILITIES);
     }
     if (method === 'plugin.list') {
       return later(PLUGINS);
     }
     if (method === 'plugin.call') {
-      const call = params as Readonly<Record<string, unknown>> | undefined;
-      if (call?.pluginId !== '@fixture/desktop-pet' || call.method !== 'desktop-pet.pets.list') {
-        throw new Error('首屏夹具收到了未声明的插件控制调用。');
-      }
-      return later([]);
+      throw new Error('首屏夹具收到了未声明的插件控制调用。');
     }
     if (method === 'workspace.list') {
       return later([{ id: 'main', name: '示例工作区' }]);

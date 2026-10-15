@@ -10,27 +10,13 @@ const sourceRoot = path.join(cliRoot, 'src');
 const externalDomainToken =
   /@topos\/plugin-external-agent|external[_-]agent|ExternalAgent|externalAgent|closeCliExternalRuntime|createCliExternalRuntime|createStandaloneExternalRuntime|ExternalToolsOptions/u;
 const externalDomainTokens = new RegExp(externalDomainToken.source, 'gu');
-const allowedDomainReferences = [
-  'commands/config.ts:externalAgent',
-  'commands/replay.ts:@topos/plugin-external-agent',
-].sort();
-const allowedOwnerImports = [
-  'commands/replay.ts -> @topos/plugin-external-agent#projectConversationTextReplay',
-].sort();
-const retainedExports = new Map<string, readonly string[]>([
-  ['commands/replay.ts', ['ReplayDeps', 'replayCommand', 'replayEvents', 'replayViewEvents']],
-]);
-const allowedReachableEdges = [
-  'commands/dispatch.ts -> commands/replay.ts',
-  'commands/index.ts -> commands/replay.ts',
-].sort();
+// C8：重放改为读写入期封存的展示判定，CLI 不再保留任何 owner 投影器边界。
+const allowedDomainReferences: readonly string[] = [];
+const allowedOwnerImports: readonly string[] = [];
+const retainedExports = new Map<string, readonly string[]>();
+const allowedReachableEdges: readonly string[] = [];
 const ordinaryEntryPoints = ['cli.ts', 'index.ts'] as const;
-const allowedReachablePaths = [
-  'cli.ts -> commands/dispatch.ts -> commands/replay.ts',
-  'index.ts -> cli.ts -> commands/dispatch.ts -> commands/replay.ts',
-  'index.ts -> commands/index.ts -> commands/replay.ts',
-  'index.ts -> commands/index.ts -> commands/dispatch.ts -> commands/replay.ts',
-].sort();
+const allowedReachablePaths: readonly string[] = [];
 
 function sourceFilesIn(root: string): readonly string[] {
   return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
@@ -282,7 +268,7 @@ function reachableBoundaryPaths(): readonly string[] {
 }
 
 describe('External Agent 普通 CLI 运行只消费通用 catalog 协议', () => {
-  it('领域 import 只保留 replay 尚未迁出的精确符号', () => {
+  it('CLI 源码零 owner import（重放不再借插件投影器）', () => {
     const found = sourceFilesIn(sourceRoot).flatMap(ownerImportEdges).sort();
 
     expect(found).toEqual(allowedOwnerImports);
@@ -297,6 +283,20 @@ describe('External Agent 普通 CLI 运行只消费通用 catalog 协议', () =>
 
     expect(leaks.sort()).toEqual(allowedDomainReferences);
     expect(existsSync(path.join(sourceRoot, 'commands', 'external-wiring.ts'))).toBe(false);
+  });
+
+  it('旧顶层 run 兼容轨整条删除：CLI 源码零兼容符号、零兼容会话宿主', () => {
+    const leaks = sourceFilesIn(sourceRoot).flatMap((file) => {
+      const text = readFileSync(file, 'utf8');
+      return [
+        ...text.matchAll(
+          /legacyCliCompat|LegacyCliCompat|legacy-cli-compat|runLegacyCompatibility|LegacyPluginSessionHost/gu,
+        ),
+      ].map((match) => `${relative(file)}:${match[0]}`);
+    });
+
+    expect(leaks).toEqual([]);
+    expect(existsSync(path.join(sourceRoot, 'commands', 'legacy-session-host.ts'))).toBe(false);
   });
 
   it('保留边界只暴露固定入口，只有允许的源码边可达', () => {
@@ -357,5 +357,39 @@ describe('External Agent 普通 CLI 运行只消费通用 catalog 协议', () =>
     expect(ordinary).not.toMatch(/\bactivate\s*\(/u);
     expect(ordinary).not.toMatch(/\.activate\s*\(/u);
     expect(cleanup).not.toContain('closeCliExternalRuntime');
+  });
+
+  // 硬切 C8-7：本条从 CLI 包迁来——平台用例不再点 External 的名，门禁由验收包代守。
+  it('External Agent 命令不在 CLI 静态 parser、分派器或帮助中保留 fallback', () => {
+    const commands = path.join(sourceRoot, 'commands');
+    const staticOwners = [
+      'external-agent.ts',
+      'external-args.ts',
+      'external-run.ts',
+      'external-runtime.ts',
+      'external-session.ts',
+    ].filter((file) => existsSync(path.join(commands, file)));
+    const platformSources = ['args.ts', 'dispatch.ts', 'run.ts'].filter((file) =>
+      /external-agent|--agent|--project|authorizeExternalTask/u.test(
+        readFileSync(path.join(commands, file), 'utf8'),
+      ),
+    );
+    const directImports = sourceFilesIn(sourceRoot)
+      .filter((file) => readFileSync(file, 'utf8').includes('@topos/plugin-external-agent'))
+      .map(relative);
+
+    expect({ staticOwners, platformSources, directImports }).toEqual({
+      staticOwners: [],
+      platformSources: [],
+      directImports: [],
+    });
+  });
+
+  it('CLI 组合根不直接调用 External standalone runtime', () => {
+    const offenders = sourceFilesIn(sourceRoot)
+      .filter((file) => readFileSync(file, 'utf8').includes('createStandaloneExternalRuntime'))
+      .map(relative);
+
+    expect(offenders).toEqual([]);
   });
 });

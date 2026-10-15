@@ -1,5 +1,5 @@
 /**
- * 专家（P6 `topos-subagent` §1）：**一组能力的命名组合**。
+ * 专家（P6 派生执行 §1）：**一组能力的命名组合**。
  *
  * 两个模块各守一件事：`parse.ts` 把文本变成**声明**（只报错、不兜底、不填缺省），
  * `resolve.ts` 把声明变成**事实**（工具白名单筛过、模式落成真的沙箱策略）。
@@ -43,6 +43,7 @@ export {
   EXPERT_PACKAGE_KEYS,
   EXPERT_PACKAGE_KINDS,
   agentFileOf,
+  expertPackageShapeOf,
   parseExpertPackage,
   rosterOf,
   type ExpertPackageKind,
@@ -50,9 +51,9 @@ export {
 } from './package.js';
 
 /*
- * 清单的展示面。**必须转出去**：`@topos/plugin-team` 拿它把一个专家团包翻成
- * `TeamConfig`（团名、给用户看的那句话、每一位的人名与职业），而 `TEAM.md` 退役之后
- * 这是那些字段唯一的落点。为什么这一半现在产出，见 `package-display.ts` 的文件头。
+ * 清单的展示面。**必须转出去**：消费专家包名册的插件拿它把一个带名单的包翻成自己的配置
+ * （名字、给用户看的那句话、每一位的人名与职业）。为什么这一半现在产出，见
+ * `package-display.ts` 的文件头。
  */
 export type { ExpertPackageDisplay, ExpertPackagePerson } from './package-display.js';
 
@@ -73,8 +74,7 @@ export { expertDisplayOf, type ExpertDisplay } from './display.js';
 export { localizedListOf, localizedTextOf } from './localized.js';
 
 /*
- * **`serialize.ts` 刻意不在这里转出**，与 `team/index.ts` 不转出 `serializeTeamConfig`
- * 是同一条：写配置这件事只有 `expert_create` / `team_create` 一个消费者，而它在包内。
+ * **`serialize.ts` 刻意不在这里转出**：写配置这件事只有插件里那件新建专家的工具一个消费者。
  * 转出去等于多一条"绕过工具直接写配置"的公开路径，而那条路上没有任何一道闸
  * （不覆盖已有专家、白名单只能收窄，都在工具那一侧）。
  */

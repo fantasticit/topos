@@ -8,7 +8,14 @@ import {
 } from '@/surface/standalone-context.js';
 
 function clientOf(call: PluginSurfaceClient['call']): PluginSurfaceClient {
-  return { call, callControl: vi.fn(), close: vi.fn() };
+  return {
+    call,
+    callControl: vi.fn(),
+    subscribe: vi.fn(() => () => undefined),
+    report: vi.fn(async () => undefined),
+    onInstances: vi.fn(() => () => undefined),
+    close: vi.fn(),
+  };
 }
 
 describe('定时任务独立界面上下文', () => {
@@ -52,7 +59,7 @@ describe('定时任务独立界面上下文', () => {
             lead: 'expert-one',
             members: ['expert-one'],
             skills: [],
-            source: 'package',
+            provider: 'expert-package',
           },
         ],
       };

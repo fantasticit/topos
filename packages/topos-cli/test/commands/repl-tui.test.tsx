@@ -19,7 +19,7 @@ const FACTS = {
   workspaceId: 'ws-1',
   modelName: 'model-1',
   branch: 'main',
-  cwd: '~/work',
+  cwd: '~/code',
 };
 
 interface Harness {

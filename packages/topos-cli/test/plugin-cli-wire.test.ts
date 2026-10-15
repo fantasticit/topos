@@ -116,51 +116,46 @@ describe('插件 CLI 命令真实目录纵切', () => {
     expect(err).toEqual([]);
   });
 
-  it('旧 run alias 在静态 parser 前交给 active owner contribution', async () => {
-    const root = await mkdtemp(path.join(tmpdir(), 'topos-legacy-cli-wire-'));
+  it('插件命令拿到通用持续会话宿主与按 exact owner 签发的进程附件；run 不再认插件参数', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'topos-session-cli-wire-'));
     const home = path.join(root, 'home');
     const packageRoot = path.join(root, 'catalog', 'packages', 'fixture');
+    const project = path.join(root, 'project');
     roots.push(root);
     await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
+    await mkdir(project, { recursive: true });
     const declares = {
       tools: [],
       prompts: [],
       controls: [],
       surfaces: [],
       appActions: [],
-      legacyCliCompatibilities: [
-        {
-          id: 'legacy-run',
-          version: 1,
-          command: 'run',
-          triggerOptions: ['--fixture-agent'],
-          removeIn: '2.0.0',
-        },
-      ],
+      cliCommands: [{ id: 'fixture-session', title: '会话夹具', description: '验证会话宿主。' }],
       events: [],
       interceptors: [],
       backgroundServices: [],
       providedSlots: [],
       consumedSlots: [],
     };
+    const capability = {
+      key: 'fixture-session-cli',
+      title: '会话命令夹具',
+      description: '验证插件命令经通用会话宿主与进程附件接线。',
+      defaultEnabled: true,
+      dependencies: [],
+      requires: [],
+      modelSlots: [],
+    };
     await writeFile(
       path.join(packageRoot, 'package.json'),
       JSON.stringify({
-        name: '@fixture/legacy-cli',
+        name: '@fixture/session-cli',
         version: '1.0.0',
         type: 'module',
         toposPlugin: {
           protocol: '1.2',
           runtime: { entry: 'dist/plugin.js' },
-          capability: {
-            key: 'fixture-legacy-cli',
-            title: '兼容命令夹具',
-            description: '验证旧命令通过 owner contribution 接线。',
-            defaultEnabled: true,
-            dependencies: [],
-            requires: [],
-            modelSlots: [],
-          },
+          capability,
           declares,
         },
       }),
@@ -168,30 +163,35 @@ describe('插件 CLI 命令真实目录纵切', () => {
     await writeFile(
       path.join(packageRoot, 'dist', 'plugin.js'),
       `export default { activate(registrar) {
-        registrar.register('legacy-cli-compatibility', 'legacy-run', {
-          claim() { return true; },
-          execute(context) {
+        registrar.register('cli-command', 'fixture-session', {
+          async execute(context) {
             if (context.sessionHost === undefined) throw new Error('MISSING_SESSION_HOST');
-            context.io.out(context.argv.join(','));
+            if (context.processRuns === undefined) throw new Error('MISSING_PROCESS_RUNS');
+            const run = await context.processRuns.open({ runId: 'fixture', workspaceRoot: context.argv[0] });
+            try {
+              await run.processes.launch({
+                requestId: 'fixture', executableId: 'fixture', args: [], inheritEnvKeys: [],
+                cwdKind: 'workspace', cwdReference: run.processes.workspaceCwd, network: false,
+                gui: false, signals: ['terminate'], readyDeadlineMs: 1, health: 'process',
+                restart: { maxAttempts: 0, windowMs: 60000 }, stdout() {}, stderr() {},
+              });
+              context.io.out('LAUNCHED');
+            } catch (error) {
+              context.io.out('DENIED');
+            } finally {
+              await run.close();
+            }
             return 9;
           }
         });
       }};\n`,
     );
     const manifest = {
-      id: '@fixture/legacy-cli',
+      id: '@fixture/session-cli',
       version: '1.0.0',
       protocol: { major: 1, minor: 2 },
       runtime: { entry: 'dist/plugin.js' },
-      capability: {
-        key: 'fixture-legacy-cli',
-        title: '兼容命令夹具',
-        description: '验证旧命令通过 owner contribution 接线。',
-        defaultEnabled: true,
-        dependencies: [],
-        requires: [],
-        modelSlots: [],
-      },
+      capability,
       declares,
     };
     await writeFile(
@@ -204,22 +204,34 @@ describe('插件 CLI 命令真实目录纵切', () => {
             manifest,
             packageRoot: 'packages/fixture',
             digest: await pluginPackageDigest(packageRoot),
-            pluginKey: `p_${Buffer.from('@fixture/legacy-cli').toString('base64url')}`,
+            pluginKey: `p_${Buffer.from('@fixture/session-cli').toString('base64url')}`,
             policy: { trusted: true, removable: true, nativeCapabilities: [] },
             dependencyClosure: [],
           },
         ],
       }),
     );
+    const env = { TOPOS_HOME: home, TOPOS_PLUGIN_CATALOG_ROOT: path.join(root, 'catalog') };
     const out: string[] = [];
+    const err: string[] = [];
 
     const code = await runCli(
-      ['run', '任务', '--fixture-agent', 'fixture'],
-      { out: (text) => out.push(text), err() {} },
-      { env: { TOPOS_HOME: home, TOPOS_PLUGIN_CATALOG_ROOT: path.join(root, 'catalog') } },
+      ['fixture-session', project],
+      { out: (text) => out.push(text), err: (text) => err.push(text) },
+      { env },
     );
 
     expect(code).toBe(9);
-    expect(out).toEqual(['任务,--fixture-agent,fixture']);
+    // 清单未申请任何可执行文件：附件签发了，但授权仍由 catalog 与 grant 判定。
+    expect(out).toEqual(['DENIED']);
+    expect(err).toEqual([]);
+
+    // 旧兼容轨已删除：顶层 run 不再把插件参数转交任何插件，走通用参数解析。
+    const legacy = await runCli(
+      ['run', '任务', '--agent', 'fixture'],
+      { out() {}, err() {} },
+      { env },
+    );
+    expect(legacy).toBe(2);
   });
 });

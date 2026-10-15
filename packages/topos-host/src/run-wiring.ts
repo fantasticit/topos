@@ -29,18 +29,17 @@ import {
 import {
   createAuxiliaryModelBindingAccess,
   createPluginModelBindingAccess,
+  createPluginModelBindingStatus,
   PLUGIN_CATALOG_CHANGE_CONFIG_KEY,
   PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
-  PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
+  PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY,
   type AuxiliaryModelBindingAccess,
   type PluginModelBindingAccess,
+  type PluginModelBindingStatus,
 } from '@topos/plugin-node-api';
-import { TEAM_ADMIN_CONFIG_KEY, TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
-import { withExternalAgent } from './external-agent-wiring.js';
 import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
 
 import {
-  assertNoReservedPluginPromptFlags,
   capturePluginContributionGenerationSnapshot,
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
@@ -51,24 +50,14 @@ import {
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
 import { pluginClientAppearanceExtension } from './plugin-client-appearance.js';
-import { pluginIdsForEnabledCapabilities } from './enabled-plugin-set.js';
+import { enabledPluginIdsOf } from './enabled-plugin-set.js';
 import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
-import { readDisabledCapabilities } from './capability-state.js';
 import { derivedWritableRootsOf } from './derived-writable-roots.js';
 import { autoCompactEnabled, readDesktopConfig } from './desktop-config.js';
 import { readModelDoc } from './model-doc.js';
-import {
-  kernelExpertPackagesOf,
-  kernelPluginExpertsOf,
-  kernelPluginPromptFlagsOf,
-  kernelPluginToolsOf,
-} from './kernel-plugins.js';
-import { capabilityBlocksOf, capabilityEnabledSet } from './host.js';
+import { hostExpertPackagesOf, hostPackagedExpertsOf } from './host-expert-packages.js';
 import type { ToposHost } from './host.js';
-import { summonOf, teamRuntimeOf } from './run-wiring-team.js';
-import { writeSessionSummon } from './session-team.js';
-import { assertSummonCapable } from './summon.js';
-import { teamSourceOf } from './team-source.js';
+import { runSummonOf, summonFactsOf, type SummonFacts } from './run-wiring-summon.js';
 import type { ModelProfile } from './types.js';
 import type { WiringInput } from './run-wiring-types.js';
 
@@ -148,23 +137,19 @@ export const DEFAULT_RETRYABLE_FAILURE_BUDGET = 24;
  * ## 三条纪律，各自的失败形态
  *
  *  1. **工具走 `toolExtensions` 而不是 `extraTools`**：前者在**装配之后**才求值，
- *     因此拿得到这次装配真正在用的那一份 `WorkStore` / `RunContext`。走 `extraTools`
- *     的话插件只能另造一份存储，于是流程落下的子树发不出 `work.delta`。
+ *     因此拿得到这次装配真正在用的那一份插件状态与 `RunContext`。走 `extraTools`
+ *     的话插件只能另造一份状态，于是它写下的东西发不出该发的帧。
  *  2. **标志必须与目录贡献同时声明**（值可以是假）：`when` 引用未声明的标志是
  *     **抛错**不是当假——整份系统提示词当场装不出来。
  *  3. **标志条件与工具那一侧逐字同义**：一个"提示词说你有流程、工具表里却没有"
  *     的组合，模型会照着说明去调一个不存在的工具。
  */
-/** 这一轮开了哪几块，以及带着哪个团队。**判据只此一处**，三个产出都读它。 */
+/** 这一轮开了哪几块，以及带着谁。**判据只此一处**，三个产出都读它。 */
 interface WiringFacts {
-  readonly team: TeamRuntimeConfig | undefined;
-  /**
-   * 团队这一块装不装。**与 `team` 分开是必需的**：管理面要在"还没有团队"的时候
-   * 就在，因此它不能拿 `team === undefined` 当判据——那样模型永远召集不了第一个团队。
-   */
-  readonly teamAdmin: boolean;
-  /** 仅含未迁移模型槽的 legacy facade；组合根不解释各插件的端点协议。 */
-  readonly modelBindings: PluginModelBindingAccess;
+  /** 这段对话带着谁（开放召唤引用）；协作物化归提供方自己的运行贡献。 */
+  readonly summon: SummonFacts;
+  /** 共享 AgentConfig 里只有这一份：owner-bound 槽绑没绑，布尔，不含任何凭据。 */
+  readonly modelBindingStatus: PluginModelBindingStatus;
   /** 仅交给 owner-bound 物化器，不进入共享 AgentConfig。 */
   readonly ownerModelBindings: PluginModelBindingAccess;
   /** 按已启用 manifest 槽裁剪，只交给对应 owner 的调用面。 */
@@ -190,7 +175,7 @@ interface WiringFacts {
    */
   readonly derivedWritableRoots:
     import('@topos/core/deploy').DerivedWritableRootsByMode | undefined;
-  /** 当前进程已经完成授信与校验的专家包；只作为通用插件运行事实下发。 */
+  /** 当前进程已经完成校验的专家包；只作为通用插件运行事实下发。 */
   readonly expertPackages: readonly LoadedExpertPackage[];
   /** 当前会话选中的专家包标识；插件自行决定是否消费。 */
   readonly selectedExpertPackageId?: string | undefined;
@@ -217,65 +202,40 @@ interface WiringFacts {
  */
 async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
   /*
-   * **这一轮开了哪几块，只问一处**（`host-capabilities.ts`）。
+   * **这一轮开了哪几个插件，只问一处**（`@topos/plugin-runtime` 的 `resolvePluginEnablement`，
+   * 经 `enabled-plugin-set.ts` 读盘上偏好）。
    *
-   * 从前这里逐条 `capabilityEnabled(env, ...)`，并在旁边手写能力依赖。那会让同一件事
-   * 出现两份实现然后漂移。现在依赖由清单与能力解析器裁决，本文件只读最终结论。
-   *
-   * 用户偏好从盘上读（`capabilities/disabled.json`）：**这是「下次运行生效」
-   * 落地的那一行**——每次装配读一次，本轮的工具表在 `createAgent` 那一刻定死，
-   * 中途改盘上的偏好影响不到已经在跑的这一轮。
+   * 用户偏好每次装配读一次：**这是「下次运行生效」落地的那一行**——本轮的工具表在
+   * `createAgent` 那一刻定死，中途改盘上的偏好影响不到已经在跑的这一轮。
    */
-  const blocks = capabilityBlocksOf(input.host);
-  const enabled = capabilityEnabledSet({
-    blocks,
-    env: input.host.env,
-    disabled: await readDisabledCapabilities(input.host.process.docs),
-  });
+  const enabledPluginIds = await enabledPluginIdsOf(input.host);
   /*
-   * **插件贡献的专家叠在这里，一次**。这一行就是「插件的专家真能被召唤」的落点：
-   * 收集面收下来的东西若不叠进这条链，插件页上照样有它、卡片上照样念它的名字，
-   * 而模型手上一个都没有。
-   *
-   * 它与 `kernelPluginToolsOf` 走同一轮装配（同一个承诺），因此不多一次 `import()`、
-   * 也不多问一次授信。
+   * **专家包贡献的专家叠在这里，一次**。这一行就是「预制专家真能被召唤」的落点：
+   * 收集面收下来的东西若不叠进这条链，卡片上照样念它的名字，而模型手上一个都没有。
    */
   const experts = expertsWithPlugins(
     input.workspace.experts,
-    await kernelPluginExpertsOf(input.host),
+    await hostPackagedExpertsOf(input.host),
   );
+  // 专家包与它们的正文只取一次：两问共用 `host-expert-packages.ts` 里同一个承诺。
+  const packages = await hostExpertPackagesOf(input.host);
   /*
-   * **专家包与它们的正文只取一次**：`kernelExpertPackagesOf` 与上面那两问走同一个
-   * 承诺，因此这里不会多起一遍 `import()`、也不会多问一次授信。
+   * **召唤闸在每一轮装配都再过一次**（`summon.ts` 的 `resolveSummon`）：先召唤、后去插件页
+   * 停用提供方，同一个洞换个时序又开——会话里躺着引用，提供方却不在运行。
    */
-  const packages = await kernelExpertPackagesOf(input.host);
-  const summon = await summonOf(input, packages);
+  const summon = await summonFactsOf(input, packages);
   /*
-   * **带着一个专家团、而派活那一块关着时，这一轮不跑。**
-   *
-   * 闸在 `summon.select` 上已经有一道，但那道只管「召唤那一刻」——先召唤、后去插件页
-   * 关掉，同一个洞换个时序又开：会话里躺着团队引用，下面这行 `enabled.has('team')`
-   * 判否，于是**主理人正文照样装进提示词、团队运行时却是 `undefined`**，模型读着
-   * 一份派不动人的团章跑完一整轮，只在正文里道个歉（用户实测到的正是这一句）。
-   *
-   * 放在这里而不是 `teamRuntimeOf` 里面：那个函数只在这一块**开着**时才被调，
-   * 闸放进去永远不会响——这一行就是第一版写错的地方。
-   */
-  await assertSummonCapable(input.host, summon.ref);
-  /*
-   * **模型文档只读一次**：legacy、owner-bound 与记忆辅助端口共用同一快照。
+   * **模型文档只读一次**：同一轮装配里所有模型绑定共用同一快照。
    * 分开读取会让同一轮装配落在不同快照上。
    */
-  const enabledPluginIds = pluginIdsForEnabledCapabilities(input.host, enabled);
   const models = await modelResourcesOf(input, enabledPluginIds);
   const pluginGeneration = capturePluginContributionGenerationSnapshot(
     input.host.pluginContributions,
     enabledPluginIds,
   );
   /*
-   * **同一次装配算一次**，子代理与团队成员共用这一份：各算各的那天，两种派生运行会拿到
-   * 不同的落点，而不一致没有任何一处会报错。也因此它要在 `return` 之前算好——对象字面量
-   * 里引用不到自己的字段，而 `teamRuntimeOf` 就在那个字面量里。
+   * **同一次装配算一次**，所有派生执行共用这一份：各算各的那天，不同的派生运行会拿到
+   * 不同的落点，而不一致没有任何一处会报错。
    *
    * **没有 runnable owner 声明需求就不算**：这个函数会建目录，目录的出现必须能追溯到
    * 当前插件目录里的通用资源声明，不能由宿主猜测某个能力开关或会话类型。
@@ -300,25 +260,13 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
         platformNeeds.landingDirnames,
       )
     : undefined;
-  const team = enabled.has('team')
-    ? await teamRuntimeOf(input, summon, experts, derivedWritableRoots)
-    : undefined;
   return {
     experts,
     derivedWritableRoots,
     expertPackages: packages,
-    ...(summon.ref === undefined ? {} : { selectedExpertPackageId: summon.ref.id }),
+    ...(summon.packageId === undefined ? {} : { selectedExpertPackageId: summon.packageId }),
     ...(summon.persona === undefined ? {} : { persona: summon.persona }),
-    /*
-     * 团队还多三层：块开着、这次会话真的点了名、**且点的是一个团队**。关掉这一块时
-     * 连管理面（`team_create` / `expert_create`）也不装——只关黑板、留着管理面的话，
-     * 用户会得到一个"召集得出团队、但它一个字都写不进黑板"的组合。
-     *
-     * **召唤了一位专家时这里必然是 `undefined`**，而那不是一次判断：那个会话字段
-     * 只有一个位置（`session-team.ts`），`teamRefOf` 拿不到团队引用就没有团队。
-     */
-    team,
-    teamAdmin: enabled.has('team'),
+    summon,
     /*
      * 模型文档的一次快照：legacy resolve facade 只包尚未迁移的通用消费者；owner-bound
      * facade 只交给运行时物化器，不进共享 AgentConfig。
@@ -341,15 +289,15 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
  * 抽成一个函数而不是在 `factsOf` 里写两行，是因为**那份文档只该读一次**：读两次的话，
  * 四块能力可能落在同一轮装配里的不同快照上——而那种不一致没有任何一处会报错。
  *
- * manifest-slot 投影把槽分成 legacy 与 owner-bound 两组；只有组合根内部的
- * auxiliary access 拥有 transport 封装方法。三者必须是不同的 frozen 对象，
- * 共享 AgentConfig 只能看到 legacy 那一份。
+ * 三份都只覆盖 owner-bound 槽（manifest 声明且被 owner 贡献认领），没有「其余的槽」：
+ * 明文解析面只交给 owner-bound 物化器，auxiliary access 只交给 run owner，
+ * 共享 AgentConfig 只看得到布尔状态面。三者是不同的 frozen 对象。
  */
 async function modelResourcesOf(
   input: WiringInput,
   enabledPluginIds: ReadonlySet<string>,
 ): Promise<{
-  readonly modelBindings: PluginModelBindingAccess;
+  readonly modelBindingStatus: PluginModelBindingStatus;
   readonly ownerModelBindings: PluginModelBindingAccess;
   readonly auxiliaryBindings: AuxiliaryModelBindingAccess;
 }> {
@@ -358,47 +306,23 @@ async function modelResourcesOf(
     input.host.pluginContributions,
     enabledPluginIds,
   );
-  const modelBindings = createPluginModelBindingAccess(doc, slots.legacy);
+  const modelBindingStatus = createPluginModelBindingStatus(doc, slots.ownerBound);
   const ownerModelBindings = createPluginModelBindingAccess(doc, slots.ownerBound);
   const auxiliaryBindings = createAuxiliaryModelBindingAccess(
     doc,
     auxiliaryModelTransport,
     slots.ownerBound,
   );
-  return { modelBindings, ownerModelBindings, auxiliaryBindings };
+  return { modelBindingStatus, ownerModelBindings, auxiliaryBindings };
 }
 
 /** 配置口袋：**每个能力块一个键**，键名一律由各包导出，这里不抄字面量。 */
 function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, unknown> {
-  const { workspace, sessionId } = input;
   return {
     [PLUGIN_EXTENSION_SLOTS_CONFIG_KEY]: createPluginExtensionSlotAccess(
       input.host.pluginContributions,
     ),
-    [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: facts.modelBindings,
-    ...(facts.team === undefined ? {} : { [TEAM_CONFIG_KEY]: facts.team }),
-    /*
-     * **管理面与团队身份分开给**：它要在"还没有团队"的时候就在，否则模型永远召集
-     * 不了第一个团队——那正是用户实测撞上的那句「llm 说没有 team 这个专家」。
-     *
-     * `select` 只落会话状态，**下一轮生效**：本轮的工具表与团章在 `createAgent`
-     * 那一刻就定死了，中途热插会让「模型可见即已记录」当场断掉。
-     */
-    ...(facts.teamAdmin
-      ? {
-          [TEAM_ADMIN_CONFIG_KEY]: {
-            teams: teamSourceOf(workspace),
-            /*
-             * **这里只落状态，不另记一条留痕**（`summon-log.ts` 那条裁决）：
-             * 那条 `extension` 事件回答的是「**用户**召唤了谁」，而 `team_start` 是
-             * 模型自己的一次工具调用——它本来就以 `assistant.message` 的 `toolCalls`
-             * 加 `tool.result` 落在同一条日志里，再记一条只会让同一件事有两处记载。
-             */
-            select: (name: string) =>
-              writeSessionSummon(workspace, sessionId, { kind: 'team', id: name }),
-          },
-        }
-      : {}),
+    [PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY]: facts.modelBindingStatus,
     // 客户端外观是宿主平台资源；是否有插件消费由目录激活结果决定，宿主不识别消费者。
     ...pluginClientAppearanceExtension(input.host),
     [PLUGIN_CATALOG_CHANGE_CONFIG_KEY]: { emit: (topic?: string) => input.host.emitCatalog(topic) },
@@ -407,24 +331,10 @@ function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, un
 
 /** 提示词标志：**每一条都由拥有它的那个包翻译**，这里只负责并起来。 */
 function promptFlagsOf(
-  /**
-   * 三方内核插件那一批：**每个真的装上了的插件一个**（`kernelPluginPromptFlagsOf`）。
-   *
-   * 它必须与那批插件的提示词目录同进同出——目录进了而标志没声明，`assemblePrompt`
-   * 对 `when: plugin.<id>` 抛 `UNKNOWN_FLAG`，**整份系统提示词当场装不出来**，
-   * 一个第三方目录就能把整次运行打死。反过来只有标志没有目录不响，但那一节永远不在。
-   *
-   * **排在最前面**：底下那几行是核心与随包能力块的，`plugin.` 前缀与它们的名字空间
-   * 不相交，但顺序写下来的意思是"三方的压不掉自家的"。真撞上时 core 那一侧还有
-   * `assertNoShadowedFlags` 兜着。
-   */
-  pluginFlags: Readonly<Record<string, boolean>>,
   catalogFlags: Readonly<Record<string, boolean>>,
   runFlags: Readonly<Record<string, boolean>>,
 ): Record<string, boolean> {
-  assertNoReservedPluginPromptFlags(catalogFlags, pluginFlags);
   return {
-    ...pluginFlags,
     ...catalogFlags,
     // 动态值只能由声明该标志的插件 owner 物化；平台只负责把结果并入本轮提示词。
     ...runFlags,
@@ -436,7 +346,7 @@ function normalizedContextWindow(value: unknown): number | undefined {
 }
 
 /**
- * 插件配置与宿主内部的记忆候选调度器一次装配；Work 执行体统一由插件槽聚合。
+ * 插件配置一次装配；Work 执行体统一由插件槽聚合。
  */
 export async function runWiringOf(input: {
   readonly host: ToposHost;
@@ -464,8 +374,7 @@ export async function runWiringOf(input: {
   const facts = await wiringFactsOf(wiringInput);
   const pluginGeneration = facts.pluginGeneration;
   const pluginWiring = await pluginWiringOf(wiringInput, facts, pluginGeneration.registry);
-  const wiring = await withExternalAgent(input.host, input.run, pluginWiring, input.ask);
-  return { wiring, enabledPluginIds: facts.enabledPluginIds, pluginGeneration };
+  return { wiring: pluginWiring, enabledPluginIds: facts.enabledPluginIds, pluginGeneration };
 }
 
 async function pluginWiringOf(
@@ -490,6 +399,9 @@ async function pluginWiringOf(
       experts: facts.experts,
       expertPackages: facts.expertPackages,
       delegatedWritableRootsByMode: facts.derivedWritableRoots,
+      sessionId: input.sessionId,
+      environment: input.env,
+      summon: runSummonOf(input, facts.summon),
       ...(facts.selectedExpertPackageId === undefined
         ? {}
         : { selectedExpertPackageId: facts.selectedExpertPackageId }),
@@ -511,11 +423,6 @@ async function pluginWiringOf(
     facts.ownerModelBindings,
   );
   // 名称索引、正文来源与提示词变量由各插件从上面的通用事实原子物化。
-  /*
-   * **三方插件那一批标志**。与上面那两问走同一个 `state.full` 承诺，因此这一行不多
-   * 起一遍 `import()`、也不多问一次授信。
-   */
-  const pluginFlags = await kernelPluginPromptFlagsOf(input.host);
   return {
     /*
      * **被召唤那一位的正文**（`topos-expert-market` 第 8 步）。它由 core 的
@@ -532,19 +439,7 @@ async function pluginWiringOf(
      */
     ...(facts.persona === undefined ? {} : { expert: { definition: facts.persona } }),
     optionalExpertToolNames: pluginRun.optionalExpertToolNames,
-    toolExtensions: [
-      /*
-       * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
-       * 名字"的话——把三方贡献排在内置之前，一个装了插件的机器上 `Bash` 可以被
-       * 悄悄换掉，而工具表里看不出任何异样。
-       *
-       * 这一行是这条链在桌面宿主上的**唯一**落点：`bootKernelPlugins` 与它下面
-       * 那整条授信链此前在 core 里完整、有用例、有导出，而两个组合根一个都没调用
-       * 它——于是放进 `<home>/plugins/` 的包没有任何宿主会加载它。
-       */
-      ...(await kernelPluginToolsOf(input.host)),
-      ...catalog.toolExtensions,
-    ],
+    toolExtensions: catalog.toolExtensions,
     /*
      * **派生运行那一层的三条**。它们此前是 core 的 `BUILTIN_AGENT_EXTENSIONS`，
      * 顺序逐字照搬（收孤儿 → 子代理面 → 成员名册）：三条今天在工具表上不重叠、
@@ -555,13 +450,11 @@ async function pluginWiringOf(
     extensions,
     promptContext: {
       flags: promptFlagsOf(
-        pluginFlags,
         catalogPluginPromptsOf(
           input.host,
           facts.enabledPluginIds,
           contributions,
           new Set(facts.pluginGeneration.plugins.map((plugin) => plugin.id)),
-          pluginFlags,
         ).flags,
         pluginRun.promptFlags,
       ),
@@ -575,15 +468,3 @@ async function pluginWiringOf(
     },
   };
 }
-
-/**
- * 这一轮带着谁，以及那个人的正文。
- *
- * 两件事一次答完（见 {@link SummonFacts}）。`persona` 只有召唤到一个**专家包**时才有
- * ——`TEAM.md` 那一路今天没有主理人正文（`topos-expert-market` 已知口子 ⑭：同一个
- * 团队在本仓有两份并行表示，各有对方没有的一半）。
- *
- * **召唤了一个包却对不上号时不静默**：`summon.select` 已经拒过一次不存在的 id，
- * 走到这里还对不上只可能是那个包在两次之间被卸了。安静地退回宿主人格的现象是
- * 「界面上挂着那枚芯片，模型收到的却是 Topos」——正是这条链最要防的那一类。
- */

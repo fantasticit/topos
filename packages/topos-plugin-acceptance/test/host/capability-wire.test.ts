@@ -1,7 +1,7 @@
 /**
  * **在界面上停用一个能力块，下一次运行真的不装它。**
  *
- * 这条是 Wire：`capabilityStatesOf` 自己那几条用例只证明解析对，证明不了
+ * 这条是 Wire：`resolvePluginEnablement` 自己那几条用例只证明解析对，证明不了
  * `run-wiring.ts` 去读了盘上那份偏好。判据因此落在**传输层收到的请求**上
  * ——那是模型真正看见的那一份（`agent.tools` 不作数，core 那边修过一个两者不一致的缺陷）。
  *
@@ -330,15 +330,15 @@ describe('盘上那份能力块偏好真的进装配', () => {
     }
   });
 
-  it('停用工作项时依赖它的三块一并消失，而记忆与技能照旧', async () => {
+  /** 工作项是钉死的上下文插件的必需依赖：旧偏好关不掉它，依赖它的几块也照旧（design §23.27）。 */
+  it('旧偏好停用工作项不生效：工作项与依赖它的几块照旧', async () => {
     const names = await toolsSeenByModel(async (host) => {
       await writeDisabledCapabilities(host.process.docs, new Set(['work']));
     });
 
-    expect(names).not.toContain('work_create');
-    expect(names).not.toContain('subagent_start');
-    expect(names).not.toContain('workflow_load');
-    expect(names).not.toContain('team_start');
+    expect(names).toContain('work_create');
+    expect(names).toContain('subagent_start');
+    expect(names).toContain('workflow_load');
     expect(names).toContain('memory_write');
     expect(names).toContain('Skill');
   });

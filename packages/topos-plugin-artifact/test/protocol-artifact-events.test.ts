@@ -1,26 +1,35 @@
 /**
- * 增补四 · 交付面的两个事件（`topos-artifacts` design D8，tasks 8.1–8.3）。
+ * 交付面的两种帧（`topos-artifacts` design D8；硬切 C3a 改为本插件命名空间）。
  *
- * 三件事必须同时成立，缺一条这次增补就不该发生：
+ * 三件事必须同时成立：
  *
- *  1. 两个事件编解码往返稳定，且是**协议已定义的类型**而不是逃生舱兜住的东西；
+ *  1. 两种帧是 `plugin.<pluginKey>.<local>` 命名空间事件，平台协议**不认识**它们，
+ *     经 `$unknown` 原样往返；本插件自己能把它们认回来；
  *  2. 线上**没有下载地址**——只有不透明定位符。授权属于宿主，协议不该假设存在 HTTP；
- *  3. 它属**次版本**增补：老端把新类型当未知，经 `$unknown` 原样接住并降级呈现，
- *     且解码器没有因此多出任何新的必填校验。
+ *  3. 两种帧都带平台通用渲染要读的 `display`（一个 `files` 文件块）与 `message`。
  */
 import { describe, expect, it } from 'vitest';
 
+import { parsePluginEventType } from '@topos/plugin-contract';
+
 import type { Artifact } from '@/artifact';
 import { artifactPublishedEvent, artifactSupersededEvent, artifactViewOf } from '@/artifact';
+import {
+  ARTIFACT_PUBLISHED_EVENT,
+  ARTIFACT_SUPERSEDED_EVENT,
+  artifactFrameOf,
+  type ArtifactPublishedPayload,
+  type ArtifactSupersededPayload,
+  type ArtifactView,
+} from '@/artifact/view';
+import { ARTIFACT_PLUGIN_ID } from '@/identity';
 import { decodeServerFrame, encodeFrame } from '@core/protocol/codec';
-import { isAgentEventType, isUnknownAgentEvent, unknownAgentEvent } from '@core/protocol/events';
-import type { ArtifactPublishedEvent, ArtifactView } from '@core/protocol/events';
+import { extensionDisplayOf } from '@core/protocol/projection-materialization';
+import { isAgentEventType, type UnknownAgentEvent } from '@core/protocol/events';
 import type { EventFrame } from '@core/protocol/frames';
 import { PROTOCOL_MAJOR_VERSION } from '@core/protocol/version';
 
 const head = { v: PROTOCOL_MAJOR_VERSION, runId: 'run-1', seq: 1, ts: 1 } as const;
-
-const line = (raw: Record<string, unknown>): string => JSON.stringify(raw);
 
 const LOCATOR = 'a'.repeat(64);
 
@@ -56,47 +65,90 @@ function eventOf(wire: string): unknown {
   return decoded.frame.event;
 }
 
-const frameOf = (
-  event: ArtifactPublishedEvent | ReturnType<typeof artifactSupersededEvent>,
-): EventFrame => ({
-  ...head,
-  kind: 'event',
-  event,
-});
+const frameOf = (event: UnknownAgentEvent): EventFrame => ({ ...head, kind: 'event', event });
 
-describe('两个交付面事件的编解码往返', () => {
-  it('发布事件往返之后与原对象逐字段相等，且是协议已定义的类型', () => {
+function publishedPayload(event: UnknownAgentEvent): ArtifactPublishedPayload {
+  return event.payload as ArtifactPublishedPayload;
+}
+
+describe('两种交付面帧是本插件的命名空间事件', () => {
+  it('线上类型由插件 id 派生，平台协议不认识它们', () => {
+    expect(parsePluginEventType(ARTIFACT_PUBLISHED_EVENT)).toMatchObject({
+      pluginId: ARTIFACT_PLUGIN_ID,
+      local: 'published',
+    });
+    expect(parsePluginEventType(ARTIFACT_SUPERSEDED_EVENT)).toMatchObject({
+      pluginId: ARTIFACT_PLUGIN_ID,
+      local: 'superseded',
+    });
+    expect(isAgentEventType(ARTIFACT_PUBLISHED_EVENT)).toBe(false);
+    expect(isAgentEventType(ARTIFACT_SUPERSEDED_EVENT)).toBe(false);
+  });
+
+  it('发布帧往返之后与原对象逐字段相等，且本插件认得回来', () => {
     const event = artifactPublishedEvent(artifact());
 
-    const roundTripped = eventOf(encodeFrame(frameOf(event)));
+    const roundTripped = eventOf(encodeFrame(frameOf(event))) as UnknownAgentEvent;
 
     expect(roundTripped).toEqual(event);
-    expect(isAgentEventType('artifact.published')).toBe(true);
-  });
-
-  it('取代事件只带两个标识，往返之后不多不少', () => {
-    const event = artifactSupersededEvent('art-1', 'art-2');
-
-    expect(eventOf(encodeFrame(frameOf(event)))).toEqual({
-      type: 'artifact.superseded',
-      id: 'art-1',
-      by: 'art-2',
+    expect(artifactFrameOf(roundTripped)).toEqual({
+      kind: 'published',
+      artifact: artifactViewOf(artifact()),
     });
-    expect(Object.keys(event).sort()).toEqual(['by', 'id', 'type']);
-    expect(isAgentEventType('artifact.superseded')).toBe(true);
   });
 
-  it('带预览摘要的发布事件同样往返稳定', () => {
+  it('发布帧带通用 display 与 message：display 只有一个文件块，平台照它画出这一份', () => {
+    const view = artifactViewOf(artifact());
+    const payload = publishedPayload(artifactPublishedEvent(artifact()));
+
+    expect(payload.type).toBe(ARTIFACT_PUBLISHED_EVENT);
+    expect(payload.display.title.length).toBeGreaterThan(0);
+    expect(payload.display.blocks).toEqual([
+      {
+        kind: 'files',
+        files: [
+          {
+            id: view.id,
+            name: view.name,
+            bytes: view.bytes,
+            mediaType: view.mediaType,
+            locator: view.locator,
+          },
+        ],
+      },
+    ]);
+    // 平台封存判据收得下它：线上这份描述是合法的通用描述。
+    expect(extensionDisplayOf(payload.display)).toEqual(payload.display);
+    expect(payload.message).toContain('report.pdf');
+  });
+
+  it('取代帧带两个标识、一行 message，以及取代者那一份文件（replaces 指向旧版）', () => {
+    const next = artifact({ id: 'art-2', supersedes: 'art-1' });
+    const event = artifactSupersededEvent('art-1', next);
+    const roundTripped = eventOf(encodeFrame(frameOf(event))) as UnknownAgentEvent;
+    const payload = event.payload as ArtifactSupersededPayload;
+
+    expect(roundTripped).toEqual(event);
+    expect(Object.keys(payload).sort()).toEqual(['by', 'display', 'id', 'message', 'type']);
+    expect(payload.display.blocks[0].files[0]).toMatchObject({ id: 'art-2', replaces: 'art-1' });
+    expect(extensionDisplayOf(payload.display)).toEqual(payload.display);
+    expect(artifactFrameOf(roundTripped)).toEqual({ kind: 'superseded', id: 'art-1', by: 'art-2' });
+  });
+
+  it('带预览摘要的发布帧同样往返稳定', () => {
     const event = artifactPublishedEvent(artifact(), { excerpt: '第一行\n第二行', pages: 12 });
 
     expect(eventOf(encodeFrame(frameOf(event)))).toEqual(event);
-    expect(event.artifact.preview).toEqual({ excerpt: '第一行\n第二行', pages: 12 });
+    expect(publishedPayload(event).artifact.preview).toEqual({
+      excerpt: '第一行\n第二行',
+      pages: 12,
+    });
   });
 
   it('缩略图也只是定位符，与正文定位符同一种不透明形态', () => {
     const event = artifactPublishedEvent(artifact(), { thumbnail: 'b'.repeat(64) });
 
-    expect(event.artifact.preview).toEqual({ thumbnail: 'b'.repeat(64) });
+    expect(publishedPayload(event).artifact.preview).toEqual({ thumbnail: 'b'.repeat(64) });
   });
 
   it('可展示资源只携带定位符与媒体类型，不携带宿主地址', () => {
@@ -105,7 +157,7 @@ describe('两个交付面事件的编解码往返', () => {
     });
 
     expect(eventOf(encodeFrame(frameOf(event)))).toEqual(event);
-    expect(event.artifact.preview?.resource).toEqual({
+    expect(publishedPayload(event).artifact.preview?.resource).toEqual({
       locator: 'preview-pdf',
       mediaType: 'application/pdf',
     });
@@ -207,7 +259,7 @@ describe('线上只有定位符，没有下载地址', () => {
       downloadUrl: 'https://127.0.0.1/x',
     } as never);
 
-    expect(event.artifact.preview).toEqual({ excerpt: '一' });
+    expect(publishedPayload(event).artifact.preview).toEqual({ excerpt: '一' });
   });
 
   it('预览全空时压根不写这个字段，而不是留一个空对象让界面判空', () => {
@@ -215,34 +267,33 @@ describe('线上只有定位符，没有下载地址', () => {
   });
 });
 
-describe('属次版本增补 · 老端安全降级', () => {
-  it('老端把新事件当未知类型接住，载荷原样保留、转发回去逐字节一致', () => {
-    const payload = { type: 'artifact.published', artifact: artifactViewOf(artifact()) };
-    const escaped = unknownAgentEvent('artifact.published', payload);
-
-    // 逃生舱只包不改：老端转发出去的帧与它收到的那一帧是同一串字节。
-    expect(isUnknownAgentEvent(escaped)).toBe(true);
-    expect(encodeFrame({ ...head, kind: 'event', event: escaped })).toBe(
-      line({ ...head, kind: 'event', event: payload }),
-    );
+describe('认帧是防御性的', () => {
+  it('别的插件的帧、残缺的帧一律认不出', () => {
+    expect(
+      artifactFrameOf({
+        type: '$unknown',
+        unknownType: 'plugin.p_other.published',
+        payload: { artifact: { id: 'x' } },
+      }),
+    ).toBeUndefined();
+    expect(
+      artifactFrameOf({
+        type: '$unknown',
+        unknownType: ARTIFACT_PUBLISHED_EVENT,
+        payload: { artifact: {} },
+      }),
+    ).toBeUndefined();
+    expect(
+      artifactFrameOf({ type: '$unknown', unknownType: ARTIFACT_SUPERSEDED_EVENT, payload: {} }),
+    ).toBeUndefined();
+    expect(artifactFrameOf({ type: 'notice', level: 'info', message: 'x' })).toBeUndefined();
   });
 
-  it('增补没给解码器加任何新的必填校验：字段残缺的产物事件照收不误', () => {
-    // 老发送端不会发这两个事件，但**更老的形状**必须照收——次版本增补一旦让
-    // 解码器多出一条必填校验，"次版本不同则接受"这条当场作废。
+  it('解码器不为本插件的帧加任何必填校验：字段残缺的帧照样上线', () => {
     const decoded = decodeServerFrame(
-      line({ ...head, kind: 'event', event: { type: 'artifact.published' } }),
+      JSON.stringify({ ...head, kind: 'event', event: { type: ARTIFACT_PUBLISHED_EVENT } }),
     );
 
     expect(decoded.ok).toBe(true);
-  });
-
-  it('取代事件对老端只是未知类型，降级后退回"两个版本并列"——那本来就是合法形态', () => {
-    const payload = { type: 'artifact.superseded', id: 'art-1', by: 'art-2' };
-
-    const escaped = unknownAgentEvent('artifact.superseded', payload);
-
-    expect(escaped.payload).toEqual(payload);
-    expect(escaped.unknownType).toBe('artifact.superseded');
   });
 });

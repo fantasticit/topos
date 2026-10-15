@@ -3,6 +3,7 @@ import {
   createPluginContributionRegistry,
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
+import { pluginEventType } from '@topos/plugin-contract';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { runCli } from '@cli/cli.js';
@@ -18,7 +19,7 @@ import {
 } from '../fixtures/cli-official-plugin-runtime.js';
 
 const FIXED_TS = 1_700_000_000_000;
-const MEMORY_CONTEXT_EVENT = 'topos.memory.context';
+const MEMORY_CONTEXT_EVENT = pluginEventType('@topos/plugin-memory', 'context');
 const SILENT = { out: () => undefined, err: () => undefined };
 
 const homes: TempHome[] = [];

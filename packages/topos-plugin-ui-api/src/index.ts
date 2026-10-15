@@ -1,10 +1,12 @@
-export const PLUGIN_SURFACE_PROTOCOL = Object.freeze({ major: 1, minor: 0 });
+export const PLUGIN_SURFACE_PROTOCOL = Object.freeze({ major: 1, minor: 1 });
 
 export type {
   PluginSurfaceDeclaration,
   PluginSurfaceLayout,
   PluginSurfaceLifecycle,
   PluginSurfaceSlot,
+  PluginSurfaceVisibility,
+  SurfaceReport,
 } from '@topos/plugin-contract';
 
 export interface PluginSurfaceHandshake {
@@ -33,5 +35,8 @@ export interface PluginSurfaceResponse {
 export {
   connectPluginSurface,
   type PluginSurfaceClient,
+  type PluginSurfaceTopicMessage,
   type PluginSurfaceEnvironment,
 } from './client.js';
+
+export { randomSurfaceId } from './random-id.js';

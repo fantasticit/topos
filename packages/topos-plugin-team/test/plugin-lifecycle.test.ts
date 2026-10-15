@@ -12,7 +12,11 @@ import { createTeamPluginLifecycle } from '@/plugin-lifecycle.js';
 const plugin = { id: '@topos/plugin-team', version: '0.0.1', generation: 1 };
 
 function handle(kind: PluginDataScopeKind, id: string): PluginDataScopeHandle {
-  return { assertActive: () => ({ plugin, kind, id, epoch: 0 }) };
+  return {
+    assertActive: () => ({ plugin, kind, id, epoch: 0 }),
+    // 团队生命周期不登记失效回调；补齐 node-api 必填端口。
+    onInvalidate: () => () => undefined,
+  };
 }
 
 function context<K extends 'session' | 'run'>(

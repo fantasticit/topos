@@ -1,7 +1,10 @@
-import { ConfigProvider, theme as antdTheme } from 'antd';
+import 'antd/dist/reset.css';
+import '@topos/ui/shared/theme/tokens.css';
+import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot, type Root } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 
 import { ASSISTANT_CHANNEL_OVERLAY_SURFACE } from '../browser.js';
 import { loadAssistantChannelSurfaceContext } from './surface-service.js';
@@ -10,30 +13,42 @@ import './standalone.css';
 
 async function renderOverlay(root: Root, client: PluginSurfaceClient): Promise<void> {
   const context = await loadAssistantChannelSurfaceContext(client);
-  document.documentElement.dataset.scheme = context.scheme;
   root.render(
     <ConfigProvider
       locale={zhCN}
-      theme={{
-        algorithm: context.scheme === 'dark' ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
-      }}
+      theme={antdTheme(context.scheme, 14)}
+      button={{ autoInsertSpace: false }}
     >
       <ChannelOverlay client={client} models={context.models} />
     </ConfigProvider>,
   );
 }
 
-export async function mountAssistantChannelOverlay(element: HTMLElement): Promise<() => void> {
+export async function mountAssistantChannelOverlay(
+  element: HTMLElement,
+  providedClient?: PluginSurfaceClient,
+): Promise<() => void> {
   const root = createRoot(element);
-  const client = await connectPluginSurface(ASSISTANT_CHANNEL_OVERLAY_SURFACE.id);
+  const ownsClient = providedClient === undefined;
+  const client =
+    providedClient ?? (await connectPluginSurface(ASSISTANT_CHANNEL_OVERLAY_SURFACE.id));
+  if (ownsClient) {
+    document.documentElement.dataset.scheme = (
+      await loadAssistantChannelSurfaceContext(client)
+    ).scheme;
+  }
   await renderOverlay(root, client);
   return () => {
     root.unmount();
-    client.close();
+    if (ownsClient) {
+      client.close();
+    }
   };
 }
 
-const element = document.querySelector<HTMLElement>('#root');
+const element = document.querySelector<HTMLElement>(
+  '[data-plugin-standalone="assistant-channel-settings"]',
+);
 if (element !== null) {
   void mountAssistantChannelOverlay(element).catch(() => {
     element.dataset.surfaceState = 'failed';

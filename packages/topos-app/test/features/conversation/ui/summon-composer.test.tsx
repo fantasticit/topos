@@ -3,19 +3,15 @@
  *
  * ## 这份用例守的是本仓栽过的那个坑
  *
- * `AppComposer.tsx` 的原话（它守着团队那一档）：
- *
- * > 顺手把它改成 mention 的效果是「用户选了团队，界面上有个漂亮的芯片，而运行时
- * > 一切照旧」，且不报错。
- *
- * 召唤与团队同类：带不带那位专家决定这一轮装不装他的正文与附带能力，两样
+ * 把召唤顺手改成 mention 的效果是「用户选了，界面上有个漂亮的芯片，而运行时一切照旧」，
+ * 且不报错：带不带那位专家决定这一轮装不装他的正文与附带能力，两样
  * 都在 `createAgent` 那一刻定死。因此**每一条选中的断言都落在「回调真的被调了、参数
  * 对不对」上，外加一条「编辑器里一个字都不多」**——后者是那个失败形态的另一半：
  * 一段 `@expert{x}` 文本看起来像成功了。
  *
  * ## 撤掉的那套不许原样搬回来
  *
- * `ComposerTeam.tsx` 出生即孤儿（96 行、从未被任何文件 import），同一个 commit 还配了
+ * 早先那个选人组件出生即孤儿（96 行、从未被任何文件 import），同一个 commit 还配了
  * 断言它不在 DOM 里的用例。这里因此有一条**反向**断言：不给召唤能力时，`+` 里的全集
  * 仍然为空——新增的两档是**由数据点亮的**，不是硬编码回来的两个按钮。
  */
@@ -32,22 +28,22 @@ afterEach(cleanup);
 
 const DESIGNER: SummonCard = {
   kind: 'expert',
+  provider: 'expert-package',
   id: 'ui-designer',
   lead: 'UI Designer',
   profession: '界面设计师',
   displayName: '像素君',
   displayDescription: '帮你把想法画成界面',
   members: [],
-  source: 'package',
 };
 
 const COMPANY: SummonCard = {
-  kind: 'team',
+  kind: 'group',
+  provider: '@fixture/roster',
   id: 'software-company',
   lead: 'tech-lead',
   profession: '软件公司',
   members: ['tech-lead', 'engineer'],
-  source: 'package',
 };
 
 /** 一份专家**配置卡**（`<ws>/experts/*.json`）——它与召唤目录不是同一个 id 空间。 */
@@ -58,7 +54,7 @@ const EXPERT_ASSETS = [
 function portOf(patch: Partial<SummonPort> = {}): SummonPort {
   return {
     experts: [DESIGNER],
-    teams: [COMPANY],
+    groups: [COMPANY],
     summoned: null,
     onOpen: () => undefined,
     onSummon: () => undefined,
@@ -111,7 +107,7 @@ function composerText(): string {
  * 渲染的文档里查到；断言「不存在」的那几条作用域反而更大了，更严不更松。
  */
 describe('/ 里的召唤两档', () => {
-  it('列得出召唤得动的专家与专家团，且各自标着自己的 kind', async () => {
+  it('列得出召唤得动的专家与一组，且各自标着自己的 kind', async () => {
     const user = userEvent.setup();
     composer(portOf());
     (await slashInput()).focus();
@@ -127,7 +123,7 @@ describe('/ 里的召唤两档', () => {
     });
     expect(
       document.querySelector(
-        '[data-slash-menu] [data-asset-kind="summon-team"][data-asset-id="software-company"]',
+        '[data-slash-menu] [data-asset-kind="summon-group"][data-asset-id="software-company"]',
       ),
     ).not.toBeNull();
   });
@@ -164,14 +160,14 @@ describe('/ 里的召唤两档', () => {
     await user.click(row);
 
     expect(onSummon).toHaveBeenCalledWith({
-      kind: 'expert',
+      provider: 'expert-package',
       id: 'ui-designer',
     } satisfies SummonRef);
     // 走 mention 的那一版会在这里留下 `@expert{ui-designer}`；不收草稿的会留下 `/`。
     expect(composerText()).toBe('');
   });
 
-  it('选中一个专家团发的是 team 那一档的 kind，不是 expert', async () => {
+  it('选中一组按它在目录里的来源召唤，不是 expert-package', async () => {
     const onSummon = vi.fn();
     const user = userEvent.setup();
     composer(portOf({ onSummon }));
@@ -179,17 +175,17 @@ describe('/ 里的召唤两档', () => {
     await user.keyboard('/');
     const row = await waitFor(() => {
       const node = document.querySelector(
-        '[data-slash-menu] [data-asset-kind="summon-team"][data-asset-id="software-company"]',
+        '[data-slash-menu] [data-asset-kind="summon-group"][data-asset-id="software-company"]',
       ) as HTMLElement | null;
       if (node === null) {
-        throw new Error('/ 里没有专家团那一分区');
+        throw new Error('/ 里没有召唤一组那一分区');
       }
       return node;
     });
 
     await user.click(row);
 
-    expect(onSummon).toHaveBeenCalledWith({ kind: 'team', id: 'software-company' });
+    expect(onSummon).toHaveBeenCalledWith({ provider: '@fixture/roster', id: 'software-company' });
   });
 
   /**
@@ -233,7 +229,7 @@ describe('+ 号里的召唤两档', () => {
     expect(items).toEqual([]);
   });
 
-  it('给了召唤能力时多出专家与专家团两档', async () => {
+  it('给了召唤能力时多出专家与一组两档', async () => {
     const user = userEvent.setup();
     const view = composer(portOf());
 
@@ -242,7 +238,7 @@ describe('+ 号里的召唤两档', () => {
     const items = [...view.baseElement.querySelectorAll('[data-plus-item]')].map((node) =>
       node.getAttribute('data-plus-item'),
     );
-    expect(items).toEqual(['summon-expert', 'summon-team']);
+    expect(items).toEqual(['summon-expert', 'summon-group']);
   });
 
   it('一位专家都装不到时那一档整个不出现，不摆一个点开是空的入口', async () => {
@@ -254,7 +250,7 @@ describe('+ 号里的召唤两档', () => {
     const items = [...view.baseElement.querySelectorAll('[data-plus-item]')].map((node) =>
       node.getAttribute('data-plus-item'),
     );
-    expect(items).toEqual(['summon-team']);
+    expect(items).toEqual(['summon-group']);
   });
 
   it('选中即召唤，且编辑器里一个字都不多', async () => {
@@ -279,7 +275,7 @@ describe('+ 号里的召唤两档', () => {
       })) as HTMLElement,
     );
 
-    expect(onSummon).toHaveBeenCalledWith({ kind: 'expert', id: 'ui-designer' });
+    expect(onSummon).toHaveBeenCalledWith({ provider: 'expert-package', id: 'ui-designer' });
     expect(composerText()).toBe('');
   });
 });
@@ -291,11 +287,13 @@ describe('工具条上那枚召唤芯片', () => {
    *
    * 从前它自成一行（夹在工具条与页脚之间）。那样做的理由是"不塞进
    * `[data-composer-footer]`"——那一排两格是常驻的，而召唤只有一态才出现，
-   * 混进去会让格数随会话变（`composer-team-removed.test.tsx` 把「恰好两格」
+   * 混进去会让格数随会话变（斜杠分区那份移除用例 把「恰好两格」
    * 钉成了规格）。那个理由**只否掉了页脚**，没说它不能进工具条。
    */
   it('挂在工具条左侧那一格里，和「+」同排', () => {
-    const view = composer(portOf({ summoned: { kind: 'team', id: 'software-team-lead' } }));
+    const view = composer(
+      portOf({ summoned: { provider: '@fixture/roster', id: 'software-squad-lead' } }),
+    );
     const left = view.baseElement.querySelector('[data-composer-tools="left"]');
 
     // 先钉容器本身：少了这一句，选不中时 `left?.…` 是 undefined，而
@@ -306,7 +304,9 @@ describe('工具条上那枚召唤芯片', () => {
 
   /** 页脚那一排仍然只有常驻的两格——上面那条不许把它挤歪。 */
   it('没有顺手挪进页脚', () => {
-    const view = composer(portOf({ summoned: { kind: 'team', id: 'software-team-lead' } }));
+    const view = composer(
+      portOf({ summoned: { provider: '@fixture/roster', id: 'software-squad-lead' } }),
+    );
     const footer = view.baseElement.querySelector('[data-composer-footer]');
 
     expect(footer).not.toBeNull();
@@ -320,7 +320,7 @@ describe('工具条上那枚召唤芯片', () => {
   });
 
   it('召唤了就挂上，且认得出它指的是谁', () => {
-    const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
+    const view = composer(portOf({ summoned: { provider: 'expert-package', id: 'ui-designer' } }));
 
     expect(
       view.baseElement.querySelector('[data-summon-chip]')?.getAttribute('data-summon-id'),
@@ -328,7 +328,7 @@ describe('工具条上那枚召唤芯片', () => {
   });
 
   it('目录里没有这一位时也照样挂着——那说明这台机器上的包变了，不是「没召唤」', () => {
-    const view = composer(portOf({ summoned: { kind: 'expert', id: '早就卸掉的' } }));
+    const view = composer(portOf({ summoned: { provider: 'expert-package', id: '早就卸掉的' } }));
 
     expect(view.baseElement.querySelector('[data-summon-chip]')).not.toBeNull();
   });
@@ -344,7 +344,7 @@ describe('工具条上那枚召唤芯片', () => {
    */
   it('点面板外面就关掉', async () => {
     const user = userEvent.setup();
-    const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
+    const view = composer(portOf({ summoned: { provider: 'expert-package', id: 'ui-designer' } }));
 
     await user.click(view.baseElement.querySelector('[data-summon-chip]') as HTMLElement);
     expect(view.baseElement.querySelector('[data-summon-panel]')).not.toBeNull();
@@ -364,7 +364,7 @@ describe('工具条上那枚召唤芯片', () => {
   /** 点面板**里面**不许关——那会让用户挑不中任何一位。 */
   it('点面板里面不关', async () => {
     const user = userEvent.setup();
-    const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
+    const view = composer(portOf({ summoned: { provider: 'expert-package', id: 'ui-designer' } }));
 
     await user.click(view.baseElement.querySelector('[data-summon-chip]') as HTMLElement);
     const panel = view.baseElement.querySelector('[data-summon-panel]');
@@ -377,7 +377,9 @@ describe('工具条上那枚召唤芯片', () => {
   it('点得开，点开能换一位', async () => {
     const onSummon = vi.fn();
     const user = userEvent.setup();
-    const view = composer(portOf({ onSummon, summoned: { kind: 'expert', id: 'ui-designer' } }));
+    const view = composer(
+      portOf({ onSummon, summoned: { provider: 'expert-package', id: 'ui-designer' } }),
+    );
 
     await user.click(view.baseElement.querySelector('[data-summon-chip]') as HTMLElement);
     await user.click(
@@ -386,7 +388,7 @@ describe('工具条上那枚召唤芯片', () => {
       ) as HTMLElement,
     );
 
-    expect(onSummon).toHaveBeenCalledWith({ kind: 'team', id: 'software-company' });
+    expect(onSummon).toHaveBeenCalledWith({ provider: '@fixture/roster', id: 'software-company' });
   });
 
   it('点得开，点开能取消——取消走 summon.clear 那条路，不是召唤一个空的', async () => {
@@ -394,7 +396,7 @@ describe('工具条上那枚召唤芯片', () => {
     const onSummon = vi.fn();
     const user = userEvent.setup();
     const view = composer(
-      portOf({ onClear, onSummon, summoned: { kind: 'expert', id: 'ui-designer' } }),
+      portOf({ onClear, onSummon, summoned: { provider: 'expert-package', id: 'ui-designer' } }),
     );
 
     await user.click(view.baseElement.querySelector('[data-summon-chip]') as HTMLElement);
@@ -406,11 +408,11 @@ describe('工具条上那枚召唤芯片', () => {
 
   /**
    * 页脚那一排是「这次运行怎么装配的」，两格都是常驻的；召唤是三态里只有一态才出现的
-   * 东西。混进去会让那一排的格数随会话变，而 `composer-team-removed.test.tsx` 恰恰把
+   * 东西。混进去会让那一排的格数随会话变，而 斜杠分区那份移除用例 恰恰把
    * 「恰好两格」钉成了规格——这一条与那一条互为对照。
    */
   it('芯片不塞进页脚那一排，那一排仍恰好两格', () => {
-    const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
+    const view = composer(portOf({ summoned: { provider: 'expert-package', id: 'ui-designer' } }));
 
     expect(view.baseElement.querySelector('[data-composer-footer]')?.children.length).toBe(2);
     expect(view.baseElement.querySelector('[data-summon-chip]')).not.toBeNull();

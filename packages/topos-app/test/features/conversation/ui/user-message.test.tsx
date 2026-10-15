@@ -72,8 +72,7 @@ describe('用户历史 mention', () => {
     ).toBeNull();
   });
 
-  it('点历史 file 芯片走取回预览', async () => {
-    const user = userEvent.setup();
+  it('只给取件口、不给打开口时历史 file 芯片不可点：打开文件只经宿主那一份预览', async () => {
     render(
       <TranscriptPane
         transcript={userTranscript('@file{a1|notes.bin}')}
@@ -84,11 +83,8 @@ describe('用户历史 mention', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-mention-kind="file"]')).not.toBeNull();
     });
-    await user.click(document.querySelector('[data-mention-kind="file"]')!);
-    await waitFor(() => {
-      expect(
-        document.querySelector('[data-preview-overlay]')?.getAttribute('data-preview-id'),
-      ).toBe('a1');
-    });
+    expect(
+      document.querySelector('[data-mention-kind="file"]')?.getAttribute('data-mention-open'),
+    ).toBeNull();
   });
 });

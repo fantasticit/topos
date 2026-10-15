@@ -5,7 +5,7 @@
  *
  *  1. `topos-host` 的批量删除守卫与子进程预算与 `'Bash'` 等值比较——Windows 上
  *     静默失效，守卫不拦、预算不计数，没有任何地方报错；
- *  2. 内置专家资产的 `tools` 写死 `"Bash"`——Windows 上 `subagent_start researcher`
+ *  2. 内置专家资产的 `tools` 写死 `"Bash"`——Windows 上按名派出 `researcher`
  *     直接报「声明了未注册的工具」，连带团队与流程模板一起断（**用户实测撞到**）；
  *  3. `DEFAULT_TOOL_KINDS` 漏了 `PowerShell`——命令调用的类别退化成 `other`，
  *     而这个类别**会随事件进只追加的会话日志**，等于往日志里写一条错的事实。

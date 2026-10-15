@@ -124,7 +124,7 @@ export async function clientDirectionViolations(target: {
   const received: ClientFrame[] = [];
   target.server.onClientFrame((frame) => received.push(frame));
   const reply = {
-    v: 1,
+    v: 2,
     runId: 'probe',
     ts: 1_700_000_000_000,
     seq: 1,

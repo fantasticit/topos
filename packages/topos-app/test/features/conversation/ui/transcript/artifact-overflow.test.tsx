@@ -15,25 +15,31 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { transcriptFilesOf as transcriptFilesOfEntries } from '@/features/conversation/model/session-files.js';
 import {
   applyFrame,
   emptyTranscript,
 } from '@/features/conversation/model/transcript/transcript-model.js';
-import { TURN_ARTIFACT_LIMIT } from '@/features/conversation/model/transcript/transcript-artifacts.js';
+import { TURN_FILE_LIMIT } from '@/features/conversation/model/transcript/transcript-files.js';
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { publishedFileFrame, supersededFileFrame } from '@/../test/fixtures/file-frames';
+import { asFileEntries } from '@/../test/fixtures/file-entries';
+
+const transcriptFilesOf = (rows: Parameters<typeof asFileEntries>[0], sessionId: string | null) =>
+  transcriptFilesOfEntries(asFileEntries(rows), sessionId);
 
 afterEach(cleanup);
 
 function frame(seq: number, event: Record<string, unknown>, runId = 'r1'): ServerFrame {
-  return { v: 1, runId, seq, ts: seq, kind: 'event', event } as never;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event } as never;
 }
 
 function artifactFrame(seq: number, index: number): ServerFrame {
-  return frame(seq, {
-    type: 'artifact.published',
-    artifact: {
+  return frame(
+    seq,
+    publishedFileFrame({
       id: `a${String(index)}`,
       name: `pkg/node_modules/dep-${String(index)}/index.js`,
       kind: 'other',
@@ -44,8 +50,8 @@ function artifactFrame(seq: number, index: number): ServerFrame {
       labels: [],
       origin: { runId: 'r1' },
       locator: `blob://a${String(index)}`,
-    },
-  });
+    }),
+  );
 }
 
 /** 一轮里灌进 `count` 件产物，正文在最前面。 */
@@ -74,13 +80,13 @@ describe('一轮的产物列表有上限', () => {
   it('上千件产物时只画上限那么多行', () => {
     render(<TranscriptPane transcript={floodedTurn(1200)} session={undefined} />);
 
-    expect(cards()).toBe(TURN_ARTIFACT_LIMIT);
+    expect(cards()).toBe(TURN_FILE_LIMIT);
   });
 
   it('没画出来的那些有一行交代，且数得出还剩多少', () => {
     render(<TranscriptPane transcript={floodedTurn(1200)} session={undefined} />);
 
-    expect(overflowCount()).toBe(String(1200 - TURN_ARTIFACT_LIMIT));
+    expect(overflowCount()).toBe(String(1200 - TURN_FILE_LIMIT));
   });
 
   /*
@@ -107,7 +113,7 @@ describe('一轮的产物列表有上限', () => {
     render(<TranscriptPane transcript={floodedTurn(1200)} session={undefined} />);
 
     const shelf = document.querySelector('[data-turn-artifacts]');
-    expect(shelf?.getAttribute('data-turn-artifact-count')).toBe(String(TURN_ARTIFACT_LIMIT));
+    expect(shelf?.getAttribute('data-turn-artifact-count')).toBe(String(TURN_FILE_LIMIT));
   });
 
   it('产物没到上限时一行不折，也没有那条交代行', () => {
@@ -118,9 +124,9 @@ describe('一轮的产物列表有上限', () => {
   });
 
   it('刚好等于上限时全部画出来', () => {
-    render(<TranscriptPane transcript={floodedTurn(TURN_ARTIFACT_LIMIT)} session={undefined} />);
+    render(<TranscriptPane transcript={floodedTurn(TURN_FILE_LIMIT)} session={undefined} />);
 
-    expect(cards()).toBe(TURN_ARTIFACT_LIMIT);
+    expect(cards()).toBe(TURN_FILE_LIMIT);
     expect(overflowCount()).toBeUndefined();
   });
 
@@ -147,8 +153,8 @@ describe('一轮的产物列表有上限', () => {
   /*
    * **两路在实时会话里就已经同时活着，不是只有历史回放才有第二路。**
    *
-   * 每收到一条 `artifact.published`，`live-state.ts` 除了往转录里插一行，还会把同一件
-   * 产物塞进 `state.library`（`library-live.ts` 给它带上 `runId`）；而 `AppTranscript`
+   * 每收到一条交付事件，`live-state.ts` 除了往转录里插一行，还会把同一件
+   * 产物塞进会话文件清单（带上 `runId`）；而 `AppTranscript`
    * 在没有 `historicalRunIds` 时会**回落到块自己的 runId** 去资料库取产物。也就是说
    * 同一批产物同时从两条路到达同一个块，去重是靠 id 的。
    *
@@ -158,7 +164,7 @@ describe('一轮的产物列表有上限', () => {
    */
   it('同一批产物同时从实时与资料库到达时，份数不翻倍', () => {
     const count = 1200;
-    const library = Array.from({ length: count }, (_, index) => ({
+    const rows = Array.from({ length: count }, (_, index) => ({
       id: `a${String(index)}`,
       name: `pkg/node_modules/dep-${String(index)}.js`,
       kind: 'other',
@@ -182,12 +188,12 @@ describe('一轮的产物列表有上限', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={library}
+        files={transcriptFilesOf(rows, 's1')}
       />,
     );
 
-    expect(cards()).toBe(TURN_ARTIFACT_LIMIT);
-    expect(overflowCount()).toBe(String(count - TURN_ARTIFACT_LIMIT));
+    expect(cards()).toBe(TURN_FILE_LIMIT);
+    expect(overflowCount()).toBe(String(count - TURN_FILE_LIMIT));
   });
 
   /*
@@ -213,30 +219,33 @@ describe('一轮的产物列表有上限', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={[
-          {
-            id: 'a0',
-            name: 'out/dep-0.js',
-            kind: 'other',
-            status: 'available',
-            bytes: 1,
-            createdAt: 1,
-            mediaType: 'application/octet-stream',
-            sessionId: 's1',
-            runId: 'r1',
-          },
-          {
-            id: 'only-in-library',
-            name: 'out/report.md',
-            kind: 'document',
-            status: 'available',
-            bytes: 2,
-            createdAt: 2,
-            mediaType: 'text/markdown',
-            sessionId: 's1',
-            runId: 'r1',
-          },
-        ]}
+        files={transcriptFilesOf(
+          [
+            {
+              id: 'a0',
+              name: 'out/dep-0.js',
+              kind: 'other',
+              status: 'available',
+              bytes: 1,
+              createdAt: 1,
+              mediaType: 'application/octet-stream',
+              sessionId: 's1',
+              runId: 'r1',
+            },
+            {
+              id: 'only-in-library',
+              name: 'out/report.md',
+              kind: 'document',
+              status: 'available',
+              bytes: 2,
+              createdAt: 2,
+              mediaType: 'text/markdown',
+              sessionId: 's1',
+              runId: 'r1',
+            },
+          ],
+          's1',
+        )}
       />,
     );
 
@@ -280,19 +289,22 @@ describe('一轮的产物列表有上限', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={[
-          {
-            id: 'a0',
-            name: 'out/report.md',
-            kind: 'document',
-            status: 'available',
-            bytes: 12,
-            createdAt: 1,
-            mediaType: 'text/markdown',
-            sessionId: 's1',
-            runId: 'r1',
-          },
-        ]}
+        files={transcriptFilesOf(
+          [
+            {
+              id: 'a0',
+              name: 'out/report.md',
+              kind: 'document',
+              status: 'available',
+              bytes: 12,
+              createdAt: 1,
+              mediaType: 'text/markdown',
+              sessionId: 's1',
+              runId: 'r1',
+            },
+          ],
+          's1',
+        )}
       />,
     );
 
@@ -325,7 +337,7 @@ describe('一轮的产物列表有上限', () => {
         }),
       );
     }
-    const library = Array.from({ length: count }, (_, index) => ({
+    const rows = Array.from({ length: count }, (_, index) => ({
       id: `a${String(index)}`,
       name: `pkg/node_modules/dep-${String(index)}.js`,
       kind: 'other',
@@ -347,17 +359,17 @@ describe('一轮的产物列表有上限', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={library}
+        files={transcriptFilesOf(rows, 's1')}
       />,
     );
 
     // 屏幕上认得出的仍是全部 20 件：画 10 行，剩下的 10 件在折叠行里。
-    expect(cards()).toBe(TURN_ARTIFACT_LIMIT);
-    expect(overflowCount()).toBe(String(count - TURN_ARTIFACT_LIMIT));
+    expect(cards()).toBe(TURN_FILE_LIMIT);
+    expect(overflowCount()).toBe(String(count - TURN_FILE_LIMIT));
   });
 
   /*
-   * **历史回放走的是另一条路**：`artifact.published` 是 agent 事件、不进会话日志，
+   * **历史回放走的是另一条路**：交付事件是 agent 事件、不进会话日志，
    * 于是重开一条旧会话时那一轮的产物是从资料库按 `runId` 查出来挂上去的
    * （`artifactRowsByBlockOf`）。两条路各折各的，漏一条的形态是"实时不刷屏、
    * 打开历史照样刷屏"。
@@ -366,7 +378,7 @@ describe('一轮的产物列表有上限', () => {
     const state = [
       frame(1, { type: 'message.delta', channel: 'answer', text: '第一轮完成' }),
     ].reduce(applyFrame, emptyTranscript());
-    const library = Array.from({ length: 300 }, (_, index) => ({
+    const rows = Array.from({ length: 300 }, (_, index) => ({
       id: `h${String(index)}`,
       name: `out/dep-${String(index)}.js`,
       kind: 'other',
@@ -388,20 +400,26 @@ describe('一轮的产物列表有上限', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={library}
+        files={transcriptFilesOf(rows, 's1')}
         historicalRunIds={['original-r1']}
       />,
     );
 
-    expect(cards()).toBe(TURN_ARTIFACT_LIMIT);
-    expect(overflowCount()).toBe(String(300 - TURN_ARTIFACT_LIMIT));
+    expect(cards()).toBe(TURN_FILE_LIMIT);
+    expect(overflowCount()).toBe(String(300 - TURN_FILE_LIMIT));
   });
 });
 
 it('被替代版本不会从滞后的资料库列表重新补回卡片', () => {
   let state = floodedTurn(2);
-  state = applyFrame(state, frame(9, { type: 'artifact.superseded', id: 'a0', by: 'a1' }));
-  const library = [
+  state = applyFrame(
+    state,
+    frame(
+      9,
+      supersededFileFrame('a0', { id: 'a1', name: 'pkg/node_modules/dep-1/index.js', bytes: 12 }),
+    ),
+  );
+  const rows = [
     {
       id: 'a0',
       name: 'OLD',
@@ -418,7 +436,7 @@ it('被替代版本不会从滞后的资料库列表重新补回卡片', () => {
     <TranscriptPane
       transcript={state}
       session={{ sessionId: 'session', phase: 'idle', pendingRequests: [] } as never}
-      library={library}
+      files={transcriptFilesOf(rows, 'session')}
     />,
   );
   expect(document.querySelector('[data-artifact-card="a0"]')).toBeNull();

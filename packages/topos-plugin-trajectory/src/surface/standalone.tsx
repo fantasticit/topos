@@ -4,6 +4,7 @@ import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 
 import { TrajectoryPane } from './ui/TrajectoryPane.js';
 import { CodePreview } from './ui/code-preview.js';
@@ -15,24 +16,38 @@ interface ConversationContext {
   readonly pulse: number;
 }
 
-function applyAppearance(value: unknown): void {
+interface SurfaceAppearance {
+  readonly scheme: 'light' | 'dark';
+  readonly typeSize?: number | undefined;
+  readonly font?: string | undefined;
+  readonly monoFont?: string | undefined;
+}
+
+function appearanceOf(value: unknown): SurfaceAppearance {
   if (typeof value !== 'object' || value === null) {
-    return;
+    return { scheme: 'light' };
   }
   const appearance = (value as Record<string, unknown>).appearance;
   if (typeof appearance !== 'object' || appearance === null) {
-    return;
+    return { scheme: 'light' };
   }
   const row = appearance as Record<string, unknown>;
-  if (row.scheme === 'light' || row.scheme === 'dark') {
-    document.documentElement.dataset.scheme = row.scheme;
-    document.documentElement.style.colorScheme = row.scheme;
+  return {
+    scheme: row.scheme === 'dark' ? 'dark' : 'light',
+    ...(typeof row.typeSize === 'number' ? { typeSize: row.typeSize } : {}),
+    ...(typeof row.font === 'string' ? { font: row.font } : {}),
+    ...(typeof row.monoFont === 'string' ? { monoFont: row.monoFont } : {}),
+  };
+}
+
+function paintAppearance(value: SurfaceAppearance): void {
+  document.documentElement.dataset.scheme = value.scheme;
+  document.documentElement.style.colorScheme = value.scheme;
+  if (value.font !== undefined) {
+    document.documentElement.style.setProperty('--font-sans', value.font);
   }
-  if (typeof row.font === 'string') {
-    document.documentElement.style.setProperty('--font-sans', row.font);
-  }
-  if (typeof row.monoFont === 'string') {
-    document.documentElement.style.setProperty('--font-mono', row.monoFont);
+  if (value.monoFont !== undefined) {
+    document.documentElement.style.setProperty('--font-mono', value.monoFont);
   }
 }
 
@@ -88,7 +103,11 @@ function TrajectorySurfaceApp(props: {
   );
 }
 
-async function renderTrajectory(root: Root, client: PluginSurfaceClient): Promise<void> {
+async function renderTrajectory(
+  root: Root,
+  client: PluginSurfaceClient,
+  paintDocument: boolean,
+): Promise<void> {
   const [conversationValue, appearance] = await Promise.all([
     client.call('conversation.current'),
     client.call('appearance.tokens').catch(() => undefined),
@@ -97,25 +116,37 @@ async function renderTrajectory(root: Root, client: PluginSurfaceClient): Promis
   if (conversation === null) {
     throw new Error('当前会话不可用。');
   }
-  applyAppearance(appearance);
+  const resolvedAppearance = appearanceOf(appearance);
+  if (paintDocument) {
+    paintAppearance(resolvedAppearance);
+  }
   root.render(
-    <ConfigProvider locale={zhCN}>
+    <ConfigProvider
+      locale={zhCN}
+      theme={antdTheme(resolvedAppearance.scheme, resolvedAppearance.typeSize)}
+    >
       <TrajectorySurfaceApp client={client} initial={conversation} />
     </ConfigProvider>,
   );
 }
 
-export async function mountTrajectorySurface(element: HTMLElement): Promise<() => void> {
+export async function mountTrajectorySurface(
+  element: HTMLElement,
+  providedClient?: PluginSurfaceClient,
+): Promise<() => void> {
   const root = createRoot(element);
-  const client = await connectPluginSurface('trajectory');
-  await renderTrajectory(root, client);
+  const ownsClient = providedClient === undefined;
+  const client = providedClient ?? (await connectPluginSurface('trajectory'));
+  await renderTrajectory(root, client, ownsClient);
   return () => {
     root.unmount();
-    client.close();
+    if (ownsClient) {
+      client.close();
+    }
   };
 }
 
-const element = document.querySelector<HTMLElement>('#root');
+const element = document.querySelector<HTMLElement>('[data-plugin-standalone="trajectory"]');
 if (element !== null) {
   void mountTrajectorySurface(element).catch(() => {
     element.dataset.surfaceState = 'failed';

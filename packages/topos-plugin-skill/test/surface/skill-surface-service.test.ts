@@ -11,7 +11,14 @@ function clientOf(replies: Readonly<Record<string, unknown>> = {}) {
     (method: string, params?: Readonly<Record<string, unknown>>) => Promise<unknown>
   >(async (method) => replies[method]);
   return {
-    client: { call, callControl, close: vi.fn() } satisfies PluginSurfaceClient,
+    client: {
+      call,
+      callControl,
+      subscribe: vi.fn(() => () => undefined),
+      report: vi.fn(async () => undefined),
+      onInstances: vi.fn(() => () => undefined),
+      close: vi.fn(),
+    } satisfies PluginSurfaceClient,
     call,
     callControl,
   };
@@ -40,11 +47,11 @@ describe('skill surface service', () => {
     ]);
   });
 
-  it('通过通用编写能力插入规范化技能引用', async () => {
+  it('通过通用新对话能力预置规范化技能引用', async () => {
     const fixture = clientOf();
     await createSkillSurfaceService(fixture.client).use('research');
-    expect(fixture.call).toHaveBeenCalledWith('composer.insertText', {
-      text: '@skill{research}',
+    expect(fixture.call).toHaveBeenCalledWith('conversation.create', {
+      prompt: '@skill{research}',
     });
   });
 

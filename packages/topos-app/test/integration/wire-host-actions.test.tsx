@@ -12,7 +12,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
 
-import { createFakeHost } from '../fake-host.js';
+import { createFakeHost, FAKE_FILE_METHODS } from '../fake-host.js';
+import { pluginListWireOf } from '../plugin-list-wire.js';
+import { asFileEntry } from '@/../test/fixtures/file-entries';
+import { FILE_OWNER } from '@/../test/fixtures/file-frames';
 
 afterEach(() => {
   cleanup();
@@ -32,6 +35,15 @@ async function waitUntil(predicate: () => boolean): Promise<void> {
   }
 }
 
+const ENABLED_SWITCH = pluginListWireOf([
+  {
+    id: 'fixture-roster',
+    enabled: true,
+    selfEnabled: true,
+    packageName: '@fixture/plugin-roster',
+  },
+]);
+
 /**
  * 让假宿主对某几个方法给出想要的回答，其余照旧。
  *
@@ -41,16 +53,6 @@ async function waitUntil(predicate: () => boolean): Promise<void> {
 function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost {
   const answers: Record<string, unknown> = {
     'workspace.list': [{ id: 'main', name: 'main' }],
-    /* 「智能体」那一屏由 `team` 这块能力点亮；不给这一行的话它整屏 `return null`。 */
-    'capability.list': [
-      {
-        id: 'team',
-        enabled: true,
-        selfEnabled: true,
-        requires: [],
-        packageName: '@topos/plugin-team',
-      },
-    ],
     'session.list-all': rows['session.list'] ?? [],
     ...rows,
   };
@@ -64,26 +66,19 @@ function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost
       }
       return controlled ?? reply;
     }
+    if (method === 'plugin.list' && !('plugin.list' in answers)) {
+      /* 目录里至少有一块启用的能力：一块都没有时那一屏整屏 `return null`。 */
+      return [...(reply as unknown[]), ...ENABLED_SWITCH];
+    }
     return method in answers ? answers[method] : reply;
   };
   return host;
 }
 
-const CLEANED_ROW = {
-  id: 'gone',
-  name: '旧报告.md',
-  kind: 'document',
-  status: 'cleaned',
-  bytes: 12,
-  createdAt: 1,
-  mediaType: 'text/markdown',
-  sessionId: 's1',
-};
-
 describe('几组能力接到了宿主上', () => {
-  it('对话产物侧边预览可以在文件管理器中打开所在位置', async () => {
+  it('对话里的文件侧边预览经它的来源在文件管理器中打开所在位置', async () => {
     const user = userEvent.setup();
-    const artifact = {
+    const delivered = {
       id: 'report',
       name: '工作汇报.md',
       kind: 'document',
@@ -96,8 +91,11 @@ describe('几组能力接到了宿主上', () => {
     };
     const host = stub(createFakeHost(), {
       'session.list': [{ sessionId: 's1', workspaceId: 'main', phase: 'idle' }],
-      'library.search-all': [artifact],
-      'library.retrieve': { ...artifact, bytes: 'IyDlt6XkvZzmsYfmiqU=' },
+      [FAKE_FILE_METHODS.list]: {
+        total: 1,
+        items: [{ ...asFileEntry(delivered), workspaceId: 'main' }],
+      },
+      [FAKE_FILE_METHODS.read]: { ...delivered, bytes: 'IyDlt6XkvZzmsYfmiqU=' },
     });
     render(
       <App
@@ -133,71 +131,19 @@ describe('几组能力接到了宿主上', () => {
     );
     await waitUntil(() =>
       host.calls.some(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'library.reveal',
+        (one) => one.method === 'plugin.call' && one.params?.method === FAKE_FILE_METHODS.reveal,
       ),
     );
 
     expect(
       host.calls.find(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'library.reveal',
-      )?.params?.params,
-    ).toEqual({ id: 'report', workspaceId: 'main' });
-  });
-
-  it('资料库切类型会再问一句 library.search-all，带着 kind', async () => {
-    const user = userEvent.setup();
-    const host = stub(createFakeHost(), {
-      'library.search-all': [CLEANED_ROW],
+        (one) => one.method === 'plugin.call' && one.params?.method === FAKE_FILE_METHODS.reveal,
+      )?.params,
+    ).toEqual({
+      pluginId: FILE_OWNER,
+      method: FAKE_FILE_METHODS.reveal,
+      params: { id: 'report', workspaceId: 'main' },
     });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'library' }} />);
-    await waitUntil(() => document.querySelector('[data-host="up"]') !== null);
-    await waitUntil(() =>
-      host.calls.some(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'library.search-all',
-      ),
-    );
-
-    await user.click(document.querySelector('[data-library-kind-filter] [role="combobox"]')!);
-    await user.click(document.querySelector('[data-kind-option="image"]')!);
-    await waitUntil(() =>
-      host.calls.some(
-        (one) =>
-          one.method === 'plugin.call' &&
-          one.params?.method === 'library.search-all' &&
-          (one.params.params as Record<string, unknown> | undefined)?.kind === 'image',
-      ),
-    );
-
-    expect(
-      host.calls.filter(
-        (one) =>
-          one.method === 'plugin.call' &&
-          one.params?.method === 'library.search-all' &&
-          (one.params.params as Record<string, unknown> | undefined)?.kind === 'image',
-      ),
-    ).toHaveLength(1);
-  });
-
-  it('点已清理的产物会问一句 library.explain', async () => {
-    const user = userEvent.setup();
-    // 资料库拉的是 `library.search-all`（`host-commands.ts`）。桩着已经不存在的
-    // `library.search` 等于没桩：那一行永远出不来，这条接线用例只会以超时收场。
-    const host = stub(createFakeHost(), { 'library.search-all': [CLEANED_ROW] });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'library' }} />);
-    await waitUntil(() => document.querySelector('[data-library-id="gone"]') !== null);
-
-    await user.click(document.querySelector('[data-library-id="gone"]')!);
-    await waitUntil(() =>
-      host.calls.some(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'library.explain',
-      ),
-    );
-
-    expect(
-      host.calls.find(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'library.explain',
-      )?.params?.params,
-    ).toMatchObject({ id: 'gone' });
   });
 
   it('侧栏点归档会问一句 session.archive', async () => {
@@ -259,41 +205,6 @@ describe('几组能力接到了宿主上', () => {
     });
     expect(host.calls.find((one) => one.method === 'workspace.remove')?.params).toEqual({
       workspaceId: 'main',
-    });
-  });
-
-  it('确认删除插件会问一句 plugin.kernel.remove', async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
-    const host = stub(createFakeHost(), {
-      'plugin.kernel.list': {
-        plugins: [
-          {
-            id: 'acme',
-            root: '/plugins/acme',
-            digest: `sha256:${'a'.repeat(64)}`,
-            registers: {},
-            state: 'unknown',
-            loaded: false,
-          },
-        ],
-        rejected: [],
-      },
-      'plugin.kernel.remove': {
-        id: 'acme',
-        removed: true,
-        wasLoaded: false,
-        restartRequired: false,
-      },
-    });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'plugins' }} />);
-    await waitUntil(() => document.querySelector('[data-kernel-remove="acme"]') !== null);
-
-    await user.click(document.querySelector('[data-kernel-remove="acme"]')!);
-    await user.click(document.querySelector('[data-kernel-remove-confirm="acme"]')!);
-    await waitUntil(() => host.calls.some((one) => one.method === 'plugin.kernel.remove'));
-
-    expect(host.calls.find((one) => one.method === 'plugin.kernel.remove')?.params).toEqual({
-      id: 'acme',
     });
   });
 });

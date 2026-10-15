@@ -384,13 +384,13 @@ describe('草稿 → 任务载荷', () => {
       goodDraft({
         workspaceId: 'w1',
         modelProfileId: 'p2',
-        summon: { kind: 'expert', id: 'researcher' },
+        summon: { provider: 'expert-package', id: 'researcher' },
       }),
       NOW,
     );
     expect(task?.workspaceId).toBe('w1');
     expect(task?.modelProfileId).toBe('p2');
-    expect(task?.summon).toEqual({ kind: 'expert', id: 'researcher' });
+    expect(task?.summon).toEqual({ provider: 'expert-package', id: 'researcher' });
   });
 
   it('宽限窗与名称原样落到载荷上', () => {
@@ -418,7 +418,7 @@ describe('载荷 → 草稿：编辑一条已有任务', () => {
       goodDraft({
         workspaceId: 'w1',
         modelProfileId: 'p2',
-        summon: { kind: 'team', id: 'ops' },
+        summon: { provider: '@fixture/roster', id: 'ops' },
         approvedMode: 'workspace-write',
         graceSeconds: '90',
         fromDate: '2026-03-01',

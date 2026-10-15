@@ -73,10 +73,12 @@ function ownershipLeaksIn(root: string): readonly OwnershipLeak[] {
 }
 
 describe('Work owner 身份不侵入 App 包', () => {
+  /*
+   * 过渡窄入口（外部 Agent 任务列表刷新判据经 `@topos/plugin-work/wire`）随 C8-6 删除：那份界面迁进外部 Agent
+   * 插件自己的隔离界面，刷新改订本插件的监控主题。App 从此一个字节都不留。
+   */
   it('App 整棵包目录不保存 Work 的包名或目录名', () => {
-    const leaks = ownershipLeaksIn(APP_ROOT);
-
-    expect(leaks).toEqual([]);
+    expect(ownershipLeaksIn(APP_ROOT)).toEqual([]);
   });
 
   it('目录路径中的 owner 名称也会被报告', () => {

@@ -2,17 +2,22 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { pluginPackageDigest, type PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
-import { afterEach, describe, expect, it } from 'vitest';
+import {
+  createPluginContributionRegistry,
+  pluginPackageDigest,
+  type PluginRuntimeCatalogEntry,
+} from '@topos/plugin-runtime';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
-import { servePluginSurface } from '@/plugin-surface.js';
+import { pluginSurfaceSessionCount, servePluginSurface } from '@/plugin-surface.js';
 
 import { withHost } from './support.js';
 
 const roots: string[] = [];
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
@@ -21,6 +26,10 @@ async function catalogOf(state: PluginRuntimeCatalogEntry['state']) {
   roots.push(packageRoot);
   await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
   await writeFile(path.join(packageRoot, 'dist', 'surface.html'), '<h1>隔离界面</h1>');
+  await writeFile(
+    path.join(packageRoot, 'dist', 'surface.js'),
+    'export async function mountPluginSurface() { return () => undefined; }',
+  );
   const entry: PluginRuntimeCatalogEntry = {
     manifest: {
       id: '@fixture/surface-host',
@@ -41,6 +50,16 @@ async function catalogOf(state: PluginRuntimeCatalogEntry['state']) {
         prompts: [],
         controls: [],
         surfaces: [
+          {
+            id: 'fixture-embedded',
+            title: '嵌入页面',
+            icon: 'puzzle',
+            slot: 'route',
+            layout: 'page',
+            entry: 'dist/surface.js',
+            execution: 'embedded',
+            lifecycle: 'runtime',
+          },
           {
             id: 'fixture-route',
             title: '夹具页面',
@@ -98,6 +117,78 @@ function responseProbe() {
 }
 
 describe('plugin.surface.open', () => {
+  it('embedded 界面必须由同一活动 generation 注册实现后才签发模块会话', async () => {
+    const catalog = await catalogOf('active');
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/surface-host', version: '1.0.0', generation: 1 };
+    registry.register(plugin, 'surface', 'fixture-embedded', {
+      entry: 'dist/surface.js',
+      export: 'mountPluginSurface',
+    });
+    await withHost(
+      async (host) => {
+        const reply = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 31,
+          method: 'plugin.surface.open',
+          params: { pluginId: plugin.id, surfaceId: 'fixture-embedded' },
+        });
+        expect(reply).toHaveProperty('result.execution', 'embedded');
+        expect(reply).toHaveProperty('result.exportName', 'mountPluginSurface');
+        expect(reply).toHaveProperty('result.path');
+      },
+      { pluginCatalog: catalog, pluginContributions: registry },
+    );
+
+    await withHost(
+      async (host) => {
+        const reply = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 32,
+          method: 'plugin.surface.open',
+          params: { pluginId: plugin.id, surfaceId: 'fixture-embedded' },
+        });
+        expect(reply).toMatchObject({ error: { data: { code: 'PLUGIN_SURFACE_UNAVAILABLE' } } });
+      },
+      { pluginCatalog: catalog },
+    );
+  });
+
+  it('非 bundled 来源即使声明与注册完全相符，也拒绝签发 embedded 会话', async () => {
+    // 来源类型眼下只有 `bundled` 一个字面量（design §23.2），这条分支只能用合成目录条目走到：
+    // embedded 等于完全信任（design §23.30），来源判据是它唯一的安全门。
+    const [bundled] = await catalogOf('active');
+    const foreign = {
+      ...bundled,
+      source: 'installed',
+    } as unknown as PluginRuntimeCatalogEntry;
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/surface-host', version: '1.0.0', generation: 1 };
+    registry.register(plugin, 'surface', 'fixture-embedded', {
+      entry: 'dist/surface.js',
+      export: 'mountPluginSurface',
+    });
+    const open = (host: Parameters<typeof dispatchControl>[0], surfaceId: string) =>
+      dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 33,
+        method: 'plugin.surface.open',
+        params: { pluginId: plugin.id, surfaceId },
+      });
+
+    await withHost(
+      async (host) => {
+        expect(await open(host, 'fixture-embedded')).toMatchObject({
+          error: { data: { code: 'PLUGIN_SURFACE_UNAVAILABLE' } },
+        });
+        expect(pluginSurfaceSessionCount(host)).toBe(0);
+        // 同一来源的 isolated 界面不受这条判据影响。
+        expect(await open(host, 'fixture-route')).toHaveProperty('result.execution', 'isolated');
+      },
+      { pluginCatalog: [foreign], pluginContributions: registry },
+    );
+  });
+
   it('只接管合法的 GET 会话路径，其余请求以明确状态收口', async () => {
     const catalog = [...(await catalogOf('active'))];
     await withHost(
@@ -162,7 +253,6 @@ describe('plugin.surface.open', () => {
         expect(served).toBe(true);
         expect(probe).toMatchObject({
           status: 200,
-          body: '<h1>隔离界面</h1>',
           headers: {
             'Content-Type': 'text/html; charset=utf-8',
             'Referrer-Policy': 'no-referrer',
@@ -171,6 +261,10 @@ describe('plugin.surface.open', () => {
           },
         });
         expect(probe.headers?.['Content-Security-Policy']).toContain("default-src 'none'");
+        // 没有 <head> 的文档：本次响应的样式 nonce 插在最前，其余字节原样。
+        expect(probe.body).toMatch(
+          /^<meta property="csp-nonce" nonce="[\w-]+"><h1>隔离界面<\/h1>$/u,
+        );
       },
       { pluginCatalog: catalog },
     );
@@ -275,6 +369,33 @@ describe('plugin.surface.open', () => {
           new URL(result?.path ?? '/', 'http://127.0.0.1'),
         );
         expect(probe).toMatchObject({ status: 403, body: '' });
+      },
+      { pluginCatalog: catalog },
+    );
+  });
+
+  it('签发新会话前清掉已过期、再没人访问过的会话，表不随长跑累积', async () => {
+    const catalog = await catalogOf('active');
+    await withHost(
+      async (host) => {
+        const open = (id: number) =>
+          dispatchControl(host, {
+            jsonrpc: '2.0',
+            id,
+            method: 'plugin.surface.open',
+            params: { pluginId: '@fixture/surface-host', surfaceId: 'fixture-route' },
+          });
+        const start = Date.now();
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+        await open(1);
+        await open(2);
+        await open(3);
+        expect(pluginSurfaceSessionCount(host)).toBe(3);
+
+        // 越过会话有效期之后，前三个会话一次都没再被访问；下一次签发应把它们清掉。
+        clock.mockReturnValue(start + 6 * 60 * 1_000);
+        await open(4);
+        expect(pluginSurfaceSessionCount(host)).toBe(1);
       },
       { pluginCatalog: catalog },
     );

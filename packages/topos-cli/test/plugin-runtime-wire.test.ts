@@ -45,7 +45,7 @@ async function syntheticCatalog(
       "import { writeFileSync } from 'node:fs';",
       'export function activate(registrar) {',
       `  writeFileSync(${JSON.stringify(activated)}, 'yes');`,
-      `  registrar.register('control', 'ping', {}, () => writeFileSync(${JSON.stringify(revoked)}, 'yes'));`,
+      `  registrar.register('control', 'ping', { api: 'topos.platform-control.v1', methods: ['ping'], handle: async () => null }, () => writeFileSync(${JSON.stringify(revoked)}, 'yes'));`,
       `  registrar.register('lifecycle', 'main', { openRun() { writeFileSync(${JSON.stringify(runOpened)}, 'yes'); return { close() {} }; } });`,
       `  registrar.register('consumed-slot', '@fixture/executors', { execute() {} });`,
       '}',
@@ -199,7 +199,14 @@ describe('CLI 插件 runtime Wire', () => {
     expect(
       cliPluginEnabled(
         {
-          capability: { defaultEnabled: false, environmentKey: 'TOPOS_FIXTURE_PLUGIN' },
+          id: '@fixture/plugin',
+          capability: {
+            key: 'fixture-plugin',
+            defaultEnabled: false,
+            environmentKey: 'TOPOS_FIXTURE_PLUGIN',
+            requires: [],
+            dependencies: [],
+          },
         } as never,
         {},
       ),
@@ -284,27 +291,6 @@ describe('CLI 插件 runtime Wire', () => {
           TOPOS_PLUGIN_CATALOG_ROOT: catalog.root,
           [environmentKey]: '0',
         },
-        homedir: temp.home,
-        connect: createInProcessConnector({ modelTransport: model }),
-      },
-    );
-
-    expect(code).toBe(0);
-    await expect(readFile(catalog.activated, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
-    await expect(readFile(catalog.runOpened, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
-  });
-
-  it('新 catalog 把 TOPOS_TEAM 声明为关闭门闩时，旧组合不把 0 二次解释成团队名', async () => {
-    const catalog = await syntheticCatalog({ environmentKey: 'TOPOS_TEAM' });
-    const temp = makeHome();
-    roots.push(temp.home);
-    const model = fakeModel([saysTurn('好')]);
-
-    const code = await runCli(
-      ['run', '验证迁移期团队门闩'],
-      { out: () => {}, err: () => {} },
-      {
-        env: { ...temp.env(), TOPOS_PLUGIN_CATALOG_ROOT: catalog.root, TOPOS_TEAM: '0' },
         homedir: temp.home,
         connect: createInProcessConnector({ modelTransport: model }),
       },

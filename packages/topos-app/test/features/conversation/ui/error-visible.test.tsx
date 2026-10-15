@@ -27,7 +27,7 @@ import type { ServerFrame } from '@topos/core/protocol';
 afterEach(cleanup);
 
 function event(seq: number, body: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
 }
 
 function feed(frames: readonly ServerFrame[]): TranscriptState {
@@ -113,15 +113,15 @@ describe('错误进得了转录', () => {
 /**
  * **没东西可展开的卡片，不该摆一个展开箭头。**
  *
- * 截图里那张「任务列表 ⌄」点开是空的：`work_create` 这类工具不发 `tool.progress`，
+ * 截图里那张「任务列表 ⌄」点开是空的：`tasklist_create` 这类工具不发 `tool.progress`，
  * 而 `tool.finished` 按协议**不带输出**（结果落在会话日志的 `tool.result` 里，
  * 不上帧流）。于是卡片有头无身——用户点开一次，什么都没有，再点一次，还是没有。
  */
 describe('空卡片不摆展开箭头', () => {
   it('工具没有任何输出时，不给展开入口', () => {
     const transcript = feed([
-      event(1, { type: 'tool.started', callId: 'c1', name: 'work_create' }),
-      event(2, { type: 'tool.finished', callId: 'c1', name: 'work_create', status: 'ok' }),
+      event(1, { type: 'tool.started', callId: 'c1', name: 'tasklist_create' }),
+      event(2, { type: 'tool.finished', callId: 'c1', name: 'tasklist_create', status: 'ok' }),
     ]);
 
     const { container } = render(<TranscriptPane transcript={transcript} session={SESSION} />);

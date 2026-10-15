@@ -7,7 +7,7 @@
  *
  * 这正是实测撞到的：Windows 上命令工具叫 `PowerShell`（`topos-windows-runnable`
  * D-W1），而 `researcher` / `fact-checker` 的 `tools` 里写着 `Bash`，于是
- * `subagent_start researcher` 报「声明了未注册的工具：Bash」。团队 `research-brief`
+ * 按名派出 `researcher` 报「声明了未注册的工具：Bash」。团队 `research-brief`
  * 用的正是这两个专家，流程模板里的 `[专家:researcher]` 同理——一个名字没对上，
  * 三条路一起断。
  *

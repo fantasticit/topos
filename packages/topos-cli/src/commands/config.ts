@@ -39,16 +39,6 @@ export const ENV_KEYS = {
   fillUsage: 'TOPOS_MODEL_FILL_USAGE',
   contextWindow: 'TOPOS_MODEL_CONTEXT_WINDOW',
   usageScope: 'TOPOS_MODEL_USAGE_SCOPE',
-  /* 以下能力环境门闩都走 `capabilityEnabled`：`0`/`false`/`off`/空串算关。 */
-  subagent: 'TOPOS_SUBAGENT',
-  memory: 'TOPOS_MEMORY',
-  workflow: 'TOPOS_WORKFLOW',
-  externalAgent: 'TOPOS_EXTERNAL_AGENT',
-  /**
-   * `TOPOS_TEAM` 同时承载部署门闩与缺省团队名：false-like 值关闭插件，其他非空值是团队名；
-   * 未设置时插件仍按 manifest 缺省启用，但当前会话不自动选择团队。
-   */
-  team: 'TOPOS_TEAM',
   /**
    * agent 跑命令用哪个壳（**绝对路径**；调用形态跟着方言走）。
    *
@@ -62,26 +52,6 @@ export const ENV_KEYS = {
    */
   shell: 'TOPOS_SHELL',
 } as const;
-
-/**
- * 可选能力的开关：**缺省全开**，显式关掉才关。
- *
- * 与端点那几项相反的取舍，理由也相反：端点没配就是这台机器跑不了模型，猜一个
- * 只会让人以为配好了；而工作项 / 子代理 / 流程装不装只改变模型的做事方式，
- * 不装的后果**没有任何现象**——工具表里少几条、提示词里少几节，模型不会报错，
- * 它只会告诉用户"我做不到"。实测撞到的就是这个形态，所以命令行替用户拨开它们。
- *
- * `@topos/core` 那边不给默认值仍然是对的：库不替部署方决定。命令行**就是**那个
- * 部署方，这里是它发声的位置。
- */
-export function capabilityEnabled(env: EnvTable, key: string): boolean {
-  const raw = env[key];
-  if (raw === undefined) {
-    return true;
-  }
-  const normalized = raw.trim().toLowerCase();
-  return normalized !== '0' && normalized !== 'false' && normalized !== 'off' && normalized !== '';
-}
 
 /**
  * 输入用量的口径（design D5）。

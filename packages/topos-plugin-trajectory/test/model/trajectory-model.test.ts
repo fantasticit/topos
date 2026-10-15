@@ -140,7 +140,7 @@ describe('轨迹投影', () => {
     });
   });
 
-  it('把会话、审批、协作与上下文整理记录投影为可读语义，不暴露内部事件名', () => {
+  it('把会话与审批记录投影为可读语义，不暴露内部事件名', () => {
     const semanticReplay: SessionReplay = {
       events: 6,
       runs: [
@@ -165,54 +165,18 @@ describe('轨迹投影', () => {
               decision: 'allowed-once',
               source: 'user',
             },
-            {
-              kind: 'member-wakeup',
-              seq: 4,
-              text: '资料检索已完成。',
-              member: '检索成员',
-              workItemId: 'w1',
-              status: 'completed',
-            },
-            {
-              kind: 'compaction-lock',
-              seq: 5,
-              phase: 'started',
-              compactionId: 'c1',
-              candidateSeq: 7,
-              throughSeq: 6,
-              instruction: '保留所有未完成事项。',
-            },
-            {
-              kind: 'compaction-lock',
-              seq: 6,
-              phase: 'finished',
-              compactionId: 'c1',
-              outcome: 'completed',
-              summarySeq: 42,
-            },
           ],
         },
       ],
     };
 
     const records = trajectoryOf(semanticReplay).records;
-    expect(records.map((record) => record.title)).toEqual([
-      '会话开始',
-      '会话派生',
-      '审批结果',
-      '协作通知',
-      '上下文整理',
-      '上下文整理',
-    ]);
+    expect(records.map((record) => record.title)).toEqual(['会话开始', '会话派生', '审批结果']);
     expect(records.map((record) => record.summary)).toEqual([
       '会话已开始',
       '从已有会话派生 · 复制 8 条记录',
       '已允许本次操作',
-      '资料检索已完成。',
-      '开始整理上下文 · 实际整理至记录 #6',
-      '已完成 · 摘要写入记录 #42',
     ]);
-    expect(records[4]?.detail).toMatchObject({ text: '保留所有未完成事项。' });
   });
 
   it('把审批请求投影为可读操作，并把关联参数放入详情而不暴露内部标识', () => {
@@ -258,7 +222,7 @@ describe('轨迹投影', () => {
   it('把扩展登记的安全正文提升为账本摘要与详情内容', () => {
     const text = '回答与思考都使用用户提问所使用的语言。\n命令输出不作为语言参照。';
     const runtimeReplay: SessionReplay = {
-      events: 2,
+      events: 1,
       runs: [
         {
           runId: 'run-runtime',
@@ -272,19 +236,12 @@ describe('轨迹投影', () => {
               extType: 'topos.language.reminder',
               extensionPayload: { text },
             },
-            {
-              kind: 'other',
-              seq: 2,
-              eventType: 'extension',
-              extType: 'topos.memory.context',
-              extensionPayload: { records: [{ text: '第一条记忆' }, { text: '第二条记忆' }] },
-            },
           ],
         },
       ],
     };
 
-    const [record, memory] = trajectoryOf(runtimeReplay).records;
+    const [record] = trajectoryOf(runtimeReplay).records;
 
     expect(record?.summary).toBe('回答与思考都使用用户提问所使用的语言。 命令输出不作为语言参照。');
     expect(record?.detail).toMatchObject({
@@ -293,36 +250,6 @@ describe('轨迹投影', () => {
       projectionState: 'projected-extension',
       sourceMeaning: 'language-reminder',
     });
-    expect(memory?.summary).toBe('第一条记忆 第二条记忆');
-    expect(memory?.detail).toMatchObject({ text: '第一条记忆\n\n第二条记忆' });
-  });
-
-  it('把空记忆快照说明为正常空态，不回退到内部扩展标识', () => {
-    const emptyMemoryReplay: SessionReplay = {
-      events: 1,
-      runs: [
-        {
-          runId: 'run-memory',
-          turns: 1,
-          warnings: [],
-          entries: [
-            {
-              kind: 'other',
-              seq: 1,
-              eventType: 'extension',
-              extType: 'topos.memory.context',
-              extensionPayload: { records: [], degraded: false },
-            },
-          ],
-        },
-      ],
-    };
-
-    const record = trajectoryOf(emptyMemoryReplay).records[0];
-
-    expect(record?.title).toBe('记忆上下文');
-    expect(record?.summary).toBe('本轮没有可用记忆');
-    expect(record?.detail).toMatchObject({ text: '本轮没有可用记忆' });
   });
 
   it('把核心工具清单转成数量摘要与可读内容', () => {
@@ -411,5 +338,88 @@ describe('轨迹投影', () => {
         recovery: 'none',
       },
     });
+  });
+});
+
+describe('presented 条目（G2 / U5）', () => {
+  it('按描述生成上下文记录：标题取标签，摘要取描述摘要，详情取文本块', () => {
+    const replay: SessionReplay = {
+      events: 1,
+      runs: [
+        {
+          runId: 'run-presented',
+          turns: 1,
+          warnings: [],
+          entries: [
+            {
+              kind: 'presented',
+              seq: 1,
+              eventType: 'extension',
+              extType: 'plugin.p_eA.card',
+              owner: 'p_eA',
+              display: {
+                title: '合成卡片',
+                tag: '合成',
+                summary: '一行摘要',
+                blocks: [
+                  { kind: 'text', text: '正文一' },
+                  { kind: 'text', text: '正文二' },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    const [record] = trajectoryOf(replay).records;
+
+    expect(record).toMatchObject({
+      lane: 'input',
+      kind: 'presented',
+      title: '合成',
+      status: 'completed',
+    });
+    expect(record?.summary).toBe('一行摘要');
+    expect(record?.detail).toMatchObject({
+      text: '正文一\n\n正文二',
+      projectionState: 'projected-extension',
+      sourceMeaning: 'extension-event',
+    });
+  });
+
+  it('描述没有摘要时，摘要退回文本块；一个文本块都没有时退回标题', () => {
+    const presented = (seq: number, blocks: readonly { kind: 'text'; text: string }[]) => ({
+      kind: 'presented' as const,
+      seq,
+      eventType: 'extension' as const,
+      extType: 'plugin.p_eA.card',
+      owner: 'p_eA',
+      display: { title: '本轮共 2 项', tag: '合成', blocks },
+    });
+    const replay: SessionReplay = {
+      events: 2,
+      runs: [
+        {
+          runId: 'run-presented',
+          turns: 1,
+          warnings: [],
+          entries: [
+            presented(1, [
+              { kind: 'text', text: '第一项' },
+              { kind: 'text', text: '第二项' },
+            ]),
+            presented(2, []),
+          ],
+        },
+      ],
+    };
+
+    const [withBlocks, empty] = trajectoryOf(replay).records;
+
+    expect(withBlocks).toMatchObject({ title: '合成', summary: '第一项 第二项' });
+    expect(withBlocks?.detail).toMatchObject({ text: '第一项\n\n第二项' });
+    expect(empty).toMatchObject({ title: '合成', summary: '本轮共 2 项' });
+    expect(empty?.detail).toMatchObject({ text: '本轮共 2 项' });
   });
 });

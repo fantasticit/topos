@@ -22,6 +22,35 @@ export {
   type PluginWorkspaceScope,
 } from './data-scopes.js';
 export {
+  PluginPresentationUnavailableError,
+  PluginSessionControlUnavailableError,
+  type PluginDataScopeRuntimeOptions,
+} from './data-scope-peers.js';
+export {
+  actOnPluginSessionQueue,
+  claimPluginSessionInput,
+  DuplicateSessionInputClaimError,
+  InvalidSessionInputClaimError,
+  pluginSessionQueueDeclared,
+  releasePluginSessionInput,
+  type PluginSessionInputClaimResult,
+  type SessionInputClaimRequest,
+} from './session-inputs.js';
+export {
+  InvalidSummonListingError,
+  listPluginSummonables,
+  pluginPackageGroupsAvailable,
+  pluginSummonProviderRunning,
+  removePluginSummonable,
+  resolvePluginSummon,
+  SummonTransitionCommitError,
+  transitionPluginSummon,
+  type PluginSummonable,
+  type PluginSummonChange,
+  type PluginSummonCommitOutcome,
+  type PluginSummonLookup,
+} from './summon-providers.js';
+export {
   requiredPluginDependencyClosure,
   resolvePluginGraph,
   type PluginDependencyIssue,
@@ -32,7 +61,6 @@ export { satisfiesSemver } from './semver.js';
 export {
   activateCandidates,
   type BundledExecutablePluginCandidate,
-  type InstalledPluginCandidate,
   type PluginActivationOutcome,
   type PluginCandidate,
   type PluginCandidateSource,
@@ -49,7 +77,30 @@ export {
   type PluginGenerationDrainOptions,
   type PluginGenerationDrainResult,
   type PluginGenerationState,
+  type PluginContributionRegistryOptions,
 } from './contribution-registry.js';
+export {
+  projectionDroppedLogLine,
+  type PluginProjectionDroppedListener,
+  type PluginProjectionDroppedNotice,
+} from './projection-diagnostics.js';
+export {
+  createPluginInvocationLedger,
+  PluginGenerationDrainingError,
+  PluginInvocationError,
+  type PluginInvocationErrorCode,
+  type PluginInvocationLedger,
+  type PluginInvocationTicket,
+  pluginInvocationLedgerOf,
+} from './plugin-invocation-ledger.js';
+export { isPlatformControlContribution, platformControlViolationOf } from './control-contract.js';
+export {
+  createPluginPeerAccess,
+  PluginPeerCallError,
+  type PluginPeerAccessOptions,
+  type PluginPeerCallErrorCode,
+  type PluginPeerControlInvoker,
+} from './plugin-peer-access.js';
 export {
   capturePluginContributionGenerationSnapshot,
   PluginContributionGenerationDriftError,
@@ -59,28 +110,7 @@ export {
   capturePluginEventReplayEntrySnapshot,
   PluginEventReplayOwnerConflictError,
 } from './event-replay-entries.js';
-export {
-  discoverInstalledPlugins,
-  pluginPackageDigest,
-  type InstalledPluginDiscovery,
-  type InstalledPluginDiscoveryOptions,
-  type ObservedInstalledPlugin,
-  type PluginDiscoveryErrorCode,
-  type RejectedPluginCandidate,
-} from './installed-discovery.js';
-export {
-  createInstalledPluginLifecycle,
-  InstalledLifecycleError,
-  type InstalledLifecycleApproveRequest,
-  type InstalledLifecycleOptions,
-  type InstalledLifecycleObjectReference,
-  type InstalledLifecyclePersistence,
-  type InstalledLifecycleRequest,
-  type InstalledLifecycleSnapshot,
-  type InstalledLifecycleSnapshotRecord,
-  type InstalledLifecycleVerdict,
-  type InstalledPluginLifecycle,
-} from './installed-lifecycle.js';
+export { pluginPackageDigest } from './package-digest.js';
 export {
   generateBundledPluginCatalog,
   parseBundledPluginCatalog,
@@ -104,6 +134,7 @@ export {
 export {
   generateWorkspaceBundledPluginCatalog,
   stageWorkspaceBundledPluginCatalog,
+  type StageWorkspaceBundledPluginCatalogOptions,
 } from './workspace-catalog.js';
 export {
   stageRuntimeDependencies,
@@ -124,35 +155,6 @@ export {
   startFilesystemPluginRuntimeHost,
   type FilesystemPluginRuntimeHostOptions,
 } from './filesystem-host.js';
-export {
-  signLegacyOwnershipCatalogPayload,
-  verifyLegacyOwnershipProof,
-  type LegacyOwnershipTrustKey,
-  type VerifiedLegacyOwnershipProof,
-} from './legacy-ownership-proof.js';
-export {
-  LegacyOwnershipConflictError,
-  LegacyOwnershipRegistryCorruptError,
-  createLegacyOwnershipRegistry,
-  exportLegacyOwnershipProofs,
-  type LegacyOwnershipProofImported,
-  type LegacyOwnershipReference,
-  type LegacyOwnershipRegistry,
-  type LegacyOwnershipSnapshot,
-} from './legacy-ownership-registry.js';
-export { type PluginCompatArtifactIdentity } from './candidate-pipeline.js';
-export {
-  reconcileLegacyOwnershipManifest,
-  type LegacyCompatReconciliation,
-} from './legacy-compat-reconciliation.js';
-export { importLegacyOwnershipProofsBefore } from './legacy-ownership-portable.js';
-export { generateLegacyOwnershipCatalogPayload } from './legacy-ownership-catalog.js';
-export {
-  LegacyOwnershipTrustAssetError,
-  bootstrapPlatformLegacyOwnershipAuthority,
-  createPlatformLegacyOwnershipAuthority,
-  type PlatformLegacyOwnershipAuthority,
-} from './legacy-ownership-authority.js';
 export {
   migrationBlocksOf,
   runPluginMigrations,
@@ -180,11 +182,6 @@ export {
   materializePluginModelBindingSlots,
   type MaterializedPluginModelBindingSlots,
 } from './model-binding-slots.js';
-export {
-  assertLegacyCliCompatibilityDeclarations,
-  dispatchLegacyPluginCliCompatibility,
-  type LegacyCliCompatibilityDeclarationSource,
-} from './legacy-cli-compatibilities.js';
 export {
   materializePluginRunPlatformNeeds,
   type MaterializedPluginRunPlatformNeeds,
@@ -242,26 +239,14 @@ export {
 export { materializePluginSessionPresentation } from './session-projections.js';
 export { materializePluginSessionPolicy } from './session-policies.js';
 export {
-  CompatProjectionError,
-  loadCompatProjectionRules,
-  projectCompatEvent,
-  type CompatProjectionCapsule,
-  type CompatProjectionEvent,
-  type CompatProjectionResult,
-} from './compat-projection.js';
-export {
-  CompatMaterializationError,
-  appendCompatMaterializedEvent,
-  createCompatMaterializationPlan,
-  prepareCompatMaterialization,
-  type CompatMaterializationErrorCode,
-  type CompatMaterializationPlan,
-  type CompatMaterializationTarget,
-  type PrepareCompatMaterializationInput,
-  type PreparedCompatMaterialization,
-} from './compat-materialization.js';
-export {
   materializeExpertPackageManifest,
   registerStaticExpertPackageMigrations,
   type StaticExpertPackageMigrationSource,
 } from './expert-package-migrations.js';
+export {
+  environmentSwitchOf,
+  resolvePluginEnablement,
+  type PluginEnablement,
+  type PluginEnablementInput,
+  type PluginEnablementState,
+} from './plugin-enablement.js';

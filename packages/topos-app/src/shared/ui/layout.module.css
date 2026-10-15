@@ -376,7 +376,7 @@
  * 这里一个属性都不补：补一条就是那份共用又裂成两份的开始（宽度由上面的栅格给）。
  */
 .previewResizeHandle {
-  composes: handle from '@/shared/ui/pane-resize.module.css';
+  composes: handle from '@topos/ui/shared/ui/pane-resize.module.css';
 }
 
 /*

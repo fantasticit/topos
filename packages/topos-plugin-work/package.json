@@ -32,7 +32,13 @@
           "presentation": {
             "kind": "descriptor",
             "version": 1,
-            "tone": "green"
+            "tone": "green",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "title"
+              ]
+            }
           }
         },
         {
@@ -80,7 +86,7 @@
           "id": "work"
         },
         {
-          "id": "approval"
+          "id": "work-approval"
         }
       ],
       "controls": [],
@@ -88,7 +94,7 @@
       "appActions": [],
       "events": [
         {
-          "id": "work.injected"
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi13b3Jr.injected"
         }
       ],
       "interceptors": [
@@ -130,6 +136,10 @@
       "types": "./dist/node/index.d.ts",
       "import": "./dist/node/index.js"
     },
+    "./wire": {
+      "types": "./dist/wire/index.d.ts",
+      "import": "./dist/wire/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -151,6 +161,7 @@
   },
   "dependencies": {
     "@topos/core": "workspace:*",
+    "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {
@@ -162,5 +173,12 @@
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
     "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-contract",
+      "@topos/plugin-node-api"
+    ]
   }
 }

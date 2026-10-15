@@ -10,6 +10,7 @@ import {
   cardAvatarOf,
   memberLinesOf,
   rosterOf,
+  summonRefOfCard,
   summonBlurbOf,
   summonLinesOf,
   summonTagsOf,
@@ -41,7 +42,7 @@ import styles from './summon.module.css';
  * 「本工作区」那张表的「⋯」菜单上，那张表整个撤了。收进详情而不是摆回卡面，
  * 是因为一片网格里每张卡都挂两枚操作钮时，用户第一眼读到的是一排按钮而不是一排人。
  *
- * **随应用提供的那些两件都给不出**：它们的正文住在包里，`agent.save` 只写
+ * **随应用提供的那些两件都给不出**：它们的正文住在包里，提供方插件的保存方法只写
  * `<ws>/agents/`。判据与动作合在一格（`AgentCatalogSlotProps` 上写着为什么）。
  */
 export interface SummonDetailActions {
@@ -51,7 +52,7 @@ export interface SummonDetailActions {
 
 /** 这一档在文字里叫什么。**只有两档**，与卡片、删除确认那几处同一份说法。 */
 function kindLabelOf(card: SummonCard): string {
-  return card.kind === 'team' ? 'Agent 小队' : 'Agent';
+  return card.kind === 'group' ? 'Agent 小队' : 'Agent';
 }
 
 export function SummonDetail(props: {
@@ -76,14 +77,14 @@ export function SummonDetail(props: {
   const blurb = summonBlurbOf(card);
   const tags = summonTagsOf(card);
   const prompts = card.quickPrompts ?? [];
-  const roster = card.kind === 'team' ? rosterOf(card) : [];
+  const roster = card.kind === 'group' ? rosterOf(card) : [];
   /*
    * **开场白缺省取 `quickPrompts` 第一条**（用户的原话：召唤时带入 `quickPrompts`
    * 中的 zh）。一条都没写的包给空串——**空的时候任务照建，只是不带话**，
    * 不建的话用户点了召唤什么都没发生，而他分不清是包没写开场白还是召唤坏了。
    */
   const summon = (prompt: string): void => {
-    props.onSummon?.({ kind: card.kind, id: card.id }, prompt);
+    props.onSummon?.(summonRefOfCard(card), prompt);
     props.onClose();
   };
   return (
@@ -93,7 +94,7 @@ export function SummonDetail(props: {
           <span className={styles.detailAvatar} data-tone={tone} aria-hidden>
             <AgentAvatar
               {...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) })}
-              icon={card.kind === 'team' ? 'users-round' : 'bot'}
+              icon={card.kind === 'group' ? 'users-round' : 'bot'}
               fallback={cardFaceOf(card)}
               size={22}
               fill
@@ -220,7 +221,7 @@ export function SummonDetail(props: {
 /**
  * 名单上的一行。**两行字走 `memberLinesOf`**，与卡片同一条。
  *
- * 此前这里是「人名退到职业、职业退到 agent 名」，而宿主那侧 `teamDisplayOf` 已经
+ * 此前这里是「人名退到职业、职业退到 agent 名」，而提供名单的那一侧已经
  * 把两栏都退到了 `id`——两处各退一次的结果是同一个标识一大一小印两遍
  * （`data-analyst data-analyst`）。现在第二行与第一行相同即整行不摆。
  */

@@ -25,6 +25,9 @@ import { startOfficialPluginRuntimeFixture } from '../fixtures/official-plugin-r
 const SESSION_ID = 'memory-presentation';
 const CALL_ID = 'memory-search-call';
 const TOOL_NAME = 'memory_search';
+const REMOVE_CALL_ID = 'memory-remove-call';
+const REMOVE_TOOL = 'memory_remove';
+const REMOVED_ID = 'mem-42';
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 function memorySearchTransport(): ModelTransport {
@@ -43,6 +46,13 @@ function memorySearchTransport(): ModelTransport {
           partialJson: '{"text":"不存在的记忆"}',
         };
         yield { type: 'tool_call_end', callId: CALL_ID };
+        yield { type: 'tool_call_start', callId: REMOVE_CALL_ID, name: REMOVE_TOOL };
+        yield {
+          type: 'tool_call_input_delta',
+          callId: REMOVE_CALL_ID,
+          partialJson: `{"id":"${REMOVED_ID}","expectedRevision":1}`,
+        };
+        yield { type: 'tool_call_end', callId: REMOVE_CALL_ID };
         yield { type: 'stop', reason: 'tool_use' };
       } else {
         yield { type: 'text_delta', text: '完成' };
@@ -105,7 +115,7 @@ async function runToIdle(host: ToposHost, seen: AgentEnvelope[]): Promise<void> 
 }
 
 describe('Memory 工具展示描述的持久纵切', () => {
-  it('四件 descriptor 对齐旧身份，真实调用的回执在撤销后仍从日志恢复', async () => {
+  it('四件 descriptor 原样落到身份上，真实调用的回执与摘要在撤销后仍从日志恢复', async () => {
     const plugins = await startOfficialPluginRuntimeFixture(
       new Set(['@topos/plugin-memory', '@topos/plugin-work']),
     );
@@ -144,7 +154,11 @@ describe('Memory 工具展示描述的持久纵切', () => {
               icon: declaration.icon.name,
             },
           }),
-        ).toEqual(processIdentityOf({ kind: 'tool', name: declaration.id }));
+        ).toEqual({
+          label: declaration.title,
+          tone: declaration.presentation.tone,
+          icon: declaration.icon.name,
+        });
       }
       const searchDeclaration = declarations.find((tool) => tool.id === TOOL_NAME);
       if (
@@ -183,7 +197,26 @@ describe('Memory 工具展示描述的持久纵切', () => {
               .filter((frame) => frame.kind === 'event')
               .map((frame) => toolPresentationReceiptOf(frame.event))
               .filter((receipt) => receipt?.callId === CALL_ID),
-          ).toContainEqual({ callId: CALL_ID, uiPresentation: expectedPresentation });
+          ).toContainEqual({
+            callId: CALL_ID,
+            owner: '@topos/plugin-memory',
+            uiPresentation: expectedPresentation,
+          });
+
+          // 摘要规格（C2-5 / G2 U4）：删除取记忆标识，检索不声明；App 已无内置摘要表。
+          expect(
+            liveFrames
+              .filter((frame) => frame.kind === 'event')
+              .map((frame) => toolPresentationReceiptOf(frame.event))
+              .find((receipt) => receipt?.callId === REMOVE_CALL_ID)?.uiPresentation.summary,
+          ).toEqual({ from: 'input', fields: ['id'] });
+          const liveTranscript = liveFrames.reduce(applyFrame, emptyTranscript());
+          expect(liveTranscript.rows.find((item) => item.callId === REMOVE_CALL_ID)?.summary).toBe(
+            REMOVED_ID,
+          );
+          expect(
+            liveTranscript.rows.find((item) => item.callId === CALL_ID)?.summary,
+          ).toBeUndefined();
 
           const workspace = await host.workspaceOf('w1');
           const records = await openSessionLog({
@@ -232,6 +265,9 @@ describe('Memory 工具展示描述的持久纵切', () => {
             frozen: true,
             uiPresentation: expectedPresentation,
           });
+          expect(transcript.rows.find((item) => item.callId === REMOVE_CALL_ID)?.summary).toBe(
+            REMOVED_ID,
+          );
           expect(processIdentityOf(row ?? { kind: 'tool' })).toEqual({
             label: expectedPresentation.title,
             tone: expectedPresentation.tone,

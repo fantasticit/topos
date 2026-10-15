@@ -460,9 +460,30 @@
 .teamHeading {
   display: grid;
   min-width: 0;
-  grid-template-columns: minmax(0, 1fr) 100px 146px;
+  grid-template-columns: minmax(0, 1fr) auto 82px 112px;
   align-items: center;
   gap: 12px;
+}
+
+.agentHeading {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto 112px;
+  align-items: center;
+  gap: 12px;
+}
+
+.agentHeading strong,
+.agentHeading > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agentHeading > span {
+  color: hsl(var(--foreground) / 0.52);
+  font-size: var(--fs-xs);
+  text-align: right;
 }
 
 .teamHeading strong,
@@ -728,6 +749,20 @@
 
   .memberRow > :nth-child(4) {
     display: none;
+  }
+
+  .teamHeading {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .teamHeading > [data-team-member-count],
+  .teamHeading > [data-team-avatar-stack],
+  .agentHeading > span:last-child {
+    display: none !important;
+  }
+
+  .agentHeading {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 /* 模型与思考等级并排：它们是同一件事（覆盖运行时默认值）的两半，拆成上下两行会让

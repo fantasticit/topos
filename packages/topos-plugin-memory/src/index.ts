@@ -145,11 +145,9 @@ export {
 } from './search.js';
 
 export {
-  LEGACY_MEMORY_INJECTED_EVENT,
   MEMORY_CONTEXT_EVENT,
   MEMORY_CONTEXT_SLOT,
   MEMORY_RECALL_REASONS,
-  legacyMemoryInjectedReplayEntry,
   memoryContextEvent,
   memoryContextReplayEntry,
   projectMemoryContext,
@@ -165,7 +163,6 @@ export {
   MEMORY_CONTEXT_DISPLAY_EVENT,
   MEMORY_CONTEXT_DISPLAY_TYPE,
   memoryContextDisplayEvent,
-  memoryContextReplayPayload,
 } from './display.js';
 
 export {

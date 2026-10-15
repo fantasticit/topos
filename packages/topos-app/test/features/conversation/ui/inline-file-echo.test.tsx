@@ -1,5 +1,5 @@
 /**
- * **外部 Agent 改的文件，就在对话流里展开看。**
+ * **另一位发言者 改的文件，就在对话流里展开看。**
  *
  * 用户原话：「外部 agent 改的代码、改的图片，我要都能预览，否则我无法进行工作。」
  * 从前那一行只是个入口——点它把「我的文件」那一栏拉出来，视线离开对话。
@@ -8,6 +8,7 @@
  * 收起回没回去、取不到时说不说话。文案与配色一个字都不断言。
  */
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -17,11 +18,12 @@ import {
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { publishedFileFrame, supersededFileFrame } from '@/../test/fixtures/file-frames';
 
 afterEach(cleanup);
 
 function frame(seq: number, event: Record<string, unknown>, runId = 'r1'): ServerFrame {
-  return { v: 1, runId, seq, ts: seq, kind: 'event', event } as never;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event } as never;
 }
 
 function fold(frames: readonly ServerFrame[]): TranscriptState {
@@ -55,14 +57,42 @@ function stateOf(id: string): string | null | undefined {
   return card(id)?.getAttribute('data-inline-file-state');
 }
 
+/**
+ * 宿主那一侧的右侧预览栏（`ConversationWorkspace` 的 `visiblePreview`）：转录只经
+ * `onOpenFile` / `sidePreviewId` / `onCloseSidePreview` 与它说话，自己不再立一份本地预览。
+ */
+function SidePreviewHarness(props: {
+  transcript: TranscriptState;
+  onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
+}) {
+  const [open, setOpen] = useState<string | undefined>(undefined);
+  return (
+    <>
+      <TranscriptPane
+        transcript={props.transcript}
+        session={undefined}
+        onRetrieve={props.onRetrieve}
+        onOpenFile={setOpen}
+        {...(open === undefined ? {} : { sidePreviewId: open })}
+        onCloseSidePreview={() => setOpen(undefined)}
+      />
+      {open === undefined ? null : <aside data-test-side-preview={open} />}
+    </>
+  );
+}
+
+function sidePreview(): string | null {
+  return (
+    document.querySelector('[data-test-side-preview]')?.getAttribute('data-test-side-preview') ??
+    null
+  );
+}
+
 describe('对话流里的内嵌文件回显', () => {
   it('折叠态先不取内容，点开才取，再点收回折叠态', async () => {
     const state = fold([
       frame(1, { type: 'message.delta', channel: 'answer', text: '改好了' }),
-      frame(2, {
-        type: 'artifact.published',
-        artifact: artifactOf('a1', 'src/answer.ts', 'text/plain'),
-      }),
+      frame(2, publishedFileFrame(artifactOf('a1', 'src/answer.ts', 'text/plain'))),
     ]);
     const retrieve = vi.fn(async () =>
       Promise.resolve({ mediaType: 'text/plain', bytes: btoa('const answer = 42;') }),
@@ -95,14 +125,8 @@ describe('对话流里的内嵌文件回显', () => {
 
   it('图片走图片那一档，二进制落到降级档', async () => {
     const state = fold([
-      frame(1, {
-        type: 'artifact.published',
-        artifact: artifactOf('img', 'ui/hero.png', 'image/png'),
-      }),
-      frame(2, {
-        type: 'artifact.published',
-        artifact: artifactOf('bin', 'out/app.bin', 'application/octet-stream'),
-      }),
+      frame(1, publishedFileFrame(artifactOf('img', 'ui/hero.png', 'image/png'))),
+      frame(2, publishedFileFrame(artifactOf('bin', 'out/app.bin', 'application/octet-stream'))),
     ]);
     const retrieve = vi.fn(async (id: string) =>
       Promise.resolve(
@@ -129,19 +153,10 @@ describe('对话流里的内嵌文件回显', () => {
 
   it('替换过的文件报成修改并给出改前那一版，新出现的文件只报新增', async () => {
     const state = fold([
-      frame(1, {
-        type: 'artifact.published',
-        artifact: artifactOf('v1', 'src/a.ts', 'text/plain'),
-      }),
-      frame(2, {
-        type: 'artifact.published',
-        artifact: artifactOf('v2', 'src/a.ts', 'text/plain'),
-      }),
-      frame(3, { type: 'artifact.superseded', id: 'v1', by: 'v2' }),
-      frame(4, {
-        type: 'artifact.published',
-        artifact: artifactOf('n1', 'src/b.ts', 'text/plain'),
-      }),
+      frame(1, publishedFileFrame(artifactOf('v1', 'src/a.ts', 'text/plain'))),
+      frame(2, publishedFileFrame(artifactOf('v2', 'src/a.ts', 'text/plain'))),
+      frame(3, supersededFileFrame('v1', artifactOf('v2', 'src/a.ts', 'text/plain'))),
+      frame(4, publishedFileFrame(artifactOf('n1', 'src/b.ts', 'text/plain'))),
     ]);
     const retrieve = vi.fn(async (id: string) =>
       Promise.resolve({ mediaType: 'text/plain', bytes: btoa(`BODY_${id}`) }),
@@ -169,10 +184,7 @@ describe('对话流里的内嵌文件回显', () => {
 
   it('取不到内容时卡片落到失败态并给出一段说明，不停在加载中', async () => {
     const state = fold([
-      frame(1, {
-        type: 'artifact.published',
-        artifact: artifactOf('gone', 'src/x.ts', 'text/plain'),
-      }),
+      frame(1, publishedFileFrame(artifactOf('gone', 'src/x.ts', 'text/plain'))),
     ]);
     const retrieve = vi.fn(async () => Promise.reject(new Error('RETRIEVE_FAILED')));
 
@@ -188,12 +200,7 @@ describe('对话流里的内嵌文件回显', () => {
   });
 
   it('没有取件口时退回原来的入口行，不摆一张点开永远加载的卡', () => {
-    const state = fold([
-      frame(1, {
-        type: 'artifact.published',
-        artifact: artifactOf('a1', 'src/a.ts', 'text/plain'),
-      }),
-    ]);
+    const state = fold([frame(1, publishedFileFrame(artifactOf('a1', 'src/a.ts', 'text/plain')))]);
 
     render(<TranscriptPane transcript={state} session={undefined} />);
 
@@ -201,42 +208,33 @@ describe('对话流里的内嵌文件回显', () => {
     expect(document.querySelector('[data-artifact-card="a1"]')).not.toBeNull();
   });
 
-  it('点开内嵌预览不会同时打开右侧预览栏，转录列宽度不变', async () => {
+  it('点开内嵌预览不会同时打开右侧预览栏', async () => {
     const state = fold([
-      frame(1, {
-        type: 'artifact.published',
-        artifact: artifactOf('a1', 'src/answer.ts', 'text/plain'),
-      }),
+      frame(1, publishedFileFrame(artifactOf('a1', 'src/answer.ts', 'text/plain'))),
     ]);
     const retrieve = vi.fn(async () =>
       Promise.resolve({ mediaType: 'text/plain', bytes: btoa('const answer = 42;') }),
     );
 
-    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+    render(<SidePreviewHarness transcript={state} onRetrieve={retrieve} />);
 
     fireEvent.click(head('a1'));
     await waitFor(() => {
       expect(stateOf('a1')).toBe('expanded');
     });
     // 右侧那一栏一开，转录列的栅格就从一栏变两栏——同一份内容并排两遍，列还被挤窄一半。
-    expect(
-      document.querySelector('[data-view="transcript"]')?.getAttribute('data-preview-open'),
-    ).toBe('false');
-    expect(document.querySelector('[data-preview-overlay]')).toBeNull();
+    expect(sidePreview()).toBeNull();
   });
 
   it('放大到右侧预览栏时内嵌那一份收起来，同一份内容同一时刻只出现一次', async () => {
     const state = fold([
-      frame(1, {
-        type: 'artifact.published',
-        artifact: artifactOf('a1', 'src/answer.ts', 'text/plain'),
-      }),
+      frame(1, publishedFileFrame(artifactOf('a1', 'src/answer.ts', 'text/plain'))),
     ]);
     const retrieve = vi.fn(async () =>
       Promise.resolve({ mediaType: 'text/plain', bytes: btoa('const answer = 42;') }),
     );
 
-    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+    render(<SidePreviewHarness transcript={state} onRetrieve={retrieve} />);
 
     fireEvent.click(head('a1'));
     await waitFor(() => {
@@ -245,7 +243,7 @@ describe('对话流里的内嵌文件回显', () => {
 
     fireEvent.click(document.querySelector('[data-artifact-open="a1"]')!);
     await waitFor(() => {
-      expect(document.querySelector('[data-preview-overlay]')).not.toBeNull();
+      expect(sidePreview()).toBe('a1');
     });
     expect(stateOf('a1')).toBe('collapsed');
 
@@ -254,20 +252,14 @@ describe('对话流里的内嵌文件回显', () => {
     await waitFor(() => {
       expect(stateOf('a1')).toBe('expanded');
     });
-    expect(document.querySelector('[data-preview-overlay]')).toBeNull();
+    expect(sidePreview()).toBeNull();
   });
 
   it('有前一版时默认停在差异档，增删改三类各自数得出来', async () => {
     const state = fold([
-      frame(1, {
-        type: 'artifact.published',
-        artifact: artifactOf('v1', 'src/a.ts', 'text/plain'),
-      }),
-      frame(2, {
-        type: 'artifact.published',
-        artifact: artifactOf('v2', 'src/a.ts', 'text/plain'),
-      }),
-      frame(3, { type: 'artifact.superseded', id: 'v1', by: 'v2' }),
+      frame(1, publishedFileFrame(artifactOf('v1', 'src/a.ts', 'text/plain'))),
+      frame(2, publishedFileFrame(artifactOf('v2', 'src/a.ts', 'text/plain'))),
+      frame(3, supersededFileFrame('v1', artifactOf('v2', 'src/a.ts', 'text/plain'))),
     ]);
     const retrieve = vi.fn(async (id: string) =>
       Promise.resolve({
@@ -295,15 +287,9 @@ describe('对话流里的内嵌文件回显', () => {
 
   it('切到改后就不再画差异，切回来又回到差异', async () => {
     const state = fold([
-      frame(1, {
-        type: 'artifact.published',
-        artifact: artifactOf('v1', 'src/a.ts', 'text/plain'),
-      }),
-      frame(2, {
-        type: 'artifact.published',
-        artifact: artifactOf('v2', 'src/a.ts', 'text/plain'),
-      }),
-      frame(3, { type: 'artifact.superseded', id: 'v1', by: 'v2' }),
+      frame(1, publishedFileFrame(artifactOf('v1', 'src/a.ts', 'text/plain'))),
+      frame(2, publishedFileFrame(artifactOf('v2', 'src/a.ts', 'text/plain'))),
+      frame(3, supersededFileFrame('v1', artifactOf('v2', 'src/a.ts', 'text/plain'))),
     ]);
     const retrieve = vi.fn(async (id: string) =>
       Promise.resolve({ mediaType: 'text/plain', bytes: btoa(`BODY_${id}`) }),
@@ -327,9 +313,9 @@ describe('对话流里的内嵌文件回显', () => {
 
   it('图片没有逐行差异，差异那一档给出交代并指向改前改后两档', async () => {
     const state = fold([
-      frame(1, { type: 'artifact.published', artifact: artifactOf('p1', 'ui/a.png', 'image/png') }),
-      frame(2, { type: 'artifact.published', artifact: artifactOf('p2', 'ui/a.png', 'image/png') }),
-      frame(3, { type: 'artifact.superseded', id: 'p1', by: 'p2' }),
+      frame(1, publishedFileFrame(artifactOf('p1', 'ui/a.png', 'image/png'))),
+      frame(2, publishedFileFrame(artifactOf('p2', 'ui/a.png', 'image/png'))),
+      frame(3, supersededFileFrame('p1', artifactOf('p2', 'ui/a.png', 'image/png'))),
     ]);
     const retrieve = vi.fn(async (id: string) =>
       Promise.resolve({ mediaType: 'image/png', bytes: btoa(`PNG_${id}`) }),
@@ -349,12 +335,7 @@ describe('对话流里的内嵌文件回显', () => {
   });
 
   it('新增文件没有可比的对象，不摆一排只会重复内容的页签', async () => {
-    const state = fold([
-      frame(1, {
-        type: 'artifact.published',
-        artifact: artifactOf('n1', 'src/b.ts', 'text/plain'),
-      }),
-    ]);
+    const state = fold([frame(1, publishedFileFrame(artifactOf('n1', 'src/b.ts', 'text/plain')))]);
     const retrieve = vi.fn(async () =>
       Promise.resolve({ mediaType: 'text/plain', bytes: btoa('fresh') }),
     );
@@ -384,10 +365,7 @@ describe('对话流里的内嵌文件回显', () => {
  */
 it('行内容是按钮唯一的元素子节点，样式不依赖 antd 的内部结构', async () => {
   const state = fold([
-    frame(1, {
-      type: 'artifact.published',
-      artifact: artifactOf('a1', 'src/answer.ts', 'text/plain'),
-    }),
+    frame(1, publishedFileFrame(artifactOf('a1', 'src/answer.ts', 'text/plain'))),
   ]);
   render(
     <TranscriptPane
@@ -404,10 +382,12 @@ it('行内容是按钮唯一的元素子节点，样式不依赖 antd 的内部�
 
 it('内嵌预览折叠头复用文件身份区，动作留在独立区域', async () => {
   const state = fold([
-    frame(1, {
-      type: 'artifact.published',
-      artifact: artifactOf('deck', 'out/quarterly-review.pptx', 'application/octet-stream'),
-    }),
+    frame(
+      1,
+      publishedFileFrame(
+        artifactOf('deck', 'out/quarterly-review.pptx', 'application/octet-stream'),
+      ),
+    ),
   ]);
   render(
     <TranscriptPane
@@ -442,10 +422,7 @@ it('内嵌预览折叠头复用文件身份区，动作留在独立区域', asyn
 describe('折叠态在展开前后是同一个东西', () => {
   it('收起之后正文不再留在布局里，整张卡的结构与展开前逐字节一致', async () => {
     const state = fold([
-      frame(1, {
-        type: 'artifact.published',
-        artifact: artifactOf('w1', 'out/wide.png', 'image/png'),
-      }),
+      frame(1, publishedFileFrame(artifactOf('w1', 'out/wide.png', 'image/png'))),
     ]);
     const retrieve = vi.fn(async () =>
       Promise.resolve({ mediaType: 'image/png', bytes: btoa('PNG_WIDE') }),
@@ -473,10 +450,7 @@ describe('折叠态在展开前后是同一个东西', () => {
 
   it('再次展开不重新取内容——收起只是把正文摘下来，不是把它丢掉', async () => {
     const state = fold([
-      frame(1, {
-        type: 'artifact.published',
-        artifact: artifactOf('w2', 'out/wide.png', 'image/png'),
-      }),
+      frame(1, publishedFileFrame(artifactOf('w2', 'out/wide.png', 'image/png'))),
     ]);
     const retrieve = vi.fn(async () =>
       Promise.resolve({ mediaType: 'image/png', bytes: btoa('PNG_WIDE') }),
@@ -508,9 +482,7 @@ describe('折叠态在展开前后是同一个东西', () => {
  * `data-inline-file-chevron` 同时守住了两档。
  */
 it('开合标记在收起与展开两态读得出不同', async () => {
-  const state = fold([
-    frame(1, { type: 'artifact.published', artifact: artifactOf('c1', 'src/c.ts', 'text/plain') }),
-  ]);
+  const state = fold([frame(1, publishedFileFrame(artifactOf('c1', 'src/c.ts', 'text/plain')))]);
 
   render(
     <TranscriptPane
@@ -543,10 +515,7 @@ it('开合标记在收起与展开两态读得出不同', async () => {
  */
 it('内容自称未知类型时，按文件名把图画出来', async () => {
   const state = fold([
-    frame(1, {
-      type: 'artifact.published',
-      artifact: artifactOf('u1', 'out/page-99.png', 'image/png'),
-    }),
+    frame(1, publishedFileFrame(artifactOf('u1', 'out/page-99.png', 'image/png'))),
   ]);
 
   render(

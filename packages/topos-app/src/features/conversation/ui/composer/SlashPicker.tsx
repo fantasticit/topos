@@ -17,7 +17,7 @@ function pickIdentity(kind: SlashPickKind, id: string): AgentIdentity {
   if (kind === 'command') {
     return { label: id, tone: toneOfName(id), icon: 'terminal' };
   }
-  if (kind === 'team' || kind === 'summon-team') {
+  if (kind === 'summon-group') {
     return { label: id, tone: 'teal', icon: 'users-round' };
   }
   if (kind === 'expert') {
@@ -41,9 +41,8 @@ function pickIdentity(kind: SlashPickKind, id: string): AgentIdentity {
 const SECTIONS: readonly { kind: SlashPickKind; name: string }[] = [
   { kind: 'command', name: 'commands' },
   { kind: 'summon-expert', name: 'summon-experts' },
-  { kind: 'summon-team', name: 'summon-teams' },
+  { kind: 'summon-group', name: 'summon-groups' },
   { kind: 'expert', name: 'experts' },
-  { kind: 'team', name: 'teams' },
 ];
 
 export function SlashPicker(props: {

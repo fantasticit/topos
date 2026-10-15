@@ -1,7 +1,7 @@
 /**
  * 把工作树的变化**发到事件流上**。
  *
- * 协议为工作树留了 `work.delta`（次版本 8），界面那边 `TaskListCard` 也早就写好了
+ * 线上为工作树留了增量帧（`./wire` 的 `WORK_DELTA_EVENT`），界面那边 `TaskListCard` 也早就写好了
  * 在等它。而 `diffWorkItemViews`——它的唯一生产者——**此前全仓零调用者**，
  * `WorkItemView` 除了协议模块自己没有任何生产方。实测：`work_create` 返回
  * `status: "ok"`，一帧增量都没发；用户看到的是「任务列表」点开永远是空的。
@@ -13,13 +13,12 @@
  * 挂在工具上就得挂四遍，而漏掉的那一遍不会有任何现象——界面只是少更新一次。
  * `WorkStore.apply` 是**所有写入的唯一出口**，包在这里是唯一一处。
  */
-import {
-  diffWorkItemViews,
-  workSnapshotEvent,
-  type WorkDeltaEvent,
-  type WorkItemView,
-} from '@topos/core/protocol';
+import type { AgentEvent } from '@topos/core/protocol';
+
 import { dispatchKeyOf } from './executors.js';
+import { workFrame } from './frames.js';
+import { diffWorkItemViews } from './wire/sync.js';
+import { workSnapshotEvent, type WorkItemView } from './wire/view.js';
 import type { BlockReason, WorkApplyResult, WorkItem, WorkStore } from './types.js';
 
 /**
@@ -127,7 +126,12 @@ function blockedViewOf(reason: BlockReason): { kind: string; ref?: string } {
 export interface PublishingStoreOptions {
   readonly store: WorkStore;
   /** 事件出口。不给即不发——但那时压根不该包这一层。 */
-  readonly emit: (event: WorkDeltaEvent) => void;
+  readonly emit: (event: AgentEvent) => void;
+  /**
+   * 每次发帧之后的视图全集（`baseline` 为真即对齐帧）。展示描述符的生产者（`presenter.ts`）
+   * 从这里取数，与增量帧同一个时刻、同一份视图——两处各算一遍迟早对不上。
+   */
+  readonly onPublished?: ((items: readonly WorkItemView[], baseline: boolean) => void) | undefined;
 }
 
 /**
@@ -155,8 +159,9 @@ export function publishingWorkStore(options: PublishingStoreOptions): WorkStore 
     baselineSent = true;
     previous = items;
     if (items.length > 0) {
-      options.emit(workSnapshotEvent(items));
+      options.emit(workFrame(workSnapshotEvent(items)));
     }
+    options.onPublished?.(items, true);
   };
 
   const publish = (items: readonly WorkItem[]): void => {
@@ -171,7 +176,8 @@ export function publishingWorkStore(options: PublishingStoreOptions): WorkStore 
       (delta.added?.length ?? 0) + (delta.changed?.length ?? 0) + (delta.removed?.length ?? 0) >
       0
     ) {
-      options.emit(delta);
+      options.emit(workFrame(delta));
+      options.onPublished?.(next, false);
     }
   };
 

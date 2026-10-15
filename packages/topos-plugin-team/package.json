@@ -113,14 +113,25 @@
         }
       ],
       "controls": [
-        "agent.list",
-        "agent.save",
-        "agent.remove",
-        "agent.remote.probe",
+        "team.agents.list",
+        "team.agents.save",
+        "team.agents.remove",
+        "team.agents.probe",
         "team.save",
         "team.read",
         "team.remove",
-        "team.blackboard.read"
+        "team.blackboard.read",
+        "team.mentions.list",
+        "team.cards.board",
+        "team.activity.read"
+      ],
+      "mentionSources": [
+        {
+          "id": "squad-roster",
+          "title": "当前小队成员",
+          "hint": "小队成员",
+          "list": "team.mentions.list"
+        }
       ],
       "surfaces": [
         {
@@ -130,18 +141,55 @@
           "slot": "route",
           "layout": "page",
           "lifecycle": "runtime",
-          "entry": "dist/surface-app/index.html"
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded"
+        },
+        {
+          "id": "member-cards",
+          "title": "成员卡片",
+          "icon": "users-round",
+          "slot": "transcript-card",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/member-cards.html"
+        },
+        {
+          "id": "team-activity",
+          "title": "团队",
+          "icon": "users-round",
+          "slot": "conversation-inspector",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "order": 300,
+          "visibleWhen": "when-active",
+          "entry": "dist/surface-app/team-activity.html"
         }
       ],
       "appActions": [],
       "events": [
         {
-          "id": "member.wakeup"
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi10ZWFt.member-wakeup"
         }
       ],
       "interceptors": [
         {
           "id": "team-agent-extension"
+        }
+      ],
+      "derivedSessions": [
+        {
+          "mark": "member",
+          "attested": false
+        }
+      ],
+      "expertPackageProjections": [
+        {
+          "id": "package-members"
+        }
+      ],
+      "summonProviders": [
+        {
+          "id": "workspace-roster"
         }
       ],
       "backgroundServices": [],
@@ -155,7 +203,11 @@
           "id": "team-runtime"
         }
       ],
-      "providedSlots": [],
+      "providedSlots": [
+        {
+          "id": "@topos/plugin-team.member-runtimes"
+        }
+      ],
       "consumedSlots": [
         {
           "id": "@topos/plugin-work.executors"
@@ -205,10 +257,11 @@
     "**/*.css"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
@@ -216,6 +269,7 @@
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
+    "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
     "@topos/plugin-ui-api": "workspace:*",
     "@topos/plugin-subagent": "workspace:*",
@@ -241,13 +295,17 @@
     "@testing-library/user-event": "^14.6.1",
     "jsdom": "^26.0.0",
     "eslint-plugin-react": "^7.37.1",
-    "eslint-plugin-react-hooks": "^4.6.2"
+    "eslint-plugin-react-hooks": "^4.6.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright": "1.62.1"
   },
   "topos": {
     "runtimeDependencies": [
       "@topos/core",
-      "@topos/plugin-work",
-      "@topos/plugin-subagent"
+      "@topos/plugin-contract",
+      "@topos/plugin-node-api",
+      "@topos/plugin-subagent",
+      "@topos/plugin-work"
     ]
   }
 }

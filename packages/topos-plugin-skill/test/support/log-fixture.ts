@@ -114,12 +114,3 @@ export function runSettled(options: {
   const { status = 'ok', steps = 1, ...rest } = options;
   return { type: 'run.settled', status, steps, usage: usage(), ...rest };
 }
-
-export function subagentReport(options: {
-  readonly subagentId: string;
-  readonly expert?: string;
-  readonly status?: 'completed' | 'failed' | 'interrupted';
-}): SessionEvent {
-  const { status = 'completed', ...rest } = options;
-  return { type: 'subagent.report', text: '', status, ...rest };
-}

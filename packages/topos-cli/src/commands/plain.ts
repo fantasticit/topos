@@ -9,9 +9,7 @@
  * 否则非交互模式下的用户会以为自己（或某条策略）否决了什么，从而去改一个
  * 根本不存在的决定。
  */
-import { artifactHeadline, supersededText } from '../render/artifact.js';
 import {
-  ARTIFACT_BADGE,
   BOUNDARY_LABELS,
   NOTE_BADGES,
   PROMPT_BADGES,
@@ -59,9 +57,8 @@ function flushTextBuffer(
  * 正文是多行时，附注**另起一行**。
  *
  * `withDetail` 用两个空格把附注贴在 `head` 末尾，而 `head` 只有一行时那个末尾就是
- * 整条的末尾。子代理的报告是全仓第一条多行 note（`view/translate.ts` 原样透传报告
- * 正文），贴在末尾等于把 `subagent.report` 这个码粘在结论最后一行的行尾，读起来像
- * 结论的一部分。
+ * 整条的末尾。多行 note（例如原样透传的一段报告正文）贴在末尾，等于把类型码粘在
+ * 结论最后一行的行尾，读起来像结论的一部分。
  *
  * **另起一行有先例**：`artifact-published` 的取回命令就是这么摆的，理由一样——
  * 管道对面那个人要整行复制走，与别的东西拼在同一行就复制不成。缩进也照抄它那三格。
@@ -100,14 +97,6 @@ export function plainLine(event: ViewEvent, ascii: boolean): string | undefined 
       // 才接进来的消费者压根没见过 `tool.started`，那张表必然是空的——
       // 于是收尾行退化成一串 `call_00_xxxx`。名字缺席（老发送端）时才回落到标识。
       return toolFinishedLine(event, ascii);
-    case 'artifact-published': {
-      return `${badgeSymbol(ARTIFACT_BADGE, ascii)} ${ARTIFACT_BADGE.label}  ${artifactHeadline(
-        event.name,
-        event.bytes,
-      )}`;
-    }
-    case 'artifact-superseded':
-      return `${badgeSymbol(NOTE_BADGES.info, ascii)} ${supersededText(event.id, event.by)}`;
     case 'note': {
       const badge = NOTE_BADGES[event.level];
       const head = `${badgeSymbol(badge, ascii)} ${event.text}`;
@@ -149,7 +138,7 @@ type ToolBoundary = Extract<ViewEvent, { kind: 'tool-started' | 'tool-finished' 
 
 interface PlainState {
   readonly buffers: Map<string, string>;
-  readonly presentations: Map<string, string>;
+  readonly presentations: Map<string, PlainPresentation>;
   readonly pendingStarts: Map<string, ToolStarted>;
   readonly announcedStarts: Map<string, ToolStarted>;
   readonly announcedPresentations: Set<string>;
@@ -158,9 +147,26 @@ interface PlainState {
   runId: string | undefined;
 }
 
+/** 一份回执在纯文本模式里留下的东西：标题 + 可选的摘要规格（翻译层已绑成纯函数）。 */
+interface PlainPresentation {
+  readonly title: string;
+  readonly subjectOf?: ((input: unknown) => string | undefined) | undefined;
+}
+
+/** owner 规格存在且入参已记录：开始行的摘要只听规格（与 App、富渲染同一条规矩）。 */
+function subjectDetail(presentation: PlainPresentation, event: ToolBoundary): string | undefined {
+  return event.kind === 'tool-started' &&
+    presentation.subjectOf !== undefined &&
+    event.subjectInput !== undefined
+    ? presentation.subjectOf(event.subjectInput)
+    : event.detail;
+}
+
 function presentedTool<T extends ToolBoundary>(state: PlainState, event: T): T {
-  const title = state.presentations.get(toolKey(event.runId ?? state.runId, event.callId));
-  return title === undefined ? event : { ...event, name: title };
+  const presentation = state.presentations.get(toolKey(event.runId ?? state.runId, event.callId));
+  return presentation === undefined
+    ? event
+    : { ...event, name: presentation.title, detail: subjectDetail(presentation, event) };
 }
 
 function flushStart(
@@ -225,11 +231,21 @@ function captureToolStart(
     const key = toolKey(eventRunId, event.callId);
     state.observedToolRunIds.add(eventRunId);
     if (!state.settledTools.has(key)) {
-      state.presentations.set(key, event.identity.title);
+      const presentation = {
+        title: event.identity.title,
+        ...(event.subjectOf === undefined ? {} : { subjectOf: event.subjectOf }),
+      };
+      state.presentations.set(key, presentation);
+      const announced = state.announcedStarts.get(key);
       if (state.pendingStarts.has(key)) {
         flushStart(state, key, write, ascii);
-      } else if (state.announcedStarts.has(key) && !state.announcedPresentations.has(key)) {
-        write(`▶ ${event.identity.title}`);
+      } else if (announced !== undefined && !state.announcedPresentations.has(key)) {
+        // 没有规格时只补一行标题（与增补之前逐字相同）；有规格才带上按规格算出的摘要。
+        write(
+          presentation.subjectOf === undefined || announced.subjectInput === undefined
+            ? `▶ ${event.identity.title}`
+            : withDetail(`▶ ${event.identity.title}`, subjectDetail(presentation, announced)),
+        );
         state.announcedPresentations.add(key);
       }
     }
@@ -324,7 +340,7 @@ function finishTool(
 function createPlainState(): PlainState {
   return {
     buffers: new Map<string, string>(),
-    presentations: new Map<string, string>(),
+    presentations: new Map<string, PlainPresentation>(),
     pendingStarts: new Map<string, ToolStarted>(),
     announcedStarts: new Map<string, ToolStarted>(),
     announcedPresentations: new Set<string>(),

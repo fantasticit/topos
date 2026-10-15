@@ -70,7 +70,7 @@ describe('stdio 服务端在任意块边界上都能还原出帧', () => {
     const wire = seqs
       .map((seq) =>
         encodeFrame({
-          v: 1,
+          v: 2,
           runId: 'r1',
           seq,
           ts: 1,
@@ -105,7 +105,7 @@ describe('stdio 服务端在任意块边界上都能还原出帧', () => {
 
     // 最后一帧刻意不带换行：进程被杀时管道就是这样断的。
     input.write(
-      encodeFrame({ v: 1, runId: 'r1', seq: 1, ts: 1, kind: 'interrupt', reason: '收摊' }),
+      encodeFrame({ v: 2, runId: 'r1', seq: 1, ts: 1, kind: 'interrupt', reason: '收摊' }),
     );
     input.end();
     await new Promise<void>((resolve) => {

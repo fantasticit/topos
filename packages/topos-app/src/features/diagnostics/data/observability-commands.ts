@@ -1,5 +1,6 @@
 import {
   type DoctorReport,
+  type MetricPanel,
   type StatsOverview,
 } from '@/features/diagnostics/model/observability-types.js';
 import { timeZoneOffsetMinutes } from '@/shared/lib/time-zone-offset.js';
@@ -59,7 +60,15 @@ export async function readRunDetail(
  */
 export async function readSessionReplay(
   bridge: HostBridge,
-  query: { readonly sessionId: string; readonly workspaceId?: string },
+  query: {
+    readonly sessionId: string;
+    readonly workspaceId?: string;
+    /**
+     * 读派生会话的执行记录时**声明它从哪来**：父会话与发起它的插件。宿主逐项核对，
+     * 对不上即拒绝（design §23.10）；读普通会话时不给。
+     */
+    readonly derivedFrom?: { readonly parentSessionId: string; readonly ownerPluginId: string };
+  },
 ): Promise<SessionReplay> {
   return asSessionReplay(
     await bridge.call('session.replay', {
@@ -67,6 +76,12 @@ export async function readSessionReplay(
       ...(query.workspaceId === undefined || query.workspaceId === ''
         ? {}
         : { workspaceId: query.workspaceId }),
+      ...(query.derivedFrom === undefined
+        ? {}
+        : {
+            parentSessionId: query.derivedFrom.parentSessionId,
+            ownerPluginId: query.derivedFrom.ownerPluginId,
+          }),
     }),
   );
 }
@@ -101,12 +116,50 @@ export function asStatsOverview(value: unknown): StatsOverview {
     throw malformedReply('统计总览');
   }
   const unreadable = unreadableCountOf(body.unreadable);
+  const metrics = metricPanelsOf(body.metrics);
   return {
     workspaces: typeof body.workspaces === 'number' ? body.workspaces : 0,
     conversations: body.conversations,
     ...(unreadable === undefined ? {} : { unreadable }),
     stats: stats as SessionStats,
+    ...(metrics === undefined ? {} : { metrics }),
   };
+}
+
+/**
+ * 插件登记的计量卡（G5）。**缺席即老宿主没报**，那时一张都不画；单张形状不对的丢掉那一张，
+ * 不让整页统计因为一张卡读不出而失败。
+ */
+function metricPanelsOf(value: unknown): readonly MetricPanel[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  return value.flatMap((raw): readonly MetricPanel[] => {
+    const panel = recordOf(raw);
+    const labels = recordOf(panel.labels);
+    if (
+      typeof panel.pluginId !== 'string' ||
+      typeof panel.key !== 'string' ||
+      typeof panel.title !== 'string' ||
+      typeof panel.count !== 'number'
+    ) {
+      return [];
+    }
+    const counts = Object.fromEntries(
+      Object.entries(labels).filter(
+        (entry): entry is [string, number] => typeof entry[1] === 'number',
+      ),
+    );
+    return [
+      {
+        pluginId: panel.pluginId,
+        key: panel.key,
+        title: panel.title,
+        count: panel.count,
+        labels: counts,
+      },
+    ];
+  });
 }
 
 /**

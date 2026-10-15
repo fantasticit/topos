@@ -144,7 +144,13 @@
           "presentation": {
             "kind": "descriptor",
             "version": 1,
-            "tone": "teal"
+            "tone": "teal",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "id"
+              ]
+            }
           }
         },
         {
@@ -157,7 +163,13 @@
           "presentation": {
             "kind": "descriptor",
             "version": 1,
-            "tone": "teal"
+            "tone": "teal",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "id"
+              ]
+            }
           }
         }
       ],
@@ -179,14 +191,25 @@
         "memory.settings.get",
         "memory.settings.update"
       ],
-      "surfaces": [],
+      "surfaces": [
+        {
+          "id": "memory-settings",
+          "title": "记忆",
+          "icon": "brain",
+          "slot": "settings",
+          "layout": "panel",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime",
+          "settingsPlacement": "pane",
+          "settingsGroup": "model",
+          "description": "长期记忆与工作偏好"
+        }
+      ],
       "appActions": [],
       "events": [
         {
-          "id": "topos.memory.context"
-        },
-        {
-          "id": "memory.injected"
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1tZW1vcnk.context"
         }
       ],
       "interceptors": [
@@ -227,7 +250,11 @@
       "types": "./dist/node/index.d.ts",
       "import": "./dist/node/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./surface/*.js": {
+      "types": "./dist/surface/*.d.ts",
+      "import": "./dist/surface/*.js"
+    }
   },
   "files": [
     "dist",
@@ -237,21 +264,29 @@
   "engines": {
     "node": ">=22"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
     "@topos/plugin-work": "workspace:*",
-    "proper-lockfile": "4.1.2"
+    "@topos/ui": "workspace:*",
+    "antd": "^6.6.0",
+    "proper-lockfile": "4.1.2",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -262,6 +297,22 @@
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
-    "vitest": "^2.1.2"
+    "vitest": "^2.1.2",
+    "vite": "^6.0.3",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1",
+    "jsdom": "^26.0.0",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api",
+      "@topos/plugin-work",
+      "proper-lockfile"
+    ]
   }
 }

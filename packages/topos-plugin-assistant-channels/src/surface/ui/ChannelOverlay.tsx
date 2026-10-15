@@ -1,6 +1,7 @@
-import { Alert, Button, Empty, Popconfirm, Select, Spin, Switch } from 'antd';
+import { Alert, Button, Empty, Select, Spin, Switch } from 'antd';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { randomSurfaceId, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { OwnedPopconfirm } from '@topos/ui/shared/ui/OwnedPopconfirm.js';
 
 import { assistantChannelPort } from '../model/assistant-channel-port.js';
 import type { AssistantProfile } from '../model/assistant-types.js';
@@ -147,7 +148,7 @@ export function ChannelOverlay(props: {
             >
               重新授权与配置
             </Button>
-            <Popconfirm
+            <OwnedPopconfirm
               title="删除此连接？"
               description="删除连接后将停止接收任务并清除凭据，历史任务对话保留。"
               okText="确认删除"
@@ -158,7 +159,7 @@ export function ChannelOverlay(props: {
               <Button danger disabled={busy}>
                 删除连接
               </Button>
-            </Popconfirm>
+            </OwnedPopconfirm>
           </div>
           <h3>发送测试</h3>
           <p className="channel-hint">请先从允许的账号发来一条文字消息，再选择已建立的会话。</p>
@@ -177,7 +178,7 @@ export function ChannelOverlay(props: {
               loading={busy}
               onClick={() => {
                 if (testBinding !== undefined) {
-                  void operate(() => port.testSend(testBinding, crypto.randomUUID()));
+                  void operate(() => port.testSend(testBinding, randomSurfaceId()));
                 }
               }}
             >
@@ -225,7 +226,7 @@ export function ChannelOverlay(props: {
                   </Button>
                 ) : null}
                 {delivery.state === 'uncertain' ? (
-                  <Popconfirm
+                  <OwnedPopconfirm
                     title="确认重新发送？"
                     description="请先核对收件端；继续发送可能产生重复消息。"
                     okText="重新发送"
@@ -233,7 +234,7 @@ export function ChannelOverlay(props: {
                     onConfirm={() => void operate(() => port.retry(delivery.id, true))}
                   >
                     <Button disabled={!connection.send || busy}>核对后重新发送</Button>
-                  </Popconfirm>
+                  </OwnedPopconfirm>
                 ) : null}
               </div>
             ))}

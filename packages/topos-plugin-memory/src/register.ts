@@ -26,12 +26,13 @@ import {
   type MemoryConfig,
 } from './runtime.js';
 import { MEMORY_TOOL_PROPOSAL_VERSION, createMemoryRepositoryTools } from './repository-tools.js';
+import { memoryProposalsDirOf } from './paths.js';
 import { createMemoryProposalRepository, type MemoryProposalSource } from './proposals.js';
 import { attachMemoryOrganizer } from './organizer.js';
 import { MEMORY_MODEL_CONTEXT_KEY, type MemoryModelContext } from './run-contribution.js';
 
 /** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
-export const MEMORY_PLUGIN_ID = '@topos/plugin-memory';
+export { MEMORY_PLUGIN_ID } from './types.js';
 
 /** 兼容显式嵌入配置优先；否则消费 Memory owner 从通用运行事实投影的真实窗口。 */
 export function memoryContextWindowTokensOf(
@@ -95,12 +96,12 @@ function attachOrganizer({ run, config }: RunInterceptorContext): Disposer | und
 export const MEMORY_RUN_INTERCEPTORS = Object.freeze([
   Object.freeze({
     id: 'memory-injection',
-    order: RUN_INTERCEPTOR_ORDERS['memory-injection'],
+    order: RUN_INTERCEPTOR_ORDERS.inject,
     attach: attachMemoryInject,
   }),
   Object.freeze({
     id: 'memory-organizer',
-    order: RUN_INTERCEPTOR_ORDERS['memory-organizer'],
+    order: RUN_INTERCEPTOR_ORDERS['post-step'],
     attach: attachOrganizer,
   }),
 ]);
@@ -127,7 +128,7 @@ export function memoryToolExtension(memory?: MemoryConfig): ToolExtension {
     const proposals = createMemoryProposalRepository({
       docs: run.session.workspace.process.docs,
       repository,
-      dir: `${run.session.workspace.scope.paths.memory}/proposals`,
+      dir: memoryProposalsDirOf(run.session.workspace.scope.paths),
       ...(own.coordinator === undefined ? {} : { coordinator: own.coordinator }),
     });
     return createMemoryRepositoryTools({

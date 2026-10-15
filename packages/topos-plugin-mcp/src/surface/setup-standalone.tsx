@@ -1,9 +1,13 @@
+import 'antd/dist/reset.css';
+import '@topos/ui/shared/theme/tokens.css';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot, type Root } from 'react-dom/client';
 import type { InputRequest } from '@topos/core/protocol';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 
+import { paintSurfaceRoot, surfaceAppearanceOf, type McpSurfaceAppearance } from './appearance.js';
 import { createMcpPort } from './data/mcp-port.js';
 import type { McpServiceRequirement } from './model/mcp-types.js';
 import { McpSetupAnswer } from './ui/McpSetupAnswer.js';
@@ -48,13 +52,21 @@ export function setupContextOf(value: unknown): SetupContext | null {
   };
 }
 
-async function renderSetup(root: Root, client: PluginSurfaceClient): Promise<void> {
+async function renderSetup(
+  root: Root,
+  client: PluginSurfaceClient,
+  appearance: McpSurfaceAppearance,
+): Promise<void> {
   const context = setupContextOf(await client.call('input-request.current'));
   if (context === null) {
     throw new Error('配置请求无法识别。');
   }
   root.render(
-    <ConfigProvider locale={zhCN}>
+    <ConfigProvider
+      locale={zhCN}
+      theme={antdTheme(appearance.scheme, appearance.typeSize)}
+      button={{ autoInsertSpace: false }}
+    >
       <main className="mcp-setup-page">
         <McpSetupAnswer
           request={context.request}
@@ -76,7 +88,9 @@ async function renderSetup(root: Root, client: PluginSurfaceClient): Promise<voi
 export async function mountMcpSetupSurface(element: HTMLElement): Promise<() => void> {
   const root = createRoot(element);
   const client = await connectPluginSurface('setup-request');
-  await renderSetup(root, client);
+  const appearance = await surfaceAppearanceOf(client);
+  paintSurfaceRoot(document.documentElement, appearance);
+  await renderSetup(root, client, appearance);
   return () => {
     root.unmount();
     client.close();

@@ -1,5 +1,6 @@
 .transcriptLayout {
   position: relative;
+  container-type: inline-size;
   display: grid;
   width: 100%;
   grid-template-columns: minmax(0, 1fr);
@@ -10,17 +11,12 @@
   overflow: hidden;
 }
 
-.transcriptLayout[data-preview-open='true'] {
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 1fr);
-}
-
 .conversationPane {
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-page-block) var(--space-page-inline) 32px;
-  padding-left: calc(var(--space-page-inline) + 30px);
 }
 
 .list {
@@ -48,26 +44,6 @@
 
 .virtualItem[data-virtual-last='true'] {
   padding-bottom: 0;
-}
-
-.transcriptPreview {
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
-  overflow: hidden;
-}
-
-.transcriptPreview > aside {
-  height: 100%;
-  border-block: 0;
-  border-right: 0;
-  border-radius: 0;
-}
-
-@media (max-width: 1040px) {
-  .transcriptLayout[data-preview-open='true'] {
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 0.85fr);
-  }
 }
 
 /*
@@ -188,14 +164,7 @@
 }
 
 .assistant {
-  /*
-   * **这里此前还有一条成员段的缩进**（`--turn-nest-step` + `[data-turn-owner='member']`
-   * 的 `margin-inline-start`）。成员不再单独成段之后它没有作用对象了：执行流并进了
-   * 名册里那一位自己的卡（`design.md` D10）。
-   *
-   * 吸附不到落点时那一段仍会在顶层出现（D14），**但那时也不缩进**——缩进说的是
-   * "被名册里那一位派出来的"，而名册此刻不在场，这句话无从说起。
-   */
+  /* 另一位发言者那一段与本产品自己那一段同一条左缘：段与段之间不靠缩进表达从属。 */
   --assistant-content-inset: 0px;
   display: flex;
   flex-direction: column;
@@ -434,7 +403,7 @@
   padding: 0;
 }
 
-.artifact {
+.fileCard {
   transition:
     background-color var(--motion),
     color var(--motion);
@@ -458,12 +427,12 @@
   text-align: left;
 }
 
-.artifact:hover {
+.fileCard:hover {
   border-color: hsl(var(--foreground) / 0.18);
   background: hsl(var(--muted) / 0.45);
 }
 
-.artifact:focus-visible {
+.fileCard:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
@@ -667,7 +636,7 @@
  * 就在这儿），也**没有边框**：用户明确否过给轮次加边框那一档。
  *
  * **这一段此前住在同目录一个叫 `transcript.module.css` 的文件里，而全仓没有一个
- * import 指向它**：`styles.externalTurn` 于是恒为 `undefined`，`className={undefined}`
+ * import 指向它**：`styles.speakerTurn` 于是恒为 `undefined`，`className={undefined}`
  * 一声不响地什么都不上，界面上一个像素都没变——类型、构建、lint 全绿。守门用例见
  * `test/package/module-boundaries.test.ts` 的「每一份 CSS 模块都有导入者」。
  *
@@ -681,7 +650,7 @@
  * 收得下用户主题给的 alpha，再套一层 `/ N` 会拼成四段，整条声明**作废且不报错**
  *（裁决见 `shared/theme/skin.ts`）。这里不需要——`--surface-content` 已经是算好的那一格。
  */
-.externalTurn {
+.speakerTurn {
   position: relative;
   border-radius: var(--radius-card);
   padding: var(--card-padding-compact) 14px;
@@ -689,16 +658,16 @@
 }
 
 /* 品牌标志用裸槽，不垫底色：与 `@` 菜单、Agent 列表、配置页同一条规矩。 */
-.externalAvatar {
+.speakerAvatar {
   background: transparent;
 }
 
-.externalAvatar img {
+.speakerAvatar img {
   width: 20px;
   height: 20px;
 }
 
-:global([data-scheme='dark']) .externalAvatar[data-provider='codex'] img {
+:global([data-scheme='dark']) .speakerAvatar[data-provider='codex'] img {
   filter: invert(1);
 }
 
@@ -706,7 +675,7 @@
  * **在哪个目录里干的。** 它是路径，因此用等宽（DESIGN.md：等宽只给需要逐字符辨认的
  * 内容）；靠右、降一档颜色——它是这张卡的出处，不与名字争。
  */
-.externalWhere {
+.speakerWhere {
   margin-top: 3px;
   overflow: hidden;
   max-width: 46%;
@@ -720,7 +689,7 @@
 /*
  * **这一轮到哪一步了：一枚圆点 + 一句话的胶囊。**
  *
- * 它此前叫 `.externalState`，因为只有外部 Agent 那一轮摆得出状态；主 Agent 走的是另
+ * 它此前叫 `.externalState`，因为只有另一位发言者那一轮摆得出状态；主 Agent 走的是另
  * 一条路（一行灰字 + `data-assistant-status` 的相位着色）。`turnStateOf` 把两边合成一个
  * 闭集之后，**这枚胶囊两边共用**——名字再说 external 就是在骗读代码的人：他会以为主
  * Agent 那一支还在别处另有一套，然后去找那套不存在的东西。
@@ -770,8 +739,7 @@
  * 用例：`test/features/conversation/ui/transcript/turn-state-style.test.ts`。
  */
 .turnState[data-turn-state='thinking'],
-.turnState[data-turn-state='awaiting-subagent'],
-.turnState[data-turn-state='awaiting-member'],
+.turnState[data-turn-state='awaiting-activity'],
 .turnState[data-turn-state='running'] {
   --tone: var(--tone-blue);
 }

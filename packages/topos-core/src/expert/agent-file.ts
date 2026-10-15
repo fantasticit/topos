@@ -6,9 +6,9 @@
  * 与配置层不同，它**不响**：追加一节人格的结果是 order 5 的「你是 Topos」和
  * order 5x 的「你是 UI Designer」同时在场，两节 id 不同、order 合法、装配成功，
  * 现象只是「这个专家有时候像它、有时候不像」。因此这里与
- * `parseExpertConfig` / `parseTeamConfig` 一样：**读不出来就抛，绝不兜底。**
+ * `parseExpertConfig` 一样：**读不出来就抛，绝不兜底。**
  *
- * ## 形态照 `TEAM.md`，不发明第三种文件格式
+ * ## 形态照既有的 frontmatter 配置文件，不发明第三种文件格式
  *
  * frontmatter（`键: 值`，闭集，未知键当场报错）+ 正文。三条与兄弟模块逐字相同的
  * 纪律：格式是词法的不是自然语言的；未知键不得被静默忽略；这里不填缺省。
@@ -164,8 +164,8 @@ function toolsOf(fields: ReadonlyMap<string, string>, source: string): readonly 
 /**
  * 解析一份 agent 定义。
  *
- * **名字取自 frontmatter，但必须与文件名主干一致**——与 `parseExpertConfig` /
- * `parseTeamConfig` 逐字相同的理由：静默以文件名为准，会让一份复制粘贴后忘了改名的
+ * **名字取自 frontmatter，但必须与文件名主干一致**——与 `parseExpertConfig`
+ * 逐字相同的理由：静默以文件名为准，会让一份复制粘贴后忘了改名的
  * 定义悄悄顶替另一个 agent；静默以内容为准，则"按名字取到的东西不是这个名字的"。
  */
 export function parseAgentDefinition(source: string, text: string): AgentDefinition {

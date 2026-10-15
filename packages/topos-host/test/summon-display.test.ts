@@ -20,12 +20,13 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
 import type { SummonListing } from '@/summon.js';
 
+import { builtinPlus } from './expert-package-fixture.js';
 import { openWorkspace, withHost } from './support.js';
 
 /** 一个**什么展示面都没写**的第三方专家包。实物里 15 个包有 4 个是这个形状。 */
@@ -38,24 +39,19 @@ function agentFile(name: string, description: string, body: string): string {
 }
 
 /**
- * 在 `<home>/plugins/` 下种一个只写了 `description` 的专家包。
+ * 在临时 home 下种一个只写了 `description` 的专家包，经 `HostOptions.expertPackages` 注入。
  *
  * **随仓预制的那 15 个包里没有这个形状与"写全了"的形状同时可用的一对**，而回退那一条
  * 必须由一个真的没写 `displayDescription` 的包来守——拿写全了的包去测回退，
  * 把回退删掉用例照样绿。
  */
+function plainRoot(home: string): string {
+  return path.join(home, 'expert-fixtures', PLAIN_ID);
+}
+
 function plantPlainExpert(home: string): void {
-  const root = path.join(home, 'plugins', PLAIN_ID);
+  const root = plainRoot(home);
   mkdirSync(path.join(root, 'agents'), { recursive: true });
-  writeFileSync(
-    path.join(root, 'package.json'),
-    JSON.stringify({
-      name: PLAIN_ID,
-      version: '1.0.0',
-      toposKernel: { entry: 'index.mjs', registers: { experts: [PLAIN_ID] } },
-    }),
-  );
-  writeFileSync(path.join(root, 'index.mjs'), 'export function activate() {}\n');
   writeFileSync(
     path.join(root, 'expert.json'),
     JSON.stringify({
@@ -74,12 +70,13 @@ function plantPlainExpert(home: string): void {
 
 interface Catalog {
   readonly experts: readonly SummonListing[];
-  readonly teams: readonly SummonListing[];
+  readonly groups: readonly SummonListing[];
 }
 
 /** 起一台装着预制专家包的宿主，问一遍 `summon.list`。 */
 async function catalogOf(seed?: (home: string) => void): Promise<Catalog> {
-  let listed: Catalog = { experts: [], teams: [] };
+  let listed: Catalog = { experts: [], groups: [] };
+  let planted = '';
   await withHost(
     async (host: ToposHost) => {
       await openWorkspace(host);
@@ -92,8 +89,13 @@ async function catalogOf(seed?: (home: string) => void): Promise<Catalog> {
       listed = reply.result ?? listed;
     },
     {
-      ...(seed === undefined ? {} : { seed }),
-      pluginTrust: vi.fn(async (): Promise<boolean> => true),
+      seed: (home: string): void => {
+        planted = home;
+        seed?.(home);
+      },
+      expertPackages: builtinPlus(() =>
+        seed === undefined ? [] : [{ id: PLAIN_ID, root: plainRoot(planted) }],
+      ),
     },
   );
   return listed;
@@ -108,39 +110,38 @@ function entryOf(rows: readonly SummonListing[], id: string): SummonListing {
 }
 
 describe('summon.list 摆得出目录卡要的那几栏', () => {
-  it('第三方专家标明可删除及其提供方，随应用提供的专家不标记', async () => {
+  it('专家包来源的条目一律不带可删除标记与提供方', async () => {
     const listed = await catalogOf(plantPlainExpert);
-    const thirdParty = entryOf(listed.experts, PLAIN_ID);
+    const planted = entryOf(listed.experts, PLAIN_ID);
     const builtin = entryOf(listed.experts, 'ui-designer');
 
-    expect(thirdParty).toMatchObject({ removable: true, providerId: PLAIN_ID });
-    expect(builtin).not.toHaveProperty('removable', true);
+    expect(planted).not.toHaveProperty('removable');
+    expect(planted).not.toHaveProperty('providerId');
+    expect(builtin).not.toHaveProperty('removable');
   });
 
-  it('summon.remove 删除第三方专家时卸载其整个提供方插件', async () => {
+  it('summon.remove 对专家包来源的条目回 SUMMON_NOT_REMOVABLE，且不动包目录', async () => {
+    let planted = '';
     await withHost(
       async (host, home) => {
         await openWorkspace(host);
-        await dispatchControl(host, {
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'summon.list',
-          params: { workspaceId: 'w1' },
-        });
-
-        const removed = await dispatchControl(host, {
+        const removed = (await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 2,
           method: 'summon.remove',
-          params: { workspaceId: 'w1', kind: 'expert', id: PLAIN_ID },
-        });
+          params: { workspaceId: 'w1', provider: 'expert-package', id: PLAIN_ID },
+        })) as { error?: { data?: { code?: string } } };
 
-        expect(removed).toMatchObject({
-          result: { id: PLAIN_ID, kind: 'expert', removed: true, restartRequired: true },
-        });
-        expect(existsSync(path.join(home, 'plugins', PLAIN_ID))).toBe(false);
+        expect(removed.error?.data?.code).toBe('SUMMON_NOT_REMOVABLE');
+        expect(existsSync(plainRoot(home))).toBe(true);
       },
-      { seed: plantPlainExpert, pluginTrust: vi.fn(async (): Promise<boolean> => true) },
+      {
+        seed: (home: string): void => {
+          planted = home;
+          plantPlainExpert(home);
+        },
+        expertPackages: builtinPlus(() => [{ id: PLAIN_ID, root: plainRoot(planted) }]),
+      },
     );
   });
 
@@ -188,47 +189,10 @@ describe('summon.list 摆得出目录卡要的那几栏', () => {
     expect(entry.category).toBeUndefined();
   });
 
-  it('{ en, zh } 的字段读出中文，整条里一个 [object Object] 都没有', async () => {
-    const listed = await catalogOf();
-    const entry = entryOf(listed.teams, 'product-strategy-team');
-
-    expect(entry.displayName).toBe('产品战略团队');
-    expect(entry.profession).toBe('产品战略与管理');
-    /*
-     * 「schema 只收 string」若落成 `String(value)`，卡片上会是 `[object Object]`——
-     * 不抛异常、只在屏幕上现形。整条一起扫，因为漏的是哪一栏事先并不知道。
-     */
-    expect(JSON.stringify(entry)).not.toContain('object Object');
-  });
-
-  it('团队的名单带得出人名与职业，主理人排在第一位且认得出来', async () => {
-    const listed = await catalogOf();
-    const entry = entryOf(listed.teams, 'product-strategy-team');
-
-    expect(entry.members[0]).toEqual({
-      id: 'product-director',
-      expert: 'product-director',
-      displayName: '方向明',
-      profession: '产品舵手',
-      role: 'leader',
-      avatar: 'avatars/team-lead.png',
-    });
-    expect(entry.members).toContainEqual({
-      id: 'requirement-analyst',
-      expert: 'requirement-analyst',
-      displayName: '析客',
-      profession: '需求分析师',
-      role: 'member',
-      avatar: 'avatars/requirement-analyst.png',
-    });
-    // 主理人在名单里，而 `lead` 那一栏仍然指得到他——星标不必靠位置猜。
-    expect(entry.lead).toBe('product-director');
-  });
-
   it('单专家包的名单是空的——一位专家没有成员', async () => {
     const listed = await catalogOf();
 
-    expect(entryOf(listed.experts, 'ui-designer').members).toEqual([]);
+    expect(entryOf(listed.experts, 'ui-designer').members ?? []).toEqual([]);
   });
 });
 
@@ -246,7 +210,7 @@ describe('summon.list 摆得出目录卡要的那几栏', () => {
 describe('随仓预制那批的分类名不许各写各的', () => {
   it('分类取值来自一个小的闭集——多出一个拼法就红', async () => {
     const listed = await catalogOf();
-    const all = [...listed.experts, ...listed.teams];
+    const all = [...listed.experts, ...listed.groups];
     const categories = new Set(
       all.map((one) => one.category).filter((one): one is string => one !== undefined),
     );

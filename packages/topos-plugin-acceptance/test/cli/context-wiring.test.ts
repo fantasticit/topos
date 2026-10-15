@@ -15,7 +15,7 @@
  * ## 判据是结构化的码，不是文案
  *
  * 非交互模式下每条提醒会连它的 `code` 一起打印（`plain.ts` 的 `withDetail`）。
- * 断言落在 `context.pressure` 这个码上：文案改一次就得改一次用例，而"用户到底
+ * 断言落在 owner 那条提醒的码（`CONTEXT_PRESSURE_CODE`）上：文案改一次就得改一次用例，而"用户到底
  * 有没有被提醒"这件事不许改。
  */
 import fs from 'node:fs';
@@ -26,7 +26,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { runCli } from '@cli/cli.js';
 import { ENV_KEYS } from '@cli/commands/config.js';
 import { createInProcessConnector } from '@cli/commands/connect.js';
-import { ASSUMED_CONTEXT_WINDOW, CONTEXT_LIMIT_ASSUMED_CODE } from '@topos/plugin-context';
+import {
+  ASSUMED_CONTEXT_WINDOW,
+  CONTEXT_LIMIT_ASSUMED_CODE,
+  CONTEXT_PRESSURE_CODE,
+} from '@topos/plugin-context';
 
 import { fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
 import type { TempHome } from '@cli-test/fixtures/agent-home.js';
@@ -36,8 +40,8 @@ import {
 } from '../fixtures/cli-official-plugin-runtime.js';
 
 const FIXED_TS = 1_700_000_000_000;
-/** 视图事件里那个结构化的码（`view/translate.ts` 给的），也是本文件唯一的判据。 */
-const PRESSURE_CODE = 'context.pressure';
+/** owner 那条通用提示的码（命令行按 `notice` 的既有规矩打印它），也是本文件唯一的判据。 */
+const PRESSURE_CODE = CONTEXT_PRESSURE_CODE;
 
 const homes: TempHome[] = [];
 let plugins: OfficialPluginRuntimeFixture;

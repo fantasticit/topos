@@ -5,7 +5,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, it } from 'vitest';
 import { basicFilesForPush, runBasicChecksForPush } from './push-basic-checks.mjs';
-import { withoutGitRepositoryEnvironment } from './affected-tests.mjs';
+import {
+  scrubGitRepositoryEnvironment,
+  withoutGitRepositoryEnvironment,
+} from './affected-tests.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const directories: string[] = [];
@@ -196,4 +199,36 @@ it('两边均未超限但 rebase 自动合并成 517 行，真实入口在构建
   expect(result.stdout + result.stderr).not.toContain('pnpm 无法枚举工作区');
   expect(git(dir, 'status', '--porcelain')).toBe('');
   expect(readFileSync(path.join(dir, 'entry.js'), 'utf8')).toBe(combined);
+});
+
+/*
+ * pre-push 在钩子里运行，`GIT_DIR` 等指向主仓库；门禁入口原地剥掉它们，构建与测试子进程才不会
+ * 把合成仓库的 `git init` / `git config` 落到主仓库上（实测曾把主仓库改成 core.bare=true）。
+ */
+it('门禁入口原地剥掉钩子导出的仓库环境，子进程拿不到主仓库的 GIT_DIR', () => {
+  const decoy = mkdtempSync(path.join(tmpdir(), 'topos-git-env-'));
+  directories.push(decoy);
+  git(decoy, 'init', '--quiet');
+  const environment: Record<string, string | undefined> = {
+    ...env,
+    GIT_DIR: path.join(decoy, '.git'),
+    GIT_WORK_TREE: decoy,
+    GIT_INDEX_FILE: path.join(decoy, '.git', 'index'),
+    KEEP_ME: 'yes',
+  };
+  scrubGitRepositoryEnvironment(environment);
+  const synthetic = mkdtempSync(path.join(tmpdir(), 'topos-git-synthetic-'));
+  directories.push(synthetic);
+  execFileSync('git', ['init', '--quiet'], { cwd: synthetic, env: environment });
+  expect(environment.GIT_DIR).toBeUndefined();
+  expect(environment.KEEP_ME).toBe('yes');
+  // 合成仓库落在自己的目录里，诱饵仓库的配置一个字节不动。
+  expect(git(decoy, 'config', '--get', 'core.bare')).toBe('false');
+  expect(git(synthetic, 'rev-parse', '--show-toplevel')).toBe(
+    execFileSync('git', ['rev-parse', '--show-toplevel'], {
+      cwd: synthetic,
+      env,
+      encoding: 'utf8',
+    }).trim(),
+  );
 });

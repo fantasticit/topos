@@ -30,8 +30,7 @@
   "dependencies": {
     "@topos/core": "workspace:*",
     "@topos/plugin-contract": "workspace:*",
-    "@topos/plugin-node-api": "workspace:*",
-    "acorn": "8.18.0"
+    "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

@@ -1,24 +1,20 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from 'antd';
 
-import type { HostActions } from '@/app/composition/host-actions.js';
 import { PagePreviewPane } from '@/features/conversation/index.js';
-import type {
-  BackgroundProcessPort,
-  GuiRow,
-  TeamBoardData,
-} from '@/features/conversation/model/index.js';
-import { PreviewOverlay } from '@/features/library/index.js';
-import type { SummonPort } from '@/features/launchpad/application/index.js';
+import type { BackgroundProcessPort, GuiRow } from '@/features/conversation/model/index.js';
+import { FilePreviewPane } from '@/features/file-preview/index.js';
+import type { FileEntry } from '@/features/file-sources/index.js';
+import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
-import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import styles from '@/shared/ui/layout.module.css';
-import type { WorkItemView } from '@topos/core/protocol';
 
 import { ConversationMonitor } from './ConversationMonitor.js';
+import type { InspectorSectionsInput } from './InspectorSections.js';
 import { useSidebarBrowser, type SidebarBrowserState } from './use-sidebar-browser.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
+import type { DockPluginInfo } from '@/features/conversation/index.js';
 
 const WorkspaceFileBrowser = lazy(() =>
   import('@/features/workspaces/index.js').then(({ WorkspaceFileBrowser }) => ({
@@ -26,15 +22,11 @@ const WorkspaceFileBrowser = lazy(() =>
   })),
 );
 
-export type InspectorTabId = 'monitor' | 'agents' | 'files' | 'browser' | 'artifact';
+export type InspectorTabId = 'monitor' | 'files' | 'browser' | 'file-preview';
 
 type InspectorView = Pick<
   ReturnType<typeof useWorkspaceNavigation>,
-  | 'visiblePreview'
-  | 'visiblePage'
-  | 'dismissPagePreview'
-  | 'openTranscriptArtifact'
-  | 'setTranscriptPreview'
+  'visiblePreview' | 'visiblePage' | 'dismissPagePreview' | 'openFileEntry' | 'setTranscriptPreview'
 >;
 
 export interface ConversationInspectorState {
@@ -60,7 +52,6 @@ export function useConversationInspector(props: {
     | undefined;
   readonly view: InspectorView;
   readonly onOpenWorkspaceFiles: () => void;
-  readonly agentActivityAvailable: boolean;
 }): ConversationInspectorState {
   const compact = useCompactViewport();
   const [activeTab, setActiveTab] = useState<InspectorTabId>('monitor');
@@ -101,7 +92,7 @@ export function useConversationInspector(props: {
   useEffect(() => {
     if (artifactOpen) {
       setRequestedVisible(true);
-      setActiveTab('artifact');
+      setActiveTab('file-preview');
     }
   }, [artifactOpen, props.sessionId, props.view.visiblePreview?.id]);
   useEffect(() => {
@@ -109,12 +100,11 @@ export function useConversationInspector(props: {
       activeTab === 'monitor' ||
       activeTab === 'files' ||
       activeTab === 'browser' ||
-      (activeTab === 'agents' && props.agentActivityAvailable) ||
-      (activeTab === 'artifact' && artifactOpen);
+      (activeTab === 'file-preview' && artifactOpen);
     if (!activeExists) {
       setActiveTab('monitor');
     }
-  }, [activeTab, artifactOpen, props.agentActivityAvailable]);
+  }, [activeTab, artifactOpen]);
   const close = useCallback(() => {
     setRequestedVisible(false);
     props.workspaceFiles?.onClose();
@@ -171,9 +161,6 @@ export function ConversationInspector(props: {
   readonly sessionId: string | null;
   readonly paneRef: (node: HTMLDivElement | null) => void;
   readonly rows: readonly GuiRow[];
-  readonly tree: readonly WorkItemView[];
-  readonly summon?: SummonPort | undefined;
-  readonly board: TeamBoardData;
   readonly background?: BackgroundProcessPort | undefined;
   readonly workspaceFiles:
     | {
@@ -184,10 +171,11 @@ export function ConversationInspector(props: {
       }
     | undefined;
   readonly view: InspectorView;
-  readonly library: readonly LibraryRow[];
-  readonly actions?: HostActions | undefined;
+  readonly files: readonly FileEntry[];
+  readonly fileActions: Pick<ConversationFilePorts, 'canReveal' | 'reveal'>;
   readonly onOpenExternally?: ((url: string) => void) | undefined;
-  readonly agentActivity?: ReactNode;
+  readonly sections?: InspectorSectionsInput | undefined;
+  readonly activityPlugins?: DockPluginInfo | undefined;
 }) {
   const tabs: InspectorTab[] = [
     {
@@ -196,20 +184,16 @@ export function ConversationInspector(props: {
       panel: (
         <ConversationMonitor
           rows={props.rows}
-          tree={props.tree}
-          library={props.library}
+          files={props.files}
           sessionId={props.sessionId}
-          summon={props.summon}
-          board={props.board}
           background={props.background}
-          onOpenArtifact={props.view.openTranscriptArtifact}
+          onOpenFile={props.view.openFileEntry}
+          sections={props.sections}
+          {...(props.activityPlugins === undefined ? {} : { plugins: props.activityPlugins })}
         />
       ),
     },
   ];
-  if (props.agentActivity !== undefined) {
-    tabs.push({ id: 'agents', label: 'Agent 活动', panel: props.agentActivity });
-  }
   tabs.push({
     id: 'files',
     label: '工作区文件',
@@ -234,13 +218,19 @@ export function ConversationInspector(props: {
   if (props.view.visiblePreview !== null) {
     const item = props.view.visiblePreview;
     tabs.push({
-      id: 'artifact',
+      id: 'file-preview',
       label: '文件预览',
       panel: (
-        <PreviewOverlay
+        <FilePreviewPane
           item={item}
-          metadata={props.library.find((row) => row.id === item.id)}
-          {...(props.actions ? { onReveal: props.actions.revealArtifact } : {})}
+          metadata={previewMetaOf(
+            props.files.find((entry) => entry.owner === item.owner && entry.id === item.id),
+          )}
+          onReveal={
+            props.fileActions.canReveal(item.owner)
+              ? () => void props.fileActions.reveal(item)
+              : undefined
+          }
           onClose={() => props.view.setTranscriptPreview(null)}
         />
       ),
@@ -298,4 +288,16 @@ export function ConversationInspector(props: {
       </div>
     </div>
   );
+}
+
+/** 预览栏头部那一行：来源给了大小与时间才摆（类型文字也由来源给）。 */
+function previewMetaOf(entry: FileEntry | undefined) {
+  return entry === undefined || entry.bytes === undefined || entry.mediaType === undefined
+    ? undefined
+    : {
+        typeLabel: entry.typeLabel,
+        bytes: entry.bytes,
+        updatedAt: entry.updatedAt,
+        mediaType: entry.mediaType,
+      };
 }
