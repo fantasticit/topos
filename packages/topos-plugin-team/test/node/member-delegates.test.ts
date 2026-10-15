@@ -313,7 +313,7 @@ describe('名单上那句「谁在跑它」', () => {
         runtime: { kind: 'local-cli', provider: 'codex', command: '/secret/location/cli' },
       } as Partial<AgentProfile>),
     );
-    expect(local).toBe('本机 Codex · /opt/code/project');
+    expect(local).toBe('本机 Codex，工作目录 /opt/code/project');
     expect(local).not.toContain('/secret/location');
   });
 });

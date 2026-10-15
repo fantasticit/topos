@@ -1,12 +1,15 @@
 import type { AgentConfig } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
+import { SUBAGENT_CONFIG_KEY } from '@topos/plugin-subagent';
+
 import {
   TEAM_ADMIN_CONFIG_KEY,
   TEAM_ADMIN_PROMPT_FLAG,
   TEAM_CONFIG_KEY,
   TEAM_MEMBER_PROMPT_FLAG,
   TEAM_PROMPT_FLAG,
+  TEAM_SUBAGENT_PROMPT_FLAG,
 } from '@/runtime.js';
 import { TeamPromptProjectionError, teamRunContribution } from '@/run-contribution.js';
 
@@ -29,6 +32,7 @@ function attachmentContext(extensions: Readonly<Record<string, unknown>>) {
           [TEAM_PROMPT_FLAG]: false,
           [TEAM_MEMBER_PROMPT_FLAG]: false,
           [TEAM_ADMIN_PROMPT_FLAG]: false,
+          [TEAM_SUBAGENT_PROMPT_FLAG]: false,
         },
         vars: { retainedVar: '保留' },
       },
@@ -39,12 +43,21 @@ function attachmentContext(extensions: Readonly<Record<string, unknown>>) {
 describe('Team 运行提示投影', () => {
   it.each([
     {
+      // 带着团队时管理面即使残留在配置里也不投影：换团队是用户在界面上做的事。
       name: 'leader',
       extensions: {
         [TEAM_CONFIG_KEY]: { actor: { team: config.name, role: 'leader' }, config },
         [TEAM_ADMIN_CONFIG_KEY]: {},
       },
-      flags: { leader: true, member: false, admin: true },
+      flags: { leader: true, member: false, admin: false, subagent: false },
+    },
+    {
+      name: 'leader-with-subagent',
+      extensions: {
+        [TEAM_CONFIG_KEY]: { actor: { team: config.name, role: 'leader' }, config },
+        [SUBAGENT_CONFIG_KEY]: {},
+      },
+      flags: { leader: true, member: false, admin: false, subagent: true },
     },
     {
       name: 'member',
@@ -54,18 +67,24 @@ describe('Team 运行提示投影', () => {
           config,
         },
         [TEAM_ADMIN_CONFIG_KEY]: {},
+        [SUBAGENT_CONFIG_KEY]: {},
       },
-      flags: { leader: false, member: true, admin: false },
+      flags: { leader: false, member: true, admin: false, subagent: false },
     },
     {
       name: 'admin',
-      extensions: { [TEAM_ADMIN_CONFIG_KEY]: {} },
-      flags: { leader: false, member: false, admin: true },
+      extensions: { [TEAM_ADMIN_CONFIG_KEY]: { roster: { teams: ['审阅团队'], experts: [] } } },
+      flags: { leader: false, member: false, admin: true, subagent: false },
     },
-    { name: 'unselected', extensions: {}, flags: { leader: false, member: false, admin: false } },
+    {
+      name: 'unselected',
+      extensions: {},
+      flags: { leader: false, member: false, admin: false, subagent: false },
+    },
   ])('原子投影 $name 的角色标志与团队变量', async ({ extensions, flags }) => {
     const contribution = teamRunContribution();
     const attachment = await contribution.attach?.(attachmentContext(extensions));
+    const roster = (extensions[TEAM_ADMIN_CONFIG_KEY] as { roster?: { teams: string[] } })?.roster;
 
     expect(attachment?.config.promptContext).toEqual({
       flags: {
@@ -73,13 +92,16 @@ describe('Team 运行提示投影', () => {
         [TEAM_PROMPT_FLAG]: flags.leader,
         [TEAM_MEMBER_PROMPT_FLAG]: flags.member,
         [TEAM_ADMIN_PROMPT_FLAG]: flags.admin,
+        [TEAM_SUBAGENT_PROMPT_FLAG]: flags.subagent,
       },
       vars: {
         retainedVar: '保留',
         teamName: TEAM_CONFIG_KEY in extensions ? config.name : '',
         teamCharter: TEAM_CONFIG_KEY in extensions ? config.charter : '',
         teamMemberCharter: TEAM_CONFIG_KEY in extensions ? config.memberCharter : '',
-        teamMembers: TEAM_CONFIG_KEY in extensions ? '- 审阅员 —— reviewer' : '',
+        teamMembers: TEAM_CONFIG_KEY in extensions ? '- 审阅员 —— reviewer；不可写；内置成员' : '',
+        teamAdminTeams: roster === undefined ? '（尚未登记）' : roster.teams.join(' / '),
+        teamAdminExperts: '（尚未登记）',
       },
     });
     await attachment?.ready?.({ tools: [] }, attachment.config as AgentConfig);

@@ -64,9 +64,7 @@ function assertMemberName(value: string): string {
     throw invalid('有一个没有名字的成员');
   }
   if (/[:[\]]/.test(trimmed) || /[\r\n]/.test(trimmed)) {
-    throw invalid(
-      `成员名 ${JSON.stringify(value)} 里有冒号、方括号或换行——那正是成员行的分隔符与标记`,
-    );
+    throw invalid(`成员名 ${JSON.stringify(value)} 不得含冒号、方括号或换行`);
   }
   return trimmed;
 }
@@ -106,21 +104,17 @@ function charterRejection(config: TeamConfig, line: string): string | undefined 
     return undefined;
   }
   if (isTeamSectionTitle(heading.title)) {
-    return (
-      `团队 ${config.name} 的团章里有一行「${line.trim()}」，而「${heading.title}」是配置的章节名——` +
-      `把它删掉：章节标题由配置自己写，团章只要正文`
-    );
+    return `团队 ${config.name} 的团章里有一行「${line.trim()}」，而「${heading.title}」是配置的章节名；把它删掉，团章只要正文`;
   }
   return heading.level === 2
-    ? `团队 ${config.name} 的团章里有二级标题（${line.trim()}）——它与一个新章节在词法上是同一件事，` +
-        `写出去就读不回来了。改用三级标题或去掉井号。`
+    ? `团队 ${config.name} 的团章里有二级标题（${line.trim()}）；改用三级标题或去掉井号`
     : undefined;
 }
 
 function charterOf(config: TeamConfig): string {
   const charter = config.charter.trim();
   if (charter === '') {
-    throw invalid(`团队 ${config.name} 的团章是空的；它是全团唯一的共享真相，不能缺`);
+    throw invalid(`团队 ${config.name} 的团章是空的；charter 必须有正文`);
   }
   for (const line of charter.split(/\r?\n/)) {
     const rejection = charterRejection(config, line);
@@ -160,8 +154,7 @@ function textListLine(key: string, values: readonly string[] | undefined, name: 
     assertSingleLine(value, `团队 ${name} 的 ${key} 里的一项`);
     if (value.includes(',')) {
       throw invalid(
-        `团队 ${name} 的 ${key} 里有一项带逗号（${JSON.stringify(value)}）——逗号是这张表的分隔符，` +
-          `写出去会被劈成两条`,
+        `团队 ${name} 的 ${key} 里有一项带逗号（${JSON.stringify(value)}）；每一项不得含逗号`,
       );
     }
   }
@@ -187,8 +180,8 @@ function memberAttrs(member: TeamMember, team: string): string {
       const trimmed = value.trim();
       if (trimmed === '' || /[[\]\r\n]/.test(trimmed)) {
         throw invalid(
-          `团队 ${team} 的成员 ${member.name} 的${key} ${JSON.stringify(value)} 写不出去：` +
-            `它是空的，或带了方括号 / 换行——而那正是成员行属性的分隔符`,
+          `团队 ${team} 的成员 ${member.name} 的${key} ${JSON.stringify(value)} 不合法：` +
+            `不得为空，不得含方括号或换行`,
         );
       }
       return ` [${key}${TEAM_MEMBER_ATTR_SEPARATOR}${trimmed}]`;

@@ -276,7 +276,13 @@ describe('团队管理面：还没有团队时也要在，成员身份下一个�
     expect([made.ok, team.ok], `${made.output} | ${team.output}`).toEqual([true, true]);
   });
 
-  it('团长照常有——禁的是成员，不是团队里不许换人', async () => {
+  /**
+   * **带着团队的团长也没有。** 从前团长照常有（「禁的是成员，不是团队里不许换人」），
+   * 于是 `64-team-admin.md`（教何时组队、怎么召集）与 `68-team.md`（禁止重新判断是否
+   * 需要团队）同一轮进提示词，工具表里又真有 `team_start`——团队在用户发消息前已经选定，
+   * 换团队是用户在界面上做的事。判据与 `teamPromptFlags` 的 `teamAdmin` 同一个。
+   */
+  it('带着团队的团长也没有——换团队是用户在界面上做的事，不是团长的', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
 
     const names = createToolSuite(fixture.run, leaderConfig({ admin: ADMIN })).tools.map(
@@ -284,6 +290,10 @@ describe('团队管理面：还没有团队时也要在，成员身份下一个�
     );
 
     for (const name of TEAM_ADMIN_TOOL_NAMES) {
+      expect(names).not.toContain(name);
+    }
+    // 对照：黑板照常在，证明这确实是一次带着团队的装配。
+    for (const name of TEAM_TOOL_NAMES) {
       expect(names).toContain(name);
     }
   });

@@ -81,7 +81,7 @@ export function memberRuntimeLabelOf(profile: AgentProfile): string | undefined 
     return undefined;
   }
   const product = `本机 ${localLabelOf(profile.runtime.provider)}`;
-  return profile.workdir === undefined ? product : `${product} · ${profile.workdir}`;
+  return profile.workdir === undefined ? product : `${product}，工作目录 ${profile.workdir}`;
 }
 
 const TAIL_LIMIT = 400;
