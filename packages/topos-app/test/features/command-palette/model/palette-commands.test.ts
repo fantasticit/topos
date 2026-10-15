@@ -69,15 +69,22 @@ describe('命令表', () => {
       ...base,
       pluginsOrder: 50,
       primaryRoutes: [
-        { id: 'files', title: '文件', order: 0 },
-        { id: 'skills', title: '技能', order: 100 },
-        { id: 'agents', title: '智能体', order: 200 },
-        { id: 'jobs', title: '定时', order: 300 },
+        { id: 'first-nav', title: '文件', order: 0 },
+        { id: 'second-nav', title: '技能', order: 100 },
+        { id: 'third-nav', title: '智能体', order: 200 },
+        { id: 'fourth-nav', title: '定时', order: 300 },
       ],
     })
       .filter((item) => item.action.type === 'route')
       .map((item) => (item.action.type === 'route' ? item.action.route : ''));
-    expect(routes).toEqual(['workspaces', 'files', 'plugins', 'skills', 'agents', 'jobs']);
+    expect(routes).toEqual([
+      'workspaces',
+      'first-nav',
+      'plugins',
+      'second-nav',
+      'third-nav',
+      'fourth-nav',
+    ]);
   });
 
   it('命令一律属于命令那一类，不混进别的分组', () => {

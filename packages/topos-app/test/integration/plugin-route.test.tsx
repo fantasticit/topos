@@ -148,10 +148,10 @@ describe('侧栏一级入口顺序', () => {
     const view = render(
       <AppSidebar
         additionalNav={[
-          { id: 'files', title: '文件', icon: null, primary: true, order: 0 },
-          { id: 'skills', title: '技能', icon: null, primary: true, order: 100 },
-          { id: 'agents', title: '智能体', icon: null, primary: true, order: 200 },
-          { id: 'jobs', title: '定时', icon: null, primary: true, order: 300 },
+          { id: 'first-nav', title: '文件', icon: null, primary: true, order: 0 },
+          { id: 'second-nav', title: '技能', icon: null, primary: true, order: 100 },
+          { id: 'third-nav', title: '智能体', icon: null, primary: true, order: 200 },
+          { id: 'fourth-nav', title: '定时', icon: null, primary: true, order: 300 },
         ]}
         state={sidebarState('launchpad')}
         dispatch={vi.fn()}
@@ -163,7 +163,7 @@ describe('侧栏一级入口顺序', () => {
       [...view.container.querySelectorAll('[data-nav]')].map((node) =>
         node.getAttribute('data-nav'),
       ),
-    ).toEqual(['new', 'files', 'catalog', 'skills', 'agents', 'jobs']);
+    ).toEqual(['new', 'first-nav', 'catalog', 'second-nav', 'third-nav', 'fourth-nav']);
   });
 });
 
