@@ -3,6 +3,7 @@ import path from 'node:path';
 import { externalInputContribution } from '@topos/plugin-node-api';
 
 import { workspaceSkillSource } from './runtime.js';
+import { readDisabledSkills } from './state.js';
 import { SKILL_FILE_NAME } from './source.js';
 
 const MAX_SKILLS = 8;
@@ -19,6 +20,7 @@ export const skillExternalInput = externalInputContribution({
       throw new Error(`一次最多引用 ${String(MAX_SKILLS)} 份技能，请分批发送。`);
     }
     const source = workspaceSkillSource(owner.workspace);
+    const disabled = await readDisabledSkills(owner.workspace.process.docs, owner.workspace.userId);
     const replacements: { start: number; end: number; replacement: string }[] = [];
     for (const matched of matches) {
       const id = matched[1]!;
@@ -27,6 +29,9 @@ export const skillExternalInput = externalInputContribution({
         throw new Error(
           `没有找到名为 ${id} 的技能。它可能尚未安装，或名称已经变更；请在「插件」页的「技能」里确认后重新发送。`,
         );
+      }
+      if (disabled.has(id)) {
+        throw new Error(`技能“${id}”已停用，无法引用。请在「插件」页的「技能」页签中启用后重试。`);
       }
       replacements.push({
         start: matched.index,
