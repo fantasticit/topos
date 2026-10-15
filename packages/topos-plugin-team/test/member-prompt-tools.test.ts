@@ -17,7 +17,11 @@ import type { AgentConfig } from '@core/composition/agent';
 import type { ResolvedExpert } from '@core/expert/types';
 import { createNodePromptFileSystem } from '@core/node/prompt-fs';
 import { assemblePrompt, loadPromptSections, type PromptContext } from '@core/prompt';
-import { SUBAGENT_PROMPT_FLAG, subagentPromptDir } from '@topos/plugin-subagent';
+import {
+  SUBAGENT_ASK_PROMPT_FLAG,
+  SUBAGENT_PROMPT_FLAG,
+  subagentPromptDir,
+} from '@topos/plugin-subagent';
 import { WORK_CATALOG_PROMPT_FLAG, WORK_TOOL_NAMES, workPromptDir } from '@topos/plugin-work';
 
 import { memberAgentConfig } from '@/member';
@@ -74,6 +78,7 @@ function leaderBase(): AgentConfig {
       flags: {
         ...promptFlagsOf({}),
         [SUBAGENT_PROMPT_FLAG]: true,
+        [SUBAGENT_ASK_PROMPT_FLAG]: true,
         [WORK_CATALOG_PROMPT_FLAG]: true,
         ...teamPromptFlags({ extensions }),
       },
@@ -122,7 +127,8 @@ describe('成员提示词里点到的工具 ⊆ 成员工具表', () => {
 
   it.each([
     { name: '只读白名单', toolNames: ['Read'] },
-    { name: '白名单里有工作项工具', toolNames: ['Read', WORK_TOOL_NAMES[0]] },
+    { name: '白名单里只有部分工作项工具', toolNames: ['Read', WORK_TOOL_NAMES[0]] },
+    { name: '白名单覆盖整套工作项工具', toolNames: ['Read', ...WORK_TOOL_NAMES] },
   ])('$name：成员装出的提示词里每个工具名都在它的工具表里', async ({ toolNames }) => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
     const base = leaderBase();
@@ -141,6 +147,7 @@ describe('成员提示词里点到的工具 ⊆ 成员工具表', () => {
     const config = memberAgentConfig(base, TEAM.members[0] as never, expertOf(['Read']), {});
 
     expect(config.promptContext?.flags?.[SUBAGENT_PROMPT_FLAG]).toBe(false);
+    expect(config.promptContext?.flags?.[SUBAGENT_ASK_PROMPT_FLAG]).toBe(false);
     expect(base.promptContext?.flags?.[SUBAGENT_PROMPT_FLAG]).toBe(true);
   });
 });

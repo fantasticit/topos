@@ -59,6 +59,7 @@ import {
 } from './protocol/member-frames.js';
 import {
   SUBAGENT_CONFIG_KEY,
+  SUBAGENT_ASK_PROMPT_FLAG,
   SUBAGENT_PROMPT_FLAG,
   SUBAGENT_TOOL_NAMES,
 } from '@topos/plugin-subagent';
@@ -489,8 +490,9 @@ export function memberAgentConfig(
      *
      *  - 子代理：`subagent_*` 在上面被剔掉了，而 `plugin.topos_plugin_subagent` 是插件在场
      *    即真的合成标志——不覆盖，`66-subagent.md` 会照常教成员去派一件它没有的工具。
-     *  - 工作项：白名单里一件 `work_*` 都没有时，`50-work.md` / `51-approval.md` 讲的全是
-     *    它调不到的工具（`69-team-member.md` 也明说成员不管工作项）。
+     *  - 工作项：`50-work.md` / `51-approval.md` 点到的是整套 `work_*`，白名单只给了其中
+     *    几件时节里仍会教成员调它没有的那几件，所以只有白名单覆盖整套时才渲染
+     *    （`69-team-member.md` 也明说成员不管工作项）。
      *
      * 这两枚标志在派生配置里直接改是合法的：`agent-contributions.ts` 那道「只能给自己声明
      * 的标志赋值」校验只拦运行贡献的 `materialize`，派生运行不经过它。
@@ -501,9 +503,11 @@ export function memberAgentConfig(
         ...base.promptContext?.flags,
         ...teamPromptFlags({ extensions }),
         [SUBAGENT_PROMPT_FLAG]: false,
+        // 成员不派子代理，派发前确认那一节也随之关掉。
+        [SUBAGENT_ASK_PROMPT_FLAG]: false,
         [WORK_CATALOG_PROMPT_FLAG]:
           base.promptContext?.flags?.[WORK_CATALOG_PROMPT_FLAG] === true &&
-          allowed.some((name) => (WORK_TOOL_NAMES as readonly string[]).includes(name)),
+          WORK_TOOL_NAMES.every((name) => allowed.includes(name)),
       },
     },
     /*
