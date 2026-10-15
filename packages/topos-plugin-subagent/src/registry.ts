@@ -504,7 +504,7 @@ async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> 
     (error: unknown) =>
       settleEntry(ctx, entry, {
         ok: false,
-        reason: `专家执行时出错：${messageOf(error)}。本次执行没有产出结果，可重新发起该任务。`,
+        reason: `专家执行时出错：${messageOf(error)}。本次执行没有产出结果。`,
       }),
   );
   // 后台启动不等待结算；观察拒绝以免退出进程，原 Promise 仍向中断调用者传播错误。

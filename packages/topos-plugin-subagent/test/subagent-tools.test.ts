@@ -27,6 +27,8 @@ import { applyWorkOperation } from '@topos/plugin-work';
 import { createWorkStore } from '@topos/plugin-work';
 import type { WorkStore } from '@topos/plugin-work';
 
+import { DISPATCH_CONFIRM_WORDS } from './support/dispatch-words';
+
 /** 本组用例不关心专家清单；`subagent_experts` 有自己的用例文件。 */
 const NO_EXPERTS = { list: async () => [], load: async () => null };
 
@@ -164,12 +166,17 @@ describe('subagent_start', () => {
     expect(noExpert.code).toBe('invalid-input');
   });
 
-  it('工具描述里写着那条判据——模型看得见才算数', async () => {
+  /**
+   * **没有确认闸的装配里，描述一个字都不提确认。** 这段话按「有没有 `ask`」追加——
+   * 对一个没人会来确认的部署说「用户会当场确认」，模型会等一个不会来的人。
+   * 有 `ask` 的那一半在 `subagent-dispatch-confirm.test.ts` 里，两条共用同一张词表。
+   */
+  it('不给 ask 时，subagent_start 的描述不提确认闸', async () => {
     const tools = await makeTools();
 
-    // "输入输出比超过十比一才值得"是子代理唯一的成立条件；
-    // 只写在设计文档里、不写进描述里，模型不会知道。
-    expect(tools.start.description).toContain('十比一');
+    expect(DISPATCH_CONFIRM_WORDS.filter((word) => tools.start.description.includes(word))).toEqual(
+      [],
+    );
   });
 });
 

@@ -360,7 +360,7 @@ export function createChildSessionStarter(
            */
           reason:
             `专家执行时出错：${error instanceof Error ? error.message : String(error)}。` +
-            '本次执行没有产出结果，可重新发起该任务。',
+            '本次执行没有产出结果。',
         };
       } finally {
         run.dispose();

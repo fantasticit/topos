@@ -47,6 +47,15 @@ export const SUBAGENT_PROMPT_ID = 'subagent';
 export const SUBAGENT_PROMPT_FLAG = pluginPromptFlag(SUBAGENT_PLUGIN_ID);
 
 /**
+ * 「派发前要过用户确认」的动态标志（`67-subagent-ask.md` 的 `when`）。
+ *
+ * 由本插件在提示词贡献上声明（`plugin.ts` 的 `flagNames`），在运行附件里赋值
+ * （`subagentRunContribution().attach`）。判据与建工具时有没有确认闸是**同一个字段**
+ * （`SubagentConfig.ask`）：那一小节说「用户会当场确认」，就必须真有人会来确认。
+ */
+export const SUBAGENT_ASK_PROMPT_FLAG = 'subagentAsk';
+
+/**
  * 本次运行的子代理面配置。**不给这个键即整块不装**——多一个执行世界就多一份沙箱策略、
  * 多一套成本，那是部署方要显式选择的东西。
  *
@@ -147,7 +156,7 @@ export function subagentAgentExtension(): AgentExtension {
 }
 
 /**
- * 本包自带的提示词节所在目录（`66-subagent.md`）。
+ * 本包自带的提示词节所在目录（`66-subagent.md` 与 `67-subagent-ask.md`）。
  *
  * 从本模块位置回推包根：`src/` 与 `dist/` 到包根都是一级，源码跑测试与产物跑生产
  * 因此指向同一个 `prompts/`。
@@ -170,14 +179,21 @@ export function subagentPromptDir(): { readonly dir: string; readonly origin: Se
 }
 
 /**
- * 本包那一个提示词标志的**唯一翻译处**，与 core 的 `promptFlagsOf` 同一形态。
+ * 本包两个提示词标志的**唯一翻译处**，与 core 的 `promptFlagsOf` 同一形态。
  *
  * 让组合根自己写 `{ subagent: config.subagent !== undefined }` 的话，两个宿主各写一遍，
  * 而"装了却没给标志"的后果是整份系统提示词装不出来（`UNKNOWN_FLAG`），
  * "给了标志却没装"的后果更坏——提示词里教模型用三个它手上没有的工具。
+ *
+ * 确认闸那一个读的是 `ask` 字段本身：`suite.ts` 把同一个字段递给 `createSubagentTools`，
+ * 工具按它决定问不问用户。两处读同一个字段，提示词与行为就不会一真一假。
  */
 export function subagentPromptFlags(config: SubagentHostConfig): Readonly<Record<string, boolean>> {
-  return { [SUBAGENT_PROMPT_FLAG]: subagentConfigOf(config) !== undefined };
+  const own = subagentConfigOf(config);
+  return {
+    [SUBAGENT_PROMPT_FLAG]: own !== undefined,
+    [SUBAGENT_ASK_PROMPT_FLAG]: own?.ask !== undefined,
+  };
 }
 
 /** 本包那一节要插值的变量名。**这一节只报数，不报名单**（见下）。 */
@@ -201,13 +217,13 @@ export const EXPERT_ROSTER_VAR = 'expertRoster';
  *
  * 数由组合根从工作区级的专家来源数——本包不认识工作区。
  *
- * **兜底说的是状态本身，不是编一个数字。** 「本次装配没有报数」与「有 0 位专家」是
- * 两件事，而后者会让模型直接放弃派人。判据落在"不是一个数"上。
+ * **兜底说的是状态本身，不是编一个数字。** 「数量未知」与「有 0 位专家」是两件事，
+ * 而后者会让模型直接放弃派人。判据落在"不是一个数"上。兜底里也不许出现「装配」
+ * 这类只有开发者才有上下文的词——模型据此做不出任何不同的下一步。
  */
 export function subagentPromptVars(expertCount?: number): Readonly<Record<string, string>> {
   return {
-    [EXPERT_ROSTER_VAR]:
-      expertCount === undefined ? '本次装配没有报数' : `${String(expertCount)} 位`,
+    [EXPERT_ROSTER_VAR]: expertCount === undefined ? '数量未知' : `${String(expertCount)} 位`,
   };
 }
 
@@ -249,26 +265,41 @@ export function subagentRunContribution(): PluginRunContribution {
         throw new Error('子代理运行需要 Work 提供当前生命周期。');
       }
       const seed = subagentRunSeedOf(context.config);
+      const config = {
+        ...context.config,
+        extensions: {
+          ...context.config.extensions,
+          [SUBAGENT_CONFIG_KEY]: {
+            ...seed,
+            lifecycleId: work.lifecycleId,
+            newId: () => randomUUID(),
+            ask: context.input,
+            ...(context.config.maxTurns === undefined ? {} : { maxTurns: context.config.maxTurns }),
+            ...(context.config.maxToolFailures === undefined
+              ? {}
+              : { maxToolFailures: context.config.maxToolFailures }),
+            ...(context.config.maxRetryableFailures === undefined
+              ? {}
+              : { maxRetryableFailures: context.config.maxRetryableFailures }),
+          } satisfies SubagentConfig,
+        },
+      };
+      /*
+       * **确认闸的标志在这里赋值，不在 `materialize`**：物化阶段的上下文没有应答通道
+       * （`PluginRunContext` 没有 `input`），而标志的判据就是上面那个 `ask` 字段——
+       * 从刚拼好的配置里读，与工具面读的是同一份。团队插件的 `run-contribution.ts`
+       * 是同一形态。
+       */
       return {
         config: {
-          ...context.config,
-          extensions: {
-            ...context.config.extensions,
-            [SUBAGENT_CONFIG_KEY]: {
-              ...seed,
-              lifecycleId: work.lifecycleId,
-              newId: () => randomUUID(),
-              ask: context.input,
-              ...(context.config.maxTurns === undefined
-                ? {}
-                : { maxTurns: context.config.maxTurns }),
-              ...(context.config.maxToolFailures === undefined
-                ? {}
-                : { maxToolFailures: context.config.maxToolFailures }),
-              ...(context.config.maxRetryableFailures === undefined
-                ? {}
-                : { maxRetryableFailures: context.config.maxRetryableFailures }),
-            } satisfies SubagentConfig,
+          ...config,
+          promptContext: {
+            ...config.promptContext,
+            flags: {
+              ...config.promptContext?.flags,
+              [SUBAGENT_ASK_PROMPT_FLAG]:
+                subagentPromptFlags(config)[SUBAGENT_ASK_PROMPT_FLAG] === true,
+            },
           },
         },
         close() {},
