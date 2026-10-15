@@ -1,0 +1,105 @@
+# 任务
+
+每一包一个 worktree、一条分支、一个 PR；顺序按依赖排。每条改动都走 Red → Green →
+Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重复句闸」先红。
+
+## 1. 守卫先行（`@topos/core`、`tools/eslint-plugin-topos`）
+
+- [x] 1.1 `when` 取反已存在（`!标志`）；**不加段落级条件语法**（`section.ts:261` 既有裁决），
+      条件句一律拆成独立小节文件
+- [ ] 1.2 `prompt-vars.ts`：加 `{{tomorrow}}`；`{{runtimeInventory}}` 把说明文字收进变量
+- [ ] 1.3 装配矩阵用例：能力块开关 × 角色，断言提示词里的工具名都在工具表里、节引用都存在
+- [ ] 1.4 ESLint 规则 `no-internal-jargon-in-model-text`（词表住在规则里）
+- [ ] 1.5 重复句闸与体量闸（总 ≤ 24KB，单节 ≤ 4KB）
+- [ ] 1.6 变异检验：删掉任一装配条件，1.3 必须红；记录红了几条
+
+## 2. 提示词节改字（按包分 PR，依赖 1）
+
+- [ ] 2.1 core 八节 + host `05-persona.md`（design §1.3 前九条）
+- [ ] 2.2 work 两节；`51-approval.md` 按代码事实重写
+- [ ] 2.3 wiki、skills、memory（memory 只去硬换行）
+- [ ] 2.4 automation：节改字 + `automation-templates.ts` 全部模板改自足指令、`weekday` 0..6、
+      加「模板全部通过校验」用例 + schema 拆 `CREATE_OPTIONAL_FIELDS` / `UPDATE_OPTIONAL_FIELDS`
+- [ ] 2.5 subagent：节改字 + `expertRoster` 兜底 + `subagentAsk` 标志 + 工具描述去「十比一」
+- [ ] 2.6 team：`teamAdmin` 与 `teamLeader` 互斥；`blackboard_write` 按角色出描述；三节改字；
+      名单渲染自解释；`team_list` 或名单进节（择一，记裁决）
+- [ ] 2.7 workflow：`{{workflowRoster}}`；工具描述改四标记的真实效力
+- [ ] 2.8 artifact：节改字；`contents` / `name` 描述按 draft / publish 分开；回执压缩
+- [ ] 2.9 context：70 节第二段并入 `blob_read` 截断附注
+- [ ] 2.10 external-agent：反引号、硬换行；`agent` / `project` / `task_id` 参数补描述；
+      授权被拒返回明确失败文本
+
+## 3. 工具描述与回执（依赖 1）
+
+- [ ] 3.1 core：`request.ts` 前缀；`pipeline.ts:220`；`fs-read.ts` runtime 描述；
+      `fs-write` / `fs-edit` / `fs-scope` 的 `scope` 按可写根有无进 schema；`bash.ts`
+      PowerShell 描述压缩与「不存在」改「不是 PowerShell 命令」；`guard.ts` /
+      `runtime-access.ts` 拒绝文本只留事实；审批 `reason` 拆 `modelText` / `userText`；
+      `researcher.json`、`reviewer.json`、`chief-editor.json`
+- [ ] 3.2 work / team / workflow：`toolFailure` 文本删理由；删「改派」「重新指派」；
+      操作名改可调用形态；`admin-tools.ts` 冒号说明与回执
+- [ ] 3.3 subagent：删「中断」；`start` 回执压缩；`registry.ts:485` 删「可重新发起」
+- [ ] 3.4 skill：`install-tool.ts` 落点与来源三处统一；`tool.ts` 删「系统提示词里没有」；
+      `install.ts:267` 删「显式覆盖」；`create-topos-plugin/SKILL.md` 按 design §1.4 压缩
+      与纠错；`create-desktop-pet/SKILL.md:161` 改为告知用户
+- [ ] 3.5 wiki：`layout.ts` 缺省 SCHEMA 开头；`wiki_organize` 描述写明判据；`tools.ts:110`
+      删「拿不到模型」
+- [ ] 3.6 memory：检索结果行带来源；`scope` 四值解释；`limit` 缺省与截断提示；`:287` 改措辞
+- [ ] 3.7 app-theme、image-*、desktop-pet、mcp、connectors、host：按审查清单逐条
+      （回执复用确认问句；「插件页」在命令行宿主下的措辞；`weixin` 附件失败不当用户消息；
+      `connector_send` 描述与包裹文本只留一种说法；MCP `instructions` 并进工具描述）
+
+## 4. MCP 按需加载（`@topos/plugin-mcp`、两个组合根）
+
+- [ ] 4.1 `McpServerConfig.toolLoading`，缺省 `deferred`；配置读写与迁移（旧配置视为 deferred）
+- [ ] 4.2 `selectionOf` 对 deferred 服务器返回入口工具 `mcp_<serverId>`
+- [ ] 4.3 入口工具调用：展开、返回定义摘要、落 `topos.mcp.tools-expanded` 事件
+- [ ] 4.4 下一步工具表从日志展开事件推导；重放用例：重建每一步的工具表与当时一致
+- [ ] 4.5 界面：服务器卡片「工具加载」一格——先出 UX 初稿写进本 change，再实现
+- [ ] 4.6 变异检验：删掉事件落盘，重放用例必须红
+
+## 5. `@topos/plugin-web`
+
+- [ ] 5.1 新包骨架、`CAPABILITY_BLOCKS` 一格（`models: [WEB_SEARCH_MODEL_SLOT]`）、
+      `sidecar-bundle.test.ts`、`no-prompt-section.test.ts`、领域无关跳闸用例一份
+      （词表从既有那几份逐条搬）
+- [ ] 5.2 core：`untrustedContentNote()` 单一来源；MCP 结果包裹与连接器包裹改用它
+- [ ] 5.3 `web_fetch`：URL 校验 → 选路（代理 / 直连 / fake-ip 开关）→ 请求 → 同源重定向 →
+      正文限额与解码 → 深度检查 → turndown → 输出。每一步一组用例（见 design §3.5）
+- [ ] 5.4 服务商接口与注册表；DeepSeek 服务商（凭据来自绑定档案；端点推导与覆盖；
+      解析与无结果块报错；审计事件）
+- [ ] 5.5 `web_search`：参数校验、并发与取消、轮流合并去重、输出渲染、30 秒超时
+- [ ] 5.6 审批：mode-policy 对 `external` + `web` 缺省放行；安全中心按域名 deny 的用例
+- [ ] 5.7 两个组合根装配；没绑搜索档案时只装 `web_fetch`，`needsConfig` 那句自动生成
+- [ ] 5.8 `@topos/skills` 删 `multi-search-engine`，`imported-files.json` 同步，
+      `topos-skill-catalog-refresh/tasks.md` 记一条
+- [ ] 5.9 变异检验：去掉公网校验 → 内网地址用例必须红；去掉固定地址 → DNS 重绑定用例必须红
+
+## 6. 识图快链路（`@topos/plugin-image-understanding`、core `Read`）
+
+- [ ] 6.1 `image_describe` 多图入参与联系表拼图；结果按序号拆回
+- [ ] 6.2 `Read` 对图片：主模型 `inputModalities` 含 `image` 时返回图像块（视 `ToolResult`
+      多块支持情况决定做不做，先核实再立任务）
+- [ ] 6.3 删「这是你自己看不到图片时唯一的路」
+
+## 7. 验收
+
+- [ ] 7.1 用报告里同一份技能、同一道题、同一个 MaaS 档案重跑，记录 design §五的五项指标
+- [ ] 7.2 结果写进下方「验收记录」
+
+## 验收记录
+
+（待填：日期、工具定义字符数、系统提示词字符数、步数、时长、搜索与识图耗时）
+
+## 已知口子
+
+- **顺带发现、本轮不修的代码缺口**（各自另起 change）：`automation_update` 传
+  `workspaceId: null` 可清空必填项；`team_create` 不查重直接覆写；流程 `[专家]` 步骤没有
+  执行体；需审批项可从 `pending` 直达 `done`；`approvalNeededFor` 零调用者。
+- **PPTX → PNG 渲染工具没做**：`office-preview.ts` 的转换器在产线上无人传入 `convert`，
+  LibreOffice 的探测与分发是前提。
+- **`web_search` 的 DeepSeek 服务商是「模型替你搜」**：有费用与约 7 秒时延。接结构化
+  搜索 API 是后续工作，服务商接口已为此预留。
+- **`web_search` 界面卡片没做**：首轮走通用工具结果渲染。
+- **MCP 延迟加载的入口工具本身也占工具表**：服务器很多时仍有体量；按服务器分组折叠是
+  后续工作。
