@@ -107,9 +107,10 @@ export const WIKI_IMAGE_UNDERSTOOD_NOTE =
  * 描述里少了这句，模型会以为调完就完事；返回值里少了这句，它会以为清单是给人看的。
  */
 export const WIKI_ORGANIZE_NOT_AUTOMATIC =
-  '本工具只清点，不整理：它拿不到模型，整理要你自己做——' +
+  '本工具只清点，不整理。整理由你完成：' +
   `读 ${WIKI_RAW_DIR}/ 下的源，写或改 ${WIKI_GEN_DIR}/ 下的页面，` +
-  `再更新 ${WIKI_GEN_DIR}/${WIKI_INDEX_FILE} 与 ${WIKI_GEN_DIR}/${WIKI_LOG_FILE}。`;
+  `再更新 ${WIKI_GEN_DIR}/${WIKI_INDEX_FILE} 与 ${WIKI_GEN_DIR}/${WIKI_LOG_FILE}。` +
+  `页面正文里写出源的路径（如 ${WIKI_RAW_DIR}/xxx.md）后，该源才不再列为待整理。`;
 
 /**
  * `wiki_ingest` 每次都要说的那句。
@@ -119,9 +120,7 @@ export const WIKI_ORGANIZE_NOT_AUTOMATIC =
  * ——提示词节教模型写一遍，工具自己再写一遍，账本上出现两条一模一样的条目，
  * 而没有任何一处说得出是谁写的。它只把**格式正确的那一条**交给模型。
  */
-export const WIKI_LOG_DISCIPLINE_NOTE =
-  `本工具不会替你更新 ${WIKI_GEN_DIR}/${WIKI_INDEX_FILE} 与 ${WIKI_GEN_DIR}/${WIKI_LOG_FILE}——` +
-  '这两件事没有机器保证，只有你自己做。';
+export const WIKI_LOG_DISCIPLINE_NOTE = `本工具不更新 ${WIKI_GEN_DIR}/${WIKI_INDEX_FILE} 与 ${WIKI_GEN_DIR}/${WIKI_LOG_FILE}。`;
 
 /** 还没建立知识库时的那句话。三段齐全，且指向一个此刻真的能执行的动作。 */
 const NOT_INITIALIZED_ADVICE =
@@ -386,10 +385,7 @@ async function readSource(context: ToolContext, input: unknown): Promise<SourceO
   }
   const extension = extensionOf(from ?? '');
   if (extension === '.pdf') {
-    return reject(
-      'PDF 尚不支持，知识库不会去解析它——半解析出来的乱码会让源不再是可信的真相来源。' +
-        '请先把需要的正文提取成文字，再用 content 收录；原始 PDF 请自行保管。',
-    );
+    return reject('PDF 不支持。请先把正文提取成文字，再用 content 收录。');
   }
   const guarded = guardConfinedReadPath(context, from);
   if (guarded.kind === 'rejected') {
@@ -557,7 +553,7 @@ function ingestTool(options: WikiToolsOptions): Tool {
 
 function organizeTool(): Tool {
   return {
-    description: `清点还没有整理进 ${WIKI_GEN_DIR}/ 的源，并报告目录与时间线的状态。${WIKI_ORGANIZE_NOT_AUTOMATIC}`,
+    description: `开始整理前调用：返回还没有整理进 ${WIKI_GEN_DIR}/ 的源作为待办清单，并报告目录与时间线的状态；知识库未建立时失败。${WIKI_ORGANIZE_NOT_AUTOMATIC}`,
     inputSchema: NO_INPUT_SCHEMA,
     name: 'wiki_organize',
     uiPresentation: { title: '整理知识库', tone: 'blue', icon: 'notebook-pen' },
@@ -593,8 +589,8 @@ function organizeTool(): Tool {
 function statusTool(): Tool {
   return {
     description:
-      '报告知识库现状：源与页面各有多少、目录与时间线写了没有、以及哪些源还没有整理进来。' +
-      '想知道"有没有漏整理"就调它。',
+      '只读体检，知识库未建立时也可调用：报告源与页面各有多少、目录与时间线写了没有、' +
+      '以及哪些源还没有整理进来。不改任何文件。',
     inputSchema: NO_INPUT_SCHEMA,
     name: 'wiki_status',
     uiPresentation: { title: '查看知识库', tone: 'blue', icon: 'file-search' },
