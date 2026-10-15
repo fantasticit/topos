@@ -134,8 +134,16 @@
   （`promptContribution({ dir, flagNames })` 声明、run contribution 的 `promptFlags` 赋值，
   `agent-contributions.ts` 校验「只能给自己声明的标志赋值」）。
 - `when` 支持 `!标志`；不支持表达式，也不打算支持。
-- 团队的三个标志仍由 `teamPromptFlags` 翻译（`runtime.ts:842` 附近），子代理与团队的互斥条件在
-  新代码里的位置待实现者核实。
+- 团队的三个标志由 `teamPromptFlags` 翻译。**团队与子代理在 origin/main 上不互斥**：
+  `subagentRunContribution.materialize` 无条件产出 `SUBAGENT_CONFIG_KEY`，选了团队且子代理块开着时
+  团长手上确有 `subagent_start`。`plugin.topos_plugin_subagent` 只在子代理插件进了本次插件代次时才被
+  声明，别的插件引用它会 `UNKNOWN_FLAG`；团队因此用自有标志 `teamSubagent`（= 团长 且
+  `extensions[SUBAGENT_CONFIG_KEY] !== undefined`）承载对 `subagent_start` 的禁令。
+- 派生运行（子代理 `child.ts`、成员 `member.ts`）继承父 `promptContext`，必须自己把不再成立的
+  `plugin.*` 标志覆盖为假；`agent-contributions.ts` 的「只能给自己声明的标志赋值」校验只拦
+  `materialize()` 返回的 `promptFlags`，不拦派生配置。
+- `artifacts` 是 run 标志而提示词目录按插件 active 装；`when` 不支持与。所以「产物插件在场 且 只读」
+  这类复合条件表达不了，相关文字只能写成与单一标志同条件为真的句子。
 
 ## 二、装配裁剪：MCP 工具按需加载
 

@@ -7,7 +7,7 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 - [x] 1.1 `when` 取反已存在（`!标志`）；**不加段落级条件语法**（`section.ts:261` 既有裁决），
       条件句一律拆成独立小节文件
-- [ ] 1.2 `prompt-vars.ts`：加 `{{tomorrow}}`；`{{runtimeInventory}}` 把说明文字收进变量
+- [x] 1.2 `{{runtimeInventory}}` 的说明文字已收进变量（`agent-env.ts`）；`{{tomorrow}}` **不加**——58 节示例日期改用 `YYYY-MM-DD` 占位，不需要新变量
 - [x] 1.3 装配矩阵用例：能力块开关 × 角色，断言提示词里的工具名都在工具表里、节引用都存在。
       落在两个组合根各一份（`topos-host/test/prompt/assembly-matrix.test.ts`、
       `topos-cli/test/prompt/assembly-matrix.test.ts`，各按自己的发行 profile 取插件），
@@ -20,7 +20,7 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
       `tools/eslint-plugin-topos/internal-jargon-patterns.cjs`）；经 `.eslintrc.base.cjs` 的
       `src/**` override 接进全部包，档位 `error`（各包 lint 本就 `--max-warnings=0`）。
       只扫字面量（含模板与 `+` 拼接），不做数据流：先存常量再引用的回执看不见
-- [ ] 1.5 重复句闸与体量闸（总 ≤ 24KB，单节 ≤ 4KB）
+- [x] 1.5 体量闸按包落地（core `section-budget.test.ts`、work / subagent / team / automation / skill 各自的阈值用例）；跨包总量闸不做（测试不得跨包读目录常量）。重复句闸由各包 `domain-neutral` / `prompt-hygiene` 的词表与反驳句式正则承担
 - [x] 1.6 变异检验：删掉任一装配条件，1.3 必须红；记录红了几条——2026-10-15：往
       `50-work.md` 塞 `work_fly` → 工具名那条多红 4 行（四个角色各一）；删掉
       `69-team-member.md` 的 `when: teamMember` → 「每一格都装得出来」那条红
@@ -29,37 +29,36 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 ## 2. 提示词节改字（按包分 PR，依赖 1）
 
-- [ ] 2.1 core 八节 + host `05-persona.md`（design §1.3 前九条）——host `05-persona.md` 已改（删器官句、引号统一为「」，`prompt-dirs.test.ts` 守着）；core 八节待另一切片
-- [ ] 2.2 work 两节；`51-approval.md` 按代码事实重写
-- [ ] 2.3 wiki、skills、memory（memory 只去硬换行）
-- [ ] 2.4 automation：节改字 + `automation-templates.ts` 全部模板改自足指令、`weekday` 0..6、
+- [x] 2.1 core 八节（7537 → 5128 字节；41 节只留只读语义，交付那一半由 62 节接住）+ host `05-persona.md`（删器官句、引号统一为「」）
+- [x] 2.2 work 两节（50 节 2709 → 1114 字节；51 节按代码事实重写：登记受阻 → 向用户说明 → 同意后 in_progress）
+- [x] 2.3 wiki（五处理由段删、标题与 `wiki_init` 事实改）、skills（未改正文）、memory（加 `reason` 用法）
+- [x] 2.4 automation（58 节 5.3KB → 2.5KB；示例日期改 `YYYY-MM-DD` 占位）：节改字 + `automation-templates.ts` 全部模板改自足指令、`weekday` 0..6、
       加「模板全部通过校验」用例 + schema 拆 `CREATE_OPTIONAL_FIELDS` / `UPDATE_OPTIONAL_FIELDS`
-- [ ] 2.5 subagent：节改字 + `expertRoster` 兜底 + `subagentAsk` 标志 + 工具描述去「十比一」
-- [ ] 2.6 team：`teamAdmin` 与 `teamLeader` 互斥；`blackboard_write` 按角色出描述；三节改字；
-      名单渲染自解释；`team_list` 或名单进节（择一，记裁决）
-- [ ] 2.7 workflow：`{{workflowRoster}}`；工具描述改四标记的真实效力
-- [ ] 2.8 artifact：节改字；`contents` / `name` 描述按 draft / publish 分开；回执压缩
-- [ ] 2.9 context：70 节第二段并入 `blob_read` 截断附注
+- [x] 2.5 subagent（66 节 3747 → 1742 字节；确认闸段拆成 `67-subagent-ask.md`，`when: subagentAsk`，标志在 `attach` 里按 `options.ask` 赋值；派生运行把 `plugin.topos_plugin_work` / `plugin.topos_plugin_subagent` / `subagentAsk` 覆盖为假）：节改字 + `expertRoster` 兜底 + `subagentAsk` 标志 + 工具描述去「十比一」
+- [x] 2.6 team：`teamAdmin = admin !== undefined && team === undefined`，管理面工具同判据；`blackboard_write` 按角色出描述；三节 10074 → 6249 字节；名单渲染自解释；**裁决：名单渲染进节**（`{{teamAdminTeams}}` / `{{teamAdminExperts}}`），不加 `team_list`。对 `subagent_start` 的禁令拆成 `68-team-subagent.md`，用本包自有标志 `teamSubagent`（见 design §1.6）；成员派生运行按白名单关 `plugin.topos_plugin_work`、恒关 `plugin.topos_plugin_subagent`
+- [x] 2.7 workflow：`{{workflowRoster}}`（run contribution 报数）；工具描述改四标记的真实效力
+- [x] 2.8 artifact：节改字；`contents` / `name` 描述按 draft / publish 分开；回执压缩。**裁决：不建 `63-artifacts-readonly.md`**——目录按插件 active 装、`artifacts` 是 run 标志、`when` 不支持与，`when: readOnly` 的节会在产物块关着时照常渲染；改为在 62 节写「这两件工具不受只读运行的写入限制」（与 62 同条件为真）
+- [x] 2.9 context：70 节第二段并入 `blob_read` 截断附注（`spillNoteOf` 带工具名与 `locator=`；`blob_read` 的 `outputLimit` 从同一份 spill 配置传入）
 - [x] 2.10 external-agent：反引号、硬换行；`agent` / `project` / `task_id` 参数补描述；
       授权被拒返回明确失败文本（`tools.ts` 在工具返回层包一层 `trackingDenial`，管理器账本不动；
       另：`conversation-context.ts` 前言按 `mode` 出两句，`message-tools.ts`「宿主审批」改「用户授权」）
 
 ## 3. 工具描述与回执（依赖 1）
 
-- [ ] 3.1 core：`request.ts` 前缀；`pipeline.ts:220`；`fs-read.ts` runtime 描述；
+- [x] 3.1 core（审批 `reason` 的 `modelText` / `userText` 拆字段**没做**：要动 `Verdict` 类型与宿主消费面，另起；其余全部落地）：`request.ts` 前缀；`pipeline.ts:220`；`fs-read.ts` runtime 描述；
       `fs-write` / `fs-edit` / `fs-scope` 的 `scope` 按可写根有无进 schema；`bash.ts`
       PowerShell 描述压缩与「不存在」改「不是 PowerShell 命令」；`guard.ts` /
       `runtime-access.ts` 拒绝文本只留事实；审批 `reason` 拆 `modelText` / `userText`；
       `researcher.json`、`reviewer.json`、`chief-editor.json`
-- [ ] 3.2 work / team / workflow：`toolFailure` 文本删理由；删「改派」「重新指派」；
+- [x] 3.2 work / team / workflow：`toolFailure` 文本删理由；删「改派」「重新指派」；
       操作名改可调用形态；`admin-tools.ts` 冒号说明与回执
-- [ ] 3.3 subagent：删「中断」；`start` 回执压缩；`registry.ts:485` 删「可重新发起」
-- [ ] 3.4 skill：`install-tool.ts` 落点与来源三处统一；`tool.ts` 删「系统提示词里没有」；
+- [x] 3.3 subagent：删「中断」；`start` 回执压缩；`registry.ts:485` 删「可重新发起」
+- [x] 3.4 skill（`create-topos-plugin/SKILL.md` 已随统一插件边界重写，清单点名的过时行均不存在，只补了 surface slot 闭集漏的 `conversation-inspector` 并加 ≤ 20KB 体量闸；`create-desktop-pet` 技能不在仓里，划掉）：`install-tool.ts` 落点与来源三处统一；`tool.ts` 删「系统提示词里没有」；
       `install.ts:267` 删「显式覆盖」；`create-topos-plugin/SKILL.md` 按 design §1.4 压缩
       与纠错；`create-desktop-pet/SKILL.md:161` 改为告知用户
-- [ ] 3.5 wiki：`layout.ts` 缺省 SCHEMA 开头；`wiki_organize` 描述写明判据；`tools.ts:110`
+- [x] 3.5 wiki：`layout.ts` 缺省 SCHEMA 开头；`wiki_organize` 描述写明判据；`tools.ts:110`
       删「拿不到模型」
-- [ ] 3.6 memory：检索结果行带来源；`scope` 四值解释；`limit` 缺省与截断提示；`:287` 改措辞
+- [x] 3.6 memory：检索结果行带来源；`scope` 四值解释；`limit` 缺省与截断提示；`:287` 改措辞
 - [x] 3.7 app-theme、image-*、desktop-pet、mcp、connectors、host：按审查清单逐条
       （回执复用确认问句；「插件页」在命令行宿主下的措辞；`weixin` 附件失败不当用户消息；
       `connector_send` 描述与包裹文本只留一种说法；MCP `instructions` 并进工具描述）- `connector_send` 现住 `@topos/plugin-assistant-channels`。**裁决与清单相反**：产物不会
