@@ -23,6 +23,8 @@ import {
 } from '@topos/core';
 import { previewOf } from '@topos/core/extension';
 
+import { BLOB_READ_TOOL_NAME } from './blob-read.js';
+
 /**
  * 单条工具结果进上下文的字符上限（UTF-16 码元）。
  *
@@ -42,8 +44,15 @@ export interface SpillPolicyOptions {
 /** 落盘失败时贴在预览后的说明。**不静默**：丢了全文这件事模型必须知道。 */
 export const SPILL_FAILED_NOTE = '[完整内容未能落盘，无法回读]';
 
-function noteOf(bytes: number, locator: string): string {
-  return `[完整输出共 ${bytes} 字节，locator=${locator}]`;
+/**
+ * 截断附注：**带工具名与入参名**。
+ *
+ * 「怎么回读」这句话只在这里说一遍——`70-context.md` 从前还有一段「按定位符回读」，
+ * 而那一节挂在 `compaction` 标志上，自动压缩关着时整节不在，溢出却照常发生。
+ * 附注与截断同生共死，是唯一与事实同条件的落点。
+ */
+export function spillNoteOf(bytes: number, locator: string): string {
+  return `[输出已截断：完整内容共 ${bytes} 字节。用 ${BLOB_READ_TOOL_NAME} 传 locator=${locator} 分段回读]`;
 }
 
 /**
@@ -70,7 +79,7 @@ async function spillOutcome(
       ...outcome,
       result: {
         ...outcome.result,
-        output: `${spilled.preview}\n${noteOf(spilled.bytes, spilled.locator)}`,
+        output: `${spilled.preview}\n${spillNoteOf(spilled.bytes, spilled.locator)}`,
         // 定位符与大小要一路带进会话事件（`loop/step.ts` 的 `resultEventOf`）：
         // 只写在正文里的话，「本会话产生过哪些对象、各有多大」就得靠解析一段
         // 人类可读文案才枚举得出来——改一次措辞就当场失效，且不会有东西报错。

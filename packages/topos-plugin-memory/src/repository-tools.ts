@@ -3,7 +3,8 @@ import { fieldOf, stringField, toolFailure } from '@topos/core/extension';
 
 import { memoryIdentityOf } from './identity.js';
 import type { MemoryProposalRepository, MemoryProposalSource } from './proposals.js';
-import { searchMemory } from './search.js';
+import { memoryLineOf } from './record-line.js';
+import { DEFAULT_MEMORY_SEARCH_LIMIT, searchMemory } from './search.js';
 import {
   MEMORY_RECALL_POLICIES,
   MEMORY_SCOPES,
@@ -32,12 +33,16 @@ export interface MemoryRepositoryToolsOptions {
 
 const SCOPE_LIST = MEMORY_SCOPES.join(' / ');
 const RECALL_LIST = MEMORY_RECALL_POLICIES.join(' / ');
+/** 四个作用域各管什么，与 `MEMORY_SCOPES` 的顺序一致；只写现状，不写理由。 */
+const SCOPE_MEANINGS =
+  '作用域：user（跨工作区）/ workspace（本工作区，缺省）/ session（仅本会话）/ run（仅本次运行）。';
+const REASON_RULE = '目标是用户维护的记录时必填，调用变为提交待审核候选；自己写入的记录不需要。';
 
 const WRITE_SCHEMA: ToolInputSchema = {
   type: 'object',
   properties: {
     text: { type: 'string', description: '要长期保存的完整陈述。' },
-    scope: { type: 'string', description: `作用域：${SCOPE_LIST}。缺省 workspace。` },
+    scope: { type: 'string', description: SCOPE_MEANINGS },
     recall: { type: 'string', description: `召回策略：${RECALL_LIST}。缺省 relevant。` },
     tags: { type: 'string', description: '标签，使用逗号分隔。' },
   },
@@ -48,8 +53,11 @@ const SEARCH_SCHEMA: ToolInputSchema = {
   type: 'object',
   properties: {
     text: { type: 'string', description: '检索文本。' },
-    scope: { type: 'string', description: `可选作用域：${SCOPE_LIST}。` },
-    limit: { type: 'number', description: '最多返回的记录数。' },
+    scope: { type: 'string', description: `可选，只搜一个作用域。${SCOPE_MEANINGS}` },
+    limit: {
+      type: 'number',
+      description: `最多返回几条，缺省 ${String(DEFAULT_MEMORY_SEARCH_LIMIT)}。`,
+    },
   },
   required: ['text'],
 };
@@ -62,7 +70,7 @@ const UPDATE_SCHEMA: ToolInputSchema = {
     text: { type: 'string', description: '新的完整正文。' },
     recall: { type: 'string', description: `新的召回策略：${RECALL_LIST}。` },
     tags: { type: 'string', description: '新的标签，使用逗号分隔。' },
-    reason: { type: 'string', description: '修改用户维护记录时，说明建议更正的依据。' },
+    reason: { type: 'string', description: `建议更正的依据。${REASON_RULE}` },
   },
   required: ['id', 'expectedRevision'],
 };
@@ -72,7 +80,7 @@ const REMOVE_SCHEMA: ToolInputSchema = {
   properties: {
     id: { type: 'string', description: '记忆标识。' },
     expectedRevision: { type: 'number', description: '上次读取到的修订号。' },
-    reason: { type: 'string', description: '删除用户维护记录时，说明建议删除的依据。' },
+    reason: { type: 'string', description: `建议删除的依据。${REASON_RULE}` },
   },
   required: ['id', 'expectedRevision'],
 };
@@ -247,14 +255,12 @@ function searchTool(options: MemoryRepositoryToolsOptions): Tool {
         if (result.hits.length === 0) {
           return { ok: true, output: `没有匹配的记忆。${problemNotice(problems)}` };
         }
+        const more = result.truncated ? '\n还有更多匹配，可调大 limit。' : '';
         return {
           ok: true,
           output: `${result.hits
-            .map((hit) => {
-              const record = byId.get(memoryIdentityOf(hit.record)) as MemoryRecord;
-              return `- [${record.id}@${record.revision}] (${record.scope}/${record.recall}) ${record.text}`;
-            })
-            .join('\n')}${problemNotice(problems)}`,
+            .map((hit) => memoryLineOf(byId.get(memoryIdentityOf(hit.record)) as MemoryRecord))
+            .join('\n')}${more}${problemNotice(problems)}`,
         };
       } catch (error) {
         return failure(error, 'read-failed');
@@ -284,7 +290,10 @@ async function proposeUserOwned(
     return toolFailure('invalid-input', '用户维护的记录不能直接改动；请在 reason 中说明候选依据。');
   }
   if (options.proposals === undefined || options.proposalSource === undefined) {
-    return toolFailure('write-failed', '当前宿主没有装配记忆候选箱，正式记忆未改变。');
+    return toolFailure(
+      'write-failed',
+      '当前环境不支持提交记忆修改建议，该记录未改变。请告知用户自行修改。',
+    );
   }
   const proposal = await options.proposals.create({
     operation,

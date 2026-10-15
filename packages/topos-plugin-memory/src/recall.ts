@@ -7,6 +7,7 @@ import {
 import { exactReasonsFor } from './exact-recall.js';
 import { searchMemory, tokenizeMemoryText } from './search.js';
 import { memoryIdentityOf } from './identity.js';
+import { memoryLineOf } from './record-line.js';
 import {
   type MemoryHit,
   type MemoryRecord,
@@ -290,9 +291,7 @@ function tokenEstimate(text: string): number {
 }
 
 function lineOf(candidate: MemoryRecallCandidate): string {
-  const record = candidate.record;
-  const tags = record.tags.length === 0 ? '' : ` #${record.tags.join(' #')}`;
-  return `- [${record.id}@${record.revision}] (${record.scope}/${record.recall}) ${record.text}${tags}`;
+  return memoryLineOf(candidate.record);
 }
 
 function withinBudget(

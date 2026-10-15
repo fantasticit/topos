@@ -289,6 +289,7 @@ contribution。不要把两者混成进程级单例。
 - `transcript-card`：转录卡片；
 - `composer-addon`：输入区附属交互；
 - `conversation-overlay`：当前会话的观察/操作浮层；
+- `conversation-inspector`：当前会话的检视面板，只能使用 `layout: "inline"`；
 - `input-request`：内联输入请求，只能使用 `layout: "inline"`。
 
 Surface 的 `lifecycle` 只有两种：

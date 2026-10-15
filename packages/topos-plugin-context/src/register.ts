@@ -38,7 +38,7 @@ import { createBlobReadTool, createSessionRecordedLocators } from './blob-read.j
 import { attachContextPressure } from './pressure.js';
 import { limitContradictionOf } from './limit-sanity.js';
 import { contextConfigOf, spillConfigOf } from './runtime.js';
-import { attachSpillPolicy } from './spill-policy.js';
+import { DEFAULT_TOOL_OUTPUT_LIMIT, attachSpillPolicy } from './spill-policy.js';
 
 /** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
 export { CONTEXT_PLUGIN_ID } from './events.js';
@@ -189,8 +189,17 @@ export const CONTEXT_RUN_INTERCEPTORS = Object.freeze([
  * ——两处必须同源，否则"装了工具却没有溢出"这种组合会悄悄出现。
  */
 export function blobReadToolExtension(spill: { readonly enabled?: boolean } = {}): ToolExtension {
-  return ({ run }): readonly Tool[] =>
-    spill.enabled === false
-      ? []
-      : [createBlobReadTool({ locators: createSessionRecordedLocators(run.session.log) })];
+  return ({ run, config }): readonly Tool[] => {
+    const configured = spillConfigOf(config);
+    if (spill.enabled === false || configured.enabled === false) {
+      return [];
+    }
+    return [
+      createBlobReadTool({
+        locators: createSessionRecordedLocators(run.session.log),
+        // 与 `attachSpill` 读同一份配置：说明里的阈值必须就是真正截断的那个数。
+        outputLimit: configured.outputLimit ?? DEFAULT_TOOL_OUTPUT_LIMIT,
+      }),
+    ];
+  };
 }

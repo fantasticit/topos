@@ -202,8 +202,8 @@ describe('格式答不出来时，不静默', () => {
     expect(result.ok).toBe(true);
     expect(harness.base.disk(`${DEFAULT_OUTPUT_DIRNAME}/随手记`)).toBe('这是一段正文。');
     expect(result.output).toContain('扩展名');
-    // 这一条才是真的"预览不了"：名字与内容都答不出格式。
-    expect(result.output).toContain('预览不了');
+    // 名字与内容都答不出格式：回执里不得出现任何一个媒体类型——那是另一条路的话。
+    expect(result.output).not.toMatch(/\b(?:image|application|text|audio|video)\/[\w.+-]+/);
   });
 
   /** 名字带了扩展名的正常交付**不该**被这句提醒打扰——噪音会让它失去意义。 */

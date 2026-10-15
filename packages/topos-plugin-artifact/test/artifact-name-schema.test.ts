@@ -83,3 +83,50 @@ describe('落点工具的 name 说明要挡住「以为系统会补扩展名」'
     }
   });
 });
+
+/**
+ * **两件工具的说明文字按各自的事实分开。**
+ *
+ * `artifact_draft` 没有 `path` 这一格，它的任何一条参数说明都不该提到 `path`、
+ * 不该说"取自文件"——那是在描述一个不存在的入参。`artifact_publish` 有，
+ * 它的 `name` 说明因此多出「来源文件带后缀即可补」那半句。两边逐字共用一份说明
+ * 时正好把这半句送到了草稿那边（审查记录 §5.7）。
+ */
+describe('草稿与交付物的参数说明各说各的事实', () => {
+  function descriptionsOf(tool: Tool): readonly string[] {
+    return Object.values(tool.inputSchema.properties ?? {}).map((property) =>
+      String((property as Record<string, unknown>).description ?? ''),
+    );
+  }
+
+  it('artifact_draft 的 schema 文字一个字都不提 path 与文件来源', () => {
+    const draft = landingTools().find((tool) => tool.name === 'artifact_draft') as Tool;
+
+    expect(Object.keys(draft.inputSchema.properties ?? {})).not.toContain('path');
+    for (const description of descriptionsOf(draft)) {
+      expect(description).not.toContain('path');
+      expect(description).not.toContain('文件');
+    }
+  });
+
+  it('artifact_publish 的 name 说明保留「来源文件带后缀即可补」那半句', () => {
+    const publish = landingTools().find((tool) => tool.name === 'artifact_publish') as Tool;
+
+    expect(Object.keys(publish.inputSchema.properties ?? {})).toContain('path');
+    expect(nameDescriptionOf(publish)).toContain('文件');
+  });
+
+  /**
+   * `contents` 在 `append` 下是这一段而不是整份。只断"不含完整"是不够的（删空也过），
+   * 反向断它点到了 `append`。
+   */
+  it('contents 的说明区分带不带 append，而不说"完整内容"', () => {
+    for (const tool of landingTools()) {
+      const contents = tool.inputSchema.properties?.contents as Record<string, unknown>;
+      const description = String(contents.description);
+
+      expect(description).not.toContain('完整');
+      expect(description).toContain('append');
+    }
+  });
+});

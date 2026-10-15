@@ -41,7 +41,7 @@ export const ARTIFACT_PUBLISH_TOOL_NAME = 'artifact_publish';
 
 const SCHEMA: ToolInputSchema = {
   properties: {
-    ...landingSchemaProperties('交付物'),
+    ...landingSchemaProperties('交付物', { sourceFile: true }),
     ...sourcePathSchemaProperty(),
     description: { description: '这份交付物是什么，供人在资料库里辨认。', type: 'string' },
     labels: {
@@ -110,49 +110,33 @@ function sameNameHead(entries: readonly ArtifactEntry[], name: string): Artifact
  */
 function appendedText(at: string, written: number, total: number): string {
   return (
-    `已追加 ${written} 字节到 ${at}，当前累计 ${total} 字节。这一段还没有进资料库——` +
-    '分段写的东西要整份写完才算数。还有内容就继续用同一个 name 带 append 往下写；' +
-    '写完了就再调用一次本工具，同样的 name、这一次不给 contents，它会把盘上这一份完整地交付出去。'
+    `已追加 ${written} 字节到 ${at}，累计 ${total} 字节，尚未交付。` +
+    '继续：同名带 append；写完：同名、不给 contents 再调用一次。'
   );
 }
 
 /**
  * 名字那一格的回话，**只在有事发生时才出声**。
  *
- * 三种情形，说的话必须各不相同——**这一句是那次交付事故里唯一缺席的东西**，
- * 静默成功让调用方在当场拿不到任何信号，错误一直拖到用户点开预览才暴露。
+ * 两种情形——**这一句是那次交付事故里唯一缺席的东西**，静默成功让调用方在当场
+ * 拿不到任何信号，错误一直拖到用户点开预览才暴露：
  *
- *  1. **补上了**：落点因此与它给的名字不同，它可能要拿这个路径去读、去引用；
- *  2. **名字看不出格式，但内容看得出**（`方案 v2.1` 加一张 PNG）：界面按类型照样
- *     预览得了，落下的隐患只在文件名上——用户存下来那份没有后缀；
- *  3. **两边都看不出**：这才是"未知类型、预览不了"。
- *
- * 2 与 3 分开说不是讲究措辞。合成一句的话，情形 2 收到的是「格式无法判定、预览不了」
- * ——**假的**，而同一句回执前半段刚报过 `image`。一条自相矛盾的提醒会被当成噪音，
- * 那正是这条提醒最不该有的下场。
+ *  1. **补上了**：落点因此与它给的名字不同，它可能要拿这个名字去引用；
+ *  2. **没有可识别的扩展名、原样落盘了**：出路是「带扩展名重新交付」。内容格式
+ *     认得出时（`naming.detected`）把类型说出来——那决定它该补哪个扩展名；认不出时
+ *     只说事实，不再解释预览得了还是预览不了。
  *
  * **正常交付不许被它打扰**：名字带着扩展名时这里返回空串。
  */
 function namingNote(naming: ArtifactNaming, name: string): string {
   if (naming.added !== undefined) {
-    return `你给的名字没带扩展名，已按内容的格式补成 ${name}——后续要引用它，用这个名字。`;
+    return `名字已按内容格式补成 ${name}，后续引用用这个名字。`;
   }
   if (!naming.missing) {
     return '';
   }
-  if (naming.detected !== undefined) {
-    return (
-      `注意：${name} 的结尾不是可识别的扩展名，它按这个名字原样落盘了。` +
-      `内容的格式已按字节判定为 ${naming.detected}，界面据此仍然展示得了；` +
-      '但文件名上没有后缀，用户把它存到自己电脑上之后可能打不开。' +
-      '要稳妥的话，带上扩展名重新交付一次。'
-    );
-  }
-  return (
-    `注意：${name} 的结尾不是可识别的扩展名，格式也无法从内容判定，它按这个名字原样落盘了。` +
-    '界面据扩展名决定怎么展示，这样的产物只能列成一个未知类型的文件、预览不了，' +
-    '用户下载之后也未必打得开。要修的话，带上扩展名重新交付一次。'
-  );
+  const detected = naming.detected === undefined ? '' : `内容格式为 ${naming.detected}，`;
+  return `注意：${name} 没有可识别的扩展名，已原样使用。${detected}建议带扩展名重新交付。`;
 }
 
 interface PublishedInRun {
@@ -265,17 +249,10 @@ export interface ArtifactPublishToolOptions {
 }
 
 const DESCRIPTION =
-  '交付一份成果：给名字，再告诉它内容从哪儿来，工具把内容写进工作区的交付目录、' +
-  '同时存进工作区资料库。你不需要知道那个目录在哪——落点由运行时决定，' +
-  '回话会告诉你它最终在哪儿。' +
-  '内容有三种来法：在你手上就用 contents；**已经是盘上一个文件就用 path**' +
-  '（命令跑出来的图表、上一步写下的稿子，不必读出来再发一遍）；' +
-  '一次说不完就分段——同一个 name 连着调用几次、每次带 append，' +
-  '最后再调用一次只给 name、不给 contents，那一次才交付出去。' +
-  '产物是快照：发布之后原文件再改再删都不影响它，后续会话也能检索并取回。' +
-  '**交付出去的东西会当场出现在这次对话里**：用户不必去别处找，' +
-  '图片、报告这类要给人看的产出，交付即是交付到他眼前。' +
-  '中间过程的东西请用 artifact_draft，别发到这里来。';
+  '交付一份成果：写入交付目录并存入资料库，落点由运行时决定，结果里返回路径。' +
+  '内容三选一：contents（内容在手上）；path（已是工作区文件）；' +
+  '分段——同一 name 多次调用且带 append，最后只给 name 调用一次完成交付。' +
+  '成果会直接显示在对话里。产物是快照，之后改动原文件不影响它。中间过程用 artifact_draft。';
 
 /*
  * `published` 记同一次运行已经发布过的名字。它不是资料库索引的替身，只守一种高风险

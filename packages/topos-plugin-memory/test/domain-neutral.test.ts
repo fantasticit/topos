@@ -28,6 +28,29 @@ const DOMAIN_WORDS = [
   'powerpoint',
 ];
 
+/**
+ * 内部词与反驳句式，与 `openspec/changes/topos-prompt-hygiene-and-web-access/design.md`
+ * §1.5 的内部词闸同源。只扫提示词节；整理器资产（`memory-organizer.md`）是发给辅助模型
+ * 的独立提示词，「模型」在那里是它自己的角色名，另有用例守它。
+ */
+const INTERNAL_JARGON = [
+  '装配',
+  '宿主',
+  '接缝',
+  '本项目',
+  '本进程',
+  '模型',
+  '运行时',
+  '这不是',
+  '没有任何机制',
+  '没有任何东西会',
+  '没有任何一处',
+  '从前',
+  '以前',
+  '至今仍',
+  '曾经',
+];
+
 async function markdownUnder(dir: string): Promise<readonly { name: string; text: string }[]> {
   const found: { name: string; text: string }[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -67,5 +90,20 @@ describe('记忆包内置提示词资产领域无关', () => {
     ) as { files: readonly string[] };
     expect(manifest.files).toContain('prompts');
     expect(manifest.files).toContain('assets');
+  });
+});
+
+describe('记忆提示词节不写内部词与反驳句式', () => {
+  it('理由留在注释与 change 里，不写给模型', async () => {
+    const sections = await markdownUnder(MEMORY_PROMPTS_DIR);
+
+    expect(sections.length).toBeGreaterThan(0);
+    expect(
+      sections.flatMap((one) =>
+        INTERNAL_JARGON.filter((word) => one.text.includes(word)).map(
+          (word) => `${one.name}: ${word}`,
+        ),
+      ),
+    ).toEqual([]);
   });
 });

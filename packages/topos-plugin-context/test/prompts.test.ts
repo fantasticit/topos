@@ -67,6 +67,7 @@ describe('上下文提示词节', () => {
 
     expect(closed.sections.map((one) => one.id)).not.toContain('context');
     expect(opened.sections.map((one) => one.id)).toContain('context');
-    expect(opened.text).toContain('定位符');
+    // 回读说明不在这一节里（它挂在压缩标志上，而溢出不看那个标志）：落点是截断附注。
+    expect(opened.text).not.toContain('定位符');
   });
 });

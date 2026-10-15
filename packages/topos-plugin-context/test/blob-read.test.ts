@@ -353,3 +353,35 @@ describe('回读不是绕过截断的后门', () => {
     expect(result?.output.length).toBeLessThan(full.length);
   });
 });
+
+/**
+ * **`length` 的说明要写出再次截断的阈值。** 「缺省读到末尾（随后可能被截断）」是一句
+ * 假设措辞——阈值是确定的（溢出策略的那个数），模型据它决定每段取多大。阈值由装配方
+ * 给，工具不猜：不给时说明里不出现任何数字。
+ */
+describe('blob_read 的 length 说明带上装配方给的阈值', () => {
+  function lengthDescriptionOf(tool: ReturnType<typeof createBlobReadTool>): string {
+    const length = tool.inputSchema.properties?.length as Record<string, unknown>;
+    return String(length.description);
+  }
+
+  it('给了 outputLimit 就写进说明；换一个数说明跟着变', async () => {
+    fixture = await makeLoopFixture([]);
+    const locators = createSessionRecordedLocators(fixture.log);
+
+    const small = createBlobReadTool({ locators, outputLimit: 1234 });
+    const large = createBlobReadTool({ locators, outputLimit: 98765 });
+
+    expect(lengthDescriptionOf(small)).toContain('1234');
+    expect(lengthDescriptionOf(small)).not.toContain('98765');
+    expect(lengthDescriptionOf(large)).toContain('98765');
+  });
+
+  it('不给 outputLimit 时说明里不出现任何数字——不替装配方猜阈值', async () => {
+    fixture = await makeLoopFixture([]);
+
+    const tool = readTool(fixture);
+
+    expect(lengthDescriptionOf(tool)).not.toMatch(/\d/);
+  });
+});
