@@ -195,5 +195,78 @@ cssTester.run('no-raw-theme-token', plugin.rules['no-raw-theme-token'], {
   ],
 });
 
+/**
+ * no-internal-jargon-in-model-text 只看两类位置的字面量：`description:` 与
+ * `toolFailure(` 的第二个实参。别处（注释、普通字符串、用户界面文案）出现同一个词不算——
+ * 那些不进模型请求。
+ */
+ruleTester.run(
+  'no-internal-jargon-in-model-text',
+  plugin.rules['no-internal-jargon-in-model-text'],
+  {
+    valid: [
+      // 只写参数与返回的描述——正是要的写法
+      "const t = { name: 'work_create', description: '新建一个工作项。title 必填。' };",
+      // 回执只写事实 + 下一步
+      "const r = toolFailure('WORK_NOT_FOUND', '工作项不存在。先用 work_query 取当前的树。');",
+      // 别的属性名不扫：注释、日志、界面文案里的同一个词不进模型
+      "const copy = { title: '宿主配置', hint: '从前这里是另一个入口' };",
+      // 注释里的内部词是给开发者看的
+      "// 这段描述在装配时由宿主拼上\nconst t = { description: '读取文件。' };",
+      // `toolFailure` 的第一个实参是错误码，不扫
+      "const r = toolFailure('HOST_UNAVAILABLE', '当前不可用。');",
+      // 非字面量不做数据流（刻意宁可漏判）
+      'const t = { description: describe(kind) };',
+    ],
+    invalid: [
+      {
+        code: "const t = { description: '本次装配没有报数。' };",
+        errors: [{ messageId: 'jargon', data: { word: '装配' } }],
+      },
+      {
+        // 模板字面量
+        code: 'const t = { description: `这台宿主上有 ${n} 件工具。` };',
+        errors: [{ messageId: 'jargon', data: { word: '宿主' } }],
+      },
+      {
+        // `+` 拼接：拼起来之后整段都算
+        code: "const t = { description: '读取文件。' + '这不是限制没做好，是接缝没接。' };",
+        errors: [
+          { messageId: 'jargon', data: { word: '这不是限制' } },
+          { messageId: 'jargon', data: { word: '接缝' } },
+        ],
+      },
+      {
+        // 字符串键同样算
+        code: "const t = { 'description': '以前这里会自动重试。' };",
+        errors: [{ messageId: 'jargon', data: { word: '以前' } }],
+      },
+      {
+        // 回执第二个实参
+        code: "const r = toolFailure('X', '没有任何机制替你兜底，别让模型经手。');",
+        errors: [
+          { messageId: 'jargon', data: { word: '没有任何机制' } },
+          { messageId: 'jargon', data: { word: '别让模型' } },
+        ],
+      },
+      {
+        // 成员调用形态（`tools.toolFailure(...)`）同样算
+        code: "const r = core.toolFailure('X', '本进程里没有这项能力。');",
+        errors: [{ messageId: 'jargon', data: { word: '本进程' } }],
+      },
+      {
+        // 同一个词出现两次只报一次：报的是"这段文本有这个词"，不是逐字计数
+        code: "const t = { description: '曾经如此，曾经也是。' };",
+        errors: [{ messageId: 'jargon', data: { word: '曾经' } }],
+      },
+      {
+        // 嵌套的参数描述（schema.properties.x.description）同样是 `description:` 属性
+        code: "const s = { properties: { scope: { description: '本项目的根目录。' } } };",
+        errors: [{ messageId: 'jargon', data: { word: '本项目' } }],
+      },
+    ],
+  },
+);
+
 // 跑到这里说明全部用例通过（失败会在上面抛出）。
 process.stdout.write('eslint-plugin-topos: all rule tests passed\n');
