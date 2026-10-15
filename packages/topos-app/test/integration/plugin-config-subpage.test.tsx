@@ -135,7 +135,9 @@ describe('插件配置二级页：下钻与返回', () => {
     expect(document.querySelector('[data-capability-group]')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.querySelector('[data-workbar-crumb-current]')?.textContent).toBe('夹具插件');
-    expect(document.querySelector('iframe[data-plugin-surface="owner-config"]')).not.toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector('iframe[data-plugin-surface="owner-config"]')).not.toBeNull(),
+    );
   });
 
   it.each([
