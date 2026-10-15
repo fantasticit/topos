@@ -102,7 +102,7 @@ function busyPeer(index: Index, ref: string): WorkItem | undefined {
 }
 
 function busyPeerMessage(ref: string, busy: WorkItem, entry: WorkItem): string {
-  return `执行者「${ref}」此刻正在进行工作项 ${busy.id}（${busy.title}），同一位一次只承接一项，因此 ${entry.id} 还不能进入进行中；先把 ${busy.id} 推进到终态或受阻，或把 ${entry.id} 改派给别人`;
+  return `执行者「${ref}」此刻正在进行工作项 ${busy.id}（${busy.title}），同一位一次只承接一项，因此 ${entry.id} 还不能进入进行中；先把 ${busy.id} 推进到终态或受阻，或取消 ${entry.id} 后另建一项指派给别人`;
 }
 
 /**
@@ -287,7 +287,7 @@ function requiredBlocker(index: Index, entry: WorkItem): WorkItem | undefined {
 }
 
 function requiredMessage(blocker: WorkItem, id: WorkId, action: string): string {
-  return `同层必经的工作项 ${blocker.id}（${blocker.title}）当前是 ${blocker.status} 而不是 done，作为其后继的 ${id} 不能${action}；先把 ${blocker.id} 完成（终态项需先 reopen），或对它提交一次 waive required`;
+  return `同层必经的工作项 ${blocker.id}（${blocker.title}）当前是 ${blocker.status} 而不是 done，作为其后继的 ${id} 不能${action}；先把 ${blocker.id} 完成（终态项先用 work_update 带 reopen=true 重开），或对它调 work_waive（constraint=required）`;
 }
 
 /**
@@ -317,7 +317,7 @@ function dependencyMessage(entry: WorkItem, depId: WorkId, blocker: WorkItem | u
   // 前置解析不到时说清"解析不到"，不谎称它是某个状态：出路完全不同（一个是去完成它，
   // 一个是去把它建出来或改掉这个标识）。
   const state = blocker === undefined ? '在树上解析不到' : `当前是 ${blocker.status} 而不是 done`;
-  return `工作项 ${entry.id}（${entry.title}）声明的前置 ${depId} ${state}，因而它还不能进入进行中；先把 ${depId} 完成（终态项需先 reopen），或对 ${depId} 提交一次 waive awaiting-dependency`;
+  return `工作项 ${entry.id}（${entry.title}）声明的前置 ${depId} ${state}，因而它还不能进入进行中；先把 ${depId} 完成（终态项先用 work_update 带 reopen=true 重开），或对 ${depId} 调 work_waive（constraint=awaiting-dependency）`;
 }
 
 /**
@@ -357,7 +357,7 @@ export function approvalMissing(entry: WorkItem): boolean {
 }
 
 function approvalMessage(entry: WorkItem): string {
-  return `工作项 ${entry.id}（${entry.title}）标记为需审批，进入进行中前必须先取得审批：把它置为受阻并附 awaiting-approval 原因以登记这次审批，获准后再进入进行中`;
+  return `工作项 ${entry.id}（${entry.title}）标记为需审批，进入进行中前要先登记审批：用 work_update 把它置为 blocked（blockReason=awaiting-approval:<审批标识>），向用户说明并得到同意后，再改为 in_progress`;
 }
 
 /**

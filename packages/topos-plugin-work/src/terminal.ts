@@ -163,7 +163,7 @@ export function completionProblem(
   if (!hasWaiver(source, 'open-children')) {
     return rejectWith(
       'open-children',
-      `工作项 ${source.id}（${source.title}）之下还有未了结的同域后代 ${ids.join('、')}，因而不能置为 done；先把它们了结，或对 ${source.id} 提交一次 waive open-children 并说明理由`,
+      `工作项 ${source.id}（${source.title}）之下还有未了结的同域后代 ${ids.join('、')}，因而不能置为 done；先把它们了结，或对 ${source.id} 调 work_waive（constraint=open-children）`,
       ids,
     );
   }
@@ -174,7 +174,7 @@ export function completionProblem(
     ? undefined
     : rejectWith(
         'required-pending',
-        `工作项 ${source.id} 已豁免 open-children，但同域后代 ${required.join('、')} 是必经的且尚未完成；跳过一个必经项需要对它单独提交一次 waive required`,
+        `工作项 ${source.id} 已豁免 open-children，但同域后代 ${required.join('、')} 是必经的且尚未完成；跳过一个必经项要对它单独调 work_waive（constraint=required）`,
         required,
       );
 }
@@ -191,7 +191,7 @@ export function parentTerminalProblem(
   return {
     ok: false,
     code: 'parent-terminal',
-    message: `父项 ${parent.id}（${parent.title}）已处于终态 ${parent.status}，不能在它下面${action} ${child.id}；先 reopen ${parent.id}`,
+    message: `父项 ${parent.id}（${parent.title}）已处于终态 ${parent.status}，不能在它下面${action} ${child.id}；先用 work_update 带 reopen=true 重开 ${parent.id}`,
     details: { conflictingId: parent.id },
   };
 }

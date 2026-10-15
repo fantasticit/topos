@@ -203,7 +203,7 @@ const LEGAL_TRANSITIONS: Record<WorkStatus, readonly WorkStatus[]> = {
 
 function transitionProblem(current: WorkItem, to: WorkStatus): string | undefined {
   if (isTerminal(current.status)) {
-    return `工作项 ${current.id} 处于终态 ${current.status}，状态变更必须先经 reopen 显式重开`;
+    return `工作项 ${current.id} 处于终态 ${current.status}，要先用 work_update 带 reopen=true 重开`;
   }
   return LEGAL_TRANSITIONS[current.status].includes(to)
     ? undefined
@@ -597,7 +597,7 @@ function applyWaive(
     );
   }
   if (!nonEmpty(op.reason)) {
-    return reject('invalid-input', '豁免必须带非空理由——没有理由的豁免在日志里与一次手滑无法分辨');
+    return reject('invalid-input', '豁免必须带非空的 reason');
   }
   const waivers = [...(current.waivers ?? []), { constraint: op.constraint, reason: op.reason }];
   const result = commit(items, current, { ...current, waivers });
