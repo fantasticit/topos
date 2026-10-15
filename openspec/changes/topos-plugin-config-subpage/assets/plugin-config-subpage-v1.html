@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S-APP-38 插件配置二级页</title>
+    <style>
+      :root{color-scheme:light;--side:#eef0f3;--page:#f7f8fa;--card:#fff;--text:#171923;--muted:#707581;--line:#e2e4e8;--hover:#e6e9ee;--accent:#1677ff;--teal:#168c78;--warn:#a15c00}
+      html[data-theme='dark']{color-scheme:dark;--side:#1b1c20;--page:#151619;--card:#1c1d21;--text:#f4f4f5;--muted:#9b9faa;--line:#33353b;--hover:#2a2c31;--accent:#69a9ff;--teal:#55c7ae;--warn:#e0a24a}
+      *{box-sizing:border-box}body{margin:0;background:#000;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;font-size:14px}
+      .frame{display:grid;grid-template-columns:232px minmax(0,1fr);width:min(1120px,calc(100vw - 32px));height:720px;margin:16px auto;border-radius:16px;overflow:hidden;background:var(--page)}
+      .side{background:var(--side);padding:14px 10px;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line)}
+      .nav{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;color:var(--text)}.nav i{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--muted);flex:none}
+      .nav[data-active=true]{background:var(--hover);font-weight:650}.nav[data-active=true]::after{content:"当前页";position:absolute;clip:rect(0 0 0 0)}
+      .gap{flex:1}.sub{padding:10px 10px 4px;color:var(--muted);font-size:12px}
+      .main{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+      .bar{display:flex;align-items:center;gap:8px;height:52px;padding:0 28px;border-bottom:1px solid var(--line);flex:none}
+      .bar .back{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 10px 0 6px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);font:inherit}
+      .crumb{display:flex;align-items:center;gap:8px;color:var(--muted)}.crumb b{color:var(--text);font-weight:650}
+      .body{padding:28px 40px;overflow:hidden;flex:1}
+      h1{margin:0 0 22px;font-size:26px}
+      .head{display:flex;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}.head strong{font-size:15px}.head span{color:var(--muted);font-size:13px}
+      .row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:14px;min-height:68px;padding:10px 8px;border-bottom:1px solid var(--line)}
+      .icon{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;color:var(--teal);background:color-mix(in srgb,var(--teal) 14%,transparent);font-weight:700}
+      .title{font-size:15px;font-weight:650}.desc{margin-top:4px;color:var(--muted);font-size:13px}.meta{margin-top:3px;color:var(--warn);font-size:12px}
+      .actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:150px}
+      button{white-space:nowrap;min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);font:inherit}
+      .switch{width:30px;height:18px;padding:2px;border-radius:999px;background:var(--text);display:inline-block}.switch::after{content:"";display:block;width:14px;height:14px;margin-left:12px;border-radius:50%;background:var(--page)}
+      .fixed{color:var(--muted);font-size:12px}
+      .sec{margin-bottom:26px}.sec h2{margin:0 0 4px;font-size:15px}.sec p.hint{margin:0 0 12px;color:var(--muted);font-size:13px}
+      .field{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+      .select{height:34px;border:1px solid var(--line);border-radius:8px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;color:var(--muted)}
+      .item{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+      .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--teal);margin-right:6px}
+      .tag{font-size:12px;color:var(--muted)}
+      .surface{margin-top:6px}
+      .surface>.cap{color:var(--muted);font-size:12px;padding:8px 0 0}
+      .note{margin-top:14px;color:var(--muted);font-size:12px}
+      .menu{position:absolute;left:226px;bottom:150px;width:220px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 8px 28px #0003}
+      .menu div{display:flex;gap:10px;align-items:center;height:32px;padding:0 10px;border-radius:8px}.side{position:relative}
+      .tagrow{position:absolute;top:10px;right:14px;padding:3px 10px;border-radius:999px;background:var(--accent);color:#fff;font-size:12px}
+      .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:min(1120px,calc(100vw - 32px));margin:16px auto}.pair .frame{width:auto;margin:0;height:520px;grid-template-columns:232px 1fr;position:relative}
+      .narrow .frame{width:390px;height:780px;grid-template-columns:1fr;margin:16px auto}
+      .narrow .body{padding:20px}.narrow .bar{padding:0 16px}.narrow .row{grid-template-columns:40px minmax(0,1fr)}.narrow .actions{grid-column:2;justify-content:flex-start;min-width:0}
+      .narrow .field{grid-template-columns:1fr}.narrow .item{grid-template-columns:36px minmax(0,1fr)}.narrow .item .tag,.narrow .item button{grid-column:2;justify-self:start}
+      .narrow .bar .back span{display:none}
+      @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      const q = new URLSearchParams(location.search);
+      document.documentElement.dataset.theme = q.get('theme') === 'dark' ? 'dark' : 'light';
+      const screen = q.get('screen') || 'list';
+      const nav = (items, active) => items.map(([t]) => `<div class="nav" data-active="${t === active}"><i></i>${t}</div>`).join('');
+      const side = (items, active, extra = '') => `<aside class="side">${nav(items, active)}<div class="gap"></div>${extra}</aside>`;
+      const after = [['新建任务'],['我的文件'],['技能'],['定时任务'],['智能体'],['插件']];
+      const before = [['新建任务'],['我的文件'],['技能'],['插件'],['更多']];
+      const rows = `
+        <div class="row"><span class="icon">助</span><div><div class="title">消息助理</div><div class="desc">通过外部消息通道接收任务，并把结果回传给对方。</div><div class="meta">已启用，但尚未连接任何消息通道</div></div><div class="actions"><span class="switch"></span><button>配置</button></div></div>
+        <div class="row"><span class="icon">插</span><div><div class="title">MCP 服务</div><div class="desc">连接你配置的 MCP 服务，并把它们提供的工具交给任务使用。</div></div><div class="actions"><span class="switch"></span><button>配置</button></div></div>
+        <div class="row"><span class="icon">知</span><div><div class="title">知识库</div><div class="desc">在工作区内维护由模型整理、由你阅读的知识库。</div></div><div class="actions"><span class="switch"></span><button>配置</button></div></div>
+        <div class="row"><span class="icon">运</span><div><div class="title">Agent 运行时</div><div class="desc">将任务委派给本机的 Agent 运行时，并管理持续会话与隔离开发。</div></div><div class="actions"><span class="switch"></span><button>配置</button></div></div>
+        <div class="row"><span class="icon">图</span><div><div class="title">图像生成</div><div class="desc">使用独立指派的图像模型生成并保存图片。</div><div class="meta">已启用，但尚未指定图像生成模型</div></div><div class="actions"><span class="switch"></span><button>配置</button></div></div>
+        <div class="row"><span class="icon">技</span><div><div class="title">工作项</div><div class="desc">为任务、后台作业与跨会话工作提供统一账本。</div></div><div class="actions"><span class="fixed">固定启用</span></div></div>`;
+      const listBody = `<h1>插件</h1><div class="head"><strong>内置插件</strong><span>6</span><span>多数更改在下一次运行时生效</span></div>${rows}<div class="note">需要额外设置的插件带有「配置」按钮；点击后在本页内打开该插件的配置页，可随时返回插件列表。</div>`;
+      const bar = (name) => `<div class="bar"><button class="back" aria-label="返回插件列表">‹ <span>插件</span></button><div class="crumb"><span>插件</span><span>/</span><b>${name}</b></div></div>`;
+      const assistants = `<div class="sec"><h2>消息通道</h2><p class="hint">连接后，来自该通道的消息会作为任务交给助理处理。</p>
+          <div class="item"><span class="icon">企</span><div><div class="title">企业微信</div><div class="desc"><span class="dot"></span>已连接 · 2 个助理</div></div><button>管理</button></div>
+          <div class="item"><span class="icon">微</span><div><div class="title">微信</div><div class="desc">尚未连接</div></div><button>连接</button></div></div>
+        <div class="sec"><h2>助理</h2><p class="hint">每个助理对应一个工作区和一套默认行为。</p>
+          <div class="item"><span class="icon">客</span><div><div class="title">客服值班</div><div class="desc">工作区「客户支持」 · 企业微信</div></div><span class="tag">运行中</span></div></div>`;
+      const mcp = `<div class="sec"><h2>已配置的服务</h2><p class="hint">服务提供的工具会在新的运行中可用。</p>
+          <div class="item"><span class="icon">文</span><div><div class="title">文档检索</div><div class="desc"><span class="dot"></span>已连接 · 4 个工具 · 本机进程</div></div><button>编辑</button></div>
+          <div class="item"><span class="icon">库</span><div><div class="title">数据查询</div><div class="desc">连接失败，请检查地址后重试 · 远程服务</div></div><button>重试</button></div></div>
+        <div><button>添加服务</button></div>`;
+      const modelSec = `<div class="sec"><h2>模型</h2><p class="hint">该插件使用的模型在此指定；未指定时相关工具不可用。</p><div class="field"><div><div class="title">图像生成模型</div><div class="desc">需要支持图像生成的模型档案</div></div><div class="select">请选择模型档案<span>⌄</span></div></div></div>`;
+      const sub = (name, content, withModel) => `${bar(name)}<div class="body">${withModel ? modelSec : ''}<div class="surface">${content}</div></div>`;
+      let html;
+      if (screen === 'list') html = `<div class="frame">${side(after, '插件')}<main class="main"><div class="bar"><b>插件</b></div><div class="body">${listBody}</div></main></div>`;
+      else if (screen === 'assistants') html = `<div class="frame">${side(after, '插件')}<main class="main">${sub('消息助理', assistants, false)}</main></div>`;
+      else if (screen === 'mcp') html = `<div class="frame">${side(after, '插件')}<main class="main">${sub('MCP 服务', mcp, false)}</main></div>`;
+      else if (screen === 'model') html = `<div class="frame">${side(after, '插件')}<main class="main">${bar('图像生成')}<div class="body">${modelSec}<div class="note">该插件没有声明独立配置页，配置页只含平台提供的「模型」一节。</div></div></main></div>`;
+      else if (screen === 'narrow-list') html = `<div class="narrow"><div class="frame"><main class="main"><div class="bar"><b>插件</b></div><div class="body">${listBody.replace(/<div class="note">.*<\/div>/, '')}</div></main></div></div>`;
+      else if (screen === 'narrow-sub') html = `<div class="narrow"><div class="frame"><main class="main">${sub('消息助理', assistants, false)}</main></div></div>`;
+      else if (screen === 'sidebar') html = `<div class="pair"><div class="frame" style="grid-template-columns:232px 1fr">${side(before, '更多', `<div class="menu"><div>消息助理</div><div>定时任务</div><div>Agent 运行时</div><div>MCP 服务</div><div>智能体</div><div>知识库</div></div>`)}<main class="main"><div class="tagrow">变更前</div><div class="body"><h1 style="font-size:20px">更多（浮层）</h1><div class="desc">六个页面挤在同一个浮层里，其中四项只是插件的配置。</div></div></main></div>
+        <div class="frame">${side(after, '插件')}<main class="main"><div class="tagrow">变更后</div><div class="body"><h1 style="font-size:20px">没有「更多」</h1><div class="desc">配置收进「插件」页内的二级页；定时任务与智能体各自声明为一级入口，浮层不再出现。</div></div></main></div></div>`;
+      document.getElementById('app').innerHTML = html;
+    </script>
+  </body>
+</html>
