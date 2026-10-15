@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { SidebarSimple, WifiSlash } from '@phosphor-icons/react';
+import { CaretLeft, SidebarSimple, WifiSlash } from '@phosphor-icons/react';
 import { Button, Tooltip } from 'antd';
 
 import { MentionText } from '../../shared/ui/MentionText.js';
@@ -24,8 +24,18 @@ export interface WorkbarOverlayAction {
   readonly onToggle: () => void;
 }
 
+/**
+ * 插件页内的二级页（topos-plugin-config-subpage 裁决 2）：工作栏左侧出返回按钮，标题位换成面包屑
+ * 「<页标题> / <二级页标题>」。标题仍只由工作栏这一处画；`onBack` 同时服务返回按钮与面包屑的上级段。
+ */
+export interface WorkbarSubpage {
+  readonly title: string;
+  readonly onBack: () => void;
+}
+
 export function AppWorkbar(props: {
   readonly route: MainRoute;
+  readonly subpage?: WorkbarSubpage | undefined;
   readonly routeTitle?: string | undefined;
   readonly connected: boolean;
   readonly threadId?: string;
@@ -50,7 +60,8 @@ export function AppWorkbar(props: {
    * 页边距和滚动范围。无论正文采用哪种布局，**标题都只由这里负责**。
    */
   const title = ROUTE_TITLES[props.route] ?? props.routeTitle;
-  const hasRouteTitle = title !== undefined || props.leading !== undefined;
+  const subpage = props.subpage;
+  const hasRouteTitle = title !== undefined || props.leading !== undefined || subpage !== undefined;
   const workbarSurface = PLUGIN_PAGE_ROUTES.has(props.route) ? 'plugins' : undefined;
   const inspectorLabel = props.inspectorOpen ? '收起侧边栏' : '打开侧边栏';
   const hasActions =
@@ -73,8 +84,14 @@ export function AppWorkbar(props: {
         data-tauri-drag-region
       >
         <div className={styles.lead} data-tauri-drag-region>
+          {subpage === undefined ? null : (
+            <WorkbarBack parentTitle={title ?? ''} onBack={subpage.onBack} />
+          )}
           {props.leading}
-          {title === undefined ? null : (
+          {subpage === undefined ? null : (
+            <WorkbarCrumbs route={props.route} parentTitle={title ?? ''} subpage={subpage} />
+          )}
+          {subpage !== undefined || title === undefined ? null : (
             <span
               data-testid="workbar-title"
               data-workbar-route={props.route}
@@ -151,5 +168,52 @@ export function AppWorkbar(props: {
         ) : null}
       </div>
     </header>
+  );
+}
+
+function WorkbarBack(props: { readonly parentTitle: string; readonly onBack: () => void }) {
+  return (
+    <Button
+      type="default"
+      htmlType="button"
+      className={styles.back ?? ''}
+      data-workbar-back="true"
+      aria-label={`返回${props.parentTitle}列表`}
+      onClick={props.onBack}
+    >
+      <CaretLeft size={14} aria-hidden />
+      <span className={styles.backLabel}>{props.parentTitle}</span>
+    </Button>
+  );
+}
+
+function WorkbarCrumbs(props: {
+  readonly route: MainRoute;
+  readonly parentTitle: string;
+  readonly subpage: WorkbarSubpage;
+}) {
+  return (
+    <span
+      data-testid="workbar-title"
+      data-workbar-route={props.route}
+      data-tauri-drag-region
+      className={styles.crumbs}
+    >
+      <Button
+        type="link"
+        htmlType="button"
+        className={styles.crumbParent ?? ''}
+        data-workbar-crumb-parent="true"
+        onClick={props.subpage.onBack}
+      >
+        {props.parentTitle}
+      </Button>
+      <span className={styles.crumbSeparator} aria-hidden>
+        /
+      </span>
+      <span className={styles.crumbCurrent} data-workbar-crumb-current="true" aria-current="page">
+        {props.subpage.title}
+      </span>
+    </span>
   );
 }

@@ -263,3 +263,52 @@ describe('浮层这一格', () => {
     expect(reduceApp(open, { type: 'close-palette' }).overlay).toBe('none');
   });
 });
+
+describe('插件配置二级页状态', () => {
+  const opened = () =>
+    reduceApp(initialState(), { type: 'open-plugin-config', pluginId: 'fixture.plugin' });
+
+  it('打开：route 落在插件页，pluginConfig 记下插件', () => {
+    expect(opened()).toMatchObject({
+      route: 'plugins',
+      pluginConfig: { pluginId: 'fixture.plugin' },
+    });
+  });
+
+  it('从别的页面直达也落到插件页', () => {
+    const away = reduceApp(initialState(), { type: 'route', route: 'launchpad' });
+    expect(
+      reduceApp(away, { type: 'open-plugin-config', pluginId: 'fixture.plugin' }),
+    ).toMatchObject({ route: 'plugins', pluginConfig: { pluginId: 'fixture.plugin' } });
+  });
+
+  it('关闭：清空 pluginConfig，route 仍是插件页', () => {
+    const closed = reduceApp(opened(), { type: 'close-plugin-config' });
+    expect(closed.route).toBe('plugins');
+    expect(closed.pluginConfig).toBeUndefined();
+  });
+
+  it('侧栏再点「插件」（route 动作）回到列表', () => {
+    const back = reduceApp(opened(), { type: 'route', route: 'plugins' });
+    expect(back.route).toBe('plugins');
+    expect(back.pluginConfig).toBeUndefined();
+  });
+
+  it('切到其他页面再回来，看到的是列表而非上一次的二级页（场景 3.5）', () => {
+    const away = reduceApp(opened(), { type: 'route', route: 'launchpad' });
+    expect(away.pluginConfig).toBeUndefined();
+    expect(reduceApp(away, { type: 'route', route: 'plugins' }).pluginConfig).toBeUndefined();
+  });
+
+  it('选中会话、新建任务等改 route 的路径也不留下二级页', () => {
+    const selected = reduceApp(opened(), { type: 'select-session', sessionId: 's1' });
+    expect(selected.pluginConfig).toBeUndefined();
+    const begun = reduceApp(opened(), { type: 'begin', sessionId: 's2', workspaceId: 'w' });
+    expect(begun.pluginConfig).toBeUndefined();
+  });
+
+  it('没打开时关闭是空操作', () => {
+    const state = initialState();
+    expect(reduceApp(state, { type: 'close-plugin-config' })).toBe(state);
+  });
+});

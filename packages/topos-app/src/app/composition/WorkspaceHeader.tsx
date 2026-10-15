@@ -1,6 +1,6 @@
 import { workbarThreadOf } from './app-flows.js';
 import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
-import type { WorkbarOverlayAction } from '@/app/shell/AppWorkbar.js';
+import type { WorkbarOverlayAction, WorkbarSubpage } from '@/app/shell/AppWorkbar.js';
 import type { AppState } from './app-state.js';
 
 export function WorkspaceHeader(props: {
@@ -14,6 +14,8 @@ export function WorkspaceHeader(props: {
     state: AppState;
   };
   routeTitle?: string | undefined;
+  /** 插件页内的配置二级页：工作栏出返回按钮与面包屑。 */
+  subpage?: WorkbarSubpage | undefined;
   inspectorOpen: boolean;
   onToggleInspector: () => void;
   overlayActions?: readonly WorkbarOverlayAction[] | undefined;
@@ -23,6 +25,7 @@ export function WorkspaceHeader(props: {
     <AppWorkbar
       route={state.route}
       {...(props.routeTitle === undefined ? {} : { routeTitle: props.routeTitle })}
+      subpage={props.subpage}
       connected={props.connected}
       {...workbarThreadOf(state.route, props.current)}
       {...(state.route === 'transcript' && state.currentSessionId

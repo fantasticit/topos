@@ -11,6 +11,7 @@ import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import styles from '../../shared/ui/panes.module.css';
 import { PluginCatalogPane, type CatalogSurfaceBridge } from './PluginCatalogPane.js';
 import { placeRejections } from './plugin-command-placement.js';
+import { useRestoreConfigFocus } from './use-restore-focus.js';
 import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 
 // eslint-disable-next-line complexity -- 插件页按能力来源渐进展示，可选端口均需独立降级。
@@ -43,7 +44,10 @@ export function PluginsPane(props: {
   onSetCapabilityEnabled?: ((id: string, enabled: boolean) => void | Promise<void>) | undefined;
   /** 主页面拆分后的展示范围；省略时保留完整目录，供嵌入场景兼容。 */
   page?: 'all' | 'plugins';
+  /** 刚从这个插件的配置二级页返回：挂载后把焦点还给它卡片上的「配置」按钮。 */
+  restoreFocusTo?: string | undefined;
 }) {
+  const rootRef = useRestoreConfigFocus<HTMLElement>(props.restoreFocusTo);
   const canToggle = props.onSetCapabilityEnabled !== undefined;
   const placed = useMemo(
     () =>
@@ -57,7 +61,7 @@ export function PluginsPane(props: {
   );
   const readFailed = props.pluginCommandsRead === 'failed' || props.pluginCommandsRead === 'stale';
   return (
-    <section data-view="plugins" className={styles.pluginPage}>
+    <section ref={rootRef} data-view="plugins" className={styles.pluginPage}>
       {/*
        * 页面本身已经由侧边栏「插件」确定位置，单一「插件」页签不再重复导航。
        * 正文仍是一个单列栈：错误提示 → 可配置插件 → 内置插件。

@@ -22,6 +22,11 @@ export interface AppState {
   readonly overlay: 'none' | 'settings' | 'palette';
   readonly settingsPane?: 'appearance' | 'model' | undefined;
   readonly route: MainRoute;
+  /**
+   * 插件页里正开着哪个插件的配置二级页（topos-plugin-config-subpage 裁决 2）。只在 `route === 'plugins'`
+   * 时有意义：`reduceApp` 保证任何离开插件页的动作、以及侧栏再点「插件」，都把它清掉。
+   */
+  readonly pluginConfig?: { readonly pluginId: string } | undefined;
   readonly scheme: 'light' | 'dark';
   readonly font: Appearance['font'];
   readonly typeSize: Appearance['typeSize'];
@@ -114,6 +119,8 @@ export type AppAction =
   | { readonly type: 'close-palette' }
   | { readonly type: 'select-session'; readonly sessionId: string }
   | { readonly type: 'route'; readonly route: AppState['route'] }
+  | { readonly type: 'open-plugin-config'; readonly pluginId: string }
+  | { readonly type: 'close-plugin-config' }
 
   /**
    * 盘上那份主题清单变了，重读一遍。**只动清单，不动此刻用着的那张**。
@@ -169,7 +176,37 @@ function reduceOverlay(state: AppState, action: AppAction): AppState | undefined
   return undefined;
 }
 
+/**
+ * 配置二级页只属于「插件」页：任何把 route 带离插件页的动作，以及 `route` 动作本身（侧栏再点
+ * 「插件」也是它），都让二级页收回列表。放在 reducer 出口一处判，而不是让每条改 route 的分支各记一笔。
+ */
+function withoutPluginConfig(state: AppState): AppState {
+  return { ...state, pluginConfig: undefined };
+}
+
+function settlePluginConfig(next: AppState, action: AppAction): AppState {
+  if (next.pluginConfig === undefined || (next.route === 'plugins' && action.type !== 'route')) {
+    return next;
+  }
+  return withoutPluginConfig(next);
+}
+
+function reducePluginConfig(state: AppState, action: AppAction): AppState | undefined {
+  if (action.type === 'open-plugin-config') {
+    return { ...state, route: 'plugins', pluginConfig: { pluginId: action.pluginId } };
+  }
+  if (action.type === 'close-plugin-config') {
+    return state.pluginConfig === undefined ? state : withoutPluginConfig(state);
+  }
+  return undefined;
+}
+
 export function reduceApp(state: AppState, action: AppAction): AppState {
+  const opened = reducePluginConfig(state, action);
+  return settlePluginConfig(opened ?? reduceAppCore(state, action), action);
+}
+
+function reduceAppCore(state: AppState, action: AppAction): AppState {
   const composerShortcut = reduceComposerSendShortcut(state, action);
   if (composerShortcut !== undefined) {
     return composerShortcut;

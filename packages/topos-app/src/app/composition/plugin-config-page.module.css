@@ -1,0 +1,44 @@
+.page {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-tab-body);
+  outline: none;
+  animation: pluginConfigIn var(--motion) both;
+}
+
+.surface {
+  min-width: 0;
+}
+
+.state {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: var(--space-page-inline);
+  color: hsl(var(--subtle));
+  text-align: center;
+}
+
+.state p {
+  max-width: 42rem;
+  margin: 0;
+}
+
+@keyframes pluginConfigIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page {
+    animation: none;
+  }
+}

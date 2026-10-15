@@ -1,4 +1,7 @@
-import type { PluginCatalogRow, PluginCatalogSurface } from '@/features/capabilities/data/index.js';
+import {
+  pluginSettingsSurfaceOf,
+  type PluginCatalogRow,
+} from '@/features/capabilities/data/index.js';
 import {
   rejectionReasonOf,
   type RejectedSlashCommand,
@@ -23,19 +26,11 @@ export interface PlacedRejections {
   readonly orphan: readonly ShownRejection[];
 }
 
-export function settingsSurfaceOf(plugin: PluginCatalogRow): PluginCatalogSurface | null {
-  return (
-    plugin.surfaces.find(
-      /*
-       * 进诊断区与进设置弹窗一格的界面都不在插件页再出一张「打开设置」：同一份界面同一时刻
-       * 只有一个入口（design §23.13）。
-       */
-      (surface) =>
-        surface.slot === 'settings' &&
-        (surface.settingsPlacement === undefined || surface.settingsPlacement === 'plugin'),
-    ) ?? null
-  );
-}
+/*
+ * 进诊断区与进设置弹窗一格的界面都不在插件页再出一张「打开设置」：同一份界面同一时刻
+ * 只有一个入口（design §23.13）。判据只此一处，配置二级页入口也读它。
+ */
+export const settingsSurfaceOf = pluginSettingsSurfaceOf;
 
 /** 「可配置的插件」一组画哪几张卡：能力表不认识的，或者带设置页面的。 */
 export function configurableCatalogPlugins(

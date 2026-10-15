@@ -116,7 +116,7 @@ export function CapabilityModelDialog(props: {
   );
 }
 
-function ModelSlot(props: {
+export function ModelSlot(props: {
   slot: NonNullable<CapabilityRow['models']>[number];
   models: readonly ListedModel[];
   value: string | null;
