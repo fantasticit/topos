@@ -132,7 +132,7 @@
 ### 裁决 5：embedded 与 isolated 一视同仁
 
 二级页容器直接复用 `PluginSurfaceHost`（它已按 `execution` 分流 embedded / isolated），
-两种模式给同一个容器、同一个 `layout: 'page'` 尺寸契约、同一个关闭回调（`onDismiss` → 返回列表）、
+两种模式给同一个容器、同一个 `layout: 'page'` 尺寸契约、同一个 `onDismiss` 回调（回答「没有可收的浮层」，Esc 不返回列表，见裁决 8）、
 同一套 appearance 与 topic 桥。随仓的四个 owner 为 embedded；用例必须覆盖一条 isolated 的合成清单，
 证明二级页不依赖 embedded（沿用 §23.30「embedded 与 isolated 一视同仁」的验收写法）。
 

@@ -33,7 +33,7 @@
 ## 需求 R4：执行域一致
 
 - **场景 4.1** `execution: 'embedded'` 与 `'isolated'` 的 plugin-settings surface 都能在二级页挂载、
-  收到相同的 appearance，并通过同一关闭回调返回列表。
+  收到相同的 appearance；界面经 `surface.dismiss`（界面内按 Esc）请求收起时，两种模式同样被明确拒绝，不返回列表（Esc 不返回，用户 2026-10-15 确认）。
 - **场景 4.2** 加载失败或超时，二级页内显示失败态与重试，返回路径可用。
 
 ## 需求 R5：平台无插件特判
