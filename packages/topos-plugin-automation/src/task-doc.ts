@@ -100,7 +100,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function readText(value: unknown, label: string, fail: Fail): string {
   if (typeof value !== 'string' || value.trim() === '') {
-    throw fail(`「${label}」必须是一段非空文本`);
+    throw fail(`${label} 必须是一段非空文本`);
   }
   return value;
 }
@@ -119,7 +119,7 @@ function readOneOf<T extends string | number>(
 ): T {
   const found = allowed.find((item) => item === value);
   if (found === undefined) {
-    throw fail(`「${label}」只能是 ${allowed.join(' / ')} 之一，收到的是 ${JSON.stringify(value)}`);
+    throw fail(`${label} 只能是 ${allowed.join(' / ')} 之一，收到的是 ${JSON.stringify(value)}`);
   }
   return found;
 }
@@ -132,7 +132,7 @@ function readIntegerWithin(
 ): number {
   const [min, max] = range;
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
-    throw fail(`「${label}」必须是 ${min} 到 ${max} 之间的整数，收到的是 ${JSON.stringify(value)}`);
+    throw fail(`${label} 必须是 ${min} 到 ${max} 之间的整数，收到的是 ${JSON.stringify(value)}`);
   }
   return value;
 }
@@ -146,7 +146,7 @@ function readIntegerWithin(
  */
 function readEpochMs(value: unknown, label: string, fail: Fail): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw fail(`「${label}」必须是一个绝对时刻（epoch 毫秒），收到的是 ${JSON.stringify(value)}`);
+    throw fail(`${label} 必须是一个绝对时刻（epoch 毫秒），收到的是 ${JSON.stringify(value)}`);
   }
   return value;
 }
@@ -157,7 +157,7 @@ function readEnabled(value: unknown, fail: Fail): boolean {
     return false;
   }
   if (typeof value !== 'boolean') {
-    throw fail('「启用」只能是 true 或 false');
+    throw fail('enabled 只能是 true 或 false');
   }
   return value;
 }
@@ -173,37 +173,24 @@ function readApprovedMode(value: unknown, fail: Fail): AutomationApprovedMode {
   }
   if (value === 'danger-full-access') {
     /*
-     * **这句话里的三个名字，一律以「定时任务」那张表单上写着的为准。**
+     * **这条消息的读者是模型与手改 JSON 的人，不是表单前的用户。**
      *
-     * 它是一句**指路**：用户读完要能在界面上找到那一格、按那个名字选一档。所以字段名
-     * 取表单上的「执行权限」（`topos-app` 的 `automation-draft.ts`：
-     * `AUTOMATION_APPROVED_MODE_FIELD`），档名取那张唯一的档位表（`sandbox-labels.ts`
-     * 的 `SANDBOX_MODE_LABELS`：「只读」/「可写入工作区」）。
+     * 它经 `node/tools/index.ts` 的 `failFor` 原样成为工具失败文本，也经 `corruptTask`
+     * 指着盘上那份文件。两种读者手里都是 JSON 键名（`approvedMode`）与枚举值
+     * （`read-only` / `workspace-write`），不是界面标签——表单前的用户另有一条通道：
+     * `surface/model/automation-draft.ts` 在保存前就用界面标签把同一件事报出来了。
+     * 从前这里写「「执行权限」不接受「完全访问」……请改为「只读」或「可写入工作区」」，
+     * 模型读完得自己猜那是哪一格、合法值怎么拼。
      *
-     * 这里从前写的是「仅工作区」，后来是「工作区内可写」——三处各叫一个名字，用户按
-     * 这句话去表单里找，找到的是一个不存在的选项。**「可写入工作区」说的是能力不是
-     * 边界**：交互档下 `workspace-write` 放行整个主目录，被收窄过的自动化运行可写的也是
-     * 「工作区加上系统临时目录」，「仅」与「内」两种说法在这两个语境下都不为真。
-     *
-     * **界面依赖不到宿主**（两者之间只有 JSON-RPC），所以这里只能靠"两边说同一个词"
-     * 对齐——`sandbox-labels.ts` 的文件头也记着这一条，改那张表时要一起改这句。
+     * 这一档单独一句而不并进 `readOneOf`：它与"拼错了"不同，是一个**合法但被拒**的值，
+     * 不说出"为什么这一档不收"，模型会换个大小写再试一次。
      */
     throw fail(
-      '「执行权限」不接受「完全访问」——自动化任务在无人值守时无法请求授权，' +
-        '这一档只能由您在提交某一次运行时当场选择；请改为「只读」或「可写入工作区」',
+      'approvedMode 不接受 danger-full-access：无人值守的运行无法当场请求授权，' +
+        '只能是 read-only 或 workspace-write',
     );
   }
-  /*
-   * **字段名与上面那句、与界面上那一格，三处必须是同一个词。**
-   *
-   * 这里从前写的是「预先批准」，而同一个解析器上面那句已经改成了「执行权限」——
-   * 同一份文档的同一格，用户在两句拒绝里读到两个名字，其中一个在表单上根本找不到。
-   * 唯一真相是界面上那张表单（`topos-app` 的 `AUTOMATION_APPROVED_MODE_FIELD`），
-   * 与档名那张表（`sandbox-labels.ts`）同一条纪律：**界面依赖不到宿主，只能靠两边
-   * 说同一个词对齐**。`preapproval` / `AutomationPreapproval` 那些标识符不跟着改，
-   * 它们不是用户读得到的东西。
-   */
-  return readOneOf(value, '执行权限', AUTOMATION_APPROVED_MODES, fail);
+  return readOneOf(value, 'approvedMode', AUTOMATION_APPROVED_MODES, fail);
 }
 
 /**
@@ -216,11 +203,11 @@ function readApprovedMode(value: unknown, fail: Fail): AutomationApprovedMode {
  * 这件含糊事只有一次机会存在，写回去之后同一份文档换台机器读到的仍是同一个时区。
  */
 export function readTimeZone(value: unknown, fallback: string, fail: Fail): string {
-  const name = value === undefined ? fallback : readText(value, '时区', fail);
+  const name = value === undefined ? fallback : readText(value, 'timeZone', fail);
   try {
     Intl.DateTimeFormat('en-US', { timeZone: name });
   } catch (cause) {
-    throw fail(`「时区」不是可识别的时区名：${JSON.stringify(name)}`, cause);
+    throw fail(`timeZone 不是可识别的 IANA 时区名：${JSON.stringify(name)}`, cause);
   }
   return name;
 }
@@ -230,7 +217,7 @@ function readGraceSeconds(value: unknown, fail: Fail): number {
   if (value === undefined) {
     return DEFAULT_AUTOMATION_GRACE_SECONDS;
   }
-  return readIntegerWithin(value, '宽限窗（秒）', [0, MAX_AUTOMATION_GRACE_SECONDS], fail);
+  return readIntegerWithin(value, 'graceSeconds', [0, MAX_AUTOMATION_GRACE_SECONDS], fail);
 }
 
 /**
@@ -239,7 +226,7 @@ function readGraceSeconds(value: unknown, fail: Fail): number {
  * 决定：这里只管形状对不对，"点名了一个不存在的东西"留给调用点去发现）。
  */
 function readModelProfileId(value: unknown, fail: Fail): string | undefined {
-  return value === undefined ? undefined : readText(value, '模型档案标识', fail);
+  return value === undefined ? undefined : readText(value, 'modelProfileId', fail);
 }
 
 /**
@@ -252,11 +239,11 @@ function readSummon(value: unknown, fail: Fail): SummonRef | undefined {
     return undefined;
   }
   if (!isRecord(value)) {
-    throw fail('「召唤的 Agent」不是一个对象');
+    throw fail('summon 不是一个对象，它的形状是 { provider, id }');
   }
   return {
-    provider: readText(value.provider, '召唤来源', fail),
-    id: readText(value.id, '召唤标识', fail),
+    provider: readText(value.provider, 'summon.provider', fail),
+    id: readText(value.id, 'summon.id', fail),
   };
 }
 
@@ -291,9 +278,7 @@ export function readLocalDate(value: unknown, label: string, fail: Fail): LocalD
     day >= 1 &&
     day <= daysInMonth(year, month);
   if (!shaped) {
-    throw fail(
-      `「${label}」必须写成 YYYY-MM-DD 且那一天真实存在，收到的是 ${JSON.stringify(text)}`,
-    );
+    throw fail(`${label} 必须写成 YYYY-MM-DD 且那一天真实存在，收到的是 ${JSON.stringify(text)}`);
   }
   return text;
 }
@@ -309,15 +294,15 @@ function readEffectiveRange(value: unknown, fail: Fail): AutomationEffectiveRang
     return { fromDate: null, untilDate: null };
   }
   if (!isRecord(value)) {
-    throw fail('「生效区间」不是一个对象');
+    throw fail('effectiveRange 不是一个对象，它的形状是 { fromDate, untilDate }');
   }
   const read = (raw: unknown, label: string): LocalDate | null =>
     raw === undefined || raw === null ? null : readLocalDate(raw, label, fail);
-  const fromDate = read(value.fromDate, '生效区间起点');
-  const untilDate = read(value.untilDate, '生效区间终点');
+  const fromDate = read(value.fromDate, 'effectiveRange.fromDate');
+  const untilDate = read(value.untilDate, 'effectiveRange.untilDate');
   // `YYYY-MM-DD` 的字典序就是日期序，这里不需要再解析一次。
   if (fromDate !== null && untilDate !== null && fromDate > untilDate) {
-    throw fail('「生效区间」的起点晚于终点，这条任务永远不会触发');
+    throw fail('effectiveRange.fromDate 晚于 effectiveRange.untilDate，这条任务永远不会触发');
   }
   return { fromDate, untilDate };
 }
@@ -326,14 +311,17 @@ const WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 
 function readCadence(value: unknown, fail: Fail): CalendarCadence {
   if (!isRecord(value)) {
-    throw fail('「周期」缺失，或者它不是一个对象');
+    throw fail('trigger.cadence 缺失，或者它不是一个对象');
   }
-  const unit = readOneOf(value.unit, '周期', AUTOMATION_CALENDAR_UNITS, fail);
+  const unit = readOneOf(value.unit, 'trigger.cadence.unit', AUTOMATION_CALENDAR_UNITS, fail);
   if (unit === 'weekly') {
-    return { unit, weekday: readOneOf(value.weekday, '星期', WEEKDAYS, fail) };
+    return { unit, weekday: readOneOf(value.weekday, 'trigger.cadence.weekday', WEEKDAYS, fail) };
   }
   if (unit === 'monthly') {
-    return { unit, dayOfMonth: readIntegerWithin(value.dayOfMonth, '每月的日期', [1, 31], fail) };
+    return {
+      unit,
+      dayOfMonth: readIntegerWithin(value.dayOfMonth, 'trigger.cadence.dayOfMonth', [1, 31], fail),
+    };
   }
   return { unit };
 }
@@ -345,11 +333,11 @@ function readCadence(value: unknown, fail: Fail): CalendarCadence {
  */
 export function readTimeOfDay(value: unknown, fail: Fail): LocalTimeOfDay {
   if (!isRecord(value)) {
-    throw fail('「触发时刻」缺失，或者它不是一个对象');
+    throw fail('trigger.at 缺失，或者它不是一个对象，它的形状是 { hour, minute }');
   }
   return {
-    hour: readIntegerWithin(value.hour, '小时', [0, 23], fail),
-    minute: readIntegerWithin(value.minute, '分钟', [0, 59], fail),
+    hour: readIntegerWithin(value.hour, 'trigger.at.hour', [0, 23], fail),
+    minute: readIntegerWithin(value.minute, 'trigger.at.minute', [0, 59], fail),
   };
 }
 
@@ -395,9 +383,9 @@ const INTERVAL_ANCHOR_ORIGIN = 0;
  */
 function readTrigger(value: unknown, fail: Fail): AutomationTrigger {
   if (!isRecord(value)) {
-    throw fail('「触发方式」缺失，或者它不是一个对象');
+    throw fail('trigger 缺失，或者它不是一个对象');
   }
-  const kind = readOneOf(value.kind, '触发方式', AUTOMATION_TRIGGER_KINDS, fail);
+  const kind = readOneOf(value.kind, 'trigger.kind', AUTOMATION_TRIGGER_KINDS, fail);
   if (kind === 'calendar') {
     return { kind, cadence: readCadence(value.cadence, fail), at: readTimeOfDay(value.at, fail) };
   }
@@ -405,15 +393,15 @@ function readTrigger(value: unknown, fail: Fail): AutomationTrigger {
     return {
       kind,
       // 上界与 `schedule.ts` 的 `assertValidTrigger` 是同一个数（见文件头第三条）。
-      every: readIntegerWithin(value.every, '间隔', [1, 100_000], fail),
-      unit: readOneOf(value.unit, '间隔单位', AUTOMATION_INTERVAL_UNITS, fail),
+      every: readIntegerWithin(value.every, 'trigger.every', [1, 100_000], fail),
+      unit: readOneOf(value.unit, 'trigger.unit', AUTOMATION_INTERVAL_UNITS, fail),
       anchorEpochMs:
         value.anchorEpochMs === undefined
           ? INTERVAL_ANCHOR_ORIGIN
-          : readEpochMs(value.anchorEpochMs, '起算时刻', fail),
+          : readEpochMs(value.anchorEpochMs, 'trigger.anchorEpochMs', fail),
     };
   }
-  return { kind, atEpochMs: readEpochMs(value.atEpochMs, '执行时刻', fail) };
+  return { kind, atEpochMs: readEpochMs(value.atEpochMs, 'trigger.atEpochMs', fail) };
 }
 
 /** 解析一份任务文档要给的东西：出错怎么说、以及文档没写时区时补哪一个。 */
@@ -435,19 +423,21 @@ export function taskFrom(
 ): AutomationTask {
   const { fail } = ctx;
   const workspaceId =
-    fields.workspaceId === undefined ? undefined : readText(fields.workspaceId, '工作区', fail);
+    fields.workspaceId === undefined
+      ? undefined
+      : readText(fields.workspaceId, 'workspaceId', fail);
   const modelProfileId = readModelProfileId(fields.modelProfileId, fail);
   const summon = readSummon(fields.summon, fail);
   return {
     taskId,
-    name: readText(fields.name, '名称', fail),
+    name: readText(fields.name, 'name', fail),
     enabled: readEnabled(fields.enabled, fail),
     ...(workspaceId === undefined ? {} : { workspaceId }),
-    prompt: readText(fields.prompt, '提示词', fail),
+    prompt: readText(fields.prompt, 'prompt', fail),
     ...(modelProfileId === undefined ? {} : { modelProfileId }),
     ...(fields.deliveryTarget === undefined
       ? {}
-      : { deliveryTarget: readText(fields.deliveryTarget, '结果投递目标', fail) }),
+      : { deliveryTarget: readText(fields.deliveryTarget, 'deliveryTarget', fail) }),
     ...(summon === undefined ? {} : { summon }),
     approvedMode: readApprovedMode(fields.approvedMode, fail),
     timeZone: readTimeZone(fields.timeZone, ctx.defaultTimeZone, fail),
@@ -627,7 +617,7 @@ export function assertId(id: unknown, fail: Fail): string {
 }
 
 export function readStatus(value: unknown, fail: Fail): AutomationRunStatus {
-  return readOneOf(value, '结果', AUTOMATION_RUN_STATUSES, fail);
+  return readOneOf(value, 'status', AUTOMATION_RUN_STATUSES, fail);
 }
 
 export function parseRun(
@@ -642,15 +632,15 @@ export function parseRun(
   }
   const at = value.at;
   if (typeof at !== 'number' || !Number.isFinite(at)) {
-    throw fail('「时刻」缺失或不是一个数字');
+    throw fail('at 缺失或不是一个数字');
   }
-  const detail = value.detail === undefined ? undefined : readText(value.detail, '说明', fail);
+  const detail = value.detail === undefined ? undefined : readText(value.detail, 'detail', fail);
   if (!isRecord(value.task)) {
     throw fail('这条记录里没有当时那份任务的快照');
   }
   return {
     taskId: assertId(value.taskId, fail),
-    windowKey: readText(value.windowKey, '触发窗口', fail),
+    windowKey: readText(value.windowKey, 'windowKey', fail),
     at,
     status: readStatus(value.status, fail),
     ...(detail === undefined ? {} : { detail }),

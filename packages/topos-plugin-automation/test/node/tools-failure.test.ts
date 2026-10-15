@@ -88,7 +88,7 @@ async function fixture(): Promise<Fixture> {
     const tool = createAutomationTools({
       store,
       workspaceId: 'ws-1',
-      knownWorkspaces: async () => ['ws-1'],
+      knownWorkspaces: async () => [{ id: 'ws-1', name: '研发' }],
       scheduler: () => ({ state: 'running', detail: '后台服务运行正常。' }),
       now: () => T0,
       defaultTimeZone: HOST_TZ,
