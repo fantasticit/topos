@@ -215,7 +215,7 @@ function takeMarkers(raw: string, where: string): { title: string; draft: StepDr
         'workflow-unknown-marker',
         `${where} 出现不认识的标记 ${matched[0]}；认识的是：${WORKFLOW_MARKERS.map(
           (marker) => `[${marker}]`,
-        ).join(' / ')}。拼错一个字就会让一条硬约束凭空消失，因此这里不放过。`,
+        ).join(' / ')}。`,
         { known: WORKFLOW_MARKERS },
       );
     }
