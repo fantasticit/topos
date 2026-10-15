@@ -163,7 +163,9 @@ describe('技能提示只放名称索引与按需加载策略', () => {
   it('组合根没给名称时那一格说的是状态本身，不伪装成空清单', async () => {
     const assembled = await assembleWith();
 
-    expect(assembled.text).toContain('没有提供技能名称');
+    // 兜底值与 `skillPromptVars()` 同源，且不出现任何数字——报成 0 就是一份假清单。
+    expect(assembled.text).toContain(skillPromptVars()[SKILL_ROSTER_VAR] ?? '');
+    expect(skillPromptVars()[SKILL_ROSTER_VAR] ?? '').not.toMatch(/\d/);
     expect(assembled.text).toContain(SKILL_TOOL_NAME);
   });
 });

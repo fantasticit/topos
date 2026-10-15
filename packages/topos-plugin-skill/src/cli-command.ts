@@ -8,7 +8,7 @@ import {
   type PluginCliCommandContribution,
 } from '@topos/plugin-node-api';
 
-import { installSkills } from './install.js';
+import { SkillAlreadyInstalledError, installSkills } from './install.js';
 import type { SkillSource } from './ports.js';
 import { workspaceSkillSource } from './runtime.js';
 import { USER_SKILLS_DIRNAME } from './source.js';
@@ -168,6 +168,9 @@ export const SKILL_NOT_WRITABLE_CODE = 'topos.skill.not-writable';
 
 function explainFailure(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof SkillAlreadyInstalledError) {
+    return `${message}要换成这一份，加 --force。`;
+  }
   const code = (error as NodeJS.ErrnoException | undefined)?.code;
   if (code !== 'EPERM' && code !== 'EACCES' && code !== 'EROFS') {
     return message;
