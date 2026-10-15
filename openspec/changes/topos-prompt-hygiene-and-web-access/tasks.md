@@ -67,14 +67,25 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
       `artifact_publish` 那句；「桌面端确认」改「用户确认」（命令行也装）- `weixin` 附件失败：`InboundMessage` 新增 `systemNote`，正文留空、物化时另起一段 - `budget.ts` 的码仍是 `invalid-input`（见该函数注释：码表里没有「没执行、与参数无关、
       等一等再来」且不计预算、不终止的码）；文字已改 - desktop-pet 整包已删（`2fbf60a88`），无事可做；`plugin-mcp/result.ts` 无需改动
 
-## 4. MCP 按需加载（`@topos/plugin-mcp`、两个组合根）
+## 4. MCP 按需加载（`@topos/plugin-mcp`；design §2.3 网关形态）
 
-- [ ] 4.1 `McpServerConfig.toolLoading`，缺省 `deferred`；配置读写与迁移（旧配置视为 deferred）
-- [ ] 4.2 `selectionOf` 对 deferred 服务器返回入口工具 `mcp_<serverId>`
-- [ ] 4.3 入口工具调用：展开、返回定义摘要、落 `topos.mcp.tools-expanded` 事件
-- [ ] 4.4 下一步工具表从日志展开事件推导；重放用例：重建每一步的工具表与当时一致
-- [ ] 4.5 界面：服务器卡片「工具加载」一格——先出 UX 初稿写进本 change，再实现
-- [ ] 4.6 变异检验：删掉事件落盘，重放用例必须红
+- [ ] 4.1 `McpServerConfig.toolLoading`（缺省 `deferred`）：类型、`config.ts` 读取、`draft.ts` /
+      `manage.ts` / `import.ts` / `cli-command.ts` / `redact.ts` / 界面命令与类型贯穿；界面保存
+      不带该格时保留原值
+- [ ] 4.2 `runtime.ts`：deferred 服务器在 `selectionOf` / `reconciliationOf` 里只出网关工具
+      `mcp_<serverId>`；网关归属登记到服务器；`firstCollision` 覆盖网关名
+- [ ] 4.3 网关工具：`describe` 返回点名工具的描述与脱敏 schema；`call` 复用 `toolOf` 的内部
+      `Tool` 执行；`security.target(input)` 按内部工具产出匹配器；未知 `tool` / 缺 `action` 的
+      拒绝回执写明可选名字
+- [ ] 4.4 `boundary.ts` 对网关工具的审批判定与 `eager` 工具一致（服务器级 ask/trusted、工作区
+      放行表）
+- [ ] 4.5 专家白名单点到 deferred 服务器的内部工具名时放行其网关（`expertScoped` 映射或在
+      MCP 侧提供名字→网关的解析），有用例
+- [ ] 4.6 用例：缺省 deferred；`eager` 回到每件一个；网关描述含全部名字且体量 ≪ 全文；
+      describe / call / 拒绝；审批映射；验收包 `mcp-derived-runtime-wire` 等按新形态改判据
+- [ ] 4.7 变异检验：网关不登记归属 → 审批用例红；`call` 不经内部 `Tool` → 脱敏用例红
+- [ ] 4.8 界面「工具加载」一格：先出 UX 初稿写进本 change，再实现（另起）
+- [ ] 4.9 验收：用报告那份 Notion 配置（49 件）实测每步工具定义字符数，写进「验收记录」
 
 ## 5. `@topos/plugin-web`
 
