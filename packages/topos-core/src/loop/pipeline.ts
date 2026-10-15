@@ -215,7 +215,7 @@ function malformedInput(call: ToolCallRecord, raw: string): Attempt {
       'invalid-input',
       parsed.ok || parsed.incomplete
         ? `工具 ${call.name} 的入参不是合法 JSON，本次调用未执行。` +
-            `这段 JSON 没有写完（字符串或括号没有闭合），是太长、撞上输出上限被截断了；` +
+            `这段 JSON 没有写完（字符串或括号没有闭合）；` +
             `原样重发同一份入参会在同一个位置再断一次。` +
             `请把这次调用改小再发：大段正文用 Write 落成文件（太长就拆成几个文件分几次写），` +
             `不要塞进命令或入参；步骤多的长命令拆成几次调用。` +

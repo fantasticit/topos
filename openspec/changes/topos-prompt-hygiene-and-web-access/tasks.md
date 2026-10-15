@@ -9,8 +9,8 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
       条件句一律拆成独立小节文件
 - [x] 1.2 `{{runtimeInventory}}` 的说明文字已收进变量（`agent-env.ts`）；`{{tomorrow}}` **不加**——58 节示例日期改用 `YYYY-MM-DD` 占位，不需要新变量
 - [x] 1.3 装配矩阵用例：能力块开关 × 角色，断言提示词里的工具名都在工具表里、节引用都存在。
-      落在两个组合根各一份（`topos-host/test/prompt/assembly-matrix.test.ts`、
-      `topos-cli/test/prompt/assembly-matrix.test.ts`，各按自己的发行 profile 取插件），
+      落在验收包一份（`topos-plugin-acceptance/test/prompt/assembly-matrix.test.ts`，按 desktop / cli
+      两个发行 profile 各跑一遍；最初放在 host / cli 的测试树里，撞上平台包与插件隔离的门禁后搬走），
       **不在 core**——core 没有插件，一张只有核心节的矩阵什么都验不出。形态是**静态矩阵**：
       正文与 `assemblePrompt` 是真的，工具表取 manifest 的 `declares.tools`（运行时
       `materializedTool` 的上界），标志按 `catalog-plugin-prompts.ts` / `teamPromptFlags` /
@@ -111,6 +111,12 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 ## 已知口子
 
+- **独立评审留下的后续项**（2026-10-15）：各包的内部词词表是同一张表的多份拷贝且内容不完全一致
+  （唯一事实源 `tools/eslint-plugin-topos/internal-jargon-patterns.cjs` 只被矩阵用例引用），应加一条
+  「各包词表 ⊆ 事实源」的一致性用例；`guard.ts` 的 `READ_ONLY_ADVICE` 与 41 节、`store/spill.ts` 的
+  `TRUNCATION_MARKER` 与 `spillNoteOf` 仍各说一遍；子运行压掉 `plugin.topos_plugin_subagent` 后配置
+  口袋里仍留着 `SUBAGENT_CONFIG_KEY`（白名单含 `subagent_*` 的专家会有工具无说明）；
+  「只读运行下 `artifact_publish` 成功」没有用例钉；`team-dispatch-prompt.test.ts` 仍有几处文案断言。
 - **团长派出的子代理子运行会继承团队标志与团队配置键**（`child.ts` 的 `...base` 带着
   `teamLeader` 与 `TEAM_CONFIG_KEY`），于是 68 节会渲染给一个不是团长的子运行。子代理包不能
   依赖团队包（依赖方向是 team → subagent），要修得在团队侧把派生运行的标志压掉，或在 core

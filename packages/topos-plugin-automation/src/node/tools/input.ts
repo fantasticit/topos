@@ -49,6 +49,13 @@ const BODY_FIELDS = [
 
 type BodyField = (typeof BODY_FIELDS)[number];
 
+/** 允许用 `null` 清空的格：取消召唤、取消点名的模型档案、取消生效区间。其余格的 `null` 直接拒绝。 */
+const NULLABLE_FIELDS: ReadonlySet<BodyField> = new Set([
+  'summon',
+  'modelProfileId',
+  'effectiveRange',
+]);
+
 /**
  * 递进来是一段 JSON 文本、而这一格本来要的是一个对象——**还原它，不要拒它**。
  *
@@ -241,8 +248,10 @@ export interface ToolTaskInput {
  * 建或改一条任务。**新建与更新走同一条路**——两条路各拼一份字段的话，
  * "更新时没给的那一格"与"新建时的缺省"迟早给出两套答案。
  *
- * 显式给 `null` 的语义是**清空这一格**（取消召唤、取消点名的模型档案）；不给这一格
- * 才是"保持原样"。JSON 里没有 `undefined`，所以这两件事只能靠 `null` 分开。
+ * 显式给 `null` 的语义是**清空这一格**，只对 {@link NULLABLE_FIELDS} 开放；不给这一格
+ * 才是"保持原样"。JSON 里没有 `undefined`，所以这两件事只能靠 `null` 分开。其余格给
+ * `null` 直接拒绝——放过去的话 `enabled: null` 会把任务静默停用、`workspaceId: null`
+ * 会清掉必填项，而工具描述写的是「其余格不接受 null」。
  */
 export function taskFromToolInput(options: ToolTaskInput): AutomationTask {
   const { fail, input, nowEpochMs } = options;
@@ -252,7 +261,13 @@ export function taskFromToolInput(options: ToolTaskInput): AutomationTask {
     if (raw === undefined) {
       return previous?.[key];
     }
-    return raw === null ? undefined : raw;
+    if (raw === null) {
+      if (!NULLABLE_FIELDS.has(key)) {
+        throw fail(`${key} 不接受 null；不改这一格就不要传它。`);
+      }
+      return undefined;
+    }
+    return raw;
   };
   const timeZone = readTimeZone(pick('timeZone'), options.defaultTimeZone, fail);
   const rawTrigger = fieldOf(input, 'trigger');

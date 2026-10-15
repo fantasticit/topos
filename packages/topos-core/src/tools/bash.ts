@@ -296,7 +296,7 @@ function schemaOf(dialect: Dialect, background: boolean, ceiling: number): ToolI
       command: { description: dialect.commandHint, type: 'string' },
       cwd: {
         description:
-          '本次进程的工作目录。可传工作区内的相对路径或绝对路径；省略时取会话当前目录（初始为工作区根）。',
+          '本次进程的工作目录。可传工作区内的相对路径或绝对路径；省略时取会话默认目录（工作区根）。',
         type: 'string',
       },
       // 上限是构造期定下的数，渲染进描述：写「只能比工具配置更短」而不说数，模型只能猜。

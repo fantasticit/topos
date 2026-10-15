@@ -859,6 +859,28 @@ describe('定时任务的四件工具', () => {
 
       expect((await fx.store.readTask('daily-digest'))?.summon).toBeUndefined();
     });
+
+    it.each([
+      'enabled',
+      'workspaceId',
+      'approvedMode',
+      'graceSeconds',
+      'timeZone',
+      'name',
+      'prompt',
+    ])('不可清空的格 %s 给 null 被拒，任务原样不动', async (field) => {
+      const fx = await fixture();
+      await fx.call('automation_create', MINIMAL);
+      const before = await fx.store.readTask('daily-digest');
+
+      const result = await fx.call('automation_update', { taskId: 'daily-digest', [field]: null });
+
+      expect({ ok: result.ok, named: result.output.includes(field) }).toEqual({
+        ok: false,
+        named: true,
+      });
+      expect(await fx.store.readTask('daily-digest')).toEqual(before);
+    });
   });
 
   describe('automation_delete', () => {

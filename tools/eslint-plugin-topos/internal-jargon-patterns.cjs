@@ -6,8 +6,8 @@
  * 被两处共用，避免词表各抄一份而漂移：
  *  - ESLint 规则 `topos/no-internal-jargon-in-model-text`（扫 `description:` 与
  *    `toolFailure(` 第二个实参的字面量，`src/**`）；
- *  - 两个组合根的装配矩阵用例（`packages/topos-host/test/prompt/assembly-matrix.test.ts`、
- *    `packages/topos-cli/test/prompt/assembly-matrix.test.ts`，扫 `prompts/*.md` 的正文——
+ *  - 验收包的装配矩阵用例（`packages/topos-plugin-acceptance/test/prompt/assembly-matrix.test.ts`，
+ *    扫 `prompts/*.md` 的正文——
  *    md 不是 ESLint 的对象，由 vitest 用例承担）。
  *
  * 裁决见 `openspec/changes/topos-prompt-hygiene-and-web-access/design.md` §一 原则 2：

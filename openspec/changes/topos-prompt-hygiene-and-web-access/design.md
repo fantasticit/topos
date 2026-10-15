@@ -114,7 +114,7 @@
 
 ### 1.5 守卫
 
-- **装配矩阵用例**（新，`topos-core/test/prompt/assembly-matrix.test.ts` 加各宿主一份）：
+- **装配矩阵用例**（新，落在 `topos-plugin-acceptance/test/prompt/assembly-matrix.test.ts`，按两个发行 profile 各跑一遍；平台包的测试树不许认识插件）：
   对 {每个能力块开/关} × {单人 / 团长 / 成员 / 子代理} 装出系统提示词与工具表，断言
   提示词里出现的每个 `` `xxx_yyy` `` 形工具名都在工具表里，每个「见「X」那一节」都在
   装配结果里。这是原则 1 的机检。
