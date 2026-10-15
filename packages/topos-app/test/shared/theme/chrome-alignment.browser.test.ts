@@ -141,6 +141,70 @@ async function waitNoPopoverShown(page: Page): Promise<void> {
   );
 }
 
+/**
+ * 计算背景的不透明度（0–1）。**只取 alpha，不取色相**：判的是"这一层挡不挡得住底下"，
+ * 不是"它是什么颜色"。`color-mix` 的结果会序列化成 `color(srgb r g b / a)`，两种写法都收。
+ */
+async function opacityOf(page: Page, selector: string): Promise<number> {
+  return page.$eval(selector, (el) => {
+    const value = getComputedStyle(el).backgroundColor;
+    const slash = /\/\s*([\d.]+)\s*\)$/.exec(value);
+    if (slash !== null) {
+      return Number(slash[1]);
+    }
+    const rgba = /^rgba\((?:[\d.]+,\s*){3}([\d.]+)\)$/.exec(value);
+    return rgba === null ? 1 : Number(rgba[1]);
+  });
+}
+
+/** 当前焦点是否落在 `selector` 那棵子树里。 */
+async function focusInside(page: Page, selector: string): Promise<boolean> {
+  return page.evaluate(
+    (sel) => document.querySelector(sel)?.contains(document.activeElement) ?? false,
+    selector,
+  );
+}
+
+/** 子树里的输入框能否真的拿到焦点（被 `inert` 摘出时 `focus()` 不生效）。 */
+async function focusableInside(page: Page, selector: string): Promise<boolean> {
+  return page.evaluate((sel) => {
+    const field = document
+      .querySelector(sel)
+      ?.querySelector<HTMLElement>('textarea, [contenteditable="true"]');
+    field?.focus();
+    return field !== null && field !== undefined && document.activeElement === field;
+  }, selector);
+}
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** 文件条目、首张卡的文案与动作区，**同一帧里一次读完**（理由见用例上方那段）。 */
+async function fileCardFrames(
+  page: Page,
+): Promise<{ cards: Box[]; copy: Box | null; actions: Box | null }> {
+  return page.evaluate(() => {
+    const box = (el: Element | null): Box | null => {
+      if (el === null) {
+        return null;
+      }
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    };
+    const list = document.querySelector('[data-artifact-files]');
+    const cards = Array.from(list?.querySelectorAll('[data-inline-file]') ?? []);
+    return {
+      cards: cards.map((card) => box(card) as Box),
+      copy: box(document.querySelector('[data-artifact-file-copy]')),
+      actions: box(document.querySelector('[data-inline-file-actions]')),
+    };
+  });
+}
+
 describe('浮层与分栏的几何', () => {
   /*
    * ── 一、图片灯箱里的提示条画在浮层之上 ───────────────────────────────
@@ -279,10 +343,138 @@ describe('浮层与分栏的几何', () => {
         header: getComputedStyle(header).backgroundColor,
       };
     });
-    expect(backgrounds).toEqual({
-      column: 'rgba(0, 0, 0, 0)',
-      header: 'rgba(0, 0, 0, 0)',
-    });
+    /*
+     * 窄屏下右栏不再是「第二列」而是压在正文上的覆盖层（v19）：外壳必须自带实底，
+     * 标题带仍让出、由外壳那一层统一画底。宽屏那一半（上面）不变。
+     */
+    expect(backgrounds?.header).toBe('rgba(0, 0, 0, 0)');
+    expect(await opacityOf(page, '[data-preview-column]')).toBe(1);
+    await page.close();
+  }, 180_000);
+
+  /*
+   * ── 窄屏覆盖层不透出底下的对话 ─────────────────────────────────────
+   *
+   * 390px 时右栏是 `inset: 0` 的覆盖层，压在对话列与输入坞之上。外壳透明的话两段字
+   * 叠在一起（v19 修的就是这一下）。判据只看「不透明」与「盖满对话列」，不比任何颜色。
+   */
+  it.each(['light', 'dark'] as const)(
+    '窄屏 %s 档侧边栏覆盖层不透明、盖满对话列，Esc 关闭后焦点回到开关',
+    async (scheme) => {
+      const page = await openShell();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.evaluate((value) => {
+        document.documentElement.dataset.scheme = value;
+      }, scheme);
+      const toggle = page.locator('[data-inspector-toggle]');
+      await toggle.click();
+      await page.locator('[data-preview-column]').waitFor();
+
+      expect(await opacityOf(page, '[data-preview-column]')).toBe(1);
+      const column = await frameOf(page, '[data-preview-column]');
+      const conversation = await frameOf(page, '[data-conversation-column]');
+      expect(column.left).toBeLessThanOrEqual(conversation.left);
+      expect(column.right).toBeGreaterThanOrEqual(conversation.right);
+
+      await page.keyboard.press('Escape');
+      await page.locator('[data-preview-column]').waitFor({ state: 'detached', timeout: 3_000 });
+      expect(await toggle.evaluate((el) => el === document.activeElement)).toBe(true);
+      await page.close();
+    },
+    180_000,
+  );
+
+  /*
+   * ── 窄屏覆盖层把被遮住的对话摘出键盘序列 ──────────────────────────────
+   *
+   * 覆盖层盖满对话列，用户看不见底下的东西，Tab 却仍能走进去——焦点落在一个看不见的
+   * 输入框上。判据是行为：连按 Tab，焦点一次都不落进对话列；关掉之后对话列重新可聚焦。
+   * 宽屏两列并排时两边都看得见，对话列不得被摘出。
+   */
+  it('窄屏覆盖层打开时 Tab 不落入对话列，关闭后对话列恢复可聚焦', async () => {
+    const page = await openShell();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('[data-inspector-toggle]').click();
+    await page.locator('[data-preview-column]').waitFor();
+
+    expect(await focusInside(page, '[data-preview-column]')).toBe(true);
+    for (let step = 0; step < 24; step += 1) {
+      await page.keyboard.press('Tab');
+      expect(await focusInside(page, '[data-conversation-column]')).toBe(false);
+    }
+
+    await page.locator('[data-inspector-close]').click();
+    await page.locator('[data-preview-column]').waitFor({ state: 'detached', timeout: 3_000 });
+    expect(await focusableInside(page, '[data-conversation-column]')).toBe(true);
+    await page.close();
+  }, 180_000);
+
+  /*
+   * ── 断点那一像素上 React 与 CSS 不得分叉 ────────────────────────────
+   *
+   * 浏览器缩放到 760.4px 时，媒体查询读小数视口宽（判宽）、`innerWidth` 取整成 760
+   * （判窄）。对话列挂不挂 `inert` 由 React 判；覆盖层的几何若另读媒体查询，就会出现
+   * 「对话列被摘出键盘序列，却仍并排看得见」。
+   *
+   * **Playwright 的 Chromium 造不出小数 CSS 视口**（实测 iframe 宽度与 deviceScaleFactor
+   * 都会把视口取整），所以这里在 761px 视口上把 `innerWidth` 钉成 760，复现的是同一种
+   * 分叉：CSS 侧判宽、React 侧判窄。反方向（760px 视口、`innerWidth` 761）一并量。
+   * 判据：对话列被摘出键盘序列，当且仅当它被预览列盖满。两个方向都要成立——只写
+   * 「不 inert 或被盖住」的话，反方向上 React 判宽不挂 inert，断言恒真，CSS 改回读
+   * 媒体查询（盖住却不摘出，Tab 走进看不见的输入框）也杀不死。
+   */
+  it.each([
+    { viewport: 761, reported: 760 },
+    { viewport: 760, reported: 761 },
+  ])(
+    '断点分叉（视口 $viewport、innerWidth $reported）时对话列被摘出当且仅当被盖住',
+    async ({ viewport, reported }) => {
+      const page = await browser.newPage({ viewport: { width: viewport, height: 844 } });
+      page.setDefaultTimeout(20_000);
+      await page.addInitScript((width) => {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => width });
+      }, reported);
+      await page.goto(`${baseUrl}app.html`);
+      await page.locator('[data-composer-dock]').waitFor();
+      await page.locator('[data-inspector-toggle]').click();
+      await page.locator('[data-preview-column]').waitFor();
+
+      const inert = await page.$eval('[data-conversation-column]', (el) =>
+        el.hasAttribute('inert'),
+      );
+      const column = await frameOf(page, '[data-preview-column]');
+      const conversation = await frameOf(page, '[data-conversation-column]');
+      const covers = column.left <= conversation.left + 1 && column.right >= conversation.right - 1;
+      expect(inert).toBe(covers);
+      await page.close();
+    },
+    180_000,
+  );
+
+  it('窄屏覆盖层打开时放宽到 1440px，对话列恢复可聚焦、焦点回到开关', async () => {
+    const page = await openShell();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('[data-inspector-toggle]').click();
+    await page.locator('[data-preview-column]').waitFor();
+    expect(await focusInside(page, '[data-preview-column]')).toBe(true);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForFunction(
+      () => document.querySelector('[data-conversation-column]')?.hasAttribute('inert') === false,
+    );
+    expect(
+      await page.locator('[data-inspector-toggle]').evaluate((el) => el === document.activeElement),
+    ).toBe(true);
+    expect(await focusableInside(page, '[data-conversation-column]')).toBe(true);
+    await page.close();
+  }, 180_000);
+
+  it('宽屏两列并排时对话列仍在键盘序列里', async () => {
+    const page = await openShell();
+    await page.locator('[data-inspector-toggle]').click();
+    await page.locator('[data-preview-column]').waitFor();
+    expect(await focusableInside(page, '[data-conversation-column]')).toBe(true);
     await page.close();
   }, 180_000);
 
@@ -373,16 +565,20 @@ describe('浮层与分栏的几何', () => {
     await page.close();
   }, 180_000);
 
+  /*
+   * **几何一次读完，不分几趟问。** 转录区贴底滚动：容器收窄后条目换成单列、正文变高，
+   * 贴底逻辑在之后几帧里把滚动区往上推。分两次 `boundingBox()` 读两张卡，中间正好隔着
+   * 一次滚动——实测失败样本里第一张读在滚动前（y=554）、第二张读在滚动后（同样 y=554，
+   * 实际已从 636 被推到 554），于是「第二张在第一张下面」假红。这里断言的全是**相对**
+   * 几何（同列、上下、文案不压动作区），在同一帧里读完就与滚动位置无关。
+   */
   it('文件条目在宽容器并排、窄容器单列，长名称不侵占动作区', async () => {
     const page = await openShell();
     const files = page.locator('[data-artifact-files]');
     await files.waitFor();
-    const cards = files.locator('[data-inline-file]');
-    const wideFirst = await cards.nth(0).boundingBox();
-    const wideSecond = await cards.nth(1).boundingBox();
-    expect(wideFirst).not.toBeNull();
-    expect(wideSecond).not.toBeNull();
-    expect(Math.abs((wideFirst?.y ?? 0) - (wideSecond?.y ?? 0))).toBeLessThanOrEqual(1);
+    const wide = await fileCardFrames(page);
+    expect(wide.cards.length).toBeGreaterThanOrEqual(2);
+    expect(Math.abs((wide.cards[0]?.y ?? 0) - (wide.cards[1]?.y ?? 0))).toBeLessThanOrEqual(1);
 
     /*
      * Vite 在依赖重新优化后会重载页面。过去先注入 `<style>`、等到单列，再分四次读取
@@ -407,6 +603,7 @@ describe('浮层与分栏的几何', () => {
       };
       return { first: rect(first), second: rect(second), copy: rect(copy), actions: rect(actions) };
     });
+    // 读不到卡片、文案或动作区时下面几条会空转成 0 <= 0，先钉住它们都在。
     expect(narrow).not.toBeNull();
     expect(Math.abs((narrow?.first.x ?? 0) - (narrow?.second.x ?? 0))).toBeLessThanOrEqual(1);
     expect(narrow?.second.y ?? 0).toBeGreaterThan(
