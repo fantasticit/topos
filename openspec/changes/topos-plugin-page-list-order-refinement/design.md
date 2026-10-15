@@ -31,3 +31,12 @@
 - 加载、错误与空态继续占据正文首位，不改变既有重试和可访问性行为。
 - 窄窗口按 DOM 顺序把动作区折到正文下方；键盘焦点顺序与视觉顺序一致。
 - 亮暗主题复用同一语义 token；长说明省略或折行，但不得挤走行末操作。
+
+## 缺陷记录：行末次要按钮与原稿不一致（2026-10-15）
+
+用户在桌面端（亮色）实测「配置模型」按钮：图标与文字贴得紧、字号偏大、白底圆角块缺少边界感、不像同页的标准按钮。
+
+- 原稿：`assets/ux-plugin-page-list-order-v2-light.png`（及 dark）。次要按钮 32px 高、12px 内边距、8px 圆角、带描边，文字不大于同行名称。
+- 实测根因：按钮本身是 antd 标准 Button（`CapabilityPane` / `PluginCatalogPane`），并非裸 `<button>`，也不涉及嵌入式样式作用域（该文案不在任何 embedded surface 里；dev 与生产构建渲染一致）。偏差来自落地时用了 antd `small` 档：高度 28px、字号 14px（比同行名称的 `--fs-sm` 还大）、图标间距取 antd 缺省。
+- 修法：新增 `shared/ui/row-action.module.css`，两处行末按钮共用——高度 `--control-h-md`、图标间距 6px、字号 `--fs-xs`、圆角 `--radius-chip`；颜色全部沿用 antd 主题 token，亮暗自动跟随。原稿已覆盖该形态，无需补示意。
+- 守卫：`test/integration/row-action-button.browser.test.ts`（亮/暗各一条，断言标准按钮类、高度一致、图标与文字间距、字号不超过同行名称）。变异检验：把字号改回 14px 并清零间距，两条均红。

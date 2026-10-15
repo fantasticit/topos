@@ -8,6 +8,8 @@ import '@/shared/theme/antd-button.css';
 import '@/shared/theme/antd-modal.css';
 import '@/shared/theme/tokens.css';
 import 'antd/dist/reset.css';
+import '@/shared/theme/ui-material.css';
+import '@/shared/theme/native-chrome.css';
 
 const scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset['scheme'] = scheme;

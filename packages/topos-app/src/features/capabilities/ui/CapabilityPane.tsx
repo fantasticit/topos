@@ -10,6 +10,7 @@ import type { ShownRejection } from '@/features/capabilities/model/command-rejec
 import { CapabilityModelDialog } from './CapabilityModelDialog.js';
 import { CapabilityGlyph } from './capability-identity.js';
 import styles from './capability-pane.module.css';
+import rowAction from '@/shared/ui/row-action.module.css';
 import { RejectedCommands } from './RejectedCommands.js';
 
 type SetCapabilityEnabled = (pluginId: string, enabled: boolean) => void | Promise<void>;
@@ -159,7 +160,8 @@ function CapabilityListRow(props: {
           {(block.models?.length ?? 0) > 0 ? (
             <Button
               ref={configTrigger}
-              size="small"
+              className={rowAction.rowAction ?? ''}
+              data-row-action="true"
               icon={<Sliders size={14} />}
               data-capability-model-config={block.id}
               onClick={openModelDialog}
