@@ -1,4 +1,5 @@
 import { Button, Modal } from 'antd';
+import { useRef } from 'react';
 
 import type { SkillSurfaceItem } from '../browser.js';
 import { labelOf } from './skill-model.js';
@@ -21,6 +22,7 @@ export function SkillRemoveDialog(props: {
   readonly onConfirm: () => void;
 }) {
   const { item } = props;
+  const cancel = useRef<HTMLButtonElement>(null);
   return (
     <Modal
       className="skill-remove-modal"
@@ -28,10 +30,12 @@ export function SkillRemoveDialog(props: {
       title={item === undefined ? '' : `删除技能“${labelOf(item)}”？`}
       width={440}
       destroyOnHidden
+      // 弹窗自己的聚焦会晚于子元素的 autoFocus，所以打开结束后再把焦点明确交给「取消」。
+      afterOpenChange={(open) => open && cancel.current?.focus()}
       onCancel={props.onCancel}
       footer={
         <>
-          <Button autoFocus onClick={props.onCancel}>
+          <Button ref={cancel} autoFocus onClick={props.onCancel}>
             取消
           </Button>
           <Button danger type="primary" loading={props.busy} onClick={props.onConfirm}>
