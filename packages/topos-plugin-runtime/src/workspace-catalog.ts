@@ -165,37 +165,32 @@ export async function stageWorkspaceBundledPluginCatalog(
     mkdir(packagesRoot, { recursive: true }),
     mkdir(runtimeDependenciesRoot, { recursive: true }),
   ]);
-  const staged: Array<{
-    readonly entry: (typeof generated.entries)[number];
-    readonly source: string;
-    readonly relative: string;
-    readonly destination: string;
-  }> = [];
-  for (const entry of generated.entries) {
-    const source = path.resolve(resolvedWorkspace, entry.packageRoot);
-    const sourceDigest = entry.digest.slice('sha256:'.length);
-    const stagingRelative = path.posix.join(
-      'packages',
-      entry.pluginKey,
-      `.staging-${sourceDigest}`,
-    );
-    const stagingDestination = path.resolve(resolvedCatalog, stagingRelative);
-    // eslint-disable-next-line no-await-in-loop -- staging order follows the resolved dependency graph.
-    const published = await publishedRootEntriesAt(source);
-    // eslint-disable-next-line no-await-in-loop -- staging order follows the resolved dependency graph.
-    await cp(source, stagingDestination, {
-      recursive: true,
-      filter: copyFilter(source, published),
-    });
-    // eslint-disable-next-line no-await-in-loop -- copied bytes are verified before entering the catalog.
-    const copiedSourceDigest = await pluginPackageDigest(stagingDestination, {
-      ignoredRootDirectories: ['node_modules'],
-    });
-    if (copiedSourceDigest !== entry.digest) {
-      throw new Error(`插件 ${entry.manifest.id} staging 摘要不一致。`);
-    }
-    staged.push({ entry, source, relative: stagingRelative, destination: stagingDestination });
-  }
+  // 各插件的暂存目录互不相交（以源摘要命名）：复制与回验并发做，结果按目录序汇总。
+  const staged = await Promise.all(
+    generated.entries.map(async (entry) => {
+      const source = path.resolve(resolvedWorkspace, entry.packageRoot);
+      const sourceDigest = entry.digest.slice('sha256:'.length);
+      const stagingRelative = path.posix.join(
+        'packages',
+        entry.pluginKey,
+        `.staging-${sourceDigest}`,
+      );
+      const stagingDestination = path.resolve(resolvedCatalog, stagingRelative);
+      const published = await publishedRootEntriesAt(source);
+      await cp(source, stagingDestination, {
+        recursive: true,
+        filter: copyFilter(source, published),
+      });
+      // 复制出的字节进目录前先验证。
+      const copiedSourceDigest = await pluginPackageDigest(stagingDestination, {
+        ignoredRootDirectories: ['node_modules'],
+      });
+      if (copiedSourceDigest !== entry.digest) {
+        throw new Error(`插件 ${entry.manifest.id} staging 摘要不一致。`);
+      }
+      return { entry, source, relative: stagingRelative, destination: stagingDestination };
+    }),
+  );
   await stageRuntimeDependencies({
     repoRoot: resolvedWorkspace,
     packages: staged.map(({ entry, source, relative }) => ({
@@ -216,16 +211,16 @@ export async function stageWorkspaceBundledPluginCatalog(
     root: 'node_modules',
     digest: await pluginPackageDigest(runtimeDependenciesRoot),
   });
-  const entries = [];
-  for (const { entry, destination: stagingDestination } of staged) {
-    // eslint-disable-next-line no-await-in-loop -- 最终摘要必须覆盖生产依赖闭包，loader 会按同一口径复验。
-    const digest = await pluginPackageDigest(stagingDestination);
-    const relative = path.posix.join('packages', entry.pluginKey, digest.slice('sha256:'.length));
-    const destination = path.resolve(resolvedCatalog, relative);
-    // eslint-disable-next-line no-await-in-loop -- 目录名与刚算出的完整闭包摘要必须原子对齐。
-    await rename(stagingDestination, destination);
-    entries.push(Object.freeze({ ...entry, packageRoot: relative, digest }));
-  }
+  // 最终摘要必须覆盖生产依赖闭包，loader 会按同一口径复验；各插件互不相交，并发算。
+  const entries = await Promise.all(
+    staged.map(async ({ entry, destination: stagingDestination }) => {
+      const digest = await pluginPackageDigest(stagingDestination);
+      const relative = path.posix.join('packages', entry.pluginKey, digest.slice('sha256:'.length));
+      // 目录名与刚算出的完整闭包摘要必须原子对齐。
+      await rename(stagingDestination, path.resolve(resolvedCatalog, relative));
+      return Object.freeze({ ...entry, packageRoot: relative, digest });
+    }),
+  );
   return Object.freeze({
     ...generated,
     entries: Object.freeze(entries),
