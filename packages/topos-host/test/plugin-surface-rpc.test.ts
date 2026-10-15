@@ -136,6 +136,32 @@ describe('plugin.surface.open', () => {
         expect(reply).toHaveProperty('result.execution', 'embedded');
         expect(reply).toHaveProperty('result.exportName', 'mountPluginSurface');
         expect(reply).toHaveProperty('result.path');
+        const resource = new URL(
+          (reply as { result: { path: string } }).result.path,
+          'http://127.0.0.1',
+        );
+        for (const [origin, allowed] of [
+          ['http://127.0.0.1:5173', true],
+          ['http://localhost:5173', true],
+          ['tauri://localhost', true],
+          ['http://tauri.localhost', true],
+          ['http://[::1]:5173', true],
+          ['https://localhost:5173', true],
+          ['https://github.com', false],
+          ['http://localhost:5173/untrusted', false],
+        ] as const) {
+          const current = responseProbe();
+          await servePluginSurface(
+            host,
+            { method: 'GET', headers: { origin } },
+            current.response,
+            resource,
+          );
+          expect(current.probe.status).toBe(200);
+          expect(current.probe.headers?.['Access-Control-Allow-Origin']).toBe(
+            allowed ? origin : undefined,
+          );
+        }
       },
       { pluginCatalog: catalog, pluginContributions: registry },
     );

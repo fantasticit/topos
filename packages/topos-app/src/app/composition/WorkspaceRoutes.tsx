@@ -142,7 +142,10 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             hidden={!visible}
             inert={!visible}
           >
-            <PluginSurfaceHost active visible={visible} surface={surface} {...host} />
+            <PluginSurfaceHost
+              key={`${state.scheme}:${state.typeSize}`}
+              active visible={visible} surface={surface} {...host}
+            />
           </div>
         );
       })}

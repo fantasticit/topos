@@ -494,6 +494,7 @@ export function AppWorkspace(props: AppProps) {
             )}
           >
             <PluginFeedback
+              key={`${state.scheme}:${state.typeSize}`}
               catalog={live.pluginCatalog}
               bridge={bridge}
               appearance={appearance}

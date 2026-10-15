@@ -5,6 +5,7 @@ import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui
 import { calendarSurface } from './entry.js';
 import { CalendarReminders } from './ui/CalendarReminders.js';
 import { calendarNavigation } from './model/navigation.js';
+import { calendarThemeOf } from './appearance.js';
 
 const notifications = {
   async deliver(payload: { title: string; body: string }) {
@@ -26,6 +27,7 @@ export async function mountCalendarRemindersSurface(
   providedClient?: PluginSurfaceClient,
 ) {
   const client = providedClient ?? (await connectPluginSurface('calendar-reminders'));
+  const theme = await calendarThemeOf(client);
   const root = createRoot(element);
   const bridge = {
     call: (method: string, params?: Record<string, unknown>) => client.callControl(method, params),
@@ -34,7 +36,7 @@ export async function mountCalendarRemindersSurface(
     targets?: Record<string, string>;
   };
   root.render(
-    <ConfigProvider locale={zhCN}>
+    <ConfigProvider locale={zhCN} theme={theme} button={{ autoInsertSpace: false }}>
       <CalendarReminders
         bridge={bridge}
         notifications={notifications}
@@ -63,6 +65,7 @@ export async function mountPluginSurface(
   providedClient?: PluginSurfaceClient,
 ) {
   const client = providedClient ?? (await connectPluginSurface('calendar'));
+  const theme = await calendarThemeOf(client);
   const root = createRoot(element);
   try {
     const listed = (await client.call('workspace.list')) as {
@@ -74,7 +77,7 @@ export async function mountPluginSurface(
     };
     const Page = calendarSurface.Component;
     root.render(
-      <ConfigProvider locale={zhCN}>
+      <ConfigProvider locale={zhCN} theme={theme} button={{ autoInsertSpace: false }}>
         <Page
           active
           context={{
