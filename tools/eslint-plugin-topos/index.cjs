@@ -285,11 +285,113 @@ const noRawThemeToken = {
   },
 };
 
+const { scanJargon } = require('./internal-jargon-patterns.cjs');
+
+/**
+ * 把一个"静态可知"的字符串表达式折成文本：字符串字面量、模板字面量（插值位置用一个
+ * 分隔符顶替，免得两段 quasis 拼出一个本不存在的词）、以及它们之间的 `+` 拼接。
+ * 其它形态（变量、函数调用）返回 `undefined`——规则只看字面量，不做数据流。
+ * @returns {string | undefined}
+ */
+function staticTextOf(node) {
+  if (!node) {
+    return undefined;
+  }
+  if (node.type === 'Literal') {
+    return typeof node.value === 'string' ? node.value : undefined;
+  }
+  if (node.type === 'TemplateLiteral') {
+    return node.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw).join('\u0000');
+  }
+  if (node.type === 'BinaryExpression' && node.operator === '+') {
+    const left = staticTextOf(node.left);
+    const right = staticTextOf(node.right);
+    if (left === undefined && right === undefined) {
+      return undefined;
+    }
+    return `${left ?? ''}${right ?? ''}`;
+  }
+  return undefined;
+}
+
+function isDescriptionKey(property) {
+  const key = property.key;
+  if (property.computed) {
+    return false;
+  }
+  if (key.type === 'Identifier') {
+    return key.name === 'description';
+  }
+  return key.type === 'Literal' && key.value === 'description';
+}
+
+function isToolFailureCallee(callee) {
+  if (callee.type === 'Identifier') {
+    return callee.name === 'toolFailure';
+  }
+  return (
+    callee.type === 'MemberExpression' &&
+    callee.property.type === 'Identifier' &&
+    callee.property.name === 'toolFailure'
+  );
+}
+
+/**
+ * no-internal-jargon-in-model-text：**模型可见文本里不许出现内部词**。
+ *
+ * 扫两类位置的字面量（含模板与 `+` 拼接）：
+ *  - 对象字面量属性 `description:`——工具与参数描述，逐字进模型的工具表；
+ *  - `toolFailure(code, text)` 的第二个实参——拒绝回执，逐字进工具结果。
+ *
+ * 词表住在 `internal-jargon-patterns.cjs`（与装配矩阵用例共用，那边扫 `prompts/*.md`）。
+ * 裁决见 `openspec/changes/topos-prompt-hygiene-and-web-access/design.md` §一 原则 2。
+ *
+ * 只扫字面量不做数据流：一段描述先存进常量再引用的写法这里看不见，但那种写法在本仓
+ * 的工具定义里不是主流；宁可漏判，不为覆盖它去猜变量的取值。确属必要的用法（例如
+ * 一个确实叫"宿主"的面向用户概念）用 `eslint-disable-next-line` 逐处放行并写明理由。
+ */
+const noInternalJargonInModelText = {
+  meta: {
+    type: 'problem',
+    docs: { description: '模型可见文本（工具描述 / 拒绝回执）里禁止出现内部词' },
+    schema: [],
+    messages: {
+      jargon:
+        '模型可见文本里出现内部词「{{word}}」。工具描述与回执只写现状、参数与下一步，不写内部概念 / 理由 / 变迁（见 openspec/changes/topos-prompt-hygiene-and-web-access/design.md §一 原则 2）。确属必要时逐处 eslint-disable 并写明理由。',
+    },
+  },
+  create(context) {
+    const report = (node) => {
+      const text = staticTextOf(node);
+      if (text === undefined) {
+        return;
+      }
+      const words = new Set(scanJargon(text).map((hit) => hit.word));
+      for (const word of words) {
+        context.report({ node, messageId: 'jargon', data: { word } });
+      }
+    };
+    return {
+      Property(node) {
+        if (isDescriptionKey(node)) {
+          report(node.value);
+        }
+      },
+      CallExpression(node) {
+        if (isToolFailureCallee(node.callee)) {
+          report(node.arguments[1]);
+        }
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
     'no-weak-test': noWeakTest,
     'no-presentation-assertion': noPresentationAssertion,
     'no-placeholder-domain': noPlaceholderDomain,
     'no-raw-theme-token': noRawThemeToken,
+    'no-internal-jargon-in-model-text': noInternalJargonInModelText,
   },
 };

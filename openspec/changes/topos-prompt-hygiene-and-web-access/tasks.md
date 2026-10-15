@@ -8,10 +8,24 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 - [x] 1.1 `when` 取反已存在（`!标志`）；**不加段落级条件语法**（`section.ts:261` 既有裁决），
       条件句一律拆成独立小节文件
 - [ ] 1.2 `prompt-vars.ts`：加 `{{tomorrow}}`；`{{runtimeInventory}}` 把说明文字收进变量
-- [ ] 1.3 装配矩阵用例：能力块开关 × 角色，断言提示词里的工具名都在工具表里、节引用都存在
-- [ ] 1.4 ESLint 规则 `no-internal-jargon-in-model-text`（词表住在规则里）
+- [x] 1.3 装配矩阵用例：能力块开关 × 角色，断言提示词里的工具名都在工具表里、节引用都存在。
+      落在两个组合根各一份（`topos-host/test/prompt/assembly-matrix.test.ts`、
+      `topos-cli/test/prompt/assembly-matrix.test.ts`，各按自己的发行 profile 取插件），
+      **不在 core**——core 没有插件，一张只有核心节的矩阵什么都验不出。形态是**静态矩阵**：
+      正文与 `assemblePrompt` 是真的，工具表取 manifest 的 `declares.tools`（运行时
+      `materializedTool` 的上界），标志按 `catalog-plugin-prompts.ts` / `teamPromptFlags` /
+      `child.ts` 的规则推——真装配要先全量构建各插件的 `dist`，矩阵上万格做不起。
+      同一份用例顺带承担内部词闸的 md 那一半（词表从 `eslint-plugin-topos` 取）。
+- [x] 1.4 ESLint 规则 `no-internal-jargon-in-model-text`（词表住在规则里：
+      `tools/eslint-plugin-topos/internal-jargon-patterns.cjs`）；经 `.eslintrc.base.cjs` 的
+      `src/**` override 接进全部包，档位 `error`（各包 lint 本就 `--max-warnings=0`）。
+      只扫字面量（含模板与 `+` 拼接），不做数据流：先存常量再引用的回执看不见
 - [ ] 1.5 重复句闸与体量闸（总 ≤ 24KB，单节 ≤ 4KB）
-- [ ] 1.6 变异检验：删掉任一装配条件，1.3 必须红；记录红了几条
+- [x] 1.6 变异检验：删掉任一装配条件，1.3 必须红；记录红了几条——2026-10-15：往
+      `50-work.md` 塞 `work_fly` → 工具名那条多红 4 行（四个角色各一）；删掉
+      `69-team-member.md` 的 `when: teamMember` → 「每一格都装得出来」那条红
+      （`MISSING_VAR`：团队缺席时 `teamName` 没有提供方）；撤掉基础配置里的规则接入 →
+      `plugin-memory` 的两处命中消失
 
 ## 2. 提示词节改字（按包分 PR，依赖 1）
 
