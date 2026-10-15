@@ -34,19 +34,34 @@
  * 组合，这两件事的每一种搭配都被覆盖；不带提示词节的插件只会把工具表加宽，固定为
  * 缺席是最严的一格。
  *
- * ## 角色模型（与代码事实逐条对照）
+ * ## 角色模型（与代码事实逐条对照，`teamPromptFlags` / `member.ts` / `child.ts`）
  *
- *  - 单人：无团队标志；管理面在场（`teamAdmin`，`runtime.ts` 的 `teamAdminConfigOf`）。
- *  - 团长：`teamLeader`；design §1.1 裁决管理面与团队互斥，故 `teamAdmin` 为假、
- *    `team_start` / `team_create` / `expert_create` 不装。
- *  - 成员：`teamMember`；`member.ts` 剔掉 `subagent_*` 与管理面三件套，其余工具与团长同。
- *    注意 `plugin.topos_plugin_subagent` 这个标志**不随之变假**——它只问插件装没装。
- *  - 子代理：`child.ts` 从配置口袋里删掉工作项那个键（工作项工具随之消失），且不再派
- *    子代理；团队标志全假。
+ *  - 单人：`teamAdmin` = 团队插件在场（管理面只在没选团队时装）；其余团队标志假。
+ *  - 团长：`teamLeader`；`teamAdmin` 假（管理面与团队互斥），`team_start` / `team_create` /
+ *    `expert_create` 不装；`teamSubagent` = 子代理插件在场（`extensions[SUBAGENT_CONFIG_KEY]`）。
+ *  - 成员：`teamMember`；`member.ts` 剔掉 `subagent_*` 与管理面三件套，并把
+ *    `plugin.topos_plugin_subagent` 覆盖为假；`plugin.topos_plugin_work` 只在专家白名单含
+ *    `work_*` 时为真——矩阵两种都跑（白名单没有时工作项工具也不在表上）。`subagentAsk`
+ *    随 `...base` 继承，两种取值都跑。
+ *  - 子代理：`child.ts` 删掉工作项那个键、不再派子代理，并把 `plugin.topos_plugin_work` /
+ *    `plugin.topos_plugin_subagent` / `subagentAsk` 覆盖为假；团队标志按「父运行是单人」
+ *    建模为假（父运行是团长时团队标志会顺着 `...base` 带下去，那是另一格，这里不建模）。
  *
- * 变异检验（2026-10-15）：往 `50-work.md` 塞一个不存在的 `work_fly` → 「工具名都在表里」
- * 那条多红四行（四个角色各一）；把 `69-team-member.md` 的 `when: teamMember` 删掉 →
- * 「每一格都装得出来」那条红（团队缺席时它照样渲染，`teamName` 没有提供方，`MISSING_VAR`）。
+ * ## 变量提供方
+ *
+ * 按「谁在场 / 哪个标志为真时提供哪些变量」建模（`VAR_PROVIDERS`）：团章四个随团队插件在场
+ * （`teamPromptVars`），管理面两个随 `teamAdmin` 为真（`teamAdminPromptVars`），
+ * `expertRoster` / `skillRoster` / `workflowRoster` 随各自插件在场（run contribution 的
+ * `promptVars`）。名字抄自各插件导出的常量（`EXPERT_ROSTER_VAR` 等）而不是 import——
+ * 本包不依赖任何插件包，矩阵用例也不该为此破例。**不从节里反推名单**：那样任何拼错的
+ * `{{var}}` 都会自动"有人提供"，变异检验实测杀不死。
+ *
+ * 变异检验（2026-10-15，合并后的集成分支）：`69-team-member.md` 塞 `subagent_start` → 工具名
+ * 那条红 `@ member`；`68-team-subagent.md` 的 `when` 改成 `teamLeader` → 红 `subagent_start @
+ * leader`（子代理缺席那格）；`64-team-admin.md` 的 `{{teamAdminTeams}}` 拼错 → 「每格装得出来」
+ * 红 `MISSING_VAR`；`50-work.md` 塞 `work_fly` → 红三行（solo / leader / member 含 work_*）。
+ * 矩阵是静态的：改 `child.ts` / `member.ts` 的标志覆盖不会让它红，那两处的事实写在上面的
+ * 角色模型里，改了代码要同步改这里。
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -80,19 +95,29 @@ const PROFILE = 'cli';
 const WORK = '@topos/plugin-work';
 const TEAM = '@topos/plugin-team';
 const SUBAGENT = '@topos/plugin-subagent';
-/** 团队的三个角色标志：由角色决定取值，不进"动态标志两种取值都跑"那一轴。 */
-const TEAM_ROLE_FLAGS = ['teamLeader', 'teamMember', 'teamAdmin'] as const;
+/** 团队的四个角色标志：由角色与在场集合决定取值，不进"动态标志两种取值都跑"那一轴。 */
+const TEAM_ROLE_FLAGS = ['teamLeader', 'teamMember', 'teamAdmin', 'teamSubagent'] as const;
+/** 子代理的「派发前确认」标志：派生子运行里被 `child.ts` 覆盖为假。 */
+const SUBAGENT_ASK_FLAG = 'subagentAsk';
+/**
+ * 提示词变量的提供方：插件在场即提供；带 `flag` 的只在那个标志为真时提供。
+ * 名字对应 `teamPromptVars` / `teamAdminPromptVars`（plugin-team `prompt.ts`）、
+ * `EXPERT_ROSTER_VAR`（plugin-subagent `runtime.ts`）、`SKILL_ROSTER_VAR`（plugin-skill
+ * `runtime.ts`）、`WORKFLOW_ROSTER_VAR`（plugin-workflow `plugin.ts`）。
+ */
+const VAR_PROVIDERS: readonly {
+  readonly plugin: string;
+  readonly flag?: string;
+  readonly vars: readonly string[];
+}[] = [
+  { plugin: TEAM, vars: ['teamName', 'teamCharter', 'teamMemberCharter', 'teamMembers'] },
+  { plugin: TEAM, flag: 'teamAdmin', vars: ['teamAdminTeams', 'teamAdminExperts'] },
+  { plugin: SUBAGENT, vars: ['expertRoster'] },
+  { plugin: '@topos/plugin-skill', vars: ['skillRoster'] },
+  { plugin: '@topos/plugin-workflow', vars: ['workflowRoster'] },
+];
 /** 管理面三件套（`admin-tools.ts` 的 `TEAM_ADMIN_TOOL_NAMES`）。 */
 const TEAM_ADMIN_TOOLS = new Set(['team_start', 'team_create', 'expert_create']);
-/**
- * 插件在运行贡献里递进来的提示词变量（`run-contribution.ts` / `runtime.ts` 的 `promptVars`）。
- * 节里引用了不在这张表上的变量，`assemblePrompt` 抛 `MISSING_VAR`——先核实提供方再登记。
- */
-const PLUGIN_VARS: Readonly<Record<string, readonly string[]>> = {
-  [TEAM]: ['teamName', 'teamCharter', 'teamMemberCharter', 'teamMembers'],
-  [SUBAGENT]: ['expertRoster'],
-  '@topos/plugin-skill': ['skillRoster'],
-};
 /**
  * 反引号里形如 `xxx_yyy` 却**不是工具名**的参数名：只在它所属的那件工具在表上时放行。
  * 名单要短——一个参数名能进来，前提是它在工具 schema 里确实存在。
@@ -110,7 +135,7 @@ interface BundledPlugin {
   readonly tools: readonly string[];
   readonly requires: readonly string[];
   readonly sections: readonly PromptSection[];
-  /** 节的 `when` 引用的、由本插件自己声明的动态标志（不含 `plugin.*` 与核心闭集）。 */
+  /** 节的 `when` 引用的、由本插件自己声明的动态标志（不含 `plugin.*`、核心闭集与团队角色标志）。 */
   readonly dynamicFlags: readonly string[];
   readonly promptFiles: readonly { readonly path: string; readonly text: string }[];
 }
@@ -120,6 +145,8 @@ type Role = 'solo' | 'leader' | 'member' | 'child';
 interface Cell {
   readonly present: ReadonlySet<string>;
   readonly role: Role;
+  /** 仅成员有意义：专家白名单里有没有 `work_*`（`member.ts` 据此决定工作项标志与工具）。 */
+  readonly memberWork: boolean;
   readonly readOnly: boolean;
   readonly dynamic: boolean;
 }
@@ -254,13 +281,33 @@ function rolesOf(present: ReadonlySet<string>): readonly Role[] {
 function* cells(): Generator<Cell> {
   for (const present of presentSets()) {
     for (const role of rolesOf(present)) {
-      for (const readOnly of [false, true]) {
-        for (const dynamic of [true, false]) {
-          yield { present, role, readOnly, dynamic };
+      for (const memberWork of role === 'member' ? [true, false] : [false]) {
+        for (const readOnly of [false, true]) {
+          for (const dynamic of [true, false]) {
+            yield { present, role, memberWork, readOnly, dynamic };
+          }
         }
       }
     }
   }
+}
+
+/** 派生运行（成员 / 子代理）在 `...base` 之上覆盖的那几枚标志。 */
+function derivedRunOverrides(cell: Cell): Readonly<Record<string, boolean>> {
+  if (cell.role === 'member') {
+    return {
+      [pluginPromptFlag(SUBAGENT)]: false,
+      [pluginPromptFlag(WORK)]: cell.present.has(WORK) && cell.memberWork,
+    };
+  }
+  if (cell.role === 'child') {
+    return {
+      [pluginPromptFlag(WORK)]: false,
+      [pluginPromptFlag(SUBAGENT)]: false,
+      [SUBAGENT_ASK_FLAG]: false,
+    };
+  }
+  return {};
 }
 
 function flagsOf(cell: Cell): Readonly<Record<string, boolean>> {
@@ -271,25 +318,27 @@ function flagsOf(cell: Cell): Readonly<Record<string, boolean>> {
       flags[flag] = cell.present.has(plugin.id) && cell.dynamic;
     }
   }
-  if (cell.present.has(TEAM)) {
-    flags.teamLeader = cell.role === 'leader';
-    flags.teamMember = cell.role === 'member';
-    flags.teamAdmin = cell.role === 'solo';
-  } else {
-    for (const flag of TEAM_ROLE_FLAGS) {
-      flags[flag] = false;
-    }
-  }
-  return flags;
+  const team = cell.present.has(TEAM);
+  flags.teamLeader = team && cell.role === 'leader';
+  flags.teamMember = team && cell.role === 'member';
+  flags.teamAdmin = team && cell.role === 'solo';
+  flags.teamSubagent = team && cell.role === 'leader' && cell.present.has(SUBAGENT);
+  return { ...flags, ...derivedRunOverrides(cell) };
 }
 
-function varsOf(cell: Cell): Readonly<Record<string, string>> {
+function varsOf(
+  cell: Cell,
+  flags: Readonly<Record<string, boolean>>,
+): Readonly<Record<string, string>> {
   const vars: Record<string, string> = {
     ...promptVarsOf({ workspaceRoot: '/workspace', env: {} }),
   };
-  for (const [owner, names] of Object.entries(PLUGIN_VARS)) {
-    if (cell.present.has(owner)) {
-      for (const name of names) {
+  for (const provider of VAR_PROVIDERS) {
+    const provided =
+      cell.present.has(provider.plugin) &&
+      (provider.flag === undefined || flags[provider.flag] === true);
+    if (provided) {
+      for (const name of provider.vars) {
         vars[name] = `<${name}>`;
       }
     }
@@ -309,6 +358,9 @@ function toolTableOf(cell: Cell): ReadonlySet<string> {
   }
   if (cell.role === 'member') {
     drop([...TEAM_ADMIN_TOOLS, ...(pluginById.get(SUBAGENT)?.tools ?? [])]);
+    if (!cell.memberWork) {
+      drop(pluginById.get(WORK)?.tools ?? []);
+    }
   }
   if (cell.role === 'child') {
     drop([...(pluginById.get(WORK)?.tools ?? []), ...(pluginById.get(SUBAGENT)?.tools ?? [])]);
@@ -318,7 +370,9 @@ function toolTableOf(cell: Cell): ReadonlySet<string> {
 
 function describeCell(cell: Cell): string {
   const present = [...cell.present].map((id) => id.replace(/^@topos\/plugin-/u, '')).sort();
-  return `[${present.join(',') || '无插件'} | ${cell.role} | ${cell.readOnly ? '只读' : '可写'} | 动态标志${cell.dynamic ? '真' : '假'}]`;
+  const role =
+    cell.role === 'member' ? `member(${cell.memberWork ? '含' : '不含'} work_*)` : cell.role;
+  return `[${present.join(',') || '无插件'} | ${role} | ${cell.readOnly ? '只读' : '可写'} | 动态标志${cell.dynamic ? '真' : '假'}]`;
 }
 
 interface Violations {
@@ -363,7 +417,8 @@ function assembleMatrix(): Violations {
     const label = describeCell(cell);
     let text: string;
     try {
-      text = assemblePrompt(allSections, { flags: flagsOf(cell), vars: varsOf(cell) }).text;
+      const flags = flagsOf(cell);
+      text = assemblePrompt(allSections, { flags, vars: varsOf(cell, flags) }).text;
     } catch (error) {
       // 装不出来（MISSING_VAR / UNKNOWN_FLAG）也是一格的结论：记下来接着跑，不让一格炸掉整张矩阵。
       const code = error instanceof PromptError ? error.code : String(error);
