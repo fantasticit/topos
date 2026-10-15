@@ -405,7 +405,7 @@ async function attempt(
     return {
       result: toolFailure(
         'invalid-input',
-        `工具 ${call.name} 无法执行：本次运行没有装配工具执行上下文（工作区、沙箱策略、对象库）。`,
+        `工具 ${call.name} 无法执行：本次运行没有工具执行上下文（工作区、沙箱策略、对象库），重试无效，请告知用户。`,
       ),
       status: 'error',
       approval,
