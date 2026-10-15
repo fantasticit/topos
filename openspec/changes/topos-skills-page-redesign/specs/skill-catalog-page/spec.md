@@ -19,7 +19,7 @@
 
 ## 需求：控制方法
 
-- `skill.set-enabled`：`{ workspaceId, name, enabled }` → `{ name, enabled }`；名称必须是当前存在的技能；幂等。
+- `skill.set-enabled`：`{ workspaceId, name, enabled }` → `{ name, enabled }`；停用时名称必须是当前存在的技能，启用始终允许（用于清掉残留）；幂等。
 - `skill.state`：`{ workspaceId }` → `{ disabled: string[], error?: true }`。
 - `skill.list`：每行新增 `enabled: boolean`；返回仍是数组。
 - `skill.remove`：返回新增 `remaining: 'builtin' | 'user' | null`，删除后无同名技能残留时同时从停用集移除该名；内置层仍抛 `ASSET_NOT_REMOVABLE`。

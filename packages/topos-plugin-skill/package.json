@@ -62,7 +62,9 @@
         "skill.read",
         "skill.write",
         "skill.remove",
-        "skill.dormant"
+        "skill.dormant",
+        "skill.set-enabled",
+        "skill.state"
       ],
       "surfaces": [
         {
