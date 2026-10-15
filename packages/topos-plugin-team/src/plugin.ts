@@ -15,6 +15,7 @@ import {
   TEAM_ADMIN_PROMPT_FLAG,
   TEAM_MEMBER_PROMPT_FLAG,
   TEAM_PROMPT_FLAG,
+  TEAM_SUBAGENT_PROMPT_FLAG,
   teamAgentExtension,
   teamPromptDir,
   teamToolExtension,
@@ -37,7 +38,12 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const toolId of [...TEAM_TOOL_NAMES, ...TEAM_ADMIN_TOOL_NAMES]) {
       registrar.register('tool', toolId, tools);
     }
-    for (const promptId of [TEAM_PROMPT_FLAG, TEAM_MEMBER_PROMPT_FLAG, TEAM_ADMIN_PROMPT_FLAG]) {
+    for (const promptId of [
+      TEAM_PROMPT_FLAG,
+      TEAM_MEMBER_PROMPT_FLAG,
+      TEAM_ADMIN_PROMPT_FLAG,
+      TEAM_SUBAGENT_PROMPT_FLAG,
+    ]) {
       registrar.register(
         'prompt',
         promptId,

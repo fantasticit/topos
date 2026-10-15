@@ -92,14 +92,15 @@ function dispatchesToMember(): ModelTransport & { readonly requests: TransportRe
       /*
        * **成员那一轮真的交付一次。**
        *
-       * 认成员靠"工具表里没有 `team_start`"（管理面三件套对成员是禁的），不按请求序号
-       * ——团长的轮数一改，按序号数的判据就废了。
+       * 认成员靠"工具表里没有 `work_create`"（成员的工具面按专家白名单裁，这个包的成员
+       * 白名单里没有工作项工具，而团长一定有），不按请求序号——团长的轮数一改，按序号数
+       * 的判据就废了。从前靠的是 `team_start`，而带着团队的团长现在也没有管理面了。
        *
        * 它必须**真的落盘**：断言 `policy` 或工具名表都只覆盖这条链的一段，而"只读的成员
        * 交得出产出"要三样同时成立才行——工具在它手里、落点在可写根里、闸放行。
        * 少任何一样，下面那条断言就看不到文件。
        */
-      const memberTurn = !(request.tools ?? []).some((tool) => tool.name === 'team_start');
+      const memberTurn = !(request.tools ?? []).some((tool) => tool.name === 'work_create');
       if (memberTurn) {
         memberTurns += 1;
         if (memberTurns === 1) {
@@ -292,9 +293,9 @@ describe('随仓预制的专家团（新格式：清单 + agents/*.md，没有 T
    *  2. `resolveExpertConfig` 把可选那一栏并进 `toolNames`；
    *  3. `memberAgentConfig` 的白名单裁剪没把它裁掉。
    *
-   * **认成员那一轮靠"工具表里没有 `team_start`"**：管理面三件套对成员是禁的
-   * （`memberAgentConfig` 的 `banned`），而团长有。按请求序号数第几次是脆的——
-   * 团长的轮数一改这条就废了。
+   * **认成员那一轮靠"工具表里没有 `work_create`"**：成员的工具面按专家白名单裁
+   * （`memberAgentConfig`），这个包的成员白名单里没有工作项工具，而团长一定有。按请求
+   * 序号数第几次是脆的——团长的轮数一改这条就废了。
    */
   /**
    * **只读的成员真的把产出落到了盘上。**
@@ -319,7 +320,7 @@ describe('随仓预制的专家团（新格式：清单 + agents/*.md，没有 T
 
     const memberRequest = outcome.requests.find((request) => {
       const names = (request.tools ?? []).map((tool) => tool.name);
-      return names.length > 0 && !names.includes('team_start');
+      return names.length > 0 && !names.includes('work_create');
     });
 
     expect(memberRequest).toBeDefined();

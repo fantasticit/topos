@@ -81,7 +81,7 @@ function parseFields(block: string, name: string): Map<string, string> {
       );
     }
     if (fields.has(key)) {
-      throw invalid(`团队 ${name} 的 frontmatter 里 ${key} 出现了两次；哪一份算数没人答得出`);
+      throw invalid(`团队 ${name} 的 frontmatter 里 ${key} 出现了两次`);
     }
     fields.set(key, matched[2] as string);
   }
@@ -241,12 +241,11 @@ function splitSections(body: string, name: string): Sections {
     const title = heading[1] as string;
     if (!(TEAM_SECTIONS as readonly string[]).includes(title)) {
       throw invalid(
-        `团队 ${name} 出现不认识的章节 ## ${title}；只认：${TEAM_SECTIONS.join(' / ')}——` +
-          `静默丢掉等于用户写的东西没人读`,
+        `团队 ${name} 出现不认识的章节 ## ${title}；只认：${TEAM_SECTIONS.join(' / ')}`,
       );
     }
     if (sections.has(title)) {
-      throw invalid(`团队 ${name} 的章节 ## ${title} 出现了两次；哪一份算数没人答得出`);
+      throw invalid(`团队 ${name} 的章节 ## ${title} 出现了两次`);
     }
     current = [];
     sections.set(title, current);
@@ -297,7 +296,7 @@ function parseMarkers(raw: string, name: string, member: string): MemberExtras {
       throw invalid(`团队 ${name} 的成员 ${member} 写了 [${body}] 却没给值；不要就把它删掉`);
     }
     if (extras[field] !== undefined) {
-      throw invalid(`团队 ${name} 的成员 ${member} 的 ${attr[1]} 写了两次；哪一份算数没人答得出`);
+      throw invalid(`团队 ${name} 的成员 ${member} 的 ${attr[1]} 写了两次`);
     }
     extras[field] = value;
   }
@@ -309,8 +308,7 @@ function assertKnownMarker(marker: string, name: string, member: string): void {
     throw invalid(
       `团队 ${name} 的成员 ${member} 带了不认识的标记 [${marker}]；只认：` +
         `${TEAM_MEMBER_MARKERS.map((known) => `[${known}]`).join(' / ')}，` +
-        `以及带值的 ${TEAM_MEMBER_ATTRS.map((known) => `[${known}: …]`).join(' / ')}——` +
-        `拼错一个字就会静默丢掉写权限`,
+        `以及带值的 ${TEAM_MEMBER_ATTRS.map((known) => `[${known}: …]`).join(' / ')}`,
     );
   }
 }
@@ -515,5 +513,5 @@ function memberNameHint(config: TeamConfig, missing: readonly string[]): string 
   if (hints.length === 0) {
     return '';
   }
-  return `。注意：${hints.join('；')}——leader 与成员行冒号**后面**填的都是专家名，成员名只出现在成员行冒号前面`;
+  return `。注意：${hints.join('；')}；leader 与每位成员的专家一栏填的都是专家名，成员名不是专家名`;
 }

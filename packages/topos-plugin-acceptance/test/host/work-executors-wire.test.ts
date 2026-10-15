@@ -379,7 +379,9 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
          * 起点。它不知道这一条，写出来的必读文件清单会以工作区根为基准——而成员根本
          * 不在那儿。
          */
-        expect(sent).toContain('local-claude-code（可写）［本机 Claude Code · /opt/code/project］');
+        expect(sent).toContain(
+          'local-claude-code；可写；本机 Claude Code，工作目录 /opt/code/project',
+        );
       },
       { transport },
     );
@@ -470,7 +472,9 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
 
         const sent = JSON.stringify(transport.requests[0]?.messages ?? []);
 
-        expect(sent).toContain('local-claude-code（可写）［本机 Claude Code · /opt/code/project］');
+        expect(sent).toContain(
+          'local-claude-code；可写；本机 Claude Code，工作目录 /opt/code/project',
+        );
       },
       { transport },
     );

@@ -13,7 +13,12 @@ import type { AgentProfile } from '../agent-profile.js';
 import { expertPackageTeams, overlayTeams } from '../from-package.js';
 import { assertTeamMembersExist } from '../parse.js';
 import type { MemberRuntimeLabels } from '../prompt.js';
-import { TEAM_PLUGIN_ID, type TeamAdminRuntimeConfig, type TeamRuntimeConfig } from '../runtime.js';
+import {
+  TEAM_PLUGIN_ID,
+  type TeamAdminRoster,
+  type TeamAdminRuntimeConfig,
+  type TeamRuntimeConfig,
+} from '../runtime.js';
 import { TeamError, type TeamConfig, type TeamSource } from '../types.js';
 import {
   definedEnvironment,
@@ -147,9 +152,22 @@ async function teamRuntimeOf(
   };
 }
 
+async function adminRosterOf(
+  teams: TeamSource,
+  context: PluginRunContext,
+): Promise<TeamAdminRoster> {
+  const [teamNames, expertNames] = await Promise.all([
+    teams.list().catch((): readonly string[] => []),
+    context.experts.list().catch((): readonly string[] => []),
+  ]);
+  return { teams: teamNames, experts: expertNames };
+}
+
 /**
  * 物化本轮的团队事实。召唤引用不指向团队时没有 `team`；组合根不支持召唤（没有改选入口）时
- * 没有管理面——模型召集了也落不了状态。
+ * 没有管理面——模型召集了也落不了状态。**已经带着团队时也没有管理面**：团队在用户发消息前
+ * 已经选定，换团队是用户在界面上做的事（`teamPromptFlags` 与 `teamToolExtension` 同一判据，
+ * 这里不给是让三处对同一件事只有一个答案）。
  */
 export async function teamRunFactsOf(context: PluginRunContext): Promise<TeamRunFacts> {
   const teams = teamSourceOf(context.workspace, context.expertPackages);
@@ -157,10 +175,12 @@ export async function teamRunFactsOf(context: PluginRunContext): Promise<TeamRun
   const name = summonedTeamNameOf(summon?.current, context.expertPackages);
   const team = name === undefined ? undefined : await teamRuntimeOf(context, name, teams);
   const admin: TeamAdminRuntimeConfig | undefined =
-    summon === undefined
+    summon === undefined || team !== undefined
       ? undefined
       : {
           teams,
+          // 读一次来源渲染进 64 节；读失败不拖垮这次运行，名单退成「尚未登记」。
+          roster: await adminRosterOf(teams, context),
           select: async (chosen: string) => {
             const isPackage = context.expertPackages.some(
               (one) => one.manifest.id === chosen && one.manifest.kind === 'team',

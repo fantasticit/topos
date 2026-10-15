@@ -27,7 +27,7 @@ import { BUILTIN_PROMPTS_DIR, PROMPT_VAR_NAMES, promptFlagsOf } from '@core/comp
 import { describe, expect, it } from 'vitest';
 
 import { TEAM_ADMIN_TOOL_NAMES } from '@/admin-tools';
-import { teamPromptVars } from '@/prompt';
+import { teamAdminPromptVars, teamPromptVars } from '@/prompt';
 import { TEAM_ADMIN_CONFIG_KEY, TEAM_PROMPTS_DIR, teamPromptFlags } from '@/runtime';
 
 const BASE_VARS = {
@@ -38,6 +38,9 @@ const BASE_VARS = {
 
 /** `[team_start, team_create, expert_create]` —— 位置即 `createTeamAdminTools` 的顺序。 */
 const [TEAM_START, TEAM_CREATE, EXPERT_CREATE] = TEAM_ADMIN_TOOL_NAMES;
+
+/** 管理面这一轮读到的已登记名字——渲染进节里，模型不必靶着报错或别的插件的工具去打探。 */
+const ROSTER = { teams: ['review-board', 'delivery'], experts: ['reviewer', 'writer'] };
 
 async function assembleWith(admin: boolean) {
   const fs = createNodePromptFileSystem();
@@ -50,7 +53,7 @@ async function assembleWith(admin: boolean) {
       ...promptFlagsOf({}),
       ...teamPromptFlags(admin ? { extensions: { [TEAM_ADMIN_CONFIG_KEY]: {} } } : {}),
     },
-    vars: { ...BASE_VARS, ...teamPromptVars(undefined) },
+    vars: { ...BASE_VARS, ...teamPromptVars(undefined), ...teamAdminPromptVars(ROSTER) },
   });
 }
 
@@ -103,6 +106,20 @@ describe('组队那一节：清单不是上限，且说得出怎么建', () => {
    * **关着的时候一个字都不在。** 命令行那个组合根不装管理面，而这一节里点名的三个
    * 工具它一个都没有——留在提示词里就是每一轮都教模型去调不存在的东西。
    */
+  /**
+   * **已登记的团队与专家直接写在节里。** 从前团队名单只在 `team_start` 报「没有这个团队」
+   * 时才列出来，专家名单则让模型去调 `subagent_experts`——而那件工具属于另一个插件，
+   * 不一定在场。事实在装配时已经在手里，直接渲染。
+   */
+  it('已登记的团队名与专家名渲染进节里', async () => {
+    const prompt = await assembleWith(true);
+
+    for (const name of [...ROSTER.teams, ...ROSTER.experts]) {
+      expect(prompt.text).toContain(name);
+    }
+    expect(prompt.text).not.toContain('subagent_experts');
+  });
+
   it('没有管理面时，这一节连同那三个工具名整个不出现', async () => {
     const prompt = await assembleWith(false);
 

@@ -8,13 +8,26 @@ import {
   TEAM_ADMIN_PROMPT_FLAG,
   TEAM_MEMBER_PROMPT_FLAG,
   TEAM_PROMPT_FLAG,
+  TEAM_SUBAGENT_PROMPT_FLAG,
   teamPromptFlags,
   teamPromptVarsOf,
   type TeamHostConfig,
 } from './runtime.js';
 
-const FLAG_NAMES = [TEAM_PROMPT_FLAG, TEAM_MEMBER_PROMPT_FLAG, TEAM_ADMIN_PROMPT_FLAG] as const;
-const VAR_NAMES = ['teamName', 'teamCharter', 'teamMemberCharter', 'teamMembers'] as const;
+const FLAG_NAMES = [
+  TEAM_PROMPT_FLAG,
+  TEAM_MEMBER_PROMPT_FLAG,
+  TEAM_ADMIN_PROMPT_FLAG,
+  TEAM_SUBAGENT_PROMPT_FLAG,
+] as const;
+const VAR_NAMES = [
+  'teamName',
+  'teamCharter',
+  'teamMemberCharter',
+  'teamMembers',
+  'teamAdminTeams',
+  'teamAdminExperts',
+] as const;
 
 export type TeamPromptProjectionErrorCode =
   'TEAM_PROMPT_PROJECTION_CONFLICT' | 'TEAM_PROMPT_PROJECTION_DRIFT';
