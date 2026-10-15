@@ -107,15 +107,20 @@ describe('组队那一节：清单不是上限，且说得出怎么建', () => {
    * 工具它一个都没有——留在提示词里就是每一轮都教模型去调不存在的东西。
    */
   /**
-   * **已登记的团队与专家直接写在节里。** 从前团队名单只在 `team_start` 报「没有这个团队」
-   * 时才列出来，专家名单则让模型去调 `subagent_experts`——而那件工具属于另一个插件，
-   * 不一定在场。事实在装配时已经在手里，直接渲染。
+   * **已登记的团队名写在节里，专家只报数。** 团队名单从前只在 `team_start` 报「没有这个
+   * 团队」时才列出来，事实在装配时已经在手里，直接渲染；专家名单与子代理那边
+   * `expertRoster` 同一条裁决——三十余位的名单每轮都发是七千多字符，名字按需取
+   * （`team_create` 被拒时回执列出）。也不再让模型去调别的插件的 `subagent_experts`。
    */
-  it('已登记的团队名与专家名渲染进节里', async () => {
+  it('已登记的团队名渲染进节里，专家只报数、名字不进系统提示词', async () => {
     const prompt = await assembleWith(true);
 
-    for (const name of [...ROSTER.teams, ...ROSTER.experts]) {
+    for (const name of ROSTER.teams) {
       expect(prompt.text).toContain(name);
+    }
+    expect(prompt.text).toContain(`${String(ROSTER.experts.length)} 位`);
+    for (const name of ROSTER.experts) {
+      expect(prompt.text).not.toContain(name);
     }
     expect(prompt.text).not.toContain('subagent_experts');
   });

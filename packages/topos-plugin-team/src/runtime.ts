@@ -223,9 +223,10 @@ export interface TeamRuntimeConfig {
 /**
  * 管理面这一轮**已登记的名字**：团队与专家各一张。
  *
- * 渲染进 `64-team-admin.md`（`{{teamAdminTeams}}` / `{{teamAdminExperts}}`），于是模型
- * 不必靶着一次 `team_start` 的报错去打探有哪些团队，也不必依赖一件可能不在场的
- * `subagent_experts`。由运行贡献在物化时读一次来源填上；不给即渲染成「尚未登记」。
+ * 渲染进 `64-team-admin.md`（`{{teamAdminTeams}}` 写名字、`{{teamAdminExperts}}` 只报数，
+ * 理由见 `prompt.ts` 的 `teamAdminPromptVars`），于是模型不必靶着一次 `team_start` 的报错
+ * 去打探有哪些团队，也不必依赖一件可能不在场的 `subagent_experts`。由运行贡献在物化时
+ * 读一次来源填上；不给即渲染成「尚未登记」/「0 位」。
  */
 export interface TeamAdminRoster {
   readonly teams: readonly string[];

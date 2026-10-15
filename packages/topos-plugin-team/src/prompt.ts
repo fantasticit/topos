@@ -35,11 +35,13 @@ export type TeamPromptVars = Readonly<
 >;
 
 /**
- * 管理面那一节（`64-team-admin.md`）要用的两个模板变量：已登记的团队名与专家名。
+ * 管理面那一节（`64-team-admin.md`）要用的两个模板变量：已登记的团队**名单**与专家**数量**。
  *
- * 渲染成名单而不是让模型去调工具打探：团队名单从前只在 `team_start` 报「没有这个团队」
- * 时才列出来，专家名单则靶着一件可能不在场的 `subagent_experts`。事实已经在手里，
- * 直接写进节里。
+ * 团队名单从前只在 `team_start` 报「没有这个团队」时才列出来，事实已经在手里，直接写进节；
+ * 团队数量小，写名字。专家**只报数**：与 `@topos/plugin-subagent` 的 `expertRoster` 同一条
+ * 裁决——三十余位专家的名单每轮都发是七千多字符，而绝大多数轮次用不上，名字按需取：
+ * `team_create` 的成员表或 leader 填了不存在的名字时，拒绝回执列出全部已登记的名字
+ * （`parse.ts` 的 `assertNamesExist`）。
  */
 export type TeamAdminPromptVars = Readonly<Record<'teamAdminTeams' | 'teamAdminExperts', string>>;
 
@@ -102,15 +104,16 @@ function namesLine(names: readonly string[]): string {
 }
 
 /**
- * 管理面那一节的模板变量。不给名单（没有管理面、或调用方没读到来源）即两格都写
- * 「尚未登记」——`64-team-admin.md` 没有管理面时不渲染，这两个值不会被任何人读到。
+ * 管理面那一节的模板变量。不给名单（没有管理面、或调用方没读到来源）即团队写
+ * 「尚未登记」、专家写「0 位」——`64-team-admin.md` 没有管理面时不渲染，这两个值不会被
+ * 任何人读到。
  */
 export function teamAdminPromptVars(
   roster?: { readonly teams: readonly string[]; readonly experts: readonly string[] } | undefined,
 ): TeamAdminPromptVars {
   return Object.freeze({
     teamAdminTeams: namesLine(roster?.teams ?? []),
-    teamAdminExperts: namesLine(roster?.experts ?? []),
+    teamAdminExperts: `${String(roster?.experts.length ?? 0)} 位`,
   });
 }
 

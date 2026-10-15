@@ -245,6 +245,23 @@ describe('team_create：把一份阵容落成 TEAM.md', () => {
     expect(await tools.source.load('brief')).toBeNull();
   });
 
+  /**
+   * **已登记的专家名只在被拒时列出。** 64 节对专家只报数（与子代理 `expertRoster` 同一条
+   * 裁决：名单每轮都发是七千多字符），模型拿名字的入口就是这条回执——缺了它，模型只能
+   * 挨个猜名字，而每猜一次就是一步。
+   */
+  it('引用了不存在的专家时，回执列出全部已登记的专家名', async () => {
+    const known = ['planner', 'researcher'];
+    const tools = await makeTools(memoryExperts(known));
+
+    const result = await createOne(tools);
+
+    expect(result.ok).toBe(false);
+    for (const name of known) {
+      expect(result.output).toContain(name);
+    }
+  });
+
   it('文法表达不出来的当场拒（团章里的二级标题），不写一份召集不了的配置', async () => {
     const tools = await makeTools();
 

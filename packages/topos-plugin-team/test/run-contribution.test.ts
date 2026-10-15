@@ -73,7 +73,9 @@ describe('Team 运行提示投影', () => {
     },
     {
       name: 'admin',
-      extensions: { [TEAM_ADMIN_CONFIG_KEY]: { roster: { teams: ['审阅团队'], experts: [] } } },
+      extensions: {
+        [TEAM_ADMIN_CONFIG_KEY]: { roster: { teams: ['审阅团队'], experts: ['reviewer'] } },
+      },
       flags: { leader: false, member: false, admin: true, subagent: false },
     },
     {
@@ -84,7 +86,9 @@ describe('Team 运行提示投影', () => {
   ])('原子投影 $name 的角色标志与团队变量', async ({ extensions, flags }) => {
     const contribution = teamRunContribution();
     const attachment = await contribution.attach?.(attachmentContext(extensions));
-    const roster = (extensions[TEAM_ADMIN_CONFIG_KEY] as { roster?: { teams: string[] } })?.roster;
+    const roster = (
+      extensions[TEAM_ADMIN_CONFIG_KEY] as { roster?: { teams: string[]; experts: string[] } }
+    )?.roster;
 
     expect(attachment?.config.promptContext).toEqual({
       flags: {
@@ -101,7 +105,7 @@ describe('Team 运行提示投影', () => {
         teamMemberCharter: TEAM_CONFIG_KEY in extensions ? config.memberCharter : '',
         teamMembers: TEAM_CONFIG_KEY in extensions ? '- 审阅员 —— reviewer；不可写；内置成员' : '',
         teamAdminTeams: roster === undefined ? '（尚未登记）' : roster.teams.join(' / '),
-        teamAdminExperts: '（尚未登记）',
+        teamAdminExperts: `${String(roster?.experts.length ?? 0)} 位`,
       },
     });
     await attachment?.ready?.({ tools: [] }, attachment.config as AgentConfig);
