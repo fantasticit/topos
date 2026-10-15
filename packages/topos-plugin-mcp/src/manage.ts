@@ -13,6 +13,7 @@ import {
   type McpHttpServerConfig,
   type McpHttpServerDraft,
   type McpSecretValue,
+  type McpServerCommon,
   type McpServerConfig,
   type McpServerDraft,
   type McpStdioServerConfig,
@@ -141,18 +142,33 @@ function materializeServer(
   draft: McpServerDraft,
   existing: McpServerConfig | undefined,
 ): McpServerConfig {
+  // 公共段先按原始的 existing 算：工具加载方式不随传输走，切换传输也保留。
+  const common = commonOf(draft, existing);
   if (draft.transport === 'stdio') {
-    return materializeStdio(draft, existing?.transport === 'stdio' ? existing : undefined);
+    return materializeStdio(draft, existing?.transport === 'stdio' ? existing : undefined, common);
   }
-  return materializeHttp(draft, existing?.transport === 'streamable-http' ? existing : undefined);
+  return materializeHttp(
+    draft,
+    existing?.transport === 'streamable-http' ? existing : undefined,
+    common,
+  );
 }
 
-function commonOf(draft: McpServerDraft) {
+type MaterializedCommon = Omit<McpServerCommon, 'connectTimeoutMs' | 'callTimeoutMs'> &
+  Partial<Pick<McpServerCommon, 'connectTimeoutMs' | 'callTimeoutMs'>>;
+
+function commonOf(
+  draft: McpServerDraft,
+  existing: McpServerConfig | undefined,
+): MaterializedCommon {
+  // 草稿没带这一格就保留已存值：界面与命令行只传自己认识的字段，不得把旧值静默改写。
+  const toolLoading = draft.toolLoading ?? existing?.toolLoading;
   return {
     id: draft.id,
     name: draft.name,
     enabled: false,
     toolApproval: draft.toolApproval,
+    ...(toolLoading === undefined ? {} : { toolLoading }),
     ...(draft.connectTimeoutMs === undefined ? {} : { connectTimeoutMs: draft.connectTimeoutMs }),
     ...(draft.callTimeoutMs === undefined ? {} : { callTimeoutMs: draft.callTimeoutMs }),
   };
@@ -161,11 +177,12 @@ function commonOf(draft: McpServerDraft) {
 function materializeStdio(
   draft: McpStdioServerDraft,
   existing: McpStdioServerConfig | undefined,
+  common: MaterializedCommon,
 ): McpStdioServerConfig {
   const env = patchSecretMap(existing?.env, draft.env);
   const args = draft.args ?? existing?.args;
   return {
-    ...commonOf(draft),
+    ...common,
     transport: 'stdio',
     command: draft.command,
     ...(args === undefined ? {} : { args }),
@@ -177,6 +194,7 @@ function materializeStdio(
 function materializeHttp(
   draft: McpHttpServerDraft,
   existing: McpHttpServerConfig | undefined,
+  common: MaterializedCommon,
 ): McpHttpServerConfig {
   const bearer = patchSecret(existing?.bearer, draft.bearer);
   const headers = patchSecretMap(existing?.headers, draft.headers);
@@ -185,7 +203,7 @@ function materializeHttp(
     throw new Error('新增或切换到 HTTP 服务器时必须提供 URL。');
   }
   return {
-    ...commonOf(draft),
+    ...common,
     transport: 'streamable-http',
     url,
     ...(bearer === undefined ? {} : { bearer }),

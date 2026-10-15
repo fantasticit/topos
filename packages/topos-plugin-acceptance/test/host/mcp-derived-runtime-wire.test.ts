@@ -41,7 +41,12 @@ import {
   type Tool,
   type ToolContext,
 } from '@topos/core';
-import { mcpToolIntegration, openMcpRuntime, type McpClientFactory } from '@topos/plugin-mcp';
+import {
+  mcpGatewayToolName,
+  mcpToolIntegration,
+  openMcpRuntime,
+  type McpClientFactory,
+} from '@topos/plugin-mcp';
 import { childAgentConfig } from '@topos/plugin-subagent';
 import { memberAgentConfig } from '@topos/plugin-team';
 
@@ -146,13 +151,22 @@ describe('MCP 派生运行共享', () => {
       },
       { workspaceRoot: 'D:\\workspace', clientFactory: factory },
     );
-    const toolName = 'mcp__shared__lookup';
+    /*
+     * **白名单写的是那件远程工具的名字，拿到的是服务器的入口工具。**
+     *
+     * 服务器缺省按需加载（design §二 2.3）：工具表里只有 `mcp_shared` 一件，而专家
+     * 配置是可移植数据，里面写的仍是 `mcp__shared__lookup`。两者之间靠入口工具的
+     * `whitelistAliases` 对上——`expertScoped` 那一刀点到别名就放行入口。这条用例
+     * 因此同时守着「派生装配不丢 MCP 工具」与「别名映射真的接进了出口裁剪」。
+     */
+    const declaredName = 'mcp__shared__lookup';
+    const toolName = mcpGatewayToolName('shared');
     const expert = {
       name: 'remote-user',
       description: '只调用显式允许的远程工具',
       mode: 'read-only',
       tier: 'fast',
-      toolNames: [toolName],
+      toolNames: [declaredName],
     };
     /*
      * 走 `toolExtensions` 而不是 `extraTools`——产线两个组合根接的都是这一个
@@ -202,7 +216,9 @@ describe('MCP 派生运行共享', () => {
      */
     // 三次调用落到**同一个**客户端会话：连接只开一次、调用都记在它头上、关一次全关。
     await Promise.all(
-      [fromMain, fromChild, fromMember].map((tool) => tool.execute({}, toolContext())),
+      [fromMain, fromChild, fromMember].map((tool) =>
+        tool.execute({ action: 'call', tool: 'lookup' }, toolContext()),
+      ),
     );
     expect(connections).toBe(1);
     expect(calls).toBe(3);

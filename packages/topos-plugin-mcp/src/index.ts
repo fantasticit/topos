@@ -1,4 +1,16 @@
-export { EMPTY_MCP_CONFIG, McpConfigError, mcpConfigOf } from './config.js';
+export {
+  DEFAULT_MCP_TOOL_LOADING,
+  EMPTY_MCP_CONFIG,
+  McpConfigError,
+  mcpConfigOf,
+  mcpToolLoadingOf,
+} from './config.js';
+export {
+  MCP_GATEWAY_ACTIONS,
+  isMcpGatewayDescribe,
+  mcpGatewayToolName,
+  type McpGatewayMember,
+} from './gateway.js';
 
 export {
   MCP_CONFIG_KEY,
@@ -21,6 +33,7 @@ export {
   type McpServerConfig,
   type McpStdioServerConfig,
   type McpToolApproval,
+  type McpToolLoading,
   type SecretPatch,
 } from './types.js';
 

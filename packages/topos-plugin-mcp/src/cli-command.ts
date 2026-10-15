@@ -178,8 +178,9 @@ async function openServerTest(
   });
   try {
     const server = assertServer(await readMcpConfig(runtime.docs), id);
+    // 连接测试要把服务器的全部工具连说明一起列出来，因此固定按 eager 打开。
     const mcp = await openMcpRuntime(
-      { version: 1, servers: [{ ...server, enabled: true }] },
+      { version: 1, servers: [{ ...server, enabled: true, toolLoading: 'eager' }] },
       { workspaceRoot: workspace.scope.root, environment: context.env },
     );
     return { mcp, server, workspace };
@@ -196,10 +197,12 @@ function draftOf(
 ): McpServerDraft {
   const connectTimeoutMs = spec.connectTimeoutMs ?? existing?.connectTimeoutMs;
   const callTimeoutMs = spec.callTimeoutMs ?? existing?.callTimeoutMs;
+  const toolLoading = spec.toolLoading ?? existing?.toolLoading;
   const common = {
     id: spec.id,
     name: spec.name ?? existing?.name ?? spec.id,
     toolApproval: existing?.toolApproval ?? ('ask' as const),
+    ...(toolLoading === undefined ? {} : { toolLoading }),
     ...(connectTimeoutMs === undefined ? {} : { connectTimeoutMs }),
     ...(callTimeoutMs === undefined ? {} : { callTimeoutMs }),
   };
@@ -217,7 +220,7 @@ function stdioDraftOf(
   literals: Readonly<Record<string, string>>,
   common: Pick<
     McpServerDraft,
-    'id' | 'name' | 'toolApproval' | 'connectTimeoutMs' | 'callTimeoutMs'
+    'id' | 'name' | 'toolApproval' | 'toolLoading' | 'connectTimeoutMs' | 'callTimeoutMs'
   >,
 ): McpServerDraft {
   const previous = existing?.transport === 'stdio' ? existing : undefined;
@@ -239,7 +242,7 @@ function httpDraftOf(
   literals: Readonly<Record<string, string>>,
   common: Pick<
     McpServerDraft,
-    'id' | 'name' | 'toolApproval' | 'connectTimeoutMs' | 'callTimeoutMs'
+    'id' | 'name' | 'toolApproval' | 'toolLoading' | 'connectTimeoutMs' | 'callTimeoutMs'
   >,
 ): McpServerDraft {
   const previous = existing?.transport === 'streamable-http' ? existing : undefined;

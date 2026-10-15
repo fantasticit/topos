@@ -96,9 +96,10 @@ async function probeService(
     },
   );
   try {
+    // 按服务器报告的工具名判，不按工具表：deferred 服务器在工具表里只有一件入口工具。
     return serviceToolsAvailable(
       service,
-      runtime.tools.map((tool) => tool.name),
+      runtime.servers.flatMap((server) => server.tools),
     );
   } finally {
     await runtime.close();

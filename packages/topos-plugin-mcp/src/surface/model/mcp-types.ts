@@ -66,6 +66,8 @@ export interface McpServerBase {
   readonly name: string;
   readonly enabled: boolean;
   readonly toolApproval: 'ask' | 'trusted';
+  /** 缺席按 deferred 理解；保存时不带这一格即保留已存值。 */
+  readonly toolLoading?: 'eager' | 'deferred' | undefined;
   readonly connectTimeoutMs?: number | undefined;
   readonly callTimeoutMs?: number | undefined;
 }

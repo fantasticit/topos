@@ -9,10 +9,18 @@ import {
   type McpServerCommon,
   type McpServerConfig,
   type McpStdioServerConfig,
+  type McpToolLoading,
 } from './types.js';
 import { isMcpServerId } from './server-id.js';
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+export const DEFAULT_MCP_TOOL_LOADING: McpToolLoading = 'deferred';
+
+/** 这一格缺席（旧配置、未显式选择）一律按 deferred 读，不改写存储。 */
+export function mcpToolLoadingOf(server: Pick<McpServerCommon, 'toolLoading'>): McpToolLoading {
+  return server.toolLoading ?? DEFAULT_MCP_TOOL_LOADING;
+}
 
 export class McpConfigError extends Error {
   public constructor(message: string) {
@@ -66,11 +74,16 @@ function commonOf(value: Record<string, unknown>, label: string): McpServerCommo
   if (toolApproval !== 'ask' && toolApproval !== 'trusted') {
     throw new McpConfigError(`${label}审批策略无效。`);
   }
+  const toolLoading = value.toolLoading;
+  if (toolLoading !== undefined && toolLoading !== 'eager' && toolLoading !== 'deferred') {
+    throw new McpConfigError(`${label}工具加载方式无效。`);
+  }
   return {
     id,
     name: stringOf(value.name, `${label}显示名`),
     enabled,
     toolApproval,
+    ...(toolLoading === undefined ? {} : { toolLoading }),
     ...optionalTimeoutsOf(value, label),
   };
 }

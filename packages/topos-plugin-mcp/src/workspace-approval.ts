@@ -67,7 +67,8 @@ export async function invalidateMcpWorkspaceApprovals(
 export function mcpServerConnectionDigest(server: McpServerConfig): string {
   const connection = Object.fromEntries(
     Object.entries(server).filter(
-      ([key]) => key !== 'enabled' && key !== 'name' && key !== 'toolApproval',
+      ([key]) =>
+        key !== 'enabled' && key !== 'name' && key !== 'toolApproval' && key !== 'toolLoading',
     ),
   );
   return createHash('sha256').update(stableJson(connection)).digest('hex');

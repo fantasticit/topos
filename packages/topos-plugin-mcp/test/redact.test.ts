@@ -86,4 +86,41 @@ describe('MCP 秘密脱敏', () => {
       }),
     ).toEqual({ properties: { 'schema-secret': { description: '[已遮罩]' } } });
   });
+
+  it('两种传输的列表行都带出工具加载方式，缺席时不补', () => {
+    const stdio = {
+      id: 'local',
+      name: '本地服务',
+      enabled: false,
+      toolApproval: 'ask',
+      toolLoading: 'eager',
+      transport: 'stdio',
+      command: 'node',
+    } as const;
+    const http = {
+      id: 'remote',
+      name: '远端服务',
+      enabled: false,
+      toolApproval: 'ask',
+      toolLoading: 'deferred',
+      transport: 'streamable-http',
+      url: 'https://localhost/mcp',
+    } as const;
+    const absent = {
+      id: 'r2',
+      name: '远端服务',
+      enabled: false,
+      toolApproval: 'ask',
+      transport: 'streamable-http',
+      url: 'https://localhost/mcp',
+    } as const;
+
+    const listed = redactMcpConfig({ version: 1, servers: [stdio, http, absent] });
+    expect(listed.servers.map((server) => server.toolLoading)).toEqual([
+      'eager',
+      'deferred',
+      undefined,
+    ]);
+    expect(listed.servers[2]).not.toHaveProperty('toolLoading');
+  });
 });

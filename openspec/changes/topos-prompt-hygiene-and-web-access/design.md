@@ -179,7 +179,11 @@
 - **「模型可见即已记录」在这里不需要新事件**：工具表整次运行不变；`describe` 的返回是一条普通
   `tool.result`，本来就落日志。
 - 专家白名单：白名单里写的是工具名；点到 deferred 服务器某件内部工具名的白名单，等价于放行
-  该服务器的网关（否则专家手里一件 MCP 工具都没有）。`expertScoped` 出口那一刀照此映射。
+  该服务器的网关（否则专家手里一件 MCP 工具都没有）。**落点是 `expert/resolve.ts` 而不是
+  `expertScoped`**（实现时核实：名字匹配有「未注册校验」与「出口裁剪」两处，都在那个文件）——
+  core 给 `Tool` 加可选的 `whitelistAliases`，网关把各件内部工具的真名声明为别名；
+  `instantiateExpertTools` 认别名，`whitelistToolNamesOf` 给校验用的名字表。见 tasks §4 的实现裁决。
+- `describe` 不碰服务器，不进服务器级 `ask` 审批；`call` 与直接调用同一判定、同一个匹配器。
 - 界面：MCP 服务器卡片上多一格「工具加载：按需 / 全部」。**界面改动须先出 UX 初稿**
   （`rules/ux-design-workflow.md`），本轮只做配置字段与运行时，界面另起。缺省已是按需，
   界面缺席期间用户不需要动任何东西。

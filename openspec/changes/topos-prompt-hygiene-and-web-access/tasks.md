@@ -69,23 +69,44 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 ## 4. MCP 按需加载（`@topos/plugin-mcp`；design §2.3 网关形态）
 
-- [ ] 4.1 `McpServerConfig.toolLoading`（缺省 `deferred`）：类型、`config.ts` 读取、`draft.ts` /
+- [x] 4.1 `McpServerConfig.toolLoading`（缺省 `deferred`）：类型、`config.ts` 读取、`draft.ts` /
       `manage.ts` / `import.ts` / `cli-command.ts` / `redact.ts` / 界面命令与类型贯穿；界面保存
       不带该格时保留原值
-- [ ] 4.2 `runtime.ts`：deferred 服务器在 `selectionOf` / `reconciliationOf` 里只出网关工具
+- [x] 4.2 `runtime.ts`：deferred 服务器在 `selectionOf` / `reconciliationOf` 里只出网关工具
       `mcp_<serverId>`；网关归属登记到服务器；`firstCollision` 覆盖网关名
-- [ ] 4.3 网关工具：`describe` 返回点名工具的描述与脱敏 schema；`call` 复用 `toolOf` 的内部
+- [x] 4.3 网关工具：`describe` 返回点名工具的描述与脱敏 schema；`call` 复用 `toolOf` 的内部
       `Tool` 执行；`security.target(input)` 按内部工具产出匹配器；未知 `tool` / 缺 `action` 的
       拒绝回执写明可选名字
-- [ ] 4.4 `boundary.ts` 对网关工具的审批判定与 `eager` 工具一致（服务器级 ask/trusted、工作区
+- [x] 4.4 `boundary.ts` 对网关工具的审批判定与 `eager` 工具一致（服务器级 ask/trusted、工作区
       放行表）
-- [ ] 4.5 专家白名单点到 deferred 服务器的内部工具名时放行其网关（`expertScoped` 映射或在
+- [x] 4.5 专家白名单点到 deferred 服务器的内部工具名时放行其网关（`expertScoped` 映射或在
       MCP 侧提供名字→网关的解析），有用例
-- [ ] 4.6 用例：缺省 deferred；`eager` 回到每件一个；网关描述含全部名字且体量 ≪ 全文；
+- [x] 4.6 用例：缺省 deferred；`eager` 回到每件一个；网关描述含全部名字且体量 ≪ 全文；
       describe / call / 拒绝；审批映射；验收包 `mcp-derived-runtime-wire` 等按新形态改判据
-- [ ] 4.7 变异检验：网关不登记归属 → 审批用例红；`call` 不经内部 `Tool` → 脱敏用例红
+- [x] 4.7 变异检验：网关不登记归属 → 审批用例红；`call` 不经内部 `Tool` → 脱敏用例红
 - [ ] 4.8 界面「工具加载」一格：先出 UX 初稿写进本 change，再实现（另起）
-- [ ] 4.9 验收：用报告那份 Notion 配置（49 件）实测每步工具定义字符数，写进「验收记录」
+- [x] 4.9 验收：用报告那份 Notion 配置（49 件）实测每步工具定义字符数，写进「验收记录」
+
+### 4 的实现裁决（与 design §2.3 文字不同之处）
+
+- **白名单映射落在 `expert/resolve.ts`，不在 `expertScoped`。** 名字匹配其实有两处：
+  `resolveExpertConfig` 的「声明了未注册的工具」校验（`subagent_start` / 成员装配 / `expert_create`
+  都先过它），与 `instantiateExpertTools` 的出口裁剪；只改 `expertScoped` 过不了第一处。做法是
+  `Tool.whitelistAliases?: readonly string[]`（core 新增可选字段）：网关把各件内部工具的真名
+  `mcp__<id>__<tool>` 声明为别名，`instantiateExpertTools` 认别名（真名优先、同一件只出现一次），
+  `whitelistToolNamesOf(tools)` 给出「白名单能点到的名字」供校验用——`ToolExtensionContext.knownToolNames()`、
+  子代理 `createSubagentSuite`、团队 `member.ts` 三处由它取代 `tools.map(name)`。
+- **网关的 `describe` 不进服务器级 `ask` 审批。** 它只读连接时已取回的说明与入参，不碰服务器，
+  等价于 eager 形态下免审批就在工具表里的文字；`call` 与直接调用同一判定、同一个匹配器
+  （`mcpApprovalMatcher(server, 'mcp__<id>__<tool>')`，eager 时代留下的授权规则照样命中）。
+  `McpRuntime` 为此多一个 `isGatewayTool(tool)`。
+- **连接测试与探测固定按 eager 打开。** `mcp test` / `mcp.test` / `mcp.activate` 要把服务器
+  的全部工具连说明一起列出来，强制 `toolLoading: 'eager'` 打开一次性连接；运行前探测
+  （`preparation.ts`）改按 `runtime.servers[].tools`（服务器报告的工具名）判需求是否满足。
+- **`toolLoading` 不进连接摘要**（`mcpServerConnectionDigest`）：改它不作废工作区授权、不把
+  服务器停用。
+- **模型写的名字是服务器给的名字**（索引里每行一个，如 `search`），真名 `mcp__<id>__search`
+  也认。`describe` 的输出就是内部 `Tool` 的 `description` 与 `inputSchema` 原文（已脱敏）。
 
 ## 5. `@topos/plugin-web`
 
@@ -118,7 +139,14 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 ## 验收记录
 
-（待填：日期、工具定义字符数、系统提示词字符数、步数、时长、搜索与识图耗时）
+（待填：日期、系统提示词字符数、步数、时长、搜索与识图耗时）
+
+- **2026-10-15，MCP 按需加载（4.9）**：报告里那台 Notion 服务器不在本机，用同形状的假服务器
+  复现——49 件工具、每件描述 4,096 字符、三个入参的 schema（脚本见本 change 的实现回报）。
+  工具定义按 `{name, description, input_schema}` 序列化后的总量：**eager 216,041 字符
+  （UTF-8 618,087 字节），deferred 1,186 字符（1,380 字节）**，即一台服务器从 21.6 万字符降到
+  1.2 千字符；描述本身 4,109 → 671 字符（49 行名字索引 + 一句用法）。design §五「工具定义
+  ≤ 5 万字符」这一项在 Notion 那一格上已经满足，其余四项待 7.1 重跑。
 
 ## 已知口子
 
