@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { expertDefinitionsOf } from '@topos/core';
+import { expertDefinitionsOf, whitelistToolNamesOf } from '@topos/core';
 import type { ExpertSource, RunContext, SectionOrigin } from '@topos/core';
 import { RUN_INTERCEPTOR_ORDERS, type AgentExtension } from '@topos/core/extension';
 import { runContribution, type PluginRunContribution } from '@topos/plugin-node-api';
@@ -117,12 +117,7 @@ export function subagentAgentExtension(): AgentExtension {
     if (own === undefined) {
       return undefined;
     }
-    const subagents = createSubagentSuite(
-      run,
-      config,
-      own,
-      suite.tools.map((tool) => tool.name),
-    );
+    const subagents = createSubagentSuite(run, config, own, whitelistToolNamesOf(suite.tools));
     activeRegistries.set(run, subagents.registry);
     return {
       tools: subagents.tools,

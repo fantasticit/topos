@@ -86,4 +86,6 @@ export {
   resolveExpert,
   resolveExpertConfig,
   resolveExpertSandboxPolicy,
+  whitelistToolNamesOf,
+  type WhitelistAddressable,
 } from './resolve.js';

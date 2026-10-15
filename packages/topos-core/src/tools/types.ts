@@ -271,6 +271,14 @@ export interface Tool {
   readonly inputSchema: ToolInputSchema;
   /** 缺失即未知副作用；严格审批模式不得把未知工具静默当成只读。 */
   readonly security?: ToolSecurityDeclaration | undefined;
+  /**
+   * 专家白名单里写到这些名字时，视同点到本工具。
+   *
+   * 给「一件工具代表一组能力」的形态用：一台外部服务器折成一件入口工具时，白名单里
+   * 写的仍是那组能力各自的名字。这些名字**不进工具表**，模型只认 `name`；它们只在
+   * 白名单解析（`expert/resolve.ts`）那一处被认得。
+   */
+  readonly whitelistAliases?: readonly string[] | undefined;
   execute(input: unknown, context: ToolContext): Promise<ToolResult>;
 }
 

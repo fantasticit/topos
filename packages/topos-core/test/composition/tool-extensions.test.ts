@@ -138,6 +138,25 @@ describe('工具贡献的装配', () => {
     expect(suite.tools.map((tool) => tool.name)).toEqual(['host_tool', 'ext_noop']);
   });
 
+  it('此前贡献的工具声明了白名单别名时，后一条贡献看见的名字表含别名，工具表不含', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    let known: readonly string[] = [];
+
+    const suite = createToolSuite(fixture.run, {
+      ...BASE,
+      toolExtensions: [
+        () => [{ ...NOOP, whitelistAliases: ['ext_noop__alpha', 'ext_noop__beta'] }],
+        (context) => {
+          known = context.knownToolNames();
+          return [];
+        },
+      ],
+    });
+
+    expect(known).toEqual(['ext_noop', 'ext_noop__alpha', 'ext_noop__beta']);
+    expect(suite.tools.map((tool) => tool.name)).toEqual(['ext_noop']);
+  });
+
   it('后置边界工厂拿到该 agent 白名单裁剪后的最终工具对象', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
     let seen: readonly Tool[] = [];
