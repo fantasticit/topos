@@ -3,6 +3,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { boundedPool, settleAll } from './bounded-concurrency.js';
+
 export interface RuntimeDependencyTarget {
   readonly os: string;
   readonly cpu: string;
@@ -351,26 +353,6 @@ function visiblePackage(
 /** 复制同时在途的包数：几百个包逐个串行等 IO 是打包与验收的主要耗时，无界并发会撞 EMFILE。 */
 const COPY_CONCURRENCY = 8;
 
-function boundedPool(limit: number): { run(task: () => void | Promise<void>): Promise<void> } {
-  let active = 0;
-  const waiting: Array<() => void> = [];
-  return {
-    async run(task) {
-      while (active >= limit) {
-        // eslint-disable-next-line no-await-in-loop -- 排队等空位，空位释放后重新检查。
-        await new Promise<void>((resolve) => waiting.push(resolve));
-      }
-      active += 1;
-      try {
-        await task();
-      } finally {
-        active -= 1;
-        waiting.shift()?.();
-      }
-    },
-  };
-}
-
 async function stageGraph(
   options: StageRuntimeDependenciesOptions & { readonly target: RuntimeDependencyTarget },
   roots: readonly DependencyRoot[],
@@ -406,7 +388,7 @@ async function stageGraph(
     }
     // 落点（layout）只由依赖图决定，与复制是否完成无关：复制交给有界并发池，布局循环不等 IO。
     const copy = copyPool.run(() => options.copy(current.source, current.into));
-    copy.catch(() => undefined); // 失败由末尾的 Promise.all 抛出；此处只避免循环期间被判为未处理拒绝。
+    copy.catch(() => undefined); // 失败由末尾的 settleAll 在全部落定后抛出；此处只避免循环期间被判为未处理拒绝。
     copies.push(copy);
     for (const child of graph.get(current.source) ?? []) {
       if (visiblePackage(layout, current.into, child.name) !== child.source) {
@@ -414,7 +396,7 @@ async function stageGraph(
       }
     }
   }
-  await Promise.all(copies);
+  await settleAll(copies);
 }
 
 function consumerOf(workspacePackage: RuntimeDependencyWorkspacePackage): string {
