@@ -109,16 +109,34 @@ export function workflowToolExtension(options?: WorkflowToolExtensionOptions): T
   };
 }
 
-/** Workflow owner 从本轮工作区路径物化自己的只读模板来源。 */
+/** 本包那一节要插值的变量名。**这一节只报数，不报名单**（见下）。 */
+export const WORKFLOW_ROSTER_VAR = 'workflowRoster';
+
+/**
+ * 本包那一节要插值的**流程数量**变量。
+ *
+ * 60 节此前写的是「一件反复出现的活多半已经有人把步骤定好了」——一句猜测，在一个
+ * 一份流程都没登记的工作区里是假话。改成报数之后那一节说的是事实：登记了几份，
+ * 名字用 `workflow_list` 取。与 `@topos/plugin-subagent` 的 `expertRoster` 同一形态：
+ * 数由运行贡献在物化时从模板来源数出来，名单仍按需检索。
+ */
+export function workflowPromptVars(count: number): Readonly<Record<string, string>> {
+  return { [WORKFLOW_ROSTER_VAR]: `${String(count)} 份` };
+}
+
+/** Workflow owner 从本轮工作区路径物化自己的只读模板来源，并把登记数报给提示词。 */
 export function workflowRunContribution(): PluginRunContribution {
   return runContribution({
-    materialize: ({ workspace }) => ({
-      extensions: {
-        [WORKFLOW_CONFIG_KEY]: {
-          source: createNodeWorkflowSource({ dir: workflowRootOf(workspace.scope.dir) }),
-        } satisfies WorkflowToolExtensionOptions,
-      },
-    }),
+    async materialize({ workspace }) {
+      const source = createNodeWorkflowSource({ dir: workflowRootOf(workspace.scope.dir) });
+      const count = (await source.list()).length;
+      return {
+        extensions: {
+          [WORKFLOW_CONFIG_KEY]: { source } satisfies WorkflowToolExtensionOptions,
+        },
+        promptVars: workflowPromptVars(count),
+      };
+    },
   });
 }
 

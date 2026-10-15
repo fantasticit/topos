@@ -9,6 +9,7 @@
  * 一次"成功"的调用加上一个谁都没要求的结果，而从工具到存储没有任何一处会报错。
  */
 import {
+  BLOCK_REASON_KINDS,
   WORK_STATUSES,
   type BlockReason,
   type WorkId,
@@ -135,8 +136,7 @@ export function updatePatchOf(id: WorkId, input: unknown): PatchOutcome {
       kind: 'rejected',
       result: toolFailure(
         'invalid-input',
-        'blockReason 形如 awaiting-user:<标识>，冒号后面那个标识不能为空——' +
-          '自动恢复要靠它把"条件满足了"和"该恢复哪一项"对上号。',
+        `blockReason 写成 <种类>:<标识>，种类只有 ${BLOCK_REASON_KINDS.join(' / ')}，标识不能为空。`,
       ),
     };
   }
