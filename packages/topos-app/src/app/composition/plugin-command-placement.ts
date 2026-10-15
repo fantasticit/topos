@@ -1,7 +1,4 @@
-import {
-  pluginSettingsSurfaceOf,
-  type PluginCatalogRow,
-} from '@/features/capabilities/data/index.js';
+import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import {
   rejectionReasonOf,
   type RejectedSlashCommand,
@@ -26,19 +23,13 @@ export interface PlacedRejections {
   readonly orphan: readonly ShownRejection[];
 }
 
-/*
- * 进诊断区与进设置弹窗一格的界面都不在插件页再出一张「打开设置」：同一份界面同一时刻
- * 只有一个入口（design §23.13）。判据只此一处，配置二级页入口也读它。
- */
-export const settingsSurfaceOf = pluginSettingsSurfaceOf;
-
-/** 「可配置的插件」一组画哪几张卡：能力表不认识的，或者带设置页面的。 */
+/** 「可配置的插件」一组画哪几张卡：只收能力表不认识的；认识的在「内置插件」一组有卡，不重复出卡。 */
 export function configurableCatalogPlugins(
   catalog: readonly PluginCatalogRow[],
   knownPackageNames: readonly string[],
 ): readonly PluginCatalogRow[] {
   const known = new Set(knownPackageNames);
-  return catalog.filter((plugin) => !known.has(plugin.id) || settingsSurfaceOf(plugin) !== null);
+  return catalog.filter((plugin) => !known.has(plugin.id));
 }
 
 function partiesOf(input: {

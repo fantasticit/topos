@@ -17,11 +17,40 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { flatCapabilityRowsOf as capabilityRowsOf } from '../../../plugin-list-wire.js';
+import type { PluginConfigEntry } from '@/features/capabilities/data/index.js';
 import { CapabilityPane } from '@/features/capabilities/ui/CapabilityPane.js';
 
 afterEach(() => {
   cleanup();
 });
+
+const MODEL_BACKED = {
+  id: 'model-backed',
+  packageName: '@fixture/model-backed',
+  enabled: true,
+  selfEnabled: true,
+  models: [
+    {
+      key: 'fixture.model',
+      label: '处理模型',
+      requirements: { anyOf: [{ purpose: 'chat' }] },
+      profileId: null,
+    },
+  ],
+};
+
+const MODEL_BACKED_ENTRY: PluginConfigEntry = {
+  pluginId: '@fixture/model-backed',
+  title: '模型夹具',
+  settings: null,
+  models: [],
+  capability: null,
+  active: true,
+};
+
+function entriesOf(entry: PluginConfigEntry): ReadonlyMap<string, PluginConfigEntry> {
+  return new Map([[entry.pluginId, entry]]);
+}
 
 const WIRE = [
   {
@@ -245,40 +274,116 @@ describe('能力块列表', () => {
     ]);
   });
 
-  it('模型配置入口与启停状态共用每行末端动作区', () => {
+  it('「配置」入口与启停状态共用每行末端动作区，且是动作区最后一项', () => {
     render(
       <CapabilityPane
-        capabilities={capabilityRowsOf([
-          {
-            id: 'model-backed',
-            packageName: '@fixture/model-backed',
-            enabled: true,
-            selfEnabled: true,
-            models: [
-              {
-                key: 'fixture.model',
-                label: '处理模型',
-                requirements: { anyOf: [{ purpose: 'chat' }] },
-                profileId: null,
-              },
-            ],
-          },
-        ])}
+        capabilities={capabilityRowsOf([MODEL_BACKED])}
         models={[]}
         onSetEnabled={() => undefined}
-        onSetModel={() => true}
+        configEntries={entriesOf(MODEL_BACKED_ENTRY)}
+        onOpenConfig={() => undefined}
       />,
     );
 
     const row = rowOf('model-backed');
     const actions = row?.querySelector('[data-capability-actions]');
-    expect(actions).not.toBeNull();
-    expect(actions?.contains(row?.querySelector('[data-capability-model-config]') ?? null)).toBe(
-      true,
-    );
+    const open = row?.querySelector('[data-plugin-config-open]');
+    expect(actions?.contains(open ?? null)).toBe(true);
     expect(actions?.contains(row?.querySelector('[data-capability-toggle]') ?? null)).toBe(true);
-    expect(actions?.lastElementChild).toBe(row?.querySelector('[data-capability-model-config]'));
+    expect(actions?.lastElementChild).toBe(open);
     expect(row?.lastElementChild).toBe(actions);
+  });
+
+  it('点「配置」报出插件 id；旧的三个入口与弹窗不再存在', async () => {
+    const onOpenConfig = vi.fn();
+    render(
+      <CapabilityPane
+        capabilities={capabilityRowsOf([MODEL_BACKED])}
+        models={[]}
+        configEntries={entriesOf(MODEL_BACKED_ENTRY)}
+        onOpenConfig={onOpenConfig}
+      />,
+    );
+
+    await userEvent.click(document.querySelector('[data-plugin-config-open]') as Element);
+
+    expect(onOpenConfig).toHaveBeenCalledTimes(1);
+    expect(onOpenConfig).toHaveBeenCalledWith('@fixture/model-backed');
+    expect(document.querySelectorAll('[data-plugin-config-open]')).toHaveLength(1);
+    expect(document.querySelector('[data-capability-model-config]')).toBeNull();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('没有配置入口的插件照常占一行，不摆按钮', () => {
+    render(
+      <CapabilityPane
+        capabilities={capabilityRowsOf([MODEL_BACKED])}
+        onSetEnabled={() => undefined}
+        configEntries={new Map()}
+        onOpenConfig={() => undefined}
+      />,
+    );
+
+    expect(rowOf('model-backed')).not.toBeNull();
+    expect(document.querySelector('[data-plugin-config-open]')).toBeNull();
+  });
+
+  it('宿主没给进入二级页的回调：不摆一个点了没反应的按钮', () => {
+    render(
+      <CapabilityPane
+        capabilities={capabilityRowsOf([MODEL_BACKED])}
+        configEntries={entriesOf(MODEL_BACKED_ENTRY)}
+      />,
+    );
+
+    expect(document.querySelector('[data-plugin-config-open]')).toBeNull();
+  });
+
+  it('插件未启用：按钮禁用，原因对辅助技术可读，点击不进入', async () => {
+    const onOpenConfig = vi.fn();
+    render(
+      <CapabilityPane
+        capabilities={capabilityRowsOf([MODEL_BACKED])}
+        configEntries={entriesOf({ ...MODEL_BACKED_ENTRY, active: false })}
+        onOpenConfig={onOpenConfig}
+      />,
+    );
+    const button = document.querySelector('[data-plugin-config-open]') as HTMLButtonElement;
+
+    expect(button.disabled).toBe(true);
+    const reason = document.getElementById(button.getAttribute('aria-describedby') ?? '');
+    expect((reason?.textContent ?? '').length).toBeGreaterThan(0);
+    await userEvent.click(button);
+    expect(onOpenConfig).not.toHaveBeenCalled();
+  });
+
+  it('没指派模型时这一行明说还缺什么；配好之后不再提', () => {
+    const { rerender } = render(
+      <CapabilityPane
+        capabilities={capabilityRowsOf([
+          { ...MODEL_BACKED, needsConfig: '尚未指定「处理模型」。' },
+        ])}
+      />,
+    );
+    expect(document.querySelector('[data-capability-needs-config]')).not.toBeNull();
+
+    rerender(<CapabilityPane capabilities={capabilityRowsOf([MODEL_BACKED])} />);
+    expect(document.querySelector('[data-capability-needs-config]')).toBeNull();
+  });
+
+  it('卡片只展示当前模型摘要，不展开选择器；没有模型槽的块不摆摘要', () => {
+    render(
+      <CapabilityPane
+        capabilities={capabilityRowsOf([
+          MODEL_BACKED,
+          { id: 'plain', packageName: '@fixture/plain', enabled: true, selfEnabled: true },
+        ])}
+      />,
+    );
+
+    expect(document.querySelector('[data-capability-model-select]')).toBeNull();
+    expect(rowOf('model-backed')?.querySelector('[data-capability-model-summary]')).not.toBeNull();
+    expect(rowOf('plain')?.querySelector('[data-capability-model-summary]')).toBeNull();
   });
 
   /** S-APP-29（design §23.27）：卡面只用清单显示名，包名与能力键是内部标识，不上屏。 */

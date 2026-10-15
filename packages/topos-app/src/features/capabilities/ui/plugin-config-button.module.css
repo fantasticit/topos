@@ -1,0 +1,13 @@
+.wrap {
+  display: inline-flex;
+}
+
+/* 只给辅助技术读：与悬停提示同一句，不占版面。 */
+.reason {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

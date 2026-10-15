@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
@@ -71,6 +72,19 @@ const CATALOG = [
   ]),
 ];
 
+const MODEL_PROFILE = {
+  id: 'p1',
+  channelId: 'c1',
+  channelDisplayName: '渠道',
+  displayName: '甲端点',
+  remoteModelId: 'm',
+  purpose: 'chat',
+  inputModalities: ['text'],
+  outputModalities: ['text'],
+  defaults: { purpose: 'chat' },
+  references: [],
+};
+
 function hostOf() {
   const bridge = createFakeHost();
   Object.defineProperty(bridge, 'previewOrigin', { value: 'http://127.0.0.1:43110' });
@@ -87,6 +101,19 @@ function hostOf() {
         sessionToken: `${surfaceId}-session`,
         generation: 1,
       };
+    }
+    if (method === 'workspace.list') {
+      return [{ id: 'main', name: 'main' }];
+    }
+    if (method === 'desktop.settings') {
+      return { nameSkipped: true, workspaceId: 'main' };
+    }
+    if (method === 'model.list') {
+      return { currentId: null, channels: [], profiles: [MODEL_PROFILE] };
+    }
+    if (method === 'plugin.set-model') {
+      bridge.calls.push({ method, params });
+      return CATALOG;
     }
     return inner(method, params);
   };
@@ -158,6 +185,77 @@ async function request(port: TestPort, requestId: string, capability: string, in
   });
   return answer;
 }
+
+const opener = (pluginId: string) => `[data-plugin-config-open="${pluginId}"]` as const;
+
+describe('插件配置二级页：卡片入口', () => {
+  it('点卡片上的「配置」进入二级页，无弹窗；返回后焦点回到那颗按钮', async () => {
+    render(<App bridge={hostOf()} initial={{ ...initialState(), route: 'plugins' }} />);
+    const button = await waitFor(() => {
+      const node = document.querySelector<HTMLElement>(opener(OWNER));
+      expect(node).not.toBeNull();
+      return node as HTMLElement;
+    });
+
+    fireEvent.click(button);
+
+    await waitFor(() =>
+      expect(document.querySelector(`[data-plugin-config-page="${OWNER}"]`)).not.toBeNull(),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(document.querySelector('[data-workbar-back]') as Element);
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector(opener(OWNER))));
+  });
+
+  it('没有配置能力的插件照常占一行，不摆「配置」；同一插件至多一个入口', async () => {
+    render(<App bridge={hostOf()} initial={{ ...initialState(), route: 'plugins' }} />);
+    await waitFor(() => expect(document.querySelector(opener(OWNER))).not.toBeNull());
+
+    expect(document.querySelector('[data-capability-package="@fixture/plain"]')).not.toBeNull();
+    expect(document.querySelector(opener('@fixture/plain'))).toBeNull();
+    const ids = [...document.querySelectorAll('[data-plugin-config-open]')].map((node) =>
+      node.getAttribute('data-plugin-config-open'),
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(document.querySelector('[data-capability-model-config]')).toBeNull();
+  });
+
+  it('只有模型槽的插件：二级页的「模型」一节里选择并保存，真的报给宿主', async () => {
+    const bridge = hostOf();
+    render(<App bridge={bridge} initial={{ ...initialState(), route: 'plugins' }} />);
+    fireEvent.click(
+      await waitFor(() => {
+        const node = document.querySelector(opener('@fixture/modelled'));
+        expect(node).not.toBeNull();
+        return node as Element;
+      }),
+    );
+    await waitFor(() =>
+      expect(document.querySelector('[data-plugin-config-model-section]')).not.toBeNull(),
+    );
+
+    /* 可写的前提是宿主动作已就绪：此前选择器停用、也没有保存按钮。 */
+    await waitFor(() =>
+      expect(document.querySelector('[data-plugin-config-model-save]')).not.toBeNull(),
+    );
+    await userEvent.click(
+      document.querySelector('[data-capability-model-select] [role="combobox"]') as Element,
+    );
+    await userEvent.click(
+      await screen.findByText('甲端点', { selector: '.ant-select-item-option-content' }),
+    );
+    await userEvent.click(document.querySelector('[data-plugin-config-model-save]') as Element);
+
+    await waitFor(() => {
+      const call = bridge.calls.find((one) => one.method === 'plugin.set-model');
+      expect(call?.params).toMatchObject({
+        pluginId: '@fixture/modelled',
+        key: 'fixture.model',
+        profileId: 'p1',
+      });
+    });
+  });
+});
 
 describe('插件配置二级页：程序直达（navigation）', () => {
   it('targets 只含声明了配置能力的插件；open 句柄直达二级页，未声明的句柄不存在', async () => {

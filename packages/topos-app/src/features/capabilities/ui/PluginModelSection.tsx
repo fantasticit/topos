@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { isListedModelCompatible } from '@/features/models/model/index.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
-import { ModelSlot } from './CapabilityModelDialog.js';
+import { ModelSlot } from './ModelSlot.js';
 import styles from './plugin-model-section.module.css';
 
 type ModelSelection = Readonly<Record<string, string | null>>;

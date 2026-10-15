@@ -89,18 +89,13 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
       ) : null}
       {pluginPage && configEntry === undefined ? (
         <LazyPluginsPane
-          appearance={props.appearance}
           key="plugins"
           page="plugins"
           restoreFocusTo={lastConfigRef.current}
           capabilities={props.capabilities}
           {...(props.pluginCatalog === undefined ? {} : { pluginCatalog: props.pluginCatalog })}
-          {...(props.bridge === undefined ? {} : { bridge: props.bridge })}
-          /*
-           * **模型档案摆到这一页上来**：能力卡片上那个「这一块用哪个
-           * 模型」的下拉要它。那条指派从前在「设置 → 模型」的档案卡上，
-           * 于是用户要在两个页面之间来回找同一件事。
-           */
+          onOpenPluginConfig={(pluginId) => dispatch({ type: 'open-plugin-config', pluginId })}
+          /* 卡片上的模型摘要读这份清单；指派在配置二级页的「模型」一节里完成。 */
           models={props.models}
           /*
            * **没生效的那些命令摆在插件页上。** 用户装了插件、命令

@@ -197,52 +197,6 @@
   white-space: nowrap;
 }
 
-.modelDialog {
-  display: grid;
-  gap: 18px;
-  padding-top: 6px;
-}
-
-.dialogTitle {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.dialogTitle > span:last-child {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-
-/* 标题容器已设 600；strong 的 bolder 会把中文推到 900。 */
-.dialogTitle strong {
-  font-weight: inherit;
-}
-
-.dialogTitle small {
-  overflow: hidden;
-  color: hsl(var(--foreground) / 0.48);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dialogIcon {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: var(--icon-card-box);
-  height: var(--icon-card-box);
-  border-radius: var(--radius-control);
-  background: hsl(var(--tone) / 0.14);
-  color: hsl(var(--tone));
-}
-
 .slot {
   display: flex;
   flex-direction: column;

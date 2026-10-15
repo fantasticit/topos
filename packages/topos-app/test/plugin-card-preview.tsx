@@ -1,6 +1,7 @@
 import { ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
 
+import { pluginConfigEntries } from '@/features/capabilities/data/index.js';
 import { CapabilityPane } from '@/features/capabilities/ui/CapabilityPane.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
@@ -68,16 +69,11 @@ createRoot(document.getElementById('root') as HTMLElement).render(
         capabilities={capabilities}
         models={models}
         onSetEnabled={() => undefined}
-        onSetModel={() => true}
+        configEntries={
+          new Map(pluginConfigEntries([], capabilities).map((entry) => [entry.pluginId, entry]))
+        }
+        onOpenConfig={() => undefined}
       />
     </main>
   </ConfigProvider>,
 );
-
-if (new URLSearchParams(location.search).get('dialog') === '1') {
-  window.setTimeout(() => {
-    document
-      .querySelector<HTMLElement>('[data-capability-model-config="document-reader"]')
-      ?.click();
-  }, 100);
-}

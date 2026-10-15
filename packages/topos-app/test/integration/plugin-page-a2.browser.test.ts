@@ -112,10 +112,68 @@ describe('插件页 A2 布局', () => {
       }
       expect(buttons).toEqual(['retry', 'other']);
       expect(
-        await page.evaluate(() =>
-          document.activeElement?.hasAttribute('data-plugin-settings-open'),
-        ),
+        await page.evaluate(() => document.activeElement?.hasAttribute('data-plugin-config-open')),
       ).toBe(true);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it.each([
+    ['light', 390],
+    ['dark', 390],
+    ['light', 1440],
+  ] as const)(
+    '%s %ipx：长标题换行，每个「配置」按钮完整留在视口内，行不横向溢出',
+    async (scheme, width) => {
+      const page = await openFrame('empty', width, scheme);
+      try {
+        expect(await noHorizontalScroll(page)).toBe(true);
+        const geometry = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('[data-plugin-config-open]')].map((button) => {
+            const rect = button.getBoundingClientRect();
+            const row = button.closest('[data-catalog-plugin], [data-capability]');
+            const rowRect = row?.getBoundingClientRect();
+            return {
+              inViewport: rect.left >= 0 && rect.right <= document.documentElement.clientWidth,
+              insideRow: rowRect !== undefined && rect.right <= rowRect.right + 1,
+            };
+          }),
+        );
+        expect(geometry.length).toBeGreaterThanOrEqual(4);
+        expect(geometry.every((one) => one.inViewport && one.insideRow)).toBe(true);
+        const longTitles = await page
+          .locator('[data-catalog-plugin="@fixture/plugin-long-catalog"] strong')
+          .evaluate((node) => node.scrollWidth <= node.clientWidth + 1);
+        expect(longTitles).toBe(true);
+      } finally {
+        await page.close();
+      }
+    },
+  );
+
+  it('同一插件只有一张卡、一个「配置」；点击把插件 id 交给宿主；未启用的禁用且带原因', async () => {
+    const page = await openFrame('empty', 390);
+    try {
+      const perPlugin = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-plugin-config-open]')].map((one) =>
+          one.getAttribute('data-plugin-config-open'),
+        ),
+      );
+      expect(new Set(perPlugin).size).toBe(perPlugin.length);
+      expect(await page.locator('[data-catalog-plugin="@fixture/plugin-notes"]').count()).toBe(0);
+      const disabled = page.locator('[data-plugin-config-open="@fixture/plugin-channels"]');
+      expect(await disabled.isDisabled()).toBe(true);
+      const describedBy = await disabled.getAttribute('aria-describedby');
+      expect(describedBy).not.toBeNull();
+      expect(
+        (await page.locator(`[id="${describedBy ?? ''}"]`).textContent())?.length ?? 0,
+      ).toBeGreaterThan(0);
+
+      await page.locator('[data-plugin-config-open="@fixture/plugin-notes"]').click();
+      expect(await page.evaluate(() => document.body.dataset['configOpened'])).toBe(
+        '@fixture/plugin-notes',
+      );
     } finally {
       await page.close();
     }

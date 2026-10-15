@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 
 import { PLUGIN_SETTINGS_GROUPS } from '@topos/plugin-contract';
 
-import { settingsSurfaceOf } from '@/app/composition/plugin-command-placement.js';
 import {
   SETTINGS_NAV,
   pluginSettingsPanesOf,
@@ -16,6 +15,7 @@ import {
 import {
   PLUGIN_CATALOG_SETTINGS_GROUPS,
   pluginCatalogRowsOf,
+  pluginSettingsSurfaceOf,
   type PluginCatalogRow,
 } from '@/features/capabilities/data/index.js';
 
@@ -94,8 +94,10 @@ describe('哪些插件界面进设置弹窗', () => {
       rowOf('fixture.card', 'active', {}),
     );
 
-    expect(pane === undefined ? 'missing' : settingsSurfaceOf(pane)).toBeNull();
-    expect(card === undefined ? null : settingsSurfaceOf(card)?.id).toBe('fixture.card-settings');
+    expect(pane === undefined ? 'missing' : pluginSettingsSurfaceOf(pane)).toBeNull();
+    expect(card === undefined ? null : pluginSettingsSurfaceOf(card)?.id).toBe(
+      'fixture.card-settings',
+    );
   });
 });
 
