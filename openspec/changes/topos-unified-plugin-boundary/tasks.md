@@ -1425,3 +1425,12 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [x] Green / Refactor：恢复 owner 声明，并按通用 placement/order 把 primary 与 overflow 投影到各自稳定位置；App 不识别插件或页面身份。
 - [x] Wire：重建插件发行并启动最新 dev desktop（Vite `127.0.0.1:5173`、sidecar `127.0.0.1:52991`）；原生窗口核对展开态顺序为“新建任务 → 我的文件 → 技能 → 插件 → 更多”，点击后进入真实文件列表且仅“我的文件”保留选中态；折叠态共用同一 DOM 顺序并由集成用例守住。
 - [x] 变异：移除 owner primary 声明、把宿主插件目录移回 primary 前方、让技能 owner 复用 order 0 时，三份定向用例各精确红 1 条，随后逐字节还原。
+
+### S-APP-37 定时任务诊断区在亮色应用下出现整块黑底（缺陷，2026-10-15）
+
+回到既有设计：原稿 `assets/automation-diagnostics-surface-v1.html`（亮／暗两稿，诊断区与设置页同一表面、无独立底色），本条不改设计，只让实现回到原稿。
+
+- [x] 根因定位：`automation-diagnostics` 是隔离 iframe（settings 槽），其 `standalone.css` 以 `@media (prefers-color-scheme: dark)` 与 `color-scheme: light dark` 取明暗。iframe 读不到应用主题，系统暗色而应用亮色时，整页取暗色 token 并被浏览器画上暗色不透明底，与上方亮色内容错位。嵌入模式不受影响（构建工具会剔除 `:root` 规则、沿用宿主 token）。
+- [x] 通用性排查：其余带系统媒体查询的 `standalone.css`（wiki、trajectory、app-theme）均为 embedded 入口，该查询随构建剔除；memory 与 context 早已按 `appearance.tokens` 取档。仅此一处。
+- [x] Red / Green：样式表不得含 `prefers-color-scheme`，暗色只挂在 `:root[data-scheme='dark']`；入口经 `appearance.tokens` 写 `data-scheme` 与 `color-scheme`。
+- [x] 变异：还原样式表后定向用例精确红 1 条，逐字节还原后全绿。
