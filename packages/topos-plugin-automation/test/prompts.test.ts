@@ -39,7 +39,7 @@ import {
   AUTOMATION_PROMPT_ORDER,
   automationPromptDir,
 } from '@/node/prompts';
-import { AUTOMATION_LIST_PAGE_SIZE } from '@/node/tools/schema';
+import { AUTOMATION_TOOL_NAMES } from '@/node/tools/index';
 
 /** 本节的 id。核心节与它撞不上，仓内插件的节一律不带前缀（见 `assertSectionIdAllowed`）。 */
 const SECTION_ID = 'automation';
@@ -91,6 +91,18 @@ async function sectionText(): Promise<string> {
  * 守的是「示例本身合法」，而不是「今天是几号」。
  */
 const NOW = Date.UTC(2026, 0, 1);
+
+/** 节里 `once` 那个例子的日期占位，与 md 逐字一致。 */
+const DATE_PLACEHOLDER = 'YYYY-MM-DD';
+/** 钉死的墙钟之后的那一天，给占位换上去用。 */
+const TOMORROW = new Date(NOW + 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * 整节的字节上限。**提示词每一轮都发**，而这一节在 2026-10 的审查里是 5.3KB，其中
+ * 一半是理由与叙事。压到 3KB 以内是 `topos-prompt-hygiene-and-web-access` 定的体量
+ * 目标；这条用例把它变成棘轮——只许往下调。
+ */
+const MAX_SECTION_BYTES = 3 * 1024;
 
 /** 那份 md 的原文——**frontmatter 要按文本读**，装配后的结构里已经看不到它了。 */
 async function sectionFile(): Promise<string> {
@@ -175,17 +187,22 @@ describe('本包那一节提示词按标志开关', () => {
  * 在它之前，模型对定时任务一无所知。
  */
 describe('那一节的正文：四件，一件不少', () => {
-  it('一、说出四件工具，一件不落', async () => {
+  /**
+   * 一、**节里点到的每一件工具都真的存在，且入口那一件必在。**
+   *
+   * 从前这里要求四件工具逐件列出；工具定义本身已经带着各自的描述，节里再列一遍是
+   * 同一条规则说两处（design §一 原则 3），于是那张清单删了。留下的判据是另一件事：
+   * 节里出现的每个 `automation_xxx` 都在工具表里——提示词教模型去调一件不存在的工具，
+   * 是这类文本最常见的坏法；而 `automation_create` 是模型知道这块能力存在的唯一入口，
+   * 它必须在。
+   */
+  it('一、点到的工具名都在工具表里，建任务那一件必在', async () => {
     const text = await sectionText();
+    const mentioned = [...new Set([...text.matchAll(/automation_[a-z_]+/g)].map((m) => m[0]))];
+    const known: readonly string[] = AUTOMATION_TOOL_NAMES;
 
-    for (const tool of [
-      'automation_create',
-      'automation_list',
-      'automation_update',
-      'automation_delete',
-    ]) {
-      expect({ tool, mentioned: text.includes(tool) }).toEqual({ tool, mentioned: true });
-    }
+    expect(mentioned.filter((name) => !known.includes(name))).toEqual([]);
+    expect(mentioned).toContain('automation_create');
   });
 
   /**
@@ -194,18 +211,16 @@ describe('那一节的正文：四件，一件不少', () => {
    * 三个形态名从 `AUTOMATION_TRIGGER_KINDS` 派生而不是抄一份名单：那个闭集加一档时
    * 这条会红，而红在这里是对的——提示词里少一档的现象是模型永远想不到用它。
    *
-   * cron 那一半单独钉：schema 已经堵死它写不出来，而提示词要说清**为什么**——
-   * 否则模型会反复试着把 `0 9 * * *` 塞进去，每一次都失败，把步数耗在这上面。
+   * cron 只钉"说了不接受"：理由（方言、夏令时、锚点）留在 `schema.ts` 的注释里，
+   * 模型可见文本只写现状与动作（design §一 原则 2）。
    */
-  it('二、三种触发形态都点了名，并说清为什么没有 cron', async () => {
+  it('二、三种触发形态都点了名，并说了不接受 cron', async () => {
     const text = await sectionText();
 
     for (const kind of AUTOMATION_TRIGGER_KINDS) {
       expect({ kind, mentioned: text.includes(kind) }).toEqual({ kind, mentioned: true });
     }
     expect(text).toContain('cron');
-    // 只说"不许写"不够：不给理由，模型只会把它当一条武断的规矩然后试着绕。
-    expect(text).toMatch(/cron[\s\S]{0,400}(夏令时|方言|互不兼容)/);
   });
 
   /**
@@ -219,11 +234,19 @@ describe('那一节的正文：四件，一件不少', () => {
   it('二之二、三种形态各给一个例子，且每个例子都真的建得成', async () => {
     const text = await sectionText();
     const examples = [...text.matchAll(/^\s*(\{.*\})\s*$/gm)].map(
-      (match) => JSON.parse(match[1] ?? '') as { readonly kind?: unknown },
+      (match) => JSON.parse(match[1] ?? '') as { readonly kind?: unknown; readonly date?: unknown },
     );
 
     expect(examples.map((one) => one.kind)).toEqual([...AUTOMATION_TRIGGER_KINDS]);
-    for (const trigger of examples) {
+    /*
+     * `once` 的例子**必须是占位，不是一个真日期**：写死的日期总有一天会过期，而照抄
+     * 一个过期日期的任务建得成、一次都不跑。占位在这里换成 `NOW` 之后的一天再去建，
+     * 守的是"换上真日期之后这个形状建得成"。
+     */
+    const once = examples.find((one) => one.kind === 'once');
+    expect(once?.date).toBe(DATE_PLACEHOLDER);
+    for (const example of examples) {
+      const trigger = example.date === DATE_PLACEHOLDER ? { ...example, date: TOMORROW } : example;
       const task = taskFromToolInput({
         taskId: 'from-prompt',
         input: { name: '照着提示词抄的', prompt: '做点什么。', trigger },
@@ -300,25 +323,9 @@ describe('那一节的正文：四件，一件不少', () => {
     expect(text).toMatch(/enabled[\s\S]{0,80}停用/);
   });
 
-  /**
-   * **一次最多列多少条，md 这一侧是手抄的数。**
-   *
-   * 与 `when` / `AUTOMATION_PROMPT_FLAG` 那条同一个形态：md 是纯文本，引不了常量，
-   * 两侧分叉时**两边都不报错**。而分叉的现象很具体——把 `AUTOMATION_LIST_PAGE_SIZE`
-   * 调小而提示词还写着旧数字，模型按旧数字判断"一页装得下"，于是它不去取第二页，
-   * 然后拿一份截断过的清单去回答"用户有哪些定时任务"。
-   *
-   * 顺带钉住"知道自己没列完"那半句：只说页大小不够，模型得知道剩下的怎么取。
-   */
-  it('那一页最多列多少条，与 AUTOMATION_LIST_PAGE_SIZE 是同一个数', async () => {
-    const text = await sectionText();
+  it(`整节不超过 ${MAX_SECTION_BYTES} 字节`, async () => {
+    const bytes = Buffer.byteLength(await sectionFile(), 'utf8');
 
-    /*
-     * **连着量词一起比，不是光找那个数。** 只 `includes('20')` 的话，把常量改成 30、
-     * md 不动，`'300 秒'`（graceSeconds 那句）里的 `30` 会把断言喂饱——实测如此。
-     * 这一格要问的是"那句话里写的页大小对不对"，不是"正文里有没有出现过这几个数字"。
-     */
-    expect(text).toContain(`一次最多列 ${AUTOMATION_LIST_PAGE_SIZE} 条`);
-    expect(text).toMatch(/offset/);
+    expect(bytes).toBeLessThanOrEqual(MAX_SECTION_BYTES);
   });
 });

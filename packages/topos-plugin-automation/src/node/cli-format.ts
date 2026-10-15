@@ -73,7 +73,7 @@ function nextLineOf(nextEpochMs: number | null, timeZone: string): string {
 
 export function taskLinesOf(task: AutomationTask, nextEpochMs: number | null): readonly string[] {
   return [
-    `${task.taskId}  ${task.name}  ${task.enabled ? '已启用' : '未启用'}`,
+    `${task.taskId}  ${task.name}  ${task.enabled ? '已启用' : '已停用'}`,
     `  执行时间：${describeTrigger(task.trigger, task.timeZone)}（${task.timeZone}）`,
     nextLineOf(nextEpochMs, task.timeZone),
     `  工作区：${task.workspaceId ?? '未指定'}  执行权限：${APPROVED_MODE_NAMES[task.approvedMode]}`,
