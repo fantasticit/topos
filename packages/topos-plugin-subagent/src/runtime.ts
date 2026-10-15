@@ -14,23 +14,27 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { expertDefinitionsOf, pluginPromptFlag } from '@topos/core';
+import { expertDefinitionsOf } from '@topos/core';
 import type { ExpertSource, RunContext, SectionOrigin } from '@topos/core';
 import { RUN_INTERCEPTOR_ORDERS, type AgentExtension } from '@topos/core/extension';
 import { runContribution, type PluginRunContribution } from '@topos/plugin-node-api';
 import { workConfigOf } from '@topos/plugin-work';
 
+import {
+  SUBAGENT_ASK_PROMPT_FLAG,
+  SUBAGENT_PLUGIN_ID,
+  SUBAGENT_PROMPT_FLAG,
+} from './prompt-flags.js';
 import { createSubagentSuite, type SubagentSuiteConfig } from './suite.js';
 import type { SubagentRegistry } from './registry.js';
+
+export { SUBAGENT_ASK_PROMPT_FLAG, SUBAGENT_PLUGIN_ID, SUBAGENT_PROMPT_FLAG };
 
 const activeRegistries = new WeakMap<RunContext, SubagentRegistry>();
 
 export function subagentRegistryFor(run: RunContext): SubagentRegistry | undefined {
   return activeRegistries.get(run);
 }
-
-/** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
-export const SUBAGENT_PLUGIN_ID = '@topos/plugin-subagent';
 
 /**
  * 配置口袋里的键。**由本包导出成常量**，组合根引它而不是抄一遍字面量。
@@ -42,18 +46,6 @@ export const SUBAGENT_CONFIG_KEY = 'topos.subagent';
 
 /** 子代理提示词节的 manifest 标识。 */
 export const SUBAGENT_PROMPT_ID = 'subagent';
-
-/** 标准 catalog 由插件 id 派生出的装配标志（`66-subagent.md` 的 `when`）。 */
-export const SUBAGENT_PROMPT_FLAG = pluginPromptFlag(SUBAGENT_PLUGIN_ID);
-
-/**
- * 「派发前要过用户确认」的动态标志（`67-subagent-ask.md` 的 `when`）。
- *
- * 由本插件在提示词贡献上声明（`plugin.ts` 的 `flagNames`），在运行附件里赋值
- * （`subagentRunContribution().attach`）。判据与建工具时有没有确认闸是**同一个字段**
- * （`SubagentConfig.ask`）：那一小节说「用户会当场确认」，就必须真有人会来确认。
- */
-export const SUBAGENT_ASK_PROMPT_FLAG = 'subagentAsk';
 
 /**
  * 本次运行的子代理面配置。**不给这个键即整块不装**——多一个执行世界就多一份沙箱策略、
