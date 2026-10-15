@@ -1,14 +1,13 @@
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
 import '@topos/ui/shared/ui/markdown.css';
-import { MagnifyingGlass, Plus, Trash, UploadSimple } from '@phosphor-icons/react';
-import { Alert, Button, Checkbox, ConfigProvider, Empty, Input, Modal, Select, Spin } from 'antd';
+import { MagnifyingGlass } from '@phosphor-icons/react';
+import { Alert, Button, ConfigProvider, Empty, Input, Select, Spin } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
-import { OwnedPopconfirm } from '@topos/ui/shared/ui/OwnedPopconfirm.js';
 
 import {
   skillWorkspaceListingOf,
@@ -20,178 +19,44 @@ import {
   surfaceAppearanceOf,
   type SkillSurfaceAppearance,
 } from './appearance.js';
-import { readableSkillBody } from './markdown-body.js';
-import { SkillMarkdownBody } from './skill-markdown-body.js';
-import { createSkillSurfaceService, type SkillSurfaceService } from './skill-surface-service.js';
+import { SkillCard } from './SkillCard.js';
+import { SkillDetail } from './SkillDetail.js';
+import { SkillInstaller } from './SkillInstaller.js';
+import { SkillRemoveDialog } from './SkillRemoveDialog.js';
+import { SkillTabs } from './SkillTabs.js';
+import {
+  SKILL_TAB_LABELS,
+  isEnabled,
+  labelOf,
+  messageOf,
+  resolveTab,
+  tabsOf,
+  visibleItems,
+  type SkillTabId,
+} from './skill-model.js';
+import { createSkillSurfaceService } from './skill-surface-service.js';
 import './standalone.css';
 
-type Origin = 'all' | 'builtin' | 'user' | 'workspace';
 type Notice = { readonly kind: 'success' | 'error'; readonly text: string };
 
-function originOf(item: SkillSurfaceItem): Exclude<Origin, 'all'> {
-  return item.origin ?? 'builtin';
+const STATE_ERROR_TEXT = '技能的启用状态暂时无法读取，当前按全部启用显示。请检查本地数据后刷新。';
+
+function trimmed(text: string): string {
+  return text.replace(/[。.]\s*$/u, '');
 }
 
-function originLabelOf(origin: Exclude<Origin, 'all'>): string {
-  return {
-    builtin: '内置',
-    user: '用户级',
-    workspace: '工作区',
-  }[origin];
+function toggleNotice(item: SkillSurfaceItem, enabled: boolean): string {
+  return enabled
+    ? `已启用 ${labelOf(item)}。自下一轮对话起生效。`
+    : `已停用 ${labelOf(item)}。自下一轮对话起，模型不再看到该技能；进行中的对话不受影响。`;
 }
 
-function matches(item: SkillSurfaceItem, query: string, origin: Origin): boolean {
-  const needle = query.trim().toLocaleLowerCase();
-  return (
-    (origin === 'all' || originOf(item) === origin) &&
-    (needle === '' ||
-      [item.name, item.displayName, item.description].some((text) =>
-        text?.toLocaleLowerCase().includes(needle),
-      ))
-  );
-}
-
-function messageOf(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error);
-  return text.trim() === '' ? '操作未能完成。请检查插件状态后重试。' : text;
-}
-
-function archiveSkillName(filename: string): string {
-  return filename.replace(/\.(?:tar\.gz|tar\.bz2|tgz|tbz2|zip)$/iu, '');
-}
-
-function SkillAvatar(props: {
-  readonly item: SkillSurfaceItem;
-  readonly workspaceId: string;
-  readonly service: SkillSurfaceService;
-}) {
-  const [source, setSource] = useState<string>();
-  useEffect(() => {
-    let disposed = false;
-    void props.service.avatar(props.workspaceId, props.item).then((value) => {
-      if (!disposed) {
-        setSource(value);
-      }
-    });
-    return () => {
-      disposed = true;
-    };
-  }, [props.item, props.service, props.workspaceId]);
-  const label = props.item.displayName ?? props.item.name;
-  return source === undefined ? (
-    <span className="skill-avatar" aria-hidden="true">
-      {label.slice(0, 1).toLocaleUpperCase()}
-    </span>
-  ) : (
-    <img className="skill-avatar" src={source} alt="" />
-  );
-}
-
-function SkillDetail(props: {
-  readonly item: SkillSurfaceItem | undefined;
-  readonly body: string;
-  readonly busy: boolean;
-  readonly onClose: () => void;
-  readonly onUse: () => void;
-}) {
-  return (
-    <Modal
-      className="skill-reader-modal"
-      open={props.item !== undefined}
-      title={props.item?.displayName ?? props.item?.name}
-      footer={
-        <Button type="primary" onClick={props.onUse}>
-          使用此技能发起新对话
-        </Button>
-      }
-      onCancel={props.onClose}
-      destroyOnHidden
-      width={860}
-    >
-      {props.busy ? (
-        <div className="skill-reader-state" aria-label="正在载入技能详情">
-          <Spin />
-        </div>
-      ) : (
-        <article className="skill-reader" data-md>
-          <SkillMarkdownBody text={readableSkillBody(props.body)} />
-        </article>
-      )}
-    </Modal>
-  );
-}
-
-function SkillInstaller(props: {
-  readonly open: boolean;
-  readonly items: readonly SkillSurfaceItem[];
-  readonly service: SkillSurfaceService;
-  readonly onClose: () => void;
-  readonly onInstalled: (names: readonly string[]) => void;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<File>();
-  const [force, setForce] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState('');
-  const planned = file === undefined ? '' : archiveSkillName(file.name);
-  const clash = planned !== '' && props.items.some((item) => item.name === planned);
-  const install = async (): Promise<void> => {
-    if (file === undefined || (clash && !force)) {
-      return;
-    }
-    setBusy(true);
-    setFailure('');
-    try {
-      props.onInstalled(await props.service.installArchive(file, force));
-      setFile(undefined);
-      setForce(false);
-    } catch (error) {
-      setFailure(messageOf(error));
-    } finally {
-      setBusy(false);
-    }
+function removeNotice(item: SkillSurfaceItem, remaining: 'builtin' | 'user' | null): string {
+  const tail = {
+    builtin: '随应用提供的同名内置版本已重新生效。',
+    user: '用户级的同名版本已重新生效。',
   };
-  return (
-    <Modal
-      open={props.open}
-      title="安装技能"
-      okText="安装"
-      cancelText="关闭"
-      okButtonProps={{ disabled: file === undefined || (clash && !force) }}
-      confirmLoading={busy}
-      onOk={() => void install()}
-      onCancel={props.onClose}
-      destroyOnHidden
-    >
-      <p className="skill-install-hint">上传 ZIP、TGZ、TBZ2、TAR.GZ 或 TAR.BZ2 压缩包。</p>
-      <input
-        ref={input}
-        hidden
-        type="file"
-        accept=".zip,.tgz,.tbz2,.tar.gz,.tar.bz2"
-        onChange={(event) => {
-          setFile(event.currentTarget.files?.[0]);
-          setForce(false);
-          setFailure('');
-          event.currentTarget.value = '';
-        }}
-      />
-      <Button icon={<UploadSimple size={15} />} onClick={() => input.current?.click()}>
-        选择压缩包
-      </Button>
-      {file === undefined ? null : (
-        <p className="skill-install-selection">
-          将安装为 <code>{planned}</code> · {file.name}
-        </p>
-      )}
-      {clash ? (
-        <Checkbox checked={force} onChange={(event) => setForce(event.target.checked)}>
-          覆盖已安装的同名技能（原有内容将被替换，且不可撤销）
-        </Checkbox>
-      ) : null}
-      {failure === '' ? null : <Alert type="error" showIcon title={failure} />}
-    </Modal>
-  );
+  return `已删除技能 ${labelOf(item)}。${remaining === null ? '' : tail[remaining]}`;
 }
 
 export function SkillCatalog(props: {
@@ -201,79 +66,108 @@ export function SkillCatalog(props: {
   const service = useMemo(() => createSkillSurfaceService(props.client), [props.client]);
   const [workspaceId, setWorkspaceId] = useState(props.listing.currentWorkspaceId);
   const [items, setItems] = useState<readonly SkillSurfaceItem[]>([]);
+  const [stateError, setStateError] = useState(false);
   const [query, setQuery] = useState('');
-  const [origin, setOrigin] = useState<Origin>('all');
+  const [tab, setTab] = useState<SkillTabId>('all');
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<Notice>();
-  const [selected, setSelected] = useState<SkillSurfaceItem>();
+  const [selectedName, setSelectedName] = useState<string>();
   const [body, setBody] = useState('');
   const [reading, setReading] = useState(false);
   const [installer, setInstaller] = useState(false);
-  const refresh = useCallback(async (): Promise<void> => {
-    setLoading(true);
-    try {
-      setItems(await service.list(workspaceId));
-      setNotice(undefined);
-    } catch (error) {
-      setNotice({ kind: 'error', text: messageOf(error) });
-    } finally {
-      setLoading(false);
-    }
-  }, [service, workspaceId]);
-  useEffect(() => void refresh(), [refresh]);
-  const visible = useMemo(
-    () => items.filter((item) => matches(item, query, origin)),
-    [items, origin, query],
+  const [removing, setRemoving] = useState<SkillSurfaceItem>();
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const selected = items.find((item) => item.name === selectedName);
+
+  /** 取最新目录；所选页签被清空时回到「全部」并把原因并进提示。 */
+  const reload = useCallback(
+    async (message?: string): Promise<void> => {
+      const [next, state] = await Promise.all([
+        service.list(workspaceId),
+        service.state(workspaceId).catch(() => ({ disabled: [], error: true })),
+      ]);
+      setStateError(state.error);
+      setItems(next);
+      const resolved = resolveTab(tab, next);
+      const reset =
+        resolved === tab ? '' : `「${SKILL_TAB_LABELS[tab]}」中已没有技能，已返回「全部」。`;
+      if (resolved !== tab) {
+        setTab(resolved);
+      }
+      if (message !== undefined || reset !== '') {
+        setNotice({ kind: 'success', text: `${message ?? ''}${reset}` });
+      }
+    },
+    [service, tab, workspaceId],
   );
+  useEffect(() => {
+    setLoading(true);
+    void reload()
+      .catch((error: unknown) => setNotice({ kind: 'error', text: messageOf(error) }))
+      .finally(() => setLoading(false));
+    // 仅随工作区重载；`reload` 随页签变化，不应因切页签重取目录。
+  }, [service, workspaceId]);
+
+  const tabs = useMemo(() => tabsOf(items), [items]);
+  const visible = useMemo(() => visibleItems(items, tab, query), [items, tab, query]);
+  const fail = (error: unknown): void => setNotice({ kind: 'error', text: messageOf(error) });
+
   const open = async (item: SkillSurfaceItem): Promise<void> => {
-    setSelected(item);
+    setSelectedName(item.name);
     setBody('');
     setReading(true);
     try {
       setBody(await service.read(workspaceId, item.name));
     } catch (error) {
-      setSelected(undefined);
-      setNotice({ kind: 'error', text: messageOf(error) });
+      setSelectedName(undefined);
+      fail(error);
     } finally {
       setReading(false);
     }
   };
-  const remove = async (item: SkillSurfaceItem): Promise<void> => {
+  const toggle = async (item: SkillSurfaceItem): Promise<void> => {
+    const enabled = !isEnabled(item);
     try {
-      await service.remove(workspaceId, item.name);
-      setNotice({ kind: 'success', text: `已删除技能 ${item.displayName ?? item.name}。` });
-      await refresh();
+      await service.setEnabled(workspaceId, item.name, enabled);
+      await reload(toggleNotice(item, enabled));
     } catch (error) {
-      setNotice({ kind: 'error', text: messageOf(error) });
+      setNotice({
+        kind: 'error',
+        text: `未能保存启用状态：${trimmed(messageOf(error))}。请稍后重试；若持续失败，请检查本地存储空间。`,
+      });
+    }
+  };
+  const confirmRemove = async (): Promise<void> => {
+    if (removing === undefined) {
+      return;
+    }
+    setRemoveBusy(true);
+    try {
+      const remaining = await service.remove(workspaceId, removing.name);
+      setSelectedName(undefined);
+      setRemoving(undefined);
+      await reload(removeNotice(removing, remaining));
+    } catch (error) {
+      setRemoving(undefined);
+      fail(error);
+    } finally {
+      setRemoveBusy(false);
     }
   };
   return (
     <main className="skill-page">
       <header className="skill-toolbar">
-        <strong>技能</strong>
-        <span className="skill-count">已安装 {items.length}</span>
-        <Button size="small" onClick={() => setInstaller(true)}>
-          安装技能
-        </Button>
         <Input
           allowClear
           aria-label="搜索技能"
           prefix={<MagnifyingGlass size={14} />}
-          placeholder="搜索技能"
+          placeholder="搜索技能名称或说明"
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
-        <Select<Origin>
-          aria-label="筛选技能来源"
-          value={origin}
-          options={[
-            { value: 'all', label: '全部来源' },
-            { value: 'builtin', label: '内置' },
-            { value: 'user', label: '用户级' },
-            { value: 'workspace', label: '工作区' },
-          ]}
-          onChange={setOrigin}
-        />
+        <Button type="primary" onClick={() => setInstaller(true)}>
+          安装技能
+        </Button>
         {props.listing.workspaces.length < 2 ? null : (
           <Select
             aria-label="选择工作区"
@@ -290,6 +184,9 @@ export function SkillCatalog(props: {
           />
         )}
       </header>
+      {stateError ? (
+        <Alert className="skill-notice" type="warning" showIcon title={STATE_ERROR_TEXT} />
+      ) : null}
       {notice === undefined ? null : (
         <Alert
           className="skill-notice"
@@ -300,6 +197,7 @@ export function SkillCatalog(props: {
           onClose={() => setNotice(undefined)}
         />
       )}
+      {loading ? null : <SkillTabs tabs={tabs} active={tab} onChange={setTab} />}
       {loading ? (
         <div className="skill-state" aria-label="正在载入技能目录">
           <Spin />
@@ -310,69 +208,34 @@ export function SkillCatalog(props: {
       ) : null}
       {!loading && visible.length > 0 ? (
         <section aria-label="技能目录" className="skill-grid" role="list">
-          {visible.map((item) => {
-            const label = item.displayName ?? item.name;
-            return (
-              <article className="skill-card" key={item.name} role="listitem">
-                <button
-                  aria-label={`查看${label}`}
-                  className="skill-detail"
-                  type="button"
-                  onClick={() => void open(item)}
-                >
-                  <SkillAvatar item={item} service={service} workspaceId={workspaceId} />
-                  <span className="skill-copy">
-                    <strong>{label}</strong>
-                    <span className="skill-description">
-                      {item.description ?? '这份技能暂未提供说明。'}
-                    </span>
-                  </span>
-                </button>
-                <div className="skill-actions">
-                  <Button
-                    className="skill-use"
-                    type="text"
-                    aria-label={`使用${label}发起新对话`}
-                    title={`使用${label}发起新对话`}
-                    onClick={() => void service.use(item.name)}
-                  >
-                    <Plus size={18} />
-                  </Button>
-                  {item.removable === true ? (
-                    <OwnedPopconfirm
-                      title={`删除技能 ${label}`}
-                      description="删除后将移除这份技能；若存在同名的上层版本，将重新显示该版本。"
-                      okText="删除"
-                      cancelText="取消"
-                      onConfirm={() => remove(item)}
-                    >
-                      <Button
-                        className="skill-remove"
-                        type="text"
-                        danger
-                        aria-label={`删除${label}`}
-                      >
-                        <Trash size={17} />
-                      </Button>
-                    </OwnedPopconfirm>
-                  ) : null}
-                </div>
-                <span className="skill-origin">{originLabelOf(originOf(item))}</span>
-              </article>
-            );
-          })}
+          {visible.map((item) => (
+            <SkillCard
+              key={item.name}
+              item={item}
+              service={service}
+              workspaceId={workspaceId}
+              onOpen={(one) => void open(one)}
+              onUse={(one) => void service.use(one.name)}
+              onToggle={(one) => void toggle(one)}
+              onRemove={setRemoving}
+            />
+          ))}
         </section>
       ) : null}
       <SkillDetail
         item={selected}
         body={body}
         busy={reading}
-        onClose={() => setSelected(undefined)}
-        onUse={() => {
-          if (selected !== undefined) {
-            void service.use(selected.name);
-          }
-        }}
+        onClose={() => setSelectedName(undefined)}
+        onUse={() => selected !== undefined && void service.use(selected.name)}
+        onToggle={() => selected !== undefined && void toggle(selected)}
+        onRemove={() => setRemoving(selected)}
+      />
+      <SkillRemoveDialog
+        item={removing}
+        busy={removeBusy}
+        onCancel={() => setRemoving(undefined)}
+        onConfirm={() => void confirmRemove()}
       />
       <SkillInstaller
         open={installer}
@@ -381,8 +244,7 @@ export function SkillCatalog(props: {
         onClose={() => setInstaller(false)}
         onInstalled={(names) => {
           setInstaller(false);
-          setNotice({ kind: 'success', text: `已安装：${names.join('、')}` });
-          void refresh();
+          void reload(`已安装：${names.join('、')}`).catch(fail);
         }}
       />
     </main>

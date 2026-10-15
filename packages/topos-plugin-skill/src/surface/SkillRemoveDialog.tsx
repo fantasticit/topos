@@ -1,0 +1,51 @@
+import { Button, Modal } from 'antd';
+
+import type { SkillSurfaceItem } from '../browser.js';
+import { labelOf } from './skill-model.js';
+
+function aftermathOf(item: SkillSurfaceItem): string {
+  if (item.fallback === 'builtin') {
+    return '随应用提供的同名内置版本会重新生效。';
+  }
+  if (item.fallback === 'user') {
+    return '用户级的同名版本会重新生效。';
+  }
+  return '正在进行的对话之后再调用该技能时，会提示找不到。';
+}
+
+/** 删除确认：默认焦点在「取消」，「删除」为危险样式；文案说清不可恢复。 */
+export function SkillRemoveDialog(props: {
+  readonly item: SkillSurfaceItem | undefined;
+  readonly busy: boolean;
+  readonly onCancel: () => void;
+  readonly onConfirm: () => void;
+}) {
+  const { item } = props;
+  return (
+    <Modal
+      className="skill-remove-modal"
+      open={item !== undefined}
+      title={item === undefined ? '' : `删除技能“${labelOf(item)}”？`}
+      width={440}
+      destroyOnHidden
+      onCancel={props.onCancel}
+      footer={
+        <>
+          <Button autoFocus onClick={props.onCancel}>
+            取消
+          </Button>
+          <Button danger type="primary" loading={props.busy} onClick={props.onConfirm}>
+            删除
+          </Button>
+        </>
+      }
+    >
+      {item === undefined ? null : (
+        <>
+          <p>将永久删除该技能的全部文件，包括其中的脚本与参考资料，无法恢复。</p>
+          <p>{aftermathOf(item)}</p>
+        </>
+      )}
+    </Modal>
+  );
+}

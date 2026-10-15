@@ -32,11 +32,30 @@ function avatarDataOf(value: unknown): string | undefined {
     : undefined;
 }
 
+export interface SkillStateReply {
+  readonly disabled: readonly string[];
+  readonly error: boolean;
+}
+
+function stateOf(value: unknown): SkillStateReply {
+  const row = (value ?? {}) as { readonly disabled?: unknown; readonly error?: unknown };
+  return {
+    disabled: Array.isArray(row.disabled)
+      ? row.disabled.filter((name): name is string => typeof name === 'string')
+      : [],
+    error: row.error === true,
+  };
+}
+
 export interface SkillSurfaceService {
   list(workspaceId: string): Promise<readonly SkillSurfaceItem[]>;
   read(workspaceId: string, name: string): Promise<string>;
   write(workspaceId: string, name: string, body: string): Promise<void>;
-  remove(workspaceId: string, name: string): Promise<void>;
+  /** 返回删除后重新生效的同名版本所在层；没有则为 `null`。 */
+  remove(workspaceId: string, name: string): Promise<'builtin' | 'user' | null>;
+  setEnabled(workspaceId: string, name: string, enabled: boolean): Promise<void>;
+  /** 状态读取失败不阻断目录：由调用方按 `error` 提示。 */
+  state(workspaceId: string): Promise<SkillStateReply>;
   installArchive(file: File, force: boolean): Promise<readonly string[]>;
   avatar(workspaceId: string, item: SkillSurfaceItem): Promise<string | undefined>;
   use(name: string): Promise<void>;
@@ -64,7 +83,18 @@ export function createSkillSurfaceService(client: PluginSurfaceClient): SkillSur
       await client.callControl('skill.write', { workspaceId, name, body });
     },
     async remove(workspaceId, name) {
-      await client.callControl('skill.remove', { workspaceId, name });
+      const remaining = (
+        (await client.callControl('skill.remove', { workspaceId, name })) as {
+          readonly remaining?: unknown;
+        } | null
+      )?.remaining;
+      return remaining === 'builtin' || remaining === 'user' ? remaining : null;
+    },
+    async setEnabled(workspaceId, name, enabled) {
+      await client.callControl('skill.set-enabled', { workspaceId, name, enabled });
+    },
+    async state(workspaceId) {
+      return stateOf(await client.callControl('skill.state', { workspaceId }));
     },
     async installArchive(file, force) {
       return installedOf(

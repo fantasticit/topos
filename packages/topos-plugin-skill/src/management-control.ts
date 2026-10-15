@@ -79,6 +79,7 @@ async function listSkills(context: PluginControlContext, workspace: WorkspaceCon
         ...(await skillDisplayOf(shown.source, name, workspace)),
         ...(shown.preset ? { preset: true as const } : {}),
         ...(layer === undefined ? {} : { origin: layer.origin, removable: true as const }),
+        ...(await fallbackOf(context, layer?.origin, name)),
       };
     }),
   );
@@ -115,6 +116,24 @@ async function removeSkill(
   return { name, origin: layer.origin, removed: true as const, remaining };
 }
 
+/** 可删除的行：删掉它之后哪一层的同名版本会顶上来。不可删除的行没有这个问题。 */
+async function fallbackOf(
+  context: PluginControlContext,
+  origin: 'workspace' | 'user' | undefined,
+  name: string,
+): Promise<{ readonly fallback?: 'builtin' | 'user' }> {
+  if (origin === undefined) {
+    return {};
+  }
+  const layer =
+    origin === 'workspace' ? await remainingLayer(context, name) : await presetLayer(name);
+  return layer === null ? {} : { fallback: layer };
+}
+
+async function presetLayer(name: string): Promise<'builtin' | null> {
+  return (await createPresetSkills().dirOf?.(name)) == null ? null : 'builtin';
+}
+
 /** 删除之后还有哪一层的同名技能会重新生效。工作区层已在 `removableLayer` 里按序处理过。 */
 async function remainingLayer(
   context: PluginControlContext,
@@ -123,7 +142,7 @@ async function remainingLayer(
   if ((await createUserSkills(context.home).dirOf?.(name)) != null) {
     return 'user';
   }
-  return (await createPresetSkills().dirOf?.(name)) == null ? null : 'builtin';
+  return presetLayer(name);
 }
 
 async function setEnabled(

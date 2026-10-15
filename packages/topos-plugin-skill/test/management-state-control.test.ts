@@ -145,4 +145,22 @@ describe('技能启用状态的控制方法', () => {
       remaining: 'user',
     });
   });
+
+  it('skill.list 给可删除的行标出删除后会重新生效的同名下层版本', async () => {
+    const env = await setup();
+    await env.plantUser('humanizer');
+    await env.plantUser('only-user');
+    await env.plantWorkspace('dup');
+    await env.plantUser('dup');
+    await env.plantWorkspace('only-ws');
+
+    const rows = (await env.call('skill.list')) as (Row & { fallback?: string })[];
+    const fallbackOf = (name: string) => rows.find((row) => row.name === name)?.fallback;
+
+    expect(fallbackOf('humanizer')).toBe('builtin');
+    expect(fallbackOf('dup')).toBe('user');
+    expect(fallbackOf('only-user')).toBeUndefined();
+    expect(fallbackOf('only-ws')).toBeUndefined();
+    expect(fallbackOf('minimax-pdf')).toBeUndefined();
+  });
 });
