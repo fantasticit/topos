@@ -8,6 +8,7 @@ import {
   loadDiagnosticsTargets,
   revealDiagnostics,
 } from './data/diagnostics-commands.js';
+import { paintSurfaceScheme, surfaceSchemeOf } from './appearance.js';
 import { DiagnosticsExportSection } from './ui/DiagnosticsExportSection.js';
 import '../standalone.css';
 
@@ -24,6 +25,7 @@ function AutomationDiagnostics(props: { readonly client: PluginSurfaceClient }) 
 export async function mountAutomationDiagnosticsSurface(element: HTMLElement): Promise<() => void> {
   const root = createRoot(element);
   const client = await connectPluginSurface('automation-diagnostics');
+  paintSurfaceScheme(document.documentElement, await surfaceSchemeOf(client));
   root.render(
     <ConfigProvider locale={zhCN}>
       <AutomationDiagnostics client={client} />
