@@ -5,12 +5,19 @@
  * 「助理」是长期配置，收入设置；主导航只留日常工作去处。
  *
  * 插件声明进一级的入口（`navPlacement: 'primary'`，design §23.19 裁决 1）排在「新建任务」
- * 之后、这张表之前；「插件」是配置，天然排在日常工作去处之后。
+ * 之后；它们的 `order` 与这张表里平台入口的 `PRIMARY_NAV_ORDER` 处于同一根数轴，
+ * 按数字交错排列（topos-plugin-config-subpage 裁决 8）——平台不认识任何插件，只比较数字。
  *
  * 已撤下的领域页不再作为兼容路由保留；插件页面只由动态目录与自身稳定路由进入。
  */
 export const PRIMARY_NAV = ['catalog'] as const;
 export type PrimaryNavId = (typeof PRIMARY_NAV)[number];
+
+/**
+ * 平台自有一级入口在 order 数轴上的位置。插件声明的 `order` 不得与之相等
+ * （`primary-navigation-orders` 门禁守）。「插件」夹在「我的文件」(0) 与「技能」(100) 之间。
+ */
+export const PRIMARY_NAV_ORDER: Readonly<Record<PrimaryNavId, number>> = { catalog: 50 };
 
 export const MAIN_ROUTES = ['launchpad', 'transcript', 'plugins'] as const;
 export type MainRoute = (typeof MAIN_ROUTES)[number] | (string & {});

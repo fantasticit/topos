@@ -14,8 +14,10 @@ export interface PluginNavItem {
   readonly icon: ReactNode;
   /** manifest 给的语义图标名（命令面板「前往」那一行按同一张图标表画）。 */
   readonly iconName: string;
-  /** 入口进侧栏一级（「新建任务」之后、「插件」之前），否则进插件扩展组。 */
+  /** 入口进侧栏一级（「新建任务」之后，与平台入口按 order 交错），否则进插件扩展组。 */
   readonly primary: boolean;
+  /** 一级入口的排位（manifest `order`），与平台入口共用一根数轴。 */
+  readonly order?: number | undefined;
 }
 
 /**
@@ -94,12 +96,13 @@ export function usePluginNav(
   );
   return useMemo(
     () =>
-      orderedNavSurfaces(surfaces).map(({ id, title, icon, navPlacement }) => ({
+      orderedNavSurfaces(surfaces).map(({ id, title, icon, navPlacement, order }) => ({
         id,
         title,
         icon: <PluginSurfaceIcon name={icon} />,
         iconName: icon,
         primary: navPlacement === 'primary',
+        ...(navPlacement === 'primary' && order !== undefined ? { order } : {}),
       })),
     [surfaces],
   );

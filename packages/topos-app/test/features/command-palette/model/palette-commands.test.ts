@@ -64,6 +64,22 @@ describe('命令表', () => {
     ).toEqual(['workspaces', ...PRIMARY_NAV.map(routeForNav)]);
   });
 
+  it('「前往」组里平台的「插件」按 order 插在插件一级入口之间，与侧栏同序', () => {
+    const routes = paletteCommands({
+      ...base,
+      pluginsOrder: 50,
+      primaryRoutes: [
+        { id: 'files', title: '文件', order: 0 },
+        { id: 'skills', title: '技能', order: 100 },
+        { id: 'agents', title: '智能体', order: 200 },
+        { id: 'jobs', title: '定时', order: 300 },
+      ],
+    })
+      .filter((item) => item.action.type === 'route')
+      .map((item) => (item.action.type === 'route' ? item.action.route : ''));
+    expect(routes).toEqual(['workspaces', 'files', 'plugins', 'skills', 'agents', 'jobs']);
+  });
+
   it('命令一律属于命令那一类，不混进别的分组', () => {
     expect(paletteCommands(base).every((item) => item.kind === 'command')).toBe(true);
   });

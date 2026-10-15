@@ -12,6 +12,7 @@ export interface SidebarPluginNavItem {
   readonly title: string;
   readonly icon: ReactNode;
   readonly primary?: boolean;
+  readonly order?: number | undefined;
 }
 
 /**
