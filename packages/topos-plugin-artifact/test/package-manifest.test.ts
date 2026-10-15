@@ -52,4 +52,15 @@ describe('产物插件的通用文件来源登记（U15）', () => {
       },
     ]);
   });
+
+  it('文件页由 owner 注册为最低顺序的固定一级入口', async () => {
+    const { parseToposPluginManifest } = await import('@topos/plugin-contract');
+    const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
+    const surface = parseToposPluginManifest(text).declares.surfaces.find(
+      (one) => one.id === 'library',
+    );
+
+    expect(surface).toBeDefined();
+    expect(surface).toMatchObject({ navPlacement: 'primary', order: 0 });
+  });
 });

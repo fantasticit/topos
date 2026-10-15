@@ -132,6 +132,41 @@ export function summonTaskHandlerOf(input: {
 }
 
 /**
+ * 插件界面的通用「新建任务并预置草稿」。召唤只是可选附加项；技能、模板等 owner 不需要
+ * 伪造一个召唤引用才能复用这条平台能力。
+ */
+export function conversationTaskHandlerOf(input: {
+  readonly bridge: HostBridge | undefined;
+  readonly workspaceId: string;
+  readonly workspaces: readonly { id: string; name: string }[];
+  readonly dispatch: (action: AppAction) => void;
+  readonly dispatchLive: (action: LiveAction) => void;
+  readonly onSummon: ((ref: SummonRef) => void) | undefined;
+}): ((ref: SummonRef | undefined, prompt: string) => void) | undefined {
+  if (input.bridge === undefined) {
+    return undefined;
+  }
+  return (ref, prompt) => {
+    if (ref !== undefined) {
+      const summon = summonTaskHandlerOf(input);
+      summon?.(ref, prompt);
+      return;
+    }
+    void createLiveSession(
+      input.bridge,
+      input.workspaceId,
+      input.workspaces,
+      input.dispatch,
+      input.dispatchLive,
+    ).then((sessionId) => {
+      if (sessionId !== null && prompt !== '') {
+        input.dispatch({ type: 'compose-prompt', text: prompt });
+      }
+    });
+  };
+}
+
+/**
  * **没连上后台服务时的那一句**，两个调用点共用一份（这里的发送、`App.tsx` 的新建
  * 工作空间）。各写一遍必然漂移，而漂移的现象只是"同一件事在两处有两种说法"，
  * 没有任何一处会报错。
@@ -403,9 +438,8 @@ export function connectorHandlers(actions: HostActions | undefined) {
     return {};
   }
   return {
-    onSetCapabilityEnabled: (id: string, enabled: boolean) => {
-      void actions.setCapabilityEnabled(id, enabled);
-    },
+    onSetCapabilityEnabled: (id: string, enabled: boolean) =>
+      actions.setCapabilityEnabled(id, enabled),
     /*
      * 给一块能力指派模型。**它与上面那条是两件事**：那条答"许不许用"，这条答
      * "用哪个模型"，两件都能让工具从模型手里消失，而卡片上分别说得出是哪一个。

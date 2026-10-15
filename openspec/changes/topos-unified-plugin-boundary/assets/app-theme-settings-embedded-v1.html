@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S-APP-31 应用主题设置嵌入式 Surface 初稿</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { width: 100%; min-height: 100%; margin: 0; background: hsl(var(--workspace-surface)); color: hsl(var(--foreground)); font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+      button { font: inherit; color: inherit; }
+      .shell { display: grid; min-height: 100vh; grid-template-columns: 220px minmax(0, 1fr); }
+      .sidebar { padding: 34px 18px; border-right: 1px solid hsl(var(--border)); background: hsl(var(--muted) / .5); }
+      .brand { margin: 8px 12px 42px; font-size: 22px; font-weight: 720; }
+      .nav { display: grid; gap: 5px; }
+      .nav span { min-height: 42px; padding: 11px 14px; border-radius: 10px; color: hsl(var(--foreground) / .62); }
+      .nav .active { background: hsl(var(--foreground) / .08); color: hsl(var(--foreground)); font-weight: 650; }
+      .page { padding: 48px var(--space-page-inline); }
+      h1 { margin: 0 0 42px; font-size: 25px; }
+      .plugin-row { display: grid; grid-template-columns: 54px 1fr auto; align-items: center; gap: 16px; min-height: 92px; border-bottom: 1px solid hsl(var(--border)); }
+      .icon { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 13px; background: hsl(var(--accent) / .12); color: hsl(var(--accent)); font-size: 22px; }
+      .plugin-row strong { display: block; }
+      .plugin-row p { margin: 5px 0 0; color: hsl(var(--foreground) / .52); font-size: 13px; }
+      .open { min-height: 36px; padding: 0 14px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); background: hsl(var(--workspace-surface)); }
+      .veil { position: fixed; inset: 0; background: hsl(var(--foreground) / .16); }
+      .modal { position: fixed; top: 50%; left: calc(50% + 110px); display: grid; width: min(880px, calc(100vw - 300px)); max-height: min(720px, calc(100vh - 64px)); translate: -50% -50%; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 22px; background: hsl(var(--workspace-surface)); box-shadow: 0 24px 80px hsl(var(--foreground) / .2); }
+      .modal-head { display: flex; min-height: 70px; align-items: center; justify-content: space-between; padding: 0 28px; border-bottom: 1px solid hsl(var(--border)); }
+      .modal-head h2 { margin: 0; font-size: 19px; }
+      .close { display: grid; width: 36px; height: 36px; place-items: center; border: 0; border-radius: 9px; background: transparent; font-size: 24px; color: hsl(var(--foreground) / .55); }
+      .modal-body { overflow: auto; padding: 26px 28px 34px; }
+      section { display: grid; gap: 14px; padding-bottom: 26px; }
+      section + section { padding-top: 26px; border-top: 1px solid hsl(var(--border)); }
+      section h3 { margin: 0; font-size: 14px; }
+      .segmented { display: flex; width: fit-content; padding: 3px; border-radius: 9px; background: hsl(var(--muted)); }
+      .segmented button { min-height: 32px; padding: 0 18px; border: 0; border-radius: 7px; background: transparent; }
+      .segmented .selected { background: hsl(var(--workspace-surface)); box-shadow: 0 1px 4px hsl(var(--foreground) / .12); }
+      .themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+      .theme { overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--muted) / .35); }
+      .theme.selected { border-color: hsl(var(--accent)); box-shadow: 0 0 0 2px hsl(var(--accent) / .16); }
+      .preview { height: 76px; padding: 12px; background: linear-gradient(145deg, #edf4ff, #d9e4f6); }
+      .preview::before { display: block; width: 58%; height: 9px; border-radius: 5px; background: #6d87ac; box-shadow: 0 18px 0 #bdcbe0, 0 36px 0 #d0d9e7; content: ''; }
+      .theme:nth-child(2) .preview { background: linear-gradient(145deg, #292b33, #17181d); }
+      .theme:nth-child(3) .preview { background: linear-gradient(145deg, #f5eadc, #ddc6aa); }
+      .theme:nth-child(4) .preview { background: linear-gradient(145deg, #e8f2eb, #bcd5c4); }
+      .theme b { display: block; padding: 10px 12px; font-size: 13px; }
+      .settings { overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 12px; }
+      .setting { display: grid; min-height: 58px; grid-template-columns: 1fr 220px; align-items: center; padding: 10px 14px; }
+      .setting + .setting { border-top: 1px solid hsl(var(--border)); }
+      .setting small { display: block; margin-top: 3px; color: hsl(var(--foreground) / .48); }
+      .control { height: 34px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--workspace-surface)); }
+      .note { margin: 0; color: hsl(var(--foreground) / .42); font-size: 11px; }
+      @media (max-width: 720px) {
+        .shell { grid-template-columns: 72px minmax(0, 1fr); }
+        .sidebar { padding-inline: 10px; }
+        .brand { margin-inline: 0; text-align: center; }
+        .nav span { overflow: hidden; padding-inline: 5px; text-align: center; white-space: nowrap; }
+        .modal { left: 50%; width: calc(100vw - 24px); max-height: calc(100vh - 24px); border-radius: 16px; }
+        .modal-head, .modal-body { padding-inline: 18px; }
+        .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .setting { grid-template-columns: 1fr; gap: 9px; }
+        .control { width: 100%; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar"><div class="brand">小搭</div><div class="nav"><span>新建任务</span><span class="active">插件</span><span>定时任务</span><span>智能体</span></div></aside>
+      <main class="page"><h1>插件</h1><article class="plugin-row"><span class="icon">◫</span><div><strong>应用主题</strong><p>管理主题包、主视觉和排版设置。</p></div><button class="open">打开设置</button></article></main>
+    </div>
+    <div class="veil"></div>
+    <dialog class="modal" open aria-label="应用主题设置">
+      <header class="modal-head"><h2>应用主题设置</h2><button class="close" aria-label="关闭">×</button></header>
+      <div class="modal-body">
+        <section><h3>主题</h3><div class="segmented"><button class="selected">浅色</button><button>深色</button></div></section>
+        <section><h3>样式</h3><div class="themes"><div class="theme selected"><div class="preview"></div><b>默认浅色</b></div><div class="theme"><div class="preview"></div><b>夜间</b></div><div class="theme"><div class="preview"></div><b>暖沙</b></div><div class="theme"><div class="preview"></div><b>青苔</b></div></div></section>
+        <section><h3>字体与动效</h3><div class="settings"><div class="setting"><span><b>界面字体</b><small>提交后生效</small></span><span class="control"></span></div><div class="setting"><span><b>界面字号</b><small>从可用档位中选择</small></span><span class="control"></span></div><div class="setting"><span><b>减少动态效果</b><small>跟随系统，或始终减少</small></span><span class="control"></span></div></div></section>
+        <p class="note">S-APP-31 · v1 · UX 初稿 · 待确认 · 弹窗标题、背景与滚动由宿主统一管理，插件只注册并渲染设置内容。</p>
+      </div>
+    </dialog>
+  </body>
+</html>

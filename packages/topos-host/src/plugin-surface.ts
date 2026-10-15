@@ -53,6 +53,8 @@ interface SurfaceSession {
   readonly packageRoot: string;
   readonly digest: string;
   readonly entry: string;
+  readonly execution: 'embedded' | 'isolated';
+  readonly exportName?: string | undefined;
   readonly lifecycle: 'runtime' | 'management';
   readonly expiresAt: number;
 }
@@ -105,13 +107,32 @@ export function openPluginSurface(
   host: ToposHost,
   pluginId: string,
   surfaceId: string,
-): Readonly<{ path: string; nonce: string; sessionToken: string; generation: number }> {
+): Readonly<{
+  path: string;
+  nonce: string;
+  sessionToken: string;
+  generation: number;
+  execution: 'embedded' | 'isolated';
+  exportName?: string | undefined;
+}> {
   const plugin = pluginCatalogOf(host).find((entry) => entry.manifest.id === pluginId);
   const surface = plugin?.manifest.declares.surfaces.find((entry) => entry.id === surfaceId);
   if (
     plugin === undefined ||
     surface === undefined ||
     !available(plugin.state, surface.lifecycle)
+  ) {
+    throw new HostError(
+      'PLUGIN_SURFACE_UNAVAILABLE',
+      '此插件界面当前不可用。请检查插件状态或返回插件页重新启用。',
+    );
+  }
+  const execution = surface.execution ?? 'isolated';
+  const embedded =
+    execution === 'embedded' ? embeddedSurfaceContribution(host, pluginId, surfaceId) : undefined;
+  if (
+    execution === 'embedded' &&
+    (plugin.source !== 'bundled' || embedded === undefined || embedded.entry !== surface.entry)
   ) {
     throw new HostError(
       'PLUGIN_SURFACE_UNAVAILABLE',
@@ -129,7 +150,9 @@ export function openPluginSurface(
     surfaceId,
     packageRoot: plugin.packageRoot,
     digest: plugin.digest,
-    entry: surface.entry,
+    entry: embedded?.entry ?? surface.entry,
+    execution,
+    ...(embedded === undefined ? {} : { exportName: embedded.exportName }),
     lifecycle: surface.lifecycle,
     expiresAt: now + SESSION_TTL_MS,
   });
@@ -143,7 +166,37 @@ export function openPluginSurface(
     nonce: session.nonce,
     sessionToken: token,
     generation: 1,
+    execution,
+    ...(embedded === undefined ? {} : { exportName: embedded.exportName }),
   });
+}
+
+function embeddedSurfaceContribution(
+  host: ToposHost,
+  pluginId: string,
+  surfaceId: string,
+): { readonly entry: string; readonly exportName: string } | undefined {
+  const active = new Set(
+    host.pluginContributions?.activePlugins().map((plugin) => `${plugin.id}\0${plugin.generation}`),
+  );
+  const record = host.pluginContributions
+    ?.list('surface')
+    .find(
+      (candidate) =>
+        candidate.plugin.id === pluginId &&
+        candidate.id === surfaceId &&
+        active.has(`${candidate.plugin.id}\0${candidate.plugin.generation}`),
+    );
+  if (typeof record?.value !== 'object' || record.value === null) {
+    return undefined;
+  }
+  const value = record.value as Readonly<Record<string, unknown>>;
+  return typeof value.entry === 'string' &&
+    value.entry.trim() !== '' &&
+    typeof value.export === 'string' &&
+    value.export.trim() !== ''
+    ? { entry: value.entry, exportName: value.export }
+    : undefined;
 }
 
 function liveSession(host: ToposHost, token: string): SurfaceSession | null {

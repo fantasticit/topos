@@ -37,12 +37,14 @@ const SLOTS = [
 const VISIBILITIES = ['always', 'when-active'] as const;
 const LAYOUTS = ['page', 'workspace', 'panel', 'inline', 'popover'] as const;
 const LIFECYCLES = ['runtime', 'management'] as const;
+const EXECUTIONS = ['embedded', 'isolated'] as const;
 
 type PluginCatalogState = (typeof STATES)[number];
 type PluginCatalogSource = (typeof SOURCES)[number];
 export type PluginCatalogSlot = (typeof SLOTS)[number];
 type PluginCatalogLayout = (typeof LAYOUTS)[number];
 type PluginCatalogLifecycle = (typeof LIFECYCLES)[number];
+type PluginCatalogExecution = (typeof EXECUTIONS)[number];
 export type PluginCatalogSettingsPlacement = 'plugin' | 'diagnostics' | 'pane';
 /** 与 `@topos/plugin-contract` 的 `PLUGIN_SETTINGS_GROUPS` 同一张闭集（用例钉住两边一致）。 */
 export const PLUGIN_CATALOG_SETTINGS_GROUPS = [
@@ -62,6 +64,7 @@ export interface PluginCatalogSurface {
   readonly slot: PluginCatalogSlot;
   readonly layout: PluginCatalogLayout;
   readonly lifecycle: PluginCatalogLifecycle;
+  readonly execution?: PluginCatalogExecution | undefined;
   readonly conversationVisibility?: 'all' | 'pinned' | undefined;
   readonly settingsPlacement?: PluginCatalogSettingsPlacement | undefined;
   /** 只有 `pane` 放置带：进设置弹窗哪个平台分组。 */
@@ -73,6 +76,11 @@ export interface PluginCatalogSurface {
   readonly visibleWhen?: (typeof VISIBILITIES)[number] | undefined;
   /** 所属插件清单声明的主题；界面只能订阅这里列出的，缺省即一个都不能订阅。 */
   readonly topics?: readonly string[] | undefined;
+  /**
+   * 所属插件声明依赖的插件 id（含可选依赖）。界面经 `conversation.create` 带召唤对象时，
+   * 提供方只许是本插件、这里列出的依赖或平台自己的专家包（design §23.30）。
+   */
+  readonly ownerDependencies?: readonly string[] | undefined;
   /** route 槽：`primary` 即入口进侧栏一级（design §23.19 裁决 1），此时 `order` 有值。 */
   readonly navPlacement?: 'primary' | undefined;
   /** composer-addon 槽（inline）：画在输入框上方（缺省）、框内顶部或框内底部。 */
@@ -198,7 +206,12 @@ function hostingOf(
 
 function surfaceOf(
   value: unknown,
-  owner: { readonly id: string; readonly state: PluginCatalogState; readonly topics: string[] },
+  owner: {
+    readonly id: string;
+    readonly state: PluginCatalogState;
+    readonly topics: string[];
+    readonly dependencies: string[];
+  },
 ): PluginCatalogSurface | null {
   const row = recordOf(value);
   if (row === null) {
@@ -207,6 +220,7 @@ function surfaceOf(
   const slot = memberOf(row.slot, SLOTS);
   const layout = memberOf(row.layout, LAYOUTS);
   const lifecycle = memberOf(row.lifecycle, LIFECYCLES);
+  const execution = row.execution === undefined ? undefined : memberOf(row.execution, EXECUTIONS);
   if (
     typeof row.id !== 'string' ||
     typeof row.title !== 'string' ||
@@ -214,6 +228,7 @@ function surfaceOf(
     slot === null ||
     layout === null ||
     lifecycle === null ||
+    execution === null ||
     // 浮层布局只对输入框扩展槽成立（与契约同一条），别处出现即视为读不懂的声明。
     (layout === 'popover' && slot !== 'composer-addon')
   ) {
@@ -233,12 +248,14 @@ function surfaceOf(
     slot,
     layout,
     lifecycle,
+    ...(execution === undefined ? {} : { execution }),
     conversationVisibility:
       slot === 'conversation-overlay' && row.conversationVisibility === 'pinned' ? 'pinned' : 'all',
     ...hostingOf(slot, layout, row),
     ...settings,
     ...placement,
     topics: owner.topics,
+    ...(owner.dependencies.length === 0 ? {} : { ownerDependencies: owner.dependencies }),
   };
 }
 
@@ -267,7 +284,8 @@ function catalogRowOf(value: unknown): PluginCatalogRow | null {
     return null;
   }
   const topics = stringsOf(row.topics);
-  const owner = { id: row.id, state, topics };
+  const dependencies = stringsOf(row.dependencies);
+  const owner = { id: row.id, state, topics, dependencies };
   const surfaces = (Array.isArray(row.surfaces) ? row.surfaces : []).flatMap((surface) => {
     const parsed = surfaceOf(surface, owner);
     return parsed === null ? [] : [parsed];
@@ -289,7 +307,7 @@ function catalogRowOf(value: unknown): PluginCatalogRow | null {
     controls,
     topics,
     surfaces,
-    dependencies: stringsOf(row.dependencies),
+    dependencies,
     fileSources: catalogFileSourcesOf(
       row.fileSources,
       controls,

@@ -80,7 +80,7 @@ function fakeBridge(replies: Readonly<Record<string, unknown>>): HostBridge & {
 
 describe('插件页把两组分开列', () => {
   it('「可配置的插件」与「内置插件」同屏，旧的内核级插件组不再出现', () => {
-    render(<PluginsPane defaultTab="plugins" capabilities={CAPS} pluginCatalog={CATALOG} />);
+    render(<PluginsPane capabilities={CAPS} pluginCatalog={CATALOG} />);
 
     expect(document.querySelectorAll('[data-plugin-catalog-group]').length).toBe(1);
     expect(document.querySelectorAll('[data-capability-group]').length).toBe(1);
@@ -92,7 +92,7 @@ describe('插件页把两组分开列', () => {
   });
 
   it('只有能力块那一组标着「下次运行生效」', () => {
-    render(<PluginsPane defaultTab="plugins" capabilities={CAPS} pluginCatalog={CATALOG} />);
+    render(<PluginsPane capabilities={CAPS} pluginCatalog={CATALOG} />);
 
     const scoped = [...document.querySelectorAll('[data-capability-scope="next-run"]')];
     expect(scoped.length).toBe(1);
@@ -100,7 +100,7 @@ describe('插件页把两组分开列', () => {
   });
 
   it('目录为空时能力块照样列出来——那一组空着不等于整页空着', () => {
-    render(<PluginsPane defaultTab="plugins" capabilities={CAPS} />);
+    render(<PluginsPane capabilities={CAPS} />);
 
     expect(document.querySelectorAll('[data-capability]').length).toBe(2);
   });
@@ -108,7 +108,7 @@ describe('插件页把两组分开列', () => {
   it('拨一块时把插件标识与目标状态交给回调', async () => {
     const user = userEvent.setup();
     const set = vi.fn();
-    render(<PluginsPane defaultTab="plugins" capabilities={CAPS} onSetCapabilityEnabled={set} />);
+    render(<PluginsPane capabilities={CAPS} onSetCapabilityEnabled={set} />);
 
     await user.click(document.querySelector('[data-capability-toggle="fixture-foundation"]')!);
 

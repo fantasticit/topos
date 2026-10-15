@@ -464,6 +464,9 @@ describe('智能体页面', () => {
       />,
     );
     await waitFor(() => expect(catalogService.listAgents).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(typeof slot?.editActionOf?.({ id: 'claude-developer' })).toBe('function'),
+    );
 
     // 随应用提供的那一张：它不在这个工作区的档案里，因此给不出编辑动作。
     expect(slot?.editActionOf?.({ id: 'builtin-reviewer' })).toBeUndefined();
@@ -1944,16 +1947,26 @@ describe('Agent 那一档：一片网格', () => {
   });
 
   /**
-   * **宿主不给即那一档没有目录，但仍做得成事**（`preview.seam` 那条样板）：
-   * 「添加 Agent」还在，页签也还在。命令行宿主本来就没有 `summon.list`。
+   * 硬切后的 route surface 运行在插件 iframe 里，React 渲染函数不可能跨边界。
+   * 因此宿主不提供 slot 时必须由 owner 用已经取得的目录数据画出同一份列表，不能只剩数量。
    */
-  it('宿主不给目录时仍然添得了 Agent，不是一处错误', async () => {
-    render(<CollaborationPane service={withAgent} workspaceId="w1" experts={[]} teams={[]} />);
+  it('宿主不给 React 目录时由 owner 渲染随应用提供与工作区 Agent', async () => {
+    render(
+      <CollaborationPane
+        service={withAgent}
+        workspaceId="w1"
+        experts={[{ id: 'researcher', displayName: '研究员', description: '整理可核验的证据' }]}
+        teams={[]}
+      />,
+    );
     await waitFor(() => expect(withAgent.listAgents).toHaveBeenCalled());
 
     expect(document.querySelector('[data-collaboration-view="catalog"]')).toBeInstanceOf(
       HTMLElement,
     );
+    expect(screen.getByText('研究员')).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText('代码评审员')).toBeInstanceOf(HTMLElement);
+    expect(document.querySelectorAll('[data-agent-row]')).toHaveLength(3);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: /添加 Agent/ })).toBeInstanceOf(HTMLElement);
   });

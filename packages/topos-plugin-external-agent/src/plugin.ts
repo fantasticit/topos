@@ -136,9 +136,18 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register('control', EXTERNAL_PROFILE_CHECK_METHOD, profileCheck.control);
     registrar.register('topic', EXTERNAL_MONITOR_TOPIC, monitorTopic);
     registrar.register('cli-command', 'external-agent', externalAgentCliCommand);
-    // 本插件自己的几块隔离界面（design §23.15）：入口相对包根，平台按清单声明对账。
+    // route 页面与平台同文档组合；其余细粒度界面仍由 iframe 隔离。
     for (const [id, entry] of SURFACE_ENTRIES) {
-      registrar.register('surface', id, Object.freeze({ entry: `dist/surface-app/${entry}.html` }));
+      registrar.register(
+        'surface',
+        id,
+        id === SURFACE_IDS.runtimes
+          ? Object.freeze({
+              entry: 'dist/surface-app/embedded.js',
+              export: 'mountPluginSurface',
+            })
+          : Object.freeze({ entry: `dist/surface-app/${entry}.html` }),
+      );
     }
   },
 });

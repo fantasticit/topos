@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S-APP-31-SKILL 技能列表</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f5f5f7;
+        --surface: #fff;
+        --text: #1b1b1f;
+        --subtle: #717178;
+        --border: #dedee3;
+        --hover: #f2f2f5;
+      }
+      html[data-theme='dark'] {
+        color-scheme: dark;
+        --bg: #000;
+        --surface: #1a1a1e;
+        --text: #f4f4f5;
+        --subtle: #a0a0a8;
+        --border: #34343b;
+        --hover: #24242a;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: #000;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+        color: var(--text);
+      }
+      .window {
+        width: min(1440px, calc(100vw - 48px));
+        min-height: calc(100vh - 48px);
+        margin: 24px auto;
+        border-radius: 24px;
+        overflow: hidden;
+        background: var(--bg);
+      }
+      main { padding: 54px 58px 64px; }
+      h1 { margin: 0 0 50px; font-size: 29px; letter-spacing: -.02em; }
+      .toolbar {
+        display: grid;
+        grid-template-columns: auto auto minmax(250px, 1fr) 150px;
+        gap: 14px;
+        align-items: center;
+        margin-bottom: 18px;
+      }
+      .count { color: var(--subtle); }
+      button, input, select {
+        height: 42px;
+        border: 1px solid var(--border);
+        border-radius: 11px;
+        background: var(--surface);
+        color: var(--text);
+        font: inherit;
+      }
+      button { padding: 0 18px; font-weight: 600; }
+      input, select { width: 100%; padding: 0 14px; }
+      .list { border-top: 1px solid var(--border); }
+      .row {
+        min-height: 92px;
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr) auto 40px 40px;
+        gap: 16px;
+        align-items: center;
+        border-bottom: 1px solid var(--border);
+      }
+      .avatar {
+        width: 44px;
+        height: 44px;
+        display: grid;
+        place-items: center;
+        border-radius: 12px;
+        background: var(--hover);
+        font-weight: 700;
+      }
+      .identity { min-width: 0; }
+      .name { font-size: 16px; font-weight: 660; margin-bottom: 7px; }
+      .description {
+        color: var(--subtle);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .origin { color: var(--subtle); font-size: 13px; white-space: nowrap; }
+      .icon-action {
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        border-color: transparent;
+        background: transparent;
+        font-size: 20px;
+      }
+      @media (max-width: 620px) {
+        .window { width: 100vw; min-height: 100vh; margin: 0; border-radius: 0; }
+        main { padding: 28px 20px 40px; }
+        h1 { margin-bottom: 30px; font-size: 25px; }
+        .toolbar { grid-template-columns: 1fr auto; }
+        .toolbar input, .toolbar select { grid-column: 1 / -1; }
+        .row {
+          grid-template-columns: 44px minmax(0, 1fr) 36px;
+          gap: 12px;
+          padding: 14px 0;
+        }
+        .origin { display: none; }
+        .description { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="window">
+      <main>
+        <h1>技能</h1>
+        <div class="toolbar">
+          <div><strong>技能</strong> <span class="count">已安装 10</span></div>
+          <button>安装技能</button>
+          <input aria-label="搜索技能" placeholder="搜索技能" />
+          <select aria-label="全部来源"><option>全部来源</option></select>
+        </div>
+        <section class="list" aria-label="技能目录">
+          <article class="row"><div class="avatar">A</div><div class="identity"><div class="name">ai-nslide-skill</div><div class="description">创建、生成、制作或编辑演示文稿、PPT、PPTX、PowerPoint、slide/slides 和幻灯片。</div></div><div class="origin">用户级</div><button class="icon-action">＋</button><button class="icon-action remove">⌫</button></article>
+          <article class="row"><div class="avatar">I</div><div class="identity"><div class="name">interactive-visualization</div><div class="description">创建可交互的对话内 HTML 可视化，用于数据集、比较、流程、模拟、地图和界面概念。</div></div><div class="origin">用户级</div><button class="icon-action">＋</button><button class="icon-action remove">⌫</button></article>
+          <article class="row"><div class="avatar">插</div><div class="identity"><div class="name">插件开发</div><div class="description">创建符合 Topos 扩展协议的插件。</div></div><div class="origin">内置</div><button class="icon-action">＋</button><span></span></article>
+          <article class="row"><div class="avatar">去</div><div class="identity"><div class="name">去 AI 味</div><div class="description">去除文本中的 AI 写作痕迹。</div></div><div class="origin">内置</div><button class="icon-action">＋</button><span></span></article>
+          <article class="row"><div class="avatar">W</div><div class="identity"><div class="name">Word 文档生成</div><div class="description">Word 文档生成与编辑。</div></div><div class="origin">内置</div><button class="icon-action">＋</button><span></span></article>
+          <article class="row"><div class="avatar">PDF</div><div class="identity"><div class="name">PDF 文档生成</div><div class="description">高质量 PDF 文档生成。</div></div><div class="origin">内置</div><button class="icon-action">＋</button><span></span></article>
+          <article class="row"><div class="avatar">多</div><div class="identity"><div class="name">多引擎搜索</div><div class="description">集成 17 个搜索引擎（8 个国内与 9 个国际），无需额外 API 配置。</div></div><div class="origin">内置</div><button class="icon-action">＋</button><span></span></article>
+        </section>
+      </main>
+    </div>
+    <script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light';</script>
+  </body>
+</html>

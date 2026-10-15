@@ -1,5 +1,6 @@
 /** 插件界面的工作区与会话两组请求（从 `PluginSurfaceHost.tsx` 分出，那份文件贴着行数上限）。 */
 import type { SurfacePlatformRequest } from '@topos/plugin-contract';
+import { EXPERT_PACKAGE_SUMMON_PROVIDER, type SummonRef } from '@topos/core/protocol';
 
 export type WorkspaceSurfaceRequest = Extract<
   SurfacePlatformRequest,
@@ -28,6 +29,8 @@ interface RequestPlatform {
       }[]
     | undefined;
   readonly onConversation?: ((workspaceId: string, sessionId: string) => void) | undefined;
+  readonly onCreateConversation?:
+    ((summon: SummonRef | undefined, prompt: string) => void) | undefined;
   readonly onReveal?: ((key: string) => boolean) | undefined;
 }
 
@@ -57,11 +60,51 @@ export function performWorkspaceRequest(
   return Promise.resolve({ accepted: true });
 }
 
+/** 发起请求的那个插件：身份取签发会话时的界面，依赖取目录里它自己的清单。 */
+export interface ConversationRequestOwner {
+  readonly pluginId: string;
+  readonly ownerDependencies?: readonly string[] | undefined;
+}
+
+/**
+ * 插件界面带着召唤对象新建任务时，`provider` 只许是：本插件自己、本插件声明依赖的插件，
+ * 或平台自己的专家包（不属于任何插件，任何 runtime 界面经 `catalog.read` 都读得到）。
+ * 别家插件的召唤对象一律拒绝——否则一个界面就能替别的插件发起召唤（design §23.30）。
+ */
+export function summonProviderAllowed(
+  owner: ConversationRequestOwner,
+  summon: SummonRef | undefined,
+): boolean {
+  return (
+    summon === undefined ||
+    summon.provider === owner.pluginId ||
+    summon.provider === EXPERT_PACKAGE_SUMMON_PROVIDER ||
+    (owner.ownerDependencies ?? []).includes(summon.provider)
+  );
+}
+
+/** `request` 由调用方按 `conversation.` 前缀分流而来；这里收窄成会话这一组。 */
 export function performConversationRequest(
   bridge: RequestBridge,
   platform: RequestPlatform,
-  request: ConversationSurfaceRequest,
+  parsed: SurfacePlatformRequest,
+  owner: ConversationRequestOwner,
 ): Promise<unknown> {
+  const request = parsed as ConversationSurfaceRequest;
+  if (request.capability === 'conversation.create') {
+    if (platform.onCreateConversation === undefined) {
+      return Promise.reject(new Error('创建任务当前不可用。'));
+    }
+    if (!summonProviderAllowed(owner, request.input.summon)) {
+      return Promise.reject(
+        new Error(
+          '无法创建任务：所选智能体不由此插件或其依赖的插件提供。请改从对应插件的页面发起。',
+        ),
+      );
+    }
+    platform.onCreateConversation(request.input.summon, request.input.prompt);
+    return Promise.resolve({ accepted: true });
+  }
   if (request.capability === 'conversation.open') {
     const target = platform.conversations?.find(
       (conversation) =>

@@ -63,6 +63,7 @@ export {
   type PluginSettingsPlacement,
   type PluginSurfaceLayout,
   type PluginSurfaceLifecycle,
+  type PluginSurfaceExecution,
   type PluginSurfaceSlot,
   type PluginSurfaceVisibility,
   type PluginComposerPlacement,

@@ -44,6 +44,9 @@ export interface TeamCatalogSlotProps {
    * **不给即一张卡都不摆编辑入口。**
    */
   readonly editActionOf?: ((entry: TeamCatalogEntry) => (() => void) | undefined) | undefined;
+  /** 这一支能不能删除，以及删除动作；不给即详情里不摆删除入口。 */
+  readonly removeActionOf?:
+    ((entry: TeamCatalogEntry) => (() => Promise<void>) | undefined) | undefined;
   /**
    * 页面在这一屏上改过几次小队。**变了就该重新取一次目录**——宿主那份清单没有推送，
    * 不看这一格的话，用户刚建完一支小队、回到目录里找不到它。
@@ -141,8 +144,9 @@ export interface SurfaceContext {
   /**
    * **Agent 那一档的整片目录**（召唤得动的那些，连同这个工作区自建的），由宿主渲染。
    *
-   * 它读的是 `summon.list`，而那套端口住在宿主这一侧。**不给即那一档没有目录**
-   * ——命令行宿主本来就没有这套端口，那是明确的降级而不是错误。
+   * 它读的是 `summon.list`，而那套端口住在宿主这一侧。**不给时 owner 必须用自己已取得的
+   * 可序列化目录渲染列表**——隔离 iframe 与命令行宿主都拿不到这份 React 函数，明确降级
+   * 不能再是一片空白。
    *
    * **它与小队那一格一样是渲染函数，不是 `ReactNode`**（`topos-agent-modal-builders`
    * D2）。从前它只是一段已经求好值的界面，够用是因为自建 Agent 另有一张表摆在它下面，

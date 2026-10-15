@@ -129,7 +129,9 @@ it('上一次是亮色：有底色的第一帧就已经是稳定态那一档，�
   const samples = await startup(
     JSON.stringify({
       scheme: 'light',
-      surfaces: [{ id: 'reader', title: '资料阅读', icon: 'book-open' }],
+      surfaces: [
+        { id: 'reader', title: '资料阅读', icon: 'book-open', navPlacement: 'primary', order: 20 },
+      ],
     }),
     'light',
   );
@@ -156,9 +158,21 @@ it('上一次亮着的插件入口，第一帧就在，且与稳定态一样多'
     JSON.stringify({
       scheme: 'dark',
       surfaces: [
-        { id: 'reviewer', title: '审阅管理', icon: 'users-three' },
-        { id: 'reader', title: '资料阅读', icon: 'book-open' },
-        { id: 'planner', title: '计划管理', icon: 'clipboard-text' },
+        {
+          id: 'reviewer',
+          title: '审阅管理',
+          icon: 'users-three',
+          navPlacement: 'primary',
+          order: 10,
+        },
+        { id: 'reader', title: '资料阅读', icon: 'book-open', navPlacement: 'primary', order: 20 },
+        {
+          id: 'planner',
+          title: '计划管理',
+          icon: 'clipboard-text',
+          navPlacement: 'primary',
+          order: 30,
+        },
       ],
     }),
   );

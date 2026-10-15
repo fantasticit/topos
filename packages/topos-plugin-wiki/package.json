@@ -93,7 +93,8 @@
           "icon": "book-open",
           "slot": "route",
           "layout": "page",
-          "entry": "dist/surface-app/index.html",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
           "lifecycle": "runtime"
         }
       ],
@@ -160,7 +161,7 @@
     "**/*.css"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

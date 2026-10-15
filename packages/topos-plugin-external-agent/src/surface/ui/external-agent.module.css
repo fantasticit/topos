@@ -1,4 +1,8 @@
 /* 说明行到运行时卡片取页签正文的公共间距，与目录、模板页同一节奏。 */
+.runtimePage {
+  min-width: 0;
+  padding: 0;
+}
 .center {
   display: flex;
   flex-direction: column;
@@ -246,6 +250,32 @@ dl.details {
 }
 .center > .grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+.catalogSkeleton {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.skeletonCard {
+  min-height: 278px;
+  display: grid;
+  grid-template-rows: 40px repeat(2, 58px) 1fr;
+  gap: 20px;
+}
+.skeletonCard > span {
+  border-radius: var(--radius-control);
+  background: hsl(var(--muted));
+}
+.skeletonCard > span:first-child {
+  width: 44%;
+}
+.skeletonCard > span:last-child {
+  width: 24%;
+  height: 32px;
+  align-self: end;
+}
+@media (max-width: 720px) {
+  .catalogSkeleton {
+    grid-template-columns: 1fr;
+  }
 }
 .profileCard h3 {
   font-size: var(--fs-base);

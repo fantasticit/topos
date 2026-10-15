@@ -8,12 +8,14 @@ import { teamEditable, type CollaborationTeam } from './CollaborationPane.js';
 import type { AgentChoice } from './TeamBuilder.js';
 import styles from './collaboration-pane.module.css';
 
-/*
- * **这里从前还有一份 `AgentCatalogView`：Agent 那一档下面「本工作区」那张表。**
- * 它整个撤了（`topos-agent-modal-builders` D1 / D2）——自建 Agent 与随应用提供的那些
- * 进同一片卡片网格（宿主渲染），编辑与删除收进那张卡的详情弹窗。留着它的后果是
- * 同一位 Agent 在一屏上出现两次，而用户读不出那是同一位还是两位。
- */
+export interface CatalogAgent {
+  readonly id: string;
+  readonly name: string;
+  readonly description?: string | undefined;
+  readonly runtime?: string | undefined;
+  readonly provider?: AgentChoice['provider'] | undefined;
+  readonly workspace: boolean;
+}
 
 function teamRuntimeText(runtime?: string): string {
   if (runtime === 'local-cli') {
@@ -23,6 +25,105 @@ function teamRuntimeText(runtime?: string): string {
     return '远程服务';
   }
   return 'Topos 内置';
+}
+
+export function AgentCatalogView(props: {
+  readonly agents: readonly CatalogAgent[];
+  readonly onEdit: (agent: CatalogAgent) => void;
+  readonly onDelete: (agent: CatalogAgent) => Promise<void>;
+}) {
+  const [deleting, setDeleting] = useState<CatalogAgent>();
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <div className={styles.teamList} data-agent-catalog="owner">
+        {props.agents.map((agent) => (
+          <div className={styles.teamRow} data-agent-row={agent.id} key={agent.id}>
+            <div className={styles.teamOpen}>
+              <AgentFace
+                id={agent.id}
+                name={agent.name}
+                runtime={agent.runtime}
+                provider={agent.provider}
+              />
+              <div className={styles.teamSummary}>
+                <div className={styles.agentHeading}>
+                  <Tooltip title={agent.name} mouseEnterDelay={0}>
+                    <strong>{agent.name}</strong>
+                  </Tooltip>
+                  <Tag className={styles.originTag ?? ''}>
+                    {agent.workspace ? '工作区' : '随应用提供'}
+                  </Tag>
+                  <span>{teamRuntimeText(agent.runtime)}</span>
+                </div>
+                <span className={styles.teamDescription}>
+                  {agent.description ?? '按任务要求参与协作'}
+                </span>
+              </div>
+            </div>
+            {agent.workspace ? (
+              <Dropdown
+                trigger={['click']}
+                menu={{
+                  items: [
+                    { key: 'edit', label: '编辑 Agent', icon: <Pencil size={14} /> },
+                    { type: 'divider' },
+                    {
+                      key: 'delete',
+                      label: '删除 Agent',
+                      danger: true,
+                      icon: <Trash size={14} />,
+                    },
+                  ],
+                  onClick: ({ key }) => {
+                    if (key === 'edit') {
+                      props.onEdit(agent);
+                    } else if (key === 'delete') {
+                      setDeleting(agent);
+                    }
+                  },
+                }}
+              >
+                <Button
+                  type="text"
+                  aria-label={`${agent.name} 更多操作`}
+                  icon={<DotsThree size={15} />}
+                />
+              </Dropdown>
+            ) : null}
+          </div>
+        ))}
+      </div>
+      {props.agents.length === 0 ? (
+        <div className={styles.empty}>还没有 Agent。添加后即可在任务中指派它。</div>
+      ) : null}
+      <Modal
+        title={`删除 ${deleting?.name ?? 'Agent'}？`}
+        open={deleting !== undefined}
+        okText="确认删除"
+        cancelText="取消"
+        okButtonProps={{ danger: true }}
+        confirmLoading={busy}
+        onCancel={() => setDeleting(undefined)}
+        onOk={async () => {
+          if (deleting === undefined) {
+            return;
+          }
+          setBusy(true);
+          try {
+            await props.onDelete(deleting);
+            setDeleting(undefined);
+          } catch {
+            // 页面级 Alert 展示具体错误，确认框保留以便重试或取消。
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <p>该 Agent 将无法用于后续协作。既有任务和会话记录不会被删除。</p>
+      </Modal>
+    </>
+  );
 }
 
 export function TeamCatalogView(props: {

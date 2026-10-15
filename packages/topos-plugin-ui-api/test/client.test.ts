@@ -60,7 +60,7 @@ describe('surface client', () => {
     expect(posted).toEqual([
       {
         kind: 'topos.surface.connect',
-        protocol: { major: 1, minor: 0 },
+        protocol: { major: 1, minor: 1 },
         nonce: 'nonce-1',
         surfaceId: 'fixture-route',
         generation: 3,

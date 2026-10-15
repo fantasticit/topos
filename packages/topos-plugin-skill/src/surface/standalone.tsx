@@ -1,9 +1,13 @@
+import 'antd/dist/reset.css';
+import '@topos/ui/shared/theme/tokens.css';
+import '@topos/ui/shared/ui/markdown.css';
 import { MagnifyingGlass, Plus, Trash, UploadSimple } from '@phosphor-icons/react';
 import { Alert, Button, Checkbox, ConfigProvider, Empty, Input, Modal, Select, Spin } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 import { OwnedPopconfirm } from '@topos/ui/shared/ui/OwnedPopconfirm.js';
 
 import {
@@ -11,6 +15,13 @@ import {
   type SkillSurfaceItem,
   type SkillSurfaceWorkspaceListing,
 } from '../browser.js';
+import {
+  paintSurfaceRoot,
+  surfaceAppearanceOf,
+  type SkillSurfaceAppearance,
+} from './appearance.js';
+import { readableSkillBody } from './markdown-body.js';
+import { SkillMarkdownBody } from './skill-markdown-body.js';
 import { createSkillSurfaceService, type SkillSurfaceService } from './skill-surface-service.js';
 import './standalone.css';
 
@@ -19,6 +30,14 @@ type Notice = { readonly kind: 'success' | 'error'; readonly text: string };
 
 function originOf(item: SkillSurfaceItem): Exclude<Origin, 'all'> {
   return item.origin ?? 'builtin';
+}
+
+function originLabelOf(origin: Exclude<Origin, 'all'>): string {
+  return {
+    builtin: '内置',
+    user: '用户级',
+    workspace: '工作区',
+  }[origin];
 }
 
 function matches(item: SkillSurfaceItem, query: string, origin: Origin): boolean {
@@ -72,29 +91,32 @@ function SkillDetail(props: {
   readonly item: SkillSurfaceItem | undefined;
   readonly body: string;
   readonly busy: boolean;
-  readonly onBody: (body: string) => void;
   readonly onClose: () => void;
-  readonly onSave: () => void;
+  readonly onUse: () => void;
 }) {
   return (
     <Modal
+      className="skill-reader-modal"
       open={props.item !== undefined}
       title={props.item?.displayName ?? props.item?.name}
-      okText="保存"
-      cancelText="关闭"
-      confirmLoading={props.busy}
-      onOk={props.onSave}
+      footer={
+        <Button type="primary" onClick={props.onUse}>
+          使用此技能发起新对话
+        </Button>
+      }
       onCancel={props.onClose}
       destroyOnHidden
-      width={760}
+      width={860}
     >
-      <Input.TextArea
-        aria-label="技能正文"
-        className="skill-editor"
-        value={props.body}
-        autoSize={{ minRows: 14, maxRows: 26 }}
-        onChange={(event) => props.onBody(event.currentTarget.value)}
-      />
+      {props.busy ? (
+        <div className="skill-reader-state" aria-label="正在载入技能详情">
+          <Spin />
+        </div>
+      ) : (
+        <article className="skill-reader" data-md>
+          <SkillMarkdownBody text={readableSkillBody(props.body)} />
+        </article>
+      )}
     </Modal>
   );
 }
@@ -185,7 +207,7 @@ export function SkillCatalog(props: {
   const [notice, setNotice] = useState<Notice>();
   const [selected, setSelected] = useState<SkillSurfaceItem>();
   const [body, setBody] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [reading, setReading] = useState(false);
   const [installer, setInstaller] = useState(false);
   const refresh = useCallback(async (): Promise<void> => {
     setLoading(true);
@@ -206,27 +228,14 @@ export function SkillCatalog(props: {
   const open = async (item: SkillSurfaceItem): Promise<void> => {
     setSelected(item);
     setBody('');
+    setReading(true);
     try {
       setBody(await service.read(workspaceId, item.name));
     } catch (error) {
       setSelected(undefined);
       setNotice({ kind: 'error', text: messageOf(error) });
-    }
-  };
-  const save = async (): Promise<void> => {
-    if (selected === undefined) {
-      return;
-    }
-    setSaving(true);
-    try {
-      await service.write(workspaceId, selected.name, body);
-      setSelected(undefined);
-      setNotice({ kind: 'success', text: `已保存技能 ${selected.displayName ?? selected.name}。` });
-      await refresh();
-    } catch (error) {
-      setNotice({ kind: 'error', text: messageOf(error) });
     } finally {
-      setSaving(false);
+      setReading(false);
     }
   };
   const remove = async (item: SkillSurfaceItem): Promise<void> => {
@@ -300,37 +309,55 @@ export function SkillCatalog(props: {
         <Empty description="没有符合条件的技能。请调整搜索词或筛选条件。" />
       ) : null}
       {!loading && visible.length > 0 ? (
-        <section aria-label="技能目录" className="skill-grid">
+        <section aria-label="技能目录" className="skill-grid" role="list">
           {visible.map((item) => {
             const label = item.displayName ?? item.name;
             return (
-              <article className="skill-card" key={item.name}>
-                <button className="skill-detail" type="button" onClick={() => void open(item)}>
-                  <SkillAvatar item={item} service={service} workspaceId={workspaceId} />
-                  <strong>{label}</strong>
-                  <span>{item.description ?? '这份技能暂未提供说明。'}</span>
-                </button>
-                <Button
-                  type="text"
-                  aria-label={`使用${label}`}
-                  title={`使用${label}`}
-                  onClick={() => void service.use(item.name)}
+              <article className="skill-card" key={item.name} role="listitem">
+                <button
+                  aria-label={`查看${label}`}
+                  className="skill-detail"
+                  type="button"
+                  onClick={() => void open(item)}
                 >
-                  <Plus size={18} />
-                </Button>
-                {item.removable === true ? (
-                  <OwnedPopconfirm
-                    title={`删除技能 ${label}`}
-                    description="删除后将移除这份技能；若存在同名的上层版本，将重新显示该版本。"
-                    okText="删除"
-                    cancelText="取消"
-                    onConfirm={() => remove(item)}
+                  <SkillAvatar item={item} service={service} workspaceId={workspaceId} />
+                  <span className="skill-copy">
+                    <strong>{label}</strong>
+                    <span className="skill-description">
+                      {item.description ?? '这份技能暂未提供说明。'}
+                    </span>
+                  </span>
+                </button>
+                <div className="skill-actions">
+                  <Button
+                    className="skill-use"
+                    type="text"
+                    aria-label={`使用${label}发起新对话`}
+                    title={`使用${label}发起新对话`}
+                    onClick={() => void service.use(item.name)}
                   >
-                    <Button type="text" danger aria-label={`删除${label}`}>
-                      <Trash size={17} />
-                    </Button>
-                  </OwnedPopconfirm>
-                ) : null}
+                    <Plus size={18} />
+                  </Button>
+                  {item.removable === true ? (
+                    <OwnedPopconfirm
+                      title={`删除技能 ${label}`}
+                      description="删除后将移除这份技能；若存在同名的上层版本，将重新显示该版本。"
+                      okText="删除"
+                      cancelText="取消"
+                      onConfirm={() => remove(item)}
+                    >
+                      <Button
+                        className="skill-remove"
+                        type="text"
+                        danger
+                        aria-label={`删除${label}`}
+                      >
+                        <Trash size={17} />
+                      </Button>
+                    </OwnedPopconfirm>
+                  ) : null}
+                </div>
+                <span className="skill-origin">{originLabelOf(originOf(item))}</span>
               </article>
             );
           })}
@@ -339,10 +366,13 @@ export function SkillCatalog(props: {
       <SkillDetail
         item={selected}
         body={body}
-        busy={saving}
-        onBody={setBody}
+        busy={reading}
         onClose={() => setSelected(undefined)}
-        onSave={() => void save()}
+        onUse={() => {
+          if (selected !== undefined) {
+            void service.use(selected.name);
+          }
+        }}
       />
       <SkillInstaller
         open={installer}
@@ -359,29 +389,47 @@ export function SkillCatalog(props: {
   );
 }
 
-async function renderSkillSurface(root: Root, client: PluginSurfaceClient): Promise<void> {
+async function renderSkillSurface(
+  root: Root,
+  client: PluginSurfaceClient,
+  appearance: SkillSurfaceAppearance,
+): Promise<void> {
   const listing = skillWorkspaceListingOf(await client.call('workspace.list'));
   if (listing === null) {
     throw new Error('当前工作区信息不可用。');
   }
   root.render(
-    <ConfigProvider locale={zhCN}>
+    <ConfigProvider
+      locale={zhCN}
+      theme={antdTheme(appearance.scheme, appearance.typeSize)}
+      button={{ autoInsertSpace: false }}
+    >
       <SkillCatalog client={client} listing={listing} />
     </ConfigProvider>,
   );
 }
 
-export async function mountSkillSurface(element: HTMLElement): Promise<() => void> {
+export async function mountSkillSurface(
+  element: HTMLElement,
+  providedClient?: PluginSurfaceClient,
+): Promise<() => void> {
   const root = createRoot(element);
-  const client = await connectPluginSurface('skills');
-  await renderSkillSurface(root, client);
+  const ownsClient = providedClient === undefined;
+  const client = providedClient ?? (await connectPluginSurface('skills'));
+  const appearance = await surfaceAppearanceOf(client);
+  if (providedClient === undefined) {
+    paintSurfaceRoot(document.documentElement, appearance);
+  }
+  await renderSkillSurface(root, client, appearance);
   return () => {
     root.unmount();
-    client.close();
+    if (ownsClient) {
+      client.close();
+    }
   };
 }
 
-const element = document.querySelector<HTMLElement>('#root');
+const element = document.querySelector<HTMLElement>('[data-plugin-standalone="skills"]');
 if (element !== null) {
   void mountSkillSurface(element).catch(() => {
     element.dataset.surfaceState = 'failed';

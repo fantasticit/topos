@@ -98,8 +98,8 @@ const plugin: ToposPluginModule = Object.freeze({
       AGENT_COLLABORATION_SURFACE.id,
       Object.freeze({
         definition: AGENT_COLLABORATION_SURFACE,
-        entry: './surface/entry.js',
-        export: 'agentCollaborationSurface',
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountPluginSurface',
       }),
     );
   },

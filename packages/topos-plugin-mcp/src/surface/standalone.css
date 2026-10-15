@@ -1,38 +1,5 @@
 :root {
-  color-scheme: light dark;
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
-  --background: 240 6% 95%;
-  --foreground: 240 6% 11%;
-  --card: 0 0% 100%;
-  --border: 240 6% 88%;
-  --muted: 240 4% 46%;
-  --danger: 0 72% 51%;
-  --surface-content: transparent;
-  --card-hover-border: hsl(var(--foreground) / 0.28);
-  --conversation-secondary: hsl(var(--foreground) / 0.62);
-  --card-padding: 20px;
-  --card-section-gap: 16px;
-  --space-panel: 24px;
-  --space-tab-body: 16px;
-  --radius-card: 12px;
-  --radius-control: 8px;
-  --radius-chip: 6px;
-  --fs-xs: 12px;
-  --fs-sm: 13px;
-  --fs-base: 14px;
-  --fs-xl: 20px;
-  --font-mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
-  --motion: 160ms ease;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: 240 6% 9%;
-    --foreground: 240 6% 96%;
-    --card: 240 5% 13%;
-    --border: 240 5% 24%;
-    --muted: 240 5% 65%;
-  }
+  font-family: var(--font), ui-sans-serif, system-ui, sans-serif;
 }
 
 html,
@@ -41,7 +8,7 @@ body,
   min-width: 0;
   min-height: 100%;
   margin: 0;
-  background: hsl(var(--background));
+  background: transparent;
   color: hsl(var(--foreground));
 }
 
@@ -52,7 +19,7 @@ body,
 }
 
 .mcp-page {
-  padding: 24px clamp(20px, 4vw, 56px);
+  padding: 0;
 }
 
 .mcp-setup-page {

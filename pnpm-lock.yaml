@@ -850,6 +850,9 @@ importers:
       '@topos/plugin-ui-api':
         specifier: workspace:*
         version: link:../topos-plugin-ui-api
+      '@topos/ui':
+        specifier: workspace:*
+        version: link:../topos-ui
       antd:
         specifier: ^6.6.0
         version: 6.6.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -1648,6 +1651,9 @@ importers:
       react-dom:
         specifier: 19.2.8
         version: 19.2.8(react@19.2.8)
+      streamdown:
+        specifier: ^2.5.0
+        version: 2.5.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
     devDependencies:
       '@testing-library/react':
         specifier: ^16.2.0

@@ -162,6 +162,7 @@ describe('能力块列表', () => {
   it('每一块画一行，包名只留在机器属性上', () => {
     render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} />);
 
+    expect(document.querySelector('[data-capability-list]')?.getAttribute('role')).toBe('list');
     expect(
       [...document.querySelectorAll('[data-capability]')].map((one) =>
         one.getAttribute('data-capability-package'),
@@ -173,6 +174,111 @@ describe('能力块列表', () => {
       '@fixture/plugin-locked',
       '@fixture/plugin-pinned',
     ]);
+    expect(
+      [...document.querySelectorAll('[data-capability]')].every(
+        (one) => one.getAttribute('role') === 'listitem',
+      ),
+    ).toBe(true);
+  });
+
+  /** S-APP-37：先分可开关与固定启用，再在各段内把配置缺口交给用户。 */
+  it('按可开关待配置、可开关普通、固定待配置、固定普通四档稳定排序', () => {
+    render(
+      <CapabilityPane
+        capabilities={capabilityRowsOf([
+          {
+            id: 'fixed-first',
+            packageName: '@fixture/fixed-first',
+            enabled: true,
+            selfEnabled: true,
+            pinned: '产品形态本身。',
+          },
+          {
+            id: 'ordinary-first',
+            packageName: '@fixture/ordinary-first',
+            enabled: true,
+            selfEnabled: true,
+          },
+          {
+            id: 'config-first',
+            packageName: '@fixture/config-first',
+            enabled: true,
+            selfEnabled: true,
+            needsConfig: '尚未完成配置。',
+          },
+          {
+            id: 'ordinary-second',
+            packageName: '@fixture/ordinary-second',
+            enabled: true,
+            selfEnabled: true,
+          },
+          {
+            id: 'config-fixed',
+            packageName: '@fixture/config-fixed',
+            enabled: true,
+            selfEnabled: true,
+            pinned: '产品形态本身。',
+            needsConfig: '尚未完成配置。',
+          },
+          {
+            id: 'fixed-second',
+            packageName: '@fixture/fixed-second',
+            enabled: true,
+            selfEnabled: true,
+            requiredBy: ['@fixture/fixed-first'],
+          },
+        ])}
+      />,
+    );
+
+    expect(
+      [...document.querySelectorAll('[data-capability]')].map((row) =>
+        row.getAttribute('data-capability'),
+      ),
+    ).toEqual([
+      'config-first',
+      'ordinary-first',
+      'ordinary-second',
+      'config-fixed',
+      'fixed-first',
+      'fixed-second',
+    ]);
+  });
+
+  it('模型配置入口与启停状态共用每行末端动作区', () => {
+    render(
+      <CapabilityPane
+        capabilities={capabilityRowsOf([
+          {
+            id: 'model-backed',
+            packageName: '@fixture/model-backed',
+            enabled: true,
+            selfEnabled: true,
+            models: [
+              {
+                key: 'fixture.model',
+                label: '处理模型',
+                requirements: { anyOf: [{ purpose: 'chat' }] },
+                profileId: null,
+              },
+            ],
+          },
+        ])}
+        models={[]}
+        onSetEnabled={() => undefined}
+        onSetModel={() => true}
+      />,
+    );
+
+    const row = rowOf('model-backed');
+    const actions = row?.querySelector('[data-capability-actions]');
+    expect(actions).not.toBeNull();
+    expect(actions?.contains(row?.querySelector('[data-capability-model-config]') ?? null)).toBe(
+      true,
+    );
+    expect(actions?.contains(row?.querySelector('[data-capability-toggle]') ?? null)).toBe(true);
+    expect(actions?.lastElementChild).toBe(row?.querySelector('[data-capability-model-config]'));
+    expect(row?.lastElementChild).toBe(actions);
   });
 
   /** S-APP-29（design §23.27）：卡面只用清单显示名，包名与能力键是内部标识，不上屏。 */
@@ -213,6 +319,39 @@ describe('能力块列表', () => {
     await user.click(document.querySelector('[data-capability-toggle="fixture-foundation"]')!);
 
     expect(set.mock.calls).toEqual([['@fixture/plugin-foundation', false]]);
+  });
+
+  it('允许更改的条目用开关暴露当前状态', () => {
+    render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} onSetEnabled={() => undefined} />);
+
+    const toggle = document.querySelector('[data-capability-toggle="fixture-foundation"]');
+    expect(toggle?.getAttribute('role')).toBe('switch');
+    expect(toggle?.getAttribute('aria-checked')).toBe('true');
+    expect(toggle?.getAttribute('aria-label')).toBe('「未命名插件」启用状态');
+  });
+
+  it('切换尚未完成时锁住命中区，避免重复提交', async () => {
+    const user = userEvent.setup();
+    let finish: (() => void) | undefined;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const set = vi.fn(() => pending);
+    render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} onSetEnabled={set} />);
+
+    const target = document.querySelector<HTMLElement>(
+      '[data-capability-toggle-target="fixture-foundation"]',
+    )!;
+    await user.click(target);
+
+    expect(
+      (document.querySelector('[data-capability-toggle="fixture-foundation"]') as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    await user.click(target);
+    expect(set).toHaveBeenCalledTimes(1);
+
+    finish?.();
   });
 
   it('自己那一档是关着的，点一下是开回来', async () => {

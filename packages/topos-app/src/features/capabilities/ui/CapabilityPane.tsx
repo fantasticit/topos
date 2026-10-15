@@ -1,10 +1,9 @@
-import { Button, Card, Tooltip } from 'antd';
-import { Lock, PuzzlePiece, Sliders } from '@phosphor-icons/react';
-import { useRef, useState, type RefObject } from 'react';
+import { Button, Switch, Tooltip } from 'antd';
+import { Lock, Sliders } from '@phosphor-icons/react';
+import { useRef, useState } from 'react';
 
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
-import grid from '@/shared/ui/panes.module.css';
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
 import { BRAND_NAME } from '../../../shared/lib/brand.js';
 import type { ShownRejection } from '@/features/capabilities/model/command-rejection.js';
@@ -12,6 +11,8 @@ import { CapabilityModelDialog } from './CapabilityModelDialog.js';
 import { CapabilityGlyph } from './capability-identity.js';
 import styles from './capability-pane.module.css';
 import { RejectedCommands } from './RejectedCommands.js';
+
+type SetCapabilityEnabled = (pluginId: string, enabled: boolean) => void | Promise<void>;
 
 /**
  * **能力块**那一组，界面上叫「内置插件」。
@@ -25,7 +26,7 @@ import { RejectedCommands } from './RejectedCommands.js';
  */
 export function CapabilityPane(props: {
   capabilities: readonly CapabilityRow[];
-  onSetEnabled?: ((pluginId: string, enabled: boolean) => void) | undefined;
+  onSetEnabled?: SetCapabilityEnabled | undefined;
   /**
    * 可选的模型档案。配置弹窗的候选就是它，与「设置 → 模型」读取同一份清单
    * （`model.list`，不带密钥）。
@@ -38,6 +39,7 @@ export function CapabilityPane(props: {
   /** 挂到各卡的被拒命令，键是包名。不给或没有条目即不画那一段。 */
   commandRejections?: ReadonlyMap<string, readonly ShownRejection[]> | undefined;
 }) {
+  const orderedCapabilities = orderedCapabilitiesOf(props.capabilities);
   return (
     <section className={styles.group} data-capability-group="true" data-capability-scope="next-run">
       {/*
@@ -45,39 +47,65 @@ export function CapabilityPane(props: {
        * 界面上真有的那个位置（`rules/user-facing-copy.md`）。
        */}
       <header className={styles.groupHead}>
-        <span className={styles.groupIcon} aria-hidden="true">
-          <PuzzlePiece size={14} />
-        </span>
         <span className={styles.groupTitle} data-capability-group-title="true">
           内置插件
         </span>
+        <span className={styles.groupCount}>{props.capabilities.length}</span>
         <span className={styles.groupHint}>
           随 {BRAND_NAME} 一同发布，缺省全部启用；多数更改在下一次运行时生效
         </span>
       </header>
-      <div className={styles.grid}>
-        {props.capabilities.map((block) => (
-          <CapabilityCard
-            key={block.id}
-            block={block}
-            capabilities={props.capabilities}
-            models={props.models ?? []}
-            rejections={props.commandRejections?.get(block.packageName) ?? []}
-            {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
-            {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
-          />
-        ))}
-      </div>
+      {props.capabilities.length === 0 ? (
+        <p className={styles.empty}>当前没有可管理的内置插件。</p>
+      ) : (
+        <div className={styles.list} role="list" data-capability-list="true">
+          {orderedCapabilities.map((block) => (
+            <CapabilityListRow
+              key={block.id}
+              block={block}
+              capabilities={props.capabilities}
+              models={props.models ?? []}
+              rejections={props.commandRejections?.get(block.packageName) ?? []}
+              {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
+              {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
 
-function CapabilityCard(props: {
+/**
+ * 先分可开关与固定启用，再在各段内把需要用户继续处理的配置缺口放在最前。
+ * 这样固定启用但仍需配置的插件不会插进可开关项之间；同档只比较原始下标，
+ * 插件清单仍然拥有自己的内部顺序，App 不另造一张插件表。
+ */
+function orderedCapabilitiesOf(capabilities: readonly CapabilityRow[]): CapabilityRow[] {
+  return capabilities
+    .map((block, index) => ({ block, index }))
+    .sort(
+      (left, right) =>
+        capabilityOrderOf(left.block) - capabilityOrderOf(right.block) || left.index - right.index,
+    )
+    .map(({ block }) => block);
+}
+
+function capabilityOrderOf(block: CapabilityRow): number {
+  const fixed =
+    block.pinned !== undefined || block.requiredBy !== undefined || block.lockedBy !== undefined;
+  if (!fixed) {
+    return block.needsConfig === undefined ? 1 : 0;
+  }
+  return block.needsConfig === undefined ? 3 : 2;
+}
+
+function CapabilityListRow(props: {
   block: CapabilityRow;
   capabilities: readonly CapabilityRow[];
   models: readonly ListedModel[];
   rejections: readonly ShownRejection[];
-  onSetEnabled?: ((pluginId: string, enabled: boolean) => void) | undefined;
+  onSetEnabled?: SetCapabilityEnabled | undefined;
   onSetModel?:
     | ((pluginId: string, key: string, profileId: string | null) => boolean | Promise<boolean>)
     | undefined;
@@ -92,8 +120,9 @@ function CapabilityCard(props: {
     setConfiguring(true);
   };
   return (
-    <Card
-      className={grid.card ?? ''}
+    <article
+      className={styles.row}
+      role="listitem"
       data-connector-card="true"
       data-connector-kind="capability"
       data-capability={block.id}
@@ -105,37 +134,41 @@ function CapabilityCard(props: {
       {...(block.blockedBy === undefined ? {} : { 'data-capability-blocked-by': block.blockedBy })}
       {...(block.requiredBy === undefined ? {} : { 'data-capability-required-by': 'true' })}
     >
-      <div className={styles.card}>
+      <span className={styles.icon} data-tone={toneOfName(block.id)} aria-hidden="true">
+        <CapabilityGlyph icon={block.icon} />
+      </span>
+      <div className={styles.content}>
         <header className={styles.head}>
-          <span className={styles.icon} data-tone={toneOfName(block.id)} aria-hidden="true">
-            <CapabilityGlyph icon={block.icon} />
-          </span>
           <span className={styles.title}>
             {/* 只用清单显示名；包名是内部标识，只留在机器属性上（design §23.27 S-APP-29）。 */}
             <span className={styles.name}>{block.title ?? '未命名插件'}</span>
           </span>
-          <CapabilityBadge block={block} />
         </header>
         <p className={styles.description}>{block.description ?? '扩展当前任务可以使用的能力。'}</p>
         <CapabilityReason block={block} capabilities={props.capabilities} />
         <RejectedCommands items={props.rejections} />
-        {(block.models?.length ?? 0) > 0 || showActions ? (
-          <div className={styles.footer} data-capability-footer="true">
-            <CapabilityModelSummary
-              block={block}
-              models={props.models}
-              editable={props.onSetModel !== undefined}
-              triggerRef={configTrigger}
-              onOpen={openModelDialog}
-            />
-            <CapabilityActions
-              block={block}
-              capabilities={props.capabilities}
-              {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
-            />
-          </div>
-        ) : null}
+        <CapabilityModelSummary block={block} models={props.models} />
       </div>
+      {showActions || (block.models?.length ?? 0) > 0 ? (
+        <div className={styles.actions} data-capability-actions="true">
+          <CapabilityEnableAction
+            block={block}
+            capabilities={props.capabilities}
+            {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
+          />
+          {(block.models?.length ?? 0) > 0 ? (
+            <Button
+              ref={configTrigger}
+              size="small"
+              icon={<Sliders size={14} />}
+              data-capability-model-config={block.id}
+              onClick={openModelDialog}
+            >
+              {props.onSetModel === undefined ? '查看模型配置' : '配置模型'}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {dialogMounted ? (
         <CapabilityModelDialog
           open={configuring}
@@ -149,33 +182,7 @@ function CapabilityCard(props: {
           {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
         />
       ) : null}
-    </Card>
-  );
-}
-
-/**
- * 两档：已启用（绿）、已停用（中性）。**没有第三档**——它不会"坏掉"。
- *
- * **措辞必须时态中性。** 这一栏的数据源是 `plugin.list` 的启用栏 → `resolvePluginEnablement`，
- * 读的是**刚落盘的那份偏好**，而装配在下一次运行时才读同一份文档。因此它表达的是
- * 「设置成了什么」，不是「这一轮在跑什么」。
- *
- * 曾经写成「本轮已启用 / 本轮未启用」——用户点一下停用，徽章当场变成「本轮未启用」，
- * 而同一张卡下方那句摘要写着「本轮的装配不会中途改变」：**两句话互相否定，且徽章
- * 那句是假的**（当前运行仍然装着它）。时机由下方那句独家负责讲，徽章不掺和。
- */
-function CapabilityBadge(props: { block: CapabilityRow }) {
-  if (props.block.enabled) {
-    return (
-      <span className={styles.badge} data-tone="green">
-        已启用
-      </span>
-    );
-  }
-  return (
-    <span className={styles.badge} data-tone="slate">
-      已停用
-    </span>
+    </article>
   );
 }
 
@@ -255,13 +262,7 @@ function requiredByReasonOf(block: CapabilityRow, capabilities: readonly Capabil
  *
  * **没有槽的块整栏不出现**，不是摆一个空的：那一栏对它们没有任何意义。
  */
-function CapabilityModelSummary(props: {
-  block: CapabilityRow;
-  models: readonly ListedModel[];
-  editable: boolean;
-  triggerRef: RefObject<HTMLButtonElement | null>;
-  onOpen: () => void;
-}) {
+function CapabilityModelSummary(props: { block: CapabilityRow; models: readonly ListedModel[] }) {
   const slots = props.block.models ?? [];
   if (slots.length === 0) {
     return null;
@@ -285,15 +286,6 @@ function CapabilityModelSummary(props: {
             : `${assigned.length}/${slots.length} 已配置`}
         </span>
       </span>
-      <Button
-        ref={props.triggerRef}
-        size="small"
-        icon={<Sliders size={14} />}
-        data-capability-model-config={props.block.id}
-        onClick={props.onOpen}
-      >
-        {props.editable ? '配置模型' : '查看模型配置'}
-      </Button>
     </div>
   );
 }
@@ -302,12 +294,13 @@ function CapabilityModelSummary(props: {
  * 开关。**三种情况下根本不摆**：钉死的、被环境变量锁住的、被地基带着关掉的。
  * 摆一个点了必然失败的开关，比不摆更糟——用户会以为是自己点错了。
  */
-function CapabilityActions(props: {
+function CapabilityEnableAction(props: {
   block: CapabilityRow;
   capabilities: readonly CapabilityRow[];
-  onSetEnabled?: ((pluginId: string, enabled: boolean) => void) | undefined;
+  onSetEnabled?: SetCapabilityEnabled | undefined;
 }) {
   const { block, onSetEnabled } = props;
+  const [pending, setPending] = useState(false);
   const fixed =
     block.pinned !== undefined || block.requiredBy !== undefined || block.lockedBy !== undefined;
   if (onSetEnabled === undefined || block.blockedBy !== undefined) {
@@ -330,20 +323,42 @@ function CapabilityActions(props: {
       </Tooltip>
     );
   }
+  const actionLabel = `${block.selfEnabled ? '停用' : '启用'}「${block.title ?? '未命名插件'}」`;
+  const controlLabel = `「${block.title ?? '未命名插件'}」启用状态`;
+  const commit = async (enabled: boolean) => {
+    if (pending) {
+      return;
+    }
+    setPending(true);
+    try {
+      await onSetEnabled(block.packageName, enabled);
+    } finally {
+      setPending(false);
+    }
+  };
   return (
-    <div className={styles.actions}>
-      <Tooltip title={block.title}>
-        <Button
+    <Tooltip title={actionLabel}>
+      <span
+        className={styles.toggleTarget}
+        data-capability-toggle-target={block.id}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            void commit(!block.selfEnabled);
+          }
+        }}
+      >
+        <Switch
           size="small"
-          type={block.selfEnabled ? 'default' : 'primary'}
+          checked={block.selfEnabled}
+          disabled={pending}
+          loading={pending}
+          aria-label={controlLabel}
           data-capability-toggle={block.id}
-          onClick={() => {
-            onSetEnabled(block.packageName, !block.selfEnabled);
+          onChange={(enabled) => {
+            void commit(enabled);
           }}
-        >
-          {block.selfEnabled ? '停用' : '启用'}
-        </Button>
-      </Tooltip>
-    </div>
+        />
+      </span>
+    </Tooltip>
   );
 }

@@ -28,7 +28,13 @@ function ownerCall(catalog: unknown) {
   });
 }
 
-const profile = { id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true };
+const profile = {
+  id: 'codex',
+  name: 'Codex',
+  provider: 'codex' as const,
+  command: 'codex',
+  enabled: true,
+};
 function fixture() {
   const call = ownerCall({ profiles: [profile] });
   return { call, port: createExternalAgentPort(bridgeClient({ call } as unknown as HostBridge))! };
@@ -61,6 +67,28 @@ it('配置页检查并保存程序路径和可选模型，未收集模型密钥'
       params: { id: 'codex' },
     }),
   );
+});
+
+it('档案尚未返回时显示卡片骨架且不误报空态', () => {
+  const port = {
+    list: () => new Promise<never>(() => undefined),
+  } as unknown as Parameters<typeof ExternalAgentCenter>[0]['port'];
+  render(<ExternalAgentCenter port={port} />);
+  expect(document.querySelector('[data-agent-runtime-loading="true"]')).not.toBeNull();
+  expect(screen.queryByText(/暂无 Agent 运行时档案/u)).toBeNull();
+});
+
+it('使用入口预取的档案，不在组件挂载后重复读取', async () => {
+  const list = vi.fn(async () => ({ profiles: [], checks: [] }));
+  const port = { list } as unknown as Parameters<typeof ExternalAgentCenter>[0]['port'];
+  render(
+    <ExternalAgentCenter
+      port={port}
+      initialCatalog={Promise.resolve({ profiles: [profile], checks: [] })}
+    />,
+  );
+  expect(await screen.findByLabelText('Codex 程序路径')).toBeTruthy();
+  expect(list).not.toHaveBeenCalled();
 });
 
 it('已有配置可添加Gemini档案并选择，模型沿用CLI配置', async () => {

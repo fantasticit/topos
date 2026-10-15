@@ -9,7 +9,7 @@
  *  - 有缓存 → 首帧即按它画；
  *  - 宿主回话 → 无条件盖掉缓存说的那一份。
  */
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
@@ -55,7 +55,7 @@ it('缓存坏了退回今天那一档，不抛', () => {
   expect(initialState().scheme).toBe('light');
 });
 
-it('上一次亮着的插件入口，首轮拉取回话之前就在侧栏上', () => {
+it('上一次亮着的插件入口，首轮拉取回话之前就在更多菜单中', async () => {
   remember('dark', [
     { id: 'reader', title: '资料阅读', icon: 'book-open' },
     { id: 'fixture-planner', title: '计划管理', icon: 'clipboard-text' },
@@ -63,14 +63,15 @@ it('上一次亮着的插件入口，首轮拉取回话之前就在侧栏上', (
   const host = createFakeHost();
   host.call = () => new Promise(() => undefined); // 永远不回话：这就是"灌回之前"
   render(<App bridge={host} />);
-  expect(pluginEntries()).toEqual(['reader', 'fixture-planner']);
+  fireEvent.click(document.querySelector('[data-nav-more]')!);
+  await waitFor(() => expect(pluginEntries()).toEqual(['reader', 'fixture-planner']));
 });
 
 it('没有缓存时首轮拉取之前一个插件入口都不画——不凭空造一个', () => {
   const host = createFakeHost();
   host.call = () => new Promise(() => undefined);
   render(<App bridge={host} />);
-  expect(pluginEntries()).toEqual([]);
+  expect(document.querySelector('[data-nav-more]')).toBeNull();
 });
 
 it('宿主说这几块关着，缓存里那几个入口当场消失', async () => {
@@ -88,7 +89,7 @@ it('宿主说这几块关着，缓存里那几个入口当场消失', async () =
   };
   render(<App bridge={host} />);
   await waitFor(() => {
-    expect(pluginEntries()).toEqual([]);
+    expect(document.querySelector('[data-nav-more]')).toBeNull();
   });
 });
 

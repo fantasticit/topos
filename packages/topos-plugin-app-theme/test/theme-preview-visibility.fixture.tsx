@@ -1,7 +1,8 @@
 import { createRoot } from 'react-dom/client';
+import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
 import type { SurfaceThemePack } from '@/surface/model.js';
-import { ThemePreview } from '@/surface/theme-preview.js';
+import { ThemeCatalog } from '@/surface/theme-catalog.js';
 import '@/surface/standalone.css';
 
 const packs: SurfaceThemePack[] = Array.from({ length: 80 }, (_, index) => ({
@@ -14,15 +15,34 @@ const packs: SurfaceThemePack[] = Array.from({ length: 80 }, (_, index) => ({
   )}`,
 }));
 
+const client: PluginSurfaceClient = {
+  call: async () => undefined,
+  callControl: async () => undefined,
+  subscribe: () => () => undefined,
+  report: async () => undefined,
+  onInstances: () => () => undefined,
+  close: () => undefined,
+};
+
 createRoot(document.getElementById('root')!).render(
   <main>
-    <div className="theme-grid">
-      {packs.map((pack) => (
-        <div className="theme-card" key={pack.id}>
-          <ThemePreview pack={pack} />
-          <span>{pack.name}</span>
-        </div>
-      ))}
-    </div>
+    <ThemeCatalog
+      client={client}
+      current={{
+        scheme: 'light',
+        font: '',
+        typeSize: 14,
+        monoFont: '',
+        codeSize: 13,
+        motion: 'system',
+        fontSmoothing: true,
+        themeId: '',
+      }}
+      packs={packs}
+      apply={() => undefined}
+      install={() => undefined}
+      onRemove={() => undefined}
+      onError={() => undefined}
+    />
   </main>,
 );

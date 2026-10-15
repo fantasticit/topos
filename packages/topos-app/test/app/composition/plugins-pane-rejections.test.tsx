@@ -58,7 +58,6 @@ function rejection(
 function renderPane(rejected: readonly RejectedSlashCommand[]) {
   render(
     <PluginsPane
-      defaultTab="plugins"
       pluginCatalog={CATALOG}
       capabilities={CAPABILITIES}
       commandRejections={rejected}
@@ -75,6 +74,13 @@ function rejectedIn(selector: string): string[] {
 }
 
 describe('未生效的命令按提供方归属', () => {
+  it('插件页直接呈现内容组，不重复显示单项页签', () => {
+    renderPane([]);
+
+    expect(document.querySelector('[role="tablist"]')).toBeNull();
+    expect(document.querySelector('[data-plugin-page-content]')).not.toBeNull();
+  });
+
   it('缺省态：读取成功且无被拒命令时，没有段落、没有组尾卡、没有错误提示', () => {
     renderPane([]);
 
@@ -109,7 +115,6 @@ describe('未生效的命令按提供方归属', () => {
   it('只有组尾卡时「可配置的插件」组也要出现', () => {
     render(
       <PluginsPane
-        defaultTab="plugins"
         capabilities={CAPABILITIES}
         commandRejections={[rejection(STRANGER, 'export', 'invalid')]}
         pluginCommandsRead="ok"
@@ -145,7 +150,6 @@ describe('命令表读取失败', () => {
   it.each(['failed', 'stale'] as const)('%s 时页签正文顶部出现错误提示与「重试」', (read) => {
     render(
       <PluginsPane
-        defaultTab="plugins"
         capabilities={CAPABILITIES}
         pluginCommandsRead={read}
         onRetryPluginCommands={vi.fn(async () => undefined)}
@@ -157,15 +161,13 @@ describe('命令表读取失败', () => {
       read === 'stale' ? 'stale' : 'empty',
     );
     expect(alert?.querySelector('[data-plugin-commands-retry]')).not.toBeNull();
-    // 错误提示排在两组之前：Tab 顺序在页签之后、第一张卡之前。
-    const body = document.querySelector('[data-tab-body="plugins"]');
+    // 错误提示排在两组之前，是正文里第一个可操作反馈。
+    const body = document.querySelector('[data-plugin-page-content]');
     expect(body?.firstElementChild?.getAttribute('role')).toBe('alert');
   });
 
   it('pending 与 ok 时没有错误提示', () => {
-    render(
-      <PluginsPane defaultTab="plugins" capabilities={CAPABILITIES} pluginCommandsRead="pending" />,
-    );
+    render(<PluginsPane capabilities={CAPABILITIES} pluginCommandsRead="pending" />);
 
     expect(document.querySelector('[data-plugin-commands-error]')).toBeNull();
   });

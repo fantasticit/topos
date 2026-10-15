@@ -92,8 +92,10 @@ describe('插件页 A2 布局', () => {
       expect(retry !== null && body !== null && retry.y >= body.y + body.height - 1).toBe(true);
       expect(await noHorizontalScroll(page)).toBe(true);
 
-      // 页签之后先经过 antd 的 tabpanel 容器（它自带 tabIndex），之后的第一个按钮必须是「重试」。
-      await page.locator('[role="tab"]').first().focus();
+      // 插件页已无页签：从文档起点开始 Tab，遇到的第一个按钮必须是「重试」，其后才是卡片按钮。
+      await page.evaluate(() => {
+        (document.activeElement as HTMLElement | null)?.blur();
+      });
       const buttons: string[] = [];
       for (let step = 0; step < 6 && buttons.length < 2; step += 1) {
         await page.keyboard.press('Tab');

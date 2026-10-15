@@ -123,6 +123,7 @@ export type PluginSurfaceVisibility = 'always' | 'when-active';
 /** `popover`：输入框工具条上的触发钮 + 平台浮层（只对 composer-addon 槽合法，design §23.11）。 */
 export type PluginSurfaceLayout = 'page' | 'workspace' | 'panel' | 'inline' | 'popover';
 export type PluginSurfaceLifecycle = 'runtime' | 'management';
+export type PluginSurfaceExecution = 'embedded' | 'isolated';
 export type PluginSettingsPlacement = 'plugin' | 'diagnostics' | 'pane';
 /**
  * 设置弹窗左栏的平台分组（U16）。**平台闭集、不含任何能力名**：插件只能选组，不能起组名；
@@ -144,6 +145,8 @@ export interface PluginSurfaceDeclaration {
   readonly slot: PluginSurfaceSlot;
   readonly layout: PluginSurfaceLayout;
   readonly entry: string;
+  /** 缺省为 isolated；同信任整页界面可声明 embedded，由宿主再次校验来源与运行时贡献。 */
+  readonly execution?: PluginSurfaceExecution | undefined;
   readonly lifecycle: PluginSurfaceLifecycle;
   /** 会话观察面是否只在固定展示会话出现；其他槽不得声明。 */
   readonly conversationVisibility?: 'all' | 'pinned' | undefined;

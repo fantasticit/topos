@@ -26,8 +26,8 @@ const plugin: ToposPluginModule = Object.freeze({
       WIKI_SURFACE.id,
       Object.freeze({
         definition: WIKI_SURFACE,
-        entry: './surface/entry.js',
-        export: 'wikiSurface',
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountPluginSurface',
       }),
     );
     registrar.register('app-action', 'wiki', wikiCommandSource());

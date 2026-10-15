@@ -18,7 +18,7 @@ const capabilities: CapabilityRow[] = Array.from({ length: 18 }, (_, index) => (
 createRoot(document.getElementById('root') as HTMLElement).render(
   <div className={shell.stage} style={{ height: '100vh' }}>
     <main className={shell.body} data-plugin-scroll="true">
-      <PluginsPane capabilities={capabilities} defaultTab="plugins" />
+      <PluginsPane capabilities={capabilities} onSetCapabilityEnabled={() => undefined} />
     </main>
   </div>,
 );

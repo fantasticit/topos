@@ -141,7 +141,8 @@
           "slot": "route",
           "layout": "page",
           "lifecycle": "runtime",
-          "entry": "dist/surface-app/index.html"
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded"
         },
         {
           "id": "member-cards",
@@ -256,7 +257,7 @@
     "**/*.css"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

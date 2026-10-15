@@ -88,8 +88,8 @@ const plugin: ToposPluginModule = Object.freeze({
       SKILL_SURFACE.id,
       Object.freeze({
         definition: SKILL_SURFACE,
-        entry: './surface/entry.js',
-        export: 'skillSurface',
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountPluginSurface',
       }),
     );
     registrar.register(

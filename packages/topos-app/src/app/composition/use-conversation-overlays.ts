@@ -23,7 +23,7 @@ export function useConversationOverlays(
 ) {
   const pinned = current?.presentation?.pinned === true;
   return useMemo(() => {
-    // 「插件」页缺省落在「插件」页签（AppPanes 的 defaultTab）。
+    // 「插件」页直接呈现插件组，不再经过单项页签。
     const onManagePlugins = () => dispatch({ type: 'route', route: 'plugins' });
     return {
       surfaces: conversationOverlaySurfaces(catalog, pinned),

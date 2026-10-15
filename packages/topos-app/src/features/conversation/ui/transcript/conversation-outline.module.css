@@ -115,3 +115,10 @@
   visibility: visible;
   opacity: 1;
 }
+
+/* 内容轴外没有完整轨道时，目录让位给正文；它不能靠单侧留白把主阅读轴推歪。 */
+@container (max-width: 1040px) {
+  .outline {
+    display: none;
+  }
+}

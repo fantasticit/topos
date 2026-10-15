@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S-APP-37 侧栏页脚位置稳定</title>
+    <style>
+      :root { color-scheme:light; --page:#f5f5f7; --side:#e9eaed; --text:#171923; --muted:#666b78; --active:#d1d3d7; --line:#d7d9de; --guide:#1677ff; }
+      html[data-theme='dark'] { color-scheme:dark; --page:#111215; --side:#202126; --text:#f4f4f5; --muted:#a4a7b0; --active:#36383f; --line:#3a3c44; --guide:#61a5ff; }
+      * { box-sizing:border-box; }
+      body { margin:0; background:#000; color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif; }
+      main { width:min(1080px,calc(100vw - 48px)); margin:24px auto; padding:36px; border-radius:24px; background:var(--page); }
+      h1 { margin:0 0 8px; font-size:26px; }
+      .lead { margin:0 0 28px; color:var(--muted); }
+      .comparison { display:grid; grid-template-columns:1fr 1fr; gap:28px; }
+      section { min-width:0; }
+      h2 { margin:0 0 12px; font-size:16px; }
+      .sidebar { position:relative; display:grid; grid-template-rows:auto auto minmax(0,1fr) auto; height:460px; padding:16px 10px 10px; border:1px solid var(--line); border-radius:18px; background:var(--side); }
+      .brand { padding:4px 10px 20px; font-size:20px; font-weight:750; }
+      .nav { display:grid; gap:2px; }
+      .item { display:flex; align-items:center; gap:10px; height:36px; padding:0 10px; border-radius:10px; color:var(--muted); }
+      .item.active { background:var(--active); color:var(--text); font-weight:600; }
+      .icon { width:16px; flex:none; text-align:center; }
+      .tasks { align-self:start; padding:22px 10px 0; color:var(--muted); font-size:13px; }
+      .footer { border-top:1px solid var(--line); padding-top:8px; }
+      .footer .item { width:100%; color:var(--text); }
+      .guide { position:absolute; right:10px; bottom:45px; left:10px; border-top:1px dashed var(--guide); color:var(--guide); font-size:11px; line-height:22px; text-align:right; }
+      @media (max-width:720px) { main{width:100vw;min-height:100vh;margin:0;border-radius:0;padding:28px 20px}.comparison{grid-template-columns:1fr}.lead{margin-bottom:24px} }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>侧栏页脚位置稳定</h1>
+      <p class="lead">切换宿主页与插件页时，设置入口复用同一导航几何，并固定在侧栏底部。</p>
+      <div class="comparison">
+        <section>
+          <h2>插件目录</h2>
+          <div class="sidebar">
+            <div class="brand">小搭</div>
+            <div class="nav"><div class="item"><span class="icon">＋</span>新建任务</div><div class="item active"><span class="icon">▦</span>插件</div><div class="item"><span class="icon">✦</span>技能</div><div class="item"><span class="icon">•••</span>更多</div></div>
+            <div class="tasks">工作区 (1) · 任务 (5)</div>
+            <div class="footer"><div class="item"><span class="icon">⚙</span>设置</div></div>
+            <div class="guide">相同底线与 36px 命中区</div>
+          </div>
+        </section>
+        <section>
+          <h2>我的文件</h2>
+          <div class="sidebar">
+            <div class="brand">小搭</div>
+            <div class="nav"><div class="item"><span class="icon">＋</span>新建任务</div><div class="item active"><span class="icon">▤</span>我的文件</div><div class="item"><span class="icon">▦</span>插件</div><div class="item"><span class="icon">✦</span>技能</div></div>
+            <div class="tasks">工作区 (1) · 任务 (5)</div>
+            <div class="footer"><div class="item"><span class="icon">⚙</span>设置</div></div>
+            <div class="guide">相同底线与 36px 命中区</div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light';</script>
+  </body>
+</html>

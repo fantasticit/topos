@@ -139,7 +139,7 @@
           "entry": "dist/surface-app/index.html",
           "lifecycle": "runtime",
           "navPlacement": "primary",
-          "order": 100
+          "order": 0
         }
       ],
       "appActions": [],

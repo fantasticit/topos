@@ -51,9 +51,21 @@ const KEYS: Readonly<Record<string, string>> = {
 
 const PLUGINS = [
   ...[
-    { id: '@fixture/reviewer', route: 'reviewer', title: '审阅管理', icon: 'users-three' },
-    { id: '@fixture/reader', route: 'reader', title: '资料阅读', icon: 'book-open' },
-    { id: '@fixture/scheduler', route: 'planner', title: '计划管理', icon: 'clipboard-text' },
+    {
+      id: '@fixture/reviewer',
+      route: 'reviewer',
+      title: '审阅管理',
+      icon: 'users-three',
+      order: 10,
+    },
+    { id: '@fixture/reader', route: 'reader', title: '资料阅读', icon: 'book-open', order: 20 },
+    {
+      id: '@fixture/scheduler',
+      route: 'planner',
+      title: '计划管理',
+      icon: 'clipboard-text',
+      order: 30,
+    },
   ].map((plugin) => ({
     id: plugin.id,
     version: '1.0.0',
@@ -76,6 +88,12 @@ const PLUGINS = [
         slot: 'route',
         layout: 'page',
         lifecycle: 'runtime',
+        /*
+         * 声明为一级入口：缺省入口聚合进「更多」菜单、菜单未打开时不在 DOM 里，
+         * 这一页量的是「首帧就画出来的入口」，所以三个都占一级。
+         */
+        navPlacement: 'primary',
+        order: plugin.order,
       },
     ],
   })),

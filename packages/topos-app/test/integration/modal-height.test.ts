@@ -52,4 +52,15 @@ describe('公共对话框的视口边界', () => {
     expect(body).toContain('margin-inline-end: calc(var(--modal-body-inline-end) * -1)');
     expect(body).toMatch(/padding-inline-end:\s*var\(--modal-body-inline-end\)/u);
   });
+
+  it('正文复用弹窗容器的表面，不读取宿主根主题变量', () => {
+    const marker = MODAL_CSS.indexOf('正文不另画表面');
+    const selector = MODAL_CSS.indexOf('.ant-modal-body', marker);
+    const open = MODAL_CSS.indexOf('{', selector);
+    const surfaceRule = MODAL_CSS.slice(open + 1, MODAL_CSS.indexOf('}', open));
+
+    expect(marker).toBeGreaterThanOrEqual(0);
+    expect(surfaceRule).toMatch(/background:\s*transparent/u);
+    expect(surfaceRule).not.toContain('var(--card)');
+  });
 });

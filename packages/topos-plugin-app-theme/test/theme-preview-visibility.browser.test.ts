@@ -2,13 +2,68 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import react from '@vitejs/plugin-react';
-import { chromium } from 'playwright';
+import { chromium, type Page } from 'playwright';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-it('主题列表只为视口附近的卡片挂载完整壁纸', async () => {
+interface HoverFrame {
+  readonly card: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
+  readonly grid: { readonly scrollWidth: number; readonly scrollHeight: number };
+  readonly overflowEffect: string;
+}
+
+async function hoverFrameOf(page: Page, id: string): Promise<HoverFrame> {
+  return page.locator(`[data-theme-option="${id}"]`).evaluate((option) => {
+    const card = option.closest('.theme-card');
+    const grid = option.closest('[data-theme-catalog]');
+    if (!(card instanceof HTMLElement) || !(grid instanceof HTMLElement)) {
+      throw new Error('主题卡片或主题网格不存在');
+    }
+    const frame = card.getBoundingClientRect();
+    const optionStyle = getComputedStyle(option);
+    const cardStyle = getComputedStyle(card);
+    return {
+      card: { x: frame.x, y: frame.y, width: frame.width, height: frame.height },
+      grid: { scrollWidth: grid.scrollWidth, scrollHeight: grid.scrollHeight },
+      overflowEffect: [
+        cardStyle.boxShadow,
+        cardStyle.transform,
+        optionStyle.boxShadow,
+        optionStyle.transform,
+      ].join('|'),
+    };
+  });
+}
+
+async function expectStableHover(page: Page, id: string): Promise<void> {
+  const option = page.locator(`[data-theme-option="${id}"]`);
+  await option.scrollIntoViewIfNeeded();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+  const before = await hoverFrameOf(page, id);
+  await option.hover();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+  expect(await hoverFrameOf(page, id)).toEqual(before);
+  await page.mouse.move(0, 0);
+}
+
+it('主题列表按需加载预览且悬停不改变卡片几何与滚动范围', async () => {
   const server = await createServer({
     root,
     configFile: false,
@@ -35,6 +90,7 @@ it('主题列表只为视口附近的卡片挂载完整壁纸', async () => {
       );
     expect(initial).toBeGreaterThan(0);
     expect(initial).toBeLessThan(80);
+    await expectStableHover(page, 'user-0');
 
     await last.scrollIntoViewIfNeeded();
     await page.waitForFunction(() => {
@@ -42,6 +98,7 @@ it('主题列表只为视口附近的卡片挂载完整壁纸', async () => {
       const final = document.querySelector<HTMLElement>('[data-theme-preview="user-79"]');
       return first?.style.backgroundImage === '' && final?.style.backgroundImage !== '';
     });
+    await expectStableHover(page, 'user-79');
     expect(await page.getByText(`主题 ${'很长的名称'.repeat(24)}`).isVisible()).toBe(true);
   } finally {
     await browser.close();

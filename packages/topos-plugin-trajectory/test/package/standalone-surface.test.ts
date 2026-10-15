@@ -13,6 +13,7 @@ const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'),
           readonly id: string;
           readonly slot: string;
           readonly entry: string;
+          readonly execution: string;
         },
       ];
     };
@@ -20,16 +21,18 @@ const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'),
 };
 
 describe('轨迹独立界面', () => {
-  it('manifest 声明通用会话观察槽和插件自有 HTML', () => {
+  it('manifest 声明通用会话观察槽和插件自有嵌入式产物', () => {
     expect(manifest.toposPlugin.protocol).toBe('1.1');
     expect(manifest.toposPlugin.declares.surfaces).toEqual([
       expect.objectContaining({
         id: 'trajectory',
         slot: 'conversation-overlay',
-        entry: 'dist/surface-app/index.html',
+        entry: 'dist/surface-app/embedded.js',
+        execution: 'embedded',
       }),
     ]);
     expect(manifest.scripts.build).toContain('vite build');
+    expect(manifest.scripts.build).toContain('--mode embedded');
   });
 
   it('浏览器入口只经通用 UI API 与平台通信', () => {
