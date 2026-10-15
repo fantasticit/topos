@@ -1,0 +1,201 @@
+{
+  "name": "@topos/plugin-calendar",
+  "version": "0.0.1",
+  "description": "Topos 个人日历插件：事项、AI 工具、页面与提醒",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "import": "./dist/node/index.js"
+    },
+    "./surface/*.js": {
+      "types": "./dist/surface/*.d.ts",
+      "import": "./dist/surface/*.js"
+    },
+    "./surface/ui/calendar.module.css": "./dist/surface/ui/calendar.module.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src test --ext .ts,.tsx,.css --max-warnings=0"
+  },
+  "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
+    "@topos/core": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "antd": "^6.6.0",
+    "dayjs": "^1.11.11",
+    "imapflow": "2.0.0",
+    "node-ical": "^0.27.2",
+    "react": "19.2.8",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/plugin-assistant-channels": "workspace:*",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.2.0",
+    "@types/node": "^22.7.4",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitest/coverage-v8": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2",
+    "eslint-plugin-topos": "workspace:*",
+    "jsdom": "^26.0.0",
+    "react-dom": "19.2.8",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2",
+    "vite": "^6.0.3",
+    "@topos/plugin-contract": "workspace:*"
+  },
+  "toposPlugin": {
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "icon": {
+        "kind": "symbol",
+        "name": "calendar"
+      },
+      "title": "日历",
+      "description": "管理个人事项、会议日历与提醒。",
+      "requires": [],
+      "modelSlots": [],
+      "defaultEnabled": true,
+      "dependencies": [
+        {
+          "range": "^0.0.1",
+          "required": true,
+          "id": "@topos/plugin-assistant-channels"
+        }
+      ],
+      "key": "calendar"
+    },
+    "protocol": "1.7",
+    "declares": {
+      "surfaces": [
+        {
+          "id": "calendar",
+          "navPlacement": "primary",
+          "layout": "page",
+          "title": "日历",
+          "slot": "route",
+          "execution": "embedded",
+          "lifecycle": "runtime",
+          "icon": "calendar-clock",
+          "entry": "dist/surface-app/embedded.js",
+          "order": 40
+        },
+        {
+          "title": "事项提醒",
+          "icon": "bell",
+          "slot": "app-feedback",
+          "execution": "embedded",
+          "entry": "dist/surface-app/embedded.js",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "id": "calendar-reminders"
+        }
+      ],
+      "controls": [
+        "calendar.list",
+        "calendar.save",
+        "calendar.remove",
+        "calendar.reminders",
+        "calendar.receipt",
+        "calendar.sync.status",
+        "calendar.sync.connect",
+        "calendar.sync.disconnect",
+        "calendar.sync.now"
+      ],
+      "backgroundServices": [
+        {
+          "id": "calendar-sync"
+        }
+      ],
+      "tools": [
+        {
+          "title": "读取日历",
+          "id": "calendar_list",
+          "icon": {
+            "kind": "symbol",
+            "name": "calendar"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "tone": "blue",
+            "version": 1
+          }
+        },
+        {
+          "title": "保存事项",
+          "id": "calendar_save",
+          "icon": {
+            "kind": "symbol",
+            "name": "calendar"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "tone": "blue",
+            "version": 1
+          }
+        },
+        {
+          "title": "删除事项",
+          "id": "calendar_remove",
+          "icon": {
+            "kind": "symbol",
+            "name": "calendar"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "tone": "blue",
+            "version": 1
+          }
+        }
+      ],
+      "prompts": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "providedSlots": [],
+      "consumedSlots": [],
+      "cliCommands": []
+    }
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api",
+      "@topos/plugin-assistant-channels",
+      "imapflow",
+      "node-ical"
+    ]
+  }
+}

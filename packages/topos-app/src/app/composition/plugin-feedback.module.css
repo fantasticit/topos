@@ -1,0 +1,9 @@
+.feedback {
+  flex: 0 0 auto;
+  min-height: 0;
+  width: 100%;
+}
+
+.feedback > :only-child {
+  min-height: 0;
+}

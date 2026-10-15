@@ -735,3 +735,22 @@ describe('插件键编码', () => {
     expect(pluginIdOf(pluginKeyOf('@scope/a-b'))).toBe('@scope/a-b');
   });
 });
+
+it('运行期反馈界面可以独立于当前路由声明', () => {
+  const source = JSON.parse(manifest());
+  source.toposPlugin.protocol = '1.7';
+  source.toposPlugin.declares.surfaces = [
+    {
+      id: 'feedback',
+      title: '运行反馈',
+      icon: 'bell',
+      slot: 'app-feedback',
+      layout: 'inline',
+      entry: 'dist/feedback.js',
+      execution: 'embedded',
+      lifecycle: 'runtime',
+    },
+  ];
+  const parsed = parseToposPluginManifest(JSON.stringify(source));
+  expect(parsed.declares.surfaces).toMatchObject([{ id: 'feedback', slot: 'app-feedback' }]);
+});

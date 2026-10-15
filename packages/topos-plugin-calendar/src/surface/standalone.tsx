@@ -1,0 +1,110 @@
+import { ConfigProvider } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
+import { createRoot } from 'react-dom/client';
+import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { calendarSurface } from './entry.js';
+import { CalendarReminders } from './ui/CalendarReminders.js';
+import { calendarNavigation } from './model/navigation.js';
+
+const notifications = {
+  async deliver(payload: { title: string; body: string }) {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+      return false;
+    }
+    new Notification(payload.title, { body: payload.body });
+    return true;
+  },
+  async requestPermission() {
+    return (
+      typeof Notification !== 'undefined' && (await Notification.requestPermission()) === 'granted'
+    );
+  },
+};
+
+export async function mountCalendarRemindersSurface(
+  element: HTMLElement,
+  providedClient?: PluginSurfaceClient,
+) {
+  const client = providedClient ?? (await connectPluginSurface('calendar-reminders'));
+  const root = createRoot(element);
+  const bridge = {
+    call: (method: string, params?: Record<string, unknown>) => client.callControl(method, params),
+  };
+  const navigation = (await client.call('navigation.targets')) as {
+    targets?: Record<string, string>;
+  };
+  root.render(
+    <ConfigProvider locale={zhCN}>
+      <CalendarReminders
+        bridge={bridge}
+        notifications={notifications}
+        onOpen={(item) => {
+          if (item !== undefined) {
+            calendarNavigation.open(item.date);
+          }
+          const handle = navigation.targets?.calendar;
+          if (handle !== undefined) {
+            void client.call('navigation.open', { handle });
+          }
+        }}
+      />
+    </ConfigProvider>,
+  );
+  return () => {
+    root.unmount();
+    if (providedClient === undefined) {
+      client.close();
+    }
+  };
+}
+
+export async function mountPluginSurface(
+  element: HTMLElement,
+  providedClient?: PluginSurfaceClient,
+) {
+  const client = providedClient ?? (await connectPluginSurface('calendar'));
+  const root = createRoot(element);
+  try {
+    const listed = (await client.call('workspace.list')) as {
+      workspaces?: { id: string; name: string }[];
+    };
+    const bridge = {
+      call: (method: string, params?: Record<string, unknown>) =>
+        client.callControl(method, params),
+    };
+    const Page = calendarSurface.Component;
+    root.render(
+      <ConfigProvider locale={zhCN}>
+        <Page
+          active
+          context={{
+            bridge,
+            workspaces: listed.workspaces ?? [],
+            workspaceId: '',
+            models: [],
+            assets: [],
+            summons: [],
+            capabilities: [{ id: 'calendar', enabled: true }],
+            onWorkspace: () => undefined,
+            onConfigureModel: () => undefined,
+            onCompose: (text) => {
+              void client.call('composer.insertText', { text });
+            },
+          }}
+        />
+      </ConfigProvider>,
+    );
+  } catch (error) {
+    root.unmount();
+    if (providedClient === undefined) {
+      client.close();
+    }
+    throw error;
+  }
+  return () => {
+    root.unmount();
+    if (providedClient === undefined) {
+      client.close();
+    }
+  };
+}

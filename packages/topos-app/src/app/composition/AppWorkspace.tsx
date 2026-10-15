@@ -18,6 +18,7 @@ import { LazyAppSettings } from '@/app/composition/lazy-overlays.js';
 import { pluginDiagnosticsSurfacesOf } from '@/app/composition/PluginDiagnosticsSurfaces.js';
 import { ConversationWorkspace } from '@/app/composition/ConversationWorkspace.js';
 import { WorkspaceRoutes } from '@/app/composition/WorkspaceRoutes.js';
+import { PluginFeedback } from '@/app/composition/PluginFeedback.js';
 import {
   composerPlacementOf,
   conversationTaskHandlerOf,
@@ -492,6 +493,12 @@ export function AppWorkspace(props: AppProps) {
               current,
             )}
           >
+            <PluginFeedback
+              catalog={live.pluginCatalog}
+              bridge={bridge}
+              appearance={appearance}
+              onOpenRoute={(route) => dispatch({ type: 'route', route })}
+            />
             <ConversationWorkspace
               {...(pluginRoute.layout === undefined ? {} : { routeLayout: pluginRoute.layout })}
               queuedItems={queue?.items ?? []}
