@@ -11,7 +11,7 @@ afterEach(cleanup);
 const items: readonly SidebarPluginNavItem[] = [
   { id: 'plugin:@fixture/a/files', title: '文件', icon: null, primary: true },
   { id: 'plugin:@fixture/b/agents', title: '智能体', icon: null },
-  { id: 'plugin:@fixture/c/skills', title: '技能', icon: null },
+  { id: 'plugin:@fixture/c/gallery', title: '图集', icon: null },
 ];
 
 function renderNav(props: Partial<Parameters<typeof SidebarPluginNavigation>[0]> = {}) {
@@ -60,12 +60,12 @@ describe('SidebarPluginNavigation', () => {
     const menuItems = await screen.findAllByRole('menuitem');
     expect(menuItems.map((node) => node.getAttribute('data-nav-route'))).toEqual([
       'plugin:@fixture/b/agents',
-      'plugin:@fixture/c/skills',
+      'plugin:@fixture/c/gallery',
     ]);
     expect(more.getAttribute('aria-expanded')).toBe('true');
 
     fireEvent.click(menuItems[1] as HTMLElement);
-    expect(onSelect).toHaveBeenCalledWith('plugin:@fixture/c/skills');
+    expect(onSelect).toHaveBeenCalledWith('plugin:@fixture/c/gallery');
     await waitFor(() => expect(more.getAttribute('aria-expanded')).toBe('false'));
   });
 
