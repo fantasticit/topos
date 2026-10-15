@@ -25,7 +25,7 @@ import type { Tool, ToolContext, ToolInputSchema, ToolResult } from '@topos/core
 export const ARTIFACT_DRAFT_TOOL_NAME = 'artifact_draft';
 
 const SCHEMA: ToolInputSchema = {
-  properties: landingSchemaProperties('草稿'),
+  properties: landingSchemaProperties('草稿', { sourceFile: false }),
   required: ['name', 'contents'],
   type: 'object',
 };
@@ -40,10 +40,8 @@ export function createArtifactDraftTool(options: ArtifactDraftToolOptions): Tool
   const appends = createAppendLedger();
   return {
     description:
-      '写一份中间过程的东西：草稿、脚本、日志、抓下来的原始数据。落在哪儿由运行时决定，' +
-      '你只需要给名字与内容；回话会告诉你它的路径，接着用别的工具读它、跑它。' +
-      '它不是交付物，不进资料库，用户也不会在成果里看到它——最终成果请用 artifact_publish。' +
-      '内容一次说不完就分段：同一个 name 连着调用几次、每次带 append，它们会接成一份。',
+      '写一份中间过程的文件：草稿、脚本、日志、原始数据。给 name 与 contents，' +
+      '结果里返回路径，之后用别的工具读它、跑它。它不进资料库、不是交付物；成果用 artifact_publish。',
     inputSchema: SCHEMA,
     kind: 'write',
     name: ARTIFACT_DRAFT_TOOL_NAME,
@@ -65,9 +63,7 @@ export function createArtifactDraftTool(options: ArtifactDraftToolOptions): Tool
         ok: true,
         output:
           `已写入草稿 ${landed.file.at}（${landed.file.content.byteLength} 字节）。` +
-          `${added === undefined ? '' : '你给的名字没带扩展名，已按内容的格式补上——按上面这个路径读它。'}` +
-          '它是一个普通文件，按这个路径读它、改它、拿命令跑它都可以。' +
-          '它不会进资料库；这份东西如果最后成了交付物，用 artifact_publish 把定稿发出去。',
+          `${added === undefined ? '' : '名字已按内容格式补上扩展名，按上面这个路径读它。'}`,
       };
     },
   };

@@ -57,23 +57,34 @@ import { fieldOf, stringField, toolFailure } from '@topos/core/extension';
  * 把它整个吐进 `contents`，撞上单次输出上限就是截断，截断的 JSON 解析不了，这次调用
  * 整个作废——而且重试必然再次失败，因为那个限制在模型那一侧，不在这里。分段之后每一段
  * 都在上限之内，落点与名字一个字都不用变，路径仍然不在模型手里。
+ *
+ * ## 两件工具的说明文字按各自的事实分开
+ *
+ * 「扩展名可从来源文件补」只对 `artifact_publish` 成立——它有 `path` 这一格；
+ * `artifact_draft` 没有 `path`，共用段里写着"取自带后缀的文件"就是在描述一个不存在的
+ * 入参。`sourceFile` 为真时才加那半句。`contents` 同理：带 `append` 时它是这一段，
+ * 不是整份，写成"完整内容"会让模型在分段时把前几段再抄一遍。
  */
-export function landingSchemaProperties(what: string): ToolInputSchema['properties'] {
+export function landingSchemaProperties(
+  what: string,
+  options: { readonly sourceFile: boolean },
+): ToolInputSchema['properties'] {
+  const fromFile = options.sourceFile ? '内容取自带后缀的文件，或' : '';
   return {
     append: {
-      description:
-        `把这一段接在同名的那份${what}后面，而不是覆盖它（缺省覆盖）。` +
-        '内容一次说不完就分几段写，每段都带上它。',
+      description: `把这一段接在同名的那份${what}后面，而不是覆盖它（缺省覆盖）。分段写时每段都带上它。`,
       type: 'boolean',
     },
-    contents: { description: `${what}的完整内容。`, type: 'string' },
+    contents: {
+      description: `${what}的内容。不带 append 时是整份，带 append 时是这一段。`,
+      type: 'string',
+    },
     name: {
       description:
-        `${what}的名称，可含 / 表示层级（如 report/2024/q1.csv）。不是路径，别带 ..。` +
-        '**扩展名要自己写全**：写了就按你写的原样落盘，一个字不改。' +
-        '没写的话，只有在格式本身已经确定时（内容取自一个带后缀的文件，' +
-        '或者内容是 PNG、PDF 这类认得出的格式）系统才替你补上；' +
-        '文本类一律补不出来，落盘就没有扩展名，界面上也预览不了。',
+        `${what}的名称，可含 / 表示层级（如 report/2024/q1.csv）。不是路径，不带 ..。` +
+        '**扩展名要自己写全**：写了就按你写的原样落盘。' +
+        `没写时只有格式已经确定（${fromFile}内容是 PNG、PDF 这类认得出的格式）才替你补上；` +
+        '文本类一律补不出来。',
       type: 'string',
     },
   };
@@ -121,10 +132,7 @@ export function resolveArtifactTarget(
     const reason = error instanceof ArtifactError ? error.message : messageOf(error);
     return {
       kind: 'rejected',
-      result: toolFailure(
-        'invalid-input',
-        `${reason}。name 是这份东西的名称，不是路径——落在哪个目录由运行时决定，你不必也不能指定。`,
-      ),
+      result: toolFailure('invalid-input', `${reason}。name 是名称，不是路径；目录不由你指定。`),
     };
   }
   return targetAt(context, dir, name);
@@ -277,7 +285,7 @@ export async function landArtifactFile(
   if (contents === undefined) {
     return {
       kind: 'rejected',
-      result: toolFailure('invalid-input', 'contents 必须是字符串（这份东西的完整内容）。'),
+      result: toolFailure('invalid-input', 'contents 必须是字符串。'),
     };
   }
   const flag = appendFlagOf(input);
@@ -365,11 +373,8 @@ export function sourcePathSchemaProperty(): ToolInputSchema['properties'] {
   return {
     path: {
       description:
-        '这份交付物的内容取自一个**已经存在**的工作区文件时，填它的路径' +
-        '（跑命令生成出来的图表、上一步写下的稿子、用户传上来的那一份）。' +
-        '与 contents 二选一：内容在你手上就用 contents，内容已经在盘上就用 path，' +
-        '不必先把文件读出来再发一遍。' +
-        '它只决定内容从哪儿来，交付物叫什么仍然由 name 定、落在哪儿仍由运行时定。',
+        '内容取自一个**已经存在**的工作区文件时填它的路径。与 contents 二选一。' +
+        '它只决定内容从哪儿来，交付物叫什么仍由 name 定。',
       type: 'string',
     },
   };
@@ -514,8 +519,7 @@ function sourceChoiceOf(
     return {
       result: toolFailure(
         'invalid-input',
-        'contents 必须是字符串。收到的不是字符串，本次调用没有落盘、也没有交付任何东西——' +
-          '这不会被当成「这份已经写完了」，请把内容按字符串重新给一次。',
+        'contents 必须是字符串。本次未写入、未交付，请按字符串重新给。',
       ),
     };
   }
@@ -537,9 +541,8 @@ function sourceChoiceOf(
     return {
       result: toolFailure(
         'invalid-input',
-        'path 必须是字符串（那个已经存在的工作区文件的路径）。收到的不是字符串，' +
-          '本次没有落盘、也没有交付任何东西——这不会被当成「这份已经写完了」。' +
-          '内容在你手上的话，改用 contents 直接给。',
+        'path 必须是字符串（已经存在的工作区文件的路径）。本次未写入、未交付；' +
+          '内容在手上就改用 contents。',
       ),
     };
   }
@@ -548,8 +551,7 @@ function sourceChoiceOf(
     return {
       result: toolFailure(
         'invalid-input',
-        'contents 与 path 只能给一个：内容在你手上就用 contents，已经在盘上就用 path。' +
-          '两个都给了，没法知道该以哪一份为准，本次没有落盘、也没有交付任何东西。',
+        'contents 与 path 只能给一个：内容在手上用 contents，已经在盘上用 path。本次未写入、未交付。',
       ),
     };
   }
@@ -557,9 +559,7 @@ function sourceChoiceOf(
     return {
       result: toolFailure(
         'invalid-input',
-        'path 与 append 不能一起给：append 是把这一段接在同名那份后面，而 path 说的是' +
-          '整份内容已经在那个文件里。要分段写就用 contents 一段一段给；' +
-          '要交付一个现成的文件就只给 path。',
+        'path 与 append 不能一起给。分段写用 contents 带 append；交付现成文件只给 path。',
       ),
     };
   }
