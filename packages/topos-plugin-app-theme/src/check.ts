@@ -147,9 +147,7 @@ function heroRefOf(value: unknown): { readonly ref?: string; readonly problem?: 
   }
   if (value.startsWith('data:')) {
     return {
-      problem:
-        'hero 不收 data URL：那几 MB 的 base64 会原样进会话日志，一次换肤就把上下文烧掉。' +
-        '先用 image_generate 画一张（或让用户指一个已有的文件），再把那个路径填进 hero。',
+      problem: 'hero 只收工作区内的图片路径，不收 data URL。',
     };
   }
   if (value.length > MAX_HERO_REF) {

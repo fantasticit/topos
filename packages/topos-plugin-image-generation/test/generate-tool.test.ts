@@ -37,6 +37,9 @@ function stubGenerate(image: ImageBytes): {
   };
 }
 
+/** 只在桌面端成立的指路词；回执里出现任何一个，命令行那一侧的用户就被指去了一个不存在的地方。 */
+const HOST_SHAPED_WORDS = ['「插件」页', '页签', '桌面'];
+
 describe('image_generate', () => {
   it('把生成的字节写进工作区，返回最终落点', async () => {
     workspace = makeWorkspace();
@@ -149,6 +152,8 @@ describe('image_generate', () => {
     expect(result.ok).toBe(false);
     expect(result.code).toBe('command-failed');
     expect(result.output).toContain('429');
+    // 让用户去哪一段是宿主无关的：这件工具命令行与桌面两端都装，不许指到某一端的页面。
+    expect(HOST_SHAPED_WORDS.filter((word) => result.output?.includes(word))).toEqual([]);
   });
 
   it('生成成功但写不进去时如实说图没留下来', async () => {

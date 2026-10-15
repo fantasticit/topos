@@ -106,8 +106,12 @@ describe('壁纸：模型给的是一条引用，不是几 MB 的 base64', () =>
     expect(checked.ok && checked.theme.hero).toBe(null);
   });
 
-  it('模型直接吐一段 data URL 的路被堵死：那是它编不出来的东西，编出来的必然是坏图', () => {
-    expect(problemOf({ ...DRAFT, hero: 'data:image/png;base64,AAAA' })).toContain('image_generate');
+  it('模型直接吐一段 data URL 的路被堵死，且拒绝文本不指向一件可能没装的工具', () => {
+    const problem = problemOf({ ...DRAFT, hero: 'data:image/png;base64,AAAA' });
+
+    // 说清是哪一格、收什么，不教它去调 image_generate——那一块是独立能力，未必装着。
+    expect(problem).toContain('hero');
+    expect(problem).not.toContain('image_generate');
   });
 
   it('不给壁纸是正常的：这一条不是必填', () => {

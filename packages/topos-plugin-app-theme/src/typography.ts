@@ -8,8 +8,8 @@
  *
  * 堆在 `theme_apply` 上的后果不是「参数多了一点」：那一件工具此后同时表达「换一整套
  * 配色」与「把字调大两号」两件事，于是**界面上那一次弹窗与那一条留痕说不出这次是
- * 哪一件**。用户点头的那一刻要知道自己在同意什么，而「agent 想改这个客户端的外观：
- * 主题换成「深海」」与「agent 想把正文字号从 15 调到 18」是两句不同的话。
+ * 哪一件**。用户点头的那一刻要知道自己在同意什么，而「将更改外观：主题换成「深海」」
+ * 与「将更改排版：正文字号从 15 改成 18」是两句不同的话。
  *
  * ## 与主题清单里那个 `typeScale` 的关系
  *
@@ -114,14 +114,14 @@ async function applyTypography(
         `先调 ${THEME_LIST_TOOL_NAME} 看看当前是多少。`,
     );
   }
-  const prompt = promptOf(config, patch.value);
-  if (!(await consented(config, prompt))) {
+  const parts = partsOf(config, patch.value);
+  if (!(await consented(config, `将更改排版：${parts}。确认后界面立即变化。`))) {
     return declined();
   }
   // **只带这次要改的项**：端口的 `write` 是合并的，用户选中的主题与明暗原样留着。
   config.appearance.write(patch.value);
   config.onApplied();
-  return { ok: true, output: `${prompt} 界面已经变了。` };
+  return { ok: true, output: `已生效：${parts}。` };
 }
 
 /** 这次真要写下去的那几格。**一项出问题就整次拒绝**，不做"能改几格算几格"。 */
@@ -205,13 +205,10 @@ function sizeOf(
 }
 
 /**
- * 问用户的那句话。**把现值一起说出来**：用户看得见「从 15 到 18」才判断得了该不该
- * 点头，而一句「agent 想改字号」他只能猜。
+ * 问用户那句话里的清单。**把现值一起说出来**：用户看得见「从 15 到 18」才判断得了
+ * 该不该点头，而一句「想改字号」他只能猜。回执复用同一份清单，只是不再带问句。
  */
-function promptOf(
-  config: AppThemeConfig,
-  patch: Record<string, string | number | boolean>,
-): string {
+function partsOf(config: AppThemeConfig, patch: Record<string, string | number | boolean>): string {
   const current = config.appearance.read() as Record<string, unknown>;
   const parts = Object.entries(patch).map(([key, next]) => {
     const label = LABELS[key] ?? key;
@@ -226,7 +223,7 @@ function promptOf(
       ? `${label}设成 ${String(next)}`
       : `${label}从 ${String(was)} 改成 ${String(next)}`;
   });
-  return `agent 想改这个客户端的排版：${parts.join('，')}。同意之后界面会当场变样。`;
+  return parts.join('，');
 }
 
 /**

@@ -39,6 +39,9 @@ function stubDescribe(answer = '一张猫的照片'): {
   };
 }
 
+/** 只在桌面端成立的指路词；回执里出现任何一个，命令行那一侧的用户就被指去了一个不存在的地方。 */
+const HOST_SHAPED_WORDS = ['「插件」页', '页签', '桌面'];
+
 describe('image_describe', () => {
   it('把文件字节与认出来的媒体类型交给端口，原样回它那段话', async () => {
     workspace = makeWorkspace();
@@ -179,6 +182,8 @@ describe('image_describe', () => {
     // read-failed 会让模型以为是这张图读不出来，转头去换路径重试——那正是要防的。
     expect(result.code).toBe('command-failed');
     expect(result.output).toContain('401');
+    // 让用户去哪一段是宿主无关的：这件工具命令行与桌面两端都装，不许指到某一端的页面。
+    expect(HOST_SHAPED_WORDS.filter((word) => result.output?.includes(word))).toEqual([]);
   });
 
   /**

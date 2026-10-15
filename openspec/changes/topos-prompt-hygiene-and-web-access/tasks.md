@@ -15,7 +15,7 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 ## 2. 提示词节改字（按包分 PR，依赖 1）
 
-- [ ] 2.1 core 八节 + host `05-persona.md`（design §1.3 前九条）
+- [ ] 2.1 core 八节 + host `05-persona.md`（design §1.3 前九条）——host `05-persona.md` 已改（删器官句、引号统一为「」，`prompt-dirs.test.ts` 守着）；core 八节待另一切片
 - [ ] 2.2 work 两节；`51-approval.md` 按代码事实重写
 - [ ] 2.3 wiki、skills、memory（memory 只去硬换行）
 - [ ] 2.4 automation：节改字 + `automation-templates.ts` 全部模板改自足指令、`weekday` 0..6、
@@ -26,8 +26,9 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 - [ ] 2.7 workflow：`{{workflowRoster}}`；工具描述改四标记的真实效力
 - [ ] 2.8 artifact：节改字；`contents` / `name` 描述按 draft / publish 分开；回执压缩
 - [ ] 2.9 context：70 节第二段并入 `blob_read` 截断附注
-- [ ] 2.10 external-agent：反引号、硬换行；`agent` / `project` / `task_id` 参数补描述；
-      授权被拒返回明确失败文本
+- [x] 2.10 external-agent：反引号、硬换行；`agent` / `project` / `task_id` 参数补描述；
+      授权被拒返回明确失败文本（`tools.ts` 在工具返回层包一层 `trackingDenial`，管理器账本不动；
+      另：`conversation-context.ts` 前言按 `mode` 出两句，`message-tools.ts`「宿主审批」改「用户授权」）
 
 ## 3. 工具描述与回执（依赖 1）
 
@@ -45,9 +46,13 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 - [ ] 3.5 wiki：`layout.ts` 缺省 SCHEMA 开头；`wiki_organize` 描述写明判据；`tools.ts:110`
       删「拿不到模型」
 - [ ] 3.6 memory：检索结果行带来源；`scope` 四值解释；`limit` 缺省与截断提示；`:287` 改措辞
-- [ ] 3.7 app-theme、image-*、desktop-pet、mcp、connectors、host：按审查清单逐条
+- [x] 3.7 app-theme、image-*、desktop-pet、mcp、connectors、host：按审查清单逐条
       （回执复用确认问句；「插件页」在命令行宿主下的措辞；`weixin` 附件失败不当用户消息；
-      `connector_send` 描述与包裹文本只留一种说法；MCP `instructions` 并进工具描述）
+      `connector_send` 描述与包裹文本只留一种说法；MCP `instructions` 并进工具描述）- `connector_send` 现住 `@topos/plugin-assistant-channels`。**裁决与清单相反**：产物不会
+      回传到绑定的消息会话（最终答复只带 `tool.result` 上的 `attachments`，`artifact_publish`
+      不产 attachments），因此发文件给对方只有发往 `current` 目标这一条路，描述里删掉了
+      `artifact_publish` 那句；「桌面端确认」改「用户确认」（命令行也装）- `weixin` 附件失败：`InboundMessage` 新增 `systemNote`，正文留空、物化时另起一段 - `budget.ts` 的码仍是 `invalid-input`（见该函数注释：码表里没有「没执行、与参数无关、
+      等一等再来」且不计预算、不终止的码）；文字已改 - desktop-pet 整包已删（`2fbf60a88`），无事可做；`plugin-mcp/result.ts` 无需改动
 
 ## 4. MCP 按需加载（`@topos/plugin-mcp`、两个组合根）
 
@@ -80,7 +85,7 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 - [ ] 6.1 `image_describe` 多图入参与联系表拼图；结果按序号拆回
 - [ ] 6.2 `Read` 对图片：主模型 `inputModalities` 含 `image` 时返回图像块（视 `ToolResult`
       多块支持情况决定做不做，先核实再立任务）
-- [ ] 6.3 删「这是你自己看不到图片时唯一的路」
+- [x] 6.3 删「这是你自己看不到图片时唯一的路」（`describe.ts` 描述重写，`no-prompt-section.test.ts` 钉「不含唯一」）
 
 ## 7. 验收
 

@@ -89,6 +89,17 @@ describe('改得动', () => {
     expect(one.applied).toHaveLength(1);
   });
 
+  it('确认问句不自称 agent，成功回执不复述那一问', async () => {
+    const one = await harness('yes');
+
+    const result = await one.tool.execute({ typeSize: 20 }, WRITABLE);
+
+    expect(one.asked).toHaveLength(1);
+    expect(/agent/iu.test(one.asked[0] ?? '')).toBe(false);
+    expect(result.ok).toBe(true);
+    expect((result.output ?? '').includes(one.asked[0] ?? '')).toBe(false);
+  });
+
   it('只给一项就只改一项——另一项原样留着，端口那一侧是合并写入', async () => {
     const one = await harness('yes');
     await one.tool.execute({ typeSize: 20 }, WRITABLE);

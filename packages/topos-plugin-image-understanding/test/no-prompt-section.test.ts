@@ -58,13 +58,20 @@ describe('图像理解只走工具面', () => {
   it('那几句话落在 image_describe 自己的描述里', () => {
     const text = describedTool();
 
-    // 「你自己看不到图片，这是唯一的路」——不写，模型只会回一句「我看不了图」就停下。
-    expect(text).toMatch(/看不到图片/u);
-    // 「回来的是另一个模型的描述，不是像素级事实」——据它下判断之前先想清楚代价。
-    expect(text).toMatch(/不是像素级事实/u);
+    // 图片会发到外部端点，且只发用户点名的那张——模型不知道这条就会顺手把别的图发出去。
+    expect(text).toMatch(/外部端点/u);
+    expect(text).toMatch(/点名/u);
+    // 结果可能有错漏——据它下判断之前先想清楚代价。
+    expect(text).toMatch(/错漏/u);
     // 具体要看什么就写进 question，别让它泛泛描述一整张图。
     expect(text).toMatch(/question/u);
-    // **这张图会离开这台机器**——模型不知道这条就会顺手把用户机器上别的图发出去。
-    expect(text).toMatch(/离开这台机器/u);
+    // 这不是「唯一的路」：主模型自己能看图时 Read 直接交图，描述里不许再这么说。
+    expect(text).not.toMatch(/唯一/u);
+    // 规则只说一遍：描述里讲过的边界，参数说明不再重复。
+    const tool = createDescribeTool(async () => '');
+    const pathDescription = String(
+      (tool.inputSchema.properties?.path as { description?: string } | undefined)?.description,
+    );
+    expect(pathDescription).not.toMatch(/外部端点|点名/u);
   });
 });

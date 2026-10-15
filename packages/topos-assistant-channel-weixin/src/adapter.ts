@@ -147,6 +147,9 @@ function sender(fetcher: typeof fetch, context: ConnectorAdapterContext | undefi
   };
   return send;
 }
+const ATTACHMENTS_LOST_NOTE =
+  '（系统说明：对方发来的附件没有下载成功，本条消息不含附件内容。请告知对方重新发送。）';
+
 async function messageOf(
   raw: unknown,
   context: ConnectorAdapterContext | undefined,
@@ -182,11 +185,9 @@ async function messageOf(
   const mediaReceived = items.some((rawItem) =>
     [2, 3, 4, 5].includes(Number(objectOf(rawItem).type)),
   );
-  const content =
-    text === '' && mediaReceived && attachments.length === 0
-      ? '收到的附件未能下载，请重新发送或改用桌面端上传。'
-      : text;
-  if (content === '' && attachments.length === 0) {
+  // 附件没下载成功不是对方说的话：正文留空，另以系统说明交代，模型才不会把提示当成对方的请求。
+  const attachmentsLost = mediaReceived && attachments.length === 0;
+  if (text === '' && attachments.length === 0 && !attachmentsLost) {
     return [];
   }
   return [
@@ -194,8 +195,9 @@ async function messageOf(
       id: String(value.message_id),
       sender: value.from_user_id,
       conversation: value.from_user_id,
-      text: content,
+      text,
       ...(attachments.length === 0 ? {} : { attachments }),
+      ...(attachmentsLost ? { systemNote: ATTACHMENTS_LOST_NOTE } : {}),
       group: false,
       ...(typeof value.context_token === 'string' ? { context: value.context_token } : {}),
       ...(typeof value.create_time_ms === 'number' ? { receivedAt: value.create_time_ms } : {}),

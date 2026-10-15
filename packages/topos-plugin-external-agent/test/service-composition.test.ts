@@ -9,7 +9,7 @@ import type {
 import { workRootOf, type WorkStore } from '@topos/plugin-work';
 import { createExternalService } from '@/service.js';
 import type { ExternalTask, TaskEvent } from '@/task-types.js';
-import { CONVERSATION_CONTEXT_INSTRUCTION } from '@/conversation-context.js';
+import { conversationContextInstruction } from '@/conversation-context.js';
 import { updateIncrementalContext } from '@/config.js';
 import { scopeKey, workspacePrefix } from '@/scope.js';
 import { managerFixture } from '@test/manager-fixture.js';
@@ -198,7 +198,7 @@ describe('对话上下文快照', () => {
     const second = await prompt(running, '继续', 'unknown');
 
     expect(first.prompt).toBe('继续');
-    expect(second.prompt).toContain(CONVERSATION_CONTEXT_INSTRUCTION);
+    expect(second.prompt).toContain(conversationContextInstruction('rebuild'));
     expect(second.prompt).toContain('改成蓝色');
   });
 });
