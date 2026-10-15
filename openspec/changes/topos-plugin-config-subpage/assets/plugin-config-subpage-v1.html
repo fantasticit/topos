@@ -55,7 +55,7 @@
       const screen = q.get('screen') || 'list';
       const nav = (items, active) => items.map(([t]) => `<div class="nav" data-active="${t === active}"><i></i>${t}</div>`).join('');
       const side = (items, active, extra = '') => `<aside class="side">${nav(items, active)}<div class="gap"></div>${extra}</aside>`;
-      const after = [['新建任务'],['我的文件'],['技能'],['定时任务'],['智能体'],['插件']];
+      const after = [['新建任务'],['我的文件'],['插件'],['技能'],['智能体'],['定时任务']];
       const before = [['新建任务'],['我的文件'],['技能'],['插件'],['更多']];
       const rows = `
         <div class="row"><span class="icon">助</span><div><div class="title">消息助理</div><div class="desc">通过外部消息通道接收任务，并把结果回传给对方。</div><div class="meta">已启用，但尚未连接任何消息通道</div></div><div class="actions"><span class="switch"></span><button>配置</button></div></div>

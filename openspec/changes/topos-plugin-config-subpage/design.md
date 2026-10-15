@@ -9,12 +9,12 @@
 
 ### 0.1 四个 surface
 
-| 屏 | 插件包 | surface id | slot | layout | execution | lifecycle | navPlacement |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 消息助理 | `@topos/plugin-assistant-channels` | `assistants` | route | page | embedded | runtime | 无（进「更多」） |
-| MCP 服务 | `@topos/plugin-mcp` | `mcp` | route | page | embedded | runtime | 无 |
-| 知识库 | `@topos/plugin-wiki` | `wiki` | route | page | embedded | runtime | 无 |
-| Agent 运行时 | `@topos/plugin-external-agent`（`git grep` 确认） | `agent-runtimes` | route | page | embedded | runtime | 无 |
+| 屏           | 插件包                                            | surface id       | slot  | layout | execution | lifecycle | navPlacement     |
+| ------------ | ------------------------------------------------- | ---------------- | ----- | ------ | --------- | --------- | ---------------- |
+| 消息助理     | `@topos/plugin-assistant-channels`                | `assistants`     | route | page   | embedded  | runtime   | 无（进「更多」） |
+| MCP 服务     | `@topos/plugin-mcp`                               | `mcp`            | route | page   | embedded  | runtime   | 无               |
+| 知识库       | `@topos/plugin-wiki`                              | `wiki`           | route | page   | embedded  | runtime   | 无               |
+| Agent 运行时 | `@topos/plugin-external-agent`（`git grep` 确认） | `agent-runtimes` | route | page   | embedded  | runtime   | 无               |
 
 另两个保留的页面：定时任务（`@topos/plugin-automation`，`automation`）、智能体（`@topos/plugin-team`，
 `agent-collaboration`），同为 route/page/embedded/runtime，无 navPlacement。
@@ -57,8 +57,14 @@
 四个界面从 `slot: 'route'` 改为：
 
 ```json
-{ "slot": "settings", "settingsPlacement": "plugin", "layout": "page",
-  "lifecycle": "runtime", "execution": "embedded", "entry": "dist/surface-app/embedded.js" }
+{
+  "slot": "settings",
+  "settingsPlacement": "plugin",
+  "layout": "page",
+  "lifecycle": "runtime",
+  "execution": "embedded",
+  "entry": "dist/surface-app/embedded.js"
+}
 ```
 
 - 「不进侧栏」不需要任何新字段：侧栏只投影 route 槽（`activeCatalogSurfaces(catalog, 'route')`），
@@ -81,7 +87,7 @@
   1. 工作栏左侧「‹ 插件」按钮；
   2. 面包屑「插件 / 消息助理」中的「插件」可点；
   3. 再次点击侧栏「插件」。
-  **Esc 不返回**：二级页里是插件自己的表单，Esc 经常属于输入框或其内部弹层，抢它会丢编辑。
+     **Esc 不返回**：二级页里是插件自己的表单，Esc 经常属于输入框或其内部弹层，抢它会丢编辑。
 - **标题栏**：沿用 `AppWorkbar` 的唯一标题实现（不另画 `<h1>`）；二级页时工作栏 leading 为返回按钮，
   标题位为面包屑，当前段加粗。窄窗口只留返回图标，面包屑当前段保留。
 - **焦点**：下钻后焦点移到二级页容器；返回后焦点回到触发它的那张卡片的「配置」按钮（与现有
@@ -97,12 +103,12 @@
 
 ### 裁决 3：卡片上只留一个「配置」按钮
 
-| 卡片的插件 | 有模型槽 | 有 plugin-settings surface | 「配置」打开的二级页 |
-| --- | --- | --- | --- |
-| 图像生成 | 是 | 否 | 只有「模型」一节 |
-| MCP 服务 | 否 | 是 | 只有插件内容 |
-| 假设两者都有 | 是 | 是 | 「模型」在上，插件内容在下 |
-| 工作项 | 否 | 否 | 无按钮 |
+| 卡片的插件   | 有模型槽 | 有 plugin-settings surface | 「配置」打开的二级页       |
+| ------------ | -------- | -------------------------- | -------------------------- |
+| 图像生成     | 是       | 否                         | 只有「模型」一节           |
+| MCP 服务     | 否       | 是                         | 只有插件内容               |
+| 假设两者都有 | 是       | 是                         | 「模型」在上，插件内容在下 |
+| 工作项       | 否       | 否                         | 无按钮                     |
 
 - 按钮文案统一为「配置」；不再出现「配置模型」「查看模型配置」「打开设置」三种说法。
   只读态（`onSetModel` 未提供）仍进入同一二级页，其中的选择器禁用。
@@ -145,12 +151,24 @@
   解决的是「多」，代价是把可见性拿走；两项日常页面藏在一次点击之后，没有任何收益。
 - 做法不是给平台加「少于 N 项就平铺」这类阈值（阈值是新的平台特判），而是走既有的唯一通道：
   `@topos/plugin-automation` 与 `@topos/plugin-team` 在各自清单为这两个 surface 声明
-  `navPlacement: 'primary'` + `order`（建议 200、300；已有 0 与 100，发行门禁
+  `navPlacement: 'primary'` + `order`（**智能体 200、定时任务 300**，见裁决 8；已有 0 与 100，发行门禁
   `primary-navigation-orders.test.ts` 要求全局唯一）。这正是 §23.34 v2 对「我的文件」的同一做法。
 - 于是缺省 route surface 为零，既有规则「没有缺省页面时不显示『更多』」自动生效。
   `SidebarPluginNavigation` 保留为未来第三方/新增插件的通用溢出机制，**本 change 不动它**，
   从而与并行的 `fix/sidebar-more-menu`（箭头与溢出样式）零文件冲突。
-- 侧栏结果：新建任务 / 我的文件 / 技能 / 定时任务 / 智能体 / 插件，共六行；变更前是五行加一个六项浮层。
+- 侧栏结果（用户 2026-10-15 裁决，见裁决 8）：新建任务 / 我的文件 / 插件 / 技能 / 智能体 / 定时任务，共六行；变更前是五行加一个六项浮层。
+
+### 裁决 8：用户 2026-10-15 对初稿的三条裁决
+
+1. **Esc 不返回**：二级页里按 Esc 不回到插件列表，维持裁决 2。
+2. **无可配置项的插件**照常占一行，不显示「配置」按钮，维持裁决 3。
+3. **侧栏一级入口顺序**：新建任务 · 我的文件 · 插件 · 技能 · 智能体 · 定时任务（初稿是「插件」在最后、定时任务在智能体前）。
+   - 既有机制：「新建任务」是平台固定首行；插件声明 `navPlacement: 'primary'` 的入口按 `order` 升序（文件 0、技能 100）；
+     平台自有的「插件」（`PRIMARY_NAV`）此前无条件排在所有插件一级入口之后。
+   - 做法：平台自有一级入口也拥有一个 `order`（`nav.ts` 的 `PRIMARY_NAV_ORDER`，「插件」为 50），与插件声明的
+     `order` **处于同一数轴**，侧栏与命令面板「前往」组按这根数轴合并排序，不写任何插件特判。
+     于是 文件 0 < 插件 50 < 技能 100 < 智能体 200 < 定时任务 300。
+   - `primary-navigation-orders` 门禁要求插件之间 order 唯一；50 这个平台位置由 `nav.ts` 持有，插件声明不得占用（用例守）。
 
 ## 2. UX 初稿（S-APP-38，v1，2026-10-15，状态：初稿／待确认）
 
@@ -199,29 +217,29 @@
 
 ### 2.5 交互约定
 
-| 项 | 约定 |
-| --- | --- |
-| 入口 | 插件页卡片「配置」；程序入口 `platform-route:plugin-config:<pluginId>` |
-| 主流程 | 点「配置」→ 正文切为二级页 → 在插件内容里完成配置 → 返回列表 |
-| 取消／返回 | 「‹ 插件」、面包屑「插件」、侧栏「插件」；Esc 不返回（见裁决 2） |
-| 加载 | 二级页显示与现有插件页相同的加载占位；超时走既有 `SURFACE_LOAD_TIMEOUT_MS` 失败态 |
-| 失败 | 插件界面加载失败：二级页内出现失败说明与「重试」，返回路径不受影响 |
-| 禁用 | 插件未启用：「配置」禁用，说明「启用该插件后才能配置」 |
-| 只读 | 无模型写权限：「模型」一节选择器禁用，说明原因 |
-| 权限范围 | 不变；embedded / isolated 各自既有信任模型不变（§23.30） |
-| 破坏性操作 | 本 change 不新增；插件内部的删除确认仍由插件自己负责 |
-| 动效 | 列表 ↔ 二级页切换：淡入 + 8px 位移，160ms 内；`prefers-reduced-motion` 取消位移与淡入，直接切换。三帧：列表 / 过渡中 / 二级页 |
-| 状态判据 | 「是否可配置」只看一处：有无 `models` 或 plugin-settings surface；不靠颜色区分 |
+| 项         | 约定                                                                                                                          |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 入口       | 插件页卡片「配置」；程序入口 `platform-route:plugin-config:<pluginId>`                                                        |
+| 主流程     | 点「配置」→ 正文切为二级页 → 在插件内容里完成配置 → 返回列表                                                                  |
+| 取消／返回 | 「‹ 插件」、面包屑「插件」、侧栏「插件」；Esc 不返回（见裁决 2）                                                              |
+| 加载       | 二级页显示与现有插件页相同的加载占位；超时走既有 `SURFACE_LOAD_TIMEOUT_MS` 失败态                                             |
+| 失败       | 插件界面加载失败：二级页内出现失败说明与「重试」，返回路径不受影响                                                            |
+| 禁用       | 插件未启用：「配置」禁用，说明「启用该插件后才能配置」                                                                        |
+| 只读       | 无模型写权限：「模型」一节选择器禁用，说明原因                                                                                |
+| 权限范围   | 不变；embedded / isolated 各自既有信任模型不变（§23.30）                                                                      |
+| 破坏性操作 | 本 change 不新增；插件内部的删除确认仍由插件自己负责                                                                          |
+| 动效       | 列表 ↔ 二级页切换：淡入 + 8px 位移，160ms 内；`prefers-reduced-motion` 取消位移与淡入，直接切换。三帧：列表 / 过渡中 / 二级页 |
+| 状态判据   | 「是否可配置」只看一处：有无 `models` 或 plugin-settings surface；不靠颜色区分                                                |
 
 ### 2.6 验收映射
 
-| 屏幕 | 行为场景（见 `specs/plugin-config-subpage/spec.md`） | 主题／窗口 |
-| --- | --- | --- |
-| A | 卡片只在可配置时出「配置」；同一插件不出两张卡 | 亮／暗 |
-| B、C | 下钻不弹窗、返回三条路径、标题栏单一实现 | 亮／暗 |
-| D | 仅模型槽的插件进入只含「模型」一节的二级页 | 亮 |
-| E、F | 窄窗口返回按钮与动作区折行 | 亮／暗，390px，长标题 |
-| G | 「更多」随缺省页面清零而消失 | 亮／暗 |
+| 屏幕 | 行为场景（见 `specs/plugin-config-subpage/spec.md`） | 主题／窗口            |
+| ---- | ---------------------------------------------------- | --------------------- |
+| A    | 卡片只在可配置时出「配置」；同一插件不出两张卡       | 亮／暗                |
+| B、C | 下钻不弹窗、返回三条路径、标题栏单一实现             | 亮／暗                |
+| D    | 仅模型槽的插件进入只含「模型」一节的二级页           | 亮                    |
+| E、F | 窄窗口返回按钮与动作区折行                           | 亮／暗，390px，长标题 |
+| G    | 「更多」随缺省页面清零而消失                         | 亮／暗                |
 
 键盘：「配置」按钮可聚焦；下钻后焦点入二级页，返回后回到触发按钮。
 
