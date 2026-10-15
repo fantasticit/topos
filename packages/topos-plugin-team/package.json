@@ -142,7 +142,9 @@
           "layout": "page",
           "lifecycle": "runtime",
           "entry": "dist/surface-app/embedded.js",
-          "execution": "embedded"
+          "execution": "embedded",
+          "navPlacement": "primary",
+          "order": 200
         },
         {
           "id": "member-cards",

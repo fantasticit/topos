@@ -393,11 +393,12 @@
           "id": "agent-runtimes",
           "title": "Agent 运行时",
           "icon": "bot",
-          "slot": "route",
+          "slot": "settings",
           "layout": "page",
           "lifecycle": "runtime",
           "entry": "dist/surface-app/embedded.js",
-          "execution": "embedded"
+          "execution": "embedded",
+          "settingsPlacement": "plugin"
         },
         {
           "id": "agent-conversation",

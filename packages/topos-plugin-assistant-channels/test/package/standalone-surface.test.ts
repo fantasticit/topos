@@ -25,7 +25,7 @@ describe('消息通道插件界面', () => {
     expect(manifest.toposPlugin.declares.surfaces).toEqual([
       expect.objectContaining({
         id: 'assistants',
-        slot: 'route',
+        slot: 'settings',
         entry: 'dist/surface-app/embedded.js',
         execution: 'embedded',
       }),

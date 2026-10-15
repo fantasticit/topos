@@ -1,4 +1,4 @@
-export const MCP_ROUTE_SURFACE = Object.freeze({
+export const MCP_CONFIG_SURFACE = Object.freeze({
   id: 'mcp',
   capabilityId: 'mcp',
   title: 'MCP 服务',

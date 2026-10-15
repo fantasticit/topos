@@ -47,7 +47,32 @@ async function bundledPrimaryRoutes(): Promise<readonly PrimaryRoute[]> {
   return routes;
 }
 
+/** 平台自有的「插件」入口占的位置（`@topos/app` 的 `PRIMARY_NAV_ORDER.catalog`），插件声明不得占用。 */
+const PLATFORM_CATALOG_ORDER = 50;
+
 describe('随应用发布的一级插件导航顺序', () => {
+  it('侧栏顺序：我的文件、（平台）插件、技能、智能体、定时任务', async () => {
+    const routes = await bundledPrimaryRoutes();
+    const sequence = [
+      ...routes.map((route) => ({ key: route.surface, order: route.order })),
+      { key: '<platform:catalog>', order: PLATFORM_CATALOG_ORDER },
+    ]
+      .sort((a, b) => a.order - b.order)
+      .map((one) => one.key);
+    expect(sequence).toEqual([
+      'library',
+      '<platform:catalog>',
+      'skills',
+      'agent-collaboration',
+      'automation',
+    ]);
+  });
+
+  it('没有插件声明占用平台入口的位置', async () => {
+    const routes = await bundledPrimaryRoutes();
+    expect(routes.filter((route) => route.order === PLATFORM_CATALOG_ORDER)).toEqual([]);
+  });
+
   it('每个 primary order 全局唯一，避免两个 owner 争用同一个固定位置', async () => {
     const routes = await bundledPrimaryRoutes();
     const byOrder = new Map<number, PrimaryRoute[]>();
