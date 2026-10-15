@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { PluginCliCommandContext } from '@topos/plugin-node-api';
 
 import { SKILL_NOT_WRITABLE_CODE, skillCliCommand } from '@/cli-command.js';
+import { enabledWorkspaceSkillSource } from '@/runtime.js';
+import { readSkillState } from '@/state.js';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture.js';
 
@@ -107,5 +109,50 @@ describe('技能命令贡献', () => {
     } finally {
       await chmod(skillsDir, 0o700);
     }
+  });
+});
+
+describe('技能命令的停用与启用', () => {
+  it('disable 之后 list 给该技能带停用标记，下一轮物化的技能清单也不再含它；enable 复原', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const sink = capture();
+    await skillCliCommand.execute(context(['add', await source('review')], sink.io));
+
+    expect(await skillCliCommand.execute(context(['disable', 'review'], sink.io))).toBe(0);
+    sink.out.length = 0;
+    await skillCliCommand.execute(context(['list'], sink.io));
+    expect(sink.out).not.toContain('review');
+    expect(sink.out.filter((line) => line.startsWith('review'))).toHaveLength(1);
+    expect((await readSkillState(fixture.runtime.docs, 'u1')).disabled.has('review')).toBe(true);
+    expect(await (await enabledWorkspaceSkillSource(fixture.workspace)).list()).not.toContain(
+      'review',
+    );
+
+    expect(await skillCliCommand.execute(context(['enable', 'review'], sink.io))).toBe(0);
+    sink.out.length = 0;
+    await skillCliCommand.execute(context(['list'], sink.io));
+    expect(sink.out).toContain('review');
+  });
+
+  it('内置技能也能停用；停用不存在的技能以用法错误退出且不写状态', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const sink = capture();
+
+    expect(await skillCliCommand.execute(context(['disable', 'humanizer'], sink.io))).toBe(0);
+    expect(await skillCliCommand.execute(context(['disable', 'ghost'], sink.io))).toBe(2);
+
+    expect([...(await readSkillState(fixture.runtime.docs, 'u1')).disabled]).toEqual(['humanizer']);
+    expect(sink.err.length).toBeGreaterThan(0);
+  });
+
+  it('移除一个已停用的用户级技能后，停用记录一并清掉', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const sink = capture();
+    await skillCliCommand.execute(context(['add', await source('review')], sink.io));
+    await skillCliCommand.execute(context(['disable', 'review'], sink.io));
+
+    await skillCliCommand.execute(context(['remove', 'review'], sink.io));
+
+    expect((await readSkillState(fixture.runtime.docs, 'u1')).disabled.size).toBe(0);
   });
 });
