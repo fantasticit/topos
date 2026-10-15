@@ -58,9 +58,12 @@ export const ABORTED: Verdict = {
 export const NO_CHANNEL: Verdict = {
   decision: 'unavailable',
   cause: 'no-channel',
+  /*
+   * 「不是用户拒绝」这件事由 `decision: 'unavailable'` 与 `cause` 字段表达，宿主据它
+   * 采取与拒绝不同的策略；正文进工具结果给模型，只写事实与下一步。
+   */
   reason:
-    '当前环境没有可用的权限应答通道，本次调用未获授权因而未执行。' +
-    '这不是「用户拒绝」：调用方可以对二者采取不同策略。',
+    '本次操作未执行：当前环境没有可用的权限应答通道。重试无效，请告知用户需要在能应答审批的环境中运行。',
 };
 
 export const MISMATCHED: Verdict = {

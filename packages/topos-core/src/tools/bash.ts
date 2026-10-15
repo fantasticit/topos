@@ -161,7 +161,8 @@ const POWERSHELL_UTF8_PRELUDE =
 
 const BASH: Dialect = {
   name: 'Bash',
-  description: '在受限沙箱内执行一条 shell 命令，返回退出码与两路输出。',
+  description:
+    '执行一条 shell 命令，返回退出码与两路输出。每次调用是全新进程，cd 与变量不跨调用保留。',
   commandHint: '要执行的 shell 命令。',
   defaultShell: DEFAULT_SHELL,
   commandPrelude: '',
@@ -218,34 +219,19 @@ const BASH: Dialect = {
 const POWERSHELL: Dialect = {
   name: 'PowerShell',
   description:
-    '在受限沙箱内执行一条 PowerShell 命令，返回退出码与两路输出。' +
-    '路径用原生 Windows 形态（C:\\...），读环境变量用 $env:NAME。' +
-    '每次调用都是全新进程：变量、函数都不跨调用保留；要换工作目录请传 cwd 字段，不要在命令里拼 cd 与分隔符。' +
-    '壳本身就是 PowerShell，不要再套 cmd /c 或 powershell -Command——多一层壳就多一层引号规则，含空格的路径正是从那里断的。' +
-    'Windows PowerShell 5.1 没有 && 与 ||（管道链操作符是 PowerShell 7 才引入的）：多条命令用 ; 串接。' +
-    'cmdlet 不写 $LASTEXITCODE：它留着的是这条命令里上一个外部程序的退出码，没跑过外部程序时它根本不存在；' +
-    'cmdlet 的错误默认也不中断脚本，于是 A; B 里 A 失败而 B 成功时整条命令的退出码仍是 0' +
-    '（-Command 的退出码只看最后一条的 $?）——' +
-    '要判上一条是否成功用 $?，要让错误真的中断就加 -ErrorAction Stop。' +
-    '外部程序自己的退出码（pytest 的 5、linter 的 2 这种）经 -Command 一律被压成 1，' +
-    '要把它原样带出来就在命令末尾加 exit $LASTEXITCODE。' +
-    'npm / npx 以及 node_modules\\.bin\\ 下的入口都是 .cmd 批处理，直接按名字调即可。' +
-    'ls / cat / cp / mv / rm / ps 只是 cmdlet 的别名，不认 Unix 参数——ls -la、rm -rf 都会报「找不到参数」，' +
-    '要写成 cmdlet 自己的参数（如 Remove-Item -Recurse -Force）；' +
-    'grep / sed / awk / head / tail / which 在这台机器上不存在，读文件与搜内容请用 Read、Grep、Glob 这几件工具。' +
-    '写文件注意编码：-Encoding ASCII 会把中文等非 ASCII 字符变成 ?，' +
-    'Windows PowerShell 5.1 的 -Encoding UTF8 会写 BOM（Python 的 json 会因此报错）；' +
-    '要无 BOM 的 UTF-8 就用 [IO.File]::WriteAllText(路径, 内容)。' +
-    '重定向 > 和 >> 在 Windows PowerShell 5.1 上固定写 UTF-16LE（这一条连 $PSDefaultParameterValues 都改不掉），' +
-    '别拿它生成要交给别的程序读的文件。' +
-    '$PID / $HOME / $PWD / $args / $input / $Error / $Host 是 PowerShell 自动变量，变量名不区分大小写；' +
-    '不要拿它们作赋值目标，临时变量请使用含义明确的新名字。' +
-    'ConvertTo-Json 缺省只序列化两层，更深的子树会变成 "System.Object[]" 这类类型名字符串' +
-    '（产出的仍是合法 JSON、不报错；5.1 上连警告都没有，7.1 起才会发一条 warning），' +
-    '要完整结构就显式传 -Depth。' +
-    '复杂 JSON 或多行脚本不要内联进 command 的引号栈；先用 Write / Edit 落成文件，' +
-    '再把路径作为普通参数传给外部程序。',
-  commandHint: '要执行的 PowerShell 命令。每次调用是全新进程，状态不保留。',
+    '执行一条 PowerShell 命令，返回退出码与两路输出。每次调用是全新进程，变量与 cd 不保留；换目录传 cwd 字段。' +
+    '路径写 C:\\... 形态，环境变量用 $env:NAME。不要再套 cmd /c 或 powershell -Command。' +
+    'Windows PowerShell 5.1 没有 && 与 ||，多条命令用 ; 串接。' +
+    'A; B 里 A 失败而 B 成功时退出码仍是 0（只看最后一条）；判上一条用 $?，要中断加 -ErrorAction Stop。' +
+    '外部程序的退出码经 -Command 被压成 1，要带出来在末尾加 exit $LASTEXITCODE。' +
+    'npm / npx 与 node_modules\\.bin\\ 下的入口是 .cmd 批处理，直接按名字调。' +
+    'ls / rm / cp / mv 是 cmdlet 别名，不认 Unix 参数（ls -la、rm -rf 会报错）；' +
+    'grep / sed / awk / head / tail / which 不是 PowerShell 命令，用 Read、Grep、Glob 代替。' +
+    '写文件用 [IO.File]::WriteAllText；> / >> 写成 UTF-16LE，-Encoding ASCII 丢字符，UTF8 带 BOM，都不要用。' +
+    '$PID / $HOME / $PWD 这类自动变量不要拿来赋值。' +
+    'ConvertTo-Json 缺省只到两层，要完整结构传 -Depth。' +
+    '复杂 JSON 或多行脚本不要内联进命令，先用 Write 落成文件再传路径。',
+  commandHint: '要执行的 PowerShell 命令。',
   defaultShell: undefined,
   commandPrelude: POWERSHELL_UTF8_PRELUDE,
 };
@@ -282,11 +268,8 @@ const POWERSHELL: Dialect = {
  * "换不到任何一条被拦下的路"，而那句话在那个场景下是假的。
  */
 const EXPECT_NON_ZERO_HINT =
-  '声明这条命令的非零退出属于预期内的报告，而不是故障。' +
-  '适用于 linter、测试运行器、以及 grep 这类「没找到就返回 1」的命令：' +
-  '它们以非零退出告诉你检查结果，而不是说自己崩了。' +
-  '声明之后，非零退出不再被记作工具失败，退出码与两路输出照常如实返回。' +
-  '拿不准这条命令失败意味着什么时不要声明它——那会把真故障也读成正常结果。';
+  '为真时非零退出不记作工具失败，退出码与两路输出照常返回。' +
+  '用于 linter、测试运行器、grep 这类以非零退出报告结果的命令；拿不准时不要传。';
 
 /**
  * 后台那个入参的说明。**只在装了注册表时才出现在 schema 里**（`preview.seam` 那条
@@ -300,23 +283,27 @@ const EXPECT_NON_ZERO_HINT =
  *    然后它的服务在两分钟后消失，而它不知道是自己填的。
  */
 const BACKGROUND_HINT =
-  '为真时把这条命令挂到后台：立刻返回一个进程 id，进程**活过本轮**，' +
-  '之后用 BackgroundOutput 读它的新增输出、用 BackgroundKill 收走它。' +
-  '开发服务器、watch 模式这类不会自己结束的命令必须走它。' +
-  '后台进程不受 timeoutMs 约束。';
+  '为真时把这条命令挂到后台：立刻返回进程 id，进程在本轮结束后继续运行；' +
+  '之后用 BackgroundOutput 读新增输出、用 BackgroundKill 收走它。' +
+  '开发服务器、watch 模式这类不会自己结束的命令走它。后台进程不受 timeoutMs 约束。';
 
 /** camelCase 与同一张 schema 上的 `timeoutMs` 一致——一张表里两种拼法是自找的坑。 */
 const BACKGROUND_FIELD = 'runInBackground';
 
-function schemaOf(dialect: Dialect, background: boolean): ToolInputSchema {
+function schemaOf(dialect: Dialect, background: boolean, ceiling: number): ToolInputSchema {
   return {
     properties: {
       command: { description: dialect.commandHint, type: 'string' },
       cwd: {
-        description: '本次进程的工作目录。可传工作区内的相对路径或绝对路径；省略时取会话默认目录。',
+        description:
+          '本次进程的工作目录。可传工作区内的相对路径或绝对路径；省略时取会话当前目录（初始为工作区根）。',
         type: 'string',
       },
-      timeoutMs: { description: '本次执行的墙钟上限，只能比工具配置更短。', type: 'integer' },
+      // 上限是构造期定下的数，渲染进描述：写「只能比工具配置更短」而不说数，模型只能猜。
+      timeoutMs: {
+        description: `本次执行的墙钟上限，单位毫秒；缺省且最大 ${String(ceiling)}。`,
+        type: 'integer',
+      },
       expectNonZero: { description: EXPECT_NON_ZERO_HINT, type: 'boolean' },
       ...(background
         ? { [BACKGROUND_FIELD]: { description: BACKGROUND_HINT, type: 'boolean' } }
@@ -657,10 +644,9 @@ function bodyOf(
  */
 function backgroundBodyOf(id: string, dialect: Dialect): string {
   return (
-    `已在后台启动，进程 id 是 ${id}。它**活过本轮**，不随这一轮结束被收走。\n` +
-    `读它自上次以来的新增输出：BackgroundOutput（id 传 ${id}）。\n` +
-    `不用了就收走它：BackgroundKill（id 传 ${id}）。\n` +
-    `注意 ${dialect.name} 每次调用都是全新进程，后台这条也一样——它的 cwd 与变量不影响别的调用。`
+    `已在后台启动，进程 id 是 ${id}，本轮结束后继续运行。` +
+    `读输出用 BackgroundOutput（id 传 ${id}），结束用 BackgroundKill（id 传 ${id}）。` +
+    `它的 cwd 与变量不影响 ${dialect.name} 的其它调用。`
   );
 }
 
@@ -683,7 +669,7 @@ function createCommandTool(dialect: Dialect, options: BashToolOptions): Tool {
 
   return {
     description: dialect.description,
-    inputSchema: schemaOf(dialect, background !== undefined),
+    inputSchema: schemaOf(dialect, background !== undefined, ceiling),
     name: dialect.name,
     security: commandSecurity(dialect.name === 'Bash' ? 'bash' : 'powershell'),
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {

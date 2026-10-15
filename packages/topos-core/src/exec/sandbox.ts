@@ -205,9 +205,8 @@ export class SandboxUnavailableError extends SandboxError {
   constructor(attempted: readonly string[]) {
     super(
       'SANDBOX_UNAVAILABLE',
-      `本主机上没有可用的沙箱后端（试过：${attempted.length === 0 ? '无候选' : attempted.join(', ')}）。` +
-        '对一个需要限制的策略，静默地按不受限方式执行是非法的；' +
-        '要以不受限方式运行，必须由部署方显式选择 danger-full-access 并跳过本接缝。',
+      `沙箱不可用（试过的后端：${attempted.length === 0 ? '无候选' : attempted.join(', ')}），命令未启动。` +
+        '这是部署配置问题，重试无效，请告知用户。',
     );
     this.name = 'SandboxUnavailableError';
     this.attempted = attempted;

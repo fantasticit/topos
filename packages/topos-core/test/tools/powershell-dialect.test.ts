@@ -281,18 +281,12 @@ describe('PowerShell 工具的描述要说清「怎么调」，不只是「在�
     expect(powerShell.description).toContain('ConvertTo-Json');
     expect(powerShell.description).toContain('-Depth');
     /*
-     * **版本差异不许省**。第一版写的是「不报错也不警告」，而文档写着「As of
-     * PowerShell 7.1, `ConvertTo-Json` emits a warning if the depth of the input
-     * object exceeds the depth specified」——偏偏 `node/agent-shell.ts` 的解析顺序
-     * 把 pwsh 7 排在 5.1 前面，也就是说那句无条件的话恰恰在**最可能命中的那个壳**上
-     * 不成立，而 warning 走 stderr、模型本来看得见。
+     * **关于警告的话整句不说**。第一版写「不报错也不警告」，而 7.1 起会发 warning，
+     * 那句在最可能命中的壳上是假的；第二版补了版本沿革（「5.1 上连警告都没有，7.1 起
+     * 才会」），对模型没有信息量——它要做的只是传 `-Depth`。现在两头都不说：不写
+     * 「不警告」就没有假话可写反。这条断言钉的是「不再对警告下断言」。
      */
-    /*
-     * 断 `toContain('7.1')` 是「换个 token 继续断字符串在不在」：把版本差异**写反**成
-     * 「5.1 与 7.1 都不会发警告」，那三个字符照样在场、用例照样绿（复核实测）。
-     * 钉「7.1 起（才）会」这段结构才排除得掉写反的那一版。
-     */
-    expect(powerShell.description).toMatch(/7\.1 起才?会/u);
+    expect(powerShell.description).not.toMatch(/警告|warning/iu);
   });
 
   it('Unix 那一支一个字都不多——坏的那个平台承担改动', () => {

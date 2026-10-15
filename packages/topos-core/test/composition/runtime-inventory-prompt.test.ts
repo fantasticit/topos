@@ -63,8 +63,25 @@ describe('运行时清单要写进提示词', () => {
    * 为一段没解析出来的清单让整份系统提示词装不出来，代价与收益完全不成比例。
    */
   it('认不出的段落跳过，不让整份提示词装不出来', () => {
-    expect(describeRuntimeInventory('node=/usr/bin/node;垃圾段落;git=absent')).toBe(
-      ['- node：/usr/bin/node', '- git：**这台机器上没有**'].join('\n'),
-    );
+    const text = describeRuntimeInventory('node=/usr/bin/node;垃圾段落;git=absent');
+
+    expect(text).toContain('- node：/usr/bin/node');
+    expect(text).toContain('- git：**这台机器上没有**');
+    expect(text).not.toContain('垃圾段落');
+  });
+
+  /**
+   * **「清单怎么读」那两句跟着清单走**（design §1.1）。它们此前写死在 `20-tools.md`，
+   * 于是清单缺席时提示词仍在讲一份清单。现在清单在场时两句都在，缺席时一句不出现，
+   * 且缺席那句不提「清单」——没有东西可指。判据是「出现在同一侧」，不是措辞。
+   */
+  it('清单的读法说明随清单一起出现或消失', () => {
+    const present = describeRuntimeInventory('node=/usr/bin/node;npm=absent');
+    const absent = describeRuntimeInventory(undefined);
+
+    expect(present.indexOf('- node')).toBeGreaterThan(0);
+    expect(present.lastIndexOf('\n')).toBeGreaterThan(present.indexOf('- npm'));
+    expect(absent).not.toContain('清单');
+    expect(absent).not.toContain('\n');
   });
 });

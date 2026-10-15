@@ -103,8 +103,8 @@ export interface FailureGuidanceInput {
 
 /** 两份预算各自的说法。**不合成一句**：告急之后该做的事本来就不同。 */
 const BUDGET_LABELS: Readonly<Record<FailureBudgetKind, string>> = {
-  tool: '工具失败预算（命令跑了但失败）',
-  retryable: '超时预算（命令跑了但没跑完）',
+  tool: '工具失败次数（命令跑了但失败）',
+  retryable: '超时次数（命令跑了但没跑完）',
 };
 
 /** 一次运行里预算的现状。两档共用的抬头，措辞与终止消息同源。 */
@@ -113,7 +113,7 @@ function statusLine(input: FailureGuidanceInput): string {
     input.recentCodes.length === 0
       ? ''
       : `最近几次失败的错误码依次是：${input.recentCodes.join('、')}。`;
-  return `本次运行的${BUDGET_LABELS[input.budget]}已用 ${input.used}/${input.limit}。${codes}`;
+  return `本次运行的${BUDGET_LABELS[input.budget]}已到 ${input.used}/${input.limit}（上限）。${codes}`;
 }
 
 /**
@@ -154,14 +154,11 @@ const DIAGNOSE_STEPS: Readonly<Record<FailureBudgetKind, string>> = {
     '若根因是本次运行给不了的东西（权限不足、依赖缺失、目标不存在），' +
     '不要继续尝试——把它作为结论说出来，并指出需要什么才能继续。',
   retryable:
-    '超时说的是这条路没跑完，不是它走不通——原样再跑一遍多半还是同样的结果，' +
-    '而每一次都要白等一个完整的墙钟。先判断它为什么慢：' +
-    '是本来就要跑这么久（装依赖、编译、拉大文件），还是它卡住了。\n' +
-    '能缩小就缩小：只处理这一次真正需要的那一部分，或者换一条更快的路。' +
-    '若你此前主动把这条命令的墙钟上限调短过，可以放宽它——但只放宽得到工具允许的那个上限，' +
-    '越不过部署方封的顶。\n' +
+    '超时说的是这条路没跑完，不是它走不通；原样重跑仍会超时，每一次都白等一个完整的墙钟。' +
+    '先判断它为什么慢：是本来就要跑这么久（装依赖、编译、拉大文件），还是卡住了。\n' +
+    '能缩小就缩小：只处理这一次真正需要的那一部分，或者换一条更快的路。\n' +
     '若这件事本来就需要比本次运行允许的更长时间，不要继续重试——' +
-    '把这一点作为结论说出来，并指出它大概需要多久。',
+    '把这一点作为结论说出来，并估计它大概需要多久。',
 };
 
 /**
@@ -190,12 +187,11 @@ function diagnoseText(input: FailureGuidanceInput): string {
  */
 const WRAP_UP_WARNINGS: Readonly<Record<FailureBudgetKind, string>> = {
   tool:
-    '按同样的方式继续重试，本次运行很快会因失败预算耗尽而终止，' +
-    '而终止时你还没有交付任何结论——此前烧掉的轮次会一并作废。',
+    '按同样的方式继续重试，本次运行很快会因失败次数达到上限而终止，' +
+    '而终止时你还没有交付任何结论——此前的轮次会一并作废。',
   retryable:
-    '再撞几次超时，本次运行就会因超时预算耗尽而终止，' +
-    '而每一次超时都要白等一个完整的墙钟——用户此刻已经等了很久，' +
-    '且终止时你还没有交付任何结论。',
+    '再撞几次超时，本次运行就会因超时次数达到上限而终止，' +
+    '每一次超时都要白等一个完整的墙钟，且终止时你还没有交付任何结论。',
 };
 
 /**

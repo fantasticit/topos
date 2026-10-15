@@ -34,6 +34,26 @@ const DOMAIN_WORDS = [
 ];
 
 /**
+ * **模型可见文本只写现状与动作**（`topos-prompt-hygiene-and-web-access` design §一 原则 2）。
+ * 下面这些是写给开发者的词与句式：内部结构的名字（装配、宿主、接缝、本项目、本进程）、
+ * 对开发者的辩解（「这不是遗漏」「这不是限制」「没有任何机制」）、以及变迁叙事
+ * （从前、以前、至今仍）。它们出现在节里，说明注释里的论证又被原样写给了模型。
+ */
+const INTERNAL_WORDS = [
+  '装配',
+  '宿主',
+  '接缝',
+  '本项目',
+  '本进程',
+  '这不是遗漏',
+  '这不是限制',
+  '没有任何机制',
+  '从前',
+  '以前',
+  '至今仍',
+];
+
+/**
  * core 自己 `prompts/` 下那几份。
  *
  * **工作项(50) / 审批(51) / 产物(62) / 管理面(64) / 子代理(66) / 团队(68) 已经不在
@@ -140,6 +160,22 @@ describe('包自带的基础提示词节', () => {
 
     expect(offenders).toEqual([]);
     expect(files.length).toBeGreaterThan(0);
+  });
+
+  it('正文只写现状与动作：不出现内部词、对开发者的辩解与变迁叙事', async () => {
+    const files = await builtinFiles();
+    const offenders: string[] = [];
+
+    for (const name of files) {
+      const contents = await readFile(path.join(BUILTIN_PROMPTS_DIR, name), 'utf8');
+      for (const word of INTERNAL_WORDS) {
+        if (contents.includes(word)) {
+          offenders.push(`${name}: ${word}`);
+        }
+      }
+    }
+
+    expect(offenders).toEqual([]);
   });
 
   it('prompts/ 在发布物里：不进 files 就等于装了包却没有基础节', async () => {

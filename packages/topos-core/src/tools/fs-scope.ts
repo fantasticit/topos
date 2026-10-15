@@ -23,18 +23,38 @@ export interface FsWriteOptions {
   readonly runtimeWrite?: RuntimeWriteAccess | undefined;
 }
 
-/** `scope` 字段的 schema 片段。三个工具共用一份描述，模型才不会以为它们各不相同。 */
-export function writeScopeSchema(): ToolInputSchema['properties'] {
+/**
+ * 写入类工具 `path` 与 `scope` 两格的 schema 片段，按**有没有可写的运行时根**出两种形状。
+ *
+ * **没有可写根时 `scope` 不进 schema**（照 `runInBackground` 那条样板：缺省一个都不接，
+ * 不接的结果是字段不出现，而不是出现了却每次被拒）。命令行那一侧从不开放运行时可写根，
+ * 此前 `scope=runtime` 摆在表上，模型照着填就撞 `guardRuntimeWritePath` 的空表拒绝。
+ * 有可写根时把**实际的根**渲染进描述——「如主题」是某个宿主的概念，根的路径才是事实。
+ */
+export function writeSchemaFields(roots: readonly string[]): ToolInputSchema['properties'] {
+  if (roots.length === 0) {
+    return {
+      path: { description: '文件路径，可相对可绝对；相对路径以工作区根为基准。', type: 'string' },
+    };
+  }
   return {
+    path: {
+      description: '文件路径，可相对可绝对；相对路径以所选 scope 的根为基准。',
+      type: 'string',
+    },
     scope: {
       description:
         `写哪一片：${FS_SCOPES.join(' / ')}，缺省 workspace。` +
-        'runtime 是运行时自己那片目录里**被显式开放出来的那几个**（如主题）；' +
-        '捆绑的运行时、插件产物、会话日志与配置不在其中，改不得。',
+        `runtime 只写得进这几个目录：${roots.join('、')}。`,
       enum: [...FS_SCOPES],
       type: 'string',
     },
   };
+}
+
+/** 工具描述里关于 `scope=runtime` 的那半句：没有可写根时一个字都不说。 */
+export function runtimeScopeNote(roots: readonly string[]): string {
+  return roots.length === 0 ? '' : '缺省写工作区；scope=runtime 写开放的运行时目录。';
 }
 
 /**

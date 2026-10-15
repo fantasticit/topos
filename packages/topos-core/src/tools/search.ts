@@ -169,7 +169,7 @@ const SCHEMA_BASE = {
   path: {
     description:
       '查找根：相对路径按工作区根解析，也接受绝对路径，缺省即工作区根。' +
-      '工作区之外的根只有沙箱模式为完全访问时才查得到，其余两档一律拒。',
+      '工作区之外的根仅在完全访问模式下可查。',
     type: 'string',
   },
 } as const;
@@ -177,7 +177,12 @@ const SCHEMA_BASE = {
 const GLOB_SCHEMA: ToolInputSchema = {
   properties: {
     ...SCHEMA_BASE,
-    pattern: { description: '文件名模式，如 `*.ts`。', type: 'string' },
+    pattern: {
+      description:
+        '路径模式，从查找根起整条匹配，`*` 可跨目录：`*.ts` 是任意深度的 .ts 文件，' +
+        '找某个文件名写 `*name.ts`，不要写 `**/`。',
+      type: 'string',
+    },
   },
   required: ['pattern'],
   type: 'object',
@@ -263,8 +268,8 @@ function siftCredentialHits(stdout: string, credentials: readonly string[]): Sif
  */
 function withheldNotice(withheld: readonly string[]): string {
   return (
-    `（另有命中行落在明文凭证文件上，已剔除，不会回给你：${withheld.join('、')}。` +
-    '三档都一样，换个模式、换个查找根都拿不到；需要那把密钥请让用户自己去配。）'
+    `（另有命中行落在凭证文件上，已剔除：${withheld.join('、')}。` +
+    '任何沙箱模式下都不返回；需要其中的密钥请让用户自行配置。）'
   );
 }
 
@@ -351,26 +356,17 @@ function createSearchTool(
 }
 
 /*
- * 两条描述此前都写着「工作区内」，而它们**不是**——查找根一直没有边界判定
- * （`Grep {path:'/etc/passwd'}` 在只读档下实测返回 `ok:true`）。现在有了，但它跟着
- * 模式走，因此描述照 schema 那条同一个写法：说三档共同的事实，不说当前这一档。
+ * 查找根的边界只在 `path` 那一格说（三档共同的事实：工作区之外仅完全访问可查），
+ * 描述里不再重复一遍——一条规则只在一处说。
  */
-const OUTSIDE_NOTE = '缺省在工作区内找；工作区之外的根只有沙箱模式为完全访问时才查得到。';
-
 export function createGlobTool(options: SearchToolOptions): Tool {
-  return createSearchTool(
-    'Glob',
-    `按文件名模式列出文件。${OUTSIDE_NOTE}`,
-    GLOB_SCHEMA,
-    'glob',
-    options,
-  );
+  return createSearchTool('Glob', '按路径模式列出文件。', GLOB_SCHEMA, 'glob', options);
 }
 
 export function createGrepTool(options: SearchToolOptions): Tool {
   return createSearchTool(
     'Grep',
-    `按正则查找文件内容，返回命中的文件与行号。${OUTSIDE_NOTE}`,
+    '按正则查找文件内容，返回命中的文件与行号。',
     GREP_SCHEMA,
     'grep',
     options,
