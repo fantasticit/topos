@@ -205,8 +205,7 @@ function heroBytesOf(hero: string | null): { bytes: Buffer; ext: string } | unde
   const bytes = decodeDataUrl(hero);
   if (bytes.byteLength > MAX_HERO_BYTES) {
     throw new Error(
-      `hero 有 ${String(bytes.byteLength)} 字节，超过上限 ${String(MAX_HERO_BYTES)}：` +
-        '这张图要整份经 WebSocket 送进界面（webview 读不了磁盘上的图），换一张小的。',
+      `hero 有 ${String(bytes.byteLength)} 字节，超过上限 ${String(MAX_HERO_BYTES)}，换一张更小的图。`,
     );
   }
   return { bytes, ext: extOfDataUrl(hero) };

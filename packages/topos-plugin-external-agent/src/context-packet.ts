@@ -1,5 +1,9 @@
 import type { SessionEvent } from '@topos/core';
-import { CONVERSATION_CONTEXT_INSTRUCTION, visibleMessages } from './conversation-context.js';
+import {
+  conversationContextInstruction,
+  visibleMessages,
+  type ContextDeliveryMode,
+} from './conversation-context.js';
 
 export type SessionContinuity = 'fresh' | 'resumed' | 'unknown';
 export interface ContextDeliveryState {
@@ -12,7 +16,7 @@ export interface ContextDeliveryState {
 export interface ContextPacket {
   readonly prompt: string;
   readonly generation: number;
-  readonly mode: 'incremental' | 'rebuild';
+  readonly mode: ContextDeliveryMode;
   readonly messageIds: readonly string[];
   readonly completeIds: readonly string[];
   readonly omittedIds: readonly string[];
@@ -86,10 +90,11 @@ export function buildContextPacket(
   const full = new Set([...delivered, ...completeIds]);
   const firstGap = all.find((message) => !full.has(message.id));
   const throughSeq = firstGap ? firstGap.seq - 1 : (records.at(-1)?.seq ?? 0);
+  const mode: ContextDeliveryMode = incremental ? 'incremental' : 'rebuild';
   const prompt =
     all.length === 0
       ? instruction
-      : `${CONVERSATION_CONTEXT_INSTRUCTION}\n${JSON.stringify({
+      : `${conversationContextInstruction(mode)}\n${JSON.stringify({
           messages: selected,
           omittedMessages: omittedIds.length,
           instruction,
@@ -97,7 +102,7 @@ export function buildContextPacket(
   return {
     prompt,
     generation,
-    mode: incremental ? 'incremental' : 'rebuild',
+    mode,
     messageIds,
     completeIds: completeIds.reverse(),
     omittedIds,

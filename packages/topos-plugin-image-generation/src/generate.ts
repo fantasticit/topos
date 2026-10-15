@@ -33,28 +33,25 @@ import type { ImageBytes, ImageGenerateInput, ImageGenerationPort } from './type
 const NAME = 'image_generate';
 
 const DESCRIPTION =
-  '让另一个能画图的模型按你的描述生成一张图片，写到工作区里你指定的路径，返回它最终落在哪。' +
-  '用户要一张插图、示意图、占位图时用它。' +
-  '生成的是模型画出来的东西，不是事实：不要用它产出图表、示意架构或任何需要准确的图——' +
-  '那些用代码画（Mermaid、SVG、绘图库），画出来的才对得上数据。' +
-  '描述写得越具体（主体、构图、风格、配色）结果越可控；一次没画对就把描述改细，而不是原样重试。';
+  '按描述生成一张图片，写到工作区内指定的路径，返回最终路径。' +
+  '用户要插图、配图、占位图时用它。' +
+  '需要准确的图（图表、架构图、流程图）用代码画（Mermaid、SVG、绘图库），不用它。' +
+  '描述写清主体、构图、风格、配色；一次没画对就改细描述，不原样重试。';
 
 const SCHEMA: ToolInputSchema = {
   type: 'object',
   properties: {
     prompt: {
       type: 'string',
-      description: '要画什么。写清主体、构图、风格；这段话会原样发给生图模型。',
+      description: '要画什么。这段话会原样发给生图模型。',
     },
     path: {
       type: 'string',
-      description:
-        '写到工作区内的哪个路径。扩展名会按实际生成出来的格式校正，返回值里是最终路径——以那个为准。',
+      description: '写到工作区内的哪个路径。扩展名会按实际格式校正，以返回值里的路径为准。',
     },
     size: {
       type: 'string',
-      description:
-        '期望尺寸，形如 1024x1024。不给由端点自己决定。合法值取决于用户配的那个模型，不确定就别给。',
+      description: '期望尺寸，形如 1024x1024。合法值取决于所配模型；不确定就不给。',
     },
   },
   required: ['prompt', 'path'],
@@ -165,8 +162,7 @@ function landedText(at: string, finalAt: string, image: ImageBytes): string {
   }
   return (
     `已生成并写入 ${finalAt}（${size}）。` +
-    `注意路径与你给的 ${at} 不同：生成出来的是 ${image.mediaType}，扩展名按实际格式校正了——` +
-    '照原样写下去，盘上就会有一个名字与内容对不上的文件。后续引用请用前面那个路径。'
+    `扩展名已按实际格式从 ${at} 改为 ${finalAt}，后续请用这个路径。`
   );
 }
 
@@ -178,17 +174,15 @@ function landedText(at: string, finalAt: string, image: ImageBytes): string {
  * 泛化措辞，而泛化措辞正是让模型原样重试的那种。
  *
  * **「让用户去哪」那一截是要被模型原样转述的，因此按面向用户的措辞写**
- * （`rules/user-facing-copy.md`）：位置逐级写全。从前写的是「插件 → 能力」——顶层
- * 导航那一格与它下面的页签同名（都叫「插件」），缩成一级会让用户在页签栏里找一个
- * 不存在的「能力」页签。
+ * （`rules/user-facing-copy.md`），且**宿主无关**：这件工具命令行与桌面两端都装，
+ * 指到某一端的页面，另一端的用户就被指去了一个不存在的地方。
  */
 function endpointFailure(error: unknown): ToolResult {
   return toolFailure(
     'command-failed',
     `生图模型这次没给出图：${messageOf(error)}。` +
-      '端点拒了内容的话，换一个更具体、更中性的描述可能有用；' +
-      '看起来是配置或额度的问题，就让用户打开「插件」页的「插件」页签，' +
-      '在「内置插件」一组的「图像生成」中确认所选的模型档案，别原样重试。',
+      '端点拒了内容的话，换一个更具体、更中性的描述；' +
+      '是配置或额度的问题，就请用户检查为图像生成指定的模型档案及其额度，不要原样重试。',
   );
 }
 

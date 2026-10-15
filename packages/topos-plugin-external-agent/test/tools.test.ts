@@ -21,7 +21,10 @@ const PROFILE = {
   command: 'codex',
 };
 
-function toolsFixture(manager: ExternalManager) {
+function toolsFixture(
+  manager: ExternalManager,
+  authorize: () => Promise<boolean> = async () => true,
+) {
   const rows: SessionEvent[] = [];
   const sessions: { agent: string; project: string }[] = [];
   const log = {
@@ -49,7 +52,7 @@ function toolsFixture(manager: ExternalManager) {
     ownerSessionId: 'owner',
     workspaceId: 'workspace',
     project: '/default-project',
-    authorize: async () => true,
+    authorize,
     log,
     signal: new AbortController().signal,
   });
@@ -98,6 +101,45 @@ describe('外部 Agent 工具面', () => {
         [EXTERNAL_WAIT_TOOL_NAME]: ['task_id'],
         [EXTERNAL_CANCEL_TOOL_NAME]: ['task_id'],
       });
+    } finally {
+      await manager.dispose();
+    }
+  });
+
+  it('每一个入参都带描述：模型只凭 schema 决定填什么', async () => {
+    const { manager, tools } = await ready();
+    try {
+      const undescribed = tools.tools.flatMap((tool) =>
+        Object.entries(tool.inputSchema.properties ?? {})
+          .filter(([, schema]) => {
+            const description = (schema as { description?: unknown }).description;
+            return typeof description !== 'string' || description.trim() === '';
+          })
+          .map(([name]) => `${tool.name}.${name}`),
+      );
+
+      expect(undescribed).toEqual([]);
+    } finally {
+      await manager.dispose();
+    }
+  });
+
+  it('用户拒绝授权时，工具结果是一次失败，而不是一条 ok 的已取消任务', async () => {
+    const fixture = managerFixture();
+    const manager = createExternalManager(fixture.options);
+    fixture.connect(manager.executor);
+    const tools = toolsFixture(manager, async () => false);
+    try {
+      const denied = await tools.call(EXTERNAL_DISPATCH_TOOL_NAME, {
+        agent: 'codex',
+        task: '整理依赖',
+      });
+
+      expect(denied.ok).toBe(false);
+      expect(denied.code).toBe('command-failed');
+      // 任务本身仍按被拒处置：留下记录、队列清空、不会起跑。
+      const [task] = await manager.repository.list('owner', 'workspace');
+      expect(task?.status).toBe('cancelled');
     } finally {
       await manager.dispose();
     }

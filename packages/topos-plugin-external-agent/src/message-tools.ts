@@ -31,7 +31,7 @@ export const MESSAGE_TOOLS = [
   {
     name: 'agent_handoff',
     description:
-      '提交交接任务，本轮结束后才派发。先用 agent_list_participants 发现目标。已授权参与者可自动接力，新目标须宿主审批。返回登记成功不代表目标已执行；parallel=true 表示独立任务。',
+      '提交交接任务，本轮结束后才派发。先用 agent_list_participants 发现目标。已授权参与者可自动接力，新目标须用户授权。返回登记成功不代表目标已执行；parallel=true 表示独立任务。',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
