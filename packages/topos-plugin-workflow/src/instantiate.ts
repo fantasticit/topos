@@ -28,7 +28,7 @@
  *     `in_progress` 会立刻和同层单一进行中的不变量打架，且"从哪一步开始"是随后的
  *     一个决定，不该由模板的书写顺序替人做主。
  */
-import { subagentAssignee } from '@topos/plugin-subagent';
+import { subagentAssignee } from '@topos/plugin-subagent/assignee';
 import type { WorkId, WorkItem, WorkOperation, WorkScope } from '@topos/plugin-work';
 
 import type { WorkflowStep, WorkflowTemplate } from './types.js';

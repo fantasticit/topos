@@ -103,11 +103,11 @@ describe('整体结论：优先级按"改起来最要紧"排', () => {
     ]);
   });
 
-  /** 技能一个都没发现是一条要报的事实，但它不构成"这台机器不行"。 */
-  it('技能发现失败不改变整体结论', () => {
+  /** 插件诊断失败是一条要报的事实，但它不构成平台环境不可用。 */
+  it('插件诊断失败不改变整体结论', () => {
     expect(
       doctorVerdict(
-        factsWith({ skills: { discovered: false, names: [], detail: '工作区不存在' } }),
+        factsWith({ diagnostics: [{ title: '插件', status: 'failed', detail: '工作区不存在' }] }),
       ),
     ).toBe('ok');
   });

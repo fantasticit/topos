@@ -43,12 +43,13 @@ import { runSetup, type InitDeps } from './init.js';
 import { gitBranchOf, shortenPath } from './place.js';
 import { createPlainPrinter } from './plain.js';
 import { createPromptBridge } from './prompt-bridge.js';
-import { openReplSession } from './repl-session.js';
+import { openReplSession, type ReplSessionDeps } from './repl-session.js';
 import { mountReplUi } from './repl-tui.js';
 import { mountInkTui, type MountTui } from './tui.js';
 import type { CliIo } from '../cli.js';
-import type { ProcessSupervisor } from '@topos/plugin-external-agent';
-import { tryExternalRun } from './external-run.js';
+import type { PluginContributionRegistry, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+import type { CliPluginGeneration } from './plugin-generation.js';
+import { heldSessionRefusal } from './session-holder.js';
 
 /** 产品名。横幅上那一行，别处不重复写。 */
 export const PRODUCT_NAME = 'Topos';
@@ -82,7 +83,6 @@ export interface ConnectSpec {
 export type RunConnector = (spec: ConnectSpec) => Promise<RunConnection>;
 
 export interface RunCommandDeps {
-  readonly externalSupervisor?: ProcessSupervisor;
   readonly io: CliIo;
   readonly env: EnvTable;
   readonly connect: RunConnector;
@@ -93,6 +93,12 @@ export interface RunCommandDeps {
   readonly readPromptFile?: (path: string) => Promise<string>;
   /** 持续会话的宿主接线。缺省接真的组合根与进程标准输入。 */
   readonly repl?: ReplHostDeps;
+  /** 统一插件运行时已经激活并登记的贡献。 */
+  readonly pluginContributions?: PluginContributionRegistry | undefined;
+  /** 进程入口固定的统一插件 generation。 */
+  readonly pluginGeneration?: CliPluginGeneration | undefined;
+  /** 进程入口捕获的统一插件目录快照。 */
+  readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[] | undefined;
   /** 用户主目录。引导文件住在它下面；**测试注入的就是它**。 */
   readonly homedir?: string;
   /**
@@ -116,8 +122,8 @@ export interface RunCommandDeps {
    * `send` 动作展开完也没有地方能让用户在发出去之前看一眼。**这是本次接线时刻意
    * 选定的答案，不是遗漏**：斜杠命令只在"能有来回"的持续会话里生效。
    *
-   * **由装配点给**：本命令层不知道"这台机器装了哪些内核插件"——那件事只有
-   * `bootCliKernelPlugins` 的调用方知道。缺省即"这一场没有插件命令"，
+   * **由装配点给**：本命令层不知道当前 generation 里有哪些插件命令。缺省即
+   * "这一场没有插件命令"，
    * 与此前（插件命令一条都装不上）的外部可见行为一致，不是新的降级。
    */
   readonly pluginCommands?: SlashCompositionRequest;
@@ -229,9 +235,8 @@ function replLoopOptionalDepsOf(
   /*
    * **插件命令的接线点，两个来源、会话优先。**
    *
-   * `openReplSession` 装完插件之后把命令贡献挂在它返回的会话上（那一次装配是
-   * **本进程唯一的一次**——`bootCliKernelPlugins` 明写"按进程只装一次"，下游再调
-   * 一次会因全局注册重名当场抛）。所以真身在会话上，而不是靠 `dispatch.ts` 再递一遍。
+   * `openReplSession` 从本次固定 generation 物化命令贡献后挂在返回的会话上。
+   * 所以真身在会话上，而不是靠 `dispatch.ts` 再递一遍。
    *
    * `deps.pluginCommands` 留着不是冗余：宿主自带 `openSession` 时（用例、以及将来
    * 别的嵌入方）会话上可能没有这一格，那时由调用方直接给。**会话优先**——它是
@@ -246,6 +251,18 @@ function replLoopOptionalDepsOf(
     ...(args.maxTurns === undefined ? {} : { maxTurns: args.maxTurns }),
     ...(deps.now === undefined ? {} : { now: deps.now }),
     ...(pluginCommands === undefined ? {} : { pluginCommands }),
+  };
+}
+
+function replPluginDepsOf(
+  deps: RunCommandDeps,
+): Pick<ReplSessionDeps, 'pluginCatalog' | 'pluginContributions' | 'pluginGeneration'> {
+  return {
+    ...(deps.pluginContributions === undefined
+      ? {}
+      : { pluginContributions: deps.pluginContributions }),
+    ...(deps.pluginGeneration === undefined ? {} : { pluginGeneration: deps.pluginGeneration }),
+    ...(deps.pluginCatalog === undefined ? {} : { pluginCatalog: deps.pluginCatalog }),
   };
 }
 
@@ -267,6 +284,7 @@ export async function replMode(
     env: deps.env,
     ...(args.sessionId === undefined ? {} : { sessionId: args.sessionId }),
     ...(deps.now === undefined ? {} : { now: deps.now }),
+    ...replPluginDepsOf(deps),
   });
   const ascii = asciiMode(deps.env as NodeJS.ProcessEnv);
   // **界面优先，按行读兜底**：`--interactive` 允许在管道上跑持续会话，
@@ -325,7 +343,7 @@ export async function replMode(
   } finally {
     reader?.close();
     ui?.unmount();
-    session.dispose();
+    await session.dispose();
   }
 }
 
@@ -357,9 +375,13 @@ async function configureIfNeeded(
 }
 
 export async function runCommand(args: RunArgs, deps: RunCommandDeps): Promise<number> {
-  const external = await tryExternalRun(args, deps);
-  if (external !== undefined) {
-    return external;
+  // 已归属插件的会话不交主模型续用（与桌面宿主同一判据）：先于配置向导与模型连接。
+  if (args.sessionId !== undefined) {
+    const refusal = await heldSessionRefusal(args.sessionId, deps);
+    if (refusal !== undefined) {
+      deps.io.err(refusal);
+      return EXIT_CODES.USAGE;
+    }
   }
   // **落盘设置也算数**：只认环境变量的话，一个刚跑完向导的用户第一条命令仍会
   // 撞上"缺少模型端点配置"，而他确实配过了。

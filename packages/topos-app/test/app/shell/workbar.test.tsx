@@ -76,8 +76,8 @@ describe('沉浸式工作栏说得出当前状态', () => {
     expect(onToggleInspector).toHaveBeenCalledOnce();
   });
 
-  it('轨迹与侧栏入口位于同一个操作组中，并保持既定顺序与开关状态', () => {
-    const onToggleTrajectory = vi.fn();
+  it('目录贡献的会话观察面与侧栏入口位于同一个操作组，并保持目录顺序与开关状态', () => {
+    const onToggleObserver = vi.fn();
     render(
       <AppWorkbar
         route="transcript"
@@ -86,24 +86,31 @@ describe('沉浸式工作栏说得出当前状态', () => {
         threadTitle="第一问"
         inspectorOpen={false}
         onToggleInspector={vi.fn()}
-        trajectoryOpen={false}
-        onToggleTrajectory={onToggleTrajectory}
+        overlayActions={[
+          {
+            id: 'fixture-observer',
+            title: '运行记录',
+            icon: 'pulse',
+            open: false,
+            onToggle: onToggleObserver,
+          },
+        ]}
       />,
     );
 
-    const trajectory = screen.getByRole('button', { name: '打开轨迹' });
+    const observer = screen.getByRole('button', { name: '打开运行记录' });
     const inspector = screen.getByRole('button', { name: '打开侧边栏' });
     const actions = document.querySelector('[data-workbar-actions]');
-    expect(trajectory.getAttribute('aria-pressed')).toBe('false');
-    expect(trajectory.parentElement).toBe(actions);
+    expect(observer.getAttribute('aria-pressed')).toBe('false');
+    expect(observer.parentElement).toBe(actions);
     expect(inspector.parentElement).toBe(actions);
-    expect(trajectory.nextElementSibling).toBe(inspector);
-    fireEvent.click(trajectory);
-    expect(onToggleTrajectory).toHaveBeenCalledOnce();
+    expect(observer.nextElementSibling).toBe(inspector);
+    fireEvent.click(observer);
+    expect(onToggleObserver).toHaveBeenCalledOnce();
   });
 
   it('指向工作栏入口时显示动作提示', async () => {
-    for (const label of ['打开轨迹', '打开侧边栏']) {
+    for (const label of ['打开运行记录', '打开侧边栏']) {
       render(
         <AppWorkbar
           route="transcript"
@@ -111,7 +118,15 @@ describe('沉浸式工作栏说得出当前状态', () => {
           threadId="s1"
           threadTitle="第一问"
           onToggleInspector={vi.fn()}
-          onToggleTrajectory={vi.fn()}
+          overlayActions={[
+            {
+              id: 'fixture-observer',
+              title: '运行记录',
+              icon: 'pulse',
+              open: false,
+              onToggle: vi.fn(),
+            },
+          ]}
         />,
       );
 
@@ -122,7 +137,7 @@ describe('沉浸式工作栏说得出当前状态', () => {
   });
 
   it('没有对话时不占一块空标题', () => {
-    render(<AppWorkbar route="library" connected={true} />);
+    render(<AppWorkbar route="plugins" connected={true} />);
 
     expect(document.querySelector('[data-workbar-thread]')).toBeNull();
   });
@@ -135,7 +150,7 @@ describe('沉浸式工作栏说得出当前状态', () => {
     render(<AppWorkbar route="launchpad" connected={true} />);
     expect(document.querySelector('[data-testid="workbar-title"]')).toBeNull();
 
-    for (const route of ['library', 'connectors'] as const) {
+    for (const route of ['plugins'] as const) {
       cleanup();
       render(<AppWorkbar route={route} connected={true} />);
       expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(route);
@@ -154,22 +169,24 @@ describe('沉浸式工作栏说得出当前状态', () => {
    * 字是文案，改得动，“谁出标题”改不得。
    */
   it('自带工作台导航的插件也走同一条标题带', () => {
-    render(<AppWorkbar route="agent-collaboration" connected={true} />);
+    render(<AppWorkbar route="fixture-workbench" routeTitle="智能体" connected={true} />);
 
     expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(
-      'agent-collaboration',
+      'fixture-workbench',
     );
   });
 
-  it('插件页及兼容路由发布同一工作栏页面语义', () => {
-    for (const route of ['connectors', 'skills', 'expert-skills', 'workflows'] as const) {
-      cleanup();
-      render(<AppWorkbar route={route} connected={true} />);
-      expect(screen.getByTestId('workbar').getAttribute('data-workbar-surface')).toBe('plugins');
-    }
+  it('插件页发布插件工作栏页面语义', () => {
+    render(<AppWorkbar route="plugins" connected={true} />);
+    expect(screen.getByTestId('workbar').getAttribute('data-workbar-surface')).toBe('plugins');
 
     cleanup();
-    render(<AppWorkbar route="library" connected={true} />);
+    render(<AppWorkbar route="plugin-page" routeTitle="插件页面" connected={true} />);
+    expect(screen.getByTestId('workbar').getAttribute('data-workbar-surface')).toBeNull();
+    expect(screen.getByTestId('workbar-title').textContent).toBe('插件页面');
+
+    cleanup();
+    render(<AppWorkbar route="fixture-files" routeTitle="示例页" connected={true} />);
     expect(screen.getByTestId('workbar').hasAttribute('data-workbar-surface')).toBe(false);
   });
 });
@@ -206,7 +223,7 @@ describe('只呈现有真实能力的信息', () => {
       screen.getByTestId('workbar').querySelectorAll('[data-window-controls-balance]'),
     ).toHaveLength(0);
 
-    for (const route of ['library', 'connectors', 'workflows', 'automation'] as const) {
+    for (const route of ['plugins', 'fixture-planner'] as const) {
       cleanup();
       render(<AppWorkbar route={route} connected={true} />);
 

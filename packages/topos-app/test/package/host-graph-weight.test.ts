@@ -95,7 +95,6 @@ function reachableFrom(entry: string): ReadonlySet<string> {
 const HEAVY = [
   'shared/ui/MarkdownBody.tsx',
   'features/conversation/ui/transcript/ProcessCard.tsx',
-  'features/conversation/ui/activity/TeamBoard.tsx',
   'features/conversation/ui/transcript/AppTranscript.tsx',
 ];
 
@@ -106,16 +105,14 @@ describe('连宿主那张模块图', () => {
     expect(HEAVY.filter((one) => reachable.has(one))).toEqual([]);
   });
 
-  it('三个纯数据模块也一样——黑板的形状不该把画它的组件带进来', () => {
-    const offenders = [
-      'app/composition/live-state.ts',
-      'app/composition/host-commands.ts',
-      'features/conversation/data/activity/board-parse.ts',
-    ].flatMap((entry) => {
-      const reachable = reachableFrom(entry);
-      const hits = HEAVY.filter((one) => reachable.has(one));
-      return hits.length === 0 ? [] : [`${entry}: ${hits.join(', ')}`];
-    });
+  it('两个纯数据模块也一样——数据的形状不该把画它的组件带进来', () => {
+    const offenders = ['app/composition/live-state.ts', 'app/composition/host-commands.ts'].flatMap(
+      (entry) => {
+        const reachable = reachableFrom(entry);
+        const hits = HEAVY.filter((one) => reachable.has(one));
+        return hits.length === 0 ? [] : [`${entry}: ${hits.join(', ')}`];
+      },
+    );
 
     expect(offenders).toEqual([]);
   });
@@ -131,17 +128,13 @@ describe('连宿主那张模块图', () => {
   });
 
   it('纯类型导入不算边，混写的算——两者的运行时代价不一样', () => {
-    // `AppTranscript` 值导入了 `TeamBoard`（黑板是转录里的一张卡）：那条边是真的。
-    expect(importsOf('features/conversation/ui/transcript/AppTranscript.tsx')).toContain(
-      'features/conversation/ui/activity/TeamBoard.tsx',
-    );
-    // `use-team-board` 只要转录的类型，编译后那行不存在。
-    expect(importsOf('features/conversation/application/activity/use-team-board.ts')).not.toContain(
+    // `active-dock` 只要转录行的类型（`import type`），编译后那行不存在。
+    expect(importsOf('features/conversation/model/activity/active-dock.ts')).not.toContain(
       'features/conversation/model/transcript/transcript-types.ts',
     );
-    // 而 `host-parse` 是 `import { emptyBoard, type TeamBoardData }`——有值，算。
-    expect(importsOf('features/conversation/data/activity/board-parse.ts')).toContain(
-      'features/conversation/model/activity/team-board-data.ts',
+    // 而它对锚点那一份是值导入——有值，算。
+    expect(importsOf('features/conversation/model/activity/active-dock.ts')).toContain(
+      'features/conversation/model/activity/activity-anchor.ts',
     );
   });
 });

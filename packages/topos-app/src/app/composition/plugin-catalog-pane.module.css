@@ -1,0 +1,136 @@
+.group {
+  display: grid;
+  gap: var(--space-tab-body);
+}
+
+.groupHead {
+  display: flex;
+  min-height: calc(var(--space-tab-body) * 2);
+  align-items: center;
+  gap: 8px;
+  color: hsl(var(--foreground));
+}
+
+.groupHead strong {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.groupCount {
+  color: hsl(var(--foreground) / 0.68);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.groupHint {
+  flex: 1 1 360px;
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-2xs);
+}
+
+.list {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.row {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: var(--control-h-xl) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: transparent;
+  transition: background-color var(--motion);
+}
+
+.row:hover,
+.row:focus-within {
+  background: hsl(var(--foreground) / 0.045);
+}
+
+.icon,
+.orphanIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h-xl);
+  height: var(--control-h-xl);
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone-blue) / 0.12);
+  color: hsl(var(--tone-blue));
+}
+
+.orphanIcon {
+  background: hsl(var(--tone-amber) / 0.12);
+  color: hsl(var(--tone-amber));
+}
+
+.content {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.heading strong {
+  min-width: 0;
+  color: hsl(var(--foreground));
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.heading span {
+  flex-shrink: 0;
+  color: hsl(var(--tone-amber));
+  font-size: var(--fs-2xs);
+}
+
+.heading span[data-plugin-state='disabled'] {
+  color: hsl(var(--foreground) / 0.68);
+}
+
+.content > p {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.64);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+.row > button {
+  min-height: var(--control-h-md);
+  justify-self: end;
+}
+
+@media (max-width: 560px) {
+  .groupHead {
+    flex-wrap: wrap;
+  }
+
+  .groupHint {
+    flex-basis: 100%;
+  }
+
+  .row {
+    grid-template-columns: var(--control-h-xl) minmax(0, 1fr);
+    align-items: start;
+    gap: 10px 12px;
+    padding-inline: 4px;
+  }
+
+  .row > button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

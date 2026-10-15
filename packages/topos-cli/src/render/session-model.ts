@@ -14,11 +14,9 @@
  * 会话级的几个累计量也在这里，且刻意只留**和**不留明细：明细随轮数线性增长，
  * 而状态栏与 `/context` 要的只有一个数。真要看明细，会话日志里逐条都在。
  */
-import { EXCERPT_LINES, excerptLineCount } from './artifact.js';
-import { reduceTranscript } from './model.js';
+import { reduceTranscript, settledToolKey } from './model.js';
 import type { TranscriptLedger } from './model.js';
 import type {
-  FrozenArtifact,
   FrozenBody,
   FrozenEntry,
   FrozenTool,
@@ -86,8 +84,6 @@ export interface ReplViewState {
   readonly running: boolean;
   /** 最近一条被折叠的工具输出。**展开面板要显示的就是它**，不必回扫静态区。 */
   readonly lastCollapsed: FrozenTool | undefined;
-  /** 最近一条摘录被截断的产出。与 `lastCollapsed` 互斥：谁后冻结谁占 Ctrl+O。 */
-  readonly lastArtifact: FrozenArtifact | undefined;
   /**
    * 瞬时区当前挂着的通知。**它不在 `transcript` 里**，这一点是结构性的：
    * `transcript.frozen` 是静态区，进去的东西再也不会走；通知必须走得掉。
@@ -103,7 +99,6 @@ export function emptyReplView(transcript: TranscriptState): ReplViewState {
     writes: 0,
     running: false,
     lastCollapsed: undefined,
-    lastArtifact: undefined,
     notices: [],
   };
 }
@@ -225,7 +220,7 @@ function endTurn(state: ReplViewState, ledger: TranscriptLedger): ReplViewState 
   };
 }
 
-/** 刚冻结的那一项若可展开（长工具输出 / 长产出摘录），记下它供 Ctrl+O。 */
+/** 刚冻结的那一项若可展开（长工具输出），记下它供 Ctrl+O。 */
 function trackCollapsed(before: TranscriptState, after: ReplViewState): ReplViewState {
   if (after.transcript.frozen.length === before.frozen.length) {
     return after;
@@ -235,10 +230,7 @@ function trackCollapsed(before: TranscriptState, after: ReplViewState): ReplView
     return after;
   }
   if (body.kind === 'tool' && body.outputLines > 1) {
-    return { ...after, lastCollapsed: body, lastArtifact: undefined };
-  }
-  if (body.kind === 'artifact' && excerptLineCount(body.excerpt) > EXCERPT_LINES) {
-    return { ...after, lastArtifact: body, lastCollapsed: undefined };
+    return { ...after, lastCollapsed: body };
   }
   return after;
 }
@@ -280,7 +272,7 @@ export function reduceRepl(
     event.kind === 'tool-finished' &&
     event.category === 'write' &&
     event.outcome === 'ok' &&
-    !ledger.settledCalls.has(event.callId);
+    !ledger.settledCalls.has(settledToolKey(event.runId ?? state.transcript.runId, event.callId));
   const transcript = reduceTranscript(state.transcript, event, ledger);
   if (transcript === state.transcript && !wrote) {
     return state;
@@ -306,6 +298,7 @@ function compactReplEvents(events: readonly ReplEvent[]): readonly ReplEvent[] {
       event.kind === 'tool-progress' &&
       previous !== undefined &&
       previous.kind === 'tool-progress' &&
+      previous.runId === event.runId &&
       previous.callId === event.callId
     ) {
       out[out.length - 1] = { ...previous, text: previous.text + event.text };

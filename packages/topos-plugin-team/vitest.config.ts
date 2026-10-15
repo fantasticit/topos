@@ -12,9 +12,17 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉。
      */
     alias: {
+      '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
+      '@topos/core/observability': path.resolve(
+        __dirname,
+        '../topos-core/src/observability/index.ts',
+      ),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
+      '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
+      '@topos/plugin-ui-api': path.resolve(__dirname, '../topos-plugin-ui-api/src/index.ts'),
+      '@topos/plugin-work/wire': path.resolve(__dirname, '../topos-plugin-work/src/wire/index.ts'),
       '@topos/plugin-work/node': path.resolve(__dirname, '../topos-plugin-work/src/node/index.ts'),
       '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
       '@topos/plugin-subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/index.ts'),
@@ -35,6 +43,8 @@ export default defineConfig({
     globals: false,
     environment: 'node',
     include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
+    // 真浏览器那一组走 `vitest.browser.config.ts`（`pnpm test:browser`）。
+    exclude: ['test/**/*.browser.test.ts'],
     setupFiles: ['./test/surface-setup.ts'],
     testTimeout: 30_000,
     coverage: {
@@ -54,6 +64,8 @@ export default defineConfig({
         // 算成一个 0/0 的文件，把函数覆盖率整体拖下来。
         'src/index.ts',
         'src/node/index.ts',
+        // 浏览器界面有自己的纯模型用例与宿主集成用例，不混进 Node 运行时的覆盖率棘轮。
+        'src/surface/**',
       ],
       // 棘轮下限：设在当前基线下方留少量冗余。只允许上调。
       thresholds: { statements: 90, branches: 87, functions: 89, lines: 90 },

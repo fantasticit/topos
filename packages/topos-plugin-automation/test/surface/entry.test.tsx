@@ -18,12 +18,10 @@ it('对话创建从真实页面接线带着五项必填信息回到输入工作�
     models: [],
     assets: [],
     summons: [],
-    connectors: undefined,
     capabilities: [],
     onWorkspace: vi.fn(),
     onCompose,
     onConfigureModel: vi.fn(),
-    onManageSkills: vi.fn(),
   };
   const Component = automationSurface.Component;
   const view = render(<Component active context={context} />);

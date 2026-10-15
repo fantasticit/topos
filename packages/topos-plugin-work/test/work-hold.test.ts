@@ -174,6 +174,50 @@ describe('work_update 的 hold 入参', () => {
   });
 });
 
+describe('hold 的运行时条件写', () => {
+  it('条件前态不进入模型工具 schema', () => {
+    const update = toolNamed(recordingStore().store, 'work_update');
+    const fields = Object.keys(update.inputSchema.properties);
+
+    expect(fields).not.toContain('ifHold');
+    expect(fields).not.toContain('ifStatus');
+    expect(fields).not.toContain('ifAssignee');
+    expect(fields).not.toContain('ifLifecycleId');
+    expect(fields).not.toContain('ifAttempt');
+    expect(fields).not.toContain('attempt');
+  });
+
+  it('区分字段缺席与明确 false，前态不一致时拒绝写入', () => {
+    const absent = item('absent');
+    const explicitFalse = item('false', { hold: false });
+
+    expect(
+      applyWorkOperation([absent], {
+        kind: 'update',
+        id: absent.id,
+        title: '允许更新',
+        ifHold: null,
+      }).ok,
+    ).toBe(true);
+    expect(
+      applyWorkOperation([explicitFalse], {
+        kind: 'update',
+        id: explicitFalse.id,
+        title: '不应更新',
+        ifHold: null,
+      }),
+    ).toMatchObject({ ok: false, code: 'stale-write' });
+    expect(
+      applyWorkOperation([absent], {
+        kind: 'update',
+        id: absent.id,
+        title: '不应更新',
+        ifHold: false,
+      }),
+    ).toMatchObject({ ok: false, code: 'stale-write' });
+  });
+});
+
 describe('hold 不是一道闸', () => {
   /**
    * 树上一条判定都不读它。**压着的项手动照样推得动**——"压着"说的是"自动派发别碰它"，

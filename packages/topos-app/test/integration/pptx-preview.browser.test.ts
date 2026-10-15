@@ -143,19 +143,9 @@ it.each(['light', 'dark'] as const)(
   90_000,
 );
 
-it('PPTX 在侧栏和任务对话区占满正文边界，内嵌视口展开后保持稳定', async () => {
+it('PPTX 在任务对话区占满正文边界，内嵌视口展开后保持稳定', async () => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   try {
-    await page.goto(`${baseUrl}test/pptx-preview.html?surface=library`);
-    await page.locator('[data-library-id="pptx"]').click();
-    const libraryPreview = page.locator('[data-preview-pptx-state="ready"]');
-    await libraryPreview.waitFor({ timeout: 60_000 });
-    const [libraryRect, libraryBodyRect] = await Promise.all([
-      libraryPreview.boundingBox(),
-      page.locator('[data-preview-mode="pptx"] > :last-child').boundingBox(),
-    ]);
-    expect(libraryRect).toEqual(libraryBodyRect);
-
     await page.goto(`${baseUrl}test/pptx-preview.html?surface=inline`);
     await page.locator('[data-inline-file="pptx"]').evaluate((element) => {
       const frameHeights: number[] = [];

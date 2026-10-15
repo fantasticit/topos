@@ -30,6 +30,7 @@
  *     漏跑不会有任何地方报错，而盘上会留下一个终态项带着一群活后代的状态。
  */
 import { dependentScopeProblem, dependsProblem, readyOf, widerThan } from './depends.js';
+import { createdAttemptOf, enteredAttemptOf } from './attempt.js';
 import { nextParentIdOf, parentProblem, relocationProblem } from './relocate.js';
 import {
   APPROVAL_REQUIRED_CODE,
@@ -58,6 +59,8 @@ import type {
   WorkStatus,
 } from './types.js';
 import { WAIVABLE_CONSTRAINTS, WORK_SCOPES, WORK_STATUSES } from './types.js';
+import { staleWorkUpdate } from './update-condition.js';
+import { workUpdatePatch } from './update-patch.js';
 
 // ── 小工具 ────────────────────────────────────────────────────────────────
 
@@ -342,56 +345,46 @@ function applyCreate(items: readonly WorkItem[], index: Index, entry: WorkItem):
   }
   // **闸门之后才落**：`withDependencyBlock` 只接管 `pending` 那一档，而 `in_progress`
   // 与 `done` 那两档要的是**一次明确的拒绝**（上面那道闸），不是被悄悄改成另一个状态。
-  const landed = withDependencyBlock(index, entry);
+  const landed = withDependencyBlock(index, createdAttemptOf(entry));
   return accept([...items, landed], [landed.id]);
 }
 
-/** 更新操作里那几个"给了才改"的字段。给 `undefined` 表示不动，不是"改成空"。 */
-function patchOf(op: Extract<WorkOperation, { kind: 'update' }>): Partial<WorkItem> {
-  const draft: Record<string, unknown> = {};
-  /*
-   * **`parentId` 是三态的**（见 `types.ts` 上那段）：不给 = 不动，`null` = 挪回根层，
-   * 给标识 = 挪到它下面。这里把 `null` 落成 `undefined` 才是"没有父项"在 `WorkItem`
-   * 上的表示——而键**必须写进 draft**：随后的 `{ ...current, ...draft }` 靠键在不在
-   * 决定盖不盖，键不在的话清空就成了空操作。
-   */
-  if (op.parentId !== undefined) {
-    draft.parentId = op.parentId === null ? undefined : op.parentId;
+function updatePreconditionProblem(
+  current: WorkItem,
+  op: Extract<WorkOperation, { kind: 'update' }>,
+): WorkApplyResult | undefined {
+  if (staleWorkUpdate(current, op)) {
+    return reject('stale-write', `工作项 ${op.id} 的权威状态已变化`);
   }
-  if (op.parallelChildren !== undefined) {
-    draft.parallelChildren = op.parallelChildren;
+  if (op.title !== undefined && !nonEmpty(op.title)) {
+    return reject('invalid-input', '工作项标题不能为空');
   }
-  // `hold` 与 `parallelChildren` 同一套三态：不给这个键 = 这次不动它。落 `false` 是
-  // **必须**的——那一次要覆盖掉一个既有的 `true`，不落等于"这次不改"。
-  if (op.hold !== undefined) {
-    draft.hold = op.hold;
+  if (op.status !== undefined && !WORK_STATUSES.includes(op.status)) {
+    return reject('invalid-input', `未知的工作项状态 ${String(op.status)}`);
   }
-  if (op.title !== undefined) {
-    draft.title = op.title;
+  if (op.status === undefined) {
+    return undefined;
   }
-  if (op.detail !== undefined) {
-    draft.detail = op.detail;
+  const problem = transitionProblem(current, op.status);
+  return problem === undefined ? undefined : reject('illegal-transition', problem);
+}
+
+function withUpdateEvidence(
+  current: WorkItem,
+  next: WorkItem,
+  enteringTerminal: boolean,
+  result: WorkApplyResult,
+): WorkApplyResult {
+  if (!result.ok) {
+    return result;
   }
-  if (op.assignee !== undefined) {
-    draft.assignee = op.assignee;
-  }
-  if (op.outputLocator !== undefined) {
-    draft.outputLocator = op.outputLocator;
-  }
-  // 收尾原因与开始时刻都是**结构化字段**，不许塞进 `detail` 靠分隔符切：
-  // 塞进去的话，"为什么失败"就依赖一段分隔符文案，改一次措辞所有读取方一起失效。
-  if (op.terminalReason !== undefined) {
-    draft.terminalReason = op.terminalReason;
-  }
-  if (op.startedAt !== undefined) {
-    draft.startedAt = op.startedAt;
-  }
-  // 持有者与状态**同一次落盘**：分成两次写的话，两次之间死掉的进程会留下一条
-  // 「在进行中、没有持有者」的记录，而那正是孤儿判定唯一判不出来的形状。
-  if (op.lifecycleId !== undefined) {
-    draft.lifecycleId = op.lifecycleId;
-  }
-  return draft as Partial<WorkItem>;
+  const cancelled =
+    enteringTerminal && next.status === 'cancelled' && current.status === 'in_progress'
+      ? { ...result, cancelledAttempts: [current, ...(result.cancelledAttempts ?? [])] }
+      : result;
+  return current.status !== 'in_progress' && next.status === 'in_progress'
+    ? { ...cancelled, entered: [next.id] }
+    : cancelled;
 }
 
 function applyUpdate(
@@ -403,17 +396,9 @@ function applyUpdate(
   if (current === undefined) {
     return reject('not-found', `工作项 ${op.id} 不存在`);
   }
-  if (op.title !== undefined && !nonEmpty(op.title)) {
-    return reject('invalid-input', '工作项标题不能为空');
-  }
-  if (op.status !== undefined && !WORK_STATUSES.includes(op.status)) {
-    return reject('invalid-input', `未知的工作项状态 ${String(op.status)}`);
-  }
-  if (op.status !== undefined) {
-    const problem = transitionProblem(current, op.status);
-    if (problem !== undefined) {
-      return reject('illegal-transition', problem);
-    }
+  const precondition = updatePreconditionProblem(current, op);
+  if (precondition !== undefined) {
+    return precondition;
   }
   const status = op.status ?? current.status;
   const outcome = nextReason(current, status, op.blockReason);
@@ -455,8 +440,17 @@ function applyUpdate(
       return problem;
     }
   }
-  const next: WorkItem = { ...current, ...patchOf(op), status, blockReason: outcome.reason };
-  return entering ? commitTerminal(items, index, current, next) : commit(items, current, next);
+  const patched: WorkItem = {
+    ...current,
+    ...workUpdatePatch(op),
+    status,
+    blockReason: outcome.reason,
+  };
+  const next = enteredAttemptOf(current, patched);
+  const result = entering
+    ? commitTerminal(items, index, current, next)
+    : commit(items, current, next);
+  return withUpdateEvidence(current, next, entering, result);
 }
 
 /**
@@ -503,7 +497,9 @@ function settleWith(
   // 级联的目标一律 `cancelled`，且**不再过任何闸门**：放弃是一个决定，无条件生效。
   // 让它去过必经那一道的话，一个排在必经项之后的子项会把整批拒掉，父项永远收不了尾。
   const cascaded = cascadeCancel(items, index, next);
-  return accept(cascaded.items, [next.id, ...cascaded.cascaded], cascaded.cascaded);
+  const result = accept(cascaded.items, [next.id, ...cascaded.cascaded], cascaded.cascaded);
+  const running = open.filter((item) => item.status === 'in_progress');
+  return result.ok && running.length > 0 ? { ...result, cancelledAttempts: running } : result;
 }
 
 function applyRescope(
@@ -654,6 +650,8 @@ export function applyWorkOperations(
   let current: readonly WorkItem[] = items;
   const changed: WorkId[] = [];
   const cascaded: WorkId[] = [];
+  const entered: WorkId[] = [];
+  const cancelledAttempts: WorkItem[] = [];
   for (const operation of operations) {
     const result = applyWorkOperation(current, operation);
     if (!result.ok) {
@@ -662,8 +660,21 @@ export function applyWorkOperations(
     current = result.items;
     changed.push(...result.changed);
     cascaded.push(...(result.cascaded ?? []));
+    entered.push(...(result.entered ?? []));
+    for (const attempt of result.cancelledAttempts ?? []) {
+      if (!cancelledAttempts.some((current) => current.id === attempt.id)) {
+        cancelledAttempts.push(attempt);
+      }
+    }
   }
-  return accept([...current], changed, cascaded);
+  let result = accept([...current], changed, cascaded);
+  if (!result.ok) {
+    return result;
+  }
+  if (cancelledAttempts.length > 0) {
+    result = { ...result, cancelledAttempts };
+  }
+  return entered.length === 0 ? result : { ...result, entered: [...new Set(entered)] };
 }
 
 // ── 审批的判定面 ──────────────────────────────────────────────────────────
@@ -773,5 +784,8 @@ function withDependentsResumed(result: WorkApplyResult, id: WorkId): WorkApplyRe
     ...result.changed,
     ...resumed.changed.filter((one) => !result.changed.includes(one)),
   ];
-  return accept(resumed.items, changed, result.cascaded ?? []);
+  const accepted = accept(resumed.items, changed, result.cascaded ?? []);
+  return accepted.ok && result.cancelledAttempts !== undefined
+    ? { ...accepted, cancelledAttempts: result.cancelledAttempts }
+    : accepted;
 }

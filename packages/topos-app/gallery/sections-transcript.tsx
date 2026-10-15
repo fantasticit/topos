@@ -5,11 +5,12 @@ import {
   GREP_OUTPUT,
   MARKDOWN_BODY,
   READ_OUTPUT,
-  SUBAGENT_REPORT,
+  AGENT_REPORT,
   THINK_BODY,
   row,
 } from './fixtures.js';
 import { Pane, type Section } from './pane.js';
+import { previewAgentRows } from './plugin-cards.js';
 
 const TOOL_ROWS: readonly GuiRow[] = [
   row('tool', { id: 'c-read', callId: 'c-read', name: 'Read', preview: READ_OUTPUT }),
@@ -36,7 +37,7 @@ const TOOL_ROWS: readonly GuiRow[] = [
     preview: GREP_OUTPUT,
     frozen: false,
   }),
-  row('tool', { id: 'c-work', callId: 'c-work', name: 'work_update', preview: '' }),
+  row('tool', { id: 'c-work', callId: 'c-work', name: 'tasklist_update', preview: '' }),
   row('tool', {
     id: 'c-write',
     callId: 'c-write',
@@ -46,14 +47,14 @@ const TOOL_ROWS: readonly GuiRow[] = [
     frozen: false,
   }),
   row('tool', {
-    id: 'c-mcp',
-    callId: 'c-mcp',
-    name: 'mcp__github__create_issue',
+    id: 'c-remote',
+    callId: 'c-remote',
+    name: 'remote__github__create_issue',
     preview: '{"number":42,"url":"127.0.0.1:8443/issues/42"}',
   }),
 ];
 
-/** 转录里的行卡：用户、助手、思考、工具、子代理、流程。 */
+/** 转录里的行卡：用户、助手、思考、工具、执行者卡、流程。 */
 export function rowSections(): readonly Section[] {
   return [
     {
@@ -64,8 +65,8 @@ export function rowSections(): readonly Section[] {
         <>
           右对齐气泡（<code>.userBubble</code>，宽度上限 72%）。正文过 <code>UserMessage</code>
           ：认出
-          <code>@file&#123;&#125;</code> 就走只读 tiptap 渲染 mention 芯片，认出{' '}
-          <code>/技能名</code>先 hydrate 成一枚 skill 芯片；都认不出时直接吐字符串。
+          <code>@file&#123;&#125;</code> 就走只读 tiptap 渲染 mention 芯片，认出 历史引用先 hydrate
+          成通用 mention 芯片；认不出时直接显示原字符串。
         </>
       ),
       stages: [
@@ -105,8 +106,8 @@ export function rowSections(): readonly Section[] {
       title: '助手抬头 · 五种状态',
       note: (
         <>
-          头像 + 名字 + 一行状态。状态由会话相位算出，唯一的例外是<code>子代理运行中</code>——
-          那一条看的是<b>行</b>而不是相位（父运行早就收尾了）。
+          头像 + 名字 + 一行状态。状态由会话相位算出，唯一的例外是插件卡的活动摘要还在跑
+          （「执行者运行中」）——那一条看的是<b>行</b>而不是相位（父运行早就收尾了）。
         </>
       ),
       stages: [
@@ -136,18 +137,21 @@ export function rowSections(): readonly Section[] {
           node: <Pane rows={[row('text', { id: 'a4', text: '过完了，结论在下面。' })]} />,
         },
         {
-          label: 'phase=idle，但还有子代理在飞',
+          label: 'phase=idle，但还有插件卡的活动在跑',
           node: (
             <Pane
               rows={[
                 row('text', { id: 'a5', text: '我这边没事干了，专家还在跑。' }),
-                row('subagent', {
-                  id: 'sa-flying',
-                  name: 'researcher',
-                  preview: '审查转录渲染层',
-                  status: 'running',
-                  frozen: false,
-                }),
+                ...previewAgentRows([
+                  {
+                    key: 'sa-flying',
+                    title: '课题研究员',
+                    seed: 'researcher',
+                    summary: '审查转录渲染层',
+                    status: 'running',
+                    statusLabel: '运行中',
+                  },
+                ]),
               ]}
             />
           ),
@@ -196,7 +200,7 @@ export function rowSections(): readonly Section[] {
       note: (
         <>
           自上而下：定稿的读取文件（收起）、未定稿的读取文件（展开，markdown 详情）、执行命令与
-          搜索内容（plain 等宽详情）、<code>work_update</code>（无输出：静态头、没有箭头）、
+          搜索内容（plain 等宽详情）、<code>tasklist_update</code>（无输出：静态头、没有箭头）、
           入参还在流式传输（「接收入参 11.7 KB」）、认不出的工具名原样显示。
           <b>图标按工具分色</b>（读蓝、写橙、命令紫、搜索青，认不出的走中性扳手）， 工具行本身不带
           status，所以没有状态文字。
@@ -206,78 +210,56 @@ export function rowSections(): readonly Section[] {
     },
     {
       no: '06',
-      id: 'subagent',
-      title: '子代理卡',
+      id: 'agent-card',
+      title: '执行者卡（插件描述符）',
       note: (
         <>
-          <b>内置专家显示中文名与自己的图标</b>（调研员望远镜青、审阅员核对板蓝、核查员盾牌绿），
-          用户自己写的原样显示标识、按名字定色。图标带一块弱底把它从工具流里拎出来；
-          <code>data-parent</code> 让子代理缩进 20px；带 <code>locator</code> 的报告下面有
-          「在资料库打开」。
+          插件交出的键控卡：<code>avatar.seed</code> 由平台算头像与色调（内置专家显示中文名与
+          自己的图标，用户自己写的按名字定色）；状态字色调随活动摘要的闭集状态；非正常收尾的原因 是{' '}
+          <code>callout</code> 说明块。
         </>
       ),
       stages: [
         {
           node: (
             <Pane
-              rows={[
-                row('subagent', {
-                  id: 'sa-1',
-                  name: 'researcher',
-                  preview: '审查 packages/topos-app 的转录渲染层，重点看空态与错误态。',
+              rows={previewAgentRows([
+                {
+                  key: 'sa-1',
+                  title: '课题研究员',
+                  seed: 'researcher',
+                  summary: '审查 packages/topos-app 的转录渲染层，重点看空态与错误态。',
                   status: 'running',
-                  frozen: false,
-                }),
-                row('subagent', {
-                  id: 'sa-2',
-                  name: 'reviewer',
-                  preview: SUBAGENT_REPORT,
-                  status: 'completed',
-                  locator: 'blob://sha256-9f2c',
-                  parentId: 'sa-1',
-                }),
-                row('subagent', {
-                  id: 'sa-3',
-                  name: 'debugger',
-                  preview: '第 3 轮仍未复现，退出。',
+                  statusLabel: '运行中',
+                  body: '审查 packages/topos-app 的转录渲染层，重点看空态与错误态。',
+                },
+                {
+                  key: 'sa-2',
+                  title: '草稿审稿人',
+                  seed: 'reviewer',
+                  summary: '审完了。**转录层没有致命缺陷**，但有一笔欠账值得记：',
+                  status: 'done',
+                  statusLabel: '已完成',
+                  body: AGENT_REPORT,
+                },
+                {
+                  key: 'sa-3',
+                  title: 'debugger',
+                  seed: 'debugger',
+                  summary: '第 3 轮复现那个偶发失败',
                   status: 'failed',
-                }),
-                row('subagent', {
-                  id: 'sa-4',
-                  preview: '用户自己写的专家：原样显示标识',
-                  name: 'sre-oncall',
-                  status: 'interrupted',
-                }),
-              ]}
-            />
-          ),
-        },
-      ],
-    },
-    {
-      no: '07',
-      id: 'workflow',
-      title: '流程卡',
-      note: (
-        <>
-          带「流程」标签。<b>注意：全仓没有任何地方产生 kind 为 workflow 的行</b>——只有类型声明、
-          这条渲染分支，以及 <code>work.focus</code> 里把它删掉的那一句。下面两张是手工构造的，
-          线上看不到。而且 <code>detailBody</code> 对 workflow 恒返回空串，所以它永远不可展开。
-        </>
-      ),
-      stages: [
-        {
-          node: (
-            <Pane
-              rows={[
-                row('workflow', {
-                  id: 'wf-1',
-                  preview: 'release-check',
-                  status: 'running',
-                  frozen: false,
-                }),
-                row('workflow', { id: 'wf-2', preview: 'nightly-audit', status: 'done' }),
-              ]}
+                  statusLabel: '失败',
+                  reason: '超出轮数预算（30 轮）',
+                },
+                {
+                  key: 'sa-4',
+                  title: 'sre-oncall',
+                  seed: 'sre-oncall',
+                  summary: '用户自己写的专家：原样显示标识',
+                  status: 'stopped',
+                  statusLabel: '已中断',
+                },
+              ])}
             />
           ),
         },

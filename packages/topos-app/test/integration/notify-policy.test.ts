@@ -12,8 +12,20 @@ import { describe, expect, it } from 'vitest';
 import { notificationsFor, type Notification } from '@/app/composition/notify-policy.js';
 import { type UiSession } from '@/features/conversation/model/session.js';
 
-function session(sessionId: string, phase: UiSession['phase'], preview = '调研万科'): UiSession {
-  return { sessionId, workspaceId: 'ws', phase, pendingRequests: [], preview } as UiSession;
+function session(
+  sessionId: string,
+  phase: UiSession['phase'],
+  preview = '调研万科',
+  presentation?: UiSession['presentation'],
+): UiSession {
+  return {
+    sessionId,
+    workspaceId: 'ws',
+    phase,
+    pendingRequests: [],
+    preview,
+    ...(presentation === undefined ? {} : { presentation }),
+  } as UiSession;
 }
 
 function fire(
@@ -65,10 +77,19 @@ describe('该发的', () => {
 });
 
 describe('不该发的', () => {
-  it('连接器会话等待答复时不弹桌面确认通知', () => {
+  it('外部受众会话等待答复时不弹本机确认通知', () => {
     expect(
-      fire([session('connector-b1', 'running')], [session('connector-b1', 'needs-input')]),
+      fire(
+        [session('remote-1', 'running', '调研万科', { notifyNeedsInput: false })],
+        [session('remote-1', 'needs-input', '调研万科', { notifyNeedsInput: false })],
+      ),
     ).toEqual([]);
+  });
+
+  it('会话标识前缀没有通知语义', () => {
+    expect(
+      fire([session('connector-random', 'running')], [session('connector-random', 'needs-input')]),
+    ).toHaveLength(1);
   });
 
   it('窗口在前台时一条都不发——用户已经看见了', () => {

@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { createExternalManager } from '@/task-manager.js';
+import { TaskRepository } from '@/task-repository.js';
 import { managerFixture } from '@test/manager-fixture.js';
 import { bindExternalSession } from '@/session-binding.js';
 
@@ -77,4 +78,37 @@ it('限定工作区和会话时不恢复无关任务的事件流', async () => {
     own.id,
   ]);
   expect(snapshot.mock.calls.map(([id]) => id)).toEqual([own.id]);
+});
+
+it('作用域写入在取得任务锁后重新校验 owner 与工作区', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  const owned = await manager.dispatch(fixture.request, async () => false);
+  let current = owned;
+  const update = vi.fn(async (task: typeof owned) => task);
+  const repository = new TaskRepository({
+    ...fixture.options,
+    docs: {
+      ...fixture.docs,
+      async read() {
+        return null;
+      },
+      async runExclusive<T>(_key: string, action: () => Promise<T>) {
+        current = { ...current, ownerSessionId: 'replacement-owner' };
+        return action();
+      },
+    },
+    journal: {
+      ...fixture.options.journal,
+      async snapshot() {
+        return current;
+      },
+    },
+  });
+
+  await expect(repository.mutateOwned(owned.id, 'owner', 'workspace', update)).rejects.toThrow(
+    '不属于当前用户、工作区或会话',
+  );
+  expect(update).not.toHaveBeenCalled();
+  await manager.dispose();
 });

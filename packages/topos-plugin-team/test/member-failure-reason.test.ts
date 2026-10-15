@@ -24,6 +24,13 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
+import {
+  MEMBER_REPORT_FRAME,
+  MEMBER_STARTED_FRAME,
+  MEMBER_STATUS_FRAME,
+} from '@/protocol/member-frames';
+import { memberFramesOf } from './support/member-frames';
+
 import { createMemberStarter } from '@/member';
 import type { MemberRegistry } from '@/member-registry';
 import { createMemberRegistryPool, type MemberRegistryPool } from '@/runtime';
@@ -164,7 +171,7 @@ describe('跑砸的成员：原因在线上事件里', () => {
   it('状态帧说得出为什么——那是界面唯一的依据', async () => {
     const seen = await runFailing();
 
-    const status = seen.find((event) => event.type === 'member.status') as
+    const status = memberFramesOf(seen).find((event) => event.type === MEMBER_STATUS_FRAME) as
       { status: string; reason?: string } | undefined;
 
     expect(status?.status).toBe('failed');
@@ -192,8 +199,10 @@ describe('跑砸的成员：原因在线上事件里', () => {
     const byRefusal = await runFailing(refusingEndpoint());
 
     const reasonOf = (seen: readonly AgentEvent[]): string =>
-      (seen.find((event) => event.type === 'member.status') as { reason?: string } | undefined)
-        ?.reason ?? '';
+      (
+        memberFramesOf(seen).find((event) => event.type === MEMBER_STATUS_FRAME) as
+          { reason?: string } | undefined
+      )?.reason ?? '';
 
     expect(reasonOf(byTurns).trim().length > 0).toBe(true);
     expect(reasonOf(byRefusal).trim().length > 0).toBe(true);
@@ -220,7 +229,7 @@ describe('跑砸的成员：原因在线上事件里', () => {
   it('跑砸时报告帧的 summary 今天是空串——现状记录，不是"应该如此"', async () => {
     const seen = await runFailing();
 
-    const report = seen.find((event) => event.type === 'member.report') as
+    const report = memberFramesOf(seen).find((event) => event.type === MEMBER_REPORT_FRAME) as
       { status: string; summary: string } | undefined;
 
     expect(report?.status).toBe('failed');
@@ -229,8 +238,8 @@ describe('跑砸的成员：原因在线上事件里', () => {
 
   it('三帧都发，且状态排在报告前——先说怎么收的尾，再说得出了什么', async () => {
     const seen = await runFailing();
-    const types = seen.map((event) => event.type).filter((type) => type.startsWith('member.'));
+    const types = memberFramesOf(seen).map((event) => event.type);
 
-    expect(types).toEqual(['member.started', 'member.status', 'member.report']);
+    expect(types).toEqual([MEMBER_STARTED_FRAME, MEMBER_STATUS_FRAME, MEMBER_REPORT_FRAME]);
   });
 });

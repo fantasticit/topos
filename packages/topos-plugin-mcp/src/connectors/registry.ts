@@ -4,7 +4,7 @@ export function createMcpConnectorRegistry() {
   const entries = new Map<string, { owner: string; provider: McpConnectorProvider }>();
   return {
     register(owner: string, provider: McpConnectorProvider): () => void {
-      if (!validProvider(provider)) {
+      if (!isMcpConnectorProvider(provider)) {
         throw new Error('连接器声明无效。');
       }
       const { id } = provider.definition;
@@ -31,7 +31,7 @@ export function createMcpConnectorRegistry() {
   };
 }
 
-function validProvider(value: unknown): value is McpConnectorProvider {
+export function isMcpConnectorProvider(value: unknown): value is McpConnectorProvider {
   if (!isRecord(value) || !isRecord(value.definition)) {
     return false;
   }

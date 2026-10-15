@@ -1,5 +1,5 @@
 /**
- * **强制点在 `loop/pipeline.ts`，不在宿主**（`topos-automation` design §3.3）。
+ * **强制点在 `loop/pipeline.ts`，不在宿主**。
  *
  * 宿主今天拿不到"之后再决定"的钩子：`attempt()` 里任何非 `allowed-once` 的结局
  * 当场变成一条 `ok:false` 的工具结果，**工具根本没执行**；`TOOLS_PRE_EXECUTE`

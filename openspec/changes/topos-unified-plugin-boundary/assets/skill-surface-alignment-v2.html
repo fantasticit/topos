@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S-SKILL-02 技能页面背景与页边距初稿</title>
+    <script>
+      const scheme = new URLSearchParams(location.search).get('scheme');
+      document.documentElement.dataset.scheme = scheme === 'dark' ? 'dark' : 'light';
+    </script>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        min-height: 100%;
+        margin: 0;
+        background: hsl(var(--workspace-surface));
+        color: hsl(var(--foreground));
+        font-family:
+          Inter,
+          ui-sans-serif,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+      }
+
+      body {
+        padding: var(--space-page-title-block) var(--space-page-inline)
+          var(--space-page-block);
+      }
+
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+
+      h1 {
+        font-size: 24px;
+        font-weight: 650;
+        letter-spacing: -0.022em;
+      }
+
+      .surface {
+        display: grid;
+        gap: var(--space-tab-body);
+        margin-top: var(--space-page-block);
+        background: transparent;
+      }
+
+      .toolbar {
+        display: grid;
+        grid-template-columns: auto 1fr auto minmax(180px, 260px) 132px;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .count {
+        color: hsl(var(--subtle));
+        font-size: var(--fs-sm);
+      }
+
+      button,
+      input,
+      select {
+        min-height: 36px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-control);
+        background: hsl(var(--card));
+        color: hsl(var(--foreground));
+        font: inherit;
+      }
+
+      button {
+        padding: 6px 14px;
+      }
+
+      input,
+      select {
+        width: 100%;
+        padding: 6px 12px;
+      }
+
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 2px solid hsl(var(--focus-ring));
+        outline-offset: 2px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: var(--space-card);
+      }
+
+      .card {
+        display: grid;
+        min-height: 160px;
+        grid-template-columns: minmax(0, 1fr) 32px;
+        gap: 4px;
+        overflow: hidden;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: var(--surface-content);
+      }
+
+      .detail {
+        display: grid;
+        grid-row: 1 / span 2;
+        grid-template-columns: 40px minmax(0, 1fr);
+        gap: 12px;
+        padding: var(--card-padding) 8px var(--card-padding) var(--card-padding);
+      }
+
+      .mark {
+        display: grid;
+        width: 40px;
+        height: 40px;
+        place-items: center;
+        border-radius: var(--radius-control);
+        background: hsl(var(--muted));
+        font-weight: 700;
+      }
+
+      h2 {
+        align-self: center;
+        overflow: hidden;
+        font-size: var(--fs-base);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .description {
+        grid-column: 1 / -1;
+        color: hsl(var(--foreground) / 0.72);
+        line-height: 1.6;
+      }
+
+      .icon-action {
+        width: 32px;
+        min-height: 32px;
+        padding: 0;
+        border-color: transparent;
+        background: transparent;
+      }
+
+      .caption {
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+      }
+
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 520px) {
+        .toolbar {
+          grid-template-columns: 1fr auto;
+        }
+
+        .toolbar input,
+        .toolbar select {
+          grid-column: 1 / -1;
+        }
+
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>技能</h1>
+    <main class="surface">
+      <header class="toolbar">
+        <strong>技能</strong>
+        <span class="count">已安装 8</span>
+        <button type="button">安装技能</button>
+        <input type="search" aria-label="搜索技能" placeholder="搜索技能" />
+        <select aria-label="筛选技能来源">
+          <option>全部来源</option>
+        </select>
+      </header>
+      <section class="grid" aria-label="技能目录">
+        <article class="card">
+          <div class="detail">
+            <span class="mark" aria-hidden="true">A</span>
+            <h2>AI 绘图</h2>
+            <p class="description">AI 图片生成与编辑，支持高质量输出。</p>
+          </div>
+          <button class="icon-action" type="button" aria-label="使用 AI 绘图">＋</button>
+        </article>
+        <article class="card">
+          <div class="detail">
+            <span class="mark" aria-hidden="true">文</span>
+            <h2>Word 文档生成</h2>
+            <p class="description">创建、编辑和整理 Word 文档。</p>
+          </div>
+          <button class="icon-action" type="button" aria-label="使用 Word 文档生成">＋</button>
+        </article>
+        <article class="card">
+          <div class="detail">
+            <span class="mark" aria-hidden="true">搜</span>
+            <h2>多引擎搜索</h2>
+            <p class="description">聚合多个搜索来源，按需检索公开资料。</p>
+          </div>
+          <button class="icon-action" type="button" aria-label="使用多引擎搜索">＋</button>
+        </article>
+        <article class="card">
+          <div class="detail">
+            <span class="mark" aria-hidden="true">去</span>
+            <h2>去 AI 味</h2>
+            <p class="description">去除文本中的 AI 写作痕迹。</p>
+          </div>
+          <button class="icon-action" type="button" aria-label="使用去 AI 味">＋</button>
+        </article>
+      </section>
+      <p class="caption">S-SKILL-02 · v2 · 2026-10-12 · UX 初稿 · 待确认</p>
+    </main>
+  </body>
+</html>

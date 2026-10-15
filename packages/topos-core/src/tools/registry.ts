@@ -26,10 +26,8 @@ import type { ShellDialect, Tool } from './types.js';
 /**
  * 顺序即呈现顺序：读写在前，执行在后。
  *
- * **`Skill` 不在这里了**：它随技能整块搬去了 `@topos/plugin-skill`，由那个包经
- * `toolExtensions` 贡献。它此前是这张表的第一项（"技能在前，它决定怎么干"），
- * 而那个位置的前提是"技能是运行时自带的"——外置之后不再成立：一台没装那个插件的
- * 机器里根本没有这个工具，把名字留在默认表里就是让这张表说假话。
+ * 可选能力工具不在这里：它们由所有者经 `toolExtensions` 贡献。把名字留在默认表里
+ * 会让未安装对应能力的部署得到一张说假话的工具表。
  */
 export const DEFAULT_TOOL_NAMES = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash'] as const;
 
@@ -43,20 +41,8 @@ export function defaultToolNamesFor(dialect: ShellDialect): readonly string[] {
 }
 
 /*
- * 产物三件套的名字表**搬去了 `@topos/plugin-artifact`**（那里的 `tools/index.ts`）。
- * 它从来就不在 `DEFAULT_TOOL_NAMES` 里——理由与 `CONTEXT_TOOL_NAMES` 一字不差：
- * 只认进程级端口的工具才进默认表。
+ * 插件贡献的工具名字表归各自的 owner。只认进程级端口的工具才进 `DEFAULT_TOOL_NAMES`。
  */
-
-/**
- * 溢出回读工具的名字。**同样不在 `DEFAULT_TOOL_NAMES` 里**，理由与产物三件套一字不差：
- * 它要一份**会话级**的白名单（本会话日志里出现过哪些定位符），而会话层要到组合根才有。
- * 只认进程级端口的工具才进默认表——这条界线一旦模糊，`createDefaultTools` 就会开始
- * 索要它不该知道的上下文。
- */
-export const CONTEXT_TOOL_NAMES = ['blob_read'] as const;
-
-export type ContextToolName = (typeof CONTEXT_TOOL_NAMES)[number];
 
 export interface DefaultToolsOptions {
   readonly sandbox: SandboxSeam;
@@ -101,8 +87,7 @@ export interface DefaultToolsOptions {
    * 作用域派生**（`runtimeReadableRoots`）。
    *
    * 缺省为空即那条路一律拒绝。这里刻意只接一份**别人算好的**清单而不自己去推：
-   * 默认表认识的只有进程级端口，工作区层的东西要到组合根才有（同 `blob_read`
-   * 不在本表里的理由）。
+   * 默认表认识的只有进程级端口，工作区层的东西要到组合根才有。
    */
   readonly readableRoots?: readonly string[] | undefined;
   /**
@@ -118,8 +103,7 @@ export interface DefaultToolsOptions {
    * 长驻进程的**会话级**注册表。不给即整条后台的路不装：`Bash` 的入参里不出现
    * `runInBackground`，`BackgroundOutput` / `BackgroundKill` 一个都不注册。
    *
-   * **它是本表里第一个不属于进程层的东西**，而这条界线（"只认进程级端口的工具才进
-   * 默认表"）此前挡住的是 `blob_read` 与产物三件套。放它进来的理由只有一条，但那条
+   * **它是本表里第一个不属于进程层的东西**。放它进来的理由只有一条，但那条
    * 够硬：后台与前台必须共用 `Bash` 的**同一份**启动计划（沙箱包装、完整性核对），
    * 而 `Bash` 就在这张表里。把它挪到 `toolExtensions` 那条路上，就等于让"起一条命令"
    * 长出第二个入口——那正是这个仓反复栽的那件事。

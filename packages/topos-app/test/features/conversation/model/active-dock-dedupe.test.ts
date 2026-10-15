@@ -1,114 +1,81 @@
 /**
- * **同一个工作项在面板上只出一条，哪怕转录里给了它两行。**
+ * **同一件事在面板上只出一条，哪怕转录里给了它两行**（硬切 C6 之后只剩通用行之间的合并）。
  *
- * ## 这条是被一次真实缺陷逼出来的
- *
- * 转录此前会为一条派给成员的工作项建**两行**：`task-<workId>`（状态来自工作项树）与
- * `member::<成员>::<workId>`（状态来自成员报告）。两者更新时机不同，屏幕上于是一张卡
- * 说「进行中」、另一张说「已完成」——用户报的正是这一幕。
- *
- * 那个缺陷已经从源头修掉了（`transcript-work.ts`：成员 / 子代理的项不再另建任务行）。
- * **但面板这一侧当时也会跟着出两条**，而它自己拦不住：`activeDockViewOf` 的 `covered`
- * 只挡「树那一轮」，转录那一轮是照单全收的。也就是说面板不重复**是因为上游不再犯错**，
- * 不是因为它自己成立。
- *
- * 这条用例把判据钉在面板自己身上：**喂两行指向同一工作项的转录行，面板只出一条。**
- * 上游哪天换个入口再产生重复（重放、续传、别的插件也建一行），这里当场红。
- *
- * ## 为什么不能按行标识去重
- *
- * 两行的**行标识本来就不同**（一个 `task-w1`、一个 `member::阿岚::w1`）——按它去重等于
- * 没去重。判据必须是它们指向的**工作项标识**。
- *
- * ## `workflow` 是刻意的例外
- *
- * 流程行不是工作项，`workIdOfRow` 对它回 `undefined`。拿 `undefined` 当键去重会把一屏
- * 流程合并成一条——那是比重复更糟的丢失。所以去重只对**认得出工作项标识**的行生效。
+ * 两个插件可以为同一个工作项各发一条活动行（`correlation.key` 相同）。两行**行标识本来就不同**，
+ * 按它去重等于没去重；判据是关联键。**留下的是依赖方**：它在依赖图上站在被依赖方之上、说得更具体；
+ * 互不依赖的两行都保留——一个插件不能借撞键藏掉另一个插件的行。这条判据与帧序无关。
  */
+import { unknownAgentEvent, type ServerFrame } from '@topos/core/protocol';
+import { pluginEventType } from '@topos/plugin-contract';
 import { describe, expect, it } from 'vitest';
 
 import { activeDockViewOf } from '@/features/conversation/model/activity/active-dock.js';
+import {
+  applyFrame,
+  emptyTranscript,
+} from '@/features/conversation/model/transcript/transcript-model.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 
-function taskRow(workId: string, status: string): GuiRow {
-  return {
-    id: `task-${workId}`,
-    kind: 'task',
-    seq: 1,
-    frozen: false,
-    preview: '核对财报口径',
-    status,
-  } as GuiRow;
+const LEDGER = '@fixture/ledger';
+const ROSTER = '@fixture/roster';
+
+/** 名册插件依赖账本插件。 */
+const ROSTER_ON_LEDGER = {
+  dependsOn: (dependent: string, dependency: string) =>
+    dependent === ROSTER && dependency === LEDGER,
+  disabled: () => false,
+};
+
+function activityRow(owner: string, correlation: string, seq = 1): GuiRow {
+  const type = pluginEventType(owner, 'activity');
+  const frame = {
+    v: 2,
+    runId: 'r1',
+    seq,
+    ts: seq,
+    kind: 'event',
+    event: unknownAgentEvent(type, {
+      type,
+      display: {
+        title: '核对口径',
+        key: `item:${correlation}`,
+        placement: 'activity',
+        correlation: { key: correlation },
+        activity: { kindLabel: '合成条目', status: 'running' },
+      },
+    }),
+  } as unknown as ServerFrame;
+  const row = applyFrame(emptyTranscript(), frame).rows[0];
+  if (row === undefined) {
+    throw new Error('这一帧本该建出一行');
+  }
+  return row;
 }
 
-function memberRow(member: string, workId: string, status: string): GuiRow {
-  return {
-    id: `member::${member}::${workId}`,
-    kind: 'member',
-    seq: 2,
-    frozen: false,
-    name: member,
-    expert: 'researcher',
-    preview: '核对财报口径',
-    status,
-  } as GuiRow;
+function ownersOf(rows: readonly GuiRow[], plugins = ROSTER_ON_LEDGER): readonly string[] {
+  return activeDockViewOf(rows, plugins).items.map((item) => item.owner);
 }
 
-function workflowRow(id: string): GuiRow {
-  return {
-    id,
-    kind: 'workflow',
-    seq: 3,
-    frozen: false,
-    preview: '发布流程',
-    status: 'running',
-  } as GuiRow;
-}
-
-describe('面板对同一个工作项只出一条', () => {
-  it('转录给了两行指向同一项时，面板合成一条', () => {
-    const view = activeDockViewOf(
-      [taskRow('w1', 'in_progress'), memberRow('阿岚', 'w1', 'running')],
-      [],
-    );
-
-    expect(view.items).toHaveLength(1);
+describe('面板对同一件事只出一条', () => {
+  it('两个插件指向同一项、且一方依赖另一方时合成一条，留下的是依赖方', () => {
+    expect(ownersOf([activityRow(LEDGER, 'w1'), activityRow(ROSTER, 'w1', 2)])).toEqual([ROSTER]);
   });
 
-  /**
-   * **留下的那一条要是带身份的那个。** 成员行手里有成员名与专家（面板据此算图标与色调，
-   * 与转录卡同源）；任务行没有。留错了那一条，面板上那位成员会退化成一个无名工作项。
-   */
-  it('留下的是带身份的那一行', () => {
-    const view = activeDockViewOf(
-      [taskRow('w1', 'in_progress'), memberRow('阿岚', 'w1', 'running')],
-      [],
-    );
-
-    expect(view.items[0]?.kind).toBe('member');
+  it('先来的是依赖方时同样只出一条，且仍是它', () => {
+    expect(ownersOf([activityRow(ROSTER, 'w1'), activityRow(LEDGER, 'w1', 2)])).toEqual([ROSTER]);
   });
 
-  it('先来的是成员行时同样只出一条，且仍是它', () => {
-    const view = activeDockViewOf(
-      [memberRow('阿岚', 'w1', 'running'), taskRow('w1', 'in_progress')],
-      [],
-    );
-
-    expect([view.items.length, view.items[0]?.kind]).toEqual([1, 'member']);
+  it('指向不同项的两行各自出一条', () => {
+    expect(ownersOf([activityRow(LEDGER, 'w1'), activityRow(ROSTER, 'w2', 2)])).toEqual([
+      LEDGER,
+      ROSTER,
+    ]);
   });
 
-  it('指向不同工作项的两行各自出一条', () => {
-    const view = activeDockViewOf([taskRow('w1', 'in_progress'), taskRow('w2', 'in_progress')], []);
-
-    expect(view.items).toHaveLength(2);
-  });
-
-  /**
-   * **流程行不是工作项，不参与去重。** 拿 `undefined` 当键会把它们合并成一条。
-   */
-  it('多条流程行照旧各出一条', () => {
-    const view = activeDockViewOf([workflowRow('wf-1'), workflowRow('wf-2')], []);
-
-    expect(view.items).toHaveLength(2);
+  it('互不依赖的两个插件撞了键，两行都留', () => {
+    const unrelated = { dependsOn: () => false, disabled: () => false };
+    expect(
+      ownersOf([activityRow(LEDGER, 'w1'), activityRow(ROSTER, 'w1', 2)], unrelated),
+    ).toHaveLength(2);
   });
 });

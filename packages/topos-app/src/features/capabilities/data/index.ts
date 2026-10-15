@@ -1,14 +1,23 @@
 export {
+  capabilityRowsOf,
   loadCapabilities,
   setCapabilityEnabled,
   setCapabilityModel,
 } from '@/features/capabilities/data/capability-commands.js';
-export {
-  approveKernelPlugin,
-  loadKernelPlugins,
-  removeKernelPlugin,
-  revokeKernelPlugin,
-} from '@/features/capabilities/data/kernel-plugin-commands.js';
-export { PLUGIN_DEV_SKILL } from '@/features/capabilities/data/plugin-dev.js';
 export { loadPluginCommands } from '@/features/capabilities/data/plugin-slash-commands.js';
-export { loadPluginSurfaces } from '@/features/capabilities/data/plugin-surface.js';
+export {
+  PLUGIN_CATALOG_SETTINGS_GROUPS,
+  activeCatalogSurfaces,
+  catalogInspectorSurfaces,
+  catalogTranscriptCardSurfaces,
+  pluginCatalogRowsOf,
+  pluginSettingsPanesOf,
+  type PluginCatalogRow,
+  type PluginCatalogSettingsGroup,
+  type PluginCatalogSlot,
+  type PluginCatalogSurface,
+  type PluginSettingsPaneEntry,
+  type PluginSettingsPaneKey,
+  type PluginInspectorSurface,
+} from '@/features/capabilities/data/plugin-catalog.js';
+export { type PluginCatalogFileSource } from '@/features/capabilities/data/plugin-catalog-file-sources.js';

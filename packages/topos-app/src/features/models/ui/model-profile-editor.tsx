@@ -10,6 +10,7 @@ import {
   type ProfileDraft,
 } from './model-profile-form.js';
 import styles from './model-profile-form.module.css';
+import type { ModelPurposeOption } from '../model/model-purpose-options.js';
 
 export type ProfileEditorMode = 'edit' | 'copy';
 
@@ -26,6 +27,7 @@ export function ModelProfileEditor(props: {
   target: ProfileEditorTarget;
   currentModelId: string | null;
   unavailableAliases: readonly string[];
+  purposeOptions?: readonly ModelPurposeOption[] | undefined;
   onClose: () => void;
   onSave: (draft: ProfileDraft, setAsDefault: boolean) => Promise<void>;
 }) {
@@ -112,7 +114,11 @@ export function ModelProfileEditor(props: {
             data-model-default-required="true"
           />
         ) : null}
-        <ProfileFields value={draft} onChange={setDraft} />
+        <ProfileFields
+          value={draft}
+          onChange={setDraft}
+          {...(props.purposeOptions === undefined ? {} : { purposeOptions: props.purposeOptions })}
+        />
         {requiresDefault ? (
           <Checkbox
             data-model-default-copy-choice="true"

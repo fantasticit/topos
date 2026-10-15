@@ -1,42 +1,39 @@
-import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import type { ReactNode } from 'react';
-import { FlowArrow, SidebarSimple, WifiSlash } from '@phosphor-icons/react';
+import { SidebarSimple, WifiSlash } from '@phosphor-icons/react';
 import { Button, Tooltip } from 'antd';
 
 import { MentionText } from '../../shared/ui/MentionText.js';
 import type { MainRoute } from '../routing/nav.js';
+import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 import styles from './app-workbar.module.css';
 
 /** 工作栏只呈现对当前工作有用的上下文。 */
 const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
-  assistants: '助理',
   workspaces: '工作区',
-  library: '我的文件',
-  connectors: '插件',
-  /* 同一页，只是停在技能那一档；外加两个落到这一页的旧路由。 */
-  skills: '插件',
-  'expert-skills': '插件',
-  workflows: '插件',
+  plugins: '插件',
 };
 
-const PLUGIN_PAGE_ROUTES: ReadonlySet<MainRoute> = new Set([
-  'connectors',
-  'skills',
-  'expert-skills',
-  'workflows',
-]);
+const PLUGIN_PAGE_ROUTES: ReadonlySet<MainRoute> = new Set(['plugins']);
 
 /** 工作区第二层标题行：任务标题留在主列，右侧预览拥有自己的同级标题。 */
+export interface WorkbarOverlayAction {
+  readonly id: string;
+  readonly title: string;
+  readonly icon: string;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+}
+
 export function AppWorkbar(props: {
   readonly route: MainRoute;
+  readonly routeTitle?: string | undefined;
   readonly connected: boolean;
   readonly threadId?: string;
   readonly threadTitle?: string;
   readonly leading?: ReactNode;
   readonly inspectorOpen?: boolean;
   readonly onToggleInspector?: () => void;
-  readonly trajectoryOpen?: boolean | undefined;
-  readonly onToggleTrajectory?: (() => void) | undefined;
+  readonly overlayActions?: readonly WorkbarOverlayAction[] | undefined;
 }) {
   /*
    * **页标题只有一个主人，就是这条栏。**
@@ -52,15 +49,12 @@ export function AppWorkbar(props: {
    * 真正需要固定内层框架的插件使用；智能体页已经回到普通页面布局，与插件页共用正文
    * 页边距和滚动范围。无论正文采用哪种布局，**标题都只由这里负责**。
    */
-  const title =
-    ROUTE_TITLES[props.route] ??
-    PLUGIN_SURFACES.find((surface) => surface.id === props.route)?.title;
+  const title = ROUTE_TITLES[props.route] ?? props.routeTitle;
   const hasRouteTitle = title !== undefined || props.leading !== undefined;
   const workbarSurface = PLUGIN_PAGE_ROUTES.has(props.route) ? 'plugins' : undefined;
-  const trajectoryLabel = props.trajectoryOpen ? '关闭轨迹' : '打开轨迹';
   const inspectorLabel = props.inspectorOpen ? '收起侧边栏' : '打开侧边栏';
   const hasActions =
-    props.onToggleTrajectory !== undefined || props.onToggleInspector !== undefined;
+    (props.overlayActions?.length ?? 0) > 0 || props.onToggleInspector !== undefined;
   return (
     <header
       data-testid="workbar"
@@ -120,21 +114,24 @@ export function AppWorkbar(props: {
         )}
         {hasActions ? (
           <div className={styles.actions} data-workbar-actions="true">
-            {props.onToggleTrajectory === undefined ? null : (
-              <Tooltip title={trajectoryLabel} placement="bottom">
-                <Button
-                  type="text"
-                  htmlType="button"
-                  className={styles.workbarButton ?? ''}
-                  data-trajectory-toggle="true"
-                  aria-label={trajectoryLabel}
-                  aria-pressed={props.trajectoryOpen ?? false}
-                  onClick={props.onToggleTrajectory}
-                >
-                  <FlowArrow size={18} />
-                </Button>
-              </Tooltip>
-            )}
+            {props.overlayActions?.map((action) => {
+              const label = `${action.open ? '关闭' : '打开'}${action.title}`;
+              return (
+                <Tooltip key={action.id} title={label} placement="bottom">
+                  <Button
+                    type="text"
+                    htmlType="button"
+                    className={styles.workbarButton ?? ''}
+                    data-conversation-overlay-toggle={action.id}
+                    aria-label={label}
+                    aria-pressed={action.open}
+                    onClick={action.onToggle}
+                  >
+                    <PluginSurfaceIcon name={action.icon} size={18} />
+                  </Button>
+                </Tooltip>
+              );
+            })}
             {props.onToggleInspector === undefined ? null : (
               <Tooltip title={inspectorLabel} placement="bottom">
                 <Button

@@ -1,0 +1,951 @@
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { parseToposPluginManifest } from '@topos/plugin-contract';
+
+const WORKSPACE_ROOT = path.resolve(process.cwd(), '../..');
+const PROTECTED_PACKAGES = [
+  'topos-core',
+  'topos-host',
+  'topos-app',
+  'topos-cli',
+  'topos-desktop',
+  'topos-plugin-contract',
+  'topos-plugin-runtime',
+  'topos-plugin-node-api',
+  'topos-plugin-ui-api',
+  'topos-ui',
+] as const;
+const LEDGER_FILE = path.join(
+  WORKSPACE_ROOT,
+  'openspec/changes/topos-unified-plugin-boundary/migration-ledger.md',
+);
+const EXTERNAL_AGENT_PLATFORM_IDENTIFIERS = ['externalSupervisor'] as const;
+/**
+ * 共享 UI 的图标闭集：键是图标库自己的图标名（`workflow` 就是图标库里那枚流程箭头），
+ * 属于通用视觉词汇。owner 的 manifest 稳定标识恰好与某个图标名同形时，只在这两份
+ * 闭集文件里豁免；别处出现仍算残留。
+ */
+const ICON_VOCABULARY_FILES = [
+  'packages/topos-ui/src/shared/lib/agent-identity.ts',
+  'packages/topos-ui/src/shared/ui/AgentIcon.tsx',
+] as const;
+const IMAGE_PLUGIN_PLATFORM_PACKAGES = PROTECTED_PACKAGES.slice(0, 5);
+const IMAGE_PLUGIN_IDENTIFIER_HISTORY = [
+  'pickVisionModel',
+  'pickImageGenModel',
+  'model.vision',
+  'model.set-vision',
+  'model.image-gen',
+  'model.set-image-gen',
+  'vision-model-pick.test.tsx',
+  'image-gen-model-pick.test.tsx',
+  'plugins/vision/',
+  'ENV_KEYS.image',
+  'topos.vision',
+] as const;
+const IMAGE_PLUGIN_TEXT_HISTORY = [
+  '图像插件',
+  '图像那两个包',
+  '生图插件',
+  '专用生图端口',
+  '识图与记忆的旧平台端口',
+  '设为视觉模型',
+  '设为生图模型',
+  '看图 / 生图各用哪个档案',
+  '图像能力是两个 workspace 包',
+  '生图那几块',
+  '生图、记忆注入、后台作业收场',
+  '生图要 `gpt-image-1`',
+] as const;
+const IMAGE_PLUGIN_PATH_HISTORY = [
+  'vision-model-pick.test.tsx',
+  'image-gen-model-pick.test.tsx',
+  'plugins/vision/',
+] as const;
+const IMAGE_PLUGIN_CONTEXTUAL_HISTORY = [
+  {
+    packageName: 'topos-app',
+    pathPrefix: 'src/features/models/',
+    identifier: 'defaultSize',
+  },
+] as const;
+const CORE_IMAGE_MEDIA_HISTORY = [
+  { term: 'imageMediaTypeOf', pattern: /\bimageMediaTypeOf\b/u },
+  { term: 'SUPPORTED_IMAGE_LABEL', pattern: /\bSUPPORTED_IMAGE_LABEL\b/u },
+  { term: 'image-signature-table', pattern: /PNG \/ JPEG \/ GIF \/ BMP \/ WebP/u },
+] as const;
+const PLUGIN_CATALOG_PAYLOAD_ROOTS = new Set(['packages/topos-desktop/src-tauri/plugin-catalog']);
+/**
+ * tauri-build 在编译期写出的 ACL / 权限 schema（gitignore，内容来自第三方 crate 的权限说明，
+ * 例如 updater 的 “workflow”），与 `target` 一样是构建产物，不是平台源码。
+ */
+const TAURI_GENERATED_ROOTS = new Set(['packages/topos-desktop/src-tauri/gen']);
+/**
+ * 台账「已移除」owner 的冻结标识（design §23.28）。包已不在仓里，标识无法再从 manifest 派生，
+ * 只能在这里冻结：插件 id、能力键、工具 / control / run / surface / 迁移来源 id，以及只为它存在过的
+ * 平台侧名字（Tauri 命令与事件、Host RPC、App 存储键与广播通道）。它们与已关闭 owner 的 manifest
+ * 标识并进同一次平台整树扫描。**只许增不许删**：每张表有一条长度下限，删一条必然红。
+ */
+const REMOVED_OWNER_IDENTIFIERS: Readonly<Record<string, readonly string[]>> = {
+  '@topos/plugin-desktop-pet': [
+    '@topos/plugin-desktop-pet',
+    'desktop-pet',
+    'desktop_pet_install',
+    'desktop-pet.preferences.read',
+    'desktop-pet.preferences.write',
+    'desktop-pet.pets.list',
+    'desktop-pet.runtime',
+    'desktop-pet-settings',
+    'desktop-pet-composer',
+    'legacy-desktop-pet-preferences',
+    'desktop-pet-owner-settings',
+    'desktop.remember-pet-independent',
+    'desktop-pet-visibility-request',
+    'topos.desktop-pet',
+    'topos.desktop-pet.snapshot',
+    'set_desktop_pet_independent',
+    'set_desktop_pet_visible',
+    'desktop_pet_visibility_state',
+    'set_desktop_pet_scale',
+    'desktop_pet_geometry',
+    'set_desktop_pet_position',
+    'desktop_pet_cursor',
+    'set_desktop_pet_hit_region',
+    'set_desktop_pet_input_busy',
+  ],
+};
+const REMOVED_OWNER_IDENTIFIER_FLOOR: Readonly<Record<string, number>> = {
+  '@topos/plugin-desktop-pet': 24,
+};
+const SKILL_OWNER_DIRECTORY = 'topos-plugin-skill';
+const SKILL_IDENTIFIER_HISTORY = [
+  'PLUGIN_DEV_SKILL',
+  'SkillAvatarRef',
+  'SkillSource',
+  'SKILL_FILE_NAME',
+  'USER_SKILLS_DIRNAME',
+  'archive-names',
+  'catalog-skills',
+  'create-topos-plugin',
+  'data-skill-toggle',
+  '56-skills',
+  'skill-catalog',
+  'skillCatalog',
+  'skillCatalogOf',
+  'skillCapsuleOf',
+  'skillId',
+  'skill_install',
+  'skillDirs',
+  'skillNameOf',
+  'skillsFollowingSummon',
+  'workspaceSkillSource',
+  'createNodeSkillSource',
+  'unknown-skill',
+  'onManageSkills',
+  'expert-skills',
+] as const;
+const SKILL_TEXT_HISTORY = [
+  {
+    packageName: 'topos-core',
+    terms: ['SKILL.md', 'create-topos-plugin', '自带技能', '技能'],
+  },
+  {
+    packageName: 'topos-plugin-acceptance',
+    terms: ['onManageSkills'],
+  },
+] as const;
+const THIS_FILE = path.resolve(import.meta.filename);
+const IGNORED_DIRECTORIES = new Set([
+  'binaries',
+  'coverage',
+  'dist',
+  'node_modules',
+  'sidecar',
+  'target',
+]);
+const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true });
+
+interface TextEntry {
+  readonly packageName: (typeof IMAGE_PLUGIN_PLATFORM_PACKAGES)[number];
+  readonly file: string;
+  readonly packageRelativePath: string;
+  readonly text: string;
+}
+
+interface ImageHistoryLeak {
+  readonly file: string;
+  readonly source: 'path' | 'text';
+  readonly term: string;
+}
+
+function normalizedRelativePath(root: string, target: string): string {
+  return path.relative(root, target).replaceAll('\\', '/');
+}
+
+function isTauriGeneratedPath(file: string): boolean {
+  const relative = normalizedRelativePath(WORKSPACE_ROOT, file);
+  return [...TAURI_GENERATED_ROOTS].some(
+    (root) => relative === root || relative.startsWith(`${root}/`),
+  );
+}
+
+function isPluginCatalogPayloadPath(file: string): boolean {
+  const relative = normalizedRelativePath(WORKSPACE_ROOT, file);
+  return [...PLUGIN_CATALOG_PAYLOAD_ROOTS].some(
+    (root) => relative === root || relative.startsWith(`${root}/`),
+  );
+}
+
+function textOf(file: string): string | undefined {
+  const bytes = lstatSync(file).isSymbolicLink()
+    ? readlinkSync(file, { encoding: 'buffer' })
+    : readFileSync(file);
+  if (bytes.includes(0)) {
+    return undefined;
+  }
+  return UTF8_DECODER.decode(bytes);
+}
+
+function textFilesIn(root: string): readonly string[] {
+  const files: string[] = [];
+  const pending = [root];
+  while (pending.length > 0) {
+    const directory = pending.pop();
+    if (directory === undefined) {
+      continue;
+    }
+    const entries = readdirSync(directory, { withFileTypes: true }).sort((left, right) =>
+      left.name.localeCompare(right.name),
+    );
+    for (const entry of entries) {
+      const target = path.join(directory, entry.name);
+      if (
+        entry.isDirectory() &&
+        !IGNORED_DIRECTORIES.has(entry.name) &&
+        !isPluginCatalogPayloadPath(target) &&
+        !isTauriGeneratedPath(target)
+      ) {
+        pending.push(target);
+      } else if (entry.isFile() || entry.isSymbolicLink()) {
+        files.push(target);
+      }
+    }
+  }
+  return files;
+}
+
+function recordOf(value: unknown): Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null
+    ? (value as Readonly<Record<string, unknown>>)
+    : {};
+}
+
+function addStringField(identifiers: Set<string>, value: unknown, key: string): void {
+  const field = recordOf(value)[key];
+  if (typeof field === 'string' && field !== '') {
+    identifiers.add(field);
+  }
+}
+
+function ownershipPackageNames(): readonly string[] {
+  const ledger = readFileSync(LEDGER_FILE, 'utf8');
+  const sectionKinds = ['业务插件', 'provider'];
+  const owners = new Set<string>();
+  for (const kind of sectionKinds) {
+    const match = new RegExp(
+      `^## (\\d+) 个\\s*${kind}\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`,
+      'mu',
+    ).exec(ledger);
+    if (match === null) {
+      throw new Error(`迁移台账缺少结构化分区：${kind}。`);
+    }
+    const declaredCount = match[1];
+    const body = match[2];
+    if (declaredCount === undefined || body === undefined) {
+      throw new Error(`迁移台账分区 ${kind} 缺少行数或表格正文。`);
+    }
+    const rows = body
+      .split('\n')
+      .filter((line) => line.startsWith('|'))
+      .map((line) =>
+        line
+          .slice(1, -1)
+          .split('|')
+          .map((cell) => cell.trim()),
+      );
+    if (rows.length < 3 || rows.some((row) => row.length !== 6)) {
+      throw new Error(`迁移台账分区 ${kind} 不是六列 Markdown 表格。`);
+    }
+    const expectedRows = Number.parseInt(declaredCount, 10);
+    if (
+      rows[0]?.[0] !== '所有者' ||
+      rows[0]?.[5] !== '状态' ||
+      rows[1]?.some((cell) => !/^:?-+:?$/u.test(cell)) === true ||
+      rows.length - 2 !== expectedRows
+    ) {
+      throw new Error(`迁移台账分区 ${kind} 的表头、分隔行或行数不符合结构契约。`);
+    }
+    for (const row of rows.slice(2)) {
+      const { owner, status } = ledgerRowOf(row);
+      if (status === '关闭') {
+        if (owners.has(owner)) {
+          throw new Error(`迁移台账重复关闭 owner：${owner}。`);
+        }
+        owners.add(owner);
+      }
+    }
+  }
+  if (owners.size === 0) {
+    throw new Error('迁移台账没有任何结构化的「关闭」owner。');
+  }
+  return [...owners].sort();
+}
+
+/** 台账一行的 owner 与状态；认不出即抛。 */
+function ledgerRowOf(row: readonly string[]): { readonly owner: string; readonly status: string } {
+  const ownerCell = row[0];
+  const status = row[5];
+  const owner =
+    ownerCell === undefined ? undefined : /^`(@topos\/[a-z0-9-]+)`$/u.exec(ownerCell)?.[1];
+  if (
+    owner === undefined ||
+    status === undefined ||
+    !['入口已统一', '运行装配单轨', '待迁出', '关闭', '已移除'].includes(status)
+  ) {
+    throw new Error(`迁移台账含无法解析的 owner/status：${row.join(' | ')}`);
+  }
+  // 「已移除」是特性本身不再存在（design §23.28），不是迁出后关闭：包必须真的不在仓里。
+  if (status === '已移除') {
+    assertRemovedOwnerAbsent(WORKSPACE_ROOT, owner);
+  }
+  return { owner, status };
+}
+
+/** `pnpm-workspace.yaml` 的 `packages:` 列表展开成工作区包目录（只认 `x` 与 `x/*` 两种写法）。 */
+function workspacePackageDirectories(root: string): readonly string[] {
+  const yaml = readFileSync(path.join(root, 'pnpm-workspace.yaml'), 'utf8');
+  const block = /^packages:\n((?:[ \t]+-[^\n]*\n?)+)/mu.exec(yaml)?.[1] ?? '';
+  const patterns = [...block.matchAll(/-\s*['"]?([^'"\s#]+)['"]?/gu)].map(
+    (match) => match[1] ?? '',
+  );
+  return patterns.flatMap((pattern) => {
+    if (!pattern.endsWith('/*')) {
+      return [pattern];
+    }
+    const parent = pattern.slice(0, -2);
+    const parentRoot = path.join(root, parent);
+    return existsSync(parentRoot)
+      ? readdirSync(parentRoot, { withFileTypes: true })
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => `${parent}/${entry.name}`)
+      : [];
+  });
+}
+
+/** 工作区里 `package.json#name` 等于该名的包目录；不看有没有插件清单。 */
+function workspacePackageNamed(root: string, packageName: string): string | undefined {
+  return workspacePackageDirectories(root).find((directory) => {
+    try {
+      const manifest = JSON.parse(
+        readFileSync(path.join(root, directory, 'package.json'), 'utf8'),
+      ) as { readonly name?: unknown };
+      return manifest.name === packageName;
+    } catch {
+      return false;
+    }
+  });
+}
+
+function assertRemovedOwnerAbsent(root: string, owner: string): void {
+  const directory = workspacePackageNamed(root, owner);
+  if (directory !== undefined) {
+    throw new Error(`迁移台账标为已移除的 owner 包仍在仓里：${owner}（${directory}）。`);
+  }
+}
+
+/** 台账里状态为「已移除」的 owner。 */
+function removedLedgerOwners(): readonly string[] {
+  const ledger = readFileSync(LEDGER_FILE, 'utf8');
+  return [...ledger.matchAll(/^\| `(@topos\/[a-z0-9-]+)` .*\| 已移除 \|$/gmu)]
+    .map((match) => match[1] ?? '')
+    .sort();
+}
+
+function manifestDirectoryOf(packageName: string): string | undefined {
+  const packagesRoot = path.join(WORKSPACE_ROOT, 'packages');
+  return readdirSync(packagesRoot).find((candidate) => {
+    const packageFile = path.join(packagesRoot, candidate, 'package.json');
+    try {
+      const manifest = parseToposPluginManifest(readFileSync(packageFile, 'utf8'));
+      return manifest.id === packageName;
+    } catch {
+      return false;
+    }
+  });
+}
+
+function packageDirectoryOf(packageName: string): string {
+  const directory = manifestDirectoryOf(packageName);
+  if (directory === undefined) {
+    throw new Error(`迁移台账声明的已关闭 owner 包不存在：${packageName}。`);
+  }
+  return directory;
+}
+
+function ownedIdentifiers(): readonly string[] {
+  const identifiers = new Set<string>();
+  for (const packageName of ownershipPackageNames()) {
+    const directory = packageDirectoryOf(packageName);
+    const manifest = parseToposPluginManifest(
+      readFileSync(path.join(WORKSPACE_ROOT, 'packages', directory, 'package.json'), 'utf8'),
+    );
+    identifiers.add(manifest.id);
+    identifiers.add(manifest.capability.key);
+    if (manifest.capability.environmentKey !== undefined) {
+      identifiers.add(manifest.capability.environmentKey);
+    }
+    for (const slot of manifest.capability.modelSlots) {
+      addStringField(identifiers, slot, 'key');
+    }
+    for (const [kind, declarations] of Object.entries(manifest.declares)) {
+      /*
+       * 消费的槽是**提供方**的标识（形如 `<提供方>.executors`），不是消费方自己的：关闭消费方
+       * 不该把提供方仍合法存在于平台里的样本算成消费方的残留。
+       */
+      if (kind === 'consumedSlots' || !Array.isArray(declarations)) {
+        continue;
+      }
+      for (const declaration of declarations) {
+        if (typeof declaration === 'string' && declaration !== '') {
+          identifiers.add(declaration);
+        } else {
+          addStringField(identifiers, declaration, 'id');
+          addStringField(identifiers, declaration, 'key');
+        }
+      }
+    }
+    for (const source of manifest.migration?.legacySources ?? []) {
+      for (const selector of source.selectors) {
+        const finalSegment = selector
+          .split('/')
+          .at(-1)
+          ?.replaceAll('~1', '/')
+          .replaceAll('~0', '~');
+        if (
+          finalSegment !== undefined &&
+          (finalSegment.endsWith('Id') || finalSegment.includes('.') || finalSegment.includes(':'))
+        ) {
+          identifiers.add(finalSegment);
+        }
+      }
+    }
+  }
+  return [...identifiers].sort();
+}
+
+function skillOwnerIdentifiers(): readonly string[] {
+  const manifest = parseToposPluginManifest(
+    readFileSync(
+      path.join(WORKSPACE_ROOT, 'packages', SKILL_OWNER_DIRECTORY, 'package.json'),
+      'utf8',
+    ),
+  );
+  return [manifest.id, ...SKILL_IDENTIFIER_HISTORY];
+}
+
+function escaped(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+}
+
+/** 图标闭集从源码字面量读出，不 import 共享 UI（门禁不该依赖被检查的那一方）。 */
+function iconVocabulary(): ReadonlySet<string> {
+  const source = readFileSync(path.join(WORKSPACE_ROOT, ICON_VOCABULARY_FILES[0]), 'utf8');
+  const list = /export const AGENT_ICON_KEYS = \[([\s\S]*?)\] as const;/u.exec(source)?.[1];
+  if (list === undefined) {
+    throw new Error('共享 UI 图标闭集的形状变了，豁免读取需要同步。');
+  }
+  return new Set([...list.matchAll(/'([a-z0-9-]+)'/gu)].map((match) => match[1] ?? ''));
+}
+
+/**
+ * 与 owner 稳定标识同形的**通用技术词**，只在列出的那一个文件里、只对那一个词豁免。
+ * 别处出现仍算残留；这张表只许为「这个词在这里不是那块能力」逐条举证地加。
+ */
+const GENERIC_WORD_EXEMPTIONS: readonly { readonly file: string; readonly word: string }[] = [
+  // 沙箱「不做资源配额」那条门禁列举的 cgroup 资源键（`memory=`），说的是内存配额，不是记忆能力。
+  { file: 'packages/topos-core/test/exec/no-network-or-quota.test.ts', word: 'memory' },
+  /*
+   * 专家包清单的 `expertType: team` 是第三方资产格式（design §23.4 / §18）：core 的解析 / 名册 / 物化与它们
+   * 自己的用例必然出现这个词，平台只经 `expertPackageShapeOf` 把它映射为「一组」，不是 Team 插件的能力键。
+   * 与 `team-platform-domain-bytes` 的 `ASSET_FORMAT_ALLOWLIST` 逐文件一致。
+   */
+  { file: 'packages/topos-core/src/expert/package.ts', word: 'team' },
+  { file: 'packages/topos-core/test/expert/package.test.ts', word: 'team' },
+  { file: 'packages/topos-core/test/expert/roster.test.ts', word: 'team' },
+  { file: 'packages/topos-core/test/expert/package-avatar.test.ts', word: 'team' },
+  { file: 'packages/topos-core/test/node/expert-package.test.ts', word: 'team' },
+  { file: 'packages/topos-core/test/composition/expert-package-definitions.test.ts', word: 'team' },
+  { file: 'packages/topos-core/test/protocol/summon.test.ts', word: 'team' },
+  /*
+   * core 循环层「五项能力一次都不出现」的跳闸自己的禁词表：`work[-_ ]?item` 是要拦住的命名指纹，
+   * 正文还解释了为何刻意避开裸 `work`（会误伤 `workspace`）。这是守门用例的禁词，不是 Work 的
+   * 能力键；把它改写成门禁认不出的拼法反而是藏匿。
+   */
+  { file: 'packages/topos-core/test/loop/scope.test.ts', word: 'work' },
+  /*
+   * 已移除的桌宠独立运行 RPC（design §23.28）：Host 用例按名调用它、断言它以未知方法被拒——
+   * 这是防回流的反向断言本身，不是残留。只对这一个文件、这一个名字豁免。
+   */
+  {
+    file: 'packages/topos-host/test/control-desktop-rpc.test.ts',
+    word: 'desktop.remember-pet-independent',
+  },
+];
+
+function genericWordExempt(relativePath: string, identifier: string): boolean {
+  const normalized = relativePath.replaceAll('\\', '/');
+  return GENERIC_WORD_EXEMPTIONS.some(
+    (entry) => entry.file === normalized && entry.word === identifier,
+  );
+}
+
+function iconVocabularyExempt(
+  relativePath: string,
+  identifier: string,
+  iconKeys: ReadonlySet<string>,
+): boolean {
+  const normalized = relativePath.replaceAll('\\', '/');
+  return (
+    (ICON_VOCABULARY_FILES as readonly string[]).includes(normalized) && iconKeys.has(identifier)
+  );
+}
+
+function containsIdentifier(text: string, identifier: string): boolean {
+  if (/^[A-Za-z0-9_-]+$/u.test(identifier)) {
+    return new RegExp(`(?<![A-Za-z0-9_@-])${escaped(identifier)}(?![A-Za-z0-9_-])`, 'u').test(text);
+  }
+  return text.includes(identifier);
+}
+
+function pathContainsHistory(relativePath: string, term: string): boolean {
+  const normalized = `/${relativePath.replaceAll('\\', '/')}`;
+  if (term.endsWith('/')) {
+    return normalized.includes(`/${term}`);
+  }
+  return normalized.endsWith(`/${term}`) || normalized.includes(`/${term}/`);
+}
+
+function imagePluginLeaksOf(entries: readonly TextEntry[]): readonly ImageHistoryLeak[] {
+  const generalTerms = [...IMAGE_PLUGIN_IDENTIFIER_HISTORY, ...IMAGE_PLUGIN_TEXT_HISTORY];
+  return entries.flatMap((entry) => {
+    if (isPluginCatalogPayloadPath(path.join(WORKSPACE_ROOT, entry.file))) {
+      return [];
+    }
+    const pathLeaks = IMAGE_PLUGIN_PATH_HISTORY.filter((term) =>
+      pathContainsHistory(entry.packageRelativePath, term),
+    ).map((term) => ({ file: entry.file, source: 'path' as const, term }));
+    const textLeaks = generalTerms
+      .filter((term) => entry.text.includes(term))
+      .map((term) => ({ file: entry.file, source: 'text' as const, term }));
+    const contextualLeaks = IMAGE_PLUGIN_CONTEXTUAL_HISTORY.filter(
+      ({ packageName, pathPrefix, identifier }) =>
+        entry.packageName === packageName &&
+        entry.packageRelativePath.startsWith(pathPrefix) &&
+        containsIdentifier(entry.text, identifier),
+    ).map(({ identifier }) => ({
+      file: entry.file,
+      source: 'text' as const,
+      term: identifier,
+    }));
+    return [...pathLeaks, ...textLeaks, ...contextualLeaks];
+  });
+}
+
+function imagePluginPlatformEntries(): readonly TextEntry[] {
+  return IMAGE_PLUGIN_PLATFORM_PACKAGES.flatMap((packageName) => {
+    const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
+    return textFilesIn(root).map((file) => ({
+      packageName,
+      file: normalizedRelativePath(WORKSPACE_ROOT, file),
+      packageRelativePath: normalizedRelativePath(root, file),
+      text: textOf(file) ?? '',
+    }));
+  });
+}
+
+describe('已迁移插件的平台零侵入门禁', () => {
+  it('五平台、四公共 API 与共享 UI 不复制 ledger 已关闭 owner 的 manifest 稳定标识', () => {
+    const identifiers = [
+      ...new Set([...ownedIdentifiers(), ...Object.values(REMOVED_OWNER_IDENTIFIERS).flat()]),
+    ];
+    const iconKeys = iconVocabulary();
+    const leaks = PROTECTED_PACKAGES.flatMap((packageName) => {
+      const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
+      return textFilesIn(root).flatMap((file) => {
+        const text = textOf(file);
+        if (text === undefined) {
+          return [];
+        }
+        const relative = path.relative(WORKSPACE_ROOT, file);
+        return identifiers
+          .filter((identifier) => !iconVocabularyExempt(relative, identifier, iconKeys))
+          .filter((identifier) => !genericWordExempt(relative, identifier))
+          .filter((identifier) => containsIdentifier(text, identifier))
+          .map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
+      });
+    });
+
+    const summary = [...new Set(leaks.map((leak) => leak.identifier))].sort().map((identifier) => {
+      const matching = leaks.filter((leak) => leak.identifier === identifier);
+      return {
+        identifier,
+        count: matching.length,
+        firstFile: matching[0]?.file,
+      };
+    });
+    expect(summary, `共发现 ${leaks.length} 处 ledger 已关闭 owner 标识残留。`).toEqual([]);
+  });
+
+  it('台账每个「已移除」owner 都有冻结标识表，表只许增不许删', () => {
+    const owners = removedLedgerOwners();
+    expect(owners.length).toBeGreaterThan(0);
+    expect(Object.keys(REMOVED_OWNER_IDENTIFIERS).sort()).toEqual(owners);
+    expect(Object.keys(REMOVED_OWNER_IDENTIFIER_FLOOR).sort()).toEqual(owners);
+    for (const owner of owners) {
+      const list = REMOVED_OWNER_IDENTIFIERS[owner] ?? [];
+      expect(list).toContain(owner);
+      expect(new Set(list).size).toBe(list.length);
+      expect(list.length).toBeGreaterThanOrEqual(REMOVED_OWNER_IDENTIFIER_FLOOR[owner] ?? Infinity);
+    }
+  });
+
+  it('「已移除」按工作区 package.json 的 name 判定，不依赖插件清单', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-removed-owner-'));
+    try {
+      writeFileSync(
+        path.join(root, 'pnpm-workspace.yaml'),
+        'packages:\n  - packages/*\n  - tools\n',
+      );
+      mkdirSync(path.join(root, 'packages', 'gone'), { recursive: true });
+      mkdirSync(path.join(root, 'tools'));
+      writeFileSync(
+        path.join(root, 'tools', 'package.json'),
+        JSON.stringify({ name: '@topos/tools' }),
+      );
+      expect(() => assertRemovedOwnerAbsent(root, '@topos/plugin-gone')).not.toThrow();
+      writeFileSync(
+        path.join(root, 'packages', 'gone', 'package.json'),
+        JSON.stringify({ name: '@topos/plugin-gone' }),
+      );
+      expect(() => assertRemovedOwnerAbsent(root, '@topos/plugin-gone')).toThrow('仍在仓里');
+      expect(() => assertRemovedOwnerAbsent(root, '@topos/tools')).toThrow('仍在仓里');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('通用技术词豁免只在列出的文件里、只对列出的那个词生效', () => {
+    const [entry] = GENERIC_WORD_EXEMPTIONS;
+    expect(entry === undefined ? false : genericWordExempt(entry.file, entry.word)).toBe(true);
+    expect(entry === undefined ? true : genericWordExempt(entry.file, `${entry.word}_write`)).toBe(
+      false,
+    );
+    expect(
+      entry === undefined
+        ? true
+        : genericWordExempt('packages/topos-core/src/index.ts', entry.word),
+    ).toBe(false);
+  });
+
+  /*
+   * **每一条豁免都必须仍然命中**：文件已删或那个词已不在文件里，这条豁免就是失效项——
+   * 留着它，以后有人在同一路径新建文件写下同一个词会被静默放行。与 `KNOWN_APP_DEBT`、
+   * `ASSET_FORMAT_ALLOWLIST` 一样，这张表只许随证据缩短。
+   */
+  it('通用技术词豁免每一条都仍指向存在的文件且仍含那个词', () => {
+    const stale = GENERIC_WORD_EXEMPTIONS.filter(({ file, word }) => {
+      const full = path.join(WORKSPACE_ROOT, file);
+      if (!existsSync(full)) {
+        return true;
+      }
+      return !new RegExp(`\\b${word}\\b`, 'u').test(readFileSync(full, 'utf8'));
+    });
+    expect(stale).toEqual([]);
+  });
+
+  it('图标名豁免只在两份闭集文件里、只对图标名生效', () => {
+    const iconKeys = iconVocabulary();
+    const [identityFile] = ICON_VOCABULARY_FILES;
+
+    expect(iconKeys.has('workflow')).toBe(true);
+    expect(iconVocabularyExempt(identityFile, 'workflow', iconKeys)).toBe(true);
+    expect(iconVocabularyExempt(identityFile, 'workflow_load', iconKeys)).toBe(false);
+    expect(
+      iconVocabularyExempt(
+        'packages/topos-ui/src/shared/lib/process-names.ts',
+        'workflow',
+        iconKeys,
+      ),
+    ).toBe(false);
+  });
+
+  it('通用进程监管注入口不以外部 Agent 领域命名', () => {
+    const leaks = PROTECTED_PACKAGES.flatMap((packageName) => {
+      const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
+      return textFilesIn(root).flatMap((file) => {
+        const text = textOf(file);
+        if (text === undefined) {
+          return [];
+        }
+        return EXTERNAL_AGENT_PLATFORM_IDENTIFIERS.filter((identifier) =>
+          containsIdentifier(text, identifier),
+        ).map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
+      });
+    });
+
+    expect(leaks).toEqual([]);
+  });
+
+  it('五平台整树不保留图像插件的历史标识或领域语义', () => {
+    const leaks = imagePluginLeaksOf(imagePluginPlatformEntries());
+
+    expect(leaks, `共发现 ${leaks.length} 处图像插件历史语义残留。`).toEqual([]);
+  });
+
+  it('图像历史门禁同时检查规范化路径与正文，并只豁免精确 catalog payload root', () => {
+    const entries: readonly TextEntry[] = [
+      {
+        packageName: 'topos-app',
+        file: 'packages/topos-app/test/vision-model-pick.test.tsx',
+        packageRelativePath: 'test/vision-model-pick.test.tsx',
+        text: '',
+      },
+      {
+        packageName: 'topos-host',
+        file: 'packages/topos-host/plugins/vision/index.ts',
+        packageRelativePath: 'plugins/vision/index.ts',
+        text: '',
+      },
+      {
+        packageName: 'topos-cli',
+        file: 'packages/topos-cli/src/synthetic.ts',
+        packageRelativePath: 'src/synthetic.ts',
+        text: 'pickImageGenModel',
+      },
+      {
+        packageName: 'topos-desktop',
+        file: 'packages/topos-desktop/src-tauri/plugin-catalog/plugins/vision/index.ts',
+        packageRelativePath: 'src-tauri/plugin-catalog/plugins/vision/index.ts',
+        text: 'pickImageGenModel',
+      },
+    ];
+
+    expect(imagePluginLeaksOf(entries)).toEqual([
+      {
+        file: 'packages/topos-app/test/vision-model-pick.test.tsx',
+        source: 'path',
+        term: 'vision-model-pick.test.tsx',
+      },
+      {
+        file: 'packages/topos-host/plugins/vision/index.ts',
+        source: 'path',
+        term: 'plugins/vision/',
+      },
+      {
+        file: 'packages/topos-cli/src/synthetic.ts',
+        source: 'text',
+        term: 'pickImageGenModel',
+      },
+    ]);
+  });
+
+  it('defaultSize 只在旧模型中心结构中属于图像插件历史语义', () => {
+    const entries: readonly TextEntry[] = [
+      {
+        packageName: 'topos-app',
+        file: 'packages/topos-app/src/features/layout/geometry.ts',
+        packageRelativePath: 'src/features/layout/geometry.ts',
+        text: 'const defaultSize = 16;',
+      },
+      {
+        packageName: 'topos-app',
+        file: 'packages/topos-app/src/features/models/profile.ts',
+        packageRelativePath: 'src/features/models/profile.ts',
+        text: "const profile = { defaultSize: '1024x1024' };",
+      },
+      {
+        packageName: 'topos-app',
+        file: 'packages/topos-app/src/features/models/layout.ts',
+        packageRelativePath: 'src/features/models/layout.ts',
+        text: 'const defaultSized = true;',
+      },
+    ];
+
+    expect(imagePluginLeaksOf(entries)).toEqual([
+      {
+        file: 'packages/topos-app/src/features/models/profile.ts',
+        source: 'text',
+        term: 'defaultSize',
+      },
+    ]);
+  });
+
+  it('整树扫描读取常见文本资产而不依赖扩展名白名单', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-image-history-'));
+    const extensions = ['txt', 'jsonl', 'svg', 'plist', 'py', 'go'];
+    try {
+      for (const extension of extensions) {
+        writeFileSync(path.join(root, `fixture.${extension}`), 'pickImageGenModel', 'utf8');
+      }
+      writeFileSync(path.join(root, 'binary.bin'), Buffer.from([0, 1, 2, 3]));
+      const entries = textFilesIn(root).flatMap((file): readonly TextEntry[] => {
+        const text = textOf(file);
+        return text === undefined
+          ? []
+          : [
+              {
+                packageName: 'topos-core',
+                file: `packages/topos-core/${path.basename(file)}`,
+                packageRelativePath: path.basename(file),
+                text,
+              },
+            ];
+      });
+
+      const leaks = [...imagePluginLeaksOf(entries)].sort((left, right) =>
+        left.file.localeCompare(right.file),
+      );
+      const expected = extensions
+        .map((extension) => ({
+          file: `packages/topos-core/fixture.${extension}`,
+          source: 'text' as const,
+          term: 'pickImageGenModel',
+        }))
+        .sort((left, right) => left.file.localeCompare(right.file));
+      expect(leaks).toEqual(expected);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('无 NUL 文件的非法 UTF-8 会令扫描失败，合法 replacement character 不会藏匿标识', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-image-history-utf8-'));
+    try {
+      const invalid = path.join(root, 'invalid.bin');
+      const replacement = path.join(root, 'replacement.txt');
+      writeFileSync(
+        invalid,
+        Buffer.concat([Buffer.from([0xff]), Buffer.from('pickImageGenModel', 'utf8')]),
+      );
+      writeFileSync(replacement, '\uFFFD pickImageGenModel', 'utf8');
+
+      expect(() => textOf(invalid)).toThrow();
+      expect(textOf(replacement)).toBe('\uFFFD pickImageGenModel');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('symlink 的名称与目标字符串会被审计，但不会跟随读取目标正文', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-image-history-symlink-'));
+    try {
+      const ignored = path.join(root, 'dist');
+      mkdirSync(ignored);
+      writeFileSync(path.join(ignored, 'owner.txt'), 'pickImageGenModel', 'utf8');
+      symlinkSync('dist/owner.txt', path.join(root, 'neutral-link'));
+      symlinkSync('neutral-target', path.join(root, 'vision-model-pick.test.tsx'));
+      symlinkSync('pickImageGenModel', path.join(root, 'owner-target'));
+
+      const entries = textFilesIn(root).map((file): TextEntry => ({
+        packageName: 'topos-core',
+        file: `packages/topos-core/${path.basename(file)}`,
+        packageRelativePath: path.basename(file),
+        text: textOf(file) ?? '',
+      }));
+
+      expect(imagePluginLeaksOf(entries)).toEqual([
+        {
+          file: 'packages/topos-core/owner-target',
+          source: 'text',
+          term: 'pickImageGenModel',
+        },
+        {
+          file: 'packages/topos-core/vision-model-pick.test.tsx',
+          source: 'path',
+          term: 'vision-model-pick.test.tsx',
+        },
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('Core 公开面与源码不接回图像媒体签名判定', () => {
+    const sourceRoot = path.join(WORKSPACE_ROOT, 'packages/topos-core/src');
+    const publicEntry = path.join(sourceRoot, 'index.ts');
+    const publicText = textOf(publicEntry) ?? '';
+    const exported = CORE_IMAGE_MEDIA_HISTORY.filter(({ pattern }) => pattern.test(publicText)).map(
+      ({ term }) => ({ file: normalizedRelativePath(WORKSPACE_ROOT, publicEntry), term }),
+    );
+    const sourceLeaks = textFilesIn(sourceRoot)
+      .filter((file) => /\.[cm]?tsx?$/u.test(file))
+      .flatMap((file) => {
+        const text = textOf(file);
+        if (text === undefined) {
+          return [];
+        }
+        return CORE_IMAGE_MEDIA_HISTORY.filter(({ pattern }) => pattern.test(text)).map(
+          ({ term }) => ({ file: normalizedRelativePath(WORKSPACE_ROOT, file), term }),
+        );
+      });
+
+    expect([...exported, ...sourceLeaks]).toEqual([]);
+  });
+
+  it('Skill 尚待复审时，历史标识与注释/字符串领域语义仍保持零侵入', () => {
+    const identifiers = skillOwnerIdentifiers();
+    const identifierLeaks = PROTECTED_PACKAGES.flatMap((packageName) => {
+      const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
+      return textFilesIn(root).flatMap((file) => {
+        const text = textOf(file);
+        if (text === undefined) {
+          return [];
+        }
+        return identifiers
+          .filter((identifier) => containsIdentifier(text, identifier))
+          .map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
+      });
+    });
+    const semanticLeaks = SKILL_TEXT_HISTORY.flatMap(({ packageName, terms }) => {
+      const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
+      return textFilesIn(root)
+        .filter((file) => path.resolve(file) !== THIS_FILE)
+        .flatMap((file) => {
+          const text = textOf(file);
+          if (text === undefined) {
+            return [];
+          }
+          return terms
+            .filter((term) => text.includes(term))
+            .map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
+        });
+    });
+
+    expect([...identifierLeaks, ...semanticLeaks]).toEqual([]);
+  });
+});

@@ -3,12 +3,12 @@ import { createServer } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { embeddingProviderFor } from '@topos/core';
-import { MEMORY_EMBEDDING_MODEL_SLOT } from '@topos/plugin-memory';
 
 import { auxiliaryModelTransport } from '@/auxiliary-model-transport.js';
 import { dispatchControl } from '@/control.js';
 import { readModelDoc } from '@/model-doc.js';
 
+import { TEST_PLUGIN_CATALOG } from './capability-fixture.js';
 import { openWorkspace, withHost } from './support.js';
 
 const servers: ReturnType<typeof createServer>[] = [];
@@ -83,6 +83,28 @@ async function waitForIdle(host: Parameters<typeof dispatchControl>[0], sessionI
 
 describe('模型渠道真实接线冒烟', () => {
   it('本地 OpenAI 兼容服务完成目录、批量保存、对话与 Embedding', async () => {
+    const bindingTarget = TEST_PLUGIN_CATALOG.flatMap((entry) =>
+      (entry.manifest.capability.modelSlots ?? []).flatMap((slot) => {
+        if (
+          typeof slot !== 'object' ||
+          slot === null ||
+          Array.isArray(slot) ||
+          typeof (slot as Readonly<Record<string, unknown>>).key !== 'string' ||
+          !JSON.stringify(slot).includes('"purpose":"embedding"')
+        ) {
+          return [];
+        }
+        return [
+          {
+            pluginId: entry.manifest.id,
+            slotKey: (slot as Readonly<Record<string, unknown>>).key as string,
+          },
+        ];
+      }),
+    )[0];
+    if (bindingTarget === undefined) {
+      throw new Error('测试目录缺少可绑定的 Embedding 模型槽。');
+    }
     const paths: string[] = [];
     const authorizations: Array<string | undefined> = [];
     const server = createServer((request, response) => {
@@ -167,9 +189,9 @@ describe('模型渠道真实接线冒烟', () => {
         defaultProfileIndex: 0,
       });
       const ids = (created as { result: { ids: string[] } }).result.ids;
-      await rpc(host, 'capability.set-model', {
-        id: 'memory',
-        key: MEMORY_EMBEDDING_MODEL_SLOT.key,
+      await rpc(host, 'plugin.set-model', {
+        pluginId: bindingTarget.pluginId,
+        key: bindingTarget.slotKey,
         profileId: ids[1],
       });
       await openWorkspace(host);
@@ -178,7 +200,7 @@ describe('模型渠道真实接线冒烟', () => {
 
       const embedding = embeddingProviderFor(
         await readModelDoc(host.process.docs),
-        MEMORY_EMBEDDING_MODEL_SLOT.key,
+        bindingTarget.slotKey,
         auxiliaryModelTransport,
       );
       await expect(embedding?.embed(['向量文本'])).resolves.toEqual([[0.25, 0.75]]);

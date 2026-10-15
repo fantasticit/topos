@@ -1,0 +1,87 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import type { ModelTransport, ModelStreamChunk, TransportRequest } from '@topos/core';
+import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
+import type { ProcessLaunch } from '@topos/plugin-external-agent';
+
+export async function externalWireFixture(home: string) {
+  const project = path.join(home, 'external-project');
+  await mkdir(project);
+  await writeFile(
+    path.join(project, 'app-server'),
+    `
+const fs = require('node:fs');
+const controlFile = name => require('node:path').join(__dirname, name);
+const readline = require('node:readline');
+const emit = value => process.stdout.write(JSON.stringify(value) + '\\n');
+if (process.env.TOPOS_API_KEY) throw new Error('凭证泄漏');
+const input=readline.createInterface({input:process.stdin});
+input.on('line', line => {
+  const r=JSON.parse(line);
+  if(r.method==='model/list') emit({id:r.id,result:{data:[]}});
+  if(r.method==='initialize') emit({id:r.id,result:{}});
+  if(r.method==='thread/start' || r.method==='thread/resume') emit({id:r.id,result:{thread:{id:'external-thread'}}});
+  if(r.method==='turn/start') {
+    emit({id:r.id,result:{turn:{id:'external-turn'}}});
+    let done=false;
+    let retry;
+    const finish=()=>{ if(done) return; if(!fs.existsSync(controlFile('release'))) {
+      retry=setTimeout(finish,10); return;
+    } done=true; if(retry!==undefined) clearTimeout(retry); retry=undefined;
+      emit({method:'item/agentMessage/delta',params:{itemId:'answer',delta:'EXTERNAL_RESULT_PROOF'}});
+      emit({method:'turn/completed',params:{turn:{id:'external-turn',status:'completed'}}});
+    };
+    input.once('close',()=>{ done=true; if(retry!==undefined) clearTimeout(retry); });
+    fs.writeFileSync(controlFile('started'),'started'); finish();
+  }
+});
+`,
+  );
+  const requests: TransportRequest[] = [];
+  let count = 0;
+  const transport: ModelTransport = {
+    id: 'external-wire',
+    async *stream(request): AsyncIterable<ModelStreamChunk> {
+      requests.push(request);
+      yield { type: 'message_start', messageId: String(count) };
+      if (count++ === 0) {
+        yield {
+          type: 'tool_call_start',
+          callId: 'dispatch-external',
+          name: 'external_agent_dispatch',
+        };
+        yield {
+          type: 'tool_call_input_delta',
+          callId: 'dispatch-external',
+          partialJson: JSON.stringify({ agent: 'codex', task: '执行任务', project }),
+        };
+        yield { type: 'tool_call_end', callId: 'dispatch-external' };
+        yield { type: 'stop', reason: 'tool_use' };
+      } else {
+        yield { type: 'text_delta', text: '已记录任务' };
+        yield { type: 'stop', reason: 'end_turn' };
+      }
+      yield {
+        type: 'usage',
+        usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 },
+      };
+    },
+  };
+  return {
+    project,
+    transport,
+    requests,
+    supervisor() {
+      const native = createNodeProcessSupervisor();
+      return {
+        dispose: () => native.dispose(),
+        launch: (options: ProcessLaunch) =>
+          native.launch(
+            options.command === process.execPath && options.args[0] === 'app-server'
+              ? { ...options, args: [path.join(project, 'app-server'), ...options.args.slice(1)] }
+              : options,
+          ),
+      };
+    },
+  };
+}

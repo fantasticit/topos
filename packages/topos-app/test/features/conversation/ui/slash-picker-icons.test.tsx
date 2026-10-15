@@ -1,9 +1,9 @@
-/** 技能使用独立头像；专家、专家团与命令沿用原有类别图标。 */
+/** 专家、召唤得动的一组与命令使用稳定且可区分的类别图标。 */
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { SlashPicker } from '@/features/conversation/ui/composer/SlashPicker.js';
-import type { SlashPick, SlashPickKind } from '@/features/skill-catalog/model/slash-picker.js';
+import type { SlashPick, SlashPickKind } from '@/features/launchpad/model/slash-picker.js';
 
 afterEach(cleanup);
 
@@ -26,36 +26,20 @@ function renderPicks(items: readonly SlashPick[]) {
 }
 
 describe('斜杠清单的类别图标', () => {
-  it('技能使用头像，专家和专家团仍保留各自类别图标', () => {
-    renderPicks([
-      pick('skill', 'research'),
-      pick('expert', 'engineer'),
-      pick('team', 'software-company'),
-    ]);
-
-    const icons = ['research', 'engineer', 'software-company'].map((id) => iconOf(id));
-
-    expect(new Set(icons).size).toBe(3);
-    expect(icons).toEqual([null, 'bot', 'users-round']);
-    expect(
-      document.querySelector('[data-asset-id="research"] [data-skill-avatar="fallback"]'),
-    ).not.toBeNull();
-  });
-
   /**
    * **同一类的两档必须同形。** 专家有两个来路（工作区里的配置卡、召唤得动的专家包），
-   * 团队同理；它们在用户眼里是同一种东西，两枚不同的图标只会让类别这一级失效。
+   * 它们在用户眼里是同一种东西，两枚不同的图标只会让类别这一级失效；召唤得动的一组另有一枚。
    */
-  it('专家的两档同形，专家团的两档同形', () => {
+  it('专家的两档同形，一组与专家不同形', () => {
     renderPicks([
       pick('expert', 'engineer'),
       pick('summon-expert', 'gpt-researcher'),
-      pick('team', 'software-company'),
-      pick('summon-team', 'gpt-researcher-team'),
+      pick('summon-group', 'research-group'),
     ]);
 
     expect(iconOf('engineer')).toBe(iconOf('gpt-researcher'));
-    expect(iconOf('software-company')).toBe(iconOf('gpt-researcher-team'));
+    expect(iconOf('research-group')).toBe('users-round');
+    expect(iconOf('research-group')).not.toBe(iconOf('engineer'));
   });
 
   /**
@@ -74,12 +58,11 @@ describe('斜杠清单的类别图标', () => {
     expect(new Set(icons)).toEqual(new Set(['bot']));
   });
 
-  /** 命令不属于那三类：它是唯一"敲下去会执行"的一档，图标另给一枚。 */
-  it('命令与三类资产都不同形', () => {
-    renderPicks([pick('command', 'deploy'), pick('skill', 'research'), pick('expert', 'engineer')]);
+  /** 命令会立即执行，因此与可选择的资产使用不同图标。 */
+  it('命令与资产不同形', () => {
+    renderPicks([pick('command', 'deploy'), pick('expert', 'engineer')]);
 
     expect(iconOf('deploy')).toBe('terminal');
-    expect(iconOf('deploy')).not.toBe(iconOf('research'));
     expect(iconOf('deploy')).not.toBe(iconOf('engineer'));
   });
 });

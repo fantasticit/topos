@@ -1,0 +1,44 @@
+import type { PluginControlContext, PluginDataScopeHandle } from '@topos/plugin-node-api';
+import { createPluginExtensionSlotAccess } from '@topos/plugin-runtime';
+
+import type { ToposHost } from './host.js';
+import { hostExpertPackagesOf } from './host-expert-packages.js';
+import { createPluginAgentAccess } from './plugin-agent-access.js';
+import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
+import { createPluginHtmlPreviewAccess } from './plugin-html-preview-access.js';
+import { createPluginNativeRevealAccess } from './plugin-native-reveal-access.js';
+import { createPluginSessionAccess } from './plugin-session-access.js';
+import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
+import { createPluginPlatform } from './plugin-platform.js';
+
+/** control 与共享目录拿到同一组领域无关平台端口，避免两条 broker 路径逐渐漂移。 */
+export function createPluginPlatformContext(
+  host: ToposHost,
+  userScope?: PluginDataScopeHandle,
+): PluginControlContext {
+  const platform = createPluginPlatform(host);
+  return Object.freeze({
+    home: host.process.home,
+    pid: host.pid,
+    environment: host.env,
+    ...(host.selectedWorkspaceId === null ? {} : { workspaceId: host.selectedWorkspaceId }),
+    runtime: host.process,
+    userId: host.userId,
+    sessions: createPluginSessionAccess(host),
+    models: {
+      async require(profileId?: string): Promise<void> {
+        await host.requireModel(profileId);
+      },
+    },
+    capabilities: { isEnabled: platform.isCapabilityEnabled },
+    clientAppearance: createPluginClientAppearanceAccess(host),
+    workspace: createPluginWorkspaceAccess(host),
+    expertPackages: { list: () => hostExpertPackagesOf(host) },
+    agent: createPluginAgentAccess(host),
+    diagnostics: platform.diagnostics,
+    extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),
+    nativeReveal: createPluginNativeRevealAccess(),
+    htmlPreview: createPluginHtmlPreviewAccess(host),
+    ...(userScope === undefined ? {} : { userScope }),
+  });
+}

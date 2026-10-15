@@ -13,6 +13,7 @@ export default defineConfig({
      */
     alias: {
       '@topos/ui': path.resolve(__dirname, '../topos-ui/src'),
+      '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
       '@topos/plugin-wiki/browser': path.resolve(__dirname, './src/browser.ts'),
       '@topos/plugin-wiki/surface': path.resolve(__dirname, './src/surface'),
       '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
@@ -63,6 +64,8 @@ export default defineConfig({
          * 自己那两个桶是同一条理由。
          */
         'src/index.ts',
+        // 浏览器界面有自己的纯模型用例与宿主集成用例，不混进 Node 运行时的覆盖率棘轮。
+        'src/surface/**',
       ],
       // 棘轮下限：设在当前基线下方留少量冗余。只允许上调。
       thresholds: { statements: 95, branches: 90, functions: 95, lines: 95 },

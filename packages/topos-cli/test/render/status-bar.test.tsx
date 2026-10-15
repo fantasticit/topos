@@ -35,7 +35,7 @@ function facts(overrides: Partial<StatusFacts> = {}): StatusFacts {
     modelName: 'model-x',
     workspaceId: 'ws-x',
     branch: 'main',
-    cwd: '~/work',
+    cwd: '~/code',
     usage: USAGE,
     writes: 3,
     settings: { scope: 'cache-included', window: undefined },
@@ -83,7 +83,7 @@ describe('改动计数', () => {
 
     expect(frame).toContain('写入 3 次');
     expect(frame).not.toContain('ws-x');
-    expect(frame).not.toContain('~/work');
+    expect(frame).not.toContain('~/code');
     expect(frame).not.toContain('main');
   });
 

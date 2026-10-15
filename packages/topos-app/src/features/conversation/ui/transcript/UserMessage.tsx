@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 
-import { parseMentions, serializeMention } from '@/shared/lib/mention.js';
-import { skillCapsuleOf } from '@/shared/lib/slash.js';
 import { MentionText } from '@/shared/ui/MentionText.js';
 
 /**
@@ -35,27 +33,6 @@ export function UserMessage(props: { text: string; onOpenFile?: (id: string) => 
   );
 }
 
-/**
- * 老日志里的技能胶囊补成 mention。
- *
- * 那时提交上去的是 `skill:<id> 正文` 这种形态，没有 `@skill{...}`。不补的话，
- * 同一份技能在新旧两段对话里一个是芯片、一个是裸文本。
- *
- * **导出是给复制按钮用的**：屏幕上画的和剪贴板里那一串必须出自同一次归一，否则老日志
- * 复制出去的会是另一套记法——屏幕上是芯片，粘出来是 `/research`。
- */
 export function hydrateUserText(text: string): string {
-  if (parseMentions(text).length > 0) {
-    return text;
-  }
-  const capsule = skillCapsuleOf(text);
-  if (capsule === undefined) {
-    return text;
-  }
-  const token = serializeMention({
-    kind: 'skill',
-    id: capsule.skillId,
-    label: capsule.skillId,
-  });
-  return capsule.rest === '' ? token : `${token} ${capsule.rest}`;
+  return text;
 }

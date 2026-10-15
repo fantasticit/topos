@@ -1,4 +1,4 @@
-import type { ControlContribution } from '@topos/core/plugin-control';
+import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 import { readWikiImage } from './image.js';
 
 import { lstat, readdir, readFile } from 'node:fs/promises';
@@ -7,8 +7,6 @@ import { buildWikiSnapshot, type WikiFile, type WikiSnapshot } from './browser.j
 import { wikiLayout } from './index.js';
 import { ControlError as HostError } from '@topos/core/plugin-control';
 import { requiredString } from '@topos/core/plugin-control';
-
-import type { WikiHost } from './control-context.js';
 
 export const WIKI_METHODS = ['wiki.snapshot', 'wiki.delete', 'wiki.image', 'wiki.rename'] as const;
 const MAX_FILES = 1000;
@@ -78,20 +76,24 @@ export async function readWikiSnapshot(workspaceRoot: string): Promise<WikiSnaps
 }
 
 export async function handleWiki(
-  host: WikiHost,
+  context: PluginControlContext,
   method: string,
   params: Record<string, unknown>,
 ): Promise<WikiSnapshot | { deleted: true } | { path: string } | string> {
-  if (!(await host.platform.isCapabilityEnabled('wiki'))) {
-    throw new HostError('WIKI_DISABLED', '知识库插件已停用。请在插件页启用后重试。');
+  const workspace = context.workspace;
+  if (workspace === undefined) {
+    throw new HostError(
+      'WIKI_WORKSPACE_UNAVAILABLE',
+      '当前宿主未提供工作区访问能力，无法读取知识库。',
+    );
   }
-  const workspace = await host.workspaceOf(requiredString(params, 'workspaceId'));
+  const workspaceId = requiredString(params, 'workspaceId');
   if (method === 'wiki.image') {
-    return readWikiImage(workspace.scope.root, requiredString(params, 'path'));
+    return readWikiImage(await workspace.rootOf(workspaceId), requiredString(params, 'path'));
   }
   if (method === 'wiki.delete') {
-    await host.platform.deleteWorkspaceFile(
-      workspace.scope.root,
+    await workspace.deleteFile(
+      workspaceId,
       'wiki',
       requiredString(params, 'path'),
       params.confirmed,
@@ -100,18 +102,15 @@ export async function handleWiki(
   }
   if (method === 'wiki.rename') {
     return {
-      path: await host.platform.renameWorkspaceFile(
-        workspace.scope.root,
+      path: await workspace.renameFile(
+        workspaceId,
         'wiki',
         requiredString(params, 'path'),
         requiredString(params, 'name'),
       ),
     };
   }
-  return readWikiSnapshot(workspace.scope.root);
+  return readWikiSnapshot(await workspace.rootOf(workspaceId));
 }
 
-export const wikiControl = {
-  methods: WIKI_METHODS,
-  handle: handleWiki,
-} satisfies ControlContribution<WikiHost>;
+export const wikiControl = controlContribution(WIKI_METHODS, handleWiki);

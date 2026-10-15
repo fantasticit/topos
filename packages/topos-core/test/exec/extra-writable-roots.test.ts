@@ -287,6 +287,121 @@ describe('exec/policy · 额外可写根的解析', () => {
 
     expect('extraWritableRoots' in resolved.policy).toBe(false);
   });
+
+  it('工作区内声明的派生落点在装配后被替换成逃逸软链时拒绝授权', async () => {
+    const workspace = fs.realpathSync.native(
+      fs.mkdtempSync(path.join(base, 'delegated-workspace-')),
+    );
+    const outside = fs.realpathSync.native(fs.mkdtempSync(path.join(base, 'delegated-outside-')));
+    const landing = path.join(workspace, 'out');
+    fs.mkdirSync(landing);
+
+    fs.rmSync(landing, { recursive: true });
+    fs.symlinkSync(outside, landing, 'dir');
+
+    const resolved = resolveSandboxPolicy({
+      workspaceRoot: workspace,
+      extraWritableRoots: [landing, outside],
+      workspaceConstrainedWritableRoots: [landing],
+      workspaceConstrainedRootIdentity: workspace,
+      resolver,
+      deploymentMode: 'read-only',
+    });
+
+    expect(resolved.policy.extraWritableRoots).toEqual([outside]);
+    expect(resolved.policy.workspaceConstrainedWritableRoots).toBeUndefined();
+  });
+
+  it('重复的受约束落点不会在第一次拒绝后把后续项降级成普通额外根', () => {
+    const workspace = fs.realpathSync.native(
+      fs.mkdtempSync(path.join(base, 'duplicate-constrained-workspace-')),
+    );
+    const outside = fs.realpathSync.native(
+      fs.mkdtempSync(path.join(base, 'duplicate-constrained-outside-')),
+    );
+    const landing = path.join(workspace, 'out');
+    fs.mkdirSync(landing);
+    fs.rmSync(landing, { recursive: true });
+    fs.symlinkSync(outside, landing, 'dir');
+
+    const resolved = resolveSandboxPolicy({
+      workspaceRoot: workspace,
+      extraWritableRoots: [landing, landing],
+      workspaceConstrainedWritableRoots: [landing],
+      workspaceConstrainedRootIdentity: workspace,
+      resolver,
+      deploymentMode: 'read-only',
+    });
+
+    expect(resolved.policy.extraWritableRoots).toBeUndefined();
+    expect(resolved.policy.workspaceConstrainedWritableRoots).toBeUndefined();
+  });
+
+  it('安全的受约束落点重复声明时只产生一份授权', () => {
+    const workspace = fs.realpathSync.native(
+      fs.mkdtempSync(path.join(base, 'duplicate-safe-workspace-')),
+    );
+    const landing = path.join(workspace, 'out');
+    fs.mkdirSync(landing);
+
+    const resolved = resolveSandboxPolicy({
+      workspaceRoot: workspace,
+      extraWritableRoots: [landing, landing],
+      workspaceConstrainedWritableRoots: [landing],
+      workspaceConstrainedRootIdentity: workspace,
+      resolver,
+      deploymentMode: 'read-only',
+    });
+
+    expect(resolved.policy.extraWritableRoots).toEqual([landing]);
+    expect(resolved.policy.workspaceConstrainedWritableRoots).toEqual([landing]);
+  });
+
+  it('受约束子集不是冻结的 canonical 身份时 fail-closed，不静默降成普通额外根', () => {
+    const workspace = fs.realpathSync.native(
+      fs.mkdtempSync(path.join(base, 'canonical-workspace-')),
+    );
+    const landing = path.join(workspace, 'out');
+    fs.mkdirSync(landing);
+
+    const resolved = resolveSandboxPolicy({
+      workspaceRoot: workspace,
+      extraWritableRoots: [landing],
+      workspaceConstrainedWritableRoots: ['out'],
+      workspaceConstrainedRootIdentity: workspace,
+      base: workspace,
+      resolver,
+      deploymentMode: 'read-only',
+    });
+
+    expect(resolved.policy.extraWritableRoots).toBeUndefined();
+    expect(resolved.policy.workspaceConstrainedWritableRoots).toBeUndefined();
+  });
+
+  it('创建后、首次策略解析前工作区根被替换时不授权原 owner 落点', () => {
+    const workspace = fs.realpathSync.native(
+      fs.mkdtempSync(path.join(base, 'identity-workspace-')),
+    );
+    const parked = path.join(base, 'identity-workspace-parked');
+    const outside = path.join(base, 'identity-outside');
+    const landing = path.join(workspace, 'out');
+    fs.mkdirSync(landing);
+    fs.mkdirSync(path.join(outside, 'out'), { recursive: true });
+    fs.renameSync(workspace, parked);
+    fs.symlinkSync(outside, workspace, 'dir');
+
+    const resolved = resolveSandboxPolicy({
+      workspaceRoot: workspace,
+      extraWritableRoots: [landing],
+      workspaceConstrainedWritableRoots: [landing],
+      workspaceConstrainedRootIdentity: workspace,
+      resolver,
+      deploymentMode: 'read-only',
+    });
+
+    expect(resolved.policy.extraWritableRoots).toBeUndefined();
+    expect(resolved.policy.workspaceConstrainedWritableRoots).toBeUndefined();
+  });
 });
 
 /**

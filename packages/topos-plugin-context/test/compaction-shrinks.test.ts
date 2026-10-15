@@ -24,8 +24,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import '@/index';
-
+import { COMPACTION_SUMMARY_EVENT } from '@/events';
 import { attachAutoCompaction } from '@/auto-compact';
 import { estimateContextTokens } from '@/estimate';
 import { AGENT_PRE_STEP, type PreStepPayload } from '@core/loop/events';
@@ -114,9 +113,13 @@ describe('压缩把占用压下去', () => {
     await runPreStep(registry);
 
     const after = await estimateOf(session);
-    expect(await session.log.records().then((rs) => rs.map((r) => r.value.type))).toContain(
-      'compaction.summary',
-    );
+    expect(
+      await session.log
+        .records()
+        .then((rs) =>
+          rs.map((r) => (r.value.type === 'extension' ? r.value.extType : r.value.type)),
+        ),
+    ).toContain(COMPACTION_SUMMARY_EVENT);
     // 唯一有区分力的判据：**数字真的降了**。
     expect(after).toBeLessThan(before);
     // 而且要降得像回事——留下的那一段不该还占着大半。

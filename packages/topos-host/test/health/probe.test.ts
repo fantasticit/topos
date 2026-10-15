@@ -1,66 +1,31 @@
 /**
- * 健康判据在**桌面宿主这一侧**留下的那两件事。
+ * 健康判据在**桌面宿主这一侧**留下的一件事。
  *
  * 读判本身（`readHealth` 的四档映射、`evaluateHealth` 的三档）随
- * `topos-plugin-automation` design §4 下沉到了 `@topos/core/health`，用例也跟着走
+ * 已下沉到了 `@topos/core/health`，用例也跟着走
  * （`topos-core/test/node/health-probe.test.ts`、`topos-core/test/health/*.test.ts`）。
  *
- * 这里守的是本包独有的两件：
- *
- *  1. **pid 判据接的是本包那一份**——core 把它列成必填参数、刻意不自带缺省，
- *     本包在 `probe.ts` 里明写一次；
- *  2. **翻成「定时任务」那一侧的四档**——多出来的 `unavailable` 是宿主自己的词汇。
+ * 这里仅守 **pid 判据接的是本包那一份**——core 把它列成必填参数、刻意不自带缺省，
+ * 本包在 `probe.ts` 里明写一次。Automation 四档翻译与探针工厂均由插件自己持有。
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import {
-  evaluateHealth,
-  serializeHeartbeat,
-  type HealthVerdict,
-  type HeartbeatRecord,
-} from '@topos/core/health';
+import { serializeHeartbeat, type HealthVerdict, type HeartbeatRecord } from '@topos/core/health';
 
-import {
-  resolveSchedulerStatus,
-  type AutomationSchedulerStatus,
-} from '@topos/plugin-automation/node';
-import { automationSchedulerProbeFrom, readHealth } from '@/health/probe';
-
-/**
- * 插件包那份翻译的**替身，而且原样转调真件**。
- *
- * 判据要的是"本包确实问了它"，不是"本包答出来的话与它一致"——后者一份逐字复制的
- * 本地副本照样满足，而"抄两份的东西不会被改两份"正是这次搬家的全部动机。
- */
-const spied = vi.hoisted(() => ({ translate: vi.fn() }));
-
-vi.mock('@topos/plugin-automation/node', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@topos/plugin-automation/node')>();
-  spied.translate.mockImplementation(actual.automationSchedulerStatusOf);
-  return { ...actual, automationSchedulerStatusOf: spied.translate };
-});
+import { readHealth } from '@/health/probe';
 
 const BEAT_MS = 5_000;
-const TICK_MS = 30_000;
 
 const record = (overrides: Partial<HeartbeatRecord> = {}): HeartbeatRecord => ({
   version: 1,
   pid: 4242,
   startedEpochMs: 0,
   beatEpochMs: 1_000,
-  lastScheduledEpochMs: 1_000,
   supervision: 'platform',
   beatIntervalMs: BEAT_MS,
-  scheduleIntervalMs: TICK_MS,
   lifecycle: 'running',
   ...overrides,
 });
-
-const verdictOf = (
-  reading: Parameters<typeof evaluateHealth>[0]['reading'],
-  nowEpochMs = 1_000,
-  alive = true,
-): HealthVerdict => evaluateHealth({ reading, nowEpochMs, isProcessAlive: () => alive });
 
 /**
  * **本包的读方省掉 pid 判据时用的是本包那一份**，不是 core 偷偷补的一个缺省。
@@ -68,7 +33,7 @@ const verdictOf = (
  * 判据落在 `EPERM` 那一支上——两条判据分岔的正是它：`process-alive.ts` 判**活着**
  * （"这个 pid 上还有进程吗"），`daemon-endpoint.ts` 判**陈旧**（"写下这份记录的还是
  * 它吗"）。接错一条不会有任何一处报错，只会让一台早就关掉应用的机器被报成"运行正常"，
- * 或者反过来。`main.ts` 与 `diagnostics/bundle.ts` 两个调用点都只给路径与墙钟，
+ * 或者反过来。`main.ts` 与通用插件平台适配器两个调用点都只给路径与墙钟，
  * 因此这条缺省是它们唯一的依据。
  */
 describe('读方接的是本包那一份 pid 判据', () => {
@@ -102,98 +67,6 @@ describe('读方接的是本包那一份 pid 判据', () => {
     });
 
     expect(verdict.reason).toBe('exited');
-  });
-});
-
-describe('接成「定时任务」那一侧的探针', () => {
-  const probeFor = async (verdict: HealthVerdict): Promise<AutomationSchedulerStatus> =>
-    automationSchedulerProbeFrom(() => verdict)();
-
-  /**
-   * **说明取的是插件包那一份翻译，本包不另写一句。**
-   *
-   * 判据里已经没有句子了（`HealthVerdict` 只交 `reason` 与 `supervision`）——
-   * 那七条文案硬编着"定时任务"这个词，而 core 不认识它。翻译住在
-   * `@topos/plugin-automation`，两个组合根引同一份。
-   *
-   * **判据落在"确实去问了那一份"上，不落在"答出来的话与那一份一致"上。** 后者是
-   * 这条用例从前的写法（`toStrictEqual({ …, detail: automationHealthDetail(verdict) })`），
-   * 而它**杀不死一份逐字复制的本地副本**——抄回本包一份同样的 `switch`，两边算出来的
-   * 字符串逐字相同，这条照绿。而"抄两份的东西不会被改两份"正是这次搬家的全部动机：
-   * `SCHEDULER_SILENT` 已经这么分叉过一次，前半句逐字相同、后半句变成了两种说法。
-   *
-   * 于是这里断三件：三档确实一一对上（行为）、那三次翻译**确实是问插件包要的**
-   * （调用），以及交出去的就是它交回来的**那一个对象**（同一性）。
-   */
-  it('三档一一对上，且那三句话是问插件包要的，不是本包抄了一份', async () => {
-    const verdicts = [
-      verdictOf({ kind: 'present', record: record() }),
-      verdictOf({ kind: 'absent' }),
-      verdictOf({ kind: 'unreadable' }),
-    ];
-    spied.translate.mockClear();
-
-    const got: AutomationSchedulerStatus[] = [];
-    for (const verdict of verdicts) {
-      got.push(await probeFor(verdict));
-    }
-
-    expect(got.map((one) => one.state)).toEqual(['running', 'stopped', 'unhealthy']);
-    expect(spied.translate.mock.calls.map(([verdict]) => verdict)).toEqual(verdicts);
-    expect(got.map((one, index) => one === spied.translate.mock.results[index]?.value)).toEqual([
-      true,
-      true,
-      true,
-    ]);
-  });
-
-  it('「卡死但活着」到了这一侧仍然是 unhealthy，不许退化成 stopped 或 running', async () => {
-    const wedged = verdictOf(
-      { kind: 'present', record: record({ beatEpochMs: TICK_MS * 10, lastScheduledEpochMs: 0 }) },
-      TICK_MS * 10,
-    );
-    const status = await probeFor(wedged);
-    expect(status.state).toBe('unhealthy');
-  });
-
-  it('探针永远答不出 unavailable——那一档的意思是「本进程没有这东西」', async () => {
-    const states = await Promise.all(
-      [
-        verdictOf({ kind: 'absent' }),
-        verdictOf({ kind: 'unreadable' }),
-        verdictOf({ kind: 'present', record: record() }, 1_000, false),
-        verdictOf({ kind: 'present', record: record() }),
-      ].map(async (verdict) => (await probeFor(verdict)).state),
-    );
-    expect(states).toStrictEqual(['stopped', 'unhealthy', 'stopped', 'running']);
-  });
-
-  it('读判过程抛错时落在 unhealthy，不落回 running', async () => {
-    const status = await automationSchedulerProbeFrom(() => {
-      throw new Error('读盘炸了');
-    })();
-    expect(status.state).toBe('unhealthy');
-    expect(status.detail.length).toBeGreaterThan(0);
-  });
-
-  /**
-   * **「答不上来」那一句只有一份。**
-   *
-   * 两层保险各抄一份的后果已经现形过：前半句逐字相同，后半句分叉成「请重启应用」与
-   * 「请退出并重新打开应用」两种说法，而用户读到哪一种取决于是哪一层先答不上来。
-   *
-   * 判据落在**同一性**上（两处是同一个对象），不落在文案上——措辞该改的时候只需改
-   * 一处，而这条用例仍然成立；真被人抄回去两份，它当场红。
-   */
-  it('两层保险读的是同一个常量，不是两份逐字相同的副本', async () => {
-    const fromInner = await automationSchedulerProbeFrom(() => {
-      throw new Error('读盘炸了');
-    })();
-    const fromOuter = await resolveSchedulerStatus(() => {
-      throw new Error('探针自己炸了');
-    });
-
-    expect(fromInner).toBe(fromOuter);
   });
 });
 

@@ -31,15 +31,6 @@ import type {
 import { segmentsOf, serializeMention } from '../../../shared/lib/mention.js';
 import { adviceOf, type FailureAdvice } from './run-inspect-view.js';
 
-/**
- * 记忆的作用域四档。
- *
- * 类型从 `ReplayEntry` 里挖出来而不是另 import 一个 `MemoryScope`：
- * `@topos/core/observability` 没转出它，而界面这一层只许走这个子路径入口。
- * 挖出来的好处还在于它**永远跟着回放条目的定义走**，不会各自漂移。
- */
-type MemoryScope = Extract<ReplayEntry, { kind: 'memory' }>['scope'];
-type SubagentStatus = Extract<ReplayEntry, { kind: 'subagent-report' }>['status'];
 type NoticeLevel = Extract<ReplayEntry, { kind: 'notice' }>['level'];
 type ToolOutcome = NonNullable<ReplayToolCall['outcome']>;
 type ToolErrorCode = NonNullable<ReplayToolCall['code']>;
@@ -50,32 +41,14 @@ export const REPLAY_ENTRY_LABELS: Readonly<Record<ReplayEntryKind, string>> = {
   'session-forked': '会话派生',
   'system-prompt': '系统提示词',
   'run-tools': '工具清单',
-  memory: '旧版记忆记录',
-  work: '任务清单',
   user: '用户',
   assistant: '助手',
   'approval-requested': '审批请求',
   'approval-resolved': '审批结果',
-  'compaction-summary': '压缩摘要',
-  'compaction-lock': '压缩过程',
-  'subagent-report': '子代理回报',
-  'member-wakeup': '协作通知',
   notice: '提示',
   'orphan-tool-result': '无归属的工具结果',
+  presented: '能力记录',
   other: '其他记录',
-};
-
-export const MEMORY_SCOPE_LABELS: Readonly<Record<MemoryScope, string>> = {
-  run: '本次运行',
-  session: '本条会话',
-  workspace: '工作区',
-  user: '用户',
-};
-
-export const SUBAGENT_STATUS_LABELS: Readonly<Record<SubagentStatus, string>> = {
-  completed: '已交付',
-  failed: '未完成',
-  interrupted: '已中止',
 };
 
 export const NOTICE_LEVEL_LABELS: Readonly<Record<NoticeLevel, string>> = {
@@ -107,9 +80,8 @@ export const TOOL_ERROR_LABELS: Readonly<Record<ToolErrorCode, string>> = {
   'file-not-read': '文件尚未读取',
   'no-match': '无匹配项',
   'multiple-matches': '匹配到多处',
-  'unknown-skill': '技能不存在',
-  'artifact-not-found': '我的文件中不存在该产物',
-  'artifact-cleaned': '产物存在，内容已清理',
+  'resource-not-found': '资源不存在',
+  'resource-removed': '资源存在，内容已移除',
   'approval-target-changed': '审批后实际目标发生变化，工具未执行',
   'read-only-mode': '本次运行为只读模式，禁止写入',
   'read-failed': '读取失败',
@@ -150,8 +122,6 @@ export interface ReplayEntryView {
   readonly detail: string;
   /** 挂在这条助手消息下面的工具调用。别的档一律是空数组。 */
   readonly toolCalls: readonly ReplayToolCall[];
-  /** 旧 `memory.injected` 只保留审计展示，不再影响新请求的模型上下文。 */
-  readonly contextEffect?: 'historical-only' | undefined;
   readonly at?: number;
 }
 
@@ -210,19 +180,6 @@ function runToolsDetail(entry: Extract<ReplayEntry, { kind: 'run-tools' }>): str
   return `本轮启用 ${counted(entry.tools.length)} 个工具`;
 }
 
-function memoryDetail(entry: Extract<ReplayEntry, { kind: 'memory' }>): string {
-  return joined(
-    '仅供历史核对，不会用于新的回复',
-    MEMORY_SCOPE_LABELS[entry.scope],
-    clamp(entry.text),
-  );
-}
-
-function workDetail(entry: Extract<ReplayEntry, { kind: 'work' }>): string {
-  const count = entry.workIds?.length ?? 0;
-  return joined(clamp(entry.text), count === 0 ? '' : `${counted(count)} 项`);
-}
-
 function userDetail(entry: Extract<ReplayEntry, { kind: 'user' }>): string {
   const attached = entry.attachments === 0 ? '' : `含 ${counted(entry.attachments)} 份附件`;
   return joined(clamp(entry.text), attached) || '（无输出）';
@@ -237,48 +194,6 @@ function assistantDetail(entry: Extract<ReplayEntry, { kind: 'assistant' }>): st
   return entry.toolCalls.length === 0
     ? '（无输出，且未调用工具）'
     : `（无输出，直接调用 ${counted(entry.toolCalls.length)} 次工具）`;
-}
-
-function compactionDetail(entry: Extract<ReplayEntry, { kind: 'compaction-summary' }>): string {
-  return joined(`取代了第 ${entry.replacesThroughSeq} 条之前的对话`, clamp(entry.text));
-}
-
-const COMPACTION_OUTCOME_LABELS: Readonly<Record<string, string>> = {
-  completed: '完成',
-  failed: '失败',
-  // 上一个运行时实例死在压缩中间，留下一把没人来闭合的锁，本次把它收了。
-  abandoned: '残留的压缩锁已回收',
-};
-
-/**
- * 压缩的开始与收场该怎么说。
- *
- * **候选序号与实际序号不同就摆出来**：那说明遮蔽边界被往回推过（为了不切断一对
- * 工具调用与结果），而"为什么少压了两条"在事后只能从这两个数的差看出来。相同时
- * 不摆——一行摘要里塞两个一样的数字只是噪音。
- */
-function compactionLockDetail(entry: Extract<ReplayEntry, { kind: 'compaction-lock' }>): string {
-  if (entry.phase === 'started') {
-    const moved =
-      entry.candidateSeq !== undefined && entry.candidateSeq !== entry.throughSeq
-        ? `（原定第 ${entry.candidateSeq} 条，为不切断工具调用而回退）`
-        : '';
-    return joined('开始', `折叠第 ${entry.throughSeq ?? '?'} 条及之前的对话${moved}`);
-  }
-  return joined(
-    '结束',
-    COMPACTION_OUTCOME_LABELS[entry.outcome ?? ''] ?? entry.outcome ?? '',
-    entry.reason === undefined ? '' : clamp(entry.reason),
-  );
-}
-
-function subagentDetail(entry: Extract<ReplayEntry, { kind: 'subagent-report' }>): string {
-  // 不点专家时是通用子代理。**如实说**，别拿那串标识充数——它是写给模型看的。
-  return joined(
-    entry.expert ?? '通用子代理',
-    SUBAGENT_STATUS_LABELS[entry.status],
-    clamp(entry.text),
-  );
 }
 
 function noticeDetail(entry: Extract<ReplayEntry, { kind: 'notice' }>): string {
@@ -309,37 +224,10 @@ function orphanDetail(entry: Extract<ReplayEntry, { kind: 'orphan-tool-result' }
  * 是一份由某个能力提供的记录，用户读到这一行时该知道去哪一块找它。
  */
 function otherDetail(entry: Extract<ReplayEntry, { kind: 'other' }>): string {
-  if (entry.extType === 'topos.memory.context') {
-    return memoryContextDetail(entry.extensionPayload);
-  }
   if (entry.extType !== undefined) {
     return `能力提供的记录 ${entry.extType}`;
   }
   return `未知记录类型 ${entry.eventType}`;
-}
-
-function memoryContextDetail(payload: Readonly<Record<string, unknown>> | undefined): string {
-  if (payload === undefined) {
-    return '本轮记忆记录暂不可用';
-  }
-  const records = Array.isArray(payload.records) ? payload.records : [];
-  if (payload.degraded === true) {
-    return `记忆检索已降级，本轮参考了 ${counted(records.length)} 条记忆`;
-  }
-  return `本轮参考了 ${counted(records.length)} 条记忆`;
-}
-
-function memoryContextTextsOf(entry: ReplayEntry): readonly string[] | undefined {
-  if (entry.kind !== 'other' || entry.extType !== 'topos.memory.context') {
-    return undefined;
-  }
-  const records = Array.isArray(entry.extensionPayload?.records)
-    ? entry.extensionPayload.records
-    : [];
-  return records.flatMap((record) => {
-    const text = (record as { text?: unknown }).text;
-    return typeof text === 'string' && text.trim() !== '' ? [text.trim()] : [];
-  });
 }
 
 /**
@@ -352,15 +240,36 @@ export function replayEntryViewOf(entry: ReplayEntry): ReplayEntryView {
   return {
     seq: entry.seq,
     kind: entry.kind,
-    label:
-      entry.kind === 'other' && entry.extType === 'topos.memory.context'
-        ? '记忆'
-        : REPLAY_ENTRY_LABELS[entry.kind],
+    label: labelOf(entry),
     detail: detailOf(entry),
     toolCalls: entry.kind === 'assistant' ? entry.toolCalls : [],
-    ...(entry.kind === 'memory' ? { contextEffect: 'historical-only' as const } : {}),
     ...(entry.at === undefined ? {} : { at: entry.at }),
   };
+}
+
+function labelOf(entry: ReplayEntry): string {
+  if (entry.kind === 'presented') {
+    return entry.display.tag ?? REPLAY_ENTRY_LABELS.presented;
+  }
+  return REPLAY_ENTRY_LABELS[entry.kind];
+}
+
+/**
+ * owner 解释得出来的扩展事件（G2 / U5）：说明一行取描述的「标题 · 摘要 · 状态」，
+ * 与转录卡片抬头同一套字段；正文只取文本块，展开区里读。
+ */
+function presentedDetail(entry: Extract<ReplayEntry, { kind: 'presented' }>): string {
+  return joined(entry.display.title, entry.display.summary ?? '', entry.display.state ?? '');
+}
+
+function presentedTextOf(entry: ReplayEntry): string | undefined {
+  if (entry.kind !== 'presented') {
+    return undefined;
+  }
+  const texts = (entry.display.blocks ?? []).flatMap((block) =>
+    block.kind === 'text' && block.text.trim() !== '' ? [block.text.trim()] : [],
+  );
+  return texts.join('\n\n');
 }
 
 function detailOf(entry: ReplayEntry): string {
@@ -373,10 +282,6 @@ function detailOf(entry: ReplayEntry): string {
       return systemPromptDetail(entry);
     case 'run-tools':
       return runToolsDetail(entry);
-    case 'memory':
-      return memoryDetail(entry);
-    case 'work':
-      return workDetail(entry);
     case 'user':
       return userDetail(entry);
     case 'assistant':
@@ -385,18 +290,12 @@ function detailOf(entry: ReplayEntry): string {
       return `${entry.toolName} · ${entry.actionSummary}`;
     case 'approval-resolved':
       return approvalDecisionDetail(entry.decision);
-    case 'compaction-summary':
-      return compactionDetail(entry);
-    case 'compaction-lock':
-      return compactionLockDetail(entry);
-    case 'subagent-report':
-      return subagentDetail(entry);
-    case 'member-wakeup':
-      return joined(SUBAGENT_STATUS_LABELS[entry.status], clamp(entry.text));
     case 'notice':
       return noticeDetail(entry);
     case 'orphan-tool-result':
       return orphanDetail(entry);
+    case 'presented':
+      return presentedDetail(entry);
     case 'other':
       return otherDetail(entry);
     default: {
@@ -515,20 +414,18 @@ export interface ReplayBodyView {
  * 有正文可展开的那几档。
  *
  * **判据是"这一条自带一段模型真的读到过的长文本"**，不是"这一档看起来重不重要"。
- * 照这条判据，`system-prompt` 之外还有三档：压缩摘要（它取代了一整段被折叠掉的
- * 对话，**那段原文此后再也没有别的地方能读到**）、记忆注入、子代理回报。
+ * 照这条判据，`system-prompt` 之外还有 owner 解释得出来、描述里带文本块的
+ * `presented` 条目（例如顶掉一整段对话的历史摘要——**那段原文此后再也没有别的地方能读到**，
+ * 正文由 owner 写进描述的文本块）。
  *
  * 从前只开了 `system-prompt` 一档，理由写的是"这次修的是用户报的那一条"。用户随后
- * 报的正是下一条：「诊断里无法看记忆压缩的详情」——摘要在列表里只剩开头那 96 字，
+ * 报的正是下一条：「诊断里无法看摘要的详情」——摘要在列表里只剩开头那 96 字，
  * 而它恰恰是这一页上最需要读全的东西。
  */
-const BODY_KINDS = ['system-prompt', 'compaction-summary', 'memory', 'subagent-report'] as const;
+const BODY_KINDS = ['system-prompt'] as const;
 
 type BodyEntry = Extract<ReplayEntry, { kind: (typeof BODY_KINDS)[number] }>;
-type MemoryContextEntry = Extract<ReplayEntry, { kind: 'other' }> & {
-  readonly extType: 'topos.memory.context';
-};
-type BodyCapableEntry = BodyEntry | MemoryContextEntry;
+type BodyCapableEntry = BodyEntry | Extract<ReplayEntry, { kind: 'presented' }>;
 
 /**
  * 一条条目展开之后摆什么。**没有正文时整个缺席**——给一个空折叠区只是碍事。
@@ -546,13 +443,11 @@ type BodyCapableEntry = BodyEntry | MemoryContextEntry;
  * 某一档加回上限时，界面上"共 N 字"那句话不用重写。
  */
 export function replayEntryBodyOf(entry: ReplayEntry): ReplayBodyView | undefined {
-  const memoryTexts = memoryContextTextsOf(entry);
-  if (memoryTexts !== undefined) {
-    if (memoryTexts.length === 0) {
-      return undefined;
-    }
-    const text = memoryTexts.join('\n\n');
-    return { text, chars: text.length, truncated: false };
+  const presented = presentedTextOf(entry);
+  if (presented !== undefined) {
+    return presented === ''
+      ? undefined
+      : { text: presented, chars: presented.length, truncated: false };
   }
   if (!isBodyEntry(entry) || entry.text === '') {
     return undefined;
@@ -569,9 +464,9 @@ function isBodyEntry(entry: ReplayEntry): entry is BodyEntry {
 }
 
 export function replayEntryHasBody(entry: ReplayEntry): entry is BodyCapableEntry {
-  const memoryTexts = memoryContextTextsOf(entry);
-  if (memoryTexts !== undefined) {
-    return memoryTexts.length > 0;
+  const presented = presentedTextOf(entry);
+  if (presented !== undefined) {
+    return presented !== '';
   }
   return isBodyEntry(entry) && entry.text !== '';
 }

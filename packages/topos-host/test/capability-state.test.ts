@@ -18,7 +18,7 @@
  * 而排障的人从此分不出「用户把 JSON 改坏了」与「这台机器读不动这个文件」：前者他要去
  * 修那份文档，后者他要去看权限，两条路一步都不重合。
  *
- * 尺子照 `@topos/plugin-automation` 的 `wiring.test.ts` 挪：那边钉的是**原始错误本身**
+ * 尺子钉的是**原始错误本身**
  * （`expect(seen).toEqual([thrown])`）。这一层的出口收的是一行字符串而不是错误对象，
  * 于是判据落在**那条错自己的话有没有活着到达落点**，以及**两档说的不是同一句**。
  */
@@ -128,17 +128,17 @@ describe('能力块偏好读不出来时', () => {
    */
   it('读得回来的那一路一行痕都不留', async () => {
     await withHost(async (host) => {
-      await writeDisabledCapabilities(host.process.docs, new Set(['automation']));
+      await writeDisabledCapabilities(host.process.docs, new Set(['fixture-capability']));
       const said: string[] = [];
 
       const disabled = await readDisabledCapabilities(host.process.docs, (line) => said.push(line));
 
-      expect({ ids: [...disabled], said }).toEqual({ ids: ['automation'], said: [] });
+      expect({ ids: [...disabled], said }).toEqual({ ids: ['fixture-capability'], said: [] });
     });
   });
 
   /**
-   * **语法合法、形状不对的那一份**（`{"ids":"automation"}`，`ids` 不是数组）。
+   * **语法合法、形状不对的那一份**（`{"ids":"fixture-capability"}`，`ids` 不是数组）。
    *
    * 它今天走的是 `Array.isArray` 那一句的 `else`：返回空集，**一行痕都不留**，
    * 五条用例一条都没覆盖。
@@ -152,7 +152,7 @@ describe('能力块偏好读不出来时', () => {
    */
   it('形状不对的文档：不抛，同样按「一块都没关过」处理', async () => {
     await withHost(async (host) => {
-      await host.process.docs.write(DISABLED_KEY, JSON.stringify({ ids: 'automation' }));
+      await host.process.docs.write(DISABLED_KEY, JSON.stringify({ ids: 'fixture-capability' }));
 
       const disabled = await readDisabledCapabilities(host.process.docs, () => undefined);
 
@@ -170,7 +170,7 @@ describe('能力块偏好读不出来时', () => {
    */
   it.fails('形状不对的文档：也该留一行痕（今天没有，见注释）', async () => {
     await withHost(async (host) => {
-      await host.process.docs.write(DISABLED_KEY, JSON.stringify({ ids: 'automation' }));
+      await host.process.docs.write(DISABLED_KEY, JSON.stringify({ ids: 'fixture-capability' }));
       const said: string[] = [];
 
       await readDisabledCapabilities(host.process.docs, (line) => said.push(line));

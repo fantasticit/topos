@@ -42,9 +42,7 @@ export const BUILTIN_ASSETS_DIR = path.resolve(
 
 export const BUILTIN_EXPERTS_DIR = path.join(BUILTIN_ASSETS_DIR, 'experts');
 /*
- * **内置团队与内置技能都不在这里了**：`assets/teams/` 随 `createBuiltinTeams()` 搬进了
- * `@topos/plugin-team`，`assets/skills/` 随 `createBuiltinSkills()` 搬进了
- * `@topos/plugin-skill`。判据一字不差——资产要与**唯一的加载器**同包，
+ * **能力块自带的资产都不在这里了**：它们随各自的加载器搬进对应能力包。判据一字不差——资产要与**唯一的加载器**同包，
  * 否则"内置的从哪来"就有了两个答案。core 的 `assets/` 因此只剩 `experts/`。
  */
 
@@ -64,7 +62,7 @@ export function createBuiltinExperts(): ExpertSource {
  * 目录名走协议层那份常量：宿主要往同一个地方装东西，两处各抄一份字面量的
  * 后果**不报错**——装完了模型看不见。
  *
- * **`<home>/skills` 那一份跟着技能搬去了 `@topos/plugin-skill`**（`createUserSkills`）。
+ * **其余用户级资产由对应能力所有者读取。**
  */
 export function createUserExperts(home: string): ExpertSource {
   return createNodeExpertSource({ dir: path.join(home, USER_EXPERTS_DIRNAME) });
@@ -74,8 +72,6 @@ export function createUserExperts(home: string): ExpertSource {
 interface NamedSource {
   load(name: string): Promise<string | null>;
   list(): Promise<readonly string[]>;
-  /** 只有技能来源有；见 `SkillSource.dirOf`。 */
-  dirOf?(name: string): Promise<string | null>;
 }
 
 /**
@@ -92,22 +88,6 @@ export function overlaySource<T extends NamedSource>(primary: T, fallback: T): T
     ...primary,
     async load(name: string): Promise<string | null> {
       return (await primary.load(name)) ?? (await fallback.load(name));
-    },
-    /*
-     * 目录必须跟着**正文的胜者**走。
-     *
-     * 用户自己那份盖过内置那份时，目录若还指着内置目录，模型会照着 A 的正文去跑 B 的
-     * 脚本——两份同名技能的脚本参数并不保证一样，而这种错跑不会报"找不到"，
-     * 它会安静地做错事。
-     */
-    async dirOf(name: string): Promise<string | null> {
-      const own = (await primary.dirOf?.(name)) ?? null;
-      if (own !== null) {
-        return own;
-      }
-      // primary 有正文却给不出目录（内存来源）时**到此为止**：再往下问就会把
-      // primary 的正文配上 fallback 的脚本目录。
-      return (await primary.load(name)) === null ? ((await fallback.dirOf?.(name)) ?? null) : null;
     },
     async list(): Promise<readonly string[]> {
       const [own, builtin] = await Promise.all([primary.list(), fallback.list()]);

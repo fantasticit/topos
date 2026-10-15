@@ -3,9 +3,9 @@
  *
  * 它此前是 `@topos/core` 的 `src/subagent/` + `src/tools/subagent-tools.ts` +
  * `src/composition/subagent.ts` + `src/composition/subagent-suite.ts` +
- * `prompts/34-subagent.md`，一共五处。外置之后 core 那边留下的只有**词汇表**：
- * `SubagentReportEvent`（会话事件）已经冻进 v1、已经写进历史会话日志，
- * 搬走它等于改一次线上契约；协议层那三条 agent 事件同理留在 `@topos/core/protocol`。
+ * `prompts/34-subagent.md`，一共五处。硬切 C5 之后 core 那边连**词汇表**也不留了：报告是本插件
+ * 命名空间下的扩展会话事件（`events.ts`，内联封存模型投影与历史卡），线上只有本插件那张键控卡
+ * （`presenter.ts`），平台通用渲染。
  *
  * **一条实现、一条投影规则、一个装配字段都没留下**：`AgentConfig.subagent`、
  * `prompt-flags.ts` 里那一行、`BUILTIN_AGENT_EXTENSIONS` 里那一条、
@@ -13,7 +13,8 @@
  *
  * ## 各模块守什么
  *
- *  - `types.ts`：形状与词汇表，以及**这一支执行者的信封**（D5：`SUBAGENT_ASSIGNEE_KIND`）；
+ *  - `types.ts`：形状与词汇表；`assignee.ts`：这一支执行者的纯信封入口
+ *    （D5：`SUBAGENT_ASSIGNEE_KIND`）；
  *  - `registry.ts`：**账本**——谁在飞、深度多少、谁能掐、掐完什么终态、重启后谁是孤儿。
  *    它经一个**注入的启动函数**驱动执行，不认识执行本身；
  *  - `report.ts`：**投递**——静默入库，以及"结论进父历史、过程不进"；
@@ -22,9 +23,10 @@
  *  - `tools.ts`：模型工具面三件套（派、等、列专家）；
  *  - `runtime.ts`：接进一次运行的那几样（配置口袋、派生运行扩展、提示词目录）。
  *
- * ## 引它就等于装上了
+ * ## 装配
  *
- * 投影规则在 `register.ts` 里**以 import 副作用注册**。组合根还要做三件事：
+ * 公共入口只导出 API，不改写全局注册表。标准插件入口统一登记投影与运行贡献；
+ * 手工组合根若不走 catalog，则要显式装配以下三件事：
  *
  *  1. `extensions: { [SUBAGENT_CONFIG_KEY]: { experts, lifecycleId, newId, … } }`；
  *  2. `agentExtensions: [subagentAgentExtension()]` —— 不给即三个工具一个都不装；
@@ -35,8 +37,6 @@
  * 的执行体吗——**不要**。子代理的项由本包的账本**直接建成 `in_progress`**，那一刻它
  * 已经在跑；再派一次就是起两次（`dispatch.ts` 的第 1 条纪律说的正是这件事）。
  */
-import './register.js';
-
 export {
   DEFAULT_MAX_SUBAGENT_DEPTH,
   INTERRUPT_AUTHORITIES,
@@ -96,12 +96,9 @@ export {
 } from './tools.js';
 
 /*
- * 子代理会话标识的**格式与它的反向判定**。
- *
- * 转出反向那两个是必须的：子代理的日志与用户的对话住在同一个 `<ws>/sessions/`
- * 目录里，任何一处「把这个目录列出来」的宿主代码都得分得清两者。不转出，宿主
- * 只能自己抄一份 `--sub-` 字面量，而改格式那天两端会悄悄不认——症状是用户的
- * 任务列表里凭空多出几条他没开过的对话。
+ * 子代理会话标识与它的反向判定。两者都委托平台的派生会话原语（`@topos/core/protocol`
+ * 的 `derivedSessionIdOf`，design §23.10）；宿主按 manifest 登记的记号认派生会话，
+ * 不再 import 本包。这里转出是给本包用例与验收包的真实 Wire 用的。
  */
 export {
   childAgentConfig,
@@ -116,11 +113,19 @@ export {
 
 export { createSubagentSuite, type SubagentSuite, type SubagentSuiteConfig } from './suite.js';
 
-export { SUBAGENT_REPORT_EVENT, projectSubagentReport } from './events.js';
+export {
+  SUBAGENT_REPORT_EVENT,
+  subagentReportEvent,
+  subagentReportPayloadOf,
+  type SubagentReportEvent,
+  type SubagentReportPayload,
+} from './events.js';
+export { SUBAGENT_CARD_EVENT, SUBAGENT_DISPATCH_METRIC, SUBAGENT_TOOL_CARD_EVENT } from './wire.js';
 
 export {
   SUBAGENT_CONFIG_KEY,
   SUBAGENT_PLUGIN_ID,
+  SUBAGENT_PROMPT_ID,
   SUBAGENT_PROMPTS_DIR,
   SUBAGENT_PROMPT_FLAG,
   subagentAgentExtension,
@@ -128,8 +133,7 @@ export {
   subagentPromptDir,
   subagentPromptFlags,
   subagentPromptVars,
+  subagentRunContribution,
   type SubagentConfig,
   type SubagentHostConfig,
 } from './runtime.js';
-
-export { uninstallSubagent } from './register.js';

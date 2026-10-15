@@ -13,7 +13,8 @@ export type PaletteScope = 'all' | 'task' | 'command' | 'file' | 'workspace';
  * ——功能模块不许反向依赖 `app/`（`module-boundaries` 那道闸）。组合根收到这个值时
  * 直接当路由用，两边对不上会在装配处当场断在类型上。
  */
-export type PaletteDestination = 'workspaces' | 'assistants' | 'library' | 'connectors';
+/** 平台自有的两个去处，再加插件声明进一级的 route 槽界面（取其路由标识）。 */
+export type PaletteDestination = 'workspaces' | 'plugins' | (string & {});
 
 /** 一行结果属于哪一类。`extra` 是吸底那一组（扩大搜索），它不参与范围筛选。 */
 export type PaletteKind = 'task' | 'command' | 'file' | 'workspace' | 'extra';
@@ -34,8 +35,7 @@ export type PaletteAction =
   | { readonly type: 'select-workspace'; readonly workspaceId: string }
   /*
    * **`open-file` 不带出处是有意的。** 接线层拿 `fileId` 在那份行清单里找回**整行**
-   * （`WorkspacePalette` 的 open-file 分支），出处跟着行走；产物 id 是 `randomUUID`
-   * （`plugin-artifact/library.ts:88`），跨工作区不会撞。再在动作上抄一份，就成了一个
+   * （`WorkspacePalette` 的 open-file 分支），出处与 owner 跟着行走。再在动作上抄一份，就成了一个
    * 只有测试在读的字段。定位那一条不同——它只交出 id，出处必须自己带。
    */
   | { readonly type: 'open-file'; readonly fileId: string }
@@ -92,6 +92,8 @@ export interface PaletteItem {
   /** 破坏性动作：告警色，且回车之后先进确认（design.md D9）。 */
   readonly danger?: boolean | undefined;
   readonly action: PaletteAction;
+  /** 插件声明进一级的去处：manifest 给的语义图标名（平台按同一张图标表映射）。 */
+  readonly pluginIcon?: string | undefined;
 }
 
 /** 命令的三个子分组，顺序即显示顺序。 */

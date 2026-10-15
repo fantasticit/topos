@@ -13,7 +13,7 @@ import path from 'node:path';
 
 import type { ModelStreamChunk, ModelTransport, ModelUsage, TransportRequest } from '@topos/core';
 
-import { ENV_KEYS } from '@/commands/config.js';
+import { ENV_KEYS } from '@cli/commands/config.js';
 
 /** 四项俱全的用量。缺一项 `@topos/core` 会当场拒绝，那是它的契约不是我们的。 */
 export const FAKE_USAGE: ModelUsage = {

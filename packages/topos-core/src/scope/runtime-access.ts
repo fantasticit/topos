@@ -60,7 +60,7 @@ import type { WorkspaceScope } from './workspace.js';
  * `users/` 之下的条目都永远轮不到**——`['users']` 排在前面且它是所有
  * `users/<uid>/…` 的前缀，于是嵌套条目是一条不会执行的死规则，连同它那句
  * 精心写的理由一起读不到。要保护 `users/` 之下的某样东西，靠的是**继承**，
- * 而不是再加一条（`topos-automation` design §3.4 给的两条路里的后一条）。
+ * 而不是再加一条。
  */
 const CRITICAL_DIRS: ReadonlyArray<readonly [readonly string[], string]> = [
   [
@@ -89,7 +89,7 @@ const CRITICAL_DIRS: ReadonlyArray<readonly [readonly string[], string]> = [
       '是刻意开放给模型写的（存主题那件工具就落在那儿）。',
   ],
   /*
-   * **这一条同时是「模型改不到自己那份预先批准」的落脚点**（`topos-automation` §3.4）。
+   * **这一条同时是「模型改不到自己那份预先批准」的落脚点**。
    *
    * 扩展把自己的定义文档写在 `users/` 这棵树之下，其中一类写着两样东西：跑什么，以及
    * **无人值守时可以自行放行哪些边界**（core 这一侧的形状是 `UnattendedPreapproval`，
@@ -126,7 +126,7 @@ const CRITICAL_FILES: ReadonlyArray<readonly [string, string]> = [
   ['home.json', '这是引导文件，写着数据根在哪。写歪一个字，下次启动打开的就是另一棵树。'],
   ['config.json', '这是系统配置，里面是明文密钥。'],
   /*
-   * **这一条挡的是「模型把壳骗到别人的进程上」**（`topos-automation` §4）。
+   * **这一条挡的是「模型把壳骗到别人的进程上」**。
    *
    * 后台服务不再由壳 spawn 之后，端口与令牌只能落盘，客户端靠读这份文件才知道
    * 连哪儿。它可写 = 一句重定向就能把 `address` / `port` 改到攻击者的进程上，而壳
@@ -395,8 +395,8 @@ export function runtimeCriticalPaths(home: string): readonly string[] {
  * `<ws>/sessions` 与显式开放的那几个可写根，密钥落在 AGENT_HOME 根下，没有包含关系。
  * 这种排除不会漏，但前提是「开放哪些根」只有这一个产出口。
  *
- * **刻意不含**：`root`（可写根，本来就读得到）、`library`（产物索引，发布即不可变
- * 靠它在可写范围外成立）、`work` / `memory`（有各自的结构化工具，走文件系统读
+ * **刻意不含**：`root`（可写根，本来就读得到）、插件的只追加索引（发布即不可变
+ * 靠它在可写范围外成立）、插件数据目录（有各自的结构化工具，走文件系统读
  * 等于绕开那些工具的语义）、以及 AGENT_HOME 根本身。
  */
 export function runtimeReadableRoots(

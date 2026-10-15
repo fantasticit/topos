@@ -10,12 +10,20 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2022"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
     "types": ["node"],
     "paths": {
       "@/*": ["./src/*"],
+      "@topos/core/plugin-control": ["../topos-core/src/plugin/control.ts"],
+      "@topos/core/extension": ["../topos-core/src/extension/index.ts"],
+      "@topos/core/observability": ["../topos-core/src/observability/index.ts"],
       "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
-      "@topos/core": ["../topos-core/src/index.ts"]
+      "@topos/core": ["../topos-core/src/index.ts"],
+      "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"],
+      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
+      "@topos/plugin-ui-api": ["../topos-plugin-ui-api/src/index.ts"],
+      "@topos/ui": ["../topos-ui/src"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

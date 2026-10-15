@@ -30,10 +30,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   buildSidecar,
+  DESKTOP_CATALOG_PACKAGES,
+  DESKTOP_RUNTIME_PACKAGES,
   hostTriple,
   koffiNativePackage,
   nodeBinarySource,
   nodeVersionForStamp,
+  PLUGIN_CATALOG_DIR,
   requireWindowsAclPackage,
   sidecarBinaryName,
   stageNodeBinary,
@@ -147,7 +150,7 @@ describe('sidecar 真的进了包', () => {
   it('外部可执行文件与资源都在 tauri 配置里声明过', () => {
     expect(conf.bundle.externalBin).toEqual(['binaries/topos-host']);
     // 资源保留层级：`@topos/core` 的 prompts/assets 靠相对层级定位。
-    expect(conf.bundle.resources).toEqual(['sidecar/**/*']);
+    expect(conf.bundle.resources).toEqual(['sidecar/**/*', 'plugin-catalog/**/*']);
   });
 
   it('构建前置会去铺 sidecar，而不只是构建界面', () => {
@@ -219,16 +222,16 @@ describe('铺出来的包树', () => {
     await rm(staged, { recursive: true, force: true });
   }, 120_000);
 
-  it('铺包后的外部 Agent 监督器能加载原生依赖并运行受管进程', async () => {
+  it('铺包后的平台进程监督器能加载原生依赖并运行受管进程', async () => {
     const entry = pathToFileURL(
-      path.join(staged, 'node_modules/@topos/plugin-external-agent/dist/node/index.js'),
+      path.join(staged, 'node_modules/@topos/plugin-node-api/dist/node/index.js'),
     ).href;
     const script = `
       const { createNodeProcessSupervisor } = await import(${JSON.stringify(entry)});
-      const supervisor = createNodeProcessSupervisor();
+      const supervisor = createNodeProcessSupervisor({ resolveProgram: async (command) => command });
       try {
         const child = await supervisor.launch({ command: process.execPath,
-          args: ['-e', 'process.stdout.write("PACKAGED_EXTERNAL_AGENT")'],
+          args: ['-e', 'process.stdout.write("PACKAGED_PROCESS_SUPERVISOR")'],
           cwd: process.cwd(), env: process.env, stdout: bytes => process.stdout.write(bytes),
           stderr: bytes => process.stderr.write(bytes) });
         child.end();
@@ -245,7 +248,7 @@ describe('铺出来的包树', () => {
         timeout: 15000,
       },
     );
-    expect(result.stdout).toBe('PACKAGED_EXTERNAL_AGENT');
+    expect(result.stdout).toBe('PACKAGED_PROCESS_SUPERVISOR');
   });
 
   /**
@@ -254,9 +257,8 @@ describe('铺出来的包树', () => {
    * 它与 core 的 `prompts/` 是同一种东西：`package.json` 的 `files` 里写着，但**铺
    * sidecar 的时候没拷**——源码里那句预言成真了：模型又开始自称"AI 助手"。**不报错。**
    *
-   * 这条从前还断 `plugins/vision/`（宿主自带的沙箱插件）。那条路整条退役之后，
-   * 图像能力是两个 workspace 包，由下面那条「宿主的每一个 workspace 依赖都得铺」
-   * 的用例守着——**判据从一个写死的路径换成了一条从依赖表推出来的规则，更硬不是更松**。
+   * 插件资产由下面那条「宿主的每一个 workspace 依赖都得铺」的用例守着；判据从
+   * 写死的路径换成一条从依赖表推出来的规则。
    */
   it('后台服务不携带浏览器依赖，文件数和体积保持在分发预算内', () => {
     for (const name of ['antd', 'streamdown', '@phosphor-icons/react']) {
@@ -273,58 +275,8 @@ describe('铺出来的包树', () => {
     expect(bytes).toBeLessThan(300 * 1024 * 1024);
   });
 
-  it('腾讯会议组件从铺包产物解析且包含对应归档', async () => {
-    const result = await new Promise<string>((resolve, reject) => {
-      execFile(
-        process.execPath,
-        [
-          '--input-type=module',
-          '-e',
-          `import {existsSync} from 'node:fs';
-         const m = await import(${JSON.stringify(pathToFileURL(path.join(staged, 'node_modules/@topos/connector-tencent-meeting/dist/release.js')).href)});
-         console.log(JSON.stringify({binary:m.meetingRelease().binary, archive:existsSync(m.meetingArchive())}));`,
-        ],
-        (error, stdout) => (error ? reject(error) : resolve(stdout)),
-      );
-    });
-    const manifest = JSON.parse(result);
-    expect(manifest.archive).toBe(true);
-    expect(manifest.binary).toMatch(/^tmeet-/u);
-  });
-
   it('宿主自带的人格节铺进去了', () => {
     expect(existsSync(path.join(staged, 'prompts', '05-persona.md'))).toBe(true);
-  });
-
-  /**
-   * **图像那两个插件包各自的产物在包里，而它们的提示词目录都不该在。**
-   *
-   * 这条从前是**一条**，断的是 `plugin-vision` 那一个目录。拆包之后必须是**两条**：
-   * 少铺其中任何一个包，现象都只是模型手里少一件工具（看不了图 / 画不出图），
-   * **一处都不报错**——而一条合并的断言在只铺了其中一个时仍然可以是绿的。
-   *
-   * 每一条各断两件事：
-   *
-   *  1. **`dist` 必须在**——少了它，打好的包里那件工具直接消失；
-   *  2. **`prompts/` 必须不在**——打包脚本按存在与否铺（`PACKAGE_PARTS` 含 `prompts`），
-   *     所以哪天有人在源码里把那个目录加回来，这一条会在**打包这一层**再拦一次。
-   *     两个包各自有一份源码侧的守卫（`test/no-prompt-section.test.ts`），这里是第二道。
-   */
-  it.each([['plugin-image-understanding'], ['plugin-image-generation']])(
-    '%s 的产物在包里，且它不带提示词目录',
-    (name) => {
-      const dir = path.join(staged, 'node_modules', '@topos', name);
-
-      expect(existsSync(path.join(dir, 'dist'))).toBe(true);
-      expect(existsSync(path.join(dir, 'prompts'))).toBe(false);
-    },
-  );
-
-  it('桌宠插件的运行时代码进 sidecar，高帧浏览器素材不重复进后台包', () => {
-    const plugin = path.join(staged, 'node_modules', '@topos', 'plugin-desktop-pet');
-
-    expect(existsSync(path.join(plugin, 'dist', 'index.js'))).toBe(true);
-    expect(existsSync(path.join(plugin, 'assets'))).toBe(false);
   });
 
   /**
@@ -348,57 +300,36 @@ describe('铺出来的包树', () => {
     ]).toEqual([true, true, true]);
   });
 
-  it('prompts 与 assets 和 dist 同级，入口与依赖都在', () => {
+  it('内核运行入口、提示词与外部依赖都在', () => {
     const core = path.join(staged, 'node_modules', '@topos', 'core');
-    /*
-     * **内置技能不在 core 里了**：`assets/skills/` 随 `createBuiltinSkills()` 去了
-     * `@topos/plugin-skill`（资产要与唯一的加载器同包）。判据跟着搬到那个包的
-     * 落点上——留在 core 那一行会从"守着一件事"变成恒假，而改成恒真更糟。
-     */
-    const skill = path.join(staged, 'node_modules', '@topos', 'plugin-skill');
 
     expect([
       existsSync(path.join(staged, 'bin', 'topos-host.mjs')),
       existsSync(path.join(staged, 'dist', 'main.js')),
       existsSync(path.join(core, 'dist', 'composition', 'prompts.js')),
-      // 这三条是那个"不报错的坏包"的判据：少了它们要到运行时才发现。
+      // 这两条是那个"不报错的坏包"的判据：少了它们要到运行时才发现。
       existsSync(path.join(core, 'prompts')),
-      existsSync(path.join(skill, 'assets', 'skills')),
-      existsSync(path.join(skill, 'prompts', '56-skills.md')),
       existsSync(createRequire(path.join(core, 'package.json')).resolve('openai')),
-    ]).toEqual([true, true, true, true, true, true, true]);
+    ]).toEqual([true, true, true, true, true]);
   });
 
-  it('工作区包的外部运行时依赖按真实依赖树铺入 sidecar', () => {
-    const consumer = createRequire(
-      path.join(staged, 'node_modules/@topos/plugin-memory/package.json'),
-    );
-    const lock = consumer.resolve('proper-lockfile');
-    const dependencies = createRequire(lock);
-    expect(typeof dependencies('graceful-fs').readFile).toBe('function');
-    expect(typeof dependencies('retry').operation).toBe('function');
-    expect(dependencies('signal-exit')).toBeDefined();
-    expect(typeof consumer('proper-lockfile').lock).toBe('function');
-  });
-
-  /**
-   * MCP 客户端不是单文件：stdio、协议校验与认证辅助模块都引用它声明的运行时依赖。
-   * 只铺 `@topos/plugin-mcp` 会让宿主在用户机器上加载入口时直接退出，而开发机上的
-   * pnpm 工作区会替它把这个洞遮住。这里从临时 sidecar 树直接 import 官方客户端，
-   * 让 Node 自己验证整条依赖闭包是否真的可解析。
-   */
-  it('MCP 官方客户端及其运行时依赖完整铺进 sidecar', async () => {
-    const entry = path.join(
-      staged,
-      'node_modules',
-      '@modelcontextprotocol',
-      'client',
-      'dist',
-      'index.mjs',
+  it('发行策略选择的每个插件入口都能从独立 catalog 解析运行时依赖', async () => {
+    const catalog = JSON.parse(
+      readFileSync(path.join(PLUGIN_CATALOG_DIR, 'plugin-catalog.json'), 'utf8'),
+    ) as {
+      entries: readonly {
+        manifest: { runtime: { entry: string } };
+        packageRoot: string;
+      }[];
+    };
+    const entries = catalog.entries.map((entry) =>
+      path.join(PLUGIN_CATALOG_DIR, entry.packageRoot, entry.manifest.runtime.entry),
     );
 
-    expect(existsSync(entry)).toBe(true);
-    await expect(import(pathToFileURL(entry).href)).resolves.toBeTypeOf('object');
+    expect(entries.length).toBe(DESKTOP_CATALOG_PACKAGES.length);
+    await expect(
+      Promise.all(entries.map((entry) => import(pathToFileURL(entry).href))),
+    ).resolves.toHaveLength(entries.length);
   });
 
   /**
@@ -476,7 +407,7 @@ describe('铺出来的包树', () => {
   /**
    * **壳按需拉起的就是后台服务本身，那个入口得在包里。**
    *
-   * `topos-automation` §2 之后壳不再 spawn 自己的 sidecar，改为读 `daemon.json`、
+   * 壳不再 spawn 自己的 sidecar，改为读 `daemon.json`、
    * 找不到就把后台服务拉起来一次（`daemon.rs` 的 `launch_daemon` / `launcher_of`）。
    * 包里没有这个文件时 `launcher_of` 退到 PATH 上的 `topos-host`——**用户机器上多半
    * 没有它**，后果是每一个还没注册开机自启的用户（含所有人的第一次启动）都撞上
@@ -737,19 +668,23 @@ describe('交叉打包时的 Node', () => {
  * 一处定义之后，新增一个要铺的包时，忘了构建它这件事在结构上就不可能发生。
  */
 describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
-  it('自动发行清单包含连接器插件，并遵守包声明的后台运行依赖边界', () => {
-    const names = SIDECAR_PACKAGES.map((one) => one.name);
-    expect(names).toEqual(
-      expect.arrayContaining([
-        '@topos/connector-feishu',
-        '@topos/connector-github',
-        '@topos/connector-netease-mail',
-        '@topos/connector-notion',
-        '@topos/connector-tencent-meeting',
-      ]),
+  it('独立 catalog 根包含策略选择的每个插件及其运行入口', () => {
+    const catalog = JSON.parse(
+      readFileSync(path.join(PLUGIN_CATALOG_DIR, 'plugin-catalog.json'), 'utf8'),
+    ) as {
+      entries: readonly {
+        manifest: { id: string; runtime: { entry: string } };
+        packageRoot: string;
+      }[];
+    };
+    expect(catalog.entries.map((entry) => entry.manifest.id).sort()).toEqual(
+      [...DESKTOP_CATALOG_PACKAGES].sort(),
     );
-    expect(names).not.toContain('@topos/ui');
-    expect(names).not.toContain('@topos/app');
+    for (const entry of catalog.entries) {
+      const packageRoot = path.join(PLUGIN_CATALOG_DIR, entry.packageRoot);
+      expect(existsSync(path.join(packageRoot, 'package.json'))).toBe(true);
+      expect(existsSync(path.join(packageRoot, entry.manifest.runtime.entry))).toBe(true);
+    }
   });
 
   it('清单里有 doctor——它是新加的包，最容易被漏掉的那个', () => {
@@ -767,8 +702,8 @@ describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
       }
     });
 
-    for (const one of SIDECAR_PACKAGES) {
-      expect(built).toContain(one.name);
+    for (const name of DESKTOP_RUNTIME_PACKAGES) {
+      expect(built).toContain(name);
     }
   });
 
@@ -907,7 +842,10 @@ describe('打包用哪一份 Node', () => {
         binariesDir: target,
         env: { TOPOS_NODE_VERSION: 'v22.17.0' },
         sidecarDir: target,
+        // 落点必须指进临时目录：缺省是真实的 src-tauri/plugin-catalog，铺完后的原生二进制门禁会扫它。
+        pluginCatalogDir: target,
         stageNodeBinary: async () => path.join(target, 'topos-host.exe'),
+        stagePluginCatalog: async () => target,
         stageSidecar: async () => target,
       });
       const stamp = JSON.parse(await readFile(path.join(target, 'sidecar.json'), 'utf8')) as {

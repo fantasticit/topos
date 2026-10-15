@@ -1,5 +1,4 @@
-import { openHostMcpRuntime } from './managed-mcp-runtime.js';
-import { deferMcpSetup } from './mcp-setup-driver.js';
+import { deferPluginRunPreparation } from './plugin-run-preparation.js';
 import { randomUUID } from 'node:crypto';
 import { thinkingForRun } from './thinking-snapshot.js';
 
@@ -8,22 +7,21 @@ import {
   createAgent,
   createOpenAITransport,
   openSessionContext,
+  settleCleanup,
   UNRESTRICTED_SANDBOX_MODE,
   isSandboxError,
   type AgentConfig,
   type AgentEvent,
   type InputResponder,
   type SandboxMode,
-  type Tool,
   type UsageField,
 } from '@topos/core';
 import {
-  mcpBoundaryGuard,
-  mcpToolIntegration,
-  type McpConfigDoc,
-  type McpRuntime,
-  type McpRuntimeDiagnostic,
-} from '@topos/plugin-mcp';
+  activatePluginRunContributions,
+  createPluginExtensionSlotAccess,
+  type ActivePluginRunContributions,
+  type PluginContributionGenerationSnapshot,
+} from '@topos/plugin-runtime';
 import {
   buildAgentProcessEnv,
   defaultWritableRootsFor,
@@ -33,14 +31,12 @@ import {
 
 import { createDesktopBoundary } from './boundary.js';
 import { commandCapabilityOf } from './command-capability.js';
-import { themesRoot } from '@topos/plugin-app-theme';
 import { rateLimiterFor } from './rate-limit-registry.js';
 import { createRunRemedy } from './run-remedy.js';
 import { runFailureReason, runWasStopped } from './run-outcome.js';
 import { drainAfterRun } from './run-queue.js';
 import { permissionFrameRequest } from './permission-frame.js';
 import { runApprovalPolicy } from './run-approval-policy.js';
-import { legacyMcpApprovalRules } from './security-migration.js';
 
 import {
   DEFAULT_RETRYABLE_FAILURE_BUDGET,
@@ -48,7 +44,7 @@ import {
   DEFAULT_TURN_BUDGET,
   runWiringOf,
 } from './run-wiring.js';
-import { enabledCapabilitiesOf, hostToolsOf, readHostMcpConfig } from './run-host-tools.js';
+import { openHostPluginRunScope } from './plugin-data-scopes.js';
 import { chatModelDefaultsOf } from './model-defaults.js';
 
 import { type RunDriver, type RunSubmit, type ToposHost } from './host.js';
@@ -86,7 +82,7 @@ export const RUN_BUDGETS = {
  * 一层层传给子代理与成员的，一个显式的 `undefined` 会把上游那个真的闸**覆盖掉**——
  * 而那条展开链正是并发子代理共用同一份额度的唯一途径。
  *
- * 与 `contextConfigOf` 同一形状、同一理由：闸的实例由 `rate-limit-registry` 按
+ * 闸的实例由 `rate-limit-registry` 按
  * 「端点 + 凭证 + 额度」给，这里只负责挂上去。
  */
 export function rateLimitConfigOf(
@@ -196,34 +192,6 @@ function execConfigOf(
  * `never-ran`，第一次撞上就终止整轮，所以这条帧必然紧随其后，而且只有一条。
  */
 
-function emitMcpDiagnostic(
-  host: ToposHost,
-  sessionId: string,
-  journal: ReturnType<ToposHost['journalOf']>,
-  diagnostic: McpRuntimeDiagnostic,
-): void {
-  host.emitFrame(
-    sessionId,
-    journal.event({
-      type: 'notice',
-      level: 'warn',
-      code: 'MCP_SERVER_UNAVAILABLE',
-      message: `MCP 服务器 ${diagnostic.serverId} 已隔离：${diagnostic.message}`,
-    }),
-  );
-}
-
-function emitMcpDiagnostics(
-  host: ToposHost,
-  sessionId: string,
-  journal: ReturnType<ToposHost['journalOf']>,
-  runtime: McpRuntime,
-): void {
-  for (const diagnostic of runtime.diagnostics) {
-    emitMcpDiagnostic(host, sessionId, journal, diagnostic);
-  }
-}
-
 /**
  * 权限应答通道**装不装**。判据与 `askResponderOf` 是同一个：这次提交带没带预先批准。
  *
@@ -238,13 +206,13 @@ function emitMcpDiagnostics(
  * `answered`，`applyPreapproval` 照旧不认。这与 `ask` 那一档（D6）看着像、其实不同——
  * 那边的降级由消费者按 `outcome` 自己判，这边的判据钉在闸门的成因上。
  *
- * 在这一档之前应答方是**无条件**装上的：定时任务那条会话没有任何客户端在看，那次挂起
+ * 在这一档之前应答方是**无条件**装上的：无人值守会话没有任何客户端在看，那次挂起
  * 永远不会被应答，闸门于是走 `settleWithin` 的超时那一档，五分钟之后判 `rejected` /
- * `timeout`。**`no-channel` 在定时任务里一次都产生不出来**，`applyPreapproval` 连同
+ * `timeout`。**`no-channel` 在无人值守运行里一次都产生不出来**，`applyPreapproval` 连同
  * 它前面那三道闸在产线上整条够不着。
  *
- * **安全结果一个字没松**：`allowedViolations` 今天恒为空表（`automation/dispatch.ts` 的
- * `preapprovalOf`），因此放行的仍然是零条，最终结局还是不执行。变的只是"多快、以什么
+ * **安全结果一个字没松**：`allowedViolations` 可为空表，因此放行的仍然是零条，
+ * 最终结局还是不执行。变的只是"多快、以什么
  * 理由"——从"等了五分钟没人答"变成"压根没有人可问"，而后者才是实话。
  *
  * ## 有人在场：照旧
@@ -287,16 +255,15 @@ function permissionResponder(
  * ## 有人在场：把一次提问变成界面上一张等着人点的卡片
  *
  * 发帧 → 会话置为等输入 → 把请求挂在 `RequestHub` 上等应答。三件事缺一不可。
- * `skill_install`、桌面外观、MCP 的 elicitation 与子代理派发确认用的必须是**这同一个**
+ * 安装类工具、桌面外观、插件交互与子代理派发确认用的必须是**这同一个**
  * ——另造一份，弹窗会走一条界面不认识的通道。
  *
  * ## 无人值守：恒回 `unavailable`，一次都不挂起
  *
- * `submit.preapproval !== undefined` 是本仓既有的「无人值守」标记：全仓**只有定时任务
- * 那条路给它**（`automation/dispatch.ts` 的 `preapprovalOf`，注释原话"这一格就是无人
- * 值守与有人在场的分界"），控制面 `session.submit` 与队列那条路都传不进来。
+ * `submit.preapproval !== undefined` 是本仓既有的「无人值守」标记：只有受信能力端口
+ * 可以提供它，控制面 `session.submit` 与队列那条路都传不进来。
  *
- * 少了这一档，一次定时任务触发的运行只要撞上任何一次提问就**永久卡死**：那条会话没有
+ * 少了这一档，一次无人值守运行只要撞上任何一次提问就**永久卡死**：那条会话没有
  * 任何客户端在看，产不出 `unavailable`（`pending-request.ts` 只对 `$unknown` 请求回它）、
  * 没人 `answer`，而收掉挂起槽的 `dropSession` 与还并发预算的 `runBudget.release()`
  * 都在运行收尾的 `finally` 里——运行正卡在这一步。后果不止这一轮：那一格并发预算
@@ -397,7 +364,7 @@ function emitRunUnattended(
       level: 'warn',
       code: RUN_UNATTENDED_CODE,
       message:
-        '本次为定时任务的自动执行，没有可以向您发起授权请求的界面；' +
+        '本次为无人值守执行，没有可以向您发起授权请求的界面；' +
         '需要您当场授权的操作将不予执行，任务的其余步骤照常进行。' +
         '若该任务确实需要这类操作，请在「新建任务」中手动发起同一请求，并在界面提示时当场授权。',
     }),
@@ -420,17 +387,7 @@ function emitRemedy(
   );
 }
 
-/**
- * 模型能碰 `.topos` 的哪一部分：边界表 + 开放给它写的那几个目录。
- *
- * 主题就住在 `themesRoot(home)`，这正是用户要的"模型写得进新主题"。名字由本包
- * 拥有（核心不认识 `desktop/` 这个命名空间），**判定由核心拥有**：
- * `assertRuntimeWriteAccess` 会拒绝任何把捆绑的 Node、插件产物、会话日志或明文
- * 密钥圈进来的根，所以这里不可能一不小心开得太宽——写错了是装配期当场炸。
- *
- * **不进沙箱的可写根**（`extraWritableRoots`）：那是 `Bash` 那条路，把主题目录
- * 一并交给受限进程，等于用一个只为写 JSON 开的口子换来一整片可被 `rm -rf` 的目录。
- */
+/** 模型能碰运行时数据根的哪一部分，以及工作区之外的哪些普通用户目录。 */
 export function runtimeAccessOf(
   host: ToposHost,
   workspaceRoot: string,
@@ -462,7 +419,6 @@ export function runtimeAccessOf(
       resolver: host.process.pathResolver,
       workspaceRoot,
     }),
-    runtimeWritableRoots: [themesRoot(host.process.home)],
     /*
      * **整个用户主目录进可写集合。**
      *
@@ -515,7 +471,7 @@ function startPreparedAgent(
   submit: RunSubmit,
   agent: ReturnType<typeof createAgent>,
   journal: ReturnType<ToposHost['journalOf']>,
-  mcp: McpRuntime,
+  pluginRun: ActivePluginRunContributions,
   run: ReturnType<typeof beginRun>,
   sessionCtx: ReturnType<typeof openSessionContext>,
 ): void {
@@ -551,69 +507,31 @@ function startPreparedAgent(
     })
     .finally(async () => {
       try {
-        await mcp.close();
+        await settleCleanup(
+          [
+            () => pluginRun.close(),
+            () => host.runBudget.release(submit.budgetLease),
+            () => host.requests.dropSession(submit.sessionId),
+            () => host.dropJournal(submit.sessionId),
+            () => run.dispose(),
+            () => sessionCtx.dispose(),
+            () => host.emitStatus(submit.sessionId, 'idle', failure, stopped),
+            () => drainAfterRun(host, submit.sessionId),
+          ],
+          { message: 'Host 运行层未能完整释放。' },
+        );
       } catch {
         host.emitFrame(
           submit.sessionId,
           journal.event({
             type: 'notice',
             level: 'warn',
-            code: 'MCP_CLOSE_FAILED',
-            message: 'MCP 连接关闭失败；本轮其余资源已继续清理。',
+            code: 'RUN_CLEANUP_FAILED',
+            message: '运行资源未能完整释放；已继续尝试其余清理。',
           }),
         );
-      } finally {
-        host.runBudget.release(submit.budgetLease);
-        host.requests.dropSession(submit.sessionId);
-        host.mcpWorkspaceApprovals.end(submit.sessionId);
-        host.dropJournal(submit.sessionId);
-        run.dispose();
-        sessionCtx.dispose();
-        host.emitStatus(submit.sessionId, 'idle', failure, stopped);
-        /*
-         * **队里还压着话就交给泵**，不在这里自己 `dequeue` 了喂回 `submit`。
-         *
-         * 从前那条路会让用户的两句话调个个儿并就此停住（理由与实测形态写在
-         * `drainAfterRun` 上）。档位与档案仍取排队那一句自己带的——泵走的是整份
-         * `QueuedInput` 认领，将来给它加字段时也不会像位置参数那样静默漏掉。
-         */
-        drainAfterRun(host, submit.sessionId);
       }
     });
-}
-
-async function prepareRunMcp(input: {
-  readonly host: ToposHost;
-  readonly submit: RunSubmit;
-  readonly workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>;
-  readonly journal: ReturnType<ToposHost['journalOf']>;
-  readonly config: McpConfigDoc;
-  readonly runtime: McpRuntime;
-}) {
-  emitMcpDiagnostics(input.host, input.submit.sessionId, input.journal, input.runtime);
-  const workspaceAllowedServerIds = await input.host.mcpWorkspaceApprovals.begin(
-    input.submit.sessionId,
-    input.workspace.scope.dir,
-    input.config,
-    input.runtime,
-  );
-  await input.host.security.migrateLegacyMcpApprovals(
-    input.workspace.workspaceId,
-    legacyMcpApprovalRules(input.config.servers, workspaceAllowedServerIds),
-  );
-  const integration = mcpToolIntegration(input.runtime, (diagnostic) =>
-    emitMcpDiagnostic(input.host, input.submit.sessionId, input.journal, diagnostic),
-  );
-  return { integration, workspaceAllowedServerIds };
-}
-
-function mcpBoundaryOf(
-  runtime: McpRuntime,
-  fallback: Parameters<typeof mcpBoundaryGuard>[2],
-  prepared: Awaited<ReturnType<typeof prepareRunMcp>>,
-) {
-  return (tools: readonly Tool[]) =>
-    mcpBoundaryGuard(runtime, tools, fallback, prepared.workspaceAllowedServerIds);
 }
 
 /**
@@ -636,6 +554,55 @@ function emitRunNotices(
   }
 }
 
+async function activateScopedPluginRun(
+  host: ToposHost,
+  workspaceId: string,
+  sessionId: string,
+  runId: string,
+  context: Parameters<typeof activatePluginRunContributions>[1],
+  enabledPluginIds: ReadonlySet<string>,
+  pluginGeneration: PluginContributionGenerationSnapshot,
+): Promise<ActivePluginRunContributions> {
+  const dataRun = await openHostPluginRunScope(
+    host,
+    workspaceId,
+    sessionId,
+    runId,
+    context.run,
+    enabledPluginIds,
+    pluginGeneration.registry,
+  );
+  let attached: ActivePluginRunContributions | undefined;
+  try {
+    attached = await activatePluginRunContributions(
+      pluginGeneration.registry,
+      {
+        ...context,
+        extensionSlots:
+          dataRun?.extensionSlots ?? createPluginExtensionSlotAccess(pluginGeneration.registry),
+      },
+      enabledPluginIds,
+    );
+    pluginGeneration.assertCurrent();
+    const completed = attached;
+    return {
+      config: completed.config,
+      ready: (agent, config) => completed.ready(agent, config),
+      async close() {
+        await settleCleanup([() => attached?.close(), () => dataRun?.close()], {
+          message: 'Host 插件运行层未能完整释放。',
+        });
+      },
+    };
+  } catch (error) {
+    await settleCleanup([() => attached?.close(), () => dataRun?.close()], {
+      primary: error,
+      message: 'Host 插件运行附件装配失败，且数据作用域未能完整释放。',
+    });
+    throw error;
+  }
+}
+
 /**
  * 装起这一轮并把它交给 agent。**预算那一格由调用方（{@link defaultDriver}）管**：
  * 这里从头到尾可能在任何一个 `await` 上抛（工作区没了、装配失败、沙箱起不来），
@@ -646,15 +613,13 @@ const startRun: RunDriver = async (host, submit) => {
   const thinking = thinkingForRun(parts.profile, submit.thinkingSnapshot);
   const session = host.sessions.require(submit.sessionId);
   const workspace = await host.workspaceOf(session.workspaceId);
-  const enabledCapabilities = await enabledCapabilitiesOf(host);
-  const mcpConfig = await readHostMcpConfig(host, enabledCapabilities);
   const runId = randomUUID();
   host.journalOf(submit.sessionId, runId);
   host.sessions.setPhase(submit.sessionId, 'running', { runId, lastSeq: 0 });
   host.emitStatus(submit.sessionId, 'running');
   const sessionCtx = openSessionContext(workspace, { sessionId: submit.sessionId });
   const run = beginRun(sessionCtx, { runId });
-  let mcp: McpRuntime | undefined;
+  let pluginRun: ActivePluginRunContributions | undefined;
   try {
     /*
      * **把原因原样传下去**。`run.abort()` 不带原因的话，用户按停、会话归档、宿主收场
@@ -664,18 +629,18 @@ const startRun: RunDriver = async (host, submit) => {
     const transport = transportFor(host, parts);
     const journal = host.journalOf(submit.sessionId, runId);
     /*
-     * 提问通道**先拿出来**：`skill_install`、桌面外观、MCP 的 elicitation 与子代理派发
+     * 提问通道**先拿出来**：安装类工具、桌面外观、插件交互与子代理派发
      * 确认全都要用它，而这几处用的**必须是同一个**——另造一份，弹窗会走一条界面不
      * 认识的通道。无人值守那一档为什么长得不一样，见 `askResponderOf`。
      */
     const ask = askResponderOf(host, submit, journal);
     const exec = execConfigOf(host, workspace.scope.root, submit.sandboxMode as SandboxMode);
     emitRunNotices(host, submit, journal, exec.notice);
-    const { workRuntime, wiring } = await runWiringOf({
+    const { wiring, enabledPluginIds, pluginGeneration } = await runWiringOf({
       host,
       run,
       workspace,
-      exec,
+      env: exec.env,
       submit,
       journal,
       profile: parts.profile,
@@ -686,33 +651,9 @@ const startRun: RunDriver = async (host, submit) => {
        */
       ask,
     });
-    const hostTools = await hostToolsOf({
-      host,
-      ask,
-      signal: run.signal,
-      workspaceId: workspace.workspaceId,
-      sessionId: submit.sessionId,
-      enabledCapabilities,
-    });
-    mcp = await openHostMcpRuntime(
-      host,
-      mcpConfig,
-      host.env,
-      workspace.scope.root,
-      ask,
-      run.signal,
-      hostTools.map((tool) => tool.name),
-    );
-    const runMcp = mcp;
-    const preparedMcp = await prepareRunMcp({
-      host,
-      submit,
-      workspace,
-      journal,
-      config: mcpConfig,
-      runtime: runMcp,
-    });
     const runtimeAccess = runtimeAccessOf(host, workspace.scope.root, submit);
+    const platformBoundary = runtimeAccess.boundary;
+    const events = emitEvents(host, submit.sessionId, journal);
     const agentConfig: AgentConfig = {
       /*
        * **六个能力块插件的装配**：工具贡献 · 派生运行扩展 · 配置口袋 · 提示词标志与变量，
@@ -722,26 +663,23 @@ const startRun: RunDriver = async (host, submit) => {
        * 后写的把前一处整个盖掉，而**没有任何一处会报错**。本文件为 `extraTools` 栽过一次
        * （两个互斥分支各写一个，一类工具悄悄消失）。
        *
-       * 执行体注册表从这里进去（`WorkConfig.executors`）：派给成员或后台作业的项靠它才真的
-       * 跑起来，也靠它在被级联收尾时真的被掐掉。
+       * Work 执行体由运行附件从 scoped slot 聚合；组合根不再具体化成员或作业执行器。
        */
       ...wiring,
-      toolExtensions: [...(wiring.toolExtensions ?? []), preparedMcp.integration.toolExtension],
-      toolFinalizers: [...(wiring.toolFinalizers ?? []), preparedMcp.integration.toolFinalizer],
       /*
        * **技能安装工具**。缺了它的后果实测过：用户说「装这个技能」，模型手里没有
        * 工具，只能改用 `Bash` 手工克隆——而沙箱的环境表是空的（`$HOME` 为空、
-       * `PATH` 里没有 git / npx），`<ws>/skills/` 又在可写边界之外。它一路撞
+       * `PATH` 里没有 git / npx），插件私有资产又在可写边界之外。它一路撞
        * `npx: command not found`、`/.nvm/...`、npm 缓存无权限，十四次调用之后把技能
-       * 装进了 `~/.claude/skills`，**而不是工作区**——于是 `Skill` 永远加载不到它。
+       * 装进了另一个运行时的资产目录，**而不是当前工作区**——于是本轮永远加载不到它。
        * 整个过程没有任何一处报错，用户只看到 agent 忙活半天然后事情没成。
        *
-       * 与命令行同一份实现、同一个开关名（`@topos/plugin-skill`）：同一台机器上
+       * 与命令行走同一份插件贡献、同一个开关：同一台机器上
        * 两个宿主对同一句话的理解必须一致。
        */
       /*
        * 宿主自带的那几件工具合成一份：今天是技能安装与连接器发送，各由一个开关控制
-       * （产出在 `run-host-tools.ts`，桌面外观早已搬去 `@topos/plugin-app-theme`）。
+       * （客户端外观由目录贡献接入）。
        *
        * **必须合并**：两处各写一个 `extraTools` 的话，后写的会把前一个整个盖掉——
        * 而那种覆盖没有任何地方会报错，只是某一类工具在模型的表里悄悄消失。
@@ -749,7 +687,6 @@ const startRun: RunDriver = async (host, submit) => {
        * **图像那两块不从这里进**：它们是那两个插件包的工具贡献，走 `wiring` 那条
        * （`toolExtensions`），因此拿得到这次装配真正在用的那份运行上下文。
        */
-      ...(hostTools.length === 0 ? {} : { extraTools: hostTools }),
       /*
        * **RPM 闸**：档案里填了额度才装（见 `rateLimitConfigOf`）。
        *
@@ -781,27 +718,44 @@ const startRun: RunDriver = async (host, submit) => {
       // 批准的模式与预先批准都从这里来，**且只从这里来**（见 `runtimeAccessOf`）。
       ...runtimeAccess,
       approvalPolicy: runApprovalPolicy(host, workspace, sessionCtx, submit),
-      boundaryForTools: mcpBoundaryOf(runMcp, runtimeAccess.boundary, preparedMcp),
+      ...(platformBoundary === undefined ? {} : { boundaryForTools: () => platformBoundary }),
       // **无人值守时这一格是空的**，且必须真的空着：见 `permissionSlotOf`。
       ...permissionSlotOf(host, submit, journal),
       ask,
-      events: emitEvents(host, submit.sessionId, journal),
+      events,
     };
-    // 回填：成员执行体要这份配置，收尾器要**包过发布层的**那份工作项存储。
-    const agent = workRuntime.ready(createAgent(run, agentConfig), agentConfig);
-    startPreparedAgent(host, submit, agent, journal, runMcp, run, sessionCtx);
+    pluginRun = await activateScopedPluginRun(
+      host,
+      workspace.workspaceId,
+      submit.sessionId,
+      runId,
+      {
+        run,
+        config: agentConfig,
+        environment: host.env,
+        input: ask,
+        events,
+      },
+      enabledPluginIds,
+      pluginGeneration,
+    );
+    const attachedConfig = pluginRun.config as AgentConfig;
+    pluginGeneration.assertCurrent();
+    const agent = createAgent(run, attachedConfig);
+    await pluginRun.ready(agent, attachedConfig);
+    pluginGeneration.assertCurrent();
+    startPreparedAgent(host, submit, agent, journal, pluginRun, run, sessionCtx);
   } catch (error) {
-    try {
-      await mcp?.close();
-    } catch {
-      // 关闭失败不得替换真正的装配错误；下面仍会释放本轮所有本地资源。
-    } finally {
-      host.requests.dropSession(submit.sessionId);
-      host.mcpWorkspaceApprovals.end(submit.sessionId);
-      host.dropJournal(submit.sessionId);
-      run.dispose();
-      sessionCtx.dispose();
-    }
+    await settleCleanup(
+      [
+        () => pluginRun?.close(),
+        () => host.requests.dropSession(submit.sessionId),
+        () => host.dropJournal(submit.sessionId),
+        () => run.dispose(),
+        () => sessionCtx.dispose(),
+      ],
+      { primary: error, message: 'Host 运行装配失败，且运行层未能完整释放。' },
+    );
     throw error;
   }
 };
@@ -819,7 +773,7 @@ const startRun: RunDriver = async (host, submit) => {
 export const defaultDriver: RunDriver = async (host, submit) => {
   host.runBudget.acquire(submit.budgetLease);
   try {
-    if (await deferMcpSetup(host, submit)) {
+    if (await deferPluginRunPreparation(host, submit)) {
       host.runBudget.release(submit.budgetLease);
       return;
     }

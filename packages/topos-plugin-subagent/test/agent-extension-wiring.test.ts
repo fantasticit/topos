@@ -20,7 +20,7 @@ import type { AgentConfig } from '@core/composition/agent';
 import { installAgentExtensions } from '@core/composition/agent-extensions';
 import { RUN_INTERCEPTOR_ORDERS } from '@core/composition/interceptors';
 import { createToolSuite } from '@core/composition/tools';
-import type { WorkDeltaEvent } from '@core/protocol/work';
+import { WORK_DELTA_EVENT, type WorkDeltaEvent } from '@topos/plugin-work';
 
 import { subagentAgentExtension } from '@/runtime';
 
@@ -106,7 +106,7 @@ describe('子代理面经派生运行的注册点装上', () => {
 
     expect(installed.tools.map((tool) => tool.name)).toContain('subagent_start');
     expect(installed.interceptors.map((one) => ({ id: one.id, order: one.order }))).toEqual([
-      { id: 'subagent-inbox', order: RUN_INTERCEPTOR_ORDERS['subagent-inbox'] },
+      { id: 'subagent-inbox', order: RUN_INTERCEPTOR_ORDERS['inject-late'] },
     ]);
   });
 
@@ -140,8 +140,10 @@ describe('子代理面经派生运行的注册点装上', () => {
     // 再经子代理账本落一条：共用同一份存储时，它只该发得出增量。
     await call('subagent_start', { expert: 'scout', task: '去查一下' });
 
-    const frames = fixture.events.filter(
-      (event): event is WorkDeltaEvent => event.type === 'work.delta',
+    const frames = fixture.events.flatMap((event) =>
+      event.type === '$unknown' && event.unknownType === WORK_DELTA_EVENT
+        ? [event.payload as WorkDeltaEvent]
+        : [],
     );
 
     /*

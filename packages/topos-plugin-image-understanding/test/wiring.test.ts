@@ -11,42 +11,67 @@
  * 少一件工具，**界面上一切正常、一处都不报错**。因此这里同时钉住两头——给了就有、
  * 没给就没有——以及那个键**必须来自常量**：抄错一个字的后果同样是整块安静地不装。
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { PluginResolvedModelBinding } from '@topos/plugin-node-api';
 
 import {
   IMAGE_UNDERSTANDING_CONFIG_KEY,
   IMAGE_UNDERSTANDING_MODEL_SLOT,
-  imageUnderstandingConfigOf,
   imageUnderstandingToolExtension,
 } from '@/runtime.js';
-import { IMAGE_UNDERSTANDING_TOOL_NAME, type ImageUnderstandingPort } from '@/types.js';
+import { IMAGE_UNDERSTANDING_TOOL_NAME } from '@/types.js';
 
-const PORT: ImageUnderstandingPort = { describe: async () => '一段描述' };
-
-function namesOf(config: unknown): readonly string[] {
-  return imageUnderstandingToolExtension()({ config } as never).map((tool) => tool.name);
+function toolsOf(binding: PluginResolvedModelBinding | undefined, config: unknown = {}) {
+  return imageUnderstandingToolExtension(binding)({
+    config,
+    run: { signal: new AbortController().signal },
+  } as never);
 }
 
+function namesOf(binding: PluginResolvedModelBinding | undefined): readonly string[] {
+  return toolsOf(binding).map((tool) => tool.name);
+}
+
+const BINDING: PluginResolvedModelBinding = {
+  profile: {
+    id: 'vision-model',
+    channelId: 'channel-1',
+    displayName: 'Vision model',
+    baseUrl: 'http://127.0.0.1:4010/v1',
+    remoteModelId: 'vision-model',
+    auth: 'bearer',
+    purpose: 'chat',
+    fillUsage: [],
+    inputModalities: ['text', 'image'],
+    outputModalities: ['text'],
+    defaults: { purpose: 'chat' },
+  },
+  apiKey: 'secret',
+};
+
 describe('装不装那件工具', () => {
-  it('给了本包那份配置就装 image_describe', () => {
-    expect(namesOf({ extensions: { [IMAGE_UNDERSTANDING_CONFIG_KEY]: { port: PORT } } })).toEqual([
-      IMAGE_UNDERSTANDING_TOOL_NAME,
-    ]);
+  it('只凭平台交给 owner 的那一份绑定自行装配，不读共享配置口袋', () => {
+    const tools = toolsOf(BINDING, {});
+    expect(tools.map((tool) => tool.name)).toEqual([IMAGE_UNDERSTANDING_TOOL_NAME]);
+    expect(tools[0]?.uiPresentation).toEqual({
+      title: '理解图像',
+      tone: 'rose',
+      icon: 'image',
+    });
   });
 
-  it('没给即一件都不装——装一条问了必然失败的路比没有更糟', () => {
-    expect(namesOf({})).toEqual([]);
-    expect(namesOf({ extensions: {} })).toEqual([]);
+  it('没有交来绑定即一件都不装——装一条问了必然失败的路比没有更糟', () => {
+    expect(namesOf(undefined)).toEqual([]);
   });
 
-  it('取配置：没给即 undefined', () => {
-    expect(imageUnderstandingConfigOf({})).toBeUndefined();
-    expect(imageUnderstandingConfigOf({ extensions: {} })).toBeUndefined();
-  });
+  it('共享配置口袋里放着可解析的东西也不读它', () => {
+    const resolve = vi.fn(() => BINDING);
+    const tools = toolsOf(undefined, {
+      extensions: { 'topos.platform.model-bindings': { resolve } },
+    });
 
-  it('配置键抄错一个字的后果是整块安静不装——所以它必须是常量', () => {
-    expect(namesOf({ extensions: { 'topos.image-understandingg': { port: PORT } } })).toEqual([]);
-    expect(IMAGE_UNDERSTANDING_CONFIG_KEY).toBe('topos.image-understanding');
+    expect(tools).toEqual([]);
+    expect(resolve).not.toHaveBeenCalled();
   });
 });
 

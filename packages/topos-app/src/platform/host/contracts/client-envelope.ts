@@ -20,16 +20,12 @@ import {
 } from '@/platform/host/contracts/pending-request.js';
 import { queueEnvelopeOf, type QueuedItem } from '@/platform/host/contracts/queued-item.js';
 import { isLocalPageUrl } from '@topos/core/protocol';
+import type { PluginSessionPresentation } from '@topos/plugin-contract';
+import { sessionPresentationOf } from './session-presentation.js';
 
 export type SessionPhase = 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
 
 export type AgentEnvelope =
-  | {
-      readonly type: 'external-monitor';
-      readonly workspaceId: string;
-      readonly epoch: string;
-      readonly version: number;
-    }
   /**
    * **这条会话此刻排着哪些还没执行的话**，全量快照（形状与理由见 `session-queue.ts`）。
    *
@@ -40,6 +36,8 @@ export type AgentEnvelope =
       readonly type: 'queue';
       readonly sessionId: string;
       readonly items: readonly QueuedItem[];
+      /** 归属插件本代尚未发布队列快照（宿主重启后的恢复空窗，S-APP-14）：`items` 此刻不作数。 */
+      readonly restoring?: true;
     }
   | {
       readonly type: 'status';
@@ -72,10 +70,10 @@ export type AgentEnvelope =
   /**
    * **后台服务那边多了一条会话。**
    *
-   * 会话不只由用户在这个界面上新建：定时任务到点触发时是后台服务自己开一条。
+   * 会话不只由用户在这个界面上新建：后台能力也可以自己开一条。
    * 少了这一档，那条任务在列表里根本不出现——`status` 那一条只更新**界面已经知道的**
-   * 会话，认不出的一律丢掉，而这条新会话正是认不出的那种。用户看到的是「定时任务
-   * 触发了，任务列表里什么都没有，重启客户端才出现」。
+   * 会话，认不出的一律丢掉，而这条新会话正是认不出的那种。用户看到的是后台会话
+   * 已经创建，任务列表里却什么都没有，重启客户端才出现。
    */
   | {
       readonly type: 'session';
@@ -85,8 +83,7 @@ export type AgentEnvelope =
         readonly workspaceId: string;
         readonly phase: SessionPhase;
         readonly createdAt?: number;
-        readonly assistantName?: string;
-        readonly assistantIcon?: string;
+        readonly presentation?: PluginSessionPresentation;
       };
     }
   | {
@@ -124,11 +121,11 @@ export type AgentEnvelope =
    * **客户端自己的东西被宿主改了**，去重读一遍。
    *
    * 唯一一条不带 `sessionId` 的信封：外观是整个客户端的状态，不属于任何一条会话。
-   * 它今天只有一个来源——模型调了 `theme_apply` 并且用户点了头。收不到它的后果
+   * 它由外观提供方在用户批准后触发。收不到它的后果
    * 不是报错，是"模型说换好了、屏幕纹丝不动，重启才看得见"。
    */
   | { readonly type: 'desktop'; readonly change: 'appearance' }
-  | { readonly type: 'catalog'; readonly change: 'user-skills' }
+  | { readonly type: 'catalog'; readonly change: string }
   /**
    * **这条会话里有一个本机网页要在预览区打开**（`topos-preview-open-url` D1）。
    *
@@ -162,10 +159,7 @@ function previewEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undef
 const notificationParsers = new Map<
   unknown,
   (body: Record<string, unknown>) => AgentEnvelope | undefined
->([
-  ['external-monitor', externalMonitorEnvelope],
-  ['catalog', catalogEnvelopeOf],
-]);
+>([['catalog', catalogEnvelopeOf]]);
 
 export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
   if (typeof raw !== 'object' || raw === null) {
@@ -200,7 +194,7 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
   /*
    * 这两档**认得类型、但可能认不出内容**（形状不对时各自返回 `undefined`）。走同一条
    * 留痕出口，理由与下面那条一字不差：静默丢弃本身没错，一个字都不留才是要命的——
-   * 排队条空着、定时任务触发的会话不出现，而三处同时无声。
+   * 排队条空着、后台创建的会话不出现，而三处同时无声。
    */
   if (body.type === 'queue') {
     return queueEnvelopeOf(body) ?? dropped(body.type);
@@ -228,26 +222,11 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
   return dropped(body.type);
 }
 
-function externalMonitorEnvelope(body: Record<string, unknown>): AgentEnvelope | undefined {
-  return typeof body.workspaceId === 'string' &&
-    typeof body.epoch === 'string' &&
-    typeof body.version === 'number' &&
-    Number.isSafeInteger(body.version) &&
-    body.version >= 0
-    ? {
-        type: 'external-monitor',
-        workspaceId: body.workspaceId,
-        epoch: body.epoch,
-        version: body.version,
-      }
-    : undefined;
-}
-
 function catalogEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undefined {
-  if (body.change !== 'user-skills') {
+  if (typeof body.change !== 'string' || body.change.trim() === '') {
     return undefined;
   }
-  return { type: 'catalog', change: 'user-skills' };
+  return { type: 'catalog', change: body.change };
 }
 
 /**
@@ -328,13 +307,11 @@ function sessionEnvelopeOf(raw: unknown): AgentEnvelope | undefined {
   if (typeof one.sessionId !== 'string' || typeof one.workspaceId !== 'string') {
     return undefined;
   }
+  const presentation = sessionPresentationOf(one.presentation);
   return {
     type: 'session',
     session: {
-      ...(typeof one.assistantName === 'string' && one.assistantName
-        ? { assistantName: one.assistantName }
-        : {}),
-      ...(typeof one.assistantIcon === 'string' ? { assistantIcon: one.assistantIcon } : {}),
+      ...(presentation === undefined ? {} : { presentation }),
       ...(typeof engine.agent === 'string' && typeof engine.project === 'string'
         ? { engine: { agent: engine.agent, project: engine.project } }
         : {}),
@@ -342,7 +319,7 @@ function sessionEnvelopeOf(raw: unknown): AgentEnvelope | undefined {
       workspaceId: one.workspaceId,
       phase: typeof one.phase === 'string' ? (one.phase as SessionPhase) : 'idle',
       // **不是数字就当没有**，不拿 0 顶上：0 会把这条任务钉死在时间轴的开头，
-      // 于是一条刚触发的定时任务排到列表最下面（与 `host-parse.ts` 同一条）。
+      // 于是一条刚触发的后台会话排到列表最下面（与 `host-parse.ts` 同一条）。
       ...(typeof one.createdAt === 'number' ? { createdAt: one.createdAt } : {}),
     },
   };

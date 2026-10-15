@@ -12,7 +12,7 @@
   ],
   "category": "内容与文档",
   "tools": ["Read", "Write", "Edit", "Glob", "Grep", "Bash"],
-  "optionalTools": ["Skill"],
+  "optionalTools": [],
   "tier": "balanced",
   "mode": "workspace-write"
 }

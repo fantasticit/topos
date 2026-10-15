@@ -13,9 +13,9 @@
  * ## 「可写入工作区」而不是「仅工作区」「工作区内可写」
  *
  * 后两个都在说一件**代码并不保证**的事。交互档下 `workspace-write` 放行的是整个主目录
- * （`node/writable-roots.ts` 在非 Windows 上返回 `[homedir]`）；即便是被收窄过的自动化
- * 运行（core 的 `narrowPolicyForUnattended`），可写的也是"工作区 **加上**系统临时目录"
- * ——`automation-draft.ts` 那一档自己的说明就逐字写着这一条。「仅」与「内」都是**边界**
+ * （`node/writable-roots.ts` 在非 Windows 上返回 `[homedir]`）；即便是被收窄过的无人值守
+ * 运行（core 的 `narrowPolicyForUnattended`），可写的也是"工作区 **加上**系统临时目录"。
+ * 对应编辑器那一档自己的说明也逐字写着这一条。「仅」与「内」都是**边界**
  * 断言，而这一档给的是**能力**：它写得进工作区，不等于它只写得进工作区。
  *
  * 一个短两个字、但会让用户以为无人值守的任务动不了工作区以外任何东西的名字，
@@ -25,7 +25,7 @@
  *
  * ## 措辞在包外还有一处
  *
- * 宿主 `automation/task-doc.ts` 那句"请改为……"里也念着这两个词。它不归这里管
+ * 宿主的任务文档校验提示里也念着这两个词。它不归这里管
  * （界面依赖不到宿主，两者之间只有 JSON-RPC），**只能靠两边说同一个词**——
  * 改这份表时那一处要一起改。
  */
@@ -36,8 +36,7 @@ export const SANDBOX_MODE_LABELS: Record<SandboxChoice, string> = {
   'workspace-write': '可写入工作区',
   /**
    * **这一档只有输入框那个菜单摆得出来。** 定时任务里它不是一个选项：那一档不经沙箱
-   * 接缝，而无人值守时没有人能当场点头（理由写在 `automation-draft.ts` 的
-   * `AUTOMATION_APPROVED_MODES` 上）。名字仍然放在这里，是因为"这几档叫什么"
+   * 接缝，而无人值守时没有人能当场点头。名字仍然放在这里，是因为"这几档叫什么"
    * 只该有一张表。
    */
   'danger-full-access': '完全访问',

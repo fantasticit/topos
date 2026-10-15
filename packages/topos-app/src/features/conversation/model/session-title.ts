@@ -37,11 +37,11 @@ import { type TranscriptState } from '@/features/conversation/model/transcript/t
 export const UNTITLED_SESSION = '新建任务';
 
 export function sessionTitleOf(
-  session: Pick<UiSession, 'sessionId' | 'preview' | 'title' | 'assistantName'>,
+  session: Pick<UiSession, 'sessionId' | 'preview' | 'title' | 'presentation'>,
   transcript: TranscriptState | undefined,
 ): string {
-  if (session.assistantName) {
-    return session.assistantName;
+  if (session.presentation?.title) {
+    return session.presentation.title;
   }
   const listed = session.title?.trim() ?? '';
   if (listed !== '') {

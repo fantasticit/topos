@@ -1,0 +1,174 @@
+/**
+ * **会话输入认领（U19）：一句用户输入在交给主模型之前，问一遍有没有插件要接手。**
+ *
+ * 平台只负责四件事：幂等之后、主模型之前按注册顺序逐个问；至多一个插件认领（两个都认领
+ * 即整句拒收，谁都不启动）；认领者的错误原样抛给提交方，**绝不静默回落主模型**；认领之后
+ * 的会话相位、提问、停止与队列一律经 {@link PluginSessionControl} 汇报。
+ *
+ * 平台不解释输入文法，也不读附注内容：`annotation` 是客户端在 `session.submit` 里写给本插件
+ * 的那一格，`state` 是本插件交平台排队时自己留的那一格，两者都原样交回本插件。
+ */
+import type { InputOutcome, InputRequest } from '@topos/core';
+
+/** 平台会话表里的相位；插件只读它来判断这一句是否该先排队。 */
+export type PluginSessionPhase = 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
+
+/** 一条会话的确切地址：工作区显式给出，平台不从「当前选中」去猜。 */
+export interface PluginSessionRef {
+  readonly sessionId: string;
+  readonly workspaceId: string;
+}
+
+export interface PluginSessionInput {
+  readonly id: string;
+  readonly inputId?: string | undefined;
+  readonly text: string;
+  readonly at: number;
+  /** 这一句带着无人值守的预先批准；直接提问用户的路径必须据此拒绝或降级。 */
+  readonly preapproved: boolean;
+  /** 客户端在 session.submit 里写给本插件的附注（annotations[本插件 id]）。 */
+  readonly annotation?: Readonly<Record<string, unknown>> | undefined;
+  /** 本插件上一次把这一句交平台排队时留的私有状态（放行时原样交回）。 */
+  readonly state?: Readonly<Record<string, unknown>> | undefined;
+}
+
+export interface PluginSessionInputContext {
+  readonly session: PluginSessionRef;
+  readonly input: PluginSessionInput;
+  /** 这一句是不是刚从平台会话队列里放行出来的。 */
+  readonly fromQueue: boolean;
+  /** 平台会话表此刻的相位与是否还有积压（决定这一句是否该先排队）。 */
+  readonly phase: PluginSessionPhase;
+  readonly backlog: boolean;
+  /** 平台的插件输入转换（与主模型同一份）；平台不解释转换出的文法。 */
+  transformInput(text: string): Promise<string>;
+}
+
+export type PluginSessionInputClaim =
+  | { readonly kind: 'unclaimed' }
+  /**
+   * 平台回显这一句、切 running，然后调 `start()`；本插件此后经 PluginSessionControl 汇报。
+   * 认领前不得产生执行副作用：重复认领时平台两边都不 `start`，只调 `abandon` 让认领者释放
+   * 准备期间占住的东西（锁、临时副本）。
+   */
+  | {
+      readonly kind: 'claimed';
+      readonly start: () => void;
+      readonly abandon?: ((reason: Error) => void) | undefined;
+      /**
+       * 这一认领接管的是**整条会话**（例如固定执行引擎的会话），不只是这一句。平台把认领者
+       * 写进会话日志作为归属事实；此后认领者缺席时，平台对这条会话的提交一律拒绝，不交主模型。
+       */
+      readonly holdSession?: true | undefined;
+    }
+  /** 交平台会话队列排队；放行时 fromQueue=true 再问一次，并带回 state。 */
+  | { readonly kind: 'queued'; readonly state: Readonly<Record<string, unknown>> };
+
+/** 平台会话队列控制面的动作；认领者自带队列时由它解释。 */
+export type PluginSessionQueueAction =
+  'remove' | 'update' | 'reorder' | 'edit.start' | 'edit.cancel' | 'promote';
+
+export const PLUGIN_SESSION_QUEUE_ACTIONS: readonly PluginSessionQueueAction[] = Object.freeze([
+  'remove',
+  'update',
+  'reorder',
+  'edit.start',
+  'edit.cancel',
+  'promote',
+]);
+
+export interface PluginSessionQueueParams {
+  readonly id?: string | undefined;
+  readonly ids?: readonly string[] | undefined;
+  readonly text?: string | undefined;
+}
+
+/** 队列动作的平台上下文：改写正文时要过与提交同一份的插件输入转换。 */
+export interface PluginSessionQueueContext {
+  transformInput(text: string): Promise<string>;
+}
+
+/**
+ * 平台收回一条会话时交给代管方的事实。今天只有一种原因：这条会话的召唤由平台取消了——召唤提供方
+ * 已停用，它没有机会自己收回（`summon-cancelled`）。
+ */
+export interface PluginSessionReleaseContext {
+  readonly session: PluginSessionRef;
+  readonly reason: 'summon-cancelled';
+}
+
+export interface PluginSessionInputContribution {
+  claim(context: PluginSessionInputContext): Promise<PluginSessionInputClaim>;
+  /**
+   * 平台收回本插件代管的会话（可选）。只对召唤提供方落定时登记为代管方
+   * （`PluginSummonCommitOptions.delegates`）的那些会话调用；本插件据此解绑、停下在飞的任务，
+   * 此后不再认领这条会话的输入。不实现即不能被登记为代管方。
+   */
+  release?(context: PluginSessionReleaseContext): Promise<void>;
+  /** 本插件接管的会话自带队列时提供；平台的 session.queue.* 只转给本会话的认领者。 */
+  readonly queue?:
+    | {
+        act(
+          session: PluginSessionRef,
+          action: PluginSessionQueueAction,
+          params: PluginSessionQueueParams,
+          context: PluginSessionQueueContext,
+        ): Promise<unknown>;
+      }
+    | undefined;
+}
+
+export function sessionInputContribution(
+  contribution: PluginSessionInputContribution,
+): PluginSessionInputContribution {
+  return Object.freeze(contribution);
+}
+
+/** 公开队列快照里的一项：正文是用户原文，平台照原样转给客户端。 */
+export interface PluginSessionQueueItem {
+  readonly id: string;
+  readonly text: string;
+  readonly at: number;
+}
+
+export interface PluginSessionAnswer {
+  readonly outcome: InputOutcome;
+  readonly value?: string;
+  readonly choiceId?: string;
+}
+
+export interface PluginSessionPhaseOptions {
+  readonly error?: string | undefined;
+  readonly cancelled?: boolean | undefined;
+}
+
+/**
+ * 认领者经它汇报会话状态。端口由平台按调用方确切 generation 签发，身份不由插件自报；
+ * 下列方法除 `adopt` 与（归属者的）`publishQueue` 外只对「本插件认领/接管的会话」生效，否则抛
+ * PLUGIN_SESSION_NOT_OWNED。
+ */
+export interface PluginSessionControl {
+  /** 接管一条当前无人认领、且平台没在跑的会话（例如恢复后继续接力）；被别的插件占着就拒。 */
+  adopt(session: PluginSessionRef): void;
+  /** 本插件此刻是否持有这条会话。 */
+  owns(session: PluginSessionRef): boolean;
+  setPhase(
+    session: PluginSessionRef,
+    phase: Exclude<PluginSessionPhase, 'error'>,
+    options?: PluginSessionPhaseOptions,
+  ): void;
+  /** 平台停住一次提问、推请求帧并切 needs-input；停止或插件排空时以 cancelled 兑现。 */
+  ask(session: PluginSessionRef, request: InputRequest): Promise<PluginSessionAnswer>;
+  /** 用户停止这条会话时回调；触发前平台已撤掉本会话停着的提问。返回取消订阅。 */
+  onStop(session: PluginSessionRef, listener: (reason: string) => void): () => void;
+  /**
+   * 本插件自带队列的公开快照；`undefined` 表示交还平台队列。没有认领这条会话时也可以发（例如宿主重启后
+   * 一激活就先为自己占着的会话报一份）：平台只认会话归属事实上的那一位报的，归属是别的插件即拒。
+   */
+  publishQueue(
+    session: PluginSessionRef,
+    items: readonly PluginSessionQueueItem[] | undefined,
+  ): void;
+  /** 本插件这一段收场：平台释放认领、交还队列，并放行会话队列里排着的下一句。 */
+  settled(session: PluginSessionRef): void;
+}

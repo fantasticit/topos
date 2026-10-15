@@ -69,45 +69,42 @@ describe('scope/home 目录布局', () => {
   const root = path.join(path.sep, 'srv', 'topos');
   const layout = createAgentHomeLayout(root);
 
-  it('用户层：profile / memory / workspaces', () => {
+  it('用户层：profile / security / workspaces，不含任何插件的目录', () => {
     const user = layout.user('u1');
 
-    expect(user).toMatchObject({
+    expect(user).toEqual({
       dir: path.join(root, 'users', 'u1'),
       profile: path.join(root, 'users', 'u1', 'profile.json'),
-      memoryDir: path.join(root, 'users', 'u1', 'memory'),
+      security: path.join(root, 'users', 'u1', 'security'),
       workspacesDir: path.join(root, 'users', 'u1', 'workspaces'),
+      dataDir: expect.any(Function),
     });
   });
 
-  it('工作区层：workspace.json 与七个子目录', () => {
+  it('工作区层：workspace.json 与平台目录', () => {
     const workspace = layout.workspace('u1', 'w1');
     const dir = path.join(root, 'users', 'u1', 'workspaces', 'w1');
 
-    expect(workspace).toMatchObject({
+    expect(workspace).not.toHaveProperty('workflows');
+    expect(workspace).toEqual({
       dir,
       manifest: path.join(dir, 'workspace.json'),
       files: path.join(dir, 'files'),
-      skills: path.join(dir, 'skills'),
-      workflows: path.join(dir, 'workflows'),
-      teams: path.join(dir, 'teams'),
       experts: path.join(dir, 'experts'),
-      memory: path.join(dir, 'memory'),
-      work: path.join(dir, 'work'),
-      sessions: path.join(dir, 'sessions'),
+      sessions: path.join(dir, 'sessions-v2'),
+      security: path.join(dir, 'security'),
+      dataDir: expect.any(Function),
     });
   });
 
-  it('会话层：分片事件日志、span 与 spill', () => {
+  it('会话层：分片事件日志与 span', () => {
     const session = layout.session('u1', 'w1', 's1');
-    const dir = path.join(root, 'users', 'u1', 'workspaces', 'w1', 'sessions', 's1');
+    const dir = path.join(root, 'users', 'u1', 'workspaces', 'w1', 'sessions-v2', 's1');
 
     expect(session.dir).toBe(dir);
     expect(session.spans).toBe(path.join(dir, 'spans.jsonl'));
-    expect(session.spillDir).toBe(path.join(dir, 'spill'));
     expect(session.eventsSegment(0)).toBe(path.join(dir, 'events-00000.jsonl'));
     expect(session.eventsSegment(12)).toBe(path.join(dir, 'events-00012.jsonl'));
-    expect(session.spillFile('call-7')).toBe(path.join(dir, 'spill', 'call-7.txt'));
   });
 
   it('分片序号按五位补零，溢出时不截断', () => {
@@ -120,17 +117,6 @@ describe('scope/home 目录布局', () => {
     expect(() => formatEventSegmentName(1.5)).toThrow(/分片序号/);
   });
 
-  it('插件目录支持 scope 包名', () => {
-    expect(layout.plugin('foo')).toBe(path.join(root, 'plugins', 'foo'));
-    expect(layout.plugin('@acme/foo')).toBe(path.join(root, 'plugins', '@acme', 'foo'));
-  });
-
-  it('非法包名被拒绝', () => {
-    expect(() => layout.plugin('a/b/c')).toThrow(/plugin/);
-    expect(() => layout.plugin('acme/foo')).toThrow(/plugin/);
-    expect(() => layout.plugin('../escape')).toThrow(/plugin/);
-  });
-
   it.each([
     ['..', '穿越父目录'],
     ['a/b', '含分隔符'],
@@ -141,16 +127,18 @@ describe('scope/home 目录布局', () => {
     expect(() => layout.session('u1', 'w1', bad)).toThrow(/sessionId/);
   });
 
-  it('spill 文件名同样校验，callId 不得穿越目录', () => {
-    const session = layout.session('u1', 'w1', 's1');
-
-    expect(() => session.spillFile('../../etc/passwd')).toThrow(/callId/);
-  });
-
-  it('根路径与 users / plugins 两个顶层目录', () => {
+  it('根路径与 users 顶层目录；不再派生插件安装目录', () => {
     expect(layout.root).toBe(root);
     expect(layout.usersDir).toBe(path.join(root, 'users'));
-    expect(layout.pluginsDir).toBe(path.join(root, 'plugins'));
+    // 旧 toposKernel 轨的 `<home>/plugins/<pkg>` 随 A1 退场：插件由发行目录交付，
+    // 布局里不再有这一格（D1 删，零生产消费者）。
+    expect(Object.keys(layout).sort()).toEqual([
+      'root',
+      'session',
+      'user',
+      'usersDir',
+      'workspace',
+    ]);
   });
 
   it('根路径必须是绝对路径', () => {

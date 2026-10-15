@@ -1,17 +1,24 @@
 import { waitForAuditCleanup } from '@/../test/setup-audit-cleanup.js';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
-import { DEFAULT_OUTPUT_DIRNAME, selectModelBinding } from '@topos/core';
+import { selectModelBinding } from '@topos/core';
 import type { ModelTransport, SandboxSelector } from '@topos/core';
-import { artifactLibraryFor, type ArtifactVia } from '@topos/plugin-artifact';
+import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 
 import { ToposHost, type HostOptions, type RunDriver } from '@/host.js';
 import { mutateModelDoc } from '@/model-doc.js';
+import { installPluginCatalog, type PluginActivationControl } from '@/plugin-catalog-rpc.js';
+import {
+  installHostProcessPolicy,
+  type HostProcessPolicyOptions,
+} from '@/host-process-policy-wire.js';
 import { drainAfterRun } from '@/run-queue.js';
 import { singleInstancePort } from '@/single-instance.js';
+
+import { TEST_PLUGIN_CATALOG } from './capability-fixture.js';
 
 /**
  * 换几次临时目录名就放弃。**必须有上限**：端口被占是一个可能持续存在的外部事实
@@ -93,6 +100,8 @@ export async function withHost<T>(
     driver?: RunDriver;
     maxConcurrentRuns?: number;
     maxSubprocesses?: number;
+    /** 组合根持有的长进程监督器；插件后台服务 Wire 可注入确定性实现。 */
+    processSupervisor?: HostOptions['processSupervisor'];
     /** 覆盖传输层：验"发给模型的到底是什么"时用它，走的仍是真 `defaultDriver`。 */
     transport?: ModelTransport;
     /** 环境表。**不给即空表**——不能让宿主进程的 `TOPOS_*` 漏进用例。 */
@@ -106,8 +115,8 @@ export async function withHost<T>(
     /**
      * 在**宿主造出来之前**往数据根里铺东西。
      *
-     * 时机是有讲究的，不是随手挑的：宿主的主题目录监视（`desktop-skin-watch.ts`）在
-     * 第一个 `onEnvelope` 时才开流（`host.ts` 的 `skinWatch.retain()`），而铺在**那之后**
+     * 时机是有讲究的，不是随手挑的：插件后台服务在第一个 `onEnvelope` 时才取得客户端
+     * 占用并开流，而铺在**那之后**
      * 的字节会被它当成"用户刚放了一份新主题"，150ms 后补一条 `desktop/appearance`
      * 广播——`desktop-theme-wire.test.ts` 那条 flaky 就是这么来的。
      *
@@ -115,10 +124,18 @@ export async function withHost<T>(
      * 那是 `withHost` 唯一控得住、且离开流最远的一个点。
      */
     seed?: (home: string) => void | Promise<void>;
-    /** 内核级插件的确认通道。**不给即一个未授信的插件都不加载**（拒绝是默认）。 */
-    pluginTrust?: HostOptions['pluginTrust'];
+    /** 专家包来源。不给即收随仓预制那一批。 */
+    expertPackages?: HostOptions['expertPackages'];
     /** 插件加载留痕的去处。不给即写 `stderr`。 */
     onPluginNotice?: HostOptions['onPluginNotice'];
+    /** 组合根 catalog 的通用贡献表；Wire 用例用它证明宿主不依赖具体插件包。 */
+    pluginContributions?: HostOptions['pluginContributions'];
+    /** 组合根已经校验过的通用插件目录。 */
+    pluginCatalog?: readonly PluginRuntimeCatalogEntry[];
+    /** 组合根持有的插件 generation 控制器。 */
+    pluginActivationControl?: PluginActivationControl;
+    /** 组合根声明式进程策略；测试必须显式安装，缺省仍是拒绝。 */
+    processPolicy?: HostProcessPolicyOptions;
   } = {},
 ): Promise<T> {
   const home = await tempHome();
@@ -134,15 +151,31 @@ export async function withHost<T>(
     homedir: home,
     ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
     env: options.env ?? {},
+    ...(options.processSupervisor === undefined
+      ? {}
+      : { processSupervisor: options.processSupervisor }),
     ...(options.transport === undefined ? {} : { transport: options.transport }),
     ...(options.driver === undefined ? {} : { driver: options.driver }),
     ...(options.maxConcurrentRuns === undefined
       ? {}
       : { maxConcurrentRuns: options.maxConcurrentRuns }),
     ...(options.maxSubprocesses === undefined ? {} : { maxSubprocesses: options.maxSubprocesses }),
-    ...(options.pluginTrust === undefined ? {} : { pluginTrust: options.pluginTrust }),
+    ...(options.expertPackages === undefined ? {} : { expertPackages: options.expertPackages }),
     ...(options.onPluginNotice === undefined ? {} : { onPluginNotice: options.onPluginNotice }),
+    ...(options.pluginContributions === undefined
+      ? {}
+      : { pluginContributions: options.pluginContributions }),
+    deferPluginBackgroundServices: true,
   });
+  if (options.processPolicy !== undefined) {
+    installHostProcessPolicy(host, options.processPolicy);
+  }
+  installPluginCatalog(
+    host,
+    options.pluginCatalog ?? TEST_PLUGIN_CATALOG,
+    options.pluginActivationControl,
+  );
+  host.startPluginBackgroundServices();
   try {
     return await run(host, home);
   } finally {
@@ -155,7 +188,8 @@ export async function disposeTestHost(host: ToposHost, home: string): Promise<vo
   try {
     await waitForAuditCleanup();
   } finally {
-    host.dispose();
+    await host.closePluginBackgroundServices();
+    await host.dispose();
     await removeWhenQuiet(home);
   }
 }
@@ -227,69 +261,6 @@ export async function assignModel(
 export async function openWorkspace(host: ToposHost, workspaceId = 'w1'): Promise<void> {
   await host.createWorkspace(workspaceId, workspaceId);
   host.selectWorkspace(workspaceId);
-}
-
-/**
- * 发布一件产物：**内容进资料库，同时落进交付目录**。
- *
- * 两步都做才是产线的形态——`artifact_publish` 自己把内容写进 `out/<name>`
- * （`tools/artifact-write.ts` 的 `landArtifactFile`），收录那一路则本来就是从
- * `out/` 里扫进来的。
- *
- * **只进库不落盘的夹具会得到一张空表**：列举现在滤掉交付目录里已经没有的那些
- * （`library-rpc.ts` 的 `listable`），而那种夹具测的往往是别的东西（RPC 形状、
- * 跨空间的出处），于是失败信息指向的地方与真正的原因毫无关系。
- *
- * 返回产物标识与那个交付文件的路径：要验"删掉之后会怎样"的用例得先知道删哪个。
- */
-export async function publishDelivered(
-  host: ToposHost,
-  workspaceId: string,
-  name: string,
-  options: {
-    readonly content?: Uint8Array;
-    readonly mediaType?: string;
-    readonly via?: ArtifactVia;
-  } = {},
-): Promise<{ readonly id: string; readonly file: string }> {
-  const workspace = await host.workspaceOf(workspaceId);
-  const content = options.content ?? new TextEncoder().encode(`${name} 的内容`);
-  const published = await artifactLibraryFor(workspace).publish({
-    name,
-    content,
-    mediaType: options.mediaType ?? 'text/plain',
-    origin: { sessionId: 's1', runId: 'r1', via: options.via ?? 'publish' },
-  });
-  const file = path.join(workspace.scope.root, DEFAULT_OUTPUT_DIRNAME, name);
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, content);
-  return { id: published.id, file };
-}
-
-/**
- * 同上，但**指定是哪条会话产出的**。
- *
- * `publishDelivered` 把 `sessionId` 写死成 `s1`，那对"这件产物在不在库里"够用；
- * 而按会话筛选那一档，判据恰恰是这一位不同。
- */
-export async function publishFromSession(
-  host: ToposHost,
-  workspaceId: string,
-  name: string,
-  sessionId: string,
-): Promise<string> {
-  const workspace = await host.workspaceOf(workspaceId);
-  const content = new TextEncoder().encode(`${name} 的内容`);
-  const published = await artifactLibraryFor(workspace).publish({
-    name,
-    content,
-    mediaType: 'text/plain',
-    origin: { sessionId, runId: 'r1', via: 'publish' },
-  });
-  const file = path.join(workspace.scope.root, DEFAULT_OUTPUT_DIRNAME, name);
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, content);
-  return published.id;
 }
 
 /**

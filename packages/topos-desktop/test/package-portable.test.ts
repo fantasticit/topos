@@ -94,7 +94,7 @@ describe('Release 构建复用', () => {
     expect(
       reusableBuild(
         {
-          cacheVersion: 2,
+          cacheVersion: 3,
           sourceFingerprint: 'source-a',
           outputFingerprint: 'output-a',
           recipeFingerprint: 'recipe-a',
@@ -107,7 +107,7 @@ describe('Release 构建复用', () => {
     expect(
       reusableBuild(
         {
-          cacheVersion: 2,
+          cacheVersion: 3,
           sourceFingerprint: 'source-a',
           outputFingerprint: 'output-a',
           recipeFingerprint: 'recipe-a',
@@ -120,7 +120,7 @@ describe('Release 构建复用', () => {
     expect(
       reusableBuild(
         {
-          cacheVersion: 2,
+          cacheVersion: 3,
           sourceFingerprint: 'source-a',
           outputFingerprint: 'output-a',
           recipeFingerprint: 'recipe-a',
@@ -133,7 +133,7 @@ describe('Release 构建复用', () => {
     expect(
       reusableBuild(
         {
-          cacheVersion: 2,
+          cacheVersion: 3,
           sourceFingerprint: 'source-a',
           outputFingerprint: 'output-a',
           recipeFingerprint: 'recipe-a',
@@ -282,9 +282,11 @@ describe('Release 构建复用', () => {
     await mkdir(path.dirname(paths.mainExecutable), { recursive: true });
     await mkdir(path.dirname(paths.hostExecutable), { recursive: true });
     await mkdir(path.dirname(arbitraryRuntimeFile), { recursive: true });
+    await mkdir(paths.pluginCatalog, { recursive: true });
     await writeFile(paths.mainExecutable, 'main');
     await writeFile(paths.hostExecutable, 'host');
     await writeFile(arbitraryRuntimeFile, 'runtime-v1');
+    await writeFile(path.join(paths.pluginCatalog, 'plugin-catalog.json'), '{}\n');
     const initial = await outputFingerprint(paths);
 
     await writeFile(arbitraryRuntimeFile, 'runtime-v2');
@@ -316,11 +318,13 @@ describe('跨 worktree 共享缓存', () => {
     await Promise.all([
       mkdir(path.dirname(source.mainExecutable), { recursive: true }),
       mkdir(path.dirname(source.hostExecutable), { recursive: true }),
+      mkdir(source.pluginCatalog, { recursive: true }),
       mkdir(path.join(source.sidecar, 'bin'), { recursive: true }),
     ]);
     await Promise.all([
       writeFile(source.mainExecutable, 'main'),
       writeFile(source.hostExecutable, 'host'),
+      writeFile(path.join(source.pluginCatalog, 'plugin-catalog.json'), '{}\n'),
       writeFile(path.join(source.sidecar, 'bin', 'topos-host.mjs'), 'entry'),
       writeFile(path.join(source.sidecar, 'sidecar.json'), '{"triple":"x86_64-pc-windows-msvc"}'),
     ]);
@@ -346,11 +350,13 @@ describe('跨 worktree 共享缓存', () => {
     await Promise.all([
       mkdir(path.dirname(source.mainExecutable), { recursive: true }),
       mkdir(path.dirname(source.hostExecutable), { recursive: true }),
+      mkdir(source.pluginCatalog, { recursive: true }),
       mkdir(path.join(source.sidecar, 'bin'), { recursive: true }),
     ]);
     await Promise.all([
       writeFile(source.mainExecutable, 'main'),
       writeFile(source.hostExecutable, 'host'),
+      writeFile(path.join(source.pluginCatalog, 'plugin-catalog.json'), '{}\n'),
       writeFile(path.join(source.sidecar, 'bin', 'topos-host.mjs'), 'entry'),
       writeFile(path.join(source.sidecar, 'sidecar.json'), '{"triple":"x86_64-pc-windows-msvc"}'),
     ]);
@@ -478,6 +484,7 @@ describe('免安装目录组装', () => {
     const stagingRoot = path.join(directory, 'staging');
     const folderName = '小搭-1.2.3-windows-x64-portable';
     await mkdir(path.join(source, 'sidecar', 'bin'), { recursive: true });
+    await mkdir(path.join(source, 'plugin-catalog'), { recursive: true });
     await mkdir(
       path.join(source, 'sidecar', 'node_modules', '@koromix', 'koffi-win32-x64', 'win32_x64'),
       { recursive: true },
@@ -485,6 +492,10 @@ describe('免安装目录组装', () => {
     await writeFile(path.join(source, 'main.exe'), 'main');
     await writeFile(path.join(source, 'host.exe'), 'host');
     await writeFile(path.join(source, 'sidecar', 'bin', 'topos-host.mjs'), 'entry');
+    await writeFile(
+      path.join(source, 'plugin-catalog', 'plugin-catalog.json'),
+      `${JSON.stringify({ entries: [{ manifest: { id: '@fixture/plugin' } }] })}\n`,
+    );
     await writeFile(
       path.join(
         source,
@@ -507,6 +518,7 @@ describe('免安装目录组装', () => {
       folderName,
       mainExecutable: path.join(source, 'main.exe'),
       hostExecutable: path.join(source, 'host.exe'),
+      pluginCatalog: path.join(source, 'plugin-catalog'),
       sidecar: path.join(source, 'sidecar'),
       version: '1.2.3',
     });
@@ -514,6 +526,11 @@ describe('免安装目录组装', () => {
     await validatePortableTree(staged);
     expect(await readFile(path.join(staged, '小搭.exe'), 'utf8')).toBe('main');
     expect(await readFile(path.join(staged, 'topos-host.exe'), 'utf8')).toBe('host');
+    expect(
+      JSON.parse(
+        await readFile(path.join(staged, 'plugin-catalog', 'plugin-catalog.json'), 'utf8'),
+      ),
+    ).toMatchObject({ entries: [{ manifest: { id: '@fixture/plugin' } }] });
     expect(await readFile(path.join(staged, 'sidecar', 'bin', 'topos-host.mjs'), 'utf8')).toBe(
       'entry',
     );
@@ -523,6 +540,7 @@ describe('免安装目录组装', () => {
   test('sidecar 不是 Windows x64 时拒绝出包', async () => {
     const directory = await temporaryDirectory();
     await mkdir(path.join(directory, 'sidecar', 'bin'), { recursive: true });
+    await mkdir(path.join(directory, 'plugin-catalog'), { recursive: true });
     await mkdir(
       path.join(directory, 'sidecar', 'node_modules', '@koromix', 'koffi-win32-x64', 'win32_x64'),
       { recursive: true },
@@ -531,6 +549,7 @@ describe('免安装目录组装', () => {
     await writeFile(path.join(directory, 'topos-host.exe'), 'host');
     await writeFile(path.join(directory, '使用说明.txt'), 'readme');
     await writeFile(path.join(directory, 'sidecar', 'bin', 'topos-host.mjs'), 'entry');
+    await writeFile(path.join(directory, 'plugin-catalog', 'plugin-catalog.json'), '{}\n');
     await writeFile(
       path.join(
         directory,

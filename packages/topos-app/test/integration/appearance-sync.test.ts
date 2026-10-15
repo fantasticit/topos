@@ -1,5 +1,4 @@
-import { describe, expect, it } from 'vitest';
-import { DEFAULT_DESKTOP_PET } from '@topos/plugin-desktop-pet/browser';
+import { describe, expect, it, vi } from 'vitest';
 import { applyAppearance, DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
 import type { SkinManifest } from '@/shared/theme/skin.js';
 import { applyThemeTokens } from '@/shared/theme/theme-tokens.js';
@@ -11,92 +10,22 @@ import {
   pushAppearance,
 } from '@/features/preferences/data/appearance-sync.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
-import { createFakeHost } from '../fake-host.js';
+import { createAppearanceFakeHost } from '../fake-host.js';
 
 describe('从宿主灌回外观', () => {
-  it('不把宿主返回的视频动作包误接成图集宠物', async () => {
-    const host = createFakeHost();
-    const original = host.call.bind(host);
-    const actions = [
-      'idle',
-      'run-right',
-      'run-left',
-      'wave',
-      'jump',
-      'failed',
-      'waiting',
-      'working',
-      'review',
-    ].map((id, row) => ({
-      id,
-      row,
-      src: `data:video/webm;base64,${String(row)}`,
-      poster: 'data:image/webp;base64,AA==',
-    }));
-    host.call = async (method, params) => {
-      if (method === 'desktop.pet.list') {
-        return [
-          {
-            id: 'video-pet',
-            name: '视频宠物',
-            description: '使用独立视频动作。',
-            spritesheet: 'data:image/webp;base64,AA==',
-            origin: 'user',
-            columns: 8,
-            rows: 11,
-            cellWidth: 192,
-            cellHeight: 208,
-            motion: { renderer: 'topos-video', actions },
-          },
-        ];
-      }
-      return original(method, params);
-    };
-    let state = initialState();
-
-    await pullAppearance(host, (action) => {
-      state = reduceApp(state, action);
-    });
-
-    expect(state.pets).toEqual([]);
-  });
-
-  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
-    '拒绝宿主返回的遗留宠物版本字段 %s',
-    async (field) => {
-      const host = createFakeHost();
-      const original = host.call.bind(host);
-      host.call = async (method, params) =>
-        method === 'desktop.pet.list'
-          ? [{ ...DEFAULT_DESKTOP_PET, origin: 'user', [field]: 2 }]
-          : original(method, params);
-      let state = initialState();
-
-      await pullAppearance(host, (action) => {
-        state = reduceApp(state, action);
-      });
-
-      expect(state.pets).toEqual([]);
-    },
-  );
-
-  it('拒绝宿主返回的动作项版本字段', async () => {
-    const host = createFakeHost();
+  it('宿主外观里遗留的已移除字段被静默忽略，其余照常灌回', async () => {
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) =>
-      method === 'desktop.pet.list'
-        ? [
-            {
-              ...DEFAULT_DESKTOP_PET,
-              origin: 'user',
-              motion: {
-                ...DEFAULT_DESKTOP_PET.motion,
-                actions: DEFAULT_DESKTOP_PET.motion.actions.map((action, index) =>
-                  index === 0 ? { ...action, schemaVersion: 2 } : action,
-                ),
-              },
+      method === 'desktop.settings'
+        ? {
+            appearance: {
+              scheme: 'dark',
+              petVisible: false,
+              selectedPetId: 'legacy',
+              petScale: 4.01,
             },
-          ]
+          }
         : original(method, params);
     let state = initialState();
 
@@ -104,49 +33,19 @@ describe('从宿主灌回外观', () => {
       state = reduceApp(state, action);
     });
 
-    expect(state.pets).toEqual([]);
+    expect(state.scheme).toBe('dark');
+    expect(Object.keys(state).filter((key) => key.startsWith('pet'))).toEqual([]);
+    expect(host.calls.some((call) => call.method === 'plugin.call')).toBe(false);
   });
 
-  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
-    '拒绝宿主把版本字段 %s 藏进宠物、动作清单或动作项元数据',
-    async (field) => {
-      const host = createFakeHost();
-      const original = host.call.bind(host);
-      const pet = { ...DEFAULT_DESKTOP_PET, origin: 'user' as const };
-      host.call = async (method, params) =>
-        method === 'desktop.pet.list'
-          ? [
-              { ...pet, metadata: { [field]: 2 } },
-              { ...pet, motion: { ...pet.motion, metadata: { [field]: 2 } } },
-              {
-                ...pet,
-                motion: {
-                  ...pet.motion,
-                  actions: pet.motion.actions.map((action, index) =>
-                    index === 0 ? { ...action, metadata: { [field]: 2 } } : action,
-                  ),
-                },
-              },
-            ]
-          : original(method, params);
-      let state = initialState();
-
-      await pullAppearance(host, (action) => {
-        state = reduceApp(state, action);
-      });
-
-      expect(state.pets).toEqual([]);
-    },
-  );
-
   it('desktop.settings 里的发送快捷键会灌回输入框设置', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
         return { composerSendShortcut: 'enter' };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [];
       }
       return original(method, params);
@@ -160,12 +59,16 @@ describe('从宿主灌回外观', () => {
   });
 
   it('皮肤清单读取失败也不阻断已经读到的发送快捷键', async () => {
-    const host = createFakeHost();
-    host.call = async (method) => {
+    const host = createAppearanceFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
       if (method === 'desktop.settings') {
         return { composerSendShortcut: 'enter' };
       }
-      throw new Error('主题清单暂时不可用');
+      if (method === 'appearance.theme-packs') {
+        throw new Error('主题清单暂时不可用');
+      }
+      return original(method, params);
     };
     let state = initialState();
 
@@ -179,16 +82,17 @@ describe('从宿主灌回外观', () => {
   });
 
   it('用户先切换时，晚到的启动配置不会覆盖当前选择', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     let resolveSettings: (value: unknown) => void = () => undefined;
     const settings = new Promise<unknown>((resolve) => {
       resolveSettings = resolve;
     });
-    host.call = async (method) => {
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
       if (method === 'desktop.settings') {
         return settings;
       }
-      return [];
+      return original(method, params);
     };
     let state = initialState();
     const pulling = pullAppearance(host, (action) => {
@@ -203,7 +107,7 @@ describe('从宿主灌回外观', () => {
   });
 
   it('desktop.settings 里的皮肤标识会变成当前皮肤', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
@@ -211,7 +115,7 @@ describe('从宿主灌回外观', () => {
           appearance: { scheme: 'dark', skinId: 'user-aa', typeSize: 12 },
         };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [
           {
             schemaVersion: 1,
@@ -239,13 +143,13 @@ describe('从宿主灌回外观', () => {
   });
 
   it('色板上的第二强调色过得了这条 RPC——挑字段的那一手漏一项，通道就到不了界面', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
         return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [
           {
             schemaVersion: 1,
@@ -275,13 +179,13 @@ describe('从宿主灌回外观', () => {
   });
 
   it('壁纸构图过得了这条 RPC——挑字段的那一手漏一项，通道就到不了界面', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
         return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [
           {
             schemaVersion: 1,
@@ -311,13 +215,13 @@ describe('从宿主灌回外观', () => {
   });
 
   it('构图里坏掉的一项当没给，而不是让整套主题不显示', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
         return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [
           {
             schemaVersion: 1,
@@ -353,13 +257,13 @@ describe('从宿主灌回外观', () => {
    * 越界那一档不在这里判（那是宿主与插件那一层的事），这一条判的是「进不进得了那条 calc」。
    */
   it('NaN 当没给——它过得了 typeof，却会让焦点无声地落到边上', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
         return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [
           {
             schemaVersion: 1,
@@ -402,13 +306,13 @@ describe('从宿主灌回外观', () => {
  */
 describe('把壁纸叠加从盘上读回来', () => {
   async function pulled(heroComposition: unknown): Promise<Record<string, unknown> | undefined> {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
         return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [
           {
             schemaVersion: 1,
@@ -478,65 +382,51 @@ describe('把壁纸叠加从盘上读回来', () => {
 });
 
 describe('把外观推回宿主', () => {
-  it('用户皮肤先 save，成功之后才 remember；save 失败不得改 skinId', async () => {
-    const host = createFakeHost();
-    const original = host.call.bind(host);
-    host.call = async (method, params) => {
-      if (method === 'desktop.skin.save') {
-        host.calls.push({ method, ...(params === undefined ? {} : { params }) });
-        throw new Error('图太大');
-      }
-      return original(method, params);
-    };
-
-    await expect(
-      pushAppearance(host, {
-        ...DEFAULT_APPEARANCE,
-        scheme: 'dark',
-        petVisible: true,
-        selectedPetId: 'mai-senpai',
-        petScale: 1,
-        font: 'system-ui',
-        typeSize: 15,
-        skin: {
-          schemaVersion: 1,
-          id: 'user-aa',
-          name: '我的主题',
-          origin: 'user',
-          appearance: 'dark',
-          hero: 'data:image/png;base64,aa',
-          colors: {
-            accent: '#E0B458',
-            secondary: '#7A86D8',
-            surface: '#171A2E',
-            text: '#F0E6C8',
-          },
+  it('只写平台外观状态，主题包持久化由提供方自己的界面负责', async () => {
+    const host = createAppearanceFakeHost();
+    await pushAppearance(host, {
+      ...DEFAULT_APPEARANCE,
+      scheme: 'dark',
+      font: 'system-ui',
+      typeSize: 15,
+      skin: {
+        schemaVersion: 1,
+        id: 'user-aa',
+        name: '我的主题',
+        origin: 'user',
+        appearance: 'dark',
+        hero: 'data:image/png;base64,aa',
+        colors: {
+          accent: '#E0B458',
+          secondary: '#7A86D8',
+          surface: '#171A2E',
+          text: '#F0E6C8',
         },
-      }),
-    ).rejects.toThrow('图太大');
-    expect(host.calls.filter((entry) => entry.method === 'desktop.remember-appearance')).toEqual(
-      [],
-    );
+      },
+    });
+    expect(host.calls.filter((entry) => entry.method === 'desktop.remember-appearance')).toEqual([
+      expect.objectContaining({ params: expect.objectContaining({ skinId: 'user-aa' }) }),
+    ]);
   });
 });
 
 /**
  * **模型改完排版，屏幕要当场变。**
  *
- * 这条路是 `theme_typography` → 宿主写盘 → 宿主播 `appearance` → 界面 `adoptAppearance`。
+ * 这条路是提供方写盘 → 宿主播 `appearance` → 界面 `adoptAppearance`。
  * 它此前只把皮肤与明暗派发下去，排版那几格一律丢掉——盘上记住了、广播也收到了，
  * 而屏幕纹丝不动，要等下一次冷启动才跟上。插件那一侧的注释把这条广播称作
  * 「界面当场跟着变的唯一出口」，它当时只兑现了一半。
  */
 describe('宿主推送的外观', () => {
   function hostWith(appearance: Record<string, unknown>) {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
         return { appearance };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [];
       }
       return original(method, params);
@@ -600,13 +490,13 @@ describe('宿主推送的外观', () => {
  */
 describe('色调写法认不出的那一格当没给', () => {
   async function skinWith(tones: Record<string, unknown>): Promise<SkinManifest> {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
         return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [
           {
             schemaVersion: 1,
@@ -715,13 +605,13 @@ describe('必填色的写法', () => {
     readonly listed: readonly string[];
     readonly skins: readonly SkinManifest[];
   }> {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
         return { appearance: { scheme: 'dark' } };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return rows;
       }
       return original(method, params);
@@ -826,12 +716,10 @@ describe('读盘并发', () => {
       } as unknown as HostBridge;
       const sync = await import('@/features/preferences/data/appearance-sync.js');
       const done = sync[name](bridge, () => undefined);
-      await Promise.resolve();
-      expect([...asked].sort()).toEqual([
-        'desktop.pet.list',
-        'desktop.settings',
-        'desktop.skin.list',
-      ]);
+      await vi.waitFor(() => {
+        expect(asked).toContain('appearance.theme-packs');
+      });
+      expect([...asked].sort()).toEqual(['appearance.theme-packs', 'desktop.settings']);
       answerSettings({});
       await done;
     },

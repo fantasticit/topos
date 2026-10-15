@@ -4,7 +4,7 @@
  * ESLint 的 no-restricted-imports 管静态 import；改掉 lint 配置不会让测试变红，
  * 除非有这一条。
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,6 +52,51 @@ describe('层边界', () => {
         );
         return hits.length === 0 ? [] : [`${file.path}: ${hits.join(', ')}`];
       });
+
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('插件 process capability 所有权', () => {
+  it('Host 不再拥有 ledger、broker 或 executable resolver 实现', () => {
+    const retired = [
+      'host-process-policy.ts',
+      'process-grant-ledger.ts',
+      'process-policy-broker.ts',
+      'process-executable-resolver.ts',
+    ].filter((name) => existsSync(path.join(srcRoot, name)));
+    const imports = filesUnder(srcRoot)
+      .map((file) => readFileSync(file, 'utf8'))
+      .filter((source) =>
+        /from ['"]\.\/process-(?:grant-ledger|policy-broker|executable-resolver)\.js['"]/u.test(
+          source,
+        ),
+      );
+
+    expect({ retired, imports }).toEqual({ retired: [], imports: [] });
+  });
+
+  it('正式后台服务只注入声明式 PluginProcessAccess，不回退 raw supervisor', () => {
+    const source = readFileSync(path.join(srcRoot, 'plugin-background-services.ts'), 'utf8');
+
+    expect(source).toContain('createHostPluginProcessScope');
+    expect(source).not.toMatch(/processSupervisor|ProcessSupervisor|ProcessLaunch/u);
+  });
+
+  it('通用 process policy 文件不含具体插件 request 或 executable 名称', () => {
+    const files = [
+      'host-process-policy-wire.ts',
+      'local-process-deployment.ts',
+      'plugin-background-services.ts',
+      'plugin-process-scope.ts',
+    ];
+    const offenders = files.flatMap((file) => {
+      const source = readFileSync(path.join(srcRoot, file), 'utf8');
+      const hits = ['external-profile-check', 'codex', 'claude', 'gemini', 'antigravity'].filter(
+        (word) => source.includes(word),
+      );
+      return hits.length === 0 ? [] : [`${file}: ${hits.join(', ')}`];
+    });
 
     expect(offenders).toEqual([]);
   });

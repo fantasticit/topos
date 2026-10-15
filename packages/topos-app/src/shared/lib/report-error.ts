@@ -33,5 +33,12 @@ export function codeOf(error: unknown): string | undefined {
 }
 
 export function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  if (!(error instanceof Error)) {
+    return String(error);
+  }
+  /*
+   * **宿主只回机器码、不回话时不把码当话显示**（例如归属插件缺席，design §23.15 ①）：那一档的
+   * 说法由界面按插件目录自己拼，摆一串内部标识给用户等于没说。
+   */
+  return codeOf(error) === error.message ? '' : error.message;
 }

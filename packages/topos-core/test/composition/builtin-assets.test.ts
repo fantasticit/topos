@@ -47,7 +47,7 @@ describe('包自带的资产', () => {
      * **只准用默认工具表里那七个。**
      *
      * `resolveExpertConfig` 对未注册的工具名是**抛错**，不是过滤。内置专家若引用
-     * `work_create` 这类可选工具，在 `TOPOS_WORK=0` 的装配下一调用就炸——
+     * 插件带来的可选工具，在该插件被关掉的装配下一调用就炸——
      * 那正是"开箱即用"的反面。
      */
     const alwaysThere = new Set(['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash']);
@@ -83,10 +83,9 @@ describe('包自带的资产', () => {
   });
 
   /*
-   * **内置团队与内置技能那两条搬走了。**
+   * **能力块自带的资产搬走了。**
    *
-   * `assets/teams/` 随 `createBuiltinTeams()` 去了 `@topos/plugin-team`，
-   * `assets/skills/` 随 `createBuiltinSkills()` 去了 `@topos/plugin-skill`——
+   * 它们随各自的加载器去了对应能力包——
    * 资产要与**唯一的加载器**同包，否则"内置的从哪来"就有了两个答案。
    * 判据（每份都解析得过、有 name 与 description、领域无关词表）逐条搬进
    * 那两个包自己的用例，一个字没改。core 的 `assets/` 因此只剩 `experts/`。
@@ -151,7 +150,7 @@ describe('工作区盖过内置', () => {
  *
  * 上面那些用例跑在源码树上，`assets/` 就在那儿，它们永远绿。而 npm 只发 `files`
  * 列出来的东西——漏了这一项，装了包的人拿到的是一个**空清单**，且不报错：
- * `list()` 返回 `[]` 是"这个工作区还没有技能"这个正常状态。
+ * `list()` 返回 `[]` 是"这个工作区还没有资产"这个正常状态。
  */
 describe('assets/ 随包发布', () => {
   it('在 package.json 的 files 里——不在就等于装了包却一个资产都没有', async () => {

@@ -1,0 +1,15 @@
+const writes = new WeakMap<object, Promise<unknown>>();
+
+/** 配置更新与凭据清理串行执行，避免新连接抢在旧凭据删除之前。 */
+export function managedControl<T>(owner: object, action: () => Promise<T>): Promise<T> {
+  const next = (writes.get(owner) ?? Promise.resolve()).catch(() => undefined).then(action);
+  writes.set(owner, next);
+  void next
+    .finally(() => {
+      if (writes.get(owner) === next) {
+        writes.delete(owner);
+      }
+    })
+    .catch(() => undefined);
+  return next;
+}

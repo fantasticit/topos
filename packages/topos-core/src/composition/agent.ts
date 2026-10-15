@@ -1,7 +1,7 @@
 /**
  * 组合根 · agent（运行层）。
  *
- * 这是 P1~P3 全部接缝的汇合点：进程层的端点与沙箱、工作区层的提示词与技能、
+ * 这是 P1~P3 全部接缝的汇合点：进程层的端点与沙箱、工作区层的提示词与扩展资产、
  * 会话层的日志、运行层的中止信号与工具面，在这里被装成一次真的能跑的运行。
  *
  * 四处装配决定写在这里，因为它们最容易被当成"细节"而丢掉：
@@ -28,8 +28,14 @@ import type {
 } from '../model/index.js';
 import type { PromptContext, PromptSectionOverride } from '../prompt/index.js';
 import { recordSystemPrompt } from '../prompt/index.js';
-import { oneShotClaim, runAgentLoop } from '../loop/index.js';
-import type { ClaimSource, LoopRunResult, ToolKindResolver } from '../loop/index.js';
+import { defaultToolKind, oneShotClaim, runAgentLoop } from '../loop/index.js';
+import type {
+  AgentEventSink,
+  ClaimSource,
+  LoopRunResult,
+  ToolKindResolver,
+} from '../loop/index.js';
+import { toolPresentationReceiptEvent } from '../protocol/tool-presentation.js';
 import { createApprovalGate } from '../security/index.js';
 import type {
   ApprovalGate,
@@ -41,14 +47,14 @@ import type { InvariantOptions } from '../session/index.js';
 import type { ModelVisibleEvent } from '../session/index.js';
 
 import { installAgentExtensions, type AgentExtension } from './agent-extensions.js';
-import { attachRunInterceptors } from './interceptors.js';
+import { attachRunInterceptors, type RunInterceptor } from './interceptors.js';
 import { modelClientOf } from './model-client.js';
 import { assertActive } from './lifecycle.js';
 import type { RunContext } from './run.js';
 import { createToolSuite, type ToolSuite, type ToolSuiteConfig } from './tools.js';
 import { instantiateExpertTools, personaOverrideOf } from '../expert/index.js';
 import type { AgentDefinition } from '../expert/index.js';
-import { CONTEXT_TOOL_NAMES, type Tool } from '../tools/index.js';
+import type { Tool } from '../tools/index.js';
 
 import { assembleAgentPrompt } from './prompt-sections.js';
 import { promptFlagsOf } from './prompt-flags.js';
@@ -63,7 +69,7 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly retry?: RetryOptions | undefined;
   /**
    * 模型请求的限流闸。**不给即不限流**（撞了仍走重试，行为与从前一字不差）——
-   * 本包不猜额度，理由与上下文上限一字不差（那一条现在住在 `@topos/plugin-context`）：不同端点、
+   * 本包不猜额度，理由与模型上下文上限一字不差：不同端点、
    * 不同套餐的 RPM 不同，且只写在各家文档里，猜出来的表换端点那天会静默过期。
    *
    * 收的是**一个实例**而不是一个数字，这一点是整条机制的要害：额度是端点上的一份
@@ -131,8 +137,7 @@ export interface AgentConfig extends ToolSuiteConfig {
          * 为什么判定在这里而不是调用方先裁好再传：工具表是分槽拼起来的
          * （`createToolSuite` 之后还要追加子代理面），调用方手里那份是**第一个槽**，
          * 裁它只裁掉了八分之一。实测过的形态：只读专家白名单只有 `Read`，最终拿到
-         * 8 个工具，含 `artifact_publish` 与 `subagent_start`（两者今天都由插件贡献，
-         * 而那条路同样绕过第一个槽）。
+         * 8 个工具，其中两件由插件贡献（那条路同样绕过第一个槽）。
          */
         readonly toolNames?: readonly string[] | undefined;
       }
@@ -141,7 +146,7 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly systemPrompt?: boolean | undefined;
   /** 本次用的模型档案 id（`config.json` 里那条）。只为落进日志，不参与装配。 */
   readonly modelProfileId?: string | undefined;
-  /** 缓存断点②的内容（技能清单一类**会话内不变**的元数据）。 */
+  /** 缓存断点②的内容（扩展清单一类**会话内不变**的元数据）。 */
   readonly metadata?: readonly string[] | undefined;
   readonly maxTurns?: number | undefined;
   readonly maxToolFailures?: number | undefined;
@@ -169,10 +174,14 @@ export interface AgentConfig extends ToolSuiteConfig {
    * **随 `...base` 一层层传下去**，与 `toolExtensions` / `extensions` 同一条路：
    * 派生出去的运行（子代理、团队成员）拿到同一批扩展。这不需要额外的裁剪——
    * **每条扩展按自己的配置决定装不装**，而派生配置里该关的东西早就关掉了
-   * （`childAgentConfig` 清 `work`、`memberAgentConfig` 与它都清 `members`）。
+   * （派生配置由各自的 owner 裁掉不该继承的扩展配置）。
    * 靠"别继承"来关一块能力是第二处判定，而两处判定必然漂移。
    */
   readonly agentExtensions?: readonly AgentExtension[] | undefined;
+  /** 由统一插件目录按本次 AgentConfig 显式递入的运行拦截器。 */
+  readonly runInterceptors?: readonly RunInterceptor[] | undefined;
+  /** 已启用扩展声明的专家可选工具；只会追加本轮实际存在的工具。 */
+  readonly optionalExpertToolNames?: readonly string[] | undefined;
 }
 
 export type ToolFinalizer = (tools: readonly Tool[]) => readonly Tool[];
@@ -258,8 +267,7 @@ async function recordPrompt(
     /*
      * **核心闭集只剩 `workspaceRoot` 一个了。**
      *
-     * 技能清单（`skillCatalog`）随 `@topos/plugin-skill` 走了，团章那三样随
-     * `@topos/plugin-team`，专家清单随 `@topos/plugin-subagent`——闭集的判据是
+     * 可复用指令清单与协作角色变量随对应能力走了，专家清单随派生执行的那个插件——闭集的判据是
      * "core 自己 `prompts/` 里插值到的那些"，节走了变量就必须跟着走，
      * 否则核心那份兜底值会**压掉**插件递进来的真值（那一节照常渲染、事实被掏空）。
      *
@@ -338,6 +346,50 @@ async function recordRunTools(run: RunContext, suite: ToolSuite): Promise<void> 
   ]);
 }
 
+/**
+ * 模型流在工具真正执行前就会发 `tool.pending`，那一层只认工具名。
+ * 在最终工具表确定后装饰同一个事件出口，在首次工具帧之后追加通用展示物化回执。
+ * 冻结的工具事件载荷一个字段也不改；这里也不解释 title/tone/icon 或按名字猜所有者。
+ */
+function presentedEventSink(
+  sink: AgentEventSink | undefined,
+  tools: readonly Tool[],
+): AgentEventSink | undefined {
+  if (sink === undefined) {
+    return undefined;
+  }
+  const presentations = new Map(
+    tools.flatMap((tool) =>
+      tool.uiPresentation === undefined
+        ? []
+        : [[tool.name, { uiPresentation: tool.uiPresentation, owner: tool.owner }] as const],
+    ),
+  );
+  const presented = new Set<string>();
+  return (event) => {
+    sink(event);
+    if (
+      (event.type === 'tool.pending' ||
+        event.type === 'tool.started' ||
+        event.type === 'tool.finished') &&
+      !presented.has(event.callId)
+    ) {
+      const presentation = presentations.get(event.name);
+      if (presentation !== undefined) {
+        presented.add(event.callId);
+        // owner 随实时回执下发：界面据此判定「同 owner 的卡片才可吸收这张工具卡」（G2 / U6）。
+        sink(
+          toolPresentationReceiptEvent({
+            callId: event.callId,
+            uiPresentation: presentation.uiPresentation,
+            ...(presentation.owner === undefined ? {} : { owner: presentation.owner }),
+          }),
+        );
+      }
+    }
+  };
+}
+
 export function createAgent(run: RunContext, config: AgentConfig): Agent {
   assertActive(run, `装配运行 ${run.runId} 的 agent`);
   const suite = createToolSuite(run, config);
@@ -348,10 +400,9 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
    * 只有这个点站得住——两个既有扩展面各自钉死在它的两侧。
    *
    * **core 自己一条都不带**：收孤儿、子代理面、成员名册三条已经分别搬进
-   * `@topos/plugin-work` / `-subagent` / `-team`，由组合根写进 `agentExtensions`。
+   * 对应能力的 owner，由组合根写进 `agentExtensions`。
    */
   const installed = installAgentExtensions({ run, config, suite }, config.agentExtensions ?? []);
-  const model = modelClientOf(run, config);
   /**
    * **循环拿的必须是合并过的那一份。**
    *
@@ -367,8 +418,8 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
   /*
    * **白名单在出口上过一遍**，不在任何一个中间槽上。
    *
-   * 装配是分槽拼的，而白名单此前只裁第一个槽——其后的 ask / work / team /
-   * artifact / extra / 能力块贡献的那些，加上这里刚追加的子代理面，
+   * 装配是分槽拼的，而白名单此前只裁第一个槽——其后的 ask / 能力块 / 协作 /
+   * extra / 能力块贡献的那些，加上这里刚追加的子代理面，
    * 全部绕过了它。专家配置里 `tools` 是必填字段，解析器那句注释写得很死：
    * 「白名单缺席不等于全都给」。既然如此，它就得管住最终这张表。
    *
@@ -380,7 +431,15 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
     ...assembled,
     tools: finalizeAgentTools(assembled.tools, config.toolFinalizers ?? []),
   });
-  const loopSuite: ToolSuite = expertScoped(finalized, config.expert?.toolNames);
+  const loopSuite: ToolSuite = expertScoped(
+    finalized,
+    config.expert?.toolNames,
+    config.optionalExpertToolNames,
+  );
+  const events = presentedEventSink(config.events, loopSuite.tools);
+  const runtimeConfig: AgentConfig =
+    events === config.events ? config : { ...config, ...(events === undefined ? {} : { events }) };
+  const model = modelClientOf(run, runtimeConfig);
   const gate = approvalGateOf(run, config, loopSuite.tools);
 
   return Object.freeze({
@@ -414,10 +473,10 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
        * 递的是 `model.cache`（只有 `rebase` 那一个动作），不是整个客户端——
        * 拦截器没有理由拿本次运行的客户端去发调用，那只会再污染一次同一个基线。
        */
-      const detach = attachRunInterceptors(
-        { run, config, cache: model.cache },
-        installed.interceptors,
-      );
+      const detach = attachRunInterceptors({ run, config, cache: model.cache }, [
+        ...installed.interceptors,
+        ...(config.runInterceptors ?? []),
+      ]);
       try {
         /*
          * **认领源在这里合成，不在宿主那边。**
@@ -429,7 +488,7 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
          */
         return await runLoop(
           run,
-          config,
+          runtimeConfig,
           model,
           gate,
           loopSuite,
@@ -462,26 +521,20 @@ function finalizeAgentTools(
   return Object.freeze([...finalized]);
 }
 
-/**
- * 按专家白名单裁最终工具表。没给白名单（父代理那一档）就原样返回。
- *
- * **上下文回读是唯一的豁免**，而且必须是豁免：`blob_read` 装不装取决于**部署方**
- * 开没开溢出（`contextTools` 的门是 `spill === false`），而 `resolveExpertConfig`
- * 对未注册的工具名是**抛错**不是过滤——于是专家配置里写上它，在关掉溢出的部署里
- * 整个专家当场解析失败。也就是说专家**没有办法安全地声明它**，按白名单裁掉就等于
- * 「谁都别想读回自己被换走的输出」，而溢出是默认开着的。
- *
- * 它也确实不给任何新能力：读回的是这次运行自己产出、被策略换成预览的那段内容，
- * 白名单里的工具本来就已经把它拿到过一次。
- *
- * **豁免只此一处、且点名**——原来那个缺口正是"没点名的豁免"：白名单只裁了第一个槽，
- * 其余八类顺带全被放行，而没有任何地方写着它们被放行了。
- */
-function expertScoped(suite: ToolSuite, toolNames: readonly string[] | undefined): ToolSuite {
+/** 按专家白名单裁最终工具表。没给白名单（父代理那一档）就原样返回。 */
+function expertScoped(
+  suite: ToolSuite,
+  toolNames: readonly string[] | undefined,
+  optionalToolNames: readonly string[] | undefined,
+): ToolSuite {
   if (toolNames === undefined) {
     return suite;
   }
-  const allowed = [...toolNames, ...CONTEXT_TOOL_NAMES.filter((name) => !toolNames.includes(name))];
+  const available = new Set(suite.tools.map((tool) => tool.name));
+  const optional = (optionalToolNames ?? []).filter(
+    (name) => available.has(name) && !toolNames.includes(name),
+  );
+  const allowed = [...toolNames, ...optional];
   return Object.freeze({
     ...suite,
     tools: instantiateExpertTools({ toolNames: allowed }, suite.tools),
@@ -497,6 +550,12 @@ function runLoop(
   options: AgentRunOptions,
   settle: () => Promise<void>,
 ): Promise<LoopRunResult> {
+  const fallback = config.kindOf ?? defaultToolKind;
+  const declaredKinds = new Map(
+    suite.tools.flatMap((tool) =>
+      tool.kind === undefined ? [] : [[tool.name, tool.kind] as const],
+    ),
+  );
   return runAgentLoop({
     runId: run.runId,
     log: run.session.log,
@@ -523,7 +582,7 @@ function runLoop(
     ...(config.topP === undefined ? {} : { topP: config.topP }),
     ...(config.thinking === undefined ? {} : { thinking: config.thinking }),
     ...(config.invariant === undefined ? {} : { invariant: config.invariant }),
-    ...(config.kindOf === undefined ? {} : { kindOf: config.kindOf }),
+    kindOf: (name) => declaredKinds.get(name) ?? fallback(name),
     ...(config.now === undefined ? {} : { now: config.now }),
   });
 }

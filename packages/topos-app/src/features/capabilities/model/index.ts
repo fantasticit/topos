@@ -1,17 +1,16 @@
 export {
-  capabilityBlockLabelOf,
-  registerCapabilityLabels,
-} from '@/features/capabilities/model/capability-label.js';
-export {
-  type KernelPluginRemoval,
-  type KernelPluginRevocation,
-} from '@/features/capabilities/model/kernel-plugin-types.js';
-export {
-  type KernelPluginListing,
-  type KernelPluginRow,
-} from '@/features/capabilities/model/kernel-plugin.js';
-export {
+  COMMAND_REJECTION_CODES,
   NO_PLUGIN_COMMANDS,
+  failedReadAfter,
+  type CommandRejectionCode,
   type PluginCommandListing,
+  type PluginCommandsRead,
   type RejectedSlashCommand,
 } from '@/features/capabilities/model/plugin-command.js';
+export {
+  rejectionReasonOf,
+  UNKNOWN_PLUGIN_TITLE,
+  type RejectionParty,
+  type RejectionPlacement,
+  type ShownRejection,
+} from '@/features/capabilities/model/command-rejection.js';

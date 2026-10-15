@@ -1,6 +1,119 @@
 {
   "name": "@topos/plugin-app-theme",
   "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.7",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "app-theme",
+      "title": "应用主题",
+      "description": "管理主题包、主视觉和排版设置。",
+      "icon": {
+        "kind": "symbol",
+        "name": "palette"
+      },
+      "defaultEnabled": true,
+      "dependencies": [],
+      "requires": [],
+      "environmentKey": "TOPOS_DESKTOP_THEME",
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "theme_list",
+          "title": "查看主题",
+          "icon": {
+            "kind": "symbol",
+            "name": "palette"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "indigo"
+          }
+        },
+        {
+          "id": "theme_save",
+          "title": "新建主题",
+          "icon": {
+            "kind": "symbol",
+            "name": "pen-line"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "indigo"
+          }
+        },
+        {
+          "id": "theme_apply",
+          "title": "切换主题",
+          "icon": {
+            "kind": "symbol",
+            "name": "paintbrush"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "indigo"
+          }
+        },
+        {
+          "id": "theme_typography",
+          "title": "调整排版",
+          "icon": {
+            "kind": "symbol",
+            "name": "type"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "indigo"
+          }
+        }
+      ],
+      "prompts": [],
+      "controls": [
+        "theme.skin.save",
+        "theme.skin.list",
+        "theme.skin.remove"
+      ],
+      "surfaces": [
+        {
+          "id": "appearance-settings",
+          "title": "外观",
+          "icon": "palette",
+          "slot": "settings",
+          "layout": "panel",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime",
+          "settingsPlacement": "pane",
+          "settingsGroup": "preferences",
+          "description": "主题、壁纸、字体与动效"
+        }
+      ],
+      "appActions": [],
+      "catalogs": [
+        {
+          "id": "installed-theme-library",
+          "projectionTarget": "appearance.theme-packs"
+        }
+      ],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [
+        {
+          "id": "theme-directory-watch"
+        }
+      ],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "description": "Topos 桌面主题：主题清单的 schema 与盘上形态、四件工具（列 / 存 / 换 / 排版）",
   "type": "module",
   "main": "./dist/index.js",
@@ -10,6 +123,14 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "import": "./dist/plugin.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -18,18 +139,27 @@
   "engines": {
     "node": ">=22"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/core": "workspace:*"
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "antd": "^6.6.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -38,7 +168,20 @@
     "@vitest/coverage-v8": "^2.1.2",
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright": "1.62.1",
     "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
   }
 }

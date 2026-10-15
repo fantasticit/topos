@@ -116,7 +116,16 @@ describe('模型档案', () => {
             workspaces: [],
             models: {
               currentId: 'legacy',
-              bindings: { 'topos.memory:embedding': 'legacy' },
+              bindings: { 'acme.sample:embedding': 'legacy' },
+              migrationClaims: {
+                legacy: {
+                  'acme.sample:embedding': {
+                    purpose: 'embedding',
+                    inputModalities: ['text'],
+                    outputModalities: ['text'],
+                  },
+                },
+              },
               profiles: [
                 {
                   id: 'legacy',
@@ -150,7 +159,7 @@ describe('模型档案', () => {
     );
   });
 
-  it('迁移后的非默认待分类模型仍接受既有定时任务按 id 调用', async () => {
+  it('迁移后的非默认待分类模型仍接受既有后台作业按 id 调用', async () => {
     await withHost(async (host) => {
       await host.process.docs.write(
         SYSTEM_CONFIG_KEY,
@@ -169,7 +178,7 @@ describe('模型档案', () => {
               },
               {
                 id: 'scheduled',
-                displayName: '定时任务模型',
+                displayName: '后台作业模型',
                 baseUrl: 'http://127.0.0.1:11434/v1',
                 model: 'scheduled-model',
                 fillUsage: [],

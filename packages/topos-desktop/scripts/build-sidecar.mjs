@@ -34,11 +34,12 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
  * 这样不引入 SEA / postject / 打包器三条工具链，代价是包大一些——那是这个项目
  * 早就写在 README 里的取舍（安装包目标 40–70 MB）。
  */
-import { chmod, copyFile, cp, mkdir, open, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, cp, mkdir, open, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { assertNativeBinariesMatchTarget } from './native-binary-gate.mjs';
 import { stageExternalRuntimeDependencies } from './stage-runtime-dependencies.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -48,6 +49,8 @@ export const repoRoot = path.resolve(desktopRoot, '..', '..');
 /** 产物落点。两处都在 `src-tauri/` 下，因为 `tauri.conf.json` 的路径以它为基准。 */
 export const SIDECAR_DIR = path.join(desktopRoot, 'src-tauri', 'sidecar');
 export const BINARIES_DIR = path.join(desktopRoot, 'src-tauri', 'binaries');
+export const PLUGIN_CATALOG_DIR = path.join(desktopRoot, 'src-tauri', 'plugin-catalog');
+const PLUGIN_POLICY_FILE = path.join(repoRoot, 'distribution', 'topos-plugin-bundles.json');
 
 /**
  * Tauri 认的目标三元组。**必须带**：`externalBin` 在构建时找的是
@@ -129,6 +132,11 @@ function platformOfTriple(triple) {
     return 'win32';
   }
   return triple.includes('darwin') ? 'darwin' : 'linux';
+}
+
+/** 三元组 → 依赖铺设按哪个平台裁决可选原生包（与 package.json 的 `os` / `cpu` 同一口径）。 */
+export function dependencyTargetOf(triple) {
+  return { os: platformOfTriple(triple), cpu: triple.startsWith('aarch64') ? 'arm64' : 'x64' };
 }
 
 /** 受限令牌启动器的包名（`topos-windows-runnable` D-W6）。 */
@@ -214,7 +222,7 @@ export async function stageWindowsLauncher(copy, triple, resolve = optionalPacka
  * ## 能力块插件也在这里，而它们此前一个都不在
  *
  * `topos-host` **顶层 import** 这一批包（记忆、上下文、流程、工作项、子代理、团队、
- * 交付面、技能、图像那两块、外观、知识库）。它们不在这张清单里的时候，装出来的 sidecar 里
+ * 交付面、技能、图像能力、外观等）。它们不在这张清单里的时候，装出来的 sidecar 里
  * `node_modules/@topos/` 下压根没有它们——Node 在**加载宿主入口那一刻**就以
  * `ERR_MODULE_NOT_FOUND` 死掉，桌面端的现象是 sidecar 起不来。
  *
@@ -225,7 +233,7 @@ export async function stageWindowsLauncher(copy, triple, resolve = optionalPacka
  *
  * ## 壳要执行的那个 Node 程序**就是宿主自己**，因此上面那条规则已经够
  *
- * `topos-automation` §2 之后壳不再 spawn 自己的 sidecar：它读 `daemon.json` 找后台
+ * 壳不再 spawn 自己的 sidecar：它读 `daemon.json` 找后台
  * 服务，找不到就把它拉起来一次（`daemon.rs` 的 `launch_daemon`）。
  *
  * 这里曾经还铺 `@topos/cli`，理由是那次拉起走的是 `topos daemon start`。**那条路本身
@@ -239,6 +247,58 @@ export async function stageWindowsLauncher(copy, triple, resolve = optionalPacka
 
 /** 发布包集合来自宿主实际运行依赖，不按提供方名称维护第二份白名单。 */
 export const SIDECAR_PACKAGES = runtimeWorkspacePackages();
+
+/** 桌面发行策略选择的插件包。具体名称只存在于唯一策略文件，不在平台代码里复制。 */
+export const DESKTOP_CATALOG_PACKAGES = desktopCatalogPackageNames();
+
+/** 构建输入是 sidecar 依赖闭包与 catalog 插件的并集。 */
+export const DESKTOP_RUNTIME_PACKAGES = Object.freeze([
+  ...new Set([...SIDECAR_PACKAGES.map((one) => one.name), ...DESKTOP_CATALOG_PACKAGES]),
+]);
+
+function desktopCatalogPackageNames() {
+  const policy = JSON.parse(readFileSync(PLUGIN_POLICY_FILE, 'utf8'));
+  const plugins = policy?.profiles?.desktop?.plugins;
+  if (!Array.isArray(plugins)) {
+    throw new Error('插件发行策略缺少 desktop profile。');
+  }
+  return Object.freeze(
+    plugins.map((selection) => {
+      if (typeof selection?.package !== 'string' || selection.package.trim() === '') {
+        throw new Error('desktop 插件发行策略含无效包名。');
+      }
+      return selection.package;
+    }),
+  );
+}
+
+/**
+ * 生成独立 catalog 物理根；插件字节不再靠 Host 依赖闭包进入 sidecar。
+ *
+ * **三元组必须传下来**：catalog 的依赖闭包里有按平台分发的原生包（如 koffi），
+ * 不传就按构建机裁决——交叉打 Windows 包时装进去的是 darwin-arm64 的 Mach-O。
+ */
+export async function stagePluginCatalog(target = PLUGIN_CATALOG_DIR, triple = hostTriple()) {
+  // `prepare-bundle` 会先加载本模块、再构建运行时包。这里必须延迟加载产物，
+  // 否则干净检出尚无 `dist/` 时，连构建步骤本身都进不去。
+  const { stageWorkspaceBundledPluginCatalog } =
+    await import('../../topos-plugin-runtime/dist/index.js');
+  const policyText = await readFile(PLUGIN_POLICY_FILE, 'utf8');
+  const catalog = await stageWorkspaceBundledPluginCatalog(
+    repoRoot,
+    policyText,
+    'desktop',
+    target,
+    {
+      target: dependencyTargetOf(triple),
+    },
+  );
+  await writeFile(
+    path.join(target, 'plugin-catalog.json'),
+    `${JSON.stringify(catalog, undefined, 2)}\n`,
+  );
+  return target;
+}
 function runtimeWorkspacePackages() {
   const packagesRoot = path.join(repoRoot, 'packages');
   const packages = new Map();
@@ -291,19 +351,15 @@ function runtimeWorkspacePackages() {
  */
 const PACKAGE_PARTS = Object.freeze(['package.json', 'dist', 'prompts', 'assets']);
 
-/**
- * 每个工作区包在 sidecar 里需要的部分。
- *
- * 大多数插件的 `assets/` 是 Node 运行时资产（内置技能、团队等），
- * 必须跟着 sidecar。桌宠高帧素材则只由 `./browser` 入口在 Vite 构建时消费；
- * 再拷进 sidecar 会把同一批 458 MB 图像重复分发，后台进程却一张都不读。
- * 因此由包清单显式声明 `topos.sidecarAssets: false`；默认仍然保守地携带。
- */
-function packagePartsOf(packageRoot) {
-  const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
-  return manifest.topos?.sidecarAssets === false
-    ? PACKAGE_PARTS.filter((part) => part !== 'assets')
-    : PACKAGE_PARTS;
+/** 浏览器 surface 由独立插件目录分发；sidecar 只携带 Node 运行时代码。 */
+function nodeRuntimePartFilter(partRoot, part) {
+  if (part !== 'dist') {
+    return undefined;
+  }
+  return (source) => {
+    const relative = path.relative(partRoot, source);
+    return relative !== 'surface-app' && !relative.startsWith(`surface-app${path.sep}`);
+  };
 }
 
 export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) {
@@ -327,11 +383,8 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
    * 就是这一层。它在 `package.json` 的 `files` 里写着，但铺 sidecar 的时候一直没拷，
    * 而源码里那句预言成真了（实测装出来的包）：模型又开始自称"AI 助手"。**不报错。**
    *
-   * 这里曾经还铺 `plugins/`（宿主自带的那个沙箱视觉插件，`BUNDLED_PLUGINS_DIR`）。
-   * 沙箱插件那条路整条退役了，那个目录也随之删掉：图像能力现在是
-   * `@topos/plugin-image-understanding` 与 `@topos/plugin-image-generation` 两个包，
-   * 跟着下面那份清单以 `node_modules/@topos/` 铺进去。**两个包少铺任何一个，
-   * 现象都只是模型手里少一件工具，一处都不报错。**
+   * 这里曾经还铺宿主内嵌的旧插件目录。那条路已整体退役；
+   * 现在所有随发行物插件都只由独立 catalog 根携带，不再复制进 sidecar。
    */
   await copy(path.join(host, 'prompts'), 'prompts');
   /*
@@ -353,9 +406,14 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
     }
     const from = path.join(repoRoot, 'packages', one.dir);
     const into = path.join('node_modules', ...one.name.split('/'));
-    for (const part of packagePartsOf(from)) {
-      if (await exists(path.join(from, part))) {
-        await copy(path.join(from, part), path.join(into, part));
+    for (const part of PACKAGE_PARTS) {
+      const partRoot = path.join(from, part);
+      if (await exists(partRoot)) {
+        await cp(partRoot, path.join(target, into, part), {
+          recursive: true,
+          dereference: true,
+          filter: nodeRuntimePartFilter(partRoot, part),
+        });
       }
     }
   }
@@ -363,10 +421,7 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
     copy,
     repoRoot,
     packages: SIDECAR_PACKAGES,
-    target: {
-      os: platformOfTriple(triple),
-      cpu: triple.startsWith('aarch64') ? 'arm64' : 'x64',
-    },
+    target: dependencyTargetOf(triple),
     // 受限令牌启动器只服务 Windows，而它的清单没有声明 `os`，按可选依赖的平台判定挡不住它。
     // 只在非 Windows 目标上排除：Windows 目标仍由图遍历补齐它的依赖闭包，
     // `stageWindowsLauncher` 再逐环断言并补铺目标平台的原生包。
@@ -518,15 +573,22 @@ export async function buildSidecar(
 ) {
   const env = options.env ?? process.env;
   const sidecarDir = options.sidecarDir ?? SIDECAR_DIR;
+  const pluginCatalogDir = options.pluginCatalogDir ?? PLUGIN_CATALOG_DIR;
   const binariesDir = options.binariesDir ?? BINARIES_DIR;
   const stage = options.stageSidecar ?? stageSidecar;
   const stageNode = options.stageNodeBinary ?? stageNodeBinary;
+  const stageCatalog = options.stagePluginCatalog ?? stagePluginCatalog;
+  const assertBinaries = options.assertNativeBinaries ?? assertNativeBinariesMatchTarget;
   const nodeVersion = nodeVersionForStamp(source, env);
   // 三元组要传下去：铺哪一份原生二进制由**目标**决定，不由这台机器决定。
   await stage(sidecarDir, triple);
+  await stageCatalog(pluginCatalogDir, triple);
   const binary = await stageNode(triple, source, binariesDir);
   await writeStamp(triple, sidecarDir, nodeVersion);
-  return { sidecar: sidecarDir, binary };
+  // 最后一道：整个发行目录里的原生二进制都按文件头核一遍目标格式与架构。
+  // `binaries/` 只核本次放进去的那一件——那个目录里可能还留着别的三元组的旧料。
+  await assertBinaries([sidecarDir, pluginCatalogDir, binary], triple);
+  return { sidecar: sidecarDir, pluginCatalog: pluginCatalogDir, binary };
 }
 
 const launched =

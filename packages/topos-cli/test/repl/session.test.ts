@@ -10,6 +10,8 @@
  */
 import { openSessionLog, SYSTEM_CONFIG_KEY } from '@topos/core';
 import type { ModelMessage, ModelStreamChunk, TransportRequest } from '@topos/core';
+import { runContribution, type PluginRunContext } from '@topos/plugin-node-api';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ENV_KEYS, readConfig } from '@/commands/config.js';
@@ -105,6 +107,7 @@ async function plantChatDefaults(temp: TempHome): Promise<void> {
                 topP: 0.8,
                 maxOutputTokens: 4096,
               },
+              contextWindow: 128_000,
               fillUsage: [],
             },
           ],
@@ -124,6 +127,7 @@ async function converse(
     readonly sessionId?: string;
     readonly temp?: TempHome;
     readonly pluginCommands?: SlashCompositionRequest;
+    readonly pluginContributions?: ReturnType<typeof createPluginContributionRegistry>;
   } = {},
 ): Promise<Conversation> {
   const temp = options.temp ?? home();
@@ -134,6 +138,9 @@ async function converse(
     sessionId: options.sessionId ?? 'sess-repl',
     now: () => FIXED_TS,
     modelTransport: model,
+    ...(options.pluginContributions === undefined
+      ? {}
+      : { pluginContributions: options.pluginContributions }),
   });
   sessions.push(session);
   const out: string[] = [];
@@ -235,22 +242,22 @@ describe('斜杠命令不进模型历史、不写会话日志（tasks 2.1，spec
   });
 
   it('插件命令展开后的那段话进历史与日志，命令本身两处都没有（tasks 8.2）', async () => {
-    const { model, env } = await converse(['/acme_wiki 拓扑斯'], [saysTurn('查到了')], {
+    const { model, env } = await converse(['/acme_reader 拓扑斯'], [saysTurn('查到了')], {
       sessionId: 'sess-plugin-cmd',
       pluginCommands: {
         sources: [
           {
-            pluginId: 'acme-wiki',
+            pluginId: 'acme-reader',
             commands: [
               {
-                name: 'acme_wiki',
-                summary: '在知识库中检索',
+                name: 'acme_reader',
+                summary: '在资料中检索',
                 action: { kind: 'send', template: '检索：{args}' },
               },
             ],
           },
         ],
-        skills: [],
+        reservedNames: [],
       },
     });
 
@@ -259,8 +266,8 @@ describe('斜杠命令不进模型历史、不写会话日志（tasks 2.1，spec
     const log = await logTextOf(env, 'sess-plugin-cmd');
     expect(log).toContain('检索：拓扑斯');
     // 被拦下的是命令那一行本身：模型请求与会话日志里都不该有它。
-    expect(JSON.stringify(model.requests[0]?.messages ?? [])).not.toContain('/acme_wiki');
-    expect(log).not.toContain('/acme_wiki');
+    expect(JSON.stringify(model.requests[0]?.messages ?? [])).not.toContain('/acme_reader');
+    expect(log).not.toContain('/acme_reader');
   });
 
   it('未注册的斜杠输入按普通输入发给模型——它不是命令，也不该被吞掉（tasks 2.9）', async () => {
@@ -325,6 +332,35 @@ describe('`/model` 与 `/ws` 落在真的运行时上（tasks 2.5 / 2.7）', () 
     expect(model.requests[1]?.temperature).toBeUndefined();
     expect(model.requests[1]?.topP).toBeUndefined();
     expect(model.requests[1]?.maxOutputTokens).toBeUndefined();
+  });
+
+  it('`/model` 切换时上下文窗口与模型名取同一份快照，切回档案模型才恢复', async () => {
+    const temp = home();
+    await plantChatDefaults(temp);
+    const seen: PluginRunContext[] = [];
+    const registry = createPluginContributionRegistry();
+    registry.register(
+      { id: '@fixture/model-snapshot', version: '1.0.0', generation: 1 },
+      'run',
+      'capture',
+      runContribution({
+        materialize(context) {
+          seen.push(context);
+          return {};
+        },
+      }),
+    );
+
+    await converse(['一', '/model model-b', '二', '/model test-model', '三'], [saysTurn('好')], {
+      temp,
+      pluginContributions: registry,
+    });
+
+    expect(seen.map((context) => context.model.contextWindowTokens)).toEqual([
+      128_000,
+      undefined,
+      128_000,
+    ]);
   });
 
   it('`/ws` 列出的是真实存在的工作区，并标出当前这个', async () => {

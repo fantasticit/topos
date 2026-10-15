@@ -116,7 +116,7 @@ describe('引导页的工作区这一步', () => {
    */
   it('把挑中的整条路径一起交出去，不只是最后一段', async () => {
     const created: { id: string; root?: string | undefined }[] = [];
-    picked = 'D:\\work\\myproject';
+    picked = 'D:\\projects\\myproject';
     const view = renderStep((id, root) => created.push({ id, root }));
 
     await userEvent.click(
@@ -124,7 +124,7 @@ describe('引导页的工作区这一步', () => {
     );
 
     await waitFor(() => {
-      expect(created).toEqual([{ id: 'myproject', root: 'D:\\work\\myproject' }]);
+      expect(created).toEqual([{ id: 'myproject', root: 'D:\\projects\\myproject' }]);
     });
   });
 

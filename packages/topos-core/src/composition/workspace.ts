@@ -5,7 +5,7 @@
  * 判据同样只有一条——**换一个工作区就得换它**。
  *
  * `scope.root` 即 `SandboxPolicy.workspaceRoot`，全局只此一份事实（design §2），
- * 且指向 `<wsid>/files` 而非 `<wsid>/`：日志、清单、技能必须在 agent 可写范围之外，
+ * 且指向 `<wsid>/files` 而非 `<wsid>/`：日志、清单与扩展资产必须在 agent 可写范围之外，
  * 否则"会话日志是唯一真相来源"这句话可以被 agent 自己改掉。
  */
 import path from 'node:path';
@@ -74,12 +74,8 @@ export interface WorkspaceConfig {
    * 专家发给模型。它必须在这一层出现，否则宿主拿不到它——`createNode*` 工厂刻意
    * 不在包的转出面上（接缝的具体化只发生在组合根）。
    *
-   * **流程、团队、资料库与技能都不在这里了**：它们分别搬去了
-   * `@topos/plugin-workflow` / `-team` / `-artifact` / `-skill`，实例由宿主在组合根里
-   * 造（`createNodeWorkflowSource` / `createNodeTeamSource` / `artifactLibraryFor` /
-   * `workspaceSkillSource`）并直接交给那个插件。核心因此连"工作区里有流程 / 团队 /
-   * 产物索引 / 技能这种东西"都不必知道——目录名仍在 `WorkspacePaths.workflows` /
-   * `.teams` / `.library` / `.skills` 上，那是布局不是能力。
+   * **其余领域资产都不在这里了**：实例由组合根通过对应插件贡献装配，core 不保留
+   * 领域来源工厂或目录语义；那些是所有者的布局，不是 core 能力。
    *
    * **只剩专家一样留在这里**，理由是它没有外置：`ResolvedExpert` 决定的是一次派生
    * 运行的工具面与文件效果模式，那是 core 自己的装配（`composition/agent.ts` 的
@@ -114,7 +110,7 @@ export interface WorkspaceContext {
   /**
    * 系统提示词来源：包自带的基础节 + 本工作区追加的目录 + 代码注册的节。
    *
-   * 在工作区层而非进程层：提示词目录随工作区来去（专家、技能、插件都是工作区的资产），
+   * 在工作区层而非进程层：提示词目录随工作区来去（专家与插件都是工作区资产），
    * 做成进程级单例，第一个多工作区宿主就会把别人的专家节发给模型。
    * 端口本身（读文件、监听目录）与工作区无关，因此留在进程层——这与
    * `StorageProvider`（进程）之于 `EventStore` 实例（工作区）是同一条判据。
@@ -258,7 +254,7 @@ export async function openWorkspaceContext(
     /*
      * **盘上那份盖过包自带那份。**
      *
-     * 不叠内置的话，一个全新的工作区里机制是空的：模型手上有 `subagent_start`，
+     * 不叠内置的话，一个全新的工作区里机制是空的：模型手上有派发专家的工具，
      * 清单却一条都没有，于是它只会如实回答"我做不到"。
      *
      * 显式注入时**不叠**：调用方说了算。硬塞的话每个用例都得先把内置的减掉，
@@ -273,8 +269,7 @@ export async function openWorkspaceContext(
      * 越靠近具体场景的越说了算。反过来的话，用户改了全局那份专家，某个工作区里却
      * 还在用包自带的，且看不出为什么。
      *
-     * 技能那一份同形，只是它跟着 `@topos/plugin-skill` 走了
-     * （`workspaceSkillSource`）——三层叠加的实现因此只此一份，不许每个宿主各拼一遍。
+     * 其他资产的覆盖规则由各自能力所有者实现，不在 core 的专家来源上追加特判。
      */
     experts:
       config.experts ??

@@ -1,5 +1,5 @@
 /**
- * **后台服务的组装与收场**：`topos-automation` §2 把三重保护拆掉之后，接回来的那几条线。
+ * **后台服务的组装与收场**：守住启动、接管与关闭之间的生命周期边界。
  *
  * 拆掉的是：`parent-watchdog` 的"父没了就自杀"、壳侧 `supervise` 的重启循环、
  * 壳把 stderr 转进 `sidecar.log`。替代品分别是 `outliveParent()`、平台自启机制（不归本包）、
@@ -9,18 +9,19 @@
  *
  * 逐条对应 §6 与 §4 交回来的两份接线清单，外加 §2 自己那几件。
  */
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { resolveSchedulerStatus } from '@topos/plugin-automation/node';
+import { createProcessContext, SYSTEM_CONFIG_KEY } from '@topos/core';
+import { pluginPackageDigest } from '@topos/plugin-runtime';
 
-import { automationSchedulerProbeFor } from '@topos/plugin-automation/node/host-state';
 import { readDaemonEndpoint } from '@/daemon-endpoint.js';
 import { createRotatingLog, parseHeartbeat, readHealth } from '@/health/index.js';
 import {
+  createDaemonStop,
   daemonHeartbeatPath,
   daemonLogPath,
   shutdownHost,
@@ -73,10 +74,10 @@ async function start(
   options: {
     readonly now?: () => number;
     readonly beatIntervalMs?: number;
-    readonly scheduleIntervalMs?: number;
     readonly argv?: readonly string[];
     /** 已经铺好东西的那个数据根。不给就现开一个。 */
     readonly home?: string;
+    readonly pluginCatalogRoot?: string;
   } = {},
 ) {
   const home = options.home ?? (await tempHome());
@@ -84,30 +85,157 @@ async function start(
     dirs.push(home);
   }
   const err = sink();
+  const originalWrite = err.stream.write;
   const daemon = await startDaemon({
     target: { home, userId: 'local' },
     argv: options.argv ?? [],
     stderr: err.stream,
+    ...(options.pluginCatalogRoot === undefined
+      ? {}
+      : { pluginCatalogRoot: options.pluginCatalogRoot }),
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.beatIntervalMs === undefined ? {} : { beatIntervalMs: options.beatIntervalMs }),
-    ...(options.scheduleIntervalMs === undefined
-      ? {}
-      : { scheduleIntervalMs: options.scheduleIntervalMs }),
   });
   running.push(daemon);
-  return { daemon, home, err };
+  return { daemon, home, err, originalWrite };
+}
+
+async function syntheticPluginCatalog(): Promise<string> {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'topos-host-plugin-catalog-'));
+  dirs.push(root);
+  const packageRoot = path.join(root, 'packages', 'fixture');
+  await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
+  await writeFile(
+    path.join(packageRoot, 'dist', 'plugin.js'),
+    "export function activate(registrar) { registrar.register('control', 'ping', { api: 'topos.platform-control.v1', methods: ['ping'], handle: async () => ({ ok: true }) }); }\n",
+  );
+  await writeFile(
+    path.join(packageRoot, 'dist', 'migrate.js'),
+    "export function migrate() { return { writes: [{ target: { locator: 'doc:config.json', selector: '/extensions/fixture' }, value: { migrated: true } }], secretWrites: [], cleanup: [] }; }\n",
+  );
+  const id = '@fixture/host-wire';
+  const manifest = {
+    id,
+    version: '1.0.0',
+    protocol: { major: 1, minor: 0 },
+    runtime: { entry: 'dist/plugin.js' },
+    migration: {
+      entry: 'dist/migrate.js',
+      legacySources: [
+        { id: 'legacy', locator: 'doc:config.json', selectors: ['/legacy'], required: true },
+      ],
+      targets: [{ locator: 'doc:config.json', selectors: ['/extensions/fixture'] }],
+    },
+    capability: {
+      key: 'host-wiring-fixture',
+      title: '宿主接线夹具',
+      description: '验证组合根只消费通用目录。',
+      defaultEnabled: true,
+      dependencies: [],
+      requires: [],
+      modelSlots: [],
+    },
+    declares: {
+      tools: [],
+      prompts: [],
+      controls: ['ping'],
+      surfaces: [],
+      appActions: [],
+      events: [],
+      interceptors: [],
+      backgroundServices: [],
+      providedSlots: [],
+      consumedSlots: [],
+    },
+  };
+  await writeFile(
+    path.join(root, 'plugin-catalog.json'),
+    JSON.stringify({
+      version: 1,
+      profile: 'fixture',
+      entries: [
+        {
+          manifest,
+          packageRoot: 'packages/fixture',
+          digest: await pluginPackageDigest(packageRoot),
+          pluginKey: `p_${Buffer.from(id).toString('base64url')}`,
+          policy: { trusted: true, removable: false, nativeCapabilities: [] },
+          dependencyClosure: [],
+        },
+      ],
+    }),
+  );
+  return root;
 }
 
 describe('起来之后盘上留下的那几样', () => {
+  it('组合根只给 catalog 根即可激活贡献，并在停止时全部回收', async () => {
+    const pluginCatalogRoot = await syntheticPluginCatalog();
+    const home = await tempHome();
+    dirs.push(home);
+    await writeFile(
+      path.join(home, SYSTEM_CONFIG_KEY),
+      JSON.stringify({ version: 2, legacy: true, extensions: {} }),
+    );
+    const { daemon } = await start({ home, pluginCatalogRoot });
+
+    expect(daemon.plugins.registry.list('control')).toEqual([
+      expect.objectContaining({
+        id: 'ping',
+        value: expect.objectContaining({ api: 'topos.platform-control.v1', methods: ['ping'] }),
+      }),
+    ]);
+    expect(JSON.parse(await readFile(path.join(home, SYSTEM_CONFIG_KEY), 'utf8'))).toMatchObject({
+      extensions: { fixture: { migrated: true } },
+    });
+
+    await daemon.stop();
+
+    expect(daemon.plugins.registry.list()).toEqual([]);
+  });
+
+  /**
+   * 历史所有权链随 v1 断代删除（design §23.3）：发行目录里残留的旧 compat 资产不再被读取，
+   * 用户安全目录下也不再新建 `legacy-ownership` 流；已有的那份不读不删。
+   */
+  it('发行目录残留的历史所有权资产不再被读取，也不在用户安全目录建账', async () => {
+    const pluginCatalogRoot = await syntheticPluginCatalog();
+    await mkdir(path.join(pluginCatalogRoot, 'compat'), { recursive: true });
+    await writeFile(path.join(pluginCatalogRoot, 'compat', 'legacy-ownership-catalog.json'), '{');
+    const home = await tempHome();
+    dirs.push(home);
+    await writeFile(
+      path.join(home, SYSTEM_CONFIG_KEY),
+      JSON.stringify({ version: 2, legacy: true, extensions: {} }),
+    );
+
+    const { daemon } = await start({ home, pluginCatalogRoot });
+    const process = createProcessContext({ home });
+    const legacyStore = path.join(process.layout.user('local').security, 'legacy-ownership');
+
+    expect(daemon.plugins.registry.list('control')).toEqual([
+      expect.objectContaining({
+        id: 'ping',
+        value: expect.objectContaining({ api: 'topos.platform-control.v1', methods: ['ping'] }),
+      }),
+    ]);
+    await expect(
+      readFile(path.join(legacyStore, 'claims-v1', 'events-00000.jsonl')),
+    ).rejects.toThrow();
+    expect(await process.docs.list(legacyStore)).toEqual([]);
+
+    process.dispose();
+    await daemon.stop();
+  });
+
   it('心跳落在约定的落点上，写的是本进程', async () => {
     const { home } = await start();
 
     const record = parseHeartbeat(await readFile(daemonHeartbeatPath(home), 'utf8'));
 
     expect(record?.pid).toBe(process.pid);
-    // 从未成功调度过是 `null`，不许拿启动时刻冒充——冒充之后一个从没跑成过的服务
-    // 在第一个窗口里看着完全健康。
-    expect(record?.lastScheduledEpochMs).toBeNull();
+    expect(record).not.toHaveProperty('lastScheduledEpochMs');
+    expect(record).not.toHaveProperty('scheduleIntervalMs');
   });
 
   it('监管方式从命令行读，不去嗅探环境变量', async () => {
@@ -171,48 +299,31 @@ describe('stderr 有落点了', () => {
   });
 });
 
-describe('健康探针接上了「定时任务」那一侧', () => {
-  it('刚起来时报"在运行"', async () => {
-    const { daemon } = await start();
-
-    const status = await resolveSchedulerStatus(automationSchedulerProbeFor(daemon.host));
-
-    expect(status.state).toBe('running');
-  });
-
-  it('调度不推进就报不健康；`markScheduled()` 一调就恢复', async () => {
-    let clock = 1_700_000_000_000;
-    const { daemon, home } = await start({
-      now: () => clock,
-      // 心跳间隔取得很大：这条用例要判的是**调度**陈旧，不能先撞上心跳陈旧那一档。
-      beatIntervalMs: 600_000,
-      scheduleIntervalMs: 1_000,
-    });
-    const probe = () => automationSchedulerProbeFor(daemon.host);
-
-    // 三个调度间隔之后仍然一轮都没推进过。
-    clock += 3 * 1_000 + 1;
-    daemon.heartbeat.beat();
-    expect((await resolveSchedulerStatus(probe())).state).toBe('unhealthy');
-    expect(readHealth({ path: daemonHeartbeatPath(home), nowEpochMs: clock }).reason).toBe(
-      'schedule-stale',
-    );
-
-    /*
-     * 主循环跑完一轮：只推进内存里的时刻，落盘交给下一拍。
-     *
-     * **走心跳自己那个方法**，不走句柄上的同名转发（那个已经收掉）：这一步是用例
-     * 替产线做的，写成 `heartbeat.markScheduled()` 就读得出来。产线那一侧真的接没接上，
-     * 由 `automation/loop-wire.test.ts` 守——那一份刻意一次都不调它。
-     */
-    daemon.heartbeat.markScheduled();
-    daemon.heartbeat.beat();
-
-    expect((await resolveSchedulerStatus(probe())).state).toBe('running');
-  });
-});
-
 describe('收场', () => {
+  it('外层七阶段并发只执行一次，严格复用同一 Promise', async () => {
+    const calls: string[] = [];
+    const stage = (name: string) => async (): Promise<void> => {
+      calls.push(name);
+    };
+    const stop = createDaemonStop({
+      closeBackgroundServices: stage('background'),
+      revokePlugins: stage('revoke'),
+      sealBook: stage('seal'),
+      shutdownHost: stage('host'),
+      restoreRoot: stage('root'),
+      releaseLock: stage('lock'),
+      stopLogging: stage('logging'),
+    });
+
+    const first = stop();
+    const second = stop();
+
+    expect(second).toBe(first);
+    await Promise.all([first, second]);
+    expect(stop()).toBe(first);
+    expect(calls).toEqual(['background', 'revoke', 'seal', 'host', 'root', 'lock', 'logging']);
+  });
+
   /**
    * 端点记录与会话锁一样不留，**心跳留一份终局记录**。
    *
@@ -280,15 +391,102 @@ describe('收场', () => {
     expect((await readDaemonEndpoint(home)).state).toBe('missing');
   });
 
-  it('收两次不抛——三条路会同时触发它', async () => {
+  it('并发收场共享同一门闩，收完再调仍复用同一结局', async () => {
     const { daemon } = await start();
     const handle = running.splice(running.indexOf(daemon), 1)[0];
 
-    await handle?.stop();
+    const first = handle?.stop();
+    const second = handle?.stop();
 
-    await expect(handle?.stop()).resolves.toBeUndefined();
+    expect(second).toBe(first);
+    await expect(Promise.all([first, second])).resolves.toEqual([undefined, undefined]);
+    expect(handle?.stop()).toBe(first);
+  });
+
+  it.each(['background', 'scopes'] as const)(
+    '%s 失败仍带走端点、释放 daemon 锁并撤销日志接管',
+    async (stage) => {
+      const { daemon, home, err, originalWrite } = await start();
+      running.splice(running.indexOf(daemon), 1);
+      const marker = new Error(`STOP_${stage.toUpperCase()}_FAILED`);
+      let restoreFailure = (): void => undefined;
+      if (stage === 'background') {
+        const spy = vi
+          .spyOn(daemon.host, 'closePluginBackgroundServices')
+          .mockRejectedValue(marker);
+        restoreFailure = () => spy.mockRestore();
+      } else {
+        const spy = vi.spyOn(daemon.host, 'closePluginDataScopes').mockRejectedValue(marker);
+        restoreFailure = () => spy.mockRestore();
+      }
+      try {
+        const failed = await daemon.stop().then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+
+        expect(failed).toBeInstanceOf(AggregateError);
+        expect(nestedErrors(failed)).toContain(marker);
+        expect((await readDaemonEndpoint(home)).state).toBe('missing');
+        const reacquired = await acquireSingleInstance({ home });
+        expect(reacquired.ok).toBe(true);
+        if (reacquired.ok) {
+          await reacquired.release();
+        }
+        expect(err.stream.write).toBe(originalWrite);
+        const closedLog = await readFile(daemonLogPath(home), 'utf8');
+        err.stream.write('[topos-host] 收场之后的一行\n');
+        expect(await readFile(daemonLogPath(home), 'utf8')).toBe(closedLog);
+      } finally {
+        restoreFailure();
+        await daemon.stop().catch(() => undefined);
+      }
+    },
+  );
+
+  it('plugin revoke 失败仍带走端点、释放 daemon 锁并撤销日志接管', async () => {
+    const pluginCatalogRoot = await syntheticPluginCatalog();
+    const home = await tempHome();
+    dirs.push(home);
+    await writeFile(
+      path.join(home, SYSTEM_CONFIG_KEY),
+      JSON.stringify({ version: 2, legacy: true, extensions: {} }),
+    );
+    const { daemon, err, originalWrite } = await start({ home, pluginCatalogRoot });
+    running.splice(running.indexOf(daemon), 1);
+    const marker = new Error('STOP_REVOKE_FAILED');
+    const releaseFailure = daemon.plugins.registry.onDrain(() => {
+      throw marker;
+    });
+    try {
+      const failed = await daemon.stop().then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+
+      expect(failed).toBeInstanceOf(AggregateError);
+      expect(nestedErrors(failed)).toContain(marker);
+      expect((await readDaemonEndpoint(home)).state).toBe('missing');
+      const reacquired = await acquireSingleInstance({ home });
+      expect(reacquired.ok).toBe(true);
+      if (reacquired.ok) {
+        await reacquired.release();
+      }
+      expect(err.stream.write).toBe(originalWrite);
+      const closedLog = await readFile(daemonLogPath(home), 'utf8');
+      err.stream.write('[topos-host] 收场之后的一行\n');
+      expect(await readFile(daemonLogPath(home), 'utf8')).toBe(closedLog);
+    } finally {
+      releaseFailure();
+    }
   });
 });
+
+function nestedErrors(error: unknown): readonly unknown[] {
+  return error instanceof AggregateError
+    ? error.errors.flatMap((nested) => [nested, ...nestedErrors(nested)])
+    : [];
+}
 
 /**
  * 收场那四步的**先后**。
@@ -301,6 +499,9 @@ function fakeParts() {
   return {
     calls,
     host: {
+      closePluginDataScopes: async () => {
+        calls.push('scopes');
+      },
       releaseSessionLocks: async () => {
         calls.push('release');
       },
@@ -342,7 +543,7 @@ describe('收场的先后', () => {
      *    不许排在还锁前面。它删不掉也不会把客户端引到死端口——端点记录自己带着
      *    "写它的进程还在不在"这条陈旧判定。
      */
-    expect(parts.calls).toEqual(['close', 'release', 'heartbeat', 'dispose', 'endpoint']);
+    expect(parts.calls).toEqual(['close', 'scopes', 'release', 'heartbeat', 'dispose', 'endpoint']);
   });
 
   it('不给心跳与端点也照常收场——命令行与用例这两样都没有', async () => {
@@ -350,7 +551,7 @@ describe('收场的先后', () => {
 
     await shutdownHost({ host: parts.host, listening: parts.listening });
 
-    expect(parts.calls).toEqual(['close', 'release', 'dispose']);
+    expect(parts.calls).toEqual(['close', 'scopes', 'release', 'dispose']);
   });
 });
 

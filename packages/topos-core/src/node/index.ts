@@ -23,23 +23,11 @@ export { createNodeExpertSource, type NodeExpertSourceOptions } from './expert-s
  * 专家包（`topos-expert-market` 第 4 步）。判定一条都不在这里：清单解析在
  * `expert/package.ts`、名册在 `expert/roster.ts`，这一层只负责去盘上取字节。
  */
-export { readExpertPackage, type NodeExpertPackage } from './expert-package.js';
-/*
- * 技能那一整块（来源、解压、安装、`skill_install`）搬去了 `@topos/plugin-skill`。
- * 目录布局（`<ws>/skills/<name>/SKILL.md`）与 `SKILL_FILE_NAME` / `USER_SKILLS_DIRNAME`
- * 两个名字留下——前者在 `WorkspacePaths.skills` 上，后两个在 `@topos/core/protocol` 里，
- * 都是**布局**不是能力，插件没装的时候那条路径照样存在。
- */
-/*
- * 流程来源的 Node 实现搬去了 `@topos/plugin-workflow/node`。目录布局
- * （`<ws>/workflows/<name>/WORKFLOW.md`）留在这里——它是运行时的地基，
- * 插件没装的时候那条路径照样存在。
- */
-/*
- * 团队来源的 Node 实现搬去了 `@topos/plugin-team/node`。目录布局
- * （`<ws>/teams/<name>/TEAM.md`）留在这里——它是运行时的地基，
- * 插件没装的时候那条路径照样存在（宿主的资产面读的就是它）。
- */
+export {
+  readExpertPackage,
+  type ExpertPackageManifestTransform,
+  type NodeExpertPackage,
+} from './expert-package.js';
 export { createNodeSandboxHost } from './sandbox-host.js';
 export { createNodeSandboxProbe } from './sandbox-probe.js';
 export {

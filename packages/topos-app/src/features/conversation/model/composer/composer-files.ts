@@ -1,11 +1,11 @@
 import { sessionFilesOf } from '@/features/conversation/model/session-files.js';
 import { isReferenceableId, type WorkspaceFileRow } from '@/features/workspaces/model/index.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import type { FileEntry } from '@/features/file-sources/model/index.js';
 import type { ComposerFile } from '@/shared/lib/file-picker.js';
 
 export function composerFilesOf(input: {
   readonly workspaceFiles: readonly WorkspaceFileRow[];
-  readonly library: readonly LibraryRow[];
+  readonly files: readonly FileEntry[];
   readonly sessionId: string | null;
 }): readonly ComposerFile[] {
   // **这一行故意不过会话那道门**，理由见文件头。
@@ -17,7 +17,7 @@ export function composerFilesOf(input: {
       name: row.name,
       origin: 'workspace',
     }));
-  const session: ComposerFile[] = sessionFilesOf(input.library, input.sessionId).map((item) => ({
+  const session: ComposerFile[] = sessionFilesOf(input.files, input.sessionId).map((item) => ({
     id: item.id,
     name: item.name,
     origin: 'session',

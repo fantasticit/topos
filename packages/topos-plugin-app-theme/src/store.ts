@@ -29,6 +29,7 @@ import {
   type Palette,
   type ThemeExtras,
 } from './schema.js';
+import { heroMediaForExtension, heroMediaForType } from './hero-media.js';
 
 const OWNER_ONLY = 0o600;
 const THEME_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -290,13 +291,8 @@ function validateStoredSkin(value: unknown): StoredSkin {
 }
 
 function extOfDataUrl(url: string): string {
-  if (url.startsWith('data:image/jpeg') || url.startsWith('data:image/jpg')) {
-    return '.jpg';
-  }
-  if (url.startsWith('data:image/webp')) {
-    return '.webp';
-  }
-  return '.png';
+  const mediaType = /^data:([^;,]+)/iu.exec(url)?.[1] ?? '';
+  return heroMediaForType(mediaType)?.extension ?? '.png';
 }
 
 function decodeDataUrl(url: string): Buffer {
@@ -305,11 +301,6 @@ function decodeDataUrl(url: string): Buffer {
 }
 
 function encodeDataUrl(bytes: Buffer, ext: string): string {
-  let mime = 'image/png';
-  if (ext === '.jpg' || ext === '.jpeg') {
-    mime = 'image/jpeg';
-  } else if (ext === '.webp') {
-    mime = 'image/webp';
-  }
+  const mime = heroMediaForExtension(ext)?.mediaType ?? 'image/png';
   return `data:${mime};base64,${bytes.toString('base64')}`;
 }

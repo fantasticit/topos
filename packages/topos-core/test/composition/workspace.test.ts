@@ -18,7 +18,7 @@ import { dropHome, makeHome } from './support';
  *
  * 工作区层持有两样东西：清单与沙箱边界。后者不是"一个路径字段"——
  * `scope.root` 就是 `SandboxPolicy.workspaceRoot`，全局只此一份事实，
- * 它必须指向 `<wsid>/files`，把日志、清单、技能挡在 agent 可写范围之外。
+ * 它必须指向 `<wsid>/files`，把日志、清单与插件资产挡在 agent 可写范围之外。
  */
 let home = '';
 let runtime: ProcessContext;
@@ -106,10 +106,10 @@ describe('组合根/工作区层：沙箱边界', () => {
     expect(workspace.scope.root).toBe(workspace.scope.paths.files);
   });
 
-  it('清单、技能、会话日志都在边界之外：agent 改不到自己的真相来源', async () => {
+  it('清单、私有资产、会话日志都在边界之外：agent 改不到自己的真相来源', async () => {
     const workspace = await openWorkspaceContext(runtime, { userId: 'u1', workspaceId: 'w1' });
 
-    for (const outside of ['../workspace.json', '../skills', '../sessions']) {
+    for (const outside of ['../workspace.json', '../private-assets', '../sessions']) {
       expect(() => resolveInWorkspace(workspace.scope, outside)).toThrow(WorkspaceBoundaryError);
     }
   });

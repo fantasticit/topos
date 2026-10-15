@@ -1,5 +1,5 @@
 /**
- * **起壳、连上、杀壳，后台服务还在，会话锁没成孤儿。**（`topos-automation` §2.3）
+ * **起壳、连上、杀壳，后台服务还在，会话锁没成孤儿。**
  *
  * ## 为什么这条必须是真进程
  *
@@ -22,7 +22,7 @@
  * ## "锁没成孤儿"在 daemon 化之后是什么意思
  *
  * 从前它的意思是"没有一把活 pid 的锁留在盘上"。现在那把锁**本来就该留着**——写它的
- * 进程正在继续跑定时任务。所以判据换成了三条一起看：锁的持有者是那个后台服务、那个
+ * 进程正在继续跑后台作业。所以判据换成了三条一起看：锁的持有者是那个后台服务、那个
  * pid 活着、**且它还在推进**（心跳与"最后一次成功调度"两个时刻都在窗口内）。
  * 第三条是 §6 那套判据存在的全部理由：pid 活着这件事在这里一个字的分量都没有。
  *
@@ -149,17 +149,14 @@ describe('壳被硬杀之后', () => {
     await waitFor('壳真的没了', () => (isProcessAlive(shellPid) ? undefined : true));
 
     /*
-     * 判据不是"它还在进程表里"，而是"它在壳死掉**之后**又拍了一拍、又推进了一轮"。
+     * 判据不是"它还在进程表里"，而是"它在壳死掉**之后**又拍了一拍"。
      * 前者一个卡死的进程也满足，而那正是 §6 要认的那个形态。
      */
     const before = heartbeatOf(home);
     expect(before).toBeDefined();
-    const after = await waitFor('壳没了之后又推进了一轮', () => {
+    const after = await waitFor('壳没了之后又拍了一拍', () => {
       const now = heartbeatOf(home);
-      return now !== undefined &&
-        before !== undefined &&
-        now.beatEpochMs > before.beatEpochMs &&
-        (now.lastScheduledEpochMs ?? 0) > (before.lastScheduledEpochMs ?? 0)
+      return now !== undefined && before !== undefined && now.beatEpochMs > before.beatEpochMs
         ? now
         : undefined;
     });

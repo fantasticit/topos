@@ -61,6 +61,6 @@ it('一份 SKILL.md 的头与正文逐字不动', () => {
 });
 
 it('引用文法与空行混在一起也不受影响', () => {
-  const source = '@skill{research}\n\n看一下 @file{a1|a.md}\n\n结束';
+  const source = '@guide{research}\n\n看一下 @file{a1|a.md}\n\n结束';
   expect(roundTrip(source)).toBe(source);
 });

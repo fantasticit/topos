@@ -82,9 +82,9 @@ describe('loop/run 轮次与步骤', () => {
     });
 
     const records = await fixture.records();
-    const assistants = records.filter((event) => event.type === 'assistant.message');
+    const modelMessages = records.filter((event) => event.type === 'assistant.message');
     const results = records.filter((event) => event.type === 'tool.result');
-    expect(assistants.map(({ at, durationMs }) => ({ at, durationMs }))).toEqual([
+    expect(modelMessages.map(({ at, durationMs }) => ({ at, durationMs }))).toEqual([
       { at: 1_000, durationMs: 40 },
       { at: 1_065, durationMs: 40 },
     ]);
@@ -464,7 +464,7 @@ describe('loop/run 请求装配', () => {
       modelName: 'test-model',
       tools: [fakeTool({ name: 'Probe' })],
       toolContext: fixture.toolContext,
-      metadata: ['技能：无'],
+      metadata: ['扩展：无'],
       maxOutputTokens: 512,
       events: fixture.sink,
       input: userInput('你好'),
@@ -472,7 +472,7 @@ describe('loop/run 请求装配', () => {
 
     const request = fixture.transport.requests[0];
     expect(request?.tools?.map((tool) => tool.name)).toEqual(['Probe']);
-    expect(request?.metadata).toEqual(['技能：无']);
+    expect(request?.metadata).toEqual(['扩展：无']);
     expect(request?.maxOutputTokens).toBe(512);
   });
 

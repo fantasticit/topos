@@ -19,20 +19,17 @@ import { PROTOCOL_MINOR_VERSION, PROTOCOL_VERSION } from '@/protocol/version';
 import type { EventFrame } from '@/protocol/frames';
 
 const DISPLAY = {
-  title: '已生成 out/cat.png',
-  icon: 'image',
-  tone: 'violet',
+  title: 'Synthetic title',
+  icon: 'fixture',
+  tone: 'neutral',
   initiallyExpanded: false,
-  tag: '生图',
-  summary: '一只坐在窗台上的橘猫',
-  state: '已写入',
+  tag: 'Fixture',
+  summary: 'Synthetic summary',
+  state: 'ready',
   blocks: [
     {
       kind: 'fields' as const,
-      fields: [
-        { key: '落点', value: 'out/cat.png' },
-        { key: '格式', value: 'image/png' },
-      ],
+      fields: [{ key: 'field-a', value: 'value-a' }],
     },
     { kind: 'text' as const, text: '面向用户的普通正文', format: 'prose' as const },
   ],
@@ -66,33 +63,33 @@ function roundTrip(event: EventFrame['event']): Record<string, unknown> {
 describe('插件发一份呈现描述', () => {
   it('对端从逃生舱里拿回的载荷带着插件自己的线上类型与原样的 display', () => {
     const event = extensionDisplayEvent({
-      pluginId: 'topos.vision',
-      name: 'image',
+      pluginId: 'fixture.synthetic',
+      name: 'presented',
       display: DISPLAY,
     });
     const payload = roundTrip(event);
 
-    expect(event.unknownType).toBe('topos.vision.image');
+    expect(event.unknownType).toBe('fixture.synthetic.presented');
     // 载荷自带 `type`：解码器按 `event.type` 判帧，缺了它整帧作废且本端不报错。
-    expect(payload.type).toBe('topos.vision.image');
+    expect(payload.type).toBe('fixture.synthetic.presented');
     expect(payload[PRESENTATION_FIELD]).toEqual(DISPLAY);
   });
 
   it('降级正文给了才写进载荷，没给就没有这个键', () => {
     const withMessage = extensionDisplayEvent({
-      pluginId: 'topos.vision',
-      name: 'image',
+      pluginId: 'fixture.synthetic',
+      name: 'presented',
       display: DISPLAY,
-      message: '已生成并写入 out/cat.png。',
+      message: 'Synthetic fallback',
     });
     const without = extensionDisplayEvent({
-      pluginId: 'topos.vision',
-      name: 'image',
+      pluginId: 'fixture.synthetic',
+      name: 'presented',
       display: DISPLAY,
     });
 
     // 读不出 display 的对端退回一行正文（`transcript-foreign.ts` 取的就是 `message`）。
-    expect(roundTrip(withMessage).message).toBe('已生成并写入 out/cat.png。');
+    expect(roundTrip(withMessage).message).toBe('Synthetic fallback');
     expect(Object.hasOwn(roundTrip(without), 'message')).toBe(false);
   });
 

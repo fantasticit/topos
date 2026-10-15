@@ -76,8 +76,12 @@ function SessionButton(props: {
       data-session-title={props.session.preview ?? props.session.sessionId}
       onClick={props.onClick}
     >
-      <SessionStatus session={props.session} />
-      {props.session.assistantName && <ProviderIcon icon={props.session.assistantIcon} size={18} />}
+      <span className={styles.statusSlot} data-session-status-slot>
+        <SessionStatus session={props.session} />
+      </span>
+      {props.session.presentation?.pinned && (
+        <ProviderIcon icon={props.session.presentation.icon} size={18} />
+      )}
       <span className={styles.rowLabel}>
         <MentionText text={props.session.preview ?? props.session.sessionId} />
       </span>

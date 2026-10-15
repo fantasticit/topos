@@ -1,4 +1,3 @@
-import type { ControlContribution } from '@topos/core/plugin-control';
 import {
   AutomationError,
   deriveMissedRuns,
@@ -28,6 +27,11 @@ import {
 import { ControlError as HostError } from '@topos/core/plugin-control';
 import type { AutomationOwner } from './host-context.js';
 import { asRecord, requiredString } from '@topos/core/plugin-control';
+import { collectDiagnosticsTargets } from './diagnostics/targets.js';
+import { createDiagnostics } from './diagnostics/export.js';
+import { selectionOf } from './diagnostics/selection.js';
+import type { DiagnosticsContext } from './diagnostics/context.js';
+import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
 export const AUTOMATION_METHODS = [
   'automation.list',
@@ -36,6 +40,9 @@ export const AUTOMATION_METHODS = [
   'automation.delete',
   'automation.runs',
   'automation.run',
+  'automation.diagnostics.targets',
+  'automation.diagnostics.export',
+  'automation.diagnostics.reveal-export',
 ] as const;
 
 export type AutomationNextRun =
@@ -271,7 +278,51 @@ export function handleAutomation(
   );
 }
 
-export const automationControl = {
-  methods: AUTOMATION_METHODS,
-  handle: handleAutomation,
-} satisfies ControlContribution<AutomationOwner>;
+function ownerOf(context: PluginControlContext): AutomationOwner {
+  if (context.runtime === undefined || context.userId === undefined) {
+    throw new HostError(
+      'AUTOMATION_RUNTIME_UNAVAILABLE',
+      '当前宿主没有提供定时任务所需的运行时能力，请稍后重试。',
+    );
+  }
+  return { process: context.runtime, userId: context.userId };
+}
+
+function diagnosticsHostOf(context: PluginControlContext): DiagnosticsContext {
+  if (
+    context.runtime === undefined ||
+    context.userId === undefined ||
+    context.diagnostics === undefined ||
+    context.pid === undefined
+  ) {
+    throw new HostError(
+      'AUTOMATION_DIAGNOSTICS_UNAVAILABLE',
+      '当前宿主没有提供诊断信息访问能力，无法完成该操作。请在桌面应用中重试。',
+    );
+  }
+  return {
+    process: context.runtime,
+    userId: context.userId,
+    pid: context.pid,
+    diagnostics: context.diagnostics,
+  };
+}
+
+async function handleAutomationControl(
+  context: PluginControlContext,
+  method: string,
+  params: Record<string, unknown>,
+): Promise<unknown> {
+  if (method === 'automation.diagnostics.targets') {
+    return collectDiagnosticsTargets(diagnosticsHostOf(context));
+  }
+  if (method === 'automation.diagnostics.export') {
+    return createDiagnostics(diagnosticsHostOf(context)).export(selectionOf(params));
+  }
+  if (method === 'automation.diagnostics.reveal-export') {
+    return createDiagnostics(diagnosticsHostOf(context)).reveal();
+  }
+  return handleAutomation(ownerOf(context), method, params);
+}
+
+export const automationControl = controlContribution(AUTOMATION_METHODS, handleAutomationControl);

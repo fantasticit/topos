@@ -114,3 +114,30 @@ describe('唯一的编解码入口', () => {
     expect(callers).toEqual(['codec-pipe.ts']);
   });
 });
+
+describe('插件顶层命令所有权', () => {
+  it('CLI 进程入口具体化通用 Node process platform', () => {
+    const source = readFileSync(path.join(srcRoot, 'cli.ts'), 'utf8');
+
+    expect(source).toContain('createCliProcessPlatform');
+  });
+
+  it('普通运行与持续会话的进程附件都绑定本轮 generation registry', () => {
+    const attachmentBinding =
+      /forPlugin:\s*\(plugin:\s*PluginIdentity\)\s*=>\s*processPlatform\.runs\(\s*plugin,\s*pluginGeneration\.snapshot\.registry\s*\)/u;
+    const sources = ['connect.ts', 'repl-session.ts'].map((file) =>
+      readFileSync(path.join(srcRoot, 'commands', file), 'utf8'),
+    );
+
+    expect(sources.every((source) => attachmentBinding.test(source))).toBe(true);
+  });
+
+  it('CLI 组合根不创建 raw supervisor', () => {
+    const offenders = filesUnder(srcRoot)
+      .map((file) => ({ path: path.relative(packageRoot, file), text: readFileSync(file, 'utf8') }))
+      .filter((file) => /createNodeProcessSupervisor|\bProcessSupervisor\b/u.test(file.text))
+      .map((file) => file.path);
+
+    expect(offenders).toEqual([]);
+  });
+});

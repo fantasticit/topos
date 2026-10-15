@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { ConfigProvider } from 'antd';
-import { ImageArtifactGrid } from '@/features/conversation/ui/transcript/ImageArtifactGrid.js';
+import { ImageFileGrid } from '@/features/conversation/ui/transcript/ImageFileGrid.js';
 import { ThumbnailSourceProvider } from '@/features/conversation/ui/transcript/thumbnail-source.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { antdTheme } from '@/shared/theme/antd-theme';
@@ -44,7 +44,13 @@ function swatch(index: number): string {
 
 const rows: readonly GuiRow[] = NAMES.map(
   (name, index) =>
-    ({ id: `artifact-a${String(index)}`, kind: 'artifact', seq: index + 1, name }) as GuiRow,
+    ({
+      id: `file-a${String(index)}`,
+      fileId: `a${String(index)}`,
+      kind: 'file',
+      seq: index + 1,
+      name,
+    }) as GuiRow,
 );
 
 function Preview() {
@@ -70,7 +76,7 @@ function Preview() {
               bytes: swatch(Number(id.replace('a', ''))),
             })}
           >
-            <ImageArtifactGrid rows={rows} />
+            <ImageFileGrid rows={rows} />
           </ThumbnailSourceProvider>
         </div>
       </div>

@@ -4,13 +4,7 @@
   "description": "OPC One-Person Company Team: a 9-stage co-creation team guiding founders from resource audit to operations review, based on the One-Person Company Methodology",
   "license": "CC-BY-NC-SA-4.0",
   "homepage": "https://github.com/easychen/opc-methodology",
-  "keywords": [
-    "one-person-company",
-    "business-model",
-    "niche",
-    "mvp",
-    "operations-review"
-  ],
+  "keywords": ["one-person-company", "business-model", "niche", "mvp", "operations-review"],
   "expertType": "team",
   "agentName": "opc-team-lead",
   "teamInfo": {
@@ -36,17 +30,6 @@
     "./agents/opc-conversion-designer.md",
     "./agents/opc-asset-strategist.md",
     "./agents/opc-dashboard-reviewer.md"
-  ],
-  "skills": [
-    "./skills/opc-asset-ops",
-    "./skills/opc-business-model-design",
-    "./skills/opc-conversion-loop",
-    "./skills/opc-dashboard-review",
-    "./skills/opc-mvp-designer",
-    "./skills/opc-niche-positioning",
-    "./skills/opc-orchestrator",
-    "./skills/opc-resource-audit",
-    "./skills/opc-value-proposition"
   ],
   "categoryId": "行业咨询",
   "displayName": {
@@ -213,13 +196,28 @@
       "role": "member"
     }
   ],
-  "mcpServices": [
-    {
-      "serverId": "search",
-      "name": "网页检索服务",
-      "toolPatterns": [
-        "mcp__search__*"
+  "extensions": {
+    "@topos/plugin-mcp": {
+      "services": [
+        {
+          "serverId": "search",
+          "name": "网页检索服务",
+          "toolPatterns": ["mcp__search__*"]
+        }
+      ]
+    },
+    "@topos/plugin-skill": {
+      "directories": [
+        "skills/opc-asset-ops",
+        "skills/opc-business-model-design",
+        "skills/opc-conversion-loop",
+        "skills/opc-dashboard-review",
+        "skills/opc-mvp-designer",
+        "skills/opc-niche-positioning",
+        "skills/opc-orchestrator",
+        "skills/opc-resource-audit",
+        "skills/opc-value-proposition"
       ]
     }
-  ]
+  }
 }

@@ -247,8 +247,11 @@ export async function recordExternalCheck(
   docs: DocStore,
   availability: AgentAvailability,
   checkedProfile: AgentProfile,
+  validate?: (() => void) | undefined,
 ): Promise<ExternalAgentConfig> {
   return updateExternalConfig(docs, (config) => {
+    // 调用方的 activation / invocation guard 必须与配置快照在同一写事务中线性化。
+    validate?.();
     // 在同一个配置事务中校验快照和写回，避免检查期间的修改被旧结果覆盖。
     if (
       availability.profileId !== checkedProfile.id ||

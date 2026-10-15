@@ -2,6 +2,44 @@
   "name": "@topos/connector-github",
   "version": "0.0.1",
   "description": "Topos GitHub 外部工具连接器插件",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "GitHub",
+      "description": "连接 GitHub 并提供代码仓库工具。",
+      "defaultEnabled": true,
+      "dependencies": [
+        {
+          "id": "@topos/plugin-mcp",
+          "range": "^0.0.1",
+          "required": true
+        }
+      ],
+      "requires": [
+        "@topos/plugin-mcp"
+      ],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-mcp.connectors"
+        }
+      ]
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -29,7 +67,8 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/plugin-mcp": "workspace:*"
+    "@topos/plugin-mcp": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -41,12 +80,7 @@
     "typescript": "^5.6.2",
     "vitest": "^2.1.2"
   },
-  "toposKernel": {
-    "entry": "dist/index.js",
-    "registers": {
-      "mcpConnectors": [
-        "github"
-      ]
-    }
+  "topos": {
+    "runtimeDependencies": []
   }
 }

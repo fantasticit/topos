@@ -22,7 +22,7 @@ interface FrameEnvelope {
 
 /** 造一帧。**带运行标识**——真帧一律带，帧头是 `runId` 的唯一来源。 */
 function frameAt(runId: string, seq: number): never {
-  return { v: 1, runId, seq, ts: seq, kind: 'event', event: { type: 'run.started' } } as never;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event: { type: 'run.started' } } as never;
 }
 
 function idOf(envelope: FrameEnvelope): string {

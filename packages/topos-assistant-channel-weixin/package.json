@@ -2,11 +2,41 @@
   "name": "@topos/assistant-channel-weixin",
   "version": "0.0.1",
   "description": "微信助理消息通道提供方",
-  "toposKernel": {
-    "entry": "dist/index.js",
-    "registers": {
-      "connectors": [
-        "weixin"
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "微信消息通道",
+      "description": "通过微信接收请求并投递助理回复。",
+      "defaultEnabled": true,
+      "dependencies": [
+        {
+          "id": "@topos/plugin-assistant-channels",
+          "range": "^0.0.1",
+          "required": true
+        }
+      ],
+      "requires": [
+        "@topos/plugin-assistant-channels"
+      ],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-assistant-channels.connectors"
+        }
       ]
     }
   },
@@ -36,7 +66,8 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/plugin-assistant-channels": "workspace:*"
+    "@topos/plugin-assistant-channels": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -47,5 +78,10 @@
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
     "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/plugin-assistant-channels"
+    ]
   }
 }

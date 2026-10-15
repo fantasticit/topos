@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { INPUT_GLYPHS, LAYOUT } from './theme.js';
-import { contextUsage, formatContextUsage } from './usage.js';
+import { windowUsage, formatWindowUsage } from './usage.js';
 import type { UsageSettings } from './usage.js';
 import type { RunSummary } from './types.js';
 
@@ -38,13 +38,13 @@ export interface StatusFacts {
  * 底栏多钉一行位置信息，和输入框抢视线，而且几乎不变，读起来像噪声。
  */
 export function StatusBar({ facts }: { readonly facts: StatusFacts }): ReactElement {
-  const usage = contextUsage(facts.usage, facts.settings);
+  const usage = windowUsage(facts.usage, facts.settings);
   // 与输入框之间留空行：只靠输入框 marginBottom 时，ink 偶发把底栏 Text 贴上去。
   return (
     <Box marginTop={LAYOUT.inputMarginBottom}>
       <Text dimColor>
-        [{facts.modelName === '' ? '（未配置模型）' : facts.modelName}] ·{' '}
-        {formatContextUsage(usage)} · 写入 {facts.writes} 次
+        [{facts.modelName === '' ? '（未配置模型）' : facts.modelName}] · {formatWindowUsage(usage)}{' '}
+        · 写入 {facts.writes} 次
       </Text>
     </Box>
   );
@@ -140,7 +140,7 @@ export interface BannerFacts {
  * ```
  * Topos · 0.1.0
  * model-x · 会话 sess-x
- * ~/work
+ * ~/code
  * ```
  *
  * 分行不是排版偏好。此前这四样事实挤在一行里，八十列的终端上必然折行，而折行处

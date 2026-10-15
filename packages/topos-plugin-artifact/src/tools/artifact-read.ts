@@ -40,9 +40,9 @@ function codeOf(error: unknown): ToolErrorCode {
     return 'read-failed';
   }
   if (error.code === 'ARTIFACT_CLEANED') {
-    return 'artifact-cleaned';
+    return 'resource-removed';
   }
-  return error.code === 'ARTIFACT_NOT_FOUND' ? 'artifact-not-found' : 'invalid-input';
+  return error.code === 'ARTIFACT_NOT_FOUND' ? 'resource-not-found' : 'invalid-input';
 }
 
 export interface ArtifactReadToolOptions {
@@ -55,6 +55,7 @@ export function createArtifactReadTool(options: ArtifactReadToolOptions): Tool {
       '按标识把资料库里的产物取回当前工作区。取回后它就是一个普通文件，读它改它都不会' +
       '影响资料库里那份快照。产物已过期清理时会明确说出来——那与「标识不存在」是两码事。',
     inputSchema: SCHEMA,
+    kind: 'write',
     name: ARTIFACT_READ_TOOL_NAME,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       const id = stringField(input, 'id');
@@ -70,7 +71,7 @@ export function createArtifactReadTool(options: ArtifactReadToolOptions): Tool {
           // 先查再取：这样「已清理」与「不存在」各自有自己的说法，
           // 而不是被一句笼统的「读取失败」抹平。
           return toolFailure(
-            lookup.kind === 'cleaned' ? 'artifact-cleaned' : 'artifact-not-found',
+            lookup.kind === 'cleaned' ? 'resource-removed' : 'resource-not-found',
             explainLookup(lookup),
           );
         }

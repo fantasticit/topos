@@ -2,13 +2,45 @@
 # 显式登记的文件运行精确用例；其余改动保留所属包脚本及覆盖率棘轮。
 # 产线改动还会补生产构建、运行时反向依赖与跨包源码审计。
 # husky 接管了 core.hooksPath，`git lfs install` 装的钩子不会生效，LFS 对象要在末尾由这里上传；
-# 漏掉这一步，远端只收到指针、收不到文件。缺 git-lfs 放在最前面检查，免得门禁跑完才失败。
-if ! command -v git-lfs >/dev/null 2>&1; then
-  echo "本仓库的桌宠图集由 Git LFS 管理，但未找到 git-lfs。请先安装 git-lfs 并执行 git lfs install，再推送。" >&2
-  exit 2
-fi
+# 漏掉这一步，远端只收到指针、收不到文件。
+#
+# **只在真的有 LFS 内容时才要 git-lfs**：当前检出有 LFS 跟踪文件，或待推提交里有一笔的
+# `.gitattributes` 声明了 `filter=lfs`（历史分支上的旧图集）。两者都没有就跳过检查与上传，
+# 不要求安装。判定只用 git 自己（`attr:` 路径规格与 `cat-file`），不依赖 git-lfs 在不在。
+# 需要时缺 git-lfs 放在门禁之前检查，免得门禁跑完才失败。
 
 # 标准输入里是本次要推送的引用，只能读一次：先存下来，门禁与 git-lfs 各拿一份原样的。
 refs=$(cat)
+
+lfs_needed() {
+  if [ -n "$(git ls-files ':(attr:filter=lfs)' 2>/dev/null)" ]; then
+    return 0
+  fi
+  printf '%s\n' "$refs" | while read -r _ local_sha _ _; do
+    case "$local_sha" in
+      '' | *[!0]*) ;;
+      *) continue ;;
+    esac
+    [ -n "$local_sha" ] || continue
+    for commit in $(git rev-list "$local_sha" --not --remotes 2>/dev/null); do
+      if git cat-file -p "$commit:.gitattributes" 2>/dev/null | grep -q 'filter=lfs'; then
+        echo lfs
+        break
+      fi
+    done
+  done | grep -q lfs
+}
+
+needs_lfs=0
+if lfs_needed; then
+  needs_lfs=1
+  if ! command -v git-lfs >/dev/null 2>&1; then
+    echo "待推送的内容含 Git LFS 管理的文件，但未找到 git-lfs。请先安装 git-lfs 并执行 git lfs install，再推送。" >&2
+    exit 2
+  fi
+fi
+
 printf '%s\n' "$refs" | node tools/pre-push.mjs "$@" || exit $?
-printf '%s\n' "$refs" | git lfs pre-push "$@"
+if [ "$needs_lfs" = 1 ]; then
+  printf '%s\n' "$refs" | git lfs pre-push "$@"
+fi

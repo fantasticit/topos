@@ -204,6 +204,11 @@ const CALL_SITES: readonly CallSite[] = sourceRoots()
   .flatMap((root) => typeScriptFilesIn(root))
   .flatMap((file) => callSitesIn(file))
   .sort((left, right) => `${left.at}:${left.line}`.localeCompare(`${right.at}:${right.line}`));
+const CHILD_PROCESS_FILES = sourceRoots()
+  .flatMap((root) => typeScriptFilesIn(root))
+  .filter((file) => importedNames(readFileSync(file, 'utf8')).size > 0)
+  .map((file) => path.relative(PACKAGES_DIR, file).split(path.sep).join('/'))
+  .sort();
 
 describe('Windows 上不弹控制台窗口', () => {
   it('每一处起子进程的调用要么带 windowsHide: true，要么在紧邻注释里写明为什么不需要', () => {
@@ -224,24 +229,13 @@ describe('Windows 上不弹控制台窗口', () => {
    *
    * `reveal.ts` 是唯一走「注释豁免」的一处，也一并钉住：豁免多出第二处时要有人看见。
    */
-  it('扫描器真的扫到了每一处，且注释豁免只有说得出理由的那一处', () => {
+  it('扫描器覆盖每个直接使用子进程的源码文件，且注释豁免只有一处', () => {
     const byFile: Record<string, Verdict[]> = {};
     for (const site of CALL_SITES) {
       (byFile[site.at] ??= []).push(site.verdict);
     }
 
-    expect(byFile).toEqual({
-      // `topos daemon start` 拉起的是后台服务本身，而它可能由 Windows 的计划任务
-      // （开机自启）执行——那条路上父进程可能没有控制台，系统会给它分配一个。
-      'topos-cli/src/commands/daemon.ts': ['windowsHide'],
-      'topos-cli/src/transport/stdio.ts': ['windowsHide'],
-      'topos-core/src/node/process-runner.ts': ['windowsHide'],
-      'topos-core/src/node/sandbox-probe.ts': ['windowsHide'],
-      'topos-connector-feishu/src/process.ts': ['windowsHide'],
-      'topos-connector-tencent-meeting/src/process.ts': ['windowsHide'],
-      'topos-host/src/reveal.ts': ['documented'],
-      'topos-plugin-external-agent/src/node/supervisor.ts': ['windowsHide'],
-      'topos-plugin-skill/src/install.ts': ['windowsHide'],
-    });
+    expect(Object.keys(byFile).sort()).toEqual(CHILD_PROCESS_FILES);
+    expect(CALL_SITES.filter((site) => site.verdict === 'documented')).toHaveLength(1);
   });
 });

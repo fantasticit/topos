@@ -40,44 +40,6 @@ it('审批边界留在内容列内，折叠标题上下留白相等', async () =
     await p.close();
   }
 });
-it('窄窗口授权与成功弹窗的标题和操作留在视口内', async () => {
-  const p = await browser.newPage({ viewport: { width: 430, height: 600 } });
-  try {
-    for (const view of ['auth', 'ready']) {
-      await p.goto(`${baseUrl}test/desktop-ux-preview.html?view=${view}`);
-      await p.locator('.ant-modal-footer').waitFor();
-      const box = await p.locator('.ant-modal-container').boundingBox();
-      expect(box!.x).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(430);
-      expect(box!.y).toBeGreaterThanOrEqual(0);
-      expect(box!.y + box!.height).toBeLessThanOrEqual(600);
-    }
-  } finally {
-    await p.close();
-  }
-});
-
-it('删除确认在触发按钮旁，取消不删除，确认才删除', async () => {
-  const p = await browser.newPage({ viewport: { width: 900, height: 750 } });
-  try {
-    await p.goto(`${baseUrl}test/desktop-ux-preview.html?view=manage`);
-    const trigger = p.getByRole('button', { name: '删除连接', exact: true });
-    await trigger.click();
-    const popup = p.locator('.ant-popover-content');
-    await popup.waitFor({ state: 'visible' });
-    const anchor = await trigger.boundingBox();
-    const box = await popup.boundingBox();
-    expect(Math.abs(box!.y - anchor!.y)).toBeLessThan(180);
-    await p.getByRole('button', { name: /取\s*消/, exact: true }).click();
-    expect(await p.locator('body').getAttribute('data-removed')).toBeNull();
-    await trigger.click();
-    await p.getByRole('button', { name: '确认删除', exact: true }).click();
-    expect(await p.locator('body').getAttribute('data-removed')).toBe('true');
-  } finally {
-    await p.close();
-  }
-});
-
 it('长命令待审批、提交及展开历史均不超出转录列', async () => {
   const p = await browser.newPage({ viewport: { width: 430, height: 850 } });
   try {

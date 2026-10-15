@@ -53,12 +53,16 @@
       "en": "Repurpose existing content for 5 social media platforms"
     }
   ],
-  "skills": [
-    "./skills/anti-distill",
-    "./skills/humanizer",
-    "./skills/minimax-docx",
-    "./skills/novel-writer",
-    "./skills/novel-writing"
-  ],
-  "avatar": "avatars/expert.png"
+  "avatar": "avatars/expert.png",
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": [
+        "skills/anti-distill",
+        "skills/humanizer",
+        "skills/minimax-docx",
+        "skills/novel-writer",
+        "skills/novel-writing"
+      ]
+    }
+  }
 }

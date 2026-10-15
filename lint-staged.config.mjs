@@ -24,10 +24,14 @@ const dropVendored = (files) =>
 /**
  * 评测夹具里故意损坏的文件，prettier 解析不了；显式路径也不会走 .prettierignore。
  * 生成的技能入口也在此剔除：它的唯一写者是 `skills:sync`，格式化会让 `skills:check` 永远不过。
+ * 锁文件由 pnpm 序列化；Prettier 会把它全量展开，制造数千行无语义差异。
  */
 const dropUnformattable = (files) =>
   dropVendored(files).filter(
-    (f) => !f.endsWith('/eval/fixtures/c07-fix-json/broken.json') && !isGeneratedSkillEntry(f),
+    (f) =>
+      !f.endsWith('/eval/fixtures/c07-fix-json/broken.json') &&
+      !f.endsWith('/pnpm-lock.yaml') &&
+      !isGeneratedSkillEntry(f),
   );
 
 const BATCH = 40;

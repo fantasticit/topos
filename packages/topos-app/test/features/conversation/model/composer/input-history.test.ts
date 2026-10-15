@@ -23,9 +23,9 @@ describe('inputHistoryOf', () => {
     const rows: GuiRow[] = [
       user('u1', '第一句'),
       { id: 'a1', kind: 'text', role: 'assistant', frozen: true, seq: 2, text: '回答' },
-      user('u2', '第二句 @skill{research}'),
+      user('u2', '第二句 @expert{researcher}'),
     ];
-    expect(inputHistoryOf(rows)).toEqual(['第一句', '第二句 @skill{research}']);
+    expect(inputHistoryOf(rows)).toEqual(['第一句', '第二句 @expert{researcher}']);
   });
 
   it('空白的不算，连着重复的只留一条', () => {

@@ -21,6 +21,8 @@ import { createTicketBook, type TicketBook } from './ticket.js';
 import { TOKEN_HEADER, TOKEN_QUERY } from './types.js';
 import { tokensEqual } from './token.js';
 import { attachWs, completeHandshake, type WsSocket } from './ws.js';
+import { servePluginSurface } from './plugin-surface.js';
+import { createPluginTopicSession } from './plugin-topic-session.js';
 
 export interface ListenOptions {
   readonly host: ToposHost;
@@ -100,7 +102,7 @@ function isLoopback(address: string): boolean {
  *
  * daemon 化之后本进程多半由 launchd / systemd 拉起，而它们对 stdout 的处置是
  * **重定向进一个日志文件或系统日志**。于是那把控制面全部方法的令牌
- * （`session.submit` / `model.channel.upsert` / **`plugin.kernel.approve`**）会以明文长期躺在
+ * （`session.submit` / `model.channel.upsert`）会以明文长期躺在
  * 一份没人管权限、也没人轮转的文件里——这比 §4 刚刚修掉的那个洞更坏：`daemon.json`
  * 至少是 0600、至少是一次性的、至少兑掉就没了。**在同一次改动里一边堵一个洞一边开
  * 一个更大的，等于没改。**
@@ -133,10 +135,7 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
      * `bootstrap-credential.ts`，判据在内存里（盘上那份只是副本，自己往文件里塞一份
      * 是兑不过去的）。
      */
-    if (serveBootstrap(options.bootstrap?.(), liveClients, request, response, url)) {
-      return;
-    }
-    if (serveHtmlPreview(options.host, request, response, url)) {
+    if (servePublicHttp(options, liveClients, request, response, url)) {
       return;
     }
     /*
@@ -296,6 +295,26 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
   });
 }
 
+function servePublicHttp(
+  options: ListenOptions,
+  liveClients: () => number,
+  request: IncomingMessage,
+  response: ServerResponse,
+  url: URL,
+): boolean {
+  if (serveBootstrap(options.bootstrap?.(), liveClients, request, response, url)) {
+    return true;
+  }
+  if (serveHtmlPreview(options.host, request, response, url)) {
+    return true;
+  }
+  if (!url.pathname.startsWith('/plugin-surface/')) {
+    return false;
+  }
+  void servePluginSurface(options.host, request, response, url);
+  return true;
+}
+
 /**
  * 这次请求是不是在兑引导凭据；是就当场答完，返回 `true`。
  *
@@ -444,6 +463,11 @@ function wrap(options: WrapOptions): ListeningHost {
 }
 
 function attachControl(host: ToposHost, socket: Duplex): void {
+  // 连接断开即中止：在途 plugin.call 的 control 据此停下有界等待，不在没人收结果的连接上空等。
+  const disconnected = new AbortController();
+  socket.once('close', () => {
+    disconnected.abort(new Error('控制面连接已断开'));
+  });
   const ws = attachWs(
     socket,
     async (text) => {
@@ -460,7 +484,7 @@ function attachControl(host: ToposHost, socket: Duplex): void {
         );
         return;
       }
-      const response = await dispatchControl(host, raw);
+      const response = await dispatchControl(host, raw, disconnected.signal);
       ws.send(JSON.stringify(response));
     },
     /*
@@ -504,6 +528,9 @@ function attachAgent(host: ToposHost, socket: Duplex): void {
     box.socket?.send(JSON.stringify(envelope));
   };
   const stop = host.onEnvelope(listener);
+  const topics = createPluginTopicSession(host, (frame) => {
+    box.socket?.send(JSON.stringify(frame));
+  });
   box.socket = attachWs(
     socket,
     async (text) => {
@@ -511,6 +538,9 @@ function attachAgent(host: ToposHost, socket: Duplex): void {
       try {
         raw = JSON.parse(text);
       } catch {
+        return;
+      }
+      if (topics.handle(raw)) {
         return;
       }
       const envelope = parseEnvelope(raw);
@@ -539,7 +569,12 @@ function attachAgent(host: ToposHost, socket: Duplex): void {
       );
     },
   );
-  socket.on('close', stop);
+  socket.on('close', () => {
+    stop();
+    void topics.close().catch((error: unknown) => {
+      process.stderr.write(`[agent] 关闭插件主题订阅失败：${String(error)}\n`);
+    });
+  });
 }
 
 export function boundAddresses(server: Server): readonly string[] {

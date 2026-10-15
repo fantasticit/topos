@@ -14,8 +14,10 @@ export default defineConfig({
     alias: {
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
+      '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
+      '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
       /*
        * **仅供用例**：core 的包内路径。
@@ -33,7 +35,8 @@ export default defineConfig({
   test: {
     globals: false,
     environment: 'node',
-    include: ['test/**/*.test.ts'],
+    include: ['test/**/*.test.{ts,tsx}'],
+    exclude: ['test/**/*.browser.test.ts'],
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',
@@ -52,6 +55,8 @@ export default defineConfig({
          * 自己那两个桶是同一条理由。
          */
         'src/index.ts',
+        // 浏览器界面有自己的纯模型用例与宿主集成用例，不混进 Node 运行时的覆盖率棘轮。
+        'src/surface/**',
       ],
       // 棘轮下限：设在当前基线下方留少量冗余。只允许上调。
       thresholds: { statements: 95, branches: 90, functions: 95, lines: 95 },

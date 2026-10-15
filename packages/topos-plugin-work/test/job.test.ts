@@ -37,18 +37,21 @@ function jobItem(id: string, command: string): WorkItem {
     assignee: { kind: 'job', command },
     origin: { kind: 'model' },
     lifecycleId: 'life-1',
+    attempt: 1,
   };
 }
 
 interface Harness {
   readonly manager: JobManager;
   readonly outcomes: JobOutcome[];
+  readonly attempts: WorkItem[];
 }
 
 function makeManager(options: { outputLimit?: number } = {}): Harness {
   const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'topos-job-')));
   roots.push(root);
   const outcomes: JobOutcome[] = [];
+  const attempts: WorkItem[] = [];
   const created = createJobManager({
     shell: ['/bin/sh', '-c'],
     runner: createNodeProcessRunner(),
@@ -58,12 +61,13 @@ function makeManager(options: { outputLimit?: number } = {}): Harness {
     env: { PATH: process.env.PATH ?? '' },
     timeoutMs: 20_000,
     ...(options.outputLimit === undefined ? {} : { outputLimit: options.outputLimit }),
-    onFinished: (outcome) => {
+    onFinished: (outcome, attempt) => {
       outcomes.push(outcome);
+      attempts.push(attempt);
     },
   });
   manager = created;
-  return { manager: created, outcomes };
+  return { manager: created, outcomes, attempts };
 }
 
 /** 等到收场回调到手为止。轮询而不是定时：定时器写出来的用例在慢机器上会假红。 */
@@ -92,13 +96,15 @@ describe('后台作业：起得来、数得清', () => {
 
   it('跑完之后从枚举里消失，且带回退出码', async () => {
     const harness = makeManager();
+    const attempt = jobItem('w1', `${process.execPath} -e "process.stdout.write('done')"`);
 
-    harness.manager.start(jobItem('w1', `${process.execPath} -e "process.stdout.write('done')"`));
+    harness.manager.start(attempt);
     await waitForOutcome(harness.outcomes);
 
     expect(harness.outcomes[0]?.status).toBe('done');
     expect(harness.outcomes[0]?.exitCode).toBe(0);
     expect(harness.outcomes[0]?.output).toContain('done');
+    expect(harness.attempts).toEqual([attempt]);
     expect(harness.manager.list()).toEqual([]);
   });
 
@@ -111,14 +117,31 @@ describe('后台作业：起得来、数得清', () => {
     expect(() => harness.manager.start(item)).toThrow(/已经有一个作业/);
     harness.manager.cancelAll();
   });
+
+  it('活跃判据同时匹配工作项标识、运行时持有者与完整作业指派', () => {
+    const harness = makeManager();
+    const running = jobItem('w1', `${process.execPath} -e "setTimeout(()=>{},1500)"`);
+    harness.manager.start(running);
+
+    expect(harness.manager.isRunning(running)).toBe(true);
+    expect(
+      harness.manager.isRunning(jobItem('w1', `${process.execPath} -e "process.exit()"`)),
+    ).toBe(false);
+    expect(harness.manager.isRunning({ ...running, lifecycleId: 'life-2' })).toBe(false);
+    expect(harness.manager.isRunning({ ...running, attempt: (running.attempt ?? 0) + 1 })).toBe(
+      false,
+    );
+    harness.manager.cancelAll();
+  });
 });
 
 describe('后台作业：杀得掉', () => {
   it('取消之后进程真的结束了，且结局记的是"已取消"而不是"失败"', async () => {
     const harness = makeManager();
-    harness.manager.start(jobItem('w1', `${process.execPath} -e "setTimeout(()=>{},30000)"`));
+    const item = jobItem('w1', `${process.execPath} -e "setTimeout(()=>{},30000)"`);
+    harness.manager.start(item);
 
-    expect(harness.manager.cancel('w1')).toBe(true);
+    expect(harness.manager.cancel(item)).toBe(true);
     await waitForOutcome(harness.outcomes);
 
     // 被叫停不是一次失败：记成失败会让重试策略、失败预算与人的判断全建在假事实上。
@@ -130,7 +153,22 @@ describe('后台作业：杀得掉', () => {
   it('取消一个没在跑的作业如实返回 false，不抛异常', () => {
     const harness = makeManager();
 
-    expect(harness.manager.cancel('不存在')).toBe(false);
+    expect(harness.manager.cancel(jobItem('不存在', 'true'))).toBe(false);
+  });
+
+  it('同标识的伪指派或伪持有者不能取消在飞的旧作业', async () => {
+    const harness = makeManager();
+    const running = jobItem('w1', `${process.execPath} -e "setTimeout(()=>{},30000)"`);
+    harness.manager.start(running);
+
+    expect(harness.manager.cancel(jobItem('w1', 'printf forged'))).toBe(false);
+    expect(harness.manager.cancel({ ...running, lifecycleId: 'life-2' })).toBe(false);
+    expect(harness.manager.cancel({ ...running, attempt: (running.attempt ?? 0) + 1 })).toBe(false);
+    expect(harness.manager.isRunning(running)).toBe(true);
+    expect(harness.manager.cancel(running)).toBe(true);
+    await waitForOutcome(harness.outcomes);
+
+    expect(harness.outcomes[0]?.status).toBe('cancelled');
   });
 });
 

@@ -371,7 +371,7 @@ describe('推送涉及的测试范围', () => {
   test('测试夹具里的 Markdown 仍按测试文件处理', () => {
     expect(
       affectedWorkspaceNames(
-        ['packages/topos-core/test/node/fixtures/kernel-plugin-smoke/prompts/smoke-usage.md'],
+        ['packages/topos-core/test/prompt/fixtures/sample-section.md'],
         workspaces,
       ),
     ).toEqual(['@topos/core']);
@@ -576,67 +576,6 @@ describe('推送涉及的测试范围', () => {
     );
   });
 
-  test('桌宠组件与光效样式变化只运行桌宠行为用例', () => {
-    const actual = repositoryWorkspaces();
-    const files = [
-      'packages/topos-app/src/features/conversation/ui/composer/DesktopPet.tsx',
-      'packages/topos-app/src/features/conversation/ui/composer/desktop-pet.module.css',
-    ];
-    const affected = affectedWorkspaceNames(files, actual);
-    const plans = testPlansForChanges(files, affected, actual, true);
-
-    expect(plans).toContainEqual({
-      script: 'test:files',
-      packages: ['@topos/app'],
-      tests: [
-        'test/features/conversation/ui/composer/desktop-pet.test.tsx',
-        'test/package/module-boundaries.test.ts',
-      ],
-    });
-    expect(longCoverageScopeProblem(files, actual)).toBeNull();
-  });
-
-  test('桌宠编排器、片段播放器和减少动态偏好运行精确行为回归', () => {
-    const actual = repositoryWorkspaces();
-    const files = [
-      'packages/topos-app/src/features/conversation/ui/composer/pet-director.ts',
-      'packages/topos-app/src/features/conversation/ui/composer/pet-clip-player.ts',
-      'packages/topos-app/src/shared/ui/use-prefers-reduced-motion.ts',
-    ];
-    const affected = affectedWorkspaceNames(files, actual);
-    const plans = testPlansForChanges(files, affected, actual, true);
-
-    expect(plans).toContainEqual({
-      script: 'test:files',
-      packages: ['@topos/app'],
-      tests: [
-        'test/features/conversation/ui/composer/desktop-pet.test.tsx',
-        'test/features/conversation/ui/composer/pet-clip-player.test.ts',
-        'test/features/conversation/ui/composer/pet-director.test.ts',
-        'test/package/module-boundaries.test.ts',
-      ],
-    });
-    expect(longCoverageScopeProblem(files, actual)).toBeNull();
-  });
-
-  test('独立桌宠桥变化运行退出、恢复与组件行为用例', () => {
-    const actual = repositoryWorkspaces();
-    const files = ['packages/topos-app/src/platform/desktop/standalone-pet-window.ts'];
-    const affected = affectedWorkspaceNames(files, actual);
-    const plans = testPlansForChanges(files, affected, actual, true);
-
-    expect(plans).toContainEqual({
-      script: 'test:files',
-      packages: ['@topos/app'],
-      tests: [
-        'test/features/conversation/ui/composer/standalone-desktop-pet.test.tsx',
-        'test/package/module-boundaries.test.ts',
-        'test/platform/desktop/standalone-pet-window.test.ts',
-      ],
-    });
-    expect(longCoverageScopeProblem(files, actual)).toBeNull();
-  });
-
   test('文件栏分栏变化运行组件、接线和真实浏览器布局用例', () => {
     const actual = repositoryWorkspaces();
     const files = [
@@ -666,8 +605,7 @@ describe('推送涉及的测试范围', () => {
   test('删除控件变化只运行三份删除行为用例，不跑界面整包覆盖率', () => {
     const actual = repositoryWorkspaces();
     const files = [
-      'packages/topos-app/src/features/capabilities/ui/KernelPluginRemove.tsx',
-      'packages/topos-app/src/features/capabilities/ui/kernel-plugin-pane.module.css',
+      'packages/topos-app/src/shared/ui/RemoveControl.tsx',
       'packages/topos-app/src/shared/ui/remove-control.module.css',
     ];
     const affected = affectedWorkspaceNames(files, actual);
@@ -678,7 +616,6 @@ describe('推送涉及的测试范围', () => {
       packages: ['@topos/app'],
       tests: [
         'test/integration/asset-remove.test.tsx',
-        'test/features/capabilities/ui/kernel-plugin-revoke.test.tsx',
         'test/integration/summon-catalog-pane.test.tsx',
         'test/package/module-boundaries.test.ts',
       ].sort(),
@@ -859,7 +796,7 @@ describe('推送涉及的测试范围', () => {
   test('专项文件与未登记配置同时变化时回退到所属包全量', () => {
     const actual = repositoryWorkspaces();
     const files = [
-      'packages/topos-app/src/features/capabilities/ui/KernelPluginRemove.tsx',
+      'packages/topos-app/src/shared/ui/RemoveControl.tsx',
       'packages/topos-app/vitest.config.ts',
     ];
     const affected = affectedWorkspaceNames(files, actual);
@@ -932,7 +869,7 @@ describe('推送涉及的测试范围', () => {
       pnpmArgsForPlan({
         script: 'test:files',
         packages: ['@topos/app'],
-        tests: ['test/features/capabilities/ui/kernel-plugin-revoke.test.tsx'],
+        tests: ['test/integration/asset-remove.test.tsx'],
       }),
     ).toEqual([
       '--filter',
@@ -940,7 +877,7 @@ describe('推送涉及的测试范围', () => {
       'exec',
       'vitest',
       'run',
-      'test/features/capabilities/ui/kernel-plugin-revoke.test.tsx',
+      'test/integration/asset-remove.test.tsx',
     ]);
   });
 
@@ -1037,7 +974,6 @@ describe('推送涉及的测试范围', () => {
       tests: [
         'test/shared/lib/tool-labels.test.ts',
         'test/shared/lib/plugin-display-vocabulary.test.ts',
-        'test/features/capabilities/ui/kernel-plugin-registers-parity.test.ts',
         'test/integration/user-stop-reason-single-source.test.ts',
         'test/integration/vite-plugin-host.test.ts',
       ],
@@ -1065,7 +1001,7 @@ describe('推送涉及的测试范围', () => {
     const actual = repositoryWorkspaces();
     const files = [
       'packages/topos-core/src/session/types.ts',
-      'packages/topos-app/src/features/capabilities/ui/KernelPluginRemove.tsx',
+      'packages/topos-app/src/shared/ui/RemoveControl.tsx',
     ];
     const affected = affectedWorkspaceNames(files, actual);
     const plans = testPlansForChanges(files, affected, actual, true);
@@ -1083,8 +1019,10 @@ describe('推送涉及的测试范围', () => {
   test('产线包变化会运行通过开发依赖导入它的跨包集成测试', () => {
     const actual = repositoryWorkspaces();
 
-    expect(affectedWorkspaceNames(['packages/topos-plugin-memory/src/store.ts'], actual)).toContain(
-      '@topos/plugin-context',
+    // 样本：验收包只经 devDependencies 引用技能插件（它没有任何生产依赖），
+    // 因此技能插件变化能扩散到验收包，只可能来自开发依赖这条边。
+    expect(affectedWorkspaceNames(['packages/topos-plugin-skill/src/tool.ts'], actual)).toContain(
+      '@topos/plugin-acceptance',
     );
   });
 
@@ -1345,37 +1283,70 @@ describe('pre-push 输入', () => {
    * 钩子本身是 POSIX sh，逻辑在 macOS / Linux 上验证。
    */
   describe.skipIf(process.platform === 'win32')('Husky 生产入口', () => {
-    const REFS =
-      'refs/heads/feat 1111111111111111111111111111111111111111 refs/heads/feat 2222222222222222222222222222222222222222';
+    type LfsContent = 'none' | 'tracked' | 'history';
+
+    /** 合成仓库：`tracked` 当前检出有 LFS 跟踪文件；`history` 只有更早一笔提交声明过 LFS。 */
+    function syntheticRepository(root: string, content: LfsContent): string {
+      const repo = path.join(root, 'repo');
+      mkdirSync(repo);
+      runGit(repo, 'init', '--quiet', '--initial-branch=main');
+      runGit(repo, 'config', 'user.name', 'Topos Test');
+      runGit(repo, 'config', 'user.email', 'tester@localhost');
+      if (content !== 'none') {
+        writeFileSync(
+          path.join(repo, '.gitattributes'),
+          '*.bin filter=lfs diff=lfs merge=lfs -text\n',
+        );
+        writeFileSync(path.join(repo, 'atlas.bin'), 'version https://git-lfs.github.com/spec/v1\n');
+        runGit(repo, 'add', '.');
+        runGit(repo, 'commit', '--quiet', '-m', '带 LFS 规则');
+      }
+      if (content === 'history') {
+        runGit(repo, 'rm', '--quiet', '.gitattributes', 'atlas.bin');
+      }
+      writeFileSync(path.join(repo, 'readme.md'), '说明\n');
+      runGit(repo, 'add', '.');
+      runGit(repo, 'commit', '--quiet', '-m', '普通提交');
+      return repo;
+    }
 
     /**
-     * 以假的 node / git / git-lfs 真正执行钩子，记录各自收到的参数与标准输入。PATH 只含临时
-     * 目录（外加钩子要用的 cat），机器上真实安装的 git-lfs（例如 apt 装在 /usr/bin）不会被看见。
+     * 在合成仓库里以假的 node / git-lfs 与真的 git 执行钩子，记录 node 与 git-lfs 收到的参数与标准输入。
+     * PATH 只含临时目录，git 用绝对路径软链进去；机器上真实安装的 git-lfs 不会被看见。
+     * 合成仓库经 `runGit`（剥掉 GIT_* 环境）建立，钩子进程的环境也只给 PATH 与 HOME。
      */
-    function runHook(options: { readonly gateExit?: number; readonly withLfs?: boolean }) {
+    function runHook(options: {
+      readonly content: LfsContent;
+      readonly gateExit?: number;
+      readonly withLfs?: boolean;
+    }) {
       const dir = mkdtempSync(path.join(tmpdir(), 'topos-pre-push-hook-'));
       try {
+        const repo = syntheticRepository(dir, options.content);
+        const head = runGit(repo, 'rev-parse', 'HEAD');
+        const refs = `refs/heads/feat ${head} refs/heads/feat ${'0'.repeat(40)}`;
         const bin = path.join(dir, 'bin');
         mkdirSync(bin);
         const recorder = (name: string, exit: number) =>
           `#!/bin/sh\nprintf '%s\\n' "$*" > "${dir}/${name}.args"\ncat > "${dir}/${name}.stdin"\nexit ${exit}\n`;
-        const tools: Array<[string, string]> = [
-          ['node', recorder('node', options.gateExit ?? 0)],
-          ['git', recorder('git', 0)],
-        ];
+        const tools: Array<[string, string]> = [['node', recorder('node', options.gateExit ?? 0)]];
         if (options.withLfs !== false) {
-          tools.push(['git-lfs', '#!/bin/sh\nexit 0\n']);
+          tools.push(['git-lfs', recorder('git-lfs', 0)]);
         }
         for (const [name, body] of tools) {
           writeFileSync(path.join(bin, name), body);
           chmodSync(path.join(bin, name), 0o755);
         }
-        const cat = execFileSync('/bin/sh', ['-c', 'command -v cat'], { encoding: 'utf8' }).trim();
-        symlinkSync(cat, path.join(bin, 'cat'));
+        for (const name of ['cat', 'git', 'grep']) {
+          const real = execFileSync('/bin/sh', ['-c', `command -v ${name}`], {
+            encoding: 'utf8',
+          }).trim();
+          symlinkSync(real, path.join(bin, name));
+        }
         const result = spawnSync(
           '/bin/sh',
           ['-e', path.join(repoRoot, '.husky/pre-push'), 'origin', 'https://127.0.0.1/topos.git'],
-          { input: `${REFS}\n`, env: { PATH: bin }, encoding: 'utf8' },
+          { cwd: repo, input: `${refs}\n`, env: { PATH: bin, HOME: dir }, encoding: 'utf8' },
         );
         const read = (file: string) => {
           try {
@@ -1385,41 +1356,56 @@ describe('pre-push 输入', () => {
           }
         };
         return {
+          refs,
           status: result.status,
           gate: { args: read('node.args'), stdin: read('node.stdin') },
-          lfs: { args: read('git.args'), stdin: read('git.stdin') },
+          lfs: { args: read('git-lfs.args'), stdin: read('git-lfs.stdin') },
         };
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
     }
 
-    test('推送门禁与 git-lfs 依次拿到同一份远端参数与原样的待推 ref', () => {
-      const run = runHook({});
+    test('有 LFS 跟踪文件时推送门禁与 git-lfs 依次拿到同一份远端参数与原样的待推 ref', () => {
+      const run = runHook({ content: 'tracked' });
 
       expect(run.status).toBe(0);
       expect(run.gate).toEqual({
         args: 'tools/pre-push.mjs origin https://127.0.0.1/topos.git\n',
-        stdin: `${REFS}\n`,
+        stdin: `${run.refs}\n`,
       });
       expect(run.lfs).toEqual({
-        args: 'lfs pre-push origin https://127.0.0.1/topos.git\n',
-        stdin: `${REFS}\n`,
+        args: 'pre-push origin https://127.0.0.1/topos.git\n',
+        stdin: `${run.refs}\n`,
       });
     });
 
     test('推送门禁失败时原样返回失败码，且不上传 LFS 对象', () => {
-      const run = runHook({ gateExit: 3 });
+      const run = runHook({ content: 'tracked', gateExit: 3 });
 
       expect(run.status).toBe(3);
       expect(run.lfs.args).toBeUndefined();
     });
 
-    test('未安装 git-lfs 时在门禁之前就阻止推送，而不是只推指针', () => {
-      const run = runHook({ withLfs: false });
+    test('有 LFS 跟踪文件而未安装 git-lfs 时在门禁之前就阻止推送，而不是只推指针', () => {
+      const run = runHook({ content: 'tracked', withLfs: false });
 
       expect(run.status).not.toBe(0);
       expect(run.gate.args).toBeUndefined();
+    });
+
+    test('只有待推历史里声明过 LFS 时，同样要求 git-lfs 并上传', () => {
+      expect(runHook({ content: 'history', withLfs: false }).status).not.toBe(0);
+      const run = runHook({ content: 'history' });
+      expect(run.status).toBe(0);
+      expect(run.lfs.args).toBe('pre-push origin https://127.0.0.1/topos.git\n');
+    });
+
+    test('没有任何 LFS 内容时不要求安装 git-lfs，也不调用它', () => {
+      const run = runHook({ content: 'none', withLfs: false });
+
+      expect(run.status).toBe(0);
+      expect(run.gate.args).toBe('tools/pre-push.mjs origin https://127.0.0.1/topos.git\n');
       expect(run.lfs.args).toBeUndefined();
     });
   });
@@ -1976,7 +1962,7 @@ describe('登记表不许有重复键', () => {
 });
 
 describe('锁文件新增依赖的回归范围', () => {
-  test('只给界面新增依赖时不把无关包带入全量回归', () => {
+  test('只给界面新增依赖时仅带入界面及其真实反向依赖', () => {
     const before = JSON.stringify({
       lockfileVersion: '9.0',
       settings: { autoInstallPeers: true },
@@ -1997,7 +1983,10 @@ describe('锁文件新增依赖的回归范围', () => {
     });
     const files = lockfileWorkspaceFiles(before, after, repositoryWorkspaces());
     expect(files).toEqual(['packages/topos-app/package.json']);
-    expect(affectedWorkspaceNames(files!, repositoryWorkspaces())).toEqual(['@topos/app']);
+    expect(affectedWorkspaceNames(files!, repositoryWorkspaces())).toEqual([
+      '@topos/app',
+      '@topos/plugin-acceptance',
+    ]);
   });
 });
 
@@ -2149,7 +2138,7 @@ describe('锁文件范围的保守回退', () => {
 
 describe('应用模块边界的推送接线', () => {
   test.each([
-    'packages/topos-app/src/features/capabilities/ui/KernelPluginRemove.tsx',
+    'packages/topos-app/src/shared/ui/RemoveControl.tsx',
     'packages/topos-app/src/features/capabilities/ui/capability-pane.module.css',
   ])('精确行为回归同时运行架构门禁：%s', (file) => {
     const workspaces = repositoryWorkspaces();

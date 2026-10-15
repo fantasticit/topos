@@ -223,7 +223,9 @@
     "risk-assessment",
     "bull-bear-debate"
   ],
-  "skills": [
-    "./skills/trading-analysis"
-  ]
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": ["skills/trading-analysis"]
+    }
+  }
 }

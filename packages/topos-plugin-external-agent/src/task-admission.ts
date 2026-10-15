@@ -16,9 +16,20 @@ export async function admitNewTask(
         if (latest.status !== 'awaiting-authorization' || !manager.authorized(latest)) {
           throw new TaskAdmissionDenied('任务已停止或授权已失效。');
         }
-        await createInstructionWork(await manager.options.work(latest), latest, latest.queue[0]!);
+        const instruction = latest.queue[0]!;
+        const workItem = await createInstructionWork(
+          await manager.options.work(latest),
+          latest,
+          instruction,
+        );
         return manager.repository.save(
-          { ...latest, status: 'queued', revision: latest.revision + 1, updatedAt: Date.now() },
+          {
+            ...latest,
+            status: 'queued',
+            queue: [{ ...instruction, workItem }, ...latest.queue.slice(1)],
+            revision: latest.revision + 1,
+            updatedAt: Date.now(),
+          },
           { kind: 'state', at: Date.now() },
         );
       },

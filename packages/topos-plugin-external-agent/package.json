@@ -2,6 +2,548 @@
   "name": "@topos/plugin-external-agent",
   "version": "0.0.1",
   "description": "Topos 外部 Agent：委派执行、持续会话与隔离开发",
+  "toposPlugin": {
+    "protocol": "1.2",
+    "runtime": {
+      "entry": "dist/plugin.js",
+      "nativeCapabilities": [
+        {
+          "id": "process",
+          "version": 1,
+          "requestId": "external-profile-check",
+          "executables": [
+            {
+              "id": "codex",
+              "source": "system",
+              "commandNames": [
+                "codex"
+              ],
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    [
+                      "--version"
+                    ],
+                    [
+                      "auth",
+                      "status",
+                      "--json"
+                    ],
+                    [
+                      "app-server",
+                      "--help"
+                    ],
+                    [
+                      "app-server"
+                    ],
+                    [
+                      "--help"
+                    ]
+                  ],
+                  "allowTrailing": false,
+                  "maxCount": 3,
+                  "maxBytes": 64
+                },
+                "env": {
+                  "inheritKeys": [
+                    "PATH"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "user-home"
+                  ]
+                },
+                "network": false,
+                "gui": false,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 30000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              }
+            },
+            {
+              "id": "claude",
+              "source": "system",
+              "commandNames": [
+                "claude"
+              ],
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    [
+                      "--version"
+                    ],
+                    [
+                      "auth",
+                      "status",
+                      "--json"
+                    ],
+                    [
+                      "app-server",
+                      "--help"
+                    ],
+                    [
+                      "app-server"
+                    ],
+                    [
+                      "--help"
+                    ]
+                  ],
+                  "allowTrailing": false,
+                  "maxCount": 3,
+                  "maxBytes": 64
+                },
+                "env": {
+                  "inheritKeys": [
+                    "PATH"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "user-home"
+                  ]
+                },
+                "network": false,
+                "gui": false,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 30000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              }
+            },
+            {
+              "id": "gemini",
+              "source": "system",
+              "commandNames": [
+                "gemini"
+              ],
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    [
+                      "--version"
+                    ],
+                    [
+                      "auth",
+                      "status",
+                      "--json"
+                    ],
+                    [
+                      "app-server",
+                      "--help"
+                    ],
+                    [
+                      "app-server"
+                    ],
+                    [
+                      "--help"
+                    ]
+                  ],
+                  "allowTrailing": false,
+                  "maxCount": 3,
+                  "maxBytes": 64
+                },
+                "env": {
+                  "inheritKeys": [
+                    "PATH"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "user-home"
+                  ]
+                },
+                "network": false,
+                "gui": false,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 30000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              }
+            },
+            {
+              "id": "antigravity",
+              "source": "system",
+              "commandNames": [
+                "agy"
+              ],
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    [
+                      "--version"
+                    ],
+                    [
+                      "auth",
+                      "status",
+                      "--json"
+                    ],
+                    [
+                      "app-server",
+                      "--help"
+                    ],
+                    [
+                      "app-server"
+                    ],
+                    [
+                      "--help"
+                    ]
+                  ],
+                  "allowTrailing": false,
+                  "maxCount": 3,
+                  "maxBytes": 64
+                },
+                "env": {
+                  "inheritKeys": [
+                    "PATH"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "user-home"
+                  ]
+                },
+                "network": false,
+                "gui": false,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 30000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "capability": {
+      "key": "external-agent",
+      "title": "Agent 运行时",
+      "description": "将任务委派给本机的 Agent 运行时，并管理持续会话与隔离开发。",
+      "icon": {
+        "kind": "symbol",
+        "name": "robot"
+      },
+      "defaultEnabled": true,
+      "dependencies": [
+        {
+          "id": "@topos/plugin-work",
+          "range": "^0.0.1",
+          "required": true
+        },
+        {
+          "id": "@topos/plugin-artifact",
+          "range": "^0.0.1",
+          "required": false
+        },
+        {
+          "id": "@topos/plugin-team",
+          "range": "^0.0.1",
+          "required": false
+        }
+      ],
+      "requires": [
+        "@topos/plugin-work"
+      ],
+      "environmentKey": "TOPOS_EXTERNAL_AGENT",
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "external_agent_list",
+          "title": "查看 Agent 运行时",
+          "icon": {
+            "kind": "symbol",
+            "name": "bot"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
+        },
+        {
+          "id": "external_agent_dispatch",
+          "title": "委派外部任务",
+          "icon": {
+            "kind": "symbol",
+            "name": "bot"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
+        },
+        {
+          "id": "external_agent_send",
+          "title": "追加外部指令",
+          "icon": {
+            "kind": "symbol",
+            "name": "messages-square"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
+        },
+        {
+          "id": "external_agent_inspect",
+          "title": "查看外部进展",
+          "icon": {
+            "kind": "symbol",
+            "name": "telescope"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
+        },
+        {
+          "id": "external_agent_wait",
+          "title": "等待外部结果",
+          "icon": {
+            "kind": "symbol",
+            "name": "hourglass"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
+        },
+        {
+          "id": "external_agent_cancel",
+          "title": "停止外部任务",
+          "icon": {
+            "kind": "symbol",
+            "name": "circle-stop"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
+        }
+      ],
+      "prompts": [
+        {
+          "id": "external-agent"
+        }
+      ],
+      "controls": [
+        "external-agent.list",
+        "external-agent.upsert",
+        "external-agent.remove",
+        "external-agent.context-policy",
+        "external-agent.incremental-context",
+        "external-agent.binding",
+        "external-agent.session.bind",
+        "external-agent.tasks",
+        "external-agent.inspect",
+        "external-agent.logs",
+        "external-agent.input",
+        "external-agent.cancel",
+        "external-agent.diff",
+        "external-agent.merge",
+        "external-agent.read-conversation",
+        "external-agent.resume-pending",
+        "external-agent.handoffs-pause",
+        "external-agent.continuation-pause",
+        "external-agent.monitor",
+        "external-agent.check",
+        "external-agent.mentions.list"
+      ],
+      "topics": [
+        "external-agent.monitor.changed"
+      ],
+      "surfaces": [
+        {
+          "id": "agent-runtimes",
+          "title": "Agent 运行时",
+          "icon": "bot",
+          "slot": "route",
+          "layout": "page",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded"
+        },
+        {
+          "id": "agent-conversation",
+          "title": "Agent 对话",
+          "icon": "messages-square",
+          "slot": "settings",
+          "layout": "page",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/settings.html",
+          "settingsPlacement": "pane",
+          "settingsGroup": "work-mode",
+          "description": "上下文发送、自动摘要与会话续接"
+        },
+        {
+          "id": "agent-runs",
+          "title": "Agent 运行",
+          "icon": "list-checks",
+          "slot": "conversation-inspector",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/runs.html",
+          "order": 150,
+          "visibleWhen": "when-active"
+        },
+        {
+          "id": "task-details",
+          "title": "运行详情",
+          "icon": "list-checks",
+          "slot": "conversation-overlay",
+          "layout": "panel",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/details.html",
+          "launch": "surface"
+        },
+        {
+          "id": "turn-footer",
+          "title": "本轮执行信息",
+          "icon": "bot",
+          "slot": "transcript-card",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/turn.html"
+        },
+        {
+          "id": "grant-row",
+          "title": "授权范围",
+          "icon": "shield-check",
+          "slot": "composer-addon",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/grant.html",
+          "composerPlacement": "bottom",
+          "composerVisibility": "addressed"
+        },
+        {
+          "id": "session-identity",
+          "title": "执行身份",
+          "icon": "bot",
+          "slot": "composer-addon",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/identity.html",
+          "composerPlacement": "top",
+          "composerVisibility": "held"
+        },
+        {
+          "id": "session-directory",
+          "title": "执行目录",
+          "icon": "file-search",
+          "slot": "composer-addon",
+          "layout": "popover",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/directory.html",
+          "composerVisibility": "held"
+        }
+      ],
+      "mentionSources": [
+        {
+          "id": "local-runtimes",
+          "title": "本机 Agent 运行时",
+          "list": "external-agent.mentions.list",
+          "insert": "recipient"
+        }
+      ],
+      "appActions": [],
+      "cliCommands": [
+        {
+          "id": "external-agent",
+          "title": "Agent 运行时",
+          "description": "配置 Agent 运行时、与之持续对话，并检查、审阅或管理其任务。"
+        }
+      ],
+      "events": [
+        {
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1leHRlcm5hbC1hZ2VudA.message"
+        },
+        {
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1leHRlcm5hbC1hZ2VudA.result"
+        }
+      ],
+      "interceptors": [
+        {
+          "id": "topos.external-agent"
+        }
+      ],
+      "inputTransforms": [
+        {
+          "id": "external-agent-mention"
+        }
+      ],
+      "backgroundServices": [
+        {
+          "id": "external-agent.profile-check"
+        }
+      ],
+      "lifecycles": [
+        {
+          "id": "external-runtime"
+        }
+      ],
+      "sessionInputs": [
+        {
+          "id": "external-session-input"
+        }
+      ],
+      "sessionProjections": [
+        {
+          "id": "external-session"
+        }
+      ],
+      "runs": [
+        {
+          "id": "external-runtime"
+        }
+      ],
+      "providedSlots": [],
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-work.executors"
+        },
+        {
+          "id": "@topos/plugin-team.member-runtimes"
+        }
+      ]
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -18,36 +560,58 @@
   },
   "files": [
     "dist",
-    "prompts"
+    "prompts",
+    "licenses"
   ],
   "engines": {
     "node": ">=22"
   },
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/plugin-work": "workspace:*",
+    "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
-    "koffi": "3.1.5",
-    "cross-spawn": "7.0.6"
+    "@topos/plugin-contract": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/plugin-work": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "antd": "^6.6.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1",
     "@types/node": "^22.7.4",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",
     "@vitest/coverage-v8": "^2.1.2",
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
+    "jsdom": "^26.0.0",
+    "playwright": "1.62.1",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
     "vitest": "^2.1.2",
     "zod": "^4.2.0"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-contract",
+      "@topos/plugin-node-api",
+      "@topos/plugin-work"
+    ]
   }
 }

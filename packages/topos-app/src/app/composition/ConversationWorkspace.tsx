@@ -8,35 +8,57 @@ import { Launchpad } from '@/app/composition/Launchpad.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import type { MainRoute } from '@/app/routing/nav.js';
-import { pluginSurfaceLayout } from '@/app/routing/plugin-surfaces.js';
-import {
-  ScrollToLatest,
-  TranscriptPane,
-  type ExternalExecutionLookup,
-} from '@/features/conversation/index.js';
+import { ScrollToLatest, TranscriptPane } from '@/features/conversation/index.js';
 import { useBackgroundProcesses } from '@/features/conversation/application/index.js';
 import type {
   ConversationService,
-  SubagentLogPort,
-  TeamBoardData,
+  DerivedSessionLogPort,
 } from '@/features/conversation/model/index.js';
-import { type TranscriptState } from '@/features/conversation/model/index.js';
+import { transcriptFilesOf, type TranscriptState } from '@/features/conversation/model/index.js';
 import { ThumbnailSourceProvider, type ThumbnailSource } from '@/features/conversation/index.js';
-import type { SummonPort } from '@/features/skill-catalog/application/index.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import type { SummonPort } from '@/features/launchpad/application/index.js';
+import type { FileEntry } from '@/features/file-sources/index.js';
+import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
 import { cx } from '@/shared/lib/cx.js';
 import styles from '@/shared/ui/layout.module.css';
-import type { WorkItemView } from '@topos/core/protocol';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 import { lastUserSignal } from '@/features/conversation/model/index.js';
 import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
 import { ConversationInspector, useConversationInspector } from './ConversationInspector.js';
-import { ConversationViews } from './ConversationViews.js';
+import type { InspectorSectionsInput } from './InspectorSections.js';
+import { ConversationOverlays } from './ConversationOverlays.js';
+import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
+import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
+import type { WorkbarOverlayAction } from '@/app/shell/AppWorkbar.js';
+import type { DockPluginInfo } from '@/features/conversation/index.js';
+import {
+  DerivedSessionLogProvider,
+  LiveInstanceProvider,
+  PluginPresenceProvider,
+  revealPluginCard,
+} from '@/features/conversation/index.js';
+import { useLiveInstancePortOf } from './use-live-instance-port.js';
 import { useInspectorOverlayFocus } from './use-inspector-overlay-focus.js';
-import type { SessionReplay } from '@topos/core/observability';
+
+const NO_OWNERS: ReadonlySet<string> = new Set();
+
+/** 所属插件停用了哪些（插件转录卡停转与脚注用）。 */
+function disabledOwnersOf(
+  props: Pick<ConversationWorkspaceProps, 'overlays'>,
+): ReadonlySet<string> {
+  return props.overlays?.activity?.disabledOwners ?? NO_OWNERS;
+}
+
+function activityPluginsOf(props: Pick<ConversationWorkspaceProps, 'overlays'>): {
+  activityPlugins?: DockPluginInfo;
+} {
+  const plugins = props.overlays?.activity?.plugins;
+  return plugins === undefined ? {} : { activityPlugins: plugins };
+}
 
 export interface ConversationWorkspaceProps {
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
@@ -48,28 +70,30 @@ export interface ConversationWorkspaceProps {
   historicalDurations?: readonly (number | undefined)[] | undefined;
   historicalFinishedAts?: readonly (number | undefined)[] | undefined;
   historicalRunIds?: readonly (string | undefined)[] | undefined;
-  library: readonly LibraryRow[];
-  /** 宿主按上限没有回的件数。转录顶上那句降级交代靠它。 */
-  libraryOmitted: number;
-  board: TeamBoardData;
+  /** 本会话产出的文件（通用文件来源，U15）。 */
+  files: readonly FileEntry[];
+  /** 来源按上限没有回的件数。转录顶上那句降级交代靠它。 */
+  filesOmitted: number;
+  /** 打开 / 定位文件的口子，一律按 owner 路由。 */
+  fileActions: Pick<ConversationFilePorts, 'canReveal' | 'reveal'>;
   /**
    * 会话那一族的宿主口子。这里只用它取后台进程那一节的内容与「停止」。
    * **没连上时是 `undefined`**，那一节因此整个不存在——接不上的结果是明确的少一块，
    * 不是一个点了没反应的按钮（`preview.seam` 那条样板）。
    */
   conversationService?: ConversationService | undefined;
-  subagentLog?: SubagentLogPort | undefined;
-  workTree?: readonly WorkItemView[] | undefined;
+  /** 卡片上执行记录入口的回读端口（U11）。没连上后台服务、或没有当前会话时不给。 */
+  derivedSessionLog?: DerivedSessionLogPort | undefined;
   summon?: SummonPort | undefined;
   actions?: HostActions | undefined;
   readonly route: MainRoute;
+  readonly routeLayout?: PluginCatalogSurface['layout'] | undefined;
   readonly sessionId: string | null;
   readonly management: ReactNode;
   readonly header: (controls: {
     readonly inspectorOpen: boolean;
     readonly onToggleInspector: () => void;
-    readonly trajectoryOpen: boolean;
-    readonly onToggleTrajectory?: (() => void) | undefined;
+    readonly overlayActions: readonly WorkbarOverlayAction[];
   }) => ReactNode;
   readonly workspaceFiles?:
     | {
@@ -80,17 +104,28 @@ export interface ConversationWorkspaceProps {
       }
     | undefined;
   readonly composer: ReactNode;
-  readonly agentActivity?: ReactNode;
-  readonly trajectory?:
+  readonly overlays?:
     | {
-        readonly enabled: boolean;
-        readonly load: (sessionId: string) => Promise<SessionReplay>;
+        readonly appearance?: AppearancePlatformPort | undefined;
+        readonly bridge?: HostBridge | undefined;
+        readonly surfaces: readonly PluginCatalogSurface[];
+        readonly inspector?: Omit<InspectorSectionsInput, 'bridge' | 'conversation'> | undefined;
+        /** 实时卡实例的界面（design §23.22）。 */
+        readonly transcriptCards?:
+          | {
+              readonly surfaces: readonly PluginCatalogSurface[];
+              readonly onManagePlugins?: (() => void) | undefined;
+            }
+          | undefined;
+        /** 插件转录卡与活动面板的处境：依赖图、停用态与插件名（design §23.9）。 */
+        readonly activity?:
+          | { readonly plugins: DockPluginInfo; readonly disabledOwners: ReadonlySet<string> }
+          | undefined;
       }
     | undefined;
-  readonly externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
-  readonly externalExecution?: ExternalExecutionLookup | undefined;
   readonly error: ReactNode;
-  readonly onOpenLibrary: () => void;
+  /** 「在……中查看」：打开文件来源所属插件的界面；不给即不摆这个入口。 */
+  readonly onOpenLibrary?: (() => void) | undefined;
   readonly onOpenWorkspaceFiles: () => void;
   /**
    * 取一件产物的内容。**内嵌文件卡就地展开靠它**（`InlineFilePreview.tsx`）——
@@ -115,6 +150,7 @@ export interface ConversationWorkspaceProps {
     | 'pane'
     | 'setPane'
     | 'openTranscriptArtifact'
+    | 'openFileEntry'
     | 'setTranscriptPreview'
   >;
   /**
@@ -126,14 +162,35 @@ export interface ConversationWorkspaceProps {
   readonly onOpenExternally?: ((url: string) => void) | undefined;
 }
 
-function useTrajectoryDialog(props: ConversationWorkspaceProps) {
-  const available = props.trajectory?.enabled === true && props.sessionId !== null;
-  const [openForSession, setOpenForSession] = useState<string | null>(null);
-  const open = available && openForSession === props.sessionId;
-  const onToggle = available
-    ? () => setOpenForSession((current) => (current === props.sessionId ? null : props.sessionId))
-    : undefined;
-  return { open, onToggle, onClose: () => setOpenForSession(null) };
+function useConversationOverlays(props: ConversationWorkspaceProps) {
+  const [selection, setSelection] = useState<{
+    readonly sessionId: string;
+    readonly surfaceId: string;
+  } | null>(null);
+  const openId = selection?.sessionId === props.sessionId ? selection.surfaceId : null;
+  const surface = props.overlays?.surfaces.find((item) => item.id === openId);
+  const actions = useMemo(() => {
+    const sessionId = props.sessionId;
+    if (sessionId === null) {
+      return [];
+    }
+    return (
+      props.overlays?.surfaces.map((item) => ({
+        id: item.id,
+        title: item.title,
+        icon: item.icon,
+        open: item.id === surface?.id,
+        onToggle: () =>
+          setSelection((current) =>
+            current?.sessionId === sessionId && current.surfaceId === item.id
+              ? null
+              : { sessionId, surfaceId: item.id },
+          ),
+      })) ?? []
+    );
+  }, [props.overlays?.surfaces, props.sessionId, surface?.id]);
+  const onClose = useCallback(() => setSelection(null), []);
+  return { actions, surface, onClose };
 }
 
 function routeIsTranscript(route: MainRoute): boolean {
@@ -142,6 +199,72 @@ function routeIsTranscript(route: MainRoute): boolean {
 
 function inspectorIsVisible(route: MainRoute, visible: boolean): boolean {
   return routeIsTranscript(route) && visible;
+}
+
+/** 检视分区要的三样：目录分区、宿主桥与当前会话；不给目录即不挂任何插件分区。 */
+/** 召唤目录（会话内插件界面经 `catalog.read` 的 `summons` 读这一份）。 */
+function summonCardsOf(summon: SummonPort | undefined): readonly unknown[] {
+  return summon === undefined ? [] : [...summon.experts, ...summon.groups];
+}
+
+/** 会话内插件界面看到的当前会话：标识、标题、脉冲与这段对话带着谁。 */
+function conversationOfProps(
+  props: Pick<ConversationWorkspaceProps, 'sessionId' | 'current' | 'transcript' | 'summon'>,
+) {
+  const summoned = props.summon?.summoned;
+  return {
+    sessionId: props.sessionId ?? '',
+    title: props.current?.preview ?? '',
+    pulse: props.transcript.lastSeq,
+    ...(summoned === null || summoned === undefined
+      ? {}
+      : { summon: { provider: summoned.provider, id: summoned.id } }),
+  };
+}
+
+function inspectorSectionsOf(
+  props: Pick<
+    ConversationWorkspaceProps,
+    'overlays' | 'sessionId' | 'current' | 'transcript' | 'summon'
+  >,
+): InspectorSectionsInput | undefined {
+  const inspector = props.overlays?.inspector;
+  return inspector === undefined
+    ? undefined
+    : {
+        ...inspector,
+        bridge: props.overlays?.bridge,
+        appearance: props.overlays?.appearance,
+        summons: summonCardsOf(props.summon),
+        onReveal: revealPluginCard,
+        conversation: conversationOfProps(props),
+      };
+}
+
+/** 实时卡实例端口要的四样（design §23.22）：宿主桥、目录里的卡片界面、当前会话与「管理插件」。 */
+function liveInstanceInputOf(
+  props: Pick<
+    ConversationWorkspaceProps,
+    'overlays' | 'sessionId' | 'current' | 'transcript' | 'summon'
+  >,
+): Parameters<typeof useLiveInstancePortOf>[0] {
+  const cards = props.overlays?.transcriptCards;
+  return {
+    bridge: props.overlays?.bridge,
+    surfaces: cards?.surfaces,
+    appearance: props.overlays?.appearance,
+    summons: summonCardsOf(props.summon),
+    conversation: conversationOfProps(props),
+    onManagePlugins: cards?.onManagePlugins,
+  };
+}
+
+/**
+ * 回放补行要的这条会话的文件：资料库那张表的形状停在这一层，转录只认通用文件记录
+ * （硬切 C3b）。按「表 + 会话」记一次：表里是会话查询那一份，线性扫一遍。
+ */
+function useTranscriptFiles(files: readonly FileEntry[], sessionId: string | undefined) {
+  return useMemo(() => transcriptFilesOf(files, sessionId ?? null), [files, sessionId]);
 }
 
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
@@ -164,28 +287,28 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
     props.transcript.lastSeq,
   );
   const { visiblePreview } = view;
+  const transcriptFiles = useTranscriptFiles(props.files, props.current?.sessionId);
   /*
    * 交给转录的事件回调在这里钉住身份：转录是 `memo` 过、按身份比较入参的，而这几样在
    * 上游每次渲染都现造。稳定身份避免无关帧重画整份转录，同时转发到最新实现，免得事件
    * 回调停在旧会话或旧工作区的闭包上。
    */
   const openTranscriptArtifact = useStableCallback(view.openTranscriptArtifact);
-  const openLibrary = useStableCallback(() => props.onOpenLibrary());
+  const openLibrary = useStableCallback(() => props.onOpenLibrary?.());
   const closeTranscriptPreview = useStableCallback(() => view.setTranscriptPreview(null));
   const monitorOpen = routeIsTranscript(props.route);
+  const liveInstances = useLiveInstancePortOf(liveInstanceInputOf(props));
   const inspector = useConversationInspector({
     sessionId: props.sessionId,
     workspaceFiles: props.workspaceFiles,
     view: props.view,
     onOpenWorkspaceFiles: props.onOpenWorkspaceFiles,
-    agentActivityAvailable: props.agentActivity !== undefined,
   });
-  const trajectoryDialog = useTrajectoryDialog(props);
+  const overlays = useConversationOverlays(props);
   const header = props.header({
     inspectorOpen: inspector.visible,
     onToggleInspector: inspector.toggle,
-    trajectoryOpen: trajectoryDialog.open,
-    onToggleTrajectory: trajectoryDialog.onToggle,
+    overlayActions: overlays.actions,
   });
   const inspectorVisible = inspectorIsVisible(props.route, inspector.visible);
   /**
@@ -243,9 +366,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                   className={cx(
                     styles.body,
                     props.route === 'transcript' ? styles.bodyTranscript : undefined,
-                    pluginSurfaceLayout(props.route) === 'workbench'
-                      ? styles.bodyWorkbench
-                      : undefined,
+                    props.routeLayout === 'workspace' ? styles.bodyWorkbench : undefined,
                   )}
                   {...(props.route === 'transcript' ? {} : { 'data-scroll-pane': 'true' })}
                   ref={props.route === 'transcript' ? undefined : view.setPane}
@@ -260,48 +381,54 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                      * 降级，不是错误。中间那几层是管道，对缩略图这件事一无所知，
                      * 所以走上下文而不是再加一格 prop。
                      */
-                    <ConversationViews
-                      enabled={props.trajectory?.enabled ?? false}
-                      load={props.trajectory?.load}
-                      onClose={trajectoryDialog.onClose}
-                      open={trajectoryDialog.open}
-                      pulse={props.transcript.lastSeq}
-                      sessionId={props.sessionId}
-                      sessionTitle={props.current?.preview ?? ''}
+                    <ConversationOverlays
+                      appearance={props.overlays?.appearance}
+                      bridge={props.overlays?.bridge}
+                      conversation={{
+                        sessionId: props.sessionId ?? '',
+                        title: props.current?.preview ?? '',
+                        pulse: props.transcript.lastSeq,
+                      }}
+                      onClose={overlays.onClose}
+                      surface={overlays.surface}
                     >
                       <ThumbnailSourceProvider source={props.onThumbnail}>
-                        <TranscriptPane
-                          key={props.current?.sessionId ?? 'empty-transcript'}
-                          transcript={props.transcript}
-                          {...(props.historicalDurations === undefined
-                            ? {}
-                            : { historicalDurations: props.historicalDurations })}
-                          {...(props.historicalFinishedAts === undefined
-                            ? {}
-                            : { historicalFinishedAts: props.historicalFinishedAts })}
-                          {...(props.historicalRunIds === undefined
-                            ? {}
-                            : { historicalRunIds: props.historicalRunIds })}
-                          session={props.current}
-                          externalTurnActions={props.externalTurnActions}
-                          externalExecution={props.externalExecution}
-                          library={props.library}
-                          libraryOmitted={props.libraryOmitted}
-                          board={props.board}
-                          scrollPaneRef={view.setPane}
-                          onOpenLibrary={openLibrary}
-                          onOpenFile={openTranscriptArtifact}
-                          {...(visiblePreview === null ? {} : { sidePreviewId: visiblePreview.id })}
-                          onCloseSidePreview={closeTranscriptPreview}
-                          {...(props.onRetrieve === undefined
-                            ? {}
-                            : { onRetrieve: props.onRetrieve })}
-                          {...(props.subagentLog === undefined
-                            ? {}
-                            : { subagentLog: props.subagentLog })}
-                        />
+                        <PluginPresenceProvider disabledOwners={disabledOwnersOf(props)}>
+                          <DerivedSessionLogProvider port={props.derivedSessionLog}>
+                            <LiveInstanceProvider port={liveInstances}>
+                              <TranscriptPane
+                                key={props.current?.sessionId ?? 'empty-transcript'}
+                                transcript={props.transcript}
+                                {...(props.historicalDurations === undefined
+                                  ? {}
+                                  : { historicalDurations: props.historicalDurations })}
+                                {...(props.historicalFinishedAts === undefined
+                                  ? {}
+                                  : { historicalFinishedAts: props.historicalFinishedAts })}
+                                {...(props.historicalRunIds === undefined
+                                  ? {}
+                                  : { historicalRunIds: props.historicalRunIds })}
+                                session={props.current}
+                                files={transcriptFiles}
+                                filesOmitted={props.filesOmitted}
+                                scrollPaneRef={view.setPane}
+                                {...(props.onOpenLibrary === undefined
+                                  ? {}
+                                  : { onOpenLibrary: openLibrary })}
+                                onOpenFile={openTranscriptArtifact}
+                                {...(visiblePreview === null
+                                  ? {}
+                                  : { sidePreviewId: visiblePreview.id })}
+                                onCloseSidePreview={closeTranscriptPreview}
+                                {...(props.onRetrieve === undefined
+                                  ? {}
+                                  : { onRetrieve: props.onRetrieve })}
+                              />
+                            </LiveInstanceProvider>
+                          </DerivedSessionLogProvider>
+                        </PluginPresenceProvider>
                       </ThumbnailSourceProvider>
-                    </ConversationViews>
+                    </ConversationOverlays>
                   ) : null}
 
                   {/*
@@ -338,16 +465,14 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                 sessionId={props.sessionId}
                 paneRef={resize.paneRef}
                 rows={props.transcript.rows}
-                tree={props.workTree ?? []}
-                summon={props.summon}
-                board={props.board}
                 background={background}
                 workspaceFiles={props.workspaceFiles}
                 view={props.view}
-                library={props.library}
-                actions={props.actions}
+                files={props.files}
+                fileActions={props.fileActions}
                 onOpenExternally={props.onOpenExternally}
-                agentActivity={props.agentActivity}
+                sections={inspectorSectionsOf(props)}
+                {...activityPluginsOf(props)}
               />
             ) : null}
           </div>

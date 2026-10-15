@@ -10,12 +10,9 @@ export type {
   ActiveTool,
   ApprovalChoice,
   ApprovalCandidateView,
-  ArtifactPublishedView,
-  ArtifactSupersededView,
   ApprovalPromptView,
   BoundaryKind,
   BoundaryView,
-  FrozenArtifact,
   FrozenBody,
   FrozenEntry,
   FrozenNote,
@@ -84,8 +81,8 @@ export type { ReplEvent, ReplViewState, TurnEvent } from './session-model.js';
 export { NoticePanel, noticeLine } from './notice.js';
 
 /** 上下文用量：口径与窗口都由配置说了算，这里一个都不猜（design D5）。 */
-export { USAGE_SCOPES, contextUsage, formatContextUsage, groupDigits } from './usage.js';
-export type { ContextUsage, UsageScope, UsageSettings } from './usage.js';
+export { USAGE_SCOPES, windowUsage, formatWindowUsage, groupDigits } from './usage.js';
+export type { WindowUsage, UsageScope, UsageSettings } from './usage.js';
 
 export type { Coalescer, CoalescerOptions, TimerHandle } from './frame-batch.js';
 export { FRAME_INTERVAL_MS, createCoalescer } from './frame-batch.js';
@@ -121,21 +118,6 @@ export { FrozenTurnRow } from './turn.js';
 export { ActiveToolPanel, ActiveToolRow, ExpandedOutputPanel, FrozenToolRow } from './tools.js';
 export { ActiveStreamPanel, ActiveSegmentBlock, FrozenNoteRow, FrozenTextBlock } from './stream.js';
 
-/**
- * 产出行：措辞与算式（三处共用）在 `artifact.ts`，ink 那一半在 `artifact-row.tsx`。
- * 分成两个文件不是洁癖——命令面与非交互打印器都要用前者，而它们没有终端。
- */
-export {
-  ARTIFACT_GET_COMMAND,
-  EXCERPT_EXPAND_LINES,
-  artifactGetCommand,
-  artifactHeadline,
-  excerptLineCount,
-  excerptLines,
-  formatBytes,
-  supersededText,
-} from './artifact.js';
-export { EXCERPT_LINES, ExpandedArtifactPanel, FrozenArtifactRow } from './artifact-row.js';
 export type { ActivePromptProps, PromptKeyResult } from './prompt.js';
 export {
   ANSWER_LIMIT,

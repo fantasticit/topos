@@ -2,11 +2,8 @@ import { workspacePrefix, scopeKey } from './scope.js';
 import { randomUUID } from 'node:crypto';
 import type { WorkExecutor } from '@topos/plugin-work';
 import { requiredText } from './config.js';
-import {
-  TaskRepository,
-  authorizationFingerprint,
-  type TaskAdmissionGuard,
-} from './task-repository.js';
+import { TaskRepository, authorizationFingerprint } from './task-repository.js';
+import type { TaskAdmissionGuard } from './task-repository.js';
 import { admitNewTask } from './task-admission.js';
 import type {
   AuthorizeTask,
@@ -15,9 +12,9 @@ import type {
   ExternalTask,
   TaskInstruction,
 } from './task-types.js';
-import { applyWork, createInstructionWork } from './task-work.js';
+import { createInstructionWork } from './task-work.js';
 import { executeInstruction } from './task-execution.js';
-import { EXTERNAL_QUEUE_PROMOTION } from './task-types.js';
+import { EXTERNAL_QUEUE_PROMOTION, memberTaskFields } from './task-types.js';
 import { recoverHandoffs } from './handoff-recovery.js';
 import {
   failInstruction,
@@ -25,47 +22,59 @@ import {
   reconcileTerminalWork,
   settlePending,
 } from './task-lifecycle.js';
+import {
+  ExternalWorkExecutionMap,
+  externalWorkExecution,
+  type ActiveExternalExecution,
+} from './work-execution.js';
+import { scheduleInstruction } from './task-scheduling.js';
+import type { DifferencePreview } from './workspace.js';
+import { TaskReviewLeases } from './task-review-leases.js';
+import { settledReviewTarget, waitOrAbort } from './execution-wait.js';
 
 export class ExternalManager {
   public readonly repository: TaskRepository;
   private readonly grants = new Map<string, string>();
-  private readonly active = new Map<string, { abort: AbortController; done: Promise<void> }>();
-  private readonly starting = new Map<string, Promise<void>>();
-  private readonly scheduled = new Map<string, Promise<void>>();
+  private readonly active = new ExternalWorkExecutionMap<ActiveExternalExecution>();
+  private readonly starting = new ExternalWorkExecutionMap<Promise<void>>();
+  private readonly scheduled = new ExternalWorkExecutionMap<Promise<void>>();
   public readonly editing = new Map<string, string>();
   private disposed = false;
-  private readonly merges = new Map<string, AbortController>();
+  private readonly reviews = new TaskReviewLeases();
   public readonly executor: WorkExecutor = {
     start: (item) => {
-      if (item.assignee.kind !== 'extension') {
-        throw new Error('外部执行者指派无效。');
-      }
-      const id = requiredText(item.assignee.params.taskId, '外部任务标识');
-      const instructionId = requiredText(item.assignee.params.instructionId, '外部指令标识');
-      if (this.active.has(id)) {
+      const identity = externalWorkExecution(item);
+      const id = identity.taskId;
+      const instructionId = identity.instructionId;
+      if (this.active.matchesOrThrow(item, '同一外部任务已有另一条指令在执行。')) {
         return;
       }
       const abort = new AbortController();
-      const done = executeInstruction(this, id, instructionId, abort.signal)
-        .catch((error: unknown) => failInstruction(this.repository, this.options, id, error))
+      const done = executeInstruction(this, id, instructionId, abort.signal, item)
+        .catch((error: unknown) => failInstruction(this.repository, this.options, id, error, item))
         .finally(() => {
           this.active.delete(id);
         });
-      this.active.set(id, { abort, done });
+      this.active.set(id, identity, { abort, done });
       // 后台委派不一定有 wait 消费者；保留 done 的失败供等待方读取，同时观察拒绝。
       void done.catch(() => undefined);
     },
+    isRunning: (item) =>
+      this.active.matches(item) || this.starting.matches(item) || this.scheduled.matches(item),
     cancel: async (item) => {
-      if (item.assignee.kind === 'extension' && typeof item.assignee.params.taskId === 'string') {
-        if (this.active.get(item.assignee.params.taskId)?.abort.signal.aborted === true) {
-          return;
-        }
-        const task = await this.repository.get(item.assignee.params.taskId);
-        if (task.current?.id !== item.assignee.params.instructionId) {
-          return;
-        }
-        await this.cancel(task.id, task.ownerSessionId);
+      const active = this.active.match(item);
+      if (active === undefined || active.value.abort.signal.aborted) {
+        return;
       }
+      const task = await this.repository.get(active.execution.taskId);
+      if (task.current?.id !== active.execution.instructionId) {
+        return;
+      }
+      const current = this.active.match(item);
+      if (current?.value !== active.value) {
+        return;
+      }
+      active.value.abort.abort();
     },
   };
   public constructor(public readonly options: ExternalManagerOptions) {
@@ -89,7 +98,7 @@ export class ExternalManager {
     const at = Date.now();
     const task: ExternalTask = {
       ...(request.origin === undefined ? {} : { origin: request.origin }),
-      ...(request.member === undefined ? {} : { member: request.member }),
+      ...memberTaskFields(request),
       ...(request.delivery === undefined ? {} : { delivery: request.delivery }),
       userId: this.options.userId,
       id,
@@ -205,53 +214,18 @@ export class ExternalManager {
     ) {
       return;
     }
-    // 当前执行函数负责结算，启动后续轮次要等其 finally 释放占位。
-    const active = this.active.get(task.id);
-    if (active !== undefined) {
-      if (!this.scheduled.has(task.id)) {
-        const next = active.done.then(async () => {
-          const latest = await this.repository.get(task.id);
-          if (this.scheduled.get(task.id) === next) {
-            this.scheduled.delete(task.id);
-          }
-          await this.next(latest);
-        });
-        this.scheduled.set(task.id, next);
-        void next
-          .finally(() => {
-            if (this.scheduled.get(task.id) === next) {
-              this.scheduled.delete(task.id);
-            }
-          })
-          .catch(() => undefined);
-      }
-      return;
-    }
-    const pending = this.starting.get(task.id);
-    if (pending !== undefined) {
-      return pending;
-    }
-    const started = this.startInstruction(task, instruction.workId);
-    this.starting.set(task.id, started);
-    try {
-      await started;
-    } finally {
-      if (this.starting.get(task.id) === started) {
-        this.starting.delete(task.id);
-      }
-    }
-  }
-
-  private async startInstruction(task: ExternalTask, workId: string): Promise<void> {
-    await applyWork(await this.options.work(task), [
+    await scheduleInstruction(
       {
-        kind: 'update',
-        id: workId,
-        status: 'in_progress',
-        startedAt: Date.now(),
-        lifecycleId: this.options.lifecycleId,
+        repository: this.repository,
+        options: this.options,
+        active: this.active,
+        starting: this.starting,
+        scheduled: this.scheduled,
+        next: (latest) => this.next(latest),
       },
-    ]);
+      task,
+      instruction,
+    );
   }
 
   public async send(
@@ -302,11 +276,16 @@ export class ExternalManager {
         if (!this.authorized(latest) || latest.cancellationVersion !== task.cancellationVersion) {
           throw new Error('任务已停止或授权已失效，请重新提交指令。');
         }
-        await createInstructionWork(await this.options.work(latest), latest, instruction);
+        const workItem = await createInstructionWork(
+          await this.options.work(latest),
+          latest,
+          instruction,
+        );
+        const persistedInstruction = { ...instruction, workItem };
         return this.repository.save(
           {
             ...latest,
-            queue: [...latest.queue, instruction],
+            queue: [...latest.queue, persistedInstruction],
             lastSubmittedAt: instruction.at,
             status: this.active.has(id) ? latest.status : 'queued',
             ownerPid: this.options.pid,
@@ -351,7 +330,7 @@ export class ExternalManager {
     const task = await this.repository.get(id, owner, workspaceId);
     this.assertOwner(task);
     this.editing.delete(id);
-    this.merges.get(id)?.abort();
+    this.reviews.abort(id);
     this.active.get(id)?.abort.abort();
     const cancelled = await this.repository.mutate(id, async (latest) => {
       this.assertOwner(latest);
@@ -362,7 +341,11 @@ export class ExternalManager {
           queue: [],
           settlements: [
             ...(latest.settlements ?? []),
-            ...latest.queue.map((instruction) => ({ instruction, status: 'cancelled' as const })),
+            ...latest.queue.map((instruction) => ({
+              instruction,
+              status: 'cancelled' as const,
+              ...(instruction.workItem === undefined ? {} : { attempt: instruction.workItem }),
+            })),
           ],
           cancellationVersion: (latest.cancellationVersion ?? 0) + 1,
           revision: latest.revision + 1,
@@ -408,13 +391,49 @@ export class ExternalManager {
     fingerprint: string,
     targetBranch?: string,
     workspaceId?: string,
+    signal?: AbortSignal,
   ): Promise<{ conflict: boolean }> {
-    const initial = await this.repository.get(id, owner, workspaceId);
+    return this.withStableWorkspace(id, owner, workspaceId, signal, async (task) => {
+      const result = await this.options.workspace.merge(task.directory, fingerprint, targetBranch);
+      const outcome = result.conflict ? 'failed' : 'succeeded';
+      await this.options.audit(task, 'external-agent.merge', outcome);
+      await this.options.journal.append(task, { kind: 'merge', at: Date.now(), data: result });
+      return result;
+    });
+  }
+
+  public async diff(
+    id: string,
+    owner: string,
+    targetBranch?: string,
+    workspaceId?: string,
+    signal?: AbortSignal,
+  ): Promise<DifferencePreview> {
+    return this.withStableWorkspace(id, owner, workspaceId, signal, (task) =>
+      this.options.workspace.diff(task.directory, targetBranch),
+    );
+  }
+
+  private async withStableWorkspace<T>(
+    id: string,
+    owner: string,
+    workspaceId: string | undefined,
+    signal: AbortSignal | undefined,
+    action: (task: ExternalTask) => Promise<T>,
+  ): Promise<T> {
+    const initial = await settledReviewTarget(
+      this.repository,
+      this.active,
+      id,
+      owner,
+      workspaceId,
+      signal,
+    );
     if (initial.directory.git === undefined) {
       throw new Error('当前任务没有 Git 工作树。');
     }
-    if (this.merges.has(id)) {
-      throw new Error('该任务正在合入，请等待完成。');
+    if (this.reviews.has(id)) {
+      throw new Error('该任务正在审阅或合入，请等待完成。');
     }
     this.assertOwner(initial);
     if (
@@ -422,52 +441,39 @@ export class ExternalManager {
       initial.queue.length > 0 ||
       ['running', 'awaiting-authorization'].includes(initial.status)
     ) {
-      throw new Error('请先停止任务，再审阅并合入。');
+      throw new Error('请先停止任务，再审阅或合入。');
     }
-    const abort = new AbortController();
-    this.merges.set(id, abort);
-    const timeout = setTimeout(() => abort.abort(), 30_000);
-    let result!: { conflict: boolean };
+    const review = this.reviews.open(id);
+    const timeout = setTimeout(() => review.abort(), 30_000);
+    let result!: T;
     try {
-      await this.options.workspace.exclusive(initial.directory, abort.signal, async () => {
+      await this.options.workspace.exclusive(initial.directory, review.signal, async () => {
         await this.repository.mutate(id, async (task) => {
           this.assertOwner(task);
           if (
-            abort.signal.aborted ||
+            review.signal.aborted ||
             task.revision !== initial.revision ||
             this.active.has(id) ||
             task.queue.length > 0 ||
             task.status === 'running' ||
             task.status === 'awaiting-authorization'
           ) {
-            throw new Error('请先停止任务，再审阅并合入。');
+            throw new Error('请先停止任务，再审阅或合入。');
           }
           clearTimeout(timeout);
-          result = await this.options.workspace.merge(task.directory, fingerprint, targetBranch);
-          await this.options.audit(
-            task,
-            'external-agent.merge',
-            result.conflict ? 'failed' : 'succeeded',
-          );
-          await this.options.journal.append(task, { kind: 'merge', at: Date.now(), data: result });
+          result = await action(task);
           return task;
         });
       });
     } finally {
       clearTimeout(timeout);
-      this.merges.delete(id);
+      review.finish();
     }
     return result;
   }
 
   public async dispose(): Promise<void> {
-    this.disposed = true;
-    for (const merge of this.merges.values()) {
-      merge.abort();
-    }
-    for (const active of this.active.values()) {
-      active.abort.abort();
-    }
+    this.stopAccepting();
     try {
       await interruptOwnedTasks(
         this.repository,
@@ -476,8 +482,19 @@ export class ExternalManager {
         '宿主已退出，未执行的指令已取消。请重新授权并提交后续指令。',
       );
     } finally {
-      await Promise.all([...this.active.values()].map((active) => active.done));
+      await Promise.all([
+        ...[...this.active.values()].map((active) => active.done),
+        ...this.reviews.pending(),
+      ]);
       this.grants.clear();
+    }
+  }
+
+  public stopAccepting(): void {
+    this.disposed = true;
+    this.reviews.abortAll();
+    for (const active of this.active.values()) {
+      active.abort.abort();
     }
   }
 
@@ -492,22 +509,6 @@ export class ExternalManager {
     );
     await reconcileTerminalWork(this.repository, this.options);
     await recoverHandoffs(this.repository, this.options.lifecycleId, this.options.ownerAlive);
-  }
-}
-
-async function waitOrAbort(done: Promise<void>, signal: AbortSignal): Promise<void> {
-  let resolve!: () => void;
-  const aborted = new Promise<void>((finish) => {
-    resolve = finish;
-  });
-  signal.addEventListener('abort', resolve, { once: true });
-  try {
-    if (signal.aborted) {
-      return;
-    }
-    await Promise.race([done, aborted]);
-  } finally {
-    signal.removeEventListener('abort', resolve);
   }
 }
 

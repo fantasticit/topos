@@ -11,7 +11,7 @@
  * 进程里跑过的会话，重新连上去拿到的都是一份**缺了用户那一轮**的帧流——转录第一条就是
  * 助手的回复，侧栏那一行退回占位的「新建任务」（`session-title.ts` 找不到用户行）。
  * 宿主是常驻进程、活得比客户端长，所以重开应用、刷新 webview、开第二个窗口都撞得上；
- * 定时任务只是**没有人打过字**的那一档，撞得最稳。
+ * 后台创建的会话只是**没有人打过字**的那一档，撞得最稳。
  *
  * 交互式会话平时看得见，靠的是客户端打字那一刻本地乐观加的一行（`live-state.ts` 的
  * `local-user`）——**那一行只活在那个客户端进程里**，它掩盖了这个缺口而没有补上它。
@@ -58,7 +58,7 @@ import { randomUUID } from 'node:crypto';
 
 import { createServerJournal, REPLAY_NOTICE_CODES } from '@topos/core/protocol';
 
-import { keepLatestPending } from './pending-compaction.js';
+import { keepLatestPending } from './pending-coalesce.js';
 import type { ServerJournal } from '@topos/core/protocol';
 
 /**
@@ -104,7 +104,7 @@ export interface AttachFramesOptions {
 /**
  * 这次 attach 该补发哪些帧。
  *
- * **出口统一过一遍参数接收进度的合并**（`pending-compaction.ts`）：内存帧表按会话留
+ * **出口统一过一遍参数接收进度的合并**（`pending-coalesce.ts`）：内存帧表按会话留
  * 全量，其中每次工具调用的进度帧只有最后一条还有意义。日志回放那条路一直这么做，
  * 这条路此前不做——同一段历史于是两个走法，实测客户端折叠差 31 倍。
  */
@@ -146,7 +146,7 @@ function framesToSend(options: AttachFramesOptions): readonly unknown[] {
  * **此刻有没有客户端正看着这条会话。**
  *
  * 接管一次网页打开之前必须问这一句（`tool-gate.ts`）：接管的意思是"命令不执行、网页改在
- * 预览区里画"，而画它的前提是**有一个预览区在**。没人订着的时候（后台作业、定时任务起的
+ * 预览区里画"，而画它的前提是**有一个预览区在**。没人订着的时候（后台作业起的
  * 会话、用户从没打开过的那条）照样接管的话，结局是命令被吞掉、网页哪儿都不出现，而模型
  * 收到的是"用户当前可以看到它"——一次没有任何一处会报错的静默失败，且**比改动前更糟**：
  * 改动前系统浏览器至少真的弹出来了。

@@ -14,10 +14,6 @@
     "./agents/money-tracker.md",
     "./agents/risk-doctor.md"
   ],
-  "skills": [
-    "./skills/westock",
-    "./skills/neodata-financial-search"
-  ],
   "teamInfo": {
     "leadAgent": "a-share-advisor",
     "memberAgents": [
@@ -184,5 +180,10 @@
       "zh": "帮我做一份某只个股的产业链和风险诊断",
       "en": "Help me prepare an industry-chain mapping and risk diagnosis for a specific stock."
     }
-  ]
+  ],
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": ["skills/westock", "skills/neodata-financial-search"]
+    }
+  }
 }

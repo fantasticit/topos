@@ -12,7 +12,7 @@ afterEach(cleanup);
 
 function permissionFrame(id: string): RequestFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r',
     seq: 1,
     ts: 1,
@@ -27,7 +27,7 @@ function permissionFrame(id: string): RequestFrame {
 
 function inputFrame(id: string): RequestFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r',
     seq: 1,
     ts: 1,
@@ -148,17 +148,17 @@ describe('转录请求卡片', () => {
       expect(card?.getAttribute('data-approval-scope')).toBe(scope);
     },
   );
-  it('MCP 审批展示外部工具身份和访问地址，不呈现内部边界标识', () => {
+  it('外部工具审批展示访问地址，不把插件内部边界标识带进应用壳', () => {
     const frame: RequestFrame = {
-      ...permissionFrame('ap-mcp'),
+      ...permissionFrame('ap-service'),
       request: {
         type: 'permission',
-        toolName: 'mcp__remote__search',
+        toolName: 'remote__documents__search',
         violation: {
           kind: 'host.tool',
-          tool: 'mcp__remote__search',
-          scope: 'mcp',
-          address: 'https://127.0.0.1:9443/mcp',
+          tool: 'remote__documents__search',
+          scope: 'external-service',
+          address: 'https://127.0.0.1:9443/service',
         },
       },
     };
@@ -169,15 +169,15 @@ describe('转录请求卡片', () => {
           sessionId: 's',
           workspaceId: 'w',
           phase: 'needs-input',
-          pendingRequests: [{ id: 'ap-mcp', request: frame.request }],
+          pendingRequests: [{ id: 'ap-service', request: frame.request }],
         }}
       />,
     );
 
-    const card = document.querySelector('[data-request="ap-mcp"]');
-    expect(card?.querySelector('[data-request-tool="mcp"]')).not.toBeNull();
+    const card = document.querySelector('[data-request="ap-service"]');
+    expect(card?.querySelector('[data-request-tool="external"]')).not.toBeNull();
     expect(
-      card?.querySelector('[data-request-address="https://127.0.0.1:9443/mcp"]'),
+      card?.querySelector('[data-request-address="https://127.0.0.1:9443/service"]'),
     ).not.toBeNull();
     expect(card?.querySelector('[data-request-violation]')).toBeNull();
   });
@@ -210,7 +210,7 @@ describe('转录请求卡片', () => {
   it('有 callId 的 permission 保留关联但按事件时序呈现', () => {
     const tool = (seq: number, callId: string): ServerFrame =>
       ({
-        v: 1,
+        v: 2,
         runId: 'r',
         seq,
         ts: seq,
@@ -261,7 +261,7 @@ describe('转录请求卡片', () => {
   it('有 callId 的 permission 独立展示并保留关联', () => {
     const toolThenPermission = applyFrame(
       applyFrame(emptyTranscript(), {
-        v: 1,
+        v: 2,
         runId: 'r',
         seq: 1,
         ts: 1,

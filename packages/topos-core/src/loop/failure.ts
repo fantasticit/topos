@@ -60,11 +60,10 @@ export const TOOL_FAILURE_CLASSIFICATION = {
   'file-not-read': 'invalid-call',
   'no-match': 'invalid-call',
   'multiple-matches': 'invalid-call',
-  'unknown-skill': 'invalid-call',
-  // 产物类的两个码都归第三类：模型读了结果就知道该换一个标识或换一条路，
+  // 资源类的两个码都归这一类：模型读了结果就知道该换一个标识或换一条路，
   // 而重试同一个标识永远是同样的结果——既不该计预算，也不该终止运行。
-  'artifact-not-found': 'invalid-call',
-  'artifact-cleaned': 'invalid-call',
+  'resource-not-found': 'invalid-call',
+  'resource-removed': 'invalid-call',
 
   // ── 命令从未执行：换个说法再问一遍不会有任何变化 ────────────────────────
   'sandbox-unavailable': 'never-ran',

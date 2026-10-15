@@ -2,6 +2,136 @@
   "name": "@topos/plugin-automation",
   "version": "0.0.1",
   "description": "Topos 定时任务插件：触发形态判定、任务文档、调度循环与模型可用的四件工具",
+  "toposPlugin": {
+    "protocol": "1.6",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "automation",
+      "title": "定时任务",
+      "description": "创建、管理并由本机后台服务执行定时任务。",
+      "icon": {
+        "kind": "symbol",
+        "name": "clock-countdown"
+      },
+      "defaultEnabled": true,
+      "dependencies": [],
+      "requires": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "automation_create",
+          "title": "新建定时任务",
+          "icon": {
+            "kind": "symbol",
+            "name": "hourglass"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "rose"
+          }
+        },
+        {
+          "id": "automation_list",
+          "title": "查看定时任务",
+          "icon": {
+            "kind": "symbol",
+            "name": "list-checks"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "rose"
+          }
+        },
+        {
+          "id": "automation_update",
+          "title": "修改定时任务",
+          "icon": {
+            "kind": "symbol",
+            "name": "square-pen"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "rose"
+          }
+        },
+        {
+          "id": "automation_delete",
+          "title": "删除定时任务",
+          "icon": {
+            "kind": "symbol",
+            "name": "eraser"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "rose"
+          }
+        }
+      ],
+      "prompts": [
+        {
+          "id": "automation"
+        }
+      ],
+      "controls": [
+        "automation.list",
+        "automation.read",
+        "automation.save",
+        "automation.delete",
+        "automation.runs",
+        "automation.run",
+        "automation.diagnostics.targets",
+        "automation.diagnostics.export",
+        "automation.diagnostics.reveal-export"
+      ],
+      "surfaces": [
+        {
+          "id": "automation",
+          "title": "定时任务",
+          "icon": "calendar-clock",
+          "slot": "route",
+          "layout": "page",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime"
+        },
+        {
+          "id": "automation-diagnostics",
+          "title": "定时任务诊断",
+          "icon": "first-aid-kit",
+          "slot": "settings",
+          "layout": "panel",
+          "entry": "dist/surface-app/diagnostics/index.html",
+          "lifecycle": "runtime",
+          "settingsPlacement": "diagnostics"
+        }
+      ],
+      "appActions": [],
+      "cliCommands": [
+        {
+          "id": "automation",
+          "title": "定时任务",
+          "description": "列出、查看、启用、停用或删除定时任务。"
+        }
+      ],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [
+        {
+          "id": "automation-scheduler"
+        }
+      ],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -64,6 +194,10 @@
       "types": "./dist/node/diagnostics/bundle.d.ts",
       "import": "./dist/node/diagnostics/bundle.js"
     },
+    "./node/diagnostics/export": {
+      "types": "./dist/node/diagnostics/export.d.ts",
+      "import": "./dist/node/diagnostics/export.js"
+    },
     "./node/diagnostics/targets": {
       "types": "./dist/node/diagnostics/targets.d.ts",
       "import": "./dist/node/diagnostics/targets.js"
@@ -85,7 +219,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -96,11 +230,14 @@
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
     "@topos/ui": "workspace:*",
     "antd": "^6.6.0",
     "dayjs": "^1.11.11",
     "proper-lockfile": "4.1.2",
-    "react": "19.2.8"
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -111,6 +248,7 @@
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
     "vitest": "^2.1.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
@@ -126,6 +264,7 @@
   "topos": {
     "runtimeDependencies": [
       "@topos/core",
+      "@topos/plugin-node-api",
       "proper-lockfile"
     ]
   }

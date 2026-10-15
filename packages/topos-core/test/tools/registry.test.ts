@@ -22,9 +22,9 @@ function tools() {
 
 describe('默认工具列表', () => {
   /**
-   * **`Skill` 不在这里了**：它随技能整块搬去了 `@topos/plugin-skill`，由那个包经
-   * `toolExtensions` 贡献。它此前是第一项（"技能在前，它决定怎么干"），
-   * 而那个位置的前提是"技能是运行时自带的"——外置之后不再成立。
+   * **可选能力工具不在这里**：它们由各自所有者经
+   * `toolExtensions` 贡献。它此前是第一项，而那个位置的前提是领域工具由运行时内置——
+   * 外置之后不再成立。
    */
   it('就是这六个，顺序固定', () => {
     expect([...DEFAULT_TOOL_NAMES]).toEqual(['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash']);
@@ -36,11 +36,9 @@ describe('默认工具列表', () => {
 
   it('不含任何子代理类入口', () => {
     const names = tools().map((tool) => tool.name.toLowerCase());
-    const subagentish = names.filter((name) =>
-      /task|agent|subagent|dispatch|spawn|delegate/.test(name),
-    );
+    const delegating = names.filter((name) => /task|agent|dispatch|spawn|delegate/.test(name));
 
-    expect(subagentish).toEqual([]);
+    expect(delegating).toEqual([]);
   });
 
   it('本阶段也不含提问工具——它只在宿主提供应答通道时注册', () => {

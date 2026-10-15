@@ -1,0 +1,1002 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>会话检视分区槽初稿 v1</title>
+    <!--
+      S-APP-06 会话检视分区槽（conversation-inspector）· UX 初稿 v1 · 2026-10-07 · 状态：初稿。
+      配色一律引真实的 tokens.css，零颜色字面量（rules/ux-design-principles.md §6.2）。
+      暗色档由 `:root[data-scheme='dark']` 驱动：同一份设计源用 `?scheme=dark` 切换；
+      `?narrow=1` 切到 390px 窄窗口版式。渲染脚本见同目录 render-inspector-slots.mjs。
+      所有内容均为示例数据，不含真实用户数据、凭据或私人路径。
+    -->
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      const query = new URLSearchParams(location.search);
+      if (query.get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+      if (query.get('narrow') === '1') {
+        document.documentElement.dataset.narrow = 'true';
+      }
+    </script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        height: auto;
+        overflow: visible;
+      }
+
+      body {
+        margin: 0;
+        padding: 40px 36px 48px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: var(--font);
+        font-size: var(--fs-md);
+        line-height: 1.5;
+      }
+
+      button {
+        font: inherit;
+      }
+
+      .page {
+        width: 1368px;
+        margin: 0 auto;
+      }
+
+      .title-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 22px;
+      }
+
+      .title-row h1 {
+        margin: 0;
+        font-size: var(--fs-xl);
+        font-weight: 650;
+      }
+
+      .stamp {
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+      }
+
+      .row-label {
+        margin: 34px 0 12px;
+        font-size: var(--fs-sm);
+        font-weight: 650;
+      }
+
+      .row-note {
+        margin: -6px 0 14px;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+      }
+
+      .grid-main {
+        display: grid;
+        grid-template-columns: 598px minmax(0, 1fr);
+        gap: 24px;
+        align-items: start;
+      }
+
+      .grid-states {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px;
+        align-items: start;
+      }
+
+      .board {
+        padding: 18px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+      }
+
+      .board > h3 {
+        margin: 0 0 4px;
+        font-size: var(--fs-md);
+        font-weight: 650;
+      }
+
+      .board > p.lead {
+        margin: 0 0 14px;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+      }
+
+      .board > p.foot {
+        margin: 12px 0 0;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+      }
+
+      /* ── 模拟的检视列：尺寸与 conversation-monitor.module.css / layout.module.css 一致 ── */
+
+      .inspector {
+        overflow: hidden;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--workspace-surface));
+      }
+
+      .inspector-header {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 54px;
+        padding: 7px 9px 7px 12px;
+        border-bottom: 1px solid hsl(var(--border));
+        background: var(--surface-content);
+      }
+
+      .tabs {
+        display: flex;
+        gap: 2px;
+        margin-right: auto;
+        padding: 2px;
+        border-radius: calc(var(--radius-control) + 2px);
+        background: hsl(var(--foreground) / 0.055);
+      }
+
+      .tabs span {
+        display: inline-flex;
+        align-items: center;
+        min-height: 30px;
+        padding: 0 11px;
+        border: 1px solid transparent;
+        border-radius: var(--radius-control);
+        color: hsl(var(--foreground) / 0.64);
+        font-size: var(--fs-sm);
+      }
+
+      .tabs span[aria-selected='true'] {
+        border-color: hsl(var(--foreground) / 0.08);
+        background: hsl(var(--card));
+        color: hsl(var(--foreground));
+        font-weight: 600;
+        box-shadow: var(--shadow-sm);
+      }
+
+      .close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-control);
+        color: hsl(var(--foreground) / 0.72);
+        font-size: var(--fs-xl);
+        line-height: 1;
+      }
+
+      .monitor {
+        padding: 4px 14px 18px;
+      }
+
+      .section {
+        padding: 10px 0 18px;
+      }
+
+      .section + .section {
+        border-top: 1px solid hsl(var(--border));
+      }
+
+      .heading {
+        display: flex;
+        align-items: baseline;
+        gap: 7px;
+        min-width: 0;
+        margin-bottom: 8px;
+      }
+
+      .heading h2 {
+        min-width: 0;
+        margin: 0;
+        overflow: hidden;
+        font-size: var(--fs-sm);
+        font-weight: 650;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .heading .count {
+        flex: none;
+        color: hsl(var(--foreground) / 0.5);
+        font-size: var(--fs-xs);
+      }
+
+      /* 分区主体：iframe 的落点。虚线只在「标注」视图里出现，产品中不存在。 */
+      .body {
+        position: relative;
+        border-radius: var(--radius-control);
+      }
+
+      .annotate .body {
+        outline: 1px dashed hsl(var(--tone-blue) / 0.7);
+        outline-offset: 3px;
+      }
+
+      .annotate .heading {
+        outline: 1px dashed hsl(var(--tone-violet) / 0.7);
+        outline-offset: 3px;
+      }
+
+      .dock-row {
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        margin-bottom: 4px;
+        padding: 6px 8px;
+        border: 1px solid hsl(var(--foreground) / 0.06);
+        border-radius: var(--radius-card);
+        background: hsl(var(--foreground) / 0.035);
+      }
+
+      .glyph {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+        background: hsl(var(--tone) / 0.14);
+        color: hsl(var(--tone));
+      }
+
+      .dock-title {
+        font-size: var(--fs-sm);
+        font-weight: 600;
+      }
+
+      .dock-sub {
+        color: hsl(var(--foreground) / 0.56);
+        font-size: var(--fs-2xs);
+      }
+
+      .pill {
+        padding: 1px 8px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--tone) / 0.13);
+        color: hsl(var(--tone));
+        font-size: var(--fs-2xs);
+      }
+
+      .file-row {
+        display: grid;
+        grid-template-columns: 18px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 7px;
+        min-height: 32px;
+        padding: 4px 6px;
+        font-size: var(--fs-sm);
+      }
+
+      .file-row svg {
+        color: hsl(var(--foreground) / 0.56);
+      }
+
+      .file-row .meta {
+        color: hsl(var(--foreground) / 0.5);
+        font-size: var(--fs-2xs);
+      }
+
+      .team-lead {
+        padding: 10px 12px;
+        border-radius: var(--radius-card);
+        background: hsl(var(--tone-green) / 0.1);
+        font-size: var(--fs-xs);
+      }
+
+      .team-lead strong {
+        font-size: var(--fs-sm);
+      }
+
+      .progress {
+        height: 6px;
+        margin: 12px 0 6px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--foreground) / 0.08);
+      }
+
+      .progress i {
+        display: block;
+        width: 34%;
+        height: 100%;
+        border-radius: inherit;
+        background: hsl(var(--tone-blue));
+      }
+
+      /* ── 平台态：加载占位 ── */
+
+      .skeleton {
+        display: grid;
+        gap: 10px;
+        padding: 6px 2px;
+      }
+
+      .skeleton i {
+        display: block;
+        height: 12px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--foreground) / 0.07);
+      }
+
+      .skeleton i:nth-child(2) {
+        width: 72%;
+      }
+
+      .skeleton i:nth-child(3) {
+        width: 48%;
+      }
+
+      .sr-note {
+        color: hsl(var(--subtle));
+        font-size: var(--fs-2xs);
+      }
+
+      /* ── 平台态：失败 ── */
+
+      .failure {
+        padding: 12px 14px;
+        border: 1px solid hsl(var(--border));
+        border-left: 3px solid hsl(var(--danger));
+        border-radius: var(--radius-card);
+        background: hsl(var(--muted) / 0.6);
+      }
+
+      .failure .what {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 4px;
+        font-size: var(--fs-sm);
+        font-weight: 650;
+      }
+
+      .failure .what svg {
+        flex: none;
+        color: hsl(var(--danger));
+      }
+
+      .failure p {
+        margin: 0;
+        color: hsl(var(--foreground) / 0.72);
+        font-size: var(--fs-xs);
+        overflow-wrap: anywhere;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        min-height: 28px;
+        padding: 0 12px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-control);
+        background: hsl(var(--card));
+        color: hsl(var(--foreground));
+        font-size: var(--fs-xs);
+      }
+
+      .btn.primary {
+        border-color: transparent;
+        background: hsl(var(--accent));
+        color: hsl(var(--card));
+        font-weight: 600;
+      }
+
+      .btn.focus {
+        outline: var(--focus-ring);
+        outline-offset: var(--focus-offset);
+      }
+
+      .link {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: hsl(var(--foreground));
+        font-size: var(--fs-2xs);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+
+      /* ── 平台态：断连（整个页签一处，不逐分区重复） ── */
+
+      .degraded-line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 10px 0 2px;
+        padding: 8px 10px;
+        border: 1px solid hsl(var(--tone-amber) / 0.45);
+        border-radius: var(--radius-control);
+        font-size: var(--fs-xs);
+      }
+
+      .degraded-line svg {
+        flex: none;
+        color: hsl(var(--tone-amber));
+      }
+
+      .inert {
+        opacity: 0.55;
+      }
+
+      /* ── 平台态：停用后的脚注 ── */
+
+      .footnote {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 10px;
+        margin-top: 4px;
+        padding-top: 12px;
+        border-top: 1px solid hsl(var(--border));
+        color: hsl(var(--foreground) / 0.58);
+        font-size: var(--fs-2xs);
+      }
+
+      .global-empty {
+        margin: 22px 2px;
+        color: hsl(var(--foreground) / 0.58);
+        font-size: var(--fs-sm);
+      }
+
+      /* ── 标注 ── */
+
+      .notes {
+        display: grid;
+        gap: 12px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: var(--fs-xs);
+      }
+
+      .notes li {
+        display: grid;
+        grid-template-columns: 22px minmax(0, 1fr);
+        gap: 8px;
+      }
+
+      .notes b {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-pill);
+        font-size: var(--fs-2xs);
+      }
+
+      .legend {
+        display: flex;
+        gap: 18px;
+        margin-bottom: 14px;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-2xs);
+      }
+
+      .legend span::before {
+        content: '';
+        display: inline-block;
+        width: 18px;
+        height: 0;
+        margin-right: 6px;
+        vertical-align: middle;
+        border-top: 1px dashed hsl(var(--tone-violet) / 0.8);
+      }
+
+      .legend span.iframe::before {
+        border-top-color: hsl(var(--tone-blue) / 0.8);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: var(--fs-xs);
+      }
+
+      th,
+      td {
+        padding: 6px 8px;
+        border-bottom: 1px solid hsl(var(--border));
+        text-align: left;
+        vertical-align: top;
+      }
+
+      th {
+        color: hsl(var(--subtle));
+        font-weight: 600;
+      }
+
+      .frames {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) 1.7fr;
+        gap: 16px;
+        align-items: start;
+      }
+
+      .frame-cap {
+        margin: 8px 0 0;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-2xs);
+      }
+
+      .fade {
+        opacity: 0.35;
+      }
+
+      /* ── 窄窗口 ── */
+
+      :root[data-narrow='true'] body {
+        padding: 0;
+      }
+
+      :root[data-narrow='true'] .page {
+        width: 100%;
+      }
+
+      :root[data-narrow='true'] .wide-only {
+        display: none;
+      }
+
+      .narrow-only {
+        display: none;
+      }
+
+      :root[data-narrow='true'] .narrow-only {
+        display: block;
+      }
+
+      :root[data-narrow='true'] .inspector {
+        border: 0;
+        border-radius: 0;
+        min-height: calc(100vh - 41px);
+      }
+
+      .narrow-stamp {
+        padding: 10px 16px;
+        border-bottom: 1px solid hsl(var(--border));
+        color: hsl(var(--subtle));
+        font-size: var(--fs-2xs);
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-file" viewBox="0 0 16 16">
+        <path
+          d="M4 1.5h5l3 3v10H4z M9 1.5v3h3 M6 8h4 M6 10.5h4"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.2"
+        />
+      </symbol>
+      <symbol id="i-list" viewBox="0 0 16 16">
+        <path
+          d="M2.5 4l1 1 2-2 M7 4h6.5 M2.5 8.5l1 1 2-2 M7 8.5h6.5 M7 13h6.5 M3 13h1.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.3"
+        />
+      </symbol>
+      <symbol id="i-warn" viewBox="0 0 16 16">
+        <path
+          d="M8 1.8l6.6 12H1.4z M8 6.3v3.6 M8 11.6v.1"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.4"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-link" viewBox="0 0 16 16">
+        <path
+          d="M6.5 9.5l3-3 M5 7.5l-1.5 1.5a2.1 2.1 0 003 3L8 10.5 M11 8.5l1.5-1.5a2.1 2.1 0 00-3-3L8 5.5 M2 2l12 12"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.3"
+        />
+      </symbol>
+    </svg>
+
+    <!-- 窄窗口版式（?narrow=1）：390px 下检视列占满宽度，以不透明容器呈现 -->
+    <main class="page narrow-only" data-capture="narrow">
+      <div class="narrow-stamp">S-APP-06 窄窗口 · UX 初稿 v1 · 2026-10-07 · 示例内容</div>
+      <div class="inspector">
+        <div class="inspector-header">
+          <div class="tabs" role="tablist">
+            <span aria-selected="true">任务监控</span><span>工作区文件</span><span>浏览器</span>
+          </div>
+          <span class="close" aria-hidden="true">×</span>
+        </div>
+        <div class="monitor">
+          <section class="section">
+            <div class="heading"><h2>任务</h2><span class="count">2</span></div>
+            <div class="body">
+              <div class="dock-row" data-tone="green">
+                <span class="glyph"><svg width="14" height="14"><use href="#i-list" /></svg></span>
+                <div>
+                  <div class="dock-title">把各类行的渲染路径列成矩阵</div>
+                  <div class="dock-sub">工作项</div>
+                </div>
+                <span class="pill" data-tone="blue">运行中</span>
+              </div>
+              <div class="dock-row" data-tone="green">
+                <span class="glyph"><svg width="14" height="14"><use href="#i-list" /></svg></span>
+                <div>
+                  <div class="dock-title">确认是否需要补充回放接线与历史会话的读取路径说明</div>
+                  <div class="dock-sub">工作项</div>
+                </div>
+                <span class="pill" data-tone="amber">受阻</span>
+              </div>
+            </div>
+          </section>
+          <section class="section">
+            <div class="heading"><h2>产出</h2></div>
+            <div class="body" aria-busy="true">
+              <div class="skeleton"><i></i><i></i><i></i></div>
+            </div>
+          </section>
+          <section class="section">
+            <div class="heading"><h2>团队</h2></div>
+            <div class="body">
+              <div class="failure" role="alert">
+                <div class="what">
+                  <svg width="16" height="16"><use href="#i-warn" /></svg>「团队」分区未能加载
+                </div>
+                <p>
+                  该分区的插件界面在打开时出错，其余分区不受影响。请重新加载此分区；如仍无法显示，请打开「插件」页的「插件」页签查看「团队」的状态。
+                </p>
+                <div class="actions">
+                  <span class="btn primary focus">重新加载</span><span class="btn">前往「插件」页</span>
+                </div>
+              </div>
+            </div>
+          </section>
+          <div class="footnote">
+            <span>「资料整理」所属插件已停用，此分区暂不显示。</span><button class="link">管理插件</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <main class="page wide-only">
+      <div class="title-row">
+        <h1>S-APP-06 · 会话检视分区槽</h1>
+        <span class="stamp">UX 初稿 v1 · 2026-10-07 · 状态：初稿 · Operate 模式 · 示例内容</span>
+      </div>
+
+      <div class="row-label">S-APP-06a 正常态：分区按清单顺序排列，主体与现状视觉等价</div>
+      <p class="row-note">
+        左：目标结构（虚线仅为标注，产品中不存在）。分区主体与 2026-10-07 现状截图（ux-inspector-slots-v1-baseline-*.png）必须等价。
+      </p>
+      <div class="grid-main" data-capture="normal">
+        <div class="inspector annotate">
+          <div class="inspector-header">
+            <div class="tabs" role="tablist">
+              <span aria-selected="true">任务监控</span><span>工作区文件</span><span>浏览器</span>
+            </div>
+            <span class="close" aria-hidden="true">×</span>
+          </div>
+          <div class="monitor">
+            <section class="section" aria-labelledby="h-tasks">
+              <div class="heading"><h2 id="h-tasks">任务</h2><span class="count">3</span></div>
+              <div class="body">
+                <div class="dock-row" data-tone="teal">
+                  <span class="glyph"><svg width="14" height="14"><use href="#i-list" /></svg></span>
+                  <div>
+                    <div class="dock-title">课题研究员</div>
+                    <div class="dock-sub">子代理</div>
+                  </div>
+                  <span class="pill" data-tone="blue">运行中</span>
+                </div>
+                <div class="dock-row" data-tone="green">
+                  <span class="glyph"><svg width="14" height="14"><use href="#i-list" /></svg></span>
+                  <div>
+                    <div class="dock-title">把各类行的渲染路径列成矩阵</div>
+                    <div class="dock-sub">工作项</div>
+                  </div>
+                  <span class="pill" data-tone="blue">运行中</span>
+                </div>
+                <div class="dock-row" data-tone="green">
+                  <span class="glyph"><svg width="14" height="14"><use href="#i-list" /></svg></span>
+                  <div>
+                    <div class="dock-title">确认是否补充回放接线</div>
+                    <div class="dock-sub">工作项 · <span class="pill" data-tone="amber">待处理</span></div>
+                  </div>
+                  <span class="pill" data-tone="amber">受阻</span>
+                </div>
+              </div>
+            </section>
+            <section class="section" aria-labelledby="h-artifacts">
+              <div class="heading"><h2 id="h-artifacts">产出</h2><span class="count">3</span></div>
+              <div class="body">
+                <div class="file-row">
+                  <svg width="16" height="16"><use href="#i-file" /></svg><span>review-transcript.md</span><span class="meta">8.2 KB</span>
+                </div>
+                <div class="file-row">
+                  <svg width="16" height="16"><use href="#i-file" /></svg><span>卡片渲染核对表.md</span><span class="meta">2.0 KB</span>
+                </div>
+                <div class="file-row">
+                  <svg width="16" height="16"><use href="#i-file" /></svg><span>cards-matrix.csv</span><span class="meta">1.2 KB</span>
+                </div>
+              </div>
+            </section>
+            <section class="section" aria-labelledby="h-team">
+              <div class="heading"><h2 id="h-team">团队</h2><span class="count">7</span></div>
+              <div class="body">
+                <div class="team-lead"><strong>主理人 古见远</strong>　拆解 · 分派 · 汇总<br />尚未分派工作项</div>
+                <div class="progress"><i></i></div>
+                <div class="dock-sub">进行中 2 · 受阻 0 · 已交付 1</div>
+              </div>
+            </section>
+          </div>
+        </div>
+        <div class="board">
+          <h3>结构与归属</h3>
+          <p class="lead">App 只认 slot、order、visibleWhen 与平台态；分区里画什么全部归插件。</p>
+          <div class="legend"><span>App 绘制（iframe 外）</span><span class="iframe">插件 surface（iframe 内）</span></div>
+          <ol class="notes">
+            <li>
+              <b>1</b
+              ><span
+                >页签、页签栏与关闭按钮不变；分区只出现在「任务监控」页签内，不新增页签、不新增入口。</span
+              >
+            </li>
+            <li>
+              <b>2</b
+              ><span
+                >分区标题由 App 在 iframe 外绘制，文字取自 manifest 的 surface 标题；计数由 surface 经受控通道上报，未上报前不显示数字（不显示 0）。长标题单行省略，可访问名称保留全文。</span
+              >
+            </li>
+            <li>
+              <b>3</b
+              ><span
+                >主体是 <code>sandbox="allow-scripts"</code> 的 iframe，高度由 surface 经既有 resize 通道上报，<strong>iframe 内不出现滚动条</strong>；整列仍由页签面板统一纵向滚动，与现状一致。</span
+              >
+            </li>
+            <li>
+              <b>4</b
+              ><span
+                >排序：manifest <code>order</code> 升序；同序按 surface 不透明键的字典序。加载中与失败的分区<strong>占住原位</strong>，不因状态变化跳位。迁移后三个现有分区的 order 依次为 100 / 200 / 300，保持「任务 → 产出 → 团队」。</span
+              >
+            </li>
+            <li>
+              <b>5</b
+              ><span
+                ><code>when-active</code> 分区在 surface 报告「有内容」之前不占版面，报告「无内容」即移除——等价于现状「没有就不画」。<code>always</code> 分区始终占位，自己的空态由插件画。</span
+              >
+            </li>
+            <li>
+              <b>6</b
+              ><span
+                >全部分区都已答复且无一可见时，沿用现状文案「当前会话尚无可监控内容。」；尚有分区未答复时不得提前显示这句话（见 S-APP-06b 首次打开）。</span
+              >
+            </li>
+          </ol>
+          <table style="margin-top: 16px">
+            <thead>
+              <tr>
+                <th>平台态（唯一判据：App 的 surface 状态枚举）</th>
+                <th>标题</th>
+                <th>主体</th>
+                <th>占位</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>载入中 loading</td><td>有，无计数</td><td>静态占位条</td><td>上次高度，首次 96px</td></tr>
+              <tr><td>就绪 ready</td><td>有，计数来自上报</td><td>iframe</td><td>上报高度</td></tr>
+              <tr><td>无内容 inactive（仅 when-active）</td><td colspan="3">整个分区不渲染</td></tr>
+              <tr><td>失败 failed / 未响应 unresponsive</td><td>有，无计数</td><td>三段式失败卡</td><td>失败卡自然高度</td></tr>
+              <tr><td>断连 degraded（整页签）</td><td>有，保留计数</td><td>冻结的旧内容，不可操作</td><td>不变</td></tr>
+              <tr><td>插件停用 revoked</td><td colspan="3">分区移除；页签底部一行脚注说明并给出「管理插件」</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="row-label">S-APP-06b–d 新增可见态</div>
+      <p class="row-note">三张卡的列宽均为检视列最小宽度 360px 附近；状态由形状与文字表达，颜色只作第三重提示。</p>
+      <div class="grid-states">
+        <div class="board" data-capture="loading">
+          <h3>S-APP-06b 加载中</h3>
+          <p class="lead">分区重新加载时保留标题与原有高度，主体换成静态占位，不用旋转图标。</p>
+          <div class="inspector">
+            <div class="monitor">
+              <section class="section">
+                <div class="heading"><h2>任务</h2><span class="count">2</span></div>
+                <div class="body">
+                  <div class="dock-row" data-tone="green">
+                    <span class="glyph"><svg width="14" height="14"><use href="#i-list" /></svg></span>
+                    <div>
+                      <div class="dock-title">把各类行的渲染路径列成矩阵</div>
+                      <div class="dock-sub">工作项</div>
+                    </div>
+                    <span class="pill" data-tone="blue">运行中</span>
+                  </div>
+                </div>
+              </section>
+              <section class="section">
+                <div class="heading"><h2>产出</h2></div>
+                <div class="body" aria-busy="true">
+                  <div class="skeleton"><i></i><i></i><i></i></div>
+                  <div class="sr-note">读屏：「正在载入「产出」分区」（role=status，视觉上不显示）</div>
+                </div>
+              </section>
+            </div>
+          </div>
+          <div class="inspector" style="margin-top: 14px">
+            <div class="monitor">
+              <div class="skeleton" style="padding-top: 18px"><i></i><i></i></div>
+              <div class="sr-note">首次打开、尚无分区答复：只显示一组占位，不显示「尚无可监控内容」。</div>
+            </div>
+          </div>
+          <p class="foot">超过 10 秒仍未就绪即转入失败态，原因写「未在 10 秒内完成加载」。</p>
+        </div>
+
+        <div class="board" data-capture="failed">
+          <h3>S-APP-06c 加载失败 / 未响应</h3>
+          <p class="lead">只替换出错的那一个分区；其余分区、页签与对话保持可用。</p>
+          <div class="inspector">
+            <div class="monitor">
+              <section class="section">
+                <div class="heading"><h2>产出</h2><span class="count">1</span></div>
+                <div class="body">
+                  <div class="file-row">
+                    <svg width="16" height="16"><use href="#i-file" /></svg><span>cards-matrix.csv</span><span class="meta">1.2 KB</span>
+                  </div>
+                </div>
+              </section>
+              <section class="section">
+                <div class="heading"><h2>团队</h2></div>
+                <div class="body">
+                  <div class="failure" role="alert">
+                    <div class="what">
+                      <svg width="16" height="16"><use href="#i-warn" /></svg>「团队」分区已停止响应
+                    </div>
+                    <p>
+                      该分区的插件界面在运行中出错，其余分区不受影响。请重新加载此分区；如仍无法显示，请打开「插件」页的「插件」页签查看「团队」的状态。
+                    </p>
+                    <div class="actions">
+                      <span class="btn primary focus">重新加载</span><span class="btn">前往「插件」页</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+          <div class="inspector" style="margin-top: 14px">
+            <div class="monitor">
+              <div class="degraded-line" role="status">
+                <svg width="16" height="16"><use href="#i-link" /></svg>后台服务连接中断。重新连接后将恢复此界面。
+              </div>
+              <section class="section inert">
+                <div class="heading"><h2>产出</h2><span class="count">1</span></div>
+                <div class="body">
+                  <div class="file-row">
+                    <svg width="16" height="16"><use href="#i-file" /></svg><span>cards-matrix.csv</span><span class="meta">1.2 KB</span>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+          <p class="foot">断连是整个页签的事，只在顶部说一次；各分区冻结为不可操作，重连后换新会话与端口重新加载。</p>
+        </div>
+
+        <div class="board" data-capture="disabled">
+          <h3>S-APP-06d 插件停用</h3>
+          <p class="lead">停用即撤销该分区；其余分区按 order 合拢，底部一行说明去向。</p>
+          <div class="inspector">
+            <div class="monitor">
+              <section class="section">
+                <div class="heading"><h2>任务</h2><span class="count">1</span></div>
+                <div class="body">
+                  <div class="dock-row" data-tone="green">
+                    <span class="glyph"><svg width="14" height="14"><use href="#i-list" /></svg></span>
+                    <div>
+                      <div class="dock-title">把各类行的渲染路径列成矩阵</div>
+                      <div class="dock-sub">工作项</div>
+                    </div>
+                    <span class="pill" data-tone="blue">运行中</span>
+                  </div>
+                </div>
+              </section>
+              <div class="footnote">
+                <span>「团队」所属插件已停用，此分区暂不显示。</span><button class="link">管理插件</button>
+              </div>
+            </div>
+          </div>
+          <div class="inspector" style="margin-top: 14px">
+            <div class="monitor">
+              <p class="global-empty">当前会话尚无可监控内容。</p>
+              <div class="footnote">
+                <span>「团队」「产出」所属插件已停用，相关分区暂不显示。</span><button class="link">管理插件</button>
+              </div>
+            </div>
+          </div>
+          <p class="foot">停用页不执行插件代码；「管理插件」打开「插件」页的「插件」页签。停用不在此处提供「重新启用」。</p>
+        </div>
+      </div>
+
+      <div class="row-label">S-APP-06e 运动与减少动态效果</div>
+      <div class="board" data-capture="motion">
+        <div class="frames">
+          <div>
+            <div class="inspector">
+              <div class="monitor">
+                <section class="section">
+                  <div class="heading"><h2>团队</h2></div>
+                  <div class="body">
+                    <div class="failure">
+                      <div class="what"><svg width="16" height="16"><use href="#i-warn" /></svg>「团队」分区未能加载</div>
+                      <div class="actions"><span class="btn primary focus">重新加载</span></div>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+            <p class="frame-cap">帧 0 · 触发：按下「重新加载」。标题行钉住不动，焦点移到分区标题（tabindex=-1）。</p>
+          </div>
+          <div>
+            <div class="inspector">
+              <div class="monitor">
+                <section class="section">
+                  <div class="heading"><h2>团队</h2></div>
+                  <div class="body"><div class="skeleton"><i></i><i></i><i></i></div></div>
+                </section>
+              </div>
+            </div>
+            <p class="frame-cap">帧 1 · 主体立即换成静态占位，高度不变；占位不闪动、不扫光。</p>
+          </div>
+          <div>
+            <div class="inspector">
+              <div class="monitor">
+                <section class="section">
+                  <div class="heading"><h2>团队</h2><span class="count">7</span></div>
+                  <div class="body">
+                    <div class="team-lead"><strong>主理人 古见远</strong><br />尚未分派工作项</div>
+                  </div>
+                </section>
+              </div>
+            </div>
+            <p class="frame-cap">帧 2 · iframe 就绪：高度向下沿生长 200ms 减速，内容延迟 40ms 淡入 120ms；计数随上报出现。</p>
+          </div>
+          <table>
+            <thead>
+              <tr><th>过渡</th><th>普通</th><th>减少动态效果</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>载入 → 就绪</td><td>高度 200ms <code>cubic-bezier(.2,0,0,1)</code>；内容 40ms 后淡入 120ms</td><td>帧 0 直接到帧 2</td></tr>
+              <tr><td>when-active 出现</td><td>同上，自上沿向下生长</td><td>直接出现</td></tr>
+              <tr><td>停用 / 无内容 移除</td><td>高度收起 160ms <code>cubic-bezier(.4,0,1,1)</code></td><td>直接移除</td></tr>
+              <tr><td>失败卡出现</td><td>不做动画，原位替换</td><td>同普通</td></tr>
+              <tr><td>后续分区位移</td><td>跟随高度补间，不单独位移</td><td>直接到位</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

@@ -8,7 +8,7 @@
 /*
  * 露出与收起改的是**这一枚自己的 opacity**，而状态写在祖先卡片上（下面那组
  * `[data-*-card]:hover` / `:focus-within`）——过渡因此挂在这条基础规则上，
- * 与 `external-grant.module.css` 的 `.caret` 是同一形态。
+ * 与输入框授权行的展开箭头是同一形态。
  * 走 `--motion` 这一档：它跟着指针进出卡片，再慢就成了拖影。
  */
 .trigger:global(.ant-btn) {

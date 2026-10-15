@@ -1,4 +1,4 @@
-import type { SessionStats } from '@topos/core/observability';
+import type { CountMap, SessionStats } from '@topos/core/observability';
 import type { DoctorFacts } from '@topos/doctor';
 
 export interface StatsOverview {
@@ -23,6 +23,20 @@ export interface StatsOverview {
    */
   readonly unreadable?: number;
   readonly stats: SessionStats;
+  /**
+   * 插件登记的排行卡（G5）：标题由 owner 在 manifest 登记、次数从日志折出，宿主按目录配好。
+   * **缺席 = 宿主没报**（老宿主），那时一张都不画。
+   */
+  readonly metrics?: readonly MetricPanel[] | undefined;
+}
+
+/** 一张插件登记的排行卡。宿主不认识键与标签的含义，界面也不认识。 */
+export interface MetricPanel {
+  readonly pluginId: string;
+  readonly key: string;
+  readonly title: string;
+  readonly count: number;
+  readonly labels: CountMap;
 }
 
 /**

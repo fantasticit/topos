@@ -352,6 +352,39 @@ describe('会话级的累计量只留和，不留明细', () => {
     expect(state.writes).toBe(1);
   });
 
+  it('不同 run 可复用同一 callId，写入去重不跨运行串线', () => {
+    const ledger = createLedger();
+    const call = (runId: string): readonly ReplEvent[] => [
+      { kind: 'run-started', runId, sessionId: 'session' },
+      {
+        kind: 'tool-started',
+        runId,
+        callId: 'shared-call',
+        name: 'synthetic.write',
+        category: 'write',
+        detail: undefined,
+      },
+      {
+        kind: 'tool-finished',
+        runId,
+        callId: 'shared-call',
+        name: 'synthetic.write',
+        category: 'write',
+        outcome: 'ok',
+        durationMs: 1,
+        detail: undefined,
+      },
+    ];
+
+    const state = reduceReplAll(
+      emptyReplView(EMPTY_TRANSCRIPT),
+      [...call('run-a'), ...call('run-b')],
+      ledger,
+    );
+
+    expect(state.writes).toBe(2);
+  });
+
   it('读工具与失败的写入都不算改动——数字要经得起追问', () => {
     const ledger = createLedger();
     const state = reduceReplAll(
@@ -437,46 +470,42 @@ describe('最近一条被折叠的输出', () => {
 
     expect(state.lastCollapsed).toBeUndefined();
   });
-
-  it('长产出摘录占 Ctrl+O，并清掉上一件工具折叠', () => {
-    const ledger = createLedger();
-    const withTool = reduceReplAll(
-      emptyReplView(EMPTY_TRANSCRIPT),
-      [
-        { kind: 'tool-started', callId: 'c', name: 'bash', category: 'exec', detail: undefined },
-        { kind: 'tool-progress', callId: 'c', text: '甲\n乙\n' },
-        {
-          kind: 'tool-finished',
-          callId: 'c',
-          name: 'bash',
-          category: 'exec',
-          outcome: 'ok',
-          durationMs: 1,
-          detail: undefined,
-        },
-      ],
-      ledger,
-    );
-    const state = reduceRepl(
-      withTool,
-      {
-        kind: 'artifact-published',
-        id: 'a1',
-        name: 'page.html',
-        category: 'document',
-        bytes: 100,
-        labels: [],
-        excerpt: '一\n二\n三\n四\n五',
-      },
-      ledger,
-    );
-
-    expect(state.lastArtifact).toMatchObject({ id: 'a1', name: 'page.html' });
-    expect(state.lastCollapsed).toBeUndefined();
-  });
 });
 
 describe('批内合并进度，但不跨轮次合并', () => {
+  it('同 callId 的并行 run 各自合并自己的进度', () => {
+    const ledger = createLedger();
+    const state = reduceReplAll(
+      emptyReplView(EMPTY_TRANSCRIPT),
+      [
+        {
+          kind: 'tool-started',
+          runId: 'run-a',
+          callId: 'c',
+          name: 'a',
+          category: 'exec',
+          detail: undefined,
+        },
+        {
+          kind: 'tool-started',
+          runId: 'run-b',
+          callId: 'c',
+          name: 'b',
+          category: 'exec',
+          detail: undefined,
+        },
+        { kind: 'tool-progress', runId: 'run-a', callId: 'c', text: '甲\n' },
+        { kind: 'tool-progress', runId: 'run-b', callId: 'c', text: '乙\n' },
+      ],
+      ledger,
+    );
+
+    expect(state.transcript.activeTools.map((tool) => [tool.runId, tool.outputLines])).toEqual([
+      ['run-a', 1],
+      ['run-b', 1],
+    ]);
+  });
+
   it('同一次调用的相邻进度合成一条，归约只走一遍', () => {
     const ledger = createLedger();
     const state = reduceReplAll(

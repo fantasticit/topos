@@ -53,11 +53,15 @@
       "en": "Develop documentation standards and template library"
     }
   ],
-  "skills": [
-    "./skills/deep-research",
-    "./skills/market-researcher",
-    "./skills/minimax-docx",
-    "./skills/multi-search-engine"
-  ],
-  "avatar": "avatars/expert.png"
+  "avatar": "avatars/expert.png",
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": [
+        "skills/deep-research",
+        "skills/market-researcher",
+        "skills/minimax-docx",
+        "skills/multi-search-engine"
+      ]
+    }
+  }
 }

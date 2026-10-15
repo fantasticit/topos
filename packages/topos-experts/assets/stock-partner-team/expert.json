@@ -28,11 +28,6 @@
     "./agents/fundamental-researcher.md",
     "./agents/shortterm-surfer.md"
   ],
-  "skills": [
-    "./skills/md-to-html",
-    "./skills/westock-data",
-    "./skills/westock-tool"
-  ],
   "displayName": {
     "en": "Tencent WeStock Equity Research Team",
     "zh": "腾讯自选股股票投研专家团"
@@ -172,21 +167,23 @@
       "role": "member"
     }
   ],
-  "mcpServices": [
-    {
-      "serverId": "search",
-      "name": "网页检索服务",
-      "toolPatterns": [
-        "mcp__search__*"
+  "extensions": {
+    "@topos/plugin-mcp": {
+      "services": [
+        {
+          "serverId": "search",
+          "name": "网页检索服务",
+          "toolPatterns": ["mcp__search__*"]
+        },
+        {
+          "serverId": "westock-mcp",
+          "name": "金融数据服务",
+          "toolPatterns": ["mcp__westock-mcp__data_*", "mcp__westock-mcp__tool_*"]
+        }
       ]
     },
-    {
-      "serverId": "westock-mcp",
-      "name": "金融数据服务",
-      "toolPatterns": [
-        "mcp__westock-mcp__data_*",
-        "mcp__westock-mcp__tool_*"
-      ]
+    "@topos/plugin-skill": {
+      "directories": ["skills/md-to-html", "skills/westock-data", "skills/westock-tool"]
     }
-  ]
+  }
 }

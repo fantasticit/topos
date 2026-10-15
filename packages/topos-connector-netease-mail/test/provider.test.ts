@@ -1,13 +1,10 @@
-import { expect, it, vi } from 'vitest';
-import { activate, connector } from '@/index.js';
+import { expect, it } from 'vitest';
+import { connector } from '@/index.js';
 import { upsertMcpServer } from '@topos/plugin-mcp';
 
 const readerEmail = ['reader', '163.com'].join('@');
 
 it('注册网易邮箱提供方并把邮箱及授权码保存为秘密字段', () => {
-  const addMcpConnector = vi.fn();
-  activate({ addMcpConnector });
-  expect(addMcpConnector).toHaveBeenCalledWith(connector);
   const draft = connector.createDraft!({
     email: readerEmail,
     authorizationCode: 'public-test-code',

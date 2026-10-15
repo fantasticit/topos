@@ -1,12 +1,10 @@
 import { useEffect } from 'react';
 
-import { preloadLibraryPage } from '@/features/library/index.js';
-
 /**
  * **按需加载的那几块，空闲时先拉好。**
  *
- * 设置浮层、「我的文件」、目录页改成了按需加载（`lazy-overlays.tsx`、`lazy-routes.tsx`、
- * `LazyLibraryPane`），首屏因此少解析一大截。代价是第一次打开时要等一次本地分包
+ * 设置浮层与目录页改成了按需加载（`lazy-overlays.tsx`、`lazy-routes.tsx`），首屏因此
+ * 少解析一大截（「我的文件」已是插件的隔离界面，硬切 C3c）。代价是第一次打开时要等一次本地分包
  * 加载——此处在首帧之后的空闲时间先拉好，解析不挤首帧，第一次打开也不必等。
  *
  * 插件页不在此列：它们随能力开关启停，多数用户只开其中一两个，点开时再拉即可。
@@ -38,5 +36,4 @@ const FALLBACK_DELAY_MS = 1500;
 const PRELOADS: readonly (() => Promise<unknown>)[] = [
   () => import('@/app/composition/AppSettings.js'),
   () => import('@/app/composition/AppPanes.js'),
-  preloadLibraryPage,
 ];

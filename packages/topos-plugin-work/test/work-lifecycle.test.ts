@@ -15,7 +15,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
 
-import { WORK_CONFIG_KEY, WORK_TOOL_NAMES, workStoreFor, workToolExtension } from '@/index';
+import {
+  WORK_CONFIG_KEY,
+  WORK_TOOL_NAMES,
+  workInjectionInterceptor,
+  workStoreFor,
+  workToolExtension,
+} from '@/index';
+import { workInjectedTextOf } from '@/events';
 import type { WorkStore } from '@/types';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
@@ -38,7 +45,11 @@ const USAGE = { inputTokens: 10, outputTokens: 4, cacheReadTokens: 0, cacheWrite
  * 都没有任何现象——模型只会如实回答"我做不到"。
  */
 function workWiring(work: Record<string, unknown> = {}) {
-  return { extensions: { [WORK_CONFIG_KEY]: work }, toolExtensions: [workToolExtension()] };
+  return {
+    extensions: { [WORK_CONFIG_KEY]: work },
+    toolExtensions: [workToolExtension()],
+    runInterceptors: [workInjectionInterceptor],
+  };
 }
 
 /** 本次运行那一份存储。**必须与装配用的是同一个实例**（按运行记忆一份）。 */
@@ -150,7 +161,9 @@ describe('集成：工作项面接在一次运行上', () => {
 
     // 注入的是**进模型上下文的那段文本**，不是某个内部对象。
     expect(transport.texts.join('\n')).toContain('把校验器修好');
-    expect((await fixture.records()).some((event) => event.type === 'work.injected')).toBe(true);
+    expect((await fixture.records()).some((event) => workInjectedTextOf(event) !== undefined)).toBe(
+      true,
+    );
   });
 
   it('树没变就不重复注入——每步灌一份一模一样的清单是纯粹的浪费', async () => {
@@ -178,7 +191,9 @@ describe('集成：工作项面接在一次运行上', () => {
     await agent.start({ input: userInput('第一次') });
     await agent.start({ input: userInput('第二次') });
 
-    const injected = (await fixture.records()).filter((event) => event.type === 'work.injected');
+    const injected = (await fixture.records()).filter(
+      (event) => workInjectedTextOf(event) !== undefined,
+    );
     expect(injected).toHaveLength(1);
   });
 });

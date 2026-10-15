@@ -21,12 +21,19 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { createNodeProcessRunner } from '@core/node/process-runner';
+import type { AgentConfig } from '@core/composition/agent';
+import type { Tool } from '@core/tools/types';
 import { createLocalBlobStore } from '@core/store';
 import {
   createWorkExecutorRegistry,
   decideWorkDispatch,
   type StalledWorkDispatch,
 } from '@/executors';
+import {
+  createWorkExecutorScopeFromSlots,
+  WorkExecutorScopeExpiredError,
+} from '@/executor-provider-scope';
+import type { PluginExtensionSlotAccess } from '@topos/plugin-node-api';
 import { createJobManager, type JobManager, type JobOutcome } from '@/job';
 import type { WorkAssignee, WorkItem } from '@/types';
 
@@ -38,6 +45,14 @@ function itemWith(assignee: WorkAssignee, id = 'w1'): WorkItem {
     scope: 'session',
     assignee,
     origin: { kind: 'model' },
+  };
+}
+
+function slotLease(pluginId: string, value: unknown) {
+  return {
+    owner: { id: pluginId, version: '1.0.0', generation: 1 },
+    value: () => value,
+    release() {},
   };
 }
 
@@ -88,6 +103,217 @@ function makeJobManager(): { jobs: JobManager; outcomes: JobOutcome[] } {
 }
 
 describe('工作项执行体注册表', () => {
+  it('由 Work 自有槽物化执行体，关闭时逆序撤销且迟到调用 fail-closed', async () => {
+    const seen: string[] = [];
+    const readied: string[] = [];
+    const disposed: string[] = [];
+    const consumers: PluginExtensionSlotAccess = {
+      consumers: () => [
+        slotLease('@fixture/first', {
+          create: () => ({
+            executors: {
+              member: { start: (item: WorkItem) => seen.push(item.id) },
+            },
+            ready: (agent: { readonly tools: readonly Tool[] }, config: AgentConfig) =>
+              readied.push(`${String(agent.tools.length)}:${String(config.modelName)}`),
+            dispose: () => disposed.push('first'),
+          }),
+        }),
+        slotLease('@fixture/second', {
+          create: () => ({
+            executors: { job: { start() {} } },
+            ready: () => readied.push('second'),
+            dispose: () => disposed.push('second'),
+          }),
+        }),
+      ],
+    };
+    const scope = await createWorkExecutorScopeFromSlots(consumers, {
+      run: {} as never,
+      config: {},
+      onStalled: neverStalls,
+    });
+
+    await scope.registry.dispatch(
+      itemWith({ kind: 'extension', extKind: 'member', params: {} }, 'from-slot'),
+    );
+    expect(seen).toEqual(['from-slot']);
+    await scope.ready({ tools: [] }, { modelName: 'ready-model' } as AgentConfig);
+    expect(readied).toEqual(['0:ready-model', 'second']);
+    await scope.close();
+    await scope.close();
+    expect(disposed).toEqual(['second', 'first']);
+    await expect(
+      scope.registry.dispatch(
+        itemWith({ kind: 'extension', extKind: 'member', params: {} }, 'late'),
+      ),
+    ).rejects.toBeInstanceOf(WorkExecutorScopeExpiredError);
+
+    const missing = await createWorkExecutorScopeFromSlots(
+      { consumers: () => [] },
+      {
+        run: {} as never,
+        config: {},
+        onStalled: () => undefined,
+      },
+    );
+    expect(
+      await missing.registry.dispatch(
+        itemWith({ kind: 'extension', extKind: 'member', params: {} }),
+      ),
+    ).toMatchObject({ kind: 'unregistered', assignee: 'member' });
+    await missing.close();
+
+    const duplicateDisposed: string[] = [];
+    const duplicate: PluginExtensionSlotAccess = {
+      consumers: () => [
+        slotLease('@fixture/first', {
+          create: () => ({
+            executors: { member: { start() {} } },
+            dispose: () => duplicateDisposed.push('first'),
+          }),
+        }),
+        slotLease('@fixture/second', {
+          create: () => ({
+            executors: { member: { start() {} } },
+            dispose: () => duplicateDisposed.push('second'),
+          }),
+        }),
+      ],
+    };
+    await expect(
+      createWorkExecutorScopeFromSlots(duplicate, {
+        run: {} as never,
+        config: {},
+        onStalled: neverStalls,
+      }),
+    ).rejects.toThrow(/member/u);
+    expect(duplicateDisposed).toEqual(['second', 'first']);
+
+    await expect(
+      createWorkExecutorScopeFromSlots(
+        {
+          consumers: () => [
+            slotLease('@fixture/invalid', {
+              create: () => ({ executors: { member: {} }, dispose() {} }),
+            }),
+          ],
+        },
+        { run: {} as never, config: {}, onStalled: neverStalls },
+      ),
+    ).rejects.toThrow(/@fixture\/invalid.*member/u);
+
+    await expect(
+      createWorkExecutorScopeFromSlots(
+        {
+          consumers: () => [
+            slotLease('@fixture/invalid-probe', {
+              create: () => ({
+                executors: { member: { start() {}, isRunning: true } as never },
+                dispose() {},
+              }),
+            }),
+          ],
+        },
+        { run: {} as never, config: {}, onStalled: neverStalls },
+      ),
+    ).rejects.toThrow(/@fixture\/invalid-probe.*member/u);
+  });
+
+  it('释放失败仍逆序清理全部 provider 与 lease，诊断出口失败不覆盖真实错误', async () => {
+    const timeline: string[] = [];
+    const consumers: PluginExtensionSlotAccess = {
+      consumers: () =>
+        ['first', 'second', 'third'].map((id, index) => {
+          const provider = {
+            create: () => ({
+              executors: { [`executor-${id}`]: { start() {} } },
+              dispose() {
+                timeline.push(`dispose-${id}`);
+                if (id === 'third') {
+                  throw new Error('dispose-third');
+                }
+              },
+            }),
+          };
+          return {
+            owner: { id: `@fixture/${id}`, version: '1.0.0', generation: 1 },
+            value: () => provider,
+            release() {
+              timeline.push(`release-${id}`);
+              if (index === 1) {
+                throw new Error('release-second');
+              }
+            },
+          };
+        }),
+    };
+    const scope = await createWorkExecutorScopeFromSlots(consumers, {
+      run: {} as never,
+      config: {},
+      onStalled: neverStalls,
+      onDisposeFailed: () => {
+        throw new Error('diagnostic-sink');
+      },
+    });
+
+    const error = await scope.close().catch((reason: unknown) => reason);
+    expect(timeline).toEqual([
+      'dispose-third',
+      'release-third',
+      'dispose-second',
+      'release-second',
+      'dispose-first',
+      'release-first',
+    ]);
+    expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).errors.map((one) => (one as Error).message)).toEqual([
+      'dispose-third',
+      'release-second',
+    ]);
+    await expect(scope.close()).rejects.toBe(error);
+  });
+
+  it('构造中途失败保留首因，并继续回滚已创建 handle 与 lease', async () => {
+    const released: string[] = [];
+    const first = {
+      create: () => ({
+        executors: { member: { start() {} } },
+        dispose() {
+          throw new Error('rollback-dispose');
+        },
+      }),
+    };
+    const duplicate = {
+      create: () => ({ executors: { member: { start() {} } }, dispose() {} }),
+    };
+    const consumers: PluginExtensionSlotAccess = {
+      consumers: () => [
+        {
+          owner: { id: '@fixture/first', version: '1.0.0', generation: 1 },
+          value: () => first,
+          release: () => released.push('first'),
+        },
+        {
+          owner: { id: '@fixture/duplicate', version: '1.0.0', generation: 1 },
+          value: () => duplicate,
+          release: () => released.push('duplicate'),
+        },
+      ],
+    };
+
+    const error = await createWorkExecutorScopeFromSlots(consumers, {
+      run: {} as never,
+      config: {},
+      onStalled: neverStalls,
+    }).catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).cause).toMatchObject({
+      message: expect.stringMatching(/member/u),
+    });
+    expect(released).toEqual(['duplicate', 'first']);
+  });
+
   it('指派给成员却没有登记成员执行体时，如实报出去，而不是让它安静停在进行中', async () => {
     const stalled: StalledWorkDispatch[] = [];
     const registry = createWorkExecutorRegistry({
@@ -100,8 +326,14 @@ describe('工作项执行体注册表', () => {
       itemWith({ kind: 'extension', extKind: 'member', params: { member: '张三' } }),
     );
 
-    expect(outcome).toEqual({ kind: 'unregistered', workId: 'w1', assignee: 'member' });
-    expect(stalled).toEqual([{ kind: 'unregistered', workId: 'w1', assignee: 'member' }]);
+    expect(outcome).toMatchObject({
+      kind: 'unregistered',
+      workId: 'w1',
+      assignee: 'member',
+      message: '没有登记可用的执行体',
+      item: { id: 'w1' },
+    });
+    expect(stalled).toEqual([outcome]);
   });
 
   it('登记过执行体的种类，派发时把整条工作项交给它，并如实记成已起', async () => {
@@ -135,7 +367,12 @@ describe('工作项执行体注册表', () => {
     expect(own).toEqual({ kind: 'no-executor', workId: 'w-self', assignee: 'self' });
     expect(human).toEqual({ kind: 'no-executor', workId: 'w-user', assignee: 'user' });
     // 同一次派发里，"漏了"这条走的是另一支，且只有它进了停摆出口。
-    expect(missing).toEqual({ kind: 'unregistered', workId: 'w-job', assignee: 'job' });
+    expect(missing).toMatchObject({
+      kind: 'unregistered',
+      workId: 'w-job',
+      assignee: 'job',
+      item: { id: 'w-job' },
+    });
     expect(stalled.map((entry) => entry.workId)).toEqual(['w-job']);
   });
 
@@ -161,11 +398,12 @@ describe('工作项执行体注册表', () => {
       itemWith({ kind: 'extension', extKind: 'member', params: { member: '张三' } }, 'w-mem'),
     );
 
-    expect(failed).toEqual({
+    expect(failed).toMatchObject({
       kind: 'start-failed',
       workId: 'w-job',
       assignee: 'job',
       message: '这条项已经有一个作业在跑',
+      item: { id: 'w-job' },
     });
     expect(next).toEqual({ kind: 'started', workId: 'w-mem', assignee: 'member' });
     expect(stalled).toEqual([failed]);

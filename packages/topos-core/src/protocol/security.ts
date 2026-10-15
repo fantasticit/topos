@@ -61,7 +61,6 @@ export const SECURITY_AUDIT_EVENT_TYPES = [
   'mode.changed',
   'rule.mutated',
   'sandbox.changed',
-  'mcp.authorization.changed',
   'plugin.trust.changed',
   'audit.exported',
   'audit.cleared',

@@ -1,17 +1,9 @@
 /**
- * 插件贡献的**斜杠命令**在控制面上的那一条：`plugin.kernel.commands`。
+ * 插件贡献的**斜杠命令**在控制面上的那一条：`plugin.commands`。
  *
- * 链路的中间一段就是这里——core 收下声明（`KernelPluginRegistrar.commands`）、
+ * 链路的中间一段就是这里——发行 catalog 里已激活插件的 `app-action` 贡献命令、
  * core 裁决撞名（`resolvePluginCommands`）、界面吃最终那张表（`AppComposer` 的
- * `commands`），而**此前没有任何一条 RPC 把中间接起来**：插件页上那个包好好的，
- * 用户敲 `/deploy` 什么都不会发生，且没有任何一处报错。
- *
- * ## 为什么与 `plugin.kernel.list` 分成两条方法
- *
- * 那一条**一行插件代码都不执行**（读目录、算摘要、查账本），这一条**要装**——
- * 命令是插件在 `activate` 里注册的，不 `import` 就没有这张表。副作用差着量级的
- * 两件事不该藏在同一条方法的两个字段里。它与 `skill.dormant` 同一形态：
- * 都经 `state.full` 那一轮，因此不多起一遍 `import()`、也不多问一次授信。
+ * `commands`）。来源只有目录这一处：旧 `toposKernel` 轨已删除（design §23.1）。
  *
  * ## 撞名裁决吃哪份名单（本层的三个决定）
  *
@@ -20,21 +12,21 @@
  *    拒掉一批在这个宿主上谁也盖不住的命令，而拒绝理由说的是一个用户在屏幕上
  *    根本找不到的东西。
  *
- * 2. **技能名单只取进程级那两层**（`<home>/skills` 与包自带），不含工作区那一层。
- *    命令表是进程级的（插件不随工作区变，`host-commands.ts` 那条注释写死了），
- *    而工作区那一层要先打开一个工作区才存在——首轮拉取那一刻还没有。
+ * 2. **保留名只从已激活插件的 `app-action` 贡献取得**。尚未选择工作区时只有进程级
+ *    保留名；选择工作区后，同一次查询再合入工作区级保留名。Host 不读取任何插件目录，
+ *    也不解释名称为什么被保留。
  *
- * 3. **界面那一侧还会再判一次**（`slash.ts` 的 `composeSlashCommands`，吃的是
- *    当前工作区的活名单）。两次不是重复，也不会互相矛盾：**这一层的名单是那一层的
- *    子集**，因此这里放行的那一层还能再拒，这里拒掉的那一层不可能把它救回来——
- *    同一条裁决（同名时技能优先，逐字比较），两个时刻，一个方向。
+ * 3. **界面只消费最终表，不再二次裁决**。否则 Host 与 App 对「当前工作区」的理解
+ *    只要错开一拍，同一条命令就会在清单与提交路径上得到两个结论。
  *
  * ## 被拒的那些一定要吐出去
  *
  * 不吐的后果是：用户装了插件、命令没出现、**没有任何一处说得出为什么**。
- * `rejected` 每一条都带一句 core 写好的、三段式的话，本层**一个字都不改写**——
- * 再包一层通用文案等于把它唯一有用的部分丢掉（与 `plugin.kernel.approve` 那条
- * 同一条规矩）。
+ * `rejected` 每一条照旧带着 core 写的 `reason`（命令行这类没有页面的宿主读它），
+ * 并由本层补上 `counterparts`：撞名时是同名命令的其它提供方，撞保留名时是保留该
+ * 名称的插件。core 的那句话里写的是包级标识，界面不得原样展示（design §23.6
+ * 已裁定 1）——App 拿 `code` + `counterparts` 按 catalog 解析出显示名称后自己组句，
+ * 才写得出「与「〈对方〉」冲突」并指向页面上真实存在的那个「停用」。
  */
 /*
  * **走窄入口 `@topos/core/plugin-commands`**，不是根入口：那一批刻意不从
@@ -45,16 +37,15 @@ import {
   resolvePluginCommands,
   type PluginCommandResolution,
   type PluginCommandSource,
+  type RejectedPluginCommand,
 } from '@topos/core/plugin-commands';
-import { createPresetSkills, createUserSkills } from '@topos/plugin-skill';
-// 知识库那一条 `/wiki`。**它不走 `addSlashCommand`**——那是三方 `.mjs` 插件的注册面，
-// 而本包是仓内的编译期能力块，由本组合根直接装配（理由写在 `plugin-wiki/src/commands.ts`）。
-import { wikiCommandSource } from '@topos/plugin-wiki';
+import {
+  materializePluginCommandReservations,
+  materializePluginProcessCommandReservations,
+} from '@topos/plugin-runtime';
 
-import { capabilityEnabledSet } from './host-capabilities.js';
-import { readDisabledCapabilities } from './capability-state.js';
-import { kernelPluginCommandsOf } from './kernel-plugins.js';
 import type { ToposHost } from './host.js';
+import { enabledPluginIdsOf } from './enabled-plugin-set.js';
 
 /**
  * 这个宿主的内置斜杠命令名单。**空表是事实，不是待办**（理由见文件头第 1 条）。
@@ -64,81 +55,116 @@ import type { ToposHost } from './host.js';
  */
 export const DESKTOP_BUILTIN_COMMANDS: readonly string[] = Object.freeze([]);
 
-/**
- * 进程级的技能名字。**用户级 + 包自带那两层**，不含工作区那一层（理由见文件头）。
- *
- * 目录不存在时是空表而不是一次失败（`createNodeSkillSource` 的既定行为）：
- * 绝大多数机器上 `<home>/skills` 要到用户装第一份技能时才出现。
- */
-async function processSkillNames(host: ToposHost): Promise<readonly string[]> {
-  const [user, builtin] = await Promise.all([
-    createUserSkills(host.process.home).list(),
-    createPresetSkills().list(),
-  ]);
-  return [...new Set([...user, ...builtin])];
-}
-
-/**
- * 按贡献者把命令归拢成 `resolvePluginCommands` 认的那种形状。
- *
- * **保持加载顺序**：生效表按贡献顺序排，那正是插件页上"这条命令是谁带来的"要念的
- * 顺序。同一个插件贡献了两条同名命令时它们仍落在同一个来源里——那一条也要被判成
- * 冲突（core 的 `plugin-conflict` 覆盖"同一个插件写了两遍"），拆成两个来源不影响
- * 结论，但会让理由里那句"插件「x」重复声明了 N 条"数不对。
- */
-function sourcesOf(
-  contributions: Awaited<ReturnType<typeof kernelPluginCommandsOf>>,
+/** 标准目录里的 app-action 只按运行时归属投影；宿主不认识任何动作或插件标识。 */
+function catalogSourcesOf(
+  host: ToposHost,
+  enabledOwners: ReadonlySet<string>,
 ): readonly PluginCommandSource[] {
   const byPlugin = new Map<string, unknown[]>();
-  for (const one of contributions) {
-    const bucket = byPlugin.get(one.pluginId) ?? [];
-    bucket.push(one.command);
-    byPlugin.set(one.pluginId, bucket);
+  for (const record of host.pluginContributions?.list('app-action') ?? []) {
+    if (!enabledOwners.has(record.plugin.id)) {
+      continue;
+    }
+    const value = record.value as { readonly commands?: unknown };
+    if (!Array.isArray(value.commands)) {
+      continue;
+    }
+    byPlugin.set(record.plugin.id, [...(byPlugin.get(record.plugin.id) ?? []), ...value.commands]);
   }
   return [...byPlugin].map(([pluginId, commands]) => ({ pluginId, commands }));
+}
+
+/** 被拒的一条，外加冲突对方的插件 id（理由见文件头「被拒的那些一定要吐出去」）。 */
+export interface RejectedPluginCommandWithCounterparts extends RejectedPluginCommand {
+  readonly counterparts: readonly string[];
+}
+
+export interface PluginCommandListing extends Omit<PluginCommandResolution, 'rejected'> {
+  readonly rejected: readonly RejectedPluginCommandWithCounterparts[];
+}
+
+type ReservationOwners = ReadonlyMap<string, readonly string[]>;
+
+/**
+ * 每个保留名由哪几个插件保留。
+ *
+ * plugin-runtime 的保留名查询只回名字（命令行只需要名字）。这里**逐个插件各问一次**，
+ * 用的是同一条按启用集过滤的入口：每个插件的保留函数仍只被调用一次，宿主也不必
+ * 绕过 runtime 的世代守卫去直接调插件代码。
+ */
+async function reservationOwnersOf(
+  host: ToposHost,
+  enabledPluginIds: ReadonlySet<string>,
+): Promise<ReservationOwners> {
+  const owners = new Map<string, string[]>();
+  const candidates = new Set(
+    (host.pluginContributions?.list('app-action') ?? [])
+      .map((record) => record.plugin.id)
+      .filter((id) => enabledPluginIds.has(id)),
+  );
+  for (const pluginId of candidates) {
+    const only = new Set([pluginId]);
+    const names = [
+      ...(await materializePluginProcessCommandReservations(
+        host.pluginContributions,
+        { home: host.process.home },
+        only,
+      )),
+      ...(host.selectedWorkspaceId === null || host.selectedWorkspaceId === undefined
+        ? []
+        : await materializePluginCommandReservations(
+            host.pluginContributions,
+            await host.workspaceOf(host.selectedWorkspaceId),
+            only,
+          )),
+    ];
+    for (const name of new Set(names)) {
+      owners.set(name, [...(owners.get(name) ?? []), pluginId]);
+    }
+  }
+  return owners;
+}
+
+function counterpartsOf(
+  one: RejectedPluginCommand,
+  all: readonly RejectedPluginCommand[],
+  reservedBy: ReservationOwners,
+): readonly string[] {
+  if (one.code === 'reserved-conflict') {
+    return (reservedBy.get(one.name) ?? []).filter((id) => id !== one.pluginId);
+  }
+  if (one.code === 'plugin-conflict') {
+    const others = all
+      .filter((other) => other.code === 'plugin-conflict' && other.name === one.name)
+      .map((other) => other.pluginId)
+      .filter((id) => id !== one.pluginId);
+    return [...new Set(others)];
+  }
+  return [];
 }
 
 /**
  * 这台机器上**此刻生效的**插件命令表，以及每一条没生效的理由。
  *
- * ## 它会变，因此是拉取式而不是一次性
- *
- * 用户可以在插件页上**第二轮**批准一个插件（`plugin.kernel.approve` →
- * `reloadKernelPlugins`），那一轮装上的包带来的命令必须当场可用。所以客户端在
- * 批准成功之后要**再问一次这条方法**（`host-actions.ts` 的 `trustKernelPlugin`
- * 与它旁边那次 `plugin.kernel.list` 走同一条路）。
- *
- * **刻意不做成推送**：推送要为它开一路会话之外的广播，而这张表一天变不了两次；
- * 而且推送与拉取并存时，两条路给出的表可以不一致，那种不一致没有任何一处会红。
- * 代价是**客户端不重问就看不到新命令**——那正是批准之后紧跟一次重拉要买的东西。
+ * 拉取式：能力开关与工作区切换都会改变这张表，客户端在那之后重问一次。
  */
-export async function listPluginCommands(host: ToposHost): Promise<PluginCommandResolution> {
-  const [contributions, skills, disabled] = await Promise.all([
-    kernelPluginCommandsOf(host),
-    processSkillNames(host),
-    readDisabledCapabilities(host.process.docs),
-  ]);
-  const enabled = capabilityEnabledSet({ env: host.env, disabled });
-  return resolvePluginCommands({
+export async function listPluginCommands(host: ToposHost): Promise<PluginCommandListing> {
+  const enabledPluginIds = await enabledPluginIdsOf(host);
+  const reservedBy = await reservationOwnersOf(host, enabledPluginIds);
+  const resolution = resolvePluginCommands({
     builtins: DESKTOP_BUILTIN_COMMANDS,
-    skills,
-    /*
-     * **仓内那一份排在三方前面**，与 `workspacePromptDirs` 把宿主自己那几节排在插件
-     * 前面同一条。顺序只影响清单排列：某个三方插件也叫 `wiki` 时**两条都不装**，
-     * 那是 `resolvePluginCommands` 的第二条裁决，与谁先谁后无关。
-     */
-    sources: [...builtinBlockSources(enabled), ...sourcesOf(contributions)],
+    reservedNames: [...reservedBy.keys()],
+    sources: catalogSourcesOf(host, enabledPluginIds),
   });
-}
-
-/**
- * 仓内能力块贡献的命令。**跟着那一块的开关走**（`capabilityEnabledSet`，与工具表和
- * 提示词节同一个答案）。
- *
- * 停用之后不装，而且**不进 `rejected`**：被拒的每一条都要说给用户听，而"您把这一块
- * 关了"没有任何东西需要解释——他刚在「插件」页上亲手关的，命令跟着消失正是他要的
- * 结果。装上而工具不在才是要解释的那种状态，那正是这道闸拦掉的。
- */
-function builtinBlockSources(enabled: ReadonlySet<string>): readonly PluginCommandSource[] {
-  return enabled.has('wiki') ? [wikiCommandSource()] : [];
+  return Object.freeze({
+    commands: resolution.commands,
+    rejected: Object.freeze(
+      resolution.rejected.map((one) =>
+        Object.freeze({
+          ...one,
+          counterparts: Object.freeze(counterpartsOf(one, resolution.rejected, reservedBy)),
+        }),
+      ),
+    ),
+  });
 }

@@ -90,13 +90,17 @@ function deliverableRoots(root: string): readonly string[] {
   return [path.join(root, 'out'), path.join(root, 'drafts')];
 }
 
+function rootsByMode(root: string, workspaceWrite = deliverableRoots(root)) {
+  return { readOnly: deliverableRoots(root), workspaceWrite, workspaceRootIdentity: root } as const;
+}
+
 describe('成员的交付落点', () => {
   it('缺省只读的成员，交付目录仍在它的可写根里——而模式没有被放宽', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
     const roots = deliverableRoots(fixture.workspaceRoot);
 
     const config = memberAgentConfig(BASE, TEAM.members[0] as never, READ_ONLY_EXPERT, {
-      extraWritableRoots: roots,
+      extraWritableRootsByMode: rootsByMode(fixture.workspaceRoot),
     });
     const suite = createToolSuite(fixture.run, config);
 
@@ -138,7 +142,7 @@ describe('成员的交付落点', () => {
       TEAM.members[0] as never,
       READ_ONLY_EXPERT,
       {
-        extraWritableRoots: roots,
+        extraWritableRootsByMode: rootsByMode(fixture.workspaceRoot),
       },
     );
     const suite = createToolSuite(fixture.run, config);
@@ -165,10 +169,39 @@ describe('成员的交付落点', () => {
     const roots = [...deliverableRoots(fixture.workspaceRoot), cacheRoot];
 
     const config = memberAgentConfig(BASE, TEAM.members[0] as never, READ_ONLY_EXPERT, {
-      extraWritableRoots: roots,
+      extraWritableRootsByMode: rootsByMode(fixture.workspaceRoot, roots),
     });
     const suite = createToolSuite(fixture.run, config);
 
-    expect(suite.policy.extraWritableRoots ?? []).toEqual(expect.arrayContaining([...roots]));
+    expect(suite.policy.extraWritableRoots ?? []).toEqual(deliverableRoots(fixture.workspaceRoot));
+  });
+
+  it('可写成员取得落点与平台缺省根，只读成员只取得 owner 落点', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const home = path.join(fixture.workspaceRoot, 'pretend-home');
+    const byMode = rootsByMode(fixture.workspaceRoot, [
+      ...deliverableRoots(fixture.workspaceRoot),
+      home,
+    ]);
+    const writableMember = { ...TEAM.members[0], writable: true } as never;
+
+    const readOnly = createToolSuite(
+      fixture.run,
+      memberAgentConfig(BASE, TEAM.members[0] as never, READ_ONLY_EXPERT, {
+        extraWritableRootsByMode: byMode,
+      }),
+    );
+    const writable = createToolSuite(
+      fixture.run,
+      memberAgentConfig(BASE, writableMember, READ_ONLY_EXPERT, {
+        extraWritableRootsByMode: byMode,
+      }),
+    );
+
+    expect(readOnly.policy.extraWritableRoots).toEqual(byMode.readOnly);
+    expect(writable.policy.extraWritableRoots).toEqual(byMode.workspaceWrite);
+    expect(readOnly.policy.workspaceConstrainedWritableRoots).toEqual(byMode.readOnly);
+    expect(writable.policy.workspaceConstrainedWritableRoots).toEqual(byMode.readOnly);
+    expect(writable.policy.workspaceConstrainedRootIdentity).toBe(fixture.workspaceRoot);
   });
 });

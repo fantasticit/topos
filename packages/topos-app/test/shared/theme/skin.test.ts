@@ -3,44 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   NATIVE_SKIN,
   NATIVE_STYLES,
-  extractPalette,
   hexToChannel,
   nativeSkinOf,
   skinToChannels,
   surfaceFromSkin,
 } from '@/shared/theme/skin.js';
 import { THEME_ROLES } from '@/shared/theme/theme.js';
-
-function solidImage(r: number, g: number, b: number, size = 8): { data: Uint8ClampedArray } {
-  const pixels = new Uint8ClampedArray(size * size * 4);
-  for (let i = 0; i < pixels.length; i += 4) {
-    pixels[i] = r;
-    pixels[i + 1] = g;
-    pixels[i + 2] = b;
-    pixels[i + 3] = 255;
-  }
-  return { data: pixels };
-}
-
-describe('从像素取皮肤色板', () => {
-  it('同一张饱和图两次结果相同，并按亮度定深浅', () => {
-    const coral = solidImage(240, 160, 80);
-    const first = extractPalette(coral);
-    const second = extractPalette(coral);
-    expect(first).toEqual(second);
-    expect(first.appearance).toBe('light');
-    expect(first.colors.accent).toMatch(/^#[0-9A-F]{6}$/);
-    expect(first.colors.accent).not.toBe('#24C9D7');
-  });
-
-  it('暗饱和图走 dark，灰图回落默认主色', () => {
-    const night = extractPalette(solidImage(40, 48, 140));
-    expect(night.appearance).toBe('dark');
-    const gray = extractPalette(solidImage(200, 200, 200));
-    expect(gray.colors.accent).toBe('#24C9D7');
-    expect(gray.appearance).toBe('light');
-  });
-});
 
 describe('四色映射到语义面', () => {
   it('text/surface/accent 分别落到 foreground/card/brand，且七角色齐全', () => {

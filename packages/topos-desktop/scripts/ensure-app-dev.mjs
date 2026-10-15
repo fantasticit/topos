@@ -1,5 +1,5 @@
 /**
- * `tauri dev` 开跑之前要做的两件事：**把 sidecar 那两个包重建一遍**，再起前端。
+ * `tauri dev` 开跑之前要做的两件事：**重建 sidecar 依赖闭包与插件目录输入**，再起前端。
  *
  * ## 为什么必须重建
  *
@@ -8,8 +8,8 @@
  * 或 host 之后 `tauri dev` 一切正常——窗口起得来、界面是新的、按钮都在——只是新
  * 逻辑不在那儿。
  *
- * 实测就是这么现形的：`+` 号里新加的团队一档画出来了，点开只有「不带团队」，因为
- * 宿主还是旧的 `team.list`。**没有任何一处报错**，与本仓其它几处"安静的降级"同一类。
+ * 实测就是这么现形的：`+` 号里新加的一档画出来了，点开却是空的，因为宿主还是旧的
+ * 那份列表接口。**没有任何一处报错**，与本仓其它几处"安静的降级"同一类。
  *
  * 打包那一侧本来就是响的（`stageSidecar` 找不到 `dist` 直接抛，并说清"先 build 再打包"），
  * 只有 dev 这条是哑的。代价是每次起 dev 多几秒 tsc——比"为什么我的改动不生效"便宜得多。
@@ -30,15 +30,12 @@
  * 顶上去了。宁可什么都不起，让那行错误留在最后一屏。
  */
 import { spawn } from 'node:child_process';
-import { buildSidecar } from './build-sidecar.mjs';
+import { buildSidecar, DESKTOP_RUNTIME_PACKAGES } from './build-sidecar.mjs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DEV_PORT = 5173;
-
-/** sidecar 真正跑的那两个包。界面不在这里——它走 vite，本来就是热的。 */
-const SIDECAR_PACKAGES = ['@topos/core', '@topos/host'];
 
 export function portListening(port, connect = net.connect) {
   return new Promise((resolve) => {
@@ -82,7 +79,12 @@ export async function prepareDevRuntime(options = {}) {
   const exec = options.run ?? run;
   const stage = options.stage ?? buildSidecar;
   const front = options.startFrontend ?? startFrontend;
-  await exec('pnpm', [...SIDECAR_PACKAGES.flatMap((name) => ['--filter', name]), 'build']);
+  await exec('pnpm', [
+    '--recursive',
+    ...DESKTOP_RUNTIME_PACKAGES.flatMap((name) => ['--filter', name]),
+    'run',
+    'build',
+  ]);
   // 铺包排在构建之后：反过来铺的是上一次那份 `dist`，与不铺没有区别。
   await stage();
   await front();

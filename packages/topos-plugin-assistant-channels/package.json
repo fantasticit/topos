@@ -1,6 +1,118 @@
 {
   "name": "@topos/plugin-assistant-channels",
   "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.6",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "connectors",
+      "title": "助理消息通道",
+      "description": "管理外部消息通道的收发、路由和投递状态。",
+      "icon": {
+        "kind": "symbol",
+        "name": "link"
+      },
+      "activation": "immediate",
+      "activationDescription": "更改立即生效；停用时保留已有连接与投递记录。",
+      "defaultEnabled": true,
+      "dependencies": [],
+      "requires": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "connector_send",
+          "title": "发送消息",
+          "icon": {
+            "kind": "symbol",
+            "name": "messages-square"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "blue"
+          }
+        }
+      ],
+      "prompts": [],
+      "controls": [
+        "assistant.local",
+        "assistant.open",
+        "assistant.list",
+        "assistant.remove",
+        "assistant.save",
+        "connector.list",
+        "connector.auth.begin",
+        "connector.auth.status",
+        "connector.auth.cancel",
+        "connector.configure",
+        "connector.update",
+        "connector.remove",
+        "connector.test-send",
+        "connector.retry"
+      ],
+      "surfaces": [
+        {
+          "id": "assistants",
+          "title": "消息助理",
+          "icon": "chats-circle",
+          "slot": "route",
+          "layout": "page",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime"
+        },
+        {
+          "id": "assistant-channel-settings",
+          "title": "助理设置",
+          "icon": "sliders",
+          "slot": "conversation-overlay",
+          "layout": "panel",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime",
+          "conversationVisibility": "pinned"
+        }
+      ],
+      "appActions": [],
+      "catalogs": [
+        {
+          "id": "connectors"
+        }
+      ],
+      "events": [],
+      "interceptors": [],
+      "sessionProjections": [
+        {
+          "id": "assistant-channels.sessions"
+        }
+      ],
+      "sessionPolicies": [
+        {
+          "id": "assistant-channels.sessions"
+        }
+      ],
+      "runs": [
+        {
+          "id": "assistant-channels.outbound"
+        }
+      ],
+      "backgroundServices": [
+        {
+          "id": "assistant-channels.runtime"
+        }
+      ],
+      "providedSlots": [
+        {
+          "id": "@topos/plugin-assistant-channels.connectors"
+        }
+      ],
+      "consumedSlots": []
+    }
+  },
   "description": "助理消息通道运行时：消息收发、任务路由与投递状态，不提供业务工具连接器",
   "type": "module",
   "main": "./dist/index.js",
@@ -9,6 +121,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
     }
   },
   "files": [
@@ -17,17 +133,27 @@
   "engines": {
     "node": ">=22"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "antd": "^6.6.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
   "devDependencies": {
     "@types/node": "^22.7.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
@@ -36,6 +162,19 @@
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
-    "vitest": "^2.1.2"
+    "vitest": "^2.1.2",
+    "vite": "^6.0.3",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1",
+    "jsdom": "^26.0.0",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/plugin-node-api"
+    ]
   }
 }

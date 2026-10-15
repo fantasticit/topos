@@ -49,23 +49,6 @@ export const RUNNING_BADGE: Badge = {
   label: '运行中',
 };
 
-/**
- * 一件产出。
- *
- * 用**独立的符号与颜色**，而不是复用工具行的完成标记：产出是这次运行留下的东西，
- * 工具行是过程——两者在屏幕上滚过时必须一眼分得开，否则一屏几十行里
- * 唯一值得带走的那几行会被淹掉。
- *
- * 不用 emoji：宽字符在旧版 Windows 控制台里会串位，而本文件的整套符号
- * 都留着一份纯 ASCII 替身（见文件头第 2 条）。
- */
-export const ARTIFACT_BADGE: Badge = {
-  symbol: '◫',
-  ascii: '+',
-  color: 'cyan',
-  label: '已产出',
-};
-
 export const NOTE_BADGES: Readonly<Record<NoteLevel, Badge>> = {
   info: { symbol: 'ℹ', ascii: 'i', color: 'blue', label: '提示' },
   warn: { symbol: '⚠', ascii: '!', color: 'yellow', label: '警告' },
@@ -147,7 +130,6 @@ export const CATEGORY_SYMBOLS: Readonly<Record<ToolCategory, { glyph: string; as
   write: { glyph: '✎', ascii: 'W' },
   exec: { glyph: '⌘', ascii: '$' },
   search: { glyph: '⌕', ascii: '?' },
-  skill: { glyph: '✦', ascii: 'S' },
   ask: { glyph: '☰', ascii: 'A' },
   other: { glyph: '·', ascii: '.' },
 };

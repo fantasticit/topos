@@ -10,12 +10,7 @@
   "agentName": "marketing-director",
   "teamInfo": {
     "leadAgent": "marketing-director",
-    "memberAgents": [
-      "marketing-content-creator",
-      "campaign-planner",
-      "seo-expert",
-      "brand-analyst"
-    ]
+    "memberAgents": ["marketing-content-creator", "campaign-planner", "seo-expert", "brand-analyst"]
   },
   "displayName": {
     "en": "Marketing Campaign Team",
@@ -102,16 +97,18 @@
       "role": "member"
     }
   ],
-  "skills": [
-    "./skills/marketing-playbook"
-  ],
-  "mcpServices": [
-    {
-      "serverId": "search",
-      "name": "网页检索服务",
-      "toolPatterns": [
-        "mcp__search__*"
+  "extensions": {
+    "@topos/plugin-mcp": {
+      "services": [
+        {
+          "serverId": "search",
+          "name": "网页检索服务",
+          "toolPatterns": ["mcp__search__*"]
+        }
       ]
+    },
+    "@topos/plugin-skill": {
+      "directories": ["skills/marketing-playbook"]
     }
-  ]
+  }
 }

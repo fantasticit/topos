@@ -6,15 +6,7 @@
     "name": "genie",
     "email": ""
   },
-  "agents": [
-    "./agents/job-hunt.md"
-  ],
-  "skills": [
-    "./skills/job-evaluate",
-    "./skills/job-resume",
-    "./skills/job-search",
-    "./skills/job-validation"
-  ],
+  "agents": ["./agents/job-hunt.md"],
   "expertType": "agent",
   "agentName": "job-hunt",
   "displayName": {
@@ -63,13 +55,23 @@
       "zh": "这个职位还在招吗？[粘贴职位链接]"
     }
   ],
-  "mcpServices": [
-    {
-      "serverId": "search",
-      "name": "网页检索服务",
-      "toolPatterns": [
-        "mcp__search__*"
+  "extensions": {
+    "@topos/plugin-mcp": {
+      "services": [
+        {
+          "serverId": "search",
+          "name": "网页检索服务",
+          "toolPatterns": ["mcp__search__*"]
+        }
+      ]
+    },
+    "@topos/plugin-skill": {
+      "directories": [
+        "skills/job-evaluate",
+        "skills/job-resume",
+        "skills/job-search",
+        "skills/job-validation"
       ]
     }
-  ]
+  }
 }

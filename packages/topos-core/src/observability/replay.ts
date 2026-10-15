@@ -35,8 +35,12 @@ import {
   type Segment,
 } from './segments.js';
 import { addUsage, ZERO_TOKENS } from './tokens.js';
+import { isPluginEventType } from '../protocol/plugin-event.js';
+
+import { validReplayEntryContent } from './replay-entry-validation.js';
 import type {
   ReplayEntry,
+  ReplayEntryContent,
   ReplayToolCall,
   RunInspectWarning,
   SessionReplay,
@@ -49,6 +53,32 @@ import type {
 export type ExtensionReplayPayloadProjector = (
   event: ExtensionEvent,
 ) => Readonly<Record<string, unknown>> | undefined;
+
+/** 已声明 owner 把原生会话事件投成现有闭合回放条目；平台负责补齐日志身份。 */
+export type EventReplayEntryProjector = (event: SessionEvent) => ReplayEntryContent | undefined;
+
+/** owner 选择本身不可信时必须终止回放，不能伪装成普通 projector 故障后静默降级。 */
+export class ReplayProjectionConflictError extends Error {
+  readonly code = 'REPLAY_PROJECTION_CONFLICT' as const;
+  readonly eventType: string;
+
+  constructor(eventType: string, message = `事件回放类型 ${eventType} 的 owner 存在冲突。`) {
+    super(message);
+    this.name = 'ReplayProjectionConflictError';
+    this.eventType = eventType;
+  }
+}
+
+/** 跨包识别 fail-closed 冲突，不依赖 Core 反向导入具体插件运行时。 */
+export function isReplayProjectionConflictError(
+  error: unknown,
+): error is ReplayProjectionConflictError {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as Readonly<Record<string, unknown>>).code === 'REPLAY_PROJECTION_CONFLICT'
+  );
+}
 
 /** 一块：从上一块结束之后到这次运行收场为止。`segment` 是严格按 D3 划的那一段。 */
 interface Block {
@@ -260,9 +290,21 @@ function baseOf(record: StoredRecord<SessionEvent>, includeDuration = true) {
 function entryOf(
   record: StoredRecord<SessionEvent>,
   extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
+  eventEntryProjector: EventReplayEntryProjector | undefined,
 ): ReplayEntry {
   const event = record.value;
   const base = baseOf(record, event.type !== 'approval.resolved');
+  try {
+    const projected = validReplayEntryContent(eventEntryProjector?.(event));
+    if (projected !== undefined) {
+      return { ...projected, ...base } as ReplayEntry;
+    }
+  } catch (error) {
+    if (isReplayProjectionConflictError(error)) {
+      throw error;
+    }
+    // owner 投影失败不得吞掉日志事实；下面按平台已知语义或中性逃生舱继续。
+  }
   switch (event.type) {
     case 'system.prompt':
       return {
@@ -271,21 +313,6 @@ function entryOf(
         text: event.text,
         ...(event.sections === undefined ? {} : { sections: event.sections }),
         ...(event.promptHash === undefined ? {} : { promptHash: event.promptHash }),
-      };
-    case 'memory.injected':
-      return {
-        ...base,
-        kind: 'memory',
-        scope: event.scope,
-        text: event.text,
-        ...(event.source === undefined ? {} : { source: event.source }),
-      };
-    case 'work.injected':
-      return {
-        ...base,
-        kind: 'work',
-        text: event.text,
-        ...(event.workIds === undefined ? {} : { workIds: event.workIds }),
       };
     case 'user.message':
       return {
@@ -372,64 +399,31 @@ function tailEntryOf(
 }
 
 /** `tailEntryOf` 再拆一半，只为守住复杂度与函数行数门禁。 */
+/**
+ * 第二级来源（G2 / U5）：命名空间扩展事件写入时封存的描述符。
+ *
+ * 只读事件自己带着的那一份——owner 停用后也还原得出结构化条目，**不查询任何在线投影器**，
+ * 也不按事件类型猜。owner 取类型里的 pluginKey 段（只判形状；规范性由写入侧 contract 保证）。
+ */
+function sealedPresentedOf(event: ExtensionEvent): ReplayEntryContent | undefined {
+  if (event.uiPresentation?.kind !== 'descriptor' || !isPluginEventType(event.extType)) {
+    return undefined;
+  }
+  return validReplayEntryContent({
+    kind: 'presented',
+    eventType: 'extension',
+    extType: event.extType,
+    owner: event.extType.split('.')[1],
+    display: event.uiPresentation.descriptor,
+  });
+}
+
 function finalEntryOf(
   event: SessionEvent,
   base: ReturnType<typeof baseOf>,
   extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
 ): ReplayEntry {
   switch (event.type) {
-    case 'compaction.summary':
-      return {
-        ...base,
-        kind: 'compaction-summary',
-        text: event.summary,
-        replacesThroughSeq: event.replacesThroughSeq,
-        ...(event.audience === undefined ? {} : { audience: event.audience }),
-      };
-    /*
-     * 锁的两半各占一条。**它们不属于逃生舱**：两者都在协议 v1 里、字段齐全，而
-     * 逃生舱那一档的定义是"认不出的事件类型"。落在那儿的现象是诊断页上写着
-     * 「未知记录类型 compaction.started」——把 core 自己定义的事件说成未知的。
-     */
-    case 'compaction.started':
-      return {
-        ...base,
-        kind: 'compaction-lock',
-        phase: 'started',
-        compactionId: event.compactionId,
-        throughSeq: event.throughSeq,
-        candidateSeq: event.candidateSeq,
-        instruction: event.instruction,
-        ...(event.audience === undefined ? {} : { audience: event.audience }),
-      };
-    case 'compaction.finished':
-      return {
-        ...base,
-        kind: 'compaction-lock',
-        phase: 'finished',
-        compactionId: event.compactionId,
-        outcome: event.outcome,
-        ...(event.reason === undefined ? {} : { reason: event.reason }),
-        ...(event.summarySeq === undefined ? {} : { summarySeq: event.summarySeq }),
-      };
-    case 'subagent.report':
-      return {
-        ...base,
-        kind: 'subagent-report',
-        text: event.text,
-        subagentId: event.subagentId,
-        status: event.status,
-        ...(event.expert === undefined ? {} : { expert: event.expert }),
-      };
-    case 'member.wakeup':
-      return {
-        ...base,
-        kind: 'member-wakeup',
-        text: event.text,
-        member: event.member,
-        workItemId: event.workItemId,
-        status: event.status,
-      };
     case 'session.notice':
       return {
         ...base,
@@ -449,6 +443,10 @@ function finalEntryOf(
         ...toolOutputFieldsOf(event.output),
       };
     default: {
+      const presented = event.type === 'extension' ? sealedPresentedOf(event) : undefined;
+      if (presented !== undefined) {
+        return { ...presented, ...base } as ReplayEntry;
+      }
       /*
        * 逃生舱。**扩展事件多带一栏 `extType`**：`type` 对那一支恒等于字符串
        * `extension`（信封的名字），十个能力块落下的记录只带 `type` 就长成同一条，
@@ -540,6 +538,7 @@ function entriesOf(
   records: SessionRecords,
   block: Block,
   extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
+  eventEntryProjector: EventReplayEntryProjector | undefined,
 ): readonly ReplayEntry[] {
   const { byCallSeq, byCallId, pairedResultSeqs, approvalDurations } = pairingOf(records, block);
   const entries: ReplayEntry[] = [];
@@ -551,7 +550,7 @@ function entriesOf(
     if (record.value.type === 'tool.result' && pairedResultSeqs.has(record.seq)) {
       continue;
     }
-    const entry = entryOf(record, extensionPayloadProjector);
+    const entry = entryOf(record, extensionPayloadProjector, eventEntryProjector);
     entries.push(entryWithPairing(entry, byCallSeq, byCallId, approvalDurations));
   }
   const inheritedPrompt = inheritedPromptOf(records, block, entries);
@@ -575,7 +574,7 @@ function inheritedPromptOf(
     if (entries.some((entry) => entry.kind === 'system-prompt' && entry.seq === record.seq)) {
       return undefined;
     }
-    const entry = entryOf(record, undefined);
+    const entry = entryOf(record, undefined, undefined);
     return entry.kind === 'system-prompt' ? { ...entry, inherited: true } : undefined;
   }
   return undefined;
@@ -585,6 +584,7 @@ function runOf(
   records: SessionRecords,
   block: Block,
   extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
+  eventEntryProjector: EventReplayEntryProjector | undefined,
 ): SessionReplayRun {
   const settled = tailOf(records, block);
   const counted = scanSegment(records, countedRangeOf(block));
@@ -594,7 +594,7 @@ function runOf(
     turns: counted.turns,
     ...settledFieldsOf(settled),
     ...spanOf(records, block),
-    entries: entriesOf(records, block, extensionPayloadProjector),
+    entries: entriesOf(records, block, extensionPayloadProjector, eventEntryProjector),
     warnings: warningsOf(records, block),
   };
 }
@@ -608,9 +608,12 @@ function runOf(
 export function foldSessionReplay(
   records: SessionRecords,
   extensionPayloadProjector?: ExtensionReplayPayloadProjector,
+  eventEntryProjector?: EventReplayEntryProjector,
 ): SessionReplay {
   return {
     events: records.length,
-    runs: blocksOf(records).map((block) => runOf(records, block, extensionPayloadProjector)),
+    runs: blocksOf(records).map((block) =>
+      runOf(records, block, extensionPayloadProjector, eventEntryProjector),
+    ),
   };
 }

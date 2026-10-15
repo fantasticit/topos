@@ -7,8 +7,8 @@
  *
  * 三条不可退让的性质：
  *
- *  1. **提醒必须带数**：估算值、上限、触发的阈值三者缺一，宿主就无从决定
- *     「自动压缩」还是「问用户」——而那个决定正是本事件存在的全部理由。
+ *  1. **提醒必须带数**：估算值与上限缺一，读的人就无从判断该收尾、该压缩还是该忽略。
+ *     它是一条平台通用的 `notice`（码 `CONTEXT_PRESSURE_CODE`），客户端不必认识本包。
  *  2. **只发事件，不动历史**：压缩是另一节的事。这里多做一步，就会和压缩那条路
  *     在同一份历史上打架。
  *  3. **与事后识别分工不混**：`model/overflow.ts` 按错误措辞认「已经撞墙」的那条路
@@ -24,11 +24,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { estimateContextTokens, type EstimatableMessage } from '@/estimate';
+import { LIMIT_CONTRADICTED_CODE, limitContradictionMessage } from '@/limit-sanity';
 import {
   CONTEXT_LIMIT_ASSUMED_CODE,
-  DEFAULT_PRESSURE_THRESHOLDS,
+  CONTEXT_PRESSURE_CODE,
   PRESSURE_ESTIMATE_FAILED_CODE,
   attachContextPressure,
+  pressureNotice,
   type ContextPressureOptions,
 } from '@/pressure';
 import { AGENT_REQUEST, type RequestPayload } from '@core/loop/events';
@@ -38,6 +40,13 @@ import type { AgentEvent } from '@core/protocol/events';
 import { createEventBus, type EventBus } from '@core/registry/events';
 import { deriveMessages } from '@core/session/derive';
 import type { ModelMessage, ModelRole } from '@core/session/types';
+
+/** 事件流里每一条是什么：临近提醒记为 `pressure`，其余照类型。 */
+function kindsOf(events: readonly AgentEvent[]): readonly string[] {
+  return events.map((event) =>
+    event.type === 'notice' && event.code === CONTEXT_PRESSURE_CODE ? 'pressure' : event.type,
+  );
+}
 
 function textMessage(role: ModelRole, text: string): EstimatableMessage {
   return { role, content: [{ kind: 'text', text }] };
@@ -107,15 +116,16 @@ describe('越阈时发出宿主可见的提醒', () => {
     await request(fx.bus);
 
     expect(fx.events).toHaveLength(1);
+    const estimated = estimateContextTokens(history).estimatedTokens;
+    // 估算值就是估算函数给的那个数，不是另算一份——两处口径分岔，
+    // 读的人看到的数字与本端的判据就对不上了。
     expect(fx.events[0]).toEqual({
-      type: 'context.pressure',
-      // 估算值就是估算函数给的那个数，不是另算一份——两处口径分岔，
-      // 宿主看到的数字与本端的判据就对不上了。
-      estimatedTokens: estimateContextTokens(history).estimatedTokens,
-      limitTokens: 1000,
-      thresholdRatio: DEFAULT_PRESSURE_THRESHOLDS[0],
-      thresholdTokens: 800,
+      type: 'notice',
+      level: 'warn',
+      code: CONTEXT_PRESSURE_CODE,
+      message: `上下文已使用约 ${estimated.toLocaleString('en-US')} / 1,000 token，接近上限。`,
     });
+    expect(fx.events[0]).toEqual(pressureNotice(estimated, 1000));
   });
 
   it('没到阈值一声不吭', async () => {
@@ -136,9 +146,11 @@ describe('越阈时发出宿主可见的提醒', () => {
     tokens = 950;
     await request(fx.bus);
 
-    expect(
-      fx.events.map((event) => (event.type === 'context.pressure' ? event.thresholdRatio : 0)),
-    ).toEqual([0.5, 0.9]);
+    // 每越一档发一条，各自带着越档那一刻的用量。
+    expect(fx.events).toEqual([
+      pressureNotice(estimateContextTokens(historyOf(500)).estimatedTokens, 1000),
+      pressureNotice(estimateContextTokens(historyOf(950)).estimatedTokens, 1000),
+    ]);
   });
 });
 
@@ -195,7 +207,7 @@ describe('只发事件，不做压缩', () => {
     expect(history).toHaveLength(1);
     expect(history.map((message) => message.content[0])).toEqual(before);
     // 发出去的只有提醒，没有任何"我已经压缩了"的动作。
-    expect(fx.events.map((event) => event.type)).toEqual(['context.pressure']);
+    expect(kindsOf(fx.events)).toEqual(['pressure']);
   });
 });
 
@@ -216,9 +228,7 @@ describe('缺省用的就是这一步要发出去的那一份', () => {
     await request(fx.bus, { ...payload, messages: sent });
 
     expect(fx.events).toHaveLength(1);
-    expect((fx.events[0] as { estimatedTokens: number }).estimatedTokens).toBe(
-      estimateContextTokens(sent).estimatedTokens,
-    );
+    expect(fx.events[0]).toEqual(pressureNotice(estimateContextTokens(sent).estimatedTokens, 1000));
   });
 
   it('载荷小于阈值时不吭声——它算的确实是载荷，不是别处那份大的', async () => {
@@ -312,7 +322,7 @@ describe('上限是假定值时的诚实交代', () => {
 
     await request(fx.bus);
 
-    expect(fx.events.map((event) => event.type)).toEqual(['context.pressure', 'notice']);
+    expect(kindsOf(fx.events)).toEqual(['pressure', 'notice']);
     const note = fx.events[1] as { level?: string; code?: string; message?: string };
     expect(note.code).toBe(CONTEXT_LIMIT_ASSUMED_CODE);
     expect(note.level).toBe('warn');
@@ -326,7 +336,7 @@ describe('上限是假定值时的诚实交代', () => {
 
     await request(fx.bus);
 
-    expect(fx.events.map((event) => event.type)).toEqual(['context.pressure']);
+    expect(kindsOf(fx.events)).toEqual(['pressure']);
   });
 
   it('没说来源时按"配来的"办：这条附加说明是加法，不改既有装配的行为', async () => {
@@ -335,7 +345,7 @@ describe('上限是假定值时的诚实交代', () => {
 
     await request(fx.bus);
 
-    expect(fx.events.map((event) => event.type)).toEqual(['context.pressure']);
+    expect(kindsOf(fx.events)).toEqual(['pressure']);
   });
 
   it('没越阈时两条都不发——它是提醒的附注，不是每一步都念一遍的免责声明', async () => {
@@ -369,6 +379,48 @@ describe('与事后识别的分工', () => {
 
     // 它绝不能长得像一次错误：宿主的失败处置（重试、裁剪、终止）一条都不该被它触发。
     expect(fx.events.some((event) => event.type === 'error')).toBe(false);
-    expect(fx.events.every((event) => event.type === 'context.pressure')).toBe(true);
+    expect(kindsOf(fx.events).every((kind) => kind === 'pressure')).toBe(true);
+  });
+});
+
+describe('上限已被端点证伪时', () => {
+  const found = { configured: 1000, observed: 50_000 };
+
+  it('改发一条证伪留痕（每会话一次），不再发常规提醒，也不截断请求', async () => {
+    const fx = harness();
+    fx.attach({ history: () => historyOf(900), contradiction: async () => found });
+
+    expect(await request(fx.bus)).toBe(true);
+    expect(await request(fx.bus)).toBe(true);
+    expect(await request(fx.bus, { ...payload, sessionId: 'session-2' })).toBe(true);
+
+    expect(fx.events).toEqual([
+      {
+        type: 'notice',
+        level: 'warn',
+        code: LIMIT_CONTRADICTED_CODE,
+        message: limitContradictionMessage(found, false),
+      },
+      {
+        type: 'notice',
+        level: 'warn',
+        code: LIMIT_CONTRADICTED_CODE,
+        message: limitContradictionMessage(found, false),
+      },
+    ]);
+  });
+
+  it('上限是假定值时，留痕按假定值的口径说', async () => {
+    const fx = harness();
+    fx.attach({ limitSource: 'assumed', contradiction: async () => found });
+
+    await request(fx.bus);
+
+    expect(fx.events).toEqual([
+      expect.objectContaining({
+        code: LIMIT_CONTRADICTED_CODE,
+        message: limitContradictionMessage(found, true),
+      }),
+    ]);
   });
 });

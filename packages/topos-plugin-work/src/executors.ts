@@ -33,7 +33,10 @@
  *     而另一半（重启后补派发、重开后再派发）仍然在调用方手里——两处各持一半的规则
  *     必然分叉。本模块只回答"问一次得到什么"。
  */
+import { isDefinitelyNotStartedLeaseFailure } from './executor-start-state.js';
 import type { WorkAssignee, WorkId, WorkItem } from './types.js';
+
+export const WORK_EXECUTOR_SLOT = '@topos/plugin-work.executors';
 
 export type WorkAssigneeKind = WorkAssignee['kind'];
 
@@ -137,12 +140,21 @@ export type WorkDispatchOutcome =
       readonly workId: WorkId;
       readonly assignee: SelfDrivenAssigneeKind;
     }
-  | { readonly kind: 'unregistered'; readonly workId: WorkId; readonly assignee: string }
+  | {
+      readonly kind: 'unregistered';
+      readonly workId: WorkId;
+      readonly assignee: string;
+      readonly message: string;
+      readonly item: WorkItem;
+    }
   | {
       readonly kind: 'start-failed';
       readonly workId: WorkId;
       readonly assignee: string;
       readonly message: string;
+      readonly item: WorkItem;
+      /** 缺失或抛错都表示无法证明执行已经停止，回滚必须保守跳过。 */
+      readonly probeRunning?: (() => boolean) | undefined;
     };
 
 /**
@@ -179,6 +191,8 @@ export type StalledWorkDispatch = Extract<
  */
 export interface WorkExecutor {
   start(item: WorkItem): void | Promise<void>;
+  /** 启动抛错后仍有执行活动时返回真，阻止通用回滚覆盖仍在运行的执行者。 */
+  isRunning?(item: WorkItem): boolean;
   /** 这一项被显式取消或级联收尾时，把它在跑的东西掐掉。 */
   cancel?(item: WorkItem, reason: string): void | Promise<void>;
 }
@@ -219,8 +233,25 @@ export interface WorkExecutorRegistry {
   cancel(item: WorkItem, reason: string): Promise<void>;
 }
 
+/** 槽作用域只暴露查询与执行；执行体必须连同 disposer 由 provider 创建。 */
+export type WorkExecutorAccess = Omit<WorkExecutorRegistry, 'register'>;
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function failedStartProbe(
+  error: unknown,
+  executor: WorkExecutor,
+  item: WorkItem,
+): { readonly probeRunning?: () => boolean } {
+  if (isDefinitelyNotStartedLeaseFailure(error)) {
+    return { probeRunning: () => false };
+  }
+  if (executor.isRunning === undefined) {
+    return {};
+  }
+  return { probeRunning: () => executor.isRunning?.(item) ?? true };
 }
 
 export function createWorkExecutorRegistry(
@@ -271,14 +302,27 @@ export function createWorkExecutorRegistry(
       const key = dispatchKeyOf(item.assignee);
       const executor = executors.get(key);
       if (executor === undefined) {
-        return stall({ kind: 'unregistered', workId, assignee: key });
+        return stall({
+          kind: 'unregistered',
+          workId,
+          assignee: key,
+          message: '没有登记可用的执行体',
+          item,
+        });
       }
       try {
         await executor.start(item);
       } catch (error) {
         // 起不来**不往上抛**：调用方多半正在一批项上循环，抛出去会让剩下的项
         // 一条都推不动（与 `reclaim.ts` 第 5 条「一次拒绝不连坐」同一条）。
-        return stall({ kind: 'start-failed', workId, assignee: key, message: messageOf(error) });
+        return stall({
+          kind: 'start-failed',
+          workId,
+          assignee: key,
+          message: messageOf(error),
+          item,
+          ...failedStartProbe(error, executor, item),
+        });
       }
       return { kind: 'started', workId, assignee: key };
     },

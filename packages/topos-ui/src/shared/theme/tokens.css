@@ -1,0 +1,5 @@
+/*
+ * 设计 token 的真身在 App（`topos-app/src/shared/theme/tokens.css`，样式审计用例按那份读）；
+ * 插件隔离界面经本包引同一份（硬切 C3c），不复制。dist 与 src 同深度，相对路径两边都成立。
+ */
+@import '../../../../topos-app/src/shared/theme/tokens.css';

@@ -1,0 +1,401 @@
+export interface PluginProtocolVersion {
+  readonly major: number;
+  readonly minor: number;
+}
+
+export interface PluginRuntimeDeclaration {
+  readonly entry: string;
+  /** 插件请求的原生能力上限；缺省为空，不构成部署授权。 */
+  readonly nativeCapabilities?: readonly ProcessCapabilityRequestV1[] | undefined;
+}
+
+export type ProcessSignalV1 = 'terminate' | 'interrupt' | 'kill';
+export type ProcessCwdKindV1 = 'user-home' | 'workspace' | 'plugin-data' | 'user-selected';
+export type ProcessHealthV1 = 'none' | 'process' | 'owner-probe';
+export type ProcessSha256Digest = `sha256:${string}`;
+
+export interface ProcessPermissionsV1 {
+  readonly args: {
+    readonly fixedPrefixes: readonly (readonly string[])[];
+    readonly allowTrailing: boolean;
+    readonly maxCount: number;
+    readonly maxBytes: number;
+  };
+  readonly env: {
+    readonly inheritKeys: readonly string[];
+    readonly literalKeys: readonly string[];
+    readonly secretSlots: readonly string[];
+  };
+  readonly cwd: { readonly kinds: readonly ProcessCwdKindV1[] };
+  readonly network: boolean;
+  readonly gui: boolean;
+  readonly signals: readonly ProcessSignalV1[];
+  readonly readyDeadlineMs: number;
+  readonly health: ProcessHealthV1;
+  readonly restart: { readonly maxAttempts: number; readonly windowMs: number };
+}
+
+export type ProcessExecutableRequestV1 =
+  | {
+      readonly id: string;
+      readonly source: 'packaged';
+      readonly path: string;
+      readonly sha256: ProcessSha256Digest;
+      readonly permissions: ProcessPermissionsV1;
+    }
+  | {
+      readonly id: string;
+      readonly source: 'system';
+      readonly commandNames: readonly string[];
+      readonly userSelected?: true | undefined;
+      readonly permissions: ProcessPermissionsV1;
+    };
+
+export interface ProcessCapabilityRequestV1 {
+  readonly id: 'process';
+  readonly version: 1;
+  readonly requestId: string;
+  readonly executables: readonly ProcessExecutableRequestV1[];
+}
+
+export interface PluginLegacySourceDeclaration {
+  /** 插件在迁移入口中引用该来源的稳定标识。 */
+  readonly id: string;
+  /** 平台解释的来源定位符；插件入口拿不到任意存储句柄。 */
+  readonly locator: string;
+  /** 该插件声称拥有的精确选择器；空字符串表示整个已定位值。 */
+  readonly selectors: readonly string[];
+  /** 缺省为 true；必需来源缺失时迁移保持 pending。 */
+  readonly required: boolean;
+}
+
+export interface PluginMigrationDeclaration {
+  /** 与 runtime.entry 分离的受限纯迁移入口。 */
+  readonly entry: string;
+  readonly legacySources: readonly PluginLegacySourceDeclaration[];
+  /** 迁移计划可写入的目标定位符与选择器前缀。 */
+  readonly targets: readonly PluginMigrationTargetDeclaration[];
+}
+
+export interface PluginMigrationTargetDeclaration {
+  readonly locator: string;
+  readonly selectors: readonly string[];
+}
+
+export interface PluginDependencyDeclaration {
+  readonly id: string;
+  readonly range: string;
+  readonly required: boolean;
+}
+
+export interface PluginCapabilityDeclaration {
+  /** 跨进程能力开关使用的稳定键；与 npm 包名分离。 */
+  readonly key: string;
+  readonly title: string;
+  readonly description: string;
+  /** 宿主通用图标协议；插件只声明符号或包内资源，不向 App 注册组件。 */
+  readonly icon?: Readonly<Record<string, unknown>>;
+  /** 开关在当前运行立即生效，还是下一次运行重新装配时生效。 */
+  readonly activation?: 'immediate' | 'next-run' | undefined;
+  /** `immediate` 能力可声明停用时的具体行为；由插件拥有面向用户的解释。 */
+  readonly activationDescription?: string | undefined;
+  readonly defaultEnabled: boolean;
+  readonly dependencies: readonly PluginDependencyDeclaration[];
+  /** 运行期启用依赖，使用被依赖插件的包 id；不同于安装/加载依赖。 */
+  readonly requires: readonly string[];
+  readonly modelSlots: readonly unknown[];
+  /** 部署方环境变量；声明后显式设置会锁定界面开关。 */
+  readonly environmentKey?: string | undefined;
+  /** 有值即能力不可停用，并向用户展示原因。 */
+  readonly pinnedReason?: string | undefined;
+}
+
+export type PluginSurfaceSlot =
+  | 'route'
+  | 'settings'
+  | 'transcript-card'
+  | 'composer-addon'
+  | 'conversation-overlay'
+  | 'input-request'
+  | 'conversation-inspector';
+/** 会话检视分区何时占位：始终占位，或只在界面自报有内容时占位。 */
+export type PluginSurfaceVisibility = 'always' | 'when-active';
+/** `popover`：输入框工具条上的触发钮 + 平台浮层（只对 composer-addon 槽合法，design §23.11）。 */
+export type PluginSurfaceLayout = 'page' | 'workspace' | 'panel' | 'inline' | 'popover';
+export type PluginSurfaceLifecycle = 'runtime' | 'management';
+export type PluginSurfaceExecution = 'embedded' | 'isolated';
+export type PluginSettingsPlacement = 'plugin' | 'diagnostics' | 'pane';
+/**
+ * 设置弹窗左栏的平台分组（U16）。**平台闭集、不含任何能力名**：插件只能选组，不能起组名；
+ * 组标题由平台定。「已归档」不在其中——那一组放的是内容，不是设置。
+ */
+export const PLUGIN_SETTINGS_GROUPS = [
+  'work-mode',
+  'preferences',
+  'model',
+  'data-security',
+] as const;
+export type PluginSettingsGroup = (typeof PLUGIN_SETTINGS_GROUPS)[number];
+
+/** 插件自有的静态界面声明；实现入口始终相对插件包根。 */
+export interface PluginSurfaceDeclaration {
+  readonly id: string;
+  readonly title: string;
+  readonly icon: string;
+  readonly slot: PluginSurfaceSlot;
+  readonly layout: PluginSurfaceLayout;
+  readonly entry: string;
+  /** 缺省为 isolated；同信任整页界面可声明 embedded，由宿主再次校验来源与运行时贡献。 */
+  readonly execution?: PluginSurfaceExecution | undefined;
+  readonly lifecycle: PluginSurfaceLifecycle;
+  /** 会话观察面是否只在固定展示会话出现；其他槽不得声明。 */
+  readonly conversationVisibility?: 'all' | 'pinned' | undefined;
+  /**
+   * 会话观察面怎么打开（仅 conversation-overlay 槽，design §23.15 v2 修订·裁决 ⑦）：缺省由工作栏按钮
+   * 打开；`surface` 只由本插件自己的界面经 `surface.openPanel` 打开，工作栏不出按钮。
+   */
+  readonly launch?: 'surface' | undefined;
+  /** 设置界面进入插件详情或平台诊断区；其他槽不得声明。 */
+  readonly settingsPlacement?: PluginSettingsPlacement | undefined;
+  /** `settingsPlacement: 'pane'` 时必填：这一格进左栏的哪个平台分组；其它放置不得声明。 */
+  readonly settingsGroup?: PluginSettingsGroup | undefined;
+  /** `settingsPlacement: 'pane'` 时必填：左栏这一格与右栏表头下的一行说明；其它放置不得声明。 */
+  readonly description?: string | undefined;
+  /** 排序键（升序）：conversation-inspector 槽必填；route 槽声明 navPlacement 时必填。 */
+  readonly order?: number | undefined;
+  /** 会话检视分区何时占位；仅 conversation-inspector 槽声明且必填。 */
+  readonly visibleWhen?: PluginSurfaceVisibility | undefined;
+  /** 侧栏入口放置（闭集，仅 route 槽）：`primary` 即进一级导航，此时 `order` 必填。 */
+  readonly navPlacement?: 'primary' | undefined;
+  /**
+   * 输入框扩展画在哪（仅 composer-addon 槽的 inline 布局，design §23.15 v2 修订·偏差 2）：`above` 输入框
+   * 上方（缺省）、`top` 框内顶部一行、`bottom` 框内底部一行。
+   */
+  readonly composerPlacement?: PluginComposerPlacement | undefined;
+  /**
+   * 输入框扩展何时出现（仅 composer-addon 槽）：`always`（缺省）；`addressed` 只在这一句交给本插件时——
+   * 草稿开头的收件人来自本插件的 `@` 来源，或这条会话归本插件处理；`held` 只在这条会话归本插件处理时。
+   */
+  readonly composerVisibility?: PluginComposerVisibility | undefined;
+}
+
+export type PluginComposerPlacement = 'above' | 'top' | 'bottom';
+export type PluginComposerVisibility = 'always' | 'addressed' | 'held';
+
+/** CLI 宿主可发现的顶层命令；处理器只在受信 Node 入口激活后注册。 */
+export interface PluginCliCommandDeclaration {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+}
+
+/** 多个插件界面可读取的只读目录；内容由唯一插件所有者在运行时提供。 */
+export interface PluginCatalogDeclaration {
+  readonly id: string;
+  /** 可选的平台投影目标；多个活动插件可向同一目标贡献只读目录。 */
+  readonly projectionTarget?: string | undefined;
+}
+
+/** 与能力启停无关的专家包兼容入口；只负责把旧清单翻译成当前协议。 */
+export interface PluginExpertPackageMigrationDeclaration {
+  readonly id: string;
+  readonly entry: string;
+}
+
+/** 插件在运行时提供的专家目录；实现只能由同一 owner 的受信入口注册。 */
+export interface PluginExpertDeclaration {
+  readonly id: string;
+}
+
+export interface PluginToolDeclaration {
+  readonly id: string;
+  readonly title?: string | undefined;
+  readonly icon?: { readonly kind: 'symbol'; readonly name: string } | undefined;
+  readonly presentation?:
+    | {
+        readonly kind: 'descriptor';
+        readonly version: 1;
+        readonly tone: string;
+        /** 工具调用摘要规格：从入参的哪几个顶层键取一行摘要（平台纯函数计算）。 */
+        readonly summary?:
+          { readonly from: 'input'; readonly fields: readonly [string, ...string[]] } | undefined;
+      }
+    | undefined;
+}
+
+/**
+ * 插件登记的一种派生会话记号（G4 / U11）。派生会话标识由 core `derivedSessionIdOf` 生成，
+ * 宿主按目录把记号归到登记它的插件；两个插件登记同一个记号时两边都不认。
+ */
+export interface PluginDerivedSessionDeclaration {
+  readonly mark: string;
+  /** 该插件为每条派生会话在父会话日志里留作证事件；缺省为假。 */
+  readonly attested: boolean;
+}
+
+/**
+ * 插件登记的一种计量（G5）：资料页「用得最多的」那一栏里一张排行卡。平台按 (插件, 键) 计次数、
+ * 按标签分组，标题原样显示为「<标题>共 N 次」。
+ */
+export interface PluginMetricDeclaration {
+  readonly key: string;
+  readonly title: string;
+}
+
+/**
+ * 插件登记的一种通用文件来源（U15，design §23.19）：命令面板、`@` 候选、会话检视与转录回放
+ * 只读这一种描述。方法字段都是本插件 `declares.controls` 里的方法名；缺省的那几样即平台不摆
+ * 对应入口（无缩略图退回文件行、无说明不弹浮层、无定位不摆「打开文件位置」）。
+ */
+export interface PluginFileSourceDeclaration {
+  readonly id: string;
+  readonly title: string;
+  readonly list: string;
+  readonly read: string;
+  readonly thumbnail?: string | undefined;
+  readonly explain?: string | undefined;
+  readonly reveal?: string | undefined;
+  /** 「在……中查看」打开的那个本插件 route 槽界面（缺省即不摆这个入口）。 */
+  readonly surface?: string | undefined;
+}
+
+/**
+ * 插件登记的一份 `@` 候选来源（design §23.22）：`@` 列表里一节 Agent 提及候选。`title` 是节标题，
+ * `hint` 在有候选时嵌进输入框占位句；`list` 是本插件 `declares.controls` 里的方法名。平台只按被调的
+ * 来源标注条目归属，不解析候选标识。
+ */
+export interface PluginMentionSourceDeclaration {
+  readonly id: string;
+  readonly title: string;
+  readonly hint?: string | undefined;
+  readonly list: string;
+  /**
+   * 选中后怎么落进草稿（design §23.15 v2 修订·偏差 2）：缺省在光标处插一条提及；`recipient` 把它
+   * 放到草稿开头作为这一句的收件人（整句交给它，主模型的选择器随之收起）。
+   */
+  readonly insert?: 'recipient' | undefined;
+}
+
+export interface PluginContributionDeclarations {
+  readonly tools: readonly PluginToolDeclaration[];
+  readonly prompts: readonly unknown[];
+  readonly controls: readonly string[];
+  /**
+   * 只供其它插件经 `peers.call` 调用的 control（`controls` 的子集）。平台对界面与宿主外部经
+   * `plugin.call` 的直接调用一律拒绝；插件间调用照常。缺省即全部 control 两条路都开放。
+   */
+  readonly peerOnlyControls?: readonly string[] | undefined;
+  readonly topics?: readonly string[] | undefined;
+  readonly surfaces: readonly PluginSurfaceDeclaration[];
+  readonly appActions: readonly unknown[];
+  readonly catalogs?: readonly PluginCatalogDeclaration[] | undefined;
+  readonly cliCommands?: readonly PluginCliCommandDeclaration[] | undefined;
+  readonly diagnostics?: readonly unknown[] | undefined;
+  readonly events: readonly unknown[];
+  readonly interceptors: readonly unknown[];
+  readonly inputTransforms?: readonly unknown[] | undefined;
+  readonly runs?: readonly unknown[] | undefined;
+  readonly lifecycles?: readonly unknown[] | undefined;
+  readonly experts?: readonly PluginExpertDeclaration[] | undefined;
+  readonly expertPackageMigrations?: readonly PluginExpertPackageMigrationDeclaration[] | undefined;
+  readonly expertPackageProjections?: readonly unknown[] | undefined;
+  readonly sessionProjections?: readonly unknown[] | undefined;
+  readonly sessionPolicies?: readonly unknown[] | undefined;
+  readonly derivedSessions?: readonly PluginDerivedSessionDeclaration[] | undefined;
+  readonly metrics?: readonly PluginMetricDeclaration[] | undefined;
+  readonly fileSources?: readonly PluginFileSourceDeclaration[] | undefined;
+  /** 通用 `@` 候选来源（design §23.22）：与文件来源并存、互不读对方。 */
+  readonly mentionSources?: readonly PluginMentionSourceDeclaration[] | undefined;
+  /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */
+  readonly sessionInputs?: readonly unknown[] | undefined;
+  /**
+   * 召唤目录（G4，硬切 C6-3）：本插件列出并解释一批可召唤的条目，召唤引用的 `provider` 即本插件 id。
+   * 插件不在运行时这些条目召唤不了；平台不解析条目标识。
+   */
+  readonly summonProviders?: readonly unknown[] | undefined;
+  readonly backgroundServices: readonly unknown[];
+  readonly providedSlots: readonly unknown[];
+  readonly consumedSlots: readonly unknown[];
+}
+
+/** 插件可投影的闭合会话展示字段；平台负责合并、传输与呈现，不解释插件领域。 */
+export interface PluginSessionPresentation {
+  readonly title?: string | undefined;
+  readonly icon?: string | undefined;
+  readonly pinned?: boolean | undefined;
+  readonly notifyNeedsInput?: boolean | undefined;
+  /**
+   * 这条会话不进会话列表（U20）。只收字面量 `true`：「不隐藏」就是不写，平台不接受
+   * `false` 这种需要与另一个提供方比大小的取值。
+   */
+  readonly hidden?: true | undefined;
+  /**
+   * 这条会话不能被当成空白会话复用（U20）。只收字面量 `false`：缺省即可复用。
+   */
+  readonly reusable?: false | undefined;
+}
+
+export interface ToposPluginManifest {
+  readonly id: string;
+  readonly version: string;
+  readonly protocol: PluginProtocolVersion;
+  readonly runtime: PluginRuntimeDeclaration;
+  readonly migration?: PluginMigrationDeclaration | undefined;
+  readonly capability: PluginCapabilityDeclaration;
+  readonly declares: PluginContributionDeclarations;
+  readonly annotations?: Readonly<Record<string, unknown>>;
+  readonly extensions?: Readonly<{ metadata?: Readonly<Record<string, unknown>> }>;
+}
+
+export const PLUGIN_STATES = [
+  'discovered',
+  'approval-required',
+  'disabled',
+  'activating',
+  'active',
+  'incompatible',
+  'migration-pending',
+  'unavailable',
+  'degraded',
+  'failed',
+  'draining',
+  'disabled-with-leaks',
+] as const;
+export type PluginState = (typeof PLUGIN_STATES)[number];
+
+export type PluginProtocolNegotiation =
+  | {
+      readonly compatible: true;
+      readonly supported: PluginProtocolVersion;
+      readonly requested: PluginProtocolVersion;
+    }
+  | {
+      readonly compatible: false;
+      readonly code: 'PLUGIN_PROTOCOL_MAJOR_UNSUPPORTED';
+      readonly supported: PluginProtocolVersion;
+      readonly requested: PluginProtocolVersion;
+    };
+
+export function negotiatePluginProtocol(
+  requested: PluginProtocolVersion,
+  supported: PluginProtocolVersion,
+): PluginProtocolNegotiation {
+  if (requested.major !== supported.major) {
+    return Object.freeze({
+      compatible: false,
+      code: 'PLUGIN_PROTOCOL_MAJOR_UNSUPPORTED',
+      supported,
+      requested,
+    });
+  }
+  return Object.freeze({ compatible: true, supported, requested });
+}
+
+export class PluginManifestError extends Error {
+  readonly code = 'PLUGIN_MANIFEST_INVALID';
+
+  constructor(message: string, options?: { readonly cause?: unknown }) {
+    super(message, options);
+    this.name = 'PluginManifestError';
+  }
+}

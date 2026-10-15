@@ -9,8 +9,17 @@
  * 只记一次工作区选择的调用若整份覆写，用户名会被悄悄清掉，下次启动换一个
  * 用户目录，界面上一片空白而没有任何解释。
  */
-import { describe, expect, it } from 'vitest';
+import fs, { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  desktopConfigFile,
+  readDesktopConfig,
+  writeDesktopBoolean,
+  writeDesktopConfig,
+} from '@/desktop-config.js';
 import { ToposHost } from '@/host.js';
 import { withHost } from './support.js';
 
@@ -38,59 +47,100 @@ describe('桌面端设置', () => {
     });
   });
 
-  it('后台运行与桌宠独立运行缺省关闭，客户端通知缺省开启', async () => {
+  it('后台运行缺省关闭，客户端通知缺省开启', async () => {
     await withHost(async (host) => {
       const settings = await host.desktopSettings();
 
-      expect([settings.keepAwake, settings.petIndependent, settings.clientNotifications]).toEqual([
-        undefined,
-        undefined,
-        undefined,
-      ]);
+      expect([settings.keepAwake, settings.clientNotifications]).toEqual([undefined, undefined]);
     });
   });
 
-  it('记下皮肤后换一个 Host 实例还能读回来，且不抹掉工作区', async () => {
+  it('记下外观后换一个 Host 实例还能读回来，且不抹掉工作区', async () => {
     await withHost(async (host, home) => {
       await host.rememberWorkspace('ws-b');
-      await host.saveSkin({
-        schemaVersion: 1,
-        id: 'user-aa',
-        name: '我的主题',
-        origin: 'user',
-        appearance: 'dark',
-        hero: 'data:image/png;base64,aa',
-        colors: {
-          accent: '#E0B458',
-          secondary: '#7A86D8',
-          surface: '#171A2E',
-          text: '#F0E6C8',
-        },
-      });
       await host.rememberAppearance({
         scheme: 'dark',
         skinId: 'user-aa',
         font: 'Menlo, monospace',
         typeSize: 12,
-        petVisible: false,
-        petScale: 4,
       });
       const again = new ToposHost({ home, homedir: home, env: {} });
       try {
         const settings = await again.desktopSettings();
-        const skins = await again.listSkins();
         expect([
           settings.workspaceId,
           settings.appearance?.skinId,
           settings.appearance?.scheme,
-          settings.appearance?.petVisible,
-          settings.appearance?.petScale,
-          skins[0]?.id,
-          skins[0]?.hero?.startsWith('data:image/'),
-        ]).toEqual(['ws-b', 'user-aa', 'dark', false, 4, 'user-aa', true]);
+        ]).toEqual(['ws-b', 'user-aa', 'dark']);
       } finally {
         again.dispose();
       }
+    });
+  });
+
+  /*
+   * 已移除特性（桌面宠物，design §23.28）留在盘上的字段是用户数据：宿主不再读它们，
+   * 读到也不报错；但一次无关的写入不许把它们从盘上抹掉。
+   */
+  it('类型非法的已知字段留在盘上、读取时忽略，直到写入合法值把它盖掉', async () => {
+    await withHost(async (host, home) => {
+      mkdirSync(path.dirname(desktopConfigFile(home)), { recursive: true });
+      writeFileSync(desktopConfigFile(home), JSON.stringify({ keepAwake: 'yes' }));
+
+      expect((await host.desktopSettings()).keepAwake).toBeUndefined();
+      await host.rememberWorkspace('ws-a');
+      expect(JSON.parse(readFileSync(desktopConfigFile(home), 'utf8'))).toEqual({
+        keepAwake: 'yes',
+        workspaceId: 'ws-a',
+      });
+
+      writeDesktopBoolean(home, 'keepAwake', true);
+      expect(JSON.parse(readFileSync(desktopConfigFile(home), 'utf8')).keepAwake).toBe(true);
+    });
+  });
+
+  it('写一次配置只读一次盘：已知字段与原样对象出自同一份内容', async () => {
+    await withHost(async (_host, home) => {
+      mkdirSync(path.dirname(desktopConfigFile(home)), { recursive: true });
+      writeFileSync(desktopConfigFile(home), JSON.stringify({ user: 'u1' }));
+      const reads = vi.spyOn(fs, 'readFileSync');
+      try {
+        writeDesktopConfig(home, { workspaceId: 'ws-a' });
+        const configReads = reads.mock.calls.filter(([file]) => file === desktopConfigFile(home));
+        expect(configReads).toHaveLength(1);
+      } finally {
+        reads.mockRestore();
+      }
+      expect(readDesktopConfig(home)).toEqual({ user: 'u1', workspaceId: 'ws-a' });
+    });
+  });
+
+  it('盘上遗留的桌宠字段读取时忽略，写入别的设置时原样保留', async () => {
+    await withHost(async (host, home) => {
+      const legacy = {
+        petIndependent: true,
+        appearance: { scheme: 'dark', petVisible: false, selectedPetId: 'legacy', petScale: 2 },
+      };
+      mkdirSync(path.dirname(desktopConfigFile(home)), { recursive: true });
+      writeFileSync(desktopConfigFile(home), JSON.stringify(legacy));
+
+      const read = await host.desktopSettings();
+      expect(read).toEqual({ appearance: { scheme: 'dark' } });
+
+      await host.rememberWorkspace('ws-b');
+      await host.rememberAppearance({ font: 'Menlo, monospace' });
+
+      expect(JSON.parse(readFileSync(desktopConfigFile(home), 'utf8'))).toEqual({
+        workspaceId: 'ws-b',
+        petIndependent: true,
+        appearance: {
+          scheme: 'dark',
+          font: 'Menlo, monospace',
+          petVisible: false,
+          selectedPetId: 'legacy',
+          petScale: 2,
+        },
+      });
     });
   });
 });

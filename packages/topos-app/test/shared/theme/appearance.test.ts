@@ -4,23 +4,26 @@ import {
   DEFAULT_APPEARANCE,
   TYPE_SIZE_STEPS,
   applyAppearance,
-  readImageFile,
-  skinFromImageFile,
   snapTypeSize,
 } from '@/shared/theme/appearance.js';
-import { NATIVE_SKIN, hexToChannel, nativeSkinOf, userSkinOf } from '@/shared/theme/skin.js';
+import { NATIVE_SKIN, hexToChannel, nativeSkinOf } from '@/shared/theme/skin.js';
 import { THEME_ROLES } from '@/shared/theme/theme.js';
 import { DEFAULT_OVERLAY } from '@/shared/theme/wallpaper-overlay.js';
 
-const pictured = userSkinOf('data:image/png;base64,aa', {
+const pictured = {
+  schemaVersion: 1,
+  id: 'pictured',
+  name: '壁纸',
+  origin: 'user',
   appearance: 'dark',
+  hero: 'data:image/png;base64,aa',
   colors: {
     accent: '#E0B458',
     secondary: '#7A86D8',
     surface: '#171A2E',
     text: '#F0E6C8',
   },
-});
+} as const;
 
 describe('字号分档', () => {
   it('八档字号档位，默认是第二档，就近吸附', () => {
@@ -249,20 +252,6 @@ describe('壁纸叠加写到根节点上', () => {
   });
 });
 
-describe('读上传的背景图', () => {
-  it('非图片不读', async () => {
-    const file = new File(['not-image'], 'note.txt', { type: 'text/plain' });
-    await expect(readImageFile(file)).resolves.toBeUndefined();
-  });
-
-  it('图片读得出皮肤，解不开像素也有回落色板', async () => {
-    const file = new File([new Uint8Array([1, 2, 3])], 'wall.png', { type: 'image/png' });
-    const skin = await skinFromImageFile(file, 'light');
-    expect(skin?.origin).toBe('user');
-    expect(skin?.hero?.startsWith('data:image/png')).toBe(true);
-  });
-});
-
 /**
  * **壁纸不许经 CSS 自定义属性。**
  *
@@ -285,10 +274,15 @@ const HUGE_HERO = `data:image/png;base64,${'A'.repeat(3_000_000)}`;
 const CHROMIUM_CUSTOM_PROPERTY_MAX = 2 * 1024 * 1024;
 
 describe('壁纸走哪条属性', () => {
-  const huge = userSkinOf(HUGE_HERO, {
+  const huge = {
+    schemaVersion: 1,
+    id: 'huge-wallpaper',
+    name: '大壁纸',
+    origin: 'user',
     appearance: 'dark',
+    hero: HUGE_HERO,
     colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
-  });
+  } as const;
 
   it('图直接落在 background-image 上，不经 var() 代换', () => {
     const root = document.createElement('div');

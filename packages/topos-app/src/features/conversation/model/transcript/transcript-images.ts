@@ -8,27 +8,27 @@
  * 而名字是这件产物一开始就有的事实。认不出的一律不当图：一个打不开的图片框比一行
  * 老老实实的文件名更糟——那是在承诺一件做不到的事。
  */
-import { isArtifactOverflowRow } from '@/features/conversation/model/transcript/transcript-artifacts.js';
+import { isFileOverflowRow } from '@/features/conversation/model/transcript/transcript-files.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
-import { previewModeOf } from '@/features/library/model/index.js';
+import { previewModeOf } from '@topos/ui/shared/file-preview/model/index.js';
 
 /** 这一行是不是一张图。**折叠行永远不是**——它代表的是"还有多少件没画"。 */
-export function isImageArtifactRow(row: GuiRow): boolean {
-  if (row.kind !== 'artifact' || isArtifactOverflowRow(row)) {
+export function isImageFileRow(row: GuiRow): boolean {
+  if (row.kind !== 'file' || isFileOverflowRow(row)) {
     return false;
   }
   return previewModeOf('', row.name ?? '') === 'image';
 }
 
-export interface ImageArtifactSplit {
+export interface ImageFileSplit {
   readonly images: readonly GuiRow[];
   readonly others: readonly GuiRow[];
 }
 
 /** 分流。**两边内部各自保序**：同一轮里先产出的仍然排在前面。 */
-export function splitImageArtifacts(rows: readonly GuiRow[]): ImageArtifactSplit {
+export function splitImageFiles(rows: readonly GuiRow[]): ImageFileSplit {
   return {
-    images: rows.filter(isImageArtifactRow),
-    others: rows.filter((row) => !isImageArtifactRow(row)),
+    images: rows.filter(isImageFileRow),
+    others: rows.filter((row) => !isImageFileRow(row)),
   };
 }

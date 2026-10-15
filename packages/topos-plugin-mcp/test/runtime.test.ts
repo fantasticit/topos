@@ -67,6 +67,11 @@ describe('MCP 运行时', () => {
     );
 
     expect(runtime.tools.map((tool) => tool.name)).toEqual(['mcp__good__lookup']);
+    expect(runtime.tools[0]?.uiPresentation).toEqual({
+      title: 'MCP · good · lookup',
+      tone: 'indigo',
+      icon: 'plug',
+    });
     expect(runtime.tools[0]?.inputSchema).toMatchObject({
       $defs: { filter: { anyOf: [{ type: 'string' }, { type: 'number' }] } },
     });

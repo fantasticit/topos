@@ -16,12 +16,16 @@
  *  3. **日志读不出来就安静收场**。会话不存在、工作区被删、字节坏了——这些都不该让
  *     整个客户端起不来，代价至多是这一个会话显示为空。
  */
-import { openSessionLog, replayEvents } from '@topos/core';
-import { projectConversationReplay } from '@topos/plugin-external-agent';
-import type { WorkspaceContext } from '@topos/core';
-import { createServerJournal } from '@topos/core/protocol';
+import {
+  openSessionLog,
+  replayEvents,
+  toolPresentationMaterializationSnapshot,
+  type ToolPresentationMaterializationStatus,
+} from '@topos/core';
+import type { SessionEvent, WorkspaceContext } from '@topos/core';
+import { createServerJournal, uiPresentationOf } from '@topos/core/protocol';
 
-import { keepLatestPending } from './pending-compaction.js';
+import { keepLatestPending } from './pending-coalesce.js';
 import type { AgentEnvelope } from './types.js';
 
 /** 回放帧用的运行标识。**必须与真实运行区分得开**：见下面那段关于去重的说明。 */
@@ -34,7 +38,7 @@ export interface HistoryReplayOptions {
   readonly sessionId: string;
   /** 只补到这条日志序号；后面的内容由本进程内存帧补。 */
   readonly throughSeq?: number;
-  readonly emit: (envelope: AgentEnvelope) => void;
+  readonly emit: (envelope: AgentEnvelope) => boolean;
 }
 
 export interface HistoricalPrefixOptions {
@@ -43,21 +47,28 @@ export interface HistoricalPrefixOptions {
   readonly workspaceOf: (workspaceId: string) => Promise<WorkspaceContext>;
   readonly sessionId: string;
   readonly throughSeq?: number;
-  readonly emit: (envelope: AgentEnvelope) => void;
+  readonly emit: (envelope: AgentEnvelope) => boolean;
+}
+
+export interface HistoryReplaySnapshot {
+  readonly tail: number;
+  readonly materializationStatus: ToolPresentationMaterializationStatus;
 }
 
 /** 工作区打不开或会话不存在时安静降级；历史恢复不能拖垮整个客户端。 */
-export async function replayHistoricalPrefix(options: HistoricalPrefixOptions): Promise<void> {
+export async function replayHistoricalPrefix(
+  options: HistoricalPrefixOptions,
+): Promise<HistoryReplaySnapshot | undefined> {
   if (!options.enabled || options.workspaceId === null || options.workspaceId === undefined) {
-    return;
+    return undefined;
   }
   let workspace: WorkspaceContext;
   try {
     workspace = await options.workspaceOf(options.workspaceId);
   } catch {
-    return;
+    return undefined;
   }
-  await replayHistoryInto({
+  return replayHistoryInto({
     workspace,
     sessionId: options.sessionId,
     ...(options.throughSeq === undefined ? {} : { throughSeq: options.throughSeq }),
@@ -82,40 +93,54 @@ export async function replayHistoricalPrefix(options: HistoricalPrefixOptions): 
  * 历史是已经发生完的事实，没有"正在进行"这一说：一次交完才是它本来的形状。客户端
  * 那一侧对应地一次折完、只重画一次（`live-state.ts` 的 `frames` 档）。
  */
-export async function replayHistoryInto(options: HistoryReplayOptions): Promise<void> {
+export async function replayHistoryInto(
+  options: HistoryReplayOptions,
+): Promise<HistoryReplaySnapshot | undefined> {
   const { workspace, sessionId, emit } = options;
   let records;
   try {
     records = await openSessionLog({ store: workspace.events, sessionId }).records();
   } catch {
-    return;
+    return undefined;
   }
   const throughSeq = options.throughSeq;
   const historical =
     throughSeq === undefined ? records : records.filter((record) => record.seq <= throughSeq);
   if (historical.length === 0) {
-    return;
+    return undefined;
   }
   const journal = createServerJournal({ runId: replayRunIdOf(sessionId) });
-  const frames = replayEvents(compactExternalPending(historical), {
-    projectExtension: projectConversationReplay,
-  }).map((event) => journal.event(event));
-  emit({ type: 'frames', sessionId, frames, replay: true });
+  const frames = replayEvents(compactPresentationPending(historical)).map((event) =>
+    journal.event(event),
+  );
+  const envelopes: readonly AgentEnvelope[] = [{ type: 'frames', sessionId, frames, replay: true }];
+  if (!envelopes.every((envelope) => emit(envelope))) {
+    return undefined;
+  }
+  return {
+    tail: historical.at(-1)!.seq,
+    materializationStatus: toolPresentationMaterializationSnapshot(historical).status,
+  };
 }
 
 /**
  * 历史只需保留每次工具调用最后的参数接收进度，原日志保持完整。
  *
- * 规矩本身在 `pending-compaction.ts`——**内存直连那条路用的是同一个**，两条路差一个
- * 字都会让同一段历史在"刚跑完"与"重开应用"两种打开方式下长得不一样。
+ * 规矩本身在 `pending-coalesce.ts`——**内存直连那条路用的是同一个**，两条路差一个
+ * 字都会让同一段历史在"刚跑完"与"重开应用"两种打开方式下长得不一样。判据只看事件上
+ * 封存的 `agent-events` 展示判定（单帧的那种），不认识也不问是哪个插件写的。
  */
-export function compactExternalPending<T extends { value: import('@topos/core').SessionEvent }>(
+export function compactPresentationPending<T extends { value: SessionEvent }>(
   records: readonly T[],
 ): T[] {
   return keepLatestPending(records, (row) => {
     const event = row.value;
-    return event.type === 'extension' && event.extType === 'topos.external-agent.frame'
-      ? (event.payload.event as import('@topos/core/protocol').AgentEvent | undefined)
+    if (event.type !== 'extension') {
+      return undefined;
+    }
+    const sealed = uiPresentationOf(event.uiPresentation);
+    return sealed?.kind === 'agent-events' && sealed.events.length === 1
+      ? sealed.events[0]
       : undefined;
   });
 }

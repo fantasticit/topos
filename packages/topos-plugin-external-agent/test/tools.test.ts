@@ -10,7 +10,7 @@ import {
   EXTERNAL_WAIT_TOOL_NAME,
   createExternalTools,
 } from '@/tools.js';
-import { EXTERNAL_RESULT_EVENT } from '@/delivery.js';
+import { EXTERNAL_RESULT_EVENT } from '@/session-events.js';
 import { managerFixture } from '@test/manager-fixture.js';
 
 const PROFILE = {

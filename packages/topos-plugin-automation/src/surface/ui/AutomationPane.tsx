@@ -1,4 +1,4 @@
-import { type ConnectorPort } from '@topos/ui/features/connectors/model/index.js';
+import type { ConnectorPort } from '../model/connector-port.js';
 /* eslint-disable max-lines -- 列表、抽屉与运行记录共享同一自动化视图状态。 */
 import { Button, Card, Input, Select, Space, Switch, Tabs, Tooltip } from 'antd';
 import {
@@ -12,7 +12,7 @@ import {
   Play,
   Warning,
 } from '@phosphor-icons/react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AppDrawer, AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 
 import { AUTOMATION_APPROVED_MODE_FIELD, type AutomationDraft } from '../model/automation-draft.js';
@@ -35,8 +35,8 @@ import { AutomationFact, AutomationMissedNote } from './AutomationFacts.js';
  * 那边那一份说的是"这一屏画得出什么"；这一块被停用与否是能力块表上的事实，跟宿主的
  * `automation.*` 一个字都不相干，因此宽出来的那一格挂在 hook 那一侧。
  */
-import type { SummonCard } from '@topos/ui/features/skill-catalog/model/index.js';
-import { type LaunchpadAsset } from '@topos/ui/features/skill-catalog/model/index.js';
+import type { SummonCard } from '@topos/ui/features/launchpad/model/index.js';
+import { type LaunchpadAsset } from '@topos/ui/features/launchpad/model/index.js';
 import { type ListedModel } from '@topos/ui/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@topos/ui/platform/host/contracts/workspace-listings.js';
 import { KEEP_AWAKE_DETAIL, KEEP_AWAKE_TITLE } from '@topos/ui/shared/lib/keep-awake-copy.js';
@@ -374,7 +374,7 @@ function AutomationCapabilityNotice(props: { readonly disabled: boolean }) {
       </span>
       <p className={styles.noticeDetail}>
         「定时任务」当前已停用，下面这些任务都不会被执行。停用期间不会产生任何触发，
-        重新启用后也不会补上这段时间内错过的触发。若需要它们继续按时执行，请打开「插件」页的「插件」页签，在「能力」一组中启用「定时任务」。
+        重新启用后也不会补上这段时间内错过的触发。若需要它们继续按时执行，请打开「插件」页的「插件」页签，在「内置插件」一组中启用「定时任务」。
       </p>
     </div>
   );
@@ -784,18 +784,6 @@ function AutomationTaskDrawer(props: {
   readonly onClose: () => void;
 }) {
   const [today] = useState(() => Date.now());
-  useEffect(() => {
-    if (props.task === undefined) {
-      return undefined;
-    }
-    const root = document.documentElement;
-    root.dataset.windowControlsOccluded = 'automation-details';
-    return () => {
-      if (root.dataset.windowControlsOccluded === 'automation-details') {
-        delete root.dataset.windowControlsOccluded;
-      }
-    };
-  }, [props.task]);
   return (
     <AppDrawer
       width={500}

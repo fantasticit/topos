@@ -1,5 +1,6 @@
 import type { AgentRequest, UnattendedPreapproval } from '@topos/core';
 import type { SummonRef } from '@topos/core/protocol';
+import type { PluginSessionPresentation } from '@topos/plugin-contract';
 
 // 类型引用，运行期擦除——`host.ts` 反过来引本文件不会形成真的循环。
 import type { ToposHost } from './host.js';
@@ -39,11 +40,7 @@ export const TOKEN_HEADER = 'x-topos-token';
 export const TOKEN_QUERY = 'token';
 
 export interface HostSession {
-  readonly hasExternalTasks?: boolean;
-  /** 当前通道助理的固定名称，同时标记任务置顶。 */
-  readonly assistantName?: string;
-  readonly assistantIcon?: string;
-  readonly engine?: { readonly agent: string; readonly project: string };
+  readonly presentation?: PluginSessionPresentation;
   readonly sessionId: string;
   readonly workspaceId: string;
   readonly run?: { readonly runId: string; readonly lastSeq: number } | undefined;
@@ -92,16 +89,16 @@ export interface HostSession {
  * 沿途一个字都不会说。
  */
 export interface QueuedInput {
-  /** 仅宿主保存；正文未编辑时复用提交时的文件副本，不向控制面公开。 */
-  readonly externalInputSnapshot?: {
-    readonly sessionId: string;
-    readonly workspaceId: string;
-    readonly sourceText: string;
-    readonly deliveredText: string;
-  };
-  readonly externalProject?: string | undefined;
+  /**
+   * 客户端在 `session.submit` 里写给各插件的附注，键为插件标识。宿主不读内容，认领时
+   * 只把 `annotations[认领者]` 交给认领者；公开队列项原样回显（这是客户端自己交的数据）。
+   */
+  readonly annotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
+  /** 认领者把这一句交平台排队时留的私有状态；只交回它自己，不向控制面公开。 */
+  readonly claimState?:
+    { readonly pluginId: string; readonly state: Readonly<Record<string, unknown>> } | undefined;
   /** 宿主内部续接标记；控制面不接受此字段。 */
-  readonly mcpSetupComplete?: boolean;
+  readonly pluginPreparationComplete?: boolean;
   readonly inputId?: string | undefined;
   readonly thinkingSnapshot?: import('./thinking-snapshot.js').ThinkingSnapshot;
   /**
@@ -126,32 +123,26 @@ export interface QueuedInput {
 /**
  * 队列快照里对外的那一项。
  *
- * 公开身份、正文、时间与外部执行目录。档位、模型档案与预批准不公开——尤其
+ * 公开身份、正文、时间与客户端自己交的附注。档位、模型档案与预批准不公开——尤其
  * `preapproval`，它是一次无人值守运行的授权，没有任何理由出现在窗口里。
  */
 export interface QueuedItem {
-  readonly externalProject?: string;
+  readonly annotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   readonly id: string;
   readonly text: string;
   readonly at: number;
 }
 
 export type AgentEnvelope =
-  | {
-      readonly type: 'external-monitor';
-      readonly workspaceId: string;
-      readonly epoch: string;
-      readonly version: number;
-    }
   | { readonly type: 'attach'; readonly sessionId: string; readonly fromSeq?: number }
   | { readonly type: 'detach'; readonly sessionId: string }
   /**
    * **多了一条会话。**
    *
-   * 会话不只由用户在界面上新建：定时任务到点触发时是后台服务自己开一条
-   * （`automation/dispatch.ts`）。在这一档之前，协议里没有任何一句话说得出这件事——
+   * 会话不只由用户在界面上新建：后台能力也可以自己开一条。在这一档之前，协议里
+   * 没有任何一句话说得出这件事——
    * `createSession` 只发一条 `status`，而客户端拿它去更新**它已经知道的**那些会话，
-   * 认不出的一律丢掉。用户看到的是：定时任务触发了，任务列表里什么都没有，
+   * 认不出的一律丢掉。用户看到的是：后台会话已经创建，任务列表里却什么都没有，
    * **重启客户端才出现**（重启会重新 `session.list` 一次）。
    *
    * **它不是 `frame`**：帧只发给 `attach` 过这条会话的监听器，而这里要说的恰恰是
@@ -274,9 +265,13 @@ export type AgentEnvelope =
       readonly type: 'queue';
       readonly sessionId: string;
       readonly items: readonly QueuedItem[];
+      /**
+       * 归属插件本代在场、尚未发布过队列快照（宿主重启后的恢复空窗，S-APP-14）：`items` 此刻不作数。
+       */
+      readonly restoring?: true;
     }
-  /** 用户技能目录已失效；每个客户端重新读取自己当前工作区的合并技能清单。 */
-  | { readonly type: 'catalog'; readonly change: 'user-skills' }
+  /** 某个插件资产目录已失效；客户端把主题作为不透明标识并重新读取目录。 */
+  | { readonly type: 'catalog'; readonly change: string }
   /**
    * **客户端自己的东西被改了**，现在就去重读一遍。
    *
@@ -309,7 +304,7 @@ export type { ModelProfileDoc as ModelDoc } from '@topos/core';
  * 原样转出，所有既有的 `from './host.js'` 一个字都不用改。
  */
 export interface RunSubmit {
-  readonly mcpSetupComplete?: boolean;
+  readonly pluginPreparationComplete?: boolean;
   readonly inputId?: string | undefined;
   readonly thinkingSnapshot?: import('./thinking-snapshot.js').ThinkingSnapshot;
   readonly sessionId: string;
@@ -322,14 +317,14 @@ export interface RunSubmit {
   /** 本次点名的模型档案。不给即用全局默认。 */
   readonly modelProfileId?: string | undefined;
   /**
-   * **无人值守运行的预先批准**（定时任务在创建时定下的那一份）。
+   * **无人值守运行的预先批准**（由发起能力在创建时定下的那一份）。
    *
    * **只有自动化那条路给它**：交互式提交（控制面 `session.submit`、命令行、桌面端
    * 用户手动提交）一律不给——那些路上有人可问，预批准既无必要也不该存在。
    *
    * 给了它就意味着两件事同时发生：模式来源记成 `preapproval` 而不是冒充"用户当场
    * 点了头"，以及可写集合按 `narrowPolicyForUnattended` 收窄——**宿主那份"整个
-   * `$HOME`"（`defaultWritableRootsFor`）进不来**。少了这一格，无人值守的定时任务
+   * `$HOME`"（`defaultWritableRootsFor`）进不来**。少了这一格，无人值守作业
    * 就跑在整个主目录可写的策略下，而界面已经反过来向用户承诺了收窄。
    */
   readonly preapproval?: UnattendedPreapproval | undefined;

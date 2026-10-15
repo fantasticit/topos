@@ -17,8 +17,7 @@ afterEach(async () => {
 /*
  * 清单变量与 `workspaceRoot` 同一个先例：全量装配确实需要它们，给个假值即可。
  *
- * **团队那三个变量不在这里了**：它们随团队外置到了 `@topos/plugin-team`，
- * 由那个包经 `promptContext.vars` 递。core 的闭集里已经没有那三个名字。
+ * **协作角色那几个变量不在这里了**：它们随能力块外置，由那个包经 `promptContext.vars` 递。
  */
 const VARS = {
   workspaceRoot: '/tmp/ws',
@@ -48,7 +47,7 @@ describe('组合根接线：按能力装配系统提示词', () => {
     expect(prompts).toHaveLength(1);
   });
 
-  it('装了技能、没装产物时，前一节在后一节一个字都没有', async () => {
+  it('装了前一项扩展、没装后一项时，两节内容不互相泄漏', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
 
     await fixture.agent({}).start({ input: userInput('做') });
@@ -58,13 +57,11 @@ describe('组合根接线：按能力装配系统提示词', () => {
     if (prompt === undefined || prompt.type !== 'system.prompt') {
       throw new Error('应当记下系统提示词');
     }
-    // 技能节的指纹（'按名加载'）已随 `@topos/plugin-skill` 走；这条用例守的是
+    // 可复用指令节的指纹已随能力所有者走；这条用例守的是
     // 「系统提示词整份落进了会话日志」，不是「某一节在不在」。
-    /*
-     * 判据是 `artifact_publish` 而不是 `out/`：目录约定住在**恒启用**的工作区节里，
-     * 拿 `out/` 当产物节的指纹会永远为真。不是放宽断言，是挪到有区分力的那一层。
-     */
-    expect(prompt.text).not.toContain('artifact_publish');
+    // 交付能力的 owner 没装时，core 不得静态复活它的目录语义；它的工具名在平台里
+    // 根本不许出现，由验收包的平台零侵入门禁守。
+    expect(prompt.text).not.toContain('out/');
   });
 
   it('核心那几节逐节有内容，且顺序就是安全约束节在最后一节之前的那一份', async () => {
@@ -73,7 +70,7 @@ describe('组合根接线：按能力装配系统提示词', () => {
      * **core 自己的标志闭集现在是空的。**
      *
      * 能力块的标志一个不剩地跟着各自的包走了——上下文、记忆、工作项、审批、
-     * 子代理、团队、产物，最后是技能（`skills` 随 `@topos/plugin-skill`）。
+     * 子代理、团队、产物，最后是随所有者装配的可复用指令能力。
      * 它们由组合根经 `promptContext.flags` 递进来；留在 `promptFlagsOf` 里的话，
      * 核心那份恒假值会**压掉**插件递进来的真值（`prompt-flags.ts` 的文件头写了这条）。
      *
@@ -115,7 +112,7 @@ describe('组合根接线：按能力装配系统提示词', () => {
        *
        * 除它之外 **core 自己一节能力节都不剩**。
        *
-       * 工作项(50) / 审批(51) / 记忆(52) / 技能(56) / 流程(60) / 产物(62) /
+       * 工作项(50) / 审批(51) / 记忆(52) / 扩展(56) / 流程(60) / 产物(62) /
        * 团队管理面(64) / 子代理(66) / 团队(68) / 上下文(70) 全部跟着各自的实现搬进了
        * 插件包，且都落在 [50, 89] 这个插件区间里——也就是**安全约束节之后**
        * （order 重排的净效果，映射表见

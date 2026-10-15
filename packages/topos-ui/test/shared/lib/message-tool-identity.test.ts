@@ -1,14 +1,18 @@
 import { expect, it } from 'vitest';
 import { toolIdentityOf } from '@/shared/lib/agent-identity.js';
 
-it('消息桥接的 MCP 名称保留工具身份，其他服务器的同名工具不冒充平台工具', () => {
+it('工具身份只信已封存的展示描述，不解析不透明命名约定', () => {
   for (const name of [
     'conversation_read',
     'agent_list_participants',
     'agent_post_message',
     'agent_handoff',
   ]) {
-    expect(toolIdentityOf(`mcp__topos_conversation__${name}`)).toEqual(toolIdentityOf(name));
-    expect(toolIdentityOf(`mcp__other_server__${name}`)).not.toEqual(toolIdentityOf(name));
+    const presentation = { ...toolIdentityOf(name), title: toolIdentityOf(name).label };
+    expect(toolIdentityOf(`opaque__conversation__${name}`, presentation)).toEqual(
+      toolIdentityOf(name),
+    );
+    expect(toolIdentityOf(`opaque__conversation__${name}`)).not.toEqual(toolIdentityOf(name));
+    expect(toolIdentityOf(`opaque__other_provider__${name}`)).not.toEqual(toolIdentityOf(name));
   }
 });

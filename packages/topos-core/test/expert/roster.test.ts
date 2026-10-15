@@ -5,7 +5,7 @@
  * 变成了东西、没点到的连文件都不读**：
  *
  *  - 主 agent 的正文 → 一份 `persona` 覆盖（走第 0 步那条白名单）；
- *  - 成员 → 一份 `ExpertSource`，`subagent_start` 按名取得到；
+ *  - 成员 → 一份 `ExpertSource`，派生工具按名取得到；
  *  - 没点名的那份 `agents/*.md`，**连读都不读它**。
  *
  * 最后一条是有区分力的那一层：只断言"它不在名单里"的话，一个"先全读进来再过滤"
@@ -29,7 +29,7 @@ const SOURCE = '/plugins/product-strategy-team/expert.json';
 /** 部署级的那份缺省。**清单里没有工具面这一栏**，它只能由宿主给。 */
 const DEFAULTS: ExpertPackageDefaults = {
   tools: ['Read', 'Glob', 'Grep'],
-  optionalTools: ['Skill'],
+  optionalTools: ['OptionalAddon'],
 };
 
 function agentFile(name: string, body: string, tools?: string): string {
@@ -92,17 +92,17 @@ describe('装成可用的执行者', () => {
 
     expect(config.description).toBe('requirement-analyst 的一句话');
     expect(config.tools).toEqual(['Read', 'Glob', 'Grep']);
-    expect(config.optionalTools).toEqual(['Skill']);
+    expect(config.optionalTools).toEqual(['OptionalAddon']);
   });
 
-  it('agent 声明的宿主工具与 MCP 工具进入可选白名单，未安装时不阻断专家包', async () => {
+  it('agent 声明的宿主工具与外部工具进入可选白名单，未安装时不阻断专家包', async () => {
     const manifest = parseExpertPackage(SOURCE, TEAM_MANIFEST);
     const files = {
       ...FILES,
       'agents/requirement-analyst.md': agentFile(
         'requirement-analyst',
         '你查询金融数据。',
-        'Read, connect_cloud_service, mcp__finance__quote',
+        'Read, connect_cloud_service, remote__finance__quote',
       ),
     };
     const source = expertPackageSource(loadExpertRoster(manifest, readerOf(files)), DEFAULTS);
@@ -112,7 +112,11 @@ describe('装成可用的执行者', () => {
     );
 
     expect(config.tools).toEqual(['Read', 'Glob', 'Grep']);
-    expect(config.optionalTools).toEqual(['Skill', 'connect_cloud_service', 'mcp__finance__quote']);
+    expect(config.optionalTools).toEqual([
+      'OptionalAddon',
+      'connect_cloud_service',
+      'remote__finance__quote',
+    ]);
   });
 
   it('主 agent 不在成员名单里：它是被召唤的那一位，不是被派出去的那一位', async () => {

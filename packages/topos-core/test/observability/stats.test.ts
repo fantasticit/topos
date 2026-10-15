@@ -8,7 +8,6 @@ import {
   log,
   runModel,
   runSettled,
-  subagentReport,
   toolCall,
   toolResult,
   turnEnded,
@@ -21,20 +20,19 @@ import {
 const EAST_8 = 480;
 
 describe('foldStats：从一份会话日志重建数字', () => {
-  it('逐项数得出会话、轮次、消息、工具、技能、模型与 token', () => {
+  it('逐项数得出会话、轮次、消息、工具、模型与 token', () => {
     const stats = foldStats(
       log(
         runModel('r1', 'gpt-5', 'profile-a'),
         turnStarted(at('2026-03-01T10:00:00Z')),
         userMessage('先看看目录'),
         assistantMessage({
-          toolCalls: [toolCall('c1', 'Bash'), toolCall('c2', 'Skill', { name: 'brainstorming' })],
+          toolCalls: [toolCall('c1', 'Bash'), toolCall('c2', 'Inspect', { name: 'catalog' })],
         }),
         toolResult({ callId: 'c1', name: 'Bash' }),
-        toolResult({ callId: 'c2', name: 'Skill' }),
+        toolResult({ callId: 'c2', name: 'Inspect' }),
         assistantMessage({ text: '看完了', toolCalls: [toolCall('c3', 'Bash')] }),
         toolResult({ callId: 'c3', name: 'Bash' }),
-        subagentReport({ subagentId: 's1', expert: 'researcher' }),
         turnEnded(at('2026-03-01T10:05:00Z')),
         runSettled({
           runId: 'r1',
@@ -67,48 +65,12 @@ describe('foldStats：从一份会话日志重建数字', () => {
         cacheWriteTokens: 0,
       },
     });
-    expect(stats.tools).toEqual({ Bash: 2, Skill: 1 });
-    expect(stats.skills).toEqual({ brainstorming: 1 });
-    expect(stats.subagents).toEqual({ reports: 1, experts: { researcher: 1 } });
+    expect(stats.tools).toEqual({ Bash: 2, Inspect: 1 });
     expect(rankOf(stats.tools)).toEqual([
       { name: 'Bash', count: 2 },
-      { name: 'Skill', count: 1 },
+      { name: 'Inspect', count: 1 },
     ]);
     expect(totalOf(stats.tools)).toBe(3);
-  });
-
-  /*
-   * **「技能表认的就是 `Skill` 工具自报的名字」那一条搬走了。**
-   *
-   * `stats.ts` 里那处刻意的重复（`SKILL_TOOL_NAME = 'Skill'`）还在，理由一字未改：
-   * 本模块不该为了读一个名字去依赖工具层，那条依赖会把整个工具层拖进
-   * `@topos/core/observability` 这个要求零运行时依赖的窄入口。
-   *
-   * 但守着它的那条用例不能留在 core 了——`createSkillTool` 随技能搬去了
-   * `@topos/plugin-skill`，而 core 不许依赖插件（方向是反的）。它整条搬进了
-   * `packages/topos-plugin-skill/test/stats-name.test.ts`：那边引 core 的
-   * `foldStats` 与本包的工具，判据一个字没改（工具改名即红）。
-   */
-
-  it('技能的「已探索」是不同技能名的个数，「调用总数」是次数之和', () => {
-    const stats = foldStats(
-      log(
-        assistantMessage({
-          toolCalls: [
-            toolCall('c1', 'Skill', { name: 'brainstorming' }),
-            toolCall('c2', 'Skill', { name: 'brainstorming' }),
-            toolCall('c3', 'Skill', { name: 'dataviz' }),
-            toolCall('c4', 'Skill', { input: '不是合法入参' }),
-          ],
-        }),
-      ),
-    );
-
-    expect(stats.skills).toEqual({ brainstorming: 2, dataviz: 1 });
-    expect(Object.keys(stats.skills)).toHaveLength(2);
-    expect(totalOf(stats.skills)).toBe(3);
-    // 入参认不出技能名的那次仍然计进工具排行——它确实调用过。
-    expect(stats.tools).toEqual({ Skill: 4 });
   });
 
   it('失败按运行状态、运行错误码与工具错误码三处分开记，认不出的不猜', () => {
@@ -422,7 +384,7 @@ describe('mergeStats：跨会话与跨工作区的折叠', () => {
     log(
       runModel('r2', 'gpt-5'),
       turnStarted(at('2026-03-03T09:00:00Z')),
-      assistantMessage({ toolCalls: [toolCall('c2', 'Skill', { name: 'dataviz' })] }),
+      assistantMessage({ toolCalls: [toolCall('c2', 'Inspect', { name: 'catalog' })] }),
       turnEnded(at('2026-03-03T10:00:00Z')),
       runSettled({
         runId: 'r2',
@@ -437,7 +399,6 @@ describe('mergeStats：跨会话与跨工作区的折叠', () => {
     log(
       runModel('r3', 'claude-opus'),
       turnStarted(at('2026-03-02T09:00:00Z')),
-      subagentReport({ subagentId: 's1', expert: 'reviewer' }),
       turnEnded(at('2026-03-02T09:05:00Z')),
       runSettled({
         runId: 'r3',
@@ -468,7 +429,7 @@ describe('mergeStats：跨会话与跨工作区的折叠', () => {
     expect(merged.tokens.cacheWriteTokens).toBe(3);
     expect(merged.models['gpt-5']?.runs).toBe(2);
     expect(merged.models['claude-opus']?.runs).toBe(1);
-    expect(merged.tools).toEqual({ Bash: 1, Skill: 1 });
+    expect(merged.tools).toEqual({ Bash: 1, Inspect: 1 });
     expect(merged.failures.runStatuses).toEqual({ ok: 2, error: 1 });
   });
 

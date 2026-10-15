@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+
+import { projectInputOutcome } from '@/input-outcome.js';
+
+describe('插件平台输入结果投影', () => {
+  it('只投影目标输入到下一次用户输入之间的最终结果', () => {
+    expect(
+      projectInputOutcome(
+        [
+          { type: 'assistant.message', text: '旧结果' },
+          { type: 'user.message', inputId: 'target' },
+          { type: 'assistant.message', text: '目标结果' },
+          { type: 'run.settled', status: 'ok' },
+          { type: 'user.message', inputId: 'next' },
+          { type: 'assistant.message', text: '后续结果' },
+        ],
+        'target',
+        { failureText: '运行失败' },
+      ),
+    ).toEqual({ seen: true, settled: true, text: '目标结果', attachments: [] });
+  });
+
+  it('按定位符去重有效附件并用平台提供的失败文案覆盖结果', () => {
+    expect(
+      projectInputOutcome(
+        [
+          { type: 'user.message', inputId: 'target' },
+          {
+            type: 'tool.result',
+            attachments: [
+              { locator: 'blob:image', mediaType: 'image/png', bytes: 7, name: '图.png' },
+              { locator: 'blob:invalid' },
+            ],
+          },
+          {
+            type: 'tool.result',
+            attachments: [
+              { locator: 'blob:image', mediaType: 'image/png', bytes: 7, name: '图.png' },
+            ],
+          },
+          { type: 'assistant.message', text: '未完成的文本' },
+          { type: 'run.settled', status: 'error' },
+        ],
+        'target',
+        { failureText: '运行失败' },
+      ),
+    ).toEqual({
+      seen: true,
+      settled: true,
+      text: '运行失败',
+      attachments: [{ locator: 'blob:image', mediaType: 'image/png', bytes: 7, name: '图.png' }],
+    });
+  });
+});

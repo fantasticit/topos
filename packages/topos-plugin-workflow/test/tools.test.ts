@@ -86,6 +86,22 @@ function harness(store = memoryEventStore()): Harness {
   return { load: load as Harness['load'], start: start as Harness['start'], work };
 }
 
+describe('流程工具类别', () => {
+  it('插件声明读写效果，未分类的清单工具保持 other', () => {
+    const tools = createWorkflowTools({
+      newId: () => 'wf-1' as WorkId,
+      source: source({ release: RELEASE }),
+      work: memoryWorkStore(memoryEventStore()),
+    });
+
+    expect(tools.map((tool) => [tool.name, tool.kind ?? 'other'])).toEqual([
+      ['workflow_load', 'read'],
+      ['workflow_start', 'write'],
+      ['workflow_list', 'other'],
+    ]);
+  });
+});
+
 /** 按标题找出那一项的标识——用例不该假设标识长什么样。 */
 async function idOf(work: WorkStore, title: string): Promise<WorkId> {
   const found = (await work.load()).find((item) => item.title.includes(title));

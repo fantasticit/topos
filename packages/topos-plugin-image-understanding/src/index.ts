@@ -14,10 +14,8 @@
  * 这与 `@topos/plugin-memory` / `@topos/plugin-artifact` 不同：那两个包在 `register.ts` 里
  * 以 import 副作用往全局表挂东西，所以「引了就在」。本包一处进程级注册都没有
  * （理由写在 `runtime.ts` 的 `imageUnderstandingToolExtension` 上），因此组合根必须显式
- * 做两件事，**缺一件的后果都不报错**：
- *
- *  1. `extensions: { [IMAGE_UNDERSTANDING_CONFIG_KEY]: { port } }` —— 不给即整块不装；
- *  2. `toolExtensions: [imageUnderstandingToolExtension()]` —— 不给即模型看不了图。
+ * 做一件事：装载插件目录贡献。运行时由平台统一注入只读模型绑定资源，插件自己查槽、
+ * 组装协议适配器与工具；宿主不再为本插件写专用配置键或端口接线。
  *
  * ## 从前还有第三件，删了
  *
@@ -44,11 +42,12 @@ export { createDescribeTool } from './describe.js';
 export {
   IMAGE_UNDERSTANDING_CONFIG_KEY,
   IMAGE_UNDERSTANDING_MODEL_SLOT,
-  imageUnderstandingConfigOf,
   imageUnderstandingToolExtension,
-  type ImageUnderstandingConfig,
   type ImageUnderstandingHostConfig,
 } from './runtime.js';
+
+export { createImageDescriber, type ImageDescribeOptions } from './model-adapter.js';
+export { migrate as migrateLegacyImageUnderstandingConfig } from './migrate.js';
 
 /** 本包的 id。装配层要点名是谁贡献了这件工具时用它。 */
 export const IMAGE_UNDERSTANDING_PLUGIN_ID = '@topos/plugin-image-understanding';

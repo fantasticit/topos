@@ -12,7 +12,10 @@ export interface ThinkingSnapshot {
 /** 接收提交时固定身份、时刻、模型及思考参数；队列重投不重新构造。 */
 export function snapshotInput(
   profile: ResolvedModelProfile,
-  input: Pick<QueuedInput, 'text' | 'sandboxMode' | 'preapproval' | 'inputId' | 'mcpSetupComplete'>,
+  input: Pick<
+    QueuedInput,
+    'text' | 'sandboxMode' | 'preapproval' | 'inputId' | 'pluginPreparationComplete'
+  >,
   selected?: string,
 ): QueuedInput {
   return {

@@ -24,8 +24,8 @@
  * 不是这里的保证，谁都不许把它写成保证（design §2 已把这条从立包理由上撤下）。
  *
  * **三、图片明确降级，不静默跳过。**
- * 图像理解那一块开没开由 `WikiConfig.imageUnderstanding` 告知——`CAPABILITY_BLOCKS` 是
- * 宿主侧的表，本包读不到它，所以这件事只能由组合根经 `extensions['topos.wiki']` 说。
+ * 图像理解是否可用由知识库拥有的扩展槽回答。宿主只注入通用槽访问面，既不认识
+ * 图像插件，也不替插件解释模型绑定。
  * 没开时的行为是：字节照样进 `raw/`，但返回里说清**内容尚未读取**
  * （{@link WIKI_IMAGE_NOT_UNDERSTOOD_NOTE}）。静默存下来是最坏的一种：用户以为这张图
  * 已经被读过了，而知识库里关于它的一个字都没有。
@@ -56,6 +56,7 @@ import {
 } from '@topos/core/tool-guard';
 
 import { DEFAULT_SCHEMA, wikiLayout, type WikiLayout } from './layout.js';
+import { wikiImageUnderstandingAvailable } from './image-understanding-slot.js';
 import { surveyWiki } from './survey.js';
 import {
   WIKI_GEN_DIR,
@@ -65,7 +66,6 @@ import {
   WIKI_RAW_DIR,
   WIKI_SCHEMA_FILE,
   WikiError,
-  type WikiConfig,
   type WikiErrorCode,
   type WikiLogAction,
   type WikiSurvey,
@@ -147,13 +147,8 @@ const NAME_KEEP = /[^\p{L}\p{N}]+/gu;
 const MAX_NAME_LENGTH = 60;
 
 export interface WikiToolsOptions {
-  /**
-   * 装配配置，**由组合根从 `extensions['topos.wiki']` 取出后闭进来**
-   * （形态照 `@topos/plugin-memory` 的 `memoryToolExtension`）。
-   * 不给即按"图像理解没开"办——那是安全侧的缺省：多说一句"内容尚未读取"，
-   * 比默认它开着、然后什么都不说要好。
-   */
-  readonly config?: WikiConfig | undefined;
+  /** 当前运行是否有可用的图像理解提供方；只供本包装配与用例注入。 */
+  readonly imageUnderstanding?: boolean | undefined;
   /**
    * "现在"。**注入是为了让日志条目可测**：固定墙钟 sleep 不算等待，而一条
    * 带今天日期的账本条目只有把时钟拿在手上才断言得了。
@@ -293,6 +288,7 @@ function initTool(): Tool {
       '动知识库之前先读一遍 SCHEMA.md：页面粒度、命名与写作风格以那份文件为准。',
     inputSchema: NO_INPUT_SCHEMA,
     name: 'wiki_init',
+    uiPresentation: { title: '建立知识库', tone: 'blue', icon: 'list-tree' },
     async execute(_input: unknown, context: ToolContext): Promise<ToolResult> {
       const denied = guardWriteMode(context.policy, 'wiki_init');
       if (denied !== undefined) {
@@ -497,7 +493,7 @@ function logEntryOf(now: Date, action: WikiLogAction, title: string, at: string)
 
 function ingestTool(options: WikiToolsOptions): Tool {
   const now = options.now ?? ((): Date => new Date());
-  const imageUnderstanding = options.config?.imageUnderstanding === true;
+  const imageUnderstanding = options.imageUnderstanding === true;
   return {
     description:
       `把一份新的源收进知识库的 ${WIKI_RAW_DIR}/ 目录。正文用 content 给，` +
@@ -507,6 +503,7 @@ function ingestTool(options: WikiToolsOptions): Tool {
       'PDF 尚不支持。收录之后请按返回里给出的条目自行更新目录与时间线。',
     inputSchema: INGEST_SCHEMA,
     name: 'wiki_ingest',
+    uiPresentation: { title: '收录资料', tone: 'blue', icon: 'download' },
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       const denied = guardWriteMode(context.policy, 'wiki_ingest');
       if (denied !== undefined) {
@@ -563,6 +560,7 @@ function organizeTool(): Tool {
     description: `清点还没有整理进 ${WIKI_GEN_DIR}/ 的源，并报告目录与时间线的状态。${WIKI_ORGANIZE_NOT_AUTOMATIC}`,
     inputSchema: NO_INPUT_SCHEMA,
     name: 'wiki_organize',
+    uiPresentation: { title: '整理知识库', tone: 'blue', icon: 'notebook-pen' },
     async execute(_input: unknown, context: ToolContext): Promise<ToolResult> {
       let survey: WikiSurvey;
       try {
@@ -599,6 +597,7 @@ function statusTool(): Tool {
       '想知道"有没有漏整理"就调它。',
     inputSchema: NO_INPUT_SCHEMA,
     name: 'wiki_status',
+    uiPresentation: { title: '查看知识库', tone: 'blue', icon: 'file-search' },
     async execute(_input: unknown, context: ToolContext): Promise<ToolResult> {
       let survey: WikiSurvey;
       try {
@@ -625,18 +624,17 @@ function statusTool(): Tool {
 /**
  * 四件工具。**顺序与 {@link WIKI_TOOL_NAMES} 一致**。
  *
- * 不吃 `RunContext`：本包的一切都从 `ToolContext` 上来（工作区根、文件访问、边界判定），
- * 而配置由组合根闭进来——与 `@topos/plugin-memory` 那条"要与拦截器共用同一份存储"的
- * 情形不同，这里没有第二个消费者要对齐。
+ * 不吃 `RunContext`：本包的一切都从 `ToolContext` 上来（工作区根、文件访问、边界判定）。
  */
 export function createWikiTools(options: WikiToolsOptions = {}): readonly Tool[] {
   return [initTool(), ingestTool(options), organizeTool(), statusTool()];
 }
 
 /**
- * 工具贡献。组合根把 `extensions['topos.wiki']` 里那份配置取出来递进来
- * ——**不给即整块不装**，那是组合根的判断，本函数不替它做。
+ * 工具贡献。是否启用由目录运行时裁决；本插件被激活时始终兑现自己声明的四件工具。
  */
-export function wikiToolExtension(config: WikiConfig = {}): ToolExtension {
-  return (): readonly Tool[] => createWikiTools({ config });
+export function wikiToolExtension(): ToolExtension {
+  return ({ config: host }): readonly Tool[] => {
+    return createWikiTools({ imageUnderstanding: wikiImageUnderstandingAvailable(host) });
+  };
 }

@@ -10,8 +10,9 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2022"],
-    "types": ["node"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node", "react", "react-dom"],
+    "jsx": "react-jsx",
     "paths": {
       "@/*": ["./src/*"],
       // 仅用例用：core 的包内路径与用例夹具，理由写在 vitest.config.ts 上。
@@ -21,11 +22,13 @@
       // 子路径必须排在前面：TS 的路径映射按最长匹配，但写在前面更不容易看错。
       "@topos/core/extension": ["../topos-core/src/extension/index.ts"],
       "@topos/core/tool-guard": ["../topos-core/src/tools/guard.ts"],
+      "@topos/core/plugin-control": ["../topos-core/src/plugin/control.ts"],
       "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
       "@topos/core": ["../topos-core/src/index.ts"],
+      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
+      "@topos/plugin-ui-api": ["../topos-plugin-ui-api/src/index.ts"],
       "@topos/plugin-work": ["../topos-plugin-work/src/index.ts"],
-      // 座次表那条跨包不变量的用例要它，只在 test/ 里出现。
-      "@topos/plugin-memory": ["../topos-plugin-memory/src/index.ts"]
+      "@work/*": ["../topos-plugin-work/src/*"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

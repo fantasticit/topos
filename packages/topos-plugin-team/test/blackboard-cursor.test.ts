@@ -26,6 +26,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { DocStore } from '@topos/core';
+import { workRootOf } from '@topos/plugin-work';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createToolSuite } from '@core/composition/tools';
@@ -206,6 +207,16 @@ describe('黑板未读：只追加的流 + 一个可变的游标', () => {
  * 参数，是在测装配而不是测行为。
  */
 describe('读黑板这一下推进游标', () => {
+  it('黑板工具由团队插件按效果声明类别', async () => {
+    const root = await newRoot();
+    const tools = createTeamTools({ blackboard: boardOf(root), actor: LEADER });
+
+    expect(tools.map((tool) => [tool.name, tool.kind])).toEqual([
+      ['blackboard_write', 'write'],
+      ['blackboard_read', 'read'],
+    ]);
+  });
+
   /** 造一对接了游标的黑板工具，并把 `blackboard_read` 交出来。 */
   function readToolOf(
     root: string,
@@ -385,7 +396,7 @@ describe('接线：装配出来的黑板工具带着游标', () => {
   it('经装配调一次 blackboard_read，工作区里那份游标真的推进了', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
     const workspace = fixture.workspace;
-    const work = workspace.scope.paths.work;
+    const work = workRootOf(workspace.scope.dir);
     const board = openBlackboard({
       store: workspace.process.storage.createEventStore(work),
       team: TEAM,
@@ -502,8 +513,8 @@ describe('主题名带原型的那几个不许自带「已读」', () => {
 /**
  * **自己写下的那一条，写的时候当然已经读过。**
  *
- * 未读的读者恒是团长（`topos-host` 的 `team-rpc.ts`），而团长自己写的共同前提也在同一
- * 块板上（`prompts/68-team.md` 教的就是用 `blackboard_write` 留共同前提）。游标只在
+ * 控制面读取的未读读者恒是团长（`node/team-control.ts`），而团长自己写的共同前提也在
+ * 同一块板上（`prompts/68-team.md` 教的就是用 `blackboard_write` 留共同前提）。游标只在
  * `blackboard_read` 那一下推进，而同一份提示词教的是「按那个主题 `blackboard_read`」
  * ——团长自己那几个主题的水位因此永远不动，**未读在最典型的流程里回落不到 0**。
  * 「它会回落」是这一格存在的全部理由（D3），到不了 0 等于没修。

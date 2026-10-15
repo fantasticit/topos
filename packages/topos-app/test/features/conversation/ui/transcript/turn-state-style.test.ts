@@ -3,8 +3,8 @@
  *
  * ## 这一份为什么存在
  *
- * 那枚胶囊此前只归外部 Agent 用，类名与属性都叫 `external`；`turnStateOf` 把主 Agent
- * 与外部 Agent 的状态合成一个闭集之后，**同一枚胶囊两边都在用**，而名字还说着 external
+ * 那枚胶囊此前只归另一位发言者 用，类名与属性都叫 `external`；`turnStateOf` 把主 Agent
+ * 与另一位发言者 的状态合成一个闭集之后，**同一枚胶囊两边都在用**，而名字还说着 external
  * ——`rules/ux-design-principles.md` §4.2「同一类东西用同一套视觉语言」，语言统一了名字
  * 就得跟上。
  *
@@ -23,7 +23,7 @@
  *
  * 缩进到底缩了几个像素、窄窗口下退让到多少，jsdom 不做布局（`getBoundingClientRect`
  * 全是 0），量不出来。那一半由无头 Chrome 实测，数字记在
- * `openspec/changes/topos-team-external-convergence/tasks.md` 里。这一份守的是**规则在不在**
+ * 对应那份收敛提案的 `tasks.md` 里。这一份守的是**规则在不在**
  * ——同一条坦白 `answer-card-height.test.ts` 与 `skill-install-path-wraps.test.ts` 都写过。
  */
 import { readFileSync, readdirSync } from 'node:fs';
@@ -103,7 +103,7 @@ describe('状态胶囊的名字', () => {
    *
    * 这一条同时守住"改名只改了一半"：旧名字留在样式表里（成了死规则）或留在组件里
    * （`styles.externalState` 恒为 `undefined`，`className={undefined}` 一声不响什么都不上，
-   * 类型、构建、lint 全绿）——本仓真出过后者，见 `.externalTurn` 那段注释。
+   * 类型、构建、lint 全绿）——本仓真出过后者，见 `.speakerTurn` 那段注释。
    */
   it('旧类名在这个包里零命中', () => {
     expect(filesMatching(/external[sS]tate\b/)).toEqual([]);
@@ -158,24 +158,11 @@ describe('已经没人消费的规则', () => {
   });
 });
 
-describe('成员段不再单独成段，因此也没有缩进规则（D10 / D14）', () => {
-  /**
-   * **成员的执行流并进了名册里那一位自己的卡**，顶层不再有"成员段"这种东西——
-   * 那条缩进规则于是没有作用对象。
-   *
-   * 吸附不到落点时它仍会在顶层出现（成员的身份三帧不落盘，回放时名册卡不在场），
-   * **但那时也不缩进**：缩进说的是"被名册里那一位派出来的"，而名册不在场时这句话
-   * 无从说起。合并那一层由 `team-member-merge.test.tsx` 钉，这里守的是样式表这一侧
-   * 不许再长出第二套身份表达。
-   */
-  it('样式表里没有按成员挑出来的那一档', () => {
-    expect(blockOf(".assistant[data-turn-owner='member']")).toBe('');
-  });
-
-  /** 团长段与直接 `@` 段一格未动——它们本来就不从属于谁。 */
-  it('团长段与直接 @ 段也没有自己的缩进', () => {
+describe('外部执行段没有缩进规则（D10 / D14）', () => {
+  /** 主 Agent 段与外部执行段一格未动——它们本来就不从属于谁（平台只认这两种段主）。 */
+  it('主 Agent 段与外部执行段都没有自己的缩进', () => {
     expect(blockOf(".assistant[data-turn-owner='host']")).toBe('');
-    expect(blockOf(".assistant[data-turn-owner='external']")).toBe('');
+    expect(blockOf(".assistant[data-turn-owner='speaker']")).toBe('');
   });
 
   /**

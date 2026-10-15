@@ -23,23 +23,22 @@ describe('组合根：提示词装配标志', () => {
    *
    * 记忆此前根本不在这张表里：工具装上了、描述也写清楚了，而系统提示词从头到尾
    * 没提过"你有记忆"，于是"记住我叫小明"得到的是一次 `Write`——实测撞到的形态。
-   * 那条教训现在守在 `@topos/plugin-memory` 的 `MEMORY_PROMPT_FLAG` 上：能力块
-   * 搬走之后 `promptFlagsOf` 不再认识 `memory`，标志由插件经 `promptContext.flags` 递。
+   * 那条教训现在守在记忆插件自己的提示词标志上：能力块
+   * 搬走之后 `promptFlagsOf` 不再认识那个键，标志由插件经 `promptContext.flags` 递。
    *
-   * **留在这里会变成一条恒假的用例**（`promptFlagsOf({memory:{}})` 里没有那个键），
+   * **留在这里会变成一条恒假的用例**（`promptFlagsOf` 的入参里没有那个键），
    * 而恒假的用例比没有用例更糟——它看着像在守，实际什么都不守。
    */
 
   /*
-   * **工作项 / 审批 / 子代理 / 团队那几条也搬走了**，与记忆同一条理由。
+   * **工作项 / 审批 / 子代理 / 协作角色那几条也搬走了**，与记忆同一条理由。
    *
-   * 它们现在分别由 `@topos/plugin-work`（`WORK_PROMPT_FLAG` / `APPROVAL_PROMPT_FLAG`）、
-   * `-subagent`（`subagentPromptFlags`）、`-team`（`teamPromptFlags`）翻译，经
-   * `promptContext.flags` 递进来。留在这里的用例会变成恒假——`promptFlagsOf({team: …})`
+   * 它们现在分别由对应能力 owner 翻译，经
+   * `promptContext.flags` 递进来。留在这里的用例会变成恒假——`promptFlagsOf({ 某块: … })`
    * 里根本没有那个键，而恒假的用例比没有用例更糟：它看着像在守，实际什么都不守。
    *
    * 这张表现在**只剩两行**，而它们正是 core 自己 `prompts/` 下仅有的两个带 `when` 的节
-   * （`28-skills.md` / `32-artifacts.md`）。「闭集 == core 自己用到的那些」由本文件
+   * （两份外置能力提示词）。「闭集 == core 自己用到的那些」由本文件
    * 最后那条静态闸钉着。
    */
 

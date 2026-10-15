@@ -1,0 +1,93 @@
+/* 实时卡实例新增三态的初稿样式（S-APP-19b–d）。只用 tokens.css 的变量，零颜色字面量。 */
+.draft-board {
+  display: grid;
+  gap: 32px;
+  padding: 24px;
+}
+
+.draft-board[data-narrow='true'] {
+  padding: 16px;
+}
+
+.draft-stage h2 {
+  margin: 0 0 8px;
+  color: hsl(var(--foreground) / 0.6);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.draft-instance {
+  position: relative;
+  margin: 8px 0 0 99px;
+  border-radius: var(--radius-card);
+}
+
+.draft-board[data-narrow='true'] .draft-instance,
+.draft-board[data-narrow='true'] .draft-notice {
+  margin-left: 64px;
+}
+
+.draft-skeleton {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 6px 2px;
+}
+
+.draft-skeleton i {
+  display: block;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--foreground) / 0.07);
+}
+
+.draft-skeleton i:nth-child(2) {
+  width: 72%;
+}
+
+.draft-skeleton i:nth-child(3) {
+  width: 48%;
+}
+
+.draft-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.draft-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 8px 0 0 99px;
+  color: hsl(var(--foreground) / 0.62);
+  font-size: var(--fs-xs);
+}
+
+.draft-notice > svg {
+  flex: none;
+}
+
+.draft-notice[data-instance-state='failed'] > svg {
+  color: hsl(var(--danger));
+}
+
+.draft-link {
+  height: auto;
+  padding: 0;
+  font-size: var(--fs-xs);
+}
+
+/* 初稿把同一段拆成两块画：后一块不再摆段头，前一块不摆段尾的复制钮，拼起来与同一段同形。 */
+.draft-cont [data-assistant-head] {
+  display: none;
+}
+
+.draft-lead [data-assistant-body] ~ *,
+.draft-lead footer {
+  display: none;
+}

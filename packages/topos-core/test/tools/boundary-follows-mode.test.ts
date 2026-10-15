@@ -164,6 +164,28 @@ describe('工作区可写档：写按可写根判，读照样不设防', () => {
     expect(fs.readFileSync(target, 'utf8')).toBe('{}');
   });
 
+  it('文件写入每次解析目标，派生落点换成逃逸软链后不会沿旧授权写出去', async () => {
+    const landing = path.join(fixture.root, 'out');
+    fs.mkdirSync(landing);
+    const ctx = withMode('workspace-write');
+    const policy = {
+      ...ctx.policy,
+      extraWritableRoots: [landing],
+      workspaceConstrainedWritableRoots: [landing],
+      workspaceConstrainedRootIdentity: fixture.root,
+    };
+    fs.rmSync(landing, { recursive: true });
+    fs.symlinkSync(userDir, landing, process.platform === 'win32' ? 'junction' : 'dir');
+
+    const result = await createWriteTool().execute(
+      { path: path.join(landing, 'escaped.txt'), contents: '不应写出' },
+      { ...ctx, policy },
+    );
+
+    expect(result.code).toBe('path-outside-workspace');
+    expect(fs.existsSync(path.join(userDir, 'escaped.txt'))).toBe(false);
+  });
+
   it('审批只为当前调用列名的路径在受限档下可写', async () => {
     const target = path.join(userDir, 'approved.txt');
 

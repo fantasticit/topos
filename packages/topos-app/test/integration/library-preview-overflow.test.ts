@@ -8,9 +8,18 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
-const CSS = readFileSync(path.join(srcDir, 'features/library/ui/app-library.module.css'), 'utf8');
+// 预览栏外框随通用文件预览迁到 @topos/ui（硬切 C3c）：「我的文件」页与对话检视同用这一份。
+const LIBRARY_CSS = readFileSync(
+  path.join(srcDir, '../../topos-ui/src/shared/file-preview/ui/file-preview-pane.module.css'),
+  'utf8',
+);
+// 预览正文的 Markdown 那一档随通用文件预览迁出（硬切 C3b）。
+const PREVIEW_CSS = readFileSync(
+  path.join(srcDir, '../../topos-ui/src/shared/file-preview/ui/file-preview-body.module.css'),
+  'utf8',
+);
 
-function blockOf(selector: string): string {
+function blockOf(selector: string, CSS = LIBRARY_CSS): string {
   const at = CSS.indexOf(`${selector} {`);
   if (at === -1) {
     return '';
@@ -28,7 +37,7 @@ describe('Markdown 预览的滚动边界', () => {
   });
 
   it('Markdown 宿主限制在侧栏宽度内，并允许不可断路径换行', () => {
-    const markdown = blockOf('.previewMarkdown');
+    const markdown = blockOf('.previewMarkdown', PREVIEW_CSS);
     expect(markdown).toMatch(/max-width:\s*100%/);
     expect(markdown).toMatch(/overflow-wrap:\s*anywhere/);
   });

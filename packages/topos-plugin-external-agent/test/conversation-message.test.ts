@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { EXTERNAL_MESSAGE_EVENT, externalMessageEvent } from '@/conversation-message.js';
+import {
+  EXTERNAL_SPEECH_FRAME,
+  externalMessageEvent,
+  speakerOfTask,
+} from '@/conversation-message.js';
 
 /**
  * 这条事件是桌面端那一面唯一的具名消息载体：`external-presentation.ts` 与两条恢复路径
@@ -12,18 +16,21 @@ describe('外部 Agent 消息事件', () => {
 
     expect(event).toEqual({
       type: '$unknown',
-      unknownType: EXTERNAL_MESSAGE_EVENT,
+      unknownType: EXTERNAL_SPEECH_FRAME,
       payload: {
-        type: EXTERNAL_MESSAGE_EVENT,
-        messageId: 'instruction-1:answer',
-        agent: 'Codex',
-        text: '已完成',
-        done: true,
-        replace: false,
+        type: EXTERNAL_SPEECH_FRAME,
+        speech: {
+          messageId: 'instruction-1:answer',
+          speaker: { name: 'Codex' },
+          text: '已完成',
+          done: true,
+          replace: false,
+        },
       },
     });
-    expect(Object.keys(event.payload as object)).not.toContain('channel');
-    expect(Object.keys(event.payload as object)).not.toContain('status');
+    const speech = (event.payload as { speech: object }).speech;
+    expect(Object.keys(speech)).not.toContain('channel');
+    expect(Object.keys(speech)).not.toContain('status');
   });
 
   it('思考通道与终态状态按原样带上，供接收端分流与收尾', () => {
@@ -38,14 +45,35 @@ describe('外部 Agent 消息事件', () => {
     );
 
     expect(event.payload).toEqual({
-      type: EXTERNAL_MESSAGE_EVENT,
-      messageId: 'instruction-2:think',
-      agent: 'Claude Code',
-      text: '正在阅读仓库',
-      done: false,
-      replace: true,
-      channel: 'thinking',
-      status: 'cancelled',
+      type: EXTERNAL_SPEECH_FRAME,
+      speech: {
+        messageId: 'instruction-2:think',
+        speaker: { name: 'Claude Code' },
+        text: '正在阅读仓库',
+        done: false,
+        replace: true,
+        channel: 'thinking',
+        status: 'cancelled',
+      },
     });
+  });
+});
+
+describe('这一轮的发言者', () => {
+  const task = {
+    profile: { name: 'Claude Code', provider: 'claude' },
+    directory: { cwd: '/repo' },
+    previousDirectory: { cwd: '/repo/old' },
+    turns: [{ id: 'i1', directory: { cwd: '/repo/turn' } }],
+  } as never;
+
+  it('这一轮的目录优先，退到上一轮、再退到任务目录；挂名只在成员任务上有', () => {
+    expect(speakerOfTask(task, 'i1')).toEqual({
+      name: 'Claude Code',
+      product: 'claude',
+      where: '/repo/turn',
+    });
+    expect(speakerOfTask(task, 'missing').where).toBe('/repo/old');
+    expect(speakerOfTask({ ...(task as object), member: '复核' } as never).label).toBe('复核');
   });
 });

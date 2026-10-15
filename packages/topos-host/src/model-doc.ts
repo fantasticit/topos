@@ -11,13 +11,13 @@ import {
   type DocStore,
   type ListedModelChannel,
   type ListedModelProfile,
+  type ModelBindingSlot,
   type ModelProfile,
   type ModelProfileDoc,
   type ResolvedModelProfile,
 } from '@topos/core';
 
 import { HostError } from './errors.js';
-import { CAPABILITY_BLOCKS } from './host-capabilities.js';
 
 export { listModelProfiles as listProfiles } from '@topos/core';
 
@@ -26,7 +26,7 @@ export async function readModelDoc(docs: DocStore): Promise<ModelProfileDoc> {
 }
 
 /**
- * 把模型文档的「读 → 改 → 写」交给系统配置的统一临界区。模型、MCP 与工作区登记
+ * 把模型文档的「读 → 改 → 写」交给系统配置的统一临界区。模型、插件配置与工作区登记
  * 共用同一份 `config.json`，因此不能在各模块内分别排队。
  */
 export async function mutateModelDoc<Result>(
@@ -43,30 +43,32 @@ export function hasSecret(listed: readonly (ListedModelChannel | ListedModelProf
   return listed.some((entry) => typeof (entry as { apiKey?: unknown }).apiKey === 'string');
 }
 
-function referencesOf(doc: ModelProfileDoc, profileId: string): readonly string[] {
+function referencesOf(
+  doc: ModelProfileDoc,
+  profileId: string,
+  slots: readonly ModelBindingSlot[],
+): readonly string[] {
   const references: string[] = [];
   if (doc.currentId === profileId) {
     references.push('默认对话模型');
   }
-  for (const block of CAPABILITY_BLOCKS) {
-    for (const slot of block.models ?? []) {
-      if (doc.bindings[slot.key] === profileId) {
-        references.push(slot.label);
-      }
+  for (const slot of slots) {
+    if (doc.bindings[slot.key] === profileId) {
+      references.push(slot.label);
     }
   }
   return references;
 }
 
 /** 列表响应只暴露渠道密钥状态，并为每个模型附上用户可读的引用位置。 */
-export async function listModelsFor(docs: DocStore) {
+export async function listModelsFor(docs: DocStore, slots: readonly ModelBindingSlot[]) {
   const doc = await readModelDoc(docs);
   return {
     currentId: currentModelProfile(doc)?.profile.id ?? null,
     channels: listModelChannels(doc),
     profiles: listModelProfiles(doc).map((profile) => ({
       ...profile,
-      references: referencesOf(doc, profile.id),
+      references: referencesOf(doc, profile.id, slots),
     })),
   };
 }
@@ -116,7 +118,7 @@ export async function transportPartsFor(
   const profile = doc.profiles.find((one) => one.id === profileId);
   if (profile?.purpose === 'unclassified') {
     /*
-     * 旧会话与定时任务都会持久化当时的模型 id，其中后者可能不是全局默认值。迁移后这些
+     * 旧会话与后台作业都会持久化当时的模型 id，其中后者可能不是全局默认值。迁移后这些
      * 既有引用必须照旧可跑；新的选择入口仍由 `selectProfile` 拒绝待分类模型。
      */
     return currentTransportParts({ ...doc, currentId: profileId });

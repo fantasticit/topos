@@ -5,21 +5,14 @@ import path from 'node:path';
  *
  * 这份记录是 daemon 化之后唯一还答得出「它是不是好好的」的东西。壳不再 spawn 它、
  * 也就不再有"子进程退出"这个信号；`parent-watchdog.ts` 描述的孤儿形态换个主语就是
- * **一个卡死但活着的后台服务**——pid 探得到、端口占着、什么都不动。pid 活着这件事
- * 在这里一个字的分量都没有，判据落在这份记录的两个时刻上。
+ * **一个卡死但活着的后台服务**——pid 探得到、端口占着、事件循环却不再推进。pid 活着
+ * 不能单独证明健康，判据还要看这份记录的心跳时刻。
  *
- * ## 为什么两个间隔也写进记录
+ * ## 为什么心跳间隔写进记录
  *
  * 读这份文件的人（`topos daemon status`、桌面端的探针）与写它的人**可能不是同一个
- * 版本**：升级过程中新壳读旧 daemon 的心跳是常态。把"多久一拍""调度多久推进一次"
- * 写在记录里，读方就不必自己存一份常量——两份常量各自演进的结果是读方把一个健康的
- * 服务判成陈旧，或者反过来，而两种错都不会有任何一处报出来。
- *
- * ## 为什么 `lastScheduledEpochMs` 可以是 `null`
- *
- * 刚起来的进程还没跑完过一轮调度。它与"跑过、但很久没跑成了"是**两件事**，不能
- * 拿启动时刻冒充上一次成功——冒充之后，一个从来没成功过的服务在第一个窗口内看着
- * 完全健康。判定那一侧对这两种情形的处置写在 `verdict.ts`。
+ * 版本**：升级过程中新壳读旧 daemon 的心跳是常态。把"多久一拍"写在记录里，读方就
+ * 不必自己存一份常量；两份常量各自演进会把健康服务判成陈旧，或者反过来。
  */
 
 /**
@@ -29,9 +22,7 @@ import path from 'node:path';
  *   schtasks）。**退避与"活够久才算成功"由平台机制表达**，本进程不自己再写一个
  *   重启循环：那正是壳侧 `supervise` 被退役的理由，重写一份只会得到两个互相打架的
  *   重启器。
- * - `on-demand`——没接自启，由桌面壳按需拉起。**后果是关掉应用之后这个服务就没了**，
- *   而那句后果必须能被上层说出来（说给用户的那一句由消费方翻，core 只交这一格
- *   事实）；静默停摆是无人值守最坏的失败。
+ * - `on-demand`——没接自启，由调用方按需拉起；调用方退出后服务可能随之结束。
  * - `unknown`——**只属于读方**：心跳读不出来时，监管方式同样无从谈起。写方永远不写它。
  */
 export type SupervisionKind = 'platform' | 'on-demand' | 'unknown';
@@ -42,13 +33,10 @@ export type SupervisionKind = 'platform' | 'on-demand' | 'unknown';
  * - `running`——还在跑。每一拍写的都是它。
  * - `closed`——**已经正常收场**。这一份是收场那一刻写下的终局记录，之后不会再有人写。
  *
- * ## 为什么要有这一格：删文件把一个功能删没了
+ * ## 为什么要有这一格
  *
- * 从前正常收场把心跳文件删掉，靠"文件在不在"区分"没在跑"与"异常退出"。而后台服务
- * 改成跟着应用生死之后，**关窗就是正常收场**——于是「应用未运行期间错过了几次」那一格
- * 的起点（`beatEpochMs`，由 `@topos/plugin-automation` 的 `node/wiring.ts` 里
- * `lastAliveIn()` 取）在最主要的场景上一次都取不到：文件没了，那一格整个缺席，
- * 且沿途一声不响。
+ * 从前正常收场把心跳文件删掉，靠"文件在不在"区分"没在跑"与"异常退出"。这会同时
+ * 删除最后一次存活时刻，使任何需要重建停机窗口的上层消费者失去唯一可靠起点。
  *
  * 留下记录、把区分挪到这一格上，两件事同时成立，且第二件反而更硬：`exited` 从前是
  * **推断**（"文件还在，那大概是没收场"），现在是**事实**（这个进程最后写下的话是
@@ -57,9 +45,8 @@ export type SupervisionKind = 'platform' | 'on-demand' | 'unknown';
  * ## 否掉的两个形状
  *
  * - **`closedEpochMs?: number`（可选，有值即已收场）**——它把"最后一次活着"劈成两格：
- *   收场时刻在新格子里，`beatEpochMs` 停在更早的那一拍。而读方只有一个
- *   （`lastAliveIn()` 取 `beatEpochMs`），**且它住在另一个包里**——改它要跨包，
- *   而这一格的写方在这里。两格并存的结局是两个读者各取一格、各说一个时刻。
+ *   收场时刻在新格子里，`beatEpochMs` 停在更早的那一拍。两格并存会让不同读者各取
+ *   一格、各说一个时刻。
  *   这里改成：收场那一份把 `beatEpochMs` 写成收场那一刻，一格到底。
  * - **删文件、把终局记录另存一份**——同理，`lastAliveIn()` 读的是这个路径，另存一份
  *   它一个字也看不见。
@@ -74,7 +61,7 @@ export interface HeartbeatRecord {
   /** 记录版本。对不上就整份作废，不做兼容猜测。 */
   readonly version: 1;
   readonly pid: number;
-  /** 进程起来的墙钟。`lastScheduledEpochMs` 为 `null` 时，它就是陈旧判定的基线。 */
+  /** 进程起来的墙钟。 */
   readonly startedEpochMs: number;
   /**
    * 这一拍的墙钟。
@@ -84,14 +71,10 @@ export interface HeartbeatRecord {
    * "卡死但活着"这个形态当场不可见。
    */
   readonly beatEpochMs: number;
-  /** 最后一次**成功调度**的墙钟；从未成功过为 `null`。 */
-  readonly lastScheduledEpochMs: number | null;
   /** 写这份记录的进程认为谁负责重启自己。写方不写 `unknown`。 */
   readonly supervision: SupervisionKind;
   /** 心跳间隔（毫秒）。 */
   readonly beatIntervalMs: number;
-  /** 调度主循环的推进间隔（毫秒）。 */
-  readonly scheduleIntervalMs: number;
   /**
    * 这一份是"还在跑"还是"已收场"。**判 `absent` 与 `exited` 的唯一依据。**
    *
@@ -142,7 +125,7 @@ function readSupervision(value: unknown): SupervisionKind | undefined {
  * **没抬版本号的第二个理由：抬了会让降级的用户更糟。** 版本抬到 2 之后，旧壳读新记录
  * 得到 `unreadable`（"状态无法确认"，落在 `unhealthy`）；不抬则得到 `exited`
  * （"已停止运行"，落在 `stopped`）。后者虽然措辞偏了一档，仍然比"不知道"更接近真相，
- * 也不会把一台好好关掉应用的机器报成需要排障。
+ * 也不会把一次正常收场报成需要排障。
  *
  * **认得出的取值之外一律作废**（照抄 `readSupervision` 的路子）：一个写着
  * `lifecycle: "suspended"` 的记录是一份本读法看不懂的记录，把它当"在运行"就是猜。
@@ -173,17 +156,14 @@ export function parseHeartbeat(text: string): HeartbeatRecord | undefined {
   const candidate = raw as Record<string, unknown>;
   const supervision = readSupervision(candidate['supervision']);
   const lifecycle = readLifecycle(candidate['lifecycle']);
-  const scheduled = candidate['lastScheduledEpochMs'];
   if (
     candidate['version'] !== HEARTBEAT_VERSION ||
     !isFiniteNumber(candidate['pid']) ||
     !isFiniteNumber(candidate['startedEpochMs']) ||
     !isFiniteNumber(candidate['beatEpochMs']) ||
     !isFiniteNumber(candidate['beatIntervalMs']) ||
-    !isFiniteNumber(candidate['scheduleIntervalMs']) ||
     supervision === undefined ||
-    lifecycle === undefined ||
-    !(scheduled === null || isFiniteNumber(scheduled))
+    lifecycle === undefined
   ) {
     return undefined;
   }
@@ -192,10 +172,8 @@ export function parseHeartbeat(text: string): HeartbeatRecord | undefined {
     pid: candidate['pid'],
     startedEpochMs: candidate['startedEpochMs'],
     beatEpochMs: candidate['beatEpochMs'],
-    lastScheduledEpochMs: scheduled,
     supervision,
     beatIntervalMs: candidate['beatIntervalMs'],
-    scheduleIntervalMs: candidate['scheduleIntervalMs'],
     lifecycle,
   };
 }

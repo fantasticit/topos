@@ -7,6 +7,7 @@ import {
   selectModelProfile,
   upsertModelChannel,
   upsertModelProfile,
+  isModelCompatible,
   type ModelProfile,
   type ModelProfileDoc,
 } from '@/composition';
@@ -36,6 +37,41 @@ const profile = (id: string, remoteModelId = 'demo'): ModelProfile => ({
 });
 
 describe('模型配置增删改', () => {
+  it('接受插件声明的开放用途与默认参数，core 只做通用一致性校验', () => {
+    const custom: ModelProfile = {
+      ...profile('speech'),
+      purpose: 'acme.speech',
+      outputModalities: ['audio'],
+      defaults: { purpose: 'acme.speech', voice: 'calm' },
+    };
+
+    const saved = upsertModelProfile(withChannel, custom);
+
+    expect(saved.profiles[0]?.defaults).toEqual({ purpose: 'acme.speech', voice: 'calm' });
+    expect(
+      isModelCompatible(custom, {
+        anyOf: [{ purpose: 'acme.speech', outputModalities: ['audio'] }],
+      }),
+    ).toBe(true);
+  });
+
+  it('原样保留插件命名空间的档案元数据，只拒绝非对象外壳', () => {
+    const custom: ModelProfile = {
+      ...profile('extended'),
+      extensions: { 'acme.speech': { transport: 'streaming' } },
+    };
+
+    expect(upsertModelProfile(withChannel, custom).profiles[0]?.extensions).toEqual({
+      'acme.speech': { transport: 'streaming' },
+    });
+    expect(() =>
+      upsertModelProfile(withChannel, {
+        ...custom,
+        extensions: [] as unknown as Readonly<Record<string, unknown>>,
+      }),
+    ).toThrow('模型扩展配置必须是对象。');
+  });
+
   it('同 id 替换，同远端标识的不同 id 可以并存', () => {
     const once = upsertModelProfile(withChannel, profile('p1', '旧'));
     const twice = upsertModelProfile(once, profile('p1', '新'));

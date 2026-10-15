@@ -1,6 +1,6 @@
 /**
  * 名册 → **真的装得上的执行者**：主 agent 变成一份 `persona` 覆盖，成员变成一份
- * `ExpertSource`（`subagent_start` 按名取得到的那种）。
+ * `ExpertSource`（派发工具按名取得到的那种）。
  *
  * ## 只读被点名的那几份文件
  *
@@ -11,8 +11,8 @@
  * ## 工具授权由部署给，agent 文件只能声明需求
  *
  * `ExpertPackageDefaults.tools` 是部署授予的硬白名单；agent 的 `tools` 只是可选需求，
- * 最终仍要命中本轮已经注册的工具。这样市场包能说出它依赖哪个 MCP 工具，却不能凭
- * 一份数据文件注册新工具、开启 MCP 服务器或放宽沙箱。`ExpertPackageDefaults` 因此仍是
+ * 最终仍要命中本轮已经注册的工具。这样市场包能说出它依赖哪个外部工具，却不能凭
+ * 一份数据文件注册新工具、开启外部服务或放宽沙箱。`ExpertPackageDefaults` 因此仍是
  * 必填参数：部署必须显式给出基础能力，包声明只在其上补充已存在的可选能力。
  *
  * **代价如实说**：同一个包在两台机器上，成员的工具面可以不一样。这个方向的失败
@@ -50,7 +50,7 @@ export interface ExpertPackageRoster {
   readonly lead: AgentDefinition;
   /** 主 agent 的正文换成的那份覆盖。**id 恒为 `persona`**，调用方指定不了。 */
   readonly persona: PromptSectionOverride;
-  /** subagent 的定义，按声明顺序。 */
+  /** 成员 agent 的定义，按声明顺序。 */
   readonly members: readonly AgentDefinition[];
 }
 

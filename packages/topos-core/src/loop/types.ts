@@ -26,7 +26,12 @@ import type { EventBus } from '../registry/events.js';
 import type { ApprovalGate, ApprovalOutcome } from '../security/types.js';
 import type { InvariantOptions } from '../session/invariant.js';
 import type { SessionLog } from '../session/log.js';
-import type { ModelVisibleEvent, SessionId, ToolCallRecord } from '../session/types.js';
+import type {
+  ExtensionEvent,
+  ModelVisibleEvent,
+  SessionId,
+  ToolCallRecord,
+} from '../session/types.js';
 import type { Tool, ToolContext, ToolResult } from '../tools/types.js';
 
 import type { ToolFailureClass } from './failure.js';
@@ -46,14 +51,19 @@ export interface ToolCallOutcome {
   readonly durationMs: number;
 }
 
+/**
+ * 认领得到的一条输入：核心模型可见事件，或**封存了模型投影的扩展事件**（插件经认领源交出的
+ * 输入，例如成员收场的唤醒通知；投影只读事件自身封存的那一份，见 `session/model-visible.ts`）。
+ */
+export type ClaimedEvent = ModelVisibleEvent | ExtensionEvent;
+
 /** 一次认领：这一步要追加进日志、随后进入模型历史的事件。空数组即「空认领」。 */
 export interface StepClaim {
-  readonly inputs: readonly ModelVisibleEvent[];
+  readonly inputs: readonly ClaimedEvent[];
 }
 
 /** 认领源。返回空数组表示"当前没有新输入"。 */
-export type ClaimSource = () =>
-  readonly ModelVisibleEvent[] | Promise<readonly ModelVisibleEvent[]>;
+export type ClaimSource = () => readonly ClaimedEvent[] | Promise<readonly ClaimedEvent[]>;
 
 export const TURN_OUTCOMES = [
   /** 正常跑完了若干步。 */
@@ -138,7 +148,12 @@ export interface LoopRunResult {
   readonly toolOutcomes: readonly ToolCallOutcome[];
 }
 
-/** 工具的粗粒度类别。协议层的 `ToolKind` 决定宿主怎么渲染，这里给出默认映射。 */
+/**
+ * core 自带工具的粗粒度类别。
+ *
+ * 扩展工具由所有者在 `Tool.kind` 上自描述；core 不得按插件工具名维护第二份注册表。
+ * `ToolKind` 仍是冻结的协议词汇，因为类别会进入只追加的会话事实。
+ */
 export const DEFAULT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   Read: 'read',
   Write: 'write',
@@ -154,72 +169,7 @@ export const DEFAULT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
    * 回溯。漏掉就等于往日志里写一条**错的事实**，事后改实现也改不回已录的会话。
    */
   PowerShell: 'exec',
-  Skill: 'skill',
   ask_user: 'ask',
-  /**
-   * 产物四件套。类别说的是**效果**，不是名字：
-   *
-   *  - `artifact_read` 归 `write`，因为它做的事是往工作区里落一个文件——
-   *    界面据类别选图标与危险度提示，把它画成一次读取会让"取回覆盖了同名文件"
-   *    这种事看起来毫无风险；
-   *  - `artifact_publish` 同理，而且更重：它既往工作区的交付目录落一个文件，
-   *    又把那份内容写进资料库，且写完不可变；
-   *  - `artifact_draft` 就是一次工作区写入，与 `Write` 同类——只是落点由运行时定。
-   *
-   * 不登记的话它们一律落到 `other`，界面上只剩一个通用圆点——而这恰恰是
-   * 交付面最该被人一眼认出来的那几行。
-   */
-  artifact_draft: 'write',
-  artifact_publish: 'write',
-  artifact_search: 'search',
-  artifact_read: 'write',
-  /**
-   * 回读溢出内容：类别按**效果**归 `read`——它只从对象库取字节进上下文，
-   * 不碰工作区文件。与 `artifact_read` 归 `write` 恰成对照：后者会往工作区落文件。
-   */
-  blob_read: 'read',
-  /**
-   * 工作项三件套。类别按**效果**归：建项与改项都在写状态（界面据此选图标与危险度提示），
-   * 查询归 `search`。把它们一律丢给 `other` 的话，交付面上最该被一眼认出来的那几行
-   * 会变成一串没有区别的通用圆点。
-   */
-  work_create: 'write',
-  work_update: 'write',
-  work_query: 'search',
-  /**
-   * 豁免归 `write`，与 `work_update` 同类：它改的是树上的状态。**不单设一个类别**——
-   * 类别只决定界面画一行时用什么图标，而"这是一次解除硬约束的决定"这件事的呈现载体是
-   * 视图上的豁免标记与那条必填理由，不是工具类别。
-   */
-  work_waive: 'write',
-  /**
-   * 派出与等待。**归 `other` 而不是 `exec`**：类别决定界面怎么画一行，
-   * 而子代理不是"跑了个命令"——它是一条会持续一段时间、有自己层级的分支。
-   * 硬塞进 `exec` 会让它和一次 `Bash` 长得一样，而两者的呈现需求完全不同。
-   *
-   * 这里从前还有第三条——那件「向已派出的专家追问」的工具，它随那件工具一起删掉了
-   * （理由写在提供这些工具的那个插件包的工具面文件头上）。留一条永远不会出现的名字
-   * 不会出错，但会让下一个读这张表的人以为那件工具还在。
-   *
-   * **本行不许出现那个工具的英文名**：本文件在「循环层不许认识各能力块」那道源码
-   * 扫描的覆盖面里，唯一放行的形态是下面那种 `名字: '类别',` 的条目行
-   * （`test/loop/scope.test.ts`）。注释里写一次英文名，那道门禁当场红。
-   */
-  subagent_start: 'other',
-  subagent_wait: 'other',
-  /**
-   * 列举可派的专家。**归 `read` 而不是跟着上面两个走**：按**效果**归类是这张表的规矩，
-   * 而它只读一份清单，既不起执行分支也不改任何状态。
-   */
-  subagent_experts: 'read',
-  /**
-   * 流程与黑板。`workflow_load` / `blackboard_read` 是读，`workflow_start` 写出一棵
-   * 子树、`blackboard_write` 往共享账上追加一条——按**效果**归类，与名字无关。
-   */
-  workflow_load: 'read',
-  workflow_start: 'write',
-  blackboard_read: 'read',
-  blackboard_write: 'write',
 };
 
 export type ToolKindResolver = (name: string) => ToolKind;
@@ -290,7 +240,7 @@ export interface LoopRunOptions {
   readonly maxToolFailures?: number | undefined;
   /** 「跑了但没跑完」那一档的预算（超时）。缺省 `DEFAULT_MAX_RETRYABLE_FAILURES`。 */
   readonly maxRetryableFailures?: number | undefined;
-  /** 缓存断点②的内容（技能清单一类**会话内不变**的元数据）。 */
+  /** 缓存断点②的内容（扩展清单一类**会话内不变**的元数据）。 */
   readonly metadata?: readonly string[] | undefined;
   readonly maxOutputTokens?: number | undefined;
   readonly temperature?: number | undefined;

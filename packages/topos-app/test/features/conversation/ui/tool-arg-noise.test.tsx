@@ -4,7 +4,7 @@
  * `tool.pending` 说的是"模型正在生成这次调用的入参"。此前它被写进 `preview`——
  * 而 `preview` 同时是**后续真实输出的累加器**。两个后果，用户都看见了：
  *
- *  1. **占位赖着不走。** `work_update` / `subagent_start` 这类没有输出的工具，
+ *  1. **占位赖着不走。** `tasklist_update` / 派发类这些没有输出的工具，
  *     从头到尾就显示「接收入参 0 B」，一整屏都是它；
  *  2. **真输出被粘在占位后面。** 实测截图里是
  *     `接收入参 0 B/Users/zhaoxu/.bashrc: line 8: ...`——两段毫不相干的文字连在一起。
@@ -31,7 +31,7 @@ import {
 import type { ServerFrame } from '@topos/core/protocol';
 
 function event(seq: number, body: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
 }
 
 function feed(frames: readonly ServerFrame[]): TranscriptState {
@@ -45,9 +45,9 @@ function toolRow(state: TranscriptState, callId: string) {
 describe('入参那一行不混进正文', () => {
   it('没有输出的工具，正文是空的——不是一行「接收入参 0 B」', () => {
     const state = feed([
-      event(1, { type: 'tool.pending', callId: 'c1', name: 'work_update', bytes: 0 }),
-      event(2, { type: 'tool.started', callId: 'c1', name: 'work_update' }),
-      event(3, { type: 'tool.finished', callId: 'c1', name: 'work_update' }),
+      event(1, { type: 'tool.pending', callId: 'c1', name: 'tasklist_update', bytes: 0 }),
+      event(2, { type: 'tool.started', callId: 'c1', name: 'tasklist_update' }),
+      event(3, { type: 'tool.finished', callId: 'c1', name: 'tasklist_update' }),
     ]);
 
     expect(toolRow(state, 'c1')?.preview ?? '').toBe('');
@@ -84,13 +84,13 @@ describe('入参那一行不混进正文', () => {
    * 工具行**只要存在就该看得见**，哪怕它一个字节的输出都没有。
    *
    * 此前靠那行占位撑着：`rowHasSurface` 要求正文非空，占位一去掉，
-   * `work_update` 这类调用就会整行消失——用户连"它调了什么"都看不到了。
+   * `tasklist_update` 这类调用就会整行消失——用户连"它调了什么"都看不到了。
    * 标题本身就是内容（「任务列表」「派出专家」），不需要正文来证明自己存在。
    */
   it('没有输出的工具行照样出现在转录里', () => {
     const state = feed([
-      event(1, { type: 'tool.started', callId: 'c1', name: 'subagent_start' }),
-      event(2, { type: 'tool.finished', callId: 'c1', name: 'subagent_start' }),
+      event(1, { type: 'tool.started', callId: 'c1', name: 'tasklist_update' }),
+      event(2, { type: 'tool.finished', callId: 'c1', name: 'tasklist_update' }),
     ]);
 
     expect(surfaceRows(state.rows).map((row) => row.callId)).toEqual(['c1']);

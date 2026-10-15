@@ -53,10 +53,10 @@
       "zh": "画一个电商系统的ER实体关系图"
     }
   ],
-  "skills": [
-    "./skills/mermaid-render"
-  ],
-  "agents": [
-    "./agents/mermaid-diagram-expert.md"
-  ]
+  "agents": ["./agents/mermaid-diagram-expert.md"],
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": ["skills/mermaid-render"]
+    }
+  }
 }

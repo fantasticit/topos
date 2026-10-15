@@ -79,6 +79,7 @@ export function createArtifactSearchTool(options: ArtifactSearchToolOptions): To
       '类型、大小、时间、标签与来源运行；要拿内容请用 artifact_read 按标识取回工作区。' +
       '缺省只列每条版本链的最新一环。',
     inputSchema: SCHEMA,
+    kind: 'search',
     name: ARTIFACT_SEARCH_TOOL_NAME,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       void context;

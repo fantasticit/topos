@@ -9,10 +9,7 @@ import { heartbeatStagingPath, startHeartbeat, type HeartbeatTimerSeam } from '@
 import { evaluateHealth } from '@/health/index';
 
 const BEAT_MS = 5_000;
-const TICK_MS = 30_000;
 const PATH = '/run/topos/heartbeat.json';
-/** 卡死现场里空转多少轮调度间隔——要多到足够越过陈旧窗口。 */
-const MISSED_ROUNDS = 4;
 
 /**
  * 手动定时器。**没有一处 `setTimeout`**：本仓铁律是"固定墙钟 sleep 不算等待"，
@@ -54,7 +51,6 @@ function harness(overrides: { supervision?: 'platform' | 'on-demand' } = {}) {
     supervision: overrides.supervision ?? 'platform',
     now: () => clock.ms,
     beatIntervalMs: BEAT_MS,
-    scheduleIntervalMs: TICK_MS,
     schedule: timer.seam,
     write: (_path, text) => {
       writes.push(text);
@@ -67,7 +63,7 @@ function harness(overrides: { supervision?: 'platform' | 'on-demand' } = {}) {
     },
   });
   /**
-   * 盘上那一份的读法。**逐字照 `@topos/plugin-automation` 的 `lastAliveIn()`**：
+   * 盘上那一份的读法。判据是：
    * 读文本 → `parseHeartbeat` → 取字段。断言走这条路而不是 `beat.snapshot()`，
    * 是因为"错过了几次"那一格拿到的就是这条路的产物，快照里有而文件里没有的东西
    * 对它一点用都没有。
@@ -88,83 +84,16 @@ describe('心跳', () => {
     const h = harness();
     expect(h.writes).toHaveLength(1);
     expect(h.last().beatEpochMs).toBe(0);
-    expect(h.last().lastScheduledEpochMs).toBeNull();
     expect(h.timer.armed()).toBe(1);
     expect(h.timer.intervalMs()).toBe(BEAT_MS);
   });
 
-  it('心跳文件自带两个间隔与监管方式，读方不必自己写死一份', () => {
+  it('心跳文件自带间隔与监管方式，读方不必自己写死一份', () => {
     const h = harness({ supervision: 'on-demand' });
     const written = h.last();
     expect(written.beatIntervalMs).toBe(BEAT_MS);
-    expect(written.scheduleIntervalMs).toBe(TICK_MS);
     expect(written.supervision).toBe('on-demand');
     expect(written.pid).toBe(4242);
-  });
-
-  it('只有心跳定时器写文件；调度成功一轮本身不写', () => {
-    const h = harness();
-    const before = h.writes.length;
-    h.clock.ms = 1_000;
-    h.beat.markScheduled();
-    expect(h.writes).toHaveLength(before);
-    h.timer.fire();
-    expect(h.writes).toHaveLength(before + 1);
-  });
-
-  it('拍一次心跳**不**推进「最后一次成功调度」', () => {
-    const h = harness();
-    h.beat.markScheduled();
-    h.clock.ms = 1_000;
-    h.timer.fire();
-    h.clock.ms = 2_000;
-    h.timer.fire();
-    expect(h.last().beatEpochMs).toBe(2_000);
-    expect(h.last().lastScheduledEpochMs).toBe(0);
-  });
-
-  it('主循环卡死时心跳照拍，且判出来是「不健康」而不是「健康」', async () => {
-    const h = harness();
-    h.beat.markScheduled();
-
-    // 主循环卡在一次永不结束的等待上（模型请求挂着、退避里）：这之后
-    // `markScheduled` 再也不会被调用，而心跳的定时器与它没有任何关系。
-    let release = (): void => {};
-    const wedged = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    void wedged.then(() => {
-      h.beat.markScheduled();
-    });
-
-    for (let round = 1; round <= MISSED_ROUNDS; round += 1) {
-      h.clock.ms = round * TICK_MS;
-      h.timer.fire();
-    }
-
-    const stuck = h.last();
-    expect(stuck.beatEpochMs).toBe(MISSED_ROUNDS * TICK_MS);
-    expect(stuck.lastScheduledEpochMs).toBe(0);
-
-    const verdict = evaluateHealth({
-      reading: { kind: 'present', record: stuck },
-      nowEpochMs: h.clock.ms,
-      isProcessAlive: () => true,
-    });
-    expect(verdict.state).toBe('unhealthy');
-    expect(verdict.reason).toBe('schedule-stale');
-
-    // 主循环缓过来之后，同一条判据要认得出它已经恢复。
-    release();
-    await wedged;
-    h.timer.fire();
-    const recovered = evaluateHealth({
-      reading: { kind: 'present', record: h.last() },
-      nowEpochMs: h.clock.ms,
-      isProcessAlive: () => true,
-    });
-    expect(recovered.state).toBe('running');
-    expect(recovered.reason).toBe('healthy');
   });
 
   /**
@@ -172,7 +101,7 @@ describe('心跳', () => {
    *
    * 正常收场从前把心跳文件删掉，而这一轮把"关掉应用"变成了正常收场的默认路径。于是
    * 「应用未运行期间错过了几次」那一格的起点（`beatEpochMs`）在最主要的场景上一次都
-   * 取不到——`@topos/plugin-automation` 的 `lastAliveIn()` 读不到文件就是 `undefined`，
+   * 取不到——读不到文件就是 `undefined`，
    * 那一格整个缺席，且沿途一声不响。
    */
   it('正常收场留下一份终局记录，「上一次活着是什么时候」仍读得回来', () => {
@@ -225,7 +154,6 @@ describe('心跳', () => {
       supervision: 'platform',
       now: () => 0,
       beatIntervalMs: BEAT_MS,
-      scheduleIntervalMs: TICK_MS,
       schedule: timer.seam,
       write: (_path, text) => {
         // 第一拍写得进去，收场那一份写不进去（盘在这中间满了）。
@@ -255,7 +183,6 @@ describe('心跳', () => {
       supervision: 'platform',
       now: () => 0,
       beatIntervalMs: BEAT_MS,
-      scheduleIntervalMs: TICK_MS,
       schedule: timer.seam,
       write: () => {
         throw new Error('磁盘满了');
@@ -311,7 +238,6 @@ describe('缺省落盘：中间文件带 uuid，不是固定名', () => {
       supervision: 'platform',
       now: () => clock.ms,
       beatIntervalMs: BEAT_MS,
-      scheduleIntervalMs: TICK_MS,
       schedule: () => () => undefined,
     });
 

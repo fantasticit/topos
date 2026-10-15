@@ -14,6 +14,7 @@ import {
   inspectRun,
   mergeStats,
 } from '@topos/core/observability';
+import { capturePluginEventReplayEntrySnapshot } from '@topos/plugin-runtime';
 import type {
   FoldStatsOptions,
   RunDetail,
@@ -21,6 +22,8 @@ import type {
   SessionStats,
 } from '@topos/core/observability';
 
+import { assertDerivedSessionClaim, type DerivedSessionClaim } from './derived-sessions.js';
+import { metricPanelsOf, type MetricPanel } from './stats-metrics.js';
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import {
@@ -58,6 +61,8 @@ export interface StatsOverview {
    */
   readonly conversations: number;
   readonly stats: SessionStats;
+  /** 插件登记的排行卡（G5），按目录顺序；次数从 `stats.metrics` 配上。 */
+  readonly metrics: readonly MetricPanel[];
   /**
    * 这一趟没读出来的东西。**空数组才等于"这份统计是完整的"**；非空时上面那几个
    * 数字一律是**下界**，消费者必须说得出这件事。
@@ -82,7 +87,7 @@ export interface StatsOverview {
  * `foldStats`：后者折的是**一个**会话（`sessions` 因此是 0 或 1），拼起来喂进去会让
  * 「最长单次时长」把好几次连成一段——而那个数字看着完全正常。
  *
- * 遍历沿用 `searchAllArtifacts` 那条跨工作区先例，不另建索引。归档过的会话**照折**：
+ * 遍历沿用跨工作区资料检索的先例，不另建索引。归档过的会话**照折**：
  * 它一样发生过、一样烧了 token，从统计里抹掉等于让账目对不上。
  */
 export async function statsOverview(
@@ -111,7 +116,13 @@ export async function statsOverview(
       stats = mergeStats(stats, foldStats(records, options));
     }
   }
-  return { workspaces: groups.length, conversations, stats, unreadable };
+  return {
+    workspaces: groups.length,
+    conversations,
+    stats,
+    metrics: metricPanelsOf(host, stats),
+    unreadable,
+  };
 }
 
 /** 一次「去哪个工作区找哪条会话」。`workspaceId` 缺省即当前选中的那个。 */
@@ -131,6 +142,9 @@ function workspaceIdOf(host: ToposHost, given: string | undefined): string {
   }
   return workspaceId;
 }
+
+/** 回放一条会话；读派生会话的执行记录时须声明它从哪来（见 `assertDerivedSessionClaim`）。 */
+export interface SessionReplayInput extends SessionScopeInput, DerivedSessionClaim {}
 
 export interface SessionReplayResult {
   readonly sessionId: string;
@@ -157,14 +171,16 @@ export interface SessionReplayResult {
  */
 export async function sessionReplay(
   host: ToposHost,
-  input: SessionScopeInput,
+  input: SessionReplayInput,
 ): Promise<SessionReplayResult> {
+  assertDerivedSessionClaim(host, input);
   const workspaceId = workspaceIdOf(host, input.workspaceId);
   const records = await readSessionLog(host, workspaceId, input.sessionId);
+  const eventReplayEntries = capturePluginEventReplayEntrySnapshot(host.pluginContributions);
   return {
     sessionId: input.sessionId,
     workspaceId,
-    replay: foldSessionReplay(records, extensionReplayPayloadOf),
+    replay: foldSessionReplay(records, extensionReplayPayloadOf, eventReplayEntries),
   };
 }
 
@@ -172,7 +188,7 @@ export async function sessionReplay(
  * 按 `runId` 回一次运行的明细。
  *
  * 子会话的日志**由这一层读好了传进去**（design D4）：`inspectRun` 不碰 IO，而不读
- * 子会话的话「含派出去的」那个数字是假的。归属过滤仍在 core——声明了 `subagentId`
+ * 子会话的话「含派出去的」那个数字是假的。归属过滤仍在 core——声明了 `localId`
  * 的必须在这一段里被报告过，否则同一个会话两次运行各派的子代理会互相串。
  *
  * 日志里根本没有这个 `runId` 时报错而不是回一份全零：「没有这次运行」与「有但没

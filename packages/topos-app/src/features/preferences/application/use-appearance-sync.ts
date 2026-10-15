@@ -32,9 +32,6 @@ function snapshotKey(state: AppearanceSnapshot): string {
     state.codeSize,
     state.motion,
     state.fontSmoothing,
-    state.petVisible,
-    state.selectedPetId,
-    state.petScale,
   ].join('\0');
 }
 
@@ -82,7 +79,7 @@ export function useAppearanceSync(
       })
       /*
        * **灌回失败也要有出口。** 这里此前只有 `.then().finally()`：`desktop.settings`
-       * 或 `desktop.skin.list` 抛出去时，那次拒绝无人接手（Node 22 的默认反应是把
+       * 或 `appearance.theme-packs` 抛出去时，那次拒绝无人接手（Node 22 的默认反应是把
        * 进程带走），而界面上一个字都没有。`finally` 那一段照旧跑——`ready` 仍然要
        * 置上，否则宿主刚重启的那一刻界面会卡在"还没灌回"的状态里，连本地改动都推不出去。
        */
@@ -104,7 +101,7 @@ export function useAppearanceSync(
     };
   }, [service, dispatch]);
   /*
-   * **宿主推过来的外观变更**：模型调了 `theme_apply`、用户点了头，盘上已经改完了。
+   * **宿主推过来的外观变更**：外部提供方经用户批准改完配置，盘上已经落定。
    *
    * 不接这一条的后果不是报错，是"模型说换好了、屏幕纹丝不动，重启才看得见"——
    * 而那正是"把定制能力开给模型"这件事的验收标准。

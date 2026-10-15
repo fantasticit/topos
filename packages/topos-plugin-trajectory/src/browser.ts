@@ -1,5 +1,11 @@
-export const TRAJECTORY_PLUGIN_ID = '@topos/plugin-trajectory';
-export const TRAJECTORY_CAPABILITY_ID = 'trajectory';
+export const TRAJECTORY_SURFACE = Object.freeze({
+  id: 'trajectory',
+  title: '轨迹',
+  icon: 'pulse',
+  slot: 'conversation-overlay' as const,
+  layout: 'panel' as const,
+  lifecycle: 'runtime' as const,
+});
 export { filterTrajectory } from './model/trajectory-search.js';
 export { trajectoryOf } from './model/trajectory-model.js';
 export type {

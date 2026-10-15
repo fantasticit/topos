@@ -44,8 +44,16 @@ export interface ConnectorMediaStore {
   put(content: Uint8Array): Promise<{ locator: string; bytes: number }>;
   get(locator: string): Promise<Uint8Array>;
 }
+export interface ConnectorDocumentStore {
+  read(key: string): Promise<string | null>;
+  write(key: string, value: string): Promise<void>;
+}
 export interface ConnectorAdapterContext {
   media: ConnectorMediaStore;
+  /** 需要可靠收件队列的 provider 可使用；旧 provider 不依赖时可以忽略。 */
+  documents?: ConnectorDocumentStore;
+  /** provider 文档必须写入此命名空间之下，不得自行解释用户目录结构。 */
+  documentNamespace?: string;
 }
 export interface Connection {
   /** 宿主指定的共享任务会话；不指定时保持外部聊天隔离。 */
@@ -179,7 +187,7 @@ export interface TaskDispatch {
     string | { text: string; attachments?: readonly ConnectorAttachment[]; suppressReply?: boolean }
   >;
   /** 同一会话当前正等待连接器一侧回答的请求标识。 */
-  pendingAnswerId?(binding: Binding): string | undefined;
+  pendingAnswerId?(connection: Connection, binding: Binding): string | undefined;
   /** 消费持久化的答复；返回 task 时交由正常收件队列执行新任务。 */
   answer?(connection: Connection, binding: Binding, item: InboxItem): Promise<void | 'task'>;
 }

@@ -28,8 +28,8 @@ describe('前端 dev 端口', () => {
  *
  * `beforeDevCommand` 原本只起界面的 vite dev server。界面因此是热的，而**宿主跑的是
  * 盘上那份旧 `dist`**——改了 `@topos/core` 或 `@topos/host` 之后 `tauri dev` 一切正常，
- * 只是新东西不在那儿。实测就是这么现形的：`+` 号里的团队一档画出来了，点开只有
- * 「不带团队」，因为宿主还是旧的 `team.list`。
+ * 只是新东西不在那儿。实测就是这么现形的：`+` 号里新加的一档画出来了，点开却是空的，
+ * 因为宿主还是旧的那份列表接口。
  *
  * 这条**不报错**，与本仓其它几处"安静的降级"是同一类：界面在、按钮在、结果不对。
  * 打包那一侧本来就是响的（`stageSidecar` 找不到 `dist` 直接抛），只有 dev 这条是哑的。
@@ -117,7 +117,6 @@ describe('构建之后把 sidecar 重铺一遍', () => {
       path.resolve(import.meta.dirname, '../scripts/ensure-app-dev.mjs'),
       'utf8',
     );
-    expect(source).toContain("import { buildSidecar } from './build-sidecar.mjs'");
     expect(source).toContain('options.stage ?? buildSidecar');
   });
 

@@ -12,7 +12,7 @@
   ],
   "category": "产品与设计",
   "tools": ["Read", "Write", "Edit", "Glob", "Grep", "Bash"],
-  "optionalTools": ["Skill"],
+  "optionalTools": [],
   "tier": "deep",
   "mode": "workspace-write"
 }

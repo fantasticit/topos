@@ -55,7 +55,7 @@ const FACTS = {
     required: 'partial',
     detail: '沙箱可用',
   },
-  skills: { discovered: true, names: ['a'], detail: '列到 1 个' },
+  diagnostics: [],
   sandboxRemedy: '（这台机器上该装什么，由宿主按平台说了算）',
 };
 
@@ -94,14 +94,22 @@ const FULL_RUN = {
   warnings: [],
   entries: [
     { kind: 'system-prompt', seq: 1, text: 'x'.repeat(4_102) },
-    { kind: 'memory', seq: 2, scope: 'workspace', text: '记着这件事' },
+    // owner 解释得出来的扩展事件（硬切 C4 之后工作项注入也走这一档，回放里不再有专门的种类）。
+    {
+      kind: 'presented',
+      seq: 2,
+      eventType: 'extension',
+      extType: 'plugin.fixture~ledger.injected',
+      owner: 'fixture~ledger',
+      display: { title: '记着这件事' },
+    },
     { kind: 'user', seq: 3, text: '调研万科发展始末', attachments: 0 },
     {
       kind: 'assistant',
       seq: 4,
       text: '我先查一下已有的记忆、产物',
       toolCalls: [
-        { callId: 'c1', name: 'memory_search', seq: 4, outcome: 'ok', outputChars: 312 },
+        { callId: 'c1', name: 'Grep', seq: 4, outcome: 'ok', outputChars: 312 },
         { callId: 'c2', name: 'Glob', seq: 4, outcome: 'error', code: 'search-failed' },
         // 调了没结果：运行被掐在中途，或者进程崩了。**它必须看得见。**
         { callId: 'c3', name: 'Bash', seq: 4, input: { command: 'ls' } },
@@ -261,7 +269,7 @@ describe('诊断页的对话回放', () => {
       node.getAttribute('data-outcome'),
     ]);
     expect(outcomes).toEqual([
-      ['memory_search', 'ok'],
+      ['Grep', 'ok'],
       ['Glob', 'error'],
       ['Bash', 'pending'],
     ]);
@@ -430,12 +438,19 @@ describe('诊断页的对话回放', () => {
     await pickSession('1a46d36c');
     await waitForRuns();
 
-    const run = document.querySelector('[data-replay-run][data-open="true"]');
-    expect(run?.getAttribute('data-run-cause')).toBe('sandbox-unavailable');
-    // 判据是**宿主给的那段原样出现在下一步里**，不是这里另写一份措辞。
     expect(
-      [...(run?.querySelectorAll('[data-remedy-step]') ?? [])].map((node) => node.textContent),
-    ).toContain(FACTS.sandboxRemedy);
+      document.querySelector('[data-replay-run][data-open="true"]')?.getAttribute('data-run-cause'),
+    ).toBe('sandbox-unavailable');
+    // 判据是**宿主给的那段原样出现在下一步里**，不是这里另写一份措辞。
+    await waitFor(() => {
+      expect(
+        [
+          ...(document
+            .querySelector('[data-replay-run][data-open="true"]')
+            ?.querySelectorAll('[data-remedy-step]') ?? []),
+        ].map((node) => node.textContent),
+      ).toContain(FACTS.sandboxRemedy);
+    });
   });
 
   /** 归属推断的告警**共用 inspect 那张登记表**，一个字都不新写。 */

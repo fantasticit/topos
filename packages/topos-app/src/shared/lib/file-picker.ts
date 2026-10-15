@@ -17,7 +17,7 @@ export interface ComposerFile {
 
 /** 光标前正在输入的文件引用；行为与 `/` 的 needle 一致。 */
 export function fileNeedle(draft: string): string | undefined {
-  /* 已插入的 `@file{...}` / `@skill{...}` 是完整 mention，不得被重新识别成搜索针。 */
+  /* 已插入的 `@file{...}` / `@expert{...}` 是完整 mention，不得被重新识别成搜索针。 */
   return /(?:^|\s)@([^@\s{}]*)$/u.exec(draft)?.[1];
 }
 

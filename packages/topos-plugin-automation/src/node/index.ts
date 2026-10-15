@@ -18,8 +18,16 @@ export {
   type AutomationTaskScan,
 } from './store.js';
 export { createFileAutomationMutationCoordinator } from './task-mutation-coordinator.js';
-export { automationHealthDetail, automationSchedulerStatusOf } from './health.js';
 export {
+  AUTOMATION_HEALTH_REASONS,
+  automationHealthDetail,
+  automationHealthVerdictOf,
+  automationSchedulerStatusOf,
+  type AutomationHealthReason,
+  type AutomationHealthVerdict,
+} from './health.js';
+export {
+  AUTOMATION_CONFIG_KEY,
   AUTOMATION_TOOL_NAMES,
   automationToolExtension,
   createAutomationTools,
@@ -34,6 +42,7 @@ export {
 } from './prompts.js';
 export {
   SCHEDULER_SILENT,
+  automationSchedulerProbeFrom,
   automationStoreFor,
   automationTimeZone,
   captureAutomationDowntime,
@@ -41,16 +50,31 @@ export {
   type AutomationDowntime,
   type AutomationDowntimeProbe,
   type AutomationSchedulerProbe,
+  type AutomationSchedulerProbeOptions,
   type AutomationSchedulerState,
   type AutomationSchedulerStatus,
 } from './wiring.js';
 export {
+  AUTOMATION_SCHEDULE_TICK_MS,
   DEFAULT_QUIESCE_TIMEOUT_MS,
   startScheduleLoop,
   type ScheduleDispatch,
   type ScheduleLoopController,
-  type ScheduleLoopLock,
   type ScheduleLoopOptions,
   type ScheduleLoopStore,
   type ScheduleTimerSeam,
 } from './loop.js';
+export {
+  evaluateSchedulerProgress,
+  parseSchedulerProgress,
+  readSchedulerProgress,
+  schedulerProgressPath,
+  serializeSchedulerProgress,
+  startSchedulerProgress,
+  type SchedulerProgressController,
+  type SchedulerProgressLifecycle,
+  type SchedulerProgressOptions,
+  type SchedulerProgressRecord,
+  type SchedulerProgressReading,
+  type SchedulerProgressState,
+} from './scheduler-progress.js';

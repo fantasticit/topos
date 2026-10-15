@@ -1,7 +1,7 @@
 /**
  * **没设头像时那张脸上的字**（`topos-agent-identity` D5）。
  *
- * 这一份单独存在，是因为跨包那两条对拍（`@topos/plugin-team` 的
+ * 这一份单独存在，是因为跨包那两条对拍（小队插件界面的
  * `agent-face-identity.test.tsx`、`@topos/app` 的 `summon-letter-face.test.tsx`）
  * 断的是「两处取出来的是同一个字」——它们**读的是同一个函数**，因此把算法本身改坏
  * 时两边仍旧一致、两条仍旧全绿。算法的契约只能在这一层钉。

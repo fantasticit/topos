@@ -8,7 +8,7 @@
  *    是因为它的下一步是把引导凭据发出去，而本包一个凭据都不读。于是这几条钉的是那条
  *    界线：**读得到就是读得到，读不到就是没有**，不许出现第三套"这份记录还作不作数"。
  *  - **心跳记录走的是共用判定**：格式与三档判定住在 `@topos/core/health`，命令行在
- *    `readDaemonHealth` 里装一次探针（`topos-plugin-automation` design §4）。那几条
+ *    `readDaemonHealth` 里装一次能力探针。那几条
  *    守的因此不是判得对不对（core 的用例守那件事），而是**这一路真的接上了它**。
  */
 import { mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
@@ -157,10 +157,8 @@ describe('后台服务此刻的处境', () => {
       pid: PID,
       startedEpochMs: NOW - TICK_MS,
       beatEpochMs: NOW,
-      lastScheduledEpochMs: NOW,
       supervision: 'platform',
       beatIntervalMs: 5_000,
-      scheduleIntervalMs: TICK_MS,
       lifecycle: 'running',
       ...overrides,
     });
@@ -184,14 +182,6 @@ describe('后台服务此刻的处境', () => {
     const verdict = await readFor(heartbeat({ lifecycle: 'closed' }));
 
     expect([verdict.state, verdict.reason]).toStrictEqual(['stopped', 'absent']);
-  });
-
-  it('心跳照拍、调度不推进 = 在跑但不健康，两档不许并成一档', async () => {
-    const verdict = await readFor(
-      heartbeat({ lastScheduledEpochMs: NOW - TICK_MS * 10, startedEpochMs: NOW - TICK_MS * 10 }),
-    );
-
-    expect([verdict.state, verdict.reason]).toStrictEqual(['unhealthy', 'schedule-stale']);
   });
 
   /**

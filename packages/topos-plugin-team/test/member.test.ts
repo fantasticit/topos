@@ -13,10 +13,19 @@
  *  4. **结论只走黑板**，不走子代理那个收件箱——那是父子直连的通道，用在这里等于
  *     在「成员之间只经黑板间接可见」上开一条后门。
  */
+import { readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
+
+import {
+  MEMBER_REPORT_FRAME,
+  MEMBER_STARTED_FRAME,
+  MEMBER_STATUS_FRAME,
+} from '@/protocol/member-frames';
+import { memberFramesOf } from './support/member-frames';
 
 import { TEAM_ADMIN_TOOL_NAMES } from '@/admin-tools';
 import {
@@ -25,9 +34,10 @@ import {
   createMemberStarter,
   dependencyBriefing,
   isMemberSessionId,
+  MEMBER_SESSION_MARK,
   memberSessionIdOf,
-  SUPERSEDED_NOTE,
 } from '@/member';
+import { memberActivityFramePayloadOf } from '@/member-activity';
 import { createMemberRegistry } from '@/member-registry';
 import { openBlackboard } from '@/index';
 import { teamConfigOf } from '@/runtime';
@@ -36,7 +46,7 @@ import { wiring } from './support/wiring';
 import type { AgentEvent } from '@core/protocol/index';
 import { openSessionContext, type Tool } from '@topos/core';
 import { memberAssignee, type TeamConfig } from '@/types';
-import { workStoreFor, type WorkItem } from '@topos/plugin-work';
+import { workRootOf, workStoreFor, type WorkItem } from '@topos/plugin-work';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 import { textStep } from './support/loop';
@@ -85,6 +95,39 @@ describe('外部 Agent 成员', () => {
       ),
     ).toBe(true);
     expect(fixture.transport.requests).toHaveLength(0);
+  });
+
+  it('外部执行体交回的过程条目经同一个帧出口交给成员卡那一层，带着这位成员与这项工作', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const base = {
+      ...BASE,
+      ...wiring({ team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM } }),
+    } as never;
+    const leader = fixture.agent(base);
+    const emitted: AgentEvent[] = [];
+    const starter = createMemberStarter(fixture.run, base, {
+      members: createMemberRegistry(),
+      inheritedTools: leader.tools,
+      experts: fixture.run.session.workspace.experts,
+      delegate:
+        async () =>
+        async ({ onActivity }) => {
+          onActivity?.({ kind: 'status', text: '读完 README', level: 'info' });
+          return '外部评审完成。';
+        },
+    });
+
+    const item = itemFor('审阅');
+    const started = await starter(item, { emit: (event) => emitted.push(event) });
+    await started.done;
+
+    expect(emitted.map(memberActivityFramePayloadOf).filter(Boolean)).toEqual([
+      {
+        member: '审阅',
+        workItemId: item.id,
+        entry: { kind: 'status', text: '读完 README', level: 'info' },
+      },
+    ]);
   });
 
   /*
@@ -229,7 +272,9 @@ describe('外部 Agent 成员的通信', () => {
     } as never;
     const board = openBlackboard({
       team: TEAM.name,
-      store: fixture.workspace.process.storage.createEventStore(fixture.workspace.scope.paths.work),
+      store: fixture.workspace.process.storage.createEventStore(
+        workRootOf(fixture.workspace.scope.dir),
+      ),
     });
     await board.write({ by: '撰稿', topic: 'w-前置', content: '初稿已完成，重点在第三节。' });
     const leader = fixture.agent(base);
@@ -369,9 +414,9 @@ const BASE = {
  * 一个名叫 `Skill` 的替身工具。
  *
  * **本包不依赖 `@topos/plugin-skill`**（它与团队之间没有任何关系），而这里要证明的
- * 事情只与**名字**有关：内置专家把 `Skill` 写在 `optionalTools` 里，"装了就给、
- * 没装也起得来"这条两半都得有人守。用替身正好把判据钉在专家解析这一层，
- * 不去碰技能那一块的实现。
+ * 事情只与**名字**有关：技能插件把 `Skill` 同时注册为工具并写进
+ * `optionalExpertToolNames`，"装了就给、没装也起得来"这条两半都得有人守。
+ * 用替身正好把判据钉在通用运行贡献接线，不让团队插件反向依赖技能插件的实现。
  */
 const FAKE_SKILL: Tool = {
   name: 'Skill',
@@ -403,7 +448,9 @@ async function runMember(
      * 不在夹具里摆上它，"派生运行不继承它"那条用例在"本来就没有"时也全绿。
      */
     runtimeWritableRoots: [`${fixture.home}/desktop/themes`],
-    ...(extraTools.length === 0 ? {} : { extraTools }),
+    ...(extraTools.length === 0
+      ? {}
+      : { extraTools, optionalExpertToolNames: extraTools.map((tool) => tool.name) }),
   } as never;
   /*
    * **先装出团长那一份工具面**，再把它当裁剪源交下去——生产路径就是这么走的
@@ -411,13 +458,43 @@ async function runMember(
    * 不交这一份，专家白名单就是空转：实测过那个形态，只读成员端着全套 17 个工具。
    */
   const leader = fixture.agent(base);
+  const store = workStoreFor(fixture.run, base);
+  if (store === undefined) {
+    throw new Error('测试未装配工作项存储');
+  }
+  const dependencies = (item.dependsOn ?? []).map((id): WorkItem => ({
+    id,
+    title: id,
+    status: 'done',
+    scope: item.scope,
+    assignee: { kind: 'self' },
+    origin: { kind: 'model' },
+  }));
+  if (dependencies.length > 0) {
+    const seeded = await store.apply(
+      dependencies.map((dependency) => ({ kind: 'create' as const, item: dependency })),
+    );
+    if (!seeded.ok) {
+      throw new Error(seeded.message);
+    }
+  }
+  const created = await store.apply([{ kind: 'create', item }]);
+  if (!created.ok) {
+    throw new Error(created.message);
+  }
+  const active = created.items.find((one) => one.id === item.id);
+  if (active === undefined) {
+    throw new Error('测试未读到已启动的成员工作项');
+  }
+  // 建账由同一个存储投影发出 `work.delta`；本探针只观测成员运行是否泄漏到团长出口。
+  leaderSeen.length = 0;
   const starter = createMemberStarter(fixture.run, base, {
     members: createMemberRegistry(),
     inheritedTools: leader.tools,
     experts: fixture.run.session.workspace.experts,
     ...(execution === undefined ? {} : { execution: async () => execution }),
   });
-  const started = await starter(item, {
+  const started = await starter(active, {
     emit: (event: AgentEvent) => emitted.push(event),
   });
   return { started, emitted, leaderSeen };
@@ -586,8 +663,8 @@ describe('成员执行体', () => {
      * 团长手里就没有它，裁剪源里没有的东西不会出现在成员手上。
      *
      * **`Skill` 也不在了，但它的缺席是另一回事**：它随 `@topos/plugin-skill` 出了包，
-     * 内置专家因此把它写进 `optionalTools`（"装了就给"）。本用例这次装配没有它，
-     * 于是它被丢掉而**专家照常起得来**——反过来那一半由下一条守着。
+     * 由插件自己的运行贡献写进 `optionalExpertToolNames`（"装了就给"）。本用例这次
+     * 装配没有这项声明，于是专家照常起得来——反过来那一半由下一条守着。
      */
     expect(names).toEqual(
       ['Read', 'Glob', 'Grep', 'Bash', 'blackboard_write', 'blackboard_read'].sort(),
@@ -597,8 +674,8 @@ describe('成员执行体', () => {
   /**
    * **可选那一栏的另一半：装了的时候它必须真的到成员手上。**
    *
-   * 只守上一条的话，把内置专家里那行 `optionalTools` 整个删掉照样全绿——而那意味着
-   * 命令行与桌面上派出去的每个成员都不再读得到任何技能，**零报错**。
+   * 只守上一条的话，把技能插件运行贡献里的 `optionalExpertToolNames` 整个删掉照样全绿
+   * ——而那意味着命令行与桌面上派出去的每个成员都不再读得到任何技能，**零报错**。
    */
   it('这次装配注册了 Skill 时，只读的审阅真的拿得到它', async () => {
     const { started } = await runMember('审阅', [], [FAKE_SKILL]);
@@ -637,7 +714,7 @@ describe('成员执行体', () => {
     const workspace = fixture?.run.session.workspace;
     const board = openBlackboard({
       team: 'delivery',
-      store: workspace!.process.storage.createEventStore(workspace!.scope.paths.work),
+      store: workspace!.process.storage.createEventStore(workRootOf(workspace!.scope.dir)),
     });
     const posted = await board.read({});
 
@@ -651,10 +728,10 @@ describe('成员执行体', () => {
     const { started, emitted } = await runMember('撰稿');
     await started.done;
 
-    const types = emitted.map((event) => event.type);
-    expect(types).toContain('member.started');
-    expect(types).toContain('member.status');
-    expect(types).toContain('member.report');
+    const types = memberFramesOf(emitted).map((event) => event.type);
+    expect(types).toContain(MEMBER_STARTED_FRAME);
+    expect(types).toContain(MEMBER_STATUS_FRAME);
+    expect(types).toContain(MEMBER_REPORT_FRAME);
   });
 
   it('开始帧记录宿主实际装配的运行环境', async () => {
@@ -665,7 +742,9 @@ describe('成员执行体', () => {
     });
     await started.done;
 
-    expect(emitted.find((event) => event.type === 'member.started')).toMatchObject({
+    expect(
+      memberFramesOf(emitted).find((event) => event.type === MEMBER_STARTED_FRAME),
+    ).toMatchObject({
       execution: { kind: 'local-cli', provider: 'claude' },
     });
   });
@@ -739,6 +818,31 @@ describe('会话标识的转义', () => {
     expect(isMemberSessionId(memberSessionIdOf('s1', '撰稿', 'w1'))).toBe(true);
     expect(isMemberSessionId('s1')).toBe(false);
   });
+
+  /**
+   * 字面量是**刻意写死的回归基线**：标识改为委托平台的 `derivedSessionIdOf` 之后，盘上已有的
+   * 成员日志必须仍按原标识找得到（design §23.10）。中文名那条的本地标识以转义段 `-e6` 开头，
+   * 正是拼出 `--e6-` 伪记号的那种形态。
+   */
+  it('标识格式逐字节不变', () => {
+    expect([
+      memberSessionIdOf('s1', 'writer', 'k1'),
+      memberSessionIdOf('s1', '撰稿', 'w-1'),
+    ]).toEqual(['s1--member-writer.k1', 's1--member--e6-92-b0-e7-a8-bf.w-2d1']);
+  });
+
+  it('记号与 package.json 的登记一致，且不声明作证', () => {
+    const manifest = JSON.parse(
+      readFileSync(
+        path.join(path.dirname(fileURLToPath(import.meta.url)), '../package.json'),
+        'utf8',
+      ),
+    ) as { readonly toposPlugin: { readonly declares: { readonly derivedSessions?: unknown } } };
+
+    expect(manifest.toposPlugin.declares.derivedSessions).toEqual([
+      { mark: MEMBER_SESSION_MARK, attested: false },
+    ]);
+  });
 });
 
 /**
@@ -750,11 +854,10 @@ describe('会话标识的转义', () => {
  * 本仓有两个确定的消费者（自动派发教后继成员按它取结论、界面按它把留言归到当前负责人
  * 名下）。于是后继取到两份结论，而分不出哪一份作数。
  *
- * **判据不是"一条都没写"**：那条结论是真的做出来的，扔掉它等于用一次静默的丢失换一次
- * 静默的污染。判据是**它不再落在这一项的主题上**。
+ * 改派后的旧结论是失效尝试的输出，不得再进入当前团队的共享上下文。
  */
-describe('改派之后，旧成员的结论换一个主题', () => {
-  async function runAfterReassign(to: string | undefined) {
+describe('改派之后，旧成员的结论不进入黑板', () => {
+  async function runAfterReassign(to: string | undefined, returnToOriginal = false) {
     fixture = await makeAgentFixture({ attempts: [textStep('我做完了，结论是三条。')] });
     const base = {
       ...BASE,
@@ -769,8 +872,19 @@ describe('改派之后，旧成员的结论换一个主题', () => {
     // **树上真的有这一项**：判据是"它现在归谁"，而那句话只有在树上才问得出来。
     await store.apply([{ kind: 'create', item: { ...item, status: 'pending' } }]);
     await store.apply([{ kind: 'update', id: item.id, status: 'in_progress' }]);
+    const startedItem = (await store.load()).find((one) => one.id === item.id);
+    if (startedItem === undefined) {
+      throw new Error('测试未读到已启动的成员工作项');
+    }
     if (to !== undefined) {
       await store.apply([{ kind: 'update', id: item.id, assignee: memberAssignee(TEAM.name, to) }]);
+    }
+    if (returnToOriginal) {
+      await store.apply([{ kind: 'update', id: item.id, status: 'cancelled' }]);
+      await store.apply([{ kind: 'reopen', id: item.id }]);
+      await store.apply([
+        { kind: 'update', id: item.id, assignee: item.assignee, status: 'in_progress' },
+      ]);
     }
     const starter = createMemberStarter(fixture.run, base, {
       members: createMemberRegistry(),
@@ -778,33 +892,27 @@ describe('改派之后，旧成员的结论换一个主题', () => {
       experts: fixture.run.session.workspace.experts,
     });
     await (
-      await starter(item, { emit: () => undefined })
+      await starter(startedItem, { emit: () => undefined })
     ).done;
 
     const workspace = fixture.run.session.workspace;
     const board = openBlackboard({
       team: 'delivery',
-      store: workspace.process.storage.createEventStore(workspace.scope.paths.work),
+      store: workspace.process.storage.createEventStore(workRootOf(workspace.scope.dir)),
     });
     return board.read({});
   }
 
-  it('改派给别人之后，那条结论不落在这一项的主题上，但正文一个字没丢', async () => {
+  it('改派给别人之后，旧执行结论不写入黑板', async () => {
     const posted = await runAfterReassign('审阅');
 
-    expect(posted.length).toBe(1);
-    expect(posted[0]?.by).toBe('撰稿');
-    expect(posted[0]?.topic).not.toBe('w-撰稿');
-    // 仍然认得出它是哪一项的旧尝试——换主题不是把线索一起抹掉。
-    expect(posted[0]?.topic).toContain('w-撰稿');
-    expect(posted[0]?.content).toContain('三条');
-    /*
-     * 读到它的人要知道这一条为什么不算数，否则换主题只是把困惑挪了个地方。
-     *
-     * **断言常量不断言那句话**：措辞随时可以改得更好，而这条用例守的是「有没有把
-     * 缘由说出来」——钉住句子只会让每一次润色都变成一次假红（本仓禁止断言文案）。
-     */
-    expect(posted[0]?.content).toContain(SUPERSEDED_NOTE);
+    expect(posted).toEqual([]);
+  });
+
+  it('A 改派 B 再回到 A 时，旧 generation 结论不写入黑板', async () => {
+    const posted = await runAfterReassign('审阅', true);
+
+    expect(posted).toEqual([]);
   });
 
   it('没改派时逐字不变：结论照旧落在这一项的主题上', async () => {
@@ -813,7 +921,6 @@ describe('改派之后，旧成员的结论换一个主题', () => {
     expect(posted.map((one) => ({ by: one.by, topic: one.topic }))).toEqual([
       { by: '撰稿', topic: 'w-撰稿' },
     ]);
-    expect(posted[0]?.content).not.toContain(SUPERSEDED_NOTE);
   });
 });
 
@@ -870,7 +977,7 @@ describe('前置结论去哪儿取：只进模型请求，不进看板', () => {
    * 要守的东西吞掉了。抛出去才能让这一组在事件缺席时如实红。
    */
   function startedTaskOf(emitted: readonly AgentEvent[]): string {
-    const started = emitted.find((event) => event.type === 'member.started');
+    const started = memberFramesOf(emitted).find((event) => event.type === MEMBER_STARTED_FRAME);
     const task = (started as { task?: string } | undefined)?.task;
     if (task === undefined || task === '') {
       throw new Error('这一次运行没有发出 member.started，或者它带的 task 是空的');

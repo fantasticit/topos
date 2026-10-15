@@ -7,10 +7,8 @@
  * `orphanJobsOf` 同一种事故形态）。本文件断的是"插件命令真的能被敲出来、真的
  * 展开成一次普通输入送进了会话"，不是"某个函数被调了"。
  *
- * 直接调 `runCommand`（不经 `runCli` → `dispatch`）：生产接线的最后一段——把
- * `bootCliKernelPlugins` 装出来的命令贡献接到 `RunCommandDeps.pluginCommands` 上——
- * 落在 `commands/repl-session.ts` 与 `commands/runtime-plugins.ts`，这两个文件此刻
- * 由另一个 agent 在改，不归本次改动。这里验的是 `RunCommandDeps.pluginCommands` →
+ * 直接调 `runCommand`（不经 `runCli` → `dispatch`）：这里验的是
+ * `RunCommandDeps.pluginCommands` →
  * `runReplLoop` 这一段：只要装配点把命令表递进来，`run.ts` 必须让它真的生效。
  */
 import { Readable, Writable } from 'node:stream';
@@ -129,8 +127,7 @@ describe('持续会话真的把插件命令接住了', () => {
    *
    * 产线上没有人往 `RunCommandDeps.pluginCommands` 里塞东西——`dispatch.ts` 那次
    * `runCommand(...)` 从不递它。真身挂在 `openReplSession` 交出来的**会话**上
-   * （插件按进程只装一次，`bootCliKernelPlugins` 明写着这一条，下游再装一次会因
-   * 全局注册重名当场抛）。所以 `run.ts` 必须从会话上把它取下来。
+   * （统一 generation 在会话边界只捕获一次）。所以 `run.ts` 必须从会话上把它取下来。
    *
    * 不取的现象是：命令行上插件命令一条都不出现，**而且没有任何一处报错**——
    * 与这条链从未接过一模一样。
@@ -138,7 +135,7 @@ describe('持续会话真的把插件命令接住了', () => {
   it('会话自己带着命令表（产线形态）：run.ts 取得下来，不必由调用方再递一遍', async () => {
     const result = await attempt(REPL_ARGS, {
       lines: ['/ping 你好'],
-      sessionPluginCommands: { sources: [PING_SOURCE], skills: [] },
+      sessionPluginCommands: { sources: [PING_SOURCE], reservedNames: [] },
     });
 
     expect(result.session.prompts).toEqual(['pong 你好']);
@@ -153,8 +150,8 @@ describe('持续会话真的把插件命令接住了', () => {
   it('两个来源都在时以会话为准', async () => {
     const result = await attempt(REPL_ARGS, {
       lines: ['/ping 你好'],
-      sessionPluginCommands: { sources: [PING_SOURCE], skills: [] },
-      pluginCommands: { sources: [], skills: [] },
+      sessionPluginCommands: { sources: [PING_SOURCE], reservedNames: [] },
+      pluginCommands: { sources: [], reservedNames: [] },
     });
 
     expect(result.session.prompts).toEqual(['pong 你好']);
@@ -163,7 +160,7 @@ describe('持续会话真的把插件命令接住了', () => {
   it('给了插件命令表：/ping 展开成 send 模板，落进这一轮真正发给模型的那句话', async () => {
     const result = await attempt(REPL_ARGS, {
       lines: ['/ping 你好'],
-      pluginCommands: { sources: [PING_SOURCE], skills: [] },
+      pluginCommands: { sources: [PING_SOURCE], reservedNames: [] },
     });
 
     // 断的是"这一轮真正发给模型的那句话"，不是命令行上打印的哪一行文案：
@@ -181,10 +178,10 @@ describe('持续会话真的把插件命令接住了', () => {
     expect(result.session.prompts).toEqual(['/ping 你好']);
   });
 
-  it('插件命令与已装技能撞名：装不上的那条经 `composed.rejected` 说给用户听', async () => {
+  it('插件命令与其它能力的保留名撞名：装不上的那条经 `composed.rejected` 说给用户听', async () => {
     const result = await attempt(REPL_ARGS, {
       lines: [],
-      pluginCommands: { sources: [PING_SOURCE], skills: ['ping'] },
+      pluginCommands: { sources: [PING_SOURCE], reservedNames: ['ping'] },
     });
 
     // 断的是"提供方与撞车的名字有没有被指名"，不是三段式文案本身怎么写——
@@ -197,7 +194,7 @@ describe('持续会话真的把插件命令接住了', () => {
     // 即便装配点递了插件命令表，一次性路径也从不触达 `resolveInput`——
     // `/ping 你好` 原样、未展开地作为这次任务的 prompt 交给模型。
     const result = await attempt(ONE_SHOT_ARGS, {
-      pluginCommands: { sources: [PING_SOURCE], skills: [] },
+      pluginCommands: { sources: [PING_SOURCE], reservedNames: [] },
     });
 
     // 一次性路径不经过 `ReplSession.beginTurn`，因此 `session.prompts` 必须仍是空的

@@ -1,0 +1,32 @@
+import type { PluginRegistrar } from '@topos/plugin-node-api';
+import { describe, expect, it, vi } from 'vitest';
+
+import plugin from '@/plugin.js';
+import { SKILL_PROMPT_FLAG } from '@/runtime.js';
+
+describe('技能插件入口', () => {
+  it('注册技能工具与提示词来源', async () => {
+    const register = vi.fn();
+    await plugin.activate({ register } as unknown as PluginRegistrar);
+    expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      ['tool', 'Skill'],
+      ['tool', 'skill_install'],
+      ['prompt', SKILL_PROMPT_FLAG],
+      ['run', 'skill-runtime'],
+      ['expert-package-projection', 'catalog-skills'],
+      ['input-transform', 'skill-mention'],
+      ['cli-command', 'skill'],
+      ['control', 'skill.install-archive'],
+      ['control', 'skill.install-dir'],
+      ['control', 'skill.list'],
+      ['control', 'skill.avatar'],
+      ['control', 'skill.read'],
+      ['control', 'skill.write'],
+      ['control', 'skill.remove'],
+      ['control', 'skill.dormant'],
+      ['surface', 'skills'],
+      ['app-action', 'skill-command-reservations'],
+      ['diagnostic', 'skill-catalog'],
+    ]);
+  });
+});

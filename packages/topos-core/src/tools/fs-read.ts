@@ -11,7 +11,7 @@
  *
  * ## 为什么运行日志也从这里读
  *
- * 与技能子文件同一个形状（`skill.ts` 开头那段）：会话日志住在 `<ws>/sessions`，
+ * 与扩展资产子文件同一个形状：会话日志住在 `<ws>/sessions`，
  * 而可写边界是 `<ws>/files`——两者平级，日志**本来就**在边界之外，而且那是刻意的
  * （`scope/workspace.ts` 的 `assertKeepsLogsOutside`：agent 能改自己的历史，改过之后
  * 没有任何地方看得出来）。
@@ -120,7 +120,7 @@ function looksBinary(bytes: Uint8Array): boolean {
 /**
  * 只读根里到底有哪些文件，按相对路径给，列不出来就空表。
  *
- * 与技能子文件那条路同一个道理：只说「没有」，模型只会把同一个不存在的路径再拼一遍。
+ * 与受限子文件读取同一个道理：只说「没有」，模型只会把同一个不存在的路径再拼一遍。
  */
 async function listingHint(roots: readonly string[], context: ToolContext): Promise<string> {
   const names: string[] = [];

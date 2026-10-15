@@ -12,21 +12,29 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createToolSuite } from '@core/composition/tools';
 import type { AgentEvent } from '@core/protocol/events';
-import { createWorkExecutorRegistry, type StalledWorkDispatch } from '@topos/plugin-work';
+import {
+  createWorkExecutorScopeFromSlots,
+  workRunContribution,
+  type StalledWorkDispatch,
+} from '@topos/plugin-work';
 import { MEMBER_ASSIGNEE_KIND, memberAssignee, type TeamConfig } from '@/types';
+import { teamWorkContribution } from '@/runtime';
 
 import { wiring } from './support/wiring';
 import type { Tool } from '@core/tools/types';
-import type { WorkItem } from '@topos/plugin-work';
+import { WORK_DELTA_EVENT, type WorkItem } from '@topos/plugin-work';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 import { textStep } from './support/loop';
 
 let fixture: AgentFixture | undefined;
+let runtimeClose: (() => Promise<void> | void) | undefined;
 
 afterEach(async () => {
+  await runtimeClose?.();
   await fixture?.cleanup();
   fixture = undefined;
+  runtimeClose = undefined;
 });
 
 const TEAM: TeamConfig = {
@@ -45,34 +53,69 @@ function toolNamed(tools: readonly Tool[], name: string): Tool {
   return found;
 }
 
-async function makeSuite() {
+async function makeSuite(events?: (event: AgentEvent) => void) {
   fixture = await makeAgentFixture({ attempts: [textStep('好')] });
   const dispatched: WorkItem[] = [];
   const stalled: StalledWorkDispatch[] = [];
-  const executors = createWorkExecutorRegistry({
-    onStalled: (one) => stalled.push(one),
-    executors: {
-      /*
-       * **键是派发键**（`MEMBER_ASSIGNEE_KIND`），不是 `'member'`：成员那一支已经改走
-       * `ExtensionAssignee` 信封。写字面量的话这条执行体永远不会被叫到，而那条项会
-       * 安静地停在进行中——正是本文件要防的那件事。
-       */
-      [MEMBER_ASSIGNEE_KIND]: {
-        start: (item) => {
-          dispatched.push(item);
+  const provider = {
+    create: () => ({
+      executors: {
+        [MEMBER_ASSIGNEE_KIND]: {
+          start: (item: WorkItem) => dispatched.push(item),
         },
       },
-    },
-  });
-  const suite = createToolSuite(fixture.run, {
+      coordination: teamWorkContribution({
+        actor: { team: TEAM.name, role: 'leader' },
+        config: TEAM,
+      }),
+      dispose() {},
+    }),
+  };
+  const base = {
     modelName: 'm',
     deploymentMode: 'workspace-write',
     requiredEnforcement: 'full',
+    ...(events === undefined ? {} : { events }),
     ...wiring({
       team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM },
-      work: { executors },
+      work: {},
     }),
-  } as never);
+  } as const;
+  const contribution = workRunContribution();
+  const materialized = await contribution.materialize({
+    workspace: fixture.workspace,
+    experts: fixture.workspace.experts,
+    expertPackages: [],
+    model: {},
+    policy: {},
+  });
+  const attachment = await contribution.attach?.({
+    run: fixture.run,
+    config: {
+      ...base,
+      extensions: {
+        ...base.extensions,
+        ...materialized.extensions,
+      },
+    },
+    environment: {},
+    input: async () => ({ outcome: 'cancelled' }),
+    events: events ?? (() => undefined),
+    extensionSlots: {
+      consumers: () => [
+        {
+          owner: { id: '@fixture/team', version: '1.0.0', generation: 1 },
+          value: () => provider,
+          release() {},
+        },
+      ],
+    },
+  });
+  if (attachment === undefined) {
+    throw new Error('Work 运行附件没有创建');
+  }
+  runtimeClose = attachment.close;
+  const suite = createToolSuite(fixture.run, attachment.config as never);
   return { suite, dispatched, stalled };
 }
 
@@ -110,35 +153,30 @@ describe('模型推进一条指派给成员的项，那个成员真的被叫起�
     expect(stalled).toEqual([]);
   });
 
-  /**
-   * **没注册执行体时要响。** 这正是本 change 之前的状态——那时它一声不吭，
-   * 一条指派出去的项安静地永远停在进行中。
-   */
-  it('后台作业没登记执行体时如实报停摆，而不是安静放过去', async () => {
+  it('后台作业没登记执行体时在工具入口拒绝且不进入派发', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
     const stalled: StalledWorkDispatch[] = [];
+    const executorScope = await createWorkExecutorScopeFromSlots(
+      { consumers: () => [] },
+      { run: fixture.run, config: {}, onStalled: (one) => stalled.push(one) },
+    );
     const suite = createToolSuite(fixture.run, {
       modelName: 'm',
       deploymentMode: 'workspace-write',
       requiredEnforcement: 'full',
       ...wiring({
-        work: { executors: createWorkExecutorRegistry({ onStalled: (one) => stalled.push(one) }) },
+        work: { executorAccess: executorScope.registry },
       }),
     } as never);
-    await toolNamed(suite.tools, 'work_create').execute(
+    const created = await toolNamed(suite.tools, 'work_create').execute(
       { id: 'w1', title: '跑测试', assignee: 'job', command: 'echo hi' },
       suite.context,
     );
-
-    await toolNamed(suite.tools, 'work_update').execute(
-      { id: 'w1', status: 'in_progress' },
-      suite.context,
-    );
-
-    expect(stalled.map((one) => one.workId)).toEqual(['w1']);
+    expect(created).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(stalled).toEqual([]);
   });
 
-  it('不给注册表就整块不派——与本 change 之前逐字同义，且不炸', async () => {
+  it('不给注册表时隐藏 job，但 self 仍可创建与推进', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
     const suite = createToolSuite(fixture.run, {
       modelName: 'm',
@@ -146,17 +184,27 @@ describe('模型推进一条指派给成员的项，那个成员真的被叫起�
       requiredEnforcement: 'full',
       ...wiring(),
     } as never);
-    await toolNamed(suite.tools, 'work_create').execute(
+    const rejected = await toolNamed(suite.tools, 'work_create').execute(
       { id: 'w1', title: '跑测试', assignee: 'job', command: 'echo hi' },
       suite.context,
     );
-
+    expect(rejected).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(
+      await toolNamed(suite.tools, 'work_create').execute(
+        { id: 'w2', title: '自己处理', assignee: 'self' },
+        suite.context,
+      ),
+    ).toMatchObject({ ok: true });
     const result = await toolNamed(suite.tools, 'work_update').execute(
+      { id: 'w2', status: 'in_progress' },
+      suite.context,
+    );
+    expect(result.ok).toBe(true);
+    const missing = await toolNamed(suite.tools, 'work_update').execute(
       { id: 'w1', status: 'in_progress' },
       suite.context,
     );
-
-    expect(result.ok).toBe(true);
+    expect(missing.ok).toBe(false);
   });
 });
 
@@ -172,15 +220,8 @@ describe('模型推进一条指派给成员的项，那个成员真的被叫起�
  */
 describe('成员项在线上的执行者取值', () => {
   it('发出去的帧里报的是 `topos.team.member`，不是所有插件共用的 `extension`', async () => {
-    fixture = await makeAgentFixture({ attempts: [textStep('好')] });
     const frames: AgentEvent[] = [];
-    const suite = createToolSuite(fixture.run, {
-      modelName: 'm',
-      deploymentMode: 'workspace-write',
-      requiredEnforcement: 'full',
-      events: (event: AgentEvent) => frames.push(event),
-      ...wiring({ team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM } }),
-    } as never);
+    const { suite } = await makeSuite((event) => frames.push(event));
 
     await toolNamed(suite.tools, 'work_create').execute(
       { id: 'w1', title: '写第一稿', assignee: 'member', member: '撰稿' },
@@ -188,7 +229,9 @@ describe('成员项在线上的执行者取值', () => {
     );
 
     const reported = frames
-      .filter((frame) => frame.type.startsWith('work.'))
+      .flatMap((frame) =>
+        frame.type === '$unknown' && frame.unknownType === WORK_DELTA_EVENT ? [frame.payload] : [],
+      )
       .flatMap((frame) => [
         ...((frame as { added?: { assignee?: string }[] }).added ?? []),
         ...((frame as { items?: { assignee?: string }[] }).items ?? []),

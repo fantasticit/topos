@@ -28,6 +28,7 @@ it('同一宿主策略只重新折叠增量，已撤销的任务授权不再进�
       unattended: true,
       session: {
         ...session.log,
+        lastSeq: () => session.log.lastSeq(),
         async *read(fromSeq) {
           for await (const record of session.log.read(fromSeq)) {
             events += 1;

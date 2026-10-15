@@ -30,6 +30,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createProcessContext, openWorkspaceContext } from '@core/composition/index';
 
 import { workspaceSkillSource } from '@/runtime';
+import { USER_SKILLS_DIRNAME } from '@/source';
 
 const dirs: string[] = [];
 
@@ -108,7 +109,11 @@ describe('用户级技能', () => {
     try {
       const ws = await openWorkspaceContext(runtime, { userId: 'u1', workspaceId: 'w1' });
       try {
-        await plantWorkspaceSkill(ws.scope.paths.skills, 'research', '这个项目特制的');
+        await plantWorkspaceSkill(
+          path.join(ws.scope.dir, USER_SKILLS_DIRNAME),
+          'research',
+          '这个项目特制的',
+        );
 
         expect(await workspaceSkillSource(ws).load('research')).toBe('这个项目特制的');
       } finally {

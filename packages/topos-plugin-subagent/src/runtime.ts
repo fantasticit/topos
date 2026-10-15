@@ -10,15 +10,24 @@
  * `composition/agent-extensions.ts` 文件头：那个"环"其实是一条直线，缺的只是
  * 直线中间那个求值点。
  */
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { RunContext, SectionOrigin } from '@topos/core';
+import { expertDefinitionsOf, pluginPromptFlag } from '@topos/core';
+import type { ExpertSource, RunContext, SectionOrigin } from '@topos/core';
 import { RUN_INTERCEPTOR_ORDERS, type AgentExtension } from '@topos/core/extension';
+import { runContribution, type PluginRunContribution } from '@topos/plugin-node-api';
+import { workConfigOf } from '@topos/plugin-work';
 
-import { deliverPendingReports, type ReportInbox } from './report.js';
-import type { SubagentRegistry } from './registry.js';
 import { createSubagentSuite, type SubagentSuiteConfig } from './suite.js';
+import type { SubagentRegistry } from './registry.js';
+
+const activeRegistries = new WeakMap<RunContext, SubagentRegistry>();
+
+export function subagentRegistryFor(run: RunContext): SubagentRegistry | undefined {
+  return activeRegistries.get(run);
+}
 
 /** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
 export const SUBAGENT_PLUGIN_ID = '@topos/plugin-subagent';
@@ -31,8 +40,11 @@ export const SUBAGENT_PLUGIN_ID = '@topos/plugin-subagent';
  */
 export const SUBAGENT_CONFIG_KEY = 'topos.subagent';
 
-/** 子代理那一节提示词的装配标志名（`66-subagent.md` 的 `when`）。 */
-export const SUBAGENT_PROMPT_FLAG = 'subagent';
+/** 子代理提示词节的 manifest 标识。 */
+export const SUBAGENT_PROMPT_ID = 'subagent';
+
+/** 标准 catalog 由插件 id 派生出的装配标志（`66-subagent.md` 的 `when`）。 */
+export const SUBAGENT_PROMPT_FLAG = pluginPromptFlag(SUBAGENT_PLUGIN_ID);
 
 /**
  * 本次运行的子代理面配置。**不给这个键即整块不装**——多一个执行世界就多一份沙箱策略、
@@ -74,13 +86,13 @@ export function subagentConfigOf(config: SubagentHostConfig): SubagentConfig | u
  *
  * **收尾不许把运行拖下水**：等待或投递出问题，最多是少看一眼报告。
  */
-async function settleSubagents(
-  run: RunContext,
-  subagents: { registry: SubagentRegistry; inbox: ReportInbox },
-): Promise<void> {
+async function settleSubagents(subagents: {
+  registry: SubagentRegistry;
+  deliver(): Promise<unknown>;
+}): Promise<void> {
   try {
     await subagents.registry.waitFor();
-    await deliverPendingReports({ log: run.session.log, inbox: subagents.inbox });
+    await subagents.deliver();
   } catch {
     // 见上：少一份报告，比把一次跑完了的运行拖成失败便宜得多。
   }
@@ -110,6 +122,7 @@ export function subagentAgentExtension(): AgentExtension {
       own,
       suite.tools.map((tool) => tool.name),
     );
+    activeRegistries.set(run, subagents.registry);
     return {
       tools: subagents.tools,
       interceptors: [
@@ -117,12 +130,18 @@ export function subagentAgentExtension(): AgentExtension {
           id: 'subagent-inbox',
           // 座次由 core 的公示表给：它与 `work-injection`(30)、`memory-injection`(40)
           // 的相对次序是**跨包**约束，自带一个数字等于让它有两个出处。
-          order: RUN_INTERCEPTOR_ORDERS['subagent-inbox'],
+          order: RUN_INTERCEPTOR_ORDERS['inject-late'],
           // 钩子闭着**上面这一个** suite。座次没变，变的只是它从哪来。
           attach: () => subagents.attach(),
         },
       ],
-      settle: () => settleSubagents(run, subagents),
+      settle: async () => {
+        try {
+          await settleSubagents(subagents);
+        } finally {
+          activeRegistries.delete(run);
+        }
+      },
     };
   };
 }
@@ -190,4 +209,70 @@ export function subagentPromptVars(expertCount?: number): Readonly<Record<string
     [EXPERT_ROSTER_VAR]:
       expertCount === undefined ? '本次装配没有报数' : `${String(expertCount)} 位`,
   };
+}
+
+interface SubagentRunSeed {
+  readonly experts: ExpertSource;
+  readonly definitions: SubagentConfig['definitions'];
+  readonly extraWritableRootsByMode?: SubagentConfig['extraWritableRootsByMode'];
+}
+
+function subagentRunSeedOf(config: SubagentHostConfig): SubagentRunSeed {
+  const seed = config.extensions?.[SUBAGENT_CONFIG_KEY] as SubagentRunSeed | undefined;
+  if (seed === undefined) {
+    throw new Error('子代理运行贡献尚未完成物化。');
+  }
+  return seed;
+}
+
+/** 子代理 owner 对一次运行的完整物化与附件；组合根只提供领域无关事实。 */
+export function subagentRunContribution(): PluginRunContribution {
+  return runContribution({
+    platformNeeds: { delegatedWritableRoots: true },
+    async materialize(context) {
+      const expertCount = (await context.experts.list()).length;
+      const seed: SubagentRunSeed = {
+        experts: context.experts,
+        definitions: expertDefinitionsOf(context.expertPackages),
+        ...(context.delegatedWritableRootsByMode === undefined
+          ? {}
+          : { extraWritableRootsByMode: context.delegatedWritableRootsByMode }),
+      };
+      return {
+        extensions: { [SUBAGENT_CONFIG_KEY]: seed },
+        promptVars: subagentPromptVars(expertCount),
+      };
+    },
+    attach(context) {
+      const work = workConfigOf(context.config);
+      if (work?.lifecycleId === undefined) {
+        throw new Error('子代理运行需要 Work 提供当前生命周期。');
+      }
+      const seed = subagentRunSeedOf(context.config);
+      return {
+        config: {
+          ...context.config,
+          extensions: {
+            ...context.config.extensions,
+            [SUBAGENT_CONFIG_KEY]: {
+              ...seed,
+              lifecycleId: work.lifecycleId,
+              newId: () => randomUUID(),
+              ask: context.input,
+              ...(context.config.maxTurns === undefined
+                ? {}
+                : { maxTurns: context.config.maxTurns }),
+              ...(context.config.maxToolFailures === undefined
+                ? {}
+                : { maxToolFailures: context.config.maxToolFailures }),
+              ...(context.config.maxRetryableFailures === undefined
+                ? {}
+                : { maxRetryableFailures: context.config.maxRetryableFailures }),
+            } satisfies SubagentConfig,
+          },
+        },
+        close() {},
+      };
+    },
+  });
 }

@@ -12,6 +12,7 @@ import { EXTERNAL_QUEUE_PROMOTION } from './task-types.js';
 import { createTaskObservation } from './task-observation.js';
 import { recordExternalSuccess } from './config.js';
 import { invalidateNativeContinuity } from './native-continuity.js';
+import type { WorkItem } from '@topos/plugin-work';
 
 export interface TaskExecutionContext {
   readonly options: ExternalManagerOptions;
@@ -25,6 +26,7 @@ export async function executeInstruction(
   taskId: string,
   instructionId: string,
   signal: AbortSignal,
+  attempt?: WorkItem,
 ): Promise<void> {
   const { options, repository } = context;
   const task = await repository.get(taskId);
@@ -33,14 +35,18 @@ export async function executeInstruction(
     return;
   }
   const work = await options.work(task);
-  const promotion = () => signal.reason === EXTERNAL_QUEUE_PROMOTION;
-  if (!context.authorized(task) || signal.aborted) {
-    await cancelBeforeStart(repository, task, instruction, work, promotion());
+  const executingAttempt = await executionAttempt(work, instruction, attempt);
+  if (executingAttempt === undefined) {
     return;
   }
-  const claimed = await claimInstruction(context, task, instruction, signal);
+  const promotion = () => signal.reason === EXTERNAL_QUEUE_PROMOTION;
+  if (!context.authorized(task) || signal.aborted) {
+    await cancelBeforeStart(repository, task, instruction, work, promotion(), executingAttempt);
+    return;
+  }
+  const claimed = await claimInstruction(context, task, instruction, executingAttempt, signal);
   if (claimed === undefined) {
-    await cancelBeforeStart(repository, task, instruction, work, promotion());
+    await cancelBeforeStart(repository, task, instruction, work, promotion(), executingAttempt);
     return;
   }
   let current = claimed;
@@ -101,7 +107,43 @@ export async function executeInstruction(
   if (signal.aborted) {
     result = { ...result, status: 'cancelled' };
   }
-  result = withFailureReason(result, reportedError);
+  await completeExecution(
+    context,
+    current,
+    instruction,
+    executingAttempt,
+    result,
+    reportedError,
+    terminalRecorded,
+    emit,
+    output,
+    outputLength,
+    promotion(),
+  );
+}
+
+async function executionAttempt(
+  work: import('@topos/plugin-work').WorkStore,
+  instruction: TaskInstruction,
+  expected?: WorkItem,
+): Promise<WorkItem | undefined> {
+  return expected ?? (await work.load()).find((item) => item.id === instruction.workId);
+}
+
+async function completeExecution(
+  context: TaskExecutionContext,
+  task: ExternalTask,
+  instruction: TaskInstruction,
+  attempt: WorkItem,
+  input: ProviderResult,
+  reportedError: string | undefined,
+  terminalRecorded: boolean,
+  emit: (event: ProviderEvent) => Promise<void>,
+  output: readonly string[],
+  outputLength: number,
+  continueQueue: boolean,
+): Promise<void> {
+  const result = withFailureReason(input, reportedError);
   // 执行器统一收束：启动/目录异常和取消竞态也必须结束实时消息。
   if (result.error !== undefined && result.error !== reportedError) {
     await emit({ kind: 'error', message: result.error });
@@ -111,7 +153,7 @@ export async function executeInstruction(
   }
   const text =
     output.join('') + (outputLength >= 1024 * 1024 ? '\n输出过长，完整内容见任务日志。' : '');
-  await finishWithNotification(context, current, instruction, result, text, promotion());
+  await finishWithNotification(context, task, instruction, attempt, result, text, continueQueue);
 }
 
 function withFailureReason(
@@ -133,6 +175,7 @@ async function finishWithNotification(
   context: TaskExecutionContext,
   task: ExternalTask,
   instruction: TaskInstruction,
+  attempt: WorkItem,
   result: ProviderResult,
   text: string,
   continueQueue: boolean,
@@ -144,6 +187,7 @@ async function finishWithNotification(
       context,
       task,
       instruction,
+      attempt,
       result,
       text,
       () => {
@@ -182,6 +226,7 @@ async function finish(
   context: TaskExecutionContext,
   task: ExternalTask,
   instruction: TaskInstruction,
+  attempt: WorkItem,
   result: ProviderResult,
   text: string,
   delivered: () => void,
@@ -226,10 +271,11 @@ async function finish(
   await options.resultReady?.(task);
   // 完成可见之前，其他执行者必须已经能读到这一轮的持久结果。
   delivered();
-  await settleInstruction(await options.work(task), instruction, result.status, blob.locator);
+  await settleExecutedWork(options, task, instruction, attempt, result, blob.locator);
   const current = await repository.mutate(task.id, async (latest) => {
     const rest = { ...latest };
     delete rest.current;
+    delete rest.workAttempt;
     delete rest.error;
     return repository.save(
       {
@@ -243,6 +289,7 @@ async function finish(
                 ...latest.queue.map((item) => ({
                   instruction: item,
                   status: 'cancelled' as const,
+                  ...(item.workItem === undefined ? {} : { attempt: item.workItem }),
                 })),
               ],
             }
@@ -277,6 +324,24 @@ async function finish(
   await options.afterInstruction?.(current, instruction);
 }
 
+async function settleExecutedWork(
+  options: ExternalManagerOptions,
+  task: ExternalTask,
+  instruction: TaskInstruction,
+  attempt: WorkItem,
+  result: ProviderResult,
+  locator: string,
+): Promise<void> {
+  await settleInstruction(
+    await options.work(task),
+    task,
+    instruction,
+    result.status,
+    locator,
+    attempt,
+  );
+}
+
 function settledTaskStatus(
   task: ExternalTask,
   result: ProviderResult,
@@ -304,6 +369,7 @@ async function claimInstruction(
   context: TaskExecutionContext,
   task: ExternalTask,
   instruction: TaskInstruction,
+  attempt: WorkItem,
   signal: AbortSignal,
 ) {
   const { options, repository } = context;
@@ -331,6 +397,7 @@ async function claimInstruction(
           lastActivityAt: Date.now(),
         },
         current: instruction,
+        workAttempt: attempt,
         lastInstruction: {
           id: instruction.id,
           text: instruction.sourceText ?? instruction.text,

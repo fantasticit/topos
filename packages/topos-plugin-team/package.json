@@ -1,6 +1,220 @@
 {
   "name": "@topos/plugin-team",
   "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "team",
+      "title": "智能体协作",
+      "description": "管理团队成员、共享黑板与协作执行。",
+      "icon": {
+        "kind": "symbol",
+        "name": "users-three"
+      },
+      "defaultEnabled": true,
+      "environmentKey": "TOPOS_TEAM",
+      "dependencies": [
+        {
+          "id": "@topos/plugin-work",
+          "range": "^0.0.1",
+          "required": true
+        },
+        {
+          "id": "@topos/plugin-subagent",
+          "range": "^0.0.1",
+          "required": false
+        }
+      ],
+      "requires": [
+        "@topos/plugin-work"
+      ],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "blackboard_write",
+          "title": "写入黑板",
+          "icon": {
+            "kind": "symbol",
+            "name": "notebook-pen"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
+        },
+        {
+          "id": "blackboard_read",
+          "title": "读取黑板",
+          "icon": {
+            "kind": "symbol",
+            "name": "notebook-pen"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
+        },
+        {
+          "id": "team_start",
+          "title": "召集团队",
+          "icon": {
+            "kind": "symbol",
+            "name": "users-round"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
+        },
+        {
+          "id": "team_create",
+          "title": "组建团队",
+          "icon": {
+            "kind": "symbol",
+            "name": "user-round-plus"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
+        },
+        {
+          "id": "expert_create",
+          "title": "新建 Agent",
+          "icon": {
+            "kind": "symbol",
+            "name": "bot"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
+        }
+      ],
+      "prompts": [
+        {
+          "id": "teamLeader"
+        },
+        {
+          "id": "teamMember"
+        },
+        {
+          "id": "teamAdmin"
+        }
+      ],
+      "controls": [
+        "team.agents.list",
+        "team.agents.save",
+        "team.agents.remove",
+        "team.agents.probe",
+        "team.save",
+        "team.read",
+        "team.remove",
+        "team.blackboard.read",
+        "team.mentions.list",
+        "team.cards.board",
+        "team.activity.read"
+      ],
+      "mentionSources": [
+        {
+          "id": "squad-roster",
+          "title": "当前小队成员",
+          "hint": "小队成员",
+          "list": "team.mentions.list"
+        }
+      ],
+      "surfaces": [
+        {
+          "id": "agent-collaboration",
+          "title": "智能体",
+          "icon": "users-round",
+          "slot": "route",
+          "layout": "page",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded"
+        },
+        {
+          "id": "member-cards",
+          "title": "成员卡片",
+          "icon": "users-round",
+          "slot": "transcript-card",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/member-cards.html"
+        },
+        {
+          "id": "team-activity",
+          "title": "团队",
+          "icon": "users-round",
+          "slot": "conversation-inspector",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "order": 300,
+          "visibleWhen": "when-active",
+          "entry": "dist/surface-app/team-activity.html"
+        }
+      ],
+      "appActions": [],
+      "events": [
+        {
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi10ZWFt.member-wakeup"
+        }
+      ],
+      "interceptors": [
+        {
+          "id": "team-agent-extension"
+        }
+      ],
+      "derivedSessions": [
+        {
+          "mark": "member",
+          "attested": false
+        }
+      ],
+      "expertPackageProjections": [
+        {
+          "id": "package-members"
+        }
+      ],
+      "summonProviders": [
+        {
+          "id": "workspace-roster"
+        }
+      ],
+      "backgroundServices": [],
+      "lifecycles": [
+        {
+          "id": "team-session"
+        }
+      ],
+      "runs": [
+        {
+          "id": "team-runtime"
+        }
+      ],
+      "providedSlots": [
+        {
+          "id": "@topos/plugin-team.member-runtimes"
+        }
+      ],
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-work.executors"
+        }
+      ]
+    }
+  },
   "description": "Topos 专家团：编排权、黑板、成员执行体与在飞名册，含团队两套工具",
   "type": "module",
   "main": "./dist/index.js",
@@ -40,15 +254,14 @@
     "node": ">=22"
   },
   "sideEffects": [
-    "./dist/register.js",
-    "./dist/index.js",
     "**/*.css"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
@@ -56,11 +269,15 @@
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
+    "@topos/plugin-contract": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
     "@topos/plugin-subagent": "workspace:*",
     "@topos/plugin-work": "workspace:*",
     "@topos/ui": "workspace:*",
     "antd": "^6.6.0",
-    "react": "19.2.8"
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -70,6 +287,7 @@
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
     "vitest": "^2.1.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
@@ -77,13 +295,17 @@
     "@testing-library/user-event": "^14.6.1",
     "jsdom": "^26.0.0",
     "eslint-plugin-react": "^7.37.1",
-    "eslint-plugin-react-hooks": "^4.6.2"
+    "eslint-plugin-react-hooks": "^4.6.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright": "1.62.1"
   },
   "topos": {
     "runtimeDependencies": [
       "@topos/core",
-      "@topos/plugin-work",
-      "@topos/plugin-subagent"
+      "@topos/plugin-contract",
+      "@topos/plugin-node-api",
+      "@topos/plugin-subagent",
+      "@topos/plugin-work"
     ]
   }
 }

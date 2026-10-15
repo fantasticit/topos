@@ -7,7 +7,9 @@
  * 此后 core 那边连挪一个文件都是破坏性变更，而且**发布出去根本跑不起来**：
  * `@core` 只存在于测试解析器里，产物里没有这条别名。
  *
- * 顺带钉住第二件事：本包发布时只依赖 `@topos/core` 一个包。
+ * 顺带钉住第二件事：本包的 Node 运行时只依赖 core、技能资产包与统一插件注册 API。
+ * `src/surface/` 是浏览器入口，依赖 React、UI API 与组件库；它由独立 Vite 产物封装，
+ * 不进入 Node 运行时这把尺子，但仍受上面那条 `@core` 全树扫描约束。
  */
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -16,15 +18,20 @@ import { describe, expect, it } from 'vitest';
 
 const srcDir = path.join(process.cwd(), 'src');
 
-async function sources(): Promise<readonly string[]> {
-  const found: string[] = [];
+interface SourceFile {
+  readonly file: string;
+  readonly text: string;
+}
+
+async function sources(): Promise<readonly SourceFile[]> {
+  const found: SourceFile[] = [];
   const walk = async (dir: string): Promise<void> => {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         await walk(full);
-      } else if (entry.name.endsWith('.ts')) {
-        found.push(await readFile(full, 'utf8'));
+      } else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) {
+        found.push({ file: full, text: await readFile(full, 'utf8') });
       }
     }
   };
@@ -37,21 +44,25 @@ describe('产线代码的 import 面', () => {
     const files = await sources();
     // 防空头支票：真的扫到了文件，否则下面那条恒真。
     expect(files.length).toBeGreaterThan(8);
-    expect(files.filter((text) => text.includes("from '@core"))).toEqual([]);
+    expect(files.filter(({ text }) => text.includes("from '@core"))).toEqual([]);
   });
 
-  it('非相对 import 只有 core 的三个入口与 node 内置——不悄悄长出第三方依赖', async () => {
-    const specifiers = (await sources()).flatMap((text) =>
-      [...text.matchAll(/from\s+'([^']+)'/g)].map((match) => match[1] ?? ''),
-    );
+  it('非相对 import 只有 core 与插件 API 的公开入口及 node 内置——不长出第三方依赖', async () => {
+    const specifiers = (await sources())
+      .filter(({ file }) => !file.includes(`${path.sep}surface${path.sep}`))
+      .flatMap(({ text }) =>
+        [...text.matchAll(/from\s+'([^']+)'/g)].map((match) => match[1] ?? ''),
+      );
     const external = [...new Set(specifiers.filter((name) => !name.startsWith('.')))];
 
     expect(external.sort()).toEqual([
       '@topos/core',
       '@topos/core/extension',
-      '@topos/core/protocol',
+      '@topos/core/plugin-control',
       '@topos/core/tool-guard',
+      '@topos/plugin-node-api',
       'node:child_process',
+      'node:crypto',
       'node:fs',
       'node:fs/promises',
       'node:module',

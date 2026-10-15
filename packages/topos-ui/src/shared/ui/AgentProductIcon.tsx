@@ -18,7 +18,7 @@ export function agentProductProviderOf(provider: string): AgentProductProvider |
 
 /**
  * Gemini 那份图形与外部 Agent 配置页用的是**同一份资源**（`topos-app` 的
- * `provider-icons.ts`，来源与许可见 `public/licenses/external-agent-icons.txt`，
+ * `provider-icons.ts`，来源与许可见 `public/licenses/agent-product-icons.txt`，
  * 随应用分发）。那边存的是 data URI，这边要的是能跟着主题走的内联 SVG，因此形状照抄、
  * 不另找一份——两份不同来源的品牌图会在同一个界面上并排出现，而没有人说得清为什么。
  *

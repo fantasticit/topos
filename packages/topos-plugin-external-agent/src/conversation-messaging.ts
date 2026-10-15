@@ -9,6 +9,7 @@ import { TaskAdmissionDenied, type TaskAdmissionGuard } from './task-repository.
 import { handoffReferences, type HandoffReferences } from './handoff-references.js';
 import { conversationParticipants, participantAuthorized } from './conversation-participants.js';
 import { COLLABORATION_INSTRUCTIONS } from './message-tools.js';
+import { EXTERNAL_MESSAGE_EVENT, externalMessageSessionEvent } from './session-events.js';
 import type { ExternalManager } from './task-manager.js';
 import type { AuthorizeTask, ExternalTask, TaskInstruction } from './task-types.js';
 import type { MessageBridgeFactory, MessageToolHandler } from './message-tools.js';
@@ -147,7 +148,7 @@ async function publishMessage(
     const prior = (await session.log.records()).find(
       ({ value }) =>
         value.type === 'extension' &&
-        value.extType === 'topos.external-agent.message' &&
+        value.extType === EXTERNAL_MESSAGE_EVENT &&
         value.payload.key === key,
     );
     if (prior) {
@@ -158,11 +159,8 @@ async function publishMessage(
     }
     await assertActive();
     const result = await session.log.append([
-      {
-        type: 'extension',
-        extType: 'topos.external-agent.message',
-        at: Date.now(),
-        payload: {
+      externalMessageSessionEvent(
+        {
           key,
           taskId: task.id,
           instructionId: instruction.id,
@@ -172,7 +170,8 @@ async function publishMessage(
           done: true,
           text,
         },
-      },
+        Date.now(),
+      ),
     ]);
     options.published?.(task, { id: key, text });
     return { published: true, messageId: `${result.from}:0` };

@@ -71,7 +71,7 @@ function endpointFailure(error: unknown): ToolResult {
   return toolFailure(
     'command-failed',
     `图像理解模型这次没给出结果：${reason}。这是端点那一侧的事，换一个路径重试没有用；` +
-      '要么让用户打开「插件」页的「插件」页签，在「能力」一组的「图像理解」中确认所选的模型档案，' +
+      '要么让用户打开「插件」页的「插件」页签，在「内置插件」一组的「图像理解」中确认所选的模型档案，' +
       '要么改用别的办法拿到这张图里的信息。',
   );
 }
@@ -80,6 +80,7 @@ function endpointFailure(error: unknown): ToolResult {
 export function createDescribeTool(describe: ImageUnderstandingPort['describe']): Tool {
   return {
     name: NAME,
+    uiPresentation: { title: '理解图像', tone: 'rose', icon: 'image' },
     description: DESCRIPTION,
     inputSchema: SCHEMA,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {

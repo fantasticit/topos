@@ -1,0 +1,10 @@
+import { type SummonCatalog } from '@/features/launchpad/model/summon-catalog.js';
+import { type SessionScope } from '@/features/launchpad/model/summon-scope.js';
+import type { SummonRef } from '@topos/core/protocol';
+
+export interface LaunchpadService {
+  readonly listSummonable: (scope: { readonly workspaceId: string }) => Promise<SummonCatalog>;
+  readonly currentSummon: (scope: SessionScope) => Promise<SummonRef | null>;
+  readonly selectSummon: (input: SessionScope & { readonly ref: SummonRef }) => Promise<void>;
+  readonly clearSummon: (scope: SessionScope) => Promise<void>;
+}

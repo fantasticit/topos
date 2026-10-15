@@ -1,11 +1,11 @@
-import { createSkillCatalogService } from '@/features/skill-catalog/data/skill-catalog-service.js';
+import { createLaunchpadService } from '@/features/launchpad/data/launchpad-service.js';
 import { useMemo } from 'react';
 /**
  * **落盘那个效应不许自己转起来。**
  *
  * ## 这份用例搬过一次家，搬家本身是那条修复的一部分
  *
- * 它原来钉在 `useTeamPicker` 上（`team-flush-spin.test.tsx`）。界面上「这一段带着谁」
+ * 它原来钉在旧的小队选择器上。界面上「这一段带着谁」
  * 此前有**两份互不通知的缓存**——团队那一份与召唤那一份读的是宿主同一个字段，
  * 而漂移的现象是「芯片说带着甲，`/` 里标着当前是乙」，两边都零报错。两份并作一份
  * （只剩 `useSummon`）之后，这条不变式的主人也跟着换了：**选一个团队就是召唤一个
@@ -32,7 +32,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { useSummon } from '@/features/skill-catalog/application/use-summon.js';
+import { useSummon } from '@/features/launchpad/application/use-summon.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 import { createFakeHost } from '../../fake-host.js';
@@ -57,10 +57,15 @@ function rejectingHost(current: string | null): HostParts {
       async call(method: string, params?: Record<string, unknown>): Promise<unknown> {
         calls.push({ method, params });
         if (method === 'summon.list') {
-          return { experts: [], teams: [{ kind: 'team', id: 'alpha', lead: 'lead' }] };
+          return {
+            experts: [],
+            groups: [{ provider: '@fixture/roster', id: 'alpha', lead: 'lead' }],
+          };
         }
         if (method === 'summon.current') {
-          return { summoned: current === null ? null : { kind: 'team', id: current } };
+          return {
+            summoned: current === null ? null : { provider: '@fixture/roster', id: current },
+          };
         }
         if (method === 'summon.select') {
           throw new Error('SUMMON_NOT_FOUND');
@@ -82,7 +87,10 @@ function stuckHost(): HostParts {
       async call(method: string, params?: Record<string, unknown>): Promise<unknown> {
         calls.push({ method, params });
         if (method === 'summon.list') {
-          return { experts: [], teams: [{ kind: 'team', id: 'alpha', lead: 'lead' }] };
+          return {
+            experts: [],
+            groups: [{ provider: '@fixture/roster', id: 'alpha', lead: 'lead' }],
+          };
         }
         if (method === 'summon.current') {
           return { summoned: null };
@@ -98,7 +106,7 @@ function stuckHost(): HostParts {
 
 interface Seen {
   errors: number;
-  team: string | null;
+  picked: string | null;
   pick: (name: string | null) => void;
 }
 
@@ -110,7 +118,7 @@ interface Seen {
 function Harness(props: { bridge: HostBridge; sessionId: string | null; seen: Seen }) {
   const [, setErrors] = useState(0);
   const port = useSummon({
-    service: useMemo(() => createSkillCatalogService(props.bridge), [props.bridge]),
+    service: useMemo(() => createLaunchpadService(props.bridge), [props.bridge]),
     workspaceId: 'w1',
     sessionId: props.sessionId,
     onError: () => {
@@ -118,13 +126,13 @@ function Harness(props: { bridge: HostBridge; sessionId: string | null; seen: Se
       setErrors((count) => count + 1);
     },
   });
-  props.seen.team = port.summoned?.id ?? null;
+  props.seen.picked = port.summoned?.id ?? null;
   props.seen.pick = (name) => {
     if (name === null) {
       port.onClear?.();
       return;
     }
-    port.onSummon?.({ kind: 'team', id: name });
+    port.onSummon?.({ provider: '@fixture/roster', id: name });
   };
   return null;
 }
@@ -143,7 +151,7 @@ function selectsOf(host: HostParts): readonly unknown[] {
 }
 
 function newSeen(): Seen {
-  return { errors: 0, team: null, pick: () => undefined };
+  return { errors: 0, picked: null, pick: () => undefined };
 }
 
 describe('会话建出来之后把选好的那一位落下去', () => {
@@ -202,6 +210,6 @@ describe('会话建出来之后把选好的那一位落下去', () => {
     await pump(20);
 
     expect(seen.errors).toBe(1);
-    expect(seen.team).toBe('alpha');
+    expect(seen.picked).toBe('alpha');
   });
 });

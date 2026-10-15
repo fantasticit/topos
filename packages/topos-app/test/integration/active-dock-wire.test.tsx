@@ -8,21 +8,21 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
-import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
-import type { ServerFrame, WorkItemView } from '@topos/core/protocol';
+import type { ServerFrame } from '@topos/core/protocol';
+import { pluginEventType } from '@topos/plugin-contract';
 
 import { createFakeHost } from '../fake-host.js';
+import {
+  activityDisplayOf,
+  activityRows,
+  FIXTURE_OWNER,
+  fixtureAnchorOf,
+} from '../fixtures/plugin-activity.js';
 
 afterEach(cleanup);
 
-const runningTask: GuiRow = {
-  id: 'task-1',
-  kind: 'task',
-  seq: 1,
-  frozen: false,
-  preview: '注册插件',
-  status: 'in_progress',
-};
+const running = activityRows([{ key: 'item:a', status: 'running' }]);
+const settled = activityRows([{ key: 'item:a', status: 'done' }]);
 
 function openInspector(): void {
   fireEvent.click(document.querySelector('[data-inspector-toggle]') as HTMLElement);
@@ -33,13 +33,12 @@ describe('活跃条目浮坞接进对话页', () => {
     render(
       <App
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
-        transcript={{ lastSeq: 1, seen: new Set<string>(), rows: [runningTask] }}
+        transcript={{ lastSeq: 1, seen: new Set<string>(), rows: running }}
       />,
     );
     openInspector();
     expect(document.querySelector('[data-active-dock], [data-active-dock-badge]')).not.toBeNull();
     expect(document.querySelector('[data-active-dock-badge]')).toBeNull();
-    expect(document.querySelector('[data-team-activity-badge]')).toBeNull();
   });
 
   it('转录页没有活跃条目时不出现面板', () => {
@@ -49,7 +48,7 @@ describe('活跃条目浮坞接进对话页', () => {
         transcript={{
           lastSeq: 1,
           seen: new Set<string>(),
-          rows: [{ ...runningTask, status: 'completed' }],
+          rows: settled,
         }}
       />,
     );
@@ -60,8 +59,8 @@ describe('活跃条目浮坞接进对话页', () => {
   it('不在转录页时不出现面板，哪怕转录里有活跃条目', () => {
     render(
       <App
-        initial={{ ...initialState(), route: 'library', currentSessionId: 'a' }}
-        transcript={{ lastSeq: 1, seen: new Set<string>(), rows: [runningTask] }}
+        initial={{ ...initialState(), route: 'files-page', currentSessionId: 'a' }}
+        transcript={{ lastSeq: 1, seen: new Set<string>(), rows: running }}
       />,
     );
     expect(document.querySelector('[data-active-dock], [data-active-dock-badge]')).toBeNull();
@@ -69,23 +68,19 @@ describe('活跃条目浮坞接进对话页', () => {
 });
 
 /**
- * **半条 Wire 的另一半。** `work-tree.ts` + `LiveState.workTrees` 落地那一轮如实记着
- * 「写侧接线是真的，读侧还没有消费者」——这一条就是那个消费者，它走的是整条真通路：
- * 宿主发一帧 `work.delta` → `applyEnvelope` 折进 `workTrees` → `App` 取当前会话那棵
- * → `AppShell` → `ActiveDock`。
- *
- * 判据刻意落在**这条会话一行都没建过的那一项**上：`resetRows` 明写没见过的项不建行，
- * 所以它在 `TranscriptState.rows` 里一定没有。它出现在面板上，就证明面板吃的确实是
- * 工作项树，而不是渲染流——**对一个只接了 `rows` 的实现，这条当场红**。
+ * **整条真通路**：宿主发一帧命名空间扩展帧（线上原形 `{ type, display }`）→ `applyEnvelope`
+ * 折进当前会话的转录 → `App` → `AppShell` → `ActiveDock`。owner 由平台从事件类型解析；
+ * 同 (owner, key) 后到的帧原位替换，最新描述符是终态时那一行离开面板。
  */
-function baselineFrame(items: readonly WorkItemView[]): ServerFrame {
+function activityFrame(seq: number, status: string): ServerFrame {
+  const type = pluginEventType(FIXTURE_OWNER, 'activity');
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
-    seq: 1,
-    ts: 1,
+    seq,
+    ts: seq,
     kind: 'event',
-    event: { type: 'work.delta', reset: true, added: items },
+    event: { type, display: activityDisplayOf({ key: 'item:w-9', status }) },
   } as unknown as ServerFrame;
 }
 
@@ -126,8 +121,8 @@ async function waitUntil(predicate: () => boolean): Promise<void> {
   }
 }
 
-describe('活动面板接的是工作项树', () => {
-  it('工作区基线不作为当前活动，当前会话实际推进后才显示', async () => {
+describe('活动面板接的是插件活动描述符', () => {
+  it('宿主推来的活动帧进面板；后到的终态帧把它撤下', async () => {
     // jsdom 缺省视口（1024）窄于面板的折叠断点，那时面板收成一枚徽章、一行都不渲染。
     Object.defineProperty(window, 'innerWidth', {
       writable: true,
@@ -143,49 +138,17 @@ describe('活动面板接的是工作项树', () => {
     );
     await waitUntil(() => document.querySelector('[data-onboarding]') === null);
     openInspector();
+    const row = `[data-dock-row="${fixtureAnchorOf('item:w-9')}"]`;
+    expect(document.querySelector(row)).toBeNull();
+
     await act(async () => {
-      host.emit({
-        type: 'frame',
-        sessionId: 'a',
-        frame: baselineFrame([
-          {
-            id: 'w-9',
-            title: '整理上一轮的结论',
-            status: 'in_progress',
-            scope: 'workspace',
-            assignee: 'self',
-          },
-        ]),
-      });
+      host.emit({ type: 'frame', sessionId: 'a', frame: activityFrame(1, 'blocked') });
     });
-    // 仅同步工作区基线，不代表这条对话参与了该任务。
-    expect(document.querySelector('[data-dock-target="task-w-9"]')).toBeNull();
-    expect(document.querySelector('[data-dock-row="task-w-9"]')).toBeNull();
+    expect(document.querySelector(row)).not.toBeNull();
+
     await act(async () => {
-      host.emit({
-        type: 'frame',
-        sessionId: 'a',
-        frame: {
-          v: 1,
-          runId: 'r1',
-          seq: 2,
-          ts: 2,
-          kind: 'event',
-          event: {
-            type: 'work.delta',
-            changed: [
-              {
-                id: 'w-9',
-                title: '整理上一轮的结论',
-                status: 'blocked',
-                scope: 'workspace',
-                assignee: 'self',
-              },
-            ],
-          },
-        } as unknown as ServerFrame,
-      });
+      host.emit({ type: 'frame', sessionId: 'a', frame: activityFrame(2, 'done') });
     });
-    expect(document.querySelector('[data-dock-row="task-w-9"]')).not.toBeNull();
+    expect(document.querySelector(row)).toBeNull();
   });
 });

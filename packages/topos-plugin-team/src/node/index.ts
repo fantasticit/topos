@@ -5,10 +5,16 @@
  * （解析、编排权、黑板、成员执行体），这一半碰盘。分开之后，一个把团队配置存在
  * 别处（数据库、远端）的宿主可以只引主入口，自己实现 `TeamSource`。
  *
- * 目录布局（`<ws>/teams/<name>/TEAM.md`）仍由 `@topos/core` 的 `WorkspacePaths.teams`
- * 给出——那是运行时的地基，本插件没装的时候那条路径照样存在，宿主的资产面读的就是它。
+ * 目录布局（`<ws>/teams/<name>/TEAM.md`）由本插件经 `WorkspacePaths.dataDir` 自己算（`teamsDirOf`），
+ * core 的工作区布局不再认识团队。
  */
-export { createNodeTeamSource, TEAM_FILE_NAME, type NodeTeamSourceOptions } from './source.js';
+export {
+  createNodeTeamSource,
+  TEAM_FILE_NAME,
+  TEAMS_DATA_DIR,
+  teamsDirOf,
+  type NodeTeamSourceOptions,
+} from './source.js';
 export {
   createNodeAgentProfileSource,
   type AgentProfileSource,

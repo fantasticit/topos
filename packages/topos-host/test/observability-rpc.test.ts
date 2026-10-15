@@ -9,7 +9,7 @@ import path from 'node:path';
 
 import { openSessionLog, SYSTEM_CONFIG_KEY } from '@topos/core';
 import type { SessionEvent } from '@topos/core';
-import type { RunDetail, SessionStats } from '@topos/core/observability';
+import type { SessionStats } from '@topos/core/observability';
 import type { DoctorFacts } from '@topos/doctor';
 import { describe, expect, it } from 'vitest';
 
@@ -303,7 +303,7 @@ function countWorkspaceOf(host: ToposHost): {
  *
  * 墙钟这一层在并行环境里注定不稳：本机单独跑 75ms，根目录 `pnpm test` 六包并行下
  * 实测 1228ms——**差十六倍，任何"留几倍冗余"的预算都吃不住**。本仓为同一个病付过
- * 一次学费（`topos-team-runtime/handoff.md` 里 app 的 `testTimeout` 从 5s 抬到 20s，
+ * 一次学费（一份历史 handoff 里 app 的 `testTimeout` 从 5s 抬到 20s，
  * 而那份 handoff 自己写着「没治本」）。
  *
  * 而这条用例真正要防的东西是**操作次数**：多一趟全扫、每个会话重开一次工作区。
@@ -382,7 +382,7 @@ describe('doctor.check', () => {
    * 不是这里另写一个字面量——自检说达标而运行时按另一档装工具，是最能误导人的
    * 那种不一致，且没有任何东西会报错。
    */
-  it('没配模型时端点缺项逐项报出来，技能与沙箱档位照样有结论', async () => {
+  it('没配模型时端点缺项逐项报出来，插件诊断与沙箱档位照样有结论', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
 
@@ -398,8 +398,8 @@ describe('doctor.check', () => {
         endpointSources: facts.endpoint.sources.baseUrl,
         workspaceSource: facts.endpoint.sources.workspaceId,
         required: facts.sandbox.required,
-        skillsDiscovered: facts.skills.discovered,
-        hasSkills: facts.skills.names.length > 0,
+        diagnosticCount: facts.diagnostics.length,
+        diagnosticsHaveStatus: facts.diagnostics.every((item) => item.status.length > 0),
       }).toEqual({
         configured: false,
         // 凭据不进这张单子：本地端点不校验它，缺它不算「这台机器跑不了模型」。
@@ -408,8 +408,8 @@ describe('doctor.check', () => {
         endpointSources: 'default',
         workspaceSource: 'file',
         required: 'partial',
-        skillsDiscovered: true,
-        hasSkills: true,
+        diagnosticCount: 0,
+        diagnosticsHaveStatus: true,
       });
     });
   });
@@ -502,85 +502,10 @@ describe('doctor.check', () => {
 });
 
 describe('run.inspect', () => {
-  /**
-   * **子会话的日志由宿主读进来，否则「含派出去的」那个数字是假的**（design D4）。
-   *
-   * 派了子代理的那一轮，大头全在子会话里；`inspectRun` 不碰 IO，所以「把
-   * `--sub-` / `--member-` 那些日志找出来读上」是这一层非做不可的活。递归也要做：
-   * 子代理自己又派出去的那一层同样烧了 token。
+  /*
+   * 「递归汇总派生会话的 token、自己烧的与含派出去的分开给」依赖真实插件登记的派生会话记号，
+   * 硬切 C5 后搬进验收包（`plugin-acceptance/test/host/derived-session-wire.test.ts`）。
    */
-  it('递归汇总子代理与成员的 token，自己烧的与含派出去的分开给', async () => {
-    await withHost(async (host) => {
-      await openWorkspace(host);
-      const parent = [
-        ...runEvents('r1', 0, usageOf(100, 10)).slice(0, -1),
-        {
-          type: 'subagent.report',
-          text: '做完了',
-          subagentId: 'a1',
-          status: 'completed',
-          expert: 'researcher',
-        },
-        { type: 'run.settled', runId: 'r1', status: 'ok', usage: usageOf(100, 10), steps: 2 },
-      ] as const satisfies readonly SessionEvent[];
-      await writeSession(host, 'w1', 's1', parent);
-      await writeSession(host, 'w1', 's1--sub-a1', runEvents('r2', 0, usageOf(200, 20)));
-      await writeSession(host, 'w1', 's1--sub-a1--sub-a2', runEvents('r3', 0, usageOf(400, 40)));
-      await writeSession(host, 'w1', 's1--member-writer.k1', runEvents('r4', 0, usageOf(800, 80)));
-      /*
-       * **成员自己又派了个子代理。** 这一条不是凑数：孙子辈挂在成员底下时，父日志里
-       * 没有任何东西指向它（成员那一路本来就只能按调用方担保归属），于是 core 那边
-       * 的「声明了 `subagentId` 就必须被报告过」这道过滤**够不着它**。
-       *
-       * 换句话说，「只认直接孩子」这条判定在别的形状上都被 core 顺手兜住了，只有
-       * 这一条能真的把它测出来：判定一松，这 1600 会既算进成员那一支、又平铺成
-       * `s1` 的孩子算第二遍。
-       */
-      await writeSession(
-        host,
-        'w1',
-        's1--member-writer.k1--sub-a3',
-        runEvents('r5', 0, usageOf(1_600, 160)),
-      );
-
-      const detail = resultOf<RunDetail>(
-        await dispatchControl(host, {
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'run.inspect',
-          params: { sessionId: 's1', runId: 'r1' },
-        }),
-      );
-
-      expect({
-        ownInput: detail.ownTokens?.inputTokens,
-        // 100 + (200 + 400) + (800 + 1600)：孙子辈与成员都算进来，少读一层就少一截。
-        totalInput: detail.totalTokens?.inputTokens,
-        childIds: detail.children.map((child) => child.sessionId).sort(),
-        // 报告里点了 `a1`，所以那一支是**精确**归属；成员那一路父日志里没有链接。
-        attributions: detail.children.map((child) => child.attribution).sort(),
-        // 孙子辈挂在各自的父亲底下，不是平铺成 `s1` 的孩子——平铺会让它被汇总两次。
-        grandchildren: detail.children
-          .flatMap((child) => child.children.map((one) => one.sessionId))
-          .sort(),
-        subTotal: detail.children.find((child) => child.subagentId === 'a1')?.totalTokens
-          ?.inputTokens,
-        toolNames: detail.toolCalls.map((call) => call.name),
-        turns: detail.turns,
-        warnings: detail.warnings.map((warning) => warning.issue),
-      }).toEqual({
-        ownInput: 100,
-        totalInput: 3_100,
-        childIds: ['s1--member-writer.k1', 's1--sub-a1'],
-        attributions: ['caller', 'report'],
-        grandchildren: ['s1--member-writer.k1--sub-a3', 's1--sub-a1--sub-a2'],
-        subTotal: 600,
-        toolNames: ['Read'],
-        turns: 1,
-        warnings: [],
-      });
-    });
-  });
 
   /**
    * **「日志坏了」不是「没有这次运行」。**

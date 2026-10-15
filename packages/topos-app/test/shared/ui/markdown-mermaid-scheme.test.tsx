@@ -10,7 +10,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 const themes = vi.hoisted(() => [] as string[]);
 
-vi.mock('@/shared/ui/lazy-mermaid-plugin.js', () => ({
+vi.mock('@topos/ui/shared/ui/lazy-mermaid-plugin.js', () => ({
   createLazyMermaidPlugin: () => ({
     name: 'mermaid',
     type: 'diagram',

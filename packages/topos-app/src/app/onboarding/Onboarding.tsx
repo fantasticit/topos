@@ -11,6 +11,10 @@ import {
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { canPickFolderPath, pickFolderPath } from '../../platform/desktop/pick-folder.js';
 import {
+  CORE_MODEL_PURPOSE_OPTIONS,
+  type ModelPurposeOption,
+} from '@/features/models/model/index.js';
+import {
   ONBOARDING_STEPS,
   missingSteps,
   skippableOf,
@@ -33,13 +37,13 @@ import styles from './onboarding.module.css';
  * 下次开机又是一整屏引导挡在前面，唯一出口还是「跳过」——永远如此。
  */
 export function Onboarding(props: {
-  onExternalAgent?: (() => void) | undefined;
   displayName?: string | undefined;
   nameSkipped?: boolean | undefined;
   workspaces: readonly ListedWorkspace[];
   models: readonly ListedModel[];
   currentModelId: string | null;
   modelChannels: readonly ListedModelChannel[];
+  modelPurposeOptions?: readonly ModelPurposeOption[] | undefined;
   onSaveName: (displayName: string) => void;
   /** 「先跳过」。**要落盘**——它与"填了个名字"一样是用户的一次表态。 */
   onSkipName: () => void;
@@ -74,14 +78,12 @@ export function Onboarding(props: {
             onSaveName={props.onSaveName}
             onCreateWorkspace={props.onCreateWorkspace}
             modelChannels={props.modelChannels}
+            modelPurposeOptions={props.modelPurposeOptions ?? CORE_MODEL_PURPOSE_OPTIONS}
             onModelAction={props.onModelAction}
             models={props.models}
             currentModelId={props.currentModelId}
           />
         </div>
-        {step === 'model' && props.onExternalAgent ? (
-          <Button onClick={props.onExternalAgent}>使用 Agent 运行时</Button>
-        ) : null}
         {skippableOf(step) ? (
           <Button
             type="text"
@@ -167,6 +169,7 @@ function StepBody(props: {
   models: readonly ListedModel[];
   currentModelId: string | null;
   modelChannels: readonly ListedModelChannel[];
+  modelPurposeOptions: readonly ModelPurposeOption[];
   onSaveName: (displayName: string) => void;
   onCreateWorkspace: (workspaceId: string, root?: string) => void;
   onModelAction: (method: string, params: Record<string, unknown>) => Promise<unknown>;
@@ -187,6 +190,7 @@ function StepBody(props: {
         models={props.models}
         currentModelId={props.currentModelId}
         channels={props.modelChannels}
+        purposeOptions={props.modelPurposeOptions}
         onModelAction={props.onModelAction}
       />
     </div>

@@ -1,7 +1,6 @@
 import { Button, Popover } from 'antd';
 import type { ReactNode } from 'react';
 import {
-  Books,
   CaretDown,
   ChatCircleDots,
   Check,
@@ -38,19 +37,24 @@ import nav from './nav-item.module.css';
 import { TaskCountsLabel, TaskListEmpty } from './SidebarTaskLabel.js';
 import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
 import { SidebarTooltip } from './SidebarTooltip.js';
+import { SidebarPluginNavigation } from './SidebarPluginNavigation.js';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
-  library: Books,
   catalog: SquaresFour,
 };
 
 const NAV_LABELS: Record<PrimaryNavId, string> = {
-  library: '我的文件',
   catalog: '插件',
 };
 
 export function AppSidebar(props: {
-  readonly additionalNav?: readonly { id: MainRoute; title: string; icon: ReactNode }[];
+  readonly additionalNav?: readonly {
+    id: MainRoute;
+    title: string;
+    icon: ReactNode;
+    /** 进侧栏一级；缺省进入动态「更多」菜单。 */
+    primary?: boolean;
+  }[];
   /**
    * **宿主首轮拉取还没回话。**
    *
@@ -92,6 +96,14 @@ export function AppSidebar(props: {
   const collapsed = state.sidebarCollapsed;
   const loading = props.loading === true;
   const newTaskShortcut = shortcutLabel(state.appShortcuts.newTask);
+  const primaryPluginNav = useMemo(
+    () => (props.additionalNav ?? []).filter((item) => item.primary === true),
+    [props.additionalNav],
+  );
+  const overflowPluginNav = useMemo(
+    () => (props.additionalNav ?? []).filter((item) => item.primary !== true),
+    [props.additionalNav],
+  );
   /*
    * **侧栏只按状态筛，按名字找去命令面板。**
    *
@@ -156,6 +168,12 @@ export function AppSidebar(props: {
                 {collapsed ? undefined : '新建任务'}
               </Button>
             </SidebarTooltip>
+            <SidebarPluginNavigation
+              items={primaryPluginNav}
+              activeRoute={state.route}
+              collapsed={collapsed}
+              onSelect={(route) => dispatch({ type: 'route', route })}
+            />
             {PRIMARY_NAV.map((id) => (
               <NavButton
                 key={id}
@@ -170,31 +188,12 @@ export function AppSidebar(props: {
                 }}
               />
             ))}
-            {Boolean(props.additionalNav?.length) && (
-              <div
-                className={styles.pluginNav}
-                role="group"
-                aria-label="插件扩展"
-                data-nav-group="plugins"
-                data-collapsed={String(collapsed)}
-              >
-                {(props.additionalNav ?? []).map((surface) => (
-                  <SidebarTooltip active={collapsed} title={surface.title} key={surface.id}>
-                    <Button
-                      type="text"
-                      className={nav.item ?? ''}
-                      data-nav-route={surface.id}
-                      data-active={String(state.route === surface.id)}
-                      aria-label={surface.title}
-                      icon={surface.icon}
-                      onClick={() => dispatch({ type: 'route', route: surface.id })}
-                    >
-                      {collapsed ? undefined : surface.title}
-                    </Button>
-                  </SidebarTooltip>
-                ))}
-              </div>
-            )}
+            <SidebarPluginNavigation
+              items={overflowPluginNav}
+              activeRoute={state.route}
+              collapsed={collapsed}
+              onSelect={(route) => dispatch({ type: 'route', route })}
+            />
             {/*
              * **折起来时，任务列表得有个够得着的入口。**
              *
@@ -382,7 +381,11 @@ export function AppSidebar(props: {
             <SidebarTooltip active={collapsed} title="设置">
               <Button
                 type="text"
+                htmlType="button"
+                block={!collapsed}
+                className={nav.item ?? ''}
                 data-open-settings="true"
+                data-active={String(state.route === 'settings')}
                 aria-label="设置"
                 icon={
                   <GearSix size={16} weight={state.route === 'settings' ? 'fill' : 'regular'} />
@@ -464,20 +467,6 @@ function selectWorkspaceSession(
 }
 
 function navActive(id: PrimaryNavId, route: MainRoute): boolean {
-  /*
-   * **「插件」这一格认四个路由**：它自己那个、停在技能档的那个（`skills`），外加
-   * 两个旧的——`expert-skills` 与 `workflows` 现在也都落在这一页上
-   * （`topos-agent-ia` 第 4 步）。落在这一页上就该亮这一格，否则用户会看到一页
-   * 内容、而侧栏上一个亮的都没有。
-   */
-  if (id === 'catalog') {
-    return (
-      route === 'connectors' ||
-      route === 'skills' ||
-      route === 'expert-skills' ||
-      route === 'workflows'
-    );
-  }
   return routeForNav(id) === route;
 }
 

@@ -48,13 +48,13 @@ export interface AutomationPort extends AutomationHostPort {
    * 「定时任务」这一块**被用户停用了**。
    *
    * 缺席不等于"开着"，而是**这一层还不敢下结论**：能力块那张表是空的时候（还没连上
-   * 宿主、或宿主老得不回 `capability.list`）说不出这一块是开是关，而"已停用"是一句
+   * 宿主、或宿主老得不回开关表）说不出这一块是开是关，而"已停用"是一句
    * 用户去插件页一看就能证伪的话。只有那张表里真有这一行、且它是关的，这一格才为真。
    */
   readonly capabilityDisabled?: boolean;
 }
 
-/** 能力块表里这一块的标识。与 `host-capabilities.ts` 那一格、`LABELS` 那一行同一个键。 */
+/** 开关表里这一块的标识：本插件清单的 `capability.key`。 */
 const AUTOMATION_CAPABILITY = 'automation';
 
 const messageOf = (error: unknown): string =>
@@ -78,7 +78,7 @@ interface EditingState {
 const sameSummon = (left: SummonRef | null, right: SummonRef | null): boolean =>
   left === null || right === null
     ? left === right
-    : left.kind === right.kind && left.id === right.id;
+    : left.provider === right.provider && left.id === right.id;
 
 /** 两份草稿是不是一模一样。逐格比，**不比引用**——回执那一份是编辑页现造的。 */
 function sameDraft(left: AutomationDraft, right: AutomationDraft): boolean {
@@ -416,12 +416,12 @@ export function useAutomation(
  * ```
  *
  * 这一行本身够判"开着"，**不够判"关着"**：空表有两种来路（还没连上宿主、宿主老得不回
- * `capability.list`），两种都不是"用户关掉了它"。把它们一并读成停用，界面会在开场那一帧
+ * 开关表），两种都不是"用户关掉了它"。把它们一并读成停用，界面会在开场那一帧
  * 对一个什么都没做的用户宣布他停用了这一块——而他去插件页一看，那一格明明开着。
  *
  * MCP 那一侧不必分这两档：它关着时整块管理端口缺席，而"缺席"本来就同时覆盖"没连上"。
- * 这一页不一样——它关着时**照样列得出已建的任务**（`host-capabilities.ts` 那一格明写
- * 这一条），因此屏幕上要多出的是一句话，而一句话必须是真的。
+ * 这一页不一样——它关着时**照样列得出已建的任务**（本插件清单不声明 `pinnedReason`，
+ * 停用只停调度），因此屏幕上要多出的是一句话，而一句话必须是真的。
  */
 function disabledOf(capabilities: readonly CapabilityRow[]): boolean {
   const enabled = capabilities.some(

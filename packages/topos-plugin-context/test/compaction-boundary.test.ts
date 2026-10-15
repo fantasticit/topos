@@ -8,13 +8,12 @@
 import { describe, expect, it } from 'vitest';
 
 /*
- * **引本包的入口**：`compaction.summary` 的投影规则由 `src/register.ts` 的 import
- * 副作用装上。只引下面那几个模块的话，摘要照样落盘，而"重放出来的历史"会全是空的
- * ——那正是外置之后第一个被逮到的形态。
+ * 摘要事件的模型判定内联封存在事件里（`events.ts`），不再需要在测试宿主上登记投影规则：
+ * 平台派生历史只认那条通用 `replace`。
  */
-import '@/index';
 
 import { resolveMaskBoundary } from '@/boundary';
+import { compactionSummaryEvent } from '@/events';
 import { deriveMessages, type ModelHistory } from '@core/session/derive';
 import type { SessionEvent } from '@core/session/types';
 import type { StoredRecord } from '@core/store/types';
@@ -46,11 +45,10 @@ function afterCompaction(events: readonly SessionEvent[], throughSeq: number): M
     ...recorded(events),
     {
       seq: events.length + 1,
-      value: {
-        type: 'compaction.summary',
-        summary: '摘要',
+      value: compactionSummaryEvent({
+        text: '摘要',
         replacesThroughSeq: throughSeq,
-      } satisfies SessionEvent,
+      }) satisfies SessionEvent,
     },
   ];
   return deriveMessages('sess-1', records);

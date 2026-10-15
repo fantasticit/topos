@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S-APP-31 消息助理嵌入页面与全局弹层初稿</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { width: 100%; min-height: 100%; margin: 0; background: hsl(var(--workspace-surface)); color: hsl(var(--foreground)); font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+      body[data-scheme='dark'] { color-scheme: dark; }
+      button { font: inherit; color: inherit; }
+      .shell { display: grid; min-height: 100vh; grid-template-columns: 236px minmax(0, 1fr); }
+      .sidebar { padding: 34px 18px; background: hsl(var(--sidebar-surface)); box-shadow: var(--sidebar-edge-shadow); }
+      .brand { margin: 8px 12px 42px; font-size: 22px; font-weight: 720; }
+      .nav { display: grid; gap: 5px; }
+      .nav span { min-height: 42px; padding: 11px 14px; border-radius: 10px; color: hsl(var(--foreground) / .72); }
+      .nav .active { background: hsl(var(--foreground) / .08); color: hsl(var(--foreground)); font-weight: 650; }
+      .page { padding: var(--space-page-title-block) var(--space-page-inline) 48px; }
+      h1 { margin: 0 0 42px; font-size: 25px; }
+      .intro { margin: 0 0 26px; color: hsl(var(--subtle)); }
+      .channels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      .channel { display: grid; min-height: 180px; grid-template-rows: auto 1fr auto; gap: 18px; padding: 22px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); background: var(--surface-content); }
+      .channel-head { display: flex; align-items: center; gap: 12px; }
+      .icon { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 12px; background: hsl(var(--muted)); font-weight: 700; }
+      .channel h2 { margin: 0; font-size: 16px; }
+      .channel p { margin: 0; max-width: 64ch; color: hsl(var(--subtle)); line-height: 1.65; }
+      .manage { justify-self: start; min-height: 36px; padding: 0 14px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); background: hsl(var(--workspace-surface)); }
+      .veil { position: fixed; inset: 0; background: hsl(var(--foreground) / .24); }
+      .modal { position: fixed; top: 50%; left: 50%; display: grid; width: min(920px, calc(100vw - 64px)); max-height: min(760px, calc(100vh - 64px)); translate: -50% -50%; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 20px; background: hsl(var(--workspace-surface)); box-shadow: var(--shadow-lg); }
+      .modal-head { display: flex; min-height: 68px; align-items: center; justify-content: space-between; padding: 0 28px; border-bottom: 1px solid hsl(var(--border)); }
+      .modal-head h2 { margin: 0; font-size: 19px; }
+      .close { display: grid; width: 36px; height: 36px; place-items: center; border: 0; border-radius: var(--radius-control); background: transparent; font-size: 24px; color: hsl(var(--subtle)); }
+      .modal-body { overflow: auto; padding: 26px 28px 34px; }
+      .connection { margin: 0 0 28px; font-weight: 650; }
+      .setting { display: grid; min-height: 74px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px; border-bottom: 1px solid hsl(var(--border)); }
+      .setting strong { display: block; }
+      .setting span { display: block; margin-top: 5px; color: hsl(var(--subtle)); font-size: 13px; }
+      .switch { width: 44px; height: 24px; padding: 3px; border: 0; border-radius: 999px; background: hsl(var(--foreground)); }
+      .switch::after { display: block; width: 18px; height: 18px; margin-left: auto; border-radius: 50%; background: hsl(var(--workspace-surface)); content: ''; }
+      .actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 24px 0; }
+      .action { min-height: 38px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); background: hsl(var(--workspace-surface)); }
+      .danger { color: hsl(var(--danger)); }
+      .note { margin: 8px 0 0; color: hsl(var(--subtle)); font-size: 11px; }
+      @media (max-width: 720px) {
+        .shell { grid-template-columns: 72px minmax(0, 1fr); }
+        .sidebar { padding-inline: 10px; }
+        .brand, .nav span { overflow: hidden; padding-inline: 5px; text-align: center; white-space: nowrap; }
+        .page { padding-inline: 18px; }
+        .channels { grid-template-columns: 1fr; }
+        .modal { width: calc(100vw - 24px); max-height: calc(100vh - 24px); border-radius: 16px; }
+        .modal-head, .modal-body { padding-inline: 18px; }
+        .actions { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar"><div class="brand">小搭</div><div class="nav"><span>新建任务</span><span>插件</span><span class="active">消息助理</span><span>智能体</span></div></aside>
+      <main class="page"><h1>消息助理</h1><p class="intro">连接企业微信、微信或飞书，通过消息交办任务。每个助理保留一个持续对话。</p><div class="channels"><article class="channel"><div class="channel-head"><span class="icon">企</span><h2>企业微信助理</h2></div><p>连接智能机器人，接收来自企业会话的任务。</p><button class="manage">连接</button></article><article class="channel"><div class="channel-head"><span class="icon">微</span><h2>微信助理</h2></div><p>使用已授权的个人账号接收任务与发送消息。</p><button class="manage">管理连接</button></article></div></main>
+    </div>
+    <div class="veil"></div>
+    <dialog class="modal" open aria-label="微信连接设置">
+      <header class="modal-head"><h2>微信</h2><button class="close" aria-label="关闭">×</button></header>
+      <div class="modal-body"><p class="connection">已连接 · topos</p><div class="setting"><div><strong>接收任务</strong><span>暂停后不再接收新任务，正在执行的任务继续运行。</span></div><button class="switch" aria-label="接收任务已开启"></button></div><div class="setting"><div><strong>发送消息</strong><span>恢复发送后，历史未发送消息仍需逐条选择重试。</span></div><button class="switch" aria-label="发送消息已开启"></button></div><div class="actions"><button class="action">重新授权与配置</button><button class="action danger">删除连接</button></div><p class="note">S-APP-31 · v1 · UX 初稿 · 待确认 · 页面不另刷背景；弹层 portal、遮罩、焦点与滚动属于应用文档。</p></div>
+    </dialog>
+  </body>
+</html>

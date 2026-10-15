@@ -3,7 +3,7 @@ import {
   type GuiRow,
   type GuiRowKind,
 } from '@/features/conversation/model/transcript/transcript-types.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import type { FileEntry } from '@/features/file-sources/index.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 
 /** 造一行。默认已定稿——转录里绝大多数行都是历史。 */
@@ -30,24 +30,22 @@ export function pendingOf(ids: readonly string[]): UiSession['pendingRequests'] 
   })) as UiSession['pendingRequests'];
 }
 
-export const MARKDOWN_BODY = `我把转录渲染层过了一遍，**三处**和设计文档对不上。
+export const MARKDOWN_BODY = `我把转录渲染层过了一遍，**两处**和设计文档对不上。
 
 ## 结论
 
-1. \`workflow\` 这一类行**全仓没有产生点**——类型、渲染分支、删除逻辑都在，就是没人造它。
-2. 工具行不带 \`status\`，于是「运行中」只对子代理与任务项生效。
-3. 提示合并只发生在**连续**的同码行之间，中间夹一段正文就会重新计数。
+1. 工具行不带 \`status\`，于是「运行中」只对插件卡与任务项生效。
+2. 提示合并只发生在**连续**的同码行之间，中间夹一段正文就会重新计数。
 
 | 行类型 | 产生点 | 渲染 |
 | --- | --- | --- |
 | \`tool\` | \`upsertTool\` | ProcessCard |
-| \`subagent\` | \`applySubagent\` | ProcessCard |
-| \`workflow\` | 无 | ProcessCard |
+| \`view\` | \`applyForeign\` | PresentationCard |
 
 \`\`\`ts
-// 判据是行，不是相位：子代理跑在别处，父运行早早就收尾了。
-export function subagentFlying(rows: readonly GuiRow[]): boolean {
-  return rows.some((row) => row.kind === 'subagent' && row.status === 'running');
+// 判据是行，不是相位：派出去的执行者跑在别处，父运行早早就收尾了。
+export function activityFlying(rows: readonly GuiRow[]): boolean {
+  return rows.some((row) => row.kind === 'view' && row.status === 'running');
 }
 \`\`\`
 
@@ -57,7 +55,7 @@ $ pnpm -C packages/topos-app test --run transcript
 \`\`\`
 
 \`\`\`json
-{ "kind": "subagent", "status": "running", "expert": "researcher" }
+{ "kind": "view", "status": "running", "avatar": { "seed": "researcher" } }
 \`\`\`
 
 一帧从服务端到卡片要过这几跳：
@@ -93,9 +91,9 @@ sequenceDiagram
 
 细则见 \`openspec/changes/topos-core-foundation/design.md\`。`;
 
-export const THINK_BODY = `用户要的是"所有消息卡片"，那就得先把行的种类数清楚：\`text\` / \`think\` / \`tool\` / \`task\` / \`subagent\` / \`workflow\` / \`request\` / \`notice\` / \`unknown\`，九类。
+export const THINK_BODY = `用户要的是"所有消息卡片"，那就得先看清各类转录行怎样进入通用渲染链。
 
-但九类不等于九张卡：\`task\` 会被 \`groupTasks\` 收成一张清单卡，\`request\` 有挂在工具行下和独立成行两种位置，\`notice\` 按级别分块与行两种形态。真正要审查的是这些**组合**。`;
+行类型不等于卡片数量：\`task\` 会被 \`groupTasks\` 收成一张清单卡，\`request\` 有挂在工具行下和独立成行两种位置，\`notice\` 按级别分块与行两种形态。真正要审查的是这些**组合**。`;
 
 export const BASH_OUTPUT = `$ pnpm -C packages/topos-app test
  RUN  v2.1.9 /Users/dev/topos/packages/topos-app
@@ -109,9 +107,9 @@ export const BASH_OUTPUT = `$ pnpm -C packages/topos-app test
  Test Files  1 failed | 2 passed (3)
       Tests  1 failed | 53 passed (54)`;
 
-export const GREP_OUTPUT = `src/transcript-model.ts:9:  'text' | 'think' | 'tool' | 'task' | 'subagent' | 'workflow' | ...
-src/transcript-model.ts:429:    .filter((row) => row.kind !== 'workflow')
-src/ProcessCard.tsx:97:  if (row.kind === 'workflow') {`;
+export const GREP_OUTPUT = `src/transcript-types.ts:4:export type GuiRowKind =
+src/AppTranscript.tsx:1033:const PROCESS_KINDS = new Set(['think', 'tool']);
+src/ProcessCard.tsx:26:export function ProcessCard(props: {`;
 
 export const READ_OUTPUT = `\`\`\`ts
 export function defaultOpenOf(row: {
@@ -122,9 +120,8 @@ export function defaultOpenOf(row: {
 }
 \`\`\``;
 
-export const SUBAGENT_REPORT = `审完了。**转录层没有致命缺陷**，但有两笔欠账值得记：
+export const AGENT_REPORT = `审完了。**转录层没有致命缺陷**，但有一笔欠账值得记：
 
-- \`workflow\` 行无产生点，那条渲染分支从来没被执行过；
 - 产物卡只挂在**最后一个**助手块上，中途产出的文件在历史里看不见。
 
 详细清单落在 \`review-transcript.md\`。`;
@@ -204,108 +201,24 @@ export const SKILLS: readonly ListedAsset[] = [
   { name: 'no-desc-skill' },
 ];
 
-export const WORKFLOWS: readonly ListedAsset[] = [
-  { name: 'release-check' },
-  { name: 'nightly-audit' },
-  { name: 'broken-template' },
-];
-
-export const LIBRARY: readonly LibraryRow[] = [
+/** 本会话产出的两份文件（通用文件来源条目，owner 是合成插件）。 */
+export const SESSION_FILES: readonly FileEntry[] = [
   {
+    owner: '@preview/files',
     id: 'art-1',
     name: 'review-transcript.md',
-    kind: 'document',
-    status: 'available',
     bytes: 8421,
-    createdAt: 0,
+    updatedAt: 0,
     mediaType: 'text/markdown',
     sessionId: 'ses-demo',
   },
   {
+    owner: '@preview/files',
     id: 'art-2',
     name: 'cards-matrix.csv',
-    kind: 'data',
-    status: 'available',
     bytes: 1180,
-    createdAt: 0,
+    updatedAt: 0,
     mediaType: 'text/csv',
     sessionId: 'ses-demo',
   },
 ];
-
-/**
- * 一次派活的账：**成员行 + 黑板**。留言的主题就是那条工作项的标识
- * （`composition/member.ts` 的 `postToBoard`），界面按它把结论归到写下它的那位名下。
- */
-export const MEMBER_ROWS = [
-  {
-    id: 'member::阿岚::wi-a1',
-    kind: 'member' as const,
-    seq: 1,
-    frozen: false,
-    name: '阿岚',
-    expert: 'researcher',
-    preview: '查清 antd 6 的 Alert 到底认哪个属性',
-    status: 'running',
-  },
-  {
-    id: 'member::小满::wi-a2',
-    kind: 'member' as const,
-    seq: 2,
-    frozen: false,
-    name: '小满',
-    expert: 'debugger',
-    preview: '定位色带在圆角处露白的根因',
-    status: 'running',
-  },
-  {
-    id: 'member::老周::wi-a3',
-    kind: 'member' as const,
-    seq: 3,
-    frozen: true,
-    name: '老周',
-    expert: 'implementer',
-    preview: '把色带从伪元素改成左边框',
-    status: 'completed',
-  },
-  {
-    id: 'member::值班::wi-a4',
-    kind: 'member' as const,
-    seq: 4,
-    frozen: true,
-    name: '值班',
-    // 认不出的专家：原样显示标识，不吞掉也不编一个名字。
-    expert: 'sre-oncall',
-    preview: '值班记录对不上，端点连不通',
-    status: 'failed',
-  },
-];
-
-export const BOARD = {
-  topics: ['wi-a3', 'wi-a4'],
-  entries: [
-    {
-      seq: 1,
-      by: '老周',
-      topic: 'wi-a3',
-      content: '色带改成左边框之后圆角两头不再露白；伪元素那版是直条，包不住圆角。',
-      at: 1_755_398_000_000,
-    },
-    {
-      seq: 2,
-      by: '值班',
-      topic: 'wi-a4',
-      content: '端点连不上，三次重试都超时。\n\n（未正常收尾：MODEL_TIMEOUT）',
-      at: 1_755_399_000_000,
-    },
-  ],
-  /*
-   * 第一条读过、第二条没读，于是这块板的 `unreadCountOf` 出来是 1 而不是 2。
-   *
-   * **陈列页上看不见这个数**：未读今天只落在 `data-board-unread` 这个机检把手上，
-   * 没有任何一处把它渲染成文字（`team-board.module.css` 里一个 `attr()` 都没有，
-   * 陈列自己也不读 data 属性）。这一格给的是一个**非平凡的取值**，好让二期把未读接上
-   * 界面的那天，陈列上摆的不是"未读恒等于总条数"那个退化形态。
-   */
-  cursor: { 'wi-a3': 1 },
-};

@@ -33,8 +33,8 @@ function mountComposer(): ReturnType<typeof userEvent.setup> {
     <App
       initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
       assets={[
-        { kind: 'skill', id: 'research', workspaceId: 'w1', summary: '调研' },
-        { kind: 'skill', id: 'drafting', workspaceId: 'w2' },
+        { kind: 'expert', id: 'researcher', workspaceId: 'w1', summary: '调研' },
+        { kind: 'expert', id: 'writer', workspaceId: 'w2' },
         { kind: 'expert', id: 'reviewer', workspaceId: 'w1', summary: '审阅' },
       ]}
     />,
@@ -43,18 +43,18 @@ function mountComposer(): ReturnType<typeof userEvent.setup> {
 }
 
 describe('斜杠选择器', () => {
-  it('输入 / 列出技能和专家，默认高亮第一项', async () => {
+  it('输入 / 列出可召唤对象，默认高亮第一项', async () => {
     const user = mountComposer();
     const input = await waitForComposerInput();
     input.focus();
     await user.keyboard('/');
-    expect(document.querySelector('[data-slash-menu] [data-asset-id="research"]')).not.toBeNull();
+    expect(document.querySelector('[data-slash-menu] [data-asset-id="researcher"]')).not.toBeNull();
     expect(document.querySelector('[data-slash-menu] [data-asset-id="reviewer"]')).not.toBeNull();
     expect(
       document
         .querySelector('[data-slash-menu] [data-slash-active="true"]')
         ?.getAttribute('data-asset-id'),
-    ).toBe('research');
+    ).toBe('researcher');
     expect(document.querySelector('[data-slash-command]')).toBeNull();
     expect(document.querySelector('[data-slash-section="commands"]')).toBeNull();
   });
@@ -64,7 +64,7 @@ describe('斜杠选择器', () => {
     const input = await waitForComposerInput();
     input.focus();
     await user.keyboard('/rev');
-    expect(document.querySelector('[data-slash-menu] [data-asset-id="research"]')).toBeNull();
+    expect(document.querySelector('[data-slash-menu] [data-asset-id="researcher"]')).toBeNull();
     expect(document.querySelector('[data-slash-menu] [data-asset-id="reviewer"]')).not.toBeNull();
   });
 
@@ -75,7 +75,7 @@ describe('斜杠选择器', () => {
       <App
         initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
         assets={[
-          { kind: 'skill', id: 'research', workspaceId: 'w1' },
+          { kind: 'expert', id: 'researcher', workspaceId: 'w1' },
           { kind: 'expert', id: 'reviewer', workspaceId: 'w1' },
         ]}
         onSend={onSend}
@@ -101,7 +101,7 @@ describe('斜杠选择器', () => {
 
   it('高亮掉出清单视口时改清单 scrollTop', () => {
     const items = Array.from({ length: 12 }, (_, index) => ({
-      kind: 'skill' as const,
+      kind: 'expert' as const,
       id: `s${String(index)}`,
       title: `s${String(index)}`,
       summary: '',

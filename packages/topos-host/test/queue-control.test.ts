@@ -254,8 +254,8 @@ describe('改文本', () => {
         const sink = queueSink(host, 's1');
         void host.submit('s1', '正在跑', 'read-only');
         await waitFor('第一句跑起来', () => held.started.length === 1);
-        // 定时任务那条路带着 `preapproval`；预算满时它原样落进同一个队列。
-        await host.submit('s1', '定时任务那一句', 'read-only', undefined, {
+        // 无人值守入口带着 `preapproval`；预算满时它原样落进同一个队列。
+        await host.submit('s1', '后台作业那一句', 'read-only', undefined, {
           scope: 'workspace',
           tools: [],
         } as never);
@@ -263,7 +263,7 @@ describe('改文本', () => {
         const outcome = updateQueued(host, 's1', idAt(host, 's1', 0), '换成别的话');
         expect(outcome.ok).toBe(false);
         // 拒绝不是静默：文本一个字都没变。
-        expect(textsOf(sink)).toEqual(['定时任务那一句']);
+        expect(textsOf(sink)).toEqual(['后台作业那一句']);
 
         held.finish('s1');
       },

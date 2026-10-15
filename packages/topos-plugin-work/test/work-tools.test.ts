@@ -57,7 +57,9 @@ async function makeTools(gate?: WorkOperationGate): Promise<Harness> {
     applyOperation: applyWorkOperation,
   });
   const [create, update, query, waive] = createWorkTools(
-    gate === undefined ? { store } : { store, gate },
+    gate === undefined
+      ? { store, registeredAssignees: ['job'] }
+      : { store, gate, registeredAssignees: ['job'] },
   );
   return {
     create: create as Tool,
@@ -67,6 +69,19 @@ async function makeTools(gate?: WorkOperationGate): Promise<Harness> {
     store,
   };
 }
+
+describe('工作项工具类别', () => {
+  it('由插件工具自己按效果声明', async () => {
+    const { create, update, query, waive } = await makeTools();
+
+    expect([create.kind, update.kind, query.kind, waive.kind]).toEqual([
+      'write',
+      'write',
+      'search',
+      'write',
+    ]);
+  });
+});
 
 function seed(id: string, patch: Partial<WorkItem> = {}): WorkItem {
   return {

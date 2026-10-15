@@ -13,10 +13,10 @@ import type { PreviewProvider, PreviewSubject } from '@/preview';
 
 /**
  * 要被预览的那一件东西。**用本地端口 `PreviewSubject` 而不是 `Artifact`**：
- * 交付面已经搬进 `@topos/plugin-artifact`，而预览这一块刻意不认识它——
+ * 交付面已经搬进独立的插件包，而预览这一块刻意不认识它——
  * `dependency-audit.test.ts` 断言 `src/preview/**` 一个非相对 import 都没有。
  */
-const artifact = (overrides: Partial<PreviewSubject> = {}): PreviewSubject => ({
+const subjectOf = (overrides: Partial<PreviewSubject> = {}): PreviewSubject => ({
   name: 'report.pdf',
   kind: 'document',
   mediaType: 'application/pdf',
@@ -37,7 +37,7 @@ describe('无匹配提供方时降级', () => {
   it('一个提供方都没有时不报错，给出类型、名称与大小', async () => {
     const seam = createPreviewSeam();
 
-    const outcome = await seam.preview(artifact());
+    const outcome = await seam.preview(subjectOf());
 
     expect(outcome.descriptor).toEqual({
       kind: 'document',
@@ -54,7 +54,7 @@ describe('无匹配提供方时降级', () => {
       providers: [provider({ supports: (type) => type === 'image/png' })],
     });
 
-    const outcome = await seam.preview(artifact());
+    const outcome = await seam.preview(subjectOf());
 
     expect(outcome.degraded).toBe('no-provider');
     expect(outcome.provider).toBeUndefined();
@@ -65,7 +65,7 @@ describe('无匹配提供方时降级', () => {
     const seam = createPreviewSeam();
 
     const outcome = await seam.preview(
-      artifact({ kind: 'other', mediaType: 'application/octet-stream', name: '奇怪的东西.qqq' }),
+      subjectOf({ kind: 'other', mediaType: 'application/octet-stream', name: '奇怪的东西.qqq' }),
     );
 
     expect(outcome.descriptor.kind).toBe('other');
@@ -85,7 +85,7 @@ describe('提供方出问题时仍然降级', () => {
       ],
     });
 
-    const outcome = await seam.preview(artifact());
+    const outcome = await seam.preview(subjectOf());
 
     expect(outcome.degraded).toBe('provider-failed');
     expect(outcome.provider).toBe('fake');
@@ -105,7 +105,7 @@ describe('提供方出问题时仍然降级', () => {
       ],
     });
 
-    const outcome = await seam.preview(artifact());
+    const outcome = await seam.preview(subjectOf());
 
     expect(outcome.provider).toBe('好的');
     expect(outcome.preview?.excerpt).toBe('好的摘要');
@@ -114,7 +114,7 @@ describe('提供方出问题时仍然降级', () => {
   it('提供方什么都没产出时判降级：一份空摘要对界面等同于没有提供方', async () => {
     const seam = createPreviewSeam({ providers: [provider({ generate: async () => ({}) })] });
 
-    const outcome = await seam.preview(artifact());
+    const outcome = await seam.preview(subjectOf());
 
     expect(outcome.degraded).toBe('provider-empty');
     expect(outcome.preview).toBeUndefined();
@@ -134,7 +134,7 @@ describe('提供方出问题时仍然降级', () => {
       ],
     });
 
-    const outcome = await seam.preview(artifact());
+    const outcome = await seam.preview(subjectOf());
 
     expect(outcome.degraded).toBe('provider-empty');
   });
@@ -144,7 +144,7 @@ describe('提供方出问题时仍然降级', () => {
       providers: [provider({ generate: async () => null as unknown as Record<string, never> })],
     });
 
-    const outcome = await seam.preview(artifact());
+    const outcome = await seam.preview(subjectOf());
 
     expect(outcome.degraded).toBe('provider-empty');
   });
@@ -161,7 +161,7 @@ describe('提供方的选取与输入', () => {
     });
 
     const outcome = await seam.preview(
-      artifact({ mediaType: 'application/octet-stream', name: 'deck.pptx' }),
+      subjectOf({ mediaType: 'application/octet-stream', name: 'deck.pptx' }),
     );
 
     expect(outcome.provider).toBe('fake');
@@ -190,7 +190,7 @@ describe('提供方的选取与输入', () => {
       ],
     });
 
-    const outcome = await seam.preview(artifact());
+    const outcome = await seam.preview(subjectOf());
 
     expect(writes).toHaveLength(1);
     expect(outcome.preview?.resource).toEqual({
@@ -207,7 +207,7 @@ describe('提供方的选取与输入', () => {
       ],
     });
 
-    const outcome = await seam.preview(artifact());
+    const outcome = await seam.preview(subjectOf());
 
     expect(outcome.provider).toBe('第一个');
     expect(outcome.preview).toEqual({ excerpt: '一' });
@@ -225,7 +225,7 @@ describe('提供方的选取与输入', () => {
       providers: [provider({ generate: async () => ({ pages: 3 }) })],
     });
 
-    const outcome = await seam.preview(artifact());
+    const outcome = await seam.preview(subjectOf());
 
     expect(reads).toEqual([]);
     expect(outcome.preview).toEqual({ pages: 3 });
@@ -247,7 +247,7 @@ describe('提供方的选取与输入', () => {
       ],
     });
 
-    const outcome = await seam.preview(artifact({ locator: 'b'.repeat(64) }));
+    const outcome = await seam.preview(subjectOf({ locator: 'b'.repeat(64) }));
 
     expect(seen).toEqual(['b'.repeat(64)]);
     expect(outcome.preview?.excerpt).toBe('内容');
@@ -262,7 +262,7 @@ describe('提供方的选取与输入', () => {
       ],
     });
 
-    const outcome = await seam.preview(artifact());
+    const outcome = await seam.preview(subjectOf());
 
     expect(outcome.degraded).toBe('provider-failed');
     expect(outcome.preview).toBeUndefined();

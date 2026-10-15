@@ -25,7 +25,7 @@ import {
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { automationStoreFor, resolveSchedulerStatus } from '@/node/wiring.js';
-import { automationToolExtension } from '@/node/tools/index.js';
+import { AUTOMATION_CONFIG_KEY, automationToolExtension } from '@/node/tools/index.js';
 
 const USER = 'local';
 const WORKSPACE = 'ws-wire';
@@ -40,6 +40,7 @@ const NO_TOOL_CONTEXT = {} as ToolContext;
 const SUITE_CONFIG: ToolSuiteConfig = {
   deploymentMode: 'read-only',
   requiredEnforcement: 'partial',
+  extensions: { [AUTOMATION_CONFIG_KEY]: {} },
 };
 
 const opened: Array<{ ctx: ProcessContext; dir: string }> = [];

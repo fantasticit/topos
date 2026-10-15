@@ -170,23 +170,6 @@ describe('个人资料页的派生', () => {
     expect(view.tokenHeatmap.at(-1)?.day).toBe('2026-08-17');
   });
 
-  /**
-   * 「已探索几个技能」是键数，「调用总数」是值之和——**同一份事实的两个问题**，
-   * 不各存一份。合成一个数字的话，用户看到的"技能 12"说不清是哪一个。
-   */
-  it('技能的已探索数与调用总数来自同一张表', () => {
-    const view = profileViewOf(
-      overviewOf({
-        skills: { 'systematic-debugging': 4, dataviz: 1 },
-        tools: { Bash: 9, Read: 3 },
-      }),
-      NOW,
-      0,
-    );
-
-    expect([view.skillsExplored, view.skillCalls, view.toolCalls]).toEqual([2, 5, 12]);
-  });
-
   it('排行按次数降序，同次数按名字升序', () => {
     const view = profileViewOf(overviewOf({ tools: { Read: 1, Bash: 9, Write: 1 } }), NOW, 0);
 

@@ -14,7 +14,7 @@ it('自动拒绝不进入普通活动折叠，工具行保留终态与真实失�
   const user = userEvent.setup();
   const reason = 'rule denied call 47';
   const transcript = applyFrame(emptyTranscript(), {
-    v: 1,
+    v: 2,
     runId: 'r',
     seq: 1,
     ts: 1,

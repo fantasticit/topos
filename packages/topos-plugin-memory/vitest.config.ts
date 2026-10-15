@@ -12,6 +12,14 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉。
      */
     alias: {
+      '@topos/ui': path.resolve(__dirname, '../topos-ui/src'),
+      '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
+      '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
+      '@topos/core/observability': path.resolve(
+        __dirname,
+        '../topos-core/src/observability/index.ts',
+      ),
+      '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
@@ -33,7 +41,8 @@ export default defineConfig({
   test: {
     globals: false,
     environment: 'node',
-    include: ['test/**/*.test.ts'],
+    include: ['test/**/*.test.{ts,tsx}'],
+    setupFiles: ['./test/runtime-setup.ts', './test/surface-setup.ts'],
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',
@@ -53,6 +62,8 @@ export default defineConfig({
          */
         'src/index.ts',
         'src/node/index.ts',
+        // 浏览器界面有自己的纯模型用例与界面用例，不混进 Node 运行时的覆盖率棘轮（与知识库同一条）。
+        'src/surface/**',
       ],
       // 棘轮下限：设在当前基线下方留少量冗余。只允许上调。
       thresholds: { statements: 95, branches: 90, functions: 95, lines: 95 },

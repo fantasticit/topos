@@ -12,30 +12,33 @@ import 'antd/dist/reset.css';
 const scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset['scheme'] = scheme;
 
-const vision = {
-  key: 'topos.image-understanding',
-  label: '图像理解模型',
-  hint: '对话中需要识别的图片会发送至该模型配置的端点。',
+const reader = {
+  key: 'acme.document-reader',
+  label: '文档读取模型',
+  hint: '需要解析的文档会发送至该模型配置的端点。',
   requirements: {
     anyOf: [{ purpose: 'chat' as const, inputModalities: ['image'] as const }],
   },
   profileId: 'vision-1',
 };
 const capabilities: CapabilityRow[] = [
-  row('artifact', '@topos/plugin-artifact', {
+  row('fixture-files', '@fixture/plugin-files', {
     pinned: '对话中的产物与“我的文件”依赖此项。',
   }),
-  row('memory', '@topos/plugin-memory', {
+  row('fixture-index', '@fixture/plugin-index', {
     pinned: '桌面客户端的核心能力。',
     models: [
-      { ...vision, key: 'topos.memory:embedding', label: '嵌入模型' },
-      { ...vision, key: 'topos.memory:organizer', label: '记忆整理模型' },
+      { ...reader, key: 'acme.indexer', label: '索引模型' },
+      { ...reader, key: 'acme.organizer', label: '整理模型' },
     ],
   }),
-  row('image-understanding', '@topos/plugin-image-understanding', { models: [vision] }),
-  row('work', '@topos/plugin-work'),
-  row('team', '@topos/plugin-team'),
-  row('workflow', '@topos/plugin-workflow'),
+  row('document-reader', '@acme/plugin-document-reader', { models: [reader] }),
+  row('fixture-foundation', '@fixture/plugin-foundation'),
+  row('fixture-roster', '@fixture/plugin-roster'),
+  row('fixture-planner', '@fixture/plugin-planner', {
+    title: '任务规划',
+    description: '为当前任务提供结构化规划能力。',
+  }),
 ];
 const models = [
   {
@@ -72,7 +75,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
 if (new URLSearchParams(location.search).get('dialog') === '1') {
   window.setTimeout(() => {
     document
-      .querySelector<HTMLElement>('[data-capability-model-config="image-understanding"]')
+      .querySelector<HTMLElement>('[data-capability-model-config="document-reader"]')
       ?.click();
   }, 100);
 }

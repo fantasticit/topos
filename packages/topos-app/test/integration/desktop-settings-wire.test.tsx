@@ -27,12 +27,11 @@ const READY = {
     displayName: '老赵',
     workspaceId: 'ws1',
     keepAwake: false,
-    petIndependent: false,
     clientNotifications: true,
   },
 };
 
-function renderApp(calls: Call[], desktopSettings = READY['desktop.settings']) {
+function renderApp(calls: Call[], desktopSettings: object = READY['desktop.settings']) {
   const host = createFakeHost();
   const inner = host.call.bind(host);
   const bridge = {
@@ -41,16 +40,6 @@ function renderApp(calls: Call[], desktopSettings = READY['desktop.settings']) {
       calls.push({ method, params });
       if (method === 'desktop.settings') {
         return desktopSettings;
-      }
-      if (method === 'capability.list') {
-        return [
-          {
-            id: 'desktop-pet',
-            packageName: '@topos/plugin-desktop-pet',
-            enabled: true,
-            selfEnabled: true,
-          },
-        ];
       }
       return method in READY ? READY[method as keyof typeof READY] : inner(method, params);
     },
@@ -87,35 +76,18 @@ describe('桌面偏好接线', () => {
     });
   });
 
-  it('从设置页启用桌宠独立运行，并同时提交壳层与持久化偏好', async () => {
+  it('宿主配置里遗留的已移除字段被静默忽略，启动只恢复后台运行策略', async () => {
     const calls: Call[] = [];
-    const invoke = vi.fn(async () => undefined);
-    window.__TAURI_INTERNALS__ = { invoke };
-    renderApp(calls);
-
-    await userEvent.click(await waitFor(() => present('[data-settings-pane="pet"]')));
-    const independent = await waitFor(() => present('[data-pet-independent]'));
-    expect(independent.getAttribute('aria-checked')).toBe('false');
-    await userEvent.click(independent);
-
-    await waitFor(() => {
-      expect(invoke).toHaveBeenCalledWith('set_desktop_pet_independent', { enabled: true });
-      expect(calls).toContainEqual({
-        method: 'desktop.remember-pet-independent',
-        params: { enabled: true },
-      });
-    });
-  });
-
-  it('启动时把已保存的桌宠独立运行策略恢复到壳层', async () => {
-    const calls: Call[] = [];
-    const invoke = vi.fn(async () => undefined);
+    const invoke = vi.fn(async (_command: string, _args?: unknown) => undefined);
     window.__TAURI_INTERNALS__ = { invoke };
     renderApp(calls, { ...READY['desktop.settings'], petIndependent: true });
 
     await waitFor(() => {
-      expect(invoke).toHaveBeenCalledWith('set_desktop_pet_independent', { enabled: true });
+      expect(invoke).toHaveBeenCalledWith('set_keep_awake', { enabled: false });
     });
+    // 壳上已不存在桌宠命令；遗留字段若还被消费，只会表现为调起一条以 pet 为名的命令。
+    const commands = invoke.mock.calls.map(([command]) => command);
+    expect(commands.filter((command) => command.includes('pet'))).toEqual([]);
   });
 
   it('系统无法启用后台运行时不写入偏好', async () => {

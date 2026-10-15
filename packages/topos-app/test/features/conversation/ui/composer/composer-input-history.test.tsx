@@ -17,7 +17,7 @@ import {
 
 afterEach(cleanup);
 
-const HISTORY = ['第一句', '第二句 @skill{research}', '第三句'];
+const HISTORY = ['第一句', '第二句 @expert{researcher}', '第三句'];
 
 async function editor(props: { history?: readonly string[]; onKey?: () => boolean } = {}) {
   const handle = createRef<ComposerEditorHandle>();
@@ -41,7 +41,7 @@ it('↑ 从最新的一条往前翻，到最早那条停住', async () => {
   await user.keyboard('{ArrowUp}');
   expect(handle.current?.serialized()).toBe('第三句');
   await user.keyboard('{ArrowUp}');
-  expect(handle.current?.serialized()).toBe('第二句 @skill{research}');
+  expect(handle.current?.serialized()).toBe('第二句 @expert{researcher}');
   await user.keyboard('{ArrowUp}{ArrowUp}');
   expect(handle.current?.serialized()).toBe('第一句');
 });
@@ -49,7 +49,7 @@ it('↑ 从最新的一条往前翻，到最早那条停住', async () => {
 it('引用原样恢复成芯片', async () => {
   const { user } = await editor();
   await user.keyboard('{ArrowUp}{ArrowUp}');
-  expect(document.querySelector('[data-mention-kind="skill"]')).not.toBeNull();
+  expect(document.querySelector('[data-mention-kind="expert"]')).not.toBeNull();
 });
 
 it('↓ 往回翻，翻过最新一条恢复原来那段草稿', async () => {

@@ -1,8 +1,8 @@
 /**
  * 心跳记录的**编解码与监管方式**——`@topos/core` 那一份。
  *
- * 这两组用例随 `health/record.ts` 从 `@topos/host` 下沉过来（`topos-plugin-automation`
- * design §4）。它们守的东西一个字没变，而搬过来之后守的是**两个组合根共用的**那一份：
+ * 这两组用例随 `health/record.ts` 从 `@topos/host` 下沉过来。它们守的东西一个字没变，
+ * 而搬过来之后守的是**两个组合根共用的**那一份：
  * 判据一旦漂了，桌面宿主与命令行会同时说错话，而不是各说各的。
  *
  * 其中「旧格式没有终局标记」那一条尤其不能丢：`lifecycle` 这一格是
@@ -47,10 +47,8 @@ describe('心跳文件的编解码', () => {
       pid: 4242,
       startedEpochMs: 0,
       beatEpochMs: 1,
-      lastScheduledEpochMs: null,
       supervision: 'platform',
       beatIntervalMs: BEAT_MS,
-      scheduleIntervalMs: TICK_MS,
       lifecycle: 'running',
     };
     expect(parseHeartbeat(JSON.stringify(full))?.pid).toBe(4242);
@@ -89,6 +87,8 @@ describe('心跳文件的编解码', () => {
     const parsed = parseHeartbeat(JSON.stringify(legacy));
     expect(parsed?.lifecycle).toBe('running');
     expect(parsed?.beatEpochMs).toBe(1_700_000_000_000);
+    expect(parsed).not.toHaveProperty('lastScheduledEpochMs');
+    expect(parsed).not.toHaveProperty('scheduleIntervalMs');
     expect(
       evaluateHealth({
         reading: { kind: 'present', record: parsed as HeartbeatRecord },
@@ -104,10 +104,8 @@ describe('心跳文件的编解码', () => {
       pid: 4242,
       startedEpochMs: 0,
       beatEpochMs: 1,
-      lastScheduledEpochMs: null,
       supervision: 'platform',
       beatIntervalMs: BEAT_MS,
-      scheduleIntervalMs: TICK_MS,
       lifecycle: 'suspended',
     };
     expect(parseHeartbeat(JSON.stringify(weird))).toBeUndefined();

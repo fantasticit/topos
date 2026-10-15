@@ -15,7 +15,7 @@
     "types": ["node"],
     "paths": {
       "@/*": ["./src/*"],
-      "@topos/plugin-trajectory/surface/*": ["../topos-plugin-trajectory/src/surface/*"]
+      "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

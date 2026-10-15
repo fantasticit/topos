@@ -23,10 +23,10 @@
  * D5 裁决了「成员的结论不走父子直连通道」，把结论塞进 `claim` 等于把那个收件箱
  * 换个名字重开一遍——而下一步自然就是"能不能让成员之间也用它"，n² 那条从这里漏。
  */
-import type { ClaimSource, ModelVisibleEvent } from '@topos/core';
-import type { MemberWakeupEvent } from '@topos/core/extension';
+import type { ClaimedEvent, ClaimSource } from '@topos/core';
 import { memberSettlement } from '@topos/plugin-work';
 
+import { memberWakeupEventOf, type MemberWakeupEvent } from './events.js';
 import type { MemberRegistry, MemberSettlement } from './member-registry.js';
 
 /**
@@ -46,13 +46,12 @@ export function memberWakeupTextOf(settled: MemberSettlement): string {
 }
 
 export function memberWakeupEvent(settled: MemberSettlement): MemberWakeupEvent {
-  return {
-    type: 'member.wakeup',
+  return memberWakeupEventOf({
     text: memberWakeupTextOf(settled),
     member: settled.member,
     workItemId: settled.workId,
     status: settled.status,
-  };
+  });
 }
 
 /**
@@ -82,7 +81,7 @@ export function memberAwareClaim(
   if (members === undefined) {
     return base;
   }
-  return async (): Promise<readonly ModelVisibleEvent[]> => {
+  return async (): Promise<readonly ClaimedEvent[]> => {
     const claimed = await base();
     if (claimed.length > 0) {
       return claimed;

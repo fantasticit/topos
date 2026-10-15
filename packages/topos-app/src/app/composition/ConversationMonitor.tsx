@@ -1,137 +1,138 @@
-import { FileText, Hammer, PlugsConnected } from '@phosphor-icons/react';
+import { FileText } from '@phosphor-icons/react';
 import { Button } from 'antd';
-import { useMemo } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import { ActiveDock } from '@/features/conversation/index.js';
+import type { DockPluginInfo } from '@/features/conversation/index.js';
 import {
-  conversationWorkTreeOf,
+  NO_DOCK_PLUGINS,
   type BackgroundProcessPort,
   type GuiRow,
-  type TeamBoardData,
 } from '@/features/conversation/model/index.js';
-import type { SummonPort } from '@/features/skill-catalog/application/index.js';
-import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { fileKeyOf, type FileEntry } from '@/features/file-sources/index.js';
 import { humanBytes } from '@/shared/lib/human-bytes.js';
-import type { WorkItemView } from '@topos/core/protocol';
 
-import { monitorModelOf } from './conversation-monitor-model.js';
+import { monitorModelOf, type MonitorModuleId } from './conversation-monitor-model.js';
 import styles from './conversation-monitor.module.css';
+import {
+  InspectorSections,
+  type InspectorNativeNode,
+  type InspectorSectionsInput,
+} from './InspectorSections.js';
+
+/** App 自带分区在检视排序轴上的位置（design §23.7）；插件分区与它们同一条轴。 */
+const NATIVE_ORDER: Readonly<Record<MonitorModuleId, number>> = {
+  tasks: 100,
+  outputs: 200,
+};
+const NO_SECTIONS: InspectorSectionsInput = { surfaces: [] };
+const NO_OWNERS: ReadonlySet<string> = new Set();
+
+/**
+ * 「任务」分区让位（design §23.22）：替活动行说话的分区所属插件，以及**它们依赖的插件**——依赖方向取
+ * 平台已知的插件依赖图，与活动面板去重同一张图；与它们无依赖关系的插件的行照常显示。
+ */
+function withAbsorbed(
+  plugins: DockPluginInfo | undefined,
+  absorbing: ReadonlySet<string>,
+): DockPluginInfo | undefined {
+  if (absorbing.size === 0) {
+    return plugins;
+  }
+  const base = plugins ?? { dock: NO_DOCK_PLUGINS, titleOf: () => '插件' };
+  const dock = base.dock;
+  return {
+    ...base,
+    dock: {
+      ...dock,
+      absorbed: (owner) =>
+        absorbing.has(owner) || [...absorbing].some((one) => dock.dependsOn(one, owner)),
+    },
+  };
+}
 
 export function ConversationMonitor(props: {
   rows: readonly GuiRow[];
-  tree: readonly WorkItemView[];
-  library: readonly LibraryRow[];
+  files: readonly FileEntry[];
   sessionId: string | null;
-  summon?: SummonPort | undefined;
-  board: TeamBoardData;
   background?: BackgroundProcessPort | undefined;
-  onOpenArtifact?: ((id: string) => void) | undefined;
+  onOpenFile?: ((entry: FileEntry) => void) | undefined;
+  /** 插件贡献的会话检视分区；与 App 自带分区按同一条 order 轴排列。 */
+  sections?: InspectorSectionsInput | undefined;
+  /** 插件的依赖图、停用态与插件名（活动行的去重、移除与说明）。 */
+  plugins?: DockPluginInfo | undefined;
 }) {
-  const tree = useMemo(
-    () => conversationWorkTreeOf(props.rows, props.tree),
-    [props.rows, props.tree],
-  );
-  const currentTeam = props.summon?.summoned;
-  const team =
-    currentTeam?.kind === 'team'
-      ? props.summon?.teams.find((card) => card.id === currentTeam.id)
-      : undefined;
+  const [absorbing, setAbsorbing] = useState<ReadonlySet<string>>(NO_OWNERS);
+  const plugins = useMemo(() => withAbsorbed(props.plugins, absorbing), [props.plugins, absorbing]);
   const processes = props.background?.view.items ?? [];
   const model = useMemo(
     () =>
       monitorModelOf({
         rows: props.rows,
-        tree,
-        library: props.library,
+        files: props.files,
         sessionId: props.sessionId,
+        plugins: plugins?.dock,
         hasBackgroundProcesses: processes.length > 0,
-        hasTeam: team !== undefined,
       }),
-    [processes.length, props.library, props.rows, props.sessionId, team, tree],
+    [processes.length, props.files, plugins, props.rows, props.sessionId],
   );
+
+  const nodes: Record<MonitorModuleId, ReactNode> = {
+    tasks: (
+      <section className={styles.section} data-monitor-module="tasks">
+        <div className={styles.sectionHeading}>
+          <h2>任务</h2>
+          <span>{model.tasks.items.length + processes.length}</span>
+        </div>
+        <ActiveDock
+          rows={props.rows}
+          background={props.background}
+          embedded
+          {...(plugins === undefined ? {} : { plugins })}
+        />
+      </section>
+    ),
+    outputs: (
+      <section className={styles.section} data-monitor-module="outputs">
+        <div className={styles.sectionHeading}>
+          <h2>产出</h2>
+          <span>{model.outputs.length}</span>
+        </div>
+        <ul className={styles.list}>
+          {model.outputs.map((item) => (
+            <li key={fileKeyOf(item)}>
+              <Button
+                type="text"
+                htmlType="button"
+                className={styles.item ?? ''}
+                data-monitor-artifact={item.id}
+                onClick={() => props.onOpenFile?.(item)}
+              >
+                <FileText size={16} />
+                <span className={styles.itemTitle}>{item.name}</span>
+                <span className={styles.meta}>
+                  {item.bytes === undefined ? null : humanBytes(item.bytes)}
+                </span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ),
+  };
+  const natives: InspectorNativeNode[] = model.modules.map((key) => ({
+    key,
+    order: NATIVE_ORDER[key],
+    node: nodes[key],
+  }));
 
   return (
     <div className={styles.monitor} data-monitor-pane="true">
-      {model.modules.length === 0 ? (
-        <p className={styles.globalEmpty} data-monitor-empty="true">
-          当前会话尚无可监控内容。
-        </p>
-      ) : null}
-      {model.modules.includes('tasks') ? (
-        <section className={styles.section} data-monitor-module="tasks">
-          <div className={styles.sectionHeading}>
-            <h2>任务</h2>
-            <span>{model.tasks.items.length + processes.length}</span>
-          </div>
-          <ActiveDock
-            rows={team === undefined ? props.rows : []}
-            tree={team === undefined ? tree : []}
-            background={props.background}
-            embedded
-          />
-        </section>
-      ) : null}
-      {model.modules.includes('artifacts') ? (
-        <section className={styles.section} data-monitor-module="artifacts">
-          <div className={styles.sectionHeading}>
-            <h2>产出</h2>
-            <span>{model.artifacts.length}</span>
-          </div>
-          <ul className={styles.list}>
-            {model.artifacts.map((item) => (
-              <li key={item.id}>
-                <Button
-                  type="text"
-                  htmlType="button"
-                  className={styles.item ?? ''}
-                  data-monitor-artifact={item.id}
-                  onClick={() => props.onOpenArtifact?.(item.id)}
-                >
-                  <FileText size={16} />
-                  <span className={styles.itemTitle}>{item.name}</span>
-                  <span className={styles.meta}>{humanBytes(item.bytes)}</span>
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {model.modules.includes('capabilities') ? (
-        <section className={styles.section} data-monitor-module="capabilities">
-          <div className={styles.sectionHeading}>
-            <h2>技能与 MCP</h2>
-            <span>{model.capabilities.length}</span>
-          </div>
-          <ul className={styles.list}>
-            {model.capabilities.map((capability) => (
-              <li
-                key={`${capability.kind}:${capability.id}`}
-                className={styles.capability}
-                data-monitor-capability={`${capability.kind}:${capability.id}`}
-              >
-                {capability.kind === 'skill' ? <Hammer size={16} /> : <PlugsConnected size={16} />}
-                <span className={styles.itemTitle}>{capability.label}</span>
-                <span className={styles.meta}>{capability.kind === 'skill' ? '技能' : 'MCP'}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {model.modules.includes('team') ? (
-        <section className={styles.section} data-monitor-module="team">
-          <div className={styles.sectionHeading}>
-            <h2>团队</h2>
-            <span>{team?.members.length ?? 0}</span>
-          </div>
-          <ActiveDock
-            rows={props.rows}
-            tree={tree}
-            summon={props.summon}
-            board={props.board}
-            embedded
-          />
-        </section>
-      ) : null}
+      <InspectorSections
+        input={props.sections ?? NO_SECTIONS}
+        natives={natives}
+        onAbsorbingOwners={setAbsorbing}
+      />
     </div>
   );
 }

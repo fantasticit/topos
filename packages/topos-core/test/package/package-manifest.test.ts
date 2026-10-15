@@ -58,13 +58,6 @@ describe('包骨架', () => {
      */
     expect(Object.keys(manifest.exports)).toContain('./deploy');
     /*
-     * **`./skills` 已经没了。** 技能整块（含 `skill_install`）搬去了
-     * `@topos/plugin-skill`，两个宿主改从那个包引。留着一个指向已删文件的子路径
-     * 导出，后果是**装了包才发现**：`node` 解析到一条不存在的 `dist` 路径，
-     * 而源码树上一个字都不报。反向断言在这里，删掉它才是完整的搬家。
-     */
-    expect(Object.keys(manifest.exports)).not.toContain('./skills');
-    /*
      * `./rate-limit` 同上一条的第一个理由：根入口加不进去了。第二个理由也一样——
      * **只想公开这一件事**：宿主要造的是那**一个**被父代理、子代理、团队成员共用的
      * 限流闸（额度是端点上的共享资源，各造一份等于没限），而模型子模块的其余部分
@@ -79,7 +72,7 @@ describe('包骨架', () => {
      * 它为什么必须在 core 而不是 `@topos/host`：**两个组合根要的是同一份真相**——
      * 桌面宿主装探针，命令行的 `topos daemon status` 读同一份文件、要同一个结论。
      * 留在宿主那边的结果只有两种，本仓两种都得过：命令行说一句与实际无关的话，
-     * 或者长出第二份判定。论证见 `topos-plugin-automation` design §4。
+     * 或者长出第二份判定。
      */
     expect(Object.keys(manifest.exports)).toContain('./health');
   });

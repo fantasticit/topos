@@ -15,9 +15,9 @@
  * | 卡 | 抬头 | 正文 | 键值表 | 小标签 | 条目列表 |
  * |---|---|---|---|---|---|
  * | `ProcessCard` | 图标+色调+标题+摘要+标签+状态 | markdown / 普通正文 / 纯文本 | — | — | — |
- * | `TaskListCard` | 图标+标题+"3/7" | — | — | 归属 / 受阻 | 每项：标记+标题+标签+状态 |
- * | `TeamBoard` | — | 留言正文 | — | — | 名册：图标+名字+专家+状态 |
- * | `ArtifactRow` | 图标+名字+大小 | — | — | — | — |
+ * | 清单卡（硬切 C4 起由插件描述符画） | 图标+标题+"3/7" | — | — | 归属 / 受阻 | 每项：标记+标题+标签+状态 |
+ * | 名册卡（现由 owner 的实时卡实例画） | — | 留言正文 | — | — | 名册：图标+名字+专家+状态 |
+ * | `FileRow` | 图标+名字+大小 | — | — | — | — |
  * | `NoticeRow` | — | 一句话+码 | — | — | — |
  * | `ExpertCardPreview` | 图标+色调+名字 | 描述 | **未知键照列** | 工具名 | — |
  *
@@ -38,9 +38,29 @@
  *  3. **认不出的不硬造**。给不出标题的描述就不是描述：那时退回通用提示行
  *     （`AppTranscript` 的兜底），而不是画一张无名卡。
  */
-import { PRESENTATION_FIELD } from '@topos/core/protocol';
+import {
+  DISPLAY_INSTANCE_PAYLOAD_LIMIT,
+  DISPLAY_STEPS_LIMIT,
+  PRESENTATION_FIELD,
+  isDerivedSessionId,
+} from '@topos/core/protocol';
+import type { ProcessStepView } from '@topos/ui/shared/ui/ProcessSteps.js';
 
 import { iconKeyOf, toneOf, type AgentIconKey, type AgentTone } from './agent-identity.js';
+import {
+  activityOf,
+  avatarIconSeedOf,
+  avatarSeedOf,
+  correlationKeyOf,
+  markOf,
+  placementOf,
+  tokenOf,
+  type DisplayMark,
+  type PresentationActivity,
+} from './presentation-activity.js';
+import { presentationFilesOf, type PresentationFile } from './presentation-files.js';
+
+export type { PresentationFile };
 
 /**
  * 事件里装呈现描述的那个字段名。**只此一处**——投影侧取它、插件那一端发它，
@@ -78,11 +98,17 @@ export interface PresentationItem {
   readonly label: string;
   readonly tone: AgentTone;
   readonly state?: string | undefined;
-  readonly tag?: string | undefined;
+  /** 至多两枚，按数组顺序（U6）。 */
+  readonly tags: readonly PresentationChip[];
+  /** 闭集标记；闭集外的值在这里已当作缺席。 */
+  readonly mark?: DisplayMark | undefined;
+  readonly focused?: boolean | undefined;
+  /** 条目键：活动面板的导航锚点由平台按 (owner, key) 生成。 */
+  readonly key?: string | undefined;
 }
 
 /**
- * 正文块。**四种，不许递归**。
+ * 正文块。**六种，不许递归**（`steps` 由 C8-6 加入：封存的执行导轨）。
  *
  * 块里不能再套块：那一步跨过去就成了"用 JSON 写 React"——深度无界意味着渲染成本
  * 无界，也意味着无障碍结构（标题层级、列表语义）再也保证不了。现有五张卡没有一张
@@ -92,11 +118,31 @@ export type PresentationBlock =
   | {
       readonly kind: 'text';
       readonly text: string;
-      readonly format: 'markdown' | 'plain' | 'prose';
+      readonly format: 'markdown' | 'plain' | 'prose' | 'callout';
     }
   | { readonly kind: 'fields'; readonly fields: readonly PresentationField[] }
   | { readonly kind: 'chips'; readonly chips: readonly PresentationChip[] }
-  | { readonly kind: 'items'; readonly items: readonly PresentationItem[] };
+  | { readonly kind: 'items'; readonly items: readonly PresentationItem[] }
+  /** 过程步骤（C8-6）：收尾后封存的执行导轨，由 `@topos/ui` 的 `ProcessSteps` 画。 */
+  | {
+      readonly kind: 'steps';
+      readonly steps: readonly ProcessStepView[];
+      readonly omitted?: number | undefined;
+    }
+  | PresentationDerivedSession;
+
+/**
+ * 派生会话的执行记录入口（U11）。平台把它画在卡片折叠区之外，点开只读回放那条派生会话，并向宿主
+ * 声明来处（父会话 = 当前会话、所属插件 = 卡片 owner）；读不读得到由宿主按登记核对。
+ */
+export interface PresentationDerivedSession {
+  readonly kind: 'derived-session';
+  readonly sessionId: string;
+  readonly label: string;
+  readonly title: string;
+  readonly subject: string;
+  readonly settled: boolean;
+}
 
 export interface Presentation {
   /** 必填。给不出标题的描述不成立——见本文件开头第 3 条。 */
@@ -111,6 +157,24 @@ export interface Presentation {
   /** 右侧那个状态词。**原样显示**：插件的状态枚举不由 app 翻译。 */
   readonly state?: string | undefined;
   readonly blocks: readonly PresentationBlock[];
+  /** 身份章种子（U7）：平台从它算头像与色调。 */
+  readonly avatarSeed?: string | undefined;
+  /** 身份章的图标种子（色调仍按 `avatarSeed`）。 */
+  readonly avatarIconSeed?: string | undefined;
+  /** 跨插件去重键（U7）。 */
+  readonly correlationKey?: string | undefined;
+  readonly activity?: PresentationActivity | undefined;
+  /** 卡级状态（S-APP-18）：只管卡头状态字的色调档，不进活动面板；缺席时回落到活动摘要的状态。 */
+  readonly status?: DisplayMark | undefined;
+  /** `activity` 即只喂活动面板、不在转录里画卡。 */
+  readonly placement?: 'activity' | undefined;
+  /** 卡的表面：`card` 即画成独立卡面（与插件界面里同一类实时卡同一套表面）；缺席即一行过程。 */
+  readonly surface?: 'card' | undefined;
+  /**
+   * 文件块（U14）里的文件，按出现顺序合并。**不在 `blocks` 里**：文件进那一轮的文件区，
+   * 不画进卡片正文。没有文件块时缺席。
+   */
+  readonly files?: readonly PresentationFile[] | undefined;
 }
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
@@ -168,6 +232,19 @@ function chipOf(raw: unknown): PresentationChip | undefined {
   return { label, tone: toneOf(typeof raw === 'string' ? undefined : recordOf(raw)?.tone) };
 }
 
+/** 条目标签的长度上限（design §23.9：标签上限 16 字由解码器截）。 */
+const TAG_LIMIT = 16;
+/** 每条至多几枚标签。 */
+const TAG_COUNT_LIMIT = 2;
+
+function tagOf(raw: unknown): PresentationChip | undefined {
+  const label = lineOf(typeof raw === 'string' ? raw : recordOf(raw)?.label, TAG_LIMIT);
+  if (label === undefined) {
+    return undefined;
+  }
+  return { label, tone: toneOf(typeof raw === 'string' ? undefined : recordOf(raw)?.tone) };
+}
+
 function itemOf(raw: unknown): PresentationItem | undefined {
   const record = recordOf(raw);
   const label = lineOf(record?.label);
@@ -175,12 +252,16 @@ function itemOf(raw: unknown): PresentationItem | undefined {
     return undefined;
   }
   const state = lineOf(record.state);
-  const tag = lineOf(record.tag);
+  const mark = markOf(record.mark);
+  const key = tokenOf(record.key);
   return {
     label,
     tone: toneOf(record.tone),
     ...(state === undefined ? {} : { state }),
-    ...(tag === undefined ? {} : { tag }),
+    tags: kept(record.tags, tagOf).slice(0, TAG_COUNT_LIMIT),
+    ...(mark === undefined ? {} : { mark }),
+    ...(record.focused === true ? { focused: true } : {}),
+    ...(key === undefined ? {} : { key }),
   };
 }
 
@@ -218,14 +299,159 @@ function blockOf(raw: unknown): PresentationBlock | undefined {
     const items = kept(record.items, itemOf);
     return items.length === 0 ? undefined : { kind: 'items', items };
   }
-  return undefined;
+  if (record.kind === 'steps') {
+    return stepsOf(record);
+  }
+  return record.kind === 'derived-session' ? derivedSessionOf(record) : undefined;
 }
 
-function formatOf(value: unknown): 'markdown' | 'plain' | 'prose' {
-  if (value === 'markdown' || value === 'prose') {
+const TOOL_STEP_FRAMES: ReadonlySet<string> = new Set([
+  'tool.pending',
+  'tool.started',
+  'tool.progress',
+  'tool.finished',
+]);
+
+function stepOf(raw: unknown): ProcessStepView | undefined {
+  const record = recordOf(raw);
+  if (record === undefined) {
+    return undefined;
+  }
+  if (record.kind === 'text' && typeof record.text === 'string') {
+    const text = record.text.slice(0, TEXT_LIMIT);
+    return record.thinking === true
+      ? { kind: 'text', text, thinking: true }
+      : { kind: 'text', text };
+  }
+  if (record.kind === 'status' && typeof record.text === 'string') {
+    return {
+      kind: 'status',
+      text: record.text.slice(0, TEXT_LIMIT),
+      level: record.level === 'info' ? 'info' : 'warn',
+    };
+  }
+  const frames = Array.isArray(record.frames)
+    ? record.frames.filter(
+        (frame): frame is Readonly<Record<string, unknown>> =>
+          recordOf(frame) !== undefined &&
+          TOOL_STEP_FRAMES.has(String((frame as { type?: unknown }).type)),
+      )
+    : [];
+  return record.kind === 'tool' &&
+    typeof record.id === 'string' &&
+    record.id !== '' &&
+    frames.length > 0
+    ? { kind: 'tool', id: record.id, frames }
+    : undefined;
+}
+
+/** 过程步骤块：步数按协议上限截，截掉的更早步数原样带着（界面据它说一句「已省略」）。 */
+function stepsOf(record: Record<string, unknown>): PresentationBlock | undefined {
+  const steps = kept(record.steps, stepOf).slice(-DISPLAY_STEPS_LIMIT);
+  const omitted =
+    typeof record.omitted === 'number' && Number.isSafeInteger(record.omitted) && record.omitted > 0
+      ? record.omitted
+      : undefined;
+  return steps.length === 0
+    ? undefined
+    : { kind: 'steps', steps, ...(omitted === undefined ? {} : { omitted }) };
+}
+
+/** 执行记录入口：标识必须是派生会话格式，三段称呼缺一即整块丢掉（不摆一个点了读不到的入口）。 */
+function derivedSessionOf(record: Record<string, unknown>): PresentationBlock | undefined {
+  const sessionId = record.sessionId;
+  const label = lineOf(record.label);
+  const title = lineOf(record.title);
+  const subject = lineOf(record.subject);
+  if (
+    typeof sessionId !== 'string' ||
+    !isDerivedSessionId(sessionId) ||
+    label === undefined ||
+    title === undefined ||
+    subject === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    kind: 'derived-session',
+    sessionId,
+    label,
+    title,
+    subject,
+    settled: record.settled === true,
+  };
+}
+
+function formatOf(value: unknown): 'markdown' | 'plain' | 'prose' | 'callout' {
+  if (value === 'markdown' || value === 'prose' || value === 'callout') {
     return value;
   }
   return 'plain';
+}
+
+/** 键与工具调用标识的长度上限：它们是标识，不是正文。 */
+const CONTROL_LIMIT = 128;
+
+/**
+ * 描述里**改变行为、不上屏**的两格（G2 / U6）：键控替换与吸收工具卡。
+ *
+ * 与 `Presentation` 分开读：那一份是渲染数据，这两格只决定「这张卡替换谁、藏谁」，
+ * 且只对命名空间帧生效（判据在 `transcript-namespaced.ts`）。超长或非字符串即视为缺席。
+ */
+export interface PresentationControl {
+  readonly key?: string | undefined;
+  readonly absorbsToolCallId?: string | undefined;
+  /** 实时卡实例（design §23.22）：只与 `key` 一起生效；形状不对或载荷超限即缺席（按通用卡画）。 */
+  readonly instance?: PresentationInstance | undefined;
+}
+
+export interface PresentationInstance {
+  readonly surface: string;
+  readonly group?: string | undefined;
+  readonly payload: unknown;
+}
+
+/** 实时卡实例载荷上限（UTF-8 字节），与协议层同值。 */
+const INSTANCE_PAYLOAD_LIMIT = DISPLAY_INSTANCE_PAYLOAD_LIMIT;
+
+function payloadFits(payload: unknown): boolean {
+  try {
+    const text = JSON.stringify(payload);
+    return text !== undefined && new TextEncoder().encode(text).length <= INSTANCE_PAYLOAD_LIMIT;
+  } catch {
+    return false;
+  }
+}
+
+function instanceOf(value: unknown): PresentationInstance | undefined {
+  const record = recordOf(value);
+  const surface = controlOf(record?.surface);
+  if (record === undefined || surface === undefined || !('payload' in record)) {
+    return undefined;
+  }
+  const group = record.group === undefined ? undefined : controlOf(record.group);
+  if ((record.group !== undefined && group === undefined) || !payloadFits(record.payload)) {
+    return undefined;
+  }
+  return { surface, ...(group === undefined ? {} : { group }), payload: record.payload };
+}
+
+function controlOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' && value.length <= CONTROL_LIMIT
+    ? value
+    : undefined;
+}
+
+export function presentationControlOf(value: unknown): PresentationControl {
+  const record = recordOf(value);
+  const key = controlOf(record?.key);
+  const absorbsToolCallId = controlOf(record?.absorbsToolCallId);
+  const instance = key === undefined ? undefined : instanceOf(record?.instance);
+  return {
+    ...(key === undefined ? {} : { key }),
+    ...(absorbsToolCallId === undefined ? {} : { absorbsToolCallId }),
+    ...(instance === undefined ? {} : { instance }),
+  };
 }
 
 /**
@@ -245,6 +471,7 @@ export function presentationOf(value: unknown): Presentation | undefined {
   const initiallyExpanded =
     typeof record.initiallyExpanded === 'boolean' ? record.initiallyExpanded : undefined;
   return {
+    ...activityFieldsOf(record),
     title,
     icon: iconKeyOf(record.icon),
     tone: toneOf(record.tone),
@@ -253,5 +480,33 @@ export function presentationOf(value: unknown): Presentation | undefined {
     ...(summary === undefined ? {} : { summary }),
     ...(state === undefined ? {} : { state }),
     blocks: kept(record.blocks, blockOf).slice(0, BLOCK_LIMIT),
+    ...filesFieldOf(record.blocks),
+  };
+}
+
+/** 文件块（U14）：与正文块共用块数上限，单独交出。 */
+function filesFieldOf(raw: unknown): Pick<Presentation, 'files'> {
+  const blocks = Array.isArray(raw) ? raw.slice(0, BLOCK_LIMIT) : [];
+  const files = presentationFilesOf(blocks);
+  return files === undefined ? {} : { files };
+}
+
+/** 活动与身份那几格（U7）。读不出的一律当缺席。 */
+function activityFieldsOf(record: Record<string, unknown>): Partial<Presentation> {
+  const avatarSeed = avatarSeedOf(record.avatar);
+  const avatarIconSeed = avatarIconSeedOf(record.avatar);
+  const correlationKey = correlationKeyOf(record.correlation);
+  const activity = activityOf(record.activity);
+  const placement = placementOf(record.placement);
+  const surface = record.surface === 'card' ? ('card' as const) : undefined;
+  const status = markOf(record.status);
+  return {
+    ...(status === undefined ? {} : { status }),
+    ...(avatarSeed === undefined ? {} : { avatarSeed }),
+    ...(avatarIconSeed === undefined ? {} : { avatarIconSeed }),
+    ...(correlationKey === undefined ? {} : { correlationKey }),
+    ...(activity === undefined ? {} : { activity }),
+    ...(placement === undefined ? {} : { placement }),
+    ...(surface === undefined ? {} : { surface }),
   };
 }

@@ -4,7 +4,7 @@
  * **描述可能没有**——工作区里躺着用户手写的、没有 frontmatter 的技能，抠不出描述
  * 不等于它不存在。缺了描述照常显示这一条，只是少一行字。
  */
-export interface SkillAvatarRef {
+export interface AssetAvatarRef {
   readonly workspaceId: string;
   readonly name: string;
   readonly path: string;
@@ -17,7 +17,7 @@ export interface ListedAsset {
   readonly origin?: 'user' | 'workspace' | undefined;
   readonly removable?: true | undefined;
   readonly preset?: true | undefined;
-  readonly avatar?: SkillAvatarRef | undefined;
+  readonly avatar?: AssetAvatarRef | undefined;
   /**
    * 给人看的称呼（内置专家那批是**人名**，如「寇豆码」）与职业。
    *

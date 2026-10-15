@@ -5,14 +5,14 @@ import { WorkspacePalette } from '@/app/composition/WorkspacePalette.js';
 import { MAIN_ROUTES } from '@/app/routing/nav.js';
 import { ConversationSearch } from '@/features/conversation/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
-import { ExplainOverlay } from '@/features/library/index.js';
-import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { FileExplainOverlay } from '@/features/file-preview/index.js';
+import type { ConversationFileState } from '@/app/composition/use-conversation-files.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { ComponentProps } from 'react';
 
 /**
- * 设置面板之外的那几层浮层：对话内搜索、命令面板、产物说明。
+ * 设置面板之外的那几层浮层：对话内搜索、命令面板、文件说明。
  *
  * **它们从 `AppWorkspace` 里搬出来**，理由与那个文件的 `max-lines` 一样直白——组合根
  * 越薄越好，而这三层彼此无关、也都不需要设置面板那一大堆端口。
@@ -22,7 +22,14 @@ export function WorkspaceOverlays(props: {
   readonly dispatch: (action: AppAction) => void;
   readonly sessions: readonly UiSession[];
   readonly workspaces: readonly ListedWorkspace[];
-  readonly library: readonly LibraryRow[];
+  readonly fileState: ConversationFileState;
+  /** 侧栏那份插件入口；进一级的那几个也进命令面板的「前往」组。 */
+  readonly pluginNav?: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly iconName?: string;
+    readonly primary: boolean;
+  }[];
   readonly bridge?: HostBridge | undefined;
   readonly actions?: HostActions | undefined;
   readonly navigation: ReturnType<typeof useWorkspaceNavigation>;
@@ -45,19 +52,24 @@ export function WorkspaceOverlays(props: {
         dispatch={props.dispatch}
         sessions={props.sessions}
         workspaces={props.workspaces}
-        library={props.library}
+        files={props.fileState.files}
+        fileSources={props.fileState.actions.sources}
+        onRevealFile={props.fileState.actions.reveal}
+        primaryRoutes={(props.pluginNav ?? [])
+          .filter((one) => one.primary)
+          .map((one) => ({ id: one.id, title: one.title, icon: one.iconName }))}
         bridge={props.bridge}
         actions={props.actions}
         busy={navigation.busy}
         onSelectWorkspace={props.onSelectWorkspace}
-        onOpenFile={navigation.openArtifactRow}
+        onOpenFile={navigation.openFileEntry}
         onNew={navigation.commands.onNew}
         onStop={props.onStop}
         onToggleSidebar={navigation.commands.toggleSidebar}
         onToggleArtifacts={navigation.commands.onArtifacts}
       />
       {navigation.activeExplanation === null ? null : (
-        <ExplainOverlay
+        <FileExplainOverlay
           explained={navigation.activeExplanation}
           onClose={() => navigation.setTranscriptExplanation(null)}
         />

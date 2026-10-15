@@ -1,0 +1,60 @@
+/*
+ * 卡内「未生效的命令」一段。颜色只走集中 token：琥珀只给段头图标（第三重提示），
+ * 不做彩色底（design §23.6「颜色与形状」）。
+ */
+
+.rejects {
+  display: grid;
+  gap: 8px;
+  padding-top: var(--card-section-gap);
+  border-top: 1px solid hsl(var(--border));
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.icon {
+  flex-shrink: 0;
+  color: hsl(var(--tone-amber));
+}
+
+.count {
+  font-weight: 400;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding-left: 20px;
+}
+
+.name {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground));
+  overflow-wrap: anywhere;
+}
+
+.reason {
+  min-height: 0;
+  margin: 0;
+  font-size: var(--fs-2xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.64);
+}

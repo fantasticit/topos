@@ -48,6 +48,37 @@ const RICH_MODEL: ListedModel = {
 };
 
 describe('模型渠道设置', () => {
+  it('从插件目录投影出的用途名称进入模型列表，不需要 App 认识用途键', async () => {
+    const user = userEvent.setup();
+    render(
+      <ModelCenter
+        models={[
+          {
+            ...MODEL,
+            purpose: 'acme.speech',
+            outputModalities: ['audio'],
+            defaults: { purpose: 'acme.speech', voice: 'calm' },
+            references: [],
+          },
+        ]}
+        channels={[CHANNEL]}
+        currentModelId={null}
+        purposeOptions={[
+          {
+            value: 'acme.speech',
+            label: '语音合成',
+            inputModalities: ['text'],
+            outputModalities: ['audio'],
+          },
+        ]}
+      />,
+    );
+
+    await user.click(document.querySelector('[data-model-channel="c1"]')!);
+
+    expect(document.querySelector('[data-model-profile="p1"]')?.textContent).toContain('语音合成');
+  });
+
   it('没有默认模型时可直接把现有兼容配置设为默认', async () => {
     const user = userEvent.setup();
     const onModelAction = vi.fn(async () => ({}));
@@ -729,7 +760,11 @@ describe('模型渠道设置', () => {
     await user.click(document.querySelector('[data-model-channel="c1"]')!);
     await user.click(document.querySelector('[aria-label="删除配置"]')!);
 
-    expect(document.querySelector('[data-model-reference-impact="1"]')).not.toBeNull();
+    // 确认框走 antd 的命令式 confirm：它先 setTimeout 再用独立的 React 根渲染，点击返回时
+    // 未必已挂上。等的是确认框正文本身出现，不是赌 userEvent 的尾随 tick 排在它后面。
+    await waitFor(() =>
+      expect(document.querySelector('[data-model-reference-impact="1"]')).not.toBeNull(),
+    );
   });
 });
 

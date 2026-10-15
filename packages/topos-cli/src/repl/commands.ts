@@ -39,7 +39,7 @@ import {
   type ResolvedPluginCommand,
 } from '@topos/core/plugin-commands';
 
-import { contextUsage, formatContextUsage } from '../render/usage.js';
+import { windowUsage, formatWindowUsage } from '../render/usage.js';
 import type { UsageSettings } from '../render/usage.js';
 
 import type { ReplStateStore } from './state.js';
@@ -213,7 +213,7 @@ const context: SlashCommand = {
         `缓存读 ${facts.usage.cacheReadTokens} / 写 ${facts.usage.cacheWriteTokens}`,
     );
     // 与状态栏共用同一个算法与同一份设置：两处各算各的，用户没法判断该信哪一个。
-    ctx.out(`上下文：${formatContextUsage(contextUsage(facts.usage, settings))}`);
+    ctx.out(`上下文：${formatWindowUsage(windowUsage(facts.usage, settings))}`);
     if (settings.window === undefined) {
       ctx.out(`上下文窗口大小未配置（${WINDOW_ENV}）：这里不猜一个窗口去算比例。`);
     }
@@ -289,16 +289,16 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
 
 // ── 合成表 ────────────────────────────────────────────────────────────────
 
-/** 合表要知道的两件事：谁贡献了什么，以及这台机器上装着哪些技能。 */
+/** 合表要知道的两件事：谁贡献了什么，以及哪些名字已被其它能力保留。 */
 export interface SlashCompositionRequest {
   readonly sources: readonly PluginCommandSource[];
   /**
-   * 已安装技能的名字。**与技能撞名时命令不装**——技能是用户自己装的，优先级更高。
+   * 其它已启用能力保留的名字。**撞名时命令不装**——既有占用优先。
    *
-   * 由装配层给：只有它手里才有"这台机器上装着哪些技能"。给不出来时传空数组，
-   * 后果是明确的（那一类撞名不判），而不是拿一份猜的名单去拒真命令。
+   * 由装配层给：只有它手里才有完整贡献目录。给不出来时传空数组，后果是明确的
+   * （那一类撞名不判），而不是拿一份猜的名单去拒真命令。
    */
-  readonly skills: readonly string[];
+  readonly reservedNames: readonly string[];
 }
 
 export interface SlashComposition {
@@ -310,14 +310,14 @@ export interface SlashComposition {
 /**
  * 内置那几条 + 插件贡献的那些，合成这一场对话认得的整张表。
  *
- * 三条重名裁决（内置不可被覆盖、两插件撞名两个都不装、与技能撞名则命令不装）
+ * 三条重名裁决（内置不可被覆盖、两插件撞名两个都不装、与保留名撞名则命令不装）
  * **一条都不在这里判**，全部交给 core 的 `resolvePluginCommands`。理由是宿主有两个：
  * 各判各的，同一个插件在命令行与桌面上生效与否会不一样，而两边都不报错。
  */
 export function composeSlashCommands(request: SlashCompositionRequest): SlashComposition {
   const resolution = resolvePluginCommands({
     builtins: SLASH_COMMANDS.map((command) => command.name),
-    skills: request.skills,
+    reservedNames: request.reservedNames,
     sources: request.sources,
   });
   return {

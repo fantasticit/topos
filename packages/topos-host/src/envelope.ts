@@ -16,6 +16,22 @@ export function broadcastEnvelope(
   }
 }
 
+/** 向已订阅会话的 listener 逐一投递，并只返回真正接受成功的目标。 */
+export function deliverScopedEnvelope(
+  listeners: Iterable<(envelope: AgentEnvelope) => void>,
+  attached: ReadonlyMap<(envelope: AgentEnvelope) => void, ReadonlySet<string>>,
+  sessionId: string,
+  envelope: AgentEnvelope,
+): readonly ((envelope: AgentEnvelope) => void)[] {
+  const delivered: ((envelope: AgentEnvelope) => void)[] = [];
+  for (const listener of listeners) {
+    if (attached.get(listener)?.has(sessionId) === true && deliverEnvelope(listener, envelope)) {
+      delivered.push(listener);
+    }
+  }
+  return delivered;
+}
+
 export function parseEnvelope(raw: unknown): AgentEnvelope {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     throw new Error('信封必须是对象。');
@@ -109,11 +125,13 @@ export function frameEnvelope(sessionId: string, frame: unknown): AgentEnvelope 
 export function deliverEnvelope(
   listener: (envelope: AgentEnvelope) => void,
   envelope: AgentEnvelope,
-): void {
+): boolean {
   try {
     listener(wireEnvelope(envelope));
+    return true;
   } catch (error: unknown) {
     process.stderr.write(`[topos-host] 监听器抛错：${String(error)}\n`);
+    return false;
   }
 }
 
@@ -130,7 +148,7 @@ export function deliverEnvelope(
  * 后果不是"少一层规范化"：插件用 `extensionDisplayEvent` 造的事件带着
  * `type: '$unknown'` 上线，对端不认识它于是**又包一层**，真正的类型与那份呈现描述
  * 被埋进内层 payload。用户看到的是「⚠ $unknown $unknown」，而 `PresentationCard`
- * 在桌面端从来没有生效过——任务清单、记忆、生图那几块画得最用心的卡片全是这两个词。
+ * 在桌面端从来没有生效过——所有扩展卡片最终都只剩这两个词。
  *
  * ## 为什么不是在 `emitFrame` 里做
  *

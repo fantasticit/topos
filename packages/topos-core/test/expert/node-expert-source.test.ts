@@ -85,4 +85,23 @@ describe('Node 专家来源', () => {
     expect(await source.load('..')).toBeNull();
     expect(fs.readFileSync(outside, 'utf8')).toBe('{"name":"secret"}'); // 文件确实在那儿，只是取不到
   });
+
+  it('保存专家配置走原子写入，并能从同一来源读回原文', async () => {
+    const { dir } = makeDir();
+    const source = createNodeExpertSource({ dir });
+
+    await source.save?.('researcher', '{"name":"researcher"}');
+
+    expect(await source.load('researcher')).toBe('{"name":"researcher"}');
+  });
+
+  it('保存时拒绝非法名字，不把按名写入变成任意路径覆盖', async () => {
+    const { base, dir } = makeDir();
+    const source = createNodeExpertSource({ dir });
+
+    await expect(source.save?.('../../outside', '{}')).rejects.toMatchObject({
+      code: 'expert-invalid',
+    });
+    expect(fs.existsSync(path.join(base, 'outside.json'))).toBe(false);
+  });
 });

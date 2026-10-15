@@ -18,7 +18,6 @@ import {
   statusEnvelope,
 } from '@/envelope.js';
 import { HostError, isHostError } from '@/errors.js';
-import { retrieveHasUrlField } from '@/library-rpc.js';
 import { boundAddresses } from '@/listen.js';
 import { tokensEqual } from '@/token.js';
 import { TOOLS_PRE_EXECUTE } from '@topos/core';
@@ -145,13 +144,11 @@ describe('信封与写锁辅助', () => {
     expect(() => parseEnvelope({ type: 'nope' })).toThrow(/信封/);
   });
 
-  it('写锁辅助函数与取回契约探测', () => {
+  it('写锁辅助函数保持输入边界', () => {
     expect(pathOfInput({ path: '/tmp/a' })).toBe('/tmp/a');
     expect(pathOfInput('x')).toBeUndefined();
     expect([isReadTool('Read'), isReadTool('Write')]).toEqual([true, false]);
     expect(busyResult('/tmp/a').code).toBe('invalid-input');
-    expect(retrieveHasUrlField({ bytes: 'YQ==' })).toBe(false);
-    expect(retrieveHasUrlField({ url: 'http://127.0.0.1/x' })).toBe(true);
     expect(isHostError(new HostError('X', 'm', { cause: new Error('c') }))).toBe(true);
     expect(isHostError({})).toBe(false);
     expect(tokensEqual('abc', 'ab')).toBe(false);
@@ -255,8 +252,18 @@ describe('审批归属与闸门接线', () => {
         method: 'workspace.create',
         params: [],
       });
-      const noWs = await dispatchControl(host, { jsonrpc: '2.0', id: 4, method: 'skill.list' });
+      const noWs = await dispatchControl(host, { jsonrpc: '2.0', id: 4, method: 'expert.list' });
       const emptyMethod = await dispatchControl(host, { jsonrpc: '2.0', id: 5, method: '   ' });
+      const legacyAutomation = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 6,
+        method: 'fixture.list',
+      });
+      const legacyDiagnostics = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 7,
+        method: 'diagnostics.targets',
+      });
       const listed = await dispatchControl(host, { jsonrpc: '2.0', id: 2, method: 'session.list' });
       expect([
         'error' in unknown,
@@ -264,8 +271,10 @@ describe('审批归属与闸门接线', () => {
         'error' in badParams,
         'error' in noWs,
         'error' in emptyMethod,
+        'error' in legacyAutomation,
+        'error' in legacyDiagnostics,
         'result' in listed,
-      ]).toEqual([true, true, true, true, true, true]);
+      ]).toEqual([true, true, true, true, true, true, true, true]);
     });
   });
 });

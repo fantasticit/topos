@@ -58,7 +58,7 @@ export const APPROVAL_CAUSES = [
   /** 应答回填的审批标识与本次不符——串台的应答绝不放行。 */
   'mismatched',
   /**
-   * **按任务预先批准的策略放行**——不是人按下的同意（`topos-automation` design §3.3）。
+   * **按任务预先批准的策略放行**——不是人按下的同意。
    *
    * 为什么非得单开一格：`answeredVerdict` 给放行填的固定文案是「用户本次允许该操作。」，
    * 于是**机器放行与人点头在 `ApprovalOutcome` 里逐字节不可区分**。事后要回答

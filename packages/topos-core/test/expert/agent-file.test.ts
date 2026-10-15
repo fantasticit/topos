@@ -2,7 +2,7 @@
  * `agents/<name>.md` 的解析（`topos-expert-market` D3.5 ①）。
  *
  * 本文件钉住的核心不是「能读出三项」，而是**读不出来时会怎样**——与
- * `parseExpertConfig` / `parseTeamConfig` 同一条纪律：静默的形态在提示词这一层
+ * `parseExpertConfig` 同一条纪律：静默的形态在提示词这一层
  * 尤其贵，因为它的现象是「这个专家有时候像它、有时候不像」，而没有任何一处会报错。
  *
  * 两条闭集的判据分别钉在两处：
@@ -103,11 +103,11 @@ describe('agent 定义的解析', () => {
     const comma = parseAgentDefinition(SOURCE, FULL);
     const array = parseAgentDefinition(
       '/a/b/minimal.md',
-      '---\nname: minimal\ndescription: d\ntools: [Read, mcp__finance__quote]\n---\n正文。\n',
+      '---\nname: minimal\ndescription: d\ntools: [Read, remote__finance__quote]\n---\n正文。\n',
     );
 
     expect(comma.tools).toEqual(['Read', 'Bash', 'connect_cloud_service']);
-    expect(array.tools).toEqual(['Read', 'mcp__finance__quote']);
+    expect(array.tools).toEqual(['Read', 'remote__finance__quote']);
   });
 
   it('六个键一个都不写、只写 name 与 description 也读得出来', () => {

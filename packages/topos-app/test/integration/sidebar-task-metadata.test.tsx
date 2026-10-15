@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { initialState } from '@/app/composition/app-state.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { type UiSession } from '@/features/conversation/model/session.js';
+import { SidebarSessionRow } from '@/features/conversation/ui/SidebarSessionRow.js';
 
 afterEach(() => {
   cleanup();
@@ -23,6 +24,27 @@ function session(phase: UiSession['phase'], createdAt?: number): UiSession {
 }
 
 describe('侧栏任务元数据', () => {
+  it('相位切换时复用固定状态轨道，空闲态不暴露伪状态', () => {
+    const idle = session('idle');
+    const view = render(
+      <SidebarSessionRow session={idle} current={false} onSelect={() => undefined} />,
+    );
+    const slot = document.querySelector('[data-session-status-slot]');
+    expect(slot).not.toBeNull();
+    expect(slot?.querySelector('[data-status]')).toBeNull();
+
+    view.rerender(
+      <SidebarSessionRow
+        session={{ ...idle, phase: 'running' }}
+        current
+        onSelect={() => undefined}
+      />,
+    );
+
+    expect(document.querySelector('[data-session-status-slot]')).toBe(slot);
+    expect(slot?.querySelector('[data-status="running"]')).not.toBeNull();
+  });
+
   it('每条任务都呈现可读状态，有时间时同时呈现相对时间', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-08-28T12:00:00Z'));

@@ -16,15 +16,13 @@
  */
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import fs from 'node:fs';
-import path from 'node:path';
 
 import { SANDBOX_ENFORCEMENTS } from '@topos/core';
 import type { SandboxEnforcement } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { runCli } from '@/cli.js';
-import { ENV_KEYS, readConfig } from '@/commands/config.js';
+import { ENV_KEYS } from '@/commands/config.js';
 import {
   collectDoctorFacts,
   doctorCommand,
@@ -32,7 +30,6 @@ import {
   formatDoctor,
 } from '@/commands/doctor.js';
 import type { DoctorFacts, EndpointProbe } from '@/commands/doctor.js';
-import { openProcess } from '@/commands/runtime.js';
 import { EXIT_CODES } from '@/exit-codes.js';
 import { CLI_VERSION } from '@/version.js';
 
@@ -63,7 +60,7 @@ const UNREACHABLE: EndpointProbe = async () => ({ ok: false, detail: 'connect EC
 function factsWith(overrides: {
   endpoint?: Partial<DoctorFacts['endpoint']>;
   sandbox?: Partial<DoctorFacts['sandbox']>;
-  skills?: Partial<DoctorFacts['skills']>;
+  diagnostics?: DoctorFacts['diagnostics'];
 }): DoctorFacts {
   return {
     endpoint: {
@@ -88,7 +85,9 @@ function factsWith(overrides: {
       detail: '所承诺的文件效果均由内核强制',
       ...overrides.sandbox,
     },
-    skills: { discovered: true, names: [], detail: '工作区里没有技能目录', ...overrides.skills },
+    diagnostics: overrides.diagnostics ?? [
+      { title: '技能', status: 'ok', detail: '工作区里没有技能目录' },
+    ],
   };
 }
 
@@ -163,7 +162,7 @@ describe('端点连通性：真去问，不看配置里写了什么', () => {
     expect([facts.endpoint.configured, facts.endpoint.reachable]).toEqual([true, false]);
   });
 
-  it('探针自己炸了也只输在端点那一项——沙箱与技能照常给出', async () => {
+  it('探针自己炸了也只输在端点那一项——沙箱与插件诊断照常给出', async () => {
     const facts = await collectDoctorFacts({
       io: capture().io,
       env: home().env(),
@@ -172,9 +171,9 @@ describe('端点连通性：真去问，不看配置里写了什么', () => {
 
     expect(facts.endpoint.reachable).toBe(false);
     // 另外两项必须仍然是**结论**，而不是缺席。
-    expect([typeof facts.sandbox.available, typeof facts.skills.discovered]).toEqual([
+    expect([typeof facts.sandbox.available, Array.isArray(facts.diagnostics)]).toEqual([
       'boolean',
-      'boolean',
+      true,
     ]);
   });
 });
@@ -232,80 +231,6 @@ describe('沙箱：强制完整性是本命令存在的首要理由', () => {
         }),
       ),
     ).toBe(EXIT_CODES.USAGE);
-  });
-});
-
-describe('技能发现：真去列一遍，且列的是本机将要用的那个工作区', () => {
-  /**
-   * 在工作区里真建一个技能目录。技能的事实是盘上的目录，不是配置里的一行。
-   *
-   * 目录位置**问布局要**而不是在测试里抄一份：抄下来的路径与实现各改各的，
-   * 而两者不一致时这条用例只会静静地变成"什么都没验"。
-   */
-  function plantSkill(
-    env: Readonly<Record<string, string>>,
-    workspaceId: string,
-    name: string,
-  ): void {
-    const config = readConfig(env);
-    const runtime = openProcess({ home: config.home, env });
-    try {
-      const dir = path.join(runtime.layout.workspace(config.userId, workspaceId).skills, name);
-      fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(path.join(dir, 'SKILL.md'), '# 一份技能\n');
-    } finally {
-      runtime.dispose();
-    }
-  }
-
-  it('工作区里的技能被列出来', async () => {
-    const env = home().env({ [ENV_KEYS.workspace]: 'ws-a' });
-    await runCli(['ws', 'new', 'ws-a'], capture().io, { env });
-    plantSkill(env, 'ws-a', 'alpha-skill');
-
-    const facts = await collectDoctorFacts({ io: capture().io, env, probeEndpoint: REACHABLE });
-
-    // 断的是"真去列了一遍"，不是"这个工作区恰好只有这一个"——包自带一批技能之后
-    // 后者不再成立，而要守的东西一个字没变。
-    expect(facts.skills.discovered).toBe(true);
-    expect([...facts.skills.names]).toContain('alpha-skill');
-  });
-
-  it('工作区不存在时技能这一项报失败，**另外两项照常给出**', async () => {
-    const facts = await collectDoctorFacts({
-      io: capture().io,
-      env: home().env({ [ENV_KEYS.workspace]: 'never-created' }),
-      probeEndpoint: REACHABLE,
-    });
-
-    expect([facts.skills.discovered, facts.endpoint.reachable]).toEqual([false, true]);
-    expect(facts.skills.detail).not.toBe('');
-  });
-
-  it('自检看的是 `ws use` 选中的那个工作区，不是永远看内置默认', async () => {
-    const env = home().env();
-    await runCli(['ws', 'new', 'chosen'], capture().io, { env });
-    await runCli(['ws', 'use', 'chosen'], capture().io, { env });
-    plantSkill(env, 'chosen', 'only-here');
-
-    const facts = await collectDoctorFacts({ io: capture().io, env, probeEndpoint: REACHABLE });
-
-    /*
-     * 看错工作区的话，`only-here` 不会在里面——**那才是这条要抓的事**。
-     *
-     * 从前写的是 `toEqual(['only-here'])`：包自带技能之后它一定不成立，
-     * 但即使当初，它也顺带把"这个工作区里还有没有别的"一起断了，而那不是本条的意图。
-     */
-    expect([...facts.skills.names]).toContain('only-here');
-  });
-
-  it('技能发现失败与"一个技能都没有"不是同一句话', () => {
-    const empty = formatDoctor(factsWith({}));
-    const failed = formatDoctor(
-      factsWith({ skills: { discovered: false, detail: '工作区不存在' } }),
-    );
-
-    expect(empty).not.toBe(failed);
   });
 });
 
@@ -396,7 +321,7 @@ describe('输出契约：结构与事实', () => {
         },
       },
       sandbox: { enforcement: 'partial', required: 'full', detail: '子集' },
-      skills: { discovered: true, names: ['alpha', 'beta'], detail: '2 个' },
+      diagnostics: [{ title: '技能', status: 'ok', detail: '2 个（alpha、beta）' }],
     });
     const body = bodyOf(facts);
 
@@ -424,7 +349,7 @@ describe('输出契约：结构与事实', () => {
         enforcement: undefined,
         detail: '本主机上没有可用的沙箱后端',
       },
-      skills: { discovered: false, names: [], detail: '工作区不存在' },
+      diagnostics: [{ title: '技能', status: 'failed', detail: '工作区不存在' }],
     });
     const body = bodyOf(facts);
 

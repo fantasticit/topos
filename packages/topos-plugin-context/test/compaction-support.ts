@@ -49,22 +49,54 @@ export function failingOn(
   matches: (batch: readonly SessionEvent[]) => boolean,
   message = '模拟写入故障',
 ): (inner: EventStore<SessionEvent>) => EventStore<SessionEvent> {
-  return (inner) => ({
-    async append(stream: StreamId, records: readonly SessionEvent[]): Promise<AppendResult> {
-      if (matches(records)) {
-        throw new Error(message);
-      }
-      return inner.append(stream, records);
-    },
-    read: (stream, fromSeq) => inner.read(stream, fromSeq),
-    segments: (stream) => inner.segments(stream),
-    lastSeq: (stream) => inner.lastSeq(stream),
-  });
+  const assertWritable = (records: readonly SessionEvent[]): void => {
+    if (matches(records)) {
+      throw new Error(message);
+    }
+  };
+  return (inner) => {
+    const appendIfTail = inner.appendIfTail;
+    const withStreamPublicationLease = inner.withStreamPublicationLease;
+    const drop = inner.drop;
+    return {
+      ...(withStreamPublicationLease === undefined
+        ? {}
+        : {
+            withStreamPublicationLease: <R>(stream: StreamId, task: () => Promise<R>) =>
+              inner.withStreamPublicationLease!(stream, task),
+          }),
+      async append(stream: StreamId, records: readonly SessionEvent[]): Promise<AppendResult> {
+        assertWritable(records);
+        return inner.append(stream, records);
+      },
+      ...(appendIfTail === undefined
+        ? {}
+        : {
+            async appendIfTail(
+              stream: StreamId,
+              expectedTail: number,
+              records: readonly SessionEvent[],
+            ): Promise<AppendResult> {
+              assertWritable(records);
+              return inner.appendIfTail!(stream, expectedTail, records);
+            },
+          }),
+      read: (stream: StreamId, fromSeq?: number) => inner.read(stream, fromSeq),
+      segments: (stream: StreamId) => inner.segments(stream),
+      lastSeq: (stream: StreamId) => inner.lastSeq(stream),
+      ...(drop === undefined ? {} : { drop: (stream: StreamId) => inner.drop!(stream) }),
+    };
+  };
 }
 
-/** 批次里含某类事件。 */
-export function contains(type: SessionEvent['type']) {
-  return (batch: readonly SessionEvent[]): boolean => batch.some((event) => event.type === type);
+/** 一条事件的「类型」：扩展事件取它自己的线上类型，其余取平台类型。 */
+export function typeOf(event: SessionEvent): string {
+  return event.type === 'extension' ? event.extType : event.type;
+}
+
+/** 批次里含某类事件（扩展事件按自己的线上类型比）。 */
+export function contains(type: string) {
+  return (batch: readonly SessionEvent[]): boolean => batch.some((event) => typeOf(event) === type);
 }
 
 export interface FakeModelCall {
@@ -148,7 +180,7 @@ export async function seedHistory(log: SessionLog): Promise<void> {
 
 /** 日志里的事件类型序列，用来一眼看清写了什么、按什么顺序写的。 */
 export async function eventTypes(log: SessionLog): Promise<string[]> {
-  return (await log.records()).map((record) => record.value.type);
+  return (await log.records()).map((record) => typeOf(record.value));
 }
 
 export async function recordsOf(log: SessionLog): Promise<readonly StoredRecord<SessionEvent>[]> {

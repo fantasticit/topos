@@ -1,52 +1,78 @@
 /**
- * **「这一段带着谁」**——召唤引用的唯一声明。
+ * **「这一段带着谁」**——召唤引用的唯一声明（硬切 C6-3 起为**开放引用**，design §23 / G4）。
  *
  * ## 为什么住在 core，而且住在 `protocol/`
  *
- * 它此前住在 `@topos/host` 的 `session-team.ts`，于是有了三份同形状的声明：宿主一份、
- * 界面一份（`summon-catalog.ts`）、自动化任务那一份想复用却**方向反了**（插件包不能
- * 依赖宿主）。而宿主那一侧本来就写着一条明令禁止复制的裁决——「两份声明迟早会漂开，
- * 而漂开的那一刻不会有任何编译错误提醒」。三份并存时那条裁决已经半破。
+ * 宿主、界面与插件（自动化任务）三处共用一份形状；界面引得动的只有子入口，`protocol/`
+ * 零运行时依赖，三处共用一份且一道白名单都不用改。
  *
- * 落在 `protocol/` 而不是运行时入口，是因为**界面引得动的只有子入口**：`@topos/app`
- * 的 `src/` 被 ESLint 与依赖审计两道各挡一遍，裸包名 `@topos/core` 一律拒收（它带着
- * `node:*`）。放进 `protocol/`，三处共用一份且**一道白名单都不用改**。
+ * ## 开放引用：平台只认识一种来源
  *
- * 它也够格进这个入口：一个 `interface` 加一个 `as const` 闭集，零运行时依赖，
- * 符合本子模块「只有类型与纯函数」的自我约束。
+ * 引用是 `{ provider, id }`。`provider` 是**谁能解释这个 id**：
  *
- * ## 它装的是一个判别联合，不是一个团队名
+ *  - `expert-package`（{@link EXPERT_PACKAGE_SUMMON_PROVIDER}）——平台自己认识的唯一来源：
+ *    这台机器上装着的专家包（任何清单类型都按包召唤，人格取包的主理人）；
+ *  - 其余一律是**插件 id**：由那个插件的召唤目录贡献（`summonProviders`）列出与解释，平台
+ *    不解析 id 的含义，也不认识它背后是什么。提供方没在运行，引用就召唤不了。
  *
- * 这个字段原来的类型是 `{ team: string | null }`——**里面没有第二种取值的位置**。
- * 「召唤」（`topos-expert-market` D4，第 8 步）要落在同一个字段上，于是它变成
- * `{ kind: 'expert' | 'team', id } | null`。
- *
- * **为什么互斥而不是共存**（D4 的裁决，照抄）：团队装的是团章那一节 + 黑板 +
- * 编排权闸门，且团章写着「成员不许派子代理」；而被召唤的专家不是成员、倾向能派。
- * 共存的第一个问题就是「被召唤的专家算不算团队成员」，两条裁决直接对撞。
- * 落在同一个字段上之后，「选一个自动清另一个」不是一条要靠人记得写的规则，
- * **而是这个字段只有一个位置**——两个字段的写法里，「同时带着团队和专家」是一个
- * 表达得出来的状态，迟早有人造出它。
+ * 一段对话只带一个：「选一个自动清另一个」不是一条要靠人记得写的规则，**而是这个字段只有
+ * 一个位置**。
  *
  * ## 这里不校验那个人存不存在
  *
- * 本模块只有形状，没有目录。「这个 id 指的人装没装」要读工作区的团队目录与这台机器上
- * 装着的专家包，那是装配时本来就要做的事；在类型这一层再判一次就有了两处判定。
+ * 本模块只有形状，没有目录。「这个 id 指的人装没装」由宿主问提供方。
  */
 
-/** 召唤得动的两种东西。**闭集**：认不得的取值一律按"不带"处理，不猜。 */
-export const SUMMON_KINDS = ['expert', 'team'] as const;
-export type SummonKind = (typeof SUMMON_KINDS)[number];
+/** 平台自己认识的唯一召唤来源：本机装着的专家包。其余 `provider` 一律是插件 id。 */
+export const EXPERT_PACKAGE_SUMMON_PROVIDER = 'expert-package';
+
+export interface SummonRef {
+  /** `expert-package`，或提供这一条的插件 id。 */
+  readonly provider: string;
+  readonly id: string;
+}
 
 /**
- * 「这一段带着谁」。**`kind` 与 `id` 一起才是一个引用**——两栏里可以有同名的东西。
- *
- * `id` 对专家/专家团包是**包 id**（＝目录名＝清单里的 `name`，也是自带技能的命名
- * 空间前缀），对 `TEAM.md` 那一路是团队名。取包 id 而不是主 agent 名不是随手定的：
- * `skillsFollowingSummon` 按命名空间过滤，而命名空间就是包 id（`expert-package-skills.ts`）
- * ——取别的会让「自带技能跟着主人走」这条恒空转，而它恒空转时不报错。
+ * 召唤目录里一张卡的**形状**：一位（`agent`）还是一组（`group`，带名单）。只决定卡片落在
+ * 哪一组、用哪种图标；平台不据它推断任何协作语义。
  */
-export interface SummonRef {
-  readonly kind: SummonKind;
-  readonly id: string;
+export const SUMMON_SHAPES = ['agent', 'group'] as const;
+export type SummonShape = (typeof SUMMON_SHAPES)[number];
+
+const PROVIDER_LIMIT = 214;
+const ID_LIMIT = 256;
+
+function textOf(value: unknown, limit: number): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed === '' || trimmed.length > limit ? undefined : trimmed;
+}
+
+/**
+ * 防御性解码一个召唤引用。**认不得一律按"不带"**（返回 `undefined`）：缺字段、空串、超长、
+ * 或旧形状（`{ kind, id }`）都不猜——旧会话的召唤文档按「未召唤」处理（design §23.3）。
+ */
+export function summonRefOf(raw: unknown): SummonRef | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return undefined;
+  }
+  const { provider, id } = raw as { readonly provider?: unknown; readonly id?: unknown };
+  const providerText = textOf(provider, PROVIDER_LIMIT);
+  const idText = textOf(id, ID_LIMIT);
+  return providerText === undefined || idText === undefined
+    ? undefined
+    : { provider: providerText, id: idText };
+}
+
+/** 两个引用是否指同一位（`null` / `undefined` 都算"不带"）。 */
+export function sameSummonRef(
+  left: SummonRef | null | undefined,
+  right: SummonRef | null | undefined,
+): boolean {
+  if (left === undefined || left === null || right === undefined || right === null) {
+    return (left ?? null) === (right ?? null);
+  }
+  return left.provider === right.provider && left.id === right.id;
 }

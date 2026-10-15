@@ -141,6 +141,7 @@ function writeTool(options: TeamToolsOptions): Tool {
       '把一条结论写上黑板，供同团其他成员读取。**这是你与别人交换信息的唯一通道**：' +
       '成员之间不直接对话，想让别人干活要向团长报告。',
     inputSchema: WRITE_SCHEMA,
+    kind: 'write',
     name: 'blackboard_write',
     async execute(input: unknown): Promise<ToolResult> {
       const topic = stringField(input, 'topic');
@@ -209,6 +210,7 @@ function readTool(options: TeamToolsOptions): Tool {
       '只是同一主题里的一个子集，其余几条你看没看过无从判断，因此一条都不标。' +
       '要让某个主题的未读清零，就按 `topic` 读它，别带这两个参数。',
     inputSchema: READ_SCHEMA,
+    kind: 'read',
     name: 'blackboard_read',
     async execute(input: unknown): Promise<ToolResult> {
       const topic = stringField(input, 'topic');

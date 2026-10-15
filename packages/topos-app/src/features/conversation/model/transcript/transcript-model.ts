@@ -3,38 +3,30 @@ import {
   type GuiRow,
   type GuiRowKind,
   type TranscriptState,
-} from '@/features/conversation/model/transcript/transcript-types.js';
+} from './transcript-types.js';
 import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
-import { REPLAY_NOTICE_CODES, UNKNOWN_EVENT_TYPE } from '@topos/core/protocol';
+import {
+  REPLAY_NOTICE_CODES,
+  UNKNOWN_EVENT_TYPE,
+  runScopedReplayFrameOf,
+  toolPresentationReceiptOf,
+} from '@topos/core/protocol';
 
 import {
   requestOutcomeOf,
   requestStatusOf,
   type RequestOutcomeEntry,
-} from '@/features/conversation/model/requests/pending-request.js';
-import {
-  durationFields,
-  isMutedNotice,
-  noticeFields,
-} from '@/features/conversation/model/transcript/notice-fields.js';
-import { clampOutput } from '@/features/conversation/model/transcript/tool-output.js';
-import { toolInputFieldsOf } from '@/features/conversation/model/transcript/tool-input.js';
-import { applyForeign } from '@/features/conversation/model/transcript/transcript-foreign.js';
-import { applyMember } from '@/features/conversation/model/transcript/transcript-member.js';
-import {
-  insertRow,
-  upsertNamed,
-} from '@/features/conversation/model/transcript/transcript-rows.js';
-import { applySubagent } from '@/features/conversation/model/transcript/transcript-subagent.js';
-import {
-  applyWorkDelta,
-  applyWorkFocus,
-  withoutTaskRowOf,
-  workTitleOf,
-} from '@/features/conversation/model/transcript/transcript-work.js';
-import { seenWith } from '@/features/conversation/model/transcript/fold-batch.js';
-import { toolDetailKindOf } from '@/shared/lib/process-names.js';
-import { toolOutcomeFields } from '@/features/conversation/model/transcript/transcript-tool-outcome.js';
+} from '../requests/pending-request.js';
+import { durationFields, isMutedNotice, noticeFields } from './notice-fields.js';
+import { mergedToolRow, toolRowFieldsOf } from '@topos/ui/shared/lib/tool-row.js';
+
+/** 字节数的人读形态（与过程卡同一份，住在 `@topos/ui`）。 */
+export { formatBytes } from '@topos/ui/shared/lib/format-bytes.js';
+import { applyForeign } from './transcript-foreign.js';
+import { absorbedToolOf } from './transcript-namespaced.js';
+import { insertRow } from './transcript-rows.js';
+import { seenWith } from './fold-batch.js';
+import { applyToolPresentationReceipt } from './tool-presentation-consumer.js';
 
 /**
  * 一帧的去重键。**格式只此一处**：两边各拼一次，改一个字符就会让去重悄悄失效，
@@ -55,6 +47,12 @@ export function emptyTranscript(): TranscriptState {
  * 而 `reduce` 的第三个参数是下标——真给 `applyFrame` 加第三个参数，那些地方会把
  * 一个数字当成上下文喂进来。要带上下文就用 `applyFrameWith`。
  */
+/** 回执载荷里自带的内层轮次（持久回放用它补位）；没有就交回外层。 */
+function receiptRunIdOf(event: unknown): string | undefined {
+  const payload = (event as { readonly payload?: { readonly runId?: unknown } } | null)?.payload;
+  return typeof payload?.runId === 'string' ? payload.runId : undefined;
+}
+
 export function applyFrame(state: TranscriptState, frame: ServerFrame): TranscriptState {
   return applyFrameWith(state, frame, {});
 }
@@ -98,32 +96,32 @@ export function applyFrameWith(
       rows: insertRow(state.rows, requestRowOf(frame), runId),
     };
   }
-  const envelope = frame.event as unknown as {
-    type: string;
-    unknownType?: string;
-    payload?: { runId?: unknown; event?: unknown };
-  };
-  const replay =
-    envelope.type === '$unknown' &&
-    envelope.unknownType === 'topos.external-agent.replay-frame' &&
-    typeof envelope.payload?.runId === 'string' &&
-    typeof envelope.payload.event === 'object' &&
-    envelope.payload.event !== null
-      ? envelope.payload
-      : undefined;
-  return applyEvent(
-    state,
-    frame.seq,
-    seen,
-    (replay?.event ?? frame.event) as { type: string } & Record<string, unknown>,
-    typeof replay?.runId === 'string' ? replay.runId : runId,
-    {
-      ...context,
-      ...(typeof (frame as { ts?: unknown }).ts === 'number'
-        ? { frameAt: (frame as { ts: number }).ts }
-        : {}),
-    },
-  );
+  // 重放时插件封存的帧可能带着自己那一轮的标识（core 的中性包裹帧），按它归入那一轮。
+  // 回执本身也可在载荷里自带内层轮次（持久回放补位），优先于外层传输轮次。
+  const replay = runScopedReplayFrameOf(frame.event);
+  // 协议联合随 C1/C3a/C4 删减后已无与宽记录形状重叠的成员，经 unknown 收窄（行为不变）。
+  const event = (replay?.event ?? frame.event) as unknown as { type: string } & Record<
+    string,
+    unknown
+  >;
+  const receipt = toolPresentationReceiptOf(event);
+  if (receipt !== undefined) {
+    return applyToolPresentationReceipt(
+      state,
+      frame.seq,
+      seen,
+      receipt.callId,
+      receipt.uiPresentation,
+      replay?.runId ?? receiptRunIdOf(frame.event) ?? runId,
+      receipt.owner,
+    );
+  }
+  return applyEvent(state, frame.seq, seen, event, replay?.runId ?? runId, {
+    ...context,
+    ...(typeof (frame as { ts?: unknown }).ts === 'number'
+      ? { frameAt: (frame as { ts: number }).ts }
+      : {}),
+  });
 }
 
 function requestRowOf(frame: RequestFrame): GuiRow {
@@ -192,20 +190,6 @@ const TOOL_EVENTS: ReadonlySet<string> = new Set([
   'tool.finished',
 ]);
 
-const SUBAGENT_EVENTS: ReadonlySet<string> = new Set([
-  'subagent.started',
-  'subagent.status',
-  'subagent.report',
-]);
-
-const MEMBER_EVENTS: ReadonlySet<string> = new Set([
-  'member.started',
-  'member.status',
-  'member.report',
-  // 进度（协议次版本 31）：外部 Agent 还在跑时"此刻在做什么"。归一键与那三帧相同。
-  'member.progress',
-]);
-
 function applyEvent(
   state: TranscriptState,
   seq: number,
@@ -242,54 +226,10 @@ function applyEvent(
   if (TOOL_EVENTS.has(event.type)) {
     return upsertTool(state, seq, seen, event, runId);
   }
-  if (event.type === 'work.delta') {
-    return applyWorkDelta(state, seq, seen, event, runId);
-  }
-  if (event.type === 'work.focus') {
-    return applyWorkFocus(state, seq, seen, event);
-  }
-  if (event.type === 'artifact.superseded') {
-    /*
-     * **两行都要改，不是一行。**
-     *
-     * 被顶替的那一行标成旧版（`status`），顶替它的那一行记下它顶替了谁
-     * （`supersedes`）——后者决定折叠行上写「新增」还是「修改」，也是内嵌卡片能给出
-     * 「改前 / 改后」两版的唯一依据。少了它，一次内容替换在屏幕上与凭空多出一个文件
-     * 长得一模一样。
-     *
-     * 顺序上站得住：发布帧先于顶替帧落库（`external-presentation.ts` 的 `files()`
-     * 就是这么写的），所以这一刻两行都已在场。
-     */
-    return {
-      rows: state.rows.map((row) => {
-        if (row.id === `artifact-${String(event.id)}`) {
-          return { ...row, status: 'superseded' };
-        }
-        return row.id === `artifact-${String(event.by)}`
-          ? { ...row, supersedes: String(event.id) }
-          : row;
-      }),
-      lastSeq: seq,
-      seen,
-    };
-  }
-  if (event.type === 'artifact.published') {
-    return applyArtifact(state, seq, seen, event, runId);
-  }
   /*
-   * 这两支之后都要撤掉先前替这一项站着的任务行——**「一件事一张卡」横跨两个投影**，
-   * 判据写在 `transcript-work.ts` 的 `withoutTaskRowOf` 上方。子代理的工作项标识就是
-   * 它自己的 `id`（`plugin-subagent/registry.ts` 的 `item.id = spec.id`），成员那一支
-   * 的在 `workItemId` 上。
+   * 「一件事一张卡」的另一半由工作项 owner 自己守：派给能力块执行者的项开工即从清单卡上
+   * 撤下（硬切 C4，工作项插件的展示生产者），转录这一侧不再替两个插件对账。
    */
-  if (SUBAGENT_EVENTS.has(event.type)) {
-    return withoutTaskRowOf(applySubagent(state, seq, seen, event, runId), event.id);
-  }
-  // **成员走自己的一支**：两者的帧形状像，但子代理是一次性的上下文防火墙，
-  // 成员是团里的长期身份——并进上面那一支，界面就再也分不出这一行是哪一种。
-  if (MEMBER_EVENTS.has(event.type)) {
-    return withoutTaskRowOf(applyMember(state, seq, seen, event, runId), event.workItemId);
-  }
   return {
     lastSeq: seq,
     seen,
@@ -444,22 +384,6 @@ function freezeText(
   return { rows, lastSeq: seq, seen };
 }
 
-/**
- * 字节数的人读形态。**不引渲染层的那一份**：转录模型是纯状态，
- * 它不该为了一个数字去依赖 React 那一侧的模块。
- */
-const BYTE_UNITS = ['B', 'KB', 'MB', 'GB'] as const;
-
-export function formatBytes(bytes: number): string {
-  let value = Math.max(bytes, 0);
-  let unit = 0;
-  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${unit === 0 ? String(Math.round(value)) : value.toFixed(1)} ${BYTE_UNITS[unit] ?? 'B'}`;
-}
-
 function upsertTool(
   state: TranscriptState,
   seq: number,
@@ -479,118 +403,27 @@ function upsertTool(
   const rowId = `${runId ?? ''}::${callId}`;
   const rows = [...state.rows];
   const index = rows.findIndex((row) => row.kind === 'tool' && row.id === rowId);
-  const incoming = typeof event.text === 'string' ? event.text : '';
-  const existing = index === -1 ? '' : (rows[index]?.preview ?? '');
-  /*
-   * **入参字节数不进正文。**
-   *
-   * 它是一行状态；`preview` 是后续真实输出的累加器。混在一起的后果实测都见到了：
-   * 没有输出的工具（`work_update`、`subagent_start`）从头到尾显示「接收入参 0 B」，
-   * 有输出的把真输出粘在占位后面。字节数因此进自己的字段，且**只在真的有字节时**
-   * 才有值——入参一次给全的工具，`bytes` 恒为 0（帧埋点实测）。
-   */
-  const pending = event.type === 'tool.pending';
-  const priorOmitted = index === -1 ? 0 : (rows[index]?.previewOmitted ?? 0);
-  const bytes = typeof event.bytes === 'number' ? event.bytes : 0;
-  const fromInput = toolInputFieldsOf(event, index === -1 ? undefined : rows[index], {
-    /*
-     * **回查走 `workTitleOf`，不在这里认 `task-` 一种形状。**
-     *
-     * 派给成员 / 子代理的工作项不建任务行（`transcript-work.ts` 的
-     * `REPRESENTED_BY_OWN_CARD`：同一件事只出一张卡），代表它的是成员行 / 子代理行。
-     * 只认任务行的话，那些项的 `work_update` 摘要会退回"查不到就摆标识"的兜底
-     * （`tool-input.ts` 的 `named`），屏幕上就是「wi-9f3c21 → 已完成」。
-     */
-    workTitle: (id) => workTitleOf(rows, id),
-    expertName: (id) =>
-      rows.find((row) => row.kind === 'subagent' && row.id === `subagent-${id}`)?.name,
-  });
+  // 一行怎么由帧折出来住在 `@topos/ui`：插件卡片里的执行过程用的是同一份折法。
   const next: GuiRow = {
     id: rowId,
-    kind: 'tool',
-    ...fromInput,
-    // `callId` 保持原样：审批卡片靠它挂到对应的工具行上。
-    callId,
+    ...toolRowFieldsOf(index === -1 ? undefined : rows[index], event, callId),
     seq,
-    frozen: event.type === 'tool.finished',
-    // 入参那一帧一个字都不写正文：它没有正文可写。
-    ...clampOutput(pending ? existing : `${existing}${incoming}`, priorOmitted),
-    /*
-     * **砸了的调用要在行上说得出来。**
-     *
-     * `tool.finished` 一直带着 `status`（`loop/pipeline.ts` 逐帧写），而这里此前一个
-     * 字都没读——一次失败的调用和一次顺利的在屏幕上长得一模一样。
-     *
-     * **只记失败那一档。** `ok` 也写进去的话，`processState` 认不出这个枚举、原样
-     * 吐回，于是每一张工具卡的标题栏后面都跟一个英文 `ok`——一屏噪音，还恰好把
-     * 真正该扎眼的那一档淹掉。
-     *
-     * 它同时是「派出专家那张卡该不该让位」的判据（`transcript-groups.ts` 的
-     * `dispatchToolIds`）：没派成的那一次没有子代理行接手，工具行是它唯一的痕迹。
-     */
-    ...toolOutcomeFields(event),
-    ...(pending && bytes > 0 ? { argBytes: bytes } : {}),
-    detailKind: toolDetailKindOf(event.name),
-    ...(typeof event.name === 'string' ? { name: event.name } : {}),
   };
   if (index === -1) {
     return { rows: insertRow(rows, next, runId), lastSeq: seq, seen };
   }
-  rows[index] = { ...rows[index], ...next, frozen: rows[index]?.frozen === true || next.frozen };
+  rows[index] = mergedToolRow(rows[index], next);
   return { rows, lastSeq: seq, seen };
 }
 
 /**
- * 一件产物落成转录里的一行。**位置即归属**：它出现在产出它的那一轮里。
- *
- * 此前桌面端根本不消费这个事件（命令行早就消费了），产物一律从资料库按会话查出来再
- * 整批挂到最后一个助手块上——那按定义就是"永远跟着最新一轮"，用户看到的是上一轮的
- * 文件在这一轮又出现一遍。
- *
- * 行标识取产物标识：**同一件只一行**。重连重放会把同一条 `artifact.published` 再送
- * 一遍，而按 `seq` 去重挡不住它（重放帧走的是另一个 `runId`）。
- */
-function applyArtifact(
-  state: TranscriptState,
-  seq: number,
-  seen: ReadonlySet<string>,
-  event: Record<string, unknown>,
-  runId: string | undefined,
-): TranscriptState {
-  const view = typeof event.artifact === 'object' && event.artifact !== null ? event.artifact : {};
-  const artifact = view as Record<string, unknown>;
-  const id = typeof artifact.id === 'string' ? artifact.id : '';
-  if (id === '') {
-    return { rows: state.rows, lastSeq: seq, seen };
-  }
-  return {
-    rows: upsertNamed(
-      state.rows,
-      {
-        id: `artifact-${id}`,
-        kind: 'artifact',
-        seq,
-        frozen: true,
-        name: typeof artifact.name === 'string' ? artifact.name : id,
-        ...(typeof artifact.bytes === 'number' ? { bytes: artifact.bytes } : {}),
-        ...(typeof artifact.locator === 'string' ? { locator: artifact.locator } : {}),
-      },
-      runId,
-    ),
-    lastSeq: seq,
-    seen,
-  };
-}
-
-/**
  * 这一帧画不画得出来。认不出的落进 `unknown`，随后被 `rowHasSurface` 滤掉。
- * `context.pressure` 单列：它既不叫 `notice` 也不以 `run.` 开头，而它恰恰**最不该
- * 被滤掉**——此前宿主一直在发、屏幕上一个字都没有，且没有一处会报错。
+ * 插件要让人看见的提醒走通用的 `notice`（带码、带一句话），不在这里单列事件类型。
  */
-const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(['notice', 'error', 'context.pressure']);
+const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(['notice', 'error']);
 
 function knownType(type: string): boolean {
-  return type.startsWith('run.') || type.startsWith('work.') || KNOWN_EVENT_TYPES.has(type);
+  return type.startsWith('run.') || KNOWN_EVENT_TYPES.has(type);
 }
 
 export function mergeFrameBatch(
@@ -623,7 +456,8 @@ export function windowRows(rows: readonly GuiRow[], windowSize: number): readonl
 }
 
 export function surfaceRows(rows: readonly GuiRow[]): readonly GuiRow[] {
-  return rows.filter(rowHasSurface);
+  const absorbed = absorbedToolOf(rows);
+  return rows.filter((row) => rowHasSurface(row) && !absorbed(row));
 }
 
 export function projectRequestRow(
@@ -656,7 +490,7 @@ export function projectRequestRow(
 }
 
 function rowHasSurface(row: GuiRow): boolean {
-  if (row.kind === 'artifact' && row.status === 'superseded') {
+  if (row.kind === 'file' && row.status === 'superseded') {
     return false;
   }
   if (row.kind === 'request') {
@@ -679,7 +513,7 @@ function rowHasSurface(row: GuiRow): boolean {
   /*
    * **工具行只要存在就看得见**，哪怕一个字节的输出都没有。
    *
-   * 此前靠那行「接收入参 N B」占位撑着，占位一去掉，`work_update` 这类没有输出的
+   * 此前靠那行「接收入参 N B」占位撑着，占位一去掉，只改状态、没有输出的工具
    * 调用会整行消失——用户连"它调了什么"都看不到。标题本身就是内容（「任务列表」
    * 「派出专家」），不需要正文来证明自己发生过。
    *
@@ -689,22 +523,10 @@ function rowHasSurface(row: GuiRow): boolean {
     return true;
   }
   /*
-   * 产物行的正文就是**它的名字**——没有 `preview` 也没有 `text`，兜底那条会把它滤掉，
+   * 文件行的正文就是**它的名字**——没有 `preview` 也没有 `text`，兜底那条会把它滤掉，
    * 而那正是"这一轮产出了什么"唯一的痕迹。
    */
-  if (row.kind === 'artifact') {
-    return true;
-  }
-  /*
-   * **派出去的人只要存在就看得见**，哪怕这一刻还不知道它领了什么活。
-   *
-   * 协议里子代理与成员的三帧**都带定位信息**，理由写得一字不差：断线续传后才接上来的
-   * 消费者**可能从未见过开始帧**（`protocol/subagent.ts`、`protocol/member.ts`）。
-   * 而开始帧是唯一带任务与名字的那一帧——按"有没有正文"过滤的话，那种情况下整行连同
-   * 它的转圈一起从屏幕上消失，用户看到的是「没有人在跑」。这与工具行那一条同一个判断：
-   * 标题与状态本身就是这张卡要说的全部，不需要正文来证明自己发生过。
-   */
-  if (row.kind === 'subagent' || row.kind === 'member') {
+  if (row.kind === 'file') {
     return true;
   }
   /*
@@ -713,9 +535,10 @@ function rowHasSurface(row: GuiRow): boolean {
    * 情形反而整行消失——恰好与它存在的理由相反。
    */
   if (row.kind === 'view') {
-    return true;
+    // 只喂活动面板的描述符（`placement: 'activity'`）不是对话里的一件事，不上屏。
+    return row.view?.placement !== 'activity';
   }
   return (row.preview ?? row.text ?? '').trim() !== '';
 }
 
-export { groupTurns } from '@/features/conversation/model/transcript/transcript-turns.js';
+export { groupTurns } from './transcript-turns.js';

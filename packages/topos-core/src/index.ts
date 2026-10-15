@@ -39,17 +39,6 @@ export * from './protocol/index.js';
 export * from './composition/index.js';
 
 /**
- * 技能与流程正文的固定文件名。
- *
- * **转出的是常量，不是工厂**：宿主要往 `<ws>/skills/`、`<ws>/workflows/` 里装东西，
- * 就得知道运行时按什么名字去读它，否则它只能自己抄一份字面量，而抄错的后果是
- * 装完了模型看不见。两个名字都在 `protocol/paths.ts` 里——它们是**布局**，
- * 与"哪个包在解释这个目录"无关（技能已经搬去 `@topos/plugin-skill`，
- * 流程已经搬去 `@topos/plugin-workflow`，而两条路径照样在这里）。
- */
-export { SKILL_FILE_NAME, WORKFLOW_FILE_NAME } from './protocol/paths.js';
-
-/**
  * 引导文件：**数据根在哪**，跨宿主的一句话。
  *
  * 转出的是常量与纯读写，不是装配函数：每个宿主都要在**开任何东西之前**知道
@@ -155,12 +144,15 @@ export type {
 export {
   AGENT_HOME_DIRNAME,
   AGENT_HOME_ENV_VAR,
+  CORE_RESERVED_DATA_DIR_NAMES,
   EVENT_SEGMENT_PREFIX,
   EVENT_SEGMENT_SUFFIX,
   SCOPE_ERROR_CODES,
+  SESSIONS_DIRNAME,
   ScopeError,
   WORKSPACE_MANIFEST_VERSION,
   WorkspaceBoundaryError,
+  assertDataDirName,
   assertSafePathSegment,
   assertSessionCwd,
   containsPath,
@@ -240,7 +232,7 @@ export type {
   AssistantMessageEvent,
   BlobBlock,
   BookkeepingEvent,
-  CompactionSummaryEvent,
+  ExtensionEvent,
   DeriveOptions,
   ForkSessionInput,
   InvariantMode,
@@ -248,8 +240,6 @@ export type {
   InvariantReport,
   InvariantViolation,
   InvariantViolationCode,
-  MemoryInjectedEvent,
-  MemoryScope,
   MessageAttachment,
   MessageOrigin,
   ModelContentBlock,
@@ -282,12 +272,10 @@ export type {
   ToolResultEvent,
   ToolUseBlock,
   UserMessageEvent,
-  WorkInjectedEvent,
 } from './session/index.js';
 export {
   INVARIANT_MODES,
   INVARIANT_VIOLATION_CODES,
-  MEMORY_SCOPES,
   MODEL_ROLES,
   MODEL_VISIBLE_EVENT_TYPES,
   MODEL_VISIBLE_NOT_LOGGED,
@@ -295,6 +283,7 @@ export {
   SESSION_EVENT_APPENDED,
   SessionError,
   assertModelVisibleLogged,
+  canonicalSessionEventDigest,
   createModelRequestAssembler,
   deriveMessages,
   foldSessionApprovalRules,
@@ -303,6 +292,13 @@ export {
   isModelVisible,
   openSessionLog,
   replayEvents,
+  SESSION_HOLDER_EVENT,
+  SESSION_HOLDER_UNAVAILABLE_CODE,
+  sessionHolderNotice,
+  type SessionHolderNotice,
+  type SessionHolderStanding,
+  sessionHolderEvent,
+  sessionHolderOf,
   streamIdForSession,
 } from './session/index.js';
 
@@ -430,7 +426,7 @@ export {
 } from './model/index.js';
 /*
  * **限流闸的工厂不从这里转出**，走 `@topos/core/rate-limit` 这个窄入口，
- * 理由与 `./skills` / `./deploy` 一字不差：本文件已经顶到 `max-lines` 的 500 行
+ * 理由与 `./deploy` 一字不差：本文件已经顶到 `max-lines` 的 500 行
  * 上限，加不进去。宿主要造那**一个**被父子代理共用的闸，从那个入口引。
  */
 
@@ -464,26 +460,16 @@ export type { BackgroundProcesses, BackgroundSnapshot } from './tools/index.js';
 export { createBackgroundProcesses } from './tools/index.js';
 
 /*
- * **上下文管理（溢出 / 压缩 / 临近提醒）与分级记忆已经不在这里了**：
- * 它们住在 `@topos/plugin-context` 与 `@topos/plugin-memory`，各自经
- * `@topos/core/extension` 把投影规则、拦截器与提示词节挂回来。宿主要装它们，
- * 引那两个包；core 的这个入口从此不认识"压缩"与"记忆"这两个词。
+ * **能力块自带的历史改写、注入与提示词节不在这里**：它们各自住在自己的插件包里，经
+ * `@topos/core/extension` 把投影规则、拦截器与提示词节挂回来，或在写入事件时内联封存
+ * 模型判定。core 的这个入口不认识任何一个能力块的领域词。
  */
 
 // ── 插件：三方扩展 ────────────────────────────────────────────────────────
 /**
- * `plugin/index.ts` 是精挑清单。**转出的是清单解析与策略推导**，
- * 接的全是已装配好的接缝（`ProcessRunner`），自己不碰任何实现。
+ * `plugin/index.ts` 只剩插件标识与声明错误（旧 `toposKernel` 轨已按 design §23.1 删除）。
  */
 export * from './plugin/index.js';
-
-/*
- * 内核路的 Node 侧（发现 / 内容摘要 / 授信账本落盘）**刻意不在这里转出**：
- * `createNodePluginTrustStore` 是一个具体实现的工厂，转出它就等于在包外开了第二个
- * 装配点——`test/composition/seam-construction.test.ts` 那条跳闸正是为此存在，
- * 而它当场逮住了本轮第一版。宿主要的那一个是组合根的 `bootKernelPlugins`，
- * 随 `composition/index.js` 一起出去。
- */
 
 // ── 专家：一组能力的命名组合 ──────────────────────────────────────────────
 /**
@@ -492,26 +478,17 @@ export * from './plugin/index.js';
 export * from './expert/index.js';
 
 /*
- * **工作项、子代理、团队已经不在这里了**：它们住在 `@topos/plugin-work` /
- * `@topos/plugin-subagent` / `@topos/plugin-team`，各自经 `@topos/core/extension`
- * 把投影规则、拦截器、执行体与提示词节挂回来。宿主要装它们，引那三个包；
- * core 的这个入口从此不认识"工作项"、"子代理"与"团队"这三个词。
+ * **各能力块已经不在这里了**：它们由各自的 owner 经公开扩展面把投影规则、拦截器、执行体与
+ * 提示词节挂回来。宿主要装它们，应从目录激活贡献。
  *
- * 留在 core 的只有**词汇表**：`WorkInjectedEvent` / `SubagentReportEvent` /
- * `MemberWakeupEvent` 三条会话事件的类型（已冻进 v1、已写进历史会话日志），
- * 以及 `@topos/core/protocol` 里那一整套线上形状——`protocol/` 零运行时依赖是它
- * 存在的全部理由，而 webview 引的正是它。
+ * 词汇表也已全部收回 owner（硬切 C4 / C5 / C6：注入、报告与唤醒事件是插件命名空间下的扩展
+ * 事件，线上帧与卡片只有 owner 交出的命名空间类型与通用描述符）。
  */
 
 /*
- * **交付面（产物与资料库）已经不在这里了**：它住在 `@topos/plugin-artifact`——
- * 快照与版本链、工作区级索引、三件套工具、约定输出目录的收录、跨工作空间的总览，
- * 全部跟着走了，连同 `WorkspaceContext.artifacts` 这个硬字段。宿主要装它，引那个包。
- *
- * 留在 core 的只有**词汇表**：`ArtifactView` / `ArtifactPublishedEvent` /
- * `ArtifactSupersededEvent`（协议次版本 6 就是为它们抬的，已经冻进 v1）住在
- * `@topos/core/protocol`，而 webview 引的正是它；以及 `DEFAULT_TOOL_KINDS` 里
- * `artifact_*` 那三行——类别会随 `tool.started` 进只追加的会话日志，是已录的事实。
+ * **交付面不在这里**：快照、版本链、索引、工具与它们的线上事件全部归各自的插件 owner，
+ * 事件走 `plugin.<pluginKey>.<local>` 命名空间。core 不认识任何交付面的事件形状，
+ * 也不按插件工具的名字维护映射。
  */
 
 // ── 预览：接缝与降级形态（**核心不认识任何具体格式**） ─────────────────────
@@ -522,7 +499,7 @@ export * from './expert/index.js';
  * 认识格式的代码从此都在宿主那一侧，这正是 D9 要的形状。
  */
 export type {
-  ArtifactPreview,
+  FilePreview,
   PreviewDegradeReason,
   PreviewDescriptor,
   PreviewInput,
@@ -550,6 +527,7 @@ export {
  */
 export type {
   AgentEventSink,
+  ClaimedEvent,
   ClaimSource,
   LoopRunResult,
   PreStepDecision,
@@ -564,6 +542,15 @@ export type {
   TurnOutcome,
   TurnRecord,
   TurnStoppingPayload,
+} from './loop/index.js';
+export type {
+  ToolPresentationMaterializationSnapshot,
+  ToolPresentationMaterializationStatus,
+  ToolPresentationRecoveryOptions,
+} from './loop/index.js';
+export {
+  recoverPendingToolPresentations,
+  toolPresentationMaterializationSnapshot,
 } from './loop/index.js';
 export {
   AGENT_PRE_STEP,
@@ -673,7 +660,7 @@ export {
 /*
  * **可观测的折叠不从这里转出**，走 `@topos/core/observability` 这个窄入口。
  *
- * 两个理由，与 `./skills` / `./deploy` 当初的理由是同一条（见
+ * 两个理由，与 `./deploy` 当初的理由是同一条（见
  * `test/package/package-manifest.test.ts`）：本文件已经顶到 `max-lines` 的 500 行
  * 上限，加不进去；而更要紧的是那一半**零运行时依赖**——它只 import 类型与一张
  * 留痕码常量表，因此跑在 webview 里的桌面端可以直接引它，不必把整个运行时拖进去。

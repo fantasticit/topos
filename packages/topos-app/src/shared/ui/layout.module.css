@@ -376,7 +376,7 @@
  * 这里一个属性都不补：补一条就是那份共用又裂成两份的开始（宽度由上面的栅格给）。
  */
 .previewResizeHandle {
-  composes: handle from '@/shared/ui/pane-resize.module.css';
+  composes: handle from '@topos/ui/shared/ui/pane-resize.module.css';
 }
 
 /*
@@ -696,8 +696,8 @@
    * 由工作栏负责。
    *
    * **左右那一段是整个产品唯一的页边距出口**（`--space-page-inline`）：「我的文件」
-   * 「知识库」「插件」「定时任务」都从这一层拿，页面自己一笔都不加。这里从前有过
-   * 一条 `.bodyFlush` 旁路把它收成 0、让知识库自己出另一档（20px），结果是两页
+   * 「扩展页」「插件」与隔离 Surface 都从这一层拿，页面自己一笔都不加。这里从前有过
+   * 一条 `.bodyFlush` 旁路把它收成 0、让扩展页自己出另一档（20px），结果是两页
    * 左边界对不上——用户点名的正是它。智能体页也已经回到普通页面布局，由这一层
    * 同时提供页边距和滚动范围；工作台布局只保留给确实需要固定内层框架的页面。
    */
@@ -711,7 +711,7 @@
  * 露馅**：`html[data-bg-image='on']` 那条把 `.ant-layout` 与 `.main` 都放成透明，
  * 让壁纸透上来，却够不着这一层——它不在那条选择器里。
  *
- * 实测（1440×900、暗色、定时任务、`data-bg-image='on'`）从正文区往上逐层量
+ * 实测（1440×900、暗色、隔离 Surface、`data-bg-image='on'`）从正文区往上逐层量
  * `background-color`：`.body` = `rgb(26, 26, 30)`（不透明），而它上面的 `.stage`、
  * `.conversationColumn`、`.workArea`、`.main`、两层 `.ant-layout`、`.root`、
  * `#root`、`body` **全是 `rgba(0, 0, 0, 0)`**，壁纸画在 `html` 上。也就是说，

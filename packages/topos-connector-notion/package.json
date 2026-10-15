@@ -2,6 +2,44 @@
   "name": "@topos/connector-notion",
   "version": "0.0.1",
   "description": "Topos notion 外部工具连接器插件",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "Notion",
+      "description": "连接 Notion 并提供文档与知识库工具。",
+      "defaultEnabled": true,
+      "dependencies": [
+        {
+          "id": "@topos/plugin-mcp",
+          "range": "^0.0.1",
+          "required": true
+        }
+      ],
+      "requires": [
+        "@topos/plugin-mcp"
+      ],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-mcp.connectors"
+        }
+      ]
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -31,6 +69,7 @@
   },
   "dependencies": {
     "@topos/plugin-mcp": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
     "mcp-remote": "0.8.3"
   },
   "devDependencies": {
@@ -43,12 +82,9 @@
     "typescript": "^5.6.2",
     "vitest": "^2.1.2"
   },
-  "toposKernel": {
-    "entry": "dist/index.js",
-    "registers": {
-      "mcpConnectors": [
-        "notion"
-      ]
-    }
+  "topos": {
+    "runtimeDependencies": [
+      "mcp-remote"
+    ]
   }
 }

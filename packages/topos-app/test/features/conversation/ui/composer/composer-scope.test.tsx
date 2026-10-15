@@ -14,7 +14,6 @@ function props(workspaceId: string, currentSessionId: string | null): ComposerDo
       workspaceId,
       currentSessionId,
       sandboxMode: 'read-only',
-      pendingSkill: '',
       pendingPrompt: '',
       composerSendShortcut: 'enter',
       appShortcuts: { stopGeneration: 'Escape' },
@@ -23,7 +22,7 @@ function props(workspaceId: string, currentSessionId: string | null): ComposerDo
     dispatch: vi.fn(),
     placement: 'transcript',
     workspaces: [],
-    library: [],
+    files: [],
     models: [],
     currentModelId: null,
     current: undefined,
@@ -57,5 +56,17 @@ it('初始化补齐工作区保留草稿与焦点，真正切换工作区或会�
   view.rerender(<ComposerDock {...props('workspace-b', 'session-b')} />);
   await waitFor(() =>
     expect(document.querySelector('[data-composer-input]')?.textContent).toBe(''),
+  );
+});
+
+it('会话展示物化待恢复时输入区不允许越过 pending 提交', async () => {
+  const user = userEvent.setup();
+  render(<ComposerDock {...props('workspace-a', 'session-a')} materializationPending />);
+  await waitFor(() => expect(document.querySelector('[data-composer-input]')).not.toBeNull());
+  await user.click(document.querySelector('[data-composer-input]')!);
+  await user.keyboard('继续执行');
+
+  expect(document.querySelector<HTMLButtonElement>('[data-composer-send="send"]')?.disabled).toBe(
+    true,
   );
 });

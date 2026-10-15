@@ -13,18 +13,15 @@ import { Button } from 'antd';
 import { FileMagnifyingGlass, FileText, FolderOpen, Robot } from '@phosphor-icons/react';
 import { useEffect } from 'react';
 
-import { revealInView } from '@/features/skill-catalog/index.js';
-import type { AvatarRef } from '@/shared/lib/avatar-source.js';
-import { BRAND_NAME } from '@/shared/lib/brand.js';
+import { revealInView } from '@/features/launchpad/index.js';
+import type { MentionCandidate, MentionSection } from '@/features/mention-sources/index.js';
 import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
 import styles from '@/shared/ui/picker.module.css';
-import type { MemberExecutionRuntime } from '@topos/core/protocol';
-import { AgentProductIcon } from '@topos/ui/shared/ui/AgentProductIcon.js';
+import { AgentProductIcon, agentProductProviderOf } from '@topos/ui/shared/ui/AgentProductIcon.js';
 import { cx } from '../../../shared/lib/cx.js';
 import type { ComposerFile, ComposerFileOrigin } from '../../../shared/lib/file-picker.js';
 import { useCeilingAwareHeight } from '../../../shared/lib/menu-float.js';
 import type { WorkspaceFilesStatus } from '../application/use-workspace-files.js';
-import { localAgentLabelOf, productProviderOf } from '@/shared/lib/local-agent-label.js';
 
 /** 工作区那一组此刻的处境。**不给即宿主没接这条能力**，那一组连同它的提示都不摆。 */
 export interface WorkspaceFilesHint {
@@ -37,13 +34,6 @@ export interface WorkspaceFilesHint {
    * **必须说出口**：默默少几行，用户得到的又是那句「我明明放进去了」。
    */
   readonly unreferenceable: number;
-}
-
-export interface TeamAgentChoice {
-  readonly id: string;
-  readonly displayName: string;
-  readonly avatar?: AvatarRef | undefined;
-  readonly execution?: MemberExecutionRuntime | undefined;
 }
 
 type Notice = 'loading' | 'failed' | 'truncated' | 'unreferenceable';
@@ -100,7 +90,8 @@ function noticesOf(hint: WorkspaceFilesHint | undefined): readonly Notice[] {
 }
 
 export function FilePicker(props: {
-  agents?: readonly TeamAgentChoice[];
+  /** 插件经通用 `@` 候选提供者贡献的各节（design §23.22），排在文件两节之前。 */
+  mentions?: readonly MentionSection[];
   compact?: boolean;
   leading?: import('react').ReactNode;
   hideEmpty?: boolean;
@@ -109,8 +100,13 @@ export function FilePicker(props: {
   canUpload: boolean;
   workspaceFiles?: WorkspaceFilesHint | undefined;
   onHover: (index: number) => void;
-  onPickAgent?: ((agent: TeamAgentChoice) => void) | undefined;
+  onPickMention?: ((candidate: MentionCandidate) => void) | undefined;
   onPick: (file: ComposerFile) => void;
+  /**
+   * 列表底部常驻的说明行（例如 S-APP-17「提供 @ 选项的插件已停用」）。**不是候选**：方向键跳过它，
+   * 里面的按钮可 Tab 到达；候选列表经 `aria-describedby` 指向它。
+   */
+  footer?: { readonly id: string; readonly node: import('react').ReactNode } | undefined;
 }) {
   /*
    * **面板向上开，高度得让给"上面还剩多少"**（同 `SlashPicker`，理由整段写在
@@ -124,16 +120,17 @@ export function FilePicker(props: {
     if (panel !== null && row instanceof HTMLElement) {
       revealInView(panel, row);
     }
-  }, [panelRef, props.active, props.files, props.agents]);
+  }, [panelRef, props.active, props.files, props.mentions]);
   const notices = noticesOf(props.workspaceFiles);
   /*
    * **还在读、或者读不出来时不画空态。** 那两档下的空白不代表"这里没有文件"，
    * 而空态说的恰恰是那句话。
    */
   const unsettled = notices.includes('loading') || notices.includes('failed');
-  const agentCount = props.agents?.length ?? 0;
+  const mentions = props.onPickMention === undefined ? [] : (props.mentions ?? []);
+  const mentionCount = mentions.reduce((sum, section) => sum + section.candidates.length, 0);
   const blank =
-    props.files.length === 0 && agentCount === 0 && !unsettled && props.hideEmpty !== true;
+    props.files.length === 0 && mentionCount === 0 && !unsettled && props.hideEmpty !== true;
 
   return (
     <div
@@ -141,97 +138,112 @@ export function FilePicker(props: {
       className={styles.panel}
       data-at-menu="true"
       data-compact={props.compact === true ? 'true' : undefined}
-      role="listbox"
       {...(maxHeight === undefined ? {} : { style: { maxHeight } })}
     >
-      {props.leading}
-      {notices.map((notice) => (
-        <div key={notice} className={styles.notice} data-file-notice={notice}>
-          {NOTICE_TEXT[notice]}
-        </div>
-      ))}
-      {agentCount === 0 || props.onPickAgent === undefined ? null : (
-        <AgentSection
-          agents={props.agents ?? []}
-          active={props.active}
-          onHover={props.onHover}
-          onPick={props.onPickAgent}
-        />
-      )}
-      {SECTIONS.map((section) => (
-        <FileSection
-          key={section.origin}
-          origin={section.origin}
-          label={section.label}
-          files={props.files}
-          offset={agentCount}
-          active={props.active}
-          onHover={props.onHover}
-          onPick={props.onPick}
-        />
-      ))}
-      {blank ? <EmptyFiles canUpload={props.canUpload} /> : null}
+      <div
+        className={styles.options}
+        role="listbox"
+        {...(props.footer === undefined ? {} : { 'aria-describedby': props.footer.id })}
+      >
+        {props.leading}
+        {notices.map((notice) => (
+          <div key={notice} className={styles.notice} data-file-notice={notice}>
+            {NOTICE_TEXT[notice]}
+          </div>
+        ))}
+        {mentions.map((section, index) => (
+          <MentionRows
+            key={`${section.owner}\u0000${section.source}`}
+            section={section}
+            offset={offsetOf(mentions, index)}
+            active={props.active}
+            onHover={props.onHover}
+            onPick={props.onPickMention ?? (() => undefined)}
+          />
+        ))}
+        {SECTIONS.map((section) => (
+          <FileSection
+            key={section.origin}
+            origin={section.origin}
+            label={section.label}
+            files={props.files}
+            offset={mentionCount}
+            active={props.active}
+            onHover={props.onHover}
+            onPick={props.onPick}
+          />
+        ))}
+        {blank ? <EmptyFiles canUpload={props.canUpload} /> : null}
+      </div>
+      {props.footer?.node}
     </div>
   );
 }
 
-function runtimeLabel(execution: MemberExecutionRuntime | undefined): string {
-  if (execution?.kind === 'local-cli') {
-    return `本机 · ${localAgentLabelOf(execution.provider)}`;
-  }
-  return execution?.kind === 'a2a' ? '远程服务' : `${BRAND_NAME}内置`;
+/** 第 `index` 节之前一共有几条候选：键盘上下走的是整张表的同一条线。 */
+function offsetOf(sections: readonly MentionSection[], index: number): number {
+  return sections.slice(0, index).reduce((sum, section) => sum + section.candidates.length, 0);
 }
 
-function runtimeIcon(execution: MemberExecutionRuntime | undefined) {
-  const provider = productProviderOf(execution);
+function candidateFace(candidate: MentionCandidate) {
+  const provider =
+    candidate.product === undefined ? undefined : agentProductProviderOf(candidate.product);
   return provider === undefined ? <Robot /> : <AgentProductIcon provider={provider} />;
 }
 
-function AgentSection(props: {
-  agents: readonly TeamAgentChoice[];
+/**
+ * 插件贡献的一节 Agent 候选。节标题、行尾说明都是来源原样给的；头像先取来源给的图，取不到按
+ * 身份种子走现有身份算法，再兜底到产品图标。
+ */
+function MentionRows(props: {
+  section: MentionSection;
+  offset: number;
   active: number;
   onHover: (index: number) => void;
-  onPick: (agent: TeamAgentChoice) => void;
+  onPick: (candidate: MentionCandidate) => void;
 }) {
   return (
-    <div className={styles.section} data-agent-section="current-team">
-      <div className={styles.sectionLabel}>当前小队成员</div>
-      {props.agents.map((agent, index) => (
-        <Button
-          key={agent.id}
-          type="text"
-          htmlType="button"
-          block
-          role="option"
-          className={cx(styles.row, index === props.active && styles.rowActive)}
-          aria-selected={index === props.active}
-          data-agent-id={agent.id}
-          data-agent-display-name={agent.displayName}
-          data-execution-kind={agent.execution?.kind}
-          data-execution-provider={
-            agent.execution?.kind === 'local-cli' ? agent.execution.provider : undefined
-          }
-          {...(index === props.active ? { 'data-picker-active': 'true' } : {})}
-          icon={
-            <span className={styles.icon} data-tone="violet" aria-hidden="true">
-              <AgentAvatar
-                avatar={agent.avatar}
-                agent={agent.id}
-                icon="bot"
-                fallback={runtimeIcon(agent.execution)}
-                fill
-              />
-            </span>
-          }
-          onMouseEnter={() => props.onHover(index)}
-          onClick={() => props.onPick(agent)}
-        >
-          <span className={styles.title}>{agent.displayName}</span>
-          <span className={styles.summary}>
-            @{agent.id} · {runtimeLabel(agent.execution)}
-          </span>
-        </Button>
-      ))}
+    <div
+      className={styles.section}
+      data-mention-section={props.section.source}
+      data-mention-owner={props.section.owner}
+    >
+      <div className={styles.sectionLabel}>{props.section.title}</div>
+      {props.section.candidates.map((candidate, position) => {
+        const index = position + props.offset;
+        return (
+          <Button
+            key={candidate.id}
+            type="text"
+            htmlType="button"
+            block
+            role="option"
+            className={cx(styles.row, index === props.active && styles.rowActive)}
+            aria-selected={index === props.active}
+            data-mention-id={candidate.id}
+            data-mention-label={candidate.label}
+            {...(index === props.active ? { 'data-picker-active': 'true' } : {})}
+            icon={
+              <span className={styles.icon} data-tone="violet" aria-hidden="true">
+                <AgentAvatar
+                  avatar={candidate.avatar}
+                  agent={candidate.seed ?? candidate.id}
+                  icon="bot"
+                  fallback={candidateFace(candidate)}
+                  fill
+                />
+              </span>
+            }
+            onMouseEnter={() => props.onHover(index)}
+            onClick={() => props.onPick(candidate)}
+          >
+            <span className={styles.title}>{candidate.label}</span>
+            {candidate.detail === undefined ? null : (
+              <span className={styles.summary}>{candidate.detail}</span>
+            )}
+          </Button>
+        );
+      })}
     </div>
   );
 }

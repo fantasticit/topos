@@ -36,9 +36,6 @@ export interface DesktopAppearance {
   readonly motion?: 'system' | 'reduce' | undefined;
   /** 字体平滑（macOS 原生抗锯齿）。 */
   readonly fontSmoothing?: boolean | undefined;
-  readonly petVisible?: boolean | undefined;
-  readonly selectedPetId?: string | undefined;
-  readonly petScale?: number | undefined;
 }
 
 export type DesktopComposerSendShortcut = 'enter' | 'modifier-enter';
@@ -90,11 +87,8 @@ export interface DesktopConfig {
    */
   readonly autoCompact?: boolean | undefined;
   /** 后台只生成待审核候选；缺省关闭，只有显式 true 才启用。 */
-  readonly memoryProposals?: boolean | undefined;
   /** 锁屏后阻止设备因空闲进入睡眠。缺省关闭，只有显式 true 才启用。 */
   readonly keepAwake?: boolean | undefined;
-  /** 关闭主窗口后是否保留后台服务与桌面宠物。 */
-  readonly petIndependent?: boolean | undefined;
   /** 是否发送任务状态的桌面通知。缺省开启，只有显式 false 才关闭。 */
   readonly clientNotifications?: boolean | undefined;
 }
@@ -109,7 +103,7 @@ export function clientNotificationsEnabled(config: DesktopConfig): boolean {
 
 export function writeDesktopBoolean(
   home: string,
-  key: 'keepAwake' | 'clientNotifications' | 'petIndependent',
+  key: 'keepAwake' | 'clientNotifications',
   enabled: boolean,
 ): Readonly<Record<string, boolean>> {
   writeDesktopConfig(home, { [key]: enabled });
@@ -141,14 +135,13 @@ function nonBlank(value: unknown): string | undefined {
  * 它自己的配置。
  */
 export function readDesktopConfig(home: string): DesktopConfig {
-  let raw: string;
+  return desktopConfigOf(rawDesktopConfig(home));
+}
+
+/** 从盘上原样对象挑出认识且类型合法的那几格；其余一律忽略。 */
+function desktopConfigOf(raw: Readonly<Record<string, unknown>>): DesktopConfig {
   try {
-    raw = fs.readFileSync(desktopConfigFile(home), 'utf8');
-  } catch {
-    return {};
-  }
-  try {
-    const parsed = JSON.parse(raw) as {
+    const parsed = raw as {
       user?: unknown;
       displayName?: unknown;
       nameSkipped?: unknown;
@@ -156,9 +149,7 @@ export function readDesktopConfig(home: string): DesktopConfig {
       appearance?: unknown;
       autoCompact?: unknown;
       composerSendShortcut?: unknown;
-      memoryProposals?: unknown;
       keepAwake?: unknown;
-      petIndependent?: unknown;
       clientNotifications?: unknown;
     };
     const appearance = appearanceOf(parsed.appearance);
@@ -179,13 +170,7 @@ export function readDesktopConfig(home: string): DesktopConfig {
       parsed.composerSendShortcut === 'modifier-enter'
         ? { composerSendShortcut: parsed.composerSendShortcut }
         : {}),
-      ...(typeof parsed.memoryProposals === 'boolean'
-        ? { memoryProposals: parsed.memoryProposals }
-        : {}),
       ...(typeof parsed.keepAwake === 'boolean' ? { keepAwake: parsed.keepAwake } : {}),
-      ...(typeof parsed.petIndependent === 'boolean'
-        ? { petIndependent: parsed.petIndependent }
-        : {}),
       ...(typeof parsed.clientNotifications === 'boolean'
         ? { clientNotifications: parsed.clientNotifications }
         : {}),
@@ -209,23 +194,11 @@ function appearanceOf(value: unknown): DesktopAppearance | undefined {
     typeof input.typeSize === 'number' && Number.isFinite(input.typeSize)
       ? input.typeSize
       : undefined;
-  const petScale =
-    typeof input.petScale === 'number' &&
-    Number.isFinite(input.petScale) &&
-    input.petScale >= 0.7 &&
-    input.petScale <= 4
-      ? input.petScale
-      : undefined;
   const appearance: DesktopAppearance = {
     ...(scheme === undefined ? {} : { scheme }),
     ...(nonBlank(input.font) === undefined ? {} : { font: nonBlank(input.font) }),
     ...(typeSize === undefined ? {} : { typeSize }),
     ...(nonBlank(input.skinId) === undefined ? {} : { skinId: nonBlank(input.skinId) }),
-    ...(typeof input.petVisible === 'boolean' ? { petVisible: input.petVisible } : {}),
-    ...(nonBlank(input.selectedPetId) === undefined
-      ? {}
-      : { selectedPetId: nonBlank(input.selectedPetId) }),
-    ...(petScale === undefined ? {} : { petScale }),
   };
   return Object.keys(appearance).length === 0 ? undefined : appearance;
 }
@@ -241,18 +214,48 @@ function displayNamePatch(value: string | undefined): { displayName?: string | u
   return { displayName: nonBlank(value) };
 }
 
+/**
+ * 盘上那份的原样对象。**写回时垫在最底下**：读取只认识的那几格之外，盘上可能还有
+ * 已移除特性留下的字段（例如桌宠的显隐、选择、倍率与独立运行，design §23.28）。
+ * 它们是用户数据，宿主不再读，但也不该因为一次无关的写入被悄悄抹掉。
+ *
+ * 同理，**类型非法的已知字段**（例如手改成 `"keepAwake": "yes"`）也原样留在盘上：读取时它
+ * 照旧被忽略，直到某次写入给这一格一个合法值把它盖掉。读与写只读一次盘，`current` 由同一份
+ * 原样对象推导，两次读之间不存在被别的写者插入的窗口。
+ */
+function rawObjectOf(value: unknown): Readonly<Record<string, unknown>> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function rawDesktopConfig(home: string): Readonly<Record<string, unknown>> {
+  try {
+    return rawObjectOf(JSON.parse(fs.readFileSync(desktopConfigFile(home), 'utf8')));
+  } catch {
+    return {};
+  }
+}
+
 export function writeDesktopConfig(home: string, patch: DesktopConfig): void {
   const file = desktopConfigFile(home);
-  const current = readDesktopConfig(home);
-  const merged: DesktopConfig = {
+  const raw = rawDesktopConfig(home);
+  const current = desktopConfigOf(raw);
+  const appearance =
+    patch.appearance === undefined
+      ? current.appearance
+      : { ...current.appearance, ...patch.appearance };
+  const rawAppearance = rawObjectOf(raw.appearance);
+  const merged = {
+    ...raw,
     ...current,
     ...patch,
     // 全是空格的称呼当作"没填"：写进去之后模型会收到一节空称呼的提示词。
     ...displayNamePatch(patch.displayName),
     appearance:
-      patch.appearance === undefined
-        ? current.appearance
-        : { ...current.appearance, ...patch.appearance },
+      appearance === undefined && Object.keys(rawAppearance).length === 0
+        ? undefined
+        : { ...rawAppearance, ...appearance },
   };
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(merged, null, 2)}\n`, {

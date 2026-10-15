@@ -33,12 +33,22 @@ import {
   type ToolResult,
 } from '@topos/core';
 import { stringField, toolFailure } from '@topos/core/extension';
-import { isTerminalStatus, type WorkItem, type WorkStore } from '@topos/plugin-work';
+import {
+  isTerminalStatus,
+  sameWorkAssignee,
+  type WorkItem,
+  type WorkStore,
+} from '@topos/plugin-work';
 
 import type { SubagentRegistry } from './registry.js';
 import { SubagentError, subagentParamsOf } from './types.js';
 
 export const SUBAGENT_TOOL_NAMES = ['subagent_start', 'subagent_wait', 'subagent_experts'] as const;
+
+/** 派出子代理的那件工具：卡片吸收的就是它的工具卡。 */
+export const SUBAGENT_START_TOOL = SUBAGENT_TOOL_NAMES[0];
+/** 等待子代理收尾的那件工具：它的工具卡由同键吸收卡接替（`tool-cards.ts`）。 */
+export const SUBAGENT_WAIT_TOOL = SUBAGENT_TOOL_NAMES[1];
 export type SubagentToolName = (typeof SUBAGENT_TOOL_NAMES)[number];
 
 /** 并发容器项的标识与标题。**固定标识**：同一次会话里复用同一个容器，不是每次新建一个。 */
@@ -121,6 +131,10 @@ export interface SubagentToolsOptions {
   readonly ask?: InputResponder | undefined;
   /** 本次运行的中止信号，透传给应答通道。不给就等于用户按停之后那道题还挂着。 */
   readonly signal?: AbortSignal | undefined;
+  /** 这份入参属于哪次调用（卡片吸收工具卡用）。不给即卡片不吸收。 */
+  readonly callIdOf?: ((input: unknown) => string | undefined) | undefined;
+  /** 账本将要起这名子代理：它由哪次调用派出。 */
+  readonly dispatched?: ((subagentId: string, callId: string | undefined) => void) | undefined;
 }
 
 const START_SCHEMA: ToolInputSchema = {
@@ -180,6 +194,22 @@ function containerItem(): WorkItem {
 /** 一次写入被拒时的那句话。原样抬出树那一侧的理由，见下方 `ensureContainer` 的说明。 */
 function reasonOf(result: Awaited<ReturnType<WorkStore['apply']>>): string | undefined {
   return result.ok ? undefined : `建不出子代理容器项：${result.message}`;
+}
+
+const containerLocks = new WeakMap<WorkStore, Promise<unknown>>();
+
+/** 串行化同一份账本上的「开容器 + 建子项」与「确认空容器 + 关闭」。 */
+function withContainerLock<T>(work: WorkStore, task: () => Promise<T>): Promise<T> {
+  const previous = containerLocks.get(work) ?? Promise.resolve();
+  const next = previous.then(task, task);
+  containerLocks.set(
+    work,
+    next.then(
+      () => undefined,
+      () => undefined,
+    ),
+  );
+  return next;
 }
 
 /** 容器此刻在不在、开着没有。这就是 `ensureContainer` 要建立的**后置条件**。 */
@@ -256,18 +286,34 @@ async function ensureContainer(work: WorkStore): Promise<string | undefined> {
  * 结果，把它抛出去只会让一次本来成功的收尾变成一次失败的收尾。
  */
 export async function closeSubagentContainer(work: WorkStore): Promise<void> {
-  const items = await work.load();
-  const container = items.find((item) => item.id === SUBAGENT_CONTAINER_ID);
-  if (container === undefined || isTerminalStatus(container.status)) {
-    return;
-  }
-  const flying = items.some(
-    (item) => item.parentId === SUBAGENT_CONTAINER_ID && !isTerminalStatus(item.status),
-  );
-  if (flying) {
-    return;
-  }
-  await work.apply([{ kind: 'update', id: SUBAGENT_CONTAINER_ID, status: 'done' }]);
+  return withContainerLock(work, async () => {
+    const items = await work.load();
+    const container = items.find((item) => item.id === SUBAGENT_CONTAINER_ID);
+    if (container === undefined || isTerminalStatus(container.status)) {
+      return;
+    }
+    const flying = items.some(
+      (item) => item.parentId === SUBAGENT_CONTAINER_ID && !isTerminalStatus(item.status),
+    );
+    if (flying) {
+      return;
+    }
+    /*
+     * 锁挡住同一套工具刚读到「容器开着」却还没建下子项的那一段；条件字段再挡住
+     * 锁外写入对父项本身的改派或状态变化。少任一层都有一条真实竞态能穿过去。
+     */
+    await work.apply([
+      {
+        kind: 'update',
+        id: SUBAGENT_CONTAINER_ID,
+        status: 'done',
+        ifStatus: container.status,
+        ifAssignee: container.assignee,
+        ifLifecycleId: container.lifecycleId ?? null,
+        ifAttempt: container.attempt ?? null,
+      },
+    ]);
+  });
 }
 
 /** 沿 `retryOf` 往回数这条重发链已经有几环。**读结构化字段，不解析中文。** */
@@ -295,32 +341,51 @@ function retriesBefore(items: readonly WorkItem[], target: WorkItem): number {
  * 三道闸门，各自挡的是**不同的错**，因此理由必须分开说：指错了对象、那件事还没
  * 失败、以及已经试到头了。合成一句"不能重发"的话，模型只会换个参数原地重试。
  */
-async function retryProblem(work: WorkStore, targetId: string): Promise<string | undefined> {
+interface RetryAttemptCheck {
+  readonly attempt?: WorkItem | undefined;
+  readonly problem?: string | undefined;
+}
+
+async function retryAttemptOf(work: WorkStore, targetId: string): Promise<RetryAttemptCheck> {
   const items = await work.load();
   const target = items.find((item) => item.id === targetId);
   if (target === undefined) {
-    return `没有标识为 ${targetId} 的工作项；重发要指着上一次那条子代理记录，不是随便一个标识`;
+    return {
+      problem: `没有标识为 ${targetId} 的工作项；重发要指着上一次那条子代理记录，不是随便一个标识`,
+    };
   }
   if (subagentParamsOf(target.assignee) === undefined) {
-    return `工作项 ${targetId} 不是一条子代理记录，重发无从谈起`;
+    return { problem: `工作项 ${targetId} 不是一条子代理记录，重发无从谈起` };
   }
   if (!isTerminalStatus(target.status)) {
-    return (
-      `子代理 ${targetId} 还没收尾（当前 ${target.status}）；` +
-      '这不是重发，是重复派人——先等它回来，或者先把它中断掉'
-    );
+    return {
+      problem:
+        `子代理 ${targetId} 还没收尾（当前 ${target.status}）；` +
+        '这不是重发，是重复派人——先等它回来，或者先把它中断掉',
+    };
   }
   if (target.status === 'done') {
-    return `子代理 ${targetId} 已经成功收尾，没有需要重发的东西`;
+    return { problem: `子代理 ${targetId} 已经成功收尾，没有需要重发的东西` };
   }
   const already = retriesBefore(items, target);
   if (already >= MAX_SUBAGENT_RETRIES) {
-    return (
-      `这件事已经重发过 ${already} 次（上限 ${MAX_SUBAGENT_RETRIES} 次），不再自动重发。` +
-      '把已经失败了几次、各次的失败原因、以及你判断的症结说给用户听，让他决定下一步'
-    );
+    return {
+      problem:
+        `这件事已经重发过 ${already} 次（上限 ${MAX_SUBAGENT_RETRIES} 次），不再自动重发。` +
+        '把已经失败了几次、各次的失败原因、以及你判断的症结说给用户听，让他决定下一步',
+    };
   }
-  return undefined;
+  return { attempt: target };
+}
+
+function sameRetryAttempt(left: WorkItem, right: WorkItem | undefined): boolean {
+  return (
+    right !== undefined &&
+    left.status === right.status &&
+    left.lifecycleId === right.lifecycleId &&
+    left.attempt === right.attempt &&
+    sameWorkAssignee(left.assignee, right.assignee)
+  );
 }
 
 /**
@@ -338,19 +403,31 @@ async function retryProblem(work: WorkStore, targetId: string): Promise<string |
  */
 async function supersedeRetried(
   work: WorkStore,
-  targetId: string,
+  attempt: WorkItem,
   newId: string,
 ): Promise<string | undefined> {
   const result = await work.apply([
-    { kind: 'reopen', id: targetId },
     {
       kind: 'update',
-      id: targetId,
+      id: attempt.id,
+      ifStatus: attempt.status,
+      ifAssignee: attempt.assignee,
+      ifLifecycleId: attempt.lifecycleId ?? null,
+      ifAttempt: attempt.attempt ?? null,
+    },
+    { kind: 'reopen', id: attempt.id },
+    {
+      kind: 'update',
+      id: attempt.id,
       status: 'cancelled',
       terminalReason: `已由子代理 ${newId} 重发接手`,
+      ifStatus: 'pending',
+      ifAssignee: attempt.assignee,
+      ifLifecycleId: attempt.lifecycleId ?? null,
+      ifAttempt: attempt.attempt ?? null,
     },
   ]);
-  return result.ok ? undefined : `（原项 ${targetId} 没能改成已取消：${result.message}）`;
+  return result.ok ? undefined : `（原项 ${attempt.id} 没能改成已取消：${result.message}）`;
 }
 
 function failureOf(error: unknown): ToolResult {
@@ -394,6 +471,7 @@ function expertsTool(options: SubagentToolsOptions): Tool {
       '列出可派的专家：名字 + 各自的适用时机。**派之前先查这一份**——' +
       '系统提示词里没有这份名单，而 expert 必须逐字照抄清单里的名字。',
     inputSchema: EXPERTS_SCHEMA,
+    kind: 'read',
     name: 'subagent_experts',
     async execute(): Promise<ToolResult> {
       return { ok: true, output: await expertCatalogOf(options.experts) };
@@ -605,7 +683,8 @@ function startTool(options: SubagentToolsOptions): Tool {
       '**派发可能需要用户当场确认**；他不同意时本次调用即失败，那是正常结局——' +
       '不要换个说法重试，先按他给的理由改写 task。',
     inputSchema: START_SCHEMA,
-    name: 'subagent_start',
+    kind: 'other',
+    name: SUBAGENT_START_TOOL,
     async execute(input: unknown): Promise<ToolResult> {
       const expert = stringField(input, 'expert');
       const task = stringField(input, 'task');
@@ -631,11 +710,12 @@ function startTool(options: SubagentToolsOptions): Tool {
          */
         const resolved = await options.resolveExpert(expert);
         // **判在建容器之前**：指错了标识或者已经试到头时，一条容器项都不该被建出来。
-        const rejected =
-          retryOf === undefined ? undefined : await retryProblem(options.work, retryOf);
-        if (rejected !== undefined) {
-          return toolFailure('invalid-input', rejected);
+        const retryCheck =
+          retryOf === undefined ? undefined : await retryAttemptOf(options.work, retryOf);
+        if (retryCheck?.problem !== undefined) {
+          return toolFailure('invalid-input', retryCheck.problem);
         }
+        const expectedAttempt = retryCheck?.attempt;
         /*
          * **问用户排在这里**：所有入参都已经校验干净（专家名解析得过、重发指的是一条
          * 真的失败记录），而**一件东西都还没建**。
@@ -648,35 +728,50 @@ function startTool(options: SubagentToolsOptions): Tool {
         if (refused !== undefined) {
           return refused;
         }
-        const blocked = await ensureContainer(options.work);
-        if (blocked !== undefined) {
-          return toolFailure('invalid-input', blocked);
-        }
-        const running = await options.registry.start({
-          id: options.newId(),
-          expert,
-          task,
-          parentId: SUBAGENT_CONTAINER_ID,
-          ...(retryOf === undefined ? {} : { retryOf }),
+        const approvedAttempt = expectedAttempt;
+        return await withContainerLock(options.work, async () => {
+          if (retryOf !== undefined && approvedAttempt !== undefined) {
+            // 用户确认可能停很久；回来后必须重读，不能拿弹窗之前的旧结论启动新执行。
+            const current = await retryAttemptOf(options.work, retryOf);
+            if (!sameRetryAttempt(approvedAttempt, current.attempt)) {
+              return toolFailure(
+                'invalid-input',
+                current.problem ?? `子代理 ${retryOf} 的权威状态已变化，本次重发未启动`,
+              );
+            }
+          }
+          const blocked = await ensureContainer(options.work);
+          if (blocked !== undefined) {
+            return toolFailure('invalid-input', blocked);
+          }
+          const id = options.newId();
+          options.dispatched?.(id, options.callIdOf?.(input));
+          const running = await options.registry.start({
+            id,
+            expert,
+            task,
+            parentId: SUBAGENT_CONTAINER_ID,
+            ...(retryOf === undefined ? {} : { retryOf }),
+          });
+          // 先起人再改原项：起不来时原项那条失败必须原样留着，那是唯一还成立的事实。
+          const note =
+            approvedAttempt === undefined
+              ? undefined
+              : await supersedeRetried(options.work, approvedAttempt, running.id);
+          return {
+            ok: true,
+            output:
+              `已起子代理 #${running.id}（专家 ${running.expert}）。` +
+              `${
+                retryOf === undefined
+                  ? ''
+                  : `这是 ${retryOf} 的重发，原项已改为已取消并注明由它接手。${note ?? ''}`
+              }` +
+              '它的报告完成后会自己出现在你的上下文里。**手头还有别的活就先做别的；' +
+              '没有别的活就调用 `subagent_wait` 等它回来**——不等就收尾的话，' +
+              '这一轮会在它说话之前结束，而用户拿到的是一个没有结论的答复。',
+          };
         });
-        // 先起人再改原项：起不来时原项那条失败必须原样留着，那是唯一还成立的事实。
-        const note =
-          retryOf === undefined
-            ? undefined
-            : await supersedeRetried(options.work, retryOf, running.id);
-        return {
-          ok: true,
-          output:
-            `已起子代理 #${running.id}（专家 ${running.expert}）。` +
-            `${
-              retryOf === undefined
-                ? ''
-                : `这是 ${retryOf} 的重发，原项已改为已取消并注明由它接手。${note ?? ''}`
-            }` +
-            '它的报告完成后会自己出现在你的上下文里。**手头还有别的活就先做别的；' +
-            '没有别的活就调用 `subagent_wait` 等它回来**——不等就收尾的话，' +
-            '这一轮会在它说话之前结束，而用户拿到的是一个没有结论的答复。',
-        };
       } catch (error) {
         return failureOf(error);
       }
@@ -726,6 +821,7 @@ function waitTool(options: SubagentToolsOptions): Tool {
       '等派出去的子代理回来。**派完之后没有别的活就调用它**——不等就收尾的话，' +
       '这一轮会在专家说话之前结束。它的结论会在下一步开头出现在你的上下文里。',
     inputSchema: WAIT_SCHEMA,
+    kind: 'other',
     name: 'subagent_wait',
     async execute(input: unknown): Promise<ToolResult> {
       const raw = stringField(input, 'id');

@@ -22,10 +22,17 @@ import type {
   WorkItem,
   WorkScope,
   WorkStatus,
-  WorkStore,
 } from './types.js';
 import { WAIVABLE_CONSTRAINTS, WORK_SCOPES, WORK_STATUSES } from './types.js';
 import { dependsOnOf, enumField, updatePatchOf } from './tool-input.js';
+import { describeWorkItem } from './tool-display.js';
+import type { WorkAssigneeContribution, WorkToolsOptions } from './tool-contract.js';
+
+export type {
+  WorkAssigneeContribution,
+  WorkOperationGate,
+  WorkToolsOptions,
+} from './tool-contract.js';
 
 import type { Tool, ToolInputSchema, ToolResult } from '@topos/core';
 import { fieldOf, stringField, toolFailure } from '@topos/core/extension';
@@ -51,46 +58,6 @@ export type WorkToolName = (typeof WORK_TOOL_NAMES)[number];
  * 「schema 里写了 `member` 但没人解析它」这种形态不会有任何东西报错——模型只会拿到
  * 一句"assignee 只能是 …"，而它明明照着说明填了。
  */
-export interface WorkAssigneeContribution {
-  /** 模型入参里 `assignee` 的取值，如 `member`。 */
-  readonly name: string;
-  /** 这一支是什么，进 `work_create` 的 `assignee` 说明。 */
-  readonly description: string;
-  /** 这一支还要带的字段，并进 `work_create` 的入参模式。 */
-  readonly properties?: ToolInputSchema['properties'] | undefined;
-  /** 把这次入参翻成执行者信封。**返回 `null` 即入参不合法**（缺必填字段）。 */
-  parse(input: unknown): WorkAssignee | null;
-  /**
-   * 没写 `assignee` 时的缺省。返回 `undefined` 即不接管缺省（照旧落 `self`）。
-   *
-   * 团队那一支要它：`self` 在团队语境里不可归因，而"这是谁的节点"是整条编排权规则的
-   * 唯一判据。不接管缺省的话，成员**每一次**没写 assignee 的建项都会被判越权。
-   */
-  fallback?(): WorkAssignee | undefined;
-}
-
-/**
- * 一次操作允不允许。返回 `undefined` 即放行。
- *
- * **判定不在本包**：编排权那套规则是团队的（`@topos/plugin-team` 的 `authority.ts`
- * 是唯一的判定处），这里只是把它的裁决翻成一次工具拒绝。判两遍必然漂移出两套结论，
- * 而漂移的那一刻，成员会发现"同一个操作换个入口就成了"。
- *
- * 不给即没有任何闸——单人跑的会话不该为团队规则付任何代价（连一次多余的 `load()` 都不该）。
- */
-export type WorkOperationGate = (
-  operation: WorkOperation,
-  items: readonly WorkItem[],
-) => { readonly code: string; readonly message: string } | undefined;
-
-export interface WorkToolsOptions {
-  readonly store: WorkStore;
-  /** 能力块贡献的执行者支。缺省只有 `self` / `job` / `user` 三支。 */
-  readonly assignees?: readonly WorkAssigneeContribution[] | undefined;
-  /** 逐次操作的闸。不给即不判。 */
-  readonly gate?: WorkOperationGate | undefined;
-}
-
 /**
  * 一支执行者在模型那一侧的完整形态：**取值名 + 它是什么 + 它还要同时带哪些字段**。
  *
@@ -113,10 +80,15 @@ interface AssigneeBranch {
  * ——今天两支都成立，且真出现可选字段时，下面的措辞是按**实际缺了哪几个**算的，
  * 不会凭空要求一个模型本来就没打算给的字段。
  */
-function branchesOf(assignees: readonly WorkAssigneeContribution[]): readonly AssigneeBranch[] {
+function branchesOf(
+  assignees: readonly WorkAssigneeContribution[],
+  registered: readonly string[],
+): readonly AssigneeBranch[] {
   return [
     { name: 'self', description: '自己做，缺省', fields: [] },
-    { name: 'job', description: '后台跑一条壳能执行的命令行', fields: ['command'] },
+    ...(registered.includes('job')
+      ? [{ name: 'job', description: '后台跑一条壳能执行的命令行', fields: ['command'] }]
+      : []),
     { name: 'user', description: '等用户', fields: [] },
     ...assignees.map((one) => ({
       name: one.name,
@@ -163,8 +135,11 @@ function exampleOf(branch: AssigneeBranch): string {
  *  - **`enum` 封闭取值**：端点自己就能挡住拼错的名字，不必跑完一次工具调用才知道；
  *  - **要带的字段写进 `assignee` 自己的说明**：模型在填这一格的当下就读得到。
  */
-function createSchemaOf(assignees: readonly WorkAssigneeContribution[]): ToolInputSchema {
-  const branches = branchesOf(assignees);
+function createSchemaOf(
+  assignees: readonly WorkAssigneeContribution[],
+  registered: readonly string[],
+): ToolInputSchema {
+  const branches = branchesOf(assignees, registered);
   return {
     properties: {
       assignee: {
@@ -174,7 +149,9 @@ function createSchemaOf(assignees: readonly WorkAssigneeContribution[]): ToolInp
         enum: branches.map((one) => one.name),
         type: 'string',
       },
-      command: { description: 'assignee 为 job 时的命令行。', type: 'string' },
+      ...(registered.includes('job')
+        ? { command: { description: 'assignee 为 job 时的命令行。', type: 'string' } }
+        : {}),
       ...Object.assign({}, ...assignees.map((one) => one.properties ?? {})),
       dependsOn: {
         description:
@@ -360,6 +337,7 @@ function fillHint(branch: AssigneeBranch, missing: readonly string[]): string {
 function parseAssignee(
   input: unknown,
   assignees: readonly WorkAssigneeContribution[],
+  registered: readonly string[],
 ): AssigneeOutcome {
   const raw = stringField(input, 'assignee');
   if (raw === undefined || raw === 'self') {
@@ -374,11 +352,11 @@ function parseAssignee(
   if (raw === 'user') {
     return { ok: true, assignee: { kind: 'user' } };
   }
-  const branch = branchesOf(assignees).find((one) => one.name === raw);
+  const branch = branchesOf(assignees, registered).find((one) => one.name === raw);
   if (branch === undefined) {
     return {
       ok: false,
-      message: `assignee 只能是 ${branchesOf(assignees).map(describeBranch).join(' / ')}。`,
+      message: `assignee 只能是 ${branchesOf(assignees, registered).map(describeBranch).join(' / ')}。`,
     };
   }
   const parsed =
@@ -427,21 +405,13 @@ async function gate(
     : toolFailure('invalid-input', `${verdict.code}：${verdict.message}`);
 }
 
-function describe(item: WorkItem): string {
-  const parent = item.parentId === undefined ? '' : ` 父项=#${item.parentId}`;
-  const blocked = item.blockReason === undefined ? '' : ` 受阻=${item.blockReason.kind}`;
-  // 前置**逐个报标识**：一句"有依赖"不告诉模型它在等哪一项，而工作区级的项不自动注入，
-  // 这条查询正文是它唯一能看见那份声明的地方。
-  const on = item.dependsOn ?? [];
-  const deps = on.length === 0 ? '' : ` 依赖=${on.map((one) => `#${one}`).join(',')}`;
-  return `#${item.id} [${item.status}/${item.scope}] ${item.title}${parent}${deps}${blocked}`;
-}
-
 function createTool(options: WorkToolsOptions): Tool {
   const assignees = options.assignees ?? [];
+  const registered = options.registeredAssignees ?? [];
   return {
     description: '新建一个工作项。标识由你指定，后续推进这一项要用同一个。',
-    inputSchema: createSchemaOf(assignees),
+    inputSchema: createSchemaOf(assignees, registered),
+    kind: 'write',
     name: 'work_create',
     async execute(input: unknown): Promise<ToolResult> {
       const id = stringField(input, 'id');
@@ -453,7 +423,7 @@ function createTool(options: WorkToolsOptions): Tool {
       if (scope === null) {
         return toolFailure('invalid-input', `scope 只能是 ${WORK_SCOPES.join(' 或 ')}。`);
       }
-      const outcome = parseAssignee(input, assignees);
+      const outcome = parseAssignee(input, assignees, registered);
       if (!outcome.ok) {
         return toolFailure('invalid-input', outcome.message);
       }
@@ -513,7 +483,7 @@ function createTool(options: WorkToolsOptions): Tool {
         return rejection(result);
       }
       const landed = result.items.find((one) => one.id === id) ?? item;
-      return { ok: true, output: `已建：${describe(landed)}` };
+      return { ok: true, output: `已建：${describeWorkItem(landed)}` };
     },
   };
 }
@@ -591,6 +561,7 @@ function updateTool(options: WorkToolsOptions): Tool {
   return {
     description: '更新一个工作项：改状态、改标题、置为受阻或解除、改作用域、重新打开。',
     inputSchema: UPDATE_SCHEMA,
+    kind: 'write',
     name: 'work_update',
     async execute(input: unknown): Promise<ToolResult> {
       const id = stringField(input, 'id');
@@ -731,6 +702,7 @@ function waiveTool(options: WorkToolsOptions): Tool {
       `豁免一条硬约束，可豁免的只有 ${WAIVABLE_CONSTRAINTS.join(' / ')}（逐条的含义见入参说明）。` +
       '豁免**不改写**原来的标记，它另行留痕——事后查得出这里有一条硬约束被推翻过。',
     inputSchema: WAIVE_SCHEMA,
+    kind: 'write',
     name: 'work_waive',
     async execute(input: unknown): Promise<ToolResult> {
       const id = stringField(input, 'id');
@@ -765,6 +737,7 @@ function queryTool(options: WorkToolsOptions): Tool {
     description:
       '查工作项。**工作区作用域的项不会自动出现在每步的概览里**，要看它们只能用这个工具。',
     inputSchema: QUERY_SCHEMA,
+    kind: 'search',
     name: 'work_query',
     async execute(input: unknown): Promise<ToolResult> {
       const scope = enumField<WorkScope>(input, 'scope', WORK_SCOPES);
@@ -790,7 +763,7 @@ function queryTool(options: WorkToolsOptions): Tool {
         output:
           items.length === 0
             ? '没有匹配的工作项。'
-            : items.map((item) => describe(item)).join('\n'),
+            : items.map((item) => describeWorkItem(item)).join('\n'),
       };
     },
   };

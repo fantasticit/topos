@@ -6,10 +6,19 @@
  * 规则守着。
  */
 export {
+  WORKFLOW_DIRECTORY_NAME,
   WORKFLOW_FILE_NAME,
   createNodeWorkflowSource,
+  workflowRootOf,
   type NodeWorkflowSource,
   type NodeWorkflowSourceOptions,
 } from './source.js';
 
 export { WORKFLOW_PROMPTS_DIR, workflowPromptDir } from './prompts.js';
+
+export {
+  parseWorkflowCommand,
+  workflowCliCommand,
+  type WorkflowCommandInput,
+  type WorkflowCommandParseResult,
+} from './cli-command.js';

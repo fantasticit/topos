@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>插件通用界面容器 UX 初稿 v1</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+        --bg: hsl(240 6% 95%);
+        --panel: hsl(0 0% 100%);
+        --muted: hsl(240 6% 91%);
+        --line: hsl(240 6% 86%);
+        --text: hsl(240 6% 11%);
+        --secondary: hsl(240 5% 39%);
+        --accent: hsl(211 100% 44%);
+        --amber: hsl(32 95% 38%);
+        --danger: hsl(3 79% 48%);
+        --green: hsl(145 63% 30%);
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #d9d9df; color: var(--text); }
+      button, input { font: inherit; }
+      button:focus-visible { outline: 3px solid hsl(211 100% 44% / 28%); outline-offset: 2px; }
+      .board { width: 1440px; min-height: 1200px; padding: 36px; background: #d9d9df; }
+      .caption { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; color: #303038; }
+      .caption h1 { margin: 0; font-size: 21px; letter-spacing: -0.02em; }
+      .caption p { margin: 0; font-size: 13px; color: #5b5b66; }
+      .desktop { height: 740px; display: grid; grid-template-columns: 214px 1fr; overflow: hidden; border-radius: 20px; background: var(--bg); box-shadow: 0 20px 55px rgb(32 32 42 / 18%); }
+      .sidebar { padding: 24px 14px; background: hsl(240 6% 91%); display: flex; flex-direction: column; }
+      .brand { display: flex; align-items: center; gap: 10px; padding: 0 9px 24px; font-size: 18px; font-weight: 680; }
+      .mark { width: 28px; height: 28px; border-radius: 9px; background: var(--accent); position: relative; }
+      .mark::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 8px; height: 8px; border-radius: 3px; background: #ff9b41; }
+      .nav { display: grid; gap: 4px; }
+      .nav-item { height: 38px; padding: 0 12px; display: flex; align-items: center; gap: 10px; border-radius: 10px; color: var(--secondary); font-size: 14px; }
+      .nav-item.active { color: var(--text); background: var(--panel); font-weight: 620; }
+      .nav-icon { width: 17px; height: 17px; border: 1.8px solid currentColor; border-radius: 5px; }
+      .sidebar-note { margin-top: auto; padding: 12px; font-size: 12px; line-height: 1.5; color: var(--secondary); }
+      .content { display: flex; flex-direction: column; min-width: 0; }
+      .toolbar { height: 58px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; background: var(--panel); border-bottom: 1px solid var(--line); }
+      .toolbar strong { font-size: 15px; }
+      .search { width: 250px; height: 32px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 0 12px; color: var(--secondary); font-size: 13px; }
+      .main { padding: 24px; overflow: hidden; }
+      .intro { display: flex; align-items: end; justify-content: space-between; margin-bottom: 18px; }
+      .intro h2 { margin: 0 0 6px; font-size: 25px; line-height: 1.3; letter-spacing: -0.025em; }
+      .intro p { margin: 0; color: var(--secondary); font-size: 13px; }
+      .primary { height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--accent); color: white; font-weight: 620; font-size: 13px; }
+      .workspace { display: grid; grid-template-columns: minmax(330px, 0.82fr) minmax(460px, 1.18fr); gap: 18px; height: 570px; }
+      .list, .detail { background: var(--panel); border-radius: 16px; overflow: hidden; }
+      .section-label { padding: 16px 18px 8px; color: var(--secondary); font-size: 12px; font-weight: 650; }
+      .plugin-row { width: 100%; min-height: 78px; padding: 13px 16px; border: 0; border-top: 1px solid var(--line); background: transparent; display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 12px; text-align: left; color: var(--text); }
+      .plugin-row.selected { background: hsl(211 100% 96%); }
+      .plugin-icon { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: var(--muted); color: var(--secondary); font-weight: 720; font-size: 14px; }
+      .selected .plugin-icon { background: hsl(211 100% 89%); color: var(--accent); }
+      .plugin-copy strong { display: block; margin-bottom: 4px; font-size: 14px; }
+      .plugin-copy span { display: block; color: var(--secondary); font-size: 12px; line-height: 1.45; }
+      .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
+      .status.attention { color: var(--amber); font-weight: 650; }
+      .status.failed { color: var(--danger); font-weight: 650; }
+      .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+      .toggle { width: 34px; height: 20px; padding: 2px; border-radius: 999px; background: var(--accent); }
+      .toggle::after { content: ""; display: block; width: 16px; height: 16px; border-radius: 50%; background: white; margin-left: 14px; }
+      .toggle.off { background: hsl(240 5% 70%); }
+      .toggle.off::after { margin-left: 0; }
+      .detail-head { min-height: 92px; padding: 18px 20px; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--line); }
+      .detail-head .plugin-icon { width: 46px; height: 46px; }
+      .detail-head h3 { margin: 0 0 4px; font-size: 17px; }
+      .detail-head p { margin: 0; color: var(--secondary); font-size: 12px; }
+      .detail-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+      .secondary-button { height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--text); font-size: 12px; }
+      .surface { margin: 18px; padding: 20px; min-height: 306px; border-radius: 13px; background: var(--bg); }
+      .surface h4 { margin: 0 0 6px; font-size: 15px; }
+      .surface > p { margin: 0 0 20px; color: var(--secondary); font-size: 12px; line-height: 1.5; }
+      .field { margin-bottom: 17px; }
+      .field label { display: block; margin-bottom: 7px; font-size: 12px; font-weight: 620; }
+      .control { height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); display: flex; align-items: center; justify-content: space-between; padding: 0 11px; font-size: 12px; color: var(--secondary); }
+      .surface-footer { display: flex; justify-content: flex-end; padding-top: 4px; }
+      .surface-meta { padding: 0 20px 18px; color: var(--secondary); font-size: 11px; display: flex; justify-content: space-between; }
+      .states-caption { margin: 28px 0 12px; font-size: 14px; font-weight: 680; color: #303038; }
+      .state-grid { display: grid; grid-template-columns: 1.45fr 0.8fr 0.75fr; gap: 16px; height: 300px; }
+      .state-panel { border-radius: 18px; background: var(--panel); padding: 20px; box-shadow: 0 12px 34px rgb(32 32 42 / 13%); }
+      .state-panel h3 { margin: 0 0 6px; font-size: 16px; }
+      .state-panel p { margin: 0; color: var(--secondary); font-size: 12px; line-height: 1.55; }
+      .error-box { margin-top: 24px; padding: 18px; border-radius: 13px; background: hsl(3 79% 96%); }
+      .error-box strong { display: block; color: var(--danger); margin-bottom: 6px; font-size: 13px; }
+      .error-actions { margin-top: 15px; display: flex; gap: 8px; }
+      .dark { color-scheme: dark; --bg: hsl(0 0% 0%); --panel: hsl(240 6% 11%); --muted: hsl(240 6% 18%); --line: hsl(240 6% 23%); --text: hsl(240 6% 96%); --secondary: hsl(240 5% 69%); --accent: hsl(211 100% 64%); background: #000; color: var(--text); }
+      .dark .error-box { background: hsl(3 35% 16%); }
+      .compact { padding: 0; overflow: hidden; }
+      .compact .mobile-bar { height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 650; }
+      .compact .mobile-body { padding: 16px; }
+      .compact .mobile-row { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--line); }
+      .compact .plugin-icon { width: 36px; height: 36px; }
+      .compact .plugin-copy strong { font-size: 13px; }
+      .compact .plugin-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px; }
+      .permission-list { margin-top: 18px; display: grid; gap: 10px; }
+      .permission { display: flex; gap: 10px; align-items: flex-start; padding: 11px 0; border-bottom: 1px solid var(--line); }
+      .permission-shape { width: 16px; height: 16px; flex: 0 0 auto; border: 2px solid var(--amber); border-radius: 5px; margin-top: 1px; }
+      .permission strong { display: block; font-size: 12px; margin-bottom: 3px; }
+      .permission span { display: block; color: var(--secondary); font-size: 11px; line-height: 1.45; }
+      .legend { margin-top: 14px; color: #5b5b66; font-size: 11px; line-height: 1.5; }
+    </style>
+  </head>
+  <body>
+    <main class="board">
+      <header class="caption">
+        <h1>S-APP-01 · 插件通用界面容器</h1>
+        <p>UX 初稿 v1 · 2026-09-30 · Operate 模式 · 示例内容</p>
+      </header>
+      <section class="desktop" aria-label="插件列表与设置页亮色桌面初稿">
+        <aside class="sidebar">
+          <div class="brand"><span class="mark"></span>小搭</div>
+          <nav class="nav">
+            <div class="nav-item"><span class="nav-icon"></span>工作区</div>
+            <div class="nav-item"><span class="nav-icon"></span>资料库</div>
+            <div class="nav-item active"><span class="nav-icon"></span>插件</div>
+            <div class="nav-item"><span class="nav-icon"></span>定时任务</div>
+          </nav>
+          <div class="sidebar-note">插件内容在隔离区域中运行。小搭只提供导航、权限和通用状态。</div>
+        </aside>
+        <div class="content">
+          <div class="toolbar"><strong>插件</strong><input class="search" value="搜索插件" readonly /></div>
+          <div class="main">
+            <div class="intro">
+              <div><h2>扩展您的工作环境</h2><p>管理插件、连接服务，并为不同任务配置专用能力。</p></div>
+              <button class="primary">添加插件</button>
+            </div>
+            <div class="workspace">
+              <div class="list">
+                <div class="section-label">已安装 · 6</div>
+                <button class="plugin-row selected"><span class="plugin-icon">知</span><span class="plugin-copy"><strong>知识库</strong><span>维护工作区内可持续更新的知识页面</span></span><span class="toggle"></span></button>
+                <button class="plugin-row"><span class="plugin-icon">记</span><span class="plugin-copy"><strong>长期记忆</strong><span>在多次任务之间保留重要工作背景</span></span><span class="toggle"></span></button>
+                <button class="plugin-row"><span class="plugin-icon">会</span><span class="plugin-copy"><strong>会议服务</strong><span>创建、查询并管理线上会议</span></span><span class="status attention">需要配置</span></button>
+                <button class="plugin-row"><span class="plugin-icon">图</span><span class="plugin-copy"><strong>图像生成</strong><span>根据说明创建并保存图像</span></span><span class="toggle off"></span></button>
+                <button class="plugin-row"><span class="plugin-icon">流</span><span class="plugin-copy"><strong>流程</strong><span>把重复任务组织为可复用步骤</span></span><span class="status failed">启动失败</span></button>
+              </div>
+              <section class="detail">
+                <header class="detail-head"><span class="plugin-icon">知</span><div><h3>知识库</h3><p>由 Topos 提供 · 当前已启用</p></div><div class="detail-actions"><button class="secondary-button">停用</button></div></header>
+                <div class="surface"><h4>知识库设置</h4><p>设置知识页面的默认位置。插件设置在隔离区域中打开，离开此页前会保留尚未提交的输入。</p><div class="field"><label>页面目录</label><div class="control"><span>工作区 / wiki</span><span>选择…</span></div></div><div class="field"><label>更新方式</label><div class="control"><span>由任务按需维护</span><span>更改</span></div></div><div class="surface-footer"><button class="primary">保存设置</button></div></div>
+                <div class="surface-meta"><span>隔离界面 · 仅可访问此插件的设置</span><span>版本 0.0.1</span></div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="states-caption">关键状态与窄窗口</div>
+      <section class="state-grid">
+        <article class="state-panel dark"><h3>插件界面未能打开</h3><p>知识库的设置界面已停止响应。其他插件和当前任务不受影响。</p><div class="error-box"><strong>设置界面加载失败</strong><p>可以重新加载；如果问题持续，请在插件详情中检查版本和诊断信息。</p><div class="error-actions"><button class="primary">重新加载</button><button class="secondary-button">查看详情</button></div></div><p class="legend">暗色失败态：问题、影响与恢复动作同时出现；状态不只靠颜色表达。</p></article>
+        <article class="state-panel compact"><div class="mobile-bar"><span>插件</span><button class="secondary-button">添加</button></div><div class="mobile-body"><div class="mobile-row"><span class="plugin-icon">知</span><span class="plugin-copy"><strong>知识库</strong><span>维护工作区知识页面</span></span><span class="toggle"></span></div><div class="mobile-row"><span class="plugin-icon">会</span><span class="plugin-copy"><strong>会议服务</strong><span>管理线上会议</span></span><span class="status attention">需配置</span></div><div class="mobile-row"><span class="plugin-icon">图</span><span class="plugin-copy"><strong>图像生成</strong><span>根据说明创建图像</span></span><span class="toggle off"></span></div></div><p class="legend" style="padding: 0 16px">窄窗口：单列列表；详情进入下一层并保留返回路径。</p></article>
+        <article class="state-panel"><h3>需要您的确认</h3><p>插件尚未运行。确认前只显示清单中的静态信息，不执行插件代码。</p><div class="permission-list"><div class="permission"><span class="permission-shape"></span><div><strong>访问网络</strong><span>连接插件声明的服务端点</span></div></div><div class="permission"><span class="permission-shape"></span><div><strong>读取工作区文件</strong><span>范围由当前工作区授权决定</span></div></div></div><div class="error-actions"><button class="primary">确认并启用</button><button class="secondary-button">暂不启用</button></div><p class="legend">确认态：先给权限范围，再给主操作与安全返回路径。</p></article>
+      </section>
+    </main>
+  </body>
+</html>

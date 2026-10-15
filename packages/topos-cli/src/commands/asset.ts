@@ -1,16 +1,14 @@
 /**
- * `topos expert list|show` 与 `topos workflow list|show`。
+ * `topos expert list|show`。
  *
- * 补这两组命令的理由是**三端不一致**：桌面端两样都看得见（宿主有 `expert.list/read`、
- * `workflow.list/read`），命令行却一个都没有。同一个工作区，用户在界面上看得到自己的
- * 专家与流程，在终端里遍寻不着，于是他只能猜"是不是没装上"。
+ * 补这组命令的理由是**三端不一致**：桌面端看得见专家，命令行却没有。同一个工作区，
+ * 用户在界面上看得到自己的专家，在终端里遍寻不着，于是只能猜"是不是没装上"。
  *
  * ## 只有 list 与 show，没有 add / remove
  *
- * `skill` 有 `add`（从本地目录或 git 装）与 `remove`，因为技能有"第三方写的一段指令"
- * 这层含义，装它是一次需要用户拍板的引入。专家与流程没有"市场"这一说——它们是用户
- * 自己写的两种文件（一份 JSON、一份 markdown）。给它们一个安装器，等于替一件用编辑器
- * 就能做完的事发明一套包管理。
+ * 插件资产命令可自行贡献安装与移除动作，因为第三方资产有独立生命周期，
+ * 这层含义，装它是一次需要用户拍板的引入。专家没有"市场"这一说——它是用户自己写的
+ * JSON 文件。给它一个安装器，等于替一件用编辑器就能做完的事发明一套包管理。
  *
  * ## 取数：**必须走工作区上下文的来源，不许自己扫目录**
  *
@@ -18,36 +16,8 @@
  * 正是 `workspace.experts`。自己扫工作区目录不会报错，它只会让命令行**比模型少看见
  * 一大批**：包自带的五个专家、用户装的那些，一个都不显示。桌面宿主刚犯过这个错。
  *
- * ## 例外：流程列表**扫目录**，且这条例外是刻意的
- *
- * `workspace.workflows.list()` 会整份校验并**过滤掉解析不了的模板**。对模型那是对的
- * （选中一份坏的只会在 `workflow_start` 才炸），对命令行**正好相反**：用户得看得见
- * 那份坏的才改得动它。这与桌面宿主 `workflow.list` 是同一条裁决，两端因此答案一致。
- *
- * 过滤掉的东西这里换成**诊断**（走 stderr）：既列出名字，又说得出它为什么不可用。
- * 名字留在 stdout，是为了 `topos workflow list | grep` 仍然只拿到名字。
  */
-import path from 'node:path';
-
-import {
-  isSafePathSegment,
-  WORKFLOW_FILE_NAME,
-  type ProcessContext,
-  type WorkspaceContext,
-} from '@topos/core';
-/*
- * 流程的解析与诊断**搬去了 `@topos/plugin-workflow`**。
- *
- * 命令行仍然要它们：`topos workflow list` 的全部价值就是「坏模板也列出来，
- * 并说得出它哪儿不对」，而那句原话只有解析器给得出。名字与目录布局
- * （`WORKFLOW_FILE_NAME`）仍从核心来——那是地基，插件没装的时候路径照样在。
- */
-import {
-  formatWorkflowDiagnostics,
-  parseWorkflowTemplate,
-  toWorkflowDiagnostic,
-  type WorkflowDiagnostic,
-} from '@topos/plugin-workflow';
+import type { ProcessContext, WorkspaceContext } from '@topos/core';
 
 import { EXIT_CODES } from '../exit-codes.js';
 
@@ -72,7 +42,7 @@ interface Opened {
 }
 
 /**
- * 打开进程与工作区。**不存在就建**（与 `skill list` 同规矩，与 `artifact` 相反）。
+ * 打开进程与工作区。**不存在就建**（与插件资产列表同规矩，与产物插件的命令相反）。
  *
  * 判据是这两条命令读的东西**不只属于工作区**：包自带那五个专家在一台全新机器上
  * 也该看得见，而为了列一次清单先报一句「工作区不存在」，是最没用的一种失败。
@@ -157,96 +127,11 @@ async function runExpert(spec: AssetAction, opened: Opened, deps: AssetDeps): Pr
     : printBody(deps, body);
 }
 
-/** 盘上**真实存在**的流程目录：`<ws>/workflows/<名>/WORKFLOW.md`。坏模板也在里面。 */
-async function scanWorkflowNames(opened: Opened): Promise<readonly string[]> {
-  const root = opened.workspace.scope.paths.workflows;
-  const keys = await opened.runtime.docs.list(root);
-  const names = new Set<string>();
-  for (const key of keys) {
-    const parts = key.replaceAll('\\', '/').split('/');
-    const name = parts[parts.length - 2];
-    if (parts[parts.length - 1] === WORKFLOW_FILE_NAME && name !== undefined) {
-      names.add(name);
-    }
-  }
-  return [...names].sort();
-}
-
-/** 按名字读一份模板的原文。名字不合法直接当"没有"——那是从"按名取"到"按路径读"的口子。 */
-async function readWorkflow(opened: Opened, name: string): Promise<string | null> {
-  if (!isSafePathSegment(name)) {
-    return null;
-  }
-  const file = path.join(opened.workspace.scope.paths.workflows, name, WORKFLOW_FILE_NAME);
-  /*
-   * **读失败要往外抛，不许伪装成"没有这份"。**
-   *
-   * 权限不对、文件坏了的时候吞成 `null`，`workflow show x` 会说「没有名为 x 的
-   * 流程；可选：… x …」——名字既在可选清单里又说不存在。而这个诊断路径存在的
-   * 全部理由就是"用户得看得见那份坏的才改得动它"。
-   */
-  return opened.runtime.docs.read(file);
-}
-
 /**
- * 每一份模板解析一遍，坏的那份留一条诊断。
- *
- * 解析结果本身丢掉不用：这里要的不是元数据（那是模型那一侧的事），而是
- * **「这一份能不能用」以及不能用时的原话**。原话里带着拼错的键名与认识的键清单，
- * 那是人唯一能据以自救的信息。
- */
-async function diagnoseWorkflows(
-  opened: Opened,
-  names: readonly string[],
-): Promise<readonly WorkflowDiagnostic[]> {
-  const found: WorkflowDiagnostic[] = [];
-  for (const name of names) {
-    const body = await readWorkflow(opened, name);
-    if (body === null) {
-      continue;
-    }
-    try {
-      parseWorkflowTemplate(body, name);
-    } catch (error) {
-      found.push(
-        toWorkflowDiagnostic({
-          error,
-          source: path.join(opened.workspace.scope.paths.workflows, name, WORKFLOW_FILE_NAME),
-          workflow: name,
-        }),
-      );
-    }
-  }
-  return found;
-}
-
-async function runWorkflow(spec: AssetAction, opened: Opened, deps: AssetDeps): Promise<number> {
-  const names = await scanWorkflowNames(opened);
-  if (spec.action === 'list') {
-    const code = printNames(
-      names,
-      deps,
-      `这个工作区还没有流程；流程是 ${opened.workspace.scope.paths.workflows}/<名>/${WORKFLOW_FILE_NAME}。`,
-    );
-    for (const line of formatWorkflowDiagnostics(await diagnoseWorkflows(opened, names))) {
-      // 诊断走 stderr：清单本身要能被管道原样吃掉，而"这一份坏了"是给人看的。
-      deps.io.err(line);
-    }
-    return code;
-  }
-  const body = await readWorkflow(opened, spec.name);
-  return body === null ? missing(deps, '流程', spec.name, names) : printBody(deps, body);
-}
-
-/**
- * 失败一律走码 2：这两组命令**不发起任何模型调用**，因此它们的失败在退出码的语义上
+ * 失败一律走码 2：这组命令**不发起任何模型调用**，因此它的失败在退出码的语义上
  * 与参数错误同一档——脚本据此判断"这次没跑模型"，而不是"运行失败了"。
  */
-async function runAsset(
-  kind: 'expert' | 'workflow',
-  spec: AssetAction,
-  deps: AssetDeps,
-): Promise<number> {
+async function runAsset(spec: AssetAction, deps: AssetDeps): Promise<number> {
   let opened: Opened;
   try {
     opened = await open(deps);
@@ -255,9 +140,7 @@ async function runAsset(
     return EXIT_CODES.USAGE;
   }
   try {
-    return kind === 'expert'
-      ? await runExpert(spec, opened, deps)
-      : await runWorkflow(spec, opened, deps);
+    return await runExpert(spec, opened, deps);
   } catch (error: unknown) {
     deps.io.err(error instanceof Error ? error.message : String(error));
     return EXIT_CODES.USAGE;
@@ -267,9 +150,5 @@ async function runAsset(
 }
 
 export function expertCommand(spec: AssetAction, deps: AssetDeps): Promise<number> {
-  return runAsset('expert', spec, deps);
-}
-
-export function workflowCommand(spec: AssetAction, deps: AssetDeps): Promise<number> {
-  return runAsset('workflow', spec, deps);
+  return runAsset(spec, deps);
 }

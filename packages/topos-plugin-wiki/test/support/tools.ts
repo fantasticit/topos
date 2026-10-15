@@ -21,7 +21,6 @@ import { createReadLedger } from '@core/tools/ledger';
 import type { Tool, ToolContext } from '@topos/core';
 
 import { createWikiTools } from '@/tools';
-import type { WikiConfig } from '@/types';
 
 /**
  * 注入给工具的"现在"，取**本地时刻的正午**（`new Date(2026, 7, 22, 12, 0, 0)`）：
@@ -55,7 +54,7 @@ export interface Fixture {
   readonly root: string;
   readonly ctx: ToolContext;
   /** 按名字取一件工具，时钟注入成 {@link NOW}。 */
-  tool(name: string, config?: WikiConfig): Tool;
+  tool(name: string, imageUnderstanding?: boolean): Tool;
   /** 同 {@link tool}，但**不注入时钟**——走 `wiki_ingest` 缺省的那只 `new Date()`。 */
   liveTool(name: string): Tool;
   /** 换一个沙箱模式的上下文，其余一模一样。 */
@@ -118,8 +117,8 @@ export function makeFixture(name: string, options: FixtureOptions = {}): Fixture
     base,
     root,
     ctx,
-    tool: (toolName: string, config: WikiConfig = {}): Tool =>
-      pick(createWikiTools({ config, now: () => NOW }), toolName),
+    tool: (toolName: string, imageUnderstanding = false): Tool =>
+      pick(createWikiTools({ imageUnderstanding, now: () => NOW }), toolName),
     liveTool: (toolName: string): Tool => pick(createWikiTools(), toolName),
     ctxWith: (mode: SandboxMode): ToolContext => ({ ...ctx, policy: { ...policy, mode } }),
     file(relative: string, contents: string): string {

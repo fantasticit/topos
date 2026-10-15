@@ -187,9 +187,9 @@ describe('斜杠命令本地处理，不起运行（tasks 2.1 / 2.8 / 2.10）', 
  * 而**匹配不上的斜杠输入照样发出去**（上一节最后那条）。
  */
 describe('插件命令接进循环', () => {
-  const wiki = {
-    name: 'acme_wiki',
-    summary: '在知识库中检索',
+  const reader = {
+    name: 'acme_reader',
+    summary: '在资料中检索',
     action: { kind: 'send', template: '检索：{args}' },
   };
   const draft = {
@@ -204,13 +204,16 @@ describe('插件命令接进循环', () => {
 
     await runReplLoop({
       io: shell.io,
-      readLine: scriptedReader(['/acme_wiki 拓扑斯']),
+      readLine: scriptedReader(['/acme_reader 拓扑斯']),
       session,
-      pluginCommands: { sources: [{ pluginId: 'acme-wiki', commands: [wiki] }], skills: [] },
+      pluginCommands: {
+        sources: [{ pluginId: 'acme-reader', commands: [reader] }],
+        reservedNames: [],
+      },
     });
 
     expect(session.prompts).toEqual(['检索：拓扑斯']);
-    expect(session.prompts.join('\n')).not.toContain('/acme_wiki');
+    expect(session.prompts.join('\n')).not.toContain('/acme_reader');
   });
 
   it('`insert` 不起运行：命令行没有输入框可填，内容摆出来交给用户', async () => {
@@ -221,7 +224,10 @@ describe('插件命令接进循环', () => {
       io: shell.io,
       readLine: scriptedReader(['/acme_draft 年度总结']),
       session,
-      pluginCommands: { sources: [{ pluginId: 'acme-wiki', commands: [draft] }], skills: [] },
+      pluginCommands: {
+        sources: [{ pluginId: 'acme-reader', commands: [draft] }],
+        reservedNames: [],
+      },
     });
 
     expect(session.prompts).toEqual([]);
@@ -236,11 +242,14 @@ describe('插件命令接进循环', () => {
       io: shell.io,
       readLine: scriptedReader(['/', '/help']),
       session,
-      pluginCommands: { sources: [{ pluginId: 'acme-wiki', commands: [wiki] }], skills: [] },
+      pluginCommands: {
+        sources: [{ pluginId: 'acme-reader', commands: [reader] }],
+        reservedNames: [],
+      },
     });
 
     expect(session.prompts).toEqual([]);
-    expect(shell.out.filter((line) => line.includes('/acme_wiki'))).toHaveLength(2);
+    expect(shell.out.filter((line) => line.includes('/acme_reader'))).toHaveLength(2);
   });
 
   it('被拒的命令在开场就说给用户听：静默不装是这里唯一不可接受的处置', async () => {
@@ -253,15 +262,15 @@ describe('插件命令接进循环', () => {
       session,
       pluginCommands: {
         sources: [
-          { pluginId: 'acme-wiki', commands: [wiki] },
-          { pluginId: 'other-wiki', commands: [wiki] },
+          { pluginId: 'acme-reader', commands: [reader] },
+          { pluginId: 'other-reader', commands: [reader] },
         ],
-        skills: [],
+        reservedNames: [],
       },
     });
 
     // 两个插件撞名，两个都不装，两条都得有话说。
-    expect(shell.out.filter((line) => line.includes('acme_wiki'))).toHaveLength(2);
+    expect(shell.out.filter((line) => line.includes('acme_reader'))).toHaveLength(2);
   });
 });
 

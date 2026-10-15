@@ -2,7 +2,6 @@ import {
   Archive,
   ArrowElbowDownLeft,
   ArrowsOut,
-  Books,
   CaretLeft,
   CaretRight,
   ChatCircleDots,
@@ -16,7 +15,6 @@ import {
   MagnifyingGlass,
   Moon,
   Plus,
-  Robot,
   Sidebar,
   SidebarSimple,
   Square,
@@ -36,6 +34,7 @@ import { MentionChip } from '@/shared/ui/MentionChip.js';
 
 import type { PaletteAction, PaletteGroup, PaletteItem } from '../model/palette-types.js';
 import styles from './command-palette.module.css';
+import { pluginSurfaceIconOf } from '@/shared/ui/PluginSurfaceIcon.js';
 
 /** 行的 DOM id：`aria-activedescendant` 要指得到它，而结果 id 里带冒号和斜杠。 */
 export function rowDomId(id: string): string {
@@ -95,16 +94,12 @@ const ACTION_ICONS: Partial<Record<PaletteAction['type'], Icon>> = {
 
 const ROUTE_ICONS: Readonly<Record<string, Icon>> = {
   workspaces: Folder,
-  assistants: Robot,
-  library: Books,
-  connectors: SquaresFour,
+  plugins: SquaresFour,
 };
 
 const ROUTE_TONES: Readonly<Record<string, string>> = {
   workspaces: 'cyan',
-  assistants: 'violet',
-  library: 'green',
-  connectors: 'slate',
+  plugins: 'slate',
 };
 
 function iconOf(item: PaletteItem): Icon {
@@ -112,6 +107,9 @@ function iconOf(item: PaletteItem): Icon {
     return Archive;
   }
   if (item.action.type === 'route') {
+    if (item.pluginIcon !== undefined) {
+      return pluginSurfaceIconOf(item.pluginIcon);
+    }
     return ROUTE_ICONS[item.action.route] ?? KIND_ICONS[item.kind];
   }
   return ACTION_ICONS[item.action.type] ?? KIND_ICONS[item.kind];
@@ -142,7 +140,8 @@ function toneOf(item: PaletteItem): string {
     return 'danger';
   }
   if (item.action.type === 'route') {
-    return ROUTE_TONES[item.action.route] ?? 'slate';
+    // 插件声明进一级的去处统一用「去处」那一档绿色，不按插件各自配色。
+    return item.pluginIcon === undefined ? (ROUTE_TONES[item.action.route] ?? 'slate') : 'green';
   }
   if (item.action.type === 'new-task' || item.action.type === 'new-task-with') {
     return 'blue';

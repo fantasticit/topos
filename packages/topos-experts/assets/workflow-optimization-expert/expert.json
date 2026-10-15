@@ -53,9 +53,10 @@
       "en": "Build cross-department collaboration processes and SOPs"
     }
   ],
-  "skills": [
-    "./skills/agent-team-orchestration",
-    "./skills/minimax-docx"
-  ],
-  "avatar": "avatars/expert.png"
+  "avatar": "avatars/expert.png",
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": ["skills/agent-team-orchestration", "skills/minimax-docx"]
+    }
+  }
 }

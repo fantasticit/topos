@@ -141,15 +141,23 @@ describe('loop 认不出来的异常也必须有终态', () => {
   it('日志写盘失败不会让运行抛穿，而是以一个结构化错误收尾', async () => {
     fixture = await makeLoopFixture([toolStep([{ callId: 'c1', name: 'Probe' }]), textStep('好')]);
     let appends = 0;
+    const source = fixture.log;
     const brittle: SessionLog = {
-      ...fixture.log,
+      sessionId: source.sessionId,
+      streamId: source.streamId,
+      store: source.store,
       async append(events) {
         appends += 1;
         if (appends > 2) {
           throw new Error('盘满了');
         }
-        return fixture?.log.append(events) ?? { from: 0, to: 0 };
+        return source.append(events);
       },
+      appendStaged: (...args) => source.appendStaged(...args),
+      completeStaged: (...args) => source.completeStaged(...args),
+      read: (fromSeq) => source.read(fromSeq),
+      records: (options) => source.records(options),
+      lastSeq: () => source.lastSeq(),
     };
 
     const result = await runAgentLoop({

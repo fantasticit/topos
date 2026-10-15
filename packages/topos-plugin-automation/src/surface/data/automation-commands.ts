@@ -1,4 +1,4 @@
-import { type LoadAutomation } from './automation-types.js';
+import { type AutomationControlBridge, type LoadAutomation } from './automation-types.js';
 /**
  * 定时任务这一屏的**取数那一层**：`automation.list` + `automation.runs`。
  *
@@ -30,7 +30,6 @@ import { type LoadAutomation } from './automation-types.js';
 import type { SummonRef } from '@topos/core/protocol';
 import type { CalendarCadence, Weekday } from '@topos/plugin-automation';
 
-import type { HostBridge } from '@topos/ui/rpc.js';
 import type { AutomationTaskFields, AutomationTriggerFields } from '../model/automation-draft.js';
 import {
   emptyAutomation,
@@ -341,10 +340,11 @@ export function newAutomationTaskId(
 function asSummonRef(value: unknown): SummonRef | undefined {
   const raw = recordOf(value);
   const id = stringOf(raw.id);
-  if (id === '' || (raw.kind !== 'expert' && raw.kind !== 'team')) {
+  const provider = stringOf(raw.provider);
+  if (id === '' || provider === '') {
     return undefined;
   }
-  return { kind: raw.kind, id };
+  return { provider, id };
 }
 
 /**
@@ -482,7 +482,7 @@ function taskOfReceipt(result: unknown): AutomationTaskFields | null {
  * 读不出来时**抛**，不交一份空草稿出去：后者会在下一次保存时把盘上那份覆盖掉。
  */
 export async function readAutomationTask(
-  bridge: HostBridge,
+  bridge: AutomationControlBridge,
   taskId: string,
 ): Promise<AutomationTaskFields> {
   const fields = taskOfReceipt(await bridge.call(AUTOMATION_READ, { taskId }));
@@ -514,7 +514,7 @@ export async function readAutomationTask(
  * 回执读不出来时交回 `null` = 不刷新：保存本身是成功了的，把它说成失败更糟。
  */
 export async function saveAutomationTask(
-  bridge: HostBridge,
+  bridge: AutomationControlBridge,
   taskId: string,
   fields: AutomationTaskFields,
 ): Promise<AutomationTaskFields | null> {
@@ -526,11 +526,17 @@ export async function saveAutomationTask(
  * （两个窗口同时点删除时，后一个不该看到一条红色的失败），而这一层再判一次的话，
  * 屏幕上就会出现一条只有实现者看得懂的失败。
  */
-export async function deleteAutomationTask(bridge: HostBridge, taskId: string): Promise<void> {
+export async function deleteAutomationTask(
+  bridge: AutomationControlBridge,
+  taskId: string,
+): Promise<void> {
   await bridge.call(AUTOMATION_DELETE, { taskId });
 }
 
-export async function runAutomationTask(bridge: HostBridge, taskId: string): Promise<string> {
+export async function runAutomationTask(
+  bridge: AutomationControlBridge,
+  taskId: string,
+): Promise<string> {
   const receipt = recordOf(await bridge.call(AUTOMATION_RUN, { taskId }));
   const windowKey = stringOf(receipt.windowKey);
   if (windowKey === '') {

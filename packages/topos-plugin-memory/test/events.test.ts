@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import '@/index';
 import {
   MEMORY_CONTEXT_EVENT,
   MEMORY_CONTEXT_SLOT,
@@ -65,7 +64,7 @@ describe('记忆上下文快照的投影规则', () => {
     });
   });
 
-  it('引本包即登记唯一的记忆投影', () => {
+  it('测试宿主显式装配后登记唯一的记忆投影', () => {
     expect(modelVisibleProjectorOf(MEMORY_CONTEXT_EVENT)).toBeTypeOf('function');
   });
 

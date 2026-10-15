@@ -2,6 +2,104 @@
   "name": "@topos/plugin-image-understanding",
   "version": "0.0.1",
   "description": "Topos 图像理解插件：把工作区里的图交给用户为这一块指派的模型看，回一段文字（image_describe）",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "migration": {
+      "entry": "dist/migrate.js",
+      "legacySources": [
+        {
+          "id": "legacy-model-binding",
+          "locator": "doc:config.json",
+          "selectors": [
+            "/models/visionId",
+            "/models/bindings/topos.image-understanding",
+            "/models/profiles"
+          ],
+          "required": false
+        }
+      ],
+      "targets": [
+        {
+          "locator": "doc:config.json",
+          "selectors": [
+            "/models/bindings/topos.image-understanding",
+            "/models/migrationClaims"
+          ]
+        }
+      ]
+    },
+    "capability": {
+      "key": "image-understanding",
+      "title": "图像理解",
+      "description": "读取图片内容，并把问题交给已指派的图像模型。",
+      "icon": {
+        "kind": "symbol",
+        "name": "images"
+      },
+      "defaultEnabled": true,
+      "dependencies": [
+        {
+          "id": "@topos/plugin-wiki",
+          "range": "^0.0.1",
+          "required": false
+        }
+      ],
+      "requires": [],
+      "modelSlots": [
+        {
+          "key": "topos.image-understanding",
+          "title": "图像理解模型",
+          "hint": "被查看的图片会发送到该模型档案配置的端点。",
+          "requirements": {
+            "anyOf": [
+              {
+                "purpose": "chat",
+                "inputModalities": [
+                  "image"
+                ],
+                "outputModalities": [
+                  "text"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "image_describe",
+          "title": "理解图像",
+          "icon": {
+            "kind": "symbol",
+            "name": "image"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "rose"
+          }
+        }
+      ],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-wiki.image-understanding"
+        }
+      ]
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -29,7 +127,8 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/core": "workspace:*"
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -40,5 +139,11 @@
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
     "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
   }
 }

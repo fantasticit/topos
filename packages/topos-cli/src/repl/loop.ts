@@ -77,7 +77,7 @@ export interface ReplLoopDeps {
 }
 
 /** 一场没有插件的对话。写成常量是为了让"什么都不给"这件事在代码里有名字。 */
-const NO_PLUGIN_COMMANDS: SlashCompositionRequest = { sources: [], skills: [] };
+const NO_PLUGIN_COMMANDS: SlashCompositionRequest = { sources: [], reservedNames: [] };
 
 /** 起一轮：开运行、跑完、**无论如何都关掉这一轮的连接**。 */
 async function runTurn(deps: ReplLoopDeps, runId: string, prompt: string): Promise<RunReport> {

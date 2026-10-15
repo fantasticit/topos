@@ -13,8 +13,7 @@
     "outDir": "./dist",
     "types": ["node"],
     "paths": {
-      "@/*": ["./src/*"],
-      "@topos/plugin-trajectory/surface/*": ["../topos-plugin-trajectory/dist/surface/*"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src"],

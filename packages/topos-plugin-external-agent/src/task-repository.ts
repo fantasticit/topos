@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { userPrefix, workspacePrefix } from './scope.js';
-import { settlePending } from './task-lifecycle.js';
+import { pendingSettlement, settlePending, taskInstructionAttempt } from './task-lifecycle.js';
 import type {
   ExternalManagerOptions,
   ExternalTask,
@@ -168,6 +168,17 @@ export class TaskRepository {
     };
     return locked(0);
   }
+  public async mutateOwned(
+    id: string,
+    owner: string,
+    workspaceId: string,
+    update: (task: ExternalTask) => Promise<ExternalTask>,
+  ): Promise<ExternalTask> {
+    return this.mutate(id, async (task) => {
+      this.assertScope(task, owner, workspaceId);
+      return update(task);
+    });
+  }
   public async patch(id: string, patch: Partial<ExternalTask>): Promise<ExternalTask> {
     return this.mutate(id, async (task) => {
       const next = { ...task, ...patch, updatedAt: Date.now(), revision: task.revision + 1 };
@@ -221,6 +232,7 @@ export class TaskRepository {
         removed = [...task.queue, ...(task.current === undefined ? [] : [task.current])];
         const next = { ...task };
         delete next.current;
+        delete next.workAttempt;
         return this.save(
           {
             ...next,
@@ -228,7 +240,13 @@ export class TaskRepository {
             queue: [],
             settlements: [
               ...(task.settlements ?? []),
-              ...removed.map((instruction) => ({ instruction, status: 'cancelled' as const })),
+              ...removed.map((instruction) =>
+                pendingSettlement(
+                  instruction,
+                  'cancelled',
+                  taskInstructionAttempt(task, instruction),
+                ),
+              ),
             ],
             error: '任务索引已恢复，上次提交状态无法确认。请重新授权并提交后续指令。',
             revision: task.revision + 1,

@@ -6,15 +6,22 @@
  * 七条用户可见文案）。断言一律落在**信息量与区分度**上，不落在文案字面
  * （`topos/no-presentation-assertion`）。
  */
-import {
-  evaluateHealth,
-  HEALTH_REASONS,
-  type HeartbeatRecord,
-  type SupervisionKind,
-} from '@topos/core/health';
+import { evaluateHealth, type HeartbeatRecord, type SupervisionKind } from '@topos/core/health';
 import { describe, expect, it } from 'vitest';
 
-import { automationHealthDetail, automationSchedulerStatusOf } from '@/node/health.js';
+import {
+  AUTOMATION_HEALTH_REASONS,
+  automationHealthDetail,
+  automationHealthVerdictOf,
+  automationSchedulerStatusOf,
+} from '@/node/health.js';
+import {
+  SCHEDULER_SILENT,
+  automationSchedulerProbeFrom,
+  resolveSchedulerStatus,
+  type AutomationSchedulerStatus,
+} from '@/node/wiring.js';
+import type { SchedulerProgressReading } from '@/node/scheduler-progress.js';
 
 const BEAT_MS = 5_000;
 const TICK_MS = 30_000;
@@ -24,10 +31,8 @@ const record = (overrides: Partial<HeartbeatRecord> = {}): HeartbeatRecord => ({
   pid: 4242,
   startedEpochMs: 0,
   beatEpochMs: 0,
-  lastScheduledEpochMs: 0,
   supervision: 'platform',
   beatIntervalMs: BEAT_MS,
-  scheduleIntervalMs: TICK_MS,
   lifecycle: 'running',
   ...overrides,
 });
@@ -40,6 +45,75 @@ const judge = (
 
 const present = (overrides: Partial<HeartbeatRecord> = {}) =>
   ({ kind: 'present', record: record(overrides) }) as const;
+
+const progressRecord = (lastRoundEpochMs: number | null = 1_000) => ({
+  version: 1 as const,
+  startedEpochMs: 1_000,
+  lastRoundEpochMs,
+  intervalMs: TICK_MS,
+  lifecycle: 'running' as const,
+});
+
+const progress = (lastRoundEpochMs: number | null = 1_000): SchedulerProgressReading => ({
+  kind: 'present',
+  record: progressRecord(lastRoundEpochMs),
+});
+
+const pluginJudge = (
+  process: ReturnType<typeof judge>,
+  scheduler: SchedulerProgressReading = progress(),
+  nowEpochMs = 1_000,
+) => automationHealthVerdictOf(process, scheduler, nowEpochMs);
+
+describe('健康判据接成插件自己的调度探针', () => {
+  const probeFor = async (
+    verdict: ReturnType<typeof judge>,
+    scheduler: SchedulerProgressReading = progress(),
+    nowEpochMs = 1_000,
+  ): Promise<AutomationSchedulerStatus> =>
+    automationSchedulerProbeFrom({
+      readProcessHealth: () => verdict,
+      readSchedulerProgress: () => scheduler,
+      now: () => nowEpochMs,
+    })();
+
+  it('运行、停止与不健康三档一一映射，且不会产出 unavailable', async () => {
+    const states = await Promise.all(
+      [
+        judge(present({ beatEpochMs: 1_000 }), 1_000),
+        judge({ kind: 'absent' }, 1_000),
+        judge({ kind: 'unreadable' }, 1_000),
+      ].map(async (verdict) => (await probeFor(verdict)).state),
+    );
+
+    expect(states).toStrictEqual(['running', 'stopped', 'unhealthy']);
+    expect(states).not.toContain('unavailable');
+  });
+
+  it('读判抛错与外层探针抛错复用同一份不健康结果', async () => {
+    const inner = await automationSchedulerProbeFrom({
+      readProcessHealth: () => {
+        throw new Error('读盘失败');
+      },
+      readSchedulerProgress: progress,
+      now: () => 1_000,
+    })();
+    const outer = await resolveSchedulerStatus(() => {
+      throw new Error('探针失败');
+    });
+
+    expect(inner).toBe(SCHEDULER_SILENT);
+    expect(outer).toBe(SCHEDULER_SILENT);
+  });
+
+  it('调度停滞只认插件记录', async () => {
+    const now = 1_001 + 3 * TICK_MS;
+    const healthyProcess = judge(present({ beatEpochMs: now }), now);
+
+    expect((await probeFor(healthyProcess, progress(now), now)).state).toBe('running');
+    expect((await probeFor(healthyProcess, progress(0), now)).state).toBe('unhealthy');
+  });
+});
 
 /**
  * 「只在一种宿主上存在的东西」。**名单刻意短**：它收的是那种把一句话焊死在某一种宿主上
@@ -72,12 +146,12 @@ const SETTING_WORDS = ['设置'] as const;
 
 /** 六档判据各来一条。**走真判定**：手搓 verdict 会把"哪一档真的出得来"一起假掉。 */
 const allVerdicts = () => [
-  judge({ kind: 'absent' }, 0),
-  judge({ kind: 'unreadable' }, 0),
-  judge(present(), 1_000, false),
-  judge(present({ beatEpochMs: 0, lastScheduledEpochMs: 10 ** 9 }), 10 ** 9),
-  judge(present({ beatEpochMs: 10 ** 9, lastScheduledEpochMs: 0 }), 10 ** 9),
-  judge(present({ beatEpochMs: 1_000, lastScheduledEpochMs: 1_000 }), 1_000),
+  pluginJudge(judge({ kind: 'absent' }, 0)),
+  pluginJudge(judge({ kind: 'unreadable' }, 0)),
+  pluginJudge(judge(present(), 1_000, false)),
+  pluginJudge(judge(present({ beatEpochMs: 0 }), 10 ** 9)),
+  pluginJudge(judge(present({ beatEpochMs: 10 ** 9 }), 10 ** 9), progress(0), 10 ** 9),
+  pluginJudge(judge(present({ beatEpochMs: 1_000 }), 1_000)),
 ];
 
 const AT = 1_000;
@@ -95,19 +169,21 @@ const AT = 1_000;
  * 出得来吗"这个问题被一起假掉。真判定给的是另一个答案——它必须真有一条路径走到那里。
  */
 const judgeExited = (supervision: SupervisionKind) =>
-  judge(present({ supervision }), AT, /* alive */ false);
+  pluginJudge(judge(present({ supervision }), AT, /* alive */ false));
 
 const judgeHealthy = (supervision: SupervisionKind) =>
-  judge(present({ supervision, beatEpochMs: AT, lastScheduledEpochMs: AT }), AT);
+  pluginJudge(judge(present({ supervision, beatEpochMs: AT }), AT));
 
 describe('说给用户的那一句', () => {
   it('每一档都有话说，且各档说的不是同一句', () => {
     const verdicts = allVerdicts();
 
-    expect([...verdicts.map((one) => one.reason)].sort()).toStrictEqual([...HEALTH_REASONS].sort());
+    expect([...verdicts.map((one) => one.reason)].sort()).toStrictEqual(
+      [...AUTOMATION_HEALTH_REASONS].sort(),
+    );
     const said = verdicts.map(automationHealthDetail);
     expect(said.every((one) => one.length > 0)).toBe(true);
-    expect(new Set(said).size).toBe(HEALTH_REASONS.length);
+    expect(new Set(said).size).toBe(AUTOMATION_HEALTH_REASONS.length);
   });
 
   it('由壳按需拉起时，「健康」这一句里必须多出一段后果，不能与有平台托管时一字不差', () => {
@@ -238,7 +314,7 @@ describe('说给用户的那一句', () => {
 
     // 先确认真的凑齐了六条：退化成一条时 `reduce` 原样返回它，那时门槛恒过。
     expect([...broken.map((one) => one.reason)].sort()).toStrictEqual(
-      [...HEALTH_REASONS.filter((one) => one !== 'healthy'), 'exited'].sort(),
+      [...AUTOMATION_HEALTH_REASONS.filter((one) => one !== 'healthy'), 'exited'].sort(),
     );
     const shared = broken.map(automationHealthDetail).reduce((a, b) => sharedRun(a, b));
 

@@ -207,8 +207,8 @@ function RequestBody(props: { row: GuiRow }) {
       </div>
     );
   }
-  if (row.violationKind === 'host.tool' && row.violationScope === 'mcp') {
-    return <McpPermissionBody row={row} />;
+  if (row.violationKind === 'host.tool') {
+    return <ExternalToolPermissionBody row={row} />;
   }
   if (row.originalRequest?.type === 'permission') {
     const request = row.originalRequest;
@@ -246,10 +246,10 @@ function RequestBody(props: { row: GuiRow }) {
   );
 }
 
-function McpPermissionBody(props: { row: GuiRow }) {
+function ExternalToolPermissionBody(props: { row: GuiRow }) {
   const row = props.row;
   return (
-    <div className={styles.body} data-request-tool="mcp">
+    <div className={styles.body} data-request-tool="external">
       {row.toolName === undefined ? null : (
         <span className={styles.toolName}>{toolLabelOf(row.toolName)}</span>
       )}

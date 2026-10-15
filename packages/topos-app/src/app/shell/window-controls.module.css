@@ -7,16 +7,6 @@
   right: 20px;
 }
 
-/*
- * 定时任务详情从右侧贴边展开，而 Windows 窗口按钮同样贴在右上角且通过 portal
- * 浮在业务层之外。详情打开期间保留这组三键会把高风险的「关闭窗口」压在抽屉操作区上。
- * 这里不靠降低 z-index 猜层级：抽屉明确声明遮挡期，窗口控件同时失去可见性与命中区域。
- */
-:global(html[data-window-controls-occluded='automation-details']) .nativeLayer {
-  visibility: hidden;
-  pointer-events: none;
-}
-
 /* 图片放大层覆盖整窗时由它的关闭按钮接管；普通右侧栏始终位于标题栏下方。 */
 :global(html:has([data-image-lightbox]) [data-native-window-controls]) {
   visibility: hidden;

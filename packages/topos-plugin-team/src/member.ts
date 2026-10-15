@@ -39,20 +39,25 @@ import {
   type Tool,
 } from '@topos/core';
 import { lastAssistantText } from '@topos/core/extension';
+import { derivedSessionIdOf, parseDerivedSessionId } from '@topos/core/protocol';
+import { workStoreFor, type WorkId, type WorkItem } from '@topos/plugin-work';
+
 import {
+  memberFrameOf,
   memberProgressEvent,
   memberReportEvent,
   memberStartedEvent,
   memberStatusEvent,
   type MemberExecutionRuntime,
   type MemberTerminalStatus,
-} from '@topos/core/protocol';
-import { workStoreFor, type WorkId, type WorkItem } from '@topos/plugin-work';
+} from './protocol/member-frames.js';
 import { SUBAGENT_CONFIG_KEY, SUBAGENT_TOOL_NAMES } from '@topos/plugin-subagent';
 
 import { TEAM_ADMIN_TOOL_NAMES } from './admin-tools.js';
-import { authorize } from './authority.js';
+import { sameTeamWorkAttempt } from './work-attempt.js';
+import { memberActivityFrameOf } from './member-activity.js';
 import { memberBoardBody, memberFailureReason } from './member-failure.js';
+import type { MemberRuntimeActivityEntry } from './member-runtimes.js';
 import type { MemberRegistry } from './member-registry.js';
 import {
   blackboardFor,
@@ -65,11 +70,13 @@ import { TEAM_TOOL_NAMES } from './tools.js';
 import { memberParamsOf, type TeamMember } from './types.js';
 
 /**
- * 成员会话标识的分隔记号。**与子代理的 `--sub-` 分开**：两者的日志住在同一个
- * `<ws>/sessions/` 目录里，而任何一处"把这个目录列出来"的地方都要分得清它们不是
- * 用户开的对话（`composition/subagent.ts` 的 `isChildSessionId` 讲的就是这件事）。
+ * 本插件登记的派生会话记号（与 `package.json` 的 `toposPlugin.declares.derivedSessions`
+ * 一致，由用例逐字比对）。成员会话是**一种派生会话**，标识由平台的 `derivedSessionIdOf`
+ * 生成（design §23.10）；宿主按目录把这个记号归给本插件，不再 import 本包去认成员会话。
+ * 与子代理的记号分开：两者的日志住在同一个会话目录里，任何一处"把这个目录列出来"的地方
+ * 都要分得清它们不是用户开的对话。
  */
-const MEMBER_SESSION_MARK = '--member-';
+export const MEMBER_SESSION_MARK = 'member';
 
 /**
  * 会话标识的字符集是**封闭的**：`[A-Za-z0-9][A-Za-z0-9._-]{0,127}`（`session/log.ts`）。
@@ -92,15 +99,21 @@ function safeSegment(value: string): string {
     .join('');
 }
 
-/** 成员会话标识：从成员名与工作项派生，两者都逐字节转义过（见 `safeSegment`）。 */
+/**
+ * 成员会话标识：从成员名与工作项派生，两者都逐字节转义过（见 `safeSegment`），以 `.` 相连
+ * 作本地标识。转义段是 `-` 加两位十六进制，永远拼不出 `--`，也拼不出合文法的记号。
+ */
 export function memberSessionIdOf(parentSessionId: string, member: string, workId: string): string {
-  return `${parentSessionId}${MEMBER_SESSION_MARK}${safeSegment(member)}.${safeSegment(workId)}`;
+  return derivedSessionIdOf(
+    parentSessionId,
+    MEMBER_SESSION_MARK,
+    `${safeSegment(member)}.${safeSegment(workId)}`,
+  );
 }
 
-/** 这条会话**是不是某个成员的**。判的是格式，两侧都得有东西。 */
+/** 这条会话**是不是某个成员的**（最外一层派生出自本插件）。判的是格式，两侧都得有东西。 */
 export function isMemberSessionId(sessionId: string): boolean {
-  const at = sessionId.indexOf(MEMBER_SESSION_MARK);
-  return at > 0 && at + MEMBER_SESSION_MARK.length < sessionId.length;
+  return parseDerivedSessionId(sessionId)?.mark === MEMBER_SESSION_MARK;
 }
 
 export interface MemberExecution {
@@ -170,10 +183,11 @@ export interface MemberStarterOptions {
    */
   readonly experts: ExpertSource;
   /**
-   * 由宿主提供的外部 Agent 执行入口。返回 `undefined` 即使用 Topos 内部运行时。
-   * 外部进程与协议属于组合根的环境事实，本包只负责成员生命周期与审计。
+   * 外部运行方式的执行入口（本插件的 `node/member-delegates.ts`）。返回 `undefined` 即在本进程里
+   * 按专家跑。第二个参数是团长这一轮的装配（执行入口据它取成员运行时槽）。
    */
-  readonly delegate?: ((member: TeamMember) => Promise<MemberDelegate | undefined>) | undefined;
+  readonly delegate?:
+    ((member: TeamMember, parent: AgentConfig) => Promise<MemberDelegate | undefined>) | undefined;
   /**
    * 这位成员实际采用的执行环境。外部 delegate 自带的身份优先；这一口用于没有
    * delegate 对象元数据的宿主，并让启动事件仍能留下可审计事实。
@@ -182,7 +196,7 @@ export interface MemberStarterOptions {
   /** 追加到工作项之前的 Agent 工作约定；它会与任务一起写入成员会话日志。 */
   readonly instructions?: ((member: TeamMember) => Promise<string | undefined>) | undefined;
   /**
-   * **成员即使只读也写得进去的那几个落点**（交付目录与草稿目录），绝对路径。
+   * **按沙箱权限档位授权给成员的额外可写根**，绝对路径。
    *
    * ## 为什么必须有这个口子
    *
@@ -203,41 +217,35 @@ export interface MemberStarterOptions {
    * 都再加上策略**显式列名**的额外可写根」，`read-only` 也不例外。这正是那个机制存在的
    * 理由，不是给沙箱开后门。
    *
-   * ## 为什么由组合根给
+   * ## 来源
    *
-   * 交付目录叫什么是 `@topos/plugin-artifact` 的部署约定，而它的**绝对路径**要工作区根
-   * 才算得出来——两样都不是本包认识的东西（`memberAgentConfig` 是纯函数，拿不到会话）。
-   * 知道这两件事的只有组合根。
+   * 启用的 owner 只声明可移植的相对落点，平台聚合、校验后由组合根按工作区物化为绝对
+   * 路径。组合根不识别 owner，也不解释目录语义；本包只按成员沙箱模式选择对应档位。
    *
    * **不给就一个根都不开**（fail-closed）：缺省给交付目录的实现，会在任何一个忘了接线的
    * 宿主上悄悄放开一个可写根。
    *
-   * ## 这一格带来的三个口子，如实记着
+   * ## 边界
    *
    *  1. **它同时是 `Bash` 的可写根**（`AgentConfig.extraWritableRoots` 那段写着「`Bash`
    *     里的 `rm` 走的是 `extraWritableRoots`」）。于是一个只读成员的 `rm -rf` 够得着
    *     交付目录，而那是**整个工作区、跨会话共享**的——它删得掉团长、别的成员与历史
    *     会话的产出。已发布的那些在内容寻址的资料库里有快照、捞得回来；**用户自己放进
    *     交付目录的文件与整个草稿目录捞不回来**。
-   *  2. **交付目录是软链时，realpath 之后开的是它指向的那个地方**（`resolveSandboxPolicy`
-   *     先 realpath）。有人把它摆成指向同步盘或共享目录的软链时，只读成员的 `Bash` 对
-   *     那片地方有完整的写与删。这条在本次改动之前不存在——`workspace-write` 下穿软链
-   *     出去的写本来就不在可写集合里。
-   *  3. **组合根交下来的那一份里还有整个 `$HOME`**（非 Windows；见 `@topos/core/deploy`
-   *     的 `ensureDerivedWritableRoots` 第 2 部分）。它不是为交付开的，是为
-   *     "`workspace-write` 的成员跑得动 `npm install`"开的——但可写根不分模式，
-   *     于是**一个只读成员的 `Bash` 同样够得着主目录**（`.topos` 那几个落点由
-   *     `createToolSuite` 无条件挖成禁区，仍然拦得住）。
+   *  2. owner 落点在组合根创建后先 realpath 并验证仍位于工作区；逃逸软链不会进入任一
+   *     档位。
+   *  3. 非 Windows 的平台缺省根只进入工作区写入档。只读成员只取得 owner 落点，不会
+   *     因工作区位于 `$HOME` 下而继承整个主目录。
    *
-   *     这条**不是这次引入的**：从前成员顺着 `...base` 拿到的是团长那一份，同样含
-   *     `$HOME`，而且可能被宿主放宽得更宽。这次把继承换成显式重算，口子收窄了一些，
-   *     **但没有堵掉**。真要堵，得让额外根按模式分档（只读的只给落点），而本仓今天
-   *     没有那个机制——那是另一次改动。
-   *
-   * 三条都取决于"谁在用、怎么摆目录"，不是每台机器都会踩到；但它们是这次放宽真实的代价，
-   * 不该只活在评审记录里。
+   * 两档由组合根一次算出，成员只按自己的沙箱模式选择，不能退回单数组。
    */
-  readonly extraWritableRoots?: readonly string[] | undefined;
+  readonly extraWritableRootsByMode?:
+    | {
+        readonly readOnly: readonly string[];
+        readonly workspaceWrite: readonly string[];
+        readonly workspaceRootIdentity?: string | undefined;
+      }
+    | undefined;
 }
 
 export interface MemberDelegateInput {
@@ -256,12 +264,19 @@ export interface MemberDelegateInput {
    * 而这里过去的是一句自成一体的短句，且它不进团长的上下文、不进黑板。
    */
   readonly onProgress?: ((note: string) => void) | undefined;
+  /**
+   * 外部运行时交回的结构化过程条目（执行导轨 B1）：只并进这位成员这一项上的那张卡，不进黑板、
+   * 不进团长的上下文、不作为原始帧上线。
+   */
+  readonly onActivity?: ((entry: MemberRuntimeActivityEntry) => void) | undefined;
 }
 
 export interface MemberDelegate {
   (input: MemberDelegateInput): Promise<string>;
   /** 与这一个可调用执行体绑定，避免“记录的是甲、实际调用的是乙”。 */
   readonly execution?: MemberExecutionRuntime;
+  /** 本机执行时它在哪个目录里干活（成员卡抬头那一格）；不在本机即缺席。 */
+  readonly project?: string | undefined;
 }
 
 /**
@@ -311,7 +326,7 @@ async function entryOf(
   member: TeamMember,
   options: MemberStarterOptions,
 ): Promise<{ delegate: MemberDelegate | undefined; expert: ResolvedExpert }> {
-  const delegate = await options.delegate?.(member);
+  const delegate = await options.delegate?.(member, base);
   if (delegate !== undefined) {
     return { delegate, expert: externalExpertOf(member) };
   }
@@ -336,7 +351,7 @@ async function executionFor(
 /**
  * 成员**永远拿得到**的那几个工具，不受专家白名单裁剪。
  *
- * **点名的豁免，且只此一处**（与 `agent.ts` 的 `CONTEXT_TOOL_NAMES` 同一形状）。
+ * **点名的豁免，且只此一处**。
  * 理由不是"黑板很重要"，而是**专家没有办法安全地声明它**：黑板两件套只在
  * `config.team !== undefined` 时才注册（`composition/tools.ts` 的 `teamTools`），
  * 而 `resolveExpertConfig` 对未注册的工具名是**抛错**不是过滤——一份写了
@@ -352,7 +367,7 @@ const MEMBER_ALWAYS_TOOL_NAMES: readonly string[] = TEAM_TOOL_NAMES;
  * 抽成纯函数是为了它能被真的断言到——留在闭包里，"只读成员在可写的团长运行里仍然只读"
  * 这条性质就只能靠"我传了什么"来间接推断，而那种断言永远不会红。
  *
- * 第四个参数**只收 `extraWritableRoots` 这一格**，不收整份 `MemberStarterOptions`。
+ * 第四个参数**只收 `extraWritableRootsByMode` 这一格**，不收整份 `MemberStarterOptions`。
  * 它曾经是整份，而里面的 `inheritedTools` 正是「派生运行端着团长那批工具对象」那个
  * 旧形状的入口；那一刀删掉之后，这里收窄成 `Pick`，于是旧形状要复活就得先改签名，
  * 藏不住（`test/member-blackboard-identity.test.ts` 的区分力就建在这句上）。
@@ -365,7 +380,7 @@ export function memberAgentConfig(
   base: AgentConfig,
   member: TeamMember,
   expert: ResolvedExpert,
-  options: Pick<MemberStarterOptions, 'extraWritableRoots'>,
+  options: Pick<MemberStarterOptions, 'extraWritableRootsByMode'>,
 ): AgentConfig {
   /*
    * **子代理那三个名字从白名单里剔掉**，与下面删掉子代理配置键是同一条禁令的两半。
@@ -468,7 +483,7 @@ export function memberAgentConfig(
      *
      * 与上面 `runtimeWritableRoots` 同源的一条：`...base` 会把团长的那一份原样带下来，
      * 而它是为**用户直接在对话的那个 agent** 开的，与成员无关。成员拿到的只能是这次
-     * 显式交给它的那些——交付与草稿两个落点（见 `extraWritableRoots`）。
+     * 显式交给它的对应权限档位（见 `extraWritableRootsByMode`）。
      *
      * 没给就是 `undefined`，原样透传调用方那一格——本函数不替它把"没给"翻译成空表。
      *
@@ -477,7 +492,12 @@ export function memberAgentConfig(
      * 不是一回事"说的是它的**输出**。这一格该是 `undefined`，理由是它就是调用方给的
      * 那个值，不是下游分得开。）
      */
-    extraWritableRoots: options.extraWritableRoots,
+    extraWritableRoots:
+      member.writable === true
+        ? options.extraWritableRootsByMode?.workspaceWrite
+        : options.extraWritableRootsByMode?.readOnly,
+    workspaceConstrainedWritableRoots: options.extraWritableRootsByMode?.readOnly,
+    workspaceConstrainedRootIdentity: options.extraWritableRootsByMode?.workspaceRootIdentity,
     /*
      * **身份换成这个成员，并且把子代理面整个撤掉**。两件事都在这一处，理由不同：
      *
@@ -597,6 +617,54 @@ function caughtOutcomeOf(
   };
 }
 
+function beginMemberExecution(input: {
+  readonly parent: RunContext;
+  readonly session: ReturnType<typeof openSessionContext>;
+  readonly config: AgentConfig;
+  readonly item: WorkItem;
+  readonly name: string;
+  readonly member: TeamMember;
+  readonly execution: MemberExecutionRuntime;
+  readonly project?: string | undefined;
+  readonly members: MemberRegistry;
+  readonly emit: AgentEventSink;
+}): {
+  readonly ticket: ReturnType<MemberRegistry['begin']>;
+  readonly run: RunContext;
+  readonly agent: ReturnType<typeof createAgent>;
+} {
+  const ticket = input.members.begin({ workId: input.item.id, member: input.name }, input.item);
+  let run!: RunContext;
+  try {
+    run = beginRun(input.session, {
+      runId: `${input.parent.runId}-member-${input.item.id}`,
+      signal: ticket.signal,
+    });
+    const agent = createAgent(run, input.config);
+    input.emit(
+      memberFrameOf(
+        memberStartedEvent({
+          member: input.name,
+          workItemId: input.item.id,
+          expert: input.member.expert,
+          task: taskOf(input.item),
+          execution: input.execution,
+          ...(input.project === undefined ? {} : { project: input.project }),
+        }),
+      ),
+    );
+    return { ticket, run, agent };
+  } catch (error) {
+    run?.dispose();
+    input.session.dispose();
+    ticket.settle({
+      status: 'failed',
+      reason: memberFailureReason(error instanceof Error ? error.message : String(error)),
+    });
+    throw error;
+  }
+}
+
 /**
  * 造一个「起一个成员」的启动函数。
  *
@@ -617,7 +685,6 @@ export function createMemberStarter(
     const { delegate, expert } = await entryOf(base, member, starterOptions);
 
     const sessionId = memberSessionIdOf(parent.session.sessionId, name, item.id);
-    const session = openSessionContext(parent.session.workspace, { sessionId });
     /*
      * **中止信号来自会话级名册，不是父运行。**
      *
@@ -626,11 +693,6 @@ export function createMemberStarter(
      * 而用户看到的是「team 实际运行不起来」。成员执行的是一条**会话作用域**的
      * 工作项，生命周期只能被它自己那一层或更上层终结（骨架「引用只许向上」）。
      */
-    const ticket = starterOptions.members.begin({ workId: item.id, member: name });
-    const run = beginRun(session, {
-      runId: `${parent.runId}-member-${item.id}`,
-      signal: ticket.signal,
-    });
     /*
      * **只把那一格交下去，不交整份 `starterOptions`。**
      *
@@ -640,9 +702,8 @@ export function createMemberStarter(
      * **根本没进过这个函数**，要拿到它得先改这里——那才是真的藏不住。
      */
     const config = memberAgentConfig(base, member, expert, {
-      extraWritableRoots: starterOptions.extraWritableRoots,
+      extraWritableRootsByMode: starterOptions.extraWritableRootsByMode,
     });
-    const agent = createAgent(run, config);
     const execution = await executionFor(delegate, member, starterOptions.execution);
     const instructions = await starterOptions.instructions?.(member);
     /*
@@ -653,16 +714,19 @@ export function createMemberStarter(
     const task =
       delegate === undefined ? startTextOf(item) : await externalTextOf(parent, base, item);
     const memberInput = instructions === undefined ? task : `${instructions}\n\n${task}`;
-
-    options.emit(
-      memberStartedEvent({
-        member: name,
-        workItemId: item.id,
-        expert: member.expert,
-        task: taskOf(item),
-        execution,
-      }),
-    );
+    const session = openSessionContext(parent.session.workspace, { sessionId });
+    const { ticket, run, agent } = beginMemberExecution({
+      parent,
+      session,
+      config,
+      item,
+      name,
+      member,
+      execution,
+      ...(delegate?.project === undefined ? {} : { project: delegate.project }),
+      members: starterOptions.members,
+      emit: options.emit,
+    });
 
     const done = (async (): Promise<MemberOutcome> => {
       let status: MemberTerminalStatus = 'failed';
@@ -699,7 +763,13 @@ export function createMemberStarter(
              * 分两个出口只会让界面去关心"这两条流谁先到"。
              */
             onProgress: (note) => {
-              options.emit(memberProgressEvent({ member: name, workItemId: item.id, note }));
+              options.emit(
+                memberFrameOf(memberProgressEvent({ member: name, workItemId: item.id, note })),
+              );
+            },
+            // 过程条目走同一个出口：成员卡那一层把它并进卡、不把原始帧往下传。
+            onActivity: (entry) => {
+              options.emit(memberActivityFrameOf({ member: name, workItemId: item.id, entry }));
             },
           });
           status = statusOf(true, ticket.signal.aborted);
@@ -724,25 +794,19 @@ export function createMemberStarter(
          * 问的时机只能在这里：判据是**此刻**树上的指派，而改派可以发生在这次运行的
          * 任何一刻。提前到起跑那会儿问，问的是一个已经过期的答案。
          */
-        const superseded = !(await stillOwnedBy(parent, base, item.id, name));
-        await postToBoard(parent, config, {
-          member: name,
-          workId: item.id,
-          summary,
-          reason,
-          superseded,
-        });
-        options.emit(
-          memberStatusEvent({
+        if (await stillOwnedBy(parent, base, item)) {
+          await postToBoard(parent, config, {
             member: name,
-            workItemId: item.id,
-            status,
-            ...(reason === undefined ? {} : { reason }),
-          }),
-        );
+            workId: item.id,
+            summary,
+            reason,
+          });
+        }
+        const settled = { member: name, workItemId: item.id, status };
+        options.emit(memberFrameOf(memberStatusEvent({ ...settled, reason })));
         // 两帧分开：前者答"怎么收的尾"，后者答"得出了什么"。中途接入的消费者
         // 可能只拿得到后者。
-        options.emit(memberReportEvent({ member: name, workItemId: item.id, status, summary }));
+        options.emit(memberFrameOf(memberReportEvent({ ...settled, summary })));
         run.dispose();
         session.dispose();
         /*
@@ -896,80 +960,31 @@ export const EXTERNAL_HANDBACK_NOTE =
  * 编排权那道闸（`authority.ts`）只接在**工具面**（`runtime.ts` 的 `WorkOperationGate`，
  * 由 `plugin-work` 的 `tools.ts` 调）。团长在成员还在飞的时候把这一项改派给别人，
  * 是一次**合法**的 `work_update`——而没有任何一处会去 abort 那位旧成员。于是它跑完
- * 之后照旧把结论写在一条已经归别人的项上。这条路一个字都不过闸，`postToBoard` 是
- * 其中之一（另一条是宿主的 `settleMember`，那一侧自己接同一道闸）。
+ * 之后照旧把结论写在一条已经归别人的项上。`postToBoard` 与成员执行器的终态写回
+ * 都必须在 Team 自己的边界上重问一次归属。
  *
- * ## 判据不是代次凭据，就是那道闸本身
+ * ## 判据是完整尝试身份
  *
- * 问的是 `authorize` 而不是在这里写第二份「assignee 是不是我」：判定只此一处
- * （`authority.ts` 形态第 1 条）。它顺带把「作业项归属由父项推导」那条一起带上了，
- * 手写一份必然漏。**它挡得住的与挡不住的都要说清**：A→B 挡得住；A→B→又改回 A
- * 那种同一成员的旧尝试挡不住——那需要代次凭据，而本 change 裁决过不引入
- * （proposal 的 Alternatives）。
- *
- * ## 判不出就照旧
- *
- * 没有团队配置、没有工作项面、读盘炸了——三种都返回"还是我的"。**这是有意的失败
- * 方向**：这条路上没有重试，判不出就丢掉的话，一次读盘抖动会让一位成员的结论永久
- * 消失，而它已经没有第二次机会了。写回树的那一侧方向相反（宁可不写），因为往别人
- * 的项上写一个终态是往账本里记一件假事。
+ * 只比负责人挡不住 A→B→A；只比代次挡不住运行时重建后的同代次。因此必须用启动时的
+ * `{ id, lifecycleId, attempt, assignee }` 与权威项整体比较。存储缺失或读取失败时保守地禁止发布：
+ * 无法证明尚属于当前尝试的结论，不能污染共享上下文。
  */
 async function stillOwnedBy(
   parent: RunContext,
   base: AgentConfig,
-  workId: string,
-  member: string,
+  attempt: WorkItem,
 ): Promise<boolean> {
-  const team = teamConfigOf(base);
   const store = workStoreFor(parent, base);
-  if (team === undefined || store === undefined) {
-    return true;
+  if (store === undefined) {
+    return false;
   }
   try {
-    const items = await store.load();
-    /*
-     * **树上没有这一项时当作"还是我的"**，与宿主那一侧同一条判据（`work-ownership.ts`
-     * 的 `stillOwnedByMember` 写了长的）：`authorize` 在工具面上把"找不到"与"不是你的"
-     * 判成同一个答案是对的（那条路可以让模型改道重试），但在收尾这条路上，把一次
-     * "这棵树上压根没有它"说成"它已经改派给别人了"，是拿一件假事去解释一次装配事故。
-     */
-    if (!items.some((item) => item.id === workId)) {
-      return true;
-    }
-    return authorize(
-      { team: team.config.name, role: 'member', member },
-      { kind: 'update', id: workId },
-      { team: team.config, items },
-    ).ok;
+    const current = (await store.load()).find((item) => item.id === attempt.id);
+    return current !== undefined && sameTeamWorkAttempt(current, attempt);
   } catch {
-    return true;
+    return false;
   }
 }
-
-/**
- * 改派之后那次写入的**主题后缀**。
- *
- * 黑板只追加、没有改写（`blackboard.ts` 第 1 条），所以挡不住旧成员的办法不是"删掉"，
- * 而是**不让它占用这一项的那个主题**：`topic = <工作项标识>` 在本仓有两个确定的消费者
- * ——自动派发的正文教后继成员「按 topic=<前置标识> 取结论」（`auto-dispatch.ts`），
- * 界面的看板按 `topic` 归到当前负责人名下（`TeamBoard.tsx` 的 `groupsOf`）。旧成员写在
- * 那里，后继取到的就是两份结论而分不出哪份作数。
- *
- * 换主题而不是干脆不写：那条结论是真的做出来的，扔掉它等于**用一次静默的丢失换一次
- * 静默的污染**。换了主题它仍在流上、审计查得到，只是不再冒充这一项的结论。
- * **代价如实说**：看板那一侧 `groupsOf` 只画主题在当前名册里的那些，所以它在界面上
- * 不出现——那位成员的正文仍由 `member.report` 那一帧摆在它自己那张卡上。
- */
-export const SUPERSEDED_TOPIC_SUFFIX = '#superseded';
-
-/**
- * 换了主题那条记录正文里的那句话。**要让读到它的人知道这条为什么不算数**。
- *
- * **导出**是给用例用的：断言这段话在不在，只能拿这个常量比，
- * 抄一句字面量进 `toContain` 就是 `rules/user-facing-copy.md` 点名禁止的"断言文案"
- * ——那种用例会把一次正常的措辞改进变成一片红。
- */
-export const SUPERSEDED_NOTE = '（这一项在收尾前已不再由该成员负责，本条结论不计入该任务。）';
 
 /**
  * 结论上黑板。**失败也要写**——一片空白的黑板与"它还没说话"在团长那边不可分辨，
@@ -986,7 +1001,6 @@ async function postToBoard(
     workId: string;
     summary: string;
     reason?: string | undefined;
-    superseded: boolean;
   },
 ): Promise<void> {
   const team = teamConfigOf(config);
@@ -994,10 +1008,6 @@ async function postToBoard(
     return;
   }
   const blackboard = blackboardFor(parent, team);
-  const body = memberBoardBody(input.summary, input.reason);
-  const content = [body, input.superseded ? SUPERSEDED_NOTE : '']
-    .filter((one) => one.trim() !== '')
-    .join('\n\n');
-  const topic = input.superseded ? `${input.workId}${SUPERSEDED_TOPIC_SUFFIX}` : input.workId;
-  await blackboard.write({ by: input.member, topic, content }).catch(() => undefined);
+  const content = memberBoardBody(input.summary, input.reason);
+  await blackboard.write({ by: input.member, topic: input.workId, content }).catch(() => undefined);
 }

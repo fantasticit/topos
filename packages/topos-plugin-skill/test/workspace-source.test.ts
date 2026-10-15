@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { openWorkspaceContext } from '@core/composition/index';
 
 import { SKILL_CONFIG_KEY, skillSourceFor, workspaceSkillSource } from '@/runtime';
+import { USER_SKILLS_DIRNAME } from '@/source';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 
@@ -42,7 +43,7 @@ describe('技能来源随工作区', () => {
     });
     try {
       await plant(
-        other.scope.paths.skills,
+        path.join(other.scope.dir, USER_SKILLS_DIRNAME),
         'demo',
         '---\nname: demo\ndescription: 只在 w2。\n---\n',
       );
@@ -71,7 +72,6 @@ describe('技能来源随工作区', () => {
     // 注入了还硬塞内置，等于调用方说了不算——那条口子会让每个用例都得先减去内置的。
     expect(await mine?.list()).toEqual(['注入的']);
     expect([...((await standard?.list()) ?? [])].sort()).toEqual([
-      'create-desktop-pet',
       'create-topos-plugin',
       'humanizer',
       'minimax-docx',

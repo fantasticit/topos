@@ -11,8 +11,6 @@ import { AppStatics } from '@/shared/ui/app-statics.js';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useMemo, type ReactNode } from 'react';
-import { SkillAvatarProvider } from '@/features/skill-catalog/index.js';
-import { createSkillAvatarSource } from '@/features/skill-catalog/data/index.js';
 import { useFolderBrowser } from '@/features/workspaces/application/index.js';
 import { FolderBrowserModal } from '@/features/workspaces/index.js';
 import type { WorkspaceService } from '@/features/workspaces/model/index.js';
@@ -51,7 +49,6 @@ export function AppProviders(props: {
     [props.onOpenLocalPage],
   );
   const avatarSource = useMemo(() => createAvatarSource(bridge), [bridge]);
-  const skillAvatarSource = useMemo(() => createSkillAvatarSource(bridge), [bridge]);
   /*
    * **「挑一个本机目录」这件事在这里定成一条，往下只交结果。**
    *
@@ -88,7 +85,7 @@ export function AppProviders(props: {
         <AppStatics>
           <FolderPickerProvider pick={folderPicker}>
             <AgentAvatarProvider source={avatarSource} avatars={props.avatars}>
-              <SkillAvatarProvider source={skillAvatarSource}>{props.children}</SkillAvatarProvider>
+              {props.children}
             </AgentAvatarProvider>
             <FolderBrowserModal browser={browser} />
           </FolderPickerProvider>

@@ -12,23 +12,21 @@
  */
 import { mkdir } from 'node:fs/promises';
 
-import { beginRun, createAgent } from '@topos/core';
+import {
+  beginRun,
+  createAgent,
+  settleCleanup,
+  type AgentConfig,
+  type SessionContext,
+} from '@topos/core';
 import type { InputResponder, PermissionResponder } from '@topos/core';
 import { defaultWritableRootsFor } from '@topos/core/deploy';
 import {
-  EMPTY_MCP_CONFIG,
-  mcpBoundaryGuard,
-  mcpToolIntegration,
-  mcpApprovalMatcher,
-  migratedMcpApprovalRuleId,
-  openMcpRuntime,
-  readMcpConfig,
-  readMcpWorkspaceApprovalIds,
-  type McpRuntime,
-} from '@topos/plugin-mcp';
+  createPluginExtensionSlotAccess,
+  type ActivePluginRunContributions,
+} from '@topos/plugin-runtime';
 
 import { capabilitiesOf } from './runtime-capabilities.js';
-import { capabilityEnabled, ENV_KEYS } from './config.js';
 import {
   DEFAULT_RETRYABLE_FAILURE_BUDGET,
   DEFAULT_TOOL_FAILURE_BUDGET,
@@ -37,9 +35,60 @@ import {
   type TurnRunOptions,
 } from './runtime-options.js';
 import { openSession, openWorkspace } from './runtime-scopes.js';
+import { enabledCliPluginIds } from './plugin-enabled-policy.js';
+import { captureCliPluginGeneration, type CliPluginGeneration } from './plugin-generation.js';
 import type { RunBody, RunChannel } from './serve.js';
-import { createCliApprovalPolicy, migrateCliMcpApprovals } from './cli-security.js';
-import { withCliExternalAgent } from './external-wiring.js';
+import { createCliApprovalPolicy } from './cli-security.js';
+import {
+  closeCliPluginSessionScope,
+  closeCliPluginWorkspaceScope,
+  openCliPluginRunScope,
+} from './plugin-data-scopes.js';
+
+interface PrimaryFailure {
+  readonly error: unknown;
+}
+
+function captureTurnPluginGeneration(options: TurnRunOptions): {
+  readonly enabledPluginIds: ReadonlySet<string>;
+  readonly generation: CliPluginGeneration;
+} {
+  if (options.pluginGeneration !== undefined) {
+    return {
+      enabledPluginIds: new Set(options.pluginGeneration.snapshot.plugins.map(({ id }) => id)),
+      generation: options.pluginGeneration,
+    };
+  }
+  const enabledPluginIds = enabledCliPluginIds(options.pluginContributions, options.env ?? {});
+  return {
+    enabledPluginIds,
+    generation: captureCliPluginGeneration(options.pluginContributions, enabledPluginIds),
+  };
+}
+
+function closeTurnRun(
+  run: ReturnType<typeof beginRun>,
+  observeRun: TurnRunOptions['observeRun'],
+  pluginRun: ActivePluginRunContributions | undefined,
+  pluginDataRun: Awaited<ReturnType<typeof openCliPluginRunScope>>,
+  failure?: PrimaryFailure,
+): Promise<void> {
+  const tasks = [
+    () => pluginRun?.close(),
+    () => pluginDataRun?.close(),
+    () => run.dispose(),
+    () => observeRun?.('released', run),
+  ];
+  return settleCleanup(
+    tasks,
+    failure === undefined
+      ? { message: '命令行运行层未能完整释放。' }
+      : {
+          primary: failure.error,
+          message: '命令行运行失败，且运行层未能完整释放。',
+        },
+  );
+}
 
 /**
  * 把审批 / 提问接到**协议的应答通道**上。
@@ -105,47 +154,33 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
       signal: channel.signal,
       ...(options.now === undefined ? {} : { now: options.now }),
     });
-    options.observeRun?.('opened', run);
     const responders = respondersOf(channel);
-    let mcp: McpRuntime | undefined;
-    let workspaceAllowedMcpServers: ReadonlySet<string> = new Set();
+    let pluginRun: ActivePluginRunContributions | undefined;
+    let pluginDataRun: Awaited<ReturnType<typeof openCliPluginRunScope>>;
+    let outcome: Awaited<ReturnType<ReturnType<typeof createAgent>['start']>>;
     try {
-      const capabilities = await withCliExternalAgent(
-        run,
-        await capabilitiesOf(run, options, responders.ask, channel.emit),
-        options.env ?? {},
-        responders.ask,
-        channel.emit,
-      );
-      const openedMcp = await openCliMcpRuntime(
+      options.observeRun?.('opened', run);
+      const { enabledPluginIds, generation } = captureTurnPluginGeneration(options);
+      const materialized = await capabilitiesOf(
         run,
         options,
-        responders.ask,
-        (capabilities.extraTools ?? []).map((tool) => tool.name),
+        channel.emit,
+        enabledPluginIds,
+        generation,
       );
-      mcp = openedMcp.runtime;
-      workspaceAllowedMcpServers = openedMcp.workspaceAllowedServerIds;
-      const runMcp = mcp;
-      for (const diagnostic of mcp.diagnostics) {
-        channel.emit({
-          type: 'notice',
-          level: 'warn',
-          code: 'MCP_SERVER_UNAVAILABLE',
-          message: `MCP 服务器 ${diagnostic.serverId} 已隔离：${diagnostic.message}`,
-        });
-      }
-      const mcpIntegration = mcpToolIntegration(mcp, (diagnostic) => {
-        channel.emit({
-          type: 'notice',
-          level: 'warn',
-          code: 'MCP_SERVER_UNAVAILABLE',
-          message: `MCP 服务器 ${diagnostic.serverId} 已隔离：${diagnostic.message}`,
-        });
-      });
-      const agent = createAgent(run, {
-        ...capabilities,
-        toolExtensions: [...(capabilities.toolExtensions ?? []), mcpIntegration.toolExtension],
-        toolFinalizers: [...(capabilities.toolFinalizers ?? []), mcpIntegration.toolFinalizer],
+      generation.assertCurrent();
+      pluginDataRun = await openCliPluginRunScope(
+        options.session,
+        options.runId,
+        options.pluginContributions,
+        run,
+        enabledPluginIds,
+        generation.snapshot.registry,
+        options.processRunAttachments,
+      );
+      const fallbackBoundary = options.boundary;
+      const baseConfig: AgentConfig = {
+        ...materialized.config,
         modelName: options.modelName,
         ...(options.temperature === undefined ? {} : { temperature: options.temperature }),
         ...(options.topP === undefined ? {} : { topP: options.topP }),
@@ -171,76 +206,47 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         approvalPolicy: createCliApprovalPolicy(options.session, options.unattended ?? false),
         permission: responders.permission,
         ask: responders.ask,
-        // 记忆**由本宿主显式拨开**（`@topos/core` 不给默认值是对的：记忆跨会话长期
-        // 有效，那是部署方要自己拍板的事）。它现在住在 `@topos/plugin-memory`，
-        // 因此那一拨发生在 `pluginWiringOf` 里——三个键必须一处产出，见那边的注释。
         maxTurns: options.maxTurns ?? DEFAULT_TURN_BUDGET,
         // 与轮数同一条规矩：库的缺省（12）是替所有嵌入方做的保守选择，部署自己调。
         maxToolFailures: DEFAULT_TOOL_FAILURE_BUDGET,
         maxRetryableFailures: DEFAULT_RETRYABLE_FAILURE_BUDGET,
-        boundaryForTools: (tools) =>
-          mcpBoundaryGuard(runMcp, tools, options.boundary, workspaceAllowedMcpServers),
+        ...(fallbackBoundary === undefined ? {} : { boundaryForTools: () => fallbackBoundary }),
         ...(options.now === undefined ? {} : { now: options.now }),
-      });
-      const result = await agent.start({
-        input: [{ type: 'user.message', text: options.prompt }],
-      });
-      return {
-        status: result.status,
-        usage: result.usage,
-        ...(result.error === undefined ? {} : { error: result.error }),
       };
-    } finally {
-      // 谁开的谁关。**写在 finally 里**：异常路径才是最容易漏掉释放的那条。
-      await mcp?.close();
-      run.dispose();
-      options.observeRun?.('released', run);
+      const activePluginRun = await materialized.execution.activateRun({
+        run,
+        config: baseConfig,
+        environment: options.env ?? {},
+        input: responders.ask,
+        events: channel.emit,
+        extensionSlots:
+          pluginDataRun?.extensionSlots ??
+          createPluginExtensionSlotAccess(generation.snapshot.registry),
+      });
+      pluginRun = activePluginRun;
+      generation.assertCurrent();
+      const attachedConfig = activePluginRun.config as AgentConfig;
+      const agent = createAgent(run, attachedConfig);
+      await activePluginRun.ready(agent, attachedConfig);
+      generation.assertCurrent();
+      const input = await materialized.execution.transformInput(options.session, options.prompt);
+      generation.assertCurrent();
+      outcome = await agent.start({
+        input: [{ type: 'user.message', text: input }],
+      });
+    } catch (error) {
+      await closeTurnRun(run, options.observeRun, pluginRun, pluginDataRun, {
+        error,
+      });
+      throw error;
     }
+    await closeTurnRun(run, options.observeRun, pluginRun, pluginDataRun);
+    return {
+      status: outcome.status,
+      usage: outcome.usage,
+      ...(outcome.error === undefined ? {} : { error: outcome.error }),
+    };
   };
-}
-
-async function openCliMcpRuntime(
-  run: Parameters<typeof capabilitiesOf>[0],
-  options: TurnRunOptions,
-  ask: InputResponder,
-  reservedToolNames: readonly string[],
-): Promise<{
-  readonly runtime: McpRuntime;
-  readonly workspaceAllowedServerIds: ReadonlySet<string>;
-}> {
-  const env = options.env ?? {};
-  const enabled = capabilityEnabled(env, ENV_KEYS.mcp);
-  const config = enabled
-    ? await readMcpConfig(run.session.workspace.process.docs)
-    : EMPTY_MCP_CONFIG;
-  const workspace = run.session.workspace;
-  const workspaceAllowedServerIds = await readMcpWorkspaceApprovalIds(
-    workspace.process.docs,
-    workspace.scope.dir,
-    config,
-  );
-  await migrateCliMcpApprovals(
-    options.session,
-    config.servers
-      .filter((server) => workspaceAllowedServerIds.has(server.id))
-      .map((server) => ({
-        id: migratedMcpApprovalRuleId(server),
-        effect: 'allow' as const,
-        scope: 'workspace' as const,
-        matcher: mcpApprovalMatcher(server),
-        enabled: true,
-        createdAt: new Date().toISOString(),
-        affectsUnattended: true,
-      })),
-  );
-  const runtime = await openMcpRuntime(config, {
-    workspaceRoot: workspace.scope.root,
-    environment: env,
-    input: ask,
-    signal: run.signal,
-    reservedToolNames,
-  });
-  return { runtime, workspaceAllowedServerIds };
 }
 
 /**
@@ -251,6 +257,12 @@ async function openCliMcpRuntime(
  */
 export function createAgentRunBody(options: AgentRunOptions): RunBody {
   return async (channel: RunChannel) => {
+    const generation =
+      options.pluginGeneration ??
+      captureCliPluginGeneration(
+        options.pluginContributions,
+        enabledCliPluginIds(options.pluginContributions, options.env ?? {}),
+      );
     const workspace = await openWorkspace(options.runtime, {
       userId: options.userId,
       workspaceId: options.workspaceId,
@@ -260,9 +272,10 @@ export function createAgentRunBody(options: AgentRunOptions): RunBody {
        * 由本函数现开。漏了这一行的现象是**不响**——`pluginWiringOf` 照样声明了那批
        * 标志，于是模型收到的提示词里那几节永远不在，一个字都不报。
        */
-      ...(options.pluginPromptDirs === undefined
+      ...(options.pluginContributions === undefined
         ? {}
-        : { pluginPromptDirs: options.pluginPromptDirs }),
+        : { pluginContributions: options.pluginContributions }),
+      pluginGeneration: generation,
     });
     // **沙箱根必须先存在**，否则第一条 `Bash` 必然失败——而且是以一句指错方向的话
     // 失败：子进程以沙箱根为工作目录启动，目录不存在时 Node 报的是
@@ -281,13 +294,35 @@ export function createAgentRunBody(options: AgentRunOptions): RunBody {
     // 文件夹落在别处，两种都会登记进 `config.json`。补错目录的后果不是"少补了一个"，
     // 而是**建出一个没人用的 `<wsid>/files`，同时真正的沙箱根仍然不在盘上**——
     // 症状与完全不补一模一样，只是盘上多了个空目录误导人。
-    await mkdir(workspace.scope.root, { recursive: true });
-    const session = openSession(workspace, options.sessionId);
+    let session: SessionContext | undefined;
+    let outcome: Awaited<ReturnType<RunBody>>;
     try {
-      return await createTurnRunBody({ ...options, session })(channel);
-    } finally {
-      session.dispose();
-      workspace.dispose();
+      await mkdir(workspace.scope.root, { recursive: true });
+      session = openSession(workspace, options.sessionId);
+      outcome = await createTurnRunBody({ ...options, session, pluginGeneration: generation })(
+        channel,
+      );
+    } catch (error) {
+      await settleCleanup(
+        [
+          () => (session === undefined ? undefined : closeCliPluginSessionScope(session)),
+          () => closeCliPluginWorkspaceScope(workspace),
+          () => session?.dispose(),
+          () => workspace.dispose(),
+        ],
+        { primary: error, message: '命令行运行失败，且会话层未能完整释放。' },
+      );
+      throw error;
     }
+    await settleCleanup(
+      [
+        () => closeCliPluginSessionScope(session),
+        () => closeCliPluginWorkspaceScope(workspace),
+        () => session.dispose(),
+        () => workspace.dispose(),
+      ],
+      { message: '命令行会话层未能完整释放。' },
+    );
+    return outcome;
   };
 }

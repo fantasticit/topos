@@ -130,7 +130,9 @@ export function createSkillTool(options: SkillToolOptions): Tool {
       '正文里点到的子文件（references/、scripts/ 等）用同一个工具加 file 参数读——' +
       '技能目录在工作区之外，Read 读不到它们。',
     inputSchema: SCHEMA,
+    kind: 'skill',
     name: SKILL_TOOL_NAME,
+    uiPresentation: { title: '装载技能', tone: 'rose', icon: 'puzzle' },
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       /*
        * **清单模式排在最前面**：它是「技能清单从系统提示词里撤掉」之后模型发现技能的
@@ -152,7 +154,7 @@ export function createSkillTool(options: SkillToolOptions): Tool {
           available.length === 0
             ? '当前没有已登记的技能。'
             : `可用的技能有：${available.join('、')}。`;
-        return toolFailure('unknown-skill', `没有名为 ${name} 的技能。${hint}`);
+        return toolFailure('resource-not-found', `没有名为 ${name} 的技能。${hint}`);
       }
 
       /*

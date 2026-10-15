@@ -2,6 +2,242 @@
   "name": "@topos/plugin-memory",
   "version": "0.0.1",
   "description": "Topos 记忆插件：四级作用域、结构化修订、可审计召回与上下文快照",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "migration": {
+      "entry": "dist/migrate.js",
+      "legacySources": [
+        {
+          "id": "legacy-model-bindings",
+          "locator": "doc:config.json",
+          "selectors": [
+            "/models/bindings/topos.memory:embedding",
+            "/models/bindings/topos.memory:organizer",
+            "/models/profiles"
+          ],
+          "required": false
+        },
+        {
+          "id": "legacy-memory-settings",
+          "locator": "doc:config.json",
+          "selectors": [
+            "/memoryProposals"
+          ],
+          "required": false
+        },
+        {
+          "id": "memory-owner-settings",
+          "locator": "doc:plugin-settings/memory.json",
+          "selectors": [
+            ""
+          ],
+          "required": false
+        }
+      ],
+      "targets": [
+        {
+          "locator": "doc:config.json",
+          "selectors": [
+            "/models/migrationClaims"
+          ]
+        },
+        {
+          "locator": "doc:plugin-settings/memory.json",
+          "selectors": [
+            ""
+          ]
+        }
+      ]
+    },
+    "capability": {
+      "key": "memory",
+      "title": "记忆",
+      "description": "在四级作用域中保存、检索并审计可持续记忆。",
+      "icon": {
+        "kind": "symbol",
+        "name": "brain"
+      },
+      "defaultEnabled": true,
+      "environmentKey": "TOPOS_MEMORY",
+      "dependencies": [
+        {
+          "id": "@topos/plugin-work",
+          "range": "^0.0.1",
+          "required": false
+        }
+      ],
+      "requires": [],
+      "pinnedReason": "桌面客户端的核心能力之一：停用后，模型将无法记住此前对话中确认过的事实。",
+      "modelSlots": [
+        {
+          "key": "topos.memory:embedding",
+          "title": "记忆语义检索模型",
+          "hint": "用于理解不同措辞表达的相同意图；未配置时继续使用本地词法检索。",
+          "optional": true,
+          "requirements": {
+            "anyOf": [
+              {
+                "purpose": "embedding",
+                "inputModalities": [
+                  "text"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "key": "topos.memory:organizer",
+          "title": "记忆整理模型",
+          "hint": "用于从成功轮次生成待审核候选；不会直接修改正式记忆。",
+          "optional": true,
+          "requirements": {
+            "anyOf": [
+              {
+                "purpose": "chat",
+                "outputModalities": [
+                  "text"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "memory_write",
+          "title": "写入记忆",
+          "icon": {
+            "kind": "symbol",
+            "name": "database"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
+        },
+        {
+          "id": "memory_search",
+          "title": "检索记忆",
+          "icon": {
+            "kind": "symbol",
+            "name": "database"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
+        },
+        {
+          "id": "memory_update",
+          "title": "更新记忆",
+          "icon": {
+            "kind": "symbol",
+            "name": "square-pen"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "id"
+              ]
+            }
+          }
+        },
+        {
+          "id": "memory_remove",
+          "title": "删除记忆",
+          "icon": {
+            "kind": "symbol",
+            "name": "eraser"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "id"
+              ]
+            }
+          }
+        }
+      ],
+      "prompts": [
+        {
+          "id": "memory"
+        }
+      ],
+      "controls": [
+        "memory.list",
+        "memory.create",
+        "memory.update",
+        "memory.remove",
+        "memory.history",
+        "memory.search",
+        "memory.proposals.list",
+        "memory.proposals.accept",
+        "memory.proposals.reject",
+        "memory.settings.get",
+        "memory.settings.update"
+      ],
+      "surfaces": [
+        {
+          "id": "memory-settings",
+          "title": "记忆",
+          "icon": "brain",
+          "slot": "settings",
+          "layout": "panel",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime",
+          "settingsPlacement": "pane",
+          "settingsGroup": "model",
+          "description": "长期记忆与工作偏好"
+        }
+      ],
+      "appActions": [],
+      "events": [
+        {
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1tZW1vcnk.context"
+        }
+      ],
+      "interceptors": [
+        {
+          "id": "memory-injection"
+        },
+        {
+          "id": "memory-organizer"
+        }
+      ],
+      "backgroundServices": [
+        {
+          "id": "memory-proposal-owner"
+        }
+      ],
+      "runs": [
+        {
+          "id": "memory-model-context"
+        }
+      ],
+      "providedSlots": [],
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-work.executors"
+        }
+      ]
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -14,7 +250,11 @@
       "types": "./dist/node/index.d.ts",
       "import": "./dist/node/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./surface/*.js": {
+      "types": "./dist/surface/*.d.ts",
+      "import": "./dist/surface/*.js"
+    }
   },
   "files": [
     "dist",
@@ -25,21 +265,28 @@
     "node": ">=22"
   },
   "sideEffects": [
-    "./dist/register.js",
-    "./dist/index.js"
+    "**/*.css"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
-    "proper-lockfile": "4.1.2"
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/plugin-work": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "antd": "^6.6.0",
+    "proper-lockfile": "4.1.2",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -50,6 +297,22 @@
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
-    "vitest": "^2.1.2"
+    "vitest": "^2.1.2",
+    "vite": "^6.0.3",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1",
+    "jsdom": "^26.0.0",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api",
+      "@topos/plugin-work",
+      "proper-lockfile"
+    ]
   }
 }

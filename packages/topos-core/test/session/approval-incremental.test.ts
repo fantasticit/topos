@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createSessionApprovalRuleReader } from '@/session/approval';
-import { openSessionLog } from '@/session/log';
+import { openSessionLog, type SessionLog } from '@/session/log';
 import type { SessionEvent } from '@/session/types';
 import { createLocalEventStore } from '@/store/local/event-store';
 
@@ -25,6 +25,20 @@ const grant: SessionEvent = {
   ruleActive: true,
 };
 
+function withRead(source: SessionLog, read: SessionLog['read']): SessionLog {
+  return {
+    sessionId: source.sessionId,
+    streamId: source.streamId,
+    store: source.store,
+    append: (events) => source.append(events),
+    appendStaged: (...args) => source.appendStaged(...args),
+    completeStaged: (...args) => source.completeStaged(...args),
+    read,
+    records: (options) => source.records(options),
+    lastSeq: () => source.lastSeq(),
+  };
+}
+
 describe('会话授权增量投影', () => {
   it('历史只折叠一次，另一实例追加撤销后下一次读取与重启均不得保留授权', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'topos-rule-reader-'));
@@ -39,15 +53,14 @@ describe('会话授权增量投影', () => {
     await log.append([grant]);
     const read = log.read.bind(log);
     let observed = 0;
-    const reader = createSessionApprovalRuleReader({
-      ...log,
-      async *read(fromSeq) {
+    const reader = createSessionApprovalRuleReader(
+      withRead(log, async function* (fromSeq) {
         for await (const record of read(fromSeq)) {
           observed += 1;
           yield record;
         }
-      },
-    });
+      }),
+    );
     expect((await reader()).map((rule) => rule.id)).toEqual(['rule']);
     expect(observed).toBe(5001);
     observed = 0;
@@ -70,17 +83,16 @@ describe('会话授权增量投影', () => {
     });
     await log.append([grant]);
     let fail = false;
-    const reader = createSessionApprovalRuleReader({
-      ...log,
-      async *read(fromSeq) {
+    const reader = createSessionApprovalRuleReader(
+      withRead(log, async function* (fromSeq) {
         for await (const record of log.read(fromSeq)) {
           yield record;
           if (fail) {
             throw new Error('读取中断');
           }
         }
-      },
-    });
+      }),
+    );
     expect((await reader()).map((rule) => rule.id)).toEqual(['rule']);
     await log.append([{ ...grant, decision: 'rejected', ruleActive: false }]);
     fail = true;

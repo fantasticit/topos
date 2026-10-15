@@ -12,15 +12,22 @@
  * 因此这里的判据一律落在「同一份 `config` 下，标志与工具面同真同假」上——
  * 与 `@topos/plugin-artifact` 的 `artifact-flag-tool-parity.test.ts` 同一形状。
  */
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { PLUGIN_CATALOG_CHANGE_CONFIG_KEY } from '@topos/plugin-node-api';
+
 import { SKILL_TOOL_NAME } from '@/tool';
+import { SKILL_INSTALL_CHOICES } from '@/install-tool';
 import type { SkillSource } from '@/ports';
 import {
   SKILL_ROSTER_VAR,
   SKILL_CONFIG_KEY,
   SKILL_PROMPT_FLAG,
   skillConfigOf,
+  skillInstallToolExtension,
   skillPromptFlags,
   skillPromptVars,
   skillSourceFor,
@@ -52,12 +59,11 @@ function contributedNames(one: AgentFixture, extensions?: Record<string, unknown
 }
 
 describe('这个部署认不认技能', () => {
-  it('配置口袋里没有那个键 → 一件都不装：没有工具、标志为假', async () => {
+  it('插件贡献本身就是启用事实，不要求宿主再塞一个插件专用配置键', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
 
     expect(skillConfigOf({})).toBeUndefined();
-    expect(contributedNames(fixture)).toEqual([]);
-    expect(skillPromptFlags({})[SKILL_PROMPT_FLAG]).toBe(false);
+    expect(contributedNames(fixture)).toEqual([SKILL_TOOL_NAME]);
   });
 
   it('给了那个键 → 工具装上，标志同时为真', async () => {
@@ -68,21 +74,59 @@ describe('这个部署认不认技能', () => {
     expect(skillPromptFlags({ extensions })[SKILL_PROMPT_FLAG]).toBe(true);
   });
 
-  /**
-   * **判据只此一处**：标志与工具面读的必须是同一句话。
-   *
-   * 分开写两份判定的后果是「提示词说你有 `Skill`、工具表里没有」，而模型会照着
-   * 说明去调一个不存在的工具。这条逐个配置过一遍，不靠上面两条各断一半。
-   */
-  it('标志与工具面在每一种配置下都同真同假', async () => {
+  it('无关配置口袋不会关掉已激活插件的工具贡献', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
 
     for (const extensions of [{}, { [SKILL_CONFIG_KEY]: {} }, { 别的插件: {} }]) {
-      const hasTool = contributedNames(fixture, extensions).includes(SKILL_TOOL_NAME);
-      const flag = skillPromptFlags({ extensions })[SKILL_PROMPT_FLAG];
-
-      expect({ extensions, hasTool, flag }).toEqual({ extensions, hasTool: flag, flag });
+      expect(contributedNames(fixture, extensions)).toContain(SKILL_TOOL_NAME);
     }
+  });
+});
+
+describe('技能安装贡献', () => {
+  it('有通用提问通道才贡献安装工具，落点由运行上下文推导', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const extension = skillInstallToolExtension();
+    const base = {
+      run: fixture.run,
+      config: { deploymentMode: 'workspace-write', requiredEnforcement: 'full' },
+      knownToolNames: () => [],
+    } satisfies Parameters<typeof extension>[0];
+
+    expect(extension(base)).toEqual([]);
+    expect(
+      extension({
+        ...base,
+        config: { ...base.config, ask: async () => ({ outcome: 'cancelled' }) },
+      }).map((tool) => tool.name),
+    ).toEqual(['skill_install']);
+  });
+
+  it('安装成功后经通用平台资源发布目录变更', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const source = path.join(fixture.home, 'source', 'review');
+    fs.mkdirSync(source, { recursive: true });
+    fs.writeFileSync(path.join(source, 'SKILL.md'), '---\nname: review\n---\n\n正文\n');
+    const changes: string[] = [];
+    const tools = skillInstallToolExtension()({
+      run: fixture.run,
+      config: {
+        deploymentMode: 'workspace-write',
+        requiredEnforcement: 'full',
+        ask: async () => ({ outcome: 'answered', choiceId: SKILL_INSTALL_CHOICES.yes }),
+        extensions: {
+          [PLUGIN_CATALOG_CHANGE_CONFIG_KEY]: { emit: (topic: string) => changes.push(topic) },
+        },
+      },
+      knownToolNames: () => [],
+    });
+
+    const result = await tools[0]?.execute({ source }, {
+      policy: { mode: 'workspace-write', workspaceRoot: fixture.workspaceRoot },
+    } as never);
+
+    expect(result?.ok).toBe(true);
+    expect(changes).toEqual(['user-skills']);
   });
 });
 

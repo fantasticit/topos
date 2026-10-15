@@ -21,9 +21,9 @@
  * 模型该从**系统提示词**知道自己是谁，不该从一条历史事件里读到「你在第 7 步被换成了
  * 某某」。这条事件的读者是人——排障的人问「这段对话中途换过人吗」。
  *
- * ## 只记控制面那两下，不记 `team_start`
+ * ## 只记控制面那两下，不记模型自己的换阵容工具
  *
- * 这条事件回答的是「**用户**召唤了谁」。模型自己调 `team_start` 换阵容时，那次调用
+ * 这条事件回答的是「**用户**召唤了谁」。模型自己调插件的换阵容工具时，那次调用
  * 本来就以 `assistant.message` 的 `toolCalls` + `tool.result` 落在同一条日志里——
  * 再记一条只会让同一件事有两处记载，而两处迟早对不上。
  */
@@ -31,29 +31,18 @@ import { openSessionLog, type WorkspaceContext } from '@topos/core';
 import type { SummonRef } from '@topos/core/protocol';
 
 /**
- * 投影键。形态与其余扩展事件一致（`memory.injected` / `work.injected` / `subagent.report`）。
+ * 投影键。形态与其余能力块的会话事件一致。
  *
  * **拎成常量**：用例按它过滤，写入按它落盘，两处各写一遍字面量的话，改错的那一次
  * 的现象是「日志里查不到召唤记录」——而那不报错。
  */
 export const SUMMON_SELECTED_EVENT = 'summon.selected';
 
-/**
- * 记一条。`summoned` 为 `undefined` 即「取消召唤」，payload 里是 `null`。
- *
- * `applySummon` 在同一把转换锁和外部提交锁内先准备绑定、再落状态，最后一次追加召唤
- * 与绑定事件；追加失败会恢复旧状态和旧绑定。这样 RPC 报失败时不会留下半次转换。
- */
+/** 记一条。`summoned` 为 `undefined` 即「取消召唤」，payload 里是 `null`。 */
 export async function recordSummon(
   workspace: WorkspaceContext,
   sessionId: string,
   summoned: SummonRef | undefined,
-  binding?: {
-    readonly agent: string;
-    readonly project: string;
-    readonly summoned: string;
-    readonly instructions: string;
-  },
 ): Promise<void> {
   const log = openSessionLog({ store: workspace.events, sessionId });
   await log.append([
@@ -62,15 +51,5 @@ export async function recordSummon(
       extType: SUMMON_SELECTED_EVENT,
       payload: { summoned: summoned === undefined ? null : { ...summoned } },
     },
-    ...(binding === undefined
-      ? []
-      : [
-          {
-            type: 'extension' as const,
-            extType: 'topos.external-agent.binding',
-            payload: binding,
-            at: Date.now(),
-          },
-        ]),
   ]);
 }

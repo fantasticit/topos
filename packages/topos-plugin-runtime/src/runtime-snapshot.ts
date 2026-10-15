@@ -1,0 +1,109 @@
+import type { PluginState } from '@topos/plugin-contract';
+
+import type { PluginActivationOutcome, PluginCandidate } from './candidate-pipeline.js';
+import type {
+  PluginPreActivationBlock,
+  PluginRuntimeCatalogEntry,
+  PluginRuntimeSnapshot,
+} from './host-runtime-contract.js';
+
+export interface RuntimePluginVerdict {
+  readonly state: PluginState;
+  readonly code?: string;
+  readonly reason?: string;
+}
+
+export interface RuntimeVerdictSource {
+  readonly revision: number;
+  verdictOf(pluginId: string): RuntimePluginVerdict;
+  disabledPluginIds(): readonly string[];
+}
+
+export function initialRuntimeVerdictsOf(
+  candidates: readonly PluginCandidate[],
+  active: readonly PluginCandidate[],
+  outcomes: readonly PluginActivationOutcome[],
+  blocked: ReadonlyMap<string, PluginPreActivationBlock>,
+): ReadonlyMap<string, RuntimePluginVerdict> {
+  const outcomesById = new Map(outcomes.map((outcome) => [outcome.pluginId, outcome]));
+  const activeIds = new Set(active.map((candidate) => candidate.manifest.id));
+  return new Map(
+    candidates.map((candidate) => {
+      const outcome = outcomesById.get(candidate.manifest.id);
+      const block = blocked.get(candidate.manifest.id);
+      const code = block?.code ?? outcome?.code;
+      const reason = block?.reason ?? outcome?.reason;
+      const state =
+        block?.state ??
+        (activeIds.has(candidate.manifest.id) ? (outcome?.state ?? 'failed') : 'disabled');
+      return [
+        candidate.manifest.id,
+        Object.freeze({
+          state,
+          ...(code === undefined ? {} : { code }),
+          ...(reason === undefined ? {} : { reason }),
+        }),
+      ];
+    }),
+  );
+}
+
+function catalogOf(
+  candidates: readonly PluginCandidate[],
+  blocked: ReadonlyMap<string, PluginPreActivationBlock>,
+  verdicts: RuntimeVerdictSource,
+): readonly PluginRuntimeCatalogEntry[] {
+  return Object.freeze(
+    candidates
+      .map((candidate) => {
+        const block = blocked.get(candidate.manifest.id);
+        const verdict = verdicts.verdictOf(candidate.manifest.id);
+        return Object.freeze({
+          manifest: candidate.manifest,
+          source: candidate.source,
+          packageRoot: candidate.packageRoot,
+          digest: candidate.digest,
+          nativeCapabilities: candidate.nativeCapabilities ?? Object.freeze([]),
+          ...(candidate.nativeCapabilityPolicies === undefined
+            ? {}
+            : { nativeCapabilityPolicies: candidate.nativeCapabilityPolicies }),
+          state: verdict.state,
+          ...(verdict.code === undefined ? {} : { code: verdict.code }),
+          ...(verdict.reason === undefined ? {} : { reason: verdict.reason }),
+          ...(candidate.loadMigration === undefined || block !== undefined
+            ? {}
+            : { loadMigration: candidate.loadMigration.bind(candidate) }),
+        });
+      })
+      .sort((left, right) => left.manifest.id.localeCompare(right.manifest.id)),
+  );
+}
+
+export class RuntimeSnapshotPublisher {
+  #current: PluginRuntimeSnapshot | undefined;
+  #controlRevision = -1;
+
+  constructor(
+    readonly candidates: readonly PluginCandidate[],
+    readonly blocked: ReadonlyMap<string, PluginPreActivationBlock>,
+    readonly verdicts: RuntimeVerdictSource,
+  ) {}
+
+  snapshot(): PluginRuntimeSnapshot {
+    const controlRevision = this.verdicts.revision;
+    if (this.#current !== undefined && controlRevision === this.#controlRevision) {
+      return this.#current;
+    }
+    const revision =
+      this.#current === undefined
+        ? controlRevision
+        : Math.max(this.#current.revision + 1, controlRevision);
+    this.#controlRevision = controlRevision;
+    this.#current = Object.freeze({
+      revision,
+      catalog: catalogOf(this.candidates, this.blocked, this.verdicts),
+      disabledPluginIds: this.verdicts.disabledPluginIds(),
+    });
+    return this.#current;
+  }
+}

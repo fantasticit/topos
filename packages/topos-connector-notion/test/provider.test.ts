@@ -1,10 +1,7 @@
-import { expect, it, vi } from 'vitest';
-import { connector, activate } from '@/index.js';
+import { expect, it } from 'vitest';
+import { connector } from '@/index.js';
 import { upsertMcpServer } from '@topos/plugin-mcp';
 it('注册提供方，配置缺省停用，凭据路径按实例隔离', () => {
-  const addMcpConnector = vi.fn();
-  activate({ addMcpConnector });
-  expect(addMcpConnector).toHaveBeenCalledWith(connector);
   const server = upsertMcpServer({ version: 1, servers: [] }, connector.createDraft!({}))
     .servers[0]!;
   expect(server.enabled).toBe(false);

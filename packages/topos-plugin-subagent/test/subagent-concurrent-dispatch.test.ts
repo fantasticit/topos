@@ -32,7 +32,7 @@ import { createSubagentRegistry, type SubagentLaunch } from '@/registry';
 import { applyWorkOperation } from '@topos/plugin-work';
 import { createWorkStore } from '@topos/plugin-work';
 import { isTerminalStatus } from '@topos/plugin-work';
-import type { WorkItem, WorkStore } from '@topos/plugin-work';
+import type { WorkApplyResult, WorkItem, WorkOperation, WorkStore } from '@topos/plugin-work';
 
 /** 本组用例不关心专家清单；`subagent_experts` 有自己的用例文件。 */
 const NO_EXPERTS = { list: async () => [], load: async () => null };
@@ -127,6 +127,31 @@ async function dispatch(start: Tool, count: number): Promise<readonly boolean[]>
   return results.map((result) => result.ok);
 }
 
+function memoryStore(initial: readonly WorkItem[]): WorkStore {
+  let items = [...initial];
+  return {
+    load: async () => items,
+    apply: async (operations: readonly WorkOperation[]): Promise<WorkApplyResult> => {
+      let next = items;
+      const changed = new Set<string>();
+      const cascaded = new Set<string>();
+      for (const operation of operations) {
+        const result = applyWorkOperation(next, operation);
+        if (!result.ok) {
+          return result;
+        }
+        next = [...result.items];
+        result.changed.forEach((id) => changed.add(id));
+        result.cascaded?.forEach((id) => cascaded.add(id));
+      }
+      items = next;
+      return cascaded.size === 0
+        ? { ok: true, items, changed: [...changed] }
+        : { ok: true, items, changed: [...changed], cascaded: [...cascaded] };
+    },
+  };
+}
+
 describe('一次并发派多个子代理', () => {
   it('容器还没建过时，4 个并发全部派得出去', async () => {
     const tools = await makeTools();
@@ -166,6 +191,142 @@ describe('一次并发派多个子代理', () => {
     const items = await tools.work.load();
     expect(items.filter((item) => item.id === SUBAGENT_CONTAINER_ID)).toHaveLength(1);
     expect(items.filter((item) => item.parentId === SUBAGENT_CONTAINER_ID)).toHaveLength(5);
+  });
+
+  it('新建子代理已经确认容器开放时，并发关闭不会让启动撞上终态父项', async () => {
+    const raw = memoryStore([
+      {
+        id: SUBAGENT_CONTAINER_ID,
+        title: '子代理',
+        status: 'pending',
+        scope: 'session',
+        assignee: { kind: 'self' },
+        origin: { kind: 'model' },
+        parallelChildren: true,
+      },
+    ]);
+    let releaseChild: (() => void) | undefined;
+    let childReachedWrite: (() => void) | undefined;
+    const childAtWrite = new Promise<void>((resolve) => {
+      childReachedWrite = resolve;
+    });
+    const childGate = new Promise<void>((resolve) => {
+      releaseChild = resolve;
+    });
+    const work: WorkStore = {
+      load: () => raw.load(),
+      apply: async (operations) => {
+        if (
+          operations.some(
+            (operation) => operation.kind === 'create' && operation.item.id === 'sub-race',
+          )
+        ) {
+          childReachedWrite?.();
+          await childGate;
+        }
+        return raw.apply(operations);
+      },
+    };
+    const registry = createSubagentRegistry({
+      store: work,
+      lifecycleId: 'life-race',
+      launch: () => pendingLaunch(),
+    });
+    const [start] = createSubagentTools({
+      registry,
+      work,
+      newId: () => 'sub-race',
+      experts: NO_EXPERTS,
+      resolveExpert: ANY_EXPERT,
+    });
+
+    const starting = (start as Tool).execute({ expert: 'scout', task: '并发新任务' }, CTX);
+    await childAtWrite;
+    const closing = closeSubagentContainer(work);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    releaseChild?.();
+    const [, started] = await Promise.all([closing, starting]);
+
+    const items = await work.load();
+    expect(started.ok).toBe(true);
+    expect(items.find((item) => item.id === 'sub-race')?.status).toBe('in_progress');
+    expect(items.find((item) => item.id === SUBAGENT_CONTAINER_ID)?.status).toBe('pending');
+  });
+
+  it('关闭写入进入临界区前父项已改派时，不覆盖新的完整指派', async () => {
+    const raw = memoryStore([
+      {
+        id: SUBAGENT_CONTAINER_ID,
+        title: '子代理',
+        status: 'pending',
+        scope: 'session',
+        assignee: { kind: 'self' },
+        origin: { kind: 'model' },
+        parallelChildren: true,
+      },
+    ]);
+    const reassigned: WorkItem['assignee'] = { kind: 'user' };
+    let raced = false;
+    const work: WorkStore = {
+      load: () => raw.load(),
+      apply: async (operations) => {
+        if (!raced) {
+          raced = true;
+          await raw.apply([{ kind: 'update', id: SUBAGENT_CONTAINER_ID, assignee: reassigned }]);
+        }
+        return raw.apply(operations);
+      },
+    };
+
+    await closeSubagentContainer(work);
+
+    expect((await work.load()).find((item) => item.id === SUBAGENT_CONTAINER_ID)).toMatchObject({
+      status: 'pending',
+      assignee: reassigned,
+    });
+  });
+
+  it('关闭扫描后同身份父项已重开时，不覆盖新的 attempt', async () => {
+    const raw = memoryStore([
+      {
+        id: SUBAGENT_CONTAINER_ID,
+        title: '子代理',
+        status: 'in_progress',
+        scope: 'session',
+        assignee: { kind: 'self' },
+        origin: { kind: 'model' },
+        lifecycleId: 'life-1',
+        attempt: 1,
+        parallelChildren: true,
+      },
+    ]);
+    let raced = false;
+    const work: WorkStore = {
+      load: () => raw.load(),
+      apply: async (operations) => {
+        if (!raced) {
+          raced = true;
+          await raw.apply([{ kind: 'update', id: SUBAGENT_CONTAINER_ID, status: 'failed' }]);
+          await raw.apply([{ kind: 'reopen', id: SUBAGENT_CONTAINER_ID }]);
+          await raw.apply([
+            {
+              kind: 'update',
+              id: SUBAGENT_CONTAINER_ID,
+              status: 'in_progress',
+              lifecycleId: 'life-1',
+            },
+          ]);
+        }
+        return raw.apply(operations);
+      },
+    };
+
+    await closeSubagentContainer(work);
+
+    expect((await work.load()).find((item) => item.id === SUBAGENT_CONTAINER_ID)).toMatchObject({
+      status: 'in_progress',
+      attempt: 2,
+    });
   });
 });
 

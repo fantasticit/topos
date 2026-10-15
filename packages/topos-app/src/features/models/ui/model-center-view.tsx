@@ -8,6 +8,11 @@ import {
 import type { DefaultModelSelection } from '../application/use-default-model-selection.js';
 import { MAIN_MODEL_REQUIREMENTS, isListedModelCompatible } from '../model/model-compatibility.js';
 import styles from './model-center.module.css';
+import {
+  CORE_MODEL_PURPOSE_OPTIONS,
+  purposeOptionOf,
+  type ModelPurposeOption,
+} from '../model/model-purpose-options.js';
 
 export function ChannelSummary(props: { channel: ListedModelChannel; count: number }) {
   return (
@@ -126,6 +131,7 @@ export function ProfileList(props: {
   models: readonly ListedModel[];
   currentModelId: string | null;
   selection: DefaultModelSelection;
+  purposeOptions?: readonly ModelPurposeOption[] | undefined;
   onEdit: (model: ListedModel) => void;
   onCopy: (model: ListedModel) => void;
   onRemove: (model: ListedModel) => void;
@@ -175,7 +181,7 @@ export function ProfileList(props: {
             </div>
             <div className={styles.itemMeta}>
               <span className={styles.remoteId}>{model.remoteModelId}</span>
-              <Tag>{purposeLabel(model.purpose)}</Tag>
+              <Tag>{purposeLabel(model.purpose, props.purposeOptions)}</Tag>
               <span>
                 {model.inputModalities.join('、')} → {model.outputModalities.join('、')}
               </span>
@@ -229,14 +235,11 @@ export function ReferenceImpact(props: { references: readonly string[] }) {
   );
 }
 
-export function purposeLabel(purpose: ListedModel['purpose']): string {
-  return {
-    chat: '对话',
-    embedding: '向量嵌入',
-    rerank: '重排序',
-    'image-generation': '图像生成',
-    unclassified: '待分类',
-  }[purpose];
+export function purposeLabel(
+  purpose: ListedModel['purpose'],
+  options: readonly ModelPurposeOption[] = CORE_MODEL_PURPOSE_OPTIONS,
+): string {
+  return purpose === 'unclassified' ? '待分类' : purposeOptionOf(purpose, options).label;
 }
 
 export function channelKeyStatus(channel: ListedModelChannel): string {

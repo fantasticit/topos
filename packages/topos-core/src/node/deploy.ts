@@ -2,9 +2,9 @@
  * **部署方要用的那几件东西**，单开一个窄入口（`@topos/core/deploy`）。
  *
  * 这里放的是同一类知识：*这台机器上，模型写的命令由谁来解释、以什么环境跑*。
- * 它既不是协议（浏览器端引不到 `node:`），也不该从根入口转出——理由与 `./skills`
+ * 它既不是协议（浏览器端引不到 `node:`），也不该从根入口转出——理由与既有窄入口
  * 相同，而且更要紧的那一条是**只想公开这一件事**：整个 `src/node/` 是适配层，
- * `createNodeSkillSource` 那一批仍然不该被宿主直接拿到。
+ * 其余领域来源工厂仍然不该被宿主直接拿到。
  *
  * 两个宿主（命令行与桌面）必须共用同一份解析。各写一份的下场不报错：同一台
  * Windows 上两个客户端对同一条命令的理解会分叉，而分叉只在 `[[ ]]` 这类写法上现形。
@@ -31,12 +31,13 @@ export {
  * 且同样必须两个宿主共用一份——各写一份的分叉形态是"命令行里装得上依赖、
  * 客户端里装不上"，而两边的代码都看不出哪儿错了。
  *
- * `ensureDerivedWritableRoots` 是同一件事的第二问：**派出去的那些（团队成员 / 子代理）
+ * `ensureDerivedWritableRootsByMode` 是同一件事的第二问：**派出去的运行按沙箱档位
  * 能写哪儿**。它同样两个宿主共用，分叉形态是"命令行里交得出产出、客户端里交不出"。
  */
 export {
   defaultWritableRootsFor,
-  ensureDerivedWritableRoots,
+  ensureDerivedWritableRootsByMode,
+  type DerivedWritableRootsByMode,
   type DefaultWritableRootsInput,
   type DerivedWritableRootsInput,
 } from './writable-roots.js';

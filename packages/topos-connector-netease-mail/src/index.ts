@@ -1,4 +1,4 @@
-import type { McpConnectorProvider, McpConnectorRegistry } from '@topos/plugin-mcp/connectors';
+import type { McpConnectorProvider } from '@topos/plugin-mcp/connectors';
 import { openNeteaseMailClient, validatedCredentials } from './client.js';
 import { NETEASE_MAIL_ICON } from './icon.js';
 
@@ -52,7 +52,3 @@ export const connector: McpConnectorProvider = {
   },
   openClient: (_root, server, options) => openNeteaseMailClient(server, options),
 };
-
-export function activate(registry: McpConnectorRegistry): void {
-  registry.addMcpConnector(connector);
-}

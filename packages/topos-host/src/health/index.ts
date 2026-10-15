@@ -1,17 +1,16 @@
 /**
  * 后台服务的健康判据与监管。
  *
- * 这一块是 `topos-automation` §6 的四件事，也是 §2 拆掉三重保护（`parent-watchdog`
- * 的"父没了就自杀"、壳侧 `supervise` 的重启循环、`forward_stderr` → `sidecar.log`）
- * 之后的**替代品**：
+ * 这一块是后台进程拆掉三重保护（`parent-watchdog` 的"父没了就自杀"、壳侧
+ * `supervise` 的重启循环、`forward_stderr` → `sidecar.log`）之后的**替代品**：
  *
- *  1. **健康判据不是 pid 活着**——心跳记录（含最后一次成功调度的墙钟）
- *     + 三档判定，两者都在 `@topos/core/health`；
+ *  1. **健康判据不是 pid 活着**——通用心跳记录 + 三档判定，两者都在
+ *     `@topos/core/health`；
  *  2. **谁重启它**——`SupervisionKind`：平台自启机制（launchd `KeepAlive` /
  *     systemd `Restart=`）承担重启，**本进程不自己再写一个重启循环**；没接上时
  *     是一档看得见的降级，不是静默失效；
- *  3. **拒绝了自启的用户有答案**——`probe.ts` 把判据接成 `AutomationSchedulerProbe`，
- *     「关闭应用后定时任务将不会执行」这句后果由判据自己带出来；
+ *  3. **插件可以解释自己的降级**——插件从通用进程健康出发，在自己的后台贡献里合并
+ *     私有进度记录；Host 不拥有这些领域状态；
  *  4. **stderr 的落点**——`log.ts` 自己落一份并轮转（参数与被它替代的壳侧线路相同）。
  *
  * 本目录**一个接线都不做**：起心跳、接 stderr、装探针分别是 §2 在 `main.ts` /
@@ -19,14 +18,13 @@
  *
  * ## 判据那一半已经下沉 `@topos/core/health`
  *
- * 上面第 1 条（记录格式 + 三档判定）与第 3 条的读判部分**两个组合根都要**——命令行
+ * 上面第 1 条（记录格式 + 三档判定）**两个组合根都要**——命令行
  * 的 `topos daemon status` 读的是同一份文件、要的是同一个结论。它们因此住在
- * `@topos/core`，本目录经这里原样转出去（论证见 `topos-plugin-automation` design §4）。
+ * `@topos/core`，本目录经这里原样转出去。
  *
- * 留在本包的是**只有后台服务这个进程才有的那三件**：心跳的**写方**
- * （`heartbeat.ts`）、stderr 的落点（`log.ts`），以及把三档翻成「定时任务」四档的
- * 那一层（`probe.ts` 的 `automationSchedulerProbeFrom`，它多出来的 `unavailable`
- * 是宿主自己的词汇，core 不认识）。
+ * 留在本包的是**只有后台服务这个进程才有的两件事**：心跳的**写方**
+ * （`heartbeat.ts`）与 stderr 的落点（`log.ts`）。插件自己的状态解释不由 Host 定义
+ * 或转出。
  *
  * ## 转出去的只有**真有人从这里引**的那几个
  *
@@ -38,7 +36,7 @@
  * 而不报错**的名单：core 那边改个名，这里跟着编译不过；core 那边**加**一个，
  * 这里静静地少一格，而没有任何一处说得出这份名单该长什么样。
  *
- * 现在留下的四个各自都有实名调用点：`daemonHeartbeatPath`（`diagnostics/bundle.ts`）、
+ * 现在留下的四个各自都有实名调用点：`daemonHeartbeatPath`（通用插件平台适配器）、
  * `parseHeartbeat` 与 `evaluateHealth`（用例）、`supervisionFromArgv`（`main.ts`）。
  * **要用别的，直接引 `@topos/core/health`**——那才是它们的主人。
  */
@@ -55,7 +53,7 @@ export {
   type HeartbeatOptions,
   type HeartbeatTimerSeam,
 } from './heartbeat.js';
-export { automationSchedulerProbeFrom, readHealth, type HostReadHealthOptions } from './probe.js';
+export { readHealth, type HostReadHealthOptions } from './probe.js';
 /*
  * **`isProcessAlive` 从这里转出去的那一份，与 `src/index.ts` 转的是同一个实现。**
  *

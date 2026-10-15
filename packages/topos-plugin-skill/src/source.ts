@@ -13,18 +13,16 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-import { SKILL_FILE_NAME } from '@topos/core/protocol';
-import { isSafePathSegment, skillNameOf } from '@topos/core';
+import { isSafePathSegment } from '@topos/core';
+import { skillNameOf } from './expert-package.js';
 import type { SkillSource } from './ports.js';
 
-/**
- * 技能正文的固定文件名。**定义在协议层**（`protocol/paths.ts`）：界面也要拿它，
- * 而界面只引得到 `@topos/core/protocol`。这里转出一次，本模块的既有引用不必改。
- */
-export { SKILL_FILE_NAME } from '@topos/core/protocol';
+/** 技能资产的目录与正文文件名由插件自己拥有。 */
+export const SKILL_FILE_NAME = 'SKILL.md';
+export const USER_SKILLS_DIRNAME = 'skills';
 
 export interface NodeSkillSourceOptions {
-  /** 技能根目录，通常是 `WorkspacePaths.skills`。 */
+  /** 技能根目录，由插件按作用域目录计算。 */
   readonly dir: string;
   /** 正文文件名，缺省 `SKILL.md`。 */
   readonly fileName?: string | undefined;
@@ -93,8 +91,8 @@ export interface DeclaredSkillSourceOptions {
  * 那个目录的最后一段，而那条路径在解析清单时已经逐段校验过（`expert/package.ts` 的
  * `normalizeRelativePath`）。在这里再判一次就有了两处判定，两处迟早漂移。
  *
- * **「最后一段就是技能名」这条规则也只写一份**（core 的 `skillNameOf`）：它是清单
- * 解析定下来的，在这里再切一次字符串就是第二个定义。两处一漂，界面上那个数字与
+ * **「最后一段就是技能名」这条规则也只写一份**（本包的 `skillNameOf`）：它是插件清单
+ * 解析定下来的，在别处再切一次字符串就是第二个定义。两处一漂，界面上那个数字与
  * 模型手里那份清单会用两套名字，而没有一处会报错。
  */
 export function createDeclaredSkillSource(options: DeclaredSkillSourceOptions): SkillSource {

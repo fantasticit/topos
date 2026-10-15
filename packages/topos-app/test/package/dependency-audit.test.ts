@@ -32,64 +32,16 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  * 里再写一遍——而判断各写一份的下场是同一台机器上两个客户端给出不同结论。
  * **`@topos/doctor/node` 不许引**：那一半 `spawn` 真进程，webview 里一崩就是白屏。
  *
- * `dayjs`：**antd 的 `DatePicker` 只认它**（`antd/es/date-picker` 的值类型就是 `Dayjs`），
- * 而定时任务那三格日期换成日历控件之后，界面这一侧得造得出、也读得回那个值。
- * 它本来就是 antd 自己的依赖，装在这里只是把它从传递依赖抬成直接依赖——pnpm 的
- * 严格 `node_modules` 下不抬就 `import` 不到。**用法被限死在民用字段上**
- * （`automation-time.ts` 的 `pickerDateOf` / `pickedDateTextOf`）：不碰 epoch、
- * 不碰 `toISOString()`，否则用户选的 3 月 1 日会在东八区被存成 2 月 28 日。
- *
- * `@topos/plugin-automation`：**界面第一次引一个 `@topos/plugin-*`**，因此这一格要说清
- * 它凭什么。这个包切了两个入口，而**只有 `.` 那一半进得了 webview**：
- *
- *  - **`.`** —— 触发形态、任务文档、`resolveLocalDateTime` 的夏令时裁决。纯形状与纯
- *    判定，一行 `node:` 都没有（它自己的 `.eslintrc` 与
- *    `test/package/browser-safe-entry.test.ts` 两道各挡一遍）。定时任务编辑页从前把
- *    这两样各手抄了一份——类型那份漂了编译器还说得上话，**换算规则那份漂了没有任何
- *    一处会响**，现象是"界面上写着九点半、实际在别的钟点跑"。
- *  - **`./node`** —— 读盘的 store、调度循环、工具与提示词注册、真机时区读取。它 import
- *    `node:` 内置，**界面一个字都不许引**。Vite 会把那些 externalize，一路编译通过，
- *    等到运行时才炸在用户屏幕上——所以"编译过"证明不了什么，挡它的是下面那条按 import
- *    说明符逐个比对的用例（那张表里只有裸包名，没有 `/node`）。
- *
- * `@topos/plugin-team`：**界面第二次引 `@topos/plugin-*`，而这一格与上一格正好相反
- * ——只有两个窄子入口 `./cursor` 与 `./member-ref` 进得来，裸包名进不来**。
- *
- *  - **`./cursor`** —— 黑板未读游标那一个模块，全部 import 都是纯类型，模块图闭包
- *    只有它自己（`topos-plugin-team/test/package/cursor-entry.test.ts` 钉住）。引它是
- *    为了让"还有几条没看"的判据**只有一份**：从前界面另抄了一份 `unreadCountOf`，
- *    而那份的注释声称"两份的一致性由宿主那条端到端用例守着"——**那是假话**，那条用例
- *    数的是运行时那一份，把界面这份的判据从 `>` 改成 `>=` 照样全绿。
- *  - **`./member-ref`** —— 成员 `ref` 的格式那一个模块（`memberRefOf` / `memberOfRef`），
- *    同样零运行时 import。引它的理由与上一条同构，而这一条是**修一条已经断掉的边界**：
- *    那个格式加团队限定之后，界面仍拿裸成员名去匹配名册——两人团队显示四张成员卡，
- *    而 `member:<团队>:<成员>` 被当人名摆到屏幕上。
- *  - **裸包名** —— `index.ts` 连着 `runtime.ts`（`node:path` / `node:url`）与
- *    `register.js` 的注册副作用。webview 里引它的失败形态与 `@topos/doctor/node`
- *    一模一样，是白屏。下面那张表里因此**只有子路径，没有裸包名**。
- *
- * `@topos/plugin-subagent`：**界面只引它的 `./session-id` 一个窄入口，裸包名一个字都不许引**
- * ——挡它的同样是下面那条按说明符比对的用例（那张表里只有窄入口，没有裸包名）。窄入口
- * 那份文件零依赖（`plugin-subagent/test/session-id.test.ts` 守着它一行 import 都没有），
- * 它只回答一件事：**某个子代理的日志叫什么**。界面需要这个答案，才点得开那份日志——
- * 读取本身走的是已有的 `session.replay`，没有新造任何控制面方法。替代方案只有一个，
- * 就是在界面里抄一份 `--sub-` 字面量，而那正是 `session-logs.ts` 与 `child.ts` 各写了
- * 一整段说不能干的事：改格式那天两端悄悄不认，而屏幕上没有任何破绽。
- *
- * `@topos/plugin-assistant-channels`：界面只消费连接器控制面的共享数据形状。入口导出的实现虽包含
- * Node 侧引擎，但 App 中全部是 `import type`，构建产物不会把实现带进 webview。
- *
- * `@topos/plugin-desktop-pet`：界面只消费 `./browser` 窄入口中的内置目录与当前动作结构。
- * 该入口不加载 Node 存储或安装工具；宠物身份和媒体资产由插件唯一持有，App 只负责呈现。
+ * `dayjs`：安全审计的日期范围控件使用 antd 的 `DatePicker`，其值类型就是 `Dayjs`。
+ * 它本来也是 antd 的依赖；pnpm 严格依赖模式下必须在这里显式声明才能直接 import。
  *
  * `@nslide/sdk-react`：只在打开 PPTX 原件时动态加载的浏览器只读阅读器。SDK 与它的
  * `@nslide/sdk` 依赖都以固定 tarball 随仓归档，生产构建不读取开发机上的 nslide 工作树；
  * 入口不在首屏图中，真实 Chromium 用例约束 React 19 宿主下的导入和画布渲染。
  */
-// 知识库只消费 /browser：界面声明、文件形状及链接索引均为无运行时 import 的纯函数。
+// 平台只依赖通用插件协议，不依赖任何具体插件的浏览器实现。
 const ALLOW = [
   '@nslide/sdk-react',
-  '@topos/plugin-wiki',
   '@streamdown/code',
   '@streamdown/mermaid',
   '@tiptap/core',
@@ -98,15 +50,9 @@ const ALLOW = [
   '@tiptap/react',
   '@tiptap/starter-kit',
   '@topos/core',
+  '@topos/plugin-contract',
   '@topos/ui', // 通用浏览器 UI 基础包，插件与 app 共用。
-  '@topos/plugin-assistant-channels',
   '@topos/doctor',
-  '@topos/plugin-automation',
-  '@topos/plugin-desktop-pet',
-  '@topos/plugin-mcp', // 仅共享连接器目录与授权状态类型，不加载提供方或 Node 运行时。
-  '@topos/plugin-subagent',
-  '@topos/plugin-team',
-  '@topos/plugin-trajectory',
   'antd',
   'dayjs',
   /*
@@ -221,58 +167,14 @@ describe('依赖与层边界', () => {
      * 只有它自己与 `plugin/types.ts`，守在 core 的
      * `test/package/browser-safe-entries.test.ts`。**不许把 `@topos/core/plugin`
      * 或根入口加进来。**
-     *
-     * `@topos/plugin-automation` 同理，而它那条线更细：**只有裸包名在表上，`./node`
-     * 不在**。那一半读盘、起调度循环、注册工具，import 的是 `node:` 内置；webview 里
-     * 引它的失败形态与 `@topos/doctor/node` 一模一样，是白屏。**它进不了上面那条按
-     * "提到没提到"扫的用例**——那条只认 `@topos/cli` / `@topos/host` / `node:fs` 三个
-     * 名字，而 `@topos/plugin-automation/node` 里一个都没有；这里逐个比对说明符，是
-     * 挡住它的唯一一道。
-     */
-    /*
-     * `@topos/plugin-subagent/session-id` 与 `@topos/plugin-automation` 恰好相反：
-     * **那个包在表上的是窄入口，裸包名不在**。裸包名 `.` 那一半 import `@topos/core`
-     * 的根入口与 `@topos/plugin-work`，还带 `register.js` 的注册副作用——它进 webview
-     * 的失败形态与 `@topos/doctor/node` 一模一样，是白屏。窄入口那份零依赖，理由与
-     * 它守着的那件事写在本文件头上。
      */
     const allowed = new Set([
       '@topos/core/protocol',
       '@topos/core/observability',
       '@topos/core/plugin-commands',
-      '@topos/plugin-assistant-channels',
       '@topos/core/thinking',
+      '@topos/plugin-contract',
       '@topos/doctor',
-      '@topos/plugin-automation',
-      '@topos/plugin-desktop-pet/browser',
-      '@topos/plugin-mcp/connectors',
-      /*
-       * **两个插件包在这张表上都只有子路径，裸包名一个都不在。** 理由同源：那两份
-       * `index.ts` 各自连着 `node:` 内置与 `register.js` 的注册副作用，webview 引进去
-       * 的失败形态是白屏；而这两个子路径一个是游标模块、一个是会话标识，全部 import
-       * 要么纯类型、要么零依赖。**别把裸包名加进来。**
-       */
-      '@topos/plugin-subagent/session-id',
-      '@topos/plugin-team/cursor',
-      // 协作页入口的模块图只有 React、UI 组件与宿主 RPC 契约，不引入 `./node`。
-      '@topos/plugin-team/surface/entry.js',
-      '@topos/plugin-wiki/browser',
-      /*
-       * 插件页的**元数据**（名字、图标、布局）取这两个 `browser` 出口：文件里一个 import
-       * 都没有，是纯常量。页面组件本身按需加载（`app/routing/plugin-surfaces.ts`）。
-       */
-      '@topos/plugin-team/browser',
-      '@topos/plugin-automation/browser',
-      '@topos/plugin-wiki/surface/entry.js',
-      '@topos/plugin-trajectory/surface/entry.js',
-      '@topos/plugin-automation/surface/entry.js',
-      '@topos/plugin-automation/surface/diagnostics/entry.js',
-      /*
-       * 第二个窄子入口。**同样只有子路径在表上**：成员 `ref` 的格式（造 + 解）住在那一个
-       * 模块里，全部 import 都是纯类型。界面引它，是为了让那个格式**只有一份**——上一轮
-       * 断掉正是因为它没有唯一归属：造在运行时、解在界面自己拼的字符串里。
-       */
-      '@topos/plugin-team/member-ref',
     ]);
     const offenders = filesUnder(srcRoot).flatMap((file) => {
       const text = readFileSync(file, 'utf8');
@@ -282,17 +184,6 @@ describe('依赖与层边界', () => {
       return specifiers
         .filter((name) => !allowed.has(name) && !name.startsWith('@topos/ui/'))
         .map((name) => `${path.relative(packageRoot, file)}: ${name}`);
-    });
-    expect(offenders).toEqual([]);
-  });
-
-  it('连接器契约只通过纯类型导入和导出共享，不加载 MCP 运行时', () => {
-    const offenders = filesUnder(srcRoot).filter((file) => {
-      const text = readFileSync(file, 'utf8').replace(
-        /(?:import|export)\s+type\s*\{[^}]*\}\s*from\s*['"]@topos\/plugin-mcp\/connectors['"];?/gu,
-        '',
-      );
-      return text.includes('@topos/plugin-mcp');
     });
     expect(offenders).toEqual([]);
   });

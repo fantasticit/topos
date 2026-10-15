@@ -4,9 +4,7 @@
   "description": "AI resume expert for polishing, scoring, job tailoring and multi-format export.",
   "expertType": "agent",
   "agentName": "resume-assistant",
-  "agents": [
-    "./agents/resume-assistant.md"
-  ],
+  "agents": ["./agents/resume-assistant.md"],
   "displayName": {
     "en": "Resume Optimization Expert",
     "zh": "鹏城信息AI专家"

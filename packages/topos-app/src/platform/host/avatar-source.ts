@@ -1,4 +1,4 @@
-import { avatarWorkspaceOf } from '@topos/ui/features/skill-catalog/model/summon-catalog.js';
+import { avatarWorkspaceOf } from '@topos/ui/features/launchpad/model/summon-catalog.js';
 
 import type { AvatarSource } from '@/shared/lib/avatar-source.js';
 import type { HostBridge } from './host-bridge.js';

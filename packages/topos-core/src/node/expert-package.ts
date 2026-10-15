@@ -6,11 +6,10 @@
  *
  * 两处看起来像判定的地方必须说明：
  *
- *  1. **没有 `expert.json` 返回 `null`，不是错误。** `<home>/plugins/` 下绝大多数
- *     包不是专家包，把"它不是专家包"报成"它坏了"，等于每次启动都为它们各留一条
- *     指向虚空的错误痕——与清单解析那边 `not-kernel-plugin` 单独一个码是同一条。
+ *  1. **没有 `expert.json` 返回 `null`，不是错误。** 交进来的包里完全可能有不是专家包
+ *     的，把"它不是专家包"报成"它坏了"，等于每次启动都为它们各留一条指向虚空的错误痕。
  *  2. **有 `expert.json` 但读不出来就抛。** 这时它明确自称是一个专家包，而一份坏掉
- *     的清单静默退化成"什么都没声明"，多出来的执行者与技能就都没有被任何人批准过。
+ *     的清单静默退化成"什么都没声明"，多出来的执行者与扩展数据就都没有被任何人批准过。
  *
  * **只读被点名的那几份文件**：`rosterOf` 给出路径，这里逐个去取。目录里那份没被
  * 声明的草稿一个字节都不读（判据与理由见 `expert/roster.ts` 的文件头）。
@@ -28,11 +27,16 @@ import {
 import { loadExpertRoster, type ExpertPackageRoster } from '../expert/roster.js';
 
 export interface NodeExpertPackage {
-  /** 包根的绝对路径。自带技能的目录相对它解析。 */
+  /** 包根的绝对路径。插件扩展目录相对它解析。 */
   readonly root: string;
   readonly manifest: ExpertPackageManifest;
   readonly roster: ExpertPackageRoster;
 }
+
+export type ExpertPackageManifestTransform = (
+  source: string,
+  text: string,
+) => string | Promise<string>;
 
 async function readIfPresent(target: string): Promise<string | null> {
   try {
@@ -48,13 +52,19 @@ async function readIfPresent(target: string): Promise<string | null> {
  * 清单路径用**包内的相对写法**交给解析器（`<root>/expert.json`），因为它会原样出现
  * 在错误信息与 `system.prompt` 事件的归因里——排障的人要能凭它找到磁盘上那个文件。
  */
-export async function readExpertPackage(root: string): Promise<NodeExpertPackage | null> {
+export async function readExpertPackage(
+  root: string,
+  transformManifest?: ExpertPackageManifestTransform,
+): Promise<NodeExpertPackage | null> {
   const manifestPath = path.join(root, EXPERT_PACKAGE_FILE);
   const text = await readIfPresent(manifestPath);
   if (text === null) {
     return null;
   }
-  const manifest = parseExpertPackage(manifestPath, text);
+  const manifest = parseExpertPackage(
+    manifestPath,
+    transformManifest === undefined ? text : await transformManifest(manifestPath, text),
+  );
   const files = new Map<string, string>();
   await Promise.all(
     rosterOf(manifest).map(async (name) => {

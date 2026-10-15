@@ -50,39 +50,11 @@ export const AGENT_SHELL_ENV = 'TOPOS_SHELL';
  */
 export const SYSTEM_CONFIG_DAMAGED_KEY = 'config.damaged.json';
 
-/**
- * 资产正文的固定文件名。
- *
- * 宿主要往 `<ws>/skills/` 里装东西、要扫目录列清单，就得知道运行时按什么名字去读它。
- * 不转出的话它只能自己抄一份字面量——而抄错的后果**不报错**：装完了模型看不见，
- * 或者流程一条都列不出来。这两个名字此前正是这样被抄了四份。
- */
-export const SKILL_FILE_NAME = 'SKILL.md';
-export const WORKFLOW_FILE_NAME = 'WORKFLOW.md';
-
-/** 用户级技能与专家的目录名，相对数据根。安装新的就落在这里。 */
-export const USER_SKILLS_DIRNAME = 'skills';
+/** 用户级专家的目录名，相对数据根。安装新的就落在这里。 */
 export const USER_EXPERTS_DIRNAME = 'experts';
 
 /**
- * **工作区里哪个目录放什么**。三个名字，一个家。
- *
- * 它们既要写进提示词（告诉模型往哪写），又要被运行时用（收录器扫 `out/`、宿主把
- * 用户上传的文件落进 `uploads/`），还要被界面显示（"这份东西在 uploads/ 里"）。
- * 抄成三份的后果不报错：改了名字，一半代码还用旧的，而两边都"正常工作"。
- *
- * 放在本模块的理由与其余落点名一字不差——界面引得到 `@topos/core/protocol`，
- * 引不到带 `node:fs` 的那一侧。
- */
-
-/** 中间产物：草稿、脚本、日志、缓存。**交付完成后由模型自己清掉**。 */
-export const DEFAULT_DRAFTS_DIRNAME = 'drafts';
-
-/** 交付物。每轮结束被收录成产物（内容当场快照）。 */
-export const DEFAULT_OUTPUT_DIRNAME = 'out';
-
-/**
  * **用户**放进来的东西。模型不往这里写——那是别人的输入，不是它的工作面。
- * 要基于它产出，先读出来、再往 `drafts/` 或 `out/` 写。
+ * 要基于它产出，先读出来，再交给负责产出的插件。
  */
 export const DEFAULT_UPLOADS_DIRNAME = 'uploads';

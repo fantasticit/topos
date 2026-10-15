@@ -62,6 +62,7 @@ export { dispatchToolCalls, planLanes } from './pipeline.js';
 
 export type {
   AgentEventSink,
+  ClaimedEvent,
   ClaimSource,
   LoopRunOptions,
   LoopRunResult,
@@ -83,3 +84,13 @@ export {
 } from './types.js';
 
 export { runAgentLoop } from './run.js';
+
+export type {
+  ToolPresentationMaterializationSnapshot,
+  ToolPresentationMaterializationStatus,
+  ToolPresentationRecoveryOptions,
+} from './presentation-materialization.js';
+export {
+  recoverPendingToolPresentations,
+  toolPresentationMaterializationSnapshot,
+} from './presentation-materialization.js';

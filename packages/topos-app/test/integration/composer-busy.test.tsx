@@ -26,19 +26,6 @@ function sendButton(): HTMLButtonElement | null {
 }
 
 describe('待答时的圆钮', () => {
-  it('关闭桌宠后输入框不再挂载桌宠', () => {
-    render(
-      <AppComposer
-        workspaceId="w"
-        sandboxMode="workspace-write"
-        placement="transcript"
-        dispatch={() => undefined}
-        petVisible={false}
-      />,
-    );
-    expect(document.querySelector('[data-desktop-pet]')).toBeNull();
-  });
-
   it('提问卡摆出来了，圆钮仍是停止钮而不是发送钮', () => {
     render(
       <AppComposer

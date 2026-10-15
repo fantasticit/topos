@@ -1,57 +1,64 @@
 import {
+  COMMAND_REJECTION_CODES,
   type PluginCommandListing,
   type RejectedSlashCommand,
-  NO_PLUGIN_COMMANDS,
 } from '@/features/capabilities/model/plugin-command.js';
 /**
- * 插件贡献的**斜杠命令**在界面这一侧的取数：`plugin.kernel.commands`。
- *
- * ## 它与 `kernel-plugin-commands.ts` 是两件事
- *
- * 那一份问的是「盘上有哪些包、哪些我批过」——**一行插件代码都不执行**，它是点头
- * 之前的那一屏。这一份问的是「批过的那些给我带来了哪几条命令」，宿主那边为了答它
- * 必须真的把包装起来。两条方法的副作用差着量级，因此界面这一侧也分成两个模块。
+ * 插件贡献的**斜杠命令**在界面这一侧的取数：`plugin.commands`。
  *
  * ## 为什么是拉取式
  *
- * 命令表会变：用户可以在插件页上**第二轮**批准一个插件，那一轮装上的包带来的命令
- * 要当场可用。所以批准成功之后紧跟一次重拉（`host-actions.ts` 的 `trustKernelPlugin`，
- * 与它旁边那次 `plugin.kernel.list` 走同一条路）。
+ * 命令表会变：插件目录变更（`catalog` 信封）、能力启用或停用、切换工作区（工作区级
+ * 保留名）之后，宿主给出的表都可能不同。所以这几处之后各紧跟一次重拉
+ * （`use-catalog-invalidation.ts`、`host-actions.ts` 的 `toggleCapability`、
+ * `host-commands.ts` 的 `loadWorkspaceScope`）。
  *
  * **不做成推送**：推送要为它开一路会话之外的广播，而这张表一天变不了两次；两条路
- * 并存时它们给出的表还可以不一致，而那种不一致没有任何一处会红。**代价说清楚**：
- * 客户端不重问就看不到新命令——那正是"批准之后紧跟一次重拉"要买的东西。
+ * 并存时它们给出的表还可以不一致，而那种不一致没有任何一处会红。
+ *
+ * ## 读不到就是读不到
+ *
+ * 调用失败或应答不成形时**抛出**，不回空表：空表的意思是「全部生效」，拿它表示
+ * 「不知道」会让插件页对用户说一句假话（design §23.6 S-PLUGIN-A2-05）。
  *
  * ## 撞名裁决不在这里
  *
- * 宿主那一层已经判过一次（内置命令、进程级技能名单、跨插件撞名），并且把每一条
- * 没生效的理由一起交了出来。界面这一侧只**再判一次技能撞名**，而那一次在
- * `slash.ts` 的 `composeSlashCommands` 里（它吃的是当前工作区的活名单）。
- * 两次同一条裁决、两个时刻，且宿主那份名单是界面那份的子集——因此它们不可能互相
- * 矛盾，只可能后一次更严。
+ * 宿主那一层已经判过一次（内置命令、保留名、跨插件撞名），并且把每一条没生效的
+ * 记录一起交了出来。界面这一侧只**再判一次技能撞名**，而那一次在 `slash.ts` 的
+ * `composeSlashCommands` 里（它吃的是当前工作区的活名单）。
  */
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
 import type { SlashCommand, SlashCommandAction } from '../../../shared/lib/slash.js';
 
-/**
- * 拉一次命令表。
- *
- * **老宿主不认这条方法时给两张空表**：多问一句不该让首轮拉取整个失败——那会让
- * 一台正常的机器弹出"建一个工作区"的引导（`loadKernelPlugins` 一字不差的待遇）。
- * 代价是那台宿主上一条插件命令都没有，而它本来也没有这条路。
- */
-export async function loadPluginCommands(bridge: HostBridge): Promise<PluginCommandListing> {
-  return pluginCommandListingOf(await bridge.call('plugin.kernel.commands').catch(() => undefined));
+/** 命令表应答不成形。与调用失败同等对待：都是「这一次没有拿到有效结果」。 */
+export class PluginCommandsUnreadable extends Error {
+  constructor() {
+    super('插件命令列表的应答格式无法识别。');
+    this.name = 'PluginCommandsUnreadable';
+  }
 }
 
-export function pluginCommandListingOf(value: unknown): PluginCommandListing {
+/** 拉一次命令表。**失败与应答不成形都抛出**（理由见文件头「读不到就是读不到」）。 */
+export async function loadPluginCommands(bridge: HostBridge): Promise<PluginCommandListing> {
+  const listing = pluginCommandListingOf(await bridge.call('plugin.commands'));
+  if (listing === undefined) {
+    throw new PluginCommandsUnreadable();
+  }
+  return listing;
+}
+
+/** 应答成形（两张表都是数组）才算一份有效结果；否则 `undefined`。 */
+export function pluginCommandListingOf(value: unknown): PluginCommandListing | undefined {
   if (typeof value !== 'object' || value === null) {
-    return NO_PLUGIN_COMMANDS;
+    return undefined;
   }
   const body = value as { commands?: unknown; rejected?: unknown };
+  if (!Array.isArray(body.commands) || !Array.isArray(body.rejected)) {
+    return undefined;
+  }
   return {
-    commands: (Array.isArray(body.commands) ? body.commands : []).flatMap(commandOf),
-    rejected: (Array.isArray(body.rejected) ? body.rejected : []).flatMap(rejectionOf),
+    commands: body.commands.flatMap(commandOf),
+    rejected: body.rejected.flatMap(rejectionOf),
   };
 }
 
@@ -99,22 +106,26 @@ function actionOf(value: unknown): SlashCommandAction | undefined {
 }
 
 /**
- * 一条拒绝。**没有理由的整条丢掉**——一行"某条命令没启用"而说不出为什么，
- * 比不摆这一行更糟：用户看得见有事发生，却拿不到任何可做的下一步。
+ * 一条拒绝。**拒绝种类认不出的整条丢掉**——界面按种类组句，认不出种类就说不出
+ * 发生了什么、该做什么；摆一行说不出下一步的话比不摆更糟。
  */
 function rejectionOf(value: unknown): RejectedSlashCommand[] {
   if (typeof value !== 'object' || value === null) {
     return [];
   }
   const one = value as Record<string, unknown>;
-  if (typeof one.reason !== 'string' || one.reason === '') {
+  const code = COMMAND_REJECTION_CODES.find((known) => known === one.code);
+  if (code === undefined) {
     return [];
   }
   return [
     {
       pluginId: typeof one.pluginId === 'string' ? one.pluginId : '',
       name: typeof one.name === 'string' ? one.name : '',
-      reason: one.reason,
+      code,
+      counterparts: (Array.isArray(one.counterparts) ? one.counterparts : []).filter(
+        (id): id is string => typeof id === 'string' && id !== '',
+      ),
     },
   ];
 }

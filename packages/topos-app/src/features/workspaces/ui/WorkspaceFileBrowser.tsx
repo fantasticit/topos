@@ -13,7 +13,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from 'antd';
 
-import { PreviewOverlay, type RetrievedPayload } from '@/features/library/index.js';
+import { FilePreviewPane, type RetrievedPayload } from '@/features/file-preview/index.js';
 import type {
   WorkspaceBrowserEntry as Entry,
   WorkspaceBrowserPort,
@@ -488,7 +488,7 @@ export default function WorkspaceFileBrowser(props: {
         <section className={styles.preview} aria-label="文件预览">
           <div className={styles.previewContent}>
             {preview ? (
-              <PreviewOverlay item={preview} onClose={clearPreview} />
+              <FilePreviewPane item={preview} onClose={clearPreview} />
             ) : (
               <div className={styles.placeholder}>{placeholder}</div>
             )}

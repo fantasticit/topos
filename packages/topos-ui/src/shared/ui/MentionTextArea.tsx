@@ -13,12 +13,12 @@ import styles from './mention-text-area.module.css';
  *
  * ## 它为什么存在
  *
- * `@skill{research}` 这串东西是 mention 的**唯一文法**（`mention.ts`），提交给模型、
+ * `@guide{research}` 这串东西是 mention 的**唯一文法**（`mention.ts`），提交给模型、
  * 写进用户消息、历史 hydrate 走的都是它。对话框那一侧一直把它画成芯片（Tiptap 的
  * mention 节点），而定时任务的提示词格是一个 `Input.TextArea`——**纯文本框画不出芯片**，
  * 于是同一串东西在两个地方长得完全不一样：用户在「技能」菜单里选一个，输入框里冒出来
- * 的是一串 `@skill{research}` 源码。他没有理由知道那是一个引用而不是自己打错的字，
- * 而删掉它的一半（`@skill{research`）会让这条任务在执行时把那串残文当正文发给模型。
+ * 的是一串 `@guide{research}` 源码。他没有理由知道那是一个引用而不是自己打错的字，
+ * 而删掉它的一半（`@guide{research`）会让这条任务在执行时把那串残文当正文发给模型。
  *
  * ## 为什么不是直接用 `ComposerEditor`
  *

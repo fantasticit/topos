@@ -15,6 +15,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  AUTOMATION_APPROVED_MODES,
+  AUTOMATION_APPROVED_MODE_OPTIONS,
+} from '@/surface/model/automation-draft.js';
+
+import {
   approvedModeLabelOf,
   emptyAutomation,
   nextRunTextOf,
@@ -144,6 +149,13 @@ describe('结局与权限档：每一档在屏幕上都有自己的说法', () =
 
   it('两档预先批准分得开', () => {
     expect(approvedModeLabelOf('read-only')).not.toBe(approvedModeLabelOf('workspace-write'));
+  });
+
+  it('编辑页与列表卡片使用同一档名称', () => {
+    for (const mode of AUTOMATION_APPROVED_MODES) {
+      const inEditor = AUTOMATION_APPROVED_MODE_OPTIONS.find((one) => one.value === mode)?.label;
+      expect(inEditor).toBe(approvedModeLabelOf(mode));
+    }
   });
 });
 

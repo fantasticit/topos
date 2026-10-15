@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Workflow CLI 工作区初始化 UX 初稿</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      const params = new URLSearchParams(location.search);
+      if (params.get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+      if (params.get('narrow') === 'true') {
+        document.documentElement.dataset.narrow = 'true';
+      }
+    </script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 100%;
+        min-height: 100%;
+        margin: 0;
+        overflow: auto;
+      }
+
+      body {
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: var(--font);
+      }
+
+      ::selection {
+        background: hsl(var(--foreground) / 0.16);
+      }
+
+      .board {
+        width: min(1180px, calc(100% - 64px));
+        min-height: calc(100vh - 64px);
+        margin: 32px auto;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        gap: 24px;
+      }
+
+      .heading {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 32px;
+      }
+
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+
+      h1 {
+        max-width: 24ch;
+        font-size: var(--fs-3xl);
+        font-weight: 680;
+        letter-spacing: -0.025em;
+        line-height: 1.18;
+        text-wrap: balance;
+      }
+
+      .summary {
+        max-width: 58ch;
+        margin-top: 10px;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-sm);
+        line-height: 1.65;
+      }
+
+      .meta {
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+        text-align: right;
+      }
+
+      .terminals {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+      }
+
+      .terminal {
+        min-width: 0;
+        overflow: hidden;
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+        box-shadow: var(--shadow-md);
+      }
+
+      .terminal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 48px;
+        padding: 0 18px;
+        border-bottom: 1px solid hsl(var(--border));
+      }
+
+      .terminal-head h2 {
+        font-size: var(--fs-sm);
+        font-weight: 650;
+      }
+
+      .terminal-head span {
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+      }
+
+      pre {
+        min-height: 310px;
+        margin: 0;
+        padding: 22px;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+        color: hsl(var(--foreground) / 0.88);
+        font: var(--fs-sm) / 1.72 var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .prompt {
+        color: hsl(var(--tone-green));
+        font-weight: 650;
+      }
+
+      .path {
+        color: hsl(var(--tone-blue));
+      }
+
+      .annotation {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1px;
+        overflow: hidden;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--border));
+      }
+
+      .fact {
+        min-width: 0;
+        padding: 16px;
+        background: hsl(var(--card));
+      }
+
+      .fact strong {
+        display: block;
+        margin-bottom: 6px;
+        font-size: var(--fs-sm);
+      }
+
+      .fact p {
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+        line-height: 1.55;
+      }
+
+      code {
+        font-family: var(--font-mono);
+        font-size: 0.94em;
+      }
+
+      @media (max-width: 720px) {
+        .board {
+          width: calc(100% - 28px);
+          min-height: calc(100vh - 28px);
+          margin: 14px auto;
+          gap: 16px;
+        }
+
+        .heading {
+          grid-template-columns: 1fr;
+          gap: 8px;
+        }
+
+        h1 {
+          font-size: var(--fs-xl);
+        }
+
+        .summary {
+          margin-top: 6px;
+          font-size: var(--fs-xs);
+        }
+
+        .meta {
+          text-align: left;
+        }
+
+        .terminals {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+
+        .terminal-head {
+          min-height: 38px;
+          padding: 0 13px;
+        }
+
+        pre {
+          min-height: 0;
+          padding: 13px;
+          font-size: 11px;
+          line-height: 1.55;
+        }
+
+        .annotation {
+          grid-template-columns: 1fr;
+        }
+
+        .fact {
+          padding: 11px 13px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="board">
+      <header class="heading">
+        <div>
+          <h1>初始化只创建可以直接使用的样例</h1>
+          <p class="summary">
+            停止新建无法被流程目录发现的平铺文件；现有 Agent 与团队样例保持不变，重复初始化不产生新的文件清单。
+          </p>
+        </div>
+        <p class="meta">S-WORKFLOW-CLI-01 · UX 初稿 v1 · 2026-10-05 · 待实现对照</p>
+      </header>
+
+      <section class="terminals" aria-label="首次初始化与幂等重跑的命令行输出">
+        <article class="terminal">
+          <header class="terminal-head">
+            <h2>首次初始化</h2>
+            <span>新工作区</span>
+          </header>
+          <pre data-terminal-output="first"><span class="prompt">$</span> topos init
+配置已写入 <span class="path">/tmp/topos-ux/home</span>。
+已在工作区 default 铺下样例：<span class="path">experts/reviewer.json</span>、<span class="path">experts/builder.json</span>、<span class="path">teams/demo/TEAM.md</span>
+下一步：topos doctor 看端点通不通，然后直接跑 topos 开始对话。</pre>
+        </article>
+
+        <article class="terminal">
+          <header class="terminal-head">
+            <h2>再次初始化</h2>
+            <span>同一工作区</span>
+          </header>
+          <pre data-terminal-output="repeat"><span class="prompt">$</span> topos init
+配置已写入 <span class="path">/tmp/topos-ux/home</span>。
+下一步：topos doctor 看端点通不通，然后直接跑 topos 开始对话。</pre>
+        </article>
+      </section>
+
+      <section class="annotation" aria-label="迁移边界说明">
+        <div class="fact">
+          <strong>保留可用样例</strong>
+          <p>两个 Agent 与演示团队继续按现有名称创建，不改变首次使用路径。</p>
+        </div>
+        <div class="fact">
+          <strong>不碰既有内容</strong>
+          <p>已经存在的 <code>workflows</code> 内容不删除、不覆盖，也不进入本次写入清单。</p>
+        </div>
+        <div class="fact">
+          <strong>流程归所属插件</strong>
+          <p>流程模板继续由 Workflow 插件读取；平台初始化不再写入不符合目录契约的文件。</p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

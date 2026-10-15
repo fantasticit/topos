@@ -1,0 +1,112 @@
+import 'antd/dist/reset.css';
+import '@topos/ui/shared/theme/tokens.css';
+import { ConfigProvider } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
+import { useMemo, useState } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
+import { createWikiService } from './data/wiki-service.js';
+import { paintSurfaceRoot, surfaceAppearanceOf, type WikiSurfaceAppearance } from './appearance.js';
+import { WikiRoute } from './ui/WikiPane.js';
+import './standalone.css';
+
+interface WorkspaceListing {
+  readonly currentWorkspaceId: string;
+  readonly workspaces: readonly { readonly id: string; readonly name: string }[];
+}
+
+function isWorkspaceListing(value: unknown): value is WorkspaceListing {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.currentWorkspaceId === 'string' &&
+    Array.isArray(row.workspaces) &&
+    row.workspaces.every(
+      (workspace) =>
+        typeof workspace === 'object' &&
+        workspace !== null &&
+        typeof (workspace as Record<string, unknown>).id === 'string' &&
+        typeof (workspace as Record<string, unknown>).name === 'string',
+    )
+  );
+}
+
+function WikiSurfaceApp(props: {
+  readonly client: PluginSurfaceClient;
+  readonly listing: WorkspaceListing;
+}) {
+  const [workspaceId, setWorkspaceId] = useState(props.listing.currentWorkspaceId);
+  const service = useMemo(
+    () =>
+      createWikiService({
+        call: (method, params) => props.client.callControl(method, params),
+      }),
+    [props.client],
+  );
+  return (
+    <WikiRoute
+      service={service}
+      workspaceId={workspaceId}
+      workspaces={props.listing.workspaces}
+      onWorkspace={(nextId) => {
+        void props.client.call('workspace.select', { workspaceId: nextId }).then(() => {
+          setWorkspaceId(nextId);
+        });
+      }}
+      onCompose={(text) => {
+        void props.client.call('composer.insertText', { text });
+      }}
+    />
+  );
+}
+
+async function renderWiki(
+  root: Root,
+  client: PluginSurfaceClient,
+  appearance: WikiSurfaceAppearance,
+): Promise<void> {
+  const listing = await client.call('workspace.list');
+  if (!isWorkspaceListing(listing)) {
+    throw new Error('当前工作区信息不可用。');
+  }
+  root.render(
+    <ConfigProvider
+      locale={zhCN}
+      theme={antdTheme(appearance.scheme, appearance.typeSize)}
+      button={{ autoInsertSpace: false }}
+    >
+      <WikiSurfaceApp client={client} listing={listing} />
+    </ConfigProvider>,
+  );
+}
+
+export async function mountWikiSurface(
+  element: HTMLElement,
+  providedClient?: PluginSurfaceClient,
+): Promise<() => void> {
+  const root = createRoot(element);
+  const ownsClient = providedClient === undefined;
+  const client = providedClient ?? (await connectPluginSurface('wiki'));
+  const appearance = await surfaceAppearanceOf(client);
+  if (ownsClient) {
+    paintSurfaceRoot(document.documentElement, appearance);
+  }
+  await renderWiki(root, client, appearance);
+  return () => {
+    root.unmount();
+    if (ownsClient) {
+      client.close();
+    }
+  };
+}
+
+const element = document.querySelector<HTMLElement>('[data-plugin-standalone="wiki"]');
+if (element !== null) {
+  void mountWikiSurface(element).catch(() => {
+    element.dataset.surfaceState = 'failed';
+    element.textContent = '知识库暂时无法打开。请检查插件状态后重试。';
+  });
+}

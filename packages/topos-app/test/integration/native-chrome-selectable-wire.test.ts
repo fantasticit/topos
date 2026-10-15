@@ -32,13 +32,13 @@
  *
  * ## 判据走文本审计，不走组件渲染——除了三处 antd 中转
  *
- * 这些容器各自的 fixture（`GuiRow` / `Presentation` / `TeamBoardData` 等协议类型）
+ * 这些容器各自的 fixture（`GuiRow` / `Presentation` 等协议类型）
  * 都不轻，渲染测试会为了凑数据把大量精力花在与本条无关的地方；而"这个属性有没有
  * 被写在这个文件里"是一件在文本上就能判真假的事——与 `native-chrome-css.test.ts`
  * 审计 CSS 结构同一条路子。**但这条等价关系只对原生 DOM 元素成立**：源码里写了
  * `<Alert data-selectable />`，DOM 上有没有这个属性取决于 antd 会不会转发它，
- * 文本审计答不出来。这几处（`AppTranscript` 的 `NoticeRow`、`SkillInstaller` 的
- * 摘要与结果、`AppLibrary` 与 `RequestCard` 的正文回显）走的是 antd 的 `Alert` /
+ * 文本审计答不出来。这几处（`AppTranscript` 的 `NoticeRow`、`AppLibrary` 与
+ * `RequestCard` 的正文回显）走的是 antd 的 `Alert` /
  * `Typography.Paragraph`，真正的守卫在 `native-chrome-selectable-antd.test.tsx`——
  * 那份直接渲染这两个 antd 组件断言转发，不靠这份文本审计兜底。
  */
@@ -76,8 +76,8 @@ const EXPECTED: Readonly<Record<string, number>> = {
   'features/conversation/ui/transcript/ConversationSearch.tsx': 1,
   /** 助手正文、用户气泡、通知行（含错误码——排障时码比文案有用，得抄得走）。 */
   'features/conversation/ui/transcript/AppTranscript.tsx': 3,
-  /** 技能正文预览 + 专家卡的描述那一句（是一段散文，不是结构化事实，得算）。 */
-  'features/skill-catalog/ui/AssetPreview.tsx': 2,
+  /** 资产正文预览 + 专家卡的描述那一句（是一段散文，不是结构化事实，得算）。 */
+  'features/launchpad/ui/AssetPreview.tsx': 2,
   /** 提问正文——用户要照着它做决定，是他最可能整段抄走的一屏。 */
   'features/conversation/ui/requests/RequestPrompt.tsx': 1,
   'features/conversation/ui/requests/ComposerAnswer.tsx': 1,
@@ -85,30 +85,20 @@ const EXPECTED: Readonly<Record<string, number>> = {
   'features/conversation/ui/requests/ComposerPermissionAnswer.tsx': 4,
   /**
    * 提问正文 + 用户自己填的回答回显（两半对称，漏一半就是半吊子），外加**访问地址**
-   * ——那一格是 `https://127.0.0.1:9443/mcp` 这种东西，用户要整段抄走去配别处，
+   * ——那一格是 `https://127.0.0.1:9443/service` 这种东西，用户要整段抄走去配别处，
    * 不给选中等于逼他照着屏幕手敲一串 URL。
    */
   'features/conversation/ui/requests/RequestCard.tsx': 4,
-  /** 工具/子代理详情三档：失败原因、纯文本输出、markdown 正文。 */
-  'features/conversation/ui/transcript/ProcessCard.tsx': 3,
-  /** 演示文稿的正文块，markdown、散文与纯文本三档都算——都是模型写出来的内容。 */
-  'features/conversation/ui/transcript/PresentationCard.tsx': 3,
-  /** 团队黑板留言一处：成员那几处搬去了 `TeamMemberCard.tsx`（D10 拆卡）。 */
-  'features/conversation/ui/activity/TeamBoard.tsx': 1,
   /**
-   * 成员卡三处：**派活指令原文**（用户要抄它去复现）、**失败原因**（要抄去搜、去贴
-   * issue）、**结论正文**（这张卡存在的意义）。执行流那一段不在这里数——它由
-   * `ProcessCard.tsx` 自己那三档管，画法是转录递进来的同一套。
+   * 演示文稿的正文块，markdown、散文与纯文本三档都算——都是模型写出来的内容；外加**说明块**
+   * （`callout`，非正常收尾的原因），用户要抄它去搜、去贴 issue。
    */
-  'features/conversation/ui/activity/TeamMemberCard.tsx': 3,
-  /** 制品库的文本预览面板——这张面板存在的唯一理由就是把内容读出来、抄出去。 */
-  /** 纯文本预览与 Markdown 预览各自都是需要复制的内容容器。 */
-  'features/library/ui/LibraryPreviewBody.tsx': 2,
-  /**
-   * 差异那一栏的正文行。**这一屏存在的理由就是把改动读出来、抄出去**——用户拿它去
-   * 复现、去贴给别人问"这一行为什么这么改"，而桌面壳整页禁选。
+  'features/conversation/ui/transcript/PresentationCard.tsx': 4,
+  /*
+   * 通用文件预览的正文（`FilePreviewBody` 两处、`DiffView` 一处）已迁到 `@topos/ui`
+   * （硬切 C3c），过程卡（`ProcessCard` 详情三档：失败原因、纯文本输出、markdown 正文）也已迁去
+   * （C8-6，与插件界面里的执行导轨共用），不在 App 的 src 下，由 `topos-ui` 那一侧的源码扫描守着。
    */
-  'features/library/ui/DiffView.tsx': 1,
   /** 会话被锁时那句宿主原话——注释自己写着"排障时唯一的线索"。 */
   'features/conversation/ui/SubmitError.tsx': 1,
   /**
@@ -121,8 +111,10 @@ const EXPECTED: Readonly<Record<string, number>> = {
   'features/conversation/ui/queue/ComposerQueue.tsx': 1,
   /** 失败归因三段：发生了什么、谁掐的、下一步——逐个补在三个元素上，见文件内注释。 */
   'features/diagnostics/ui/AdviceBlock.tsx': 3,
-  /** 内核插件卡整卡：来源目录与内容摘要，批准前要照着这个路径去读代码。 */
-  'features/capabilities/ui/KernelPluginPane.tsx': 1,
+  /** 未生效的命令：命令名与理由，用户下一步多半是抄去问人。 */
+  'features/capabilities/ui/RejectedCommands.tsx': 1,
+  /** 命令表读取失败那一句：排障的起点，要抄得进报障里。 */
+  'features/capabilities/ui/PluginCommandsAlert.tsx': 1,
   /** 回放正文 + 工具入参两份 `<pre>`——排障要照着它复现。 */
   'features/diagnostics/ui/ReplayEntryRow.tsx': 2,
   /** 环境自检失败、运行明细读取失败、每一项探测的详情——诊断页存在的全部理由。 */
@@ -135,10 +127,8 @@ const EXPECTED: Readonly<Record<string, number>> = {
    */
   /**
    * 挑选清单上三处**宿主原样转发的话**：清单读不出来那句、打不开的工作区名单、
-   * 以及某份定时任务配置读不出来那句。三处都是排障的起点，得抄得进报障里。
+   * 以及某份插件配置读不出来那句。三处都是排障的起点，得抄得进报障里。
    */
-  /** 拒收原因、来源路径、安装失败、安装成功四处——都是宿主原样转发的话或真路径。 */
-  'features/skill-catalog/ui/SkillInstaller.tsx': 4,
   /** 失败分组卡的错误码——这张卡的主语，用户第一件事就是拿它去搜。 */
   'features/diagnostics/ui/FailureGroupList.tsx': 1,
 };
@@ -234,3 +224,13 @@ function enclosingOpenTag(source: string, index: number): string | null {
   }
   return source.slice(start, end + 1);
 }
+
+describe('迁到 @topos/ui 的通用文件预览与过程卡同样接上 [data-selectable]', () => {
+  it.each([
+    ['../../topos-ui/src/shared/file-preview/ui/FilePreviewBody.tsx', 2],
+    ['../../topos-ui/src/shared/file-preview/ui/DiffView.tsx', 1],
+    ['../../topos-ui/src/shared/ui/ProcessCard.tsx', 3],
+  ])('%s 出现 %i 次', (file, expected) => {
+    expect(occurrences(read(file), 'data-selectable')).toBe(expected);
+  });
+});

@@ -5,7 +5,7 @@
  * D-W1）。而 `<ws>/experts/*.json` 是用户自己写的、还会跟着工作区跨机器同步——
  * 让配置里的名字跟着平台走，等于要求用户为每个平台各写一份，而两份必然漂移。
  *
- * 实测撞到的形态：Windows 上 `subagent_start researcher` 报
+ * 实测撞到的形态：Windows 上按名派出 `researcher` 报
  * 「专家 researcher 声明了未注册的工具：Bash」，于是那个专家、用它的团队、
  * 以及流程模板里的 `[专家:researcher]` 一起断。
  *
@@ -23,8 +23,8 @@ const BASE: ExpertConfig = {
   tools: ['Read', 'Bash'],
 };
 
-const UNIX = ['Skill', 'Read', 'Glob', 'Grep', 'Bash'];
-const WINDOWS = ['Skill', 'Read', 'Glob', 'Grep', 'PowerShell'];
+const UNIX = ['Inspect', 'Read', 'Glob', 'Grep', 'Bash'];
+const WINDOWS = ['Inspect', 'Read', 'Glob', 'Grep', 'PowerShell'];
 
 describe('专家白名单里的命令工具', () => {
   it('配置写 Bash、本机注册的是 Bash —— 原样拿到', () => {
@@ -47,7 +47,7 @@ describe('专家白名单里的命令工具', () => {
    * 东西——父代理自己也没有这个工具。
    */
   it('本机一个命令工具都没有 —— 丢掉它，不把降级变成硬失败', () => {
-    const resolved = resolveExpertConfig(BASE, ['Skill', 'Read', 'Glob', 'Grep']);
+    const resolved = resolveExpertConfig(BASE, ['Inspect', 'Read', 'Glob', 'Grep']);
 
     expect(resolved.toolNames).toEqual(['Read']);
   });

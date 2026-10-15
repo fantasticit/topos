@@ -8,11 +8,12 @@
  * **两条各守一件事**：
  *
  *  - `work` 那一节讲的是工作项怎么建、怎么推、怎么标受阻；
- *  - `approval` 那一节讲的是"需要审批的工作项，先登记为等待审批的受阻，再进入进行中"。
+ *  - `work-approval` 那一节讲的是"需要审批的工作项，先登记为等待审批的受阻，再进入进行中"。
  *    它跟着工作项走而不是留在 core，理由写在 `APPROVAL_PROMPT_FLAG` 上——没有工作项面
  *    的部署读到它，得到的是一段关于自己没有的东西的指令。
  */
-import { describe, expect, it } from 'vitest';
+import type { PluginRegistrar } from '@topos/plugin-node-api';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   BUILTIN_PROMPTS_DIR,
@@ -21,9 +22,15 @@ import {
   type PromptFlags,
 } from '@core/composition';
 import { createNodePromptFileSystem } from '@core/node/prompt-fs';
-import { assemblePrompt, loadPromptSections } from '@core/prompt';
+import {
+  assemblePrompt,
+  createPromptSource,
+  loadPromptSections,
+  type PromptDirectory,
+} from '@core/prompt';
 
-import { APPROVAL_PROMPT_FLAG, WORK_PROMPTS_DIR, WORK_PROMPT_FLAG } from '@/runtime';
+import plugin from '@/plugin';
+import { WORK_CATALOG_PROMPT_FLAG, WORK_PROMPTS_DIR, workPromptDir } from '@/runtime';
 
 /*
  * **从 core 导出的闭集派生，不抄一份名单。**
@@ -58,15 +65,75 @@ async function assembleWith(patch: Readonly<Record<string, boolean>>) {
     ...(await loadPromptSections(fs, WORK_PROMPTS_DIR)),
   ];
   return assemblePrompt(sections, {
-    flags: { ...off(), [WORK_PROMPT_FLAG]: false, [APPROVAL_PROMPT_FLAG]: false, ...patch },
+    flags: { ...off(), [WORK_CATALOG_PROMPT_FLAG]: false, ...patch },
     vars: VARS,
   });
 }
 
 describe('本包的提示词节按标志开关', () => {
+  it('真实入口贡献的目录经文件系统装配两份 owner 提示词', async () => {
+    const registered: { readonly id: string; readonly value: unknown }[] = [];
+    const registrar = {
+      register: vi.fn((kind: string, id: string, value: unknown) => {
+        if (kind === 'prompt') {
+          registered.push({ id, value });
+        }
+        return { revoke: vi.fn() };
+      }),
+    } as unknown as PluginRegistrar;
+
+    await plugin.activate(registrar);
+
+    expect(registered.map(({ id }) => id).sort()).toEqual(['work', 'work-approval']);
+    expect(registered.map(({ value }) => value)).toEqual([workPromptDir(), workPromptDir()]);
+
+    const uniqueDirectories = [
+      ...new Map(
+        registered.map(({ value }) => {
+          const directory = value as PromptDirectory;
+          return [directory.dir, directory] as const;
+        }),
+      ).values(),
+    ];
+    const source = createPromptSource({
+      fs: createNodePromptFileSystem(),
+      dirs: [{ dir: BUILTIN_PROMPTS_DIR, origin: { kind: 'core' } }, ...uniqueDirectories],
+    });
+    try {
+      const closed = await source.assemble({
+        flags: { ...off(), [WORK_CATALOG_PROMPT_FLAG]: false },
+        vars: VARS,
+      });
+      const opened = await source.assemble({
+        flags: { ...off(), [WORK_CATALOG_PROMPT_FLAG]: true },
+        vars: VARS,
+      });
+
+      expect(closed.sections.some(({ id }) => id === 'work' || id === 'work-approval')).toBe(false);
+      expect(
+        opened.sections
+          .filter(({ id }) => id === 'work' || id === 'work-approval')
+          .map(({ id, order, source: sectionSource }) => ({ id, order, source: sectionSource })),
+      ).toEqual([
+        {
+          id: 'work',
+          order: 50,
+          source: `${WORK_PROMPTS_DIR}/50-work.md`,
+        },
+        {
+          id: 'work-approval',
+          order: 51,
+          source: `${WORK_PROMPTS_DIR}/51-approval.md`,
+        },
+      ]);
+    } finally {
+      source.dispose();
+    }
+  });
+
   it('work 为假则工作项节一个字都不在；为真则必在', async () => {
     const closed = await assembleWith({});
-    const opened = await assembleWith({ [WORK_PROMPT_FLAG]: true });
+    const opened = await assembleWith({ [WORK_CATALOG_PROMPT_FLAG]: true });
 
     expect(closed.sections.some((section) => section.id === 'work')).toBe(false);
     /*
@@ -86,13 +153,12 @@ describe('本包的提示词节按标志开关', () => {
   it('approval 为假则审批节一个字都不在；为真则必在', async () => {
     const closed = await assembleWith({});
     const opened = await assembleWith({
-      [WORK_PROMPT_FLAG]: true,
-      [APPROVAL_PROMPT_FLAG]: true,
+      [WORK_CATALOG_PROMPT_FLAG]: true,
     });
 
-    expect(closed.sections.some((section) => section.id === 'approval')).toBe(false);
+    expect(closed.sections.some((section) => section.id === 'work-approval')).toBe(false);
     expect(closed.text).not.toContain('先登记为等待审批');
-    expect(opened.sections.some((section) => section.id === 'approval')).toBe(true);
+    expect(opened.sections.some((section) => section.id === 'work-approval')).toBe(true);
     expect(opened.text).toContain('先登记为等待审批');
   });
 
@@ -110,7 +176,7 @@ describe('本包的提示词节按标志开关', () => {
    * 两个键因此必须同时出现在这一节里。
    */
   it('这一节说清了：计划要落成工作项，以及并行的那条完整出路', async () => {
-    const opened = await assembleWith({ [WORK_PROMPT_FLAG]: true });
+    const opened = await assembleWith({ [WORK_CATALOG_PROMPT_FLAG]: true });
 
     // 摊开的结果落成树，不是写进回话。
     expect(opened.text).toContain('两步以上');
@@ -129,13 +195,12 @@ describe('本包的提示词节按标志开关', () => {
    */
   it('两节都排在安全约束节之后，且彼此相对次序没变', async () => {
     const opened = await assembleWith({
-      [WORK_PROMPT_FLAG]: true,
-      [APPROVAL_PROMPT_FLAG]: true,
+      [WORK_CATALOG_PROMPT_FLAG]: true,
     });
     const orderOf = (id: string): number =>
       opened.sections.findIndex((section) => section.id === id);
 
     expect(orderOf('safety')).toBeLessThan(orderOf('work'));
-    expect(orderOf('work')).toBeLessThan(orderOf('approval'));
+    expect(orderOf('work')).toBeLessThan(orderOf('work-approval'));
   });
 });

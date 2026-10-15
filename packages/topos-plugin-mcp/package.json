@@ -2,6 +2,86 @@
   "name": "@topos/plugin-mcp",
   "version": "0.0.1",
   "description": "Topos MCP 客户端插件：发现并调用用户配置的外部工具",
+  "toposPlugin": {
+    "protocol": "1.1",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "mcp",
+      "title": "MCP 工具",
+      "description": "连接用户配置的 MCP 服务器并提供外部工具。",
+      "icon": {
+        "kind": "symbol",
+        "name": "plug"
+      },
+      "defaultEnabled": true,
+      "dependencies": [],
+      "requires": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [],
+      "prompts": [],
+      "controls": [
+        "mcp.list",
+        "mcp.upsert",
+        "mcp.remove",
+        "mcp.set-enabled",
+        "mcp.import",
+        "mcp.test",
+        "mcp.activate",
+        "mcp.connectors",
+        "mcp.connector-connect",
+        "mcp.connector-status",
+        "mcp.connector-cancel",
+        "mcp.configure-managed"
+      ],
+      "surfaces": [
+        {
+          "id": "mcp",
+          "title": "MCP 服务",
+          "icon": "plugs-connected",
+          "slot": "route",
+          "layout": "page",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime"
+        },
+        {
+          "id": "setup-request",
+          "title": "配置 MCP 服务",
+          "icon": "plug",
+          "slot": "input-request",
+          "layout": "inline",
+          "entry": "dist/surface-app/setup/index.html",
+          "lifecycle": "runtime"
+        }
+      ],
+      "appActions": [],
+      "cliCommands": [
+        {
+          "id": "mcp",
+          "title": "MCP 服务",
+          "description": "列出、配置、测试和启停 MCP 服务。"
+        }
+      ],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "runs": [
+        {
+          "id": "mcp.runtime"
+        }
+      ],
+      "providedSlots": [
+        {
+          "id": "@topos/plugin-mcp.connectors"
+        }
+      ],
+      "consumedSlots": []
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -22,29 +102,51 @@
   "engines": {
     "node": ">=22"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "@modelcontextprotocol/client": "^2.0.0",
-    "@topos/core": "workspace:*"
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "antd": "^6.6.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@modelcontextprotocol/client",
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
   },
   "devDependencies": {
     "@modelcontextprotocol/server": "^2.0.0",
     "@types/node": "^22.7.4",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",
     "@vitest/coverage-v8": "^2.1.2",
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1",
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
+    "jsdom": "^26.0.0",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
     "vitest": "^2.1.2",
     "zod": "^4.2.0"
   }

@@ -2,16 +2,13 @@ import { readFirstPaintHint } from '@/app/bootstrap/first-paint.js';
 import { withoutRequest, type UiSession } from '@/features/conversation/model/index.js';
 import { loadAppShortcuts } from '@/features/preferences/data/index.js';
 import type { PreferenceAction } from '@/features/preferences/model/index.js';
-import { desktopPetById, type InstalledDesktopPet } from '@/features/preferences/model/index.js';
 import {
   DEFAULT_COMPOSER_SEND_SHORTCUT,
   type AppShortcuts,
   type ComposerSendShortcut,
 } from '@/features/preferences/model/index.js';
-import { readStandalonePetSnapshot } from '@/platform/desktop/standalone-pet-window.js';
 import { type Appearance } from '@/shared/theme/appearance-types.js';
 import { DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
-import { clampDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
 import type { SandboxChoice } from '../../shared/lib/slash.js';
 import { NATIVE_SKIN, nativeSkinOf, type SkinManifest } from '../../shared/theme/skin.js';
 import type { MainRoute } from '../routing/nav.js';
@@ -23,7 +20,7 @@ export interface AppState {
    * `Esc` 该退哪一层没有定论（命令面板自己的逐层退出裁决同一条理由）。
    */
   readonly overlay: 'none' | 'settings' | 'palette';
-  readonly settingsPane?: 'assistants' | 'appearance' | 'pet' | 'model' | undefined;
+  readonly settingsPane?: 'appearance' | 'model' | undefined;
   readonly route: MainRoute;
   readonly scheme: 'light' | 'dark';
   readonly font: Appearance['font'];
@@ -32,10 +29,6 @@ export interface AppState {
   readonly codeSize: Appearance['codeSize'];
   readonly motion: Appearance['motion'];
   readonly fontSmoothing: Appearance['fontSmoothing'];
-  readonly petVisible: boolean;
-  readonly selectedPetId: string;
-  readonly petScale: number;
-  readonly pets: readonly InstalledDesktopPet[];
   readonly skin: SkinManifest;
   readonly skins: readonly SkinManifest[];
   readonly sessions: readonly UiSession[];
@@ -54,34 +47,15 @@ export interface AppState {
   readonly composerSendShortcutHydration?:
     { readonly requestId: number; readonly revision: number } | undefined;
   /**
-   * 等着被插进输入框的那一份技能标识。**空串即没有。**
-   *
-   * 它是「在别的页面上选中一份技能」与「输入框把它插进去」之间的那一格。做成状态
-   * 而不是直接调编辑器：插件页与输入框不在同一棵子树上，硬拉一条引用过去等于让
-   * 一个纯展示件知道编辑器的存在。输入框消费掉之后**必须把它清空**——不清的话
-   * 每次重渲染都会再插一枚芯片，同一份技能被装载好几遍。
-   */
-  readonly pendingSkill: string;
-  /**
    * 等着被填进输入框的**一段裸文本**（召唤时带进来的那句开场白）。**空串即没有。**
    *
-   * 与 `pendingSkill` 是两格而不是一格：那一格插的是一枚 mention 节点
-   * （`@skill{x}`，模型看得见的是一个引用），这一格插的是用户自己会去改的一句话。
-   * 合成一格就得在消费那一端按内容猜该插哪种，而猜错不报错——插成 mention 的那句
-   * 开场白会变成一个不存在的技能引用。
-   *
-   * 输入框消费掉之后**必须回报空串**，理由与 `pendingSkill` 逐字相同：不清的话每次
-   * 重渲染都会再填一遍。
+   * 输入框消费掉之后**必须回报空串**：不清的话每次重渲染都会再填一遍。
    */
   readonly pendingPrompt: string;
 }
 
 export function initialState(): AppState {
   const firstPaint = readFirstPaintHint();
-  const previousPet =
-    typeof localStorage === 'undefined' ? undefined : readStandalonePetSnapshot(localStorage);
-  const initialPets: readonly InstalledDesktopPet[] =
-    previousPet?.pet?.origin === 'user' ? [{ ...previousPet.pet, origin: 'user' }] : [];
   return {
     currentSessionId: null,
     overlay: 'none',
@@ -103,10 +77,6 @@ export function initialState(): AppState {
     codeSize: DEFAULT_APPEARANCE.codeSize,
     motion: DEFAULT_APPEARANCE.motion,
     fontSmoothing: DEFAULT_APPEARANCE.fontSmoothing,
-    petVisible: firstPaint?.petVisible ?? previousPet?.visible ?? true,
-    selectedPetId: firstPaint?.selectedPetId ?? previousPet?.selectedPetId ?? 'mai-senpai',
-    petScale: firstPaint?.petScale ?? previousPet?.petScale ?? 1,
-    pets: initialPets,
     skin: NATIVE_SKIN,
     skins: [],
     sessions: [],
@@ -127,28 +97,17 @@ export function initialState(): AppState {
     sidebarCollapsed: false,
     appShortcuts: loadAppShortcuts(),
     composerSendShortcut: DEFAULT_COMPOSER_SEND_SHORTCUT,
-    pendingSkill: '',
     pendingPrompt: '',
   };
 }
 
-export function desktopPetPropsOf(
-  state: AppState,
-  inlinePetVisible = true,
-  desktopPetEnabled = true,
-) {
-  return {
-    petVisible: desktopPetEnabled && state.petVisible && inlinePetVisible,
-    petScale: state.petScale,
-    pet: desktopPetById(state.selectedPetId, state.pets),
-  };
-}
+export const initialStateFrom = (value: AppState | undefined): AppState => value ?? initialState();
 
 export type AppAction =
   | PreferenceAction
   | {
       readonly type: 'open-settings';
-      readonly pane?: 'assistants' | 'appearance' | 'pet' | 'model';
+      readonly pane?: 'appearance' | 'model';
     }
   | { readonly type: 'close-settings' }
   | { readonly type: 'open-palette' }
@@ -170,13 +129,6 @@ export type AppAction =
   | { readonly type: 'answer'; readonly requestId: string }
   | { readonly type: 'sidebar'; readonly collapsed: boolean }
 
-  /**
-   * 把一份技能选进输入框。**空串是「消费掉了」**，由输入框自己发回来。
-   *
-   * 落到哪一屏由这里决定而不是调用方：调用方（插件页那个按钮）不该知道
-   * "有没有会话"这件事，而摆错屏的后果是用户看不见自己刚选中了什么。
-   */
-  | { readonly type: 'compose-skill'; readonly skill: string }
   /**
    * 把一段裸文本填进输入框。**空串是「消费掉了」**，由输入框自己发回来。
    *
@@ -237,9 +189,6 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
       route: 'launchpad',
     };
   }
-  if (action.type === 'compose-skill') {
-    return composeSkill(state, action.skill);
-  }
   if (action.type === 'compose-prompt') {
     return composePrompt(state, action.text, action.keepRoute === true);
   }
@@ -251,10 +200,6 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
   }
   if (action.type === 'appearance') {
     return patchAppearance(state, action.appearance);
-  }
-  const petState = reducePetPreferences(state, action);
-  if (petState !== undefined) {
-    return petState;
   }
   if (action.type === 'skin') {
     return selectSkin(state, action.skin);
@@ -284,19 +229,6 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
     return { ...state, appShortcuts: action.shortcuts };
   }
   return answerRequest(state, action);
-}
-
-function reducePetPreferences(state: AppState, action: AppAction): AppState | undefined {
-  if (action.type === 'pet-visibility') {
-    return { ...state, petVisible: action.visible };
-  }
-  if (action.type === 'pet-selection') {
-    return { ...state, selectedPetId: action.id };
-  }
-  if (action.type === 'pet-scale') {
-    return { ...state, petScale: clampDesktopPetScale(action.scale) };
-  }
-  return action.type === 'pets' ? { ...state, pets: action.pets } : undefined;
 }
 
 function answerRequest(state: AppState, action: AppAction): AppState {
@@ -345,19 +277,6 @@ function reduceComposerSendShortcut(state: AppState, action: AppAction): AppStat
   return { ...consumed, composerSendShortcut: action.shortcut };
 }
 
-/** 把一份技能选进输入框。**空串是「消费掉了」**，此时一个字都不许动路由。 */
-function composeSkill(state: AppState, skill: string): AppState {
-  if (skill === '') {
-    return { ...state, pendingSkill: '' };
-  }
-  return {
-    ...state,
-    pendingSkill: skill,
-    // 插件页上没有输入框。落到有输入框的那一屏：正开着会话就回转录，否则回起始页。
-    route: state.currentSessionId === null ? 'launchpad' : 'transcript',
-  };
-}
-
 /**
  * 把一段裸文本填进输入框。**空串是「消费掉了」**，此时一个字都不许动路由。
  *
@@ -381,7 +300,7 @@ function composePrompt(state: AppState, text: string, keepRoute: boolean): AppSt
  *
  * **但「落位」不是「切换」。** 启动时工作区从空串落到第一个可用的那个（宿主
  * `workspace.list` 回来之后），那不是用户换了视野，而是视野第一次有了值。把它也当成
- * 切换的话，用户一进来就被从他原来那一屏甩到起始页——实测形态是带 `route: 'library'`
+ * 切换的话，用户一进来就被从他原来那一屏甩到起始页——实测形态是带着「我的文件」那一页的路由
  * 启动，启动期那次落位当场把路由改回 `launchpad`，资料库根本没机会渲染。
  * 切到自己身上同理，是空操作。
  */
@@ -464,9 +383,6 @@ function hydrateAppearance(
     codeSize: appearance.codeSize ?? state.codeSize,
     motion: appearance.motion ?? state.motion,
     fontSmoothing: appearance.fontSmoothing ?? state.fontSmoothing,
-    petVisible: appearance.petVisible ?? state.petVisible,
-    selectedPetId: appearance.selectedPetId ?? state.selectedPetId,
-    petScale: appearance.petScale ?? state.petScale,
   };
 }
 
@@ -483,7 +399,7 @@ function mergeSkins(
 /**
  * **同一个 id 只留一条，先来的赢；名字不参与。**
  *
- * id 就是盘上的目录名，也是 `desktop.skin.save` / `desktop.skin.remove` 唯一认得的
+ * id 是主题包的稳定身份，也是外观平台选择与持久化时使用的键。
  * 那把键。两条共用一个 id 时，它们对任何写操作都是同一张皮肤，摆两张卡片只是让
  * 用户去点一个分不清的选择——而 React 的 `key` 也会重号。
  *

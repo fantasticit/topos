@@ -16,7 +16,7 @@ import {
 import path from 'node:path';
 
 export const WINDOWS_X64_TRIPLE = 'x86_64-pc-windows-msvc';
-export const PORTABLE_CACHE_VERSION = 2;
+export const PORTABLE_CACHE_VERSION = 3;
 export const WINDOWS_RELEASE_BUILD_RECIPE = Object.freeze({
   command: 'pnpm',
   args: Object.freeze(['exec', 'tauri', 'build', '--target', WINDOWS_X64_TRIPLE, '--no-bundle']),
@@ -85,6 +85,7 @@ export function releaseInputPaths(tauriRoot) {
       'topos-desktop.exe',
     ),
     outputRoot,
+    pluginCatalog: path.join(absoluteTauriRoot, 'plugin-catalog'),
     sidecar: path.join(absoluteTauriRoot, 'sidecar'),
     tauriRoot: absoluteTauriRoot,
   };
@@ -192,7 +193,7 @@ function portableReadme(version) {
     '使用方法：',
     '1. 请先完整解压 ZIP 压缩包。',
     '2. 双击“小搭.exe”启动应用。',
-    '3. 请勿单独移动或复制“小搭.exe”；同目录的“topos-host.exe”和“sidecar”目录都是运行必需文件。',
+    '3. 请勿单独移动或复制“小搭.exe”；同目录的“topos-host.exe”、“sidecar”和“plugin-catalog”目录都是运行必需文件。',
     '4. 本版本未进行代码签名。Windows SmartScreen 可能显示风险提示，可选择“更多信息”后继续运行。',
     '5. 如需卸载，退出应用后删除整个解压目录即可；本版本不会出现在“添加或删除程序”中。',
     '',
@@ -204,6 +205,7 @@ export async function preparePortableStaging({
   folderName,
   mainExecutable,
   hostExecutable,
+  pluginCatalog,
   sidecar,
   version,
 }) {
@@ -215,7 +217,10 @@ export async function preparePortableStaging({
     writeFile(path.join(staged, '使用说明.txt'), portableReadme(version)),
   ]);
   const linkType = process.platform === 'win32' ? 'junction' : 'dir';
-  await symlink(path.resolve(sidecar), path.join(staged, 'sidecar'), linkType);
+  await Promise.all([
+    symlink(path.resolve(sidecar), path.join(staged, 'sidecar'), linkType),
+    symlink(path.resolve(pluginCatalog), path.join(staged, 'plugin-catalog'), linkType),
+  ]);
   return staged;
 }
 
@@ -232,11 +237,13 @@ async function assertFile(file, label) {
 }
 
 export async function validatePortableTree(root) {
+  const catalogFile = path.join(root, 'plugin-catalog', 'plugin-catalog.json');
   const required = [
     ['主程序', path.join(root, '小搭.exe')],
     ['Node 宿主', path.join(root, 'topos-host.exe')],
     ['sidecar 入口', path.join(root, 'sidecar', 'bin', 'topos-host.mjs')],
     ['sidecar 构建信息', path.join(root, 'sidecar', 'sidecar.json')],
+    ['插件目录清单', catalogFile],
     ['koffi 原生模块', path.join(root, KOFFI_RELATIVE_PATH)],
     ['使用说明', path.join(root, '使用说明.txt')],
   ];
@@ -450,7 +457,7 @@ export async function sourceFingerprint(repoRoot) {
 
 export async function outputFingerprint(paths) {
   return fingerprintPaths(
-    [paths.mainExecutable, paths.hostExecutable, paths.sidecar],
+    [paths.mainExecutable, paths.hostExecutable, paths.pluginCatalog, paths.sidecar],
     paths.tauriRoot,
   );
 }

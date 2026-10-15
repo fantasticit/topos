@@ -100,6 +100,8 @@ describe('每一次安装都要人当场点头', () => {
     const tool = createSkillInstallTool({ ask: user.ask, skillsDir: skillsDirOf(root) });
     const source = sourceDir(root, 'greeter');
 
+    expect(tool.uiPresentation).toEqual({ title: '安装技能', tone: 'rose', icon: 'download' });
+
     const result = await run(tool, { source });
 
     expect(result.ok).toBe(true);

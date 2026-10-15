@@ -6,8 +6,8 @@
 //! （`spawn_host`），并用一个重启循环守着它（`supervise`）。那套东西的前提是
 //! **父子关系**：壳是它的父进程，所以壳没了它也该没。
 //!
-//! `topos-automation` §2 要的恰恰相反：**壳退出之后后台服务必须活下来**，否则
-//! "关掉应用之后定时任务继续跑"这件事整个不成立。父子关系一拆，端口与凭据就只能
+//! 后台服务的要求恰恰相反：**壳退出之后它必须活下来**，否则
+//! "关掉应用之后后台作业继续跑"这件事整个不成立。父子关系一拆，端口与凭据就只能
 //! 走盘上那份记录（`@topos/host` 的 `daemon-endpoint.ts`）。
 //!
 //! ## 与 Node 那一侧的对应关系，以及它的漂移风险
@@ -42,6 +42,8 @@ pub const ENDPOINT_FILENAME: &str = "daemon.json";
 /// （`AGENT_HOME_ENV_VAR` / `AGENT_HOME_DIRNAME`）。
 pub const HOME_ENV: &str = "TOPOS_HOME";
 pub const HOME_DIRNAME: &str = ".topos";
+/// 独立插件目录的位置。宿主只消费这个通用目录，不知道任何具体提供方。
+pub const PLUGIN_CATALOG_ENV: &str = "TOPOS_PLUGIN_CATALOG_ROOT";
 
 /// 兑换引导凭据那条路，以及出示它的请求头。
 ///
@@ -135,7 +137,7 @@ struct LauncherFile {
  *
  * 「跑着的这个后台服务，是不是我这一版起的？」
  *
- * 壳退出时后台服务刻意活下来（定时任务要接着跑），而壳启动时此前只问一句"够不够
+ * 壳退出时后台服务刻意活下来（后台作业要接着跑），而壳启动时此前只问一句"够不够
  * 得着"，够得着就复用——**不管那是哪一版**。用户换了新包，界面连的仍是旧后台服务，
  * 而这件事界面上一个字都不说。用户原话：「退出应用后台进程还在，导致我想启动新的
  * 绿色免安装包都无法启动对应最新的 host 进程。」
@@ -197,7 +199,7 @@ fn same_path(left: &Path, right: &Path) -> bool {
  * 上的 `topos-host`，`Launcher.leading` 是空的），或者那份入口 stat 不到时，仍然
  * **不动它**。
  *
- * 方向是刻意的：判错成"不是同一份"会去停一个正在跑定时任务的后台服务，而判错成
+ * 方向是刻意的：判错成"不是同一份"会去停一个正在跑后台作业的服务，而判错成
  * "是同一份"只是退回今天的样子。前者是新造的伤害，后者是已知的现状。
  *
  * ## 它挡不住什么
@@ -470,7 +472,7 @@ impl Launcher {
 ///     spawn、子进程打印「已启动」、然后壳轮询 30 秒超时——比"拉不起来"难查得多。
 ///  2. **不带 `--parent-pid`。** 那个参数是 sidecar 时代的保命逻辑：子进程盯着壳的
 ///     pid，壳一没它就收场。后台服务化之后它是**这次改造要拆掉的东西本身**——带上
-///     它，壳一关后台服务跟着死，定时任务照样不跑，这一整轮白做。
+///     它，壳一关后台服务跟着死，后台作业照样不跑，这一整轮白做。
 ///  3. **把本次解析出的数据根传下去。** 壳在 X 读记录、后台服务往 Y 写记录这件事
 ///     不该有可能发生；把同一个路径喂给它，这条歧义在结构上就没了。
 pub fn daemon_command(launcher: &Launcher, home: &Path) -> Command {
@@ -480,6 +482,11 @@ pub fn daemon_command(launcher: &Launcher, home: &Path) -> Command {
   }
   command.env(HOME_ENV, home);
   command
+}
+
+/// 把发行包内的独立插件目录交给后台服务。
+pub fn attach_plugin_catalog(command: &mut Command, catalog: &Path) {
+  command.env(PLUGIN_CATALOG_ENV, catalog);
 }
 
 /// 停一次最多等多久，以及每隔多久看一眼。
@@ -575,7 +582,7 @@ pub fn hide_console(command: &mut Command) {
  *
  * 光"不 kill 它"是不够的：进程组是信号广播的单位。后台服务留在壳的进程组里时，
  * 一次 `Ctrl-C`（开发期）、一次 `kill -TERM -<pgid>`（进程管理器与若干重启脚本的
- * 常规做法）会把壳和它一起收走——而现场看起来就是"关掉应用之后定时任务不跑了"，
+ * 常规做法）会把壳和它一起收走——而现场看起来就是"关掉应用之后后台作业不跑了"，
  * 与我们刚拆掉的那条 `--parent-pid` 一模一样的现象，且这一次没有任何一行代码说得出
  * 是谁干的。
  *
@@ -1082,6 +1089,20 @@ mod tests {
     assert_eq!(handed, Some("/tmp/topos-home".to_string()));
   }
 
+  /// 插件字节不在 sidecar 依赖闭包里；目录环境变量是壳与宿主之间唯一的通用接头。
+  #[test]
+  fn 把独立插件目录传给后台服务() {
+    let mut command = daemon_command(&Launcher::on_path(), Path::new("/tmp/topos-home"));
+    attach_plugin_catalog(&mut command, Path::new("/opt/topos/plugin-catalog"));
+    let handed = command
+      .get_envs()
+      .find(|(key, _)| *key == std::ffi::OsStr::new(PLUGIN_CATALOG_ENV))
+      .and_then(|(_, value)| value)
+      .map(|value| value.to_string_lossy().into_owned());
+
+    assert_eq!(handed, Some("/opt/topos/plugin-catalog".to_string()));
+  }
+
   /**
    * **兜底顺序：包里那份 → PATH 上的 `topos`。**
    *
@@ -1271,7 +1292,7 @@ mod tests {
    *
    * 两侧的观测精度不同：Node 的 `mtimeMs` 带小数，Rust 这边 `as_millis()` 是整数。
    * 逐位相等会把**同一个文件**判成两份，而那个方向的误判代价是每次启动都去停一个
-   * 完全对得上的后台服务——它可能正在跑定时任务。
+   * 完全对得上的后台服务——它可能正在跑后台作业。
    */
   #[test]
   fn 时刻只差一毫秒时仍是同一份() {

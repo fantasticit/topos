@@ -12,18 +12,15 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉。
      */
     alias: {
+      '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
+      '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
       '@topos/core/thinking': path.resolve(__dirname, '../topos-core/src/model/thinking.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
-      /*
-       * **仅供用例**：座次表那条不变量是**跨包**的（压缩 25 < 记忆注入 40 < 估算 60），
-       * 中间那一条住在 `@topos/plugin-memory`。放在任一包内都测不全它，
-       * 所以由本包（拥有两端）把两个包一起装起来断言，devDependency 只为这一条。
-       */
-      '@topos/plugin-memory': path.resolve(__dirname, '../topos-plugin-memory/src/index.ts'),
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
+      '@work': path.resolve(__dirname, '../topos-plugin-work/src'),
       '@': path.resolve(__dirname, 'src'),
       /*
        * **仅供用例**：core 的包内路径。
@@ -42,6 +39,7 @@ export default defineConfig({
     globals: false,
     environment: 'node',
     include: ['test/**/*.test.ts'],
+    setupFiles: ['./test/runtime-setup.ts'],
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',

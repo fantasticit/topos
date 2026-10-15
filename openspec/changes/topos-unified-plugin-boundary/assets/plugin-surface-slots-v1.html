@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>插件界面槽 UX 初稿 v1</title>
+    <style>
+      :root { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; --bg:hsl(240 6% 95%); --panel:white; --muted:hsl(240 6% 91%); --line:hsl(240 6% 86%); --text:hsl(240 6% 11%); --secondary:hsl(240 5% 39%); --accent:hsl(211 100% 44%); --amber:hsl(32 95% 38%); }
+      * { box-sizing:border-box; }
+      body { margin:0; background:#d9d9df; color:var(--text); }
+      button { font:inherit; }
+      .board { width:1440px; min-height:1100px; padding:36px; }
+      .caption { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:14px; }
+      .caption h1 { margin:0; font-size:21px; letter-spacing:-.02em; }
+      .caption p { margin:0; font-size:13px; color:#5b5b66; }
+      .desktop { height:650px; display:grid; grid-template-columns:214px 1fr; overflow:hidden; border-radius:20px; background:var(--bg); box-shadow:0 20px 55px rgb(32 32 42 / 18%); }
+      .sidebar { padding:24px 14px; background:var(--muted); }
+      .brand { display:flex; align-items:center; gap:10px; padding:0 9px 24px; font-size:18px; font-weight:680; }
+      .mark { width:28px; height:28px; border-radius:9px; background:var(--accent); position:relative; }
+      .mark::after { content:""; position:absolute; right:5px; bottom:5px; width:8px; height:8px; border-radius:3px; background:#ff9b41; }
+      .nav { display:grid; gap:4px; }
+      .nav-item { height:38px; padding:0 12px; border-radius:10px; display:flex; align-items:center; gap:10px; color:var(--secondary); font-size:14px; }
+      .nav-item.active { background:var(--panel); color:var(--text); font-weight:620; }
+      .nav-icon { width:17px; height:17px; border:1.8px solid currentColor; border-radius:5px; }
+      .shell { display:flex; flex-direction:column; min-width:0; }
+      .toolbar { height:58px; padding:0 22px; display:flex; align-items:center; gap:12px; background:var(--panel); border-bottom:1px solid var(--line); }
+      .back { height:30px; padding:0 10px; border:1px solid var(--line); border-radius:9px; background:transparent; color:var(--text); font-size:12px; }
+      .toolbar strong { font-size:14px; }
+      .route { flex:1; padding:22px; display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:16px; min-height:0; }
+      .surface { background:var(--panel); border-radius:16px; overflow:hidden; min-height:0; }
+      .surface-head { padding:20px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:start; }
+      .surface-head h2 { margin:0 0 5px; font-size:20px; letter-spacing:-.02em; }
+      .surface-head p { margin:0; color:var(--secondary); font-size:12px; }
+      .isolated { font-size:11px; color:var(--secondary); }
+      .surface-body { padding:20px; }
+      .surface-title { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+      .surface-title strong { font-size:14px; }
+      .primary { height:32px; padding:0 13px; border:0; border-radius:10px; background:var(--accent); color:white; font-weight:620; font-size:12px; }
+      .document { padding:15px 0; border-top:1px solid var(--line); display:grid; grid-template-columns:1fr 104px; gap:16px; }
+      .document strong { display:block; font-size:13px; margin-bottom:4px; }
+      .document span { color:var(--secondary); font-size:11px; line-height:1.45; }
+      .document time { color:var(--secondary); font-size:11px; text-align:right; }
+      .activity { padding:18px; }
+      .activity h3 { margin:0 0 16px; font-size:14px; }
+      .activity-row { position:relative; padding:0 0 18px 18px; color:var(--secondary); font-size:11px; line-height:1.45; }
+      .activity-row::before { content:""; position:absolute; left:0; top:3px; width:8px; height:8px; border-radius:50%; background:var(--accent); }
+      .activity-row::after { content:""; position:absolute; left:3.5px; top:14px; bottom:3px; width:1px; background:var(--line); }
+      .activity-row:last-child::after { display:none; }
+      .states-title { margin:28px 0 12px; font-size:14px; font-weight:680; }
+      .state-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+      .state { height:300px; padding:18px; border-radius:18px; background:var(--panel); box-shadow:0 12px 34px rgb(32 32 42 / 13%); }
+      .state h3 { margin:0 0 5px; font-size:15px; }
+      .state > p { margin:0; color:var(--secondary); font-size:11px; line-height:1.5; }
+      .skeleton { margin-top:22px; display:grid; gap:10px; }
+      .skeleton span { height:12px; border-radius:6px; background:var(--muted); }
+      .skeleton span:nth-child(2) { width:82%; }
+      .skeleton span:nth-child(3) { width:62%; }
+      .notice { margin-top:20px; padding:15px; border-radius:13px; background:var(--bg); }
+      .notice strong { display:block; margin-bottom:6px; font-size:12px; }
+      .notice p { margin:0; color:var(--secondary); font-size:11px; line-height:1.5; }
+      .actions { display:flex; gap:8px; margin-top:14px; }
+      .secondary { height:31px; padding:0 11px; border:1px solid var(--line); border-radius:9px; background:transparent; color:var(--text); font-size:11px; }
+      .transcript { margin-top:18px; padding:15px 15px 15px 18px; border-radius:13px; background:var(--bg); }
+      .transcript .rail { border-left:1px solid var(--line); padding-left:13px; }
+      .transcript strong { display:block; margin-bottom:5px; font-size:12px; }
+      .transcript p { margin:0; color:var(--secondary); font-size:11px; line-height:1.5; }
+      .composer { margin-top:18px; border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+      .composer-addon { padding:10px 12px; display:flex; justify-content:space-between; align-items:center; background:var(--bg); border-bottom:1px solid var(--line); font-size:11px; }
+      .composer textarea { width:100%; height:82px; resize:none; border:0; padding:12px; font:inherit; color:var(--secondary); background:transparent; }
+      .badge { color:var(--amber); font-weight:650; }
+      .legend { margin-top:16px; font-size:10px; color:var(--secondary); line-height:1.45; }
+    </style>
+  </head>
+  <body>
+    <main class="board">
+      <header class="caption"><h1>S-APP-02 · route、转录与输入区界面槽</h1><p>UX 初稿 v1 · 2026-09-30 · Operate 模式 · 示例内容</p></header>
+      <section class="desktop" aria-label="插件 route 工作区布局正常态">
+        <aside class="sidebar"><div class="brand"><span class="mark"></span>小搭</div><nav class="nav"><div class="nav-item"><span class="nav-icon"></span>工作区</div><div class="nav-item active"><span class="nav-icon"></span>研究资料</div><div class="nav-item"><span class="nav-icon"></span>资料库</div><div class="nav-item"><span class="nav-icon"></span>插件</div></nav></aside>
+        <div class="shell"><header class="toolbar"><button class="back">返回</button><strong>研究资料</strong></header><div class="route"><section class="surface"><header class="surface-head"><div><h2>研究资料整理</h2><p>收集、整理并维护当前工作区的研究材料。</p></div><span class="isolated">隔离界面</span></header><div class="surface-body"><div class="surface-title"><strong>最近更新</strong><button class="primary">新建资料页</button></div><div class="document"><div><strong>产品架构调研</strong><span>汇总运行时边界、部署模式与待确认事项</span></div><time>今天 09:42</time></div><div class="document"><div><strong>访谈结论</strong><span>按主题整理访谈记录与后续验证问题</span></div><time>昨天 16:18</time></div><div class="document"><div><strong>交付检查清单</strong><span>记录验证命令、产物位置与发布前检查</span></div><time>9 月 28 日</time></div></div></section><aside class="surface activity"><h3>近期活动</h3><div class="activity-row">补充了“网页部署”章节<br />2 分钟前</div><div class="activity-row">更新了架构调研摘要<br />今天 09:42</div><div class="activity-row">创建交付检查清单<br />9 月 28 日</div></aside></div></div>
+      </section>
+      <div class="states-title">加载、停用、历史降级与输入区附属交互</div>
+      <section class="state-grid">
+        <article class="state"><h3>正在打开插件界面</h3><p>导航与返回路径保持可用，内容区域显示结构化占位。</p><div class="skeleton"><span></span><span></span><span></span><span></span><span></span></div><p class="legend">加载态不使用居中旋转图标；减少动态效果时占位不做闪动。</p></article>
+        <article class="state"><h3>插件已停用</h3><p>运行界面不会启动，但保留插件详情和重新启用入口。</p><div class="notice"><strong>此页面当前不可用</strong><p>重新启用插件后可继续使用。尚未提交的本地输入已保留。</p><div class="actions"><button class="primary">重新启用</button><button class="secondary">返回插件</button></div></div><p class="legend">停用态同时给出原因、恢复动作和安全返回路径。</p></article>
+        <article class="state"><h3>历史内容仍可阅读</h3><p>插件不可用时，转录使用事件内封存的通用降级内容。</p><div class="transcript"><div class="rail"><strong>已生成研究摘要</strong><p>整理了 12 份资料，并保存为“产品架构调研”。交互控件暂不可用。</p></div></div><p class="legend">主 App 只渲染通用描述，不按插件事件名选择组件。</p></article>
+        <article class="state"><h3>输入区附属交互</h3><p>附属面板位于输入框内部工作组，不遮挡附件、模型与发送操作。</p><div class="composer"><div class="composer-addon"><span>使用资料库范围</span><span class="badge">3 个来源</span></div><textarea readonly>描述您希望完成的工作…</textarea></div><p class="legend">断连时面板不可操作但保留输入；重连后取得新句柄。</p></article>
+      </section>
+    </main>
+  </body>
+</html>

@@ -19,7 +19,7 @@
  *     而不是拿 id 去拼路径。拼路径的写法，一个 `../../` 的 id 就出去了。
  *  2. **相对路径逐段过 `isSafePathSegment`**（与清单解析器同一份实现，不另写一套
  *     「哪些写法算越界」的判定——两套必然漂移，漂松的方向是拿包外的文件冒充）。
- *  3. **解析之后仍要在包根之内**（`resolveWithinWorkspace`，与沙箱、插件资源路由
+ *  3. **解析之后仍要在包根之内**（`resolveWithinWorkspace`，与沙箱
  *     同一份判定）：一条指向包外的软链，前两道都拦不住它。
  *
  * ## 认得的类型是白名单
@@ -35,7 +35,7 @@ import { isSafePathSegment, resolveWithinWorkspace, type PathResolver } from '@t
 import { HostError } from './errors.js';
 import { managedAvatarLocator } from './avatar-upload.js';
 import type { ToposHost } from './host.js';
-import { kernelExpertPackagesOf } from './kernel-plugins.js';
+import { hostExpertPackagesOf } from './host-expert-packages.js';
 
 /** 认得的图片类型。**白名单**，理由见文件头最后一节。 */
 const MEDIA_TYPES: ReadonlyMap<string, string> = new Map([
@@ -64,7 +64,7 @@ export async function readSummonAvatar(
   id: string,
   relative: string,
 ): Promise<AvatarBytes> {
-  const packages = await kernelExpertPackagesOf(host);
+  const packages = await hostExpertPackagesOf(host);
   const found = packages.find((one) => one.manifest.id === id);
   if (found === undefined) {
     throw new HostError('SUMMON_NOT_FOUND', `没有装着名为 ${id} 的 Agent 包。`);
@@ -146,7 +146,7 @@ export async function readWorkspaceAvatar(
 /**
  * 「解析出来还在不在包根之内」——**判定不在这里写，借的是全仓共用的那一份**
  * （`resolveWithinWorkspace`：先 realpath 逐段解析，再词法规范化，最后比边界；
- * 沙箱与插件资源路由 `plugin-assets.ts` 用的都是它）。它的第一个参数是**任意的根**，
+ * 沙箱用的也是它）。它的第一个参数是**任意的根**，
  * 名字里的 workspace 只是它第一个调用点的名字；这里给的是包根。
  *
  * 这儿本来手写着一句 `realpath` + `startsWith`。它与那一份的差别只有一格，而那一格

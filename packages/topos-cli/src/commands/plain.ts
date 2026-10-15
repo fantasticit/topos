@@ -9,36 +9,73 @@
  * 否则非交互模式下的用户会以为自己（或某条策略）否决了什么，从而去改一个
  * 根本不存在的决定。
  */
-import { artifactGetCommand, artifactHeadline, supersededText } from '../render/artifact.js';
 import {
-  ARTIFACT_BADGE,
   BOUNDARY_LABELS,
   NOTE_BADGES,
-  PROGRESS_GLYPH,
   PROMPT_BADGES,
   RUN_BADGES,
   TOOL_BADGES,
   badgeSymbol,
 } from '../render/theme.js';
+import { isReplayRunFinished } from '../render/types.js';
 import type { ViewEvent } from '../render/types.js';
+
+function toolKey(runId: string | undefined, callId: string): string {
+  return `${runId ?? ''}\u0000${callId}`;
+}
+
+function clearRunEntries(
+  entries: Iterable<string>,
+  runId: string | undefined,
+  remove: (key: string) => void,
+): void {
+  const prefix = `${runId ?? ''}\u0000`;
+  for (const key of entries) {
+    if (key.startsWith(prefix)) {
+      remove(key);
+    }
+  }
+}
 
 function withDetail(head: string, detail: string | undefined): string {
   return detail === undefined || detail === '' ? head : `${head}  ${detail}`;
+}
+
+function flushTextBuffer(
+  buffers: Map<string, string>,
+  channel: string,
+  write: (line: string) => void,
+): void {
+  const text = buffers.get(channel) ?? '';
+  buffers.delete(channel);
+  if (channel === 'answer' && text !== '') {
+    write(text);
+  }
 }
 
 /**
  * 正文是多行时，附注**另起一行**。
  *
  * `withDetail` 用两个空格把附注贴在 `head` 末尾，而 `head` 只有一行时那个末尾就是
- * 整条的末尾。子代理的报告是全仓第一条多行 note（`view/translate.ts` 原样透传报告
- * 正文），贴在末尾等于把 `subagent.report` 这个码粘在结论最后一行的行尾，读起来像
- * 结论的一部分。
+ * 整条的末尾。多行 note（例如原样透传的一段报告正文）贴在末尾，等于把类型码粘在
+ * 结论最后一行的行尾，读起来像结论的一部分。
  *
  * **另起一行有先例**：`artifact-published` 的取回命令就是这么摆的，理由一样——
  * 管道对面那个人要整行复制走，与别的东西拼在同一行就复制不成。缩进也照抄它那三格。
  */
 function withDetailBelow(head: string, detail: string | undefined): string {
   return detail === undefined || detail === '' ? head : `${head}\n   ${detail}`;
+}
+
+function toolFinishedLine(
+  event: Extract<ViewEvent, { kind: 'tool-finished' }>,
+  ascii: boolean,
+  includeName = true,
+): string {
+  const badge = TOOL_BADGES[event.outcome];
+  const duration = event.durationMs === undefined ? '' : ` ${event.durationMs}ms`;
+  const name = includeName ? ` ${event.name ?? event.callId}` : '';
+  return withDetail(`${badgeSymbol(badge, ascii)}${name} ${badge.label}${duration}`, event.detail);
 }
 
 /**
@@ -54,30 +91,12 @@ export function plainLine(event: ViewEvent, ascii: boolean): string | undefined 
       return withDetail(`▶ ${event.name}`, event.detail);
     case 'tool-progress':
       return `  › ${event.text.replace(/\s+$/u, '')}`;
-    case 'tool-finished': {
-      const badge = TOOL_BADGES[event.outcome];
-      const duration = event.durationMs === undefined ? '' : ` ${event.durationMs}ms`;
+    case 'tool-finished':
       // 收尾行上的工具名**直接来自事件**：`tool.finished` 现在与 `kind` 一样
       // 重复携带 `name`。此前只能由打印器按 `callId` 自己记一张表，而续传后
       // 才接进来的消费者压根没见过 `tool.started`，那张表必然是空的——
       // 于是收尾行退化成一串 `call_00_xxxx`。名字缺席（老发送端）时才回落到标识。
-      return withDetail(
-        `${badgeSymbol(badge, ascii)} ${event.name ?? event.callId} ${badge.label}${duration}`,
-        event.detail,
-      );
-    }
-    case 'artifact-published': {
-      const arrow = ascii ? PROGRESS_GLYPH.ascii : PROGRESS_GLYPH.glyph;
-      // 取回命令**另起一行**：管道对面那个人照样要把它整行复制走，
-      // 与命令拼在同一行的话，粘出来的是一条跑不动的东西。
-      return (
-        `${badgeSymbol(ARTIFACT_BADGE, ascii)} ${ARTIFACT_BADGE.label}  ` +
-        `${artifactHeadline(event.name, event.bytes)}\n` +
-        `   ${arrow} ${artifactGetCommand(event.id)}`
-      );
-    }
-    case 'artifact-superseded':
-      return `${badgeSymbol(NOTE_BADGES.info, ascii)} ${supersededText(event.id, event.by)}`;
+      return toolFinishedLine(event, ascii);
     case 'note': {
       const badge = NOTE_BADGES[event.level];
       const head = `${badgeSymbol(badge, ascii)} ${event.text}`;
@@ -114,6 +133,223 @@ export interface PlainPrinter {
   handle(event: ViewEvent): void;
 }
 
+type ToolStarted = Extract<ViewEvent, { kind: 'tool-started' }>;
+type ToolBoundary = Extract<ViewEvent, { kind: 'tool-started' | 'tool-finished' }>;
+
+interface PlainState {
+  readonly buffers: Map<string, string>;
+  readonly presentations: Map<string, PlainPresentation>;
+  readonly pendingStarts: Map<string, ToolStarted>;
+  readonly announcedStarts: Map<string, ToolStarted>;
+  readonly announcedPresentations: Set<string>;
+  readonly settledTools: Set<string>;
+  readonly observedToolRunIds: Set<string | undefined>;
+  runId: string | undefined;
+}
+
+/** 一份回执在纯文本模式里留下的东西：标题 + 可选的摘要规格（翻译层已绑成纯函数）。 */
+interface PlainPresentation {
+  readonly title: string;
+  readonly subjectOf?: ((input: unknown) => string | undefined) | undefined;
+}
+
+/** owner 规格存在且入参已记录：开始行的摘要只听规格（与 App、富渲染同一条规矩）。 */
+function subjectDetail(presentation: PlainPresentation, event: ToolBoundary): string | undefined {
+  return event.kind === 'tool-started' &&
+    presentation.subjectOf !== undefined &&
+    event.subjectInput !== undefined
+    ? presentation.subjectOf(event.subjectInput)
+    : event.detail;
+}
+
+function presentedTool<T extends ToolBoundary>(state: PlainState, event: T): T {
+  const presentation = state.presentations.get(toolKey(event.runId ?? state.runId, event.callId));
+  return presentation === undefined
+    ? event
+    : { ...event, name: presentation.title, detail: subjectDetail(presentation, event) };
+}
+
+function flushStart(
+  state: PlainState,
+  key: string,
+  write: (line: string) => void,
+  ascii: boolean,
+): void {
+  const event = state.pendingStarts.get(key);
+  if (event === undefined) {
+    return;
+  }
+  state.pendingStarts.delete(key);
+  const line = plainLine(presentedTool(state, event), ascii);
+  if (line !== undefined) {
+    write(line);
+    state.announcedStarts.set(key, event);
+    if (state.presentations.has(key)) {
+      state.announcedPresentations.add(key);
+    }
+  }
+}
+
+function flushRunStarts(
+  state: PlainState,
+  runId: string | undefined,
+  write: (line: string) => void,
+  ascii: boolean,
+): void {
+  const prefix = `${runId ?? ''}\u0000`;
+  for (const key of [...state.pendingStarts.keys()]) {
+    if (key.startsWith(prefix)) {
+      flushStart(state, key, write, ascii);
+    }
+  }
+}
+
+function scheduleStartFlush(
+  state: PlainState,
+  key: string,
+  event: ToolStarted,
+  write: (line: string) => void,
+  ascii: boolean,
+): void {
+  // 同一同步批次给 receipt 一次覆盖通用标题的机会；最迟到微任务末尾必须落行。
+  // 事件对象校验也隔开 run 清理前遗留的回调与清理后复用同 key 的新调用。
+  queueMicrotask(() => {
+    if (state.pendingStarts.get(key) === event) {
+      flushStart(state, key, write, ascii);
+    }
+  });
+}
+
+function captureToolStart(
+  state: PlainState,
+  event: ViewEvent,
+  write: (line: string) => void,
+  ascii: boolean,
+): boolean {
+  if (event.kind === 'tool-presentation') {
+    const eventRunId = event.runId ?? state.runId;
+    const key = toolKey(eventRunId, event.callId);
+    state.observedToolRunIds.add(eventRunId);
+    if (!state.settledTools.has(key)) {
+      const presentation = {
+        title: event.identity.title,
+        ...(event.subjectOf === undefined ? {} : { subjectOf: event.subjectOf }),
+      };
+      state.presentations.set(key, presentation);
+      const announced = state.announcedStarts.get(key);
+      if (state.pendingStarts.has(key)) {
+        flushStart(state, key, write, ascii);
+      } else if (announced !== undefined && !state.announcedPresentations.has(key)) {
+        // 没有规格时只补一行标题（与增补之前逐字相同）；有规格才带上按规格算出的摘要。
+        write(
+          presentation.subjectOf === undefined || announced.subjectInput === undefined
+            ? `▶ ${event.identity.title}`
+            : withDetail(`▶ ${event.identity.title}`, subjectDetail(presentation, announced)),
+        );
+        state.announcedPresentations.add(key);
+      }
+    }
+    return true;
+  }
+  if (event.kind !== 'tool-started') {
+    return false;
+  }
+  const eventRunId = event.runId ?? state.runId;
+  const key = toolKey(eventRunId, event.callId);
+  state.observedToolRunIds.add(eventRunId);
+  if (state.settledTools.has(key)) {
+    return true;
+  }
+  const announced = state.announcedStarts.get(key);
+  if (announced !== undefined) {
+    const repeated =
+      announced.name === event.name &&
+      announced.category === event.category &&
+      announced.detail === event.detail;
+    if (!repeated) {
+      const line = plainLine(presentedTool(state, event), ascii);
+      if (line !== undefined) {
+        write(line);
+        state.announcedStarts.set(key, event);
+        if (state.presentations.has(key)) {
+          state.announcedPresentations.add(key);
+        }
+      }
+    }
+    return true;
+  }
+  const repeated = state.pendingStarts.has(key);
+  state.pendingStarts.set(key, event);
+  if (repeated) {
+    flushStart(state, key, write, ascii);
+  } else {
+    scheduleStartFlush(state, key, event, write, ascii);
+  }
+  return true;
+}
+
+function clearRunToolState(
+  state: PlainState,
+  event: Extract<ViewEvent, { kind: 'run-finished' }>,
+): void {
+  const runIds = finishingRunIds(state, event);
+  for (const runId of runIds) {
+    clearRunEntries(state.presentations.keys(), runId, (key) => state.presentations.delete(key));
+    clearRunEntries(state.pendingStarts.keys(), runId, (key) => state.pendingStarts.delete(key));
+    clearRunEntries(state.announcedStarts.keys(), runId, (key) =>
+      state.announcedStarts.delete(key),
+    );
+    clearRunEntries(state.announcedPresentations, runId, (key) =>
+      state.announcedPresentations.delete(key),
+    );
+    clearRunEntries(state.settledTools, runId, (key) => state.settledTools.delete(key));
+    state.observedToolRunIds.delete(runId);
+  }
+}
+
+function finishingRunIds(
+  state: PlainState,
+  event: Extract<ViewEvent, { kind: 'run-finished' }>,
+): readonly (string | undefined)[] {
+  return isReplayRunFinished(event) ? [...state.observedToolRunIds] : [event.runId ?? state.runId];
+}
+
+function finishTool(
+  state: PlainState,
+  event: Extract<ViewEvent, { kind: 'tool-finished' }>,
+  write: (line: string) => void,
+  ascii: boolean,
+): void {
+  const eventRunId = event.runId ?? state.runId;
+  const key = toolKey(eventRunId, event.callId);
+  state.observedToolRunIds.add(eventRunId);
+  if (state.settledTools.has(key)) {
+    return;
+  }
+  const hasPresentation = state.presentations.has(key);
+  const presented = presentedTool(state, event);
+  const includeName =
+    !state.announcedStarts.has(key) || (hasPresentation && !state.announcedPresentations.has(key));
+  state.presentations.delete(key);
+  state.announcedStarts.delete(key);
+  state.announcedPresentations.delete(key);
+  state.settledTools.add(key);
+  write(toolFinishedLine(presented, ascii, includeName));
+}
+
+function createPlainState(): PlainState {
+  return {
+    buffers: new Map<string, string>(),
+    presentations: new Map<string, PlainPresentation>(),
+    pendingStarts: new Map<string, ToolStarted>(),
+    announcedStarts: new Map<string, ToolStarted>(),
+    announcedPresentations: new Set<string>(),
+    settledTools: new Set<string>(),
+    observedToolRunIds: new Set<string | undefined>(),
+    runId: undefined,
+  };
+}
+
 /**
  * 攒着文本、到结束信号才成段打印。
  *
@@ -124,34 +360,41 @@ export interface PlainPrinter {
  * 思考通道不打印：非交互模式的消费者要的是答案，而思考的体量常是答案的几倍。
  */
 export function createPlainPrinter(write: (line: string) => void, ascii: boolean): PlainPrinter {
-  const buffers = new Map<string, string>();
-
-  const flush = (channel: string): void => {
-    const text = buffers.get(channel) ?? '';
-    buffers.delete(channel);
-    if (channel === 'answer' && text !== '') {
-      write(text);
-    }
-  };
+  const state = createPlainState();
 
   return {
     handle(event: ViewEvent): void {
+      if (event.kind === 'run-started') {
+        state.runId = event.runId;
+      }
+      if (captureToolStart(state, event, write, ascii)) {
+        return;
+      }
       if (event.kind === 'text') {
-        buffers.set(event.channel, `${buffers.get(event.channel) ?? ''}${event.text}`);
+        state.buffers.set(event.channel, `${state.buffers.get(event.channel) ?? ''}${event.text}`);
         return;
       }
       if (event.kind === 'text-end') {
-        flush(event.channel);
+        flushTextBuffer(state.buffers, event.channel, write);
         return;
       }
       // 异常路径没有结束信号，由终态兜底冲刷——与 `render/model.ts` 同一条兜底。
       if (event.kind === 'run-finished') {
-        for (const channel of [...buffers.keys()]) {
-          flush(channel);
+        for (const runId of finishingRunIds(state, event)) {
+          flushRunStarts(state, runId, write, ascii);
         }
+        for (const channel of [...state.buffers.keys()]) {
+          flushTextBuffer(state.buffers, channel, write);
+        }
+        clearRunToolState(state, event);
       }
-      // 打印器不再持有任何按 `callId` 的表：名字随收尾事件一起到，
-      // 于是这块状态连同它的生命周期问题（何时删、会不会随会话长度长大）一并消失。
+      if (event.kind === 'tool-progress' || event.kind === 'tool-finished') {
+        flushStart(state, toolKey(event.runId ?? state.runId, event.callId), write, ascii);
+      }
+      if (event.kind === 'tool-finished') {
+        finishTool(state, event, write, ascii);
+        return;
+      }
       const line = plainLine(event, ascii);
       if (line !== undefined) {
         write(line);

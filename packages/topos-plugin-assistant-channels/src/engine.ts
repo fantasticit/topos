@@ -99,7 +99,7 @@ export class ConnectorEngine {
           continue;
         }
         const binding = bindingOf(state, connection, message);
-        const answerRequestId = this.dispatch.pendingAnswerId?.(binding);
+        const answerRequestId = this.dispatch.pendingAnswerId?.(connection, binding);
         const { context, ...publicMessage } = message;
         if (context !== undefined) {
           contexts.push({ id: binding.id, context });

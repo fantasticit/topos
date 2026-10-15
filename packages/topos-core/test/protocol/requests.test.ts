@@ -186,7 +186,6 @@ describe('protocol/requests 结构化边界信息', () => {
       },
     };
 
-    expect(PROTOCOL_MINOR_VERSION).toBeGreaterThanOrEqual(25);
     expect(decodeServerFrame(encodeFrame(request))).toMatchObject({
       ok: true,
       frame: { request: { candidates: [{ id: 'once' }, { id: 'workspace-command' }] } },
@@ -197,7 +196,7 @@ describe('protocol/requests 结构化边界信息', () => {
     });
   });
 
-  it('MCP 审批保留脱敏访问地址，工作区授权回复保留授权范围', () => {
+  it('外部服务审批保留脱敏访问地址，工作区授权回复保留授权范围', () => {
     const request: ServerFrame = {
       v: PROTOCOL_VERSION,
       vMinor: PROTOCOL_MINOR_VERSION,
@@ -210,9 +209,9 @@ describe('protocol/requests 结构化边界信息', () => {
         type: 'permission',
         violation: {
           kind: 'host.tool',
-          tool: 'mcp__remote__search',
-          scope: 'mcp',
-          address: 'https://127.0.0.1:9443/mcp',
+          tool: 'remote__documents__search',
+          scope: 'external-service',
+          address: 'https://127.0.0.1:9443/service',
         },
       },
     };
@@ -233,7 +232,7 @@ describe('protocol/requests 结构化边界信息', () => {
 
     expect(decodeServerFrame(encodeFrame(request))).toMatchObject({
       ok: true,
-      frame: { request: { violation: { address: 'https://127.0.0.1:9443/mcp' } } },
+      frame: { request: { violation: { address: 'https://127.0.0.1:9443/service' } } },
     });
     expect(decodeClientFrame(encodeFrame(reply))).toMatchObject({
       ok: true,
@@ -358,8 +357,6 @@ describe('protocol/requests 拒绝的来源（design D13）', () => {
       access: 'write',
       enforcedBy: 'kernel',
     });
-    // 次版本被抬到 1：本端多发了 enforcedBy，老端忽略它即可。
-    expect(PROTOCOL_MINOR_VERSION).toBeGreaterThanOrEqual(1);
   });
 
   it('内核拒绝可以出现在别的边界类型上，不是 path.outside 专属', () => {
@@ -373,12 +370,12 @@ describe('protocol/requests 拒绝的来源（design D13）', () => {
   });
 });
 
-describe('MCP elicitation 的次版本字段', () => {
+describe('结构化输入请求的次版本字段', () => {
   it('URL、多选选项与多选答案经编解码完整保留', () => {
     const request: ServerFrame = {
       v: PROTOCOL_VERSION,
       vMinor: PROTOCOL_MINOR_VERSION,
-      runId: 'run-mcp',
+      runId: 'run-input',
       seq: 1,
       ts: 1,
       kind: 'request',
@@ -398,7 +395,7 @@ describe('MCP elicitation 的次版本字段', () => {
     const reply: ClientFrame = {
       v: PROTOCOL_VERSION,
       vMinor: PROTOCOL_MINOR_VERSION,
-      runId: 'run-mcp',
+      runId: 'run-input',
       seq: 1,
       ts: 2,
       kind: 'reply',

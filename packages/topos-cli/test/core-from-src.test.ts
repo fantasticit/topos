@@ -23,7 +23,6 @@ import config from '../vitest.config.js';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const coreSrc = path.resolve(packageRoot, '../topos-core/src');
 const doctorSrc = path.resolve(packageRoot, '../topos-doctor/src');
-const skillSrc = path.resolve(packageRoot, '../topos-plugin-skill/src');
 
 function aliasOf(): Record<string, string> {
   const alias = (config as { resolve?: { alias?: unknown } }).resolve?.alias;
@@ -35,18 +34,14 @@ const SRC_OF: Readonly<Record<string, string>> = {
   '@topos/core': coreSrc,
   '@topos/core/protocol': coreSrc,
   '@topos/core/deploy': coreSrc,
+  '@topos/core/observability': coreSrc,
   '@topos/doctor': doctorSrc,
   '@topos/doctor/node': doctorSrc,
-  /*
-   * `@topos/core/skills` 那一条没了：技能整块搬去了 `@topos/plugin-skill`，
-   * 本包的 `skill_install` 与 `topos skill add` 都改从那个包引。
-   */
-  '@topos/plugin-skill': skillSrc,
 };
 
 /** 裸包名 → 它的子路径。子路径排后面就会被裸包名一并吃掉。 */
 const SUBPATHS_OF: Readonly<Record<string, readonly string[]>> = {
-  '@topos/core': ['@topos/core/protocol', '@topos/core/deploy'],
+  '@topos/core': ['@topos/core/protocol', '@topos/core/deploy', '@topos/core/observability'],
   '@topos/doctor': ['@topos/doctor/node'],
 };
 

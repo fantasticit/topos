@@ -16,7 +16,10 @@ import type { AppendResult, EventStore, SegmentInfo, StoredRecord, StreamId } fr
 import { StoreError } from '../types.js';
 
 import { PRIVATE_DIRECTORY_MODE } from './atomic-write.js';
-import { runEventStreamExclusive } from './event-stream-exclusive.js';
+import {
+  runEventStreamExclusive,
+  runEventStreamPublicationExclusive,
+} from './event-stream-exclusive.js';
 import { createEventStreamIndex, readIndexedStream } from './event-stream-index.js';
 import type { SegmentStats } from './segment-file.js';
 import { encodeLine, segmentId } from './segment-file.js';
@@ -160,8 +163,15 @@ async function appendLocked<T>(
   entry: StreamEntry,
   records: readonly T[],
   limits: { readonly bytes: number; readonly records: number },
+  expectedTail?: number,
 ): Promise<AppendResult> {
   const snapshot = await entry.index.snapshot(true);
+  if (expectedTail !== undefined && snapshot.lastSeq !== expectedTail) {
+    throw new StoreError(
+      'WRITE_CONFLICT',
+      `事件流尾已变更：期望 ${expectedTail}，实际 ${snapshot.lastSeq}。`,
+    );
+  }
   const state: StreamState = {
     ...snapshot,
     segments: snapshot.segments.map((segment) => ({
@@ -184,6 +194,24 @@ async function appendLocked<T>(
     applyGroup(state, group);
   }
   return { from, to: state.lastSeq };
+}
+
+function enqueueAppend<T>(
+  entry: StreamEntry,
+  root: string,
+  stream: StreamId,
+  records: readonly T[],
+  limits: { readonly bytes: number; readonly records: number },
+  expectedTail?: number,
+): Promise<AppendResult> {
+  const task = entry.queue.then(() =>
+    runEventStreamExclusive(root, stream, () => appendLocked(entry, records, limits, expectedTail)),
+  );
+  entry.queue = task.then(
+    () => undefined,
+    () => undefined,
+  );
+  return task;
 }
 
 export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptions): EventStore<T> {
@@ -220,17 +248,23 @@ export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptio
   }
 
   return {
+    withStreamPublicationLease<R>(stream: StreamId, task: () => Promise<R>): Promise<R> {
+      assertStreamId(stream);
+      return runEventStreamPublicationExclusive(options.root, stream, task);
+    },
+
     async append(stream: StreamId, records: readonly T[]): Promise<AppendResult> {
       const entry = entryFor(stream);
-      const task = entry.queue.then(() =>
-        runEventStreamExclusive(options.root, stream, () => appendLocked(entry, records, limits)),
-      );
-      // 队列只用来排队，不传播失败：一次写失败不该让后续 append 全部连坐。
-      entry.queue = task.then(
-        () => undefined,
-        () => undefined,
-      );
-      return task;
+      return enqueueAppend(entry, options.root, stream, records, limits);
+    },
+
+    async appendIfTail(
+      stream: StreamId,
+      expectedTail: number,
+      records: readonly T[],
+    ): Promise<AppendResult> {
+      const entry = entryFor(stream);
+      return enqueueAppend(entry, options.root, stream, records, limits, expectedTail);
     },
 
     read(stream: StreamId, fromSeq = 0): AsyncIterable<StoredRecord<T>> {

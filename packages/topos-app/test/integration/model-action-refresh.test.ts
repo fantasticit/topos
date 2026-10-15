@@ -13,7 +13,7 @@ describe('模型管理动作', () => {
         if (method === 'model.list') {
           return { currentId: 'p1', channels: [], profiles: [] };
         }
-        if (method === 'capability.list') {
+        if (method === 'plugin.list') {
           return [];
         }
         return {};
@@ -25,11 +25,11 @@ describe('模型管理动作', () => {
     await runModelAction(
       bridge,
       'model.profile.create-many',
-      { profiles: [{ displayName: '图像生成' }] },
+      { profiles: [{ displayName: '文档渲染' }] },
       () => undefined,
     );
 
-    expect(calls).toEqual(['model.profile.create-many', 'model.list', 'capability.list']);
+    expect(calls).toEqual(['model.profile.create-many', 'model.list', 'plugin.list']);
     expect(calls).not.toContain('model.select');
   });
 
@@ -59,7 +59,7 @@ describe('模型管理动作', () => {
         if (method === 'model.list') {
           return { currentId: null, channels: [], profiles: [] };
         }
-        return method === 'capability.list' ? [] : {};
+        return method === 'plugin.list' ? [] : {};
       }),
       attach: vi.fn(),
       detach: vi.fn(),

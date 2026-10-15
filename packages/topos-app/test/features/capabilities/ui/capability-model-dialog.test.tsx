@@ -2,7 +2,7 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { capabilityRowsOf } from '@/features/capabilities/data/capability-commands.js';
+import { flatCapabilityRowsOf as capabilityRowsOf } from '../../../plugin-list-wire.js';
 import { CapabilityPane } from '@/features/capabilities/ui/CapabilityPane.js';
 
 afterEach(() => {
@@ -12,32 +12,29 @@ afterEach(() => {
 /**
  * **要模型的那几块：入口留在卡片上，选择集中在同一个配置弹窗。**
  *
- * 这一组取代了从前的 `vision-model-pick.test.tsx` 与 `image-gen-model-pick.test.tsx`
- * ——那两份测的是「设置 → 模型」每张档案卡右下角那两枚图标（「设为视觉模型」
- * 「设为生图模型」）。那种画法把一条**指派**画成了模型档案的属性，于是能力的开关在
- * 这一页、能力用哪个模型在另一页。
+ * 模型指派属于能力，不是模型档案的固有属性；入口与能力开关放在同一页。
  *
  * 三条判据：
  *
- *  1. **一块能力声明了几个槽就在同一弹窗摆几个下拉**，界面不认识「图像」这两个字；
+ *  1. **一块能力声明了几个槽就在同一弹窗摆几个下拉**，界面不认识具体能力；
  *  2. **选中的那个要显示出来**，否则用户看不出自己配过没有；
  *  3. **改一下真的报出去**（哪一块、哪一格、指到哪），而且**清得掉**——指派是一次
  *     授权（把图发给谁、由谁计费），只能设不能取消的话用户回不到"没配过"。
  */
 describe('要模型的那几块', () => {
-  const imageRow = (profileId: string | null, needsConfig?: string) =>
+  const readerRow = (profileId: string | null, needsConfig?: string) =>
     capabilityRowsOf([
       {
-        id: 'image-understanding',
-        packageName: '@topos/plugin-image-understanding',
+        id: 'document-reader',
+        packageName: '@acme/plugin-document-reader',
         enabled: true,
         selfEnabled: true,
         requires: [],
         models: [
           {
-            key: 'topos.image-understanding',
-            label: '图像理解模型',
-            hint: '被查看的图片会发送到该模型档案配置的端点。',
+            key: 'acme.document-reader',
+            label: '文档读取模型',
+            hint: '需要解析的文档会发送到该模型档案配置的端点。',
             requirements: {
               anyOf: [
                 {
@@ -109,9 +106,9 @@ describe('要模型的那几块', () => {
   it('没指派模型时，这一行明说还缺什么', () => {
     render(
       <CapabilityPane
-        capabilities={imageRow(
+        capabilities={readerRow(
           null,
-          '尚未指定「图像理解模型」，相应功能不会出现。请在本卡片中选择一个模型档案。',
+          '尚未指定「文档读取模型」，相应功能不会出现。请在本卡片中选择一个模型档案。',
         )}
         models={MODELS}
       />,
@@ -123,7 +120,7 @@ describe('要模型的那几块', () => {
   });
 
   it('配好之后不再提配置的事——那句话会变成噪音', () => {
-    render(<CapabilityPane capabilities={imageRow('p1')} models={MODELS} />);
+    render(<CapabilityPane capabilities={readerRow('p1')} models={MODELS} />);
 
     expect(document.querySelector('[data-capability-needs-config]')).toBeNull();
   });
@@ -133,19 +130,19 @@ describe('要模型的那几块', () => {
    * 明确进入配置后出现。
    */
   it('卡片展示当前配置摘要，进入配置前不展开下拉', () => {
-    render(<CapabilityPane capabilities={imageRow('p2')} models={MODELS} />);
+    render(<CapabilityPane capabilities={readerRow('p2')} models={MODELS} />);
 
     expect(document.querySelector('[data-capability-model-select]')).toBeNull();
     expect(
       document.querySelector('[data-capability-model-summary]')?.getAttribute('data-model-count'),
     ).toBe('1');
     expect(
-      document.querySelector('[data-capability-model-config="image-understanding"]'),
+      document.querySelector('[data-capability-model-config="document-reader"]'),
     ).not.toBeNull();
   });
 
   it('同一插件的多个模型槽集中在一个配置弹窗', async () => {
-    const row = imageRow(null)[0];
+    const row = readerRow(null)[0];
     if (row === undefined) {
       throw new Error('测试夹具缺少能力块');
     }
@@ -157,8 +154,8 @@ describe('要模型的那几块', () => {
             models: [
               ...(row.models ?? []),
               {
-                key: 'topos.image-secondary',
-                label: '备用图像模型',
+                key: 'acme.document-secondary',
+                label: '备用文档模型',
                 requirements: {
                   anyOf: [
                     {
@@ -179,7 +176,7 @@ describe('要模型的那几块', () => {
     );
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
 
     expect(document.querySelectorAll('[data-capability-model-dialog]')).toHaveLength(1);
@@ -188,11 +185,11 @@ describe('要模型的那几块', () => {
 
   it('迁移后的不兼容指派显示模型别名，但不重新进入可选列表', async () => {
     render(
-      <CapabilityPane capabilities={imageRow('p3')} models={MODELS} onSetModel={() => true} />,
+      <CapabilityPane capabilities={readerRow('p3')} models={MODELS} onSetModel={() => true} />,
     );
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
     const select = document.querySelector('[data-capability-model-select]') as Element;
     expect(select.querySelector('.ant-select-content')?.textContent).toContain('向量端点');
@@ -212,11 +209,11 @@ describe('要模型的那几块', () => {
   it('选择后等待保存，再把三样都报出去', async () => {
     const onSetModel = vi.fn(() => true);
     render(
-      <CapabilityPane capabilities={imageRow(null)} models={MODELS} onSetModel={onSetModel} />,
+      <CapabilityPane capabilities={readerRow(null)} models={MODELS} onSetModel={onSetModel} />,
     );
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
     await userEvent.click(
       document.querySelector('[data-capability-model-select] [role="combobox"]') as Element,
@@ -231,8 +228,8 @@ describe('要模型的那几块', () => {
     await userEvent.click(document.querySelector('[data-capability-model-save]') as Element);
 
     expect(onSetModel).toHaveBeenCalledWith(
-      'image-understanding',
-      'topos.image-understanding',
+      '@acme/plugin-document-reader',
+      'acme.document-reader',
       'p2',
     );
   });
@@ -240,11 +237,11 @@ describe('要模型的那几块', () => {
   it('保存失败时保留弹窗与草稿，允许用户直接重试', async () => {
     const onSetModel = vi.fn(async () => false);
     render(
-      <CapabilityPane capabilities={imageRow(null)} models={MODELS} onSetModel={onSetModel} />,
+      <CapabilityPane capabilities={readerRow(null)} models={MODELS} onSetModel={onSetModel} />,
     );
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
     await userEvent.click(
       document.querySelector('[data-capability-model-select] [role="combobox"]') as Element,
@@ -273,11 +270,11 @@ describe('要模型的那几块', () => {
     );
     const user = userEvent.setup();
     render(
-      <CapabilityPane capabilities={imageRow(null)} models={MODELS} onSetModel={onSetModel} />,
+      <CapabilityPane capabilities={readerRow(null)} models={MODELS} onSetModel={onSetModel} />,
     );
 
     await user.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
     await user.click(
       document.querySelector('[data-capability-model-select] [role="combobox"]') as Element,
@@ -303,10 +300,10 @@ describe('要模型的那几块', () => {
   });
 
   it('没有有效变更时保存不可用', async () => {
-    render(<CapabilityPane capabilities={imageRow(null)} models={[]} onSetModel={() => true} />);
+    render(<CapabilityPane capabilities={readerRow(null)} models={[]} onSetModel={() => true} />);
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
 
     expect(
@@ -317,11 +314,11 @@ describe('要模型的那几块', () => {
   it('取消模型配置不提交草稿', async () => {
     const onSetModel = vi.fn(() => true);
     render(
-      <CapabilityPane capabilities={imageRow(null)} models={MODELS} onSetModel={onSetModel} />,
+      <CapabilityPane capabilities={readerRow(null)} models={MODELS} onSetModel={onSetModel} />,
     );
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
     await userEvent.click(
       document.querySelector('[data-capability-model-select] [role="combobox"]') as Element,
@@ -339,11 +336,11 @@ describe('要模型的那几块', () => {
 
   it('下拉只列出满足该槽位用途与模态的模型', async () => {
     render(
-      <CapabilityPane capabilities={imageRow(null)} models={MODELS} onSetModel={() => true} />,
+      <CapabilityPane capabilities={readerRow(null)} models={MODELS} onSetModel={() => true} />,
     );
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
     await userEvent.click(
       document.querySelector('[data-capability-model-select] [role="combobox"]') as Element,
@@ -354,10 +351,10 @@ describe('要模型的那几块', () => {
 
   /** 不给回调时仍可查看当前指派，但不能保存。 */
   it('宿主没给写动作时允许查看，选择器停用且不提供保存', async () => {
-    render(<CapabilityPane capabilities={imageRow('p1')} models={MODELS} />);
+    render(<CapabilityPane capabilities={readerRow('p1')} models={MODELS} />);
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
     expect(
       document.querySelector('[data-capability-model-select] input')?.hasAttribute('disabled'),
@@ -371,8 +368,8 @@ describe('要模型的那几块', () => {
       <CapabilityPane
         capabilities={capabilityRowsOf([
           {
-            id: 'work',
-            packageName: '@topos/plugin-work',
+            id: 'fixture-foundation',
+            packageName: '@fixture/plugin-foundation',
             enabled: true,
             selfEnabled: true,
             requires: [],

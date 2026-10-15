@@ -139,6 +139,22 @@ describe('子代理驱动：专家决定边界', () => {
     expect(child.deploymentMode).toBe('read-only');
   });
 
+  it('owner 落点保留工作区受约束来源，不与平台缺省根混成同一种授权', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const landing = `${fixture.workspaceRoot}/out`;
+    const child = childAgentConfig(baseConfig(chattyTransport()), READ_ONLY_EXPERT, {
+      extraWritableRootsByMode: {
+        readOnly: [landing],
+        workspaceWrite: [landing, fixture.workspaceRoot],
+        workspaceRootIdentity: fixture.workspaceRoot,
+      },
+    });
+
+    expect(child.extraWritableRoots).toEqual([landing]);
+    expect(child.workspaceConstrainedWritableRoots).toEqual([landing]);
+    expect(child.workspaceConstrainedRootIdentity).toBe(fixture.workspaceRoot);
+  });
+
   it('工具面按专家白名单裁：不在名单里的工具一个都不给', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
     const tool = (name: string) => ({

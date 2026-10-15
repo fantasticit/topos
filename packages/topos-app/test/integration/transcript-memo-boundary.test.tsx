@@ -21,13 +21,13 @@ const counts = vi.hoisted(() => ({ surface: 0, processCards: 0, pane: 0 }));
  * 截断提示是转录外壳的直接子组件，没有自己的 `memo`：它渲染了几次，就是外壳渲染了几次。
  * 只数派生函数区分不出外壳那道 `memo` 在不在（派生另有一层记忆）。
  */
-vi.mock('@/features/library/index.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/features/library/index.js')>();
+vi.mock('@/shared/ui/FileTruncationNotice.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/shared/ui/FileTruncationNotice.js')>();
   return {
     ...actual,
-    LibraryTruncationNotice: (props: Parameters<typeof actual.LibraryTruncationNotice>[0]) => {
+    FileTruncationNotice: (props: Parameters<typeof actual.FileTruncationNotice>[0]) => {
       counts.pane += 1;
-      return actual.LibraryTruncationNotice(props);
+      return actual.FileTruncationNotice(props);
     },
   };
 });
@@ -66,7 +66,7 @@ const { applyFrame, emptyTranscript } =
 afterEach(cleanup);
 
 function frame(seq: number, event: Record<string, unknown>, runId = 'r1') {
-  return { v: 1, runId, seq, ts: seq, kind: 'event', event } as unknown as ServerFrame;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event } as unknown as ServerFrame;
 }
 
 const HISTORY = [

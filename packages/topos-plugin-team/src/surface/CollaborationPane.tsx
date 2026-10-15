@@ -1,7 +1,9 @@
 import { Alert, Button, Tabs } from 'antd';
 import { Cloud, Plus, Robot, UsersThree } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { SummonRef } from '@topos/core/protocol';
+import { EXPERT_PACKAGE_SUMMON_PROVIDER, type SummonRef } from '@topos/core/protocol';
+
+import { TEAM_SUMMON_PROVIDER } from '../browser.js';
 import type { AvatarRef } from '@topos/ui/agent.js';
 import type {
   AgentCatalogEntry,
@@ -12,7 +14,7 @@ import type {
 } from '@topos/ui/surface.js';
 
 import type { AgentProfile } from '../agent-profile.js';
-import { TeamCatalogView } from './CatalogViews.js';
+import { AgentCatalogView, TeamCatalogView, type CatalogAgent } from './CatalogViews.js';
 import { RemoteAgentDialog } from './AgentDialogs.js';
 import { AgentEditorView } from './AgentEditor.js';
 import { isRuntimeShadow } from './runtime-shadow.js';
@@ -57,8 +59,14 @@ export interface CollaborationTeam {
 export function teamEditable(team: {
   readonly removable?: true | undefined;
   readonly source?: 'package' | 'team-md' | undefined;
+  /** 宿主目录那张卡给的是提供方（召唤目录的 `provider`）：本插件自己的条目才改得动。 */
+  readonly provider?: string | undefined;
 }): boolean {
-  return team.removable === true && team.source !== 'package';
+  return (
+    team.removable === true &&
+    team.source !== 'package' &&
+    (team.provider === undefined || team.provider === TEAM_SUMMON_PROVIDER)
+  );
 }
 
 export interface CollaborationExpert {
@@ -137,15 +145,6 @@ export function CollaborationPane(props: {
   readonly agentIdentities?: readonly CollaborationAgentIdentity[] | undefined;
   readonly teams: readonly CollaborationTeam[];
   /**
-   * 「外部 Agent」那一档的配置面，**由宿主递进来**。
-   *
-   * 它住在宿主那一侧（`external.*` 那套端口在那儿），而这一屏是插件的——插件不许
-   * 反向引用宿主。于是照 `preview.seam` 那条样板办：这里只留一个位置，**缺省一个
-   * 都不接**，不接的结果是明确的降级而不是错误——那一档仍有「接入远程 Agent」，
-   * 照样做得成事。命令行宿主本来就不该有这一格。
-   */
-  readonly externalAgents?: ReactNode | undefined;
-  /**
    * **Agent 那一档的整片目录**，由宿主渲染（卡片网格 + 点开的详情弹窗）。
    *
    * **随应用提供的与本工作区自建的进同一片网格**（`topos-agent-modal-builders` D2）：
@@ -154,7 +153,8 @@ export function CollaborationPane(props: {
    *
    * **它是渲染函数**：改、删、以及「这一位是运行时的影子，不列」这三件只有这一屏
    * 知道的事要递回去（整段理由在 `@topos/ui` 的 `AgentCatalogSlot` 上）。
-   * **不给即那一档没有目录**——命令行宿主本来就没有 `summon.list`。
+   * **不给即由 owner 用已经取得的目录数据画列表**：隔离 iframe 不可能接收 React
+   * 渲染函数，命令行宿主也没有 `summon.list`，两者都必须是可见降级而不是空白。
    */
   readonly agentCatalog?: AgentCatalogSlot | undefined;
   /**
@@ -332,6 +332,26 @@ export function CollaborationPane(props: {
     [profiles],
   );
   const catalogAgentCount = builtins.length + listedProfiles.length;
+  const catalogAgents: readonly CatalogAgent[] = useMemo(() => {
+    const entries = [
+      ...builtins.map((item) => ({
+        id: item.id,
+        name: item.displayName ?? item.id,
+        description: item.description,
+        runtime: 'topos',
+        workspace: false,
+      })),
+      ...listedProfiles.map((item) => ({
+        id: item.id,
+        name: item.displayName,
+        description: item.description,
+        runtime: item.runtime.kind,
+        ...(item.runtime.kind === 'local-cli' ? { provider: item.runtime.provider } : {}),
+        workspace: true,
+      })),
+    ];
+    return [...new Map(entries.map((item) => [item.id, item])).values()];
+  }, [builtins, listedProfiles]);
   const saveTeam = async (draft: TeamDraft, avatar?: AvatarUpload) => {
     if (avatar === undefined) {
       await props.service.saveTeam(props.workspaceId, draft);
@@ -381,6 +401,10 @@ export function CollaborationPane(props: {
           void editTeam(team.id).catch(() => undefined);
         }
       : undefined;
+  const teamRemoveActionOf = (entry: TeamCatalogEntry): (() => Promise<void>) | undefined => {
+    const team = teams.find((item) => item.id === entry.id);
+    return team === undefined || !teamEditable(team) ? undefined : () => removeTeam(team);
+  };
   const removeTeam = async (team: CollaborationTeam) => {
     setError('');
     try {
@@ -446,6 +470,36 @@ export function CollaborationPane(props: {
       setRemote(true);
     }
   };
+  let renderedAgentCatalog: ReactNode;
+  if (props.agentCatalog === undefined) {
+    renderedAgentCatalog = (
+      <AgentCatalogView
+        agents={catalogAgents}
+        onEdit={(agent) => {
+          const profile = listedProfiles.find((item) => item.id === agent.id);
+          if (profile !== undefined) {
+            setEditingAgent(profile);
+            setBuilder('agent');
+          }
+        }}
+        onDelete={async (agent) => {
+          const profile = listedProfiles.find((item) => item.id === agent.id);
+          if (profile !== undefined) {
+            await removeAgent(profile);
+          }
+        }}
+      />
+    );
+  } else if (!loaded) {
+    renderedAgentCatalog = null;
+  } else {
+    renderedAgentCatalog = props.agentCatalog({
+      omits: (agent) => shadowIds.has(agent.id),
+      editActionOf: agentEditActionOf,
+      removeActionOf: agentRemoveActionOf,
+      revision,
+    });
+  }
 
   return (
     <section className={styles.workbench} data-view="agent-collaboration">
@@ -514,20 +568,14 @@ export function CollaborationPane(props: {
                  * 同一位（宿主的清单本来就把自建档案一起摆出来）还会在一屏上出现两次。
                  *
                  * **两类仍然分得出来，靠的是操作入口在不在场**，不靠一个组头：
-                 * 随应用提供的那些正文住在包里、`agent.save` 只写 `<ws>/agents/`，
+                 * 随应用提供的那些正文住在包里、`team.agents.save` 只写 `<ws>/agents/`，
                  * 改不动也删不掉，于是 `editActionOf` / `removeActionOf` 对它们回
                  * `undefined`，那张卡上不摆这两枚。
                  *
-                 * **宿主不给即这一档没有目录**——命令行宿主本来就没有 `summon.list`。
+                 * **宿主不给即 owner 自己画列表**：独立 surface 的 iframe 不可能接收
+                 * React 渲染函数；数量与正文必须来自同一份可序列化目录。
                  */}
-                {!loaded
-                  ? null
-                  : props.agentCatalog?.({
-                      omits: (agent) => shadowIds.has(agent.id),
-                      editActionOf: agentEditActionOf,
-                      removeActionOf: agentRemoveActionOf,
-                      revision,
-                    })}
+                {renderedAgentCatalog}
               </section>
             ),
           },
@@ -542,12 +590,27 @@ export function CollaborationPane(props: {
                 agents={agents}
                 {...(props.teamCatalog === undefined
                   ? {}
-                  : { catalog: props.teamCatalog({ editActionOf, revision }) })}
+                  : {
+                      catalog: props.teamCatalog({
+                        editActionOf,
+                        removeActionOf: teamRemoveActionOf,
+                        revision,
+                      }),
+                    })}
                 {...(props.onSummonTask === undefined
                   ? {}
                   : {
                       onStart: (team: CollaborationTeam) => {
-                        props.onSummonTask?.({ kind: 'team', id: team.id }, '');
+                        props.onSummonTask?.(
+                          {
+                            provider:
+                              team.source === 'package'
+                                ? EXPERT_PACKAGE_SUMMON_PROVIDER
+                                : TEAM_SUMMON_PROVIDER,
+                            id: team.id,
+                          },
+                          '',
+                        );
                       },
                     })}
                 onEdit={(team) => editTeam(team.id)}
@@ -560,14 +623,7 @@ export function CollaborationPane(props: {
             label: <TabLabel tab="external" icon={Cloud} label="Agent 运行时" />,
             children: (
               <div className={styles.view} data-collaboration-view="external">
-                {/*
-                 * **这一档的正文只剩宿主那份配置面**：它管的是已经装在这台机器上的
-                 * 命令行 Agent（Claude Code / Codex 一类），那是用户来这一档最常办的事。
-                 * 接一个新的远程服务是一次性动作，收进标题右边那枚按钮打开的弹窗
-                 * （`topos-agent-squad-ux` UX-04）。**宿主不给即正文整块不出现**，
-                 * 不摆一句「暂无」——那一档仍有接入远程这条路，不是一处缺陷。
-                 */}
-                {props.externalAgents}
+                {/* 本机运行时的档案页由提供它的插件自己出页面（design §23.15 裁定 ③），这一档只剩接入远程。 */}
                 {teamEnabled ? (
                   <RemoteAgentDialog
                     open={remote}

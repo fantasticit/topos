@@ -1,0 +1,40 @@
+.frame,
+.embedded,
+.state {
+  width: 100%;
+  min-height: 100%;
+  border: 0;
+}
+
+.frame {
+  display: block;
+  background: transparent;
+}
+
+.embedded {
+  display: block;
+  min-height: 0;
+  background: transparent;
+}
+
+.state {
+  display: grid;
+  place-items: center;
+  padding: var(--space-page-inline);
+  color: hsl(var(--subtle));
+}
+
+.state p {
+  max-width: 42rem;
+  margin: 0;
+  text-align: center;
+}
+
+.state > div {
+  display: grid;
+  justify-items: center;
+}
+
+.stateAction {
+  margin-top: 12px;
+}

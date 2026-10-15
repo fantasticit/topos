@@ -53,7 +53,20 @@ beforeAll(async () => {
     configFile: false,
     plugins: [react()],
     resolve: { alias: { ...TEST_ALIAS } },
-    server: { host: '127.0.0.1', port: 0 },
+    /*
+     * 插件浮层的界面跑在 sandbox iframe 里（不透明来源），它取模块脚本要放开跨源；
+     * 与 `composer-popover.browser.test.ts` 同一条理由。
+     */
+    server: { host: '127.0.0.1', port: 0, cors: { origin: '*' } },
+    /*
+     * **依赖按开发态预构建，不按 `test`。** vitest 把 `NODE_ENV` 设成 `test`，Vite 照着它
+     * 预构建依赖，`@rc-component/util` 的 `useId` 于是对每个实例都返回同一个 `test-id`；
+     * 浮层的 Esc 栈按这个 id 去重，常驻的插件浮层（`forceRender`）一挂上，后开的气泡就再也
+     * 进不了栈、按 Esc 收不起来——真机上不存在这回事。缓存目录单开，免得与别的浏览器用例
+     * 那份 `test` 态预构建来回覆盖。
+     */
+    cacheDir: path.join(root, 'node_modules/.vite-chrome-alignment'),
+    optimizeDeps: { esbuildOptions: { define: { 'process.env.NODE_ENV': '"development"' } } },
   });
   await server.listen();
   baseUrl = server.resolvedUrls?.local[0] ?? '';
@@ -66,10 +79,10 @@ afterAll(async () => {
 });
 
 /** 整壳验收台。等到输入坞出现为止——那是"这一页真的装配完了"的第一个可见事实。 */
-async function openShell(): Promise<Page> {
+async function openShell(query = ''): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(20_000);
-  await page.goto(`${baseUrl}app.html`);
+  await page.goto(`${baseUrl}app.html${query}`);
   await page.locator('[data-composer-dock]').waitFor();
   return page;
 }
@@ -100,6 +113,32 @@ async function surfaceOf(page: Page, selector: string) {
       background: s.backgroundColor,
     };
   });
+}
+
+/**
+ * 页面上此刻真露着的气泡：没有 `-hidden`，且计算样式不是 `display: none`。等到恰好一张
+ * 露出来，给它打上 `data-shown-now`（其余的摘掉），之后的选择器只量这一张。
+ */
+async function markShownPopover(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const visible = [...document.querySelectorAll('.ant-popover')].filter(
+      (el) =>
+        !el.classList.contains('ant-popover-hidden') && getComputedStyle(el).display !== 'none',
+    );
+    for (const el of document.querySelectorAll('.ant-popover')) {
+      el.toggleAttribute('data-shown-now', visible.includes(el));
+    }
+    return visible.length === 1;
+  });
+}
+
+async function waitNoPopoverShown(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('.ant-popover')].every(
+      (el) =>
+        el.classList.contains('ant-popover-hidden') || getComputedStyle(el).display === 'none',
+    ),
+  );
 }
 
 /**
@@ -535,39 +574,43 @@ describe('浮层与分栏的几何', () => {
    */
   it('文件条目在宽容器并排、窄容器单列，长名称不侵占动作区', async () => {
     const page = await openShell();
-    await page.locator('[data-artifact-files]').waitFor();
+    const files = page.locator('[data-artifact-files]');
+    await files.waitFor();
     const wide = await fileCardFrames(page);
     expect(wide.cards.length).toBeGreaterThanOrEqual(2);
     expect(Math.abs((wide.cards[0]?.y ?? 0) - (wide.cards[1]?.y ?? 0))).toBeLessThanOrEqual(1);
 
-    await page.addStyleTag({
-      content: '[data-artifact-files] { width: 620px !important; }',
-    });
-    await page.waitForFunction(() => {
-      const cards = Array.from(
-        document.querySelectorAll<HTMLElement>('[data-artifact-files] [data-inline-file]'),
+    /*
+     * Vite 在依赖重新优化后会重载页面。过去先注入 `<style>`、等到单列，再分四次读取
+     * 矩形；重载恰好落在两步之间时，注入样式已经消失，后半段量到的是新页面的宽态。
+     * 在同一次页面求值里设宽并强制布局，快照对应同一份 document，既不靠 sleep，也不
+     * 会把一次重载前后的几何拼在一起。
+     */
+    const narrow = await files.evaluate((element) => {
+      const container = element as HTMLElement;
+      container.style.setProperty('width', '620px', 'important');
+      const [first, second] = Array.from(
+        container.querySelectorAll<HTMLElement>('[data-inline-file]'),
       );
-      if (cards.length < 2) {
-        return false;
+      const copy = container.querySelector<HTMLElement>('[data-artifact-file-copy]');
+      const actions = container.querySelector<HTMLElement>('[data-inline-file-actions]');
+      if (first === undefined || second === undefined || copy === null || actions === null) {
+        return null;
       }
-      const first = cards[0]?.getBoundingClientRect();
-      const second = cards[1]?.getBoundingClientRect();
-      return (
-        first !== undefined &&
-        second !== undefined &&
-        Math.abs(first.x - second.x) <= 1 &&
-        second.y > first.y + first.height
-      );
+      const rect = (node: HTMLElement) => {
+        const value = node.getBoundingClientRect();
+        return { x: value.x, y: value.y, width: value.width, height: value.height };
+      };
+      return { first: rect(first), second: rect(second), copy: rect(copy), actions: rect(actions) };
     });
-    const narrow = await fileCardFrames(page);
-    const [first, second] = narrow.cards;
-    expect(Math.abs((first?.x ?? 0) - (second?.x ?? 0))).toBeLessThanOrEqual(1);
-    expect(second?.y ?? 0).toBeGreaterThan((first?.y ?? 0) + (first?.height ?? 0));
-    // 读不到文案或动作区时下面那条会空转成 0 <= 0，先钉住二者都在。
-    expect(narrow.copy).not.toBeNull();
-    expect(narrow.actions).not.toBeNull();
-    expect((narrow.copy?.x ?? 0) + (narrow.copy?.width ?? 0)).toBeLessThanOrEqual(
-      narrow.actions?.x ?? 0,
+    // 读不到卡片、文案或动作区时下面几条会空转成 0 <= 0，先钉住它们都在。
+    expect(narrow).not.toBeNull();
+    expect(Math.abs((narrow?.first.x ?? 0) - (narrow?.second.x ?? 0))).toBeLessThanOrEqual(1);
+    expect(narrow?.second.y ?? 0).toBeGreaterThan(
+      (narrow?.first.y ?? 0) + (narrow?.first.height ?? 0),
+    );
+    expect((narrow?.copy.x ?? 0) + (narrow?.copy.width ?? 0)).toBeLessThanOrEqual(
+      narrow?.actions.x ?? 0,
     );
     await page.close();
   }, 180_000);
@@ -622,8 +665,13 @@ describe('浮层与分栏的几何', () => {
    * 那一格是 `antd-theme.ts` 里按组件族各自定的（下拉与气泡同为一档，模型面板走
    * `--radius-panel`），属于已归档的取舍，不是这次要治的不一致。
    */
-  it('上下文用量与发送方式两个气泡，边与影跟模型面板同一档', async () => {
-    const page = await openShell();
+  /*
+   * 第一个气泡是**插件的输入框工具条浮层**（`composer-addon` 槽、`popover` 布局）。平台包里
+   * 不认任何官方插件，所以这一页挂的是 `?composerAddon=1` 那个合成插件
+   * （`gallery/composer-addon-preview.ts`），入口走通用的 `[data-composer-addon-trigger]`。
+   */
+  it('插件工具条浮层与发送方式两个气泡，边与影跟模型面板同一档', async () => {
+    const page = await openShell('?composerAddon=1');
     await page.locator('[data-composer-model]').click();
     await page.locator('[data-model-menu]').waitFor();
     const reference = await surfaceOf(page, '[data-model-menu]');
@@ -633,11 +681,13 @@ describe('浮层与分栏的几何', () => {
     /*
      * **只量此刻露着的那一个。** antd 关掉气泡只是给根节点加一格 `-hidden` 并不卸载，
      * 于是第二轮时页面上有两张面——不筛掉上一张，量到的是一个已经不在屏幕上的东西。
+     * 插件浮层更甚：它 `forceRender`，**从没打开过时**根上连 `-hidden` 都没有，只是
+     * `display: none`，所以判据是计算样式，不是类名。
      */
-    const shown = '.ant-popover:not(.ant-popover-hidden)';
-    for (const trigger of ['[data-context-usage-trigger]', '[data-composer-shortcut]']) {
+    const shown = '.ant-popover[data-shown-now]';
+    for (const trigger of ['[data-composer-addon-trigger]', '[data-composer-shortcut]']) {
       await page.locator(trigger).click();
-      await page.locator(`${shown} .ant-popover-container`).waitFor();
+      await markShownPopover(page);
       const surface = await surfaceOf(page, `${shown} .ant-popover-container`);
       expect(surface.borderWidth).toBe(reference.borderWidth);
       expect(surface.borderStyle).toBe(reference.borderStyle);
@@ -650,12 +700,60 @@ describe('浮层与分栏的几何', () => {
        */
       const rootFilter = await page.$eval(shown, (el) => getComputedStyle(el).filter);
       expect(rootFilter).toBe('none');
+      // 焦点在触发钮上按 Esc：气泡收起，焦点留在（回到）触发钮。
       await page.keyboard.press('Escape');
-      await page.waitForFunction(
-        (selector: string) => document.querySelector(selector) === null,
-        shown,
-      );
+      await waitNoPopoverShown(page);
+      expect(await page.$eval(trigger, (el) => el === document.activeElement)).toBe(true);
     }
+    await page.close();
+  }, 180_000);
+
+  /*
+   * 焦点在插件界面（iframe）里时，按键到不了 App 的文档，antd 那一路 Esc 收不到。
+   * 收起靠 ui-api 客户端统一转发的 `surface.dismiss`，经这次会话的独占端口到 App。
+   */
+  it('焦点在插件浮层的界面里按 Esc，浮层收起、焦点回到触发钮', async () => {
+    const page = await openShell('?composerAddon=1');
+    const trigger = page.locator('[data-composer-addon-trigger]');
+    await trigger.locator('[data-addon-progress]').waitFor();
+    await trigger.click();
+    await markShownPopover(page);
+    const action = page
+      .frameLocator('[data-composer-popover] iframe')
+      .locator('[data-addon-surface-action]');
+    await action.focus();
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('IFRAME');
+    await page.keyboard.press('Escape');
+    await waitNoPopoverShown(page);
+    expect(await trigger.evaluate((el) => el === document.activeElement)).toBe(true);
+    expect(await trigger.getAttribute('aria-expanded')).toBe('false');
+    await page.close();
+  }, 180_000);
+
+  /*
+   * 界面自己开着一层（照 antd 对话框：`window` 上的监听 + `stopPropagation` 认领）时，
+   * 第一下 Esc 只收那一层、浮层不动；第二下才收浮层。
+   */
+  it('插件界面自己开着一层时，Esc 一次只收最内层', async () => {
+    const page = await openShell('?composerAddon=1');
+    const trigger = page.locator('[data-composer-addon-trigger]');
+    await trigger.locator('[data-addon-progress]').waitFor();
+    await trigger.click();
+    await markShownPopover(page);
+    const frame = page.frameLocator('[data-composer-popover] iframe');
+    await frame.locator('[data-addon-surface-action]').click();
+    await frame.locator('[data-addon-surface-layer]').waitFor();
+
+    await page.keyboard.press('Escape');
+    await frame.locator('[data-addon-surface-layer]').waitFor({ state: 'hidden' });
+    // 经同一端口的一次上报作栅栏：它到了，之前若有收起请求也已处理完。
+    await frame.locator('[data-addon-surface-ping]').click();
+    await trigger.locator('[data-addon-progress="50"]').waitFor();
+    expect(await trigger.getAttribute('aria-expanded')).toBe('true');
+
+    await page.keyboard.press('Escape');
+    await waitNoPopoverShown(page);
+    expect(await trigger.evaluate((el) => el === document.activeElement)).toBe(true);
     await page.close();
   }, 180_000);
 });

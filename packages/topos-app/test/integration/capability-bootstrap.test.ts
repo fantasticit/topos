@@ -1,5 +1,5 @@
 /**
- * Wire：**首轮拉取真的问了一次能力块。**
+ * Wire：**首轮拉取真的问了一次插件开关表**（`plugin.list` 的启用栏）。
  *
  * 不问的后果没有任何现象——插件页上那一组永远是空的，而用户只会以为这台机器上
  * 没有那八块能力。它与插件表同为进程级，因此在同一层拉一次。
@@ -11,10 +11,21 @@ import type { LiveAction } from '@/app/composition/live-state.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 
 import { createFakeHost } from '../fake-host.js';
+import { pluginListWireOf } from '../plugin-list-wire.js';
 
 const ROWS = [
-  { id: 'work', packageName: '@topos/plugin-work', enabled: true, selfEnabled: true },
-  { id: 'memory', packageName: '@topos/plugin-memory', enabled: true, selfEnabled: true },
+  {
+    id: 'fixture-foundation',
+    packageName: '@fixture/plugin-foundation',
+    enabled: true,
+    selfEnabled: true,
+  },
+  {
+    id: 'fixture-secondary',
+    packageName: '@fixture/plugin-secondary',
+    enabled: true,
+    selfEnabled: true,
+  },
 ];
 
 function hostWithCapabilities(): ReturnType<typeof createFakeHost> {
@@ -22,16 +33,16 @@ function hostWithCapabilities(): ReturnType<typeof createFakeHost> {
   const inner = host.call.bind(host);
   host.call = async (method: string, params?: Record<string, unknown>) => {
     await inner(method, params);
-    if (method === 'capability.list') {
-      return ROWS;
+    if (method === 'plugin.list') {
+      return pluginListWireOf(ROWS);
     }
     return inner(method, params);
   };
   return host;
 }
 
-describe('首轮拉取带上能力块', () => {
-  it('问过 capability.list，并把结果灌进状态', async () => {
+describe('首轮拉取带上插件开关表', () => {
+  it('问过 plugin.list，并把启用栏灌进状态', async () => {
     const host = hostWithCapabilities();
     const seen: CapabilityRow[] = [];
 
@@ -41,8 +52,8 @@ describe('首轮拉取带上能力块', () => {
       }
     });
 
-    expect(host.calls.some((call) => call.method === 'capability.list')).toBe(true);
-    expect(seen.map((one) => one.id)).toEqual(['work', 'memory']);
+    expect(host.calls.filter((call) => call.method === 'plugin.list')).toHaveLength(1);
+    expect(seen.map((one) => one.id)).toEqual(['fixture-foundation', 'fixture-secondary']);
   });
 
   /**
@@ -53,7 +64,7 @@ describe('首轮拉取带上能力块', () => {
     const host = createFakeHost();
     const inner = host.call.bind(host);
     host.call = async (method: string, params?: Record<string, unknown>) => {
-      if (method === 'capability.list') {
+      if (method === 'plugin.list') {
         throw new Error('Method not found');
       }
       return inner(method, params);

@@ -1,5 +1,5 @@
 /**
- * composer 点技能/专家/文件：正文节点，提交 token，不要外置 chip。
+ * composer 点专家/文件：正文节点，提交 token，不要外置 chip。
  */
 import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
+import { asFileEntries } from '@/../test/fixtures/file-entries';
 
 afterEach(() => {
   cleanup();
@@ -27,30 +28,6 @@ async function waitForComposerInput(): Promise<HTMLElement> {
 }
 
 describe('composer mention 节点', () => {
-  it('点技能插入节点，提交正文含 @skill{id}', async () => {
-    const user = userEvent.setup();
-    const onSend = vi.fn();
-    render(
-      <App
-        initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
-        assets={[{ kind: 'skill', id: 'research', workspaceId: 'w1' }]}
-        onSend={onSend}
-      />,
-    );
-    const input = await waitForComposerInput();
-    input.focus();
-    await user.keyboard('/');
-    await user.click(document.querySelector('[data-asset-id="research"]')!);
-    await waitFor(() => {
-      expect(
-        document.querySelector('[data-mention-kind="skill"][data-mention-id="research"]'),
-      ).not.toBeNull();
-    });
-    expect(document.querySelector('[data-skill-chip]')).toBeNull();
-    await user.click(document.querySelector('[data-composer-send="send"]')!);
-    expect(String(onSend.mock.calls[0]?.[0]?.text ?? '')).toContain('@skill{research}');
-  });
-
   it('点专家插入节点，提交含 @expert{id}', async () => {
     const user = userEvent.setup();
     const onSend = vi.fn();
@@ -63,7 +40,7 @@ describe('composer mention 节点', () => {
     );
     /*
      * **走斜杠那条路**：`+` 号里的专家档已撤（用户裁决，见
-     * `composer-team-removed.test.tsx`）。这条用例守的不是那个入口，是
+     * 斜杠分区那份移除用例）。这条用例守的不是那个入口，是
      * **`@expert{id}` 这个 mention 进不进得了消息**——那条语法一个字没变，
      * 只是现在从 `/` 里挑，或者直接打 `@`。
      */
@@ -91,7 +68,7 @@ describe('composer mention 节点', () => {
           route: 'launchpad',
           currentSessionId: 's1',
         }}
-        library={[
+        files={asFileEntries([
           {
             id: 'a1',
             name: 'here.bin',
@@ -112,7 +89,7 @@ describe('composer mention 节点', () => {
             mediaType: 'text/plain',
             sessionId: 's2',
           },
-        ]}
+        ])}
       />,
     );
     const input = await waitForComposerInput();
@@ -133,7 +110,7 @@ describe('composer mention 节点', () => {
           route: 'launchpad',
           currentSessionId: 's1',
         }}
-        library={[
+        files={asFileEntries([
           {
             id: 'a1',
             name: 'notes.bin',
@@ -144,7 +121,7 @@ describe('composer mention 节点', () => {
             mediaType: 'text/plain',
             sessionId: 's1',
           },
-        ]}
+        ])}
         onSend={onSend}
       />,
     );

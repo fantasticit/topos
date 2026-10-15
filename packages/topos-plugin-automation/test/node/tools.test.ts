@@ -248,6 +248,12 @@ describe('定时任务的四件工具', () => {
     const fx = await fixture();
 
     expect(fx.tools().map((tool) => tool.name)).toEqual([...AUTOMATION_TOOL_NAMES]);
+    expect(fx.tools().map((tool) => tool.uiPresentation)).toEqual([
+      { title: '新建定时任务', tone: 'rose', icon: 'hourglass' },
+      { title: '查看定时任务', tone: 'rose', icon: 'list-checks' },
+      { title: '修改定时任务', tone: 'rose', icon: 'square-pen' },
+      { title: '删除定时任务', tone: 'rose', icon: 'eraser' },
+    ]);
   });
 
   it('十二格逐格落盘：给全了，读回来的每一格都是给进去的那一格', async () => {
@@ -259,7 +265,7 @@ describe('定时任务的四件工具', () => {
       approvedMode: 'workspace-write',
       enabled: true,
       graceSeconds: 600,
-      summon: { kind: 'team', id: 'growth' },
+      summon: { provider: '@fixture/roster', id: 'growth' },
       modelProfileId: 'profile-a',
       effectiveRange: { fromDate: '2026-09-01', untilDate: '2026-12-31' },
     });
@@ -274,7 +280,7 @@ describe('定时任务的四件工具', () => {
         workspaceId: 'ws-1',
         prompt: MINIMAL.prompt,
         modelProfileId: 'profile-a',
-        summon: { kind: 'team', id: 'growth' },
+        summon: { provider: '@fixture/roster', id: 'growth' },
         approvedMode: 'workspace-write',
         timeZone: 'Asia/Shanghai',
         graceSeconds: 600,
@@ -832,7 +838,10 @@ describe('定时任务的四件工具', () => {
 
     it('把 summon 显式置空即取消召唤', async () => {
       const fx = await fixture();
-      await fx.call('automation_create', { ...MINIMAL, summon: { kind: 'team', id: 'growth' } });
+      await fx.call('automation_create', {
+        ...MINIMAL,
+        summon: { provider: '@fixture/roster', id: 'growth' },
+      });
 
       await fx.call('automation_update', { taskId: 'daily-digest', summon: null });
 
@@ -943,14 +952,14 @@ describe('嵌套那一格被写成了 JSON 文本', () => {
     const result = await fx.call('automation_create', {
       ...MINIMAL,
       taskId: 'nested-as-text',
-      summon: JSON.stringify({ kind: 'expert', id: 'analyst' }),
+      summon: JSON.stringify({ provider: 'expert-package', id: 'analyst' }),
       effectiveRange: JSON.stringify({ fromDate: '2026-09-01', untilDate: null }),
     });
     const stored = await fx.store.readTask('nested-as-text');
 
     expect(result.ok).toBe(true);
     expect({ summon: stored?.summon, range: stored?.effectiveRange }).toEqual({
-      summon: { kind: 'expert', id: 'analyst' },
+      summon: { provider: 'expert-package', id: 'analyst' },
       range: { fromDate: '2026-09-01', untilDate: null },
     });
   });

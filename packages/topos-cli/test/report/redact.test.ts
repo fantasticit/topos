@@ -173,13 +173,13 @@ describe('会话事件的登记表', () => {
       9,
       {
         type: 'extension',
-        extType: 'topos-memory.recalled',
+        extType: 'acme-notes.recalled',
         payload: { note: `顺手带了 ${FAKE_CREDENTIAL}`, count: 3 },
       },
       redactor,
     );
 
-    expect(applied.value?.event['extType']).toBe('topos-memory.recalled');
+    expect(applied.value?.event['extType']).toBe('acme-notes.recalled');
     // 载荷仍在（否则一份现场里这条事实整个消失），但凭证原值被抹掉了。
     expect(String(applied.value?.event['payload'])).toContain('count');
     expect(String(applied.value?.event['payload'])).not.toContain(FAKE_CREDENTIAL);
@@ -188,46 +188,11 @@ describe('会话事件的登记表', () => {
   it('`session.started` 的 cwd 不导出：绝对路径一律带着本机账户名', () => {
     const applied = redactSessionEvent(
       1,
-      { type: 'session.started', sessionId: 's1', cwd: '/Users/somebody/work' },
+      { type: 'session.started', sessionId: 's1', cwd: '/Users/somebody/code' },
       plain,
     );
 
     expect(applied.value?.event).toEqual({ type: 'session.started', sessionId: 's1' });
-  });
-
-  it('压缩起止事件登记在册，指令正文走文本脱敏', () => {
-    const started = redactSessionEvent(
-      2,
-      {
-        type: 'compaction.started',
-        compactionId: 'cmp-1',
-        lifecycleId: 'life-1',
-        candidateSeq: 10,
-        throughSeq: 12,
-        instruction: `用 ${FAKE_CREDENTIAL} 总结`,
-        audience: { runId: 'run-a' },
-      },
-      redactor,
-    );
-    const finished = redactSessionEvent(
-      3,
-      {
-        type: 'compaction.finished',
-        compactionId: 'cmp-1',
-        outcome: 'completed',
-        summarySeq: 4,
-      },
-      plain,
-    );
-
-    expect(started.value?.event['instruction']).not.toContain(FAKE_CREDENTIAL);
-    expect(String(started.value?.event['audience'])).toContain('run-a');
-    expect(finished.value?.event).toMatchObject({
-      type: 'compaction.finished',
-      compactionId: 'cmp-1',
-      outcome: 'completed',
-      summarySeq: 4,
-    });
   });
 
   it('工具入参降级成文本；工具结果的正文照样过脱敏', () => {
@@ -275,20 +240,14 @@ describe('会话事件的登记表', () => {
     expect(applied.value?.event['sections']).toEqual(['40-safety.md', 'code:registered']);
   });
 
-  it('字符串列表逐项过脱敏，非列表则丢弃', () => {
-    const kept = redactSessionEvent(
-      4,
-      { type: 'work.injected', text: '干活', workIds: ['w1', 'w2'] },
-      plain,
-    );
+  it('名字列表非列表则丢弃', () => {
     const broken = redactSessionEvent(
       5,
-      { type: 'work.injected', text: '干活', workIds: 'w1' } as unknown as SessionEvent,
+      { type: 'system.prompt', text: 'p', sections: 'a.md' } as unknown as SessionEvent,
       plain,
     );
 
-    expect(kept.value?.event['workIds']).toEqual(['w1', 'w2']);
-    expect(broken.value?.event).not.toHaveProperty('workIds');
+    expect(broken.value?.event).not.toHaveProperty('sections');
   });
 });
 

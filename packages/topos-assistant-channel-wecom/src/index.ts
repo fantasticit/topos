@@ -1,7 +1,4 @@
-import type {
-  ConnectorProvider,
-  ConnectorProviderRegistry,
-} from '@topos/plugin-assistant-channels';
+import type { ConnectorProvider } from '@topos/plugin-assistant-channels';
 import { createWecomAdapter } from './adapter.js';
 
 export { createWecomAdapter } from './adapter.js';
@@ -13,7 +10,3 @@ export const wecomProvider: ConnectorProvider = Object.freeze({
   definition,
   createAdapter: () => createWecomAdapter(),
 });
-
-export function activate(registry: ConnectorProviderRegistry): void {
-  registry.addConnectorProvider(wecomProvider);
-}

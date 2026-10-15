@@ -1,7 +1,7 @@
 /**
  * **主题清单读失败，不许把清单清空，也不许一个字都不说。**
  *
- * 症状很具体：`desktop.skin.list` 那一次 RPC 瞬时失败（宿主正在重启、管道刚断），
+ * 症状很具体：`appearance.theme-packs` 那一次 RPC 瞬时失败（宿主正在重启、管道刚断），
  * 而调用处把它 `.catch(() => [])` 掉了——空数组一路走到 `dispatch({type:'skins'})`，
  * 选择器里所有用户主题当场消失，只剩正用着的那一张（`mergeSkins` 保住的）。
  * 界面上没有任何提示，也没有第二次机会：`adoptAppearance` 是**推送**触发的，
@@ -19,7 +19,7 @@ import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
 import { adoptAppearance } from '@/features/preferences/data/appearance-sync.js';
 
-import { createFakeHost } from '../fake-host.js';
+import { createAppearanceFakeHost } from '../fake-host.js';
 
 const OCEAN = {
   schemaVersion: 1,
@@ -40,8 +40,8 @@ const SAND = {
 };
 
 /** 一台盘上有两套主题的机器；`listBroken` 一翻，`skin.list` 就开始失败。 */
-function listableHost(flags: { listBroken: boolean }): ReturnType<typeof createFakeHost> {
-  const host = createFakeHost();
+function listableHost(flags: { listBroken: boolean }): ReturnType<typeof createAppearanceFakeHost> {
+  const host = createAppearanceFakeHost();
   const original = host.call.bind(host);
   host.call = async (method, params) => {
     if (method === 'desktop.settings') {
@@ -58,13 +58,13 @@ function listableHost(flags: { listBroken: boolean }): ReturnType<typeof createF
         ],
       };
     }
-    if (method === 'desktop.skin.list') {
+    if (method === 'appearance.theme-packs') {
       if (flags.listBroken) {
         throw new Error('宿主通道已断开。');
       }
       return [OCEAN, SAND];
     }
-    if (method === 'desktop.remember-appearance' || method === 'desktop.skin.save') {
+    if (method === 'desktop.remember-appearance') {
       return {};
     }
     return original(method, params);
@@ -113,29 +113,5 @@ describe('主题清单读不出来', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-host-error]')).not.toBeNull();
     });
-  });
-
-  it('推送时清单读失败：选择器里的主题一个没少，界面上出现错误出口', async () => {
-    const flags = { listBroken: false };
-    const host = listableHost(flags);
-
-    render(
-      <App
-        bridge={host}
-        initial={{ ...initialState(), overlay: 'settings', settingsPane: 'appearance' }}
-      />,
-    );
-    await waitFor(() => {
-      expect(document.querySelectorAll('[data-skin-option]').length).toBeGreaterThanOrEqual(2);
-    });
-    const before = document.querySelectorAll('[data-skin-option]').length;
-
-    flags.listBroken = true;
-    host.emit({ type: 'desktop', change: 'appearance' });
-
-    await waitFor(() => {
-      expect(document.querySelector('[data-host-error]')).not.toBeNull();
-    });
-    expect(document.querySelectorAll('[data-skin-option]').length).toBe(before);
   });
 });

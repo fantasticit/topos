@@ -2,7 +2,7 @@
  * 转录行的两个共享小工具。**从 `transcript-model.ts` 分出来**：那份文件到了有效行
  * 上限，而这两个函数与"哪一类事件投影成什么行"无关——它们只是按标识合并与取数组。
  */
-import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
+import { type GuiRow } from './transcript-types.js';
 
 /**
  * 新建一行，**插在它自己那一轮最后一行的后面**，不是转录末尾。
@@ -23,7 +23,7 @@ import { type GuiRow } from '@/features/conversation/model/transcript/transcript
  *
  * **实时看不出来**，因为用户消息到达的那一刻它本来就在末尾，两种落点重合。
  * 会话重放里必然现形：`session/replay.ts` 整段重放只发一条 `run.started`，
- * 用户说的每一句都共享同一个 `replay-<sessionId>`；而外部 Agent 的回复被
+ * 用户说的每一句都共享同一个 `replay-<sessionId>`；而另一位发言者的回复被
  * `conversation-replay.ts` 换成了各自的 `instructionId`（那是为了两个 Agent 并发时
  * 帧交错落盘仍分得开）。两种标识一交错，每一句新提问都被 `afterLastOf` 拽回上一句
  * 提问的屁股后面——**所有提问挤在最前面，所有回答塞在最后**。

@@ -1,19 +1,8 @@
 /**
  * 知识库贡献的斜杠命令：**`/wiki <资料或想法>`**。
  *
- * ## 为什么这里是一份"声明"，而不是一次 `addSlashCommand`
- *
- * `KernelPluginRegistry.addSlashCommand` 是**三方 `.mjs` 插件**的注册面：那批包在运行期
- * 被 `import()` 进来，注册面是它们唯一能说话的地方。`@topos/plugin-wiki` 不是那种包——
- * 它是仓内的编译期能力块，由组合根直接 `import` 并装配，**根本不经过那条路**。
- * 硬凑一个 `addSlashCommand` 的写法要么得给本包编一个假的插件目录，要么得让组合根
- * 反过来去调一个注册面——两条都是为了让字面对上而把结构弄拧。
- *
- * 真正的接缝在**再下游一层**：`resolvePluginCommands` 吃的是 `PluginCommandSource[]`
- * （`{ pluginId, commands }`），而三方插件那份也只是被两个组合根**转成**这个形状之后
- * 才喂进去的（命令行的 `pluginCommandSourcesOf`、桌面端的 `sourcesOf`）。所以本包
- * 交出的就是同一个形状的一份来源，与三方那份并排进同一张表、过同一套撞名裁决
- * （撞上三方同名命令时两边都不装，那正是那条裁决要买的东西）。
+ * 插件入口把这份声明登记为标准 `app-action`。宿主只把通用贡献表投影成
+ * `PluginCommandSource[]`，不 import 本包，也不认识这条命令的名字。
  *
  * ## 校验、展开、裁决一个都不在这里
  *
@@ -77,12 +66,7 @@ export const WIKI_COMMANDS: readonly PluginCommand[] = Object.freeze([
 ]);
 
 /**
- * 交给组合根的那一份来源。**与三方插件那份同一个形状**，因此两边并排进
- * `resolvePluginCommands` 的 `sources`，撞名裁决一视同仁。
- *
- * 写成函数而不是导出常量：两个组合根拿到的是同一个冻结对象没有坏处，但函数这一层
- * 让"这是一次贡献"在装配点上有个动作，与 `wikiToolExtension()` / `wikiPromptDir()`
- * 同形态——本包对外的四件事因此长得一样，漏接哪一件在装配点上都看得出来。
+ * 标准应用动作贡献的值。通用投影器把它与其他插件的声明一起交给核心撞名裁决器。
  */
 export function wikiCommandSource(): PluginCommandSource {
   return Object.freeze({ pluginId: WIKI_PLUGIN_ID, commands: WIKI_COMMANDS });

@@ -188,6 +188,7 @@ export async function publishReleaseCache(
     await Promise.all([
       cloneFile(sourcePaths.mainExecutable, temporaryPaths.mainExecutable),
       cloneFile(sourcePaths.hostExecutable, temporaryPaths.hostExecutable),
+      cloneTree(sourcePaths.pluginCatalog, temporaryPaths.pluginCatalog),
       cloneTree(sourcePaths.sidecar, temporaryPaths.sidecar),
     ]);
     const outputHash = await outputFingerprint(temporaryPaths);

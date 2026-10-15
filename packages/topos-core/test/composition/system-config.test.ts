@@ -8,8 +8,8 @@
  *
  * ## 里面放什么
  *
- * **模型数组 + 工作空间登记**，两样都是"这台机器上有什么"这类事实。技能与专家不在
- * 里面：它们的正文是 markdown 与 JSON 文件，靠目录扫描发现（`~/.topos/skills/` 等），
+ * **模型数组 + 工作空间登记**，两样都是"这台机器上有什么"这类事实。外部资产与专家不在
+ * 里面：它们的正文是 markdown 与 JSON 文件，靠各自所有者扫描目录发现，
  * 往配置里再抄一份清单只会多一处会过期的真相。
  *
  * ## 工作空间登记为什么必须有
@@ -87,7 +87,7 @@ describe('系统配置的落点', () => {
           /*
            * 读回来会补上它（`modelsOf` 是显式重建对象）：没有任何能力指派过模型时
            * 就是一张空表。这一行不在，`modelsOf` 漏列一行也不会红——而漏列的现象是
-           * 用户配好的图像理解 / 图像生成模型重启之后没了。
+           * 用户配好的扩展模型指派重启之后没了。
            */
           bindings: {},
           channels: [
@@ -151,18 +151,18 @@ describe('系统配置的落点', () => {
           models: { currentId: null, bindings: {}, profiles: [], secrets: {} },
           workspaces: [],
           extensions: {
-            'topos.mcp': {
+            'fixture.extension': {
               version: 1,
-              servers: [{ id: 'local-tools', enabled: false }],
+              entries: [{ id: 'local-tools', enabled: false }],
             },
           },
         }),
       );
 
       expect((await readSystemConfig(runtime.docs)).extensions).toEqual({
-        'topos.mcp': {
+        'fixture.extension': {
           version: 1,
-          servers: [{ id: 'local-tools', enabled: false }],
+          entries: [{ id: 'local-tools', enabled: false }],
         },
       });
     } finally {
@@ -241,14 +241,14 @@ describe('系统配置的落点', () => {
                 auth: 'none',
               },
             ],
-            profiles: ['chat', 'embedding', 'image-generation'].map((purpose) => ({
+            profiles: ['chat', 'embedding', 'acme.render'].map((purpose) => ({
               id: purpose,
               channelId: 'local',
               displayName: purpose,
               remoteModelId: purpose,
               purpose,
               inputModalities: ['text'],
-              outputModalities: purpose === 'image-generation' ? ['image'] : ['text'],
+              outputModalities: purpose === 'acme.render' ? ['image'] : ['text'],
               fillUsage: [],
             })),
             channelSecrets: {},
@@ -262,7 +262,7 @@ describe('系统配置的落点', () => {
       expect(config.models.profiles.map((profile) => profile.defaults)).toEqual([
         { purpose: 'chat' },
         { purpose: 'embedding' },
-        { purpose: 'image-generation' },
+        { purpose: 'acme.render' },
       ]);
     } finally {
       runtime.dispose();

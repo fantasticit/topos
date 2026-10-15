@@ -15,7 +15,7 @@
  *
  * 悬停用 `pointerEnter`：antd 的浮层认这个事件，而 `mouseOver` 在 jsdom 里不触发它。
  */
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -61,7 +61,7 @@ describe('折起来的侧栏', () => {
     expect(view.container.querySelector('[data-collapsed-tasks]')).not.toBeNull();
   });
 
-  it('插件入口与常规入口一样在悬停时显示即时名称提示', async () => {
+  it('折叠时缺省插件入口仍可从更多菜单到达', async () => {
     const user = userEvent.setup();
     const state = {
       ...initialState(),
@@ -71,19 +71,16 @@ describe('折起来的侧栏', () => {
     };
     const view = render(
       <AppSidebar
-        additionalNav={[{ id: 'automation', title: '定时任务', icon: <span> A </span> }]}
+        additionalNav={[{ id: 'fixture-planner', title: '计划管理', icon: <span> P </span> }]}
         state={state}
         dispatch={() => undefined}
         workspaces={[{ id: 'ws', name: '测试' }]}
       />,
     );
 
-    await user.hover(view.container.querySelector('[data-nav-route="automation"]') as Element);
-
-    expect(await screen.findByRole('tooltip', { name: '定时任务' })).toBeTruthy();
-    expect(
-      view.container.querySelector('[data-nav-group="plugins"]')?.getAttribute('data-collapsed'),
-    ).toBe('true');
+    expect(view.container.querySelector('[data-nav-route="fixture-planner"]')).toBeNull();
+    await user.click(view.container.querySelector('[data-nav-more]') as Element);
+    expect(document.querySelector('[data-nav-route="fixture-planner"]')).not.toBeNull();
   });
 
   /** 展开时不摆：那一栏本来就有完整列表，再来一枚图标只是重复。 */

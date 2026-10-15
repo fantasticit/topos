@@ -81,7 +81,11 @@ const ESCALATION: WorkAssigneeContribution = {
 };
 
 function createToolWith(assignees: readonly WorkAssigneeContribution[]): Tool {
-  const [create] = createWorkTools({ store: NEVER_TOUCHED, assignees });
+  const [create] = createWorkTools({
+    store: NEVER_TOUCHED,
+    assignees,
+    registeredAssignees: ['job'],
+  });
   return create as Tool;
 }
 

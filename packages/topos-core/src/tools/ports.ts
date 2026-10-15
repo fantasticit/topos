@@ -25,7 +25,7 @@ export interface WorkspaceFs {
    * 的缺省行为一致，理由见 `store/text.ts`。
    *
    * 立论落在**现存的消费者**上：本方法交出去的字符串会直接进模型的上下文
-   * （`@topos/plugin-skill` 读技能正文、`@topos/plugin-wiki` 巡检知识库正文），
+   * （例如插件读取自己的正文资产或工作区资料），
    * 而模型看到的同一份文件不该因为它经哪个工具读进来而多出一个不可见字符。
    *
    * **`Edit` 不走这里**，它要的比"正文"多一样——原文件开头有没有那个标记，好在整份
@@ -144,8 +144,4 @@ export interface ProcessRunner {
   run(request: ProcessRunRequest): Promise<ProcessRunResult>;
 }
 
-/*
- * **`SkillSource` 搬去了 `@topos/plugin-skill`**（那里的 `ports.ts`）。
- * 技能是一块能力，不是运行时的地基：core 既不再有 `Skill` 这个工具，
- * 也不再有 `WorkspaceContext.skills` 这个字段，端口留在这里就成了一个没有消费者的类型。
- */
+/* 可复用指令资产是一块能力，不是运行时地基；来源端口由能力所有者定义。 */

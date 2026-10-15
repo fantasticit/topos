@@ -10,7 +10,7 @@
  *
  *  1. `desktop-host` 是代码里的键，不是产品词汇（`rules/user-facing-copy.md` 禁令一）；
  *  2. **daemon 化之后它还是句假话**——握着锁的不再是"桌面端的 sidecar"，
- *     而是一个后台服务（`topos-automation` design §2.2 与退役清单 §十）。
+ *     而是一个后台服务。
  *
  * ## 断言的是结构，不是文案
  *

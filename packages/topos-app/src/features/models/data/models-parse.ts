@@ -58,11 +58,7 @@ export function asModelDoc(value: unknown): {
         return [];
       }
       const purpose =
-        item.purpose === 'chat' ||
-        item.purpose === 'embedding' ||
-        item.purpose === 'rerank' ||
-        item.purpose === 'image-generation' ||
-        item.purpose === 'unclassified'
+        typeof item.purpose === 'string' && item.purpose.trim() !== ''
           ? item.purpose
           : 'unclassified';
       const modalities = (raw: unknown) =>

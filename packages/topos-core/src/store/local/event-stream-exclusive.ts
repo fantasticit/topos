@@ -20,3 +20,18 @@ export async function runEventStreamExclusive<T>(
   const parent = path.dirname(canonical);
   return runFileDocExclusive(parent, path.join(parent, `.topos-event-stream-${digest}`), task);
 }
+
+/**
+ * 覆盖「写入到发布完成」的外层租约。它与序号分配锁使用不同身份，允许租约内部继续
+ * 调用 `appendIfTail`；两把锁若共用身份会发生不可重入死锁。
+ */
+export async function runEventStreamPublicationExclusive<T>(
+  root: string,
+  stream: string,
+  task: () => Promise<T>,
+): Promise<T> {
+  const canonical = await canonicalDocIdentity(root, path.join(root, stream));
+  const digest = createHash('sha256').update(comparableDocIdentity(canonical)).digest('hex');
+  const parent = path.dirname(canonical);
+  return runFileDocExclusive(parent, path.join(parent, `.topos-event-publication-${digest}`), task);
+}

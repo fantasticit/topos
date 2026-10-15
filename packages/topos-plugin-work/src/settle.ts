@@ -41,7 +41,6 @@
  *     是正常竞态，先落盘的那个说了算，后到的那份结局如实报成 `already-settled`
  *     ——不是失败，两边都没做错事（与 `subagent/registry.ts` 里"幂等的假，不是错误"同理）。
  */
-import type { MemberTerminalStatus } from '@topos/core/protocol';
 import type { AgentEventSink, BlobLocator } from '@topos/core';
 
 import { jobSettledDisplayEvent } from './display.js';
@@ -98,9 +97,11 @@ const SETTLED_MEMBER_STATUS: Record<MemberTerminalStatus, SettledWorkStatus> = {
  * 刻意**只写用得到的字段**（结构化匹配，`MemberOutcome` 原样传得进来）：直接 import
  * `composition/member.ts` 会让 `work/` 反过来依赖组合根，而组合根是唯一把接缝具体化的
  * 地方——那条依赖一旦成立，工作项这一层就再也不能独立于装配存在了。
- * 唯一从别处借来的是 `MemberTerminalStatus` 这个**闭集本身**（它住在 `protocol/`，
- * `work/approval.ts` 也是这么借的）：借它，成员加一种终态时这里编译不过。
+ * 终态闭集在本模块自己写一份（硬切 C6-1 起成员线上契约归 `@topos/plugin-team`，而本包是它的
+ * 依赖、引不回去）；团队插件把自己的终态交进来时由结构化匹配在编译期对账，多一种终态即编译不过。
  */
+export type MemberTerminalStatus = 'completed' | 'failed' | 'interrupted';
+
 export interface MemberSettlementInput {
   readonly status: MemberTerminalStatus;
   readonly reason?: string | undefined;
@@ -194,14 +195,14 @@ export interface WorkSettlerOptions {
 
 export interface WorkSettler {
   /** 把一份已归一的结局写回去。 */
-  settle(settlement: WorkSettlement): Promise<WorkSettleOutcome>;
+  settle(attempt: WorkItem, settlement: WorkSettlement): Promise<WorkSettleOutcome>;
   /**
    * 作业收场的直接出口：签名与 `JobManagerOptions.onFinished` 对得上，装配点因此
    * 写得出 `onFinished: settler.settleJob`——中间没有一处需要它自己再翻译一遍映射。
    */
-  settleJob(outcome: JobOutcome): Promise<WorkSettleOutcome>;
-  /** 成员收场的直接出口。`workId` 由调用方给，理由见 `memberSettlement`。 */
-  settleMember(workId: WorkId, outcome: MemberSettlementInput): Promise<WorkSettleOutcome>;
+  settleJob(attempt: WorkItem, outcome: JobOutcome): Promise<WorkSettleOutcome>;
+  /** 成员收场的直接出口。启动时原 attempt 提供不可伪造的 CAS 身份。 */
+  settleMember(attempt: WorkItem, outcome: MemberSettlementInput): Promise<WorkSettleOutcome>;
 }
 
 function messageOf(error: unknown): string {
@@ -215,13 +216,20 @@ export function createWorkSettler(options: WorkSettlerOptions): WorkSettler {
     return { kind: 'rejected', ...rejection };
   };
 
-  const write = async (settlement: WorkSettlement): Promise<WorkSettleOutcome> => {
+  const write = async (
+    attempt: WorkItem,
+    settlement: WorkSettlement,
+  ): Promise<WorkSettleOutcome> => {
     try {
       const result = await options.store.apply([
         {
           kind: 'update',
           id: settlement.workId,
           status: settlement.status,
+          ifStatus: 'in_progress',
+          ifAssignee: attempt.assignee,
+          ifLifecycleId: attempt.lifecycleId ?? null,
+          ifAttempt: attempt.attempt ?? null,
           // 三个字段各归各位：状态答"收成了什么"，`terminalReason` 答"为什么"，
           // `outputLocator` 答"完整输出在哪"。一个都不许挤进 `detail`。
           ...(settlement.reason === undefined ? {} : { terminalReason: settlement.reason }),
@@ -255,7 +263,18 @@ export function createWorkSettler(options: WorkSettlerOptions): WorkSettler {
     }
   };
 
-  const settle = async (settlement: WorkSettlement): Promise<WorkSettleOutcome> => {
+  const settle = async (
+    attempt: WorkItem,
+    settlement: WorkSettlement,
+  ): Promise<WorkSettleOutcome> => {
+    if (attempt.id !== settlement.workId) {
+      return reject({
+        workId: settlement.workId,
+        status: settlement.status,
+        code: 'invalid-input',
+        message: `执行 attempt ${attempt.id} 与结局 ${settlement.workId} 不属于同一工作项`,
+      });
+    }
     let current: WorkItem | undefined;
     try {
       current = (await options.store.load()).find((item) => item.id === settlement.workId);
@@ -280,7 +299,7 @@ export function createWorkSettler(options: WorkSettlerOptions): WorkSettler {
       // 幂等（文件头第 5 条）：**一个操作都不发**，也不把它改成别的。
       return { kind: 'already-settled', workId: settlement.workId, status: current.status };
     }
-    return write(settlement);
+    return write(attempt, settlement);
   };
 
   /**
@@ -291,8 +310,11 @@ export function createWorkSettler(options: WorkSettlerOptions): WorkSettler {
    * 位置上移的后果说得出口：屏幕上出现一张「作业失败了」的卡，而账本上那一项还停在
    * 进行中，两者说的话不一致，且没有任何一处会报错。
    */
-  const settleJobAndShow = async (outcome: JobOutcome): Promise<WorkSettleOutcome> => {
-    const result = await settle(jobSettlement(outcome));
+  const settleJobAndShow = async (
+    attempt: WorkItem,
+    outcome: JobOutcome,
+  ): Promise<WorkSettleOutcome> => {
+    const result = await settle(attempt, jobSettlement(outcome));
     if (result.kind === 'settled') {
       options.emit?.(jobSettledDisplayEvent(outcome));
     }
@@ -302,7 +324,7 @@ export function createWorkSettler(options: WorkSettlerOptions): WorkSettler {
   return Object.freeze({
     settle,
     settleJob: settleJobAndShow,
-    settleMember: (workId: WorkId, outcome: MemberSettlementInput): Promise<WorkSettleOutcome> =>
-      settle(memberSettlement(workId, outcome)),
+    settleMember: (attempt: WorkItem, outcome: MemberSettlementInput): Promise<WorkSettleOutcome> =>
+      settle(attempt, memberSettlement(attempt.id, outcome)),
   });
 }

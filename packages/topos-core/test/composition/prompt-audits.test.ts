@@ -156,7 +156,7 @@ describe('核心节机检', () => {
 
     const sections = await loadPromptSections(createNodePromptFileSystem(), BUILTIN_PROMPTS_DIR);
     /*
-     * **`context` 已经不在这份入参里**：上下文管理搬去了 `@topos/plugin-context`，
+     * **`context` 已经不在这份入参里**：上下文管理搬进了插件，
      * 它的标志由组合根经 `promptContext.flags` 递，`promptFlagsOf` 不再认识这个名字。
      * 本条断言的是核心那几节的 id 顺序，与那一节在不在无关。
      */

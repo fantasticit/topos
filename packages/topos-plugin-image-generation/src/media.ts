@@ -11,18 +11,30 @@
  * 它以为写出来的那个路径。
  *
  * **反过来那一半（认用户递进来的这张图是什么）不在这个包里**，它跟着 `image_describe`
- * 去了 `@topos/plugin-image-understanding`——两个包各自只留自己用得上的那一半，
- * 共用的只有下面那张从 core 转出来的签名表。
+ * 去了 `@topos/plugin-image-understanding`——两个包各自只留自己用得上的闭合实现，
+ * 卸掉任何一块都不要求改 core 或另一块。
  */
 
-/**
- * **签名表住在 core**（`composition/image-media.ts`），本包从那里转出去。
- *
- * 它有三个方向的消费者：本包认「端点回来的字节是什么」，理解那个包认「用户递进来的
- * 这张图是什么」，core 的生图外发也认同一件事。**同一张表**——各写一份的下场是本仓反复
- * 吃亏的那一种：同一件事多份实现然后漂移，而漂移只在某一种具体格式上现形。
- */
-export { SUPPORTED_IMAGE_LABEL, imageMediaTypeOf as mediaTypeOf } from '@topos/core';
+const SIGNATURES: readonly {
+  readonly mediaType: string;
+  readonly at: number;
+  readonly bytes: readonly number[];
+}[] = [
+  { mediaType: 'image/png', at: 0, bytes: [0x89, 0x50, 0x4e, 0x47] },
+  { mediaType: 'image/jpeg', at: 0, bytes: [0xff, 0xd8, 0xff] },
+  { mediaType: 'image/gif', at: 0, bytes: [0x47, 0x49, 0x46, 0x38] },
+  { mediaType: 'image/bmp', at: 0, bytes: [0x42, 0x4d] },
+  { mediaType: 'image/webp', at: 8, bytes: [0x57, 0x45, 0x42, 0x50] },
+];
+
+/** 认得的格式清单，供端点回包错误给出可执行的修正方向。 */
+export const SUPPORTED_IMAGE_LABEL = 'PNG / JPEG / GIF / BMP / WebP';
+
+/** 按文件头认媒体类型；认不出来即 `undefined`，不信端点自报的 MIME。 */
+export function mediaTypeOf(bytes: Uint8Array): string | undefined {
+  return SIGNATURES.find((one) => one.bytes.every((byte, index) => bytes[one.at + index] === byte))
+    ?.mediaType;
+}
 
 /** 媒体类型 → 落盘用的扩展名（**含点**）。只覆盖签名表认得的那几种。 */
 const EXTENSIONS: Readonly<Record<string, string>> = {

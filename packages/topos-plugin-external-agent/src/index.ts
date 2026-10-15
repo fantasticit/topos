@@ -1,4 +1,5 @@
 export * from './ports.js';
+export * from './audit-event.js';
 export * from './config.js';
 export * from './check.js';
 export { createExternalAdapters } from './adapters.js';
@@ -22,8 +23,11 @@ export * from './session-binding.js';
 export * from './service.js';
 export * from './direct.js';
 export * from './conversation.js';
-export * from './conversation-replay.js';
+export * from './session-events.js';
 export * from './conversation-message.js';
+export * from './member-task-runner.js';
+export * from './profile-queries.js';
+export * from './presentation-recovery.js';
 export * from './task-queue.js';
 export { createCodexAdapter } from './providers/codex.js';
 export { createClaudeAdapter } from './providers/claude.js';
@@ -42,14 +46,30 @@ export {
 } from './presentation.js';
 export { externalFileMessage, externalFilePaths } from './file-message.js';
 export { presentationRunId } from './presentation-frame.js';
+export {
+  EXTERNAL_FILE_SOURCE,
+  ExternalFileLibraryUnavailableError,
+  FILE_LIBRARY_PLUGIN_ID,
+  createExternalFileLibrary,
+  type ExternalFileLibrary,
+  type ExternalFilePublishInput,
+  type ExternalFilePublished,
+} from './file-library.js';
+export { restoreExternalFileVersions } from './file-versions.js';
+export {
+  createExternalPresentation,
+  type ExternalPresentationOptions,
+} from './live-presentation.js';
 
 export { restoreTurnSummaries } from './turn-history.js';
 
 export { createGeminiAdapter } from './providers/gemini.js';
 export {
   createExternalRecovery,
+  createExternalSessionPool,
   cleanupExternalResources,
   disposeExternalPool,
+  type ExternalSessionPoolOptions,
 } from './runtime-lifecycle.js';
 export type {
   ExternalAgentObservation,
@@ -85,3 +105,7 @@ export {
 export { createAntigravityAdapter } from './providers/antigravity.js';
 export { recordExternalSuccess } from './config.js';
 export { taskAtInstruction } from './task-directory.js';
+export { default as externalAgentPlugin } from './plugin.js';
+export { externalAgentWorkExecutorProvider } from './work-executor.js';
+export { createExternalAgentWorkExecutorProvider } from './work-executor.js';
+export { createExternalPluginLifecycle, type ExternalHostFacade } from './plugin-lifecycle.js';

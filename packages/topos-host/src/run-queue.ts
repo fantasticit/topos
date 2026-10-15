@@ -21,21 +21,20 @@ import type { RunBudget } from './budget.js';
 import type { SessionTable } from './session-table.js';
 import type { QueuedInput, QueuedItem, SessionPhase } from './types.js';
 
-/** 控制面队列快照显式列白名单，内部文件副本和授权参数不出宿主。 */
+/** 控制面队列快照显式列白名单，认领者的私有状态和授权参数不出宿主。 */
 export function publicQueueItems(
   inputs: readonly {
     readonly id: string;
     readonly text: string;
-    readonly sourceText?: string | undefined;
     readonly at: number;
-    readonly externalProject?: string | undefined;
+    readonly annotations?: QueuedItem['annotations'] | undefined;
   }[],
 ): QueuedItem[] {
-  return inputs.map(({ id, text, sourceText, at, externalProject }) => ({
+  return inputs.map(({ id, text, at, annotations }) => ({
     id,
-    text: sourceText ?? text,
+    text,
     at,
-    ...(externalProject === undefined ? {} : { externalProject }),
+    ...(annotations === undefined ? {} : { annotations }),
   }));
 }
 
@@ -401,8 +400,8 @@ export function removeQueued(host: RunQueueHost, sessionId: string, id: string):
 /**
  * 改一项的文本，位置不动。
  *
- * **带着 `preapproval` 的那一项一律拒绝**：那一格是定时任务那条路带来的、一次无人
- * 值守运行的授权（`automation/dispatch.ts`）。允许改文本而留着它，等于让人把任意
+ * **带着 `preapproval` 的那一项一律拒绝**：那一格是受信能力带来的无人值守授权。
+ * 允许改文本而留着它，等于让人把任意
  * 一句话塞进一次已经获批的无人值守运行里。
  */
 export function updateQueued(

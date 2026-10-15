@@ -346,7 +346,7 @@ export function ComposerEditor(props: {
  *
  * ## 为什么按文档位置算，而不是对 `getText()` 做字符串裁剪
  *
- * `getText()` 把 mention 节点序列化成 `@skill{research}`——十六个字符，而它在文档里
+ * `getText()` 把 mention 节点序列化成一整段结构化文本，而它在文档里
  * 只占**一个位置**（`atom` 的行内节点）。拿字符串的下标去删文档里的一段，正文里
  * 一有芯片两套坐标就错开。`textBetween` 那个 `'￼'` 就是为了把每个叶子节点算作
  * 一个字符，好让下面这个正则的匹配长度直接当位置差用。

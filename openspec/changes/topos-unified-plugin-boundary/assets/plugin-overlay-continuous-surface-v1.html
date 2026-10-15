@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S-APP-36 插件弹窗连续表面初稿</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { width: 100%; min-height: 100%; margin: 0; background: hsl(var(--workspace-surface)); color: hsl(var(--foreground)); font-family: var(--font, Inter, ui-sans-serif, system-ui, sans-serif); }
+      body[data-scheme='dark'] { color-scheme: dark; }
+      button, input { color: inherit; font: inherit; }
+      .shell { min-height: 100vh; padding: 48px; background: hsl(var(--background)); }
+      .page { width: min(1120px, 100%); margin: 0 auto; }
+      .page > h1 { margin: 0; font-size: 26px; }
+      .page > p { margin: 10px 0 0; color: hsl(var(--subtle)); }
+      .mask { position: fixed; inset: 0; background: hsl(var(--foreground) / .22); }
+      .modal { position: fixed; inset: 32px 42px; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: var(--radius-modal, 20px); background: hsl(var(--card)); box-shadow: var(--shadow-lg); }
+      .head { display: flex; min-height: 68px; align-items: center; justify-content: space-between; padding: 0 28px; border-bottom: 1px solid hsl(var(--border)); }
+      .title { display: flex; min-width: 0; align-items: baseline; gap: 14px; }
+      .title strong { font-size: 18px; }
+      .title span { overflow: hidden; color: hsl(var(--subtle)); text-overflow: ellipsis; white-space: nowrap; }
+      .close { width: 36px; height: 36px; border: 0; border-radius: var(--radius-control); background: transparent; font-size: 24px; }
+      .body { min-height: 0; overflow: auto; padding: 22px 28px 32px; background: transparent; }
+      .notice { margin: 0 0 24px; color: hsl(var(--subtle)); line-height: 1.7; }
+      .section { margin-top: 28px; }
+      .section-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+      .section h2 { margin: 0; font-size: 17px; }
+      .section p { margin: 5px 0 0; color: hsl(var(--subtle)); }
+      .action { min-height: 32px; padding: 0 12px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); background: transparent; }
+      .record { margin-top: 14px; padding: 18px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); background: transparent; }
+      .record-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+      .record-head span { color: hsl(var(--subtle)); font-size: 12px; }
+      .record > p { margin: 14px 0 0; color: hsl(var(--foreground)); line-height: 1.65; }
+      .trace { display: none; }
+      body[data-view='trace'] .memory { display: none; }
+      body[data-view='trace'] .trace { display: block; }
+      .tools { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: -6px -4px 18px; padding: 0 4px 16px; border-bottom: 1px solid hsl(var(--border)); }
+      .segmented { display: flex; padding: 2px; border-radius: var(--radius-control); background: hsl(var(--muted)); }
+      .segmented button { min-height: 28px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; }
+      .segmented .active { background: hsl(var(--card)); box-shadow: var(--shadow-sm); }
+      .search { width: min(320px, 45vw); min-height: 32px; padding: 0 12px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); background: transparent; }
+      .timeline { display: grid; gap: 8px; padding-bottom: 18px; border-bottom: 1px solid hsl(var(--border)); }
+      .lane { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; color: hsl(var(--subtle)); font-size: 12px; }
+      .rail { height: 8px; border-radius: 4px; background: hsl(var(--muted)); }
+      .events { display: grid; margin-top: 18px; }
+      .event { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; gap: 16px; padding: 13px 0; border-bottom: 1px solid hsl(var(--border) / .7); }
+      .event strong { color: hsl(var(--tone-green)); }
+      .event span:last-child { color: hsl(var(--subtle)); font-variant-numeric: tabular-nums; }
+      .note { position: fixed; right: 66px; bottom: 48px; color: hsl(var(--subtle)); font-size: 11px; }
+      @media (max-width: 720px) {
+        .modal { inset: 12px; }
+        .head, .body { padding-inline: 18px; }
+        .title span { display: none; }
+        .section-head, .tools { align-items: stretch; flex-direction: column; }
+        .search { width: 100%; }
+        .event { grid-template-columns: 92px minmax(0, 1fr); }
+        .event span:last-child { grid-column: 2; }
+      }
+    </style>
+  </head>
+  <body data-view="memory">
+    <main class="shell"><div class="page"><h1>设置</h1><p>应用与工作环境</p></div></main>
+    <div class="mask"></div>
+    <section class="modal" aria-label="插件弹窗连续表面">
+      <header class="head"><div class="title"><strong class="memory">记忆</strong><strong class="trace">轨迹</strong><span class="memory">长期记忆与工作偏好</span><span class="trace">示例会话</span></div><button class="close" aria-label="关闭">×</button></header>
+      <div class="body">
+        <div class="memory"><p class="notice">正式记忆仅由您或模型的显式操作产生。弹窗只保留宿主的一张表面，插件正文不再绘制第二张白色页面。</p><section class="section"><div class="section-head"><div><h2>全局记忆</h2><p>适用于全部工作区，适合长期偏好与稳定事实。</p></div><button class="action">＋ 新建</button></div><article class="record"><div class="record-head"><strong>模型写入</strong><span>2026年10月12日 05:22</span></div><p>报时、算时刻、定日程与定时任务时，统一使用用户指定的时区。</p></article></section><section class="section"><div class="section-head"><div><h2>当前工作区记忆</h2><p>仅在当前工作区内可见，适合项目约定与持续背景。</p></div><button class="action">＋ 新建</button></div></section></div>
+        <div class="trace"><div class="tools"><div class="segmented"><button class="active">顺序</button><button>时间</button></div><input class="search" placeholder="搜索记录、工具或状态" /></div><div class="timeline"><div class="lane"><span>输入</span><span class="rail"></span></div><div class="lane"><span>模型</span><span class="rail"></span></div><div class="lane"><span>工具</span><span class="rail"></span></div></div><div class="events"><div class="event"><strong>系统提示</strong><span>运行时上下文已记录，可从会话日志重建。</span><span>瞬时记录</span></div><div class="event"><strong>工具清单</strong><span>本轮启用的工具与状态。</span><span>瞬时记录</span></div><div class="event"><strong>用户输入</strong><span>你好，你能做什么？</span><span>瞬时记录</span></div></div></div>
+      </div>
+    </section>
+    <p class="note">S-APP-36 · v1 · UX 初稿 · 待确认 · 宿主弹窗是一张连续表面，owner 不绘制页面白底</p>
+  </body>
+</html>

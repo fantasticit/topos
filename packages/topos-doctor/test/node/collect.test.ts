@@ -16,7 +16,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { SettingSources } from '@/facts.js';
 import { probeDoctor } from '@/node/collect.js';
 
-const USER = 'local';
 const trash: string[] = [];
 
 const SOURCES: SettingSources = {
@@ -58,19 +57,17 @@ describe('三项合起来', () => {
     try {
       const facts = await probeDoctor({
         runtime,
-        userId: USER,
-        workspaceId: 'never-created',
         requiredEnforcement: 'partial',
-        skillsOf: () => ({ list: async () => [] }),
+        diagnostics: [{ title: '插件', status: 'failed', detail: '探测失败' }],
         endpoint: { baseUrl: 'http://127.0.0.1:1/v1', missing: [], sources: SOURCES },
         probeEndpoint: () => Promise.reject(new Error('探针实现有 bug')),
       });
 
-      expect([facts.endpoint.reachable, facts.sandbox.available, facts.skills.discovered]).toEqual([
-        false,
-        true,
-        false,
-      ]);
+      expect([
+        facts.endpoint.reachable,
+        facts.sandbox.available,
+        facts.diagnostics[0]?.status,
+      ]).toEqual([false, true, 'failed']);
     } finally {
       runtime.dispose();
     }
@@ -86,10 +83,7 @@ describe('三项合起来', () => {
     try {
       const facts = await probeDoctor({
         runtime,
-        userId: USER,
-        workspaceId: 'never-created',
         requiredEnforcement: 'full',
-        skillsOf: () => ({ list: async () => [] }),
         endpoint: { baseUrl: undefined, missing: ['TOPOS_MODEL'], sources: SOURCES },
       });
 
@@ -109,10 +103,7 @@ describe('三项合起来', () => {
     try {
       await probeDoctor({
         runtime,
-        userId: USER,
-        workspaceId: 'never-created',
         requiredEnforcement: 'partial',
-        skillsOf: () => ({ list: async () => [] }),
         endpoint: { baseUrl: undefined, missing: ['TOPOS_BASE_URL'], sources: SOURCES },
         probeEndpoint: async () => {
           probed += 1;

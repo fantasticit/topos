@@ -8,11 +8,7 @@ import { loadCapabilities } from '@/features/capabilities/data/index.js';
 import { startSession, submitTurn } from '@/features/conversation/data/index.js';
 import type { SubmitErrorProps } from '@/features/conversation/index.js';
 import { type UiSession } from '@/features/conversation/model/index.js';
-import { retrievePayloadOf, thumbnailPayloadOf } from '@/features/library/data/index.js';
-import type { ArtifactThumbnail } from '@/platform/host/contracts/artifact-listings.js';
-import type { RetrievedPayload } from '@/features/library/index.js';
 import { modelListOf } from '@/features/models/data/index.js';
-import { type AssetKind } from '@/features/skill-catalog/model/index.js';
 import { ensureWorkspace } from '@/features/workspaces/data/index.js';
 import type { HostBridge } from '../../platform/host/host-bridge.js';
 import type { buildPayload } from '../../shared/lib/slash.js';
@@ -40,7 +36,6 @@ export async function createLiveSession(
   workspaces: readonly { id: string; name: string }[],
   dispatch: (action: AppAction) => void,
   dispatchLive: (action: LiveAction) => void,
-  engine?: { agent: string; project: string },
 ): Promise<string | null> {
   dispatch({ type: 'route', route: 'launchpad' });
   if (bridge === undefined) {
@@ -48,7 +43,7 @@ export async function createLiveSession(
   }
   try {
     const workspace = await ensureWorkspace(bridge, workspaceId, workspaces);
-    const session = await startSession(bridge, workspace.id, engine);
+    const session = await startSession(bridge, workspace.id);
     dispatchLive({ type: 'put-session', session });
     dispatchLive({
       type: 'hydrate',
@@ -71,7 +66,7 @@ export async function createLiveSession(
  *
  * 三件事按这个顺序，而顺序本身是裁决：
  *
- *  1. **先建会话**。召唤是挂在会话上的（`session-team.ts`），落在当前那一条上的后果
+ *  1. **先建会话**。召唤是挂在会话上的（宿主的会话召唤文档），落在当前那一条上的后果
  *     是用户在 A 会话里召唤 B，A 的历史被另一个人格接管——他要的是"从这一位开始一件
  *     新的事"，不是"把刚才那段话改由另一个人继续说"。
  *  2. **没建成就不召唤**（`sessionId === null` 直接收手）。建失败时 `state` 里那条
@@ -137,6 +132,41 @@ export function summonTaskHandlerOf(input: {
 }
 
 /**
+ * 插件界面的通用「新建任务并预置草稿」。召唤只是可选附加项；技能、模板等 owner 不需要
+ * 伪造一个召唤引用才能复用这条平台能力。
+ */
+export function conversationTaskHandlerOf(input: {
+  readonly bridge: HostBridge | undefined;
+  readonly workspaceId: string;
+  readonly workspaces: readonly { id: string; name: string }[];
+  readonly dispatch: (action: AppAction) => void;
+  readonly dispatchLive: (action: LiveAction) => void;
+  readonly onSummon: ((ref: SummonRef) => void) | undefined;
+}): ((ref: SummonRef | undefined, prompt: string) => void) | undefined {
+  if (input.bridge === undefined) {
+    return undefined;
+  }
+  return (ref, prompt) => {
+    if (ref !== undefined) {
+      const summon = summonTaskHandlerOf(input);
+      summon?.(ref, prompt);
+      return;
+    }
+    void createLiveSession(
+      input.bridge,
+      input.workspaceId,
+      input.workspaces,
+      input.dispatch,
+      input.dispatchLive,
+    ).then((sessionId) => {
+      if (sessionId !== null && prompt !== '') {
+        input.dispatch({ type: 'compose-prompt', text: prompt });
+      }
+    });
+  };
+}
+
+/**
  * **没连上后台服务时的那一句**，两个调用点共用一份（这里的发送、`App.tsx` 的新建
  * 工作空间）。各写一遍必然漂移，而漂移的现象只是"同一件事在两处有两种说法"，
  * 没有任何一处会报错。
@@ -195,7 +225,7 @@ export async function sendLive(
      */
     dispatchLive({
       type: 'local-user',
-      externalProject: payload.externalProject,
+      annotations: payload.annotations,
       sessionId,
       text: payload.text,
       /*
@@ -214,7 +244,7 @@ export async function sendLive(
       payload.sandboxMode,
       payload.modelProfileId,
       payload.thinkingValue,
-      payload.externalProject,
+      payload.annotations,
     );
   } catch (error) {
     dispatchLive({
@@ -242,8 +272,8 @@ export async function sendLive(
  * 保存一个模型档案。
  *
  * **保存不等于"以后都用它"。** 这里从前在 `upsert` 之后无条件 `model.select`，而
- * `model.select` 改的是**全局默认**——于是给插件配一个模型（生图要 `gpt-image-1`
- * 那种另一个端点的模型）会顺手把对话切过去，而用户根本没点过"用这个"。
+ * `model.select` 改的是**全局默认**——于是给能力配置一个专用模型会顺手把对话
+ * 切过去，而用户根本没点过"用这个"。
  *
  * 输入框旁边那个下拉为**同一个病**搬过一次家（`session-model-submit.test.ts`：
  * 「此前它调的是 `model.select`——那是改全局默认，他开着的另一个会话会在下一轮悄悄
@@ -317,7 +347,7 @@ export function submitErrorOf(parts: {
     lastUserText: string;
     lastUserModelProfileId: string;
     lastUserThinkingValue?: string | undefined;
-    lastUserExternalProject?: string | undefined;
+    lastUserAnnotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
   };
   readonly bridge: HostBridge | undefined;
   readonly sessionId: string | null;
@@ -351,7 +381,7 @@ export function submitErrorOf(parts: {
         parts.dispatchLive,
         parts.live.lastUserModelProfileId === '' ? undefined : parts.live.lastUserModelProfileId,
         parts.live.lastUserThinkingValue,
-        parts.live.lastUserExternalProject,
+        parts.live.lastUserAnnotations,
       );
     },
   };
@@ -373,7 +403,7 @@ export async function takeoverAndResend(
   /** 原来那次点名的模型档案。**不带上它，重发会悄悄换成全局默认那一个。** */
   modelProfileId?: string | undefined,
   thinkingValue?: string | undefined,
-  externalProject?: string | undefined,
+  annotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined,
 ): Promise<void> {
   if (bridge === undefined || sessionId === null) {
     return;
@@ -389,7 +419,7 @@ export async function takeoverAndResend(
       sandboxMode,
       modelProfileId,
       thinkingValue,
-      externalProject,
+      annotations,
     );
   } catch (error) {
     dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error), sessionId });
@@ -408,46 +438,14 @@ export function connectorHandlers(actions: HostActions | undefined) {
     return {};
   }
   return {
-    onReadAsset: actions.readAsset,
-    onWriteAsset: (kind: AssetKind, name: string, body: string) => {
-      void actions.writeAsset(kind, name, body);
-    },
-    onApproveKernelPlugin: (id: string, digest: string) => {
-      void actions.approveKernelPlugin(id, digest);
-    },
-    /*
-     * **不包一层 `void`**（与 `onInstallSkill` 同一条）：插件页要等这个 promise，
-     * 还要拿宿主对这一次停用的结论（`restartRequired`）去决定卡片上说哪句话。
-     */
-    onRevokeKernelPlugin: actions.revokeKernelPlugin,
-    onRemoveKernelPlugin: actions.removeKernelPlugin,
-    onRemoveAsset: actions.removeAsset,
-    onSetCapabilityEnabled: (id: string, enabled: boolean) => {
-      void actions.setCapabilityEnabled(id, enabled);
-    },
+    onSetCapabilityEnabled: (id: string, enabled: boolean) =>
+      actions.setCapabilityEnabled(id, enabled),
     /*
      * 给一块能力指派模型。**它与上面那条是两件事**：那条答"许不许用"，这条答
      * "用哪个模型"，两件都能让工具从模型手里消失，而卡片上分别说得出是哪一个。
      */
     onSetCapabilityModel: (id: string, key: string, profileId: string | null) =>
       actions.setCapabilityModel(id, key, profileId),
-    // **不包一层 `void`**：安装面板要等这个 promise，失败时还要拿到宿主那句原话。
-    onInstallSkill: actions.installSkill,
-  };
-}
-
-/** 资料库那组回调，同上。 */
-export function libraryHandlers(actions: HostActions | undefined) {
-  if (actions === undefined) {
-    return {};
-  }
-  return {
-    onExplain: actions.explainArtifact,
-    onReveal: actions.revealArtifact,
-    onDelete: actions.deleteArtifactFile,
-    onKindChange: (kind: string) => {
-      void actions.searchArtifacts(kind);
-    },
   };
 }
 
@@ -488,7 +486,7 @@ export function sidebarHandlers(
 /**
  * 输入框那一路的「打开工作区文件夹」，与上面的侧栏那一路是同一个动作。
  *
- * 回的是**一组 props**（与 `sidebarHandlers` / `libraryHandlers` 同一形态）而不是
+ * 回的是**一组 props**（与 `sidebarHandlers` 同一形态）而不是
  * 一个可能为空的回调：没连上宿主时这一格必须**整个缺席**，而不是带着一个 `undefined`
  * 传下去——那既过不了 `exactOptionalPropertyTypes`，也会让"不给即不画按钮"这条约定
  * 在每个调用点各判一次。
@@ -510,33 +508,6 @@ export function workspaceRevealProps(actions: HostActions | undefined): {
 }
 
 /**
- * 取回一件产物的内容。
- *
- * 调用方注入的那份优先（用例注入的就是它）；没有 bridge 时给 `undefined` 而不是
- * 抛错——那只表示"这会儿取不了"，不是一次故障。
- */
-export async function retrieveArtifact(
-  bridge: HostBridge | undefined,
-  id: string,
-  injected: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined,
-  /**
-   * 这件产物在哪个工作区。**不给就落到当前选中的那个**——宿主在分派任何库方法之前
-   * 就按它取工作区（`library-control.ts`），所以命令面板搜到别处的文件时必须带上，
-   * 否则拿当前工作区去查那个 id，只会答"查不到"。
-   */
-  workspaceId?: string | undefined,
-): Promise<RetrievedPayload | undefined> {
-  if (injected !== undefined) {
-    return injected(id);
-  }
-  if (bridge === undefined) {
-    return undefined;
-  }
-  const params = workspaceId === undefined ? { id } : { id, workspaceId };
-  return retrievePayloadOf(await bridge.call('library.retrieve', params), bridge.previewOrigin);
-}
-
-/**
  * 新到的一帧要不要把画面跟过去。
  *
  * **从 `AppWorkspace` 里搬出来的判据**，两条各挡一次实测复现的劫持：流式输出期间
@@ -550,24 +521,6 @@ export function shouldFollowSession(
   sessionId: string,
 ): boolean {
   return currentSessionId === null || (route === 'launchpad' && currentSessionId === sessionId);
-}
-
-/**
- * 取一件产物的缩略图。**与取原件是两条路**：这一条回几十 KB，那一条回整份原件。
- *
- * 没有 bridge 时答"这套装配没接"，界面据此退回内嵌文件行——那不是故障，
- * 而是同一条纪律的又一处落点（`preview.seam`：缺省一个都不接，不接是明确的降级）。
- */
-export async function retrieveThumbnail(
-  bridge: HostBridge | undefined,
-  id: string,
-  workspaceId?: string | undefined,
-): Promise<ArtifactThumbnail> {
-  if (bridge === undefined) {
-    return { state: 'none' };
-  }
-  const params = workspaceId === undefined ? { id } : { id, workspaceId };
-  return thumbnailPayloadOf(await bridge.call('library.thumbnail', params));
 }
 
 export function composerPlacementOf(

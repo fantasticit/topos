@@ -5,7 +5,67 @@ import { SYSTEM_CONFIG_KEY } from '@topos/core';
 import { dispatchControl } from '@/control.js';
 import { readModelDoc } from '@/model-doc.js';
 
-import { withHost } from './support.js';
+import { parseToposPluginManifest } from '@topos/plugin-contract';
+
+import { TEST_PLUGIN_CATALOG } from './capability-fixture.js';
+import { withHost as platformWithHost } from './support.js';
+
+/**
+ * 声明一格对话模型槽的合成插件。模型绑定的级联清理是平台语义，样本不借任何真实插件的槽键。
+ */
+const SAMPLE_MANIFEST = parseToposPluginManifest(
+  JSON.stringify({
+    name: '@fixture/model-slot-sample',
+    version: '0.0.1',
+    toposPlugin: {
+      protocol: '1.0',
+      runtime: { entry: 'dist/plugin.js' },
+      capability: {
+        key: 'sample',
+        title: '模型槽样本',
+        description: '声明一格对话模型槽的合成插件。',
+        defaultEnabled: true,
+        dependencies: [],
+        requires: [],
+        modelSlots: [
+          {
+            key: 'acme.sample:organizer',
+            title: '样本整理模型',
+            optional: true,
+            requirements: { anyOf: [{ purpose: 'chat', outputModalities: ['text'] }] },
+          },
+        ],
+      },
+      declares: {
+        tools: [],
+        prompts: [],
+        controls: [],
+        surfaces: [],
+        appActions: [],
+        events: [],
+        interceptors: [],
+        backgroundServices: [],
+        providedSlots: [],
+        consumedSlots: [],
+      },
+    },
+  }),
+);
+
+const CATALOG = [
+  ...TEST_PLUGIN_CATALOG,
+  {
+    manifest: SAMPLE_MANIFEST,
+    source: 'bundled' as const,
+    nativeCapabilities: [],
+    packageRoot: '/fixture/model-slot-sample',
+    digest: 'fixture:model-slot-sample',
+    state: 'active' as const,
+  },
+];
+
+const withHost: typeof platformWithHost = (run, options = {}) =>
+  platformWithHost(run, { pluginCatalog: CATALOG, ...options });
 
 async function rpc(
   host: Parameters<typeof dispatchControl>[0],
@@ -42,6 +102,39 @@ const embedding = (channelId: string, displayName: string) => ({
 });
 
 describe('模型渠道 RPC', () => {
+  it('开放用途与插件默认参数原样保存，宿主不维护插件用途白名单', async () => {
+    await withHost(async (host) => {
+      const saved = await rpc(host, 'model.channel.upsert', channel);
+      const channelId = (saved as { result: { id: string } }).result.id;
+      const created = await rpc(host, 'model.profile.create-many', {
+        profiles: [
+          chat(channelId, '默认对话'),
+          {
+            ...chat(channelId, '语音模型'),
+            purpose: 'acme.speech',
+            outputModalities: ['audio'],
+            defaults: { voice: 'calm' },
+          },
+        ],
+        defaultProfileIndex: 0,
+      });
+      const listed = await rpc(host, 'model.list');
+
+      expect(created).toHaveProperty('result');
+      expect(listed).toMatchObject({
+        result: {
+          profiles: [
+            { purpose: 'chat' },
+            {
+              purpose: 'acme.speech',
+              defaults: { purpose: 'acme.speech', voice: 'calm' },
+            },
+          ],
+        },
+      });
+    });
+  });
+
   it('渠道密钥只在宿主保存，列表只返回密钥状态', async () => {
     await withHost(async (host) => {
       const saved = await rpc(host, 'model.channel.upsert', {
@@ -308,9 +401,9 @@ describe('模型渠道 RPC', () => {
         defaultProfileIndex: 0,
       });
       const profileId = (created as { result: { ids: string[] } }).result.ids[0]!;
-      await rpc(host, 'capability.set-model', {
-        id: 'memory',
-        key: 'topos.memory:organizer',
+      await rpc(host, 'plugin.set-model', {
+        pluginId: '@fixture/model-slot-sample',
+        key: 'acme.sample:organizer',
         profileId,
       });
 
@@ -322,7 +415,7 @@ describe('模型渠道 RPC', () => {
         result: {
           profileIds: [profileId],
           clearedCurrent: true,
-          clearedBindings: ['topos.memory:organizer'],
+          clearedBindings: ['acme.sample:organizer'],
         },
       });
       expect(listed).toMatchObject({ result: { currentId: null, profiles: [] } });
@@ -343,9 +436,9 @@ describe('模型渠道 RPC', () => {
         defaultProfileIndex: 0,
       });
       const ids = (created as { result: { ids: string[] } }).result.ids;
-      await rpc(host, 'capability.set-model', {
-        id: 'memory',
-        key: 'topos.memory:organizer',
+      await rpc(host, 'plugin.set-model', {
+        pluginId: '@fixture/model-slot-sample',
+        key: 'acme.sample:organizer',
         profileId: ids[1],
       });
 
@@ -357,7 +450,7 @@ describe('模型渠道 RPC', () => {
           channelId,
           profileIds: ids,
           clearedCurrent: true,
-          clearedBindings: ['topos.memory:organizer'],
+          clearedBindings: ['acme.sample:organizer'],
         },
       });
       expect(listed).toMatchObject({
@@ -399,9 +492,9 @@ describe('模型渠道 RPC', () => {
 
       const refused = await rpc(host, 'model.profile.update', draft);
       const unchanged = await rpc(host, 'model.list');
-      await rpc(host, 'capability.set-model', {
-        id: 'memory',
-        key: 'topos.memory:organizer',
+      await rpc(host, 'plugin.set-model', {
+        pluginId: '@fixture/model-slot-sample',
+        key: 'acme.sample:organizer',
         profileId: id,
       });
       const staleConfirmation = await rpc(host, 'model.profile.update', {
@@ -411,7 +504,7 @@ describe('模型渠道 RPC', () => {
       const afterStaleConfirmation = await readModelDoc(host.process.docs);
       const accepted = await rpc(host, 'model.profile.update', {
         ...draft,
-        confirmedIncompatibleReferences: ['默认对话模型', '记忆整理模型'],
+        confirmedIncompatibleReferences: ['默认对话模型', '样本整理模型'],
       });
       const changed = await rpc(host, 'model.list');
 
@@ -428,16 +521,16 @@ describe('模型渠道 RPC', () => {
         error: {
           data: {
             code: 'MODEL_REFERENCES_INCOMPATIBLE',
-            references: ['默认对话模型', '记忆整理模型'],
+            references: ['默认对话模型', '样本整理模型'],
           },
         },
       });
       expect(afterStaleConfirmation).toMatchObject({
         currentId: id,
-        bindings: { 'topos.memory:organizer': id },
+        bindings: { 'acme.sample:organizer': id },
       });
       expect(accepted).toMatchObject({
-        result: { id, clearedReferences: ['默认对话模型', '记忆整理模型'] },
+        result: { id, clearedReferences: ['默认对话模型', '样本整理模型'] },
       });
       expect(changed).toMatchObject({
         result: { currentId: null, profiles: [{ id, purpose: 'embedding' }] },

@@ -110,7 +110,7 @@ export function isSafeAutomationId(value: unknown): value is string {
 /**
  * 本插件的 id。**一处写，两处用**：提示词节的来源标记
  * （`automationPromptDir()` 的 `origin.plugin`）与桌面宿主能力块表上那一格
- * （`CAPABILITY_BLOCKS` 的 `id`）说的是同一个东西。
+ * （清单 `capability.key`）说的是同一个东西。
  *
  * 抄字面量的后果分别是：来源标记抄错，那一节的排序区间从插件的 [50, 89] 松成核心的
  * [0, 99]，且**没有任何一处报错**；能力块 id 抄错，界面上那一格拨的是另一块能力。

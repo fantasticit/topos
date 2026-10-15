@@ -18,7 +18,7 @@ import { listWorkspaceIds } from '@topos/core';
 import type { ModelProfileDoc } from '@topos/core';
 import type { DoctorFacts, SettingSource, SettingSources } from '@topos/doctor';
 import { probeDoctor } from '@topos/doctor/node';
-import { workspaceSkillSource } from '@topos/plugin-skill';
+import { materializePluginDiagnostics } from '@topos/plugin-runtime';
 import type { EndpointProbe } from '@topos/doctor/node';
 
 import type { ToposHost } from './host.js';
@@ -27,10 +27,10 @@ import { sandboxRemedyOf } from './sandbox-remedy.js';
 import { DEFAULT_USER_ID, HOST_REQUIRED_ENFORCEMENT } from './types.js';
 
 /**
- * 一个工作区都没有时拿它去探技能。**与命令行内置的默认同名**（`DEFAULT_WORKSPACE_ID`）：
+ * 一个工作区都没有时拿它去执行工作区级插件诊断。**与命令行内置的默认同名**（`DEFAULT_WORKSPACE_ID`）：
  * 两个宿主对"还没选工作区时说的是哪一个"给出不同答案，是没必要的第二份真相。
  *
- * 探不到即一条要报的事实（`probeSkills` 不创建工作区，这是刻意的：自检不该有副作用）。
+ * 插件诊断拿到的是这一个目标；插件自行决定不存在时的无副作用失败结果。
  */
 const FALLBACK_WORKSPACE_ID = 'default';
 
@@ -120,8 +120,7 @@ function missingOf(current: ReturnType<typeof currentSettingsOf>) {
 
 /**
  * 探测用哪个工作区：**选中的那个**，没选就取盘上第一个，一个都没有才回落到默认名。
- *
- * 少了这一层，自检报的是另一个工作区的技能——一份看着正常、内容却答非所问的报告。
+ * 少了这一层，插件会诊断另一个工作区，得到一份看着正常、内容却答非所问的报告。
  */
 async function workspaceTargetOf(host: ToposHost): Promise<{ id: string; picked: boolean }> {
   if (host.selectedWorkspaceId !== null) {
@@ -144,22 +143,17 @@ export async function doctorCheck(
   /*
    * **用宿主自己那份运行时**（`host.process`），不另开一个。
    *
-   * 另开的话，沙箱那一项探的是另一棵目录树里的接缝、技能那一项去的是另一个 home
+   * 另开的话，沙箱那一项探的是另一棵目录树里的接缝、插件诊断去的是另一个 home
    * ——两句都对，合起来解释不通。释放也不在这里：这份运行时是宿主的组合根装的，
    * 由它 `dispose`。
    */
   const facts = await probeDoctor({
     runtime: host.process,
-    userId: host.userId,
-    workspaceId: workspace.id,
-    /*
-     * **技能怎么列由本包给**，`@topos/doctor` 不认识任何插件。
-     *
-     * 给的必须是**三层叠加的那一份**（`<ws>/skills` > `<home>/skills` > 包自带）
-     * ——也就是模型手里那一份。自己扫一遍工作区目录的话，自检报的数会比模型少
-     * 一大批，而那不报错。
-     */
-    skillsOf: workspaceSkillSource,
+    diagnostics: await materializePluginDiagnostics(host.pluginContributions, {
+      runtime: host.process,
+      userId: host.userId,
+      workspaceId: workspace.id,
+    }),
     requiredEnforcement: HOST_REQUIRED_ENFORCEMENT,
     endpoint: {
       baseUrl: missing.length === 0 ? current?.baseUrl : undefined,

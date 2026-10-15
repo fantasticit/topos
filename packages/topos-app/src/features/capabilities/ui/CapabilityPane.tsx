@@ -1,39 +1,32 @@
-import { Button, Card, Tooltip } from 'antd';
-import { Lock, PuzzlePiece, Sliders } from '@phosphor-icons/react';
-import { useRef, useState, type RefObject } from 'react';
+import { Button, Switch, Tooltip } from 'antd';
+import { Lock, Sliders } from '@phosphor-icons/react';
+import { useRef, useState } from 'react';
 
-import { capabilityBlockLabelOf } from '@/features/capabilities/model/capability-label.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
-import grid from '@/shared/ui/panes.module.css';
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
 import { BRAND_NAME } from '../../../shared/lib/brand.js';
+import type { ShownRejection } from '@/features/capabilities/model/command-rejection.js';
 import { CapabilityModelDialog } from './CapabilityModelDialog.js';
-import { CapabilityGlyph, capabilityDescriptionOf } from './capability-identity.js';
+import { CapabilityGlyph } from './capability-identity.js';
 import styles from './capability-pane.module.css';
+import { RejectedCommands } from './RejectedCommands.js';
+
+type SetCapabilityEnabled = (pluginId: string, enabled: boolean) => void | Promise<void>;
 
 /**
- * **能力块**那一组。与运行时装进来的内核级插件（`KernelPluginPane.tsx`）分开画。
+ * **能力块**那一组，界面上叫「内置插件」。
  *
- * 这条裁决的前提换过一次：它原本挡的是**能力块 vs 沙箱插件**，第一条理由写的是
- * "同进程 vs 独立进程"。沙箱那一路整条退役之后（「只有一种插件」），两组同进程、
- * 同信任级——那一条连同"信任级不同"一起失效。**幸存下来的这两条各自单独就够**：
+ * 拨一下是一档**可逆**的偏好：一般在下次运行生效（本轮的工具表与团章在
+ * `createAgent` 那一刻就定死了，中途热插会让「模型可见即已记录」当场断掉），
+ * 拨错了拨回来就是。这一组的退役归 D1（design §23）。
  *
- *  1. **那两下不是同一种动作。** 这里拨一下是一档**可逆**的偏好：一般在下次运行生效
- *     （本轮的工具表与团章在 `createAgent` 那一刻就定死了，中途热插会让
- *     「模型可见即已记录」当场断掉——与 `teamAdmin.select` 那条既有裁决同源），
- *     拨错了拨回来就是。那边点一下是一次**不可逆**的授信：当场 `import`，
- *     而 ESM 没有卸载。摆成同一张表的两行，用户会用对待前者的随意去点后者。
- *  2. **可审计的对象只有那边有。** id、来源目录、内容摘要、它声明要注册的名字——
- *     那是用户点头的全部依据；能力块没有这样的东西（它就是 core 的一部分，
- *     没有来源也没有摘要）。合成一张表，要么给这边编一份它没有的材料，
- *     要么让那边的卡空掉一半。
- *
- * 顺带还有一条：**缺省的极性相反**——这边缺省全开，那边缺省不加载。
+ * 提供方只在这一组有卡的被拒命令挂在对应卡内（design §23.6 S-PLUGIN-A2-04），
+ * 位于说明之后、页脚动作之前。
  */
 export function CapabilityPane(props: {
   capabilities: readonly CapabilityRow[];
-  onSetEnabled?: ((id: string, enabled: boolean) => void) | undefined;
+  onSetEnabled?: SetCapabilityEnabled | undefined;
   /**
    * 可选的模型档案。配置弹窗的候选就是它，与「设置 → 模型」读取同一份清单
    * （`model.list`，不带密钥）。
@@ -41,54 +34,81 @@ export function CapabilityPane(props: {
   models?: readonly ListedModel[] | undefined;
   /** 给一块能力指派（或取消指派）模型。**不给即只显示不给改**。 */
   onSetModel?:
-    ((id: string, key: string, profileId: string | null) => boolean | Promise<boolean>) | undefined;
+    | ((pluginId: string, key: string, profileId: string | null) => boolean | Promise<boolean>)
+    | undefined;
+  /** 挂到各卡的被拒命令，键是包名。不给或没有条目即不画那一段。 */
+  commandRejections?: ReadonlyMap<string, readonly ShownRejection[]> | undefined;
 }) {
+  const orderedCapabilities = orderedCapabilitiesOf(props.capabilities);
   return (
     <section className={styles.group} data-capability-group="true" data-capability-scope="next-run">
       {/*
-       * **组头**：这一组在屏幕上叫什么。
-       *
-       * 三处文案在把用户往这里指——`topos-host/src/summon.ts` 那道召唤闸、
-       * 图像那两个包的端点失败提示。指路要指到界面上真有的那个位置
-       * （`rules/user-facing-copy.md`），而在这之前这一组是个**一个标题字都没有**
-       * 的 `<section>`：旁边的内核级插件那一组有组头，这一组没有，于是它读起来
-       * 像是上一组的续篇，而三处指路指向的那四个字屏幕上根本不存在。
-       *
-       * 与 `KernelPluginPane` 的组头**同一个形状**（图标 + 名字 + 一句限定），
-       * 不共用样式的理由与那两张卡不共用是同一条：那一组的重心是"它要什么权限"。
+       * **组头**：这一组在屏幕上叫什么。多处失败提示会把用户往这里指，指路要指到
+       * 界面上真有的那个位置（`rules/user-facing-copy.md`）。
        */}
       <header className={styles.groupHead}>
-        <span className={styles.groupIcon} aria-hidden="true">
-          <PuzzlePiece size={14} />
-        </span>
         <span className={styles.groupTitle} data-capability-group-title="true">
           内置插件
         </span>
+        <span className={styles.groupCount}>{props.capabilities.length}</span>
         <span className={styles.groupHint}>
           随 {BRAND_NAME} 一同发布，缺省全部启用；多数更改在下一次运行时生效
         </span>
       </header>
-      <div className={styles.grid}>
-        {props.capabilities.map((block) => (
-          <CapabilityCard
-            key={block.id}
-            block={block}
-            models={props.models ?? []}
-            {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
-            {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
-          />
-        ))}
-      </div>
+      {props.capabilities.length === 0 ? (
+        <p className={styles.empty}>当前没有可管理的内置插件。</p>
+      ) : (
+        <div className={styles.list} role="list" data-capability-list="true">
+          {orderedCapabilities.map((block) => (
+            <CapabilityListRow
+              key={block.id}
+              block={block}
+              capabilities={props.capabilities}
+              models={props.models ?? []}
+              rejections={props.commandRejections?.get(block.packageName) ?? []}
+              {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
+              {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
 
-function CapabilityCard(props: {
+/**
+ * 先分可开关与固定启用，再在各段内把需要用户继续处理的配置缺口放在最前。
+ * 这样固定启用但仍需配置的插件不会插进可开关项之间；同档只比较原始下标，
+ * 插件清单仍然拥有自己的内部顺序，App 不另造一张插件表。
+ */
+function orderedCapabilitiesOf(capabilities: readonly CapabilityRow[]): CapabilityRow[] {
+  return capabilities
+    .map((block, index) => ({ block, index }))
+    .sort(
+      (left, right) =>
+        capabilityOrderOf(left.block) - capabilityOrderOf(right.block) || left.index - right.index,
+    )
+    .map(({ block }) => block);
+}
+
+function capabilityOrderOf(block: CapabilityRow): number {
+  const fixed =
+    block.pinned !== undefined || block.requiredBy !== undefined || block.lockedBy !== undefined;
+  if (!fixed) {
+    return block.needsConfig === undefined ? 1 : 0;
+  }
+  return block.needsConfig === undefined ? 3 : 2;
+}
+
+function CapabilityListRow(props: {
   block: CapabilityRow;
+  capabilities: readonly CapabilityRow[];
   models: readonly ListedModel[];
-  onSetEnabled?: ((id: string, enabled: boolean) => void) | undefined;
+  rejections: readonly ShownRejection[];
+  onSetEnabled?: SetCapabilityEnabled | undefined;
   onSetModel?:
-    ((id: string, key: string, profileId: string | null) => boolean | Promise<boolean>) | undefined;
+    | ((pluginId: string, key: string, profileId: string | null) => boolean | Promise<boolean>)
+    | undefined;
 }) {
   const { block } = props;
   const [configuring, setConfiguring] = useState(false);
@@ -100,47 +120,55 @@ function CapabilityCard(props: {
     setConfiguring(true);
   };
   return (
-    <Card
-      className={grid.card ?? ''}
+    <article
+      className={styles.row}
+      role="listitem"
       data-connector-card="true"
       data-connector-kind="capability"
       data-capability={block.id}
       data-capability-package={block.packageName}
       data-capability-enabled={String(block.enabled)}
-      data-capability-effect={capabilityEffectOf(block.id)}
+      data-capability-effect={block.activation ?? 'next-run'}
       {...(block.pinned === undefined ? {} : { 'data-capability-pinned': 'true' })}
       {...(block.lockedBy === undefined ? {} : { 'data-capability-locked-by': block.lockedBy })}
       {...(block.blockedBy === undefined ? {} : { 'data-capability-blocked-by': block.blockedBy })}
+      {...(block.requiredBy === undefined ? {} : { 'data-capability-required-by': 'true' })}
     >
-      <div className={styles.card}>
+      <span className={styles.icon} data-tone={toneOfName(block.id)} aria-hidden="true">
+        <CapabilityGlyph icon={block.icon} />
+      </span>
+      <div className={styles.content}>
         <header className={styles.head}>
-          <span className={styles.icon} data-tone={toneOfName(block.id)} aria-hidden="true">
-            <CapabilityGlyph id={block.id} />
-          </span>
           <span className={styles.title}>
-            <span className={styles.name}>{capabilityBlockLabelOf(block.id)}</span>
-            <span className={styles.id}>{block.packageName}</span>
+            {/* 只用清单显示名；包名是内部标识，只留在机器属性上（design §23.27 S-APP-29）。 */}
+            <span className={styles.name}>{block.title ?? '未命名插件'}</span>
           </span>
-          <CapabilityBadge block={block} />
         </header>
-        <p className={styles.description}>{capabilityDescriptionOf(block.id)}</p>
-        <CapabilityReason block={block} />
-        {(block.models?.length ?? 0) > 0 || showActions ? (
-          <div className={styles.footer} data-capability-footer="true">
-            <CapabilityModelSummary
-              block={block}
-              models={props.models}
-              editable={props.onSetModel !== undefined}
-              triggerRef={configTrigger}
-              onOpen={openModelDialog}
-            />
-            <CapabilityActions
-              block={block}
-              {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
-            />
-          </div>
-        ) : null}
+        <p className={styles.description}>{block.description ?? '扩展当前任务可以使用的能力。'}</p>
+        <CapabilityReason block={block} capabilities={props.capabilities} />
+        <RejectedCommands items={props.rejections} />
+        <CapabilityModelSummary block={block} models={props.models} />
       </div>
+      {showActions || (block.models?.length ?? 0) > 0 ? (
+        <div className={styles.actions} data-capability-actions="true">
+          <CapabilityEnableAction
+            block={block}
+            capabilities={props.capabilities}
+            {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
+          />
+          {(block.models?.length ?? 0) > 0 ? (
+            <Button
+              ref={configTrigger}
+              size="small"
+              icon={<Sliders size={14} />}
+              data-capability-model-config={block.id}
+              onClick={openModelDialog}
+            >
+              {props.onSetModel === undefined ? '查看模型配置' : '配置模型'}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {dialogMounted ? (
         <CapabilityModelDialog
           open={configuring}
@@ -154,33 +182,7 @@ function CapabilityCard(props: {
           {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
         />
       ) : null}
-    </Card>
-  );
-}
-
-/**
- * 两档：已启用（绿）、已停用（中性）。**没有第三档**——它不会"坏掉"。
- *
- * **措辞必须时态中性。** 这一栏的数据源是 `capability.list` → `capabilityStatesOf`，
- * 读的是**刚落盘的那份偏好**，而装配在下一次运行时才读同一份文档。因此它表达的是
- * 「设置成了什么」，不是「这一轮在跑什么」。
- *
- * 曾经写成「本轮已启用 / 本轮未启用」——用户点一下停用，徽章当场变成「本轮未启用」，
- * 而同一张卡下方那句摘要写着「本轮的装配不会中途改变」：**两句话互相否定，且徽章
- * 那句是假的**（当前运行仍然装着它）。时机由下方那句独家负责讲，徽章不掺和。
- */
-function CapabilityBadge(props: { block: CapabilityRow }) {
-  if (props.block.enabled) {
-    return (
-      <span className={styles.badge} data-tone="green">
-        已启用
-      </span>
-    );
-  }
-  return (
-    <span className={styles.badge} data-tone="slate">
-      已停用
-    </span>
+    </article>
   );
 }
 
@@ -193,7 +195,7 @@ function CapabilityBadge(props: { block: CapabilityRow }) {
  * 配置入口决定，因此它排在最前——一行写着"已启用"、模型手里却一件工具都没有，是这一页上
  * 最容易让人以为坏掉的状态。
  */
-function CapabilityReason(props: { block: CapabilityRow }) {
+function CapabilityReason(props: { block: CapabilityRow; capabilities: readonly CapabilityRow[] }) {
   const { block } = props;
   if (block.needsConfig !== undefined) {
     return (
@@ -205,6 +207,13 @@ function CapabilityReason(props: { block: CapabilityRow }) {
   if (block.pinned !== undefined) {
     return <p className={styles.summary}>固定启用：{block.pinned}</p>;
   }
+  if (block.requiredBy !== undefined) {
+    return (
+      <p className={styles.summary} data-capability-reason="required-by">
+        {requiredByReasonOf(block, props.capabilities)}
+      </p>
+    );
+  }
   if (block.lockedBy !== undefined) {
     return (
       <p className={styles.summary}>
@@ -213,50 +222,47 @@ function CapabilityReason(props: { block: CapabilityRow }) {
     );
   }
   if (block.blockedBy !== undefined) {
+    const dependency = props.capabilities.find((candidate) => candidate.id === block.blockedBy);
+    const dependencyTitle = dependency?.title ?? dependency?.packageName ?? '所依赖的插件';
     return (
       <p className={styles.summary}>
-        此项依赖「<code>{capabilityBlockLabelOf(block.blockedBy)}</code>
+        此项依赖「<code>{dependencyTitle}</code>
         」，而后者当前未启用，因此本轮不会装载。在本页启用「
-        {capabilityBlockLabelOf(block.blockedBy)}」后，此项将随之恢复。
+        {dependencyTitle}」后，此项将随之恢复。
       </p>
     );
   }
-  if (capabilityEffectOf(block.id) === 'immediate') {
-    return (
-      <p className={styles.summary}>
-        {block.id === 'desktop-pet'
-          ? '更改立即生效；停用后关闭全部桌面宠物窗口，并移除宠物入口与设置。'
-          : '更改立即生效；停用时保留已有连接与投递记录。'}
-      </p>
-    );
+  if (block.activation === 'immediate' && block.activationDescription !== undefined) {
+    return <p className={styles.summary}>{block.activationDescription}</p>;
   }
   return null;
 }
 
-function capabilityEffectOf(id: string): 'immediate' | 'next-run' {
-  return id === 'connectors' || id === 'desktop-pet' ? 'immediate' : 'next-run';
+/**
+ * 被必备插件依赖时的原因句（design §23.27）：说清状态、原因与用户能做什么，必备插件按开关表里的
+ * 显示名称呼，不吐插件标识。
+ */
+function requiredByReasonOf(block: CapabilityRow, capabilities: readonly CapabilityRow[]): string {
+  const names = (block.requiredBy ?? [])
+    .map((id) => capabilities.find((candidate) => candidate.packageName === id)?.title)
+    .filter((title): title is string => title !== undefined)
+    .map((title) => `「${title}」`);
+  const owners = names.length === 0 ? '必备插件' : `必备插件${names.join('、')}`;
+  return `固定启用：${owners}运行时依赖此项，因此此项无法单独停用，会随其保持启用。`;
 }
 
 /**
  * **这一块要用哪个模型。**
  *
- * 这一栏就是「插件要用的模型，配置跟着插件走」那句话的落点。它从前在「设置 → 模型」
- * 那一屏上——每张模型档案卡右下角两枚图标（「设为视觉模型」「设为生图模型」）。
- * 那种画法把一条**指派**画成了档案的属性，后果有两层：设置页要认识每一块用模型的
- * 能力（再来一块就再加两枚图标），而用户要在两个页面之间来回。
+ * 这一栏就是「插件要用的模型，配置跟着插件走」那句话的落点。若把一条**指派**画成
+ * 档案的属性，设置页就得认识每一块用模型的能力，用户也得在两个页面之间来回。
  *
- * 一块能力声明了几个槽，配置弹窗就摆几个选择器；这里不认识「图像」这两个字——槽是
- * 宿主从插件包里读出来的（`capability.list` 的 `models`）。
+ * 一块能力声明了几个槽，配置弹窗就摆几个选择器；这里不认识具体能力——槽是
+ * 宿主从插件包里读出来的（`plugin.list` 启用栏的 `models`）。
  *
  * **没有槽的块整栏不出现**，不是摆一个空的：那一栏对它们没有任何意义。
  */
-function CapabilityModelSummary(props: {
-  block: CapabilityRow;
-  models: readonly ListedModel[];
-  editable: boolean;
-  triggerRef: RefObject<HTMLButtonElement | null>;
-  onOpen: () => void;
-}) {
+function CapabilityModelSummary(props: { block: CapabilityRow; models: readonly ListedModel[] }) {
   const slots = props.block.models ?? [];
   if (slots.length === 0) {
     return null;
@@ -280,15 +286,6 @@ function CapabilityModelSummary(props: {
             : `${assigned.length}/${slots.length} 已配置`}
         </span>
       </span>
-      <Button
-        ref={props.triggerRef}
-        size="small"
-        icon={<Sliders size={14} />}
-        data-capability-model-config={props.block.id}
-        onClick={props.onOpen}
-      >
-        {props.editable ? '配置模型' : '查看模型配置'}
-      </Button>
     </div>
   );
 }
@@ -297,38 +294,71 @@ function CapabilityModelSummary(props: {
  * 开关。**三种情况下根本不摆**：钉死的、被环境变量锁住的、被地基带着关掉的。
  * 摆一个点了必然失败的开关，比不摆更糟——用户会以为是自己点错了。
  */
-function CapabilityActions(props: {
+function CapabilityEnableAction(props: {
   block: CapabilityRow;
-  onSetEnabled?: ((id: string, enabled: boolean) => void) | undefined;
+  capabilities: readonly CapabilityRow[];
+  onSetEnabled?: SetCapabilityEnabled | undefined;
 }) {
   const { block, onSetEnabled } = props;
-  const fixed = block.pinned !== undefined || block.lockedBy !== undefined;
+  const [pending, setPending] = useState(false);
+  const fixed =
+    block.pinned !== undefined || block.requiredBy !== undefined || block.lockedBy !== undefined;
   if (onSetEnabled === undefined || block.blockedBy !== undefined) {
     return null;
   }
   if (fixed) {
+    const pinnedLike = block.pinned !== undefined || block.requiredBy !== undefined;
     return (
-      <Tooltip title={block.pinned ?? `此项由环境变量 ${block.lockedBy ?? ''} 控制。`}>
+      <Tooltip
+        title={
+          block.pinned ??
+          (block.requiredBy === undefined
+            ? `此项由环境变量 ${block.lockedBy ?? ''} 控制。`
+            : requiredByReasonOf(block, props.capabilities))
+        }
+      >
         <span className={styles.fixed} tabIndex={0}>
-          {block.pinned === undefined ? '由部署策略管理' : '固定启用'}
+          {pinnedLike ? '固定启用' : '由部署策略管理'}
         </span>
       </Tooltip>
     );
   }
+  const actionLabel = `${block.selfEnabled ? '停用' : '启用'}「${block.title ?? '未命名插件'}」`;
+  const controlLabel = `「${block.title ?? '未命名插件'}」启用状态`;
+  const commit = async (enabled: boolean) => {
+    if (pending) {
+      return;
+    }
+    setPending(true);
+    try {
+      await onSetEnabled(block.packageName, enabled);
+    } finally {
+      setPending(false);
+    }
+  };
   return (
-    <div className={styles.actions}>
-      <Tooltip title={block.packageName}>
-        <Button
+    <Tooltip title={actionLabel}>
+      <span
+        className={styles.toggleTarget}
+        data-capability-toggle-target={block.id}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            void commit(!block.selfEnabled);
+          }
+        }}
+      >
+        <Switch
           size="small"
-          type={block.selfEnabled ? 'default' : 'primary'}
+          checked={block.selfEnabled}
+          disabled={pending}
+          loading={pending}
+          aria-label={controlLabel}
           data-capability-toggle={block.id}
-          onClick={() => {
-            onSetEnabled(block.id, !block.selfEnabled);
+          onChange={(enabled) => {
+            void commit(enabled);
           }}
-        >
-          {block.selfEnabled ? '停用' : '启用'}
-        </Button>
-      </Tooltip>
-    </div>
+        />
+      </span>
+    </Tooltip>
   );
 }

@@ -14,33 +14,22 @@ import {
   visibleRows,
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import { ComposerWorkspace } from '@/features/conversation/ui/composer/ComposerWorkspace.js';
-import { launchpadEntries } from '@/features/skill-catalog/model/launchpad-asset.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { launchpadEntries } from '@/features/launchpad/model/launchpad-asset.js';
 import { buildPayload, resolveSlash } from '@/shared/lib/slash.js';
-import { THEME_ROLES, contrastPair, nextScheme } from '@/shared/theme/theme.js';
 import type { ServerFrame } from '@topos/core/protocol';
+
+import { cardFrameOf, FIXTURE_OWNER, rowsOfFrames } from '../fixtures/plugin-activity.js';
+import { asFileEntries } from '@/../test/fixtures/file-entries';
+import { AppSidebar } from '@/app/shell/AppSidebar.js';
 
 function frame(partial: object): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 1,
     ts: 1,
     ...partial,
   } as ServerFrame;
-}
-
-function libraryItem(partial: Partial<LibraryRow> & Pick<LibraryRow, 'id'>): LibraryRow {
-  return {
-    name: partial.name ?? partial.id,
-    kind: 'document',
-    status: 'available',
-    bytes: 12,
-    createdAt: 1,
-    mediaType: 'text/plain',
-    sessionId: 's1',
-    ...partial,
-  };
 }
 
 function session(partial: Partial<UiSession> & Pick<UiSession, 'sessionId'>): UiSession {
@@ -50,14 +39,6 @@ function session(partial: Partial<UiSession> & Pick<UiSession, 'sessionId'>): Ui
     pendingRequests: [],
     ...partial,
   };
-}
-
-async function pickLibraryKind(
-  user: ReturnType<typeof userEvent.setup>,
-  kind: string,
-): Promise<void> {
-  await user.click(document.querySelector('[data-library-kind-filter] [role="combobox"]')!);
-  await user.click(document.querySelector(`[data-kind-option="${kind}"]`)!);
 }
 
 afterEach(() => {
@@ -108,18 +89,14 @@ describe('信息架构', () => {
   });
 
   /**
-   * **「Agent 与技能」这一格撤了**（`topos-agent-ia` 第 4 步）：它下面三块各自搬了家，
-   * 技能进「插件」页，Agent 与 Agent 小队进「智能体」页。一个入口下面的三样东西
-   * 分别属于另外两个入口时，它自己就不该继续存在。
+   * 已撤下的领域入口不再由 App 保留兼容标识。
    */
-  it('助理收入设置，一级导航只剩我的文件与插件', () => {
+  it('助理收入设置，平台自有的一级导航只剩插件', () => {
     /*
-     * **「我的文件」紧跟「新建任务」**：那两格是同一件事的两头——开一件新的，
-     * 和回去找已经有的。插件是配置，天然排在日常工作去处之后。
+     * 「我的文件」是 Artifact 声明进一级的插件界面（design §23.19 裁决 1），不在这张表里；
+     * 插件是配置，天然排在日常工作去处之后。
      */
-    expect(PRIMARY_NAV).toEqual(['library', 'catalog']);
-    expect((PRIMARY_NAV as readonly string[]).includes('expert-skills')).toBe(false);
-    expect((PRIMARY_NAV as readonly string[]).includes('assistants')).toBe(false);
+    expect(PRIMARY_NAV).toEqual(['catalog']);
     expect(FORBIDDEN_NAV.some((id) => (PRIMARY_NAV as readonly string[]).includes(id))).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('tasks')).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('assistant')).toBe(false);
@@ -130,13 +107,11 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-nav="assistant"]')).toBeNull();
     expect(document.querySelector('[data-nav="new"]')).not.toBeNull();
     expect(document.querySelector('[data-new-task]')).not.toBeNull();
-    expect(document.querySelector('[data-nav="library"]')).not.toBeNull();
-    expect(document.querySelector('[data-nav="expert-skills"]')).toBeNull();
+    // 没有目录（无宿主）时没有任何插件声明一级入口，平台不凭空摆一个。
+    expect(document.querySelector('[data-nav-route]')).toBeNull();
     expect(document.querySelector('[data-nav="catalog"]')).not.toBeNull();
-    expect(document.querySelector('[data-nav="assistants"]')).toBeNull();
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
-    expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
-    expect(document.querySelector('[data-nav="connectors"]')).toBeNull();
+    expect(document.querySelector('[data-nav="plugins"]')).toBeNull();
     /*
      * **侧栏真按这张表摆**（Wire）。`data-nav="new"` 是「新建任务」那枚，住在导航区
      * 上面一格，不属于这张表——只有它一个例外，逐条列白名单反而遮住漏掉的项。
@@ -151,68 +126,27 @@ describe('信息架构', () => {
   it('侧栏使用明确产品名称且不显示本地用户占位', () => {
     render(<App />);
     expect(document.querySelector('[data-nav="catalog"]')?.textContent).toContain('插件');
-    expect(document.querySelector('[data-nav-route="automation"]')).toBeNull();
+    expect(document.querySelector('[data-nav-route="fixture-plugin"]')).toBeNull();
     expect(document.querySelector('[data-local-user]')).toBeNull();
   });
 
-  it('斜杠列出全部技能和专家，不按工作区裁剪', async () => {
+  it('斜杠列出全部专家，不按工作区裁剪', async () => {
     const user = userEvent.setup();
     render(
       <App
         initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
         assets={[
-          { kind: 'skill', id: 's-w1', workspaceId: 'w1' },
-          { kind: 'skill', id: 's-w2', workspaceId: 'w2' },
           { kind: 'expert', id: 'e-w1', workspaceId: 'w1' },
+          { kind: 'expert', id: 'e-w2', workspaceId: 'w2' },
         ]}
       />,
     );
     await typeComposer(user, '/');
-    expect(document.querySelector('[data-asset-id="s-w1"]')).not.toBeNull();
-    expect(document.querySelector('[data-asset-id="s-w2"]')).not.toBeNull();
     expect(document.querySelector('[data-slash-menu] [data-asset-id="e-w1"]')).not.toBeNull();
-    expect(document.querySelector('[data-slash-section="skills"]')).not.toBeNull();
+    expect(document.querySelector('[data-slash-menu] [data-asset-id="e-w2"]')).not.toBeNull();
     expect(document.querySelector('[data-slash-section="experts"]')).not.toBeNull();
     expect(document.querySelector('[data-slash-section="commands"]')).toBeNull();
     expect(document.querySelector('[data-slash-command]')).toBeNull();
-  });
-
-  it('加号打开技能目录，可搜索，管理技能进「插件」页的技能档', async () => {
-    const user = userEvent.setup();
-    render(
-      <App
-        initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
-        assets={[
-          { kind: 'skill', id: 'alpha', workspaceId: 'w1', summary: 'alpha-doc' },
-          { kind: 'skill', id: 'beta', workspaceId: 'w2' },
-        ]}
-      />,
-    );
-    await user.click(document.querySelector('[data-skill-toggle]')!);
-    expect(document.querySelector('[data-plus-menu] [data-plus-item="skill"]')).not.toBeNull();
-    // 专家与团队两档已撤（不再由用户在发消息前手工挑）；`+` 里只剩技能。
-    expect(document.querySelector('[data-plus-menu] [data-plus-item="expert"]')).toBeNull();
-    expect(document.querySelector('[data-plus-menu] [data-plus-item="team"]')).toBeNull();
-    expect(document.querySelector('[data-plus-item="files"]')).toBeNull();
-    expect(document.querySelector('[data-plus-item="mode"]')).toBeNull();
-    expect(document.querySelector('[data-plus-item="connectors"]')).toBeNull();
-    await user.click(document.querySelector('[data-plus-item="skill"]')!);
-    expect(document.querySelector('[data-skill-menu] [data-asset-id="alpha"]')).not.toBeNull();
-    expect(document.querySelector('[data-skill-menu] [data-asset-id="beta"]')).not.toBeNull();
-    expect(document.querySelector('[data-skill-menu] [data-skill-summary]')).not.toBeNull();
-    await user.type(document.querySelector('[data-skill-search]')!, 'bet');
-    expect(document.querySelector('[data-skill-menu] [data-asset-id="alpha"]')).toBeNull();
-    expect(document.querySelector('[data-skill-menu] [data-asset-id="beta"]')).not.toBeNull();
-    await user.click(document.querySelector('[data-skill-manage]')!);
-    // 这一页按路由懒加载（`lazy-routes.tsx` / `LazyLibraryPane`），先等它出现。
-    await waitFor(() => expect(document.querySelector('[data-view="plugins"]')).not.toBeNull());
-    // **落在技能那一档**：落在一页能力开关上的话，用户读完仍然不知道技能在哪。
-    expect(
-      document
-        .querySelector('[data-tab="skills"]')
-        ?.closest('[role="tab"]')
-        ?.getAttribute('aria-selected'),
-    ).toBe('true');
   });
 
   it('输入卡内可选模型，配置自定义模型打开设置', async () => {
@@ -347,7 +281,7 @@ describe('信息架构', () => {
       <App
         initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
         assets={[
-          { kind: 'skill', id: 's-w1', workspaceId: 'w1' },
+          { kind: 'expert', id: 'e-w1', workspaceId: 'w1' },
           { kind: 'expert', id: 'e-other', workspaceId: 'w2' },
         ]}
       />,
@@ -355,29 +289,9 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-empty-thread="false"]')).not.toBeNull();
     expect(document.querySelector('[data-industry]')).toBeNull();
     await typeComposer(user, '/');
-    expect(document.querySelector('[data-asset-id="s-w1"]')).not.toBeNull();
+    expect(document.querySelector('[data-asset-id="e-w1"]')).not.toBeNull();
     expect(document.querySelector('[data-slash-menu] [data-asset-id="e-other"]')).not.toBeNull();
-    expect(launchpadEntries([{ kind: 'skill', id: 'x', workspaceId: 'w2' }], 'w1')).toEqual([]);
-  });
-
-  it('切主题后对比角色仍存在', async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await user.click(document.querySelector('[data-open-settings]')!);
-    const before = document.querySelector('[data-scheme]')?.getAttribute('data-scheme');
-    /*
-     * 外观页此前是一颗「切到暗色」的按钮，现在是**浅色 / 深色两张预览卡**，点哪张就是哪档。
-     * 断言跟着挪到那张卡上——问的仍是同一件事（换档之后对比角色还在），而且比从前更准：
-     * 「点一下就翻面」的按钮换成了直接指定，用例不再依赖当前处在哪一档。
-     */
-    await user.click(document.querySelector('[data-scheme-option="dark"]')!);
-    const after = document.querySelector('[data-scheme]')?.getAttribute('data-scheme');
-    expect([
-      before,
-      after,
-      contrastPair('dark').foreground,
-      THEME_ROLES.includes('foreground'),
-    ]).toEqual(['light', nextScheme('light'), 'foreground', true]);
+    expect(launchpadEntries([{ kind: 'expert', id: 'x', workspaceId: 'w2' }], 'w1')).toEqual([]);
   });
 });
 
@@ -491,46 +405,17 @@ describe('转录', () => {
     ]);
   });
 
-  it('工作项增量画成 task 行，子代理开始画成 subagent 行', () => {
-    let state = emptyTranscript();
-    state = applyFrame(
-      state,
-      frame({
-        kind: 'event',
-        seq: 1,
-        event: {
-          type: 'work.delta',
-          added: [
-            {
-              id: 't1',
-              title: '注册插件',
-              status: 'in_progress',
-              scope: 'session',
-              assignee: 'self',
-            },
-          ],
-        },
+  it('插件清单卡帧画成 view 行（owner 由事件类型解析）', () => {
+    const state = applyFrame(
+      emptyTranscript(),
+      cardFrameOf(1, {
+        key: 'run:r1',
+        items: [{ key: 'item:t1', label: '注册插件', mark: 'running' }],
       }),
     );
-    state = applyFrame(
-      state,
-      frame({
-        kind: 'event',
-        seq: 2,
-        event: {
-          type: 'subagent.started',
-          id: 'sa-1',
-          expert: 'researcher',
-          mode: 'one-shot',
-          task: 'inspect',
-        },
-      }),
-    );
-    expect(state.rows.map((row) => [row.kind, row.id, row.preview, row.status])).toEqual([
-      ['task', 'task-t1', '注册插件', 'in_progress'],
-      ['subagent', 'subagent-sa-1', 'inspect', 'running'],
+    expect(state.rows.map((row) => [row.kind, row.pluginOwner, row.viewKey])).toEqual([
+      ['view', FIXTURE_OWNER, 'run:r1'],
     ]);
-    expect(state.rows.find((row) => row.id === 'subagent-sa-1')?.name).toBe('researcher');
   });
 
   it('重复 seq 不第二次呈现', () => {
@@ -699,36 +584,6 @@ describe('转录呈现', () => {
     expect(document.querySelector('[data-md]')).not.toBeNull();
   });
 
-  it('用户发出技能后气泡变成胶囊，不是纯文本斜杠', async () => {
-    render(
-      <App
-        initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
-        transcript={{
-          lastSeq: 1,
-          seen: new Set<string>(),
-          rows: [
-            {
-              id: 'u',
-              kind: 'text',
-              frozen: true,
-              seq: 1,
-              role: 'user',
-              text: '/slide-generator-skill 生成幻灯片',
-              preview: '/slide-generator-skill 生成幻灯片',
-            },
-          ],
-        }}
-      />,
-    );
-    await waitFor(() => {
-      expect(
-        document.querySelector(
-          '[data-role="user"] [data-mention-kind="skill"][data-mention-id="slide-generator-skill"]',
-        ),
-      ).not.toBeNull();
-    });
-  });
-
   it('对话末尾不再追加会话级产物汇总', () => {
     render(
       <App
@@ -743,10 +598,10 @@ describe('转录呈现', () => {
           seen: new Set<string>(),
           rows: [{ id: 'a', kind: 'text', frozen: true, seq: 1, text: 'done' }],
         }}
-        library={[
-          libraryItem({ id: 'f1', name: '工作汇报.pptx', bytes: 215450, sessionId: 'a' }),
-          libraryItem({ id: 'f2', name: 'other.md', sessionId: 'b' }),
-        ]}
+        files={asFileEntries([
+          { id: 'f1', name: '工作汇报.pptx', bytes: 215450, sessionId: 'a' },
+          { id: 'f2', name: 'other.md', sessionId: 'b' },
+        ])}
       />,
     );
     expect(document.querySelector('[data-artifact-all]')).toBeNull();
@@ -757,7 +612,7 @@ describe('转录呈现', () => {
       <App
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
         transcript={{
-          lastSeq: 4,
+          lastSeq: 3,
           seen: new Set<string>(),
           rows: [
             { id: 'th', kind: 'think', frozen: true, seq: 1, text: 'plan first' },
@@ -770,34 +625,21 @@ describe('转录呈现', () => {
               name: 'Read',
               preview: 'Read · path',
             },
-            {
-              id: 'task',
-              kind: 'task',
-              frozen: false,
-              seq: 3,
-              preview: '注册插件',
-              status: 'in_progress',
-              focused: true,
-            },
-            {
-              id: 'sa',
-              kind: 'subagent',
-              frozen: false,
-              seq: 4,
-              name: 'researcher',
-              preview: 'inspect',
-              status: 'running',
-            },
+            ...rowsOfFrames([
+              cardFrameOf(3, {
+                key: 'run:r1',
+                items: [{ key: 'item:t1', label: '注册插件', mark: 'running', focused: true }],
+              }),
+            ]),
           ],
         }}
       />,
     );
     expect(document.querySelector('[data-assistant-body] [data-row="think"]')).not.toBeNull();
     expect(document.querySelector('[data-assistant-body] [data-row="tool"]')).not.toBeNull();
-    expect(document.querySelector('[data-assistant-body] [data-row="task"]')).not.toBeNull();
-    expect(document.querySelector('[data-assistant-body] [data-row="subagent"]')).not.toBeNull();
+    expect(document.querySelector('[data-assistant-body] [data-row="view"]')).not.toBeNull();
     expect(
-      document.querySelector('[data-assistant-body] [data-row="task"][data-work-focus="true"]'),
+      document.querySelector('[data-assistant-body] [data-row="view"] [data-item-focus="true"]'),
     ).not.toBeNull();
     unmount();
     render(
@@ -812,9 +654,8 @@ describe('转录呈现', () => {
     );
     expect(document.querySelector('[data-row="think"]')).toBeNull();
     expect(document.querySelector('[data-row="tool"]')).toBeNull();
-    expect(document.querySelector('[data-row="task"]')).toBeNull();
-    expect(document.querySelector('[data-row="subagent"]')).toBeNull();
-    expect(document.querySelector('[data-work-focus="true"]')).toBeNull();
+    expect(document.querySelector('[data-row="view"]')).toBeNull();
+    expect(document.querySelector('[data-item-focus="true"]')).toBeNull();
   });
 });
 
@@ -886,114 +727,6 @@ describe('输入条、斜杠与审批', () => {
         { type: 'answer', requestId: 'pa' },
       ).sessions.map((item) => item.pendingRequests.length),
     ).toEqual([0, 1]);
-  });
-});
-
-describe('资料库与连接器', () => {
-  it('资料库列表能区分已清理与可用，已清理不可取回', async () => {
-    render(
-      <App
-        initial={{ ...initialState(), route: 'library' }}
-        library={[
-          libraryItem({
-            id: 'ok',
-            name: 'notes.md',
-            status: 'available',
-            kind: 'document',
-            mediaType: 'text/markdown',
-          }),
-          libraryItem({
-            id: 'gone',
-            name: 'old.bin',
-            status: 'cleaned',
-            kind: 'other',
-            mediaType: 'application/octet-stream',
-          }),
-        ]}
-      />,
-    );
-    // 这一页按路由懒加载（`lazy-routes.tsx` / `LazyLibraryPane`），先等它出现。
-    await waitFor(() => expect(document.querySelector('[data-library-id="gone"]')).not.toBeNull());
-    expect(document.querySelector('[data-library-id="gone"]')?.getAttribute('data-retrieve')).toBe(
-      'blocked',
-    );
-    expect(
-      document.querySelector('[data-library-id="ok"]')?.getAttribute('data-library-status'),
-    ).toBe('available');
-    expect(document.querySelector('[data-library-cloud]')).toBeNull();
-  });
-
-  it('连接器没有远程目录或购买入口', () => {
-    render(<App initial={{ ...initialState(), route: 'connectors' }} />);
-    expect(document.querySelector('[data-remote-catalog="false"]')).not.toBeNull();
-    expect(document.querySelector('[data-store="false"]')).not.toBeNull();
-    expect(
-      document.querySelector('[data-tab="plugins"]')?.getAttribute('data-audit-before-enable'),
-    ).toBe('true');
-  });
-
-  it('资料库扁表可按类型和名称收窄', async () => {
-    const user = userEvent.setup();
-    render(
-      <App
-        initial={{ ...initialState(), route: 'library' }}
-        library={[
-          libraryItem({
-            id: 'a',
-            name: 'chart.svg',
-            kind: 'image',
-            mediaType: 'image/svg+xml',
-            sessionId: 's1',
-          }),
-          libraryItem({
-            id: 'b',
-            name: 'notes.md',
-            kind: 'document',
-            mediaType: 'text/markdown',
-            sessionId: 's2',
-          }),
-        ]}
-      />,
-    );
-    // 这一页按路由懒加载（`lazy-routes.tsx` / `LazyLibraryPane`），先等它出现。
-    await waitFor(() => expect(document.querySelector('[data-library-id="a"]')).not.toBeNull());
-    expect(document.querySelector('[data-library-group]')).toBeNull();
-    expect(document.querySelector('[data-library-id="b"]')).not.toBeNull();
-    await pickLibraryKind(user, 'image');
-    expect(document.querySelector('[data-library-id="a"]')).not.toBeNull();
-    expect(document.querySelector('[data-library-id="b"]')).toBeNull();
-    await pickLibraryKind(user, '');
-    await user.type(document.querySelector('[data-library-search]')!, 'notes');
-    expect(document.querySelector('[data-library-id="b"]')).not.toBeNull();
-    expect(document.querySelector('[data-library-id="a"]')).toBeNull();
-  });
-
-  it('点可用项打开预览，已清理项不取回', async () => {
-    const user = userEvent.setup();
-    const retrieved: string[] = [];
-    render(
-      <App
-        initial={{ ...initialState(), route: 'library' }}
-        library={[
-          libraryItem({ id: 'txt', name: 'readme.md', mediaType: 'text/markdown', bytes: 5 }),
-          libraryItem({ id: 'gone', name: 'old.bin', status: 'cleaned' }),
-        ]}
-        onRetrieve={async (id) => {
-          retrieved.push(id);
-          return { mediaType: 'text/markdown', bytes: 'aGVsbG8=' };
-        }}
-      />,
-    );
-    // 这一页按路由懒加载（`lazy-routes.tsx` / `LazyLibraryPane`），先等它出现。
-    await waitFor(() => expect(document.querySelector('[data-library-id="gone"]')).not.toBeNull());
-    await user.click(document.querySelector('[data-library-id="gone"]')!);
-    expect(retrieved).toEqual([]);
-    expect(document.querySelector('[data-preview-overlay]')).toBeNull();
-    await user.click(document.querySelector('[data-library-id="txt"]')!);
-    expect(retrieved).toEqual(['txt']);
-    expect(
-      document.querySelector('[data-preview-overlay]')?.getAttribute('data-preview-mode'),
-    ).toBe('markdown');
   });
 });
 
@@ -1122,57 +855,52 @@ describe('壳布局', () => {
     );
   });
 
-  it('资料库是一级导航，点开进资料库', async () => {
+  it('声明进一级的界面排在插件管理之前，缺省界面只进入更多菜单', async () => {
     const user = userEvent.setup();
-    render(<App />);
-    expect(document.querySelector('[data-nav="more"]')).toBeNull();
-    await user.click(document.querySelector('[data-nav="library"]')!);
-    expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('library');
-    expect(document.querySelector('[data-view="library"]')).not.toBeNull();
+    const routes: string[] = [];
+    render(
+      <AppSidebar
+        state={initialState()}
+        dispatch={(action) => {
+          if (action.type === 'route') {
+            routes.push(action.route);
+          }
+        }}
+        workspaces={[]}
+        additionalNav={[
+          { id: 'fixture-files', title: '示例一级页', icon: null, primary: true },
+          { id: 'fixture-planner', title: '示例扩展页', icon: null },
+        ]}
+      />,
+    );
+
+    expect(
+      [...document.querySelectorAll('[data-nav]')]
+        .map((one) => one.getAttribute('data-nav'))
+        .filter((id) => id !== 'new'),
+    ).toEqual(['fixture-files', 'catalog', 'more']);
+    expect(document.querySelector('[data-nav-route="fixture-planner"]')).toBeNull();
+    await user.click(document.querySelector('[data-nav="more"]')!);
+    expect(document.querySelector('[data-nav-route="fixture-planner"]')).not.toBeNull();
+    expect(document.querySelector('[role="menu"] [data-nav-route="fixture-files"]')).toBeNull();
+    await user.click(document.querySelector('[data-nav="fixture-files"]')!);
+    expect(routes).toEqual(['fixture-files']);
   });
 
-  it('插件是一级导航，点开进连接器页', async () => {
+  it('插件是一级导航，点开进通用插件页', async () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(document.querySelector('[data-nav="catalog"]')!);
-    expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('connectors');
-    expect(document.querySelector('[data-view="plugins"]')).not.toBeNull();
+    expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('plugins');
+    await waitFor(() => expect(document.querySelector('[data-view="plugins"]')).not.toBeNull());
   });
 
-  /**
-   * **「Agent 与技能」这个一级入口撤了**（`topos-agent-ia` 第 4 步）：它下面三块
-   * 各自搬了家。断言因此是反向的——那一格不许再出现在侧栏上。
-   */
-  it('「Agent 与技能」一级入口整个不出现', () => {
-    render(<App />);
-
-    expect(document.querySelector('[data-nav="expert-skills"]')).toBeNull();
-  });
-
-  /**
-   * **从一级导航进来停在「插件」档，从「管理技能」那条路进来停在「技能」档。**
-   *
-   * 两条路进的是同一页（`topos-agent-ia` 第 4 步把「Agent 与技能」并了进来），
-   * 而停在哪一档不一样：一级导航那一下要看的是能力与授权，「管理技能」那一下
-   * 要看的是技能。**不这么分的话，那条「管理技能」点下去落在一页开关上**。
-   */
-  it('插件页缺省停在插件档，走技能路由时停在技能档', () => {
-    const first = render(<App initial={{ ...initialState(), route: 'connectors' }} />);
-    expect(
-      document
-        .querySelector('[data-tab="plugins"]')
-        ?.closest('[role="tab"]')
-        ?.getAttribute('aria-selected'),
-    ).toBe('true');
-    first.unmount();
-
-    render(<App initial={{ ...initialState(), route: 'skills' }} />);
-    expect(
-      document
-        .querySelector('[data-tab="skills"]')
-        ?.closest('[role="tab"]')
-        ?.getAttribute('aria-selected'),
-    ).toBe('true');
+  it('插件管理页不再内嵌任何具体插件的页面', async () => {
+    render(<App initial={{ ...initialState(), route: 'plugins' }} />);
+    await waitFor(() =>
+      expect(document.querySelector('[data-plugin-page-content]')).not.toBeNull(),
+    );
+    expect(document.querySelector('[data-view="plugins"] [role="tablist"]')).toBeNull();
   });
 
   it('设置浮层左栏可切到模型页，关后会话仍在', async () => {
@@ -1188,7 +916,7 @@ describe('壳布局', () => {
       />,
     );
     await user.click(document.querySelector('[data-open-settings]')!);
-    expect(document.querySelector('[data-settings-pane="appearance"]')).not.toBeNull();
+    expect(document.querySelector('[data-settings-pane="user"]')).not.toBeNull();
     await user.click(document.querySelector('[data-settings-pane="model"]')!);
     expect(document.querySelector('[data-model-id]')).not.toBeNull();
     await user.click(document.querySelector('[data-close-settings]')!);
@@ -1247,25 +975,6 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-model-channel-save]')).toBeNull();
     await user.click(document.querySelector('[data-model-channel-add]')!);
     expect(document.querySelector('[data-model-channel-save]')).not.toBeNull();
-  });
-
-  it('工作流旧路由落到「插件」页的技能档，且不再打开流程档', () => {
-    render(<App initial={{ ...initialState(), route: 'workflows' }} />);
-
-    expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
-    // 落在这一页上就该亮「插件」那一格，否则用户看到一页内容、而侧栏上一个亮的都没有。
-    expect(document.querySelector('[data-nav="catalog"]')?.getAttribute('data-active')).toBe(
-      'true',
-    );
-    expect(document.querySelector('[data-view="plugins"]')).not.toBeNull();
-    expect(
-      document
-        .querySelector('[data-tab="skills"]')
-        ?.closest('[role="tab"]')
-        ?.getAttribute('aria-selected'),
-    ).toBe('true');
-    expect(document.querySelector('[data-tab="workflows"]')).toBeNull();
-    expect(document.querySelector('[data-asset-empty="workflow"]')).toBeNull();
   });
 
   it('工作区与权限在输入卡页脚，不在卡外', async () => {
@@ -1404,7 +1113,7 @@ describe('壳布局', () => {
       expect(document.querySelector('[data-model-menu]')).toBeNull();
     });
 
-    await user.click(document.querySelector('[data-skill-toggle]')!);
+    await user.click(document.querySelector('[data-plus-toggle]')!);
     expect(document.querySelector('[data-plus-menu]')).not.toBeNull();
     await user.click(document.body);
     await waitFor(() => {

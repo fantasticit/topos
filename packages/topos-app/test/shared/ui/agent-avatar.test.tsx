@@ -220,7 +220,7 @@ describe('AgentAvatar', () => {
     render(
       <AgentAvatarProvider
         source={createAvatarSource(bridge)}
-        avatars={new Map([['researcher', { id: 'gpt-researcher-team', path: 'avatars/r.png' }]])}
+        avatars={new Map([['researcher', { id: 'gpt-researcher-pack', path: 'avatars/r.png' }]])}
       >
         <span data-known>
           <AgentAvatar agent="researcher" icon="bot" />

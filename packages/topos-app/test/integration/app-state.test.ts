@@ -1,54 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { desktopPetPropsOf, initialState, reduceApp } from '@/app/composition/app-state.js';
-import {
-  listedExperts,
-  listedSkills,
-  matchingSkills,
-  type LaunchpadAsset,
-} from '@/features/skill-catalog/model/launchpad-asset.js';
-import { userSkinOf } from '@/shared/theme/skin.js';
-
-const assets: readonly LaunchpadAsset[] = [
-  { kind: 'skill', id: 'alpha', workspaceId: 'w1', summary: 'slides' },
-  { kind: 'skill', id: 'beta', workspaceId: 'w2' },
-  { kind: 'expert', id: 'gamma', workspaceId: 'w1' },
-];
+import { initialState, reduceApp } from '@/app/composition/app-state.js';
+import { themePackFixture } from '../fixtures/theme-pack.js';
 
 describe('外观状态', () => {
-  it('内置动画宠物选中后进入主界面桌宠属性', () => {
-    const props = desktopPetPropsOf({ ...initialState(), selectedPetId: 'mai-senpai' });
-
-    expect(props.pet?.id).toBe('mai-senpai');
-    expect(props.pet).toHaveProperty('spritesheet');
-  });
-
-  it('桌宠默认显示，可以关闭，并从宿主配置恢复', () => {
-    expect(initialState().petVisible).toBe(true);
-    expect(initialState().petScale).toBe(1);
-
-    const hidden = reduceApp(initialState(), { type: 'pet-visibility', visible: false });
-    expect(hidden.petVisible).toBe(false);
-
-    const restored = reduceApp(initialState(), {
-      type: 'hydrate-appearance',
-      skins: [],
-      appearance: { petVisible: false },
-    });
-    expect(restored.petVisible).toBe(false);
-
-    const resized = reduceApp(initialState(), { type: 'pet-scale', scale: 0.8 });
-    expect(resized.petScale).toBe(0.8);
-
-    const enlarged = reduceApp(initialState(), { type: 'pet-scale', scale: 4 });
-    expect(enlarged.petScale).toBe(4);
-    expect(reduceApp(initialState(), { type: 'pet-scale', scale: 4.1 }).petScale).toBe(4);
-  });
-
-  it('独立桌宠窗口存在时不再向输入框里塞第二只', () => {
-    expect(desktopPetPropsOf(initialState(), false).petVisible).toBe(false);
-  });
-
   it('补丁只改给的字段，其余保持缺省', () => {
     const next = reduceApp(initialState(), {
       type: 'appearance',
@@ -58,7 +13,7 @@ describe('外观状态', () => {
   });
 
   it('选用用户皮肤会记下并切到它的深浅', () => {
-    const skin = userSkinOf('data:image/png;base64,aa', {
+    const skin = themePackFixture('data:image/png;base64,aa', {
       appearance: 'dark',
       colors: {
         accent: '#E0B458',
@@ -76,7 +31,7 @@ describe('外观状态', () => {
   });
 
   it('从宿主灌回的皮肤和字号会盖过缺省', () => {
-    const skin = userSkinOf('data:image/png;base64,aa', {
+    const skin = themePackFixture('data:image/png;base64,aa', {
       appearance: 'dark',
       colors: {
         accent: '#E0B458',
@@ -101,7 +56,7 @@ describe('外观状态', () => {
    * 从图片建的主题一律叫「我的主题」，按名字折叠会把几张互不相干的壁纸吞掉。
    */
   it('灌回的清单里同一个 id 出现两次时只留一条，且留先来的那条', () => {
-    const first = userSkinOf('data:image/png;base64,aa', {
+    const first = themePackFixture('data:image/png;base64,aa', {
       appearance: 'dark',
       colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
     });
@@ -117,11 +72,11 @@ describe('外观状态', () => {
   });
 
   it('同名不同 id 的两张都留着——名字不是身份', () => {
-    const one = userSkinOf('data:image/png;base64,aa', {
+    const one = themePackFixture('data:image/png;base64,aa', {
       appearance: 'dark',
       colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
     });
-    const other = userSkinOf('data:image/png;base64,bb', {
+    const other = themePackFixture('data:image/png;base64,bb', {
       appearance: 'dark',
       colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
     });
@@ -135,7 +90,7 @@ describe('外观状态', () => {
   });
 
   it('正在用的那张已经在清单里时不再补一条', () => {
-    const skin = userSkinOf('data:image/png;base64,aa', {
+    const skin = themePackFixture('data:image/png;base64,aa', {
       appearance: 'dark',
       colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
     });
@@ -162,7 +117,7 @@ describe('外观状态', () => {
 
 describe('发送快捷键状态', () => {
   it('切换发送方式只更新快捷键设置', () => {
-    const current = { ...initialState(), route: 'library' as const };
+    const current = { ...initialState(), route: 'files-page' as const };
     const next = reduceApp(current, {
       type: 'composer-send-shortcut',
       shortcut: 'enter',
@@ -244,23 +199,6 @@ describe('发送快捷键状态', () => {
   });
 });
 
-describe('技能清单', () => {
-  it('列出全部技能，不按工作区裁，也不含专家', () => {
-    expect(listedSkills(assets).map((item) => item.id)).toEqual(['alpha', 'beta']);
-  });
-
-  it('列出全部专家，不含技能', () => {
-    expect(listedExperts(assets).map((item) => item.id)).toEqual(['gamma']);
-  });
-
-  it('按标识或摘要过滤', () => {
-    const skills = listedSkills(assets);
-    expect(matchingSkills(skills, 'BET').map((item) => item.id)).toEqual(['beta']);
-    expect(matchingSkills(skills, 'sli').map((item) => item.id)).toEqual(['alpha']);
-    expect(matchingSkills(skills, '').map((item) => item.id)).toEqual(['alpha', 'beta']);
-  });
-});
-
 describe('应答出队', () => {
   it('按 requestId 从当前会话出队，不碰另一会话', () => {
     const pendingA = { id: 'pa', request: { type: 'input' as const, prompt: '?' } };
@@ -289,7 +227,7 @@ describe('应答出队', () => {
 describe('开场白落进输入框', () => {
   it('填一句话就把用户带到有输入框的那一屏，而不是留在插件页', () => {
     const next = reduceApp(
-      { ...initialState(), route: 'connectors' },
+      { ...initialState(), route: 'plugins' },
       { type: 'compose-prompt', text: '帮我画一个登录页' },
     );
 
@@ -303,12 +241,12 @@ describe('开场白落进输入框', () => {
    */
   it('回报空串时只清那一格，不碰用户此刻在看的那一屏', () => {
     const next = reduceApp(
-      { ...initialState(), route: 'library', pendingPrompt: '帮我画一个登录页' },
+      { ...initialState(), route: 'files-page', pendingPrompt: '帮我画一个登录页' },
       { type: 'compose-prompt', text: '' },
     );
 
     expect(next.pendingPrompt).toBe('');
-    expect(next.route).toBe('library');
+    expect(next.route).toBe('files-page');
   });
 });
 

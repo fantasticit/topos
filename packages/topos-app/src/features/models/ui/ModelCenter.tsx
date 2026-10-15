@@ -27,9 +27,11 @@ import {
 } from './model-center-view.js';
 import styles from './model-center.module.css';
 import { ModelProfileEditor, type ProfileEditorTarget } from './model-profile-editor.js';
-import type { ProfileDraft } from './model-profile-form.js';
-
-type ModelAction = (method: string, params: Record<string, unknown>) => Promise<unknown>;
+import { updateProfile, type ModelAction } from './model-profile-update.js';
+import {
+  CORE_MODEL_PURPOSE_OPTIONS,
+  type ModelPurposeOption,
+} from '../model/model-purpose-options.js';
 
 interface CatalogState {
   readonly channelId: string;
@@ -45,6 +47,7 @@ export function ModelCenter(props: {
   models: readonly ListedModel[];
   channels: readonly ListedModelChannel[];
   currentModelId?: string | null | undefined;
+  purposeOptions?: readonly ModelPurposeOption[] | undefined;
   onModelAction?: ModelAction | undefined;
 }) {
   const addButton = useRef<HTMLButtonElement>(null);
@@ -53,6 +56,7 @@ export function ModelCenter(props: {
   const [profileEditor, setProfileEditor] = useState<ProfileEditorState>();
   const catalogRequest = useRef(0);
   const currentModelId = props.currentModelId ?? null;
+  const purposeOptions = props.purposeOptions ?? CORE_MODEL_PURPOSE_OPTIONS;
   const defaultSelection = useDefaultModelSelection(props.onModelAction);
   const run = async (method: string, params: Record<string, unknown>) => {
     if (props.onModelAction === undefined) {
@@ -161,6 +165,7 @@ export function ModelCenter(props: {
                 models={props.models.filter((model) => model.channelId === channel.id)}
                 currentModelId={currentModelId}
                 selection={defaultSelection}
+                purposeOptions={purposeOptions}
                 onEdit={(model) => setProfileEditor({ mode: 'edit', model })}
                 onCopy={(model) => setProfileEditor({ mode: 'copy', model })}
                 onRemove={removeProfile}
@@ -190,6 +195,7 @@ export function ModelCenter(props: {
           {...(catalog.error === undefined ? {} : { catalogError: catalog.error })}
           currentModelId={currentModelId}
           existingAliases={aliasesOf(props.models, catalog.channelId)}
+          purposeOptions={purposeOptions}
           onRetry={() => sync(catalog.channelId)}
           onClose={() => {
             closeCatalog();
@@ -213,6 +219,7 @@ export function ModelCenter(props: {
             profileEditor.model.channelId,
             profileEditor.mode === 'edit' ? profileEditor.model.id : undefined,
           )}
+          purposeOptions={purposeOptions}
           onClose={() => setProfileEditor(undefined)}
           onSave={async (draft, setAsDefault) => {
             if (profileEditor.mode === 'copy') {
@@ -441,70 +448,4 @@ function ChannelEditor(props: {
 
 function providerIdFor(channel: ListedModelChannel | undefined): string {
   return channel === undefined ? DEFAULT_PROVIDER_ID : (channel.providerId ?? 'custom');
-}
-async function updateProfile(
-  run: ModelAction,
-  initial: ListedModel,
-  draft: ProfileDraft,
-): Promise<boolean> {
-  try {
-    await run('model.profile.update', { id: initial.id, ...draft });
-    return true;
-  } catch (error: unknown) {
-    const references = incompatibleReferencesOf(error);
-    if (references === undefined) {
-      throw error;
-    }
-    return confirmReferenceCleanup(run, initial.id, draft, references);
-  }
-}
-
-function incompatibleReferencesOf(error: unknown): readonly string[] | undefined {
-  const data = (error as { data?: unknown } | null)?.data;
-  if (typeof data !== 'object' || data === null) {
-    return undefined;
-  }
-  const details = data as { code?: unknown; references?: unknown };
-  return details.code === 'MODEL_REFERENCES_INCOMPATIBLE' &&
-    Array.isArray(details.references) &&
-    details.references.every((reference) => typeof reference === 'string')
-    ? details.references
-    : undefined;
-}
-
-async function confirmReferenceCleanup(
-  run: ModelAction,
-  id: string,
-  draft: ProfileDraft,
-  initialReferences: readonly string[],
-): Promise<boolean> {
-  return new Promise<boolean>((resolve, reject) => {
-    let references = initialReferences;
-    const confirmation = confirmOverlay({
-      title: '确认修改模型分类？',
-      content: <ReferenceImpact references={references} />,
-      okText: '保存并解除不兼容引用',
-      cancelText: '取消',
-      onOk: async () => {
-        try {
-          await run('model.profile.update', {
-            id,
-            ...draft,
-            confirmedIncompatibleReferences: references,
-          });
-          resolve(true);
-        } catch (error: unknown) {
-          const latest = incompatibleReferencesOf(error);
-          if (latest !== undefined) {
-            references = latest;
-            confirmation.update({ content: <ReferenceImpact references={references} /> });
-          } else {
-            reject(error);
-          }
-          throw error;
-        }
-      },
-      onCancel: () => resolve(false),
-    });
-  });
 }

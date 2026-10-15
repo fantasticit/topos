@@ -61,6 +61,7 @@ interface Harness {
 function harness(options: { status?: WorkItem['status']; wired?: boolean } = {}): Harness {
   const events: AgentEvent[] = [];
   const rejections: unknown[] = [];
+  const attempt = itemAt('in_progress');
   const store = {
     load: async () => [itemAt(options.status ?? 'in_progress')],
     apply: async () => ({ ok: true, cascaded: [] }),
@@ -73,7 +74,7 @@ function harness(options: { status?: WorkItem['status']; wired?: boolean } = {})
   return {
     events,
     rejections,
-    settleJob: (outcome = FAILED) => settler.settleJob(outcome),
+    settleJob: (outcome = FAILED) => settler.settleJob(attempt, outcome),
   };
 }
 

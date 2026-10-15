@@ -4,8 +4,9 @@
  * ## 为什么是「贡献一个工厂」而不是「注册进一张全局表」
  *
  * `@topos/core/extension` 那张表里刻意没有工具（它自己的注释写了理由）：工具表要受
- * **按运行**的专家白名单裁剪，做成全局注册表就等于让"这次运行有哪些工具"从配置里
- * 答不出来。所以本包不注册任何东西，只导出工厂，由组合根显式递进去。
+ * **按运行**的专家白名单裁剪，做成全局工具表就等于让"这次运行有哪些工具"从配置里
+ * 答不出来。所以本包注册的是延迟求值的工具与运行贡献，由通用插件运行时按最终裁决
+ * 物化；组合根不再认识 Workflow 的配置或工厂。
  *
  * ## 为什么工厂收的是**装配之后**的上下文
  *
@@ -29,24 +30,37 @@
  * 没有落点的 `workflow_start`，模型每次调用都会撞在一次写不进去的写入上，
  * 而那比"这次部署没有流程"难查得多。
  */
-import type { Tool, ToolExtension } from '@topos/core';
+import { pluginPromptFlag, type Tool, type ToolExtension } from '@topos/core';
+import {
+  runContribution,
+  toolExtensionContribution,
+  type PluginRunContribution,
+  type PluginRegistrar,
+  type ToposPluginModule,
+} from '@topos/plugin-node-api';
 import { workStoreFor, type WorkId } from '@topos/plugin-work';
 
-import { createWorkflowTools } from './tools.js';
+import { workflowCliCommand } from './node/cli-command.js';
+import { workflowPromptDir } from './node/prompts.js';
+import { createNodeWorkflowSource, workflowRootOf } from './node/source.js';
+import { createWorkflowTools, WORKFLOW_TOOL_NAMES } from './tools.js';
 import type { WorkflowSource } from './types.js';
 
 /** 插件标识。提示词目录的 `origin` 与将来的清单都用它，字面量只此一份。 */
-export const WORKFLOW_PLUGIN_ID = 'workflow';
+export const WORKFLOW_PLUGIN_ID = '@topos/plugin-workflow';
+export const WORKFLOW_COMMAND_ID = 'workflow';
+export const WORKFLOW_PROMPT_ID = 'workflow';
 
 /**
  * 本插件那一节提示词的**装配标志名**。
  *
- * 宿主必须把它放进 `promptContext.flags`：`assemblePrompt` 对 `when` 里引用了
+ * 通用 catalog 投影会把它放进 `promptContext.flags`：`assemblePrompt` 对 `when` 里引用了
  * 未声明标志的节是**抛错**（`UNKNOWN_FLAG`），不是当作 false。那条是对的——
  * 静默退化的最坏情况是安全约束节整节消失且毫无征兆——但代价是"装了目录忘了给标志"
- * 会让整份系统提示词装不出来。所以名字从这里出去，宿主不必抄字面量。
+ * 会让整份系统提示词装不出来。所以它必须由真实插件 identity 派生，组合根不抄字面量。
  */
-export const WORKFLOW_PROMPT_FLAG = 'workflow';
+export const WORKFLOW_PROMPT_FLAG = pluginPromptFlag(WORKFLOW_PLUGIN_ID);
+export const WORKFLOW_CONFIG_KEY = 'topos.workflow';
 
 export interface WorkflowToolExtensionOptions {
   readonly source: WorkflowSource;
@@ -72,9 +86,16 @@ function sequentialIds(runId: string): () => WorkId {
  *
  * 没有工作项存储即返回空表——降级，不是错误（见文件头）。
  */
-export function workflowToolExtension(options: WorkflowToolExtensionOptions): ToolExtension {
-  const mint = options.newId ?? sequentialIds;
+export function workflowToolExtension(options?: WorkflowToolExtensionOptions): ToolExtension {
   return (context): readonly Tool[] => {
+    const own =
+      options ??
+      (context.config.extensions?.[WORKFLOW_CONFIG_KEY] as
+        WorkflowToolExtensionOptions | undefined);
+    if (own === undefined) {
+      return [];
+    }
+    const mint = own.newId ?? sequentialIds;
     /*
      * **本次运行那一份工作项存储**，由 `@topos/plugin-work` 按运行记忆一份交出来。
      * 它此前是 core 递过来的 `context.workStore`；工作项外置之后 core 不再持有它，
@@ -84,6 +105,33 @@ export function workflowToolExtension(options: WorkflowToolExtensionOptions): To
     if (work === undefined) {
       return [];
     }
-    return createWorkflowTools({ newId: mint(context.run.runId), source: options.source, work });
+    return createWorkflowTools({ newId: mint(context.run.runId), source: own.source, work });
   };
 }
+
+/** Workflow owner 从本轮工作区路径物化自己的只读模板来源。 */
+export function workflowRunContribution(): PluginRunContribution {
+  return runContribution({
+    materialize: ({ workspace }) => ({
+      extensions: {
+        [WORKFLOW_CONFIG_KEY]: {
+          source: createNodeWorkflowSource({ dir: workflowRootOf(workspace.scope.dir) }),
+        } satisfies WorkflowToolExtensionOptions,
+      },
+    }),
+  });
+}
+
+const plugin: ToposPluginModule = Object.freeze({
+  activate(registrar: PluginRegistrar) {
+    registrar.register('cli-command', WORKFLOW_COMMAND_ID, workflowCliCommand);
+    const tools = toolExtensionContribution(workflowToolExtension());
+    for (const toolId of WORKFLOW_TOOL_NAMES) {
+      registrar.register('tool', toolId, tools);
+    }
+    registrar.register('prompt', WORKFLOW_PROMPT_ID, workflowPromptDir());
+    registrar.register('run', 'workflow-runtime', workflowRunContribution());
+  },
+});
+
+export default plugin;

@@ -18,6 +18,13 @@ interface Cell {
   value: string | null;
 }
 
+const READER_SURFACE = { id: 'reader', title: '资料阅读', icon: 'book-open' } as const;
+const PLANNER_SURFACE = {
+  id: 'fixture-planner',
+  title: '计划管理',
+  icon: 'clipboard-text',
+} as const;
+
 function storageOf(cell: Cell) {
   return {
     getItem: () => cell.value,
@@ -48,44 +55,30 @@ describe('读', () => {
     writeFirstPaintHint(
       {
         scheme: 'dark',
-        surfaces: ['wiki', 'automation'],
-        petVisible: true,
-        selectedPetId: 'mai-senpai',
-        petScale: 2,
+        surfaces: [READER_SURFACE, PLANNER_SURFACE],
       },
       storageOf(cell),
     );
     expect(readFirstPaintHint(storageOf(cell))).toEqual({
       scheme: 'dark',
-      surfaces: ['wiki', 'automation'],
-      petVisible: true,
-      selectedPetId: 'mai-senpai',
-      petScale: 2,
+      surfaces: [READER_SURFACE, PLANNER_SURFACE],
     });
   });
 
-  it('旧缓存没有桌宠字段时保持兼容', () => {
-    expect(
-      readFirstPaintHint(
-        storageOf({ value: JSON.stringify({ scheme: 'dark', surfaces: ['wiki'] }) }),
-      ),
-    ).toEqual({ scheme: 'dark', surfaces: ['wiki'] });
-  });
-
-  it('损坏的桌宠字段逐项丢弃，不影响其余首帧提示', () => {
+  it('旧缓存里已移除特性留下的字段一律忽略，不抬键名版本、不作废整份提示', () => {
     expect(
       readFirstPaintHint(
         storageOf({
           value: JSON.stringify({
             scheme: 'dark',
-            surfaces: ['wiki'],
-            petVisible: 'true',
-            selectedPetId: 7,
-            petScale: '2',
+            surfaces: [READER_SURFACE],
+            petVisible: true,
+            selectedPetId: 'legacy',
+            petScale: 2,
           }),
         }),
       ),
-    ).toEqual({ scheme: 'dark', surfaces: ['wiki'] });
+    ).toEqual({ scheme: 'dark', surfaces: [READER_SURFACE] });
   });
 
   it('没记过就没有提示', () => {
@@ -102,18 +95,23 @@ describe('读', () => {
     ).toBeUndefined();
   });
 
-  it('入口那一格不是字符串表时当作空表，配色仍然算数', () => {
+  it('入口那一格不是数组时当作空表，配色仍然算数', () => {
     expect(
       readFirstPaintHint(storageOf({ value: JSON.stringify({ scheme: 'dark', surfaces: 7 }) })),
     ).toEqual({ scheme: 'dark', surfaces: [] });
   });
 
-  it('入口表里的非字符串逐个丢掉', () => {
+  it('入口表里的旧字符串和残缺对象逐个丢掉', () => {
     expect(
       readFirstPaintHint(
-        storageOf({ value: JSON.stringify({ scheme: 'light', surfaces: ['wiki', 3, null] }) }),
+        storageOf({
+          value: JSON.stringify({
+            scheme: 'light',
+            surfaces: ['legacy-entry', READER_SURFACE, { id: 'broken' }, null],
+          }),
+        }),
       ),
-    ).toEqual({ scheme: 'light', surfaces: ['wiki'] });
+    ).toEqual({ scheme: 'light', surfaces: [READER_SURFACE] });
   });
 
   it('存储本身不让碰就没有提示，不抛', () => {
@@ -129,19 +127,10 @@ describe('写', () => {
   });
 
   it('缺省走浏览器的 localStorage，键与引导脚本读的是同一个', () => {
-    writeFirstPaintHint({
-      scheme: 'dark',
-      surfaces: ['wiki'],
-      petVisible: false,
-      selectedPetId: 'mai-senpai',
-      petScale: 4,
-    });
+    writeFirstPaintHint({ scheme: 'dark', surfaces: [READER_SURFACE] });
     expect(JSON.parse(localStorage.getItem(FIRST_PAINT_KEY) ?? 'null')).toEqual({
       scheme: 'dark',
-      surfaces: ['wiki'],
-      petVisible: false,
-      selectedPetId: 'mai-senpai',
-      petScale: 4,
+      surfaces: [READER_SURFACE],
     });
   });
 });
@@ -152,6 +141,6 @@ describe('键', () => {
   });
 
   it('带着版本号——换了形状就该换一个键，而不是让旧内容被当成新形状读', () => {
-    expect(FIRST_PAINT_KEY.endsWith('.v1')).toBe(true);
+    expect(FIRST_PAINT_KEY.endsWith('.v2')).toBe(true);
   });
 });

@@ -12,13 +12,12 @@
  *
  * ## 引它**不等于**装上了
  *
- * 这与 `@topos/plugin-memory` / `@topos/plugin-artifact` 不同：那两个包在 `register.ts` 里
- * 以 import 副作用往全局表挂东西，所以「引了就在」。本包一处进程级注册都没有
- * （理由写在 `runtime.ts` 的 `imageGenerationToolExtension` 上），因此组合根必须显式
- * 做两件事，**缺一件的后果都不报错**：
+ * `plugin.ts` 通过统一 registrar 贡献工具扩展；组合根只装载 catalog，不引本包实现。
+ * 运行时还需要平台按 owner 交来的那一份模型绑定，本槽未绑定时贡献返回空表：
  *
- *  1. `extensions: { [IMAGE_GENERATION_CONFIG_KEY]: { port } }` —— 不给即整块不装；
- *  2. `toolExtensions: [imageGenerationToolExtension()]` —— 不给即模型画不出图。
+ *  1. manifest 声明 `topos.image-generation` 模型槽；
+ *  2. registrar 以 owner-bound 形态声明 `image_generate` 工具；
+ *  3. 平台每轮只把本槽的绑定交给本插件，共享配置口袋里没有任何凭据。
  *
  * ## 从前还有第三件，删了
  *
@@ -61,11 +60,12 @@ export { createGenerateTool } from './generate.js';
 export {
   IMAGE_GENERATION_CONFIG_KEY,
   IMAGE_GENERATION_MODEL_SLOT,
-  imageGenerationConfigOf,
   imageGenerationToolExtension,
-  type ImageGenerationConfig,
   type ImageGenerationHostConfig,
 } from './runtime.js';
+
+export { createImageGenerator, type ImageGenTransport } from './model-adapter.js';
+export { migrate as migrateLegacyImageGenerationConfig } from './migrate.js';
 
 /** 本包的 id。装配层要点名是谁贡献了这件工具时用它。 */
 export const IMAGE_GENERATION_PLUGIN_ID = '@topos/plugin-image-generation';

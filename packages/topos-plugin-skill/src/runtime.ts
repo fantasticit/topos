@@ -14,24 +14,27 @@
  * ## `'skill'` 这个 `ToolKind` 一个字都没动
  *
  * 它已经写进历史会话日志（`tool.started` / `tool.finished` 都带类别），
- * 而**搬包不等于改已录事实**。`DEFAULT_TOOL_KINDS` 里那一行因此留在 core，
- * 与 `artifact_*` / `work_*` / `subagent_*` 那几行同一条理由。
+ * 而**搬包不等于改已录事实**。类别现在由 `Skill` 工具自身声明，core 不再按
+ * 插件工具名维护映射。
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  overlaySource,
+  pluginPromptFlag,
   type SectionOrigin,
   type Tool,
   type ToolExtension,
   type WorkspaceContext,
 } from '@topos/core';
+import { pluginCatalogChangeAccess } from '@topos/plugin-node-api';
 
 import { createPresetSkills, createUserSkills } from './assets.js';
 import type { SkillSource } from './ports.js';
-import { createNodeSkillSource } from './source.js';
+import { createNodeSkillSource, USER_SKILLS_DIRNAME } from './source.js';
+import { overlaySkillSource } from './overlay.js';
 import { createSkillTool } from './tool.js';
+import { createSkillInstallTool } from './install-tool.js';
 
 /** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
 export const SKILL_PLUGIN_ID = '@topos/plugin-skill';
@@ -40,7 +43,7 @@ export const SKILL_PLUGIN_ID = '@topos/plugin-skill';
 export const SKILL_CONFIG_KEY = 'topos.skill';
 
 /** 技能那一节提示词的装配标志名（`56-skills.md` 的 `when`）。 */
-export const SKILL_PROMPT_FLAG = 'skills';
+export const SKILL_PROMPT_FLAG = pluginPromptFlag(SKILL_PLUGIN_ID);
 
 /** 技能名称索引那个模板变量的名字（`56-skills.md` 里插值到的就是它）。 */
 export const SKILL_ROSTER_VAR = 'skillRoster';
@@ -84,7 +87,7 @@ const sources = new WeakMap<WorkspaceContext, SkillSource>();
  * 清单，而那不报错：界面上遍寻不着的技能，模型却在用。
  *
  * **按工作区记一份是省事，不是同一性要求**（与产物那边的资料库同一条）：
- * `overlaySource` 是纯装饰，造两份行为逐字相同；记一份只是免得
+ * `overlaySkillSource` 是纯装饰，造两份行为逐字相同；记一份只是免得
  * `control.ts` / `skill.ts` 那几条路径每问一次就新建三个 Node 来源。
  */
 export function workspaceSkillSource(workspace: WorkspaceContext): SkillSource {
@@ -92,9 +95,9 @@ export function workspaceSkillSource(workspace: WorkspaceContext): SkillSource {
   if (hit !== undefined) {
     return hit;
   }
-  const made = overlaySource(
-    createNodeSkillSource({ dir: workspace.scope.paths.skills }),
-    overlaySource(createUserSkills(workspace.process.home), createPresetSkills()),
+  const made = overlaySkillSource(
+    createNodeSkillSource({ dir: path.join(workspace.scope.dir, USER_SKILLS_DIRNAME) }),
+    overlaySkillSource(createUserSkills(workspace.process.home), createPresetSkills()),
   );
   sources.set(workspace, made);
   return made;
@@ -122,7 +125,38 @@ export function skillSourceFor(
 export function skillToolExtension(): ToolExtension {
   return ({ run, config }): readonly Tool[] => {
     const skills = skillSourceFor(run.session.workspace, config);
-    return skills === undefined ? [] : [createSkillTool({ skills })];
+    return [createSkillTool({ skills: skills ?? workspaceSkillSource(run.session.workspace) })];
+  };
+}
+
+/**
+ * 技能安装也由本插件声明并装配。宿主只提供通用运行上下文：用户级数据根、
+ * 本轮中止信号与提问通道；没有提问通道时明确降级为不注册。
+ */
+export const SKILL_CATALOG_CHANGE_TOPIC = 'user-skills';
+
+export function skillInstallToolExtension(): ToolExtension {
+  return ({ run, config }): readonly Tool[] => {
+    if (config.ask === undefined) {
+      return [];
+    }
+    const tool = createSkillInstallTool({
+      ask: config.ask,
+      skillsDir: path.join(run.session.workspace.process.home, USER_SKILLS_DIRNAME),
+      signal: run.signal,
+    });
+    return [
+      {
+        ...tool,
+        async execute(input, context) {
+          const result = await tool.execute(input, context);
+          if (result.ok) {
+            pluginCatalogChangeAccess(config)?.emit(SKILL_CATALOG_CHANGE_TOPIC);
+          }
+          return result;
+        },
+      },
+    ];
   };
 }
 

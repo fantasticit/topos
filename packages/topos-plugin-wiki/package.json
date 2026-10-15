@@ -2,6 +2,118 @@
   "name": "@topos/plugin-wiki",
   "version": "0.0.1",
   "description": "Topos 知识库插件：工作区里由模型维护、由人阅读的 wiki（含四件工具与它那一节提示词）",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "wiki",
+      "title": "知识库",
+      "description": "在工作区中建立由模型维护、可持续阅读的知识库。",
+      "icon": {
+        "kind": "symbol",
+        "name": "book-open"
+      },
+      "defaultEnabled": true,
+      "dependencies": [],
+      "requires": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "wiki_init",
+          "title": "建立知识库",
+          "icon": {
+            "kind": "symbol",
+            "name": "list-tree"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "blue"
+          }
+        },
+        {
+          "id": "wiki_ingest",
+          "title": "收录资料",
+          "icon": {
+            "kind": "symbol",
+            "name": "download"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "blue"
+          }
+        },
+        {
+          "id": "wiki_organize",
+          "title": "整理知识库",
+          "icon": {
+            "kind": "symbol",
+            "name": "notebook-pen"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "blue"
+          }
+        },
+        {
+          "id": "wiki_status",
+          "title": "查看知识库",
+          "icon": {
+            "kind": "symbol",
+            "name": "file-search"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "blue"
+          }
+        }
+      ],
+      "prompts": [
+        {
+          "id": "wiki"
+        }
+      ],
+      "controls": [
+        "wiki.snapshot",
+        "wiki.delete",
+        "wiki.image",
+        "wiki.rename"
+      ],
+      "surfaces": [
+        {
+          "id": "wiki",
+          "title": "知识库",
+          "icon": "book-open",
+          "slot": "route",
+          "layout": "page",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime"
+        }
+      ],
+      "appActions": [
+        {
+          "id": "wiki"
+        }
+      ],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [
+        {
+          "id": "@topos/plugin-wiki.image-understanding"
+        }
+      ],
+      "consumedSlots": []
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -27,6 +139,14 @@
     "./image": {
       "types": "./dist/image.d.ts",
       "import": "./dist/image.js"
+    },
+    "./image-understanding-slot": {
+      "types": "./dist/image-understanding-slot.d.ts",
+      "import": "./dist/image-understanding-slot.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "import": "./dist/plugin.js"
     }
   },
   "files": [
@@ -41,7 +161,7 @@
     "**/*.css"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -53,9 +173,12 @@
     "@phosphor-icons/react": "^2.1.10",
     "@streamdown/code": "^1.1.1",
     "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
     "@topos/ui": "workspace:*",
     "antd": "^6.6.0",
     "react": "19.2.8",
+    "react-dom": "19.2.8",
     "streamdown": "^2.5.0"
   },
   "devDependencies": {
@@ -66,6 +189,7 @@
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
     "vitest": "^2.1.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
@@ -77,7 +201,8 @@
   },
   "topos": {
     "runtimeDependencies": [
-      "@topos/core"
+      "@topos/core",
+      "@topos/plugin-node-api"
     ]
   }
 }

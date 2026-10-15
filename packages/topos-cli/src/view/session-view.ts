@@ -95,7 +95,7 @@ export function createSessionView(options: SessionViewOptions = {}): SessionView
       if (frame.kind === 'request') {
         return ingestRequest(frame);
       }
-      const view = translateEvent(frame.event);
+      const view = translateEvent(frame.event, { runId: frame.runId });
       return view === undefined ? [] : [view];
     },
     get pendingRequestIds(): readonly string[] {

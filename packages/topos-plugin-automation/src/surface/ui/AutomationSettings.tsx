@@ -1,5 +1,4 @@
-import { ConnectorDeliveryField } from '@topos/ui/features/connectors/index.js';
-import { type ConnectorPort } from '@topos/ui/features/connectors/model/index.js';
+import type { ConnectorPort } from '../model/connector-port.js';
 import { Input, Radio, Select, Switch } from 'antd';
 import { useState } from 'react';
 
@@ -14,6 +13,7 @@ import {
 import { defaultTimeZones } from '../model/automation-time.js';
 import { AutomationDate, AutomationField, AutomationIssueText } from './AutomationField.js';
 import { AutomationSchedule } from './AutomationSchedule.js';
+import { ConnectorDeliveryField } from './ConnectorDeliveryField.js';
 import styles from './automation-editor.module.css';
 
 type Patch = (next: Partial<AutomationDraft>) => void;

@@ -2,6 +2,163 @@
   "name": "@topos/plugin-artifact",
   "version": "0.0.1",
   "description": "Topos 交付面：产物的快照与版本链、工作区级资料库，含产物三件套与约定输出目录的收录",
+  "toposPlugin": {
+    "protocol": "1.1",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "artifact",
+      "title": "产物",
+      "description": "起草、发布、检索并持久保留工作产物。",
+      "icon": {
+        "kind": "symbol",
+        "name": "package"
+      },
+      "defaultEnabled": true,
+      "environmentKey": "TOPOS_ARTIFACT",
+      "dependencies": [],
+      "requires": [],
+      "pinnedReason": "对话中的产物卡片与「资料库」页均依赖此项，停用后这两处将没有任何内容可显示。",
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "artifact_draft",
+          "title": "创建草稿",
+          "icon": {
+            "kind": "symbol",
+            "name": "pen-line"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "amber"
+          }
+        },
+        {
+          "id": "artifact_publish",
+          "title": "产物交付",
+          "icon": {
+            "kind": "symbol",
+            "name": "package-check"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
+        },
+        {
+          "id": "artifact_search",
+          "title": "检索产物",
+          "icon": {
+            "kind": "symbol",
+            "name": "package-search"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
+        },
+        {
+          "id": "artifact_read",
+          "title": "取回产物",
+          "icon": {
+            "kind": "symbol",
+            "name": "package-open"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
+        }
+      ],
+      "prompts": [
+        {
+          "id": "artifacts"
+        }
+      ],
+      "controls": [
+        "library.search",
+        "library.search-all",
+        "library.explain",
+        "library.retrieve",
+        "library.thumbnail",
+        "library.attach",
+        "library.reveal",
+        "library.delete",
+        "library.file-list",
+        "library.file-explain",
+        "library.publish-file",
+        "library.restore-versions",
+        "library.fetch-reference"
+      ],
+      "peerOnlyControls": [
+        "library.publish-file",
+        "library.restore-versions",
+        "library.fetch-reference"
+      ],
+      "topics": [
+        "artifact.library.changed"
+      ],
+      "cliCommands": [
+        {
+          "id": "artifact",
+          "title": "产物",
+          "description": "列出、查看或取回工作区产物"
+        },
+        {
+          "id": "library",
+          "title": "资料库",
+          "description": "浏览当前或全部工作区的资料库"
+        }
+      ],
+      "fileSources": [
+        {
+          "id": "library-files",
+          "title": "我的文件",
+          "list": "library.file-list",
+          "read": "library.retrieve",
+          "thumbnail": "library.thumbnail",
+          "explain": "library.file-explain",
+          "reveal": "library.reveal",
+          "surface": "library"
+        }
+      ],
+      "surfaces": [
+        {
+          "id": "library",
+          "title": "我的文件",
+          "icon": "books",
+          "slot": "route",
+          "layout": "page",
+          "entry": "dist/surface-app/index.html",
+          "lifecycle": "runtime",
+          "navPlacement": "primary",
+          "order": 0
+        }
+      ],
+      "appActions": [],
+      "events": [],
+      "interceptors": [
+        {
+          "id": "output-collector"
+        }
+      ],
+      "backgroundServices": [],
+      "runs": [
+        {
+          "id": "artifact-runtime"
+        }
+      ],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -9,6 +166,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "import": "./dist/plugin.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "import": "./dist/node/index.js"
     },
     "./package.json": "./package.json"
   },
@@ -19,21 +184,27 @@
   "engines": {
     "node": ">=22"
   },
-  "sideEffects": [
-    "./dist/register.js",
-    "./dist/index.js"
-  ],
+  "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/core": "workspace:*"
+    "@phosphor-icons/react": "^2.1.10",
+    "@topos/core": "workspace:*",
+    "@topos/plugin-contract": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "antd": "^6.6.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -43,6 +214,23 @@
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
-    "vitest": "^2.1.2"
+    "vitest": "^2.1.2",
+    "vite": "^6.0.3",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1",
+    "jsdom": "^26.0.0",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright": "1.62.1"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-contract",
+      "@topos/plugin-node-api"
+    ]
   }
 }

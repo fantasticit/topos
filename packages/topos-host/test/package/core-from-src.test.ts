@@ -2,7 +2,7 @@
  * **本包的用例必须读 `@topos/core` 的 `src`，不是 `dist`。**
  *
  * 不指别名的话，`@topos/core` 经 `node_modules` 的软链解析到包的 `exports`——也就是
- * 编译产物。后果是实测出来的：在 core 的 `src` 里把 `teamAdminTools` 的判定改坏，
+ * 编译产物。后果是实测出来的：在 core 的 `src` 里把一处管理工具的判定改坏，
  * 本包 315 条用例**全绿**。也就是说整个测试面可以建立在一个过期的 core 构建上，
  * 而本仓没有 CI，本地钩子是唯一门禁。
  *
@@ -23,7 +23,6 @@ import config from '../../vitest.config.js';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const coreSrc = path.resolve(packageRoot, '../topos-core/src');
 const doctorSrc = path.resolve(packageRoot, '../topos-doctor/src');
-const skillSrc = path.resolve(packageRoot, '../topos-plugin-skill/src');
 
 function aliasOf(): Record<string, string> {
   const alias = (config as { resolve?: { alias?: unknown } }).resolve?.alias;
@@ -35,8 +34,6 @@ const SRC_OF: Readonly<Record<string, string>> = {
   '@topos/core': coreSrc,
   '@topos/core/protocol': coreSrc,
   '@topos/core/thinking': coreSrc,
-  // `@topos/core/skills` 那一条没了：技能整块搬去了 `@topos/plugin-skill`。
-  '@topos/plugin-skill': skillSrc,
   '@topos/core/deploy': coreSrc,
   '@topos/core/observability': coreSrc,
   '@topos/doctor': doctorSrc,
@@ -51,7 +48,7 @@ const SUBPATHS_OF: Readonly<Record<string, readonly string[]>> = {
     '@topos/core/deploy',
     /*
      * **折叠器走窄入口，不从根入口 `.` 转出**：`src/index.ts` 已经顶到 `max-lines`
-     * 的 500 行上限（`./skills` / `./deploy` 当初就是这个理由）。
+     * 的 500 行上限（`./deploy` 当初就是这个理由）。
      *
      * 别名漏了这一条的后果不是报错：`@topos/core/observability` 会落回
      * `node_modules` 里那份 `dist`，于是 core 的 `src` 改坏了本包照样全绿——

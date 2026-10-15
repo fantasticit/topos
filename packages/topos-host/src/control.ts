@@ -4,17 +4,13 @@ import {
   purgeArchivedTasks,
   unarchiveTask,
 } from './archived-tasks.js';
-import { handleLibrary } from './library-control.js';
-import { handleAssistant, ASSISTANT_METHODS } from './assistants/rpc.js';
 import { submitFrom } from './session-submit-rpc.js';
 import { sessionIsEmpty } from './session-empty.js';
-import { builtinControls } from './plugin-controls.js';
-import { handleConnector, CONNECTOR_METHODS } from './connectors/rpc.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
 
 import { ASSET_METHODS, handleAsset } from './asset-rpc.js';
+import { listAppearanceThemePacks } from './appearance-theme-packs-rpc.js';
 import { BACKGROUND_METHODS, handleBackground } from './background-rpc.js';
-import { storedSkinOf } from './control-skin-params.js';
 import { appearancePatchOf } from './control-appearance-params.js';
 import { failWorkspace, HostError, isHostError } from './errors.js';
 import type { ToposHost } from './host.js';
@@ -39,45 +35,36 @@ import {
   reorderQueue,
   updateQueued,
 } from './run-queue.js';
-import { handleCapability } from './capability-rpc.js';
-import { DIAGNOSTICS_METHODS, handleDiagnostics } from './diagnostics-rpc.js';
+import { listPluginRows, setPluginEnabled, setPluginModel } from './plugin-enablement-rpc.js';
 import { doctorCheck } from './doctor-check.js';
 import { handleModel, MODEL_METHODS } from './model-rpc.js';
 import { foldOptionsOf, runInspect, sessionReplay, statsOverview } from './observability-rpc.js';
-import {
-  approveKernelPlugin,
-  listKernelPlugins,
-  removeKernelPlugin,
-  revokeKernelPlugin,
-} from './kernel-trust.js';
 import { listPluginCommands } from './plugin-command-rpc.js';
+import { readPluginSharedCatalog } from './plugin-shared-catalog-rpc.js';
+import { callPluginControl } from './plugin-call-rpc.js';
+import { openPluginSurface } from './plugin-surface.js';
 import { copyUploadFor, saveUploadFor } from './uploads.js';
 import { uploadStreamMethods } from './upload-stream.js';
 import { listWorkspaceFilesFor } from './workspace-files.js';
 import { workspaceBrowserMethods } from './workspace-browser-rpc.js';
 import { browseDirectoriesFor } from './directory-browse.js';
-import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js';
-import { dormantExpertSkills } from './expert-package-skills.js';
 import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-config.js';
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
-import { listDesktopPetsWhenEnabled } from './desktop-pet-rpc.js';
-import { contextUsage } from './context-usage-rpc.js';
-import { handleTeam } from './team-rpc.js';
-import { AGENT_METHODS, handleAgent } from './agent-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
-import { handleMemory, MEMORY_METHODS } from './memory-rpc.js';
-import { handleMcp, MCP_METHODS } from './mcp-rpc.js';
-import {
-  EXTERNAL_AGENT_METHODS,
-  handleExternalAgent,
-  externalSelectionOf,
-} from './external-agent-rpc.js';
-import { externalQueueControl } from './external-agent-queue.js';
-import { handleSecurity, recordLegacyMcpAuthorization, SECURITY_METHODS } from './security-rpc.js';
+import { forwardSessionQueue, sessionHolderFor } from './session-input-claim.js';
+import { handleSecurity, SECURITY_METHODS } from './security-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
 
-export async function dispatchControl(host: ToposHost, raw: unknown): Promise<JsonRpcResponse> {
+/**
+ * `signal` 是**调用方**的中止信号（控制面连接断开即中止）；目前只有 `plugin.call` 把它
+ * 交给插件 control 的上下文，其余方法不读。
+ */
+export async function dispatchControl(
+  host: ToposHost,
+  raw: unknown,
+  signal?: AbortSignal,
+): Promise<JsonRpcResponse> {
   let request: JsonRpcRequest;
   try {
     request = parseJsonRpc(raw);
@@ -85,7 +72,7 @@ export async function dispatchControl(host: ToposHost, raw: unknown): Promise<Js
     return failure(null, error);
   }
   try {
-    const result = await handle(host, request.method, request.params);
+    const result = await handle(host, request.method, request.params, signal);
     return rpcSuccess(request.id, result);
   } catch (error) {
     return failure(request.id, error);
@@ -95,15 +82,33 @@ export async function dispatchControl(host: ToposHost, raw: unknown): Promise<Js
 type MethodHandler = (
   host: ToposHost,
   params: Record<string, unknown>,
+  signal?: AbortSignal,
 ) => Promise<unknown> | unknown;
 
 const METHODS: Record<string, MethodHandler> = {
+  /*
+   * 插件管理面：列出来（受开关管理的行带启用状态与模型指派）、拨一下、给插件声明的模型槽
+   * 指派档案。三条都回整张表——拨一个会带着依赖它的那几个一起变。
+   */
+  'plugin.list': (host) => listPluginRows(host),
+  'plugin.set-enabled': setPluginEnabled,
+  'plugin.set-model': setPluginModel,
+  // 插件贡献的斜杠命令：生效的那张表，加上每一条没生效的理由（`plugin-command-rpc.ts`）。
+  'plugin.commands': (host) => listPluginCommands(host),
+  'plugin.catalog.read': readPluginSharedCatalog,
+  'plugin.call': callPluginControl,
+  'plugin.surface.open': (host, params) =>
+    openPluginSurface(
+      host,
+      requiredString(params, 'pluginId'),
+      requiredString(params, 'surfaceId'),
+    ),
   'workspace.list': (host) => host.listWorkspaces(),
   /*
    * 在文件管理器里打开一个工作区的文件夹。
    *
    * **路径由宿主自己算**（`workspace.scope.root`），客户端只说得出"哪个工作区"——
-   * 与 `library.reveal` 同一条裁决：界面传路径等于把「揭示任意路径」这个能力交给
+   * 与资料库插件的「打开位置」同一条裁决：界面传路径等于把「揭示任意路径」这个能力交给
    * 渲染层，而它只该说得出一个标识。
    */
   'workspace.reveal': async (host, params) =>
@@ -132,7 +137,7 @@ const METHODS: Record<string, MethodHandler> = {
   /*
    * 同一件事的**走路径**版本：客户端交一条本机绝对路径，内容一个字节都不经过它。
    *
-   * 与 `skill.install-dir` 同构：webview 里的 `File` 说不出自己在盘上的位置。
+   * 与目录安装类控制同构：webview 里的 `File` 说不出自己在盘上的位置。
    * 原生路径可由宿主直接复制，省去界面的分块读取与传输。
    *
    * **这条收的是渲染层给的任意路径**，那个能力边界是怎么判的写在 `uploads.ts` 里
@@ -146,7 +151,7 @@ const METHODS: Record<string, MethodHandler> = {
       requiredString(params, 'source'),
     ),
   /*
-   * 用户放进这个工作区的那些文件（`uploads/`）。**与 `library.search` 是两类东西**：
+   * 用户放进这个工作区的那些文件（`uploads/`）。**与资料库插件的检索是两类东西**：
    * 那一条答的是模型的产出，这一条答的是用户给模型的输入，因此它不认识会话，也不该
    * 被会话过滤（理由全文在 `workspace-files.ts` 的文件头）。
    */
@@ -167,6 +172,7 @@ const METHODS: Record<string, MethodHandler> = {
   'path.browse': (host, params) => browseDirectoriesFor(host, params),
   // 桌面端自己的那点状态。与命令行的配置对称，**谁也不读谁的**。
   'desktop.settings': (host) => host.desktopSettings(),
+  'appearance.theme-packs': (host) => listAppearanceThemePacks(host),
   'desktop.remember-workspace': (host, params) =>
     host.rememberWorkspace(requiredString(params, 'workspaceId')),
   'desktop.remember-appearance': (host, params) =>
@@ -180,32 +186,31 @@ const METHODS: Record<string, MethodHandler> = {
    */
   'desktop.remember-name': (host, params) => host.rememberName(requiredText(params, 'displayName')),
   /*
-   * **自动压缩这一档**：知道上下文窗口就压（`run-wiring.ts` 的 `contextConfigOf`），
+   * **自动压缩这一档**：本轮策略由 `run-wiring.ts` 作为通用运行事实交给插件 owner，
    * 这里是用户把它关掉的那条路。
    *
    * 它从前是环境变量 `TOPOS_CONTEXT_AUTO_COMPACT`、且不拨即关——桌面客户端的用户
    * 不会去设环境变量，那等于这个功能永远不发生。搬进桌面配置之后读那一侧不必再加
    * 方法：`desktop.settings` 回的就是整份 `DesktopConfig`，这一格跟着一起出去。
    *
-   * 与 `capability.set-model` 同一条路子直接写盘，不经 `ToposHost` 的方法：那份文件
+   * 与 `plugin.set-model` 同一条路子直接写盘，不经 `ToposHost` 的方法：那份文件
    * 已经顶到有效行上限，而这一下没有任何只有宿主实例才知道的东西。
    */
   'desktop.remember-auto-compact': (host, params) => rememberAutoCompact(host, params),
   'desktop.remember-composer-shortcut': (host, params) => rememberComposerShortcut(host, params),
-  'desktop.remember-memory-proposals': (host, params) => rememberMemoryProposals(host, params),
   'desktop.remember-background': (host, params) =>
     writeBool(host.process.home, 'keepAwake', requiredBoolean(params, 'enabled')),
-  'desktop.remember-pet-independent': (host, params) =>
-    writeBool(host.process.home, 'petIndependent', requiredBoolean(params, 'enabled')),
   'desktop.remember-client-notifications': (host, params) =>
     writeBool(host.process.home, 'clientNotifications', requiredBoolean(params, 'enabled')),
-  'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(host.process.home, params)),
-  'desktop.skin.list': (host) => host.listSkins(),
-  'desktop.skin.remove': (host, params) => host.removeSkin(requiredString(params, 'id')),
-  'desktop.pet.list': (host) => listDesktopPetsWhenEnabled(host),
   // **内存里活着的 + 盘上留下的**：只报前者，客户端一重启就看不到昨天的对话了。
   'session.list': (host, params) => host.listSessions(optionalString(params, 'workspaceId')),
   'session.list-all': (host) => host.listAllSessions(),
+  'session.holder': (host, params) =>
+    sessionHolderFor(
+      host,
+      requiredString(params, 'sessionId'),
+      optionalString(params, 'workspaceId'),
+    ),
   'session.is-empty': (host, params) =>
     sessionIsEmpty(
       host,
@@ -213,11 +218,7 @@ const METHODS: Record<string, MethodHandler> = {
       requiredString(params, 'sessionId'),
     ),
   'session.create': (host, params) =>
-    host.createSession(
-      optionalString(params, 'sessionId'),
-      optionalString(params, 'workspaceId'),
-      externalSelectionOf(params.engine),
-    ),
+    host.createSession(optionalString(params, 'sessionId'), optionalString(params, 'workspaceId')),
   'session.archive': archiveSessionFrom,
   /*
    * **归档页那四条。** 归档只打标记之后，被标记的那一批需要一个去处：
@@ -293,13 +294,6 @@ const METHODS: Record<string, MethodHandler> = {
     promoteQueued(host, requiredString(params, 'sessionId'), requiredString(params, 'id')),
   ...bindMethods(MODEL_METHODS, handleModel),
   /*
-   * **这里从前有四条 `model.vision` / `model.set-vision` / `model.image-gen` /
-   * `model.set-image-gen`。它们没了，换成了 `capability.set-model`。**
-   *
-   * 那四条把「哪一块能力用哪个模型」做成了**主模型配置的两个具名字段**，于是 core 的
-   * 模型档案结构里写着某个插件的名字，而第三方插件想要一个自己的模型时唯一的路是
-   * 回来改 core。现在那条指派住在通用绑定表里，键由声明它的那个包拥有。
-  /*
    * **不留一个半吊子的关停。**
    *
    * 从前它只 `dispose()`：不还锁、不关监听、不退出。真被调了的结果是运行时被拆、
@@ -315,94 +309,6 @@ const METHODS: Record<string, MethodHandler> = {
     return { ok: true };
   },
   ...bindMethods(ASSET_METHODS, handleAsset),
-  ...bindMethods(
-    [
-      'library.search',
-      'library.search-all',
-      'library.explain',
-      'library.retrieve',
-      'library.thumbnail',
-      'library.attach',
-      'library.reveal',
-      'library.delete',
-    ],
-    handleLibrary,
-  ),
-  /*
-   * **内核级插件的授信门禁**（D7 在桌面上的那一屏）。
-   *
-   * 这里曾经还有四条 `plugin.list` / `plugin.audit` / `plugin.enable` / `plugin.disable`
-   * ——沙箱插件（独立进程、按能力声明关着跑，「启用」是开一个开关）那一路。整条机制
-   * 已经退役：「只有一种插件」的裁决之后，那四条描述的是一个不存在的差别。
-   *
-   * 列与批分成两条方法，因为它们的副作用差着量级：列**一行插件代码都不执行**
-   * （发现与 import 是两件事，这正是门禁存在的前提），批则会把一份三方代码
-   * 拉进本进程。合成一条"带 approve 参数的方法"等于让那个区别取决于一个布尔。
-   *
-   * 它**不是** agent 的 `ask`：那条通道要等一次运行的应答通道建起来才存在，而加载
-   * 必须在造 agent 之前；更根本的是这道闸防的正是模型自己（`kernel-trust.ts` 文件头）。
-   */
-  'plugin.kernel.list': (host) => listKernelPlugins(host),
-  'plugin.kernel.approve': (host, params) =>
-    approveKernelPlugin(host, requiredString(params, 'id'), requiredString(params, 'digest')),
-  /*
-   * **停用**：与 `approve` 对称的那一半，此前整条链上一处都没有。
-   *
-   * **不收 `digest`**，与批准刻意不同：批准针对的是用户看着卡片点头的那一份内容，
-   * 而停用针对的是这个包——他要收回的是「这个东西能在我的运行时里跑」这件事。
-   * 要求摘要一致的话，一个刚被改过内容的包反而撤不掉，而那正是最该撤的情形。
-   */
-  'plugin.kernel.revoke': (host, params) => revokeKernelPlugin(host, requiredString(params, 'id')),
-  'plugin.kernel.remove': (host, params) => removeKernelPlugin(host, requiredString(params, 'id')),
-  /*
-   * **插件贡献的斜杠命令**：生效的那张表，加上每一条没生效的理由。
-   *
-   * 与上面两条又是不同的副作用等级：`list` 一行插件代码都不执行，`approve` 把一份
-   * 三方代码拉进本进程，而这一条**要装**（命令是插件在 `activate` 里注册的），
-   * 走的却是同一轮装配（`state.full`）——因此它既不多问一次授信，也不多 `import`
-   * 一遍。全文与三个裁决（内置名单为空、技能名单取进程级两层、被拒的一并吐出）
-   * 写在 `plugin-command-rpc.ts` 的文件头上。
-   *
-   * **批准之后要再问一次**：第二轮装上的包带来的命令只能这么拿到（拉取式，不推送）。
-   */
-  'plugin.kernel.commands': (host) => listPluginCommands(host),
-  /*
-   * 能力块那一半。**与 `plugin.kernel.*` 分开**：极性相反（缺省全开 vs 缺省不加载）、
-   * 装载方式不同（编译期链接 vs 运行时发现），而最要紧的是**那两下不是同一种动作**
-   * ——拨一个能力块是可来回拨的偏好（下次运行生效），批一个内核插件是一次不可逆的
-   * 授信（当场 `import`，而 ESM 没有卸载）。理由写在 `capability-rpc.ts` 的文件头。
-   */
-  /*
-   * 能力块三条：列出来、拨一下、**给它指派一个模型**。
-   *
-   * 第三条是「插件要用的模型，配置跟着插件走」的落点：它不认识「图像」这两个字，
-   * 只认识「哪一块、哪一格槽、指到哪个档案」——因此再来一块要模型的能力时，
-   * 这里一行都不用改。
-   */
-  ...bindMethods(['capability.list', 'capability.set', 'capability.set-model'], handleCapability),
-  /*
-   * **定时任务五条**：列 / 读 / 存 / 删 / 看某一条的运行记录。
-   *
-   * 每一条的回执都带着「后台服务在不在」，而那个答案是**推导出来的**：桌面宿主
-   * （`main.ts`）装了探针、调度主循环真的在推进，于是它答"在"；命令行那一路没有
-   * 后台服务这回事，于是它答 `unavailable`——**存得进去、但不会跑**。这句话由那一格
-   * 说出来，理由与形状写在 `automation-rpc.ts` 与 `@topos/plugin-automation` 的
-   * `node/wiring.ts` 文件头。
-   */
-  ...Object.assign(
-    {},
-    ...builtinControls.map((control) => bindMethods(control.methods, control.handle)),
-  ),
-  // 诊断信息导出三条：挑、导、揭示。此前叫 `automation.export`，改名的理由与形状
-  // 都写在 `diagnostics-rpc.ts` 的文件头（包里如今装着手工开的对话正文）。
-  ...bindMethods(DIAGNOSTICS_METHODS, handleDiagnostics),
-  // 设置里的长期记忆管理：用户级与工作区级共用这一组读写入口。
-  ...bindMethods(MEMORY_METHODS, handleMemory),
-  // MCP 配置与 CLI 共读用户级 config.json；列表和回执始终经过秘密脱敏。
-  ...bindMethods(MCP_METHODS, handleMcp),
-  ...bindMethods(EXTERNAL_AGENT_METHODS, handleExternalAgent),
-  ...bindMethods(CONNECTOR_METHODS, handleConnector),
-  ...bindMethods(ASSISTANT_METHODS, handleAssistant),
   ...bindMethods(SECURITY_METHODS, handleSecurity),
   /*
    * 可观测性四件套（`topos-observability` §8）。
@@ -425,61 +331,16 @@ const METHODS: Record<string, MethodHandler> = {
     sessionReplay(host, {
       sessionId: requiredString(params, 'sessionId'),
       workspaceId: optionalString(params, 'workspaceId'),
+      // 读派生会话的执行记录时由入口声明来处，宿主据此做结构校验（design §23.10）。
+      parentSessionId: optionalString(params, 'parentSessionId'),
+      ownerPluginId: optionalString(params, 'ownerPluginId'),
     }),
-  'session.context-usage': (host, params) =>
-    contextUsage(host, {
-      sessionId: requiredString(params, 'sessionId'),
-      workspaceId: requiredString(params, 'workspaceId'),
-    }),
-  ...bindMethods(
-    ['team.list', 'team.current', 'team.select', 'team.save', 'team.read', 'team.blackboard.read'],
-    handleTeam,
-  ),
-  ...bindMethods(AGENT_METHODS, handleAgent),
   /*
-   * **召唤四条**（`topos-expert-market` 第 8 步）：列出可召唤的 / 召唤一个 /
-   * 取消召唤 / 读当前带着谁。
-   *
-   * 与 `team.*` 并存而不是替掉它：那一批今天的语义是"这一段带哪个团队"，回的是
-   * 一个团队名；召唤多出来的那半件事（带着一位**专家**说话）它说不出口，而硬塞进
-   * 同一个字段的后果是旧界面拿一个专家名去 `team.read`，画出一张打不开的卡。
-   *
-   * 两批方法读写的是**同一个会话字段**（`session-team.ts` 那个判别联合），因此
-   * 它们不可能给出互相矛盾的答案——互斥是那个字段只有一个位置，不是两处各判一次。
+   * **召唤六条**（`topos-expert-market` 第 8 步；开放召唤引用，硬切 C6-3）：列出可召唤的 /
+   * 召唤一个 / 取消召唤 / 读当前带着谁 / 删除 / 取头像。读写的是**同一个会话字段**
+   * （`session-summon.ts`），互斥是那个字段只有一个位置，不是两处各判一次。
    */
   ...bindMethods(SUMMON_METHODS, handleSummon),
-  /*
-   * 装一份技能。**两条来路，一个落点**（`<AGENT_HOME>/skills`，见 `skill-install-rpc.ts`）。
-   *
-   * `force` 缺省是 `false`：**同名不静默覆盖**。技能是用户自己攒的东西，一次手滑的
-   * 重装把他改过的正文抹掉，盘上不留任何痕迹。要覆盖得客户端显式说出来——而客户端
-   * 那一侧要先问过人（界面上是一个必须勾的确认）。
-   */
-  'skill.install-archive': (host, params) =>
-    installSkillArchive(host, {
-      name: requiredString(params, 'name'),
-      bytes: requiredString(params, 'bytes'),
-      force: params.force === true,
-      as: optionalString(params, 'as'),
-    }),
-  'skill.install-dir': (host, params) =>
-    installSkillFromDir(host, {
-      source: requiredString(params, 'source'),
-      force: params.force === true,
-      as: optionalString(params, 'as'),
-    }),
-  /*
-   * **技能页上那句「另有 N 个技能随已装专家提供，召唤后可用」的数据。**
-   *
-   * 这一条是第 5 步那个裁决的**必要配套，不是装饰**：自带技能跟着主人走之后，
-   * 用户装了一个专家却在技能页上遍寻不着他的技能，而他的动作是去技能页找，
-   * 不是去专家详情里找——把答案放在他不会去的地方等于没放。
-   *
-   * **单独一条方法，不是往 `skill.list` 上加字段**：那一条今天返回的是一个数组，
-   * 改成对象会当场打断已经在用它的界面。而这两批东西本来就不是一回事——`skill.list`
-   * 列的是「此刻取得到的」，这一条列的是「装着但这一刻看不见的」。
-   */
-  'skill.dormant': (host) => dormantExpertSkills(host),
 };
 
 function bindMethods(
@@ -491,17 +352,23 @@ function bindMethods(
   );
 }
 
-async function handle(host: ToposHost, method: string, rawParams: unknown): Promise<unknown> {
+async function handle(
+  host: ToposHost,
+  method: string,
+  rawParams: unknown,
+  signal: AbortSignal | undefined,
+): Promise<unknown> {
   const params = rawParams === undefined ? {} : asRecord(rawParams, 'params');
-  const external = await externalQueueControl(host, method, params);
-  if (external !== undefined) {
-    return external;
+  // 本会话的认领者自带队列时，队列控制面整个转给它；别的插件拿不到这条会话的队列。
+  const forwarded = await forwardSessionQueue(host, method, params);
+  if (forwarded !== undefined) {
+    return forwarded;
   }
   const run = METHODS[method];
   if (run === undefined) {
     throw new HostError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
   }
-  return run(host, params);
+  return run(host, params, signal);
 }
 
 /**
@@ -566,15 +433,6 @@ function rememberAutoCompact(
   return { autoCompact: enabled };
 }
 
-function rememberMemoryProposals(
-  host: ToposHost,
-  params: Record<string, unknown>,
-): { readonly memoryProposals: boolean } {
-  const enabled = requiredBoolean(params, 'enabled');
-  writeDesktopConfig(host.process.home, { memoryProposals: enabled });
-  return { memoryProposals: enabled };
-}
-
 function interruptFrom(host: ToposHost, params: Record<string, unknown>): { ok: true } {
   return host.interruptSession(requiredString(params, 'sessionId'));
 }
@@ -599,21 +457,6 @@ async function answerFrom(
     const decision = decisionOf(params);
     const candidateId = optionalString(params, 'candidateId');
     const approvalScope = approvalScopeOf(params);
-    if (approvalScope === 'workspace') {
-      if (decision !== 'allowed-once' || !isMcpPermission(pending.request)) {
-        throw new HostError('INVALID_PARAMS', '工作区持续授权仅适用于 MCP 工具放行。', {
-          rpcCode: -32602,
-        });
-      }
-      const toolName = pending.request.violation.tool;
-      if (!(await host.mcpWorkspaceApprovals.allowTool(sessionId, toolName))) {
-        throw new HostError(
-          'MCP_APPROVAL_UNAVAILABLE',
-          '无法保存此工作区的 MCP 授权；请重新发起工具调用后再试。',
-        );
-      }
-      await recordLegacyMcpAuthorization(host, sessionId, pending.request.violation);
-    }
     return {
       ok: host.answerRequest(sessionId, id, {
         type: 'permission',
@@ -657,14 +500,6 @@ function approvalScopeOf(params: Record<string, unknown>): 'workspace' | undefin
     throw new HostError('INVALID_PARAMS', 'approvalScope 非法。', { rpcCode: -32602 });
   }
   return value;
-}
-
-function isMcpPermission(request: {
-  readonly violation: { readonly kind: string; readonly scope?: string };
-}): request is {
-  readonly violation: { readonly kind: 'host.tool'; readonly scope: 'mcp'; readonly tool: string };
-} {
-  return request.violation.kind === 'host.tool' && request.violation.scope === 'mcp';
 }
 
 function snapshotSeq(host: ToposHost): Map<string, number> {

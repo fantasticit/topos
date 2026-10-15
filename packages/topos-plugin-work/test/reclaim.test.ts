@@ -60,6 +60,7 @@ interface Fault {
 }
 
 interface Harness {
+  readonly raw: WorkStore;
   readonly store: WorkStore;
   /** 每一次 `apply` 收到的那一批操作。幂等靠它取证：第二次一批都不该有。 */
   readonly batches: WorkOperation[][];
@@ -108,7 +109,7 @@ async function makeHarness(fault?: Fault): Promise<Harness> {
   });
   managers.push(jobs);
   const batches: WorkOperation[][] = [];
-  return { store: instrument(raw, batches, fault), batches, outcomes, jobs };
+  return { raw, store: instrument(raw, batches, fault), batches, outcomes, jobs };
 }
 
 /** 根层恒为串行，因此所有样例都挂在一个标了可并行的根下面。 */
@@ -142,6 +143,7 @@ function job(
     assignee: { kind: 'job', command: options.command ?? LONG },
     origin: { kind: 'model' },
     ...(options.holder === undefined ? {} : { lifecycleId: options.holder }),
+    ...((options.status ?? 'in_progress') === 'in_progress' ? { attempt: 1 } : {}),
   };
 }
 
@@ -169,6 +171,7 @@ function extensionItem(
     assignee: { kind: 'extension', extKind: 'demo.worker', params: { who: id } },
     origin: { kind: 'model' },
     ...(options.holder === undefined ? {} : { lifecycleId: options.holder }),
+    ...((options.status ?? 'in_progress') === 'in_progress' ? { attempt: 1 } : {}),
   };
 }
 
@@ -351,6 +354,53 @@ describe('孤儿作业的回收', () => {
     expect(harness.batches).toHaveLength(before);
     expect(again.reclaimed).toEqual([]);
     expect(again.failures).toEqual([]);
+  });
+
+  it.each([
+    {
+      name: '状态',
+      operation: {
+        kind: 'update' as const,
+        id: 'orphan',
+        status: 'blocked' as const,
+        blockReason: { kind: 'awaiting-user' as const, requestId: 'request-1' },
+      },
+      expected: { status: 'blocked' },
+    },
+    {
+      name: '指派',
+      operation: {
+        kind: 'update' as const,
+        id: 'orphan',
+        assignee: { kind: 'job' as const, command: 'printf replacement' },
+      },
+      expected: { status: 'in_progress', assignee: { kind: 'job', command: 'printf replacement' } },
+    },
+    {
+      name: '持有者',
+      operation: { kind: 'update' as const, id: 'orphan', lifecycleId: HERE },
+      expected: { status: 'in_progress', lifecycleId: HERE },
+    },
+  ])('扫描后 $name 已变化时不覆盖新的权威前态', async ({ operation, expected }) => {
+    const harness = await makeHarness();
+    await seed(harness, [root(), job('orphan', { holder: DEAD })]);
+    let interleaved = false;
+    const racing: WorkStore = {
+      load: () => harness.store.load(),
+      async apply(operations) {
+        if (!interleaved) {
+          interleaved = true;
+          expect((await harness.raw.apply([operation])).ok).toBe(true);
+        }
+        return harness.store.apply(operations);
+      },
+    };
+
+    const outcome = await reclaimOrphanWork({ store: racing, lifecycleId: HERE });
+
+    expect(outcome.reclaimed).toEqual([]);
+    expect(outcome.failures).toMatchObject([{ workId: 'orphan', code: 'stale-write' }]);
+    expect(await statusOf({ ...harness, store: harness.raw }, 'orphan')).toMatchObject(expected);
   });
 
   it('一项被拒不连坐：其余孤儿照常回收，失败经出口如实报出', async () => {

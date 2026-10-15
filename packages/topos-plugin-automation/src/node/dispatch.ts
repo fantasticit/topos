@@ -3,7 +3,7 @@ import { cancelAutomationDelivery, registerAutomationDelivery } from './delivery
 import { parseUnattendedPreapproval, type UnattendedPreapproval } from '@topos/core';
 
 import { ControlError as HostError } from '@topos/core/plugin-control';
-import type { AutomationHost } from './host-context.js';
+import type { AutomationAgentRuntime, AutomationPlatformContext } from './host-context.js';
 
 import type { AutomationTask, ScheduleWindow } from '@topos/plugin-automation';
 import { windowStartOfKey } from '@topos/plugin-automation';
@@ -92,11 +92,26 @@ function badPreapproval(task: AutomationTask, cause: unknown): HostError {
   );
 }
 
+function runtimeOf(context: AutomationPlatformContext): AutomationAgentRuntime {
+  if (
+    context.runtime === undefined ||
+    context.userId === undefined ||
+    context.agent === undefined
+  ) {
+    throw new HostError(
+      'AUTOMATION_AGENT_UNAVAILABLE',
+      '当前宿主没有提供定时任务所需的运行能力，本次触发无法执行。请稍后重试。',
+    );
+  }
+  return { process: context.runtime, userId: context.userId, agent: context.agent };
+}
+
 export function createAutomationDispatch(
-  host: AutomationHost,
+  context: AutomationPlatformContext,
 
   outcomes?: Pick<RunOutcomeWatcher, 'expect' | 'forget'> | undefined,
 ) {
+  const runtime = runtimeOf(context);
   return async (task: AutomationTask, window: ScheduleWindow): Promise<void> => {
     const workspaceId = task.workspaceId;
     if (workspaceId === undefined || workspaceId.trim() === '') {
@@ -105,16 +120,16 @@ export function createAutomationDispatch(
     const sessionId =
       automationSessionIdOfRun(task.taskId, window.idempotencyKey) ??
       automationSessionIdOf(task.taskId, window.startEpochMs);
-    await host.createSession(sessionId, workspaceId);
+    await runtime.agent.createSession(sessionId, workspaceId);
 
     if (task.summon !== undefined) {
       // 名字不对时**当场抛**，由调用方留一条失败记录——静默忽略是这里唯一不许有的结局。
-      await host.platform.selectSummon(workspaceId, sessionId, task.summon);
+      await runtime.agent.selectSummon(workspaceId, sessionId, task.summon);
     }
 
     const inputId = `automation:${sessionId}`;
     if (task.deliveryTarget !== undefined) {
-      await registerAutomationDelivery(host, {
+      await registerAutomationDelivery(runtime, {
         sessionId,
         workspaceId,
         inputId,
@@ -123,21 +138,20 @@ export function createAutomationDispatch(
     }
     outcomes?.expect(sessionId, task, window.idempotencyKey);
     try {
-      await host.submit(
+      await runtime.agent.submit({
         sessionId,
-        task.prompt,
+        text: task.prompt,
         // 真子集，见文件头第三条：这里不做转换，由编译器保证两边是同一套词。
-        task.approvedMode,
-        task.modelProfileId,
-
-        preapprovalOf(task),
-        ...(task.deliveryTarget === undefined ? [] : [inputId]),
-      );
+        sandboxMode: task.approvedMode,
+        ...(task.modelProfileId === undefined ? {} : { modelProfileId: task.modelProfileId }),
+        preapproval: preapprovalOf(task),
+        ...(task.deliveryTarget === undefined ? {} : { inputId }),
+      });
     } catch (error: unknown) {
       // 提交本身没成：结局由调用方另记一条失败，这里别留一个永远等不到的盯梢。
       outcomes?.forget(sessionId);
       if (task.deliveryTarget !== undefined) {
-        await cancelAutomationDelivery(host, inputId);
+        await cancelAutomationDelivery(runtime, inputId);
       }
       throw error;
     }

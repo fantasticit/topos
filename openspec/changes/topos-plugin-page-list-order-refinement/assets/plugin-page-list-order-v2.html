@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S-APP-37 插件页列表层级</title>
+    <style>
+      :root{color-scheme:light;--page:#f7f8fa;--text:#171923;--muted:#707581;--line:#e2e4e8;--hover:#eef0f3;--accent:#1677ff;--teal:#168c78}
+      html[data-theme='dark']{color-scheme:dark;--page:#151619;--text:#f4f4f5;--muted:#9b9faa;--line:#33353b;--hover:#202227;--accent:#69a9ff;--teal:#55c7ae}
+      *{box-sizing:border-box}body{margin:0;background:#000;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+      main{width:min(1120px,calc(100vw - 48px));margin:24px auto;padding:40px 48px;border-radius:24px;background:var(--page)}
+      h1{margin:0 0 34px;font-size:28px}.group+.group{margin-top:30px}.head{display:flex;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+      .head strong{font-size:15px}.head span{color:var(--muted);font-size:13px}.catalog{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:14px;padding:14px 8px}
+      .list{display:flex;flex-direction:column}.row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:14px;min-height:68px;padding:10px 8px;border-bottom:1px solid var(--line)}.row:hover{background:var(--hover)}
+      .icon{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;color:var(--teal);background:color-mix(in srgb,var(--teal) 14%,transparent);font-weight:700}.copy{min-width:0}.title{font-size:15px;font-weight:650}
+      .desc{margin-top:4px;overflow:hidden;color:var(--muted);font-size:13px;text-overflow:ellipsis;white-space:nowrap}.meta{margin-top:3px;color:var(--muted);font-size:12px}.actions{display:flex;min-width:168px;align-items:center;justify-content:flex-end;gap:12px}
+      button{min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);font:inherit}.switch{width:30px;height:18px;padding:2px;border-radius:999px;background:var(--text)}.switch::after{content:"";display:block;width:14px;height:14px;margin-left:12px;border-radius:50%;background:var(--page)}.fixed{color:var(--muted);font-size:12px}
+      @media(max-width:680px){main{width:100vw;min-height:100vh;margin:0;border-radius:0;padding:28px 20px}.row,.catalog{grid-template-columns:40px minmax(0,1fr)}.actions{grid-column:2;min-width:0;justify-content:flex-start}.desc{white-space:normal}}
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>插件</h1>
+      <section class="group"><div class="head"><strong>可配置的插件</strong><span>1</span><span>提供独立设置页面</span></div><div class="catalog"><span class="icon">主</span><div class="copy"><div class="title">应用主题</div><div class="desc">管理主题包、主视觉和排版设置。</div></div><div class="actions"><button>打开设置</button></div></div></section>
+      <section class="group"><div class="head"><strong>内置插件</strong><span>6</span><span>多数更改在下一次运行时生效</span></div><div class="list" role="list">
+        <div class="row"><span class="icon">图</span><div class="copy"><div class="title">图像生成</div><div class="desc">使用独立指派的图像模型生成并保存图片。</div><div class="meta">图像生成模型 · 尚未配置</div></div><div class="actions"><span class="switch"></span><button>配置模型</button></div></div>
+        <div class="row"><span class="icon">链</span><div class="copy"><div class="title">助理消息通道</div><div class="desc">管理外部消息通道的收发、路由和投递状态。</div></div><div class="actions"><span class="switch"></span></div></div>
+        <div class="row"><span class="icon">插</span><div class="copy"><div class="title">MCP 工具</div><div class="desc">连接用户配置的 MCP 服务器并提供外部工具。</div></div><div class="actions"><span class="switch"></span></div></div>
+        <div class="row"><span class="icon">脑</span><div class="copy"><div class="title">记忆</div><div class="desc">在四级作用域中保存、检索并审计可持续记忆。</div><div class="meta">模型配置 · 0/2 已配置</div></div><div class="actions"><span class="fixed">固定启用</span><button>配置模型</button></div></div>
+        <div class="row"><span class="icon">技</span><div class="copy"><div class="title">技能</div><div class="desc">按需发现、加载和安装可复用技能。</div></div><div class="actions"><span class="fixed">固定启用</span></div></div>
+        <div class="row"><span class="icon">工</span><div class="copy"><div class="title">工作项</div><div class="desc">为任务、后台作业与跨会话工作提供统一账本。</div></div><div class="actions"><span class="fixed">固定启用</span></div></div>
+      </div></section>
+    </main>
+    <script>document.documentElement.dataset.theme=new URLSearchParams(location.search).get('theme')==='dark'?'dark':'light'</script>
+  </body>
+</html>

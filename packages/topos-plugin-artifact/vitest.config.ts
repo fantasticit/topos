@@ -12,9 +12,17 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉。
      */
     alias: {
+      /*
+       * `@topos/ui` 走它的 dist（不别名到 src）：通用文件预览里的 `?worker` 导入只有经构建产物
+       * 才解析得动，与 App 的用例同一条路。
+       */
+      '@topos/plugin-ui-api': path.resolve(__dirname, '../topos-plugin-ui-api/src/index.ts'),
+      '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
+      '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
+      '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
       /*
@@ -32,7 +40,11 @@ export default defineConfig({
   test: {
     globals: false,
     environment: 'node',
-    include: ['test/**/*.test.ts'],
+    // 「我的文件」隔离界面的用例跑在浏览器环境里（硬切 C3c 自 App 迁入）。
+    environmentMatchGlobs: [['test/surface/**', 'jsdom']],
+    include: ['test/**/*.test.{ts,tsx}'],
+    exclude: ['**/node_modules/**', '**/dist/**', 'test/**/*.browser.test.ts'],
+    setupFiles: ['./test/surface-setup.ts'],
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',
@@ -50,6 +62,8 @@ export default defineConfig({
         'src/index.ts',
         'src/artifact/index.ts',
         'src/library/index.ts',
+        // 浏览器界面有自己的界面用例，不混进 Node 运行时的覆盖率棘轮（与记忆、知识库同一条）。
+        'src/surface/**',
       ],
       // 棘轮下限：设在当前基线下方留少量冗余。只允许上调。
       thresholds: { statements: 80, branches: 80, functions: 80, lines: 80 },

@@ -23,11 +23,12 @@
  */
 import type { ClassifierRules } from '../exec/classify.js';
 import { classifyExecution } from '../exec/classify.js';
-import { isUnrestricted } from '../exec/policy.js';
+import { isUnrestricted, revalidateWorkspaceConstrainedWritableRoots } from '../exec/policy.js';
 import type { ConfinedArgv, SandboxEnforcement, SandboxSeam } from '../exec/sandbox.js';
 import { assertConfinedPolicy, isSandboxError } from '../exec/sandbox.js';
 import { isScopeError } from '../scope/errors.js';
 import { resolveWithinWorkspace } from '../scope/paths.js';
+import type { PathResolver } from '../scope/paths.js';
 
 import type { BackgroundProcesses } from './background.js';
 import {
@@ -481,6 +482,7 @@ type LaunchPlan =
 function planLaunch(
   argv: readonly string[],
   policy: ToolContext['policy'],
+  resolver: PathResolver,
   sandbox: SandboxSeam,
   required: SandboxEnforcement,
 ): LaunchPlan {
@@ -496,7 +498,15 @@ function planLaunch(
   }
   let confined: ConfinedArgv;
   try {
-    confined = sandbox.confine(argv, assertConfinedPolicy(policy));
+    /*
+     * owner 落点在**离后端最近的同步点**重验：必须仍是创建时冻结的工作区身份与落点身份。
+     * 这能封住策略装配到工具调用之间的替换，但不能虚称原子消除 TOCTOU：`confine` 只拼
+     * argv，bwrap / Landlock / Seatbelt 启动器稍后才由内核再次解析路径；Node 没有跨平台
+     * 目录句柄相对授权原语。该末段窗口的安全根除需要后端持有目录句柄或等价的内核对象，
+     * 不属于这份纯路径接缝能承诺的能力。
+     */
+    const currentPolicy = revalidateWorkspaceConstrainedWritableRoots(policy, resolver);
+    confined = sandbox.confine(argv, assertConfinedPolicy(currentPolicy));
   } catch (error) {
     return { kind: 'rejected', result: sandboxErrorResult(error) };
   }
@@ -718,6 +728,7 @@ function createCommandTool(dialect: Dialect, options: BashToolOptions): Tool {
       const plan = planLaunch(
         [...shell, dialect.commandPrelude + command],
         context.policy,
+        context.resolver,
         options.sandbox,
         required,
       );

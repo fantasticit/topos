@@ -1,12 +1,4 @@
-/*
- * 能力块卡：**这是哪一块 · 它是哪个包 · 这一轮装不装 · 为什么**。
- *
- * 与内核插件卡（`kernel-plugin-pane.module.css`）**刻意不共用一份样式**：那张卡的重心是
- * 「它要什么权限」（点启用是一次授权），而这一组根本没有那一栏——它们与 core 同权限。
- * 共用一份的话，将来改那边的风险配色会顺手改到这边，而这边一枚风险芯片都不该有。
- *
- * 颜色一律走集中 token（`--foreground` / `--tone` / `--radius-*`），不写字面量。
- */
+/* 内置插件列表：图标、正文与动作共用一条稳定阅读轴。 */
 
 .group {
   display: flex;
@@ -15,11 +7,6 @@
   gap: var(--space-tab-body);
 }
 
-/*
- * 组头：**这一组在屏幕上叫什么**。三处指路文案（召唤闸、图像那两个包）指的就是它。
- * 与内核插件那一组的组头同形（`kernel-plugin-pane.module.css` 的 `.groupHead`），
- * 唯一的差别是图标不走琥珀——那个颜色是"这一下收不回来"的记号，这一组没有那回事。
- */
 .groupHead {
   display: flex;
   align-items: center;
@@ -28,69 +15,51 @@
   flex-wrap: wrap;
 }
 
-.groupIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--icon-glyph-md);
-  height: var(--icon-glyph-md);
-  line-height: 0;
-  color: hsl(var(--foreground) / 0.55);
-}
-
-.groupIcon :global(svg) {
-  display: block;
-  width: var(--icon-glyph-sm);
-  height: var(--icon-glyph-sm);
-}
-
 .groupTitle {
   font-size: var(--fs-sm);
   font-weight: 600;
   color: hsl(var(--foreground));
 }
 
+.groupCount {
+  color: hsl(var(--foreground) / 0.68);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
 .groupHint {
+  flex: 1 1 360px;
   font-size: var(--fs-2xs);
   color: hsl(var(--foreground) / 0.5);
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  align-items: stretch;
-  gap: 16px;
-}
-
-/*
- * 同一排仍然等高，但高度由内容最多撑到这一档；再长的配置在卡内滚动。
- * 这样短卡不会参差，长卡也不会把整排拖成一屏高。
- */
-.grid > :global(.ant-card[data-connector-kind='capability']) {
-  height: 100%;
-  max-height: min(520px, calc(100vh - 260px));
-  overflow: hidden;
-}
-
-.grid > :global(.ant-card[data-connector-kind='capability'] .ant-card-body) {
-  height: 100%;
-  min-height: 0;
-  overflow-y: auto;
-  /* 卡内到达边界或没有溢出时，让滚轮继续驱动插件页。 */
-  scrollbar-gutter: stable;
-}
-
-.card {
+.list {
   display: flex;
-  min-height: 100%;
+  min-width: 0;
   flex-direction: column;
-  gap: var(--card-section-gap);
+}
+
+.row {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: var(--control-h-lg) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 8px;
+  border-bottom: 1px solid hsl(var(--border) / 0.72);
+  background: transparent;
+  transition: background-color var(--motion);
+}
+
+.row:hover,
+.row:focus-within {
+  background: hsl(var(--foreground) / 0.045);
 }
 
 .head {
   display: flex;
-  align-items: flex-start;
-  gap: var(--card-section-gap);
+  min-width: 0;
+  align-items: center;
 }
 
 .icon {
@@ -98,17 +67,21 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: var(--icon-card-box);
-  height: var(--icon-card-box);
+  width: var(--control-h-lg);
+  height: var(--control-h-lg);
   border-radius: var(--radius-control);
   background: hsl(var(--tone) / 0.14);
   color: hsl(var(--tone));
 }
 
-.title {
+.content {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 2px;
+}
+
+.title {
   min-width: 0;
   flex: 1;
 }
@@ -120,30 +93,6 @@
   overflow-wrap: anywhere;
 }
 
-/* 包名走等宽：那是他拿去写配置、去搜的那个词，不是一句话。 */
-.id {
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  color: hsl(var(--foreground) / 0.45);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.badge {
-  flex-shrink: 0;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  height: var(--card-tag-height);
-  padding: 0 var(--card-tag-padding);
-  border-radius: var(--radius-pill);
-  background: hsl(var(--tone) / 0.14);
-  font-size: var(--fs-2xs);
-  font-weight: 500;
-  color: hsl(var(--tone));
-}
-
 /* 「为什么是现在这个样子」。它替代了插件卡上那两栏事实——这一组没有权限可看。 */
 .summary {
   display: flex;
@@ -152,16 +101,15 @@
   gap: 6px;
   margin: 0;
   font-size: var(--fs-xs);
-  line-height: 1.6;
+  line-height: 1.45;
   color: hsl(var(--foreground) / 0.6);
 }
 
 .description {
-  min-height: 48px;
   margin: 0;
   color: hsl(var(--foreground) / 0.64);
   font-size: var(--fs-xs);
-  line-height: 1.6;
+  line-height: 1.45;
 }
 
 .summary code {
@@ -174,24 +122,44 @@
 
 .actions {
   display: flex;
+  align-self: center;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  min-height: 24px;
+  gap: 10px;
+  min-width: var(--control-h-lg);
+  min-height: var(--control-h-lg);
 }
 
-.footer {
-  display: flex;
+.toggleTarget {
+  display: inline-flex;
+  width: var(--control-h-lg);
+  height: var(--control-h-lg);
   align-items: center;
-  gap: 12px;
-  margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid hsl(var(--border));
+  justify-content: center;
+  cursor: pointer;
+}
+
+.toggleTarget:has(:disabled) {
+  cursor: wait;
 }
 
 .fixed {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h-lg);
+  text-align: right;
   color: hsl(var(--foreground) / 0.56);
   font-size: var(--fs-2xs);
+}
+
+.empty {
+  min-height: 96px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: hsl(var(--foreground) / 0.68);
+  font-size: var(--fs-xs);
 }
 
 /*
@@ -199,23 +167,21 @@
  * 它从前在「设置 → 模型」那一屏上（每张档案卡两枚图标），于是用户要在两个页面之间
  * 来回：能力的开关在这边，能力用哪个模型在那边。
  *
- * 排在 `.actions` 之前、`.summary` 之后：先说「这一块是什么、现在什么处境」，
- * 再给它要配的东西，最后才是开关。
+ * 摘要留在正文阅读轴；开关、固定状态和配置入口统一进入末端 `.actions` 动作轴，
+ * 避免某一块因为多一个配置动作就把正文撑成另一种卡片。
  */
 .modelSummary {
   display: flex;
-  flex: 1;
   min-width: 0;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
 }
 
 .modelSummaryText {
   display: flex;
-  flex: 1;
   min-width: 0;
-  flex-direction: column;
-  gap: 2px;
+  align-items: baseline;
+  gap: 6px;
 }
 
 .modelSummaryText small {
@@ -294,4 +260,42 @@
   font-size: var(--fs-2xs);
   line-height: 1.5;
   color: hsl(var(--foreground) / 0.45);
+}
+
+@media (max-width: 560px) {
+  .groupHint {
+    flex-basis: 100%;
+  }
+
+  .row {
+    grid-template-columns: var(--control-h-lg) minmax(0, 1fr);
+    align-items: start;
+    gap: 10px 12px;
+    padding-inline: 4px;
+  }
+
+  .actions,
+  .fixed {
+    grid-column: 2;
+    justify-self: start;
+    text-align: left;
+  }
+
+  .modelSummary {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .modelSummaryText {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .modelSummaryText > span {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }

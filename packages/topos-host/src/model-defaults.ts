@@ -9,8 +9,8 @@ export function chatModelDefaultsOf(
   }
   const { temperature, topP, maxOutputTokens } = profile.defaults;
   return {
-    ...(temperature === undefined ? {} : { temperature }),
-    ...(topP === undefined ? {} : { topP }),
-    ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
+    ...(typeof temperature === 'number' ? { temperature } : {}),
+    ...(typeof topP === 'number' ? { topP } : {}),
+    ...(typeof maxOutputTokens === 'number' ? { maxOutputTokens } : {}),
   };
 }

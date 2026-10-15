@@ -14,23 +14,16 @@
  */
 import { mkdir } from 'node:fs/promises';
 
-import { listWorkspaceIds } from '@topos/core';
+import { listWorkspaceIds, recoverPendingToolPresentations, settleCleanup } from '@topos/core';
 import type {
   BoundaryGuard,
   ModelTransport,
-  PluginTrustPrompt,
   ProcessContext,
-  PromptDirectory,
   SessionContext,
   WorkspaceContext,
 } from '@topos/core';
-import type { PluginCommandSource } from '@topos/core/plugin-commands';
-// 三层叠加的技能来源由插件给——core 的 `WorkspaceContext` 不认识技能，与 `skill.ts`
-// 读取已装技能名单同一条路（见该文件顶部注释）。
-import { workspaceSkillSource } from '@topos/plugin-skill';
-// 知识库那一条 `/wiki`。**它不走 `addSlashCommand`**——那是三方 `.mjs` 插件的注册面，
-// 而本包是仓内的编译期能力块，由本组合根直接装配（理由写在 `plugin-wiki/src/commands.ts`）。
-import { wikiCommandSource } from '@topos/plugin-wiki';
+import type { PluginContributionRegistry, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+import type { PluginIdentity, PluginProcessRunAttachmentFactory } from '@topos/plugin-node-api';
 
 import { createInProcessTransportPair } from '../transport/inproc.js';
 import type { SlashCompositionRequest } from '../repl/commands.js';
@@ -45,17 +38,107 @@ import {
 } from './settings.js';
 import type { RunConnection } from './run.js';
 import {
-  bootCliKernelPlugins,
   createTurnRunBody,
   endpointTransport,
   openProcess,
   openSession,
   openWorkspace,
-  type CliKernelPluginContributions,
 } from './runtime.js';
 import { serveRun } from './serve.js';
 import { SELECTION_DOC_KEY } from './ws.js';
-import { closeCliExternalRuntime } from './external-runtime.js';
+import { captureCliPluginGeneration, type CliPluginGeneration } from './plugin-generation.js';
+import { enabledCliPluginIds } from './plugin-enabled-policy.js';
+import {
+  closeCliPluginDataScopes,
+  closeCliPluginSessionScope,
+  closeCliPluginWorkspaceScope,
+} from './plugin-data-scopes.js';
+import { createCliProcessPlatform } from './cli-process-platform.js';
+
+async function closeReplContext(
+  session: SessionContext,
+  workspace: WorkspaceContext,
+): Promise<void> {
+  await settleCleanup(
+    [
+      () => closeCliPluginSessionScope(session),
+      () => closeCliPluginWorkspaceScope(workspace),
+      () => session.dispose(),
+      () => workspace.dispose(),
+    ],
+    { message: 'CLI 持续会话上下文收场失败。' },
+  );
+}
+
+function scheduleSessionClose(pending: Promise<void>, session: SessionContext): Promise<void> {
+  return settleAfter(
+    pending,
+    [() => closeCliPluginSessionScope(session), () => session.dispose()],
+    'CLI 持续会话切换时收场失败。',
+  );
+}
+
+async function settleAfter(
+  pending: Promise<void>,
+  cleanup: readonly (() => void | PromiseLike<void>)[],
+  message: string,
+): Promise<void> {
+  try {
+    await pending;
+  } catch (primary) {
+    await settleCleanup(cleanup, { message, primary });
+    throw primary;
+  }
+  await settleCleanup(cleanup, { message });
+}
+
+function disposeReplRuntime(
+  pending: Promise<void>,
+  session: SessionContext,
+  workspace: WorkspaceContext,
+  opened: ReturnType<typeof openReplRuntime>,
+): Promise<void> {
+  return settleAfter(
+    pending,
+    [
+      () => closeReplContext(session, workspace),
+      () => closeCliPluginDataScopes(opened.runtime),
+      opened.closeProcessPlatform,
+      () => opened.runtime.dispose(),
+    ],
+    'CLI 持续会话运行时收场失败。',
+  );
+}
+
+async function countOpenedWorkspace<T>(open: () => Promise<T>, counters: Counters): Promise<T> {
+  const workspace = await open();
+  counters.workspacesOpened += 1;
+  return workspace;
+}
+
+function countOpenedSession(open: () => SessionContext, counters: Counters): SessionContext {
+  const session = open();
+  counters.sessionsOpened += 1;
+  return session;
+}
+
+function recoverOpenedSession(session: SessionContext, deps: ReplSessionDeps): void {
+  void recoverPendingToolPresentations({ log: session.log }).catch((error: unknown) => {
+    const detail = error instanceof Error ? error.message : String(error);
+    const message = `会话展示信息恢复失败，已保留待恢复状态：${detail}`;
+    if (deps.onPluginNotice !== undefined) {
+      deps.onPluginNotice(message);
+      return;
+    }
+    process.stderr.write(`${message}\n`);
+  });
+}
+
+async function loadReplSettings(deps: ReplSessionDeps, env: EnvTable): Promise<ResolvedSettings> {
+  const config = await loadSettings(env, { homedir: deps.homedir });
+  assertModelSettings(config);
+  return config;
+}
 
 export interface ReplSessionDeps extends ReplSessionOptions {
   /** 覆盖端点传输层。**测试注入的就是它**。 */
@@ -64,16 +147,14 @@ export interface ReplSessionDeps extends ReplSessionOptions {
   readonly boundary?: BoundaryGuard | undefined;
   /** 用户主目录（引导文件的落点）。**测试注入的就是它**，生产取 `os.homedir()`。 */
   readonly homedir?: string;
-  /**
-   * 内核级插件的确认通道。**测试注入的就是它**；生产在标准输入是终端时接一条
-   * 真的终端问答，不是终端就一条都不给（拒绝是默认）。
-   *
-   * 与一次性模式同一条时序：**问在界面挂起之前**——`replMode` 先 `openSession`
-   * 再 `mountReplUi`，而这一遭就在 `openSession` 里。
-   */
-  readonly pluginTrust?: PluginTrustPrompt | undefined;
   /** 插件加载留痕的去处。缺省写标准错误；**测试注入的就是它**。 */
   readonly onPluginNotice?: ((line: string) => void) | undefined;
+  /** 统一插件运行时已激活的通用贡献表。 */
+  readonly pluginContributions?: PluginContributionRegistry | undefined;
+  /** CLI 进程入口已固定的统一 generation。 */
+  readonly pluginGeneration?: CliPluginGeneration | undefined;
+  /** 进程入口捕获的同一目录快照；声明式平台缺省仍不签发 grant。 */
+  readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[] | undefined;
 }
 
 interface Counters {
@@ -81,6 +162,10 @@ interface Counters {
   runsReleased: number;
   sessionsOpened: number;
   workspacesOpened: number;
+}
+
+function createCounters(): Counters {
+  return { runsOpened: 0, runsReleased: 0, sessionsOpened: 0, workspacesOpened: 0 };
 }
 
 /**
@@ -98,14 +183,16 @@ interface Counters {
 function workspaceOpenerOf(
   runtime: ProcessContext,
   userId: string,
-  pluginPromptDirs: readonly PromptDirectory[],
+  pluginContributions: PluginContributionRegistry | undefined,
+  pluginGeneration: CliPluginGeneration,
 ): (workspaceId: string, createIfMissing: boolean) => Promise<WorkspaceContext> {
   return async (workspaceId: string, createIfMissing: boolean) => {
     const workspace = await openWorkspace(runtime, {
       userId,
       workspaceId,
       createIfMissing,
-      pluginPromptDirs,
+      ...(pluginContributions === undefined ? {} : { pluginContributions }),
+      pluginGeneration,
     });
     await mkdir(workspace.scope.root, { recursive: true });
     return workspace;
@@ -121,109 +208,81 @@ function workspaceOpenerOf(
  * 因此把它当 `ReplSessionOpener`（回填 `ReplHostDeps.openSession`）用，或者直接把
  * `session` 那部分递给 `runReplLoop`，两条路都不用另外转换。
  *
- * 装配点（把命令行真的接通插件命令的那一步）要的是这个类型：**先调一次本函数**
- * （唯一一次 `bootCliKernelPlugins`），把 `.pluginCommands` 转给
+ * 装配点（把命令行真的接通插件命令的那一步）把统一 generation 的命令快照转给
  * `RunCommandDeps.pluginCommands`，把 `session` 那部分包成一个"直接返回已开好的
- * 会话"的 `openSession` 传给 `repl` 那组依赖——这样才不会为了凑数据而二次装配插件。
+ * 会话"的 `openSession` 传给 `repl` 那组依赖。
  */
 export interface ReplSessionWithPluginCommands extends ReplSession {
   readonly pluginCommands: SlashCompositionRequest;
 }
 
 /**
- * 把「一条一条」的命令贡献（`registrar.commands` 那份原始清单，记在贡献者名下）
- * 按插件分桶，变成 `composeSlashCommands` 认得的 `PluginCommandSource[]`。
- *
- * 分桶必须在这里做，不在 `runtime-plugins.ts`：那边转出的是"谁贡献了什么"这个
- * 原始事实（与 `experts` 同一种形状，一条一个贡献者），按插件分组是"喂给合表
- * 函数"这一个特定消费者才要的形状——混进转出面，`CliKernelPluginContributions`
- * 就会绑死在唯一一个消费者的输入格式上。
- */
-function pluginCommandSourcesOf(
-  contributions: CliKernelPluginContributions['commands'],
-): readonly PluginCommandSource[] {
-  const byPlugin = new Map<string, unknown[]>();
-  for (const { pluginId, command } of contributions) {
-    const bucket = byPlugin.get(pluginId);
-    if (bucket === undefined) {
-      byPlugin.set(pluginId, [command]);
-    } else {
-      bucket.push(command);
-    }
-  }
-  return Object.freeze(
-    [...byPlugin.entries()].map(([pluginId, commands]) => ({
-      pluginId,
-      commands: Object.freeze(commands),
-    })),
-  );
-}
-
-/**
  * 命令与技能一起算，一次性算，跟着开场那次工作区走。
  *
- * 技能名单必须来自"这一轮真的打开的那个工作区"（撞名裁决要它），因此不能在
- * `bootCliKernelPlugins` 那一步算——那时候工作区还没开出来。装不上插件时
- * `plugins.commands` 本就是空数组（`bootCliKernelPlugins` 的既有纪律），这里
- * 原样落回一场没有插件命令的对话，不是新的降级。
+ * 技能名单必须来自"这一轮真的打开的那个工作区"（撞名裁决要它）。
  *
  * **不随 `/ws` 切换重算**：命令表在 `runReplLoop` 里只在循环开场合一次
  * （`composeSlashCommands` 那一句），本函数交出去的这份快照与它同一条时序——
  * 若某天要做到"切工作区之后命令表跟着换"，那是循环层的另一次改动，不在这里补。
  */
 async function pluginCommandsFor(
-  plugins: CliKernelPluginContributions,
   workspace: WorkspaceContext,
+  pluginGeneration: CliPluginGeneration,
 ): Promise<SlashCompositionRequest> {
   return {
-    /*
-     * **仓内那一份排在三方前面**：清单顺序按贡献顺序排，而先来的该是仓内那几条
-     * （与 `workspacePromptDirs` 把宿主自己那几节排在插件前面同一条）。
-     *
-     * 顺序影响的只是清单排列——撞名裁决与顺序无关：某个三方插件也叫 `wiki` 时
-     * **两条都不装**，并各留一条说得出下一步的理由，那正是 `resolvePluginCommands`
-     * 第二条裁决要买的东西。
-     *
-     * 知识库在本宿主上**无条件装**（`runtime-plugin-wiring.ts` 那句「本包不给第二个
-     * 开关」），因此这里也无条件贡献：命令在、工具在、提示词节也在，三者同进同出。
-     */
-    sources: [wikiCommandSource(), ...pluginCommandSourcesOf(plugins.commands)],
-    skills: await workspaceSkillSource(workspace).list(),
+    sources: pluginGeneration.promptCommands.appCommandSources,
+    reservedNames: await pluginGeneration.promptCommands.workspaceCommandReservations(workspace),
   };
 }
 
-/**
- * 进程层 + 这台机器上装着的内核插件贡献的工具与专家。**一起给**。
- *
- * 合成一个函数不是为了少写一行：插件**按进程装一次**（`import()` 的模块表按 URL
- * 缓存，而 `activate` 里那些注册大多重名即抛——装第二次的现象是所有插件集体
- * 加载失败，而它们其实都好好的），而持续会话的进程层也只在这里开一次。
- * 分两处的话，"开了进程却没装插件"是一次**不响的失败**：模型的工具表里少几条，
- * 它不报错，只会如实回答"我做不到"。
- *
- * 时序上它也必须在这里：**问在界面挂起之前**——`replMode` 先 `openSession`
- * 再 `mountReplUi`，一条终端问答与 ink 抢同一个屏幕是最费劲的那类现象。
- */
-async function openReplRuntime(
+function openReplRuntime(
   deps: ReplSessionDeps,
   env: EnvTable,
   transport: ModelTransport | undefined,
-): Promise<{
+): {
   readonly runtime: ProcessContext;
-  /** 工具与专家两样一起交出来：只接一半的现象是**不响**（插件页上有它，模型手上没有）。 */
-  readonly plugins: CliKernelPluginContributions;
-}> {
+  readonly pluginGeneration: CliPluginGeneration;
+  readonly processRunAttachments: PluginProcessRunAttachmentFactory;
+  readonly closeProcessPlatform: () => Promise<void>;
+} {
   const runtime = openProcess({
     home: resolveHome(env, { homedir: deps.homedir }),
     ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
     env,
     ...(transport === undefined ? {} : { modelTransport: transport }),
   });
-  const plugins = await bootCliKernelPlugins(runtime, {
-    ...(deps.pluginTrust === undefined ? {} : { confirm: deps.pluginTrust }),
-    ...(deps.onPluginNotice === undefined ? {} : { onNotice: deps.onPluginNotice }),
+  const pluginGeneration =
+    deps.pluginGeneration ??
+    captureCliPluginGeneration(
+      deps.pluginContributions,
+      enabledCliPluginIds(deps.pluginContributions, env),
+    );
+  const processPlatform = createCliProcessPlatform({
+    runtime,
+    catalog: deps.pluginCatalog ?? [],
+    environment: env,
   });
-  return { runtime, plugins };
+  return {
+    runtime,
+    pluginGeneration,
+    processRunAttachments: Object.freeze({
+      forPlugin: (plugin: PluginIdentity) =>
+        processPlatform.runs(plugin, pluginGeneration.snapshot.registry),
+    }),
+    closeProcessPlatform: processPlatform.close,
+  };
+}
+
+function replTransportOf(
+  deps: ReplSessionDeps,
+  config: ResolvedSettings,
+): ModelTransport | undefined {
+  return (
+    deps.modelTransport ??
+    (config.endpoint === undefined
+      ? undefined
+      : endpointTransport(config.endpoint, config.fillUsage))
+  );
 }
 
 /**
@@ -251,29 +310,32 @@ function turnRunBodyOf(input: {
   // 会独立于它漂，而漂开的现象是这里编得过、传下去的档位却不是它认的那个。
   readonly sandboxMode: Parameters<typeof createTurnRunBody>[0]['sandboxMode'];
   readonly requiredEnforcement: Parameters<typeof createTurnRunBody>[0]['requiredEnforcement'];
-  readonly plugins: CliKernelPluginContributions;
   readonly counters: Counters;
   readonly session: SessionContext;
   readonly modelName: string;
+  readonly contextWindowTokens: number | undefined;
   readonly chatModelDefaults: ResolvedSettings['chatModelDefaults'];
   readonly spec: TurnSpec;
+  readonly pluginGeneration: CliPluginGeneration;
+  readonly processRunAttachments: PluginProcessRunAttachmentFactory;
 }): ReturnType<typeof createTurnRunBody> {
-  const { deps, plugins, counters, spec } = input;
+  const { deps, counters, spec } = input;
   return createTurnRunBody({
     session: input.session,
     runId: spec.runId,
     modelName: input.modelName,
+    ...(input.contextWindowTokens === undefined
+      ? {}
+      : { contextWindowTokens: input.contextWindowTokens }),
     ...input.chatModelDefaults,
     prompt: spec.prompt,
     sandboxMode: input.sandboxMode,
     env: input.env,
-    pluginTools: plugins.tools,
-    pluginExperts: plugins.experts,
-    /*
-     * 提示词标志。目录那一半在 `openWorkspaceAt` 里给——两者同进同出，
-     * 只给目录的话 `UNKNOWN_FLAG` 会把整份系统提示词打死。
-     */
-    pluginPromptFlags: plugins.promptFlags,
+    ...(deps.pluginContributions === undefined
+      ? {}
+      : { pluginContributions: deps.pluginContributions }),
+    pluginGeneration: input.pluginGeneration,
+    processRunAttachments: input.processRunAttachments,
     requiredEnforcement: input.requiredEnforcement,
     maxTurns: spec.maxTurns,
     ...(deps.now === undefined ? {} : { now: deps.now }),
@@ -290,42 +352,60 @@ function turnRunBodyOf(input: {
   });
 }
 
+function modelSnapshot(
+  config: ResolvedSettings,
+  modelName: string,
+): {
+  readonly name: string;
+  readonly defaults: ResolvedSettings['chatModelDefaults'];
+  readonly contextWindowTokens: number | undefined;
+} {
+  const configured = config.endpoint?.model ?? '';
+  return modelName === configured
+    ? {
+        name: modelName,
+        defaults: config.chatModelDefaults,
+        contextWindowTokens: config.contextWindow,
+      }
+    : { name: modelName, defaults: {}, contextWindowTokens: undefined };
+}
+
 export async function openReplSession(
   deps: ReplSessionDeps,
 ): Promise<ReplSessionWithPluginCommands> {
   const env: EnvTable = deps.env;
-  const config = await loadSettings(env, { homedir: deps.homedir });
-  assertModelSettings(config);
+  const config = await loadReplSettings(deps, env);
   const now = deps.now ?? Date.now;
-  const transport =
-    deps.modelTransport ??
-    (config.endpoint === undefined
-      ? undefined
-      : endpointTransport(config.endpoint, config.fillUsage));
-  const { runtime, plugins } = await openReplRuntime(deps, env, transport);
-  const counters: Counters = {
-    runsOpened: 0,
-    runsReleased: 0,
-    sessionsOpened: 0,
-    workspacesOpened: 0,
-  };
+  const transport = replTransportOf(deps, config);
+  const opened = openReplRuntime(deps, env, transport);
+  const { runtime, pluginGeneration, processRunAttachments } = opened;
+  const counters = createCounters();
   let workspaceId = config.workspaceId;
-  const openWorkspaceAt = workspaceOpenerOf(runtime, config.userId, plugins.promptDirectories);
-  let workspace = await openWorkspaceAt(workspaceId, true);
-  counters.workspacesOpened += 1;
-  const pluginCommands = await pluginCommandsFor(plugins, workspace);
-  let session: SessionContext = openSession(workspace, deps.sessionId ?? `session-${now()}`);
-  counters.sessionsOpened += 1;
-  const configuredModelName = config.endpoint?.model ?? '';
-  let modelName = configuredModelName;
-  let chatModelDefaults = config.chatModelDefaults;
+  const openWorkspaceAt = workspaceOpenerOf(
+    runtime,
+    config.userId,
+    deps.pluginContributions,
+    pluginGeneration,
+  );
+  let workspace = await countOpenedWorkspace(() => openWorkspaceAt(workspaceId, true), counters);
+  const pluginCommands = await pluginCommandsFor(workspace, pluginGeneration);
+  let session = countOpenedSession(
+    () => openSession(workspace, deps.sessionId ?? `session-${now()}`),
+    counters,
+  );
+  recoverOpenedSession(session, deps);
+  let model = modelSnapshot(config, config.endpoint?.model ?? '');
+  let pendingContextClose: Promise<void> = Promise.resolve();
+  let disposing: Promise<void> | undefined;
 
   const renew = (): string => {
     // 先开新的再关旧的会绕开"同一时刻两个会话都活着"的疑问；这里顺序反过来也无妨，
     // 因为会话之间没有共享状态——**但旧的必须真的关掉**，否则 `/new` 只是换了个名字。
-    session.dispose();
+    const previous = session;
+    pendingContextClose = scheduleSessionClose(pendingContextClose, previous);
     session = openSession(workspace, `session-${now()}-${counters.sessionsOpened}`);
     counters.sessionsOpened += 1;
+    recoverOpenedSession(session, deps);
     return session.sessionId;
   };
 
@@ -338,7 +418,7 @@ export async function openReplSession(
       return workspaceId;
     },
     get modelName(): string {
-      return modelName;
+      return model.name;
     },
     get ledger(): ReplLedger {
       return { ...counters };
@@ -356,12 +436,14 @@ export async function openReplSession(
           env,
           sandboxMode: config.sandboxMode,
           requiredEnforcement: config.requiredEnforcement,
-          plugins,
           counters,
           session,
-          modelName,
-          chatModelDefaults,
+          modelName: model.name,
+          contextWindowTokens: model.contextWindowTokens,
+          chatModelDefaults: model.defaults,
           spec,
+          pluginGeneration,
+          processRunAttachments,
         }),
       });
       return Promise.resolve({ client: pair.client, finished });
@@ -369,9 +451,8 @@ export async function openReplSession(
 
     renew,
     useModel(next: string): void {
-      modelName = next;
       // `/model` 换的是远端模型名，不是另一份模型档案；不得携带原档案的预设。
-      chatModelDefaults = next === configuredModelName ? config.chatModelDefaults : {};
+      model = modelSnapshot(config, next);
     },
     listWorkspaces(): Promise<readonly string[]> {
       return listWorkspaceIds(runtime, config.userId);
@@ -381,22 +462,17 @@ export async function openReplSession(
       // 存成持久的默认值（与 `topos ws use` 同一条规矩）。
       const opened = await openWorkspaceAt(next, false);
       await runtime.docs.write(SELECTION_DOC_KEY, JSON.stringify({ workspaceId: next }));
-      session.dispose();
-      workspace.dispose();
+      await closeReplContext(session, workspace);
       workspace = opened;
       workspaceId = next;
       counters.workspacesOpened += 1;
       session = openSession(workspace, `session-${now()}-${counters.sessionsOpened}`);
       counters.sessionsOpened += 1;
+      recoverOpenedSession(session, deps);
     },
-    dispose(): void {
-      session.dispose();
-      workspace.dispose();
-      void closeCliExternalRuntime(runtime)
-        .finally(() => runtime.dispose())
-        .catch((error) => {
-          process.stderr.write(`外部会话清理失败：${String(error)}\n`);
-        });
+    dispose(): Promise<void> {
+      disposing ??= disposeReplRuntime(pendingContextClose, session, workspace, opened);
+      return disposing;
     },
   };
 }

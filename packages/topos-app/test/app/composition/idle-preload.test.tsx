@@ -8,15 +8,10 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-const loaded = vi.hoisted(() => ({ settings: 0, library: 0 }));
+const loaded = vi.hoisted(() => ({ settings: 0 }));
 
 vi.mock('@/app/composition/AppSettings.js', async (importOriginal) => {
   loaded.settings += 1;
-  return importOriginal();
-});
-
-vi.mock('@/features/library/ui/AppLibrary.js', async (importOriginal) => {
-  loaded.library += 1;
   return importOriginal();
 });
 
@@ -39,9 +34,9 @@ it('空闲回调来之前不拉，来了之后拉', async () => {
   };
   try {
     render(<Probe />);
-    expect(loaded).toEqual({ settings: 0, library: 0 });
+    expect(loaded).toEqual({ settings: 0 });
     idle();
-    await vi.waitFor(() => expect(loaded).toEqual({ settings: 1, library: 1 }));
+    await vi.waitFor(() => expect(loaded).toEqual({ settings: 1 }));
   } finally {
     if (original === undefined) {
       delete globals.requestIdleCallback;

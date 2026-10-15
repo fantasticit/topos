@@ -2,11 +2,41 @@
   "name": "@topos/assistant-channel-wecom",
   "version": "0.0.1",
   "description": "企业微信助理消息通道提供方",
-  "toposKernel": {
-    "entry": "dist/index.js",
-    "registers": {
-      "connectors": [
-        "wecom"
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "企业微信消息通道",
+      "description": "通过企业微信接收请求并投递助理回复。",
+      "defaultEnabled": true,
+      "dependencies": [
+        {
+          "id": "@topos/plugin-assistant-channels",
+          "range": "^0.0.1",
+          "required": true
+        }
+      ],
+      "requires": [
+        "@topos/plugin-assistant-channels"
+      ],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-assistant-channels.connectors"
+        }
       ]
     }
   },
@@ -37,6 +67,7 @@
   },
   "dependencies": {
     "@topos/plugin-assistant-channels": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
     "@wecom/aibot-node-sdk": "1.0.7"
   },
   "devDependencies": {
@@ -48,5 +79,11 @@
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
     "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/plugin-assistant-channels",
+      "@wecom/aibot-node-sdk"
+    ]
   }
 }

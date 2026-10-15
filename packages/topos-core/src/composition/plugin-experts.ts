@@ -1,7 +1,7 @@
 /**
- * 内核插件贡献的专家，**叠成叠加链最下面的那一层**。
+ * 专家包贡献的专家，**叠成叠加链最下面的那一层**。
  *
- * 上游是 `composition/kernel-plugins.ts` 的注册面（插件在 `activate` 里交出一份
+ * 上游是 `composition/expert-packages.ts` 读出来的专家包（每个包一份
  * `ExpertSource`），下游是两个组合根：命令行 `commands/runtime.ts`、桌面
  * `run-wiring.ts`。中间这一层只做两件事——排位置、把撞车喊出来。
  *
@@ -37,13 +37,13 @@
  * **插件带来的专家与包自带的同名时，插件那一份静默落选**（它排在最后）。这一条
  * 没有出声的地方：叠加发生在每一次装配，在这里出声就是每次运行都刷一条。
  * 记在 `topos-expert-market` 的已知口子里，正确的解法是插件专家带命名空间
- * （第 5 步给技能做的那件事），不是在这里加一条每次运行都响的日志。
+ * 应由拥有者提供投影，不是在这里加一条每次运行都响的日志。
  */
 import type { ExpertName, ExpertSource } from '../expert/types.js';
 
 import { overlaySource } from './assets.js';
 import { CompositionError } from './errors.js';
-import type { KernelPluginExpertContribution } from './kernel-plugins.js';
+import type { PackagedExpertContribution } from './expert-packages.js';
 
 function shadowed(name: ExpertName, owners: readonly string[]): CompositionError {
   return new CompositionError(
@@ -57,7 +57,7 @@ function shadowed(name: ExpertName, owners: readonly string[]): CompositionError
 
 /** 谁带来了这个名字。**问遍所有贡献者**：撞车不问全就发现不了。 */
 async function ownersOf(
-  contributions: readonly KernelPluginExpertContribution[],
+  contributions: readonly PackagedExpertContribution[],
   name: ExpertName,
 ): Promise<readonly string[]> {
   const hits = await Promise.all(
@@ -69,7 +69,7 @@ async function ownersOf(
 }
 
 /** 把若干插件的贡献合成**一层**。同名即抛，不挑一边赢。 */
-function pluginLayer(contributions: readonly KernelPluginExpertContribution[]): ExpertSource {
+function pluginLayer(contributions: readonly PackagedExpertContribution[]): ExpertSource {
   return Object.freeze({
     async load(name: ExpertName): Promise<string | null> {
       const owners = await ownersOf(contributions, name);
@@ -110,7 +110,7 @@ function pluginLayer(contributions: readonly KernelPluginExpertContribution[]): 
  */
 export function expertsWithPlugins(
   base: ExpertSource,
-  contributions: readonly KernelPluginExpertContribution[],
+  contributions: readonly PackagedExpertContribution[],
 ): ExpertSource {
   if (contributions.length === 0) {
     return base;

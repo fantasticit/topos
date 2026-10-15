@@ -8,30 +8,6 @@ import type { DesktopSystemGlobals } from '@/platform/desktop/desktop-system.js'
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 describe('桌面后台偏好恢复', () => {
-  it('桌宠独立运行偏好保存失败时撤回壳层状态', async () => {
-    const invoke = vi.fn(async () => undefined);
-    const bridge = {
-      call: vi.fn(async () => {
-        throw new Error('REMEMBER_FAILED');
-      }),
-    } as unknown as HostBridge;
-    const dispatch = vi.fn();
-    window.__TAURI_INTERNALS__ = { invoke };
-
-    try {
-      const ports = desktopPreferencePortsOf(bridge, dispatch, []);
-      await expect(ports.onSavePetIndependent?.(true)).rejects.toThrow('REMEMBER_FAILED');
-    } finally {
-      delete window.__TAURI_INTERNALS__;
-    }
-
-    expect(invoke.mock.calls).toEqual([
-      ['set_desktop_pet_independent', { enabled: true }],
-      ['set_desktop_pet_independent', { enabled: false }],
-    ]);
-    expect(dispatch).not.toHaveBeenCalled();
-  });
-
   it('关窗策略提交失败时直接释放已经取得的唤醒锁', async () => {
     const invoke = vi.fn(async (command: string, args?: unknown) => {
       if (
@@ -89,7 +65,7 @@ describe('桌面后台偏好恢复', () => {
     window.__TAURI_INTERNALS__ = { invoke };
 
     try {
-      const ports = desktopPreferencePortsOf(bridge, dispatch, []);
+      const ports = desktopPreferencePortsOf(bridge, dispatch);
       await expect(ports.onSaveKeepAwake?.(false)).rejects.toThrow('REMEMBER_FAILED');
     } finally {
       delete window.__TAURI_INTERNALS__;

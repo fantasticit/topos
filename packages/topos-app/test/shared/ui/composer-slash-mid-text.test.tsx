@@ -7,7 +7,7 @@ import { createAvatarSource } from '@/platform/host/avatar-source.js';
  * 输入框里已经有字（"adsds "），再敲 `/`，清单一动不动。根因是 `slashNeedle` 的判据
  * 是 `draft.startsWith('/')` 且全文不许有空白——**`/` 只在整条草稿的开头才算数**。
  * 而同一个输入框里的 `@` 从来就支持词中触发，两个触发字符在同一格里行为不一样，
- * 用户只会以为技能与专家这条路坏了。
+ * 用户只会以为命令与专家这条路坏了。
  *
  * ## 这份用例守的三件事
  *
@@ -20,7 +20,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
-import { slashPicks } from '@/features/skill-catalog/model/slash-picker.js';
+import { slashPicks } from '@/features/launchpad/model/slash-picker.js';
+import type { SummonCard } from '@/features/launchpad/model/summon-catalog.js';
 import type { SlashCommand } from '@/shared/lib/slash.js';
 import { AgentAvatarProvider } from '@/shared/ui/AgentAvatar.js';
 
@@ -42,7 +43,7 @@ function mount(sent: string[]): void {
       sandboxMode="workspace-write"
       placement="launchpad"
       dispatch={() => undefined}
-      assets={[{ kind: 'skill', id: 'research', workspaceId: 'w1' }]}
+      assets={[{ kind: 'expert', id: 'researcher', workspaceId: 'w1' }]}
       commands={[deploy]}
       onSend={(payload) => sent.push(payload.text)}
     />,
@@ -77,12 +78,10 @@ describe('/ 面板上的头像', () => {
       id: 'ui-designer',
       lead: 'ui-designer',
       members: [],
-      skills: [],
       source: 'package' as const,
       avatar: 'avatars/expert.png',
-    };
+    } as unknown as SummonCard;
     const picks = slashPicks({
-      skills: [{ kind: 'skill', id: 'research', workspaceId: 'w1' }],
       experts: [],
       summonExperts: [card],
       needle: '',
@@ -90,8 +89,7 @@ describe('/ 面板上的头像', () => {
 
     const summoned = picks.find((one) => one.kind === 'summon-expert');
     expect(summoned?.avatar).toEqual({ id: 'ui-designer', path: 'avatars/expert.png' });
-    // 技能那一行没有脸，也**不许**顺手按名去查：技能名与专家名是两个命名空间。
-    expect(picks.find((one) => one.kind === 'skill')?.avatar).toBeUndefined();
+    expect(picks.filter((one) => one.kind === 'summon-expert')).toHaveLength(1);
   });
 
   it('面板真的把那张脸画出来了，而不是只把引用算了出来', async () => {
@@ -112,15 +110,14 @@ describe('/ 面板上的头像', () => {
             experts: [
               {
                 kind: 'expert',
+                provider: 'expert-package',
                 id: 'ui-designer',
                 lead: 'ui-designer',
                 members: [],
-                skills: [],
-                source: 'package',
                 avatar: 'avatars/expert.png',
-              },
+              } as unknown as SummonCard,
             ],
-            teams: [],
+            groups: [],
             summoned: null,
           }}
           onSend={() => undefined}
@@ -150,7 +147,7 @@ describe('正文后面的 /', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-slash-menu]')).not.toBeNull();
     });
-    expect(document.querySelector('[data-asset-id="research"]')).not.toBeNull();
+    expect(document.querySelector('[data-asset-id="researcher"]')).not.toBeNull();
   });
 
   /**
@@ -166,15 +163,15 @@ describe('正文后面的 /', () => {
     await user.click(input);
     await user.keyboard('adsds /re');
     await waitFor(() => {
-      expect(document.querySelector('[data-asset-id="research"]')).not.toBeNull();
+      expect(document.querySelector('[data-asset-id="researcher"]')).not.toBeNull();
     });
-    await user.click(document.querySelector('[data-asset-id="research"]')!);
+    await user.click(document.querySelector('[data-asset-id="researcher"]')!);
 
     await waitFor(() => {
-      expect(document.querySelector('[data-mention-kind="skill"]')).not.toBeNull();
+      expect(document.querySelector('[data-mention-kind="expert"]')).not.toBeNull();
     });
     await user.click(document.querySelector('[data-composer-send="send"]')!);
-    expect(sent[0]).toBe('adsds @skill{research}');
+    expect(sent[0]).toBe('adsds @expert{researcher}');
   });
 
   /**

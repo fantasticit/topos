@@ -1,10 +1,10 @@
 import path from 'node:path';
-import { access } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { AGENT_PRE_STEP, type SessionEvent, type SessionLog } from '@topos/core';
 import type { AgentExtensionContext } from '@topos/core/extension';
 import { EXTERNAL_AGENT_NAMESPACE } from '@/config.js';
-import { EXTERNAL_RESULT_EVENT } from '@/delivery.js';
+import { EXTERNAL_RESULT_EVENT } from '@/session-events.js';
 import { EXTERNAL_LIST_TOOL_NAME } from '@/tools.js';
 import { EXTERNAL_PROMPTS_DIR, externalAgentExtension, externalPromptDir } from '@/runtime.js';
 import type { ExternalToolsOptions } from '@/tools.js';
@@ -45,12 +45,14 @@ function runFixture(overrides: { sessionId?: string; workspaceId?: string; userI
   };
   const context = {
     run: {
+      signal: new AbortController().signal,
       session: {
         sessionId: overrides.sessionId ?? 'owner',
         log,
         workspace: {
           workspaceId: overrides.workspaceId ?? 'workspace',
           userId: overrides.userId ?? 'local',
+          scope: { root: '/repo' },
           process: {
             registry: {
               events: {
@@ -64,7 +66,7 @@ function runFixture(overrides: { sessionId?: string; workspaceId?: string; userI
         },
       },
     },
-    config: { extensions: { [EXTERNAL_AGENT_NAMESPACE]: options } },
+    config: { ask: async () => ({ outcome: 'cancelled' }) },
   } as unknown as AgentExtensionContext;
   return { base, manager, context, rows, attached, options };
 }
@@ -76,29 +78,36 @@ async function seedInbox(base: ReturnType<typeof managerFixture>) {
   );
 }
 
+function extensionFor(fixture: ReturnType<typeof runFixture>) {
+  return externalAgentExtension(() => ({
+    manager: fixture.manager,
+    profiles: fixture.options.profiles,
+    list: fixture.options.list,
+  }));
+}
+
 /**
  * 这条扩展是插件挂回运行时的唯一入口。它的守卫问的是「这次运行是不是**这条**会话」
  * ——判松了，一次运行会拿到另一条会话的外部任务工具面与另一条会话的收件箱。
  */
 describe('外部 Agent 运行时扩展', () => {
-  it('会话、工作区、用户三者全对上才装，任何一格不符即整块不装', () => {
-    const extend = externalAgentExtension();
+  it('运行不归本插件这一代（生命周期查不到）或用户不符时整块不装', () => {
+    const fixture = runFixture();
 
-    expect(extend(runFixture().context)).not.toBe(undefined);
-    expect(extend(runFixture({ sessionId: 'another-session' }).context)).toBe(undefined);
-    expect(extend(runFixture({ workspaceId: 'another-workspace' }).context)).toBe(undefined);
-    expect(extend(runFixture({ userId: 'another-user' }).context)).toBe(undefined);
+    expect(extensionFor(fixture)(fixture.context)).not.toBe(undefined);
+    expect(externalAgentExtension(() => undefined)(fixture.context)).toBe(undefined);
+    expect(extensionFor(fixture)(runFixture({ userId: 'another-user' }).context)).toBe(undefined);
   });
 
-  it('没有配置这一块时整块不装，不留一张空的工具面', () => {
+  it('没有任何组合根私有配置口袋时从真实运行上下文装出六件工具', () => {
     const fixture = runFixture();
-    const context = { ...fixture.context, config: { extensions: {} } } as AgentExtensionContext;
 
-    expect(externalAgentExtension()(context)).toBe(undefined);
+    expect(extensionFor(fixture)(fixture.context)?.tools?.map((tool) => tool.name)).toHaveLength(6);
   });
 
   it('装上之后带来外部 Agent 那张工具面', () => {
-    const installation = externalAgentExtension()(runFixture().context);
+    const fixture = runFixture();
+    const installation = extensionFor(fixture)(fixture.context);
 
     expect(installation?.tools?.map((tool) => tool.name)).toContain(EXTERNAL_LIST_TOOL_NAME);
   });
@@ -107,7 +116,7 @@ describe('外部 Agent 运行时扩展', () => {
     const fixture = runFixture();
     await seedInbox(fixture.base);
 
-    await externalAgentExtension()(fixture.context)?.prepare?.();
+    await extensionFor(fixture)(fixture.context)?.prepare?.();
 
     expect(
       fixture.rows.filter(
@@ -118,7 +127,7 @@ describe('外部 Agent 运行时扩展', () => {
 
   it('每一步之前再倒一次，任务跑完那一刻正好落在两步之间也接得住', async () => {
     const fixture = runFixture();
-    const installation = externalAgentExtension()(fixture.context);
+    const installation = extensionFor(fixture)(fixture.context);
     const interceptor = installation?.interceptors?.[0];
     expect(interceptor?.id).toBe(EXTERNAL_AGENT_NAMESPACE);
     expect(interceptor?.order).toBe(110);
@@ -148,5 +157,12 @@ describe('外部 Agent 提示词节', () => {
     // 目录必须真的在包里，否则装配时这一节静默为空。
     await expect(access(declared.dir)).resolves.toBe(undefined);
     expect(path.basename(declared.dir)).toBe('prompts');
+  });
+
+  it('提示词节只依赖 owner 的通用 catalog 标志', async () => {
+    const source = await readFile(path.join(EXTERNAL_PROMPTS_DIR, '75-external-agent.md'), 'utf8');
+    const flag = /^when:\s*(.+)$/mu.exec(source)?.[1];
+
+    expect(flag).toBe('plugin.topos_plugin_external_agent');
   });
 });

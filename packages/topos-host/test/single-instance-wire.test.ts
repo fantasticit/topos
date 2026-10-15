@@ -1,5 +1,5 @@
 /**
- * **那把锁真的被接到 `startDaemon()` 上了。**（`topos-automation` §1.2 的 Wire 阶段）
+ * **那把锁真的被接到 `startDaemon()` 上了。**
  *
  * 原语本身在 `single-instance.test.ts`、两个真进程在 `single-instance-race.test.ts`。
  * 本文件守的是三件只有在组装处才成立的事，而它们各自都出现过"有实现、有用例、

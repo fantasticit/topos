@@ -9,6 +9,7 @@ import {
   dispatchingWorkStore,
   publishingWorkStore,
   type WorkStore,
+  workRootOf,
 } from '@topos/plugin-work';
 import type { ExternalManagerOptions, ExternalTask, TaskEvent, TaskJournal } from './task-types.js';
 import { createExternalManager, type ExternalManager } from './task-manager.js';
@@ -35,9 +36,19 @@ export interface ExternalServiceOptions extends Omit<
   readonly observeExecution?: (task: ExternalTask, event: TaskEvent) => Promise<void>;
 }
 
+interface WorkStoreLease {
+  readonly token: object;
+  readonly store: WorkStore;
+}
+
+interface WorkStoreBinding {
+  readonly leases: WorkStoreLease[];
+  fallback?: Promise<WorkStore> | undefined;
+}
+
 /** 两个组合根传入同样的存储与进程端口；这里不构造接缝实现。 */
 export function createExternalService(options: ExternalServiceOptions) {
-  const stores = new Map<string, WorkStore>();
+  const stores = new Map<string, WorkStoreBinding>();
   const coordinators = new Map<string, ReturnType<typeof createWorkMutationCoordinator>>();
   const bindings = new Map<string, Promise<void>>();
   const events = options.context.storage.createEventStore<TaskEvent>(
@@ -96,27 +107,7 @@ export function createExternalService(options: ExternalServiceOptions) {
       await mirrorResult(session, original, manager.options.journal);
       await options.observeExecution?.(task, original);
     }),
-    async work(task) {
-      const found = stores.get(sessionCacheKey(task.workspaceId, task.ownerSessionId));
-      if (found !== undefined) {
-        return found;
-      }
-      const registry = createWorkExecutorRegistry({
-        executors: { [EXTERNAL_AGENT_NAMESPACE]: manager.executor },
-        onStalled(problem) {
-          throw new Error(JSON.stringify(problem));
-        },
-      });
-      const store = dispatchingWorkStore({
-        registry,
-        store: publishingWorkStore({
-          emit: options.emitWork(task),
-          store: await bareWork(options, coordinators, task),
-        }),
-      });
-      stores.set(sessionCacheKey(task.workspaceId, task.ownerSessionId), store);
-      return store;
-    },
+    work: (task) => resolveWorkStore(options, coordinators, stores, manager, task),
   });
   const messaging = createMessaging(manager, options);
   return {
@@ -130,6 +121,43 @@ export function createExternalService(options: ExternalServiceOptions) {
       coordinators.clear();
     },
   };
+}
+
+async function resolveWorkStore(
+  options: ExternalServiceOptions,
+  coordinators: Map<string, ReturnType<typeof createWorkMutationCoordinator>>,
+  stores: Map<string, WorkStoreBinding>,
+  manager: ExternalManager,
+  task: ExternalTask,
+): Promise<WorkStore> {
+  const key = sessionCacheKey(task.workspaceId, task.ownerSessionId);
+  let binding = stores.get(key);
+  if (binding === undefined) {
+    binding = { leases: [] };
+    stores.set(key, binding);
+  }
+  const leased = binding.leases.at(-1);
+  if (leased !== undefined) {
+    return leased.store;
+  }
+  const fallback = binding.fallback ?? createFallbackWork(options, coordinators, manager, task);
+  binding.fallback = fallback;
+  try {
+    const resolved = await fallback;
+    return binding.leases.at(-1)?.store ?? resolved;
+  } catch (error) {
+    if (binding.fallback === fallback) {
+      binding.fallback = undefined;
+    }
+    const leasedAfterFailure = stores.get(key) === binding ? binding.leases.at(-1) : undefined;
+    if (leasedAfterFailure !== undefined) {
+      return leasedAfterFailure.store;
+    }
+    if (binding.leases.length === 0 && stores.get(key) === binding) {
+      stores.delete(key);
+    }
+    throw error;
+  }
 }
 
 function messagingPorts(
@@ -200,13 +228,26 @@ async function mirrorResult(session: SessionContext, original: TaskEvent, journa
   }
 }
 
-function workStoreAccess(stores: Map<string, WorkStore>) {
+function workStoreAccess(stores: Map<string, WorkStoreBinding>) {
   return {
     useWorkStore(workspaceId: string, sessionId: string, store: WorkStore) {
       const key = sessionCacheKey(workspaceId, sessionId);
-      stores.set(key, store);
+      let binding = stores.get(key);
+      if (binding === undefined) {
+        binding = { leases: [] };
+        stores.set(key, binding);
+      }
+      const lease = { token: {}, store };
+      binding.leases.push(lease);
       return () => {
-        if (stores.get(key) === store) {
+        if (stores.get(key) !== binding) {
+          return;
+        }
+        const index = binding.leases.findIndex((entry) => entry.token === lease.token);
+        if (index >= 0) {
+          binding.leases.splice(index, 1);
+        }
+        if (binding.leases.length === 0 && binding.fallback === undefined) {
           stores.delete(key);
         }
       };
@@ -217,6 +258,27 @@ function workStoreAccess(stores: Map<string, WorkStore>) {
   };
 }
 
+async function createFallbackWork(
+  options: ExternalServiceOptions,
+  coordinators: Map<string, ReturnType<typeof createWorkMutationCoordinator>>,
+  manager: ExternalManager,
+  task: ExternalTask,
+): Promise<WorkStore> {
+  const registry = createWorkExecutorRegistry({
+    executors: { [EXTERNAL_AGENT_NAMESPACE]: manager.executor },
+    onStalled(problem) {
+      throw new Error(JSON.stringify(problem));
+    },
+  });
+  return dispatchingWorkStore({
+    registry,
+    store: publishingWorkStore({
+      emit: options.emitWork(task),
+      store: await bareWork(options, coordinators, task),
+    }),
+  });
+}
+
 async function bareWork(
   options: ExternalServiceOptions,
   coordinators: Map<string, ReturnType<typeof createWorkMutationCoordinator>>,
@@ -224,7 +286,7 @@ async function bareWork(
 ): Promise<WorkStore> {
   const session = await options.openSession(task.workspaceId, task.ownerSessionId);
   const storage = session.workspace.process.storage.createEventStore(
-    session.workspace.scope.paths.work,
+    workRootOf(session.workspace.scope.dir),
   );
   let coordinator = coordinators.get(task.workspaceId);
   if (coordinator === undefined) {

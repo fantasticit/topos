@@ -323,7 +323,7 @@ export function credentialPathsOf(context: ToolContext): readonly string[] {
  *     工具面就是这条路上唯一的闸。更要命的是 `tools/registry.ts` 里这两个工具
  *     **无条件装**，只有 `Bash` 受 `bashTool` 开关管——`bashTool: false` 的部署里
  *     它们是模型读到全盘的唯一通道，而那类部署正是凭证清单存在的理由。
- *  2. `image_describe` 是**外发**：字节离开这台机器交给一个外部端点。
+ *  2. 外发型扩展工具会把本地字节交给一个外部端点。
  *     「`cat` 本来就读得到」讲的是模型看不看得到这些字节，一个字都不覆盖
  *     "这些字节会不会被送到别处去"。
  *
@@ -530,7 +530,7 @@ function resolveUnderRoot(root: string, requested: string, resolver: PathResolve
  * 而且这一条**没有配套的写入路径**。合成一个函数，某天有人给写类工具也接上它都不会
  * 有人注意到——而那一刻「模型不能改自己的历史」就没了。
  *
- * 判定一行都不新写：`resolveRealPath` + `containsPath`，与技能子文件那条路同一份
+ * 判定一行都不新写：`resolveRealPath` + `containsPath`，与受限子文件读取走同一份
  * （先 realpath 再词法比较，因此指向根外的软链、`..` 逐级上爬同样被拒）。
  *
  * **清单为空即一律拒绝**，不退回工作区边界：静默换一条更宽或更窄的边界都属于

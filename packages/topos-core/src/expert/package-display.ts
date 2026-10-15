@@ -8,10 +8,9 @@
  * 那句话对**单专家**成立——每一位成员都会被 `expertPackageSource` 序列化成一份
  * `ExpertConfig`，回退链在 `display.ts` 那一份，收第二份就是第二个真相源。
  *
- * **对专家团不成立。** 一个团队没有 `ExpertConfig`：它的团名、给用户看的那句话、
- * 以及「这个团里那位叫什么、干什么」此前住在 `TEAM.md` 的 frontmatter 与
- * `[人名: 析客] [职业: 需求分析师]` 里。`TEAM.md` 退役之后，清单是这些字段**唯一**
- * 还可能的落点。不产出的后果不是"少一个字段"，是团队详情里一位都叫不出名字。
+ * **对带名单的包不成立。** 一组人没有 `ExpertConfig`：它的名字、给用户看的那句话、
+ * 以及「名单上那位叫什么、干什么」只能落在清单里。不产出的后果不是"少一个字段"，
+ * 是名单详情里一位都叫不出名字。
  *
  * **`profession` 与 `quickPrompts` 是第二次放宽**（`tasks.md` 已知口子 ⑦）。它们此前
  * 以「那是第 9 步目录页才有的位置」为由留在闸集里不产出，而目录页正是眼下要做的
@@ -23,13 +22,13 @@
  * | 键 | 不产出的理由 |
  * | --- | --- |
  * | `defaultInitPrompt` | 实物里它**逐字等于 `quickPrompts[0]`**。收下它就是同一句话的第二个真相源，而两份不一致时没有任何一处会报错 |
- * | `members[].role` | 谁是主理人由 `teamInfo` 三处点名回答。在这里再答一遍就是第二个真相源，而两份说法不一致时没有任何一处会报错 |
+ * | `members[].role` | 谁是主理人由清单三处点名回答。在这里再答一遍就是第二个真相源，而两份说法不一致时没有任何一处会报错 |
  *
  * ## `avatar` 是第三次放宽，因为原来那条理由的前提已经不成立
  *
  * 这里曾写着「头像一张都没进仓（实测：`packages/topos-experts/assets` 下零个图片
  * 文件）。产出它就是产出一条取不到的路径」。**那句话今天是假的**：盘上有 41 张头像
- * （`avatars/expert.png` / `avatars/team.png` / `avatars/<成员名>.png`），而
+ * （包级一张、名单上每位一张），而
  * 「取不到」正是因为没有任何一处代码读得到这一栏——理由与现象互为因果，谁都不动它。
  *
  * 产出的是**相对包根的那条路径**，不是字节、也不是 URL。这一层不认识文件系统
@@ -48,7 +47,7 @@ import { ExpertError } from './types.js';
 
 /**
  * 清单里某一位在界面上叫什么。**三栏都可选**——回退链（人名回退到职业、职业回退到
- * 成员名）在消费方那一份（`@topos/plugin-team` 的 `display.ts`），这里只报事实。
+ * 成员名）在消费名单的那个插件里，这里只报事实。
  */
 export interface ExpertPackagePerson {
   readonly displayName?: string | undefined;
@@ -65,7 +64,7 @@ export interface ExpertPackageDisplay {
    *
    * **与 `members[].profession` 不是同一栏**：那一栏说的是「团里这一位干什么」，
    * 这一栏说的是「这个包整体干什么」。一个团队两栏都有值且值不同
-   * （`product-strategy-team` 是「产品战略与管理」，它的主理人是「产品舵手」）。
+   * （一个带名单的包是「产品战略与管理」，它的主理人是「产品舵手」）。
    */
   readonly profession?: string | undefined;
   readonly displayDescription?: string | undefined;
@@ -74,7 +73,7 @@ export interface ExpertPackageDisplay {
   /** 「试试这样问我」：点一下就发的开场白，与 `ExpertConfig.quickPrompts` 同一栏。 */
   readonly quickPrompts?: readonly string[] | undefined;
   /**
-   * 这个包在目录卡上的头像，**相对包根**（`avatars/expert.png` / `avatars/team.png`）。
+   * 这个包在目录卡上的头像，**相对包根**（例如 `avatars/expert.png`）。
    *
    * 出的是路径不是字节：本层收的是一份文本，不认识文件系统。缺席即没有，
    * 界面退到兜底图标——**不许在这里编一条约定路径**：一个"猜"出来的

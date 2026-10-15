@@ -8,7 +8,7 @@
  *
  * ## 根因
  *
- * `loadWorkspaceScope` 开场无条件拉一次**全量**产物（`library.search-all` 不带任何
+ * `loadWorkspaceScope` 开场无条件拉一次**全量**产物（资料库的全量列举不带任何
  * 条件）。实测一台真实机器上那一次应答是 **32532 行、13.4 MB**：一次主线程 JSON
  * 解析，外加一份三万条的数组常驻 React 状态。
  *
@@ -26,7 +26,7 @@
  * 落在**发出去的 RPC 及其参数**上：开场那一问必须消失，而当前会话那一问必须带着
  * `sessionId`。不带的话宿主照旧答三万行，且不会报任何错。
  */
-import { cleanup, render, renderHook, waitFor } from '@testing-library/react';
+import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 /*
@@ -41,10 +41,13 @@ import { afterEach, describe, expect, it } from 'vitest';
  * 会原样复发。
  */
 import { loadWorkspaceScope } from '@/app/composition/host-commands.js';
-import { useSessionLibrary } from '@/app/composition/use-session-library.js';
-import { LibraryPane } from '@/features/library/ui/AppLibrary.js';
+import { SESSION_FILE_LIMIT, useSessionFiles } from '@/app/composition/use-session-files.js';
+import { pluginCatalogRowsOf } from '@/features/capabilities/data/index.js';
+import { FILE_OWNER } from '@/../test/fixtures/file-frames';
 
-import { createFakeHost } from '../fake-host.js';
+import { createFakeHost, FAKE_FILE_CATALOG, FAKE_FILE_METHODS } from '../fake-host.js';
+
+const NO_SOURCES = pluginCatalogRowsOf([]);
 
 afterEach(cleanup);
 
@@ -54,41 +57,46 @@ function methodsOf(host: ReturnType<typeof createFakeHost>): readonly string[] {
   return host.calls.map((call: Call) => call.method);
 }
 
+const pluginAwareHost = createFakeHost;
+
 describe('打开一个工作区', () => {
   it('不拉全量产物——开场那份三万行的表没有任何消费者', async () => {
-    const host = createFakeHost();
+    const host = pluginAwareHost();
 
     await loadWorkspaceScope(host, 'w', () => undefined);
 
-    expect(methodsOf(host)).not.toContain('library.search-all');
+    // 开场那一问整个消失：文件来源只在有当前会话时按会话问，打开工作区不发任何插件控制调用。
+    expect(methodsOf(host)).not.toContain('plugin.call');
   });
 
   it('别的东西照常拉——收窄的只是资料库那一样', async () => {
-    const host = createFakeHost();
+    const host = pluginAwareHost();
 
     await loadWorkspaceScope(host, 'w', () => undefined);
 
-    for (const method of ['session.list', 'skill.list', 'expert.list']) {
+    for (const method of ['session.list', 'expert.list']) {
       expect(methodsOf(host)).toContain(method);
     }
   });
 });
 
-import { SESSION_LIBRARY_LIMIT } from '@/features/library/data/library-commands.js';
-
 describe('当前打开的那条会话', () => {
-  it('只问它自己那几件产物，且把会话带给宿主', async () => {
+  it('只问它自己那几份文件，且带着 owner 与会话问登记的来源', async () => {
     const host = createFakeHost();
 
     renderHook(() => {
-      useSessionLibrary(host, 'a', () => undefined);
+      useSessionFiles(host, FAKE_FILE_CATALOG, 'a', () => undefined);
     });
 
     await waitFor(() => {
       expect(host.calls).toContainEqual({
-        method: 'library.search-all',
-        // 上限一起带过去：按会话筛之后仍可能是几万条（实测一条会话 61,094 件）。
-        params: { sessionId: 'a', limit: SESSION_LIBRARY_LIMIT },
+        method: 'plugin.call',
+        params: {
+          pluginId: FILE_OWNER,
+          method: FAKE_FILE_METHODS.list,
+          // 上限一起带过去：按会话筛之后仍可能是几万条（实测一条会话 61,094 件）。
+          params: { sessionId: 'a', limit: SESSION_FILE_LIMIT },
+        },
       });
     });
   });
@@ -98,7 +106,7 @@ describe('当前打开的那条会话', () => {
     const actions: string[] = [];
 
     renderHook(() => {
-      useSessionLibrary(host, 'a', (action) => {
+      useSessionFiles(host, FAKE_FILE_CATALOG, 'a', (action) => {
         actions.push(action.type);
       });
     });
@@ -117,13 +125,16 @@ describe('当前打开的那条会话', () => {
    */
   it('宿主截掉了几件，那个数落进状态', async () => {
     const host = createFakeHost();
-    host.call = async (method: string) =>
-      method === 'library.search-all' ? { items: [], total: 61_094 } : [];
+    const original = host.call.bind(host);
+    host.call = async (method, params) =>
+      method === 'plugin.call' && params?.method === FAKE_FILE_METHODS.list
+        ? { items: [], total: 61_094 }
+        : original(method, params);
     const omitted: (number | undefined)[] = [];
 
     renderHook(() => {
-      useSessionLibrary(host, 'a', (action) => {
-        omitted.push(action.libraryOmitted);
+      useSessionFiles(host, FAKE_FILE_CATALOG, 'a', (action) => {
+        omitted.push(action.filesOmitted);
       });
     });
 
@@ -141,7 +152,7 @@ describe('当前打开的那条会话', () => {
     const host = createFakeHost();
     const view = renderHook(
       ({ id }: { id: string | null }) => {
-        useSessionLibrary(host, id, () => undefined);
+        useSessionFiles(host, FAKE_FILE_CATALOG, id, () => undefined);
       },
       { initialProps: { id: 'a' as string | null } },
     );
@@ -151,84 +162,40 @@ describe('当前打开的那条会话', () => {
 
     await waitFor(() => {
       const asked = host.calls
-        .filter((call: Call) => call.method === 'library.search-all')
-        .map((call: Call) => call.params?.sessionId);
+        .filter(
+          (call: Call) =>
+            call.method === 'plugin.call' && call.params?.method === FAKE_FILE_METHODS.list,
+        )
+        .map(
+          (call: Call) => (call.params?.params as Record<string, unknown> | undefined)?.sessionId,
+        );
       expect(asked).toEqual(['a', 'b', 'a']);
     });
+  });
+
+  it('目录里一份文件来源都没有时不问任何插件，只把表清空', async () => {
+    const host = createFakeHost();
+    const actions: unknown[] = [];
+
+    renderHook(() => {
+      useSessionFiles(host, NO_SOURCES, 'a', (action) => {
+        actions.push(action);
+      });
+    });
+
+    await waitFor(() => {
+      expect(actions).toEqual([{ type: 'hydrate', files: [], filesOmitted: 0 }]);
+    });
+    expect(methodsOf(host)).toEqual([]);
   });
 
   it('还没选中任何一条时一句都不问', () => {
     const host = createFakeHost();
 
     renderHook(() => {
-      useSessionLibrary(host, null, () => undefined);
+      useSessionFiles(host, FAKE_FILE_CATALOG, null, () => undefined);
     });
 
     expect(methodsOf(host)).toEqual([]);
-  });
-});
-
-/**
- * **资料库那一页得等得到晚到的那条能力。**
- *
- * 这一条是上面那笔改动逼出来的既有缺陷。`LibraryPane` 进页时问一次宿主，而那个
- * effect 的依赖是空数组——挂载那一刻 `onKindChange` 常常还没有：它来自
- * `libraryHandlers(props.actions)`，而 `actions` 要等 `openedWorkspaceId` 就位
- * （`use-host-actions.ts`），也就是要等启动那几问走完。
- *
- * 从前看不出来，是因为**开场那次全量拉取顺手把表填上了**。那一次拿掉之后，启动后
- * 直接落在资料库页的用户看到的是一页空白，而且再也不会有请求发出去——他只能自己
- * 去点一下筛选。
- *
- * 判据是「问过没有」，依赖是**有没有这条能力**而不是那个函数的身份：后者每次父组件
- * 渲染都是新的，依赖它等于把每一次重画变成一次新请求。
- */
-describe('资料库那一页', () => {
-  it('挂载时还没有这条能力，等它到了要补问一次', async () => {
-    const asked: string[] = [];
-    const view = render(<LibraryPane items={[]} />);
-
-    view.rerender(
-      <LibraryPane
-        items={[]}
-        onKindChange={(kind) => {
-          asked.push(kind);
-        }}
-      />,
-    );
-
-    await waitFor(() => {
-      expect(asked).toEqual(['']);
-    });
-  });
-
-  it('之后每次重画不再重复问——那会把每一次渲染变成一次请求', async () => {
-    const asked: string[] = [];
-    const onKindChange = (kind: string): void => {
-      asked.push(kind);
-    };
-    const view = render(<LibraryPane items={[]} onKindChange={onKindChange} />);
-
-    // 每次都换一个新的函数身份，照着 `libraryHandlers` 的产线形态来。
-    view.rerender(
-      <LibraryPane
-        items={[]}
-        onKindChange={(kind) => {
-          asked.push(kind);
-        }}
-      />,
-    );
-    view.rerender(
-      <LibraryPane
-        items={[]}
-        onKindChange={(kind) => {
-          asked.push(kind);
-        }}
-      />,
-    );
-
-    await waitFor(() => {
-      expect(asked).toEqual(['']);
-    });
   });
 });

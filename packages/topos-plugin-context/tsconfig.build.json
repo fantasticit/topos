@@ -11,7 +11,7 @@
     "sourceMap": true,
     "rootDir": "./src",
     "outDir": "./dist",
-    "types": ["node"],
+    "types": ["node", "react", "react-dom"],
     /*
      * **产出用的 paths 只留包内别名，`@topos/core` 一条都不映射。**
      *

@@ -1,8 +1,4 @@
-import type {
-  ConnectorAdapterContext,
-  ConnectorProvider,
-  ConnectorProviderRegistry,
-} from '@topos/plugin-assistant-channels';
+import type { ConnectorAdapterContext, ConnectorProvider } from '@topos/plugin-assistant-channels';
 import { createWeixinAdapter } from './adapter.js';
 
 export { createWeixinAdapter } from './adapter.js';
@@ -14,7 +10,3 @@ export const weixinProvider: ConnectorProvider = Object.freeze({
   definition,
   createAdapter: (context: ConnectorAdapterContext) => createWeixinAdapter(fetch, context),
 });
-
-export function activate(registry: ConnectorProviderRegistry): void {
-  registry.addConnectorProvider(weixinProvider);
-}

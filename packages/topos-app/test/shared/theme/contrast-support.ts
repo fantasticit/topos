@@ -7,7 +7,7 @@
  *
  * 合成（{@link compositeOver}）也放在这里，理由同上：半透明的面算不出对比度，
  * 得先压成实色再比，而"压"这一步的口径必须与判定同源。口径照
- * `@topos/plugin-app-theme` 的 `compositeOver`——**在 sRGB 空间按 alpha 线性混合**，
+ * 主题包校验器的 `compositeOver`——**在 sRGB 空间按 alpha 线性混合**，
  * 也就是浏览器缺省的合成方式；`alpha` 等于 1 时这一步是恒等的。
  */
 

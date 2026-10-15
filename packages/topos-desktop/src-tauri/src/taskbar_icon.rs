@@ -296,7 +296,7 @@ mod tests {
   #[test]
   fn 只有主窗口响应任务栏主题变化() {
     assert_eq!(theme_for_window("main", Theme::Dark), Some(Theme::Dark));
-    assert_eq!(theme_for_window("desktop-pet", Theme::Dark), None);
+    assert_eq!(theme_for_window("other-window", Theme::Dark), None);
   }
 
   #[test]

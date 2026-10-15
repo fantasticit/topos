@@ -57,51 +57,20 @@ export function resolveSlash(line: string, commands: readonly SlashCommand[]): S
 }
 
 /**
- * **历史渲染用的命令表，恒空。**
- *
- * 不是"暂时还没接上"，是裁决（design §3 桌面端一节）：`skillCapsuleOf` 决定的是
- * 一条**已经发生过的**用户消息在转录里长什么样，而它必须与"此刻装着哪些插件"无关。
- * 接上活表的后果是同一条历史在装 / 不装某插件时渲染成两样——一次是技能芯片，
- * 一次是裸文本——且不会有任何一处报错。
- */
-const HISTORY_COMMANDS: readonly SlashCommand[] = [];
-
-/**
- * 老日志里那种 `/<技能> 正文` 的胶囊。
- *
- * **签名上没有命令表**，那是上面那条裁决的结构保证：调用方连"把活表递进来"这个
- * 动作都做不出来。要看输入时的判定，走 `resolveSlash` / `slashSubmissionOf`。
- */
-export function skillCapsuleOf(
-  text: string,
-): { readonly skillId: string; readonly rest: string } | undefined {
-  const slash = resolveSlash(text, HISTORY_COMMANDS);
-  if (slash.kind !== 'unregistered') {
-    return undefined;
-  }
-  return {
-    skillId: slash.name,
-    rest: slash.text.slice(`/${slash.name}`.length).trim(),
-  };
-}
-
-/**
  * 这一刻真正生效的命令表。
  *
- * **与已安装技能撞名的命令整条不装**（design §3 桌面端一节的第三条裁决）：技能是
- * 用户自己装的，优先级更高。这一道判定在**界面这一侧**再做一次，不是与 core 的
- * `resolvePluginCommands` 重复——那一次发生在插件装载那一刻，用的是当时的技能名单；
- * 而桌面端的技能名单是活的（用户随时装一份新技能，模型也能在会话中途装），
- * 一条装载时不冲突的命令五分钟后就可能吞掉一份新技能。
+ * **与动态保留名撞名的命令整条不装**。这一道判定在**界面这一侧**再做一次，不是与
+ * core 的 `resolvePluginCommands` 重复——那一次发生在插件装载时；而客户端拿到的
+ * 保留名集合可以在会话中途变化，一条装载时不冲突的命令随后仍可能撞名。
  *
  * **清单与提交路径必须吃同一份产物**，否则会出现"清单上没有这条命令，敲下去却被它
  * 拦了"这种没人说得清的状态。
  */
 export function composeSlashCommands(
   commands: readonly SlashCommand[],
-  skillIds: readonly string[],
+  reservedNames: readonly string[],
 ): readonly SlashCommand[] {
-  return commands.filter((command) => !skillIds.includes(command.name));
+  return commands.filter((command) => !reservedNames.includes(command.name));
 }
 
 /**
@@ -159,7 +128,11 @@ export function slashSubmissionOf(
 }
 
 export interface ComposerPayload {
-  readonly externalProject?: string | undefined;
+  /**
+   * 交给插件的提交附注（`annotations[插件标识]`，U20）：只装这一句交给的那个插件写下的那一份，
+   * 宿主只转给对应的认领者。
+   */
+  readonly annotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
   readonly workspaceId: string;
   readonly sandboxMode: SandboxChoice;
   readonly text: string;

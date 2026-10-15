@@ -16,7 +16,7 @@ function requestRow(id: string, requestType: 'permission' | 'input' | 'unknown')
 
 function permissionFrame(id: string): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r',
     seq: 1,
     ts: 1,
@@ -32,7 +32,7 @@ function permissionFrame(id: string): ServerFrame {
 describe('转录 request 行', () => {
   it('input 帧投影成 request/input，不是 approval', () => {
     const state = applyFrame(emptyTranscript(), {
-      v: 1,
+      v: 2,
       runId: 'r',
       seq: 1,
       ts: 1,
@@ -57,7 +57,7 @@ describe('转录 request 行', () => {
 
   it('permission 帧写入 callId、toolName、越界种类和强制来源', () => {
     const state = applyFrame(emptyTranscript(), {
-      v: 1,
+      v: 2,
       runId: 'r',
       seq: 1,
       ts: 1,
@@ -87,29 +87,29 @@ describe('转录 request 行', () => {
     ]).toEqual(['request', 'permission', 'c1', 'Write', 'path.outside', 'kernel']);
   });
 
-  it('MCP permission 结构化投影外部访问地址与作用域', () => {
+  it('外部服务 permission 结构化投影访问地址与作用域', () => {
     const state = applyFrame(emptyTranscript(), {
-      v: 1,
+      v: 2,
       runId: 'r',
       seq: 1,
       ts: 1,
       kind: 'request',
-      id: 'ap-mcp',
+      id: 'ap-service',
       request: {
         type: 'permission',
-        toolName: 'mcp__remote__search',
+        toolName: 'remote__documents__search',
         violation: {
           kind: 'host.tool',
-          tool: 'mcp__remote__search',
-          scope: 'mcp',
-          address: 'https://127.0.0.1:9443/mcp',
+          tool: 'remote__documents__search',
+          scope: 'external-service',
+          address: 'https://127.0.0.1:9443/service',
         },
       },
     } as ServerFrame);
 
     expect(state.rows[0]).toMatchObject({
-      violationScope: 'mcp',
-      accessAddress: 'https://127.0.0.1:9443/mcp',
+      violationScope: 'external-service',
+      accessAddress: 'https://127.0.0.1:9443/service',
     });
   });
 
@@ -135,7 +135,7 @@ describe('转录 request 行', () => {
 
   it('不认识的请求类型投影成 request/unknown', () => {
     const state = applyFrame(emptyTranscript(), {
-      v: 1,
+      v: 2,
       runId: 'r',
       seq: 1,
       ts: 1,

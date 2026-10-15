@@ -4,10 +4,10 @@
  * 各写一份的下场不报错，只是命令行与桌面在同一台机器上对"能写哪儿"给出不同答案，
  * 而那种分叉只在用户抱怨"命令行里装得上依赖、客户端里装不上"时才现形。
  *
- * 本模块同时管**派生运行（团队成员 / 子代理）能写哪儿**（{@link ensureDerivedWritableRoots}）
+ * 本模块同时管**派生运行能写哪儿**（{@link ensureDerivedWritableRootsByMode}）
  * ——它和上面那条是同一类知识、同样两个宿主共用，因此住在同一个文件里。
  */
-import { mkdir, stat } from 'node:fs/promises';
+import { mkdir, realpath, rmdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 export interface DefaultWritableRootsInput {
@@ -49,20 +49,32 @@ export interface DerivedWritableRootsInput extends DefaultWritableRootsInput {
   /**
    * 派生运行要能写进去的那几个**工作区内**目录名，相对工作区根。
    *
-   * 今天是交付与草稿两个（`@topos/plugin-artifact` 的 `outputDirnameOf` /
-   * `draftsDirnameOf`）。**名字由调用方给、不在这里写死**：core 不认识产物那一块的
-   * 部署约定，而宿主哪天配了别的 `outputDir`，写死的那份会让派出去的运行拿着一件必然
-   * 回 `path-outside-workspace` 的交付工具，同时把一个谁也不用的目录开成可写根。
+   * **名字由调用方给、不在这里写死**：core 不认识任一插件的目录约定。写死会让派生运行
+   * 拿到错误授权，同时把一个没有消费者的目录开成可写根。
    */
   readonly landingDirnames: readonly string[];
 }
 
+export interface DerivedWritableRootsByMode {
+  /** 只读派生运行只能写 owner 明确声明且已创建成功的工作区落点。 */
+  readonly readOnly: readonly string[];
+  /** 可写派生运行另获平台缺省根，用于依赖缓存等宿主级写入。 */
+  readonly workspaceWrite: readonly string[];
+  /** 创建这些 owner 落点时观察到的 canonical 工作区身份。 */
+  readonly workspaceRootIdentity?: string | undefined;
+}
+
+/** 只用于把目录创建边界上的状态变化变成可确定复现的测试事件。 */
+export interface DerivedWritableRootsHooks {
+  readonly beforeCreate?: (candidate: string) => Promise<void>;
+}
+
 /**
- * **派生运行（团队成员 / 子代理）的额外可写根**，绝对路径，且目录已经建好。
+ * **派生运行按沙箱权限档位区分的额外可写根**，绝对路径；返回的工作区落点均已建好。
  *
  * 两部分，缺一不可：
  *
- *  1. **工作区里那几个落点**——只读的派生运行也要交得出产出。`read-only` 那一档的
+ *  1. **工作区里 owner 声明的落点**——只读的派生运行也要写得出自己的结果。`read-only` 那一档的
  *     缺省可写集合是空表，除了显式列名的额外根它一个地方都写不了；而"只读"的本意是
  *     **不许改别人的东西**，不是**不许产出**。
  *  2. **这台机器上的缺省**（{@link defaultWritableRootsFor}，非 Windows 上是 `$HOME`）。
@@ -88,31 +100,50 @@ export interface DerivedWritableRootsInput extends DefaultWritableRootsInput {
  * 包含关系过滤。macOS 的 seatbelt 对不存在的 `(subpath …)` 无所谓，所以这条在本机跑
  * 不出来——这也是它值得单独一份用例的理由。
  *
- * ## 工作区根不在盘上时一个都不建
+ * ## 工作区根不在盘上时一个都不建、一个都不发布
  *
  * `recursive: true` 会把根一路建回来，而"根不在盘上"是一件该如实报出来的事——用户在
  * 文件管理器里把工作空间的文件夹挪走了，他的文件并不会因为我们重建了一个空目录而回来。
  * 悄悄建回去只会让这一轮看着正常地跑起来，然后在别处以一种说不清的方式失败。那种情况
- * 下整轮会被既有的那条路终止，可写根里有什么已经无关紧要，因此**路径照给、目录不建**。
+ * 下整轮会被既有的工作区有效性路径终止。这里若仍发布不存在的路径，Linux bwrap 会把
+ * 它当作 `--bind` source，再用一次 `never-ran` 掩盖真正的工作区错误。因此返回空落点；
+ * 平台缺省根仍按原策略保留。
  */
-export async function ensureDerivedWritableRoots(
+export async function ensureDerivedWritableRootsByMode(
   input: DerivedWritableRootsInput,
-): Promise<readonly string[]> {
+  hooks: DerivedWritableRootsHooks = {},
+): Promise<DerivedWritableRootsByMode> {
   const landing = input.landingDirnames.map((name) => path.join(input.workspaceRoot, name));
   const rootPresent = await stat(input.workspaceRoot).then(
     () => true,
     () => false,
   );
   if (!rootPresent) {
-    return [...landing, ...defaultWritableRootsFor(input)];
+    const defaults = defaultWritableRootsFor(input);
+    return Object.freeze({
+      readOnly: Object.freeze([]),
+      workspaceWrite: Object.freeze(defaults),
+    });
+  }
+  const workspaceReal = await realpath(input.workspaceRoot).catch(() => null);
+  if (workspaceReal === null) {
+    const defaults = defaultWritableRootsFor(input);
+    return Object.freeze({ readOnly: Object.freeze([]), workspaceWrite: Object.freeze(defaults) });
   }
   const made = await Promise.all(
-    landing.map(async (root) => ((await madeDir(root)) ? root : null)),
+    landing.map(async (root) => {
+      if (!(await madeDir(root, input.workspaceRoot, workspaceReal, hooks))) {
+        return null;
+      }
+      return path.join(workspaceReal, path.relative(input.workspaceRoot, root));
+    }),
   );
-  return [
-    ...made.filter((root): root is string => root !== null),
-    ...defaultWritableRootsFor(input),
-  ];
+  const safeLanding = made.filter((root): root is string => root !== null);
+  return Object.freeze({
+    readOnly: Object.freeze(safeLanding),
+    workspaceWrite: Object.freeze([...safeLanding, ...defaultWritableRootsFor(input)]),
+    workspaceRootIdentity: workspaceReal,
+  });
 }
 
 /**
@@ -127,12 +158,12 @@ export async function ensureDerivedWritableRoots(
  *
  * ## 为什么一个错都不许抛出去
  *
- * 这个函数的调用链上**一路没有 `catch`**：`ensureDerivedWritableRoots` →
+ * 这个函数的调用链上**一路没有 `catch`**：`ensureDerivedWritableRootsByMode` →
  * `wiringFactsOf` → `runWiringOf` → `startRun`，一直抛到 `run-driver.ts` 的
  * `reportUnstarted`，最后以 `emitStatus(…, 'idle', error.message)` 摆到用户屏幕上。
  * 用户读到的是 `EROFS: read-only file system, mkdir '/Volumes/ro/ws/out'` 这样一句**裸
  * errno**（`rules/user-facing-copy.md` 的三段式一段都没有），而**这一轮本来跑得动**——
- * 它可能压根没打算交付任何东西。
+ * 它可能压根没打算写入 owner 声明的落点。
  *
  * 抛得出来的远不止"被文件占着"那两种：只读挂载卷是 `EROFS`，macOS 上工作区落在
  * `~/Documents` 而客户端没拿到系统授权是 `EPERM`，盘满是 `ENOSPC`，还有 `ELOOP` /
@@ -142,11 +173,20 @@ export async function ensureDerivedWritableRoots(
  * 正确的降级只有一种：**把这个根从表里丢掉，这一轮其余的事照常**。用户那个文件一个
  * 字节都没动，而真要交付时才会撞上一句失败——那时至少运行还活着。
  *
+ * ## 创建竞态的边界
+ *
+ * Node 没有跨平台的 `mkdirat` / `openat(O_NOFOLLOW)`，因此不能把「校验父目录」与
+ * 「在该目录下创建子目录」合成一个原子动作。本实现逐段、非递归创建，每段创建前后都
+ * 重新看 canonical 位置；越界的根绝不发布。若越界目录是本次刚建且仍为空，会按它的
+ * canonical 路径尽力 `rmdir` 回滚。若竞态方同时往里写了内容，空目录回滚会失败；这里
+ * 刻意不递归删除别人的数据。也就是说：授权严格 fail-closed，但纯 Node API 无法证明
+ * 工作区外绝无短暂或残留的目录副作用。
+ *
  * ## 降级之后模型收到的话不理想，如实记着
  *
- * 丢掉 `out` 之后，只读的运行里 `artifact_publish` 撞的是 `guardWritePath`，回话是
+ * 丢掉某个落点之后，只读运行里的 owner 写入工具会撞上 `guardWritePath`，回话是
  * 「路径 … 不在本次运行的可写范围内（沙箱模式 read-only）」——**它把原因指向沙箱档位，
- * 而真正的原因是那个落点建不出来**；`workspace-write` 下则是一句裸的 `ENOTDIR`。
+ * 而真正的原因是该落点建不出来**；`workspace-write` 下则可能是一句裸的 `ENOTDIR`。
  * 两种都不算说得清。要治得让那道闸认识"这个落点没能建出来"，那是另一次改动；
  * 这里先保证**整轮不被打死**，那是两害相权轻的那一头。
  *
@@ -154,9 +194,76 @@ export async function ensureDerivedWritableRoots(
  * 出来"。那个理由本身成立，但它选错了报出来的**位置**：装配阶段抛，等于用一次起跑即死
  * 去换一句诊断，而那句诊断还是裸 errno。）
  */
-async function madeDir(root: string): Promise<boolean> {
-  return mkdir(root, { recursive: true }).then(
-    () => true,
-    () => false,
+async function madeDir(
+  root: string,
+  workspaceRoot: string,
+  workspaceReal: string,
+  hooks: DerivedWritableRootsHooks,
+): Promise<boolean> {
+  if (!isStrictDescendant(workspaceRoot, root)) {
+    return false;
+  }
+  const relative = path.relative(workspaceRoot, root);
+  const expectedRoot = path.join(workspaceReal, relative);
+  let current = workspaceRoot;
+  try {
+    for (const segment of relative.split(path.sep)) {
+      const candidate = path.join(current, segment);
+      const expectedCandidate = path.join(workspaceReal, path.relative(workspaceRoot, candidate));
+      const existing = await realpath(candidate).catch(() => null);
+      if (existing !== null) {
+        const directory = await stat(candidate).then(
+          (entry) => entry.isDirectory(),
+          () => false,
+        );
+        if (!directory || existing !== expectedCandidate) {
+          return false;
+        }
+        current = candidate;
+        continue;
+      }
+
+      const parentBefore = await realpath(current);
+      if (!isDescendantOrSelf(workspaceReal, parentBefore)) {
+        return false;
+      }
+      await hooks.beforeCreate?.(candidate);
+      let created = false;
+      try {
+        await mkdir(candidate);
+        created = true;
+      } catch {
+        // 并发创建可以继续校验；其他错误会在下一行 realpath 失败后安全降级。
+      }
+      const resolved = await realpath(candidate).catch(() => null);
+      const directory = await stat(candidate).then(
+        (entry) => entry.isDirectory(),
+        () => false,
+      );
+      if (!directory || resolved === null || resolved !== expectedCandidate) {
+        if (created && resolved !== null) {
+          // 只回滚本次新建且仍为空的单段；不递归删除，避免吞掉并发写入者的数据。
+          await rmdir(resolved).catch(() => undefined);
+        }
+        return false;
+      }
+      current = candidate;
+    }
+    const resolved = await realpath(root);
+    return resolved === expectedRoot;
+  } catch {
+    return false;
+  }
+}
+
+function isDescendantOrSelf(parent: string, candidate: string): boolean {
+  const relative = path.relative(parent, candidate);
+  return (
+    relative === '' ||
+    (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`))
   );
+}
+
+function isStrictDescendant(parent: string, candidate: string): boolean {
+  return candidate !== parent && isDescendantOrSelf(parent, candidate);
 }

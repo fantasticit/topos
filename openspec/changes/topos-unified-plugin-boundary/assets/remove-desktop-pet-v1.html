@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>S-APP-30 移除桌面宠物</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: var(--font);
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+      }
+      :root[data-scheme='dark'] {
+        color-scheme: dark;
+      }
+      * { box-sizing: border-box; }
+      html, body { height: auto; min-height: 0; overflow: visible; }
+      body { margin: 0; padding: 32px; background: hsl(var(--background)); color: hsl(var(--foreground)); }
+      header { margin-bottom: 22px; }
+      h1 { margin: 0 0 6px; font-size: 20px; letter-spacing: -0.01em; }
+      header p { margin: 0; color: hsl(var(--subtle)); font-size: 13px; line-height: 1.55; }
+      .row { display: grid; grid-template-columns: 180px minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin-bottom: 18px; align-items: stretch; }
+      .row-head { padding-top: 34px; }
+      .row-head strong { display: block; font-size: 14px; margin-bottom: 6px; }
+      .row-head p { margin: 0; font-size: 12px; line-height: 1.55; color: hsl(var(--subtle)); }
+      .col-label { font-size: 12px; font-weight: 650; margin-bottom: 8px; color: hsl(var(--subtle)); }
+      .frame { border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--card)); padding: 16px; min-height: 170px; }
+      .removed { position: relative; outline: 2px dashed hsl(var(--danger)); outline-offset: 3px; border-radius: 10px; }
+      .tag { display: inline-block; margin-top: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 650; color: hsl(var(--danger)); border: 1px solid hsl(var(--danger)); }
+      .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .card { padding: 12px; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--card)); }
+      .card strong { display: block; font-size: 13px; }
+      .card p { margin: 4px 0 0; font-size: 12px; color: hsl(var(--subtle)); line-height: 1.5; }
+      .badge { float: right; padding: 1px 7px; border-radius: 999px; background: hsl(var(--muted)); font-size: 11px; }
+      .settings { display: grid; grid-template-columns: 110px 1fr; min-height: 150px; border: 1px solid hsl(var(--border)); border-radius: 10px; overflow: hidden; }
+      .menu { padding: 10px 8px; background: hsl(var(--muted)); }
+      .menu span { display: block; padding: 6px 8px; border-radius: 7px; font-size: 12px; color: hsl(var(--subtle)); }
+      .menu .selected { background: hsl(var(--active-bg)); color: hsl(var(--foreground)); font-weight: 650; }
+      .settings-body { padding: 12px; font-size: 12px; color: hsl(var(--subtle)); }
+      .composer { display: flex; align-items: flex-end; gap: 10px; }
+      .input { flex: 1; min-height: 92px; padding: 12px; border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--background)); font-size: 12px; color: hsl(var(--subtle)); position: relative; }
+      .tools { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; justify-content: space-between; }
+      .tools span { display: inline-block; width: 22px; height: 22px; border-radius: 6px; background: hsl(var(--muted)); }
+      .pet { width: 64px; height: 76px; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--muted)); display: grid; place-items: center; font-size: 11px; color: hsl(var(--subtle)); text-align: center; }
+      .desktop { position: relative; height: 150px; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--muted)); }
+      .desktop .window { position: absolute; left: 14px; top: 14px; width: 58%; height: 110px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); font-size: 11px; padding: 8px; color: hsl(var(--subtle)); }
+      .desktop .floating { position: absolute; right: 18px; bottom: 16px; }
+      .note { margin-top: 8px; font-size: 12px; color: hsl(var(--subtle)); line-height: 1.5; }
+      @media (max-width: 760px) {
+        body { padding: 16px; }
+        .row { grid-template-columns: 1fr; gap: 8px; }
+        .row-head { padding-top: 0; }
+        .grid { grid-template-columns: 1fr; }
+      }
+    </style>
+    <script>
+      const scheme = new URLSearchParams(location.search).get('scheme');
+      if (scheme === 'dark') document.documentElement.dataset.scheme = 'dark';
+    </script>
+  </head>
+  <body>
+    <header>
+      <h1>S-APP-30 · 移除桌面宠物：可见入口的现状与目标</h1>
+      <p>UX 初稿 v1 · 2026-10-11 · 初稿 · 局部图（不重画整页）。虚线框为本次删除的元素；其余元素位置与外观不变，删除后相邻元素顺次补位。</p>
+    </header>
+
+    <section class="row" data-area="plugins">
+      <div class="row-head"><strong>① 「插件」页 · 内置插件</strong><p>整张「桌面宠物」卡消失，不留停用态或占位。</p></div>
+      <div>
+        <div class="col-label">现状</div>
+        <div class="frame grid">
+          <div class="card"><span class="badge">已启用</span><strong>知识库</strong><p>由模型维护、由人阅读的工作区知识库。</p></div>
+          <div class="card removed"><span class="badge">已启用</span><strong>桌面宠物</strong><p>安装和管理桌面宠物资源。</p><span class="tag">删除</span></div>
+          <div class="card"><span class="badge">已启用</span><strong>技能</strong><p>按需加载的操作说明。</p></div>
+        </div>
+      </div>
+      <div>
+        <div class="col-label">目标</div>
+        <div class="frame grid">
+          <div class="card"><span class="badge">已启用</span><strong>知识库</strong><p>由模型维护、由人阅读的工作区知识库。</p></div>
+          <div class="card"><span class="badge">已启用</span><strong>技能</strong><p>按需加载的操作说明。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="row" data-area="settings">
+      <div class="row-head"><strong>② 设置导航</strong><p>「桌面宠物」设置项与其页面一并消失；导航不留空入口。</p></div>
+      <div>
+        <div class="col-label">现状</div>
+        <div class="frame">
+          <div class="settings">
+            <div class="menu"><span class="selected">通用</span><span>外观</span><span class="removed">桌面宠物</span><span>快捷键</span></div>
+            <div class="settings-body">通用设置……</div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="col-label">目标</div>
+        <div class="frame">
+          <div class="settings">
+            <div class="menu"><span class="selected">通用</span><span>外观</span><span>快捷键</span></div>
+            <div class="settings-body">通用设置……</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="row" data-area="composer">
+      <div class="row-head"><strong>③ 输入框旁的宠物</strong><p>输入框右侧的宠物按钮消失，输入框宽度与工具条不变。</p></div>
+      <div>
+        <div class="col-label">现状</div>
+        <div class="frame">
+          <div class="composer">
+            <div class="input">输入消息……<div class="tools"><span></span><span></span></div></div>
+            <div class="pet removed">宠物</div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="col-label">目标</div>
+        <div class="frame">
+          <div class="composer">
+            <div class="input">输入消息……<div class="tools"><span></span><span></span></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="row" data-area="window">
+      <div class="row-head"><strong>④ 桌面上的独立宠物窗口</strong><p>桌面端不再创建该窗口；关闭主窗口时是隐藏还是退出，只由既有的「后台运行」设置决定。</p></div>
+      <div>
+        <div class="col-label">现状</div>
+        <div class="frame">
+          <div class="desktop"><div class="window">小搭主窗口</div><div class="floating pet removed">宠物窗口</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="col-label">目标</div>
+        <div class="frame">
+          <div class="desktop"><div class="window">小搭主窗口</div></div>
+        </div>
+      </div>
+    </section>
+  </body>
+</html>

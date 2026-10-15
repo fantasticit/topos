@@ -75,6 +75,16 @@ export interface SandboxExecutionPolicy {
    */
   readonly extraWritableRoots?: readonly string[] | undefined;
   /**
+   * `extraWritableRoots` 中必须始终严格位于工作区内的那一部分。
+   *
+   * owner 声明的派生运行落点走这一格；平台缺省根与其他普通额外根不走。保留来源是
+   * 必需的：目录在装配后仍可能被替换成软链，最终授权前必须只重验这部分根，而不能把
+   * `$HOME` 一类本来就在工作区外的合法根一并收掉。
+   */
+  readonly workspaceConstrainedWritableRoots?: readonly string[] | undefined;
+  /** owner 落点被创建时冻结的 canonical 工作区身份。 */
+  readonly workspaceConstrainedRootIdentity?: string | undefined;
+  /**
    * **可写根内部挖掉的洞**：即使落在某个可写根之下也不许写。
    *
    * 它为一件具体的事而存在：部署方把整个用户主目录放进可写集合之后，`~/.topos`
@@ -254,6 +264,26 @@ export function assertConfinedPolicy(policy: SandboxExecutionPolicy): SandboxPol
     assertResolvedRoot(extra, 'INVALID_WRITABLE_ROOT', '额外可写根');
     assertNotFilesystemRoot(extra);
   }
+  for (const constrained of policy.workspaceConstrainedWritableRoots ?? []) {
+    assertResolvedRoot(constrained, 'INVALID_WRITABLE_ROOT', '工作区受约束可写根');
+    if (
+      constrained === policy.workspaceRoot ||
+      !containsPath(policy.workspaceRoot, constrained) ||
+      !(policy.extraWritableRoots ?? []).includes(constrained)
+    ) {
+      throw new SandboxError(
+        'INVALID_WRITABLE_ROOT',
+        `工作区受约束可写根必须是额外可写根中严格位于工作区内的一项，收到：${constrained}。`,
+      );
+    }
+  }
+  if (policy.workspaceConstrainedRootIdentity !== undefined) {
+    assertResolvedRoot(
+      policy.workspaceConstrainedRootIdentity,
+      'INVALID_WORKSPACE_ROOT',
+      '工作区受约束根身份',
+    );
+  }
   /*
    * 禁区同等待遇，但**不查"是不是文件系统根"**：`deniedWritableRoots: ['/']` 表达的是
    * "什么都别写"，那是一句自洽且安全的声明——与放行整盘正好相反，没有理由拦它。
@@ -349,7 +379,7 @@ export function writableRootsFor(
 }
 
 /**
- * **无人值守运行的可写集合收窄**（`topos-automation` design §3.1 / §3.2）。
+ * **无人值守运行的可写集合收窄**。
  *
  * ## 它挡的是一条完整的攻击链，不是一个假想
  *
@@ -380,11 +410,11 @@ export function writableRootsFor(
  * `$HOME` 下的两个兄弟）。一个落在 `workspaceRoot` 里的额外根对它没有任何贡献，
  * 收掉它换不来安全。
  *
- * 而收掉它有代价，且是必然发生的那一种：交付与草稿两个落点是工作区里的子目录，
- * **只读**的派生运行（团队成员 / 子代理）能交得出产出全靠把它们显式列名——`read-only`
+ * 而收掉它有代价，且是必然发生的那一种：插件 owner 可以声明工作区里的专用写入落点，
+ * **只读**的派生运行（团队成员 / 子代理）能写入自己的结果全靠把它们显式列名——`read-only`
  * 那一档的 `byMode` 是空表，除此之外它一个可写根都没有。全收的结果是一次
  * `approvedMode: 'read-only'` 的无人值守运行派出去的成员**可写根总数为 0，而它手里握着两件
- * 交付工具**——调用了必然失败，且模型换任何写法都改不了。
+ * owner 工具**——调用了必然失败，且模型换任何写法都改不了。
  *
  * 这一条在 `workspace-write` 档下是恒等的（工作区本来就在可写集合里），真正起作用的
  * 只有 `read-only` 那一档。
@@ -397,7 +427,7 @@ export function narrowPolicyForUnattended(policy: SandboxExecutionPolicy): Sandb
    *
    * **必须是严格在里面，工作区根自己不算。** `containsPath(x, x)` 为真，而一个等于
    * 工作区根的额外根表达的是"整个工作区可写"——那恰恰是 `read-only` 这一档说它不给的
-   * 东西。落点（`<ws>/out`）严格在里面，不受这一条影响。
+   * 东西。owner 声明的工作区内落点严格在里面，不受这一条影响。
    *
    * ## 这条路怎么走得到，如实写清楚（默认装机走不到）
    *
@@ -422,10 +452,17 @@ export function narrowPolicyForUnattended(policy: SandboxExecutionPolicy): Sandb
     // ——调用方给的形态不归它管，规范化只能由同一个判定负责。
     (root) => !containsPath(root, policy.workspaceRoot) && containsPath(policy.workspaceRoot, root),
   );
+  const constrained = (policy.workspaceConstrainedWritableRoots ?? []).filter((root) =>
+    inside.includes(root),
+  );
   return {
     mode: policy.mode,
     workspaceRoot: policy.workspaceRoot,
     ...(inside.length === 0 ? {} : { extraWritableRoots: inside }),
+    ...(constrained.length === 0 ? {} : { workspaceConstrainedWritableRoots: constrained }),
+    ...(constrained.length === 0 || policy.workspaceConstrainedRootIdentity === undefined
+      ? {}
+      : { workspaceConstrainedRootIdentity: policy.workspaceConstrainedRootIdentity }),
     ...(policy.deniedWritableRoots === undefined
       ? {}
       : { deniedWritableRoots: policy.deniedWritableRoots }),

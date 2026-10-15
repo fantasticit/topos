@@ -1,18 +1,19 @@
 /**
- * 座次表：**跨包的相对次序**，以及"没配就不装"的降级形态。
+ * 座次表：**本包三条拦截器坐在哪**，以及"没配就不装"的降级形态。
  *
- * ## 为什么这条用例住在这里
+ * ## 跨包那一半不在这里
  *
- * 不变量是 `压缩(25) < 三条注入(30/40/50) < 估算(60)`，而中间那条注入住在
- * `@topos/plugin-memory`。**放进任一包内都测不全它**：只装一个包，另一半根本没注册。
- * 本包拥有两端（压缩与估算），因此由它把两个包一起装起来断言，`@topos/plugin-memory`
- * 是**只为这一条**加的 devDependency。
+ * 不变量是 `history-rewrite(25) < 三个注入座位(30/40/50) < request-observe(60)`，而注入座位
+ * 上坐的是别的插件。此前本包为了把那条跨包次序测全，devDepend 了记忆插件——删掉那个
+ * 插件，本包的用例就编译不过。跨包次序现在由验收包在全部官方插件激活后断言
+ * （`topos-plugin-acceptance/test/catalog/interceptor-seating.test.ts`）；这里只守本包
+ * 自己那一半：三条都引 core 的公示表、按 order 展开。
  *
  * ## 两条 order 的理由（反着排各错各的）
  *
  *  - **压缩排在注入之前**：它遮蔽历史，而注入的幂等判据是"这一行现在还看得见吗"。
  *    反过来排 → 注入器判定"还看得见所以不重发" → 压缩当场把它遮蔽 →
- *    **这一步发给模型的历史里没有记忆**。
+ *    **这一步发给模型的历史里少了它**。
  *  - **估算排在注入之后**：它报的是"这一步即将发出去的历史有多大"。反过来排 →
  *    报的是上一步那份数，压缩因此可能晚触发一整步，而"晚一步"恰恰发生在最接近上限时。
  *
@@ -23,13 +24,10 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import '@/index';
-import '@topos/plugin-memory';
 /*
- * **工作项那条注入也要装上**：`work-injection(30)` 与 `memory-injection(40)` 之间那条
- * 相对次序同样是跨包的，而它此前全仓无人守——两条注入分属两个包，谁也测不全它。
+ * 本包的贡献由 `runtime-setup.ts` 这个测试组合根显式装配。公共入口本身不再修改
+ * 全局注册表；否则 catalog 激活同一插件时会重复注册。
  */
-import '@topos/plugin-work';
 import { RUN_INTERCEPTOR_ORDERS, runInterceptors } from '@core/composition/interceptors';
 import type { RunInterceptorContext } from '@core/composition/interceptors';
 import type { AgentConfig } from '@core/composition/agent';
@@ -60,63 +58,26 @@ function orderOf(id: string): number {
   return runInterceptors().find((one) => one.id === id)?.order ?? Number.NaN;
 }
 
-describe('座次：三个包一起装上之后的相对次序', () => {
-  it('压缩、两条注入、估算依次排开——三段分属三个包', () => {
-    const ids = runInterceptors().map((one) => one.id);
-    expect(ids).toEqual(
-      expect.arrayContaining([
-        'context-compaction',
-        'work-injection',
-        'memory-injection',
-        'context-pressure',
-      ]),
-    );
-
-    /*
-     * **逐段严格递增**，而不是只断两头。`work-injection(30)` 夹在
-     * `context-compaction(25)` 与 `memory-injection(40)` 中间，三者分属
-     * `@topos/plugin-context` / `-work` / `-memory` 三个包——**任何一个包自带一个数字**
-     * 都会让这条跨包约束有第二份出处，而漂移之后没有任何一处报错：
-     * 模型看到的历史里少一份计划或少一条记忆，界面上一切正常。
-     */
-    expect(orderOf('context-compaction')).toBeLessThan(orderOf('work-injection'));
-    expect(orderOf('work-injection')).toBeLessThan(orderOf('memory-injection'));
-    expect(orderOf('memory-injection')).toBeLessThan(orderOf('context-pressure'));
-  });
-
-  /**
-   * **子代理的收件箱钩子的座位也在同一张表里**（`subagent-inbox`，50）。
-   *
-   * 它是一条**运行级**拦截器（钩子必须闭着这次装配造出来的那一个收件箱），因此
-   * `runInterceptors()` 里查不到它——但它排进的是同一份 order，而它必须落在
-   * 记忆注入(40)之后、估算(60)之前。这一条只能断在**表**上：那是三个包共用的唯一出处。
-   */
-  it('运行级那条的座位也来自同一张表，且落在两条注入之后、估算之前', () => {
-    expect(RUN_INTERCEPTOR_ORDERS['memory-injection']).toBeLessThan(
-      RUN_INTERCEPTOR_ORDERS['subagent-inbox'],
-    );
-    expect(RUN_INTERCEPTOR_ORDERS['subagent-inbox']).toBeLessThan(
-      RUN_INTERCEPTOR_ORDERS['context-pressure'],
-    );
-  });
-
-  it('工作项那条注册用的也是那张公示表，本包与它都不自带第二份数字', () => {
-    expect(orderOf('work-injection')).toBe(RUN_INTERCEPTOR_ORDERS['work-injection']);
-  });
-
+describe('座次：本包三条拦截器', () => {
   it('注册用的就是 core 那张公示表，本包不自带第二份数字', () => {
-    expect(orderOf('spill')).toBe(RUN_INTERCEPTOR_ORDERS.spill);
-    expect(orderOf('context-compaction')).toBe(RUN_INTERCEPTOR_ORDERS['context-compaction']);
-    expect(orderOf('context-pressure')).toBe(RUN_INTERCEPTOR_ORDERS['context-pressure']);
-    expect(orderOf('memory-injection')).toBe(RUN_INTERCEPTOR_ORDERS['memory-injection']);
+    expect(orderOf('tool-output-spill')).toBe(RUN_INTERCEPTOR_ORDERS['output-transform']);
+    expect(orderOf('context-compaction')).toBe(RUN_INTERCEPTOR_ORDERS['history-rewrite']);
+    expect(orderOf('context-pressure')).toBe(RUN_INTERCEPTOR_ORDERS['request-observe']);
+  });
+
+  it('压缩坐在三个注入座位之前，估算坐在它们之后', () => {
+    for (const seat of ['inject-early', 'inject', 'inject-late'] as const) {
+      expect(orderOf('context-compaction')).toBeLessThan(RUN_INTERCEPTOR_ORDERS[seat]);
+      expect(orderOf('context-pressure')).toBeGreaterThan(RUN_INTERCEPTOR_ORDERS[seat]);
+    }
   });
 
   it('展开顺序按 order 排，不按注册顺序——本包三条是先 20 后 25 再 60 注册的', () => {
     const mine = runInterceptors()
-      .filter((one) => one.id.startsWith('context-') || one.id === 'spill')
+      .filter((one) => one.id.startsWith('context-') || one.id === 'tool-output-spill')
       .map((one) => one.id);
 
-    expect(mine).toEqual(['spill', 'context-compaction', 'context-pressure']);
+    expect(mine).toEqual(['tool-output-spill', 'context-compaction', 'context-pressure']);
   });
 });
 
@@ -144,7 +105,7 @@ describe('降级：没给配置就不装，且不是错误', () => {
 
   it('溢出反过来：不给配置也装上——不装的话一次 yes 就能把上下文撑爆', () => {
     const off = runInterceptors()
-      .find((one) => one.id === 'spill')
+      .find((one) => one.id === 'tool-output-spill')
       ?.attach(contextOf({}));
     expect(off).toBeTypeOf('function');
     off?.();
@@ -154,7 +115,7 @@ describe('降级：没给配置就不装，且不是错误', () => {
     const context = contextOf({ [SPILL_CONFIG_KEY]: { enabled: false } });
     expect(
       runInterceptors()
-        .find((one) => one.id === 'spill')
+        .find((one) => one.id === 'tool-output-spill')
         ?.attach(context),
     ).toBeUndefined();
   });

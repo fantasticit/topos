@@ -18,14 +18,6 @@ export const APPROVAL_TEST_TARGETS = [
     ],
   ],
   [
-    'packages/topos-app/src/shared/ui/DeleteFileButton.tsx',
-    ['test/integration/file-delete-ui.test.tsx'],
-  ],
-  [
-    'packages/topos-host/src/file-deletion.ts',
-    ['test/file-deletion.test.ts', 'test/wiki-rpc.test.ts', 'test/library-delivered.test.ts'],
-  ],
-  [
     'packages/topos-host/src/library-control.ts',
     [
       'test/library-delivered.test.ts',

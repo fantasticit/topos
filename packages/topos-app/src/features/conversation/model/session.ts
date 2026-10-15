@@ -2,12 +2,10 @@ import { type RequestOutcomeEntry } from '@/features/conversation/model/requests
 import type { SessionPhase } from '@/platform/host/contracts/client-envelope.js';
 import { type PendingRequest } from '@/platform/host/contracts/pending-request.js';
 import type { SummonRef } from '@topos/core/protocol';
+import type { PluginSessionPresentation } from '@topos/plugin-contract';
 
 export interface UiSession {
-  readonly hasExternalTasks?: boolean;
-  readonly assistantName?: string;
-  readonly assistantIcon?: string;
-  readonly engine?: { readonly agent: string; readonly project: string };
+  readonly presentation?: PluginSessionPresentation;
   readonly sessionId: string;
   readonly workspaceId: string;
   readonly phase: SessionPhase;

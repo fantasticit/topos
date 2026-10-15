@@ -17,13 +17,7 @@ import {
   lastVisibleWorkInjection,
   type WorkInjectionPort,
 } from '@/view';
-/*
- * **引本包的入口，不是只引 `view.ts`**：`work.injected` 的投影规则由 `register.ts` 以
- * import 副作用注册，而下面那条 `deriveMessages` 断言正要用它。只引被测模块的话，
- * 投影表里没有这个键，那条事件会被当成记账事实**静默跳过**——用例红在一个与被测行为
- * 毫不相干的地方。
- */
-import '@/index';
+import { WORK_INJECTED_EVENT, workInjectedEvent, workInjectedTextOf } from '@/events';
 
 import type { WorkItem } from '@/types';
 
@@ -50,7 +44,9 @@ beforeAll(() => {
   }));
 });
 
-afterAll(() => unregisterMask?.());
+afterAll(() => {
+  unregisterMask?.();
+});
 
 function item(id: string, patch: Partial<WorkItem> = {}): WorkItem {
   return {
@@ -137,7 +133,9 @@ function memoryLog(seed: readonly SessionEvent[] = []): WorkInjectionPort & {
 }
 
 function injectedEvents(log: { readonly stored: StoredRecord<SessionEvent>[] }): SessionEvent[] {
-  return log.stored.map((record) => record.value).filter((one) => one.type === 'work.injected');
+  return log.stored
+    .map((record) => record.value)
+    .filter((one) => workInjectedTextOf(one) !== undefined);
 }
 
 describe('work/view 裁剪范围', () => {
@@ -399,14 +397,14 @@ describe('work/view 注入落事件', () => {
     const events = injectedEvents(log);
     expect(events).toHaveLength(1);
     const event = events[0];
-    if (event?.type !== 'work.injected') {
-      throw new Error('应当落下一条 work.injected 事件');
+    if (event?.type !== 'extension') {
+      throw new Error('应当落下一条工作项注入事件');
     }
     // 事件正文 === 视图文本：投影不得在派生时再拼任何前缀（design §7 推论一）。
-    expect(event.text).toBe(result.view.text);
+    expect(workInjectedTextOf(event)).toBe(result.view.text);
 
     const history = deriveMessages('sess-1', log.stored);
-    const message = history.messages.find((one) => one.origin.sourceType === 'work.injected');
+    const message = history.messages.find((one) => one.origin.sourceType === WORK_INJECTED_EVENT);
     expect(message?.content).toEqual([{ kind: 'text', text: result.view.text }]);
   });
 
@@ -415,10 +413,10 @@ describe('work/view 注入落事件', () => {
     const result = await injectWorkView({ log, items: fixture(), focusId: 'f' });
     const event = injectedEvents(log)[0];
 
-    if (event?.type !== 'work.injected') {
-      throw new Error('应当落下一条 work.injected 事件');
+    if (event?.type !== 'extension') {
+      throw new Error('应当落下一条工作项注入事件');
     }
-    expect(event.workIds).toEqual(ids(result.view.items));
+    expect(event.payload.workIds).toEqual(ids(result.view.items));
   });
 
   it('空树不注入——不往上下文里塞一句"当前没有工作项"', async () => {
@@ -557,9 +555,9 @@ describe('work/view 幂等', () => {
 
   it('lastVisibleWorkInjection 只认压缩边界之后那条注入', () => {
     const records: StoredRecord<SessionEvent>[] = [
-      { seq: 1, value: { type: 'work.injected', text: '旧的' } },
+      { seq: 1, value: workInjectedEvent({ text: '旧的' }) },
       { seq: 2, value: mask(1) },
-      { seq: 3, value: { type: 'work.injected', text: '新的' } },
+      { seq: 3, value: workInjectedEvent({ text: '新的' }) },
     ];
 
     expect(lastVisibleWorkInjection(records)).toBe('新的');

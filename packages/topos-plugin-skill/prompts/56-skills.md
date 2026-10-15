@@ -1,7 +1,7 @@
 ---
 id: skills
 order: 56
-when: skills
+when: plugin.topos_plugin_skill
 ---
 
 ## 技能

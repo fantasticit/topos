@@ -22,12 +22,7 @@
   ],
   "expertType": "agent",
   "agentName": "engineering-workflow-coach",
-  "agents": [
-    "./agents/engineering-workflow-coach.md"
-  ],
-  "skills": [
-    "./skills/engineering-workflow"
-  ],
+  "agents": ["./agents/engineering-workflow-coach.md"],
   "displayName": {
     "en": "Rex",
     "zh": "工序达"
@@ -74,13 +69,18 @@
       "zh": "帮我搭建 CI/CD 流水线和发布检查清单"
     }
   ],
-  "mcpServices": [
-    {
-      "serverId": "search",
-      "name": "网页检索服务",
-      "toolPatterns": [
-        "mcp__search__*"
+  "extensions": {
+    "@topos/plugin-mcp": {
+      "services": [
+        {
+          "serverId": "search",
+          "name": "网页检索服务",
+          "toolPatterns": ["mcp__search__*"]
+        }
       ]
+    },
+    "@topos/plugin-skill": {
+      "directories": ["skills/engineering-workflow"]
     }
-  ]
+  }
 }

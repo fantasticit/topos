@@ -71,7 +71,7 @@ describe('分支名', () => {
 
 describe('路径缩写', () => {
   it('家目录压成 ~：前缀恰恰是最没信息量的一段', () => {
-    expect(shortenPath('/home/someone/work/topos', '/home/someone')).toBe('~/work/topos');
+    expect(shortenPath('/home/someone/code/topos', '/home/someone')).toBe('~/code/topos');
   });
 
   it('恰好是家目录本身时就是一个 ~', () => {

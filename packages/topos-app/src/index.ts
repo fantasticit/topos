@@ -10,4 +10,4 @@ export { FORBIDDEN_NAV, MAIN_ROUTES, PRIMARY_NAV, routeForNav } from './app/rout
 export { SANDBOX_CHOICES, buildPayload, resolveSlash } from './shared/lib/slash.js';
 export { THEME_ROLES, contrastPair, nextScheme } from './shared/theme/theme.js';
 
-export { launchpadEntries } from '@/features/skill-catalog/model/index.js';
+export { launchpadEntries } from '@/features/launchpad/model/index.js';

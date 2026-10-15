@@ -1,4 +1,4 @@
-import type { McpConnectorProvider, McpConnectorRegistry } from '@topos/plugin-mcp/connectors';
+import type { McpConnectorProvider } from '@topos/plugin-mcp/connectors';
 import { openMeetingClient, clearMeetingProfile, meetingProfile } from './client.js';
 import { MeetingSetup } from './setup.js';
 import { TENCENT_MEETING_ICON } from './icon.js';
@@ -33,6 +33,3 @@ export const connector: McpConnectorProvider = {
   createSetup: (root, save) => new MeetingSetup(root, save),
   cleanup: (root, server) => clearMeetingProfile(root, meetingProfile(server)),
 };
-export function activate(registry: McpConnectorRegistry): void {
-  registry.addMcpConnector(connector);
-}

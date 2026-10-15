@@ -4,19 +4,16 @@ import { rememberDesktopPreference } from '@/features/preferences/data/index.js'
 import {
   canControlDesktopSystem,
   setBackgroundEnabled,
-  setDesktopPetIndependent,
   setKeepAwake,
   type DesktopSystemGlobals,
 } from '@/platform/desktop/desktop-system.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
-import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { reportTo } from '@/shared/lib/report-error.js';
 type DesktopPreferenceAction =
   | {
       readonly type: 'hydrate';
       readonly keepAwake?: boolean;
       readonly clientNotifications?: boolean;
-      readonly petIndependent?: boolean;
     }
   | { readonly type: 'error'; readonly message: string };
 
@@ -25,40 +22,19 @@ type Dispatch = (action: DesktopPreferenceAction) => void;
 export function desktopPreferencePortsOf(
   bridge: HostBridge | undefined,
   dispatch: Dispatch,
-  capabilities: readonly CapabilityRow[],
 ): {
-  readonly desktopPetEnabled: boolean;
   readonly onSaveKeepAwake?: (enabled: boolean) => Promise<void>;
   readonly onSaveClientNotifications?: (enabled: boolean) => Promise<void>;
-  readonly onSavePetIndependent?: (enabled: boolean) => Promise<void>;
 } {
-  const desktopPetEnabled = capabilities.some(
-    (capability) => capability.id === 'desktop-pet' && capability.enabled,
-  );
   if (bridge === undefined) {
-    return { desktopPetEnabled };
+    return {};
   }
   return {
-    desktopPetEnabled,
     onSaveKeepAwake: async (enabled) => saveKeepAwake(bridge, dispatch, enabled),
     onSaveClientNotifications: async (enabled) => {
       await rememberDesktopPreference(bridge, 'client-notifications', enabled);
       dispatch({ type: 'hydrate', clientNotifications: enabled });
     },
-    ...(canControlDesktopSystem(window)
-      ? {
-          onSavePetIndependent: async (enabled: boolean) => {
-            await setDesktopPetIndependent(window, enabled);
-            try {
-              await rememberDesktopPreference(bridge, 'pet-independent', enabled);
-            } catch (error) {
-              await setDesktopPetIndependent(window, !enabled).catch(() => undefined);
-              throw error;
-            }
-            dispatch({ type: 'hydrate', petIndependent: enabled });
-          },
-        }
-      : {}),
   };
 }
 
@@ -143,36 +119,16 @@ export function useDesktopBackgroundSynchronization(input: {
   }, [bridge, bootstrapped, enabled, dispatch]);
 }
 
-export function useDesktopPetIndependentSynchronization(input: {
-  readonly bootstrapped: boolean;
-  readonly enabled: boolean;
-  readonly dispatch: Dispatch;
-}): void {
-  const { bootstrapped, dispatch, enabled } = input;
-  useEffect(() => {
-    if (!bootstrapped || !canControlDesktopSystem(window)) {
-      return;
-    }
-    void setDesktopPetIndependent(window, enabled).catch(reportTo(dispatch));
-  }, [bootstrapped, dispatch, enabled]);
-}
-
 export function useDesktopPreferenceSynchronization(input: {
   readonly bridge: HostBridge | undefined;
   readonly bootstrapped: boolean;
   readonly keepAwake: boolean;
-  readonly petIndependent: boolean;
   readonly dispatch: Dispatch;
 }): void {
   useDesktopBackgroundSynchronization({
     bridge: input.bridge,
     bootstrapped: input.bootstrapped,
     enabled: input.keepAwake,
-    dispatch: input.dispatch,
-  });
-  useDesktopPetIndependentSynchronization({
-    bootstrapped: input.bootstrapped,
-    enabled: input.petIndependent,
     dispatch: input.dispatch,
   });
 }

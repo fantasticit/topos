@@ -1,29 +1,16 @@
 /**
  * 心跳的**写方**：后台服务每隔一拍把自己的近况落在盘上。
  *
- * ## 一条铁律：拍心跳的定时器与调度主循环没有任何关系
- *
- * 心跳回答"这个进程还转不转得动"，`markScheduled()` 回答"定时任务还推不推得进"。
- * 两者**必须分开**，因为要认的那个形态恰好是它们分叉的时候：模型请求挂着、退避里、
- * 一次运行永远不返回——进程活蹦乱跳，pid 探得到，端口连得上，而没有一条任务在跑。
- * 这就是 `parent-watchdog.ts` 说的"看起来一切正常"换了主语的样子。
- *
- * 把心跳挂到主循环上（"每跑完一轮顺手写一次"）省一条定时器，代价是这两个问题并成
- * 一个：主循环卡住时心跳跟着停，读方只能说"这个进程有问题"，说不出"进程好着呢，是
- * 调度停了"。而这两句话的下一步不一样。
- *
- * 于是：**只有心跳定时器写文件**。`markScheduled()` 只在内存里推进一个时刻，等下一拍
- * 顺带落盘。代价是最多差一拍——一拍的精度对"连着三轮没推进"这条判据毫无影响。
+ * 心跳只回答"这个进程还转不转得动"。插件后台循环的推进状态由插件自己的记录负责，
+ * 不得再塞进这份平台级进程心跳。
  *
  * ## 正常收场留下一份终局记录，**不删文件**
  *
  * 从前是删掉：留着的话下一次读判成 `exited`（"没收场就没的"），那是一句假话。删掉之后
  * `absent` 与 `exited` 靠"文件在不在"分得开——**代价是那个文件带走的不止一档判定**。
  *
- * 后台服务改成跟着应用生死之后，"关掉应用"就是正常收场的默认路径。于是每关一次窗，
- * 「应用未运行期间错过了几次」那一格的起点（`beatEpochMs`，`@topos/plugin-automation` 的
- * `lastAliveIn()` 取它）就被删一次：下次打开读不到起点，那一格整个缺席，一次都报不出来，
- * 且沿途不报错。一个已经落地的功能在最主要的场景上是死的。
+ * 删除还会一并带走最后存活时刻。任何需要推导停机区间的消费者都会在下一次启动时失去
+ * 起点，把"不知道"误当成"没有停机"；而这条错误沿途不会抛异常。
  *
  * 所以收场改成**写最后一份**：`lifecycle: 'closed'`，`beatEpochMs` 记收场那一刻。
  * 两件事同时成立——起点还在，两档仍然分得开，而且判据从"文件在不在"变成了记录自己
@@ -31,8 +18,8 @@
  * `@topos/core` 的 `health/record.ts` 的 `HeartbeatLifecycle` 上。
  *
  * **它不会盖掉下一次运行的心跳**：下一次启动"起来就先写一拍"，那一拍把终局记录换成
- * 新的运行记录。反过来说，"上一次运行到哪"必须在起心跳**之前**读走——`main.ts` 里
- * `captureAutomationDowntime` 排在 `startHeartbeat` 前面那一行，就是这条时序。
+ * 新的运行记录。需要上一轮终点的后台贡献必须在通用进程心跳启动前捕获它；Host 的启动
+ * 顺序先装插件后台贡献、再进入 `wireDaemon` 起心跳，保证了这条时序。
  */
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -65,8 +52,6 @@ export interface HeartbeatOptions {
   /** 墙钟。注入，本模块不自己取当前时间。 */
   readonly now: () => number;
   readonly beatIntervalMs?: number | undefined;
-  /** 调度主循环的推进间隔，原样写进记录供读方判陈旧（理由见 `record.ts`）。 */
-  readonly scheduleIntervalMs: number;
   readonly schedule?: HeartbeatTimerSeam | undefined;
   readonly write?: ((path: string, text: string) => void) | undefined;
   /**
@@ -92,10 +77,8 @@ export interface HeartbeatOptions {
 }
 
 export interface HeartbeatController {
-  /** 拍一拍并落盘。由定时器调用。**不推进「最后一次成功调度」。** */
+  /** 拍一拍并落盘。由定时器调用。 */
   beat(): void;
-  /** 调度主循环成功跑完一轮。只推进内存里的时刻，落盘交给下一拍。 */
-  markScheduled(): void;
   /** 此刻会写出去的那一份。 */
   snapshot(): HeartbeatRecord;
   /**
@@ -179,17 +162,15 @@ export function startHeartbeat(options: HeartbeatOptions): HeartbeatController {
   const write = options.write ?? writeAtomically;
   const sweepLegacyStaging = options.sweepLegacyStaging ?? sweepLegacyStagingQuietly;
   const startedEpochMs = options.now();
-  const state = { lastScheduledEpochMs: null as number | null, stopped: false };
+  const state = { stopped: false };
 
   const recordAt = (lifecycle: HeartbeatLifecycle): HeartbeatRecord => ({
     version: 1,
     pid: options.pid,
     startedEpochMs,
     beatEpochMs: options.now(),
-    lastScheduledEpochMs: state.lastScheduledEpochMs,
     supervision: options.supervision,
     beatIntervalMs,
-    scheduleIntervalMs: options.scheduleIntervalMs,
     lifecycle,
   });
 
@@ -220,9 +201,6 @@ export function startHeartbeat(options: HeartbeatOptions): HeartbeatController {
 
   return {
     beat,
-    markScheduled: () => {
-      state.lastScheduledEpochMs = options.now();
-    },
     snapshot,
     stop: () => {
       if (state.stopped) {

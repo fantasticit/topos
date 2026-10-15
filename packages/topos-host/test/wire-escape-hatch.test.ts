@@ -18,8 +18,8 @@
  * 与那份呈现描述被埋进内层 payload 里。界面取不到 `display`、也取不到 `message`，
  * 只好把类型名当正文，于是画出「⚠ $unknown $unknown」。
  *
- * **代价比一行难看的字大得多**：`PresentationCard` 那条路在桌面端从来没有生效过。
- * 任务清单、记忆、生图那几块插件画得最用心的卡片，全都是这两个词。
+ * **代价比一行难看的字大得多**：`PresentationCard` 那条路在桌面端从来没有生效过，
+ * 所有扩展卡片最终都只剩这两个词。
  *
  * ## 判据落在哪
  *
@@ -38,7 +38,7 @@ import type { AgentEnvelope } from '@/types.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
 
-const PLUGIN_EVENT_TYPE = 'topos.work.list';
+const PLUGIN_EVENT_TYPE = 'topos.notes.list';
 
 /** 一次照着产线形状走的插件事件：`extensionDisplayEvent` 造，`journal.event` 发。 */
 const pluginDriver: RunDriver = (host, submit) => {
@@ -47,7 +47,7 @@ const pluginDriver: RunDriver = (host, submit) => {
     submit.sessionId,
     journal.event(
       extensionDisplayEvent({
-        pluginId: 'topos.work',
+        pluginId: 'topos.notes',
         name: 'list',
         message: '任务清单：3 项',
         display: { kind: 'list', title: '任务清单' } as never,
@@ -126,7 +126,7 @@ describe('批量信封里的插件事件', () => {
     const journal = createServerJournal({ runId: 'replay-s' });
     const frame = journal.event(
       extensionDisplayEvent({
-        pluginId: 'topos.work',
+        pluginId: 'topos.notes',
         name: 'list',
         message: '任务清单：3 项',
         display: { kind: 'list', title: '任务清单' } as never,

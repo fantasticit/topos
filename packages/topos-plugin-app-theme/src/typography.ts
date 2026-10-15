@@ -80,6 +80,7 @@ const SCHEMA = {
 export function createTypographyTool(config: AppThemeConfig): Tool {
   return {
     name: THEME_TYPOGRAPHY_TOOL_NAME,
+    uiPresentation: { title: '调整排版', tone: 'indigo', icon: 'type' },
     description:
       '改这个桌面客户端的**排版与文字呈现**：正文字体与字号、等宽字体与代码字号、' +
       '减少动态效果、字体平滑。**每一次都要用户当场同意。**' +

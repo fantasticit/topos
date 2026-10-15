@@ -2,26 +2,28 @@ import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 
-import { openWorkspace, provisionModel, publishDelivered, withHost } from './support.js';
+import { openWorkspace, provisionModel, withHost } from './support.js';
 
 const EXPERT = JSON.stringify({ name: 'demo', description: 'd' });
 
-describe('控制面资产与资料库 RPC', () => {
-  it('skill/expert/workflow 的读写枚举走约定目录', async () => {
+describe('控制面资产 RPC', () => {
+  it('缺失资产按种类返回面向用户的名称，不泄露内部路由键', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
-      await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'skill.write',
-        params: { name: 'alpha', body: '# A' },
-      });
-      const skill = await dispatchControl(host, {
+      const reply = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 2,
-        method: 'skill.read',
-        params: { name: 'alpha' },
+        method: 'expert.read',
+        params: { name: 'missing' },
       });
+      expect(reply).toMatchObject({ error: { data: { code: 'ASSET_MISSING' } } });
+      expect(JSON.stringify(reply)).toContain('Agent');
+    });
+  });
+
+  it('expert 的读写枚举走约定目录', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
       await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 3,
@@ -35,84 +37,13 @@ describe('控制面资产与资料库 RPC', () => {
         method: 'expert.read',
         params: { name: 'demo' },
       });
-      await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 6,
-        method: 'workflow.write',
-        params: { name: 'flow', body: '# flow' },
-      });
-      const workflows = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 7,
-        method: 'workflow.list',
-      });
-      const workflow = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 8,
-        method: 'workflow.read',
-        params: { name: 'flow' },
-      });
       expect([
-        'result' in skill,
         // 专家清单是 `{name, description?}`——界面要看得见描述，不是只有模型看得见。
         'result' in experts &&
           Array.isArray(experts.result) &&
           experts.result.some((row: { name?: string }) => row.name === 'demo'),
         'result' in expert,
-        'result' in workflows &&
-          Array.isArray(workflows.result) &&
-          workflows.result.includes('flow'),
-        'result' in workflow,
-      ]).toEqual([true, true, true, true, true]);
-    });
-  });
-
-  it('library.search 列出可用项，retrieve 成功返回无 URL 载荷', async () => {
-    await withHost(async (host) => {
-      await openWorkspace(host);
-      const published = await publishDelivered(host, 'w1', 'keep.bin', {
-        content: new Uint8Array([1, 2, 3]),
-      });
-      const search = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'library.search',
-      });
-      const retrieve = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 2,
-        method: 'library.retrieve',
-        params: { id: published.id },
-      });
-      expect([
-        'result' in search && Array.isArray(search.result) && search.result.length > 0,
-        'result' in search &&
-          Array.isArray(search.result) &&
-          search.result.some((row: { runId?: string }) => row.runId === 'r1'),
-        'result' in retrieve && !JSON.stringify(retrieve.result).includes('http'),
-      ]).toEqual([true, true, true]);
-    });
-  });
-
-  it('library.search-all 带着 kind 只回该类型', async () => {
-    await withHost(async (host) => {
-      await openWorkspace(host);
-      await publishDelivered(host, 'w1', 'notes.md', {
-        content: new TextEncoder().encode('# n'),
-      });
-      await publishDelivered(host, 'w1', 'chart.png', {
-        content: new Uint8Array([1, 2, 3, 4]),
-        mediaType: 'image/png',
-      });
-      const filtered = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'library.search-all',
-        params: { kind: 'image' },
-      });
-      const page =
-        'result' in filtered ? (filtered.result as { items: { name?: string }[] }) : undefined;
-      expect(page?.items.map((row) => row.name)).toEqual(['chart.png']);
+      ]).toEqual([true, true]);
     });
   });
 

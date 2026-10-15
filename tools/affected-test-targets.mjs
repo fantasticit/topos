@@ -5,12 +5,12 @@ import {
   EXTERNAL_AGENT_TEST_TARGETS,
   withExternalAgentCoverage,
 } from './external-agent-test-targets.mjs';
-import { WIKI_TEST_TARGETS } from './affected-test-targets-wiki.mjs';
 import { WORKSPACE_FILE_BROWSER_TEST_TARGETS } from './workspace-file-browser-test-targets.mjs';
 import { UPLOAD_TEST_TARGETS } from './affected-test-targets-upload.mjs';
 import { APP_MANAGEMENT_TARGETS } from './app-management-test-targets.mjs';
 import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-targets.mjs';
 import { PREFERENCES_TEST_TARGETS } from './preferences-test-targets.mjs';
+import { RICH_CONTENT_TEST_TARGETS } from './rich-content-test-targets.mjs';
 /**
  * **门禁登记表的数据面**：改了哪个文件该跑哪些用例，以及哪些文件明知要付整包的钱。
  *
@@ -159,8 +159,8 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   ...APPROVAL_TEST_TARGETS,
   ...APP_MODULE_TARGETS,
   ...DESKTOP_UX_TEST_TARGETS,
-  ...WIKI_TEST_TARGETS,
   ...PREFERENCES_TEST_TARGETS,
+  ...RICH_CONTENT_TEST_TARGETS,
   ['tools/app-module-test-targets.mjs', ['affected-tests.test.ts']],
   ['tools/preferences-test-targets.mjs', ['affected-tests.test.ts']],
 
@@ -213,14 +213,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   ['tools/push-basic-checks.mjs', ['push-basic-checks.test.ts']],
   ['tools/push-basic-checks.d.mts', ['push-basic-checks.test.ts']],
   ['tools/push-basic-checks.test.ts', ['push-basic-checks.test.ts']],
-  ...['run-wiring', 'external-agent-wiring'].map((name) => [
-    `packages/topos-host/src/${name}.ts`,
-    [
-      'test/external-delegation.test.ts',
-      'test/external-runtime-cleanup.test.ts',
-      'test/capability-blocks.test.ts',
-    ],
-  ]),
+  ['packages/topos-host/src/run-wiring.ts', ['test/capability-blocks.test.ts']],
   ['tools/affected-tests.test.ts', ['affected-tests.test.ts']],
   ['tools/guard-push-review.mjs', ['guard-push-review.test.ts']],
   ['tools/guard-push-review.test.ts', ['guard-push-review.test.ts']],
@@ -267,7 +260,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   /*
    * 一轮的产物列表折叠（行数上限、折叠行代表哪一批、资料库那一路怎么去重）。
    *
-   * **清单是量出来的，不是猜的**：把 `TURN_ARTIFACT_LIMIT` 放大到十万（等于不折）跑全包，
+   * **清单是量出来的，不是猜的**：把 `TURN_FILE_LIMIT` 放大到十万（等于不折）跑全包，
    * 红的只有 `artifact-overflow.test.tsx` 一份。`turn-scope.test.tsx` 一并登记是因为它走的是
    * 同一条路（产物落在产出它的那一轮），改折叠时它是最先受影响的邻居。
    *
@@ -275,7 +268,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
    * 不必在这里重复。
    */
   [
-    'packages/topos-app/src/features/conversation/model/transcript/transcript-artifacts.ts',
+    'packages/topos-app/src/features/conversation/model/transcript/transcript-files.ts',
     [
       'test/features/conversation/ui/transcript/artifact-overflow.test.tsx',
       'test/features/conversation/ui/turn-scope.test.tsx',
@@ -338,7 +331,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
     [
       'test/integration/host-actions.test.ts',
       'test/integration/skill-install-wire.test.ts',
-      'test/integration/kernel-plugin-trust.test.tsx',
+      'test/integration/capability-wire.test.tsx',
       'test/integration/composer-attach-wire.test.tsx',
     ],
   ],
@@ -371,7 +364,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
       'test/integration/workspace-memory.test.ts',
       'test/integration/app.live.test.tsx',
       'test/integration/asset-descriptions.test.tsx',
-      'test/integration/kernel-plugin-trust.test.tsx',
+      'test/integration/plugin-slash-wire.test.tsx',
       'test/integration/session-archive.test.tsx',
       'test/integration/session-queue-wire.test.tsx',
       'test/integration/team-board.test.tsx',
@@ -618,7 +611,6 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
       'test/features/library/ui/library-task.test.tsx',
       'test/app/composition/library-task-wire.test.tsx',
       'test/features/library/ui/library-selection.browser.test.ts',
-      'test/integration/file-delete-ui.test.tsx',
       'test/integration/library-delivered.test.tsx',
       'test/integration/library-explain.test.tsx',
       'test/integration/library-on-demand.test.tsx',
@@ -627,6 +619,8 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
       'test/integration/library-scale.test.tsx',
       'test/integration/library-scope.test.tsx',
       'test/integration/library-tree-pane.test.tsx',
+      'test/integration/file-delete-ui.test.tsx',
+      'test/integration/rich-content.browser.test.ts',
       'test/integration/overlay-wrappers.test.ts',
     ],
   ],

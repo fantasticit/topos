@@ -35,7 +35,9 @@ import {
 } from '@core/composition/index';
 import { AGENT_TURN_STOPPING, type TurnStoppingPayload } from '@core/loop/index';
 import type { ModelTransport, TransportRequest } from '@core/model/types';
-import type { AgentEvent, ArtifactPublishedEvent } from '@core/protocol/events';
+import type { AgentEvent } from '@core/protocol/events';
+
+import { artifactFrameOf, type ArtifactView } from '@/artifact/view';
 
 import { textStep, toolStep, userInput } from './support/loop';
 import type { ScriptedAttempt } from './support/model';
@@ -81,10 +83,11 @@ function routedTransport(scripts: readonly Script[]): ModelTransport {
   };
 }
 
-function publishedIn(events: readonly AgentEvent[]): readonly ArtifactPublishedEvent[] {
-  return events.filter(
-    (event): event is ArtifactPublishedEvent => event.type === 'artifact.published',
-  );
+function publishedIn(events: readonly AgentEvent[]): readonly { artifact: ArtifactView }[] {
+  return events.flatMap((event) => {
+    const frame = artifactFrameOf(event);
+    return frame?.kind === 'published' ? [{ artifact: frame.artifact }] : [];
+  });
 }
 
 const PRODUCER_MARK = 'MARK-PRODUCER';

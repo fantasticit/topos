@@ -26,6 +26,19 @@ export interface SniffedFormat {
   readonly extension?: string;
 }
 
+const IMAGE_MEDIA_TYPES: Readonly<Record<string, string>> = {
+  apng: 'image/apng',
+  avif: 'image/avif',
+  bmp: 'image/bmp',
+  gif: 'image/gif',
+  ico: 'image/x-icon',
+  jpeg: 'image/jpeg',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  svg: 'image/svg+xml',
+  webp: 'image/webp',
+};
+
 interface SignaturePart {
   readonly at: number;
   readonly bytes: readonly number[];
@@ -112,4 +125,20 @@ function matches(content: Uint8Array, part: SignaturePart): boolean {
 export function sniffFormat(content: Uint8Array): SniffedFormat | undefined {
   return SIGNATURES.find((signature) => signature.parts.every((part) => matches(content, part)))
     ?.format;
+}
+
+/**
+ * 缩略图的媒体类型以内容签名为准，图片后缀只在内容无法判定时兜底。
+ *
+ * 这里故意不把后缀兜底并入 {@link sniffFormat}：产物落盘时不能靠后缀猜内容，
+ * 但宿主已经生成的缩略图定位符可能没有完整元数据，展示时允许保守降级。
+ */
+export function sniffImageMediaType(content: Uint8Array, name?: string): string | undefined {
+  const sniffed = sniffFormat(content)?.mediaType;
+  if (sniffed?.startsWith('image/') === true) {
+    return sniffed;
+  }
+  const leaf = name?.replaceAll('\\', '/').split('/').pop()?.toLowerCase() ?? '';
+  const dot = leaf.lastIndexOf('.');
+  return IMAGE_MEDIA_TYPES[dot <= 0 ? '' : leaf.slice(dot + 1)];
 }

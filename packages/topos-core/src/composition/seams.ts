@@ -7,7 +7,7 @@
  * **这里只有与工作区无关的那些**。事件流（`EventStore`）不在其列：它的根随工作区变，
  * 一个工作区一份实例，注册成进程级单例就是层级错配——第一个多工作区的宿主
  * 会读到别人的会话日志。它挂在 `WorkspaceContext.events` 上，随工作区一起来去。
- * 技能来源同理（它是工作区的资产），挂在 `WorkspaceContext.skills` 上。
+ * 插件资产来源同理，由所有者挂在自己的扩展口袋上。
  */
 import type { SandboxSeam } from '../exec/index.js';
 import type { ModelTransport } from '../model/types.js';

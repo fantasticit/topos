@@ -1,8 +1,10 @@
-import { forgetWorkspaceAvatars } from '@topos/ui/features/skill-catalog/model/summon-catalog.js';
-import type { HostBridge } from '@topos/ui/rpc.js';
-
+import { forgetWorkspaceAvatars } from '@topos/ui/features/launchpad/model/summon-catalog.js';
 import type { AgentProfile } from '../agent-profile.js';
 import type { CollaborationService, TeamDraft } from './model.js';
+
+interface ControlPort {
+  call(method: string, params: Record<string, unknown>): Promise<unknown>;
+}
 
 function recordOf(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
@@ -13,7 +15,7 @@ function profilesOf(value: unknown): readonly AgentProfile[] {
   return Array.isArray(profiles) ? (profiles as AgentProfile[]) : [];
 }
 
-export function createCollaborationService(bridge: HostBridge | undefined): CollaborationService {
+export function createCollaborationService(bridge: ControlPort | undefined): CollaborationService {
   const call = async (method: string, params: Record<string, unknown>): Promise<unknown> => {
     if (bridge === undefined) {
       throw new Error('尚未连接到后台服务，暂时无法管理 Agent。');
@@ -22,10 +24,10 @@ export function createCollaborationService(bridge: HostBridge | undefined): Coll
   };
   return {
     async listAgents(workspaceId) {
-      return profilesOf(await call('agent.list', { workspaceId }));
+      return profilesOf(await call('team.agents.list', { workspaceId }));
     },
     async saveAgent(workspaceId, profile, avatar) {
-      await call('agent.save', {
+      await call('team.agents.save', {
         workspaceId,
         profile,
         ...(avatar === undefined ? {} : { avatar }),
@@ -33,11 +35,11 @@ export function createCollaborationService(bridge: HostBridge | undefined): Coll
       forgetWorkspaceAvatars(workspaceId);
     },
     async removeAgent(workspaceId, id) {
-      await call('agent.remove', { workspaceId, id });
+      await call('team.agents.remove', { workspaceId, id });
     },
     async probeRemote(workspaceId, agentCardUrl, bearerTokenEnv) {
       return recordOf(
-        await call('agent.remote.probe', {
+        await call('team.agents.probe', {
           workspaceId,
           agentCardUrl,
           ...(bearerTokenEnv === undefined ? {} : { bearerTokenEnv }),
@@ -60,7 +62,7 @@ export function createCollaborationService(bridge: HostBridge | undefined): Coll
       return config as TeamDraft;
     },
     async removeTeam(workspaceId, name) {
-      await call('summon.remove', { workspaceId, kind: 'team', id: name });
+      await call('team.remove', { workspaceId, id: name });
     },
   };
 }

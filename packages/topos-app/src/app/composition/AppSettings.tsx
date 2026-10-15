@@ -1,10 +1,6 @@
 import { Button } from 'antd';
-import {
-  AgentConversationSettings,
-  type ExternalAgentPort,
-} from '@/features/external-agent/index.js';
 import { X } from '@phosphor-icons/react';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { SecurityPort } from '@/features/security/model/index.js';
 import { SecurityCenter } from '@/features/security/index.js';
 import { AppModal } from '../../shared/ui/AppOverlay.js';
@@ -15,42 +11,34 @@ import type { ReplaySessionRef } from '@/features/diagnostics/index.js';
 import { DiagnosticsCenter, ProfileCenter } from '@/features/diagnostics/index.js';
 import type { RunRecord } from '@/features/diagnostics/model/index.js';
 import { type DoctorReport, type StatsOverview } from '@/features/diagnostics/model/index.js';
-import { MemoryCenter } from '@/features/memory/index.js';
-import { ChannelAssistants } from '@/features/connectors/index.js';
-import type { ConnectorPort } from '@/features/connectors/model/index.js';
-import type { AssistantProfile } from '@/features/connectors/index.js';
-import { type MemoryPort } from '@/features/memory/model/index.js';
 import { ModelCenter } from '@/features/models/index.js';
-import { DesktopPet } from '@/features/conversation/index.js';
-import {
-  AppShortcutSettings,
-  GeneralCenter,
-  PetCenter,
-  ThemeCenter,
-} from '@/features/preferences/index.js';
-import type {
-  ComposerSendShortcut,
-  InstalledDesktopPet,
-} from '@/features/preferences/model/index.js';
+import type { ModelPurposeOption } from '@/features/models/model/index.js';
+import { AppShortcutSettings, GeneralCenter } from '@/features/preferences/index.js';
+import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
 import { DEFAULT_APP_SHORTCUTS, type AppShortcuts } from '@/features/preferences/model/index.js';
 import {
   type ListedModel,
   type ListedModelChannel,
 } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
-import { type Appearance } from '@/shared/theme/appearance-types.js';
-import { DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
 import type { RunDetail, SessionReplay } from '@topos/core/observability';
-import { NATIVE_SKIN, type SkinManifest } from '../../shared/theme/skin.js';
 import nav from '../shell/nav-item.module.css';
 import styles from '@/app/composition/app-settings.module.css';
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
 import {
-  PANE_DESCRIPTIONS,
-  PANE_TITLES,
+  pluginSettingsPanesOf,
   settingsNavOf,
+  type PlatformSettingsPane,
+  type SettingsNavSection,
   type SettingsPane,
 } from '@/app/composition/settings-nav.js';
+import { useSettingsPane } from '@/app/composition/use-settings-pane.js';
+import {
+  PluginSettingsPane,
+  type PluginSettingsPlatform,
+} from '@/app/composition/PluginSettingsPane.js';
+import paneStyles from '@/app/composition/plugin-settings-pane.module.css';
+import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 
 /**
  * 诊断页那几格**可给可不给**的口子。
@@ -80,8 +68,6 @@ function ShortcutPane(props: {
 }
 
 function availablePanes(props: {
-  readonly externalAgents?: ExternalAgentPort | undefined;
-  readonly assistants?: ConnectorPort | undefined;
   readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   readonly archived?: ArchivedPort | undefined;
   readonly onSaveName?: ((displayName: string) => void) | undefined;
@@ -89,16 +75,10 @@ function availablePanes(props: {
   readonly onCheckDoctor?: (() => Promise<DoctorReport>) | undefined;
   readonly onInspectRun?:
     ((query: { sessionId: string; runId: string }) => Promise<RunDetail>) | undefined;
-  readonly memory?: MemoryPort | undefined;
   readonly security?: SecurityPort | undefined;
-  readonly desktopPetEnabled?: boolean | undefined;
-}): readonly SettingsPane[] {
+}): readonly PlatformSettingsPane[] {
   return [
-    ...(props.externalAgents ? (['agent-conversation'] as const) : []),
-    ...(props.assistants?.assistants === undefined ? [] : (['assistants'] as const)),
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
-    'appearance',
-    ...(props.desktopPetEnabled === false ? [] : (['pet'] as const)),
     'shortcuts',
     'model',
     ...(props.onLoadStats === undefined ? [] : (['profile'] as const)),
@@ -108,7 +88,6 @@ function availablePanes(props: {
      * `openspec/changes/topos-archived-tasks/design.md` 的 v2 裁决。
      */
     ...(props.archived === undefined ? [] : (['archived'] as const)),
-    ...(props.memory === undefined ? [] : (['memory'] as const)),
     ...(props.security === undefined ? [] : (['security'] as const)),
     ...(props.onCheckDoctor === undefined || props.onInspectRun === undefined
       ? []
@@ -123,32 +102,32 @@ function availablePanes(props: {
  * 哪一组"这件事在结构上说不出来，只能去比组标题的文案——而文案改一个字就该照旧通过。
  */
 function SettingsNav(props: {
-  readonly panes: readonly SettingsPane[];
+  readonly nav: readonly SettingsNavSection[];
   readonly current: SettingsPane;
   readonly onPick: (pane: SettingsPane) => void;
 }) {
   return (
     <>
-      {settingsNavOf(props.panes).map((group) => (
+      {props.nav.map((group) => (
         <Fragment key={group.id}>
           <div className={styles.navGroup} data-settings-group={group.id}>
             {group.title}
           </div>
-          {group.panes.map((item) => (
+          {group.items.map((item) => (
             <Button
-              key={item}
+              key={item.key}
               type="text"
               block
               className={nav.item ?? ''}
-              data-settings-pane={item}
+              data-settings-pane={item.key}
               data-settings-pane-group={group.id}
-              data-active={String(props.current === item)}
+              data-active={String(props.current === item.key)}
               onClick={() => {
-                props.onPick(item);
+                props.onPick(item.key);
               }}
             >
               <span className={styles.navItem}>
-                <strong>{PANE_TITLES[item]}</strong>
+                <strong>{item.title}</strong>
               </span>
             </Button>
           ))}
@@ -158,76 +137,10 @@ function SettingsNav(props: {
   );
 }
 
-/**
- * 外观那几格的缺省兜底。**抽成函数而不是在 JSX 里逐个 `??`**：那六个空值合并
- * 每一个都算一条分支，六条一加，`AppSettings` 的圈复杂度就顶破上限（实测 32 > 30）。
- *
- * 兜底本身是必要的：这几格在 `AppState` 上是必填的，但这个组件在用例里会被单独渲染、
- * 只喂它关心的那几格。
- */
-function appearanceFallbacks(props: {
-  font?: Appearance['font'];
-  typeSize?: Appearance['typeSize'];
-  monoFont?: Appearance['monoFont'];
-  codeSize?: Appearance['codeSize'];
-  motion?: Appearance['motion'];
-  fontSmoothing?: Appearance['fontSmoothing'];
-}): Omit<Appearance, 'skin'> {
-  return {
-    font: props.font ?? DEFAULT_APPEARANCE.font,
-    typeSize: props.typeSize ?? DEFAULT_APPEARANCE.typeSize,
-    monoFont: props.monoFont ?? DEFAULT_APPEARANCE.monoFont,
-    codeSize: props.codeSize ?? DEFAULT_APPEARANCE.codeSize,
-    motion: props.motion ?? DEFAULT_APPEARANCE.motion,
-    fontSmoothing: props.fontSmoothing ?? DEFAULT_APPEARANCE.fontSmoothing,
-  };
-}
-
-function petPane(
-  visible: boolean | undefined,
-  selectedPetId: string | undefined,
-  petScale: number | undefined,
-  petIndependent: boolean | undefined,
-  pets: readonly InstalledDesktopPet[] | undefined,
-  onSavePetIndependent: ((enabled: boolean) => Promise<void>) | undefined,
-  dispatch: (action: AppAction) => void,
-) {
-  return (
-    <PetCenter
-      visible={visible ?? true}
-      selectedPetId={selectedPetId ?? 'mai-senpai'}
-      scale={petScale ?? 1}
-      independent={petIndependent ?? false}
-      pets={pets ?? []}
-      renderPreview={(pet) => <DesktopPet phase="idle" preview pet={pet} scale={1} />}
-      {...(onSavePetIndependent === undefined ? {} : { onSaveIndependent: onSavePetIndependent })}
-      dispatch={dispatch}
-    />
-  );
-}
-
 export function AppSettings(props: {
-  externalAgents?: ExternalAgentPort | undefined;
-  initialPane?: 'assistants' | 'appearance' | 'pet' | 'model';
-  assistants?: ConnectorPort | undefined;
-  onOpenAssistant?: ((assistant: AssistantProfile) => void) | undefined;
-  scheme: AppState['scheme'];
-  font?: Appearance['font'];
-  typeSize?: Appearance['typeSize'];
-  monoFont?: Appearance['monoFont'];
-  codeSize?: Appearance['codeSize'];
-  motion?: Appearance['motion'];
-  fontSmoothing?: Appearance['fontSmoothing'];
-  petVisible?: boolean;
-  /** 桌宠插件停用时不贡献设置入口或面板。 */
-  desktopPetEnabled?: boolean;
-  selectedPetId?: string;
-  petScale?: number;
-  petIndependent?: boolean;
-  onSavePetIndependent?: ((enabled: boolean) => Promise<void>) | undefined;
-  pets?: readonly InstalledDesktopPet[];
-  skin?: SkinManifest;
-  skins?: readonly SkinManifest[];
+  initialPane?: 'user' | 'model';
+  /** 保留给通用设置容器的颜色方案；不再用于装配主题插件页。 */
+  scheme?: AppState['scheme'];
   dispatch: (action: AppAction) => void;
   appShortcuts?: AppShortcuts;
   onSaveAppShortcuts?: ((shortcuts: AppShortcuts) => void) | undefined;
@@ -237,6 +150,7 @@ export function AppSettings(props: {
   modelChannels?: readonly ListedModelChannel[];
   /** 这一刻在用的那个模型档案。**不给即不标**——猜一个"当前"比不标更糟。 */
   currentModelId?: string | null | undefined;
+  modelPurposeOptions?: readonly ModelPurposeOption[] | undefined;
   lastError?: string;
   onModelAction?: (method: string, params: Record<string, unknown>) => Promise<unknown>;
   /**
@@ -266,8 +180,6 @@ export function AppSettings(props: {
   /** 回放那一段挑得出来的会话，按宿主给的顺序。 */
   replaySessions?: readonly ReplaySessionRef[] | undefined;
   diagnosticsExtensions?: ReactNode;
-  /** 长期记忆的读取与编辑口子。不给即不摆一个无法读取内容的空页。 */
-  memory?: MemoryPort | undefined;
   /** 已归档任务那一格。**不给即不摆那一格**（`availablePanes`）。 */
   archived?: ArchivedPort | undefined;
   /** 归档页要它把工作区标识画成名字，也要它知道"当前工作区"是哪一个。 */
@@ -277,25 +189,26 @@ export function AppSettings(props: {
   security?: SecurityPort | undefined;
   /** 当前运行沙箱，用于在安全概览中明确展示实际边界。 */
   sandboxMode?: AppState['sandboxMode'] | undefined;
+  /** 插件目录：其中 `settingsPlacement: 'pane'` 的界面各占一格（U16）。不给即一格都没有。 */
+  pluginCatalog?: readonly PluginCatalogRow[] | undefined;
+  /** 插件那一格挂隔离界面要的平台口子。 */
+  pluginPlatform?: PluginSettingsPlatform | undefined;
 }) {
   const models = props.models ?? [];
-  const [pane, setPane] = useState<SettingsPane>(
-    () =>
-      (props.initialPane === 'pet' && props.desktopPetEnabled === false
-        ? 'appearance'
-        : props.initialPane) ??
-      (props.assistants?.assistants === undefined ? 'appearance' : 'assistants'),
-  );
   /*
    * **摆得出来的那几格**。少了这张表，导航按钮与右侧内容各判各的可用性，
    * 而判歪的那一次形态是：按钮在、点进去一片空白。
    */
-  const panes = availablePanes(props);
-  useEffect(() => {
-    if (props.desktopPetEnabled === false && pane === 'pet') {
-      setPane('appearance');
-    }
-  }, [pane, props.desktopPetEnabled]);
+  const navSections = settingsNavOf(
+    availablePanes(props),
+    pluginSettingsPanesOf(props.pluginCatalog ?? []),
+  );
+  const {
+    pane,
+    item: current,
+    notice,
+    pick,
+  } = useSettingsPane(props.initialPane ?? 'user', navSections);
   return (
     <AppModal
       open
@@ -353,7 +266,7 @@ export function AppSettings(props: {
            * 的名字，然后发现它下面直接跟着另一个组标题。
            */}
           <div className={styles.navDrag} data-tauri-drag-region />
-          <SettingsNav panes={panes} current={pane} onPick={setPane} />
+          <SettingsNav nav={navSections} current={pane} onPick={pick} />
         </aside>
         <section className={styles.body}>
           {/*
@@ -362,8 +275,8 @@ export function AppSettings(props: {
            */}
           <header className={styles.header} data-settings-header="true">
             <div className={styles.headerCopy}>
-              <strong>{PANE_TITLES[pane]}</strong>
-              <span>{PANE_DESCRIPTIONS[pane]}</span>
+              <strong>{current?.title}</strong>
+              <span>{current?.description}</span>
             </div>
             <Button
               type="text"
@@ -376,30 +289,6 @@ export function AppSettings(props: {
             />
           </header>
           <div className={styles.content} data-settings-scroll="true">
-            {pane === 'agent-conversation' && props.externalAgents ? (
-              <AgentConversationSettings port={props.externalAgents} />
-            ) : null}
-            {assistantPane(pane, props, models)}
-            {pane === 'appearance' ? (
-              <ThemeCenter
-                scheme={props.scheme}
-                {...appearanceFallbacks(props)}
-                skin={props.skin ?? NATIVE_SKIN}
-                skins={props.skins ?? []}
-                dispatch={props.dispatch}
-              />
-            ) : null}
-            {pane === 'pet' && props.desktopPetEnabled !== false
-              ? petPane(
-                  props.petVisible,
-                  props.selectedPetId,
-                  props.petScale,
-                  props.petIndependent,
-                  props.pets,
-                  props.onSavePetIndependent,
-                  props.dispatch,
-                )
-              : null}
             {pane === 'model' ? (
               <ModelCenter
                 models={models}
@@ -410,6 +299,7 @@ export function AppSettings(props: {
                 {...(props.onModelAction === undefined
                   ? {}
                   : { onModelAction: props.onModelAction })}
+                purposeOptions={props.modelPurposeOptions}
               />
             ) : null}
             <ShortcutPane
@@ -450,37 +340,25 @@ export function AppSettings(props: {
             ) : null}
             {archivedPane(pane, props)}
             {governancePane(pane, props)}
+            {current?.surface === undefined ? null : (
+              <PluginSettingsPane
+                key={current.key}
+                surface={current.surface}
+                platform={props.pluginPlatform ?? {}}
+                onDismiss={() => {
+                  props.dispatch({ type: 'close-settings' });
+                }}
+              />
+            )}
           </div>
+          {notice === undefined ? null : (
+            <div className={paneStyles.notice} role="status" data-settings-notice="true">
+              {notice}
+            </div>
+          )}
         </section>
       </div>
     </AppModal>
-  );
-}
-
-function assistantPane(
-  pane: SettingsPane,
-  props: Pick<Parameters<typeof AppSettings>[0], 'assistants' | 'dispatch' | 'onOpenAssistant'>,
-  models: readonly ListedModel[],
-) {
-  if (
-    pane !== 'assistants' ||
-    props.assistants?.assistants === undefined ||
-    props.onOpenAssistant === undefined
-  ) {
-    return null;
-  }
-  return (
-    <ChannelAssistants
-      port={props.assistants}
-      models={models}
-      entering
-      sessionId=""
-      onOpen={props.onOpenAssistant}
-      onWorkspaces={() => {
-        props.dispatch({ type: 'close-settings' });
-        props.dispatch({ type: 'route', route: 'launchpad' });
-      }}
-    />
   );
 }
 
@@ -508,14 +386,8 @@ function archivedPane(
 
 function governancePane(
   pane: SettingsPane,
-  props: Pick<
-    Parameters<typeof AppSettings>[0],
-    'memory' | 'security' | 'sandboxMode' | 'dispatch'
-  >,
+  props: Pick<Parameters<typeof AppSettings>[0], 'security' | 'sandboxMode' | 'dispatch'>,
 ) {
-  if (pane === 'memory' && props.memory !== undefined) {
-    return <MemoryCenter port={props.memory} />;
-  }
   if (pane !== 'security') {
     return null;
   }
@@ -525,7 +397,7 @@ function governancePane(
       sandboxMode={props.sandboxMode ?? 'workspace-write'}
       onOpenPlugins={() => {
         props.dispatch({ type: 'close-settings' });
-        props.dispatch({ type: 'route', route: 'connectors' });
+        props.dispatch({ type: 'route', route: 'plugins' });
       }}
     />
   );

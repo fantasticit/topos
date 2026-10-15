@@ -15,9 +15,7 @@ import { REPLAY_ENTRY_KINDS } from '@topos/core/observability';
 import { describe, expect, it } from 'vitest';
 
 import {
-  MEMORY_SCOPE_LABELS,
   REPLAY_ENTRY_LABELS,
-  SUBAGENT_STATUS_LABELS,
   TOOL_ERROR_LABELS,
   TOOL_OUTCOME_LABELS,
   TOOL_PENDING_LABEL,
@@ -54,7 +52,7 @@ describe('回放条目的措辞表', () => {
    * **没有一档漏出英文码。**
    *
    * 这一条正是上一轮返工的那件事：`?? kind` 那种兜底会让新增的一档悄悄把
-   * `subagent-report` 拼进中文句子里，而屏幕上那句话看着毫无破绽。判据不看具体
+   * 内部档位码拼进中文句子里，而屏幕上那句话看着毫无破绽。判据不看具体
    * 措辞，看的是「值里有没有拉丁字母」——码全是拉丁字母，中文一个都没有。
    */
   it('每一档都是中文，一个拉丁字母都不带', () => {
@@ -81,14 +79,9 @@ describe('回放条目的措辞表', () => {
   });
 
   /** 别的几张闭集表同一条规矩：漏一档，屏幕上就是一段空白或一个英文码。 */
-  it('作用域、结果、子代理状态、工具错误码四张表也全是中文', () => {
-    const values = [
-      ...Object.values(MEMORY_SCOPE_LABELS),
-      ...Object.values(TOOL_OUTCOME_LABELS),
-      ...Object.values(SUBAGENT_STATUS_LABELS),
-      ...Object.values(TOOL_ERROR_LABELS),
-    ];
-    expect(values.length).toBeGreaterThan(20);
+  it('结果、工具错误码两张表也全是中文', () => {
+    const values = [...Object.values(TOOL_OUTCOME_LABELS), ...Object.values(TOOL_ERROR_LABELS)];
+    expect(values.length).toBeGreaterThan(17);
     expect(values.filter((value) => value === '' || /[A-Za-z]/.test(value))).toEqual([]);
   });
 });
@@ -98,19 +91,9 @@ describe('一条条目摊成界面要的形状', () => {
   it('每一档都给得出中文档名，正文里不掺那个码', () => {
     const entries: readonly ReplayEntry[] = [
       { kind: 'system-prompt', seq: 1, text: 'x'.repeat(4_102) },
-      { kind: 'memory', seq: 2, scope: 'workspace', text: '记着这件事' },
-      { kind: 'work', seq: 3, text: '清单', workIds: ['w1', 'w2'] },
+      { kind: 'run-tools', seq: 2, tools: [] },
       userEntry('调研万科发展始末', 4),
       { kind: 'assistant', seq: 5, text: '我先查一下', toolCalls: [] },
-      { kind: 'compaction-summary', seq: 6, text: '摘要', replacesThroughSeq: 3 },
-      {
-        kind: 'subagent-report',
-        seq: 7,
-        text: '查完了',
-        subagentId: 'sa1',
-        status: 'completed',
-        expert: '研究员',
-      },
       { kind: 'notice', seq: 8, level: 'warn', message: '有点不对', code: 'some-code' },
       {
         kind: 'orphan-tool-result',
@@ -171,58 +154,6 @@ describe('一条条目摊成界面要的形状', () => {
     });
     expect(view.detail).toContain('summon.selected');
     expect(view.detail).not.toContain('extension');
-  });
-
-  it('记忆快照回放沿用渐进披露，只把记忆正文放进可展开内容', () => {
-    const first = '第一条实际采用的记忆';
-    const second = '第二条实际采用的记忆';
-    const entry: ReplayEntry = {
-      kind: 'other',
-      seq: 12,
-      eventType: 'extension',
-      extType: 'topos.memory.context',
-      extensionPayload: {
-        records: [{ text: first }, { text: second }],
-        truncated: true,
-        degraded: true,
-      },
-    };
-    const view = replayEntryViewOf(entry);
-    const body = replayEntryBodyOf(entry);
-    const withoutTruncation = replayEntryViewOf({
-      ...entry,
-      extensionPayload: { ...entry.extensionPayload, truncated: false },
-    });
-    const truncatedOnly = replayEntryViewOf({
-      ...entry,
-      extensionPayload: { ...entry.extensionPayload, degraded: false },
-    });
-    const normal = replayEntryViewOf({
-      ...entry,
-      extensionPayload: { ...entry.extensionPayload, truncated: false, degraded: false },
-    });
-
-    expect(view.label).not.toBe(REPLAY_ENTRY_LABELS.other);
-    expect(view.detail).toContain('2');
-    expect(view.detail).toBe(withoutTruncation.detail);
-    expect(truncatedOnly.detail).toBe(normal.detail);
-    expect(view.detail).not.toMatch(
-      /\b(?:m1|m2|workspace|user|model|lexical|always|embedding-timeout)\b/u,
-    );
-    expect(replayEntryHasBody(entry)).toBe(true);
-    expect(body?.text).toBe(`${first}\n\n${second}`);
-  });
-
-  it('旧版记忆注入在产品回放中明确标为仅供历史核对', () => {
-    const view = replayEntryViewOf({
-      kind: 'memory',
-      seq: 8,
-      scope: 'user',
-      source: 'model',
-      text: '旧版记忆正文',
-    });
-
-    expect(view.contextEffect).toBe('historical-only');
   });
 
   /** 没有信封的那些（`session.started` 一类）一个字没变：仍然原样印事件类型。 */
@@ -366,5 +297,46 @@ describe('长入参：截了就要承认截过', () => {
   /** 一个入参都没带的调用**没有可展开的东西**：给一个空折叠区只是碍事。 */
   it('没带入参时整个给不出来', () => {
     expect(toolInputViewOf({ callId: 'c1', name: 'Read', seq: 2 })).toBeUndefined();
+  });
+});
+
+describe('presented 条目（G2 / U5）', () => {
+  const entry = (display: Extract<ReplayEntry, { kind: 'presented' }>['display']): ReplayEntry => ({
+    seq: 7,
+    kind: 'presented',
+    eventType: 'extension',
+    extType: 'plugin.p_eA.card',
+    owner: 'p_eA',
+    display,
+  });
+
+  it('标签取描述的 tag，说明一行取标题 · 摘要 · 状态，正文只取文本块', () => {
+    const presented = entry({
+      title: '合成卡片',
+      tag: '合成',
+      summary: '三项',
+      state: '完成',
+      blocks: [
+        { kind: 'text', text: '第一段' },
+        { kind: 'fields', fields: [{ key: 'k', value: 'v' }] },
+        { kind: 'text', text: '第二段' },
+      ],
+    });
+
+    expect(replayEntryViewOf(presented)).toMatchObject({
+      kind: 'presented',
+      label: '合成',
+      detail: '合成卡片 · 三项 · 完成',
+    });
+    expect(replayEntryHasBody(presented)).toBe(true);
+    expect(replayEntryBodyOf(presented)?.text).toBe('第一段\n\n第二段');
+  });
+
+  it('没有 tag 时退回这一档的通用标签；没有文本块就没有展开区', () => {
+    const presented = entry({ title: '合成卡片' });
+
+    expect(replayEntryViewOf(presented).label).toBe(REPLAY_ENTRY_LABELS.presented);
+    expect(replayEntryHasBody(presented)).toBe(false);
+    expect(replayEntryBodyOf(presented)).toBeUndefined();
   });
 });

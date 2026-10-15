@@ -1,0 +1,72 @@
+:root {
+  color-scheme: light dark;
+  font-family: var(--font-sans, Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif);
+  --background: 240 6% 95%;
+  --foreground: 240 6% 11%;
+  --card: 0 0% 100%;
+  --surface-content: hsl(var(--card));
+  --muted: 240 5% 92%;
+  --border: 240 6% 88%;
+  --danger: 0 72% 48%;
+  --tone-slate: 215 14% 46%;
+  --tone-blue: 211 100% 44%;
+  --tone-green: 151 55% 40%;
+  --tone-violet: 264 58% 54%;
+  --tone-amber: 35 92% 42%;
+  --radius-control: 8px;
+  --radius-chip: 6px;
+  --control-h-sm: 28px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --shadow-sm: 0 1px 2px hsl(240 6% 11% / 0.08);
+  --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+}
+
+:root[data-scheme='dark'] {
+  --background: 240 6% 9%;
+  --foreground: 240 6% 96%;
+  --card: 240 5% 13%;
+  --muted: 240 5% 20%;
+  --border: 240 5% 24%;
+  --tone-slate: 215 15% 68%;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme]) {
+    --background: 240 6% 9%;
+    --foreground: 240 6% 96%;
+    --card: 240 5% 13%;
+    --muted: 240 5% 20%;
+    --border: 240 5% 24%;
+    --tone-slate: 215 15% 68%;
+  }
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: hsl(var(--card));
+}
+
+[data-plugin-surface-root] {
+  background: transparent;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+#root[data-surface-state='failed'] {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: hsl(var(--foreground) / 0.68);
+  font-size: var(--fs-sm);
+  text-align: center;
+}

@@ -22,6 +22,20 @@ const GIT_REPOSITORY_ENVIRONMENT = [
 const normalized = (file) => file.replaceAll('\\', '/').replace(/^\.\//, '');
 const sorted = (values) => [...values].sort((left, right) => left.localeCompare(right));
 
+/**
+ * **原地**剥掉当前进程里 hook 导出的 Git 仓库环境。
+ *
+ * pre-push 在钩子里运行，`GIT_DIR` 等指向主仓库；它随后拉起的构建与测试子进程会继承这份环境，
+ * 任何在测试里建合成仓库的 `git init` / `git config` 都会落到主仓库上（实测把主仓库改成
+ * `core.bare=true`）。门禁入口一开始就调用它，子进程从此只拿到干净环境。
+ */
+export function scrubGitRepositoryEnvironment(environment) {
+  for (const name of GIT_REPOSITORY_ENVIRONMENT) {
+    delete environment[name];
+  }
+  return environment;
+}
+
 /** 在指定目录发现 Git 仓库，不能沿用调用方 hook 指向的仓库与索引。 */
 export function withoutGitRepositoryEnvironment(environment) {
   const clean = { ...environment };

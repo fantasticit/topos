@@ -1,8 +1,8 @@
 /**
  * **界面那一侧的 RPC 适配层：方法名与参数形状。**
  *
- * 这层看着薄，但它是接线的唯一真相，而真相里有几处对不上直觉——比如"删掉一支小队"
- * 走的是 `summon.remove`（带 `kind`），不是 `team.remove`。拼错一个字的后果是一次
+ * 这层看着薄，但它是接线的唯一真相：Agent 与小队操作都走团队插件自己的 control，
+ * 不再借用宿主的 `summon.remove`。拼错一个字的后果是一次
  * 静默的失败：界面把请求发出去了，宿主那边没有这个方法。
  *
  * 另外两件事也只有这里说得清：宿主还没连上时报的是**一句人话**而不是解引用
@@ -29,13 +29,12 @@ describe('协作服务的 RPC 接线', () => {
     await service.removeTeam('w1', 'delivery');
 
     expect(call.mock.calls).toEqual([
-      ['agent.list', { workspaceId: 'w1' }],
-      ['agent.save', { workspaceId: 'w1', profile: { id: 'a1' } }],
-      ['agent.remove', { workspaceId: 'w1', id: 'a1' }],
+      ['team.agents.list', { workspaceId: 'w1' }],
+      ['team.agents.save', { workspaceId: 'w1', profile: { id: 'a1' } }],
+      ['team.agents.remove', { workspaceId: 'w1', id: 'a1' }],
       ['team.save', { workspaceId: 'w1', config: { name: 'delivery' } }],
       ['team.read', { workspaceId: 'w1', name: 'delivery' }],
-      // 删小队走的是通用的召唤物移除口，带 `kind`——不是 `team.remove`。
-      ['summon.remove', { workspaceId: 'w1', kind: 'team', id: 'delivery' }],
+      ['team.remove', { workspaceId: 'w1', id: 'delivery' }],
     ]);
   });
 

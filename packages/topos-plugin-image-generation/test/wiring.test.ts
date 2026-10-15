@@ -12,46 +12,66 @@
  * 没给就没有——以及那个键**必须来自常量**：抄错一个字的后果同样是整块安静地不装。
  */
 import { describe, expect, it } from 'vitest';
+import type { PluginResolvedModelBinding } from '@topos/plugin-node-api';
 
 import {
   IMAGE_GENERATION_CONFIG_KEY,
   IMAGE_GENERATION_MODEL_SLOT,
-  imageGenerationConfigOf,
   imageGenerationToolExtension,
 } from '@/runtime.js';
-import { IMAGE_GENERATION_TOOL_NAME, type ImageGenerationPort } from '@/types.js';
+import { IMAGE_GENERATION_TOOL_NAME } from '@/types.js';
 
-const PORT: ImageGenerationPort = {
-  generate: async () => ({
-    bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
-    mediaType: 'image/png',
-  }),
-};
-
-function namesOf(config: unknown): readonly string[] {
-  return imageGenerationToolExtension()({ config } as never).map((tool) => tool.name);
+function toolsOf(binding: PluginResolvedModelBinding | undefined, config: unknown = {}) {
+  return imageGenerationToolExtension(binding)({
+    config,
+    run: { signal: new AbortController().signal },
+  } as never);
 }
 
+function namesOf(binding: PluginResolvedModelBinding | undefined, config: unknown = {}) {
+  return toolsOf(binding, config).map((tool) => tool.name);
+}
+
+const BINDING: PluginResolvedModelBinding = {
+  profile: {
+    id: 'image-model',
+    channelId: 'channel-1',
+    displayName: 'Image model',
+    baseUrl: 'http://127.0.0.1:4010/v1',
+    remoteModelId: 'image-model',
+    auth: 'bearer',
+    purpose: 'image-generation',
+    fillUsage: [],
+    inputModalities: ['text'],
+    outputModalities: ['image'],
+    defaults: { purpose: 'image-generation' },
+  },
+  apiKey: 'secret',
+};
+
 describe('装不装那件工具', () => {
-  it('给了本包那份配置就装 image_generate', () => {
-    expect(namesOf({ extensions: { [IMAGE_GENERATION_CONFIG_KEY]: { port: PORT } } })).toEqual([
-      IMAGE_GENERATION_TOOL_NAME,
-    ]);
+  it('只凭平台通用模型绑定资源自行装配，不要求宿主注入本插件端口', () => {
+    const tools = toolsOf(BINDING);
+    expect(tools.map((tool) => tool.name)).toEqual([IMAGE_GENERATION_TOOL_NAME]);
+    expect(tools[0]?.uiPresentation).toEqual({
+      title: '生成图像',
+      tone: 'violet',
+      icon: 'image',
+    });
   });
 
-  it('没给即一件都不装——装一条问了必然失败的路比没有更糟', () => {
-    expect(namesOf({})).toEqual([]);
-    expect(namesOf({ extensions: {} })).toEqual([]);
+  it('平台资源里没有本插件声明的绑定时不装工具', () => {
+    expect(namesOf(undefined)).toEqual([]);
   });
 
-  it('取配置：没给即 undefined', () => {
-    expect(imageGenerationConfigOf({})).toBeUndefined();
-    expect(imageGenerationConfigOf({ extensions: {} })).toBeUndefined();
-  });
-
-  it('配置键抄错一个字的后果是整块安静不装——所以它必须是常量', () => {
-    expect(namesOf({ extensions: { 'topos.image-generationn': { port: PORT } } })).toEqual([]);
-    expect(IMAGE_GENERATION_CONFIG_KEY).toBe('topos.image-generation');
+  it('共享配置口袋里放着可解析的东西也不能再给本插件装工具', () => {
+    expect(
+      namesOf(undefined, {
+        extensions: {
+          'topos.platform.model-bindings': { resolve: () => BINDING },
+        },
+      }),
+    ).toEqual([]);
   });
 });
 

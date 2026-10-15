@@ -1,6 +1,124 @@
 {
   "name": "@topos/plugin-work",
   "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "work",
+      "title": "工作项",
+      "description": "管理可恢复的工作项树、后台执行与依赖约束。",
+      "icon": {
+        "kind": "symbol",
+        "name": "list-checks"
+      },
+      "defaultEnabled": true,
+      "dependencies": [],
+      "requires": [],
+      "environmentKey": "TOPOS_WORK",
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "work_create",
+          "title": "任务列表",
+          "icon": {
+            "kind": "symbol",
+            "name": "list-checks"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "title"
+              ]
+            }
+          }
+        },
+        {
+          "id": "work_update",
+          "title": "任务列表",
+          "icon": {
+            "kind": "symbol",
+            "name": "list-checks"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
+        },
+        {
+          "id": "work_query",
+          "title": "任务列表",
+          "icon": {
+            "kind": "symbol",
+            "name": "list-checks"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
+        },
+        {
+          "id": "work_waive",
+          "title": "任务列表",
+          "icon": {
+            "kind": "symbol",
+            "name": "list-checks"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
+        }
+      ],
+      "prompts": [
+        {
+          "id": "work"
+        },
+        {
+          "id": "work-approval"
+        }
+      ],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [
+        {
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi13b3Jr.injected"
+        }
+      ],
+      "interceptors": [
+        {
+          "id": "work-injection"
+        },
+        {
+          "id": "work-agent-extension"
+        }
+      ],
+      "runs": [
+        {
+          "id": "work-runtime"
+        }
+      ],
+      "backgroundServices": [],
+      "providedSlots": [
+        {
+          "id": "@topos/plugin-work.executors"
+        }
+      ],
+      "consumedSlots": []
+    }
+  },
   "description": "Topos 工作项树：一棵树（不是三套机制）——不变量、两条流的持久化、视图注入、后台作业、执行体注册表与四件套工具",
   "type": "module",
   "main": "./dist/index.js",
@@ -10,9 +128,17 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "import": "./dist/plugin.js"
+    },
     "./node": {
       "types": "./dist/node/index.d.ts",
       "import": "./dist/node/index.js"
+    },
+    "./wire": {
+      "types": "./dist/wire/index.d.ts",
+      "import": "./dist/wire/index.js"
     },
     "./package.json": "./package.json"
   },
@@ -23,10 +149,7 @@
   "engines": {
     "node": ">=22"
   },
-  "sideEffects": [
-    "./dist/register.js",
-    "./dist/index.js"
-  ],
+  "sideEffects": false,
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
@@ -37,7 +160,9 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/core": "workspace:*"
+    "@topos/core": "workspace:*",
+    "@topos/plugin-contract": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -48,5 +173,12 @@
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
     "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-contract",
+      "@topos/plugin-node-api"
+    ]
   }
 }

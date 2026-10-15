@@ -1,7 +1,7 @@
 ---
 id: automation
 order: 58
-when: automation
+when: plugin.topos_plugin_automation
 ---
 
 ## 定时任务

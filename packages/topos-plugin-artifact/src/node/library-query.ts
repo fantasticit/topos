@@ -1,0 +1,273 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+import { ControlError, requiredString } from '@topos/core/plugin-control';
+import type { PluginControlContext } from '@topos/plugin-node-api';
+
+import { DEFAULT_OUTPUT_DIRNAME } from '../artifact/index.js';
+import { isArtifactKind, type Artifact } from '../artifact/types.js';
+import { createArtifactLibrary, type ArtifactLibrary } from '../library/library.js';
+import { artifactLibraryDirOf } from '../library/paths.js';
+import type { ArtifactEntry } from '../library/records.js';
+import type { ArtifactQuery } from '../library/search.js';
+import { explainLookup } from '../library/tombstone.js';
+import { searchUserArtifacts, type UserArtifactEntry } from '../user-library.js';
+
+export interface ArtifactRow {
+  readonly delivered?: boolean;
+  readonly canDeleteFile?: false;
+  readonly id: string;
+  readonly name: string;
+  readonly kind: Artifact['kind'];
+  readonly status: ArtifactEntry['status'];
+  readonly bytes: number;
+  readonly createdAt: number;
+  readonly mediaType: string;
+  readonly sessionId: string;
+  readonly runId: string;
+  readonly digest: string;
+}
+
+export interface LibraryPage<T> {
+  readonly items: readonly T[];
+  readonly total: number;
+}
+
+function optionalString(params: Record<string, unknown>, field: string): string | undefined {
+  const value = params[field];
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new ControlError('INVALID_PARAMS', `${field} 必须是非空字符串。`, {
+      rpcCode: -32602,
+    });
+  }
+  return value;
+}
+
+function optionalCount(params: Record<string, unknown>, field: string): number | undefined {
+  const value = params[field];
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+    throw new ControlError('INVALID_PARAMS', `${field} 必须是正整数。`, { rpcCode: -32602 });
+  }
+  return value;
+}
+
+function requireRuntime(context: PluginControlContext) {
+  if (context.runtime === undefined || context.userId === undefined) {
+    throw new ControlError(
+      'ARTIFACT_PLATFORM_UNAVAILABLE',
+      '当前宿主未提供产物存储能力，无法访问资料库。',
+    );
+  }
+  return { runtime: context.runtime, userId: context.userId };
+}
+
+export function workspaceIdOf(
+  context: PluginControlContext,
+  params: Record<string, unknown>,
+): string {
+  const workspaceId = optionalString(params, 'workspaceId') ?? context.workspaceId;
+  if (workspaceId === undefined) {
+    throw new ControlError(
+      'NO_WORKSPACE',
+      '尚未选择工作区，无法继续。请在左侧的「工作区」中选择一个，或点击该栏右侧的加号新建一个。',
+    );
+  }
+  return workspaceId;
+}
+
+export function libraryForControl(
+  context: PluginControlContext,
+  workspaceId: string,
+): ArtifactLibrary {
+  const { runtime, userId } = requireRuntime(context);
+  const paths = runtime.layout.workspace(userId, workspaceId);
+  return createArtifactLibrary({
+    workspaceId,
+    index: runtime.storage.createEventStore(artifactLibraryDirOf(paths.dir)),
+    blobs: runtime.blobs,
+  });
+}
+
+export function deliveredPathOf(workspaceRoot: string, artifact: Artifact): string | undefined {
+  if (artifact.origin.sourcePath !== undefined) {
+    return path.isAbsolute(artifact.origin.sourcePath) ? artifact.origin.sourcePath : undefined;
+  }
+  if (!['output-dir', 'publish'].includes(artifact.origin.via) || artifact.name === '') {
+    return undefined;
+  }
+  const outputRoot = path.join(workspaceRoot, DEFAULT_OUTPUT_DIRNAME);
+  const target = path.resolve(outputRoot, artifact.name);
+  return target.startsWith(`${outputRoot}${path.sep}`) ? target : undefined;
+}
+
+export function artifactRowOf(entry: ArtifactEntry, workspaceRoot?: string): ArtifactRow {
+  const target =
+    workspaceRoot === undefined ? undefined : deliveredPathOf(workspaceRoot, entry.artifact);
+  const delivered = target === undefined ? undefined : existsSync(target);
+  return {
+    ...(delivered === undefined ? {} : { delivered }),
+    ...(entry.artifact.origin.sourcePath === undefined ? {} : { canDeleteFile: false }),
+    id: entry.artifact.id,
+    name: entry.artifact.name,
+    kind: entry.artifact.kind,
+    status: entry.status,
+    bytes: entry.artifact.bytes,
+    createdAt: entry.artifact.createdAt,
+    mediaType: entry.artifact.mediaType,
+    sessionId: entry.artifact.origin.sessionId,
+    runId: entry.artifact.origin.runId,
+    digest: entry.artifact.digest,
+  };
+}
+
+function listable<T extends { readonly delivered?: boolean }>(rows: readonly T[]): T[] {
+  return rows.filter((row) => row.delivered !== false);
+}
+
+export function artifactQueryOf(params: Record<string, unknown>): ArtifactQuery | undefined {
+  const kind = optionalString(params, 'kind');
+  if (kind !== undefined && !isArtifactKind(kind)) {
+    throw new ControlError('INVALID_PARAMS', 'kind 不是合法产物类型。', { rpcCode: -32602 });
+  }
+  const sessionId = optionalString(params, 'sessionId');
+  const limit = optionalCount(params, 'limit');
+  return kind === undefined && sessionId === undefined && limit === undefined
+    ? undefined
+    : {
+        ...(kind === undefined ? {} : { kind }),
+        ...(sessionId === undefined ? {} : { sessionId }),
+        ...(limit === undefined ? {} : { limit }),
+      };
+}
+
+export function searchQueryOf(query: ArtifactQuery | undefined): ArtifactQuery | undefined {
+  if (query?.limit === undefined) {
+    return query;
+  }
+  const rest: ArtifactQuery = {
+    ...(query.kind === undefined ? {} : { kind: query.kind }),
+    ...(query.sessionId === undefined ? {} : { sessionId: query.sessionId }),
+  };
+  return Object.keys(rest).length === 0 ? undefined : rest;
+}
+
+export function libraryPageOf<T extends { readonly createdAt: number }>(
+  rows: readonly T[],
+  limit: number | undefined,
+): LibraryPage<T> {
+  if (limit === undefined) {
+    return { items: rows, total: rows.length };
+  }
+  return {
+    items: [...rows].sort((a, b) => b.createdAt - a.createdAt).slice(0, limit),
+    total: rows.length,
+  };
+}
+
+export async function searchLibrary(
+  context: PluginControlContext,
+  workspaceId: string,
+): Promise<ArtifactRow[]> {
+  const root = await requireWorkspace(context).rootOf(workspaceId);
+  return listable(
+    (await libraryForControl(context, workspaceId).search()).map((entry) =>
+      artifactRowOf(entry, root),
+    ),
+  );
+}
+
+export async function searchAllLibraries(
+  context: PluginControlContext,
+  query: ArtifactQuery | undefined,
+): Promise<LibraryPage<ArtifactRow & { readonly workspaceId: string }>> {
+  const { runtime, userId } = requireRuntime(context);
+  const workspace = requireWorkspace(context);
+  const entries = await searchUserArtifacts(runtime, userId, searchQueryOf(query));
+  const roots = new Map<string, string | undefined>();
+  for (const workspaceId of new Set(entries.map((entry) => entry.workspaceId))) {
+    roots.set(workspaceId, await workspace.rootOf(workspaceId).catch(() => undefined));
+  }
+  const rows = listable(
+    entries.map((entry: UserArtifactEntry) => ({
+      ...artifactRowOf(entry, roots.get(entry.workspaceId)),
+      workspaceId: entry.workspaceId,
+    })),
+  );
+  return libraryPageOf(rows, query?.limit);
+}
+
+export function requireWorkspace(context: PluginControlContext) {
+  if (context.workspace === undefined) {
+    throw new ControlError(
+      'ARTIFACT_PLATFORM_UNAVAILABLE',
+      '当前宿主未提供工作区访问能力，无法访问资料库。',
+    );
+  }
+  return context.workspace;
+}
+
+export async function explainArtifact(library: ArtifactLibrary, id: string) {
+  const lookup = await library.get(id);
+  return { lookup, explanation: explainLookup(lookup) };
+}
+
+export async function lookupAvailableArtifact(library: ArtifactLibrary, id: string) {
+  const lookup = await library.get(id);
+  if (lookup.kind === 'missing') {
+    throw new ControlError(
+      'LIBRARY_MISSING',
+      '资料库中没有这件产物，它可能从未生成或已被删除。请在「资料库」中确认后重试。',
+      { rpcCode: -32004 },
+    );
+  }
+  if (lookup.kind === 'cleaned') {
+    throw new ControlError(
+      'LIBRARY_CLEANED',
+      '这件产物的内容已被清理，无法取回；「资料库」中仅保留它的记录。请重新生成一次。',
+      { rpcCode: -32005 },
+    );
+  }
+  return lookup;
+}
+
+export async function retrieveArtifact(
+  context: PluginControlContext,
+  library: ArtifactLibrary,
+  id: string,
+  usePreview = true,
+) {
+  const lookup = await lookupAvailableArtifact(library, id);
+  const runtime = requireRuntime(context).runtime;
+  if (usePreview) {
+    const preview = await runtime.preview?.preview(lookup.entry.artifact);
+    const resource = preview?.preview?.resource;
+    if (resource !== undefined) {
+      try {
+        const bytes = await runtime.blobs.get(resource.locator);
+        return {
+          name: lookup.entry.artifact.name,
+          bytes: Buffer.from(bytes).toString('base64'),
+          mediaType: resource.mediaType,
+        };
+      } catch {
+        // 可选派生缓存损坏时回退到原件。
+      }
+    }
+  }
+  const bytes = await library.fetch(id);
+  return {
+    name: lookup.entry.artifact.name,
+    bytes: Buffer.from(bytes).toString('base64'),
+    mediaType: lookup.entry.artifact.mediaType,
+  };
+}
+
+export function requiredId(params: Record<string, unknown>): string {
+  return requiredString(params, 'id');
+}

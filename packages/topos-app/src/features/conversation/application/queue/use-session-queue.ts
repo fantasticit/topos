@@ -2,7 +2,7 @@ import type { ConversationService } from '@/features/conversation/model/conversa
 /**
  * **把排队条接到宿主上**：当前会话排着什么、以及对它的四种操作。
  *
- * 做成一个 port 而不是往每一层加五个 props，与 `SummonPort` / `TeamPicker` 同一模式：
+ * 做成一个 port 而不是往每一层加五个 props，与 `SummonPort` 同一模式：
  * `App → AppShell → ComposerDock → ComposerQueue` 这条链上每一层只多认识一个名字。
  *
  * **没连上后台服务、或者还没有当前会话时返回 `undefined`**，那一档 `ComposerQueue`
@@ -97,7 +97,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
   'already-dispatched':
     '这一项刚刚开始执行，已经改不动了。它会照原样跑完；如果不想要这次结果，请在它跑起来之后按停止。',
   preapproved:
-    '这一项来自定时任务，带着预先批准的执行权限，内容不能在这里改写。需要调整请到「自动化」页修改那条任务。',
+    '这一项来自无人值守能力，带着预先批准的执行权限，内容不能在这里改写。需要调整请打开创建它的插件页面。',
   'not-found': '这一项已经不在队列里了，可能刚被执行或撤下。列表会在后台服务下一次推送时自动更新。',
   'another-item-editing': '已有另一项正在输入框中编辑。请先保存或取消当前修改，再编辑这一项。',
 };

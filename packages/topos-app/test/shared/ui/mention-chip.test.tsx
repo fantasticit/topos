@@ -9,8 +9,8 @@ afterEach(() => {
 
 describe('MentionChip', () => {
   it('kind 与 id 落在 data 属性上', () => {
-    render(<MentionChip mention={{ kind: 'skill', id: 'research', label: 'research' }} />);
-    const node = document.querySelector('[data-mention-kind="skill"]');
-    expect(node?.getAttribute('data-mention-id')).toBe('research');
+    render(<MentionChip mention={{ kind: 'expert', id: 'researcher', label: 'researcher' }} />);
+    const node = document.querySelector('[data-mention-kind="expert"]');
+    expect(node?.getAttribute('data-mention-id')).toBe('researcher');
   });
 });

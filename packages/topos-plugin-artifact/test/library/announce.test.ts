@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { announcePublications } from '@/library';
 import { createPreviewSeam, createTextExcerptProvider } from '@core/preview/index';
-import type { ArtifactPublishedEvent, ArtifactSupersededEvent } from '@core/protocol/events';
+import type { UnknownAgentEvent } from '@core/protocol/events';
+
+import { artifactFrameOf, type ArtifactView } from '@/artifact/view';
 
 import { bytesOf, makeLibraryFixture, originOf, type LibraryFixture } from '../artifact/support';
 
@@ -24,7 +26,16 @@ afterEach(() => {
   fixture = undefined;
 });
 
-type Announced = ArtifactPublishedEvent | ArtifactSupersededEvent;
+type Announced = UnknownAgentEvent;
+
+/** 认回一条发布帧里的视图；认不出即用例失败。 */
+function publishedOf(event: Announced | undefined): ArtifactView {
+  const frame = event === undefined ? undefined : artifactFrameOf(event);
+  if (frame?.kind !== 'published') {
+    throw new Error('不是发布帧');
+  }
+  return frame.artifact;
+}
 
 interface Harness {
   readonly events: Announced[];
@@ -48,7 +59,7 @@ function harness(current: LibraryFixture, withPreview: boolean): Harness {
 }
 
 describe('发布即宣告', () => {
-  it('发布一件产物就发出一条 artifact.published，视图里是元数据而非内容', async () => {
+  it('发布一件产物就发出一条发布帧，视图里是元数据而非内容', async () => {
     fixture = makeLibraryFixture('announce-publish');
     const { events, library } = harness(fixture, false);
 
@@ -60,9 +71,7 @@ describe('发布即宣告', () => {
     });
 
     expect(events).toHaveLength(1);
-    const published = events[0] as ArtifactPublishedEvent;
-    expect(published.type).toBe('artifact.published');
-    expect(published.artifact).toMatchObject({
+    expect(publishedOf(events[0])).toMatchObject({
       id: artifact.id,
       name: 'report.md',
       bytes: artifact.bytes,
@@ -94,9 +103,8 @@ describe('发布即宣告', () => {
       origin: originOf({ sessionId: 'sess-secret', runId: 'run-1', tool: 'artifact_publish' }),
     });
 
-    const published = events[0] as ArtifactPublishedEvent;
-    expect(published.artifact.origin).toEqual({ runId: 'run-1', tool: 'artifact_publish' });
-    expect(JSON.stringify(published)).not.toContain('sess-secret');
+    expect(publishedOf(events[0]).origin).toEqual({ runId: 'run-1', tool: 'artifact_publish' });
+    expect(JSON.stringify(events[0])).not.toContain('sess-secret');
   });
 
   it('声明了取代关系时，先发布后取代——接收方得先认识新的那一件', async () => {
@@ -115,12 +123,16 @@ describe('发布即宣告', () => {
       supersedes: first.id,
     });
 
-    expect(events.map((event) => event.type)).toEqual([
-      'artifact.published',
-      'artifact.published',
-      'artifact.superseded',
+    expect(events.map((event) => artifactFrameOf(event)?.kind)).toEqual([
+      'published',
+      'published',
+      'superseded',
     ]);
-    expect(events[2]).toEqual({ type: 'artifact.superseded', id: first.id, by: second.id });
+    expect(artifactFrameOf(events[2]!)).toEqual({
+      kind: 'superseded',
+      id: first.id,
+      by: second.id,
+    });
   });
 
   it('没有取代关系就不发取代事件——版本链是声明的，不是推断的', async () => {
@@ -130,7 +142,7 @@ describe('发布即宣告', () => {
     await library.publish({ content: bytesOf('v1'), name: 'a.txt', origin: originOf() });
     await library.publish({ content: bytesOf('v2'), name: 'a.txt', origin: originOf() });
 
-    expect(events.every((event) => event.type === 'artifact.published')).toBe(true);
+    expect(events.every((event) => artifactFrameOf(event)?.kind === 'published')).toBe(true);
   });
 
   it('接了预览接缝时，摘要随事件一起上线', async () => {
@@ -143,7 +155,7 @@ describe('发布即宣告', () => {
       origin: originOf(),
     });
 
-    expect((events[0] as ArtifactPublishedEvent).artifact.preview).toEqual({
+    expect(publishedOf(events[0]).preview).toEqual({
       excerpt: '第一行\n第二行',
     });
   });
@@ -159,7 +171,7 @@ describe('发布即宣告', () => {
     });
 
     expect(artifact.name).toBe('note.txt');
-    expect((events[0] as ArtifactPublishedEvent).artifact.preview).toBeUndefined();
+    expect(publishedOf(events[0]).preview).toBeUndefined();
   });
 
   it('装饰器不吞掉资料库其余能力：检索、取回、墓碑都还在同一个对象上', async () => {

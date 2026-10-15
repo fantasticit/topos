@@ -24,9 +24,17 @@ const SCOPES: readonly { readonly id: PaletteScope; readonly label: string }[] =
   { id: 'all', label: '全部' },
   { id: 'task', label: '任务' },
   { id: 'command', label: '命令' },
-  { id: 'file', label: '我的文件' },
   { id: 'workspace', label: '工作区' },
 ];
+
+/** 文件那一格的胶囊排在「命令」之后、「工作区」之前；没有文件来源就不摆。 */
+function scopesOf(filesTitle: string | undefined) {
+  if (filesTitle === undefined) {
+    return SCOPES;
+  }
+  const file = { id: 'file' as const, label: filesTitle };
+  return [...SCOPES.slice(0, 3), file, ...SCOPES.slice(3)];
+}
 
 export interface CommandPaletteProps {
   readonly open: boolean;
@@ -35,6 +43,12 @@ export interface CommandPaletteProps {
   readonly sessions: readonly UiSession[];
   readonly workspaces: readonly ListedWorkspace[];
   readonly files: readonly PaletteFile[];
+  /** 文件那一档的标题；不给即没有文件来源，那一组与胶囊都不出现。 */
+  readonly filesTitle?: string | undefined;
+  /** 插件声明进侧栏一级的界面，「前往」组按侧栏顺序列出。 */
+  readonly primaryRoutes?:
+    | readonly { readonly id: string; readonly title: string; readonly icon?: string | undefined }[]
+    | undefined;
   readonly busy: boolean;
   readonly currentSessionId?: string | undefined;
   readonly scheme: 'light' | 'dark';
@@ -102,11 +116,19 @@ export function CommandPalette(props: CommandPaletteProps) {
   const present = presence.present;
   const { shortcuts, busy, currentSessionId, scheme, workspaceId, sessions, workspaces, files } =
     props;
+  const filesTitle = props.filesTitle;
+  const primaryRoutes = props.primaryRoutes;
   const { groups, extras, counts } = useMemo(() => {
     if (!present) {
       return CLOSED_VIEW;
     }
-    const commands = paletteCommands({ shortcuts, busy, currentSessionId, scheme });
+    const commands = paletteCommands({
+      shortcuts,
+      busy,
+      currentSessionId,
+      scheme,
+      primaryRoutes,
+    });
     const input: PaletteInput = {
       query,
       scope,
@@ -115,6 +137,7 @@ export function CommandPalette(props: CommandPaletteProps) {
       sessions,
       workspaces,
       files,
+      filesTitle,
       commands,
     };
     return paletteViewOf(input);
@@ -131,6 +154,8 @@ export function CommandPalette(props: CommandPaletteProps) {
     sessions,
     workspaces,
     files,
+    filesTitle,
+    primaryRoutes,
   ]);
   /*
    * **"一条都没找到"不等于结果为空**：命令组里永远还有一条"以这句话开始新任务"。
@@ -406,7 +431,7 @@ export function CommandPalette(props: CommandPaletteProps) {
         </div>
 
         <div className={styles.scopes}>
-          {SCOPES.map((one) => (
+          {scopesOf(filesTitle).map((one) => (
             <Button
               key={one.id}
               type="text"

@@ -19,13 +19,23 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { AgentConfig, Tool } from '@topos/core';
 import type { AgentEvent } from '@core/protocol/events';
+import { beginRun, type RunContext } from '@core/composition/index';
+import type { PluginExtensionSlotAccess, PluginRunContribution } from '@topos/plugin-node-api';
 
-import { WORK_CONFIG_KEY, workStoreFor } from '@/index';
-import { createWorkExecutorRegistry } from '@/executors';
+import {
+  WORK_CONFIG_KEY,
+  workConfigOf,
+  workRunContribution,
+  workStoreFor,
+  workToolExtension,
+} from '@/index';
+import { createWorkExecutorRegistry, WORK_EXECUTOR_SLOT } from '@/executors';
 import type { WorkItem } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { makeAgentFixture, type AgentFixture, type FakeRunner } from './support/agent-fixture';
+import { deltasOf } from './support/frames';
 
 let fixture: AgentFixture | undefined;
 
@@ -33,6 +43,31 @@ afterEach(async () => {
   await fixture?.cleanup();
   fixture = undefined;
 });
+
+async function materializedConfig(
+  contribution: PluginRunContribution,
+  config: Partial<AgentConfig>,
+): Promise<Partial<AgentConfig>> {
+  const projected = await contribution.materialize({
+    workspace: fixture!.workspace,
+    experts: fixture!.workspace.experts,
+    expertPackages: [],
+    model: {},
+    policy: {},
+  });
+  return {
+    ...config,
+    extensions: { ...config.extensions, ...projected.extensions },
+  };
+}
+
+function deferred(): { readonly promise: Promise<void>; readonly resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 
 /** 这条项指派给一个真有执行体的支，否则派发那一层根本不会被叫到。 */
 const ITEM: WorkItem = {
@@ -65,9 +100,9 @@ async function makeTimeline(): Promise<readonly string[]> {
     },
   });
   const store = workStoreFor(fixture.run, {
-    extensions: { [WORK_CONFIG_KEY]: { executors, lifecycleId: 'life-1' } },
+    extensions: { [WORK_CONFIG_KEY]: { executorAccess: executors, lifecycleId: 'life-1' } },
     events: (event: AgentEvent) => {
-      if (event.type.startsWith('work.')) {
+      if (deltasOf([event]).length > 0) {
         timeline.push('发帧');
       }
     },
@@ -82,6 +117,71 @@ async function makeTimeline(): Promise<readonly string[]> {
 }
 
 describe('工作项存储的装配顺序', () => {
+  it('拒绝跨 generation 的 materialize/attach 快照且不创建执行槽副作用', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const materializer = workRunContribution();
+    const attacher = workRunContribution();
+    const config = await materializedConfig(materializer, {
+      env: {},
+      shell: ['/bin/sh', '-c'],
+    });
+    let slotReads = 0;
+
+    await expect(
+      attacher.attach?.({
+        run: fixture.run,
+        config,
+        environment: {},
+        input: async () => ({ outcome: 'cancelled' }),
+        events: () => undefined,
+        extensionSlots: {
+          consumers: () => {
+            slotReads += 1;
+            return [];
+          },
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'WORK_GENERATION_SNAPSHOT_MISMATCH' });
+    expect(slotReads).toBe(0);
+    expect(fixture.runner.calls).toEqual([]);
+  });
+
+  it('同一 Work generation 跨 run 共用持有者，新 generation 换用新持有者', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const attach = async (
+      contribution: ReturnType<typeof workRunContribution>,
+      run: RunContext,
+    ) => {
+      const config = await materializedConfig(contribution, { env: {}, shell: ['/bin/sh', '-c'] });
+      const attachment = await contribution.attach?.({
+        run,
+        config,
+        environment: {},
+        input: async () => ({ outcome: 'cancelled' }),
+        events: () => undefined,
+      });
+      if (attachment === undefined) {
+        throw new Error('Work 运行贡献没有装配附件');
+      }
+      return attachment;
+    };
+    const generation = workRunContribution();
+    const first = await attach(generation, fixture.run);
+    const nextRun = beginRun(fixture.session, { runId: 'r-generation-next' });
+    const second = await attach(generation, nextRun);
+    const replacement = await attach(workRunContribution(), nextRun);
+
+    const firstId = workConfigOf(first.config)?.lifecycleId;
+    expect(firstId).toEqual(expect.any(String));
+    expect(workConfigOf(second.config)?.lifecycleId).toBe(firstId);
+    expect(workConfigOf(replacement.config)?.lifecycleId).not.toBe(firstId);
+
+    await replacement.close();
+    await second.close();
+    await first.close();
+    nextRun.dispose();
+  });
+
   /**
    * **对调两层就红**：那时时间线是 `['派活', '发帧']`。
    *
@@ -90,5 +190,237 @@ describe('工作项存储的装配顺序', () => {
    */
   it('帧先出、活后起：界面看到"进了进行中"，才轮到执行体被叫起来', async () => {
     expect(await makeTimeline()).toEqual(['发帧', '派活']);
+  });
+
+  it('Work owner 从通用槽按运行物化执行体，附件关闭即撤销', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const started: string[] = [];
+    const readied: string[] = [];
+    const disposed: string[] = [];
+    const provider = {
+      create: () => ({
+        executors: {
+          job: { start: (item: WorkItem) => started.push(item.id) },
+        },
+        ready: (agent: { readonly tools: readonly Tool[] }, config: AgentConfig) =>
+          readied.push(`${String(agent.tools.length)}:${config.modelName}`),
+        dispose: () => disposed.push('disposed'),
+      }),
+    };
+    const slots: PluginExtensionSlotAccess = {
+      consumers: (slot: string) =>
+        slot === WORK_EXECUTOR_SLOT
+          ? [
+              {
+                owner: { id: '@fixture/work-executor', version: '1.0.0', generation: 1 },
+                value: () => provider,
+                release() {},
+              },
+            ]
+          : [],
+    };
+    const contribution = workRunContribution();
+    const config = await materializedConfig(contribution, {});
+    const attachment = await contribution.attach?.({
+      run: fixture.run,
+      config,
+      environment: {},
+      input: async () => ({ outcome: 'cancelled' }),
+      events: () => undefined,
+      extensionSlots: slots,
+    });
+    if (attachment === undefined) {
+      throw new Error('Work 运行贡献没有装配附件');
+    }
+    const store = workStoreFor(fixture.run, attachment.config);
+    if (store === undefined) {
+      throw new Error('装配没给出存储');
+    }
+    await attachment.ready?.(
+      { tools: [{ name: 'fixture-tool' }] } as never,
+      {
+        modelName: 'ready-model',
+      } as never,
+    );
+
+    await store.apply([{ kind: 'create', item: ITEM }]);
+    await store.apply([{ kind: 'update', id: ITEM.id, status: 'in_progress' }]);
+
+    expect(started).toEqual([ITEM.id]);
+    expect(readied).toEqual(['1:ready-model']);
+    expect(workConfigOf(attachment.config)).not.toHaveProperty('executorScope');
+    await attachment.close();
+    await expect(store.load()).rejects.toMatchObject({ code: 'WORK_EXECUTOR_SCOPE_EXPIRED' });
+    expect(disposed).toEqual(['disposed']);
+  });
+
+  it('Work owner 自己注册 job：真实运行附件派发后把进程结局写回同一棵树', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const contribution = workRunContribution();
+    const config = await materializedConfig(contribution, {
+      env: { PATH: '/usr/bin:/bin' },
+      shell: ['/bin/sh', '-c'],
+    });
+    const attachment = await contribution.attach?.({
+      run: fixture.run,
+      config,
+      environment: {},
+      input: async () => ({ outcome: 'cancelled' }),
+      events: () => undefined,
+    });
+    if (attachment === undefined) {
+      throw new Error('Work 运行贡献没有装配附件');
+    }
+    const store = workStoreFor(fixture.run, attachment.config);
+    if (store === undefined) {
+      throw new Error('装配没给出存储');
+    }
+
+    await store.apply([{ kind: 'create', item: ITEM }]);
+    await store.apply([{ kind: 'update', id: ITEM.id, status: 'in_progress' }]);
+    const deadline = Date.now() + 5_000;
+    for (;;) {
+      const item = (await store.load()).find((one) => one.id === ITEM.id);
+      if (item?.status === 'done') {
+        break;
+      }
+      if (Date.now() > deadline) {
+        throw new Error('等待 Work 自有 job 写回结局超时');
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+
+    expect(fixture.runner.calls).toContainEqual({
+      argv: ['/bin/sh', '-c', 'echo hi'],
+      cwd: fixture.workspaceRoot,
+    });
+    const [create] = workToolExtension()({
+      run: fixture.run,
+      config: attachment.config as AgentConfig,
+      knownToolNames: () => [],
+    });
+    expect(create?.inputSchema.properties.assignee).toMatchObject({
+      enum: ['self', 'job', 'user'],
+    });
+    expect(create?.inputSchema.properties).toHaveProperty('command');
+    await attachment.close();
+  });
+
+  it('未注册 job 执行体时 schema 与 parser 同时隐藏 job', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const contribution = workRunContribution();
+    const config = await materializedConfig(contribution, { env: {} });
+    const attachment = await contribution.attach?.({
+      run: fixture.run,
+      config,
+      environment: {},
+      input: async () => ({ outcome: 'cancelled' }),
+      events: () => undefined,
+      extensionSlots: { consumers: () => [] },
+    });
+    if (attachment === undefined) {
+      throw new Error('Work 运行贡献没有装配附件');
+    }
+    const [create] = workToolExtension()({
+      run: fixture.run,
+      config: attachment.config as AgentConfig,
+      knownToolNames: () => [],
+    });
+    expect(create?.inputSchema.properties.assignee).toMatchObject({ enum: ['self', 'user'] });
+    expect(create?.inputSchema.properties).not.toHaveProperty('command');
+    await expect(
+      create?.execute(
+        { id: 'j-hidden', title: '不应启动', assignee: 'job', command: 'true' },
+        {} as never,
+      ),
+    ).resolves.toMatchObject({ ok: false });
+    await attachment.close();
+  });
+
+  it('job 的 owner 是 run：run close 中止并等待本轮 job，下一 run 可重新取得同一 dispatch key', async () => {
+    const signals: AbortSignal[] = [];
+    const releases: (() => void)[] = [];
+    const aborts = [deferred(), deferred()];
+    let settled = 0;
+    const runner: FakeRunner = {
+      calls: [],
+      run: (request) =>
+        new Promise<{
+          exitCode: null;
+          signal: string;
+          stdout: string;
+          stderr: string;
+          timedOut: false;
+          outputTruncated: false;
+        }>((resolve) => {
+          const { signal } = request;
+          if (signal === undefined) {
+            throw new Error('job 必须带 run-owned 中止信号');
+          }
+          signals.push(signal);
+          signal.addEventListener(
+            'abort',
+            () => {
+              releases.push(() => {
+                settled += 1;
+                resolve({
+                  exitCode: null,
+                  signal: 'SIGTERM',
+                  stdout: '',
+                  stderr: '',
+                  timedOut: false,
+                  outputTruncated: false,
+                });
+              });
+              aborts[signals.length - 1]?.resolve();
+            },
+            { once: true },
+          );
+        }),
+    };
+    fixture = await makeAgentFixture({ attempts: [], runner });
+    const contribution = workRunContribution();
+    const attach = async (run: RunContext) => {
+      const config = await materializedConfig(contribution, {
+        env: {},
+        shell: ['/bin/sh', '-c'],
+      });
+      const attachment = await contribution.attach?.({
+        run,
+        config,
+        environment: {},
+        input: async () => ({ outcome: 'cancelled' }),
+        events: () => undefined,
+        extensionSlots: { consumers: () => [] },
+      });
+      if (attachment === undefined) {
+        throw new Error('Work 运行贡献没有装配附件');
+      }
+      return attachment;
+    };
+    const first = await attach(fixture.run);
+    await workConfigOf(first.config)?.executorAccess?.dispatch(ITEM);
+
+    let firstClosed = false;
+    const closingFirst = Promise.resolve(first.close()).then(() => {
+      firstClosed = true;
+    });
+    await aborts[0]?.promise;
+    expect(signals[0]?.aborted).toBe(true);
+    expect(firstClosed).toBe(false);
+    releases[0]?.();
+    await closingFirst;
+    expect(settled).toBe(1);
+
+    const nextRun = beginRun(fixture.session, { runId: 'r2' });
+    const second = await attach(nextRun);
+    await workConfigOf(second.config)?.executorAccess?.dispatch(ITEM);
+    expect(signals).toHaveLength(2);
+    const closingSecond = second.close();
+    await aborts[1]?.promise;
+    releases[1]?.();
+    await closingSecond;
+    nextRun.dispose();
+    expect(settled).toBe(2);
   });
 });

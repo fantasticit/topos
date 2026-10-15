@@ -1,0 +1,158 @@
+:root {
+  color-scheme: light dark;
+  font-family:
+    Inter,
+    ui-sans-serif,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+
+html,
+body {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  background: transparent;
+  color: hsl(var(--foreground));
+}
+
+body {
+  padding: 20px;
+}
+
+[data-plugin-standalone] {
+  min-height: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[data-plugin-standalone][data-surface-state='failed'] {
+  display: grid;
+  min-height: 240px;
+  place-items: center;
+  padding: 24px;
+  color: hsl(var(--subtle));
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  body {
+    padding: 16px;
+  }
+}
+
+.channel-state {
+  display: grid;
+  min-height: 240px;
+  place-items: center;
+}
+
+.channel-overlay {
+  display: grid;
+  gap: 18px;
+}
+
+.channel-overlay-heading,
+.channel-setting-row,
+.channel-setting-actions,
+.channel-delivery {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.channel-overlay-heading h2,
+.channel-overlay-panel h3 {
+  margin: 0;
+}
+
+.channel-overlay-heading p,
+.channel-setting-row p,
+.channel-hint {
+  margin: 5px 0 0;
+  color: hsl(var(--subtle));
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.channel-overlay-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr);
+  gap: 18px;
+}
+
+.channel-overlay-panel {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+}
+
+.channel-setting-row {
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.channel-setting-actions {
+  flex-wrap: wrap;
+}
+
+.channel-setting-actions > :first-child {
+  min-width: 0;
+}
+
+.channel-deliveries {
+  display: grid;
+  gap: 12px;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.channel-delivery {
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.channel-delivery > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.channel-delivery small {
+  display: block;
+  margin-top: 5px;
+  color: hsl(var(--subtle));
+}
+
+@media (max-width: 720px) {
+  .channel-overlay-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .channel-setting-row,
+  .channel-delivery {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

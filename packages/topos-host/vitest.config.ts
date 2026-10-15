@@ -17,63 +17,9 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉，于是那几个子入口会解析到 `src/index.ts`。
      */
     alias: {
-      '@topos/plugin-trajectory': path.resolve(
-        __dirname,
-        '../topos-plugin-trajectory/src/index.ts',
-      ),
-      '@topos/plugin-automation/node/diagnostics': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/diagnostics',
-      ),
+      '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
       '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
-      '@topos/plugin-wiki/control': path.resolve(__dirname, '../topos-plugin-wiki/src/control.ts'),
-      '@topos/plugin-wiki/image': path.resolve(__dirname, '../topos-plugin-wiki/src/image.ts'),
-      '@topos/plugin-automation/node/control': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/control.ts',
-      ),
-      '@topos/plugin-automation/node/dispatch': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/dispatch.ts',
-      ),
-      '@topos/plugin-automation/node/manual-run': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/manual-run.ts',
-      ),
-      '@topos/plugin-automation/node/delivery': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/delivery.ts',
-      ),
-      '@topos/plugin-automation/node/outcome': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/outcome.ts',
-      ),
-      '@topos/plugin-automation/node/host-state': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/host-state.ts',
-      ),
-      '@topos/plugin-assistant-channels': path.resolve(
-        __dirname,
-        '../topos-plugin-assistant-channels/src/index.ts',
-      ),
-      '@topos/assistant-channel-weixin': path.resolve(
-        __dirname,
-        '../topos-assistant-channel-weixin/src/index.ts',
-      ),
-      '@topos/assistant-channel-wecom': path.resolve(
-        __dirname,
-        '../topos-assistant-channel-wecom/src/index.ts',
-      ),
       '@test': path.resolve(__dirname, './test'),
-      '@topos/plugin-external-agent/node': path.resolve(
-        __dirname,
-        '../topos-plugin-external-agent/src/node/index.ts',
-      ),
-      '@topos/plugin-external-agent': path.resolve(
-        __dirname,
-        '../topos-plugin-external-agent/src/index.ts',
-      ),
-
       '@topos/core/thinking': path.resolve(__dirname, '../topos-core/src/model/thinking.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       /*
@@ -104,12 +50,11 @@ export default defineConfig({
       '@topos/core/rate-limit': path.resolve(__dirname, '../topos-core/src/model/rate-limit.ts'),
       /*
        * 后台服务的健康判据。**两个组合根共用的那一份**，因此它住在 core 而不是本包
-       * （`topos-plugin-automation` design §4）；本包留下的是心跳的写方、排障日志，
-       * 以及把三档翻成「定时任务」四档的那一层。
+       * （总体架构的健康协议裁决）；本包留下的是心跳的写方与排障日志。
        *
        * 漏登记这一条不会报错——它会落回 `node_modules` 里那份 `dist`，而那份可以是旧的
        * （见本文件开头那段）。这一块尤其经不起：判据漂了的后果是一句"后台服务运行正常"，
-       * 而定时任务一条都没在跑。
+       * 而某个后台能力一项都没在跑。
        */
       '@topos/core/health': path.resolve(__dirname, '../topos-core/src/health/index.ts'),
       /*
@@ -127,103 +72,9 @@ export default defineConfig({
       '@topos/doctor': path.resolve(__dirname, '../topos-doctor/src/index.ts'),
       // 随仓预制的专家包：它是资产 + 一个读取函数，同样指到 src（理由与上面一条同）。
       '@topos/experts': path.resolve(__dirname, '../topos-experts/src/index.ts'),
-      // 三个能力块插件同理，且同一个陷阱：`/node` 子入口必须排在裸包名前面。
-      '@topos/plugin-workflow/node': path.resolve(
-        __dirname,
-        '../topos-plugin-workflow/src/node/index.ts',
-      ),
-      '@topos/plugin-workflow': path.resolve(__dirname, '../topos-plugin-workflow/src/index.ts'),
-      '@topos/plugin-automation/node': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/index.ts',
-      ),
-      '@topos/plugin-automation': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/index.ts',
-      ),
-      '@topos/plugin-memory/node': path.resolve(
-        __dirname,
-        '../topos-plugin-memory/src/node/index.ts',
-      ),
-      '@topos/plugin-memory': path.resolve(__dirname, '../topos-plugin-memory/src/index.ts'),
-      '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
-      '@topos/plugin-subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/index.ts'),
-      '@topos/plugin-team/node': path.resolve(__dirname, '../topos-plugin-team/src/node/index.ts'),
-      '@topos/plugin-team': path.resolve(__dirname, '../topos-plugin-team/src/index.ts'),
-      /*
-       * **`@topos/plugin-mcp` 此前漏在这张表外**，于是本包的用例读的是它的 `dist`
-       * ——正是本文件开头那段注释点名的那个病：「漏登记这一条不会报错，它会落回
-       * `node_modules` 里那份 `dist`，而那份可以是旧的」。
-       *
-       * 实测形态：改了 `plugin-mcp/src` 里一处判定、本包用例照绿，而变异检验因此
-       * 得出一个假的结论（"这条用例杀不死它"）。
-       */
-      '@topos/plugin-mcp/connectors': path.resolve(
-        __dirname,
-        '../topos-plugin-mcp/src/connectors/index.ts',
-      ),
-      '@topos/connector-feishu/install': path.resolve(
-        __dirname,
-        '../topos-connector-feishu/src/install.ts',
-      ),
-      '@topos/connector-feishu/process': path.resolve(
-        __dirname,
-        '../topos-connector-feishu/src/process.ts',
-      ),
-      '@topos/connector-feishu/client': path.resolve(
-        __dirname,
-        '../topos-connector-feishu/src/client.ts',
-      ),
-      '@topos/connector-feishu': path.resolve(__dirname, '../topos-connector-feishu/src/index.ts'),
-      '@topos/connector-notion/install': path.resolve(
-        __dirname,
-        '../topos-connector-notion/src/install.ts',
-      ),
-      '@topos/connector-notion/process': path.resolve(
-        __dirname,
-        '../topos-connector-notion/src/process.ts',
-      ),
-      '@topos/connector-notion': path.resolve(__dirname, '../topos-connector-notion/src/index.ts'),
-      '@topos/connector-canva/install': path.resolve(
-        __dirname,
-        '../topos-connector-canva/src/install.ts',
-      ),
-      '@topos/connector-canva/process': path.resolve(
-        __dirname,
-        '../topos-connector-canva/src/process.ts',
-      ),
-      '@topos/connector-canva': path.resolve(__dirname, '../topos-connector-canva/src/index.ts'),
-      '@topos/connector-tencent-meeting/install': path.resolve(
-        __dirname,
-        '../topos-connector-tencent-meeting/src/install.ts',
-      ),
-      '@topos/connector-tencent-meeting/process': path.resolve(
-        __dirname,
-        '../topos-connector-tencent-meeting/src/process.ts',
-      ),
-      '@topos/connector-tencent-meeting': path.resolve(
-        __dirname,
-        '../topos-connector-tencent-meeting/src/index.ts',
-      ),
-      '@topos/plugin-mcp': path.resolve(__dirname, '../topos-plugin-mcp/src/index.ts'),
-      '@topos/plugin-context': path.resolve(__dirname, '../topos-plugin-context/src/index.ts'),
-      '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),
-      '@topos/plugin-skill': path.resolve(__dirname, '../topos-plugin-skill/src/index.ts'),
-      '@topos/plugin-image-understanding': path.resolve(
-        __dirname,
-        '../topos-plugin-image-understanding/src/index.ts',
-      ),
-      '@topos/plugin-image-generation': path.resolve(
-        __dirname,
-        '../topos-plugin-image-generation/src/index.ts',
-      ),
-      '@topos/plugin-app-theme': path.resolve(__dirname, '../topos-plugin-app-theme/src/index.ts'),
-      '@topos/plugin-desktop-pet': path.resolve(
-        __dirname,
-        '../topos-plugin-desktop-pet/src/index.ts',
-      ),
-      '@topos/plugin-wiki/browser': path.resolve(__dirname, '../topos-plugin-wiki/src/browser.ts'),
-      '@topos/plugin-wiki': path.resolve(__dirname, '../topos-plugin-wiki/src/index.ts'),
+      // 能力块插件同理。
+      // 通用激活与数据作用域是 Host 的生产 Wire；不得让测试悄悄落回过期 dist。
+      '@topos/plugin-runtime': path.resolve(__dirname, '../topos-plugin-runtime/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
     },
   },
@@ -244,6 +95,7 @@ export default defineConfig({
         // 算进来只会让尺子说假话（那两个包各有自己的棘轮）。
         '../topos-core/**',
         '../topos-doctor/**',
+        '../topos-plugin-runtime/**',
         'dist/**',
         'bin/**',
         'test/**',
@@ -261,11 +113,8 @@ export default defineConfig({
       // 实测下界 93.13 / 88.83，上界未见超过 93.15 / 88.86。**别把这两端当区间用**——
       // 它只是十几轮的观测，不是边界。
       //
-      // 抖的是逐文件的执行路径，不是取整：`work-ownership.ts` 两轮分别 96.49 与 92.98
-      //（后者多出未覆盖的 183-184 行），`run-dispatch.ts` 连分支**分母**都在变
-      //（lcov 的 `BRF` 在 19 与 20 之间跳）。机制在 `work-executors.ts` 那句
-      // `void rollbackStalled({...})`：它是 fire-and-forget，其 `catch`（`work-ownership.ts`
-      // 的 183-184）覆不覆盖得到，取决于用例收尾与那次盘上写入谁先到。
+      // 抖的是逐文件的执行路径，不是取整；`run-dispatch.ts` 连分支**分母**都可能随
+      // 异步路径的调度变化（lcov 的 `BRF` 曾在 19 与 20 之间波动）。
       //
       // 于是语句与行距门槛的余量在 **0.1 个点量级**（实测最小 0.13），而这个量级本身
       // 就是噪声。原注释写的 94.90 / 89.00 / 98.52 和"留 1~3 个点冗余"两句都与实测不符，

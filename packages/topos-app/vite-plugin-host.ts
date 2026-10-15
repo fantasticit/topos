@@ -198,7 +198,8 @@ export function discoveryMiddleware(
  *
  * 这条路本身不设门禁，与它在 Tauri 那侧的对应物（`invoke('mint_ticket')`）同级：
  * 能敲到它的就是这一页自己。它买到的是"页面上不驻留长期凭证"，**不是**"页面里的
- * 代码拿不到控制面"——后者需要一层真的隔离，本轮没做，裁决在 `plugin-surface.ts`。
+ * 代码拿不到控制面"——后者需要一层真的隔离，插件界面因此只走隔离的
+ * 插件 Surface（`PluginSurfaceHost`），不在本页同 realm 加载。
  */
 export function ticketMiddleware(helloOf: () => HostHello | undefined): Connect.NextHandleFunction {
   return (request, response, next) => {
@@ -646,7 +647,7 @@ async function bootSidecar(
    *
    * 留着它的后果实测过：后台服务崩了之后重启也崩，而 `state.hello` 还是上一条
    * 已死的 port/token。刷新页面拿到的是这份死凭证，WS 连不上、bridge 造不出来，
-   * 于是界面**一个请求都不发**（连 `desktop.skin.list` 都没有），看起来像"主题
+   * 于是界面**一个请求都不发**（连 `appearance.theme-packs` 都没有），看起来像"主题
    * 功能没接线"。清掉之后 `/__topos-host` 返回空，界面走"没有宿主"那条明路。
    */
   const connected = await open().catch((error: unknown) => {
@@ -877,7 +878,7 @@ function launchExitedText(detail: string): string {
 function launchTimeoutText(): string {
   return (
     '开发服务器无法连接到后台服务：本次启动的后台服务在等待时间内没有写出连接信息。' +
-    '后台服务负责执行会话与定时任务，没有它界面无法处理任何任务。' +
+    '后台服务负责执行会话与后台作业，没有它界面无法处理任何任务。' +
     '请查看上方终端输出确认它的启动进度，然后重新启动开发服务器。'
   );
 }

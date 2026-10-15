@@ -293,6 +293,11 @@ function toolOf(
 ): Tool {
   return {
     name,
+    uiPresentation: {
+      title: `MCP · ${connected.server.id} · ${remote.name}`,
+      tone: 'indigo',
+      icon: 'plug',
+    },
     description: descriptionOf(connected.server.name, remote, connected.redactor),
     inputSchema: schemaOf(connected.redactor.value(remote.inputSchema)),
     security: {

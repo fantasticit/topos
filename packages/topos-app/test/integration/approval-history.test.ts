@@ -13,7 +13,7 @@ it.each(['session', 'workspace'] as const)(
   '候选编号经过真实应答折叠后保留 %s 授权范围',
   (scope) => {
     const frame: RequestFrame = {
-      v: 1,
+      v: 2,
       vMinor: 27,
       seq: 1,
       ts: 1,

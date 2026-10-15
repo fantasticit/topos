@@ -19,6 +19,7 @@ import type { StoredRecord } from '../store/types.js';
 
 import { modelVisibleProjectorOf, projectionKeyOf, type Projection } from './model-visible.js';
 import { PROVENANCE, digestOf, mintMessage } from './provenance.js';
+import { inspectProjectionMaterialization } from './projection-materialization.js';
 import type {
   ModelContentBlock,
   ModelMessage,
@@ -158,6 +159,23 @@ function matchesAudience(projection: Projection, options: DeriveOptions): boolea
   );
 }
 
+function projectionFor(
+  event: SessionEvent,
+  persistent: ReturnType<
+    typeof inspectProjectionMaterialization
+  >['modelByTarget'] extends ReadonlyMap<number, infer Decision>
+    ? Decision | undefined
+    : never,
+): Projection | undefined {
+  if (persistent?.kind === 'operation') {
+    return persistent.operation as Projection;
+  }
+  if (persistent?.kind === 'none') {
+    return undefined;
+  }
+  return modelVisibleProjectorOf(projectionKeyOf(event))?.(event);
+}
+
 /**
  * 从一段日志记录投影出模型历史。
  *
@@ -178,14 +196,16 @@ export function deriveMessages(
     deferred: [],
   };
   let throughSeq = 0;
+  const visibleRecords = records.filter((record) => record.seq <= limit);
+  const materialized = inspectProjectionMaterialization(visibleRecords);
 
-  for (const record of records) {
+  for (const record of visibleRecords) {
     if (record.seq > limit) {
       break;
     }
     throughSeq = record.seq;
     const key = projectionKeyOf(record.value);
-    const projector = modelVisibleProjectorOf(key);
+    const persistent = materialized.modelByTarget.get(record.seq);
     /*
      * **两种"这一条不进模型历史"，走同一条出口**：
      *
@@ -196,7 +216,7 @@ export function deriveMessages(
      * 第 2 种若在这里被当成一份投影塞进去，`apply` 会 `build()` 出一条带出身戳的
      * **空消息**——那不是"跳过"，那是在模型历史里留下一条谁也解释不了的空白。
      */
-    const projection = projector?.(record.value);
+    const projection = projectionFor(record.value, persistent);
     if (projection !== undefined && matchesAudience(projection, options)) {
       apply(projection, key, { sessionId, seq: record.seq }, draft);
     }
@@ -211,12 +231,10 @@ export function deriveMessages(
  *
  * ## 它替换掉的是一处能力块之间的类型硬编码
  *
- * 「这条注入现在还看得见吗」是每一个做**幂等注入**的能力块都要问的问题。此前记忆与
- * 工作项视图各写了一遍同样的循环，两遍写的都是
- * `record.value.type === 'compaction.summary'`——那句话把两个互不相干的能力块
- * **钉死在第三个能力块的事件类型上**。压缩搬进 `@topos/plugin-context` 之后，
- * 记忆（`@topos/plugin-memory` 的 `inject.ts`）改问这个函数，两个插件包之间因此
- * 没有任何一条边。
+ * 「这条注入现在还看得见吗」是每一个做**幂等注入**的能力块都要问的问题。此前两个做
+ * 幂等注入的能力块各写了一遍同样的循环，两遍都按**第三个能力块的事件类型**判断遮蔽——
+ * 那把两个互不相干的能力块钉死在第三个能力块身上。它们改问这个函数之后，插件包之间
+ * 因此没有任何一条边。
  *
  * 判据的**真实形态**从来不是"有没有那种事件"，而是"投影里有没有一条 `replace`"——
  * 而 `replace` 是 core 自己的投影形态（见 `apply`），不是任何能力块的。所以这个问题
@@ -232,9 +250,11 @@ export function maskBoundaryOf(
   audience?: Readonly<Record<string, string>>,
 ): number {
   let boundary = 0;
+  // 与 `deriveMessages` 同一份判定来源：扩展事件写入时内联封存的模型判定优先于在线投影器。
+  const persistent = inspectProjectionMaterialization(records);
   for (const record of records) {
-    const projector = modelVisibleProjectorOf(projectionKeyOf(record.value));
-    const projection = projector?.(record.value);
+    const decision = persistent.modelByTarget.get(record.seq);
+    const projection = projectionFor(record.value, decision);
     const options = audience === undefined ? {} : { audience };
     if (projection?.kind === 'replace' && matchesAudience(projection, options)) {
       boundary = Math.max(boundary, projection.replacesThroughSeq);

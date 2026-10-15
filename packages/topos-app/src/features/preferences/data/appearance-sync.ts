@@ -12,11 +12,6 @@ import {
   type SkinManifest,
 } from '../../../shared/theme/skin.js';
 import type { ComposerSendShortcut } from '../model/composer-shortcut.js';
-import {
-  desktopPetMotionProfileOf,
-  type InstalledDesktopPet,
-} from '@topos/plugin-desktop-pet/browser';
-import { isDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
 
 let composerShortcutHydrationRequestId = 0;
 
@@ -40,14 +35,12 @@ export async function pullAppearance(
   const requestId = composerShortcutHydrationRequestId;
   dispatch({ type: 'begin-composer-send-shortcut-hydration', requestId });
   // 两次读盘互不依赖，同时发出去；设置先回来就先把快捷键落地，不等皮肤清单。
-  const listing = settled(bridge.call('desktop.skin.list'));
-  const petListing = settled(bridge.call('desktop.pet.list'));
+  const listing = settled(bridge.call('appearance.theme-packs'));
   const stored = await bridge.call('desktop.settings');
   const composerSendShortcut = composerSendShortcutOf(stored);
   dispatch({ type: 'hydrate-composer-send-shortcut', requestId, shortcut: composerSendShortcut });
   const settings = asSettings(stored);
   const skins = asSkins(await listing);
-  dispatch({ type: 'pets', pets: asPets(await petListing) });
   dispatch({ type: 'hydrate-appearance', skins, appearance: settings });
   return { listed: skins.map((skin) => skin.id) };
 }
@@ -68,13 +61,11 @@ export async function adoptAppearance(
   bridge: HostBridge,
   dispatch: (action: PreferenceAction) => void,
 ): Promise<{ listed: readonly string[] }> {
-  const listing = settled(bridge.call('desktop.skin.list'));
-  const petListing = settled(bridge.call('desktop.pet.list'));
+  const listing = settled(bridge.call('appearance.theme-packs'));
   const settings = asSettings(await bridge.call('desktop.settings'));
   // 读不出来就抛，理由见 `pullAppearance`。这一条比那一条更要紧：推送**没有第二次
   // 机会**（`pullAppearance` 至少还会随重连再灌一遍），静默清空之后就那样了。
   const skins = asSkins(await listing);
-  dispatch({ type: 'pets', pets: asPets(await petListing) });
   /*
    * **先把清单本身重读一遍。**
    *
@@ -101,7 +92,7 @@ export async function adoptAppearance(
   /*
    * **排版那几格也要落下去。**
    *
-   * 这里此前只派发皮肤与明暗，于是模型调用 `theme_typography` 之后：盘上记住了、
+   * 这里此前只派发皮肤与明暗，于是外部提供方改完排版之后：盘上记住了、
    * 宿主播了这一条、界面重读了配置——**而屏幕纹丝不动**，要等下一次冷启动
    *（`pullAppearance` 那条路才会灌回排版）。插件那一侧的注释写着这条广播是
    * 「界面当场跟着变的唯一出口」，它当时只兑现了一半。
@@ -119,19 +110,10 @@ export async function adoptAppearance(
   if (Object.keys(typography).length > 0) {
     dispatch({ type: 'appearance', appearance: typography });
   }
-  if (settings.petVisible !== undefined) {
-    dispatch({ type: 'pet-visibility', visible: settings.petVisible });
-  }
-  if (settings.petScale !== undefined) {
-    dispatch({ type: 'pet-scale', scale: settings.petScale });
-  }
   return { listed: skins.map((entry) => entry.id) };
 }
 
 export async function pushAppearance(bridge: HostBridge, state: AppearanceSnapshot): Promise<void> {
-  if (state.skin.origin === 'user') {
-    await bridge.call('desktop.skin.save', { ...state.skin });
-  }
   await bridge.call('desktop.remember-appearance', {
     scheme: state.scheme,
     font: state.font,
@@ -141,14 +123,7 @@ export async function pushAppearance(bridge: HostBridge, state: AppearanceSnapsh
     codeSize: state.codeSize,
     motion: state.motion,
     fontSmoothing: state.fontSmoothing,
-    petVisible: state.petVisible,
-    selectedPetId: state.selectedPetId,
-    petScale: state.petScale,
   });
-}
-
-function petScalePatch(value: unknown): Pick<StoredAppearance, 'petScale'> {
-  return isDesktopPetScale(value) ? { petScale: value } : {};
 }
 
 function asSettings(value: unknown): StoredAppearance {
@@ -169,62 +144,7 @@ function asSettings(value: unknown): StoredAppearance {
     ...(typeof row.codeSize === 'number' ? { codeSize: row.codeSize } : {}),
     ...(row.motion === 'system' || row.motion === 'reduce' ? { motion: row.motion } : {}),
     ...(typeof row.fontSmoothing === 'boolean' ? { fontSmoothing: row.fontSmoothing } : {}),
-    ...(typeof row.petVisible === 'boolean' ? { petVisible: row.petVisible } : {}),
-    ...(typeof row.selectedPetId === 'string' ? { selectedPetId: row.selectedPetId } : {}),
-    ...petScalePatch(row.petScale),
   };
-}
-
-function hasPetVersionField(value: unknown, seen: Set<object> = new Set()): boolean {
-  if (typeof value !== 'object' || value === null || seen.has(value)) {
-    return false;
-  }
-  seen.add(value);
-  if (
-    !Array.isArray(value) &&
-    (Object.hasOwn(value, 'version') ||
-      Object.hasOwn(value, 'schemaVersion') ||
-      Object.hasOwn(value, 'spriteVersionNumber'))
-  ) {
-    return true;
-  }
-  return Object.values(value).some((one) => hasPetVersionField(one, seen));
-}
-
-function asPets(value: unknown): InstalledDesktopPet[] {
-  return (Array.isArray(value) ? value : []).flatMap((entry) => {
-    if (typeof entry !== 'object' || entry === null) {
-      return [];
-    }
-    const row = entry as Record<string, unknown>;
-    if (
-      hasPetVersionField(row) ||
-      typeof row.id !== 'string' ||
-      typeof row.name !== 'string' ||
-      typeof row.description !== 'string' ||
-      typeof row.spritesheet !== 'string'
-    ) {
-      return [];
-    }
-    const motion = desktopPetMotionProfileOf(row.motion);
-    if (motion === undefined) {
-      return [];
-    }
-    return [
-      {
-        id: row.id,
-        name: row.name,
-        description: row.description,
-        spritesheet: row.spritesheet,
-        origin: 'user' as const,
-        columns: 8 as const,
-        rows: 11 as const,
-        cellWidth: 192 as const,
-        cellHeight: 208 as const,
-        motion,
-      },
-    ];
-  });
 }
 
 function composerSendShortcutOf(value: unknown): ComposerSendShortcut | undefined {
@@ -237,12 +157,13 @@ function composerSendShortcutOf(value: unknown): ComposerSendShortcut | undefine
 
 function asSkins(value: unknown): SkinManifest[] {
   return (Array.isArray(value) ? value : []).flatMap((row) => {
-    const skin = asSkin(row);
+    const skin = appearanceSkinOf(row);
     return skin === undefined ? [] : [skin];
   });
 }
 
-function asSkin(value: unknown): SkinManifest | undefined {
+/** 校验 surface/Host 交回的主题包；App 只接受可由通用外观引擎安全应用的结构。 */
+export function appearanceSkinOf(value: unknown): SkinManifest | undefined {
   if (typeof value !== 'object' || value === null) {
     return undefined;
   }

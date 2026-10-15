@@ -1,6 +1,119 @@
 {
   "name": "@topos/plugin-workflow",
   "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "workflow",
+      "title": "流程",
+      "description": "把可复用流程模板实例化为工作项树。",
+      "icon": {
+        "kind": "symbol",
+        "name": "flow-arrow"
+      },
+      "defaultEnabled": true,
+      "dependencies": [
+        {
+          "id": "@topos/plugin-work",
+          "range": "^0.0.1",
+          "required": true
+        },
+        {
+          "id": "@topos/plugin-subagent",
+          "range": "^0.0.1",
+          "required": false
+        }
+      ],
+      "requires": [
+        "@topos/plugin-work"
+      ],
+      "environmentKey": "TOPOS_WORKFLOW",
+      "modelSlots": []
+    },
+    "declares": {
+      "runs": [
+        {
+          "id": "workflow-runtime"
+        }
+      ],
+      "cliCommands": [
+        {
+          "id": "workflow",
+          "title": "流程",
+          "description": "列出或查看工作区流程模板。"
+        }
+      ],
+      "tools": [
+        {
+          "id": "workflow_load",
+          "title": "装载流程",
+          "icon": {
+            "kind": "symbol",
+            "name": "workflow"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "cyan",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "name"
+              ]
+            }
+          }
+        },
+        {
+          "id": "workflow_start",
+          "title": "启动流程",
+          "icon": {
+            "kind": "symbol",
+            "name": "workflow"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "cyan",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "name"
+              ]
+            }
+          }
+        },
+        {
+          "id": "workflow_list",
+          "title": "查看可用流程",
+          "icon": {
+            "kind": "symbol",
+            "name": "workflow"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "cyan"
+          }
+        }
+      ],
+      "prompts": [
+        {
+          "id": "workflow"
+        }
+      ],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "description": "Topos 流程插件：工作项树的模板来源（解析 / 实例化 / 诊断 / 两件套工具）",
   "type": "module",
   "main": "./dist/index.js",
@@ -35,6 +148,7 @@
   },
   "dependencies": {
     "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
     "@topos/plugin-work": "workspace:*",
     "@topos/plugin-subagent": "workspace:*"
   },
@@ -46,6 +160,15 @@
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
     "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api",
+      "@topos/plugin-subagent",
+      "@topos/plugin-work"
+    ]
   }
 }

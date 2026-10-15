@@ -27,25 +27,17 @@ function userTranscript(text: string): TranscriptState {
 }
 
 describe('用户历史 mention', () => {
-  it('用户行里的 @skill{research} 画成 mention 节点', async () => {
+  it('用户行里的专家引用画成 mention 节点', async () => {
     render(
-      <TranscriptPane transcript={userTranscript('@skill{research} 你好')} session={undefined} />,
+      <TranscriptPane
+        transcript={userTranscript('@expert{researcher} 你好')}
+        session={undefined}
+      />,
     );
     await waitFor(() => {
       expect(
         document.querySelector(
-          '[data-role="user"] [data-mention-kind="skill"][data-mention-id="research"]',
-        ),
-      ).not.toBeNull();
-    });
-  });
-
-  it('旧日志 /research 你好 仍能画出技能芯片', async () => {
-    render(<TranscriptPane transcript={userTranscript('/research 你好')} session={undefined} />);
-    await waitFor(() => {
-      expect(
-        document.querySelector(
-          '[data-role="user"] [data-mention-id="research"], [data-role="user"] [data-skill-capsule="research"]',
+          '[data-role="user"] [data-mention-kind="expert"][data-mention-id="researcher"]',
         ),
       ).not.toBeNull();
     });
@@ -80,8 +72,7 @@ describe('用户历史 mention', () => {
     ).toBeNull();
   });
 
-  it('点历史 file 芯片走取回预览', async () => {
-    const user = userEvent.setup();
+  it('只给取件口、不给打开口时历史 file 芯片不可点：打开文件只经宿主那一份预览', async () => {
     render(
       <TranscriptPane
         transcript={userTranscript('@file{a1|notes.bin}')}
@@ -92,11 +83,8 @@ describe('用户历史 mention', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-mention-kind="file"]')).not.toBeNull();
     });
-    await user.click(document.querySelector('[data-mention-kind="file"]')!);
-    await waitFor(() => {
-      expect(
-        document.querySelector('[data-preview-overlay]')?.getAttribute('data-preview-id'),
-      ).toBe('a1');
-    });
+    expect(
+      document.querySelector('[data-mention-kind="file"]')?.getAttribute('data-mention-open'),
+    ).toBeNull();
   });
 });

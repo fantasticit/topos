@@ -4,11 +4,21 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { deriveMessages } from '@/session/derive';
+import { appendPresentedAssistantMessage } from '@/loop/presentation-materialization';
+import type { RunState } from '@/loop/state';
+import {
+  TOOL_PRESENTATION_COMPLETED_TYPE,
+  TOOL_PRESENTATION_RECEIPT_TYPE,
+  toolPresentationCompletedPendingSeqOf,
+  toolPresentationReceiptOf,
+} from '@/protocol/tool-presentation';
+import { deriveMessages, maskBoundaryOf } from '@/session/derive';
 import { SessionError, forkSession, openSessionLog, type SessionLog } from '@/session/log';
+import { inspectPresentationMaterialization } from '@/session/presentation-materialization';
 import type { ModelMessage, SessionEvent } from '@/session/types';
 import { createLocalEventStore } from '@/store/local/event-store';
 import type { EventStore } from '@/store/types';
+import type { Tool } from '@/tools/types';
 
 const PARENT_TURNS: readonly SessionEvent[] = [
   { type: 'system.prompt', text: '你是 Topos。' },
@@ -24,6 +34,27 @@ function plain(messages: readonly ModelMessage[]): unknown[] {
 
 async function historyOf(log: SessionLog): Promise<unknown[]> {
   return plain(deriveMessages(log.sessionId, await log.records()).messages);
+}
+
+const PRESENTED_TOOL: Tool = {
+  name: 'fork-fixture-tool',
+  owner: '@fixture/fork-owner',
+  description: '派生守卫夹具',
+  inputSchema: { type: 'object', properties: {} },
+  uiPresentation: { title: '派生守卫', tone: 'indigo', icon: 'shield' },
+  execute: async () => ({ ok: true, output: '完成' }),
+};
+
+async function appendPresentedMessage(
+  log: SessionLog,
+  callIds: readonly string[] = ['fork-call'],
+): Promise<void> {
+  const message: SessionEvent = {
+    type: 'assistant.message',
+    toolCalls: callIds.map((callId) => ({ callId, name: PRESENTED_TOOL.name })),
+  };
+  const state = { options: { log, tools: [PRESENTED_TOOL] } } as unknown as RunState;
+  await appendPresentedAssistantMessage(state, message, message.toolCalls ?? []);
 }
 
 let root = '';
@@ -138,5 +169,113 @@ describe('session/log 会话派生', () => {
     } finally {
       await rm(elsewhere, { recursive: true, force: true });
     }
+  });
+});
+
+describe('session/log 派生序号守卫', () => {
+  it('完整展示回执批次按 parent→child 序号重绑并可继续追加', async () => {
+    await appendPresentedMessage(parent);
+
+    const child = await forkSession({ source: parent, sessionId: 'child' });
+    const records = await child.records();
+    const state = inspectPresentationMaterialization(records);
+    const receipt = records.find(
+      (record) =>
+        record.value.type === 'extension' &&
+        record.value.extType === TOOL_PRESENTATION_RECEIPT_TYPE,
+    );
+    const completed = records.find(
+      (record) =>
+        record.value.type === 'extension' &&
+        record.value.extType === TOOL_PRESENTATION_COMPLETED_TYPE,
+    );
+
+    expect(state.conflicts).toEqual([]);
+    expect(state.unresolved).toEqual([]);
+    expect(
+      receipt?.value.type === 'extension'
+        ? toolPresentationReceiptOf(receipt.value.payload)
+        : undefined,
+    ).toMatchObject({
+      callId: 'fork-call',
+      targetSeq: 7,
+    });
+    expect(
+      completed?.value.type === 'extension'
+        ? toolPresentationCompletedPendingSeqOf(completed.value.payload)
+        : undefined,
+    ).toBe(8);
+    expect(await historyOf(child)).toEqual(await historyOf(parent));
+
+    await child.append([{ type: 'user.message', text: '派生后继续' }]);
+    expect(await child.lastSeq()).toBe(11);
+  });
+
+  it.each([
+    ['source', 6],
+    ['pending', 7],
+    ['receipt', 8],
+  ])('派生点截在展示批次的 %s 后时拒绝且目标流保持为空', async (_label, atSeq) => {
+    await appendPresentedMessage(parent);
+
+    await expect(forkSession({ source: parent, sessionId: 'child', atSeq })).rejects.toMatchObject({
+      code: 'FORK_REBASE_REQUIRED',
+    });
+    expect(await openSessionLog({ store, sessionId: 'child' }).lastSeq()).toBe(0);
+  });
+
+  it('同一 source 的多份 receipt 共用映射后 identity 仍唯一', async () => {
+    await appendPresentedMessage(parent, ['fork-call-a', 'fork-call-b']);
+
+    const child = await forkSession({ source: parent, sessionId: 'child' });
+    const records = await child.records();
+    const receipts = records.flatMap((record) => {
+      if (
+        record.value.type !== 'extension' ||
+        record.value.extType !== TOOL_PRESENTATION_RECEIPT_TYPE
+      ) {
+        return [];
+      }
+      const receipt = toolPresentationReceiptOf(record.value.payload);
+      return receipt === undefined ? [] : [receipt];
+    });
+
+    expect(receipts.map((receipt) => [receipt.callId, receipt.targetSeq])).toEqual([
+      ['fork-call-a', 7],
+      ['fork-call-b', 7],
+    ]);
+    expect(inspectPresentationMaterialization(records).conflicts).toEqual([]);
+  });
+
+  it('内联 replace 判定的替换边界在子会话中重绑序号，派生历史逐条一致', async () => {
+    const replacing = (throughSeq: number): SessionEvent => ({
+      type: 'extension',
+      extType: '@fixture/rewriter.summary',
+      payload: {},
+      modelProjection: {
+        version: 1,
+        kind: 'operation',
+        operation: {
+          kind: 'replace',
+          role: 'user',
+          replacesThroughSeq: throughSeq,
+          content: [{ kind: 'text', text: '替换摘要' }],
+        },
+      },
+    });
+    await parent.append([replacing(3)]);
+
+    const child = await forkSession({ source: parent, sessionId: 'child' });
+    const parentRecords = await parent.records();
+    const childRecords = await child.records();
+    const summary = childRecords.find(
+      (record) =>
+        record.value.type === 'extension' && record.value.extType === '@fixture/rewriter.summary',
+    );
+
+    expect(summary).toMatchObject({ seq: 7, value: replacing(4) });
+    expect(await historyOf(child)).toEqual(await historyOf(parent));
+    expect(maskBoundaryOf(parentRecords)).toBe(3);
+    expect(maskBoundaryOf(childRecords)).toBe(4);
   });
 });

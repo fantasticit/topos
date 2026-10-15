@@ -1,29 +1,25 @@
 import { answerRequestWithStatus } from './request-status.js';
-import { stopConnectorSetups } from './mcp-connectors/state.js';
 import { createPluginPlatform } from './plugin-platform.js';
-import { assistantSessionNames } from './assistants/session-names.js';
-import { stopMcpSetups } from './mcp-setup-driver.js';
+import { withPluginSessionPresentation } from './plugin-session-presentation.js';
+import { stopPluginRunPreparations } from './plugin-run-preparation.js';
 import { submitHostInput, type SubmitInputArgs } from './input-idempotency.js';
 import { createHostWorkspace } from './workspace-creation.js';
 import { listHostSessions } from './session-list.js';
-import { closeExternalRuntime, disposeExternalRuntime } from './external-agent-runtime.js';
+import { finishHostDisposal } from './host-disposal.js';
 import { disposeUploads } from './upload-stream.js';
-import { configureExternalSession, withSessionEngine } from './external-agent-session.js';
-import type { ExternalSessionSelection, ProcessSupervisor } from '@topos/plugin-external-agent';
-import { routeExternalUserInput } from './external-conversation.js';
-import { externalQueueOf, refreshExternalQueue } from './external-agent-queue.js';
+import type { ProcessSupervisor } from '@topos/plugin-node-api';
+import { claimSessionInput, primeSessionHolder } from './session-input-claim.js';
+import { queueEnvelopeOf } from './plugin-session-control.js';
 import { randomUUID } from 'node:crypto';
 
 import {
   listSessionIds,
   openSessionLog,
-  openWorkspaceContext,
   type ModelTransport,
   type ProcessContext,
   type WorkspaceContext,
 } from '@topos/core';
 import { createServerJournal, type ServerFrame, type ServerJournal } from '@topos/core/protocol';
-import { searchUserArtifacts, type ArtifactQuery } from '@topos/plugin-artifact';
 
 import { dropPromptCaches, rememberUserName } from './user-prompt.js';
 /*
@@ -32,12 +28,15 @@ import { dropPromptCaches, rememberUserName } from './user-prompt.js';
  * **它是同步的、且刻意不触发插件装配**（整段理由写在那个函数上）：在这里 await 一轮
  * 装配，等于把授信确认顶到一个还没有人可问的时刻，而那一问要走客户端此刻正在等的
  * 同一条通道。于是"装配之前就打开的工作区带不上后装插件的目录"是一个**明知的降级**，
- * 由 `kernelPluginPromptDeferralsOf` 说出去，不假装它生效了。
+ * 由装配完成时的 `PLUGIN_PROMPT_DEFERRED` notice 说出去，不假装它生效了。
  */
-import { workspacePromptDirs } from './kernel-plugins.js';
-import { broadcastEnvelope, deliverEnvelope, statusEnvelope } from './envelope.js';
+import {
+  broadcastEnvelope,
+  deliverEnvelope,
+  deliverScopedEnvelope,
+  statusEnvelope,
+} from './envelope.js';
 import { createRequestHub, type RequestAnswer } from './request-hub.js';
-import { searchAllLibraries } from './library-rpc.js';
 import { replayHistoricalPrefix } from './history-replay.js';
 import {
   readDesktopConfig,
@@ -46,32 +45,24 @@ import {
   type DesktopConfig,
 } from './desktop-config.js';
 import {
-  readUserSkins,
-  removeUserSkin,
-  writeUserSkin,
-  type StoredSkin,
-} from '@topos/plugin-app-theme';
-import { readUserPets, type StoredDesktopPet } from '@topos/plugin-desktop-pet';
-import { createSkinWatchPool } from './desktop-skin-watch.js';
-import {
-  createSessionPools,
-  dropSessionPools,
-  type BackgroundPool,
-  type MemberRegistryPool,
-} from './session-pools.js';
+  createPluginBackgroundServices,
+  type PluginBackgroundServices,
+} from './plugin-background-services.js';
+import { createSessionPools, dropSessionPools, type BackgroundPool } from './session-pools.js';
 import { createRunBudget, createSubprocessBudget } from './budget.js';
 import { failWorkspace, HostError } from './errors.js';
-import { listModelsFor, selectModelFor, transportPartsFor, upsertModelFor } from './model-doc.js';
-import type { LegacyHostModelProfile } from './model-doc.js';
+import {
+  listModelsFor,
+  selectModelFor,
+  transportPartsFor,
+  upsertModelFor,
+  type LegacyHostModelProfile,
+} from './model-doc.js';
 import { defaultDriver } from './run-driver.js';
 import { reserveAuditedRun } from './run-dispatch.js';
-import {
-  cancelQueuedInput,
-  drainAfterRun,
-  pumpQueuedSessions,
-  publicQueueItems,
-} from './run-queue.js';
+import { cancelQueuedInput, drainAfterRun, pumpQueuedSessions } from './run-queue.js';
 import { wireHostServices } from './host-wiring.js';
+import { stopSummonProviderDrain } from './summon-release.js';
 import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
 import { clearSessionArchived, markSessionArchived } from './archived-sessions.js';
@@ -89,7 +80,6 @@ import {
   type QueuedInput,
   type SessionPhase,
 } from './types.js';
-import { restoreSandboxRoot } from './sandbox-root.js';
 import { createWriteLockMap } from './write-lock.js';
 import { createHostProcessContext } from './host-process.js';
 import {
@@ -99,11 +89,17 @@ import {
   rememberVisibleWorkspace,
   renameWorkspaceListing,
 } from './workspace-registry.js';
-import {
-  createMcpWorkspaceApprovalPool,
-  type McpWorkspaceApprovalPool,
-} from './mcp-workspace-approval.js';
 import { createHostSecurity, type HostSecurity } from './host-security.js';
+import { pluginModelSlots } from './plugin-model-slots.js';
+import {
+  closeHostPluginDataScopes,
+  closeHostPluginSessionScope,
+  openHostPluginSessionScope,
+  openHostPluginWorkspaceScope,
+} from './plugin-data-scopes.js';
+import { createHostPresentationRecovery } from './presentation-recovery.js';
+import { workspaceContextForHost } from './host-workspace-context.js';
+import { disposeHostProcessPolicy } from './host-process-policy-wire.js';
 
 /*
  * `HostOptions` 搬到了 `host-options.ts`（本文件已到有效行上限）。**从这里转出一次**：
@@ -111,13 +107,6 @@ import { createHostSecurity, type HostSecurity } from './host-security.js';
  */
 export type { HostOptions } from './host-options.js';
 import type { HostOptions } from './host-options.js';
-
-/*
- * 可选能力的开关与判定搬到了 `host-capabilities.ts`（本文件已到有效行上限）。
- * **从这里转出一次**：`run-driver.ts` 与几个用例都从 `host.js` 取它们，
- * 改 import 路径与这次改动无关，白白扩大 diff。
- */
-export * from './host-capabilities.js';
 
 export type FrameListener = (envelope: AgentEnvelope) => void;
 
@@ -128,7 +117,7 @@ export type FrameListener = (envelope: AgentEnvelope) => void;
 export type { RunDriver, RunSubmit } from './types.js';
 
 export class ToposHost {
-  readonly externalSupervisor: ProcessSupervisor | undefined;
+  readonly processSupervisor: ProcessSupervisor | undefined;
   readonly userId: string;
   readonly process: ProcessContext;
   readonly sessions = createSessionTable();
@@ -142,52 +131,26 @@ export class ToposHost {
   private readonly journals = new Map<string, ServerJournal>();
   private readonly listeners = new Set<FrameListener>();
   private readonly attached = new Map<FrameListener, Set<string>>();
+  private readonly presentationRecovery = createHostPresentationRecovery(this);
   private readonly adoptIfOnDisk = createSessionAdopter((sessionId, force) =>
     this.adoptIfOnDiskOnce(sessionId, force),
   );
-  /**
-   * 挂在**会话**这一层的两个池子：在飞成员名册与长驻进程注册表。
-   *
-   * **按会话，不按运行**：两者都是会话作用域的东西，此前成员接的是团长那一次运行的
-   * 中止信号，于是团长一收场（`run-driver.ts` 的 finally 每轮都 `run.dispose()`）
-   * 在飞的成员当场被杀——用户实测原话是「主会话会主动停止，导致派出去的成员全部
-   * 被杀了，team 实际运行不起来」。长驻进程挂在运行上会是同一个 bug 的另一副面孔：
-   * 「帮我起个开发服务器」起完就没。
-   *
-   * 收场入口与两者之间那条**刻意的不对称**（按停掐成员、不掐进程）写在
-   * `session-pools.ts` 的文件头，那里有一张表。
-   */
+  /** 宿主持有的会话级长驻进程。 */
   private readonly pools = createSessionPools();
-  /** 跨运行共享，使新一轮能取消上一轮仍在执行的记忆候选整理。 */
-  readonly memoryProposalExecutions = this.pools.memoryProposals;
-  readonly mcpWorkspaceApprovals: McpWorkspaceApprovalPool;
   /** 用户与工作区共用的审批策略、长期规则和中央安全审计。 */
   readonly security: HostSecurity;
 
-  /**
-   * 用户往 `<home>/desktop/themes` 里手动放了新主题就当场播出去。
-   *
-   * **主题目录是用户直接用文件管理器操作的地方**：拷一个目录进去、编辑器里改一行
-   * `theme.json`，这些改动一次 RPC 都不经过。不看着它，界面上就只有"重启才看得见"，
-   * 而在那之前没有任何东西说得出为什么。
-   *
-   * 走的是与模型改主题同一条路（`emitDesktop`）：客户端那侧收到就重读一遍配置，
-   * 不必为"谁改的"分两套。占用计数挂在 agent 连接上——没人连着时不留流。
-   */
-  private readonly skinWatch = createSkinWatchPool({
-    home: () => this.process.home,
-    onChange: () => {
-      this.emitDesktop('appearance');
-    },
-  });
+  /** 目录贡献的通用进程级后台服务；连接占用与宿主收场只在这一处编排。 */
+  private readonly pluginBackgroundServices: PluginBackgroundServices;
   private readonly driver: RunDriver;
   /** 见 `HostOptions.transport`：不给即按当前模型档案现造。 */
   readonly transport: ModelTransport | undefined;
   readonly env: Readonly<Record<string, string | undefined>>;
-  /** 见 `HostOptions.pluginTrust`：**不给就一个未授信的内核插件都不加载**。 */
-  readonly pluginTrust: HostOptions['pluginTrust'];
+  /** 见 `HostOptions.expertPackages`：不给即收随仓预制那一批。 */
+  readonly expertPackages: HostOptions['expertPackages'];
   /** 见 `HostOptions.onPluginNotice`：不给即写 `stderr`。 */
   readonly onPluginNotice: HostOptions['onPluginNotice'];
+  readonly pluginContributions: HostOptions['pluginContributions'];
   /**
    * 本进程的运行时实例标识。孤儿作业回收靠它分辨「别的实例正握着这条作业」与
    * 「上一个实例死了没来得及收场」，而猜错的代价是杀掉正在干的活。
@@ -208,13 +171,14 @@ export class ToposHost {
    * 今天的结局是一条被兜住的失败，不致命，但"正在收场却去开新活"本身就不对。
    */
   private readonly stopPumping: () => void;
+  /** 所有关停入口共享同一条异步收场，不允许越过仍在执行的 disposer。 */
+  private disposing: Promise<void> | undefined;
 
   constructor(options: HostOptions) {
-    this.externalSupervisor = options.externalSupervisor;
+    this.processSupervisor = options.processSupervisor;
     this.userId = options.userId ?? DEFAULT_USER_ID;
     this.process = createHostProcessContext(options);
     this.security = createHostSecurity(this.process, this.userId);
-    this.mcpWorkspaceApprovals = createMcpWorkspaceApprovalPool(this.process.docs);
     this.runBudget = createRunBudget(options.maxConcurrentRuns ?? DEFAULT_MAX_CONCURRENT_RUNS);
     this.subprocessBudget = createSubprocessBudget(
       options.maxSubprocesses ?? DEFAULT_MAX_SUBPROCESSES,
@@ -223,8 +187,14 @@ export class ToposHost {
     this.driver = options.driver ?? defaultDriver;
     this.transport = options.transport;
     this.env = options.env ?? process.env;
-    this.pluginTrust = options.pluginTrust;
+    this.expertPackages = options.expertPackages;
     this.onPluginNotice = options.onPluginNotice;
+    this.pluginContributions = options.pluginContributions;
+    this.pluginBackgroundServices = createPluginBackgroundServices(this);
+    // 先把控制器挂到实例上，再允许插件通过 Agent 订阅反向调用 `onEnvelope()`。
+    if (options.deferPluginBackgroundServices !== true) {
+      this.pluginBackgroundServices.start();
+    }
     this.heldLocks = new HeldLocks(this.process.docs, this.pid, this.lifecycleId);
     /*
      * **腾出一格就去看还有谁在排队。**
@@ -237,38 +207,62 @@ export class ToposHost {
     this.stopPumping = this.runBudget.onRelease(() => {
       pumpQueuedSessions(this);
     });
-    wireHostServices(this, options);
+    wireHostServices(this);
   }
 
   onEnvelope(listener: FrameListener): () => void {
     this.listeners.add(listener);
-    // 有人连着才看主题目录，见 `skinWatch`。
-    const release = this.skinWatch.retain();
+    const release = this.pluginBackgroundServices.retain();
     return () => {
       release();
+      this.presentationRecovery.detachAll(this.attached.get(listener) ?? [], listener);
       this.listeners.delete(listener);
       this.attached.delete(listener);
     };
   }
 
-  dispose(): void {
+  dispose(): Promise<void> {
+    if (this.disposing !== undefined) {
+      return this.disposing;
+    }
     disposeUploads(this);
-    disposeExternalRuntime(this);
+    stopSummonProviderDrain(this);
     // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。
     this.stopPumping();
-    stopMcpSetups(this);
-    stopConnectorSetups(this);
+    stopPluginRunPreparations(this);
     // **先收长驻进程**：它们是这个进程唯一会留下的、没有任何人认得的孤儿。
     this.pools.close();
-    this.skinWatch.close();
-    for (const workspace of this.workspaces.values()) {
-      workspace.dispose();
-    }
-    this.process.dispose();
+    const closePluginProcesses = (async (): Promise<void> => {
+      try {
+        await this.pluginBackgroundServices.close();
+      } finally {
+        await disposeHostProcessPolicy(this);
+      }
+    })();
+    this.disposing = finishHostDisposal(
+      [this.presentationRecovery.dispose(), closeHostPluginDataScopes(this), closePluginProcesses],
+      this.workspaces.values(),
+      this.process,
+    );
+    return this.disposing;
   }
 
-  async closeExternalAgents(): Promise<void> {
-    await closeExternalRuntime(this);
+  closePluginDataScopes(): Promise<void> {
+    return closeHostPluginDataScopes(this);
+  }
+
+  setPluginBackgroundServicesEnabled(pluginIds: ReadonlySet<string>): Promise<void> {
+    return this.pluginBackgroundServices.setEnabledPluginIds(pluginIds);
+  }
+
+  startPluginBackgroundServices(): void {
+    this.pluginBackgroundServices.start();
+  }
+
+  closePluginBackgroundServices(): Promise<void> {
+    // 收场第一步：此后的插件排空是进程退出，不是插件失败——召唤不因此取消。
+    stopSummonProviderDrain(this);
+    return this.pluginBackgroundServices.close();
   }
 
   /**
@@ -280,7 +274,7 @@ export class ToposHost {
    * 报告那一帧丢了），压住的是一个没有兜底的等待——会话就此卡死，此后每一句话都
    * 只是入队，永远没人来跑它。用户看到的是发出去没有任何反应。
    *
-   * 「还有没有活儿在跑」交给界面自己看：`subagent.started` 之后没有报告就是在跑，
+   * 「还有没有活儿在跑」交给界面自己看：插件卡的活动摘要还是「运行中」就是在跑，
    * 那张卡片本来就在转。用相位去表达它，等于让一个显示需求去动门闩。
    */
   emitStatus(sessionId: string, phase: SessionPhase, reason?: string, stopped?: boolean): void {
@@ -308,11 +302,8 @@ export class ToposHost {
    */
   readonly emitDesktop = (change: 'appearance'): void =>
     this.broadcast({ type: 'desktop', change });
-  readonly emitCatalog = (): void => this.broadcast({ type: 'catalog', change: 'user-skills' });
-
-  emitExternalMonitor(workspaceId: string, version: number): void {
-    this.broadcast({ type: 'external-monitor', workspaceId, version, epoch: this.lifecycleId });
-  }
+  readonly emitCatalog = (topic = 'assets'): void =>
+    this.broadcast({ type: 'catalog', change: topic });
 
   emitFrame(sessionId: string, frame: ServerFrame): void {
     /*
@@ -355,10 +346,8 @@ export class ToposHost {
    * 那一档的说明）。
    */
   emitQueue(sessionId: string): void {
-    const items = publicQueueItems(
-      externalQueueOf(this, sessionId) ?? this.sessions.queueOf(sessionId),
-    );
-    this.deliverScoped(sessionId, { type: 'queue', sessionId, items });
+    // 认领者发布过自己的队列快照就用它（它的队列不在平台手里），否则是平台队列。
+    this.deliverScoped(sessionId, queueEnvelopeOf(this, sessionId));
   }
 
   /**
@@ -367,15 +356,11 @@ export class ToposHost {
    * 与 `broadcast` 泾渭分明：那一条发给所有连着的客户端、不看订阅，只适合相位、
    * 会话新增、客户端配置这类谁都该知道的事。带内容的一律走这里。
    */
-  private deliverScoped(sessionId: string, envelope: AgentEnvelope): void {
-    for (const listener of this.listeners) {
-      if (this.attached.get(listener)?.has(sessionId) === true) {
-        deliverEnvelope(listener, envelope);
-      }
-    }
+  deliverScoped(sessionId: string, envelope: AgentEnvelope): readonly FrameListener[] {
+    return deliverScopedEnvelope(this.listeners, this.attached, sessionId, envelope);
   }
 
-  attach(listener: FrameListener, sessionId: string, fromSeq = 0): void {
+  attach(listener: FrameListener, sessionId: string, fromSeq = 0): void | Promise<void> {
     let set = this.attached.get(listener);
     if (set === undefined) {
       set = new Set();
@@ -435,8 +420,10 @@ export class ToposHost {
        * 不会错，换来的是这一份的构造只有一个落点。
        */
       this.emitQueue(sessionId);
-      void refreshExternalQueue(this, sessionId);
+      // 归属事实只在日志里：读出来记下再补一份，恢复空窗才认得出这条会话归谁（S-APP-14）。
+      void primeSessionHolder(this, sessionId);
     }
+    return this.presentationRecovery.schedule(sessionId, listener);
   }
 
   /**
@@ -448,7 +435,7 @@ export class ToposHost {
    */
   async replayHistory(listener: FrameListener, sessionId: string): Promise<void> {
     const session = this.sessions.get(sessionId);
-    await replayHistoricalPrefix({
+    const snapshot = await replayHistoricalPrefix({
       enabled:
         this.attached.get(listener)?.has(sessionId) !== true &&
         (session === undefined || session.historyThroughSeq !== undefined),
@@ -460,10 +447,12 @@ export class ToposHost {
         : { throughSeq: session.historyThroughSeq }),
       emit: (envelope) => deliverEnvelope(listener, envelope),
     });
+    this.presentationRecovery.replayed(sessionId, listener, snapshot);
   }
 
   detach(listener: FrameListener, sessionId: string): void {
     this.attached.get(listener)?.delete(sessionId);
+    this.presentationRecovery.detach(sessionId, listener);
   }
 
   journalOf(sessionId: string, runId: string): ServerJournal {
@@ -511,17 +500,6 @@ export class ToposHost {
     dropPromptCaches(this.workspaces.values());
   }
 
-  async saveSkin(skin: StoredSkin): Promise<void> {
-    writeUserSkin(this.process.home, skin);
-  }
-
-  listSkins = (): readonly StoredSkin[] => readUserSkins(this.process.home);
-  listDesktopPets = (): readonly StoredDesktopPet[] => readUserPets(this.process.home);
-
-  async removeSkin(id: string): Promise<void> {
-    removeUserSkin(this.process.home, id);
-  }
-
   /**
    * 本工作区的会话：**内存里活着的 + 盘上留下的**。
    *
@@ -539,22 +517,21 @@ export class ToposHost {
   /**
    * 这个工作区里**用户的那些对话**。
    *
-   * **派生会话一律不列**——子代理（`childSessionIdOf`）与团队成员
-   * （`memberSessionIdOf`）两种都是。它们跑在自己的会话上，而那些日志与用户的对话
+   * **派生会话一律不列**——任何插件经 core `derivedSessionIdOf` 开出来的会话都是
+   * （design §23.10，按格式判，不认插件）。它们跑在自己的会话上，而那些日志与用户的对话
    * 住在同一个 `<ws>/sessions/` 目录。不挡的话，sidecar 一重启、界面一刷新，
    * 任务列表里就多出几条裸 UUID——用户从来没开过这些对话。而且派生标识
    * **以父标识开头**，侧栏一截断，屏幕上就是两行看着一模一样的记录。
    *
    * 判定用 `isDerivedSessionId`（`session-logs.ts`）**这一个**，不在这里另写一条：
-   * 成员那一路正是这么漏掉的——本方法当初只挡了 `--sub-`，而统计那一侧两种都挡，
-   * 于是同一个宿主的两处对"这是不是用户的对话"给出相反答案。成员会话在本宿主上
-   * 真的会开出来（`work-executors.ts`），不是理论上的形状。
+   * 当初只挡一种派生会话、而统计那一侧两种都挡，同一个宿主的两处对"这是不是用户的对话"
+   * 给出过相反答案。
    *
    * **两路都要挡**：盘上恢复的那一路，和内存里正跑着的那一路。只挡前者的话，
    * 正在动的那个派生会话照样冒出来，而它恰恰是用户最可能看见的那一个。
    *
-   * 藏起来不等于丢掉：子代理的进展以 `subagent.*` 事件回到**父会话的转录**里，
-   * 成员走 `member.*`，那才是它们该出现的地方；结论还带着 `locator` 进资料库。
+   * 藏起来不等于丢掉：派生执行的进展以 owner 的键控卡回到**父会话的转录**里，
+   * 成员走 `member.*`，那才是它们该出现的地方。
    */
   async listSessions(workspaceId?: string): Promise<readonly HostSession[]> {
     return listHostSessions(this, workspaceId);
@@ -563,35 +540,7 @@ export class ToposHost {
   readonly listAllSessions = async () => listVisibleSessions(this);
 
   async workspaceOf(workspaceId: string): Promise<WorkspaceContext> {
-    const cached = this.workspaces.get(workspaceId);
-    if (cached !== undefined && !cached.disposed) {
-      return cached;
-    }
-    const workspace = await openWorkspaceContext(this.process, {
-      userId: this.userId,
-      workspaceId,
-      promptDirs: workspacePromptDirs(this, workspaceId),
-    });
-    await restoreSandboxRoot(workspace);
-    this.workspaces.set(workspaceId, workspace);
-    return workspace;
-  }
-
-  /**
-   * 这个用户**所有**工作空间里的产物。
-   *
-   * 单工作空间那一档（`library.search`）不动：在某个空间里干活时，看到别的空间的
-   * 产物是干扰。两种需求都真实，所以由调用方说明要哪一种，而不是换掉原来的行为。
-   *
-   * 每条带着出处（`workspaceId`）——不带的话总览里两个同名文件没有任何办法分辨。
-   *
-   * **还带着「交付目录里那个文件还在不在」**，因此要按出处逐个取工作区根。取根走的是
-   * `workspaceOf`（有缓存，且客户端进门第一件事 `workspace.list` 已经把每个空间都开过
-   * 一遍），所以这里实际上不多开任何一个；打不开的那个空间那一位缺席，不当成"没了"。
-   */
-  async searchAllArtifacts(query?: ArtifactQuery) {
-    const entries = await searchUserArtifacts(this.process, this.userId, query);
-    return searchAllLibraries(entries, (id) => this.workspaceOf(id));
+    return workspaceContextForHost(this, this.workspaces, workspaceId);
   }
 
   readonly listWorkspaces = async () => listVisibleWorkspaces(this);
@@ -618,6 +567,7 @@ export class ToposHost {
   ): Promise<{ id: string; name: string }> {
     const workspace = await createHostWorkspace(this, workspaceId, name, root);
     this.workspaces.set(workspaceId, workspace);
+    await openHostPluginWorkspaceScope(this, workspaceId);
     return rememberVisibleWorkspace(this, workspace, name ?? workspace.manifest.name);
   }
 
@@ -633,7 +583,8 @@ export class ToposHost {
   async createSession(
     sessionId: string | undefined,
     workspaceId: string | undefined,
-    engine?: ExternalSessionSelection,
+    /** 进列表、通知客户端之前的准备；失败整条撤回（见 `PluginUserRuntime.createSession`）。 */
+    prepare?: (session: HostSession) => Promise<void>,
   ): Promise<HostSession> {
     const workspace = workspaceId ?? this.selectedWorkspaceId;
     if (workspace === null || workspace === undefined) {
@@ -645,30 +596,29 @@ export class ToposHost {
      * **记下这一刻**：一条刚建、还没说过话的会话在盘上一个字节都没有，
      * 它的时刻只可能来自这里。没有它，新建的任务在列表里排到哪儿全看运气。
      */
-    const created = this.sessions.create(id, workspace, Date.now());
+    const session = this.sessions.create(id, workspace, Date.now());
     try {
-      await configureExternalSession(this, created, engine);
+      await openHostPluginSessionScope(this, workspace, id);
+      await prepare?.(session);
     } catch (error) {
       this.sessions.remove(id);
+      // 准备失败的那条会话连插件数据作用域一起收回：它从未进过列表，也不该留着作用域。
+      await closeHostPluginSessionScope(this, workspace, id).catch(() => undefined);
       await this.heldLocks.release(id);
       throw error;
     }
-    const session = await withSessionEngine(this, created);
     /*
      * **先说"多了一条"，再说它的相位。**
      *
      * 反过来的话那条 `status` 到达时客户端手里还没有这条会话，它会被原样丢掉
      * （客户端只更新自己已经知道的那些）。而这一条本身也不能省：会话不只由用户
-     * 在界面上新建，定时任务到点时是后台服务自己开一条——少了这句话，那条任务
+     * 在界面上新建，后台能力也可以自己开一条——少了这句话，那条任务
      * 在列表里根本不出现，要重启客户端才看得见（见 `AgentEnvelope` 的 `session` 档）。
      */
-    const assistantName = (await assistantSessionNames(this)).get(id);
+    const presented = await withPluginSessionPresentation(this, session);
     this.broadcast({
       type: 'session',
-      session:
-        assistantName === undefined
-          ? session
-          : { ...session, ...assistantName, title: assistantName.assistantName },
+      session: presented,
     });
     this.emitStatus(id, 'idle');
     return session;
@@ -784,6 +734,9 @@ export class ToposHost {
     this.sessions.interrupt(sessionId, '该会话已归档');
     // 会话是这两样的作用域：作用域没了，挂在它下面的人与进程都不该继续跑。
     dropSessionPools(this.pools, sessionId, '该会话已归档');
+    if (workspaceId !== null && workspaceId !== undefined) {
+      await closeHostPluginSessionScope(this, workspaceId, sessionId);
+    }
     this.sessions.remove(sessionId);
     this.dropJournal(sessionId);
     this.writeLocks.releaseAll(sessionId);
@@ -813,16 +766,6 @@ export class ToposHost {
   async releaseSessionLocks(): Promise<void> {
     await this.heldLocks.releaseAll();
   }
-
-  /**
-   * 在飞成员名册的**池子**。装配点与执行体拿的必须是同一个池子——它按会话索引，
-   * 而"按会话"正是那条修好的 bug 的形状（成员的中止信号挂会话，不挂团长那一次运行）。
-   *
-   * 交出去的是池子而不是某一份名册：派生出去的运行（成员自己、团长派的子代理）跑在
-   * 自己的会话上，按会话取到的必然是一份空名册，于是"派生运行不许继承在飞名单"
-   * 在结构上成立（论证写在 `@topos/plugin-team` 的 `runtime.ts` 文件头）。
-   */
-  readonly members: MemberRegistryPool = this.pools.members;
 
   /**
    * 长驻进程池子。装配点（`run-driver.ts`）与收场路径拿的必须是同一个——各拿一份的话，
@@ -860,16 +803,13 @@ export class ToposHost {
    */
   abortCurrentRun(sessionId: string, reason: string): void {
     this.sessions.interrupt(sessionId, reason);
-    this.pools.members.cancel(sessionId, reason);
   }
 
   /*
    * 档案面那四件事的实体在 `model-doc.ts`（那份文件本来就是这一摊，而这份顶到了
    * `max-lines` 的 500 行上限）。这里只留转发，公开面一个字没变。
    */
-  async listModels() {
-    return listModelsFor(this.process.docs);
-  }
+  readonly listModels = () => listModelsFor(this.process.docs, pluginModelSlots(this));
 
   async upsertModel(profile: ModelProfile | LegacyHostModelProfile, apiKey: string | undefined) {
     return upsertModelFor(this.process.docs, profile, apiKey);
@@ -916,7 +856,11 @@ export class ToposHost {
   ): Promise<HostSession> {
     // 先解析一次：档案不存在时**在派活之前**就报错，而不是让 run 起来再炸。
     await this.adoptIfOnDisk(sessionId);
-    if (await routeExternalUserInput(this, sessionId, input, fromQueue)) {
+    /*
+     * 直提那一句已在 `submitUserInput` 问过认领者（在模型解析之前）；队列放行的这一句
+     * 再问一次，排队时留下的私有状态随之交回排队的那个插件。
+     */
+    if (fromQueue && (await claimSessionInput(this, sessionId, input, true))) {
       return this.sessions.require(sessionId);
     }
     await this.requireModel(input.modelProfileId);
@@ -934,13 +878,12 @@ export class ToposHost {
      * 放行才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到
      * 同一句话并排出现两次。
      */
-    if (input.mcpSetupComplete !== true) {
+    if (input.pluginPreparationComplete !== true) {
       this.emitFrame(sessionId, userTurnFrame(input.text, input.at));
     }
     this.sessions.setActiveInput(sessionId, input.inputId);
     try {
-      const running = this.driver(this, { ...input, sessionId, budgetLease });
-      await running;
+      await this.driver(this, { ...input, sessionId, budgetLease });
     } catch (error: unknown) {
       /*
        * **这一轮没起来，队里压着的那句不许跟着沉掉。**

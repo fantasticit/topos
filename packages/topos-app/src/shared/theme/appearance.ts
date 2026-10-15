@@ -1,14 +1,5 @@
 import { type Appearance } from '@/shared/theme/appearance-types.js';
-import {
-  NATIVE_SKIN,
-  extractPalette,
-  nativeStyleKey,
-  skinToChannels,
-  userSkinOf,
-  type PixelBuffer,
-  type SkinComposition,
-  type SkinManifest,
-} from './skin.js';
+import { NATIVE_SKIN, nativeStyleKey, skinToChannels, type SkinComposition } from './skin.js';
 import { applyThemeTokens } from './theme-tokens.js';
 import { THEME_ROLES, type ColorScheme } from './theme.js';
 import { applyOverlay } from './wallpaper-overlay.js';
@@ -193,68 +184,4 @@ function clearChannels(root: HTMLElement): void {
     root.style.removeProperty(`--${role}`);
   }
   root.style.removeProperty('--subtle');
-}
-
-export async function skinFromImageFile(
-  file: File,
-  scheme: ColorScheme,
-): Promise<SkinManifest | undefined> {
-  const hero = await readImageFile(file);
-  if (hero === undefined) {
-    return undefined;
-  }
-  const pixels = await pixelsFromDataUrl(hero);
-  return userSkinOf(hero, pixels === undefined ? fallbackPalette(scheme) : extractPalette(pixels));
-}
-
-function fallbackPalette(scheme: ColorScheme): {
-  readonly appearance: ColorScheme;
-  readonly colors: SkinManifest['colors'];
-} {
-  return {
-    appearance: scheme,
-    colors:
-      scheme === 'dark'
-        ? { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' }
-        : NATIVE_SKIN.colors,
-  };
-}
-
-async function pixelsFromDataUrl(url: string): Promise<PixelBuffer | undefined> {
-  if (typeof createImageBitmap !== 'function') {
-    return undefined;
-  }
-  try {
-    const response = await fetch(url);
-    const bitmap = await createImageBitmap(await response.blob());
-    const canvas = document.createElement('canvas');
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const ctx = canvas.getContext('2d');
-    if (ctx === null) {
-      bitmap.close();
-      return undefined;
-    }
-    ctx.drawImage(bitmap, 0, 0);
-    bitmap.close();
-    return { data: ctx.getImageData(0, 0, canvas.width, canvas.height).data };
-  } catch {
-    return undefined;
-  }
-}
-
-export function readImageFile(file: File): Promise<string | undefined> {
-  if (!file.type.startsWith('image/')) {
-    return Promise.resolve(undefined);
-  }
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      resolve(typeof reader.result === 'string' ? reader.result : undefined);
-    };
-    reader.onerror = () => {
-      resolve(undefined);
-    };
-    reader.readAsDataURL(file);
-  });
 }

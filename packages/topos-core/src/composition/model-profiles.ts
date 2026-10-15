@@ -1,14 +1,10 @@
 /** 用户级模型渠道、模型配置与能力绑定。密钥只存在渠道级，任何列表接口都不得返回原文。 */
 import { validateThinking } from '../model/thinking.js';
 
-export const MODEL_PURPOSES = [
-  'chat',
-  'embedding',
-  'rerank',
-  'image-generation',
-  'unclassified',
-] as const;
-export type ModelPurpose = (typeof MODEL_PURPOSES)[number];
+export const MODEL_PURPOSES = ['chat', 'embedding', 'rerank', 'unclassified'] as const;
+export type CoreModelPurpose = (typeof MODEL_PURPOSES)[number];
+/** 开放用途键；插件拥有自己的用途名，core 只解释 `MODEL_PURPOSES` 中的内置成员。 */
+export type ModelPurpose = string;
 
 export const MODEL_MODALITIES = ['text', 'image', 'audio', 'video'] as const;
 export type ModelModality = (typeof MODEL_MODALITIES)[number];
@@ -22,38 +18,32 @@ export interface ModelChannel {
   readonly auth: 'bearer' | 'none';
 }
 
-export interface ChatModelDefaults {
+export interface ModelDefaults {
+  readonly purpose: ModelPurpose;
+  /** 插件用途的参数口袋。具体字段由声明该用途的插件校验与解释。 */
+  readonly [key: string]: unknown;
+}
+
+export interface ChatModelDefaults extends ModelDefaults {
   readonly purpose: 'chat';
   readonly temperature?: number | undefined;
   readonly topP?: number | undefined;
   readonly maxOutputTokens?: number | undefined;
 }
 
-export interface EmbeddingModelDefaults {
+export interface EmbeddingModelDefaults extends ModelDefaults {
   readonly purpose: 'embedding';
   readonly dimensions?: number | undefined;
 }
 
-export interface ImageGenerationModelDefaults {
-  readonly purpose: 'image-generation';
-  readonly defaultSize?: string | undefined;
-}
-
-export interface RerankModelDefaults {
+export interface RerankModelDefaults extends ModelDefaults {
   readonly purpose: 'rerank';
 }
 
 /** 仅供 v1 配置迁移；新建或重新选择时均不接受。 */
-export interface UnclassifiedModelDefaults {
+export interface UnclassifiedModelDefaults extends ModelDefaults {
   readonly purpose: 'unclassified';
 }
-
-export type ModelDefaults =
-  | ChatModelDefaults
-  | EmbeddingModelDefaults
-  | ImageGenerationModelDefaults
-  | RerankModelDefaults
-  | UnclassifiedModelDefaults;
 
 export interface ModelProfile {
   readonly thinking?: import('../protocol/thinking.js').ThinkingConfig;
@@ -67,8 +57,8 @@ export interface ModelProfile {
   readonly inputModalities: readonly ModelModality[];
   readonly outputModalities: readonly ModelModality[];
   readonly defaults: ModelDefaults;
-  /** 仅供 v1 冲突用途迁移，确保既有生图绑定仍走升级前的协议端点。 */
-  readonly legacyImageGenerationRoute?: 'chat' | 'images' | undefined;
+  /** 插件拥有的档案元数据口袋；core 只校验外层是对象并原样保留。 */
+  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
   readonly fillUsage: readonly string[];
   readonly contextWindow?: number | undefined;
   readonly rpmLimit?: number | undefined;
@@ -82,7 +72,7 @@ export interface ResolvedModelProfile extends ModelProfile {
 }
 
 export interface ModelRequirement {
-  readonly purpose: Exclude<ModelPurpose, 'unclassified'>;
+  readonly purpose: string;
   readonly inputModalities?: readonly ModelModality[] | undefined;
   readonly outputModalities?: readonly ModelModality[] | undefined;
 }
@@ -157,8 +147,11 @@ function requireNonEmpty(value: string, label: string): void {
   }
 }
 
-function requirePositiveInteger(value: number | undefined, label: string): void {
-  if (value !== undefined && (!Number.isInteger(value) || value <= 0)) {
+function requirePositiveInteger(value: unknown, label: string): void {
+  if (
+    value !== undefined &&
+    (typeof value !== 'number' || !Number.isInteger(value) || value <= 0)
+  ) {
     throw new TypeError(`${label}必须是正整数。`);
   }
 }
@@ -169,22 +162,19 @@ function validateDefaults(profile: ModelProfile): void {
   }
   if (profile.defaults.purpose === 'chat') {
     const { temperature, topP, maxOutputTokens } = profile.defaults;
-    if (temperature !== undefined && (temperature < 0 || temperature > 2)) {
+    if (
+      temperature !== undefined &&
+      (typeof temperature !== 'number' || temperature < 0 || temperature > 2)
+    ) {
       throw new TypeError('temperature 必须介于 0 与 2 之间。');
     }
-    if (topP !== undefined && (topP < 0 || topP > 1)) {
+    if (topP !== undefined && (typeof topP !== 'number' || topP < 0 || topP > 1)) {
       throw new TypeError('topP 必须介于 0 与 1 之间。');
     }
     requirePositiveInteger(maxOutputTokens, 'maxOutputTokens');
   }
   if (profile.defaults.purpose === 'embedding') {
     requirePositiveInteger(profile.defaults.dimensions, 'dimensions');
-  }
-  if (profile.defaults.purpose === 'image-generation') {
-    const size = profile.defaults.defaultSize;
-    if (size !== undefined) {
-      requireNonEmpty(size, 'defaultSize');
-    }
   }
 }
 
@@ -211,6 +201,7 @@ export function validateModelProfile(profile: ModelProfile, allowUnclassified = 
   requireNonEmpty(profile.channelId, '渠道 id');
   requireNonEmpty(profile.displayName, '模型配置别名');
   requireNonEmpty(profile.remoteModelId, '远端模型标识');
+  requireNonEmpty(profile.purpose, '模型用途');
   if (!allowUnclassified && profile.purpose === 'unclassified') {
     throw new TypeError('新模型配置必须选择用途。');
   }
@@ -225,11 +216,12 @@ export function validateModelProfile(profile: ModelProfile, allowUnclassified = 
     throw new TypeError('模型模态不受支持。');
   }
   if (
-    profile.legacyImageGenerationRoute !== undefined &&
-    profile.legacyImageGenerationRoute !== 'chat' &&
-    profile.legacyImageGenerationRoute !== 'images'
+    profile.extensions !== undefined &&
+    (typeof profile.extensions !== 'object' ||
+      profile.extensions === null ||
+      Array.isArray(profile.extensions))
   ) {
-    throw new TypeError('旧生图端点类型不受支持。');
+    throw new TypeError('模型扩展配置必须是对象。');
   }
   requirePositiveInteger(profile.contextWindow, 'contextWindow');
   requirePositiveInteger(profile.rpmLimit, 'rpmLimit');

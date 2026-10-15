@@ -1,6 +1,103 @@
 {
   "name": "@topos/plugin-image-generation",
   "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "migration": {
+      "entry": "dist/migrate.js",
+      "legacySources": [
+        {
+          "id": "legacy-model-binding",
+          "locator": "doc:config.json",
+          "selectors": [
+            "/models/imageGenId",
+            "/models/bindings/topos.image-generation",
+            "/models/profiles"
+          ],
+          "required": false
+        }
+      ],
+      "targets": [
+        {
+          "locator": "doc:config.json",
+          "selectors": [
+            "/models/bindings/topos.image-generation",
+            "/models/migrationClaims"
+          ]
+        }
+      ]
+    },
+    "capability": {
+      "key": "image-generation",
+      "title": "图像生成",
+      "description": "使用独立指派的图像模型生成并保存图片。",
+      "icon": {
+        "kind": "symbol",
+        "name": "image-square"
+      },
+      "defaultEnabled": true,
+      "dependencies": [],
+      "requires": [],
+      "modelSlots": [
+        {
+          "key": "topos.image-generation",
+          "title": "图像生成模型",
+          "hint": "生成请求会发送到该模型档案配置的端点，结果写入当前工作区。",
+          "requirements": {
+            "anyOf": [
+              {
+                "purpose": "image-generation",
+                "inputModalities": [
+                  "text"
+                ],
+                "outputModalities": [
+                  "image"
+                ]
+              },
+              {
+                "purpose": "chat",
+                "inputModalities": [
+                  "text"
+                ],
+                "outputModalities": [
+                  "image"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "image_generate",
+          "title": "生成图像",
+          "icon": {
+            "kind": "symbol",
+            "name": "image"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
+        }
+      ],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "description": "Topos 图像生成插件：让用户为这一块指派的模型画一张图，落回工作区（image_generate）",
   "type": "module",
   "main": "./dist/index.js",
@@ -29,7 +126,8 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/core": "workspace:*"
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -40,5 +138,11 @@
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
     "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
   }
 }

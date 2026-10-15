@@ -1,0 +1,344 @@
+/*
+ * **这一档的页签正文就是这一列**，因此行距取 `--space-tab-body`
+ * （`rules/ux-design-principles.md` 五之二）——与页签线到正文那一笔同一个名字。
+ *
+ * 此前取的是 `--space-panel`（24px），而页签线到正文是 16px：同一屏上第一跳 16、
+ * 第二跳 24。判据是「取的是同一个名字」，不是「两个数碰巧相等」。
+ */
+.center {
+  display: grid;
+  gap: var(--space-tab-body);
+  color: hsl(var(--foreground));
+}
+/*
+ * **列里那一句降级说明不许自带 margin。** 浏览器给 `<p>` 的默认 `margin-bottom: 1em`
+ * 在这一列里就是额外的 14px，与容器的 `gap` 叠在一起——用户看到的是「这一跳比别的
+ * 跳高一截」，而 CSS 里找不到任何一处写着那个数。
+ */
+.center > p {
+  margin: 0;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.toolbar > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+.card {
+  display: block;
+  height: auto;
+  width: 100%;
+  overflow: hidden;
+  /*
+   * 这张卡的静止底色。**`ui-material.css` 那条卡片例外要读它**，
+   * 好让 hover 时底色一个字节都不动——只有写在这一个变量里，两处才不会各写一份。
+   *
+   * **壁纸档让路**（`--surface-content` 在那一档是 `transparent`，底由
+   * `layout.module.css` 的 `.main` 画一次）。这张卡是内容层：量过一遍，卡片元素
+   * 自己是 `rgb(26, 26, 30)`，`.grid` 往上到 `body` 全是 `rgba(0, 0, 0, 0)`。
+   *
+   * 让位写在这一格而不是下面那行 `background` 上，是因为 hover 那条例外读的正是
+   * 这一格——写在 `background` 上的话，指针一扫过卡片底色会跳回实色。
+   */
+  --card-surface-bg: var(--surface-content);
+  background: var(--card-surface-bg);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  padding: 24px;
+  text-align: left;
+  white-space: normal;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  /* hover 只动描边与投影，底色不参与——因此也不必再过渡 background。 */
+  transition:
+    border-color 160ms ease-out,
+    box-shadow 160ms ease-out;
+}
+/*
+ * **可点的那一路是一颗被撑成卡片的 antd 文本按钮**（`ConnectorCenter`），
+ * 而它的描边有两条规则压在上面，实测量过：
+ *
+ *  - 静止：`ui-material.css` 的 `:root .ant-btn-text { border-color: transparent }`（0-2-0）
+ *    压过上面 `.card` 的 `border: 1px solid hsl(var(--border))`（0-1-0）；
+ *  - hover：antd 自己的
+ *    `:where(…).ant-btn:not(:disabled):not(.ant-btn-disabled):hover { border: … }`
+ *    是整条 shorthand，0-4-0，压过任何裸 `.card:hover`。
+ *
+ * 结果是这张卡**一圈边都没有**，可点的唯一提示就是那层灰底——而那层灰底正是要去掉的。
+ * 所以这里把两态都按到 0-3-0 / 0-5-0，两条都真正落地，hover 与目录页其余卡片同一套
+ * 语言：**换描边 + 垫一层最轻的投影，底色不动**（`tokens.css` 的 `--card-hover-border`
+ * 那段裁决，`panes.module.css` 是样板）。
+ */
+:global(:root) .card:global(.ant-btn) {
+  border-color: hsl(var(--border));
+}
+:global(:root) .card:global(.ant-btn):not(:disabled):hover {
+  border-color: var(--card-hover-border);
+  box-shadow: var(--shadow-sm);
+}
+/*
+ * 另一路（`ExternalConnectorCenter`）是个点不动的 `div`：它拿不到上面那两条
+ * （选择器要求 `.ant-btn`），因此静止边就是 `.card` 自己那一圈，hover 什么都不变——
+ * 不必再写一条"把 hover 改回去"的规则，那条规则本来就无事可做。
+ */
+.connectorCard {
+  cursor: default;
+}
+.card:focus-visible,
+.instance:focus-visible,
+.examples button:focus-visible {
+  outline: 2px solid hsl(var(--foreground));
+  outline-offset: 3px;
+}
+.cardHeading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.cardHeading h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.125rem;
+}
+.cardHeading > img {
+  display: block;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-control);
+  object-fit: cover;
+  flex: 0 0 auto;
+}
+.cardAction {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  color: hsl(var(--foreground) / 0.78);
+  font-size: 0.8125rem;
+  line-height: 30px;
+  padding: 0 11px;
+}
+.icon,
+.heroIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: hsl(var(--muted) / 0.55);
+  border-radius: var(--radius-card);
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+}
+.icon img,
+.heroIcon img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.card p {
+  color: hsl(var(--foreground) / 0.72);
+  line-height: 1.8;
+  min-height: 56px;
+  margin: 20px 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.cardFooter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: hsl(var(--foreground) / 0.68);
+}
+.instances {
+  display: grid;
+  gap: 10px;
+}
+/*
+ * **两组组头共用同一条规则。** 这一档下面本来就有「我的连接」，上面那批卡片却没有
+ * 对照的组头——于是它读起来像「整档只有一批东西，外加一个莫名其妙的小标题」。
+ * 补上之后两组对称，也与插件那一档的两层结构（面板说明 → 分组）对得上。
+ * 分成两份规则的话，下次调字号必然改一处忘一处。
+ */
+.instances h3,
+.sectionTitle {
+  font-size: 0.9375rem;
+  margin: 12px 0 4px;
+}
+.instance {
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 22px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  height: auto;
+  width: 100%;
+}
+.instance > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.instance small,
+.delivery small {
+  display: block;
+  margin-top: 5px;
+  color: hsl(var(--foreground) / 0.68);
+}
+.note {
+  color: hsl(var(--foreground) / 0.7);
+  font-size: 0.8125rem;
+  line-height: 1.8;
+  margin: 0;
+}
+.detail {
+  text-align: center;
+  padding: 28px 16px 12px;
+}
+.heroIcon {
+  width: 80px;
+  height: 80px;
+}
+.detail h2,
+.setupHeading h2 {
+  font-size: 1.5rem;
+  margin: 24px 0 12px;
+}
+.detail > p {
+  line-height: 1.8;
+  margin: 0 auto;
+  max-width: 50ch;
+}
+.capabilities {
+  margin: 18px 0 26px;
+}
+.examples {
+  margin-top: 36px;
+  text-align: left;
+}
+.examples h3 {
+  font-size: 1rem;
+}
+.examples :global(.ant-select) {
+  width: 100%;
+}
+.examples button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px;
+  margin-top: 12px;
+  background: hsl(var(--muted) / 0.45);
+  border-radius: var(--radius-card);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  height: auto;
+}
+.examples button:disabled {
+  cursor: default;
+}
+.setup {
+  display: grid;
+  gap: 18px;
+  padding: 16px 4px;
+}
+.setupHeading p {
+  line-height: 1.8;
+  color: hsl(var(--foreground) / 0.72);
+}
+.qrPanel {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  background: hsl(var(--muted) / 0.3);
+  border-radius: var(--radius-card);
+  padding: 32px 20px;
+  text-align: center;
+}
+.qrEmpty {
+  min-height: 200px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 20px;
+}
+.setting {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  border-bottom: 1px solid hsl(var(--border));
+  padding-bottom: 16px;
+}
+.setting p {
+  margin: 8px 0 0;
+  font-size: 0.8125rem;
+  color: hsl(var(--foreground) / 0.7);
+}
+.deliveries {
+  display: grid;
+  gap: 12px;
+  max-height: 320px;
+  overflow: auto;
+}
+.delivery {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 12px 0;
+  border-bottom: 1px solid hsl(var(--border));
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .toolbar {
+    flex-wrap: wrap;
+  }
+  .toolbar > :first-child {
+    flex-basis: 100%;
+  }
+  .instance {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .detail {
+    padding: 16px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}
+
+.deleteConfirm {
+  width: min(320px, calc(100vw - 32px));
+}
+
+.backButton {
+  justify-self: start;
+}

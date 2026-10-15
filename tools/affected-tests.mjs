@@ -26,6 +26,7 @@ import {
   git,
   parsePushUpdates,
   pushContextProblem,
+  scrubGitRepositoryEnvironment,
   validatePushContext,
   withoutGitRepositoryEnvironment,
 } from './affected-push-git.mjs';
@@ -60,6 +61,7 @@ export {
   duplicatedTargetKeys,
   parsePushUpdates,
   pushContextProblem,
+  scrubGitRepositoryEnvironment,
   withoutGitRepositoryEnvironment,
 };
 
@@ -403,7 +405,7 @@ function workspaceDirectories(repoRoot) {
 
 /**
  * 仓库里直接读其他包源码的审计测试；这些不是发布依赖，不能塞进 package.json。
- * 对应 app 的 tool-labels / plugin-display-vocabulary / kernel-plugin-registers-parity /
+ * 对应 app 的 tool-labels / plugin-display-vocabulary /
  * user-stop-reason-single-source / vite-plugin-host，core 的 model-visible，
  * command-tool-vocabulary / windows-hide，doctor 的 single-sandbox-probe，以及 desktop 的
  * brand-name / page-credentials。

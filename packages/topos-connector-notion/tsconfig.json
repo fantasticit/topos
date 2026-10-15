@@ -14,6 +14,9 @@
     "types": ["node"],
     "paths": {
       "@/*": ["./src/*"],
+      "@topos/plugin-mcp/connectors": ["../topos-plugin-mcp/src/connectors/index.ts"],
+      "@topos/plugin-mcp": ["../topos-plugin-mcp/src/index.ts"],
+      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
       "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
       "@topos/core": ["../topos-core/src/index.ts"]
     },

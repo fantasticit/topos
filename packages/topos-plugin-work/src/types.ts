@@ -29,16 +29,10 @@ export type WorkStatus = (typeof WORK_STATUSES)[number];
 export const TERMINAL_WORK_STATUSES: readonly WorkStatus[] = ['done', 'failed', 'cancelled'];
 
 /**
- * **本包在两个命名空间里共用的那一个标识。**
+ * 装配配置口袋里的键（`WORK_CONFIG_KEY`）与通知码前缀。
  *
- * 它同时是：装配配置口袋里的键（`WORK_CONFIG_KEY`），以及扩展事件线上类型的前缀
- * （`topos.work.job-settled`）。**必须是同一个字符串**——那本来就是「这一块能力」的
- * 名字，两个名字会让「这条事件是谁发的」与「这份配置是谁的」在两张表里各答一次，
- * 而两次迟早不一样，且不一样的那天没有任何一处会红。
- *
- * 住在 `types.ts` 是因为它必须是**叶子**：`display.ts` 在模块求值期就要用它算线上
- * 类型，而 `runtime.ts` 那条链上已经有它——放在 `runtime.ts` 里再引回去就成了环，
- * 那条环的失败形态是模块初始化期的 TDZ 报错。
+ * 线上事件类型**不再**由它拼出：硬切 C4 起一律走插件命名空间
+ * `plugin.<pluginKey>.<local>`（`./wire/events.ts`），owner 由平台从类型里解析。
  */
 export const WORK_NAMESPACE = 'topos.work';
 
@@ -277,6 +271,11 @@ export interface WorkItem {
    */
   readonly lifecycleId?: string | undefined;
   /**
+   * 同一标识每次进入运行态时递增的执行尝试代号。由工作项树生成，模型与协议面均不可见。
+   * 历史记录可缺席；第一次重新进入运行态时从 1 开始。
+   */
+  readonly attempt?: number | undefined;
+  /**
    * 这一项是**哪一项的重发**。
    *
    * 与 `terminalReason` 分工明确：那句话是给人读的（"已由谁接手"），这个字段是给
@@ -309,6 +308,8 @@ export const WORK_REJECTION_CODES = [
   'duplicate-id',
   /** 这一项根本不存在。 */
   'not-found',
+  /** 条件更新的权威前态已经变化；调用方必须重读并重新裁决。 */
+  'stale-write',
   /** 入参本身不合法（空标题、未知状态等）。 */
   'invalid-input',
   /**
@@ -371,6 +372,11 @@ export const WORK_REJECTION_CODES = [
    * 的话，调用方会以为换个写法再试一次就能过，于是原地打转。
    */
   'not-waivable',
+  /**
+   * 盘上的记录用的是改造前的裸执行者（`subagent` / `member`）。design §23.4 裁决不兼容：
+   * 读到即报错、不执行、不迁移（`legacy-assignee.ts`）。出路只有一条——删掉重建。
+   */
+  'legacy-assignee',
 ] as const;
 export type WorkRejectionCode = (typeof WORK_REJECTION_CODES)[number];
 
@@ -441,6 +447,18 @@ export type WorkOperation =
        * 的事实，不是模型可以声明的东西——能声明就能伪造，而伪造它等于伪造"谁还活着"。
        */
       readonly lifecycleId?: string | undefined;
+      /**
+       * 仅当权威记录仍匹配这份前态时更新。比较与写入由 WorkStore 在同一写临界区完成。
+       * 只供运行时协调使用；模型工具面不暴露这些字段。
+       */
+      readonly ifStatus?: WorkStatus | undefined;
+      readonly ifAssignee?: WorkAssignee | undefined;
+      /** `null` 表示要求当前记录没有 `hold` 字段；与明确的 `false` 不同。 */
+      readonly ifHold?: boolean | null | undefined;
+      /** `null` 表示要求当前记录没有 `lifecycleId`。 */
+      readonly ifLifecycleId?: string | null | undefined;
+      /** `null` 表示要求当前记录没有 `attempt`。 */
+      readonly ifAttempt?: number | null | undefined;
     }
   /** 作用域提升：**只改这一个字段**，标识与历史照旧（spec 的验收点）。 */
   | { readonly kind: 'rescope'; readonly id: WorkId; readonly scope: WorkScope }
@@ -488,6 +506,15 @@ export type WorkApplyResult =
       readonly ok: true;
       readonly items: readonly WorkItem[];
       readonly changed: readonly WorkId[];
+      /** 本批中真正从非进行中转入 `in_progress` 的项。 */
+      readonly entered?: readonly WorkId[] | undefined;
+      /**
+       * 本批中真正从运行态转入 `cancelled` 的原始执行尝试。
+       *
+       * 必须由存储写临界区产出完整快照：取消副作用要发给转换前实际运行的执行者，不能用
+       * 落盘后的 `items`（同一次更新可能同时改派），也不能在临界区外预读后猜。
+       */
+      readonly cancelledAttempts?: readonly WorkItem[] | undefined;
       /**
        * 这次操作**被级联收尾**的那些项（`changed` 的子集）。
        *

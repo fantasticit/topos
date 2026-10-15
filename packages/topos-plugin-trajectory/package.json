@@ -1,6 +1,48 @@
 {
   "name": "@topos/plugin-trajectory",
   "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.1",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "trajectory",
+      "title": "轨迹",
+      "description": "按运行与调用顺序查看当前会话的可核验记录。",
+      "icon": {
+        "kind": "symbol",
+        "name": "pulse"
+      },
+      "defaultEnabled": true,
+      "dependencies": [],
+      "requires": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [
+        {
+          "id": "trajectory",
+          "title": "轨迹",
+          "icon": "pulse",
+          "slot": "conversation-overlay",
+          "layout": "panel",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded"
+        }
+      ],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "description": "Topos 轨迹插件：将会话回放投影为可搜索、可核验的运行轨迹",
   "type": "module",
   "main": "./dist/index.js",
@@ -31,7 +73,7 @@
     "**/*.css"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -41,9 +83,13 @@
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
     "@topos/ui": "workspace:*",
     "antd": "^6.6.0",
-    "react": "19.2.8"
+    "monaco-editor": "^0.56.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@testing-library/react": "^16.2.0",
@@ -58,7 +104,9 @@
     "eslint-plugin-react-hooks": "^4.6.2",
     "eslint-plugin-topos": "workspace:*",
     "jsdom": "^26.0.0",
+    "playwright": "^1.50.0",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
     "vitest": "^2.1.2"
   },
   "topos": {

@@ -18,35 +18,15 @@ export default defineConfig({
      */
     alias: {
       '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
-      '@topos/plugin-automation/node/cli-command': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/cli-command.ts',
-      ),
-      '@topos/plugin-automation/node/cli-format': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/cli-format.ts',
-      ),
-      '@topos/plugin-automation/node/cli-hints': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/cli-hints.ts',
-      ),
-
       '@test': path.resolve(__dirname, './test'),
-      '@topos/plugin-external-agent/node': path.resolve(
-        __dirname,
-        '../topos-plugin-external-agent/src/node/index.ts',
-      ),
-      '@topos/plugin-external-agent': path.resolve(
-        __dirname,
-        '../topos-plugin-external-agent/src/index.ts',
-      ),
+      '@cli': path.resolve(__dirname, './src'),
       '@topos/core/thinking': path.resolve(__dirname, '../topos-core/src/model/thinking.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
-      /*
-       * 扩展入口。**本包自己不引它**，是 `@topos/plugin-workflow` 引的——而插件的源码
-       * 经下面那条别名进了本包的模块图，于是它的依赖也得在这里解析得开。
-       * 漏一条的现象是整个 suite 加载失败，与用例本身无关。
-       */
+      '@topos/core/observability': path.resolve(
+        __dirname,
+        '../topos-core/src/observability/index.ts',
+      ),
+      // 多个经源码别名进入测试图的插件仍会读取 core 扩展入口。
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
       /*
@@ -63,7 +43,7 @@ export default defineConfig({
       /*
        * 后台服务的健康判据。**本包自己引它**——`topos daemon status` 要答"跑没跑、
        * 健不健康"，走的必须是桌面宿主那一侧同一份判定，否则命令行会长出第二份读法
-       * （`topos-plugin-automation` design §4）。
+       * 具体论证见统一插件边界的目录加载设计。
        *
        * 漏登记这一条不会报错，它会落回 `node_modules` 里那份可能过期的 `dist`。
        */
@@ -74,42 +54,9 @@ export default defineConfig({
       '@topos/doctor': path.resolve(__dirname, '../topos-doctor/src/index.ts'),
       // 随仓预制的专家包：资产 + 一个读取函数，同样指到 src（理由与上面一条同）。
       '@topos/experts': path.resolve(__dirname, '../topos-experts/src/index.ts'),
-      // 插件同理，且同一个陷阱：`/node` 子入口必须排在裸包名前面。
-      '@topos/plugin-workflow/node': path.resolve(
-        __dirname,
-        '../topos-plugin-workflow/src/node/index.ts',
-      ),
-      '@topos/plugin-workflow': path.resolve(__dirname, '../topos-plugin-workflow/src/index.ts'),
-      '@topos/plugin-automation/node': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/index.ts',
-      ),
-      '@topos/plugin-automation': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/index.ts',
-      ),
-      '@topos/plugin-memory/node': path.resolve(
-        __dirname,
-        '../topos-plugin-memory/src/node/index.ts',
-      ),
-      '@topos/plugin-memory': path.resolve(__dirname, '../topos-plugin-memory/src/index.ts'),
-      '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
-      '@topos/plugin-subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/index.ts'),
-      '@topos/plugin-team/node': path.resolve(__dirname, '../topos-plugin-team/src/node/index.ts'),
-      '@topos/plugin-team': path.resolve(__dirname, '../topos-plugin-team/src/index.ts'),
-      '@topos/plugin-context': path.resolve(__dirname, '../topos-plugin-context/src/index.ts'),
-      '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),
-      '@topos/plugin-skill': path.resolve(__dirname, '../topos-plugin-skill/src/index.ts'),
-      '@topos/plugin-image-understanding': path.resolve(
-        __dirname,
-        '../topos-plugin-image-understanding/src/index.ts',
-      ),
-      '@topos/plugin-image-generation': path.resolve(
-        __dirname,
-        '../topos-plugin-image-generation/src/index.ts',
-      ),
-      '@topos/plugin-wiki': path.resolve(__dirname, '../topos-plugin-wiki/src/index.ts'),
-      '@topos/plugin-mcp': path.resolve(__dirname, '../topos-plugin-mcp/src/index.ts'),
+      // 插件同理。
+      // 通用贡献物化是 CLI 的生产 Wire；测试不得悄悄读取过期 dist。
+      '@topos/plugin-runtime': path.resolve(__dirname, '../topos-plugin-runtime/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
     },
   },
@@ -135,6 +82,7 @@ export default defineConfig({
         // 算进来只会让尺子说假话（那两个包各有自己的棘轮）。
         '../topos-core/**',
         '../topos-doctor/**',
+        '../topos-plugin-runtime/**',
         'dist/**',
         'bin/**',
         'test/**',

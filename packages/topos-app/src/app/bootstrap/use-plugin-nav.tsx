@@ -1,29 +1,52 @@
 import { useMemo } from 'react';
 
-import {
-  firstPaintSurfaces,
-  useFirstPaintHint,
-  type FirstPaintPetHint,
-} from '@/app/bootstrap/first-paint.js';
-import { activePluginSurfaces, hintedPluginSurfaces } from '@/app/routing/plugin-surfaces.js';
-import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
+import { firstPaintSurfaces, useFirstPaintHint } from '@/app/bootstrap/first-paint.js';
+import { activeCatalogSurfaces } from '@/features/capabilities/data/index.js';
+import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 import type { MainRoute } from '@/app/routing/nav.js';
 import type { ColorScheme } from '@/shared/theme/theme.js';
-import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
+import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import type { ReactNode } from 'react';
 
 export interface PluginNavItem {
   readonly id: MainRoute;
   readonly title: string;
   readonly icon: ReactNode;
+  /** manifest 给的语义图标名（命令面板「前往」那一行按同一张图标表画）。 */
+  readonly iconName: string;
+  /** 入口进侧栏一级（「新建任务」之后、「插件」之前），否则进插件扩展组。 */
+  readonly primary: boolean;
+}
+
+/**
+ * 一级入口的排序：manifest `order` 升序，同序按 (插件 id, surface id) 字典序——与目录先后无关，
+ * 平台也不认识谁是哪一页（design §23.19 裁决 1）。扩展组维持目录原顺序。
+ */
+export function orderedNavSurfaces<
+  T extends {
+    readonly id: string;
+    readonly navPlacement?: 'primary' | undefined;
+    readonly order?: number | undefined;
+    readonly pluginId?: string | undefined;
+  },
+>(surfaces: readonly T[]): readonly T[] {
+  const primary = surfaces
+    .filter((one) => one.navPlacement === 'primary')
+    .sort(
+      (a, b) =>
+        (a.order ?? 0) - (b.order ?? 0) ||
+        (a.pluginId ?? '').localeCompare(b.pluginId ?? '') ||
+        a.id.localeCompare(b.id),
+    );
+  return [...primary, ...surfaces.filter((one) => one.navPlacement !== 'primary')];
 }
 
 interface PluginNavSource {
-  readonly capabilities: readonly CapabilityRow[];
+  readonly pluginCatalog: readonly PluginCatalogRow[];
   readonly bootstrapped: boolean;
 }
 
-interface FirstPaintVisualHint extends FirstPaintPetHint {
+interface FirstPaintVisualHint {
   readonly scheme: ColorScheme;
 }
 
@@ -50,27 +73,33 @@ export function usePluginNav(
   visual: FirstPaintVisualHint,
   appearanceReady: boolean,
 ): readonly PluginNavItem[] {
-  // 只在挂载时读一次盘：提示是上一次开机的产物，这一次运行期间不会变。
   const hinted = useMemo(() => firstPaintSurfaces(), []);
   const surfaces = useMemo(
-    () =>
-      source.bootstrapped
-        ? activePluginSurfaces(source.capabilities)
-        : hintedPluginSurfaces(hinted),
-    [source.bootstrapped, source.capabilities, hinted],
+    () => (source.bootstrapped ? activeCatalogSurfaces(source.pluginCatalog, 'route') : hinted),
+    [source.bootstrapped, source.pluginCatalog, hinted],
   );
   useFirstPaintHint(
     visual.scheme,
-    useMemo(() => surfaces.map((surface) => surface.id), [surfaces]),
-    visual,
+    useMemo(
+      () =>
+        surfaces.map(({ id, title, icon, navPlacement, order }) => ({
+          id,
+          title,
+          icon,
+          ...(navPlacement === 'primary' && order !== undefined ? { navPlacement, order } : {}),
+        })),
+      [surfaces],
+    ),
     source.bootstrapped && appearanceReady,
   );
   return useMemo(
     () =>
-      surfaces.map(({ id, title, icon }) => ({
+      orderedNavSurfaces(surfaces).map(({ id, title, icon, navPlacement }) => ({
         id,
         title,
         icon: <PluginSurfaceIcon name={icon} />,
+        iconName: icon,
+        primary: navPlacement === 'primary',
       })),
     [surfaces],
   );

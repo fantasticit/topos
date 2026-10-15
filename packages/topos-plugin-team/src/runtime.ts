@@ -39,7 +39,7 @@ import type {
 } from '@topos/core';
 import { PLUGIN_INTERCEPTOR_ORDER_RANGE } from '@topos/core/extension';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
-import { workStoreFor } from '@topos/plugin-work';
+import { workRootOf, workStoreFor } from '@topos/plugin-work';
 import type {
   WorkAssignee,
   WorkAssigneeContribution,
@@ -177,17 +177,30 @@ export interface TeamRuntimeConfig {
    * 还要等这次派出去的成员都落终态。不给即整块不装，行为与从前一字不差。
    */
   readonly members?: MemberRegistryPool | undefined;
+  /** 成员执行器所需的宿主端口；具体执行器仍由本插件的消费槽 provider 创建。 */
+  readonly execution?:
+    | {
+        readonly delegate?: import('./member.js').MemberStarterOptions['delegate'];
+        readonly instructions?: import('./member.js').MemberStarterOptions['instructions'];
+      }
+    | undefined;
   /**
-   * **成员即使只读也写得进去的那几个落点**（交付目录与草稿目录），绝对路径。
+   * **按沙箱权限档位授权给成员的额外可写根**，绝对路径。
    *
-   * 由装配点给，理由与 `experts` 那一条同源：交付目录叫什么是产物那一块的部署约定，
-   * 而它的**绝对路径**要工作区根才算得出来——两样都不是本包认识的东西。
+   * 启用的 owner 声明相对落点，平台聚合、校验后由组合根按工作区物化为绝对路径。
+   * 组合根不识别 owner，本包也不解释目录语义。
    *
    * 完整的来龙去脉（为什么只读的成员也必须交得出产出、为什么不把它改成
-   * `workspace-write`）写在 `MemberStarterOptions.extraWritableRoots` 上。
+   * `workspace-write`）写在 `MemberStarterOptions.extraWritableRootsByMode` 上。
    * **不给就一个根都不开。**
    */
-  readonly extraWritableRoots?: readonly string[] | undefined;
+  readonly extraWritableRootsByMode?:
+    | {
+        readonly readOnly: readonly string[];
+        readonly workspaceWrite: readonly string[];
+        readonly workspaceRootIdentity?: string | undefined;
+      }
+    | undefined;
   /**
    * **每位成员实际由谁在跑**，按稳定专家标识索引（见 `prompt.ts` 的
    * `MemberRuntimeLabels`）。由组合根填：运行方式是 Agent 档案上的事实，本包只认识
@@ -311,11 +324,12 @@ export function teamAdminConfigOf(config: TeamHostConfig): TeamAdminRuntimeConfi
  */
 export function blackboardFor(run: RunContext, team: TeamRuntimeConfig): Blackboard {
   const workspace = run.session.workspace;
+  const workRoot = workRootOf(workspace.scope.dir);
   return (
     team.blackboard ??
     openBlackboard({
       team: team.actor.team,
-      store: workspace.process.storage.createEventStore(workspace.scope.paths.work, {
+      store: workspace.process.storage.createEventStore(workRoot, {
         recoverDuplicateSequences: ['blackboard'],
       }),
     })
@@ -342,7 +356,7 @@ export function blackboardCursorsFor(
   const workspace = run.session.workspace;
   return openBlackboardCursors({
     docs: workspace.process.docs,
-    root: workspace.scope.paths.work,
+    root: workRootOf(workspace.scope.dir),
     team: team.actor.team,
   });
 }
@@ -416,9 +430,9 @@ function teamGate(team: TeamRuntimeConfig): WorkOperationGate {
 }
 
 /**
- * 团队要往**工作项面**加的那两样。组合根把它并进 `WorkConfig`。
+ * 团队要往**工作项面**加的那两样。成员执行槽 provider 把它们与执行体原子交给 Work owner。
  *
- * 做成一个函数而不是让组合根手拼，是因为上面那句：两样必须同进同出。
+ * 做成一个函数而不是让 provider 手拼，是因为上面那句：两样必须同进同出。
  */
 export function teamWorkContribution(team: TeamRuntimeConfig): {
   readonly assignees: readonly WorkAssigneeContribution[];
@@ -754,14 +768,16 @@ function messageOf(error: unknown): string {
  * `claimSettled()` 立刻交空表，那条钩子**一次都不会被叫到**——「成员不许派活」这条
  * 编排权规矩因此在结构上成立，不必再加一道读 `actor.role` 的判断。
  */
-export function teamAgentExtension(): AgentExtension {
+export function teamAgentExtension(
+  scopedMembers?: (run: RunContext) => MemberRegistry | undefined,
+): AgentExtension {
   return ({ run, config }) => {
     const team = teamConfigOf(config);
     const pool = team?.members;
-    if (team === undefined || pool === undefined) {
+    const members = scopedMembers?.(run) ?? pool?.of(run.session.sessionId);
+    if (team === undefined || members === undefined) {
       return undefined;
     }
-    const members = pool.of(run.session.sessionId);
     /*
      * **松开上一次按停留下的关停闩**（`member-registry.ts` 的关停闩一节）。
      *

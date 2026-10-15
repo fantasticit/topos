@@ -4,15 +4,7 @@
   "description": "Modern web application development plugin with React, TypeScript, Vite, Tailwind CSS, shadcn/ui, and comprehensive UI/UX design system. Includes tools for project initialization, design intelligence, icon management, and browser testing.",
   "expertType": "agent",
   "agentName": "modern-webapp-expert",
-  "agents": [
-    "./agents/modern-webapp-expert.md"
-  ],
-  "skills": [
-    "./skills/modern-web-app",
-    "./skills/ui-ux-pro-max",
-    "./skills/lucide-icons",
-    "./skills/agent-browser"
-  ],
+  "agents": ["./agents/modern-webapp-expert.md"],
   "displayName": {
     "en": "Neo",
     "zh": "网页通"
@@ -62,5 +54,15 @@
       "en": "Help me optimize the page UI/UX design and integrate Lucide icons"
     }
   ],
-  "license": "Proprietary"
+  "license": "Proprietary",
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": [
+        "skills/modern-web-app",
+        "skills/ui-ux-pro-max",
+        "skills/lucide-icons",
+        "skills/agent-browser"
+      ]
+    }
+  }
 }

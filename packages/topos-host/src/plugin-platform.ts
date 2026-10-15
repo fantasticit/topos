@@ -3,13 +3,10 @@ import { listAllSessionEntries, firstUserTextOf, isDerivedSessionId } from './se
 import { doctorCheck } from './doctor-check.js';
 import { readHealth, daemonHeartbeatPath } from './health/index.js';
 import { deleteWorkspaceFile, renameWorkspaceFile } from './file-mutations.js';
-import { readDisabledCapabilities } from './capability-state.js';
-import { connectorManagerFor } from './connectors/wiring.js';
+import { pluginEnablementOf } from './enabled-plugin-set.js';
 import type { ToposHost } from './host.js';
 import type { SummonRef } from '@topos/core/protocol';
 import { applySummon } from './summon.js';
-import { inputResult } from './connectors/dispatch.js';
-import { readSessionLog } from './session-logs.js';
 export async function selectSessionSummon(
   host: ToposHost,
   workspaceId: string,
@@ -19,19 +16,6 @@ export async function selectSessionSummon(
   const workspace = await host.workspaceOf(workspaceId);
   await applySummon(host, workspace, sessionId, summon);
 }
-export async function sessionInputOutcome(
-  host: ToposHost,
-  workspaceId: string,
-  sessionId: string,
-  inputId: string,
-) {
-  const records = await readSessionLog(host, workspaceId, sessionId);
-  return inputResult(
-    records.map((one) => one.value),
-    inputId,
-  );
-}
-
 export function createPluginPlatform(host: ToposHost) {
   return {
     diagnostics: {
@@ -55,12 +39,12 @@ export function createPluginPlatform(host: ToposHost) {
     },
     deleteWorkspaceFile,
     renameWorkspaceFile,
-    isCapabilityEnabled: async (id: string) =>
-      !(await readDisabledCapabilities(host.process.docs)).has(id),
+    /*
+     * 与运行装配同一个判据（含环境变量锁定与依赖级联）；不归开关管理的键没有任何一处关得掉它。
+     */
+    isCapabilityEnabled: async (key: string) =>
+      (await pluginEnablementOf(host)).states.find((state) => state.key === key)?.enabled ?? true,
     selectSummon: (workspace: string, session: string, summon: SummonRef) =>
       selectSessionSummon(host, workspace, session, summon),
-    inputOutcome: (workspace: string, session: string, input: string) =>
-      sessionInputOutcome(host, workspace, session, input),
-    notifications: () => connectorManagerFor(host),
   };
 }

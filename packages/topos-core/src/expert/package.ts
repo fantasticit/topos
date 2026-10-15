@@ -1,6 +1,6 @@
 /**
- * 专家包的清单：一份 `expert.json` 的文本 → **谁是主 agent、谁是 subagent、
- * 它们的定义与自带技能落在包里的哪个目录**。
+ * 专家包的清单：一份 `expert.json` 的文本 → **谁是主 agent、谁是成员 agent、
+ * 它们的定义与插件扩展数据落在包里的哪个命名空间**。
  *
  * ## 判据是三处点名，不是 `agents[]`
  *
@@ -17,14 +17,14 @@
  * | 清单里的位置 | 它是什么 |
  * | --- | --- |
  * | `agentName` / `teamInfo.leadAgent` | **主 agent**：被召唤时正文替换 `persona` |
- * | `teamInfo.memberAgents[]` | **subagent**：主理人派得动 |
+ * | `teamInfo.memberAgents[]` | **成员 agent**：主理人派得动 |
  * | 三处都没点到 | **不装** |
  *
  * 最后一行是刻意的：默认装上的话，作者往 `agents/` 里放一份草稿就会多出一个模型
  * 看得见的执行者，**而他没有声明过**。与 `plugin/types.ts` 那条既有裁决同构——
  * 「看不到它要注册什么，那次确认就是走过场」，而确认卡片上念的正是声明。
  *
- * ## 闭集二十四个键，产出名册、定位、展示与服务需求
+ * ## 闭集二十四个键，产出名册、定位、展示与插件扩展口袋
  *
  * 与 `agent-file.ts` 逐字同构的一条纪律：「认得」与「产出字段」是两件事。
  * 闭集取的是实测分布（`third/` 下 17 份清单的键并集）。
@@ -40,11 +40,10 @@
  * 清单里真的有）：让一份 json 看起来声明得了命令与钩子而实际一条都不生效，
  * 是所有静默里最贵的一种。理由与 agent 定义拒收 `tools:` / `mode:` 一字不差。
  */
+import type { SummonShape } from '../protocol/summon.js';
 import { isSafePathSegment } from '../scope/paths.js';
 
-import type { McpServiceRequirement } from '../protocol/requests.js';
-import { mcpServicesOf } from './package-services.js';
-
+import { expertPackageExtensionsOf } from './package-extensions.js';
 import { localizedTextOf } from './localized.js';
 import { expertPackageDisplayOf, type ExpertPackageDisplay } from './package-display.js';
 import { normalizeRelativePath } from './package-paths.js';
@@ -63,6 +62,14 @@ export const EXPERT_PACKAGE_KINDS = ['agent', 'team'] as const;
 export type ExpertPackageKind = (typeof EXPERT_PACKAGE_KINDS)[number];
 
 /**
+ * 专家包在召唤目录里的**形状**（design §23.4：`expertType: team` 是保留的资产格式）。带名单的
+ * 那一种是「一组」，其余是「一位」。平台只据它给卡片分组，协作语义归消费它的插件。
+ */
+export function expertPackageShapeOf(manifest: { readonly kind: ExpertPackageKind }): SummonShape {
+  return manifest.kind === 'team' ? 'group' : 'agent';
+}
+
+/**
  * 清单认识的全部键。**唯一真相**，错误信息也从这里取。
  *
  * 顺序是有意的：产出的六个在前，认得但不产出的在后（展示面 → 包元信息）。
@@ -75,9 +82,8 @@ export const EXPERT_PACKAGE_KEYS = [
   'expertType',
   'agentName',
   'agents',
-  'skills',
   'teamInfo',
-  'mcpServices',
+  'extensions',
   // ── 认得，但产出面归展示层（D1 / D5，真相源是 ExpertConfig 那七栏）──
   'members',
   'displayName',
@@ -100,19 +106,19 @@ export const EXPERT_PACKAGE_KEYS = [
 const TEAM_INFO_KEYS = ['leadAgent', 'memberAgents'] as const;
 
 /**
- * 一份专家包清单：**名册、定位、展示与服务需求**，不含缺省人格、不授予工具权限。
+ * 一份专家包清单：**名册、定位、展示与插件扩展口袋**，不含缺省人格、不授予工具权限。
  */
 export interface ExpertPackageManifest extends ExpertPackageDisplay {
   /** 清单的路径。进错误信息与归因，排障靠它定位是哪一个包。 */
   readonly source: string;
-  /** 包名即包 id。自带技能的命名空间前缀用的就是它（第 5 步）。 */
+  /** 包名即包 id，也是插件扩展归因的稳定标识。 */
   readonly id: string;
   readonly kind: ExpertPackageKind;
   /**
    * **模型面**的一句话（团队清单里念的那句），与 `ExpertConfig.description` 同一栏。
    *
    * **可选，且这一条是被一个实测的回归逼出来的**：把它做成必填之后，一份没写
-   * `description` 的第三方专家包会整个进 `rejected`——它带来的专家与技能一个都不装，
+   * `description` 的第三方专家包会整个进 `rejected`——它带来的专家与扩展资产一个都不装，
    * 而现象只是"这个专家没了"。为一个**有明确回退**的字段付这个代价不值得：
    * 团队那一侧回退到主理人的 `description`（`teamFromExpertPackage`，只此一处），
    * 单专家那一侧本来就用每位 agent 自己那份。
@@ -122,13 +128,12 @@ export interface ExpertPackageManifest extends ExpertPackageDisplay {
   readonly description?: string | undefined;
   /** 主 agent 的名字。被召唤时它的正文替换 `persona` 那一节。 */
   readonly lead: string;
-  /** subagent 的名字，按声明顺序。主理人派得动它们。 */
+  /** 成员 agent 的名字，按声明顺序。主理人派得动它们。 */
   readonly members: readonly string[];
   /** agent 定义所在目录，**相对包根**、已规范化（`./agents/` → `agents`）。 */
   readonly agentsDir: string;
-  /** 声明过的自带技能目录，**相对包根**、已规范化。没声明就是空表。 */
-  readonly skillDirs: readonly string[];
-  readonly mcpServices?: readonly McpServiceRequirement[];
+  /** 插件自有的不可变清单数据；core 不解释命名空间内部结构。 */
+  readonly extensions: Readonly<Record<string, unknown>>;
 }
 
 function invalid(message: string): ExpertError {
@@ -215,38 +220,6 @@ function agentsDirOf(raw: Record<string, unknown>, source: string): string {
   return [...dirs][0] ?? DEFAULT_AGENTS_DIRNAME;
 }
 
-/** 自带技能：**声明过的那些目录**。缺席即一个都没有（磁盘上躺着不算数）。 */
-function skillDirsOf(raw: Record<string, unknown>, source: string): readonly string[] {
-  const declared = raw.skills;
-  if (declared === undefined) {
-    return Object.freeze([]);
-  }
-  if (!Array.isArray(declared) || declared.some((one) => typeof one !== 'string')) {
-    throw invalid(
-      `专家包清单 ${source} 的 skills 必须是相对路径数组，收到：${JSON.stringify(declared)}`,
-    );
-  }
-  const dirs = (declared as string[]).map((one) =>
-    normalizeRelativePath(one, 'skills 里的条目', source),
-  );
-  const names = dirs.map(skillNameOf);
-  const duplicated = names.filter((name, index) => names.indexOf(name) !== index);
-  if (duplicated.length > 0) {
-    // 技能名是模型按名加载时用的那个字符串。同一个包里两份同名，取到哪一份会由
-    // 声明顺序决定，而**没有任何地方会报错**——那正是命名空间要抹平的那类事故。
-    throw invalid(
-      `专家包清单 ${source} 里有同名的自带技能：${[...new Set(duplicated)].join(' / ')}；` +
-        '按名加载时取到哪一份会由声明顺序决定，而没有任何地方会报错',
-    );
-  }
-  return Object.freeze(dirs);
-}
-
-/** 一个技能目录的最后一段，就是它的技能名（`skills/xlsx` → `xlsx`）。 */
-export function skillNameOf(dir: string): string {
-  return dir.slice(dir.lastIndexOf('/') + 1);
-}
-
 function kindOf(raw: Record<string, unknown>, source: string): ExpertPackageKind {
   const declared = requiredString(raw, 'expertType', source);
   if (!(EXPERT_PACKAGE_KINDS as readonly string[]).includes(declared)) {
@@ -257,7 +230,7 @@ function kindOf(raw: Record<string, unknown>, source: string): ExpertPackageKind
   return declared as ExpertPackageKind;
 }
 
-/** 名册：主 agent 一个、subagent 若干。**三处点名之外一个都不收。** */
+/** 名册：主 agent 一个、成员 agent 若干。**三处点名之外一个都不收。** */
 function rosterFieldsOf(
   raw: Record<string, unknown>,
   kind: ExpertPackageKind,
@@ -321,7 +294,7 @@ function assertDistinct(members: readonly string[], lead: string, source: string
  * 解析一份专家包清单。**读不出来就抛，不填缺省、不兜底。**
  *
  * 兜底在这条路上格外贵：清单是确认卡片上念给用户听的那份声明，一份坏掉的清单若
- * 静默退化成「什么都没声明」，多出来的执行者与多出来的技能就都没有被任何人批准过。
+ * 静默退化成「什么都没声明」，多出来的执行者与扩展数据就都没有被任何人批准过。
  */
 export function parseExpertPackage(source: string, text: string): ExpertPackageManifest {
   let parsed: unknown;
@@ -345,13 +318,12 @@ export function parseExpertPackage(source: string, text: string): ExpertPackageM
     lead,
     members,
     agentsDir: agentsDirOf(raw, source),
-    skillDirs: skillDirsOf(raw, source),
-    mcpServices: mcpServicesOf(raw.mcpServices, source),
+    extensions: expertPackageExtensionsOf(raw.extensions, source),
   });
 }
 
 /**
- * 这个包**要装的全部执行者**：主 agent 在前，subagent 按声明顺序在后。
+ * 这个包**要装的全部执行者**：主 agent 在前，成员 agent 按声明顺序在后。
  *
  * 它就是那条判据的落点——`agents` 字段一个字都不参与。
  */

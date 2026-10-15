@@ -28,7 +28,7 @@ afterEach(cleanup);
 /** 用户那一行来自回放帧：`REPLAY_USER` 是转录里唯一会带上 `role: 'user'` 的来源。 */
 function said(state: TranscriptState, seq: number, text: string): TranscriptState {
   return applyFrame(state, {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq,
     ts: seq,
@@ -74,7 +74,7 @@ it('模型那一侧长内容不算——只抬帧序号不会把人拽到底部'
 
   // 一帧纯助手内容：`lastSeq` 变了，用户那一侧一个字都没说。
   const withAssistant = applyFrame(one, {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 2,
     ts: 2,

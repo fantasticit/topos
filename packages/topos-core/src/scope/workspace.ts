@@ -151,7 +151,7 @@ export async function writeWorkspaceManifest(
 export interface WorkspaceScope {
   readonly userId: string;
   readonly workspaceId: string;
-  /** 工作区在 AGENT_HOME 下的目录（含 workspace.json、skills、sessions 等）。 */
+  /** 工作区在 AGENT_HOME 下的目录（含 workspace.json、插件私有资产、sessions 等）。 */
   readonly dir: string;
   /**
    * **沙箱边界** —— 等同 `SandboxPolicy.workspaceRoot`，即 `<workspace>/files` 的真实路径。

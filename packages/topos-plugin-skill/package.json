@@ -1,6 +1,128 @@
 {
   "name": "@topos/plugin-skill",
   "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.2",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "skill",
+      "title": "技能",
+      "description": "按需发现、加载和安装可复用技能。",
+      "icon": {
+        "kind": "symbol",
+        "name": "sparkle"
+      },
+      "defaultEnabled": true,
+      "dependencies": [],
+      "requires": [],
+      "pinnedReason": "「插件 → 技能」、技能安装与模型对技能的装载依赖此项，停用后这几处将同时失效。",
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "Skill",
+          "title": "装载技能",
+          "icon": {
+            "kind": "symbol",
+            "name": "puzzle"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "rose"
+          }
+        },
+        {
+          "id": "skill_install",
+          "title": "安装技能",
+          "icon": {
+            "kind": "symbol",
+            "name": "download"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "rose"
+          }
+        }
+      ],
+      "prompts": [
+        {
+          "id": "plugin.topos_plugin_skill"
+        }
+      ],
+      "controls": [
+        "skill.install-archive",
+        "skill.install-dir",
+        "skill.list",
+        "skill.avatar",
+        "skill.read",
+        "skill.write",
+        "skill.remove",
+        "skill.dormant"
+      ],
+      "surfaces": [
+        {
+          "id": "skills",
+          "title": "技能",
+          "icon": "sparkle",
+          "slot": "route",
+          "layout": "page",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime",
+          "navPlacement": "primary",
+          "order": 100
+        }
+      ],
+      "appActions": [
+        {
+          "id": "skill-command-reservations"
+        }
+      ],
+      "cliCommands": [
+        {
+          "id": "skill",
+          "title": "技能",
+          "description": "列出、安装或移除可复用技能。"
+        }
+      ],
+      "diagnostics": [
+        {
+          "id": "skill-catalog"
+        }
+      ],
+      "events": [],
+      "interceptors": [],
+      "inputTransforms": [
+        {
+          "id": "skill-mention"
+        }
+      ],
+      "runs": [
+        {
+          "id": "skill-runtime"
+        }
+      ],
+      "expertPackageProjections": [
+        {
+          "id": "catalog-skills"
+        }
+      ],
+      "expertPackageMigrations": [
+        {
+          "id": "legacy-skill-directories",
+          "entry": "dist/expert-package.js"
+        }
+      ],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "description": "Topos 技能：按名加载的做法说明与它的脚本目录，含 Skill 工具、三层来源与技能安装",
   "type": "module",
   "main": "./dist/index.js",
@@ -9,6 +131,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "import": "./dist/plugin.js"
     },
     "./package.json": "./package.json"
   },
@@ -21,27 +147,50 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
     "@topos/skills": "workspace:*",
-    "sharp": "0.34.4"
+    "@topos/ui": "workspace:*",
+    "antd": "^6.6.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "streamdown": "^2.5.0"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1",
     "@types/node": "^22.7.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",
     "@vitest/coverage-v8": "^2.1.2",
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
+    "jsdom": "^26.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
     "vitest": "^2.1.2"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api",
+      "@topos/skills"
+    ]
   }
 }

@@ -19,7 +19,7 @@ import type { ServerFrame } from '@topos/core/protocol';
 
 function started(runId: string, seq: number, callId: string, name: string): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId,
     seq,
     ts: seq,
@@ -42,7 +42,7 @@ describe('两轮运行合成了同一个 callId', () => {
     let state = emptyTranscript();
     state = applyFrame(state, started('r1', 1, 'c-1', 'Read'));
     state = applyFrame(state, {
-      v: 1,
+      v: 2,
       runId: 'r1',
       seq: 2,
       ts: 2,

@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 
 import { applyWorkOperations } from '@topos/plugin-work';
 import type { WorkItem, WorkOperation } from '@topos/plugin-work';
-import { subagentAssignee } from '@topos/plugin-subagent';
+import { subagentAssignee } from '@topos/plugin-subagent/assignee';
 import { instantiateWorkflow } from '@/instantiate';
 import type { WorkflowStep, WorkflowTemplate } from '@/types';
 import { WorkflowError } from '@/types';

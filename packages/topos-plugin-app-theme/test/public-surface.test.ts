@@ -4,7 +4,7 @@
  *  - 用例可以走 `@core/...`（直通 core 包内路径，见 `vitest.config.ts`），
  *    **`src/` 一个字节都不许用**——用了就等于把 core 的内部结构当成契约，而且发布出去
  *    根本跑不起来：`@core` 只存在于测试解析器里，产物里没有这条别名。
- *  - 本包发布时只依赖 `@topos/core` 一个包。
+ *  - 本包发布时只依赖 core 与统一插件注册 API。
  *
  * 外加两条**本包特有**的：
  *
@@ -50,12 +50,16 @@ describe('产线代码的 import 面', () => {
     /*
      * **`node:url` 从这张表上消失了，那是提示词目录一起走的**：它此前只服务
      * `APP_THEME_PROMPTS_DIR`（从模块位置回推包根），而本包现在一节提示词都不贡献
-     * （`no-prompt-section.test.ts`）。`node:fs` / `node:path` 留着，主题要落盘。
+     * （`no-prompt-section.test.ts`）。`node:fs` / `node:fs/promises` / `node:path` 留着，
+     * 主题要落盘，工作区壁纸要在尺寸检查后异步读取。
      */
     expect(external.sort()).toEqual([
       '@topos/core',
+      '@topos/core/plugin-control',
       '@topos/core/tool-guard',
+      '@topos/plugin-node-api',
       'node:fs',
+      'node:fs/promises',
       'node:path',
     ]);
   });

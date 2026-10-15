@@ -42,13 +42,11 @@ describe('智能体页面', () => {
         experts={[]}
         teams={[]}
         externalEnabled={false}
-        externalAgents={<p data-testid="external-center">外部档案</p>}
       />,
     );
     expect(paneTab('catalog')).not.toBeNull();
     expect(paneTab('teams')).not.toBeNull();
     expect(document.querySelector('[data-tab="external"]')).toBeNull();
-    expect(screen.queryByTestId('external-center')).toBeNull();
   });
 
   it('仅运行时启用时只保留运行时配置，不读取团队目录', () => {
@@ -60,13 +58,11 @@ describe('智能体页面', () => {
         experts={[]}
         teams={[]}
         teamEnabled={false}
-        externalAgents={<p data-testid="external-center">外部档案</p>}
       />,
     );
     expect(document.querySelector('[data-tab="catalog"]')).toBeNull();
     expect(document.querySelector('[data-tab="teams"]')).toBeNull();
     expect(paneTab('external')).not.toBeNull();
-    expect(screen.getByTestId('external-center')).not.toBeNull();
     expect(screen.queryByRole('button', { name: '接入远程' })).toBeNull();
     expect(listAgents).not.toHaveBeenCalled();
   });
@@ -101,11 +97,9 @@ describe('智能体页面', () => {
         experts={[]}
         teams={[]}
         teamEnabled={false}
-        externalAgents={<p data-testid="external-center">外部档案</p>}
       />,
     );
     expect(document.querySelector('[data-tab="teams"]')).toBeNull();
-    expect(screen.getByTestId('external-center')).not.toBeNull();
     expect(document.querySelector('[data-pane-action]')).toBeNull();
   });
 
@@ -208,23 +202,15 @@ describe('智能体页面', () => {
    */
   it('宿主给的Agent 运行时配置面摆在那一档里，不给即那一档只剩接入远程', () => {
     const view = render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[]}
-        externalAgents={<p data-testid="external-center">外部档案</p>}
-      />,
+      <CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />,
     );
 
     fireEvent.click(paneTab('external'));
-    expect(screen.getByTestId('external-center')).not.toBeNull();
     expect(screen.getByRole('button', { name: '接入远程' })).not.toBeNull();
 
     view.unmount();
     render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
     fireEvent.click(paneTab('external'));
-    expect(screen.queryByTestId('external-center')).toBeNull();
     // 宿主不给那一块时这一档仍做得成事：接入远程那条路还在，不是一处错误。
     expect(screen.getByRole('button', { name: '接入远程' })).not.toBeNull();
   });
@@ -478,6 +464,9 @@ describe('智能体页面', () => {
       />,
     );
     await waitFor(() => expect(catalogService.listAgents).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(typeof slot?.editActionOf?.({ id: 'claude-developer' })).toBe('function'),
+    );
 
     // 随应用提供的那一张：它不在这个工作区的档案里，因此给不出编辑动作。
     expect(slot?.editActionOf?.({ id: 'builtin-reviewer' })).toBeUndefined();
@@ -511,12 +500,11 @@ describe('智能体页面', () => {
     expect(
       agentIdentitiesOf([
         {
-          kind: 'team',
+          kind: 'group',
+          provider: 'expert-package',
           id: 'delivery',
           lead: 'coordinator',
           members: ['developer'],
-          skills: [],
-          source: 'package',
           people: { developer: { displayName: '开发工程师' } },
         },
       ]),
@@ -1478,27 +1466,10 @@ describe('宿主递进来的两块内容', () => {
     );
 
     /*
-     * `findBy` 不是 `getBy`：那片网格现在要等 `agent.list` 落地才画
+     * `findBy` 不是 `getBy`：那片网格现在要等 `team.agents.list` 落地才画
      * （否则运行时的影子卡会先闪一下，见「Agent 档案取回来之前不渲染那片网格」）。
      */
     expect(shellClassesOf(await screen.findByTestId('catalog-slot'))).toContain(reference);
-  });
-
-  it('Agent 运行时配置面也共用同一种壳', async () => {
-    const reference = ownViewClass();
-    render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[]}
-        externalAgents={<div data-testid="external-slot" />}
-      />,
-    );
-
-    await userEvent.click(paneTab('external'));
-
-    expect(shellClassesOf(screen.getByTestId('external-slot'))).toContain(reference);
   });
 });
 
@@ -1513,20 +1484,11 @@ describe('宿主递进来的两块内容', () => {
  * 关掉再打开时那四步回没回到起点。
  */
 describe('接入远程 Agent 走弹窗', () => {
-  it('那一档缺省只剩配置面，点「接入远程」才开出那张表', async () => {
+  it('那一档缺省不铺开远程表，点「接入远程」才开出那张表', async () => {
     const user = userEvent.setup();
-    render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[]}
-        externalAgents={<div data-testid="external-center" />}
-      />,
-    );
+    render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
 
     await user.click(paneTab('external'));
-    expect(screen.getByTestId('external-center')).not.toBeNull();
     expect(document.querySelector('[data-collaboration-view="remote"]')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
 
@@ -1863,8 +1825,16 @@ describe('Agent 小队目录：宿主递进来的那块', () => {
     );
     await user.click(paneTab('teams'));
 
-    const own = slot?.editActionOf?.({ id: 'delivery', source: 'team-md', removable: true });
-    const packaged = slot?.editActionOf?.({ id: 'bundled', source: 'package', removable: true });
+    const own = slot?.editActionOf?.({
+      id: 'delivery',
+      provider: '@topos/plugin-team',
+      removable: true,
+    });
+    const packaged = slot?.editActionOf?.({
+      id: 'bundled',
+      provider: 'expert-package',
+      removable: true,
+    });
 
     // 包里没有、也不该有一份 TEAM.md，而 team.save 只写 <ws>/teams/。
     expect(packaged).toBeUndefined();
@@ -1888,7 +1858,7 @@ describe('Agent 小队目录：宿主递进来的那块', () => {
     );
     await user.click(paneTab('teams'));
 
-    slot?.editActionOf?.({ id: 'delivery', source: 'team-md', removable: true })?.();
+    slot?.editActionOf?.({ id: 'delivery', provider: '@topos/plugin-team', removable: true })?.();
 
     await waitFor(() => expect(service.readTeam).toHaveBeenCalledWith('w1', 'delivery'));
     expect(await screen.findByRole('heading', { name: '编辑 Agent 小队' })).toBeTruthy();
@@ -1977,16 +1947,26 @@ describe('Agent 那一档：一片网格', () => {
   });
 
   /**
-   * **宿主不给即那一档没有目录，但仍做得成事**（`preview.seam` 那条样板）：
-   * 「添加 Agent」还在，页签也还在。命令行宿主本来就没有 `summon.list`。
+   * 硬切后的 route surface 运行在插件 iframe 里，React 渲染函数不可能跨边界。
+   * 因此宿主不提供 slot 时必须由 owner 用已经取得的目录数据画出同一份列表，不能只剩数量。
    */
-  it('宿主不给目录时仍然添得了 Agent，不是一处错误', async () => {
-    render(<CollaborationPane service={withAgent} workspaceId="w1" experts={[]} teams={[]} />);
+  it('宿主不给 React 目录时由 owner 渲染随应用提供与工作区 Agent', async () => {
+    render(
+      <CollaborationPane
+        service={withAgent}
+        workspaceId="w1"
+        experts={[{ id: 'researcher', displayName: '研究员', description: '整理可核验的证据' }]}
+        teams={[]}
+      />,
+    );
     await waitFor(() => expect(withAgent.listAgents).toHaveBeenCalled());
 
     expect(document.querySelector('[data-collaboration-view="catalog"]')).toBeInstanceOf(
       HTMLElement,
     );
+    expect(screen.getByText('研究员')).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText('代码评审员')).toBeInstanceOf(HTMLElement);
+    expect(document.querySelectorAll('[data-agent-row]')).toHaveLength(3);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: /添加 Agent/ })).toBeInstanceOf(HTMLElement);
   });
@@ -2153,7 +2133,7 @@ describe('智能体页的骨架：标题 + 横向页签', () => {
 /**
  * **档案还没回来之前，那片网格一张卡都不许画。**
  *
- * `omits` 的判据来自 `agent.list`，而那是一次异步取数；`profiles` 初值是空表，
+ * `omits` 的判据来自 `team.agents.list`，而那是一次异步取数；`profiles` 初值是空表，
  * 于是第一帧的 `shadowIds` 也是空的。宿主那片网格**立刻**画出来，里面带着运行时的
  * 影子卡，等取数回来它才消失——**每次打开这一页它都闪一下**。
  *

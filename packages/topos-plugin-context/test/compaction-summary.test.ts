@@ -10,21 +10,22 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /*
- * **引本包的入口**：`compaction.summary` 的投影规则由 `src/register.ts` 的 import
- * 副作用装上。只引 `@/compact` 的话摘要照样落盘，而"重放出来的历史"会全是空的。
+ * 摘要事件的模型判定内联封存在事件里（`events.ts`），派生历史只认那条通用 `replace`。
  */
-import '@/index';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import {
+  COMPACTION_SUMMARY_EVENT,
+  compactionFinishedOf,
+  compactionStartedOf,
+  compactionSummaryOf,
+  type CompactionStarted,
+  type CompactionSummary,
+} from '@/events';
 import { COMPACTION_SUMMARY_PREFIX, CONTEXT_TELEMETRY_KEYS, compactSession } from '@/compact';
-import { memoryContextEvent } from '@topos/plugin-memory';
 import { deriveMessages, type ModelHistory } from '@core/session/derive';
 import { createModelRequestAssembler } from '@core/session/request';
-import type {
-  CompactionStartedEvent,
-  CompactionSummaryEvent,
-  SessionEvent,
-} from '@core/session/types';
+import type { SessionEvent } from '@core/session/types';
 
 import {
   createFakeModelClient,
@@ -33,6 +34,7 @@ import {
   seedHistory,
   type TempSession,
 } from './compaction-support.js';
+import { runSlotEvent } from './support/run-slot';
 
 const LIFECYCLE = 'proc-current';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -68,10 +70,21 @@ async function historyOf(
   );
 }
 
-async function summaryEvents(current: TempSession): Promise<CompactionSummaryEvent[]> {
-  return (await recordsOf(current.log))
-    .map((record) => record.value)
-    .filter((event): event is CompactionSummaryEvent => event.type === 'compaction.summary');
+async function summaryEvents(current: TempSession): Promise<CompactionSummary[]> {
+  return (await recordsOf(current.log)).flatMap((record) => {
+    const summary = compactionSummaryOf(record.value);
+    return summary === undefined ? [] : [summary];
+  });
+}
+
+async function startedOf(current: TempSession): Promise<CompactionStarted | undefined> {
+  for (const record of await recordsOf(current.log)) {
+    const started = compactionStartedOf(record.value);
+    if (started !== undefined) {
+      return started;
+    }
+  }
+  return undefined;
 }
 
 function options(current: TempSession, overrides: Record<string, unknown> = {}) {
@@ -86,20 +99,10 @@ function options(current: TempSession, overrides: Record<string, unknown> = {}) 
 }
 
 describe('遮蔽结果：替换而不是追加', () => {
-  it('全局摘要不读取任何运行私有的记忆槽', async () => {
+  it('全局摘要不读取任何运行私有槽', async () => {
     session = await openTempSession();
     await seedHistory(session.log);
-    await session.log.append([
-      memoryContextEvent({
-        text: '只能给运行 B 看见的记忆',
-        query: '私有查询',
-        runId: 'run-b',
-        turnId: 'turn-b',
-        records: [],
-        budget: { limitTokens: 512, usedTokens: 12, truncated: false },
-        fallback: [],
-      }),
-    ]);
+    await session.log.append([runSlotEvent('run-b', '只能给运行 B 看见的记忆')]);
     const llm = createFakeModelClient();
 
     await compactSession(options(session, { llm, candidateSeq: await session.log.lastSeq() }));
@@ -116,24 +119,8 @@ describe('遮蔽结果：替换而不是追加', () => {
     session = await openTempSession();
     await seedHistory(session.log);
     await session.log.append([
-      memoryContextEvent({
-        text: '只能给运行 A 看见的记忆',
-        query: '运行 A',
-        runId: 'run-a',
-        turnId: 'turn-a',
-        records: [],
-        budget: { limitTokens: 512, usedTokens: 12, truncated: false },
-        fallback: [],
-      }),
-      memoryContextEvent({
-        text: '只能给运行 B 看见的记忆',
-        query: '运行 B',
-        runId: 'run-b',
-        turnId: 'turn-b',
-        records: [],
-        budget: { limitTokens: 512, usedTokens: 12, truncated: false },
-        fallback: [],
-      }),
+      runSlotEvent('run-a', '只能给运行 A 看见的记忆'),
+      runSlotEvent('run-b', '只能给运行 B 看见的记忆'),
     ]);
     const llm = createFakeModelClient({ texts: ['摘要复述：只能给运行 A 看见的记忆'] });
 
@@ -160,9 +147,7 @@ describe('遮蔽结果：替换而不是追加', () => {
       expect(texts).not.toContain('第一句');
     }
     expect((await summaryEvents(session))[0]?.audience).toBeUndefined();
-    const started = (await recordsOf(session.log))
-      .map((record) => record.value)
-      .find((event): event is CompactionStartedEvent => event.type === 'compaction.started');
+    const started = await startedOf(session);
     expect(started?.audience).toEqual({ runId: 'run-a' });
   });
 
@@ -242,14 +227,14 @@ describe('摘要文本：逐字可重建', () => {
     );
 
     const [event] = await summaryEvents(session);
-    expect(event?.summary.startsWith(COMPACTION_SUMMARY_PREFIX)).toBe(true);
-    expect(event?.summary).toContain('正文：改了超时。');
+    expect(event?.text.startsWith(COMPACTION_SUMMARY_PREFIX)).toBe(true);
+    expect(event?.text).toContain('正文：改了超时。');
 
     // 重放：从日志重新投影，模型看到的那段文本与事件里存的一模一样。
     const projected = textOf(await historyOf(session)).find((text) =>
       text.startsWith(COMPACTION_SUMMARY_PREFIX),
     );
-    expect(projected).toBe(event?.summary);
+    expect(projected).toBe(event?.text);
   });
 
   it('投影函数不认识任何压缩文案：包裹文字只可能来自事件本身', async () => {
@@ -274,9 +259,7 @@ describe('摘要文本：逐字可重建', () => {
 
     await compactSession(options(session, { llm, instruction: '请压缩以上对话。' }));
 
-    const started = (await recordsOf(session.log))
-      .map((record) => record.value)
-      .find((event): event is CompactionStartedEvent => event.type === 'compaction.started');
+    const started = await startedOf(session);
     expect(started?.instruction).toBe('请压缩以上对话。');
 
     const sent = llm.calls[0]?.request.messages ?? [];
@@ -301,9 +284,10 @@ describe('生成失败不破坏会话', () => {
     expect(await summaryEvents(session)).toEqual([]);
     expect(plain(await historyOf(session))).toEqual(before);
 
-    const finished = (await recordsOf(session.log))
-      .map((record) => record.value)
-      .filter((event) => event.type === 'compaction.finished');
+    const finished = (await recordsOf(session.log)).flatMap((record) => {
+      const one = compactionFinishedOf(record.value);
+      return one === undefined ? [] : [one];
+    });
     expect(finished).toHaveLength(1);
     expect(finished[0]).toMatchObject({ outcome: 'failed' });
   });
@@ -381,7 +365,7 @@ describe('压缩之后仍然成立的两条外部契约', () => {
     // 之后这条才暴露，已在 `derive.ts` 修正并由 `test/session/derive.test.ts` 守住。
     expect(request.messages.map((message) => message.origin.sourceType)).toEqual([
       'system.prompt',
-      'compaction.summary',
+      COMPACTION_SUMMARY_EVENT,
       'user.message',
       'user.message',
     ]);

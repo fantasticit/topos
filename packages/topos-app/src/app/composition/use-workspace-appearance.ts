@@ -19,9 +19,6 @@ import { surfaceOf, type ColorScheme } from '@/shared/theme/theme.js';
  */
 export function appearanceSnapshotOf(state: AppState): Appearance & {
   readonly scheme: ColorScheme;
-  readonly petVisible: boolean;
-  readonly selectedPetId: string;
-  readonly petScale: number;
 } {
   return {
     scheme: state.scheme,
@@ -32,9 +29,6 @@ export function appearanceSnapshotOf(state: AppState): Appearance & {
     codeSize: state.codeSize,
     motion: state.motion,
     fontSmoothing: state.fontSmoothing,
-    petVisible: state.petVisible,
-    selectedPetId: state.selectedPetId,
-    petScale: state.petScale,
   };
 }
 

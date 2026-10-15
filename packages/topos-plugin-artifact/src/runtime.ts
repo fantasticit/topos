@@ -33,20 +33,21 @@ import type {
   WorkspaceContext,
 } from '@topos/core';
 
-import { DEFAULT_DRAFTS_DIRNAME } from '@topos/core/protocol';
-
-import { DEFAULT_OUTPUT_DIRNAME } from './artifact/collect.js';
+import { DEFAULT_DRAFTS_DIRNAME, DEFAULT_OUTPUT_DIRNAME } from './artifact/paths.js';
 import type { ArtifactRecord } from './artifact/types.js';
 import { announcePublications } from './library/announce.js';
+import { libraryChanges } from './library/change-feed.js';
 import { createArtifactLibrary, type ArtifactLibrary } from './library/library.js';
+import { artifactLibraryDirOf } from './library/paths.js';
 import type { RetentionPolicy } from './library/retention.js';
 import { createArtifactDraftTool } from './tools/artifact-draft.js';
 import { createArtifactPublishTool } from './tools/artifact-publish.js';
 import { createArtifactReadTool } from './tools/artifact-read.js';
 import { createArtifactSearchTool } from './tools/artifact-search.js';
 
-/** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
-export const ARTIFACT_PLUGIN_ID = '@topos/plugin-artifact';
+import { ARTIFACT_PLUGIN_ID } from './identity.js';
+
+export { ARTIFACT_PLUGIN_ID };
 
 /** 「这个部署要不要交付物」。**不给即整块不装**：没有工具、没有收录、没有那一节。 */
 export const ARTIFACT_CONFIG_KEY = 'topos.artifact';
@@ -141,13 +142,28 @@ export function artifactLibraryFor(
     workspaceId: workspace.workspaceId,
     // 与会话日志走同一个提供方：产物索引不是第二条落盘路径，只是第二条流。
     index: workspace.process.storage.createEventStore<ArtifactRecord>(
-      workspace.scope.paths.library,
+      artifactLibraryDirOf(workspace.scope.dir),
     ),
     blobs: workspace.process.blobs,
     ...(config.retention === undefined ? {} : { retention: config.retention }),
   });
   libraries.set(workspace, made);
   return made;
+}
+
+/**
+ * 发布之后告诉资料库变更源（「我的文件」界面的实时补行订它）。与事件出口无关：
+ * 宿主没接事件出口时界面照样要看到新文件。
+ */
+function withChangeNotice(library: ArtifactLibrary, workspaceId: string): ArtifactLibrary {
+  return Object.freeze({
+    ...library,
+    async publish(input: Parameters<ArtifactLibrary['publish']>[0]) {
+      const artifact = await library.publish(input);
+      libraryChanges.publish(workspaceId);
+      return artifact;
+    },
+  });
 }
 
 /**
@@ -165,7 +181,10 @@ export function artifactLibraryFor(
  */
 export function announcedArtifacts(run: RunContext, config: ArtifactHostConfig): ArtifactLibrary {
   const workspace = run.session.workspace;
-  const library = artifactLibraryFor(workspace, artifactConfigOf(config) ?? {});
+  const library = withChangeNotice(
+    artifactLibraryFor(workspace, artifactConfigOf(config) ?? {}),
+    workspace.workspaceId,
+  );
   if (config.events === undefined) {
     return library;
   }

@@ -98,19 +98,21 @@ describe('回放条目的正文', () => {
   });
 
   /**
-   * **压缩摘要必须读得全。**
+   * **owner 写进描述的正文必须读得全。**
    *
-   * 它取代了一整段被折叠掉的对话，而**那段原文此后再也没有别的地方能读到**——
-   * 列表里只剩开头 96 字的话，这一页上最需要读全的东西恰恰读不到。用户报的原话是
-   * 「诊断里无法看记忆压缩的详情」。
+   * 例如顶掉一整段对话的历史摘要：**那段原文此后再也没有别的地方能读到**——列表里只剩
+   * 开头 96 字的话，这一页上最需要读全的东西恰恰读不到。平台不认识它是什么，只认通用
+   * `presented` 描述里的文本块。
    */
-  it('压缩摘要点得开，正文一个字不少', async () => {
-    const summary = `[以下是此前对话的摘要。]\n\n${'摘'.repeat(5_000)}`;
+  it('presented 条目的文本块点得开，正文一个字不少', async () => {
+    const summary = `[合成前缀。]\n\n${'摘'.repeat(5_000)}`;
     const entry: ReplayEntry = {
       seq: 20,
-      kind: 'compaction-summary',
-      text: summary,
-      replacesThroughSeq: 4,
+      kind: 'presented',
+      eventType: 'extension',
+      extType: 'plugin.p_eA.digest',
+      owner: 'p_eA',
+      display: { tag: '合成', title: '合成标题', blocks: [{ kind: 'text', text: summary }] },
     };
 
     expect(replayEntryBodyOf(entry)?.text).toBe(summary);

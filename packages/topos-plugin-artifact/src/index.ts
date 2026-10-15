@@ -4,10 +4,9 @@
  * 它此前是 `@topos/core` 的 `src/artifact/` + `src/library/` +
  * `src/tools/artifact-{publish,read,search}.ts` + `src/composition/artifacts.ts` +
  * `src/composition/user-library.ts` + `src/composition/interceptors.ts` 里那条收录器 +
- * `prompts/32-artifacts.md`，一共七处。外置之后 core 那边留下的只有**词汇表**：
- * `ArtifactView` / `ArtifactPublishedEvent` / `ArtifactSupersededEvent`
- * （协议次版本 6 就是为它们抬的，已经冻进 v1）仍住在 `@topos/core/protocol`——
- * `protocol/` 零运行时依赖是它存在的全部理由，而 webview 引的正是它。
+ * `prompts/32-artifacts.md`，一共七处。硬切 C3a 之后连线上词汇表也归本包：发布与取代
+ * 两种帧是本插件命名空间（`plugin.<pluginKey>.published|superseded`）下的 agent 事件，
+ * 视图形状在 `artifact/view.ts`，平台协议不再声明它们。
  *
  * **一个装配字段都没留下**：`WorkspaceContext.artifacts`、`WorkspaceConfig.retention`、
  * `ToolSuiteConfig.artifactTools`、`ToolSuiteConfig.workItemId`、`AgentConfig.outputDir`、
@@ -22,9 +21,10 @@
  *  - `register.ts`：约定输出目录的轮次末收录（进程级拦截器）；
  *  - `user-library.ts`：跨工作空间的总览。
  *
- * ## 引它就等于装上了
+ * ## 公开 API 与行为激活分离
  *
- * 收录器在 `register.ts` 里**以 import 副作用注册**。组合根还要做四件事：
+ * 收录器只由 `./plugin` 的标准激活入口贡献；引类型、算法与常量不会改写全局表。
+ * 运行装配仍要同时提供以下几样：
  *
  *  1. `extensions[ARTIFACT_CONFIG_KEY]` —— 不给即整块不装（没有工具、没有收录、没有那一节）；
  *  2. `toolExtensions: [artifactToolExtension()]`；
@@ -34,8 +34,6 @@
  * 第 2 与第 4 条**必须同进同出**：只给其中一样，得到的要么是"提示词教它用
  * `artifact_publish`、工具表里却没有"，要么是"工具在手却从没被告知过"。两种都不响。
  */
-import './register.js';
-
 export type {
   Artifact,
   ArtifactErrorCode,
@@ -87,9 +85,17 @@ export type { AutoSupersedesInput } from './artifact/version.js';
 export { headsOf, historyOf, resolveAutoSupersedes, supersededIds } from './artifact/version.js';
 
 export {
+  ARTIFACT_PUBLISHED_EVENT,
+  ARTIFACT_SUPERSEDED_EVENT,
+  artifactFrameOf,
   artifactPublishedEvent,
   artifactSupersededEvent,
   artifactViewOf,
+  type ArtifactFrame,
+  type ArtifactPreviewView,
+  type ArtifactPublishedPayload,
+  type ArtifactSupersededPayload,
+  type ArtifactView,
 } from './artifact/view.js';
 
 export type {
@@ -126,6 +132,7 @@ export { ARTIFACT_INDEX_STREAM, createArtifactLibrary } from './library/library.
 
 export type { AnnouncePublicationsOptions, ArtifactAnnouncer } from './library/announce.js';
 export { announcePublications } from './library/announce.js';
+export { artifactHeadline, excerptLines, formatBytes, supersededText } from './cli-format.js';
 
 /**
  * 产物四件套的工具工厂。**装配点要它们**：它们各要一份工作区级的资料库、或一个由
@@ -168,5 +175,3 @@ export {
 } from './runtime.js';
 
 export { searchUserArtifacts, type UserArtifactEntry } from './user-library.js';
-
-export { uninstallArtifact } from './register.js';

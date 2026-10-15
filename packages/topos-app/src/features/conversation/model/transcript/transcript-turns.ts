@@ -1,10 +1,7 @@
-import type {
-  GuiRow,
-  TranscriptBlock,
-} from '@/features/conversation/model/transcript/transcript-types.js';
+import type { GuiRow, TranscriptBlock } from './transcript-types.js';
 
 /*
- * 补上 `speaker` 的那一份按原行记住：分块每帧都跑，每次现造一份会让外部 Agent 那几轮的
+ * 补上 `speaker` 的那一份按原行记住：分块每帧都跑，每次现造一份会让另一位发言者那几轮的
  * 行每帧换身份，转录里 `memo` 过的过程卡就在那几轮上失效。原行被丢掉，这一格跟着回收。
  */
 const WITH_SPEAKER = new WeakMap<GuiRow, GuiRow>();

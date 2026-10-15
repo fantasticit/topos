@@ -6,19 +6,13 @@
  * > `agentName` / `teamInfo.leadAgent` / `teamInfo.memberAgents[]` 三处点到的名字
  * > 就是全集；`agents` 字段只用来定位文件，**不参与「装不装」**。
  *
- * 因此这里的用例分两组：**名册那一组**（谁是主 agent、谁是 subagent、没点到的怎么办）
+ * 因此这里的用例分两组：**名册那一组**（谁是主 agent、谁是成员、没点到的怎么办）
  * 与**定位那一组**（`agents` 的三种实物形态各自怎么算出目录）。两组不能合成一组——
  * 合起来测就看不出"目录里有一份草稿"和"清单点了名"哪一个才是判据。
  */
 import { describe, expect, it } from 'vitest';
 
-import {
-  EXPERT_PACKAGE_KEYS,
-  agentFileOf,
-  parseExpertPackage,
-  rosterOf,
-  skillNameOf,
-} from '@/expert/package';
+import { EXPERT_PACKAGE_KEYS, agentFileOf, parseExpertPackage, rosterOf } from '@/expert/package';
 import { ExpertError } from '@/expert/types';
 
 const SOURCE = '/plugins/ui-designer/expert.json';
@@ -32,7 +26,6 @@ function agentPackage(extra: Readonly<Record<string, unknown>> = {}): string {
     expertType: 'agent',
     agentName: 'ui-designer',
     agents: ['./agents/ui-designer.md'],
-    skills: ['./skills/impeccable', './skills/frontend-dev'],
     ...extra,
   });
 }
@@ -55,7 +48,7 @@ function teamPackage(extra: Readonly<Record<string, unknown>> = {}): string {
 }
 
 describe('专家包的名册：三处点名就是全集', () => {
-  it('单专家包把 agentName 认成主 agent，且一个 subagent 都没有', () => {
+  it('单专家包把 agentName 认成主 agent，且一个成员都没有', () => {
     const manifest = parseExpertPackage(SOURCE, agentPackage());
 
     expect(manifest.kind).toBe('agent');
@@ -63,7 +56,7 @@ describe('专家包的名册：三处点名就是全集', () => {
     expect(manifest.members).toEqual([]);
   });
 
-  it('专家团把 leadAgent 认成主 agent、memberAgents 认成 subagent', () => {
+  it('专家团把 leadAgent 认成主 agent、memberAgents 认成成员', () => {
     const manifest = parseExpertPackage(SOURCE, teamPackage());
 
     expect(manifest.lead).toBe('product-director');
@@ -167,29 +160,6 @@ describe('专家包的定位：agents 三种实物形态都要算得出目录', 
   });
 });
 
-describe('专家包自带的技能：声明是唯一判据', () => {
-  it('声明过的技能目录被算成技能名，未声明的目录一个都不进来', () => {
-    const manifest = parseExpertPackage(SOURCE, agentPackage());
-
-    expect(manifest.skillDirs).toEqual(['skills/impeccable', 'skills/frontend-dev']);
-    expect(manifest.skillDirs.map(skillNameOf)).toEqual(['impeccable', 'frontend-dev']);
-  });
-
-  it('skills 字段缺席时一个自带技能都没有（product-strategy-team 的实物形态）', () => {
-    // 那个包磁盘上真有 `skills/product-playbook/`，而清单里没有 `skills` 字段。
-    // 按「声明是唯一判据」它一个都不装。
-    const manifest = parseExpertPackage(SOURCE, teamPackage());
-
-    expect(manifest.skillDirs).toEqual([]);
-  });
-
-  it('两个声明的技能目录同名时当场抛', () => {
-    expect(() =>
-      parseExpertPackage(SOURCE, agentPackage({ skills: ['./skills/xlsx', './other/xlsx'] })),
-    ).toThrowError(ExpertError);
-  });
-});
-
 describe('专家包清单的闭集', () => {
   it('别家生态的 commands / hooks 声明当场抛，不是"认得但不消费"', () => {
     // 与 agent 定义里 `tools:` / `mode:` 一条：让一份清单看起来声明得了命令与钩子
@@ -246,15 +216,14 @@ describe('专家包清单的闭集', () => {
       'description',
       'displayDescription',
       'displayName',
+      'extensions',
       'id',
       'kind',
       'lead',
-      'mcpServices',
       'members',
       'people',
       'profession',
       'quickPrompts',
-      'skillDirs',
       'source',
       'tags',
     ]);
@@ -337,7 +306,7 @@ describe('专家包清单的闭集', () => {
     /*
      * **这一条是被一个实测的回归逼出来的。** 先做成必填，`topos-host` 的
      * `expert-package-wire.test.ts` 那份没写 description 的第三方包 fixture 当场整个
-     * 进 `rejected`——它带来的专家与技能一个都不装，而现象只是"这个专家没了"。
+     * 进 `rejected`——它带来的专家与扩展资产一个都不装，而现象只是"这个专家没了"。
      * 为一个有明确回退的字段付这个代价不值得：团队那一侧回退到主理人的 description
      * （`teamFromExpertPackage`，只此一处）。
      */
@@ -378,9 +347,8 @@ describe('专家包清单的闭集', () => {
       'expertType',
       'agentName',
       'agents',
-      'skills',
       'teamInfo',
-      'mcpServices',
+      'extensions',
       'members',
       'displayName',
       'profession',

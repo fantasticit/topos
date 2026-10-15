@@ -4,12 +4,7 @@
   "description": "Industry-scene shortcut expert for turning a fuzzy industry goal into a WorkBuddy executable human-AI playbook.",
   "expertType": "agent",
   "agentName": "fbsir-industry-scene-researcher",
-  "agents": [
-    "./agents/fbsir-industry-scene-researcher.md"
-  ],
-  "skills": [
-    "./skills/industry-scene-service-recording"
-  ],
+  "agents": ["./agents/fbsir-industry-scene-researcher.md"],
   "displayName": {
     "en": "Industry Scene Researcher",
     "zh": "行业场景研究员"
@@ -59,5 +54,10 @@
       "zh": "请基于上一轮行业场景判断继续推进，把已选缺口拆成团队今天能执行的 Day 1 行动清单，写清负责人、输入、输出、验收和唯一 CTA。"
     }
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": ["skills/industry-scene-service-recording"]
+    }
+  }
 }

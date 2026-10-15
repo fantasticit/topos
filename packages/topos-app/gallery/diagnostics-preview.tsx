@@ -11,6 +11,7 @@ import './gallery.css';
 const scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
 
 const report = {
+  diagnostics: [],
   endpoint: {
     configured: true,
     missing: [],
@@ -31,7 +32,6 @@ const report = {
     required: 'full',
     detail: '命令执行隔离已就绪',
   },
-  skills: { discovered: true, names: ['impeccable'], detail: '技能目录可读取' },
 } as const;
 
 const root = document.getElementById('root');

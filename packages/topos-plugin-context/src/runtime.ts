@@ -32,22 +32,20 @@ export const SPILL_CONFIG_KEY = 'topos.spill';
  * 节里写着 `when: compaction`，而 `promptFlagsOf` 已经不认识这个标志了（能力块搬走时
  * 把自己那一行删掉）。组合根经 `promptContext.flags` 递进去，值是"这次装没装自动压缩"
  * ——`notify` 那一档不给真值：那一节讲的是"运行时会替你压缩历史"，只发提醒时说这句话
- * 就是骗模型。
+ * 就是骗模型。值由 owner 与配置口袋在同一次 run materialization 中产出。
  */
 export const CONTEXT_PROMPT_FLAG = 'compaction';
 
 /**
  * 上下文管理的装配配置。**整块可缺省即整块不装**——不给上限就没有任何一条策略会说话。
  *
- * `mode` **必填、无缺省**：压缩会改写模型看到的历史，这是个宿主必须自己做的决定。
- * 替它选 `auto`，用户会在某天发现自己的对话被悄悄折叠了；替它选 `notify`，
- * 长任务会照旧撞上限而死。两种默认都是替宿主背锅。
+ * `mode` **必填、无缺省**：owner 只有同时拿到真实窗口与
+ * `automaticModelHistoryRewrite === true` 的通用策略时才选 `auto`；其余一律 `notify`。
  */
 export interface ContextConfig {
   /**
-   * 上下文上限（token）。**只能由部署方给**：兼容端点既不在请求前告知窗口，
-   * 也不随响应回传，它只存在于模型文档里。本包不猜，也不内置「模型名 → 上限」表——
-   * 那种表换模型时会静默过期，而过期的上限比没有上限更危险。
+   * 上下文上限（token）。真实值来自本轮主模型事实；事实缺席时 owner 使用明确标为
+   * `assumed` 的保守值，且该值永远只能驱动提醒，不能驱动压缩。
    */
   readonly limitTokens: number;
   /**
@@ -56,8 +54,7 @@ export interface ContextConfig {
    *
    * 假定值**只配驱动提醒，不配驱动压缩**：压缩按 `阈值 × 上限` 遮蔽真历史，而
    * 假定值可能差一个数量级——照着一个猜出来的数去折叠用户的对话，是这块能力
-   * 能犯的最坏的错。这条判定的落点在组合根（它给 `mode: 'notify'`），
-   * 不在这里再判一次：同一件事两份判定必然漂移，而提示词那一节读的正是 `mode`。
+   * 能犯的最坏的错。这条判定只在 owner 的 run contribution 中做一次。
    */
   readonly limitSource?: ContextLimitSource | undefined;
   /** `auto` = 越阈就压；`notify` = 只发提醒，压不压由宿主决定。 */
@@ -65,7 +62,8 @@ export interface ContextConfig {
   /**
    * 运行时实例标识（一个进程/一次运行时实例一个）。锁据它判定未闭合的压缩
    * 是「正在进行」还是「孤儿」，因此**多实例部署下必须逐实例不同**。
-   * 由调用方给而不是本层生成：组合根不该为此依赖 `node:crypto`。
+   * 由 owner 在 contribution generation 建立时生成；同一 generation 稳定，热重载后的
+   * 新 generation 必须不同，旧锁才会被识别为孤儿。
    */
   readonly lifecycleId: string;
   /** 自动压缩的触发比例，缺省 `DEFAULT_AUTO_COMPACT_THRESHOLD`。 */

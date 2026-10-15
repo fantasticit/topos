@@ -1,6 +1,7 @@
 import type { AgentProfile, ProviderUsage } from './ports.js';
 import type { ExternalAgentObservation } from './observation.js';
 import type { ExternalTask } from './task-types.js';
+import { createExternalMonitorChangeFeed } from './monitor-change-feed.js';
 
 export interface ExternalMonitorItem {
   readonly isolated?: boolean;
@@ -45,10 +46,11 @@ interface WorkspaceView {
 export function createExternalMonitor(
   epoch: string,
   load: (workspaceId: string) => Promise<readonly ExternalTask[]>,
-  changed: (workspaceId: string, version: number) => void,
+  changed: (workspaceId: string, version: number) => void = () => {},
   ownerTitle: (sessionId: string) => string | undefined = () => undefined,
 ) {
   const workspaces = new Map<string, WorkspaceView>();
+  const changes = createExternalMonitorChangeFeed(epoch);
   const viewOf = (workspaceId: string) => {
     let view = workspaces.get(workspaceId);
     if (!view) {
@@ -69,9 +71,11 @@ export function createExternalMonitor(
       view.changes.splice(0, view.changes.length - 256);
     }
     changed(task.workspaceId, view.version);
+    changes.publish(task.workspaceId, view.version);
   };
   return {
     record,
+    subscribe: changes.subscribe,
     async read(workspaceId: string, query: MonitorQuery): Promise<MonitorSnapshot> {
       validateQuery(query);
       const view = viewOf(workspaceId);

@@ -2,9 +2,8 @@
  * 知识库贡献的斜杠命令：**声明本身立不立得住**。
  *
  * 这一份只管声明那一半——名字过不过 core 的字符集、动作是不是 `send`、模板会不会
- * 把用户那段话弄丢。**"敲下去之后资料真的落进 `wiki/raw/`"不在这里断**，那是接线
- * 那一半，判据落在两个组合根自己的用例上（`@topos/cli` 的 `wiki-command.test.ts`
- * 走的是真工作区、真运行、真磁盘）。
+ * 把用户那段话弄丢。接线那一半由 `@topos/plugin-acceptance` 用真实目录运行时分别
+ * 验收 Host 与 CLI，平台包自身不再 import 本插件。
  *
  * 校验一律走 core 的那份实现（`parsePluginCommand` / `resolvePluginCommands` /
  * `expandCommandTemplate`），**本包不许有第二份**：本轮已经因为影子实现分叉出过两次
@@ -28,7 +27,7 @@ const PAYLOAD = '季度复盘：三次事故的共同根因是 $& 这种替换�
 const ONLY = WIKI_COMMANDS[0];
 
 describe('知识库贡献的那一条命令，声明立得住', () => {
-  it('贡献面就是组合根喂给合表函数的那种形状：一个提供方，一批声明', () => {
+  it('贡献面是通用投影器消费的形状：一个提供方，一批声明', () => {
     const source = wikiCommandSource();
 
     expect(source.pluginId).toBe(WIKI_PLUGIN_ID);
@@ -102,7 +101,7 @@ describe('知识库贡献的那一条命令，声明立得住', () => {
   it('批量装配这一路也收得下：没有任何一条被拒', () => {
     const resolution = resolvePluginCommands({
       builtins: [],
-      skills: [],
+      reservedNames: [],
       sources: [wikiCommandSource()],
     });
 

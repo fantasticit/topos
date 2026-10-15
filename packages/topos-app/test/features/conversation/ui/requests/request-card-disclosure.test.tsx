@@ -25,7 +25,7 @@ import type { RequestFrame } from '@topos/core/protocol';
 afterEach(cleanup);
 
 const FRAME = {
-  v: 1,
+  v: 2,
   runId: 'r',
   seq: 1,
   ts: 1,

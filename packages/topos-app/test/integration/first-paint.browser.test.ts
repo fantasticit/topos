@@ -95,7 +95,10 @@ async function seed(context: BrowserContext, key: string, value: string): Promis
 }
 
 /** 跑一遍启动，回收所有帧。第一帧是"样式刚生效"那一刻，最后一帧是稳定态。 */
-async function startup(stored: string | undefined): Promise<readonly Sample[]> {
+async function startup(
+  stored: string | undefined,
+  expectedScheme: 'light' | 'dark' = 'dark',
+): Promise<readonly Sample[]> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   try {
     await record(context);
@@ -103,11 +106,16 @@ async function startup(stored: string | undefined): Promise<readonly Sample[]> {
       await seed(context, FIRST_PAINT_KEY, stored);
     }
     const page = await context.newPage();
-    await page.goto(`${baseUrl}test/first-paint-preview.html?delay=250`, { waitUntil: 'commit' });
+    await page.goto(`${baseUrl}test/first-paint-preview.html?delay=250&scheme=${expectedScheme}`, {
+      waitUntil: 'commit',
+    });
     // 轮询等稳定态：固定墙钟 sleep 不算等待。
     await page.waitForFunction(
-      () => (window.__firstPaintSamples ?? []).some((one) => one.surfaces >= 3),
-      undefined,
+      (scheme) =>
+        (window.__firstPaintSamples ?? []).some(
+          (one) => one.surfaces >= 3 && one.scheme === scheme,
+        ),
+      expectedScheme,
       { timeout: 30_000, polling: 'raf' },
     );
     const samples = await page.evaluate(() => window.__firstPaintSamples ?? []);
@@ -117,8 +125,16 @@ async function startup(stored: string | undefined): Promise<readonly Sample[]> {
   }
 }
 
-it('上一次是暗色：有底色的第一帧就已经是稳定态那一档，中间没有第二种底', async () => {
-  const samples = await startup(JSON.stringify({ scheme: 'dark', surfaces: ['wiki'] }));
+it('上一次是亮色：有底色的第一帧就已经是稳定态那一档，中间没有第二种底', async () => {
+  const samples = await startup(
+    JSON.stringify({
+      scheme: 'light',
+      surfaces: [
+        { id: 'reader', title: '资料阅读', icon: 'book-open', navPlacement: 'primary', order: 20 },
+      ],
+    }),
+    'light',
+  );
   expect(samples.length).toBeGreaterThan(0);
   const settled = samples[samples.length - 1];
   expect(samples[0]?.bg).toBe(settled?.bg);
@@ -139,7 +155,26 @@ it('缓存损坏与缓存缺失走同一条退路', async () => {
 
 it('上一次亮着的插件入口，第一帧就在，且与稳定态一样多', async () => {
   const samples = await startup(
-    JSON.stringify({ scheme: 'dark', surfaces: ['agent-collaboration', 'wiki', 'automation'] }),
+    JSON.stringify({
+      scheme: 'dark',
+      surfaces: [
+        {
+          id: 'reviewer',
+          title: '审阅管理',
+          icon: 'users-three',
+          navPlacement: 'primary',
+          order: 10,
+        },
+        { id: 'reader', title: '资料阅读', icon: 'book-open', navPlacement: 'primary', order: 20 },
+        {
+          id: 'planner',
+          title: '计划管理',
+          icon: 'clipboard-text',
+          navPlacement: 'primary',
+          order: 30,
+        },
+      ],
+    }),
   );
   const painted = samples.filter((one) => one.shell);
   expect(painted[0]?.surfaces).toBe(3);

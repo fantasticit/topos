@@ -48,12 +48,19 @@ function codesOf(error: unknown): string[] {
 function truncatingAfterFirstRead(source: SessionLog): SessionLog {
   let reads = 0;
   return {
-    ...source,
+    sessionId: source.sessionId,
+    streamId: source.streamId,
+    store: source.store,
+    append: (events) => source.append(events),
+    appendStaged: (...args) => source.appendStaged(...args),
+    completeStaged: (...args) => source.completeStaged(...args),
+    read: (fromSeq) => source.read(fromSeq),
     records: async (options) => {
       reads += 1;
       const all = await source.records(options);
       return reads === 1 ? all : all.slice(0, 1);
     },
+    lastSeq: () => source.lastSeq(),
   };
 }
 

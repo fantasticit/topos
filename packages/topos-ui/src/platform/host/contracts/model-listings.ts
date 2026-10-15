@@ -6,7 +6,7 @@ export interface ListedModel {
   readonly displayName: string;
   readonly channelDisplayName: string;
   readonly remoteModelId: string;
-  readonly purpose: 'chat' | 'embedding' | 'rerank' | 'image-generation' | 'unclassified';
+  readonly purpose: string;
   readonly inputModalities: readonly ModelModality[];
   readonly outputModalities: readonly ModelModality[];
   readonly defaults: Readonly<Record<string, unknown>> & { readonly purpose: string };
@@ -42,7 +42,7 @@ export interface ListedModelChannel {
 }
 
 export interface ModelRequirement {
-  readonly purpose: 'chat' | 'embedding' | 'rerank' | 'image-generation';
+  readonly purpose: string;
   readonly inputModalities?: readonly ModelModality[] | undefined;
   readonly outputModalities?: readonly ModelModality[] | undefined;
 }

@@ -3,11 +3,10 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { DEFAULT_TOOL_KINDS } from '@topos/core';
-
 import { DEFAULT_DRAFTS_DIRNAME, DEFAULT_OUTPUT_DIRNAME } from '@/artifact';
 import { ARTIFACT_TOOL_NAMES } from '@/tools';
 import { artifactLibraryFor } from '@/runtime';
+import { artifactLibraryDirOf } from '@/library/paths';
 import { collectFailedMessageOf } from '@/register';
 
 import { wiring } from './support/wiring';
@@ -255,26 +254,6 @@ describe('产物工具面接在运行上', () => {
   });
 
   /**
-   * **本包装出来的每个工具，core 那张类别表里都得有一行。**
-   *
-   * 那张表（`DEFAULT_TOOL_KINDS`）决定界面画一行时用什么图标与危险度提示，而类别会随
-   * `tool.started` / `tool.finished` **进只追加的会话日志**——漏一行不是画得难看，
-   * 是往日志里写了一条错的事实（`other`），事后改实现也改不回已录的会话。
-   *
-   * 判据放在本包而不是 core：工具名的家在这里，core 那张表只是它的消费者。实测过，
-   * 加 `artifact_draft` 时 core 全包 2204 条**一条都不红**——那张表的覆盖此前没有任何
-   * 东西守着（`PowerShell` 那一行是唯一有专门用例的）。这条把本包这四个补上；
-   * 别的包各自那几个仍然没人守，那笔账不在这里还。
-   */
-  it('四件套在 core 的类别表里各有一行，没有一个退化成 other', () => {
-    // `defaultToolKind` 的兜底就是 `?? 'other'`，因此"表里没有这一行"与"类别是 other"
-    // 是同一件事；直接看表，判据落在那张表本身而不是取值函数上。
-    const missing = ARTIFACT_TOOL_NAMES.filter((name) => DEFAULT_TOOL_KINDS[name] === undefined);
-
-    expect(missing).toEqual([]);
-  });
-
-  /**
    * **装配上换掉的目录名，工具真的跟着走。**
    *
    * 上面那条"可以换一个约定目录名"走的是收录器（模型用 `Write` 落进去），够不着
@@ -359,7 +338,7 @@ describe('资料库在工作区层', () => {
   it('资料库落在工作区目录之下、但在沙箱边界之外——受限进程够不着', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
 
-    const libraryDir = fixture.workspace.scope.paths.library;
+    const libraryDir = artifactLibraryDirOf(fixture.workspace.scope.dir);
 
     expect(libraryDir.startsWith(fixture.workspace.scope.paths.dir)).toBe(true);
     expect(libraryDir.startsWith(fixture.workspace.scope.root)).toBe(false);

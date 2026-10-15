@@ -9,14 +9,14 @@
  * 之后，那份装饰器连形状都不对了：成员被级联收尾时它一个字都做不了。
  *
  * 现在「掐」与「起」出自**同一处登记**（`WorkExecutor.cancel` 与 `start` 配对），
- * 由 `dispatchingWorkStore` 对 `result.cascaded` 调用。于是三种执行者走同一条路，
+ * 由 `dispatchingWorkStore` 对临界区产出的 `result.cancelledAttempts` 调用。于是三种执行者走同一条路，
  * 而"某一种漏了 `cancel`"变成一个看得见的可选字段。
  *
  * ## 判据落在哪
  *
  * 落在**执行体收到了哪几条项**上，不落在"我调了 `registry.cancel`"：后者在
- * `cascaded` 传错、或者把 `changed` 当成 `cascaded` 时照样绿——而那两种恰恰是这条线
- * 最容易接错的地方（`cascaded` 是"被树连坐收尾的"，`changed` 含调用方自己那次改动）。
+ * `cancelledAttempts` 丢失、或者把 `changed` 当成取消证据时照样绿——而那两种恰恰是这条线
+ * 最容易接错的地方（只有从 `in_progress` 实际转为取消的原 attempt 才需要停止）。
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -108,6 +108,10 @@ describe('级联收尾把在跑的东西掐掉', () => {
         }),
       },
     ]);
+    await store.apply([
+      { kind: 'update', id: 'j1', status: 'in_progress' },
+      { kind: 'update', id: 'x1', status: 'in_progress' },
+    ]);
 
     const result = await store.apply([
       { kind: 'update', id: 'root', status: 'cancelled', terminalReason: '这条线整体作废' },
@@ -127,11 +131,11 @@ describe('级联收尾把在跑的东西掐掉', () => {
   });
 
   /**
-   * **只认 `cascaded`，不认 `changed`。**
+   * **只认真实运行过的取消证据，不认 `changed`。**
    *
    * 尚未启动的项被取消时没有执行体可掐；把全部 `changed` 当判据的话，这条会红。
    */
-  it('调用方自己显式改的那一条不算级联，不由本层去掐', async () => {
+  it('尚未运行的项即使被显式取消也没有执行体可掐', async () => {
     const { store, cancelled } = await makeStore();
     await store.apply([
       {
@@ -179,6 +183,7 @@ describe('级联收尾把在跑的东西掐掉', () => {
         item: itemOf('j1', { parentId: 'root', assignee: { kind: 'job', command: 'sleep 9' } }),
       },
     ]);
+    await store.apply([{ kind: 'update', id: 'j1', status: 'in_progress' }]);
 
     const result = await store.apply([{ kind: 'update', id: 'root', status: 'cancelled' }]);
 

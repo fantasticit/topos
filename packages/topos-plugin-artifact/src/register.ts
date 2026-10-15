@@ -2,23 +2,17 @@
  * 产物插件**往运行时里挂东西的那一处**：只有一条——约定输出目录的轮次末收录。
  *
  * 本包不注册任何模型可见事件的投影规则，而这一点值得写下来免得下一个人去找：
- * `artifact.published` / `artifact.superseded` 是 **agent 事件**（跑完就散了），
- * 不进会话日志——`src/session/` 全目录零产物引用。因此这里没有投影器要注册，
- * 也没有"投影时凭空拼接"要自查。它们的线上形状仍住在 `@topos/core/protocol`：
- * 协议零运行时依赖是它存在的全部理由，而 webview 引的正是它。
+ * 发布帧与取代帧（`artifact/view.ts`，本插件命名空间下的两种帧）是 **agent 事件**
+ * （跑完就散了），不进会话日志。因此这里没有投影器要注册，也没有"投影时凭空拼接"
+ * 要自查。它们的线上形状归本插件所有，平台协议只按命名空间与通用 `display` 搬运。
  *
- * 为什么是 import 副作用：与 core 的 `session/model-visible.ts` 同一条理由——
- * 注册表与它的内容分家，就会出现"谁先 import 决定表里有没有东西"的加载顺序地雷，
- * 而地雷不会有任何东西报错。**引了这个包，收录器就已经在表里**。
+ * 本文件只定义贡献，不改写进程级注册表。标准插件入口 `plugin.ts` 经 registrar 登记，
+ * 由激活事务统一回收；直接引用公共 API 不得改变随后一次 catalog 激活的结果。
  */
 import path from 'node:path';
 
 import { AGENT_TURN_STOPPING, type Disposer } from '@topos/core';
-import {
-  RUN_INTERCEPTOR_ORDERS,
-  registerRunInterceptor,
-  type RunInterceptorContext,
-} from '@topos/core/extension';
+import { RUN_INTERCEPTOR_ORDERS, type RunInterceptorContext } from '@topos/core/extension';
 
 import { collectOutputDir, type DigestCache } from './artifact/collect.js';
 import { COLLECT_ROUND_LIMIT, collectLimitedMessageOf } from './artifact/collect-policy.js';
@@ -68,7 +62,10 @@ export function collectFailedMessageOf(dirname: string, error: unknown): string 
  * 收录失败**不让轮次失败**：一次扫描出问题（目录权限、磁盘满）不该把一次
  * 本来干完了的运行拖下水。失败经通知事件如实说出来，而不是静默吞掉。
  */
-function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer | undefined {
+export function attachOutputCollector({
+  run,
+  config,
+}: RunInterceptorContext): Disposer | undefined {
   const artifacts = artifactConfigOf(config);
   if (artifacts === undefined || artifacts.outputDir === false) {
     return undefined;
@@ -149,21 +146,12 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
   });
 }
 
-const disposers: Disposer[] = [
-  registerRunInterceptor({
-    id: 'output-collector',
-    /*
-     * 座位仍取自 core 那张**公示表**。相对次序不是本包一家的事：收录器排在最外层
-     * （`await next()` 之后才扫），看到的必须是这一轮**所有**拦截器跑完之后的目录状态。
-     */
-    order: RUN_INTERCEPTOR_ORDERS['output-collector'],
-    attach: attachOutputCollector,
-  }),
-];
-
-/** 把本包注册进运行时的东西全部摘掉。**幂等**，给用例用。 */
-export function uninstallArtifact(): void {
-  for (const off of disposers.splice(0)) {
-    off();
-  }
-}
+export const ARTIFACT_RUN_INTERCEPTOR = Object.freeze({
+  id: 'output-collector',
+  /*
+   * 座位仍取自 core 那张**公示表**。相对次序不是本包一家的事：收录器排在最外层
+   * （`await next()` 之后才扫），看到的必须是这一轮**所有**拦截器跑完之后的目录状态。
+   */
+  order: RUN_INTERCEPTOR_ORDERS['output-observe'],
+  attach: attachOutputCollector,
+});

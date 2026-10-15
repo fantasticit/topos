@@ -60,9 +60,9 @@ import type { AgentEventSink } from '../loop/index.js';
  * |---|---|---|
  * | 谁都要 `RunContext` | 它就是四层作用域那个唯一的句柄，本来就造不出第二份 | **进** |
  * | 谁都要**本次装配的配置** | 能力块自己那份配置在 `extensions` 口袋里，而口袋挂在配置上；不给它，一条工具贡献就只能靠组合根当场闭包，于是"这次装了什么"在两个扩展面上有两种拿法 | **进**：与 `RunInterceptorContext` / `AgentExtensionContext` 逐字同形 |
- * | 产物要 `ArtifactLibrary` | `announcedArtifacts(run, config)` 是**无状态装饰器**（`library/announce.ts` 里只是包了一层 `publish`，不持有任何基线），造两份行为逐字相同；而它的两个入参都从 `run` 与配置够得着 | **不进**（已兑现）：交付面外置时，`announcedArtifacts` 跟着搬进 `@topos/plugin-artifact` 并由那个包自己转出，core 这张表一个字段都没加——加字段意味着**每一次**装配都替所有人算一遍它 |
- * | `expert_create` 要**后绑定的** `knownToolNames` | 这是**时序**问题不是同一性问题（`createToolSuite` 里那个 `let assembled` 闭包）。而工具贡献本来就**排在整张表的最后**求值，一个 thunk 字段是纯增量、不破坏任何已有贡献 | **暂不进**：专家已裁决不外置，今天零消费者，按「不写投机性代码」不加。要加的那天判据是"某个外置块贡献的工具要按本次装配的**工具全集**做校验" |
- * | work/subagent/team 要 claim 源 / 收场钩子 / 装配期工具贡献 | **范畴错**：这三样活在 `createAgent` 里，而 `createToolSuite` 跑在它之前；一条工具贡献的返回类型是 `readonly Tool[]`，它表达不出"注册一个收场钩子" | **不进**：它们要的是**另一个接缝**（`createAgent` 那一层的扩展点），不是把这张表撑大 |
+ * | 交付面要自己的索引句柄 | 那个句柄是插件 owner 的**无状态装饰器**，造两份行为逐字相同；而它的两个入参都从 `run` 与配置够得着 | **不进**（已兑现）：交付面外置时，装饰器跟着搬进插件 owner 并由那个包自己转出，core 这张表一个字段都没加——加字段意味着**每一次**装配都替所有人算一遍它 |
+ * | 「新建专家」工具要**后绑定的** `knownToolNames` | 这是**时序**问题不是同一性问题（`createToolSuite` 里那个 `let assembled` 闭包）。而工具贡献本来就**排在整张表的最后**求值，一个 thunk 字段是纯增量、不破坏任何已有贡献 | **暂不进**：专家已裁决不外置，今天零消费者，按「不写投机性代码」不加。要加的那天判据是"某个外置块贡献的工具要按本次装配的**工具全集**做校验" |
+ * | 工作项 / 派生执行 / 团队要 claim 源 / 收场钩子 / 装配期工具贡献 | **范畴错**：这三样活在 `createAgent` 里，而 `createToolSuite` 跑在它之前；一条工具贡献的返回类型是 `readonly Tool[]`，它表达不出"注册一个收场钩子" | **不进**：它们要的是**另一个接缝**（`createAgent` 那一层的扩展点），不是把这张表撑大 |
  *
  * 于是"每一组各加一个字段"这件事不会发生：**四组里只有一组真的往这里加了东西**，
  * 另外三组分别落在"转出一个装饰器"、"等到有消费者"、"那是另一个接缝"上。
@@ -72,8 +72,8 @@ import type { AgentEventSink } from '../loop/index.js';
  * ## `workStore` 这个字段去哪了
  *
  * 它此前在这里：core 在 `createToolSuite` 内部造出工作项存储、包两层，再顺着这张表
- * 递给贡献方。那条路要求 **core 认识 `WorkStore` 这个类型**，而工作项已经外置到
- * `@topos/plugin-work`——留着它等于让 core 为了一个字段依赖一个插件包，方向是反的。
+ * 递给贡献方。那条路要求 **core 认识 `WorkStore` 这个领域类型**；能力已经外置后，
+ * 留着它等于让 core 为了一个字段依赖具体 owner，方向是反的。
  *
  * 同一性的要求一个字没变，换了个人回答：`workStoreFor(run, config)` 由那个包**按运行
  * 记忆一份**，谁问都是同一个实例（理由写在它自己的文件头）。于是这张表上少一个字段，
@@ -91,8 +91,8 @@ export interface ToolExtensionContext {
    * 而工具贡献本来就排在整张表的最后求值——现算一份交出去，得到的只会是空表。
    *
    * 加它的条件此前写在这条注释里：「等真有消费者时再加」。消费者到了——
-   * `@topos/plugin-team` 的 `expert_create` 要按"本次装配注册了哪些工具"校验新专家的
-   * 白名单（只能收窄，不能凭空长出能力）。它此前住在 core 的 `teamAdminTools` 里，
+   * 插件里新建专家的那件工具要按"本次装配注册了哪些工具"校验新专家的
+   * 白名单（只能收窄，不能凭空长出能力）。它此前住在 core 的管理工具里，
    * 那个 `let assembled` 闭包就在隔壁；搬出去之后它够不着，而没有它的后果是
    * **每一次新建专家都报「这个工具不存在」**。
    */
@@ -134,6 +134,10 @@ export interface ToolSuiteConfig {
   readonly preapproval?: UnattendedPreapproval | undefined;
   /** 模式之外逐条列名的额外可写根（如受限子代理的状态目录）。 */
   readonly extraWritableRoots?: readonly string[] | undefined;
+  /** `extraWritableRoots` 中必须持续严格位于工作区内的 owner 派生落点子集。 */
+  readonly workspaceConstrainedWritableRoots?: readonly string[] | undefined;
+  /** owner 落点创建时冻结的 canonical 工作区身份。 */
+  readonly workspaceConstrainedRootIdentity?: string | undefined;
   /**
    * 数据根（`.topos`）里**开放给模型写**的那几个目录，如桌面宿主的主题目录。
    *
@@ -208,11 +212,11 @@ export interface ToolSuiteConfig {
    * 为什么非要多这一个字段（`topos-pluggable-core` 第 1 期实测出来的）：`extraTools`
    * 是**入参**，组合根要造它就得在 `createToolSuite` 之前把工具全造出来，而一个要写
    * 工作项的工具此刻还拿不到 `run`——它能拿到的只有自己另造的一份存储，而两份存储
-   * 各写各的，后果不是报错：是 `work.delta` 少发一帧，界面上的任务列表要等下一次
-   * `work_*` 调用才追上（`@topos/plugin-work` 的 `publish.ts` 写的正是这件事）。
+   * 各写各的，后果不是报错：是领域增量少发一帧，界面上的任务列表要等下一次
+   * 领域工具调用才追上。发布增量的职责属于贡献方，core 不静态指向它的实现文件。
    *
    * 复用 `extraTools` 而不是新开一个字段也不行：`promptFlagsOf` 要**枚举**它的名字
-   * 来判 `skills` 标志，把它变成函数就等于让那个判定当场瞎掉。两件事，两个字段。
+   * 来判插件标志，把它变成函数就等于让那个判定当场瞎掉。两件事，两个字段。
    */
   readonly toolExtensions?: readonly ToolExtension[] | undefined;
   /**
@@ -233,7 +237,7 @@ export interface ToolSuiteConfig {
    *
    * ## 键怎么取
    *
-   * 与扩展事件同一条规矩：带命名空间（`topos.memory` / `topos.context`），
+   * 与扩展事件同一条规矩：带命名空间（形如 `<owner>.<name>`），
    * 由能力块**导出成常量**，组合根引那个常量而不是抄一遍字面量。
    *
    * **随 `...base` 一层层传下去**：子代理与团队成员因此与父代理拿到同一份能力配置，
@@ -425,6 +429,12 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
     ...(config.extraWritableRoots === undefined
       ? {}
       : { extraWritableRoots: config.extraWritableRoots }),
+    ...(config.workspaceConstrainedWritableRoots === undefined
+      ? {}
+      : { workspaceConstrainedWritableRoots: config.workspaceConstrainedWritableRoots }),
+    ...(config.workspaceConstrainedRootIdentity === undefined
+      ? {}
+      : { workspaceConstrainedRootIdentity: config.workspaceConstrainedRootIdentity }),
     /*
      * **禁区由本层自己算，不问宿主要**（`runtimeCriticalPaths`）。
      *
@@ -486,7 +496,7 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
   });
 
   /*
-   * **这张表装完才知道自己有哪些工具**，而 `expert_create` 要按它校验新专家的白名单
+   * **这张表装完才知道自己有哪些工具**，而插件的「新建专家」工具要按它校验新专家的白名单
    * （只能收窄，不能凭空长出能力）。它只在模型真的调用时才问，那时下面这个变量早已
    * 填好——现算一份交给它，得到的只会是一张空表。
    */

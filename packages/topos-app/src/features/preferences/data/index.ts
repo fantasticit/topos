@@ -4,3 +4,4 @@ export {
   loadAppShortcuts,
   saveAppShortcuts,
 } from '@/features/preferences/data/shortcut-storage.js';
+export { appearanceSkinOf } from '@/features/preferences/data/appearance-sync.js';

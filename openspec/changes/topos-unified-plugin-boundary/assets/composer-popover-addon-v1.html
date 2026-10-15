@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>输入框工具条浮层扩展初稿 v1</title>
+    <!--
+      S-APP-09（输入框工具条触发钮 + 平台浮层，U13 / 硬切 C1 用量入口）· UX 初稿 v1 · 2026-10-08 · 状态：初稿（未经用户确认）。
+      配色一律引真实的 tokens.css，零颜色字面量；用量浮层正文照抄现状组件的样式数值，以便与现状逐项对照。
+      暗色档由 :root[data-scheme='dark'] 驱动：?scheme=dark 切换；?narrow=1 切到 390px 窄窗口版式。
+      渲染脚本见同目录 render-composer-popover-addon.mjs。全部内容均为示例数据。
+    -->
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      const query = new URLSearchParams(location.search);
+      if (query.get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+      if (query.get('narrow') === '1') {
+        document.documentElement.dataset.narrow = 'true';
+      }
+    </script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 40px 36px 48px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: var(--font);
+        font-size: var(--fs-md);
+        line-height: 1.5;
+      }
+
+      .page {
+        width: 1368px;
+        margin: 0 auto;
+      }
+
+      :root[data-narrow='true'] body {
+        padding: 16px;
+      }
+
+      :root[data-narrow='true'] .page {
+        width: 100%;
+      }
+
+      h1 {
+        margin: 0 0 4px;
+        font-size: var(--fs-2xl);
+        font-weight: 650;
+      }
+
+      h2 {
+        margin: 0 0 12px;
+        font-size: var(--fs-md);
+        font-weight: 600;
+      }
+
+      .meta,
+      .caption {
+        color: hsl(var(--foreground) / 0.56);
+        font-size: var(--fs-xs);
+      }
+
+      .meta {
+        margin-bottom: 28px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 28px;
+        margin-bottom: 28px;
+      }
+
+      .frame {
+        position: relative;
+        padding: 20px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 14px;
+        background: hsl(var(--surface, var(--background)));
+      }
+
+      .stage {
+        position: relative;
+        display: flex;
+        min-height: 420px;
+        flex-direction: column;
+        justify-content: flex-end;
+      }
+
+      .stage.short {
+        min-height: 150px;
+      }
+
+      /* 输入框：只画与本次相关的工具条右侧，左侧以占位示意。 */
+      .composer {
+        border: 1px solid hsl(var(--border));
+        border-radius: 16px;
+        background: hsl(var(--card, var(--background)));
+        padding: 12px 12px 10px 16px;
+      }
+
+      .placeholder {
+        min-height: 40px;
+        color: hsl(var(--foreground) / 0.4);
+      }
+
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .toolbar-left {
+        display: flex;
+        gap: 8px;
+        color: hsl(var(--foreground) / 0.56);
+        font-size: var(--fs-xs);
+      }
+
+      .chip {
+        padding: 2px 10px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 999px;
+      }
+
+      .toolbar-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .trigger {
+        display: inline-flex;
+        width: 32px;
+        height: 32px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+      }
+
+      .trigger[data-focus='true'] {
+        outline: var(--focus-ring);
+        outline-offset: 1px;
+      }
+
+      .ring {
+        width: 18px;
+        height: 18px;
+        transform: rotate(-90deg);
+      }
+
+      .ring circle {
+        fill: none;
+        stroke-width: 2.25;
+      }
+
+      .ring .track {
+        stroke: hsl(var(--foreground) / 0.14);
+      }
+
+      .ring .progress {
+        stroke: hsl(var(--foreground) / 0.62);
+        stroke-linecap: round;
+      }
+
+      .model {
+        font-size: var(--fs-xs);
+        color: hsl(var(--foreground) / 0.72);
+      }
+
+      .send {
+        width: 32px;
+        height: 32px;
+        border-radius: 999px;
+        background: hsl(var(--foreground) / 0.12);
+      }
+
+      /* 平台浮层：外壳、标题行、关闭钮归平台；正文区（虚线仅为设计标注）是插件界面。 */
+      .popover {
+        position: relative;
+        align-self: flex-end;
+        margin: 0 40px 10px 0;
+        width: min(340px, calc(100% - 8px));
+        padding: 16px;
+        border-radius: 14px;
+        background: hsl(var(--popover, var(--background)));
+        box-shadow:
+          0 6px 16px hsl(var(--foreground) / 0.08),
+          0 12px 32px hsl(var(--foreground) / 0.1);
+      }
+
+      .popover header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+      }
+
+      .popover header strong {
+        font-size: var(--fs-sm);
+        font-weight: 600;
+      }
+
+      .close {
+        width: 24px;
+        height: 24px;
+        color: hsl(var(--foreground) / 0.72);
+      }
+
+      .body {
+        position: relative;
+      }
+
+      .annotate .body {
+        outline: 1px dashed hsl(var(--tone-blue) / 0.7);
+        outline-offset: 6px;
+      }
+
+      .annotate .popover {
+        margin-bottom: 40px;
+      }
+
+      .tag {
+        position: absolute;
+        bottom: -30px;
+        left: 0;
+        padding: 0 6px;
+        border-radius: 4px;
+        background: hsl(var(--tone-blue) / 0.14);
+        color: hsl(var(--tone-blue));
+        font-size: var(--fs-2xs);
+      }
+
+      .summary {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+
+      .summary b {
+        font-size: var(--fs-xl);
+        letter-spacing: -0.03em;
+      }
+
+      .summary span,
+      .note {
+        color: hsl(var(--foreground) / 0.56);
+        font-size: var(--fs-2xs);
+      }
+
+      .bar {
+        display: flex;
+        height: 8px;
+        margin-bottom: 18px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: hsl(var(--foreground) / 0.1);
+      }
+
+      .parts {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .part {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: var(--fs-xs);
+      }
+
+      .part small {
+        margin-left: auto;
+        color: hsl(var(--foreground) / 0.56);
+        font-size: var(--fs-2xs);
+      }
+
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+      }
+
+      .system {
+        background: hsl(var(--tone-green));
+      }
+
+      .conversation {
+        background: hsl(var(--tone-violet));
+      }
+
+      .tools {
+        background: hsl(var(--tone-amber));
+      }
+
+      .injected {
+        background: hsl(var(--tone-blue));
+      }
+
+      .note {
+        margin: 14px 0 0;
+      }
+
+      .state {
+        min-width: 260px;
+        padding: 20px;
+        color: hsl(var(--foreground) / 0.62);
+        text-align: center;
+        font-size: var(--fs-sm);
+      }
+
+      .state.error {
+        color: hsl(var(--danger));
+      }
+
+      .states {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .mini {
+        position: relative;
+        padding: 16px;
+        border-radius: 14px;
+        background: hsl(var(--popover, var(--background)));
+        box-shadow: 0 6px 16px hsl(var(--foreground) / 0.08);
+      }
+
+      .motion {
+        display: flex;
+        gap: 40px;
+        align-items: center;
+      }
+
+      .motion figure {
+        margin: 0;
+        text-align: center;
+      }
+
+      ul.notes {
+        margin: 8px 0 0;
+        padding-left: 18px;
+        font-size: var(--fs-xs);
+        color: hsl(var(--foreground) / 0.72);
+      }
+
+      :root[data-narrow='true'] .grid,
+      :root[data-narrow='true'] .states {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      :root[data-narrow='true'] .popover {
+        align-self: stretch;
+        width: auto;
+        margin-right: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute">
+      <symbol id="x" viewBox="0 0 256 256">
+        <path
+          d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"
+          fill="currentColor"
+        />
+      </symbol>
+    </svg>
+    <div class="page">
+      <h1>输入框工具条浮层扩展</h1>
+      <div class="meta">
+        S-APP-09 · UX 初稿 v1 · 2026-10-08 · 状态：初稿（未经用户确认）· 设计源
+        composer-popover-addon-v1.html · 首个使用者：上下文用量（硬切 C1）
+      </div>
+
+      <div class="grid">
+        <section class="frame" data-capture="closed">
+          <h2>S-APP-09a 常态：工具条右侧一枚触发钮（位置与现状相同）</h2>
+          <div class="stage short">
+            <div class="composer">
+              <div class="placeholder">给 Topos 发消息…</div>
+              <div class="toolbar">
+                <div class="toolbar-left"><span class="chip">工作区 示例</span></div>
+                <div class="toolbar-right">
+                  <span class="trigger" title="上下文用量" aria-label="上下文用量，已使用 62.5%">
+                    <svg class="ring" viewBox="0 0 20 20">
+                      <circle class="track" cx="10" cy="10" r="8" pathLength="100" />
+                      <circle class="progress" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="62.5 100" />
+                    </svg>
+                  </span>
+                  <span class="model">主模型</span>
+                  <span class="send"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="caption">
+            钮的图形由插件上报的进度（0–1）画成圆环；标题取插件清单里的界面标题，读屏名取插件上报的说明。
+            未上报进度时画清单图标。插件停用即整枚钮不出现（见 09d）。
+          </p>
+        </section>
+
+        <section class="frame annotate" data-capture="open">
+          <h2>S-APP-09b 点开：平台浮层（标题行归平台，正文归插件）</h2>
+          <div class="stage">
+            <div class="popover">
+              <header>
+                <strong>上下文用量</strong>
+                <svg class="close"><use href="#x" /></svg>
+              </header>
+              <div class="body">
+                <span class="tag">插件界面</span>
+                <div class="summary"><b>62.5%</b><span>估算已使用 82K / 131K</span></div>
+                <div class="bar">
+                  <span class="system" style="width: 4.9%"></span>
+                  <span class="conversation" style="width: 39.9%"></span>
+                  <span class="tools" style="width: 15.1%"></span>
+                  <span class="injected" style="width: 2.6%"></span>
+                </div>
+                <div class="parts">
+                  <div class="part"><span class="dot system"></span>系统提示词<small>约 6.4K</small></div>
+                  <div class="part"><span class="dot conversation"></span>对话消息<small>约 52K</small></div>
+                  <div class="part"><span class="dot tools"></span>工具定义与结果<small>约 20K</small></div>
+                  <div class="part"><span class="dot injected"></span>注入的工作上下文<small>约 3.4K</small></div>
+                </div>
+                <p class="note">用量按发送给模型的内容估算，可能与端点分词结果略有差异。</p>
+              </div>
+            </div>
+            <div class="composer">
+              <div class="placeholder">给 Topos 发消息…</div>
+              <div class="toolbar">
+                <div class="toolbar-left"><span class="chip">工作区 示例</span></div>
+                <div class="toolbar-right">
+                  <span class="trigger" data-focus="true">
+                    <svg class="ring" viewBox="0 0 20 20">
+                      <circle class="track" cx="10" cy="10" r="8" pathLength="100" />
+                      <circle class="progress" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="62.5 100" />
+                    </svg>
+                  </span>
+                  <span class="model">主模型</span>
+                  <span class="send"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="caption">
+            虚线框与「插件界面」标签只是设计标注，产品里不出现。正文版式与现状逐项相同；关闭钮从正文挪到平台标题行，
+            位置与现状重合。Esc、点浮层外、再点触发钮都关闭；关闭后焦点回到触发钮。
+          </p>
+        </section>
+      </div>
+
+      <section class="frame" data-capture="states" style="margin-bottom: 28px">
+        <h2>S-APP-09c 浮层里的四种非常态（左两格归平台，右两格归插件）</h2>
+        <div class="states">
+          <div class="mini">
+            <header style="display: flex; justify-content: space-between; margin-bottom: 6px">
+              <strong style="font-size: var(--fs-sm)">上下文用量</strong><svg class="close"><use href="#x" /></svg>
+            </header>
+            <div class="state" role="status">正在载入插件界面…</div>
+            <p class="caption">平台：界面还没连上。</p>
+          </div>
+          <div class="mini">
+            <header style="display: flex; justify-content: space-between; margin-bottom: 6px">
+              <strong style="font-size: var(--fs-sm)">上下文用量</strong><svg class="close"><use href="#x" /></svg>
+            </header>
+            <div class="state error" role="alert">插件界面未能打开。请返回插件页检查状态后重试。</div>
+            <p class="caption">平台：界面打不开（沿用平台既有说法）。</p>
+          </div>
+          <div class="mini">
+            <header style="display: flex; justify-content: space-between; margin-bottom: 6px">
+              <strong style="font-size: var(--fs-sm)">上下文用量</strong><svg class="close"><use href="#x" /></svg>
+            </header>
+            <div class="state" role="status">正在计算上下文用量…</div>
+            <p class="caption">插件：已连上、第一份数还没回来（与现状相同）。</p>
+          </div>
+          <div class="mini">
+            <header style="display: flex; justify-content: space-between; margin-bottom: 6px">
+              <strong style="font-size: var(--fs-sm)">上下文用量</strong><svg class="close"><use href="#x" /></svg>
+            </header>
+            <div class="state error" role="alert">暂时无法读取上下文用量，请稍后重试。</div>
+            <p class="caption">插件：读取失败；再次点开即重取（与现状相同）。</p>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid">
+        <section class="frame" data-capture="absent">
+          <h2>S-APP-09d 插件停用 / 未连上后台：不出钮、不占位</h2>
+          <div class="stage short">
+            <div class="composer">
+              <div class="placeholder">给 Topos 发消息…</div>
+              <div class="toolbar">
+                <div class="toolbar-left"><span class="chip">工作区 示例</span></div>
+                <div class="toolbar-right">
+                  <span class="model">主模型</span>
+                  <span class="send"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="caption">
+            缺省态不摆标记：不出灰钮、不出「已停用」字样。已打开的浮层随插件停用一并关闭，焦点回到输入框。
+          </p>
+        </section>
+
+        <section class="frame" data-capture="motion">
+          <h2>S-APP-09e 运动：圆环进度变化三帧（180ms 缓出）</h2>
+          <div class="motion">
+            <figure>
+              <svg class="ring" viewBox="0 0 20 20" style="width: 48px; height: 48px">
+                <circle class="track" cx="10" cy="10" r="8" pathLength="100" />
+                <circle class="progress" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="40 100" />
+              </svg>
+              <figcaption class="caption">0ms · 40%</figcaption>
+            </figure>
+            <figure>
+              <svg class="ring" viewBox="0 0 20 20" style="width: 48px; height: 48px">
+                <circle class="track" cx="10" cy="10" r="8" pathLength="100" />
+                <circle class="progress" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="56 100" />
+              </svg>
+              <figcaption class="caption">90ms · 56%</figcaption>
+            </figure>
+            <figure>
+              <svg class="ring" viewBox="0 0 20 20" style="width: 48px; height: 48px">
+                <circle class="track" cx="10" cy="10" r="8" pathLength="100" />
+                <circle class="progress" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="62.5 100" />
+              </svg>
+              <figcaption class="caption">180ms · 62.5%</figcaption>
+            </figure>
+          </div>
+          <ul class="notes">
+            <li>减少动态效果：直接落到终值，无过渡（与现状相同）。</li>
+            <li>浮层开合沿用平台浮层既有动效，不另加。</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </body>
+</html>

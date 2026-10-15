@@ -11,15 +11,8 @@
  * 让每条用例各拼一遍，第一条忘记某一项的用例会**绿着**测一件没发生的事。
  */
 
-/*
- * **引本包的入口，不是只引 `runtime.ts`**：约定输出目录的收录器由 `register.ts`
- * 以 import 副作用注册。只引 `runtime` 的话，"轮次末自动收录"的用例会红在一个与
- * 被测行为毫不相干的地方。产线那一侧的形态一样：宿主 `import '@topos/plugin-artifact'`，
- * 收录器就已经在表里。
- */
-import '@/index';
-
 import { ARTIFACT_CONFIG_KEY, artifactToolExtension, type ArtifactRuntimeConfig } from '@/runtime';
+import { ARTIFACT_RUN_INTERCEPTOR } from '@/register';
 
 export interface WiringOptions {
   /** 交付面这一份配置。给 `false` 即**整块不装**——那是缺省的部署形态。 */
@@ -31,5 +24,6 @@ export function wiring(options: WiringOptions = {}) {
   return {
     extensions: artifact === false ? {} : { [ARTIFACT_CONFIG_KEY]: artifact },
     toolExtensions: [artifactToolExtension()],
+    runInterceptors: [ARTIFACT_RUN_INTERCEPTOR],
   };
 }

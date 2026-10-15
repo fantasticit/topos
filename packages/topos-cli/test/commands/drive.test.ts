@@ -9,12 +9,7 @@
  * （比如 `undefined` 字段没被 JSON 抹掉）在这里会露馅。
  */
 import { describe, expect, it } from 'vitest';
-import {
-  PROTOCOL_MAJOR_VERSION,
-  PROTOCOL_MINOR_VERSION,
-  createServerJournal,
-  unknownAgentRequest,
-} from '@topos/core/protocol';
+import { createServerJournal, unknownAgentRequest, versionFields } from '@topos/core/protocol';
 import type { AgentRequest, ClientFrame, ReplyPayload, ServerJournal } from '@topos/core/protocol';
 
 import { driveRun } from '@/commands/drive.js';
@@ -319,13 +314,12 @@ describe('运行报告', () => {
     h.pair.server.send(h.journal.event(OK_FINISH));
     await report;
 
-    // 版本字段取自 core 的常量而**不写死**：这条断言要守的是「本端发出去的帧
-    // 长什么样」这个同一性（字段一个不多、一个不少），不是"次版本恰好等于 3"。
-    // 写死的次版本会让 core 每加一条向后兼容的增补就红一次，而那次红灯什么都没测出来。
+    // 版本字段取自 core 而**不写死**：这条断言要守的是「本端发出去的帧
+    // 长什么样」这个同一性（字段一个不多、一个不少），不是"次版本恰好等于几"。
+    // 次版本为 0 时帧头不写 vMinor，`versionFields()` 与发送端同一条规则。
     expect(frames).toEqual([
       {
-        v: PROTOCOL_MAJOR_VERSION,
-        vMinor: PROTOCOL_MINOR_VERSION,
+        ...versionFields(),
         runId: RUN_ID,
         seq: 1,
         ts: FIXED_TS,

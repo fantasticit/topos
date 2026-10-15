@@ -15,7 +15,6 @@
 import { Box, Static } from 'ink';
 import type { ReactElement } from 'react';
 
-import { FrozenArtifactRow } from './artifact-row.js';
 import { orderedActiveTools } from './model.js';
 import { MetaRow } from './meta-row.js';
 import { ActivePromptPanel, FrozenPromptRow, PromptPanel } from './prompt.js';
@@ -40,9 +39,6 @@ export function FrozenRow({
   const body = entry.body;
   if (body.kind === 'tool') {
     return <FrozenToolRow tool={body} ascii={ascii} />;
-  }
-  if (body.kind === 'artifact') {
-    return <FrozenArtifactRow artifact={body} ascii={ascii} />;
   }
   if (body.kind === 'note') {
     return <FrozenNoteRow note={body} ascii={ascii} />;

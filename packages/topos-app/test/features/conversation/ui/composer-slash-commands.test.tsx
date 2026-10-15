@@ -1,8 +1,8 @@
 /**
  * 插件斜杠命令在桌面端的**通道**：提交路径上把命令拦下来，不发给模型。
  *
- * 这条通道此前不存在——`AppComposer` 的提交分支从来不调 `resolveSlash`，全仓只有
- * `skillCapsuleOf` 与用例引它。所以这份用例守的不是一个分支，是一整条路：
+ * 这条通道此前不存在——`AppComposer` 的提交分支从来不调 `resolveSlash`。所以这份
+ * 用例守的不是一个分支，是一整条路：
  *
  *  1. `send` 命令：发出去的是**展开后的正文**，命令本身不进模型历史；
  *  2. `insert` 命令：**一个字都不发**，只把正文填进输入框；
@@ -14,7 +14,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
-import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.js';
 import type { SlashCommand } from '@/shared/lib/slash.js';
 
 afterEach(cleanup);
@@ -45,18 +44,14 @@ const stub: SlashCommand = {
   action: { kind: 'insert', template: '{args}' },
 };
 
-function mount(options: {
-  commands?: readonly SlashCommand[];
-  assets?: readonly { kind: 'skill'; id: string; workspaceId: string }[];
-  sent: string[];
-}): void {
+function mount(options: { commands?: readonly SlashCommand[]; sent: string[] }): void {
   render(
     <AppComposer
       workspaceId="w1"
       sandboxMode="workspace-write"
       placement="launchpad"
       dispatch={() => undefined}
-      assets={options.assets ?? []}
+      assets={[]}
       commands={options.commands ?? []}
       onSend={(payload) => options.sent.push(payload.text)}
     />,
@@ -161,43 +156,9 @@ describe('提交路径上的命令拦截', () => {
       expect(sent).toEqual(['/stub ']);
     });
   });
-
-  /**
-   * 撞名裁决：**技能是用户自己装的，优先级更高**。同名时命令整条不装，于是那一句
-   * 落回既有的技能那条路——按普通输入发出去。
-   */
-  it('与已安装技能同名的命令不拦截', async () => {
-    const user = userEvent.setup();
-    const sent: string[] = [];
-    mount({
-      commands: [deploy],
-      assets: [{ kind: 'skill', id: 'deploy', workspaceId: 'w1' }],
-      sent,
-    });
-    await typeComposer(user, '/deploy prod');
-    await user.keyboard('{Meta>}{Enter}{/Meta}');
-    await waitFor(() => {
-      expect(sent).toEqual(['/deploy prod']);
-    });
-  });
 });
 
 describe('/ 清单里的命令一档', () => {
-  it('撞名的那条命令在清单上也不出现，同名技能照旧出现', async () => {
-    const user = userEvent.setup();
-    const sent: string[] = [];
-    mount({
-      commands: [deploy],
-      assets: [{ kind: 'skill', id: 'deploy', workspaceId: 'w1' }],
-      sent,
-    });
-    await typeComposer(user, '/');
-    expect([
-      document.querySelector('[data-slash-section="commands"]'),
-      document.querySelector('[data-slash-section="skills"] [data-asset-id="deploy"]'),
-    ]).toEqual([null, expect.anything()]);
-  });
-
   it('选中一条命令只把它填进输入框，不发送', async () => {
     const user = userEvent.setup();
     const sent: string[] = [];
@@ -211,27 +172,5 @@ describe('/ 清单里的命令一档', () => {
       expect(hiddenText()).toBe('/deploy ');
     });
     expect(sent).toEqual([]);
-  });
-});
-
-describe('历史渲染与命令表无关', () => {
-  /**
-   * 转录里那条历史消息与输入框在**同一屏**上：输入框认得 `/deploy` 是命令，而历史
-   * 里那一句仍要按「未注册即技能」渲染成技能芯片。两者一旦共用一张表，同一条历史在
-   * 装 / 不装某插件时就会渲染成两样，且不会有任何一处报错。
-   */
-  it('装着同名命令时，历史里的 /deploy prod 仍是技能芯片', async () => {
-    const user = userEvent.setup();
-    const sent: string[] = [];
-    render(<UserMessage text="/deploy prod" />);
-    mount({ commands: [deploy], sent });
-    await typeComposer(user, '/deploy prod');
-    await user.keyboard('{Meta>}{Enter}{/Meta}');
-    await waitFor(() => {
-      expect(sent).toEqual(['将当前分支发布到 prod 环境']);
-    });
-    expect(
-      document.querySelector('[data-mention-kind="skill"][data-mention-id="deploy"]'),
-    ).not.toBeNull();
   });
 });

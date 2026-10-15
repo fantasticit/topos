@@ -47,7 +47,7 @@ describe('装配处挂限流器', () => {
   /**
    * 用户手改得到 `config.json`，`model.profile.update` 那道校验绕得过去。非正整数在这里
    * **当场退化成不限流**，不能抛——core 对坏参数是装配期抛，那会把每一次运行都带走。
-   * 与 `contextConfigOf` 对 `contextWindow` 的处置逐条同理。
+   * 与模型窗口归一化的处置逐条同理。
    */
   it('手改出来的坏值退化成不限流，而不是把运行炸掉', () => {
     for (const rpmLimit of [0, -1, 1.5, Number.NaN]) {

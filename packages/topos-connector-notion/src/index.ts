@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { rm } from 'node:fs/promises';
-import type { McpConnectorProvider, McpConnectorRegistry } from '@topos/plugin-mcp/connectors';
+import type { McpConnectorProvider } from '@topos/plugin-mcp/connectors';
 import { NOTION_ICON } from './icon.js';
 const require = createRequire(import.meta.url);
 const credentialPath = (root: string, id: string) =>
@@ -47,6 +47,3 @@ export const connector: McpConnectorProvider = {
   cleanup: async (root, server) =>
     rm(credentialPath(root, server.id), { recursive: true, force: true }),
 };
-export function activate(registry: McpConnectorRegistry): void {
-  registry.addMcpConnector(connector);
-}

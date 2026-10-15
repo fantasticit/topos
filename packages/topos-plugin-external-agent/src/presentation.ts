@@ -1,5 +1,11 @@
 import { antigravityTool } from './providers/antigravity-tool.js';
-import type { AgentEvent, ToolKind, ToolStatus } from '@topos/core/protocol';
+import {
+  toolPresentationReceiptEvent,
+  type AgentEvent,
+  type ToolKind,
+  type ToolStatus,
+  type ToolUiPresentation,
+} from '@topos/core/protocol';
 import type { ExternalProvider } from './ports.js';
 import { record } from './providers/shared.js';
 
@@ -40,7 +46,12 @@ function pendingDelta(
   }
   tool.announced = tool.bytes;
   return [
-    { type: 'tool.pending', callId: `${turn}:${tool.id}`, name: tool.name, bytes: tool.bytes },
+    {
+      type: 'tool.pending',
+      callId: `${turn}:${tool.id}`,
+      name: tool.name,
+      bytes: tool.bytes,
+    },
   ];
 }
 
@@ -93,6 +104,15 @@ export function createProviderPresentation(
           name: String(block.name),
           bytes: 0,
         });
+        const uiPresentation = toolUiPresentationOf(String(block.name));
+        if (uiPresentation !== undefined) {
+          events.push(
+            toolPresentationReceiptEvent({
+              callId: `${turn}:${block.id}`,
+              uiPresentation,
+            }),
+          );
+        }
       }
     } else if (value.type === 'content_block_delta') {
       events.push(...pendingDelta(turn, pending.get(Number(value.index)), record(value.delta)));
@@ -264,7 +284,17 @@ function createToolState(turn: string) {
       return [];
     }
     tools.set(id, { name, kind, files, output: '', done: false });
-    return [{ type: 'tool.started', callId: `${turn}:${id}`, name, kind, input }];
+    const started: AgentEvent = {
+      type: 'tool.started',
+      callId: `${turn}:${id}`,
+      name,
+      kind,
+      input,
+    };
+    const uiPresentation = toolUiPresentationOf(name);
+    return uiPresentation === undefined
+      ? [started]
+      : [started, toolPresentationReceiptEvent({ callId: `${turn}:${id}`, uiPresentation })];
   }
   function progress(id: string, text: string): AgentEvent[] {
     const tool = tools.get(id);
@@ -281,7 +311,13 @@ function createToolState(turn: string) {
     }
     tool.done = true;
     return [
-      { type: 'tool.finished', callId: `${turn}:${id}`, name: tool.name, kind: tool.kind, status },
+      {
+        type: 'tool.finished',
+        callId: `${turn}:${id}`,
+        name: tool.name,
+        kind: tool.kind,
+        status,
+      },
     ];
   }
 
@@ -309,6 +345,31 @@ function finishActivities(
   }
   pending.clear();
   return events;
+}
+
+const MESSAGE_TOOL_PRESENTATIONS: Readonly<Record<string, ToolUiPresentation>> = {
+  conversation_read: { title: '读取对话', tone: 'violet', icon: 'messages-square' },
+  agent_list_participants: { title: '查看协作参与者', tone: 'violet', icon: 'messages-square' },
+  agent_post_message: { title: '发布消息', tone: 'violet', icon: 'messages-square' },
+  agent_handoff: { title: '交接任务', tone: 'violet', icon: 'messages-square' },
+};
+
+/** 外部 Agent 的动态 MCP 命名只由提供方插件解释，UI 不再认识其编码。 */
+function toolUiPresentationOf(name: string): ToolUiPresentation | undefined {
+  const prefix = 'mcp__';
+  if (!name.startsWith(prefix)) {
+    return undefined;
+  }
+  const separator = name.indexOf('__', prefix.length);
+  if (separator === prefix.length || separator < 0 || separator + 2 === name.length) {
+    return undefined;
+  }
+  const server = name.slice(prefix.length, separator);
+  const tool = name.slice(separator + 2);
+  if (server === 'topos_conversation' && Object.hasOwn(MESSAGE_TOOL_PRESENTATIONS, tool)) {
+    return MESSAGE_TOOL_PRESENTATIONS[tool];
+  }
+  return { title: `MCP · ${server} · ${tool}`, tone: 'indigo', icon: 'plug' };
 }
 
 function toolStatusForTurn(status: 'completed' | 'failed' | 'cancelled'): ToolStatus {

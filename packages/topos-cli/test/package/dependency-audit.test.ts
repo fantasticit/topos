@@ -89,14 +89,11 @@ const APP_FRAMEWORK_BLACKLIST = [
  * - `@topos/core`：协议与运行时本体。命令行的全部存在意义就是消费它。
  * - `@topos/doctor`：环境自检。`topos doctor` 从此是它的**消费者**——探测只此一份，
  *   两处各写一遍正是「自检说 partial 而归档说 full」的来路。
+ * - `@topos/plugin-contract`：身份无关的插件 manifest 契约。CLI 是组合根，
+ *   启用策略必须直接读取该契约，不应经 runtime 的转出隐藏直接依赖。
  * - `ink`：**渲染库**（design D2.5）。它提供的是 flexbox 布局与声明式重绘，
  *   不规定应用怎么组织、不接管命令分发，换掉它只需重写 `src/render/`。
  * - `react`：ink 的宿主运行时。它随 ink 一同进来，不是独立的技术选择。
- * - `@topos/plugin-workflow` / `@topos/plugin-memory` / `@topos/plugin-context`：
- *   三块能力。它们此前住在 core 里，搬出去之后**装配它们是宿主的事**——命令行是
- *   组合根之一，这三条依赖就是"这个部署装了流程、记忆、上下文管理"这句话的落点。
- *   将来的能力块插件按同一条进这张白名单：**逐个点名**，不许开 `@topos/plugin-*` 通配，
- *   否则"这个部署装了什么"就从一份可读的清单退化成一次 glob 匹配。
  */
 const RUNTIME_ALLOWLIST = [
   '@topos/core',
@@ -104,24 +101,11 @@ const RUNTIME_ALLOWLIST = [
   // 随仓预制的专家与专家团：资产 + 一个读取函数，**是依赖不是插件**（它一行运行时
   // 代码都不注册）。漏声明的现象是「专家清单里少了 27 个人」，而没有一处会报错。
   '@topos/experts',
-  '@topos/plugin-artifact',
-  // 定时任务：`daemon status` 那一行「运行情况」要它把健康判据翻成给用户看的话，
-  // 而那句话必须与桌面宿主是同一份（两处各写一份的下场见 `SCHEDULER_SILENT` 那条注释）。
-  '@topos/plugin-automation',
-  '@topos/plugin-context',
-  '@topos/plugin-memory',
-  '@topos/plugin-skill',
-  '@topos/plugin-subagent',
-  '@topos/plugin-team',
-  '@topos/plugin-image-understanding',
-  '@topos/plugin-image-generation',
-  // 用户级 MCP 服务器。命令行是两个组合根之一，`commands/mcp.ts` 与
-  // `commands/runtime-run-body.ts` 都直接引它——"这个部署装了 MCP"这句话的落点。
-  '@topos/plugin-mcp',
-  '@topos/plugin-external-agent',
-  '@topos/plugin-wiki',
-  '@topos/plugin-work',
-  '@topos/plugin-workflow',
+  '@topos/plugin-contract',
+  // 组合根只依赖统一插件运行时，不读取任何具体插件实现。
+  '@topos/plugin-runtime',
+  // 所有受信插件共用的平台运行资源协议；不是某个插件的实现。
+  '@topos/plugin-node-api',
   'ink',
   'react',
 ];

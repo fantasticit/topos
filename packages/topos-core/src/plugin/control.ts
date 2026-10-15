@@ -36,11 +36,3 @@ export function requiredString(params: Record<string, unknown>, field: string): 
   }
   return value;
 }
-export interface ControlContribution<Context> {
-  readonly methods: readonly string[];
-  readonly handle: (
-    context: Context,
-    method: string,
-    params: Record<string, unknown>,
-  ) => Promise<unknown>;
-}

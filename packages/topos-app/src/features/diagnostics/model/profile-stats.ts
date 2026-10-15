@@ -69,10 +69,6 @@ export interface ProfileView {
   readonly longestStreakDays: number;
   readonly longestSessionMs: number;
   readonly toolCalls: number;
-  /** 探过几个技能 = 技能表的**键数**；下面那个是**值之和**。同一份事实的两个问题。 */
-  readonly skillsExplored: number;
-  readonly skillCalls: number;
-  readonly subagentReports: number;
   /**
    * **一条 `run.settled` 都没有时整个缺席**（design D8）。
    *
@@ -89,13 +85,21 @@ export interface ProfileView {
    */
   readonly tokenHeatmap: readonly HeatCell[];
   readonly tools: readonly RankEntry[];
-  readonly skills: readonly RankEntry[];
-  readonly experts: readonly RankEntry[];
+  /** 插件登记的排行卡，按目录顺序：每张一个标题、一个总数、一张按标签的排行。 */
+  readonly metrics: readonly MetricRank[];
   /**
    * 模型排行，**按起过几次运行排**而不是按 token：后者会让一个只跑过一次却撞上
    * 超长上下文的档案窜到第一，而用户问的是"我平时用哪个"。
    */
   readonly models: readonly RankEntry[];
+}
+
+/** 一张插件登记的排行卡要的数字（标题原样来自 owner 的登记）。 */
+export interface MetricRank {
+  readonly group: string;
+  readonly title: string;
+  readonly count: number;
+  readonly entries: readonly RankEntry[];
 }
 
 /** 峰值决定档位：满格是**这张图里**最忙的那天，而不是一个拍脑袋的绝对数。 */
@@ -206,9 +210,6 @@ export function profileViewOf(
     longestStreakDays: stats.longestStreakDays,
     longestSessionMs: stats.longestSessionMs,
     toolCalls: totalOf(stats.tools),
-    skillsExplored: Object.keys(stats.skills).length,
-    skillCalls: totalOf(stats.skills),
-    subagentReports: stats.subagents.reports,
     ...(tokens === undefined ? {} : { tokens }),
     /*
      * **缺这本账时当空的，不是让整页崩掉。**
@@ -223,8 +224,12 @@ export function profileViewOf(
      */
     tokenHeatmap: heatmapOf(stats.tokenCalendar ?? {}, now, offsetMinutes),
     tools: rankOf(stats.tools),
-    skills: rankOf(stats.skills),
-    experts: rankOf(stats.subagents.experts),
+    metrics: (overview.metrics ?? []).map((panel) => ({
+      group: `${panel.pluginId}:${panel.key}`,
+      title: panel.title,
+      count: panel.count,
+      entries: rankOf(panel.labels),
+    })),
     models: modelRankOf(stats.models),
   };
 }

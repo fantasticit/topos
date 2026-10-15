@@ -37,12 +37,12 @@ import {
 import { parseClientEnvelope } from '@/platform/host/contracts/client-envelope.js';
 
 function eventFrame(seq: number, event: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: 'replay-s1', seq, ts: 0, kind: 'event', event } as unknown as ServerFrame;
+  return { v: 2, runId: 'replay-s1', seq, ts: 0, kind: 'event', event } as unknown as ServerFrame;
 }
 
 function inputFrame(seq: number, id: string): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'replay-s1',
     seq,
     ts: 0,

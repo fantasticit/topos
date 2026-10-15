@@ -16,9 +16,40 @@ const SESSIONS = [
   },
 ];
 
+/** 合成的通用文件来源（U15）：面板只经它取文件，带着 owner 问。 */
+const FILE_SOURCE_ROW = {
+  id: '@fixture/files',
+  version: '1.0.0',
+  digest: 'sha256:fixture-files',
+  source: 'bundled',
+  state: 'active',
+  capability: { title: '文件夹具', description: '合成文件来源。', icon: null },
+  controls: ['files.list', 'files.read', 'files.reveal'],
+  surfaces: [],
+  fileSources: [
+    {
+      id: 'files',
+      title: '我的文件',
+      list: 'files.list',
+      read: 'files.read',
+      reveal: 'files.reveal',
+    },
+  ],
+};
+
 function fakeBridge(options: { readonly searchFails?: boolean } = {}) {
-  const call = vi.fn(async (method: string) => {
-    if (method === 'library.search' && options.searchFails === true) {
+  const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+    if (method === 'plugin.list') {
+      return [FILE_SOURCE_ROW];
+    }
+    const controlMethod =
+      method === 'plugin.call' && typeof params?.method === 'string' ? params.method : method;
+    const listed = (params?.params ?? {}) as Record<string, unknown>;
+    if (controlMethod === 'files.list' && listed.sessionId !== undefined) {
+      return { items: [], total: 0 };
+    }
+    const here = controlMethod === 'files.list' && listed.workspaceId !== undefined;
+    if (here && options.searchFails === true) {
       throw new Error('后台服务未响应');
     }
     if (method === 'session.list') {
@@ -34,26 +65,26 @@ function fakeBridge(options: { readonly searchFails?: boolean } = {}) {
     if (method === 'model.list') {
       return { currentId: null, profiles: [] };
     }
-    if (method === 'library.search') {
+    if (here) {
       /*
-       * **按宿主的真实形状答：单空间那一档不带 `workspaceId`**
-       *（`library-rpc.ts` 的 `artifactRowOf` 不写这个字段）。界面要自己把出处盖上，
+       * **单空间那一档不带 `workspaceId`**：来源可以不重复写出处，界面要自己把出处盖上，
        * 否则整批被范围过滤静默滤掉——这条用例守的就是那一下。
        */
-      return [
-        {
-          id: 'a1',
-          name: '绩效校准说明.md',
-          kind: 'document',
-          status: 'available',
-          bytes: 128,
-          createdAt: 1,
-          mediaType: 'text/markdown',
-          sessionId: 's1',
-        },
-      ];
+      return {
+        total: 1,
+        items: [
+          {
+            id: 'a1',
+            name: '绩效校准说明.md',
+            bytes: 128,
+            updatedAt: 1,
+            mediaType: 'text/markdown',
+            sessionId: 's1',
+          },
+        ],
+      };
     }
-    if (method === 'library.retrieve') {
+    if (controlMethod === 'files.read') {
       /*
        * **别用 `btoa` 编中文**：它只吃 Latin-1，遇到中文抛 `InvalidCharacterError`，
        * 而这一条异常会被取内容那一路的 `void` 吞掉——面板收起、预览不出现、零报错。
@@ -67,23 +98,24 @@ function fakeBridge(options: { readonly searchFails?: boolean } = {}) {
        */
       return { mediaType: 'application/octet-stream', bytes: btoa('# calibration') };
     }
-    if (method === 'library.search-all') {
-      // 跨工作区那一档：宿主**会**写出处，界面要原样用它（别拿当前工作区去查）。
-      return [
-        {
-          id: 'a9',
-          workspaceId: 'w-2',
-          name: '别处的校准台账.md',
-          kind: 'document',
-          status: 'available',
-          bytes: 64,
-          createdAt: 2,
-          mediaType: 'text/markdown',
-          sessionId: 's9',
-        },
-      ];
+    if (controlMethod === 'files.list') {
+      // 跨工作区那一档：来源**会**写出处，界面要原样用它（别拿当前工作区去查）。
+      return {
+        total: 1,
+        items: [
+          {
+            id: 'a9',
+            workspaceId: 'w-2',
+            name: '别处的校准台账.md',
+            bytes: 64,
+            updatedAt: 2,
+            mediaType: 'text/markdown',
+            sessionId: 's9',
+          },
+        ],
+      };
     }
-    if (['skill.list', 'expert.list'].includes(method)) {
+    if (method === 'expert.list') {
       return [];
     }
     return { ok: true };
@@ -138,7 +170,11 @@ it('面板打开时把当前工作区的产物拉进来——「我的文件」�
   fireEvent.keyDown(window, { code: 'KeyK', ctrlKey: true });
 
   await waitFor(() =>
-    expect(bridge.call).toHaveBeenCalledWith('library.search', { workspaceId: 'w' }),
+    expect(bridge.call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: FILE_SOURCE_ROW.id,
+      method: 'files.list',
+      params: { workspaceId: 'w', limit: 2000 },
+    }),
   );
 
   /*
@@ -206,7 +242,10 @@ it('动作表里那条「打开预览」按下去出的是预览，不是在文�
    * 出过一次；这一格守的是文件那一档别再出第二次。
    */
   await waitFor(() => expect(document.querySelector('[data-preview-overlay]')).not.toBeNull());
-  expect(bridge.call).not.toHaveBeenCalledWith('library.reveal', expect.anything());
+  expect(bridge.call).not.toHaveBeenCalledWith(
+    'plugin.call',
+    expect.objectContaining({ method: 'files.reveal' }),
+  );
 });
 
 it('别处工作区的文件，取内容时也把出处一起交出去', async () => {
@@ -228,14 +267,15 @@ it('别处工作区的文件，取内容时也把出处一起交出去', async (
   fireEvent.click(document.querySelector('[data-palette-row="file:a9"]') as Element);
 
   /*
-   * **定位与取内容是两条各自独立的问路**，`library.reveal` 那一格守不到这一格：出处在
-   * `retrieveArtifact` → `handleRetrieve` → `openArtifactRow` 三跳里任意一跳掉了，这里
+   * **定位与取内容是两条各自独立的问路**，定位那一格守不到这一格：出处在
+   * 取件 → 解出 owner → 打开预览三跳里任意一跳掉了，这里
    * 就收不到 `w-2`。夹具里那件文件在别处、当前工作区是 `w`——两个不同，才有区分力。
    */
   await waitFor(() =>
-    expect(bridge.call).toHaveBeenCalledWith('library.retrieve', {
-      id: 'a9',
-      workspaceId: 'w-2',
+    expect(bridge.call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: FILE_SOURCE_ROW.id,
+      method: 'files.read',
+      params: { id: 'a9', workspaceId: 'w-2' },
     }),
   );
 });
@@ -281,7 +321,11 @@ it('别处工作区的文件，定位时把出处一起交出去', async () => {
    * 才守得住"出处真的传下去了"。
    */
   await waitFor(() =>
-    expect(bridge.call).toHaveBeenCalledWith('library.reveal', { id: 'a9', workspaceId: 'w-2' }),
+    expect(bridge.call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: FILE_SOURCE_ROW.id,
+      method: 'files.reveal',
+      params: { id: 'a9', workspaceId: 'w-2' },
+    }),
   );
 });
 
@@ -293,9 +337,9 @@ it('标题栏的放大镜就是面板入口，侧栏里不再单独摆搜索框'
 
   expect(document.querySelector('[data-session-search]')).toBeNull();
   expect(
-    document.querySelector('[data-shell-titlebar]')?.contains(
-      document.querySelector('[data-session-search-toggle]'),
-    ),
+    document
+      .querySelector('[data-shell-titlebar]')
+      ?.contains(document.querySelector('[data-session-search-toggle]')),
   ).toBe(true);
   fireEvent.click(document.querySelector('[data-session-search-toggle]') as Element);
   expect(document.querySelector('[data-palette]')).not.toBeNull();

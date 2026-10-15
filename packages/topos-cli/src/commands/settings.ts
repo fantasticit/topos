@@ -82,7 +82,10 @@ export interface CliConfigDoc {
 export interface ResolvedSettings extends ToposConfig {
   readonly modelConfigurationError?: string;
   readonly sources: SettingSources;
-  readonly chatModelDefaults: Omit<ChatModelDefaults, 'purpose'> & { thinking?: ThinkingRequest };
+  readonly chatModelDefaults: Pick<
+    ChatModelDefaults,
+    'temperature' | 'topP' | 'maxOutputTokens'
+  > & { thinking?: ThinkingRequest };
   /**
    * 读配置过程中的异常。**绝不静默**：一个坏掉的配置文档若被当成"没配过"，
    * 用户看到的是「我明明配过密钥」与「缺少模型端点配置」同时成立。
@@ -100,9 +103,9 @@ function chatDefaultsOf(
   const { temperature, topP, maxOutputTokens } = profile.defaults;
   const thinking = includeThinking ? resolveThinking(profile.thinking) : undefined;
   return {
-    ...(temperature === undefined ? {} : { temperature }),
-    ...(topP === undefined ? {} : { topP }),
-    ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
+    ...(typeof temperature === 'number' ? { temperature } : {}),
+    ...(typeof topP === 'number' ? { topP } : {}),
+    ...(typeof maxOutputTokens === 'number' ? { maxOutputTokens } : {}),
     ...(thinking === undefined ? {} : { thinking }),
   };
 }
@@ -115,6 +118,18 @@ function selectedChatDefaults(
   return explicitModel !== undefined && explicitModel !== profile?.remoteModelId
     ? {}
     : chatDefaultsOf(profile, baseUrl === profile?.baseUrl);
+}
+
+function contextWindowForModel(
+  profile: ResolvedModelProfile | undefined,
+  stored: StoredModelSettings,
+  explicitModel: string | undefined,
+): number | undefined {
+  const matches = (candidate: string | undefined): boolean =>
+    explicitModel === undefined || explicitModel === candidate;
+  const sharedWindow = matches(profile?.remoteModelId) ? profile?.contextWindow : undefined;
+  const storedWindow = matches(stored.model) ? stored.contextWindow : undefined;
+  return sharedWindow ?? storedWindow;
 }
 
 function modelConfigurationWarnings(error: string | undefined): readonly string[] {
@@ -374,7 +389,7 @@ export async function resolveSettings(
 
   // 用量三项：环境变量已由 `readConfig` 解析过；文件里的走同一个解析器补上，
   // **不在这里另写一份解析**——两份解析迟早对同一个 `cache` 给出不同答案。
-  const window = shared?.profile.contextWindow ?? stored.contextWindow;
+  const window = contextWindowForModel(shared?.profile, stored, explicitModel);
   const sharedFill = Array.isArray(shared?.profile.fillUsage) ? shared.profile.fillUsage : [];
   const fallback = readConfig({
     [ENV_KEYS.fillUsage]:

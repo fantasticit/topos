@@ -14,8 +14,8 @@ it('标识与名字分开写的那几种，两截各归各位', () => {
     id: 'uploads/a.txt',
     label: 'a.txt',
   });
-  expect(mentionOfToken('skill', 'research')).toEqual({
-    kind: 'skill',
+  expect(mentionOfToken('guide', 'research')).toEqual({
+    kind: 'guide',
     id: 'research',
     label: 'research',
   });
@@ -30,18 +30,18 @@ it('名字空着就退回标识，不留一枚没有名字的芯片', () => {
 });
 
 it('标识空着一律不认', () => {
-  expect(mentionOfToken('skill', '')).toBeUndefined();
+  expect(mentionOfToken('guide', '')).toBeUndefined();
   expect(mentionOfToken('file', '|a.txt')).toBeUndefined();
-  expect(mentionOfToken('skill', undefined)).toBeUndefined();
+  expect(mentionOfToken('guide', undefined)).toBeUndefined();
   expect(mentionOfToken(undefined, 'research')).toBeUndefined();
 });
 
 /**
- * 白名单不是摆设：正则的种类分支与 `MENTION_KINDS` 同源，但这个函数是导出的，
- * 别处（粘贴规则之外的调用方）完全可能递一个本文法不认识的种类进来。
+ * 种类语法不是摆设：这个函数是导出的，别处（粘贴规则之外的调用方）
+ * 完全可能递一个不安全的种类进来。
  */
-it('不在本文法里的种类一律不认', () => {
-  expect(mentionOfToken('workspace', 'ws-1')).toBeUndefined();
+it('不符合安全标识文法的种类一律不认', () => {
+  expect(mentionOfToken('Workspace', 'ws-1')).toBeUndefined();
   expect(mentionOfToken('', 'ws-1')).toBeUndefined();
 });
 
@@ -51,7 +51,7 @@ it('不在本文法里的种类一律不认', () => {
  * 第二遍不会因为上一遍的进度而漏掉开头那一枚。
  */
 it('连扫两遍结果一样，共享这一份正则不会串扫描进度', () => {
-  const text = '@skill{research} 与 @file{a1|notes.md}';
+  const text = '@guide{research} 与 @file{a1|notes.md}';
   const first = parseMentions(text).map((span) => span.mention.id);
   const second = parseMentions(text).map((span) => span.mention.id);
   expect(first).toEqual(['research', 'a1']);

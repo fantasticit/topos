@@ -23,6 +23,27 @@ const empty = (): LevelThinking => ({
 });
 
 describe('思考表单草稿', () => {
+  it('模型列表保留插件声明的开放用途，不降级成未分类', () => {
+    const [profile] = asModelDoc({
+      profiles: [
+        {
+          id: 'speech',
+          channelId: 'c',
+          remoteModelId: 'speech-v1',
+          purpose: 'acme.speech',
+          inputModalities: ['text'],
+          outputModalities: ['audio'],
+          defaults: { purpose: 'acme.speech', voice: 'calm' },
+        },
+      ],
+    }).profiles;
+
+    expect(profile).toMatchObject({
+      purpose: 'acme.speech',
+      defaults: { purpose: 'acme.speech', voice: 'calm' },
+    });
+  });
+
   it('坏配置不阻断列表，修复后才能保存', () => {
     const profiles = asModelDoc({
       profiles: [

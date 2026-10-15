@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { EMPTY_MODEL_DOC, SYSTEM_CONFIG_KEY, type DocStore } from '@topos/core';
-import { MCP_CONFIG_KEY, updateMcpConfig } from '@topos/plugin-mcp';
+import { EMPTY_MODEL_DOC, mutateSystemConfig, SYSTEM_CONFIG_KEY, type DocStore } from '@topos/core';
 
 import { mutateModelDoc } from '@/model-doc.js';
 
@@ -62,7 +61,7 @@ describe('模型文档并发写', () => {
     expect(stored.models).toMatchObject({ currentId: 'first', bindings: { slot: 'second' } });
   });
 
-  it('模型与 MCP 更新共享系统配置临界区，不会互相覆盖', async () => {
+  it('模型与另一份扩展更新共享系统配置临界区，不会互相覆盖', async () => {
     let contents = JSON.stringify({
       version: 2,
       models: EMPTY_MODEL_DOC,
@@ -95,22 +94,28 @@ describe('模型文档并发写', () => {
       result: undefined,
     }));
     await firstWrite.promise;
-    let mcpUpdateStarted = false;
-    const mcpUpdate = updateMcpConfig(docs, () => {
-      mcpUpdateStarted = true;
-      return { version: 1, servers: [] };
+    let extensionUpdateStarted = false;
+    const extensionUpdate = mutateSystemConfig(docs, (config) => {
+      extensionUpdateStarted = true;
+      return {
+        config: {
+          ...config,
+          extensions: { ...config.extensions, 'plugin.example': { enabled: true } },
+        },
+        result: undefined,
+      };
     });
 
     await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(mcpUpdateStarted).toBe(false);
+    expect(extensionUpdateStarted).toBe(false);
     releaseFirstWrite.resolve();
-    await Promise.all([modelUpdate, mcpUpdate]);
+    await Promise.all([modelUpdate, extensionUpdate]);
 
     const stored = JSON.parse(contents) as {
       models: { currentId: string };
       extensions: Record<string, unknown>;
     };
     expect(stored.models.currentId).toBe('model-profile');
-    expect(stored.extensions).toHaveProperty(MCP_CONFIG_KEY);
+    expect(stored.extensions).toHaveProperty('plugin.example');
   });
 });

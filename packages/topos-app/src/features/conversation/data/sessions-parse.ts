@@ -1,17 +1,11 @@
 import { type UiSession } from '@/features/conversation/model/session.js';
 import { pendingRequestsOf } from '@/platform/host/contracts/pending-request.js';
 import { asRows } from '@/shared/lib/parse-rows.js';
-import type { SummonRef } from '@topos/core/protocol';
+import { summonRefOf, type SummonRef } from '@topos/core/protocol';
+import { sessionPresentationOf } from '@/platform/host/contracts/session-presentation.js';
 
 function summonOf(value: unknown): SummonRef | undefined {
-  if (typeof value !== 'object' || value === null) {
-    return undefined;
-  }
-  const { kind, id } = value as { kind?: unknown; id?: unknown };
-  if ((kind !== 'expert' && kind !== 'team') || typeof id !== 'string' || id.trim() === '') {
-    return undefined;
-  }
-  return { kind, id };
+  return summonRefOf(value);
 }
 
 export function asSessions(value: unknown): UiSession[] {
@@ -21,33 +15,24 @@ export function asSessions(value: unknown): UiSession[] {
     }
     const item = row as {
       sessionId?: unknown;
-      hasExternalTasks?: unknown;
       workspaceId?: unknown;
       phase?: unknown;
       pendingRequests?: unknown;
       createdAt?: unknown;
       title?: unknown;
-      assistantName?: unknown;
-      assistantIcon?: unknown;
+      presentation?: unknown;
       summon?: unknown;
-      engine?: { agent?: unknown; project?: unknown };
     };
     if (typeof item.sessionId !== 'string' || typeof item.workspaceId !== 'string') {
       return [];
     }
     const summon = summonOf(item.summon);
+    const presentation = sessionPresentationOf(item.presentation);
     return [
       {
-        ...(typeof item.assistantName === 'string' && item.assistantName
-          ? { assistantName: item.assistantName }
-          : {}),
-        ...(typeof item.assistantIcon === 'string' ? { assistantIcon: item.assistantIcon } : {}),
+        ...(presentation === undefined ? {} : { presentation }),
         sessionId: item.sessionId,
-        ...(item.hasExternalTasks === true ? { hasExternalTasks: true } : {}),
         workspaceId: item.workspaceId,
-        ...(typeof item.engine?.agent === 'string' && typeof item.engine.project === 'string'
-          ? { engine: { agent: item.engine.agent, project: item.engine.project } }
-          : {}),
         phase: typeof item.phase === 'string' ? (item.phase as UiSession['phase']) : 'idle',
         pendingRequests: pendingRequestsOf(item.pendingRequests),
         /*

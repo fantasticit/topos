@@ -30,6 +30,7 @@
 import type { SessionId } from '@topos/core';
 import type { EventStore, StreamId } from '@topos/core';
 
+import { assertNoLegacyAssignee } from './legacy-assignee.js';
 import {
   WorkError,
   type WorkApplyResult,
@@ -209,6 +210,7 @@ async function readStream(
       throw corrupt(`工作区流 ${stream} 第 ${entry.seq} 条不是工作项记录。`);
     }
     assertShape(entry.value, stream, entry.seq);
+    assertNoLegacyAssignee(entry.value, stream, entry.seq);
     if (entry.value.stream !== expected) {
       throw corrupt(
         `流 ${stream} 第 ${entry.seq} 条记录标着 ${entry.value.stream} 流，与它所在的 ${expected} 流不符——两条流串了。`,
@@ -366,6 +368,8 @@ export function createWorkStore(options: WorkStoreOptions): WorkStore {
     const state = await readState();
     const pending: Record<WorkScope, WorkRecord[]> = { session: [], workspace: [] };
     const changed: WorkId[] = [];
+    const entered: WorkId[] = [];
+    const cancelledAttempts: WorkItem[] = [];
     // **级联的标识要一路透出去**：接线层据它把被级联收尾的作业进程真的掐掉
     // （`work/cancel-on-cascade.ts`）。丢在这一层的话，级联就只改了状态，
     // 而那条命令还在烧 CPU——正是 P5 §5.2 用变异检验守住的性质在新路径上漏掉。
@@ -400,6 +404,16 @@ export function createWorkStore(options: WorkStoreOptions): WorkStore {
           changed.push(id);
         }
       }
+      for (const id of outcome.entered ?? []) {
+        if (!entered.includes(id)) {
+          entered.push(id);
+        }
+      }
+      for (const attempt of outcome.cancelledAttempts ?? []) {
+        if (!cancelledAttempts.some((current) => current.id === attempt.id)) {
+          cancelledAttempts.push(attempt);
+        }
+      }
     }
 
     // **先工作区流，后会话流**。两条流之间没有原子性，只能挑一个更不坏的中断形态：
@@ -414,9 +428,14 @@ export function createWorkStore(options: WorkStoreOptions): WorkStore {
     }
     // 重新读盘再交结果：`apply` 的返回值与 `load` 的返回值因此是同一个东西，
     // 而不是"内存里以为写成了什么"。
-    return cascaded.length === 0
-      ? { ok: true, items: visibleItems(await readState()), changed }
-      : { ok: true, items: visibleItems(await readState()), changed, cascaded };
+    let result: Extract<WorkApplyResult, { ok: true }> =
+      cascaded.length === 0
+        ? { ok: true, items: visibleItems(await readState()), changed }
+        : { ok: true, items: visibleItems(await readState()), changed, cascaded };
+    if (cancelledAttempts.length > 0) {
+      result = { ...result, cancelledAttempts };
+    }
+    return entered.length === 0 ? result : { ...result, entered };
   };
 
   return {

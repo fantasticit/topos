@@ -50,16 +50,9 @@ describe('run.settled 是记账事件', () => {
       [
         'assistant.message',
         /*
-         * **`work.injected` / `subagent.report` / `member.wakeup` 与
-         * `compaction.summary` 都不在这里，且这不是"少了四行"。**
-         *
-         * 这份清单取自 `CORE_MODEL_VISIBLE_KEYS`——core 注册完自己那**四条**投影规则
-         * 之后的快照。那四个**类型**仍在 `ModelVisibleEvent` 联合里（冻进 v1、写进了
-         * 历史会话日志），但投影规则随实现搬去了 `@topos/plugin-work` / `-subagent` /
-         * `-team` / `-memory` / `-context`。D2 那段论证不受影响：它反驳的是"新增会话
-         * 事件类型代价太大"，而这里少的五条恰恰证明了**加减一种模型可见事件不必再动
-         * core 的骨架文件**。「每一支都有人给它注册过投影器」这条跨包不变量由
-         * `test/session/model-visible.test.ts` 的静态扫描守着。
+         * 这份清单取自 `CORE_MODEL_VISIBLE_KEYS`——core 注册完自己那几条投影规则之后的快照。
+         * 能力 owner 的模型可见输入一律是写入时封存投影的扩展事件，不在这里：**加减一种模型
+         * 可见事件不必再动 core 的骨架文件**。
          */
         'system.prompt',
         'tool.result',
@@ -92,11 +85,10 @@ describe('增补字段缺省时照常工作', () => {
   });
 
   /*
-   * **「`subagent.report` 没有 expert 时仍是一条合法事件」那一条搬走了。**
+   * **「子代理报告没有专家名时仍是一条合法事件」那一条搬走了。**
    *
-   * 它的判据是 `isModelVisible`，而"这条事件模型看不看得见"现在由
-   * `@topos/plugin-subagent` 的注册回答（类型仍留在 core，投影规则跟着实现走了）。
-   * 留在这里会变成一条**恒假**的用例：core 这个进程里那个键上没有投影器。
-   * 判据搬进那个包的 `test/events.test.ts`，一个字没改。
+   * 子代理的报告已是能力 owner 自己的命名空间扩展事件，"这条事件模型看不看得见"
+   * 由写入时内联封存的模型判定回答，core 这个进程里不再有那个键。
+   * 判据随 owner 搬进它自己的包。
    */
 });

@@ -10,19 +10,19 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
-import { ArtifactShelf } from '@/features/conversation/ui/transcript/ArtifactShelf.js';
+import { FileShelf } from '@/features/conversation/ui/transcript/FileShelf.js';
 import type { GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 
 afterEach(cleanup);
 
 const rows: readonly GuiRow[] = [
-  { id: 'artifact-a1', kind: 'artifact', name: '截图一.png', bytes: 10 } as GuiRow,
-  { id: 'artifact-a2', kind: 'artifact', name: '截图二.png', bytes: 10 } as GuiRow,
-  { id: 'artifact-b1', kind: 'artifact', name: '今日闲笔.md', bytes: 601 } as GuiRow,
+  { id: 'file-a1', fileId: 'a1', kind: 'file', name: '截图一.png', bytes: 10 } as GuiRow,
+  { id: 'file-a2', fileId: 'a2', kind: 'file', name: '截图二.png', bytes: 10 } as GuiRow,
+  { id: 'file-b1', fileId: 'b1', kind: 'file', name: '今日闲笔.md', bytes: 601 } as GuiRow,
 ];
 
 it('图片网格与附件各占一行，附件排在图片之后', () => {
-  const { container } = render(<ArtifactShelf rows={rows} />);
+  const { container } = render(<FileShelf rows={rows} />);
 
   const shelf = container.querySelector('[data-artifact-shelf]');
   expect(shelf, '产物架没渲染出来').toBeInstanceOf(HTMLElement);
@@ -42,7 +42,7 @@ it('图片网格与附件各占一行，附件排在图片之后', () => {
 });
 
 it('每份附件都有独立的类型、文字与动作区域', () => {
-  const { container } = render(<ArtifactShelf rows={[rows[2] as GuiRow]} />);
+  const { container } = render(<FileShelf rows={[rows[2] as GuiRow]} />);
   const card = container.querySelector('[data-artifact-card="b1"]');
 
   expect(card?.querySelector('[data-artifact-file-icon]')).not.toBeNull();
@@ -55,7 +55,7 @@ it('每份附件都有独立的类型、文字与动作区域', () => {
  * `data-image-rail` 是图片那一档本来就有的钩子，不另埋一个只给用例用的。
  */
 it('这一轮没有图片时不摆空的图片容器', () => {
-  const { container } = render(<ArtifactShelf rows={[rows[2] as GuiRow]} />);
+  const { container } = render(<FileShelf rows={[rows[2] as GuiRow]} />);
 
   expect(container.querySelector('[data-image-rail]')).toBeNull();
   expect(container.querySelector('[data-artifact-files]')).toBeInstanceOf(HTMLElement);
@@ -67,7 +67,7 @@ it('这一轮没有图片时不摆空的图片容器', () => {
  * 空容器不是无害的：它在单列栈里仍旧吃掉一格 `gap`，屏幕上就是图下面多一道空白。
  */
 it('这一轮只有图片时不摆空的附件容器', () => {
-  const { container } = render(<ArtifactShelf rows={rows.slice(0, 2)} />);
+  const { container } = render(<FileShelf rows={rows.slice(0, 2)} />);
 
   expect(container.querySelector('[data-image-rail]')).toBeInstanceOf(HTMLElement);
   expect(container.querySelector('[data-artifact-files]')).toBeNull();

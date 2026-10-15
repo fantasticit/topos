@@ -2,7 +2,7 @@ import { ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
 import { useState } from 'react';
 
-import { WorkspaceHeader } from '@/app/composition/AssistantWorkbar.js';
+import { WorkspaceHeader } from '@/app/composition/WorkspaceHeader.js';
 import { ConversationWorkspace } from '@/app/composition/ConversationWorkspace.js';
 import { initialState } from '@/app/composition/app-state.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/workspace-browser.js';
@@ -77,9 +77,9 @@ function Preview() {
         userName="我"
         current={undefined}
         transcript={{ rows: [], lastSeq: 0, seen: new Set() }}
-        library={[]}
-        libraryOmitted={0}
-        board={{ topics: [], entries: [], cursor: {} }}
+        files={[]}
+        filesOmitted={0}
+        fileActions={{ canReveal: () => false, reveal: async () => undefined }}
         route="transcript"
         sessionId="preview-session"
         management={
@@ -92,9 +92,7 @@ function Preview() {
           <WorkspaceHeader
             connected
             current={{ sessionId: 'preview-session', preview: '项目讨论' }}
-            port={undefined}
-            navigation={{ state, dispatch: () => undefined, models: [] }}
-            onWorkspace={() => undefined}
+            navigation={{ state }}
             inspectorOpen={inspectorOpen}
             onToggleInspector={onToggleInspector}
           />
@@ -112,6 +110,7 @@ function Preview() {
           pane: null,
           setPane: () => undefined,
           openTranscriptArtifact: () => undefined,
+          openFileEntry: () => undefined,
           setTranscriptPreview: () => undefined,
         }}
         workspaceFiles={

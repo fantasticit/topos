@@ -1,24 +1,25 @@
 /**
- * 图像生成接进一次运行的那几样：配置键、模型槽、取配置、工具贡献。
+ * 图像生成接进一次运行的那几样：命名空间、模型槽与工具贡献。
  *
  * **没有提示词那一样，那是刻意的。** 本包的前身带过一节 `55-image-gen.md`，而它逐句都能在
  * `image_generate` 自己的描述与入参说明里找到同义的一句，不少地方逐字相同。系统提示词
  * 每一轮都发，工具描述也是——同一句话写两遍，付两遍钱。判据与守它的用例在
  * `test/no-prompt-section.test.ts`。
  *
- * **本模块拿到的一律是装配好的东西**，自己造不出任何接缝——与 core 里那两道闸的要求
- * 一字不差，只是位置换了。具体到这个包：它连 `fetch` 都不认识。
+ * 运行时先对贡献 owner 与 manifest 模型槽，再只解析那一格绑定；本包的
+ * factory 只收到绑定结果，看不到可查其它槽的 resolver。
  */
 import type { AgentEventSink, ModelBindingSlot, Tool, ToolExtension } from '@topos/core';
+import type { PluginResolvedModelBinding } from '@topos/plugin-node-api';
 
 import { createGenerateTool } from './generate.js';
-import { IMAGE_GENERATION_NAMESPACE, type ImageGenerationPort } from './types.js';
+import { createImageGenerator } from './model-adapter.js';
+import { IMAGE_GENERATION_NAMESPACE } from './types.js';
 
 /**
- * 本包装配在 `AgentConfig.extensions` / `ToolSuiteConfig.extensions` 里的键。
+ * 本包的运行时命名空间，同时也是模型槽键。
  *
- * **导出成常量**：组合根引它而不是抄 `'topos.image-generation'` 这个字面量——抄错的
- * 后果是整块能力安静地不装，没有任何一处报错。这是本仓能力块历史上真实发生过的事故形态。
+ * **导出成常量**：manifest、事件与运行时声明共同使用，避免同一块能力出现多个名字。
  *
  * 值取自 `IMAGE_GENERATION_NAMESPACE`：它与本包扩展事件的线上前缀、以及模型绑定表里的键
  * 是**同一个串**（理由写在那里）。
@@ -28,9 +29,8 @@ export const IMAGE_GENERATION_CONFIG_KEY = IMAGE_GENERATION_NAMESPACE;
 /**
  * **本包要一个模型，这里是它对宿主说的那句话。**
  *
- * 声明写在插件包里而不是宿主的能力块表里，是这次「插件自己配模型」的落点：宿主只是
- * `models: [IMAGE_GENERATION_MODEL_SLOT]` 地引它，绑定表、RPC 与界面三处都不认识
- * 「图像」这两个字，它们只认识「这一块声明了几个模型槽」。
+ * 声明写在插件包与 manifest 里而不是宿主装配代码里。绑定表、RPC 与界面只认识
+ * 「这一块声明了几个模型槽」，运行时按 owner 对账后把精确绑定闭进工具扩展。
  *
  * **与图像理解那一格是两次不同的指派**，不是同一格的别名：用户往往只配其中一样，
  * 而合成一格的后果很具体——能力页显示「已配置」，第一次生图返回 404。
@@ -47,14 +47,8 @@ export const IMAGE_GENERATION_MODEL_SLOT: ModelBindingSlot = {
   },
 };
 
-/** 本包装配的开关。**给一份即装上那件工具，不给即整块不装。** */
-export interface ImageGenerationConfig {
-  readonly port: ImageGenerationPort;
-}
-
-/** 带 `extensions` 口袋的配置。core 一个键都不解释，能力块自己来取。 */
+/** 本工具在求值时仍从运行配置取的宿主事件出口。 */
 export interface ImageGenerationHostConfig {
-  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
   /**
    * 宿主可见事件的出口（`ToolSuiteConfig.events`）。**由组合根给，本包不造。**
    *
@@ -64,19 +58,11 @@ export interface ImageGenerationHostConfig {
   readonly events?: AgentEventSink | undefined;
 }
 
-/** 取本包那一份配置。没给即整块不装。 */
-export function imageGenerationConfigOf(
-  config: ImageGenerationHostConfig,
-): ImageGenerationConfig | undefined {
-  return config.extensions?.[IMAGE_GENERATION_CONFIG_KEY] as ImageGenerationConfig | undefined;
-}
-
 /**
  * 交给 `ToolSuiteConfig.toolExtensions` 的那一条。
  *
- * **走 `toolExtensions` 而不是 `extraTools`**：后者是入参，组合根得在 `createToolSuite`
- * 之前把工具造出来；而这一条要读的 `extensions[IMAGE_GENERATION_CONFIG_KEY]` 正是那份
- * 配置本身，它只有到求值时才拿得到（`ToolExtensionContext.config`）。
+ * **走 `toolExtensions` 而不是 `extraTools`**：factory 已闭包 owner 的精确绑定，扩展
+ * 求值时再取本轮 `RunContext.signal` 与事件出口；缺少绑定就返回空表。
  *
  * **本包没有 `register.ts`，因为它没有一处进程级注册**：不投影任何会话事件（生成的结果
  * 以工具返回值进历史，「模型可见即已记录」由那条路保证）、不挂任何运行拦截器。别的插件包
@@ -85,20 +71,25 @@ export function imageGenerationConfigOf(
  *
  * ## 事件出口顺着**同一份配置**取，不另开一个参数
  *
- * `config.events` 与 `config.extensions` 是同一个对象上的两个字段，而这条贡献本来就
- * 拿得到它。做成 `imageGenerationToolExtension(emit)` 的话，组合根就得在装配之外再记一次
+ * 这条工具扩展本来就拿得到 `config.events`。做成第二个 factory 参数的话，
+ * 组合根就得在装配之外再记一次
  * 「这次运行的事件发到哪」——于是同一个问题有了两个答案，而不一致的那天没有任何一处会红。
  * `@topos/plugin-work` 与 `@topos/plugin-artifact` 取的是同一个字段。
  *
- * **一件都装不上是合法状态**：用户没为这一块指派模型时，组合根就不给配置，这里返回空表。
+ * **一件都装不上是合法状态**：用户没为这一块指派模型时，这里返回空表。
  * 装一条问了必然失败的路比没有更糟——模型会反复重试直到把步数耗光。
  */
-export function imageGenerationToolExtension(): ToolExtension {
-  return ({ config }): readonly Tool[] => {
-    const own = imageGenerationConfigOf(config as ImageGenerationHostConfig);
-    if (own === undefined) {
+export function imageGenerationToolExtension(
+  binding: PluginResolvedModelBinding | undefined,
+): ToolExtension {
+  return ({ config, run }): readonly Tool[] => {
+    if (binding === undefined) {
       return [];
     }
-    return [createGenerateTool(own.port.generate, (config as ImageGenerationHostConfig).events)];
+    const generate = createImageGenerator(binding.profile, binding.apiKey, {
+      fetchImpl: fetch,
+      signal: run.signal,
+    });
+    return [createGenerateTool(generate, (config as ImageGenerationHostConfig).events)];
   };
 }

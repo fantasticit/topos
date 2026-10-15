@@ -10,9 +10,9 @@
  *
  * **模型数组 + 工作空间登记**——两样都是"这台机器上有什么"这类事实。
  *
- * 技能与专家**不在**里面：它们的正文是 markdown 与 JSON 文件，靠目录扫描发现
- * （`<home>/skills/`、`<home>/experts/`）。往配置里再抄一份清单，等于多一处会过期的
- * 真相——装了一个技能忘了登记，它就在清单上消失，而目录里明明躺着。
+ * 外部内容资产与专家**不在**里面：它们靠各自提供方发现
+ * （插件私有资产、`<home>/experts/`）。往配置里再抄一份清单，等于多一处会过期的
+ * 真相——额外维护登记表只会制造“盘上存在、清单消失”的分叉。
  *
  * ## 工作空间登记为什么必须有
  *
@@ -30,7 +30,6 @@ import type { DocStore } from '../store/types.js';
 
 import {
   EMPTY_MODEL_DOC,
-  MODEL_PURPOSES,
   type ModelChannel,
   type ModelDefaults,
   type ModelModality,
@@ -142,48 +141,6 @@ async function quarantine(docs: DocStore, raw: string): Promise<void> {
   }
 }
 
-/**
- * **旧的两格具名指针 → 通用绑定表的键。**
- *
- * 这是一张**单向的、要删掉的迁移表**，不是接线。它存在的唯一理由是：`config.json` 里
- * 从前有 `visionId` / `imageGenId` 两个字段，而升级上来的机器一次重配都不该做。
- *
- * **代价如实说**：core 因此认识两个插件的键串。它有一道守卫——宿主侧一条用例断言这两个
- * 值与两个插件包导出的模型槽键**逐字相同**（漂了的话迁移会写进一个没人读的键，
- * 现象正是「旧配置静默失效」）。删除条件是一个大版本之后。
- */
-export const LEGACY_MODEL_BINDINGS = Object.freeze({
-  visionId: 'topos.image-understanding',
-  imageGenId: 'topos.image-generation',
-});
-
-/** `config.json` 里那份模型段可能带的旧字段。**只有下面那个归一函数认识它们。** */
-interface LegacyModelFields {
-  readonly visionId?: unknown;
-  readonly imageGenId?: unknown;
-}
-
-/**
- * 把旧的两格折进绑定表。
- *
- * **新表优先**：用户在新界面上改过之后，旧字段仍然躺在文件里（要等下一次写入才被抹掉）。
- * 旧的覆盖新的话，现象是用户每改一次、重启一次就被改回去一次——比静默失效更难查，
- * 因为它看起来像"没保存成功"。
- */
-function foldLegacyBindings(
-  bindings: Record<string, string>,
-  raw: LegacyModelFields,
-): Record<string, string> {
-  const folded = { ...bindings };
-  for (const [field, key] of Object.entries(LEGACY_MODEL_BINDINGS)) {
-    const id = (raw as Record<string, unknown>)[field];
-    if (typeof id === 'string' && id !== '' && folded[key] === undefined) {
-      folded[key] = id;
-    }
-  }
-  return folded;
-}
-
 function bindingsOf(raw: unknown): Record<string, string> {
   if (typeof raw !== 'object' || raw === null) {
     return {};
@@ -210,7 +167,7 @@ function modelsOf(raw: unknown, version: unknown): ModelProfileDoc {
   if (raw === undefined || raw === null) {
     return EMPTY_MODEL_DOC;
   }
-  const record = raw as Partial<ModelProfileDoc> & LegacyModelFields;
+  const record = raw as Partial<ModelProfileDoc>;
   if (
     typeof version === 'number' &&
     version >= SYSTEM_CONFIG_VERSION &&
@@ -227,7 +184,7 @@ function readableVersionOf(version: unknown): number {
     : SYSTEM_CONFIG_VERSION;
 }
 
-function v2ModelsOf(raw: Partial<ModelProfileDoc> & LegacyModelFields): ModelProfileDoc {
+function v2ModelsOf(raw: Partial<ModelProfileDoc>): ModelProfileDoc {
   return {
     currentId: typeof raw.currentId === 'string' ? raw.currentId : null,
     /*
@@ -237,7 +194,7 @@ function v2ModelsOf(raw: Partial<ModelProfileDoc> & LegacyModelFields): ModelPro
      * 绑定表这一行同时是**旧配置的归一点**，而这里是全仓唯一一处把 JSON 变成
      * `ModelProfileDoc` 的地方：放在这里，每一个消费者都不必知道曾经有过旧字段。
      */
-    bindings: foldLegacyBindings(bindingsOf(raw.bindings), raw),
+    bindings: bindingsOf(raw.bindings),
     channels: Array.isArray(raw.channels) ? raw.channels.filter(isRecordWithId<ModelChannel>) : [],
     profiles: Array.isArray(raw.profiles)
       ? raw.profiles.filter(isRecordWithId<ModelProfile>).map(normalizedV2Profile)
@@ -250,9 +207,10 @@ function v2ModelsOf(raw: Partial<ModelProfileDoc> & LegacyModelFields): ModelPro
 }
 
 function normalizedV2Profile(profile: ModelProfile): ModelProfile {
-  const purpose = (MODEL_PURPOSES as readonly unknown[]).includes(profile.purpose)
-    ? profile.purpose
-    : 'unclassified';
+  const purpose =
+    typeof profile.purpose === 'string' && profile.purpose.trim() !== ''
+      ? profile.purpose
+      : 'unclassified';
   const defaults = profile.defaults as unknown;
   return {
     ...profile,
@@ -319,71 +277,94 @@ interface LegacyPurpose {
   readonly inputModalities: readonly ModelModality[];
   readonly outputModalities: readonly ModelModality[];
   readonly defaults: ModelDefaults;
-  readonly legacyImageGenerationRoute?: 'chat' | 'images' | undefined;
+  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
+}
+
+interface LegacyProfileClaim {
+  readonly purpose: ModelPurpose;
+  readonly inputModalities: readonly ModelModality[];
+  readonly outputModalities: readonly ModelModality[];
+  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
+}
+
+interface LegacyModelsWithClaims extends Partial<ModelProfileDoc> {
+  readonly migrationClaims?: unknown;
+}
+
+function legacyClaimsOf(
+  raw: LegacyModelsWithClaims,
+  profileId: string,
+): readonly LegacyProfileClaim[] {
+  if (typeof raw.migrationClaims !== 'object' || raw.migrationClaims === null) {
+    return [];
+  }
+  const byProfile = (raw.migrationClaims as Record<string, unknown>)[profileId];
+  if (typeof byProfile !== 'object' || byProfile === null) {
+    return [];
+  }
+  return Object.values(byProfile as Record<string, unknown>).flatMap((value) => {
+    if (typeof value !== 'object' || value === null) {
+      return [];
+    }
+    const claim = value as Record<string, unknown>;
+    if (typeof claim.purpose !== 'string' || claim.purpose.trim() === '') {
+      return [];
+    }
+    const modalities = (candidate: unknown): readonly ModelModality[] =>
+      Array.isArray(candidate)
+        ? candidate.filter((one): one is ModelModality =>
+            ['text', 'image', 'audio', 'video'].includes(String(one)),
+          )
+        : [];
+    return [
+      {
+        purpose: claim.purpose,
+        inputModalities: modalities(claim.inputModalities),
+        outputModalities: modalities(claim.outputModalities),
+        ...(typeof claim.extensions === 'object' && claim.extensions !== null
+          ? { extensions: claim.extensions as Readonly<Record<string, unknown>> }
+          : {}),
+      },
+    ];
+  });
 }
 
 function legacyPurposeOf(
   profile: LegacyModelProfile,
   currentId: string | null,
-  bindings: Readonly<Record<string, string>>,
+  claims: readonly LegacyProfileClaim[],
 ): LegacyPurpose {
-  const purposes = new Set<Exclude<ModelPurpose, 'unclassified'>>();
-  let imageInput = false;
-  let imageOutput = false;
-  let legacyImageGenerationRoute: 'chat' | 'images' | undefined;
-  if (profile.id === currentId || bindings['topos.memory:organizer'] === profile.id) {
-    purposes.add('chat');
-  }
-  if (bindings['topos.memory:embedding'] === profile.id) {
-    purposes.add('embedding');
-  }
-  if (bindings['topos.image-understanding'] === profile.id) {
-    purposes.add('chat');
-    imageInput = true;
-  }
-  if (bindings['topos.image-generation'] === profile.id) {
-    if (typeof profile.model === 'string' && /^gemini/i.test(profile.model)) {
-      purposes.add('chat');
-      imageOutput = true;
-      legacyImageGenerationRoute = 'chat';
-    } else {
-      purposes.add('image-generation');
-      legacyImageGenerationRoute = 'images';
-    }
-  }
+  const allClaims =
+    profile.id === currentId
+      ? [
+          {
+            purpose: 'chat',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+          } satisfies LegacyProfileClaim,
+          ...claims,
+        ]
+      : claims;
+  const purposes = new Set(allClaims.map((claim) => claim.purpose));
+  const extensions = Object.assign({}, ...allClaims.map((claim) => claim.extensions ?? {}));
   if (purposes.size !== 1) {
     return {
       purpose: 'unclassified',
       inputModalities: ['text'],
       outputModalities: ['text'],
       defaults: { purpose: 'unclassified' },
-      ...(legacyImageGenerationRoute === undefined ? {} : { legacyImageGenerationRoute }),
+      ...(Object.keys(extensions).length === 0 ? {} : { extensions }),
     };
   }
-  const purpose = [...purposes][0] as Exclude<ModelPurpose, 'unclassified'>;
-  if (purpose === 'chat') {
-    return {
-      purpose,
-      inputModalities: imageInput ? ['text', 'image'] : ['text'],
-      outputModalities: imageOutput ? ['text', 'image'] : ['text'],
-      defaults: { purpose },
-      ...(legacyImageGenerationRoute === undefined ? {} : { legacyImageGenerationRoute }),
-    };
-  }
-  if (purpose === 'image-generation') {
-    return {
-      purpose,
-      inputModalities: ['text'],
-      outputModalities: ['image'],
-      defaults: { purpose },
-      ...(legacyImageGenerationRoute === undefined ? {} : { legacyImageGenerationRoute }),
-    };
-  }
+  const purpose = [...purposes][0] ?? 'unclassified';
+  const inputModalities = [...new Set(allClaims.flatMap((claim) => claim.inputModalities))];
+  const outputModalities = [...new Set(allClaims.flatMap((claim) => claim.outputModalities))];
   return {
     purpose,
-    inputModalities: ['text'],
-    outputModalities: ['text'],
+    inputModalities: inputModalities.length === 0 ? ['text'] : inputModalities,
+    outputModalities: outputModalities.length === 0 ? ['text'] : outputModalities,
     defaults: { purpose },
+    ...(Object.keys(extensions).length === 0 ? {} : { extensions }),
   };
 }
 
@@ -410,8 +391,8 @@ function profileFromLegacy(
   };
 }
 
-function migrateLegacyModels(raw: Partial<ModelProfileDoc> & LegacyModelFields): ModelProfileDoc {
-  const bindings = foldLegacyBindings(bindingsOf(raw.bindings), raw);
+function migrateLegacyModels(raw: Partial<ModelProfileDoc>): ModelProfileDoc {
+  const bindings = bindingsOf(raw.bindings);
   const currentId = typeof raw.currentId === 'string' ? raw.currentId : null;
   const profiles = legacyProfilesOf(raw);
   const secrets = legacySecretsOf((raw as { secrets?: unknown }).secrets);
@@ -456,7 +437,7 @@ function migrateLegacyModels(raw: Partial<ModelProfileDoc> & LegacyModelFields):
       profileFromLegacy(
         profile,
         channelId,
-        legacyPurposeOf(profile, currentId, bindings),
+        legacyPurposeOf(profile, currentId, legacyClaimsOf(raw, profile.id)),
         displayName,
       ),
     );
@@ -522,7 +503,7 @@ async function locallyMutateSystemConfig<Result>(
 }
 
 /**
- * 系统配置整份文档的统一读改写入口。模型、MCP 与工作区登记都必须走这里，不能各自
+ * 系统配置整份文档的统一读改写入口。模型、扩展与工作区登记都必须走这里，不能各自
  * 建队列：它们最终覆盖的是同一份 `config.json`。本地存储提供跨进程临界区；其余后端
  * 缺少该能力时至少在同一 `DocStore` 实例内串行，并由部署方承担单写者约束。
  */

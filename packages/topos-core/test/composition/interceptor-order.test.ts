@@ -1,8 +1,8 @@
 /**
  * 拦截器的**显式 order**（`topos-pluggable-core` D6）。
  *
- * 此前这份顺序是一个数组字面量：`outputCollector → spill → context → work → memory
- * → subagent`。数组字面量当作定序机制有两个毛病，一个已经咬人了：
+ * 此前这份顺序是一个数组字面量：`outputCollector → spill → 上下文 → 工作项 → 记忆注入
+ * → 子代理`。数组字面量当作定序机制有两个毛病，一个已经咬人了：
  *
  *  1. **能力块外置之后，顺序会变成"谁先 import"**——那不是一个可以审查的东西；
  *  2. **今天就已经错了**：记忆注入排在上下文估算**之后**，于是本步注入进去的记忆
@@ -135,28 +135,26 @@ describe('拦截器按显式 order 展开', () => {
      * 这条跳闸就会钉住一个**不存在的**不变量：哪天把提醒挪到 order 80（完全合法）会
      * 无理由地红。它真实存在的那条约束断在本用例末尾（必须排在三条注入之后）。
      */
-    const injections = ['work-injection', 'memory-injection', 'subagent-inbox'] as const;
+    const injections = ['inject-early', 'inject', 'inject-late'] as const;
 
     for (const injection of injections) {
       // 估算报的是"这一步即将发出去的历史有多大"，因此必须看得到本步的注入。
       expect(RUN_INTERCEPTOR_ORDERS[injection]).toBeLessThan(
-        RUN_INTERCEPTOR_ORDERS['context-pressure'],
+        RUN_INTERCEPTOR_ORDERS['request-observe'],
       );
       // 压缩反过来：它遮蔽历史，而注入的幂等判据是"这一行现在还看得见吗"。
       // 排在注入之后的话，一条刚判定"还看得见所以不重发"的记忆会被它当场遮蔽掉，
       // 这一步发给模型的历史里就没有它了。
-      expect(RUN_INTERCEPTOR_ORDERS['context-compaction']).toBeLessThan(
+      expect(RUN_INTERCEPTOR_ORDERS['history-rewrite']).toBeLessThan(
         RUN_INTERCEPTOR_ORDERS[injection],
       );
     }
     /*
      * **core 自己不装任何一块能力。**
      *
-     * 表有九行，其中八行的实现分属五个插件包：`spill` / `context-compaction` /
-     * `context-pressure`（`@topos/plugin-context`）、`memory-injection` / `memory-organizer`
-     * （`-memory`）、`work-injection`（`-work`）、`output-collector`（`-artifact`）、
-     * `subagent-inbox`（`-subagent`，且它是一条**运行级**拦截器，由派生运行扩展在
-     * 安装时交出来）。表留在 core 是因为**上面那两条相对次序是跨包约束**，
+     * 表有九行，其中八行的座位由五个插件包占用（谁坐哪个座位由各 owner 的贡献声明，
+     * 全部官方插件一起激活后的展开序列由验收包固定；其中有一条是**运行级**拦截器，由派生
+     * 运行扩展在安装时交出来）。表留在 core 是因为**上面那两条相对次序是跨包约束**，
      * 放进任一包都会立刻变成几份可以各自漂移的真相。
      *
      * ## 这条断言从"空表"收窄成了"白名单"（2026-09-10）
@@ -180,7 +178,7 @@ describe('拦截器按显式 order 展开', () => {
      * 55→15 与 55→65 都红 0 条，而 55→15 会让提醒投影到工作项与记忆注入之前，
      * 再也不贴着用户消息，也就是把整条改动的意义抽掉。
      */
-    for (const injection of ['work-injection', 'memory-injection', 'subagent-inbox'] as const) {
+    for (const injection of injections) {
       expect(RUN_INTERCEPTOR_ORDERS['language-reminder']).toBeGreaterThan(
         RUN_INTERCEPTOR_ORDERS[injection],
       );
@@ -191,7 +189,7 @@ describe('拦截器按显式 order 展开', () => {
    * **整张表都必须留在插件区间之下。**
    *
    * 此前没有任何断言：独立评审实测把 `language-reminder` 改成 150 红 0 条，而那会让
-   * `kernel-plugin-contrib.ts` 拒插件时那句错误信息（「插件拦截器必须让出 order < 100
+   * `interceptors.ts` 拒插件时那句错误信息（「插件拦截器必须让出 order < 100
    * 给内置那几条」）当场变成假话——插件被拒的理由是"那一段留给内置"，而内置自己跑进了
    * 插件那一段。
    *
@@ -208,21 +206,20 @@ describe('拦截器按显式 order 展开', () => {
 // ── 二、那个 bug 的端到端复现搬走了 ───────────────────────────────────────
 //
 // 原本这里有一条「本步注入的记忆计入本步的上下文估算（D6 的第一个验证案例）」：
-// 写一条记忆 → 跑一次请求前拦截点 → 断言 `context.pressure` 报出来的用量等于
+// 写一条记忆 → 跑一次请求前拦截点 → 断言临近上限提醒报出来的用量等于
 // **注入之后**那份历史的估算，而不是注入之前那份。
 //
-// **它要两块能力同时在场**：记忆注入（`@topos/plugin-memory`）与上下文估算
-// （`@topos/plugin-context`）。两块都已经外置，core 里连 `createMemoryStoreFor` 与
-// `estimateContextTokens` 这两个符号都不存在了，`AgentConfig` 上的 `memory` /
+// **它要两块能力同时在场**：记忆注入与上下文估算。两块都已经外置成插件，core 里连 `createMemoryStoreFor` 与
+// `estimateContextTokens` 这两个符号都不存在了，`AgentConfig` 上的记忆与
 // `context` 两个字段也一并摘掉。
 //
 // 硬要留在这里的话，它会退化成一张**空头支票**：core 单独跑时那两条拦截器一条都没
-// 注册，于是这一步既不注入也不估算，`emitted` 里根本不会有 `context.pressure`——
+// 注册，于是这一步既不注入也不估算，`emitted` 里根本不会有那条提醒——
 // 断言拿 `-1` 去比，永远红；改成"有就比、没有就算了"则永远绿。两种写法都不再守着
 // 任何东西。
 //
-// 座次这一半（压缩 < 三条注入 < 估算）仍由上面第一节那条 order 断言、以及跨包的
-// `packages/topos-plugin-context/test/interceptor-seating.test.ts` 守着。
+// 座次这一半（改写历史 < 三个注入座位 < 估算请求）仍由上面第一节那条 order 断言、以及
+// 全部官方插件一起激活的 `packages/topos-plugin-acceptance/test/catalog/interceptor-seating.test.ts` 守着。
 
 // ── 三、撤销：跑完就摘，一个都不许留在总线上 ──────────────────────────────
 
@@ -233,8 +230,8 @@ describe('撤销句柄', () => {
     /*
      * 样本换成一条**当场造的运行级拦截器**。
      *
-     * 此前用的是 `context: {...}`（临近提醒），后来换成 `work: {}`——两块能力现在
-     * 分别住在 `@topos/plugin-context` 与 `@topos/plugin-work`，core 单独跑时请求前
+     * 此前用的是 `context: {...}`（临近提醒），后来换成工作项的扩展配置——两块能力现在
+     * 分别由自己的 owner 注册，core 单独跑时请求前
      * 拦截点上一条都不会挂上（core 自己只剩挂在轮次终止上的收录器）。
      *
      * 本用例问的是"`attachRunInterceptors` 跑完摘干净没有"，样本来自哪块能力无关
@@ -266,7 +263,7 @@ describe('撤销句柄', () => {
 //
 // `registerRunInterceptor` 此前只查重名，不查 order。第三方插件即将能注册拦截器，
 // 一个 `order: 26` 会插进上下文压缩（25）与工作项注入（30）之间、`order: 0` 会抢在
-// output-collector（10）之前——没有任何一处会报错。拦截器比提示词节危险得多：
+// 最早那个内置拦截器（10）之前——没有任何一处会报错。拦截器比提示词节危险得多：
 // 它改写每一条进模型的消息。做法与 `prompt/section.ts` 的 `PLUGIN_ORDER_RANGE` 同一
 // 形态：用 origin 区分"内置"与"插件贡献"，只有插件贡献的那一份受这道闸约束。
 
@@ -274,7 +271,7 @@ describe('插件贡献的拦截器：order 区间闸', () => {
   it('内置八条不受这道闸约束——不传 origin（缺省即核心）时，order 落在 10–70 也照常注册', () => {
     const entry = {
       id: 'topos-test.builtin-like',
-      order: RUN_INTERCEPTOR_ORDERS['context-compaction'],
+      order: RUN_INTERCEPTOR_ORDERS['history-rewrite'],
       attach: () => createDisposer(() => undefined),
     };
 
@@ -285,7 +282,7 @@ describe('插件贡献的拦截器：order 区间闸', () => {
   it('内置八条不受这道闸约束——显式传 core 来源，order 落在 10–70 也照常注册', () => {
     const entry = {
       id: 'topos-test.builtin-explicit-core',
-      order: RUN_INTERCEPTOR_ORDERS['output-collector'],
+      order: RUN_INTERCEPTOR_ORDERS['output-observe'],
       attach: () => createDisposer(() => undefined),
     };
 
@@ -325,7 +322,7 @@ describe('插件贡献的拦截器：order 区间闸', () => {
     expect(runInterceptors().some((one) => one.id === entry.id)).toBe(false);
   });
 
-  it('插件贡献的拦截器抢在 output-collector 之前（order: 0）同样被拒', () => {
+  it('插件贡献的拦截器抢在最早的内置拦截器之前（order: 0）同样被拒', () => {
     const entry = {
       id: 'topos-test.plugin-out-of-range-zero',
       order: 0,
@@ -387,25 +384,3 @@ describe('插件贡献的拦截器：order 区间闸', () => {
 /** 类型侧的守卫：上下文的形状写错一个字母立即编译失败。 */
 const _contextCheck: (context: RunInterceptorContext) => void = () => undefined;
 void _contextCheck;
-
-/**
- * **那个自述为"过渡"的字段真的消失了**，而且不许悄悄回来。
- *
- * `RunInterceptorContext.subagents` 的原注释写着：「子代理外置之后它会自己注册一条
- * 拦截器，这个字段随之消失」。它消失了，靠的不是外置，而是 `agent-extensions.ts`
- * 那个注册点——子代理面在装配点被造出来一次，顺手交出一条闭着那个实例的运行级拦截器。
- *
- * 用 `@ts-expect-error` 而不是一条运行时断言：这件事的全部内容就是"这张表上不许再有
- * 只为某一块能力开的洞"，而那是类型层的事实。字段一旦回来，下面这行的
- * `@ts-expect-error` 自己会变成错误。
- */
-const _noCapabilityHole = (): void => {
-  const context = {
-    run: undefined as never,
-    config: undefined as never,
-    // @ts-expect-error 过渡字段 `subagents` 已删除；能力块的钩子走派生运行的注册点。
-    subagents: undefined,
-  } satisfies RunInterceptorContext;
-  void context;
-};
-void _noCapabilityHole;

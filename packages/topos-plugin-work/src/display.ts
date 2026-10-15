@@ -3,7 +3,7 @@
  *
  * ## 它补的是什么
  *
- * `work.delta` 让任务行的状态翻转看得见（进行中 → 失败），而**为什么失败**一个字都没有。
+ * 工作项增量帧让任务行的状态翻转看得见（进行中 → 失败），而**为什么失败**一个字都没有。
  * 那三样在代码里全是现成的：`job.ts` 的 `settle()` 把 stdout+stderr 拼好、超阈溢出到
  * blob，连同 `exitCode` 与 `reasonOf()` 算出来的那句话一起交给 `onFinished`；
  * 随后 `jobSettlement` 只搬走 `status` / `reason` / `outputLocator`，**`output` 与
@@ -27,33 +27,20 @@
  *
  * 「模型可见即已记录」是单向的（模型可见 ⇒ 已记录），对它一无要求。作业的输出**本来
  * 就另有落点**：截断过的正文由收尾器注入模型上下文，完整的那份在 blob 里。代价如实说：
- * **重放一条历史会话时看不见这些卡**，与 `work.delta` 今天的处境逐字相同。
+ * **重放一条历史会话时看不见这些卡**，与工作项增量帧今天的处境逐字相同。
  */
-import { extensionDisplayEvent, type ExtensionDisplay } from '@topos/core/extension';
+import { PRESENTATION_FIELD, type ExtensionDisplay } from '@topos/core/extension';
 import type { AgentEvent } from '@topos/core';
 
-import { WORK_NAMESPACE } from './types.js';
 import type { JobOutcome } from './job.js';
+import { workFrame } from './frames.js';
+import { WORK_JOB_SETTLED_EVENT } from './wire/events.js';
 
-/** 事件名。线上类型是 `<WORK_NAMESPACE>.<它>`。 */
+/** 事件的本地名。线上类型是 `plugin.<pluginKey>.<它>`（`./wire/events.ts`）。 */
 export const JOB_SETTLED_DISPLAY_EVENT = 'job-settled';
 
-/**
- * 那条卡在线上的事件类型。
- *
- * **算出来而不是抄一个字面量**：`extensionEventType` 那道撞名闸（插件名 + 事件名恰好
- * 拼成核心事件类型时抛）只有真的经过它才生效。
- */
-export const JOB_SETTLED_DISPLAY_TYPE = displayTypeOf();
-
-function displayTypeOf(): string {
-  const probe = extensionDisplayEvent({
-    pluginId: WORK_NAMESPACE,
-    name: JOB_SETTLED_DISPLAY_EVENT,
-    display: { title: '' },
-  });
-  return probe.unknownType;
-}
+/** 那条卡在线上的事件类型。**唯一来源是 `./wire/events.ts`**，这里只是转出。 */
+export const JOB_SETTLED_DISPLAY_TYPE = WORK_JOB_SETTLED_EVENT;
 
 /** 三种结局各自的说法与色调。**取消不是失败**，色调也不该是。 */
 const OUTCOME: Readonly<
@@ -111,12 +98,12 @@ export function jobSettledDisplayOf(outcome: JobOutcome): ExtensionDisplay {
  */
 export function jobSettledDisplayEvent(outcome: JobOutcome): AgentEvent {
   const shape = OUTCOME[outcome.status];
-  return extensionDisplayEvent({
-    pluginId: WORK_NAMESPACE,
-    name: JOB_SETTLED_DISPLAY_EVENT,
-    display: jobSettledDisplayOf(outcome),
+  const payload: { readonly type: string } & Readonly<Record<string, unknown>> = {
+    type: WORK_JOB_SETTLED_EVENT,
+    [PRESENTATION_FIELD]: jobSettledDisplayOf(outcome),
     message: `后台作业 #${outcome.workId} ${shape.state}${
       outcome.reason === undefined ? '' : `：${outcome.reason}`
     }。`,
-  });
+  };
+  return workFrame(payload);
 }

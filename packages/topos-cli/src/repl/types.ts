@@ -71,7 +71,7 @@ export interface ReplSession {
   listWorkspaces(): Promise<readonly string[]>;
   /** 切工作区。**会话随之新开**——会话挂在工作区之下，留在旧会话上说不通。 */
   useWorkspace(workspaceId: string): Promise<void>;
-  dispose(): void;
+  dispose(): void | Promise<void>;
 }
 
 /** 打开一场持续会话所需要的东西。生产实现见 `commands/repl-session.ts`。 */

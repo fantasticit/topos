@@ -18,27 +18,33 @@ export async function resumeExternalDelivery(
   if (!(await manager.authorize(task, authorize))) {
     throw new Error('继续执行未获授权。');
   }
-  const resumed = await manager.repository.mutate(task.id, async (latest) => {
-    if (latest.revision !== task.revision) {
-      throw new Error('任务状态已变化，请重新确认。');
-    }
-    return manager.repository.save(
-      {
-        ...latest,
-        deliveryBlocked: false,
-        lifecycleId: manager.options.lifecycleId,
-        ownerPid: manager.options.pid,
-        revision: latest.revision + 1,
-        updatedAt: Date.now(),
-      },
-      {
-        kind: 'state',
-        at: Date.now(),
-        instructionId,
-        data: { action: 'resume-pending-after-uncertain' },
-      },
-    );
-  });
+  const resumed = await manager.repository.mutateOwned(
+    task.id,
+    owner,
+    workspaceId,
+    async (latest) => {
+      manager.assertOwner(latest);
+      if (latest.revision !== task.revision) {
+        throw new Error('任务状态已变化，请重新确认。');
+      }
+      return manager.repository.save(
+        {
+          ...latest,
+          deliveryBlocked: false,
+          lifecycleId: manager.options.lifecycleId,
+          ownerPid: manager.options.pid,
+          revision: latest.revision + 1,
+          updatedAt: Date.now(),
+        },
+        {
+          kind: 'state',
+          at: Date.now(),
+          instructionId,
+          data: { action: 'resume-pending-after-uncertain' },
+        },
+      );
+    },
+  );
   await manager.next(resumed);
   return resumed;
 }

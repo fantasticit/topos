@@ -404,29 +404,6 @@
 }
 
 /*
- * **被撑成一整张卡的文本按钮不吃上面那一档弱底。**
- *
- * 目录页上有两处把 antd 文本按钮整个撑成卡片（技能卡的正文、连接器卡）：图的是
- * 「整张卡都能点」连带键盘语义与读屏名字，而不是要一颗按钮的长相。上面那条 hover 底
- * 一压下来，指针扫过时整张卡连标题带描述一起蒙一层灰——`tokens.css` 的
- * `--card-hover-border` 那段裁决说的正是这件事：**目录卡片统一用外轮廓表达 hover，
- * 不改卡片底色**；整卡变灰会同时压低标题、描述与图标的对比度。
- *
- * **为什么不在各自的模块样式里写一句 `background` 了事**：模块里那两条最高只到
- * 0-2-0（`.detail:global(.ant-btn)`）与 0-1-0（`.card`），压不过上面这条 0-4-0——
- * 实测 hover 后 `backgroundColor` 仍是 `--hover-bg`，写了等于没写。就着同一条规则
- * 多要一格属性选择器（0-6-0），胜负与两张样式表谁先进场无关。
- *
- * **静止态那个底色由卡片自己说**：连接器卡是不透明的 `hsl(var(--card))`，技能卡是
- * 透明（底在外层 `article` 上）。各自把值写进 `--card-surface-bg`，这里只负责
- * 「hover 不要动它」，避免在这里再抄一份卡片底色——抄一份迟早对不上。
- */
-:root .ant-btn-text[data-card-surface]:not(:disabled):not(.ant-btn-disabled):hover,
-:root .ant-btn-text[data-card-surface]:not(:disabled):not(.ant-btn-disabled):active {
-  background: var(--card-surface-bg, transparent);
-}
-
-/*
  * **主操作是一屏里唯一有实心底的元素**，底色接 `--brand`（前景那一档）。
  * 交互三态交给 antd 按主色派生——中性底上它算得对，自己再覆一层只会多一处要维护的分叉。
  */

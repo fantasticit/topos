@@ -15,7 +15,7 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { overlaySource } from '@topos/core';
+import { overlaySkillSource } from '@/overlay';
 import { createNodeSkillSource } from '@/source';
 import type { SkillSource } from '@/ports';
 import { createSkillTool } from '@/tool';
@@ -62,9 +62,9 @@ describe('技能目录', () => {
     const userRoot = await skillDir('charts', '# 用户自己那份\n');
     const builtinRoot = await skillDir('charts', '# 内置那份\n');
     const builtinOnly = await skillDir('recon', '# 只有内置有\n');
-    const merged = overlaySource(
+    const merged = overlaySkillSource(
       createNodeSkillSource({ dir: userRoot }),
-      overlaySource(
+      overlaySkillSource(
         createNodeSkillSource({ dir: builtinRoot }),
         createNodeSkillSource({ dir: builtinOnly }),
       ),
@@ -76,7 +76,7 @@ describe('技能目录', () => {
 
   it('上层有正文却给不出目录时**到此为止**——不许把它的正文配上下层的脚本目录', async () => {
     /*
-     * 这是 `overlaySource.dirOf` 里唯一一条不能靠"跟着胜者走"一句话概括的分支，也是
+     * 这是 `overlaySkillSource.dirOf` 里唯一一条不能靠"跟着胜者走"一句话概括的分支，也是
      * 三条里最容易悄悄做错事的那条：内存来源（用户在界面上直接写的技能、测试夹具）
      * 有正文、没有目录。此时若继续往下问，模型拿到的是**上层的正文 + 下层的目录**——
      * 正文说 `"$SKILL_ROOT/scripts/render.sh --width 800"`，跑起来的却是同名技能的
@@ -90,7 +90,7 @@ describe('技能目录', () => {
       list: () => Promise.resolve(['charts']),
       load: (name: string) => Promise.resolve(name === 'charts' ? '# 内存里那份\n' : null),
     };
-    const merged = overlaySource(inMemory, createNodeSkillSource({ dir: builtinRoot }));
+    const merged = overlaySkillSource(inMemory, createNodeSkillSource({ dir: builtinRoot }));
 
     expect(await merged.load('charts')).toBe('# 内存里那份\n');
     expect(await merged.dirOf?.('charts')).toBeNull();
@@ -102,7 +102,7 @@ describe('技能目录', () => {
       list: () => Promise.resolve([]),
       load: () => Promise.resolve(null),
     };
-    const merged = overlaySource(inMemory, createNodeSkillSource({ dir: builtinRoot }));
+    const merged = overlaySkillSource(inMemory, createNodeSkillSource({ dir: builtinRoot }));
 
     expect(await merged.dirOf?.('recon')).toBe(path.join(builtinRoot, 'recon'));
   });

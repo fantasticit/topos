@@ -43,6 +43,7 @@ async function plantSharedProfile(
     readonly currentId?: string | null;
     readonly auth?: 'bearer' | 'none';
     readonly thinking?: unknown;
+    readonly contextWindow?: number;
   } = {},
 ): Promise<void> {
   const env = { [ENV_KEYS.home]: temp.home };
@@ -75,6 +76,9 @@ async function plantSharedProfile(
             maxOutputTokens: 4096,
           },
           fillUsage: [],
+          ...(overrides.contextWindow === undefined
+            ? {}
+            : { contextWindow: overrides.contextWindow }),
           ...(overrides.thinking === undefined ? {} : { thinking: overrides.thinking }),
         },
       ],
@@ -294,6 +298,15 @@ describe('命令行读共用的模型档案', () => {
     expect(settings.contextWindow).toBe(128_000);
     expect(settings.usageScope).toBe('cache-excluded');
     expect(settings.fillUsage).toEqual(['cacheWriteTokens']);
+  });
+
+  it('环境变量切到另一模型时不携带共用档案的窗口', async () => {
+    const temp = home();
+    await plantSharedProfile(temp, { contextWindow: 128_000 });
+
+    const settings = await settingsOf(temp, { [ENV_KEYS.model]: '临时模型' });
+
+    expect(settings.contextWindow).toBeUndefined();
   });
 
   it('升级之前配在 cli/config.json 里的仍然能用——不能让一次升级把人的配置弄丢', async () => {

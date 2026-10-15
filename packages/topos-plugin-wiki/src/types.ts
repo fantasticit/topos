@@ -26,16 +26,6 @@
  * **不是立这个包的论据**（design §2 已把它从立包理由上撤下）。
  */
 
-/**
- * 本包在两个命名空间里共用的那一个标识：装配配置口袋的键，以及将来若有扩展事件时
- * 的线上类型前缀。**必须是同一个字符串**——两个名字会让「这份配置是谁的」在两张表里
- * 各答一次，而两次迟早不一样，且不一样的那天没有任何一处会红。
- *
- * 与包名 `@topos/plugin-wiki` 刻意不是同一个串：那个是 npm 上的名字（用在提示词
- * 目录的来源标识上），这个是运行时命名空间。
- */
-export const WIKI_NAMESPACE = 'topos.wiki';
-
 /** 本包的 id。提示词目录的来源标识与它一致。 */
 export const WIKI_PLUGIN_ID = '@topos/plugin-wiki';
 
@@ -63,20 +53,6 @@ export const WIKI_LOG_ENTRY_PREFIX = '## [';
 /** `log.md` 认识的操作。闭集——认不出的词会让上面那条 grep 取回一堆解释不了的行。 */
 export const WIKI_LOG_ACTIONS = ['ingest', 'organize'] as const;
 export type WikiLogAction = (typeof WIKI_LOG_ACTIONS)[number];
-
-/**
- * 装配配置。放进 `extensions[WIKI_NAMESPACE]`，**不给即整块不装**。
- */
-export interface WikiConfig {
-  /**
-   * 图像理解那一块开着没有。
-   *
-   * **必须由组合根告知**：`CAPABILITY_BLOCKS` 是宿主侧的表，本包读不到它。
-   * 不告知的后果不是崩溃，是 `wiki_ingest` 收到一张图时**说不出实话**——
-   * 它只能沉默地把文件存下来，而用户以为内容已经被读过了。
-   */
-  readonly imageUnderstanding?: boolean | undefined;
-}
 
 /**
  * 本包认得的失败档位。**闭集即"唯一真相"**：留一个不会发生的档位，下一个人会以为

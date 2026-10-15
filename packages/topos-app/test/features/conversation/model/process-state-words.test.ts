@@ -16,15 +16,22 @@ import { describe, expect, it } from 'vitest';
 
 import { processState } from '@/shared/lib/process-names.js';
 
-/** 工作项的状态闭集，与 `@topos/plugin-work` 的 `WORK_STATUSES` 对齐。 */
-const WORK_STATUSES = ['pending', 'in_progress', 'blocked', 'done', 'failed', 'cancelled'] as const;
+/** 当前界面需要翻译的状态样本。 */
+const DISPLAY_STATUSES = [
+  'pending',
+  'in_progress',
+  'blocked',
+  'done',
+  'failed',
+  'cancelled',
+] as const;
 
 /** 执行体那一侧还会出现的几个（运行中 / 已中断 / 完成的另一种拼法）。 */
 const RUNTIME_STATUSES = ['running', 'completed', 'interrupted'] as const;
 
 describe('状态词', () => {
   it('工作项那个闭集里，没有一个还剩着英文', () => {
-    for (const status of WORK_STATUSES) {
+    for (const status of DISPLAY_STATUSES) {
       expect(processState(status)).not.toBe(status);
     }
   });

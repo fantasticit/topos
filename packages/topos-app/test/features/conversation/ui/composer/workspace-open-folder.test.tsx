@@ -56,13 +56,13 @@ async function clickPickFolder(view: ReturnType<typeof render>): Promise<void> {
 describe('侧栏里打开本地文件夹', () => {
   it('把挑中的整条路径一起交出去，不只是最后一段', async () => {
     const created: { id: string; root?: string | undefined }[] = [];
-    picked = 'D:\\work\\myproject';
+    picked = 'D:\\projects\\myproject';
     const view = open((id, root) => created.push({ id, root }));
 
     await clickPickFolder(view);
 
     await waitFor(() => {
-      expect(created).toEqual([{ id: 'myproject', root: 'D:\\work\\myproject' }]);
+      expect(created).toEqual([{ id: 'myproject', root: 'D:\\projects\\myproject' }]);
     });
   });
 

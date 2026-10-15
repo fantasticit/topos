@@ -1,11 +1,10 @@
 /**
- * 定时任务在**组合根那一侧**要用的几样东西：一份 store 怎么造、后台服务此刻的处境
- * 怎么问、系统时区从哪读、以及"应用最后一次运行到什么时候"。
+ * 定时任务 Node 运行时要用的几样东西：一份 store 怎么造、后台服务此刻的处境怎么问、
+ * 系统时区从哪读、以及"应用最后一次运行到什么时候"。
  *
  * 它从 `@topos/host` 的 `automation/wiring.ts` 拆过来（`design.md` §2 那条"接缝定义
- * vs 装配"）。留在宿主的是**装配本身**：两个探针的 `WeakMap`（键是 `ToposHost`，那是
- * 宿主自己的类型）与 `main.ts` 里的接线。搬过来的是**两个组合根都要的那一半**——
- * 命令行也要造 store、也要答"后台服务在不在"、也要读系统时区。
+ * vs 装配"）。如今桌面运行时由插件自己的 `background-service` 贡献安装探针与停机读数，
+ * Host 不再参与；命令行仍复用 store、状态翻译与系统时区。
  *
  * ## 一、缺省时区由组合根定，且只在这一处读
  *
@@ -24,11 +23,10 @@
  * ## 二、「后台服务在不在」是一个**接缝**，不是一个常量
  *
  * 做法照抄本仓唯一一个把「能力外置」做对了的样板（`preview.seam`）：**定义在这里、
- * 提供方由组合根装、缺省一个都不接、不接的结果是一档明确的降级而不是错误**。
+ * 提供方由插件后台贡献装、缺省一个都不接、不接的结果是一档明确的降级而不是错误**。
  *
- * 桌面宿主装得上（`main.ts` 的 `provideAutomationScheduler(host,
- * automationSchedulerProbeFrom(...))`，调度主循环真的在推进）；命令行那一路今天走的
- * 仍是 `unavailable`，**而那是对的**：那个进程里确实没有后台服务。
+ * 桌面进程加载 Automation 后台贡献时装得上，调度主循环与探针同生共死；命令行那一路
+ * 今天走的仍是 `unavailable`，**而那是对的**：那个进程里确实没有后台服务。
  *
  * **不走 `registry.services`**：那张表的键是 core 的十个能力接缝，唯一真相在
  * `composition/seams.ts`，为一个能力块自己的东西往里塞第十一个键会让那份清单开始
@@ -38,11 +36,13 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type { ProcessContext } from '@topos/core';
-import { daemonHeartbeatPath, parseHeartbeat } from '@topos/core/health';
+import { daemonHeartbeatPath, parseHeartbeat, type HealthVerdict } from '@topos/core/health';
 
 import { automationRunsDirSegments, type AutomationRunRecord } from '../types.js';
 
 import { createAutomationStore, type AutomationStore } from './store.js';
+import { automationHealthVerdictOf, automationSchedulerStatusOf } from './health.js';
+import type { SchedulerProgressReading } from './scheduler-progress.js';
 import { createFileAutomationMutationCoordinator } from './task-mutation-coordinator.js';
 
 /**
@@ -74,7 +74,7 @@ export interface AutomationSchedulerStatus {
   readonly detail: string;
 }
 
-/** 问一次后台服务。**由组合根提供**；没有提供方是正常形态，不是缺失。 */
+/** 问一次后台服务。由 Automation 后台贡献提供；没有提供方是正常形态，不是缺失。 */
 export type AutomationSchedulerProbe = () =>
   AutomationSchedulerStatus | Promise<AutomationSchedulerStatus>;
 
@@ -108,11 +108,10 @@ const SCHEDULER_ABSENT: AutomationSchedulerStatus = {
 /**
  * 探针答不上来时的那一档。三段式：发生了什么 / 为什么 / 下一步。
  *
- * **这一句只有这一份，宿主的 `health/probe.ts` 读的就是这个常量。** 从前那边另抄了
- * 一份，前半句逐字相同、后半句已经分叉（这边写「请重启应用」，那边写「请退出并重新
- * 打开应用」），而 `probe.ts` 自己的注释说这两处是"同一件事的两层保险"——同一件事在
- * 屏幕上有两种说法，用户读到哪一种取决于是哪一层先答不上来，没有任何一处说得出
- * 为什么。抄两份的东西不会被改两份（与 `errors.ts` 的 `failWorkspace` 同一条裁决）。
+ * **这一句只有这一份。** 从前宿主另抄了一份，前半句逐字相同、后半句已经分叉（这边写
+ * 「请重启应用」，那边写「请退出并重新打开应用」）——同一件事在屏幕上有两种说法，
+ * 用户读到哪一种取决于是哪一层先答不上来，没有任何一处说得出为什么。如今探针工厂也
+ * 已迁回本插件，内外两层保险都复用下面这个常量对象。
  *
  * ## 后两段不指名任何一种宿主
  *
@@ -170,7 +169,7 @@ export type AutomationProbeErrorSink = (error: unknown) => void;
  * 把探针（或它的缺席）翻成一档状态。**任何岔子都不会翻成 `running`。**
  *
  * `onError` 见 {@link AutomationProbeErrorSink}：探针抛出来的那条原始错误从这里出去，
- * **返回值一个字都不变**（宿主的 `health/probe.ts` 钉的是与这里同一个常量对象）。
+ * **返回值一个字都不变**（插件自己的探针工厂也复用同一个常量对象）。
  */
 export async function resolveSchedulerStatus(
   probe: AutomationSchedulerProbe | undefined,
@@ -185,6 +184,35 @@ export async function resolveSchedulerStatus(
     onError?.(error);
     return SCHEDULER_SILENT;
   }
+}
+
+/**
+ * 把宿主无关的健康判据接成 Automation 自己的调度状态探针。
+ *
+ * 这里拥有四档翻译与异常降级；组合根只负责提供健康读方，不再定义插件领域工厂。
+ */
+export interface AutomationSchedulerProbeOptions {
+  readonly readProcessHealth: () => HealthVerdict;
+  readonly readSchedulerProgress: () => SchedulerProgressReading;
+  readonly now: () => number;
+}
+
+export function automationSchedulerProbeFrom(
+  options: AutomationSchedulerProbeOptions,
+): AutomationSchedulerProbe {
+  return () => {
+    try {
+      return automationSchedulerStatusOf(
+        automationHealthVerdictOf(
+          options.readProcessHealth(),
+          options.readSchedulerProgress(),
+          options.now(),
+        ),
+      );
+    } catch {
+      return SCHEDULER_SILENT;
+    }
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -202,7 +230,7 @@ export interface AutomationDowntime {
 }
 
 /**
- * 取一次这个读数。**由组合根提供；没有提供方是正常形态，不是缺失。**
+ * 取一次这个读数。由 Automation 后台贡献提供；没有提供方是正常形态，不是缺失。
  *
  * 形状与 `AutomationSchedulerProbe` 一致，理由也一致（`preview.seam` 的样板）：
  * 定义在这里、提供方由组合根装、缺省一个都不接、不接的结果是**那一格整个缺席**
