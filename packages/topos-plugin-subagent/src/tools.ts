@@ -6,8 +6,9 @@
  * 上下文，不必重述背景"——一件永远失败的工具摆在工具表里，比没有这件工具更贵。
  * `subagent_start` 的 `mode` 入参跟着一起删：两个取值走不到不同的地方。
  *
- * **判据只有一条——输入输出比超过十比一才值得。** 这句话必须写进工具描述里让模型看见：
- * 为并行而并行不划算，子代理没有主上下文，方向做错的返工比省下的时间更贵。
+ * **何时派的判据只在 `prompts/66-subagent.md` 里说一遍。** 工具描述只写它是什么、
+ * 参数是什么：同一条规则在节里与描述里各说一遍，两处迟早分叉（从前描述里写的是
+ * 「输入输出比超过十比一才值得」，而节里写的是「任一条件即派」）。
  *
  * 一处必须显式处理的硬约束：**工作项树的根层恒为串行**（`work/tree.ts` 的不变量，
  * 且刻意没有开关）。于是两个根级子代理不能同时在飞。要并发就必须先有一个
@@ -141,9 +142,7 @@ const START_SCHEMA: ToolInputSchema = {
   properties: {
     expert: { description: '专家名。决定它的工具面、提示词与文件效果模式。', type: 'string' },
     [SUBAGENT_RETRY_OF_FIELD]: {
-      description:
-        '这次是哪一个失败子代理的重发，填它的标识。原项会被改成已取消并注明由谁接手，' +
-        '不再以失败状态留在树上。同一件事最多重发两次。',
+      description: '这次是哪一个失败子代理的重发，填它的标识。原项会被改成已取消并注明由谁接手。',
       type: 'string',
     },
     task: {
@@ -358,10 +357,9 @@ async function retryAttemptOf(work: WorkStore, targetId: string): Promise<RetryA
     return { problem: `工作项 ${targetId} 不是一条子代理记录，重发无从谈起` };
   }
   if (!isTerminalStatus(target.status)) {
+    // 出路只写真有的那件工具：没有中断子代理的工具，写了模型会去找。
     return {
-      problem:
-        `子代理 ${targetId} 还没收尾（当前 ${target.status}）；` +
-        '这不是重发，是重复派人——先等它回来，或者先把它中断掉',
+      problem: `子代理 ${targetId} 还没收尾（当前 ${target.status}）；先用 subagent_wait 等它回来`,
     };
   }
   if (target.status === 'done') {
@@ -371,8 +369,8 @@ async function retryAttemptOf(work: WorkStore, targetId: string): Promise<RetryA
   if (already >= MAX_SUBAGENT_RETRIES) {
     return {
       problem:
-        `这件事已经重发过 ${already} 次（上限 ${MAX_SUBAGENT_RETRIES} 次），不再自动重发。` +
-        '把已经失败了几次、各次的失败原因、以及你判断的症结说给用户听，让他决定下一步',
+        `这件事已经重发过 ${already} 次（上限 ${MAX_SUBAGENT_RETRIES} 次），不再自动重发；` +
+        '把各次失败的原因与你判断的症结说给用户听，由他决定下一步',
     };
   }
   return { attempt: target };
@@ -467,9 +465,7 @@ const EXPERTS_SCHEMA: ToolInputSchema = { properties: {}, required: [], type: 'o
  */
 function expertsTool(options: SubagentToolsOptions): Tool {
   return {
-    description:
-      '列出可派的专家：名字 + 各自的适用时机。**派之前先查这一份**——' +
-      '系统提示词里没有这份名单，而 expert 必须逐字照抄清单里的名字。',
+    description: '列出可派的专家：名字与各自的适用时机。expert 必须逐字照抄清单里的名字。',
     inputSchema: EXPERTS_SCHEMA,
     kind: 'read',
     name: 'subagent_experts',
@@ -664,24 +660,29 @@ async function dispatchRefusal(
   if (answer.outcome === 'answered' && answer.choiceId === SUBAGENT_DISPATCH_CHOICES.yes) {
     return undefined;
   }
+  // 回执只写发生了什么与下一步调什么；「不要换个说法重发」那条规则在 `67-subagent-ask.md` 里。
   const reason = reasonOfAnswer(answer);
-  const head = '用户没有同意派出这个子代理。这是一个正常结局：换个说法再问一次不会改变它。';
   return toolFailure(
     'command-failed',
     reason === ''
-      ? `${head}他没有说明要改什么：把你打算交给它的任务说明原样讲给用户听，` +
-          '问清楚哪里不对，再决定要不要重派。'
-      : `${head}用户的说明：${reason}\n先按这句话改写任务说明，再决定要不要重派。`,
+      ? '用户没有同意派出这个子代理，也没有说明要改什么。把你打算交给它的任务说明讲给用户听，问清楚哪里不对。'
+      : `用户没有同意派出这个子代理。用户的说明：${reason}\n按这句话改写任务说明后再决定是否重派。`,
   );
+}
+
+/**
+ * `subagent_start` 的描述。**确认闸那半句只在真有 `ask` 时追加**：对一个没人会来确认的
+ * 部署说「用户会当场确认」，模型会等一个不会来的人。判据与 `dispatchRefusal` 读同一个字段。
+ */
+function startDescription(options: SubagentToolsOptions): string {
+  const base =
+    '起一个子代理去做一件用一段任务说明就能讲清的事。它看不到你的上下文，task 是它唯一的输入。';
+  return options.ask === undefined ? base : `${base}派发前用户会当场确认；不同意时本次调用失败。`;
 }
 
 function startTool(options: SubagentToolsOptions): Tool {
   return {
-    description:
-      '起一个子代理去做一件"产生大量内容但结论很短"的事（调研、遍历、核对）。' +
-      '**输入输出比超过十比一才值得**：它看不到你的上下文，方向做错的返工比省下的时间更贵。' +
-      '**派发可能需要用户当场确认**；他不同意时本次调用即失败，那是正常结局——' +
-      '不要换个说法重试，先按他给的理由改写 task。',
+    description: startDescription(options),
     inputSchema: START_SCHEMA,
     kind: 'other',
     name: SUBAGENT_START_TOOL,
@@ -767,9 +768,7 @@ function startTool(options: SubagentToolsOptions): Tool {
                   ? ''
                   : `这是 ${retryOf} 的重发，原项已改为已取消并注明由它接手。${note ?? ''}`
               }` +
-              '它的报告完成后会自己出现在你的上下文里。**手头还有别的活就先做别的；' +
-              '没有别的活就调用 `subagent_wait` 等它回来**——不等就收尾的话，' +
-              '这一轮会在它说话之前结束，而用户拿到的是一个没有结论的答复。',
+              '报告完成后会出现在你的上下文里；没有别的事可做时调用 subagent_wait。',
           };
         });
       } catch (error) {
@@ -817,9 +816,7 @@ async function unknownIdProblem(
  */
 function waitTool(options: SubagentToolsOptions): Tool {
   return {
-    description:
-      '等派出去的子代理回来。**派完之后没有别的活就调用它**——不等就收尾的话，' +
-      '这一轮会在专家说话之前结束。它的结论会在下一步开头出现在你的上下文里。',
+    description: '等派出去的子代理回来。它们的结论在下一步开头进入你的上下文。',
     inputSchema: WAIT_SCHEMA,
     kind: 'other',
     name: 'subagent_wait',
