@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   font-family:
     Inter,
     ui-sans-serif,
@@ -15,6 +15,13 @@
   --tone-slate: 215 14% 46%;
   --tone-blue: 211 100% 44%;
   --tone-amber: 35 92% 42%;
+  --tone-green: 145 63% 32%;
+  --danger: 3 79% 52%;
+  --radius-card: 14px;
+  --card-padding: 16px;
+  --card-padding-compact: 12px;
+  --card-hover-border: hsl(var(--tone-blue) / 0.6);
+  --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
   --hover-bg: hsl(var(--foreground) / 0.055);
   --active-bg: hsl(var(--foreground) / 0.09);
   --focus-ring: 0 0 0 2px hsl(211 100% 44% / 0.45);
@@ -36,17 +43,24 @@
   --z-overlay: 1000;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: 240 6% 9%;
-    --foreground: 240 6% 96%;
-    --card: 240 5% 13%;
-    --border: 240 5% 24%;
-    --subtle: 240 5% 65%;
-    --tone-slate: 215 15% 68%;
-    --hover-bg: hsl(var(--foreground) / 0.08);
-    --active-bg: hsl(var(--foreground) / 0.13);
-  }
+/*
+ * 明暗由平台说了算（`appearance.tokens` → `data-scheme`），**不跟系统媒体查询**：
+ * 用户可以在系统暗色下把应用设成亮色。本页跑在隔离 iframe 里，若按系统偏好取暗色，
+ * 诊断区会在亮色应用里画出一整块黑底。嵌入模式下 `:root` 规则由构建工具剔除，
+ * 配色沿用宿主的 token，这一段不参与。
+ */
+:root[data-scheme='dark'] {
+  color-scheme: dark;
+  --background: 240 6% 9%;
+  --foreground: 240 6% 96%;
+  --card: 240 5% 13%;
+  --border: 240 5% 24%;
+  --subtle: 240 5% 65%;
+  --tone-slate: 215 15% 68%;
+  --tone-green: 150 55% 58%;
+  --danger: 4 80% 66%;
+  --hover-bg: hsl(var(--foreground) / 0.08);
+  --active-bg: hsl(var(--foreground) / 0.13);
 }
 
 html,
