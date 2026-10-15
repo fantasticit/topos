@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>S1 技能页（亮）</title><link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css"><style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:hsl(var(--background));color:hsl(var(--foreground));font:13px/1.5 var(--font);}
+.ic{flex:none;vertical-align:-2px}
+.frame{display:flex;min-height:100vh}
+.side{width:196px;flex:none;padding:16px 10px;border-right:1px solid hsl(var(--border));background:hsl(var(--card));color:hsl(var(--subtle));font-size:13px}
+.side i{display:block;height:28px;border-radius:8px;margin-bottom:6px;background:var(--hover-bg)}
+.side i.on{background:hsl(var(--foreground)/.08)}
+.main{flex:1;min-width:0;padding:var(--space-page-title-block) var(--space-page-inline) 32px}
+.host{display:flex;gap:22px;border-bottom:1px solid hsl(var(--border));margin-bottom:var(--space-tab-body,16px);font-size:14px;color:hsl(var(--subtle))}
+.host span{padding:0 2px 10px;margin-bottom:-1px;border-bottom:2px solid transparent}
+.host .on{color:hsl(var(--foreground));font-weight:600;border-color:hsl(var(--foreground))}
+.host-note{margin-left:auto;font-size:11px;padding-bottom:10px}
+.tool{display:flex;align-items:center;gap:10px;margin-bottom:var(--space-tab-body,16px)}
+.search{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border:1px solid hsl(var(--border));border-radius:var(--radius-control);background:hsl(var(--card));color:hsl(var(--subtle))}
+.btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:var(--radius-control);border:1px solid hsl(var(--border));background:hsl(var(--card));color:hsl(var(--foreground));font:inherit;white-space:nowrap}
+.btn.pri{background:hsl(var(--accent));border-color:transparent;color:hsl(var(--background))}
+.btn.dng{color:hsl(var(--danger));border-color:hsl(var(--danger)/.5)}
+.sel{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border:1px solid hsl(var(--border));border-radius:var(--radius-control);background:hsl(var(--card))}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 var(--space-tab-body,16px);padding-bottom:2px}
+.tab{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:var(--radius-pill);border:1px solid transparent;color:hsl(var(--subtle));background:var(--hover-bg)}
+.tab em{font-style:normal;font-size:12px;opacity:.85}
+.tab.on{background:hsl(var(--foreground));color:hsl(var(--background));font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.card{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;align-items:center;padding:14px 14px 14px 14px;border:1px solid hsl(var(--border));border-radius:var(--radius-card);background:hsl(var(--card))}
+.card.is-hover{background:linear-gradient(var(--hover-bg),var(--hover-bg)),hsl(var(--card))}
+.card.is-focus{outline:var(--focus-ring);outline-offset:2px}
+.av{width:48px;height:48px;border-radius:13px;display:grid;place-items:center;font-size:20px;font-weight:650;background:hsl(var(--t)/.16);color:hsl(var(--t))}
+.tx{display:grid;gap:2px;min-width:0}
+.tx b{font-size:14px;line-height:1.4;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ds{color:hsl(var(--subtle));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{display:flex;align-items:center;gap:10px;margin-top:4px;font-size:12px;color:hsl(var(--subtle))}
+.src,.off-tag{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.off-tag{color:hsl(var(--foreground));font-weight:600}
+.card.is-off{border-style:dashed}
+.card.is-off .av{background:var(--hover-bg);color:hsl(var(--subtle))}
+.more{position:absolute;bottom:8px;right:8px;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:hsl(var(--subtle));display:grid;place-items:center;padding:0}
+.card.is-hover .more,.card.is-menu .more{background:var(--hover-bg);color:hsl(var(--foreground))}
+.menu{position:absolute;top:calc(100% - 4px);right:8px;z-index:5;min-width:132px;padding:6px;border-radius:12px;border:1px solid hsl(var(--border));background:hsl(var(--card));box-shadow:var(--shadow-md)}
+.mi{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:8px}
+.mi:first-child{background:var(--hover-bg)}
+.mi.danger{color:hsl(var(--danger))}
+.sep{height:1px;margin:4px 6px;background:hsl(var(--border))}
+.cap{margin:0 0 10px;font-size:12px;color:hsl(var(--subtle))}
+.cap b{color:hsl(var(--foreground))}
+.scrim{position:absolute;inset:0;background:hsl(var(--foreground)/.38)}
+.dlg{position:relative;width:min(100%,440px);padding:22px 24px 18px;border-radius:var(--radius-modal);background:hsl(var(--card));border:1px solid hsl(var(--border));box-shadow:var(--shadow-lg)}
+.dlg h3{margin:0 0 8px;font-size:16px}
+.dlg p{margin:0 0 8px;color:hsl(var(--subtle))}
+.dlg .foot{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+.dlg .foot .l{margin-right:auto}
+.dlg .hd{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.dlg .body{padding:12px 14px;border-radius:12px;background:var(--hover-bg);color:hsl(var(--subtle));margin-bottom:6px}
+.wrap{position:relative;padding:28px;min-height:100vh}
+.row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.row>div{position:relative}
+.stage{position:relative;padding:24px;border-radius:16px;border:1px solid hsl(var(--border));background:hsl(var(--background))}
+.arrow{align-self:center;color:hsl(var(--subtle));font-size:22px}
+.frame3{width:300px}
+.frame3 h4{margin:0 0 4px;font-size:13px}
+.frame3 .m{font-size:12px;color:hsl(var(--subtle));margin:0 0 10px}
+.note{margin-top:18px;padding:12px 14px;border-radius:12px;border:1px solid hsl(var(--border));background:hsl(var(--card));font-size:12px;color:hsl(var(--subtle))}
+.note b{color:hsl(var(--foreground))}
+</style></head><body><div class="frame"><aside class="side"><i></i><i></i><i class="on"></i><i></i><i></i></aside>
+<div class="main"><div class="host"><span>插件</span><span class="on">技能</span><span>连接器</span><span>MCP</span><span class="host-note">宿主外壳（示意，不在本次范围）</span></div>
+<div class="tool"><div class="search"><svg class="ic" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>搜索技能名称或说明</div><span class="btn pri"><svg class="ic" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>安装技能</span></div><nav class="tabs" role="tablist" aria-label="技能分类"><span class="tab on" role="tab" aria-selected="true">全部<em>10</em></span><span class="tab" role="tab" aria-selected="false">内置<em>8</em></span><span class="tab" role="tab" aria-selected="false">用户级<em>2</em></span><span class="tab" role="tab" aria-selected="false">已停用<em>2</em></span></nav>
+<section class="grid" role="list" aria-label="技能目录"><article class="card   " role="listitem">
+  <div class="av" style="--t:var(--tone-blue)" aria-hidden="true">C</div>
+  <div class="tx"><b>create-topos-plugin</b><span class="ds">按插件规范创建、校验并打包一个新的插件。</span>
+    <span class="meta"><span class="src"><svg class="ic" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>内置</span></span></div>
+  <button class="more" aria-label="更多操作：create-topos-plugin"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg></button>
+  
+</article><article class="card  is-hover " role="listitem">
+  <div class="av" style="--t:var(--tone-violet)" aria-hidden="true">H</div>
+  <div class="tx"><b>humanizer</b><span class="ds">改写文本，去掉明显的机器生成痕迹，使行文更自然。</span>
+    <span class="meta"><span class="src"><svg class="ic" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>内置</span></span></div>
+  <button class="more" aria-label="更多操作：humanizer"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg></button>
+  
+</article><article class="card   " role="listitem">
+  <div class="av" style="--t:var(--tone-teal)" aria-hidden="true">M</div>
+  <div class="tx"><b>minimax-docx</b><span class="ds">创建、读取与编辑 Word 文档，保留样式与批注。</span>
+    <span class="meta"><span class="src"><svg class="ic" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>内置</span></span></div>
+  <button class="more" aria-label="更多操作：minimax-docx"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg></button>
+  
+</article><article class="card is-off  " role="listitem">
+  <div class="av" style="--t:var(--tone-amber)" aria-hidden="true">M</div>
+  <div class="tx"><b>minimax-pdf</b><span class="ds">读取、合并、拆分与填写 PDF 文件。</span>
+    <span class="meta"><span class="src"><svg class="ic" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>内置</span><span class="off-tag"><svg class="ic" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.800"/><path d="M3.900 12.100L12.100 3.900"/></svg>已停用</span></span></div>
+  <button class="more" aria-label="更多操作：minimax-pdf"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg></button>
+  
+</article><article class="card   " role="listitem">
+  <div class="av" style="--t:var(--tone-green)" aria-hidden="true">M</div>
+  <div class="tx"><b>minimax-xlsx</b><span class="ds">创建、分析、编辑与校验 Excel 和 CSV 表格。</span>
+    <span class="meta"><span class="src"><svg class="ic" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>内置</span></span></div>
+  <button class="more" aria-label="更多操作：minimax-xlsx"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg></button>
+  
+</article><article class="card   " role="listitem">
+  <div class="av" style="--t:var(--tone-rose)" aria-hidden="true">M</div>
+  <div class="tx"><b>multi-search-engine</b><span class="ds">同时调用多个搜索引擎，支持高级检索语法与时间筛选。</span>
+    <span class="meta"><span class="src"><svg class="ic" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>内置</span></span></div>
+  <button class="more" aria-label="更多操作：multi-search-engine"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg></button>
+  
+</article><article class="card   " role="listitem">
+  <div class="av" style="--t:var(--tone-cyan)" aria-hidden="true">W</div>
+  <div class="tx"><b>web-access</b><span class="ds">处理全部联网操作：搜索、网页抓取与登录后的页面操作。</span>
+    <span class="meta"><span class="src"><svg class="ic" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>内置</span></span></div>
+  <button class="more" aria-label="更多操作：web-access"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg></button>
+  
+</article><article class="card is-off  " role="listitem">
+  <div class="av" style="--t:var(--tone-indigo)" aria-hidden="true">W</div>
+  <div class="tx"><b>web-scraper</b><span class="ds">多策略抓取网页正文，自动去除导航与广告等无关内容。</span>
+    <span class="meta"><span class="src"><svg class="ic" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>内置</span><span class="off-tag"><svg class="ic" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.800"/><path d="M3.900 12.100L12.100 3.900"/></svg>已停用</span></span></div>
+  <button class="more" aria-label="更多操作：web-scraper"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg></button>
+  
+</article><article class="card   " role="listitem">
+  <div class="av" style="--t:var(--tone-violet)" aria-hidden="true">R</div>
+  <div class="tx"><b>release-notes</b><span class="ds">按团队模板整理版本发布说明，并附上变更分类。</span>
+    <span class="meta"><span class="src"><svg class="ic" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.2" r="2.6"/><path d="M3 14c0-3 2.2-4.6 5-4.6s5 1.600 5 4.600"/></svg>用户级</span></span></div>
+  <button class="more" aria-label="更多操作：release-notes"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg></button>
+  
+</article><article class="card   " role="listitem">
+  <div class="av" style="--t:var(--tone-teal)" aria-hidden="true">W</div>
+  <div class="tx"><b>weekly-report</b><span class="ds">汇总本周工作项与对话，生成面向管理层的周报草稿。</span>
+    <span class="meta"><span class="src"><svg class="ic" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.2" r="2.6"/><path d="M3 14c0-3 2.2-4.6 5-4.6s5 1.600 5 4.600"/></svg>用户级</span></span></div>
+  <button class="more" aria-label="更多操作：weekly-report"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg></button>
+  
+</article></section></div></div></body></html>
