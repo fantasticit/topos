@@ -70,7 +70,8 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 ## 4. MCP 按需加载（`@topos/plugin-mcp`；design §2.3 网关形态）
 
 - [x] 4.1 `McpServerConfig.toolLoading`（缺省 `deferred`）：类型、`config.ts` 读取、`draft.ts` /
-      `manage.ts` / `import.ts` / `cli-command.ts` / `redact.ts` / 界面命令与类型贯穿；界面保存
+      `manage.ts` / `cli-command.ts`（`--tool-loading`）/ `redact.ts` / 界面命令与类型贯穿；
+      `import.ts` 无需改动（外部 `mcpServers` 格式没有这一格，导入项按缺省读）；界面保存
       不带该格时保留原值
 - [x] 4.2 `runtime.ts`：deferred 服务器在 `selectionOf` / `reconciliationOf` 里只出网关工具
       `mcp_<serverId>`；网关归属登记到服务器；`firstCollision` 覆盖网关名
@@ -83,9 +84,15 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
       MCP 侧提供名字→网关的解析），有用例
 - [x] 4.6 用例：缺省 deferred；`eager` 回到每件一个；网关描述含全部名字且体量 ≪ 全文；
       describe / call / 拒绝；审批映射；验收包 `mcp-derived-runtime-wire` 等按新形态改判据
-- [x] 4.7 变异检验：网关不登记归属 → 审批用例红；`call` 不经内部 `Tool` → 脱敏用例红
+- [x] 4.7 变异检验（实测记录）：网关不登记归属 → `gateway.test.ts` 的归属断言红 1
+      （`serverIdForTool` / `approvalForTool`；`boundary.test.ts` 用的是假运行时，不受影响，
+      因此另加了一条真运行时 + `mcpBoundaryGuard` 的组合用例守 call 要审批 / describe 放行）；
+      `call` 不经内部 `Tool` 直接调 `session.callTool` → 「与直接调用逐字相同且已脱敏」红 1；
+      网关不声明 `whitelistAliases` → 验收包 `mcp-derived-runtime-wire` 红 1；探测改回按工具表
+      名字判 → `preparation.test.ts` 新用例红 1
 - [ ] 4.8 界面「工具加载」一格：先出 UX 初稿写进本 change，再实现（另起）
-- [x] 4.9 验收：用报告那份 Notion 配置（49 件）实测每步工具定义字符数，写进「验收记录」
+- [x] 4.9 验收：用报告那份 Notion 配置（49 件）实测每步工具定义字符数，写进「验收记录」；
+      脚本 `assets/mcp-tool-budget.mjs`（先构建 `@topos/plugin-mcp` 的 dist 再在仓库根运行）
 
 ### 4 的实现裁决（与 design §2.3 文字不同之处）
 
@@ -142,10 +149,10 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 （待填：日期、系统提示词字符数、步数、时长、搜索与识图耗时）
 
 - **2026-10-15，MCP 按需加载（4.9）**：报告里那台 Notion 服务器不在本机，用同形状的假服务器
-  复现——49 件工具、每件描述 4,096 字符、三个入参的 schema（脚本见本 change 的实现回报）。
-  工具定义按 `{name, description, input_schema}` 序列化后的总量：**eager 216,041 字符
-  （UTF-8 618,087 字节），deferred 1,186 字符（1,380 字节）**，即一台服务器从 21.6 万字符降到
-  1.2 千字符；描述本身 4,109 → 671 字符（49 行名字索引 + 一句用法）。design §五「工具定义
+  复现——49 件工具、每件描述 4,096 字符、三个入参的 schema（脚本 `assets/mcp-tool-budget.mjs`，可复跑）。
+  工具定义按 `{name, description, input_schema}` 序列化后的总量：**eager 215,992 字符
+  （UTF-8 618,626 字节），deferred 1,186 字符（1,380 字节）**，即一台服务器从 21.6 万字符降到
+  1.2 千字符；描述本身 4,108 → 671 字符（49 行名字索引 + 一句用法）。design §五「工具定义
   ≤ 5 万字符」这一项在 Notion 那一格上已经满足，其余四项待 7.1 重跑。
 
 ## 已知口子
@@ -169,3 +176,7 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 - **`web_search` 界面卡片没做**：首轮走通用工具结果渲染。
 - **MCP 延迟加载的入口工具本身也占工具表**：服务器很多时仍有体量；按服务器分组折叠是
   后续工作。
+- **白名单别名把「一件工具」放宽成「整台服务器」**：专家只写 `mcp__notes__search`，拿到的是
+  入口 `mcp_notes`，而入口的 `call` 能调该服务器的全部工具。这是 design §2.3 接受的裁决
+  （否则专家手里一件 MCP 工具都没有），但要登记。收窄方向：`expertScoped` 把命中的别名交给
+  入口，入口按命中集合裁掉索引与 `call`（`Tool` 需要一个「按白名单实例化」的口子，今天没有）。

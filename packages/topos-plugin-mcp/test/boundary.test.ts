@@ -76,6 +76,23 @@ describe('按需加载入口工具的审批边界', () => {
     });
   });
 
+  it('call 带着冻结出的远程工具目标时，审批卡上写的是远程工具真名，不是入口名', () => {
+    expect(
+      guard({
+        callId: 'c4',
+        toolName: gateway.name,
+        input: { action: 'call', tool: 'a' },
+        target: {
+          kind: 'external-tool',
+          provider: 'mcp',
+          service: 'remote',
+          tool: 'mcp__remote__a',
+          configDigest: 'd'.repeat(64),
+        },
+      }),
+    ).toMatchObject({ kind: 'host.tool', tool: 'mcp__remote__a' });
+  });
+
   it('非入口工具不因入参里带 action=describe 而放行', () => {
     const direct = mcpTool();
     const directGuard = mcpBoundaryGuard(runtime(direct, 'ask'), [direct]);

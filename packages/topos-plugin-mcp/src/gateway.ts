@@ -3,6 +3,7 @@ import { toolFailure } from '@topos/core/extension';
 
 import type { McpRedactor } from './redaction.js';
 import { stableJson } from './result.js';
+import { exposedToolName } from './tool-name.js';
 import type { McpServerConfig } from './types.js';
 import { mcpApprovalMatcher } from './workspace-approval.js';
 
@@ -70,7 +71,13 @@ export function mcpGatewayTool(options: McpGatewayOptions): Tool {
     typeof raw === 'string' ? byName.get(raw) : undefined;
   return {
     name: mcpGatewayToolName(server.id),
-    uiPresentation: { title: `MCP · ${server.id}`, tone: 'indigo', icon: 'plug' },
+    uiPresentation: {
+      title: `MCP · ${server.id}`,
+      tone: 'indigo',
+      icon: 'plug',
+      // 转录卡片一行摘要：call 显示远程工具名，describe 显示动作名。
+      summary: { from: 'input', fields: ['tool', 'action'] },
+    },
     description: redactor.text(descriptionOf(server.name, names)),
     inputSchema: GATEWAY_INPUT_SCHEMA,
     // 专家白名单里写的是各件工具的名字（`mcp__<id>__<tool>`）；点到任何一件即放行入口。
@@ -78,10 +85,16 @@ export function mcpGatewayTool(options: McpGatewayOptions): Tool {
     security: {
       effect: 'external',
       target: (input) => {
-        const member = memberOf(recordOf(input)?.tool);
-        return member === undefined
-          ? mcpApprovalMatcher(server)
-          : mcpApprovalMatcher(server, member.tool.name);
+        const tool = recordOf(input)?.tool;
+        const member = memberOf(tool);
+        if (member !== undefined) {
+          return mcpApprovalMatcher(server, member.tool.name);
+        }
+        // 点到不存在的名字也按那个名字落目标：用户若为这次必然失败的调用选「始终允许」，
+        // 留下的是一条匹配不上任何真实调用的规则，而不是整台服务器的放行。
+        return typeof tool === 'string'
+          ? mcpApprovalMatcher(server, exposedToolName(server.id, tool))
+          : mcpApprovalMatcher(server);
       },
     },
     async execute(input, context): Promise<ToolResult> {

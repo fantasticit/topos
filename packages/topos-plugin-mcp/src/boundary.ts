@@ -38,13 +38,26 @@ export function mcpBoundaryGuard(
     if (entry !== undefined && asksApproval(entry, subject, workspaceAllowedServerIds)) {
       return {
         kind: 'host.tool',
-        tool: subject.toolName,
+        tool: presentedToolNameOf(entry, subject),
         scope: 'mcp',
         ...(entry.address === undefined ? {} : { address: entry.address }),
       };
     }
     return fallback?.(subject);
   };
+}
+
+/**
+ * 审批卡上写哪件工具。入口工具的 `call` 真正调的是那件远程工具，写入口名 `mcp_<id>` 用户
+ * 看不出调的是什么；`security.target` 已按 `input.tool` 冻结出 `mcp__<id>__<tool>`，这里照它写。
+ * 只影响呈现：匹配器由 `subject.target` 生成，不取这一格。
+ */
+function presentedToolNameOf(entry: OwnedTool, subject: ApprovalSubject): string {
+  const target = subject.target;
+  if (entry.gateway && target?.kind === 'external-tool' && target.tool !== undefined) {
+    return target.tool;
+  }
+  return subject.toolName;
 }
 
 /**

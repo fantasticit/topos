@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { BlobLocator, Tool, ToolContext } from '@topos/core';
+import { toolSubjectOf } from '@topos/core/protocol';
 import type { Tool as RemoteTool } from '@modelcontextprotocol/client';
 
+import { mcpBoundaryGuard } from '@/boundary';
 import { isMcpGatewayDescribe, mcpGatewayToolName } from '@/gateway';
 import { openMcpRuntime, type McpRuntime } from '@/runtime';
 import type { McpClientSession } from '@/sdk-client';
@@ -241,9 +243,11 @@ describe('按需加载：一台服务器折成一件入口工具', () => {
     expect(target({ action: 'describe', tools: ['tool_0'] }, toolContext())).toEqual(
       mcpApprovalMatcher(SERVER),
     );
+    // 不存在的名字也按那个名字落目标，不退成服务器级：避免「始终允许」放行整台服务器。
     expect(target({ action: 'call', tool: 'tool_9' }, toolContext())).toEqual(
-      mcpApprovalMatcher(SERVER),
+      mcpApprovalMatcher(SERVER, 'mcp__notes__tool_9'),
     );
+    expect(target({ action: 'call', tool: 42 }, toolContext())).toEqual(mcpApprovalMatcher(SERVER));
     await runtime.close();
   });
 
@@ -257,6 +261,46 @@ describe('按需加载：一台服务器折成一件入口工具', () => {
     expect(duplicated.tools).toEqual([]);
     expect(duplicated.diagnostics).toMatchObject([{ serverId: 'notes', phase: 'collision' }]);
     await Promise.all([reserved.close(), duplicated.close()]);
+  });
+
+  it('真造出来的入口经审批边界：call 要审批且卡上写远程工具真名，describe 放行', async () => {
+    const runtime = await runtimeOf(SERVER, remoteTools(1));
+    const gateway = onlyTool(runtime);
+    const guard = mcpBoundaryGuard(runtime, runtime.tools);
+    const callInput = { action: 'call', tool: 'tool_0', arguments: { query: 'x' } };
+
+    expect(
+      guard({
+        callId: 'c1',
+        toolName: gateway.name,
+        input: callInput,
+        target: gateway.security?.target?.(callInput, toolContext()),
+      }),
+    ).toEqual({
+      kind: 'host.tool',
+      tool: 'mcp__notes__tool_0',
+      scope: 'mcp',
+      address: '本地进程 · server',
+    });
+    expect(
+      guard({
+        callId: 'c2',
+        toolName: gateway.name,
+        input: { action: 'describe', tools: ['tool_0'] },
+        target: mcpApprovalMatcher(SERVER),
+      }),
+    ).toBeUndefined();
+    await runtime.close();
+  });
+
+  it('转录摘要从入参挑远程工具名，其次动作名', async () => {
+    const runtime = await runtimeOf(SERVER, remoteTools(1));
+    const summary = onlyTool(runtime).uiPresentation?.summary;
+
+    expect(summary).toBeDefined();
+    expect(toolSubjectOf(summary!, { action: 'call', tool: 'tool_0' })).toBe('tool_0');
+    expect(toolSubjectOf(summary!, { action: 'describe', tools: ['tool_0'] })).toBe('describe');
+    await runtime.close();
   });
 
   it('isMcpGatewayDescribe 只认对象上的 action=describe', () => {
