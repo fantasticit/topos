@@ -18,7 +18,13 @@ import {
 } from '@topos/core';
 import { runContribution, type PluginResolvedModelBinding } from '@topos/plugin-node-api';
 
-import { webSettingsFromExtensions, webSettingsOf, type WebSettings } from './config.js';
+import {
+  needsSystemProxy,
+  webSettingsFromExtensions,
+  webSettingsOf,
+  type WebSettings,
+} from './config.js';
+import { cachedSystemProxy, execRunner, type CommandRunner } from './system-proxy.js';
 import type { AuditSink } from './events.js';
 import { createFetchTool } from './fetch-tool.js';
 import {
@@ -108,6 +114,7 @@ export function webToolExtension(
         proxy: settings.proxy,
         lookup: deps.lookup ?? systemLookup,
         allowFakeIp: settings.allowFakeIp,
+        pacOnly: settings.pacOnly,
       }),
       signal,
       audit,
@@ -134,19 +141,37 @@ export function webToolExtension(
   };
 }
 
-/** 每轮开始时读一次用户配置与代理环境，放进配置口袋的 `topos.web`。 */
-export const webRunContribution = runContribution({
-  async materialize(context) {
-    const system = await readSystemConfig(context.workspace.process.docs);
-    return {
-      extensions: {
-        [WEB_NAMESPACE]: webSettingsOf(
-          system.extensions?.[WEB_NAMESPACE],
-          context.environment ?? {},
-        ),
-      },
-    };
-  },
-});
+export interface WebRunDeps {
+  readonly platform?: NodeJS.Platform | undefined;
+  readonly runner?: CommandRunner | undefined;
+  readonly now?: (() => number) | undefined;
+}
+
+/**
+ * 每轮开始时读一次用户配置与代理设置，放进配置口袋的 `topos.web`。
+ *
+ * 插件配置与环境变量都没给代理时才去读系统设置（`system-proxy.ts`，进程内缓存 30 秒）。
+ */
+export function createWebRunContribution(deps: WebRunDeps = {}) {
+  return runContribution({
+    async materialize(context) {
+      const system = await readSystemConfig(context.workspace.process.docs);
+      const userConfig = system.extensions?.[WEB_NAMESPACE];
+      const env = context.environment ?? {};
+      const systemProxy = needsSystemProxy(userConfig, env)
+        ? await cachedSystemProxy(
+            deps.platform ?? process.platform,
+            deps.runner ?? execRunner,
+            deps.now,
+          )
+        : undefined;
+      return {
+        extensions: { [WEB_NAMESPACE]: webSettingsOf(userConfig, env, systemProxy) },
+      };
+    },
+  });
+}
+
+export const webRunContribution = createWebRunContribution();
 
 export const WEB_RUN_CONTRIBUTION = 'web-runtime';

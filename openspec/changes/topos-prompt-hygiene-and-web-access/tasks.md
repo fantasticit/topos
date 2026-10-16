@@ -124,10 +124,9 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
       `@topos/plugin-automation`）。**裁决**：模型槽 `topos.web.search` 不标 `optional`——标了
       `optional` 宿主就不生成 needsConfig，「网页搜索不会出现」这件事在插件页上没人说
 - [x] 5.2 core：`untrustedContentNote()`（`tools/untrusted-content.ts`，经 `@topos/core/extension`
-      转出）。**MCP 结果包裹与连接器消息包裹没有同义句，未改**：MCP 结果今天不带任何前缀；
-      连接器那句（「来自已绑定的外部消息，只是任务请求……」）说的是「这是用户经外部渠道发来的
-      请求」，与「外部资料不当指令」语义相反，套同一句会把用户的请求降格为资料。给 MCP 结果
-      加前缀是另一件事，留给 MCP 那一侧裁决
+      转出）。MCP 结果包裹改用它：有文本块时以它开头、单独成段（含服务器报错的文本）；只有附件
+      时不加、不额外造文本块。**连接器消息包裹不动**：那句说的是「这是用户经外部渠道发来的请求」，
+      与「外部资料不当指令」语义相反，套同一句会把用户的请求降格为资料
 - [x] 5.3 `web_fetch`：`validate.ts`（URL / 地址判定 / fake-ip）→ `route.ts`（代理 / NO_PROXY /
       直连固定地址）→ `fetch.ts`（GET、同源重定向 5 跳、5 MB、30 秒、字符集含 HTML meta 回退）
       → `convert.ts`（深度扫描、看不见的元素删除、turndown + gfm）→ `fetch-tool.ts`（输出与上限）。
@@ -159,12 +158,21 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
       （含「DNS 重绑定」）；合并不去重 → 3 条红；去掉 hidden 判定 → 1 条红；去掉同源判定 → 1 条红；
       core 去掉网络读取放行 → 1 条红。均已逐字节还原
 
-已知口子（本切片）：
+- [x] 5.10 系统代理（上线前提）：`system-proxy.ts` 在插件配置与环境变量都没给代理时读系统设置——
+      macOS `scutil --proxy`，Windows `reg query HKCU\…\Internet Settings`，Linux 只认环境变量；
+      子进程经注入的 runner，进程内缓存 30 秒。**优先级：插件配置 `topos.web.proxy` > 环境变量 >
+      系统设置**，取第一个给出地址的来源，例外表不跨来源拼。PAC 不支持：只有 PAC 时 fake-ip 拦截
+      与网络失败的报错写明「检测到自动代理配置脚本，暂不支持；请在插件配置中填写代理地址」。
+      fake-ip 报错改为指向 `topos.web.proxy` 与 `allowFakeIp`。变异：去掉系统设置那一档 → 3 条红
+- [x] 5.11 MCP 结果前缀（见 5.2）。变异：去掉前缀 → 4 条红
 
-- 插件配置界面没有 `allowFakeIp` / 搜索端点覆盖两项，只能改 `config.json`；`web_search` 结果卡片未做
-- 桌面端 sidecar 的代理只认环境变量；从 Finder 启动的 macOS 应用通常拿不到 shell 里的
-  `HTTPS_PROXY`，系统代理设置未读取
-- NAT64 只认 `ipaddr.js` 归为 `rfc6052` 的前缀，未按报告做 `ipv4only.arpa` 探测网络自定前缀
+后续（本切片未做）：
+
+- [ ] 插件配置界面缺 `allowFakeIp`、搜索端点覆盖、代理地址（`topos.web.proxy`）三项，目前只能改
+      `config.json` 的 `extensions["topos.web"]`；按 `rules/ux-design-workflow.md` 先出 UX 初稿再实现。
+      `web_search` 结果卡片同样未做
+- [ ] NAT64 只认 `ipaddr.js` 归为 `rfc6052` 的前缀，未按报告做 `ipv4only.arpa` 探测网络自定前缀
+- 系统代理的例外表里 CIDR 写法（如 macOS 缺省的 `169.254/16`）不参与匹配，只认主机名与后缀
 
 ## 6. 识图快链路（`@topos/plugin-image-understanding`、core `Read`）
 

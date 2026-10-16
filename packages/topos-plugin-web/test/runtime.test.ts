@@ -99,6 +99,8 @@ describe('每轮设置', () => {
       searchProvider: 'deepseek',
       allowFakeIp: false,
       proxy: { httpProxy: undefined, httpsProxy: 'http://127.0.0.1:7890', noProxy: [] },
+      proxySource: 'env',
+      pacOnly: false,
     });
     expect(webSettingsOf({ fetch: { allowFakeIp: true } }, {}).allowFakeIp).toBe(true);
   });

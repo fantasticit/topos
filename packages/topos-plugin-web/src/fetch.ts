@@ -12,7 +12,7 @@ import { request, type Dispatcher } from 'undici';
 
 import { routeFor, type HostLookup, type ProxySettings, type Route } from './route.js';
 import { WebError } from './types.js';
-import { parseFetchUrl, type AddressClassifier } from './validate.js';
+import { PAC_ONLY_NOTE, parseFetchUrl, type AddressClassifier } from './validate.js';
 
 export const FETCH_TIMEOUT_MS = 30_000;
 export const MAX_FETCH_BYTES = 5 * 1024 * 1024;
@@ -25,6 +25,8 @@ export interface FetchOptions {
   readonly lookup: HostLookup;
   readonly allowFakeIp: boolean;
   readonly classify?: AddressClassifier | undefined;
+  /** 系统只配了自动代理配置脚本：网络失败时把这件事告诉用户。 */
+  readonly pacOnly?: boolean | undefined;
   readonly timeoutMs?: number | undefined;
   readonly maxBytes?: number | undefined;
 }
@@ -178,7 +180,12 @@ async function followRedirects(
   }
 }
 
-function failureOf(error: unknown, upstream: AbortSignal, timedOut: boolean): WebError {
+function failureOf(
+  error: unknown,
+  upstream: AbortSignal,
+  timedOut: boolean,
+  pacOnly: boolean,
+): WebError {
   if (error instanceof WebError) {
     return error;
   }
@@ -189,7 +196,8 @@ function failureOf(error: unknown, upstream: AbortSignal, timedOut: boolean): We
     return new WebError('WEB_ABORTED', '抓取被取消。');
   }
   const message = error instanceof Error ? error.message : String(error);
-  return new WebError('WEB_PROVIDER_ERROR', `网络请求失败（${message}）。稍后重试或换一个地址。`);
+  const next = pacOnly ? PAC_ONLY_NOTE : '稍后重试或换一个地址。';
+  return new WebError('WEB_PROVIDER_ERROR', `网络请求失败（${message}）。${next}`);
 }
 
 /** 抓一个页面。失败一律抛 `WebError`。 */
@@ -211,7 +219,7 @@ export async function fetchPage(
     const { url: finalUrl, response } = await followRedirects({ url, route, signal });
     return await pageOf(finalUrl, response, options, () => timedOut);
   } catch (error) {
-    throw failureOf(error, upstream, timedOut);
+    throw failureOf(error, upstream, timedOut, options.pacOnly === true);
   } finally {
     clearTimeout(timer);
     await route.dispatcher.close().catch(() => undefined);

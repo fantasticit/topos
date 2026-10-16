@@ -95,6 +95,27 @@ export function isIpLiteral(hostname: string): boolean {
   return ipaddr.isValid(hostname);
 }
 
+/** 系统只有自动代理配置脚本时，抓取失败的报错补这一句。 */
+export const PAC_ONLY_NOTE =
+  '检测到自动代理配置脚本，暂不支持；请在插件配置中填写代理地址（topos.web.proxy）。';
+
+/** 判一组地址要用的策略。 */
+export interface DialPolicy {
+  readonly allowFakeIp: boolean;
+  /** 地址判定；缺省 `classifyAddress`（只放行公网单播）。 */
+  readonly classify?: AddressClassifier | undefined;
+  /** 系统只配了自动代理配置脚本（PAC）。 */
+  readonly pacOnly?: boolean | undefined;
+}
+
+function fakeIpMessage(hostname: string, pacOnly: boolean): string {
+  const head = `本机 DNS 把 ${hostname} 解析到代理的 fake-ip 网段（198.18.0.0/15），直连无法抓取。`;
+  return pacOnly
+    ? `${head}${PAC_ONLY_NOTE}`
+    : `${head}没有找到可用的代理设置。请用户在插件配置的 topos.web.proxy 填写代理地址，` +
+        '或在 topos.web.fetch 里开启 allowFakeIp。';
+}
+
 /**
  * 一组解析结果整体判：任一地址被拒即整体拒绝（攻击者控制的域名可以同时给一个公网地址和
  * 一个内网地址，只看第一个等于没判）。
@@ -102,8 +123,7 @@ export function isIpLiteral(hostname: string): boolean {
 export function assertDialable(
   hostname: string,
   addresses: readonly string[],
-  allowFakeIp: boolean,
-  classify: AddressClassifier = classifyAddress,
+  policy: DialPolicy,
 ): void {
   if (addresses.length === 0) {
     throw new WebError(
@@ -111,7 +131,8 @@ export function assertDialable(
       `域名 ${hostname} 没有解析到任何地址。请确认 URL 是否正确。`,
     );
   }
-  const verdicts = addresses.map((address) => classify(address, allowFakeIp));
+  const classify = policy.classify ?? classifyAddress;
+  const verdicts = addresses.map((address) => classify(address, policy.allowFakeIp));
   if (verdicts.includes('blocked')) {
     throw new WebError(
       'WEB_BLOCKED_URL',
@@ -119,11 +140,6 @@ export function assertDialable(
     );
   }
   if (verdicts.includes('fake-ip')) {
-    throw new WebError(
-      'WEB_BLOCKED_URL',
-      `本机 DNS 把 ${hostname} 解析到代理的 fake-ip 网段（198.18.0.0/15），直连无法抓取。` +
-        '请用户为应用设置 HTTPS_PROXY / HTTP_PROXY 让抓取经代理发出，' +
-        '或在用户配置的 topos.web.fetch 里开启 allowFakeIp。',
-    );
+    throw new WebError('WEB_BLOCKED_URL', fakeIpMessage(hostname, policy.pacOnly === true));
   }
 }

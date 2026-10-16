@@ -137,6 +137,7 @@ export interface RouteOptions {
   readonly allowFakeIp: boolean;
   /** 地址判定；缺省 `classifyAddress`（只放行公网单播）。 */
   readonly classify?: AddressClassifier | undefined;
+  readonly pacOnly?: boolean | undefined;
 }
 
 function literalAddress(hostname: string): ResolvedAddress {
@@ -153,7 +154,7 @@ export async function routeFor(url: URL, options: RouteOptions): Promise<Route> 
   const literal = isIpLiteral(hostname);
   const classify = options.classify ?? classifyAddress;
   if (literal && classify(hostname, options.allowFakeIp) !== 'public') {
-    assertDialable(hostname, [hostname], options.allowFakeIp, classify);
+    assertDialable(hostname, [hostname], options);
   }
   const proxy = proxyFor(url, options.proxy);
   if (proxy !== undefined) {
@@ -163,8 +164,7 @@ export async function routeFor(url: URL, options: RouteOptions): Promise<Route> 
   assertDialable(
     hostname,
     addresses.map((one) => one.address),
-    options.allowFakeIp,
-    classify,
+    options,
   );
   return {
     kind: 'direct',

@@ -73,15 +73,19 @@ describe('地址判定', () => {
   });
 
   it('一组地址里有一个被拒就整体拒绝；fake-ip 的报错与内网的报错分得开', () => {
-    expect(codeOf(() => assertDialable('mixed.test', ['8.8.8.8', '10.0.0.1'], false))).toBe(
-      'WEB_BLOCKED_URL',
+    expect(
+      codeOf(() => assertDialable('mixed.test', ['8.8.8.8', '10.0.0.1'], { allowFakeIp: false })),
+    ).toBe('WEB_BLOCKED_URL');
+    expect(
+      codeOf(() => assertDialable('ok.test', ['8.8.8.8'], { allowFakeIp: false })),
+    ).toBeUndefined();
+    expect(codeOf(() => assertDialable('none.test', [], { allowFakeIp: false }))).toBe(
+      'WEB_PROVIDER_ERROR',
     );
-    expect(codeOf(() => assertDialable('ok.test', ['8.8.8.8'], false))).toBeUndefined();
-    expect(codeOf(() => assertDialable('none.test', [], false))).toBe('WEB_PROVIDER_ERROR');
 
     const messageOf = (addresses: string[]): string => {
       try {
-        assertDialable('site.test', addresses, false);
+        assertDialable('site.test', addresses, { allowFakeIp: false });
         return '';
       } catch (error) {
         return (error as Error).message;
