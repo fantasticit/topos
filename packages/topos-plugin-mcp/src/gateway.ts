@@ -100,9 +100,9 @@ export function mcpGatewayTool(options: McpGatewayOptions): Tool {
         if (member !== undefined) {
           return mcpApprovalMatcher(server, member.tool.name);
         }
-        // `precheck` 已把成员表外与缺 tool 的 call 拦在审批之前，走到这里的是 describe。
-        // 兜底仍按那个名字落目标：万一有别的路径拿它去审批，「始终允许」留下的是一条
-        // 匹配不上任何真实调用的规则，而不是整台服务器的放行。
+        // 不是成员：describe 与缺 tool 的 call 落到服务器级，成员表外的名字落到那个名字。
+        // 后者若是被收窄裁掉的那件，目标就是那件真实工具——所以成员表外与缺 tool 的 call
+        // 必须由 `precheck` 拦在审批之前；describe 按只读审批（`effectOf`），不因副作用出卡。
         return typeof tool === 'string'
           ? mcpApprovalMatcher(server, exposedToolName(server.id, tool))
           : mcpApprovalMatcher(server);

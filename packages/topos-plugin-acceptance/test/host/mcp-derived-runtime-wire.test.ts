@@ -369,10 +369,17 @@ describe('MCP 收窄入口经真实审批闸门', () => {
         { kind: 'host.tool', tool: 'mcp__guarded__lookup' },
       ]);
 
-      permissions.length = 0;
-      const refused = await runOnce(config, { action: 'call', tool: 'erase' });
-      expect(permissions).toEqual([]);
-      expect(refused?.isError).toBe(true);
+      // 被裁掉的（服务器给的名字与真名两种写法）、arguments 不是对象的：都不出卡、以失败回灌。
+      for (const input of [
+        { action: 'call', tool: 'erase' },
+        { action: 'call', tool: 'mcp__guarded__erase' },
+        { action: 'call', tool: 'lookup', arguments: 'x' },
+      ]) {
+        permissions.length = 0;
+        const refused = await runOnce(config, input);
+        expect(permissions).toEqual([]);
+        expect(refused?.isError).toBe(true);
+      }
     }
     expect(called).toEqual([]);
     await runtime.close();

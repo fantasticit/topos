@@ -299,6 +299,9 @@ export interface Tool {
    * 给「入参本身就指不到任何可执行目标」的情形用——让这种调用进审批，审批卡上就是一个
    * 不会发生的操作，而用户在卡上选的「始终允许」会留下一条对应那个目标的持久规则。
    * 只做不碰外部的纯校验；执行时 `execute` 仍须自己再判一次。
+   *
+   * **只能返回失败**：返回 `ok: true` 的结果被当作 `undefined`，照常审批与执行——这道口子
+   * 只让调用更早失败，不能让它跳过审批。抛错与 `execute` 抛错同样折成一条失败结果。
    */
   precheck?(input: unknown): ToolResult | undefined;
   execute(input: unknown, context: ToolContext): Promise<ToolResult>;
@@ -311,6 +314,10 @@ export interface ToolSecurityDeclaration {
    * 裁决（只读模式的写入拦截同此）。给「同一件工具里有的动作只读本地数据、有的动作碰外部」
    * 的形态用——让只读的那一类也按声明的最重副作用审批，卡上会是一个不碰外部的操作，
    * 而卡上的「始终允许」放行的却是整件工具的外部动作。
+   *
+   * **不得抛错**（抛了即按审批失败处理，这次调用不执行）。细化结果**可以比 `effect` 更重**
+   * （声明 `read` 的工具对某个入参给 `write`）。core 照单使用，不拿 `effect` 去夹它——
+   * 如实声明这次调用做什么，是工具自己的责任。
    */
   effectOf?(input: unknown): ToolEffect | undefined;
   /** 文件调用的长期候选可建议父目录；匹配和单次执行仍使用完整目标。 */

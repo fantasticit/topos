@@ -359,16 +359,40 @@ function approvalTargetChanged(
   );
 }
 
+/**
+ * 审批之前的入参预检（`Tool.precheck`）。必然失败的调用不进审批：卡上的会是一个不会发生的
+ * 操作，「始终允许」却会留下真规则。
+ *
+ * 预检返回 `ok: true` 不算拒绝，照常审批——这道口子只能让调用更早失败，不能让它绕过审批。
+ * 预检抛错与 `execute` 抛错同一形态折成结果：本模块对外承诺永不抛错、永不丢结果。
+ */
+function prechecked(tool: Tool, call: ToolCallRecord): Attempt | undefined {
+  try {
+    const rejected = tool.precheck?.(call.input);
+    return rejected === undefined || rejected.ok
+      ? undefined
+      : { result: rejected, status: 'error', approval: undefined };
+  } catch (error: unknown) {
+    return {
+      result: toolFailure(
+        'command-failed',
+        `工具 ${call.name} 执行时抛出异常：${error instanceof Error ? error.message : String(error)}`,
+      ),
+      status: 'error',
+      approval: undefined,
+    };
+  }
+}
+
 /** 审批 + 执行。**参数只在这里取一次**，取的就是审批冻结后的那一份。 */
 async function attempt(
   options: ToolDispatchOptions,
   tool: Tool,
   call: ToolCallRecord,
 ): Promise<Attempt> {
-  // 必然失败的调用不进审批：卡上的会是一个不会发生的操作，「始终允许」却会留下真规则。
-  const rejected = tool.precheck?.(call.input);
+  const rejected = prechecked(tool, call);
   if (rejected !== undefined) {
-    return { result: rejected, status: 'error', approval: undefined };
+    return rejected;
   }
   let approval: ApprovalOutcome | undefined;
   try {

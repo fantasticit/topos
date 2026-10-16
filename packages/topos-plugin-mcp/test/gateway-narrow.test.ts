@@ -146,6 +146,9 @@ describe('入口工具按专家白名单收窄', () => {
       'invalid-input',
     );
     expect(rejected(narrowed, { action: 'call' })).toBe('invalid-input');
+    expect(rejected(narrowed, { action: 'call', tool: 'search', arguments: 'q' })).toBe(
+      'invalid-input',
+    );
     expect(rejected(narrowed, { action: 'describe', tools: ['remove'] })).toBe('invalid-input');
     expect(rejected(original, { action: 'call', tool: 'missing' })).toBe('invalid-input');
     expect(rejected(narrowed, { action: 'call', tool: 'search' })).toBeUndefined();
