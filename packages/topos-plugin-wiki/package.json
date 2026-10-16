@@ -166,7 +166,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage --workspace vitest.coverage.workspace.ts",
+    "test:coverage": "vitest run --coverage",
     "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },

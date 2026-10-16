@@ -5,8 +5,8 @@
  * 插件的测试结果于是随 app 内部文件的改名而变，插件包也就不再独立。
  *
  * 判定：对插件类包（`topos-plugin-*`（不含本验收包）、`topos-connector-*`、
- * `topos-assistant-channel-*`）的 `src/`、`test/` 代码文件，以及包根的 `vite*.config.*` /
- * `vitest*.config.*`，**去掉注释之后**出现 `topos-(core|app|host|cli|desktop)/(src|test)` 或
+ * `topos-assistant-channel-*`）的 `src/`、`test/` 代码文件，以及包根下全部代码文件
+ * （`*.config.*`、`*.workspace.*` 等），**去掉注释之后**出现 `topos-(core|app|host|cli|desktop)/(src|test)` 或
  * `../topos-(core|app|host|cli|desktop)` 字面量就报错。注释里写「源头：packages/topos-core/test/…」
  * 是出处说明，不算依赖。
  *
@@ -29,7 +29,6 @@ const PACKAGES_ROOT = path.join(WORKSPACE_ROOT, 'packages');
 const SELF = 'topos-plugin-acceptance';
 const PLUGIN_LIKE = /^topos-(plugin-|connector-|assistant-channel-)/u;
 const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.mjs', '.js']);
-const CONFIG_NAME = /^vite(st)?[^/]*\.config\.[cm]?[jt]s$/u;
 const PLATFORM_PATH =
   /topos-(?:core|app|host|cli|desktop)\/(?:src|test)|\.\.\/topos-(?:core|app|host|cli|desktop)/gu;
 const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'coverage', '.turbo']);
@@ -106,13 +105,13 @@ function scannedFiles(): readonly string[] {
     if (name === SELF || !PLUGIN_LIKE.test(name) || !statSync(root).isDirectory()) {
       return [];
     }
-    const configs = readdirSync(root)
-      .filter((file) => CONFIG_NAME.test(file))
-      .map((file) => path.join(root, file));
+    const rootFiles = readdirSync(root, { withFileTypes: true })
+      .filter((file) => file.isFile() && CODE_EXTENSIONS.has(path.extname(file.name)))
+      .map((file) => path.join(root, file.name));
     return [
       ...codeFilesIn(path.join(root, 'src')),
       ...codeFilesIn(path.join(root, 'test')),
-      ...configs,
+      ...rootFiles,
     ];
   });
 }
