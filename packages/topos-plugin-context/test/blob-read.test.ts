@@ -349,7 +349,9 @@ describe('回读不是绕过截断的后门', () => {
 
     const result = outcomes[0]?.result;
     expect(result?.truncated).toBe(true);
-    expect(result?.output).toContain(TRUNCATION_MARKER);
+    // 截断说明只说一遍：core 的标记不再叠在本插件的附注前面。
+    expect(result?.output).not.toContain(TRUNCATION_MARKER);
+    expect(result?.output).toContain(BLOB_READ_TOOL_NAME);
     expect(result?.output.length).toBeLessThan(full.length);
   });
 });

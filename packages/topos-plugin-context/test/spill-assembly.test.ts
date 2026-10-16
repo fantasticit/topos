@@ -21,6 +21,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { BLOB_READ_TOOL_NAME } from '@/blob-read';
 import { SPILL_CONFIG_KEY } from '@/runtime';
 import { blobReadToolExtension } from '@/register';
 import { TRUNCATION_MARKER, type Tool } from '@topos/core';
@@ -75,7 +76,9 @@ describe('真装配：溢出策略接在一次运行上', () => {
     await agent.start({ input: userInput('跑一下') });
 
     const output = await firstToolOutput(fixture);
-    expect(output).toContain(TRUNCATION_MARKER);
+    // 截断说明只说一遍：core 的标记不再叠在本插件的附注前面。
+    expect(output).not.toContain(TRUNCATION_MARKER);
+    expect(output).toContain(BLOB_READ_TOOL_NAME);
     expect(output.length).toBeLessThan(FULL.length);
     // 阈值真的被读进去了：没读的话截到的是缺省 `DEFAULT_TOOL_OUTPUT_LIMIT`，
     // 那是个远大于 100 的数，而全文只有 5000 字符——两者分得开。
