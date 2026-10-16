@@ -64,13 +64,13 @@ describe('storage 声明', () => {
     const parsed = parseToposPluginManifest(
       manifestWith({
         storage: [
-          { scope: 'user', purpose: '资料库', dataDir: 'library' },
+          { scope: 'user', purpose: '资料库', dataDir: 'notes-dir' },
           { scope: 'workspace', purpose: '团队配置' },
         ],
       }),
     );
     expect(parsed.declares.storage).toEqual([
-      { scope: 'user', purpose: '资料库', dataDir: 'library' },
+      { scope: 'user', purpose: '资料库', dataDir: 'notes-dir' },
       { scope: 'workspace', purpose: '团队配置' },
     ]);
     expect(Object.isFrozen(parsed.declares.storage)).toBe(true);
@@ -114,9 +114,9 @@ describe('storage 声明', () => {
 describe('internalTerms 声明', () => {
   it('合法词原样解析并冻结，词内可含空格', () => {
     const parsed = parseToposPluginManifest(
-      manifestWith({ internalTerms: ['work', 'Agent 协作'] }),
+      manifestWith({ internalTerms: ['alpha', 'beta term'] }),
     );
-    expect(parsed.declares.internalTerms).toEqual(['work', 'Agent 协作']);
+    expect(parsed.declares.internalTerms).toEqual(['alpha', 'beta term']);
     expect(Object.isFrozen(parsed.declares.internalTerms)).toBe(true);
   });
 
@@ -124,9 +124,9 @@ describe('internalTerms 声明', () => {
     ['超长', ['长'.repeat(INTERNAL_TERM_LENGTH_LIMIT + 1)]],
     ['空串', ['']],
     ['含标点', ['团队，块']],
-    ['首尾空白', [' team']],
+    ['首尾空白', [' alpha']],
     ['非字符串', [1]],
-    ['重复', ['team', 'team']],
+    ['重复', ['alpha', 'alpha']],
     ['超出数量上限', Array.from({ length: INTERNAL_TERMS_LIMIT + 1 }, (_, i) => `词${String(i)}`)],
   ])('拒绝%s，并指出字段路径', (_name, internalTerms) => {
     expect(rejection({ internalTerms })).toContain('toposPlugin.declares.internalTerms');
@@ -136,7 +136,7 @@ describe('internalTerms 声明', () => {
 describe('协议联动', () => {
   it.each([
     ['storage', { storage: [{ scope: 'user', purpose: '资料库' }] }],
-    ['internalTerms', { internalTerms: ['work'] }],
+    ['internalTerms', { internalTerms: ['alpha'] }],
   ])('用了 %s 却声称 1.0 被拒', (_name, declares) => {
     expect(rejection(declares, '1.0')).toContain('protocol');
   });
@@ -154,8 +154,8 @@ describe('协议联动', () => {
 
   it('更高的次版本照收', () => {
     expect(
-      parseToposPluginManifest(manifestWith({ internalTerms: ['work'] }, '1.9')).declares
+      parseToposPluginManifest(manifestWith({ internalTerms: ['alpha'] }, '1.9')).declares
         .internalTerms,
-    ).toEqual(['work']);
+    ).toEqual(['alpha']);
   });
 });

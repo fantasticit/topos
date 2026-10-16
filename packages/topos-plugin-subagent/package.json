@@ -2,7 +2,7 @@
   "name": "@topos/plugin-subagent",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -111,6 +111,9 @@
         {
           "id": "@topos/plugin-work.executors"
         }
+      ],
+      "internalTerms": [
+        "subagent"
       ]
     }
   },

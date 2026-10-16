@@ -427,7 +427,12 @@ function ownedIdentifiers(): readonly string[] {
        * 消费的槽是**提供方**的标识（形如 `<提供方>.executors`），不是消费方自己的：关闭消费方
        * 不该把提供方仍合法存在于平台里的样本算成消费方的残留。
        */
-      if (kind === 'consumedSlots' || !Array.isArray(declarations)) {
+      /*
+       * `internalTerms` 是写给用户看的词汇（术语表「不要写」那一列：team、专家、视觉……），
+       * 不是 manifest 的稳定标识；这些词在平台里合法地到处出现，归它们管的是
+       * `platform-plugin-neutral.test.ts`（提示词与静态理由里不许出现）。
+       */
+      if (kind === 'consumedSlots' || kind === 'internalTerms' || !Array.isArray(declarations)) {
         continue;
       }
       for (const declaration of declarations) {

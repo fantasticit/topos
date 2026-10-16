@@ -2,7 +2,7 @@
   "name": "@topos/plugin-team",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -217,6 +217,21 @@
         {
           "id": "@topos/plugin-work.executors"
         }
+      ],
+      "storage": [
+        {
+          "scope": "workspace",
+          "purpose": "团队配置",
+          "dataDir": "teams"
+        }
+      ],
+      "internalTerms": [
+        "team",
+        "团队块",
+        "专家",
+        "专家团",
+        "专家包",
+        "Agent 协作"
       ]
     }
   },
