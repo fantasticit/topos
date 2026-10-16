@@ -177,8 +177,8 @@ export interface RunWritableRoots {
  * **一轮运行的额外可写根**：主运行一份、派生运行一份，同一次物化。两个组合根共用。
  *
  * 落点只在**本轮可能是只读、或有派生运行 owner** 时才建（`topos-readonly-write-boundary`
- * §3.4 做法 B）：可写档里工作区本身可写、写入工具自己建目录，不必预建；而产物插件缺省
- * 开启，每轮都建会在几乎每个工作区留下空目录。
+ * §3.4 做法 B）：可写档里工作区本身可写、写入工具自己建目录，不必预建；而声明落点的插件
+ * 若缺省开启，每轮都建会在几乎每个工作区留下空目录。
  */
 export async function ensureRunWritableRoots(
   input: RunWritableRootsInput,

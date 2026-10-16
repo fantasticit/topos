@@ -74,8 +74,8 @@ export function allowsWrite(mode: SandboxMode): boolean {
  */
 /*
  * **交付那一半刻意不在这里说。** 只读的运行仍可能有交付落点（`extraWritableRoots`），
- * 但这个函数拿不到工具面，判不出这次有没有交付类工具；那句话由产物插件自己
- * 带 `when: readOnly` 的提示词节承担（文本的条件与事实同条件）。这里只说它管得住的事。
+ * 但这个函数拿不到工具面，判不出这次有没有交付类工具；那句话由声明落点的插件
+ * 自己的提示词节承担（文本的条件与事实同条件）。这里只说它管得住的事。
  */
 const READ_ONLY_ADVICE =
   '本次运行是只读的：Write / Edit 与 shell 写入都会被拒，换路径或换写法无效，别再重试。' +
