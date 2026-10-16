@@ -190,6 +190,11 @@ export interface RunModelEvent extends SessionEventBase {
   readonly model: string;
   /** 档案 id（`config.json` 里那条）。缺省表示这次不是从档案来的（环境变量直配）。 */
   readonly profileId?: string;
+  /**
+   * 这次运行的主模型输入模态（协议次版本 1）。含 `image` 即这次运行把历史里的图内联进
+   * 请求；重放按它而不是按当前档案决定内联与否（`loop/inline-media.ts`）。缺省即纯文本。
+   */
+  readonly inputModalities?: readonly string[];
 }
 
 export interface RunToolDefinition {

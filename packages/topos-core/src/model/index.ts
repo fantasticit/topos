@@ -18,6 +18,7 @@ export type {
   CacheViolationKind,
   EmbeddingTransportRequest,
   FailureCategory,
+  InlineMedia,
   ModelCallRequest,
   ModelCallResponse,
   ModelCallResult,

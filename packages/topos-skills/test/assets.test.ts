@@ -10,17 +10,16 @@ const EXPECTED = [
   'minimax-docx',
   'minimax-pdf',
   'minimax-xlsx',
-  'multi-search-engine',
   'web-access',
   'web-scraper',
 ];
 
-it('七份技能完整分发，正文、脚本和参考文件均在导入清单中', () => {
+it('六份技能完整分发，正文、脚本和参考文件均在导入清单中', () => {
   expect(readdirSync(BUNDLED_SKILLS_DIR).sort()).toEqual(EXPECTED);
   const files = JSON.parse(
     readFileSync(path.resolve(import.meta.dirname, 'imported-files.json'), 'utf8'),
   ) as string[];
-  expect(files.length).toBeGreaterThan(140);
+  expect(files.length).toBeGreaterThan(130);
   expect(files.filter((file) => !existsSync(path.join(BUNDLED_SKILLS_DIR, file)))).toEqual([]);
   for (const name of EXPECTED) {
     const body = readFileSync(path.join(BUNDLED_SKILLS_DIR, name, 'SKILL.md'), 'utf8');

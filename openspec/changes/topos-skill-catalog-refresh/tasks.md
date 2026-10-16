@@ -8,3 +8,9 @@
 - [x] 亮暗与窄窗口对照、独立审查。
 
 上一任务的 software-company 头像仍缺来源；data-analysis 删除保留在其独立工作树中。
+
+## 后续变更
+
+- [x] 下架 `multi-search-engine`：`@topos/plugin-web` 提供原生 `web_search` / `web_fetch` 之后，
+      不再让模型照技能去抓搜索引擎结果页（裁决见 `topos-prompt-hygiene-and-web-access` design §3.9）。
+      `@topos/skills` 现为六份；`topos-experts` 里专家包自带的同名副本属第三方素材，不随此下架。

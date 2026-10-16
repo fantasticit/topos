@@ -218,6 +218,7 @@ export default defineConfig({
           __dirname,
           '../topos-plugin-image-generation/src/index.ts',
         ),
+        '@topos/plugin-web': path.resolve(__dirname, '../topos-plugin-web/src/index.ts'),
         '@topos/plugin-wiki/image-understanding-slot': path.resolve(
           __dirname,
           '../topos-plugin-wiki/src/image-understanding-slot.ts',

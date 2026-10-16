@@ -41,7 +41,7 @@ describe('产线代码的 import 面', () => {
     expect(files.filter((one) => one.text.includes('@topos/core/testing'))).toEqual([]);
   });
 
-  it('非相对 import 只有 core 的几个入口——不悄悄长出第三方依赖', async () => {
+  it('非相对 import 只有 core 的几个入口与两个纯 JS 编解码库——不悄悄长出第三方依赖', async () => {
     const specifiers = (await sources()).flatMap((one) =>
       [...one.text.matchAll(/from\s+'([^']+)'/g)].map((match) => match[1] ?? ''),
     );
@@ -52,6 +52,12 @@ describe('产线代码的 import 面', () => {
       '@topos/core/extension',
       '@topos/core/tool-guard',
       '@topos/plugin-node-api',
+      /*
+       * 联系表要解 PNG / JPEG、编 JPEG（`raster.ts`）。两个都是纯 JS、零原生依赖：
+       * 插件随两个宿主分发，原生模块要按平台各打一份，交叉编译最容易在那里出事。
+       */
+      'jpeg-js',
+      'pngjs',
       /*
        * **`node:path` 与 `node:url` 不在这张表上，那是提示词目录一起走的。**
        * 它们此前只服务提示词目录常量（从模块位置回推包根），而本包一节提示词都不贡献

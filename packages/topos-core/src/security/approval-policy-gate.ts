@@ -376,6 +376,7 @@ export async function prepareApprovalPolicy(
     ...(subject.sandboxMode === undefined ? {} : { sandboxMode: subject.sandboxMode }),
     command,
     searchesDescendants: subject.searchesDescendants,
+    networkAccess: subject.networkAccess,
     rules: independentBoundary
       ? loaded.rules.filter((rule) => rule.effect === 'deny')
       : loaded.rules,

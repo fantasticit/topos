@@ -1,7 +1,7 @@
 /**
  * 产线代码的 import 面。与 `@topos/plugin-image-understanding` 那一份同构，理由相同：
  *
- *  - 用例可以走 `@core/...`（直通 core 包内路径，见 `vitest.config.ts`），
+ *  - 用例可以走 core 的公开入口与 `@topos/core/testing`（别名，见 `vitest.config.ts`），
  *    **`src/` 一个字节都不许用**——用了就等于把 core 的内部结构当成契约，而且发布出去
  *    根本跑不起来：`@core` 只存在于测试解析器里，产物里没有这条别名。
  *  - 本包发布时只依赖 core 与统一插件注册 API。

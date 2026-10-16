@@ -1,0 +1,154 @@
+{
+  "name": "@topos/plugin-web",
+  "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "web",
+      "title": "网页访问",
+      "description": "搜索网页并抓取指定网页的正文。",
+      "icon": {
+        "kind": "symbol",
+        "name": "link"
+      },
+      "defaultEnabled": true,
+      "dependencies": [],
+      "requires": [],
+      "modelSlots": [
+        {
+          "key": "topos.web.search",
+          "title": "网页搜索",
+          "hint": "搜索请求使用该模型档案所在渠道的密钥，发往该渠道的搜索端点并按其计费。当前支持 DeepSeek 渠道。",
+          "requirements": {
+            "anyOf": [
+              {
+                "purpose": "chat"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "web_fetch",
+          "title": "抓取网页",
+          "icon": {
+            "kind": "symbol",
+            "name": "download"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "cyan",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "url"
+              ]
+            }
+          }
+        },
+        {
+          "id": "web_search",
+          "title": "搜索网页",
+          "icon": {
+            "kind": "symbol",
+            "name": "search"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "cyan"
+          }
+        }
+      ],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [
+        {
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi13ZWI.fetch"
+        },
+        {
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi13ZWI.search"
+        },
+        {
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi13ZWI.search-request"
+        }
+      ],
+      "interceptors": [],
+      "runs": [
+        {
+          "id": "web-runtime"
+        }
+      ],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
+  "description": "Topos 网页访问插件：网页搜索（web_search）与网页抓取（web_fetch）",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "format": "prettier --write src test"
+  },
+  "dependencies": {
+    "@joplin/turndown-plugin-gfm": "^1.0.68",
+    "@mixmark-io/domino": "^2.2.0",
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "ipaddr.js": "^2.2.0",
+    "turndown": "^7.2.4",
+    "undici": "7.29.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "@types/turndown": "^5.0.6",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitest/coverage-v8": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@joplin/turndown-plugin-gfm",
+      "@mixmark-io/domino",
+      "@topos/core",
+      "@topos/plugin-node-api",
+      "ipaddr.js",
+      "turndown",
+      "undici"
+    ]
+  }
+}

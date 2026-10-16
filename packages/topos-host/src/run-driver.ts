@@ -24,9 +24,9 @@ import {
 } from '@topos/plugin-runtime';
 import {
   buildAgentProcessEnv,
-  defaultWritableRootsFor,
   resolveAgentShell,
   type ShellDialect,
+  type WritableRootsByMode,
 } from '@topos/core/deploy';
 
 import { createDesktopBoundary } from './boundary.js';
@@ -392,9 +392,10 @@ export function runtimeAccessOf(
   host: ToposHost,
   workspaceRoot: string,
   submit: Omit<RunSubmit, 'budgetLease'>,
+  writableRootsByMode: WritableRootsByMode,
 ): Pick<
   AgentConfig,
-  'boundary' | 'runtimeWritableRoots' | 'extraWritableRoots' | 'approvedMode' | 'preapproval'
+  'boundary' | 'runtimeWritableRoots' | 'extraWritableRootsByMode' | 'approvedMode' | 'preapproval'
 > {
   return {
     /*
@@ -406,7 +407,7 @@ export function runtimeAccessOf(
      *
      * 更要命的是可写集合：收窄那条分支（`resolveSandboxPolicy` 里的
      * `narrowPolicyForUnattended`）键在 `preapproval !== undefined` 上。不给它，
-     * 下面那句 `extraWritableRoots` 就把**整个 `$HOME`** 交给了一次无人值守的运行——
+     * 下面那份可写档就把**整个 `$HOME`** 交给了一次无人值守的运行——
      * 而那正是 `exec/sandbox.ts` 亲手写下的那条攻击链（提示注入 → `rm -rf ~/Documents`）
      * 里最后一个还拦得住的环节。
      */
@@ -420,27 +421,24 @@ export function runtimeAccessOf(
       workspaceRoot,
     }),
     /*
-     * **整个用户主目录进可写集合。**
+     * **额外可写根按档位交，选档由 core 在解析出最终模式之后做**（`resolveSandboxPolicy`）。
      *
-     * 这是一次刻意的放宽，理由是原来那条边界让最普通的开发任务整个跑不起来：
-     * `npm install` 要写 `~/.npm`、pip 要写 `~/.cache`、cargo 要写 `~/.cargo`，
-     * 一个都写不了，而失败形态是 `EPERM` 加一句 `chown` 建议——模型于是去试 sudo，
-     * 试不成就停在那里报"沙箱不允许"。用户实测记的原话是「沙箱的机制导致正常的
-     * 任务都无法执行」。
+     * 只读档 = 插件经 `platformNeeds` 声明的落点，此外什么都没有：不含主目录、不含
+     * 工作区。可写档 = 落点 + 平台缺省（非 Windows 是整个用户主目录）。
+     *
+     * 主目录只进可写档，理由是原来那条边界让最普通的开发任务整个跑不起来：
+     * `npm install` 要写 `~/.npm`、pip 要写 `~/.cache`、cargo 要写 `~/.cargo`。那条理由
+     * 对只读档不成立——它曾被一并带进只读档，于是界面上的「只读」对 shell 不成立。
      *
      * **没有静默放掉任何东西**：`.topos` 那几个落点（捆绑 Node、插件树、会话日志、
      * 引导文件、含明文密钥的系统配置）由 `createToolSuite` 无条件挖成禁区，
      * `Bash` 与 `Write` 两条路都拦；主目录**之外**（`/usr`、`/etc`、别人的家目录）
      * 仍在边界外，写它们要用户点头（`boundary.ts`）。
      *
-     * 判断本身在 `@topos/core/deploy`，**不在这里就地写一个**：命令行那边要的是
-     * 同一份答案，而 Windows 上这条放宽根本落不了地（那个后端的启动器只接受一个
-     * 工作区，多给一个就把命令工具整个打死）——这种平台例外抄第二遍必然漂移。
+     * 这份清单由 `ensureRunWritableRoots`（`@topos/core/deploy`）在装配时物化，命令行
+     * 读的是同一个函数——平台例外与落点规则抄第二遍必然漂移。
      */
-    extraWritableRoots: defaultWritableRootsFor({
-      platform: process.platform,
-      homedir: host.process.homedir,
-    }),
+    extraWritableRootsByMode: writableRootsByMode,
   };
 }
 
@@ -636,7 +634,7 @@ const startRun: RunDriver = async (host, submit) => {
     const ask = askResponderOf(host, submit, journal);
     const exec = execConfigOf(host, workspace.scope.root, submit.sandboxMode as SandboxMode);
     emitRunNotices(host, submit, journal, exec.notice);
-    const { wiring, enabledPluginIds, pluginGeneration } = await runWiringOf({
+    const { wiring, enabledPluginIds, pluginGeneration, writableRootsByMode } = await runWiringOf({
       host,
       run,
       workspace,
@@ -651,7 +649,7 @@ const startRun: RunDriver = async (host, submit) => {
        */
       ask,
     });
-    const runtimeAccess = runtimeAccessOf(host, workspace.scope.root, submit);
+    const runtimeAccess = runtimeAccessOf(host, workspace.scope.root, submit, writableRootsByMode);
     const platformBoundary = runtimeAccess.boundary;
     const events = emitEvents(host, submit.sessionId, journal);
     const agentConfig: AgentConfig = {
@@ -699,6 +697,8 @@ const startRun: RunDriver = async (host, submit) => {
       modelName: parts.profile.remoteModelId,
       // 落进会话日志：重放时"当时用的是哪个档案"要答得出来。
       modelProfileId: parts.profile.id,
+      // 档案收图，`Read` 才把图片作为图像交给模型、循环才随请求发出（`ToolContext.imageInput`）。
+      modelInputModalities: parts.profile.inputModalities,
       ...chatModelDefaultsOf(parts.profile),
       ...thinking,
       transport,

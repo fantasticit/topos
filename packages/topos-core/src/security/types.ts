@@ -167,6 +167,8 @@ export interface ApprovalSubject {
    */
   readonly sandboxMode?: 'read-only' | 'workspace-write' | 'danger-full-access' | undefined;
   readonly searchesDescendants?: boolean | undefined;
+  /** 工具声明对 `network` 目标只做只读取用（`ToolSecurityDeclaration.networkAccess`）。 */
+  readonly networkAccess?: 'read' | undefined;
   /** 当前沙箱的结构化边界要求显式批准，本字段不改变沙箱本身。 */
   readonly requiresApproval?: boolean | undefined;
 }

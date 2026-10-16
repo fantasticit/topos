@@ -150,6 +150,29 @@ describe('成员的交付落点', () => {
   });
 
   /**
+   * 团长（主运行）交的是按档位的那一份（`extraWritableRootsByMode`）。成员不继承它：
+   * 继承下来会与成员自己的三格同时在场，core 构造期抛，整个成员起不来。
+   */
+  it('团长按档位的可写根不继承，成员照常装配', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const leaderOnly = path.join(fixture.workspaceRoot, 'leader-only');
+    const leader = {
+      ...BASE,
+      extraWritableRootsByMode: { readOnly: [leaderOnly], workspaceWrite: [leaderOnly] },
+    };
+
+    const config = memberAgentConfig(
+      leader as AgentConfig,
+      TEAM.members[0] as never,
+      READ_ONLY_EXPERT,
+      { extraWritableRootsByMode: rootsByMode(fixture.workspaceRoot) },
+    );
+    const suite = createToolSuite(fixture.run, config);
+
+    expect(suite.policy.extraWritableRoots ?? []).toEqual(deliverableRoots(fixture.workspaceRoot));
+  });
+
+  /**
    * **组合根交什么，成员就拿到什么——这一格不只装交付目录。**
    *
    * 独立评审抓到的回归：此前成员靠 `...base` 继承团长那一份，而那一份是整个 `$HOME`

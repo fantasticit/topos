@@ -77,7 +77,6 @@ describe('技能来源随工作区', () => {
       'minimax-docx',
       'minimax-pdf',
       'minimax-xlsx',
-      'multi-search-engine',
       'web-access',
       'web-scraper',
     ]);

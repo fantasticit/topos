@@ -11,6 +11,7 @@
 import type {
   BoundaryGuard,
   ChatModelDefaults,
+  ModelModality,
   ProcessContext,
   RunContext,
   SandboxEnforcement,
@@ -67,6 +68,8 @@ export interface TurnRunOptions extends Pick<
    * 把这句话变成 `AgentConfig` 的地方。
    */
   readonly env?: EnvTable | undefined;
+  /** 本轮所用模型档案的输入模态；切换模型时必须与模型名一起更新。缺省按纯文本。 */
+  readonly modelInputModalities?: readonly ModelModality[] | undefined;
   /** 本轮所用模型档案的上下文窗口；切换模型时必须与模型名一起更新。 */
   readonly contextWindowTokens?: number | undefined;
   /** 统一插件运行时的通用贡献表。 */

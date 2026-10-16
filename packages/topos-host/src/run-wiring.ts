@@ -26,6 +26,7 @@ import {
   type RunContext,
   type WorkspaceContext,
 } from '@topos/core';
+import { ensureRunWritableRoots, type WritableRootsByMode } from '@topos/core/deploy';
 import {
   createAuxiliaryModelBindingAccess,
   createPluginModelBindingAccess,
@@ -52,7 +53,6 @@ import {
 import { pluginClientAppearanceExtension } from './plugin-client-appearance.js';
 import { enabledPluginIdsOf } from './enabled-plugin-set.js';
 import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
-import { derivedWritableRootsOf } from './derived-writable-roots.js';
 import { autoCompactEnabled, readDesktopConfig } from './desktop-config.js';
 import { readModelDoc } from './model-doc.js';
 import { hostExpertPackagesOf, hostPackagedExpertsOf } from './host-expert-packages.js';
@@ -170,11 +170,15 @@ interface WiringFacts {
   /**
    * **这次按沙箱权限档位交给派生运行的额外可写根**，绝对路径，且目录已经建好。
    *
-   * 装配时算一次、两处共用（见 `ensureDerivedWritableRootsByMode`）：各算各的那天，
+   * 装配时算一次、两处共用（见 `ensureRunWritableRoots`）：各算各的那天，
    * 成员与子代理会拿到不同的落点，而不一致没有任何一处会报错。
    */
-  readonly derivedWritableRoots:
-    import('@topos/core/deploy').DerivedWritableRootsByMode | undefined;
+  readonly derivedWritableRoots: WritableRootsByMode | undefined;
+  /**
+   * **主运行按沙箱权限档位的额外可写根**，与上面那份同一次物化：只读档 = 落点，
+   * 可写档 = 落点 + 平台缺省。选哪一档由 core 在解析出最终模式之后定。
+   */
+  readonly mainWritableRoots: WritableRootsByMode;
   /** 当前进程已经完成校验的专家包；只作为通用插件运行事实下发。 */
   readonly expertPackages: readonly LoadedExpertPackage[];
   /** 当前会话选中的专家包标识；插件自行决定是否消费。 */
@@ -234,35 +238,35 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     enabledPluginIds,
   );
   /*
-   * **同一次装配算一次**，所有派生执行共用这一份：各算各的那天，不同的派生运行会拿到
-   * 不同的落点，而不一致没有任何一处会报错。
+   * **同一次装配算一次**，主运行与所有派生执行共用这一份物化：各算各的那天，不同的运行
+   * 会拿到不同的落点，而不一致没有任何一处会报错。
    *
-   * **没有 runnable owner 声明需求就不算**：这个函数会建目录，目录的出现必须能追溯到
-   * 当前插件目录里的通用资源声明，不能由宿主猜测某个能力开关或会话类型。
+   * **落点只在有理由时才建**：有派生运行 owner，或本轮可能是只读且启用的插件声明了落点
+   * （`ensureRunWritableRoots`）。这个函数会建目录，目录的出现必须能追溯到当前插件目录里
+   * 的通用资源声明，不能由宿主猜测某个能力开关或会话类型。
    *
    * **判据来自最终 runnable 插件的 run contribution**：平台只汇总通用资源需求，既不
    * 识别能力 key，也不从会话里猜某一种领域运行。依赖策略关掉、加载失败或未激活的插件
    * 不在 `enabledPluginIds`，因此不能凭一条环境变量让平台提前创建目录。
    *
-   * **不给就是 `undefined` 而不是空表**，理由只有一条：**与命令行那侧同一个形状**。
-   * 不是因为下游分得开——`resolveSandboxPolicy` 对入参 `undefined` 与 `[]` 产出的策略
-   * 对象逐字节相同（`policy.ts` 里那句"空表与不声明不是一回事"说的是它的**输出**，
-   * 不是入参）。同一件事在两个组合根上写成两种形状，才是下一次分叉的入口。
+   * 派生运行那份**不给就是 `undefined` 而不是空表**：与命令行那侧同一个形状。
    */
   const platformNeeds = materializePluginRunPlatformNeeds(
     pluginGeneration.registry,
     enabledPluginIds,
   );
-  const derivedWritableRoots = platformNeeds.required
-    ? await derivedWritableRootsOf(
-        input.host.process.homedir,
-        input.workspace.scope.root,
-        platformNeeds.landingDirnames,
-      )
-    : undefined;
+  const writableRoots = await ensureRunWritableRoots({
+    workspaceRoot: input.workspace.scope.root,
+    homedir: input.host.process.homedir,
+    platform: process.platform,
+    landingDirnames: platformNeeds.landingDirnames,
+    delegated: platformNeeds.required,
+    readOnly: input.readOnlyRun,
+  });
   return {
     experts,
-    derivedWritableRoots,
+    derivedWritableRoots: writableRoots.delegated,
+    mainWritableRoots: writableRoots.main,
     expertPackages: packages,
     ...(summon.packageId === undefined ? {} : { selectedExpertPackageId: summon.packageId }),
     ...(summon.persona === undefined ? {} : { persona: summon.persona }),
@@ -353,7 +357,11 @@ export async function runWiringOf(input: {
   readonly run: RunContext;
   readonly workspace: WorkspaceContext;
   readonly env: Readonly<Record<string, string>>;
-  readonly submit: { readonly sessionId: string };
+  readonly submit: {
+    readonly sessionId: string;
+    readonly sandboxMode: string;
+    readonly preapproval?: { readonly approvedMode: string } | undefined;
+  };
   readonly journal: ReturnType<ToposHost['journalOf']>;
   readonly profile: ModelProfile;
   readonly ask: InputResponder;
@@ -361,12 +369,16 @@ export async function runWiringOf(input: {
   readonly wiring: Partial<AgentConfig>;
   readonly enabledPluginIds: ReadonlySet<string>;
   readonly pluginGeneration: PluginContributionGenerationSnapshot;
+  readonly writableRootsByMode: WritableRootsByMode;
 }> {
   const wiringInput: WiringInput = {
     host: input.host,
     workspace: input.workspace,
     profile: input.profile,
     sessionId: input.submit.sessionId,
+    // 无人值守的模式来自预先批准，交互来自提交；只决定建不建落点，不决定选哪一档。
+    readOnlyRun:
+      (input.submit.preapproval?.approvedMode ?? input.submit.sandboxMode) === 'read-only',
     env: input.env,
     ask: input.ask,
     signal: input.run.signal,
@@ -374,7 +386,12 @@ export async function runWiringOf(input: {
   const facts = await wiringFactsOf(wiringInput);
   const pluginGeneration = facts.pluginGeneration;
   const pluginWiring = await pluginWiringOf(wiringInput, facts, pluginGeneration.registry);
-  return { wiring: pluginWiring, enabledPluginIds: facts.enabledPluginIds, pluginGeneration };
+  return {
+    wiring: pluginWiring,
+    enabledPluginIds: facts.enabledPluginIds,
+    pluginGeneration,
+    writableRootsByMode: facts.mainWritableRoots,
+  };
 }
 
 async function pluginWiringOf(

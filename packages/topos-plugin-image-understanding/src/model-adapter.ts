@@ -72,9 +72,8 @@ export function createImageDescriber(
   };
 }
 
-/** 请求体。图按 data URL 带上——媒体类型以**内容**为准，由调用方认好再递进来。 */
+/** 请求体。图按顺序以 data URL 带上——媒体类型以**内容**为准，由调用方认好再递进来。 */
 function bodyOf(model: string, input: ImageDescribeInput): unknown {
-  const base64 = Buffer.from(input.bytes).toString('base64');
   return {
     model,
     messages: [
@@ -82,7 +81,12 @@ function bodyOf(model: string, input: ImageDescribeInput): unknown {
         role: 'user',
         content: [
           { type: 'text', text: input.question ?? DEFAULT_PROMPT },
-          { type: 'image_url', image_url: { url: `data:${input.mediaType};base64,${base64}` } },
+          ...input.images.map((image) => ({
+            type: 'image_url',
+            image_url: {
+              url: `data:${image.mediaType};base64,${Buffer.from(image.bytes).toString('base64')}`,
+            },
+          })),
         ],
       },
     ],
