@@ -23,7 +23,7 @@ import type { SkillSource } from '@/ports';
 import { setSkillEnabled } from '@/state';
 import { USER_SKILLS_DIRNAME } from '@/source';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 

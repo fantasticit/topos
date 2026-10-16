@@ -9,9 +9,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SkillSource } from '@/ports';
 import { createSkillTool } from '@/tool';
 
-import { makeFixture, type Fixture } from './support/tools';
+import { makeToolContext, type ToolContextFixture } from '@topos/core/testing';
 
-let fixture: Fixture;
+let fixture: ToolContextFixture;
 
 const skills: SkillSource = {
   list: () => Promise.resolve(['review', 'release']),
@@ -20,7 +20,7 @@ const skills: SkillSource = {
 };
 
 beforeEach(() => {
-  fixture = makeFixture('skill');
+  fixture = makeToolContext('skill');
 });
 
 afterEach(() => {

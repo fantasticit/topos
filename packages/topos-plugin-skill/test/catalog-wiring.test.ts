@@ -34,8 +34,7 @@ import {
 } from '@/runtime';
 import { SKILL_TOOL_NAME } from '@/tool';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep, toolStep } from './support/loop';
+import { makeAgentFixture, textStep, toolStep, type AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 
