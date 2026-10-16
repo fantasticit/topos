@@ -31,6 +31,7 @@ const PLUGIN_LIKE = /^topos-(plugin-|connector-|assistant-channel-)/u;
 const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.mjs', '.js']);
 const PLATFORM_PATH =
   /topos-(?:core|app|host|cli|desktop)\/(?:src|test)|\.\.\/topos-(?:core|app|host|cli|desktop)/gu;
+const PLATFORM_PACKAGE_NAME = /@topos\/(?:app|host|cli|desktop)(?![\w-])/u;
 const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'coverage', '.turbo']);
 
 /** 开发期别名约定：这些配置文件里指向 core 的路径是既定做法。 */
@@ -54,7 +55,12 @@ const DEV_ALIAS_CONFIGS: readonly string[] = [
   'topos-plugin-workflow',
 ].map((pkg) => `packages/${pkg}/vitest.config.ts`);
 
-/** 去掉 `//` 与 `/* *\/` 注释，字符串与模板字面量里的 `//` 原样保留。 */
+/**
+ * 去掉 `//` 与 `/* *\/` 注释，字符串与模板字面量里的 `//` 原样保留。
+ *
+ * **已知限制**：不识别正则字面量。正则里若含引号或 `//`，可能把后面的代码误当字符串或注释吞掉
+ * （漏报，不会误报）。本仓插件包里目前没有这样的文件；真撞上了就把那个正则抽成 `new RegExp(...)`。
+ */
 export function stripComments(source: string): string {
   let out = '';
   let index = 0;
@@ -121,6 +127,29 @@ function hitsIn(file: string): readonly string[] {
   return [...code.matchAll(PLATFORM_PATH)].map((match) => match[0]);
 }
 
+/** 去掉注释后的 `@topos/(app|host|cli|desktop)` 包名引用（import、动态 import、字符串都算）。 */
+function packageNameHitsIn(file: string): readonly string[] {
+  const hit = PLATFORM_PACKAGE_NAME.exec(stripComments(readFileSync(file, 'utf8')));
+  return hit === null ? [] : [hit[0]];
+}
+
+function pluginPackageDirs(): readonly string[] {
+  return readdirSync(PACKAGES_ROOT)
+    .filter((name) => name !== SELF && PLUGIN_LIKE.test(name))
+    .map((name) => path.join(PACKAGES_ROOT, name))
+    .filter((root) => statSync(root).isDirectory());
+}
+
+/** `package.json` 三类依赖里声明的平台包（core 除外：core 是插件的公开地基）。 */
+function declaredPlatformDeps(manifest: string): readonly string[] {
+  const json = JSON.parse(readFileSync(manifest, 'utf8')) as Record<string, unknown>;
+  return ['dependencies', 'devDependencies', 'peerDependencies'].flatMap((field) =>
+    Object.keys((json[field] ?? {}) as Record<string, unknown>).filter((name) =>
+      PLATFORM_PACKAGE_NAME.test(name),
+    ),
+  );
+}
+
 const relative = (file: string): string =>
   path.relative(WORKSPACE_ROOT, file).replaceAll('\\', '/');
 
@@ -140,6 +169,22 @@ describe('插件类包不按路径字面量依赖平台包内部', () => {
         hitsIn(path.join(WORKSPACE_ROOT, file)).length === 0,
     );
     expect(stale).toEqual([]);
+  });
+
+  it('代码里不出现 @topos/(app|host|cli|desktop) 的包名引用', () => {
+    const offenders = scannedFiles()
+      .filter((file) => packageNameHitsIn(file).length > 0)
+      .map(relative);
+    expect(offenders).toEqual([]);
+  });
+
+  it('package.json 不依赖 @topos/(app|host|cli|desktop)', () => {
+    const offenders = pluginPackageDirs().flatMap((root) =>
+      declaredPlatformDeps(path.join(root, 'package.json')).map(
+        (name) => `${relative(root)}: ${name}`,
+      ),
+    );
+    expect(offenders).toEqual([]);
   });
 
   it('开发期别名豁免只给配置文件，不给 src / test', () => {
