@@ -12,12 +12,10 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createAgent } from '@core/composition/agent';
-import { createToolSuite } from '@core/composition/tools';
+import { createAgent, createToolSuite, resolveExpert, type Tool } from '@topos/core';
+import { makeAgentFixture, type AgentFixture, textStep } from '@topos/core/testing';
 import { SUBAGENT_CONFIG_KEY, SUBAGENT_TOOL_NAMES } from '@topos/plugin-subagent';
 import { WORK_CONFIG_KEY, workRunContribution } from '@topos/plugin-work';
-import { resolveExpert } from '@topos/core';
-import type { Tool } from '@core/tools/types';
 
 import { TEAM_ADMIN_TOOL_NAMES } from '@/admin-tools';
 import { memberAgentConfig } from '@/member';
@@ -25,8 +23,6 @@ import { TEAM_MEMBER_PROMPT_FLAG, TEAM_PROMPT_FLAG, teamWorkContribution } from 
 import { TEAM_TOOL_NAMES } from '@/tools';
 import { MEMBER_ASSIGNEE_KIND, type TeamConfig } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep } from './support/loop';
 import { wiring } from './support/wiring';
 
 let fixture: AgentFixture | undefined;

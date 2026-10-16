@@ -34,13 +34,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { memberAgentConfig } from '@/member';
 import type { TeamConfig } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep } from './support/loop';
+import { makeAgentFixture, type AgentFixture, textStep } from '@topos/core/testing';
+import type { AgentConfig, ResolvedExpert, Tool } from '@topos/core';
 import { wiring } from './support/wiring';
-
-import type { AgentConfig } from '@core/composition/agent';
-import type { ResolvedExpert } from '@core/expert/types';
-import type { Tool } from '@core/tools/types';
 
 let fixture: AgentFixture | undefined;
 

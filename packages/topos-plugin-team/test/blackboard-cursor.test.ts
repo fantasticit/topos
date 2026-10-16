@@ -25,13 +25,16 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { DocStore } from '@topos/core';
+import { type DocStore, createToolSuite } from '@topos/core';
+import {
+  createLocalDocStore,
+  createLocalEventStore,
+  makeAgentFixture,
+  type AgentFixture,
+} from '@topos/core/testing';
 import { workRootOf } from '@topos/plugin-work';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createToolSuite } from '@core/composition/tools';
-import { createLocalDocStore } from '@core/store/local/doc-store';
-import { createLocalEventStore } from '@core/store/local/event-store';
 import { openBlackboard, type Blackboard } from '@/blackboard';
 import {
   blackboardReaderOf,
@@ -43,7 +46,6 @@ import {
 import { createTeamTools } from '@/tools';
 import type { TeamActor, TeamConfig } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 import { wiring } from './support/wiring';
 
 const TEAM = 'analysis';

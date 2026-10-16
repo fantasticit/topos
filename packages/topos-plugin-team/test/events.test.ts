@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { fabricatedStrings } from '@core/session/model-visible';
+import { fabricatedStrings } from '@topos/core/extension';
 import { parsePluginEventType } from '@topos/plugin-contract';
 
 import {

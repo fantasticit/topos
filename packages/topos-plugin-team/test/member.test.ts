@@ -44,13 +44,11 @@ import { openBlackboard } from '@/index';
 import { teamConfigOf } from '@/runtime';
 
 import { wiring } from './support/wiring';
-import type { AgentEvent } from '@core/protocol/index';
+import type { AgentEvent } from '@topos/core/protocol';
 import { openSessionContext, type Tool } from '@topos/core';
+import { makeAgentFixture, type AgentFixture, textStep } from '@topos/core/testing';
 import { memberAssignee, type TeamConfig } from '@/types';
 import { workRootOf, workStoreFor, type WorkItem } from '@topos/plugin-work';
-
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep } from './support/loop';
 
 let fixture: AgentFixture | undefined;
 

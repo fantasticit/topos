@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TeamCompositionError, TEAM_NOT_FOUND_CODE, loadTeam } from '@/load';
 import { parseTeamConfig } from '@/parse';
-import { ExpertError, type ExpertSource } from '@core/expert/types';
+import { ExpertError, type ExpertSource } from '@topos/core';
 import { TeamError, type TeamSource } from '@/types';
 
 /** 本次装配注册了的工具名全集。专家配置里的白名单要对着它校验。 */

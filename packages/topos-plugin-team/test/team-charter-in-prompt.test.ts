@@ -16,9 +16,14 @@
  * 这条用例钉的是**模型看得见**，所以断言落在装配结果的文本上，而不是"某个字段被传进去了"
  * ——后者在 `charter` 零消费者的那段时间里同样是绿的。
  */
-import { assemblePrompt, loadPromptSections } from '@core/prompt';
-import { createNodePromptFileSystem } from '@core/node/prompt-fs';
-import { BUILTIN_PROMPTS_DIR, PROMPT_VAR_NAMES, promptFlagsOf } from '@core/composition';
+import {
+  assemblePrompt,
+  loadPromptSections,
+  BUILTIN_PROMPTS_DIR,
+  PROMPT_VAR_NAMES,
+  promptFlagsOf,
+} from '@topos/core';
+import { createNodePromptFileSystem } from '@topos/core/testing';
 
 import { teamPromptVars } from '@/prompt';
 import { TEAM_CONFIG_KEY, TEAM_PROMPTS_DIR, teamPromptFlags } from '@/runtime';

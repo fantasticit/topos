@@ -17,11 +17,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { dispatchingWorkStore } from '@topos/plugin-work';
-import { createLocalEventStore } from '@core/store/local/event-store';
-import type { EventStore } from '@core/store/types';
+import { createLocalEventStore } from '@topos/core/testing';
+import type { EventStore, Tool, ToolContext } from '@topos/core';
 import { teamWorkContribution } from '@/runtime';
 import { MEMBER_ASSIGNEE_KIND, memberParamsOf, type TeamActor, type TeamConfig } from '@/types';
-import type { Tool, ToolContext } from '@core/tools/types';
 import { createWorkTools } from '@topos/plugin-work';
 import { createWorkExecutorRegistry } from '@topos/plugin-work';
 import { createWorkStore } from '@topos/plugin-work';

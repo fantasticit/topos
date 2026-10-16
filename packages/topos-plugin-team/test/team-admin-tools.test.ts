@@ -24,11 +24,9 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createNodeTeamSource } from '@/node/source';
-import { parseExpertConfig } from '@core/expert/parse';
-import type { ExpertSource } from '@core/expert/types';
+import { parseExpertConfig, type ExpertSource, type Tool, type ToolContext } from '@topos/core';
 import { createTeamAdminTools } from '@/admin-tools';
 import { createWorkTools, type WorkStore } from '@topos/plugin-work';
-import type { Tool, ToolContext } from '@core/tools/types';
 
 const roots: string[] = [];
 

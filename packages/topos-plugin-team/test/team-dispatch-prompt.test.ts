@@ -23,7 +23,14 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { BUILTIN_PROMPTS_DIR, PROMPT_VAR_NAMES, promptFlagsOf } from '@core/composition';
+import {
+  BUILTIN_PROMPTS_DIR,
+  PROMPT_VAR_NAMES,
+  promptFlagsOf,
+  assemblePrompt,
+  loadPromptSections,
+} from '@topos/core';
+import { createNodePromptFileSystem } from '@topos/core/testing';
 
 import { memberWakeupTextOf } from '@/member-claim';
 import { teamPromptVars } from '@/prompt';
@@ -34,8 +41,6 @@ import {
   teamPromptFlags,
   teamWorkContribution,
 } from '@/runtime';
-import { assemblePrompt, loadPromptSections } from '@core/prompt';
-import { createNodePromptFileSystem } from '@core/node/prompt-fs';
 import { SUBAGENT_CONFIG_KEY, SUBAGENT_TOOL_NAMES } from '@topos/plugin-subagent';
 import { TEAM_TOOL_NAMES } from '@/tools';
 import { createWorkTools, WORK_TOOL_NAMES } from '@topos/plugin-work';

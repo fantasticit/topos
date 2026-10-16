@@ -20,9 +20,15 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { createLocalEventStore } from '@core/store/local/event-store';
-import type { EventStore } from '@core/store/types';
-import type { AgentConfig } from '@core/composition/agent';
+import {
+  createLocalEventStore,
+  makeAgentFixture,
+  type AgentFixture,
+  textStep,
+  toolStep,
+  type ScriptedAttempt,
+} from '@topos/core/testing';
+import type { EventStore, AgentConfig } from '@topos/core';
 import {
   WORK_EXECUTOR_SLOT,
   applyWorkOperation,
@@ -50,9 +56,6 @@ import {
 } from '@/runtime';
 import { MEMBER_ASSIGNEE_KIND, memberAssignee, memberParamsOf, type TeamConfig } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep, toolStep } from './support/loop';
-import type { ScriptedAttempt } from './support/model';
 import { wiring } from './support/wiring';
 
 const roots: string[] = [];

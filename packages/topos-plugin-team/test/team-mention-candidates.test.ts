@@ -5,13 +5,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { loadExpertRoster, parseExpertPackage, type LoadedExpertPackage } from '@topos/core';
+import { makeAgentFixture } from '@topos/core/testing';
 import type { PluginControlContext } from '@topos/plugin-node-api';
 
 import { handleTeamControl } from '@/node/team-control.js';
 import { teamViewControl } from '@/node/team-views.js';
 
 import { teamControlContextOf } from './support/control-context.js';
-import { makeAgentFixture } from './support/agent-fixture.js';
 
 const TEAM_PROVIDER = '@topos/plugin-team';
 

@@ -4,7 +4,7 @@ import { handleAgentControl } from '@/node/agent-control.js';
 import { handleTeamControl } from '@/node/team-control.js';
 
 import { teamControlContextOf } from './support/control-context.js';
-import { makeAgentFixture } from './support/agent-fixture.js';
+import { makeAgentFixture } from '@topos/core/testing';
 
 describe('团队插件的 Agent 控制面', () => {
   it('经插件自己的 handler 保存、列举并删除档案与专家资产', async () => {
