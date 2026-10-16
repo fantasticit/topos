@@ -302,8 +302,8 @@ describe('铺出来的包树', () => {
     const loaded = (await import(pathToFileURL(path.join(pdfium, 'index.esm.js')).href)) as {
       PDFiumLibrary: { init(): Promise<{ destroy(): void }> };
     };
-    const library = await loaded.PDFiumLibrary.init();
-    library.destroy();
+    const engine = await loaded.PDFiumLibrary.init();
+    engine.destroy();
   });
 
   it('环境自检包的两个子路径入口都铺进去了', () => {
