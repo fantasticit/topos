@@ -46,6 +46,29 @@ import path from 'node:path';
 import { normalizeLexically } from './paths.js';
 import type { WorkspaceScope } from './workspace.js';
 
+/** 一条受保护目录的理由要用到的、由组合根汇总的运行期事实。 */
+export interface CriticalReasonOptions {
+  /** 已启用插件声明的数据用途（名词短语）。缺省或空即退回中性文案。 */
+  readonly storagePurposes?: readonly string[] | undefined;
+}
+
+/** 回执里最多点名几项用途，超出写「等」，免得回执随插件数量膨胀。 */
+const STORAGE_PURPOSE_DISPLAY_LIMIT = 6;
+
+/**
+ * 数据根下 `users/` 这棵树的理由。**「与插件数据」恒保留**：声明是自报的，某个插件漏报
+ * 不能让这句话变成「只有会话日志」，从而误导模型以为树里其余东西可写。
+ */
+function storageReason(options: CriticalReasonOptions): string {
+  const purposes = options.storagePurposes ?? [];
+  if (purposes.length === 0) {
+    return '这里是会话日志与插件数据的存放处，不可写。';
+  }
+  const shown = purposes.slice(0, STORAGE_PURPOSE_DISPLAY_LIMIT).join('、');
+  const more = purposes.length > STORAGE_PURPOSE_DISPLAY_LIMIT ? '等' : '';
+  return `这里是会话日志、${shown}${more}与插件数据的存放处，不可写。`;
+}
+
 /**
  * 数据根下**整棵目录都改不得**的那几个，配一句说得清「为什么」的话。
  *
@@ -62,7 +85,9 @@ import type { WorkspaceScope } from './workspace.js';
  * 精心写的理由一起读不到。要保护 `users/` 之下的某样东西，靠的是**继承**，
  * 而不是再加一条。
  */
-const CRITICAL_DIRS: ReadonlyArray<readonly [readonly string[], string]> = [
+const CRITICAL_DIRS: ReadonlyArray<
+  readonly [readonly string[], string | ((options: CriticalReasonOptions) => string)]
+> = [
   [['bin'], '这里是运行时捆绑的 Node 入口，删了它一条命令都跑不起来。'],
   [['plugins'], '这里是已安装插件的包树与可执行文件，删了它装过的插件全部失效。'],
   /*
@@ -98,7 +123,7 @@ const CRITICAL_DIRS: ReadonlyArray<readonly [readonly string[], string]> = [
    * 的，也没法靠调整顺序绕开。因此这条理由**必须把那些定义也说进去**，否则读到拒绝的
    * 人会以为只是碰了会话日志。
    */
-  [['users'], '这里是会话日志、资料库、工作项与自动化任务定义的存放处，不可写。'],
+  [['users'], storageReason],
 ];
 
 /**
@@ -313,7 +338,11 @@ export function credentialPaths(home: string): readonly string[] {
  * `node_modules/`，把它们一并判成「运行时必需」是货真价实的误伤——模型会因此删不掉
  * 自己刚建的构建产物，而它完全看不出为什么。
  */
-export function runtimeCriticalReason(home: string, target: string): string | undefined {
+export function runtimeCriticalReason(
+  home: string,
+  target: string,
+  options: CriticalReasonOptions = {},
+): string | undefined {
   const inside = relativeToHome(home, target);
   if (inside === undefined) {
     return undefined;
@@ -327,7 +356,8 @@ export function runtimeCriticalReason(home: string, target: string): string | un
    */
   const dir = CRITICAL_DIRS.find(([name]) => startsWithSegments(name, segments));
   if (dir !== undefined) {
-    return `${path.join(root, ...dir[0])} 是运行时必需的目录，改不得：${dir[1]}`;
+    const why = typeof dir[1] === 'function' ? dir[1](options) : dir[1];
+    return `${path.join(root, ...dir[0])} 是运行时必需的目录，改不得：${why}`;
   }
   /*
    * **中间文件与正主同罪**（{@link landingSegments}）：`daemon.json.<uuid>.tmp` 里躺着
