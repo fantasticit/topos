@@ -185,4 +185,10 @@ host 与 cli 两个组合根在构造 `AgentConfig` 时传入汇总出的 `stora
 | `plugin-external-agent`                                  | `外部 Agent`、`本机发现`、`扫描本机`                       |
 | `plugin-image-understanding` / `plugin-image-generation` | `视觉`                                                     |
 
-其余插件无术语表条目，不声明。ASCII 词按词边界匹配（避免 `work` 命中 `workspace`）。
+其余插件无术语表条目，不声明。
+
+**审查后收窄（2026-10-16）**：`专家`、`专家团`、`专家包` 是 core 的平台自有概念（expert、summon、roster），
+不归 team 声明；`视觉` 是通用词，图像两个插件不声明。选词判据补两条：词必须**属于该插件**，且**平台不该出现**；
+术语表里「写」列是给用户的正式名称，「不要写」列里属于平台概念的行（如 `专家`）走用户文案规则，不进插件声明。
+`team` / `work` / `subagent` 这类英文内部标识是模型最可能脱口而出的写法，中文的 `团队块`、`工作项块` 同理，一并声明。
+ASCII 词按词边界匹配（避免 `work` 命中 `workspace`）。

@@ -92,8 +92,8 @@
 ## 用户裁决（2026-10-16，已落实）
 
 1. 「产物」是平台通用词，保留；core 两处措辞去掉容器义（design §6）。
-2. 内部词按术语表「不要写」一列定，逐插件清单见 design §9：team（6 项）、work（2）、subagent（1）、
-   external-agent（3）、image-understanding 与 image-generation（各 `视觉`）。S5 据此写，不得增删。
+2. 内部词按术语表「不要写」一列定，逐插件清单见 design §9：team（3 项）、work（2）、subagent（1）、
+   external-agent（3）；审查后去掉 team 的专家类三词与图像两块的 `视觉`（见 design §9）。S5 据此写，不得增删。
 3. 接受 `storage[].dataDir` 暂不与运行期 `dataDir()` 对账。
 
 ## 已知口子
@@ -125,7 +125,7 @@
 偏离与未做：
 
 - S5 的「每包一条 manifest 用例」改为集中在 `@topos/plugin-acceptance`（部分插件包不依赖契约包，加依赖会动锁文件）。
-- 未覆盖：插件贡献与 `pluginInternalTerms` 同名变量被拒（`PLUGIN_PROMPT_VAR_SHADOWS_PLATFORM`）只有实现，没有用例。
+- 同名变量被拒（`PLUGIN_PROMPT_VAR_SHADOWS_PLATFORM`）抽成 `assertPluginVarsDoNotShadowPlatform`，单测变异 1 红；run-wiring 里调用点本身没有端到端用例（去掉调用杀不死）。
 - `scanJargon` 的 `extraWords` 无调用方，未加。
-- 平台零侵入门禁（`platform-plugin-ownership`）把 `internalTerms` 排除出「稳定标识」。
+- 平台零侵入门禁保持原样；声明选词收窄后，平台侧命中的注释与退役叫法守卫用例已改写，未加豁免。
 - 人设里原先的「子代理、工作项」换成各插件声明的内部标识（`subagent`、`work` 等），非逐字等价。
