@@ -65,13 +65,19 @@ const DISPATCHER: ResolvedExpert = {
 };
 
 /** 父代理的配置：两个能力块都装着、两个标志都为真——真实宿主就是这个形状。 */
-function parentConfig(depth?: number): AgentConfig {
+function parentConfig(depth?: number, maxDepth?: number): AgentConfig {
   return {
     modelName: 'topos-test-model',
     deploymentMode: 'workspace-write',
     requiredEnforcement: 'full',
     retry: { baseDelayMs: 0, sleep: async () => {} },
-    ...wiring({ subagent: { ...SUBAGENT, ...(depth === undefined ? {} : { depth }) } as never }),
+    ...wiring({
+      subagent: {
+        ...SUBAGENT,
+        ...(depth === undefined ? {} : { depth }),
+        ...(maxDepth === undefined ? {} : { maxDepth }),
+      } as never,
+    }),
     promptContext: {
       flags: {
         [WORK_CATALOG_PROMPT_FLAG]: true,
@@ -145,9 +151,16 @@ describe('子代理装配面：提示词点到的工具都在它手里', () => {
  * `subagent_*` ⇒ 66 节在（深度允许时不许有工具无说明）。
  */
 describe('子运行的子代理面按深度留或删，标志与工具一致', () => {
-  async function childFacts(parentDepth: number | undefined, expert: ResolvedExpert) {
+  /** 嵌套派发默认关着（上限 1）；这里显式放到 2 来守判定机制本身。 */
+  const OPENED = 2;
+
+  async function childFacts(
+    parentDepth: number | undefined,
+    expert: ResolvedExpert,
+    maxDepth: number | null = OPENED,
+  ) {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const child = childAgentConfig(parentConfig(parentDepth), expert);
+    const child = childAgentConfig(parentConfig(parentDepth, maxDepth ?? undefined), expert);
     const tools = createAgent(fixture.run, child).tools.map((tool) => tool.name);
     const assembled = await assembledOf(child);
     return {
@@ -174,11 +187,20 @@ describe('子运行的子代理面按深度留或删，标志与工具一致', (
   });
 
   it('深度到顶：同一位专家工具与 66 节都不在，配置键也删掉', async () => {
-    const facts = await childFacts(DEFAULT_MAX_SUBAGENT_DEPTH - 1, DISPATCHER);
+    const facts = await childFacts(OPENED - 1, DISPATCHER);
 
     expect(facts.subagentTools).toEqual([]);
     expect(facts.sectionIds).not.toContain('subagent');
     expect(facts.unbacked).toEqual([]);
+    expect(Object.keys(facts.child.extensions ?? {})).not.toContain(SUBAGENT_CONFIG_KEY);
+  });
+
+  it('默认上限下同一位专家也不留这块：嵌套派发本轮不放开', async () => {
+    const facts = await childFacts(undefined, DISPATCHER, null);
+
+    expect(DEFAULT_MAX_SUBAGENT_DEPTH).toBe(1);
+    expect(facts.subagentTools).toEqual([]);
+    expect(facts.sectionIds).not.toContain('subagent');
     expect(Object.keys(facts.child.extensions ?? {})).not.toContain(SUBAGENT_CONFIG_KEY);
   });
 

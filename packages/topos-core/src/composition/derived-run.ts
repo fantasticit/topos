@@ -21,9 +21,10 @@
  * 投影器只看得见、只改得了两样：`extensions` 口袋与提示词标志。沙箱档位、可写根、工具白名单
  * 这些归派生方，投影器碰不到。两样也都只许收窄——
  *
- *  - `extensions`：可以删键、可以换值，**不许多出键**。多出一个键等于凭空给派生运行装上一块
- *    能力，而那块能力的主人在派生的这一刻并没有被问过。
- *  - 标志：可以由真变假、可以删掉，**不许由假（或缺席）变真**。
+ *  - `extensions`：只许删键；留下的键必须是**同一个引用**，不许多出键、也不许换值。多出或换掉
+ *    一个值，等于凭空改写派生运行的某块能力，而那块能力的主人在派生的这一刻并没有被问过。
+ *  - 标志：只许由真变假（或给一个缺席的标志写上假），**不许删、不许由假或缺席变真**。删掉一个
+ *    标志会让装配按缺省值取它，那不在投影器的权限里。
  *
  * 越界即抛：投影器是同进程同信任级的插件代码，越界是实现错误，不是可以降级的运行时状况。
  */
@@ -53,9 +54,16 @@ export class DerivedRunProjectionError extends Error {
 }
 
 function assertNarrowed(before: DerivedRunView, after: DerivedRunView): void {
-  const added = Object.keys(after.extensions).find((key) => !Object.hasOwn(before.extensions, key));
-  if (added !== undefined) {
-    throw new DerivedRunProjectionError(`extensions.${added}`);
+  const changed = Object.keys(after.extensions).find(
+    (key) =>
+      !Object.hasOwn(before.extensions, key) || after.extensions[key] !== before.extensions[key],
+  );
+  if (changed !== undefined) {
+    throw new DerivedRunProjectionError(`extensions.${changed}`);
+  }
+  const dropped = Object.keys(before.flags).find((name) => !Object.hasOwn(after.flags, name));
+  if (dropped !== undefined) {
+    throw new DerivedRunProjectionError(`标志 ${dropped}（删掉了）`);
   }
   const raised = Object.entries(after.flags).find(
     ([name, value]) => value && before.flags[name] !== true,

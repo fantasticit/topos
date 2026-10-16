@@ -12,6 +12,7 @@
    而事实上那三件工具在派发时根本过不了白名单校验（`resolveExpert` 的已注册工具名取自
    子代理工具并回之前那张表），`DEFAULT_MAX_SUBAGENT_DEPTH = 2` 是一个永远走不到第二层的上限，
    账本的深度检查也只数本会话工作项树上的祖先，跨派生会话那几层数不到。
+   （本轮把上限定为 1，嵌套派发不放开；见 design §五。）
 3. `team_create` 不查重直接覆写已登记的团队。
 
 ## 为什么不能在派生方修第 1 条
@@ -24,14 +25,15 @@
 
 - **core**：`AgentConfig.derivedRunProjectors` + `projectDerivedRunConfig(config, { mark })`
   （`composition/derived-run.ts`）。投影器只看得见、只改得了 `extensions` 与提示词标志，且只许
-  收窄（不许多出键、不许把假/缺席的标志改成真），越界抛 `DERIVED_RUN_PROJECTION_WIDENED`。
+  收窄（只许删键、留下的键同一引用；标志只许真变假、不许删），越界抛 `DERIVED_RUN_PROJECTION_WIDENED`。
   投影器是配置字段，随 `...base` 传给孙辈。
 - **派生方**：`childAgentConfig`（记号 `sub`）与 `memberAgentConfig`（记号 `member`）造完自己
   那份后调 `projectDerivedRunConfig`。
 - **团队**：运行附件把 `teamDerivedRunProjector` 挂上。对 `member` 记号原样放行（本包自己的
   派生，`memberAgentConfig` 已显式换成成员身份）；其余派生一律摘掉两个配置键、四枚角色标志置假。
-- **子代理深度**：`SubagentSuiteConfig.depth`（主运行缺省 0）。子运行留不留子代理面由同一个
-  判断给出：`depth + 1 < maxDepth` 且专家白名单含全部 `subagent_*`；留则配置键深度加一、
+- **子代理深度**：`SubagentSuiteConfig.depth`（主运行缺省 0）。**本轮不放开嵌套**：
+  `DEFAULT_MAX_SUBAGENT_DEPTH` 定为 1，子运行恒不带子代理面（理由见 design §五）。机制保留，
+  子运行留不留子代理面由同一个判断给出：`depth + 1 < maxDepth` 且专家白名单含全部 `subagent_*`；留则配置键深度加一、
   `plugin.topos_plugin_subagent` 为真、`subagentAsk` 随 `ask`，否则键删掉、两枚标志都假。
   解析专家时把本包三件工具算作已注册；账本以 `baseDepth` 起数，记录上的深度同口径。
 - **`team_create`**：重名拒绝，回执写明改名或请用户改工作区里那份配置；64 节合并为「同名的

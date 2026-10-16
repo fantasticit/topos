@@ -307,6 +307,18 @@ describe('team_create：把一份阵容落成 TEAM.md', () => {
     expect(await tools.source.load('brief')).toEqual(before);
   });
 
+  it('只差大小写的同名团队同样拒绝，原来那份不变', async () => {
+    const tools = await makeTools();
+    await createOne(tools, { name: 'Brief' });
+    const before = await tools.source.load('Brief');
+
+    const again = await createOne(tools, { name: 'brief', charter: '换掉团章。' });
+
+    expect(again.ok).toBe(false);
+    expect(await tools.source.list()).toEqual(['Brief']);
+    expect(await tools.source.load('Brief')).toEqual(before);
+  });
+
   it('来源不支持写入时如实说，而不是假装建好了', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'topos-team-admin-ro-'));
     roots.push(root);

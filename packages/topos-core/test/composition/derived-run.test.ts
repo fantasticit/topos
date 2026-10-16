@@ -86,4 +86,28 @@ describe('projectDerivedRunConfig', () => {
       DerivedRunProjectionError,
     );
   });
+
+  it('留下的键换了值即抛', () => {
+    const swap: DerivedRunProjector = (_derived, view) => ({
+      ...view,
+      extensions: { ...view.extensions, [OWNED_KEY]: { role: 'lead' } },
+    });
+
+    expect(() => projectDerivedRunConfig(configWith([swap]), { mark: 'sub' })).toThrow(
+      DerivedRunProjectionError,
+    );
+  });
+
+  it('删掉一个标志即抛', () => {
+    const drop: DerivedRunProjector = (_derived, view) => ({
+      ...view,
+      flags: Object.fromEntries(
+        Object.entries(view.flags).filter(([name]) => name !== 'otherFlag'),
+      ),
+    });
+
+    expect(() => projectDerivedRunConfig(configWith([drop]), { mark: 'sub' })).toThrow(
+      DerivedRunProjectionError,
+    );
+  });
 });

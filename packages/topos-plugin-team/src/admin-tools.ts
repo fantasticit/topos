@@ -278,10 +278,17 @@ function createTool(options: TeamAdminToolsOptions): Tool {
        * 能悄悄换掉它的成员表与团章，而召集它的人看到的名字一个字都没变。改一个已有的团队
        * 是用户在工作区里改那份配置，是一次人看得见的修改。
        */
-      if ((await options.source.list()).includes(name)) {
+      /*
+       * 大小写不敏感：大小写不敏感的文件系统上 `Brief` 与 `brief` 落到同一份配置，按字节比较
+       * 的查重在那里等于没查。
+       */
+      const existing = (await options.source.list()).find(
+        (one) => one.toLowerCase() === name.toLowerCase(),
+      );
+      if (existing !== undefined) {
         return toolFailure(
           'invalid-input',
-          `已经有一个叫 ${name} 的团队了。要用它就直接调 team_start；要一个不一样的就换个名字，` +
+          `已经有一个叫 ${existing} 的团队了。要用它就直接调 team_start；要一个不一样的就换个名字，` +
             '要改它的阵容请用户去改工作区里那份团队配置。',
         );
       }
