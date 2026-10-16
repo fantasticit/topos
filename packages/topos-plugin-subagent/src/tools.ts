@@ -626,7 +626,7 @@ function reasonOfAnswer(answer: {
 }
 
 /**
- * 这一次派发要不要问、问完之后拦不拦。返回 `undefined` 表示可以派。
+ * 这一次派发要不要问、问完之后拦不拦。返回 `undefined` 表示可以派，否则是用户写的理由（可为空串）。
  *
  * ## 三条判定，各自答的不是同一个问题
  *
@@ -643,12 +643,12 @@ function reasonOfAnswer(answer: {
  * 落点：不计预算的话，模型可以对着同一段任务说明反复弹窗，而用户每拒绝一次都换来
  * 下一次打扰（与 `skill_install` 逐字同一条）。
  */
-async function dispatchRefusal(
-  options: SubagentToolsOptions,
+export async function dispatchRefusalReason(
+  options: Pick<SubagentToolsOptions, 'ask' | 'signal'>,
   expert: string,
   task: string,
   resolved: ResolvedExpert,
-): Promise<ToolResult | undefined> {
+): Promise<string | undefined> {
   const ask = options.ask;
   if (ask === undefined) {
     return undefined;
@@ -660,8 +660,21 @@ async function dispatchRefusal(
   if (answer.outcome === 'answered' && answer.choiceId === SUBAGENT_DISPATCH_CHOICES.yes) {
     return undefined;
   }
+  return reasonOfAnswer(answer);
+}
+
+/** `subagent_start` 那一侧的确认闸：把 {@link dispatchRefusalReason} 的结论落成工具回执。 */
+async function dispatchRefusal(
+  options: SubagentToolsOptions,
+  expert: string,
+  task: string,
+  resolved: ResolvedExpert,
+): Promise<ToolResult | undefined> {
+  const reason = await dispatchRefusalReason(options, expert, task, resolved);
+  if (reason === undefined) {
+    return undefined;
+  }
   // 回执只写发生了什么与下一步调什么；「不要换个说法重发」那条规则在 `67-subagent-ask.md` 里。
-  const reason = reasonOfAnswer(answer);
   return toolFailure(
     'command-failed',
     reason === ''

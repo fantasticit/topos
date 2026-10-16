@@ -98,7 +98,12 @@ function checkStep(entry: WorkflowStep, at: number): void {
   }
 }
 
-/** 一步的执行者：只看它自己的 `[专家:x]`，不看祖先（文件头第 2 条）。 */
+/**
+ * 一步的执行者：只看它自己的 `[专家:x]`，不看祖先（文件头第 2 条）。
+ *
+ * 子代理信封的项推进到进行中时，由 `@topos/plugin-subagent` 贡献的工作项执行体接手
+ * （`adopt.ts`）：起专家 x、结论回到账上、该步随专家收尾落终态。本模块只负责落信封。
+ */
 function assigneeOf(entry: WorkflowStep): WorkItem['assignee'] {
   return entry.expert === undefined ? { kind: 'self' } : subagentAssignee(entry.expert);
 }

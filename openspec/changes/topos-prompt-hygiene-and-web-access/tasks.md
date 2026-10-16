@@ -173,8 +173,26 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
   下节里仍会点到成员没有的工具，所以宁可不渲染；部分白名单的成员只靠工具描述。
 
 - **顺带发现、本轮不修的代码缺口**（各自另起 change）：`automation_update` 传
-  `workspaceId: null` 可清空必填项；`team_create` 不查重直接覆写；流程 `[专家]` 步骤没有
-  执行体；需审批项可从 `pending` 直达 `done`；`approvalNeededFor` 零调用者。
+  `workspaceId: null` 可清空必填项；`team_create` 不查重直接覆写。
+- [x] **工作项闸门三处缺口**（2026-10-15，分支 `fix/work-gates`）：
+  - **需审批项直达 `done`**：`gates.ts` 的 `settleProblem` 加审批一格，判据仍是
+    `approvalMissing` 一处；从 `in_progress` 收尾不判（进入时已过闸，否则执行体每次收尾都被挡），
+    待办 / 未登记审批的受阻 / 建项即 `done` 一律拒，回执点名 `work_update` +
+    `blockReason=awaiting-approval:<审批标识>`。51 节与 `workflow_start` 描述同步成「开工或完成」。
+  - **`approvalNeededFor` 删除，不接线**：它自带一份「哪些跳变要审批」的判定
+    （`approvalTarget`），漏的正是 `pending → done`——和施加路径同一个洞的第二份拷贝。
+    产线没有「动手前预问」的消费者（审批由模型经 `work_update` 登记），接上只会让两份判据
+    继续并存；删掉后唯一判据是 `approvalMissing`，两档共用。
+  - **流程 `[专家:x]` 步骤**：停滞的真实路径不是 `unregistered`——子代理插件**登记了**该派发键，
+    但 `start` 一调就抛，派发层报 `start-failed`、通用回滚把该步落成 `failed`（验收用例对旧实现
+    实测复现）。修法是让子代理插件的执行体真的接手：`adopt.ts` 先解析专家、过同一道派发确认闸，
+    再由账本 `adopt` 起专家（重读权威状态，等确认期间被取消 / 重开则不派）；收尾、中断、等待、
+    报告投递与 `subagent_start` 同一本账。没改成「实例化时落成别的形态」：子代理插件此前不登记
+    的理由只是「`subagent_start` 的项建出来就在跑」，那条由 `dispatch.ts`「建项不派」守着，与接手
+    推进进来的项不冲突。
+  - 新口子：`[专家:x]` 的步骤若有子步骤，专家收尾写 `done` 会被 `open-children` 拒，
+    账本那次提交抛错、报告丢失、该步停在进行中。子步骤是 `self`，专家看不到也收不了它们；
+    要么实例化时拒这种形状，要么收尾改落 `blocked` 交回主会话，另起。
 - **PPTX → PNG 渲染工具没做**：`office-preview.ts` 的转换器在产线上无人传入 `convert`，
   LibreOffice 的探测与分发是前提。
 - **`web_search` 的 DeepSeek 服务商是「模型替你搜」**：有费用与约 7 秒时延。接结构化
