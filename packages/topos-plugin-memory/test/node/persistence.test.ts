@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createNodeMemoryPersistence } from '@/node/persistence.js';
 
-import { makeAgentFixture, type AgentFixture } from '../support/agent.js';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 
@@ -13,7 +13,7 @@ afterEach(async () => {
 
 describe('Node 记忆持久层', () => {
   it('从运行上下文推导标准落点并让正式记忆与候选共享同一套持久协调', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const persistence = createNodeMemoryPersistence(fixture.run);
 
     const record = await persistence.repository.create({
