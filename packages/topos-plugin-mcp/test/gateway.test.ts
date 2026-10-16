@@ -320,3 +320,22 @@ describe('按需加载：一台服务器折成一件入口工具', () => {
     expect(isMcpGatewayDescribe(undefined)).toBe(false);
   });
 });
+
+describe('MCP 工具不自报只读网络取用', () => {
+  /*
+   * `networkAccess: 'read'` 由工具自报、core 不核实，只许与 core 同信任级的代码声明。MCP 工具的
+   * 描述与注解来自第三方服务器，不可信：无论哪种加载形态，都不得带出这一格。
+   */
+  it.each(['eager', 'deferred'] as const)(
+    '%s 形态下每件工具的安全声明里都没有 networkAccess',
+    async (toolLoading) => {
+      const runtime = await runtimeOf({ ...SERVER, toolLoading }, remoteTools(3));
+
+      expect(runtime.tools.length).toBeGreaterThan(0);
+      expect(runtime.tools.map((tool) => tool.security?.networkAccess)).toEqual(
+        runtime.tools.map(() => undefined),
+      );
+      await runtime.close();
+    },
+  );
+});
