@@ -19,15 +19,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  AGENT_PRE_STEP,
+  attachRunInterceptors,
   beginRun,
   createProcessContext,
   openSessionContext,
   openWorkspaceContext,
-} from '@core/composition/index';
-import type { AgentConfig } from '@core/composition/agent';
-import { attachRunInterceptors } from '@core/composition/interceptors';
-import { AGENT_PRE_STEP } from '@core/loop/events';
-import type { AgentEvent } from '@core/protocol/events';
+} from '@topos/core';
+import type { AgentConfig } from '@topos/core';
+import type { AgentEvent } from '@topos/core/protocol';
 
 import { focusesOf } from './support/frames';
 import {
@@ -39,7 +39,7 @@ import {
   type WorkStore,
 } from '@/index';
 
-import { dropHome, makeHome } from './support/composition';
+import { dropHome, makeHome } from '@topos/core/testing';
 
 const homes: string[] = [];
 

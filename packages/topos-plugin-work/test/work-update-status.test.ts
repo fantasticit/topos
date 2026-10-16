@@ -23,7 +23,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createWorkTools } from '@/tools';
-import type { Tool } from '@core/tools/types';
+import type { Tool } from '@topos/core';
 import type { WorkStore } from '@/types';
 
 /** 只读 schema，碰存储就是错的。 */

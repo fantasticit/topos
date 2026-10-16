@@ -97,6 +97,8 @@ export interface AgentFixtureOptions {
   readonly enforcement?: 'full' | 'partial';
   /** 预览提供方。**缺省一个都不接**——那正是生产的缺省形态（降级可用）。 */
   readonly previewProviders?: readonly PreviewProvider[];
+  /** 注入自带的子进程替身（要在装配之前就预置返回值 / 调用记录时用）；缺省新建一个。 */
+  readonly runner?: FakeRunner;
   /**
    * 本次装配额外挂的提示词目录（本包比 core 的那份夹具多出来的一项）。
    *
@@ -112,7 +114,7 @@ export async function makeAgentFixture(options: AgentFixtureOptions): Promise<Ag
   // 与工具解析出来的路径差一个前缀，边界判定测的就不是边界了。
   const home = fs.realpathSync.native(fs.mkdtempSync(path.join(tmpdir(), 'topos-agent-')));
   const transport = createFakeTransport({ attempts: options.attempts });
-  const runner = fakeRunner();
+  const runner = options.runner ?? fakeRunner();
   const searchRunner = fakeRunner();
   const events: AgentEvent[] = [];
 

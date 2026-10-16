@@ -13,7 +13,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
+import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
 import {
   WORK_CONFIG_KEY,
@@ -25,8 +25,7 @@ import {
 import { workInjectedTextOf } from '@/events';
 import type { WorkStore } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { userInput } from './support/loop';
+import { type AgentFixture, makeAgentFixture, userInput } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 

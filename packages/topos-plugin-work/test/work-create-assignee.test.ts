@@ -22,7 +22,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createWorkTools, type WorkAssigneeContribution } from '@/tools';
-import type { Tool, ToolContext } from '@core/tools/types';
+import type { Tool, ToolContext } from '@topos/core';
 import type { WorkAssignee, WorkStore } from '@/types';
 
 /** 工具面不认识上下文里的任何东西。 */

@@ -19,10 +19,9 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { openSessionLog, type SessionLog } from '@core/session/log';
-import type { SessionEvent } from '@core/session/types';
-import { createLocalEventStore } from '@core/store/local/event-store';
-import type { EventStore } from '@core/store/types';
+import { openSessionLog, type SessionLog } from '@topos/core';
+import type { EventStore, SessionEvent } from '@topos/core';
+import { createLocalEventStore } from '@topos/core/testing';
 import {
   DEFAULT_WORK_STREAM_ID,
   WORK_RECORD_TYPE,

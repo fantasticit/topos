@@ -11,13 +11,13 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createToolSuite } from '@core/composition/index';
-import type { AgentEvent } from '@core/protocol/events';
+import { createToolSuite } from '@topos/core';
+import type { AgentEvent } from '@topos/core/protocol';
 
 import { WORK_CONFIG_KEY, workStoreFor } from '@/index';
 import type { WorkStore } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 import { deltasOf } from './support/frames';
 
 let fixture: AgentFixture | undefined;

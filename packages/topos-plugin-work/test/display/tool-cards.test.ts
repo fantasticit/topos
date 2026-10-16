@@ -5,9 +5,8 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
-import { replayEvents } from '@core/session/replay';
-import type { SessionEvent } from '@core/session/types';
+import type { ModelStreamChunk, ModelTransport, SessionEvent, TransportRequest } from '@topos/core';
+import { replayEvents } from '@topos/core';
 
 import {
   WORK_CONFIG_KEY,
@@ -19,8 +18,7 @@ import { toolCardSummaryOf } from '@/tool-cards';
 import { WORK_TOOL_CARD_EVENT } from '@/wire/events';
 import type { WorkItem } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from '../support/agent-fixture';
-import { userInput } from '../support/loop';
+import { type AgentFixture, makeAgentFixture, userInput } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 

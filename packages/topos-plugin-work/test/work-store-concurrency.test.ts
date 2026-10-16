@@ -9,7 +9,7 @@ import {
   createProcessContext,
   openSessionContext,
   openWorkspaceContext,
-} from '@core/composition/index';
+} from '@topos/core';
 
 import { WORK_CONFIG_KEY, workStoreFor, type WorkStore } from '@/index';
 
