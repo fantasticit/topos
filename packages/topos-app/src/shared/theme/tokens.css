@@ -670,8 +670,8 @@
  * 标准标题与页脚不收缩，真正的内容区独立滚动。
  */
 :where(.ant-modal) {
-  max-height: calc(100vh - 48px);
-  max-height: calc(100dvh - 48px);
+  max-height: calc(100vh - 48px - var(--titlebar-inset, 0px));
+  max-height: calc(100dvh - 48px - var(--titlebar-inset, 0px));
 }
 
 :where(.ant-modal-container) {
@@ -704,7 +704,7 @@
   :where(.ant-modal) {
     width: calc(100vw - 24px) !important;
     max-width: calc(100vw - 24px);
-    max-height: calc(100dvh - 24px);
+    max-height: calc(100dvh - 24px - var(--titlebar-inset, 0px));
     margin: 12px auto;
   }
 

@@ -33,9 +33,10 @@
  *  3. `promptDirs` 加上 `subagentPromptDir()`、`promptContext.flags` 并进
  *     `subagentPromptFlags(config)`（两个标志：装没装、派发前问不问用户）。
  *
- * 另外还要给 `@topos/plugin-work` 的执行体注册表登记一条 `SUBAGENT_ASSIGNEE_KIND`
- * 的执行体吗——**不要**。子代理的项由本包的账本**直接建成 `in_progress`**，那一刻它
- * 已经在跑；再派一次就是起两次（`dispatch.ts` 的第 1 条纪律说的正是这件事）。
+ * `SUBAGENT_ASSIGNEE_KIND` 的工作项执行体由插件入口贡献到 `WORK_EXECUTOR_SLOT`
+ * （`work-executor.ts`）。`subagent_start` 建出来就是 `in_progress` 的项不经过它
+ * （`dispatch.ts` 第 1 条：建项不派）；别处建好、再推进到进行中的专家项（流程
+ * `[专家:x]` 那一步）由它交给本次运行的接手器（`adopt.ts`）起专家执行。
  */
 export {
   DEFAULT_MAX_SUBAGENT_DEPTH,
@@ -138,3 +139,6 @@ export {
   type SubagentConfig,
   type SubagentHostConfig,
 } from './runtime.js';
+
+export { createSubagentAdopter, type SubagentAdopter, type SubagentAdopterDeps } from './adopt.js';
+export { createSubagentWorkExecutorProvider } from './work-executor.js';

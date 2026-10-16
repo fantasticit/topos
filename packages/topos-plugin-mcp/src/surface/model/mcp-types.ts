@@ -1,3 +1,5 @@
+import { type McpToolLoading } from '@/types.js';
+
 export interface McpSecretSummary {
   readonly configured: true;
   readonly source: 'environment' | 'stored';
@@ -67,7 +69,7 @@ export interface McpServerBase {
   readonly enabled: boolean;
   readonly toolApproval: 'ask' | 'trusted';
   /** 缺席按 deferred 理解；保存时不带这一格即保留已存值。 */
-  readonly toolLoading?: 'eager' | 'deferred' | undefined;
+  readonly toolLoading?: McpToolLoading | undefined;
   readonly connectTimeoutMs?: number | undefined;
   readonly callTimeoutMs?: number | undefined;
 }

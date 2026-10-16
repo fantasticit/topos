@@ -7,7 +7,7 @@ import {
   type McpTestResult,
   type McpTestTool,
 } from '@/surface/model/mcp-types.js';
-import { messageOf, secretSummary } from '../model/mcp-view-helpers.js';
+import { messageOf, secretSummary, toolLoadingOf } from '../model/mcp-view-helpers.js';
 import styles from './mcp-center.module.css';
 
 export function McpServerDetail(props: {
@@ -73,6 +73,11 @@ export function McpServerDetail(props: {
           </Descriptions.Item>
           <Descriptions.Item label="审批策略">
             {props.server.toolApproval === 'trusted' ? '免逐次确认' : '调用前确认'}
+          </Descriptions.Item>
+          <Descriptions.Item label="工具加载">
+            <span data-mcp-detail-tool-loading={toolLoadingOf(props.server)}>
+              {toolLoadingOf(props.server) === 'eager' ? '全部加载' : '按需加载'}
+            </span>
           </Descriptions.Item>
           <Descriptions.Item label="凭据">{secretSummary(props.server)}</Descriptions.Item>
           <Descriptions.Item label="协议版本">

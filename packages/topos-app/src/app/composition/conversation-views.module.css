@@ -1,6 +1,6 @@
 .dialog:global(.ant-modal) {
-  height: min(820px, calc(100vh - 48px));
-  height: min(820px, calc(100dvh - 48px));
+  height: min(820px, calc(100vh - 48px - var(--titlebar-inset, 0px)));
+  height: min(820px, calc(100dvh - 48px - var(--titlebar-inset, 0px)));
   max-width: calc(100vw - 24px);
   padding-block: 0;
 }
@@ -62,8 +62,8 @@
 
 @media (max-width: 720px) {
   .dialog:global(.ant-modal) {
-    height: calc(100vh - 16px);
-    height: calc(100dvh - 16px);
+    height: calc(100vh - 16px - var(--titlebar-inset, 0px));
+    height: calc(100dvh - 16px - var(--titlebar-inset, 0px));
     max-width: calc(100vw - 16px);
   }
 

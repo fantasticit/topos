@@ -12,6 +12,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { parseBlockReason } from '@/tool-input';
 import { WORK_TOOL_NAMES, createWorkTools } from '@/tools';
 import { applyWorkOperation, applyWorkOperations } from '@/tree';
 import type { WorkApplyResult, WorkAssignee, WorkItem, WorkStore } from '@/types';
@@ -76,6 +77,12 @@ function rejections(): readonly { readonly gate: string; readonly message: strin
     { gate: 'required', message: messageOf(start(required, 'step2')) },
     { gate: 'dependency', message: messageOf(start(depended, 'x')) },
     { gate: 'approval', message: messageOf(start(approval, 'gated')) },
+    {
+      gate: 'approval-settle',
+      message: messageOf(
+        applyWorkOperation(approval, { kind: 'update', id: 'gated', status: 'done' }),
+      ),
+    },
     { gate: 'terminal', message: messageOf(start(finished, 'done')) },
     {
       gate: 'open-children',
@@ -151,4 +158,42 @@ describe('拒绝正文只指向真有的出路', () => {
     expect(update).toBeDefined();
     expect(Object.keys(update?.inputSchema.properties ?? {})).not.toContain('assignee');
   });
+});
+
+describe('审批拒绝给出的下一步照做就走得通', () => {
+  /**
+   * 正文里那一步要**可调用**：点名的工具真有、`blockReason` 那一格按工具自己的解析器
+   * 解得出一条待审批受阻、照着落一次之后原来那次跳变放行。只在正文里写「先去审批」
+   * 的话，模型手上没有任何一件工具叫「审批」，它会对着原操作原地重试。
+   */
+  function suggestedReason(message: string): string {
+    const hit = /blockReason=([a-z-]+):/u.exec(message);
+    if (hit?.[1] === undefined) {
+      throw new Error('拒绝正文里没有 blockReason 这一格');
+    }
+    return `${hit[1]}:ap-1`;
+  }
+
+  for (const status of ['in_progress', 'done'] as const) {
+    it(`被挡在 ${status} 之前时，照正文登记一次即可推进`, () => {
+      const items = seed([item('gated', { needsApproval: true })]);
+      const attempt = { kind: 'update', id: 'gated', status } as const;
+      const message = messageOf(applyWorkOperation(items, attempt));
+
+      expect(message).toMatch(/work_update/u);
+      const reason = parseBlockReason(suggestedReason(message));
+      expect(reason?.kind).toBe('awaiting-approval');
+      const registered = applyWorkOperation(items, {
+        kind: 'update',
+        id: 'gated',
+        status: 'blocked',
+        ...(reason === undefined ? {} : { blockReason: reason }),
+      });
+      if (!registered.ok) {
+        throw new Error(`登记被拒：${registered.message}`);
+      }
+      const after = applyWorkOperation(registered.items, attempt);
+      expect(after.ok && after.items.find((one) => one.id === 'gated')?.status).toBe(status);
+    });
+  }
 });
