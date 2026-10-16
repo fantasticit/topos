@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import { createOutboundTools, outboundToolDescription } from '@/outbound-tool.js';
@@ -46,12 +48,22 @@ const current: Binding = {
 };
 const historical: Binding = { ...current, id: 'historical', sessionId: 'old-session' };
 
+const { INTERNAL_JARGON_WORDS } = createRequire(import.meta.url)(
+  'eslint-plugin-topos/internal-jargon-patterns.cjs',
+) as { readonly INTERNAL_JARGON_WORDS: readonly string[] };
+
 /**
  * 写给模型的那段话里不许出现的词：宿主形态（本工具在命令行与桌面两端都装）、
  * 内部词，以及一条把文件引到别处去的路——产物不会回传到绑定的消息会话，
  * 发文件给对方只有本工具这一条路，描述里再提别的工具名就是两种走法。
  */
-const FORBIDDEN_IN_MODEL_TEXT = ['桌面端', '宿主', '模型', '装配', 'artifact_publish'];
+/** 事实源（`tools/eslint-plugin-topos/internal-jargon-patterns.cjs`）+ 本工具追加。 */
+const FORBIDDEN_IN_MODEL_TEXT: readonly string[] = [
+  ...INTERNAL_JARGON_WORDS,
+  '桌面端',
+  '模型',
+  'artifact_publish',
+];
 
 describe('主动外发工具', () => {
   it('描述逐个列出目标并按会话标出 current，不含宿主形态与第二种文件走法', () => {

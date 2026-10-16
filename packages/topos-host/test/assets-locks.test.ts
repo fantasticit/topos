@@ -1,9 +1,15 @@
+import { createRequire } from 'node:module';
+
 import { describe, expect, it } from 'vitest';
 
 import { quotaToolResult } from '@/budget.js';
 import { classifyToolFailure, countsAgainstBudget, isFatalFailure } from '@topos/core';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
+
+const { INTERNAL_JARGON_WORDS } = createRequire(import.meta.url)(
+  'eslint-plugin-topos/internal-jargon-patterns.cjs',
+) as { readonly INTERNAL_JARGON_WORDS: readonly string[] };
 
 describe('写锁与预算闸门', () => {
   it('两会话同时 Write 同一 realpath，后者得文件正忙且不计失败预算、不终止', async () => {
@@ -72,6 +78,8 @@ describe('写锁与预算闸门', () => {
     const failure = classifyToolFailure(result);
     expect([isFatalFailure(failure), countsAgainstBudget(failure)]).toEqual([false, false]);
     // 回执只写发生了什么与下一步：不带内部词，不用第三人称称呼读它的那一方。
-    expect(['模型', '预算', '宿主'].filter((word) => result.output.includes(word))).toEqual([]);
+    // 事实源（`tools/eslint-plugin-topos/internal-jargon-patterns.cjs`）+ 本条追加。
+    const forbidden = [...INTERNAL_JARGON_WORDS, '模型', '预算'];
+    expect(forbidden.filter((word) => result.output.includes(word))).toEqual([]);
   });
 });

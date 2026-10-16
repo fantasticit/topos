@@ -33,9 +33,14 @@ it.each(['single', 'multiple'] as const)(
       evaluatedTarget: target,
       cause: 'not-required',
       input: {},
-      reason: '',
+      modelText: 'model-side',
+      userText: 'user-side',
+      reason: 'model-side',
       violation: undefined,
     } as ApprovalOutcome);
+    // 审计记录是给人看的：带给人的那份，不带给模型的那份。
+    expect(append.mock.calls[1]?.[0].actionSummary).toContain('user-side');
+    expect(append.mock.calls[1]?.[0].actionSummary).not.toContain('model-side');
     expect(append.mock.calls[1]?.[0]).toMatchObject({
       targetMatcher: target,
       decisionSource: 'deny-rule',
@@ -73,6 +78,8 @@ it('审批结局记录从请求到裁决的真实等待时长', async () => {
     evaluatedTarget: target,
     cause: 'answered',
     input: {},
+    modelText: '',
+    userText: '',
     reason: '',
     violation: undefined,
   } as ApprovalOutcome);

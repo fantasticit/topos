@@ -1,4 +1,5 @@
 import { readFile, readdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -44,23 +45,17 @@ const DOMAIN_WORDS = [
   '小程序',
 ];
 
+const { INTERNAL_JARGON_WORDS } = createRequire(import.meta.url)(
+  'eslint-plugin-topos/internal-jargon-patterns.cjs',
+) as { readonly INTERNAL_JARGON_WORDS: readonly string[] };
+
 /**
  * 写给开发者的词与句式（design §一 原则 2）：内部结构的名字、对开发者的辩解、变迁叙事。
  * 与 `test/prompt/builtin-sections.test.ts` 同一张表——那份扫节，这份把工具描述也扫上。
+ *
+ * 与事实源同一张表（`tools/eslint-plugin-topos/internal-jargon-patterns.cjs`），本包没有追加。
  */
-const INTERNAL_WORDS = [
-  '装配',
-  '宿主',
-  '接缝',
-  '本项目',
-  '本进程',
-  '这不是遗漏',
-  '这不是限制',
-  '没有任何机制',
-  '从前',
-  '以前',
-  '至今仍',
-];
+const INTERNAL_WORDS: readonly string[] = INTERNAL_JARGON_WORDS;
 
 async function listMarkdown(dir: string): Promise<string[]> {
   const names = await readdir(dir, { withFileTypes: true });

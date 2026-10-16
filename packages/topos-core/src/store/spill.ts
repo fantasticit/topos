@@ -12,12 +12,23 @@ import { StoreError } from './types.js';
  *
  * 预览**必须**自带"我被截断了"的证据：模型看到一段没有标记的文本，只会当成
  * 全部内容，然后基于半截数据做判断——这种错误在下游没有任何地方能被发现。
+ *
+ * **它只说「截断了」这一个事实，不说怎么回读**：回读靠哪件工具、传什么参数，是自带
+ * 回读工具的那一方才说得出的话，由它在自己的附注里说。core 自己没有回读工具，写进
+ * 工具名就是在没装那件工具的运行里点一件不存在的工具。
+ * 调用方要贴自己的附注时传 `marker: false`，同一件事只说一遍。
  */
-export const TRUNCATION_MARKER = '……[内容已截断，完整内容见 locator]';
+export const TRUNCATION_MARKER = '……[内容已截断]';
 
 export interface SpillOptions {
   /** 预览保留的最大字符数（UTF-16 码元），必须为正。 */
   readonly limit: number;
+  /**
+   * 预览尾部贴不贴 `TRUNCATION_MARKER`，缺省贴。传 `false` 时 `preview` 只是截下的
+   * 那一段，**调用方必须自己贴上截断说明**——用于自带更具体附注的调用方，免得两层附注
+   * 先后各说一遍。
+   */
+  readonly marker?: boolean | undefined;
 }
 
 export type SpillResult =
@@ -56,6 +67,14 @@ export function previewOf(text: string, limit: number): string {
 }
 
 /**
+ * 只截不贴标记：给自带截断附注的调用方用（与 `SpillOptions.marker: false` 同一刀）。
+ * 拿它的一方**必须**在后面贴上自己的截断说明。
+ */
+export function truncatedHeadOf(text: string, limit: number): string {
+  return cut(text, limit);
+}
+
+/**
  * 文本超过阈值就落盘并返回截断预览，否则原样返回。
  *
  * `bytes` 一律是**完整内容**的 UTF-8 字节数，与是否截断无关——调用方据此判断
@@ -78,7 +97,7 @@ export async function spillText(
   const ref = await store.put(bytes);
   return {
     truncated: true,
-    preview: `${cut(text, options.limit)}${TRUNCATION_MARKER}`,
+    preview: options.marker === false ? cut(text, options.limit) : previewOf(text, options.limit),
     bytes: bytes.byteLength,
     locator: ref.locator,
   };

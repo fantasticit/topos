@@ -58,7 +58,9 @@ describe('溢出策略挂在执行后拦截点上', () => {
 
     const result = outcomes[0]?.result;
     expect(result?.truncated).toBe(true);
-    expect(result?.output).toContain(TRUNCATION_MARKER);
+    // 截断说明只说一遍：core 的标记不再叠在本插件的附注前面。
+    expect(result?.output).not.toContain(TRUNCATION_MARKER);
+    expect(result?.output).toContain(BLOB_READ_TOOL_NAME);
     expect(result?.output.length).toBeLessThan(full.length);
   });
 
@@ -107,7 +109,9 @@ describe('溢出策略挂在执行后拦截点上', () => {
     const outcomes = await runOnce(fixture, registry, { ok: true, output: bulk(200) });
 
     expect(outcomes[0]?.result.truncated).toBe(true);
-    expect(outcomes[0]?.result.output).toContain(TRUNCATION_MARKER);
+    // 截断说明只说一遍：core 的标记不再叠在本插件的附注前面。
+    expect(outcomes[0]?.result.output).not.toContain(TRUNCATION_MARKER);
+    expect(outcomes[0]?.result.output).toContain(BLOB_READ_TOOL_NAME);
   });
 
   it('未超阈时原样通过，不写对象库、不产生定位符', async () => {
@@ -131,7 +135,9 @@ describe('溢出策略挂在执行后拦截点上', () => {
     const outcomes = await runOnce(fixture, registry, { ok: false, output: full, exitCode: 7 });
 
     expect(outcomes[0]?.result.truncated).toBe(true);
-    expect(outcomes[0]?.result.output).toContain(TRUNCATION_MARKER);
+    // 截断说明只说一遍：core 的标记不再叠在本插件的附注前面。
+    expect(outcomes[0]?.result.output).not.toContain(TRUNCATION_MARKER);
+    expect(outcomes[0]?.result.output).toContain(BLOB_READ_TOOL_NAME);
     // 策略只动正文，不吃结构化字段：退出码没了，循环就判不出这次是失败。
     expect(outcomes[0]?.result.ok).toBe(false);
     expect(outcomes[0]?.result.exitCode).toBe(7);
@@ -156,7 +162,8 @@ describe('溢出策略挂在执行后拦截点上', () => {
 
     // 放全文进上下文会把这一轮直接撑爆——那正是本策略要防的事。
     expect(outcomes[0]?.result.output.length).toBeLessThan(full.length);
-    expect(outcomes[0]?.result.output).toContain(TRUNCATION_MARKER);
+    // 截断说明只说一遍：core 的标记不再叠在本插件的附注前面。
+    expect(outcomes[0]?.result.output).not.toContain(TRUNCATION_MARKER);
     expect(outcomes[0]?.result.output).toContain(SPILL_FAILED_NOTE);
     expect(outcomes[0]?.result.locator).toBeUndefined();
   });

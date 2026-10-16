@@ -21,7 +21,7 @@ import {
   type EventBus,
   type ToolCallOutcome,
 } from '@topos/core';
-import { previewOf } from '@topos/core/extension';
+import { truncatedHeadOf } from '@topos/core/extension';
 
 import { BLOB_READ_TOOL_NAME } from './blob-read.js';
 
@@ -42,14 +42,17 @@ export interface SpillPolicyOptions {
 }
 
 /** 落盘失败时贴在预览后的说明。**不静默**：丢了全文这件事模型必须知道。 */
-export const SPILL_FAILED_NOTE = '[完整内容未能落盘，无法回读]';
+export const SPILL_FAILED_NOTE = '[输出已截断：完整内容未能保存，无法回读]';
 
 /**
  * 截断附注：**带工具名与入参名**。
  *
- * 「怎么回读」这句话只在这里说一遍——`70-context.md` 从前还有一段「按定位符回读」，
+ * 「截断了、怎么回读」这句话只在这里说一遍——`70-context.md` 从前还有一段「按定位符回读」，
  * 而那一节挂在 `compaction` 标志上，自动压缩关着时整节不在，溢出却照常发生。
  * 附注与截断同生共死，是唯一与事实同条件的落点。
+ *
+ * **它是截断说明的唯一来源**：预览向 core 要的是不贴标记的那一刀（`marker: false` /
+ * `truncatedHeadOf`），core 的 `TRUNCATION_MARKER` 只在不装本插件的调用方（作业输出）那里出现。
  */
 export function spillNoteOf(bytes: number, locator: string): string {
   return `[输出已截断：完整内容共 ${bytes} 字节。用 ${BLOB_READ_TOOL_NAME} 传 locator=${locator} 分段回读]`;
@@ -71,7 +74,7 @@ async function spillOutcome(
     return outcome;
   }
   try {
-    const spilled = await spillText(blobs, text, { limit });
+    const spilled = await spillText(blobs, text, { limit, marker: false });
     if (!spilled.truncated) {
       return outcome;
     }
@@ -98,7 +101,7 @@ async function spillOutcome(
       ...outcome,
       result: {
         ...outcome.result,
-        output: `${previewOf(text, limit)}\n${SPILL_FAILED_NOTE}`,
+        output: `${truncatedHeadOf(text, limit)}\n${SPILL_FAILED_NOTE}`,
         truncated: true,
       },
     };
