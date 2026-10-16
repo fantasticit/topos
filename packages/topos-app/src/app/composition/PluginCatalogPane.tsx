@@ -9,6 +9,7 @@ import type { ShownRejection } from '@/features/capabilities/model/index.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import { configurableCatalogPlugins, settingsSurfaceOf } from './plugin-command-placement.js';
 import styles from './plugin-catalog-pane.module.css';
+import rowAction from '@/shared/ui/row-action.module.css';
 
 export interface CatalogSurfaceBridge {
   readonly previewOrigin?: string | undefined;
@@ -91,7 +92,8 @@ export function PluginCatalogPane(props: {
               </div>
               {settings === null || props.bridge === undefined ? null : (
                 <Button
-                  size="small"
+                  className={rowAction.rowAction ?? ''}
+                  data-row-action="true"
                   icon={<Sliders size={14} />}
                   data-plugin-settings-open={plugin.id}
                   onClick={() => setSelected({ plugin, surface: settings })}
