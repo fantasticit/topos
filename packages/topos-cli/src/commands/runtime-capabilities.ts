@@ -26,9 +26,9 @@ import type {
 import {
   buildAgentProcessEnv,
   commandCapabilityOf,
-  ensureDerivedWritableRootsByMode,
-  type DerivedWritableRootsByMode,
+  ensureRunWritableRoots,
   resolveAgentShell,
+  type WritableRootsByMode,
   type CommandBlocker,
 } from '@topos/core/deploy';
 import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
@@ -106,6 +106,8 @@ export async function capabilitiesOf(
   readonly config: Partial<AgentConfig>;
   readonly pluginGeneration: CliPluginGeneration;
   readonly execution: MaterializedPluginExecutionGeneration;
+  /** 主运行按沙箱权限档位的额外可写根；由运行体交给 `AgentConfig.extraWritableRootsByMode`。 */
+  readonly writableRootsByMode: WritableRootsByMode;
 }> {
   const env = options.env ?? {};
   const workspace = run.session.workspace;
@@ -156,7 +158,24 @@ export async function capabilitiesOf(
    */
   const experts = await expertSuiteOf(workspace, generation.experts.experts);
   const platformNeeds = materializePluginRunPlatformNeeds(contributions, enabledPluginIds);
-  const delegatedWritableRootsByMode = await derivedWritableRootsOf(workspace, platformNeeds);
+  /*
+   * **主运行与派生运行的额外可写根，同一次物化**，与桌面宿主同一个函数
+   * （`ensureRunWritableRoots`）：落点只在本轮只读、或有派生运行 owner 时才建；
+   * 只读档 = 落点，可写档 = 落点 + 平台缺省（非 Windows 是 `$HOME`）。选哪一档由 core
+   * 在解析出最终模式之后定。
+   *
+   * 派生运行那份**没有 runnable owner 声明需求就是 `undefined`**：这个函数会建目录，
+   * 目录的出现必须能追溯到最终插件目录里的通用资源声明，不能由组合根猜测某个领域开关。
+   */
+  const writableRoots = await ensureRunWritableRoots({
+    workspaceRoot: workspace.scope.root,
+    homedir: workspace.process.homedir,
+    platform: process.platform,
+    landingDirnames: platformNeeds.landingDirnames,
+    delegated: platformNeeds.required,
+    readOnly: options.sandboxMode === 'read-only',
+  });
+  const delegatedWritableRootsByMode = writableRoots.delegated;
   const modelPorts = await modelPortsOf(workspace, contributions, enabledPluginIds);
   const execution = generation.execution(
     modelPorts.ownerModelBindings === undefined
@@ -227,7 +246,12 @@ export async function capabilitiesOf(
      */
     env: agentEnv,
   };
-  return Object.freeze({ config, pluginGeneration: generation, execution });
+  return Object.freeze({
+    config,
+    pluginGeneration: generation,
+    execution,
+    writableRootsByMode: writableRoots.main,
+  });
 }
 
 /**
@@ -260,45 +284,6 @@ function sandboxUsableFor(run: RunContext, options: TurnRunOptions): boolean {
  * 一切照旧。
  */
 export const COMMAND_STILL_AVAILABLE = '读写文件与检索不受影响。';
-
-/**
- * **这次按沙箱权限档位交给派生运行的额外可写根**，绝对路径，且目录已建好。
- *
- * 两部分，缺一不可，**与桌面宿主的 `ensureDerivedWritableRootsByMode` 逐条同构**：
- *
- *  1. **启用 owner 声明的工作区落点**——由 plugin-runtime 统一做可移植相对路径校验、
- *     归一化与去重，组合根只负责创建并解析为绝对路径。
- *  2. **这台机器上父运行本来就开着的那些**（非 Windows 上是 `$HOME`）。少了它，一个
- *     `workspace-write` 的子代理跑 `npm install` 会当场 `EPERM`（`~/.npm` 写不了），
- *     正是 `defaultWritableRootsFor` 上记着的那个故障。
- *
- * 第 1 部分进入两档；第 2 部分只进入工作区写入档。派生运行不继承父代理那一份，
- * 而是按自身沙箱模式选择组合根显式算出的档位。
- *
- * **没有 runnable owner 声明需求就返回 `undefined`**：这个函数会建目录，目录的出现
- * 必须能追溯到最终插件目录里的通用资源声明，不能由组合根猜测某个领域开关。
- *
- * 给 `undefined` 而不是空表，理由只有一条：**与桌面宿主同一个形状**。不是因为下游
- * 分得开——`resolveSandboxPolicy` 对入参 `undefined` 与 `[]` 产出的策略对象逐字节相同
- * （`policy.ts` 里那句"空表与不声明不是一回事"说的是它的**输出**，不是入参）。
- */
-async function derivedWritableRootsOf(
-  workspace: WorkspaceContext,
-  platformNeeds: {
-    readonly required: boolean;
-    readonly landingDirnames: readonly string[];
-  },
-): Promise<DerivedWritableRootsByMode | undefined> {
-  if (!platformNeeds.required) {
-    return undefined;
-  }
-  return ensureDerivedWritableRootsByMode({
-    workspaceRoot: workspace.scope.root,
-    homedir: workspace.process.homedir,
-    platform: process.platform,
-    landingDirnames: platformNeeds.landingDirnames,
-  });
-}
 
 /**
  * 命令能力不可用时，命令行这一侧该说的话。**与桌面那句不同**，见调用点。

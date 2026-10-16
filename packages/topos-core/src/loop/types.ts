@@ -247,6 +247,8 @@ export interface LoopRunOptions {
   readonly topP?: number | undefined;
   readonly thinking?: import('../protocol/thinking.js').ThinkingRequest;
   readonly invariant?: InvariantOptions | undefined;
+  /** 历史图内联的总字节预算（`inline-media.ts`）。缺省 16 MiB。 */
+  readonly inlineImageBudgetBytes?: number | undefined;
   readonly kindOf?: ToolKindResolver | undefined;
   readonly now?: (() => number) | undefined;
 }

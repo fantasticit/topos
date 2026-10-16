@@ -72,6 +72,8 @@ export interface RunState {
    * 是两回事——前者模型还在换方向，后者它已经原地打转。合成总数就分不出来了。
    */
   readonly runFixedFailures: Map<string, number>;
+  /** 本次运行已取过字节的图像定位符（`inline-media.ts`），每步复用。 */
+  readonly inlineMedia: import('./inline-media.js').InlineMediaCache;
   stopReason: import('../model/types.js').ModelStopReason | undefined;
   /** 端点原样回的终止原因；只有 `stopReason === 'unknown'` 时才有值，随终态留痕。 */
   rawStopReason: string | undefined;
@@ -124,6 +126,7 @@ export function createRunState(options: LoopRunOptions): RunState {
     retryableFailures: 0,
     guidanceLevels: { tool: 0, retryable: 0 },
     runFixedFailures: new Map<string, number>(),
+    inlineMedia: new Map(),
     stopReason: undefined,
     rawStopReason: undefined,
     interrupted: false,

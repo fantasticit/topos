@@ -31,8 +31,14 @@ export interface ImageBytes {
   readonly mediaType: string;
 }
 
-/** 让模型看一张图。 */
-export interface ImageDescribeInput extends ImageBytes {
+/**
+ * 让模型看图：一次请求，按顺序附上 `images`。
+ *
+ * 多张图时 `images` 通常只有一张——工具已把它们拼成联系表；只有解不了格式时才是
+ * 原图逐张附上。两种情形的问法由工具写进 `question`（`numbering.ts`），适配器只管发。
+ */
+export interface ImageDescribeInput {
+  readonly images: readonly ImageBytes[];
   /** 这次具体想知道什么。不给由协议适配器使用稳定的缺省问题。 */
   readonly question?: string | undefined;
 }

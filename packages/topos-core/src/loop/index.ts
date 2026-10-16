@@ -51,6 +51,13 @@ export {
 
 export { trimHistory } from './history.js';
 
+export type { InlineMediaCache, InlineMediaOptions } from './inline-media.js';
+export {
+  DEFAULT_INLINE_IMAGE_BUDGET_BYTES,
+  replayInlineMedia,
+  resolveInlineMedia,
+} from './inline-media.js';
+
 /** 缺省的一次性认领源。组合根要把别的源接在它后面（`composition/member-claim.ts`）。 */
 export { oneShotClaim } from './state.js';
 

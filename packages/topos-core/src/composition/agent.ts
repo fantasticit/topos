@@ -145,6 +145,11 @@ export interface AgentConfig extends ToolSuiteConfig {
     | undefined;
   /** `false` 表示不装系统提示词（宿主自己往日志里写）。 */
   readonly systemPrompt?: boolean | undefined;
+  /**
+   * 历史里的图内联进一次请求的总字节预算，从新往旧取，超出的旧图不内联。缺省
+   * `DEFAULT_INLINE_IMAGE_BUDGET_BYTES`（16 MiB）。只在主模型收图时起作用。
+   */
+  readonly inlineImageBudgetBytes?: number | undefined;
   /** 本次用的模型档案 id（`config.json` 里那条）。只为落进日志，不参与装配。 */
   readonly modelProfileId?: string | undefined;
   /** 缓存断点②的内容（扩展清单一类**会话内不变**的元数据）。 */
@@ -337,6 +342,9 @@ async function recordRunModel(run: RunContext, config: AgentConfig): Promise<voi
       model: config.modelName,
       ...(config.modelProfileId === undefined ? {} : { profileId: config.modelProfileId }),
       ...(config.thinking === undefined ? {} : { thinking: config.thinking }),
+      ...(config.modelInputModalities === undefined
+        ? {}
+        : { inputModalities: [...config.modelInputModalities] }),
     },
   ]);
 }
@@ -591,6 +599,9 @@ function runLoop(
     ...(config.topP === undefined ? {} : { topP: config.topP }),
     ...(config.thinking === undefined ? {} : { thinking: config.thinking }),
     ...(config.invariant === undefined ? {} : { invariant: config.invariant }),
+    ...(config.inlineImageBudgetBytes === undefined
+      ? {}
+      : { inlineImageBudgetBytes: config.inlineImageBudgetBytes }),
     kindOf: (name) => declaredKinds.get(name) ?? fallback(name),
     ...(config.now === undefined ? {} : { now: config.now }),
   });

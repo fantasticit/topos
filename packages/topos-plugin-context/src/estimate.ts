@@ -49,6 +49,15 @@ export const TOKENS_PER_WIDE_CHAR = 1.5;
 export const MESSAGE_OVERHEAD_TOKENS = 4;
 
 /**
+ * 一个图像块按固定量计。图像的 token 数取决于像素而不是字节，且端点会先把大图缩到
+ * 各自的上限再计：Anthropic 公开的算法是 宽×高/750、超过约 1.15 MP 先缩小，因此单图
+ * 约 1600 封顶；OpenAI 高精度档按 512 切块、2048×768 一类最大也在 1100 上下；
+ * DashScope 的 Qwen-VL 缺省每图上限 1280。取三者中最高的 1600——低估才是危险方向。
+ * 开了高分辨率档的端点（Qwen-VL 可到 16384）仍会被低估，这一点记在 change 的已知口子里。
+ */
+export const IMAGE_BLOCK_TOKENS = 1600;
+
+/**
  * 估算的输入：**只要 role 与 content，不要出身戳**。
  *
  * 刻意不写成 `ModelMessage`：估算不读取也不产出模型历史，要求调用方提供一条盖过戳的
@@ -131,6 +140,9 @@ function addBlock(
       // 而声明过大小的地方今天一个都没有。因此如实计入 `unsizedBlobs`，让调用方
       // 知道这个数是下界，而不是假装它精确。
       acc.tokens += textTokens(block.locator);
+      if (block.mediaType?.startsWith('image/') === true) {
+        acc.tokens += IMAGE_BLOCK_TOKENS;
+      }
       acc.unsizedBlobs += 1;
   }
 }

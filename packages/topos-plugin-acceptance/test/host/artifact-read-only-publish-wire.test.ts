@@ -4,10 +4,8 @@
  *
  * - 派生运行：经子代理插件真实的派生路径起一位只读专家（`requirement-analyst`），它的
  *   可写根由组合根按 owner 声明的落点给出；它调 `artifact_publish` 必须成功并进资料库。
- * - 主运行：无人值守的只读主运行今天**拿不到**交付落点（组合根只把落点交给派生运行，
- *   `narrowPolicyForUnattended` 又收掉主目录），于是交付失败、62 节那句在这一格不成立。
- *   那一条写成 `it.fails`：口子正由 `openspec/changes/topos-readonly-write-boundary/`
- *   诊断修复，修好那天它会翻红，提醒把 `.fails` 摘掉。
+ * - 主运行：无人值守的只读主运行同样拿得到交付落点（`topos-readonly-write-boundary`：
+ *   额外可写根按档位交，只读档 = 插件声明的落点），交付必须成功并进资料库。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -23,7 +21,7 @@ import { startOfficialPluginRuntimeFixture } from '../fixtures/official-plugin-r
 
 const OWNER = '@topos/plugin-artifact';
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
-/** 真起宿主 + 派生运行，单条要十几到二十秒；给足时限，免得 `.fails` 那条靠超时「失败」。 */
+/** 真起宿主 + 派生运行，单条要十几到二十秒；给足时限。 */
 const TIMEOUT_MS = 120_000;
 const PACKAGES = new Set([
   '@topos/plugin-artifact',
@@ -205,11 +203,7 @@ describe('只读运行里的 artifact_publish', () => {
     TIMEOUT_MS,
   );
 
-  /*
-   * 已知口子：无人值守的只读主运行没有交付落点。修复见
-   * `openspec/changes/topos-readonly-write-boundary/`；修好后本条翻红，届时摘掉 `.fails`。
-   */
-  it.fails(
+  it(
     '只读主运行（无人值守）：artifact_publish 交付成功并进资料库',
     async () => {
       const transport = mainTransport();

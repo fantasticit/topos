@@ -205,6 +205,8 @@ export {
  */
 export { previewOf, truncatedHeadOf } from '../store/spill.js';
 export { fieldOf, stringField, toolFailure } from '../tools/types.js';
+/** 外部内容的固定前缀（`tools/untrusted-content.ts`）：全仓只有这一处说法。 */
+export { untrustedContentNote } from '../tools/untrusted-content.js';
 
 /**
  * **原子写**，以及**专家配置的序列化**。两样都是被外置块逼出来的，理由同一条。

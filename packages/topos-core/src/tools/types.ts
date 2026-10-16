@@ -138,6 +138,14 @@ export interface ToolAttachmentRef {
   readonly mediaType: string;
   readonly bytes?: number | undefined;
   readonly name?: string | undefined;
+  /**
+   * 这份附件进模型历史（投影成 `blob` 块，请求时按定位符取字节发出去）。
+   *
+   * **只有工具明确置位的才进**：附件的缺省语义是「只以定位符进日志」，一件工具为了
+   * 界面或审计挂上的附件不该悄悄进模型请求——纯文本端点收到图像分片会整体拒绝。
+   * 置位与否在执行时就定下并随 `tool.result` 落盘，重放据它重建同一份请求。
+   */
+  readonly modelVisible?: boolean | undefined;
 }
 
 /**
@@ -173,7 +181,7 @@ export interface ToolResult {
    * 模型无法可靠判断命令是否失败（design D5）。被信号杀死时为 `null`。
    */
   readonly exitCode?: number | null | undefined;
-  /** 附件只以定位符进入日志；第一版不直接注入模型的多模态消息。 */
+  /** 附件以定位符进入日志；只有 `modelVisible` 的那些进模型历史。 */
   readonly attachments?: readonly ToolAttachmentRef[] | undefined;
 }
 
@@ -262,6 +270,14 @@ export interface ToolContext {
    * 缺省即宿主不要进度——工具照跑，只是没人看中间过程。
    */
   readonly progress?: ToolProgressReporter | undefined;
+  /**
+   * 本次运行的主模型接受图像输入（档案的 `inputModalities` 含 `image`）。
+   *
+   * `Read` 据它决定图片是返回图像附件还是按二进制失败；循环据它决定要不要按定位符
+   * 取字节随请求发出。**同一个事实只在这一处**，两边各判一次就会出现「附件挂上了
+   * 却没发」或「发给了不收图的端点」。缺省即不接受。
+   */
+  readonly imageInput?: boolean | undefined;
 }
 
 export interface Tool {
@@ -329,6 +345,17 @@ export interface ToolSecurityDeclaration {
   readonly pathTarget?: 'file' | 'directory' | undefined;
   /** 搜索可能读取目标目录下任意后代；拒绝规则必须检查覆盖范围。 */
   readonly searchesDescendants?: boolean | undefined;
+  /**
+   * 工具对 `network` 目标只做**只读取用**（例如 GET 一个网页、发一次查询拿结果）。
+   *
+   * 标准模式下只有带这个标记、目标是 `network`、且有人值守的调用才按模式放行
+   * （`security/approval-policy.ts` 的 `declaredNetworkRead`）；不声明即照常询问。
+   *
+   * **这是工具自报的，core 不核实**：工具说自己只读，策略就信。因此它只能由与 core 同信任级的
+   * 代码（内置工具与受信插件）声明；不受信的来源（例如外部 MCP 服务器描述的工具）不得把它
+   * 透传上来。
+   */
+  readonly networkAccess?: 'read' | undefined;
   /** 受信工具可用其独立路径守卫细化写入边界；未提供时沿用工作区守卫。只读模式另行约束。 */
   requiresWriteApproval?(input: unknown, context: ToolContext): boolean | undefined;
   /** 返回经过真实路径或连接摘要规范化的授权目标；无法安全生成时省略并退回精确调用。 */
