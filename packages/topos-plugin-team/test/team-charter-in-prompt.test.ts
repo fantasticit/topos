@@ -97,7 +97,7 @@ describe('带团队时，团章进系统提示词', () => {
    * **谁能写文件要说出来。** 成员缺省只读（与子代理同一条裁决），团长不知道这件事就会
    * 把要落盘的活派给一个只读的人，而那次失败发生在成员那一侧、团长只看到一句失败。
    */
-  it('可写的成员标出来，只读的不标', async () => {
+  it('可写与不可写都写在成员那一行上，不靠节里的格式说明', async () => {
     const prompt = await assembleWith(teamPromptVars(CONFIG), { config: CONFIG });
     /*
      * 只在**成员名单那几行**里找：正文里「记录」二字另有出处（"每一次输入都已被记录"），
@@ -109,8 +109,8 @@ describe('带团队时，团章进系统提示词', () => {
     const writable = roster.find((row) => row.includes('记录'));
     const readOnly = roster.find((row) => row.includes('审阅'));
 
-    expect(writable).toContain('可写');
-    expect(readOnly).not.toContain('可写');
+    expect(writable).toMatch(/(?<!不)可写/u);
+    expect(readOnly).toContain('不可写');
   });
 
   it('成员收到成员契约和共享团章，不收到主理人的调度手册', async () => {

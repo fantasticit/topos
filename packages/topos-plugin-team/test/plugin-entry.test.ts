@@ -38,6 +38,7 @@ describe('团队插件入口', () => {
       'prompt:teamAdmin',
       'prompt:teamLeader',
       'prompt:teamMember',
+      'prompt:teamSubagent',
       'provided-slot:@topos/plugin-team.member-runtimes',
       'run:team-runtime',
       'summon-provider:workspace-roster',

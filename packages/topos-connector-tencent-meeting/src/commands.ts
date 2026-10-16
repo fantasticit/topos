@@ -16,7 +16,7 @@ const integer = (description: string): Field => ({ type: 'integer', description 
 const meetingId = { 'meeting-id': text('会议 ID') };
 const pagination = {
   'page-token': text('上次结果返回的分页游标'),
-  'page-size': integer('每页条数，不超过此接口上限'),
+  'page-size': integer('每页条数'),
 };
 const details = {
   subject: text('会议主题'),
@@ -120,14 +120,18 @@ export function meetingArgs(name: string, raw: unknown): string[] {
     throw new Error('腾讯会议操作或参数无效，请使用已列出的工具。');
   }
   const input = raw as Record<string, unknown>;
-  if (one.required.some((key) => input[key] === undefined)) {
-    throw new Error('缺少腾讯会议操作的必填参数。');
+  const missing = one.required.filter((key) => input[key] === undefined);
+  if (missing.length > 0) {
+    throw new Error(`缺少必填参数：${missing.join('、')}。`);
   }
   const args = name.split('_');
   for (const [key, value] of Object.entries(input)) {
     const field = Object.hasOwn(one.flags, key) ? one.flags[key] : undefined;
-    if (!field || !validValue(field, value)) {
-      throw new Error('腾讯会议参数名称或类型无效。');
+    if (!field) {
+      throw new Error(`参数 ${key} 不存在，可用参数：${Object.keys(one.flags).join('、')}。`);
+    }
+    if (!validValue(field, value)) {
+      throw new Error(`参数 ${key} 的类型应为 ${field.type}。`);
     }
     args.push(`--${key}=${String(value)}`);
   }

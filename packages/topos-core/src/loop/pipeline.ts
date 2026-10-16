@@ -215,9 +215,9 @@ function malformedInput(call: ToolCallRecord, raw: string): Attempt {
       'invalid-input',
       parsed.ok || parsed.incomplete
         ? `工具 ${call.name} 的入参不是合法 JSON，本次调用未执行。` +
-            `这段 JSON 没有写完（字符串或括号没有闭合），多半是太长、撞上输出上限被截断了；` +
+            `这段 JSON 没有写完（字符串或括号没有闭合）；` +
             `原样重发同一份入参会在同一个位置再断一次。` +
-            `请把这次调用改小再发：大段正文用 Write 落成文件（一次写不完就分几次追加），` +
+            `请把这次调用改小再发：大段正文用 Write 落成文件（太长就拆成几个文件分几次写），` +
             `不要塞进命令或入参；步骤多的长命令拆成几次调用。` +
             `收到的原文是：${excerpt}`
         : syntaxErrorMessage(call.name, parsed.reason, raw),
@@ -372,7 +372,7 @@ async function attempt(
     return {
       result: toolFailure(
         'invalid-input',
-        `工具 ${call.name} 未执行：审批策略读取或目标校验失败。请检查安全中心的规则、设置与路径后重试。`,
+        `工具 ${call.name} 未执行：审批策略读取或目标校验失败。重试无效，请告知用户检查安全中心的规则与设置。`,
       ),
       status: 'rejected',
       approval: undefined,
@@ -405,7 +405,7 @@ async function attempt(
     return {
       result: toolFailure(
         'invalid-input',
-        `工具 ${call.name} 无法执行：本次运行没有装配工具执行上下文（工作区、沙箱策略、对象库）。`,
+        `工具 ${call.name} 无法执行：本次运行没有工具执行上下文（工作区、沙箱策略、对象库），重试无效，请告知用户。`,
       ),
       status: 'error',
       approval,
@@ -427,7 +427,7 @@ async function attempt(
     ) {
       const result = toolFailure(
         'approval-target-changed',
-        `工具 ${call.name} 未执行：审批后重新解析出的实际目标已发生变化，请针对当前目标重新审批。`,
+        `工具 ${call.name} 未执行：审批后重新解析出的实际目标已发生变化，运行到此终止。`,
       );
       await recordExecution(options, approval, result);
       return { result, status: 'error', approval };

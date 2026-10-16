@@ -85,7 +85,7 @@ function branchesOf(
   registered: readonly string[],
 ): readonly AssigneeBranch[] {
   return [
-    { name: 'self', description: '自己做，缺省', fields: [] },
+    { name: 'self', description: '由你自己做', fields: [] },
     ...(registered.includes('job')
       ? [{ name: 'job', description: '后台跑一条壳能执行的命令行', fields: ['command'] }]
       : []),
@@ -143,9 +143,7 @@ function createSchemaOf(
   return {
     properties: {
       assignee: {
-        description:
-          `执行者：${branches.map(describeBranch).join(' / ')}。` +
-          '派子代理、起流程这类事情用它们各自的工具，不填这一格。',
+        description: `执行者：${branches.map(describeBranch).join(' / ')}。`,
         enum: branches.map((one) => one.name),
         type: 'string',
       },
@@ -155,13 +153,10 @@ function createSchemaOf(
       ...Object.assign({}, ...assignees.map((one) => one.properties ?? {})),
       dependsOn: {
         description:
-          '前置：这一项要等哪几项**全部完成**才轮得到它，填它们的标识。' +
-          '判据是 done——前置失败或被取消**同样挡着**它的后继（那时的出路是对挡人的' +
-          '那一项提交一次豁免，见 work_waive 的入参说明，而不是把这一格删掉硬开工）。' +
-          '**顺序有意义**：按你写下的顺序取第一个还没完成的，作为"此刻卡在谁身上"。' +
-          '前置必须已经建出来了，作用域也不能比这一项窄（跨会话的项不能等一条会话级的项，' +
-          '会话一没它永远不会完成）。' +
-          '**填了这一格、而前置还没完成时，这一项建出来就是受阻的**，前置一完成它自己回到待办。',
+          '前置工作项的标识表：它们全部 done 之后这一项才能开工；失败或取消的前置同样挡着，' +
+          '出路是对挡人的那一项调 work_waive（constraint=awaiting-dependency）。' +
+          '前置必须已存在，作用域不能比本项窄。' +
+          '前置未完成时本项建出来即为 blocked，前置完成后自动回到待办。',
         items: { type: 'string' },
         type: 'array',
       },
@@ -206,8 +201,6 @@ const UPDATE_SCHEMA: ToolInputSchema = {
     parallelChildren: {
       description:
         '本项**的子项**可以同时进行。标在父项上，不是标在要并行的那些项上。' +
-        '根层没有父项，因此根层的项恒为串行——要让几项并行，先建一个父项、' +
-        '把它们用 parentId 挪进去，再在父项上标这一格。' +
         '关掉它的时候，那一层不能还有两项以上在进行中。',
       type: 'boolean',
     },
@@ -243,9 +236,7 @@ const UPDATE_SCHEMA: ToolInputSchema = {
 const WAIVABLE_MEANINGS: Readonly<Record<WaivableConstraint, string>> = {
   required: '「这一步必须做」，豁免它，它的后继就不再被它挡着',
   'open-children': '「这些子项必须先了结」，豁免它，本项可以带着未了结的子项收尾',
-  'awaiting-dependency':
-    '「要等的那几项必须全部完成」，一条永久失败的前置会把整条链钉死，' +
-    '豁免它，等着它的那些项就不再被它挡着',
+  'awaiting-dependency': '「要等的那几项必须全部完成」，豁免它，等着它的那些项就不再被它挡着',
 };
 
 /** 逐条含义，`名 = 意思` 一行一条。**取值表与这段说明同出一处**，不许各写一份。 */
@@ -263,8 +254,7 @@ const WAIVE_SCHEMA: ToolInputSchema = {
     },
     id: { description: '要豁免哪一项。', type: 'string' },
     reason: {
-      description:
-        '为什么这一项上这条约束可以不作数。必填——没有理由的豁免在日志里与一次手滑无法分辨。',
+      description: '为什么这一项上这条约束可以不作数。必填。',
       type: 'string',
     },
   },
@@ -317,9 +307,7 @@ function fillHint(branch: AssigneeBranch, missing: readonly string[]): string {
     `assignee=${branch.name}（${branch.description}）还必须同时带 ${asked.join(' 与 ')}：` +
     `assignee 与 ${asked.join(' / ')} 是**平级**入参，只写 assignee 建不出来。` +
     `照这个形状再发一次：${exampleOf(branch)}。` +
-    '别改成 assignee=self 绕过去——self 的意思是这一项由你自己做，' +
-    '那是把活揽回了自己手里，与你原本要交出去的意图不是一回事，' +
-    '树上也就再看不出这一项本该归谁。'
+    '不要改成 assignee=self——那表示由你自己做。'
   );
 }
 
@@ -448,8 +436,7 @@ function createTool(options: WorkToolsOptions): Tool {
         return toolFailure(
           'invalid-input',
           'dependsOn 是一张标识表：把要等的那几项的标识逐个列进去，例 ["t1","t2"]。' +
-            '非字符串与空串一个都不收——一个被悄悄丢掉的前置会让这一项立刻开工，' +
-            '而它要的东西还没有人做出来。',
+            '非字符串与空串一个都不收。',
         );
       }
       const item: WorkItem = {

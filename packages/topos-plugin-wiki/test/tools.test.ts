@@ -430,3 +430,24 @@ describe('工具贡献', () => {
     expect(schemas.map((schema) => schema.required ?? [])).toEqual([[], ['title'], [], []]);
   });
 });
+
+/**
+ * **`wiki_status` 与 `wiki_organize` 的输出几乎相同，描述必须说得出差别。**
+ *
+ * 两句一样的话，模型只会随便挑一个调。判据落在结构上：两段描述不同，且只有
+ * `wiki_organize` 那段写出「怎样才算整理过」——判据是页面正文里出现源的相对路径
+ * （`survey.ts`），不写出来模型就会一遍遍重整理同一份源。
+ */
+describe('status 与 organize 的描述各说各的', () => {
+  it('两段描述不同，且 organize 说出了「写出源路径才算整理过」的判据', () => {
+    const wiki = makeFixture('descriptions-differ');
+
+    const status = wiki.tool('wiki_status').description;
+    const organize = wiki.tool('wiki_organize').description;
+
+    expect(status).not.toBe(organize);
+    expect(organize).toContain('待整理');
+    expect(organize).toMatch(/raw\/[^\s）)]*\.md/);
+    expect(status).not.toContain(WIKI_ORGANIZE_NOT_AUTOMATIC);
+  });
+});

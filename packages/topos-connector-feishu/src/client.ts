@@ -61,8 +61,8 @@ export async function openLarkClient(
   }
   return {
     protocolVersion: undefined,
-    instructions:
-      '先用 search 查找飞书业务方法和参数，再用 execute 调用。仅使用已发现的参数；管理与认证操作在连接器页面完成。',
+    // 不进模型请求的说明不写在这里：该说的话已在工具描述里。
+    instructions: undefined,
     listTools: async () => [
       {
         name: 'search',

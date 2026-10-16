@@ -25,7 +25,8 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     description: '每天汇总重要进展、待办与风险，生成一份可快速浏览的摘要。',
     draft: {
       name: '每日简报',
-      prompt: '汇总过去一天的重要进展、待办事项与风险，按优先级生成简明摘要。',
+      prompt:
+        '读取工作区中过去一天新增或修改的记录，汇总重要进展、待办事项与风险，按优先级生成一份简明摘要，作为产物文件发布。没有新变化时也生成产物并写明「无新进展」。',
       triggerKind: 'calendar',
       calendarUnit: 'daily',
       hour: '9',
@@ -39,7 +40,8 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     description: '整理本周完成事项、未决问题与下周重点。',
     draft: {
       name: '每周回顾',
-      prompt: '回顾本周完成事项、未决问题和关键变化，并列出下周最重要的三项工作。',
+      prompt:
+        '读取工作区中本周的记录，整理已完成事项、未决问题与关键变化，列出下周最重要的三项工作，生成一份周回顾产物文件。',
       triggerKind: 'calendar',
       calendarUnit: 'weekly',
       weekday: 5,
@@ -54,7 +56,8 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     description: '定期检查项目进度、阻塞与需要跟进的变化。',
     draft: {
       name: '项目监控',
-      prompt: '检查当前项目的进度、阻塞、近期变化与需要人工跟进的事项，只报告有行动价值的内容。',
+      prompt:
+        '检查工作区中项目的进度、阻塞、近期变化与需要人工跟进的事项，只保留有行动价值的内容，生成一份项目状态产物文件；没有需要跟进的事项时也生成产物并写明。',
       triggerKind: 'calendar',
       calendarUnit: 'daily',
       hour: '10',
@@ -68,7 +71,8 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     description: '每周检查依赖更新与潜在兼容风险，不自动修改文件。',
     draft: {
       name: '依赖更新检查',
-      prompt: '检查项目依赖的可用更新、已知安全问题与兼容风险，给出建议但不要自动修改文件。',
+      prompt:
+        '检查工作区中项目依赖的可用更新、已知安全问题与兼容风险，生成一份依赖更新建议产物文件，不修改项目文件。',
       triggerKind: 'calendar',
       calendarUnit: 'weekly',
       weekday: 1,
@@ -83,7 +87,8 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     description: '定期找出重复、过期或命名混乱的文件，仅生成整理建议。',
     draft: {
       name: '文件整理建议',
-      prompt: '检查工作区中的重复、过期或命名混乱文件，生成整理建议，不要删除或移动任何文件。',
+      prompt:
+        '检查工作区中重复、过期或命名混乱的文件，生成一份整理建议产物文件，不删除、不移动任何文件。',
       triggerKind: 'calendar',
       calendarUnit: 'weekly',
       weekday: 5,
@@ -98,7 +103,8 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     description: '从近期资料中提炼结论、待验证假设与后续问题。',
     draft: {
       name: '知识复盘',
-      prompt: '复盘近期新增的资料，提炼关键结论、待验证假设和后续值得追踪的问题。',
+      prompt:
+        '读取工作区中近期新增的资料，提炼关键结论、待验证假设与后续值得追踪的问题，生成一份复盘产物文件。',
       triggerKind: 'calendar',
       calendarUnit: 'weekly',
       weekday: 5,
@@ -114,7 +120,7 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     draft: {
       name: 'A 股市场晨报',
       prompt:
-        '基于公开信息整理 A 股盘前市场动态、政策与公司公告，标明来源和时间。只做资讯汇总，不提供买卖、仓位或收益承诺。',
+        '基于公开信息整理 A 股盘前市场动态、政策与公司公告，逐条标明来源与时间，生成一份晨报产物文件。只做资讯汇总，不提供买卖、仓位或收益承诺。',
       triggerKind: 'calendar',
       calendarUnit: 'daily',
       hour: '8',
@@ -128,7 +134,8 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     description: '汇总主要市场、宏观数据与财经日程的公开变化。',
     draft: {
       name: '全球市场简报',
-      prompt: '汇总过去一天全球主要市场、宏观数据和财经日程的公开变化，标明来源，只做资讯整理。',
+      prompt:
+        '汇总过去一天全球主要市场、宏观数据与财经日程的公开变化，逐条标明来源，生成一份简报产物文件。只做资讯整理。',
       triggerKind: 'calendar',
       calendarUnit: 'daily',
       hour: '7',
@@ -139,11 +146,11 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     id: 'portfolio-news',
     category: '金融投资',
     name: '关注公司动态',
-    description: '跟踪用户指定公司或行业的公告与重要新闻。',
+    description: '跟踪指定公司或行业的公告与重要新闻。',
     draft: {
       name: '关注公司动态',
       prompt:
-        '跟踪我指定的公司与行业，整理新增公告、公开新闻和关键事件；注明来源，不给出交易建议。',
+        '跟踪下列公司与行业（在此填写名单）：整理当天新增的公告、公开新闻与关键事件，逐条注明来源，生成一份动态产物文件。不给出交易建议。',
       triggerKind: 'calendar',
       calendarUnit: 'daily',
       hour: '18',
@@ -153,11 +160,12 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
   {
     id: 'finance-calendar',
     category: '金融投资',
-    name: '财经日程提醒',
-    description: '提前整理下一周期的重要数据发布、财报与政策日程。',
+    name: '财经日程整理',
+    description: '提前整理下一周的重要数据发布、财报与政策日程。',
     draft: {
-      name: '财经日程提醒',
-      prompt: '整理下一周公开的重要宏观数据发布、财报和政策日程，按日期排序并附来源。',
+      name: '财经日程整理',
+      prompt:
+        '整理下一周公开的重要宏观数据发布、财报与政策日程，按日期排序并附来源，生成一份日程产物文件。',
       triggerKind: 'calendar',
       calendarUnit: 'weekly',
       weekday: 1,
@@ -169,10 +177,11 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     id: 'weather-plan',
     category: '生活服务',
     name: '每日天气与出行',
-    description: '结合天气变化整理穿衣、通勤与户外活动提醒。',
+    description: '结合天气变化整理穿衣、通勤与户外活动建议。',
     draft: {
       name: '每日天气与出行',
-      prompt: '汇总今天当地天气、温度变化和可能影响出行的情况，给出简短的穿衣与通勤提醒。',
+      prompt:
+        '查询下列城市（在此填写城市）今天的天气、温度变化与可能影响出行的情况，生成一份包含穿衣与通勤建议的简短产物文件。',
       triggerKind: 'calendar',
       calendarUnit: 'daily',
       hour: '7',
@@ -182,14 +191,15 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
   {
     id: 'family-reminder',
     category: '生活服务',
-    name: '家庭联系提醒',
-    description: '定期提醒联系家人，并整理值得沟通的事项。',
+    name: '家庭联络事项',
+    description: '每周整理一份值得向家人问候或确认的事项清单。',
     draft: {
-      name: '家庭联系提醒',
-      prompt: '提醒我联系家人，并根据近期记录列出值得问候或确认的事项；不要自动发送消息。',
+      name: '家庭联络事项',
+      prompt:
+        '读取工作区中近期的记录，列出本周值得向家人问候或确认的事项，生成一份联络事项产物文件。不发送任何消息。',
       triggerKind: 'calendar',
       calendarUnit: 'weekly',
-      weekday: 7,
+      weekday: 0,
       hour: '10',
       minute: '0',
     },
@@ -201,10 +211,11 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     description: '按人数、偏好和已有食材生成可调整的一周菜单。',
     draft: {
       name: '一周餐食计划',
-      prompt: '根据我提供的人数、饮食偏好和已有食材，生成下一周餐食计划与采购清单。',
+      prompt:
+        '按下列条件（在此填写人数、饮食偏好与已有食材）生成下一周的餐食计划与采购清单，作为产物文件发布。',
       triggerKind: 'calendar',
       calendarUnit: 'weekly',
-      weekday: 7,
+      weekday: 0,
       hour: '16',
       minute: '0',
     },
@@ -216,7 +227,8 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     description: '从近期兴趣与记录中整理一份克制的休闲清单。',
     draft: {
       name: '每周书影音清单',
-      prompt: '结合我近期的兴趣与记录，整理少量书籍、电影或播客候选，说明推荐理由。',
+      prompt:
+        '读取工作区中近期的兴趣与阅读记录，整理少量书籍、电影或播客候选并说明推荐理由，生成一份清单产物文件。',
       triggerKind: 'calendar',
       calendarUnit: 'weekly',
       weekday: 5,
@@ -231,7 +243,8 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     description: '会前整理议程、背景材料、待确认问题与决策点。',
     draft: {
       name: '会议准备',
-      prompt: '检查工作区中的会议材料，整理议程、背景、待确认问题和需要做出的决策。',
+      prompt:
+        '检查工作区中的会议材料，整理议程、背景、待确认问题与需要做出的决策，生成一份会议准备产物文件。',
       triggerKind: 'calendar',
       calendarUnit: 'weekly',
       weekday: 1,
@@ -246,7 +259,7 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     description: '根据当天记录整理进展、问题与下一步。',
     draft: {
       name: '工作日报草稿',
-      prompt: '根据今天的工作区记录整理日报草稿，包含进展、问题、风险和下一步。',
+      prompt: '读取工作区中今天的记录，整理成一份日报草稿产物文件，包含进展、问题、风险与下一步。',
       triggerKind: 'calendar',
       calendarUnit: 'daily',
       hour: '17',
@@ -260,10 +273,11 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     description: '提炼近期学习内容、薄弱点和下一阶段练习。',
     draft: {
       name: '学习复盘',
-      prompt: '复盘近期学习记录，提炼已掌握内容、薄弱点和下一阶段的练习安排。',
+      prompt:
+        '读取工作区中近期的学习记录，提炼已掌握内容、薄弱点与下一阶段的练习安排，生成一份学习复盘产物文件。',
       triggerKind: 'calendar',
       calendarUnit: 'weekly',
-      weekday: 7,
+      weekday: 0,
       hour: '20',
       minute: '0',
     },
@@ -275,7 +289,8 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
     description: '归并重复待办，标出期限、依赖和下一动作。',
     draft: {
       name: '待办整理',
-      prompt: '整理当前工作区的待办，合并重复项，标出期限、依赖、阻塞和明确的下一动作。',
+      prompt:
+        '整理工作区中的待办，合并重复项，标出期限、依赖、阻塞与明确的下一动作，生成一份待办清单产物文件。',
       triggerKind: 'calendar',
       calendarUnit: 'daily',
       hour: '9',

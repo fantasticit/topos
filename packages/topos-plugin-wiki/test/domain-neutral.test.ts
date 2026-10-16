@@ -85,6 +85,29 @@ const FOREIGN_MARKS: readonly { readonly why: string; readonly pattern: RegExp }
   },
 ];
 
+/**
+ * 内部词与反驳句式，与 `openspec/changes/topos-prompt-hygiene-and-web-access/design.md`
+ * §1.5 的内部词闸同源。只扫提示词节：缺省 `SCHEMA.md` 的读者是用户，「模型按它组织」
+ * 在那里是第三人称的事实陈述，不在此列。
+ */
+const INTERNAL_JARGON = [
+  '装配',
+  '宿主',
+  '接缝',
+  '本项目',
+  '本进程',
+  '模型',
+  '运行时',
+  '这不是',
+  '没有任何机制',
+  '没有任何东西会',
+  '没有任何一处',
+  '从前',
+  '以前',
+  '至今仍',
+  '曾经',
+];
+
 /** 一棵目录下所有 `.md` 的相对路径与正文。 */
 async function markdownUnder(
   dir: string,
@@ -118,6 +141,18 @@ describe('本包自带的提示词节领域无关', () => {
 
     expect(sections.flatMap((one) => domainHits(one.name, one.text))).toEqual([]);
   });
+
+  it('不出现内部词与反驳句式——理由留在注释与 change 里，不写给模型', async () => {
+    const sections = await markdownUnder(wikiPromptDir().dir);
+
+    expect(
+      sections.flatMap((one) =>
+        INTERNAL_JARGON.filter((word) => one.text.includes(word)).map(
+          (word) => `${one.name}: ${word}`,
+        ),
+      ),
+    ).toEqual([]);
+  });
 });
 
 /**
@@ -133,6 +168,16 @@ describe('缺省 SCHEMA.md 领域无关，且不带别家产品的痕迹', () =>
 
   it('不出现任何宿主业务的词汇', () => {
     expect(domainHits('SCHEMA.md', DEFAULT_SCHEMA)).toEqual([]);
+  });
+
+  /**
+   * **它的读者是用户，不是模型。** 从前开头写着「这份文件是给你改的」——第二人称冲着模型
+   * 说话，而这份文件由 `wiki_init` 写进用户的工作区、由人维护。面向用户的文字按
+   * `rules/user-facing-copy.md` 一律用「您」；「你」一个都不许有，模型在这里只能是第三人称。
+   */
+  it('不用「你」称呼读者——这份文件由用户维护，模型在其中只是第三人称', () => {
+    expect(DEFAULT_SCHEMA).not.toContain('你');
+    expect(DEFAULT_SCHEMA).toContain('模型');
   });
 
   it('过 FOREIGN_MARKS 那五条：没有别家产品名、环境变量、家目录、配置文件名或冒领作者', () => {

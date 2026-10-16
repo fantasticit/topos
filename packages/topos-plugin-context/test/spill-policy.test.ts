@@ -7,7 +7,13 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { DEFAULT_TOOL_OUTPUT_LIMIT, SPILL_FAILED_NOTE, attachSpillPolicy } from '@/spill-policy';
+import { BLOB_READ_TOOL_NAME } from '@/blob-read';
+import {
+  DEFAULT_TOOL_OUTPUT_LIMIT,
+  SPILL_FAILED_NOTE,
+  attachSpillPolicy,
+  spillNoteOf,
+} from '@/spill-policy';
 import { dispatchToolCalls } from '@core/loop/pipeline';
 import { createRegistry } from '@core/registry/index';
 import { TRUNCATION_MARKER } from '@core/store';
@@ -69,6 +75,28 @@ describe('溢出策略挂在执行后拦截点上', () => {
     expect(decoder.decode(await fixture.toolContext.blobs.get(locator))).toBe(full);
     // 定位符只放在结构化字段里等于没放：模型看得到的只有正文。
     expect(result?.output).toContain(locator);
+  });
+
+  /**
+   * **怎么回读只在附注里说一遍。** `70-context.md` 挂在 `compaction` 标志上，自动压缩
+   * 关着时整节不在，而溢出照常发生——附注是唯一与截断同条件的落点，所以它必须自己
+   * 说出工具名与入参名，不能只给一个裸定位符让模型去别处找说明。
+   */
+  it('截断附注写出回读工具名与 locator 入参，且与导出的附注函数逐字一致', async () => {
+    fixture = await makeLoopFixture([]);
+    const registry = createRegistry();
+    attachSpillPolicy({ bus: registry.events, blobs: fixture.toolContext.blobs });
+
+    const outcomes = await runOnce(fixture, registry, {
+      ok: true,
+      output: bulk(DEFAULT_TOOL_OUTPUT_LIMIT * 2),
+    });
+
+    const result = outcomes[0]?.result;
+    const note = result?.output.slice(result.output.lastIndexOf('\n') + 1) ?? '';
+    expect(note).toBe(spillNoteOf(result?.bytes ?? -1, result?.locator ?? ''));
+    expect(note).toContain(BLOB_READ_TOOL_NAME);
+    expect(note).toContain(`locator=${result?.locator ?? ''}`);
   });
 
   it('阈值可收紧', async () => {

@@ -230,6 +230,20 @@ describe('包自带的技能', () => {
   });
 });
 
+/**
+ * **体量闸。** 这份技能被模型整份加载进上下文，审查时它是 44KB、重复示例三遍。
+ * 上限取 design 的目标值；超过它不是"写得多"，是又开始把同一件事说第二遍。
+ */
+const CREATE_PLUGIN_SKILL_MAX_BYTES = 20 * 1024;
+
+describe('插件制作技能的体量', () => {
+  it('SKILL.md 不超过 20KB', async () => {
+    const body = (await createBuiltinSkills().load('create-topos-plugin')) as string;
+
+    expect(Buffer.byteLength(body, 'utf8')).toBeLessThanOrEqual(CREATE_PLUGIN_SKILL_MAX_BYTES);
+  });
+});
+
 describe('插件开发文档协议门禁', () => {
   it('根 README 只教授当前 manifest、统一 registrar、slot 与 lifecycle', async () => {
     const readme = await readFile(

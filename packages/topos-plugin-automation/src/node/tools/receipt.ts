@@ -6,9 +6,9 @@
  * 1. **调度器此刻的处境**（tasks 5.7）。一条建好了、却没有任何东西会去执行的任务，
  *    是这块能力最坏的失败方式——它在界面上与一条正常任务长得一模一样。那句话由探针
  *    给，本文件**原样转达，一个字不改**：改写等于让同一件事在屏幕上有两种说法。
- * 2. **语义契约**（tasks 5.8）。四条：关窗仍在跑 / 退出应用不执行 / 关机休眠不执行且
- *    不补跑 / 已启动的那一次可能被中断。措辞与编辑页取**同一个常量**
- *    （`../../lifecycle-notice.ts`），理由写在那个文件上。
+ * 2. **执行时机**（tasks 5.8）：后台服务未运行、关机休眠期间不执行且不补跑 / 已启动的
+ *    那一次可能被中断。措辞与编辑页取**同一个常量**（`../../lifecycle-notice.ts`），
+ *    理由写在那个文件上；"应用与后台服务的关系"那一句只对桌面端成立，不在这里。
  *
  * ## 「下一次什么时候跑」由 `evaluateSchedule` 现算，不自己推
  *
@@ -90,19 +90,25 @@ function rangeLineOf(task: AutomationTask): string | undefined {
 }
 
 /**
+ * "此后不会再有触发"那一句，**按触发形态分两句**：单次任务只有一种原因（那个时刻已过），
+ * 重复任务也只有一种（生效区间已过完）。合成一句"或"会让模型把两种原因一起转告。
+ */
+function noMoreTextOf(trigger: AutomationTrigger): string {
+  return trigger.kind === 'once' ? '不会再有，单次任务的时刻已过' : '不会再有，生效区间已过完';
+}
+
+/**
  * 一条任务摘出来的几行。
  *
- * `nextEpochMs` 为 `null` 的意思是**此后不会再有触发**（单次任务已过时刻、或过了生效
- * 区间末端），那是一个必须说出口的事实——不说的话，用户看到的是一条"建好了"的任务。
+ * `nextEpochMs` 为 `null` 的意思是**此后不会再有触发**，那是一个必须说出口的事实
+ * ——不说的话，用户看到的是一条"建好了"的任务。
  */
 export function taskLinesOf(task: AutomationTask, nextEpochMs: number | null): readonly string[] {
   return [
-    `- ${task.taskId}｜${task.name}｜${task.enabled ? '已启用' : '未启用'}`,
+    `- ${task.taskId}｜${task.name}｜${task.enabled ? '已启用' : '已停用'}`,
     `  触发：${describeTrigger(task.trigger, task.timeZone)}（${task.timeZone}）`,
     `  下一次：${
-      nextEpochMs === null
-        ? '不会再有——单次任务已过时刻，或已过生效区间末端'
-        : localStampOf(nextEpochMs, task.timeZone)
+      nextEpochMs === null ? noMoreTextOf(task.trigger) : localStampOf(nextEpochMs, task.timeZone)
     }`,
     `  工作区：${task.workspaceId ?? '未指定'}｜执行权限：${APPROVED_MODE_NAMES[task.approvedMode]}`,
   ];
@@ -133,7 +139,7 @@ export interface TaskReceiptInput {
   readonly nextEpochMs: number | null;
   readonly scheduler: AutomationSchedulerStatus;
   /**
-   * 带不带那四条语义契约。
+   * 带不带那段执行时机说明。
    *
    * 建一条任务时**一律带**；改一条时只在这次把它**改成启用**才带——一次只改提示词的
    * 更新每次都复述一遍执行时机，是噪音而不是信息，而噪音会让真正要紧的那几行沉下去。
@@ -149,8 +155,8 @@ export function taskReceiptOf(input: TaskReceiptInput): string {
     rangeLineOf(task),
     task.enabled
       ? undefined
-      : '这条任务当前未启用，它一次都不会执行。要它开始执行，请用 automation_update 把 enabled 设为 true——' +
-        '这件事必须告诉用户。',
+      : '这条任务当前已停用，一次都不会执行，请告知用户。' +
+        '用户要启用时，调 automation_update 把 enabled 设为 true。',
     ...schedulerLinesOf(input.scheduler),
     input.lifecycle ? `执行时机：${AUTOMATION_LIFECYCLE_SCOPE}` : undefined,
   ]

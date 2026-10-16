@@ -104,8 +104,10 @@ describe('工作项插件经统一目录进入命令行组合根', () => {
       expect.arrayContaining([...WORK_TOOL_NAMES]),
     );
     const messages = JSON.stringify(request?.messages ?? []);
-    expect(messages).toContain('工作项是一棵树，不是一张平铺清单');
-    expect(messages).toContain('需要审批的工作项，顺序是');
+    // 结构判据：两节的标题与第一件工具名，不钉具体句子（句子随改字漂移，节与工具不随）。
+    expect(messages).toContain('## 工作项');
+    expect(messages).toContain('## 审批');
+    expect(messages).toContain('`work_create`');
     expect(workAssigneeBranches(request)).not.toContain('member');
   });
 });

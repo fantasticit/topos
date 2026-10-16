@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { mailEndpoints, openNeteaseMailClient } from '@/client.js';
+import { UNTRUSTED_MAIL_NOTE, mailEndpoints, openNeteaseMailClient } from '@/client.js';
 import type { McpServerConfig } from '@topos/plugin-mcp';
 import { ImapFlow } from 'imapflow';
 import MailComposer from 'nodemailer/lib/mail-composer';
@@ -270,4 +270,19 @@ it('发送邮件保留服务端回执并拒绝未知工具', async () => {
   );
   expect(smtp.send).toHaveBeenCalledOnce();
   await expect(client.callTool('delete_email', {}, undefined)).rejects.toThrow('未知邮件工具');
+});
+
+/**
+ * 防注入那句话只有工具描述这一个落点：MCP 的 `instructions` 不进模型请求（只进界面视图），
+ * 写在那里等于没写。两件会把邮件正文带回给模型的工具共用同一句，不各写一遍。
+ */
+it('读信与搜信的工具描述里都带着同一句不可信内容说明，不再放在 instructions 里', async () => {
+  const client = await openNeteaseMailClient(server, { workspaceRoot: '/tmp/workspace' });
+  const tools = await client.listTools();
+  const reading = tools.filter((tool) => ['read_email', 'search_emails'].includes(tool.name));
+
+  expect(reading).toHaveLength(2);
+  expect(reading.every((tool) => tool.description?.includes(UNTRUSTED_MAIL_NOTE))).toBe(true);
+  expect(client.instructions).toBeUndefined();
+  await client.close();
 });

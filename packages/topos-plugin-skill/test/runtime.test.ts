@@ -187,7 +187,8 @@ describe('技能名称那个模板变量', () => {
   it('没给名称时兜底非空，且不伪装成空清单', () => {
     const value = skillPromptVars()[SKILL_ROSTER_VAR] ?? '';
 
-    expect(value).toContain('没有提供技能名称');
+    // 说得出下一步（不给 name 调 Skill），且不出现任何数字。
+    expect(value).toContain(SKILL_TOOL_NAME);
     expect(/\d/.test(value)).toBe(false);
   });
 

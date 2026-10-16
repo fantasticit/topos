@@ -35,6 +35,7 @@ import {
   dependencyBriefing,
   isMemberSessionId,
   MEMBER_SESSION_MARK,
+  memberAgentConfig,
   memberSessionIdOf,
 } from '@/member';
 import { memberActivityFramePayloadOf } from '@/member-activity';
@@ -613,10 +614,36 @@ describe('成员执行体', () => {
         forbidden,
       );
     }
-    // 对照两条：白名单里正当的那个照常给（否则"全裁光了"也能让上面全绿），
-    // 且团长这一轮**确实**端着这三件套（否则挡的是一个本来就不存在的东西）。
+    // 对照：白名单里正当的那个照常给（否则"全裁光了"也能让上面全绿）。
     expect(names).toContain('Read');
-    expect(started.leaderToolNames).toEqual(expect.arrayContaining([...TEAM_ADMIN_TOOL_NAMES]));
+    /*
+     * 第一道闸现在在上游：带着团队的团长自己就没有管理面三件套（`teamToolExtension`
+     * 的 `team === undefined`），成员从团长那批工具里本来就捡不到它们。这一条因此只守
+     * 得住"工具表里没有"，守不住 `memberAgentConfig` 里那份 `banned`——下一条直接问它。
+     */
+    expect(started.leaderToolNames).not.toContain(TEAM_ADMIN_TOOL_NAMES[0]);
+  });
+
+  /**
+   * **`banned` 那一刀要有自己的判据。** 团长手上没有管理面之后，上一条对「把
+   * `TEAM_ADMIN_TOOL_NAMES` 从 `banned` 里删掉」这个变异不再红（成员的工具表是从团长的
+   * 那批里裁出来的，源头就没有）。白名单经 `memberAgentConfig` 落成 `expert.toolNames`，
+   * 在这一层问它才有区分力。
+   */
+  it('白名单里的管理面与子代理工具名在 memberAgentConfig 这一层就被剔掉', () => {
+    const base = {
+      ...BASE,
+      ...wiring({ team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM } }),
+    } as never;
+    const member = TEAM.members[0] as never;
+    const wanted = ['Read', ...TEAM_ADMIN_TOOL_NAMES, 'subagent_start', 'subagent_wait'];
+
+    const config = memberAgentConfig(base, member, { toolNames: wanted } as never, {});
+
+    expect(config.expert?.toolNames).toContain('Read');
+    for (const forbidden of [...TEAM_ADMIN_TOOL_NAMES, 'subagent_start', 'subagent_wait']) {
+      expect(config.expert?.toolNames).not.toContain(forbidden);
+    }
   });
 
   /**

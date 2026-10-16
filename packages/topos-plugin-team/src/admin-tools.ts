@@ -85,15 +85,14 @@ const CREATE_SCHEMA: ToolInputSchema = {
   properties: {
     charter: {
       description:
-        '团章：全团唯一的共享真相（目标与验收标准）。**只写正文**——「## 团章」这行标题' +
-        '由配置自己写，不要放进来；正文里要分小节就用三级标题（`### `），二级的会与章节分隔撞车。',
+        '团章正文（目标与验收标准）。不要带「## 团章」标题；分小节用三级标题，二级标题会被拒。',
       type: 'string',
     },
     description: { description: '一句话说清这个团队是干什么的。', type: 'string' },
     leader: {
       description:
-        '团长的**专家名**（不是成员名）。团长不在成员表里，它是另外一位专家；' +
-        '成员表里冒号前面那些是成员名，冒号后面才是专家名。没有合适的专家就先用 expert_create 建一个。',
+        '团长的专家名（不是成员名）。团长不在 members 里，是另外一位专家；' +
+        '没有合适的就先用 expert_create 建一个。',
       type: 'string',
     },
     members: {
@@ -125,8 +124,8 @@ const EXPERT_SCHEMA: ToolInputSchema = {
   properties: {
     description: {
       description:
-        '一句话说清这个专家干什么、以及它**不**干什么（例：「核对权限边界，只读不改」）。' +
-        '组队时你按它选人，写虚了等于没建。',
+        '一句话说清这个专家做什么、以及它不做什么（例：「核对权限边界，只读不改」）。' +
+        '组队时按它选人。',
       type: 'string',
     },
     mode: {
@@ -143,8 +142,7 @@ const EXPERT_SCHEMA: ToolInputSchema = {
     },
     tools: {
       description:
-        '工具白名单：**只能从你现在手上有的工具里挑**，写别的会被拒。' +
-        '白名单制——没列出来的工具这个专家一律拿不到。',
+        '工具白名单：只能从你现在手上有的工具里挑，写别的会被拒；没列出来的工具这个专家拿不到。',
       items: { type: 'string' },
       type: 'array',
     },
@@ -168,7 +166,7 @@ function failureOf(error: unknown): ToolResult {
 
 function availableLine(names: readonly string[]): string {
   return names.length === 0
-    ? '这个工作区里一个团队都没有登记；用 team_create 先建一个。'
+    ? '当前工作区尚未登记任何团队；用 team_create 先建一个。'
     : `已登记的是：${names.join(' / ')}。`;
 }
 
@@ -208,9 +206,7 @@ function membersOf(input: unknown): readonly TeamMember[] | undefined {
 
 function startTool(options: TeamAdminToolsOptions): Tool {
   return {
-    description:
-      '召集一个已经登记的专家团。**从下一轮生效**——本轮的工具表在开始时就定了，' +
-      '召集完不要立刻去用黑板。要新建一个团队用 team_create。',
+    description: '召集一个已经登记的团队，从下一轮生效。要新建一个团队用 team_create。',
     inputSchema: START_SCHEMA,
     name: 'team_start',
     async execute(input: unknown): Promise<ToolResult> {
@@ -240,10 +236,8 @@ function startTool(options: TeamAdminToolsOptions): Tool {
       return {
         ok: true,
         output:
-          `已召集团队 ${name}。**从下一轮开始生效**：本轮的工具表与团章在这一轮开始时` +
-          '就定死了。这一轮你手上**没有黑板，也派不了活**——`work_create` 的 assignee ' +
-          '里这一轮还没有 `member` 这个取值，现在去派会撞一句「assignee 只能是 ' +
-          'self / job / user」。现在把这一轮的事说完即可，下一轮再开始带队。',
+          `已召集团队 ${name}，下一轮生效。本轮没有黑板，work_create 也还不能用 assignee=member ` +
+          '指派成员；把本轮的事说完即可。',
       };
     },
   };
@@ -252,18 +246,15 @@ function startTool(options: TeamAdminToolsOptions): Tool {
 function createTool(options: TeamAdminToolsOptions): Tool {
   return {
     description:
-      '组建一个专家团：把阵容写成工作区里的一份配置。**建完不等于召集**——要带上它，' +
-      '随后调 team_start。已经有合适的团队就直接召集，不要重复建。',
+      '组建一个团队：把阵容写成工作区里的一份配置。建完不等于召集，要带上它随后调 team_start。' +
+      '已经有合适的团队就直接召集，不要重复建。',
     inputSchema: CREATE_SCHEMA,
     name: 'team_create',
     async execute(input: unknown): Promise<ToolResult> {
       const save = options.source.save;
       if (save === undefined) {
         // 假装建好了最糟：模型随后去召集，撞一个"没有这个团队"，而它刚刚才建过。
-        return toolFailure(
-          'invalid-input',
-          '这个部署的团队来源不支持新建（只读）；只能召集已经登记的团队。',
-        );
+        return toolFailure('invalid-input', '团队来源只读，不支持新建；只能召集已经登记的团队。');
       }
       const name = stringField(input, 'name');
       const description = stringField(input, 'description');
@@ -308,9 +299,7 @@ function createTool(options: TeamAdminToolsOptions): Tool {
       }
       return {
         ok: true,
-        output:
-          `已建团队 ${name}（团长 ${leader}，成员 ${members.length} 人），` +
-          '配置落在工作区里。**它还没有生效**——要带上它，调 team_start。',
+        output: `已建团队 ${name}（团长 ${leader}，成员 ${members.length} 人）。要带上它，调 team_start。`,
       };
     },
   };
@@ -352,18 +341,14 @@ function expertConfigOf(input: unknown): ExpertConfig | undefined {
 function createExpertTool(options: TeamAdminToolsOptions): Tool {
   return {
     description:
-      '新建一个专家：一组能力的命名组合（工具白名单 + 文件效果模式 + 模型档位），' +
-      '落成工作区里的一份配置。**现成的专家不够用时才建**——一件事一个新专家会把清单撑爆。' +
-      '建完它只是可选项，要用它得写进 team_create 的成员表或 leader。',
+      '新建一个专家（工具白名单 + 文件效果模式 + 模型档位），落成工作区里的一份配置。' +
+      '现成的专家不够用时才建。建完即登记进专家清单：可写进 team_create 的成员表或 leader。',
     inputSchema: EXPERT_SCHEMA,
     name: 'expert_create',
     async execute(input: unknown): Promise<ToolResult> {
       const save = options.experts.save;
       if (save === undefined) {
-        return toolFailure(
-          'invalid-input',
-          '这个部署的专家来源不支持新建（只读）；只能用已登记的那些专家组队。',
-        );
+        return toolFailure('invalid-input', '专家来源只读，不支持新建；只能用已登记的专家组队。');
       }
       const config = expertConfigOf(input);
       if (config === undefined) {
@@ -375,8 +360,7 @@ function createExpertTool(options: TeamAdminToolsOptions): Tool {
       if ((await options.experts.load(config.name)) !== null) {
         return toolFailure(
           'invalid-input',
-          `已经有一个叫 ${config.name} 的专家了。要用它就直接写进成员表；` +
-            `要一个不一样的就换个名字——覆盖会让引用它的团队悄悄换了能力面。`,
+          `已经有一个叫 ${config.name} 的专家了。要用它就直接写进成员表；要一个不一样的就换个名字。`,
         );
       }
       let text: string;
@@ -392,9 +376,7 @@ function createExpertTool(options: TeamAdminToolsOptions): Tool {
       await save(config.name, text);
       return {
         ok: true,
-        output:
-          `已建专家 ${config.name}，配置落在工作区里（可以直接改那份文件）。` +
-          '**它还没有在任何团队里**——要用它，把它写进 team_create 的成员表或 leader。',
+        output: `已建专家 ${config.name}，已登记进专家清单。要进团队，把它写进 team_create 的成员表或 leader。`,
       };
     },
   };

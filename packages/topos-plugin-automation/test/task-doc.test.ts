@@ -193,6 +193,86 @@ describe('上下界与 schedule.ts 是同一组数——"存得进去的一定�
   });
 });
 
+/**
+ * **校验报错要带参数名与合法取值。**
+ *
+ * 这些消息经 `node/tools/index.ts` 的 `failFor` 原样成为工具失败文本，读者是模型：
+ * 它手里的是参数名（`approvedMode`、`trigger.cadence.weekday`），不是界面标签
+ * （「执行权限」「星期」）。从前的消息用界面标签、称「您」，模型读到「「执行权限」不接受
+ * 「完全访问」」时得自己猜那是哪一格、合法值长什么样。
+ *
+ * 判据落在**参数名与合法取值在不在**，不比整句措辞。
+ */
+describe('校验报错带参数名与合法取值', () => {
+  function messageOf(run: () => unknown): string {
+    try {
+      run();
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+    return '没有抛错';
+  }
+
+  const cases: readonly [string, Record<string, unknown>, readonly string[]][] = [
+    [
+      'approvedMode 未知值',
+      { approvedMode: 'full' },
+      ['approvedMode', 'read-only', 'workspace-write'],
+    ],
+    [
+      'approvedMode 完全访问',
+      { approvedMode: 'danger-full-access' },
+      ['approvedMode', 'read-only', 'workspace-write'],
+    ],
+    ['timeZone 拼错', { timeZone: 'Asia/Shangahi' }, ['timeZone']],
+    [
+      'graceSeconds 越界',
+      { graceSeconds: -1 },
+      ['graceSeconds', '0', String(MAX_AUTOMATION_GRACE_SECONDS)],
+    ],
+    [
+      'weekday 越界',
+      {
+        trigger: {
+          kind: 'calendar',
+          cadence: { unit: 'weekly', weekday: 7 },
+          at: { hour: 9, minute: 0 },
+        },
+      },
+      ['trigger.cadence.weekday', '0', '6'],
+    ],
+    [
+      'trigger.kind 未知',
+      { trigger: { kind: 'cron', expr: '0 9 * * *' } },
+      ['trigger.kind', 'calendar', 'interval', 'once'],
+    ],
+    [
+      'trigger.at.hour 越界',
+      { trigger: { kind: 'calendar', cadence: { unit: 'daily' }, at: { hour: 24, minute: 0 } } },
+      ['trigger.at.hour', '0', '23'],
+    ],
+    [
+      'effectiveRange 起点坏',
+      { effectiveRange: { fromDate: '2026-02-30' } },
+      ['effectiveRange.fromDate'],
+    ],
+  ];
+
+  it.each(cases)('%s：消息里带着参数名与合法取值', (_hint, fields, expected) => {
+    const said = messageOf(() => parse({ ...MINIMAL, ...fields }));
+
+    expect(expected.filter((part) => !said.includes(part))).toEqual([]);
+  });
+
+  it('消息不称「您」，也不用界面标签代替参数名', () => {
+    const said = cases.map(([, fields]) => messageOf(() => parse({ ...MINIMAL, ...fields })));
+
+    expect(
+      said.filter((one) => /您|「执行权限」|「宽限窗|「星期」|「触发方式」/.test(one)),
+    ).toEqual([]);
+  });
+});
+
 describe('闭集：不在其中的一律拒，不猜、不退回缺省', () => {
   it('「完全访问」这一档在解析层就被拒掉', () => {
     expect(codeOf(() => parse({ ...MINIMAL, approvedMode: 'danger-full-access' }))).toBe(

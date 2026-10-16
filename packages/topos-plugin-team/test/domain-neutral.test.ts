@@ -80,6 +80,30 @@ function domainHits(name: string, text: string): readonly string[] {
   return DOMAIN_WORDS.filter((word) => lowered.includes(word)).map((word) => `${name}: ${word}`);
 }
 
+/**
+ * **写给开发者的话不进模型可见文本**（`openspec/changes/topos-prompt-hygiene-and-web-access`
+ * design §一 原则 2：只写现状与动作，不写理由、变迁、对开发者的辩解、内部词）。
+ *
+ * 两类：内部词（装配 / 宿主 / 接缝 / 本项目 / 本进程，以及把读者叫成「模型」），与反驳
+ * 句式（「这不是 X，是 Y」「没有任何机制…」「从前 / 以前 / 曾经」）。后者是审查里数出来的
+ * 高频形态：节里出现 10 次「没有任何…」、7 份「这不是 X，是 Y」，全是叙事不是规则。
+ */
+const INTERNAL_WORDS = ['装配', '宿主', '接缝', '本项目', '本进程', '模型'];
+const REBUTTAL_PATTERNS: readonly RegExp[] = [
+  /这不是/u,
+  /没有任何(?:机制|东西|一处)/u,
+  /从前|以前|曾经|至今仍/u,
+];
+
+function internalHits(name: string, text: string): readonly string[] {
+  return [
+    ...INTERNAL_WORDS.filter((word) => text.includes(word)).map((word) => `${name}: ${word}`),
+    ...REBUTTAL_PATTERNS.filter((pattern) => pattern.test(text)).map(
+      (pattern) => `${name}: ${pattern.source}`,
+    ),
+  ];
+}
+
 describe('本包自带的提示词节领域无关', () => {
   /**
    * **一条扫不到任何东西的扫描与不存在没有区别。**
@@ -95,5 +119,11 @@ describe('本包自带的提示词节领域无关', () => {
     const sections = await markdownUnder(TEAM_PROMPTS_DIR);
 
     expect(sections.flatMap((one) => domainHits(one.name, one.text))).toEqual([]);
+  });
+
+  it('不出现内部词与写给开发者的反驳句式', async () => {
+    const sections = await markdownUnder(TEAM_PROMPTS_DIR);
+
+    expect(sections.flatMap((one) => internalHits(one.name, one.text))).toEqual([]);
   });
 });

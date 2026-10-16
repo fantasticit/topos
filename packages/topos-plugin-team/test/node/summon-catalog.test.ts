@@ -205,7 +205,8 @@ describe('团队运行事实', () => {
       readOnly: ['/land'],
       workspaceWrite: ['/land'],
     });
-    expect(facts.admin).toBeDefined();
+    // 带着团队就没有管理面：换团队是用户在界面上做的事（与 `teamPromptFlags` 同一判据）。
+    expect(facts.admin).toBeUndefined();
   });
 
   it('召唤引用不指向团队时只交管理面；组合根不支持召唤时连管理面也不交', async () => {
@@ -221,7 +222,8 @@ describe('团队运行事实', () => {
     const bare = await teamRunFactsOf(contextOf(ws));
 
     expect(agent.team).toBeUndefined();
-    expect(agent.admin).toBeDefined();
+    // 已登记的名字随管理面一起交出去，渲染进 `64-team-admin.md`。
+    expect(agent.admin?.roster).toEqual({ teams: [], experts: ['planner', 'reviewer'] });
     expect(bare).toEqual({});
   });
 

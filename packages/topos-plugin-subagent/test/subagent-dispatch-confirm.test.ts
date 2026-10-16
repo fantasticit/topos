@@ -39,6 +39,8 @@ import { applyWorkOperation, createWorkStore, type WorkStore } from '@topos/plug
 import { createSubagentRegistry, type SubagentLaunch } from '@/registry';
 import { SUBAGENT_CONTAINER_ID, SUBAGENT_DISPATCH_CHOICES, createSubagentTools } from '@/tools';
 
+import { DISPATCH_CONFIRM_WORDS } from './support/dispatch-words';
+
 const CTX = {} as ToolContext;
 
 /** 本组用例不测专家解析（那是 `subagent-unknown-expert.test.ts` 的活）：一律放行。 */
@@ -157,6 +159,15 @@ const AGREE: InputResponder = async () => ({
 });
 
 describe('派子代理之前的那一次确认', () => {
+  /** 与 `subagent-tools.test.ts` 那条互为两半：有 `ask` 才在描述里提确认。 */
+  it('给了 ask，subagent_start 的描述里提到确认闸', async () => {
+    const harness = await makeStart({ ask: AGREE });
+
+    expect(DISPATCH_CONFIRM_WORDS.some((word) => harness.start.description.includes(word))).toBe(
+      true,
+    );
+  });
+
   it('用户同意之后照常派：树上落下容器项与那一条子代理记录', async () => {
     const harness = await makeStart({ ask: AGREE });
 

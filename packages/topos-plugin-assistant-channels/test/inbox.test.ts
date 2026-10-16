@@ -35,3 +35,20 @@ it('接受只有附件的消息', () => {
     ),
   ).toBe(true);
 });
+
+it('接受正文为空、只带系统说明的消息', () => {
+  expect(
+    acceptMessage(
+      { receive: true, allowedSenders: ['u1'], allowedGroups: [] },
+      {
+        id: 'm1',
+        sender: 'u1',
+        conversation: 'u1',
+        text: '',
+        group: false,
+        systemNote: '（系统说明：附件未下载成功）',
+      },
+      [],
+    ),
+  ).toBe(true);
+});

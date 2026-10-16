@@ -17,7 +17,12 @@ import {
   messageOf,
   type RuntimeWriteAccess,
 } from './guard.js';
-import { runtimeScopeField, writeScopeSchema, type FsWriteOptions } from './fs-scope.js';
+import {
+  runtimeScopeField,
+  runtimeScopeNote,
+  writeSchemaFields,
+  type FsWriteOptions,
+} from './fs-scope.js';
 import {
   fieldOf,
   stringField,
@@ -29,18 +34,16 @@ import {
 } from './types.js';
 import { fileSecurity } from './security.js';
 
-const SCHEMA: ToolInputSchema = {
-  properties: {
-    contents: { description: '文件的完整新内容。', type: 'string' },
-    path: {
-      description: '文件路径，可相对可绝对；相对路径以所选 scope 的根为基准。',
-      type: 'string',
+function schemaOf(runtime: RuntimeWriteAccess): ToolInputSchema {
+  return {
+    properties: {
+      contents: { description: '文件的完整新内容。', type: 'string' },
+      ...writeSchemaFields(runtime.roots),
     },
-    ...writeScopeSchema(),
-  },
-  required: ['path', 'contents'],
-  type: 'object',
-};
+    required: ['path', 'contents'],
+    type: 'object',
+  };
+}
 
 /** 没配可写根即空表——`guardRuntimeWritePath` 对空表一律拒绝（fail-closed）。 */
 const EMPTY: RuntimeWriteAccess = { agentHome: '', roots: [] };
@@ -49,10 +52,8 @@ export function createWriteTool(options: FsWriteOptions = {}): Tool {
   const runtime: RuntimeWriteAccess =
     options.runtimeWrite === undefined ? EMPTY : assertRuntimeWriteAccess(options.runtimeWrite);
   return {
-    description:
-      '把完整内容写入某个文件；覆盖既有文件前必须先读过它。缺省写工作区；' +
-      'scope=runtime 则写运行时开放出来的那几个目录（如主题），运行时必需的文件改不得。',
-    inputSchema: SCHEMA,
+    description: `把完整内容写入某个文件；覆盖既有文件前必须先读过它。${runtimeScopeNote(runtime.roots)}`,
+    inputSchema: schemaOf(runtime),
     name: 'Write',
     security: fileSecurity('write', 'write', (requested, context) =>
       guardRuntimeWritePath(runtime, requested, context.resolver),

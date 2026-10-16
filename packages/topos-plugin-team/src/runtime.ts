@@ -39,6 +39,7 @@ import type {
 } from '@topos/core';
 import { PLUGIN_INTERCEPTOR_ORDER_RANGE } from '@topos/core/extension';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
+import { SUBAGENT_CONFIG_KEY } from '@topos/plugin-subagent';
 import { workRootOf, workStoreFor } from '@topos/plugin-work';
 import type {
   WorkAssignee,
@@ -56,7 +57,7 @@ import { openBlackboardCursors, type BlackboardCursors } from './blackboard-curs
 import { memberAwareClaim, type MemberSettledHook } from './member-claim.js';
 import type { MemberRegistry, MemberRegistryOptions } from './member-registry.js';
 import { createMemberRegistry } from './member-registry.js';
-import { teamPromptVars, type MemberRuntimeLabels } from './prompt.js';
+import { teamAdminPromptVars, teamPromptVars, type MemberRuntimeLabels } from './prompt.js';
 import { createTeamAdminTools } from './admin-tools.js';
 import { createTeamTools } from './tools.js';
 import {
@@ -84,6 +85,16 @@ export const TEAM_MEMBER_PROMPT_FLAG = 'teamMember';
 
 /** 管理面那一节提示词的装配标志名（`64-team-admin.md` 的 `when`）。 */
 export const TEAM_ADMIN_PROMPT_FLAG = 'teamAdmin';
+
+/**
+ * 「团长手上同时有子代理工具」那一小节的装配标志名（`68-team-subagent.md` 的 `when`）。
+ *
+ * 不引用子代理插件自己的合成标志 `plugin.topos_plugin_subagent`：那个标志只在子代理插件
+ * 进了本次插件代次时才被声明，缺席时 `when` 引用它会让整份提示词以 `UNKNOWN_FLAG` 装不
+ * 出来。这里的判据是**这次运行的配置里有没有子代理那个键**——与 `subagent_start` 进不进
+ * 工具表同一个事实（`subagentAgentExtension` 读的正是它）。
+ */
+export const TEAM_SUBAGENT_PROMPT_FLAG = 'teamSubagent';
 
 /**
  * 会话级在飞成员名册的**池子**，外加它的两条收场路径。
@@ -209,12 +220,27 @@ export interface TeamRuntimeConfig {
   readonly memberRuntimes?: MemberRuntimeLabels | undefined;
 }
 
+/**
+ * 管理面这一轮**已登记的名字**：团队与专家各一张。
+ *
+ * 渲染进 `64-team-admin.md`（`{{teamAdminTeams}}` 写名字、`{{teamAdminExperts}}` 只报数，
+ * 理由见 `prompt.ts` 的 `teamAdminPromptVars`），于是模型不必靶着一次 `team_start` 的报错
+ * 去打探有哪些团队，也不必依赖一件可能不在场的 `subagent_experts`。由运行贡献在物化时
+ * 读一次来源填上；不给即渲染成「尚未登记」/「0 位」。
+ */
+export interface TeamAdminRoster {
+  readonly teams: readonly string[];
+  readonly experts: readonly string[];
+}
+
 /** 「能不能召集和组建」那份配置。 */
 export interface TeamAdminRuntimeConfig {
   /** 团队配置的来源。管理面要 `load` 挡住覆盖、要 `save` 落盘。 */
   readonly teams: TeamSource;
   /** 会话选择存在哪是宿主的事（桌面端落一份具名小文档，命令行可以只存在内存里）。 */
   readonly select: (name: string) => Promise<void>;
+  /** 已登记的团队名与专家名（见 {@link TeamAdminRoster}）。 */
+  readonly roster?: TeamAdminRoster | undefined;
 }
 
 /**
@@ -442,11 +468,16 @@ export function teamWorkContribution(team: TeamRuntimeConfig): {
 }
 
 /**
- * 黑板两件套 + 管理面两件套的工具贡献。
+ * 黑板两件套 + 管理面三件套的工具贡献。
  *
  * 黑板跟着 `TEAM_CONFIG_KEY` 装，管理面跟着 `TEAM_ADMIN_CONFIG_KEY` 装，而且
- * **调用者是成员时管理面一律不装**：一个成员改得了阵容或换得了团队，编排权就整条
- * 绕过去了。这条禁令必须是"表达不出来"，不是"提示词里说了别干"。
+ * **已经带着团队时管理面一律不装**（与 `teamPromptFlags` 的 `teamAdmin` 同一判据）：
+ *
+ *  - 成员改得了阵容或换得了团队，编排权就整条绕过去了。这条禁令必须是"表达不出来"，
+ *    不是"提示词里说了别干"。
+ *  - 团长手上有召集工具时，`64-team-admin.md` 教它何时组队、`68-team.md` 禁止它重新
+ *    判断，两节同一轮进提示词必有一节是错的。团队在用户发消息前已经选定，换团队是
+ *    用户在界面上做的事，不是团长的。
  */
 export function teamToolExtension(): ToolExtension {
   return ({ run, config, knownToolNames }): readonly Tool[] => {
@@ -463,7 +494,7 @@ export function teamToolExtension(): ToolExtension {
         }),
       );
     }
-    if (admin !== undefined && team?.actor.role !== 'member') {
+    if (admin !== undefined && team === undefined) {
       tools.push(
         ...createTeamAdminTools({
           source: admin.teams,
@@ -822,29 +853,32 @@ export function teamPromptDir(): { readonly dir: string; readonly origin: Sectio
 }
 
 /**
- * 本包两个提示词标志的**唯一翻译处**，与 core 的 `promptFlagsOf` 同一形态。
+ * 本包四个提示词标志的**唯一翻译处**，与 core 的 `promptFlagsOf` 同一形态。
  *
- * 管理面那一条的条件与团队**相反**，且成员身份下为假——与 `teamToolExtension` 里那道
- * 装配条件逐字同义。让组合根各写一遍的话，"提示词里教它召集团队、工具表里没有那个
- * 工具"这种形态迟早出现，而它不报错。
+ * 管理面那一条的条件与团队**相反**——与 `teamToolExtension` 里那道装配条件逐字同义。
+ * 让组合根各写一遍的话，"提示词里教它召集团队、工具表里没有那个工具"这种形态迟早出现，
+ * 而它不报错。三个角色标志（团长 / 成员 / 管理面）**任意两个不同时为真**，
+ * `test/runtime-prompt-flags.test.ts` 钉着这条。
  */
 export function teamPromptFlags(config: TeamHostConfig): Readonly<Record<string, boolean>> {
   const team = teamConfigOf(config);
   const member = team?.actor?.role === 'member';
+  const leader = team !== undefined && !member;
   return {
     /*
      * 同一次运行只许进一份角色说明。旧实现只问「有没有团队」，于是成员也会收到整段
-     * 主理人调度手册；它看见 work_create、再看自己工具表里没有，便把一次已经成功的
+     * 团长调度手册；它看见 work_create、再看自己工具表里没有，便把一次已经成功的
      * 派发误报成「没有经过正式流程」。角色是运行时事实，用互斥标志表达，不猜自然语言。
      */
-    [TEAM_PROMPT_FLAG]: team !== undefined && !member,
+    [TEAM_PROMPT_FLAG]: leader,
     [TEAM_MEMBER_PROMPT_FLAG]: team !== undefined && member,
-    [TEAM_ADMIN_PROMPT_FLAG]: teamAdminConfigOf(config) !== undefined && !member,
+    [TEAM_ADMIN_PROMPT_FLAG]: teamAdminConfigOf(config) !== undefined && team === undefined,
+    [TEAM_SUBAGENT_PROMPT_FLAG]: leader && config.extensions?.[SUBAGENT_CONFIG_KEY] !== undefined,
   };
 }
 
 /**
- * 本包三个提示词**变量**的唯一翻译处，走 `promptContext.vars` 递进去。
+ * 本包提示词**变量**的唯一翻译处（团队四个 + 管理面两个），走 `promptContext.vars` 递进去。
  *
  * 它们此前在 core 的 `PROMPT_VAR_NAMES` 闭集里（`teamName` / `teamCharter` /
  * `teamMembers`），而核心那份产出会**压掉**插件递进来的真值——现象是"选了团队但它
@@ -854,7 +888,10 @@ export function teamPromptFlags(config: TeamHostConfig): Readonly<Record<string,
  */
 export function teamPromptVarsOf(config: TeamHostConfig): Readonly<Record<string, string>> {
   const team = teamConfigOf(config);
-  return teamPromptVars(team?.config, team?.memberRuntimes ?? {});
+  return {
+    ...teamPromptVars(team?.config, team?.memberRuntimes ?? {}),
+    ...teamAdminPromptVars(teamAdminConfigOf(config)?.roster),
+  };
 }
 
 export { MEMBER_ASSIGNEE_KIND };

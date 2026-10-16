@@ -150,8 +150,8 @@ export function wikiLayout(workspaceRoot: string): WikiLayout {
  */
 export const DEFAULT_SCHEMA = `# 知识库约定
 
-这份文件**是给你改的**。知识库里 \`${WIKI_GEN_DIR}/\` 那一层由模型按这份约定组织；
-你改了哪一条，模型下一次动知识库时就按新的那条办。删掉某一节，即表示这件事交给模型自行决定。
+这份文件由用户维护。模型按它组织 \`${WIKI_GEN_DIR}/\` 下的页面，不修改本文件；
+您改了哪一条，模型下一次动知识库时就按新的那条办。删掉某一节，表示该项由模型自行决定。
 
 **这里只写约定，不写机制。** 三层目录、\`${WIKI_RAW_DIR}/\` 只增不改、每次录入之后更新
 \`${WIKI_GEN_DIR}/${WIKI_INDEX_FILE}\` 与 \`${WIKI_GEN_DIR}/${WIKI_LOG_FILE}\`、回答必须给出读过的页面路径——

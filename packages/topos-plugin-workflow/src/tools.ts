@@ -82,9 +82,7 @@ function failureOf(error: unknown): ToolResult {
 
 function loadTool(options: WorkflowToolsOptions): Tool {
   return {
-    description:
-      '读一份流程的正文。**先读再决定要不要用**——正文里有怎么判断、注意什么，' +
-      '而这些在流程清单里是看不到的。',
+    description: '读一份流程的正文（含怎么判断适用、注意什么，清单里没有这些）。',
     inputSchema: LOAD_SCHEMA,
     kind: 'read',
     name: 'workflow_load',
@@ -105,9 +103,17 @@ function loadTool(options: WorkflowToolsOptions): Tool {
 
 function startTool(options: WorkflowToolsOptions): Tool {
   return {
+    /*
+     * 四个标记的效力**按代码事实写**，不合成一句"都会被强制"：`[必经]` 由 `work/gates.ts`
+     * 的 `requiredProblem` 真拦（后继开工与直接完成两档）；`[需审批]` 只要求先登记一条
+     * `awaiting-approval` 受阻（`approvalMissing`）；`[并行]` 放开该步子项的同层名额；
+     * `[专家:x]` 只是把该步指派给那位专家，今天没有执行体会接手它——那是一个代码缺口，
+     * 描述不替它许诺。
+     */
     description:
-      '按一份流程实例化出一棵工作项子树。步骤上的标记（必经 / 需审批 / 并行 / 专家）' +
-      '会落成**运行时强制的约束**——不是提醒，是拦得住的规则。',
+      '按一份流程建出一棵工作项子树。[必经] 的步骤未完成时，同层后继不能开工也不能直接完成；' +
+      '[需审批] 的步骤要先登记审批才能开工；[并行] 允许该步的子步骤同时进行；' +
+      '[专家:x] 把该步指派给专家 x。',
     inputSchema: START_SCHEMA,
     kind: 'write',
     name: 'workflow_start',
@@ -140,9 +146,7 @@ function startTool(options: WorkflowToolsOptions): Tool {
         }
         return {
           ok: true,
-          output:
-            `已按流程 ${name} 建出 ${created.stepIds.length} 个步骤，` +
-            `根项 #${created.rootId}。带标记的步骤已经落成约束，推进时会被真的挡住。`,
+          output: `已按流程 ${name} 建出 ${String(created.stepIds.length)} 个步骤，根项 #${created.rootId}。`,
         };
       } catch (error) {
         return failureOf(error);
@@ -189,9 +193,7 @@ function rowOf(meta: WorkflowMeta): string {
  */
 function listTool(options: WorkflowToolsOptions): Tool {
   return {
-    description:
-      '列出已登记的流程：名字 + 各自什么时候用。**动手拆一棵工作项树之前先查这一份**——' +
-      '系统提示词里没有这份清单，而 name 必须逐字照抄。',
+    description: '列出已登记的流程：名字 + 各自什么时候用。name 必须逐字照抄清单里的名字。',
     inputSchema: LIST_SCHEMA,
     name: WORKFLOW_LIST_TOOL_NAME,
     async execute(): Promise<ToolResult> {

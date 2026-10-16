@@ -29,24 +29,20 @@ import type { ImageDescribeInput, ImageUnderstandingPort } from './types.js';
 const NAME = 'image_describe';
 
 const DESCRIPTION =
-  '让另一个能看图的模型看一张图，回一段文字。用户上传的截图、照片、图表用它——这是你自己看不到图片时唯一的路。' +
-  '**这张图的字节会离开这台机器**，发到用户为图像理解指派的那个端点。受限沙箱档下只看得了工作区里的图；' +
-  '完全访问档不设这条边界，但那一档下更要只取用户点名的那张——不要自己去翻他的机器找图发出去。' +
-  '回来的是另一个模型的描述，不是像素级事实：它会看错、会漏细节，据它下判断前先想清楚代价。' +
-  '要看的东西很具体时把问题写进 question，泛泛描述一整张图很容易把你要的那一处漏掉。';
+  '把一张图片交给图像理解模型，返回文字描述。' +
+  '图片会发送到外部端点，只发送用户点名的图片。' +
+  '结果可能有错漏。要查具体内容时写进 question。';
 
 const SCHEMA: ToolInputSchema = {
   type: 'object',
   properties: {
     path: {
       type: 'string',
-      description:
-        '图片路径。用户上传的东西在工作区的 uploads/ 下。受限档下工作区之外的路径会被拒；' +
-        '完全访问档下读得到，但那张图会被发到外部端点，所以只在用户点名时才去取。',
+      description: '图片路径；用户上传的文件在工作区 uploads/ 下。',
     },
     question: {
       type: 'string',
-      description: '这次具体想知道什么（例如「图里的报错原文是什么」）。不给就是让它描述整张图。',
+      description: '具体想知道什么（例如「图里的报错原文是什么」）。不给即描述整张图。',
     },
   },
   required: ['path'],
@@ -62,17 +58,15 @@ const SCHEMA: ToolInputSchema = {
  * 路径都是 401。
  *
  * **句子后半截是让模型转述给用户的，因此按面向用户的措辞写**
- * （`rules/user-facing-copy.md`）：位置逐级写全，且每一级都是屏幕上真有的那个词。
- * 从前写的是「插件 → 能力」——顶层导航那一格与它下面的页签同名（都叫「插件」），
- * 缩成一级会让用户在页签栏里找一个不存在的「能力」页签。
+ * （`rules/user-facing-copy.md`），且**宿主无关**：这件工具命令行与桌面两端都装，
+ * 指到某一端的页面，另一端的用户就被指去了一个不存在的地方。
  */
 function endpointFailure(error: unknown): ToolResult {
   const reason = error instanceof Error ? error.message : String(error);
   return toolFailure(
     'command-failed',
-    `图像理解模型这次没给出结果：${reason}。这是端点那一侧的事，换一个路径重试没有用；` +
-      '要么让用户打开「插件」页的「插件」页签，在「内置插件」一组的「图像理解」中确认所选的模型档案，' +
-      '要么改用别的办法拿到这张图里的信息。',
+    `图像理解模型这次没给出结果：${reason}。换一个路径重试没有用；` +
+      '请用户检查为图像理解指定的模型档案及其额度，或改用别的办法拿到这张图里的信息。',
   );
 }
 

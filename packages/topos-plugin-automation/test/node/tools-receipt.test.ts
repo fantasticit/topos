@@ -170,6 +170,36 @@ describe('taskLinesOf：一条任务摘出来的四行', () => {
     expect(lines[2]?.includes('不会再有')).toBe(true);
   });
 
+  /**
+   * **"不会再有"要按触发形态分两句**：单次任务是"那个时刻已过"，重复任务是"生效区间
+   * 已过完"。合成一句"或"让模型把两种原因一起转告，用户得自己猜是哪一种。
+   */
+  it('单次任务与重复任务的"不会再有"是两句不同的话', () => {
+    const once = taskLinesOf(
+      taskOf({ trigger: { kind: 'once', atEpochMs: Date.UTC(2026, 0, 1) } }),
+      null,
+    )[2];
+    const repeating = taskLinesOf(taskOf(), null)[2];
+
+    expect({
+      differ: once !== repeating,
+      both: [once, repeating].every((l) => l?.includes('不会再有')),
+    }).toEqual({ differ: true, both: true });
+  });
+
+  /** 启用与否只有一对词：「已启用」/「已停用」。「未启用」是从前的第三个说法。 */
+  it('停用的那一条写「停用」，不写「未启用」', () => {
+    const lines = taskLinesOf(taskOf({ enabled: false }), null);
+
+    expect({
+      disabled: lines[0]?.includes('停用'),
+      legacy: lines.join('\n').includes('未启用'),
+    }).toEqual({
+      disabled: true,
+      legacy: false,
+    });
+  });
+
   it('四行，且启用与否、工作区、执行权限各占一格', () => {
     const task = taskOf({ enabled: true, approvedMode: 'workspace-write' });
 

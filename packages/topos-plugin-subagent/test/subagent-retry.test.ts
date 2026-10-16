@@ -181,6 +181,9 @@ describe('subagent_start 的重发纪律', () => {
 
     expect(result.ok).toBe(false);
     expect(result.code).toBe('invalid-input');
+    // 出路只能是真有的那件工具；「中断」没有对应的工具，写了模型会去找。
+    expect(result.output).toContain('subagent_wait');
+    expect(result.output).not.toContain('中断');
   });
 
   it('指着一个不存在的标识重发会被拒，而不是当成没给悄悄放过', async () => {

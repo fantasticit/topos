@@ -40,7 +40,13 @@ import {
 } from '@topos/core';
 import { lastAssistantText } from '@topos/core/extension';
 import { derivedSessionIdOf, parseDerivedSessionId } from '@topos/core/protocol';
-import { workStoreFor, type WorkId, type WorkItem } from '@topos/plugin-work';
+import {
+  WORK_CATALOG_PROMPT_FLAG,
+  WORK_TOOL_NAMES,
+  workStoreFor,
+  type WorkId,
+  type WorkItem,
+} from '@topos/plugin-work';
 
 import {
   memberFrameOf,
@@ -51,7 +57,12 @@ import {
   type MemberExecutionRuntime,
   type MemberTerminalStatus,
 } from './protocol/member-frames.js';
-import { SUBAGENT_CONFIG_KEY, SUBAGENT_TOOL_NAMES } from '@topos/plugin-subagent';
+import {
+  SUBAGENT_CONFIG_KEY,
+  SUBAGENT_ASK_PROMPT_FLAG,
+  SUBAGENT_PROMPT_FLAG,
+  SUBAGENT_TOOL_NAMES,
+} from '@topos/plugin-subagent';
 
 import { TEAM_ADMIN_TOOL_NAMES } from './admin-tools.js';
 import { sameTeamWorkAttempt } from './work-attempt.js';
@@ -335,7 +346,10 @@ async function entryOf(
     // **叠好的那一份**，由装配点交下来（见 `MemberStarterOptions.experts`）：
     // 工作区那一层不含插件与专家包贡献的成员，而团队的成员表正是从那里来的。
     source: options.experts,
-    knownToolNames: (options.inheritedTools ?? base.tools ?? []).map((tool) => tool.name),
+    knownToolNames: [
+      ...(options.inheritedTools ?? base.tools ?? []).map((tool) => tool.name),
+      ...MEMBER_BANNED_TOOL_NAMES,
+    ],
   });
   return { delegate: undefined, expert };
 }
@@ -360,6 +374,17 @@ async function executionFor(
  * 而那是他除团章与任务说明之外唯一查得到的东西（`prompts/35-team.md`）。
  */
 const MEMBER_ALWAYS_TOOL_NAMES: readonly string[] = TEAM_TOOL_NAMES;
+
+/**
+ * 成员**无论白名单怎么写都拿不到**的名字：子代理三件套与管理面三件套（理由见
+ * `memberAgentConfig` 里 `banned` 那一段）。解析白名单时把它们算作"认得的名字"：一份
+ * 写了 `team_start` 的专家配置（管理面在没有团队的那一轮确实造得出来）在这里被剔掉，
+ * 而不是因为团长手上没有这件工具就整个起不来。
+ */
+const MEMBER_BANNED_TOOL_NAMES: readonly string[] = [
+  ...SUBAGENT_TOOL_NAMES,
+  ...TEAM_ADMIN_TOOL_NAMES,
+];
 
 /**
  * 成员的 agent 配置：**由成员条目与它的专家决定的那几件事逐条覆盖基础配置**。
@@ -404,7 +429,7 @@ export function memberAgentConfig(
    * `team_start` 的专家、把它写进成员表"是一条完整的绕行路。实测的成员工具表是
    * `Read,team_start,team_create,expert_create,blackboard_write,blackboard_read`。
    */
-  const banned = new Set<string>([...SUBAGENT_TOOL_NAMES, ...TEAM_ADMIN_TOOL_NAMES]);
+  const banned = new Set<string>(MEMBER_BANNED_TOOL_NAMES);
   const allowed = [
     ...expert.toolNames,
     ...MEMBER_ALWAYS_TOOL_NAMES.filter((name) => !expert.toolNames.includes(name)),
@@ -461,11 +486,29 @@ export function memberAgentConfig(
     /*
      * 宿主在团长装配时已经把提示词标志算进 `promptContext`，`...base` 会把那份结果原样
      * 带下来。只换 `extensions` 不够：成员仍会按团长标志渲染 `68-team.md`。在身份换成
-     * member 的同一位置覆盖本包拥有的两枚互斥标志，其他插件的标志一字不动。
+     * member 的同一位置覆盖本包的标志，并把**工具表里没有的那两块**的节关掉：
+     *
+     *  - 子代理：`subagent_*` 在上面被剔掉了，而 `plugin.topos_plugin_subagent` 是插件在场
+     *    即真的合成标志——不覆盖，`66-subagent.md` 会照常教成员去派一件它没有的工具。
+     *  - 工作项：`50-work.md` / `51-approval.md` 点到的是整套 `work_*`，白名单只给了其中
+     *    几件时节里仍会教成员调它没有的那几件，所以只有白名单覆盖整套时才渲染
+     *    （`69-team-member.md` 也明说成员不管工作项）。
+     *
+     * 这两枚标志在派生配置里直接改是合法的：`agent-contributions.ts` 那道「只能给自己声明
+     * 的标志赋值」校验只拦运行贡献的 `materialize`，派生运行不经过它。
      */
     promptContext: {
       ...base.promptContext,
-      flags: { ...base.promptContext?.flags, ...teamPromptFlags({ extensions }) },
+      flags: {
+        ...base.promptContext?.flags,
+        ...teamPromptFlags({ extensions }),
+        [SUBAGENT_PROMPT_FLAG]: false,
+        // 成员不派子代理，派发前确认那一节也随之关掉。
+        [SUBAGENT_ASK_PROMPT_FLAG]: false,
+        [WORK_CATALOG_PROMPT_FLAG]:
+          base.promptContext?.flags?.[WORK_CATALOG_PROMPT_FLAG] === true &&
+          WORK_TOOL_NAMES.every((name) => allowed.includes(name)),
+      },
     },
     /*
      * **运行时可写根一律清掉。**
@@ -747,6 +790,7 @@ export function createMemberStarter(
               abortReasonOf(ticket.signal) ??
                 result.error?.message ??
                 terminalTextOf(status, result),
+              summary,
             );
           }
         } else {
@@ -776,6 +820,7 @@ export function createMemberStarter(
           if (status !== 'completed') {
             reason = memberFailureReason(
               abortReasonOf(ticket.signal) ?? '这一位在交回结论前被停止',
+              summary,
             );
           }
         }
@@ -838,14 +883,11 @@ function taskOf(item: WorkItem): string {
 }
 
 /**
- * 每条成员输入自带的来源凭据。系统提示词负责长期角色边界，这一句负责证明**眼前这条**
- * 已经走过工作项派发。两者不能互相替代：只修提示词，成员仍看不到任务来源；只加这一句，
- * 泄漏的主理人手册仍会诱导它寻找自己不该有的工具。
+ * 每条成员输入自带的来源凭据。系统提示词（`69-team-member.md`）负责长期角色边界，
+ * 这一句只证明**眼前这条**已经走过工作项派发——角色边界那几句不在这里重复一遍。
  */
 export const MEMBER_DISPATCH_NOTE =
-  '[系统] 这是一条已经由团队主理人通过工作项系统正式派发给你的任务。' +
-  '你是执行成员，不负责创建、查询、更新或再次派发工作项；没有团队调度工具是正常的，' +
-  '不代表派发失败。只需完成任务，并在最终回复中交回结果。';
+  '[系统] 这是团长经工作项正式派发给你的任务；完成后在最终回复中交回结论。';
 
 /**
  * 「前置的结论在黑板上哪个主题」这句话。**纯机器指令，只进模型请求。**
@@ -948,9 +990,8 @@ async function externalTextOf(
  * 与 {@link SUPERSEDED_NOTE} 同一条理由。
  */
 export const EXTERNAL_HANDBACK_NOTE =
-  '**你的最终回复就是交给团队的结论**，它会以你的名字记录下来。' +
-  '这次运行里没有本项目的任何协作工具（黑板、工作项、团队指令都不在你手上），不必去找。' +
-  '份量大的产出写成文件，回复里说清它落在哪个路径。';
+  '**你的最终回复就是交回的结论**，它会以你的名字记录下来，不需要调用任何工具提交。' +
+  '份量大的产出写成文件，回复里写明路径。';
 
 /**
  * 收尾这一刻，**这一项还归不归这位成员**。

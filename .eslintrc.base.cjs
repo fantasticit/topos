@@ -28,6 +28,15 @@ module.exports = {
   },
   overrides: [
     {
+      // 模型可见文本（`description:` / `toolFailure(` 回执）里禁止内部词。
+      // 只扫各包 `src/`：测试里的夹具与注释不进模型请求。词表住在
+      // tools/eslint-plugin-topos/internal-jargon-patterns.cjs（与装配矩阵用例共用）。
+      // 与 `topos/no-placeholder-domain` 同一档：error；各包 lint 脚本本就 --max-warnings=0。
+      files: ['src/**/*.ts', 'src/**/*.tsx'],
+      plugins: ['topos'],
+      rules: { 'topos/no-internal-jargon-in-model-text': 'error' },
+    },
+    {
       // React 组件：圈复杂度放宽到 30，单函数行数不限（JSX 模板）。
       // 注意：单文件 max-lines 仍作用于 .tsx —— 巨型组件正是要防的对象。
       files: ['**/*.tsx'],

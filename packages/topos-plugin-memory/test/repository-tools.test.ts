@@ -78,8 +78,8 @@ describe('记忆工具面', () => {
     const result = await search?.execute({ text: '共同关键词' }, {} as never);
 
     expect(result).toMatchObject({ ok: true });
-    expect(result?.output).toContain('(user/relevant) 共同关键词 用户内容');
-    expect(result?.output).toContain('(workspace/relevant) 共同关键词 工作区内容');
+    expect(result?.output).toContain('(user/relevant, 自己写入) 共同关键词 用户内容');
+    expect(result?.output).toContain('(workspace/relevant, 自己写入) 共同关键词 工作区内容');
   });
 
   it('检索隔离坏记录，返回健康命中并把损坏文档标识留在结果中', async () => {
@@ -365,5 +365,82 @@ describe('记忆工具面', () => {
     await expect(
       transient[3]?.execute({ id: 'memory-1', expectedRevision: 1 }, {} as never),
     ).resolves.toMatchObject({ ok: false, code: 'write-failed' });
+  });
+});
+
+/**
+ * **检索行必须让模型分得出「自己写入」与「用户维护」。**
+ *
+ * `memory_update` / `memory_remove` 对前者直接改、对后者只提交候选并要求 `reason`——
+ * 两条路入参不同，而模型判断走哪条路的唯一依据是检索结果那一行。从前那一行只有
+ * `(scope/recall)`，两种记录长得一模一样（审查记录 §5.11）。
+ */
+describe('检索结果行带来源', () => {
+  it('同样的作用域与召回策略，自己写入与用户维护两条记录的行不同', async () => {
+    const target = tools();
+    await target.repository.create({
+      id: 'mine',
+      scope: 'workspace',
+      text: '来源关键词 甲',
+      source: 'model',
+    });
+    await target.repository.create({
+      id: 'theirs',
+      scope: 'workspace',
+      text: '来源关键词 乙',
+      source: 'user',
+    });
+    const search = target.tools.find((tool) => tool.name === 'memory_search');
+
+    const result = await search?.execute({ text: '来源关键词' }, {} as never);
+
+    const lines = (result?.output ?? '').split('\n').filter((line) => line.startsWith('- ['));
+    const mine = lines.find((line) => line.includes('[mine@')) ?? '';
+    const theirs = lines.find((line) => line.includes('[theirs@')) ?? '';
+    expect(mine).not.toBe('');
+    expect(theirs).not.toBe('');
+    // 去掉标识与正文之后仍然不同：差别只能来自来源那一格。
+    const headOf = (line: string): string => line.slice(line.indexOf('('), line.indexOf(')') + 1);
+    expect(headOf(mine)).not.toBe(headOf(theirs));
+  });
+
+  /**
+   * `searchMemory` 一直如实返回 `truncated`，工具却把它丢了（审查记录 §5.12）：
+   * 模型拿到恰好 `limit` 条，不知道后面还有没有。
+   */
+  it('命中多于 limit 时在结果末尾说出还有更多，并点到 limit 这个入参', async () => {
+    const target = tools();
+    for (const index of [1, 2, 3]) {
+      await target.repository.create({
+        id: `hit-${String(index)}`,
+        scope: 'workspace',
+        text: `截断关键词 第${String(index)}条`,
+        source: 'model',
+      });
+    }
+    const search = target.tools.find((tool) => tool.name === 'memory_search');
+
+    const limited = await search?.execute({ text: '截断关键词', limit: 2 }, {} as never);
+    const whole = await search?.execute({ text: '截断关键词', limit: 3 }, {} as never);
+
+    const tailOf = (output: string | undefined): string => (output ?? '').split('\n').at(-1) ?? '';
+    expect(
+      (limited?.output ?? '').split('\n').filter((line) => line.startsWith('- [')).length,
+    ).toBe(2);
+    expect(tailOf(limited?.output)).toContain('limit');
+    expect(tailOf(whole?.output)).not.toContain('limit');
+  });
+
+  it('scope 与 reason 的参数说明说得出四个作用域各管什么、以及 reason 何时必填', () => {
+    const target = tools();
+    const write = target.tools.find((tool) => tool.name === 'memory_write');
+    const update = target.tools.find((tool) => tool.name === 'memory_update');
+    const scope = write?.inputSchema.properties?.scope as Record<string, unknown>;
+    const reason = update?.inputSchema.properties?.reason as Record<string, unknown>;
+
+    for (const name of ['user', 'workspace', 'session', 'run']) {
+      expect(String(scope.description)).toMatch(new RegExp(`${name}（`));
+    }
+    expect(String(reason.description)).toContain('必填');
   });
 });

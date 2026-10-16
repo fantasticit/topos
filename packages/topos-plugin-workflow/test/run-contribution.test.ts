@@ -68,5 +68,10 @@ describe('Workflow 运行贡献', () => {
       WorkflowToolExtensionOptions | undefined;
 
     expect((await config?.source.list())?.map((item) => item.name)).toEqual(['release']);
+    /*
+     * **同一次物化顺手把"登记了几份"报给提示词。** 60 节撤掉了"多半已经有人把步骤定好了"
+     * 这句猜测，改成报数；数从这里来，与 `subagent` 那一节的 `expertRoster` 同一形态。
+     */
+    expect(materialized.promptVars).toEqual({ workflowRoster: '1 份' });
   });
 });

@@ -138,6 +138,14 @@ export class SubprocessBudget {
   }
 }
 
+/**
+ * 并发子进程打满时替工具返回的那条结果。
+ *
+ * 码仍是 `invalid-input`：码表里只有 `invalid-call` 这一类同时满足「不终止运行」与
+ * 「不计失败预算」（`assets-locks.test.ts` 钉着这两条），而那一类的每个码都在说参数；
+ * `timeout` 那一档虽说「可重试」，却会计进重试预算、并被诊断归成超时。没有一个现成的码
+ * 说得出「没执行、与参数无关、等一等再来」，所以这句话由 `output` 自己说清。
+ */
 export function quotaToolResult(): {
   readonly ok: false;
   readonly code: 'invalid-input';
@@ -146,7 +154,7 @@ export function quotaToolResult(): {
   return {
     ok: false,
     code: 'invalid-input',
-    output: '子进程预算已满，本次调用未执行；模型可稍后重试。',
+    output: '并发子进程数已到上限，本次调用未执行。等已有调用结束后重试，参数不需要改。',
   };
 }
 

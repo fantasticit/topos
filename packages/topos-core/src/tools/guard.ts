@@ -71,26 +71,14 @@ export function allowsWrite(mode: SandboxMode): boolean {
  * 读到"别再试了"、在另一条路上读到一句可以理解成"路径不对"的话，于是它换一条路
  * 继续试——那正是实测事故的形状（只读子代理换了十几种写法去写同一个文件）。
  */
-const READ_ONLY_ADVICE = [
-  '只读是这次运行的固定属性，不是这条路径、也不是这个工具的毛病：',
-  '换一个路径、换成 scope=runtime、换一个写入类工具、换一门语言的文件 API，',
-  '结果完全一样，别再重试。',
-  /*
-   * **这一句是必须的，而且它此前是假话。**
-   *
-   * 只读的运行仍然可能有交付落点（`extraWritableRoots`，见 `writableRootsFor`）——
-   * 团队成员与子代理就是这么装的：改不了工作区里已有的东西，但交得出自己的产出。
-   * 上面那句"换一个写入类工具结果完全一样"对**改文件**成立、对**交付**不成立，
-   * 而少了这一句，模型读完只会得出"这一轮什么都产出不了"，把长报告塞进回答里——
-   * 那正是这段话本该防住的那种浪费。
-   *
-   * 判据交给模型自己看得到的工具表，不在这里断言它有没有：这个函数拿不到工具面，
-   * 而"猜一个然后说得斩钉截铁"正是 `allowsWrite` 上面那段警告的形状。
-   */
-  '要交付的是你自己的产出（报告、文档、表格）而不是改某个已有文件时，',
-  '看一眼工具表里有没有交付类的工具——那类工具有自己的落点，不受这一条限制。',
-  '确实需要改文件的话，请让用户把本次运行的沙箱模式放到 workspace-write。',
-].join('');
+/*
+ * **交付那一半刻意不在这里说。** 只读的运行仍可能有交付落点（`extraWritableRoots`），
+ * 但这个函数拿不到工具面，判不出这次有没有交付类工具；那句话由产物插件自己
+ * 带 `when: readOnly` 的提示词节承担（文本的条件与事实同条件）。这里只说它管得住的事。
+ */
+const READ_ONLY_ADVICE =
+  '本次运行是只读的：Write / Edit 与 shell 写入都会被拒，换路径或换写法无效，别再重试。' +
+  '要改既有文件，请让用户把本次运行改为可写模式。';
 
 /**
  * 命令类工具那条路的只读拒绝理由（`tools/bash.ts` 用）。
@@ -100,7 +88,7 @@ const READ_ONLY_ADVICE = [
  * 命令意图的风险分类必然被绕过，本包没有、将来也不该有（`topos-sandbox` D1）。
  */
 export function readOnlyDenialMessage(mode: SandboxMode, backend: string): string {
-  return `沙箱（后端 ${backend}）拦下了这条命令的某个动作，而本次运行的模式是 ${mode}（只读）。${READ_ONLY_ADVICE}`;
+  return `沙箱（后端 ${backend}）拦下了这条命令的某个动作，本次运行的模式是 ${mode}（只读）。${READ_ONLY_ADVICE}`;
 }
 
 /**
@@ -163,7 +151,7 @@ export function guardWriteMode(
   }
   return toolFailure(
     'read-only-mode',
-    `本次运行的沙箱模式是 ${policy.mode}（只读），${toolName} 已拒绝，盘上一个字节都没动。${READ_ONLY_ADVICE}`,
+    `沙箱模式是 ${policy.mode}（只读），${toolName} 已拒绝，盘上一个字节都没动。${READ_ONLY_ADVICE}`,
   );
 }
 
@@ -251,19 +239,10 @@ export function guardReadPath(context: ToolContext, requested: unknown): PathGua
     result: toolFailure(
       'invalid-input',
       /*
-       * **只说这道闸真的管得住的那些路。** 此前这里写的是「换个写法、换个工具都
-       * 一样」——那句话是错的，而且错得能被直接利用：`Grep` 的入参是查找根、命令是
-       * `grep -r`，换个工具当场就不一样了（实测把 `config.json` 的正文原样带了回来）。
-       * 那条通道已经补上（`credentialPathsOf` + 逐行剔除），但 `Bash` 那条路仍然
-       * `cat` 得到，**工具面拦不住它**，所以话不能再说成全称。
-       *
-       * 不在这句话里点出 `Bash` 那条路：如实是"只说真的"，不是"把绕过去的门牌号
-       * 念给它听"。那条口子记在 `topos-sandbox-consent` 的已知口子里，给人看。
+       * 只写事实与下一步。`Bash` 那条路 `cat` 得到而工具面拦不住，所以不说「任何工具
+       * 都读不到」这种全称；那条口子记在 `topos-sandbox-consent` 的已知口子里，给人看。
        */
-      `${credential}沙箱档位放开的是这台机器的读写，不是运行时自己的凭证——` +
-        '完全访问档下同样拒，换个路径写法、换成 Glob / Grep 也一样，' +
-        '这几条路共用同一份清单。需要那把密钥的话，' +
-        '请让用户自己把它配到相应的地方去，别让模型经手。',
+      `${credential}这是凭证文件，任何沙箱模式下都读不到。需要其中的密钥请让用户自行配置。`,
     ),
   };
 }
@@ -355,9 +334,8 @@ export function guardConfinedReadPath(context: ToolContext, requested: unknown):
     result: toolFailure(
       'path-outside-workspace',
       `路径 ${String(requested)} 解析后不在工作区 ${context.policy.workspaceRoot} 之内` +
-        `（沙箱模式 ${context.policy.mode}），已拒绝，进程一次都没起。` +
-        '这条路不穿沙箱，工具面就是它唯一的边界，换个写法绕不过去。' +
-        '确实要够到工作区之外的话，请让用户把本次运行的沙箱模式放到完全访问。',
+        `（沙箱模式 ${context.policy.mode}），已拒绝。` +
+        '要查工作区之外，请让用户把本次运行的沙箱模式改为完全访问。',
     ),
   };
 }
@@ -438,9 +416,7 @@ export function guardWritePath(context: ToolContext, requested: unknown): PathGu
          * "换个写法没用"这种承诺——那句承诺今天在不受限档下是假的，而一条被模型验伪
          * 过的规则，比没有规则更糟。
          */
-        `${critical}沙箱模式放开的是工作区之外的读写，不是运行时自己那几个必需的落点。` +
-          '这里的改动只能由用户本人在运行时之外去做，不是这次任务的一部分；' +
-          '你要放的东西如果是任务产出，请落在工作区里。',
+        `${critical}这里的改动只能由用户本人去做；任务产出请落在工作区里。`,
       ),
     };
   }
@@ -475,7 +451,7 @@ export function guardWritePath(context: ToolContext, requested: unknown): PathGu
     result: toolFailure(
       'path-outside-workspace',
       `路径 ${requested} 解析后不在本次运行的可写范围内（沙箱模式 ${context.policy.mode}），已拒绝。` +
-        `${where}要写别处，得由用户把沙箱模式放到完全访问——换个写法绕不过去。`,
+        `${where}要写别处，请让用户把沙箱模式改为完全访问。`,
     ),
   };
 }
@@ -549,7 +525,7 @@ export function guardReadablePath(
       kind: 'rejected',
       result: toolFailure(
         'invalid-input',
-        '本部署没有开放任何只读的运行时目录，这条路上读不到东西。工作区内的文件请照常读。',
+        '没有开放任何只读的运行时目录，scope=runtime 这条路读不到东西。工作区内的文件请照常读。',
       ),
     };
   }
@@ -576,8 +552,7 @@ export function guardReadablePath(
     kind: 'rejected',
     result: toolFailure(
       'invalid-input',
-      `路径 ${requested} 不在开放的只读目录之内，已拒绝。开放的是：${roots.join('、')}。` +
-        '这条路只读，且只到这几个目录为止——运行时自身的配置与密钥不在其中。',
+      `路径 ${requested} 不在开放的只读目录之内，已拒绝。开放的是：${roots.join('、')}。`,
     ),
   };
 }
@@ -717,7 +692,7 @@ export function guardRuntimeWritePath(
       kind: 'rejected',
       result: toolFailure(
         'invalid-input',
-        '本部署没有开放任何可写的运行时目录，这条路上写不了东西。工作区内的文件请照常写。',
+        '没有开放任何可写的运行时目录，scope=runtime 这条路写不了东西。工作区内的文件请照常写。',
       ),
     };
   }
@@ -736,8 +711,7 @@ export function guardRuntimeWritePath(
     result: toolFailure(
       'invalid-input',
       `${reason ?? `路径 ${requested} 不在开放的可写目录之内，已拒绝。`}` +
-        `这条路只写得进这几个目录：${access.roots.join('、')}。` +
-        '运行时自身的可执行文件、插件、会话日志与配置都不在其中，别再换个写法重试。',
+        `scope=runtime 只写得进这几个目录：${access.roots.join('、')}。`,
     ),
   };
 }
@@ -775,10 +749,8 @@ export function checkEnforcement(
   }
   return toolFailure(
     'enforcement-insufficient',
-    `后端 ${confined.backend} 报告的执行完整性为 ${confined.enforcement}，` +
-      `而本次调用要求 ${required}：该执行已被拒绝，进程未启动。` +
-      'partial 表示当前后端或内核 ABI 只能管住所承诺效果的一个子集，' +
-      '把它当作 full 使用，边界就只是「多数情况成立」。',
+    `后端 ${confined.backend} 报告的执行完整性为 ${confined.enforcement}，而本次调用要求 ${required}：` +
+      '命令未启动。这是部署配置问题，重试无效，请告知用户。',
   );
 }
 

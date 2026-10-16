@@ -79,7 +79,8 @@ async function auditBefore(
         {
           decision: 'rejected',
           cause: 'send-failed',
-          reason: '执行前安全审计写入失败，该操作已拒绝执行。请检查安全中心的存储诊断。',
+          reason:
+            '本次操作未执行：执行前安全审计写入失败。重试无效，请告知用户检查安全中心的存储诊断。',
         },
         violation,
         policy,
@@ -108,7 +109,8 @@ async function finishOutcome(
         decision: 'rejected',
         cause: 'send-failed',
         decisionSource: 'audit-failure',
-        reason: '执行前安全审计的裁决记录写入失败，该操作已拒绝执行；请求记录保留为结果未知。',
+        reason:
+          '本次操作未执行：执行前安全审计的裁决记录写入失败。重试无效，请告知用户检查安全中心的存储诊断。',
       };
     }
   }
@@ -142,7 +144,7 @@ async function publishSelection(
       actualScope: 'call',
       grantedMatcher: undefined,
       matchedRuleId: undefined,
-      reason: '审批规则发布失败，本次操作未执行。请检查安全存储后重试，或重新选择允许一次。',
+      reason: '本次操作未执行：审批规则发布失败。重试无效，请告知用户检查安全存储后重新审批。',
     };
     // 追加更正事实，不覆盖先前的人工裁决；执行从未获得放行。
     if (rejected.auditId !== undefined && audit !== undefined) {
@@ -280,7 +282,7 @@ async function selectedAnswer(
       verdict: {
         decision: 'rejected',
         cause: 'persistence-failed',
-        reason: '审批规则保存失败，本次操作未执行。请检查安全存储后重试，或重新选择允许一次。',
+        reason: '本次操作未执行：审批规则保存失败。重试无效，请告知用户检查安全存储后重新审批。',
       },
     };
   }

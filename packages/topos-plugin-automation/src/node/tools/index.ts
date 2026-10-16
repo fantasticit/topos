@@ -62,6 +62,17 @@ export const AUTOMATION_TOOL_NAMES = [
   'automation_delete',
 ] as const;
 
+/**
+ * 候选清单里的一个工作区。**名称与标识都要**：名称给模型转述给用户（用户在界面上看到
+ * 的是名称），标识填进 `workspaceId`。只给标识的话，模型会拿着内部标识去问用户
+ * "要 ws-1 还是 ws-2"。
+ */
+export interface AutomationWorkspaceCandidate {
+  readonly id: string;
+  /** 给人看的名字。本次运行所在的那一个只知道标识，这一格可以缺席。 */
+  readonly name?: string | undefined;
+}
+
 export interface AutomationToolsOptions {
   /** 任务的落点。**由组合根造好传进来**（`automationStoreFor`），本模块不具体化接缝。 */
   readonly store: AutomationStore;
@@ -71,7 +82,7 @@ export interface AutomationToolsOptions {
    * 这台机器上登记过的工作区。**缺席不等于"一个都没有"**：调用方没接这条线时，
    * 这一格答不出来，回执里就不许出现一份看着完整的候选清单（见 {@link WorkspaceChoices}）。
    */
-  readonly knownWorkspaces?: (() => Promise<readonly string[]>) | undefined;
+  readonly knownWorkspaces?: (() => Promise<readonly AutomationWorkspaceCandidate[]>) | undefined;
   /** 问一次后台服务。**缺席是正常形态**，那时 `resolveSchedulerStatus` 给出明确的降级。 */
   readonly scheduler?: AutomationSchedulerProbe | undefined;
   /** 墙钟。注入是为了让相位锚点与"下一次什么时候跑"可测。 */
@@ -229,7 +240,7 @@ interface WorkspaceChoices {
    * "没人问过"。三者长得一样，但下一步截然不同——前者该请用户去建一个，后两者该
    * 请用户报出标识。**"没人接线"照样不许拿来断言用户的机器上有什么。**
    */
-  readonly listed?: readonly string[] | undefined;
+  readonly listed?: readonly AutomationWorkspaceCandidate[] | undefined;
 }
 
 /**
@@ -250,36 +261,53 @@ async function workspaceChoicesOf(options: AutomationToolsOptions): Promise<Work
   }
 }
 
-const MISSING_WORKSPACE_WHY =
-  '必须给出 workspaceId：没有工作区的定时任务存得进去，但每次到点都会在执行那一层失败，' +
-  '而那一层离用户最远，他只会看到一条什么都没发生的任务。';
+const MISSING_WORKSPACE_WHY = '必须给出 workspaceId。';
 
 /** 读不到登记时那半句。**只说得出本次这一个，就不许把它写成一份清单。** */
 function unlistedTextOf(current: string | undefined): string {
   const known =
     current === undefined ? '' : `目前只知道本次运行在「${current}」里，它未必是用户要的那一个。`;
-  return `当前读不到这台机器上已登记的工作区清单。${known}请向用户确认要用哪一个工作区标识，再重试。`;
+  return `当前读不到已登记的工作区清单。${known}请向用户确认要用哪一个工作区，再重试。`;
+}
+
+/** 一个候选在清单里的写法：「名称（id）」；没有名称的只写 id。 */
+function candidateTextOf(candidate: AutomationWorkspaceCandidate): string {
+  return candidate.name === undefined || candidate.name.trim() === ''
+    ? candidate.id
+    : `${candidate.name}（${candidate.id}）`;
+}
+
+/** 候选去重**按 id**：本次这一个与登记里的同一条只列一次，列的是带名称的那一份。 */
+function candidatesOf(choices: WorkspaceChoices): readonly AutomationWorkspaceCandidate[] {
+  const byId = new Map<string, AutomationWorkspaceCandidate>();
+  for (const one of choices.listed ?? []) {
+    byId.set(one.id, one);
+  }
+  if (choices.current !== undefined && !byId.has(choices.current)) {
+    byId.set(choices.current, { id: choices.current });
+  }
+  const current = choices.current === undefined ? undefined : byId.get(choices.current);
+  const rest = [...byId.values()].filter((one) => one.id !== choices.current);
+  return current === undefined ? rest : [current, ...rest];
 }
 
 function missingWorkspaceTextOf(choices: WorkspaceChoices): string {
   if (choices.listed === undefined) {
     return `${MISSING_WORKSPACE_WHY}${unlistedTextOf(choices.current)}`;
   }
-  const all = [
-    ...new Set([...(choices.current === undefined ? [] : [choices.current]), ...choices.listed]),
-  ];
+  const all = candidatesOf(choices);
   const next =
     all.length === 0
-      ? '这台机器上还没有登记任何工作区，请先请用户建立或指定一个，再重试。'
-      : `可选的工作区：${all.join('、')}。不确定用哪一个就先问用户，不要随便挑一个。`;
+      ? '当前还没有登记任何工作区，请用户先建立或指定一个，再重试。'
+      : `可选的工作区：${all.map(candidateTextOf).join('、')}。` +
+        '对用户说名称，参数里填括号中的 id；不确定用哪一个就先问用户，不要自己挑。';
   return `${MISSING_WORKSPACE_WHY}${next}`;
 }
 
 function duplicateTextOf(taskId: string): string {
   return (
-    `已经有一条标识为「${taskId}」的定时任务，本次没有创建任何东西——重名不会覆盖。` +
-    '覆盖掉的可能是用户还在用的那一条，而没有任何一处会说。' +
-    '请换一个标识重试；如果要改的正是那一条，请改用 automation_update。'
+    `已有标识为「${taskId}」的定时任务，本次未创建。` +
+    '换一个标识，或用 automation_update 修改那一条。'
   );
 }
 
@@ -443,11 +471,9 @@ function createTool(deps: ToolDeps): Tool {
     name: 'automation_create',
     uiPresentation: { title: '新建定时任务', tone: 'rose', icon: 'hourglass' },
     description:
-      '新建一条定时任务：到点时由本机的后台服务发起一次无人值守的运行，' +
-      '用 prompt 那一格作为全部指令。' +
-      '触发时间只有 calendar / interval / once 三种形态，没有 cron 表达式那一格。' +
-      'workspaceId 必填；enabled 不显式给就是停用，一次都不会执行。' +
-      '回执里带着后台服务此刻的状态与执行时机的边界，建完请把它们转告用户。',
+      '新建一条定时任务：到点时由后台服务发起一次无人值守的运行，prompt 是它的全部指令。' +
+      '触发时间是 calendar / interval / once 三选一，不接受 cron 表达式。' +
+      'workspaceId 必填；enabled 不给即停用。回执里带着后台服务此刻的状态，建完转告用户。',
     inputSchema: AUTOMATION_CREATE_SCHEMA,
     async execute(input: unknown): Promise<ToolResult> {
       const raw = stringField(input, 'taskId');
@@ -496,9 +522,9 @@ function listTool(deps: ToolDeps): Tool {
     name: 'automation_list',
     uiPresentation: { title: '查看定时任务', tone: 'rose', icon: 'list-checks' },
     description:
-      '列出当前用户的全部定时任务：标识、名称、是否已启用、触发形态与下一次触发的时刻，' +
-      '外加后台服务此刻的状态。读不回来的任务文档也会报出来：份数照实报，明细只列前几份。' +
-      `一次最多列 ${AUTOMATION_LIST_PAGE_SIZE} 条，超出的部分用 offset 继续往下取。`,
+      `分页列出当前用户的定时任务（每页 ${AUTOMATION_LIST_PAGE_SIZE} 条，用 offset 翻页）：` +
+      '标识、名称、启用与否、触发形态与下一次触发的时刻，外加后台服务此刻的状态。' +
+      `读不回来的任务文档份数照实报，明细最多列 ${AUTOMATION_FAILURE_DETAIL_LIMIT} 份。`,
     inputSchema: AUTOMATION_LIST_SCHEMA,
     async execute(input: unknown): Promise<ToolResult> {
       try {
@@ -532,8 +558,9 @@ function updateTool(deps: ToolDeps): Tool {
     name: 'automation_update',
     uiPresentation: { title: '修改定时任务', tone: 'rose', icon: 'square-pen' },
     description:
-      '改一条已有定时任务的某几格：没给的那一格保持原样，给了 null 的那一格被清空。' +
-      '启用与停用也走它（enabled）。换触发形态时整格替换，新的那一格照样过同一套校验。',
+      '修改一条已有定时任务的某几格，没给的格保持原样。' +
+      'summon / modelProfileId / effectiveRange 给 null 即清空，其余格不接受 null。' +
+      '启用与停用也走它（enabled）。trigger 整格替换。',
     inputSchema: AUTOMATION_UPDATE_SCHEMA,
     async execute(input: unknown): Promise<ToolResult> {
       const raw = stringField(input, 'taskId');
@@ -685,7 +712,7 @@ export function automationToolExtension(options?: AutomationToolExtensionOptions
       knownWorkspaces: async () =>
         (await readSystemConfig(workspace.process.docs)).workspaces
           .filter((entry) => entry.owner === undefined || entry.owner === workspace.userId)
-          .map((entry) => entry.id),
+          .map((entry) => ({ id: entry.id, name: entry.name })),
     });
   };
 }

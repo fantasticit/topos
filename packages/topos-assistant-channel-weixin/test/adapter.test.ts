@@ -92,6 +92,51 @@ it('下载微信图片写入宿主媒体库，并把附件随消息交给运行�
   });
 });
 
+it('附件下载失败时正文留空，另以系统说明字段标注，不把提示当成对方说的话', async () => {
+  const put = vi.fn();
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.includes('getupdates')) {
+      return new Response(
+        JSON.stringify({
+          ret: 0,
+          msgs: [
+            {
+              message_id: 6,
+              from_user_id: 'u1',
+              message_type: 1,
+              item_list: [
+                {
+                  type: 2,
+                  image_item: {
+                    media: { full_url: 'https://novac2c.cdn.weixin.qq.com/c2c/download?id=2' },
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      );
+    }
+    return new Response('gone', { status: 500 });
+  });
+  const adapter = createWeixinAdapter(fetcher as typeof fetch, {
+    media: { put, get: vi.fn() },
+  });
+
+  const batch = await adapter.receive(
+    { token: 'token', baseUrl: 'https://ilinkai.weixin.qq.com' },
+    '',
+    new AbortController().signal,
+  );
+
+  expect(put).not.toHaveBeenCalled();
+  expect(batch.messages).toHaveLength(1);
+  expect(batch.messages[0]).toMatchObject({ id: '6', text: '' });
+  expect(batch.messages[0]?.attachments).toBeUndefined();
+  expect(typeof batch.messages[0]?.systemNote).toBe('string');
+  expect(batch.messages[0]?.systemNote?.length ?? 0).toBeGreaterThan(0);
+});
+
 it('加密上传图片后与说明文字一起发送', async () => {
   const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
   const pdf = Uint8Array.from([0x25, 0x50, 0x44, 0x46]);

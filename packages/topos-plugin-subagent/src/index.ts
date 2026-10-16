@@ -31,7 +31,7 @@
  *  1. `extensions: { [SUBAGENT_CONFIG_KEY]: { experts, lifecycleId, newId, … } }`；
  *  2. `agentExtensions: [subagentAgentExtension()]` —— 不给即三个工具一个都不装；
  *  3. `promptDirs` 加上 `subagentPromptDir()`、`promptContext.flags` 并进
- *     `subagentPromptFlags(config)`。
+ *     `subagentPromptFlags(config)`（两个标志：装没装、派发前问不问用户）。
  *
  * 另外还要给 `@topos/plugin-work` 的执行体注册表登记一条 `SUBAGENT_ASSIGNEE_KIND`
  * 的执行体吗——**不要**。子代理的项由本包的账本**直接建成 `in_progress`**，那一刻它
@@ -123,6 +123,7 @@ export {
 export { SUBAGENT_CARD_EVENT, SUBAGENT_DISPATCH_METRIC, SUBAGENT_TOOL_CARD_EVENT } from './wire.js';
 
 export {
+  SUBAGENT_ASK_PROMPT_FLAG,
   SUBAGENT_CONFIG_KEY,
   SUBAGENT_PLUGIN_ID,
   SUBAGENT_PROMPT_ID,

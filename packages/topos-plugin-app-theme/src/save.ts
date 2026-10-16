@@ -126,7 +126,7 @@ const SCHEMA = {
       type: 'object',
       description:
         '壁纸构图与叠加，只在给了 hero 时有意义。focusX / focusY 是主体在这张图上的位置（0 到 1，' +
-        '不给即正中，也就是今天的行为）：窗口被拉窄时先裁的是离焦点远的那一边。' +
+        '不给即正中）：窗口被拉窄时先裁的是离焦点远的那一边。' +
         `safeArea 写 ${SAFE_AREAS.join(' 或 ')}，left 把焦点让到侧栏右边那一块里。` +
         'maskColor（#RRGGBB，不带透明度）与 maskOpacity（0 到 1）是压在壁纸上那一层：' +
         '浅色图配深色遮罩，深色图配浅色遮罩，压得越实壁纸越淡、正文越清晰。' +

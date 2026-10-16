@@ -63,11 +63,8 @@ import type { WorkspaceScope } from './workspace.js';
  * 而不是再加一条。
  */
 const CRITICAL_DIRS: ReadonlyArray<readonly [readonly string[], string]> = [
-  [
-    ['bin'],
-    '这里是运行时捆绑的 Node 入口（sidecar 可执行文件的别名）。删了它，受限进程里一条命令都跑不起来。',
-  ],
-  [['plugins'], '这里是已安装插件的包树与可执行文件。删了它，装过的插件全部失效。'],
+  [['bin'], '这里是运行时捆绑的 Node 入口，删了它一条命令都跑不起来。'],
+  [['plugins'], '这里是已安装插件的包树与可执行文件，删了它装过的插件全部失效。'],
   /*
    * **这一条挡的是「模型改自己的系统提示词」。**
    *
@@ -82,12 +79,7 @@ const CRITICAL_DIRS: ReadonlyArray<readonly [readonly string[], string]> = [
    * 「插件的节落到 order 40 之前」，而插件至少要过授信闸；这条一句重定向就够。
    * 只堵一侧等于没堵。
    */
-  [
-    ['desktop', 'prompts'],
-    '这里是**运行时装配的提示词目录**。它可写就等于模型改得动自己的系统提示词，' +
-      '而那些节能排到安全约束之前。**只挡这一层**：同在 `desktop/` 下的 `themes/` ' +
-      '是刻意开放给模型写的（存主题那件工具就落在那儿）。',
-  ],
+  [['desktop', 'prompts'], '这是运行时的提示词目录，不可写。'],
   /*
    * **这一条同时是「模型改不到自己那份预先批准」的落脚点**。
    *
@@ -106,11 +98,7 @@ const CRITICAL_DIRS: ReadonlyArray<readonly [readonly string[], string]> = [
    * 的，也没法靠调整顺序绕开。因此这条理由**必须把那些定义也说进去**，否则读到拒绝的
    * 人会以为只是碰了会话日志。
    */
-  [
-    ['users'],
-    '这里是会话日志、资料库、工作项与自动化任务的定义——审计链的根，也是那些任务被授予的权限的存放处。' +
-      '它可写就等于历史可以被改、无人值守时的授权范围可以被自己改宽，而改过之后没有任何地方看得出来。',
-  ],
+  [['users'], '这里是会话日志、资料库、工作项与自动化任务定义的存放处，不可写。'],
 ];
 
 /**
@@ -122,9 +110,9 @@ const CRITICAL_DIRS: ReadonlyArray<readonly [readonly string[], string]> = [
  * 挑深了，两份保护里只剩下一份表达得出来。
  */
 const CRITICAL_FILES: ReadonlyArray<readonly [string, string]> = [
-  ['secrets.json', '这是宿主保存的服务凭据，修改会替换已授权身份。'],
-  ['home.json', '这是引导文件，写着数据根在哪。写歪一个字，下次启动打开的就是另一棵树。'],
-  ['config.json', '这是系统配置，里面是明文密钥。'],
+  ['secrets.json', '这是已授权服务的凭据文件，不可写。'],
+  ['home.json', '这是写着数据根位置的引导文件，不可写。'],
+  ['config.json', '这是含明文密钥的系统配置，不可写。'],
   /*
    * **这一条挡的是「模型把壳骗到别人的进程上」**。
    *
@@ -135,11 +123,7 @@ const CRITICAL_FILES: ReadonlyArray<readonly [string, string]> = [
    * **它同时在 {@link CREDENTIAL_FILES} 里，那不是重复**：那一份管读（读到令牌 = 拿到
    * 整个控制面），本条管写（改掉地址 = 把令牌送出去）。两件事，两个后果，缺一边都有洞。
    */
-  [
-    'daemon.json',
-    '这是后台服务的连接凭据，写着控制面在哪个端口、用哪把令牌。改掉里面的地址，' +
-      '下一次连接就把令牌交给了别的进程，而界面上看不出任何异样。',
-  ],
+  ['daemon.json', '这是后台服务的连接凭据，不可写。'],
 ];
 
 /**
@@ -155,13 +139,10 @@ const CRITICAL_FILES: ReadonlyArray<readonly [string, string]> = [
  * 加一条之前先问：这个文件里真的有明文凭证吗？答不上来就不该进这张表。
  */
 const CREDENTIAL_FILES: ReadonlyArray<readonly [readonly string[], string]> = [
-  [['secrets.json'], '宿主服务的访问令牌与授权上下文保存在这里。'],
-  [['config.json'], '模型渠道、配置与渠道级明文密钥（`models.channelSecrets`）就存在这份文档里。'],
-  [['config.damaged.json'], '这是上一份解析不了的系统配置的**原样存档**，里面是同一批明文密钥。'],
-  [
-    ['cli', 'config.json'],
-    '命令行的旧配置，`model.apiKey` 明文存在里面，至今仍被当作兜底来源读取。',
-  ],
+  [['secrets.json'], '这是已授权服务的访问令牌，不可读。'],
+  [['config.json'], '这是含渠道级明文密钥的系统配置，不可读。'],
+  [['config.damaged.json'], '这是上一份系统配置的存档，内含同一批明文密钥，不可读。'],
+  [['cli', 'config.json'], '这是含明文密钥的命令行配置，不可读。'],
   /*
    * **这一条与上面三条不是一类东西：它泄漏的不是密钥，是整个控制面。**
    *
@@ -179,11 +160,7 @@ const CREDENTIAL_FILES: ReadonlyArray<readonly [readonly string[], string]> = [
    * 拦不住它（与 `config.json` 同一个已知口子）。真正的解法是这份文件里那串东西
    * 不该是一把长期有效的凭证，记在已知口子里，不假装它不存在。
    */
-  [
-    ['daemon.json'],
-    '这是后台服务的控制面令牌。拿到它就等于拿到控制面的全部权限——' +
-      '提交任意提示词、改模型端点、给内核级插件授信、接管会话、关停进程。',
-  ],
+  [['daemon.json'], '这是后台服务的连接凭据，不可读。'],
 ];
 
 /**

@@ -18,7 +18,7 @@
  * 这里把团队节里**每一个下划线记号**绑到真的工具名 / 状态词 / 入参名上，
  * 任一边先改都会红。
  */
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -35,7 +35,7 @@ import {
 } from '@/runtime';
 import { assemblePrompt, loadPromptSections } from '@core/prompt';
 import { createNodePromptFileSystem } from '@core/node/prompt-fs';
-import { SUBAGENT_TOOL_NAMES } from '@topos/plugin-subagent';
+import { SUBAGENT_CONFIG_KEY, SUBAGENT_TOOL_NAMES } from '@topos/plugin-subagent';
 import { TEAM_TOOL_NAMES } from '@/tools';
 import { createWorkTools, WORK_TOOL_NAMES } from '@topos/plugin-work';
 import type { TeamConfig } from '@/types';
@@ -58,7 +58,11 @@ const BASE_VARS = {
   expertCatalog: '（无）',
 };
 
-async function assembleWith(team: TeamConfig | undefined) {
+/**
+ * `subagent` 给真即这次运行同时配了子代理面——团长手上有 `subagent_start`，
+ * `68-team-subagent.md` 那一小节才装；缺省不配，与没装子代理插件的运行同形。
+ */
+async function assembleWith(team: TeamConfig | undefined, subagent = false) {
   /*
    * **两个目录都要读**：core 的 `prompts/` 与本包的 `prompts/`。团队那两节已经跟着
    * 本包走了（`68-team.md` / `64-team-admin.md`），只读 core 的话下面那些断言全都在
@@ -78,6 +82,7 @@ async function assembleWith(team: TeamConfig | undefined) {
           : {
               extensions: {
                 [TEAM_CONFIG_KEY]: { actor: { team: team.name, role: 'leader' }, config: team },
+                ...(subagent ? { [SUBAGENT_CONFIG_KEY]: {} } : {}),
               },
             },
       ),
@@ -117,10 +122,9 @@ describe('团队节里的派活规程', () => {
 
     expect(withTeam.text).toContain('@成员名');
     expect(withTeam.text).toContain('work_create');
-    expect(withTeam.text).toContain('至少创建并分发一个成员工作项');
     expect(withTeam.text).toContain('不得只把工作项指派给自己');
     expect(withTeam.text).toContain('第一批工具调用');
-    expect(withTeam.text).toContain('不得重新判断是否需要团队');
+    expect(withTeam.text).toContain('不要重新判断是否需要团队');
   });
 
   it('把匹配名册专家标识的稳定 mention 映射为成员工作项', async () => {
@@ -131,7 +135,6 @@ describe('团队节里的派活规程', () => {
     expect(withTeam.text).toContain('稳定专家标识');
     expect(withTeam.text).toContain('assignee');
     expect(withTeam.text).toContain('member');
-    expect(withTeam.text).toContain(SUBAGENT_TOOL_NAMES[0]);
   });
   it('这一节进了装配结果，且点到派活要用的那两个工具', async () => {
     const withTeam = await assembleWith(CONFIG);
@@ -199,10 +202,21 @@ describe('团队节里的派活规程', () => {
    * **召集了团队就不要再用子代理做团队该做的事**：子代理看不到黑板，结论回不到团里。
    * 这句禁令要指名道姓——只说"别绕开团队"，模型下一步照样调那个工具。
    */
-  it('点名 subagent_start，把「团队的活别走子代理」说死', async () => {
-    const withTeam = await assembleWith(CONFIG);
+  /**
+   * **提示词里出现的工具名必须在工具表里。** `subagent_start` 只在这次运行配了子代理面时
+   * 才在团长手上，那句「团队的活别走子代理」就只在那时出现；没配时整份文本一个
+   * `subagent_` 都不许有——否则模型会去找一件不存在的工具。
+   */
+  it('配了子代理面才点名 subagent_start，没配时一个子代理工具名都不出现', async () => {
+    const withSubagent = await assembleWith(CONFIG, true);
+    const without = await assembleWith(CONFIG, false);
 
-    expect(withTeam.text).toContain(SUBAGENT_TOOL_NAMES[0]);
+    expect(withSubagent.text).toContain(SUBAGENT_TOOL_NAMES[0]);
+    expect(withSubagent.sections.map((section) => section.id)).toContain('team-subagent');
+    expect(without.sections.map((section) => section.id)).not.toContain('team-subagent');
+    for (const name of SUBAGENT_TOOL_NAMES) {
+      expect(without.text).not.toContain(name);
+    }
   });
 
   /**
@@ -247,7 +261,10 @@ describe('团队节里的派活规程', () => {
    * 而模型对着那句话空转推理了整整一轮。
    */
   it('这一节里的下划线记号，全是真工具名或真状态词', async () => {
-    const body = await readFile(path.join(TEAM_PROMPTS_DIR, '68-team.md'), 'utf8');
+    const files = (await readdir(TEAM_PROMPTS_DIR)).filter((name) => name.startsWith('68-'));
+    const body = (
+      await Promise.all(files.map((name) => readFile(path.join(TEAM_PROMPTS_DIR, name), 'utf8')))
+    ).join('\n');
     const allowed = new Set<string>([
       ...WORK_TOOL_NAMES,
       ...TEAM_TOOL_NAMES,

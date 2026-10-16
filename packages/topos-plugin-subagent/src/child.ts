@@ -32,7 +32,9 @@ import {
 } from '@topos/core';
 
 import { lastAssistantText } from '@topos/core/extension';
-import { WORK_CONFIG_KEY } from '@topos/plugin-work';
+import { WORK_CATALOG_PROMPT_FLAG, WORK_CONFIG_KEY } from '@topos/plugin-work';
+
+import { SUBAGENT_ASK_PROMPT_FLAG, SUBAGENT_PROMPT_FLAG } from './prompt-flags.js';
 
 import { childSessionIdOf } from './session-id.js';
 import type { SubagentSpec } from './types.js';
@@ -45,6 +47,27 @@ import type { SubagentSpec } from './types.js';
  * 地方不必跟着改导入。
  */
 export { childSessionIdOf, isChildSessionId } from './session-id.js';
+
+/**
+ * 派生运行的提示词标志：父代理那一份原样带下来，再把**它手上没有的两块**关掉。
+ *
+ * 下面 `withoutWork` 删掉了工作项键、子代理也不再派子代理，于是子运行的工具表里没有
+ * `work_*` 与 `subagent_*`；而标志若顺着 `...base` 为真，50-work / 51-approval /
+ * 66-subagent 三节会照常渲染给一个调不动它们的运行。文本的条件必须与事实同条件。
+ * 这里不经插件运行时的「只能给自己声明的标志赋值」校验——派生配置由本包直接造，
+ * 那道闸只拦 `materialize` 返回的 `promptFlags`。
+ */
+function childPromptContext(base: AgentConfig): AgentConfig['promptContext'] {
+  return {
+    ...base.promptContext,
+    flags: {
+      ...base.promptContext?.flags,
+      [WORK_CATALOG_PROMPT_FLAG]: false,
+      [SUBAGENT_PROMPT_FLAG]: false,
+      [SUBAGENT_ASK_PROMPT_FLAG]: false,
+    },
+  };
+}
 
 /** 去掉工作项那一个键，其余原样。**不改原对象**——配置是共享的。 */
 function withoutWork(
@@ -241,6 +264,7 @@ export function childAgentConfig(
      * 不构成一次跨插件询问。
      */
     ...(base.extensions === undefined ? {} : { extensions: withoutWork(base.extensions) }),
+    promptContext: childPromptContext(base),
     /*
      * **运行时可写根一律清掉。**
      *
@@ -360,7 +384,7 @@ export function createChildSessionStarter(
            */
           reason:
             `专家执行时出错：${error instanceof Error ? error.message : String(error)}。` +
-            '本次执行没有产出结果，可重新发起该任务。',
+            '本次执行没有产出结果。',
         };
       } finally {
         run.dispose();

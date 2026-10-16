@@ -110,8 +110,7 @@ export function createNodeTeamSource(options: NodeTeamSourceOptions): TeamSource
       if (!isSafePathSegment(name)) {
         throw new TeamError(
           'team-invalid',
-          `团队名 ${JSON.stringify(name)} 不合法：不得含路径分隔符或首尾空白——` +
-            `一个没被拦住的 ../ 在写这一侧是覆盖任意文件，不只是读到它`,
+          `团队名 ${JSON.stringify(name)} 不合法：不得含路径分隔符或首尾空白`,
         );
       }
       await writeFileAtomic(
