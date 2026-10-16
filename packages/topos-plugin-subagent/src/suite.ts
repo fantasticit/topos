@@ -46,7 +46,12 @@ import {
 } from './report.js';
 import { createSubagentRegistry, type SubagentLaunch, type SubagentRegistry } from './registry.js';
 import { childSessionIdOf } from './session-id.js';
-import { SUBAGENT_START_TOOL, closeSubagentContainer, createSubagentTools } from './tools.js';
+import {
+  SUBAGENT_START_TOOL,
+  SUBAGENT_TOOL_NAMES,
+  closeSubagentContainer,
+  createSubagentTools,
+} from './tools.js';
 
 export interface SubagentSuiteConfig {
   /** 专家配置的来源。**必填**：没有专家就没有子代理——它是"以什么身份去干"的答案。 */
@@ -64,6 +69,11 @@ export interface SubagentSuiteConfig {
   /** 子代理标识的生成。由调用方给——组合根不该为此依赖 `node:crypto`。 */
   readonly newId: () => string;
   readonly maxDepth?: number | undefined;
+  /**
+   * 这次运行自己在子代理链上的深度：主运行不给（即 0），子代理的派生配置里由 `child.ts`
+   * 逐层加一。它同时决定两件事——账本从哪一层起数，与派生出去的运行还留不留这块能力。
+   */
+  readonly depth?: number | undefined;
   /** 子代理的模型档位映射。不给即与父代理同一个模型。 */
   readonly modelOf?: ChildSessionStarterOptions['modelOf'] | undefined;
   readonly maxTurns?: number | undefined;
@@ -256,7 +266,12 @@ export function createSubagentSuite(
 ): SubagentSuite {
   const inbox = createReportInbox();
   const texts = cachedTexts(config.experts);
-  const resolve = expertResolver(texts, knownToolNames);
+  /*
+   * **本包自己的三件工具也算「本次装配已注册」**：它们正由这一次安装并回工具表，只是
+   * `knownToolNames` 取自安装之前那张表。不算进来的话，白名单里写了 `subagent_*` 的专家
+   * 一律被当成声明了未注册的工具而派不出去——深度允许它再派一层时也一样。
+   */
+  const resolve = expertResolver(texts, [...knownToolNames, ...SUBAGENT_TOOL_NAMES]);
   /*
    * **不把父代理的事件出口交给子代理。**
    *
@@ -330,6 +345,7 @@ export function createSubagentSuite(
     launch,
     lifecycleId: config.lifecycleId,
     ...(config.maxDepth === undefined ? {} : { maxDepth: config.maxDepth }),
+    ...(config.depth === undefined ? {} : { baseDepth: config.depth }),
     // 结局进收件箱。**收件箱一律静默**（`report.ts` 第一条纪律：完成时只入队，既不喊人
     // 也不往父代理的流里写）——「投递方式」这个概念已经整个删掉，没有第二种走法可选。
     onSettled: (report) => {

@@ -186,6 +186,13 @@ export type {
 export { installAgentExtensions } from './agent-extensions.js';
 
 /**
+ * **派生运行的投影口**：派生配置里别人家的键与标志，由它们的主人在被派生时自己裁
+ * （论证在 `derived-run.ts` 的文件头）。
+ */
+export type { DerivedRun, DerivedRunProjector, DerivedRunView } from './derived-run.js';
+export { DerivedRunProjectionError, projectDerivedRunConfig } from './derived-run.js';
+
+/**
  * 一次运行的拦截器注册表（`topos-pluggable-core` D6）。
  *
  * **`createAgent` 从此不认识拦截器清单**：加一个能力块只需往这张表里注册，

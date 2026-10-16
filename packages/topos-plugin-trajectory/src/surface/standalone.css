@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   font-family: var(--font-sans, Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif);
   --background: 240 6% 95%;
   --foreground: 240 6% 11%;
@@ -23,6 +23,7 @@
 }
 
 :root[data-scheme='dark'] {
+  color-scheme: dark;
   --background: 240 6% 9%;
   --foreground: 240 6% 96%;
   --card: 240 5% 13%;
@@ -31,16 +32,12 @@
   --tone-slate: 215 15% 68%;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-scheme]) {
-    --background: 240 6% 9%;
-    --foreground: 240 6% 96%;
-    --card: 240 5% 13%;
-    --muted: 240 5% 20%;
-    --border: 240 5% 24%;
-    --tone-slate: 215 15% 68%;
-  }
-}
+/*
+ * 明暗只认应用（`data-scheme`），**不跟系统媒体查询**：系统暗色而应用亮色时，
+ * 嵌入模式下这段会被构建工具改写成 `[data-plugin-surface-root]:not([data-scheme])`，
+ * 在宿主的亮色弹窗里盖上一套暗色 token——背景是亮的，前景却是近白色。
+ * 嵌入模式下 `:root` 规则整条被剔除，配色沿用宿主 token，随应用切换自动跟随。
+ */
 
 html,
 body,

@@ -9,7 +9,7 @@ const plugin: ToposPluginModule = Object.freeze({
       TRAJECTORY_SURFACE.id,
       Object.freeze({
         definition: TRAJECTORY_SURFACE,
-        entry: './surface/embedded.js',
+        entry: 'dist/surface-app/embedded.js',
         export: 'mountPluginSurface',
       }),
     );

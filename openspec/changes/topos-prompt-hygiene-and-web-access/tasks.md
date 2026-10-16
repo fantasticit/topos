@@ -163,20 +163,24 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 - **独立评审留下的后续项**（2026-10-15）：各包的内部词词表是同一张表的多份拷贝且内容不完全一致
   （唯一事实源 `tools/eslint-plugin-topos/internal-jargon-patterns.cjs` 只被矩阵用例引用），应加一条
   「各包词表 ⊆ 事实源」的一致性用例；`guard.ts` 的 `READ_ONLY_ADVICE` 与 41 节、`store/spill.ts` 的
-  `TRUNCATION_MARKER` 与 `spillNoteOf` 仍各说一遍；子运行压掉 `plugin.topos_plugin_subagent` 后配置
-  口袋里仍留着 `SUBAGENT_CONFIG_KEY`（白名单含 `subagent_*` 的专家会有工具无说明）；
-  「只读运行下 `artifact_publish` 成功」没有用例钉；`team-dispatch-prompt.test.ts` 仍有几处文案断言。
-- **团长派出的子代理子运行会继承团队标志与团队配置键**（`child.ts` 的 `...base` 带着
-  `teamLeader` 与 `TEAM_CONFIG_KEY`），于是 68 节会渲染给一个不是团长的子运行。子代理包不能
-  依赖团队包（依赖方向是 team → subagent），要修得在团队侧把派生运行的标志压掉，或在 core
-  给派生运行一个「只保留自己声明的标志」的口子。装配矩阵没建模这一格。
+  `TRUNCATION_MARKER` 与 `spillNoteOf` 仍各说一遍；~~子运行压掉 `plugin.topos_plugin_subagent` 后配置
+  口袋里仍留着 `SUBAGENT_CONFIG_KEY`~~（已修：子代理面按深度与白名单同一个判断留或删，标志与键
+  同进同出，见 `topos-derived-run-projection`）；
+  「只读运行下 `artifact_publish` 成功」没有用例钉；~~`team-dispatch-prompt.test.ts` 仍有几处文案断言~~
+  （已改：派发规程与「不再判断要不要组队」改成节的进出与标识断言；剩一条否定式
+  `not.toContain('没有等成员的入口')` 守的是一句已删掉的错话，保留）。
+- ~~**团长派出的子代理子运行会继承团队标志与团队配置键**~~（已修：core 给派生运行一个领域无关的
+  投影口 `projectDerivedRunConfig`，团队在运行附件里挂投影器把自己的两个配置键与四枚角色标志从
+  非成员的派生运行上摘掉；装配矩阵的子代理角色按父运行单人 / 团长建模。裁决见
+  `openspec/changes/topos-derived-run-projection`）。
 - **装配矩阵是静态建模**：`child.ts` / `member.ts` 的标志覆盖规则抄在用例里，改了那两处
   代码要同步改矩阵；真装配版（每格一套会话状态 + 各插件 dist）没做。
 - **成员的工作项节只在白名单覆盖整套 `work_*` 时渲染**：节的粒度是插件级，部分白名单
   下节里仍会点到成员没有的工具，所以宁可不渲染；部分白名单的成员只靠工具描述。
 
 - **顺带发现、本轮不修的代码缺口**（各自另起 change）：`automation_update` 传
-  `workspaceId: null` 可清空必填项；`team_create` 不查重直接覆写。
+  `workspaceId: null` 可清空必填项；~~`team_create` 不查重直接覆写~~（已修：重名拒绝，64 节合并为
+  「同名的专家与团队都不许覆盖」）。
 - [x] **工作项闸门三处缺口**（2026-10-15，分支 `fix/work-gates`）：
   - **需审批项直达 `done`**：`gates.ts` 的 `settleProblem` 加审批一格，判据仍是
     `approvalMissing` 一处；从 `in_progress` 收尾不判（进入时已过闸，否则执行体每次收尾都被挡），
@@ -218,7 +222,7 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 - **`web_search` 界面卡片没做**：首轮走通用工具结果渲染。
 - **MCP 延迟加载的入口工具本身也占工具表**：服务器很多时仍有体量；按服务器分组折叠是
   后续工作。
-- **白名单别名把「一件工具」放宽成「整台服务器」**：专家只写 `mcp__notes__search`，拿到的是
-  入口 `mcp_notes`，而入口的 `call` 能调该服务器的全部工具。这是 design §2.3 接受的裁决
-  （否则专家手里一件 MCP 工具都没有），但要登记。收窄方向：`expertScoped` 把命中的别名交给
-  入口，入口按命中集合裁掉索引与 `call`（`Tool` 需要一个「按白名单实例化」的口子，今天没有）。
+- ~~**白名单别名把「一件工具」放宽成「整台服务器」**~~ **已收窄**（2026-10-15）：`Tool` 加可选
+  `narrowTo(aliases)`，`instantiateExpertTools` 只命中部分别名时调用它；入口按命中集合重造（索引、
+  describe、call、审批目标同收窄），真名或全部别名（含通配）仍拿原件；成员表外与缺 `tool` 的 `call` 经 `Tool.precheck` 在审批前失败。裁决与否决的方向见
+  `openspec/changes/topos-mcp-alias-narrow/proposal.md`。
