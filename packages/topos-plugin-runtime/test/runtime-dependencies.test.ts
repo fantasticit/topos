@@ -170,4 +170,46 @@ describe('stageRuntimeDependencies 的复制并发', () => {
       events.indexOf(`end ${path.join('node_modules', 'first')}`),
     );
   });
+
+  it('祖先落点复制失败：嵌套落点不再复制，抛出的就是祖先那个错误', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'topos-runtime-deps-nested-fail-'));
+    roots.push(root);
+    await mkdir(path.join(root, 'packages', 'consumer'), { recursive: true });
+    await writeFile(
+      path.join(root, 'packages', 'consumer', 'package.json'),
+      JSON.stringify({
+        name: '@fixture/consumer',
+        version: '1.0.0',
+        dependencies: { first: '1.0.0', shared: '1.0.0' },
+      }),
+    );
+    for (const [name, version, dependencies] of [
+      ['first', '1.0.0', { shared: '2.0.0' }],
+      ['shared', '1.0.0', {}],
+      ['first/node_modules/shared', '2.0.0', {}],
+    ] as const) {
+      const dir = path.join(root, 'node_modules', name);
+      await mkdir(dir, { recursive: true });
+      await writeFile(
+        path.join(dir, 'package.json'),
+        JSON.stringify({ name: path.basename(name), version, dependencies, main: 'index.js' }),
+      );
+      await writeFile(path.join(dir, 'index.js'), 'module.exports = 1;\n');
+    }
+    const failure = new Error('copy failed: first');
+    const started: string[] = [];
+    const stage = stageRuntimeDependencies({
+      repoRoot: root,
+      packages: consumer,
+      copy: async (_source, into) => {
+        started.push(into);
+        if (into === path.join('node_modules', 'first')) {
+          throw failure;
+        }
+      },
+    });
+
+    await expect(stage).rejects.toBe(failure);
+    expect(started).not.toContain(path.join('node_modules', 'first', 'node_modules', 'shared'));
+  });
 });
