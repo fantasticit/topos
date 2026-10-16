@@ -87,6 +87,11 @@ export interface SubagentRegistryOptions {
   /** 当前运行时实例标识。孤儿判定靠它。 */
   readonly lifecycleId: string;
   readonly maxDepth?: number | undefined;
+  /**
+   * 本账本所在那次运行**自己**在子代理链上的深度（主运行为 0）。派生会话各有各的工作项树，
+   * 沿父链只数得到本会话里的祖先，跨会话的那几层由它补上。
+   */
+  readonly baseDepth?: number | undefined;
   /** 谁有权中断。缺省父代理与用户都有权（`INTERRUPT_AUTHORITIES` 的全集）。 */
   readonly authorities?: readonly InterruptAuthority[] | undefined;
   /** 中断后等它自行收尾的宽限期。到点仍不收尾就强制记终态。 */
@@ -195,8 +200,9 @@ function chainDepth(index: ReadonlyMap<WorkId, WorkItem>, from: WorkId | undefin
 function toRecord(
   item: WorkItem,
   index: ReadonlyMap<WorkId, WorkItem>,
-  lifecycleId: string,
+  ctx: Pick<Ctx, 'lifecycleId' | 'baseDepth'>,
 ): SubagentRecord | undefined {
+  const { lifecycleId } = ctx;
   const params = subagentParamsOf(item.assignee);
   if (params === undefined) {
     return undefined;
@@ -207,7 +213,7 @@ function toRecord(
     expert: params.expert,
     status: statusOf(item.status),
     workStatus: item.status,
-    depth: chainDepth(index, item.id),
+    depth: ctx.baseDepth + chainDepth(index, item.id),
     // 任务正文与收尾原因各占**自己的字段**：从前两者挤在 `detail` 里靠分隔符切，
     // 改一次分隔符文案，所有读取方一起失效。
     task: item.detail ?? '',
@@ -274,6 +280,7 @@ interface Ctx {
   readonly launch: SubagentLauncher;
   readonly lifecycleId: string;
   readonly maxDepth: number;
+  readonly baseDepth: number;
   readonly graceMs: number;
   readonly scope: WorkScope;
   readonly now: () => number;
@@ -316,7 +323,7 @@ async function readRecords(ctx: Ctx): Promise<readonly SubagentRecord[]> {
   const index = new Map(items.map((item) => [item.id, item]));
   const records: SubagentRecord[] = [];
   for (const item of items) {
-    const record = toRecord(item, index, ctx.lifecycleId);
+    const record = toRecord(item, index, ctx);
     if (record !== undefined) {
       records.push(record);
     }
@@ -444,7 +451,8 @@ async function depthFor(
   loaded?: readonly WorkItem[],
 ): Promise<number> {
   const items = loaded ?? (await ctx.store.load());
-  const depth = chainDepth(new Map(items.map((item) => [item.id, item])), spec.parentId) + 1;
+  const depth =
+    ctx.baseDepth + chainDepth(new Map(items.map((item) => [item.id, item])), spec.parentId) + 1;
   if (depth > ctx.maxDepth) {
     throw new SubagentError(
       'depth-exceeded',
@@ -630,6 +638,7 @@ export function createSubagentRegistry(options: SubagentRegistryOptions): Subage
     launch: options.launch,
     lifecycleId: options.lifecycleId,
     maxDepth: options.maxDepth ?? DEFAULT_MAX_SUBAGENT_DEPTH,
+    baseDepth: options.baseDepth ?? 0,
     graceMs: options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS,
     scope: options.scope ?? 'session',
     now: options.now ?? ((): number => Date.now()),

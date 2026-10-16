@@ -25,6 +25,7 @@ import {
   SUBAGENT_PLUGIN_ID,
   SUBAGENT_PROMPT_FLAG,
 } from './prompt-flags.js';
+import { SUBAGENT_CONFIG_KEY } from './config-key.js';
 import { createSubagentSuite, type SubagentSuiteConfig } from './suite.js';
 import type { SubagentAdopter } from './adopt.js';
 import type { SubagentRegistry } from './registry.js';
@@ -43,13 +44,7 @@ export function subagentAdopterFor(run: RunContext): SubagentAdopter | undefined
   return activeAdopters.get(run);
 }
 
-/**
- * 配置口袋里的键。**由本包导出成常量**，组合根引它而不是抄一遍字面量。
- *
- * 它与 `SUBAGENT_ASSIGNEE_KIND` 刻意是**同一个字符串**：一次部署里"装没装子代理"与
- * "工作项树上那些项归谁跑"说的是同一件事，两个常量各写一份就多一次拼错的机会。
- */
-export const SUBAGENT_CONFIG_KEY = 'topos.subagent';
+export { SUBAGENT_CONFIG_KEY };
 
 /** 子代理提示词节的 manifest 标识。 */
 export const SUBAGENT_PROMPT_ID = 'subagent';

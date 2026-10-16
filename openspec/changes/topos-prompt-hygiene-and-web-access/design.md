@@ -166,7 +166,7 @@
   这一格即按 deferred 读。界面保存时没带这一格就保留原值，不得静默改写。
 - `eager` 的服务器照旧：每件远程工具一件 `Tool`。
 - `deferred` 的服务器在工具表里只占**一件**网关工具 `mcp_<serverId>`：
-  - 描述：`[MCP：<名称>] 这台服务器有 N 件工具，一行一个名字。要用某件：先 action=describe
+  - 描述：`[MCP：<名称>] 这台服务器上可用的工具有 N 件，一行一个名字。要用某件：先 action=describe
 取它的说明与入参，再 action=call 调用。` 后接名字索引（只有名字，每行一个）。
   - 入参：`{ action: 'describe' | 'call', tools?: string[], tool?: string, arguments?: object }`。
     `describe` 返回所点名工具的描述与 inputSchema（经脱敏）；`call` 把 `arguments` 原样交给
@@ -183,6 +183,7 @@
   `expertScoped`**（实现时核实：名字匹配有「未注册校验」与「出口裁剪」两处，都在那个文件）——
   core 给 `Tool` 加可选的 `whitelistAliases`，网关把各件内部工具的真名声明为别名；
   `instantiateExpertTools` 认别名，`whitelistToolNamesOf` 给校验用的名字表。见 tasks §4 的实现裁决。
+  只点到部分别名时入口经 `Tool.narrowTo` 收窄成只承载那几件（`topos-mcp-alias-narrow`）。
 - `describe` 不碰服务器，不进服务器级 `ask` 审批；`call` 与直接调用同一判定、同一个匹配器。
 - 界面：MCP 服务器卡片上多一格「工具加载：按需 / 全部」。**界面改动须先出 UX 初稿**
   （`rules/ux-design-workflow.md`），本轮只做配置字段与运行时，界面另起。缺省已是按需，

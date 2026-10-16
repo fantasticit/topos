@@ -15,5 +15,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['test/**/*.test.{ts,tsx}'],
+    // 真浏览器那一组走 `vitest.browser.config.ts`（`pnpm test:browser`）。
+    exclude: ['test/**/*.browser.test.ts'],
   },
 });

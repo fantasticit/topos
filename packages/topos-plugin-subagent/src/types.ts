@@ -47,8 +47,14 @@ export const SUBAGENT_STATUSES = [
 ] as const;
 export type SubagentStatus = (typeof SUBAGENT_STATUSES)[number];
 
-/** 缺省深度上限：父代理 → 子代理 → 孙代理为止。 */
-export const DEFAULT_MAX_SUBAGENT_DEPTH = 2;
+/**
+ * 缺省深度上限：父代理 → 子代理为止，子运行手里不带子代理面。
+ *
+ * 嵌套派发的判定机制已经在（`child.ts` 的 `nestedSubagentConfig`：深度 + 白名单），放开只需
+ * 抬这个数；但放开之前有五个前提要先解决，记在
+ * `openspec/changes/topos-derived-run-projection` 的「放开嵌套的前提」。
+ */
+export const DEFAULT_MAX_SUBAGENT_DEPTH = 1;
 
 export interface SubagentSpec {
   readonly id: SubagentId;
