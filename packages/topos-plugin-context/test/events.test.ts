@@ -18,9 +18,9 @@ import {
   compactionSummaryOf,
 } from '@/events';
 import { COMPACTION_SUMMARY_PREFIX } from '@/compact';
-import { deriveMessages, maskBoundaryOf } from '@core/session/derive';
-import { modelVisibleProjectorOf } from '@core/session/model-visible';
-import type { SessionEvent } from '@core/session/types';
+import { deriveMessages } from '@topos/core';
+import { maskBoundaryOf, modelVisibleProjectorOf } from '@topos/core/extension';
+import type { SessionEvent } from '@topos/core';
 import { pluginEventType, parsePluginEventType } from '@topos/plugin-node-api';
 
 /** 一条**真实形状**的样本：正文含说明性前缀，与 `compactSession` 落盘的那条一样。 */

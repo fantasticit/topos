@@ -20,12 +20,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { estimateContextTokens } from '@/estimate';
-import { CONTEXT_PRESSURE_CODE, attachContextPressure, pressureNotice } from '@/pressure';
-import { runAgentLoop } from '@core/loop/run';
-import type { AgentEvent } from '@core/protocol/events';
-import { deriveMessages } from '@core/session/derive';
-
-import { makeLoopFixture, textStep, userInput, type LoopFixture } from './support/loop';
+import { CONTEXT_PRESSURE_CODE, pressureNotice } from '@/pressure';
+import { CONTEXT_CONFIG_KEY } from '@/runtime';
+import type { AgentEvent } from '@topos/core/protocol';
+import { makeAgentFixture, textStep, userInput, type AgentFixture } from '@topos/core/testing';
 
 function isPressure(event: AgentEvent): boolean {
   return event.type === 'notice' && event.code === CONTEXT_PRESSURE_CODE;
@@ -42,37 +40,37 @@ const HUGE_INPUT = '文'.repeat(78_644);
 /** 窗口取组合根在"没填"时用的那个保守假定值（128K）。 */
 const ASSUMED_WINDOW = 131_072;
 
-let fixture: LoopFixture | undefined;
+let fixture: AgentFixture | undefined;
 
 afterEach(async () => {
   await fixture?.cleanup();
   fixture = undefined;
 });
 
+/**
+ * 走组合根装配好的那条临近提醒：只给窗口上限，历史取拦截点载荷里**这一步真正要发出去的**
+ * 那一份（缺省的 `history`）——这正是被修的那条缝所在的生产路径。
+ */
+function pressureAgent(target: AgentFixture): ReturnType<AgentFixture['agent']> {
+  return target.agent({
+    systemPrompt: false,
+    extensions: {
+      [CONTEXT_CONFIG_KEY]: {
+        mode: 'notify',
+        limitTokens: ASSUMED_WINDOW,
+        lifecycleId: 'life-1',
+      },
+    },
+  });
+}
+
 describe('本步认领的输入必须算进本步的估算', () => {
   it('一句超长的输入，在它进入模型请求的那一次运行里就报得出真实量级', async () => {
-    fixture = await makeLoopFixture([textStep('好的')]);
-    const log = fixture.log;
-    const events: AgentEvent[] = [];
-    attachContextPressure({
-      bus: fixture.registry.events,
-      emit: (event) => events.push(event),
-      limitTokens: ASSUMED_WINDOW,
-      // **与组合根装的那条默认逐字同义**：每次现读日志再投影，不缓存。
-      history: async () => deriveMessages(log.sessionId, await log.records()).messages,
-    });
+    fixture = await makeAgentFixture({ attempts: [textStep('好的')] });
 
-    await runAgentLoop({
-      runId: 'run-pressure-1',
-      log,
-      model: fixture.model,
-      modelName: 'test-model',
-      events: fixture.sink,
-      bus: fixture.registry.events,
-      input: userInput(HUGE_INPUT),
-    });
+    await pressureAgent(fixture).start({ input: userInput(HUGE_INPUT) });
 
-    const pressure = events.filter(isPressure);
+    const pressure = fixture.events.filter(isPressure);
     expect(pressure).toHaveLength(1);
 
     /*
@@ -87,26 +85,10 @@ describe('本步认领的输入必须算进本步的估算', () => {
   });
 
   it('输入没超过阈值时照旧一声不吭——这不是"把提醒调灵敏"', async () => {
-    fixture = await makeLoopFixture([textStep('好的')]);
-    const log = fixture.log;
-    const events: AgentEvent[] = [];
-    attachContextPressure({
-      bus: fixture.registry.events,
-      emit: (event) => events.push(event),
-      limitTokens: ASSUMED_WINDOW,
-      history: async () => deriveMessages(log.sessionId, await log.records()).messages,
-    });
+    fixture = await makeAgentFixture({ attempts: [textStep('好的')] });
 
-    await runAgentLoop({
-      runId: 'run-pressure-2',
-      log,
-      model: fixture.model,
-      modelName: 'test-model',
-      events: fixture.sink,
-      bus: fixture.registry.events,
-      input: userInput('你好'),
-    });
+    await pressureAgent(fixture).start({ input: userInput('你好') });
 
-    expect(events.filter(isPressure)).toEqual([]);
+    expect(fixture.events.filter(isPressure)).toEqual([]);
   });
 });

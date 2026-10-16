@@ -13,12 +13,8 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { attachSpillPolicy } from '@/spill-policy';
-import { dispatchToolCalls } from '@core/loop/pipeline';
-import { createRegistry } from '@core/registry/index';
-import { openSessionLog } from '@core/session/log';
-import { TRUNCATION_MARKER } from '@core/store';
-import type { BlobLocator, BlobRef, BlobStore } from '@core/store/types';
+import { SPILL_CONFIG_KEY } from '@/runtime';
+import { blobReadToolExtension } from '@/register';
 import {
   BLOB_END_NOTE,
   BLOB_MORE_NOTE,
@@ -26,9 +22,25 @@ import {
   createBlobReadTool,
   createSessionRecordedLocators,
 } from '@/blob-read';
-import type { ToolContext, ToolResult } from '@core/tools/types';
-
-import { makeLoopFixture, type LoopFixture } from './support/loop';
+import {
+  openSessionLog,
+  TRUNCATION_MARKER,
+  type BlobLocator,
+  type BlobRef,
+  type BlobStore,
+  type ToolContext,
+  type ToolResult,
+} from '@topos/core';
+import {
+  makeAgentFixture,
+  makeLoopFixture,
+  textStep,
+  toolStep,
+  userInput,
+  type AgentFixture,
+  type LoopFixture,
+  type ScriptedAttempt,
+} from '@topos/core/testing';
 
 let fixture: LoopFixture | undefined;
 
@@ -329,30 +341,56 @@ describe('blob_read 的越界范围是入参错误，走返回值不抛异常', 
 });
 
 describe('回读不是绕过截断的后门', () => {
+  let agentFixture: AgentFixture | undefined;
+
+  afterEach(async () => {
+    await agentFixture?.cleanup();
+    agentFixture = undefined;
+  });
+
   it('回读结果自身超阈时照样被拦截点截断', async () => {
-    fixture = await makeLoopFixture([]);
     const full = 'q'.repeat(4000);
-    const ref = await spilled(fixture, full);
-    const registry = createRegistry();
-    attachSpillPolicy({ bus: registry.events, blobs: fixture.toolContext.blobs, limit: 200 });
-
-    const outcomes = await dispatchToolCalls(
-      // 模型只给定位符、没给范围——正是「一次回读把整坨内容灌回上下文」的形态。
-      [{ callId: 'a', name: BLOB_READ_TOOL_NAME, input: { locator: ref.locator } }],
+    // 脚本数组先空着交给夹具：定位符要等内容落进对象库才有，脚本才写得出这次调用。
+    const attempts: ScriptedAttempt[] = [];
+    agentFixture = await makeAgentFixture({ attempts });
+    const ref = await agentFixture.runtime.blobs.put(encoder.encode(full));
+    await agentFixture.session.log.append([
       {
-        runId: 'r',
-        tools: [readTool(fixture)],
-        context: fixture.toolContext,
-        bus: registry.events,
+        type: 'tool.result',
+        callId: 'c1',
+        name: 'Probe',
+        output: '预览……',
+        locator: ref.locator,
+        bytes: ref.bytes,
       },
+    ]);
+    // 模型只给定位符、没给范围——正是「一次回读把整坨内容灌回上下文」的形态。
+    attempts.push(
+      toolStep([{ callId: 'a', name: BLOB_READ_TOOL_NAME, input: { locator: ref.locator } }]),
+      textStep('读完了'),
     );
+    const spill = { outputLimit: 200 };
+    const agent = agentFixture.agent({
+      extensions: { [SPILL_CONFIG_KEY]: spill },
+      toolExtensions: [blobReadToolExtension()],
+    });
 
-    const result = outcomes[0]?.result;
-    expect(result?.truncated).toBe(true);
+    await agent.start({ input: userInput('把那份内容读回来') });
+
+    const results = (await agentFixture.records()).filter(
+      (event) => event.type === 'tool.result' && event.callId === 'a',
+    );
+    const result = results[0];
+    expect(results).toHaveLength(1);
+    if (result?.type !== 'tool.result') {
+      throw new Error('缺少回读的 tool.result');
+    }
+    // 超阈截断的凭据：完整内容又溢出到了一个定位符上。
+    expect(result.locator).toBeDefined();
     // 截断说明只说一遍：core 的标记不再叠在本插件的附注前面。
-    expect(result?.output).not.toContain(TRUNCATION_MARKER);
-    expect(result?.output).toContain(BLOB_READ_TOOL_NAME);
-    expect(result?.output.length).toBeLessThan(full.length);
+    expect(result.output).not.toContain(TRUNCATION_MARKER);
+    expect(result.output).toContain(BLOB_READ_TOOL_NAME);
+    expect(result.output.length).toBeLessThan(full.length);
   });
 });
 

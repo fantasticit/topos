@@ -19,7 +19,7 @@ import {
   estimateContextTokens,
   type EstimatableMessage,
 } from '@/estimate';
-import type { ModelContentBlock, ModelRole } from '@core/session/types';
+import type { ModelContentBlock, ModelRole } from '@topos/core';
 
 function message(role: ModelRole, ...content: readonly ModelContentBlock[]): EstimatableMessage {
   return { role, content };

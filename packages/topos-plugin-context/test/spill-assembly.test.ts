@@ -26,8 +26,13 @@ import { SPILL_CONFIG_KEY } from '@/runtime';
 import { blobReadToolExtension } from '@/register';
 import { TRUNCATION_MARKER, type Tool } from '@topos/core';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent';
-import { textStep, toolStep, userInput } from './support/loop';
+import {
+  makeAgentFixture,
+  textStep,
+  toolStep,
+  userInput,
+  type AgentFixture,
+} from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 
@@ -63,10 +68,9 @@ async function firstToolOutput(target: AgentFixture): Promise<string> {
 
 describe('真装配：溢出策略接在一次运行上', () => {
   it('超阈的工具输出在落进会话日志前就被截断了——工具自己一个字符都没截', async () => {
-    fixture = await makeAgentFixture([
-      toolStep([{ callId: 'c1', name: 'Bulk' }]),
-      textStep('看完了'),
-    ]);
+    fixture = await makeAgentFixture({
+      attempts: [toolStep([{ callId: 'c1', name: 'Bulk' }]), textStep('看完了')],
+    });
     const agent = fixture.agent({
       extensions: { [SPILL_CONFIG_KEY]: { outputLimit: 100 } },
       toolExtensions: [blobReadToolExtension()],
@@ -88,10 +92,9 @@ describe('真装配：溢出策略接在一次运行上', () => {
   });
 
   it('关掉溢出后输出原样进日志，且 blob_read 一并不装——宿主自己接管截断的那条路', async () => {
-    fixture = await makeAgentFixture([
-      toolStep([{ callId: 'c1', name: 'Bulk' }]),
-      textStep('看完了'),
-    ]);
+    fixture = await makeAgentFixture({
+      attempts: [toolStep([{ callId: 'c1', name: 'Bulk' }]), textStep('看完了')],
+    });
     const spill = { enabled: false };
     const agent = fixture.agent({
       extensions: { [SPILL_CONFIG_KEY]: spill },
