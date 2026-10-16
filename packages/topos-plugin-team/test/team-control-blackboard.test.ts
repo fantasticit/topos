@@ -6,7 +6,7 @@ import { blackboardReaderOf, openBlackboardCursors } from '@/blackboard-cursor.j
 import { handleTeamControl } from '@/node/team-control.js';
 
 import { teamControlContextOf } from './support/control-context.js';
-import { makeAgentFixture } from './support/agent-fixture.js';
+import { makeAgentFixture } from '@topos/core/testing';
 
 describe('团队插件的黑板控制面', () => {
   it('读取主题、条目与主理人游标，并支持按主题增量过滤', async () => {

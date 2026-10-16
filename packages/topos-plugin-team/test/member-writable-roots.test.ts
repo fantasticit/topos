@@ -45,12 +45,10 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createToolSuite } from '@core/composition/tools';
-import type { AgentConfig } from '@core/composition/agent';
+import { createToolSuite, type AgentConfig } from '@topos/core';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 import { memberAgentConfig } from '@/member';
 import type { TeamConfig } from '@/types';
-
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 
 let fixture: AgentFixture | undefined;
 

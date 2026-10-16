@@ -12,13 +12,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { createLocalEventStore } from '@core/store/local/event-store';
-import type { EventStore } from '@core/store/types';
+import { createLocalEventStore } from '@topos/core/testing';
+import type { EventStore, Tool, ToolContext } from '@topos/core';
 import { teamWorkContribution } from '@/runtime';
 import { memberParamsOf } from '@/types';
 import type { TeamActor, TeamConfig } from '@/index';
 import { createWorkTools } from '@topos/plugin-work';
-import type { Tool, ToolContext } from '@core/tools/types';
 import { applyWorkOperation } from '@topos/plugin-work';
 import { createWorkStore } from '@topos/plugin-work';
 import type { WorkStore } from '@topos/plugin-work';

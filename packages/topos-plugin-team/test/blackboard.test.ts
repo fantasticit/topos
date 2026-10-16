@@ -20,7 +20,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createLocalEventStore } from '@core/store/local/event-store';
+import { createLocalEventStore } from '@topos/core/testing';
 import {
   BLACKBOARD_RECORD_TYPE,
   DEFAULT_BLACKBOARD_STREAM_ID,

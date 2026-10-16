@@ -11,6 +11,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { EXPERT_PACKAGE_SUMMON_PROVIDER, type SummonRef } from '@topos/core/protocol';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 import type { PluginRunContext } from '@topos/plugin-node-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,8 +19,6 @@ import { TEAM_SUMMON_PROVIDER } from '@/browser';
 import { teamRunFactsOf } from '@/node/runtime-facts';
 import { teamsDirOf } from '@/node/source';
 import { teamSummonProvider } from '@/node/summon-catalog';
-
-import { makeAgentFixture, type AgentFixture } from '../support/agent-fixture.js';
 
 const TEAM_MD = [
   '---',

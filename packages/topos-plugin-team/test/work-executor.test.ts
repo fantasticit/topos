@@ -1,11 +1,16 @@
-import { openSessionLog } from '@topos/core';
+import {
+  openSessionLog,
+  type AgentConfig,
+  type ModelStreamChunk,
+  type ModelTransport,
+  type TransportRequest,
+} from '@topos/core';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MEMBER_STARTED_FRAME, MEMBER_STATUS_FRAME } from '@/protocol/member-frames';
 import { memberFramesOf } from './support/member-frames';
 
-import type { AgentConfig } from '@core/composition/agent';
-import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
 import {
   WORK_CONFIG_KEY,
   createWorkStoreFor,
@@ -23,7 +28,6 @@ import { createMemberRegistry, type MemberRegistry } from '@/member-registry';
 import { createTeamWorkExecutorProvider } from '@/work-executor';
 import { memberAssignee, type TeamConfig } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 import { wiring } from './support/wiring';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };

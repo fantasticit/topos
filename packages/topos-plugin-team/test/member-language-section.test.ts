@@ -30,17 +30,15 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { openSessionContext } from '@topos/core';
+import { openSessionContext, type SystemPromptEvent } from '@topos/core';
+import { makeAgentFixture, type AgentFixture, textStep } from '@topos/core/testing';
 
 import { createMemberStarter } from '@/member';
 import { createMemberRegistry } from '@/member-registry';
 import { memberAssignee, type TeamConfig } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep } from './support/loop';
 import { wiring } from './support/wiring';
 
-import type { SystemPromptEvent } from '@core/session/types';
 import type { WorkItem } from '@topos/plugin-work';
 
 let fixture: AgentFixture | undefined;

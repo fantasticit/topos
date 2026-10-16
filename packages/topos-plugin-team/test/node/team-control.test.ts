@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { handleTeamControl } from '@/node/team-control.js';
 
-import { makeAgentFixture, type AgentFixture } from '../support/agent-fixture.js';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 import { teamControlContextOf } from '../support/control-context.js';
 
 let fixture: AgentFixture;

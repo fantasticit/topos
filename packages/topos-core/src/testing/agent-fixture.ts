@@ -95,6 +95,8 @@ export interface AgentFixtureOptions {
   readonly runId?: string;
   readonly sessionId?: string;
   readonly enforcement?: 'full' | 'partial';
+  /** 显式给定的沙箱接缝；给了就压过 `enforcement`（用于「沙箱不可用」一类降级用例）。 */
+  readonly sandbox?: SandboxSeam;
   /** 预览提供方。**缺省一个都不接**——那正是生产的缺省形态（降级可用）。 */
   readonly previewProviders?: readonly PreviewProvider[];
   /** 注入自带的子进程替身（要在装配之前就预置返回值 / 调用记录时用）；缺省新建一个。 */
@@ -120,7 +122,7 @@ export async function makeAgentFixture(options: AgentFixtureOptions): Promise<Ag
 
   const runtime = createProcessContext({
     home,
-    sandbox: fakeSandbox(options.enforcement ?? 'full'),
+    sandbox: options.sandbox ?? fakeSandbox(options.enforcement ?? 'full'),
     runner,
     searchRunner,
     transport,

@@ -10,8 +10,9 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createToolSuite } from '@core/composition/tools';
-import type { AgentEvent } from '@core/protocol/events';
+import { createToolSuite, type Tool } from '@topos/core';
+import type { AgentEvent } from '@topos/core/protocol';
+import { makeAgentFixture, type AgentFixture, textStep } from '@topos/core/testing';
 import {
   createWorkExecutorScopeFromSlots,
   workRunContribution,
@@ -21,11 +22,7 @@ import { MEMBER_ASSIGNEE_KIND, memberAssignee, type TeamConfig } from '@/types';
 import { teamWorkContribution } from '@/runtime';
 
 import { wiring } from './support/wiring';
-import type { Tool } from '@core/tools/types';
 import { WORK_DELTA_EVENT, type WorkItem } from '@topos/plugin-work';
-
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep } from './support/loop';
 
 let fixture: AgentFixture | undefined;
 let runtimeClose: (() => Promise<void> | void) | undefined;
