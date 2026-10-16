@@ -22,7 +22,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createRenderDocumentTool } from '@/tool.js';
 
-import { fakeAccess } from './support/context.js';
+import { fakeRenderer } from './support/context.js';
 
 /**
  * **与 `@topos/plugin-team` 的 `test/domain-neutral.test.ts` 逐字同源**（那一份又与
@@ -70,7 +70,7 @@ async function sourcesUnder(dir: string): Promise<readonly { name: string; text:
 
 describe('领域无关', () => {
   it('交给模型的工具描述与入参说明不含宿主业务词', () => {
-    const tool = createRenderDocumentTool(fakeAccess());
+    const tool = createRenderDocumentTool(fakeRenderer());
     expect(hitsIn('description', tool.description)).toEqual([]);
     expect(hitsIn('inputSchema', JSON.stringify(tool.inputSchema))).toEqual([]);
   });

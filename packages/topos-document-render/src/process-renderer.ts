@@ -1,8 +1,8 @@
 /**
- * 组合根用的那一行：从进程级事实造出**一个**渲染器（design §四 方案 A）。
+ * 从进程级事实造出**一个**渲染器（design「平台侧重做」一节）。
  *
  * 本包自己不具体化任何接缝（与 `@topos/doctor` 同类）：`runner` / `sandbox` / `docs` 都由
- * 调用方从它的 `ProcessContext` 交进来。两个组合根各调一次，各自持有那一个实例。
+ * 调用方从它的 `ProcessContext` 交进来。调用方是插件：每个插件代、每个进程上下文惰性造一个。
  */
 import { accessSync, constants, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';

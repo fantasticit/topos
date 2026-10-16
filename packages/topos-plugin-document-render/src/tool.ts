@@ -5,16 +5,19 @@
  *   渲染器只收字节，不认识工作区。
  * - **只读类工具**：页图写在数据根的缓存目录，不写工作区，因此不过 `guardWriteMode`——
  *   只读运行下核对版面是合理的。
- * - 格式表不在这里：插件只问平台资源 `supports(name)`。
+ * - 格式表不在这里：只问渲染器 `supports(name)`。
  */
 import type { Tool, ToolContext, ToolInputSchema, ToolResult } from '@topos/core';
 import { stringField, toolFailure } from '@topos/core/extension';
 import { guardConfinedReadPath } from '@topos/core/tool-guard';
-import type { DocumentRenderAccess, DocumentRenderAccessResult } from '@topos/plugin-node-api';
+import type { DocumentRenderer, RenderResult } from '@topos/document-render';
 
 import { parsePages } from './pages.js';
 
 export const RENDER_DOCUMENT_TOOL_NAME = 'render_document';
+
+/** 工具只用渲染器的这两样。 */
+export type RenderAccess = Pick<DocumentRenderer, 'supports' | 'render'>;
 /** 单次最多渲染的页数。 */
 export const MAX_PAGES_PER_CALL = 20;
 const MIN_LONG_EDGE = 256;
@@ -89,7 +92,7 @@ function viewingStepOf(hasImageDescribe: boolean): string {
 
 /** 结果正文：总页数 + 每页一行 + 截断与缺页的如实说明 + 下一步。 */
 export function formatRenderResult(
-  result: DocumentRenderAccessResult,
+  result: RenderResult,
   requested: readonly number[] | undefined,
   hasImageDescribe = false,
 ): string {
@@ -113,7 +116,7 @@ export function formatRenderResult(
 }
 
 /**
- * 渲染失败翻成给模型的回执，**按类别给下一步**（平台资源抛的错带 `code`）：
+ * 渲染失败翻成给模型的回执，**按类别给下一步**（渲染器抛的错带 `code`）：
  * - 不可用 / 起不来：不重试，如实告诉用户这次核对不了——**不转述**给用户看的那句
  *   （里面有「无需重启应用」这类只对人说的话）；
  * - 超时：少要几页再试；
@@ -139,7 +142,7 @@ export function renderFailureOf(error: unknown, signal: AbortSignal | undefined)
 }
 
 export function createRenderDocumentTool(
-  access: DocumentRenderAccess,
+  access: RenderAccess,
   signal?: AbortSignal,
   hasImageDescribe: () => boolean = () => false,
 ): Tool {

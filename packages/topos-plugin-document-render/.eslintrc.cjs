@@ -7,7 +7,7 @@ module.exports = {
   env: { browser: false, node: true, es2022: true },
   overrides: [
     {
-      files: ['test/**/*.test.ts', 'src/**/*.test.ts'],
+      files: ['test/**/*.test.ts', 'test/**/*.test.tsx', 'src/**/*.test.ts'],
       plugins: ['topos'],
       rules: {
         'topos/no-weak-test': 'error',
@@ -15,7 +15,7 @@ module.exports = {
       },
     },
     {
-      files: ['src/**/*.ts', 'test/**/*.ts'],
+      files: ['src/**/*.ts', 'src/**/*.tsx', 'test/**/*.ts', 'test/**/*.tsx'],
       plugins: ['topos'],
       rules: { 'topos/no-placeholder-domain': 'error' },
     },

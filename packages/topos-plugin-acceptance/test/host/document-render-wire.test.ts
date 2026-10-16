@@ -1,14 +1,14 @@
 /**
- * **文档渲染在桌面宿主上真的到了模型面前**（`topos-office-render` tasks 4.2 / 5.1 / 5.5 / 5.6）。
+ * **文档渲染在桌面宿主上真的到了模型面前**（`topos-office-render` tasks 4.2 / 5.1 / 5.5 / 5.6，
+ * 「平台侧重做」之后）。
  *
- * 用真实发行目录里的 `@topos/plugin-document-render`，宿主注入一个**真的**渲染器
- * （`createDocumentRenderer`：缓存、页图落点都是产线那一份），只把两样主机事实换成替身——
- * 探测结果与 LibreOffice / PDFium 两步。断言三件事：
+ * 真实发行目录里的 `@topos/plugin-document-render`，**渲染器由插件自己从进程上下文造**——宿主
+ * 一个字都不知道它。替身只在主机事实那一层（见 `fixtures/document-render-host.ts`）：一个只会答
+ * 版本号的假 `soffice`、一份手写 PDF。断言：
  *
- *  1. 渲染器可用 → `render_document` 在模型请求的工具表上；不可用 → 不在，提示词也不提；
- *  2. 工具用的就是宿主那一个实例（预览也用它，见 `@topos/host` 的 wire 用例）；
- *  3. **`Read` 读得到工具返回的页图路径**——页图在数据根的缓存目录，不在工作区；将来
- *     `Read` 收紧时整条链会静默断掉，这一条就是为那一天留的。
+ *  1. 可用 → `render_document` 在模型请求的工具表上，真 PDFium 渲染出页图；不可用 → 不在，提示词也不提；
+ *  2. **`Read` 读得到工具返回的页图路径**——页图在数据根的缓存目录，不在工作区；
+ *  3. 不可用时「插件」页卡片有 `needsConfig`（就绪自报经平台通用口子并进来），可用时没有。
  */
 import { stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -16,75 +16,37 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
-import {
-  createDocumentRenderer,
-  documentRenderCacheRoot,
-  encodePng,
-  type DocumentRenderer,
-} from '@topos/document-render';
+import { documentRenderCacheRoot } from '@topos/document-render';
 
 import type { ToposHost } from '@/host.js';
 
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
+import {
+  configureSofficePath,
+  DOCUMENT_RENDER_PLUGIN,
+  minimalPdf,
+  needsConfigOf,
+  writeFakeSoffice,
+} from '../fixtures/document-render-host.js';
 import {
   startOfficialPluginRuntimeFixture,
   type OfficialPluginRuntimeFixture,
 } from '../fixtures/official-plugin-runtime.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
-const PDF = new TextEncoder().encode('%PDF-1.4 fixture');
+const PDF = minimalPdf([
+  [200, 100],
+  [200, 100],
+]);
 let plugins: OfficialPluginRuntimeFixture;
 
 beforeAll(async () => {
-  plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-document-render']));
+  plugins = await startOfficialPluginRuntimeFixture(new Set([DOCUMENT_RENDER_PLUGIN]));
 });
 
 afterAll(async () => {
   await plugins?.dispose();
 });
-
-interface Counted extends DocumentRenderer {
-  renderCalls: number;
-}
-
-/** 真渲染器 + 两样替身：探测结果（可用与否）、PDF→PNG 那一步（一张 4×3 的白图）。 */
-function rendererFactory(available: boolean, made: Counted[]) {
-  return (context: { readonly home: string }): DocumentRenderer => {
-    const real = createDocumentRenderer({
-      cacheRoot: documentRenderCacheRoot(context.home),
-      locate: async () =>
-        available
-          ? { kind: 'found', executable: '/lo/soffice', source: 'standard' }
-          : { kind: 'not-found' },
-      createConverter: () => ({
-        version: async () => 'LibreOffice 26.8.1.2 fixture',
-        toPdf: async () => PDF,
-      }),
-      rasterizer: {
-        countPages: async () => 2,
-        rasterize: async (_pdf, request) => ({
-          totalPages: 2,
-          pages: (request.pages ?? [1, 2]).map((page) => ({
-            page,
-            width: 4,
-            height: 3,
-            png: encodePng({ width: 4, height: 3, pixels: new Uint8Array(4 * 3 * 4).fill(255) }),
-          })),
-        }),
-      },
-    });
-    const counted: Counted = {
-      ...real,
-      renderCalls: 0,
-      render: async (request) => {
-        counted.renderCalls += 1;
-        return real.render(request);
-      },
-    };
-    made.push(counted);
-    return counted;
-  };
-}
 
 interface ToolResultPart {
   readonly kind: string;
@@ -147,14 +109,18 @@ function scriptedTransport(): ModelTransport & { readonly requests: TransportReq
 
 async function runOnce(available: boolean) {
   const transport = scriptedTransport();
-  const made: Counted[] = [];
   let cacheRoot = '';
   let pageSize: number | undefined;
-  let documentRender: unknown;
+  let needsConfig: string | undefined;
   await withHost(
     async (host: ToposHost) => {
       cacheRoot = documentRenderCacheRoot(host.process.home);
-      documentRender = host.documentRender;
+      await configureSofficePath(
+        host.process.docs,
+        available
+          ? await writeFakeSoffice(host.process.home)
+          : path.join(host.process.home, 'absent', 'soffice'),
+      );
       await provisionModel(host);
       await openWorkspace(host);
       await writeFile(path.join((await host.workspaceOf('w1')).scope.root, 'deck.pdf'), PDF);
@@ -168,6 +134,8 @@ async function runOnce(available: boolean) {
           }
         });
       });
+      // 运行装配已经问过那一个渲染器：此刻状态已有定论，卡片读到的不是「来不及答」。
+      needsConfig = await needsConfigOf(host);
       const page = pagePathIn(transport.requests[1]);
       pageSize = page === '' ? undefined : (await stat(page)).size;
     },
@@ -175,21 +143,19 @@ async function runOnce(available: boolean) {
       transport,
       pluginCatalog: plugins.host.catalog,
       pluginContributions: plugins.host.registry,
-      documentRender: rendererFactory(available, made),
     },
   );
-  return { transport, made, cacheRoot, pageSize, documentRender };
+  return { transport, cacheRoot, pageSize, needsConfig };
 }
 
 describe('render_document 在桌面宿主上', () => {
-  it('渲染器可用 → 工具在模型手上，用的就是宿主那一个实例，只读运行也能用', async () => {
-    const { transport, made, documentRender } = await runOnce(true);
+  it('可用 → 工具在模型手上，只读运行也能用；卡片上没有 needsConfig', async () => {
+    const { transport, needsConfig } = await runOnce(true);
     const names = (transport.requests[0]?.tools ?? []).map((tool) => tool.name);
 
     expect(names).toContain('render_document');
-    expect(made).toHaveLength(1);
-    expect(documentRender).toBe(made[0]);
-    expect(made[0]?.renderCalls).toBe(1);
+    expect(toolResultOf(transport.requests[1], 'render-1')?.isError).toBe(false);
+    expect(needsConfig).toBeUndefined();
   });
 
   it('Read 读得到工具返回的页图路径（页图在数据根的缓存目录，不在工作区）', async () => {
@@ -206,11 +172,12 @@ describe('render_document 在桌面宿主上', () => {
     ).toBe(true);
   });
 
-  it('渲染器不可用 → 工具不在表上，提示词里一个字都不提', async () => {
-    const { transport } = await runOnce(false);
+  it('不可用 → 工具不在表上、提示词一个字都不提；卡片上有 needsConfig', async () => {
+    const { transport, needsConfig } = await runOnce(false);
     const first = transport.requests[0];
 
     expect((first?.tools ?? []).map((tool) => tool.name)).not.toContain('render_document');
     expect(JSON.stringify(first?.messages ?? [])).not.toContain('render_document');
+    expect(needsConfig).toBeDefined();
   });
 });

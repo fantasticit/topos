@@ -1,8 +1,8 @@
 /**
  * 渲染能力的状态与它对用户说的那句话（design §六）。
  *
- * 这些句子出现在「插件」页卡片「已启用，但……」那一行（宿主把它填进 `needsConfig`），
- * 以及 Office 预览不可用时的原因里。按 `rules/user-facing-copy.md`：说清发生了什么、
+ * 这些句子出现在「插件」页卡片「已启用，但……」那一行（插件经就绪自报交给平台，平台并进
+ * `needsConfig`）。按 `rules/user-facing-copy.md`：说清发生了什么、
  * 下一步做什么，并写明无需重启。**它们不进模型**：不可用时工具根本不装。
  */
 import type { LocateResult } from './locate.js';
@@ -16,7 +16,7 @@ export type DocumentRenderStatus =
   | {
       readonly available: false;
       readonly reason: DocumentRenderUnavailableReason;
-      /** 面向用户的一句话（卡片、预览降级）。 */
+      /** 面向用户的一句话（卡片）。 */
       readonly message: string;
       /** 排障细节（底层错误原文）；不进用户可见的句子。 */
       readonly detail?: string | undefined;
@@ -34,13 +34,9 @@ export function notInstalledStatus(): DocumentRenderStatus {
   };
 }
 
-/**
- * 配置的路径不可用。在「配置」二级页（S-DR-02）落地之前，下一步只能是去改配置文件，
- * 所以这句话要说出**确切的文件位置与那一项的名字**，否则用户无处下手。
- */
+/** 配置的路径不可用。下一步在本插件的「配置」二级页（S-DR-02）里改，那一页有输入框与清空。 */
 export function configuredInvalidStatus(
   configured: string,
-  configFile: string,
   relative = false,
 ): DocumentRenderStatus {
   return {
@@ -48,9 +44,8 @@ export function configuredInvalidStatus(
     reason: 'configured-invalid',
     message:
       `配置的 LibreOffice 路径不可用：${configured}` +
-      `${relative ? '（必须是绝对路径）' : '（不存在或不可执行）'}。` +
-      `请在 ${configFile} 中更正 extensions › topos.document-render › sofficePath，` +
-      '或删除该项以恢复自动查找，保存后无需重启应用。',
+      `${relative ? '（必须是完整路径）' : '（不存在或不可执行）'}。` +
+      '请在本插件的「配置」中更正路径，或清空该路径以恢复自动查找，无需重启应用。',
   };
 }
 
@@ -96,7 +91,7 @@ export function statusOfLocate(
     case 'not-found':
       return notInstalledStatus();
     case 'configured-invalid':
-      return configuredInvalidStatus(result.path, configFile, result.relative === true);
+      return configuredInvalidStatus(result.path, result.relative === true);
     case 'config-unreadable':
       return configUnreadableStatus(configFile, result.detail);
     default:

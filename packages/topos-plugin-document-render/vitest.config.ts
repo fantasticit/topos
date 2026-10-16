@@ -12,11 +12,16 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉。
      */
     alias: {
+      '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
+      '@topos/document-render': path.resolve(__dirname, '../topos-document-render/src/index.ts'),
+      '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
+      '@topos/plugin-ui-api': path.resolve(__dirname, '../topos-plugin-ui-api/src/index.ts'),
+      '@topos/ui': path.resolve(__dirname, '../topos-ui/src'),
       '@': path.resolve(__dirname, 'src'),
       /*
        * **仅供用例**：core 的包内路径。
@@ -34,7 +39,8 @@ export default defineConfig({
   test: {
     globals: false,
     environment: 'node',
-    include: ['test/**/*.test.ts'],
+    include: ['test/**/*.test.{ts,tsx}'],
+    setupFiles: ['./test/surface-setup.ts'],
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',
@@ -42,6 +48,7 @@ export default defineConfig({
       exclude: [
         // core 的源码经别名进来了，但它不是本包该测的代码——算进来只会让尺子说假话。
         '../topos-core/**',
+        '../topos-document-render/**',
         'dist/**',
         'test/**',
         '**/*.config.ts',
@@ -53,6 +60,10 @@ export default defineConfig({
          * 自己那两个桶是同一条理由。
          */
         'src/index.ts',
+        // 界面挂载入口：只做 `createRoot` 与连宿主，由桌面端真机截图验收，不在单元覆盖里。
+        'src/surface/embedded.ts',
+        'src/surface/standalone.tsx',
+        'src/surface/appearance.ts',
       ],
       // 棘轮下限：设在当前基线下方留少量冗余。只允许上调。
       thresholds: { statements: 95, branches: 90, functions: 95, lines: 95 },

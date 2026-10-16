@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createRenderDocumentTool, MAX_PAGES_PER_CALL } from '@/tool.js';
 
-import { fakeAccess, makeWorkspace, type Workspace } from './support/context.js';
+import { fakeRenderer, makeWorkspace, type Workspace } from './support/context.js';
 
 let workspace: Workspace | undefined;
 
@@ -17,7 +17,7 @@ describe('render_document', () => {
   it('读工作区文件交给平台资源，正文逐页列出路径与尺寸', async () => {
     workspace = makeWorkspace();
     workspace.put('docs/report.pdf', PDF);
-    const access = fakeAccess({ totalPages: 2 });
+    const access = fakeRenderer({ totalPages: 2 });
     const result = await createRenderDocumentTool(access).execute(
       { path: 'docs/report.pdf' },
       workspace.context,
@@ -34,7 +34,7 @@ describe('render_document', () => {
   it('只读运行下照样可用（不写工作区）', async () => {
     workspace = makeWorkspace('read-only');
     workspace.put('a.docx', new Uint8Array([1]));
-    const result = await createRenderDocumentTool(fakeAccess()).execute(
+    const result = await createRenderDocumentTool(fakeRenderer()).execute(
       { path: 'a.docx' },
       workspace.context,
     );
@@ -45,7 +45,7 @@ describe('render_document', () => {
   it('pages 与 longEdge 原样交下去', async () => {
     workspace = makeWorkspace();
     workspace.put('a.pdf', PDF);
-    const access = fakeAccess({ totalPages: 9 });
+    const access = fakeRenderer({ totalPages: 9 });
     await createRenderDocumentTool(access).execute(
       { path: 'a.pdf', pages: '2,4-5', longEdge: 1024 },
       workspace.context,
@@ -58,7 +58,7 @@ describe('render_document', () => {
   it('入参无效时不读文件、不调渲染', async () => {
     workspace = makeWorkspace();
     workspace.put('a.pdf', PDF);
-    const access = fakeAccess();
+    const access = fakeRenderer();
     const tool = createRenderDocumentTool(access);
     const outcomes = await Promise.all([
       tool.execute({ path: 'a.pdf', pages: 'x' }, workspace.context),
@@ -76,7 +76,7 @@ describe('render_document', () => {
 
   it('越出工作区的路径被拒，不读、不渲染', async () => {
     workspace = makeWorkspace();
-    const access = fakeAccess();
+    const access = fakeRenderer();
     const result = await createRenderDocumentTool(access).execute(
       { path: '../../etc/x.pdf' },
       workspace.context,
@@ -89,7 +89,7 @@ describe('render_document', () => {
   it('回执的下一步：装了 image_describe 才提它，只在回执里出现', async () => {
     workspace = makeWorkspace();
     workspace.put('a.pdf', PDF);
-    const tool = (has: boolean) => createRenderDocumentTool(fakeAccess(), undefined, () => has);
+    const tool = (has: boolean) => createRenderDocumentTool(fakeRenderer(), undefined, () => has);
     const without = await tool(false).execute({ path: 'a.pdf', pages: '1' }, workspace.context);
     const withDescribe = await tool(true).execute({ path: 'a.pdf', pages: '1' }, workspace.context);
 
@@ -102,7 +102,7 @@ describe('render_document', () => {
     workspace = makeWorkspace();
     workspace.put('a.docx', new Uint8Array([1]));
     const failWith = async (code: string, message: string, signal?: AbortSignal) => {
-      const access = fakeAccess();
+      const access = fakeRenderer();
       const thrown = Object.assign(new Error(message), { code });
       const tool = createRenderDocumentTool(
         { ...access, render: async () => Promise.reject(thrown) },
@@ -128,7 +128,7 @@ describe('render_document', () => {
   it('渲染失败落 command-failed，原因原样带上', async () => {
     workspace = makeWorkspace();
     workspace.put('a.docx', new Uint8Array([1]));
-    const result = await createRenderDocumentTool(fakeAccess({ fail: '转换超时' })).execute(
+    const result = await createRenderDocumentTool(fakeRenderer({ fail: '转换超时' })).execute(
       { path: 'a.docx' },
       workspace.context,
     );
@@ -141,11 +141,11 @@ describe('render_document', () => {
   it('缺省截断与点名不存在的页都如实给出结构化的那一行', async () => {
     workspace = makeWorkspace();
     workspace.put('a.pdf', PDF);
-    const truncated = await createRenderDocumentTool(fakeAccess({ totalPages: 30 })).execute(
+    const truncated = await createRenderDocumentTool(fakeRenderer({ totalPages: 30 })).execute(
       { path: 'a.pdf' },
       workspace.context,
     );
-    const absent = await createRenderDocumentTool(fakeAccess({ totalPages: 3 })).execute(
+    const absent = await createRenderDocumentTool(fakeRenderer({ totalPages: 3 })).execute(
       { path: 'a.pdf', pages: '2,7' },
       workspace.context,
     );

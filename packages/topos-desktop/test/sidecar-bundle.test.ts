@@ -290,22 +290,6 @@ describe('铺出来的包树', () => {
    * 判据落在**那两个入口文件真的在**，不是"目录存在"：目录在而入口不在，
    * 表现与什么都没铺一模一样（koffi 那次就是这个形态）。
    */
-  it('文档渲染的 PDFium wasm 铺进去了，且从包内加载得起来', async () => {
-    // 它按 `import.meta.url` 读同包的 `dist/pdfium.wasm`：少了它，启动不报错，第一次光栅化才失败。
-    const pdfium = path.join(staged, 'node_modules', '@hyzyla', 'pdfium', 'dist');
-    expect(
-      existsSync(
-        path.join(staged, 'node_modules', '@topos', 'document-render', 'dist', 'index.js'),
-      ),
-    ).toBe(true);
-    expect(statSync(path.join(pdfium, 'pdfium.wasm')).size).toBeGreaterThan(1024 * 1024);
-    const loaded = (await import(pathToFileURL(path.join(pdfium, 'index.esm.js')).href)) as {
-      PDFiumLibrary: { init(): Promise<{ destroy(): void }> };
-    };
-    const engine = await loaded.PDFiumLibrary.init();
-    engine.destroy();
-  });
-
   it('环境自检包的两个子路径入口都铺进去了', () => {
     const doctor = path.join(staged, 'node_modules', '@topos', 'doctor');
 
@@ -346,6 +330,28 @@ describe('铺出来的包树', () => {
     await expect(
       Promise.all(entries.map((entry) => import(pathToFileURL(entry).href))),
     ).resolves.toHaveLength(entries.length);
+  });
+
+  /**
+   * **文档渲染的 PDFium wasm 跟着插件进了插件目录，宿主的 sidecar 里没有它。**
+   *
+   * 渲染库只被文档渲染插件依赖（`topos-office-render`「平台侧重做」）：它在插件目录的依赖树里，
+   * 不在宿主的 sidecar 里。PDFium 按 `import.meta.url` 读同包的 `dist/pdfium.wasm`：少了它，
+   * 启动不报错，第一次光栅化才失败——所以判据落在「从插件目录加载得起来」。
+   */
+  it('文档渲染的 PDFium wasm 在插件目录里且加载得起来，sidecar 不携带渲染库', async () => {
+    const modules = path.join(PLUGIN_CATALOG_DIR, 'node_modules');
+    const pdfium = path.join(modules, '@hyzyla', 'pdfium', 'dist');
+    expect(existsSync(path.join(modules, '@topos', 'document-render', 'dist', 'index.js'))).toBe(
+      true,
+    );
+    expect(existsSync(path.join(staged, 'node_modules', '@topos', 'document-render'))).toBe(false);
+    expect(statSync(path.join(pdfium, 'pdfium.wasm')).size).toBeGreaterThan(1024 * 1024);
+    const loaded = (await import(pathToFileURL(path.join(pdfium, 'index.esm.js')).href)) as {
+      PDFiumLibrary: { init(): Promise<{ destroy(): void }> };
+    };
+    const engine = await loaded.PDFiumLibrary.init();
+    engine.destroy();
   });
 
   /**

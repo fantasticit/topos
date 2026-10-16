@@ -2,9 +2,9 @@
  * `@topos/document-render` —— 文档渲染共享库（design：`openspec/changes/topos-office-render`）。
  *
  * 定位同 `@topos/doctor`：**自己不具体化任何接缝**，进程执行、沙箱、配置存储都由调用方传入。
- * 格式知识（扩展名、`soffice` 这个名字）全在这里，组合根与插件一个都不写。
+ * 格式知识（扩展名、`soffice` 这个名字）全在这里，插件一个都不写。**唯一的依赖方是
+ * `@topos/plugin-document-render`**：平台包（core / host / cli / app 与插件公共 API）不依赖它。
  */
-export { documentRenderAccessOf, type DocumentRenderAccessView } from './access.js';
 export { createSofficePdfConverter, DEFAULT_CONVERT_TIMEOUT_MS } from './converter.js';
 export type { ConvertInput, SofficeConverter, SofficeConverterOptions } from './converter.js';
 export { DocumentRenderError, type DocumentRenderErrorCode } from './errors.js';

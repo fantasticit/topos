@@ -1,7 +1,7 @@
 /**
  * 工具用例的支架：**真临时工作区 + 真路径解析器 + 真 `WorkspaceFs`**（与 `image_describe`
  * 的用例同一个理由：边界判定是「先 realpath 再词法规范化」，假解析器证明不了越界被拦）。
- * 唯一的替身是平台资源 `DocumentRenderAccess`。
+ * 唯一的替身是渲染器（`@topos/document-render` 的 `DocumentRenderer`）。
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,11 +10,7 @@ import path from 'node:path';
 import type { SandboxExecutionPolicy, ToolContext } from '@topos/core';
 import { createNodePathResolver } from '@core/node/path-resolver';
 import { createNodeWorkspaceFs } from '@core/node/workspace-fs';
-import type {
-  DocumentRenderAccess,
-  DocumentRenderAccessRequest,
-  DocumentRenderAccessStatus,
-} from '@topos/plugin-node-api';
+import type { DocumentRenderer, DocumentRenderStatus, RenderRequest } from '@topos/document-render';
 
 export interface Workspace {
   readonly root: string;
@@ -47,25 +43,39 @@ export function makeWorkspace(mode: SandboxExecutionPolicy['mode'] = 'workspace-
   };
 }
 
-export interface FakeAccess extends DocumentRenderAccess {
-  readonly calls: DocumentRenderAccessRequest[];
+export interface FakeRenderer extends DocumentRenderer {
+  readonly calls: RenderRequest[];
+  /** `refresh()` 被调了几次。 */
+  readonly refreshes: number;
 }
 
-/** 假平台资源：认 `.pdf` / `.docx`，按请求页码回假路径；`totalPages` 由用例定。 */
-export function fakeAccess(
+const AVAILABLE: DocumentRenderStatus = {
+  available: true,
+  version: '26.8.1.2',
+  executable: '/opt/lo/program/soffice',
+};
+
+/** 假渲染器：认 `.pdf` / `.docx`，按请求页码回假路径；`totalPages` 与状态由用例定。 */
+export function fakeRenderer(
   options: {
-    readonly status?: DocumentRenderAccessStatus;
+    readonly status?: DocumentRenderStatus;
     readonly totalPages?: number;
     readonly fail?: string;
   } = {},
-): FakeAccess {
-  const calls: DocumentRenderAccessRequest[] = [];
+): FakeRenderer {
+  const calls: RenderRequest[] = [];
   const totalPages = options.totalPages ?? 3;
-  return {
+  const renderer = {
     calls,
-    status: async () => options.status ?? { available: true },
-    supports: (name) => /\.(pdf|docx)$/u.test(name),
-    render: async (request) => {
+    refreshes: 0,
+    status: async () => options.status ?? AVAILABLE,
+    refresh: () => {
+      renderer.refreshes += 1;
+    },
+    supports: (name: string) => /\.(pdf|docx)$/u.test(name),
+    toPdf: async () => new Uint8Array(),
+    peekPdf: async () => undefined,
+    render: async (request: RenderRequest) => {
       calls.push(request);
       if (options.fail !== undefined) {
         throw new Error(options.fail);
@@ -84,4 +94,5 @@ export function fakeAccess(
       return { totalPages, pages };
     },
   };
+  return renderer;
 }

@@ -1,0 +1,148 @@
+/*
+ * 「文档渲染」配置页。页边距由平台的二级页容器出（`--space-page-inline`），本页根不再出左右
+ * 内边距（`rules/ux-design-principles.md` 4.6）。颜色一律取主题 token，亮暗随宿主。
+ *
+ * 窄窗口：按本页自己的宽度折行（容器查询），而不是按窗口——插件页在侧栏收起与展开时正文宽度不同。
+ */
+.page {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-panel);
+  min-width: 0;
+  color: hsl(var(--foreground));
+}
+
+.section {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: var(--weight-title);
+}
+
+.hint {
+  margin: 0;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+}
+
+/* 状态块：图标形状（勾 / 叹号）+ 标题文字共同表达状态，颜色只是第三重。 */
+.status {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 8px;
+  padding: 14px var(--space-card);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+
+.glyphOk,
+.glyphWarn {
+  flex: none;
+  margin-top: 1px;
+}
+
+.glyphOk {
+  color: hsl(var(--tone-green));
+}
+
+.glyphWarn {
+  color: hsl(var(--tone-amber));
+}
+
+.statusBody {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.what {
+  margin: 0;
+  font-weight: var(--weight-title);
+}
+
+.why {
+  margin: 0;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+}
+
+/* 可执行文件的落点：等宽便于逐字核对，长路径折行而不撑破卡片。 */
+.location {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  margin-top: 6px;
+}
+
+.actions,
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.buttons {
+  margin-top: 12px;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+  gap: 14px;
+  align-items: start;
+  padding: 14px 0;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.label {
+  font-weight: var(--weight-title);
+}
+
+.control {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.input {
+  font-family: var(--font-mono);
+}
+
+.error {
+  margin: 0;
+  color: hsl(var(--tone-amber));
+  font-size: var(--fs-sm);
+}
+
+.note {
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+}
+
+.state {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin: 0;
+  color: hsl(var(--subtle));
+}
+
+.state p {
+  margin: 0;
+}
+
+@container (max-width: 560px) {
+  .field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -3,59 +3,71 @@ import path from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { parseToposPluginManifest } from '@topos/plugin-contract';
 import type { PluginRegistrar, RegistrationHandle } from '@topos/plugin-node-api';
 
 import plugin from '@/plugin.js';
+import {
+  DOCUMENT_RENDER_SETTINGS_METHODS,
+  DOCUMENT_RENDER_SETTINGS_SURFACE,
+  READINESS_METHOD,
+} from '@/settings.js';
 import { RENDER_DOCUMENT_TOOL_NAME } from '@/tool.js';
 
+async function registered() {
+  const register = vi.fn<PluginRegistrar['register']>(
+    () =>
+      ({
+        plugin: { id: 'fixture', version: '1.0.0', generation: 1 },
+        scope: { kind: 'process', id: 'fixture', epoch: 0 },
+        contributionKind: 'tool',
+        contributionId: RENDER_DOCUMENT_TOOL_NAME,
+        revoke: vi.fn(),
+      }) satisfies RegistrationHandle,
+  );
+  await plugin.activate({ manifest: { declares: {} }, register } as unknown as PluginRegistrar);
+  return register.mock.calls;
+}
+
+async function manifest() {
+  return parseToposPluginManifest(await readFile(path.join(process.cwd(), 'package.json'), 'utf8'));
+}
+
 describe('统一插件入口', () => {
-  it('注册一件工具贡献与一份运行贡献，运行贡献申请文档渲染平台资源', async () => {
-    const register = vi.fn<PluginRegistrar['register']>(
-      () =>
-        ({
-          plugin: { id: 'fixture', version: '1.0.0', generation: 1 },
-          scope: { kind: 'process', id: 'fixture', epoch: 0 },
-          contributionKind: 'tool',
-          contributionId: RENDER_DOCUMENT_TOOL_NAME,
-          revoke: vi.fn(),
-        }) satisfies RegistrationHandle,
-    );
+  it('注册工具、运行贡献、配置与就绪 control、配置页；运行贡献不申请平台专用资源', async () => {
+    const calls = await registered();
 
-    await plugin.activate({ manifest: { declares: {} }, register } as unknown as PluginRegistrar);
-
-    expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+    expect(calls.map((call) => call.slice(0, 2))).toEqual([
       ['tool', RENDER_DOCUMENT_TOOL_NAME],
       ['run', 'document-render'],
+      ...DOCUMENT_RENDER_SETTINGS_METHODS.map((method) => ['control', method]),
+      ['control', READINESS_METHOD],
+      ['surface', DOCUMENT_RENDER_SETTINGS_SURFACE.id],
     ]);
-    expect(register.mock.calls[0]?.[2]).toEqual({ toolExtension: expect.any(Function) });
-    expect((register.mock.calls[1]?.[2] as { platformNeeds?: unknown }).platformNeeds).toEqual({
-      documentRender: true,
-    });
+    expect(calls[0]?.[2]).toEqual({ toolExtension: expect.any(Function) });
+    expect((calls[1]?.[2] as { platformNeeds?: unknown }).platformNeeds).toBeUndefined();
   });
 
-  it('清单声明的工具与注册的一致，且没有提示词节、不依赖别的插件', async () => {
-    const manifest = JSON.parse(
-      await readFile(path.join(process.cwd(), 'package.json'), 'utf8'),
-    ) as {
-      readonly toposPlugin: {
-        readonly capability: {
-          readonly dependencies: readonly unknown[];
-          readonly requires: readonly unknown[];
-        };
-        readonly declares: {
-          readonly tools: readonly { readonly id: string }[];
-          readonly runs: readonly { readonly id: string }[];
-          readonly prompts: readonly unknown[];
-        };
-      };
-    };
+  it('清单与注册一致：工具、control、就绪自报方法；没有提示词节、不依赖别的插件', async () => {
+    const parsed = await manifest();
+    const calls = await registered();
+    const controls = calls.filter(([kind]) => kind === 'control').map(([, id]) => id);
 
-    expect(manifest.toposPlugin.declares.tools.map((tool) => tool.id)).toEqual([
-      RENDER_DOCUMENT_TOOL_NAME,
-    ]);
-    expect(manifest.toposPlugin.declares.runs.map((run) => run.id)).toEqual(['document-render']);
-    expect(manifest.toposPlugin.declares.prompts).toEqual([]);
-    expect(manifest.toposPlugin.capability.dependencies).toEqual([]);
-    expect(manifest.toposPlugin.capability.requires).toEqual([]);
+    expect(parsed.declares.tools.map((tool) => tool.id)).toEqual([RENDER_DOCUMENT_TOOL_NAME]);
+    expect(parsed.declares.controls).toEqual(controls);
+    expect(parsed.declares.readiness).toEqual({ status: READINESS_METHOD });
+    expect(parsed.declares.prompts).toEqual([]);
+    expect(parsed.capability.dependencies).toEqual([]);
+    expect(parsed.capability.requires).toEqual([]);
+  });
+
+  it('配置页声明在插件页（settingsPlacement: plugin），与注册的 surface 同一个 id', async () => {
+    const surfaces = (await manifest()).declares.surfaces;
+
+    expect(
+      surfaces
+        .filter((surface) => surface.slot === 'settings' && surface.settingsPlacement === 'plugin')
+        .map((surface) => surface.id),
+    ).toEqual([DOCUMENT_RENDER_SETTINGS_SURFACE.id]);
   });
 });
