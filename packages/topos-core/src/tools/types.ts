@@ -306,6 +306,13 @@ export interface Tool {
 
 export interface ToolSecurityDeclaration {
   readonly effect: ToolEffect;
+  /**
+   * 按入参细化这一次调用的副作用；返回 `undefined` 即沿用 `effect`。审批按细化后的那一档
+   * 裁决（只读模式的写入拦截同此）。给「同一件工具里有的动作只读本地数据、有的动作碰外部」
+   * 的形态用——让只读的那一类也按声明的最重副作用审批，卡上会是一个不碰外部的操作，
+   * 而卡上的「始终允许」放行的却是整件工具的外部动作。
+   */
+  effectOf?(input: unknown): ToolEffect | undefined;
   /** 文件调用的长期候选可建议父目录；匹配和单次执行仍使用完整目标。 */
   readonly pathTarget?: 'file' | 'directory' | undefined;
   /** 搜索可能读取目标目录下任意后代；拒绝规则必须检查覆盖范围。 */

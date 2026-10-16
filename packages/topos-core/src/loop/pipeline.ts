@@ -295,11 +295,12 @@ async function authorize(
     options.context === undefined
       ? undefined
       : tool.security?.target?.(call.input, options.context);
+  const effect = tool.security?.effectOf?.(call.input) ?? tool.security?.effect;
   const outcome = await gate.authorize({
     callId: call.callId,
     toolName: call.name,
     input: call.input,
-    ...(tool.security === undefined ? {} : { effect: tool.security.effect }),
+    ...(effect === undefined ? {} : { effect }),
     ...(target === undefined ? {} : { target }),
     pathTarget: tool.security?.pathTarget,
     searchesDescendants: tool.security?.searchesDescendants,
@@ -313,7 +314,7 @@ async function authorize(
     requiresApproval:
       requiresSandboxWriteApproval(target, options.context, tool.security, call.input) ||
       (options.context?.policy.mode === 'read-only' &&
-        (tool.security?.effect === 'write' || tool.security?.effect === 'destructive')),
+        (effect === 'write' || effect === 'destructive')),
   });
   return applyPreapproval(outcome, gate.preapproval);
 }

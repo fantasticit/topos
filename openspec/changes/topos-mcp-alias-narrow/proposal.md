@@ -43,6 +43,26 @@ core 原先**没有**审批前校验入参的口子：`security.target` 返回 `
 `precheck` 与 `execute` 共用同一个 `rejectionOf`，未收窄的入口对不存在的名字同样处理。
 `security.target` 对成员表外的名字仍落到那个名字上，作为别处拿它去审批时的兜底。
 
+### `describe` 按只读审批
+
+实测（`topos-plugin-acceptance/test/host/mcp-describe-approval-wire.test.ts` 加修复前的那次运行）：
+标准与严格模式、`ask` 与 `trusted` 服务器四格里，入口的 `describe` **全部弹卡**，卡上的
+目标是服务器级匹配器，长期放行候选即整台服务器。原因是审批取的是工具声明的静态副作用
+`external`：标准模式下 `external` 一律询问（`approval-policy.ts` 的 `standardSensitive`），
+严格模式下非 `read` 一律询问；`mcpBoundaryGuard` 对 describe 的豁免只管 `ask` 那条边界。
+
+两种修法二选一，取前者：
+
+- **副作用按入参取值**（采用）：`ToolSecurityDeclaration` 加可选 `effectOf(input)`，返回
+  `undefined` 即沿用 `effect`；管线（唯一把副作用交给审批的地方）取细化后的那一档，
+  只读模式的写入拦截同此。没有改 `effect` 字段本身的类型——它还被当作「这件工具最重会做
+  什么」的声明读，改成函数会让所有读它的地方都得先求值。`describe` 返回 `read`，于是仍经
+  策略裁决（拒绝规则照样生效），只是不再因副作用询问。
+- 「这次调用免审批」的通用判定（否决）：它绕开整套策略，拒绝规则与只读模式都管不到它，
+  比「如实声明副作用」宽得多。
+
+`call` 不受影响：同一入口的 `call` 在四格里仍各弹一张卡（同一份用例守着）。
+
 ### 评估过的方向
 
 1. **tasks 里登记的方向**：「出口裁剪把命中的别名交给入口，入口按命中集合裁索引与 call」。

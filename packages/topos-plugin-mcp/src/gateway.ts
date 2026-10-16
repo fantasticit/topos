@@ -91,6 +91,9 @@ export function mcpGatewayTool(options: McpGatewayOptions): Tool {
     narrowTo: (aliases) => narrowedGateway(options, aliases),
     security: {
       effect: 'external',
+      // describe 只读连接时已取回的说明与入参，不碰服务器；eager 形态下这些文字本来就在
+      // 工具表里。按只读审批，否则卡上的「始终允许」会落成整台服务器的放行。
+      effectOf: (input) => (isMcpGatewayDescribe(input) ? 'read' : undefined),
       target: (input) => {
         const tool = recordOf(input)?.tool;
         const member = memberOf(tool);

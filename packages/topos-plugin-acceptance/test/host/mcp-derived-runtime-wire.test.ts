@@ -347,7 +347,7 @@ describe('MCP 收窄入口经真实审批闸门', () => {
       boundaryForTools: (tools: readonly Tool[]) => mcpBoundaryGuard(runtime, tools),
       permission: async (request: PermissionRequest) => {
         permissions.push(request);
-        return { type: 'permission', decision: 'denied' };
+        return { type: 'permission', decision: 'rejected' };
       },
     } as unknown as AgentConfig;
     const derived = [
