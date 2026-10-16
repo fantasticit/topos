@@ -95,6 +95,11 @@ function embeddedCssBoundary(postcss) {
       ) {
         return { code: '', map: null };
       }
+      /*
+       * **只有 `standalone.css` 与 `shared/surface.css` 收进界面根。** 弹窗经 portal 渲染在宿主
+       * body 下、不在根之内，写在这两份里的弹窗样式嵌入后一条都不命中；弹窗用的类放进
+       * `*.overlay.css`（不在这张名单上，原样放行），类名自带命名空间。
+       */
       if (!id.endsWith('/standalone.css') && !id.endsWith('/shared/surface.css')) {
         return undefined;
       }

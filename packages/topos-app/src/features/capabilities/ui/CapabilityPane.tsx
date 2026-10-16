@@ -6,6 +6,7 @@ import { type CapabilityRow } from '@/platform/host/contracts/capability-listing
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
 import { BRAND_NAME } from '../../../shared/lib/brand.js';
+import { orderedCapabilitiesOf } from '@/features/capabilities/model/capability-order.js';
 import type { ShownRejection } from '@/features/capabilities/model/command-rejection.js';
 import { PluginConfigButton, type PluginConfigTarget } from './PluginConfigButton.js';
 import { CapabilityGlyph } from './capability-identity.js';
@@ -39,7 +40,11 @@ export function CapabilityPane(props: {
   /** 挂到各卡的被拒命令，键是包名。不给或没有条目即不画那一段。 */
   commandRejections?: ReadonlyMap<string, readonly ShownRejection[]> | undefined;
 }) {
-  const orderedCapabilities = orderedCapabilitiesOf(props.capabilities);
+  const orderedCapabilities = orderedCapabilitiesOf(
+    props.capabilities,
+    (block) =>
+      props.onOpenConfig !== undefined && props.configEntries?.has(block.packageName) === true,
+  );
   return (
     <section className={styles.group} data-capability-group="true" data-capability-scope="next-run">
       {/*
@@ -75,30 +80,6 @@ export function CapabilityPane(props: {
       )}
     </section>
   );
-}
-
-/**
- * 先分可开关与固定启用，再在各段内把需要用户继续处理的配置缺口放在最前。
- * 这样固定启用但仍需配置的插件不会插进可开关项之间；同档只比较原始下标，
- * 插件清单仍然拥有自己的内部顺序，App 不另造一张插件表。
- */
-function orderedCapabilitiesOf(capabilities: readonly CapabilityRow[]): CapabilityRow[] {
-  return capabilities
-    .map((block, index) => ({ block, index }))
-    .sort(
-      (left, right) =>
-        capabilityOrderOf(left.block) - capabilityOrderOf(right.block) || left.index - right.index,
-    )
-    .map(({ block }) => block);
-}
-
-function capabilityOrderOf(block: CapabilityRow): number {
-  const fixed =
-    block.pinned !== undefined || block.requiredBy !== undefined || block.lockedBy !== undefined;
-  if (!fixed) {
-    return block.needsConfig === undefined ? 1 : 0;
-  }
-  return block.needsConfig === undefined ? 3 : 2;
 }
 
 function configEntryProp(entry: PluginConfigTarget | undefined): {

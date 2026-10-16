@@ -6,6 +6,8 @@ import HtmlWorker from 'monaco-editor/language/html/html.worker?worker';
 import JsonWorker from 'monaco-editor/language/json/json.worker?worker';
 import TypeScriptWorker from 'monaco-editor/language/typescript/ts.worker?worker';
 
+import { useColorScheme } from '@topos/ui/shared/theme/use-scheme.js';
+
 import styles from './code-preview.module.css';
 
 globalThis.MonacoEnvironment = {
@@ -47,6 +49,9 @@ function languageOf(name: string): string {
 
 export default function MonacoCodePreview(props: { readonly name: string; readonly text: string }) {
   const container = useRef<HTMLDivElement>(null);
+  const scheme = useColorScheme();
+  const schemeRef = useRef(scheme);
+  schemeRef.current = scheme;
 
   useEffect(() => {
     if (container.current === null) {
@@ -67,7 +72,7 @@ export default function MonacoCodePreview(props: { readonly name: string; readon
       wordWrap: 'on',
       fontFamily: 'var(--font-mono)',
       fontSize: 13,
-      theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'vs-dark' : 'vs',
+      theme: schemeRef.current === 'dark' ? 'vs-dark' : 'vs',
       scrollbar: { vertical: 'hidden', horizontal: 'hidden' },
     });
     return () => {
@@ -75,6 +80,11 @@ export default function MonacoCodePreview(props: { readonly name: string; readon
       model.dispose();
     };
   }, [props.name, props.text]);
+
+  /* 明暗跟应用走、不跟系统；编辑器主题是全局的，随应用切换即时更新。 */
+  useEffect(() => {
+    monaco.editor.setTheme(scheme === 'dark' ? 'vs-dark' : 'vs');
+  }, [scheme]);
 
   return <div ref={container} className={styles.editor} data-monaco-preview="true" />;
 }

@@ -59,12 +59,12 @@
       const before = [['新建任务'],['我的文件'],['技能'],['插件'],['更多']];
       const rows = `
         <div class="row"><span class="icon">助</span><div><div class="title">消息助理</div><div class="desc">通过外部消息通道接收任务，并把结果回传给对方。</div><div class="meta">已启用，但尚未连接任何消息通道</div></div><div class="actions"><span class="switch"></span><button>配置</button></div></div>
+        <div class="row"><span class="icon">图</span><div><div class="title">图像生成</div><div class="desc">使用独立指派的图像模型生成并保存图片。</div><div class="meta">已启用，但尚未指定图像生成模型</div></div><div class="actions"><span class="switch"></span><button>配置</button></div></div>
         <div class="row"><span class="icon">插</span><div><div class="title">MCP 服务</div><div class="desc">连接你配置的 MCP 服务，并把它们提供的工具交给任务使用。</div></div><div class="actions"><span class="switch"></span><button>配置</button></div></div>
         <div class="row"><span class="icon">知</span><div><div class="title">知识库</div><div class="desc">在工作区内维护由模型整理、由你阅读的知识库。</div></div><div class="actions"><span class="switch"></span><button>配置</button></div></div>
         <div class="row"><span class="icon">运</span><div><div class="title">Agent 运行时</div><div class="desc">将任务委派给本机的 Agent 运行时，并管理持续会话与隔离开发。</div></div><div class="actions"><span class="switch"></span><button>配置</button></div></div>
-        <div class="row"><span class="icon">图</span><div><div class="title">图像生成</div><div class="desc">使用独立指派的图像模型生成并保存图片。</div><div class="meta">已启用，但尚未指定图像生成模型</div></div><div class="actions"><span class="switch"></span><button>配置</button></div></div>
         <div class="row"><span class="icon">技</span><div><div class="title">工作项</div><div class="desc">为任务、后台作业与跨会话工作提供统一账本。</div></div><div class="actions"><span class="fixed">固定启用</span></div></div>`;
-      const listBody = `<h1>插件</h1><div class="head"><strong>内置插件</strong><span>6</span><span>多数更改在下一次运行时生效</span></div>${rows}<div class="note">需要额外设置的插件带有「配置」按钮；点击后在本页内打开该插件的配置页，可随时返回插件列表。</div>`;
+      const listBody = `<h1>插件</h1><div class="head"><strong>内置插件</strong><span>6</span><span>多数更改在下一次运行时生效</span></div>${rows}<div class="note">排序：需要配置的插件在最前，其次是带「配置」按钮的插件，最后是没有配置项的插件。点击「配置」后在本页内打开该插件的配置页，可随时返回插件列表。</div>`;
       const bar = (name) => `<div class="bar"><button class="back" aria-label="返回插件列表">‹ <span>插件</span></button><div class="crumb"><span>插件</span><span>/</span><b>${name}</b></div></div>`;
       const assistants = `<div class="sec"><h2>消息通道</h2><p class="hint">连接后，来自该通道的消息会作为任务交给助理处理。</p>
           <div class="item"><span class="icon">企</span><div><div class="title">企业微信</div><div class="desc"><span class="dot"></span>已连接 · 2 个助理</div></div><button>管理</button></div>

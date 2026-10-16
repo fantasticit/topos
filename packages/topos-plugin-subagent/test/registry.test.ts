@@ -138,6 +138,7 @@ function makeRegistry(
   overrides: {
     readonly lifecycleId?: string;
     readonly maxDepth?: number;
+    readonly baseDepth?: number;
     readonly authorities?: readonly ('parent' | 'user')[];
     readonly interruptGraceMs?: number;
   } = {},
@@ -148,6 +149,7 @@ function makeRegistry(
     launch,
     lifecycleId: overrides.lifecycleId ?? 'life-1',
     ...(overrides.maxDepth === undefined ? {} : { maxDepth: overrides.maxDepth }),
+    ...(overrides.baseDepth === undefined ? {} : { baseDepth: overrides.baseDepth }),
     ...(overrides.authorities === undefined ? {} : { authorities: overrides.authorities }),
     ...(overrides.interruptGraceMs === undefined
       ? {}
@@ -233,10 +235,9 @@ describe('持久枚举', () => {
 
     await harness.registry.start(spec('s1', { parentId: 'plan' }));
 
-    const listed = await makeRegistry(
-      openStore(root),
-      controllable().launch,
-    ).registry.descendants();
+    const listed = await makeRegistry(openStore(root), controllable().launch, {
+      maxDepth: 2,
+    }).registry.descendants();
     expect(listed.map((record) => record.id)).toEqual(['s1']);
   });
 });
@@ -265,12 +266,12 @@ async function seed(
 describe('深度上限', () => {
   it('已达上限者再起子代理被拒，理由里有数字', async () => {
     const root = await makeRoot();
-    const harness = makeRegistry(openStore(root), controllable().launch);
+    const harness = makeRegistry(openStore(root), controllable().launch, { maxDepth: 2 });
 
     await harness.registry.start(spec('s1'));
     await harness.registry.start(spec('s2', { parentId: 's1' }));
 
-    expect(DEFAULT_MAX_SUBAGENT_DEPTH).toBe(2);
+    expect(DEFAULT_MAX_SUBAGENT_DEPTH).toBe(1);
     const failing = harness.registry.start(spec('s3', { parentId: 's2' }));
     expect(await codeOf(failing)).toBe('depth-exceeded');
     // 上一句已经把 promise 消费掉了，这里重新造一个来看文案。
@@ -299,6 +300,22 @@ describe('深度上限', () => {
 
     expect(running.depth).toBe(1);
     expect(await harness.registry.depthOf('s1')).toBe(1);
+  });
+
+  it('派生会话里的账本从本运行自己的深度起数：已在第 1 层的运行只能再派一层', async () => {
+    const root = await makeRoot();
+    const harness = makeRegistry(openStore(root), controllable().launch, {
+      maxDepth: 2,
+      baseDepth: 1,
+    });
+
+    const first = await harness.registry.start(spec('s1'));
+
+    expect(first.depth).toBe(2);
+    expect(await harness.registry.depthOf('s1')).toBe(2);
+    expect(await codeOf(harness.registry.start(spec('s2', { parentId: 's1' })))).toBe(
+      'depth-exceeded',
+    );
   });
 
   it('上限可调；调到 1 时孙代理就起不来', async () => {
@@ -512,7 +529,10 @@ describe('崩了有交代', () => {
 describe('孤儿', () => {
   it('持有者不是当前实例的在飞记录，被通用回收路收走并留痕', async () => {
     const root = await makeRoot();
-    const dead = makeRegistry(openStore(root), controllable().launch, { lifecycleId: 'life-1' });
+    const dead = makeRegistry(openStore(root), controllable().launch, {
+      lifecycleId: 'life-1',
+      maxDepth: 2,
+    });
     await dead.registry.start(spec('s1'));
     await dead.registry.start(spec('s1a', { parentId: 's1' }));
 

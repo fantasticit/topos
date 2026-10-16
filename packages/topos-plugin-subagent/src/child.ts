@@ -23,6 +23,7 @@ import {
   beginRun,
   createAgent,
   openSessionContext,
+  projectDerivedRunConfig,
   type AgentConfig,
   type AgentDefinition,
   type AgentEventSink,
@@ -34,10 +35,13 @@ import {
 import { lastAssistantText } from '@topos/core/extension';
 import { WORK_CATALOG_PROMPT_FLAG, WORK_CONFIG_KEY } from '@topos/plugin-work';
 
+import { SUBAGENT_CONFIG_KEY } from './config-key.js';
 import { SUBAGENT_ASK_PROMPT_FLAG, SUBAGENT_PROMPT_FLAG } from './prompt-flags.js';
 
-import { childSessionIdOf } from './session-id.js';
-import type { SubagentSpec } from './types.js';
+import { SUBAGENT_SESSION_MARK, childSessionIdOf } from './session-id.js';
+import type { SubagentSuiteConfig } from './suite.js';
+import { SUBAGENT_TOOL_NAMES } from './tools.js';
+import { DEFAULT_MAX_SUBAGENT_DEPTH, type SubagentSpec } from './types.js';
 
 /*
  * **格式住在 `session-id.ts`，这里只再导出一次。**
@@ -49,31 +53,69 @@ import type { SubagentSpec } from './types.js';
 export { childSessionIdOf, isChildSessionId } from './session-id.js';
 
 /**
- * 派生运行的提示词标志：父代理那一份原样带下来，再把**它手上没有的两块**关掉。
+ * 子运行**还留不留子代理这块能力**：按深度判，且必须与工具表同一个答案。
  *
- * 下面 `withoutWork` 删掉了工作项键、子代理也不再派子代理，于是子运行的工具表里没有
- * `work_*` 与 `subagent_*`；而标志若顺着 `...base` 为真，50-work / 51-approval /
- * 66-subagent 三节会照常渲染给一个调不动它们的运行。文本的条件必须与事实同条件。
+ * 留的条件两条都要有：
+ *
+ *  1. **深度允许**：这一层再往下派一层不超过上限（`maxDepth`，缺省
+ *     `DEFAULT_MAX_SUBAGENT_DEPTH`）。到顶的那一层手里没有 `subagent_*`，账本那道
+ *     `depth-exceeded` 闸也就碰不到——能力在装配里表达不出来，而不是装了再拒。
+ *  2. **专家白名单含全部 `subagent_*`**：66 节同时点到派发、等待与查专家三件工具，
+ *     少一件节里就有一句教它调手上没有的东西。白名单只含一部分时整块不留。
+ *
+ * 返回值即子运行那份配置口袋里本包的值（深度加一）；`undefined` 即删掉这个键。
+ * 标志与键出自这同一个判断（`childPromptContext`），因此「工具表里有 `subagent_*`」
+ * 与「66 节在」是同一个事实的两面。
+ */
+function nestedSubagentConfig(
+  base: AgentConfig,
+  expert: ResolvedExpert,
+): SubagentSuiteConfig | undefined {
+  const own = base.extensions?.[SUBAGENT_CONFIG_KEY] as SubagentSuiteConfig | undefined;
+  if (own === undefined) {
+    return undefined;
+  }
+  const depth = (own.depth ?? 0) + 1;
+  const deeper = depth < (own.maxDepth ?? DEFAULT_MAX_SUBAGENT_DEPTH);
+  const whitelisted = SUBAGENT_TOOL_NAMES.every((name) => expert.toolNames.includes(name));
+  return deeper && whitelisted ? { ...own, depth } : undefined;
+}
+
+/**
+ * 派生运行的提示词标志：父代理那一份原样带下来，再把**它手上没有的那几块**关掉。
+ *
+ * 工作项键被删掉了，于是 `work_*` 不在子运行的工具表里；子代理那块按 `nestedSubagentConfig`
+ * 的同一个判断开或关。标志若顺着 `...base` 为真，50-work / 51-approval / 66-subagent 会照常
+ * 渲染给一个调不动它们的运行。文本的条件必须与事实同条件。
  * 这里不经插件运行时的「只能给自己声明的标志赋值」校验——派生配置由本包直接造，
  * 那道闸只拦 `materialize` 返回的 `promptFlags`。
  */
-function childPromptContext(base: AgentConfig): AgentConfig['promptContext'] {
+function childPromptContext(
+  base: AgentConfig,
+  nested: SubagentSuiteConfig | undefined,
+): AgentConfig['promptContext'] {
   return {
     ...base.promptContext,
     flags: {
       ...base.promptContext?.flags,
       [WORK_CATALOG_PROMPT_FLAG]: false,
-      [SUBAGENT_PROMPT_FLAG]: false,
-      [SUBAGENT_ASK_PROMPT_FLAG]: false,
+      [SUBAGENT_PROMPT_FLAG]: nested !== undefined,
+      [SUBAGENT_ASK_PROMPT_FLAG]: nested?.ask !== undefined,
     },
   };
 }
 
-/** 去掉工作项那一个键，其余原样。**不改原对象**——配置是共享的。 */
-function withoutWork(
+/** 去掉工作项那个键，子代理那个键按 `nested` 换值或删掉，其余原样。**不改原对象**。 */
+function childExtensions(
   extensions: Readonly<Record<string, unknown>>,
+  nested: SubagentSuiteConfig | undefined,
 ): Readonly<Record<string, unknown>> {
-  return Object.fromEntries(Object.entries(extensions).filter(([key]) => key !== WORK_CONFIG_KEY));
+  const rest = Object.fromEntries(
+    Object.entries(extensions).filter(
+      ([key]) => key !== WORK_CONFIG_KEY && key !== SUBAGENT_CONFIG_KEY,
+    ),
+  );
+  return nested === undefined ? rest : { ...rest, [SUBAGENT_CONFIG_KEY]: nested };
 }
 
 /**
@@ -184,6 +226,32 @@ export function childAgentConfig(
    */
   const definition = options.definitions?.get(expert.name);
   const modelName = options.modelOf?.(expert) ?? base.modelName;
+  const nested = nestedSubagentConfig(base, expert);
+  /*
+   * **别人家的键与标志由它们的主人裁**（`projectDerivedRunConfig`）：本包只认识工作项与
+   * 自己这两块，团长派出的子代理身上还挂着团队那一份——团队插件在运行附件里挂了投影器，
+   * 在这里把它自己的配置键与角色标志从子运行身上摘掉。
+   */
+  return projectDerivedRunConfig(
+    childConfigOf(base, expert, options, { definition, modelName, nested }),
+    {
+      mark: SUBAGENT_SESSION_MARK,
+    },
+  );
+}
+
+interface ChildConfigParts {
+  readonly definition: AgentDefinition | undefined;
+  readonly modelName: string;
+  readonly nested: SubagentSuiteConfig | undefined;
+}
+
+function childConfigOf(
+  base: AgentConfig,
+  expert: ResolvedExpert,
+  options: ChildSessionStarterOptions,
+  { definition, modelName, nested }: ChildConfigParts,
+): AgentConfig {
   return {
     ...base,
     /*
@@ -255,16 +323,19 @@ export function childAgentConfig(
       ...(definition === undefined ? {} : { definition }),
     },
     /*
-     * **工作项面掐掉**：子代理不自己再起子代理（那条路要经账本的深度检查，而账本在
-     * 上一层），而账本写的是工作项。
+     * **工作项面掐掉，子代理面按深度留或删**（`nestedSubagentConfig`）。子运行若还能再派
+     * 一层，它的账本记在自己会话的工作项树上（`createSubagentSuite` 现造一份），深度由
+     * 配置里逐层加一的 `depth` 接上，不靠工作项面。
      *
      * 掐法是从 `extensions` 口袋里**删掉工作项那个键**，不是给一个 `undefined` 字段
      * ——那个字段随工作项外置一起没了。删键这件事本包做得起：它本来就依赖
      * `@topos/plugin-work`（工作项是它的地基），因此 `WORK_CONFIG_KEY` 就在手边，
      * 不构成一次跨插件询问。
      */
-    ...(base.extensions === undefined ? {} : { extensions: withoutWork(base.extensions) }),
-    promptContext: childPromptContext(base),
+    ...(base.extensions === undefined
+      ? {}
+      : { extensions: childExtensions(base.extensions, nested) }),
+    promptContext: childPromptContext(base, nested),
     /*
      * **运行时可写根一律清掉。**
      *

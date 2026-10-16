@@ -33,6 +33,18 @@ export async function invokeGuardedPluginContribution<T>(
   }
 }
 
+/**
+ * 包一层工具时把收窄口子也包上：展开原件只会拷走原件的 `narrowTo`，收窄出来的那件
+ * 就绕过了外面这层（世代守卫、所有者盖章）。原件不会收窄时什么都不加。
+ */
+export function wrappedNarrowing(
+  tool: Tool,
+  wrap: (narrowed: Tool) => Tool,
+): Pick<Tool, 'narrowTo'> {
+  const narrowTo = tool.narrowTo?.bind(tool);
+  return narrowTo === undefined ? {} : { narrowTo: (aliases) => wrap(narrowTo(aliases)) };
+}
+
 function guardedTool(
   registry: PluginContributionRegistry | undefined,
   records: readonly OwnedPluginContribution[],
@@ -40,6 +52,7 @@ function guardedTool(
 ): Tool {
   return Object.freeze({
     ...tool,
+    ...wrappedNarrowing(tool, (narrowed) => guardedTool(registry, records, narrowed)),
     async execute(...args: Parameters<Tool['execute']>) {
       assertRecordsActive(registry, records);
       return tool.execute(...args);

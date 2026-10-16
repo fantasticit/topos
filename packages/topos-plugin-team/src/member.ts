@@ -30,6 +30,7 @@ import {
   beginRun,
   createAgent,
   openSessionContext,
+  projectDerivedRunConfig,
   resolveExpert,
   whitelistToolNamesOf,
   type AgentConfig,
@@ -59,7 +60,6 @@ import {
   type MemberTerminalStatus,
 } from './protocol/member-frames.js';
 import {
-  SUBAGENT_CONFIG_KEY,
   SUBAGENT_ASK_PROMPT_FLAG,
   SUBAGENT_PROMPT_FLAG,
   SUBAGENT_TOOL_NAMES,
@@ -71,24 +71,12 @@ import { memberActivityFrameOf } from './member-activity.js';
 import { memberBoardBody, memberFailureReason } from './member-failure.js';
 import type { MemberRuntimeActivityEntry } from './member-runtimes.js';
 import type { MemberRegistry } from './member-registry.js';
-import {
-  blackboardFor,
-  teamConfigOf,
-  TEAM_CONFIG_KEY,
-  teamPromptFlags,
-  type TeamRuntimeConfig,
-} from './runtime.js';
+import { blackboardFor, teamConfigOf, teamPromptFlags } from './runtime.js';
 import { TEAM_TOOL_NAMES } from './tools.js';
+import { MEMBER_SESSION_MARK, memberExtensions } from './derived-run.js';
 import { memberParamsOf, type TeamMember } from './types.js';
 
-/**
- * 本插件登记的派生会话记号（与 `package.json` 的 `toposPlugin.declares.derivedSessions`
- * 一致，由用例逐字比对）。成员会话是**一种派生会话**，标识由平台的 `derivedSessionIdOf`
- * 生成（design §23.10）；宿主按目录把这个记号归给本插件，不再 import 本包去认成员会话。
- * 与子代理的记号分开：两者的日志住在同一个会话目录里，任何一处"把这个目录列出来"的地方
- * 都要分得清它们不是用户开的对话。
- */
-export const MEMBER_SESSION_MARK = 'member';
+export { MEMBER_SESSION_MARK };
 
 /**
  * 会话标识的字符集是**封闭的**：`[A-Za-z0-9][A-Za-z0-9._-]{0,127}`（`session/log.ts`）。
@@ -436,158 +424,137 @@ export function memberAgentConfig(
     ...MEMBER_ALWAYS_TOOL_NAMES.filter((name) => !expert.toolNames.includes(name)),
   ].filter((name) => !banned.has(name));
   const extensions = memberExtensions(base, member.name);
-  return {
-    ...base,
-    /*
-     * **在飞名册不必在这里清。**
-     *
-     * 它此前是 `members: undefined` 一行：团长那份名册顺着 `...base` 传下来，成员自己的
-     * 运行也会「等成员都回来再收场」——而在飞名单里恰恰有它自己，当场死锁。
-     *
-     * 配置里现在放的是**按会话取的池子**而不是取好的那一份，而成员跑在自己的会话上
-     * （`memberSessionIdOf`），取到的必然是一份空名册。于是这条禁令从"记得清掉"变成
-     * **结构上不可能发生**（论证写在 `runtime.ts` 的文件头）。
-     */
-    /*
-     * **事件出口掐掉**。`...base` 会把团长的 `events` 一并带过来，于是成员的每一条
-     * `message.delta` / `tool.*` 都以父会话的身份发出去——那正是上面那条裁决禁止的事。
-     * 成员的三帧由本模块**显式**发，不走这个口子。
-     */
-    events: undefined,
-    /*
-     * **缺省不可写**，与子代理同一条理由：写权限要在配置里显式声明才有。
-     * 不跟着团长走——一个只读成员在可写的团长运行里会变成可写，而没有任何东西会报错。
-     */
-    deploymentMode: member.writable === true ? 'workspace-write' : 'read-only',
-    /*
-     * **另外两档也得清掉**，与 `childAgentConfig` 一字不差的理由（那里写了长的）：
-     * `resolveSandboxPolicy` 的优先级是 `approvedMode` > `sessionMode` >
-     * `deploymentMode`，而 `...base` 把前两档原样带过来——只覆盖最低那一档时，
-     * 上面那一行只改了个**没人读**的字段。
-     */
-    approvedMode: undefined,
-    sessionMode: undefined,
-    /*
-     * **白名单只交名字，工具表不预置**，与子代理那条路（`childAgentConfig`）同构、
-     * 理由一字不差（那边写了长的）：预置一刀会重复注册、会静默丢掉白名单够不着的
-     * `blob_read`、还会把团长那次运行的身份烘焙进成员的工具——**黑板署名**是最直接的
-     * 那一处（`tools.ts` 的 `by = actor.member ?? actor.team`），端团长那一把的话，
-     * 成员写的每一条都署成团队名。裁剪由 `createAgent` 在出口做一次。
-     *
-     * 此前这里既不设 `tools` 也不设 `expert`，于是 `expertScoped` 直接原样返回
-     * ——实测：`{ expert: 'reviewer' }`、`writable` 缺省为假的成员拿到全套 17 个工具，
-     * 含 `Write` / `Edit` / `Bash` / `artifact_publish`。**`expert` 这一位因此是要害**：
-     * 少了它就等于"全都给"。
-     *
-     * **两道闸方向不同、都要有**：身份闸门（`agent.ts` 的 `memberOf`、
-     * `tools.ts` 的 `teamAdminTools`）挡的是"成员不该有的权力"，白名单挡的是
-     * "这个专家不该有的能力"。合成一条的话，第一个既只读又需要 `Bash` 的专家就无处安放。
-     */
-    expert: { toolNames: allowed },
-    /*
-     * 宿主在团长装配时已经把提示词标志算进 `promptContext`，`...base` 会把那份结果原样
-     * 带下来。只换 `extensions` 不够：成员仍会按团长标志渲染 `68-team.md`。在身份换成
-     * member 的同一位置覆盖本包的标志，并把**工具表里没有的那两块**的节关掉：
-     *
-     *  - 子代理：`subagent_*` 在上面被剔掉了，而 `plugin.topos_plugin_subagent` 是插件在场
-     *    即真的合成标志——不覆盖，`66-subagent.md` 会照常教成员去派一件它没有的工具。
-     *  - 工作项：`50-work.md` / `51-approval.md` 点到的是整套 `work_*`，白名单只给了其中
-     *    几件时节里仍会教成员调它没有的那几件，所以只有白名单覆盖整套时才渲染
-     *    （`69-team-member.md` 也明说成员不管工作项）。
-     *
-     * 这两枚标志在派生配置里直接改是合法的：`agent-contributions.ts` 那道「只能给自己声明
-     * 的标志赋值」校验只拦运行贡献的 `materialize`，派生运行不经过它。
-     */
-    promptContext: {
-      ...base.promptContext,
-      flags: {
-        ...base.promptContext?.flags,
-        ...teamPromptFlags({ extensions }),
-        [SUBAGENT_PROMPT_FLAG]: false,
-        // 成员不派子代理，派发前确认那一节也随之关掉。
-        [SUBAGENT_ASK_PROMPT_FLAG]: false,
-        [WORK_CATALOG_PROMPT_FLAG]:
-          base.promptContext?.flags?.[WORK_CATALOG_PROMPT_FLAG] === true &&
-          WORK_TOOL_NAMES.every((name) => allowed.includes(name)),
+  /*
+   * 成员也是一种派生运行，别的能力块挂在配置上的投影器照样要过一遍（本包自己的那一个
+   * 认得成员记号、原样放行）。见 core 的 `projectDerivedRunConfig`。
+   */
+  return projectDerivedRunConfig(
+    {
+      ...base,
+      /*
+       * **在飞名册不必在这里清。**
+       *
+       * 它此前是 `members: undefined` 一行：团长那份名册顺着 `...base` 传下来，成员自己的
+       * 运行也会「等成员都回来再收场」——而在飞名单里恰恰有它自己，当场死锁。
+       *
+       * 配置里现在放的是**按会话取的池子**而不是取好的那一份，而成员跑在自己的会话上
+       * （`memberSessionIdOf`），取到的必然是一份空名册。于是这条禁令从"记得清掉"变成
+       * **结构上不可能发生**（论证写在 `runtime.ts` 的文件头）。
+       */
+      /*
+       * **事件出口掐掉**。`...base` 会把团长的 `events` 一并带过来，于是成员的每一条
+       * `message.delta` / `tool.*` 都以父会话的身份发出去——那正是上面那条裁决禁止的事。
+       * 成员的三帧由本模块**显式**发，不走这个口子。
+       */
+      events: undefined,
+      /*
+       * **缺省不可写**，与子代理同一条理由：写权限要在配置里显式声明才有。
+       * 不跟着团长走——一个只读成员在可写的团长运行里会变成可写，而没有任何东西会报错。
+       */
+      deploymentMode: member.writable === true ? 'workspace-write' : 'read-only',
+      /*
+       * **另外两档也得清掉**，与 `childAgentConfig` 一字不差的理由（那里写了长的）：
+       * `resolveSandboxPolicy` 的优先级是 `approvedMode` > `sessionMode` >
+       * `deploymentMode`，而 `...base` 把前两档原样带过来——只覆盖最低那一档时，
+       * 上面那一行只改了个**没人读**的字段。
+       */
+      approvedMode: undefined,
+      sessionMode: undefined,
+      /*
+       * **白名单只交名字，工具表不预置**，与子代理那条路（`childAgentConfig`）同构、
+       * 理由一字不差（那边写了长的）：预置一刀会重复注册、会静默丢掉白名单够不着的
+       * `blob_read`、还会把团长那次运行的身份烘焙进成员的工具——**黑板署名**是最直接的
+       * 那一处（`tools.ts` 的 `by = actor.member ?? actor.team`），端团长那一把的话，
+       * 成员写的每一条都署成团队名。裁剪由 `createAgent` 在出口做一次。
+       *
+       * 此前这里既不设 `tools` 也不设 `expert`，于是 `expertScoped` 直接原样返回
+       * ——实测：`{ expert: 'reviewer' }`、`writable` 缺省为假的成员拿到全套 17 个工具，
+       * 含 `Write` / `Edit` / `Bash` / `artifact_publish`。**`expert` 这一位因此是要害**：
+       * 少了它就等于"全都给"。
+       *
+       * **两道闸方向不同、都要有**：身份闸门（`agent.ts` 的 `memberOf`、
+       * `tools.ts` 的 `teamAdminTools`）挡的是"成员不该有的权力"，白名单挡的是
+       * "这个专家不该有的能力"。合成一条的话，第一个既只读又需要 `Bash` 的专家就无处安放。
+       */
+      expert: { toolNames: allowed },
+      /*
+       * 宿主在团长装配时已经把提示词标志算进 `promptContext`，`...base` 会把那份结果原样
+       * 带下来。只换 `extensions` 不够：成员仍会按团长标志渲染 `68-team.md`。在身份换成
+       * member 的同一位置覆盖本包的标志，并把**工具表里没有的那两块**的节关掉：
+       *
+       *  - 子代理：`subagent_*` 在上面被剔掉了，而 `plugin.topos_plugin_subagent` 是插件在场
+       *    即真的合成标志——不覆盖，`66-subagent.md` 会照常教成员去派一件它没有的工具。
+       *  - 工作项：`50-work.md` / `51-approval.md` 点到的是整套 `work_*`，白名单只给了其中
+       *    几件时节里仍会教成员调它没有的那几件，所以只有白名单覆盖整套时才渲染
+       *    （`69-team-member.md` 也明说成员不管工作项）。
+       *
+       * 这两枚标志在派生配置里直接改是合法的：`agent-contributions.ts` 那道「只能给自己声明
+       * 的标志赋值」校验只拦运行贡献的 `materialize`，派生运行不经过它。
+       */
+      promptContext: {
+        ...base.promptContext,
+        flags: {
+          ...base.promptContext?.flags,
+          ...teamPromptFlags({ extensions }),
+          [SUBAGENT_PROMPT_FLAG]: false,
+          // 成员不派子代理，派发前确认那一节也随之关掉。
+          [SUBAGENT_ASK_PROMPT_FLAG]: false,
+          [WORK_CATALOG_PROMPT_FLAG]:
+            base.promptContext?.flags?.[WORK_CATALOG_PROMPT_FLAG] === true &&
+            WORK_TOOL_NAMES.every((name) => allowed.includes(name)),
+        },
       },
+      /*
+       * **运行时可写根一律清掉。**
+       *
+       * 它的来源是宿主给主 agent 开的那个口子（`run-driver.ts` 的
+       * `[themesRoot(host.process.home)]`，为"模型写得进新主题"而开），与团队无关；
+       * 而 `guardRuntimeWritePath` 的签名里**没有 policy**，全程不看模式——于是
+       * `...base` 原样带下去的结果是：一个只读成员的 `runtimeWritableRoots` 与团长
+       * 一字不差。正确形状是**只属于"用户直接在对话的那个 agent"，派生出去的运行
+       * 一律不继承**（子代理那边是同一个洞，`childAgentConfig` 一并堵了）。
+       */
+      runtimeWritableRoots: undefined,
+      /*
+       * **额外可写根整个换掉，不继承团长那一份。**
+       *
+       * 与上面 `runtimeWritableRoots` 同源的一条：`...base` 会把团长的那一份原样带下来，
+       * 而它是为**用户直接在对话的那个 agent** 开的，与成员无关。成员拿到的只能是这次
+       * 显式交给它的对应权限档位（见 `extraWritableRootsByMode`）。
+       *
+       * 没给就是 `undefined`，原样透传调用方那一格——本函数不替它把"没给"翻译成空表。
+       *
+       * （此处曾写着"`resolveSandboxPolicy` 对空表与不声明的处置不同"，那是假的：
+       * `policy.ts` 对入参 `undefined` 与 `[]` 产出的策略对象逐字节相同，那句"空表与不声明
+       * 不是一回事"说的是它的**输出**。这一格该是 `undefined`，理由是它就是调用方给的
+       * 那个值，不是下游分得开。）
+       */
+      extraWritableRoots:
+        member.writable === true
+          ? options.extraWritableRootsByMode?.workspaceWrite
+          : options.extraWritableRootsByMode?.readOnly,
+      workspaceConstrainedWritableRoots: options.extraWritableRootsByMode?.readOnly,
+      workspaceConstrainedRootIdentity: options.extraWritableRootsByMode?.workspaceRootIdentity,
+      // 团长那份按档位的清单同样不继承：与上面三格同时在场时 core 构造期抛。
+      extraWritableRootsByMode: undefined,
+      /*
+       * **身份换成这个成员，并且把子代理面整个撤掉**。两件事都在这一处，理由不同：
+       *
+       *  - 身份：团长那一份权限绝不能漏给它。团长可在任意层级建项并指派给任意人，
+       *    而成员只能在自己节点下建子项、且只能指派给自己（`authority.ts`）。
+       *    `teamAdmin` 那道闸也吃这一行——`actor.role === 'member'` 时管理面不装。
+       *  - 子代理：**成员不许派子代理**。裁决原话——它「是按成员数展开的扇出，正是编排权
+       *    要防的东西」。它此前由 core 的 `memberOf(config)` 挡着，而那个判据读的正是
+       *    `config.team.actor.role`；两块各自外置之后，core 不再认识"团队"这个词，
+       *    这条禁令只能由**规矩的主人**兑现——也就是这里。做法是把子代理那个配置键
+       *    **整个删掉**，于是那块能力在这次装配里**表达不出来**，而不是"装了但提示词里
+       *    说了别用"。本包为此依赖 `@topos/plugin-subagent`（依赖是单向的：
+       *    子代理不认识团队），比让两个组合根各记得传一次要牢靠得多。
+       */
+      extensions,
     },
-    /*
-     * **运行时可写根一律清掉。**
-     *
-     * 它的来源是宿主给主 agent 开的那个口子（`run-driver.ts` 的
-     * `[themesRoot(host.process.home)]`，为"模型写得进新主题"而开），与团队无关；
-     * 而 `guardRuntimeWritePath` 的签名里**没有 policy**，全程不看模式——于是
-     * `...base` 原样带下去的结果是：一个只读成员的 `runtimeWritableRoots` 与团长
-     * 一字不差。正确形状是**只属于"用户直接在对话的那个 agent"，派生出去的运行
-     * 一律不继承**（子代理那边是同一个洞，`childAgentConfig` 一并堵了）。
-     */
-    runtimeWritableRoots: undefined,
-    /*
-     * **额外可写根整个换掉，不继承团长那一份。**
-     *
-     * 与上面 `runtimeWritableRoots` 同源的一条：`...base` 会把团长的那一份原样带下来，
-     * 而它是为**用户直接在对话的那个 agent** 开的，与成员无关。成员拿到的只能是这次
-     * 显式交给它的对应权限档位（见 `extraWritableRootsByMode`）。
-     *
-     * 没给就是 `undefined`，原样透传调用方那一格——本函数不替它把"没给"翻译成空表。
-     *
-     * （此处曾写着"`resolveSandboxPolicy` 对空表与不声明的处置不同"，那是假的：
-     * `policy.ts` 对入参 `undefined` 与 `[]` 产出的策略对象逐字节相同，那句"空表与不声明
-     * 不是一回事"说的是它的**输出**。这一格该是 `undefined`，理由是它就是调用方给的
-     * 那个值，不是下游分得开。）
-     */
-    extraWritableRoots:
-      member.writable === true
-        ? options.extraWritableRootsByMode?.workspaceWrite
-        : options.extraWritableRootsByMode?.readOnly,
-    workspaceConstrainedWritableRoots: options.extraWritableRootsByMode?.readOnly,
-    workspaceConstrainedRootIdentity: options.extraWritableRootsByMode?.workspaceRootIdentity,
-    // 团长那份按档位的清单同样不继承：与上面三格同时在场时 core 构造期抛。
-    extraWritableRootsByMode: undefined,
-    /*
-     * **身份换成这个成员，并且把子代理面整个撤掉**。两件事都在这一处，理由不同：
-     *
-     *  - 身份：团长那一份权限绝不能漏给它。团长可在任意层级建项并指派给任意人，
-     *    而成员只能在自己节点下建子项、且只能指派给自己（`authority.ts`）。
-     *    `teamAdmin` 那道闸也吃这一行——`actor.role === 'member'` 时管理面不装。
-     *  - 子代理：**成员不许派子代理**。裁决原话——它「是按成员数展开的扇出，正是编排权
-     *    要防的东西」。它此前由 core 的 `memberOf(config)` 挡着，而那个判据读的正是
-     *    `config.team.actor.role`；两块各自外置之后，core 不再认识"团队"这个词，
-     *    这条禁令只能由**规矩的主人**兑现——也就是这里。做法是把子代理那个配置键
-     *    **整个删掉**，于是那块能力在这次装配里**表达不出来**，而不是"装了但提示词里
-     *    说了别用"。本包为此依赖 `@topos/plugin-subagent`（依赖是单向的：
-     *    子代理不认识团队），比让两个组合根各记得传一次要牢靠得多。
-     */
-    extensions,
-  };
-}
-
-/**
- * 成员那份 `extensions`：换掉团队身份、删掉子代理。
- *
- * 抽出来是为了它能被单独断言：「只读成员在可写团长运行里仍然只读」那类性质要能真的
- * 测到，而不是靠"我传了什么"间接推断。
- */
-function memberExtensions(
-  base: AgentConfig,
-  member: string,
-): Readonly<Record<string, unknown>> | undefined {
-  const extensions = base.extensions;
-  if (extensions === undefined) {
-    return undefined;
-  }
-  const rest = Object.fromEntries(
-    Object.entries(extensions).filter(([key]) => key !== SUBAGENT_CONFIG_KEY),
+    { mark: MEMBER_SESSION_MARK },
   );
-  const team = teamConfigOf(base);
-  if (team === undefined) {
-    return rest;
-  }
-  const scoped: TeamRuntimeConfig = {
-    ...team,
-    actor: { team: team.config.name, role: 'member', member },
-  };
-  return { ...rest, [TEAM_CONFIG_KEY]: scoped };
 }
 
 function memberOf(config: AgentConfig, name: string): TeamMember {
