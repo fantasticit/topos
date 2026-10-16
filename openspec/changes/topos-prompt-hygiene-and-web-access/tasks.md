@@ -90,7 +90,9 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
       `call` 不经内部 `Tool` 直接调 `session.callTool` → 「与直接调用逐字相同且已脱敏」红 1；
       网关不声明 `whitelistAliases` → 验收包 `mcp-derived-runtime-wire` 红 1；探测改回按工具表
       名字判 → `preparation.test.ts` 新用例红 1
-- [ ] 4.8 界面「工具加载」一格：先出 UX 初稿写进本 change，再实现（另起）
+- [x] 4.8 界面「工具加载」一格：另起 `topos-mcp-tool-loading-ui`（初稿先于实现单独提交）。
+      编辑器「高级选项」第一格「按需加载 / 全部加载」，卡片只在全部加载时摆一格，详情两种都写；
+      没写过、也没改过就不带这一格保存
 - [x] 4.9 验收：用报告那份 Notion 配置（49 件）实测每步工具定义字符数，写进「验收记录」；
       脚本 `assets/mcp-tool-budget.mjs`（先构建 `@topos/plugin-mcp` 的 dist 再在仓库根运行）
 

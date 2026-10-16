@@ -12,6 +12,12 @@ export type McpToolApproval = 'ask' | 'trusted';
  */
 export type McpToolLoading = 'eager' | 'deferred';
 
+/**
+ * 工具加载的缺省值。**唯一一处**：宿主（`config.ts`）与界面（`surface/model`）都从这里取。
+ * 本文件不 import 任何模块，界面那一侧因此引得动它。
+ */
+export const DEFAULT_MCP_TOOL_LOADING: McpToolLoading = 'deferred';
+
 export interface McpEnvironmentSecret {
   readonly source: 'env';
   readonly name: string;
