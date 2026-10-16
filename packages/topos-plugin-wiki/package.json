@@ -91,11 +91,12 @@
           "id": "wiki",
           "title": "知识库",
           "icon": "book-open",
-          "slot": "route",
+          "slot": "settings",
           "layout": "page",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
-          "lifecycle": "runtime"
+          "lifecycle": "runtime",
+          "settingsPlacement": "plugin"
         }
       ],
       "appActions": [

@@ -21,6 +21,7 @@ import { type AppAction, type AppState } from '@/app/composition/app-state.js';
 import { type UiSession } from '@/features/conversation/model/index.js';
 import { shortcutAriaKeys, shortcutLabel } from '@/features/preferences/index.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
+import { splitAtOrder } from '@/shared/lib/nav-order.js';
 import { byRecency } from '@/shared/lib/recency.js';
 import { CreateWorkspaceModal } from '@/features/workspaces/index.js';
 import { APP_VERSION } from '../../shared/lib/version.js';
@@ -28,6 +29,7 @@ import { BrandLockup } from '../../shared/ui/BrandLockup.js';
 import styles from '../../shared/ui/sidebar.module.css';
 import {
   PRIMARY_NAV,
+  PRIMARY_NAV_ORDER,
   SESSION_LIST_LIMIT,
   routeForNav,
   type MainRoute,
@@ -54,6 +56,8 @@ export function AppSidebar(props: {
     icon: ReactNode;
     /** 进侧栏一级；缺省进入动态「更多」菜单。 */
     primary?: boolean;
+    /** 一级入口的排位，与平台入口共用一根 order 数轴。 */
+    order?: number | undefined;
   }[];
   /**
    * **宿主首轮拉取还没回话。**
@@ -96,13 +100,25 @@ export function AppSidebar(props: {
   const collapsed = state.sidebarCollapsed;
   const loading = props.loading === true;
   const newTaskShortcut = shortcutLabel(state.appShortcuts.newTask);
-  const primaryPluginNav = useMemo(
-    () => (props.additionalNav ?? []).filter((item) => item.primary === true),
-    [props.additionalNav],
-  );
-  const overflowPluginNav = useMemo(
-    () => (props.additionalNav ?? []).filter((item) => item.primary !== true),
-    [props.additionalNav],
+  /*
+   * 插件的一级入口与平台入口按 order 交错：order 小于平台入口的排在它之前，其余排在它之后，
+   * 缺省页面（无 primary）仍收进「更多」。平台入口目前只有「插件」一个，枢轴取它的位置。
+   */
+  const { primaryBefore, primaryAfter, overflowPluginNav } = useMemo(() => {
+    const additional = props.additionalNav ?? [];
+    const split = splitAtOrder(
+      additional.filter((item) => item.primary === true),
+      PRIMARY_NAV_ORDER.catalog,
+    );
+    return {
+      primaryBefore: split.before,
+      primaryAfter: split.after,
+      overflowPluginNav: additional.filter((item) => item.primary !== true),
+    };
+  }, [props.additionalNav]);
+  const afterPlatformNav = useMemo(
+    () => [...primaryAfter, ...overflowPluginNav],
+    [primaryAfter, overflowPluginNav],
   );
   /*
    * **侧栏只按状态筛，按名字找去命令面板。**
@@ -169,7 +185,7 @@ export function AppSidebar(props: {
               </Button>
             </SidebarTooltip>
             <SidebarPluginNavigation
-              items={primaryPluginNav}
+              items={primaryBefore}
               activeRoute={state.route}
               collapsed={collapsed}
               onSelect={(route) => dispatch({ type: 'route', route })}
@@ -189,7 +205,7 @@ export function AppSidebar(props: {
               />
             ))}
             <SidebarPluginNavigation
-              items={overflowPluginNav}
+              items={afterPlatformNav}
               activeRoute={state.route}
               collapsed={collapsed}
               onSelect={(route) => dispatch({ type: 'route', route })}

@@ -1,4 +1,6 @@
 import { WorkspaceHeader } from './WorkspaceHeader.js';
+import { usePluginConfigCrumb } from './use-plugin-config-crumb.js';
+import { useRouteFallback } from './use-route-fallback.js';
 import { AppComposerDock } from './AppComposerDock.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
 import { PluginPanelLayer, panelLayerPropsOf } from './PluginPanelLayer.js';
@@ -164,6 +166,13 @@ export function AppWorkspace(props: AppProps) {
    * 真正坏的是宿主进程。
    */
   const appearanceFailed = useAppearanceFailure(dispatchLive);
+  useRouteFallback(state.route, live.pluginCatalog, live.bootstrapped, dispatch);
+  const pluginConfigCrumb = usePluginConfigCrumb(
+    state,
+    live.pluginCatalog,
+    live.capabilities,
+    dispatch,
+  );
   const { wallpaper, surface, pluginNav, pluginRoute, sessions } = useRootVisuals(
     preferenceService,
     state,
@@ -502,6 +511,7 @@ export function AppWorkspace(props: AppProps) {
                 <WorkspaceHeader
                   connected={live.connected}
                   {...(pluginRoute.title === undefined ? {} : { routeTitle: pluginRoute.title })}
+                  subpage={pluginConfigCrumb}
                   current={current}
                   navigation={{ state }}
                   {...{ inspectorOpen, onToggleInspector }}

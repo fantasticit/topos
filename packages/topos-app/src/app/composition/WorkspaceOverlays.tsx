@@ -2,7 +2,7 @@ import type { AppAction, AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import type { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
 import { WorkspacePalette } from '@/app/composition/WorkspacePalette.js';
-import { MAIN_ROUTES } from '@/app/routing/nav.js';
+import { MAIN_ROUTES, PRIMARY_NAV_ORDER } from '@/app/routing/nav.js';
 import { ConversationSearch } from '@/features/conversation/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import { FileExplainOverlay } from '@/features/file-preview/index.js';
@@ -29,6 +29,7 @@ export function WorkspaceOverlays(props: {
     readonly title: string;
     readonly iconName?: string;
     readonly primary: boolean;
+    readonly order?: number | undefined;
   }[];
   readonly bridge?: HostBridge | undefined;
   readonly actions?: HostActions | undefined;
@@ -57,7 +58,13 @@ export function WorkspaceOverlays(props: {
         onRevealFile={props.fileState.actions.reveal}
         primaryRoutes={(props.pluginNav ?? [])
           .filter((one) => one.primary)
-          .map((one) => ({ id: one.id, title: one.title, icon: one.iconName }))}
+          .map((one) => ({
+            id: one.id,
+            title: one.title,
+            icon: one.iconName,
+            ...(one.order === undefined ? {} : { order: one.order }),
+          }))}
+        pluginsOrder={PRIMARY_NAV_ORDER.catalog}
         bridge={props.bridge}
         actions={props.actions}
         busy={navigation.busy}

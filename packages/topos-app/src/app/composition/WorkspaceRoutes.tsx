@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { DisabledRouteState, PluginSurfaceHost } from '../routing/PluginSurfaceHost.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
 import { connectorHandlers } from '@/app/composition/app-flows.js';
@@ -10,12 +10,15 @@ import {
   type PluginCommandsRead,
 } from '@/features/capabilities/model/index.js';
 import { LazyPluginsPane } from '@/app/composition/lazy-routes.js';
+import { PluginConfigPage } from '@/app/composition/PluginConfigPage.js';
+import { useSurfaceNavigation } from '@/app/composition/use-surface-navigation.js';
 import type { SummonPort } from '@/features/launchpad/application/index.js';
 import { type LaunchpadAsset } from '@/features/launchpad/model/index.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import {
   activeCatalogSurfaces,
+  pluginConfigEntries,
   type PluginCatalogRow,
 } from '@/features/capabilities/data/index.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
@@ -56,24 +59,43 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const catalogRoutes = activeCatalogSurfaces(props.pluginCatalog ?? [], 'route');
   const currentWorkspace = props.workspaces.find((workspace) => workspace.id === state.workspaceId);
   const pluginPage = state.route === 'plugins';
-  const pluginRouteHandles = Object.fromEntries(
-    catalogRoutes.map((surface) => [surface.id, `plugin-route:${surface.pluginId}:${surface.id}`]),
+  const configEntries = useMemo(
+    () => pluginConfigEntries(props.pluginCatalog ?? [], props.capabilities),
+    [props.pluginCatalog, props.capabilities],
   );
+  const configEntry =
+    state.pluginConfig === undefined
+      ? undefined
+      : configEntries.find((entry) => entry.pluginId === state.pluginConfig?.pluginId);
+  const lastConfigRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (state.pluginConfig !== undefined) {
+      lastConfigRef.current = state.pluginConfig.pluginId;
+    } else if (!pluginPage) {
+      lastConfigRef.current = undefined;
+    }
+  }, [state.pluginConfig, pluginPage]);
+  const navigation = useSurfaceNavigation({ routes: catalogRoutes, configEntries, dispatch });
+  const host = hostPropsOf(props, shared, navigation, currentWorkspace);
   return (
     <>
-      {pluginPage ? (
+      {pluginPage && configEntry !== undefined ? (
+        <PluginConfigPage
+          entry={configEntry}
+          models={props.models}
+          onSetModel={connectorHandlers(props.actions).onSetCapabilityModel}
+          host={host}
+        />
+      ) : null}
+      {pluginPage && configEntry === undefined ? (
         <LazyPluginsPane
-          appearance={props.appearance}
           key="plugins"
           page="plugins"
+          restoreFocusTo={lastConfigRef.current}
           capabilities={props.capabilities}
           {...(props.pluginCatalog === undefined ? {} : { pluginCatalog: props.pluginCatalog })}
-          {...(props.bridge === undefined ? {} : { bridge: props.bridge })}
-          /*
-           * **模型档案摆到这一页上来**：能力卡片上那个「这一块用哪个
-           * 模型」的下拉要它。那条指派从前在「设置 → 模型」的档案卡上，
-           * 于是用户要在两个页面之间来回找同一件事。
-           */
+          onOpenPluginConfig={(pluginId) => dispatch({ type: 'open-plugin-config', pluginId })}
+          /* 卡片上的模型摘要读这份清单；指派在配置二级页的「模型」一节里完成。 */
           models={props.models}
           /*
            * **没生效的那些命令摆在插件页上。** 用户装了插件、命令
@@ -97,63 +119,54 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
         <PluginSurfaceHost
           key={`${surface.pluginId}:${surface.id}`}
           active={state.route === surface.id}
-          appearance={props.appearance}
-          assets={props.assets}
-          bridge={props.bridge}
-          keepAwake={props.keepAwake ?? false}
-          models={props.models}
-          navigation={{
-            targets: {
-              configureModel: 'platform-route:model-settings',
-              workspaces: 'platform-route:workspaces',
-              ...pluginRouteHandles,
-            },
-            open(handle) {
-              if (handle === 'platform-route:model-settings') {
-                dispatch({ type: 'open-settings', pane: 'model' });
-                return;
-              }
-              if (handle === 'platform-route:workspaces') {
-                dispatch({ type: 'route', route: 'launchpad' });
-                return;
-              }
-              const target = catalogRoutes.find(
-                (surface) => pluginRouteHandles[surface.id] === handle,
-              );
-              if (target !== undefined) {
-                dispatch({ type: 'route', route: target.id });
-              }
-            },
-          }}
-          onCompose={props.onCompose}
-          onConversation={(workspaceId, sessionId) => {
-            props.onSelectWorkspace(workspaceId);
-            dispatch({ type: 'workspace', workspaceId });
-            dispatch({ type: 'select-session', sessionId });
-          }}
-          {...(props.onCreateConversation === undefined
-            ? {}
-            : { onCreateConversation: props.onCreateConversation })}
-          onSaveKeepAwake={props.onSaveKeepAwake}
-          onWorkspace={props.onSelectWorkspace}
           surface={surface}
-          summons={shared.summons}
-          workspaces={props.workspaces.map((workspace) => ({
-            id: workspace.id,
-            name: workspace.name,
-          }))}
-          conversations={state.sessions.map((session) => ({
-            workspaceId: session.workspaceId,
-            sessionId: session.sessionId,
-            ...(session.preview === undefined ? {} : { title: session.preview }),
-          }))}
-          {...(currentWorkspace === undefined
-            ? {}
-            : { workspace: { id: currentWorkspace.id, name: currentWorkspace.name } })}
+          {...host}
         />
       ))}
     </>
   );
+}
+
+/**
+ * 交给每一个由平台挂载的插件界面（route 页与配置二级页）的那一整套平台端口：两处同一份，
+ * 迁槽后配置界面拿到的东西与它做 route 页时一模一样。
+ */
+function hostPropsOf(
+  props: WorkspaceRoutesProps,
+  shared: { readonly summons: readonly unknown[] },
+  navigation: ReturnType<typeof useSurfaceNavigation>,
+  currentWorkspace: ListedWorkspace | undefined,
+) {
+  const { state, dispatch } = props;
+  return {
+    appearance: props.appearance,
+    assets: props.assets,
+    bridge: props.bridge,
+    keepAwake: props.keepAwake ?? false,
+    models: props.models,
+    navigation,
+    onCompose: props.onCompose,
+    onConversation: (workspaceId: string, sessionId: string) => {
+      props.onSelectWorkspace(workspaceId);
+      dispatch({ type: 'workspace', workspaceId });
+      dispatch({ type: 'select-session', sessionId });
+    },
+    ...(props.onCreateConversation === undefined
+      ? {}
+      : { onCreateConversation: props.onCreateConversation }),
+    onSaveKeepAwake: props.onSaveKeepAwake,
+    onWorkspace: props.onSelectWorkspace,
+    summons: shared.summons,
+    workspaces: props.workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name })),
+    conversations: state.sessions.map((session) => ({
+      workspaceId: session.workspaceId,
+      sessionId: session.sessionId,
+      ...(session.preview === undefined ? {} : { title: session.preview }),
+    })),
+    ...(currentWorkspace === undefined
+      ? {}
+      : { workspace: { id: currentWorkspace.id, name: currentWorkspace.name } }),
+  };
 }
 
 /**

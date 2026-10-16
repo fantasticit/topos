@@ -1,0 +1,23 @@
+.section {
+  display: grid;
+  gap: 12px;
+  padding-bottom: var(--space-tab-body);
+}
+
+.heading {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-2xs);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}

@@ -100,7 +100,9 @@
           "layout": "page",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
-          "lifecycle": "runtime"
+          "lifecycle": "runtime",
+          "navPlacement": "primary",
+          "order": 300
         },
         {
           "id": "automation-diagnostics",

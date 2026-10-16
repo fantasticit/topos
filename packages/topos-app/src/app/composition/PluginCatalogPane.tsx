@@ -1,25 +1,11 @@
-import { Button } from 'antd';
-import { PuzzlePiece, Sliders, WarningCircle } from '@phosphor-icons/react';
-import { useMemo, useState } from 'react';
+import { PuzzlePiece, WarningCircle } from '@phosphor-icons/react';
+import { useMemo } from 'react';
 
-import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
-import type { PluginCatalogRow, PluginCatalogSurface } from '@/features/capabilities/data/index.js';
-import { RejectedCommands } from '@/features/capabilities/index.js';
+import type { PluginCatalogRow, PluginConfigEntry } from '@/features/capabilities/data/index.js';
+import { PluginConfigButton, RejectedCommands } from '@/features/capabilities/index.js';
 import type { ShownRejection } from '@/features/capabilities/model/index.js';
-import { AppModal } from '@/shared/ui/AppOverlay.js';
-import { configurableCatalogPlugins, settingsSurfaceOf } from './plugin-command-placement.js';
+import { configurableCatalogPlugins } from './plugin-command-placement.js';
 import styles from './plugin-catalog-pane.module.css';
-import rowAction from '@/shared/ui/row-action.module.css';
-
-export interface CatalogSurfaceBridge {
-  readonly previewOrigin?: string | undefined;
-  call(method: string, params?: Record<string, unknown>): Promise<unknown>;
-}
-
-interface SelectedSettings {
-  readonly plugin: PluginCatalogRow;
-  readonly surface: PluginCatalogSurface;
-}
 
 function statusOf(state: PluginCatalogRow['state']): string | null {
   if (state === 'active') {
@@ -35,22 +21,24 @@ function statusOf(state: PluginCatalogRow['state']): string | null {
 }
 
 /**
- * 「可配置的插件」一组：目录里带设置页面的插件，以及能力表不认识的插件。
+ * 「可配置的插件」一组：只收能力表不认识的目录插件。能力表认识的插件在「内置插件」一组有卡，
+ * 配置入口也在那张卡上——同一插件不在两组各出一张卡。
+ * 有配置入口的卡行末摆唯一的「配置」，点击进入配置二级页；没有的照常占一行、不摆按钮。
  *
  * 提供方在这一组有卡的被拒命令挂进那张卡（design §23.6 S-PLUGIN-A2-02）；
  * 提供方哪一组都没有卡的落到组尾一张「未归属的命令」卡。两者都没有时整组不出现。
  */
 export function PluginCatalogPane(props: {
-  readonly appearance?: AppearancePlatformPort | undefined;
-  readonly bridge?: CatalogSurfaceBridge | undefined;
   readonly catalog: readonly PluginCatalogRow[];
   readonly knownPackageNames: readonly string[];
+  /** 有配置入口的插件，键是插件 id。 */
+  readonly configEntries?: ReadonlyMap<string, PluginConfigEntry> | undefined;
+  readonly onOpenConfig?: ((pluginId: string) => void) | undefined;
   /** 挂到各卡的被拒命令，键是插件 id。 */
   readonly commandRejections?: ReadonlyMap<string, readonly ShownRejection[]> | undefined;
   /** 提供方无卡可挂的被拒命令。 */
   readonly orphanRejections?: readonly ShownRejection[] | undefined;
 }) {
-  const [selected, setSelected] = useState<SelectedSettings | null>(null);
   const plugins = useMemo(
     () => configurableCatalogPlugins(props.catalog, props.knownPackageNames),
     [props.catalog, props.knownPackageNames],
@@ -65,12 +53,12 @@ export function PluginCatalogPane(props: {
         <strong>可配置的插件</strong>
         <span className={styles.groupCount}>{plugins.length}</span>
         <span className={styles.groupHint}>
-          以下插件提供单独的设置页面；启用与停用请在下方「内置插件」一组中操作
+          以下插件不在内置插件之列；启用与停用请在下方「内置插件」一组中操作
         </span>
       </header>
       <div className={styles.list} role="list" data-plugin-catalog-list="true">
         {plugins.map((plugin) => {
-          const settings = settingsSurfaceOf(plugin);
+          const entry = props.configEntries?.get(plugin.id);
           const status = statusOf(plugin.state);
           return (
             <article
@@ -90,16 +78,8 @@ export function PluginCatalogPane(props: {
                 <p>{plugin.capability.description}</p>
                 <RejectedCommands items={props.commandRejections?.get(plugin.id) ?? []} />
               </div>
-              {settings === null || props.bridge === undefined ? null : (
-                <Button
-                  className={rowAction.rowAction ?? ''}
-                  data-row-action="true"
-                  icon={<Sliders size={14} />}
-                  data-plugin-settings-open={plugin.id}
-                  onClick={() => setSelected({ plugin, surface: settings })}
-                >
-                  打开设置
-                </Button>
+              {entry === undefined || props.onOpenConfig === undefined ? null : (
+                <PluginConfigButton entry={entry} onOpen={props.onOpenConfig} />
               )}
             </article>
           );
@@ -119,27 +99,6 @@ export function PluginCatalogPane(props: {
           </article>
         )}
       </div>
-      <AppModal
-        open={selected !== null}
-        footer={null}
-        width="min(920px, calc(100vw - 48px))"
-        destroyOnHidden
-        title={selected === null ? '' : `${selected.plugin.capability.title}设置`}
-        onCancel={() => setSelected(null)}
-      >
-        {selected === null ? null : (
-          <PluginSurfaceHost
-            active
-            appearance={props.appearance}
-            bridge={props.bridge}
-            onDismiss={() => {
-              setSelected(null);
-              return true;
-            }}
-            surface={selected.surface}
-          />
-        )}
-      </AppModal>
     </section>
   );
 }

@@ -59,11 +59,12 @@
           "id": "assistants",
           "title": "消息助理",
           "icon": "chats-circle",
-          "slot": "route",
+          "slot": "settings",
           "layout": "page",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
-          "lifecycle": "runtime"
+          "lifecycle": "runtime",
+          "settingsPlacement": "plugin"
         },
         {
           "id": "assistant-channel-settings",

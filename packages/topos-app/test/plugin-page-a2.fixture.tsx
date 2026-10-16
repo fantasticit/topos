@@ -33,6 +33,9 @@ const CHANNELS = '@fixture/plugin-channels';
 const MEMORY = '@fixture/plugin-recall';
 const PIPELINE = '@fixture/plugin-pipeline';
 const CHECKLIST = '@fixture/plugin-checklist';
+const LONG_CATALOG = '@fixture/plugin-long-catalog';
+const LONG_MODELLED = '@fixture/plugin-long-modelled';
+const LONG_TITLE = '企业级跨部门协同审批与合规留痕自动化流程编排及归档检索一体化服务';
 
 function catalogRow(
   id: string,
@@ -65,6 +68,11 @@ function catalogRow(
 const catalog: PluginCatalogRow[] = [
   catalogRow(NOTES, '知识库', '在工作区中维护由模型整理、供您阅读的资料页，并提供检索与摘要命令。'),
   catalogRow(SCHEDULE, '定时任务', '按计划在指定工作区中自动执行任务，并保留每一次运行的记录。'),
+  catalogRow(
+    LONG_CATALOG,
+    LONG_TITLE,
+    '能力表不认识的目录插件，标题很长，用于验证换行与按钮不被挤出。',
+  ),
   catalogRow(CHANNELS, '消息通道', '把企业即时通讯中的对话接入固定任务会话。', 'disabled'),
 ];
 
@@ -83,6 +91,16 @@ function capability(
  * 因此撞名理由能指向「在下方「内置插件」一组中停用」。
  */
 const capabilities: CapabilityRow[] = [
+  capability('long-modelled', LONG_MODELLED, LONG_TITLE, '只有模型槽、没有设置界面的内置插件。', {
+    models: [
+      {
+        key: 'fixture.long',
+        label: '处理模型',
+        requirements: { anyOf: [{ purpose: 'chat' }] },
+        profileId: null,
+      },
+    ],
+  }),
   capability('notes', NOTES, '知识库', '在工作区中维护由模型整理、供您阅读的资料页。', {
     icon: { kind: 'symbol', name: 'book-open' },
   }),
@@ -150,13 +168,15 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     >
       <h1 style={{ margin: '0 0 12px', fontSize: 'var(--fs-xl)', fontWeight: 600 }}>插件</h1>
       <PluginsPane
-        bridge={{ call: async () => undefined }}
         pluginCatalog={catalog}
         capabilities={capabilities}
         commandRejections={REJECTED[frame] ?? []}
         pluginCommandsRead={read}
         onRetryPluginCommands={() => new Promise((resolve) => setTimeout(resolve, 60_000))}
         onSetCapabilityEnabled={() => undefined}
+        onOpenPluginConfig={(pluginId) => {
+          document.body.dataset['configOpened'] = pluginId;
+        }}
       />
     </main>
   </ConfigProvider>,

@@ -143,6 +143,30 @@ describe('插件路由：有一个够得着的去处', () => {
   });
 });
 
+describe('侧栏一级入口顺序', () => {
+  it('平台的「插件」与插件声明的一级入口共用 order 数轴：order 小的在它之前，大的在它之后', () => {
+    const view = render(
+      <AppSidebar
+        additionalNav={[
+          { id: 'first-nav', title: '文件', icon: null, primary: true, order: 0 },
+          { id: 'second-nav', title: '技能', icon: null, primary: true, order: 100 },
+          { id: 'third-nav', title: '智能体', icon: null, primary: true, order: 200 },
+          { id: 'fourth-nav', title: '定时', icon: null, primary: true, order: 300 },
+        ]}
+        state={sidebarState('launchpad')}
+        dispatch={vi.fn()}
+        workspaces={[]}
+      />,
+    );
+
+    expect(
+      [...view.container.querySelectorAll('[data-nav]')].map((node) =>
+        node.getAttribute('data-nav'),
+      ),
+    ).toEqual(['new', 'first-nav', 'catalog', 'second-nav', 'third-nav', 'fourth-nav']);
+  });
+});
+
 describe('插件路由：挂载目录声明的隔离页面', () => {
   it('根据插件目录打开 Surface，而不是识别具体插件', async () => {
     const bridge = createFakeHost();

@@ -84,7 +84,7 @@ it('未知夹具插件只靠 plugin.list 即可出现入口并进入隔离面板
   });
   fireEvent.click(plugins);
   const settings = await waitFor(() => {
-    const node = container.querySelector('[data-plugin-settings-open="@fixture/unseen-plugin"]');
+    const node = container.querySelector('[data-plugin-config-open="@fixture/unseen-plugin"]');
     expect(node).not.toBeNull();
     return node!;
   });

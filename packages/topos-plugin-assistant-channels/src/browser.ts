@@ -1,4 +1,4 @@
-export const ASSISTANT_CHANNEL_ROUTE_SURFACE = {
+export const ASSISTANT_CHANNEL_CONFIG_SURFACE = {
   id: 'assistants',
   capabilityId: 'connectors',
   title: '消息助理',

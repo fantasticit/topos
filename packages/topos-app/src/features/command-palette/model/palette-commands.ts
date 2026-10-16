@@ -1,4 +1,5 @@
 import type { AppShortcuts } from '@/features/preferences/model/index.js';
+import { splitAtOrder } from '@/shared/lib/nav-order.js';
 
 import type {
   CommandSection,
@@ -19,6 +20,14 @@ import type {
  * 能力，而他下一次可能正需要它。禁用加一句原因，既保住可发现性，又不会让人按下去
  * 什么都不发生。
  */
+export interface PaletteRouteEntry {
+  readonly id: string;
+  readonly title: string;
+  readonly icon?: string | undefined;
+  /** 与平台入口共用的 order 数轴；缺省当 0。 */
+  readonly order?: number | undefined;
+}
+
 export interface CommandContext {
   readonly shortcuts: AppShortcuts;
   /** 有没有任务正在执行。决定「停止生成」按不按得动。 */
@@ -27,9 +36,9 @@ export interface CommandContext {
   readonly currentSessionId?: string | undefined;
   readonly scheme: 'light' | 'dark';
   /** 插件声明进侧栏一级的界面（顺序同侧栏）：「前往」组排在「工作区」与「插件」之间。 */
-  readonly primaryRoutes?:
-    | readonly { readonly id: string; readonly title: string; readonly icon?: string | undefined }[]
-    | undefined;
+  readonly primaryRoutes?: readonly PaletteRouteEntry[] | undefined;
+  /** 平台「插件」入口在同一根 order 数轴上的位置；不给即排在所有插件入口之后。 */
+  readonly pluginsOrder?: number | undefined;
 }
 
 /**
@@ -56,14 +65,21 @@ interface Destination {
 }
 
 function destinationsOf(context: CommandContext): readonly Destination[] {
-  const plugins: Destination[] = (context.primaryRoutes ?? []).map((one) => ({
+  const toDestination = (one: PaletteRouteEntry): Destination => ({
     route: one.id,
     label: one.title,
     ...(one.icon === undefined ? {} : { pluginIcon: one.icon }),
-  }));
-  return [DESTINATIONS[0], ...plugins, ...DESTINATIONS.slice(1)].flatMap((one) =>
-    one === undefined ? [] : [one],
+  });
+  const { before, after } = splitAtOrder(
+    context.primaryRoutes ?? [],
+    context.pluginsOrder ?? Number.POSITIVE_INFINITY,
   );
+  return [
+    DESTINATIONS[0],
+    ...before.map(toDestination),
+    ...DESTINATIONS.slice(1),
+    ...after.map(toDestination),
+  ].flatMap((one) => (one === undefined ? [] : [one]));
 }
 
 export function paletteCommands(context: CommandContext): readonly PaletteItem[] {
