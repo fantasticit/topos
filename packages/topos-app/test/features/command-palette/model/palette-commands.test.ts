@@ -70,8 +70,8 @@ describe('命令表', () => {
       pluginsOrder: 50,
       primaryRoutes: [
         { id: 'first-nav', title: '文件', order: 0 },
-        { id: 'second-nav', title: '技能', order: 100 },
-        { id: 'third-nav', title: '智能体', order: 200 },
+        { id: 'second-nav', title: '插件页二', order: 100 },
+        { id: 'third-nav', title: '插件页三', order: 200 },
         { id: 'fourth-nav', title: '定时', order: 300 },
       ],
     })

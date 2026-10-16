@@ -237,7 +237,7 @@ describe('只呈现有真实能力的信息', () => {
 describe('插件二级页的工作栏', () => {
   it('返回按钮与面包屑的「插件」都回到列表；当前段是页标题，且只有一个标题元素', () => {
     const onBack = vi.fn();
-    render(<AppWorkbar route="plugins" connected={true} subpage={{ title: '消息助理', onBack }} />);
+    render(<AppWorkbar route="plugins" connected={true} subpage={{ title: '插件子页', onBack }} />);
 
     fireEvent.click(document.querySelector('[data-workbar-back]') as Element);
     fireEvent.click(document.querySelector('[data-workbar-crumb-parent]') as Element);
@@ -246,7 +246,7 @@ describe('插件二级页的工作栏', () => {
     expect(
       document.querySelector('[data-workbar-crumb-current]')?.getAttribute('aria-current'),
     ).toBe('page');
-    expect(document.querySelector('[data-workbar-crumb-current]')?.textContent).toBe('消息助理');
+    expect(document.querySelector('[data-workbar-crumb-current]')?.textContent).toBe('插件子页');
   });
 
   it('返回按钮对辅助技术有名字（窄窗口只留图标时仍可读）', () => {
@@ -254,7 +254,7 @@ describe('插件二级页的工作栏', () => {
       <AppWorkbar
         route="plugins"
         connected={true}
-        subpage={{ title: '消息助理', onBack: vi.fn() }}
+        subpage={{ title: '插件子页', onBack: vi.fn() }}
       />,
     );
     expect(screen.getByRole('button', { name: '返回插件列表' })).not.toBeNull();

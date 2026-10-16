@@ -35,7 +35,7 @@ afterAll(async () => {
 
 async function open(
   shell: 'desktop' | 'web',
-  kind: 'trace' | 'reader',
+  kind: 'session' | 'plugin',
   size: { width: number; height: number },
 ): Promise<Page> {
   const page = await browser.newPage({ viewport: size });
@@ -75,7 +75,7 @@ const SIZES = [
 ] as const;
 
 describe('大弹窗与桌面标题栏安全区', () => {
-  for (const kind of ['trace', 'reader'] as const) {
+  for (const kind of ['session', 'plugin'] as const) {
     for (const size of SIZES) {
       it(`桌面壳：${kind} 在 ${size.width}x${size.height} 下顶边不进标题栏、关闭按钮完整可见`, async () => {
         const page = await open('desktop', kind, size);
