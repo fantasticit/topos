@@ -93,6 +93,15 @@ describe('就绪答复的解码', () => {
     });
   });
 
+  it('先去掉两端空白再量长度：恰好到上限的话带着空白也认得出', () => {
+    const exact = '一'.repeat(PLUGIN_READINESS_TEXT_LIMIT);
+
+    expect(pluginReadinessOf({ ready: false, needsConfig: `  ${exact}\n` })).toEqual({
+      ready: false,
+      needsConfig: exact,
+    });
+  });
+
   it.each([
     ['不是对象', 'ready'],
     ['缺 ready', { needsConfig: '差一件事。' }],

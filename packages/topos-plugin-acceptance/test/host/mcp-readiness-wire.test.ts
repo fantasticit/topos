@@ -1,9 +1,10 @@
 /**
- * **MCP 经通用就绪口子在「插件」页卡片上说出「还没有可用的服务」**（`topos-plugin-readiness-status`
+ * **MCP 经通用就绪口子在「插件」页卡片上说出「已添加的服务都停用了」**（`topos-plugin-readiness-status`
  * 第二个生产消费者）。
  *
- * 真实发行目录里的 `@topos/plugin-mcp`：没有任何已启用的服务器时卡片有 `needsConfig`；写入一个
- * 已启用的服务器后消失；经 `plugin.call` 停用它后再出现。宿主不认识 MCP——这一行完全来自插件自报。
+ * 真实发行目录里的 `@topos/plugin-mcp`：一个服务器都没添加（缺省常态）时卡片不提示；添加了但全部
+ * 停用时有 `needsConfig`；启用一个后消失；经 `plugin.call` 停用它后再出现。宿主不认识 MCP——这一行
+ * 完全来自插件自报。
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -40,10 +41,10 @@ async function needsConfigOf(host: ToposHost): Promise<string | undefined> {
 }
 
 describe('MCP 的就绪自报', () => {
-  it('卡片的 needsConfig 随「有没有已启用的服务器」出现与消失', async () => {
+  it('卡片的 needsConfig 只在「已添加但全部停用」时出现', async () => {
     await withHost(
       async (host) => {
-        expect(await needsConfigOf(host)).toBeDefined();
+        expect(await needsConfigOf(host)).toBeUndefined();
 
         // 启用一个服务器要先过连接测试（配置页的「测试并启用」）；这里直接写配置，就绪判据只看配置。
         await updateMcpConfig(host.process.docs, (current) =>
@@ -55,7 +56,7 @@ describe('MCP 的就绪自报', () => {
             toolApproval: 'ask',
           }),
         );
-        // 新加的服务器缺省停用：配置里有服务器，但仍没有可用的。
+        // 新加的服务器缺省停用：已添加、但全部停用。
         expect(await needsConfigOf(host)).toBeDefined();
 
         await updateMcpConfig(host.process.docs, (current) =>

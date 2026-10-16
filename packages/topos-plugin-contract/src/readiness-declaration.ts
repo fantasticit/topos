@@ -54,14 +54,13 @@ export function pluginReadinessOf(value: unknown): PluginReadiness | undefined {
   if (raw.ready === true) {
     return Object.freeze({ ready: true as const });
   }
-  const text = raw.needsConfig;
-  if (
-    raw.ready !== false ||
-    typeof text !== 'string' ||
-    text.trim() === '' ||
-    text.length > PLUGIN_READINESS_TEXT_LIMIT
-  ) {
+  if (raw.ready !== false || typeof raw.needsConfig !== 'string') {
     return undefined;
   }
-  return Object.freeze({ ready: false as const, needsConfig: text.trim() });
+  // 先去掉两端空白再量长度：插件多带的换行、空格不该让一句合法的话被当成过长。
+  const text = raw.needsConfig.trim();
+  if (text === '' || text.length > PLUGIN_READINESS_TEXT_LIMIT) {
+    return undefined;
+  }
+  return Object.freeze({ ready: false as const, needsConfig: text });
 }

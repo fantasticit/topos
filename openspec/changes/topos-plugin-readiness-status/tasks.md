@@ -11,12 +11,16 @@
 - [x] 1.4 第一个消费者：`@topos/plugin-document-render`（`document-render.readiness`，见 `topos-office-render`
       「平台侧重做」）；验收 `test/host/document-render-wire.test.ts` / `document-render-settings-wire.test.ts`
 
+- [x] 1.5 独立评审修订：宿主按插件去重在途询问（`plugin-readiness.test.ts` +2 条；变异「不去重」→ 红 1 条）；
+      答复先去两端空白再量长度（`readiness-declaration.test.ts` +1 条；变异「量原文长度」→ 红 1 条）。均已还原
+
 ## 2. 消费者（2.1 已在本 change 内接入；其余各自另起任务）
 
-- [x] 2.1 `@topos/plugin-mcp`：没有任何已启用的服务器时自报（`src/readiness.ts`，`mcp.readiness`；只读配置、不起连接）。
-      用例 `test/readiness.test.ts` 5 条（无服务器 / 只有停用的 / 有启用的 / 无配置存储 / 清单登记）；验收
-      `test/host/mcp-readiness-wire.test.ts`：真插件下卡片 `needsConfig` 随配置出现与消失。变异「只看有没有服务器、
-      不看是否启用」→ 插件红 1 条、验收红 1 条，已还原
+- [x] 2.1 `@topos/plugin-mcp`：添加过服务器但全部停用时自报（`src/readiness.ts`，`mcp.readiness`；只读配置、不起连接）。
+      **裁决（独立评审）**：一个都没添加是缺省常态，答就绪、不提示（`rules/ux-design-principles.md`「缺省态不摆标记」），
+      因此不构成新的界面形态，不出初稿。用例 `test/readiness.test.ts` 5 条（无服务器 → 就绪 / 全部停用 → 差一件事 /
+      有启用的 → 就绪 / 无配置存储 / 清单登记）；验收 `test/host/mcp-readiness-wire.test.ts`：无服务器无提示 → 全部停用有 →
+      启用一个消失 → 停用后再出现。变异：「只看有没有已启用的」（零服务器也提示）→ 插件红 1 条、验收红 1 条，已还原
 - [ ] 2.2 联网插件：未配搜索服务密钥时自报
 - [ ] 2.3 `@topos/plugin-external-agent`：缺命令行工具时自报（今天只在插件自己的页面里说）
 

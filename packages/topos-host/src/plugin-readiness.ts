@@ -8,6 +8,9 @@
  *
  * **不知道不等于就绪**，但也不替插件编一句话：超时、抛错、答复形状不对时这一格什么都不写，
  * 下一次列表再问。插件自己负责让答复足够快（缓存主机事实），列表不为一个插件卡住。
+ *
+ * **同一插件同一时刻至多一次在途询问**：上一次还没回来（例如超时后插件不理中止信号、仍在跑），
+ * 新的列表复用那一次，不再发起新的——否则一个不理信号的插件会让在途账本随每次 `plugin.list` 累积。
  */
 import { pluginReadinessOf, type ToposPluginManifest } from '@topos/plugin-contract';
 
@@ -28,6 +31,40 @@ function withinLimit<T>(call: Promise<T>, limitMs: number, abort: AbortControlle
   return Promise.race([call, expired]).finally(() => clearTimeout(timer));
 }
 
+const inflight = new WeakMap<ToposHost, Map<string, Promise<unknown>>>();
+
+/** 同一宿主、同一插件的在途询问；没有才发起，回来（成功或失败）即撤下。 */
+function sharedAsk(
+  host: ToposHost,
+  pluginId: string,
+  method: string,
+  abort: AbortController,
+): Promise<unknown> {
+  let byPlugin = inflight.get(host);
+  if (byPlugin === undefined) {
+    byPlugin = new Map();
+    inflight.set(host, byPlugin);
+  }
+  const existing = byPlugin.get(pluginId);
+  if (existing !== undefined) {
+    return existing;
+  }
+  const owner = byPlugin;
+  const asked: Promise<unknown> = callPluginControl(
+    host,
+    { pluginId, method },
+    abort.signal,
+  ).finally(() => {
+    if (owner.get(pluginId) === asked) {
+      owner.delete(pluginId);
+    }
+  });
+  // 所有等待者都已超时离开时，迟到的失败不该变成未处理的拒绝。
+  asked.catch(() => undefined);
+  owner.set(pluginId, asked);
+  return asked;
+}
+
 /** 这个插件此刻还差的那件事（面向用户的一句话）；就绪、未登记或不知道时答 `undefined`。 */
 export async function pluginReadinessTextOf(
   host: ToposHost,
@@ -40,11 +77,7 @@ export async function pluginReadinessTextOf(
   }
   const abort = new AbortController();
   try {
-    const answer = await withinLimit(
-      callPluginControl(host, { pluginId: manifest.id, method }, abort.signal),
-      limitMs,
-      abort,
-    );
+    const answer = await withinLimit(sharedAsk(host, manifest.id, method, abort), limitMs, abort);
     const readiness = pluginReadinessOf(answer);
     return readiness?.ready === false ? readiness.needsConfig : undefined;
   } catch {

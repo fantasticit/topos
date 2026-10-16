@@ -1,6 +1,6 @@
 /**
  * MCP 的就绪自报（`topos-plugin-readiness-status` 第二个消费者）：只读用户级配置，
- * 判据是「有没有至少一个已启用的服务器」。真配置存储，判答复的形状，不判措辞。
+ * 判据是「添加过服务器，但全部停用了」；一个都没添加是缺省常态，不提示。真配置存储，判答复的形状，不判措辞。
  */
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -46,14 +46,15 @@ async function readiness(): Promise<unknown> {
 }
 
 describe('MCP 就绪自报', () => {
-  it('一个服务器都没配 → 差一件事，带给用户的那句话', async () => {
-    expect(await readiness()).toEqual({ ready: false, needsConfig: expect.any(String) });
+  it('一个服务器都没添加（缺省常态）→ 就绪，不提示', async () => {
+    expect(await readiness()).toEqual({ ready: true });
   });
 
-  it('只有停用的服务器 → 仍然差一件事', async () => {
+  it('添加过服务器但全部停用 → 差一件事，带给用户的那句话', async () => {
     await addServer('off', false);
+    await addServer('off-too', false);
 
-    expect(await readiness()).toMatchObject({ ready: false });
+    expect(await readiness()).toEqual({ ready: false, needsConfig: expect.any(String) });
   });
 
   it('至少一个已启用的服务器 → 就绪（不起连接：command 根本不是 MCP 服务器也答就绪）', async () => {

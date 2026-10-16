@@ -113,4 +113,31 @@ describe('plugin.list 并入插件自报的就绪缺口', () => {
       { pluginCatalog: CATALOG, pluginContributions: registryWith(handle) },
     );
   });
+
+  it('上一次询问还没回来（插件不理中止信号）→ 不再发起新的，复用在途那一次', async () => {
+    const handle = vi.fn<PluginControlContribution['handle']>(() => new Promise(() => undefined));
+    await withHost(
+      async (host) => {
+        const manifest = CATALOG[0]!.manifest;
+        for (let round = 0; round < 3; round += 1) {
+          expect(await pluginReadinessTextOf(host, manifest, 10)).toBeUndefined();
+        }
+        expect(handle).toHaveBeenCalledTimes(1);
+      },
+      { pluginCatalog: CATALOG, pluginContributions: registryWith(handle) },
+    );
+  });
+
+  it('上一次回来之后再问 → 发起新的一次', async () => {
+    const handle = vi.fn(async () => ({ ready: true }));
+    await withHost(
+      async (host) => {
+        const manifest = CATALOG[0]!.manifest;
+        await pluginReadinessTextOf(host, manifest);
+        await pluginReadinessTextOf(host, manifest);
+        expect(handle).toHaveBeenCalledTimes(2);
+      },
+      { pluginCatalog: CATALOG, pluginContributions: registryWith(handle) },
+    );
+  });
 });
