@@ -779,6 +779,9 @@ importers:
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
+      '@topos/document-render':
+        specifier: workspace:*
+        version: link:../topos-document-render
       '@topos/experts':
         specifier: workspace:*
         version: link:../topos-experts
@@ -800,6 +803,9 @@ importers:
       '@topos/plugin-contract':
         specifier: workspace:*
         version: link:../topos-plugin-contract
+      '@topos/plugin-document-render':
+        specifier: workspace:*
+        version: link:../topos-plugin-document-render
       '@topos/plugin-external-agent':
         specifier: workspace:*
         version: link:../topos-plugin-external-agent

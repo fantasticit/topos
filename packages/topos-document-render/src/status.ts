@@ -16,7 +16,10 @@ export type DocumentRenderStatus =
   | {
       readonly available: false;
       readonly reason: DocumentRenderUnavailableReason;
+      /** 面向用户的一句话（卡片、预览降级）。 */
       readonly message: string;
+      /** 排障细节（底层错误原文）；不进用户可见的句子。 */
+      readonly detail?: string | undefined;
     };
 
 const MINIMUM = `${String(MINIMUM_SOFFICE_VERSION.major)}.${String(MINIMUM_SOFFICE_VERSION.minor)}`;
@@ -56,8 +59,9 @@ export function cannotRunStatus(detail: string): DocumentRenderStatus {
     available: false,
     reason: 'cannot-run',
     message:
-      `已找到 LibreOffice，但无法在受限环境中运行（${detail}），渲染文档的功能不会出现。` +
+      '已找到 LibreOffice，但无法在受限环境中启动，渲染文档的功能不会出现。' +
       '请在「设置 → 诊断」中查看沙箱状态。',
+    detail,
   };
 }
 

@@ -44,6 +44,7 @@ describe('统一插件入口', () => {
         };
         readonly declares: {
           readonly tools: readonly { readonly id: string }[];
+          readonly runs: readonly { readonly id: string }[];
           readonly prompts: readonly unknown[];
         };
       };
@@ -52,6 +53,7 @@ describe('统一插件入口', () => {
     expect(manifest.toposPlugin.declares.tools.map((tool) => tool.id)).toEqual([
       RENDER_DOCUMENT_TOOL_NAME,
     ]);
+    expect(manifest.toposPlugin.declares.runs.map((run) => run.id)).toEqual(['document-render']);
     expect(manifest.toposPlugin.declares.prompts).toEqual([]);
     expect(manifest.toposPlugin.capability.dependencies).toEqual([]);
     expect(manifest.toposPlugin.capability.requires).toEqual([]);

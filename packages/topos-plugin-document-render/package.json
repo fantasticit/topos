@@ -17,7 +17,8 @@
       },
       "defaultEnabled": true,
       "dependencies": [],
-      "requires": []
+      "requires": [],
+      "modelSlots": []
     },
     "declares": {
       "tools": [
@@ -42,6 +43,11 @@
       "events": [],
       "interceptors": [],
       "backgroundServices": [],
+      "runs": [
+        {
+          "id": "document-render"
+        }
+      ],
       "providedSlots": [],
       "consumedSlots": []
     }

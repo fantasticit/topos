@@ -6,6 +6,7 @@
  * `undefined` 字段在 JSON 里会消失、未知类型该不该走逃生舱、版本不匹配该不该拒收——
  * 这几件事只有解码器说了算，而直传函数调用一件都碰不到。
  */
+import type { DocumentRenderFactory } from './document-render.js';
 import { settleCleanup } from '@topos/core';
 import type { BoundaryGuard, ModelTransport, ProcessContext } from '@topos/core';
 import type { PluginIdentity } from '@topos/plugin-node-api';
@@ -48,6 +49,8 @@ export interface InProcessConnectorDeps {
   readonly pluginGeneration?: CliPluginGeneration | undefined;
   /** 同一目录快照；只用于组合声明式进程平台，缺省仍是零 grant。 */
   readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[] | undefined;
+  /** 文档渲染器工厂；不给即产线那一份。 */
+  readonly documentRender?: DocumentRenderFactory | undefined;
 }
 
 async function finalizeConnectorRuntime<T>(
@@ -89,6 +92,7 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
       home: resolveHome(spec.env, bootstrap),
       env: spec.env,
       ...(transport === undefined ? {} : { modelTransport: transport }),
+      ...(deps.documentRender === undefined ? {} : { documentRender: deps.documentRender }),
     });
     const pluginGeneration =
       deps.pluginGeneration ??
