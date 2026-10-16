@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createProcessContext, openWorkspaceContext } from '@core/composition/index';
+import { createProcessContext, openWorkspaceContext } from '@topos/core';
 import type { PluginControlContext, PluginWorkspaceAccess } from '@topos/plugin-node-api';
 
 import { handleArtifactControl } from '@/node/control.js';

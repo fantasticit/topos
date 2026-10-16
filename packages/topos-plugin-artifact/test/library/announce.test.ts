@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { announcePublications } from '@/library';
-import { createPreviewSeam, createTextExcerptProvider } from '@core/preview/index';
-import type { UnknownAgentEvent } from '@core/protocol/events';
+import { createPreviewSeam, createTextExcerptProvider, type UnknownAgentEvent } from '@topos/core';
 
 import { artifactFrameOf, type ArtifactView } from '@/artifact/view';
 

@@ -7,15 +7,22 @@
  * `test/host/artifact-read-only-publish-wire.test.ts` 经子代理真实派生路径验收，
  * 只读主运行那一格（今天交付不出去）也记在那里。
  */
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { artifactRunContribution } from '@/run-contribution';
 import { artifactLibraryFor } from '@/runtime';
-import { ensureDerivedWritableRootsByMode } from '@core/node/writable-roots';
-import type { AgentEvent } from '@core/protocol/events';
+import {
+  makeAgentFixture,
+  type AgentFixture,
+  textStep,
+  toolStep,
+  userInput,
+} from '@topos/core/testing';
+import type { AgentEvent } from '@topos/core';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep, toolStep, userInput } from './support/loop';
 import { wiring } from './support/wiring';
 
 let fixture: AgentFixture | undefined;
@@ -49,12 +56,15 @@ describe('派生运行的只读档位', () => {
         textStep('交付好了'),
       ],
     });
-    const roots = await ensureDerivedWritableRootsByMode({
-      platform: process.platform,
-      homedir: fixture.workspaceRoot,
-      workspaceRoot: fixture.workspaceRoot,
-      landingDirnames: artifactRunContribution().platformNeeds?.delegatedWritableRootDirnames ?? [],
-    });
+    // 手工建出交付落点并当作只读运行的可写根：与组合根交给只读派生运行的那一份同形
+    // （工作区根下、已建出的目录）；组合根自己怎么建出它们由 core 的用例守。
+    const landing = (
+      artifactRunContribution().platformNeeds?.delegatedWritableRootDirnames ?? []
+    ).map((name) => path.join(fixture!.workspaceRoot, name));
+    for (const dir of landing) {
+      mkdirSync(dir, { recursive: true });
+    }
+    const roots = { readOnly: landing, workspaceRootIdentity: fixture.workspaceRoot };
 
     await fixture
       .agent({

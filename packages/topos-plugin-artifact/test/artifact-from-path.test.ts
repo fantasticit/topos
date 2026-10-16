@@ -33,7 +33,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { ArtifactRecord } from '@/artifact';
 import { DEFAULT_OUTPUT_DIRNAME } from '@/artifact';
 import { createArtifactLibrary, type ArtifactLibrary } from '@/library';
-import { createLocalEventStore } from '@core/store/index';
+import { createLocalEventStore } from '@topos/core/testing';
 import { createArtifactPublishTool } from '@/tools';
 import type { Tool, ToolContext } from '@topos/core';
 

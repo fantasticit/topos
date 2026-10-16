@@ -23,6 +23,16 @@ import { DEFAULT_OUTPUT_DIRNAME } from '@/artifact';
 
 import { wiring } from './support/wiring';
 import {
+  textStep,
+  toolStep,
+  userInput,
+  type ScriptedAttempt,
+  fakeRunner,
+  fakeSandbox,
+  dropHome,
+  makeHome,
+} from '@topos/core/testing';
+import {
   beginRun,
   createAgent,
   createProcessContext,
@@ -32,17 +42,14 @@ import {
   type RunContext,
   type SessionContext,
   type WorkspaceContext,
-} from '@core/composition/index';
-import { AGENT_TURN_STOPPING, type TurnStoppingPayload } from '@core/loop/index';
-import type { ModelTransport, TransportRequest } from '@core/model/types';
-import type { AgentEvent } from '@core/protocol/events';
+  AGENT_TURN_STOPPING,
+  type TurnStoppingPayload,
+  type ModelTransport,
+  type TransportRequest,
+  type AgentEvent,
+} from '@topos/core';
 
 import { artifactFrameOf, type ArtifactView } from '@/artifact/view';
-
-import { textStep, toolStep, userInput } from './support/loop';
-import type { ScriptedAttempt } from './support/model';
-import { fakeRunner, fakeSandbox } from './support/agent-fixture';
-import { dropHome, makeHome } from './support/composition';
 
 /** 一个可以被显式打开的闸门。**制造交错靠编排事件顺序，不靠墙钟。** */
 function gate(): { readonly wait: Promise<void>; open: () => void } {

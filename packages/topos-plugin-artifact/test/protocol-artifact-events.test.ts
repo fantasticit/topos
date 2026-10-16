@@ -23,11 +23,15 @@ import {
   type ArtifactView,
 } from '@/artifact/view';
 import { ARTIFACT_PLUGIN_ID } from '@/identity';
-import { decodeServerFrame, encodeFrame } from '@core/protocol/codec';
-import { extensionDisplayOf } from '@core/protocol/projection-materialization';
-import { isAgentEventType, type UnknownAgentEvent } from '@core/protocol/events';
-import type { EventFrame } from '@core/protocol/frames';
-import { PROTOCOL_MAJOR_VERSION } from '@core/protocol/version';
+import {
+  decodeServerFrame,
+  encodeFrame,
+  extensionDisplayOf,
+  isAgentEventType,
+  type UnknownAgentEvent,
+  type EventFrame,
+  PROTOCOL_MAJOR_VERSION,
+} from '@topos/core';
 
 const head = { v: PROTOCOL_MAJOR_VERSION, runId: 'run-1', seq: 1, ts: 1 } as const;
 

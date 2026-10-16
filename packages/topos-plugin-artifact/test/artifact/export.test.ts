@@ -15,8 +15,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { ARTIFACT_EXPORT_ACTION, exportArtifact } from '@/artifact';
 import type { ArtifactExportDeps } from '@/artifact';
-import { createNodePathResolver } from '@core/node/path-resolver';
-import type { PermissionReply, PermissionRequest } from '@core/protocol/index';
+import { createNodePathResolver } from '@topos/core/testing';
+import { type PermissionReply, type PermissionRequest } from '@topos/core';
 
 import { bytesOf, makeLibraryFixture, originOf, textOf, type LibraryFixture } from './support';
 
