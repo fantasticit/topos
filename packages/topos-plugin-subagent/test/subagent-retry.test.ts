@@ -123,6 +123,17 @@ async function makeTools(
   };
 }
 
+/** 子代理容器：`retry_of` 只认挂在它下面的记录。 */
+const CONTAINER: WorkItem = {
+  id: SUBAGENT_CONTAINER_ID,
+  title: '子代理',
+  status: 'pending',
+  scope: 'session',
+  assignee: { kind: 'self' },
+  origin: { kind: 'model' },
+  parallelChildren: true,
+};
+
 const itemOf = async (work: WorkStore, id: WorkId): Promise<WorkItem | undefined> =>
   (await work.load()).find((item) => item.id === id);
 
@@ -229,10 +240,12 @@ describe('subagent_start 的重发纪律', () => {
         }),
     });
     await tools.work.apply([
+      { kind: 'create', item: CONTAINER },
       {
         kind: 'create',
         item: {
           id: 'old-attempt',
+          parentId: SUBAGENT_CONTAINER_ID,
           title: '旧尝试',
           status: 'failed',
           scope: 'session',
@@ -280,10 +293,12 @@ describe('subagent_start 的重发纪律', () => {
         }),
     });
     await tools.work.apply([
+      { kind: 'create', item: CONTAINER },
       {
         kind: 'create',
         item: {
           id: 'old-attempt',
+          parentId: SUBAGENT_CONTAINER_ID,
           title: '旧尝试',
           status: 'in_progress',
           scope: 'session',
@@ -336,10 +351,12 @@ describe('subagent_start 的重发纪律', () => {
       }),
     });
     await tools.work.apply([
+      { kind: 'create', item: CONTAINER },
       {
         kind: 'create',
         item: {
           id: 'old-attempt',
+          parentId: SUBAGENT_CONTAINER_ID,
           title: '旧尝试',
           status: 'failed',
           scope: 'session',
@@ -360,5 +377,46 @@ describe('subagent_start 的重发纪律', () => {
       assignee: reassigned,
     });
     await tools.failAll();
+  });
+});
+
+describe('retry_of 只重发 subagent_start 派出的记录', () => {
+  it('指向流程里的专家步骤时被拒，树一条不变，同层后继照常推进', async () => {
+    const tools = await makeTools();
+    const step: WorkItem = {
+      id: 'step-1',
+      title: '审一遍结算模块',
+      status: 'failed',
+      terminalReason: '专家没能完成',
+      scope: 'session',
+      assignee: subagentAssignee('scout'),
+      origin: { kind: 'workflow', ref: 'review' },
+    };
+    const next: WorkItem = {
+      id: 'step-2',
+      title: '收尾',
+      status: 'pending',
+      scope: 'session',
+      assignee: { kind: 'self' },
+      origin: { kind: 'workflow', ref: 'review' },
+    };
+    await tools.work.apply([
+      { kind: 'create', item: { ...step, status: 'pending' } },
+      { kind: 'create', item: next },
+      { kind: 'update', id: 'step-1', status: 'failed', terminalReason: '专家没能完成' },
+    ]);
+    const before = await tools.work.load();
+
+    const result = await tools.start.execute(
+      { expert: 'scout', task: '再审一遍', retry_of: 'step-1' },
+      CTX,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.output).toMatch(/work_update/u);
+    expect(result.output).toMatch(/reopen=true/u);
+    expect(await tools.work.load()).toEqual(before);
+    const moved = await tools.work.apply([{ kind: 'update', id: 'step-2', status: 'in_progress' }]);
+    expect(moved.ok).toBe(true);
   });
 });

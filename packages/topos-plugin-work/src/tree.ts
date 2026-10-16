@@ -35,7 +35,6 @@ import { nextParentIdOf, parentProblem, relocationProblem } from './relocate.js'
 import {
   APPROVAL_REQUIRED_CODE,
   REQUIRED_PENDING_CODE,
-  approvalMissing,
   entryProblem,
   settleProblem,
 } from './gates.js';
@@ -336,9 +335,9 @@ function applyCreate(items: readonly WorkItem[], index: Index, entry: WorkItem):
     return depends;
   }
   // 建项也要过这几道闸门，否则"先建一个进行中的项"就是一条绕过去的暗道。
-  // 一个刚建出来的项不可能已经拿到审批，需审批的项因此只能先建成待办再走审批那条路。
-  // `done` 走的是必经这一道（**只有这一道**）：直接建一个已完成的后继，
-  // 与把后继勾成完成是同一次跳过。
+  // 一个刚建出来的项不可能已经拿到审批，需审批的项因此只能先建成待办再走审批那条路
+  // （建成 `in_progress` 与建成 `done` 都被审批那一格拒）。`done` 走收尾那几道（必经、
+  // 依赖、审批）：直接建一个已完成的项，与把它从待办勾成完成是同一次跳过。
   const gate = createGateProblem(index, entry);
   if (gate !== undefined) {
     return gate;
@@ -675,51 +674,6 @@ export function applyWorkOperations(
     result = { ...result, cancelledAttempts };
   }
   return entered.length === 0 ? result : { ...result, entered: [...new Set(entered)] };
-}
-
-// ── 审批的判定面 ──────────────────────────────────────────────────────────
-
-/** 一次待办的审批：批的是哪一项。标题一并带上，应答方总得知道自己在批什么。 */
-export interface WorkApprovalNeed {
-  readonly workId: WorkId;
-  readonly title: string;
-}
-
-/** 这次操作会把哪一项推进"进行中"。不推进就无审批可言。 */
-function approvalTarget(
-  items: readonly WorkItem[],
-  operation: WorkOperation,
-): WorkItem | undefined {
-  if (operation.kind === 'create') {
-    return operation.item.status === 'in_progress' ? operation.item : undefined;
-  }
-  if (operation.kind !== 'update' || operation.status !== 'in_progress') {
-    return undefined;
-  }
-  const current = items.find((entry) => entry.id === operation.id);
-  return current === undefined || current.status === 'in_progress' ? undefined : current;
-}
-
-/**
- * **判定**：这次操作要不要先取得审批。
- *
- * 判定与执行分开是被迫也是应该：审批是异步的，塞进 `applyWorkOperation` 会让它不再是
- * 纯函数。分开之后，调用方（`work/approval.ts`、工具面、端上的预览）都能在**动手之前**
- * 问出"这一步会不会弹审批"，而强制力仍在施加路径上——判定漏问不会让约束失效。
- *
- * 与施加路径共用同一个判据（`approvalMissing`），因此两边不会漂移；漂移的话调用方会
- * 陷入"判定说不用问、施加却拒了"的死循环，而这种循环跑起来之前看不出来。注意它只回答
- * 审批这一件事：这次操作若还撞上别的不变量（同层有人在跑、必经前驱没完成），施加会先
- * 报那一条——所以调用方该先干跑一次再决定要不要打扰用户。
- */
-export function approvalNeededFor(
-  items: readonly WorkItem[],
-  operation: WorkOperation,
-): WorkApprovalNeed | undefined {
-  const target = approvalTarget(items, operation);
-  return target === undefined || !approvalMissing(target)
-    ? undefined
-    : { workId: target.id, title: target.title };
 }
 
 // ── 受阻条件的满足与恢复 ──────────────────────────────────────────────────

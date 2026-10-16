@@ -105,15 +105,15 @@ function startTool(options: WorkflowToolsOptions): Tool {
   return {
     /*
      * 四个标记的效力**按代码事实写**，不合成一句"都会被强制"：`[必经]` 由 `work/gates.ts`
-     * 的 `requiredProblem` 真拦（后继开工与直接完成两档）；`[需审批]` 只要求先登记一条
-     * `awaiting-approval` 受阻（`approvalMissing`）；`[并行]` 放开该步子项的同层名额；
-     * `[专家:x]` 只是把该步指派给那位专家，今天没有执行体会接手它——那是一个代码缺口，
-     * 描述不替它许诺。
+     * 的 `requiredProblem` 真拦（后继开工与直接完成两档）；`[需审批]` 要求开工或直接完成
+     * 之前先登记一条 `awaiting-approval` 受阻（`approvalMissing`，两档同一判据）；
+     * `[并行]` 放开该步子项的同层名额；`[专家:x]` 的步骤推进到进行中时由子代理插件的
+     * 工作项执行体接手（`@topos/plugin-subagent` 的 `adopt.ts`），专家收尾即该步落终态。
      */
     description:
       '按一份流程建出一棵工作项子树。[必经] 的步骤未完成时，同层后继不能开工也不能直接完成；' +
-      '[需审批] 的步骤要先登记审批才能开工；[并行] 允许该步的子步骤同时进行；' +
-      '[专家:x] 把该步指派给专家 x。',
+      '[需审批] 的步骤要先登记审批才能开工或完成；[并行] 允许该步的子步骤同时进行；' +
+      '[专家:x] 的步骤推进到进行中时交给专家 x 执行，专家交回结论后该步自动完成或失败。',
     inputSchema: START_SCHEMA,
     kind: 'write',
     name: 'workflow_start',
