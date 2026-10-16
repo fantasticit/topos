@@ -184,8 +184,8 @@ const RUNNABLE_CATALOG_STATES: ReadonlySet<string> = new Set(['active', 'degrade
 export function authorizeProcessLaunch(
   input: ProcessAuthorizationInputV1,
 ): ProcessAuthorizationResultV1 {
-  // `degraded` 仍是在跑的那一代（例如可选依赖缺席，硬切 C3a 起外部 Agent 以可选依赖声明
-  // 资料库）；它与 `active` 一样可调用，进程授权不另起一条更严的判据。
+  // `degraded` 仍是在跑的那一代（例如可选依赖缺席，硬切 C3a 起个别插件以可选依赖声明
+  // 另一插件）；它与 `active` 一样可调用，进程授权不另起一条更严的判据。
   if (!RUNNABLE_CATALOG_STATES.has(input.catalog.state)) {
     return denied('plugin-inactive');
   }
