@@ -25,7 +25,9 @@ function blockOf(selector: string): string {
 describe('公共对话框的视口边界', () => {
   it('弹窗高度受视口约束', () => {
     const modal = blockOf(':where(.ant-modal)');
-    expect(modal).toMatch(/max-height:\s*calc\(100dvh\s*-\s*48px\)/);
+    expect(modal).toMatch(
+      /max-height:\s*calc\(100dvh\s*-\s*48px\s*-\s*var\(--titlebar-inset,\s*0px\)\)/,
+    );
   });
 
   it('容器形成不会溢出的纵向布局', () => {
