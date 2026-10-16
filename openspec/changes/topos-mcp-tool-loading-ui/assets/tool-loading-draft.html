@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      if (new URLSearchParams(location.search).get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+      // 无头 Chrome 的窗口有最小宽度，窄窗口档改由这里把页面钉在 430px。
+      if (new URLSearchParams(location.search).get('width') === 'narrow') {
+        document.documentElement.dataset.narrow = 'true';
+      }
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 28px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: 14px/1.55 -apple-system, BlinkMacSystemFont, 'PingFang SC', system-ui, sans-serif; }
+      h1 { margin: 0 0 4px; font-size: 20px; }
+      .meta { margin: 0 0 20px; color: hsl(var(--subtle)); font-size: 12px; }
+      .screens { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; align-items: start; }
+      .screen > .caption { margin: 0 0 8px; font-size: 12px; color: hsl(var(--subtle)); }
+      .screen > .caption b { color: hsl(var(--foreground)); font-weight: 600; }
+      .panel { display: flex; flex-direction: column; gap: 14px; padding: 18px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); background: hsl(var(--card)); }
+      .panel h3 { margin: 0; font-size: 15px; }
+      summary { font-weight: 560; list-style: none; }
+      summary::before { content: '▾ '; color: hsl(var(--subtle)); }
+      .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+      .wide { grid-column: 1 / -1; }
+      label { display: flex; flex-direction: column; gap: 7px; }
+      label > span { font-weight: 500; }
+      small { color: hsl(var(--foreground) / 0.55); font-size: var(--fs-xs); line-height: 1.5; }
+      .control { display: flex; justify-content: space-between; align-items: center; height: 32px; padding: 0 11px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); }
+      .control.placeholder { color: hsl(var(--foreground) / 0.4); }
+      .control::after { content: ''; }
+      .select::after { content: '⌄'; color: hsl(var(--subtle)); }
+      .menu { margin-top: -4px; padding: 4px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); box-shadow: var(--shadow-md, 0 6px 16px hsl(var(--foreground) / 0.08)); }
+      .menu div { padding: 5px 9px; border-radius: 6px; }
+      .menu .on { background: var(--active-bg, hsl(var(--muted))); font-weight: 600; }
+      .card { display: flex; flex-direction: column; gap: var(--card-section-gap, 12px); padding: var(--card-padding); border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); background: var(--surface-content); }
+      .cardHead { display: flex; justify-content: space-between; gap: 8px; }
+      .cardHead h4 { margin: 0; font-size: 15px; }
+      .cardHead code { color: hsl(var(--subtle)); font-size: 12px; }
+      .tag { align-self: flex-start; padding: 0 7px; border: 1px solid hsl(var(--border)); border-radius: 4px; font-size: 12px; }
+      .facts { display: flex; flex-wrap: wrap; gap: 8px; }
+      .facts span { padding-right: 8px; border-right: 1px solid hsl(var(--border)); color: hsl(var(--foreground) / 0.66); font-size: var(--fs-xs); }
+      .facts span:last-child { padding-right: 0; border-right: 0; }
+      .facts .new { outline: 1.5px dashed hsl(var(--tone-amber)); outline-offset: 2px; border-radius: 2px; }
+      .cardMeta { margin: 0; color: hsl(var(--foreground) / 0.55); font-size: var(--fs-xs); }
+      .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+      .btn { padding: 1px 9px; border: 1px solid hsl(var(--border)); border-radius: 6px; font-size: 12px; }
+      .desc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; font-size: 13px; }
+      .desc div span:first-child { color: hsl(var(--subtle)); }
+      .desc .new { outline: 1.5px dashed hsl(var(--tone-amber)); outline-offset: 3px; border-radius: 2px; }
+      .note { margin: 8px 0 0; font-size: 12px; color: hsl(var(--subtle)); }
+      .note::before { content: '标注 · '; color: hsl(var(--tone-amber)); font-weight: 600; }
+      :root[data-narrow='true'] body { width: 430px; }
+      :root[data-narrow='true'] .fields, :root[data-narrow='true'] .desc, :root[data-narrow='true'] .screens { grid-template-columns: minmax(0, 1fr); }
+      :root[data-narrow='true'] body { padding: 16px; }
+      @media (max-width: 760px) {
+        body { padding: 16px; }
+        .fields, .desc { grid-template-columns: minmax(0, 1fr); }
+        .screens { grid-template-columns: minmax(0, 1fr); }
+      }
+    </style>
+    <title>工具加载初稿</title>
+  </head>
+  <body>
+    <h1>MCP 服务 · 工具加载</h1>
+    <p class="meta">初稿 v1 · 2026-10-15 · 状态：初稿 · 设计源：本文件 · 虚线框为本次新增，不进实现</p>
+    <div class="screens">
+      <section class="screen">
+        <p class="caption"><b>L1</b> 编辑器 · 高级选项 · 缺省（新建服务 / 旧配置未写过此项）</p>
+        <details class="panel" open>
+          <summary>高级选项</summary>
+          <div class="fields" style="margin-top: 16px">
+            <label class="wide">
+              <span>工具加载</span>
+              <div class="control select">按需加载</div>
+              <small>模型先只看到工具名称，用到某个工具时再读取它的说明与参数。工具较多的服务建议保留此项，可减少每轮对话占用的上下文窗口。</small>
+            </label>
+            <label><span>连接超时（毫秒）</span><div class="control placeholder">使用系统默认值</div></label>
+            <label><span>工具调用超时（毫秒）</span><div class="control placeholder">使用系统默认值</div></label>
+          </div>
+        </details>
+        <p class="note">缺省收起，与今天一致；只在高级选项里任一项偏离缺省（全部加载、填了超时）时打开编辑器即展开。</p>
+      </section>
+
+      <section class="screen">
+        <p class="caption"><b>L2</b> 编辑器 · 展开下拉 → 选「全部加载」后说明换成对应一句</p>
+        <div class="panel">
+          <h3>高级选项</h3>
+          <div class="fields">
+            <label class="wide">
+              <span>工具加载</span>
+              <div class="control select">全部加载</div>
+              <div class="menu"><div>按需加载</div><div class="on">全部加载</div></div>
+              <small>每轮对话都向模型提供全部工具的说明与参数。适合工具较少的服务；工具较多时会占用大量上下文窗口。</small>
+            </label>
+          </div>
+        </div>
+        <p class="note">不是风险操作，不弹警示条（对照「信任服务器」那一档的警示，那是授权变化）。下拉的展开与收起沿用组件库缺省动效，本格不新增运动。</p>
+      </section>
+
+      <section class="screen">
+        <p class="caption"><b>C1</b> 服务卡片 · 按需加载（缺省，不摆标记）</p>
+        <article class="card">
+          <div class="cardHead"><div><h4>项目文档</h4><code>docs</code></div><span class="tag">已启用</span></div>
+          <div class="facts"><span>Streamable HTTP</span><span>调用前确认</span><span>49 个工具</span></div>
+          <p class="cardMeta">凭据：Bearer</p>
+          <div class="btns"><span class="btn">查看</span><span class="btn">测试连接</span><span class="btn">停用</span><span class="btn">⋯</span></div>
+        </article>
+      </section>
+
+      <section class="screen">
+        <p class="caption"><b>C2</b> 服务卡片 · 全部加载（偏离缺省，事实行多一格）</p>
+        <article class="card">
+          <div class="cardHead"><div><h4>本地文件</h4><code>files</code></div><span class="tag">已启用</span></div>
+          <div class="facts"><span>本地进程</span><span>调用前确认</span><span class="new">加载全部工具</span><span>6 个工具</span></div>
+          <p class="cardMeta">凭据：无</p>
+          <div class="btns"><span class="btn">查看</span><span class="btn">测试连接</span><span class="btn">停用</span><span class="btn">⋯</span></div>
+        </article>
+      </section>
+
+      <section class="screen">
+        <p class="caption"><b>D1</b> 服务详情 · 服务概况（单台汇总，两种取值都写出）</p>
+        <section class="panel">
+          <h3>服务概况</h3>
+          <div class="desc">
+            <div><span>稳定 ID：</span><code>docs</code></div>
+            <div><span>状态：</span>已启用</div>
+            <div><span>传输方式：</span>Streamable HTTP</div>
+            <div><span>审批策略：</span>调用前确认</div>
+            <div class="new"><span>工具加载：</span>按需加载</div>
+            <div><span>凭据：</span>Bearer</div>
+            <div><span>协议版本：</span>尚未获取</div>
+          </div>
+        </section>
+        <p class="note">详情页是一台服务的配置全貌，审批策略两档都写；这一格同理。</p>
+      </section>
+    </div>
+  </body>
+</html>
