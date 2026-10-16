@@ -54,8 +54,7 @@ const SCHEMA: ToolInputSchema = {
     scope: {
       description:
         `读哪一片：${FS_SCOPES.join(' / ')}，缺省 workspace。` +
-        'runtime 是运行时自己那片目录（会话日志、主题等），只到开放的那几个目录为止；' +
-        '其中只有少数几个是可写的，会话日志与运行时必需的文件一律只读。',
+        'runtime 是运行时目录里开放出来的那几个（会话日志等）。',
       enum: [...FS_SCOPES],
       type: 'string',
     },
@@ -146,7 +145,7 @@ export function createReadTool(options: ReadToolOptions = {}): Tool {
   return {
     description:
       '读取某个文件的内容，可按行偏移与行数截取。缺省读工作区；' +
-      'scope=runtime 则只读地读运行时自己记下的东西（会话日志等），那片目录写不得。',
+      'scope=runtime 读运行时目录里开放出来的那几个（会话日志等）。',
     inputSchema: SCHEMA,
     name: 'Read',
     security: fileSecurity('read', 'read', (requested, context) =>

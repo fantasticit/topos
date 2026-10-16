@@ -25,7 +25,7 @@
 import type { TeamConfig, TeamMember } from './types.js';
 
 /**
- * 团队那一节要用的三个模板变量。
+ * 团队那一节要用的四个模板变量。
  *
  * 键写成**具名联合**而不是 `Record<string, string>`：`promptVarsOf` 要靠它做闭集的
  * 编译期穷举（少一个键、多一个键都编译不过），而一个开放的字符串键顶不住这件事。
@@ -33,6 +33,17 @@ import type { TeamConfig, TeamMember } from './types.js';
 export type TeamPromptVars = Readonly<
   Record<'teamName' | 'teamCharter' | 'teamMemberCharter' | 'teamMembers', string>
 >;
+
+/**
+ * 管理面那一节（`64-team-admin.md`）要用的两个模板变量：已登记的团队**名单**与专家**数量**。
+ *
+ * 团队名单从前只在 `team_start` 报「没有这个团队」时才列出来，事实已经在手里，直接写进节；
+ * 团队数量小，写名字。专家**只报数**：与 `@topos/plugin-subagent` 的 `expertRoster` 同一条
+ * 裁决——三十余位专家的名单每轮都发是七千多字符，而绝大多数轮次用不上，名字按需取：
+ * `team_create` 的成员表或 leader 填了不存在的名字时，拒绝回执列出全部已登记的名字
+ * （`parse.ts` 的 `assertNamesExist`）。
+ */
+export type TeamAdminPromptVars = Readonly<Record<'teamAdminTeams' | 'teamAdminExperts', string>>;
 
 /**
  * **每位成员实际由谁在跑**，按稳定专家标识索引，值是一句给模型读的话
@@ -66,18 +77,44 @@ const EMPTY: TeamPromptVars = Object.freeze({
   teamMembers: '',
 });
 
+/** 名单上「由谁在跑」那一格没有事实时写的话：没有档案的成员就在这个运行里跑。 */
+const BUILTIN_RUNTIME_LABEL = '内置成员';
+
 /**
- * 一个成员在名单里占的那一行。
+ * 一个成员在名单里占的那一行，**每一格自解释**，节里不必再附一段格式说明：
  *
- * **可写要标出来**：成员缺省只读（与子代理同一条裁决），团长不知道这件事就会把要落盘
- * 的活派给一个只读的人——而那次失败发生在成员那一侧，团长只收到一句"失败了"。
- * 只读的**不标**：一屏名单里每行都挂一个「只读」，真正例外的那个反而不显眼了。
+ * `- 成员名 —— 稳定专家标识；可写 / 不可写；本机 Claude Code，工作目录 X / 远程 Agent 服务 / 内置成员`
+ *
+ * 可写与不可写都写出来：成员缺省只读（与子代理同一条裁决），团长不知道这件事就会把要
+ * 落盘的活派给一个只读的人——而那次失败发生在成员那一侧，团长只收到一句"失败了"。
+ * 从前只标可写、靠节里一句「没标的就是不可写」解释，等于让格式说明替名单说话。
  */
 function memberLine(member: TeamMember, runtimes: MemberRuntimeLabels): string {
-  const writable = member.writable === true ? '（可写）' : '';
-  const runtime = runtimes[member.expert];
-  const where = runtime === undefined || runtime.trim() === '' ? '' : `［${runtime.trim()}］`;
-  return `- ${member.name} —— ${member.expert}${writable}${where}`;
+  const writable = member.writable === true ? '可写' : '不可写';
+  const runtime = runtimes[member.expert]?.trim();
+  const where = runtime === undefined || runtime === '' ? BUILTIN_RUNTIME_LABEL : runtime;
+  return `- ${member.name} —— ${member.expert}；${writable}；${where}`;
+}
+
+/** 名单为空时写的话。给空串会让 64 节里出现一个悬空的冒号。 */
+const NONE_REGISTERED = '（尚未登记）';
+
+function namesLine(names: readonly string[]): string {
+  return names.length === 0 ? NONE_REGISTERED : names.join(' / ');
+}
+
+/**
+ * 管理面那一节的模板变量。不给名单（没有管理面、或调用方没读到来源）即团队写
+ * 「尚未登记」、专家写「0 位」——`64-team-admin.md` 没有管理面时不渲染，这两个值不会被
+ * 任何人读到。
+ */
+export function teamAdminPromptVars(
+  roster?: { readonly teams: readonly string[]; readonly experts: readonly string[] } | undefined,
+): TeamAdminPromptVars {
+  return Object.freeze({
+    teamAdminTeams: namesLine(roster?.teams ?? []),
+    teamAdminExperts: `${String(roster?.experts.length ?? 0)} 位`,
+  });
 }
 
 /**

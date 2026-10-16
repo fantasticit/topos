@@ -24,50 +24,85 @@ body,
 
 .skill-toolbar {
   display: grid;
-  grid-template-columns: auto auto auto minmax(220px, 1fr) 132px minmax(140px, 180px);
-  gap: 12px;
+  grid-template-columns: minmax(180px, 1fr) auto minmax(140px, 180px);
+  gap: 10px;
   align-items: center;
   margin-bottom: 16px;
 }
 
-.skill-count {
+.skill-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.skill-tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--hover-bg);
   color: hsl(var(--subtle));
-  font-size: 13px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.skill-tab em {
+  font-size: 12px;
+  font-style: normal;
+  opacity: 0.85;
+}
+
+.skill-tab[aria-selected='true'] {
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  font-weight: 650;
+}
+
+.skill-tab:focus-visible,
+.skill-more:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .skill-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
 }
 
 .skill-card {
   position: relative;
   min-width: 0;
-  min-height: 148px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
   background: hsl(var(--card));
-  transition:
-    border-color 120ms ease,
-    box-shadow 120ms ease;
+  transition: background-color 120ms ease;
 }
 
 .skill-card:hover {
-  border-color: var(--card-hover-border);
-  box-shadow: var(--shadow-sm);
+  background: linear-gradient(var(--hover-bg), var(--hover-bg)), hsl(var(--card));
+}
+
+.skill-card[data-state='off'] {
+  border-style: dashed;
 }
 
 .skill-detail {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr);
-  align-items: start;
-  gap: 14px;
+  align-items: center;
+  gap: 12px;
   width: 100%;
-  height: 100%;
   min-width: 0;
-  min-height: 146px;
-  padding: 20px 58px 42px 20px;
+  padding: 14px 40px 14px 14px;
   border: 0;
   border-radius: inherit;
   background: transparent;
@@ -79,68 +114,142 @@ body,
 
 .skill-detail:focus-visible {
   outline: var(--focus-ring);
-  outline-offset: -3px;
+  outline-offset: 2px;
 }
 
 .skill-copy {
   display: grid;
-  gap: 10px;
+  gap: 2px;
   min-width: 0;
-  padding-top: 2px;
+}
+
+.skill-copy strong,
+.skill-description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .skill-copy strong {
-  overflow: hidden;
-  line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
 }
 
 .skill-description {
-  display: -webkit-box;
-  overflow: hidden;
   color: hsl(var(--subtle));
-  line-height: 1.55;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
-.skill-actions {
-  position: absolute;
-  top: 14px;
-  right: 14px;
+.skill-meta {
   display: flex;
   align-items: center;
-  gap: 4px;
-}
-
-.skill-origin {
-  position: absolute;
-  right: 18px;
-  bottom: 16px;
-  left: 82px;
-  overflow: hidden;
+  gap: 10px;
+  margin-top: 4px;
   color: hsl(var(--subtle));
   font-size: 12px;
-  text-overflow: ellipsis;
+}
+
+.skill-origin,
+.skill-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   white-space: nowrap;
 }
 
-.skill-use,
-.skill-remove {
-  width: 36px;
-  height: 36px;
+.skill-off {
+  color: hsl(var(--foreground));
+  font-weight: 650;
+}
+
+.skill-more {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: hsl(var(--subtle));
+  cursor: pointer;
+}
+
+.skill-more:hover,
+.skill-more.ant-dropdown-open {
+  background: var(--hover-bg);
+  color: hsl(var(--foreground));
 }
 
 .skill-avatar {
+  display: grid;
   width: 48px;
   height: 48px;
-  display: grid;
-  object-fit: cover;
   place-items: center;
   border-radius: 13px;
-  background: var(--hover-bg);
+  background: hsl(var(--tone, var(--foreground)) / 0.16);
+  color: hsl(var(--tone, var(--foreground)));
+  font-size: 20px;
   font-weight: 650;
+}
+
+/* 头像色调：名称哈希取色，对原则 2.3 的有意豁免（design §4），只作装饰、不承载状态。 */
+.skill-avatar[data-tone='blue'] {
+  --tone: var(--tone-blue);
+}
+
+.skill-avatar[data-tone='violet'] {
+  --tone: var(--tone-violet);
+}
+
+.skill-avatar[data-tone='teal'] {
+  --tone: var(--tone-teal);
+}
+
+.skill-avatar[data-tone='amber'] {
+  --tone: var(--tone-amber);
+}
+
+.skill-avatar[data-tone='green'] {
+  --tone: var(--tone-green);
+}
+
+.skill-avatar[data-tone='rose'] {
+  --tone: var(--tone-rose);
+}
+
+.skill-avatar[data-tone='cyan'] {
+  --tone: var(--tone-cyan);
+}
+
+.skill-avatar[data-tone='indigo'] {
+  --tone: var(--tone-indigo);
+}
+
+.skill-avatar-image {
+  display: block;
+  padding: 0;
+  background: none;
+  object-fit: cover;
+}
+
+.skill-avatar[data-state='off'] {
+  background: var(--hover-bg);
+  color: hsl(var(--subtle));
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.skill-avatar-image[data-state='off'] {
+  filter: grayscale(1);
+  opacity: 0.7;
+  transition:
+    filter 140ms ease,
+    opacity 140ms ease;
 }
 
 .skill-state {
@@ -189,19 +298,20 @@ body,
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 900px) {
-  .skill-toolbar {
-    grid-template-columns: auto auto auto minmax(180px, 1fr) 132px;
-  }
+.skill-detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
 
-  .skill-toolbar > .ant-select:last-child:nth-child(6) {
-    grid-column: 4 / -1;
-    width: 100%;
-  }
+.skill-detail-remove {
+  margin-right: auto;
+}
 
-  .skill-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.skill-reader-off {
+  margin: 0 0 12px;
+  color: hsl(var(--subtle));
 }
 
 @media (max-width: 620px) {
@@ -209,19 +319,9 @@ body,
     grid-template-columns: 1fr auto;
   }
 
-  .skill-toolbar .ant-input-affix-wrapper,
   .skill-toolbar .ant-select {
     grid-column: 1 / -1;
     width: 100%;
-  }
-
-  .skill-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .skill-card,
-  .skill-detail {
-    min-height: 132px;
   }
 
   .skill-reader-modal {

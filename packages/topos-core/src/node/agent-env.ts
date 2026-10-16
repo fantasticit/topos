@@ -130,10 +130,25 @@ export const RUNTIME_ABSENT = 'absent';
 /** 运行时清单落在这个键上。 */
 export const AGENT_RUNTIMES_ENV = 'TOPOS_RUNTIMES';
 
-/** 一次装配里没人给环境表时，清单那一节说什么。**不编事实**：说不知道。 */
+/**
+ * 没人给环境表时，提示词里那一格说什么。**不编事实**：说不知道。
+ *
+ * 措辞里刻意不出现「清单」——这一格缺席时，前后文没有任何一处在讲一份清单，
+ * 说「清单不可用」等于指着一个不存在的东西。
+ */
 export const RUNTIME_INVENTORY_UNKNOWN =
-  '（本次装配没有拿到运行时清单。需要哪个命令就先用一次 `command -v` 之类的探一下，' +
-  '别按"有 node 就有 npm"这类常识直接用。）';
+  '尚未探测这台机器上装了哪些命令。需要哪个命令，先用一次 `command -v` 之类探一下它是否存在，' +
+  '不要按"有 node 就有 npm"这类常识直接用。';
+
+/**
+ * 清单前后那两句话。**随清单一起出现或消失**：它们讲的是「这份清单怎么读」，
+ * 清单不在场时这两句就是在描述一个不存在的东西，因此不能写死在提示词节里。
+ */
+const INVENTORY_PREFACE = '以下是当场探出来的事实，不是配置：';
+const INVENTORY_RULES =
+  '写着「这台机器上没有」的就是真没有，换个命令名、换个装法都不会有。' +
+  '有绝对路径的直接用，不必再验一次。不在这份清单上的，先探一次再用；' +
+  '探完确实没有，就告诉用户缺什么，不要自行安装。';
 
 /**
  * 把 {@link AGENT_RUNTIMES_ENV} 那串键值**摊成给模型读的清单**。
@@ -166,13 +181,12 @@ export function describeRuntimeInventory(raw: string | undefined): string {
   if (entries.length === 0) {
     return RUNTIME_INVENTORY_UNKNOWN;
   }
-  return entries
-    .map((entry) =>
-      entry.where === RUNTIME_ABSENT
-        ? `- ${entry.name}：**这台机器上没有**`
-        : `- ${entry.name}：${entry.where}`,
-    )
-    .join('\n');
+  const lines = entries.map((entry) =>
+    entry.where === RUNTIME_ABSENT
+      ? `- ${entry.name}：**这台机器上没有**`
+      : `- ${entry.name}：${entry.where}`,
+  );
+  return [INVENTORY_PREFACE, ...lines, INVENTORY_RULES].join('\n');
 }
 
 /** Windows 上这几个运行时的可执行文件名。`npm` / `npx` 是批处理，不是 `.exe`。 */

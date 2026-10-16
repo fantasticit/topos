@@ -45,20 +45,26 @@ function sentence(text: string): string {
 }
 
 /**
- * 这一层唯一负责的那一段：**下一步**。
+ * 这一层唯一负责的那一段：**下一步**。与详情无关，因此是常量——它出现两次就是缺陷，
+ * 用例正是这么判的。
  *
- * 与详情无关，因此是个常量——它出现两次就是缺陷，用例正是这么判的。
+ * **按有没有部分结论分两句**：从前无条件说「这一项没有产出」，而成员跑到一半被停时
+ * `summary` 并不空，黑板上那条就成了「以下是结论……这一项没有产出」。「重新指派」也不写了：
+ * 工作项没有改派入口（`work_update` 不收 `assignee`），能做的只有新建一项。
  */
-const NEXT_STEP = '这一项没有产出，请重新指派给该成员，或改交给其他成员。';
+const NEXT_STEP_EMPTY = '这一项没有产出；需要继续就新建一项指派给该成员或其他成员。';
+const NEXT_STEP_PARTIAL = '这一项未完成，成员已交回部分结论；需要继续就新建一项。';
 
 /**
  * 一条成员失败说明的完整正文：**发生了什么 · 为什么 · 下一步**。
  *
  * @param detail 执行方给出的那句话（含它自己知道的原因），收没收尾都行。
+ * @param summary 成员到此为止交回的结论；空（或不给）即这一项没有产出。
  */
-export function memberFailureReason(detail: string): string {
+export function memberFailureReason(detail: string, summary = ''): string {
   const said = sentence(detail);
-  return said === '' ? `成员未能完成这一项。${NEXT_STEP}` : `${said}${NEXT_STEP}`;
+  const next = summary.trim() === '' ? NEXT_STEP_EMPTY : NEXT_STEP_PARTIAL;
+  return said === '' ? `成员未能完成这一项。${next}` : `${said}${next}`;
 }
 
 /**

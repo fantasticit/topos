@@ -7,27 +7,21 @@ import {
 } from '@/features/capabilities/model/index.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
-import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
+import { pluginConfigEntries, type PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import styles from '../../shared/ui/panes.module.css';
-import { PluginCatalogPane, type CatalogSurfaceBridge } from './PluginCatalogPane.js';
+import { PluginCatalogPane } from './PluginCatalogPane.js';
 import { placeRejections } from './plugin-command-placement.js';
-import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
+import { useRestoreConfigFocus } from './use-restore-focus.js';
 
 // eslint-disable-next-line complexity -- 插件页按能力来源渐进展示，可选端口均需独立降级。
 export function PluginsPane(props: {
-  appearance?: AppearancePlatformPort | undefined;
   /** 各个能力块（「内置插件」一组）。 */
   capabilities?: readonly CapabilityRow[];
   pluginCatalog?: readonly PluginCatalogRow[];
-  bridge?: CatalogSurfaceBridge | undefined;
-  /**
-   * 可选的模型档案。能力卡片的模型摘要与配置弹窗使用这份清单；指派仍跟着插件走，
-   * 不让用户去「设置 → 模型」寻找另一处入口。
-   */
+  /** 可选的模型档案。能力卡片的模型摘要读这份清单；指派在配置二级页的「模型」一节里完成。 */
   models?: readonly ListedModel[] | undefined;
-  /** 给一块能力指派（或取消指派）模型。**不给即只显示不给改**。 */
-  onSetCapabilityModel?:
-    ((id: string, key: string, profileId: string | null) => boolean | Promise<boolean>) | undefined;
+  /** 卡片上的「配置」：进入该插件的配置二级页。不给即整页不摆「配置」。 */
+  onOpenPluginConfig?: ((pluginId: string) => void) | undefined;
   /**
    * 插件带来了、但**没生效**的那些斜杠命令。
    *
@@ -43,7 +37,20 @@ export function PluginsPane(props: {
   onSetCapabilityEnabled?: ((id: string, enabled: boolean) => void | Promise<void>) | undefined;
   /** 主页面拆分后的展示范围；省略时保留完整目录，供嵌入场景兼容。 */
   page?: 'all' | 'plugins';
+  /** 刚从这个插件的配置二级页返回：挂载后把焦点还给它卡片上的「配置」按钮。 */
+  restoreFocusTo?: string | undefined;
 }) {
+  const rootRef = useRestoreConfigFocus<HTMLElement>(props.restoreFocusTo);
+  const configEntries = useMemo(
+    () =>
+      new Map(
+        pluginConfigEntries(props.pluginCatalog ?? [], props.capabilities ?? []).map((entry) => [
+          entry.pluginId,
+          entry,
+        ]),
+      ),
+    [props.pluginCatalog, props.capabilities],
+  );
   const canToggle = props.onSetCapabilityEnabled !== undefined;
   const placed = useMemo(
     () =>
@@ -57,7 +64,7 @@ export function PluginsPane(props: {
   );
   const readFailed = props.pluginCommandsRead === 'failed' || props.pluginCommandsRead === 'stale';
   return (
-    <section data-view="plugins" className={styles.pluginPage}>
+    <section ref={rootRef} data-view="plugins" className={styles.pluginPage}>
       {/*
        * 页面本身已经由侧边栏「插件」确定位置，单一「插件」页签不再重复导航。
        * 正文仍是一个单列栈：错误提示 → 可配置插件 → 内置插件。
@@ -70,10 +77,10 @@ export function PluginsPane(props: {
           />
         ) : null}
         <PluginCatalogPane
-          appearance={props.appearance}
-          bridge={props.bridge}
           catalog={props.pluginCatalog ?? []}
           knownPackageNames={(props.capabilities ?? []).map((capability) => capability.packageName)}
+          configEntries={configEntries}
+          onOpenConfig={props.onOpenPluginConfig}
           commandRejections={placed.catalog}
           orphanRejections={placed.orphan}
         />
@@ -81,12 +88,11 @@ export function PluginsPane(props: {
           capabilities={props.capabilities ?? []}
           models={props.models ?? []}
           commandRejections={placed.capability}
+          configEntries={configEntries}
+          onOpenConfig={props.onOpenPluginConfig}
           {...(props.onSetCapabilityEnabled === undefined
             ? {}
             : { onSetEnabled: props.onSetCapabilityEnabled })}
-          {...(props.onSetCapabilityModel === undefined
-            ? {}
-            : { onSetModel: props.onSetCapabilityModel })}
         />
       </div>
       <div data-store="false" data-remote-catalog="false" hidden />

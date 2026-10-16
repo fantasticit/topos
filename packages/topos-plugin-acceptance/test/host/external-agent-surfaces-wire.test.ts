@@ -97,7 +97,7 @@ describe('External 的界面穿真 Host 进 App', () => {
         expect(owner?.state).toBe('active');
         expect(owner?.capability.title).toBe('Agent 运行时');
         expect(owner?.surfaces.map((one) => [one.id, one.slot])).toEqual([
-          ['agent-runtimes', 'route'],
+          ['agent-runtimes', 'settings'],
           ['agent-conversation', 'settings'],
           ['agent-runs', 'conversation-inspector'],
           ['task-details', 'conversation-overlay'],

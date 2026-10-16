@@ -141,21 +141,21 @@ describe('work_create 的 assignee 在 schema 层就让模型填不错', () => {
    * 唯一的贡献者）。模型在这一格里找不到想要的东西，就去挑最像的那个。
    *
    * 「后台命令」四个字撑不住这个区分——它读起来像"一件在后台做的事"，而不是
-   * "一条 shell 命令行"。说清它要什么、并明说派生执行者不走这一格，是最小的修法。
+   * "一条 shell 命令行"。说清它要什么，是最小的修法。
    *
-   * **不点名任何具体工具**：本包不依赖子代理插件（横向依赖只有 `team → subagent` 与
-   * `{…} → work` 两条，方向都不是这个）。点名一个可能没装的工具等于给模型一个
-   * 指向空处的指路牌。
+   * **不点名任何具体工具，也不点名任何别的能力块**：本包不依赖子代理插件（横向依赖只有
+   * `team → subagent` 与 `{…} → work` 两条，方向都不是这个）。这里此前还有一句
+   * 「派子代理、起流程这类事情用它们各自的工具」——那句话在没装那两块时指向空处，
+   * `topos-prompt-hygiene-and-web-access` 把它删了；`enum` 封闭取值本来就挡住了填错的名字。
    */
-  it('job 那一支说清它要一条壳能跑的命令，且派生执行者不走这一格', () => {
+  it('job 那一支说清它要一条壳能跑的命令，且不点名别的能力块', () => {
     const schema = assigneeSchemaOf(createToolWith([REVIEWER]));
     const description = String(schema.description);
 
     expect(description).toMatch(/命令行|shell|壳/);
-    // 说得出"派子代理/起流程不填这一格"，模型才不会来挑最像的那个。
-    expect(description).toMatch(/各自的工具|不走这一格|不是.*入口/);
-    // 但不许点名具体工具——本包不认识子代理。
+    // 不许点名具体工具或别的能力块——本包不认识子代理，也不认识流程。
     expect(description).not.toContain('subagent');
+    expect(description).not.toMatch(/子代理|流程/);
   });
 });
 
@@ -214,8 +214,8 @@ describe('work_create 填错 assignee 之后，拒绝正文要能让模型一次
 
     const result = await create.execute({ id: 'w1', title: '评审一遍', assignee: 'reviewer' }, CTX);
 
-    expect(result.output).toContain('self');
-    expect(result.output).toContain('揽回');
+    // 判据落在"点名了 `assignee=self` 这条路"上，不落在为什么不该走的叙事上。
+    expect(result.output).toMatch(/不要改成 assignee=self|别改成 assignee=self/);
   });
 
   /**
@@ -251,7 +251,7 @@ describe('work_create 填错 assignee 之后，拒绝正文要能让模型一次
 
     expect(result.ok).toBe(false);
     expect(result.output).toContain('command');
-    expect(result.output).toContain('揽回');
+    expect(result.output).toMatch(/不要改成 assignee=self|别改成 assignee=self/);
   });
 
   /**

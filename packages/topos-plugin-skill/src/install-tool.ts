@@ -54,7 +54,7 @@ import { guardWriteMode } from '@topos/core/tool-guard';
 import type { Tool, ToolContext, ToolResult } from '@topos/core';
 import { toolFailure } from '@topos/core/extension';
 
-import { installSkills } from './install.js';
+import { SkillAlreadyInstalledError, installSkills } from './install.js';
 
 /**
  * 安装实现从本模块一并转出。
@@ -70,7 +70,7 @@ import { installSkills } from './install.js';
  * `installSkills`，各写一遍迟早出现「命令行拒绝覆盖而工具静默覆盖」。
  * 命令行与桌面宿主现在都从 `@topos/plugin-skill` 引它。
  */
-export { installSkills, type InstallSpec } from './install.js';
+export { SkillAlreadyInstalledError, installSkills, type InstallSpec } from './install.js';
 
 /**
  * 压缩包的判别、后缀表与基名，一并从这个入口转出。
@@ -88,6 +88,10 @@ export {
 
 export const SKILL_INSTALL_TOOL_NAME = 'skill_install';
 
+/** 源的三种形态，描述、参数说明与报错三处共用这一句。 */
+const SOURCE_KINDS =
+  '本地目录、压缩包（.zip / .tar.gz / .tgz / .tar）或 git 地址（https / ssh / git@）';
+
 /**
  * 同意与拒绝各占一个选项。**摆放顺序是安全属性，见 `confirmRequest`。**
  *
@@ -102,7 +106,7 @@ export const SKILL_INSTALL_CHOICES = { yes: 'install', no: 'reject' } as const;
 export interface SkillInstallToolOptions {
   /** 宿主的提问应答通道。**没有它就别注册本工具。** */
   readonly ask: InputResponder;
-  /** 落点：`<ws>/skills`。 */
+  /** 落点：用户级 `<home>/skills`（`runtime.ts` 给），对所有工作区生效。 */
   readonly skillsDir: string;
   readonly signal?: AbortSignal | undefined;
 }
@@ -164,18 +168,16 @@ export function createSkillInstallTool(options: SkillInstallToolOptions): Tool {
     name: SKILL_INSTALL_TOOL_NAME,
     uiPresentation: { title: '安装技能', tone: 'rose', icon: 'download' },
     description:
-      '从一个本地目录、本地压缩包（zip / tar.gz）或 git 地址安装一份技能到当前工作区。' +
-      '**每一次都要用户当场同意**，他拒绝时本次调用即失败——那是正常结局，不要换个说法重试。' +
-      '装完之后可以用 Skill 按名加载它。',
+      `从${SOURCE_KINDS}安装技能到用户级技能目录，对所有工作区生效；源里有多份技能时全部安装。` +
+      '每次都需用户当场同意，被拒即失败，不要重试。装完用 Skill 按名加载。',
     inputSchema: {
       type: 'object',
       properties: {
-        source: {
+        source: { type: 'string', description: `${SOURCE_KINDS}。` },
+        as: {
           type: 'string',
-          description:
-            '本地目录路径、本地压缩包路径（.zip / .tar.gz / .tgz / .tar），或 git 地址（https / ssh / git@）。',
+          description: '装成什么名字。缺省用源里的名字；源里有多份技能时不能指定。',
         },
-        as: { type: 'string', description: '装成什么名字。缺省用源里的名字。' },
       },
       required: ['source'],
     },
@@ -189,7 +191,7 @@ export function createSkillInstallTool(options: SkillInstallToolOptions): Tool {
       const source = stringField(input, 'source');
       if (source === undefined) {
         // 参数都还没对就去打扰用户，是在训练他闭着眼点同意。
-        return toolFailure('invalid-input', 'source 必须是非空字符串：给一个目录路径或 git 地址。');
+        return toolFailure('invalid-input', `source 必须是非空字符串：${SOURCE_KINDS}。`);
       }
       const as = stringField(input, 'as');
 
@@ -203,10 +205,7 @@ export function createSkillInstallTool(options: SkillInstallToolOptions): Tool {
          * 这正是「不要换个说法重试」那句话的执行层落点：不计预算的话，模型可以
          * 对着同一个源反复弹窗，而用户每拒绝一次都换来下一次打扰。
          */
-        return toolFailure(
-          'command-failed',
-          '用户没有同意安装这份技能。这是一个正常结局：换个说法再问一次不会改变它。',
-        );
+        return toolFailure('command-failed', '用户没有同意安装这份技能。不要再问。');
       }
 
       try {
@@ -222,6 +221,13 @@ export function createSkillInstallTool(options: SkillInstallToolOptions): Tool {
       } catch (error) {
         // 拒绝走返回值通道：抛出去会被循环裹成一句泛化的「工具失败」，
         // 模型看不出到底是源不对还是同名已存在。
+        if (error instanceof SkillAlreadyInstalledError) {
+          // 本工具没有覆盖参数（`force: false` 写死），出路只有换名或请用户动手。
+          return toolFailure(
+            'command-failed',
+            `${error.message}本工具不能覆盖。用 as 换一个名字，或请用户自行替换。`,
+          );
+        }
         return toolFailure(
           'command-failed',
           error instanceof Error ? error.message : String(error),

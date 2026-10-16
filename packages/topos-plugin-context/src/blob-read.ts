@@ -38,24 +38,34 @@ export const BLOB_MORE_NOTE = '还有后续内容，续读请把 offset 设为';
 /** 已经读到末尾时的提示。与上面那句互斥出现。 */
 export const BLOB_END_NOTE = '已到内容末尾，没有后续。';
 
-const SCHEMA: ToolInputSchema = {
-  properties: {
-    length: {
-      description: '本次最多返回多少字节，缺省读到末尾（随后可能被截断）。必须是正整数。',
-      type: 'integer',
+/**
+ * `length` 的说明要写出再次截断的阈值：模型据此决定每段取多大。
+ * 阈值由装配方给（与溢出策略同一个数），工具自己不知道也不该猜。
+ */
+function schemaOf(outputLimit: number | undefined): ToolInputSchema {
+  const again =
+    outputLimit === undefined
+      ? '单次返回过长会再次被截断，大内容请分段读。'
+      : `单次返回超过约 ${String(outputLimit)} 字符会再次被截断，大内容请分段读。`;
+  return {
+    properties: {
+      length: {
+        description: `本次最多返回多少字节，缺省读到末尾。${again}必须是正整数。`,
+        type: 'integer',
+      },
+      locator: {
+        description: '定位符，来自工具结果末尾那条截断附注里的 locator=…。',
+        type: 'string',
+      },
+      offset: {
+        description: '起始字节偏移，从 0 起，缺省 0。',
+        type: 'integer',
+      },
     },
-    locator: {
-      description: '定位符，来自此前某次工具结果里那句「完整输出共 N 字节」的说明。',
-      type: 'string',
-    },
-    offset: {
-      description: '起始字节偏移，从 0 起，缺省 0。',
-      type: 'integer',
-    },
-  },
-  required: ['locator'],
-  type: 'object',
-};
+    required: ['locator'],
+    type: 'object',
+  };
+}
 
 /** 一次被记进日志的溢出。`bytes` 可能缺省——外部写入的日志不保证两个字段齐全。 */
 export interface RecordedSpill {
@@ -233,15 +243,16 @@ function integerField(
 
 export interface BlobReadToolOptions {
   readonly locators: RecordedLocators;
+  /** 溢出策略的单条输出上限（字符）；只用来告诉模型每段取多大，工具自己不截断。 */
+  readonly outputLimit?: number | undefined;
 }
 
 export function createBlobReadTool(options: BlobReadToolOptions): Tool {
   return {
     description:
-      '按定位符回读此前因过大而被截断的完整内容，可用 offset / length 分段取回。' +
-      '响应会说明完整内容共多少字节、本次返回的是哪一段、以及后面还有没有内容。' +
-      '只能读本次会话自己产生过的定位符。',
-    inputSchema: SCHEMA,
+      '按定位符回读此前被截断的完整内容，可用 offset / length 分段取回。' +
+      '响应说明完整内容共多少字节、本次返回哪一段、后面还有没有。只能读本次会话产生过的定位符。',
+    inputSchema: schemaOf(options.outputLimit),
     kind: 'read',
     name: BLOB_READ_TOOL_NAME,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {

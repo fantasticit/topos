@@ -56,6 +56,28 @@ describe('远程消息物化', () => {
     ]);
   });
 
+  it('正文为空而带系统说明时，物化出来的只有那条说明，且与正文分段', async () => {
+    const materializer = createRemoteMessageMaterializer({
+      readBlob: vi.fn(),
+      saveUpload: vi.fn(),
+    });
+    const note = '（系统说明：NOTE）';
+    const base = { ...item().message, attachments: [] };
+
+    await expect(
+      materializer.content(binding, {
+        ...item(),
+        message: { ...base, text: '', systemNote: note },
+      }),
+    ).resolves.toBe(note);
+    await expect(
+      materializer.content(binding, {
+        ...item(),
+        message: { ...base, text: '正文', systemNote: note },
+      }),
+    ).resolves.toBe(`正文\n\n${note}`);
+  });
+
   it('用通道信封包装模型输入并包含当前收件目标', async () => {
     const materializer = createRemoteMessageMaterializer({
       readBlob: vi.fn(),

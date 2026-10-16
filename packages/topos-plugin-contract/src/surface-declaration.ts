@@ -251,5 +251,25 @@ function inspectorPlacementOf(
 }
 
 export function surfacesOf(value: unknown): readonly PluginSurfaceDeclaration[] {
-  return Object.freeze(arrayOf(value, 'toposPlugin.declares.surfaces').map(surfaceOf));
+  const surfaces = arrayOf(value, 'toposPlugin.declares.surfaces').map(surfaceOf);
+  rejectDuplicatePluginSettings(surfaces);
+  return Object.freeze(surfaces);
+}
+
+/**
+ * 同一插件至多一个「从插件页进入」的 settings 界面（缺省放置等同 `plugin`）：平台把它投影成卡片上
+ * 唯一的「配置」入口，第二个只会被静默忽略，所以在契约层整份拒收。
+ */
+function rejectDuplicatePluginSettings(surfaces: readonly PluginSurfaceDeclaration[]): void {
+  const owned = surfaces.filter(
+    (one) =>
+      one.slot === 'settings' &&
+      (one.settingsPlacement === undefined || one.settingsPlacement === 'plugin'),
+  );
+  if (owned.length > 1) {
+    fail(
+      `toposPlugin.declares.surfaces 至多声明一个 settingsPlacement 为 plugin（含缺省）的 settings 界面，` +
+        `实际有 ${owned.length} 个：${owned.map((one) => one.id).join('、')}。`,
+    );
+  }
 }

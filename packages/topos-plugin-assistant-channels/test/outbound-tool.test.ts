@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createOutboundTools } from '@/outbound-tool.js';
+import { createOutboundTools, outboundToolDescription } from '@/outbound-tool.js';
 import type { Binding, Connection, ConnectorDefinition } from '@/types.js';
 
 const connection: Connection = {
@@ -46,7 +46,28 @@ const current: Binding = {
 };
 const historical: Binding = { ...current, id: 'historical', sessionId: 'old-session' };
 
+/**
+ * 写给模型的那段话里不许出现的词：宿主形态（本工具在命令行与桌面两端都装）、
+ * 内部词，以及一条把文件引到别处去的路——产物不会回传到绑定的消息会话，
+ * 发文件给对方只有本工具这一条路，描述里再提别的工具名就是两种走法。
+ */
+const FORBIDDEN_IN_MODEL_TEXT = ['桌面端', '宿主', '模型', '装配', 'artifact_publish'];
+
 describe('主动外发工具', () => {
+  it('描述逐个列出目标并按会话标出 current，不含宿主形态与第二种文件走法', () => {
+    const description = outboundToolDescription([historical, current], current.sessionId);
+    const listed = JSON.parse(description.slice(description.indexOf('['))) as {
+      id: string;
+      current: boolean;
+    }[];
+
+    expect(listed.map((one) => [one.id, one.current])).toEqual([
+      ['historical', false],
+      ['current', true],
+    ]);
+    expect(FORBIDDEN_IN_MODEL_TEXT.filter((word) => description.includes(word))).toEqual([]);
+  });
+
   it('工作区没有收件绑定时不贡献工具', async () => {
     const tools = await createOutboundTools({
       workspaceId: 'workspace',

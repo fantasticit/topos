@@ -49,6 +49,13 @@ const BODY_FIELDS = [
 
 type BodyField = (typeof BODY_FIELDS)[number];
 
+/** 允许用 `null` 清空的格：取消召唤、取消点名的模型档案、取消生效区间。其余格的 `null` 直接拒绝。 */
+const NULLABLE_FIELDS: ReadonlySet<BodyField> = new Set([
+  'summon',
+  'modelProfileId',
+  'effectiveRange',
+]);
+
 /**
  * 递进来是一段 JSON 文本、而这一格本来要的是一个对象——**还原它，不要拒它**。
  *
@@ -180,6 +187,10 @@ function shapeOf(value: unknown): string {
  * **cron 死在这一句上**：`kind` 不在闭集里就当场拒，并把三种形态说清楚。schema 那一层
  * 已经让它写不出来，这一层是给"模型硬塞一个 schema 之外的形状"留的第二道——两道都要，
  * 因为 schema 是给采样看的，不是一道执行得了的闸。
+ *
+ * 拒绝文本只说"不接受、改用哪三种"。不收 cron 的理由（方言互不兼容且分歧不报错、夏令时
+ * 与相位锚点表达不出来）写在 `schema.ts` 的 `AUTOMATION_TRIGGER_VARIANTS` 注释里，
+ * 模型可见文本不复述。
  */
 function triggerDocOf(
   value: unknown,
@@ -189,7 +200,7 @@ function triggerDocOf(
 ): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw fail(
-      `「触发方式」必须是一个 JSON 对象，收到的是${shapeOf(value)}。` +
+      `trigger 必须是一个 JSON 对象，收到的是${shapeOf(value)}。` +
         'calendar（按日历重复）/ interval（按间隔重复）/ once（只跑一次）三选一，' +
         '例如 {"kind":"interval","every":5,"unit":"minutes"}。' +
         '请把它作为对象直接写进参数，不要写成数组，也不要写成一段 JSON 文本',
@@ -199,11 +210,9 @@ function triggerDocOf(
   const kind = AUTOMATION_TRIGGER_KINDS.find((one) => one === record.kind);
   if (kind === undefined) {
     throw fail(
-      `「触发方式」只能是 ${AUTOMATION_TRIGGER_KINDS.join(' / ')} 之一，` +
+      `trigger.kind 只能是 ${AUTOMATION_TRIGGER_KINDS.join(' / ')} 之一，` +
         `收到的是 ${JSON.stringify(record.kind)}。` +
-        '本工具不接受 cron 表达式：各家 cron 方言互不兼容，同一串表达式在不同实现下含义可以不同，' +
-        '而分歧不会报错，只会在某一天以错误的时刻运行；夏令时与固定间隔的相位起点在 cron 里也表达不出来。' +
-        '请改用这三种形态描述',
+        '不接受 cron 表达式，请改用 calendar / interval / once 描述',
     );
   }
   if (kind === 'calendar') {
@@ -218,7 +227,7 @@ function triggerDocOf(
       anchorEpochMs: anchorEpochMsOf(record, nowEpochMs),
     };
   }
-  const date = readLocalDate(record.date, '执行日期', fail);
+  const date = readLocalDate(record.date, 'trigger.date', fail);
   const at = readTimeOfDay(record.at, fail);
   return { kind, atEpochMs: resolveLocalDateTime(date, at, timeZone).epochMs };
 }
@@ -239,8 +248,10 @@ export interface ToolTaskInput {
  * 建或改一条任务。**新建与更新走同一条路**——两条路各拼一份字段的话，
  * "更新时没给的那一格"与"新建时的缺省"迟早给出两套答案。
  *
- * 显式给 `null` 的语义是**清空这一格**（取消召唤、取消点名的模型档案）；不给这一格
- * 才是"保持原样"。JSON 里没有 `undefined`，所以这两件事只能靠 `null` 分开。
+ * 显式给 `null` 的语义是**清空这一格**，只对 {@link NULLABLE_FIELDS} 开放；不给这一格
+ * 才是"保持原样"。JSON 里没有 `undefined`，所以这两件事只能靠 `null` 分开。其余格给
+ * `null` 直接拒绝——放过去的话 `enabled: null` 会把任务静默停用、`workspaceId: null`
+ * 会清掉必填项，而工具描述写的是「其余格不接受 null」。
  */
 export function taskFromToolInput(options: ToolTaskInput): AutomationTask {
   const { fail, input, nowEpochMs } = options;
@@ -250,7 +261,13 @@ export function taskFromToolInput(options: ToolTaskInput): AutomationTask {
     if (raw === undefined) {
       return previous?.[key];
     }
-    return raw === null ? undefined : raw;
+    if (raw === null) {
+      if (!NULLABLE_FIELDS.has(key)) {
+        throw fail(`${key} 不接受 null；不改这一格就不要传它。`);
+      }
+      return undefined;
+    }
+    return raw;
   };
   const timeZone = readTimeZone(pick('timeZone'), options.defaultTimeZone, fail);
   const rawTrigger = fieldOf(input, 'trigger');

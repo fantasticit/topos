@@ -5,6 +5,7 @@ import type { DocStore } from '@topos/core';
 import {
   allowMcpServerInWorkspace,
   mcpServerAccessAddress,
+  mcpServerConnectionDigest,
   readMcpWorkspaceApprovalIds,
   mcpApprovalMatcher,
 } from '@/workspace-approval';
@@ -24,6 +25,16 @@ describe('MCP 工作区授权', () => {
     expect(service.configDigest).toBe(tool.configDigest);
     expect(service.tool).toBeUndefined();
     expect(tool.tool).toBe('mcp__remote__search');
+  });
+  it('工具加载方式不进连接摘要：改它不作废已有授权', () => {
+    const server = httpServer('https://127.0.0.1:9443/mcp', 'first');
+
+    expect(mcpServerConnectionDigest({ ...server, toolLoading: 'eager' })).toBe(
+      mcpServerConnectionDigest({ ...server, toolLoading: 'deferred' }),
+    );
+    expect(mcpServerConnectionDigest({ ...server, toolLoading: 'eager' })).toBe(
+      mcpServerConnectionDigest(server),
+    );
   });
   it('只在写入的工作区生效，并且文档不保存连接凭据', async () => {
     const { docs, values } = memoryDocs();

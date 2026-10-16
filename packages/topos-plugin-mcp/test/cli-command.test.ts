@@ -427,6 +427,47 @@ describe('topos mcp 完整管理流程', () => {
     expect(await runCli(['mcp', 'remove', 'local'], target.io, deps)).toBe(2);
   });
 
+  it('--tool-loading 写入配置；后续更新不带它时保留原值', async () => {
+    const target = await fixture();
+    const deps = { env: {}, homedir: target.homedir };
+
+    expect(
+      await runCli(
+        ['mcp', 'add', 'local', '--command', 'node', '--tool-loading', 'eager'],
+        target.io,
+        deps,
+      ),
+    ).toBe(0);
+    expect(await configuredServer(target.homedir, 'local')).toMatchObject({ toolLoading: 'eager' });
+
+    expect(await runCli(['mcp', 'update', 'local', '--name', '本机'], target.io, deps)).toBe(0);
+    expect(await configuredServer(target.homedir, 'local')).toMatchObject({
+      name: '本机',
+      toolLoading: 'eager',
+    });
+
+    expect(
+      await runCli(['mcp', 'update', 'local', '--tool-loading', 'deferred'], target.io, deps),
+    ).toBe(0);
+    expect(await configuredServer(target.homedir, 'local')).toMatchObject({
+      toolLoading: 'deferred',
+    });
+  });
+
+  it('连接测试固定按 eager 打开，把服务器的全部工具列出来', async () => {
+    const target = await fixture();
+    const deps = { env: {}, homedir: target.homedir };
+    await runCli(['ws', 'new', 'mcp-runtime'], target.io, deps);
+    await runCli(['ws', 'use', 'mcp-runtime'], target.io, deps);
+    await runCli(['mcp', 'add', 'local', '--command', 'node'], target.io, deps);
+
+    expect(await runCli(['mcp', 'test', 'local'], target.io, deps)).toBe(0);
+    expect(probes.openMcpRuntime).toHaveBeenCalledWith(
+      { version: 1, servers: [expect.objectContaining({ id: 'local', toolLoading: 'eager' })] },
+      expect.anything(),
+    );
+  });
+
   it('连接测试按发现结果返回状态码，并始终关闭 MCP 运行时', async () => {
     const target = await fixture({ aliasedHome: true });
     const deps = { env: {}, homedir: target.homedir };

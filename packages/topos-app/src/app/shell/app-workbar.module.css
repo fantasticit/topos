@@ -90,8 +90,58 @@
   white-space: nowrap;
 }
 
+.crumbs {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.crumbParent {
+  flex: none;
+  height: auto;
+  padding: 0;
+  color: hsl(var(--foreground) / 0.5);
+  font: inherit;
+}
+
+.crumbParent:hover {
+  color: hsl(var(--foreground) / 0.8);
+}
+
+.crumbParent:focus-visible,
+.back:focus-visible {
+  outline: 2px solid hsl(var(--tone-blue));
+  outline-offset: 2px;
+}
+
+.crumbSeparator {
+  flex: none;
+  color: hsl(var(--foreground) / 0.32);
+}
+
+.crumbCurrent {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding-inline: 8px;
+  font-size: var(--fs-sm);
+}
+
 /* 独立页面的标题承担页面定位，不与对话工作栏里的短标题共用正文级字号。 */
-.bar[data-workbar-layout='pane'] .title {
+.bar[data-workbar-layout='pane'] .title,
+.bar[data-workbar-layout='pane'] .crumbs {
   font-size: var(--fs-2xl);
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -161,6 +211,11 @@
 @media (max-width: 720px) {
   .bar {
     padding-inline: 12px;
+  }
+
+  /* 窄窗口返回按钮只留图标，名字由 aria-label 保留。 */
+  .backLabel {
+    display: none;
   }
 
   .content {

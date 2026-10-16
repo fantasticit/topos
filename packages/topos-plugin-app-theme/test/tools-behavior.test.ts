@@ -215,6 +215,23 @@ describe('theme_apply', () => {
   });
 
   /**
+   * 问句是给用户读的（`rules/user-facing-copy.md`：不自称 agent、不把内部标识当名词），
+   * 回执是给模型读的——只报事实，不把那一问原样复述回去：模型拿到回执的那一刻用户
+   * 已经点过头了，再看一遍「将更改…确认后…」只会让它以为还有一道确认没过。
+   */
+  it('确认问句不自称 agent，成功回执不复述那一问', async () => {
+    const one = await harness('yes');
+    await call(one, THEME_SAVE_TOOL_NAME, DRAFT);
+
+    const result = await call(one, THEME_APPLY_TOOL_NAME, { id: 'ocean-night', scheme: 'dark' });
+
+    expect(one.asked).toHaveLength(1);
+    expect(/agent/iu.test(one.asked[0] ?? '')).toBe(false);
+    expect(result.ok).toBe(true);
+    expect(result.output.includes(one.asked[0] ?? '')).toBe(false);
+  });
+
+  /**
    * **桌面上不加操作的一个回车，不得等于同意。**
    *
    * 桌面那张选择卡（`topos-app` 的 `ComposerChoiceCard`）挂载时无条件 `setActive(0)`、

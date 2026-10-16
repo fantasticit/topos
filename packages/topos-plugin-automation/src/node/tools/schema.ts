@@ -124,10 +124,8 @@ export const AUTOMATION_TRIGGER_VARIANTS: readonly Record<string, unknown>[] = [
 const TRIGGER = {
   type: 'object',
   description:
-    '触发时间，三选一，必须是一个 JSON 对象（不是一段 JSON 文本，也不是数组）。' +
-    '例如 {"kind":"interval","every":5,"unit":"minutes"}。' +
-    '没有 cron 表达式那一格：各家 cron 方言互不兼容且分歧不会报错，' +
-    '夏令时与相位锚点在 cron 里也表达不出来。',
+    '触发时间，三选一，必须是一个 JSON 对象（不是一段 JSON 文本，也不是数组），' +
+    '例如 {"kind":"interval","every":5,"unit":"minutes"}。不接受 cron 表达式。',
   anyOf: AUTOMATION_TRIGGER_VARIANTS,
 };
 
@@ -143,7 +141,7 @@ const EFFECTIVE_RANGE = {
 const SUMMON = {
   type: 'object',
   description:
-    '到点时召唤哪一位 Agent 或哪一支 Agent 小队。不给即用默认 agent。provider 与 id 取召唤目录里那一条的同名两栏。',
+    '到点时召唤哪一位 Agent 或哪一支 Agent 小队。不给即用默认 Agent。provider 与 id 取召唤目录里那一条的同名两栏。',
   properties: {
     provider: { type: 'string' },
     id: { type: 'string' },
@@ -164,16 +162,24 @@ const SUMMON = {
  * 值守时没有人能当场点头。往这个枚举里加一档，解析层照样拒；把解析层放宽，才是真的
  * 拆掉了那道闸。
  */
+const APPROVED_MODE_TEXT =
+  '到点那次运行的执行权限。要写文件必须选 workspace-write，并在创建之前告诉用户。';
+
 const APPROVED_MODE = {
   type: 'string',
   enum: [...AUTOMATION_APPROVED_MODES],
-  description:
-    '到点那次运行的执行权限。不给按只读算。要写文件必须显式选 workspace-write，' +
-    '并在创建之前把这件事告诉用户——无人值守的写入没有人能当场过目。',
+  description: `${APPROVED_MODE_TEXT}不给按 read-only 算。`,
 };
 
-/** 建与改共用的那一批可选格。**两处各写一份必然漂移**，写一次两边引。 */
-const OPTIONAL_FIELDS: Readonly<Record<string, unknown>> = {
+/**
+ * 新建与修改**各一张**可选格表。
+ *
+ * 从前两处共用一张，而那张表的每条说明都写着"不给按 X 算"——那只在新建时成立：
+ * 修改时没给的那一格保持原样（`input.ts` 的 `taskFromToolInput`），不退回缺省。
+ * 同一句话发给两种调用，必有一边是假的，所以两张表上的说明分开写、形状仍从同一组
+ * 常量取（`test/node/tools-schema.test.ts` 守着两侧键一致）。
+ */
+const CREATE_OPTIONAL_FIELDS: Readonly<Record<string, unknown>> = {
   timeZone: {
     type: 'string',
     description: 'IANA 时区名（如 Asia/Shanghai）。不给用本机时区，并写进任务文件。',
@@ -181,22 +187,51 @@ const OPTIONAL_FIELDS: Readonly<Record<string, unknown>> = {
   approvedMode: APPROVED_MODE,
   enabled: {
     type: 'boolean',
-    description: '是否启用。不给按停用算——停用的任务一次都不会执行，创建后必须把这一点告诉用户。',
+    description: '是否启用。不给按停用算；停用的任务一次都不会执行，创建后要把这一点告诉用户。',
   },
   graceSeconds: {
     type: 'integer',
     minimum: 0,
     maximum: MAX_AUTOMATION_GRACE_SECONDS,
     description:
-      `允许迟到多少秒仍算"到点"。不给按 ${DEFAULT_AUTOMATION_GRACE_SECONDS} 秒算。` +
-      '超出这个范围的那一次不会补跑，只留一条已跳过的记录。',
+      `允许迟到多少秒仍算"到点"，不给按 ${DEFAULT_AUTOMATION_GRACE_SECONDS} 秒算。` +
+      '迟到超过这个数的那一次不补跑，只留一条已跳过的记录。',
   },
   summon: SUMMON,
   modelProfileId: {
     type: 'string',
-    description: '点名用哪个模型档案。不给即用这台机器上的默认档案。',
+    description: '用哪个模型档案。不给即用默认档案。',
   },
   effectiveRange: EFFECTIVE_RANGE,
+};
+
+/** 修改侧：**没给的格保持原样**，因此每条说明只写这一格是什么，不写缺省。 */
+const UPDATE_OPTIONAL_FIELDS: Readonly<Record<string, unknown>> = {
+  timeZone: { type: 'string', description: 'IANA 时区名（如 Asia/Shanghai）。' },
+  approvedMode: { ...APPROVED_MODE, description: APPROVED_MODE_TEXT },
+  enabled: { type: 'boolean', description: '是否启用。设为 false 即停用，任务一次都不会执行。' },
+  graceSeconds: {
+    type: 'integer',
+    minimum: 0,
+    maximum: MAX_AUTOMATION_GRACE_SECONDS,
+    description: '允许迟到多少秒仍算"到点"。迟到超过这个数的那一次不补跑，只留一条已跳过的记录。',
+  },
+  summon: {
+    ...SUMMON,
+    type: ['object', 'null'],
+    description:
+      '到点时召唤哪一位 Agent 或哪一支 Agent 小队，provider 与 id 取召唤目录里那一条的同名两栏。' +
+      '给 null 即取消召唤。',
+  },
+  modelProfileId: {
+    type: ['string', 'null'],
+    description: '用哪个模型档案。给 null 即改回默认档案。',
+  },
+  effectiveRange: {
+    ...EFFECTIVE_RANGE,
+    type: ['object', 'null'],
+    description: '生效区间，闭区间，两端都是本地日 YYYY-MM-DD。给 null 即改回长期有效。',
+  },
 };
 
 const TASK_ID = {
@@ -225,7 +260,7 @@ export const AUTOMATION_CREATE_SCHEMA: ToolInputSchema = {
         '不确定用哪一个就先问用户。',
     },
     trigger: TRIGGER,
-    ...OPTIONAL_FIELDS,
+    ...CREATE_OPTIONAL_FIELDS,
   },
   required: ['taskId', 'name', 'prompt', 'workspaceId', 'trigger'],
 };
@@ -264,7 +299,7 @@ export const AUTOMATION_UPDATE_SCHEMA: ToolInputSchema = {
     prompt: { type: 'string', description: '同 automation_create 的 prompt，整格替换。' },
     workspaceId: { type: 'string' },
     trigger: TRIGGER,
-    ...OPTIONAL_FIELDS,
+    ...UPDATE_OPTIONAL_FIELDS,
   },
   required: ['taskId'],
 };

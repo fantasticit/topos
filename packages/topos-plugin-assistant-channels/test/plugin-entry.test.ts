@@ -7,7 +7,7 @@ import {
   ASSISTANT_CHANNEL_TOOL,
 } from '@/channel-runtime.js';
 import { CONNECTOR_CONTROL_METHODS } from '@/connector-control.js';
-import { ASSISTANT_CHANNEL_OVERLAY_SURFACE, ASSISTANT_CHANNEL_ROUTE_SURFACE } from '@/browser.js';
+import { ASSISTANT_CHANNEL_OVERLAY_SURFACE, ASSISTANT_CHANNEL_CONFIG_SURFACE } from '@/browser.js';
 import { ASSISTANT_CONNECTOR_SLOT } from '@/plugin.js';
 import plugin from '@/plugin.js';
 
@@ -30,11 +30,11 @@ describe('助理消息通道插件入口', () => {
       ['run', ASSISTANT_CHANNEL_RUN],
       ['tool', ASSISTANT_CHANNEL_TOOL],
       ['catalog', 'connectors'],
-      ['surface', ASSISTANT_CHANNEL_ROUTE_SURFACE.id],
+      ['surface', ASSISTANT_CHANNEL_CONFIG_SURFACE.id],
       ['surface', ASSISTANT_CHANNEL_OVERLAY_SURFACE.id],
     ]);
     const route = register.mock.calls.find(
-      (call) => call[0] === 'surface' && call[1] === ASSISTANT_CHANNEL_ROUTE_SURFACE.id,
+      (call) => call[0] === 'surface' && call[1] === ASSISTANT_CHANNEL_CONFIG_SURFACE.id,
     )?.[2] as { entry?: string; export?: string } | undefined;
     const overlay = register.mock.calls.find(
       (call) => call[0] === 'surface' && call[1] === ASSISTANT_CHANNEL_OVERLAY_SURFACE.id,

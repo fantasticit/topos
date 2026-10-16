@@ -128,11 +128,7 @@ export function dependsProblem(index: Index, entry: WorkItem): WorkApplyResult |
     }
   }
   return reachesCycle(index, entry.id, deps)
-    ? reject(
-        'cycle',
-        `工作项 ${entry.id} 的依赖会形成环；环上的每一项都在等另一项完成，谁都不会就绪`,
-        entry.id,
-      )
+    ? reject('cycle', `工作项 ${entry.id} 的依赖会形成环`, entry.id)
     : undefined;
 }
 

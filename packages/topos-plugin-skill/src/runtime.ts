@@ -33,6 +33,8 @@ import { createPresetSkills, createUserSkills } from './assets.js';
 import type { SkillSource } from './ports.js';
 import { createNodeSkillSource, USER_SKILLS_DIRNAME } from './source.js';
 import { overlaySkillSource } from './overlay.js';
+import { enabledSkillSource } from './enabled-source.js';
+import { readDisabledSkills } from './state.js';
 import { createSkillTool } from './tool.js';
 import { createSkillInstallTool } from './install-tool.js';
 
@@ -101,6 +103,21 @@ export function workspaceSkillSource(workspace: WorkspaceContext): SkillSource {
   );
   sources.set(workspace, made);
   return made;
+}
+
+/**
+ * 本轮运行用的技能来源：三层叠加之后**再按停用集过滤**的一份快照。
+ *
+ * `Skill` 工具与名称索引必须吃同一份快照（调用方负责只调一次）：一轮之内集合固定，
+ * 不会出现「提示词里有、工具取不到」或反过来的分裂。
+ */
+export async function enabledWorkspaceSkillSource(
+  workspace: WorkspaceContext,
+): Promise<SkillSource> {
+  return enabledSkillSource(
+    workspaceSkillSource(workspace),
+    await readDisabledSkills(workspace.process.docs, workspace.userId),
+  );
 }
 
 /** 这次运行按哪一份来源取技能正文。**认不出即没有**。 */
@@ -209,12 +226,12 @@ export function skillPromptFlags(config: SkillHostConfig): Readonly<Record<strin
  * 放进索引；这只改变提示里的发现顺序，不改变完整清单与正文加载的来源优先级。
  *
  * **兜底留在这里**：`renderTemplate` 对缺变量是抛错，而调用 `assembleAgentPrompt`
- * 的路径不止组合根一条。兜底说的是**状态本身**，不是伪装成空清单——「本次装配没有
- * 提供技能名称」与「当前没有已登记的技能」是两件事。
+ * 的路径不止组合根一条。兜底说的是**状态本身**，不是伪装成空清单——「未提供」
+ * 与「当前没有已登记的技能」是两件事；前者还得说出下一步（不给 `name` 调 `Skill`）。
  */
 export function skillPromptVars(skillNames?: readonly string[]): Readonly<Record<string, string>> {
   if (skillNames === undefined) {
-    return { [SKILL_ROSTER_VAR]: '本次装配没有提供技能名称' };
+    return { [SKILL_ROSTER_VAR]: '未提供；不给 name 调用 Skill 查看清单' };
   }
   if (skillNames.length === 0) {
     return { [SKILL_ROSTER_VAR]: '当前没有已登记的技能' };

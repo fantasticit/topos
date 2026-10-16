@@ -47,6 +47,24 @@ describe('skill surface service', () => {
     ]);
   });
 
+  it('启用状态的读写同样显式携带工作区，状态回话容错为数组与布尔', async () => {
+    const fixture = clientOf({
+      'skill.set-enabled': { name: 'research', enabled: false },
+      'skill.state': { disabled: ['research', 3], error: true },
+    });
+    const service = createSkillSurfaceService(fixture.client);
+
+    await service.setEnabled('ws-1', 'research', false);
+    await expect(service.state('ws-1')).resolves.toEqual({ disabled: ['research'], error: true });
+
+    expect(fixture.callControl.mock.calls[0]).toEqual([
+      'skill.set-enabled',
+      { workspaceId: 'ws-1', name: 'research', enabled: false },
+    ]);
+    const empty = createSkillSurfaceService(clientOf({}).client);
+    await expect(empty.state('ws-1')).resolves.toEqual({ disabled: [], error: false });
+  });
+
   it('通过通用新对话能力预置规范化技能引用', async () => {
     const fixture = clientOf();
     await createSkillSurfaceService(fixture.client).use('research');

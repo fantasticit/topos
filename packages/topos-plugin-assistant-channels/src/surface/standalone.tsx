@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 
-import { ASSISTANT_CHANNEL_ROUTE_SURFACE } from '../browser.js';
+import { ASSISTANT_CHANNEL_CONFIG_SURFACE } from '../browser.js';
 import {
   assistantChannelSurfacePort,
   loadAssistantChannelSurfaceContext,
@@ -51,7 +51,8 @@ export async function mountAssistantChannelSurface(
 ): Promise<() => void> {
   const root = createRoot(element);
   const ownsClient = providedClient === undefined;
-  const client = providedClient ?? (await connectPluginSurface(ASSISTANT_CHANNEL_ROUTE_SURFACE.id));
+  const client =
+    providedClient ?? (await connectPluginSurface(ASSISTANT_CHANNEL_CONFIG_SURFACE.id));
   if (ownsClient) {
     document.documentElement.dataset.scheme = (
       await loadAssistantChannelSurfaceContext(client)

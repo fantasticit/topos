@@ -44,6 +44,24 @@ const DOMAIN_WORDS = [
   '小程序',
 ];
 
+/**
+ * 写给开发者的词与句式（design §一 原则 2）：内部结构的名字、对开发者的辩解、变迁叙事。
+ * 与 `test/prompt/builtin-sections.test.ts` 同一张表——那份扫节，这份把工具描述也扫上。
+ */
+const INTERNAL_WORDS = [
+  '装配',
+  '宿主',
+  '接缝',
+  '本项目',
+  '本进程',
+  '这不是遗漏',
+  '这不是限制',
+  '没有任何机制',
+  '从前',
+  '以前',
+  '至今仍',
+];
+
 async function listMarkdown(dir: string): Promise<string[]> {
   const names = await readdir(dir, { withFileTypes: true });
   const files = names.filter((entry) => entry.isFile() && entry.name.endsWith('.md'));
@@ -71,6 +89,20 @@ function collectDescriptions(schema: ToolInputSchema | undefined): string[] {
   return phrases;
 }
 
+/** 一件工具交给模型的全部文字：描述加每一格入参的说明。 */
+function modelTextOf(tool: { name: string; description: string; inputSchema: ToolInputSchema }) {
+  const parts = [tool.description];
+  for (const property of Object.values(tool.inputSchema.properties ?? {})) {
+    if (typeof property === 'object' && property !== null && 'description' in property) {
+      const description = (property as { description: unknown }).description;
+      if (typeof description === 'string') {
+        parts.push(description);
+      }
+    }
+  }
+  return parts.join('\n');
+}
+
 describe('核心节机检', () => {
   it('包自带节不含任何具体产品或业务领域的概念词', async () => {
     const files = await listMarkdown(BUILTIN_PROMPTS_DIR);
@@ -87,6 +119,35 @@ describe('核心节机检', () => {
 
     expect(offenders).toEqual([]);
     expect(files.length).toBeGreaterThan(0);
+  });
+
+  it('核心节与核心工具描述都不出现内部词、对开发者的辩解与变迁叙事', async () => {
+    const fixture = await makeAgentFixture({ attempts: [] });
+    try {
+      const offenders: string[] = [];
+      for (const file of await listMarkdown(BUILTIN_PROMPTS_DIR)) {
+        const contents = await readFile(file, 'utf8');
+        for (const word of INTERNAL_WORDS) {
+          if (contents.includes(word)) {
+            offenders.push(`${path.basename(file)}: ${word}`);
+          }
+        }
+      }
+      const tools = fixture.agent({}).tools;
+      expect(tools.length).toBeGreaterThan(0);
+      for (const tool of tools) {
+        const text = modelTextOf(tool);
+        for (const word of INTERNAL_WORDS) {
+          if (text.includes(word)) {
+            offenders.push(`${tool.name}: ${word}`);
+          }
+        }
+      }
+
+      expect(offenders).toEqual([]);
+    } finally {
+      await fixture.cleanup();
+    }
   });
 
   it('核心节正文不重复已注册工具的入参说明', async () => {

@@ -20,7 +20,7 @@ import {
   createAssistantChannelRuntimeContributions,
 } from './channel-runtime.js';
 import { CONNECTOR_CONTROL_METHODS } from './connector-control.js';
-import { ASSISTANT_CHANNEL_OVERLAY_SURFACE, ASSISTANT_CHANNEL_ROUTE_SURFACE } from './browser.js';
+import { ASSISTANT_CHANNEL_OVERLAY_SURFACE, ASSISTANT_CHANNEL_CONFIG_SURFACE } from './browser.js';
 
 export { ASSISTANT_CONNECTOR_SLOT } from './session-projection.js';
 
@@ -64,9 +64,9 @@ const plugin: ToposPluginModule = Object.freeze({
     );
     registrar.register(
       'surface',
-      ASSISTANT_CHANNEL_ROUTE_SURFACE.id,
+      ASSISTANT_CHANNEL_CONFIG_SURFACE.id,
       Object.freeze({
-        definition: ASSISTANT_CHANNEL_ROUTE_SURFACE,
+        definition: ASSISTANT_CHANNEL_CONFIG_SURFACE,
         entry: 'dist/surface-app/embedded.js',
         export: 'mountAssistantChannelSurface',
       }),

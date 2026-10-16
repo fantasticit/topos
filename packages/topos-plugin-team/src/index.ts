@@ -216,7 +216,12 @@ export {
   loadTeam,
   type TeamLoadOptions,
 } from './load.js';
-export { teamPromptVars, type TeamPromptVars } from './prompt.js';
+export {
+  teamAdminPromptVars,
+  teamPromptVars,
+  type TeamAdminPromptVars,
+  type TeamPromptVars,
+} from './prompt.js';
 
 export {
   MEMBER_WAKEUP_EVENT,
@@ -246,6 +251,7 @@ export {
   TEAM_PLUGIN_ID,
   TEAM_PROMPTS_DIR,
   TEAM_PROMPT_FLAG,
+  TEAM_SUBAGENT_PROMPT_FLAG,
   blackboardCursorsFor,
   blackboardFor,
   createMemberRegistryPool,
@@ -258,6 +264,7 @@ export {
   teamToolExtension,
   type MemberRegistryPool,
   type MemberRegistryPoolOptions,
+  type TeamAdminRoster,
   type TeamAdminRuntimeConfig,
   type TeamHostConfig,
   type TeamRuntimeConfig,

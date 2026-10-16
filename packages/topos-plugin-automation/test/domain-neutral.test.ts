@@ -81,6 +81,35 @@ function domainHits(name: string, text: string): readonly string[] {
   return DOMAIN_WORDS.filter((word) => lowered.includes(word)).map((word) => `${name}: ${word}`);
 }
 
+/**
+ * **第二张表：只有开发者才有上下文的词，以及替设计辩护的句式。**
+ *
+ * 词表取自 `openspec/changes/topos-prompt-hygiene-and-web-access/design.md` §1.5 那条
+ * 内部词闸（装配、宿主、接缝……）。模型可见文本只写现状与动作；理由、变迁、对开发者的
+ * 辩解一律留在注释与 change 里。这张表与上面那张判的不是同一件事，所以分开：那一张问
+ * "这批文本来自哪个宿主业务"，这一张问"这句话是写给模型还是写给评审的"。
+ */
+const INTERNAL_WORDS = [
+  '装配',
+  '宿主',
+  '接缝',
+  '本项目',
+  '本进程',
+  '模型最容易',
+  '这不是遗漏',
+  '这不是限制',
+  '没有任何机制',
+  '没有任何东西',
+  '从前',
+  '以前',
+  '至今仍',
+  '曾经',
+] as const;
+
+function internalHits(name: string, text: string): readonly string[] {
+  return INTERNAL_WORDS.filter((word) => text.includes(word)).map((word) => `${name}: ${word}`);
+}
+
 describe('本包自带的提示词节领域无关', () => {
   /**
    * **一条扫不到任何东西的扫描与不存在没有区别。**
@@ -97,5 +126,11 @@ describe('本包自带的提示词节领域无关', () => {
     const sections = await markdownUnder(AUTOMATION_PROMPTS_DIR);
 
     expect(sections.flatMap((one) => domainHits(one.name, one.text))).toEqual([]);
+  });
+
+  it('不出现内部词与替设计辩护的句式', async () => {
+    const sections = await markdownUnder(AUTOMATION_PROMPTS_DIR);
+
+    expect(sections.flatMap((one) => internalHits(one.name, one.text))).toEqual([]);
   });
 });

@@ -42,11 +42,12 @@
           "id": "mcp",
           "title": "MCP 服务",
           "icon": "plugs-connected",
-          "slot": "route",
+          "slot": "settings",
           "layout": "page",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
-          "lifecycle": "runtime"
+          "lifecycle": "runtime",
+          "settingsPlacement": "plugin"
         },
         {
           "id": "setup-request",

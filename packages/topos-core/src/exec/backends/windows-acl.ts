@@ -180,8 +180,7 @@ export function createWindowsAclBackend(options: WindowsAclBackendOptions): Sand
         // 直接调用（跳过 `supports()`）时也必须 fail-closed。
         throw new SandboxError(
           'SANDBOX_UNAVAILABLE',
-          '未配置原生受限令牌启动器：本主机上的 Windows 后端不可用；' +
-            '要以不受限方式运行，必须由部署方显式选择 danger-full-access 并跳过本接缝。',
+          '沙箱不可用（未配置受限令牌启动器），命令未启动。这是部署配置问题，重试无效，请告知用户。',
         );
       }
       const writableRoots = writableRootsFor(policy, host).filter(

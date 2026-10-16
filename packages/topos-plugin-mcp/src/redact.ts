@@ -25,6 +25,7 @@ export function redactMcpConfig(config: McpConfigDoc): McpRedactedConfigDoc {
         name: server.name,
         enabled: server.enabled,
         toolApproval: server.toolApproval,
+        ...(server.toolLoading === undefined ? {} : { toolLoading: server.toolLoading }),
         transport: server.transport,
         ...(server.connectTimeoutMs === undefined
           ? {}

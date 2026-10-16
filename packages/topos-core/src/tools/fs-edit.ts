@@ -22,7 +22,12 @@ import {
   messageOf,
   type RuntimeWriteAccess,
 } from './guard.js';
-import { runtimeScopeField, writeScopeSchema, type FsWriteOptions } from './fs-scope.js';
+import {
+  runtimeScopeField,
+  runtimeScopeNote,
+  writeSchemaFields,
+  type FsWriteOptions,
+} from './fs-scope.js';
 import { findClosestSnippets, type SnippetCandidate } from './match.js';
 import {
   fieldOf,
@@ -35,20 +40,18 @@ import {
 } from './types.js';
 import { fileSecurity } from './security.js';
 
-const SCHEMA: ToolInputSchema = {
-  properties: {
-    newText: { description: '替换成的文本。', type: 'string' },
-    oldText: { description: '待替换的文本，必须与文件内容精确一致。', type: 'string' },
-    path: {
-      description: '文件路径，可相对可绝对；相对路径以所选 scope 的根为基准。',
-      type: 'string',
+function schemaOf(runtime: RuntimeWriteAccess): ToolInputSchema {
+  return {
+    properties: {
+      newText: { description: '替换成的文本。', type: 'string' },
+      oldText: { description: '待替换的文本，必须与文件内容精确一致。', type: 'string' },
+      replaceAll: { description: '出现多处时是否全部替换，缺省 false。', type: 'boolean' },
+      ...writeSchemaFields(runtime.roots),
     },
-    replaceAll: { description: '出现多处时是否全部替换，缺省 false。', type: 'boolean' },
-    ...writeScopeSchema(),
-  },
-  required: ['path', 'oldText', 'newText'],
-  type: 'object',
-};
+    required: ['path', 'oldText', 'newText'],
+    type: 'object',
+  };
+}
 
 /** 行尾只有这两种形态值得分辨；孤立的 `\r`（老 Mac）不在本仓的输入面上。 */
 type Eol = '\r\n' | '\n';
@@ -157,21 +160,20 @@ function eolHint(contents: string, oldText: string, eol: Eol | undefined): strin
   }
   if (eol === undefined) {
     return contents.includes('\n')
-      ? '这个文件混着 CRLF 与 LF 两种行尾，因此没有替你按行尾对齐——那时对齐会匹配到另一处。' +
-          '请照抄下面的候选片段。'
+      ? '这个文件混着 CRLF 与 LF 两种行尾，没有按行尾对齐。请按下面的候选片段修正 oldText。'
       : '';
   }
-  return `已按该文件的 ${eolName(eol)} 行尾对齐后重试，仍然没有匹配——差的不是行尾。`;
+  return `已按该文件的 ${eolName(eol)} 行尾对齐后重试，仍然没有匹配。`;
 }
 
 function renderCandidates(candidates: readonly SnippetCandidate[]): string {
   if (candidates.length === 0) {
-    return '文件里没有找到与之相近的片段——请确认改的是不是这个文件。';
+    return '文件里没有找到与之相近的片段，请确认改的是不是这个文件。';
   }
   const blocks = candidates.map(
     (candidate) => `— 第 ${candidate.startLine}–${candidate.endLine} 行：\n${candidate.text}`,
   );
-  return `文件里最接近的片段如下，请照抄其中一段作为 oldText：\n${blocks.join('\n\n')}`;
+  return `文件里最接近的片段如下，请按其中一段修正 oldText（带省略标记的片段先用 Read 读对应行号）：\n${blocks.join('\n\n')}`;
 }
 
 interface EditInput {
@@ -187,7 +189,7 @@ function parseInput(input: unknown): EditInput | string {
     return 'oldText 与 newText 都必须是字符串。';
   }
   if (oldText === '') {
-    return 'oldText 不能为空串：空串在任何文件里都能「匹配」无数次，那不是一次编辑。';
+    return 'oldText 不能为空串。';
   }
   if (oldText === newText) {
     return 'oldText 与 newText 相同，这次调用不会改变任何内容。';
@@ -206,10 +208,8 @@ export function createEditTool(options: FsWriteOptions = {}): Tool {
   const runtime: RuntimeWriteAccess =
     options.runtimeWrite === undefined ? EMPTY : assertRuntimeWriteAccess(options.runtimeWrite);
   return {
-    description:
-      '精确匹配替换某个文件的一个片段；必须先读过该文件，且多处匹配时需显式声明全量替换。' +
-      '缺省改工作区；scope=runtime 则改运行时开放出来的那几个目录（如主题）。',
-    inputSchema: SCHEMA,
+    description: `精确匹配替换某个文件的一个片段；必须先读过该文件，且多处匹配时需显式声明全量替换。${runtimeScopeNote(runtime.roots)}`,
+    inputSchema: schemaOf(runtime),
     name: 'Edit',
     security: fileSecurity('write', 'write', (requested, context) =>
       guardRuntimeWritePath(runtime, requested, context.resolver),
@@ -238,8 +238,7 @@ export function createEditTool(options: FsWriteOptions = {}): Tool {
       if (!context.ledger.hasRead(guarded.path)) {
         return toolFailure(
           'file-not-read',
-          `本次运行中尚未读取过 ${guarded.path}，编辑已拒绝。请先用 Read 读取它。` +
-            '凭记忆改写是错误的首要来源，这条约束把错误面积限制在一个片段之内。',
+          `本次运行中尚未读取过 ${guarded.path}，编辑已拒绝。请先用 Read 读取它。`,
         );
       }
 

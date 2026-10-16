@@ -410,3 +410,30 @@ describe('catalog 的原生可选依赖按目标平台选', () => {
     ).rejects.toThrow(/native-fakeos-b/u);
   });
 });
+
+describe('catalog 的插件级并发暂存', () => {
+  it('某个插件暂存失败时整体失败，且不留下半成品之外的静默成功', async () => {
+    const [root, catalogRoot] = await workspaceAndCatalog('topos-stage-failure');
+    await plugin(root, 'healthy', '@fixture/healthy');
+    await plugin(root, 'broken', '@fixture/broken');
+    // 命名管道摘要时被跳过（非文件非目录），复制时 cp 拒绝：失败只发生在并发的暂存阶段。
+    await execFileAsync('mkfifo', [path.join(root, 'packages', 'broken', 'dist', 'pipe')]);
+    const policy = JSON.stringify({
+      version: 1,
+      profiles: {
+        desktop: {
+          plugins: ['@fixture/healthy', '@fixture/broken'].map((name) => ({
+            package: name,
+            trusted: true,
+            removable: false,
+            nativeCapabilities: [],
+          })),
+        },
+      },
+    });
+
+    await expect(
+      stageWorkspaceBundledPluginCatalog(root, policy, 'desktop', catalogRoot),
+    ).rejects.toThrow();
+  });
+});

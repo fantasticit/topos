@@ -15,6 +15,7 @@ import {
   skillPromptDir,
   skillPromptVars,
   skillToolExtension,
+  enabledWorkspaceSkillSource,
   SKILL_CONFIG_KEY,
   SKILL_PROMPT_FLAG,
   workspaceSkillSource,
@@ -65,7 +66,7 @@ const plugin: ToposPluginModule = Object.freeze({
       runContribution({
         materialize: async ({ workspace, expertPackages, selectedExpertPackageId }) => {
           const skills = skillsFollowingSummon(
-            workspaceSkillSource(workspace),
+            await enabledWorkspaceSkillSource(workspace),
             expertSkillContributionsOf(expertPackages),
             selectedExpertPackageId,
           );

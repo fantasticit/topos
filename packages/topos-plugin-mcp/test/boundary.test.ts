@@ -55,7 +55,54 @@ function mcpTool(): Tool {
   };
 }
 
-function runtime(tool: Tool, approval: 'ask' | 'trusted'): McpRuntime {
+describe('按需加载入口工具的审批边界', () => {
+  const gateway: Tool = { ...mcpTool(), name: 'mcp_remote' };
+  const guard = mcpBoundaryGuard(runtime(gateway, 'ask', true), [gateway]);
+
+  it('describe 只读本地已取回的元数据，不进审批', () => {
+    expect(
+      guard({ callId: 'c1', toolName: gateway.name, input: { action: 'describe', tools: ['a'] } }),
+    ).toBeUndefined();
+  });
+
+  it('call 与直接调用一样进入 host.tool，归属到同一台服务器', () => {
+    expect(
+      guard({ callId: 'c2', toolName: gateway.name, input: { action: 'call', tool: 'a' } }),
+    ).toEqual({
+      kind: 'host.tool',
+      tool: gateway.name,
+      scope: 'mcp',
+      address: 'https://127.0.0.1:9443/mcp',
+    });
+  });
+
+  it('call 带着冻结出的远程工具目标时，审批卡上写的是远程工具真名，不是入口名', () => {
+    expect(
+      guard({
+        callId: 'c4',
+        toolName: gateway.name,
+        input: { action: 'call', tool: 'a' },
+        target: {
+          kind: 'external-tool',
+          provider: 'mcp',
+          service: 'remote',
+          tool: 'mcp__remote__a',
+          configDigest: 'd'.repeat(64),
+        },
+      }),
+    ).toMatchObject({ kind: 'host.tool', tool: 'mcp__remote__a' });
+  });
+
+  it('非入口工具不因入参里带 action=describe 而放行', () => {
+    const direct = mcpTool();
+    const directGuard = mcpBoundaryGuard(runtime(direct, 'ask'), [direct]);
+    expect(
+      directGuard({ callId: 'c3', toolName: direct.name, input: { action: 'describe' } })?.kind,
+    ).toBe('host.tool');
+  });
+});
+
+function runtime(tool: Tool, approval: 'ask' | 'trusted', gateway = false): McpRuntime {
   return {
     tools: [tool],
     servers: [],
@@ -66,6 +113,7 @@ function runtime(tool: Tool, approval: 'ask' | 'trusted'): McpRuntime {
     serverIdForTool: (candidate) => (candidate === tool ? 'remote' : undefined),
     accessAddressForTool: (candidate) =>
       candidate === tool ? 'https://127.0.0.1:9443/mcp' : undefined,
+    isGatewayTool: (candidate) => gateway && candidate === tool,
     isolateServers: () => undefined,
     close: async () => undefined,
   };

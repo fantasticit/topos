@@ -177,7 +177,7 @@ describe('插件管理面的启停与模型指派', () => {
     );
   });
 
-  it('模型保存失败通过接线返回 false，配置弹窗据此留在原处', async () => {
+  it('模型保存失败通过接线返回 false，二级页的「模型」一节据此留在原处', async () => {
     const bridge = fakeBridge({
       'plugin.set-model': new Error('档案已删除'),
       'plugin.list': WIRE,

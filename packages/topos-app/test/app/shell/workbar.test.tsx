@@ -233,3 +233,36 @@ describe('只呈现有真实能力的信息', () => {
     }
   });
 });
+
+describe('插件二级页的工作栏', () => {
+  it('返回按钮与面包屑的「插件」都回到列表；当前段是页标题，且只有一个标题元素', () => {
+    const onBack = vi.fn();
+    render(<AppWorkbar route="plugins" connected={true} subpage={{ title: '消息助理', onBack }} />);
+
+    fireEvent.click(document.querySelector('[data-workbar-back]') as Element);
+    fireEvent.click(document.querySelector('[data-workbar-crumb-parent]') as Element);
+    expect(onBack).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByTestId('workbar-title')).toHaveLength(1);
+    expect(
+      document.querySelector('[data-workbar-crumb-current]')?.getAttribute('aria-current'),
+    ).toBe('page');
+    expect(document.querySelector('[data-workbar-crumb-current]')?.textContent).toBe('消息助理');
+  });
+
+  it('返回按钮对辅助技术有名字（窄窗口只留图标时仍可读）', () => {
+    render(
+      <AppWorkbar
+        route="plugins"
+        connected={true}
+        subpage={{ title: '消息助理', onBack: vi.fn() }}
+      />,
+    );
+    expect(screen.getByRole('button', { name: '返回插件列表' })).not.toBeNull();
+  });
+
+  it('没有二级页时没有返回按钮与面包屑', () => {
+    render(<AppWorkbar route="plugins" connected={true} />);
+    expect(document.querySelector('[data-workbar-back]')).toBeNull();
+    expect(document.querySelector('[data-workbar-crumb-current]')).toBeNull();
+  });
+});

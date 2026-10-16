@@ -1,13 +1,13 @@
-import { Button, Switch, Tooltip } from 'antd';
-import { Lock, Sliders } from '@phosphor-icons/react';
-import { useRef, useState } from 'react';
+import { Switch, Tooltip } from 'antd';
+import { Lock } from '@phosphor-icons/react';
+import { useState } from 'react';
 
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
 import { BRAND_NAME } from '../../../shared/lib/brand.js';
 import type { ShownRejection } from '@/features/capabilities/model/command-rejection.js';
-import { CapabilityModelDialog } from './CapabilityModelDialog.js';
+import { PluginConfigButton, type PluginConfigTarget } from './PluginConfigButton.js';
 import { CapabilityGlyph } from './capability-identity.js';
 import styles from './capability-pane.module.css';
 import { RejectedCommands } from './RejectedCommands.js';
@@ -32,10 +32,10 @@ export function CapabilityPane(props: {
    * （`model.list`，不带密钥）。
    */
   models?: readonly ListedModel[] | undefined;
-  /** 给一块能力指派（或取消指派）模型。**不给即只显示不给改**。 */
-  onSetModel?:
-    | ((pluginId: string, key: string, profileId: string | null) => boolean | Promise<boolean>)
-    | undefined;
+  /** 有配置入口的插件，键是插件 id（与包名同值）。没有条目的卡不摆「配置」。 */
+  configEntries?: ReadonlyMap<string, PluginConfigTarget> | undefined;
+  /** 点卡片上的「配置」：进入该插件的配置二级页。不给即不摆按钮。 */
+  onOpenConfig?: ((pluginId: string) => void) | undefined;
   /** 挂到各卡的被拒命令，键是包名。不给或没有条目即不画那一段。 */
   commandRejections?: ReadonlyMap<string, readonly ShownRejection[]> | undefined;
 }) {
@@ -67,7 +67,8 @@ export function CapabilityPane(props: {
               models={props.models ?? []}
               rejections={props.commandRejections?.get(block.packageName) ?? []}
               {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
-              {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
+              {...(props.onOpenConfig === undefined ? {} : { onOpenConfig: props.onOpenConfig })}
+              {...configEntryProp(props.configEntries?.get(block.packageName))}
             />
           ))}
         </div>
@@ -100,25 +101,24 @@ function capabilityOrderOf(block: CapabilityRow): number {
   return block.needsConfig === undefined ? 3 : 2;
 }
 
+function configEntryProp(entry: PluginConfigTarget | undefined): {
+  configEntry?: PluginConfigTarget;
+} {
+  return entry === undefined ? {} : { configEntry: entry };
+}
+
 function CapabilityListRow(props: {
   block: CapabilityRow;
   capabilities: readonly CapabilityRow[];
   models: readonly ListedModel[];
   rejections: readonly ShownRejection[];
   onSetEnabled?: SetCapabilityEnabled | undefined;
-  onSetModel?:
-    | ((pluginId: string, key: string, profileId: string | null) => boolean | Promise<boolean>)
-    | undefined;
+  configEntry?: PluginConfigTarget | undefined;
+  onOpenConfig?: ((pluginId: string) => void) | undefined;
 }) {
   const { block } = props;
-  const [configuring, setConfiguring] = useState(false);
-  const [dialogMounted, setDialogMounted] = useState(false);
-  const configTrigger = useRef<HTMLButtonElement>(null);
   const showActions = props.onSetEnabled !== undefined && block.blockedBy === undefined;
-  const openModelDialog = () => {
-    setDialogMounted(true);
-    setConfiguring(true);
-  };
+  const configurable = props.configEntry !== undefined && props.onOpenConfig !== undefined;
   return (
     <article
       className={styles.row}
@@ -149,38 +149,17 @@ function CapabilityListRow(props: {
         <RejectedCommands items={props.rejections} />
         <CapabilityModelSummary block={block} models={props.models} />
       </div>
-      {showActions || (block.models?.length ?? 0) > 0 ? (
+      {showActions || configurable ? (
         <div className={styles.actions} data-capability-actions="true">
           <CapabilityEnableAction
             block={block}
             capabilities={props.capabilities}
             {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
           />
-          {(block.models?.length ?? 0) > 0 ? (
-            <Button
-              ref={configTrigger}
-              size="small"
-              icon={<Sliders size={14} />}
-              data-capability-model-config={block.id}
-              onClick={openModelDialog}
-            >
-              {props.onSetModel === undefined ? '查看模型配置' : '配置模型'}
-            </Button>
+          {props.configEntry !== undefined && props.onOpenConfig !== undefined ? (
+            <PluginConfigButton entry={props.configEntry} onOpen={props.onOpenConfig} />
           ) : null}
         </div>
-      ) : null}
-      {dialogMounted ? (
-        <CapabilityModelDialog
-          open={configuring}
-          block={block}
-          models={props.models}
-          onClose={() => setConfiguring(false)}
-          afterClose={() => {
-            setDialogMounted(false);
-            configTrigger.current?.focus();
-          }}
-          {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
-        />
       ) : null}
     </article>
   );

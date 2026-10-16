@@ -21,3 +21,12 @@ export {
   type PluginInspectorSurface,
 } from '@/features/capabilities/data/plugin-catalog.js';
 export { type PluginCatalogFileSource } from '@/features/capabilities/data/plugin-catalog-file-sources.js';
+export {
+  PLUGIN_CONFIG_HANDLE_PREFIX,
+  pluginConfigEntries,
+  pluginConfigHandle,
+  pluginConfigIdOf,
+  pluginConfigTargets,
+  pluginSettingsSurfaceOf,
+  type PluginConfigEntry,
+} from '@/features/capabilities/data/plugin-config.js';

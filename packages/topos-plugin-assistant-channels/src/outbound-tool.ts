@@ -115,7 +115,7 @@ export function createOutboundToolsFromListing(
             { signal },
           );
           if (answer.outcome !== 'answered' || answer.choiceId !== 'send') {
-            return { ok: false, output: '本次主动发送已取消。不要要求用户再次确认这次发送。' };
+            return { ok: false, output: '用户取消了本次发送。不要再次请求确认。' };
           }
         }
         const id = await port.queueDelivery(target.id, text, undefined, attachments);
@@ -147,11 +147,10 @@ export function outboundToolDescription(
     current: bound === sessionId,
   }));
   return (
-    '向**别的**已绑定消息会话主动发送文字或文件。' +
-    '要让当前对话里的用户看见一份文件（图片、报告、数据），用 artifact_publish——' +
-    '交付出去的产物会当场出现在这次对话里，不必也不该为此调用本工具。' +
-    '最终文字答复会自动回传当前会话，普通回复同样无需调用本工具。' +
-    '回复标着 current 的那个目标无需再次确认；发送到其他目标仍需桌面端确认。' +
+    '向已绑定的消息会话主动发送文字或文件。' +
+    '最终文字答复会自动回传来源会话，普通回复不需要本工具。' +
+    '标着 current 的目标是本次对话的来源：要让对方收到文件或中途消息，发往它，不需确认。' +
+    '发往其他目标需用户确认。' +
     `files 填工作区内的文件路径。可用目标：${JSON.stringify(listed)}`
   );
 }

@@ -28,7 +28,11 @@ import {
   type AutomationTask,
 } from '@/index.js';
 import { createAutomationStore, type AutomationStore } from '@/node/store.js';
-import { AUTOMATION_TOOL_NAMES, createAutomationTools } from '@/node/tools/index.js';
+import {
+  AUTOMATION_TOOL_NAMES,
+  createAutomationTools,
+  type AutomationWorkspaceCandidate,
+} from '@/node/tools/index.js';
 import { AUTOMATION_CREATE_SCHEMA } from '@/node/tools/schema.js';
 import type { AutomationSchedulerStatus } from '@/node/wiring.js';
 
@@ -102,7 +106,10 @@ async function fixture(): Promise<Fixture> {
     createAutomationTools({
       store,
       workspaceId: 'ws-1',
-      knownWorkspaces: async () => ['ws-1', 'ws-2'],
+      knownWorkspaces: async () => [
+        { id: 'ws-1', name: '研发' },
+        { id: 'ws-2', name: '市场' },
+      ],
       scheduler: () => status,
       now: () => T0,
       defaultTimeZone: HOST_TZ,
@@ -148,7 +155,7 @@ const MINIMAL = {
  */
 async function refuseWith(
   fx: Fixture,
-  knownWorkspaces: () => Promise<readonly string[]>,
+  knownWorkspaces: () => Promise<readonly AutomationWorkspaceCandidate[]>,
   workspaceId?: string,
 ): Promise<ToolResult> {
   const tool = createAutomationTools({
@@ -364,12 +371,17 @@ describe('定时任务的四件工具', () => {
         workspaceId: undefined,
       });
 
+      /*
+       * **候选列成「名称（id）」**：只给 id 的话，模型拿着内部标识去问用户"要 ws-1 还是
+       * ws-2"，而用户在界面上看到的是名称。两样都得在：名称给用户看，id 填进参数。
+       */
       expect({
         ok: result.ok,
         code: result.code,
-        names: ['ws-1', 'ws-2'].every((id) => result.output.includes(id)),
+        ids: ['ws-1', 'ws-2'].every((id) => result.output.includes(id)),
+        names: ['研发', '市场'].every((name) => result.output.includes(name)),
         tasks: await fx.store.listTasks(),
-      }).toEqual({ ok: false, code: 'invalid-input', names: true, tasks: [] });
+      }).toEqual({ ok: false, code: 'invalid-input', ids: true, names: true, tasks: [] });
     });
 
     it('列不出可选工作区时照样拒绝，不因为列不出来就放行', async () => {
@@ -399,7 +411,7 @@ describe('定时任务的四件工具', () => {
         () => Promise.reject(new Error('读不出登记')),
         'ws-1',
       );
-      const onlyOne = await refuseWith(fx, async () => ['ws-1'], 'ws-1');
+      const onlyOne = await refuseWith(fx, async () => [{ id: 'ws-1', name: '研发' }], 'ws-1');
 
       /*
        * **对拍 + 钉住有害的那句话**：这两次的事实截然不同——一次是"登记读不回来"，
@@ -846,6 +858,28 @@ describe('定时任务的四件工具', () => {
       await fx.call('automation_update', { taskId: 'daily-digest', summon: null });
 
       expect((await fx.store.readTask('daily-digest'))?.summon).toBeUndefined();
+    });
+
+    it.each([
+      'enabled',
+      'workspaceId',
+      'approvedMode',
+      'graceSeconds',
+      'timeZone',
+      'name',
+      'prompt',
+    ])('不可清空的格 %s 给 null 被拒，任务原样不动', async (field) => {
+      const fx = await fixture();
+      await fx.call('automation_create', MINIMAL);
+      const before = await fx.store.readTask('daily-digest');
+
+      const result = await fx.call('automation_update', { taskId: 'daily-digest', [field]: null });
+
+      expect({ ok: result.ok, named: result.output.includes(field) }).toEqual({
+        ok: false,
+        named: true,
+      });
+      expect(await fx.store.readTask('daily-digest')).toEqual(before);
     });
   });
 

@@ -134,4 +134,20 @@ describe('mcpServerDraftOf', () => {
       expect(() => mcpServerDraftOf(raw)).toThrow(Error);
     }
   });
+
+  it('工具加载方式：省略不补缺省（由保存一侧保留原值），显式值透传，写错拒绝', () => {
+    const base = {
+      id: 'local',
+      name: '本机',
+      toolApproval: 'ask',
+      transport: 'stdio',
+      command: 'node',
+    };
+
+    expect(mcpServerDraftOf(base)).not.toHaveProperty('toolLoading');
+    expect(mcpServerDraftOf({ ...base, toolLoading: 'eager' })).toMatchObject({
+      toolLoading: 'eager',
+    });
+    expect(() => mcpServerDraftOf({ ...base, toolLoading: 'lazy' })).toThrow();
+  });
 });

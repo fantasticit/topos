@@ -1,3 +1,5 @@
+import type { McpToolLoading } from './types.js';
+
 export interface McpServerArgs {
   readonly id: string;
   readonly name?: string | undefined;
@@ -11,6 +13,7 @@ export interface McpServerArgs {
   readonly secretSlots: readonly string[];
   readonly deleteSecretSlots: readonly string[];
   readonly allowInsecureHttp?: boolean | undefined;
+  readonly toolLoading?: McpToolLoading | undefined;
   readonly connectTimeoutMs?: number | undefined;
   readonly callTimeoutMs?: number | undefined;
 }
@@ -95,6 +98,7 @@ interface MutableServer {
   secretSlots: string[];
   deleteSecretSlots: string[];
   allowInsecureHttp?: boolean;
+  toolLoading?: McpToolLoading;
   connectTimeoutMs?: number;
   callTimeoutMs?: number;
 }
@@ -117,14 +121,20 @@ function takeServerFlag(
   if (value === undefined || value.startsWith('--')) {
     return `${flag} 需要一个值`;
   }
+  const outcome = takeValuedFlag(state, flag, value);
+  return outcome === true ? index + 2 : outcome;
+}
+
+/** 带值选项；消费成功返回 true，否则返回给用户看的错误。 */
+function takeValuedFlag(state: MutableServer, flag: string, value: string): true | string {
   const scalar = scalarField(flag);
   if (scalar !== undefined) {
     state[scalar] = value;
-    return index + 2;
+    return true;
   }
   if (flag === '--arg') {
     state.args.push(value);
-    return index + 2;
+    return true;
   }
   if (flag === '--env' || flag === '--header') {
     const pair = pairOf(value, flag);
@@ -132,15 +142,22 @@ function takeServerFlag(
       return pair;
     }
     (flag === '--env' ? state.envRefs : state.headerRefs)[pair[0]] = pair[1];
-    return index + 2;
+    return true;
   }
   if (flag === '--secret') {
     state.secretSlots.push(value);
-    return index + 2;
+    return true;
   }
   if (flag === '--delete-secret') {
     state.deleteSecretSlots.push(value);
-    return index + 2;
+    return true;
+  }
+  if (flag === '--tool-loading') {
+    if (value !== 'eager' && value !== 'deferred') {
+      return `${flag} 只接受 eager 或 deferred`;
+    }
+    state.toolLoading = value;
+    return true;
   }
   if (flag === '--connect-timeout' || flag === '--call-timeout') {
     const parsed = Number(value);
@@ -148,7 +165,7 @@ function takeServerFlag(
       return `${flag} 需要一个正整数`;
     }
     state[flag === '--connect-timeout' ? 'connectTimeoutMs' : 'callTimeoutMs'] = parsed;
-    return index + 2;
+    return true;
   }
   return `未知参数：${flag}`;
 }

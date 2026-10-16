@@ -125,10 +125,9 @@ function asksForCatalog(input: unknown): boolean {
 export function createSkillTool(options: SkillToolOptions): Tool {
   return {
     description:
-      '按名加载一份技能正文，作为完成当前任务的操作指引。**不给 name 即返回可用技能的清单**' +
-      '（名字 + 各自的适用时机），系统提示词里没有这份清单。' +
-      '正文里点到的子文件（references/、scripts/ 等）用同一个工具加 file 参数读——' +
-      '技能目录在工作区之外，Read 读不到它们。',
+      '按名加载一份技能正文，作为完成当前任务的操作指引。不给 name 即返回可用技能的清单' +
+      '（名字 + 各自的适用时机）。正文里点到的子文件（references/、scripts/ 等）用同一个工具加 file 参数读，' +
+      'Read 读不到它们。',
     inputSchema: SCHEMA,
     kind: 'skill',
     name: SKILL_TOOL_NAME,

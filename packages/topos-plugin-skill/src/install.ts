@@ -226,8 +226,25 @@ export interface InstallSpec {
   readonly source: string;
   readonly as?: string | undefined;
   readonly force: boolean;
-  /** 落点：`<ws>/skills`。由调用方给——本函数不认识工作区。 */
+  /** 落点目录。由调用方给——本函数不认识作用域；两个组合根给的都是用户级 `<home>/skills`。 */
   readonly skillsDir: string;
+}
+
+/**
+ * 同名技能已存在且没要求覆盖。
+ *
+ * 单独成类是因为三个调用方的出路不同：命令行有 `--force`、界面有 `force` 参数、
+ * 模型那件工具**没有**覆盖参数（`install-tool.ts` 写死 `force: false`）。消息里只说事实，
+ * 「下一步怎么办」由认得出这个类的调用方各自补。
+ */
+export class SkillAlreadyInstalledError extends Error {
+  readonly skillName: string;
+
+  constructor(name: string) {
+    super(`已存在同名技能 ${name}，未覆盖。`);
+    this.name = 'SkillAlreadyInstalledError';
+    this.skillName = name;
+  }
 }
 
 /**
@@ -263,7 +280,7 @@ export async function installSkills(spec: InstallSpec): Promise<readonly string[
       assertName(name);
       const destination = path.join(spec.skillsDir, name);
       if (!spec.force && (await isDirectory(destination))) {
-        throw new Error(`已经装过 ${name} 了。要换成这一份得显式覆盖。`);
+        throw new SkillAlreadyInstalledError(name);
       }
       plan.push({ name, dir, destination });
     }

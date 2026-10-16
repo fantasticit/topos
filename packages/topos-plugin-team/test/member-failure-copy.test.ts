@@ -68,6 +68,22 @@ describe('成员失败说明的结构', () => {
     expect(new Set(sentences).size).toBe(sentences.length);
   });
 
+  /**
+   * **有部分结论时不说「没有产出」。** 成员跑到一半被停时 `summary` 并不空，黑板上那条会
+   * 先列结论、再接这段说明——「以下是结论……这一项没有产出」自相矛盾。判据是两种情形
+   * 的下一步不是同一句，且部分结论的正文不混进说明里。
+   */
+  it('有部分结论与没有产出时，下一步不是同一句', () => {
+    const empty = memberFailureReason(DETAIL, '');
+    const partial = memberFailureReason(DETAIL, '已经拆到渠道，前三名见表。');
+
+    expect(empty).not.toBe(partial);
+    expect(empty.startsWith(DETAIL)).toBe(true);
+    expect(partial.startsWith(DETAIL)).toBe(true);
+    // 部分结论的正文不进这段说明：它另有落点（`memberBoardBody` 排在说明之前）。
+    expect(partial).not.toContain('已经拆到渠道');
+  });
+
   it('详情没自带终止标点时也收得了尾', () => {
     const reason = memberFailureReason('端点拒绝了这次请求');
 

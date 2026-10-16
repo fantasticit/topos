@@ -29,11 +29,14 @@ import {
   type PromptFileSystem,
 } from '@topos/core';
 
-import { WORKFLOW_PLUGIN_ID, WORKFLOW_PROMPT_FLAG } from '@/plugin';
+import { WORKFLOW_PLUGIN_ID, WORKFLOW_PROMPT_FLAG, workflowPromptVars } from '@/plugin';
 import { WORKFLOW_LIST_TOOL_NAME, WORKFLOW_TOOL_NAMES } from '@/tools';
 import { WORKFLOW_PROMPTS_DIR, workflowPromptDir } from '@/node/prompts';
 
 const FILE = path.join(WORKFLOW_PROMPTS_DIR, '60-workflow.md');
+
+/** 这一节要插值的变量，由运行贡献报数；用例里给一个任意的数。 */
+const VARS = workflowPromptVars(0);
 
 async function section(): Promise<ReturnType<typeof parsePromptSection>> {
   return parsePromptSection(FILE, await readFile(FILE, 'utf8'));
@@ -120,8 +123,14 @@ describe('真装配一次', () => {
     const always = { id: 'always', order: 1, render: () => '恒在', source: 'test://always' };
     const sections = [always, ...(await loadPromptSections(promptFs, WORKFLOW_PROMPTS_DIR))];
 
-    const closed = assemblePrompt(sections, { flags: { [WORKFLOW_PROMPT_FLAG]: false }, vars: {} });
-    const opened = assemblePrompt(sections, { flags: { [WORKFLOW_PROMPT_FLAG]: true }, vars: {} });
+    const closed = assemblePrompt(sections, {
+      flags: { [WORKFLOW_PROMPT_FLAG]: false },
+      vars: VARS,
+    });
+    const opened = assemblePrompt(sections, {
+      flags: { [WORKFLOW_PROMPT_FLAG]: true },
+      vars: VARS,
+    });
 
     expect(closed.sections.map((one) => one.id)).not.toContain('workflow');
     expect(opened.sections.map((one) => one.id)).toContain('workflow');
@@ -144,8 +153,14 @@ describe('真装配一次', () => {
     const always = { id: 'always', order: 1, render: () => '恒在', source: 'test://always' };
     const sections = [always, ...(await loadPromptSections(promptFs, WORKFLOW_PROMPTS_DIR))];
 
-    const closed = assemblePrompt(sections, { flags: { [WORKFLOW_PROMPT_FLAG]: false }, vars: {} });
-    const opened = assemblePrompt(sections, { flags: { [WORKFLOW_PROMPT_FLAG]: true }, vars: {} });
+    const closed = assemblePrompt(sections, {
+      flags: { [WORKFLOW_PROMPT_FLAG]: false },
+      vars: VARS,
+    });
+    const opened = assemblePrompt(sections, {
+      flags: { [WORKFLOW_PROMPT_FLAG]: true },
+      vars: VARS,
+    });
 
     expect(closed.text).not.toContain(WORKFLOW_LIST_TOOL_NAME);
     expect(opened.text).toContain(WORKFLOW_LIST_TOOL_NAME);

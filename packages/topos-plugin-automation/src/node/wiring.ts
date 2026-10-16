@@ -102,7 +102,7 @@ export type AutomationSchedulerProbe = () =>
  */
 const SCHEDULER_ABSENT: AutomationSchedulerStatus = {
   state: 'unavailable',
-  detail: '本进程不执行定时任务，它们由本机的后台服务执行；当前无法确认它是否正在运行。',
+  detail: '当前无法确认后台服务是否在运行，因此无法确认这条任务会不会按时执行。',
 };
 
 /**

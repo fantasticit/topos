@@ -20,6 +20,7 @@ import type {
   SandboxModeSource,
 } from '../exec/index.js';
 import { isConfinedMode, isSandboxError, resolveSandboxPolicy } from '../exec/index.js';
+import { whitelistToolNamesOf } from '../expert/resolve.js';
 import { homeEscapePaths, runtimeCriticalPaths, runtimeReadableRoots } from '../scope/index.js';
 import {
   createAskTools,
@@ -95,6 +96,10 @@ export interface ToolExtensionContext {
    * 白名单（只能收窄，不能凭空长出能力）。它此前住在 core 的管理工具里，
    * 那个 `let assembled` 闭包就在隔壁；搬出去之后它够不着，而没有它的后果是
    * **每一次新建专家都报「这个工具不存在」**。
+   *
+   * 返回的是**白名单能点到的名字**（`whitelistToolNamesOf`），**不是工具表**：真名加各
+   * 工具声明的 `whitelistAliases`。一件代表一组能力的工具，白名单里写的是那组能力的名字，
+   * 校验也得认它们。要工具表本身的名字集合，别用这个。
    */
   knownToolNames(): readonly string[];
 }
@@ -396,7 +401,7 @@ function appendExtensionTools(
   const context: ToolExtensionContext = {
     run,
     config,
-    knownToolNames: () => assembled.map((tool) => tool.name),
+    knownToolNames: () => whitelistToolNamesOf(assembled),
   };
   for (const contribute of config.toolExtensions ?? []) {
     const next = [...assembled, ...contribute(context)];

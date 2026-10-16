@@ -1,0 +1,17 @@
+/*
+ * **列表行末的次要操作按钮**（插件卡的「配置模型」「打开设置」）。
+ *
+ * 原稿（topos-plugin-page-list-order-refinement 的 v2）里它是一颗 32px 高、
+ * 12px 内边距、8px 圆角、带描边的次要按钮；落地时用的是 antd 的 small 档，
+ * 于是三处与原稿和同一行不一致：字号 14px 比同行的名称（fs-sm）还大，
+ * 图标与文字之间的间距靠 antd 缺省、在亮色下与白底融为一体，高度掉到 28px。
+ * 这里把三件事收成一个类：字号落到行内正文那一档、图标间距走明确的值、高度回到 md 档。
+ */
+.rowAction:global(.ant-btn) {
+  gap: 6px;
+  height: var(--control-h-md);
+  padding-inline: 12px;
+  border-radius: var(--radius-chip);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}

@@ -7,6 +7,7 @@ import {
   CommandPalette,
   type PaletteAction,
   type PaletteFile,
+  type PaletteRouteEntry,
 } from '@/features/command-palette/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import { asSessions } from '@/features/conversation/data/index.js';
@@ -50,9 +51,9 @@ export function WorkspacePalette(props: {
   /** 在文件管理器里定位一份文件（来源登记了定位方法才有效）。 */
   readonly onRevealFile?: ((entry: FileEntry) => Promise<void>) | undefined;
   /** 插件声明进侧栏一级的界面（与侧栏同一份、同一顺序）。 */
-  readonly primaryRoutes?:
-    | readonly { readonly id: string; readonly title: string; readonly icon?: string | undefined }[]
-    | undefined;
+  readonly primaryRoutes?: readonly PaletteRouteEntry[] | undefined;
+  /** 平台「插件」入口在 order 数轴上的位置（与插件声明的 order 同轴）。 */
+  readonly pluginsOrder?: number | undefined;
   readonly onNew: () => void;
   readonly onStop: () => void;
   readonly onToggleSidebar: () => void;
@@ -254,6 +255,7 @@ export function WorkspacePalette(props: {
       files={files}
       {...(filesTitle === undefined ? {} : { filesTitle })}
       {...(props.primaryRoutes === undefined ? {} : { primaryRoutes: props.primaryRoutes })}
+      {...(props.pluginsOrder === undefined ? {} : { pluginsOrder: props.pluginsOrder })}
       busy={props.busy}
       currentSessionId={state.currentSessionId ?? undefined}
       scheme={state.scheme}

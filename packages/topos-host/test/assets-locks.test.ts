@@ -71,5 +71,7 @@ describe('写锁与预算闸门', () => {
     const result = quotaToolResult();
     const failure = classifyToolFailure(result);
     expect([isFatalFailure(failure), countsAgainstBudget(failure)]).toEqual([false, false]);
+    // 回执只写发生了什么与下一步：不带内部词，不用第三人称称呼读它的那一方。
+    expect(['模型', '预算', '宿主'].filter((word) => result.output.includes(word))).toEqual([]);
   });
 });

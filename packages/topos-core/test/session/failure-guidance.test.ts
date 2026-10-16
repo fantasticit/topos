@@ -111,8 +111,10 @@ describe('提醒正文', () => {
     expect(text).not.toContain('标准错误');
     // 后台那条整句删掉了：按能力有无分别措辞需要这一层认识装配，而它不认识。
     expect(text).not.toContain('后台');
-    // 墙钟那句必须带着限定，否则又成了一条默认路径上的空操作。
-    expect(text).toContain('越不过');
+    // 「放宽墙钟」整句删掉了：默认路径上它是空操作（上限由部署封顶），而「若你此前
+    // 调短过」是一段假想的前情——模型读到就会去找自己没做过的事。
+    expect(text).not.toContain('放宽');
+    expect(text).not.toContain('调短');
   });
 
   /*
@@ -127,12 +129,15 @@ describe('提醒正文', () => {
     const tool = failureGuidanceEvent({ ...shared, budget: 'tool' }).payload.text;
     const retryable = failureGuidanceEvent({ ...shared, budget: 'retryable' }).payload.text;
 
-    for (const beat of ['失败预算耗尽', '轮次']) {
+    // 术语与 `22-errors.md` 同一个：那一节定义的是「失败次数上限」，这里不另叫「预算」。
+    for (const beat of ['失败次数', '轮次']) {
       expect(tool).toContain(beat);
     }
-    for (const beat of ['超时预算耗尽', '墙钟', '等了很久']) {
+    // 「用户此刻已经等了很久」是一句编出来的处境，删掉；紧迫性由「墙钟」那半句承担。
+    for (const beat of ['超时次数', '墙钟']) {
       expect(retryable).toContain(beat);
     }
+    expect(retryable).not.toContain('等了很久');
     expect(tool).not.toContain('墙钟');
     // 两档共同的那一半（把结论交出去）在两份里都还在。
     for (const text of [tool, retryable]) {

@@ -10,7 +10,7 @@ import { mentionPlainText } from '@/shared/lib/mention.js';
 import { useOpenOverlay } from '@/shared/ui/overlay-registry.js';
 import { useOverlayPresence } from '@/shared/ui/use-overlay-presence.js';
 
-import { paletteCommands } from '../model/palette-commands.js';
+import { paletteCommands, type PaletteRouteEntry } from '../model/palette-commands.js';
 import { escapeStep, flattenItems } from '../model/palette-nav.js';
 import { paletteViewOf, type PaletteFile, type PaletteInput } from '../model/palette-results.js';
 import { rowActions } from '../model/palette-row-actions.js';
@@ -46,9 +46,9 @@ export interface CommandPaletteProps {
   /** 文件那一档的标题；不给即没有文件来源，那一组与胶囊都不出现。 */
   readonly filesTitle?: string | undefined;
   /** 插件声明进侧栏一级的界面，「前往」组按侧栏顺序列出。 */
-  readonly primaryRoutes?:
-    | readonly { readonly id: string; readonly title: string; readonly icon?: string | undefined }[]
-    | undefined;
+  readonly primaryRoutes?: readonly PaletteRouteEntry[] | undefined;
+  /** 平台「插件」入口在 order 数轴上的位置（与插件声明的 order 同轴）。 */
+  readonly pluginsOrder?: number | undefined;
   readonly busy: boolean;
   readonly currentSessionId?: string | undefined;
   readonly scheme: 'light' | 'dark';
@@ -118,6 +118,7 @@ export function CommandPalette(props: CommandPaletteProps) {
     props;
   const filesTitle = props.filesTitle;
   const primaryRoutes = props.primaryRoutes;
+  const pluginsOrder = props.pluginsOrder;
   const { groups, extras, counts } = useMemo(() => {
     if (!present) {
       return CLOSED_VIEW;
@@ -128,6 +129,7 @@ export function CommandPalette(props: CommandPaletteProps) {
       currentSessionId,
       scheme,
       primaryRoutes,
+      pluginsOrder,
     });
     const input: PaletteInput = {
       query,
@@ -156,6 +158,7 @@ export function CommandPalette(props: CommandPaletteProps) {
     files,
     filesTitle,
     primaryRoutes,
+    pluginsOrder,
   ]);
   /*
    * **"一条都没找到"不等于结果为空**：命令组里永远还有一条"以这句话开始新任务"。

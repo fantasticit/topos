@@ -181,7 +181,7 @@ export function resolveExpertConfig(
  * 工具注册表。工具池里没有的名字这里不报错——那件事在 `resolveExpertConfig`
  * 已经查过了；同一个判定做两遍，两遍迟早对不上。
  */
-export function instantiateExpertTools<T extends { readonly name: string }>(
+export function instantiateExpertTools<T extends WhitelistAddressable>(
   /*
    * **只收白名单这一个字段**，不收整份 `ResolvedExpert`：本模块对工具面只认名字
    * （见上），而收得更宽会逼着调用方为了裁一次工具去伪造一份完整的专家——
@@ -190,14 +190,44 @@ export function instantiateExpertTools<T extends { readonly name: string }>(
   expert: Pick<ResolvedExpert, 'toolNames'>,
   available: readonly T[],
 ): readonly T[] {
-  const allowed = new Set(expert.toolNames);
   const byName = new Map(available.map((tool) => [tool.name, tool] as const));
+  // 别名排在真名之后登记：两者撞名时真名那件赢，别名不得遮住一件真实存在的工具。
+  for (const tool of available) {
+    for (const alias of tool.whitelistAliases ?? []) {
+      if (!byName.has(alias)) {
+        byName.set(alias, tool);
+      }
+    }
+  }
   // 顺序取自**专家的声明**而不是工具池：那是呈现给模型的顺序，由配置的人决定。
-  return Object.freeze(
-    expert.toolNames
-      .filter((name) => allowed.has(name) && byName.has(name))
-      .map((name) => byName.get(name) as T),
-  );
+  // 多条别名点到同一件工具时只出现一次，位置取第一次点到的那条。
+  const picked = new Set<T>();
+  for (const name of expert.toolNames) {
+    const tool = byName.get(name);
+    if (tool !== undefined) {
+      picked.add(tool);
+    }
+  }
+  return Object.freeze([...picked]);
+}
+
+/** 白名单能点到的最小形状：真名，加上可选的一组别名。 */
+export interface WhitelistAddressable {
+  readonly name: string;
+  readonly whitelistAliases?: readonly string[] | undefined;
+}
+
+/**
+ * 一张工具表上**白名单能点到的全部名字**：真名加各工具声明的别名，去重、保序。
+ *
+ * 校验专家白名单（`resolveExpertConfig` 的 `knownToolNames`）要用这一份，不能只用
+ * `tools.map((tool) => tool.name)`：后者认不出别名，一个只写了别名的专家会被判成
+ * 「声明了未注册的工具」，而它点的能力明明在表上。
+ */
+export function whitelistToolNamesOf(tools: readonly WhitelistAddressable[]): readonly string[] {
+  return Object.freeze([
+    ...new Set(tools.flatMap((tool) => [tool.name, ...(tool.whitelistAliases ?? [])])),
+  ]);
 }
 
 export interface ExpertSandboxPolicyOptions {

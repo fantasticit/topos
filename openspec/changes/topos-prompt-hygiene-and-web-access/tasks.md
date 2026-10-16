@@ -1,0 +1,188 @@
+# 任务
+
+每一包一个 worktree、一条分支、一个 PR；顺序按依赖排。每条改动都走 Red → Green →
+Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重复句闸」先红。
+
+## 1. 守卫先行（`@topos/core`、`tools/eslint-plugin-topos`）
+
+- [x] 1.1 `when` 取反已存在（`!标志`）；**不加段落级条件语法**（`section.ts:261` 既有裁决），
+      条件句一律拆成独立小节文件
+- [x] 1.2 `{{runtimeInventory}}` 的说明文字已收进变量（`agent-env.ts`）；`{{tomorrow}}` **不加**——58 节示例日期改用 `YYYY-MM-DD` 占位，不需要新变量
+- [x] 1.3 装配矩阵用例：能力块开关 × 角色，断言提示词里的工具名都在工具表里、节引用都存在。
+      落在验收包一份（`topos-plugin-acceptance/test/prompt/assembly-matrix.test.ts`，按 desktop / cli
+      两个发行 profile 各跑一遍；最初放在 host / cli 的测试树里，撞上平台包与插件隔离的门禁后搬走），
+      **不在 core**——core 没有插件，一张只有核心节的矩阵什么都验不出。形态是**静态矩阵**：
+      正文与 `assemblePrompt` 是真的，工具表取 manifest 的 `declares.tools`（运行时
+      `materializedTool` 的上界），标志按 `catalog-plugin-prompts.ts` / `teamPromptFlags` /
+      `child.ts` 的规则推——真装配要先全量构建各插件的 `dist`，矩阵上万格做不起。
+      同一份用例顺带承担内部词闸的 md 那一半（词表从 `eslint-plugin-topos` 取）。
+- [x] 1.4 ESLint 规则 `no-internal-jargon-in-model-text`（词表住在规则里：
+      `tools/eslint-plugin-topos/internal-jargon-patterns.cjs`）；经 `.eslintrc.base.cjs` 的
+      `src/**` override 接进全部包，档位 `error`（各包 lint 本就 `--max-warnings=0`）。
+      只扫字面量（含模板与 `+` 拼接），不做数据流：先存常量再引用的回执看不见
+- [x] 1.5 体量闸按包落地（core `section-budget.test.ts`、work / subagent / team / automation / skill 各自的阈值用例）；跨包总量闸不做（测试不得跨包读目录常量）。重复句闸由各包 `domain-neutral` / `prompt-hygiene` 的词表与反驳句式正则承担
+- [x] 1.6 变异检验：删掉任一装配条件，1.3 必须红；记录红了几条——2026-10-15：往
+      `50-work.md` 塞 `work_fly` → 工具名那条多红 4 行（四个角色各一）；删掉
+      `69-team-member.md` 的 `when: teamMember` → 「每一格都装得出来」那条红
+      （`MISSING_VAR`：团队缺席时 `teamName` 没有提供方）；撤掉基础配置里的规则接入 →
+      `plugin-memory` 的两处命中消失
+
+## 2. 提示词节改字（按包分 PR，依赖 1）
+
+- [x] 2.1 core 八节（7537 → 5128 字节；41 节只留只读语义，交付那一半由 62 节接住）+ host `05-persona.md`（删器官句、引号统一为「」）
+- [x] 2.2 work 两节（50 节 2709 → 1114 字节；51 节按代码事实重写：登记受阻 → 向用户说明 → 同意后 in_progress）
+- [x] 2.3 wiki（五处理由段删、标题与 `wiki_init` 事实改）、skills（未改正文）、memory（加 `reason` 用法）
+- [x] 2.4 automation（58 节 5.3KB → 2.5KB；示例日期改 `YYYY-MM-DD` 占位）：节改字 + `automation-templates.ts` 全部模板改自足指令、`weekday` 0..6、
+      加「模板全部通过校验」用例 + schema 拆 `CREATE_OPTIONAL_FIELDS` / `UPDATE_OPTIONAL_FIELDS`
+- [x] 2.5 subagent（66 节 3747 → 1742 字节；确认闸段拆成 `67-subagent-ask.md`，`when: subagentAsk`，标志在 `attach` 里按 `options.ask` 赋值；派生运行把 `plugin.topos_plugin_work` / `plugin.topos_plugin_subagent` / `subagentAsk` 覆盖为假）：节改字 + `expertRoster` 兜底 + `subagentAsk` 标志 + 工具描述去「十比一」
+- [x] 2.6 team：`teamAdmin = admin !== undefined && team === undefined`，管理面工具同判据；`blackboard_write` 按角色出描述；三节 10074 → 6249 字节；名单渲染自解释；**裁决：名单渲染进节**（`{{teamAdminTeams}}` / `{{teamAdminExperts}}`），不加 `team_list`。对 `subagent_start` 的禁令拆成 `68-team-subagent.md`，用本包自有标志 `teamSubagent`（见 design §1.6）；成员派生运行按白名单关 `plugin.topos_plugin_work`、恒关 `plugin.topos_plugin_subagent`
+- [x] 2.7 workflow：`{{workflowRoster}}`（run contribution 报数）；工具描述改四标记的真实效力
+- [x] 2.8 artifact：节改字；`contents` / `name` 描述按 draft / publish 分开；回执压缩。**裁决：不建 `63-artifacts-readonly.md`**——目录按插件 active 装、`artifacts` 是 run 标志、`when` 不支持与，`when: readOnly` 的节会在产物块关着时照常渲染；改为在 62 节写「这两件工具不受只读运行的写入限制」（与 62 同条件为真）
+- [x] 2.9 context：70 节第二段并入 `blob_read` 截断附注（`spillNoteOf` 带工具名与 `locator=`；`blob_read` 的 `outputLimit` 从同一份 spill 配置传入）
+- [x] 2.10 external-agent：反引号、硬换行；`agent` / `project` / `task_id` 参数补描述；
+      授权被拒返回明确失败文本（`tools.ts` 在工具返回层包一层 `trackingDenial`，管理器账本不动；
+      另：`conversation-context.ts` 前言按 `mode` 出两句，`message-tools.ts`「宿主审批」改「用户授权」）
+
+## 3. 工具描述与回执（依赖 1）
+
+- [x] 3.1 core（审批 `reason` 的 `modelText` / `userText` 拆字段**没做**：要动 `Verdict` 类型与宿主消费面，另起；其余全部落地）：`request.ts` 前缀；`pipeline.ts:220`；`fs-read.ts` runtime 描述；
+      `fs-write` / `fs-edit` / `fs-scope` 的 `scope` 按可写根有无进 schema；`bash.ts`
+      PowerShell 描述压缩与「不存在」改「不是 PowerShell 命令」；`guard.ts` /
+      `runtime-access.ts` 拒绝文本只留事实；审批 `reason` 拆 `modelText` / `userText`；
+      `researcher.json`、`reviewer.json`、`chief-editor.json`
+- [x] 3.2 work / team / workflow：`toolFailure` 文本删理由；删「改派」「重新指派」；
+      操作名改可调用形态；`admin-tools.ts` 冒号说明与回执
+- [x] 3.3 subagent：删「中断」；`start` 回执压缩；`registry.ts:485` 删「可重新发起」
+- [x] 3.4 skill（`create-topos-plugin/SKILL.md` 已随统一插件边界重写，清单点名的过时行均不存在，只补了 surface slot 闭集漏的 `conversation-inspector` 并加 ≤ 20KB 体量闸；`create-desktop-pet` 技能不在仓里，划掉）：`install-tool.ts` 落点与来源三处统一；`tool.ts` 删「系统提示词里没有」；
+      `install.ts:267` 删「显式覆盖」；`create-topos-plugin/SKILL.md` 按 design §1.4 压缩
+      与纠错；`create-desktop-pet/SKILL.md:161` 改为告知用户
+- [x] 3.5 wiki：`layout.ts` 缺省 SCHEMA 开头；`wiki_organize` 描述写明判据；`tools.ts:110`
+      删「拿不到模型」
+- [x] 3.6 memory：检索结果行带来源；`scope` 四值解释；`limit` 缺省与截断提示；`:287` 改措辞
+- [x] 3.7 app-theme、image-*、desktop-pet、mcp、connectors、host：按审查清单逐条
+      （回执复用确认问句；「插件页」在命令行宿主下的措辞；`weixin` 附件失败不当用户消息；
+      `connector_send` 描述与包裹文本只留一种说法；MCP `instructions` 并进工具描述）- `connector_send` 现住 `@topos/plugin-assistant-channels`。**裁决与清单相反**：产物不会
+      回传到绑定的消息会话（最终答复只带 `tool.result` 上的 `attachments`，`artifact_publish`
+      不产 attachments），因此发文件给对方只有发往 `current` 目标这一条路，描述里删掉了
+      `artifact_publish` 那句；「桌面端确认」改「用户确认」（命令行也装）- `weixin` 附件失败：`InboundMessage` 新增 `systemNote`，正文留空、物化时另起一段 - `budget.ts` 的码仍是 `invalid-input`（见该函数注释：码表里没有「没执行、与参数无关、
+      等一等再来」且不计预算、不终止的码）；文字已改 - desktop-pet 整包已删（`2fbf60a88`），无事可做；`plugin-mcp/result.ts` 无需改动
+
+## 4. MCP 按需加载（`@topos/plugin-mcp`；design §2.3 网关形态）
+
+- [x] 4.1 `McpServerConfig.toolLoading`（缺省 `deferred`）：类型、`config.ts` 读取、`draft.ts` /
+      `manage.ts` / `cli-command.ts`（`--tool-loading`）/ `redact.ts` / 界面命令与类型贯穿；
+      `import.ts` 无需改动（外部 `mcpServers` 格式没有这一格，导入项按缺省读）；界面保存
+      不带该格时保留原值
+- [x] 4.2 `runtime.ts`：deferred 服务器在 `selectionOf` / `reconciliationOf` 里只出网关工具
+      `mcp_<serverId>`；网关归属登记到服务器；`firstCollision` 覆盖网关名
+- [x] 4.3 网关工具：`describe` 返回点名工具的描述与脱敏 schema；`call` 复用 `toolOf` 的内部
+      `Tool` 执行；`security.target(input)` 按内部工具产出匹配器；未知 `tool` / 缺 `action` 的
+      拒绝回执写明可选名字
+- [x] 4.4 `boundary.ts` 对网关工具的审批判定与 `eager` 工具一致（服务器级 ask/trusted、工作区
+      放行表）
+- [x] 4.5 专家白名单点到 deferred 服务器的内部工具名时放行其网关（`expertScoped` 映射或在
+      MCP 侧提供名字→网关的解析），有用例
+- [x] 4.6 用例：缺省 deferred；`eager` 回到每件一个；网关描述含全部名字且体量 ≪ 全文；
+      describe / call / 拒绝；审批映射；验收包 `mcp-derived-runtime-wire` 等按新形态改判据
+- [x] 4.7 变异检验（实测记录）：网关不登记归属 → `gateway.test.ts` 的归属断言红 1
+      （`serverIdForTool` / `approvalForTool`；`boundary.test.ts` 用的是假运行时，不受影响，
+      因此另加了一条真运行时 + `mcpBoundaryGuard` 的组合用例守 call 要审批 / describe 放行）；
+      `call` 不经内部 `Tool` 直接调 `session.callTool` → 「与直接调用逐字相同且已脱敏」红 1；
+      网关不声明 `whitelistAliases` → 验收包 `mcp-derived-runtime-wire` 红 1；探测改回按工具表
+      名字判 → `preparation.test.ts` 新用例红 1
+- [ ] 4.8 界面「工具加载」一格：先出 UX 初稿写进本 change，再实现（另起）
+- [x] 4.9 验收：用报告那份 Notion 配置（49 件）实测每步工具定义字符数，写进「验收记录」；
+      脚本 `assets/mcp-tool-budget.mjs`（先构建 `@topos/plugin-mcp` 的 dist 再在仓库根运行）
+
+### 4 的实现裁决（与 design §2.3 文字不同之处）
+
+- **白名单映射落在 `expert/resolve.ts`，不在 `expertScoped`。** 名字匹配其实有两处：
+  `resolveExpertConfig` 的「声明了未注册的工具」校验（`subagent_start` / 成员装配 / `expert_create`
+  都先过它），与 `instantiateExpertTools` 的出口裁剪；只改 `expertScoped` 过不了第一处。做法是
+  `Tool.whitelistAliases?: readonly string[]`（core 新增可选字段）：网关把各件内部工具的真名
+  `mcp__<id>__<tool>` 声明为别名，`instantiateExpertTools` 认别名（真名优先、同一件只出现一次），
+  `whitelistToolNamesOf(tools)` 给出「白名单能点到的名字」供校验用——`ToolExtensionContext.knownToolNames()`、
+  子代理 `createSubagentSuite`、团队 `member.ts` 三处由它取代 `tools.map(name)`。
+- **网关的 `describe` 不进服务器级 `ask` 审批。** 它只读连接时已取回的说明与入参，不碰服务器，
+  等价于 eager 形态下免审批就在工具表里的文字；`call` 与直接调用同一判定、同一个匹配器
+  （`mcpApprovalMatcher(server, 'mcp__<id>__<tool>')`，eager 时代留下的授权规则照样命中）。
+  `McpRuntime` 为此多一个 `isGatewayTool(tool)`。
+- **连接测试与探测固定按 eager 打开。** `mcp test` / `mcp.test` / `mcp.activate` 要把服务器
+  的全部工具连说明一起列出来，强制 `toolLoading: 'eager'` 打开一次性连接；运行前探测
+  （`preparation.ts`）改按 `runtime.servers[].tools`（服务器报告的工具名）判需求是否满足。
+- **`toolLoading` 不进连接摘要**（`mcpServerConnectionDigest`）：改它不作废工作区授权、不把
+  服务器停用。
+- **模型写的名字是服务器给的名字**（索引里每行一个，如 `search`），真名 `mcp__<id>__search`
+  也认。`describe` 的输出就是内部 `Tool` 的 `description` 与 `inputSchema` 原文（已脱敏）。
+
+## 5. `@topos/plugin-web`
+
+- [ ] 5.1 新包骨架、`CAPABILITY_BLOCKS` 一格（`models: [WEB_SEARCH_MODEL_SLOT]`）、
+      `sidecar-bundle.test.ts`、`no-prompt-section.test.ts`、领域无关跳闸用例一份
+      （词表从既有那几份逐条搬）
+- [ ] 5.2 core：`untrustedContentNote()` 单一来源；MCP 结果包裹与连接器包裹改用它
+- [ ] 5.3 `web_fetch`：URL 校验 → 选路（代理 / 直连 / fake-ip 开关）→ 请求 → 同源重定向 →
+      正文限额与解码 → 深度检查 → turndown → 输出。每一步一组用例（见 design §3.5）
+- [ ] 5.4 服务商接口与注册表；DeepSeek 服务商（凭据来自绑定档案；端点推导与覆盖；
+      解析与无结果块报错；审计事件）
+- [ ] 5.5 `web_search`：参数校验、并发与取消、轮流合并去重、输出渲染、30 秒超时
+- [ ] 5.6 审批：mode-policy 对 `external` + `web` 缺省放行；安全中心按域名 deny 的用例
+- [ ] 5.7 两个组合根装配；没绑搜索档案时只装 `web_fetch`，`needsConfig` 那句自动生成
+- [ ] 5.8 `@topos/skills` 删 `multi-search-engine`，`imported-files.json` 同步，
+      `topos-skill-catalog-refresh/tasks.md` 记一条
+- [ ] 5.9 变异检验：去掉公网校验 → 内网地址用例必须红；去掉固定地址 → DNS 重绑定用例必须红
+
+## 6. 识图快链路（`@topos/plugin-image-understanding`、core `Read`）
+
+- [ ] 6.1 `image_describe` 多图入参与联系表拼图；结果按序号拆回
+- [ ] 6.2 `Read` 对图片：主模型 `inputModalities` 含 `image` 时返回图像块（视 `ToolResult`
+      多块支持情况决定做不做，先核实再立任务）
+- [x] 6.3 删「这是你自己看不到图片时唯一的路」（`describe.ts` 描述重写，`no-prompt-section.test.ts` 钉「不含唯一」）
+
+## 7. 验收
+
+- [ ] 7.1 用报告里同一份技能、同一道题、同一个 MaaS 档案重跑，记录 design §五的五项指标
+- [ ] 7.2 结果写进下方「验收记录」
+
+## 验收记录
+
+（待填：日期、系统提示词字符数、步数、时长、搜索与识图耗时）
+
+- **2026-10-15，MCP 按需加载（4.9）**：报告里那台 Notion 服务器不在本机，用同形状的假服务器
+  复现——49 件工具、每件描述 4,096 字符、三个入参的 schema（脚本 `assets/mcp-tool-budget.mjs`，可复跑）。
+  工具定义按 `{name, description, input_schema}` 序列化后的总量：**eager 215,992 字符
+  （UTF-8 618,626 字节），deferred 1,186 字符（1,380 字节）**，即一台服务器从 21.6 万字符降到
+  1.2 千字符；描述本身 4,108 → 671 字符（49 行名字索引 + 一句用法）。design §五「工具定义
+  ≤ 5 万字符」这一项在 Notion 那一格上已经满足，其余四项待 7.1 重跑。
+
+## 已知口子
+
+- **独立评审留下的后续项**（2026-10-15）：各包的内部词词表是同一张表的多份拷贝且内容不完全一致
+  （唯一事实源 `tools/eslint-plugin-topos/internal-jargon-patterns.cjs` 只被矩阵用例引用），应加一条
+  「各包词表 ⊆ 事实源」的一致性用例；`guard.ts` 的 `READ_ONLY_ADVICE` 与 41 节、`store/spill.ts` 的
+  `TRUNCATION_MARKER` 与 `spillNoteOf` 仍各说一遍；子运行压掉 `plugin.topos_plugin_subagent` 后配置
+  口袋里仍留着 `SUBAGENT_CONFIG_KEY`（白名单含 `subagent_*` 的专家会有工具无说明）；
+  「只读运行下 `artifact_publish` 成功」没有用例钉；`team-dispatch-prompt.test.ts` 仍有几处文案断言。
+- **团长派出的子代理子运行会继承团队标志与团队配置键**（`child.ts` 的 `...base` 带着
+  `teamLeader` 与 `TEAM_CONFIG_KEY`），于是 68 节会渲染给一个不是团长的子运行。子代理包不能
+  依赖团队包（依赖方向是 team → subagent），要修得在团队侧把派生运行的标志压掉，或在 core
+  给派生运行一个「只保留自己声明的标志」的口子。装配矩阵没建模这一格。
+- **装配矩阵是静态建模**：`child.ts` / `member.ts` 的标志覆盖规则抄在用例里，改了那两处
+  代码要同步改矩阵；真装配版（每格一套会话状态 + 各插件 dist）没做。
+- **成员的工作项节只在白名单覆盖整套 `work_*` 时渲染**：节的粒度是插件级，部分白名单
+  下节里仍会点到成员没有的工具，所以宁可不渲染；部分白名单的成员只靠工具描述。
+
+- **顺带发现、本轮不修的代码缺口**（各自另起 change）：`automation_update` 传
+  `workspaceId: null` 可清空必填项；`team_create` 不查重直接覆写；流程 `[专家]` 步骤没有
+  执行体；需审批项可从 `pending` 直达 `done`；`approvalNeededFor` 零调用者。
+- **PPTX → PNG 渲染工具没做**：`office-preview.ts` 的转换器在产线上无人传入 `convert`，
+  LibreOffice 的探测与分发是前提。
+- **`web_search` 的 DeepSeek 服务商是「模型替你搜」**：有费用与约 7 秒时延。接结构化
+  搜索 API 是后续工作，服务商接口已为此预留。
+- **`web_search` 界面卡片没做**：首轮走通用工具结果渲染。
+- **MCP 延迟加载的入口工具本身也占工具表**：服务器很多时仍有体量；按服务器分组折叠是
+  后续工作。
+- **白名单别名把「一件工具」放宽成「整台服务器」**：专家只写 `mcp__notes__search`，拿到的是
+  入口 `mcp_notes`，而入口的 `call` 能调该服务器的全部工具。这是 design §2.3 接受的裁决
+  （否则专家手里一件 MCP 工具都没有），但要登记。收窄方向：`expertScoped` 把命中的别名交给
+  入口，入口按命中集合裁掉索引与 `call`（`Tool` 需要一个「按白名单实例化」的口子，今天没有）。

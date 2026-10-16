@@ -342,6 +342,50 @@ describe('MCP 服务器更新', () => {
   });
 });
 
+describe('MCP 工具加载方式', () => {
+  it('草稿不带这一格时保留已存值；只改这一格不算连接变更，服务器不被停用', () => {
+    const current = {
+      version: 1 as const,
+      servers: [{ ...httpServer('remote', true), toolLoading: 'eager' as const }],
+    };
+    const draft = {
+      id: 'remote',
+      name: 'remote',
+      toolApproval: 'ask' as const,
+      transport: 'streamable-http' as const,
+    };
+
+    const kept = upsertMcpServer(current, draft);
+    expect(kept.servers[0]).toMatchObject({ toolLoading: 'eager', enabled: true });
+
+    const switched = upsertMcpServer(current, { ...draft, toolLoading: 'deferred' });
+    expect(switched.servers[0]).toMatchObject({ toolLoading: 'deferred', enabled: true });
+
+    const fresh = upsertMcpServer(
+      { version: 1, servers: [] },
+      { ...draft, url: 'https://localhost/fresh' },
+    );
+    expect(fresh.servers[0]).not.toHaveProperty('toolLoading');
+  });
+
+  it('切换传输时也保留工具加载方式', () => {
+    const current = {
+      version: 1 as const,
+      servers: [{ ...httpServer('remote', true), toolLoading: 'eager' as const }],
+    };
+
+    const switched = upsertMcpServer(current, {
+      id: 'remote',
+      name: 'remote',
+      toolApproval: 'ask',
+      transport: 'stdio',
+      command: 'node',
+    });
+
+    expect(switched.servers[0]).toMatchObject({ transport: 'stdio', toolLoading: 'eager' });
+  });
+});
+
 function httpServer(id: string, enabled: boolean) {
   return {
     id,

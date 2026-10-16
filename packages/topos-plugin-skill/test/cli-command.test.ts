@@ -13,6 +13,17 @@ describe('技能命令参数', () => {
     });
   });
 
+  it('停用与启用各带一个技能名，缺名或多余参数被拒绝', () => {
+    expect(parseSkillCommand(['disable', 'review'])).toEqual({
+      input: { action: 'disable', name: 'review' },
+    });
+    expect(parseSkillCommand(['enable', 'review'])).toEqual({
+      input: { action: 'enable', name: 'review' },
+    });
+    expect(parseSkillCommand(['disable'])).toHaveProperty('error');
+    expect(parseSkillCommand(['enable', 'a', 'b'])).toHaveProperty('error');
+  });
+
   it('缺动作、缺参数与多余参数均由插件拒绝', () => {
     expect(parseSkillCommand([])).toHaveProperty('error');
     expect(parseSkillCommand(['remove'])).toHaveProperty('error');

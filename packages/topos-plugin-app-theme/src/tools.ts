@@ -171,16 +171,21 @@ function listTool(config: AppThemeConfig): Tool {
   };
 }
 
+/** 这次要改的几项，人话写法；问句与回执共用，两边说的是同一份清单。 */
+function applyParts(id: string | undefined, scheme: string | undefined): string {
+  return [
+    ...(id === undefined ? [] : [`主题换成「${id}」`]),
+    ...(scheme === undefined ? [] : [`明暗换成 ${scheme === 'dark' ? '深色' : '浅色'}`]),
+  ].join('，');
+}
+
 /**
  * 换主题这一问。**问得足够具体**：一句「要换个主题吗」让用户没法判断该不该点头，
  * 而这一刻他看得见的还是旧主题——点头之后屏幕会整个变样。
+ * 措辞按 `rules/user-facing-copy.md`：不自称 agent。
  */
 function applyPrompt(id: string | undefined, scheme: string | undefined): string {
-  const parts = [
-    ...(id === undefined ? [] : [`主题换成「${id}」`]),
-    ...(scheme === undefined ? [] : [`明暗换成 ${scheme === 'dark' ? '深色' : '浅色'}`]),
-  ];
-  return `agent 想改这个客户端的外观：${parts.join('，')}。同意之后界面会当场变样。`;
+  return `将更改外观：${applyParts(id, scheme)}。确认后界面立即变化。`;
 }
 
 function applyTool(config: AppThemeConfig): Tool {
@@ -246,7 +251,7 @@ async function applyTheme(
     ...(scheme === undefined ? {} : { scheme: scheme as 'light' | 'dark' }),
   });
   config.onApplied();
-  return { ok: true, output: `外观已切换：${applyPrompt(id, scheme)} 界面已经变了。` };
+  return { ok: true, output: `已生效：${applyParts(id, scheme)}。` };
 }
 
 /** 造出四件工具。**顺序固定**：列 → 存 → 换 → 排版。 */

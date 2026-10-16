@@ -105,8 +105,7 @@ async function publishArtifact(core: LibraryCore, input: PublishArtifactInput): 
   if (input.supersedes !== undefined && (await core.entry(input.supersedes)) === undefined) {
     throw new ArtifactError(
       'SUPERSEDES_NOT_FOUND',
-      `声明取代的产物 ${input.supersedes} 不在本工作区的资料库中。` +
-        '取代关系是显式声明的，指向一个不存在的标识只会留下一条断掉的链。',
+      `声明取代的产物 ${input.supersedes} 不在本工作区的资料库中。请用 artifact_search 核对标识。`,
     );
   }
   const artifact = await snapshotArtifact(

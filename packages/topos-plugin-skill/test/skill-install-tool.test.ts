@@ -372,3 +372,25 @@ describe('工具的身份', () => {
     expect(tool.name).toBe(SKILL_INSTALL_TOOL_NAME);
   });
 });
+
+/**
+ * **同名已存在时，回执给的出路必须是模型真有的。** 本工具没有覆盖参数
+ * （`force: false` 写死），从前那句「要换成这一份得显式覆盖」指向一条不存在的路
+ * （审查记录 §5.2）。判据取结构：失败结局，且正文点到 `as` 这个它真能改的入参。
+ */
+describe('同名技能已存在', () => {
+  it('失败，并指向 as 这个真实入参，而不是不存在的覆盖开关', async () => {
+    const root = home();
+    const skillsDir = skillsDirOf(root);
+    mkdirSync(path.join(skillsDir, 'dup'), { recursive: true });
+    const user = scriptedUser('answered', SKILL_INSTALL_CHOICES.yes);
+    const tool = createSkillInstallTool({ ask: user.ask, skillsDir });
+
+    const result = await run(tool, { source: sourceDir(root, 'dup') });
+
+    expect(result.ok).toBe(false);
+    expect(result.output).toContain('as');
+    expect(result.output).not.toContain('--force');
+    expect(existsSync(path.join(skillsDir, 'dup', 'SKILL.md'))).toBe(false);
+  });
+});

@@ -8,6 +8,8 @@ import {
   type TransportRequest,
 } from '@topos/core';
 
+import { mcpGatewayToolName } from '@topos/plugin-mcp';
+
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
 import { writeSessionSummon } from '@/session-summon.js';
@@ -169,7 +171,11 @@ describe('插件运行准备接入真实队列', () => {
         ).toBe(true);
         await expect.poll(() => requests.length, { timeout: 15_000 }).toBe(2);
         await expect.poll(() => host.sessions.require('setup').phase).toBe('idle');
-        expect(requests[1]?.tools?.some((tool) => tool.name === 'mcp__search__lookup')).toBe(true);
+        // 服务器缺省按需加载：工具表里是入口工具 `mcp_search`，不是 `mcp__search__lookup`。
+        expect(requests[1]?.tools?.some((tool) => tool.name === mcpGatewayToolName('search'))).toBe(
+          true,
+        );
+        expect(requests[1]?.tools?.some((tool) => tool.name === 'mcp__search__lookup')).toBe(false);
         expect(JSON.stringify(requests[1])).toContain('执行原始任务');
         expect(
           host.sessions

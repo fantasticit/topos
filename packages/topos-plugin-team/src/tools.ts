@@ -37,30 +37,36 @@ export interface TeamToolsOptions {
 
 const WRITE_SCHEMA: ToolInputSchema = {
   properties: {
-    content: { description: '你的结论。**是结论不是过程**——别人只看得到这一段。', type: 'string' },
-    topic: { description: '主题。别人按它取，不必读整块黑板。', type: 'string' },
+    content: { description: '要写上黑板的正文：结论或前提，不写过程。', type: 'string' },
+    topic: { description: '主题。读的人按它取。', type: 'string' },
   },
   required: ['topic', 'content'],
   type: 'object',
 };
 
 /**
- * **`by` 与 `limit` 那两句「不会标成已读」不是客套，是这个工具说明的必要部分。**
+ * `blackboard_write` 的说明**按读者分两份**。
  *
- * 窄读不推进游标是有意的（`blackboard-cursor.ts` 的 `coversUnread`：没交到读者手上的
- * 一条都不许划成已读）。但从前没有任何一处把这件事告诉模型，而工具说明又正面推荐
- * 这两个参数——**模型越照着做，未读越不回落**。说明与行为对不上时，改说明比改行为便宜。
+ * 同一段话从前发给团长与成员：「成员之间不直接对话，想让别人干活要向团长报告」——
+ * 对团长是自指，对成员则与 `69-team-member.md`「不要自行写回黑板」打架（成员的最终
+ * 结论由运行时写上黑板，`member.ts` 的 `postToBoard`）。身份是装配点注入的事实
+ * （`TeamToolsOptions.actor`），说明就按它出。
+ */
+const WRITE_DESCRIPTION: Readonly<Record<TeamActor['role'], string>> = {
+  leader: '把全团要共享的前提写上黑板，成员按主题读取。黑板不触发派发，派发用 work_create。',
+  member: '补充一条需要全团看到的信息。你的最终结论由运行时写上黑板，不要用它重复提交。',
+};
+
+/**
+ * 窄读（带 `by` / `limit`）不推进已读游标是有意的（`blackboard-cursor.ts` 的
+ * `coversUnread`：没交到读者手上的一条都不许划成已读）。**已读是界面那一侧的记账**，
+ * 模型不必知道它——从前描述与两个参数各说了一遍「不会标成已读」，三处讲的是同一件
+ * 模型管不着的事。模型要知道的只有一条规则：取某条工作项的结论时只给 `topic`。
  */
 const READ_SCHEMA: ToolInputSchema = {
   properties: {
-    by: {
-      description: '只看某个成员写的。这样读不会把结论标成已读：同主题里别人写的没交给你。',
-      type: 'string',
-    },
-    limit: {
-      description: '只要最近这么多条。这样读不会把结论标成已读：被截掉的那些没交给你。',
-      type: 'integer',
-    },
+    by: { description: '只看某个成员写的。', type: 'string' },
+    limit: { description: '只要最近这么多条。', type: 'integer' },
     topic: { description: '只看这个主题。', type: 'string' },
   },
   type: 'object',
@@ -137,9 +143,7 @@ async function noteOwnPost(options: TeamToolsOptions, posted: PostedEntry): Prom
 
 function writeTool(options: TeamToolsOptions): Tool {
   return {
-    description:
-      '把一条结论写上黑板，供同团其他成员读取。**这是你与别人交换信息的唯一通道**：' +
-      '成员之间不直接对话，想让别人干活要向团长报告。',
+    description: WRITE_DESCRIPTION[options.actor.role],
     inputSchema: WRITE_SCHEMA,
     kind: 'write',
     name: 'blackboard_write',
@@ -205,10 +209,7 @@ async function advance(
 function readTool(options: TeamToolsOptions): Tool {
   return {
     description:
-      '读黑板上的结论。可按主题筛——整块读回来会把你的上下文吃光。' +
-      '**只有不带 `by`、不带 `limit` 的读取才会把读到的主题标成已读**：那两种筛法交给你的' +
-      '只是同一主题里的一个子集，其余几条你看没看过无从判断，因此一条都不标。' +
-      '要让某个主题的未读清零，就按 `topic` 读它，别带这两个参数。',
+      '读黑板上的结论，可按 topic 筛。取某条工作项的结论时只给 topic，不要带 by / limit。',
     inputSchema: READ_SCHEMA,
     kind: 'read',
     name: 'blackboard_read',

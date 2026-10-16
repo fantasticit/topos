@@ -44,8 +44,14 @@ interface WireToolCall {
   readonly function: { readonly name: string; readonly arguments: string };
 }
 
-/** 工具失败必须在正文里看得出来：只回正文，模型会把一次失败当成正常结果继续往下走。 */
-const ERROR_PREFIX = '[工具执行失败] ';
+/**
+ * 工具失败必须在正文里看得出来：只回正文，模型会把一次失败当成正常结果继续往下走。
+ *
+ * 措辞是「调用未成功」不是「执行失败」：这个前缀拼在**所有**失败结果之前，包括正文
+ * 写着「未执行」「无法确认」的那些，而 `22-errors.md` 把「执行了但失败」与「从未执行」
+ * 分成两类——前缀说「执行失败」会与正文自相矛盾。
+ */
+const ERROR_PREFIX = '[工具调用未成功] ';
 
 function toolCallOf(block: Extract<ModelContentBlock, { kind: 'tool_use' }>): WireToolCall {
   return {

@@ -53,6 +53,11 @@ export function mcpToolIntegration(
      * 重复注册不再需要这里防：每个槽本来就只贡献一次，真的重名由
      * `assertUniqueToolNames` 当场拦下。诊断那一侧靠 `reported` 去重，不靠这个闩。
      */
+    /*
+     * `knownToolNames()` 给的是白名单能点到的名字（含各工具声明的别名），比工具表宽。
+     * 这里只拿它当「已占用」集合查冲突：多出来的别名只会让冲突判定更严——一台服务器的
+     * 工具名撞上别人的别名就隔离——不会让一个真实重名漏过去，所以不另取真名集合。
+     */
     const selection = runtime.selectTools(knownToolNames());
     runtime.isolateServers(selection.isolatedServerIds, selection.diagnostics);
     report(selection.diagnostics);

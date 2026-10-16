@@ -104,6 +104,22 @@ describe('mcp 参数解析', () => {
     });
   });
 
+  it('--tool-loading 只接受 eager 或 deferred，省略时不出现在参数里', () => {
+    expect(
+      parseArgs(['mcp', 'add', 'local', '--command', 'node', '--tool-loading', 'eager']),
+    ).toMatchObject({ server: { id: 'local', toolLoading: 'eager' } });
+    expect(parseArgs(['mcp', 'update', 'local', '--tool-loading', 'deferred'])).toMatchObject({
+      server: { id: 'local', toolLoading: 'deferred' },
+    });
+    const omitted = parseArgs(['mcp', 'add', 'local', '--command', 'node']);
+    expect(
+      omitted.kind === 'mcp' && omitted.action === 'add' ? omitted.server : {},
+    ).not.toHaveProperty('toolLoading');
+    expect(parseArgs(['mcp', 'update', 'local', '--tool-loading', 'lazy']).kind).toBe(
+      'usage-error',
+    );
+  });
+
   it('更新允许沿用既有传输，并能显式撤销明文 HTTP 授权', () => {
     expect(parseArgs(['mcp', 'update', 'remote', '--no-allow-insecure-http'])).toMatchObject({
       kind: 'mcp',

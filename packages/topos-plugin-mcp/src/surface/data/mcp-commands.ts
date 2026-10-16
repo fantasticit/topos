@@ -122,6 +122,9 @@ function commonOf(value: Record<string, unknown>): McpServerBase {
     name: value.name,
     enabled: value.enabled,
     toolApproval: value.toolApproval,
+    ...(value.toolLoading === 'eager' || value.toolLoading === 'deferred'
+      ? { toolLoading: value.toolLoading }
+      : {}),
     ...(typeof value.connectTimeoutMs === 'number'
       ? { connectTimeoutMs: value.connectTimeoutMs }
       : {}),

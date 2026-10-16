@@ -67,7 +67,7 @@ const SCHEMA: ToolInputSchema = {
       },
     },
     multiple: { type: 'boolean', description: '允许同时选择多个选项时为 true；缺省为单选。' },
-    multiline: { type: 'boolean' },
+    multiline: { type: 'boolean', description: '需要用户输入多行自由文本时为 true。' },
     defaultValue: {
       type: 'string',
       description:
@@ -167,7 +167,7 @@ function decisionRule(request: InputRequest): string {
     '停下来，不要执行；也不要在几个候选里挑一个看起来最合理的替用户决定。' +
     '直接向用户讲清楚三件事——歧义或风险在哪、你还缺哪一条信息、拿到之后你打算怎么做。\n' +
     `- 如果下一步是**可逆或低风险**的：${proceed}` +
-    '不要为这件事再问一遍，这条通道现在给不出回答。'
+    '不要为这件事再问一遍。'
   );
 }
 
@@ -267,9 +267,7 @@ export function createAskUserTool(options: AskToolOptions & { ask: InputResponde
     description:
       '向用户提一个问题并等待回答。只在缺少必要信息且无法从工作区里查到时使用。' +
       '存在明确候选时优先提供 choices；多项可同时成立时设置 multiple，尽量让用户选择而不是输入。' +
-      '没拿到回答时你会收到一条明确的提示，届时：可逆或低风险的选择自行按合理默认继续' +
-      '并在答复里说明，不要反复追问；不可逆的动作（删除、覆盖、对外发送）停下来，' +
-      '向用户说清楚还缺什么，不要替他挑一个。',
+      '没拿到回答时，工具结果会给出原因与下一步规则。',
     inputSchema: SCHEMA,
 
     async execute(input: unknown): Promise<ToolResult> {
