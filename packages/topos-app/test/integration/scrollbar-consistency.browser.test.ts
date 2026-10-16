@@ -17,7 +17,8 @@ it('仅主对话显示滚动条，其他区域隐藏滑块但两个方向仍可�
     resolve: { alias: { ...TEST_ALIAS } },
     server: { host: '127.0.0.1', port: 0 },
     // 默认会扫描根下全部 html 入口。夹具自己只 import 样式，没有依赖要预构建；放任扫描，
-    // 其他页面的依赖会在测试进行中触发「重新优化 → 整页重载」，焦点与滚动位置随之清零。
+    // 疑似（未证实）：其他页面的依赖在测试进行中触发「重新优化 → 整页重载」，焦点与滚动位置随之清零；
+    // 冷启动时与失败同时出现过 Re-optimizing dependencies 日志，只扫本夹具以排除这一干扰。
     optimizeDeps: { entries: ['test/scrollbar-consistency.html'] },
   });
   await server.listen();
