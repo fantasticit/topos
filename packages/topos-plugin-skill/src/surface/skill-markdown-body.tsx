@@ -1,8 +1,22 @@
 import type { ReactNode } from 'react';
-import { Streamdown } from 'streamdown';
+import { defaultRehypePlugins, Streamdown, type StreamdownProps } from 'streamdown';
 import { MarkdownLink } from '@topos/ui/shared/ui/MentionText.js';
 
 const COMPONENTS = { a: MarkdownLink };
+
+/**
+ * 技能正文里常有指向包内其他文件的相对链接（`svg/page.md`）。它们在这里没有可跳转的目标，
+ * 渲染器默认的处理是把链接换成一个尾随「[blocked]」的标记，那是内部标记，不该露给用户。
+ * 改成 `text-only`：保留链接文字、去掉标记，被拦截的链接仍然不可跳转，放行范围一点没动。
+ */
+const [harden, hardenOptions] = defaultRehypePlugins['harden'] as [
+  unknown,
+  Record<string, unknown>,
+];
+const REHYPE_PLUGINS = Object.values({
+  ...defaultRehypePlugins,
+  harden: [harden, { ...hardenOptions, linkBlockPolicy: 'text-only' }],
+}) as NonNullable<StreamdownProps['rehypePlugins']>;
 
 /**
  * 技能说明是已经落盘的静态文档，不需要转录专用的流式分段、Shiki 或 Mermaid。
@@ -17,6 +31,7 @@ export function SkillMarkdownBody(props: { readonly text: string }): ReactNode {
       controls={false}
       lineNumbers={false}
       components={COMPONENTS}
+      rehypePlugins={REHYPE_PLUGINS}
     >
       {props.text}
     </Streamdown>
