@@ -250,3 +250,4 @@ export {
   type PluginEnablementInput,
   type PluginEnablementState,
 } from './plugin-enablement.js';
+export { aggregateDeclaredInternals, type DeclaredInternals } from './declared-internals.js';
