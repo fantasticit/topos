@@ -20,7 +20,6 @@ import {
   type SessionContext,
 } from '@topos/core';
 import type { InputResponder, PermissionResponder } from '@topos/core';
-import { defaultWritableRootsFor } from '@topos/core/deploy';
 import {
   createPluginExtensionSlotAccess,
   type ActivePluginRunContributions,
@@ -190,18 +189,11 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         events: channel.emit,
         deploymentMode: options.sandboxMode,
         /*
-         * **整个用户主目录进可写集合**，与桌面宿主同一条决定（理由写在
-         * `topos-host/src/run-driver.ts` 的 `runtimeAccessOf` 上）：只给工作区与
-         * 临时区的话，`npm install` / pip / cargo 全部撞 `EPERM`，而那是最普通的
-         * 开发任务。`.topos` 那几个落点由 `createToolSuite` 无条件挖成禁区，
-         * 主目录之外仍在边界外——两个宿主在这件事上必须一致，不一致的那半边
-         * 会长出"命令行里跑得通、桌面上跑不通"。判断因此在 `@topos/core/deploy`，
-         * 这里只是读结论（Windows 上它如实返回空，见那边的理由）。
+         * **额外可写根按档位交**，与桌面宿主同一份物化（`ensureRunWritableRoots`）：只读档
+         * 只有运行时声明的落点，主目录只进可写档（`npm install` / pip / cargo 的缓存）。
+         * 选哪一档由 core 在解析出最终模式之后定，这里不猜。
          */
-        extraWritableRoots: defaultWritableRootsFor({
-          platform: process.platform,
-          homedir: options.session.workspace.process.homedir,
-        }),
+        extraWritableRootsByMode: materialized.writableRootsByMode,
         requiredEnforcement: options.requiredEnforcement,
         approvalPolicy: createCliApprovalPolicy(options.session, options.unattended ?? false),
         permission: responders.permission,

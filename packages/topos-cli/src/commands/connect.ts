@@ -87,6 +87,8 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
         : endpointTransport(config.endpoint, config.fillUsage));
     const runtime = openProcess({
       home: resolveHome(spec.env, bootstrap),
+      // 注入的主目录同时是进程上下文的主目录：可写根按它算，只给引导文件会让两者分叉。
+      ...(bootstrap.homedir === undefined ? {} : { homedir: bootstrap.homedir }),
       env: spec.env,
       ...(transport === undefined ? {} : { modelTransport: transport }),
     });
