@@ -98,6 +98,9 @@ const APP_FRAMEWORK_BLACKLIST = [
 const RUNTIME_ALLOWLIST = [
   '@topos/core',
   '@topos/doctor',
+  // 文档渲染共享库（与 `@topos/doctor` 同类：自己不具体化任何接缝）。组合根要具体化一个
+  // 渲染器交给插件平台资源，格式知识因此留在那个包里、不进本包源码树。
+  '@topos/document-render',
   // 随仓预制的专家与专家团：资产 + 一个读取函数，**是依赖不是插件**（它一行运行时
   // 代码都不注册）。漏声明的现象是「专家清单里少了 27 个人」，而没有一处会报错。
   '@topos/experts',

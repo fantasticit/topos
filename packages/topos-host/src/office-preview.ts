@@ -73,7 +73,7 @@ export function createLibreOfficePreviewProvider(
 
   async function generate(input: PreviewInput): Promise<FilePreview> {
     if (convert === undefined) {
-      throw new Error('当前宿主未配置受限的 Office 预览转换器，请在系统应用中打开此文件。');
+      throw new Error('此 Office 文件暂时无法在此预览。请将它下载到本地，用相应的应用打开。');
     }
     const key = `libreoffice-pdf@1:${input.digest}`;
     const existing = cache.get(key);

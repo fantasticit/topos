@@ -53,6 +53,8 @@ export default defineConfig({
       '@topos/doctor/node': path.resolve(__dirname, '../topos-doctor/src/node/index.ts'),
       '@topos/doctor': path.resolve(__dirname, '../topos-doctor/src/index.ts'),
       // 随仓预制的专家包：资产 + 一个读取函数，同样指到 src（理由与上面一条同）。
+      // 文档渲染共享库：两个组合根共用，指到 src。
+      '@topos/document-render': path.resolve(__dirname, '../topos-document-render/src/index.ts'),
       '@topos/experts': path.resolve(__dirname, '../topos-experts/src/index.ts'),
       // 插件同理。
       // 通用贡献物化是 CLI 的生产 Wire；测试不得悄悄读取过期 dist。

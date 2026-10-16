@@ -82,6 +82,7 @@ import {
 } from './types.js';
 import { createWriteLockMap } from './write-lock.js';
 import { createHostProcessContext } from './host-process.js';
+import type { DocumentRenderer } from '@topos/document-render';
 import {
   hideWorkspaceListing,
   listVisibleSessions,
@@ -120,6 +121,8 @@ export class ToposHost {
   readonly processSupervisor: ProcessSupervisor | undefined;
   readonly userId: string;
   readonly process: ProcessContext;
+  /** 本进程唯一的文档渲染器：Office 预览与插件平台资源共用这一个实例。 */
+  readonly documentRender: DocumentRenderer | undefined;
   readonly sessions = createSessionTable();
   readonly requests = createRequestHub();
   readonly writeLocks = createWriteLockMap();
@@ -177,7 +180,9 @@ export class ToposHost {
   constructor(options: HostOptions) {
     this.processSupervisor = options.processSupervisor;
     this.userId = options.userId ?? DEFAULT_USER_ID;
-    this.process = createHostProcessContext(options);
+    const hostProcess = createHostProcessContext(options);
+    this.process = hostProcess.context;
+    this.documentRender = hostProcess.documentRender;
     this.security = createHostSecurity(this.process, this.userId);
     this.runBudget = createRunBudget(options.maxConcurrentRuns ?? DEFAULT_MAX_CONCURRENT_RUNS);
     this.subprocessBudget = createSubprocessBudget(

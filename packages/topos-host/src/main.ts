@@ -1,3 +1,4 @@
+import { createProcessDocumentRenderer } from '@topos/document-render';
 import { stopAfterStartup } from './process-shutdown.js';
 import path, { resolve } from 'node:path';
 
@@ -255,7 +256,10 @@ export function watchShutdownLine(input: NodeJS.ReadableStream, onShutdown: () =
  *
  * 抽成转出的函数是为了让"这条线真的接上了"测得出来——`startFromArgv` 会真的去开端口。
  */
-export type DesktopHostOptions = Pick<HostOptions, 'officePreview' | 'pluginContributions'> & {
+export type DesktopHostOptions = Pick<
+  HostOptions,
+  'officePreview' | 'documentRender' | 'pluginContributions'
+> & {
   readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[];
   readonly pluginActivationControl?: Pick<PluginRuntimeHost, 'setEnabledPluginIds'>;
   readonly processPolicy?: HostProcessPolicyOptions | undefined;
@@ -269,6 +273,7 @@ export function createDesktopHost(
     home: target.home,
     userId: target.userId,
     ...(options.officePreview === undefined ? {} : { officePreview: options.officePreview }),
+    ...(options.documentRender === undefined ? {} : { documentRender: options.documentRender }),
     ...(options.pluginContributions === undefined
       ? {}
       : { pluginContributions: options.pluginContributions }),
@@ -328,14 +333,39 @@ export interface DaemonOptions {
    * 两条各注一个，用例就得同时盯两处，而其中一处漏了不会有任何一处报错。
    */
   readonly stderr?: StderrLike | undefined;
-  /** 显式受限的 Office 预览转换器；不给即不启用 Office 派生预览。 */
+  /** 显式的 Office 预览转换器；给了就压过文档渲染器那一份（用例与嵌入宿主用）。 */
   readonly officePreview?: HostOptions['officePreview'];
+  /**
+   * 文档渲染器工厂。不给就用产线那一份（探测本机 LibreOffice、受限转换）；
+   * **这是产线唯一具体化它的地方**——壳拉起的就是 `startFromArgv` → 这里。
+   */
+  readonly documentRender?: HostOptions['documentRender'];
   /** 独立的 bundled plugin-catalog 根；不给即只发现用户安装目录。 */
   readonly pluginCatalogRoot?: string | undefined;
   /** 已由嵌入方验证的目录快照；测试与嵌入宿主可替代文件系统发现结果。 */
   readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[] | undefined;
   /** 测试或嵌入宿主可覆盖；生产缺省使用 desktop local-host 只读 ceiling。 */
   readonly processPolicy?: HostProcessPolicyOptions | undefined;
+}
+
+/**
+ * 产线的文档渲染器工厂：从宿主进程上下文取执行、沙箱与配置存储，具体化一个渲染器。
+ * 只在 `status()` 第一次被问到时才探测，建宿主这一步不起任何进程。
+ */
+export function productionDocumentRender(
+  env: Readonly<Record<string, string | undefined>>,
+): NonNullable<HostOptions['documentRender']> {
+  return (context) =>
+    createProcessDocumentRenderer(
+      {
+        home: context.home,
+        homedir: context.homedir,
+        docs: context.docs,
+        runner: context.runner,
+        sandbox: context.sandbox,
+      },
+      { env },
+    );
 }
 
 export interface DaemonHandle {
@@ -452,6 +482,8 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     });
     const host = createDesktopHost(target, {
       ...(options.officePreview === undefined ? {} : { officePreview: options.officePreview }),
+      documentRender:
+        options.documentRender ?? productionDocumentRender(options.env ?? process.env),
       pluginContributions: plugins.registry,
       pluginCatalog: options.pluginCatalog ?? plugins.catalog,
       pluginActivationControl: plugins,

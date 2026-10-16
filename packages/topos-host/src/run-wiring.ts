@@ -46,6 +46,7 @@ import {
   materializePluginModelBindingSlots,
   materializePluginRunContributions,
   materializePluginRunPlatformNeeds,
+  pluginRunNeedsDocumentRender,
   type PluginContributionGenerationSnapshot,
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
@@ -399,6 +400,14 @@ async function pluginWiringOf(
       experts: facts.experts,
       expertPackages: facts.expertPackages,
       delegatedWritableRootsByMode: facts.derivedWritableRoots,
+      /*
+       * 文档渲染平台资源：只在最终启用的插件里有人申请时才放进来（平台不认识是谁要），
+       * 交的是宿主唯一那一个渲染器——与 Office 预览用的是同一个实例。
+       */
+      ...(input.host.documentRender !== undefined &&
+      pluginRunNeedsDocumentRender(contributions, facts.enabledPluginIds)
+        ? { documentRender: input.host.documentRender }
+        : {}),
       sessionId: input.sessionId,
       environment: input.env,
       summon: runSummonOf(input, facts.summon),

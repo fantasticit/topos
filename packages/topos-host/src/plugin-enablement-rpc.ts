@@ -20,6 +20,7 @@ import {
   type ModelProfileDoc,
 } from '@topos/core';
 import type { ToposPluginManifest } from '@topos/plugin-contract';
+import type { PluginRunContribution } from '@topos/plugin-node-api';
 import type { PluginEnablementState, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 
 import { readDisabledCapabilities, writeDisabledCapabilities } from './capability-state.js';
@@ -82,17 +83,52 @@ function needsConfigTextOf(models: readonly PluginModelBinding[]): string | unde
   return `尚未指定${names}，相应功能不会出现。请在本卡片中选择一个模型档案；若没有可选项，请先在「设置 → 模型」中添加。`;
 }
 
-/** 一行启用栏：判据结论 + 清单的生效时机 + 模型槽与「还差一件配置」。纯函数。 */
+/** 宿主没有具体化文档渲染器时，申请了它的插件卡片上说的那句话。 */
+const DOCUMENT_RENDER_ABSENT = '当前应用未提供文档渲染组件，相应功能不会出现。';
+
+/**
+ * 运行贡献声明了 `platformNeeds.documentRender` 的插件 id。
+ *
+ * **宿主不认识是哪个插件**：判据只看通用的平台资源声明，与 run-wiring 交资源用的是同一个判据。
+ */
+function documentRenderOwnersOf(host: ToposHost): ReadonlySet<string> {
+  return new Set(
+    (host.pluginContributions?.list('run') ?? [])
+      .filter(
+        (record) =>
+          (record.value as PluginRunContribution | undefined)?.platformNeeds?.documentRender ===
+          true,
+      )
+      .map((record) => record.plugin.id),
+  );
+}
+
+/** 平台资源缺什么：可用答 `undefined`，否则答渲染器自己给的那句面向用户的话。 */
+async function documentRenderGapOf(host: ToposHost): Promise<string | undefined> {
+  if (host.documentRender === undefined) {
+    return DOCUMENT_RENDER_ABSENT;
+  }
+  const status = await host.documentRender.status();
+  return status.available ? undefined : status.message;
+}
+
+/**
+ * 一行启用栏：判据结论 + 清单的生效时机 + 模型槽与「还差一件配置」。纯函数。
+ *
+ * `platformGap` 是这个插件申请的平台资源当前缺什么（一句面向用户的话）；模型槽没配齐时
+ * 先说模型那一句——两件都缺时用户先补哪一件都行，但卡片上只有一行，不叠两句。
+ */
 export function pluginEnablementRowOf(
   manifest: ToposPluginManifest,
   state: PluginEnablementState,
   availableBindings: Readonly<Record<string, string>>,
+  platformGap?: string,
 ): PluginEnablementRow {
   const { capability } = manifest;
   const models = modelSlotsOfManifest(manifest).map((slot) =>
     Object.freeze({ ...slot, profileId: availableBindings[slot.key] ?? null }),
   );
-  const needsConfig = state.enabled ? needsConfigTextOf(models) : undefined;
+  const needsConfig = state.enabled ? (needsConfigTextOf(models) ?? platformGap) : undefined;
   return Object.freeze({
     enabled: state.enabled,
     selfEnabled: state.selfEnabled,
@@ -117,6 +153,9 @@ export async function listPluginRows(host: ToposHost): Promise<readonly PluginLi
   ]);
   const bindings = availableBindingsOf(doc);
   const { states } = pluginEnablementFrom(host, disabled);
+  const documentRenderOwners = documentRenderOwnersOf(host);
+  const documentRenderGap =
+    documentRenderOwners.size === 0 ? undefined : await documentRenderGapOf(host);
   const rows = new Map(listPluginCatalog(host).map((row) => [row.id, row]));
   const entries = new Map(pluginCatalogOf(host).map((entry) => [entry.manifest.id, entry]));
   // 按判据的顺序发（依赖优先、同层按能力键）：地基排在依赖它的那几个前面，界面照这个顺序摆。
@@ -129,7 +168,12 @@ export async function listPluginRows(host: ToposHost): Promise<readonly PluginLi
         : [
             Object.freeze({
               ...row,
-              enablement: pluginEnablementRowOf(entry.manifest, state, bindings),
+              enablement: pluginEnablementRowOf(
+                entry.manifest,
+                state,
+                bindings,
+                documentRenderOwners.has(state.pluginId) ? documentRenderGap : undefined,
+              ),
             }),
           ];
     }),

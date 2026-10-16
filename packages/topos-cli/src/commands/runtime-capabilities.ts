@@ -36,10 +36,12 @@ import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 import {
   materializePluginModelBindingSlots,
   materializePluginRunPlatformNeeds,
+  pluginRunNeedsDocumentRender,
   type MaterializedPluginExecutionGeneration,
 } from '@topos/plugin-runtime';
 
 import { ENV_KEYS } from './config.js';
+import { documentRenderOf } from './document-render.js';
 import { workspaceCatalogPromptProjection } from './runtime-scopes.js';
 import { expertSuiteOf } from './expert-suite.js';
 import type { TurnRunOptions } from './runtime-options.js';
@@ -175,6 +177,10 @@ export async function capabilitiesOf(
       experts: experts.source,
       expertPackages: experts.packages,
       delegatedWritableRootsByMode,
+      // 文档渲染平台资源：只在启用的插件里有人申请时交，交的是本进程上下文唯一那一个。
+      ...(pluginRunNeedsDocumentRender(contributions, enabledPluginIds)
+        ? { documentRender: documentRenderOf(workspace.process) }
+        : {}),
     },
     modelPorts.auxiliaryBindings,
   );

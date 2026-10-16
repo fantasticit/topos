@@ -244,6 +244,9 @@ importers:
       '@topos/doctor':
         specifier: workspace:*
         version: link:../topos-doctor
+      '@topos/document-render':
+        specifier: workspace:*
+        version: link:../topos-document-render
       '@topos/experts':
         specifier: workspace:*
         version: link:../topos-experts

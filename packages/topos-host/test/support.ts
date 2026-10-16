@@ -136,6 +136,8 @@ export async function withHost<T>(
     pluginActivationControl?: PluginActivationControl;
     /** 组合根声明式进程策略；测试必须显式安装，缺省仍是拒绝。 */
     processPolicy?: HostProcessPolicyOptions;
+    /** 文档渲染器工厂；不给即宿主没有渲染器（与产线 `startDaemon` 的缺省不同）。 */
+    documentRender?: HostOptions['documentRender'];
   } = {},
 ): Promise<T> {
   const home = await tempHome();
@@ -165,6 +167,7 @@ export async function withHost<T>(
     ...(options.pluginContributions === undefined
       ? {}
       : { pluginContributions: options.pluginContributions }),
+    ...(options.documentRender === undefined ? {} : { documentRender: options.documentRender }),
     deferPluginBackgroundServices: true,
   });
   if (options.processPolicy !== undefined) {

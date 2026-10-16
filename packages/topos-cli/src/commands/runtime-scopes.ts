@@ -26,6 +26,11 @@ import type {
 } from '@topos/core';
 
 import type { ModelEndpointConfig } from './config.js';
+import {
+  attachDocumentRender,
+  productionDocumentRender,
+  type DocumentRenderFactory,
+} from './document-render.js';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 import { catalogPluginPromptsOf, type PromptProjection } from './catalog-plugin-contributions.js';
 import type { CliPluginGeneration } from './plugin-generation.js';
@@ -52,6 +57,8 @@ export interface ProcessOptions {
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   /** 覆盖端点传输层。**测试注入的就是它**，生产走 `endpointTransport`。 */
   readonly modelTransport?: ModelTransport | undefined;
+  /** 文档渲染器工厂。不给就用产线那一份；**测试注入的就是它**。 */
+  readonly documentRender?: DocumentRenderFactory | undefined;
 }
 
 /**
@@ -66,13 +73,16 @@ export interface ProcessOptions {
  * 而依赖白名单只允许终端渲染库。要接就由部署方实现 `PreviewProvider` 传进来。
  */
 export function openProcess(options: ProcessOptions): ProcessContext {
-  return createProcessContext({
+  const context = createProcessContext({
     home: options.home,
     ...(options.homedir === undefined ? {} : { homedir: options.homedir }),
     previewProviders: [createTextExcerptProvider()],
     ...(options.env === undefined ? {} : { env: options.env }),
     ...(options.modelTransport === undefined ? {} : { transport: options.modelTransport }),
   });
+  // 这一个上下文唯一的文档渲染器；只在运行装配里有插件申请时才被问到状态。
+  attachDocumentRender(context, options.documentRender ?? productionDocumentRender(options.env));
+  return context;
 }
 
 /**
