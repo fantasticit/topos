@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { parseToposPluginManifest } from '@topos/plugin-contract';
 import { describe, expect, it } from 'vitest';
 
-import { aggregateDeclaredInternals } from '@/index.js';
+import { aggregateDeclaredInternals, declaredInternalsOfSnapshot } from '@/index.js';
 
 function manifest(id: string, declares: Record<string, unknown>) {
   return parseToposPluginManifest(
@@ -53,6 +53,34 @@ const beta = manifest('@scope/beta', {
   internalTerms: ['shared', 'bb'],
 });
 const silent = manifest('@scope/silent', {});
+
+function snapshotOf(manifests: ReturnType<typeof manifest>[]) {
+  const plugins = manifests.map((m) => ({ id: m.id, version: m.version, generation: 1 }));
+  return {
+    plugins,
+    registry: { manifestOf: (plugin: { id: string }) => manifests.find((m) => m.id === plugin.id) },
+  };
+}
+
+describe('declaredInternalsOfSnapshot', () => {
+  it('只汇总启用集合里的插件', () => {
+    const snapshot = snapshotOf([alpha, beta]);
+    expect(declaredInternalsOfSnapshot(snapshot, new Set([beta.id])).internalTerms).toEqual([
+      'shared',
+      'bb',
+    ]);
+    expect(declaredInternalsOfSnapshot(snapshot, new Set()).internalTerms).toEqual([]);
+  });
+
+  it('没有登记册时不抛，结果为空', () => {
+    expect(
+      declaredInternalsOfSnapshot(
+        { plugins: snapshotOf([alpha]).plugins, registry: undefined },
+        new Set([alpha.id]),
+      ),
+    ).toEqual({ storagePurposes: [], internalTerms: [] });
+  });
+});
 
 describe('aggregateDeclaredInternals', () => {
   it('没有任何插件时两格都是空', () => {

@@ -16,8 +16,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { OVERRIDABLE_SECTION_ORDERS } from '@topos/core';
+import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { ToposHost } from '@/host.js';
+
+import { openWorkspace, provisionModel, withHost } from './support.js';
 
 const homes: string[] = [];
 
@@ -84,5 +88,62 @@ describe('宿主注入的人格节', () => {
     const persona = sections.find((section) => section.id === 'persona');
 
     expect(persona?.order).toBe(OVERRIDABLE_SECTION_ORDERS.persona);
+  });
+});
+
+describe('人设里的内部词来自插件声明', () => {
+  const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+
+  async function systemTextWithoutPlugins(): Promise<string> {
+    const requests: TransportRequest[] = [];
+    const transport: ModelTransport = {
+      id: 'recording',
+      async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+        requests.push(request);
+        yield { type: 'message_start', messageId: 'm1' };
+        yield { type: 'text_delta', text: '好' };
+        yield { type: 'stop', reason: 'end_turn' };
+        yield { type: 'usage', usage: USAGE };
+      },
+    };
+    await withHost(
+      async (host) => {
+        await provisionModel(host);
+        await openWorkspace(host);
+        await host.createSession('s-persona', 'w1');
+        await host.submit('s-persona', '你好', 'workspace-write');
+        await new Promise<void>((resolve) => {
+          const stop = host.onEnvelope((envelope) => {
+            if (envelope.type === 'status' && envelope.phase === 'idle') {
+              stop();
+              resolve();
+            }
+          });
+        });
+      },
+      {
+        transport,
+        pluginCatalog: [],
+        pluginContributions: createPluginContributionRegistry(),
+      },
+    );
+    const system = requests[0]?.messages.find((one) => one.role === 'system');
+    return system === undefined ? '' : JSON.stringify(system);
+  }
+
+  it('人设原文只留变量占位，不含任何插件功能的名字', () => {
+    const raw = fs.readFileSync(
+      path.resolve(import.meta.dirname, '../prompts/05-persona.md'),
+      'utf8',
+    );
+    expect(raw).toContain('{{pluginInternalTerms}}');
+    expect(raw).not.toMatch(/子代理|工作项/u);
+  });
+
+  it('没有任何声明时占位被替换为空：不留占位符，也没有多余顿号', async () => {
+    const system = await systemTextWithoutPlugins();
+    expect(system).not.toContain('pluginInternalTerms');
+    expect(system).not.toContain('（、');
+    expect(system).toContain('内部结构（事件流');
   });
 });

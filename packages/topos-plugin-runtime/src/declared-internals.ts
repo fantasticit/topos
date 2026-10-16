@@ -1,4 +1,5 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
+import type { PluginIdentity } from '@topos/plugin-node-api';
 
 /** 已启用插件声明的内部信息汇总：平台拿它拼提示词，不认识任何具体插件。 */
 export interface DeclaredInternals {
@@ -37,4 +38,25 @@ export function aggregateDeclaredInternals(
     ),
     internalTerms: firstSeen(ordered.flatMap((manifest) => manifest.declares.internalTerms ?? [])),
   });
+}
+
+/** 一次装配快照里取 manifest 所需的最小形状；`PluginContributionGenerationSnapshot` 满足它。 */
+export interface DeclaredInternalsSource {
+  readonly plugins: readonly PluginIdentity[];
+  readonly registry:
+    { manifestOf(plugin: PluginIdentity): ToposPluginManifest | undefined } | undefined;
+}
+
+/**
+ * 从装配快照里取**已启用**插件的 manifest 再汇总。「已启用」用调用方已有的那一份集合
+ * （宿主的 `enabledPluginIds`），不另算第二份；不在集合里的、或快照里没有 manifest 的一律不计。
+ */
+export function declaredInternalsOfSnapshot(
+  source: DeclaredInternalsSource,
+  enabledPluginIds: ReadonlySet<string>,
+): DeclaredInternals {
+  const manifests = source.plugins
+    .filter((plugin) => enabledPluginIds.has(plugin.id))
+    .flatMap((plugin) => source.registry?.manifestOf(plugin) ?? []);
+  return aggregateDeclaredInternals(manifests);
 }
