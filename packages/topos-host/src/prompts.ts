@@ -36,3 +36,9 @@ export const HOST_PROMPT_DIRS = [
    */
   { dir: HOST_PROMPTS_DIR, origin: CORE_ORIGIN },
 ] as const;
+
+/**
+ * 人设里「内部结构（…）」那一格的变量名：平台词，由宿主按已启用插件的声明填
+ * （`run-wiring.ts`）。放在这里是为了让装配矩阵验收与接线用同一个名字。
+ */
+export const PLUGIN_INTERNAL_TERMS_VAR = 'pluginInternalTerms';

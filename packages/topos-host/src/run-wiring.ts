@@ -38,6 +38,7 @@ import {
   type PluginModelBindingStatus,
 } from '@topos/plugin-node-api';
 import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
+import { PLUGIN_INTERNAL_TERMS_VAR } from './prompts.js';
 
 import {
   declaredInternalsOfSnapshot,
@@ -345,9 +346,6 @@ function promptFlagsOf(
 function normalizedContextWindow(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined;
 }
-
-/** 人设里「内部结构（…）」那一格的变量名：平台词，由宿主按已启用插件的声明填。 */
-const PLUGIN_INTERNAL_TERMS_VAR = 'pluginInternalTerms';
 
 /**
  * 插件配置一次装配；Work 执行体统一由插件槽聚合。
