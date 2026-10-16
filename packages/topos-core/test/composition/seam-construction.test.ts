@@ -24,6 +24,9 @@ import * as runtimeEntry from '@/index';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const srcRoot = path.join(packageRoot, 'src');
 const compositionRoot = path.join('composition');
+// `src/testing/` 是「测试里的组合根」：夹具里调用真实工厂是它的本职。它能不能进产线，
+// 由 test/package/testing-surface.test.ts 的结构门禁守，不在这里。
+const testingRoot = path.join('testing');
 
 async function listSourceFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
@@ -88,7 +91,7 @@ describe('接缝具体化只发生在组合根', () => {
 
     for (const file of files) {
       const relative = path.relative(srcRoot, file);
-      if (relative.startsWith(compositionRoot)) {
+      if (relative.startsWith(compositionRoot) || relative.startsWith(testingRoot)) {
         continue;
       }
       // 定义自身（`export function createLocalX(`）与转出（`export { createLocalX } from`）

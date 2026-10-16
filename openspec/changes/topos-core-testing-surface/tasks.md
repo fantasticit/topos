@@ -13,19 +13,19 @@
 
 ## 切片 1：core 侧入口与门禁（约 14 个文件）
 
-- [ ] 1.1 新建 `packages/topos-core/src/testing/`：`index.ts`（桶文件 + 头注释：内部契约、不对外承诺、禁引测试框架）
+- [x] 1.1 新建 `packages/topos-core/src/testing/`：`index.ts`（桶文件 + 头注释：内部契约、不对外承诺、禁引测试框架）
       与按 design §2.1 的 8 组导出实现。**夹具正本取自**
       `packages/topos-plugin-skill/test/support/{model,loop,composition,log-fixture,agent-fixture,tools}.ts`
       （把 `@core/...` 改成相对 import，**不许用 `@/`**）。
-- [ ] 1.2 `packages/topos-core/package.json` 加 `exports["./testing"]`。
-- [ ] 1.3 新增 `packages/topos-core/test/package/testing-surface.test.ts`（design §4-1）；
+- [x] 1.2 `packages/topos-core/package.json` 加 `exports["./testing"]`。
+- [x] 1.3 新增 `packages/topos-core/test/package/testing-surface.test.ts`（design §4-1）；
       调整 `test/composition/seam-construction.test.ts` 对 `src/testing/` 的处理；
       `test/package/package-manifest.test.ts` 若钉了 exports 清单则同步。
-- [ ] 1.4 新增 `packages/topos-core/test/testing/*.test.ts`：testing 面自己的行为用例
+- [x] 1.4 新增 `packages/topos-core/test/testing/*.test.ts`：testing 面自己的行为用例
       （假传输、脚本步骤、夹具能起真 agent、校验器），镜像 `src/testing/` 结构；覆盖率不得拖低 core 阈值。
-- [ ] 1.5 `packages/topos-plugin-acceptance/test/package/plugin-no-testing-in-src.test.ts`（design §4-2）。
-- [ ] 1.6 共享 ESLint 配置加 `no-restricted-imports`（design §4-3）。
-- [ ] 1.7 变异检验：三道门禁各一次，另对 `createFakeTransport` / `makeAgentFixture` 各一次（用 plugin-skill 现有用例当探针）。
+- [x] 1.5 `packages/topos-plugin-acceptance/test/package/plugin-no-testing-in-src.test.ts`（design §4-2）。
+- [x] 1.6 共享 ESLint 配置加 `no-restricted-imports`（design §4-3）。
+- [x] 1.7 变异检验：三道门禁各一次，另对 `createFakeTransport` / `makeAgentFixture` 各一次（用 plugin-skill 现有用例当探针）。
 - 验证：`pnpm --filter @topos/core test:coverage`、`typecheck`、`lint`；`pnpm --filter @topos/plugin-acceptance test`。
 
 ## 切片 2–9：各插件迁移（可并发）
@@ -77,3 +77,9 @@
   是否要从 npm 包里排除，未验证，留给发布侧确认。
 - 覆盖率口径：各插件 `coverage.exclude` 里已有 `../topos-core/**`，经别名进来的 `src/testing` 不会被算进插件覆盖率；
   core 自己的覆盖率会多出 `src/testing`，需要 1.4 的用例兜住，否则会拖低 core 的阈值。
+
+## 切片 1 实现记录
+
+- `usage` 在 model 与日志构造器里重名：testing 面的 `usage` 是模型用量（`ModelUsage`），日志构造器那个（`Usage`，带 turns / wallMs）导出为 `runUsage`。
+- ESLint 门禁的已知缝：同一条规则的后一块 override 会整块替换前一块，自带 `no-restricted-imports` 的 cli / doctor / app / ui / plugin-memory 没有并入 `TESTING_SURFACE_PATH`（切片 1 不改它们）；这几个包由 plugin-acceptance 的跨包扫描兜底。
+- 变异检验里「用 plugin-skill 现有用例当探针」做不到：切片 7 之前插件仍用自己的夹具副本，探针改在 core `test/testing/` 上。

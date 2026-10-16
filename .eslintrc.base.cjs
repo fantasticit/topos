@@ -6,6 +6,7 @@
  * 规则依据：rules/coding-standards.md（命名、圈复杂度、单函数行数、代码风格）。
  */
 const { styleRules, quoteRule, consoleOff } = require('./eslint.style-rules.cjs');
+const { TESTING_SURFACE_PATH } = require('./eslint.restricted-paths.cjs');
 
 module.exports = {
   parser: '@typescript-eslint/parser',
@@ -35,6 +36,14 @@ module.exports = {
       files: ['src/**/*.ts', 'src/**/*.tsx'],
       plugins: ['topos'],
       rules: { 'topos/no-internal-jargon-in-model-text': 'error' },
+    },
+    {
+      // 产线不得引用 `@topos/core/testing`（仓内测试夹具，见 openspec/changes/topos-core-testing-surface）。
+      // 只管 `src/`，`test/` 不在 files 里。**局限**：ESLint 同一条规则的后一块 override 会整块替换
+      // 前一块，自带 `no-restricted-imports` 的包（core / cli / doctor / app / ui / memory）要在自己的
+      // 块里把 `TESTING_SURFACE_PATH` 并进去；兜底是 plugin-acceptance 的跨包扫描，那一道不吃配置。
+      files: ['src/**/*.ts', 'src/**/*.tsx'],
+      rules: { 'no-restricted-imports': ['error', { paths: [TESTING_SURFACE_PATH] }] },
     },
     {
       // React 组件：圈复杂度放宽到 30，单函数行数不限（JSX 模板）。

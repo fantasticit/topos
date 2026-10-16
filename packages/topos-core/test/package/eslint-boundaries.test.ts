@@ -68,4 +68,32 @@ describe('ESLint 结构约束', () => {
     expect(errors.length).toBe(1);
     expect(errors[0]).toContain('store');
   }, 20_000);
+  it.each([
+    'src/session/log.ts',
+    'src/store/local/event-store.ts',
+    'src/node/path-resolver.ts',
+    'src/protocol/events.ts',
+  ])(
+    '产线文件 %s 引 @topos/core/testing 被拒绝',
+    async (file) => {
+      const errors = await restrictedImportErrors(
+        file,
+        `import { makeAgentFixture } from '@topos/core/testing';\nexport const f = makeAgentFixture;\n`,
+      );
+
+      expect(errors.length).toBe(1);
+      expect(errors[0]).toContain('testing');
+    },
+    20_000,
+  );
+
+  it('src/testing/ 自己可以碰文件系统（夹具要建临时目录），测试文件引 testing 面不受限', async () => {
+    expect(await restrictedImportErrors('src/testing/agent-fixture.ts', usesFs)).toEqual([]);
+    expect(
+      await restrictedImportErrors(
+        'test/session/x.test.ts',
+        `import { fakeTool } from '@topos/core/testing';\nexport const f = fakeTool;\n`,
+      ),
+    ).toEqual([]);
+  }, 20_000);
 });
