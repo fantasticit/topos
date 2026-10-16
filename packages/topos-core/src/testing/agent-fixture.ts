@@ -102,11 +102,11 @@ export interface AgentFixtureOptions {
   /** 注入自带的子进程替身（要在装配之前就预置返回值 / 调用记录时用）；缺省新建一个。 */
   readonly runner?: FakeRunner;
   /**
-   * 本次装配额外挂的提示词目录（本包比 core 的那份夹具多出来的一项）。
+   * 本次装配额外挂的提示词目录（某个插件包才需要的一项）。
    *
    * **缺省一个都不加**：那正是"没装本插件"的那台机器。要证明「装了就有那一节」，
-   * 只能真的把 `skillPromptDir()` 挂上去走一遍完整装配——断言"函数返回了目录"
-   * 只能证明那个函数是对的。
+   * 只能真的把该插件的提示词目录挂上去走一遍完整装配——断言"目录函数
+   * 返回了路径"只能证明那个函数是对的。
    */
   readonly promptDirs?: readonly { readonly dir: string; readonly origin?: unknown }[];
 }
