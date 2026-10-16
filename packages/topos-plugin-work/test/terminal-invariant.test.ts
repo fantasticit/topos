@@ -17,8 +17,8 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createLocalEventStore } from '@core/store/local/event-store';
-import type { EventStore } from '@core/store/types';
+import { createLocalEventStore } from '@topos/core/testing';
+import type { EventStore } from '@topos/core';
 import { createWorkStore } from '@/store';
 import { applyWorkOperation, applyWorkOperations } from '@/tree';
 import {

@@ -13,12 +13,10 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { fabricatedStrings, modelVisibleProjectorOf } from '@core/session/model-visible';
-import { deriveMessages } from '@core/session/derive';
-import { replayEvents } from '@core/session/replay';
-import type { SessionEvent } from '@core/session/types';
-import type { StoredRecord } from '@core/store/types';
-import { isPluginEventType } from '@core/protocol/plugin-event';
+import { fabricatedStrings, modelVisibleProjectorOf } from '@topos/core/extension';
+import { deriveMessages, replayEvents } from '@topos/core';
+import type { SessionEvent, StoredRecord } from '@topos/core';
+import { isPluginEventType } from '@topos/core/protocol';
 
 import {
   WORK_INJECTED_EVENT,

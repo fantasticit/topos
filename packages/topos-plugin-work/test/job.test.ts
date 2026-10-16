@@ -7,8 +7,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createNodeProcessRunner } from '@core/node/process-runner';
-import { createLocalBlobStore } from '@core/store';
+import { createLocalBlobStore, createNodeProcessRunner } from '@topos/core/testing';
 import { createJobManager, type JobManager, type JobOutcome } from '@/job';
 import type { WorkItem } from '@/types';
 

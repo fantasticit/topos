@@ -26,9 +26,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { createLocalEventStore } from '@core/store/local/event-store';
-import type { EventStore } from '@core/store/types';
-import type { Tool, ToolContext } from '@core/tools/types';
+import { createLocalEventStore } from '@topos/core/testing';
+import type { EventStore, Tool, ToolContext } from '@topos/core';
 import { createWorkTools } from '@/tools';
 import { createWorkStore } from '@/store';
 import { applyWorkOperation } from '@/tree';

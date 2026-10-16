@@ -8,7 +8,7 @@ import {
   type WorkAssigneeContribution,
 } from '@/index.js';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture.js';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 let close: (() => Promise<void> | void) | undefined;

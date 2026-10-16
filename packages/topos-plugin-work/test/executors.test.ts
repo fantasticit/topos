@@ -20,10 +20,8 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { createNodeProcessRunner } from '@core/node/process-runner';
-import type { AgentConfig } from '@core/composition/agent';
-import type { Tool } from '@core/tools/types';
-import { createLocalBlobStore } from '@core/store';
+import { createLocalBlobStore, createNodeProcessRunner } from '@topos/core/testing';
+import type { AgentConfig, Tool } from '@topos/core';
 import {
   createWorkExecutorRegistry,
   decideWorkDispatch,

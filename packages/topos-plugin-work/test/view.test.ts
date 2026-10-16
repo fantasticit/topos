@@ -7,10 +7,9 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { deriveMessages } from '@core/session/derive';
-import { registerModelVisibleEvent } from '@core/session/model-visible';
-import type { ExtensionEvent, SessionEvent } from '@core/session/types';
-import type { StoredRecord } from '@core/store/types';
+import { deriveMessages } from '@topos/core';
+import { registerModelVisibleEvent } from '@topos/core/extension';
+import type { ExtensionEvent, SessionEvent, StoredRecord } from '@topos/core';
 import {
   buildWorkView,
   injectWorkView,

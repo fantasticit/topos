@@ -15,16 +15,16 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createAgent } from '@core/composition/agent';
-import type { AgentEvent } from '@core/protocol/events';
+import { createAgent } from '@topos/core';
+import type { AgentEvent } from '@topos/core/protocol';
 
 import { WORK_CONFIG_KEY, workItemViewOf, workStoreFor, workToolExtension } from '@/index';
 import type { WorkAssignee } from '@/index';
 import { applyWorkDelta } from '@/wire/sync';
 import type { WorkDeltaEvent, WorkItemView } from '@/wire/view';
-import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
+import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 import { deltasOf } from './support/frames';
 
 let fixture: AgentFixture | undefined;

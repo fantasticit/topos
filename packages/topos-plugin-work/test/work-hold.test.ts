@@ -23,7 +23,7 @@ import { describe, expect, it } from 'vitest';
 import { workItemViewOf } from '@/publish';
 import { createWorkTools } from '@/tools';
 import { applyWorkOperation, applyWorkOperations } from '@/tree';
-import type { Tool, ToolContext } from '@core/tools/types';
+import type { Tool, ToolContext } from '@topos/core';
 import type { WorkApplyResult, WorkItem, WorkStore } from '@/types';
 
 const CTX = {} as ToolContext;
