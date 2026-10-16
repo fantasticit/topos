@@ -298,7 +298,27 @@ function parseSteps(body: string, name: WorkflowName): readonly WorkflowStep[] {
     // 空模板不是"什么都不做的流程"，是一份写坏了的文件。
     throw invalid(`流程 ${name} 里一个步骤都没有；步骤由 markdown 标题定义。`);
   }
+  rejectDelegatedParents(steps, name);
   return Object.freeze(steps);
+}
+
+/**
+ * **`[专家:x]` 的步骤不能有子步骤。**
+ *
+ * 专家交回的是一份结论，不是一棵子树：子步骤的执行者是主会话自己，专家看不到也收不了
+ * 它们，而父项有未结束的子项时不许落 `done`——专家收尾那一刻会被拒，该步永远停在
+ * 进行中。在解析这一层拒，`workflow_start`、清单与命令行读到的是同一句话。
+ */
+function rejectDelegatedParents(steps: readonly WorkflowStep[], name: WorkflowName): void {
+  steps.forEach((step, at) => {
+    const next = steps[at + 1];
+    if (step.expert !== undefined && next !== undefined && next.depth > step.depth) {
+      throw invalid(
+        `流程 ${name} 的步骤「${step.title}」标了 [专家:${step.expert}]，不能再有子步骤——` +
+          '专家只交回一份结论，收不了子步骤；把子步骤上移成同级步骤，或去掉 [专家] 标记。',
+      );
+    }
+  });
 }
 
 /** 解析整份模板。**模型显式请求正文之后才该调它**。 */

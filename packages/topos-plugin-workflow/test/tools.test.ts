@@ -65,6 +65,16 @@ whenToUse: 要把一个改动放到生产上时
 # 看一遍变更
 `;
 
+/** 一份把带子步骤的步骤交给专家的流程：解析时就该被拒。 */
+const DELEGATED = `---
+description: 审计
+---
+
+# 审计 [专家:security]
+
+## 审计子步
+`;
+
 interface Harness {
   readonly load: {
     execute(input: unknown, ctx: ToolContext): Promise<{ ok: boolean; output: string }>;
@@ -268,6 +278,22 @@ describe('流程的一整条路', () => {
     const result = await (start as Harness['start']).execute({ name: 'broken' }, CTX);
 
     expect(result.ok).toBe(false);
+    expect(await work.load()).toEqual([]);
+  });
+
+  it('带子步骤的 [专家:x] 模板经 workflow_start 同样被拒、一条都不落地', async () => {
+    const work = memoryWorkStore(memoryEventStore());
+    let seq = 0;
+    const [, start] = createWorkflowTools({
+      newId: () => `wf-${String((seq += 1))}` as WorkId,
+      source: source({ delegated: DELEGATED }),
+      work,
+    });
+
+    const result = await (start as Harness['start']).execute({ name: 'delegated' }, CTX);
+
+    expect(result.ok).toBe(false);
+    expect(result.output).toContain('审计');
     expect(await work.load()).toEqual([]);
   });
 

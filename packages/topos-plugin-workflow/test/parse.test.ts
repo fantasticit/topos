@@ -326,3 +326,44 @@ describe('流程模板：标记是词法匹配', () => {
     expect(parsed.steps[0]?.required).toBe(true);
   });
 });
+
+describe('流程模板：交给专家的步骤是一片叶子', () => {
+  it('[专家:x] 的步骤带子步骤时报错，且指名是哪一步', () => {
+    let caught: unknown;
+    try {
+      parseWorkflowTemplate(
+        template('## 审计 [专家:security]', '### 审计子步', '## 收尾'),
+        'review',
+      );
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(WorkflowError);
+    expect((caught as WorkflowError).code).toBe('workflow-invalid');
+    expect((caught as WorkflowError).message).toContain('审计');
+  });
+
+  it('没有子步骤的 [专家:x] 照常解析，后面跟同级或更浅的步骤都行', () => {
+    const parsed = parseWorkflowTemplate(
+      template('## 准备', '### 审计 [专家:security]', '### 复核', '## 收尾 [专家:releaser]'),
+      'review',
+    );
+
+    expect(parsed.steps.map((step) => step.expert)).toEqual([
+      undefined,
+      'security',
+      undefined,
+      'releaser',
+    ]);
+  });
+
+  it('普通步骤的子步骤不受影响', () => {
+    const parsed = parseWorkflowTemplate(
+      template('## 审计', '### 审计子步 [专家:security]'),
+      'review',
+    );
+
+    expect(parsed.steps).toHaveLength(2);
+  });
+});
