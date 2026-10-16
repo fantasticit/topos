@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createFetchTool, TRUNCATED_NOTE } from '@/fetch-tool';
 import { CITE_NOTE, createSearchTool, renderSearch } from '@/search-tool';
-import { UNCONVERTIBLE_HTML } from '@/convert';
+import { CONVERT_TIMEOUT_HTML, UNCONVERTIBLE_HTML } from '@/convert';
 
 const DOMAIN_WORDS = [
   'nslide',
@@ -71,7 +71,10 @@ function modelVisibleTexts(): readonly { readonly name: string; readonly text: s
       name: tool.name,
       text: `${tool.description}\n${JSON.stringify(tool.inputSchema)}`,
     })),
-    { name: 'fixed', text: [TRUNCATED_NOTE, CITE_NOTE, UNCONVERTIBLE_HTML].join('\n') },
+    {
+      name: 'fixed',
+      text: [TRUNCATED_NOTE, CITE_NOTE, UNCONVERTIBLE_HTML, CONVERT_TIMEOUT_HTML].join('\n'),
+    },
     { name: 'empty-search', text: renderSearch({ sources: [], truncated: false }) },
   ];
 }

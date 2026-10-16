@@ -62,14 +62,61 @@ describe('代理设置', () => {
 });
 
 describe('routeFor', () => {
-  it('配了代理就走代理，本机不解析（fake-ip 环境下唯一能通的路）', async () => {
-    const opts = routeOptions({ proxy: proxySettingsOf({ HTTPS_PROXY: 'http://127.0.0.1:7890' }) });
+  it('配了代理：本机解析到 fake-ip 或解析失败都交给代理（fake-ip 环境下唯一能通的路）', async () => {
+    const proxy = proxySettingsOf({ HTTPS_PROXY: 'http://127.0.0.1:7890' });
+    const fakeIp = routeOptions({
+      proxy,
+      lookup: async () => [{ address: '198.18.0.9', family: 4 }],
+    });
+    const failing = routeOptions({
+      proxy,
+      lookup: async () => {
+        throw new Error('ENOTFOUND');
+      },
+    });
 
-    const route = await routeFor(new URL('https://www.site.test/'), opts);
-    await route.dispatcher.close();
+    const routes = await Promise.all([
+      routeFor(new URL('https://www.site.test/'), fakeIp),
+      routeFor(new URL('https://www.site.test/'), failing),
+    ]);
+    await Promise.all(routes.map((route) => route.dispatcher.close()));
 
-    expect(route.kind).toBe('proxy');
-    expect(opts.lookups).toEqual([]);
+    expect(routes.map((route) => route.kind)).toEqual(['proxy', 'proxy']);
+  });
+
+  /*
+   * 代理替你去连内网与直连一样是内网访问：本机名、解析到环回或内网的主机名，在代理与直连
+   * 两条路上都拒。
+   */
+  it.each([
+    ['localhost', '8.8.8.8'],
+    ['localhost.', '8.8.8.8'],
+    ['app.localhost', '8.8.8.8'],
+    ['loop.test', '127.0.0.1'],
+    ['intranet.test', '10.1.2.3'],
+    ['intranet.test.', '10.1.2.3'],
+  ])('%s（解析到 %s）在代理与直连两条路上都被拒', async (host, address) => {
+    const lookup = async () => [{ address, family: 4 as const }];
+    const viaProxy = routeOptions({
+      proxy: proxySettingsOf({ HTTP_PROXY: 'http://127.0.0.1:7890' }),
+      lookup,
+    });
+    const direct = routeOptions({ lookup });
+
+    for (const opts of [viaProxy, direct]) {
+      await expect(routeFor(new URL(`http://${host}/`), opts)).rejects.toMatchObject({
+        code: 'WEB_BLOCKED_URL',
+      });
+    }
+  });
+
+  it('末尾带点的主机名按去点后的名字匹配例外表', () => {
+    const settings = proxySettingsOf({
+      HTTP_PROXY: 'http://127.0.0.1:7890',
+      NO_PROXY: 'internal.test',
+    });
+
+    expect(proxyFor(new URL('http://internal.test./'), settings)).toBeUndefined();
   });
 
   it('内网 IP 字面量即使配了代理也拒，不交给代理', async () => {
@@ -124,7 +171,7 @@ describe('pinnedLookup', () => {
 });
 
 describe('经代理抓取', () => {
-  it('请求发给代理，目标主机名原样交给代理，本机一次都不解析', async () => {
+  it('请求发给代理，目标主机名原样交给代理；本机解析失败不妨碍走代理', async () => {
     const origin = await startServer((_request, response) => {
       response.setHeader('content-type', 'text/plain');
       response.end('经代理拿到');
@@ -145,7 +192,7 @@ describe('经代理抓取', () => {
     expect(page.text).toBe('经代理拿到');
     expect(proxy.targets).toHaveLength(1);
     expect(proxy.targets[0]).toMatch(/far\.test/u);
-    expect(lookups).toEqual([]);
+    expect(lookups).toEqual(['far.test']);
   });
 
   it('NO_PROXY 命中的主机不走代理，回到直连那条路（要解析、要过公网校验）', async () => {

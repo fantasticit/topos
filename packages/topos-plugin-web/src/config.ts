@@ -5,7 +5,7 @@
  * ```json
  * {
  *   "proxy": { "url": "http://127.0.0.1:7890", "noProxy": ["localhost"] },
- *   "search": { "provider": "deepseek", "baseUrl": "…" },
+ *   "search": { "provider": "deepseek", "baseUrl": "https://…", "allowNonDeepseekChannel": false },
  *   "fetch": { "allowFakeIp": false }
  * }
  * ```
@@ -25,6 +25,8 @@ export type ProxySource = 'config' | 'env' | 'system' | 'none';
 export interface WebSettings {
   readonly searchProvider: string;
   readonly searchBaseUrl?: string | undefined;
+  /** 网页搜索绑的不是 DeepSeek 渠道时，用户显式确认把该渠道的密钥发往 `searchBaseUrl`。 */
+  readonly allowNonDeepseekChannel: boolean;
   readonly allowFakeIp: boolean;
   readonly proxy: ProxySettings;
   readonly proxySource: ProxySource;
@@ -105,6 +107,7 @@ export function webSettingsOf(
   return {
     searchProvider: nonBlank(search.provider) ?? 'deepseek',
     ...(baseUrl === undefined ? {} : { searchBaseUrl: baseUrl }),
+    allowNonDeepseekChannel: search.allowNonDeepseekChannel === true,
     allowFakeIp: fetch.allowFakeIp === true,
     ...proxyOf(config, env, system),
   };

@@ -59,16 +59,18 @@ export function fetchTarget(input: unknown): ApprovalMatcher | undefined {
   }
 }
 
-function bodyOf(page: FetchedPage): { readonly text: string; readonly truncated: boolean } {
-  const text = page.kind === 'html' ? htmlToMarkdown(page.text) : page.text.trim();
+async function bodyOf(
+  page: FetchedPage,
+): Promise<{ readonly text: string; readonly truncated: boolean }> {
+  const text = page.kind === 'html' ? await htmlToMarkdown(page.text) : page.text.trim();
   return text.length > MAX_BODY_CHARS
     ? { text: text.slice(0, MAX_BODY_CHARS), truncated: true }
     : { text, truncated: page.truncated };
 }
 
 /** 渲染给模型的那一段。 */
-export function renderPage(page: FetchedPage): string {
-  const body = bodyOf(page);
+export async function renderPage(page: FetchedPage): Promise<string> {
+  const body = await bodyOf(page);
   const parts = [
     `已抓取 ${page.url}（HTTP ${String(page.status)}）`,
     untrustedContentNote(),
@@ -112,7 +114,7 @@ export function createFetchTool(deps: FetchToolDeps): Tool {
     },
     description: DESCRIPTION,
     inputSchema: SCHEMA,
-    security: { effect: 'external', target: fetchTarget },
+    security: { effect: 'external', networkAccess: 'read', target: fetchTarget },
     async execute(input: unknown, _context: ToolContext): Promise<ToolResult> {
       const url = stringField(input, 'url');
       if (url === undefined || url.trim() === '') {
@@ -127,7 +129,7 @@ export function createFetchTool(deps: FetchToolDeps): Tool {
         return webFailure(failure);
       }
       await recordAudit(deps.audit, fetchAuditEvent(auditOf(url, page)));
-      return { ok: true, output: renderPage(page) };
+      return { ok: true, output: await renderPage(page) };
     },
   };
 }

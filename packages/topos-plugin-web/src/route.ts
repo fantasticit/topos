@@ -3,8 +3,9 @@
  *
  * ## 代理
  *
- * 代理来自环境变量 `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY`（大小写两种拼法都认），与子进程
- * 环境同一来源。配了代理、且主机名不在 `NO_PROXY` 里时走代理，**由代理解析域名**——开着
+ * 代理地址来自插件配置、环境变量或系统设置（优先级见 `config.ts`）。配了代理、且主机名不在
+ * 例外表里时走代理，**由代理连接目标**。走代理前仍在本机解析一次：解析到内网地址即拒，
+ * fake-ip 段与解析失败交给代理——开着
  * fake-ip 的机器上，这是唯一能抓到外网的路。
  *
  * 主机名本身是 IP 字面量时先判它：内网字面量一律拒，不交给代理（代理替你去连
@@ -28,6 +29,7 @@ import {
   bareHostname,
   classifyAddress,
   isIpLiteral,
+  isLocalhostName,
   type AddressClassifier,
 } from './validate.js';
 
@@ -151,6 +153,9 @@ function literalAddress(hostname: string): ResolvedAddress {
  */
 export async function routeFor(url: URL, options: RouteOptions): Promise<Route> {
   const hostname = bareHostname(url);
+  if (isLocalhostName(hostname)) {
+    throw new WebError('WEB_BLOCKED_URL', `${hostname} 指向本机，不能抓取。只能抓取公网上的网页。`);
+  }
   const literal = isIpLiteral(hostname);
   const classify = options.classify ?? classifyAddress;
   if (literal && classify(hostname, options.allowFakeIp) !== 'public') {
@@ -158,6 +163,9 @@ export async function routeFor(url: URL, options: RouteOptions): Promise<Route> 
   }
   const proxy = proxyFor(url, options.proxy);
   if (proxy !== undefined) {
+    if (!literal) {
+      await assertProxyTargetPublic(hostname, options);
+    }
     return { kind: 'proxy', dispatcher: new ProxyAgent(proxy) };
   }
   const addresses = literal ? [literalAddress(hostname)] : await resolveHost(hostname, options);
@@ -170,6 +178,26 @@ export async function routeFor(url: URL, options: RouteOptions): Promise<Route> 
     kind: 'direct',
     dispatcher: new Agent({ connect: { lookup: pinnedLookup(addresses) } }),
   };
+}
+
+/**
+ * 走代理前也在本机解析一次：解析到内网地址的主机名不交给代理（代理替你去连内网与直连一样
+ * 是内网访问）。fake-ip 段放行——那正是要靠代理的情形；解析失败也放行，由代理去解析。
+ */
+async function assertProxyTargetPublic(hostname: string, options: RouteOptions): Promise<void> {
+  let addresses: readonly ResolvedAddress[];
+  try {
+    addresses = await options.lookup(hostname);
+  } catch {
+    return;
+  }
+  if (addresses.length > 0) {
+    assertDialable(
+      hostname,
+      addresses.map((one) => one.address),
+      { ...options, allowFakeIp: true },
+    );
+  }
 }
 
 async function resolveHost(

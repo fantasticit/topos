@@ -100,21 +100,27 @@ describe('输出上限', () => {
       truncated,
     }) as const;
 
-  it('正文超过 10 万字符截断并在末尾说明', () => {
-    const output = renderPage(page('x'.repeat(MAX_BODY_CHARS + 10)));
+  it('正文超过 10 万字符截断并在末尾说明', async () => {
+    const output = await renderPage(page('x'.repeat(MAX_BODY_CHARS + 10)));
 
     expect(output.endsWith(TRUNCATED_NOTE)).toBe(true);
     expect(output.split('\n\n')[2]).toHaveLength(MAX_BODY_CHARS);
   });
 
-  it('读正文时已截断的也说明；整段不超过 20 万字符', () => {
-    expect(renderPage(page('短', true)).endsWith(TRUNCATED_NOTE)).toBe(true);
-    expect(renderPage(page('短')).endsWith(TRUNCATED_NOTE)).toBe(false);
+  it('读正文时已截断的也说明；整段不超过 20 万字符', async () => {
+    expect((await renderPage(page('短', true))).endsWith(TRUNCATED_NOTE)).toBe(true);
+    expect((await renderPage(page('短'))).endsWith(TRUNCATED_NOTE)).toBe(false);
     expect(MAX_OUTPUT_CHARS).toBeGreaterThan(MAX_BODY_CHARS + TRUNCATED_NOTE.length);
   });
 });
 
 describe('审批目标', () => {
+  it('声明为只读网络取用', () => {
+    const { tool } = toolWith();
+
+    expect([tool.security?.effect, tool.security?.networkAccess]).toEqual(['external', 'read']);
+  });
+
   it('协议、主机、端口；缺省端口按协议补；解析不了不给', () => {
     expect(fetchTarget({ url: 'https://Docs.Test/a' })).toEqual({
       kind: 'network',

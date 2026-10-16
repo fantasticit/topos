@@ -122,6 +122,7 @@
   },
   "dependencies": {
     "@joplin/turndown-plugin-gfm": "^1.0.68",
+    "@mixmark-io/domino": "^2.2.0",
     "@topos/core": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
     "ipaddr.js": "^2.2.0",
@@ -142,6 +143,7 @@
   "topos": {
     "runtimeDependencies": [
       "@joplin/turndown-plugin-gfm",
+      "@mixmark-io/domino",
       "@topos/core",
       "@topos/plugin-node-api",
       "ipaddr.js",

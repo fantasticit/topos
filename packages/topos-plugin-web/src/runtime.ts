@@ -60,7 +60,11 @@ type ProviderFactory = (input: ProviderInput) => ProviderInstance | undefined;
 /** 服务商表：按 `topos.web.search.provider` 选，缺省 `deepseek`。 */
 export const SEARCH_PROVIDERS: Readonly<Record<string, ProviderFactory>> = {
   [DEEPSEEK_PROVIDER_ID]: ({ binding, settings, fetchImpl, audit }) => {
-    const endpoint = deepSeekSearchEndpoint(binding.profile.baseUrl, settings.searchBaseUrl);
+    const endpoint = deepSeekSearchEndpoint(
+      binding.profile.baseUrl,
+      settings.searchBaseUrl,
+      settings.allowNonDeepseekChannel,
+    );
     if (endpoint === undefined) {
       return undefined;
     }

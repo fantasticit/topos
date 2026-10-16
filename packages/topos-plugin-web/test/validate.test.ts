@@ -64,6 +64,15 @@ describe('地址判定', () => {
     expect(classifyAddress('64:ff9b::808:808', false)).toBe('public');
   });
 
+  it('本地用途 NAT64（64:ff9b:1::/48）按 /48 嵌入位置取：跳过 u 字节', () => {
+    // 10.0.0.1 → 字节 6、7 = 10、0；字节 8 是 u；字节 9、10 = 0、1。
+    expect(classifyAddress('64:ff9b:1:a00:0:100::', false)).toBe('blocked');
+    // 8.8.8.8 → 64:ff9b:1:808:8:800::
+    expect(classifyAddress('64:ff9b:1:808:8:800::', false)).toBe('public');
+    // 若按末 32 位去取，这个地址得到 0.0.0.0（被拒）——所以上一条的「放行」区分得开两种取法。
+    expect(classifyAddress('64:ff9b:1:c0a8:1:100::', false)).toBe('blocked');
+  });
+
   it('fake-ip 网段单独一档，开关只放行这一段', () => {
     expect(classifyAddress('198.18.0.173', false)).toBe('fake-ip');
     expect(classifyAddress('198.19.255.1', false)).toBe('fake-ip');

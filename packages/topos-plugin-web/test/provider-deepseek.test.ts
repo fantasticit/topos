@@ -54,10 +54,20 @@ describe('端点推导', () => {
       'https://api.deepseek.com/anthropic/v1/messages',
     );
     expect(deepSeekSearchEndpoint('http://127.0.0.1:8080/v1', undefined)).toBeUndefined();
-    expect(deepSeekSearchEndpoint('http://127.0.0.1:8080/v1', ' http://127.0.0.1:9/s ')).toBe(
-      'http://127.0.0.1:9/s',
-    );
     expect(deepSeekSearchEndpoint('不是地址', undefined)).toBeUndefined();
+  });
+
+  it('覆盖值只收 https；渠道不是 DeepSeek 时还要显式确认', () => {
+    const deepseek = 'https://api.deepseek.com/v1';
+    const other = 'http://127.0.0.1:8080/v1';
+    const override = ' https://search.test/messages ';
+
+    expect(deepSeekSearchEndpoint(deepseek, override)).toBe('https://search.test/messages');
+    expect(deepSeekSearchEndpoint(deepseek, 'http://search.test/messages')).toBeUndefined();
+    expect(deepSeekSearchEndpoint(other, override)).toBeUndefined();
+    expect(deepSeekSearchEndpoint(other, override, true)).toBe('https://search.test/messages');
+    expect(deepSeekSearchEndpoint(other, 'http://search.test/messages', true)).toBeUndefined();
+    expect(deepSeekSearchEndpoint(other, undefined, true)).toBeUndefined();
   });
 });
 

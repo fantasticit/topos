@@ -2,8 +2,8 @@
  * 抓取前的两道校验：URL 本身（协议、长度、凭据），以及它解析到的地址是不是公网单播。
  *
  * 地址判定用 `ipaddr.js` 的 `range()`，只有 `unicast` 算公网。两类 IPv6 先还原成内嵌的
- * IPv4 再判：IPv4 映射地址（`::ffff:a.b.c.d`）与 NAT64 前缀（RFC 6052，`64:ff9b::/96`
- * 及本地用途前缀）——不还原的话，`::ffff:10.0.0.1` 会被当成一个普通 IPv6 地址，而
+ * IPv4 再判：IPv4 映射地址（`::ffff:a.b.c.d`）与 NAT64 前缀（`64:ff9b::/96` 与
+ * `64:ff9b:1::/48`，按各自的嵌入位置取）——不还原的话，`::ffff:10.0.0.1` 会被当成一个普通 IPv6 地址，而
  * `64:ff9b::808:808` 这种指向公网的地址又会被整段拒掉。
  *
  * **代理 fake-ip 网段单独一档**（`198.18.0.0/15`）。开着 fake-ip 代理的机器上，本机 DNS 把
@@ -16,6 +16,13 @@ import ipaddr from 'ipaddr.js';
 import { WebError } from './types.js';
 
 export const MAX_URL_LENGTH = 2048;
+
+/**
+ * NAT64 前缀：知名前缀 `64:ff9b::/96`（IPv4 在末 32 位）与本地用途前缀 `64:ff9b:1::/48`
+ * （RFC 8215，按 RFC 6052 的 /48 位置嵌入）。其余落在 `rfc6052` 段的地址不还原，照常判为非公网。
+ */
+const NAT64_WELL_KNOWN = ipaddr.parseCIDR('64:ff9b::/96');
+const NAT64_LOCAL_USE = ipaddr.parseCIDR('64:ff9b:1::/48');
 
 /** 代理 fake-ip 模式惯用的网段（RFC 2544 的基准测试段）。 */
 const FAKE_IP_RANGE = ipaddr.parseCIDR('198.18.0.0/15');
@@ -46,9 +53,21 @@ export function parseFetchUrl(raw: string): URL {
   return url;
 }
 
-/** URL 的主机名去掉 IPv6 字面量的方括号。 */
+/**
+ * URL 的主机名：去掉 IPv6 字面量的方括号、去掉末尾的点、转小写。
+ *
+ * `localhost.` 与 `localhost` 是同一个主机；不去点的话，`NO_PROXY` 与本机名判定都会被它绕过。
+ */
 export function bareHostname(url: URL): string {
-  return url.hostname.replace(/^\[(.*)\]$/u, '$1');
+  return url.hostname
+    .replace(/^\[(.*)\]$/u, '$1')
+    .replace(/\.+$/u, '')
+    .toLowerCase();
+}
+
+/** `localhost` 与 `*.localhost`（RFC 6761：一律指本机）。 */
+export function isLocalhostName(hostname: string): boolean {
+  return hostname === 'localhost' || hostname.endsWith('.localhost');
 }
 
 export type AddressVerdict = 'public' | 'fake-ip' | 'blocked';
@@ -65,9 +84,15 @@ function embeddedAddress(parsed: ipaddr.IPv4 | ipaddr.IPv6): ipaddr.IPv4 | ipadd
   if (v6.isIPv4MappedAddress()) {
     return v6.toIPv4Address();
   }
-  if (v6.range() === 'rfc6052') {
-    const bytes = v6.toByteArray().slice(12);
-    return ipaddr.fromByteArray(bytes) as ipaddr.IPv4;
+  const bytes = v6.toByteArray();
+  if (v6.match(NAT64_WELL_KNOWN)) {
+    return ipaddr.fromByteArray(bytes.slice(12)) as ipaddr.IPv4;
+  }
+  if (v6.match(NAT64_LOCAL_USE)) {
+    // RFC 6052 的 /48 嵌入位置：第 48–63 位与第 72–87 位，中间第 64–71 位是保留的 u 字节。
+    return ipaddr.fromByteArray(
+      [bytes[6], bytes[7], bytes[9], bytes[10]].map(Number),
+    ) as ipaddr.IPv4;
   }
   return v6;
 }

@@ -59,14 +59,16 @@ describe('装哪几件工具', () => {
     expect(names(bindingAt('https://api.deepseek.com/v1'))).toEqual(['web_fetch', 'web_search']);
   });
 
-  it('别的渠道没有搜索端点：只装 web_fetch；配了覆盖端点就装上', () => {
+  it('别的渠道：只给覆盖端点不装；覆盖端点加显式确认才装', () => {
     const other = bindingAt('http://127.0.0.1:8080/v1');
-    const override = {
-      [WEB_NAMESPACE]: webSettingsOf({ search: { baseUrl: 'http://127.0.0.1:9/messages' } }, {}),
-    };
+    const settingsWith = (search: object) => ({ [WEB_NAMESPACE]: webSettingsOf({ search }, {}) });
+    const endpoint = 'https://search.test/messages';
 
     expect(names(other)).toEqual(['web_fetch']);
-    expect(names(other, override)).toEqual(['web_fetch', 'web_search']);
+    expect(names(other, settingsWith({ baseUrl: endpoint }))).toEqual(['web_fetch']);
+    expect(
+      names(other, settingsWith({ baseUrl: endpoint, allowNonDeepseekChannel: true })),
+    ).toEqual(['web_fetch', 'web_search']);
   });
 
   it('配置里点名一个不存在的服务商：不装 web_search', () => {
@@ -97,6 +99,7 @@ describe('每轮设置', () => {
       ),
     ).toEqual({
       searchProvider: 'deepseek',
+      allowNonDeepseekChannel: false,
       allowFakeIp: false,
       proxy: { httpProxy: undefined, httpsProxy: 'http://127.0.0.1:7890', noProxy: [] },
       proxySource: 'env',

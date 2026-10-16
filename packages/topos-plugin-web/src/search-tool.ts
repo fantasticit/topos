@@ -122,7 +122,7 @@ export function createSearchTool(deps: SearchToolDeps): Tool {
     uiPresentation: { title: '搜索网页', tone: 'cyan', icon: 'search' },
     description: DESCRIPTION,
     inputSchema: SCHEMA,
-    security: { effect: 'external', target: () => deps.target },
+    security: { effect: 'external', networkAccess: 'read', target: () => deps.target },
     async execute(input: unknown): Promise<ToolResult> {
       const queries = normalizeQueries(fieldOf(input, 'queries'));
       if (typeof queries === 'string') {

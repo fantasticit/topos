@@ -152,6 +152,7 @@ describe('失败与审计', () => {
     const { tool } = toolWith(fixed);
 
     expect(tool.security?.effect).toBe('external');
+    expect(tool.security?.networkAccess).toBe('read');
     expect(tool.security?.target?.({ queries: ['q'] }, CONTEXT)).toEqual(TARGET);
   });
 });

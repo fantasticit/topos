@@ -22,20 +22,45 @@ const MESSAGES_PATH = '/anthropic/v1/messages';
 const MAX_TOKENS = 4096;
 const MAX_USES = 5;
 
-/** 搜索端点：覆盖值优先；否则渠道是 DeepSeek 时由 origin 推出；都不是返回 `undefined`。 */
-export function deepSeekSearchEndpoint(
-  channelBaseUrl: string,
-  override: string | undefined,
-): string | undefined {
-  if (override !== undefined && override.trim() !== '') {
-    return override.trim();
-  }
+function originOf(url: string): string | undefined {
   try {
-    const origin = new URL(channelBaseUrl).origin;
-    return origin === DEEPSEEK_ORIGIN ? `${origin}${MESSAGES_PATH}` : undefined;
+    return new URL(url).origin;
   } catch {
     return undefined;
   }
+}
+
+function httpsUrl(url: string): string | undefined {
+  try {
+    return new URL(url).protocol === 'https:' ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * 搜索端点。
+ *
+ * - 渠道是 DeepSeek：缺省由 origin 推出；覆盖值只收 https；
+ * - 渠道不是 DeepSeek：**必须同时**给 https 覆盖值与显式确认（`allowNonDeepseekChannel`）——
+ *   否则那个渠道的密钥会被发到一个与渠道无关的端点上，而用户未必意识到；
+ * - 都不满足返回 `undefined`，`web_search` 不装。
+ */
+export function deepSeekSearchEndpoint(
+  channelBaseUrl: string,
+  override: string | undefined,
+  allowNonDeepseekChannel = false,
+): string | undefined {
+  const trimmed = override?.trim() ?? '';
+  const explicit = trimmed === '' ? undefined : httpsUrl(trimmed);
+  if (trimmed !== '' && explicit === undefined) {
+    return undefined;
+  }
+  const origin = originOf(channelBaseUrl);
+  if (origin === DEEPSEEK_ORIGIN) {
+    return explicit ?? `${origin}${MESSAGES_PATH}`;
+  }
+  return allowNonDeepseekChannel ? explicit : undefined;
 }
 
 export interface DeepSeekProviderOptions {
