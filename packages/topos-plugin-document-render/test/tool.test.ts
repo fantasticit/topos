@@ -55,6 +55,23 @@ describe('render_document', () => {
     expect(access.calls[0]?.longEdge).toBe(1024);
   });
 
+  it('文件读不出来 → read-failed，不调渲染', async () => {
+    workspace = makeWorkspace();
+    workspace.put('a.pdf', PDF);
+    const access = fakeRenderer();
+    const context = {
+      ...workspace.context,
+      fs: {
+        ...workspace.context.fs,
+        readBytes: async () => Promise.reject(new Error('EACCES')),
+      },
+    };
+    const result = await createRenderDocumentTool(access).execute({ path: 'a.pdf' }, context);
+
+    expect([result.ok, result.code]).toEqual([false, 'read-failed']);
+    expect(access.calls).toEqual([]);
+  });
+
   it('入参无效时不读文件、不调渲染', async () => {
     workspace = makeWorkspace();
     workspace.put('a.pdf', PDF);

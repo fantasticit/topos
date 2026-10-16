@@ -11,7 +11,7 @@ import {
 } from '@/runtime.js';
 import { RENDER_DOCUMENT_TOOL_NAME } from '@/tool.js';
 
-import { fakeRenderer, type FakeRenderer } from './support/context.js';
+import { fakeRenderer, makeWorkspace, type FakeRenderer } from './support/context.js';
 
 function contextOn(process: ProcessContext): PluginRunContext {
   return {
@@ -82,5 +82,37 @@ describe('运行贡献', () => {
 
     expect(factory).toHaveBeenCalledTimes(2);
     expect(factory.mock.calls[0]?.[0]).toBe(first);
+  });
+
+  it('口袋里没有渲染器（缺键、不是对象、没有 access）→ 一件工具都不装', () => {
+    for (const pocket of [undefined, 'renderer', { access: null }]) {
+      const tools = documentRenderToolExtension()({
+        run: { signal: new AbortController().signal } as unknown as RunContext,
+        config: {
+          extensions: pocket === undefined ? {} : { [DOCUMENT_RENDER_CONFIG_KEY]: pocket },
+        } as unknown as ToolSuiteConfig,
+        knownToolNames: () => [],
+      } as never);
+      expect(tools).toEqual([]);
+    }
+  });
+
+  it('装了识图工具时，回执的下一步把它作为退路给出', async () => {
+    const workspace = makeWorkspace();
+    try {
+      workspace.put('a.pdf', new TextEncoder().encode('%PDF-1.4 fixture'));
+      const [tool] = documentRenderToolExtension()({
+        run: { signal: new AbortController().signal } as unknown as RunContext,
+        config: {
+          extensions: { [DOCUMENT_RENDER_CONFIG_KEY]: { access: fakeRenderer() } },
+        } as unknown as ToolSuiteConfig,
+        knownToolNames: () => ['image_describe'],
+      } as never);
+      const result = await tool!.execute({ path: 'a.pdf' }, workspace.context);
+
+      expect(result.output).toContain('image_describe');
+    } finally {
+      workspace.cleanup();
+    }
   });
 });
