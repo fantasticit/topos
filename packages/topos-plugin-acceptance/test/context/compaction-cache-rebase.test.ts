@@ -223,7 +223,6 @@ async function harnessOf(
     registry,
     model,
     rebases: () => rebases,
-    cacheEnabled: () => baseline.enabled,
   };
 }
 
