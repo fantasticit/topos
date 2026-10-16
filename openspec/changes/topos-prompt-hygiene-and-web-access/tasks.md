@@ -272,3 +272,5 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
   `narrowTo(aliases)`，`instantiateExpertTools` 只命中部分别名时调用它；入口按命中集合重造（索引、
   describe、call、审批目标同收窄），真名或全部别名（含通配）仍拿原件；成员表外与缺 `tool` 的 `call` 经 `Tool.precheck` 在审批前失败。裁决与否决的方向见
   `openspec/changes/topos-mcp-alias-narrow/proposal.md`。
+  **2026-10-16 回收进插件**：别名与收窄从 core / plugin-runtime 删除，由 MCP 插件按
+  `expertToolNames()` 自己裁，见 `openspec/changes/topos-mcp-whitelist-in-plugin/proposal.md`。
