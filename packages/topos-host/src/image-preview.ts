@@ -21,7 +21,7 @@
  */
 import type { FilePreview, PreviewInput, PreviewProvider } from '@topos/core';
 
-import { decodePng, encodePng, resizeRaster } from '@topos/document-render';
+import { decodePng, encodePng, resizeRaster } from './png-thumbnail.js';
 
 /**
  * 缩略图长边上限。

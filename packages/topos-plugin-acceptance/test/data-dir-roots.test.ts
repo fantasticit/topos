@@ -43,7 +43,7 @@ function bothRoots(): {
   return {
     home,
     cli: openCliProcess({ home, homedir: home, env: {} }),
-    host: createHostProcessContext({ home, homedir: home }).context,
+    host: createHostProcessContext({ home, homedir: home }),
   };
 }
 

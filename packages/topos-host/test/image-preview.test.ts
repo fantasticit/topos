@@ -15,7 +15,7 @@ import {
   createImageThumbnailProvider,
   sniffImageMediaType,
 } from '@/image-preview.js';
-import { decodePng } from '@topos/document-render';
+import { decodePng } from '@/png-thumbnail.js';
 import type { PreviewInput } from '@topos/core';
 
 function be32(value: number): number[] {

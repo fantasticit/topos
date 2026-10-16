@@ -56,19 +56,3 @@ export function materializePluginRunPlatformNeeds(
     landingDirnames: Object.freeze([...new Set(landingDirnames)]),
   });
 }
-
-/**
- * 最终启用的 run owner 里有没有谁申请了文档渲染平台资源。
- *
- * 组合根只在答「有」时把资源放进运行上下文；平台不识别是哪个插件要它。
- */
-export function pluginRunNeedsDocumentRender(
-  registry: PluginContributionRegistry | undefined,
-  enabledPluginIds?: ReadonlySet<string>,
-): boolean {
-  return (registry?.list('run') ?? []).some(
-    (record) =>
-      (enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id)) &&
-      runContributionOf(record.value)?.platformNeeds?.documentRender === true,
-  );
-}

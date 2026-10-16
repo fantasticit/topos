@@ -94,8 +94,6 @@ const DESKTOP_BLACKLIST = [
 const RUNTIME_ALLOWLIST = [
   '@topos/core',
   '@topos/doctor',
-  // 文档渲染共享库：组合根具体化唯一那一个渲染器（Office 预览 + 插件平台资源共用）。
-  '@topos/document-render',
   '@topos/experts',
   // 组合根只读取清单契约，不读取具体插件实现。
   '@topos/plugin-contract',

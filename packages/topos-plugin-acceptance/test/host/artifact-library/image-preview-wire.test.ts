@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { createDesktopHost } from '@/main.js';
 import { dispatchControl } from '@/control.js';
 import { ToposHost } from '@/host.js';
-import { decodePng } from '@topos/document-render';
+import { decodePng } from '@/png-thumbnail.js';
 import { THUMBNAIL_MAX_EDGE, THUMBNAIL_PASSTHROUGH_BYTES } from '@/image-preview.js';
 
 import { disposeTestHost, tempHome } from '@host-test/support.js';

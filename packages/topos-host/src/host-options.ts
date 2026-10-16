@@ -2,13 +2,7 @@
  * 宿主的装配入参。**从 `host.ts` 分出来**：那份文件已到有效行上限，而"用什么装起来"
  * 与"装起来之后怎么干活"本来就是两件事。
  */
-import type {
-  ExpertPackageCollection,
-  ModelTransport,
-  ProcessContext,
-  SandboxSelector,
-} from '@topos/core';
-import type { DocumentRenderer } from '@topos/document-render';
+import type { ExpertPackageCollection, ModelTransport, SandboxSelector } from '@topos/core';
 import type { ProcessSupervisor } from '@topos/plugin-node-api';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
@@ -75,10 +69,4 @@ export interface HostOptions {
    * 给出的实现必须由组合根放在其受限执行边界内。
    */
   readonly officePreview?: ConfiguredOfficePreviewOptions | undefined;
-  /**
-   * 文档渲染器的工厂（`topos-office-render` design §四 方案 A）。给了它，宿主在进程上下文
-   * 建好之后具体化**一个**渲染器：同一实例既作为 Office 预览的转换器（`officePreview` 未显式
-   * 给出时），又作为平台资源交给申请了它的插件。不给就两样都没有。
-   */
-  readonly documentRender?: ((process: ProcessContext) => DocumentRenderer) | undefined;
 }

@@ -20,7 +20,6 @@ import {
   type ModelProfileDoc,
 } from '@topos/core';
 import type { ToposPluginManifest } from '@topos/plugin-contract';
-import type { PluginRunContribution } from '@topos/plugin-node-api';
 import type { PluginEnablementState, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 
 import { readDisabledCapabilities, writeDisabledCapabilities } from './capability-state.js';
@@ -36,6 +35,7 @@ import {
   type PluginCatalogRow,
 } from './plugin-catalog-rpc.js';
 import { modelSlotsOfManifest } from './plugin-model-slots.js';
+import { pluginReadinessTextOf } from './plugin-readiness.js';
 
 /** 一格模型槽 + 现在指到哪个档案（`null` = 未指派或指派已不可用）。 */
 export interface PluginModelBinding extends ModelBindingSlot {
@@ -54,7 +54,7 @@ export interface PluginEnablementRow {
   readonly blockedBy?: string | undefined;
   /** （传递地）把它当必需依赖的钉死插件 id；有值即固定启用、不可拨。 */
   readonly requiredBy?: readonly string[] | undefined;
-  /** 开着，但还差模型指派，相应功能因此不会出现。 */
+  /** 开着，但还差一件配置（模型指派，或插件自报的就绪缺口），相应功能因此不会出现。 */
   readonly needsConfig?: string | undefined;
   readonly models?: readonly PluginModelBinding[] | undefined;
 }
@@ -83,53 +83,29 @@ function needsConfigTextOf(models: readonly PluginModelBinding[]): string | unde
   return `尚未指定${names}，相应功能不会出现。请在本卡片中选择一个模型档案；若没有可选项，请先在「设置 → 模型」中添加。`;
 }
 
-/** 宿主没有具体化文档渲染器时，申请了它的插件卡片上说的那句话。 */
-const DOCUMENT_RENDER_ABSENT =
-  '当前版本的应用未包含文档渲染组件，相应功能不会出现。请更新到最新版本的应用后重试。';
-
-/**
- * 运行贡献声明了 `platformNeeds.documentRender` 的插件 id。
- *
- * **宿主不认识是哪个插件**：判据只看通用的平台资源声明，与 run-wiring 交资源用的是同一个判据。
- */
-function documentRenderOwnersOf(host: ToposHost): ReadonlySet<string> {
-  return new Set(
-    (host.pluginContributions?.list('run') ?? [])
-      .filter(
-        (record) =>
-          (record.value as PluginRunContribution | undefined)?.platformNeeds?.documentRender ===
-          true,
-      )
-      .map((record) => record.plugin.id),
-  );
-}
-
-/** 平台资源缺什么：可用答 `undefined`，否则答渲染器自己给的那句面向用户的话。 */
-async function documentRenderGapOf(host: ToposHost): Promise<string | undefined> {
-  if (host.documentRender === undefined) {
-    return DOCUMENT_RENDER_ABSENT;
-  }
-  const status = await host.documentRender.status();
-  return status.available ? undefined : status.message;
+/** 两个来源各一句：模型指派在前（卡片上就能补），插件自报的在后。 */
+function joinedNeedsConfig(...texts: readonly (string | undefined)[]): string | undefined {
+  const present = texts.filter((text): text is string => text !== undefined);
+  return present.length === 0 ? undefined : present.join('');
 }
 
 /**
  * 一行启用栏：判据结论 + 清单的生效时机 + 模型槽与「还差一件配置」。纯函数。
- *
- * `platformGap` 是这个插件申请的平台资源当前缺什么（一句面向用户的话）；模型槽没配齐时
- * 先说模型那一句——两件都缺时用户先补哪一件都行，但卡片上只有一行，不叠两句。
+ * `readiness` 是插件自报的那句话（{@link pluginReadinessTextOf}），只在启用时并进来。
  */
 export function pluginEnablementRowOf(
   manifest: ToposPluginManifest,
   state: PluginEnablementState,
   availableBindings: Readonly<Record<string, string>>,
-  platformGap?: string,
+  readiness?: string,
 ): PluginEnablementRow {
   const { capability } = manifest;
   const models = modelSlotsOfManifest(manifest).map((slot) =>
     Object.freeze({ ...slot, profileId: availableBindings[slot.key] ?? null }),
   );
-  const needsConfig = state.enabled ? (needsConfigTextOf(models) ?? platformGap) : undefined;
+  const needsConfig = state.enabled
+    ? joinedNeedsConfig(needsConfigTextOf(models), readiness)
+    : undefined;
   return Object.freeze({
     enabled: state.enabled,
     selfEnabled: state.selfEnabled,
@@ -154,11 +130,20 @@ export async function listPluginRows(host: ToposHost): Promise<readonly PluginLi
   ]);
   const bindings = availableBindingsOf(doc);
   const { states } = pluginEnablementFrom(host, disabled);
-  const documentRenderOwners = documentRenderOwnersOf(host);
-  const documentRenderGap =
-    documentRenderOwners.size === 0 ? undefined : await documentRenderGapOf(host);
   const rows = new Map(listPluginCatalog(host).map((row) => [row.id, row]));
   const entries = new Map(pluginCatalogOf(host).map((entry) => [entry.manifest.id, entry]));
+  const readiness = new Map(
+    await Promise.all(
+      states
+        .filter((state) => state.enabled)
+        .map(async (state) => {
+          const manifest = entries.get(state.pluginId)?.manifest;
+          const text =
+            manifest === undefined ? undefined : await pluginReadinessTextOf(host, manifest);
+          return [state.pluginId, text] as const;
+        }),
+    ),
+  );
   // 按判据的顺序发（依赖优先、同层按能力键）：地基排在依赖它的那几个前面，界面照这个顺序摆。
   return Object.freeze(
     states.flatMap((state) => {
@@ -173,7 +158,7 @@ export async function listPluginRows(host: ToposHost): Promise<readonly PluginLi
                 entry.manifest,
                 state,
                 bindings,
-                documentRenderOwners.has(state.pluginId) ? documentRenderGap : undefined,
+                readiness.get(state.pluginId),
               ),
             }),
           ];

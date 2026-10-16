@@ -177,9 +177,6 @@ export async function materializePluginRunContributions(
     const resolved = await invokeGuardedPluginContribution(registry, record, () =>
       value.materialize({
         ...context,
-        // 平台资源只交给申请了它的 owner；没申请的拿到的上下文里没有这一格。
-        documentRender:
-          value.platformNeeds?.documentRender === true ? context.documentRender : undefined,
         ...(registry === undefined
           ? {}
           : { auxiliaryModels: ownerAuxiliaryModelAccess(registry, record, auxiliaryModels) }),

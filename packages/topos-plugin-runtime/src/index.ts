@@ -184,7 +184,6 @@ export {
 } from './model-binding-slots.js';
 export {
   materializePluginRunPlatformNeeds,
-  pluginRunNeedsDocumentRender,
   type MaterializedPluginRunPlatformNeeds,
 } from './run-platform-needs.js';
 export {

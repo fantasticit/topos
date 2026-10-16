@@ -25,9 +25,8 @@ export interface LibreOfficePreviewOptions {
 }
 
 /**
- * 宿主允许接入的 Office 预览配置。产线上转换器来自组合根具体化的文档渲染器
- * （`host-process.ts`：跟随「文档渲染」插件的启用状态、不阻塞发布）；用例与嵌入宿主可显式给。
- * 两者都没有时组合根不注册 Office 提供方，不会启动任何本机进程。
+ * 宿主允许接入的 Office 预览配置。转换器必须由部署方显式提供；没有这一格时，
+ * 组合根不会注册 Office 提供方，因而不会暗中启动任何本机进程。
  */
 export interface ConfiguredOfficePreviewOptions extends LibreOfficePreviewOptions {
   readonly convert: (input: OfficeConvertInput) => Promise<Uint8Array>;
@@ -74,7 +73,7 @@ export function createLibreOfficePreviewProvider(
 
   async function generate(input: PreviewInput): Promise<FilePreview> {
     if (convert === undefined) {
-      throw new Error('此 Office 文件暂时无法在此预览。请将它下载到本地，用相应的应用打开。');
+      throw new Error('当前宿主未配置受限的 Office 预览转换器，请在系统应用中打开此文件。');
     }
     const key = `libreoffice-pdf@1:${input.digest}`;
     const existing = cache.get(key);

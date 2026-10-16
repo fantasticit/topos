@@ -15,6 +15,12 @@ export {
   MENTION_SOURCE_HINT_LIMIT,
   MENTION_SOURCE_TITLE_LIMIT,
 } from './mention-source-declaration.js';
+export {
+  PLUGIN_READINESS_TEXT_LIMIT,
+  pluginReadinessOf,
+  type PluginReadiness,
+  type PluginReadinessDeclaration,
+} from './readiness-declaration.js';
 export { parseProcessPermissionsV1 } from './process-capability.js';
 export { parsePluginMigrationDeclaration } from './migration-declaration.js';
 export {

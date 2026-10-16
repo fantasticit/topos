@@ -1,3 +1,5 @@
+import type { PluginReadinessDeclaration } from './readiness-declaration.js';
+
 export interface PluginProtocolVersion {
   readonly major: number;
   readonly minor: number;
@@ -306,6 +308,8 @@ export interface PluginContributionDeclarations {
   readonly fileSources?: readonly PluginFileSourceDeclaration[] | undefined;
   /** 通用 `@` 候选来源（design §23.22）：与文件来源并存、互不读对方。 */
   readonly mentionSources?: readonly PluginMentionSourceDeclaration[] | undefined;
+  /** 插件自报就绪状态（`topos-plugin-readiness-status`）：宿主列插件时替它调这个 control。 */
+  readonly readiness?: PluginReadinessDeclaration | undefined;
   /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */
   readonly sessionInputs?: readonly unknown[] | undefined;
   /**
