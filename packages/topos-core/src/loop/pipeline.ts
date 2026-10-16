@@ -295,11 +295,12 @@ async function authorize(
     options.context === undefined
       ? undefined
       : tool.security?.target?.(call.input, options.context);
+  const effect = tool.security?.effectOf?.(call.input) ?? tool.security?.effect;
   const outcome = await gate.authorize({
     callId: call.callId,
     toolName: call.name,
     input: call.input,
-    ...(tool.security === undefined ? {} : { effect: tool.security.effect }),
+    ...(effect === undefined ? {} : { effect }),
     ...(target === undefined ? {} : { target }),
     pathTarget: tool.security?.pathTarget,
     searchesDescendants: tool.security?.searchesDescendants,
@@ -313,7 +314,7 @@ async function authorize(
     requiresApproval:
       requiresSandboxWriteApproval(target, options.context, tool.security, call.input) ||
       (options.context?.policy.mode === 'read-only' &&
-        (tool.security?.effect === 'write' || tool.security?.effect === 'destructive')),
+        (effect === 'write' || effect === 'destructive')),
   });
   return applyPreapproval(outcome, gate.preapproval);
 }
@@ -358,12 +359,41 @@ function approvalTargetChanged(
   );
 }
 
+/**
+ * 审批之前的入参预检（`Tool.precheck`）。必然失败的调用不进审批：卡上的会是一个不会发生的
+ * 操作，「始终允许」却会留下真规则。
+ *
+ * 预检返回 `ok: true` 不算拒绝，照常审批——这道口子只能让调用更早失败，不能让它绕过审批。
+ * 预检抛错与 `execute` 抛错同一形态折成结果：本模块对外承诺永不抛错、永不丢结果。
+ */
+function prechecked(tool: Tool, call: ToolCallRecord): Attempt | undefined {
+  try {
+    const rejected = tool.precheck?.(call.input);
+    return rejected === undefined || rejected.ok
+      ? undefined
+      : { result: rejected, status: 'error', approval: undefined };
+  } catch (error: unknown) {
+    return {
+      result: toolFailure(
+        'command-failed',
+        `工具 ${call.name} 执行时抛出异常：${error instanceof Error ? error.message : String(error)}`,
+      ),
+      status: 'error',
+      approval: undefined,
+    };
+  }
+}
+
 /** 审批 + 执行。**参数只在这里取一次**，取的就是审批冻结后的那一份。 */
 async function attempt(
   options: ToolDispatchOptions,
   tool: Tool,
   call: ToolCallRecord,
 ): Promise<Attempt> {
+  const rejected = prechecked(tool, call);
+  if (rejected !== undefined) {
+    return rejected;
+  }
   let approval: ApprovalOutcome | undefined;
   try {
     approval = await authorize(options, tool, call);

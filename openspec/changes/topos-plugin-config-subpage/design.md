@@ -170,6 +170,30 @@
      于是 文件 0 < 插件 50 < 技能 100 < 智能体 200 < 定时任务 300。
    - `primary-navigation-orders` 门禁要求插件之间 order 唯一；50 这个平台位置由 `nav.ts` 持有，插件声明不得占用（用例守）。
 
+### 裁决 9：「内置插件」排序改为「需要配置 → 可以配置 → 无配置项」（用户 2026-10-15）
+
+**取代** `topos-plugin-page-list-order-refinement`（S-APP-37，#238）的四档排序。用户原话：需要配置、可以配置的插件放在最上面。
+
+- 一级键，只看声明与状态：
+  1. **需要配置**：已启用但尚未完成配置，卡片上有待配置提示（`needsConfig` 有值）；
+  2. **可以配置**：有「配置」入口（有配置条目且宿主接了 `onOpenConfig`）；
+  3. **无配置项**。
+- 二级键沿用旧规则：可开关在前、固定启用在后；同档保持宿主清单原序。
+- 不写插件特判；实现是纯函数 `features/capabilities/model/capability-order.ts`，用例覆盖「一级 × 二级」组合。
+- 与旧四档的差别：旧规则里固定启用的待配置项排在所有可开关普通项之后；新规则下它仍在「需要配置」一档、只排在同档可开关项之后，
+  整体先于一切「可以配置」与「无配置项」。
+
+### 缺陷记录：行末「配置」按钮读成纯文字（用户 2026-10-15 桌面端实测）
+
+- 现象：亮色下「配置」只见图标与文字，没有边框、没有底色，像文字链接。
+- 排查：Chromium 与 Playwright WebKit 渲染插件页，按钮都是 `type="button"`、antd 标准默认按钮，`border-top-width` 均为 1px——静态渲染下没有缺陷，
+  代码（`PluginConfigButton`、`row-action.module.css`）也没有改 type 或清边框。
+- 根因（与 `fix/sidebar-jitter` 同一个）：宿主与每个 embedded 插件包各带一份 antd cssinjs，同一主题生成的样式节点按哈希共用 head 里的同一个 `<style>`；
+  插件卸载时无条件删掉它们，宿主正在用的 `--ant-btn-*` 变量随之消失，`border: var(...)` 在计算期失效，按钮退成无边框、透明底。
+  复现：先挂载再卸载一个 embedded 包，宿主默认按钮的计算样式由 `1px solid / #fff` 变为 `0px none / transparent`（WebKit，修前）；
+  套上 `fix/sidebar-jitter` 的 `tools/vite-embedded-surface.mjs` 后保持 `1px solid / #fff`。用户先进过「技能」「智能体」等 embedded 页面再回到「插件」页，正是这条路径。
+- 处理：不在按钮上叠加样式补边框（那只会掩盖问题），修复归 `fix/sidebar-jitter`（d9d475846）。本 change 只做排序（裁决 9）。
+
 ## 2. UX 初稿（S-APP-38，v1，2026-10-15，状态：初稿／待确认）
 
 设计源（可编辑）：`assets/plugin-config-subpage-v1.html`；确定性渲染：`assets/render-plugin-config-subpage.mjs`
@@ -184,6 +208,7 @@
 ![S-APP-38-A 插件列表（暗）](assets/ux-plugin-config-subpage-v1-plugin-list-dark.png)
 
 行末动作轴沿用 S-APP-37：开关在前、「配置」在后；固定启用项没有配置则无按钮。
+行序按裁决 9：需要配置 → 可以配置 → 无配置项（图中消息助理、图像生成在最前）；「配置」按钮丢边框的缺陷与根因见下方缺陷记录。
 
 ### 2.2 二级配置页：消息助理与 MCP 服务
 

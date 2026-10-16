@@ -197,10 +197,9 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 ## 已知口子
 
 - **`workflow_start` 描述无条件承诺「[专家:x] 的步骤交给专家 x 执行」**：在没有子代理执行环境的运行里（团队成员的派生运行会删掉子代理配置键），执行体以「本次运行没有可用的专家执行环境」失败，该步落 failed。影响面小（成员通常不起流程），描述暂不按装配条件拆；若要拆，`workflow_start` 描述按子代理插件在场与否出两段。
-- **独立评审留下的后续项**（2026-10-15）：子运行压掉 `plugin.topos_plugin_subagent` 后配置
-  口袋里仍留着 `SUBAGENT_CONFIG_KEY`（白名单含 `subagent_*` 的专家会有工具无说明）；
-  `team-dispatch-prompt.test.ts` 仍有几处文案断言。其余四项（词表多份拷贝、只读回执与 41 节、
-  两层截断附注、只读交付无用例）已在 `fix/core-followups` 处理，裁决见「3.1 补记」。
+- ~~**独立评审留下的后续项**（2026-10-15）~~（全部已处理）：词表多份拷贝、只读回执与 41 节重复、
+  两层截断附注、只读交付无用例四项在 `fix/core-followups` 处理，裁决见「3.1 补记」；子运行残留
+  `SUBAGENT_CONFIG_KEY` 与 `team-dispatch-prompt.test.ts` 的文案断言见 `topos-derived-run-projection`。
 - **只读主运行没有交付落点**（`fix/core-followups` 补用例时撞出）：交付落点
   （`artifactRunContribution` 的 `delegatedWritableRootDirnames`）只经
   `delegatedWritableRootsByMode` 交给**派生运行**；主运行的 `extraWritableRoots` 只有
@@ -214,19 +213,20 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 - **只读运行的 shell 能写整个主目录**（同上撞出，未修）：`writableRootsFor` 对 `read-only` 只是
   `byMode` 为空，`extraWritableRoots` 照加；两个组合根给主运行的额外根是整个主目录（非 Windows），
   工作区通常在主目录里——于是交互档只读运行里，沙箱放行 shell 写工作区，只有 `Write` / `Edit`
-  被 `guardWriteMode` 拦。41 节「shell 里的重定向……同样写不进去」在这一格不成立。要么只读档不并
-  主目录，要么 41 节改口；属安全边界裁决，另起 change。
-- **团长派出的子代理子运行会继承团队标志与团队配置键**（`child.ts` 的 `...base` 带着
-  `teamLeader` 与 `TEAM_CONFIG_KEY`），于是 68 节会渲染给一个不是团长的子运行。子代理包不能
-  依赖团队包（依赖方向是 team → subagent），要修得在团队侧把派生运行的标志压掉，或在 core
-  给派生运行一个「只保留自己声明的标志」的口子。装配矩阵没建模这一格。
+  被 `guardWriteMode` 拦。41 节「shell 里的重定向……同样写不进去」在这一格不成立。由 `openspec/changes/topos-readonly-write-boundary/` 修复（只读档
+  不再并主目录）。
+- ~~**团长派出的子代理子运行会继承团队标志与团队配置键**~~（已修：core 给派生运行一个领域无关的
+  投影口 `projectDerivedRunConfig`，团队在运行附件里挂投影器把自己的两个配置键与四枚角色标志从
+  非成员的派生运行上摘掉；装配矩阵的子代理角色按父运行单人 / 团长建模。裁决见
+  `openspec/changes/topos-derived-run-projection`）。
 - **装配矩阵是静态建模**：`child.ts` / `member.ts` 的标志覆盖规则抄在用例里，改了那两处
   代码要同步改矩阵；真装配版（每格一套会话状态 + 各插件 dist）没做。
 - **成员的工作项节只在白名单覆盖整套 `work_*` 时渲染**：节的粒度是插件级，部分白名单
   下节里仍会点到成员没有的工具，所以宁可不渲染；部分白名单的成员只靠工具描述。
 
 - **顺带发现、本轮不修的代码缺口**（各自另起 change）：`automation_update` 传
-  `workspaceId: null` 可清空必填项；`team_create` 不查重直接覆写。
+  `workspaceId: null` 可清空必填项；~~`team_create` 不查重直接覆写~~（已修：重名拒绝，64 节合并为
+  「同名的专家与团队都不许覆盖」）。
 - [x] **工作项闸门三处缺口**（2026-10-15，分支 `fix/work-gates`）：
   - **需审批项直达 `done`**：`gates.ts` 的 `settleProblem` 加审批一格，判据仍是
     `approvalMissing` 一处；从 `in_progress` 收尾不判（进入时已过闸，否则执行体每次收尾都被挡），
@@ -268,7 +268,7 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 - **`web_search` 界面卡片没做**：首轮走通用工具结果渲染。
 - **MCP 延迟加载的入口工具本身也占工具表**：服务器很多时仍有体量；按服务器分组折叠是
   后续工作。
-- **白名单别名把「一件工具」放宽成「整台服务器」**：专家只写 `mcp__notes__search`，拿到的是
-  入口 `mcp_notes`，而入口的 `call` 能调该服务器的全部工具。这是 design §2.3 接受的裁决
-  （否则专家手里一件 MCP 工具都没有），但要登记。收窄方向：`expertScoped` 把命中的别名交给
-  入口，入口按命中集合裁掉索引与 `call`（`Tool` 需要一个「按白名单实例化」的口子，今天没有）。
+- ~~**白名单别名把「一件工具」放宽成「整台服务器」**~~ **已收窄**（2026-10-15）：`Tool` 加可选
+  `narrowTo(aliases)`，`instantiateExpertTools` 只命中部分别名时调用它；入口按命中集合重造（索引、
+  describe、call、审批目标同收窄），真名或全部别名（含通配）仍拿原件；成员表外与缺 `tool` 的 `call` 经 `Tool.precheck` 在审批前失败。裁决与否决的方向见
+  `openspec/changes/topos-mcp-alias-narrow/proposal.md`。

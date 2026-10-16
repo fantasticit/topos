@@ -1,6 +1,7 @@
 import type { AgentConfig, Tool } from '@topos/core';
 import { runContribution, type PluginRunContribution } from '@topos/plugin-node-api';
 
+import { teamDerivedRunProjector } from './derived-run.js';
 import { teamRunFactsOf } from './node/runtime-facts.js';
 import {
   TEAM_ADMIN_CONFIG_KEY,
@@ -62,6 +63,15 @@ function projectedConfig(config: Readonly<Partial<AgentConfig>>): Readonly<Parti
   assertProjectionAvailable(config);
   return Object.freeze({
     ...config,
+    /*
+     * 派生运行（团长派出的子代理等）由派生方调 core 的 `projectDerivedRunConfig`，团队那份
+     * 配置键与角色标志在那里由本包摘掉（`derived-run.ts`）。挂在附件上而不是 `materialize`：
+     * 投影器是运行配置的一部分，要随 `...base` 传给派生运行。
+     */
+    derivedRunProjectors: Object.freeze([
+      ...(config.derivedRunProjectors ?? []),
+      teamDerivedRunProjector,
+    ]),
     promptContext: Object.freeze({
       ...config.promptContext,
       flags: Object.freeze({

@@ -328,7 +328,7 @@ describe('技能插件独立界面', () => {
     await screen.findByText('mapping');
     await user.click(screen.getByRole('button', { name: '查看research' }));
     let detail = await screen.findByRole('dialog');
-    expect(within(detail).queryByRole('button', { name: /删除/u })).toBeNull();
+    expect(within(detail).queryByRole('button', { name: /删\s?除/u })).toBeNull();
     await user.click(within(detail).getByRole('button', { name: /停\s?用/u }));
     await waitFor(() =>
       expect(within(detail).queryByRole('button', { name: /停\s?用/u })).toBeNull(),
@@ -343,7 +343,7 @@ describe('技能插件独立界面', () => {
 
     await user.click(screen.getByRole('button', { name: '查看mapping' }));
     detail = await screen.findByRole('dialog');
-    await user.click(within(detail).getByRole('button', { name: /删除/u }));
+    await user.click(within(detail).getByRole('button', { name: /删\s?除/u }));
     const confirm = (await screen.findAllByRole('dialog')).at(-1)!;
     await user.click(confirm.querySelector('.ant-btn-dangerous')!);
     await waitFor(() => {
@@ -352,6 +352,26 @@ describe('技能插件独立界面', () => {
         name: 'mapping',
       });
     });
+  });
+
+  it('删除入口的可访问名称不以省略号结尾：详情页脚与「…」菜单一致，确认仍然出现', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const fixture = fixtureOf([{ name: 'mapping', origin: 'user', removable: true }]);
+    render(<SkillCatalog client={fixture.client} listing={listing} />);
+
+    await screen.findByText('mapping');
+    await user.click(screen.getByRole('button', { name: '更多操作：mapping' }));
+    const item = await screen.findByRole('menuitem', { name: /删除/u });
+    expect(item.textContent ?? '').not.toMatch(/(…|\.{3})\s*$/u);
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: '查看mapping' }));
+    const detail = await screen.findByRole('dialog');
+    const remove = within(detail).getByRole('button', { name: /删\s?除/u });
+    expect(remove.textContent ?? '').not.toMatch(/(…|\.{3})\s*$/u);
+    await user.click(remove);
+    expect(fixture.callControl).not.toHaveBeenCalledWith('skill.remove', expect.anything());
+    expect((await screen.findAllByRole('dialog')).length).toBe(2);
   });
 
   it('同名压缩包必须明确允许覆盖后才安装', async () => {

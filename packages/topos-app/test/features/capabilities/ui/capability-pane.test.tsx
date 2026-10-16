@@ -210,8 +210,8 @@ describe('能力块列表', () => {
     ).toBe(true);
   });
 
-  /** S-APP-37：先分可开关与固定启用，再在各段内把配置缺口交给用户。 */
-  it('按可开关待配置、可开关普通、固定待配置、固定普通四档稳定排序', () => {
+  /** 用户 2026-10-15 裁决（取代 S-APP-37 的四档）：一级键需要配置 → 可以配置 → 无配置项，二级键可开关 → 固定。 */
+  it('需要配置的排在最前，其余无配置入口者按可开关、固定启用稳定排序', () => {
     render(
       <CapabilityPane
         capabilities={capabilityRowsOf([
@@ -266,12 +266,47 @@ describe('能力块列表', () => {
       ),
     ).toEqual([
       'config-first',
+      'config-fixed',
       'ordinary-first',
       'ordinary-second',
-      'config-fixed',
       'fixed-first',
       'fixed-second',
     ]);
+  });
+
+  it('有配置入口的插件排在无配置项的插件之前，待配置者又在它们之前', () => {
+    const entry = (id: string): PluginConfigEntry => ({
+      ...MODEL_BACKED_ENTRY,
+      pluginId: `@fixture/${id}`,
+    });
+    const plain = (id: string) => ({
+      id,
+      packageName: `@fixture/${id}`,
+      enabled: true,
+      selfEnabled: true,
+    });
+    render(
+      <CapabilityPane
+        capabilities={capabilityRowsOf([
+          plain('plain'),
+          plain('configurable'),
+          { ...plain('pending'), needsConfig: '尚未完成配置。' },
+        ])}
+        configEntries={
+          new Map([
+            ['@fixture/configurable', entry('configurable')],
+            ['@fixture/pending', entry('pending')],
+          ])
+        }
+        onOpenConfig={() => undefined}
+      />,
+    );
+
+    expect(
+      [...document.querySelectorAll('[data-capability]')].map((one) =>
+        one.getAttribute('data-capability'),
+      ),
+    ).toEqual(['pending', 'configurable', 'plain']);
   });
 
   it('「配置」入口与启停状态共用每行末端动作区，且是动作区最后一项', () => {

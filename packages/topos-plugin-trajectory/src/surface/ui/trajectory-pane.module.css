@@ -345,11 +345,13 @@
 }
 
 .recordType {
+  --lane-tone: var(--tone-slate);
   overflow: hidden;
   padding: 3px 7px;
   border-radius: var(--radius-chip);
-  color: hsl(var(--tone-slate));
-  background: hsl(var(--tone-slate) / 0.1);
+  /* 泳道色掺一部分前景色：色调本身在 10% 底色上达不到 AA，掺色后亮暗两档都能读。 */
+  color: color-mix(in srgb, hsl(var(--lane-tone)) 72%, hsl(var(--foreground)));
+  background: hsl(var(--lane-tone) / 0.1);
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--fs-xs);
@@ -357,18 +359,15 @@
 }
 
 .recordRow:global(.ant-btn)[data-lane='input'] .recordType {
-  color: hsl(var(--tone-green));
-  background: hsl(var(--tone-green) / 0.1);
+  --lane-tone: var(--tone-green);
 }
 
 .recordRow:global(.ant-btn)[data-lane='model'] .recordType {
-  color: hsl(var(--tone-violet));
-  background: hsl(var(--tone-violet) / 0.1);
+  --lane-tone: var(--tone-violet);
 }
 
 .recordRow:global(.ant-btn)[data-lane='tool'] .recordType {
-  color: hsl(var(--tone-amber));
-  background: hsl(var(--tone-amber) / 0.1);
+  --lane-tone: var(--tone-amber);
 }
 
 .recordSummary {

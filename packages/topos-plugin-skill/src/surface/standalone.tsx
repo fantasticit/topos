@@ -35,6 +35,7 @@ import {
   type SkillTabId,
 } from './skill-model.js';
 import { createSkillSurfaceService } from './skill-surface-service.js';
+import './skill-dialogs.overlay.css';
 import './standalone.css';
 
 type Notice = { readonly kind: 'success' | 'error'; readonly text: string };

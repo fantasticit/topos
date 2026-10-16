@@ -28,6 +28,7 @@ import { BUILTIN_PROMPTS_DIR, PROMPT_VAR_NAMES, promptFlagsOf } from '@core/comp
 import { memberWakeupTextOf } from '@/member-claim';
 import { teamPromptVars } from '@/prompt';
 import {
+  TEAM_ADMIN_CONFIG_KEY,
   TEAM_CONFIG_KEY,
   TEAM_PROMPTS_DIR,
   teamPromptFlags,
@@ -62,7 +63,7 @@ const BASE_VARS = {
  * `subagent` 给真即这次运行同时配了子代理面——团长手上有 `subagent_start`，
  * `68-team-subagent.md` 那一小节才装；缺省不配，与没装子代理插件的运行同形。
  */
-async function assembleWith(team: TeamConfig | undefined, subagent = false) {
+async function assembleWith(team: TeamConfig | undefined, subagent = false, admin = false) {
   /*
    * **两个目录都要读**：core 的 `prompts/` 与本包的 `prompts/`。团队那两节已经跟着
    * 本包走了（`68-team.md` / `64-team-admin.md`），只读 core 的话下面那些断言全都在
@@ -83,6 +84,7 @@ async function assembleWith(team: TeamConfig | undefined, subagent = false) {
               extensions: {
                 [TEAM_CONFIG_KEY]: { actor: { team: team.name, role: 'leader' }, config: team },
                 ...(subagent ? { [SUBAGENT_CONFIG_KEY]: {} } : {}),
+                ...(admin ? { [TEAM_ADMIN_CONFIG_KEY]: {} } : {}),
               },
             },
       ),
@@ -117,25 +119,40 @@ function schemaFieldsOf(toolName: string): readonly string[] {
 }
 
 describe('团队节里的派活规程', () => {
-  it('把用户的成员 mention 解释为明确指派', async () => {
-    const withTeam = await assembleWith(CONFIG);
+  /**
+   * **团队已经选定，不再判断要不要组队**——它的结构形态是：带着团队时组队那一节（64）
+   * 不进装配结果、团长那一节（68）进，哪怕配置里同时还挂着管理面。两节同时在，必有一节
+   * 教的是错的。
+   */
+  it('带着团队时团长那一节在、组队那一节不在，即使管理面配置也在', async () => {
+    const withTeam = await assembleWith(CONFIG, false, true);
+    const ids = withTeam.sections.map((section) => section.id);
 
-    expect(withTeam.text).toContain('@成员名');
-    expect(withTeam.text).toContain('work_create');
-    expect(withTeam.text).toContain('不得只把工作项指派给自己');
-    expect(withTeam.text).toContain('第一批工具调用');
-    expect(withTeam.text).toContain('不要重新判断是否需要团队');
+    expect(ids).toContain('team');
+    expect(ids).not.toContain('team-admin');
   });
 
-  it('把匹配名册专家标识的稳定 mention 映射为成员工作项', async () => {
+  /**
+   * **派发规程点得到派发的那件工具与它真有的入参**，名单上每一位的名字与稳定专家标识都
+   * 渲染进了节——用户 @ 一位成员时，模型据以对上号的就是这两样。界面提交的引用记法
+   * `@expert{…}` 是一个文法标识，与工具名同一档。
+   */
+  it('派发规程点到建项工具与指派入参，名单上每一位的名字与稳定标识都在节里', async () => {
     const withTeam = await assembleWith(CONFIG);
+    const createFields = schemaFieldsOf(WORK_TOOL_NAMES[0]);
 
-    expect(withTeam.text).toContain(CONFIG.members[0]?.expert);
-    expect(withTeam.text).toContain(CONFIG.members[0]?.name);
-    expect(withTeam.text).toContain('稳定专家标识');
-    expect(withTeam.text).toContain('assignee');
-    expect(withTeam.text).toContain('member');
+    expect(withTeam.text).toContain(WORK_TOOL_NAMES[0]);
+    for (const field of ['assignee', 'member']) {
+      expect(createFields).toContain(field);
+      expect(withTeam.text).toContain(`\`${field}\``);
+    }
+    for (const member of CONFIG.members) {
+      expect(withTeam.text).toContain(member.name);
+      expect(withTeam.text).toContain(member.expert);
+    }
+    expect(withTeam.text).toContain('@expert{');
   });
+
   it('这一节进了装配结果，且点到派活要用的那两个工具', async () => {
     const withTeam = await assembleWith(CONFIG);
     const without = await assembleWith(undefined);
