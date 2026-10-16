@@ -170,6 +170,8 @@ interface Harness {
   readonly model: ModelClient;
   /** 压缩承认过自己动了前缀的次数：客户端 `cache.rebase` 被调用了几次。 */
   readonly rebases: () => number;
+  /** 缓存基线是否仍在生效：承认前缀变更不得靠把守卫关掉来蒙混。 */
+  readonly cacheEnabled: () => boolean;
 }
 
 /**
@@ -217,7 +219,14 @@ async function harnessOf(
     rebases += 1;
     rebase();
   };
-  return { run, config, registry, model, rebases: () => rebases };
+  return {
+    run,
+    config,
+    registry,
+    model,
+    rebases: () => rebases,
+    cacheEnabled: () => baseline.enabled,
+  };
 }
 
 /** 往日志里灌一段长内容，把估算顶过阈值。与 `auto-compact.test.ts` 同一手法。 */
@@ -270,6 +279,7 @@ describe('压缩之后的缓存基线', () => {
     expect(thrown).toBeUndefined();
     // 承认过，而不是把守卫关掉了。
     expect(harness.rebases()).toBe(1);
+    expect(harness.cacheEnabled()).toBe(true);
   });
 
   /**
