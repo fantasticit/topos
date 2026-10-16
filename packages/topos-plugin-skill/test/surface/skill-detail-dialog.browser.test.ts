@@ -16,9 +16,11 @@ import { chromium, webkit, type Browser, type BrowserType, type Page } from 'pla
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const appRoot = path.resolve(here, '../..');
-const skillRoot = path.resolve(appRoot, '../topos-plugin-skill');
-const require = (id: string) => path.resolve(appRoot, '..', '..', 'node_modules', id);
+const skillRoot = path.resolve(here, '../..');
+// 宿主全局弹窗样式只按路径读文件（不 import app 的任何 TS 模块）：弹窗经 portal 落在宿主 body 下，
+// 样式归宿主，本用例要复现的正是“宿主样式叠加插件产物”。
+const appRoot = path.resolve(skillRoot, '../topos-app');
+const require = (id: string) => path.resolve(skillRoot, '..', '..', 'node_modules', id);
 
 const PAGE = `<!doctype html><html><head><meta charset="utf-8">
 <link rel="stylesheet" href="/reset.css"><link rel="stylesheet" href="/tokens.css">
