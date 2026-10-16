@@ -10,12 +10,11 @@ import {
   type McpServerConfig,
   type McpStdioServerConfig,
   type McpToolLoading,
+  DEFAULT_MCP_TOOL_LOADING,
 } from './types.js';
 import { isMcpServerId } from './server-id.js';
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
-export const DEFAULT_MCP_TOOL_LOADING: McpToolLoading = 'deferred';
 
 /** 这一格缺席（旧配置、未显式选择）一律按 deferred 读，不改写存储。 */
 export function mcpToolLoadingOf(server: Pick<McpServerCommon, 'toolLoading'>): McpToolLoading {

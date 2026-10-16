@@ -267,12 +267,12 @@ function parseSteps(body: string, name: WorkflowName): readonly WorkflowStep[] {
   let baseline: number | undefined;
   let previousDepth = -1;
 
+  const bodies: string[][] = [];
   for (const line of body.split(/\r?\n/)) {
-    if (tracksFence(line, fence)) {
-      continue;
-    }
-    const matched = HEADING.exec(line);
+    const matched = tracksFence(line, fence) ? null : HEADING.exec(line);
     if (matched === null) {
+      // 第一个标题之前的文字是整份流程的说明，不属于任何一步。
+      bodies[steps.length - 1]?.push(line);
       continue;
     }
     const level = (matched[1] as string).length;
@@ -291,6 +291,7 @@ function parseSteps(body: string, name: WorkflowName): readonly WorkflowStep[] {
       throw invalid(`${where} 去掉标记后没有标题文字。`);
     }
     steps.push(Object.freeze({ title, depth, ...draft }));
+    bodies.push([]);
     previousDepth = depth;
   }
 
@@ -298,7 +299,33 @@ function parseSteps(body: string, name: WorkflowName): readonly WorkflowStep[] {
     // 空模板不是"什么都不做的流程"，是一份写坏了的文件。
     throw invalid(`流程 ${name} 里一个步骤都没有；步骤由 markdown 标题定义。`);
   }
-  return Object.freeze(steps);
+  rejectDelegatedParents(steps, name);
+  return Object.freeze(steps.map((step, at) => withBody(step, bodies[at] ?? [])));
+}
+
+/** 把一步的正文挂上去；全是空白就不带这个键（与 `instantiate.ts` 不写空 `detail` 同规矩）。 */
+function withBody(step: WorkflowStep, lines: readonly string[]): WorkflowStep {
+  const text = lines.join('\n').trim();
+  return text === '' ? step : Object.freeze({ ...step, body: text });
+}
+
+/**
+ * **`[专家:x]` 的步骤不能有子步骤。**
+ *
+ * 专家交回的是一份结论，不是一棵子树：子步骤的执行者是主会话自己，专家看不到也收不了
+ * 它们，而父项有未结束的子项时不许落 `done`——专家收尾那一刻会被拒，该步永远停在
+ * 进行中。在解析这一层拒，`workflow_start`、清单与命令行读到的是同一句话。
+ */
+function rejectDelegatedParents(steps: readonly WorkflowStep[], name: WorkflowName): void {
+  steps.forEach((step, at) => {
+    const next = steps[at + 1];
+    if (step.expert !== undefined && next !== undefined && next.depth > step.depth) {
+      throw invalid(
+        `流程 ${name} 的步骤「${step.title}」标了 [专家:${step.expert}]，不能再有子步骤——` +
+          '专家只交回一份结论，收不了子步骤；把子步骤上移成同级步骤，或去掉 [专家] 标记。',
+      );
+    }
+  });
 }
 
 /** 解析整份模板。**模型显式请求正文之后才该调它**。 */
