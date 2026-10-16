@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ASCII_CHARS_PER_TOKEN,
+  IMAGE_BLOCK_TOKENS,
   MESSAGE_OVERHEAD_TOKENS,
   TOKENS_PER_WIDE_CHAR,
   estimateContextTokens,
@@ -142,5 +143,16 @@ describe('附件（blob 块）', () => {
     // 不崩是底线；同时**不许凭空编一个大小**——编出来的数字比没数更糟。
     expect(Number.isFinite(estimate.estimatedTokens)).toBe(true);
     expect(estimate.unsizedBlobs).toBe(1);
+  });
+
+  it('图像块按固定量计：不随定位符长短变，也不被当成几个字符', () => {
+    const image = estimateContextTokens([
+      message('user', { kind: 'blob', locator: 'blob:abc', mediaType: 'image/png' }),
+    ]);
+    const other = estimateContextTokens([
+      message('user', { kind: 'blob', locator: 'blob:abc', mediaType: 'application/pdf' }),
+    ]);
+
+    expect(image.estimatedTokens - other.estimatedTokens).toBe(IMAGE_BLOCK_TOKENS);
   });
 });

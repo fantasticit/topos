@@ -138,6 +138,14 @@ export interface ToolAttachmentRef {
   readonly mediaType: string;
   readonly bytes?: number | undefined;
   readonly name?: string | undefined;
+  /**
+   * 这份附件进模型历史（投影成 `blob` 块，请求时按定位符取字节发出去）。
+   *
+   * **只有工具明确置位的才进**：附件的缺省语义是「只以定位符进日志」，一件工具为了
+   * 界面或审计挂上的附件不该悄悄进模型请求——纯文本端点收到图像分片会整体拒绝。
+   * 置位与否在执行时就定下并随 `tool.result` 落盘，重放据它重建同一份请求。
+   */
+  readonly modelVisible?: boolean | undefined;
 }
 
 /**
@@ -173,7 +181,7 @@ export interface ToolResult {
    * 模型无法可靠判断命令是否失败（design D5）。被信号杀死时为 `null`。
    */
   readonly exitCode?: number | null | undefined;
-  /** 附件只以定位符进入日志；第一版不直接注入模型的多模态消息。 */
+  /** 附件以定位符进入日志；只有 `modelVisible` 的那些进模型历史。 */
   readonly attachments?: readonly ToolAttachmentRef[] | undefined;
 }
 
@@ -257,6 +265,14 @@ export interface ToolContext {
    * 缺省即宿主不要进度——工具照跑，只是没人看中间过程。
    */
   readonly progress?: ToolProgressReporter | undefined;
+  /**
+   * 本次运行的主模型接受图像输入（档案的 `inputModalities` 含 `image`）。
+   *
+   * `Read` 据它决定图片是返回图像附件还是按二进制失败；循环据它决定要不要按定位符
+   * 取字节随请求发出。**同一个事实只在这一处**，两边各判一次就会出现「附件挂上了
+   * 却没发」或「发给了不收图的端点」。缺省即不接受。
+   */
+  readonly imageInput?: boolean | undefined;
 }
 
 export interface Tool {

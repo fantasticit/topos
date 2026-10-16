@@ -137,6 +137,10 @@ function categoryForStatus(status: number, message: string): FailureCategory {
   if (status === 404) {
     return 'not-found';
   }
+  // 413：请求体超过端点上限。历史里内联的图最容易撞上它，处置与上下文溢出相同——裁剪历史再发。
+  if (status === 413) {
+    return 'context-overflow';
+  }
   if (status >= 500) {
     return 'overloaded';
   }

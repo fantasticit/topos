@@ -12,7 +12,7 @@
  * 部署方自己实现的、仍认显式标记的传输层用的。
  */
 import type { ModelContentBlock, ModelMessage } from '../../session/types.js';
-import type { ToolSchema, TransportRequest } from '../types.js';
+import type { InlineMedia, ToolSchema, TransportRequest } from '../types.js';
 import { replaysReasoning, thinkingParameters } from '../thinking.js';
 
 export interface RequestBuildOptions {
@@ -30,10 +30,13 @@ export interface RequestBuildOptions {
   readonly includeUsage?: boolean;
 }
 
+type WireImagePart = { readonly type: 'image_url'; readonly image_url: { readonly url: string } };
+type WirePart = { readonly type: 'text'; readonly text: string } | WireImagePart;
+
 interface WireMessage {
   readonly reasoning_content?: string;
   readonly role: 'system' | 'user' | 'assistant' | 'tool';
-  readonly content?: string;
+  readonly content?: string | readonly WirePart[];
   readonly tool_calls?: readonly WireToolCall[];
   readonly tool_call_id?: string;
 }
@@ -68,13 +71,38 @@ function textOf(blocks: readonly ModelContentBlock[]): string {
     .join('\n');
 }
 
+/** 消息里那些取得到字节的图像 `blob` 块 → `image_url` 分片；取不到的丢弃。 */
+function imagePartsOf(
+  message: ModelMessage,
+  media: Readonly<Record<string, InlineMedia>>,
+): WireImagePart[] {
+  const parts: WireImagePart[] = [];
+  for (const block of message.content) {
+    const inline = block.kind === 'blob' ? media[block.locator] : undefined;
+    if (inline !== undefined && inline.mediaType.startsWith('image/')) {
+      parts.push({
+        type: 'image_url',
+        image_url: { url: `data:${inline.mediaType};base64,${inline.base64}` },
+      });
+    }
+  }
+  return parts;
+}
+
 /**
  * 一条本包消息 → 零到多条端点消息。
  *
  * 一条消息可能携带多个工具结果，而端点要求**每个结果各占一条 `tool` 消息**；
  * 合并成一条会让第二个结果失去它的 `tool_call_id`，端点直接拒绝整个请求。
+ *
+ * 工具结果带的图不在这里出：`tool` 消息只收文本，图要等这一批 `tool` 消息排完再以
+ * 一条 `user` 消息跟上（见 `buildMessages`），于是只交回给调用方。
  */
-function messagesOf(message: ModelMessage, replayReasoning: boolean): readonly WireMessage[] {
+function messagesOf(
+  message: ModelMessage,
+  replayReasoning: boolean,
+  media: Readonly<Record<string, InlineMedia>>,
+): { readonly wire: readonly WireMessage[]; readonly toolImages: readonly WireImagePart[] } {
   const results = message.content.filter((block) => block.kind === 'tool_result');
   const wire: WireMessage[] = results.map((block) => {
     const result = block as Extract<ModelContentBlock, { kind: 'tool_result' }>;
@@ -84,6 +112,10 @@ function messagesOf(message: ModelMessage, replayReasoning: boolean): readonly W
       content: result.isError === true ? `${ERROR_PREFIX}${result.output}` : result.output,
     };
   });
+  const images = imagePartsOf(message, media);
+  if (message.role === 'tool') {
+    return { wire, toolImages: images };
+  }
 
   const text = textOf(message.content);
   const reasoning =
@@ -96,12 +128,17 @@ function messagesOf(message: ModelMessage, replayReasoning: boolean): readonly W
   const calls = message.content
     .filter((block) => block.kind === 'tool_use')
     .map((block) => toolCallOf(block as Extract<ModelContentBlock, { kind: 'tool_use' }>));
-  if (text === '' && calls.length === 0 && reasoning === '') {
-    // 附件块要先取回内容才能发出去，那是宿主的事；本传输层不碰对象库。
-    // 剩下空壳的消息一律丢弃：端点不接受既没内容也没调用的消息。
-    return wire;
-  }
   const role = message.role === 'system' || message.role === 'assistant' ? message.role : 'user';
+  if (role === 'user' && images.length > 0) {
+    // 用户消息的图与正文同处一条：正文在前，图按块序跟上。
+    const textPart: WirePart[] = text === '' ? [] : [{ type: 'text', text }];
+    wire.push({ role, content: [...textPart, ...images] });
+    return { wire, toolImages: [] };
+  }
+  if (text === '' && calls.length === 0 && reasoning === '') {
+    // 取不到字节的附件块丢弃；剩下空壳的消息一律丢弃：端点不接受既没内容也没调用的消息。
+    return { wire, toolImages: [] };
+  }
   wire.push({
     role,
     ...(reasoning !== ''
@@ -113,7 +150,34 @@ function messagesOf(message: ModelMessage, replayReasoning: boolean): readonly W
     ...(text === '' ? {} : { content: text }),
     ...(calls.length === 0 ? {} : { tool_calls: calls }),
   });
-  return wire;
+  return { wire, toolImages: [] };
+}
+
+/**
+ * 整段历史 → 端点消息。工具结果带的图攒着，等连续的 `tool` 消息排完、下一条别的消息
+ * 出现之前（或末尾）以一条只含 `image_url` 分片的 `user` 消息发出——插在两条 `tool`
+ * 消息之间，端点会因调用与结果不再相邻而拒绝整个请求。
+ */
+function buildMessages(request: TransportRequest, replayReasoning: boolean): WireMessage[] {
+  const media = request.inlineMedia ?? {};
+  const out: WireMessage[] = [];
+  let pending: WireImagePart[] = [];
+  const flush = (): void => {
+    if (pending.length > 0) {
+      out.push({ role: 'user', content: pending });
+      pending = [];
+    }
+  };
+  for (const message of request.messages) {
+    const { wire, toolImages } = messagesOf(message, replayReasoning, media);
+    if (message.role !== 'tool') {
+      flush();
+    }
+    out.push(...wire);
+    pending.push(...toolImages);
+  }
+  flush();
+  return out;
 }
 
 function toolsOf(tools: readonly ToolSchema[]): readonly unknown[] {
@@ -133,7 +197,7 @@ export function buildChatRequest(
 ): Record<string, unknown> {
   // thinking.type 形状的思考续轮需要保留推理历史，其他映射不追加该扩展字段。
   const replayReasoning = replaysReasoning(request.thinking);
-  const messages = request.messages.flatMap((message) => messagesOf(message, replayReasoning));
+  const messages = buildMessages(request, replayReasoning);
   const tools = request.tools ?? [];
   const maxTokensField = options.maxTokensField ?? 'max_tokens';
   return {
