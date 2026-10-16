@@ -43,6 +43,8 @@ export interface ApprovalPolicyInput {
   /** 仅用于当前裁决的冻结命令，不写入会话匹配目标。 */
   readonly command?: string | undefined;
   readonly searchesDescendants?: boolean | undefined;
+  /** 工具声明对 `network` 目标只做只读取用；只有它才走标准模式的网络读取放行。 */
+  readonly networkAccess?: 'read' | undefined;
   readonly rules: readonly ApprovalRule[];
   readonly unattended: boolean;
   readonly hardBlocked: boolean;
@@ -235,9 +237,36 @@ function toolGrantApplies(
   );
 }
 
+function bareHost(host: string): string {
+  return host.replace(/\.+$/u, '').toLocaleLowerCase('en-US');
+}
+
+/**
+ * **网络拒绝规则按主机名匹配，含子域名，不看协议与端口。**
+ *
+ * 用户在安全中心「拒绝某个网站」时说的是一个站点：规则 `blocked.test` 应当同时挡住
+ * `https://blocked.test`、`http://blocked.test:8080` 与 `a.blocked.test`。按协议 + 主机 + 端口
+ * 精确比，换个端口或子域名就绕过去了。**只放宽拒绝**：允许规则仍按精确目标比（`MATCHER_CHECKS`），
+ * 一次放行不顺带放行整个域名。
+ */
+function networkDenyMatches(
+  matcher: Extract<ApprovalMatcher, { readonly kind: 'network' }>,
+  target: ApprovalMatcher,
+): boolean {
+  if (target.kind !== 'network') {
+    return false;
+  }
+  const rule = bareHost(matcher.host);
+  const host = bareHost(target.host);
+  return rule !== '' && (host === rule || host.endsWith(`.${rule}`));
+}
+
 function matchesRule(rule: ApprovalRule, input: ApprovalPolicyInput): boolean {
   if (rule.matcher.kind === 'tool') {
     return toolGrantApplies(rule.matcher, input);
+  }
+  if (rule.effect === 'deny' && rule.matcher.kind === 'network') {
+    return networkDenyMatches(rule.matcher, input.target);
   }
   if (matchesApprovalTarget(rule.matcher, input.target)) {
     return true;
@@ -253,17 +282,24 @@ function matchesRule(rule: ApprovalRule, input: ApprovalPolicyInput): boolean {
 }
 
 /**
- * **工具自己声明的一次网络读取**：外部副作用、目标是 `network`（协议 + 主机 + 端口），且
- * 没有任何边界越界。标准模式下这一类不逐次询问。
+ * **工具自己声明的一次只读网络取用**：工具安全声明带 `networkAccess: 'read'`、目标是
+ * `network`（协议 + 主机 + 端口）、没有任何边界越界、且**有人值守**。标准模式下这一类不逐次询问。
  *
- * 判据落在**目标形状**上，不落在插件身份上：core 不认识任何插件，「按插件放行」在这里没有
- * 可依据的字段（裁决见 `topos-prompt-hygiene-and-web-access` tasks 5.6）。`network` 目标今天
- * 只由网页抓取与网页搜索声明；沙箱报出的出网越界同样落成 `network` 目标，但它带着越界
- * （`boundaryRequired`），不走这一支。拒绝规则排在前面，所以按域名加的拒绝照样生效；
- * 严格模式不受影响。
+ * 判据落在**工具声明 + 目标形状**上，不落在插件身份上：core 不认识任何插件，「按插件放行」
+ * 在这里没有可依据的字段（裁决见 `topos-prompt-hygiene-and-web-access` tasks 5.6）。
+ *
+ * - 没声明只读的 `network` 目标不走这一支，照常询问；
+ * - 沙箱报出的出网越界同样落成 `network` 目标，但它带着越界（`boundaryRequired`），不走这一支；
+ * - 无人值守不走这一支：没有预批准就拒（`no-channel`），与其它外部副作用一样；
+ * - 拒绝规则排在前面，按主机名（含子域名）加的拒绝照样生效；严格模式不受影响。
  */
 function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
-  return input.target.kind === 'network' && input.boundaryRequired !== true;
+  return (
+    input.networkAccess === 'read' &&
+    input.target.kind === 'network' &&
+    input.boundaryRequired !== true &&
+    !input.unattended
+  );
 }
 
 export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPolicyDecision {

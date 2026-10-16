@@ -303,6 +303,7 @@ async function authorize(
     ...(target === undefined ? {} : { target }),
     pathTarget: tool.security?.pathTarget,
     searchesDescendants: tool.security?.searchesDescendants,
+    networkAccess: tool.security?.networkAccess,
     /*
      * **这次运行的沙箱模式**，只给「本次任务内这个工具不再逐条问」那一档用
      * （`ApprovalMatcher` 的 `tool`）。它不在任何目标匹配器里：`command` 只带命令哈希，
