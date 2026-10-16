@@ -105,4 +105,10 @@
   被低估。
 - 只做了 OpenAI 兼容这一个请求装配；将来另一种端点协议要自己把 `blob` 块改写成它的形状。
 - 转录界面不渲染 `tool.result` 的附件：模型看到了图，用户在那一行只看到文字结果。
-- 评审第 11、12、13 条待补（见回报）。
+- 子代理换模型时模态仍沿用父代理：`packages/topos-plugin-subagent/src/child.ts`（约 186 / 232 行）的
+  `modelOf` 换了模型会清掉 `thinking`，但 `modelInputModalities` 原样继承。`modelOf` 目前没有
+  生产调用者，属潜在问题；换模型时应同时按新档案的模态取值。
+- `model/openai/request.ts` 里 `role: 'tool'` 的消息提前返回，消息里的 text 块会被丢掉；改动前这些
+  文本会作为一条 user 消息发出。当前没有生产者往 tool 消息里放 text 块，但这是一处行为变化。
+- 联系表拼图（解码 + 纯 JS 缩放）同步执行，会阻塞 sidecar 事件循环；六张大图约为秒级，期间
+  界面流式输出会卡住。后续可挪进 worker 线程。
