@@ -21,9 +21,15 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { BUILTIN_PROMPTS_DIR, PROMPT_VAR_NAMES, promptFlagsOf } from '@core/composition';
-import { createNodePromptFileSystem } from '@core/node/prompt-fs';
-import { PLUGIN_ORDER_RANGE, assemblePrompt, loadPromptSections } from '@core/prompt';
+import {
+  BUILTIN_PROMPTS_DIR,
+  PLUGIN_ORDER_RANGE,
+  PROMPT_VAR_NAMES,
+  assemblePrompt,
+  loadPromptSections,
+  promptFlagsOf,
+} from '@topos/core';
+import { createNodePromptFileSystem } from '@topos/core/testing';
 
 import { WIKI_PROMPT_FLAG, WIKI_PROMPT_ORDER, wikiPromptDir } from '@/prompts';
 import {

@@ -25,6 +25,7 @@ export default defineConfig({
         __dirname,
         '../topos-core/src/plugin/commands.ts',
       ),
+      '@topos/core/testing': path.resolve(__dirname, '../topos-core/src/testing/index.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
       /*

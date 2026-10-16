@@ -14,11 +14,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { createNodePathResolver } from '@core/node/path-resolver';
-import { createNodeWorkspaceFs } from '@core/node/workspace-fs';
-import { createLocalBlobStore } from '@core/store/index';
-import { createReadLedger } from '@core/tools/ledger';
 import type { Tool, ToolContext } from '@topos/core';
+import {
+  createLocalBlobStore,
+  createNodePathResolver,
+  createNodeWorkspaceFs,
+  makeToolContext,
+} from '@topos/core/testing';
 
 import { createWikiTools } from '@/tools';
 
@@ -109,7 +111,7 @@ export function makeFixture(name: string, options: FixtureOptions = {}): Fixture
     // 对象库刻意放在工作区**之外**：它是数据根的东西，落进工作区会被当成用户文件。
     blobs: createLocalBlobStore({ root: path.join(base, 'blobs') }),
     fs: createNodeWorkspaceFs(),
-    ledger: createReadLedger(),
+    ledger: readLedger(),
     policy,
     resolver: createNodePathResolver(),
   };
@@ -175,4 +177,14 @@ export async function initialized(name: string): Promise<Fixture> {
 /** 盘上那个目录里有几个条目。工作区之外的目录用它，`Fixture.list` 只看工作区里面。 */
 export function entriesAt(absoluteDir: string): readonly string[] {
   return fs.existsSync(absoluteDir) ? fs.readdirSync(absoluteDir).sort() : [];
+}
+
+/**
+ * 读账本是 core 的内部零件、不对外公开；这里借 testing 面的 `makeToolContext` 拿一份新的，
+ * 它顺带建的临时目录立刻清掉，账本本身是纯内存的，不受影响。
+ */
+function readLedger(): ToolContext['ledger'] {
+  const probe = makeToolContext('wiki-ledger');
+  probe.cleanup();
+  return probe.ctx.ledger;
 }

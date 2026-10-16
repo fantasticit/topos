@@ -34,8 +34,7 @@ import { WORKFLOW_LIST_TOOL_NAME } from '@/tools';
 import { WORKFLOW_CONFIG_KEY, workflowToolExtension } from '@/plugin';
 import type { WorkflowSource } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './fixture/agent-fixture';
-import { textStep, toolStep } from './fixture/steps';
+import { makeAgentFixture, textStep, toolStep, type AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 

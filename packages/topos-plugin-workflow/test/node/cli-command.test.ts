@@ -7,7 +7,7 @@ import type { PluginCliCommandContext } from '@topos/plugin-node-api';
 import { parseWorkflowCommand, workflowCliCommand } from '@/node/cli-command.js';
 import { WORKFLOW_FILE_NAME, workflowRootOf } from '@/node/source.js';
 
-import { makeAgentFixture, type AgentFixture } from '../fixture/agent-fixture.js';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 
