@@ -1,10 +1,4 @@
-export {
-  DEFAULT_MCP_TOOL_LOADING,
-  EMPTY_MCP_CONFIG,
-  McpConfigError,
-  mcpConfigOf,
-  mcpToolLoadingOf,
-} from './config.js';
+export { EMPTY_MCP_CONFIG, McpConfigError, mcpConfigOf, mcpToolLoadingOf } from './config.js';
 export {
   MCP_GATEWAY_ACTIONS,
   isMcpGatewayDescribe,
@@ -35,6 +29,7 @@ export {
   type McpToolApproval,
   type McpToolLoading,
   type SecretPatch,
+  DEFAULT_MCP_TOOL_LOADING,
 } from './types.js';
 
 export const MCP_PLUGIN_ID = '@topos/plugin-mcp';

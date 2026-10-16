@@ -22,9 +22,9 @@ import { describe, expect, it } from 'vitest';
 import type { Tool, ToolContext } from '@topos/core';
 import type { WorkId, WorkStore } from '@topos/plugin-work';
 
-import { parseWorkflowMeta } from '@/parse';
+import { parseWorkflowMeta, parseWorkflowTemplate } from '@/parse';
 import { createWorkflowTools } from '@/tools';
-import type { WorkflowSource } from '@/types';
+import { type WorkflowError, type WorkflowSource } from '@/types';
 
 import { memoryEventStore, memoryWorkStore } from './support';
 
@@ -63,6 +63,16 @@ whenToUse: 要把一个改动放到生产上时
 ---
 
 # 看一遍变更
+`;
+
+/** 一份把带子步骤的步骤交给专家的流程：解析时就该被拒。 */
+const DELEGATED = `---
+description: 审计
+---
+
+# 审计 [专家:security]
+
+## 审计子步
 `;
 
 interface Harness {
@@ -268,6 +278,32 @@ describe('流程的一整条路', () => {
     const result = await (start as Harness['start']).execute({ name: 'broken' }, CTX);
 
     expect(result.ok).toBe(false);
+    expect(await work.load()).toEqual([]);
+  });
+
+  it('带子步骤的 [专家:x] 模板经 workflow_start 同样被拒、一条都不落地', async () => {
+    const work = memoryWorkStore(memoryEventStore());
+    let seq = 0;
+    const [, start] = createWorkflowTools({
+      newId: () => `wf-${String((seq += 1))}` as WorkId,
+      source: source({ delegated: DELEGATED }),
+      work,
+    });
+
+    const result = await (start as Harness['start']).execute({ name: 'delegated' }, CTX);
+
+    expect(result.ok).toBe(false);
+    // 与解析层是**同一个拒绝**：码与原因原样抬出来，不另说一遍。
+    const parsed = (() => {
+      try {
+        parseWorkflowTemplate(DELEGATED, 'delegated');
+      } catch (error) {
+        return error as WorkflowError;
+      }
+      throw new Error('解析应当拒绝这份模板');
+    })();
+    expect(parsed.code).toBe('workflow-invalid');
+    expect(result.output).toBe(`${parsed.code}：${parsed.message}`);
     expect(await work.load()).toEqual([]);
   });
 

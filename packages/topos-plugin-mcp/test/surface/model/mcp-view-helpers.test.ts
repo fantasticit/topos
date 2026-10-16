@@ -7,6 +7,7 @@ import {
   secretPatchOf,
   secretPatchesOf,
   secretSummary,
+  toolLoadingOf,
 } from '@/surface/model/mcp-view-helpers.js';
 
 describe('MCP 视图数据转换', () => {
@@ -58,5 +59,13 @@ describe('MCP 视图数据转换', () => {
     expect(() => secretPatchesOf('missing-separator')).toThrow();
     expect(messageOf(new Error('failed'))).toBe('failed');
     expect(messageOf(503)).toBe('503');
+  });
+});
+
+describe('工具加载的有效值', () => {
+  it('缺席按按需加载读，写过的值原样返回', () => {
+    expect(toolLoadingOf({ toolLoading: undefined })).toBe('deferred');
+    expect(toolLoadingOf({ toolLoading: 'eager' })).toBe('eager');
+    expect(toolLoadingOf({ toolLoading: 'deferred' })).toBe('deferred');
   });
 });
