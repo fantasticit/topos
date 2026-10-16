@@ -24,17 +24,24 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { resolveExpert } from '@core/expert/resolve';
-import type { ExpertSource, ResolvedExpert } from '@core/expert/types';
-import { createLocalEventStore } from '@core/store/local/event-store';
-import type { EventStore } from '@core/store/types';
-import type { ToolContext } from '@core/tools/types';
+import {
+  type EventStore,
+  type ExpertSource,
+  type ResolvedExpert,
+  resolveExpert,
+  type ToolContext,
+} from '@topos/core';
+import {
+  type AgentFixture,
+  createLocalEventStore,
+  makeAgentFixture,
+  textStep,
+  toolStep,
+} from '@topos/core/testing';
 import { applyWorkOperation, createWorkStore, type WorkStore } from '@topos/plugin-work';
 
 import { createSubagentTools } from '@/tools';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep, toolStep } from './support/loop';
 import { wiring } from './support/wiring';
 
 const CTX = {} as ToolContext;

@@ -28,12 +28,18 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { InputRequest, InputResponder } from '@core/security/types';
-import { resolveExpert } from '@core/expert/resolve';
-import type { ExpertSource, ResolvedExpert } from '@core/expert/types';
-import { createLocalEventStore } from '@core/store/local/event-store';
-import type { EventStore } from '@core/store/types';
-import type { Tool, ToolContext, ToolResult } from '@core/tools/types';
+import type { InputRequest } from '@topos/core/protocol';
+import {
+  type EventStore,
+  type ExpertSource,
+  type InputResponder,
+  type ResolvedExpert,
+  resolveExpert,
+  type Tool,
+  type ToolContext,
+  type ToolResult,
+} from '@topos/core';
+import { createLocalEventStore } from '@topos/core/testing';
 import { applyWorkOperation, createWorkStore, type WorkStore } from '@topos/plugin-work';
 
 import { createSubagentRegistry, type SubagentLaunch } from '@/registry';

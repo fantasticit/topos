@@ -21,17 +21,14 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { createLocalEventStore } from '@core/store/local/event-store';
-import type { EventStore } from '@core/store/types';
-import type { ResolvedExpert } from '@core/expert/types';
-import type { InputResponder } from '@core/security/types';
+import { createLocalEventStore } from '@topos/core/testing';
+import type { EventStore, InputResponder, ResolvedExpert, Tool, ToolContext } from '@topos/core';
 import {
   SUBAGENT_CONTAINER_ID,
   SUBAGENT_DISPATCH_CHOICES,
   closeSubagentContainer,
   createSubagentTools,
 } from '@/tools';
-import type { Tool, ToolContext } from '@core/tools/types';
 import { createSubagentRegistry, type SubagentLaunch } from '@/registry';
 import { applyWorkOperation } from '@topos/plugin-work';
 import { createWorkStore } from '@topos/plugin-work';

@@ -21,11 +21,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createSubagentSuite } from '@/suite';
-import type { AgentEvent } from '@core/protocol/events';
-import { ModelError, type ModelStreamChunk, type ModelTransport } from '@core/model/types';
+import type { AgentEvent } from '@topos/core/protocol';
+import { ModelError, type ModelStreamChunk, type ModelTransport } from '@topos/core';
 import type { SubagentSpec } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 import { cardsOf, settledCardsOf } from './support/cards';
 
 /** 一条用例里可能起两次（两条失败路径各一次），因此收的是一摞。 */

@@ -15,16 +15,12 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { createAgent } from '@core/composition/agent';
+import { type AgentConfig, createAgent, type ResolvedExpert, type Tool } from '@topos/core';
 import { childAgentConfig } from '@/child';
 
 import { wiring } from './support/wiring';
-import type { AgentConfig } from '@core/composition/agent';
-import type { ResolvedExpert } from '@core/expert/types';
-import type { Tool } from '@core/tools/types';
 
-import { makeAgentFixture } from './support/agent-fixture';
-import { textStep } from './support/loop';
+import { makeAgentFixture, textStep } from '@topos/core/testing';
 
 const SCOUT: ResolvedExpert = {
   name: 'scout',

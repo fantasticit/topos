@@ -15,8 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { SUBAGENT_REPORT_EVENT } from '@/events';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep, toolStep } from './support/loop';
+import { type AgentFixture, makeAgentFixture, textStep, toolStep } from '@topos/core/testing';
 import { wiring } from './support/wiring';
 import { cardsOf, reportsIn } from './support/cards';
 

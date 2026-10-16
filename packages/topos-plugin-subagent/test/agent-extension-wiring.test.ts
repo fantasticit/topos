@@ -16,16 +16,13 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { AgentConfig } from '@core/composition/agent';
-import { installAgentExtensions } from '@core/composition/agent-extensions';
-import { RUN_INTERCEPTOR_ORDERS } from '@core/composition/interceptors';
-import { createToolSuite } from '@core/composition/tools';
+import { type AgentConfig, createToolSuite, installAgentExtensions } from '@topos/core';
+import { RUN_INTERCEPTOR_ORDERS } from '@topos/core/extension';
 import { WORK_DELTA_EVENT, type WorkDeltaEvent } from '@topos/plugin-work';
 
 import { subagentAgentExtension } from '@/runtime';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep } from './support/loop';
+import { type AgentFixture, makeAgentFixture, textStep } from '@topos/core/testing';
 import { wiring } from './support/wiring';
 
 let fixture: AgentFixture | undefined;

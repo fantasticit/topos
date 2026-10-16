@@ -15,8 +15,7 @@ import { SUBAGENT_TOOL_NAMES } from '@/tools';
 
 import { wiring } from './support/wiring';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep } from './support/loop';
+import { type AgentFixture, makeAgentFixture, textStep } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 

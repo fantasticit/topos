@@ -14,11 +14,9 @@ import { SUBAGENT_TOOL_NAMES } from '@/tools';
 import { subagentParamsOf } from '@/types';
 
 import { wiring } from './support/wiring';
-import type { ExpertSource } from '@core/expert/index';
-import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
+import type { ExpertSource, ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { userInput } from './support/loop';
+import { type AgentFixture, makeAgentFixture, userInput } from '@topos/core/testing';
 import { reportsIn } from './support/cards';
 
 let fixture: AgentFixture | undefined;

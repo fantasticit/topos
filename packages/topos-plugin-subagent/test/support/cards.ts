@@ -3,9 +3,8 @@
  *
  * 判据只认本插件的命名空间类型（`./wire`），不认任何平台字段之外的东西。
  */
-import type { AgentEvent } from '@core/protocol/events';
-import type { ExtensionDisplay } from '@core/protocol/presentation';
-import type { SessionEvent } from '@core/session/types';
+import type { AgentEvent, ExtensionDisplay } from '@topos/core/protocol';
+import type { SessionEvent } from '@topos/core';
 
 import { subagentReportPayloadOf, type SubagentReportPayload } from '@/events';
 import { SUBAGENT_CARD_EVENT } from '@/wire';

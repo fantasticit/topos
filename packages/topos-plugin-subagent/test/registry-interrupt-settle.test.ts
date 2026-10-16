@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { createLocalEventStore } from '@core/store/local/event-store';
+import { createLocalEventStore } from '@topos/core/testing';
 import { applyWorkOperation, createWorkStore } from '@topos/plugin-work';
 import { createSubagentRegistry, type SubagentLaunchOutcome } from '@/registry';
 

@@ -18,8 +18,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep, toolStep } from './support/loop';
+import { type AgentFixture, makeAgentFixture, textStep, toolStep } from '@topos/core/testing';
 import { wiring } from './support/wiring';
 import { reportsIn } from './support/cards';
 

@@ -8,13 +8,17 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { WORK_CONFIG_KEY } from '@topos/plugin-work';
 
-import { createAgent } from '@core/composition/agent';
+import {
+  createAgent,
+  type ModelStreamChunk,
+  type ModelTransport,
+  type ResolvedExpert,
+  type TransportRequest,
+} from '@topos/core';
 import { childAgentConfig, childSessionIdOf, createChildSessionStarter } from '@/child';
-import type { ResolvedExpert } from '@core/expert/types';
-import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
 import type { SubagentSpec } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 

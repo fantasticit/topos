@@ -8,7 +8,7 @@ import {
   createSubagentWorkExecutorProvider,
   subagentWorkExecutorProvider,
 } from '@/work-executor.js';
-import { makeAgentFixture } from './support/agent-fixture.js';
+import { makeAgentFixture } from '@topos/core/testing';
 
 function item(expert = 'researcher', params = subagentAssignee(expert).params) {
   return {

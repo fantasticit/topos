@@ -16,12 +16,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createSubagentSuite } from '@/suite';
-import type { AgentEvent } from '@core/protocol/events';
+import type { AgentEvent } from '@topos/core/protocol';
 import { WORK_DELTA_EVENT } from '@topos/plugin-work';
-import type { ModelStreamChunk, ModelTransport } from '@core/model/types';
+import type { ModelStreamChunk, ModelTransport } from '@topos/core';
 import type { SubagentSpec } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 import { settledCardsOf } from './support/cards';
 
 const isWorkDelta = (event: AgentEvent): boolean =>

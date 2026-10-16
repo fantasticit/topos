@@ -19,10 +19,8 @@ import { afterEach, describe, expect, it } from 'vitest';
  * ——「owner 不在也进模型」本身就是被测行为的一部分。
  */
 
-import { deriveMessages } from '@core/session/derive';
-import { openSessionLog, type SessionLog } from '@core/session/log';
-import type { SessionEvent } from '@core/session/types';
-import { createLocalEventStore } from '@core/store/local/event-store';
+import { deriveMessages, openSessionLog, type SessionEvent, type SessionLog } from '@topos/core';
+import { createLocalEventStore } from '@topos/core/testing';
 import {
   createReportInbox,
   deliverPendingReports,
