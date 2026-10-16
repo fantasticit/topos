@@ -4,11 +4,15 @@
  * 起因：技能插件的浏览器用例曾按 `../topos-app/src/shared/theme/*.css` 读宿主的样式文件，
  * 插件的测试结果于是随 app 内部文件的改名而变，插件包也就不再独立。
  *
- * 判定：对插件类包（`topos-plugin-*`（不含本验收包）、`topos-connector-*`、
- * `topos-assistant-channel-*`）的 `src/`、`test/` 代码文件，以及包根下全部代码文件
+ * 判定：对**插件包**的 `src/`、`test/` 代码文件，以及包根下全部代码文件
  * （`*.config.*`、`*.workspace.*` 等），**去掉注释之后**出现 `topos-(core|app|host|cli|desktop)/(src|test)` 或
  * `../topos-(core|app|host|cli|desktop)` 字面量就报错。注释里写「源头：packages/topos-core/test/…」
  * 是出处说明，不算依赖。
+ *
+ * **谁是插件包**：以 `package.json` 里的 `toposPlugin` manifest 为准（与发行清单
+ * `distribution/topos-plugin-bundles.json` 登记的包逐一对账，见自检用例），而不是按包名前缀猜。
+ * `topos-plugin-runtime` / `-contract` / `-node-api` / `-ui-api` / `-acceptance` 是平台侧的插件
+ * 基础设施，没有 manifest，不在扫描范围，它们本来就是平台的一部分。
  *
  * 放行只有一张显式的表，每一条都必须「仍然命中」，没命中了就要从表里删掉：
  *
@@ -26,8 +30,6 @@ import { describe, expect, it } from 'vitest';
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const PACKAGES_ROOT = path.join(WORKSPACE_ROOT, 'packages');
-const SELF = 'topos-plugin-acceptance';
-const PLUGIN_LIKE = /^topos-(plugin-|connector-|assistant-channel-)/u;
 const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.mjs', '.js']);
 const PLATFORM_PATH =
   /topos-(?:core|app|host|cli|desktop)\/(?:src|test)|\.\.\/topos-(?:core|app|host|cli|desktop)/gu;
@@ -45,7 +47,6 @@ const DEV_ALIAS_CONFIGS: readonly string[] = [
   'topos-plugin-image-understanding',
   'topos-plugin-mcp',
   'topos-plugin-memory',
-  'topos-plugin-node-api',
   'topos-plugin-skill',
   'topos-plugin-subagent',
   'topos-plugin-team',
@@ -106,11 +107,7 @@ function codeFilesIn(directory: string): readonly string[] {
 }
 
 function scannedFiles(): readonly string[] {
-  return readdirSync(PACKAGES_ROOT).flatMap((name) => {
-    const root = path.join(PACKAGES_ROOT, name);
-    if (name === SELF || !PLUGIN_LIKE.test(name) || !statSync(root).isDirectory()) {
-      return [];
-    }
+  return pluginPackageDirs().flatMap((root) => {
     const rootFiles = readdirSync(root, { withFileTypes: true })
       .filter((file) => file.isFile() && CODE_EXTENSIONS.has(path.extname(file.name)))
       .map((file) => path.join(root, file.name));
@@ -133,11 +130,28 @@ function packageNameHitsIn(file: string): readonly string[] {
   return hit === null ? [] : [hit[0]];
 }
 
+/** 带 `toposPlugin` manifest 的包目录（插件包的权威定义）。 */
 function pluginPackageDirs(): readonly string[] {
   return readdirSync(PACKAGES_ROOT)
-    .filter((name) => name !== SELF && PLUGIN_LIKE.test(name))
     .map((name) => path.join(PACKAGES_ROOT, name))
-    .filter((root) => statSync(root).isDirectory());
+    .filter((root) => {
+      const manifest = path.join(root, 'package.json');
+      if (!statSync(root).isDirectory() || !existsSync(manifest)) {
+        return false;
+      }
+      const json = JSON.parse(readFileSync(manifest, 'utf8')) as { toposPlugin?: unknown };
+      return typeof json.toposPlugin === 'object' && json.toposPlugin !== null;
+    });
+}
+
+/** 发行清单里登记的包名（全部 profile 之并）。 */
+function bundledPackageNames(): ReadonlySet<string> {
+  const policy = JSON.parse(
+    readFileSync(path.join(WORKSPACE_ROOT, 'distribution/topos-plugin-bundles.json'), 'utf8'),
+  ) as { profiles: Record<string, { plugins: readonly { package: string }[] }> };
+  return new Set(
+    Object.values(policy.profiles).flatMap((profile) => profile.plugins.map((one) => one.package)),
+  );
 }
 
 /** `package.json` 三类依赖里声明的平台包（core 除外：core 是插件的公开地基）。 */
@@ -185,6 +199,26 @@ describe('插件类包不按路径字面量依赖平台包内部', () => {
       ),
     );
     expect(offenders).toEqual([]);
+  });
+
+  it('发行清单登记的每个插件包都在扫描范围内，平台侧基础设施包都不在', () => {
+    const scanned = new Set(
+      pluginPackageDirs().map(
+        (root) =>
+          (JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as { name: string })
+            .name,
+      ),
+    );
+    expect([...bundledPackageNames()].filter((name) => !scanned.has(name))).toEqual([]);
+    for (const infra of [
+      '@topos/plugin-runtime',
+      '@topos/plugin-contract',
+      '@topos/plugin-node-api',
+      '@topos/plugin-ui-api',
+      '@topos/plugin-acceptance',
+    ]) {
+      expect(scanned.has(infra)).toBe(false);
+    }
   });
 
   it('开发期别名豁免只给配置文件，不给 src / test', () => {
