@@ -219,6 +219,52 @@ describe('技能装到了模型面前', () => {
     });
   });
 
+  it('启用状态经真实 catalog 分派：停用后列表与状态一致，启用后复原，Host 无专用路由', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const owner = plugins.host.catalog.find((entry) =>
+        entry.manifest.declares.controls.includes('skill.set-enabled'),
+      );
+      if (owner === undefined) {
+        throw new Error('技能启用状态 control 未进入真实插件目录。');
+      }
+      const call = (id: number, method: string, params: Record<string, unknown>) =>
+        dispatchControl(host, {
+          jsonrpc: '2.0',
+          id,
+          method: 'plugin.call',
+          params: { pluginId: owner.manifest.id, method, params },
+        });
+
+      const off = await call(1, 'skill.set-enabled', {
+        workspaceId: 'w1',
+        name: 'humanizer',
+        enabled: false,
+      });
+      const state = await call(2, 'skill.state', { workspaceId: 'w1' });
+      const listed = await call(3, 'skill.list', { workspaceId: 'w1' });
+      await call(4, 'skill.set-enabled', { workspaceId: 'w1', name: 'humanizer', enabled: true });
+      const restored = await call(5, 'skill.state', { workspaceId: 'w1' });
+      const legacy = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 6,
+        method: 'skill.set-enabled',
+        params: { workspaceId: 'w1', name: 'humanizer', enabled: false },
+      });
+
+      expect(off).toMatchObject({ result: { name: 'humanizer', enabled: false } });
+      expect(state).toMatchObject({ result: { disabled: ['humanizer'] } });
+      expect(listed).toMatchObject({
+        result: expect.arrayContaining([
+          expect.objectContaining({ name: 'humanizer', enabled: false }),
+          expect.objectContaining({ name: 'minimax-pdf', enabled: true }),
+        ]),
+      });
+      expect(restored).toMatchObject({ result: { disabled: [] } });
+      expect(legacy).toMatchObject({ error: { code: -32601 } });
+    });
+  });
+
   /**
    * **名称索引在提示词里，完整描述不在。**
    *

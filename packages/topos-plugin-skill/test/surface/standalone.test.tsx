@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
@@ -29,12 +29,33 @@ beforeAll(() => {
 
 afterEach(cleanup);
 
-function fixtureOf(items: readonly Record<string, unknown>[]) {
+/** antd 收起浮层后节点仍在，只是被藏起来。 */
+function visible(node: Element): boolean {
+  return node.closest('.ant-dropdown-hidden') === null;
+}
+
+function fixtureOf(initial: readonly Record<string, unknown>[], stateError = false) {
+  let items = initial;
   const call = vi.fn(async () => undefined);
   const callControl = vi.fn(
     async (method: string, params?: Readonly<Record<string, unknown>>): Promise<unknown> => {
       if (method === 'skill.list') {
         return items;
+      }
+      if (method === 'skill.state') {
+        return stateError
+          ? { disabled: [], error: true }
+          : { disabled: items.filter((item) => item.enabled === false).map((item) => item.name) };
+      }
+      if (method === 'skill.set-enabled') {
+        items = items.map((item) =>
+          item.name === params?.name ? { ...item, enabled: params?.enabled } : item,
+        );
+        return { name: params?.name, enabled: params?.enabled };
+      }
+      if (method === 'skill.remove') {
+        items = items.filter((item) => item.name !== params?.name);
+        return { name: params?.name, removed: true, remaining: null };
       }
       if (method === 'skill.read') {
         return { body: `# ${String(params?.name)}` };
@@ -77,14 +98,19 @@ describe('技能插件独立界面', () => {
     expect(catalog.querySelectorAll('.skill-card')).toHaveLength(2);
   });
 
-  it('卡片加号直接使用技能发起新对话且不会误开详情', async () => {
-    const user = userEvent.setup();
+  it('卡片上没有「+」与删除键；新建对话在「…」菜单顶部，点它不会误开详情', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     const fixture = fixtureOf([
-      { name: 'research', displayName: '深度研究', description: '检索、比较并汇总来源' },
+      { name: 'research', displayName: '深度研究', origin: 'user', removable: true },
     ]);
     render(<SkillCatalog client={fixture.client} listing={listing} />);
 
-    await user.click(await screen.findByRole('button', { name: '使用深度研究发起新对话' }));
+    await screen.findByText('深度研究');
+    expect(screen.queryByRole('button', { name: '使用深度研究发起新对话' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '删除深度研究' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: '更多操作：深度研究' }));
+    const first = (await screen.findAllByRole('menuitem'))[0]!;
+    await user.click(first);
 
     expect(fixture.call).toHaveBeenCalledWith('conversation.create', {
       prompt: '@skill{research}',
@@ -144,14 +170,14 @@ describe('技能插件独立界面', () => {
 
     await screen.findByText('深度研究');
     await user.click(view.container.querySelector('.skill-detail')!);
-    await user.click(await screen.findByRole('button', { name: '使用此技能发起新对话' }));
+    await user.click(await screen.findByRole('button', { name: '使用此技能新建对话' }));
 
     expect(fixture.call).toHaveBeenCalledWith('conversation.create', {
       prompt: '@skill{research}',
     });
   });
 
-  it('只为可删除技能提供删除入口，并经过确认才调用控制面', async () => {
+  it('只为可删除技能提供删除入口，确认对话框默认焦点在取消，确认后才调用控制面', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const fixture = fixtureOf([
       { name: 'mapping', origin: 'user', removable: true },
@@ -160,11 +186,20 @@ describe('技能插件独立界面', () => {
     render(<SkillCatalog client={fixture.client} listing={listing} />);
 
     await screen.findByText('mapping');
-    expect(screen.queryByRole('button', { name: '删除research' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: '删除mapping' }));
+    await user.click(screen.getByRole('button', { name: '更多操作：research' }));
+    expect((await screen.findAllByRole('menuitem')).map((node) => node.textContent)).toHaveLength(
+      2,
+    );
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: '更多操作：mapping' }));
+    await user.click(await screen.findByRole('menuitem', { name: /删除/u }));
+
+    const dialog = await screen.findByRole('dialog');
     expect(fixture.callControl).not.toHaveBeenCalledWith('skill.remove', expect.anything());
-    await screen.findByText('删除技能 mapping');
-    await user.click(document.querySelector('.ant-popconfirm .ant-btn-primary')!);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(dialog.querySelector('.ant-btn:not(.ant-btn-dangerous)'));
+    });
+    await user.click(dialog.querySelector('.ant-btn-dangerous')!);
 
     await waitFor(() => {
       expect(fixture.callControl).toHaveBeenCalledWith('skill.remove', {
@@ -172,25 +207,37 @@ describe('技能插件独立界面', () => {
         name: 'mapping',
       });
     });
+    await waitFor(() => expect(screen.queryByText('mapping')).toBeNull());
+  });
+
+  it('取消删除不调用控制面', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const fixture = fixtureOf([{ name: 'mapping', origin: 'user', removable: true }]);
+    render(<SkillCatalog client={fixture.client} listing={listing} />);
+
+    await screen.findByText('mapping');
+    await user.click(screen.getByRole('button', { name: '更多操作：mapping' }));
+    await user.click(await screen.findByRole('menuitem', { name: /删除/u }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(dialog.querySelector('.ant-btn:not(.ant-btn-dangerous)')!);
+
+    expect(fixture.callControl).not.toHaveBeenCalledWith('skill.remove', expect.anything());
+    expect(screen.getByText('mapping')).not.toBeNull();
   });
 
   /*
    * 承载本界面的外层由 ui-api 客户端收起：它把没被 `preventDefault` / `stopPropagation` 认领的
    * Esc 转成 `surface.dismiss`。这里用同一判据、排在队尾的监听代表那一路。
    */
-  it('删除确认气泡开着时 Esc 只收起气泡并认领；再按 Esc 才轮到外层', async () => {
+  it('「…」菜单开着时 Esc 只收起菜单并认领，焦点回到「更多」；再按 Esc 才轮到外层', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const fixture = fixtureOf([{ name: 'mapping', origin: 'user', removable: true }]);
     render(<SkillCatalog client={fixture.client} listing={listing} />);
 
     await screen.findByText('mapping');
-    const remove = screen.getByRole('button', { name: '删除mapping' });
-    await user.click(remove);
-    const confirmOpen = () =>
-      [...document.querySelectorAll('.ant-popconfirm')].some(
-        (node) => !node.classList.contains('ant-popover-hidden'),
-      );
-    await waitFor(() => expect(confirmOpen()).toBe(true));
+    const more = screen.getByRole('button', { name: '更多操作：mapping' });
+    await user.click(more);
+    await screen.findAllByRole('menuitem');
 
     const dismissed: string[] = [];
     const platformDismiss = (event: KeyboardEvent) => {
@@ -199,19 +246,112 @@ describe('技能插件独立界面', () => {
       }
     };
     window.addEventListener('keydown', platformDismiss);
-    // 焦点先移进气泡（键盘用户 Tab 进去的样子），收起后应回到触发它的按钮。
-    document.querySelector<HTMLElement>('.ant-popconfirm .ant-btn:not(.ant-btn-primary)')?.focus();
     try {
       await user.keyboard('{Escape}');
-      await waitFor(() => expect(confirmOpen()).toBe(false));
+      await waitFor(() => expect(screen.queryAllByRole('menuitem').filter(visible)).toEqual([]));
       expect(dismissed).toEqual([]);
-      expect(document.activeElement).toBe(remove);
+      expect(document.activeElement).toBe(more);
 
       await user.keyboard('{Escape}');
       expect(dismissed).toEqual(['outer']);
     } finally {
       window.removeEventListener('keydown', platformDismiss);
     }
+  });
+
+  it('菜单停用后卡片进入已停用页签，启用最后一项自动回到全部并说明', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const fixture = fixtureOf([{ name: 'mapping' }, { name: 'research' }]);
+    render(<SkillCatalog client={fixture.client} listing={listing} />);
+
+    await screen.findByText('mapping');
+    expect(screen.queryByRole('tab', { name: /已停用/u })).toBeNull();
+    await user.click(screen.getByRole('button', { name: '更多操作：mapping' }));
+    await user.click(await screen.findByRole('menuitem', { name: /停\s?用/u }));
+
+    expect(fixture.callControl).toHaveBeenCalledWith('skill.set-enabled', {
+      workspaceId: 'ws-1',
+      name: 'mapping',
+      enabled: false,
+    });
+    const disabledTab = await screen.findByRole('tab', { name: /已停用/u });
+    await user.click(disabledTab);
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: '更多操作：mapping' }));
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((node) => node.textContent)).not.toContain('用此技能新建对话');
+    await user.click(await screen.findByRole('menuitem', { name: /启\s?用/u }));
+
+    await waitFor(() => expect(screen.queryByRole('tab', { name: /已停用/u })).toBeNull());
+    expect(screen.getByRole('tab', { name: /全部/u }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('alert')).not.toBeNull();
+  });
+
+  it('停用写入失败时给出带下一步的错误提示，卡片保持原状态', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const fixture = fixtureOf([{ name: 'mapping' }]);
+    const original = fixture.callControl.getMockImplementation()!;
+    fixture.callControl.mockImplementation(async (method, params) => {
+      if (method === 'skill.set-enabled') {
+        throw new Error('磁盘已满');
+      }
+      return original(method, params);
+    });
+    render(<SkillCatalog client={fixture.client} listing={listing} />);
+
+    await screen.findByText('mapping');
+    await user.click(screen.getByRole('button', { name: '更多操作：mapping' }));
+    await user.click(await screen.findByRole('menuitem', { name: /停\s?用/u }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('磁盘已满');
+    expect(screen.queryByRole('tab', { name: /已停用/u })).toBeNull();
+  });
+
+  it('状态文档读取失败时顶部提示，目录仍然显示', async () => {
+    const fixture = fixtureOf([{ name: 'mapping' }], true);
+    render(<SkillCatalog client={fixture.client} listing={listing} />);
+
+    expect(await screen.findByText('mapping')).not.toBeNull();
+    expect(await screen.findByRole('alert')).not.toBeNull();
+  });
+
+  it('详情页脚是第二入口：停用后主按钮换成启用，可删除时带删除', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const fixture = fixtureOf([
+      { name: 'mapping', origin: 'user', removable: true },
+      { name: 'research' },
+    ]);
+    render(<SkillCatalog client={fixture.client} listing={listing} />);
+
+    await screen.findByText('mapping');
+    await user.click(screen.getByRole('button', { name: '查看research' }));
+    let detail = await screen.findByRole('dialog');
+    expect(within(detail).queryByRole('button', { name: /删除/u })).toBeNull();
+    await user.click(within(detail).getByRole('button', { name: /停\s?用/u }));
+    await waitFor(() =>
+      expect(within(detail).queryByRole('button', { name: /停\s?用/u })).toBeNull(),
+    );
+    expect(within(detail).queryByRole('button', { name: '使用此技能新建对话' })).toBeNull();
+    await user.click(within(detail).getByRole('button', { name: /启\s?用/u }));
+    await waitFor(() =>
+      expect(within(detail).getByRole('button', { name: '使用此技能新建对话' })).not.toBeNull(),
+    );
+    await user.click(within(detail).getByRole('button', { name: /关闭|close/iu }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: '查看mapping' }));
+    detail = await screen.findByRole('dialog');
+    await user.click(within(detail).getByRole('button', { name: /删除/u }));
+    const confirm = (await screen.findAllByRole('dialog')).at(-1)!;
+    await user.click(confirm.querySelector('.ant-btn-dangerous')!);
+    await waitFor(() => {
+      expect(fixture.callControl).toHaveBeenCalledWith('skill.remove', {
+        workspaceId: 'ws-1',
+        name: 'mapping',
+      });
+    });
   });
 
   it('同名压缩包必须明确允许覆盖后才安装', async () => {

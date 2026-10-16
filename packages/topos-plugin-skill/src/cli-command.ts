@@ -12,6 +12,7 @@ import { SkillAlreadyInstalledError, installSkills } from './install.js';
 import type { SkillSource } from './ports.js';
 import { workspaceSkillSource } from './runtime.js';
 import { USER_SKILLS_DIRNAME } from './source.js';
+import { forgetDisabledSkill, readSkillState, setSkillEnabled } from './state.js';
 
 const EXIT_CODES = { OK: 0, USAGE: 2 } as const;
 
@@ -23,7 +24,7 @@ export type SkillCommandInput =
       readonly as: string | undefined;
       readonly force: boolean;
     }
-  | { readonly action: 'remove'; readonly name: string };
+  | { readonly action: 'remove' | 'enable' | 'disable'; readonly name: string };
 
 export type SkillCommandParseResult =
   { readonly input: SkillCommandInput } | { readonly error: string };
@@ -39,17 +40,17 @@ export function parseSkillCommand(argv: readonly string[]): SkillCommandParseRes
   if (action === 'list') {
     return argv.length === 1 ? { input: { action: 'list' } } : { error: `未知参数：${argv[1]}` };
   }
-  if (action === 'remove') {
+  if (action === 'remove' || action === 'enable' || action === 'disable') {
     const name = valueAt(argv, 1);
     if (name === undefined) {
-      return { error: 'skill remove 需要一个技能名' };
+      return { error: `skill ${action} 需要一个技能名` };
     }
-    return argv.length === 2
-      ? { input: { action: 'remove', name } }
-      : { error: `未知参数：${argv[2]}` };
+    return argv.length === 2 ? { input: { action, name } } : { error: `未知参数：${argv[2]}` };
   }
   if (action !== 'add') {
-    return { error: `skill 只有 list / add / remove 三个子命令，收到：${action ?? '（空）'}` };
+    return {
+      error: `skill 只有 list / add / remove / enable / disable 五个子命令，收到：${action ?? '（空）'}`,
+    };
   }
   const source = valueAt(argv, 1);
   if (source === undefined) {
@@ -133,8 +134,9 @@ async function listCommand(context: PluginCliCommandContext): Promise<number> {
       context.io.out('当前没有可用技能；请使用 topos skill add <目录或 git 地址> 安装。');
       return EXIT_CODES.OK;
     }
+    const { disabled } = await readSkillState(context.runtime.docs, context.userId);
     for (const name of names.sort()) {
-      context.io.out(name);
+      context.io.out(disabled.has(name) ? `${name}（已停用）` : name);
     }
     return EXIT_CODES.OK;
   } finally {
@@ -157,8 +159,35 @@ async function removeCommand(context: PluginCliCommandContext, name: string): Pr
       return EXIT_CODES.USAGE;
     }
     await rm(destination, { recursive: true, force: true });
+    if (![...(await target.skills.list())].includes(name)) {
+      await forgetDisabledSkill(context.runtime.docs, context.userId, name);
+    }
     context.io.out(`已移除：${name}`);
     return EXIT_CODES.OK;
+  } finally {
+    target.workspace.dispose();
+  }
+}
+
+async function setEnabledCommand(
+  context: PluginCliCommandContext,
+  name: string,
+  enabled: boolean,
+): Promise<number> {
+  assertName(name);
+  const target = await openTarget(context);
+  try {
+    if (enabled || (await target.skills.list()).includes(name)) {
+      await setSkillEnabled(context.runtime.docs, context.userId, name, enabled);
+      context.io.out(
+        enabled
+          ? `已启用：${name}。自下一轮对话起生效。`
+          : `已停用：${name}。自下一轮对话起，模型不再看到该技能；进行中的对话不受影响。`,
+      );
+      return EXIT_CODES.OK;
+    }
+    context.io.err(`没有名为 ${name} 的技能。请先用 topos skill list 查看已有技能。`);
+    return EXIT_CODES.USAGE;
   } finally {
     target.workspace.dispose();
   }
@@ -182,6 +211,20 @@ function explainFailure(error: unknown): string {
   );
 }
 
+function runInput(context: PluginCliCommandContext, input: SkillCommandInput): Promise<number> {
+  switch (input.action) {
+    case 'list':
+      return listCommand(context);
+    case 'remove':
+      return removeCommand(context, input.name);
+    case 'enable':
+    case 'disable':
+      return setEnabledCommand(context, input.name, input.action === 'enable');
+    case 'add':
+      return addCommand(context, input);
+  }
+}
+
 async function executeSkillCommand(context: PluginCliCommandContext): Promise<number> {
   const parsed = parseSkillCommand(context.argv);
   if ('error' in parsed) {
@@ -189,13 +232,7 @@ async function executeSkillCommand(context: PluginCliCommandContext): Promise<nu
     return EXIT_CODES.USAGE;
   }
   try {
-    if (parsed.input.action === 'list') {
-      return await listCommand(context);
-    }
-    if (parsed.input.action === 'remove') {
-      return await removeCommand(context, parsed.input.name);
-    }
-    return await addCommand(context, parsed.input);
+    return await runInput(context, parsed.input);
   } catch (error) {
     context.io.err(explainFailure(error));
     return EXIT_CODES.USAGE;

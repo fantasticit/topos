@@ -12,6 +12,10 @@ export interface SkillSurfaceItem {
   readonly origin?: 'user' | 'workspace' | undefined;
   readonly preset?: boolean | undefined;
   readonly removable?: boolean | undefined;
+  /** 缺省视为启用。 */
+  readonly enabled?: boolean | undefined;
+  /** 删除后会重新生效的同名下层版本。 */
+  readonly fallback?: 'builtin' | 'user' | undefined;
   readonly avatar?: SkillSurfaceAvatar | undefined;
 }
 
@@ -66,6 +70,10 @@ export function skillSurfaceItemsOf(value: unknown): readonly SkillSurfaceItem[]
         ...(row.origin === 'user' || row.origin === 'workspace' ? { origin: row.origin } : {}),
         ...(typeof row.preset === 'boolean' ? { preset: row.preset } : {}),
         ...(typeof row.removable === 'boolean' ? { removable: row.removable } : {}),
+        ...(typeof row.enabled === 'boolean' ? { enabled: row.enabled } : {}),
+        ...(row.fallback === 'builtin' || row.fallback === 'user'
+          ? { fallback: row.fallback }
+          : {}),
         ...(avatar === undefined ? {} : { avatar }),
       },
     ];

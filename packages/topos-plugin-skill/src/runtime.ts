@@ -33,6 +33,8 @@ import { createPresetSkills, createUserSkills } from './assets.js';
 import type { SkillSource } from './ports.js';
 import { createNodeSkillSource, USER_SKILLS_DIRNAME } from './source.js';
 import { overlaySkillSource } from './overlay.js';
+import { enabledSkillSource } from './enabled-source.js';
+import { readDisabledSkills } from './state.js';
 import { createSkillTool } from './tool.js';
 import { createSkillInstallTool } from './install-tool.js';
 
@@ -101,6 +103,21 @@ export function workspaceSkillSource(workspace: WorkspaceContext): SkillSource {
   );
   sources.set(workspace, made);
   return made;
+}
+
+/**
+ * 本轮运行用的技能来源：三层叠加之后**再按停用集过滤**的一份快照。
+ *
+ * `Skill` 工具与名称索引必须吃同一份快照（调用方负责只调一次）：一轮之内集合固定，
+ * 不会出现「提示词里有、工具取不到」或反过来的分裂。
+ */
+export async function enabledWorkspaceSkillSource(
+  workspace: WorkspaceContext,
+): Promise<SkillSource> {
+  return enabledSkillSource(
+    workspaceSkillSource(workspace),
+    await readDisabledSkills(workspace.process.docs, workspace.userId),
+  );
 }
 
 /** 这次运行按哪一份来源取技能正文。**认不出即没有**。 */

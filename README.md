@@ -79,7 +79,7 @@ topos doctor             自检：端点连通性、沙箱后端与强制完整�
 topos replay <sessionId> 从会话日志重建并渲染一次运行
 topos report <runId>     把一次运行的现场打包成归档（已脱敏）
 topos ws list|use|new    工作区
-topos skill list|add|remove
+topos skill list|add|remove|enable|disable
 topos expert list|show
 topos artifact list|show|get
 ```

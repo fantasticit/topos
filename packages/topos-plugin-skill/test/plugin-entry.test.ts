@@ -24,6 +24,8 @@ describe('技能插件入口', () => {
       ['control', 'skill.write'],
       ['control', 'skill.remove'],
       ['control', 'skill.dormant'],
+      ['control', 'skill.set-enabled'],
+      ['control', 'skill.state'],
       ['surface', 'skills'],
       ['app-action', 'skill-command-reservations'],
       ['diagnostic', 'skill-catalog'],
