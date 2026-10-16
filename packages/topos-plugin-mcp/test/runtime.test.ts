@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import type { BlobLocator, ToolContext } from '@topos/core';
+import { untrustedContentNote } from '@topos/core/extension';
 
 import { openMcpRuntime } from '@/runtime';
 import { mcpBoundaryGuard } from '@/boundary';
 import { mcpToolExtension, mcpToolIntegration } from '@/tool-extension';
 import type { McpClientFactory, McpClientSession } from '@/sdk-client';
+
+/** 文本结果的形状：外部内容前缀单独成段，其后是服务器原文。 */
+function textResult(text: string): string {
+  return `${untrustedContentNote()}\n\n${text}`;
+}
 
 describe('MCP 运行时', () => {
   it('单服务器失败只隔离自己，成功服务器的完整 schema 与调用仍可用并统一关闭', async () => {
@@ -85,7 +91,7 @@ describe('MCP 运行时', () => {
     expect(runtime.accessAddressForTool(runtime.tools[0]!)).toBe('本地进程 · good');
 
     const result = await runtime.tools[0]?.execute({}, toolContext());
-    expect(result).toMatchObject({ ok: true, output: '命中' });
+    expect(result).toMatchObject({ ok: true, output: textResult('命中') });
     expect(called).toEqual(['lookup']);
 
     await runtime.close();
@@ -336,7 +342,10 @@ describe('MCP 运行时', () => {
       first.tools[0]?.execute({}, toolContext()),
       first.tools[0]?.execute({}, toolContext()),
     ]);
-    expect(sameRun.map((result) => result?.output)).toEqual(['first', 'first']);
+    expect(sameRun.map((result) => result?.output)).toEqual([
+      textResult('first'),
+      textResult('first'),
+    ]);
     expect(connections).toBe(1);
 
     const second = await openMcpRuntime(config, {

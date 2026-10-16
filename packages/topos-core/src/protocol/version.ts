@@ -33,9 +33,14 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  * 次版本：只声明本端可能多发些什么，从不决定收不收。线上字段 `vMinor`，缺省 0。
  *
  * 变更史（只增不减；每一条都必须是「老端忽略即可」的增补，否则该动主版本）。
- * v2 起从 0 重新计数，目前没有增补。
+ * v2 起从 0 重新计数。
+ *
+ * - **1**：`tool.result` 的附件多一个可选字段 `modelVisible`。置位的图像附件投影成
+ *   `blob` 块进模型历史（`openspec/changes/topos-read-image-block`）；老端忽略即按
+ *   「附件只以定位符进日志」处理。`run.model` 多一个可选字段 `inputModalities`，重放据它
+ *   决定是否内联历史里的图；老端忽略即按纯文本处理。
  */
-export const PROTOCOL_MINOR_VERSION = 0;
+export const PROTOCOL_MINOR_VERSION = 1;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

@@ -11,6 +11,9 @@
  * 其次是共用档案的当前档案；最后才是 `cli/config.json` 里的旧配置——它只为
  * 「升级之前配过」这一种情况留着。
  */
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { SYSTEM_CONFIG_KEY } from '@topos/core';
@@ -21,7 +24,7 @@ import { createInProcessConnector } from '@/commands/connect.js';
 import { openProcess } from '@/commands/runtime.js';
 import { resolveSettings, CLI_CONFIG_DOC_KEY, assertModelSettings } from '@/commands/settings.js';
 
-import { fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
+import { callsToolTurn, fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
 import type { TempHome } from '../fixtures/agent-home.js';
 
 const homes: TempHome[] = [];
@@ -44,6 +47,7 @@ async function plantSharedProfile(
     readonly auth?: 'bearer' | 'none';
     readonly thinking?: unknown;
     readonly contextWindow?: number;
+    readonly inputModalities?: readonly string[];
   } = {},
 ): Promise<void> {
   const env = { [ENV_KEYS.home]: temp.home };
@@ -67,7 +71,7 @@ async function plantSharedProfile(
           displayName: '桌面端配的那个',
           remoteModelId: '共用模型',
           purpose: 'chat',
-          inputModalities: ['text'],
+          inputModalities: overrides.inputModalities ?? ['text'],
           outputModalities: ['text'],
           defaults: {
             purpose: 'chat',
@@ -348,5 +352,30 @@ describe('命令行读共用的模型档案', () => {
     const settings = await settingsOf(temp);
 
     expect(settings.endpoint?.model).toBe('共用模型');
+  });
+
+  it.each([
+    [['text', 'image'], true],
+    [['text'], false],
+  ] as const)('档案输入模态 %j：Read 读到的图随下一次请求发出 = %s', async (modalities, sent) => {
+    const temp = home();
+    await plantSharedProfile(temp, { inputModalities: modalities });
+    const image = path.join(temp.home, 'shot.png');
+    writeFileSync(image, new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]));
+    const model = fakeModel([callsToolTurn('c1', 'Read', { path: image }), saysTurn('完成')]);
+
+    const code = await runCli(
+      ['run', '看图', '--session', 'read-image'],
+      { out: () => undefined, err: () => undefined },
+      {
+        env: { ...temp.env(), [ENV_KEYS.model]: '' },
+        now: () => 1_700_000_000_000,
+        connect: createInProcessConnector({ modelTransport: model, now: () => 1_700_000_000_000 }),
+      },
+    );
+
+    expect(code).toBe(0);
+    expect(model.requests).toHaveLength(2);
+    expect(model.requests[1]?.inlineMedia !== undefined).toBe(sent);
   });
 });

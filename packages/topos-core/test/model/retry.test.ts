@@ -124,6 +124,13 @@ describe('model/retry 错误分级', () => {
     });
   });
 
+  it('请求体超限（413 或其原因短语）按上下文溢出处理，走裁剪历史那条路', () => {
+    expect(classifyFailure(httpFailure(413, '')).category).toBe('context-overflow');
+    expect(classifyFailure(httpFailure(400, 'Payload Too Large')).category).toBe(
+      'context-overflow',
+    );
+  });
+
   it('输出退化只重试一次：再退化一次就是这段上下文上的稳定行为', () => {
     expect(RETRY_POLICIES['degenerate-output']).toEqual({ strategy: 'backoff', maxRetries: 1 });
     expect(classifyFailure({ code: 'MODEL_DEGENERATE_OUTPUT' }).category).toBe('degenerate-output');

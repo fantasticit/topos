@@ -4,11 +4,13 @@
  * 各写一份的下场不报错，只是命令行与桌面在同一台机器上对"能写哪儿"给出不同答案，
  * 而那种分叉只在用户抱怨"命令行里装得上依赖、客户端里装不上"时才现形。
  *
- * 本模块同时管**派生运行能写哪儿**（{@link ensureDerivedWritableRootsByMode}）
- * ——它和上面那条是同一类知识、同样两个宿主共用，因此住在同一个文件里。
+ * 本模块同时管**按档位分的额外可写根**（{@link ensureWritableRootsByMode} /
+ * {@link writableRootsByModeFor}）——主运行与派生运行共用，同样两个宿主共用一份。
  */
 import { mkdir, realpath, rmdir, stat } from 'node:fs/promises';
 import path from 'node:path';
+
+import type { WritableRootsByMode } from '../exec/policy.js';
 
 export interface DefaultWritableRootsInput {
   readonly platform: NodeJS.Platform | string;
@@ -17,15 +19,22 @@ export interface DefaultWritableRootsInput {
 }
 
 /**
- * 缺省额外可写根：**整个用户主目录，Windows 上除外**。
+ * 缺省额外可写根：**整个用户主目录，Windows 上除外**。**只进工作区可写档**——
+ * 只读档不带它（`topos-readonly-write-boundary`）。
  *
- * ## 为什么要放开它
+ * ## 为什么可写档要放开它
  *
  * 只给工作区与临时区的话，最普通的开发任务整个跑不起来：`npm install` 要写
  * `~/.npm`、pip 要写 `~/.cache`、cargo 要写 `~/.cargo`。一个都写不了，而失败形态是
  * 一句 `EPERM` 加一条 `chown` 建议——模型于是去试 `sudo`（沙箱里没有），试不成
  * 就停在那里报"沙箱不允许"。用户实测记下的原话是「沙箱的机制导致正常的任务都
  * 无法执行」。
+ *
+ * ## 为什么只读档不带它
+ *
+ * 上面的理由只对可写档成立（`f5045552d` 的论证也只论证了可写档）。它曾被当成一份与
+ * 模式无关的清单带进只读档，结果是交互只读运行的 shell 能写整个主目录、连同其中的
+ * 工作区——界面上的「只读」对 shell 不成立。只读档的额外可写根只有运行时声明的私有落点。
  *
  * ## 放开它**没有**顺手放掉什么
  *
@@ -36,54 +45,58 @@ export interface DefaultWritableRootsInput {
  * ## 为什么 Windows 上是空的
  *
  * Windows ACL 后端现在能表达多个根，但把整个用户主目录加成常驻 ACL 授权仍然过宽，
- * 且会在大目录树上触发昂贵的 eager 传播。因此这里继续返回空；派生运行只获得工作区
+ * 且会在大目录树上触发昂贵的 eager 传播。因此这里继续返回空；运行只获得工作区
  * 内明确列出的交付目录，不能顺带写整个用户目录。
  */
 export function defaultWritableRootsFor(input: DefaultWritableRootsInput): readonly string[] {
   return input.platform === 'win32' ? [] : [input.homedir];
 }
 
-export interface DerivedWritableRootsInput extends DefaultWritableRootsInput {
+export interface WritableRootsByModeInput extends DefaultWritableRootsInput {
   /** 工作区根的绝对路径（`SandboxPolicy.workspaceRoot`）。 */
   readonly workspaceRoot: string;
   /**
-   * 派生运行要能写进去的那几个**工作区内**目录名，相对工作区根。
+   * 运行要能写进去的那几个**工作区内**目录名（运行时声明的私有落点），相对工作区根。
    *
-   * **名字由调用方给、不在这里写死**：core 不认识任一插件的目录约定。写死会让派生运行
+   * **名字由调用方给、不在这里写死**：core 不认识任一插件的目录约定。写死会让运行
    * 拿到错误授权，同时把一个没有消费者的目录开成可写根。
    */
   readonly landingDirnames: readonly string[];
 }
 
-export interface DerivedWritableRootsByMode {
-  /** 只读派生运行只能写 owner 明确声明且已创建成功的工作区落点。 */
-  readonly readOnly: readonly string[];
-  /** 可写派生运行另获平台缺省根，用于依赖缓存等宿主级写入。 */
-  readonly workspaceWrite: readonly string[];
-  /** 创建这些 owner 落点时观察到的 canonical 工作区身份。 */
-  readonly workspaceRootIdentity?: string | undefined;
+/**
+ * **没有落点时**按档位分的额外可写根：只读档为空，可写档为平台缺省。
+ *
+ * 组合根在不建落点的那些轮里交这一份，与建了落点时的 {@link ensureWritableRootsByMode}
+ * 同一个形状——选档由 `resolveSandboxPolicy` 在解析出最终模式之后做，组合根不猜模式。
+ */
+export function writableRootsByModeFor(input: DefaultWritableRootsInput): WritableRootsByMode {
+  return Object.freeze({
+    readOnly: Object.freeze([]),
+    workspaceWrite: Object.freeze([...defaultWritableRootsFor(input)]),
+  });
 }
 
 /** 只用于把目录创建边界上的状态变化变成可确定复现的测试事件。 */
-export interface DerivedWritableRootsHooks {
+export interface WritableRootsByModeHooks {
   readonly beforeCreate?: (candidate: string) => Promise<void>;
 }
 
 /**
- * **派生运行按沙箱权限档位区分的额外可写根**，绝对路径；返回的工作区落点均已建好。
+ * **按沙箱权限档位区分的额外可写根**，绝对路径；返回的工作区落点均已建好。主运行与
+ * 派生运行（团队成员 / 子代理）共用这一份。
  *
  * 两部分，缺一不可：
  *
- *  1. **工作区里 owner 声明的落点**——只读的派生运行也要写得出自己的结果。`read-only` 那一档的
+ *  1. **工作区里运行时声明的落点**——只读运行也要写得出自己的结果。`read-only` 那一档的
  *     缺省可写集合是空表，除了显式列名的额外根它一个地方都写不了；而"只读"的本意是
- *     **不许改别人的东西**，不是**不许产出**。
- *  2. **这台机器上的缺省**（{@link defaultWritableRootsFor}，非 Windows 上是 `$HOME`）。
- *     少了它，一个 `workspace-write` 的成员或子代理跑构建会当场 `EPERM`——`npm install`
- *     要写 `~/.npm`、pip 要写 `~/.cache`，正是上面那段记着的故障。
+ *     **不许改别人的东西**，不是**不许产出**。这是只读档的**全部**。
+ *  2. **这台机器上的缺省**（{@link defaultWritableRootsFor}，非 Windows 上是 `$HOME`），
+ *     **只进可写档**。少了它，一个 `workspace-write` 的运行跑构建会当场 `EPERM`——
+ *     `npm install` 要写 `~/.npm`、pip 要写 `~/.cache`，正是上面那段记着的故障。
  *
- * **不靠继承拿第 2 部分。** 派生运行的配置把 `extraWritableRoots` 整个换掉、不继承父
- * 运行那一份（那一份是为"用户直接在对话的那个 agent"开的，还可能被宿主放宽过）。
- * 这里显式重算，于是"派生运行能写哪儿"永远只有这一个答案。
+ * **派生运行不靠继承拿第 2 部分。** 派生运行的配置把额外可写根整个换掉、不继承父
+ * 运行那一份，按自身模式从这里显式选档，于是"派生运行能写哪儿"永远只有这一个答案。
  *
  * ## 为什么在这里、而不是各宿主写一遍
  *
@@ -109,26 +122,21 @@ export interface DerivedWritableRootsHooks {
  * 它当作 `--bind` source，再用一次 `never-ran` 掩盖真正的工作区错误。因此返回空落点；
  * 平台缺省根仍按原策略保留。
  */
-export async function ensureDerivedWritableRootsByMode(
-  input: DerivedWritableRootsInput,
-  hooks: DerivedWritableRootsHooks = {},
-): Promise<DerivedWritableRootsByMode> {
+export async function ensureWritableRootsByMode(
+  input: WritableRootsByModeInput,
+  hooks: WritableRootsByModeHooks = {},
+): Promise<WritableRootsByMode> {
   const landing = input.landingDirnames.map((name) => path.join(input.workspaceRoot, name));
   const rootPresent = await stat(input.workspaceRoot).then(
     () => true,
     () => false,
   );
   if (!rootPresent) {
-    const defaults = defaultWritableRootsFor(input);
-    return Object.freeze({
-      readOnly: Object.freeze([]),
-      workspaceWrite: Object.freeze(defaults),
-    });
+    return writableRootsByModeFor(input);
   }
   const workspaceReal = await realpath(input.workspaceRoot).catch(() => null);
   if (workspaceReal === null) {
-    const defaults = defaultWritableRootsFor(input);
-    return Object.freeze({ readOnly: Object.freeze([]), workspaceWrite: Object.freeze(defaults) });
+    return writableRootsByModeFor(input);
   }
   const made = await Promise.all(
     landing.map(async (root) => {
@@ -146,6 +154,44 @@ export async function ensureDerivedWritableRootsByMode(
   });
 }
 
+export interface RunWritableRootsInput extends WritableRootsByModeInput {
+  /** 启用的插件里有派生运行 owner 声明要落点（`platformNeeds.required`）。 */
+  readonly delegated: boolean;
+  /**
+   * 本轮可能是只读：交互取提交时的模式，无人值守取预先批准的模式。
+   *
+   * 它只决定**建不建**落点，不决定**选哪一档**——选档由 `resolveSandboxPolicy` 在解析出
+   * 最终模式之后做。两者万一不一致，结果是只读档拿到空表、写入工具 fail-closed，不会放宽。
+   */
+  readonly readOnly: boolean;
+}
+
+export interface RunWritableRoots {
+  /** 交给主运行（`AgentConfig.extraWritableRootsByMode`）。 */
+  readonly main: WritableRootsByMode;
+  /** 交给派生运行；没有派生运行 owner 时为 `undefined`。 */
+  readonly delegated: WritableRootsByMode | undefined;
+}
+
+/**
+ * **一轮运行的额外可写根**：主运行一份、派生运行一份，同一次物化。两个组合根共用。
+ *
+ * 落点只在**本轮可能是只读、或有派生运行 owner** 时才建（`topos-readonly-write-boundary`
+ * §3.4 做法 B）：可写档里工作区本身可写、写入工具自己建目录，不必预建；而声明落点的插件
+ * 若缺省开启，每轮都建会在几乎每个工作区留下空目录。
+ */
+export async function ensureRunWritableRoots(
+  input: RunWritableRootsInput,
+  hooks: WritableRootsByModeHooks = {},
+): Promise<RunWritableRoots> {
+  const materialize = input.delegated || (input.readOnly && input.landingDirnames.length > 0);
+  if (!materialize) {
+    return Object.freeze({ main: writableRootsByModeFor(input), delegated: undefined });
+  }
+  const roots = await ensureWritableRootsByMode(input, hooks);
+  return Object.freeze({ main: roots, delegated: input.delegated ? roots : undefined });
+}
+
 /**
  * 把一个落点建出来，**建不成就说建不成，一次都不抛**。
  *
@@ -158,7 +204,7 @@ export async function ensureDerivedWritableRootsByMode(
  *
  * ## 为什么一个错都不许抛出去
  *
- * 这个函数的调用链上**一路没有 `catch`**：`ensureDerivedWritableRootsByMode` →
+ * 这个函数的调用链上**一路没有 `catch`**：`ensureWritableRootsByMode` →
  * `wiringFactsOf` → `runWiringOf` → `startRun`，一直抛到 `run-driver.ts` 的
  * `reportUnstarted`，最后以 `emitStatus(…, 'idle', error.message)` 摆到用户屏幕上。
  * 用户读到的是 `EROFS: read-only file system, mkdir '/Volumes/ro/ws/out'` 这样一句**裸
@@ -198,7 +244,7 @@ async function madeDir(
   root: string,
   workspaceRoot: string,
   workspaceReal: string,
-  hooks: DerivedWritableRootsHooks,
+  hooks: WritableRootsByModeHooks,
 ): Promise<boolean> {
   if (!isStrictDescendant(workspaceRoot, root)) {
     return false;

@@ -86,6 +86,12 @@ export const CONTEXT_OVERFLOW_PHRASES: readonly ContextOverflowPhrase[] = Object
     sample: 'Please reduce the length of the messages or completion.',
   },
   {
+    // 请求体超限（多半是历史里内联的图）。有的网关把 413 改包成 400，只剩这句话。
+    pattern: /payload too large|request entity too large/i,
+    seenAt: 'HTTP 413 的标准原因短语 · spec（RFC 9110 §15.5.14）',
+    sample: 'Request Entity Too Large',
+  },
+  {
     pattern: /input length .{0,40}(exceed|too long|should be)/i,
     seenAt: 'dashscope / qwen 兼容端点 · spec',
     sample: 'Range of input length should be [1, 129024]',

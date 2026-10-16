@@ -34,6 +34,7 @@
     "@topos/plugin-skill": "workspace:*",
     "@topos/plugin-subagent": "workspace:*",
     "@topos/plugin-work": "workspace:*",
+    "@topos/plugin-web": "workspace:*",
     "@topos/plugin-workflow": "workspace:*",
     "@topos/plugin-wiki": "workspace:*",
     "@topos/ui": "workspace:*",

@@ -1,4 +1,5 @@
 import type { BlobStore, ToolAttachmentRef, ToolResult } from '@topos/core';
+import { untrustedContentNote } from '@topos/core/extension';
 
 interface McpCallResultLike {
   readonly content?: readonly unknown[] | undefined;
@@ -80,13 +81,17 @@ export async function mcpToolResult(
       block.kind === 'text' ? { text: block.text } : await storeAttachment(block, blobs),
     );
   }
-  const output = converted.map((item) => item.text).join('\n');
+  const body = converted.map((item) => item.text).join('\n');
+  // 外部服务器写的文字以 core 的固定前缀开头；只有附件（图片、音频、二进制资源）时不造文本块。
+  const output = prepared.some((block) => block.kind === 'text')
+    ? `${untrustedContentNote()}\n\n${body}`
+    : body;
   const attachments = converted.flatMap((item) =>
     item.attachment === undefined ? [] : [item.attachment],
   );
   return {
     ok: raw.isError !== true,
-    output: output === '' ? 'MCP 服务器未返回内容。' : output,
+    output: body === '' ? 'MCP 服务器未返回内容。' : output,
     ...(raw.isError === true ? { code: 'external-tool-failed' as const } : {}),
     ...(attachments.length === 0 ? {} : { attachments }),
   };

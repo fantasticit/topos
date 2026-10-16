@@ -56,8 +56,8 @@ describe('image_describe', () => {
 
     expect(result.ok).toBe(true);
     expect(result.output).toBe('图里是一段红色的报错文字');
-    expect(stub.calls[0]?.mediaType).toBe('image/png');
-    expect(stub.calls[0]?.bytes).toEqual(pngBytes(64));
+    expect(stub.calls[0]?.images[0]?.mediaType).toBe('image/png');
+    expect(stub.calls[0]?.images[0]?.bytes).toEqual(pngBytes(64));
     expect(stub.calls[0]?.question).toBe('报错原文是什么');
   });
 
@@ -70,7 +70,7 @@ describe('image_describe', () => {
 
     await tool.execute({ path: 'uploads/liar.png' }, workspace.context);
 
-    expect(stub.calls[0]?.mediaType).toBe('image/webp');
+    expect(stub.calls[0]?.images[0]?.mediaType).toBe('image/webp');
   });
 
   it('question 不给时入参里就没有这个字段，不塞一句本包自己编的提示词', async () => {
@@ -104,7 +104,7 @@ describe('image_describe', () => {
     const result = await tool.execute({ path: outside }, workspace.context);
 
     expect(result.ok).toBe(true);
-    expect(stub.calls[0]?.bytes).toEqual(pngBytes(64));
+    expect(stub.calls[0]?.images[0]?.bytes).toEqual(pngBytes(64));
   });
 
   it.each(['read-only', 'workspace-write'] as const)(

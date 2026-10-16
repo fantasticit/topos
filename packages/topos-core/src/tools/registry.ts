@@ -111,6 +111,8 @@ export interface DefaultToolsOptions {
    * 代价用**可选**兑掉：不给就整块不装，`DEFAULT_TOOL_NAMES` 一个字都不变。
    */
   readonly background?: BackgroundProcesses | undefined;
+  /** 主模型接受图像输入；`Read` 的描述据它多说半句（见 `ReadToolOptions.imageInput`）。 */
+  readonly imageInput?: boolean | undefined;
 }
 
 export function createDefaultTools(options: DefaultToolsOptions): readonly Tool[] {
@@ -122,9 +124,10 @@ export function createDefaultTools(options: DefaultToolsOptions): readonly Tool[
     runner: options.searchRunner,
   };
   return Object.freeze([
-    createReadTool(
-      options.readableRoots === undefined ? {} : { readableRoots: options.readableRoots },
-    ),
+    createReadTool({
+      ...(options.readableRoots === undefined ? {} : { readableRoots: options.readableRoots }),
+      ...(options.imageInput === true ? { imageInput: true } : {}),
+    }),
     createWriteTool(runtimeWrite),
     createEditTool(runtimeWrite),
     createGlobTool(search),

@@ -246,6 +246,8 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
     model: 'scalar',
     profileId: 'scalar',
     thinking: 'payload',
+    // 协议次版本 1：主模型输入模态，闭集枚举值。
+    inputModalities: 'name-list',
   }),
   'run.tools': eventMap({
     runId: 'scalar',
@@ -300,7 +302,14 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
     code: 'scalar',
     approvalId: 'scalar',
     attachments: {
-      list: { locator: 'scalar', mediaType: 'scalar', bytes: 'scalar', name: 'text' },
+      list: {
+        locator: 'scalar',
+        mediaType: 'scalar',
+        bytes: 'scalar',
+        name: 'text',
+        // 协议次版本 1：这份附件进没进模型历史。布尔，不含用户内容。
+        modelVisible: 'scalar',
+      },
     },
   }),
   /*

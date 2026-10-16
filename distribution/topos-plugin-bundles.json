@@ -70,6 +70,12 @@
           "nativeCapabilities": []
         },
         {
+          "package": "@topos/plugin-web",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
           "package": "@topos/plugin-mcp",
           "trusted": true,
           "removable": false,
@@ -165,6 +171,12 @@
         },
         {
           "package": "@topos/plugin-image-generation",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-web",
           "trusted": true,
           "removable": false,
           "nativeCapabilities": []

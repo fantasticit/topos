@@ -171,8 +171,7 @@ describe('protocol/version 次版本前向兼容', () => {
     expect(versionFields({ major: 2, minor: 5 })).toEqual({ v: 2, vMinor: 5 });
   });
 
-  it('缺省写出本端版本——v2 尚无增补，次版本为 0 时帧头只有主版本', () => {
-    expect(PROTOCOL_MINOR_VERSION).toBe(0);
-    expect(versionFields()).toEqual({ v: PROTOCOL_MAJOR_VERSION });
+  it('缺省写出本端版本：主版本与非零的次版本都在帧头里', () => {
+    expect(versionFields()).toEqual({ v: PROTOCOL_MAJOR_VERSION, vMinor: PROTOCOL_MINOR_VERSION });
   });
 });
