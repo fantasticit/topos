@@ -71,7 +71,7 @@
 | （追加）越界回执不分档、一律指完全访问                         | 1：`boundary-follows-mode.test.ts` 只读那格                                                                                                                                                                        |
 
 - [ ] 4.6 合并顺序：`fix/core-followups` 的 `artifact-read-only-publish-wire.test.ts` 有一条 `it.fails`
-      （无人值守只读主运行 `artifact_publish` 失败），本 change 合入后它会翻红——两者都合入后把它改为 `it`
+      （无人值守只读主运行 `artifact_publish` 失败），本 change 合入后它会翻红。**后合入的那条分支负责把 `it.fails` 改为 `it`**（仓库无 CI，翻红只在本地钩子里出现）
 
 ## 5. 提示词核对
 
