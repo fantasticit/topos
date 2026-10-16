@@ -1,0 +1,95 @@
+{
+  "name": "@topos/plugin-document-render",
+  "version": "0.0.1",
+  "description": "Topos 文档渲染插件：把工作区里的 PDF 与 Office 文档逐页渲染成图片（render_document）",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "document-render",
+      "title": "文档渲染",
+      "description": "把工作区中的 PDF 与 Office 文档逐页渲染成图片，用于核对版面。",
+      "icon": {
+        "kind": "symbol",
+        "name": "stack-simple"
+      },
+      "defaultEnabled": true,
+      "dependencies": [],
+      "requires": []
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "render_document",
+          "title": "渲染文档",
+          "icon": {
+            "kind": "symbol",
+            "name": "image"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "cyan"
+          }
+        }
+      ],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "format": "prettier --write src test"
+  },
+  "dependencies": {
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitest/coverage-v8": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
+  }
+}
