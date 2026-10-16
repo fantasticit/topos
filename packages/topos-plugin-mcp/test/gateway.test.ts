@@ -293,6 +293,16 @@ describe('按需加载：一台服务器折成一件入口工具', () => {
     await runtime.close();
   });
 
+  it('describe 按只读审批，call 沿用声明的外部副作用', async () => {
+    const runtime = await runtimeOf(SERVER, remoteTools(1));
+    const security = onlyTool(runtime).security;
+
+    expect(security?.effectOf?.({ action: 'describe', tools: ['tool_0'] })).toBe('read');
+    expect(security?.effectOf?.({ action: 'call', tool: 'tool_0' })).toBeUndefined();
+    expect(security?.effect).toBe('external');
+    await runtime.close();
+  });
+
   it('转录摘要从入参挑远程工具名，其次动作名', async () => {
     const runtime = await runtimeOf(SERVER, remoteTools(1));
     const summary = onlyTool(runtime).uiPresentation?.summary;
