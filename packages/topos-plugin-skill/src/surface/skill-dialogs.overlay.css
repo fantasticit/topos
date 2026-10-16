@@ -1,0 +1,65 @@
+/*
+ * 技能详情、安装、删除三个弹窗里用到的类。
+ *
+ * **为什么不在 `standalone.css`**：弹窗经 portal 渲染在宿主 `document.body` 下，不在
+ * `[data-plugin-surface-root]` 之内；嵌入式构建会把 `standalone.css` 的每条规则收进那个根，
+ * 写在那里的弹窗样式在嵌入模式里一条都不命中（页脚按钮挤在一起就是这么来的）。
+ * 文件名以 `.overlay.css` 结尾的样式表构建时不加作用域前缀，所以这里的类名都带 `skill-`
+ * 前缀自成命名空间，不许写裸的 `.ant-*` 或元素选择器。
+ *
+ * 弹窗的高度上限、内部滚动与水平间距由宿主的 `antd-modal.css` 统一接管，这里不重复。
+ */
+
+.skill-reader,
+.skill-reader-state {
+  max-width: 72ch;
+  margin-inline: auto;
+}
+
+.skill-reader-state {
+  display: grid;
+  min-height: 280px;
+  place-items: center;
+}
+
+.skill-reader .markdown-flow {
+  line-height: 1.72;
+}
+
+.skill-reader-off {
+  margin: 0 0 12px;
+  color: hsl(var(--subtle));
+}
+
+.skill-install-hint {
+  margin-top: 0;
+  color: hsl(var(--subtle));
+}
+
+.skill-install-selection {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--hover-bg);
+  overflow-wrap: anywhere;
+}
+
+.skill-detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.skill-detail-remove {
+  margin-right: auto;
+}
+
+@media (max-width: 620px) {
+  .skill-reader-modal {
+    max-width: calc(100vw - 24px);
+  }
+
+  .skill-detail-footer {
+    flex-wrap: wrap;
+  }
+}
