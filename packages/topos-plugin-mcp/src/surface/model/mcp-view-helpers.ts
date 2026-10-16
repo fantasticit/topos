@@ -1,4 +1,14 @@
-import { type McpServerRow } from '@/surface/model/mcp-types.js';
+import { type McpServerBase, type McpServerRow } from '@/surface/model/mcp-types.js';
+
+export type McpToolLoadingValue = NonNullable<McpServerBase['toolLoading']>;
+
+/**
+ * 工具加载的有效值：这一格缺席按按需加载读。界面上卡片、详情、编辑器初值都读这一处；
+ * 缺省与宿主 `config.ts` 的 `DEFAULT_MCP_TOOL_LOADING` 同值（界面这一侧引不动那个 node 模块）。
+ */
+export function toolLoadingOf(server: Pick<McpServerBase, 'toolLoading'>): McpToolLoadingValue {
+  return server.toolLoading ?? 'deferred';
+}
 
 export function linesOf(raw: string): readonly string[] {
   return raw

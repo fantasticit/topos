@@ -226,6 +226,10 @@
   margin-top: 16px;
 }
 
+.advancedWide {
+  grid-column: 1 / -1;
+}
+
 .form label small {
   color: hsl(var(--foreground) / 0.55);
   font-size: var(--fs-xs);

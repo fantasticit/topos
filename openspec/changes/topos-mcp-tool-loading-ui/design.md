@@ -94,7 +94,29 @@
 
 ## 实现验收
 
-（实现后补：对照截图与偏差。）
+2026-10-15，实现截图（标「实现验收」，不是设计）。拍法：在包内临时起一个 vite 页，用真组件
+（`McpEditor` / `McpServerCard` / `McpServerDetail`）、真 `tokens.css`、真 `antdTheme(scheme)`
+渲染一台「全部加载」的本地服务与一台未写过这一格的远端服务，Playwright 逐块截图；临时页不入仓。
+
+| 屏幕    | 亮色 1100px                                        | 暗色 1100px                                       | 亮色 430px                                        |
+| ------- | -------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------- |
+| L1      | ![](assets/implemented-light-1100-editor.png)      | ![](assets/implemented-dark-1100-editor.png)      | ![](assets/implemented-light-430-editor.png)      |
+| L2      | ![](assets/implemented-light-1100-select-open.png) | ![](assets/implemented-dark-1100-select-open.png) | ![](assets/implemented-light-430-select-open.png) |
+| C1 / C2 | ![](assets/implemented-light-1100-cards.png)       | ![](assets/implemented-dark-1100-cards.png)       | ![](assets/implemented-light-430-cards.png)       |
+| D1      | ![](assets/implemented-light-1100-detail.png)      | ![](assets/implemented-dark-1100-detail.png)      | ![](assets/implemented-light-430-detail.png)      |
+
+对照初稿：
+
+- **一致**：位置（高级选项第一格、跨两栏）、两项选项与两句说明、说明随值换、全部加载时高级选项
+  打开即展开、卡片只在全部加载时多一格且与其它事实同档灰字、详情两种取值都写；窄窗口下高级选项
+  退成单栏、卡片事实行换行不溢出；暗色档下拉、说明、事实行都读得出。
+- **偏差 1（组件库行为，接受）**：下拉展开时，选择框里的当前值由组件库降成占位灰，初稿画的是
+  正常字色。这是 antd `Select` 展开态的缺省呈现，「工具审批」那一格同样如此，不为这一格单改。
+- **偏差 2（取材，非实现差异）**：实现截图里卡片第三格事实是「尚未验证」而不是「N 个工具」——
+  临时页没有喂连接测试结果。这一格与本 change 无关。
+- **偏差 3（与初稿的标注差异）**：初稿把有效值的缺省写在界面一侧的一处函数里（`toolLoadingOf`），
+  它与宿主 `config.ts` 的 `DEFAULT_MCP_TOOL_LOADING` 是**两处同值**而非一处：界面这一侧引不动那个
+  node 模块（它 `import 'node:path'`）。界面内部卡片、详情、编辑器只读这一个函数。
 
 ## 截图命令
 
