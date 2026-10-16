@@ -71,6 +71,8 @@ export default defineConfig({
       '@topos/doctor/node': path.resolve(__dirname, '../topos-doctor/src/node/index.ts'),
       '@topos/doctor': path.resolve(__dirname, '../topos-doctor/src/index.ts'),
       // 随仓预制的专家包：它是资产 + 一个读取函数，同样指到 src（理由与上面一条同）。
+      // 文档渲染共享库：两个组合根共用，同样指到 src。
+      '@topos/document-render': path.resolve(__dirname, '../topos-document-render/src/index.ts'),
       '@topos/experts': path.resolve(__dirname, '../topos-experts/src/index.ts'),
       // 能力块插件同理。
       // 通用激活与数据作用域是 Host 的生产 Wire；不得让测试悄悄落回过期 dist。

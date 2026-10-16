@@ -1,0 +1,98 @@
+/**
+ * 组合根用的那一行：从进程级事实造出**一个**渲染器（design §四 方案 A）。
+ *
+ * 本包自己不具体化任何接缝（与 `@topos/doctor` 同类）：`runner` / `sandbox` / `docs` 都由
+ * 调用方从它的 `ProcessContext` 交进来。两个组合根各调一次，各自持有那一个实例。
+ */
+import { accessSync, constants, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+
+import { readSystemConfig, type DocStore, type ProcessRunner, type SandboxSeam } from '@topos/core';
+
+import { createSofficePdfConverter } from './converter.js';
+import { locateSoffice } from './locate.js';
+import { createPdfRasterizer } from './rasterize.js';
+import { createDocumentRenderer, type DocumentRenderer } from './renderer.js';
+
+/** 用户级 `config.json` 的扩展命名空间（`topos.mcp` 同形）。 */
+export const DOCUMENT_RENDER_CONFIG_KEY = 'topos.document-render';
+
+export interface ProcessRendererFacts {
+  readonly home: string;
+  readonly homedir: string;
+  readonly docs: DocStore;
+  readonly runner: ProcessRunner;
+  readonly sandbox: SandboxSeam;
+}
+
+export interface ProcessRendererOptions {
+  readonly platform?: string | undefined;
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+}
+
+export function documentRenderCacheRoot(home: string): string {
+  return path.join(home, 'cache', 'document-render');
+}
+
+/** 从用户级配置读显式路径；读不到、类型不对都当没配。 */
+export async function configuredSofficePath(docs: DocStore): Promise<string | undefined> {
+  try {
+    const section = (await readSystemConfig(docs)).extensions?.[DOCUMENT_RENDER_CONFIG_KEY];
+    if (typeof section !== 'object' || section === null) {
+      return undefined;
+    }
+    const value = (section as Readonly<Record<string, unknown>>).sofficePath;
+    return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isExecutable(file: string): boolean {
+  try {
+    if (!statSync(file).isFile()) {
+      return false;
+    }
+    accessSync(file, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function listDir(dir: string): readonly string[] {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+}
+
+export function createProcessDocumentRenderer(
+  facts: ProcessRendererFacts,
+  options: ProcessRendererOptions = {},
+): DocumentRenderer {
+  const platform = options.platform ?? process.platform;
+  const env = options.env ?? process.env;
+  return createDocumentRenderer({
+    cacheRoot: documentRenderCacheRoot(facts.home),
+    locate: async () =>
+      locateSoffice({
+        platform,
+        env,
+        homedir: facts.homedir,
+        configuredPath: await configuredSofficePath(facts.docs),
+        isExecutable,
+        listDir,
+      }),
+    createConverter: (executable, workRoot) =>
+      createSofficePdfConverter({
+        executable,
+        runner: facts.runner,
+        sandbox: facts.sandbox,
+        workRoot,
+        env,
+      }),
+    rasterizer: createPdfRasterizer(),
+  });
+}

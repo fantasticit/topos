@@ -1,0 +1,262 @@
+/**
+ * 文档字节 → PDF：在受限环境里起一次 `soffice --headless --convert-to pdf`（design §二、§五）。
+ *
+ * ## 每次转换一个私有作业目录
+ *
+ * 源字节先写进作业目录，`soffice` 只读这一份副本，不直接读工作区；用户配置目录
+ * （`-env:UserInstallation`）、`HOME`、`TMPDIR` 也全部指进去。沙箱策略是 `read-only` +
+ * 作业目录为**唯一**额外可写根。结束后整目录删掉。这样转换器不依赖任何一次运行的工作区，
+ * 没有运行上下文的桌面预览也能调它。
+ *
+ * ## fail-closed
+ *
+ * `confine` 抛（本机没有可用沙箱后端）时转换失败，**不退回不受限执行**（`exec/sandbox.ts` D7）。
+ *
+ * ## 串行
+ *
+ * 一个进程级队列、并发 1：LibreOffice 一次起一个就够慢了，并发起来只会互相抢 CPU 与内存。
+ */
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import type { ProcessRunResult, ProcessRunner, SandboxSeam } from '@topos/core';
+
+import { DocumentRenderError } from './errors.js';
+import { jobInputNameOf } from './formats.js';
+
+export const DEFAULT_CONVERT_TIMEOUT_MS = 120_000;
+const VERSION_TIMEOUT_MS = 30_000;
+
+/**
+ * 预置进新用户目录的配置：不拉取文档里的外链资源、不执行宏（S3）。
+ *
+ * 沙箱接缝只管文件效果、管不住网络，这两条是能做的全部；LibreOffice 不认识的键会被忽略，
+ * 预置本身无害。**是否真的挡住了外链请求待真机抓包验证**——在那之前它不是强制边界。
+ */
+const REGISTRY_MODIFICATIONS = `<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item>
+</oor:items>
+`;
+
+/** 从宿主环境里只挑这几样交给子进程；其余（含任何凭据）一概不给。 */
+const PASSED_ENV_KEYS = ['PATH', 'Path', 'SystemRoot', 'LANG', 'LC_ALL'];
+
+export interface SofficeConverterOptions {
+  readonly executable: string;
+  readonly runner: ProcessRunner;
+  readonly sandbox: SandboxSeam;
+  /** 作业目录的父目录；不存在会被建出来。 */
+  readonly workRoot: string;
+  /** 宿主进程的环境快照；只取 {@link PASSED_ENV_KEYS}。 */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly timeoutMs?: number | undefined;
+}
+
+export interface ConvertInput {
+  readonly name: string;
+  readonly bytes: Uint8Array;
+  readonly signal?: AbortSignal | undefined;
+}
+
+export interface SofficeConverter {
+  /** 源字节 → PDF 字节。失败抛 {@link DocumentRenderError}。 */
+  toPdf(input: ConvertInput): Promise<Uint8Array>;
+  /** 在同样的受限环境里跑一次 `--version`，返回标准输出原文。 */
+  version(signal?: AbortSignal): Promise<string>;
+}
+
+interface Job {
+  readonly dir: string;
+  readonly profile: string;
+  readonly tmp: string;
+  readonly out: string;
+}
+
+async function openJob(workRoot: string): Promise<Job> {
+  await mkdir(workRoot, { recursive: true });
+  // 沙箱策略要求可写根是 realpath 过的（macOS 上 /var → /private/var）。
+  const dir = await realpath(await mkdtemp(path.join(workRoot, 'job-')));
+  const job = {
+    dir,
+    profile: path.join(dir, 'profile'),
+    tmp: path.join(dir, 'tmp'),
+    out: path.join(dir, 'out'),
+  };
+  await Promise.all([
+    mkdir(path.join(job.profile, 'user'), { recursive: true }),
+    mkdir(job.tmp),
+    mkdir(job.out),
+  ]);
+  await writeFile(
+    path.join(job.profile, 'user', 'registrymodifications.xcu'),
+    REGISTRY_MODIFICATIONS,
+  );
+  return job;
+}
+
+function childEnv(
+  base: Readonly<Record<string, string | undefined>>,
+  job: Job,
+): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const key of PASSED_ENV_KEYS) {
+    const value = base[key];
+    if (value !== undefined) {
+      env[key] = value;
+    }
+  }
+  return {
+    ...env,
+    HOME: job.dir,
+    USERPROFILE: job.dir,
+    APPDATA: job.dir,
+    LOCALAPPDATA: job.dir,
+    TMPDIR: job.tmp,
+    TMP: job.tmp,
+    TEMP: job.tmp,
+  };
+}
+
+function tailOf(text: string): string {
+  const trimmed = text.trim();
+  return trimmed.length > 400 ? `…${trimmed.slice(-400)}` : trimmed;
+}
+
+function failureOf(result: ProcessRunResult, what: string): DocumentRenderError | undefined {
+  if (result.spawnError !== undefined) {
+    return new DocumentRenderError('cannot-run', `LibreOffice 未能启动：${result.spawnError}`);
+  }
+  if (result.timedOut) {
+    return new DocumentRenderError('timeout', `${what}超时，进程已结束。`);
+  }
+  if (result.exitCode !== 0) {
+    const detail = tailOf(result.stderr) || tailOf(result.stdout);
+    return new DocumentRenderError(
+      'conversion-failed',
+      `${what}失败（退出码 ${String(result.exitCode)}）${detail === '' ? '' : `：${detail}`}`,
+    );
+  }
+  return undefined;
+}
+
+async function runConfined(
+  options: SofficeConverterOptions,
+  job: Job,
+  args: readonly string[],
+  limitMs: number,
+  signal: AbortSignal | undefined,
+): Promise<ProcessRunResult> {
+  const argv = [
+    options.executable,
+    `-env:UserInstallation=${pathToFileURL(job.profile).href}`,
+    ...args,
+  ];
+  let confined;
+  try {
+    confined = options.sandbox.confine(argv, {
+      mode: 'read-only',
+      workspaceRoot: job.dir,
+      extraWritableRoots: [job.dir],
+    });
+  } catch (error) {
+    throw new DocumentRenderError(
+      'cannot-run',
+      `无法在受限环境中启动 LibreOffice：${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  return options.runner.run({
+    argv: confined.argv,
+    cwd: job.dir,
+    env: childEnv(options.env, job),
+    timeoutMs: limitMs,
+    detached: true,
+    ...(signal === undefined ? {} : { signal }),
+  });
+}
+
+async function withJob<T>(workRoot: string, work: (job: Job) => Promise<T>): Promise<T> {
+  const job = await openJob(workRoot);
+  try {
+    return await work(job);
+  } finally {
+    await rm(job.dir, { recursive: true, force: true });
+  }
+}
+
+const CONVERT_FLAGS = [
+  '--headless',
+  '--invisible',
+  '--nologo',
+  '--nodefault',
+  '--nolockcheck',
+  '--norestore',
+  '--convert-to',
+  'pdf',
+];
+
+async function convertInJob(
+  options: SofficeConverterOptions,
+  job: Job,
+  input: ConvertInput,
+): Promise<Uint8Array> {
+  const inputName = jobInputNameOf(input.name);
+  const source = path.join(job.dir, inputName);
+  await writeFile(source, input.bytes);
+  const result = await runConfined(
+    options,
+    job,
+    [...CONVERT_FLAGS, '--outdir', job.out, source],
+    options.timeoutMs ?? DEFAULT_CONVERT_TIMEOUT_MS,
+    input.signal,
+  );
+  const failure = failureOf(result, '文档转换');
+  if (failure !== undefined) {
+    throw failure;
+  }
+  try {
+    return new Uint8Array(await readFile(path.join(job.out, `${path.parse(inputName).name}.pdf`)));
+  } catch {
+    throw new DocumentRenderError(
+      'conversion-failed',
+      '文档转换没有产出 PDF，文件可能已损坏或格式不受支持。',
+    );
+  }
+}
+
+async function versionInJob(
+  options: SofficeConverterOptions,
+  job: Job,
+  signal: AbortSignal | undefined,
+): Promise<string> {
+  const result = await runConfined(
+    options,
+    job,
+    ['--headless', '--version'],
+    VERSION_TIMEOUT_MS,
+    signal,
+  );
+  const failure = failureOf(result, '读取 LibreOffice 版本');
+  if (failure !== undefined) {
+    throw new DocumentRenderError('cannot-run', failure.message);
+  }
+  return result.stdout;
+}
+
+export function createSofficePdfConverter(options: SofficeConverterOptions): SofficeConverter {
+  let queue: Promise<unknown> = Promise.resolve();
+  function serial<T>(work: () => Promise<T>): Promise<T> {
+    const next = queue.then(work, work);
+    queue = next.catch(() => undefined);
+    return next;
+  }
+  return {
+    toPdf: (input) =>
+      serial(() => withJob(options.workRoot, (job) => convertInJob(options, job, input))),
+    version: (signal) =>
+      serial(() => withJob(options.workRoot, (job) => versionInJob(options, job, signal))),
+  };
+}

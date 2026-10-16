@@ -12,7 +12,7 @@ import { deflateSync, crc32 } from 'node:zlib';
 
 import { describe, expect, it } from 'vitest';
 
-import { decodePng, encodePng, pngThumbnail, resizeRaster } from '@/png-thumbnail.js';
+import { decodePng, encodePng, pngThumbnail, resizeRaster } from '@/png.js';
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 

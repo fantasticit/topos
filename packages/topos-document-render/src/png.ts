@@ -287,8 +287,16 @@ function chunkOf(type: string, body: Uint8Array): Uint8Array {
   return out;
 }
 
-/** 编回一张 8 位 RGBA、非隔行的 PNG。 */
-export function encodePng(image: RasterImage): Uint8Array {
+/**
+ * 编回一张 8 位 RGBA、非隔行的 PNG。
+ *
+ * `level` 缺省 9：缩略图小，压到最小划算；整页渲染图长边上千像素，9 级的时间成本
+ * 远高于它省下的字节，调用方按需传低一档。
+ */
+export function encodePng(
+  image: RasterImage,
+  options: { readonly level?: number } = {},
+): Uint8Array {
   const stride = image.width * 4;
   const raw = new Uint8Array(image.height * (stride + 1));
   for (let y = 0; y < image.height; y += 1) {
@@ -304,7 +312,7 @@ export function encodePng(image: RasterImage): Uint8Array {
   const parts = [
     SIGNATURE,
     chunkOf('IHDR', ihdr),
-    chunkOf('IDAT', new Uint8Array(deflateSync(raw, { level: 9 }))),
+    chunkOf('IDAT', new Uint8Array(deflateSync(raw, { level: options.level ?? 9 }))),
     chunkOf('IEND', new Uint8Array(0)),
   ];
   const bytes = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));

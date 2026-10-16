@@ -36,6 +36,7 @@
   "dependencies": {
     "@topos/core": "workspace:*",
     "@topos/doctor": "workspace:*",
+    "@topos/document-render": "workspace:*",
     "@topos/experts": "workspace:*",
     "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-runtime": "workspace:*",
