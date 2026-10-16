@@ -42,7 +42,7 @@ describe('外部 Agent 插件清单', () => {
       readonly declares: { readonly topics?: readonly string[] };
     };
 
-    expect(manifest.protocol).toBe('1.2');
+    expect(manifest.protocol).toBe('1.8');
     expect(manifest.declares.topics).toEqual(['external-agent.monitor.changed']);
   });
 
@@ -62,7 +62,7 @@ describe('外部 Agent 插件清单', () => {
       readonly declares: { readonly cliCommands?: readonly unknown[] };
     };
 
-    expect(manifest.protocol).toBe('1.2');
+    expect(manifest.protocol).toBe('1.8');
     expect(manifest.declares.cliCommands).toEqual([
       {
         id: 'external-agent',

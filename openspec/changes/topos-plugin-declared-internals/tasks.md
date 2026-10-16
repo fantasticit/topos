@@ -101,3 +101,31 @@
 - `storage[].dataDir` 只是声明，不与运行期实际 `dataDir()` 调用对账（design §7 第一条）；对账需把目录分配改为
   经插件上下文发放，是独立变更。
 - 其余见 design §7。
+
+## 实施记录（2026-10-16）
+
+核实结论：
+
+- S1 协议：随仓已用到 1.7，运行期协商只比主版本；旧平台靠 `rejectUnknown` 拒收新键（既有行为）。最低次版本改为
+  1.8（`DECLARED_INTERNALS_MIN_PROTOCOL`），design §1 已改写。
+- S2 快照：`PluginContributionGenerationSnapshot.registry` 已有 `manifestOf(identity)`，无需新增访问器；
+  新增 `declaredInternalsOfSnapshot` 把「快照 + 启用集合」收成一个入口，host 与 cli 共用。
+
+变异检验（红的条数 / 该文件用例总数）：
+
+- S1：去掉用途长度闸 1/25；去掉协议联动 3/25；去掉内部词去重 1/25。
+- S2：去掉排序 1/9；去掉去重 1/9；去掉启用集合过滤 2/9。
+- S3：去掉恒保留的「插件数据」2/9；去掉 6 项截断 1/7；composition 透传丢值 1/9；guard 丢值 1/9。
+- S4：漏接人设变量 1/6（装配矩阵同样红）；cli 漏接 1/2。去掉启用集合过滤在端到端用例里**杀不死**——
+  装配快照本身已按启用集合截取，过滤是第二道；有区分力的层是 S2 的快照用例，已在那里杀死（2 条）。
+- S5/S6：核心提示词塞入已声明词 1 红；内部词表塞入已声明词 3 红；用途含标点（解析失败，整份用例无法载入）；
+  静态理由塞入已声明词 1 红；宿主人设塞入已声明词 1 红。
+- S7：host 漏转 storagePurposes 红；写死内部词 红；`manifestOf` 换成全量 manifests 红。
+
+偏离与未做：
+
+- S5 的「每包一条 manifest 用例」改为集中在 `@topos/plugin-acceptance`（部分插件包不依赖契约包，加依赖会动锁文件）。
+- 未覆盖：插件贡献与 `pluginInternalTerms` 同名变量被拒（`PLUGIN_PROMPT_VAR_SHADOWS_PLATFORM`）只有实现，没有用例。
+- `scanJargon` 的 `extraWords` 无调用方，未加。
+- 平台零侵入门禁（`platform-plugin-ownership`）把 `internalTerms` 排除出「稳定标识」。
+- 人设里原先的「子代理、工作项」换成各插件声明的内部标识（`subagent`、`work` 等），非逐字等价。
