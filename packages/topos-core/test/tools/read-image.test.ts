@@ -82,6 +82,19 @@ describe('Read 图片 · 主模型接受图像', () => {
     expect(stored).toEqual([]);
   });
 
+  it.each([
+    ['GIF', [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x00], false],
+    ['只有前四字节的 PNG', [0x89, 0x50, 0x4e, 0x47, 0x00, 0x00, 0x00, 0x00], false],
+    ['缺 RIFF 的 WebP', [0, 0, 0, 0, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50], false],
+    ['RIFF…WEBP', [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50], true],
+  ] as const)('文件头：%s → 作为图像 = %s', async (_, head, accepted) => {
+    const { context } = contextWith({ 'x.img': new Uint8Array(head) }, true);
+
+    const result = await createReadTool().execute({ path: 'x.img' }, context);
+
+    expect(result.attachments !== undefined).toBe(accepted);
+  });
+
   it('超过上限的图拒绝，且不写进对象库', async () => {
     const huge = new Uint8Array(MAX_READ_IMAGE_BYTES + 1);
     huge.set(PNG);

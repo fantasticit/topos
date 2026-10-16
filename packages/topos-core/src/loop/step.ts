@@ -506,7 +506,10 @@ async function inlineMediaOf(
   if (context?.imageInput !== true) {
     return undefined;
   }
-  const media = await resolveInlineMedia(request.messages, context.blobs, state.inlineMedia);
+  const media = await resolveInlineMedia(request.messages, context.blobs, {
+    budgetBytes: state.options.inlineImageBudgetBytes,
+    cache: state.inlineMedia,
+  });
   return Object.keys(media).length === 0 ? undefined : media;
 }
 

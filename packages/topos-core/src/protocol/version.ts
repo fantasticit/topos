@@ -37,7 +37,8 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  *
  * - **1**：`tool.result` 的附件多一个可选字段 `modelVisible`。置位的图像附件投影成
  *   `blob` 块进模型历史（`openspec/changes/topos-read-image-block`）；老端忽略即按
- *   「附件只以定位符进日志」处理。
+ *   「附件只以定位符进日志」处理。`run.model` 多一个可选字段 `inputModalities`，重放据它
+ *   决定是否内联历史里的图；老端忽略即按纯文本处理。
  */
 export const PROTOCOL_MINOR_VERSION = 1;
 

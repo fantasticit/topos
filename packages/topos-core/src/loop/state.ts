@@ -73,7 +73,7 @@ export interface RunState {
    */
   readonly runFixedFailures: Map<string, number>;
   /** 本次运行已取过字节的图像定位符（`inline-media.ts`），每步复用。 */
-  readonly inlineMedia: Map<string, import('../model/types.js').InlineMedia>;
+  readonly inlineMedia: import('./inline-media.js').InlineMediaCache;
   stopReason: import('../model/types.js').ModelStopReason | undefined;
   /** 端点原样回的终止原因；只有 `stopReason === 'unknown'` 时才有值，随终态留痕。 */
   rawStopReason: string | undefined;

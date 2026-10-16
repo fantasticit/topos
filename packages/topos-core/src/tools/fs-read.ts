@@ -48,7 +48,7 @@ const BASE_DESCRIPTION =
   'scope=runtime 读运行时目录里开放出来的那几个（会话日志等）。';
 
 /** 主模型接受图像时描述多出的那半句。 */
-const IMAGE_SENTENCE = 'PNG / JPEG / GIF / WebP 图片返回图像本身，忽略 offset 与 limit。';
+const IMAGE_SENTENCE = 'PNG / JPEG / WebP 图片返回图像本身，忽略 offset 与 limit。';
 
 /** 读不出来时最多列几个同根文件。列全等于把一个上百会话的目录整个倒进上下文。 */
 const LISTING_LIMIT = 40;

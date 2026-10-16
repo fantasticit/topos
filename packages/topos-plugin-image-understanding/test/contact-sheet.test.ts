@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { composeContactSheet } from '@/contact-sheet.js';
 import { splitNumbered } from '@/numbering.js';
+import { decodeImage } from '@/raster.js';
 
 function png(width: number, height: number): Uint8Array {
   return new Uint8Array(pngjs.PNG.sync.write(new pngjs.PNG({ width, height })));
@@ -32,6 +33,26 @@ describe('联系表', () => {
     ]);
 
     expect(sheet).toBeUndefined();
+  });
+});
+
+describe('解码前的像素上限', () => {
+  it('PNG 按 IHDR 里的宽高判，超限不解码', () => {
+    const image = { bytes: png(100, 100), mediaType: 'image/png' };
+
+    expect(decodeImage(image)?.width).toBe(100);
+    expect(decodeImage(image, 0.005)).toBeUndefined();
+  });
+
+  it('JPEG 同一条上限', () => {
+    const data = new Uint8Array(100 * 100 * 4);
+    const image = {
+      bytes: new Uint8Array(jpeg.encode({ data, width: 100, height: 100 }, 80).data),
+      mediaType: 'image/jpeg',
+    };
+
+    expect(decodeImage(image)?.width).toBe(100);
+    expect(decodeImage(image, 0.005)).toBeUndefined();
   });
 });
 

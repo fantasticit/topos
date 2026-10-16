@@ -134,9 +134,9 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 ## 6. 识图快链路（`@topos/plugin-image-understanding`、core `Read`）
 
-- [x] 6.1 `image_describe` 多图入参与联系表拼图；结果按序号拆回。`paths`（1–6，`path` 仍收）；
-      全是 PNG / JPEG 才拼表（`pngjs` + `jpeg-js`，纯 JS），否则原图按序作多分片放进同一次请求；
-      序号对不上不硬拆，原样返回附对照。裁决见 `topos-read-image-block/design.md` §2
+- [x] 6.1 `image_describe` 多图入参；结果按序号拆回。`paths`（1–6，`path` 仍收）；缺省原图按序作多分片
+      一次请求，合计超 20 MiB 才退回联系表（`pngjs` + `jpeg-js`，纯 JS），两条路都有总量上限。
+      裁决见 `topos-read-image-block/design.md` §2
 - [x] 6.2 `Read` 对图片：主模型 `inputModalities` 含 `image` 时返回图像块。核实结果：`ToolResult`
       只有文本 `output` + 附件定位符，OpenAI 请求装配丢弃一切 `blob` 块，档案模态运行时无人读——
       于是做成「`tool.result` 附件加 `modelVisible`（协议次版本 1）→ 投影成 `blob` 块 → 循环按定位符

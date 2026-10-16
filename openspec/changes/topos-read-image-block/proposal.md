@@ -25,9 +25,11 @@
   `tool` 消息之后的一条 `user` 消息的 `image_url` 分片里。纯文本档案下 `Read` 一个字不变。
 - **两个组合根把档案的输入模态带进 `AgentConfig.modelInputModalities`**：桌面宿主取这次
   运行选中的档案，命令行取共用档案（临时用 `TOPOS_MODEL` 换模型时不带，按纯文本）。
-- **协议次版本 0 → 1**：`tool.result` 附件多一个可选字段 `modelVisible`。
-- **`image_describe` 入参 `paths: string[]`（1–6）**，兼容只给 `path`；多张时插件内拼一张
-  带序号的联系表、一次请求，回答按序号拆回；单张不拼，请求与从前逐字相同。
+- **协议次版本 0 → 1**：`tool.result` 附件多 `modelVisible`，`run.model` 多 `inputModalities`。
+- **历史图有总量预算**（缺省 16 MiB，从新往旧取）；`run.model` 记下输入模态，重放按日志
+  决定内联；413 按上下文溢出处理。只内联 PNG / JPEG / WebP、单张 5 MiB。
+- **`image_describe` 入参 `paths: string[]`（1–6）**，兼容只给 `path`；多张时原图按序作多个
+  分片、一次请求，合计超预算才退回带序号的联系表，回答按序号拆回；单张请求不变。
 - 描述只写现状与动作。
 
 ## Impact

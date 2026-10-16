@@ -10,3 +10,7 @@
 - [x] 8 用例：`topos-core/test/{tools/read-image,model/openai/request-images,integration/read-image-wire}.test.ts`、
       `topos-host/test/read-image-modalities.test.ts`、`topos-cli/test/commands/shared-model.test.ts`、
       `topos-plugin-image-understanding/test/{describe-many,contact-sheet}.test.ts`
+- [x] 9 评审修订：历史图总量预算（16 MiB，可调）与估算固定量、413 按溢出处理；签名收紧（PNG 8 字节、
+      WebP 两段、GIF 移出），用户消息图同一判据；`run.model.inputModalities` 与按日志重放；
+      Read 结果不再声称图已附上；守卫显式放行 `tools/image-read.ts`；`image_describe` 缺省多分片、
+      超预算才拼表、解码前 40 MP 上限

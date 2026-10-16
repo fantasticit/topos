@@ -84,11 +84,22 @@ const IMAGE_PLUGIN_CONTEXTUAL_HISTORY = [
     identifier: 'defaultSize',
   },
 ] as const;
+/**
+ * 插件的图像媒体识别不回流 core。前三项是插件那张表的历史标识；第四项是任何图像文件头
+ * 表都会出现的 PNG 签名字节，用来认出「换了个名字的同一张表」。
+ */
 const CORE_IMAGE_MEDIA_HISTORY = [
   { term: 'imageMediaTypeOf', pattern: /\bimageMediaTypeOf\b/u },
   { term: 'SUPPORTED_IMAGE_LABEL', pattern: /\bSUPPORTED_IMAGE_LABEL\b/u },
   { term: 'image-signature-table', pattern: /PNG \/ JPEG \/ GIF \/ BMP \/ WebP/u },
+  { term: 'png-signature-bytes', pattern: /0x89,\s*0x50,\s*0x4e,\s*0x47/iu },
 ] as const;
+/**
+ * core 唯一一张图像文件头表：只回答「这份字节能不能内联进主模型请求」（主模型的输入模态
+ * 是 core 的事实，`openspec/changes/topos-read-image-block` design §1.4）。放行按文件，
+ * 且放行项必须仍然命中——表搬走了，这条豁免就该一起删。
+ */
+const CORE_MODEL_IMAGE_TABLE = 'packages/topos-core/src/tools/image-read.ts';
 const PLUGIN_CATALOG_PAYLOAD_ROOTS = new Set(['packages/topos-desktop/src-tauri/plugin-catalog']);
 /**
  * tauri-build 在编译期写出的 ACL / 权限 schema（gitignore，内容来自第三方 crate 的权限说明，
@@ -895,7 +906,7 @@ describe('已迁移插件的平台零侵入门禁', () => {
     }
   });
 
-  it('Core 公开面与源码不接回图像媒体签名判定', () => {
+  it('core 只认主模型请求可内联的格式；插件的图像媒体识别不回流 core', () => {
     const sourceRoot = path.join(WORKSPACE_ROOT, 'packages/topos-core/src');
     const publicEntry = path.join(sourceRoot, 'index.ts');
     const publicText = textOf(publicEntry) ?? '';
@@ -913,8 +924,14 @@ describe('已迁移插件的平台零侵入门禁', () => {
           ({ term }) => ({ file: normalizedRelativePath(WORKSPACE_ROOT, file), term }),
         );
       });
+    const allowed = sourceLeaks.filter((leak) => leak.file === CORE_MODEL_IMAGE_TABLE);
 
-    expect([...exported, ...sourceLeaks]).toEqual([]);
+    expect([
+      ...exported,
+      ...sourceLeaks.filter((leak) => leak.file !== CORE_MODEL_IMAGE_TABLE),
+    ]).toEqual([]);
+    // 放行项必须仍然命中，且只因签名字节命中——插件那几个历史名字在这里同样不许出现。
+    expect(allowed.map((leak) => leak.term)).toEqual(['png-signature-bytes']);
   });
 
   it('Skill 尚待复审时，历史标识与注释/字符串领域语义仍保持零侵入', () => {

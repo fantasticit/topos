@@ -1,9 +1,8 @@
 /**
  * `image_describe`：把工作区里的 1–6 张图交给用户指派的那个模型，一次请求回逐张的文字。
  *
- * 多张时先拼成一张带序号的联系表（`contact-sheet.ts`）再发，回答按序号拆回
- * （`numbering.ts`）；拼不了（有 PNG / JPEG 之外的格式）就把原图按顺序附在同一次请求里。
- * 单张不拼，请求与从前逐字相同。
+ * 多张时原图按顺序作为多个分片放进同一次请求；合计超出预算才退回带序号的联系表
+ * （`multi-image.ts`），回答按序号拆回（`numbering.ts`）。单张请求与从前逐字相同。
  *
  * 它此前是 `packages/topos-host/plugins/vision/index.mjs` 里的一个子进程工具。搬进程内
  * 之后有三处**实质**变化，不是搬家：
@@ -27,9 +26,13 @@ import type { Tool, ToolContext, ToolInputSchema, ToolResult } from '@topos/core
 import { stringField, toolFailure } from '@topos/core/extension';
 import { guardConfinedReadPath } from '@topos/core/tool-guard';
 
-import { composeContactSheet } from './contact-sheet.js';
 import { MAX_IMAGE_BYTES, MAX_IMAGE_MIB, SUPPORTED_IMAGE_LABEL, mediaTypeOf } from './media.js';
-import { numberedQuestion, splitNumbered } from './numbering.js';
+import {
+  DEFAULT_MULTI_IMAGE_BUDGET_BYTES,
+  numberedCall,
+  numberedOutput,
+  totalBytes,
+} from './multi-image.js';
 import type { ImageBytes, ImageDescribeInput, ImageUnderstandingPort } from './types.js';
 
 const NAME = 'image_describe';
@@ -38,8 +41,7 @@ const NAME = 'image_describe';
 export const MAX_IMAGES_PER_CALL = 6;
 
 const DESCRIPTION =
-  `把 1–${String(MAX_IMAGES_PER_CALL)} 张图片交给图像理解模型，一次请求返回逐张的文字描述；` +
-  '多张图一起看比逐张调用快得多。' +
+  `把 1–${String(MAX_IMAGES_PER_CALL)} 张图片交给图像理解模型，一次请求返回逐张的文字描述。` +
   '图片会发送到外部端点，只发送用户点名的图片。' +
   '结果可能有错漏。要查具体内容时写进 question。';
 
@@ -136,29 +138,27 @@ function isFailure(value: ImageBytes | ToolResult): value is ToolResult {
   return 'ok' in value;
 }
 
-/** 多张时的请求：能拼就拼成联系表，拼不了就原图按顺序附上。 */
-function numberedCall(images: readonly ImageBytes[], question: string | undefined) {
-  const sheet = composeContactSheet(images);
-  return {
-    images: sheet === undefined ? images : [sheet],
-    question: numberedQuestion(images.length, sheet !== undefined, question),
-  } satisfies ImageDescribeInput;
+/** 多图合计超出预算、又拼不出联系表时的拒绝。 */
+function overBudget(images: readonly ImageBytes[], budgetBytes: number): ToolResult {
+  return toolFailure(
+    'invalid-input',
+    `这几张图合计 ${String(totalBytes(images))} 字节，超过一次发送的上限 ` +
+      `${String(Math.floor(budgetBytes / (1024 * 1024)))} MiB，也拼不成一张缩略联系表` +
+      '（只有 PNG / JPEG 能拼）。一个字节都没有发出去；分几次调用，每次少放几张。',
+  );
 }
 
-/** 回答按序号拆回每张图；拆不开就带上序号对照原样返回。 */
-function numberedOutput(answer: string, paths: readonly string[]): string {
-  const parts = splitNumbered(answer, paths.length);
-  if (parts === undefined) {
-    const legend = paths.map((one, index) => `${String(index + 1)} = ${one}`).join('；');
-    return `序号对应：${legend}。\n\n${answer}`;
-  }
-  return parts
-    .map((part, index) => `【图 ${String(index + 1)}】${paths[index] ?? ''}\n${part}`)
-    .join('\n\n');
+export interface DescribeToolOptions {
+  /** 多图时原图分片的总字节预算，超出才退回联系表。缺省 20 MiB。 */
+  readonly multiImageBudgetBytes?: number | undefined;
 }
 
 /** 造出 `image_describe`。**给了本包那份配置就有它，没给就整块不装**（`runtime.ts` 判）。 */
-export function createDescribeTool(describe: ImageUnderstandingPort['describe']): Tool {
+export function createDescribeTool(
+  describe: ImageUnderstandingPort['describe'],
+  options: DescribeToolOptions = {},
+): Tool {
+  const budget = options.multiImageBudgetBytes ?? DEFAULT_MULTI_IMAGE_BUDGET_BYTES;
   return {
     name: NAME,
     uiPresentation: { title: '理解图像', tone: 'rose', icon: 'image' },
@@ -179,10 +179,13 @@ export function createDescribeTool(describe: ImageUnderstandingPort['describe'])
         images.push(loaded);
       }
       const question = stringField(input, 'question');
-      const call: ImageDescribeInput =
+      const call: ImageDescribeInput | undefined =
         images.length === 1
           ? { images, ...(question === undefined ? {} : { question }) }
-          : numberedCall(images, question);
+          : numberedCall(images, question, budget);
+      if (call === undefined) {
+        return overBudget(images, budget);
+      }
       try {
         const answer = await describe(call);
         return { ok: true, output: images.length === 1 ? answer : numberedOutput(answer, paths) };

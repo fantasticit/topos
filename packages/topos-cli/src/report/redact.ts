@@ -246,6 +246,8 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
     model: 'scalar',
     profileId: 'scalar',
     thinking: 'payload',
+    // 协议次版本 1：主模型输入模态，闭集枚举值。
+    inputModalities: 'name-list',
   }),
   'run.tools': eventMap({
     runId: 'scalar',

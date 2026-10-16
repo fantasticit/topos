@@ -17,15 +17,40 @@ export interface Raster {
   readonly data: Uint8Array;
 }
 
-/** 解码出 RGBA；格式解不了或文件坏了即 `undefined`。 */
-export function decodeImage(image: ImageBytes): Raster | undefined {
+/**
+ * 解码前允许的最大像素数（百万）。解码后每像素占 4 字节，4000 万像素就是 160 MB——
+ * 一张恶意或误传的超大图足以把宿主进程撑爆，而联系表每格最终只有 1024 像素见方。
+ */
+export const MAX_DECODE_MEGAPIXELS = 40;
+
+/** PNG 的宽高写在 IHDR 里（偏移 16 与 20，大端），不必解码就读得到。 */
+function pngPixels(bytes: Uint8Array): number {
+  if (bytes.byteLength < 24) {
+    return Number.POSITIVE_INFINITY;
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return view.getUint32(16) * view.getUint32(20);
+}
+
+/** 解码出 RGBA；格式解不了、文件坏了或像素超限即 `undefined`。 */
+export function decodeImage(
+  image: ImageBytes,
+  maxMegapixels = MAX_DECODE_MEGAPIXELS,
+): Raster | undefined {
   try {
     if (image.mediaType === 'image/png') {
+      if (pngPixels(image.bytes) > maxMegapixels * 1_000_000) {
+        return undefined;
+      }
       const decoded = pngjs.PNG.sync.read(Buffer.from(image.bytes));
       return { width: decoded.width, height: decoded.height, data: decoded.data };
     }
     if (image.mediaType === 'image/jpeg') {
-      return jpeg.decode(image.bytes, { useTArray: true, formatAsRGBA: true });
+      return jpeg.decode(image.bytes, {
+        useTArray: true,
+        formatAsRGBA: true,
+        maxResolutionInMP: maxMegapixels,
+      });
     }
   } catch {
     return undefined;

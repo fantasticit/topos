@@ -1,5 +1,6 @@
 /**
- * `image_describe` 一次看多张：拼成带序号的联系表、一次请求、按序号拆回。
+ * `image_describe` 一次看多张：缺省原图按序作多个分片、一次请求；合计超预算才拼带序号的
+ * 联系表；按序号拆回。
  *
  * 顺序是这里唯一要命的事：第 k 张路径、联系表第 k 格、回答里第 k 段必须是同一张图。
  * 所以用纯色图——解开联系表看每格中心的颜色，就知道它是不是按 paths 的顺序拼的。
@@ -26,12 +27,13 @@ const RED: Rgb = [220, 20, 20];
 const GREEN: Rgb = [20, 200, 20];
 const BLUE: Rgb = [20, 20, 220];
 
-function solidPng(color: Rgb, width = 120, height = 80): Uint8Array {
+/** `raw` 即不压缩：让原图字节数远大于由它拼出的联系表。 */
+function solidPng(color: Rgb, width = 120, height = 80, raw = false): Uint8Array {
   const png = new pngjs.PNG({ width, height });
   for (let i = 0; i < width * height; i += 1) {
     png.data.set([...color, 255], i * 4);
   }
-  return new Uint8Array(pngjs.PNG.sync.write(png));
+  return new Uint8Array(pngjs.PNG.sync.write(png, raw ? { deflateLevel: 0 } : {}));
 }
 
 function solidJpeg(color: Rgb, width = 120, height = 80): Uint8Array {
@@ -72,17 +74,55 @@ function dominant(color: Rgb): number {
 }
 
 describe('image_describe 多图', () => {
-  it('拼成一张联系表、只发一次，格子顺序与 paths 一致', async () => {
+  it('缺省：原图按 paths 的顺序作为多个分片，只发一次', async () => {
+    workspace = makeWorkspace();
+    const a = solidPng(RED);
+    const b = solidJpeg(GREEN);
+    workspace.put('a.png', a);
+    workspace.put('b.jpg', b);
+    const port = stub('【图 1】红\n【图 2】绿');
+
+    await createDescribeTool(port.describe).execute(
+      { paths: ['a.png', 'b.jpg'] },
+      workspace.context,
+    );
+
+    expect(port.calls).toHaveLength(1);
+    expect(port.calls[0]?.images.map((one) => one.bytes)).toEqual([a, b]);
+  });
+
+  it('预算连联系表都放不下：拒绝，一个字节都不发', async () => {
     workspace = makeWorkspace();
     workspace.put('a.png', solidPng(RED));
     workspace.put('b.jpg', solidJpeg(GREEN));
     workspace.put('c.png', solidPng(BLUE));
     const port = stub('【图 1】红\n【图 2】绿\n【图 3】蓝');
 
-    const result = await createDescribeTool(port.describe).execute(
+    const result = await createDescribeTool(port.describe, { multiImageBudgetBytes: 1 }).execute(
       { paths: ['a.png', 'b.jpg', 'c.png'] },
       workspace.context,
     );
+
+    expect(result.ok).toBe(false);
+    expect(port.calls).toEqual([]);
+  });
+
+  it('合计超出预算而联系表放得下：拼表发出，格子顺序与 paths 一致', async () => {
+    workspace = makeWorkspace();
+    const files = {
+      'a.png': solidPng(RED, 400, 300, true),
+      'b.jpg': solidJpeg(GREEN, 400, 300),
+      'c.png': solidPng(BLUE, 400, 300, true),
+    };
+    for (const [name, bytes] of Object.entries(files)) {
+      workspace.put(name, bytes);
+    }
+    const originals = Object.values(files).reduce((sum, one) => sum + one.byteLength, 0);
+    const port = stub('【图 1】红\n【图 2】绿\n【图 3】蓝');
+
+    const result = await createDescribeTool(port.describe, {
+      multiImageBudgetBytes: originals - 1,
+    }).execute({ paths: ['a.png', 'b.jpg', 'c.png'] }, workspace.context);
 
     expect(result.ok).toBe(true);
     expect(port.calls).toHaveLength(1);
@@ -127,19 +167,19 @@ describe('image_describe 多图', () => {
     expect(result.output).toContain('b.png');
   });
 
-  it('有解不了的格式时不拼，原图按顺序附在同一次请求里', async () => {
+  it('超预算且有拼不了的格式：拒绝，一个字节都不发', async () => {
     workspace = makeWorkspace();
     workspace.put('a.png', solidPng(RED));
     workspace.put('b.webp', webpBytes());
-    const port = stub('【图 1】一\n【图 2】二');
+    const port = stub('');
 
-    await createDescribeTool(port.describe).execute(
+    const result = await createDescribeTool(port.describe, { multiImageBudgetBytes: 10 }).execute(
       { paths: ['a.png', 'b.webp'] },
       workspace.context,
     );
 
-    expect(port.calls).toHaveLength(1);
-    expect(port.calls[0]?.images.map((one) => one.mediaType)).toEqual(['image/png', 'image/webp']);
+    expect(result.code).toBe('invalid-input');
+    expect(port.calls).toEqual([]);
   });
 
   it('单张不拼：原图原样发出', async () => {

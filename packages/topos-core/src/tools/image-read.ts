@@ -3,41 +3,56 @@
  * `modelVisible` 附件，由 `tool.result` 的投影送进下一次模型请求。
  *
  * **按文件头认格式，不按扩展名**：媒体类型要拼进 data URL，标错了端点要么拒、要么
- * 解出花屏而不报错。只认 OpenAI 兼容端点普遍收的四种；BMP 一类不在其列，照旧按
- * 二进制失败，模型可以改走识图工具。
+ * 解出花屏而不报错。只认主流端点都收的三种（PNG / JPEG / WebP）；GIF、BMP 一类不在
+ * 其列，照旧按二进制失败——GIF 有的端点只取首帧、有的直接拒，结果因端点而异。
  *
  * 这张表只回答「主模型请求里能不能内联这份字节」。主模型的输入模态是本层的事实
  * （`AgentConfig.modelInputModalities`），判断它收不收得下也只能在这里；别处为别的端点
  * 认格式的表回答的是另一个问题，不与它共用（裁决见 `topos-read-image-block` design §1.4）。
  *
- * 结果文字只说读到了什么、多大——图像本身随后由请求装配跟上
- * （`model/openai/request.ts`），这里不拼任何描述。
+ * 结果文字只说读到了什么、多大，**不说图在哪**：图是否随请求内联由循环按预算与对象
+ * 存续现定（`loop/inline-media.ts`），这里写「附在后面」就可能成为一句假话。
  */
 import { toolFailure, type ToolContext, type ToolResult } from './types.js';
 
+/** 每种格式的文件头：`[偏移, 字节]` 若干段，全部吻合才算。 */
 const SIGNATURES: readonly {
   readonly mediaType: string;
-  readonly at: number;
-  readonly bytes: readonly number[];
+  readonly parts: readonly (readonly [number, readonly number[]])[];
 }[] = [
-  { mediaType: 'image/png', at: 0, bytes: [0x89, 0x50, 0x4e, 0x47] },
-  { mediaType: 'image/jpeg', at: 0, bytes: [0xff, 0xd8, 0xff] },
-  { mediaType: 'image/gif', at: 0, bytes: [0x47, 0x49, 0x46, 0x38] },
-  { mediaType: 'image/webp', at: 8, bytes: [0x57, 0x45, 0x42, 0x50] },
+  // PNG 验完整 8 字节签名（含 CRLF / EOF / LF 四字节），只验前四字节会把截断或被改过换行的文件放进来。
+  { mediaType: 'image/png', parts: [[0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]]] },
+  { mediaType: 'image/jpeg', parts: [[0, [0xff, 0xd8, 0xff]]] },
+  // WebP 是 RIFF 容器：偏移 0 的 `RIFF` 与偏移 8 的 `WEBP` 都要在。
+  {
+    mediaType: 'image/webp',
+    parts: [
+      [0, [0x52, 0x49, 0x46, 0x46]],
+      [8, [0x57, 0x45, 0x42, 0x50]],
+    ],
+  },
 ];
 
 /**
  * 一张图随请求发出的字节上限。
  *
- * 图像每一轮都随历史重发，base64 还要再涨三分之一；主流端点对单张图的上限在
- * 5–20 MB 之间，取最紧的那一档，超了在本端先拒，而不是让整次请求被端点打回。
+ * 主流端点对单张图的上限在 5–20 MB 之间，取最紧的那一档，超了在本端先拒，而不是让
+ * 整次请求被端点打回。历史里所有图的总量另有预算（`loop/inline-media.ts`）。
  */
 export const MAX_READ_IMAGE_BYTES = 5 * 1024 * 1024;
 
-/** 按文件头认图像媒体类型；不是这四种之一即 `undefined`。 */
+/** 按文件头认可内联进主模型请求的图像类型；不是这三种之一即 `undefined`。 */
 export function modelImageTypeOf(bytes: Uint8Array): string | undefined {
-  return SIGNATURES.find((one) => one.bytes.every((byte, index) => bytes[one.at + index] === byte))
-    ?.mediaType;
+  return SIGNATURES.find((one) =>
+    one.parts.every(([at, expected]) =>
+      expected.every((byte, index) => bytes[at + index] === byte),
+    ),
+  )?.mediaType;
+}
+
+/** 这份字节能不能作为 `mediaType` 内联进主模型请求：文件头吻合，且不超单张上限。 */
+export function isInlinableImage(bytes: Uint8Array, mediaType: string | undefined): boolean {
+  return bytes.byteLength <= MAX_READ_IMAGE_BYTES && modelImageTypeOf(bytes) === mediaType;
 }
 
 /** 把一张已认出格式的图交给模型：写对象库、挂附件。 */
@@ -58,7 +73,7 @@ export async function readImageResult(
   const ref = await context.blobs.put(bytes);
   return {
     ok: true,
-    output: `${filePath}：${mediaType}，${size} 字节，图像附在本条结果之后。`,
+    output: `${filePath}：${mediaType} 图片，${size} 字节。`,
     attachments: [
       {
         locator: ref.locator,
