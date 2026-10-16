@@ -139,3 +139,6 @@ export {
   type SubagentConfig,
   type SubagentHostConfig,
 } from './runtime.js';
+
+export { createSubagentAdopter, type SubagentAdopter, type SubagentAdopterDeps } from './adopt.js';
+export { createSubagentWorkExecutorProvider } from './work-executor.js';

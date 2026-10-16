@@ -179,6 +179,8 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
     `approvalMissing` 一处；从 `in_progress` 收尾不判（进入时已过闸，否则执行体每次收尾都被挡），
     待办 / 未登记审批的受阻 / 建项即 `done` 一律拒，回执点名 `work_update` +
     `blockReason=awaiting-approval:<审批标识>`。51 节与 `workflow_start` 描述同步成「开工或完成」。
+    行为变化如实记：**受阻（非审批原因，如等用户、等配额）→ `done` 现在也要先登记审批**，
+    此前这条路直接放行。
   - **`approvalNeededFor` 删除，不接线**：它自带一份「哪些跳变要审批」的判定
     （`approvalTarget`），漏的正是 `pending → done`——和施加路径同一个洞的第二份拷贝。
     产线没有「动手前预问」的消费者（审批由模型经 `work_update` 登记），接上只会让两份判据
@@ -194,6 +196,17 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
     不是一棵子树——子步骤由主会话执行，专家收尾写 `done` 会被 `open-children` 拒、该步停在
     进行中。拒在 `parse.ts`（`workflow_start`、清单、命令行都经它），回执说哪一步、为什么不行、
     怎么改（子步骤上移成同级，或去掉 `[专家]` 标记）。
+    兼容代价：已有的这种旧模板会**从流程名单上消失、只留一条诊断**（`node/source.ts` 逐份
+    整份解析，不可用的一份进诊断不上榜），`workflow_start` 照名字调它拿到同一句拒绝。
+  - **`retry_of` 只重发 `subagent_start` 派出的记录**（父项是子代理容器）：指向流程步骤或
+    任何容器外的项一律拒，回执给出路「`work_update` 带 `reopen=true` 重开，再推进即重新派给
+    专家」。重开路径**不计** `retry_of` 的两次上限——每次推进都过派发确认闸，用户在场。
+    规则只写在 60 节一处。接手路径确认被拒时的失败原因同样给出路（改 `detail` 后重开再推进）。
+  - **专家拿到完整任务说明**：`parse.ts` 保留每步标题下的正文（`WorkflowStep.body`），
+    `instantiate.ts` 写进工作项 `detail`，正文为空不设；接手器把标题 + `detail` 交给专家。
+  - 未做：`work_update` 回执带上派发结局（起没起来、被拒原因）。派发在存储包装层里发生，
+    回执要从包装层把结局一路带回工具面，改动面大；今天模型从下一步注入的工作项视图里读到
+    该步已 `failed` 与原因。另起。
 - **PPTX → PNG 渲染工具没做**：`office-preview.ts` 的转换器在产线上无人传入 `convert`，
   LibreOffice 的探测与分发是前提。
 - **`web_search` 的 DeepSeek 服务商是「模型替你搜」**：有费用与约 7 秒时延。接结构化

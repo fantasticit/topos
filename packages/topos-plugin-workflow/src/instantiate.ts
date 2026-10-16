@@ -187,6 +187,8 @@ export function instantiateWorkflow(input: InstantiateWorkflowInput): WorkflowIn
         parentId: parentOf(chain, entry, rootId),
         title: entry.title,
         assignee: assigneeOf(entry),
+        // 步骤正文进 `detail`：交给专家的那一步，专家只看得到标题与它。
+        ...(entry.body === undefined ? {} : { detail: entry.body }),
         // 三个约束字段**逐个照抄**，`undefined` 就不带这个键：契约里"键不存在"与
         // "键为 undefined"同义，而带一个 `required: undefined` 只会让落盘的记录变胖。
         ...(entry.required === undefined ? {} : { required: entry.required }),

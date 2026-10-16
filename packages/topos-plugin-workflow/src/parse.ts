@@ -267,12 +267,12 @@ function parseSteps(body: string, name: WorkflowName): readonly WorkflowStep[] {
   let baseline: number | undefined;
   let previousDepth = -1;
 
+  const bodies: string[][] = [];
   for (const line of body.split(/\r?\n/)) {
-    if (tracksFence(line, fence)) {
-      continue;
-    }
-    const matched = HEADING.exec(line);
+    const matched = tracksFence(line, fence) ? null : HEADING.exec(line);
     if (matched === null) {
+      // 第一个标题之前的文字是整份流程的说明，不属于任何一步。
+      bodies[steps.length - 1]?.push(line);
       continue;
     }
     const level = (matched[1] as string).length;
@@ -291,6 +291,7 @@ function parseSteps(body: string, name: WorkflowName): readonly WorkflowStep[] {
       throw invalid(`${where} 去掉标记后没有标题文字。`);
     }
     steps.push(Object.freeze({ title, depth, ...draft }));
+    bodies.push([]);
     previousDepth = depth;
   }
 
@@ -299,7 +300,13 @@ function parseSteps(body: string, name: WorkflowName): readonly WorkflowStep[] {
     throw invalid(`流程 ${name} 里一个步骤都没有；步骤由 markdown 标题定义。`);
   }
   rejectDelegatedParents(steps, name);
-  return Object.freeze(steps);
+  return Object.freeze(steps.map((step, at) => withBody(step, bodies[at] ?? [])));
+}
+
+/** 把一步的正文挂上去；全是空白就不带这个键（与 `instantiate.ts` 不写空 `detail` 同规矩）。 */
+function withBody(step: WorkflowStep, lines: readonly string[]): WorkflowStep {
+  const text = lines.join('\n').trim();
+  return text === '' ? step : Object.freeze({ ...step, body: text });
 }
 
 /**

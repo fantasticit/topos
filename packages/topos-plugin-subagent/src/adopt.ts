@@ -33,7 +33,8 @@ export interface SubagentAdopterDeps {
 
 function refusalMessage(expert: string, reason: string): string {
   const head = `用户没有同意由专家「${expert}」执行这一项。`;
-  return reason === '' ? head : `${head}用户的说明：${reason}`;
+  const said = reason === '' ? '先问清用户哪里不对，再' : `用户的说明：${reason}。按这句话`;
+  return `${head}${said}用 work_update 改写这一项的 detail，然后带 reopen=true 重开并推进到进行中。`;
 }
 
 export function createSubagentAdopter(deps: SubagentAdopterDeps): SubagentAdopter {

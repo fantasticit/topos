@@ -356,6 +356,18 @@ async function retryAttemptOf(work: WorkStore, targetId: string): Promise<RetryA
   if (subagentParamsOf(target.assignee) === undefined) {
     return { problem: `工作项 ${targetId} 不是一条子代理记录，重发无从谈起` };
   }
+  /*
+   * **只重发 `subagent_start` 派出的那些**（挂在子代理容器下）。流程步骤等别处的专家项
+   * 有自己的重来路径：重开后再推进，派发层会重新交给专家、照样过确认闸。在这里接手的话，
+   * 新起的那条落进容器、原步骤被改成取消，流程那一层就少了一步。
+   */
+  if (target.parentId !== SUBAGENT_CONTAINER_ID) {
+    return {
+      problem:
+        `工作项 ${targetId} 是流程里的一步，不能用 retry_of 重发；` +
+        '用 work_update 带 reopen=true 重开它，再推进到进行中即会重新派给专家',
+    };
+  }
   if (!isTerminalStatus(target.status)) {
     // 出路只写真有的那件工具：没有中断子代理的工具，写了模型会去找。
     return {

@@ -184,6 +184,22 @@ describe('专家项推进到进行中即派出专家', () => {
     expect(settled?.terminalReason).toBe('读不到文件');
   });
 
+  it('失败之后重开再推进：重新派给同一位专家，原项上接着记账', async () => {
+    const harness = await makeHarness();
+    await harness.work.apply([{ kind: 'create', item: step() }]);
+    await harness.work.apply([{ kind: 'update', id: 'step-1', status: 'in_progress' }]);
+    harness.finish('step-1', { ok: false, reason: '读不到文件' });
+    await harness.registry.waitFor();
+
+    await harness.work.apply([{ kind: 'reopen', id: 'step-1' }]);
+    await harness.work.apply([{ kind: 'update', id: 'step-1', status: 'in_progress' }]);
+
+    expect(harness.launched.map((one) => one.id)).toEqual(['step-1', 'step-1']);
+    harness.finish('step-1', { ok: true, summary: '找到了' });
+    await harness.registry.waitFor();
+    expect(await statusOf(harness.work, 'step-1')).toBe('done');
+  });
+
   it('取消在飞的专家项会真的掐掉那位专家', async () => {
     const harness = await makeHarness();
     await harness.work.apply([{ kind: 'create', item: step() }]);
@@ -208,6 +224,9 @@ describe('专家项推进到进行中即派出专家', () => {
     expect(harness.stalled.map((one) => one.kind)).toEqual(['start-failed']);
     const failed = (await harness.work.load()).find((one) => one.id === 'step-1');
     expect(failed?.terminalReason).toContain('先别动结算');
+    // 出路要可调用：点名的工具与那一格都真有（`work_update` 的 `reopen`）。
+    expect(failed?.terminalReason).toMatch(/work_update/u);
+    expect(failed?.terminalReason).toMatch(/reopen=true/u);
   });
 
   it('用户同意后照常派出', async () => {

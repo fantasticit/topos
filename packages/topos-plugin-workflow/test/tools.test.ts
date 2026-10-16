@@ -22,9 +22,9 @@ import { describe, expect, it } from 'vitest';
 import type { Tool, ToolContext } from '@topos/core';
 import type { WorkId, WorkStore } from '@topos/plugin-work';
 
-import { parseWorkflowMeta } from '@/parse';
+import { parseWorkflowMeta, parseWorkflowTemplate } from '@/parse';
 import { createWorkflowTools } from '@/tools';
-import type { WorkflowSource } from '@/types';
+import { type WorkflowError, type WorkflowSource } from '@/types';
 
 import { memoryEventStore, memoryWorkStore } from './support';
 
@@ -293,7 +293,17 @@ describe('流程的一整条路', () => {
     const result = await (start as Harness['start']).execute({ name: 'delegated' }, CTX);
 
     expect(result.ok).toBe(false);
-    expect(result.output).toContain('审计');
+    // 与解析层是**同一个拒绝**：码与原因原样抬出来，不另说一遍。
+    const parsed = (() => {
+      try {
+        parseWorkflowTemplate(DELEGATED, 'delegated');
+      } catch (error) {
+        return error as WorkflowError;
+      }
+      throw new Error('解析应当拒绝这份模板');
+    })();
+    expect(parsed.code).toBe('workflow-invalid');
+    expect(result.output).toBe(`${parsed.code}：${parsed.message}`);
     expect(await work.load()).toEqual([]);
   });
 
