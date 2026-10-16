@@ -43,6 +43,7 @@ import {
   subagentAssignee,
   subagentParamsOf,
 } from './types.js';
+import { sameInFlightAttempt, subagentTaskOf } from './work-attempt.js';
 
 /**
  * 一次启动的把手。`abort` 必须**真的把它停掉**，不是把记录标一下。
@@ -106,6 +107,11 @@ export interface SubagentRegistryOptions {
 }
 
 export interface SubagentRegistry extends SubagentSeam {
+  /**
+   * 接手一条已经在树上、已经进入进行中的专家项并把它跑起来（见 `adoptOne`）。
+   * 起不来就抛，工作项由调用方收场。
+   */
+  adopt(item: WorkItem): Promise<RunningSubagent>;
   /** 本进程还握着把手的那些。**枚举账本请用 `descendants`**。 */
   list(): readonly RunningSubagent[];
   /** 仅当当前进程持有的正是这一次权威执行尝试时为真。 */
@@ -439,8 +445,12 @@ async function commitSettlement(
 
 // ── 两个动作 ──────────────────────────────────────────────────────────────
 
-async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> {
-  const items = await ctx.store.load();
+async function depthFor(
+  ctx: Ctx,
+  spec: SubagentSpec,
+  loaded?: readonly WorkItem[],
+): Promise<number> {
+  const items = loaded ?? (await ctx.store.load());
   const depth =
     ctx.baseDepth + chainDepth(new Map(items.map((item) => [item.id, item])), spec.parentId) + 1;
   if (depth > ctx.maxDepth) {
@@ -450,6 +460,11 @@ async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> 
         `改由当前这一层自己做，或把工作拆到更浅的位置`,
     );
   }
+  return depth;
+}
+
+async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> {
+  const depth = await depthFor(ctx, spec);
   const item: WorkItem = {
     id: spec.id,
     ...(spec.parentId === undefined ? {} : { parentId: spec.parentId }),
@@ -471,12 +486,6 @@ async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> 
     throw new Error(`子代理 ${spec.id} 的工作项创建后无法读取。`);
   }
 
-  const info: RunningSubagent = {
-    id: spec.id,
-    expert: spec.expert,
-    startedAt: ctx.now(),
-    depth,
-  };
   let handle: SubagentLaunch;
   try {
     handle = ctx.launch(spec);
@@ -496,11 +505,31 @@ async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> 
     ]);
     throw error;
   }
+  return track(ctx, spec, created, depth, handle);
+}
+
+/**
+ * 把一次已经起来的执行记上账：在飞名单、收尾回调。`startOne` 与 `adoptOne` 共用这一份，
+ * 两条路的差别只在「工作项是谁建的」，起来之后的账一模一样。
+ */
+function track(
+  ctx: Ctx,
+  spec: SubagentSpec,
+  attempt: WorkItem,
+  depth: number,
+  handle: SubagentLaunch,
+): RunningSubagent {
+  const info: RunningSubagent = {
+    id: spec.id,
+    expert: spec.expert,
+    startedAt: ctx.now(),
+    depth,
+  };
   const entry: Entry = {
     running: info,
     launch: handle,
     task: spec.task,
-    attempt: created,
+    attempt,
     interrupted: false,
     settlement: undefined,
     finished: Promise.resolve(),
@@ -518,6 +547,46 @@ async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> 
   // 后台启动不等待结算；观察拒绝以免退出进程，原 Promise 仍向中断调用者传播错误。
   void entry.finished.catch(() => undefined);
   return info;
+}
+
+/**
+ * **接手一条别人推进到进行中的专家项**（流程里 `[专家:x]` 那一步）。
+ *
+ * 与 `startOne` 的差别只有一条：工作项不是本账本建的，它已经在树上、已经是进行中
+ * （派发层只在「这一次进入」时调到这里，`dispatch.ts`）。所以这里**不建项、不写盘**，
+ * 只把执行起起来、记上同一本账——收尾、中断、等待、孤儿判定与 `subagent_start` 那条
+ * 路逐字相同。
+ *
+ * **起不来就抛**，不自己写 `failed`：调用方是执行体注册表，它把这一下报成
+ * `start-failed`，由通用回滚按 CAS 落终态（`stalled-dispatch.ts`）。这里再写一次就是
+ * 同一条结局两个写入者。
+ */
+async function adoptOne(ctx: Ctx, item: WorkItem): Promise<RunningSubagent> {
+  const params = subagentParamsOf(item.assignee);
+  if (params === undefined || item.status !== 'in_progress') {
+    throw new Error(`工作项 ${item.id} 不是一条进行中的专家项，无法交给专家执行。`);
+  }
+  if (ctx.running.has(item.id)) {
+    throw new Error(`工作项 ${item.id} 已经有专家在执行，不会重复派出。`);
+  }
+  /*
+   * **起之前重读一次权威状态**：调用方从推进到这里之间可能等过用户确认，那段时间里
+   * 这一项可能已被取消或重开。照旧值起的话，专家会替一条已经不存在的执行尝试白跑一趟
+   * （收尾那次 CAS 会拒，但活已经干了）。
+   */
+  const items = await ctx.store.load();
+  const current = items.find((entry) => entry.id === item.id);
+  if (!sameInFlightAttempt(current, item)) {
+    throw new Error(`工作项 ${item.id} 的状态已变化，本次不再派出专家。`);
+  }
+  const spec: SubagentSpec = {
+    id: item.id,
+    expert: params.expert,
+    task: subagentTaskOf(item),
+    ...(item.parentId === undefined ? {} : { parentId: item.parentId }),
+  };
+  const depth = await depthFor(ctx, spec, items);
+  return track(ctx, spec, item, depth, ctx.launch(spec));
 }
 
 async function interruptOne(
@@ -581,6 +650,7 @@ export function createSubagentRegistry(options: SubagentRegistryOptions): Subage
 
   return Object.freeze({
     start: (spec: SubagentSpec): Promise<RunningSubagent> => startOne(ctx, spec),
+    adopt: (item: WorkItem): Promise<RunningSubagent> => adoptOne(ctx, item),
     interrupt: (id: SubagentId, by: InterruptAuthority, reason?: string): Promise<boolean> =>
       interruptOne(ctx, id, by, reason),
 

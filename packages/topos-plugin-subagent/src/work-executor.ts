@@ -4,9 +4,12 @@ import type {
   WorkItem,
 } from '@topos/plugin-work';
 
-import { subagentRegistryFor } from './runtime.js';
+import type { SubagentAdopter } from './adopt.js';
+import { subagentAdopterFor, subagentRegistryFor } from './runtime.js';
 import type { SubagentRegistry } from './registry.js';
 import { SUBAGENT_ASSIGNEE_KIND, subagentParamsOf } from './types.js';
+
+type RunOf = WorkExecutorProviderContext['run'];
 
 function matchesRunningSubagent(item: WorkItem, registry: SubagentRegistry | undefined): boolean {
   const params = subagentParamsOf(item.assignee);
@@ -17,19 +20,28 @@ function matchesRunningSubagent(item: WorkItem, registry: SubagentRegistry | und
 }
 
 /**
- * 子代理由自己的工具在建账时直接启动；执行槽负责把工作树上的取消传回同一份运行账本。
- * `start` 被调用说明有人绕过 owner 工具伪造了 pending→in_progress，必须 fail-closed。
+ * 子代理这一支的工作项执行体。
+ *
+ * `subagent_start` 建出来就是进行中的项不经过这里（派发层只认「这一次进入」）；
+ * 走到 `start` 的是**别处建好、再推进到进行中**的专家项（流程 `[专家:x]` 那一步），
+ * 由本次运行的接手器起专家去做、收尾时把结论交回同一本账（`adopt.ts`）。
+ * 子代理面没装时接手器缺席，`start` 抛错，由派发层报 `start-failed` 并回滚。
  */
 export function createSubagentWorkExecutorProvider(
-  registryFor: (run: WorkExecutorProviderContext['run']) => SubagentRegistry | undefined,
+  registryFor: (run: RunOf) => SubagentRegistry | undefined,
+  adopterFor: (run: RunOf) => SubagentAdopter | undefined = () => undefined,
 ): WorkExecutorProvider {
   return Object.freeze({
     create({ run }: WorkExecutorProviderContext) {
       return Object.freeze({
         executors: Object.freeze({
           [SUBAGENT_ASSIGNEE_KIND]: {
-            start() {
-              throw new Error('子代理工作项必须由 subagent_start 创建并启动。');
+            async start(item: WorkItem) {
+              const adopt = adopterFor(run);
+              if (adopt === undefined) {
+                throw new Error('本次运行没有可用的专家执行环境，该项从未开始执行。');
+              }
+              await adopt(item);
             },
             isRunning: (item: WorkItem) => matchesRunningSubagent(item, registryFor(run)),
             async cancel(item: WorkItem, reason: string) {
@@ -49,4 +61,4 @@ export function createSubagentWorkExecutorProvider(
 }
 
 export const subagentWorkExecutorProvider: WorkExecutorProvider =
-  createSubagentWorkExecutorProvider(subagentRegistryFor);
+  createSubagentWorkExecutorProvider(subagentRegistryFor, subagentAdopterFor);

@@ -14,7 +14,13 @@ import {
   type McpEditorErrors,
   type McpEditorField,
 } from '../model/mcp-editor-validation.js';
-import { linesOf, messageOf, secretPatchOf } from '../model/mcp-view-helpers.js';
+import {
+  linesOf,
+  messageOf,
+  secretPatchOf,
+  type McpToolLoadingValue,
+} from '../model/mcp-view-helpers.js';
+import { McpToolLoadingField } from './mcp-tool-loading-field.js';
 import styles from './mcp-center.module.css';
 
 export interface McpEditorState {
@@ -24,6 +30,8 @@ export interface McpEditorState {
   readonly name: string;
   readonly transport: 'stdio' | 'streamable-http';
   readonly toolApproval: 'ask' | 'trusted';
+  /** 服务写过的值或本次编辑选过的值；缺席表示从未写过，保存时不带这一格。 */
+  readonly toolLoading?: McpToolLoadingValue | undefined;
   readonly command: string;
   readonly args: string;
   readonly cwd: string;
@@ -43,6 +51,8 @@ export function McpEditor(props: {
   readonly onSave: (draft: Record<string, unknown>) => Promise<void>;
 }) {
   const [state, setState] = useState(props.state);
+  // 挂载时算一次：保存后父组件换进新状态（`McpSetupAnswer`）不该把用户正在看的区块收起。
+  const [advancedOpen] = useState(() => advancedDeviates(props.state));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<McpEditorErrors>({});
@@ -130,7 +140,8 @@ export function McpEditor(props: {
             <HttpFields state={state} errors={fieldErrors} update={update} />
           )}
         </section>
-        <details className={styles.advanced}>
+        {/* 任一高级项偏离缺省时打开即展开：藏在收起区里的非缺省设置，编辑时看不到。 */}
+        <details className={styles.advanced} data-mcp-editor-advanced open={advancedOpen}>
           <summary>高级选项</summary>
           <div className={styles.advancedFields}>
             <AdvancedFields state={state} errors={fieldErrors} update={update} />
@@ -304,9 +315,21 @@ function HttpFields(props: EditorFieldsProps) {
   );
 }
 
+function advancedDeviates(state: McpEditorState): boolean {
+  return (
+    state.toolLoading === 'eager' ||
+    state.connectTimeoutMs.trim() !== '' ||
+    state.callTimeoutMs.trim() !== ''
+  );
+}
+
 function AdvancedFields(props: EditorFieldsProps) {
   return (
     <>
+      <McpToolLoadingField
+        value={props.state.toolLoading}
+        onChange={(toolLoading) => props.update({ toolLoading })}
+      />
       <Field label="连接超时（毫秒）" name="connectTimeoutMs" error={props.errors.connectTimeoutMs}>
         <Input
           inputMode="numeric"
@@ -367,6 +390,8 @@ function draftOf(state: McpEditorState): Record<string, unknown> {
     id: state.id.trim(),
     name: state.name.trim(),
     toolApproval: state.toolApproval,
+    // 没写过、也没在本次编辑里选过就不带：宿主按保留原值处理，不把「未写过」改写成某个值。
+    ...(state.toolLoading === undefined ? {} : { toolLoading: state.toolLoading }),
     ...timeoutDraftOf(state),
   };
   if (state.transport === 'stdio') {
@@ -433,6 +458,7 @@ export function mcpEditorOf(server: McpServerRow): McpEditorState {
     name: server.name,
     transport: server.transport,
     toolApproval: server.toolApproval,
+    ...(server.toolLoading === undefined ? {} : { toolLoading: server.toolLoading }),
     connectTimeoutMs: server.connectTimeoutMs === undefined ? '' : String(server.connectTimeoutMs),
     callTimeoutMs: server.callTimeoutMs === undefined ? '' : String(server.callTimeoutMs),
     ...(server.transport === 'stdio'

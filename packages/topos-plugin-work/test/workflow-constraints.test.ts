@@ -14,12 +14,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import {
-  APPROVAL_REQUIRED_CODE,
-  applyWorkOperation,
-  applyWorkOperations,
-  approvalNeededFor,
-} from '@/tree';
+import { APPROVAL_REQUIRED_CODE, applyWorkOperation, applyWorkOperations } from '@/tree';
 import type { BlockReason, WorkApplyResult, WorkItem, WorkOperation } from '@/types';
 
 // ── 夹具 ──────────────────────────────────────────────────────────────────
@@ -459,41 +454,68 @@ describe('需审批步骤的纯判定', () => {
     expectConstraintReject(applyWorkOperation(reopened.items, start('a')), 'a');
   });
 
-  it('判定与执行给出同一个答案：`approvalNeededFor` 说要审批 ⟺ 施加时被审批挡下', () => {
-    // 两处逻辑一旦漂移，调用方就会遇到"判定说不用问、施加却拒了"的死循环。
-    const cases: { readonly items: WorkItem[]; readonly op: WorkOperation }[] = [
-      { items: gated(), op: start('a') },
-      { items: [item('a')], op: start('a') },
-      { items: gated({ status: 'in_progress' }), op: start('a') },
-      { items: gated({ status: 'blocked', blockReason: approvalPending }), op: start('a') },
-      { items: gated(), op: { kind: 'update', id: 'a', status: 'done' } },
-      { items: gated(), op: { kind: 'update', id: 'a', detail: 'x' } },
-      { items: [], op: { kind: 'create', item: item('a', { needsApproval: true }) } },
-      {
-        items: [],
-        op: {
-          kind: 'create',
-          item: item('a', { needsApproval: true, status: 'in_progress' }),
-        },
-      },
-      { items: gated(), op: { kind: 'reopen', id: 'a' } },
-      { items: gated(), op: { kind: 'rescope', id: 'a', scope: 'workspace' } },
-    ];
+  it('需审批的项从待办直接置为完成被拒——跳过开工不等于跳过审批', () => {
+    const result = applyWorkOperation(gated(), { kind: 'update', id: 'a', status: 'done' });
 
-    for (const { items, op } of cases) {
-      const need = approvalNeededFor(items, op);
-      const applied = applyWorkOperation(items, op);
-      expect(need !== undefined).toBe(!applied.ok && applied.code === APPROVAL_REQUIRED_CODE);
-      if (need !== undefined) {
-        expect(need.workId).toBe('a');
-        expect(need.title).toBe('任务 a');
-      }
-    }
+    expectConstraintReject(result, 'a');
+    expect(!result.ok && result.code).toBe(APPROVAL_REQUIRED_CODE);
   });
 
-  it('判定对不存在的项与未知操作不谎称需要审批', () => {
-    expect(approvalNeededFor([], start('missing'))).toBeUndefined();
-    expect(approvalNeededFor([], { kind: 'weird' } as unknown as WorkOperation)).toBeUndefined();
+  it('建项即完成同样被拒——刚建出来的项不可能已经拿到审批', () => {
+    const result = applyWorkOperation([], {
+      kind: 'create',
+      item: item('a', { needsApproval: true, status: 'done' }),
+    });
+
+    expect(!result.ok && result.code).toBe(APPROVAL_REQUIRED_CODE);
+  });
+
+  it('只有一条已登记的待审批受阻能放行，进行中与完成两档同一个判据', () => {
+    /*
+     * 全排列：来路 × 去向。被审批挡下 ⟺ 来路既不是「进行中」也不是「已登记审批的受阻」，
+     * 且去向是「进行中」或「完成」。判据只有一处（`approvalMissing`），两档各写一份的话，
+     * 这张表上总有一格会与另一格矛盾——`pending → done` 曾经就是那一格。
+     */
+    const from: readonly { readonly name: string; readonly over: Partial<WorkItem> }[] = [
+      { name: 'pending', over: {} },
+      { name: 'approved', over: { status: 'blocked', blockReason: approvalPending } },
+      {
+        name: 'blocked-other',
+        over: { status: 'blocked', blockReason: { kind: 'awaiting-user', requestId: 'q1' } },
+      },
+      { name: 'in_progress', over: { status: 'in_progress' } },
+    ];
+    const to = ['in_progress', 'done', 'cancelled', 'failed', 'pending'] as const;
+    const gatedCells: string[] = [];
+    for (const origin of from) {
+      for (const target of to) {
+        const applied = applyWorkOperation(gated(origin.over), {
+          kind: 'update',
+          id: 'a',
+          status: target,
+          ...(target === 'failed' ? { terminalReason: 'x' } : {}),
+        });
+        if (!applied.ok && applied.code === APPROVAL_REQUIRED_CODE) {
+          gatedCells.push(`${origin.name}->${target}`);
+        }
+      }
+    }
+
+    expect(gatedCells.sort()).toEqual([
+      'blocked-other->done',
+      'blocked-other->in_progress',
+      'pending->done',
+      'pending->in_progress',
+    ]);
+  });
+
+  it('登记过审批的项可以直接收尾；已在进行中的需审批项由执行者收尾不被挡', () => {
+    const approved = gated({ status: 'blocked', blockReason: approvalPending });
+    const running = gated({ status: 'in_progress' });
+    const done = { kind: 'update', id: 'a', status: 'done' } as const;
+
+    expect(statusOf(applyWorkOperation(approved, done), 'a')).toBe('done');
+    expect(statusOf(applyWorkOperation(running, done), 'a')).toBe('done');
   });
 });
 

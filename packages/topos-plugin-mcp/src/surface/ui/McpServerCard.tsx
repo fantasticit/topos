@@ -5,7 +5,7 @@ import { confirmOverlay } from '@topos/ui/shared/ui/AppOverlay.js';
 import { useOwnedEscape } from '@topos/ui/shared/ui/OwnedPopconfirm.js';
 
 import { type McpServerRow, type McpTestResult } from '@/surface/model/mcp-types.js';
-import { messageOf, secretSummary } from '../model/mcp-view-helpers.js';
+import { messageOf, secretSummary, toolLoadingOf } from '../model/mcp-view-helpers.js';
 import styles from './mcp-center.module.css';
 
 export function McpServerCard(props: {
@@ -106,9 +106,13 @@ export function McpServerCard(props: {
           {props.server.enabled ? '已启用' : '未启用'}
         </Tag>
       </div>
-      <div className={styles.facts}>
+      <div className={styles.facts} data-mcp-facts>
         <span>{props.server.transport === 'stdio' ? '本地进程' : 'Streamable HTTP'}</span>
         <span>{props.server.toolApproval === 'trusted' ? '免逐次确认' : '调用前确认'}</span>
+        {/* 按需加载是缺省，缺省不摆标记；只有偏离缺省的那一档进事实行。 */}
+        {toolLoadingOf(props.server) === 'eager' ? (
+          <span data-mcp-card-tool-loading>加载全部工具</span>
+        ) : null}
         <span>{toolStateOf(props.test)}</span>
       </div>
       <p className={styles.meta}>凭据：{secretSummary(props.server)}</p>

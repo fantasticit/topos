@@ -1359,17 +1359,24 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [ ] Wire：开发桌面端逐页核对智能体、技能、MCP、Agent 运行时、Automation；亮／暗、1440px、390px、键盘、减少动态效果、弹层与右键菜单；记录加载时序与实现验收图。
 - [ ] 变异：至少破坏执行域来源判据、摘要校验、共享 dispatcher 与 disposer 各一次；记录精确红灯数量并逐字节还原。
 - [x] 执行域安全裁决落档（2026-10-13 用户裁决）：embedded = 完全信任、只给 bundled；§12.1 / §12.3 / §21 同步修订，port「不暴露 store／transport」改写为 API 约定而非安全边界；`lib.rs` `mint_ticket` 注释改指 §23.30。放开非内置来源前必须回到 isolated 或先做 IPC 调用来源隔离。
-- **已知口子：embedded 样式只有两份主样式加了作用域**（2026-10-13 评估，未修）。`tools/vite-embedded-surface.mjs` 只给
-  `standalone.css` 与 `shared/surface.css` 加 `[data-plugin-surface-root]` 前缀、剥掉 antd reset / tokens / markdown；其余样式原样
-  进 `__toposSurfaceCss`，挂载时作为 `<style>` 插进宿主文档。按当前构建产物逐条审计：assistant-channels、mcp、memory、wiki、
-  app-theme、skill 没有未加作用域的全局选择器（CSS modules 带哈希类名，不与宿主类名相撞）；automation 3 条、external-agent 2 条、
-  team 1 条是 `[data-…] ._hashed` 形态，仍被哈希类名限定；**trajectory 有约 1,500 条 monaco 全局选择器**（`.monaco-editor …`）。
-  App 经 `@topos/ui` 同样加载同一版本 monaco 且宿主没有覆写 monaco 样式，因此眼下是重复而非污染；但插件这份出现在文档靠后位置，
-  一旦宿主日后用同等特异度覆写 monaco（或共享 CSS module）的规则，插件挂载期间会把宿主覆写压回去。antd 组件样式走 CSS-in-JS
-  运行时注入 `document.head`，按主题哈希隔离，不经这条路径。**没有一刀切地给全部注入样式加作用域**：插件的弹层、模态与 monaco
-  溢出部件都 portal 到 `document.body`（design §23.30 要求弹层用宿主文档 portal），加了根作用域它们会整片失去样式，改动面不再是
-  小改。收口方向：要么给 portal 容器也打 `data-plugin-surface-root` 并统一加作用域，要么在构建期拒收非 CSS-module 的全局选择器、
-  把 monaco 这类第三方全局样式改为与宿主共享一份；任一方向都需先出用例与逐插件回归。
+- **已知口子：embedded 样式只有两份主样式加了作用域**（2026-10-13 评估；2026-10-15 收口方向变更，见下条缺陷）。`tools/vite-embedded-surface.mjs` 只给
+  `standalone.css` 与 `shared/surface.css` 加 `[data-plugin-surface-root]` 前缀、剥掉 antd reset / tokens / markdown；其余静态样式原样
+  进 `__toposSurfaceCss`。按当时构建产物审计：assistant-channels、mcp、memory、wiki、app-theme、skill 没有未加作用域的全局选择器；
+  trajectory 约 1,500 条 monaco 全局选择器与宿主重复而非污染。**仍未做**：不一刀切给全部静态样式加根作用域——插件的弹层、模态与 monaco
+  溢出部件都 portal 到 `document.body`（design §23.30），加根作用域它们会整片失去样式。运行时注入的 antd cssinjs 样式不在此列，已按包隔离（下条）。
+
+- **缺陷 D-EMB-STYLE-01（2026-10-15，`fix/sidebar-jitter`）：点「技能／智能体／定时任务」时左侧目录树抖动。**
+  - 现象：进入、离开 embedded 页时，侧栏一级入口图标横移 1px、入口区高度变 4px，约 0.4–0.7s 后复原；「新建任务／我的文件／插件」不抖。
+  - 根因（WebKit 逐帧采样 + MutationObserver 定位）：antd cssinjs 把样式节点按**内容哈希**挂进 `document.head`，CSS 变量那一组
+    （`.css-var-_r_0_{--ant-*}`、`.css-var-_r_0_.ant-btn{…}` 等 6 个节点）在引用归零时**无条件按哈希删除**。embedded 包与宿主各带一份 cssinjs、
+    各有缓存，同一份主题（`antdTheme`）生成的节点内容与哈希相同，于是共用同一个 `<style>`；插件卸载（t≈50–80ms）把宿主正在用的
+    变量节点删掉，宿主按钮缺 `--ant-button-*` 等变量，内边距与图标间距跳变，直到下一个插件挂载（t≈450–800ms）重新插入才复原。
+    与「静态 CSS 泄漏」「滚动条」「侧栏数据重拉」无关：侧栏元素无重挂载、无动画、宽度恒定。
+  - 修法：`embeddedSurfaceBuild` 增加 `embeddedStyleContainer` 构建插件，把 `@rc-component/util` 的 `Dom/dynamicCSS`（`updateCSS`/`removeCSS`）
+    默认落点换成**每个 embedded 包自己的** `<div data-plugin-surface-styles>`（置于 `<head>` 首位）；删除只会碰到本包插入的节点。不含任何插件特判。
+  - 剩余：`@ant-design/icons` 经 CJS 的 `rc-util` 副本注入图标基础样式，仍落 `<head>`，但从不删除，无害。插件默认主题（不走 `antdTheme`）的
+    `css-var-_r_0_` 类名与宿主同名，仍可能让两侧同名规则互相覆盖变量值，本次未处理。
+  - 验证：`test/integration/embedded-style-isolation.browser.test.ts`（WebKit，逐帧采样宿主按钮几何与变量）；去掉 `embeddedStyleContainer` 变异，该用例红（2 个不同帧状态 ≠ 1）。
 
 ### S-APP-32 目录树状态切换布局稳定（2026-10-12）
 

@@ -1,0 +1,109 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import react from '@vitejs/plugin-react';
+import { chromium, type Browser, type Page } from 'playwright';
+import { createServer, type ViteDevServer } from 'vite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { TEST_ALIAS } from '@/../vitest.alias.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const TITLEBAR_INSET = 28;
+let server: ViteDevServer;
+let browser: Browser;
+let baseUrl: string;
+
+beforeAll(async () => {
+  server = await createServer({
+    root,
+    configFile: false,
+    plugins: [react()],
+    resolve: { alias: { ...TEST_ALIAS } },
+    optimizeDeps: { entries: ['test/modal-titlebar.html'] },
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  await server.listen();
+  baseUrl = server.resolvedUrls?.local[0] ?? '';
+  browser = await chromium.launch();
+});
+
+afterAll(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+async function open(
+  shell: 'desktop' | 'web',
+  kind: 'trace' | 'reader',
+  size: { width: number; height: number },
+): Promise<Page> {
+  const page = await browser.newPage({ viewport: size });
+  await page.goto(`${baseUrl}test/modal-titlebar.html?shell=${shell}&kind=${kind}`);
+  await page.locator('.ant-modal').waitFor();
+  await page.waitForFunction(() => {
+    const dialog = document.querySelector<HTMLElement>('.ant-modal');
+    return (
+      dialog !== null &&
+      !/-(appear|enter|leave)/u.test(dialog.className) &&
+      dialog.getAnimations().length === 0
+    );
+  });
+  return page;
+}
+
+async function geometry(page: Page) {
+  return page.evaluate(() => {
+    const rect = (selector: string) => {
+      const box = document.querySelector(selector)?.getBoundingClientRect();
+      return box === undefined
+        ? null
+        : { top: box.top, bottom: box.bottom, left: box.left, right: box.right };
+    };
+    return {
+      modal: rect('.ant-modal'),
+      close: rect('.ant-modal-close'),
+      viewport: { width: innerWidth, height: innerHeight },
+    };
+  });
+}
+
+const SIZES = [
+  { width: 1280, height: 800 },
+  { width: 1000, height: 560 },
+  { width: 680, height: 420 },
+] as const;
+
+describe('大弹窗与桌面标题栏安全区', () => {
+  for (const kind of ['trace', 'reader'] as const) {
+    for (const size of SIZES) {
+      it(`桌面壳：${kind} 在 ${size.width}x${size.height} 下顶边不进标题栏、关闭按钮完整可见`, async () => {
+        const page = await open('desktop', kind, size);
+        const { modal, close, viewport } = await geometry(page);
+        expect(modal?.top).toBeGreaterThanOrEqual(TITLEBAR_INSET);
+        expect(modal?.bottom).toBeLessThanOrEqual(viewport.height);
+        expect(close?.top).toBeGreaterThanOrEqual(TITLEBAR_INSET);
+        expect(close?.bottom).toBeLessThanOrEqual(viewport.height);
+        expect(close?.right).toBeLessThanOrEqual(viewport.width);
+        await page.close();
+      });
+
+      it(`网页：${kind} 在 ${size.width}x${size.height} 下不多出空白，仍完整在视口内`, async () => {
+        const page = await open('web', kind, size);
+        const { modal, close, viewport } = await geometry(page);
+        const rootInset = await page.evaluate(() =>
+          getComputedStyle(document.documentElement).getPropertyValue('--titlebar-inset').trim(),
+        );
+        expect(rootInset).toBe('0px');
+        expect(modal?.top).toBeGreaterThanOrEqual(0);
+        expect(modal?.bottom).toBeLessThanOrEqual(viewport.height);
+        expect(close?.top).toBeGreaterThanOrEqual(0);
+        // 无安全区：垂直居中，上下留白对称。
+        const above = modal?.top ?? 0;
+        const below = viewport.height - (modal?.bottom ?? 0);
+        expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
+        await page.close();
+      });
+    }
+  }
+});
