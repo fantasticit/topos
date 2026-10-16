@@ -161,7 +161,7 @@ describe('沉浸式工作栏说得出当前状态', () => {
    * **页标题只有一个主人，连 `layout: 'workbench'` 那一档也不例外。**
    *
    * **这推翻了旧的那一条「自带工作台导航的插件不重复呈现普通页面工作栏」。**
-   * 当时智能体页确实自带一条面包屑 + 竖排导航的顶栏，两条并排确实是重复；
+   * 当时插件页确实自带一条面包屑 + 竖排导航的顶栏，两条并排确实是重复；
    * 那条顶栏已经换成了“标题 + 横向页签”（`topos-agent-page-tabs`），于是它只好自己
    * 再画一份页标题——全仓因此有了两种标题元素，而用户看得出来。
    *
@@ -169,7 +169,7 @@ describe('沉浸式工作栏说得出当前状态', () => {
    * 字是文案，改得动，“谁出标题”改不得。
    */
   it('自带工作台导航的插件也走同一条标题带', () => {
-    render(<AppWorkbar route="fixture-workbench" routeTitle="智能体" connected={true} />);
+    render(<AppWorkbar route="fixture-workbench" routeTitle="插件页" connected={true} />);
 
     expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(
       'fixture-workbench',

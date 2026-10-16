@@ -72,7 +72,7 @@ describe('命令表', () => {
         { id: 'first-nav', title: '文件', order: 0 },
         { id: 'second-nav', title: '插件页二', order: 100 },
         { id: 'third-nav', title: '插件页三', order: 200 },
-        { id: 'fourth-nav', title: '定时', order: 300 },
+        { id: 'fourth-nav', title: '插件页四', order: 300 },
       ],
     })
       .filter((item) => item.action.type === 'route')
