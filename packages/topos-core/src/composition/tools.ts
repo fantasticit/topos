@@ -62,7 +62,7 @@ import type { AgentEventSink } from '../loop/index.js';
  * | 谁都要**本次装配的配置** | 能力块自己那份配置在 `extensions` 口袋里，而口袋挂在配置上；不给它，一条工具贡献就只能靠组合根当场闭包，于是"这次装了什么"在两个扩展面上有两种拿法 | **进**：与 `RunInterceptorContext` / `AgentExtensionContext` 逐字同形 |
  * | 交付面要自己的索引句柄 | 那个句柄是插件 owner 的**无状态装饰器**，造两份行为逐字相同；而它的两个入参都从 `run` 与配置够得着 | **不进**（已兑现）：交付面外置时，装饰器跟着搬进插件 owner 并由那个包自己转出，core 这张表一个字段都没加——加字段意味着**每一次**装配都替所有人算一遍它 |
  * | 「新建专家」工具要**后绑定的** `knownToolNames` | 这是**时序**问题不是同一性问题（`createToolSuite` 里那个 `let assembled` 闭包）。而工具贡献本来就**排在整张表的最后**求值，一个 thunk 字段是纯增量、不破坏任何已有贡献 | **暂不进**：专家已裁决不外置，今天零消费者，按「不写投机性代码」不加。要加的那天判据是"某个外置块贡献的工具要按本次装配的**工具全集**做校验" |
- * | 按白名单决定贡献什么的工具贡献要**本次运行的专家白名单** | 「这次运行的专家允许哪些工具」零插件时也成立；出口裁剪只按工具名裁，一件代表一组名字的工具只能由贡献方读白名单、自己交出相应的那一件。从配置现取也取得到，但白名单的字段形状属于 `AgentConfig`，交一个方法出去，贡献方不必认识它 | **进**（`expertToolNames`） |
+ * | 按白名单决定贡献什么的工具贡献要**本次运行的专家白名单** | 「这次运行的专家允许哪些工具」零插件时也成立；出口裁剪只按工具名裁，一件代表一组名字的工具只能由贡献方读白名单、自己交出相应的那一件。白名单住在 `AgentConfig.expert` 上，工具面这一层不认识专家；由 `createAgent` 经 `createToolSuite` 的第三个参数递进来、只此一条读法，贡献方不必认识配置形状 | **进**（`expertToolNames`） |
  * | 工作项 / 派生执行 / 团队要 claim 源 / 收场钩子 / 装配期工具贡献 | **范畴错**：这三样活在 `createAgent` 里，而 `createToolSuite` 跑在它之前；一条工具贡献的返回类型是 `readonly Tool[]`，它表达不出"注册一个收场钩子" | **不进**：它们要的是**另一个接缝**（`createAgent` 那一层的扩展点），不是把这张表撑大 |
  *
  * 于是"每一组各加一个字段"这件事不会发生：**四组里只有一组真的往这里加了东西**，
@@ -102,7 +102,8 @@ export interface ToolExtensionContext {
    */
   knownToolNames(): readonly string[];
   /**
-   * 本次运行生效的专家白名单（`config.expert.toolNames`）；没有白名单（不裁剪的那一档）
+   * 本次运行生效的专家白名单（`AgentConfig.expert.toolNames`，由 `createAgent` 递进来）；
+   * 没有白名单（不裁剪的那一档，或单独装配工具面）
    * 时为 `undefined`。
    *
    * 名字是**解析之后**的那份：通配已按解析时认得的名字（`knownToolNames` 那一份）展开、
@@ -132,7 +133,11 @@ export type ExpertWhitelistVocabulary = () => readonly string[];
  */
 export function expertWhitelistNamesOf(
   tools: readonly { readonly name: string }[],
-  config: Pick<ToolSuiteConfig, 'expertWhitelistVocabulary'>,
+  /*
+   * 收整份配置而不是 `Pick` 那一个字段：后者让 `{}` 也编译得过，校验方漏传配置时
+   * 词表静默丢失，写了扩展名字的专家整个起不来，而类型检查一声不吭。
+   */
+  config: ToolSuiteConfig,
 ): readonly string[] {
   return Object.freeze([
     ...new Set([
@@ -262,11 +267,6 @@ export interface ToolSuiteConfig {
    * 来判插件标志，把它变成函数就等于让那个判定当场瞎掉。两件事，两个字段。
    */
   readonly toolExtensions?: readonly ToolExtension[] | undefined;
-  /**
-   * 本次运行的专家。工具面只认白名单那一半（完整形状与语义见 `AgentConfig.expert`），
-   * 经 `ToolExtensionContext.expertToolNames()` 交给工具贡献。
-   */
-  readonly expert?: { readonly toolNames?: readonly string[] | undefined } | undefined;
   /**
    * 扩展声明的专家白名单词表（`ExpertWhitelistVocabulary`）。由插件在运行附件里追加，
    * 随 `...base` 传给派生运行；校验白名单的一方经 `expertWhitelistNamesOf` 取用。
@@ -444,13 +444,14 @@ function appendExtensionTools(
   run: RunContext,
   config: ToolSuiteConfig,
   initial: readonly Tool[],
+  scope: ToolSuiteScope,
 ): readonly Tool[] {
   let assembled = initial;
   const context: ToolExtensionContext = {
     run,
     config,
     knownToolNames: () => expertWhitelistNamesOf(assembled, config),
-    expertToolNames: () => config.expert?.toolNames,
+    expertToolNames: () => scope.expertToolNames,
   };
   for (const contribute of config.toolExtensions ?? []) {
     const next = [...assembled, ...contribute(context)];
@@ -466,7 +467,17 @@ function appendExtensionTools(
  * 工作区根取 `workspace.scope.root`——**全局只此一份事实**（design §2）。
  * 这里不接受调用方另给一个根：两份配置必然漂移，漂移的那一刻边界就失效。
  */
-export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolSuite {
+/** 这次运行由 agent 那一层决定、工具面只负责递给工具贡献的东西。 */
+export interface ToolSuiteScope {
+  /** 本次运行生效的专家白名单；不给即不裁剪的那一档。 */
+  readonly expertToolNames?: readonly string[] | undefined;
+}
+
+export function createToolSuite(
+  run: RunContext,
+  config: ToolSuiteConfig,
+  scope: ToolSuiteScope = {},
+): ToolSuite {
   assertActive(run, `装配运行 ${run.runId} 的工具面`);
   const session = run.session;
   const runtime = session.workspace.process;
@@ -562,7 +573,7 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
   assertUniqueToolNames(baseTools);
   // **逐条排在最后**：后一项在贡献时能看见内置、宿主工具和此前贡献，因而可以在
   // 返回前隔离整组冲突工具；贡献保留的 thunk 在执行时仍读取最终全集。
-  const assembled = Object.freeze(appendExtensionTools(run, config, baseTools));
+  const assembled = Object.freeze(appendExtensionTools(run, config, baseTools, scope));
   const suite = Object.freeze({
     tools: assembled,
     context,

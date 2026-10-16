@@ -34,7 +34,8 @@ function tool(name: string): Tool {
 }
 
 describe('专家白名单词表', () => {
-  const config = { expertWhitelistVocabulary: [() => VOCABULARY, () => ['Read']] };
+  const SUITE = { deploymentMode: 'workspace-write', requiredEnforcement: 'full' } as const;
+  const config = { ...SUITE, expertWhitelistVocabulary: [() => VOCABULARY, () => ['Read']] };
 
   it('可写的名字是工具名加各词表，去重、保序，不改工具表', () => {
     const pool = [tool('Read'), tool('Glob')];
@@ -45,7 +46,7 @@ describe('专家白名单词表', () => {
       'remote__alpha',
       'remote__beta',
     ]);
-    expect(expertWhitelistNamesOf(pool, {})).toEqual(['Read', 'Glob']);
+    expect(expertWhitelistNamesOf(pool, SUITE)).toEqual(['Read', 'Glob']);
   });
 
   it('白名单写词表里的名字与通配都通过校验；词表外的名字照样报未注册', () => {

@@ -169,6 +169,7 @@ export type {
   ToolExtensionContext,
   ToolSuite,
   ToolSuiteConfig,
+  ToolSuiteScope,
 } from './tools.js';
 export { createToolSuite, expertWhitelistNamesOf } from './tools.js';
 

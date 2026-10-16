@@ -101,8 +101,6 @@ interface DeferredGateway {
   readonly name: string;
   readonly options: McpGatewayOptions;
   readonly memberNames: readonly string[];
-  /** 收窄出来的入口；隔离整台服务器时与原件一起注销归属。 */
-  readonly narrowed: Tool[];
 }
 
 interface ToolOwnership {
@@ -181,10 +179,7 @@ export async function openMcpRuntime(
         active().flatMap((item) => (item.gateway === undefined ? [] : [item.gateway.name])),
       ),
     reconcileTools: (tools: readonly Tool[]) => reconciliationOf(active(), tools, ownership),
-    approvalForTool: (tool: Tool) => ownership.approvals.get(tool),
-    serverIdForTool: (tool: Tool) => ownership.serverIds.get(tool),
-    accessAddressForTool: (tool: Tool) => ownership.accessAddresses.get(tool),
-    isGatewayTool: (tool: Tool) => ownership.gateways.has(tool),
+    ...ownershipLookups(ownership, isolated),
     isolateServers(
       serverIds: readonly string[],
       lateDiagnostics: readonly McpRuntimeDiagnostic[] = [],
@@ -196,9 +191,7 @@ export async function openMcpRuntime(
           continue;
         }
         isolated.add(id);
-        [...item.tools, ...(item.gateway?.narrowed ?? [])].forEach((tool) =>
-          forgetOwnership(ownership, tool),
-        );
+        item.tools.forEach((tool) => forgetOwnership(ownership, tool));
         beginClose(item);
       }
     },
@@ -267,7 +260,6 @@ function deferredGatewayOf(attempt: Connected, inner: readonly Tool[]): Deferred
       })),
     },
     memberNames: inner.map((tool) => tool.name),
-    narrowed: [],
   };
 }
 
@@ -295,8 +287,30 @@ function scopedTools(
   const narrowed = narrowedMcpGateway(gateway.options, scope);
   rememberOwnership(ownership, narrowed, item.connected.server);
   ownership.gateways.add(narrowed);
-  gateway.narrowed.push(narrowed);
   return [narrowed];
+}
+
+/**
+ * 归属查询只对未隔离的服务器成立。收窄出来的入口每次运行造一件、登记在弱表里，不逐件
+ * 记账（派生运行多了就是一张只增不减的表）；隔离时靠这道判定让它们一并失效。
+ */
+function ownershipLookups(
+  ownership: ToolOwnership,
+  isolated: ReadonlySet<string>,
+): Pick<
+  McpRuntime,
+  'approvalForTool' | 'serverIdForTool' | 'accessAddressForTool' | 'isGatewayTool'
+> {
+  const owned = (tool: Tool): boolean => {
+    const id = ownership.serverIds.get(tool);
+    return id !== undefined && !isolated.has(id);
+  };
+  return {
+    approvalForTool: (tool) => (owned(tool) ? ownership.approvals.get(tool) : undefined),
+    serverIdForTool: (tool) => (owned(tool) ? ownership.serverIds.get(tool) : undefined),
+    accessAddressForTool: (tool) => (owned(tool) ? ownership.accessAddresses.get(tool) : undefined),
+    isGatewayTool: (tool) => owned(tool) && ownership.gateways.has(tool),
+  };
 }
 
 function toolOwnership(): ToolOwnership {

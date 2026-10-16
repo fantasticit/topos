@@ -1,6 +1,6 @@
 import type { AgentConfig, ToolExtension, ToolFinalizer } from '@topos/core';
 
-import type { McpRuntime, McpRuntimeDiagnostic } from './runtime.js';
+import type { McpRuntime, McpRuntimeDiagnostic, McpToolSelection } from './runtime.js';
 
 /**
  * 把 MCP 工具放在其余能力贡献之后装配，届时才能看见最终已占用的工具名。
@@ -23,6 +23,9 @@ export interface McpToolIntegration {
    *    不声明的话白名单校验会判「声明了未注册的工具」；
    *  - `optionalExpertToolNames`：入口名。出口裁剪只按工具名裁，而白名单里写的是内部名；
    *    入口交不交、交哪几件已由 `toolExtension` 按白名单定好，这里让交出来的那件过出口。
+   *    **这份名单随运行时现算**：服务器被隔离时它的入口名当场移出（同一个数组原地更新，
+   *    派生运行经 `...base` 拿到的是同一个引用）。留着的话，一件撞名而让服务器被隔离的
+   *    别家工具会顶着这个名字绕过专家白名单。
    *
    * 随 `...base` 传给派生运行（子代理、团队成员），它们各自的白名单同样在这里生效。
    */
@@ -46,6 +49,16 @@ export function mcpToolIntegration(
         reported.add(key);
         onDiagnostic(diagnostic);
       }
+    }
+  };
+  const liveOptional: { readonly base: readonly string[]; readonly names: string[] }[] = [];
+  const optionalNamesOf = (base: readonly string[]): string[] => [
+    ...new Set([...base, ...runtime.gatewayToolNames()]),
+  ];
+  const isolate = (selection: McpToolSelection): void => {
+    runtime.isolateServers(selection.isolatedServerIds, selection.diagnostics);
+    for (const one of liveOptional) {
+      one.names.splice(0, one.names.length, ...optionalNamesOf(one.base));
     }
   };
   const toolExtension: ToolExtension = ({ knownToolNames, expertToolNames }) => {
@@ -73,7 +86,7 @@ export function mcpToolIntegration(
      * 白名单交给运行时：按需加载的服务器按它交出整件、收窄后的入口或不交。
      */
     const selection = runtime.selectTools(knownToolNames(), expertToolNames());
-    runtime.isolateServers(selection.isolatedServerIds, selection.diagnostics);
+    isolate(selection);
     report(selection.diagnostics);
     return selection.tools;
   };
@@ -81,22 +94,27 @@ export function mcpToolIntegration(
     const selection = runtime.reconcileTools(tools);
     if (!rootFinalized) {
       rootFinalized = true;
-      runtime.isolateServers(selection.isolatedServerIds, selection.diagnostics);
+      isolate(selection);
       report(selection.diagnostics);
     }
     return selection.tools;
   };
-  const configure = (base: Readonly<Partial<AgentConfig>>): Readonly<Partial<AgentConfig>> => ({
-    ...base,
-    toolExtensions: [...(base.toolExtensions ?? []), toolExtension],
-    toolFinalizers: [...(base.toolFinalizers ?? []), toolFinalizer],
-    expertWhitelistVocabulary: [
-      ...(base.expertWhitelistVocabulary ?? []),
-      () => runtime.whitelistVocabulary(),
-    ],
-    optionalExpertToolNames: [
-      ...new Set([...(base.optionalExpertToolNames ?? []), ...runtime.gatewayToolNames()]),
-    ],
-  });
+  const configure = (base: Readonly<Partial<AgentConfig>>): Readonly<Partial<AgentConfig>> => {
+    const optional = {
+      base: base.optionalExpertToolNames ?? [],
+      names: optionalNamesOf(base.optionalExpertToolNames ?? []),
+    };
+    liveOptional.push(optional);
+    return {
+      ...base,
+      toolExtensions: [...(base.toolExtensions ?? []), toolExtension],
+      toolFinalizers: [...(base.toolFinalizers ?? []), toolFinalizer],
+      expertWhitelistVocabulary: [
+        ...(base.expertWhitelistVocabulary ?? []),
+        () => runtime.whitelistVocabulary(),
+      ],
+      optionalExpertToolNames: optional.names,
+    };
+  };
   return Object.freeze({ toolExtension, toolFinalizer, configure });
 }
