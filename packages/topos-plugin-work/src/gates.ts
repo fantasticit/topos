@@ -341,13 +341,17 @@ export function unmetDependencyProblem(index: Index, entry: WorkItem): WorkApply
 }
 
 /**
- * 这一项此刻进入进行中，是否还欠一次审批。
+ * 这一项此刻离开等待、走向进行中或完成，是否还欠一次审批。**审批这道闸的唯一判据。**
  *
  * **唯一放行的入口是一条已登记的 `awaiting-approval` 受阻**。审批本身是异步的，纯函数
  * 做不了——真做了就得在这里 await 一个应答通道，本模块也就不再是纯函数，而"同一份入参
- * 两次结论相同"这条性质是整棵树可重放的前提。纯函数能强制的是**留痕**：开工之前树上
- * 必须已经有一条"在等哪次审批"的结构化记录，于是"这一项问过没有"事后查得出来，宿主
- * 拿到裁决时也知道该恢复哪一项。问与答本身在 `work/approval.ts`。
+ * 两次结论相同"这条性质是整棵树可重放的前提。纯函数能强制的是**留痕**：开工或收尾之前
+ * 树上必须已经有一条"在等哪次审批"的结构化记录，于是"这一项问过没有"事后查得出来。
+ * 问与答由模型经 `work_update` 走（`51-approval.md`），宿主侧没有另一条审批通道。
+ *
+ * 这里从前还有一个 `tree.ts` 的 `approvalNeededFor`（"动手之前先问一句要不要审批"），
+ * 产线零调用者，且自己另算了一份"哪些跳变要审批"——那份恰好漏了 `pending → done`，
+ * 和施加路径的漏洞是同一个形状。删了：判据只留这一个函数，两条闸路共用。
  */
 export function approvalMissing(entry: WorkItem): boolean {
   if (entry.needsApproval !== true) {
@@ -356,8 +360,29 @@ export function approvalMissing(entry: WorkItem): boolean {
   return !(entry.status === 'blocked' && entry.blockReason?.kind === 'awaiting-approval');
 }
 
-function approvalMessage(entry: WorkItem): string {
-  return `工作项 ${entry.id}（${entry.title}）标记为需审批，进入进行中前要先登记审批：用 work_update 把它置为 blocked（blockReason=awaiting-approval:<审批标识>），向用户说明并得到同意后，再改为 in_progress`;
+function approvalMessage(entry: WorkItem, action: string): string {
+  return `工作项 ${entry.id}（${entry.title}）标记为需审批，${action}前要先登记审批：用 work_update 把它置为 blocked（blockReason=awaiting-approval:<审批标识>），向用户说明要审批什么，得到同意后再改为 in_progress 或 done`;
+}
+
+/**
+ * 审批这一道闸门，两条闸路（进入进行中 / 直接置为完成）共用。
+ *
+ * `entry` 是**跳变之前**的那一份（建项路径上是新项本身）：放行与否只看它是不是正停在
+ * 一条已登记的审批上。
+ */
+function approvalProblem(entry: WorkItem, action: string): WorkApplyResult | undefined {
+  return approvalMissing(entry)
+    ? reject(APPROVAL_REQUIRED_CODE, approvalMessage(entry, action))
+    : undefined;
+}
+
+/**
+ * 收尾那一档的审批：**从进行中收尾不判**——进入进行中那一刻已经过了这道闸（文件头
+ * 第 3 条：已经在跑的项不被追认），否则执行体每一次收尾都会被这里挡下。其余来路
+ * （待办、未登记审批的受阻、建项即完成）都没问过人，一律要先登记。
+ */
+function settleApprovalProblem(entry: WorkItem): WorkApplyResult | undefined {
+  return entry.status === 'in_progress' ? undefined : approvalProblem(entry, '直接置为完成');
 }
 
 /**
@@ -374,6 +399,11 @@ function approvalMessage(entry: WorkItem): string {
  * 假话**——它的输入根本不存在。工作项树是要被重放、被审计的账，一条假的终态比一条被挡下
  * 的操作贵得多。
  *
+ * ## 审批也管这一档
+ *
+ * 只在进入进行中时查的话，需审批项一次 `pending → done` 就绕过了登记——`[需审批]` 在用户
+ * 心里是"做之前要问我"，直接记成做完了比先开工更不该放行。
+ *
  * ## 为什么只有 `done` 走这里
  *
  * `failed` / `cancelled` 不在此列，理由与 {@link requiredProblem} 那条一字不差：终态不变量
@@ -384,7 +414,7 @@ export function settleProblem(index: Index, entry: WorkItem): WorkApplyResult | 
   if (blocked !== undefined) {
     return blocked;
   }
-  return unmetDependencyProblem(index, entry);
+  return unmetDependencyProblem(index, entry) ?? settleApprovalProblem(entry);
 }
 
 /**
@@ -416,7 +446,5 @@ export function entryProblem(index: Index, entry: WorkItem): WorkApplyResult | u
   if (unmet !== undefined) {
     return unmet;
   }
-  return approvalMissing(entry)
-    ? reject(APPROVAL_REQUIRED_CODE, approvalMessage(entry))
-    : undefined;
+  return approvalProblem(entry, '进入进行中');
 }

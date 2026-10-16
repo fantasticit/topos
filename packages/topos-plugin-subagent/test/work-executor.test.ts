@@ -24,14 +24,33 @@ function item(expert = 'researcher', params = subagentAssignee(expert).params) {
 }
 
 describe('子代理工作项执行体贡献', () => {
-  it('拒绝绕过 owner 工具重复启动，空运行取消与回收保持幂等', async () => {
+  it('推进到进行中的专家项交给本次运行的接手器', async () => {
+    const run = {} as never;
+    const adopted: string[] = [];
+    const provider = createSubagentWorkExecutorProvider(
+      () => undefined,
+      (current) =>
+        current === run
+          ? async (work) => {
+              adopted.push(work.id);
+            }
+          : undefined,
+    );
+    const executor = provider.create({ run, config: {} }).executors[SUBAGENT_ASSIGNEE_KIND];
+
+    await executor?.start(item());
+
+    expect(adopted).toEqual(['child-1']);
+  });
+
+  it('本次运行没装子代理面时起不来，空运行取消与回收保持幂等', async () => {
     const handle = subagentWorkExecutorProvider.create({ run: {} as never, config: {} });
     const executor = handle.executors[SUBAGENT_ASSIGNEE_KIND];
     if (executor === undefined) {
       throw new Error('没有贡献子代理执行体');
     }
     const work = item();
-    await expect(() => executor.start(work)).toThrow(/subagent_start/u);
+    await expect(executor.start(work)).rejects.toThrow();
     await expect(executor.cancel?.(work, '父项已取消')).resolves.toBeUndefined();
     await expect(handle.dispose()).resolves.toBeUndefined();
   });

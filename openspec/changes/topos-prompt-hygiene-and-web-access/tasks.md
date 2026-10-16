@@ -90,7 +90,9 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
       `call` 不经内部 `Tool` 直接调 `session.callTool` → 「与直接调用逐字相同且已脱敏」红 1；
       网关不声明 `whitelistAliases` → 验收包 `mcp-derived-runtime-wire` 红 1；探测改回按工具表
       名字判 → `preparation.test.ts` 新用例红 1
-- [ ] 4.8 界面「工具加载」一格：先出 UX 初稿写进本 change，再实现（另起）
+- [x] 4.8 界面「工具加载」一格：另起 `topos-mcp-tool-loading-ui`（初稿先于实现单独提交）。
+      编辑器「高级选项」第一格「按需加载 / 全部加载」，卡片只在全部加载时摆一格，详情两种都写；
+      没写过、也没改过就不带这一格保存
 - [x] 4.9 验收：用报告那份 Notion 配置（49 件）实测每步工具定义字符数，写进「验收记录」；
       脚本 `assets/mcp-tool-budget.mjs`（先构建 `@topos/plugin-mcp` 的 dist 再在仓库根运行）
 
@@ -229,6 +231,7 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 ## 已知口子
 
+- **`workflow_start` 描述无条件承诺「[专家:x] 的步骤交给专家 x 执行」**：在没有子代理执行环境的运行里（团队成员的派生运行会删掉子代理配置键），执行体以「本次运行没有可用的专家执行环境」失败，该步落 failed。影响面小（成员通常不起流程），描述暂不按装配条件拆；若要拆，`workflow_start` 描述按子代理插件在场与否出两段。
 - **独立评审留下的后续项**（2026-10-15）：各包的内部词词表是同一张表的多份拷贝且内容不完全一致
   （唯一事实源 `tools/eslint-plugin-topos/internal-jargon-patterns.cjs` 只被矩阵用例引用），应加一条
   「各包词表 ⊆ 事实源」的一致性用例；`guard.ts` 的 `READ_ONLY_ADVICE` 与 41 节、`store/spill.ts` 的
@@ -245,8 +248,40 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
   下节里仍会点到成员没有的工具，所以宁可不渲染；部分白名单的成员只靠工具描述。
 
 - **顺带发现、本轮不修的代码缺口**（各自另起 change）：`automation_update` 传
-  `workspaceId: null` 可清空必填项；`team_create` 不查重直接覆写；流程 `[专家]` 步骤没有
-  执行体；需审批项可从 `pending` 直达 `done`；`approvalNeededFor` 零调用者。
+  `workspaceId: null` 可清空必填项；`team_create` 不查重直接覆写。
+- [x] **工作项闸门三处缺口**（2026-10-15，分支 `fix/work-gates`）：
+  - **需审批项直达 `done`**：`gates.ts` 的 `settleProblem` 加审批一格，判据仍是
+    `approvalMissing` 一处；从 `in_progress` 收尾不判（进入时已过闸，否则执行体每次收尾都被挡），
+    待办 / 未登记审批的受阻 / 建项即 `done` 一律拒，回执点名 `work_update` +
+    `blockReason=awaiting-approval:<审批标识>`。51 节与 `workflow_start` 描述同步成「开工或完成」。
+    行为变化如实记：**受阻（非审批原因，如等用户、等配额）→ `done` 现在也要先登记审批**，
+    此前这条路直接放行。
+  - **`approvalNeededFor` 删除，不接线**：它自带一份「哪些跳变要审批」的判定
+    （`approvalTarget`），漏的正是 `pending → done`——和施加路径同一个洞的第二份拷贝。
+    产线没有「动手前预问」的消费者（审批由模型经 `work_update` 登记），接上只会让两份判据
+    继续并存；删掉后唯一判据是 `approvalMissing`，两档共用。
+  - **流程 `[专家:x]` 步骤**：停滞的真实路径不是 `unregistered`——子代理插件**登记了**该派发键，
+    但 `start` 一调就抛，派发层报 `start-failed`、通用回滚把该步落成 `failed`（验收用例对旧实现
+    实测复现）。修法是让子代理插件的执行体真的接手：`adopt.ts` 先解析专家、过同一道派发确认闸，
+    再由账本 `adopt` 起专家（重读权威状态，等确认期间被取消 / 重开则不派）；收尾、中断、等待、
+    报告投递与 `subagent_start` 同一本账。没改成「实例化时落成别的形态」：子代理插件此前不登记
+    的理由只是「`subagent_start` 的项建出来就在跑」，那条由 `dispatch.ts`「建项不派」守着，与接手
+    推进进来的项不冲突。
+  - **带子步骤的 `[专家:x]` 步骤在解析时拒绝**（已裁决并已修）：专家交回的是一份结论，
+    不是一棵子树——子步骤由主会话执行，专家收尾写 `done` 会被 `open-children` 拒、该步停在
+    进行中。拒在 `parse.ts`（`workflow_start`、清单、命令行都经它），回执说哪一步、为什么不行、
+    怎么改（子步骤上移成同级，或去掉 `[专家]` 标记）。
+    兼容代价：已有的这种旧模板会**从流程名单上消失、只留一条诊断**（`node/source.ts` 逐份
+    整份解析，不可用的一份进诊断不上榜），`workflow_start` 照名字调它拿到同一句拒绝。
+  - **`retry_of` 只重发 `subagent_start` 派出的记录**（父项是子代理容器）：指向流程步骤或
+    任何容器外的项一律拒，回执给出路「`work_update` 带 `reopen=true` 重开，再推进即重新派给
+    专家」。重开路径**不计** `retry_of` 的两次上限——每次推进都过派发确认闸，用户在场。
+    规则只写在 60 节一处。接手路径确认被拒时的失败原因同样给出路（改 `detail` 后重开再推进）。
+  - **专家拿到完整任务说明**：`parse.ts` 保留每步标题下的正文（`WorkflowStep.body`），
+    `instantiate.ts` 写进工作项 `detail`，正文为空不设；接手器把标题 + `detail` 交给专家。
+  - 未做：`work_update` 回执带上派发结局（起没起来、被拒原因）。派发在存储包装层里发生，
+    回执要从包装层把结局一路带回工具面，改动面大；今天模型从下一步注入的工作项视图里读到
+    该步已 `failed` 与原因。另起。
 - **PPTX → PNG 渲染工具没做**：`office-preview.ts` 的转换器在产线上无人传入 `convert`，
   LibreOffice 的探测与分发是前提。
 - **`web_search` 的 DeepSeek 服务商是「模型替你搜」**：有费用与约 7 秒时延。接结构化
