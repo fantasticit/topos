@@ -787,6 +787,9 @@ importers:
       '@topos/plugin-subagent':
         specifier: workspace:*
         version: link:../topos-plugin-subagent
+      '@topos/plugin-web':
+        specifier: workspace:*
+        version: link:../topos-plugin-web
       '@topos/plugin-wiki':
         specifier: workspace:*
         version: link:../topos-plugin-wiki
@@ -1932,6 +1935,58 @@ importers:
       '@typescript-eslint/parser':
         specifier: ^8.8.0
         version: 8.67.0(eslint@8.57.1)(typescript@5.9.3)
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
+      eslint-plugin-topos:
+        specifier: workspace:*
+        version: link:../../tools/eslint-plugin-topos
+      typescript:
+        specifier: ^5.6.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.2
+        version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
+
+  packages/topos-plugin-web:
+    dependencies:
+      '@joplin/turndown-plugin-gfm':
+        specifier: ^1.0.68
+        version: 1.0.68
+      '@mixmark-io/domino':
+        specifier: ^2.2.0
+        version: 2.2.0
+      '@topos/core':
+        specifier: workspace:*
+        version: link:../topos-core
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
+      ipaddr.js:
+        specifier: ^2.2.0
+        version: 2.5.0
+      turndown:
+        specifier: ^7.2.4
+        version: 7.2.4
+      undici:
+        specifier: 7.29.1
+        version: 7.29.1
+    devDependencies:
+      '@types/node':
+        specifier: ^22.7.4
+        version: 22.20.1
+      '@types/turndown':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^8.8.0
+        version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
+      '@typescript-eslint/parser':
+        specifier: ^8.8.0
+        version: 8.67.0(eslint@8.57.1)(typescript@5.9.3)
+      '@vitest/coverage-v8':
+        specifier: ^2.1.2
+        version: 2.1.9(vitest@2.1.9(@types/node@22.20.1)(jsdom@26.1.0))
       eslint:
         specifier: ^8.57.1
         version: 8.57.1
@@ -3442,6 +3497,12 @@ packages:
       }
     engines: { node: '>=8' }
 
+  '@joplin/turndown-plugin-gfm@1.0.68':
+    resolution:
+      {
+        integrity: sha512-m8DfAQNC/V7g0j5H6Jv60WhekBBjodD+zTPGrU+g2m+ux/z8ZX07KQIl6kaAmbKwfvsQhC04op52g63I78sVgg==,
+      }
+
   '@jridgewell/gen-mapping@0.3.13':
     resolution:
       {
@@ -3617,6 +3678,12 @@ packages:
     resolution:
       {
         integrity: sha512-oYPyv8A4As1yH5Bx+04iQEQxXuIQDe0GKCNSRgao6z8AM9jixXIfP0vsppRLvGf+nKIOb9/LdpWA4YuJiVvESA==,
+      }
+
+  '@mixmark-io/domino@2.2.0':
+    resolution:
+      {
+        integrity: sha512-Y28PR25bHXUg88kCV7nivXrP2Nj2RueZ3/l/jdx6J9f8J4nsEGcgX0Qe6lt7Pa+J79+kPiJU3LguR6O/6zrLOw==,
       }
 
   '@modelcontextprotocol/client@2.0.0':
@@ -5309,6 +5376,12 @@ packages:
     resolution:
       {
         integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==,
+      }
+
+  '@types/turndown@5.0.6':
+    resolution:
+      {
+        integrity: sha512-ru00MoyeeouE5BX4gRL+6m/BsDfbRayOskWqUvh7CLGW+UXxHQItqALa38kKnOiZPqJrtzJUgAC2+F0rL1S4Pg==,
       }
 
   '@types/unist@2.0.11':
@@ -7904,6 +7977,13 @@ packages:
         integrity: sha512-0KI/607xoxSToH7GjN1FfSbLoU0+btTicjsQSWQlh/hZykN8KpmMf7uYwPW3R+akZ6R/w18ZlXSHBYXiYUPO3g==,
       }
     engines: { node: '>= 0.10' }
+
+  ipaddr.js@2.5.0:
+    resolution:
+      {
+        integrity: sha512-aq+t5NAc+cS6rZQQVWC2x98CPqGtKKTMDd4Gaodv0wShnItdKg/51djkGJ1hqH+Oy0ivDftCbSLCQob8zso01w==,
+      }
+    engines: { node: '>= 10' }
 
   is-alphabetical@2.0.1:
     resolution:
@@ -11234,6 +11314,13 @@ packages:
         integrity: sha512-McnNiV1l8RYeY8tBgEpuodCC1mLUdbSN+CYBL7kJsJNInOP8UjDDEwdk6Mw60vdLLrr5NHKZhMAOSrR2NZuQ+w==,
       }
 
+  turndown@7.2.4:
+    resolution:
+      {
+        integrity: sha512-I8yFsfRzmzK0WV1pNNOA4A7y4RDfFxPRxb3t+e3ui14qSGOxGtiSP6GjeX+Y6CHb7HYaFj7ECUD7VE5kQMZWGQ==,
+      }
+    engines: { node: '>=18', npm: '>=9' }
+
   type-check@0.4.0:
     resolution:
       {
@@ -12456,6 +12543,8 @@ snapshots:
 
   '@istanbuljs/schema@0.1.6': {}
 
+  '@joplin/turndown-plugin-gfm@1.0.68': {}
+
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.5.5
@@ -12559,6 +12648,8 @@ snapshots:
   '@mermaid-js/parser@1.2.0':
     dependencies:
       '@chevrotain/types': 11.1.2
+
+  '@mixmark-io/domino@2.2.0': {}
 
   '@modelcontextprotocol/client@2.0.0':
     dependencies:
@@ -13718,6 +13809,8 @@ snapshots:
 
   '@types/trusted-types@2.0.7':
     optional: true
+
+  '@types/turndown@5.0.6': {}
 
   '@types/unist@2.0.11': {}
 
@@ -15708,6 +15801,8 @@ snapshots:
   ip-address@10.7.0: {}
 
   ipaddr.js@1.9.1: {}
+
+  ipaddr.js@2.5.0: {}
 
   is-alphabetical@2.0.1: {}
 
@@ -18108,6 +18203,10 @@ snapshots:
   tunnel-agent@0.6.0:
     dependencies:
       safe-buffer: 5.2.1
+
+  turndown@7.2.4:
+    dependencies:
+      '@mixmark-io/domino': 2.2.0
 
   type-check@0.4.0:
     dependencies:

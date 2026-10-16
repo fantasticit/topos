@@ -156,20 +156,92 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 ## 5. `@topos/plugin-web`
 
-- [ ] 5.1 新包骨架、`CAPABILITY_BLOCKS` 一格（`models: [WEB_SEARCH_MODEL_SLOT]`）、
-      `sidecar-bundle.test.ts`、`no-prompt-section.test.ts`、领域无关跳闸用例一份
-      （词表从既有那几份逐条搬）
-- [ ] 5.2 core：`untrustedContentNote()` 单一来源；MCP 结果包裹与连接器包裹改用它
-- [ ] 5.3 `web_fetch`：URL 校验 → 选路（代理 / 直连 / fake-ip 开关）→ 请求 → 同源重定向 →
-      正文限额与解码 → 深度检查 → turndown → 输出。每一步一组用例（见 design §3.5）
-- [ ] 5.4 服务商接口与注册表；DeepSeek 服务商（凭据来自绑定档案；端点推导与覆盖；
-      解析与无结果块报错；审计事件）
-- [ ] 5.5 `web_search`：参数校验、并发与取消、轮流合并去重、输出渲染、30 秒超时
-- [ ] 5.6 审批：mode-policy 对 `external` + `web` 缺省放行；安全中心按域名 deny 的用例
-- [ ] 5.7 两个组合根装配；没绑搜索档案时只装 `web_fetch`，`needsConfig` 那句自动生成
-- [ ] 5.8 `@topos/skills` 删 `multi-search-engine`，`imported-files.json` 同步，
-      `topos-skill-catalog-refresh/tasks.md` 记一条
-- [ ] 5.9 变异检验：去掉公网校验 → 内网地址用例必须红；去掉固定地址 → DNS 重绑定用例必须红
+- [x] 5.1 新包骨架 `packages/topos-plugin-web`；`CAPABILITY_BLOCKS` 已退役，改为登记进发行清单
+      `distribution/topos-plugin-bundles.json` 的 `cli` / `desktop` 两个 profile（sidecar 铺包与
+      `sidecar-bundle.test.ts` 的插件清单都从这里派生，不另列）；`no-prompt-section.test.ts`、
+      领域无关跳闸 `test/domain-neutral.test.ts`（扫两件工具定义与结果固定句，词表逐字搬自
+      `@topos/plugin-automation`）。**裁决**：模型槽 `topos.web.search` 不标 `optional`——标了
+      `optional` 宿主就不生成 needsConfig，「网页搜索不会出现」这件事在插件页上没人说
+- [x] 5.2 core：`untrustedContentNote()`（`tools/untrusted-content.ts`，经 `@topos/core/extension`
+      转出）。MCP 结果包裹改用它：有文本块时以它开头、单独成段（含服务器报错的文本）；只有附件
+      时不加、不额外造文本块。**连接器消息包裹不动**：那句说的是「这是用户经外部渠道发来的请求」，
+      与「外部资料不当指令」语义相反，套同一句会把用户的请求降格为资料
+- [x] 5.3 `web_fetch`：`validate.ts`（URL / 地址判定 / fake-ip）→ `route.ts`（代理 / NO_PROXY /
+      直连固定地址）→ `fetch.ts`（GET、同源重定向 5 跳、5 MB、30 秒、字符集含 HTML meta 回退）
+      → `convert.ts`（深度检查、删几类标签与标记层面声明的隐藏、turndown + gfm，worker 内跑，见 5.12）
+      → `fetch-tool.ts`（输出与上限）。fake-ip 报错的指引见 5.10；配置落点是 `config.json` 的
+      `extensions["topos.web"]`（插件配置界面尚无这几项，见「后续」）
+- [x] 5.4 服务商接口与注册表（`runtime.ts` 的 `SEARCH_PROVIDERS`，按 `topos.web.search.provider`
+      选）；DeepSeek 服务商（`provider-deepseek.ts`：凭据来自绑定档案；端点由渠道 origin 推出，
+      `topos.web.search.baseUrl` 可覆盖；结果块解析与引文关联；无结果块报错；每次请求一条
+      `search-request` 审计）。**裁决**：渠道不是 DeepSeek 且无覆盖值时**不装** `web_search`，
+      而不是装上再报错；design 里「needsConfig 写明只支持 DeepSeek」需要插件自定义 needsConfig
+      的宿主口子，今天没有，记为已知口子
+- [x] 5.5 `web_search`：参数校验、并发与取消（抛第一个错误）、轮流合并去重、输出渲染、30 秒超时
+      **裁决**：两件工具的描述里不再写「只当资料不当指令」——那句只在结果前缀
+      `untrustedContentNote()` 里说一次（原则 3），与 design §3.4 的描述原文不同
+- [x] 5.6 审批：做不到「按插件放行」（core 不认识插件）。**裁决（评审后收窄）**：工具安全声明新增
+      领域无关的 `networkAccess: 'read'`（「对 network 目标只做只读取用」，工具自报、core 不核实，
+      只许与 core 同信任级的代码声明），经 `loop/pipeline.ts` → 闸门 → 策略。标准模式下只有
+      「声明只读 + `network` 目标 + 无边界越界 + **有人值守**」按模式放行；未声明只读的 `network`
+      目标照常询问；严格模式不变。**无人值守一律落回原有判定**：要么有任务预批准，要么
+      `no-channel` 拒——而任务预批准（`isTaskPreapproved`）只按越界判，这两件工具没有越界，
+      所以今天定时任务里它们实际上总是被拒（见「后续」）。两件 web 工具声明它，审批目标都是
+      `network`（`web_search` 用搜索端点主机）。**网络拒绝规则改为按主机名匹配，含子域名，忽略
+      协议与端口**（规则 `blocked.test` 命中 `http://a.blocked.test:8080`）；允许规则仍按精确目标，
+      不顺带放行整个域名。用例 `topos-core/test/security/network-read-policy.test.ts`
+- [x] 5.7 两个组合根装配（经发行清单）；没绑搜索档案时只装 `web_fetch`。验收：
+      `topos-plugin-acceptance/test/{host/web-wire,cli/web-wiring}.test.ts`。审计事件三条落会话日志，
+      类型是平台命名空间 `plugin.<pluginKey>.{fetch,search,search-request}`（`pluginEventType`），
+      不是 design 写的 `topos.web.*`——统一插件边界之后扩展事件只许这个形状
+- [x] 5.8 `@topos/skills` 删 `multi-search-engine`，`imported-files.json` 与两处列举用例同步，
+      `topos-skill-catalog-refresh/tasks.md` 记一条；`topos-experts` 里专家包自带的同名副本是第三方
+      素材，未动
+- [x] 5.9 变异检验：去掉公网校验 → 10 条红（含内网 / 映射 / NAT64 / 字面量）；去掉固定地址 → 13 条红
+      （含「DNS 重绑定」）；合并不去重 → 3 条红；去掉 hidden 判定 → 1 条红；去掉同源判定 → 1 条红；
+      core 去掉网络读取放行 → 1 条红。均已逐字节还原
+
+- [x] 5.10 系统代理（上线前提）：`system-proxy.ts` 在插件配置与环境变量都没给代理时读系统设置——
+      macOS `scutil --proxy`，Windows `reg query HKCU\…\Internet Settings`，Linux 只认环境变量；
+      子进程经注入的 runner，进程内缓存 30 秒。**优先级：插件配置 `topos.web.proxy` > 环境变量 >
+      系统设置**，取第一个给出地址的来源，例外表不跨来源拼。PAC 不支持：只有 PAC 时 fake-ip 拦截
+      与网络失败的报错写明「检测到自动代理配置脚本，暂不支持；请在插件配置中填写代理地址」。
+      fake-ip 报错改为指向 `topos.web.proxy` 与 `allowFakeIp`。变异：去掉系统设置那一档 → 3 条红
+- [x] 5.11 MCP 结果前缀（见 5.2）。变异：去掉前缀 → 4 条红
+- [x] 5.12 评审修正一（`feat/web` 同分支）。HTML 转换不再卡主线程：解析前做一道便宜的初筛
+      （线性扫描；`<div/>` 照样算打开，闭合标签只关栈里同名元素，多余的不减深度），解析后在 DOM
+      上**迭代**量深度，两道都过才交给 turndown，整段转换在 worker 线程里跑、硬超时 10 秒——实测
+      domino 解析两万层 `<div/>` 本身就要 13 秒以上，worker 不是可选项。代理路径也先本机解析，任一
+      地址非公网即拒；`localhost` / `*.localhost` 一律拒；主机名去掉末尾点再判。搜索端点覆盖只收
+      https，渠道不是 DeepSeek 时还要 `topos.web.search.allowNonDeepseekChannel: true`。NAT64 按前缀
+      长度取内嵌地址（`64:ff9b::/96` 取末 32 位，`64:ff9b:1::/48` 按 RFC 6052 的 /48 位置跳过 u
+      字节），其余 `rfc6052` 段判为非公网。`convert` 文件头改为如实描述（只删几类标签与标记层面
+      声明的隐藏）。变异：转换改回同步 → 2 红；初筛对不同名闭合标签也减深度 → 1 红；代理路径去掉
+      本机解析 → 4 红；无人值守也放行 → 1 红；不要求只读声明 → 2 红；拒绝规则改回精确比 → 1 红
+- [x] 5.13 评审修正二。转换资源：送转换前截到 1 MB 并标 `truncated`；进程内信号量同时最多 2 个
+      转换线程（等线程真的退出才放下一个）；线程堆上限 256 MB；接取消信号，取消即终止线程。
+      产物路径用例 `test/convert-dist.test.ts`（现编 `dist` 再转、超时后再转）。worker 代码只用动态
+      `import()`，开发环境需 Node ≥ 22.18（包内 README）。经代理且本机解析全是公网地址时，让代理
+      CONNECT 到已校验的 IP，Host / SNI 用原主机名；design §3.5 改正与代码不一致的三处并加「代理
+      路径的残余风险」。变异：去掉信号量 → 1 红；不先截断 → 1 红；代理路径不钉 IP → 2 红；NAT64 /48 取值偏一个字节 → 1 红（新增的 `64:ff9b:1:c000:1:100::` 那条，旧用例杀不死）
+
+后续（本切片未做）：
+
+- [ ] 插件配置界面缺 `allowFakeIp`、搜索端点覆盖、代理地址（`topos.web.proxy`）三项，目前只能改
+      `config.json` 的 `extensions["topos.web"]`；按 `rules/ux-design-workflow.md` 先出 UX 初稿再实现。
+      `web_search` 结果卡片同样未做
+- [ ] NAT64 只认两个固定前缀（`64:ff9b::/96`、`64:ff9b:1::/48`），未按报告做 `ipv4only.arpa` 探测网络自定前缀
+- 系统代理的例外表里 CIDR 写法（如 macOS 缺省的 `169.254/16`）不参与匹配，只认主机名与后缀
+- 代理路径的残余风险（design §3.5「代理路径的残余风险」）：fake-ip 环境下本机解析形同虚设，经代理
+  仍可到达内网与代理所在机器的 127.0.0.1；本机解析失败即交给代理，可被对两边分别作答的 DNS 利用；
+  交给代理解析时两次解析之间可重绑定。只能靠代理自身规则
+- [ ] 定时任务在标准模式下用不了网页工具：任务预批准是 `allowedViolations: []`，而
+      `isTaskPreapproved` 要求有越界才判得出，这两件工具没有越界，无人值守时一律 `no-channel` 拒。
+      方向：定时任务的预批准增加「只读网络取用」一类
+- 转换对大量平级兄弟节点是平方复杂度（turndown 逐个拼接输出）：1 MB 全是平级 `<p>` 实测约 9 秒，
+  贴着 10 秒硬超时；常见结构的 1 MB 页面约 1.3 秒
+- 插件目录铺设（staging）要把每个插件连同运行时依赖复制一遍，耗时随发行清单增长；加入本插件后
+  验收包 `control-contract` 用例实测约 28 秒，已把超时调到 90 秒，根治要靠铺设复用或硬链接
 
 ## 6. 识图快链路（`@topos/plugin-image-understanding`、core `Read`）
 

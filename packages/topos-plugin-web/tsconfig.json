@@ -1,0 +1,46 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./src/*"],
+      // 仅用例用：core 的包内路径与用例夹具，理由写在 vitest.config.ts 上。
+      "@core/*": ["../topos-core/src/*"],
+      // tsc 与 vitest 看同一份 core 源码。指到 dist 的话，core 的 src 改坏了本包
+      // 照样过——`@topos/doctor` 的 vitest 配置里写着这条教训，那条同样适用于类型检查。
+      // 子路径必须排在前面：TS 的路径映射按最长匹配，但写在前面更不容易看错。
+      "@topos/core/extension": ["../topos-core/src/extension/index.ts"],
+      "@topos/core/tool-guard": ["../topos-core/src/tools/guard.ts"],
+      "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
+      "@topos/core/observability": ["../topos-core/src/observability/index.ts"],
+      "@topos/core": ["../topos-core/src/index.ts"],
+      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"]
+    },
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    /*
+     * **这一份只做类型检查，不产出**——产出归 `tsconfig.build.json`。
+     *
+     * `declaration` / `declarationMap` / `sourceMap` / `outDir` 曾经也写在这里。它们在
+     * `noEmit: true` 下一个字节都不会写，却会让 TS 去校验 `rootDir`——而上面那份 `paths`
+     * **刻意**把 core 的源码树拉进了 program（为了让 tsc 与 vitest 看同一份源码）。
+     * 于是 core 的文件"不在 rootDir 下"，编辑器里满屏 `TS6059`（新版 TS 这条查得更严，
+     * 仓库里的 5.9 命令行还不报，所以它只在编辑器里现形）。
+     */
+    "noEmit": true,
+    "verbatimModuleSyntax": false
+  },
+  "include": ["src", "test"],
+  "exclude": ["node_modules", "dist"]
+}
