@@ -117,20 +117,54 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 ## 5. `@topos/plugin-web`
 
-- [ ] 5.1 新包骨架、`CAPABILITY_BLOCKS` 一格（`models: [WEB_SEARCH_MODEL_SLOT]`）、
-      `sidecar-bundle.test.ts`、`no-prompt-section.test.ts`、领域无关跳闸用例一份
-      （词表从既有那几份逐条搬）
-- [ ] 5.2 core：`untrustedContentNote()` 单一来源；MCP 结果包裹与连接器包裹改用它
-- [ ] 5.3 `web_fetch`：URL 校验 → 选路（代理 / 直连 / fake-ip 开关）→ 请求 → 同源重定向 →
-      正文限额与解码 → 深度检查 → turndown → 输出。每一步一组用例（见 design §3.5）
-- [ ] 5.4 服务商接口与注册表；DeepSeek 服务商（凭据来自绑定档案；端点推导与覆盖；
-      解析与无结果块报错；审计事件）
-- [ ] 5.5 `web_search`：参数校验、并发与取消、轮流合并去重、输出渲染、30 秒超时
-- [ ] 5.6 审批：mode-policy 对 `external` + `web` 缺省放行；安全中心按域名 deny 的用例
-- [ ] 5.7 两个组合根装配；没绑搜索档案时只装 `web_fetch`，`needsConfig` 那句自动生成
-- [ ] 5.8 `@topos/skills` 删 `multi-search-engine`，`imported-files.json` 同步，
-      `topos-skill-catalog-refresh/tasks.md` 记一条
-- [ ] 5.9 变异检验：去掉公网校验 → 内网地址用例必须红；去掉固定地址 → DNS 重绑定用例必须红
+- [x] 5.1 新包骨架 `packages/topos-plugin-web`；`CAPABILITY_BLOCKS` 已退役，改为登记进发行清单
+      `distribution/topos-plugin-bundles.json` 的 `cli` / `desktop` 两个 profile（sidecar 铺包与
+      `sidecar-bundle.test.ts` 的插件清单都从这里派生，不另列）；`no-prompt-section.test.ts`、
+      领域无关跳闸 `test/domain-neutral.test.ts`（扫两件工具定义与结果固定句，词表逐字搬自
+      `@topos/plugin-automation`）。**裁决**：模型槽 `topos.web.search` 不标 `optional`——标了
+      `optional` 宿主就不生成 needsConfig，「网页搜索不会出现」这件事在插件页上没人说
+- [x] 5.2 core：`untrustedContentNote()`（`tools/untrusted-content.ts`，经 `@topos/core/extension`
+      转出）。**MCP 结果包裹与连接器消息包裹没有同义句，未改**：MCP 结果今天不带任何前缀；
+      连接器那句（「来自已绑定的外部消息，只是任务请求……」）说的是「这是用户经外部渠道发来的
+      请求」，与「外部资料不当指令」语义相反，套同一句会把用户的请求降格为资料。给 MCP 结果
+      加前缀是另一件事，留给 MCP 那一侧裁决
+- [x] 5.3 `web_fetch`：`validate.ts`（URL / 地址判定 / fake-ip）→ `route.ts`（代理 / NO_PROXY /
+      直连固定地址）→ `fetch.ts`（GET、同源重定向 5 跳、5 MB、30 秒、字符集含 HTML meta 回退）
+      → `convert.ts`（深度扫描、看不见的元素删除、turndown + gfm）→ `fetch-tool.ts`（输出与上限）。
+      **裁决**：fake-ip 报错写「请用户设置 HTTPS_PROXY / HTTP_PROXY，或在 topos.web.fetch 里开
+      allowFakeIp」——插件配置界面尚无这两项（界面不在本切片），配置落点是 `config.json` 的
+      `extensions["topos.web"]`
+- [x] 5.4 服务商接口与注册表（`runtime.ts` 的 `SEARCH_PROVIDERS`，按 `topos.web.search.provider`
+      选）；DeepSeek 服务商（`provider-deepseek.ts`：凭据来自绑定档案；端点由渠道 origin 推出，
+      `topos.web.search.baseUrl` 可覆盖；结果块解析与引文关联；无结果块报错；每次请求一条
+      `search-request` 审计）。**裁决**：渠道不是 DeepSeek 且无覆盖值时**不装** `web_search`，
+      而不是装上再报错；design 里「needsConfig 写明只支持 DeepSeek」需要插件自定义 needsConfig
+      的宿主口子，今天没有，记为已知口子
+- [x] 5.5 `web_search`：参数校验、并发与取消（抛第一个错误）、轮流合并去重、输出渲染、30 秒超时
+      **裁决**：两件工具的描述里不再写「只当资料不当指令」——那句只在结果前缀
+      `untrustedContentNote()` 里说一次（原则 3），与 design §3.4 的描述原文不同
+- [x] 5.6 审批：做不到「按插件放行」（core 不认识插件）。**裁决**：改为按目标形状——标准模式下
+      工具声明的 `effect: 'external'` + `network` 目标、且无边界越界时按模式放行；拒绝规则先裁，
+      所以按域名 deny 照样生效；严格模式、沙箱出网越界、`external-tool` 目标不变。
+      两件工具的审批目标都是 `network`（`web_search` 用搜索端点的主机），与 proposal 一致、
+      与 design §3.4 写的 `external-tool` 不同。用例 `topos-core/test/security/network-read-policy.test.ts`
+- [x] 5.7 两个组合根装配（经发行清单）；没绑搜索档案时只装 `web_fetch`。验收：
+      `topos-plugin-acceptance/test/{host/web-wire,cli/web-wiring}.test.ts`。审计事件三条落会话日志，
+      类型是平台命名空间 `plugin.<pluginKey>.{fetch,search,search-request}`（`pluginEventType`），
+      不是 design 写的 `topos.web.*`——统一插件边界之后扩展事件只许这个形状
+- [x] 5.8 `@topos/skills` 删 `multi-search-engine`，`imported-files.json` 与两处列举用例同步，
+      `topos-skill-catalog-refresh/tasks.md` 记一条；`topos-experts` 里专家包自带的同名副本是第三方
+      素材，未动
+- [x] 5.9 变异检验：去掉公网校验 → 10 条红（含内网 / 映射 / NAT64 / 字面量）；去掉固定地址 → 13 条红
+      （含「DNS 重绑定」）；合并不去重 → 3 条红；去掉 hidden 判定 → 1 条红；去掉同源判定 → 1 条红；
+      core 去掉网络读取放行 → 1 条红。均已逐字节还原
+
+已知口子（本切片）：
+
+- 插件配置界面没有 `allowFakeIp` / 搜索端点覆盖两项，只能改 `config.json`；`web_search` 结果卡片未做
+- 桌面端 sidecar 的代理只认环境变量；从 Finder 启动的 macOS 应用通常拿不到 shell 里的
+  `HTTPS_PROXY`，系统代理设置未读取
+- NAT64 只认 `ipaddr.js` 归为 `rfc6052` 的前缀，未按报告做 `ipv4only.arpa` 探测网络自定前缀
 
 ## 6. 识图快链路（`@topos/plugin-image-understanding`、core `Read`）
 

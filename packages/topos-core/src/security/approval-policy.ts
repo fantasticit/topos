@@ -252,6 +252,20 @@ function matchesRule(rule: ApprovalRule, input: ApprovalPolicyInput): boolean {
   );
 }
 
+/**
+ * **工具自己声明的一次网络读取**：外部副作用、目标是 `network`（协议 + 主机 + 端口），且
+ * 没有任何边界越界。标准模式下这一类不逐次询问。
+ *
+ * 判据落在**目标形状**上，不落在插件身份上：core 不认识任何插件，「按插件放行」在这里没有
+ * 可依据的字段（裁决见 `topos-prompt-hygiene-and-web-access` tasks 5.6）。`network` 目标今天
+ * 只由网页抓取与网页搜索声明；沙箱报出的出网越界同样落成 `network` 目标，但它带着越界
+ * （`boundaryRequired`），不走这一支。拒绝规则排在前面，所以按域名加的拒绝照样生效；
+ * 严格模式不受影响。
+ */
+function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
+  return input.target.kind === 'network' && input.boundaryRequired !== true;
+}
+
 export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPolicyDecision {
   if (input.hardBlocked) {
     return {
@@ -314,7 +328,7 @@ export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPoli
     (input.boundaryRequired === true ||
       exactFullAccessCommand ||
       input.effect === 'destructive' ||
-      input.effect === 'external');
+      (input.effect === 'external' && !declaredNetworkRead(input)));
   const requiresPrompt = strictSideEffect || standardSensitive;
   if (!requiresPrompt) {
     return {
