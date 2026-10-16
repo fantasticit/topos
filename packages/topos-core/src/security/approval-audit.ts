@@ -105,7 +105,8 @@ async function resolved(
     callId: outcome.callId,
     toolName: outcome.toolName,
     resourceKind: target?.kind,
-    actionSummary: `${outcome.toolName} 审批完成`,
+    // 给人的那份文字进审计记录；工具结果里那份（`modelText`）是写给模型的。
+    actionSummary: `${outcome.toolName}：${outcome.userText}`,
     targetSummary: target === undefined ? undefined : JSON.stringify(target),
     targetMatcher: target,
     decision: auditDecision(outcome),

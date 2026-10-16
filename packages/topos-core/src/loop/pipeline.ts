@@ -380,7 +380,7 @@ async function attempt(
   }
   if (approval !== undefined && approval.decision !== 'allowed-once') {
     return {
-      result: { ok: false, code: 'invalid-input', output: approval.reason },
+      result: { ok: false, code: 'invalid-input', output: approval.modelText },
       status: approval.decision === 'cancelled' ? 'cancelled' : 'rejected',
       approval,
     };

@@ -35,7 +35,15 @@ import {
 
 import { defaultTimeoutSeam, settleWithin, type TimeoutSeam } from './deadline.js';
 import { authorizeApproval, type AskPermission } from './approval-authorization.js';
-import { ABORTED, MISMATCHED, SEND_FAILED, TIMED_OUT, type Verdict } from './approval-verdict.js';
+import {
+  ABORTED,
+  MISMATCHED,
+  outcomeTexts,
+  SEND_FAILED,
+  sameText,
+  TIMED_OUT,
+  type Verdict,
+} from './approval-verdict.js';
 import type {
   ApprovalContext,
   ApprovalGate,
@@ -279,9 +287,12 @@ export function applyPreapproval(
     ...outcome,
     decision: 'allowed-once',
     cause: 'preapproved',
-    reason:
-      '本次运行没有可用的授权通道，已按该自动化任务的「执行权限」放行该操作' +
-      `（操作类别：${VIOLATION_LABELS[violation.kind]}）。`,
+    ...outcomeTexts(
+      sameText(
+        '本次运行没有可用的授权通道，已按该自动化任务的「执行权限」放行该操作' +
+          `（操作类别：${VIOLATION_LABELS[violation.kind]}）。`,
+      ),
+    ),
   };
 }
 
