@@ -262,7 +262,14 @@ export interface ApprovalOutcome {
   readonly cause: ApprovalCause;
   /** 审批时冻结的参数快照。**执行必须用它**，不得回头去读原始调用。 */
   readonly input: unknown;
-  /** 可读原因，作为拒绝时回给模型的工具结果正文。 */
+  /** 给模型的那份：拒绝时作为工具结果正文（「本次操作未执行：<原因>。重试无效，请<下一步>」）。 */
+  readonly modelText: string;
+  /** 给人的那份：进安全审计记录，按面向用户的措辞写（发生了什么、为什么、接下来做什么）。 */
+  readonly userText: string;
+  /**
+   * @deprecated 同 `modelText`。拆字段之前它一身二用；为不改既有字段的含义，保留为
+   * `modelText` 的同义旧字段，新代码读 `modelText` / `userText`。
+   */
   readonly reason: string;
   readonly violation: BoundaryViolation | undefined;
   readonly decisionSource?: ApprovalDecisionSource | undefined;

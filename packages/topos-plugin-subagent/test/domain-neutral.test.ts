@@ -10,6 +10,7 @@
  * `src/` 不在扫描范围里，与另外几面一致：它们扫的都是**资产**。
  */
 import { readFile, readdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -47,6 +48,10 @@ const DOMAIN_WORDS = [
   'powerpoint',
 ];
 
+const { INTERNAL_JARGON_WORDS } = createRequire(import.meta.url)(
+  'eslint-plugin-topos/internal-jargon-patterns.cjs',
+) as { readonly INTERNAL_JARGON_WORDS: readonly string[] };
+
 /**
  * **开发者才有上下文的词与反驳句式**，模型可见文本里一个都不许出现
  * （`openspec/changes/topos-prompt-hygiene-and-web-access/design.md` §一 原则 2 与 §1.5 的词表）。
@@ -54,23 +59,14 @@ const DOMAIN_WORDS = [
  * 前半是内部词：它们描述的是「这份文本是怎么装出来的」，模型据此做不出任何不同的
  * 下一步；后半是对开发者的辩解与变迁叙事——「这不是遗漏」说给的是读代码的人。
  * `部署` 与 `运行时` 是本包那一节自己吃过的亏（「这次部署可能要求…」「由运行时安排」）。
+ *
+ * 事实源 + 本包追加的显式并集；事实源见 `tools/eslint-plugin-topos/internal-jargon-patterns.cjs`。
  */
-const INTERNAL_WORDS = [
-  '装配',
-  '宿主',
-  '接缝',
-  '本项目',
-  '本进程',
+const INTERNAL_WORDS: readonly string[] = [
+  ...INTERNAL_JARGON_WORDS,
+  // 本包追加
   '部署',
   '运行时',
-  '模型最容易',
-  '这不是遗漏',
-  '这不是限制',
-  '没有任何机制',
-  '从前',
-  '以前',
-  '至今仍',
-  '曾经',
 ];
 
 /** 一棵目录下所有 `.md` 的文件名与正文。 */

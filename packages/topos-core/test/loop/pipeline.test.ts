@@ -241,7 +241,11 @@ describe('loop/pipeline 并行执行', () => {
     expect(
       outcomes.filter((outcome) => outcome.result.ok).map((outcome) => outcome.result.output),
     ).toEqual(['Probe 完成', 'Probe 完成']);
-    expect(outcomes[1]?.result.output).toBe('不许碰');
+    // 进工具结果的是给模型的那份；给人的那份（应答方原话）只进审计记录。
+    const rejected = gate.decisions.find((decision) => decision.callId === 'b');
+    expect(outcomes[1]?.result.output).toBe(rejected?.modelText);
+    expect(outcomes[1]?.result.output).not.toBe(rejected?.userText);
+    expect(outcomes[1]?.result.output).toContain('不许碰');
   });
 
   it('工具自己抛异常也只是一个失败结果，不会炸穿并让兄弟调用陪葬', async () => {

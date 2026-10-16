@@ -10,6 +10,7 @@
  * `spillNoteOf`），与截断同生共死。
  */
 import { readFile, readdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -17,22 +18,18 @@ import { describe, expect, it } from 'vitest';
 import { BLOB_READ_TOOL_NAME } from '@/blob-read';
 import { CONTEXT_PROMPTS_DIR } from '@/index';
 
-const INTERNAL_JARGON = [
-  '装配',
-  '宿主',
-  '接缝',
-  '本项目',
-  '本进程',
+const { INTERNAL_JARGON_WORDS } = createRequire(import.meta.url)(
+  'eslint-plugin-topos/internal-jargon-patterns.cjs',
+) as { readonly INTERNAL_JARGON_WORDS: readonly string[] };
+/** 事实源 + 本包追加的显式并集；事实源见 `tools/eslint-plugin-topos/internal-jargon-patterns.cjs`。 */
+const INTERNAL_JARGON: readonly string[] = [
+  ...INTERNAL_JARGON_WORDS,
+  // 本包追加
   '模型',
   '运行时',
   '这不是',
-  '没有任何机制',
   '没有任何东西会',
   '没有任何一处',
-  '从前',
-  '以前',
-  '至今仍',
-  '曾经',
 ];
 
 async function sections(): Promise<readonly { readonly name: string; readonly text: string }[]> {
