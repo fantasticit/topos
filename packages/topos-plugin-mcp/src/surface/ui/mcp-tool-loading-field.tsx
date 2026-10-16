@@ -1,4 +1,5 @@
 import { Select } from 'antd';
+import { useId } from 'react';
 
 import { toolLoadingOf, type McpToolLoadingValue } from '../model/mcp-view-helpers.js';
 import styles from './mcp-center.module.css';
@@ -19,10 +20,17 @@ export function McpToolLoadingField(props: {
   readonly onChange: (value: McpToolLoadingValue) => void;
 }) {
   const effective = toolLoadingOf({ toolLoading: props.value });
+  const id = useId();
+  const helpId = `${id}-help`;
+  // 说明不进 <label>：进了就成了可访问名称的一部分，读屏每次报标签都连带整句说明。
   return (
-    <label className={styles.advancedWide}>
-      <span>工具加载</span>
+    <div className={styles.advancedWide}>
+      <label htmlFor={id}>
+        <span>工具加载</span>
+      </label>
       <Select
+        id={id}
+        aria-describedby={helpId}
         data-mcp-field="tool-loading"
         value={effective}
         options={[
@@ -34,7 +42,9 @@ export function McpToolLoadingField(props: {
         ]}
         onChange={(value: McpToolLoadingValue) => props.onChange(value)}
       />
-      <small data-mcp-tool-loading-help={effective}>{HELP[effective]}</small>
-    </label>
+      <small id={helpId} className={styles.fieldHelp} data-mcp-tool-loading-help={effective}>
+        {HELP[effective]}
+      </small>
+    </div>
   );
 }

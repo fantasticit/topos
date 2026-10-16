@@ -110,6 +110,38 @@ describe('MCP 编辑器「工具加载」一格', () => {
     expect(await saveAndDraft(user, onSave)).toMatchObject({ toolLoading: 'eager' });
   });
 
+  it('改回缺省并保存、父组件换进新状态后，高级选项不自行收起', async () => {
+    const user = userEvent.setup();
+    const eager = { ...stdio, toolLoading: 'eager' as const };
+    let saved: McpServerRow = eager;
+    const onSave = vi.fn(async (draft: Record<string, unknown>) => {
+      saved = { ...eager, toolLoading: draft.toolLoading as 'eager' | 'deferred' };
+    });
+    const view = render(
+      <McpEditor state={mcpEditorOf(eager)} onClose={() => undefined} onSave={onSave} />,
+    );
+    expect(advancedOpen()).toBe(true);
+
+    await pickLoading(user, 'deferred');
+    await user.click(document.querySelector('[data-mcp-editor-save="true"]')!);
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    view.rerender(
+      <McpEditor state={mcpEditorOf(saved)} onClose={() => undefined} onSave={onSave} />,
+    );
+
+    expect(advancedOpen()).toBe(true);
+  });
+
+  it('说明经 aria-describedby 关联到下拉，不进标签', () => {
+    renderEditor(stdio);
+    const help = document.querySelector('[data-mcp-tool-loading-help]')!;
+    const combobox = document.querySelector('[data-mcp-field="tool-loading"] [role="combobox"]')!;
+
+    expect(help.closest('label')).toBeNull();
+    expect(help.id).not.toBe('');
+    expect(combobox.getAttribute('aria-describedby')?.split(' ')).toContain(help.id);
+  });
+
   it('从全部加载改回按需加载，保存草稿显式带按需', async () => {
     const user = userEvent.setup();
     const onSave = renderEditor({ ...stdio, toolLoading: 'eager' });

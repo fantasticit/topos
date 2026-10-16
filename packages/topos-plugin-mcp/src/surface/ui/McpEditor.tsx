@@ -51,6 +51,8 @@ export function McpEditor(props: {
   readonly onSave: (draft: Record<string, unknown>) => Promise<void>;
 }) {
   const [state, setState] = useState(props.state);
+  // 挂载时算一次：保存后父组件换进新状态（`McpSetupAnswer`）不该把用户正在看的区块收起。
+  const [advancedOpen] = useState(() => advancedDeviates(props.state));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<McpEditorErrors>({});
@@ -139,11 +141,7 @@ export function McpEditor(props: {
           )}
         </section>
         {/* 任一高级项偏离缺省时打开即展开：藏在收起区里的非缺省设置，编辑时看不到。 */}
-        <details
-          className={styles.advanced}
-          data-mcp-editor-advanced
-          open={advancedDeviates(props.state)}
-        >
+        <details className={styles.advanced} data-mcp-editor-advanced open={advancedOpen}>
           <summary>高级选项</summary>
           <div className={styles.advancedFields}>
             <AdvancedFields state={state} errors={fieldErrors} update={update} />

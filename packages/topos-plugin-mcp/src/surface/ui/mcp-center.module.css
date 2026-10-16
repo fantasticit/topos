@@ -227,10 +227,14 @@
 }
 
 .advancedWide {
+  display: flex;
   grid-column: 1 / -1;
+  flex-direction: column;
+  gap: 7px;
 }
 
-.form label small {
+.form label small,
+.fieldHelp {
   color: hsl(var(--foreground) / 0.55);
   font-size: var(--fs-xs);
   line-height: 1.5;
