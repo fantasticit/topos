@@ -191,30 +191,59 @@ export function instantiateExpertTools<T extends WhitelistAddressable>(
   available: readonly T[],
 ): readonly T[] {
   const byName = new Map(available.map((tool) => [tool.name, tool] as const));
-  // 别名排在真名之后登记：两者撞名时真名那件赢，别名不得遮住一件真实存在的工具。
+  const byAlias = new Map<string, T>();
+  // 别名不得遮住一件真实存在的工具：两者撞名时真名那件赢。
   for (const tool of available) {
     for (const alias of tool.whitelistAliases ?? []) {
-      if (!byName.has(alias)) {
-        byName.set(alias, tool);
+      if (!byName.has(alias) && !byAlias.has(alias)) {
+        byAlias.set(alias, tool);
       }
     }
   }
   // 顺序取自**专家的声明**而不是工具池：那是呈现给模型的顺序，由配置的人决定。
   // 多条别名点到同一件工具时只出现一次，位置取第一次点到的那条。
-  const picked = new Set<T>();
+  // 每件工具记下它是被真名点到（`whole`）还是只被哪几个别名点到。
+  const hits = new Map<T, string[] | 'whole'>();
   for (const name of expert.toolNames) {
-    const tool = byName.get(name);
-    if (tool !== undefined) {
-      picked.add(tool);
+    const whole = byName.get(name);
+    if (whole !== undefined) {
+      hits.set(whole, 'whole');
+      continue;
+    }
+    const tool = byAlias.get(name);
+    const hit = tool === undefined ? undefined : hits.get(tool);
+    if (tool !== undefined && hit !== 'whole' && !hit?.includes(name)) {
+      hits.set(tool, [...(hit ?? []), name]);
     }
   }
-  return Object.freeze([...picked]);
+  return Object.freeze([...hits].map(([tool, hit]) => narrowedTool(tool, hit)));
+}
+
+/**
+ * 只被一部分别名点到、且工具会收窄时，交出收窄后的那一件；其余情形交出原件。
+ * 不会收窄的工具点到一个别名即放行整件——那是它自己声明的形状。
+ */
+function narrowedTool<T extends WhitelistAddressable>(
+  tool: T,
+  hit: readonly string[] | 'whole',
+): T {
+  if (hit === 'whole' || tool.narrowTo === undefined) {
+    return tool;
+  }
+  const aliases = tool.whitelistAliases ?? [];
+  if (aliases.every((alias) => hit.includes(alias))) {
+    return tool;
+  }
+  // `narrowTo` 的契约是「返回同一种工具」；泛型这里只认得出最小形状，故收回到 T。
+  return tool.narrowTo(hit) as T;
 }
 
 /** 白名单能点到的最小形状：真名，加上可选的一组别名。 */
 export interface WhitelistAddressable {
   readonly name: string;
   readonly whitelistAliases?: readonly string[] | undefined;
+  /** 只点到一部分别名时的收窄口子，契约见 `Tool.narrowTo`。 */
+  narrowTo?(aliases: readonly string[]): WhitelistAddressable;
 }
 
 /**

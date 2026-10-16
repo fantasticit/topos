@@ -33,6 +33,38 @@ function fixtureTool(name: string, execute: Tool['execute']): Tool {
 }
 
 describe('插件 contribution generation 调用期守卫', () => {
+  it('收窄出来的工具同样受世代守卫与所有者盖章，不绕过包装', async () => {
+    const registry = createPluginContributionRegistry();
+    let executed = 0;
+    const narrowable = (aliases: readonly string[]): Tool => ({
+      ...fixtureTool('gateway', async () => {
+        executed += 1;
+        return { ok: true } as never;
+      }),
+      whitelistAliases: aliases,
+      narrowTo: (hit) => narrowable(hit),
+    });
+    registry.register(
+      PLUGIN,
+      'tool',
+      'gateway',
+      toolExtensionContribution(() => [narrowable(['alpha', 'beta'])]),
+    );
+    const snapshot = capturePluginContributionGenerationSnapshot(registry, new Set([PLUGIN.id]));
+    const tool = materializeAgentContributions(snapshot.registry).toolExtensions[0]?.(
+      {} as never,
+    )[0];
+    const narrowed = tool?.narrowTo?.(['alpha']);
+
+    expect(narrowed?.whitelistAliases).toEqual(['alpha']);
+    expect(narrowed?.owner).toBe(PLUGIN.id);
+    await registry.drain(PLUGIN);
+    await expect(narrowed?.execute({}, {} as never)).rejects.toMatchObject({
+      code: 'PLUGIN_CONTRIBUTION_GENERATION_DRIFT',
+    });
+    expect(executed).toBe(0);
+  });
+
   it('drain 不翻转已开始工具的成功结果，但拒绝下一次旧 generation 调用', async () => {
     const registry = createPluginContributionRegistry();
     const entered = deferred();

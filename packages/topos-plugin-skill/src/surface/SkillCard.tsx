@@ -49,7 +49,7 @@ export function menuItemsOf(item: SkillSurfaceItem): NonNullable<MenuProps['item
     ...(item.removable === true
       ? [
           { type: 'divider' as const },
-          { key: 'delete', danger: true, icon: <Trash size={14} />, label: '删除…' },
+          { key: 'delete', danger: true, icon: <Trash size={14} />, label: '删除' },
         ]
       : []),
   ];

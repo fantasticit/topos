@@ -26,7 +26,7 @@ export function SkillDetail(props: {
         <div className="skill-detail-footer">
           {item?.removable === true ? (
             <Button danger className="skill-detail-remove" onClick={props.onRemove}>
-              删除…
+              删除
             </Button>
           ) : null}
           {enabled ? <Button onClick={props.onToggle}>停用</Button> : null}

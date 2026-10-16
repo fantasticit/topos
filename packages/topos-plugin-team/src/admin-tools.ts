@@ -273,6 +273,25 @@ function createTool(options: TeamAdminToolsOptions): Tool {
           'name / description / charter / leader 都必须是非空字符串，members 至少一个且每人要有 name 与 expert。',
         );
       }
+      /*
+       * **同名的不许覆盖**，与 `expert_create` 同一条裁决：覆盖得了一个已登记的团队，就等于
+       * 能悄悄换掉它的成员表与团章，而召集它的人看到的名字一个字都没变。改一个已有的团队
+       * 是用户在工作区里改那份配置，是一次人看得见的修改。
+       */
+      /*
+       * 大小写不敏感：大小写不敏感的文件系统上 `Brief` 与 `brief` 落到同一份配置，按字节比较
+       * 的查重在那里等于没查。
+       */
+      const existing = (await options.source.list()).find(
+        (one) => one.toLowerCase() === name.toLowerCase(),
+      );
+      if (existing !== undefined) {
+        return toolFailure(
+          'invalid-input',
+          `已经有一个叫 ${existing} 的团队了。要用它就直接调 team_start；要一个不一样的就换个名字，` +
+            '要改它的阵容请用户去改工作区里那份团队配置。',
+        );
+      }
       const skills = stringsOf(input, 'skills');
       const workflows = stringsOf(input, 'workflows');
       const config: TeamConfig = {
@@ -360,7 +379,8 @@ function createExpertTool(options: TeamAdminToolsOptions): Tool {
       if ((await options.experts.load(config.name)) !== null) {
         return toolFailure(
           'invalid-input',
-          `已经有一个叫 ${config.name} 的专家了。要用它就直接写进成员表；要一个不一样的就换个名字。`,
+          `已经有一个叫 ${config.name} 的专家了。要用它就直接写进成员表；要一个不一样的就换个名字，` +
+            '要改它请用户去改工作区里那份专家配置。',
         );
       }
       let text: string;

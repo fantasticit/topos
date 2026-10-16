@@ -1,4 +1,4 @@
-import type { Tool, ToolContext, ToolInputSchema, ToolResult } from '@topos/core';
+import type { Tool, ToolInputSchema, ToolResult } from '@topos/core';
 import { toolFailure } from '@topos/core/extension';
 
 import type { McpRedactor } from './redaction.js';
@@ -29,6 +29,11 @@ export interface McpGatewayOptions {
   readonly server: McpServerConfig;
   readonly redactor: McpRedactor;
   readonly members: readonly McpGatewayMember[];
+  /**
+   * 每造出一件收窄后的入口就告诉调用方一声。运行时按工具对象登记归属（审批档位、
+   * 服务器、是不是入口），收窄出来的是新对象，不登记的话审批边界认不出它。
+   */
+  readonly onNarrowed?: ((gateway: Tool) => void) | undefined;
 }
 
 export function mcpGatewayToolName(serverId: string): string {
@@ -80,42 +85,71 @@ export function mcpGatewayTool(options: McpGatewayOptions): Tool {
     },
     description: redactor.text(descriptionOf(server.name, names)),
     inputSchema: GATEWAY_INPUT_SCHEMA,
-    // 专家白名单里写的是各件工具的名字（`mcp__<id>__<tool>`）；点到任何一件即放行入口。
+    // 专家白名单里写的是各件工具的名字（`mcp__<id>__<tool>`）；只点到其中几件时，
+    // 白名单解析经 `narrowTo` 拿到只承载那几件的入口：索引、describe、call、审批目标同收窄。
     whitelistAliases: members.map((member) => member.tool.name),
+    narrowTo: (aliases) => narrowedGateway(options, aliases),
     security: {
       effect: 'external',
+      // describe 只读连接时已取回的说明与入参，不碰服务器；eager 形态下这些文字本来就在
+      // 工具表里。按只读审批，否则卡上的「始终允许」会落成整台服务器的放行。
+      effectOf: (input) => (isMcpGatewayDescribe(input) ? 'read' : undefined),
       target: (input) => {
         const tool = recordOf(input)?.tool;
         const member = memberOf(tool);
         if (member !== undefined) {
           return mcpApprovalMatcher(server, member.tool.name);
         }
-        // 点到不存在的名字也按那个名字落目标：用户若为这次必然失败的调用选「始终允许」，
-        // 留下的是一条匹配不上任何真实调用的规则，而不是整台服务器的放行。
+        // 不是成员：describe 与缺 tool 的 call 落到服务器级，成员表外的名字落到那个名字。
+        // 后者若是被收窄裁掉的那件，目标就是那件真实工具——所以成员表外与缺 tool 的 call
+        // 必须由 `precheck` 拦在审批之前；describe 按只读审批（`effectOf`），不因副作用出卡。
         return typeof tool === 'string'
           ? mcpApprovalMatcher(server, exposedToolName(server.id, tool))
           : mcpApprovalMatcher(server);
       },
     },
+    // 成员表外（被收窄裁掉的、根本不存在的）与缺 tool 的 call 必然失败，不进审批：
+    // 否则审批卡上是一个不会发生的操作，用户在卡上选的「始终允许」却会落成真规则。
+    precheck: (input) => rejectionOf(recordOf(input) ?? {}, byName, memberOf, names),
     async execute(input, context): Promise<ToolResult> {
-      const value = recordOf(input);
-      if (value?.action === 'describe') {
-        return describe(value.tools, byName, names);
+      const value = recordOf(input) ?? {};
+      const rejected = rejectionOf(value, byName, memberOf, names);
+      if (rejected !== undefined) {
+        return rejected;
       }
-      if (value?.action === 'call') {
-        return call(value, memberOf, names, context);
-      }
-      return toolFailure(
-        'invalid-input',
-        `action 必须是 describe 或 call。可用工具：${listOf(names)}`,
-      );
+      return value.action === 'describe'
+        ? describe(value.tools as readonly string[], byName)
+        : (memberOf(value.tool) as McpGatewayMember).tool.execute(value.arguments ?? {}, context);
     },
   };
 }
 
+/** 入参必然失败时给出那条失败；能执行时返回 `undefined`。`precheck` 与 `execute` 共用。 */
+function rejectionOf(
+  value: Record<string, unknown>,
+  byName: ReadonlyMap<string, McpGatewayMember>,
+  memberOf: (raw: unknown) => McpGatewayMember | undefined,
+  names: readonly string[],
+): ToolResult | undefined {
+  if (value.action === 'describe') {
+    return describeRejection(value.tools, byName, names);
+  }
+  if (value.action === 'call') {
+    return callRejection(value, memberOf, names);
+  }
+  return toolFailure('invalid-input', `action 必须是 describe 或 call。可用工具：${listOf(names)}`);
+}
+
+function narrowedGateway(options: McpGatewayOptions, aliases: readonly string[]): Tool {
+  const kept = options.members.filter((member) => aliases.includes(member.tool.name));
+  const gateway = mcpGatewayTool({ ...options, members: kept });
+  options.onNarrowed?.(gateway);
+  return gateway;
+}
+
 function descriptionOf(serverName: string, names: readonly string[]): string {
   const index = names.join('\n');
-  return `[MCP：${serverName}] 这台服务器有 ${String(names.length)} 件工具，一行一个名字。要用某件：先 action=describe 取它的说明与入参，再 action=call 调用。\n${index}`;
+  return `[MCP：${serverName}] 这台服务器上可用的工具有 ${String(names.length)} 件，一行一个名字。要用某件：先 action=describe 取它的说明与入参，再 action=call 调用。\n${index}`;
 }
 
 /** 真名（`mcp__<id>__<tool>`）与服务器给的名字都认；两者撞上时真名那件先登记。 */
@@ -134,25 +168,30 @@ function membersByName(
   return byName;
 }
 
-function describe(
+function describeRejection(
   raw: unknown,
   byName: ReadonlyMap<string, McpGatewayMember>,
   names: readonly string[],
-): ToolResult {
+): ToolResult | undefined {
   if (!Array.isArray(raw) || raw.length === 0 || !raw.every((item) => typeof item === 'string')) {
     return toolFailure(
       'invalid-input',
       `describe 需要 tools：要查看的工具名数组，至少一项。可用工具：${listOf(names)}`,
     );
   }
-  const requested = raw as readonly string[];
-  const unknown = requested.filter((name) => !byName.has(name));
-  if (unknown.length > 0) {
-    return toolFailure(
-      'invalid-input',
-      `没有名为 ${listOf(unknown)} 的工具。可用工具：${listOf(names)}`,
-    );
-  }
+  const unknown = (raw as readonly string[]).filter((name) => !byName.has(name));
+  return unknown.length === 0
+    ? undefined
+    : toolFailure(
+        'invalid-input',
+        `没有名为 ${listOf(unknown)} 的工具。可用工具：${listOf(names)}`,
+      );
+}
+
+function describe(
+  requested: readonly string[],
+  byName: ReadonlyMap<string, McpGatewayMember>,
+): ToolResult {
   const picked = [...new Set(requested.map((name) => byName.get(name) as McpGatewayMember))];
   return { ok: true, output: picked.map(describeMember).join('\n\n') };
 }
@@ -165,12 +204,11 @@ function describeMember(member: McpGatewayMember): string {
   ].join('\n');
 }
 
-async function call(
+function callRejection(
   value: Record<string, unknown>,
   memberOf: (raw: unknown) => McpGatewayMember | undefined,
   names: readonly string[],
-  context: ToolContext,
-): Promise<ToolResult> {
+): ToolResult | undefined {
   const member = memberOf(value.tool);
   if (member === undefined) {
     return toolFailure(
@@ -180,14 +218,12 @@ async function call(
         : `call 需要 tool：要调用的工具名。可用工具：${listOf(names)}`,
     );
   }
-  const args = value.arguments ?? {};
-  if (recordOf(args) === undefined) {
-    return toolFailure(
-      'invalid-input',
-      `arguments 必须是对象。先用 action=describe 查看 ${member.displayName} 的入参。`,
-    );
-  }
-  return member.tool.execute(args, context);
+  return recordOf(value.arguments ?? {}) === undefined
+    ? toolFailure(
+        'invalid-input',
+        `arguments 必须是对象。先用 action=describe 查看 ${member.displayName} 的入参。`,
+      )
+    : undefined;
 }
 
 function listOf(names: readonly string[]): string {

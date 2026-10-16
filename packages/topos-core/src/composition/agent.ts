@@ -47,6 +47,7 @@ import type { InvariantOptions } from '../session/index.js';
 import type { ModelVisibleEvent } from '../session/index.js';
 
 import { installAgentExtensions, type AgentExtension } from './agent-extensions.js';
+import type { DerivedRunProjector } from './derived-run.js';
 import { attachRunInterceptors, type RunInterceptor } from './interceptors.js';
 import { modelClientOf } from './model-client.js';
 import { assertActive } from './lifecycle.js';
@@ -183,6 +184,14 @@ export interface AgentConfig extends ToolSuiteConfig {
    * 靠"别继承"来关一块能力是第二处判定，而两处判定必然漂移。
    */
   readonly agentExtensions?: readonly AgentExtension[] | undefined;
+  /**
+   * **派生运行的投影器**（`composition/derived-run.ts`）。
+   *
+   * 由插件在运行附件里挂上，随 `...base` 传给派生运行；派生方经 `projectDerivedRunConfig`
+   * 依次调用，让每块能力在「被派生」时裁掉自己不该被继承的配置键与提示词标志。
+   * 只许收窄，越界即抛。主运行自己不经过它。
+   */
+  readonly derivedRunProjectors?: readonly DerivedRunProjector[] | undefined;
   /** 由统一插件目录按本次 AgentConfig 显式递入的运行拦截器。 */
   readonly runInterceptors?: readonly RunInterceptor[] | undefined;
   /** 已启用扩展声明的专家可选工具；只会追加本轮实际存在的工具。 */

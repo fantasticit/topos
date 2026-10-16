@@ -5,6 +5,7 @@ import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
+import { useColorScheme } from '@topos/ui/shared/theme/use-scheme.js';
 
 import { TrajectoryPane } from './ui/TrajectoryPane.js';
 import { CodePreview } from './ui/code-preview.js';
@@ -103,6 +104,20 @@ function TrajectorySurfaceApp(props: {
   );
 }
 
+/** 配色跟随应用当前明暗（订阅 `data-scheme`），页面打开期间切换主题也会即时跟上。 */
+function ThemedTrajectory(props: {
+  readonly client: PluginSurfaceClient;
+  readonly initial: ConversationContext;
+  readonly typeSize: number | undefined;
+}) {
+  const scheme = useColorScheme();
+  return (
+    <ConfigProvider locale={zhCN} theme={antdTheme(scheme, props.typeSize)}>
+      <TrajectorySurfaceApp client={props.client} initial={props.initial} />
+    </ConfigProvider>
+  );
+}
+
 async function renderTrajectory(
   root: Root,
   client: PluginSurfaceClient,
@@ -121,12 +136,11 @@ async function renderTrajectory(
     paintAppearance(resolvedAppearance);
   }
   root.render(
-    <ConfigProvider
-      locale={zhCN}
-      theme={antdTheme(resolvedAppearance.scheme, resolvedAppearance.typeSize)}
-    >
-      <TrajectorySurfaceApp client={client} initial={conversation} />
-    </ConfigProvider>,
+    <ThemedTrajectory
+      client={client}
+      initial={conversation}
+      typeSize={resolvedAppearance.typeSize}
+    />,
   );
 }
 
