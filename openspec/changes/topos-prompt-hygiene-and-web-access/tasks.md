@@ -45,7 +45,7 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 ## 3. 工具描述与回执（依赖 1）
 
-- [x] 3.1 core（审批 `reason` 的 `modelText` / `userText` 拆字段**没做**：要动 `Verdict` 类型与宿主消费面，另起；其余全部落地）：`request.ts` 前缀；`pipeline.ts:220`；`fs-read.ts` runtime 描述；
+- [x] 3.1 core（审批 `reason` 拆字段见下方「3.1 补记」）：`request.ts` 前缀；`pipeline.ts:220`；`fs-read.ts` runtime 描述；
       `fs-write` / `fs-edit` / `fs-scope` 的 `scope` 按可写根有无进 schema；`bash.ts`
       PowerShell 描述压缩与「不存在」改「不是 PowerShell 命令」；`guard.ts` /
       `runtime-access.ts` 拒绝文本只留事实；审批 `reason` 拆 `modelText` / `userText`；
@@ -66,6 +66,31 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
       不产 attachments），因此发文件给对方只有发往 `current` 目标这一条路，描述里删掉了
       `artifact_publish` 那句；「桌面端确认」改「用户确认」（命令行也装）- `weixin` 附件失败：`InboundMessage` 新增 `systemNote`，正文留空、物化时另起一段 - `budget.ts` 的码仍是 `invalid-input`（见该函数注释：码表里没有「没执行、与参数无关、
       等一等再来」且不计预算、不终止的码）；文字已改 - desktop-pet 整包已删（`2fbf60a88`），无事可做；`plugin-mcp/result.ts` 无需改动
+
+### 3.1 补记：独立评审后续项（`fix/core-followups`）
+
+- **审批文字拆两份**：`Verdict` / `ApprovalOutcome` 新增 `modelText`（进工具结果：「本次操作未执行：
+  <原因>。重试无效，请<下一步>」）与 `userText`（进安全审计记录，面向用户的措辞）。**`reason` 保留**、
+  标 `@deprecated`、恒等于 `modelText`——`ApprovalOutcome` 不在协议帧里（会话事件
+  `approval.resolved` 与审计条目都不带它），但它是 `@topos/core` 的公开类型、插件在用
+  （`exportArtifact`），删字段或改含义都是破坏性变更。`userText` 的落点是审计条目
+  `approval.resolved` 的 `actionSummary`（`<工具>：<userText>`），界面「安全中心」的列表与详情
+  只换了这一格的内容来源，布局不动；会话事件不加字段（协议不动）。应答方附的 `reason`
+  原样进 `userText`，模型那份在固定句后带「应答说明」。
+- **只读回执**：`READ_ONLY_ADVICE` 删除，回执压成一句「本次运行是只读的（沙箱模式 X），
+  <事实>；要改文件，请告知用户把本次运行改为可写模式。」；「换路径 / 换写法无效、别再重试」只留在
+  41 节，41 节删掉与回执重复的那句下一步。41 节与 `guardWriteMode` 同一个谓词（`allowsWrite`），
+  回执不必自带规则。用例：`read-only-prompt.test.ts`「只读回执不复述 41 节」（一句话 + 无分句命中 41 节）。
+- **截断附注唯一来源是 `spillNoteOf`**：core 的 `TRUNCATION_MARKER` 改为只说事实「……[内容已截断]」
+  （不点 `locator`、不点工具名——core 没有回读工具）；`spillText` 加 `marker: false`，core 另导出
+  `truncatedHeadOf`，上下文插件两条路（落盘成功 / 失败）都只贴自己的附注，`SPILL_FAILED_NOTE` 自带
+  「输出已截断」。不装上下文插件时唯一的调用方是作业输出（`plugin-work/job.ts`），它照旧拿带标记的预览。
+- **内部词词表**：各包测试经 `createRequire(...)('eslint-plugin-topos/internal-jargon-patterns.cjs')`
+  取事实源，包特有的词写成「事实源 + 本包追加」的显式并集（共 16 个文件，含 host 人格节、
+  assistant-channels 外发工具、host 子进程回执三处小表）。⊆ 关系由构造保证，不另写一致性用例。
+- **只读交付用例**：`plugin-artifact/test/artifact-read-only.test.ts` 真跑一次只读运行，可写根取本包
+  run contribution 声明的落点经 `ensureDerivedWritableRootsByMode` 建出（即派生运行拿到的那一份）。
+  主运行没有这份落点，见「已知口子」。
 
 ## 4. MCP 按需加载（`@topos/plugin-mcp`；design §2.3 网关形态）
 
@@ -157,12 +182,25 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 ## 已知口子
 
-- **独立评审留下的后续项**（2026-10-15）：各包的内部词词表是同一张表的多份拷贝且内容不完全一致
-  （唯一事实源 `tools/eslint-plugin-topos/internal-jargon-patterns.cjs` 只被矩阵用例引用），应加一条
-  「各包词表 ⊆ 事实源」的一致性用例；`guard.ts` 的 `READ_ONLY_ADVICE` 与 41 节、`store/spill.ts` 的
-  `TRUNCATION_MARKER` 与 `spillNoteOf` 仍各说一遍；子运行压掉 `plugin.topos_plugin_subagent` 后配置
+- **独立评审留下的后续项**（2026-10-15）：子运行压掉 `plugin.topos_plugin_subagent` 后配置
   口袋里仍留着 `SUBAGENT_CONFIG_KEY`（白名单含 `subagent_*` 的专家会有工具无说明）；
-  「只读运行下 `artifact_publish` 成功」没有用例钉；`team-dispatch-prompt.test.ts` 仍有几处文案断言。
+  `team-dispatch-prompt.test.ts` 仍有几处文案断言。其余四项（词表多份拷贝、只读回执与 41 节、
+  两层截断附注、只读交付无用例）已在 `fix/core-followups` 处理，裁决见「3.1 补记」。
+- **只读主运行没有交付落点**（`fix/core-followups` 补用例时撞出）：交付落点
+  （`artifactRunContribution` 的 `delegatedWritableRootDirnames`）只经
+  `delegatedWritableRootsByMode` 交给**派生运行**；主运行的 `extraWritableRoots` 只有
+  `defaultWritableRootsFor`（非 Windows 是整个主目录，Windows 为空），无人值守时
+  `narrowPolicyForUnattended` 又把主目录收掉。于是 **Windows 上的只读主运行、以及无人值守的只读
+  主运行（自动化缺省就是只读）里 `artifact_publish` 回 `path-outside-workspace`**，62 节「不受只读
+  运行的写入限制」与 58 节「缺省只读模式下可写入的只有产物」在这两格不成立。修法方向：两个组合根
+  给主运行的 `extraWritableRoots` 并上 `derivedWritableRoots.readOnly`、同时填
+  `workspaceConstrainedWritableRoots`（收窄会保留它们）；`materializePluginRunPlatformNeeds` 的
+  `required` 只看派生运行，主运行要无条件算落点。涉及两个组合根与安全边界，另起 change。
+- **只读运行的 shell 能写整个主目录**（同上撞出，未修）：`writableRootsFor` 对 `read-only` 只是
+  `byMode` 为空，`extraWritableRoots` 照加；两个组合根给主运行的额外根是整个主目录（非 Windows），
+  工作区通常在主目录里——于是交互档只读运行里，沙箱放行 shell 写工作区，只有 `Write` / `Edit`
+  被 `guardWriteMode` 拦。41 节「shell 里的重定向……同样写不进去」在这一格不成立。要么只读档不并
+  主目录，要么 41 节改口；属安全边界裁决，另起 change。
 - **团长派出的子代理子运行会继承团队标志与团队配置键**（`child.ts` 的 `...base` 带着
   `teamLeader` 与 `TEAM_CONFIG_KEY`），于是 68 节会渲染给一个不是团长的子运行。子代理包不能
   依赖团队包（依赖方向是 team → subagent），要修得在团队侧把派生运行的标志压掉，或在 core
