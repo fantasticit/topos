@@ -18,6 +18,7 @@ import type {
   SandboxExecutionPolicy,
   SandboxMode,
   SandboxModeSource,
+  WritableRootsByMode,
 } from '../exec/index.js';
 import { isConfinedMode, isSandboxError, resolveSandboxPolicy } from '../exec/index.js';
 import { whitelistToolNamesOf } from '../expert/resolve.js';
@@ -143,6 +144,11 @@ export interface ToolSuiteConfig {
   readonly workspaceConstrainedWritableRoots?: readonly string[] | undefined;
   /** owner 落点创建时冻结的 canonical 工作区身份。 */
   readonly workspaceConstrainedRootIdentity?: string | undefined;
+  /**
+   * 按沙箱档位分好的额外可写根；本层在解析出最终模式之后选档。主运行走这一格，
+   * 与上面三格互斥（同时给构造期抛）。
+   */
+  readonly extraWritableRootsByMode?: WritableRootsByMode | undefined;
   /**
    * 数据根（`.topos`）里**开放给模型写**的那几个目录，如桌面宿主的主题目录。
    *
@@ -440,6 +446,9 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
     ...(config.workspaceConstrainedRootIdentity === undefined
       ? {}
       : { workspaceConstrainedRootIdentity: config.workspaceConstrainedRootIdentity }),
+    ...(config.extraWritableRootsByMode === undefined
+      ? {}
+      : { extraWritableRootsByMode: config.extraWritableRootsByMode }),
     /*
      * **禁区由本层自己算，不问宿主要**（`runtimeCriticalPaths`）。
      *

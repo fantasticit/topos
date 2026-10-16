@@ -45,6 +45,7 @@ export type {
   ResolveSandboxPolicyInput,
   ResolvedSandboxPolicy,
   SandboxModeSource,
+  WritableRootsByMode,
 } from './policy.js';
 export { SANDBOX_MODE_SOURCES, isUnrestricted, resolveSandboxPolicy } from './policy.js';
 

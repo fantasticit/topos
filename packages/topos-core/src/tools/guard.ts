@@ -8,6 +8,7 @@ import path from 'node:path';
 
 import type {
   ConfinedArgv,
+  ConfinedSandboxMode,
   SandboxEnforcement,
   SandboxExecutionPolicy,
   SandboxMode,
@@ -451,10 +452,21 @@ export function guardWritePath(context: ToolContext, requested: unknown): PathGu
     result: toolFailure(
       'path-outside-workspace',
       `路径 ${requested} 解析后不在本次运行的可写范围内（沙箱模式 ${context.policy.mode}），已拒绝。` +
-        `${where}要写别处，请让用户把沙箱模式改为完全访问。`,
+        `${where}${WRITE_REMEDY_BY_MODE[context.policy.mode]}`,
     ),
   };
 }
+
+/**
+ * 越界写入回执的最后一句：**下一步跟着档位走**。
+ *
+ * 只读档的下一步是可写模式：无人值守的只读运行没有人能把它改成完全访问，交互下也不该
+ * 一步跳过可写档。抽成常量是为了让用例守得住「这一档给的是哪一句」，而不是守措辞。
+ */
+export const WRITE_REMEDY_BY_MODE: Readonly<Record<ConfinedSandboxMode, string>> = {
+  'read-only': '要写其他位置，请让用户把本次运行改为可写模式。',
+  'workspace-write': '要写别处，请让用户把沙箱模式改为完全访问。',
+};
 
 /**
  * 校验一份**只读根**清单，不合法当场抛（构造期错误，不是一次调用的失败）。
