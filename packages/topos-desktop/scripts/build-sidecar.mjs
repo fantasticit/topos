@@ -326,7 +326,12 @@ function runtimeWorkspacePackages() {
     if (!pkg) {
       throw new Error(`缺少运行时工作区包：${name}`);
     }
-    selected.set(name, Object.freeze({ name, dir: pkg.dir }));
+    // 宿主自己是 sidecar 的根（落点为空串），其余包落在 node_modules 下；该约定由组合根声明，
+    // 不写进 plugin-runtime 的暂存算法。
+    selected.set(
+      name,
+      Object.freeze({ name, dir: pkg.dir, ...(name === '@topos/host' ? { consumer: '' } : {}) }),
+    );
     for (const [dependency, range] of Object.entries(pkg.dependencies)) {
       if (String(range).startsWith('workspace:')) {
         visit(dependency);

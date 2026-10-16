@@ -882,6 +882,16 @@ describe('铺包清单覆盖宿主的全部 workspace 依赖', () => {
       .map(([name]) => name);
   }
 
+  it('宿主自己是 sidecar 的根（落点为空串），其余包都不声明落点而走 node_modules', () => {
+    const consumers = new Map<string, string | undefined>(
+      SIDECAR_PACKAGES.map((one) => [one.name, (one as { consumer?: string }).consumer]),
+    );
+    expect(consumers.get('@topos/host')).toBe('');
+    expect([...consumers].filter(([name, c]) => name !== '@topos/host' && c !== undefined)).toEqual(
+      [],
+    );
+  });
+
   it('`topos-host` 的 dependencies 里每一个 workspace 包都在 SIDECAR_PACKAGES 里', () => {
     const workspaceDeps = workspaceDepsOf('topos-host');
     const staged = new Set<string>(SIDECAR_PACKAGES.map((one) => one.name));

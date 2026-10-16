@@ -428,9 +428,7 @@ function consumerOf(workspacePackage: RuntimeDependencyWorkspacePackage): string
   if (workspacePackage.consumer !== undefined) {
     return workspacePackage.consumer;
   }
-  return workspacePackage.name === '@topos/host'
-    ? ''
-    : path.join('node_modules', ...workspacePackage.name.split('/'));
+  return path.join('node_modules', ...workspacePackage.name.split('/'));
 }
 
 export async function stageRuntimeDependencies(
