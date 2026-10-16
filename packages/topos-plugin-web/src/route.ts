@@ -3,13 +3,23 @@
  *
  * ## 代理
  *
- * 代理地址来自插件配置、环境变量或系统设置（优先级见 `config.ts`）。配了代理、且主机名不在
- * 例外表里时走代理，**由代理连接目标**。走代理前仍在本机解析一次：解析到内网地址即拒，
- * fake-ip 段与解析失败交给代理——开着
- * fake-ip 的机器上，这是唯一能抓到外网的路。
+ * 代理地址来自插件配置、环境变量或系统设置（优先级见 `config.ts`），用 undici 的 `ProxyAgent`，
+ * 例外表（`NO_PROXY` 一类）由本文件自己判。配了代理、且主机名不在例外表里时走代理。
+ * 走代理前仍在本机解析一次：
  *
- * 主机名本身是 IP 字面量时先判它：内网字面量一律拒，不交给代理（代理替你去连
- * `http://10.0.0.1` 与直连一样是内网访问）。
+ *  - 任一地址非公网即拒（代理替你去连内网与直连一样是内网访问）；
+ *  - 全是公网地址：让代理 CONNECT 到第一个已校验的 IP，Host 头与 TLS SNI 仍用原主机名；
+ *  - fake-ip 段或解析失败：把主机名交给代理，由代理解析——开着 fake-ip 的机器上，这是唯一能
+ *    抓到外网的路。
+ *
+ * 主机名本身是 IP 字面量时先判它：内网字面量一律拒；`localhost` / `*.localhost` 一律拒。
+ *
+ * ### 代理路径的残余风险（只能靠代理自身的规则兜）
+ *
+ *  - fake-ip 环境下本机解析形同虚设：任何域名都解析到 198.18.0.0/15，于是一个指向内网（或代理
+ *    所在机器 127.0.0.1）的域名照样经代理被连上；
+ *  - 本机解析失败即放行：对本机与对代理分别作答的 DNS（或只有代理解析得出的内网名）可以利用它；
+ *  - 交给代理解析时，本机与代理两次解析之间可以换答案（DNS 重绑定），本机的校验管不到代理那一次。
  *
  * ## 直连：解析一次，连接固定到这次的结果
  *
@@ -131,6 +141,11 @@ export function pinnedLookup(addresses: readonly ResolvedAddress[]) {
 export interface Route {
   readonly kind: 'proxy' | 'direct';
   readonly dispatcher: Dispatcher;
+  /**
+   * 经代理时让代理连这个已校验的地址（CONNECT 到 IP），而不是把主机名交给代理再解析一次。
+   * 请求地址换成这个 IP，Host 头与 TLS SNI 仍用原主机名。缺席即由代理解析（fake-ip、本机解析失败）。
+   */
+  readonly connectTo?: ResolvedAddress | undefined;
 }
 
 export interface RouteOptions {
@@ -163,10 +178,12 @@ export async function routeFor(url: URL, options: RouteOptions): Promise<Route> 
   }
   const proxy = proxyFor(url, options.proxy);
   if (proxy !== undefined) {
-    if (!literal) {
-      await assertProxyTargetPublic(hostname, options);
-    }
-    return { kind: 'proxy', dispatcher: new ProxyAgent(proxy) };
+    const connectTo = literal ? undefined : await proxyConnectTarget(hostname, options);
+    return {
+      kind: 'proxy',
+      dispatcher: new ProxyAgent({ uri: proxy, requestTls: { servername: hostname } }),
+      ...(connectTo === undefined ? {} : { connectTo }),
+    };
   }
   const addresses = literal ? [literalAddress(hostname)] : await resolveHost(hostname, options);
   assertDialable(
@@ -182,22 +199,30 @@ export async function routeFor(url: URL, options: RouteOptions): Promise<Route> 
 
 /**
  * 走代理前也在本机解析一次：解析到内网地址的主机名不交给代理（代理替你去连内网与直连一样
- * 是内网访问）。fake-ip 段放行——那正是要靠代理的情形；解析失败也放行，由代理去解析。
+ * 是内网访问）。全部是公网地址时返回第一个，让代理连这个 IP；fake-ip 段与解析失败返回
+ * `undefined`，由代理去解析——那正是要靠代理的情形。
  */
-async function assertProxyTargetPublic(hostname: string, options: RouteOptions): Promise<void> {
+async function proxyConnectTarget(
+  hostname: string,
+  options: RouteOptions,
+): Promise<ResolvedAddress | undefined> {
   let addresses: readonly ResolvedAddress[];
   try {
     addresses = await options.lookup(hostname);
   } catch {
-    return;
+    return undefined;
   }
-  if (addresses.length > 0) {
-    assertDialable(
-      hostname,
-      addresses.map((one) => one.address),
-      { ...options, allowFakeIp: true },
-    );
+  if (addresses.length === 0) {
+    return undefined;
   }
+  assertDialable(
+    hostname,
+    addresses.map((one) => one.address),
+    { ...options, allowFakeIp: true },
+  );
+  const classify = options.classify ?? classifyAddress;
+  const allPublic = addresses.every((one) => classify(one.address, false) === 'public');
+  return allPublic ? addresses[0] : undefined;
 }
 
 async function resolveHost(

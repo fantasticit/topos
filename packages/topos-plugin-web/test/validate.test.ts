@@ -71,6 +71,9 @@ describe('地址判定', () => {
     expect(classifyAddress('64:ff9b:1:808:8:800::', false)).toBe('public');
     // 若按末 32 位去取，这个地址得到 0.0.0.0（被拒）——所以上一条的「放行」区分得开两种取法。
     expect(classifyAddress('64:ff9b:1:c0a8:1:100::', false)).toBe('blocked');
+    // 192.0.1.1 → 64:ff9b:1:c000:1:100::。按 /48 位置取得公网地址；把取值位置挪一个字节
+    // （例如取 6–9 字节得 192.0.0.1，保留段）或取末 32 位（0.0.0.0）都会判成被拒。
+    expect(classifyAddress('64:ff9b:1:c000:1:100::', false)).toBe('public');
   });
 
   it('fake-ip 网段单独一档，开关只放行这一段', () => {

@@ -195,6 +195,42 @@ describe('经代理抓取', () => {
     expect(lookups).toEqual(['far.test']);
   });
 
+  it('本机解析成功且全是公网：代理连已校验的 IP，Host 头仍是原主机名', async () => {
+    const origin = await startServer((_request, response) => {
+      response.setHeader('content-type', 'text/plain');
+      response.end('经代理连 IP');
+    });
+    const proxy = await startProxy(origin.port);
+    servers.push(origin, proxy);
+
+    const page = await fetchPage('http://far.test/page', new AbortController().signal, {
+      proxy: proxySettingsOf({ HTTP_PROXY: `http://127.0.0.1:${String(proxy.port)}` }),
+      lookup: async () => [{ address: '127.0.0.1', family: 4 }],
+      // 用例要连本机服务器：把 127.0.0.1 当公网，其余照产线判定。
+      classify: (address) => (address === '127.0.0.1' ? 'public' : 'blocked'),
+      allowFakeIp: false,
+    });
+
+    expect(page.text).toBe('经代理连 IP');
+    expect(proxy.targets).toHaveLength(1);
+    expect(proxy.targets[0]).toMatch(/127\.0\.0\.1/u);
+    expect(proxy.targets[0]).not.toMatch(/far\.test/u);
+    expect(origin.requests[0]?.headers.host).toBe('far.test');
+  });
+
+  it('fake-ip 或解析失败时不钉地址，由代理解析', async () => {
+    const settings = proxySettingsOf({ HTTPS_PROXY: 'http://127.0.0.1:7890' });
+    const pinned = await routeFor(new URL('https://far.test/'), routeOptions({ proxy: settings }));
+    const fakeIp = await routeFor(
+      new URL('https://far.test/'),
+      routeOptions({ proxy: settings, lookup: async () => [{ address: '198.18.0.9', family: 4 }] }),
+    );
+    await Promise.all([pinned, fakeIp].map((route) => route.dispatcher.close()));
+
+    expect(pinned.connectTo).toEqual({ address: '8.8.8.8', family: 4 });
+    expect(fakeIp.connectTo).toBeUndefined();
+  });
+
   it('NO_PROXY 命中的主机不走代理，回到直连那条路（要解析、要过公网校验）', async () => {
     const lookups: string[] = [];
 

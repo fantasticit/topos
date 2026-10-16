@@ -1,13 +1,23 @@
+import { Worker } from 'node:worker_threads';
+
 import { describe, expect, it } from 'vitest';
 
 import {
   CONVERT_TIMEOUT_HTML,
   htmlDepth,
   htmlToMarkdown,
+  MAX_CONCURRENT_CONVERSIONS,
+  MAX_CONVERT_CHARS,
   MAX_HTML_DEPTH,
   UNCONVERTIBLE_HTML,
+  type WorkerFactory,
 } from '@/convert';
 import { convertHtml, domDepth } from '@/convert-core';
+
+/** 只看正文。 */
+async function md(html: string, options?: Parameters<typeof htmlToMarkdown>[1]): Promise<string> {
+  return (await htmlToMarkdown(html, options)).text;
+}
 
 describe('深度检查', () => {
   it('超过 512 层不转换，交回固定的一句', async () => {
@@ -15,8 +25,8 @@ describe('深度检查', () => {
     const ok = `${'<div>'.repeat(MAX_HTML_DEPTH - 2)}正文${'</div>'.repeat(MAX_HTML_DEPTH - 2)}`;
 
     expect(htmlDepth(deep)).toBe(MAX_HTML_DEPTH + 1);
-    expect(await htmlToMarkdown(deep)).toBe(UNCONVERTIBLE_HTML);
-    expect(await htmlToMarkdown(ok)).toBe('正文');
+    expect(await md(deep)).toBe(UNCONVERTIBLE_HTML);
+    expect(await md(ok)).toBe('正文');
   });
 
   /*
@@ -30,8 +40,8 @@ describe('深度检查', () => {
 
     expect(htmlDepth(selfClosing)).toBeGreaterThan(MAX_HTML_DEPTH);
     expect(htmlDepth(extraClosers)).toBeGreaterThan(MAX_HTML_DEPTH);
-    expect(await htmlToMarkdown(selfClosing)).toBe(UNCONVERTIBLE_HTML);
-    expect(await htmlToMarkdown(extraClosers)).toBe(UNCONVERTIBLE_HTML);
+    expect(await md(selfClosing)).toBe(UNCONVERTIBLE_HTML);
+    expect(await md(extraClosers)).toBe(UNCONVERTIBLE_HTML);
   });
 
   it('解析后的 DOM 深度按迭代量，扫描漏掉的写法在这一道拦下', () => {
@@ -66,9 +76,7 @@ describe('不阻塞事件循环', () => {
   it('转换在 worker 里跑：调用期间事件循环照常转', async () => {
     const order: string[] = [];
     const rows = Array.from({ length: 3000 }, (_, at) => `<tr><td>${String(at)}</td></tr>`);
-    const pending = htmlToMarkdown(`<table>${rows.join('')}</table>`).then(() =>
-      order.push('done'),
-    );
+    const pending = md(`<table>${rows.join('')}</table>`).then(() => order.push('done'));
     setImmediate(() => order.push('tick'));
 
     await pending;
@@ -77,7 +85,65 @@ describe('不阻塞事件循环', () => {
   });
 
   it('超过硬超时就终止线程，交回固定的一句', async () => {
-    expect(await htmlToMarkdown('<p>正文</p>', { timeoutMs: 1 })).toBe(CONVERT_TIMEOUT_HTML);
+    expect(await md('<p>正文</p>', { timeoutMs: 1 })).toBe(CONVERT_TIMEOUT_HTML);
+  });
+});
+
+describe('资源', () => {
+  it('并发 N 个转换，同时只起 2 个线程，全部照样转完', async () => {
+    let active = 0;
+    let peak = 0;
+    let started = 0;
+    const spawn: WorkerFactory = (source, options) => {
+      started += 1;
+      active += 1;
+      peak = Math.max(peak, active);
+      const worker = new Worker(source, options);
+      worker.once('exit', () => {
+        active -= 1;
+      });
+      return worker;
+    };
+
+    const results = await Promise.all(
+      Array.from({ length: 6 }, (_, at) => md(`<p>第 ${String(at)} 页</p>`, { spawn })),
+    );
+
+    expect(results).toEqual(Array.from({ length: 6 }, (_, at) => `第 ${String(at)} 页`));
+    expect(started).toBe(6);
+    expect(peak).toBe(MAX_CONCURRENT_CONVERSIONS);
+  });
+
+  it('超大页先截到上限再转：拿到截断后的正文并标 truncated，而不是超时', async () => {
+    const section =
+      '<div><h2>段落</h2><p>一些正文 <a href="/x">链接</a> 更多文字。</p><ul><li>甲</li><li>乙</li></ul></div>';
+    const huge = section.repeat(Math.ceil((MAX_CONVERT_CHARS * 2) / section.length));
+
+    const converted = await htmlToMarkdown(huge);
+
+    expect(converted.truncated).toBe(true);
+    expect(converted.text.startsWith('## 段落')).toBe(true);
+    expect(converted.text).not.toBe(CONVERT_TIMEOUT_HTML);
+  });
+
+  it('取消即终止线程，以取消原因拒绝；之后照常可用', async () => {
+    const controller = new AbortController();
+    const reason = new Error('取消');
+    let exited = false;
+    const spawn: WorkerFactory = (source, options) => {
+      const worker = new Worker(source, options);
+      worker.once('exit', () => {
+        exited = true;
+      });
+      queueMicrotask(() => controller.abort(reason));
+      return worker;
+    };
+
+    await expect(htmlToMarkdown('<p>正文</p>', { signal: controller.signal, spawn })).rejects.toBe(
+      reason,
+    );
+    await expect.poll(() => exited).toBe(true);
+    expect(await md('<p>又能用了</p>')).toBe('又能用了');
   });
 });
 
@@ -99,11 +165,11 @@ describe('删掉的东西', () => {
       '<a href="https://docs.test/" style="DISPLAY:NONE">隐藏链接</a>',
     ].join('');
 
-    expect(await htmlToMarkdown(html)).toBe('可见段落');
+    expect(await md(html)).toBe('可见段落');
   });
 
   it('表格转成 GFM 表格，标题与链接按 Markdown 写', async () => {
-    const markdown = await htmlToMarkdown(
+    const markdown = await md(
       '<h2>标题</h2><table><tr><th>名</th><th>值</th></tr><tr><td>甲</td><td>1</td></tr></table>' +
         '<p><a href="https://docs.test/a">链接</a></p>',
     );

@@ -61,16 +61,21 @@ export function fetchTarget(input: unknown): ApprovalMatcher | undefined {
 
 async function bodyOf(
   page: FetchedPage,
+  signal: AbortSignal | undefined,
 ): Promise<{ readonly text: string; readonly truncated: boolean }> {
-  const text = page.kind === 'html' ? await htmlToMarkdown(page.text) : page.text.trim();
-  return text.length > MAX_BODY_CHARS
-    ? { text: text.slice(0, MAX_BODY_CHARS), truncated: true }
-    : { text, truncated: page.truncated };
+  const converted =
+    page.kind === 'html'
+      ? await htmlToMarkdown(page.text, { signal })
+      : { text: page.text.trim(), truncated: false };
+  const truncated = page.truncated || converted.truncated;
+  return converted.text.length > MAX_BODY_CHARS
+    ? { text: converted.text.slice(0, MAX_BODY_CHARS), truncated: true }
+    : { text: converted.text, truncated };
 }
 
-/** 渲染给模型的那一段。 */
-export async function renderPage(page: FetchedPage): Promise<string> {
-  const body = await bodyOf(page);
+/** 渲染给模型的那一段。取消时以取消原因拒绝。 */
+export async function renderPage(page: FetchedPage, signal?: AbortSignal): Promise<string> {
+  const body = await bodyOf(page, signal);
   const parts = [
     `已抓取 ${page.url}（HTTP ${String(page.status)}）`,
     untrustedContentNote(),
@@ -129,7 +134,11 @@ export function createFetchTool(deps: FetchToolDeps): Tool {
         return webFailure(failure);
       }
       await recordAudit(deps.audit, fetchAuditEvent(auditOf(url, page)));
-      return { ok: true, output: await renderPage(page) };
+      try {
+        return { ok: true, output: await renderPage(page, deps.signal()) };
+      } catch {
+        return webFailure(new WebError('WEB_ABORTED', '抓取被取消。'));
+      }
     },
   };
 }
