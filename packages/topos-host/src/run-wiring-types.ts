@@ -8,6 +8,8 @@ export interface WiringInput {
   readonly workspace: WorkspaceContext;
   readonly profile: ModelProfile;
   readonly sessionId: string;
+  /** 本轮可能是只读（交互取提交的模式，无人值守取预先批准的模式）；只决定落点建不建。 */
+  readonly readOnlyRun: boolean;
   /** 交给运行贡献的宿主执行环境快照（`PluginRunContext.environment`）。 */
   readonly env: Readonly<Record<string, string>>;
   readonly ask: InputResponder;

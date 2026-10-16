@@ -302,7 +302,7 @@ describe('随仓预制的专家团（新格式：清单 + agents/*.md，没有 T
    *
    * 这条与下面那条工具表的断言分工不同，缺一不可：那条守"工具在不在它手里"，这条守
    * **整条链真的通**——工具表、`extraWritableRoots` 的四段接线（`run-wiring` 的两处 +
-   * `work-executors` 的转发 + `ensureDerivedWritableRoots` 本身）、以及
+   * `work-executors` 的转发 + `ensureWritableRootsByMode` 本身）、以及
    * `guardWritePath` 那道闸。独立评审指出的正是这个缺口：把那四处任意一处删掉，
    * 只断工具名表的用例照样绿，而产物一个字节都落不了。
    *

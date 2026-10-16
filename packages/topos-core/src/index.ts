@@ -202,6 +202,7 @@ export type {
   SandboxProbeDisposition,
   SandboxSeam,
   SandboxTelemetrySink,
+  WritableRootsByMode,
 } from './exec/index.js';
 export {
   CONFINED_LOCALE_ENV,

@@ -54,8 +54,8 @@ export function createDesktopBoundary(input: DesktopBoundaryInput): BoundaryGuar
  *
  * ## 要人点头的那条线画在**主目录**上，不画在工作区上
  *
- * 从前是工作区：出了工作区就弹框。那条线与 `Bash` 那条路各说各话——沙箱可写集合
- * 现在含整个主目录（`run-driver.ts` 的 `extraWritableRoots`，理由写在那儿），
+ * 从前是工作区：出了工作区就弹框。那条线与 `Bash` 那条路各说各话——可写档的沙箱可写
+ * 集合含整个主目录（`run-driver.ts` 的 `extraWritableRootsByMode`，理由写在那儿），
  * 于是同一个 `~/.npmrc`，`bash` 里一句 `echo >>` 悄悄就写了，`Write` 却要弹框。
  * **两条路的边界不一致，用户看到的就是随机弹框**，而随机弹框教会用户的只有闭眼点。
  *

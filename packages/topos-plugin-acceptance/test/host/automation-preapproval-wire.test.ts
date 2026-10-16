@@ -8,8 +8,8 @@
  * `resolveSandboxPolicy` 的收窄分支写好了、`applyPreapproval` 也实现了，core 那侧还有
  * 一份用例守着它们——**那份用例自己构造入参**，于是宿主这一侧从来没有人构造过这个值。
  *
- * 后果不是"少了个特性"：`run-driver.ts` 把 `defaultWritableRootsFor` 的结果当
- * `extraWritableRoots` 传进去，非 Windows 下那就是**整个 `$HOME`**。也就是说无人值守的
+ * 后果不是"少了个特性"：`run-driver.ts` 把平台缺省（`defaultWritableRootsFor`）放进可写档的
+ * 额外可写根，非 Windows 下那就是**整个 `$HOME`**。也就是说无人值守的
  * 定时任务跑在主目录可写的策略下，而界面（`automation-draft.ts` 的档位说明）已经反过来
  * 向用户逐字承诺了「这两处以外的位置（包括您的主目录）一律不可写入」。
  *
@@ -35,7 +35,7 @@ import type {
   TransportRequest,
 } from '@topos/core';
 import { parseUnattendedPreapproval } from '@topos/core';
-import { defaultWritableRootsFor } from '@topos/core/deploy';
+import { writableRootsByModeFor } from '@topos/core/deploy';
 
 import { createAutomationDispatch } from '@topos/plugin-automation/node/dispatch';
 import { startScheduleLoop } from '@topos/plugin-automation/node';
@@ -241,14 +241,19 @@ describe('无人值守的运行写不进主目录', () => {
   /**
    * 这台机器上那条放宽确实存在。
    *
-   * 少了这一条，上面两条会在一个 `defaultWritableRootsFor` 恒返回空表的平台上双双恒绿
-   * ——测的就不再是收窄，而是"这个平台压根没有额外可写根"。
+   * 少了这一条，上面两条会在一个平台缺省恒为空表的平台上双双恒绿——测的就不再是收窄，
+   * 而是"这个平台压根没有额外可写根"。主目录只进可写档，上面两条用的正是可写档。
    */
-  it('宿主确实把主目录当额外可写根传了进去——否则上面两条恒等', async () => {
+  it('宿主确实把主目录当可写档的额外可写根传了进去——否则上面两条恒等', async () => {
     await withHost(async (host) => {
-      expect(
-        defaultWritableRootsFor({ platform: process.platform, homedir: host.process.homedir }),
-      ).toContain(host.process.homedir);
+      const roots = writableRootsByModeFor({
+        platform: process.platform,
+        homedir: host.process.homedir,
+      });
+      expect([
+        roots.workspaceWrite.includes(host.process.homedir),
+        roots.readOnly.includes(host.process.homedir),
+      ]).toEqual([true, false]);
     });
   });
 });
@@ -279,16 +284,21 @@ describe('两格互斥：给了预批准就不许再冒充"用户当场点了头
       await openWorkspace(host);
       const workspace = await host.workspaceOf('w1');
 
-      const access = runtimeAccessOf(host, workspace.scope.root, {
-        sessionId: 's1',
-        text: '干活',
-        at: 1,
-        sandboxMode: 'workspace-write',
-        preapproval: parseUnattendedPreapproval({
-          approvedMode: 'workspace-write',
-          allowedViolations: [],
-        }),
-      });
+      const access = runtimeAccessOf(
+        host,
+        workspace.scope.root,
+        {
+          sessionId: 's1',
+          text: '干活',
+          at: 1,
+          sandboxMode: 'workspace-write',
+          preapproval: parseUnattendedPreapproval({
+            approvedMode: 'workspace-write',
+            allowedViolations: [],
+          }),
+        },
+        writableRootsByModeFor({ platform: process.platform, homedir: host.process.homedir }),
+      );
 
       expect([access.preapproval === undefined, access.approvedMode]).toEqual([false, undefined]);
     });
@@ -299,12 +309,12 @@ describe('两格互斥：给了预批准就不许再冒充"用户当场点了头
       await openWorkspace(host);
       const workspace = await host.workspaceOf('w1');
 
-      const access = runtimeAccessOf(host, workspace.scope.root, {
-        sessionId: 's1',
-        text: '干活',
-        at: 1,
-        sandboxMode: 'workspace-write',
-      });
+      const access = runtimeAccessOf(
+        host,
+        workspace.scope.root,
+        { sessionId: 's1', text: '干活', at: 1, sandboxMode: 'workspace-write' },
+        writableRootsByModeFor({ platform: process.platform, homedir: host.process.homedir }),
+      );
 
       expect([access.preapproval, access.approvedMode]).toEqual([undefined, 'workspace-write']);
     });

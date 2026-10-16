@@ -383,9 +383,9 @@ export function writableRootsFor(
  * ## 它挡的是一条完整的攻击链，不是一个假想
  *
  * `workspace-write` 在本仓**不等于"工作区"**：`node/writable-roots.ts` 的
- * `defaultWritableRootsFor` 在非 Windows 上返回 `[homedir]`，`host/run-driver.ts`
- * 把它当 `extraWritableRoots` 原样传进策略，于是 `writableRootsFor` 算出来的
- * 可写集合含**整个 `$HOME`**，且写它不触发审批。链路是：
+ * `defaultWritableRootsFor` 在非 Windows 上返回 `[homedir]`，组合根把它放进
+ * `extraWritableRootsByMode.workspaceWrite`，于是可写档下 `writableRootsFor` 算出来的
+ * 可写集合含**整个 `$HOME`**，且写它不触发审批（只读档不带它）。链路是：
  *
  * > 无人值守的运行读到一段提示注入 → `rm -rf ~/Documents` → `delete.bulk` → 无人可问
  * > → 预批准放行 → **`~/Documents` 在可写集合里** → 执行。

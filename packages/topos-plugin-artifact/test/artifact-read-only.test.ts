@@ -1,6 +1,6 @@
 /**
  * **派生运行的只读档位：工具层单元。** 只读运行、可写根是本包 run contribution 声明的
- * 交付落点（经 `ensureDerivedWritableRootsByMode` 建出，正是组合根交给只读派生运行的那一份）
+ * 交付落点（经 `ensureWritableRootsByMode` 建出，正是组合根交给只读派生运行的那一份）
  * 时，`Write` 被只读闸拒绝而 `artifact_publish` 照常进资料库。
  *
  * 这里的可写根是**手工配**的，守不住组合根与子代理插件的接线；接线那一半由验收包
@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { artifactRunContribution } from '@/run-contribution';
 import { artifactLibraryFor } from '@/runtime';
-import { ensureDerivedWritableRootsByMode } from '@core/node/writable-roots';
+import { ensureWritableRootsByMode } from '@core/node/writable-roots';
 import type { AgentEvent } from '@core/protocol/events';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
@@ -49,7 +49,7 @@ describe('派生运行的只读档位', () => {
         textStep('交付好了'),
       ],
     });
-    const roots = await ensureDerivedWritableRootsByMode({
+    const roots = await ensureWritableRootsByMode({
       platform: process.platform,
       homedir: fixture.workspaceRoot,
       workspaceRoot: fixture.workspaceRoot,
