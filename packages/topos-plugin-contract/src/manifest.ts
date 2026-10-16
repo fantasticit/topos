@@ -23,6 +23,8 @@ import {
   rejectUnknown,
   stringOf,
 } from './manifest-fields.js';
+import { parseInternalTermsDeclarations } from './internal-terms-declaration.js';
+import { parseStorageDeclarations } from './storage-declaration.js';
 import { surfacesOf } from './surface-declaration.js';
 import { parsePluginMigrationDeclaration } from './migration-declaration.js';
 import { parseProcessCapabilityRequests } from './process-capability.js';
@@ -81,6 +83,8 @@ const CONTRIBUTION_KEYS = [
   'backgroundServices',
   'providedSlots',
   'consumedSlots',
+  'storage',
+  'internalTerms',
 ] as const;
 const CLI_COMMAND_KEYS = ['id', 'title', 'description'] as const;
 const CATALOG_KEYS = ['id', 'projectionTarget'] as const;
@@ -128,6 +132,29 @@ function protocolOf(value: unknown): PluginProtocolVersion {
     return fail('toposPlugin.protocol 必须是 major.minor。');
   }
   return Object.freeze({ major: Number(match[1]), minor: Number(match[2]) });
+}
+
+/**
+ * 声明式内部信息（`storage` / `internalTerms`）引入的最低协议次版本。随仓插件的最高次版本是 1.7，
+ * 故取 1.8。运行期协商只比主版本，旧平台读到新键靠 `rejectUnknown` 拒收并指出字段路径（与此前每个
+ * 次版本新增键的既有行为一致）；这里补的是反方向：用了新键却声称旧版本的清单当场报错。
+ */
+export const DECLARED_INTERNALS_MIN_PROTOCOL: PluginProtocolVersion = Object.freeze({
+  major: 1,
+  minor: 8,
+});
+
+function assertProtocolCoversDeclares(
+  protocol: PluginProtocolVersion,
+  declares: PluginContributionDeclarations,
+): void {
+  const used = declares.storage !== undefined || declares.internalTerms !== undefined;
+  const { major, minor } = DECLARED_INTERNALS_MIN_PROTOCOL;
+  if (used && (protocol.major < major || (protocol.major === major && protocol.minor < minor))) {
+    fail(
+      `toposPlugin.declares.storage / internalTerms 需要 toposPlugin.protocol 至少为 ${String(major)}.${String(minor)}。`,
+    );
+  }
 }
 
 function capabilityOf(value: unknown, pluginId: string): PluginCapabilityDeclaration {
@@ -259,6 +286,10 @@ function sourceDeclarationsOf(raw: Record<string, unknown>): PluginContributionD
       ? {}
       : { derivedSessions: parseDerivedSessionDeclarations(raw.derivedSessions) }),
     ...(raw.metrics === undefined ? {} : { metrics: parseMetricDeclarations(raw.metrics) }),
+    ...(raw.storage === undefined ? {} : { storage: parseStorageDeclarations(raw.storage) }),
+    ...(raw.internalTerms === undefined
+      ? {}
+      : { internalTerms: parseInternalTermsDeclarations(raw.internalTerms) }),
     ...(raw.fileSources === undefined
       ? {}
       : {
@@ -383,19 +414,22 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
     rejectUnknown(extensions, ['metadata'], 'toposPlugin.extensions');
   }
   const metadata = openObject(extensions?.metadata, 'toposPlugin.extensions.metadata');
+  const protocol = protocolOf(raw.protocol);
+  const declares = contributionsOf(raw.declares);
+  assertProtocolCoversDeclares(protocol, declares);
   const migration = parsePluginMigrationDeclaration(raw.migration);
   const nativeCapabilities = parseProcessCapabilityRequests(runtime.nativeCapabilities);
   return Object.freeze({
     id: stringOf(pkg.name, 'name'),
     version: stringOf(pkg.version, 'version'),
-    protocol: protocolOf(raw.protocol),
+    protocol,
     runtime: Object.freeze({
       entry: packagePathOf(runtime.entry, 'toposPlugin.runtime.entry'),
       ...(runtime.nativeCapabilities === undefined ? {} : { nativeCapabilities }),
     }),
     ...(migration === undefined ? {} : { migration }),
     capability: capabilityOf(raw.capability, stringOf(pkg.name, 'name')),
-    declares: contributionsOf(raw.declares),
+    declares,
     ...(annotations === undefined ? {} : { annotations }),
     ...(extensions === undefined
       ? {}
