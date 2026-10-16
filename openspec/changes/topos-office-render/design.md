@@ -367,17 +367,17 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
   在平台资源不可用时把渲染器给出的原因填进既有的 `needsConfig`；界面复用「已启用，但……」那一行，
   宿主与界面都不认识这个插件的 id。
 
-## 十二、界面初稿（v1，2026-10-15，状态：初稿，待用户确认）
+## 十二、界面初稿（v2，2026-10-16，状态：**已经用户确认**）
 
-**v1 图里的版本门槛（7.0、「6.4 低于 7.0」）是评审前的取值，现行门槛为 26.2；用户确认时出 v2 一并更正。**
+**v2（2026-10-16）**：用户确认初稿；相对 v1 只改版本门槛文案（7.0 → 26.2，示例「25.8 低于 26.2」）。v1 图与 `document-render-v1.html` 保留作历史。
 
-设计源：`assets/document-render-v1.html`（`assets/render-document-render.mjs` 用无头 Chrome 截图，
+设计源：`assets/document-render-v2.html`（`assets/render-document-render.mjs` 用无头 Chrome 截图，
 `PLAYWRIGHT_MODULE` 指向仓内 playwright）。图中路径与版本号均为示例值，不是任何真实机器的信息。
 
 ### S-DR-01 「插件」页卡片的四种状态
 
-![S-DR-01 插件卡片四种状态（亮）](assets/ux-document-render-v1-list-light.png)
-![S-DR-01 插件卡片四种状态（暗）](assets/ux-document-render-v1-list-dark.png)
+![S-DR-01 插件卡片四种状态（亮）](assets/ux-document-render-v2-list-light.png)
+![S-DR-01 插件卡片四种状态（暗）](assets/ux-document-render-v2-list-dark.png)
 
 - 同一张卡片同一时刻只呈现一种状态；图中虚线胶囊是初稿标注，实现中不出现。
 - **状态判据只有一处**：宿主 `plugin.list` 的 `needsConfig`（由渲染器 `status()` 给出原因）。缺省的
@@ -388,11 +388,11 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
 
 ### S-DR-02 「配置」二级页（后续实现，见 tasks 6.3）
 
-![S-DR-02 未安装（亮）](assets/ux-document-render-v1-sub-missing-light.png)
-![S-DR-02 未安装（暗）](assets/ux-document-render-v1-sub-missing-dark.png)
-![S-DR-02 路径无效（亮）](assets/ux-document-render-v1-sub-invalid-light.png)
-![S-DR-02 可用（亮）](assets/ux-document-render-v1-sub-ok-light.png)
-![S-DR-02 窄窗口（亮）](assets/ux-document-render-v1-narrow-light.png)
+![S-DR-02 未安装（亮）](assets/ux-document-render-v2-sub-missing-light.png)
+![S-DR-02 未安装（暗）](assets/ux-document-render-v2-sub-missing-dark.png)
+![S-DR-02 路径无效（亮）](assets/ux-document-render-v2-sub-invalid-light.png)
+![S-DR-02 可用（亮）](assets/ux-document-render-v2-sub-ok-light.png)
+![S-DR-02 窄窗口（亮）](assets/ux-document-render-v2-narrow-light.png)
 
 - 入口：卡片上的「配置」按钮（沿用 `topos-plugin-config-subpage` v1 的二级页框架与返回路径）。
 - 「LibreOffice」一节：状态块（图标 + 文字，不只靠颜色）+ 主操作「前往 LibreOffice 下载页」（系统浏览器
@@ -405,8 +405,8 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
 
 ### S-DR-03 文件预览的降级说明
 
-![S-DR-03 预览降级（亮）](assets/ux-document-render-v1-preview-light.png)
-![S-DR-03 预览降级（暗）](assets/ux-document-render-v1-preview-dark.png)
+![S-DR-03 预览降级（亮）](assets/ux-document-render-v2-preview-light.png)
+![S-DR-03 预览降级（暗）](assets/ux-document-render-v2-preview-dark.png)
 
 - 现状：Office 文件预览不可用时一律显示「XX 文件无法在此预览。请将它下载到本地……」，用户不知道装上
   LibreOffice 就能看。

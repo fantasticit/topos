@@ -8,7 +8,8 @@ if (playwrightModule === undefined) {
 }
 const { chromium } = require(playwrightModule);
 const root = new URL('.', import.meta.url);
-const source = new URL('document-render-v1.html', root);
+const version = process.env.DRAFT_VERSION ?? 'v2';
+const source = new URL(`document-render-${version}.html`, root);
 const shots = [
   ['list', 'light', 1152, 760],
   ['list', 'dark', 1152, 760],
@@ -25,7 +26,7 @@ for (const [screen, theme, width, height] of shots) {
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(`${source.href}?screen=${screen}&theme=${theme}`);
   await page.screenshot({
-    path: fileURLToPath(new URL(`ux-document-render-v1-${screen}-${theme}.png`, root)),
+    path: fileURLToPath(new URL(`ux-document-render-${version}-${screen}-${theme}.png`, root)),
     fullPage: true,
   });
   await page.close();
