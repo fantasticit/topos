@@ -175,8 +175,8 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 - **顺带发现、本轮不修的代码缺口**（各自另起 change）：`automation_update` 传
   `workspaceId: null` 可清空必填项；`team_create` 不查重直接覆写；流程 `[专家]` 步骤没有
   执行体；需审批项可从 `pending` 直达 `done`；`approvalNeededFor` 零调用者。
-- **PPTX → PNG 渲染工具没做**：`office-preview.ts` 的转换器在产线上无人传入 `convert`，
-  LibreOffice 的探测与分发是前提。
+- **PPTX → PNG 渲染工具**：移交 `openspec/changes/topos-office-render`（`render_document` +
+  产线 Office 预览转换器；只探测本机已装的 LibreOffice，未安装时工具不装、原因在「插件」页卡片上）。
 - **`web_search` 的 DeepSeek 服务商是「模型替你搜」**：有费用与约 7 秒时延。接结构化
   搜索 API 是后续工作，服务商接口已为此预留。
 - **`web_search` 界面卡片没做**：首轮走通用工具结果渲染。

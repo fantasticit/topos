@@ -16,52 +16,52 @@
 
 ## 2. 共享库 `@topos/document-render`（L）
 
-- [ ] 2.1 建包（package.json / tsconfig / vitest / eslint，照 `@topos/doctor`）
-- [ ] 2.2 `locateSoffice`：五档探测 + 优先级 + 显式配置无效不回退 + 短 TTL 缓存（Red → Green）
-- [ ] 2.3 `createSofficePdfConverter`：作业目录、沙箱策略、串行队列、超时整组收走、清理
-- [ ] 2.4 `createPdfRasterizer`：wasm + `encodePng`（从 host `png-thumbnail.ts` 搬过来，host 改为引用）
-- [ ] 2.5 `createDocumentRenderer`：缓存目录布局、键含转换器版本、LRU 上限
-- [ ] 2.6 真转换用例（`runIf(sofficeFound)`），夹具放本包 `test/`
-- [ ] 2.7 变异：探测优先级、额外可写根
+- [x] 2.1 建包（package.json / tsconfig / vitest / eslint，照 `@topos/doctor`）
+- [x] 2.2 `locateSoffice`：五档探测 + 优先级 + 显式配置无效不回退 + 短 TTL 缓存（Red → Green）
+- [x] 2.3 `createSofficePdfConverter`：作业目录、沙箱策略、串行队列、超时整组收走、清理
+- [x] 2.4 `createPdfRasterizer`：wasm + `encodePng`（从 host `png-thumbnail.ts` 搬过来，host 改为引用）
+- [x] 2.5 `createDocumentRenderer`：缓存目录布局、键含转换器版本、按总量（512 MB）回收最久没用的条目
+- [x] 2.6 真转换用例（`runIf(sofficeFound)`），夹具（手写两页 docx）放本包 `test/`——**本机无 LibreOffice，从未真跑过**
+- [x] 2.7 变异：探测优先级（红 3 条）、额外可写根（红 1 条）
 
 ## 3. 平台资源（`@topos/plugin-node-api`）（S）
 
-- [ ] 3.1 `DocumentRenderAccess` 接口（格式无关）+ `platformNeeds.documentRender` + `PluginRunContext.documentRender`
-- [ ] 3.2 协议/契约若涉及插件清单版本，只抬次版本
+- [x] 3.1 `DocumentRenderAccess` 接口（格式无关）+ `platformNeeds.documentRender` + `PluginRunContext.documentRender`
+- [x] 3.2 不涉及插件清单版本：新增的是 `plugin-node-api` 的可选字段；平台只把资源交给申请了它的 owner（`plugin-runtime`）
 
 ## 4. 插件 `@topos/plugin-document-render`（M）
 
-- [ ] 4.1 `render_document` 工具：入参校验、页码解析与上限、路径闸、失败三段式
-- [ ] 4.2 缺资源 / 不可用 → 空工具表；卡片状态（needsConfig 一类）
-- [ ] 4.3 工具描述过 prompt-hygiene 三原则与 `no-internal-jargon-in-model-text`
-- [ ] 4.4 领域无关跳闸用例新立一份（词表从既有几份逐条搬），`CLAUDE.md` 表加一行
-- [ ] 4.5 进 `CAPABILITY_BLOCKS`（缺省开）、plugin-catalog 打包清单
-- [ ] 4.6 变异：缺资源时的空工具表
+- [x] 4.1 `render_document` 工具：入参校验、页码解析与上限、路径闸、失败三段式
+- [x] 4.2 缺资源 / 不可用 → 空工具表；卡片状态走宿主 `plugin.list` 的通用 `needsConfig`（按 `platformNeeds.documentRender` 判申请者）
+- [x] 4.3 工具描述过 prompt-hygiene 三原则与 `no-internal-jargon-in-model-text`
+- [x] 4.4 领域无关跳闸用例新立一份（词表从既有几份逐条搬），`CLAUDE.md` 表加一行
+- [x] 4.5 `CAPABILITY_BLOCKS` 已退役；进发行清单 `distribution/topos-plugin-bundles.json` 的 cli 与 desktop 两个 profile（缺省开）
+- [x] 4.6 变异：不可用仍物化（红 1 条）、工具扩展无视口袋（红 2 条）
 
 ## 5. 组合根接线（Wire）（M）
 
-- [ ] 5.1 host：`startDaemon` 产线探测 → 具体化一个 renderer → `officePreview.convert` + 平台资源
-- [ ] 5.2 host：`office-preview.ts` 降级文案改成面向用户的说法（`rules/user-facing-copy.md`）
-- [ ] 5.3 host：接线用例改为「注入探测结果」，并断言预览与插件拿到的是同一实例
-- [ ] 5.4 CLI：平台资源交到插件；领域无关禁词表全绿
-- [ ] 5.5 `Read` 读回缓存路径的用例
-- [ ] 5.6 变异：预览与工具共用同一实例
+- [x] 5.1 host：`startDaemon` 产线探测 → 具体化一个 renderer → `officePreview.convert` + 平台资源
+- [x] 5.2 host：`office-preview.ts` 降级文案改成面向用户的说法（`rules/user-facing-copy.md`）
+- [x] 5.3 host：接线用例改为「注入探测结果」，并断言预览与插件拿到的是同一实例
+- [x] 5.4 CLI：平台资源交到插件；领域无关禁词表全绿
+- [x] 5.5 `Read` 读回缓存路径的用例
+- [x] 5.6 变异：预览另造实例（host 红 1 条）、插件另造实例（acceptance 红 2 条）、命令行不交资源（红 1 条）
 
 ## 6. 界面（**需要 UX 初稿，先出图写进本 change 再实现**）（M）
 
 - [x] 6.1 UX 初稿（v1 已就绪：design §十二、`specs/document-render/spec.md`、`assets/`；状态为初稿，**未经用户确认**）：「插件」页卡片的四种状态（可用 / 未安装 / 路径无效 / 受限环境跑不起来），
       含安装引导与「自定义 LibreOffice 路径」入口；亮暗两档；按 `rules/ux-design-principles.md`
       （状态判据只有一处且不只靠颜色、缺省态不摆标记、不吐内部标识）
-- [ ] 6.2 资料库 / 会话文件预览里 Office 文件降级态的说明（同一句话不在两处重复出现）
-- [ ] 6.3 实现 + 对照初稿验收
+- [ ] 6.2 资料库 / 会话文件预览里 Office 文件降级态的说明——**未做**：需要宿主把预览失败的类别交给界面（今天资料库在 `provider-failed` 时静默回退原件），只改了宿主那句开发者措辞（5.2）
+- [ ] 6.3 实现 + 对照初稿验收——**部分**：S-DR-01 四种状态的文字已经由宿主 `needsConfig` 落到卡片既有的「已启用，但……」一行（界面无需改码）；「路径无效」一句因 S-DR-02 未实现改指「用户配置文件」。S-DR-02 配置二级页（下载入口、重新检测、路径输入）未做；实现截图与对照验收未做
 
 ## 7. 文档与验收
 
-- [ ] 7.1 `CLAUDE.md`：包数、插件表、领域无关跳闸表
-- [ ] 7.2 `desktop-packaging` 技能：sidecar 新增 wasm 资产的体积与「每切包都要验」一条（若 S2 选的库需要）
+- [x] 7.1 `CLAUDE.md`：包数、插件表、领域无关跳闸表
+- [x] 7.2 `desktop-packaging` 技能：sidecar 新增 wasm 资产的体积与「每切包都要验」一条（若 S2 选的库需要）
 - [ ] 7.3 端到端：装了 LibreOffice 的 macOS 上，桌面端打开 docx 能预览；对话里让模型渲染一份
       十页演示文稿的 3 页并读回（6.2 落地前用 `image_describe`），记录耗时，写进下方验收记录
-- [ ] 7.4 `topos-prompt-hygiene-and-web-access/tasks.md` 已知口子里「PPTX → PNG 渲染工具没做」那条改指向本 change
+- [x] 7.4 `topos-prompt-hygiene-and-web-access/tasks.md` 已知口子里「PPTX → PNG 渲染工具没做」那条改指向本 change
 
 ## 后续（不在本轮）
 
@@ -70,9 +70,13 @@
 
 ## 验收记录
 
-（待填）
+- 2026-10-15，macOS 26 arm64，**未安装 LibreOffice**：注入替身的全部用例通过；`real-soffice.test.ts` 按设计跳过。
+  7.3 端到端（真 LibreOffice 下桌面预览 docx、模型渲染十页演示文稿的 3 页并读回、耗时）**未做，待真机**。
 
 ## 已知口子
 
 - 沙箱接缝不管网络：`soffice` 解析文档时的外链拉取只能靠转换参数关掉，不是强制边界（S3 核实后补实情）
 - 渲染图与 PowerPoint / Keynote 的实际效果不保证一致；本机缺字体时差异更大
+- 用户直接给的、未嵌入中日韩字体的 PDF 会缺字（wasm 里的 PDFium 够不着系统字体）
+- Windows 注册表探测一档未做；`soffice.com` 的等待行为、四个沙箱后端下真转换、外链是否触网、首启耗时均待真机
+- 渲染器状态只在 30 秒 TTL 过期后刷新；「重新检测」入口（`refresh()`）还没有界面
