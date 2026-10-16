@@ -16,6 +16,9 @@ it('仅主对话显示滚动条，其他区域隐藏滑块但两个方向仍可�
     plugins: [react()],
     resolve: { alias: { ...TEST_ALIAS } },
     server: { host: '127.0.0.1', port: 0 },
+    // 默认会扫描根下全部 html 入口。夹具自己只 import 样式，没有依赖要预构建；放任扫描，
+    // 其他页面的依赖会在测试进行中触发「重新优化 → 整页重载」，焦点与滚动位置随之清零。
+    optimizeDeps: { entries: ['test/scrollbar-consistency.html'] },
   });
   await server.listen();
   const browser = await chromium.launch();
@@ -72,9 +75,13 @@ it('仅主对话显示滚动条，其他区域隐藏滑块但两个方向仍可�
     const keyboardTarget = page.locator('[data-scroll-probe="queue"]');
     await keyboardTarget.evaluate((node) => node.scrollTo({ top: 0, left: 0 }));
     await keyboardTarget.focus();
+    // 前置状态：焦点确实落在目标上、目标两个方向都溢出，再发按键；页面若被重载，焦点会丢，这里会如实报出。
+    await expect
+      .poll(() => keyboardTarget.evaluate((node) => document.activeElement === node))
+      .toBe(true);
     await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowRight');
     await expect.poll(() => keyboardTarget.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+    await page.keyboard.press('ArrowRight');
     await expect.poll(() => keyboardTarget.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
     await keyboardTarget.evaluate((node) => node.scrollTo({ top: 0, left: 0 }));
     await keyboardTarget.hover();
