@@ -19,8 +19,8 @@ import {
 } from '@/events';
 import { compactSession } from '@/compact';
 import { reapOrphanCompactions, scanCompactionLocks } from '@/lock';
-import type { SessionEvent } from '@core/session/types';
-import type { StoredRecord } from '@core/store/types';
+import type { SessionEvent } from '@topos/core';
+import type { StoredRecord } from '@topos/core';
 
 import {
   contains,

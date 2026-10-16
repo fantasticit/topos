@@ -10,16 +10,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type {
-  ModelClient,
-  ModelCallOptions,
-  ModelCallOutcome,
-  ModelCallRequest,
-} from '@core/model';
-import { openSessionLog, type SessionLog } from '@core/session/log';
-import type { SessionEvent } from '@core/session/types';
-import { createLocalEventStore } from '@core/store/local/event-store';
-import type { AppendResult, EventStore, StoredRecord, StreamId } from '@core/store/types';
+import type { ModelClient, ModelCallRequest } from '@topos/core';
+import { openSessionLog, type SessionLog } from '@topos/core';
+import type { SessionEvent } from '@topos/core';
+import { createLocalEventStore } from '@topos/core/testing';
+import type { AppendResult, EventStore, StoredRecord, StreamId } from '@topos/core';
 
 export interface TempSession {
   readonly log: SessionLog;
@@ -98,6 +93,10 @@ export function typeOf(event: SessionEvent): string {
 export function contains(type: string) {
   return (batch: readonly SessionEvent[]): boolean => batch.some((event) => typeOf(event) === type);
 }
+
+/** 这两个类型不在 core 的公开面上，从公开的 `ModelClient.call` 签名取。 */
+type ModelCallOptions = Parameters<ModelClient['call']>[1];
+type ModelCallOutcome = Awaited<ReturnType<ModelClient['call']>>;
 
 export interface FakeModelCall {
   readonly request: ModelCallRequest;

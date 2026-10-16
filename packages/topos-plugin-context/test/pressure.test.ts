@@ -12,7 +12,8 @@
  *  2. **只发事件，不动历史**：压缩是另一节的事。这里多做一步，就会和压缩那条路
  *     在同一份历史上打架。
  *  3. **与事后识别分工不混**：`model/overflow.ts` 按错误措辞认「已经撞墙」的那条路
- *     不因本节而改变——两条路都要留着。
+ *     不因本节而改变——两条路都要留着（识别那一半的用例在 core 的
+ *     `test/model/overflow-classification.test.ts`）。
  *
  * ## 判据从「裁决」换成了「链条有没有走到底」
  *
@@ -33,13 +34,16 @@ import {
   pressureNotice,
   type ContextPressureOptions,
 } from '@/pressure';
-import { AGENT_REQUEST, type RequestPayload } from '@core/loop/events';
-import { CONTEXT_OVERFLOW_PHRASES } from '@core/model/overflow';
-import { classifyFailure } from '@core/model/retry';
-import type { AgentEvent } from '@core/protocol/events';
-import { createEventBus, type EventBus } from '@core/registry/events';
-import { deriveMessages } from '@core/session/derive';
-import type { ModelMessage, ModelRole } from '@core/session/types';
+import {
+  AGENT_REQUEST,
+  createRegistry,
+  deriveMessages,
+  type EventBus,
+  type ModelMessage,
+  type ModelRole,
+  type RequestPayload,
+} from '@topos/core';
+import type { AgentEvent } from '@topos/core/protocol';
 
 /** 事件流里每一条是什么：临近提醒记为 `pressure`，其余照类型。 */
 function kindsOf(events: readonly AgentEvent[]): readonly string[] {
@@ -91,7 +95,7 @@ interface Harness {
 }
 
 function harness(): Harness {
-  const bus = createEventBus();
+  const bus = createRegistry().events;
   const events: AgentEvent[] = [];
   return {
     bus,
@@ -291,7 +295,7 @@ describe('估算本身出错不得终止轮次', () => {
   });
 
   it('宿主的事件出口抛错也不牵连轮次', async () => {
-    const bus = createEventBus();
+    const bus = createRegistry().events;
     const emit = vi.fn(() => {
       throw new Error('宿主炸了');
     });
@@ -359,18 +363,6 @@ describe('上限是假定值时的诚实交代', () => {
 });
 
 describe('与事后识别的分工', () => {
-  it('事后按措辞识别「已经撞墙」的那条路，行为不因本节改动而改变', () => {
-    // 事前估算与事后识别是两件事，两件都要留着：估算不准（本地算不出端点的分词），
-    // 而事后那条已经赔了一次往返。任何一条被另一条"顺手取代"，都会在真实运行里
-    // 表现为——要么反复裁剪一个字段名写错的请求，要么一次本可续跑的运行直接终止。
-    const categories = CONTEXT_OVERFLOW_PHRASES.map(
-      (phrase) =>
-        classifyFailure(Object.assign(new Error(phrase.sample), { status: 400 })).category,
-    );
-
-    expect(categories).toEqual(CONTEXT_OVERFLOW_PHRASES.map(() => 'context-overflow'));
-  });
-
   it('事前提醒走的是事件，不伪装成一次失败', async () => {
     const fx = harness();
     fx.attach({ history: () => historyOf(900) });

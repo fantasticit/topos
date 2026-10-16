@@ -5,9 +5,9 @@
  * 的通用描述；本包停用时平台降为通用条目，不丢行、不猜语义。
  */
 import { describe, expect, it } from 'vitest';
-import { foldSessionReplay } from '@core/observability/replay';
-import type { SessionEvent } from '@core/session/types';
-import type { StoredRecord } from '@core/store/types';
+import { foldSessionReplay } from '@topos/core/observability';
+import type { SessionEvent } from '@topos/core';
+import type { StoredRecord } from '@topos/core';
 
 import {
   COMPACTION_FINISHED_EVENT,

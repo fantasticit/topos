@@ -27,9 +27,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { COMPACTION_SUMMARY_EVENT } from '@/events';
 import { attachAutoCompaction } from '@/auto-compact';
 import { estimateContextTokens } from '@/estimate';
-import { AGENT_PRE_STEP, type PreStepPayload } from '@core/loop/events';
-import { createRegistry } from '@core/registry/index';
-import { deriveMessages } from '@core/session/derive';
+import { AGENT_PRE_STEP, type PreStepPayload } from '@topos/core';
+import { createRegistry } from '@topos/core';
+import { deriveMessages } from '@topos/core';
 
 import {
   createFakeModelClient,

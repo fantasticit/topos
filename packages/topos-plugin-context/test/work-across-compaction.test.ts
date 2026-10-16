@@ -25,10 +25,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { COMPACTION_SUMMARY_EVENT } from '@/events';
 import { CONTEXT_CONFIG_KEY } from '@/runtime';
 import { WORK_CONFIG_KEY, workStoreFor, workToolExtension } from '@topos/plugin-work';
-import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
+import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent';
-import { userInput } from './support/loop';
+import { makeAgentFixture, userInput, type AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 
@@ -62,7 +61,7 @@ function recordingTransport(): ModelTransport & { readonly texts: string[] } {
 
 describe('跨包集成：压缩够不着工作项状态', () => {
   it('压缩遮蔽掉工作项更新之后，下一步注入的视图仍然完整', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     /*
      * **本次运行那一份工作项存储**（按运行记忆一份）。它此前是 core 的
      * `createWorkStoreFor(run)`；工作项外置之后 core 不再持有它，而"必须是同一个实例"

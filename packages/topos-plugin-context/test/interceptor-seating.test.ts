@@ -28,11 +28,11 @@ import { describe, expect, it } from 'vitest';
  * 本包的贡献由 `runtime-setup.ts` 这个测试组合根显式装配。公共入口本身不再修改
  * 全局注册表；否则 catalog 激活同一插件时会重复注册。
  */
-import { RUN_INTERCEPTOR_ORDERS, runInterceptors } from '@core/composition/interceptors';
-import type { RunInterceptorContext } from '@core/composition/interceptors';
-import type { AgentConfig } from '@core/composition/agent';
+import { RUN_INTERCEPTOR_ORDERS, runInterceptors } from '@topos/core/extension';
+import type { RunInterceptorContext } from '@topos/core/extension';
+import type { AgentConfig } from '@topos/core';
 
-import { createRegistry } from '@core/registry/index';
+import { createRegistry } from '@topos/core';
 
 import { CONTEXT_CONFIG_KEY, SPILL_CONFIG_KEY } from '@/runtime';
 

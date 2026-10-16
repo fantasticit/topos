@@ -23,9 +23,9 @@ import {
   type CompactionSummary,
 } from '@/events';
 import { COMPACTION_SUMMARY_PREFIX, CONTEXT_TELEMETRY_KEYS, compactSession } from '@/compact';
-import { deriveMessages, type ModelHistory } from '@core/session/derive';
-import { createModelRequestAssembler } from '@core/session/request';
-import type { SessionEvent } from '@core/session/types';
+import { deriveMessages, type ModelHistory } from '@topos/core';
+import { createModelRequestAssembler } from '@topos/core';
+import type { SessionEvent } from '@topos/core';
 
 import {
   createFakeModelClient,
