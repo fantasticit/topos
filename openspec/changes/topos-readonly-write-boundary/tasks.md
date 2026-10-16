@@ -36,7 +36,10 @@
       本轮模式取 `submit.preapproval?.approvedMode ?? submit.sandboxMode`；`derived-writable-roots.ts` 删除
 - [x] 2.2 `run-driver.ts` `runtimeAccessOf`：去掉 `extraWritableRoots`，改交 `extraWritableRootsByMode`
       （第四个参数，必填）；`boundary.ts` 注释跟随
-- [x] 2.3 派生运行（`plugin-subagent/child.ts`、`plugin-team/member.ts`）保持现状，核对无类型引用需改
+- [x] 2.3 派生运行（`plugin-subagent/child.ts`、`plugin-team/member.ts`）选档逻辑保持现状；但二者经
+      `...base` 会继承主运行新带的 `extraWritableRootsByMode`，与自己那三格同时在场即被 core 构造期
+      拒绝（全量验收实测 9 条子代理 / 成员用例因此红）。两处显式置 `extraWritableRootsByMode: undefined`，
+      各加一条回归用例；去掉这两行时这两条与那 9 条验收全红
 
 ## 3. 命令行（Wire）
 

@@ -288,6 +288,8 @@ export function childAgentConfig(
         : options.extraWritableRootsByMode?.workspaceWrite,
     workspaceConstrainedWritableRoots: options.extraWritableRootsByMode?.readOnly,
     workspaceConstrainedRootIdentity: options.extraWritableRootsByMode?.workspaceRootIdentity,
+    // 父运行那份按档位的清单同样不继承：与上面三格同时在场时 core 构造期抛。
+    extraWritableRootsByMode: undefined,
     /*
      * **在飞成员名册不必在这里清。**
      *

@@ -542,6 +542,8 @@ export function memberAgentConfig(
         : options.extraWritableRootsByMode?.readOnly,
     workspaceConstrainedWritableRoots: options.extraWritableRootsByMode?.readOnly,
     workspaceConstrainedRootIdentity: options.extraWritableRootsByMode?.workspaceRootIdentity,
+    // 团长那份按档位的清单同样不继承：与上面三格同时在场时 core 构造期抛。
+    extraWritableRootsByMode: undefined,
     /*
      * **身份换成这个成员，并且把子代理面整个撤掉**。两件事都在这一处，理由不同：
      *
