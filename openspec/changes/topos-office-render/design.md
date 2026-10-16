@@ -34,11 +34,11 @@ main.ts  startFromArgv(argv)               ← 产线入口，壳拉起的就是
 
 ### 1.2 桌面端与命令行能否拿到 LibreOffice
 
-| 宿主 | 今天 | 能不能拿到 |
-| --- | --- | --- |
-| 桌面（Tauri 壳 + `topos-host` sidecar，自带 Node） | 不探测、不分发 | 只能靠本机已装。**壳从 Finder/Dock 启动时 macOS 给的 `PATH` 是 `/usr/bin:/bin:/usr/sbin:/sbin`**，Homebrew 与 `/Applications/LibreOffice.app` 都不在上面，只查 `PATH` 必然找不到 |
-| 命令行（用户终端里的 Node） | 不探测 | 继承用户 shell 的 `PATH`，Linux 发行版装的 `soffice` 一般能找到；macOS 的 `.app` 仍不在 `PATH` 上 |
-| 模型经 `Bash` 自己调 | 第三方技能（`topos-experts` 的 pptx 技能、`topos-skills` 的 minimax-docx/xlsx）都这么写 | 沙箱环境表是空的（`run-driver.ts` 的技能安装注释记着 `$HOME` 为空、`PATH` 里没有 git/npx），实际跑不通；且不受我们控制 |
+| 宿主                                               | 今天                                                                                    | 能不能拿到                                                                                                                                                                       |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 桌面（Tauri 壳 + `topos-host` sidecar，自带 Node） | 不探测、不分发                                                                          | 只能靠本机已装。**壳从 Finder/Dock 启动时 macOS 给的 `PATH` 是 `/usr/bin:/bin:/usr/sbin:/sbin`**，Homebrew 与 `/Applications/LibreOffice.app` 都不在上面，只查 `PATH` 必然找不到 |
+| 命令行（用户终端里的 Node）                        | 不探测                                                                                  | 继承用户 shell 的 `PATH`，Linux 发行版装的 `soffice` 一般能找到；macOS 的 `.app` 仍不在 `PATH` 上                                                                                |
+| 模型经 `Bash` 自己调                               | 第三方技能（`topos-experts` 的 pptx 技能、`topos-skills` 的 minimax-docx/xlsx）都这么写 | 沙箱环境表是空的（`run-driver.ts` 的技能安装注释记着 `$HOME` 为空、`PATH` 里没有 git/npx），实际跑不通；且不受我们控制                                                           |
 
 本机实测：无 `soffice`、无 LibreOffice.app；装着 WPS（`wpsoffice.app/Contents/MacOS/wpscli`）——
 不在本设计范围，不探测 WPS。
@@ -84,15 +84,15 @@ main.ts  startFromArgv(argv)               ← 产线入口，壳拉起的就是
 
 ## 三、LibreOffice 从哪来：三选一
 
-| | (a) 探测本机已装 | (b) 随安装包分发 | (c) 首次使用时按需下载 |
-| --- | --- | --- | --- |
-| 体积 | 0 | 每个切包 +285 MB（macOS arm64 dmg）/ +295 MB（macOS x64）/ +358 MB（Windows msi）/ +210 MB（Linux deb tar），解开后近 1 GB 量级；当前包约 100 MB 量级，**变成四倍** | 安装包 0；首次用时下同样体积 |
-| 签名 / 平台料 | 无 | 每个切包一份目标平台的 LibreOffice，第四样「必须换成目标平台的料」；macOS 要对嵌套 .app 重签并逐个补豁免，§1.3 那类 133 死法风险成倍 | 下载物不进我们的签名链；macOS 落地后有 quarantine 属性，要处理（不在包内，不触发重签问题） |
-| 校验 | 不适用（用户自己装的） | 构建期 | TDF 发布页每个包都有 `.sha256` 与 `.asc`（2026-10-15 实测 26.8.1 存在）；我们**在清单里钉死 sha256**，不信运行时下载到的校验文件 |
-| 离线 / 内网 | 可用 | 可用 | 首次必须联网；企业内网、国内访问 TDF 镜像慢都是现实问题 |
-| 版本控制 | 不受控，要做最低版本检查 | 完全受控 | 受控 |
-| 许可 | 无 | MPL-2.0，可再分发，要附源码获取说明 | 同左（我们只是代下） |
-| 解包 | 无 | 构建期 | macOS `hdiutil attach` 拷 `.app`；Windows `msiexec /a` 管理员解包（不安装、不写注册表）；Linux deb 解包。三套平台代码 + 失败恢复 |
+|               | (a) 探测本机已装         | (b) 随安装包分发                                                                                                                                                    | (c) 首次使用时按需下载                                                                                                           |
+| ------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 体积          | 0                        | 每个切包 +285 MB（macOS arm64 dmg）/ +295 MB（macOS x64）/ +358 MB（Windows msi）/ +210 MB（Linux deb tar），解开后近 1 GB 量级；当前包约 100 MB 量级，**变成四倍** | 安装包 0；首次用时下同样体积                                                                                                     |
+| 签名 / 平台料 | 无                       | 每个切包一份目标平台的 LibreOffice，第四样「必须换成目标平台的料」；macOS 要对嵌套 .app 重签并逐个补豁免，§1.3 那类 133 死法风险成倍                                | 下载物不进我们的签名链；macOS 落地后有 quarantine 属性，要处理（不在包内，不触发重签问题）                                       |
+| 校验          | 不适用（用户自己装的）   | 构建期                                                                                                                                                              | TDF 发布页每个包都有 `.sha256` 与 `.asc`（2026-10-15 实测 26.8.1 存在）；我们**在清单里钉死 sha256**，不信运行时下载到的校验文件 |
+| 离线 / 内网   | 可用                     | 可用                                                                                                                                                                | 首次必须联网；企业内网、国内访问 TDF 镜像慢都是现实问题                                                                          |
+| 版本控制      | 不受控，要做最低版本检查 | 完全受控                                                                                                                                                            | 受控                                                                                                                             |
+| 许可          | 无                       | MPL-2.0，可再分发，要附源码获取说明                                                                                                                                 | 同左（我们只是代下）                                                                                                             |
+| 解包          | 无                       | 构建期                                                                                                                                                              | macOS `hdiutil attach` 拷 `.app`；Windows `msiexec /a` 管理员解包（不安装、不写注册表）；Linux deb 解包。三套平台代码 + 失败恢复 |
 
 **推荐：第一版只做 (a)，(c) 列为后续、(b) 否决。**
 
@@ -198,20 +198,20 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
   3. `Read` 只拦凭证文件（`guardReadPath`），读得到 `<home>` 下的这个目录；需在实现里用一条
      用例钉住「`Read` 能读回 `render_document` 返回的路径」，防将来 `Read` 收紧时整条链静默断掉。
   4. 内容寻址天然去重；源文件改了摘要就变，不会读到旧图。
-  缓存回收：按目录总量上限（如 512 MB）LRU 清理，记进已知口子起步即可。
+     缓存回收：按目录总量上限（如 512 MB）LRU 清理，记进已知口子起步即可。
 - 「模型可见即已记录」：工具返回的文本（路径、页数、尺寸）照常进会话日志；图片字节本身进不进
   模型请求是 6.2 的事，6.2 必须让 `Read` 返回的图像块以对象库定位符记进日志——在 6.2 那边落实，
   这里只记依赖。
 
 ## 六、降级
 
-| 状态 | 判据 | 模型侧 | 用户侧 |
-| --- | --- | --- | --- |
-| 可用 | 探测到 + 版本达标 + 沙箱可用 | 工具在表上 | 卡片「已启用」，可选显示 LibreOffice 版本 |
-| 未安装 | 探测不到 | **工具不装**，提示词一个字都不提（「文本条件与事实同条件」：没有工具就没有关于它的话） | 卡片「需要 LibreOffice」+ 一句可行动的说明与官方下载入口；装完无需重启 |
-| 配置路径无效 | `sofficePath` 给了但不可执行 | 工具不装 | 卡片指出是哪个路径、怎么改 |
-| 版本过低 / 受限环境跑不起来 | `--version` 不达标 / spike S3 的那一档 | 工具不装 | 卡片说明原因与下一步 |
-| 单次失败 | 超时、文档损坏、超页数上限 | 工具返回失败，原因 + 下一步（三段式），不建议原样重试 | 无 |
+| 状态                        | 判据                                   | 模型侧                                                                                 | 用户侧                                                                 |
+| --------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 可用                        | 探测到 + 版本达标 + 沙箱可用           | 工具在表上                                                                             | 卡片「已启用」，可选显示 LibreOffice 版本                              |
+| 未安装                      | 探测不到                               | **工具不装**，提示词一个字都不提（「文本条件与事实同条件」：没有工具就没有关于它的话） | 卡片「需要 LibreOffice」+ 一句可行动的说明与官方下载入口；装完无需重启 |
+| 配置路径无效                | `sofficePath` 给了但不可执行           | 工具不装                                                                               | 卡片指出是哪个路径、怎么改                                             |
+| 版本过低 / 受限环境跑不起来 | `--version` 不达标 / spike S3 的那一档 | 工具不装                                                                               | 卡片说明原因与下一步                                                   |
+| 单次失败                    | 超时、文档损坏、超页数上限             | 工具返回失败，原因 + 下一步（三段式），不建议原样重试                                  | 无                                                                     |
 
 桌面预览侧：未安装时 `libreoffice-pdf@1` 根本不注册，界面沿用现有降级；现有那句
 「当前宿主未配置受限的 Office 预览转换器，请在系统应用中打开此文件。」是给开发者看的措辞，
@@ -259,17 +259,70 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
 - 变异检验至少四处：探测优先级、沙箱策略里的额外可写根、缺资源时的空工具表、预览与工具共用
   同一实例。
 
-## 九、待 spike（实现前先做，结论回填本文）
+## 九、spike 结论（2026-10-15，实现代理回填）
 
-- **S1 探测与版本**：三平台的安装路径与 Windows 注册表键；`soffice.com` 与 `soffice.exe` 在无头
-  转换时的等待行为；最低可用版本；`--version` 输出格式。
-- **S2 光栅化库**：PDFium wasm 的具体发行包、许可证、体积（进 sidecar 后安装包增量）、对
-  LibreOffice 产出 PDF（嵌入中日韩子集字体）的渲染正确性、单页耗时。不达标的备选：每页一次
-  `soffice` 的 PDF→PNG（慢，作为保底）。
-- **S3 受限执行**：Seatbelt / bwrap / Landlock / Windows ACL 四个后端下 `soffice` 在 §五 策略里
-  能否完成转换；外链资源是否触网与关闭方法；首次启动（新用户目录）耗时。
-- **S4 字体**：Windows / Linux 缺中日韩字体时的表现（豆腐块还是替换），是否需要在工具结果里
-  如实提示「本机缺字体，渲染图与实际可能不同」。
+本机（macOS 26 arm64）**没有 LibreOffice，按要求不安装**。下面每条标明「已实测」「据文档 / 代码核实」
+或「待真机验证」；后者在实现里一律走注入可测的那一半，真跑 `soffice` 的用例 `describe.runIf(sofficeFound)`。
+
+### S1 探测与版本
+
+- **路径表**（据各平台安装器的缺省落点核实，未实机）：macOS
+  `/Applications/LibreOffice.app/Contents/MacOS/soffice`、`~/Applications/…` 同形；Homebrew cask 装的也是
+  这个 `.app`，并把 `soffice` 链进 `/opt/homebrew/bin`（Intel 为 `/usr/local/bin`）——两条都在探测表上。
+  Linux：发行版包 `/usr/lib/libreoffice/program/soffice`，TDF 官方 deb/rpm `/opt/libreoffice<版本>/program/soffice`，
+  snap `/snap/bin/libreoffice`。Windows：`%ProgramFiles%\LibreOffice\program\`、`%ProgramFiles(x86)%\…`。
+- **Windows 用 `soffice.com` 优先、退 `soffice.exe`**：前者是控制台入口，会等到转换结束并把 `--version`
+  打到标准输出；后者是 GUI 子系统程序，标准输出拿不到。**待真机验证**（等待行为与输出两件事都要在
+  Windows 上实测一次）。
+- **注册表 `HKLM\SOFTWARE\LibreOffice\UNO\InstallPath` 第一版不做**：缺省安装都落在 Program Files，
+  自定义落点有显式配置一档兜底；多一次 `reg query` 子进程换来的只是少数人省一次配置。列入后续。
+- **`--version` 输出形如 `LibreOffice 24.8.4.2 bcf2f6d…`**（新版本号是「年.月」，旧版是 `7.6.4.1`）；
+  解析取前两段数字。**最低版本定为 7.0**：更早的版本早已停止安全更新，而本功能恰恰是拿它去解析不可信
+  文档；7.x 仍覆盖 Debian 12（7.4）、Ubuntu 22.04（7.3）这些还在服役的发行版。输出解析不出版本号时
+  按「无法运行」降级，不猜。
+- **`--version` 也穿沙箱**：它是本功能第一次真起 `soffice`，与转换走同一条受限路径，顺带就是
+  「受限环境里起得来吗」的探针（见 S3）——不另开一条不受限的子进程路径。
+
+### S2 光栅化库（已实测）
+
+- **选 `@hyzyla/pdfium@2.1.13`**（MIT；内嵌的 PDFium wasm 构建自 Google PDFium，BSD-3-Clause / Apache-2.0）。
+  零运行时依赖；Node 入口按 `import.meta.url` 读同包的 `dist/pdfium.wasm`，因此照现有 sidecar「原样铺包树」
+  的做法就能带上，不涉及任何按三元组取的原生料（`native-binary-gate` 只认 Mach-O / PE / ELF，wasm 不在其列）。
+  `3.0.0` 发布于 2026-10-10，**不满两周，不用**。备选 `@embedpdf/pdfium@2.15.1`（MIT，wasm 4.6 MB）未深测。
+- **体积**：包解开 12 MB（wasm 3.99 MB + 一份 base64 副本 5.3 MB + 浏览器 / worker 入口），整包 gzip 后
+  4.9 MB——这就是安装包的增量量级。
+- **中日韩字形**：用 `cupsfilter` 现生成一份两页、嵌入 PingFang SC / Apple SD Gothic Neo 子集字体的 PDF，
+  渲染出的字形正确（目视核对过截图）。LibreOffice 导出 PDF 缺省嵌入字体，所以本管线的输入都属于这一类；
+  **用户直接给的、未嵌入中日韩字体的 PDF 会缺字**（wasm 里的 PDFium 够不着系统字体）——记入已知口子。
+- **耗时**：库初始化 16 ms；Letter 页面按长边 1568 渲成位图 3–9 ms/页。PNG 编码（`node:zlib`）另计，
+  在共享库的用例里量。
+- 输出是 **BGRA**，转 RGBA 后交 `encodePng`。
+
+### S3 受限执行（据代码核实；真机部分待验证）
+
+- **Seatbelt**（`core/src/exec/backends/seatbelt.ts`）的基线是 `(allow default)` + `(deny file-write*)` +
+  可写根白名单：读、执行、mach 与 IPC 全放行，只收写。`soffice` 已知的写入点逐条落到作业目录：用户配置
+  （`-env:UserInstallation`）、`TMPDIR`、`HOME`。`~/Library/Saved Application State` 由 `--norestore` 与无头
+  模式避开、CoreText 字体缓存经 `fontd` 走 IPC——**这两条是推断，待真机验证**。
+- **bwrap / Landlock**：只读绑定根 + 作业目录可写；fontconfig 缓存跟着 `HOME` 进作业目录。**待真机验证。**
+- **Windows ACL 后端**：**待真机验证。**
+- **跑不起来就是降级档**：版本探针在受限环境里失败（含 `SandboxUnavailableError`）时，状态就是
+  「无法在受限环境中运行」，工具不装、卡片说明原因；**不放开沙箱**。
+- **网络**：沙箱接缝不管网络。每次转换的新用户目录里预置一份 `registrymodifications.xcu`：
+  `BlockUntrustedRefererLinks=true`（不拉取文档里的外链资源）、`MacroSecurityLevel=3` 与
+  `DisableMacrosExecution=true`（不执行宏）。LibreOffice 不认识的键会被忽略，所以预置无害；**是否真的
+  挡住外链请求，待真机抓包验证**——在那之前它仍记在已知口子里，不是强制边界。
+- **首次启动耗时**：每次转换都是新用户目录，首启要建配置，预计数秒。**待真机测量**；若不可接受，
+  改为进程级复用一份用户目录（串行队列已保证同一时刻只有一个 `soffice` 在用它）。
+
+### S4 缺字体（推断；待真机验证）
+
+- LibreOffice 缺字体时走自身替换表 + fontconfig 回退；回退字体里也没有字形时出豆腐块。导出的 PDF 嵌入的是
+  **它实际用的字体**，所以光栅化出来的图如实反映 LibreOffice 的排版结果，偏差来自 LibreOffice 那一步，
+  不来自光栅化。
+- **第一版不在工具结果里提示「缺字体」**：没有可靠信号（要解析 LibreOffice 的警告输出或比对 PDF 字体表），
+  写一句「可能缺字体」的固定提示等于每次都说、等于不说。工具描述已写明「渲染图与实际效果可能不同」。
+  Windows / Linux 缺中日韩字体时的实际表现**待真机验证**。
 
 ## 十、需要裁决的点
 
@@ -280,3 +333,33 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
 4. **与 6.2 的先后**：没有 6.2，`render_document` 的产出只能交给 `image_describe`（慢链路），
    §2.3 的问题只解决一半。建议 6.2 与本 change 并行，验收以两者都落地为准。
 5. 工具名 `render_document`（而非 `office_render`）。
+
+### 裁决（2026-10-15，用户已裁）
+
+1. **LibreOffice 来源**：只做 (a) 探测本机已装；(c) 按需下载列入后续；(b) 否决。
+2. **包归属**：方案 A——共享库 `@topos/document-render` + 平台资源 `DocumentRenderAccess`
+   （`@topos/plugin-node-api`，经 `platformNeeds.documentRender` 申请）+ 新插件
+   `@topos/plugin-document-render`；两个组合根各具体化一个实例，桌面端同一实例喂 `officePreview.convert`。
+3. **页图落点**：`<home>/cache/document-render/<pdf-sha256>/<longEdge>/page-<n>.png`，不进工作区；
+   「`Read` 读得到它」由用例钉住。
+4. **与 6.2 的关系**：主模型看图由并行切片 `feat/image-fast-path` 负责（`Read` 对多模态主模型返回图像块）；
+   本 change 不碰 `Read`，工具结果只返回页图路径列表与页数。
+5. **工具名** `render_document`。
+
+## 十一、实施中与原设计不同之处（实现代理记录）
+
+- **平台资源的 `render` 收字节，不收路径。** 原设计是 `render({ path, … })`。改为
+  `render({ name, bytes, pages, longEdge, signal })`：读工作区文件这一步留在工具里、走
+  `guardConfinedReadPath` + `ToolContext.fs`（与 `image_describe` 同一道闸），渲染器因此不认识任何工作区，
+  桌面预览（没有运行上下文）也能用同一个接口。
+- **PDF 缓存落在渲染器自己的缓存目录**（`<home>/cache/document-render/pdf/<源摘要>@<版本>.pdf`），
+  不进对象库。共享靠的是**同一个渲染器实例**：预览先转过的文件，工具再要时命中同一份缓存，反之亦然；
+  预览那一侧仍照旧把 PDF 经 `input.write` 写进对象库，供界面取。
+- **`libreoffice-pdf@1` 只要组合根配了渲染器就注册**，不再按启动时的探测结果决定注册与否。
+  未安装 / 不可用时它的 `generate` 抛一句面向用户的原因，预览接缝记为 `provider-failed`，资料库回退原件。
+  理由：§三 承诺「装完无需重启」，而「启动时没探到就不注册」意味着装完必须重启后台服务才有预览。
+- **配置键**：用户级 `config.json` 的 `extensions["topos.document-render"].sofficePath`
+  （与插件运行时命名空间同形，`topos.mcp` 先例），而不是 `topos.documentRender`。
+- **卡片状态走通用通道**：宿主的 `plugin.list` 对「运行贡献声明了 `platformNeeds.documentRender`」的插件，
+  在平台资源不可用时把渲染器给出的原因填进既有的 `needsConfig`；界面复用「已启用，但……」那一行，
+  宿主与界面都不认识这个插件的 id。
