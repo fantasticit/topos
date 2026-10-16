@@ -38,7 +38,7 @@ import {
   type PluginModelBindingStatus,
 } from '@topos/plugin-node-api';
 import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
-import { PLUGIN_INTERNAL_TERMS_VAR } from './prompts.js';
+import { PLUGIN_INTERNAL_TERMS_VAR, assertPluginVarsDoNotShadowPlatform } from './prompts.js';
 
 import {
   declaredInternalsOfSnapshot,
@@ -424,9 +424,7 @@ async function pluginWiringOf(
     undefined,
     facts.ownerModelBindings,
   );
-  if (Object.hasOwn(pluginRun.promptVars, PLUGIN_INTERNAL_TERMS_VAR)) {
-    throw new Error(`PLUGIN_PROMPT_VAR_SHADOWS_PLATFORM：${PLUGIN_INTERNAL_TERMS_VAR}`);
-  }
+  assertPluginVarsDoNotShadowPlatform(pluginRun.promptVars);
   // 已启用插件在 manifest 里声明的数据用途与内部词；与提示词目录用同一份启用集合。
   const declared = declaredInternalsOfSnapshot(facts.pluginGeneration, facts.enabledPluginIds);
   // 名称索引、正文来源与提示词变量由各插件从上面的通用事实原子物化。
