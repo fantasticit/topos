@@ -30,10 +30,7 @@ const PLATFORM_ROOTS = [
   'packages/topos-plugin-trajectory/src',
 ] as const;
 
-const RETIRED_TERM_GATES: readonly { readonly file: string; readonly token: string }[] = [
-  { file: 'packages/topos-app/test/package/user-facing-agent-copy.test.ts', token: '外部 Agent' },
-  { file: 'packages/topos-host/test/package/user-facing-agent-copy.test.ts', token: '外部 Agent' },
-];
+const RETIRED_TERM_GATES: readonly { readonly file: string; readonly token: string }[] = [];
 
 function exempt(hit: DomainHit): boolean {
   return RETIRED_TERM_GATES.some((gate) => gate.file === hit.file && gate.token === hit.token);
