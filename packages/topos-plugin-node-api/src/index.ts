@@ -43,6 +43,7 @@ export * from './session-presenter.js';
 export * from './session-input.js';
 export * from './summon-provider.js';
 export * from './run-contribution.js';
+export * from './document-render-access.js';
 export * from './cli-session.js';
 export * from './process-supervisor.js';
 export * from './user-runtime.js';

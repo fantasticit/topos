@@ -10,6 +10,7 @@ import type {
   Tool,
   WorkspaceContext,
 } from '@topos/core';
+import type { DocumentRenderAccess } from './document-render-access.js';
 import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
 import type { PluginRunSummon } from './summon-provider.js';
 
@@ -57,6 +58,11 @@ export interface PluginRunContext {
         readonly workspaceRootIdentity?: string | undefined;
       }
     | undefined;
+  /**
+   * 文档渲染平台资源；只交给在 `platformNeeds.documentRender` 里申请了它的运行贡献。
+   * 组合根没有具体化它时缺席——插件按「能力不在」处理，不报错。
+   */
+  readonly documentRender?: DocumentRenderAccess | undefined;
 }
 
 /** 插件对本轮配置口袋、提示词变量与动态标志的原子投影。 */
@@ -109,6 +115,8 @@ export interface PluginRunContribution {
         readonly delegatedWritableRoots?: boolean | undefined;
         /** 派生执行体获准写入的工作区相对目录；平台负责校验并物化绝对路径。 */
         readonly delegatedWritableRootDirnames?: readonly string[] | undefined;
+        /** 申请文档渲染平台资源（`PluginRunContext.documentRender`）。 */
+        readonly documentRender?: boolean | undefined;
       }
     | undefined;
   materialize(
