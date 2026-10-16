@@ -135,6 +135,25 @@ describe('入口工具按专家白名单收窄', () => {
     await runtime.close();
   });
 
+  it('必然失败的调用审批前就被拦下：被裁掉的、不存在的、缺 tool 的 call；成员内的放行', async () => {
+    const runtime = await runtimeOf([]);
+    const narrowed = only(pick(runtime, ['mcp__notes__search']));
+    const [original] = runtime.tools;
+    const rejected = (tool: Tool | undefined, input: unknown) => tool?.precheck?.(input)?.code;
+
+    expect(rejected(narrowed, { action: 'call', tool: 'remove' })).toBe('invalid-input');
+    expect(rejected(narrowed, { action: 'call', tool: 'mcp__notes__remove' })).toBe(
+      'invalid-input',
+    );
+    expect(rejected(narrowed, { action: 'call' })).toBe('invalid-input');
+    expect(rejected(narrowed, { action: 'describe', tools: ['remove'] })).toBe('invalid-input');
+    expect(rejected(original, { action: 'call', tool: 'missing' })).toBe('invalid-input');
+    expect(rejected(narrowed, { action: 'call', tool: 'search' })).toBeUndefined();
+    expect(rejected(original, { action: 'call', tool: 'remove' })).toBeUndefined();
+    expect(rejected(narrowed, { action: 'describe', tools: ['search'] })).toBeUndefined();
+    await runtime.close();
+  });
+
   it('写全部（通配展开后的形状）或写入口真名：拿到原件，三件都在', async () => {
     const runtime = await runtimeOf([]);
     const [original] = runtime.tools;

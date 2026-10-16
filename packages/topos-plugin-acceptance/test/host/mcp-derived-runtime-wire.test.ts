@@ -34,14 +34,18 @@ import {
   openWorkspaceContext,
   type AgentConfig,
   type ConfinedArgv,
+  type ModelStreamChunk,
   type ModelTransport,
+  type PermissionRequest,
   type ProcessRunResult,
+  type TransportRequest,
   type BlobLocator,
   type SandboxSeam,
   type Tool,
   type ToolContext,
 } from '@topos/core';
 import {
+  mcpBoundaryGuard,
   mcpGatewayToolName,
   mcpToolIntegration,
   openMcpRuntime,
@@ -91,7 +95,7 @@ const NEVER_ASKED: ModelTransport = {
   },
 };
 
-async function runContext() {
+async function runContext(transport: ModelTransport = NEVER_ASKED) {
   const home = fs.mkdtempSync(path.join(tmpdir(), 'topos-mcp-derived-'));
   homes.push(home);
   const process_ = createProcessContext({
@@ -99,11 +103,11 @@ async function runContext() {
     sandbox: FAKE_SANDBOX,
     runner: FAKE_RUNNER,
     searchRunner: FAKE_RUNNER,
-    transport: NEVER_ASKED,
+    transport,
   });
   const workspace = await openWorkspaceContext(process_, { userId: 'u1', workspaceId: 'w1' });
   const session = openSessionContext(workspace, { sessionId: 's1' });
-  const run = beginRun(session, { runId: 'r1' });
+  const run = beginRun(session, { runId: `r${String(homes.length)}` });
   fs.mkdirSync(workspace.scope.root, { recursive: true });
   disposers.push(() => {
     run.dispose();
@@ -239,6 +243,139 @@ describe('MCP 派生运行共享', () => {
     expect(called.filter((name) => name === 'erase')).toEqual(['erase']);
     await runtime.close();
     expect(closes).toBe(1);
+  });
+});
+
+const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+
+/** 第一轮调一次入口工具（入参由用例给），第二轮收尾；记下每一轮的请求。 */
+function callingTransport(
+  name: string,
+  input: unknown,
+): ModelTransport & { readonly requests: TransportRequest[] } {
+  const requests: TransportRequest[] = [];
+  return {
+    id: 'calling',
+    requests,
+    async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+      requests.push(request);
+      yield { type: 'message_start', messageId: `m${String(requests.length)}` };
+      if (requests.length > 1) {
+        yield { type: 'text_delta', text: '好' };
+        yield { type: 'stop', reason: 'end_turn' };
+      } else {
+        yield { type: 'tool_call_start', callId: 'c1', name };
+        yield { type: 'tool_call_input_delta', callId: 'c1', partialJson: JSON.stringify(input) };
+        yield { type: 'tool_call_end', callId: 'c1' };
+        yield { type: 'stop', reason: 'tool_use' };
+      }
+      yield { type: 'usage', usage: USAGE };
+    },
+  };
+}
+
+/** 那次入口调用回灌给模型的结果。找不到即 `undefined`。 */
+function toolResultOf(
+  requests: readonly TransportRequest[],
+): { readonly isError?: boolean } | undefined {
+  for (const request of requests) {
+    for (const message of request.messages) {
+      const parts = (message as { content?: readonly unknown[] }).content ?? [];
+      for (const part of parts) {
+        const one = part as { kind?: string; callId?: string; isError?: boolean };
+        if (one.kind === 'tool_result' && one.callId === 'c1') {
+          return one;
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
+describe('MCP 收窄入口经真实审批闸门', () => {
+  it('ask 服务器：白名单内的 call 出审批卡且卡上是那件工具；被裁掉的名字不出卡、以失败回灌', async () => {
+    const called: string[] = [];
+    const runtime = await openMcpRuntime(
+      {
+        version: 1,
+        servers: [
+          {
+            id: 'guarded',
+            name: '需审批服务',
+            enabled: true,
+            toolApproval: 'ask',
+            transport: 'stdio',
+            command: 'server',
+          },
+        ],
+      },
+      {
+        workspaceRoot: 'D:\\workspace',
+        clientFactory: async () => ({
+          instructions: undefined,
+          protocolVersion: '2026-07-28',
+          listTools: async () => [
+            { name: 'lookup', inputSchema: { type: 'object', properties: {} } },
+            { name: 'erase', inputSchema: { type: 'object', properties: {} } },
+          ],
+          callTool: async (name) => {
+            called.push(name);
+            return { content: [{ type: 'text', text: 'ok' }] };
+          },
+          close: async () => undefined,
+        }),
+      },
+    );
+    const expert = {
+      name: 'remote-user',
+      description: '只调用显式允许的远程工具',
+      mode: 'read-only',
+      tier: 'fast',
+      toolNames: ['mcp__guarded__lookup'],
+    };
+    const permissions: PermissionRequest[] = [];
+    const base = {
+      bashTool: false,
+      modelName: 'test-model',
+      deploymentMode: 'workspace-write',
+      requiredEnforcement: 'full',
+      shell:
+        process.platform === 'win32'
+          ? ['C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', '-Command']
+          : ['/bin/sh', '-c'],
+      toolExtensions: [mcpToolIntegration(runtime).toolExtension],
+      boundaryForTools: (tools: readonly Tool[]) => mcpBoundaryGuard(runtime, tools),
+      permission: async (request: PermissionRequest) => {
+        permissions.push(request);
+        return { type: 'permission', decision: 'denied' };
+      },
+    } as unknown as AgentConfig;
+    const derived = [
+      childAgentConfig(base, expert as never),
+      memberAgentConfig(base, { name: '核查', expert: expert.name } as never, expert as never, {}),
+    ];
+    const gateway = mcpGatewayToolName('guarded');
+    const runOnce = async (config: AgentConfig, input: unknown) => {
+      const transport = callingTransport(gateway, input);
+      const run = await runContext(transport);
+      await createAgent(run, config).start({ input: [{ kind: 'text', text: '开始' }] as never });
+      return toolResultOf(transport.requests);
+    };
+
+    for (const config of derived) {
+      permissions.length = 0;
+      await runOnce(config, { action: 'call', tool: 'lookup' });
+      expect(permissions.map((request) => request.violation)).toMatchObject([
+        { kind: 'host.tool', tool: 'mcp__guarded__lookup' },
+      ]);
+
+      permissions.length = 0;
+      const refused = await runOnce(config, { action: 'call', tool: 'erase' });
+      expect(permissions).toEqual([]);
+      expect(refused?.isError).toBe(true);
+    }
+    expect(called).toEqual([]);
+    await runtime.close();
   });
 });
 

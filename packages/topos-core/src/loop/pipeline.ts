@@ -364,6 +364,11 @@ async function attempt(
   tool: Tool,
   call: ToolCallRecord,
 ): Promise<Attempt> {
+  // 必然失败的调用不进审批：卡上的会是一个不会发生的操作，「始终允许」却会留下真规则。
+  const rejected = tool.precheck?.(call.input);
+  if (rejected !== undefined) {
+    return { result: rejected, status: 'error', approval: undefined };
+  }
   let approval: ApprovalOutcome | undefined;
   try {
     approval = await authorize(options, tool, call);

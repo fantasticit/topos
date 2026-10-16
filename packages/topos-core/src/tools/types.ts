@@ -292,6 +292,15 @@ export interface Tool {
    * 也包上，否则收窄出来的那件会绕过外面那层。
    */
   narrowTo?(aliases: readonly string[]): Tool;
+  /**
+   * 审批之前的入参预检。返回一条失败结果即判定这次调用**必然失败**：不进审批、不执行，
+   * 结局就是这条结果；返回 `undefined` 照常审批与执行。
+   *
+   * 给「入参本身就指不到任何可执行目标」的情形用——让这种调用进审批，审批卡上就是一个
+   * 不会发生的操作，而用户在卡上选的「始终允许」会留下一条对应那个目标的持久规则。
+   * 只做不碰外部的纯校验；执行时 `execute` 仍须自己再判一次。
+   */
+  precheck?(input: unknown): ToolResult | undefined;
   execute(input: unknown, context: ToolContext): Promise<ToolResult>;
 }
 
