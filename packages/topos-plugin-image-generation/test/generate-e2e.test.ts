@@ -23,26 +23,24 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { decodeFrame, encodeFrame } from '@core/protocol/codec';
-import { isUnknownAgentEvent } from '@core/protocol/events';
-import { PROTOCOL_MINOR_VERSION, PROTOCOL_VERSION } from '@core/protocol/version';
-import type { AgentEvent } from '@core/protocol/events';
-import type { EventFrame } from '@core/protocol/frames';
-
+import {
+  PROTOCOL_MINOR_VERSION,
+  PROTOCOL_VERSION,
+  decodeFrame,
+  encodeFrame,
+  isUnknownAgentEvent,
+  type AgentEvent,
+  type EventFrame,
+} from '@topos/core/protocol';
 import { PRESENTATION_FIELD } from '@topos/core/extension';
+import { makeAgentFixture, textStep, toolStep, userInput } from '@topos/core/testing';
 import type { PluginResolvedModelBinding } from '@topos/plugin-node-api';
 
 import { IMAGE_GENERATED_EVENT_TYPE } from '@/events.js';
 import { imageGenerationToolExtension } from '@/runtime.js';
 import type { ImageBytes } from '@/types.js';
 
-import {
-  makeAgentFixture,
-  textStep,
-  toolStep,
-  userInput,
-  type AgentFixture,
-} from './support/agent-fixture.js';
+import type { AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 
@@ -120,7 +118,7 @@ async function runOnce(options: { readonly wireEvents?: boolean } = {}): Promise
         ),
     ),
   );
-  const made = await makeAgentFixture(SCRIPT);
+  const made = await makeAgentFixture({ attempts: SCRIPT });
   fixture = made;
   const agent = made.agent({
     toolExtensions: [imageGenerationToolExtension(BINDING)],
@@ -162,7 +160,7 @@ describe('模型画完图，转录里看得见那张图', () => {
     const landed = Object.fromEntries(rows.map((row) => [row.key, row.value]));
 
     // 扩展名按实际字节校正过：模型说 `.png`，端点回的是 WebP。
-    expect(made.read('out/cat.webp')).toEqual(WEBP.bytes);
+    expect(readWorkspaceFile(made, 'out/cat.webp')).toEqual(WEBP.bytes);
     expect(landed).toMatchObject({ 落点: 'out/cat.webp', 格式: 'image/webp' });
     expect(String(display.title)).toContain('out/cat.webp');
     expect(fs.existsSync(path.join(made.workspaceRoot, String(landed.落点)))).toBe(true);
@@ -181,7 +179,13 @@ describe('模型画完图，转录里看得见那张图', () => {
   it('组合根没给事件出口时照样落盘——「没人看」与「工具炸了」必须分得开', async () => {
     const made = await runOnce({ wireEvents: false });
 
-    expect(made.read('out/cat.webp')).toEqual(WEBP.bytes);
+    expect(readWorkspaceFile(made, 'out/cat.webp')).toEqual(WEBP.bytes);
     expect(made.events).toEqual([]);
   });
 });
+
+/** 读回工作区里的一个文件；不存在即 `undefined`。 */
+function readWorkspaceFile(made: AgentFixture, relative: string): Uint8Array | undefined {
+  const at = path.join(made.workspaceRoot, relative);
+  return fs.existsSync(at) ? new Uint8Array(fs.readFileSync(at)) : undefined;
+}

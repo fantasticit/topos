@@ -14,8 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { SandboxExecutionPolicy, ToolContext } from '@topos/core';
-import { createNodePathResolver } from '@core/node/path-resolver';
-import { createNodeWorkspaceFs } from '@core/node/workspace-fs';
+import { createNodePathResolver, createNodeWorkspaceFs } from '@topos/core/testing';
 
 export interface Workspace {
   readonly root: string;
