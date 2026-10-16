@@ -1,6 +1,6 @@
 # 文档渲染（`render_document` 与 Office 派生预览）
 
-界面初稿 v1（2026-10-15，状态：初稿，待用户确认）；设计源 `../../assets/document-render-v1.html`。
+界面初稿 v2（2026-10-16，状态：已经用户确认）；设计源 `../../assets/document-render-v2.html`。
 
 ## 需求：没有 LibreOffice 时是明确降级
 
