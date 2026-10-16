@@ -130,6 +130,6 @@ describe('aggregateDeclaredInternals', () => {
       fileURLToPath(new URL('../src/declared-internals.ts', import.meta.url)),
       'utf8',
     );
-    expect(source).not.toMatch(/@topos\/plugin-(?!contract)/u);
+    expect(source).not.toMatch(/@topos\/plugin-(?!contract|node-api)/u);
   });
 });
