@@ -1,7 +1,6 @@
 # MCP 服务「工具加载」一格：设计
 
-屏幕编号 L1 / L2 / C1 / C2 / D1，**v1，2026-10-15，状态：初稿**（实现前画出，单独成提交；
-未经用户确认）。设计源：[assets/tool-loading-draft.html](assets/tool-loading-draft.html)
+屏幕编号 L1 / L2 / C1 / C2 / D1，**v1，2026-10-15，状态：已经用户确认（2026-10-16）**（实现前画出，单独成提交）。设计源：[assets/tool-loading-draft.html](assets/tool-loading-draft.html)
 （`?scheme=dark` 出暗色档，`?width=narrow` 出 430px 窄窗口档；截图命令见文末）。
 配色全部取 `packages/topos-app/src/shared/theme/tokens.css` 的 token，零颜色字面量；
 图中虚线框是标注，不进实现。
