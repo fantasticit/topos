@@ -203,7 +203,7 @@ export {
  * 转出，于是一个写工具的包要同时引两个入口。合并到任一边都更糟——搬进扩展入口会让
  * 宿主注册自己的工具也得引扩展面，而那面的语义是"往运行时里挂规则"。
  */
-export { previewOf } from '../store/spill.js';
+export { previewOf, truncatedHeadOf } from '../store/spill.js';
 export { fieldOf, stringField, toolFailure } from '../tools/types.js';
 
 /**

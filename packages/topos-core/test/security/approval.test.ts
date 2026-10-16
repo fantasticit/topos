@@ -104,14 +104,19 @@ describe('security/approval 四态结局', () => {
     ]);
   });
 
-  it('拒绝时带回一段可读原因，作为工具结果回给模型', async () => {
+  it('拒绝时附的说明两份文字都带上，且都在固定句之后', async () => {
     const gate = createApprovalGate({
       guard: () => VIOLATION,
       timer: NEVER,
       permission: async () => ({ type: 'permission', decision: 'rejected', reason: '这是私钥' }),
     });
 
-    expect((await gate.authorize(SUBJECT)).reason).toBe('这是私钥');
+    const outcome = await gate.authorize(SUBJECT);
+    expect(outcome.userText).toContain('这是私钥');
+    expect(outcome.userText.startsWith('这是私钥')).toBe(false);
+    expect(outcome.modelText).toContain('这是私钥');
+    expect(outcome.modelText).not.toBe(outcome.userText);
+    expect(outcome.reason).toBe(outcome.modelText);
   });
 
   it('应答方不给原因时也有缺省文字，不会回一段空白给模型', async () => {
@@ -121,7 +126,9 @@ describe('security/approval 四态结局', () => {
       permission: async () => ({ type: 'permission', decision: 'rejected' }),
     });
 
-    expect((await gate.authorize(SUBJECT)).reason.length).toBeGreaterThan(0);
+    const outcome = await gate.authorize(SUBJECT);
+    expect(outcome.modelText.length).toBeGreaterThan(0);
+    expect(outcome.userText.length).toBeGreaterThan(0);
   });
 });
 

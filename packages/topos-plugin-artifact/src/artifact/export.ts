@@ -140,7 +140,7 @@ export async function exportArtifact(
     return {
       kind: 'denied',
       approval,
-      reason: approval.reason,
+      reason: approval.modelText,
       violation: violation as PathOutsideViolation,
     };
   }

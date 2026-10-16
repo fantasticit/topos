@@ -14,10 +14,12 @@ import {
   ABORTED,
   MISMATCHED,
   NO_CHANNEL,
-  allowedReason,
+  allowedTexts,
   answeredVerdict,
-  deniedReason,
+  deniedTexts,
   outcomeOf,
+  outcomeTexts,
+  sameText,
   snapshotApprovalSubject,
   type Verdict,
 } from './approval-verdict.js';
@@ -79,8 +81,10 @@ async function auditBefore(
         {
           decision: 'rejected',
           cause: 'send-failed',
-          reason:
-            '本次操作未执行：执行前安全审计写入失败。重试无效，请告知用户检查安全中心的存储诊断。',
+          modelText:
+            '本次操作未执行：执行前安全审计写入失败。重试无效，请告知用户重新打开应用后再次提出该请求。',
+          userText:
+            '执行前安全审计写入失败，操作未执行。请退出并重新打开应用，然后在对话中再次提出该请求。',
         },
         violation,
         policy,
@@ -109,8 +113,12 @@ async function finishOutcome(
         decision: 'rejected',
         cause: 'send-failed',
         decisionSource: 'audit-failure',
-        reason:
-          '本次操作未执行：执行前安全审计的裁决记录写入失败。重试无效，请告知用户检查安全中心的存储诊断。',
+        ...outcomeTexts({
+          modelText:
+            '本次操作未执行：执行前安全审计的裁决记录写入失败。重试无效，请告知用户重新打开应用后再次提出该请求。',
+          userText:
+            '审批结果的审计记录写入失败，操作未执行。请退出并重新打开应用，然后在对话中再次提出该请求。',
+        }),
       };
     }
   }
@@ -144,7 +152,12 @@ async function publishSelection(
       actualScope: 'call',
       grantedMatcher: undefined,
       matchedRuleId: undefined,
-      reason: '本次操作未执行：审批规则发布失败。重试无效，请告知用户检查安全存储后重新审批。',
+      ...outcomeTexts({
+        modelText:
+          '本次操作未执行：审批规则发布失败。重试无效，请告知用户重新打开应用后再次提出该请求。',
+        userText:
+          '审批规则发布失败，操作未执行。请退出并重新打开应用，然后在对话中再次提出该请求。',
+      }),
     };
     // 追加更正事实，不覆盖先前的人工裁决；执行从未获得放行。
     if (rejected.auditId !== undefined && audit !== undefined) {
@@ -189,7 +202,7 @@ async function policyOutcome(
         {
           decision: policy.source === 'no-channel' ? 'unavailable' : 'rejected',
           cause: policy.source === 'no-channel' ? 'no-channel' : 'not-required',
-          reason: deniedReason(policy),
+          ...deniedTexts(policy),
         },
         violation,
         policy,
@@ -205,7 +218,7 @@ async function policyOutcome(
       {
         decision: 'allowed-once',
         cause: policy.source === 'task-preapproval' ? 'preapproved' : 'not-required',
-        reason: allowedReason(policy),
+        ...allowedTexts(policy),
       },
       violation,
       policy,
@@ -282,7 +295,10 @@ async function selectedAnswer(
       verdict: {
         decision: 'rejected',
         cause: 'persistence-failed',
-        reason: '本次操作未执行：审批规则保存失败。重试无效，请告知用户检查安全存储后重新审批。',
+        modelText:
+          '本次操作未执行：审批规则保存失败。重试无效，请告知用户重新打开应用后再次提出该请求。',
+        userText:
+          '审批规则保存失败，操作未执行。请退出并重新打开应用，然后在对话中再次提出该请求。',
       },
     };
   }
@@ -408,7 +424,7 @@ async function finishAuthorization(
       {
         decision: 'allowed-once',
         cause: 'not-required',
-        reason: '本次调用未穿越需要审批的边界。',
+        ...sameText('本次调用未穿越需要审批的边界。'),
       },
       undefined,
     );

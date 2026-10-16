@@ -4,7 +4,7 @@
  * ## 它补的是哪一个缺口
  *
  * `sandbox-mode-gate.test.ts` 钉住的是文件工具那一侧：只读运行里 `Write` / `Edit`
- * 一律回 `read-only-mode`，措辞明说「只读是这次运行的固定属性，换路径没用」。
+ * 一律回 `read-only-mode`，措辞明说这是只读运行。
  * **走 shell 那条路完全绕过那道闸**——命令类工具刻意不理解命令意图
  * （`topos-sandbox` D1），拦住写入的是沙箱本身，而沙箱给的是一句
  * 「某个动作被拦下了」加一个非零退出码，落到模型眼里就是 `command-failed`。
@@ -73,16 +73,16 @@ describe('只读运行里 shell 被沙箱拦下', () => {
    * **正文要说得出「这是运行的属性」。**
    *
    * 事故里模型换了十几种写法，正是因为它读到的是一句可以理解成"路径不对"的话。
-   * 这一条要求正文明说：换路径、换工具、换一种 API 都是同样的结果。
+   * 正文明说这是只读运行；「换路径、换工具、换 API 都无效」那条规则住在 41 节，
+   * 回执不复述（见 `test/composition/read-only-prompt.test.ts`「只读回执不复述 41 节」）。
    */
-  it('正文说得出这是只读运行，且换一种写法没用', async () => {
+  it('正文说得出这是只读运行', async () => {
     const result = await toolWithDenial().execute(
       { command: 'Set-Content drafts/report.md' },
       { ...fixture.ctx, policy: { ...fixture.ctx.policy, mode: 'read-only' } },
     );
 
     expect(result.output).toContain('只读');
-    expect(result.output).toContain('别再重试');
   });
 
   /** 退出码照旧带回来：加了一层解释，不许把原来的事实吃掉。 */

@@ -66,20 +66,20 @@ export function allowsWrite(mode: SandboxMode): boolean {
 }
 
 /**
- * 只读运行里，写入被拒时对模型说的那段话。**措辞只此一份。**
+ * 只读运行里，写入被拒时回执的「下一步」。**措辞只此一份。**
  *
  * `Write` / `Edit` 那条路与 shell 那条路必须说同一句话：分开写的话，模型在一条路上
- * 读到"别再试了"、在另一条路上读到一句可以理解成"路径不对"的话，于是它换一条路
+ * 读到一句话、在另一条路上读到一句可以理解成"路径不对"的话，于是它换一条路
  * 继续试——那正是实测事故的形状（只读子代理换了十几种写法去写同一个文件）。
  */
 /*
- * **交付那一半刻意不在这里说。** 只读的运行仍可能有交付落点（`extraWritableRoots`），
- * 但这个函数拿不到工具面，判不出这次有没有交付类工具；那句话由声明落点的插件
- * 自己的提示词节承担（文本的条件与事实同条件）。这里只说它管得住的事。
+ * **规则不在这里说。**「换路径、换写法、换语言的 API 都无效，被拒一次就别再试」住在
+ * `prompts/41-mode.md`（`when: readOnly`，与 `guardWriteMode` 同一个谓词 `allowsWrite`），
+ * 回执只写「发生了什么 + 下一步」（design §一 原则 3：一条规则只在一处说）。
+ * 交付那一半同样不在这里：只读的运行仍可能有交付落点（`extraWritableRoots`），
+ * 那句话由声明落点的插件自己的提示词节承担（文本的条件与事实同条件）。
  */
-const READ_ONLY_ADVICE =
-  '本次运行是只读的：Write / Edit 与 shell 写入都会被拒，换路径或换写法无效，别再重试。' +
-  '要改既有文件，请让用户把本次运行改为可写模式。';
+const READ_ONLY_NEXT = '要改文件，请告知用户把本次运行改为可写模式。';
 
 /**
  * 命令类工具那条路的只读拒绝理由（`tools/bash.ts` 用）。
@@ -89,7 +89,7 @@ const READ_ONLY_ADVICE =
  * 命令意图的风险分类必然被绕过，本包没有、将来也不该有（`topos-sandbox` D1）。
  */
 export function readOnlyDenialMessage(mode: SandboxMode, backend: string): string {
-  return `沙箱（后端 ${backend}）拦下了这条命令的某个动作，本次运行的模式是 ${mode}（只读）。${READ_ONLY_ADVICE}`;
+  return `本次运行是只读的（沙箱模式 ${mode}），沙箱（后端 ${backend}）拦下了这条命令的某个动作；${READ_ONLY_NEXT}`;
 }
 
 /**
@@ -152,7 +152,7 @@ export function guardWriteMode(
   }
   return toolFailure(
     'read-only-mode',
-    `沙箱模式是 ${policy.mode}（只读），${toolName} 已拒绝，盘上一个字节都没动。${READ_ONLY_ADVICE}`,
+    `本次运行是只读的（沙箱模式 ${policy.mode}），${toolName} 未写入任何内容；${READ_ONLY_NEXT}`,
   );
 }
 
