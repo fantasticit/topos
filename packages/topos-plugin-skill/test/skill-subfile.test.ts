@@ -27,9 +27,9 @@ import { createNodeSkillSource } from '@/source';
 import type { SkillSource } from '@/ports';
 import { createSkillTool } from '@/tool';
 
-import { makeFixture, type Fixture } from './support/tools';
+import { makeToolContext, type ToolContextFixture } from '@topos/core/testing';
 
-let fixture: Fixture;
+let fixture: ToolContextFixture;
 /** 技能目录**刻意放在沙箱根之外**——那正是真实布局（`<ws>/skills` 与 `<home>/skills`）。 */
 let skillsDir: string;
 
@@ -45,7 +45,7 @@ function tool(source?: SkillSource) {
 }
 
 beforeEach(() => {
-  fixture = makeFixture('skill-subfile');
+  fixture = makeToolContext('skill-subfile');
   skillsDir = path.join(fixture.base, 'skills');
   writeSkillFile('demo/SKILL.md', '# demo\n细则见 references/guide.md。\n');
   writeSkillFile('demo/references/guide.md', '细则正文\n');

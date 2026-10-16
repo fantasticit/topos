@@ -21,7 +21,7 @@ import { installSkills } from '@/install';
 import { createNodeSkillSource } from '@/source';
 import { createSkillTool } from '@/tool';
 
-import { makeFixture } from './support/tools';
+import { makeToolContext } from '@topos/core/testing';
 
 import { makeTarGz, makeZip } from './support/archive';
 
@@ -176,7 +176,7 @@ describe('恶意包', () => {
 
 describe('装完之后模型真的用得上', () => {
   it('Skill 读得到正文，也读得到 references/ 下的子文件', async () => {
-    const fixture = makeFixture('skill-install-archive');
+    const fixture = makeToolContext('skill-install-archive');
     const archive = await archiveOf('whatever.tar.gz', makeTarGz(NESTED));
     // 落点刻意在沙箱根之外——那正是真实布局（`<home>/skills`）。
     const skillsDir = path.join(fixture.base, 'skills');

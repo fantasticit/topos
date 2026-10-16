@@ -9,7 +9,7 @@ import { SKILL_NOT_WRITABLE_CODE, skillCliCommand } from '@/cli-command.js';
 import { enabledWorkspaceSkillSource } from '@/runtime.js';
 import { readSkillState } from '@/state.js';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture.js';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 

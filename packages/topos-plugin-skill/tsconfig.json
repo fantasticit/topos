@@ -23,6 +23,7 @@
       "@topos/core/extension": ["../topos-core/src/extension/index.ts"],
       "@topos/core/plugin-control": ["../topos-core/src/plugin/control.ts"],
       "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
+      "@topos/core/testing": ["../topos-core/src/testing/index.ts"],
       "@topos/core/tool-guard": ["../topos-core/src/tools/guard.ts"],
       "@topos/core": ["../topos-core/src/index.ts"],
       "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"],

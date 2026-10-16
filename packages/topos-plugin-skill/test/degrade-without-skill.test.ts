@@ -16,13 +16,11 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { parseExpertConfig, resolveExpertConfig } from '@core/expert/index';
+import { createBuiltinExperts, parseExpertConfig, resolveExpertConfig } from '@topos/core';
+import { makeAgentFixture, textStep, userInput, type AgentFixture } from '@topos/core/testing';
 
 import { SKILL_TOOL_NAME } from '@/tool';
 import { SKILL_PROMPT_FLAG, skillPromptDir, skillPromptFlags } from '@/runtime';
-
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep, userInput } from './support/loop';
 
 let fixture: AgentFixture | undefined;
 
@@ -76,7 +74,6 @@ describe('组合根没装技能时的降级', () => {
    * 恰恰是那八份：它们每一份都点名了 `Skill`。
    */
   it('内置专家在一个没有 Skill 的工具面上仍然解析得出来', async () => {
-    const { createBuiltinExperts } = await import('@core/composition/index');
     const experts = createBuiltinExperts();
     const withoutSkill = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash'];
 

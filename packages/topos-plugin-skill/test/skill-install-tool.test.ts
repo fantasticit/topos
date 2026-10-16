@@ -25,10 +25,9 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { SandboxMode } from '@core/exec/sandbox';
-import type { InputRequest } from '@core/security/types';
+import type { SandboxMode, ToolContext, ToolResult } from '@topos/core';
+import type { InputRequest } from '@topos/core/protocol';
 import { guardWriteMode } from '@topos/core/tool-guard';
-import type { ToolContext, ToolResult } from '@core/tools/types';
 import {
   SKILL_INSTALL_CHOICES,
   SKILL_INSTALL_TOOL_NAME,
