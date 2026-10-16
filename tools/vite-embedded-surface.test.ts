@@ -31,7 +31,9 @@ describe('嵌入式插件界面构建', () => {
     expect(await plugin.resolveId.call(context, 'react', '/x/a.js', {})).toBeUndefined();
 
     const code = plugin.load(virtual);
-    expect(code).toContain('attachTo');
+    // 缺省落点必须兜底到本包自己的容器；只写 attachTo 字样杀不死「去掉兜底」这一变异。
+    expect(code).toContain('attachTo: option?.attachTo ?? styleHost()');
+    expect(code).toContain('data-plugin-surface-styles');
     expect(code).toContain(JSON.stringify(real));
   });
 });
