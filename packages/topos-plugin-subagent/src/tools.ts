@@ -356,6 +356,18 @@ async function retryAttemptOf(work: WorkStore, targetId: string): Promise<RetryA
   if (subagentParamsOf(target.assignee) === undefined) {
     return { problem: `工作项 ${targetId} 不是一条子代理记录，重发无从谈起` };
   }
+  /*
+   * **只重发 `subagent_start` 派出的那些**（挂在子代理容器下）。流程步骤等别处的专家项
+   * 有自己的重来路径：重开后再推进，派发层会重新交给专家、照样过确认闸。在这里接手的话，
+   * 新起的那条落进容器、原步骤被改成取消，流程那一层就少了一步。
+   */
+  if (target.parentId !== SUBAGENT_CONTAINER_ID) {
+    return {
+      problem:
+        `工作项 ${targetId} 是流程里的一步，不能用 retry_of 重发；` +
+        '用 work_update 带 reopen=true 重开它，再推进到进行中即会重新派给专家',
+    };
+  }
   if (!isTerminalStatus(target.status)) {
     // 出路只写真有的那件工具：没有中断子代理的工具，写了模型会去找。
     return {
@@ -626,7 +638,7 @@ function reasonOfAnswer(answer: {
 }
 
 /**
- * 这一次派发要不要问、问完之后拦不拦。返回 `undefined` 表示可以派。
+ * 这一次派发要不要问、问完之后拦不拦。返回 `undefined` 表示可以派，否则是用户写的理由（可为空串）。
  *
  * ## 三条判定，各自答的不是同一个问题
  *
@@ -643,12 +655,12 @@ function reasonOfAnswer(answer: {
  * 落点：不计预算的话，模型可以对着同一段任务说明反复弹窗，而用户每拒绝一次都换来
  * 下一次打扰（与 `skill_install` 逐字同一条）。
  */
-async function dispatchRefusal(
-  options: SubagentToolsOptions,
+export async function dispatchRefusalReason(
+  options: Pick<SubagentToolsOptions, 'ask' | 'signal'>,
   expert: string,
   task: string,
   resolved: ResolvedExpert,
-): Promise<ToolResult | undefined> {
+): Promise<string | undefined> {
   const ask = options.ask;
   if (ask === undefined) {
     return undefined;
@@ -660,8 +672,21 @@ async function dispatchRefusal(
   if (answer.outcome === 'answered' && answer.choiceId === SUBAGENT_DISPATCH_CHOICES.yes) {
     return undefined;
   }
+  return reasonOfAnswer(answer);
+}
+
+/** `subagent_start` 那一侧的确认闸：把 {@link dispatchRefusalReason} 的结论落成工具回执。 */
+async function dispatchRefusal(
+  options: SubagentToolsOptions,
+  expert: string,
+  task: string,
+  resolved: ResolvedExpert,
+): Promise<ToolResult | undefined> {
+  const reason = await dispatchRefusalReason(options, expert, task, resolved);
+  if (reason === undefined) {
+    return undefined;
+  }
   // 回执只写发生了什么与下一步调什么；「不要换个说法重发」那条规则在 `67-subagent-ask.md` 里。
-  const reason = reasonOfAnswer(answer);
   return toolFailure(
     'command-failed',
     reason === ''

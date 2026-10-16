@@ -52,6 +52,12 @@ export interface WorkflowStep {
   readonly parallelChildren?: boolean | undefined;
   /** `[专家:x]`：这一步交给以该专家配置起的子代理。 */
   readonly expert?: ExpertName | undefined;
+  /**
+   * 标题下、下一个标题之前的正文（去掉首尾空白）。没有正文就不带这个键。
+   *
+   * 实例化时落进工作项的 `detail`：交给专家的步骤，专家只看得到它和标题。
+   */
+  readonly body?: string | undefined;
 }
 
 export interface WorkflowTemplate {

@@ -19,6 +19,7 @@
  *     不是自然语言理解），继承是一次推断。`[专家:x]` 的步骤若有子步骤，子步骤仍是
  *     `self`：那些子步骤是这次委派的**内部分解**，把它们逐个也标成子代理，等于一次
  *     委派起 N 个子代理，与作者写下"交给某专家做这件事"的意思正相反。
+ *     （经 `parse.ts` 来的模板到不了这一格：带子步骤的 `[专家:x]` 在解析时就被拒。）
  *
  *  3. **标识由调用方注入。** 与 `WorkId`、运行标识同规矩：本模块不为生成标识而依赖
  *     `node:crypto`。注入的生成器给不出唯一值时**当场报错**——一棵标识相撞的子树
@@ -98,7 +99,12 @@ function checkStep(entry: WorkflowStep, at: number): void {
   }
 }
 
-/** 一步的执行者：只看它自己的 `[专家:x]`，不看祖先（文件头第 2 条）。 */
+/**
+ * 一步的执行者：只看它自己的 `[专家:x]`，不看祖先（文件头第 2 条）。
+ *
+ * 子代理信封的项推进到进行中时，由 `@topos/plugin-subagent` 贡献的工作项执行体接手
+ * （`adopt.ts`）：起专家 x、结论回到账上、该步随专家收尾落终态。本模块只负责落信封。
+ */
 function assigneeOf(entry: WorkflowStep): WorkItem['assignee'] {
   return entry.expert === undefined ? { kind: 'self' } : subagentAssignee(entry.expert);
 }
@@ -181,6 +187,8 @@ export function instantiateWorkflow(input: InstantiateWorkflowInput): WorkflowIn
         parentId: parentOf(chain, entry, rootId),
         title: entry.title,
         assignee: assigneeOf(entry),
+        // 步骤正文进 `detail`：交给专家的那一步，专家只看得到标题与它。
+        ...(entry.body === undefined ? {} : { detail: entry.body }),
         // 三个约束字段**逐个照抄**，`undefined` 就不带这个键：契约里"键不存在"与
         // "键为 undefined"同义，而带一个 `required: undefined` 只会让落盘的记录变胖。
         ...(entry.required === undefined ? {} : { required: entry.required }),

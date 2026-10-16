@@ -34,6 +34,7 @@ import {
   type WorkStore,
 } from '@topos/plugin-work';
 
+import { createSubagentAdopter, type SubagentAdopter } from './adopt.js';
 import { createChildSessionStarter, type ChildSessionStarterOptions } from './child.js';
 import { createSubagentPresenter, type SubagentPresenter } from './presenter.js';
 import { attachSubagentToolCards } from './tool-cards.js';
@@ -96,6 +97,8 @@ export interface SubagentSuiteConfig {
 export interface SubagentSuite {
   readonly tools: readonly Tool[];
   readonly registry: SubagentRegistry;
+  /** 推进到进行中的专家项由它接手（工作项执行体调，见 `adopt.ts`）。 */
+  readonly adopt: SubagentAdopter;
   readonly inbox: ReportInbox;
   /** 把收件箱里的报告落进父代理日志（步首与运行收场共用这一份装配）。 */
   deliver(): Promise<ReportDeliveryResult>;
@@ -355,6 +358,12 @@ export function createSubagentSuite(
 
   return {
     registry,
+    adopt: createSubagentAdopter({
+      registry,
+      resolveExpert: resolve,
+      ...(config.ask === undefined ? {} : { ask: config.ask }),
+      signal: run.signal,
+    }),
     inbox,
     deliver,
     tools: createSubagentTools({

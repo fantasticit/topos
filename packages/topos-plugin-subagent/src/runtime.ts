@@ -26,14 +26,21 @@ import {
   SUBAGENT_PROMPT_FLAG,
 } from './prompt-flags.js';
 import { createSubagentSuite, type SubagentSuiteConfig } from './suite.js';
+import type { SubagentAdopter } from './adopt.js';
 import type { SubagentRegistry } from './registry.js';
 
 export { SUBAGENT_ASK_PROMPT_FLAG, SUBAGENT_PLUGIN_ID, SUBAGENT_PROMPT_FLAG };
 
 const activeRegistries = new WeakMap<RunContext, SubagentRegistry>();
+const activeAdopters = new WeakMap<RunContext, SubagentAdopter>();
 
 export function subagentRegistryFor(run: RunContext): SubagentRegistry | undefined {
   return activeRegistries.get(run);
+}
+
+/** 本次运行接手专家项的那一个（工作项执行体用）。子代理面没装时缺席。 */
+export function subagentAdopterFor(run: RunContext): SubagentAdopter | undefined {
+  return activeAdopters.get(run);
 }
 
 /**
@@ -119,6 +126,7 @@ export function subagentAgentExtension(): AgentExtension {
     }
     const subagents = createSubagentSuite(run, config, own, whitelistToolNamesOf(suite.tools));
     activeRegistries.set(run, subagents.registry);
+    activeAdopters.set(run, subagents.adopt);
     return {
       tools: subagents.tools,
       interceptors: [
@@ -136,6 +144,7 @@ export function subagentAgentExtension(): AgentExtension {
           await settleSubagents(subagents);
         } finally {
           activeRegistries.delete(run);
+          activeAdopters.delete(run);
         }
       },
     };

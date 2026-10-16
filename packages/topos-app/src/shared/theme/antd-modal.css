@@ -66,6 +66,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  /*
+   * **顶部让出桌面标题栏的安全区。** macOS 壳是叠加式标题栏（红绿灯盖在网页上，
+   * `--titlebar-inset` 为 28px），弹窗的垂直居中必须在安全区之下进行，否则窗口矮时
+   * 顶边与右上角的关闭按钮会落进红绿灯那一带。网页版与无叠加标题栏时该变量为 0，
+   * 这一行不产生任何空白。
+   */
+  padding-top: var(--titlebar-inset, 0px);
 }
 
 .ant-modal-root .ant-modal-wrap.ant-modal-centered::before {
@@ -74,7 +81,7 @@
 
 .ant-modal-root .ant-modal-wrap .ant-modal.ant-modal {
   display: flex;
-  max-height: calc(100vh - 2 * var(--modal-viewport-gutter));
+  max-height: calc(100vh - var(--titlebar-inset, 0px) - 2 * var(--modal-viewport-gutter));
   flex-direction: column;
 }
 
