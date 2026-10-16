@@ -24,46 +24,59 @@
 - [x] 2.6 真转换用例（`runIf(sofficeFound)`），夹具（手写两页 docx）放本包 `test/`——**本机无 LibreOffice，从未真跑过**
 - [x] 2.7 变异：探测优先级（红 3 条）、额外可写根（红 1 条）
 
-## 3. 平台资源（`@topos/plugin-node-api`）（S）
+## 3. 平台资源（`@topos/plugin-node-api`）（S）——**已撤回**（design §十三：越界）
 
-- [x] 3.1 `DocumentRenderAccess` 接口（格式无关）+ `platformNeeds.documentRender` + `PluginRunContext.documentRender`
-- [x] 3.2 不涉及插件清单版本：新增的是 `plugin-node-api` 的可选字段；平台只把资源交给申请了它的 owner（`plugin-runtime`）
+- [x] ~~3.1~~（已撤回）`DocumentRenderAccess` 接口（格式无关）+ `platformNeeds.documentRender` + `PluginRunContext.documentRender`
+- [x] ~~3.2~~（已撤回）不涉及插件清单版本：新增的是 `plugin-node-api` 的可选字段；平台只把资源交给申请了它的 owner（`plugin-runtime`）
 
 ## 4. 插件 `@topos/plugin-document-render`（M）
 
 - [x] 4.1 `render_document` 工具：入参校验、页码解析与上限、路径闸、失败三段式
-- [x] 4.2 缺资源 / 不可用 → 空工具表；卡片状态走宿主 `plugin.list` 的通用 `needsConfig`（按 `platformNeeds.documentRender` 判申请者）
+- [x] 4.2 不可用 → 空工具表；卡片状态由插件经通用口子 `declares.readiness` 自报（§十三；第一版「按 `platformNeeds.documentRender` 判申请者」已撤回）
 - [x] 4.3 工具描述过 prompt-hygiene 三原则与 `no-internal-jargon-in-model-text`
 - [x] 4.4 领域无关跳闸用例新立一份（词表从既有几份逐条搬），`CLAUDE.md` 表加一行
 - [x] 4.5 `CAPABILITY_BLOCKS` 已退役；进发行清单 `distribution/topos-plugin-bundles.json` 的 cli 与 desktop 两个 profile（缺省开）
 - [x] 4.6 变异：不可用仍物化（红 1 条）、工具扩展无视口袋（红 2 条）
 
-## 5. 组合根接线（Wire）（M）
+## 5. 组合根接线（Wire）（M）——**5.1–5.4、5.6 已撤回**（design §十三：组合根不具体化插件的渲染器）
 
-- [x] 5.1 host：`startDaemon` 产线探测 → 具体化一个 renderer → `officePreview.convert` + 平台资源
-- [x] 5.2 host：`office-preview.ts` 降级文案改成面向用户的说法（`rules/user-facing-copy.md`）
-- [x] 5.3 host：接线用例改为「注入探测结果」，并断言预览与插件拿到的是同一实例
-- [x] 5.4 CLI：平台资源交到插件；领域无关禁词表全绿
+- [x] ~~5.1~~（已撤回）host：`startDaemon` 产线探测 → 具体化一个 renderer → `officePreview.convert` + 平台资源
+- [x] ~~5.2~~（已撤回，`office-preview.ts` 回到 main 原样）host：`office-preview.ts` 降级文案改成面向用户的说法（`rules/user-facing-copy.md`）
+- [x] ~~5.3~~（已撤回）host：接线用例改为「注入探测结果」，并断言预览与插件拿到的是同一实例
+- [x] ~~5.4~~（已撤回）CLI：平台资源交到插件；领域无关禁词表全绿
 - [x] 5.5 `Read` 读回缓存路径的用例
-- [x] 5.6 变异：预览另造实例（host 红 1 条）、插件另造实例（acceptance 红 2 条）、命令行不交资源（红 1 条）
+- [x] ~~5.6~~（已撤回）变异：预览另造实例（host 红 1 条）、插件另造实例（acceptance 红 2 条）、命令行不交资源（红 1 条）
 
 ## 6. 界面（**需要 UX 初稿，先出图写进本 change 再实现**）（M）
 
 - [x] 6.1 UX 初稿（v2 已就绪：design §十二、`specs/document-render/spec.md`、`assets/`；**2026-10-16 用户确认**，v2 只改版本门槛文案）：「插件」页卡片的四种状态（可用 / 未安装 / 路径无效 / 受限环境跑不起来），
       含安装引导与「自定义 LibreOffice 路径」入口；亮暗两档；按 `rules/ux-design-principles.md`
       （状态判据只有一处且不只靠颜色、缺省态不摆标记、不吐内部标识）
-- [ ] 6.2 资料库 / 会话文件预览里 Office 文件降级态的说明——**未做**：需要宿主把预览失败的类别交给界面（今天资料库在 `provider-failed` 时静默回退原件），只改了宿主那句开发者措辞（5.2）
-- [ ] 6.3 实现 + 对照初稿验收——**部分**：S-DR-01 四种状态的文字已经由宿主 `needsConfig` 落到卡片既有的「已启用，但……」一行（界面无需改码）；「路径无效」一句因 S-DR-02 未实现改指「用户配置文件」。S-DR-02 配置二级页（下载入口、重新检测、路径输入）未做；实现截图与对照验收未做
+- [ ] 6.2 资料库 / 会话文件预览里 Office 文件降级态的说明（S-DR-03）——**待「插件贡献预览提供方」原语**：Office 预览本身已退回 main 原样（产线不接转换器），在平台有通用原语、插件能把预览提供方注册进 `preview.seam` 之前，没有可说明的降级
+- [ ] 6.3 实现 + 对照初稿验收——**部分**：S-DR-01 四种状态的文字由插件就绪自报落到卡片既有的「已启用，但……」一行（界面无需改码），「路径无效」一句改指本插件的「配置」；S-DR-02 配置二级页已实现（插件自有 surface：状态块、下载页、重新检测、路径输入 / 保存 / 清空，行为用例 `test/surface/ui/DocumentRenderSettings.test.tsx`）；**桌面端真机截图与对照初稿验收未做**
 
 ## 7. 文档与验收
 
 - [x] 7.1 `CLAUDE.md`：包数、插件表、领域无关跳闸表
-- [x] 7.2 `desktop-packaging` 技能：sidecar 新增 wasm 资产的体积与「每切包都要验」一条（若 S2 选的库需要）
+- [x] 7.2 `desktop-packaging` 技能：wasm 资产的体积与「每切包都要验」一条——重做后它在 `plugin-catalog/node_modules`，不在 sidecar
 - [ ] 7.3 端到端：装了 LibreOffice 的 macOS 上，桌面端打开 docx 能预览；对话里让模型渲染一份
       十页演示文稿的 3 页并读回（6.2 落地前用 `image_describe`），记录耗时，写进下方验收记录
 - [x] 7.4 `topos-prompt-hygiene-and-web-access/tasks.md` 已知口子里「PPTX → PNG 渲染工具没做」那条改指向本 change
 
+## 8. 平台侧重做（design §十三）
+
+- [x] 8.1 撤回 `DocumentRenderAccess` 全链（node-api / plugin-runtime / host / cli，含两包对渲染库的依赖与 dependency-audit 豁免）；平台八包对 merge-base 的差异只剩 8.3 的通用口子
+- [x] 8.2 渲染器由插件自建（`renderer-source.ts`，按插件代 + 进程上下文惰性造一个）；运行装配、就绪自报、配置页共用
+- [x] 8.3 通用口子「插件自报就绪状态」（`openspec/changes/topos-plugin-readiness-status`），本插件接入 `document-render.readiness`
+- [x] 8.4 Office 预览退回 main 原样；`PREVIEW_DISABLED` 那句点了插件名的文案随之撤回
+- [x] 8.5 PNG 编解码回到 `@topos/host` 的 `png-thumbnail.ts`（及用例）；渲染库自带一份
+- [x] 8.6 配置二级页 S-DR-02：插件自有 surface + `document-render.settings.{read,save,redetect}`
+- [x] 8.7 验收改为「真插件 + 主机事实替身」（只会答版本号的假 `soffice` 经配置路径交给插件、手写 PDF 由真 PDFium 光栅化），宿主与命令行各一份；桌面打包用例改查插件目录里的 PDFium
+- [x] 8.8 变异：插件运行贡献不用自己的渲染器 → 插件红 1 条、验收红 3 条（宿主 2、命令行 1）；配置页保存相对路径 → 插件红 1 条、验收红 1 条；就绪不并入 `needsConfig` 见 `topos-plugin-readiness-status` 1.3。均已逐字节还原
+
 ## 后续（不在本轮）
+
+- 「插件贡献预览提供方」通用原语（另立项）：落地后 Office 预览改由本插件注册提供方，S-DR-03 随之实现
 
 - 按需下载 LibreOffice（design §三 (c)）：下载、钉死 sha256、三平台解包、quarantine、进度 UX
 - 页图缓存的回收策略细化
@@ -84,4 +97,6 @@
 - 渲染图与 PowerPoint / Keynote 的实际效果不保证一致；本机缺字体时差异更大
 - 用户直接给的、未嵌入中日韩字体的 PDF 会缺字（wasm 里的 PDFium 够不着系统字体）
 - Windows 注册表探测一档未做；`soffice.com` 的等待行为、四个沙箱后端下真转换、外链是否触网、首启耗时均待真机
-- 渲染器状态只在 30 秒 TTL 过期后刷新；「重新检测」入口（`refresh()`）还没有界面
+- 渲染器状态在 30 秒 TTL 过期后刷新；配置页的「重新检测」与保存会立即丢掉缓存
+- 首次探测超过 3 秒时，那一次「插件」页卡片不显示缺口（就绪自报有界等待，见 `topos-plugin-readiness-status`）
+- Office 文件预览仍不可用（与 main 一致），待「插件贡献预览提供方」原语

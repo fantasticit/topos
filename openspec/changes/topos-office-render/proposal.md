@@ -39,13 +39,13 @@
 - 不承诺与 PowerPoint / Keynote 像素一致；动画、媒体播放不在内。
 - 不改主模型的多模态通道（那是 6.2）。
 
-## 影响面
+## 影响面（2026-10-16 平台侧重做后，见 design §十三）
 
-- 新共享库 `@topos/document-render`（与 `@topos/doctor` 同类：不具体化任何接缝）。
-- 新插件 `@topos/plugin-document-render`（进 `CAPABILITY_BLOCKS`）。
-- `@topos/plugin-node-api`：`PluginRunContribution.platformNeeds` 增一格、`PluginRunContext`
-  增一个平台资源。
-- `@topos/host`：`startDaemon` 产线传 `officePreview`；向插件交平台资源。
-- `@topos/cli`：向插件交平台资源（不含任何格式词）。
-- `@topos/app`：插件卡片的「缺 LibreOffice」状态与安装引导（**需 UX 初稿**）。
-- `CLAUDE.md`：包数与插件表、领域无关跳闸表（新插件若有模型可见文本须新立一份用例）。
+- 新共享库 `@topos/document-render`（与 `@topos/doctor` 同类：不具体化任何接缝），**只被插件依赖**。
+- 新插件 `@topos/plugin-document-render`（进发行清单）：自建渲染器、`render_document`、就绪自报、配置二级页。
+- 平台只多一个通用口子：插件自报就绪状态（`openspec/changes/topos-plugin-readiness-status`，
+  `@topos/plugin-contract` 的 `declares.readiness` + `@topos/host` 的 `plugin.list` 合并）。
+- `@topos/plugin-node-api` / `@topos/plugin-runtime` / `@topos/cli` / `@topos/app` / `@topos/core`：零改动。
+  第一版在这几处加的平台资源与组合根具体化已撤回。
+- Office 文件预览：不在本 change 内（待「插件贡献预览提供方」原语另立项）。
+- `CLAUDE.md`：包表与插件表、领域无关跳闸表。

@@ -141,7 +141,7 @@ main.ts  startFromArgv(argv)               ← 产线入口，壳拉起的就是
 
 ### 方案
 
-- **A（推荐）：共享库 + 平台资源 + 插件。**
+- **A（第一版采用；平台资源一节已于 §十三 撤回，改为插件自建渲染器）：共享库 + 平台资源 + 插件。**
   - 新共享库 `@topos/document-render`（定位同 `@topos/doctor`：自己不具体化任何接缝，
     `ProcessRunner` / `SandboxSeam` / `BlobStore` 由调用方传入）。内容：`locateSoffice`（§3.1）、
     `createSofficePdfConverter`（字节 → PDF，§二、§五）、`createPdfRasterizer`（wasm）、
@@ -363,7 +363,7 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
   理由：§三 承诺「装完无需重启」，而「启动时没探到就不注册」意味着装完必须重启后台服务才有预览。
 - **配置键**：用户级 `config.json` 的 `extensions["topos.document-render"].sofficePath`
   （与插件运行时命名空间同形，`topos.mcp` 先例），而不是 `topos.documentRender`。
-- **卡片状态走通用通道**：宿主的 `plugin.list` 对「运行贡献声明了 `platformNeeds.documentRender`」的插件，
+- **（已撤回，见 §十三：改为插件经 `declares.readiness` 自报）卡片状态走通用通道**：宿主的 `plugin.list` 对「运行贡献声明了 `platformNeeds.documentRender`」的插件，
   在平台资源不可用时把渲染器给出的原因填进既有的 `needsConfig`；界面复用「已启用，但……」那一行，
   宿主与界面都不认识这个插件的 id。
 
@@ -386,7 +386,7 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
   「无需重启应用」。
 - 「无法运行」合并版本过低与受限环境里起不来两种原因，句子各自写原因（图中示例为版本过低）。
 
-### S-DR-02 「配置」二级页（后续实现，见 tasks 6.3）
+### S-DR-02 「配置」二级页（已实现为插件自有 surface，见 §十三、tasks 8.6）
 
 ![S-DR-02 未安装（亮）](assets/ux-document-render-v2-sub-missing-light.png)
 ![S-DR-02 未安装（暗）](assets/ux-document-render-v2-sub-missing-dark.png)
@@ -428,7 +428,7 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
 
 - **状态探测不被转换卡住**：版本探针单开、不排队；`status()` 过期时先返回旧值、后台刷新
   （stale-while-revalidate），只有从未探测过（或 `refresh()` 之后）才等待。
-- **Office 预览跟随「文档渲染」插件的启用状态**：判据与 run-wiring 交资源、`plugin.list` 填
+- **（已撤回，见 §十三）Office 预览跟随「文档渲染」插件的启用状态**：判据与 run-wiring 交资源、`plugin.list` 填
   `needsConfig` 同一个——「最终启用的插件里有人申请了 `platformNeeds.documentRender`」。插件页停用即
   不在预览路径上起 `soffice`。宿主不认识插件 id（`document-render-gate.ts`）。
 - **预览转换不阻塞发布**：读过 `topos-plugin-artifact/src/library/announce.ts`——`publish` 落库后
@@ -444,7 +444,7 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
   插件卡片的说明如实写「可读取本机文件、不能写入；外部链接与字段不会被更新」。
 - **对 `soffice` 拒读凭证目录：没做**。core 的 `SandboxPolicy` 只有可写根与拒写根，没有「拒读」这一档；
   要加得同时改 Seatbelt / bwrap / Landlock / Windows ACL 四个后端的策略生成，不是低成本改动，记口子。
-- **交给插件的是收窄视图**（`documentRenderAccessOf`）：只露 `status` / `supports` / `render`，
+- **（已撤回，见 §十三：渲染器由插件自建，不再有交接面）交给插件的是收窄视图**（`documentRenderAccessOf`）：只露 `status` / `supports` / `render`，
   `status()` 不带可执行文件路径与版本。**这不是信任边界**（同进程、同信任级），只为依赖面干净。
 - **用户配置读不出来**（I/O 或权限）时报「配置无法读取」并给出文件位置，**不回退自动查找**；
   内容损坏的 `config.json` 由 core 的 `readSystemConfig` 隔离并按空配置处理，那一档不在本包裁决。
@@ -454,3 +454,60 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
   下一步「用 Read 查看页图」只写在回执这一处，装了 `image_describe` 时再给它作退路。
 - **缓存回收**：最近 10 分钟内写过 / 用过的条目不删；只 stat 摘要目录这一层，大小取 `meta.json`
   里累加的字节数，不递归 stat 每张页图。原子写的临时名用 `randomUUID()`。
+
+## 十三、平台侧重做（2026-10-16，独立审计后）
+
+### 越界点
+
+独立审计按 `topos-unified-plugin-boundary` 的零侵入判据（新平台原语须是「零插件时仍成立的平台职责」，
+或「已有两个相互独立的真实生产消费者」）判定本 change 第一版的平台侧越界。名字起得中性，但每一处都只
+服务文档渲染这一个插件：
+
+| 位置                                | 第一版加了什么                                                                                                                                                                                    | 为什么越界                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `@topos/plugin-node-api`            | `DocumentRenderAccess`、`PluginRunContext.documentRender`、`platformNeeds.documentRender`                                                                                                         | 插件公共 API 里只有一个插件用的资源类型 |
+| `@topos/plugin-runtime`             | `pluginRunNeedsDocumentRender` 与运行物化里的对应分支                                                                                                                                             | 同上，平台按一个插件的需求分支          |
+| `@topos/host`                       | 启动时具体化渲染器、`document-render-gate.ts`、`plugin.list` 里 `documentRenderOwnersOf` / `DOCUMENT_RENDER_ABSENT` / `platformGap`、Office 预览随插件启用状态开关、`PREVIEW_DISABLED` 点了插件名 | 宿主认识了一个插件的资源与启用状态      |
+| `@topos/cli`                        | `commands/document-render.ts` 与 `openProcess` 上的具体化                                                                                                                                         | 同上                                    |
+| 两包 `package.json`                 | 依赖 `@topos/document-render`，dependency-audit 加白名单豁免                                                                                                                                      | 平台依赖了插件的实现库                  |
+| `@topos/host` 的 `png-thumbnail.ts` | 挪进渲染库，宿主反向依赖它                                                                                                                                                                        | 平台自己的缩略图编解码被插件库「收编」  |
+
+### 改法
+
+1. **以上全部撤回到 main 原样**（`git diff <merge-base> -- packages/topos-{core,host,cli,app,plugin-node-api,plugin-runtime,plugin-contract,plugin-ui-api}`
+   只剩下面第 3 条那个通用口子）。`png-thumbnail.ts` 与用例回到 `@topos/host`，`image-preview.ts` 恢复引用；
+   渲染库里 `png.ts` 是自己那一份（插件需要就自己带，宿主不依赖它）。
+2. **渲染器由插件自建**（`packages/topos-plugin-document-render/src/renderer-source.ts`）：渲染器要的四样主机
+   事实——`runner`、`sandbox`、`docs`、`home` / `homedir`——平台早已经 `ProcessContext` 交给所有插件
+   （运行贡献的 `context.workspace.process`，control 的 `context.runtime`；先例 `@topos/plugin-work` 的
+   `runtime.ts` 直接用 `workspace.process.runner`）。插件每次激活新建一个「渲染器来源」，按进程上下文
+   惰性造一个实例（`WeakMap`）；运行装配、就绪自报、配置页三个入口问的是同一个实例，状态缓存、转换队列、
+   页图缓存只有一份，换代即丢。**不需要平台任何新口子。**
+3. **卡片状态改为插件自报**：平台新增一个**通用**口子 `declares.readiness`（清单点名一个本插件的 control，
+   答 `{ ready } | { ready: false, needsConfig }`），宿主在 `plugin.list` 里替启用中的插件问一次、并进既有的
+   `needsConfig`。它不认识任何插件；消费者表与判据见 `openspec/changes/topos-plugin-readiness-status`
+   （本插件是第一个，MCP、联网、外部 Agent 是下一批）。
+4. **Office 预览退回 main 原样**：`office-preview.ts` 产线不传 `convert`（与本 change 之前一致），预览接缝
+   不再跟插件启用状态走。要让 Office 预览用上这个渲染器，平台得先有「**插件贡献预览提供方**」的通用原语
+   （插件把一个预览提供方注册进 `preview.seam`，宿主不认识它）——另立项，不在本 change 内。S-DR-03
+   预览降级说明随之推迟。
+5. **配置二级页用插件自己的 surface**：`slot: settings` + `settingsPlacement: plugin`（平台据此在卡片上出
+   「配置」），「读 / 保存路径 / 重新检测」是插件自己注册的 control；保存写用户级 `config.json` 的
+   `extensions["topos.document-render"].sofficePath`（相对路径、不可执行的路径拒收、不落盘），落盘后丢掉
+   渲染器的探测缓存。`@topos/app` 一行未改，`@topos/plugin-ui-api` 现有能力（`callControl`、
+   `external.open`、`appearance.tokens`）够用。
+
+### 裁决：`@topos/document-render` 保持独立包，只被插件依赖
+
+并进插件包的好处是少一个包；否决理由是**插件的领域无关跳闸用例扫整棵 `src/`**（`AGENTS.md` 跳闸表那一行），
+而格式表（扩展名、`soffice`）正是它要拦的词——并进来就得给格式表开豁免。保持独立包，格式知识只在库里，
+插件 `src/` 继续零豁免。先例：`@topos/plugin-skill` → `@topos/skills`（插件的 `topos.runtimeDependencies`
+点名库，发行目录随插件铺进 `plugin-catalog/node_modules`，PDFium 的 wasm 也在那里，sidecar 里没有）。
+
+### 为什么
+
+- 插件是独立的：平台的每一处知识都会在下一个插件出现时变成「再加一条分支」，而那正是插件化要消灭的。
+- 第一版的「平台资源」路线的唯一收益是「预览与工具共用一个实例」。那个收益要的是一个通用原语（插件贡献
+  预览提供方），而不是平台替一个插件具体化它的实现；先撤掉错的形态，再按通用形态把预览接回来。
+- 代价：Office 预览在本 change 内仍然不可用（与 main 一致，没有退步）；第一次进入「插件」页时，若渲染器的
+  首次探测超过 3 秒，卡片那一次不显示缺口（`topos-plugin-readiness-status` 已知口子）。

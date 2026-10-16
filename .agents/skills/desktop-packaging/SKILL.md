@@ -362,10 +362,11 @@ win32-x64 的一件都没有——包打得出来、装得上，依赖原生模�
 - **NSIS 那份改不出免安装版**：`nsis` target 只出安装器，绿色版必须自己收集文件。
 - **包不小，zip 一次要点时间，别以为卡住了**：`plugin-catalog/` 带着全部发行插件的产物与运行期依赖，
   免安装版 zip 有上万个条目。体积数字以 `openspec/changes/topos-unified-plugin-boundary/diagnostics/hardcut-desktop-acceptance.md` 的最新记录为准。
-- **sidecar 里多了一份 PDFium 的 wasm**（`@topos/document-render` → `@hyzyla/pdfium`，包解开约 12 MB，
-  其中 `dist/pdfium.wasm` 3.99 MB）。wasm 与平台无关，**不是**第四样「必须换成目标平台的料」，门禁也不扫它；
-  但它按 `import.meta.url` 读同包的 `dist/pdfium.wasm`，每个切包都要验它真的铺进了
-  `sidecar/node_modules/@hyzyla/pdfium/dist/`（少了它，文档渲染在第一次光栅化时才失败，启动不报错）。
+- **插件目录里多了一份 PDFium 的 wasm**（`@topos/plugin-document-render` → `@topos/document-render` →
+  `@hyzyla/pdfium`，包解开约 12 MB，其中 `dist/pdfium.wasm` 3.99 MB；宿主的 sidecar 不依赖渲染库）。
+  wasm 与平台无关，**不是**第四样「必须换成目标平台的料」，门禁也不扫它；但它按 `import.meta.url` 读同包的
+  `dist/pdfium.wasm`，每个切包都要验它真的铺进了 `plugin-catalog/node_modules/@hyzyla/pdfium/dist/`
+  （少了它，文档渲染在第一次光栅化时才失败，启动不报错）。
   LibreOffice **不进包**（`openspec/changes/topos-office-render` 裁决：只探测本机已装）。
 - **插件目录只收 `package.json#files`**（外加 `package.json` 与 README / LICENSE）。插件运行期要读的文件
   不在 `files` 里时，补进那个包的 `files`，别去放宽 staging。
