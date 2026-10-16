@@ -170,8 +170,6 @@ interface Harness {
   readonly model: ModelClient;
   /** 压缩承认过自己动了前缀的次数：客户端 `cache.rebase` 被调用了几次。 */
   readonly rebases: () => number;
-  /** 缓存基线是否仍在生效：承认前缀变更不得靠把守卫关掉来蒙混。 */
-  readonly cacheEnabled: () => boolean;
 }
 
 /**
@@ -279,7 +277,8 @@ describe('压缩之后的缓存基线', () => {
     expect(thrown).toBeUndefined();
     // 承认过，而不是把守卫关掉了。
     expect(harness.rebases()).toBe(1);
-    expect(harness.cacheEnabled()).toBe(true);
+    // 缓存守卫仍在场（`cache: false` 时客户端不带基线）：不是靠把守卫关掉才没炸。
+    expect(harness.model.cache).toBeDefined();
   });
 
   /**
