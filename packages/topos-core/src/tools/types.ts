@@ -279,6 +279,19 @@ export interface Tool {
    * 白名单解析（`expert/resolve.ts`）那一处被认得。
    */
   readonly whitelistAliases?: readonly string[] | undefined;
+  /**
+   * 白名单只点到本工具的**一部分**别名时，返回只承载那几件能力的一件同名工具。
+   *
+   * 不声明它，点到任何一个别名拿到的就是整件工具——一件代表一组能力的工具，白名单写
+   * 一件就放出整组。声明了它，白名单解析（`expert/resolve.ts`）在「只命中部分别名、
+   * 没写真名」时调用它，入参是命中的别名（按白名单的声明顺序，非空、都在
+   * `whitelistAliases` 里）；点到真名或全部别名时不调用，拿到的是原件。
+   *
+   * 返回值的说明、入参、`security` 与执行都只认收窄后的那几件；`whitelistAliases` 应当
+   * 正好是入参那几个。**包一层工具的人**（展开原件再改 `execute` 一类）要把这个方法
+   * 也包上，否则收窄出来的那件会绕过外面那层。
+   */
+  narrowTo?(aliases: readonly string[]): Tool;
   execute(input: unknown, context: ToolContext): Promise<ToolResult>;
 }
 

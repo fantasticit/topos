@@ -182,7 +182,7 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 - **`web_search` 界面卡片没做**：首轮走通用工具结果渲染。
 - **MCP 延迟加载的入口工具本身也占工具表**：服务器很多时仍有体量；按服务器分组折叠是
   后续工作。
-- **白名单别名把「一件工具」放宽成「整台服务器」**：专家只写 `mcp__notes__search`，拿到的是
-  入口 `mcp_notes`，而入口的 `call` 能调该服务器的全部工具。这是 design §2.3 接受的裁决
-  （否则专家手里一件 MCP 工具都没有），但要登记。收窄方向：`expertScoped` 把命中的别名交给
-  入口，入口按命中集合裁掉索引与 `call`（`Tool` 需要一个「按白名单实例化」的口子，今天没有）。
+- ~~**白名单别名把「一件工具」放宽成「整台服务器」**~~ **已收窄**（2026-10-15）：`Tool` 加可选
+  `narrowTo(aliases)`，`instantiateExpertTools` 只命中部分别名时调用它；入口按命中集合重造（索引、
+  describe、call、审批目标同收窄），真名或全部别名（含通配）仍拿原件。裁决与否决的方向见
+  `openspec/changes/topos-mcp-alias-narrow/proposal.md`。

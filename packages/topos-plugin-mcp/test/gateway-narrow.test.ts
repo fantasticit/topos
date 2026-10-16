@@ -1,0 +1,159 @@
+/**
+ * 入口工具按专家白名单收窄：白名单写一件远程工具，入口就只承载那一件。
+ *
+ * 判据落在入口的行为上（名字索引、`describe`、`call`、审批目标、审批边界），不落在
+ * 文案上；收窄由 core 的 `instantiateExpertTools` 触发，与组合根出口裁剪走同一个函数。
+ */
+import { describe, expect, it } from 'vitest';
+
+import { instantiateExpertTools, type BlobLocator, type Tool, type ToolContext } from '@topos/core';
+
+import { mcpBoundaryGuard } from '@/boundary';
+import { mcpGatewayToolName } from '@/gateway';
+import { openMcpRuntime, type McpRuntime } from '@/runtime';
+import type { McpServerConfig } from '@/types';
+import { mcpApprovalMatcher } from '@/workspace-approval';
+
+const SERVER: McpServerConfig = {
+  id: 'notes',
+  name: '笔记服务',
+  enabled: true,
+  toolApproval: 'ask',
+  transport: 'stdio',
+  command: 'server',
+};
+const REMOTE_NAMES = ['search', 'create', 'remove'] as const;
+const GATEWAY = mcpGatewayToolName('notes');
+
+async function runtimeOf(calls: string[]): Promise<McpRuntime> {
+  return openMcpRuntime(
+    { version: 1, servers: [SERVER] },
+    {
+      workspaceRoot: 'D:\\workspace',
+      clientFactory: async () => ({
+        instructions: undefined,
+        protocolVersion: '2026-07-28',
+        listTools: async () =>
+          REMOTE_NAMES.map((name) => ({
+            name,
+            inputSchema: { type: 'object' as const, properties: {} },
+          })),
+        callTool: async (name) => {
+          calls.push(name);
+          return { content: [{ type: 'text', text: name }] };
+        },
+        close: async () => undefined,
+      }),
+    },
+  );
+}
+
+function toolContext(): ToolContext {
+  return {
+    blobs: {
+      put: async (content: Uint8Array) => ({
+        locator: 'a'.repeat(64) as BlobLocator,
+        bytes: content.byteLength,
+      }),
+      get: async () => new Uint8Array(),
+      stat: async () => undefined,
+    },
+  } as unknown as ToolContext;
+}
+
+function pick(runtime: McpRuntime, toolNames: readonly string[]): readonly Tool[] {
+  return instantiateExpertTools({ toolNames }, runtime.tools);
+}
+
+function only(tools: readonly Tool[]): Tool {
+  const [tool] = tools;
+  if (tool === undefined || tools.length !== 1) {
+    throw new Error(`应当恰好拿到一件工具，实际 ${String(tools.length)} 件`);
+  }
+  return tool;
+}
+
+/** 名字索引：描述里与某件远程工具同名的那些行。 */
+function indexOf(tool: Tool): readonly string[] {
+  return tool.description
+    .split('\n')
+    .filter((line) => (REMOTE_NAMES as readonly string[]).includes(line));
+}
+
+describe('入口工具按专家白名单收窄', () => {
+  it('白名单写一件：索引、别名只含它，describe 与 call 别的被拒且不触发远程调用', async () => {
+    const calls: string[] = [];
+    const runtime = await runtimeOf(calls);
+    const gateway = only(pick(runtime, ['mcp__notes__search']));
+
+    expect(gateway.name).toBe(GATEWAY);
+    expect(indexOf(gateway)).toEqual(['search']);
+    expect(gateway.whitelistAliases).toEqual(['mcp__notes__search']);
+
+    const refusedCall = await gateway.execute({ action: 'call', tool: 'create' }, toolContext());
+    const refusedByRealName = await gateway.execute(
+      { action: 'call', tool: 'mcp__notes__remove' },
+      toolContext(),
+    );
+    const refusedDescribe = await gateway.execute(
+      { action: 'describe', tools: ['create'] },
+      toolContext(),
+    );
+    expect(refusedCall).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(refusedByRealName).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(refusedDescribe).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(calls).toEqual([]);
+
+    const allowed = await gateway.execute({ action: 'call', tool: 'search' }, toolContext());
+    expect(allowed.ok).toBe(true);
+    expect(calls).toEqual(['search']);
+    await runtime.close();
+  });
+
+  it('收窄后的入口仍归属那台服务器：审批边界照样拦 call、放行 describe，目标落到那件工具', async () => {
+    const runtime = await runtimeOf([]);
+    const gateway = only(pick(runtime, ['mcp__notes__search']));
+    const callInput = { action: 'call', tool: 'search' };
+    const target = gateway.security?.target?.(callInput, toolContext());
+    const guard = mcpBoundaryGuard(runtime, [gateway]);
+
+    expect(runtime.isGatewayTool(gateway)).toBe(true);
+    expect(runtime.serverIdForTool(gateway)).toBe('notes');
+    expect(target).toEqual(mcpApprovalMatcher(SERVER, 'mcp__notes__search'));
+    expect(guard({ callId: 'c1', toolName: GATEWAY, input: callInput, target })).toMatchObject({
+      kind: 'host.tool',
+      tool: 'mcp__notes__search',
+    });
+    expect(
+      guard({
+        callId: 'c2',
+        toolName: GATEWAY,
+        input: { action: 'describe', tools: ['search'] },
+        target: mcpApprovalMatcher(SERVER),
+      }),
+    ).toBeUndefined();
+    await runtime.close();
+  });
+
+  it('写全部（通配展开后的形状）或写入口真名：拿到原件，三件都在', async () => {
+    const runtime = await runtimeOf([]);
+    const [original] = runtime.tools;
+
+    expect(
+      pick(
+        runtime,
+        REMOTE_NAMES.map((name) => `mcp__notes__${name}`),
+      ),
+    ).toEqual([original]);
+    expect(pick(runtime, [GATEWAY])).toEqual([original]);
+    expect(indexOf(only(pick(runtime, [GATEWAY])))).toEqual([...REMOTE_NAMES]);
+    await runtime.close();
+  });
+
+  it('一件都没写：拿不到入口', async () => {
+    const runtime = await runtimeOf([]);
+
+    expect(pick(runtime, ['mcp__other__search'])).toEqual([]);
+    await runtime.close();
+  });
+});

@@ -204,7 +204,7 @@ function registerOne(
   const inner = attempt.remoteTools.map((remote, index) =>
     toolOf(attempt, remote, exposed[index] as string, signal),
   );
-  const tools = deferred ? [gatewayOf(attempt, inner)] : inner;
+  const tools = deferred ? [gatewayOf(attempt, inner, ownership)] : inner;
   tools.forEach((tool) => rememberOwnership(ownership, tool, attempt.server));
   if (deferred) {
     tools.forEach((tool) => ownership.gateways.add(tool));
@@ -212,7 +212,7 @@ function registerOne(
   return { connected: attempt, view: serverViewOf(attempt), tools };
 }
 
-function gatewayOf(attempt: Connected, inner: readonly Tool[]): Tool {
+function gatewayOf(attempt: Connected, inner: readonly Tool[], ownership: ToolOwnership): Tool {
   return mcpGatewayTool({
     server: attempt.server,
     redactor: attempt.redactor,
@@ -220,6 +220,11 @@ function gatewayOf(attempt: Connected, inner: readonly Tool[]): Tool {
       displayName: attempt.redactor.text((attempt.remoteTools[index] as RemoteTool).name),
       tool,
     })),
+    // 按专家白名单收窄出来的入口与原件同属这台服务器：审批边界按对象查归属。
+    onNarrowed: (gateway) => {
+      rememberOwnership(ownership, gateway, attempt.server);
+      ownership.gateways.add(gateway);
+    },
   });
 }
 

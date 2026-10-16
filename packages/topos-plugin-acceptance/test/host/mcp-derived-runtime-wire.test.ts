@@ -118,6 +118,7 @@ describe('MCP 派生运行共享', () => {
     let connections = 0;
     let calls = 0;
     let closes = 0;
+    const called: string[] = [];
     const factory: McpClientFactory = async () => {
       connections += 1;
       return {
@@ -125,8 +126,10 @@ describe('MCP 派生运行共享', () => {
         protocolVersion: '2026-07-28',
         listTools: async () => [
           { name: 'lookup', inputSchema: { type: 'object', properties: {} } },
+          { name: 'erase', inputSchema: { type: 'object', properties: {} } },
         ],
-        callTool: async () => {
+        callTool: async (name) => {
+          called.push(name);
           calls += 1;
           return { content: [{ type: 'text', text: 'ok' }] };
         },
@@ -156,8 +159,9 @@ describe('MCP 派生运行共享', () => {
      *
      * 服务器缺省按需加载（design §二 2.3）：工具表里只有 `mcp_shared` 一件，而专家
      * 配置是可移植数据，里面写的仍是 `mcp__shared__lookup`。两者之间靠入口工具的
-     * `whitelistAliases` 对上——`expertScoped` 那一刀点到别名就放行入口。这条用例
-     * 因此同时守着「派生装配不丢 MCP 工具」与「别名映射真的接进了出口裁剪」。
+     * `whitelistAliases` 对上——`expertScoped` 那一刀点到别名就放行入口，且只放行
+     * 写到的那几件（入口按命中的别名收窄）。这条用例因此同时守着「派生装配不丢 MCP
+     * 工具」「别名映射真的接进了出口裁剪」与「写一件只给一件」。
      */
     const declaredName = 'mcp__shared__lookup';
     const toolName = mcpGatewayToolName('shared');
@@ -222,6 +226,17 @@ describe('MCP 派生运行共享', () => {
     );
     expect(connections).toBe(1);
     expect(calls).toBe(3);
+
+    /*
+     * **写一件只给一件**：白名单只写了 `lookup`，派生运行的入口调不动同一台服务器上的
+     * `erase`；主运行没有白名单，两件都调得动。被拒的那两次不得触发远程调用。
+     */
+    const eraseFrom = (tool: Tool) =>
+      tool.execute({ action: 'call', tool: 'erase' }, toolContext());
+    expect(await eraseFrom(fromChild)).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(await eraseFrom(fromMember)).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(await eraseFrom(fromMain)).toMatchObject({ ok: true });
+    expect(called.filter((name) => name === 'erase')).toEqual(['erase']);
     await runtime.close();
     expect(closes).toBe(1);
   });

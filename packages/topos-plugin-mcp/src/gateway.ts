@@ -29,6 +29,11 @@ export interface McpGatewayOptions {
   readonly server: McpServerConfig;
   readonly redactor: McpRedactor;
   readonly members: readonly McpGatewayMember[];
+  /**
+   * 每造出一件收窄后的入口就告诉调用方一声。运行时按工具对象登记归属（审批档位、
+   * 服务器、是不是入口），收窄出来的是新对象，不登记的话审批边界认不出它。
+   */
+  readonly onNarrowed?: ((gateway: Tool) => void) | undefined;
 }
 
 export function mcpGatewayToolName(serverId: string): string {
@@ -80,8 +85,10 @@ export function mcpGatewayTool(options: McpGatewayOptions): Tool {
     },
     description: redactor.text(descriptionOf(server.name, names)),
     inputSchema: GATEWAY_INPUT_SCHEMA,
-    // 专家白名单里写的是各件工具的名字（`mcp__<id>__<tool>`）；点到任何一件即放行入口。
+    // 专家白名单里写的是各件工具的名字（`mcp__<id>__<tool>`）；只点到其中几件时，
+    // 白名单解析经 `narrowTo` 拿到只承载那几件的入口：索引、describe、call、审批目标同收窄。
     whitelistAliases: members.map((member) => member.tool.name),
+    narrowTo: (aliases) => narrowedGateway(options, aliases),
     security: {
       effect: 'external',
       target: (input) => {
@@ -113,9 +120,16 @@ export function mcpGatewayTool(options: McpGatewayOptions): Tool {
   };
 }
 
+function narrowedGateway(options: McpGatewayOptions, aliases: readonly string[]): Tool {
+  const kept = options.members.filter((member) => aliases.includes(member.tool.name));
+  const gateway = mcpGatewayTool({ ...options, members: kept });
+  options.onNarrowed?.(gateway);
+  return gateway;
+}
+
 function descriptionOf(serverName: string, names: readonly string[]): string {
   const index = names.join('\n');
-  return `[MCP：${serverName}] 这台服务器有 ${String(names.length)} 件工具，一行一个名字。要用某件：先 action=describe 取它的说明与入参，再 action=call 调用。\n${index}`;
+  return `[MCP：${serverName}] 这台服务器上可用的工具有 ${String(names.length)} 件，一行一个名字。要用某件：先 action=describe 取它的说明与入参，再 action=call 调用。\n${index}`;
 }
 
 /** 真名（`mcp__<id>__<tool>`）与服务器给的名字都认；两者撞上时真名那件先登记。 */
