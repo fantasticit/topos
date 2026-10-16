@@ -82,8 +82,9 @@ async function auditBefore(
           decision: 'rejected',
           cause: 'send-failed',
           modelText:
-            '本次操作未执行：执行前安全审计写入失败。重试无效，请告知用户检查安全中心的存储诊断。',
-          userText: '执行前安全审计写入失败，操作未执行。请在「设置 → 诊断」检查本地存储后重试。',
+            '本次操作未执行：执行前安全审计写入失败。重试无效，请告知用户重新打开应用后再次提出该请求。',
+          userText:
+            '执行前安全审计写入失败，操作未执行。请退出并重新打开应用，然后在对话中再次提出该请求。',
         },
         violation,
         policy,
@@ -114,9 +115,9 @@ async function finishOutcome(
         decisionSource: 'audit-failure',
         ...outcomeTexts({
           modelText:
-            '本次操作未执行：执行前安全审计的裁决记录写入失败。重试无效，请告知用户检查安全中心的存储诊断。',
+            '本次操作未执行：执行前安全审计的裁决记录写入失败。重试无效，请告知用户重新打开应用后再次提出该请求。',
           userText:
-            '审批结果的审计记录写入失败，操作未执行。请在「设置 → 诊断」检查本地存储后重试。',
+            '审批结果的审计记录写入失败，操作未执行。请退出并重新打开应用，然后在对话中再次提出该请求。',
         }),
       };
     }
@@ -152,8 +153,10 @@ async function publishSelection(
       grantedMatcher: undefined,
       matchedRuleId: undefined,
       ...outcomeTexts({
-        modelText: '本次操作未执行：审批规则发布失败。重试无效，请告知用户检查安全存储后重新审批。',
-        userText: '审批规则发布失败，操作未执行。请在「设置 → 诊断」检查本地存储后重新审批。',
+        modelText:
+          '本次操作未执行：审批规则发布失败。重试无效，请告知用户重新打开应用后再次提出该请求。',
+        userText:
+          '审批规则发布失败，操作未执行。请退出并重新打开应用，然后在对话中再次提出该请求。',
       }),
     };
     // 追加更正事实，不覆盖先前的人工裁决；执行从未获得放行。
@@ -292,8 +295,10 @@ async function selectedAnswer(
       verdict: {
         decision: 'rejected',
         cause: 'persistence-failed',
-        modelText: '本次操作未执行：审批规则保存失败。重试无效，请告知用户检查安全存储后重新审批。',
-        userText: '审批规则保存失败，操作未执行。请在「设置 → 诊断」检查本地存储后重新审批。',
+        modelText:
+          '本次操作未执行：审批规则保存失败。重试无效，请告知用户重新打开应用后再次提出该请求。',
+        userText:
+          '审批规则保存失败，操作未执行。请退出并重新打开应用，然后在对话中再次提出该请求。',
       },
     };
   }

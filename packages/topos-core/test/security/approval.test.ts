@@ -104,7 +104,7 @@ describe('security/approval 四态结局', () => {
     ]);
   });
 
-  it('拒绝时应答方的原话原样给人，模型那份在固定句之后带上它', async () => {
+  it('拒绝时附的说明两份文字都带上，且都在固定句之后', async () => {
     const gate = createApprovalGate({
       guard: () => VIOLATION,
       timer: NEVER,
@@ -112,7 +112,8 @@ describe('security/approval 四态结局', () => {
     });
 
     const outcome = await gate.authorize(SUBJECT);
-    expect(outcome.userText).toBe('这是私钥');
+    expect(outcome.userText).toContain('这是私钥');
+    expect(outcome.userText.startsWith('这是私钥')).toBe(false);
     expect(outcome.modelText).toContain('这是私钥');
     expect(outcome.modelText).not.toBe(outcome.userText);
     expect(outcome.reason).toBe(outcome.modelText);

@@ -289,7 +289,7 @@ export function applyPreapproval(
     cause: 'preapproved',
     ...outcomeTexts(
       sameText(
-        '本次运行没有可用的授权通道，已按该自动化任务的「执行权限」放行该操作' +
+        '本次运行无人值守，无法当场审批，已按该自动化任务的「执行权限」放行该操作' +
           `（操作类别：${VIOLATION_LABELS[violation.kind]}）。`,
       ),
     ),

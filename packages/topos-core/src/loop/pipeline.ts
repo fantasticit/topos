@@ -469,7 +469,7 @@ async function recordExecution(
     code: 'topos.security.audit-result-unknown',
     message:
       `操作 ${approval.approvalId} 已执行，但执行结果未能写入安全审计。` +
-      '请检查安全中心的存储诊断；审批请求记录仍保留为结果未知。',
+      '该操作的审批记录保留在「设置 → 安全中心 → 审计日志」中，执行结果显示为未知。',
   });
 }
 

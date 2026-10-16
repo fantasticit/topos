@@ -63,16 +63,18 @@ export const TIMED_OUT: Verdict = {
   decision: 'rejected',
   cause: 'timeout',
   modelText:
-    '本次操作未执行：审批请求在时限内没有得到应答。重试无效，请告知用户需要在审批请求出现时及时处理。',
+    '本次操作未执行：审批请求在时限内没有得到处理。重试无效，请告知用户在对话中再次提出该请求，并在审批卡片出现时及时处理。',
   userText:
-    '审批请求在时限内没有得到应答，已按拒绝处理。如仍需执行，请让任务重新发起该操作并及时处理审批。',
+    '审批请求在时限内没有得到处理，已按拒绝处理，操作未执行。如仍需执行，请在对话中再次提出该请求，并在审批卡片出现时及时处理。',
 };
 
 export const SEND_FAILED: Verdict = {
   decision: 'rejected',
   cause: 'send-failed',
-  modelText: '本次操作未执行：审批请求未能送达用户。重试无效，请告知用户审批请求没有送达。',
-  userText: '审批请求未能送达，已按拒绝处理。请确认应用与任务的连接正常后重试。',
+  modelText:
+    '本次操作未执行：审批请求未能送达用户。重试无效，请告知用户重新打开应用后再次提出该请求。',
+  userText:
+    '审批请求未能显示到对话中，已按拒绝处理，操作未执行。请退出并重新打开应用，然后在对话中再次提出该请求。',
 };
 
 export const ABORTED: Verdict = {
@@ -90,45 +92,52 @@ export const NO_CHANNEL: Verdict = {
    * 采取与拒绝不同的策略；`modelText` 只写事实与下一步。
    */
   modelText:
-    '本次操作未执行：当前环境没有可用的权限应答通道。重试无效，请告知用户需要在能应答审批的环境中运行。',
-  userText: '当前环境无法发起审批，操作未执行。请在能处理审批请求的环境中重新运行该任务。',
+    '本次操作未执行：当前运行无法向用户发起审批。重试无效，请告知用户在对话中直接运行该任务，或预先添加允许规则。',
+  userText:
+    '当前运行无法向您发起审批，操作未执行。请在对话中直接运行该任务，或在「设置 → 安全中心 → 审批规则」中添加允许规则。',
 };
 
 export const MISMATCHED: Verdict = {
   decision: 'rejected',
   cause: 'mismatched',
   modelText:
-    '本次操作未执行：收到的审批应答对应的是另一次请求。重试无效，请告知用户这次审批没有生效。',
-  userText: '收到的应答对应的是另一次审批，已按拒绝处理。如仍需执行，请在审批请求出现时重新处理。',
+    '本次操作未执行：收到的审批结果与本次请求不对应。重试无效，请告知用户在对话中再次提出该请求。',
+  userText:
+    '收到的审批结果与本次请求不对应，已按拒绝处理，操作未执行。如仍需执行，请在对话中再次提出该请求。',
 };
 
 const ANSWERED_TEXTS: Readonly<Record<ApprovalDecision, VerdictTexts>> = {
-  'allowed-once': sameText('用户允许了本次操作。'),
+  'allowed-once': { modelText: '用户允许了本次操作。', userText: '您允许了本次操作。' },
   rejected: {
     modelText:
       '本次操作未执行：用户拒绝了该操作。重试无效，请换一种不触碰该边界的做法，或告知用户为什么必须如此。',
-    userText: '用户拒绝了该操作，操作未执行。',
+    userText: '您拒绝了该操作，操作未执行。',
   },
   cancelled: {
     modelText: '本次操作未执行：用户取消了本次审批。重试无效，请询问用户接下来怎么做。',
-    userText: '用户取消了本次审批，操作未执行。',
+    userText: '您取消了本次审批，操作未执行。',
   },
+  /*
+   * `unavailable` 的应答来自客户端本身（例如以非交互方式运行的命令行）：它声明自己
+   * 当场处理不了审批，不是用户做的决定。
+   */
   unavailable: {
     modelText:
-      '本次操作未执行：应答方声明无法处理审批。重试无效，请告知用户需要在能应答审批的环境中运行。',
-    userText: '应答方无法处理审批，操作未执行。请在能处理审批请求的环境中重新运行该任务。',
+      '本次操作未执行：当前客户端无法处理审批请求。重试无效，请告知用户在桌面应用或交互式命令行中再次提出该请求。',
+    userText:
+      '当前客户端无法处理审批请求（例如以非交互方式运行的命令行），操作未执行。请在桌面应用或交互式命令行中再次提出该请求。',
   },
 };
 
 export function answeredVerdict(answer: PermissionAnswer): Verdict {
   const texts = ANSWERED_TEXTS[answer.decision];
-  // 应答方附的说明是人写给人的：原样进审计；模型那份只在固定句之后带上它。
+  // 应答时附的说明：两份文字都在固定句之后带上它。
   const note = answer.reason?.trim();
   return {
     decision: answer.decision,
     cause: 'answered',
     modelText: note ? `${texts.modelText}应答说明：${note}` : texts.modelText,
-    userText: note ? note : texts.userText,
+    userText: note ? `${texts.userText}说明：${note}` : texts.userText,
   };
 }
 
@@ -165,8 +174,8 @@ export function deniedTexts(policy: PreparedApprovalPolicy): VerdictTexts {
   if (policy.source === 'hard-protection') {
     return {
       modelText:
-        '本次操作未执行：该目标受强制保护，不能通过审批放行。重试无效，请换一种做法，或告知用户该操作无法执行。',
-      userText: '该操作的目标受强制保护，不能通过审批放行，操作未执行。',
+        '本次操作未执行：该目标受系统保护，不能通过审批放行。重试无效，请换一种做法，或告知用户该操作无法执行。',
+      userText: '该操作的目标受系统保护，任务不能修改它，操作未执行。',
     };
   }
   if (policy.source === 'deny-rule') {
@@ -174,14 +183,14 @@ export function deniedTexts(policy: PreparedApprovalPolicy): VerdictTexts {
       modelText:
         '本次操作未执行：该操作命中了生效中的拒绝规则。重试无效，请换一种做法，或告知用户需要调整拒绝规则。',
       userText:
-        '该操作命中了生效中的拒绝规则，未执行。如需放行，请在「设置 → 安全中心」调整对应规则。',
+        '该操作命中了已启用的拒绝规则，未执行。如需放行，请在「设置 → 安全中心 → 审批规则」中停用或修改该规则。',
     };
   }
   return {
     modelText:
-      '本次操作未执行：当前运行无法发起审批，也没有可用的长期规则或任务预批准。重试无效，请告知用户需要在能应答审批的环境中运行，或预先配置允许规则。',
+      '本次操作未执行：当前运行无法向用户发起审批，也没有可用的允许规则或任务预先批准。重试无效，请告知用户在对话中直接运行该任务，或预先添加允许规则。',
     userText:
-      '当前运行无法发起审批，也没有可用的长期规则或任务预批准，操作未执行。请在「设置 → 安全中心」配置允许规则，或在能处理审批请求的环境中重新运行。',
+      '当前运行无法向您发起审批，也没有可用的允许规则或任务预先批准，操作未执行。请在对话中直接运行该任务，或在「设置 → 安全中心 → 审批规则」中添加允许规则。',
   };
 }
 
