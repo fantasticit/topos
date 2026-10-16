@@ -11,9 +11,12 @@
 - [x] 1.4 第一个消费者：`@topos/plugin-document-render`（`document-render.readiness`，见 `topos-office-render`
       「平台侧重做」）；验收 `test/host/document-render-wire.test.ts` / `document-render-settings-wire.test.ts`
 
-## 2. 下一批消费者（各自另起任务，不在本 change 内实现）
+## 2. 消费者（2.1 已在本 change 内接入；其余各自另起任务）
 
-- [ ] 2.1 `@topos/plugin-mcp`：未配任何服务器时自报
+- [x] 2.1 `@topos/plugin-mcp`：没有任何已启用的服务器时自报（`src/readiness.ts`，`mcp.readiness`；只读配置、不起连接）。
+      用例 `test/readiness.test.ts` 5 条（无服务器 / 只有停用的 / 有启用的 / 无配置存储 / 清单登记）；验收
+      `test/host/mcp-readiness-wire.test.ts`：真插件下卡片 `needsConfig` 随配置出现与消失。变异「只看有没有服务器、
+      不看是否启用」→ 插件红 1 条、验收红 1 条，已还原
 - [ ] 2.2 联网插件：未配搜索服务密钥时自报
 - [ ] 2.3 `@topos/plugin-external-agent`：缺命令行工具时自报（今天只在插件自己的页面里说）
 
