@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { McpConfigError, mcpConfigOf } from '@/config';
+import { McpConfigError, mcpConfigOf, mcpToolLoadingOf } from '@/config';
 
 describe('MCP 配置', () => {
   it('从系统扩展口袋读取自己的版本化命名空间', () => {
@@ -151,5 +151,27 @@ describe('MCP 配置', () => {
     ]) {
       expect(() => mcpConfigOf({ 'topos.mcp': raw })).toThrow(McpConfigError);
     }
+  });
+
+  it('工具加载方式：缺席按 deferred 读且不改写存储，显式值保留，写错拒绝', () => {
+    const base = {
+      id: 'server',
+      name: '服务',
+      enabled: false,
+      toolApproval: 'ask',
+      transport: 'stdio',
+      command: 'node',
+    };
+    const read = (server: unknown) =>
+      mcpConfigOf({ 'topos.mcp': { version: 1, servers: [server] } }).servers[0]!;
+
+    const absent = read(base);
+    expect(absent).not.toHaveProperty('toolLoading');
+    expect(mcpToolLoadingOf(absent)).toBe('deferred');
+    expect(read({ ...base, toolLoading: 'eager' }).toolLoading).toBe('eager');
+    expect(mcpToolLoadingOf(read({ ...base, toolLoading: 'eager' }))).toBe('eager');
+    expect(read({ ...base, toolLoading: 'deferred' }).toolLoading).toBe('deferred');
+    expect(() => read({ ...base, toolLoading: 'lazy' })).toThrow(McpConfigError);
+    expect(() => read({ ...base, toolLoading: true })).toThrow(McpConfigError);
   });
 });

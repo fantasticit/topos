@@ -64,8 +64,12 @@ async function testConfiguredServer(
 ) {
   const workspaceRoot = await selectedWorkspaceRoot(context);
   const root = integrationRoot(context);
+  // 连接测试要把服务器的全部工具连说明一起列出来，因此固定按 eager 打开。
   const runtime = await openMcpRuntime(
-    { version: 1, servers: [{ ...server, enabled: true } as McpServerConfig] },
+    {
+      version: 1,
+      servers: [{ ...server, enabled: true, toolLoading: 'eager' } as McpServerConfig],
+    },
     {
       workspaceRoot,
       environment: context.environment ?? {},

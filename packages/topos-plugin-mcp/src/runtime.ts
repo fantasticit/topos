@@ -1,6 +1,8 @@
 import type { Tool, ToolInputSchema, ToolResult } from '@topos/core';
 import type { Tool as RemoteTool } from '@modelcontextprotocol/client';
 
+import { mcpToolLoadingOf } from './config.js';
+import { mcpGatewayTool, mcpGatewayToolName } from './gateway.js';
 import { createMcpRedactor, type McpRedactor } from './redaction.js';
 import { McpResultLimitError, McpResultSafetyError, mcpToolResult, stableJson } from './result.js';
 import {
@@ -41,6 +43,8 @@ export interface McpRuntime {
   approvalForTool(tool: Tool): McpToolApproval | undefined;
   serverIdForTool(tool: Tool): string | undefined;
   accessAddressForTool(tool: Tool): string | undefined;
+  /** 按需加载服务器的入口工具；它的 `describe` 不碰服务器，审批边界据此放行。 */
+  isGatewayTool(tool: Tool): boolean;
   isolateServers(serverIds: readonly string[], diagnostics?: readonly McpRuntimeDiagnostic[]): void;
   close(): Promise<void>;
 }
@@ -77,6 +81,7 @@ interface ToolOwnership {
   readonly approvals: WeakMap<Tool, McpToolApproval>;
   readonly serverIds: WeakMap<Tool, string>;
   readonly accessAddresses: WeakMap<Tool, string>;
+  readonly gateways: WeakSet<Tool>;
 }
 
 export async function openMcpRuntime(
@@ -99,27 +104,13 @@ export async function openMcpRuntime(
     if ('diagnostic' in attempt) {
       continue;
     }
-    const exposed = attempt.remoteTools.map((remote) =>
-      exposedToolName(attempt.server.id, attempt.redactor.text(remote.name)),
-    );
-    const collision = firstCollision(exposed, occupied);
-    if (collision !== undefined) {
-      diagnostics.push({
-        serverId: attempt.server.id,
-        phase: 'collision',
-        message: `MCP 工具名冲突：${collision}；该服务器已隔离。`,
-      });
+    const outcome = registerOne(attempt, occupied, ownership, options.signal);
+    if ('diagnostic' in outcome) {
+      diagnostics.push(outcome.diagnostic);
       await attempt.session.close().catch(() => undefined);
       continue;
     }
-    exposed.forEach((name) => occupied.add(name));
-    const tools = attempt.remoteTools.map((remote, index) => {
-      const name = exposed[index] as string;
-      const tool = toolOf(attempt, remote, name, options.signal);
-      rememberOwnership(ownership, tool, attempt.server);
-      return tool;
-    });
-    registered.push({ connected: attempt, view: serverViewOf(attempt), tools });
+    registered.push(outcome);
   }
   const isolated = new Set<string>();
   const closing = new Map<string, Promise<void>>();
@@ -153,6 +144,7 @@ export async function openMcpRuntime(
     approvalForTool: (tool: Tool) => ownership.approvals.get(tool),
     serverIdForTool: (tool: Tool) => ownership.serverIds.get(tool),
     accessAddressForTool: (tool: Tool) => ownership.accessAddresses.get(tool),
+    isGatewayTool: (tool: Tool) => ownership.gateways.has(tool),
     isolateServers(
       serverIds: readonly string[],
       lateDiagnostics: readonly McpRuntimeDiagnostic[] = [],
@@ -180,11 +172,63 @@ export async function openMcpRuntime(
   });
 }
 
+/**
+ * 一台已连上的服务器进工具表：`eager` 每件远程工具一件；`deferred` 整台折成一件入口工具，
+ * 内部那些 `Tool` 仍然造出来（入口的 `call` 转给它们执行），只是不登记名字、不进工具表。
+ * 名字冲突（入口名或 eager 工具名撞上已占用的名字，或同一台服务器内部重名）整台隔离。
+ */
+function registerOne(
+  attempt: Connected,
+  occupied: Set<string>,
+  ownership: ToolOwnership,
+  signal: AbortSignal | undefined,
+): RegisteredServer | Failed {
+  const exposed = attempt.remoteTools.map((remote) =>
+    exposedToolName(attempt.server.id, attempt.redactor.text(remote.name)),
+  );
+  const deferred = mcpToolLoadingOf(attempt.server) === 'deferred';
+  const registeredNames = deferred ? [mcpGatewayToolName(attempt.server.id)] : exposed;
+  const collision =
+    firstCollision(registeredNames, occupied) ??
+    (deferred ? firstCollision(exposed, new Set()) : undefined);
+  if (collision !== undefined) {
+    return {
+      diagnostic: {
+        serverId: attempt.server.id,
+        phase: 'collision',
+        message: `MCP 工具名冲突：${collision}；该服务器已隔离。`,
+      },
+    };
+  }
+  registeredNames.forEach((name) => occupied.add(name));
+  const inner = attempt.remoteTools.map((remote, index) =>
+    toolOf(attempt, remote, exposed[index] as string, signal),
+  );
+  const tools = deferred ? [gatewayOf(attempt, inner)] : inner;
+  tools.forEach((tool) => rememberOwnership(ownership, tool, attempt.server));
+  if (deferred) {
+    tools.forEach((tool) => ownership.gateways.add(tool));
+  }
+  return { connected: attempt, view: serverViewOf(attempt), tools };
+}
+
+function gatewayOf(attempt: Connected, inner: readonly Tool[]): Tool {
+  return mcpGatewayTool({
+    server: attempt.server,
+    redactor: attempt.redactor,
+    members: inner.map((tool, index) => ({
+      displayName: attempt.redactor.text((attempt.remoteTools[index] as RemoteTool).name),
+      tool,
+    })),
+  });
+}
+
 function toolOwnership(): ToolOwnership {
   return {
     approvals: new WeakMap(),
     serverIds: new WeakMap(),
     accessAddresses: new WeakMap(),
+    gateways: new WeakSet(),
   };
 }
 
@@ -198,6 +242,7 @@ function forgetOwnership(ownership: ToolOwnership, tool: Tool): void {
   ownership.approvals.delete(tool);
   ownership.serverIds.delete(tool);
   ownership.accessAddresses.delete(tool);
+  ownership.gateways.delete(tool);
 }
 
 function reconciliationOf(
@@ -241,7 +286,11 @@ function selectionOf(
   const diagnostics: McpRuntimeDiagnostic[] = [];
   const isolatedServerIds: string[] = [];
   for (const server of servers) {
-    const collision = firstCollision(server.view.tools, occupied);
+    // 按真正进工具表的名字查冲突：deferred 服务器登记的是入口名，不是各件工具的名字。
+    const collision = firstCollision(
+      server.tools.map((tool) => tool.name),
+      occupied,
+    );
     if (collision !== undefined) {
       isolatedServerIds.push(server.connected.server.id);
       diagnostics.push({

@@ -1,13 +1,18 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+
+import { fileURLToPath } from 'node:url';
 
 import { createProcessContext, openWorkspaceContext } from '@topos/core';
 import type { PluginRunPreparationContext } from '@topos/plugin-node-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { updateMcpConfig } from '@/manage.js';
 import { planMcpRunPreparation, serviceToolsAvailable, waitForMcpServices } from '@/preparation.js';
 import { MCP_EXPERT_EXTENSION_KEY, mcpServiceRequirementsOf } from '@/requirements.js';
+
+const STDIO_FIXTURE = fileURLToPath(new URL('./fixtures/stdio-server.mjs', import.meta.url));
 
 const roots: string[] = [];
 
@@ -85,6 +90,49 @@ describe('运行前 MCP 准备', () => {
       await preparation?.wait();
       expect(fixture.context.input).toHaveBeenCalledTimes(1);
       await expect(planMcpRunPreparation(fixture.context)).resolves.toBeUndefined();
+    } finally {
+      fixture.dispose();
+    }
+  });
+});
+
+describe('按需加载下的服务探测', () => {
+  it('服务器折成入口工具时，探测仍按服务器报告的工具名判，不再请求配置', async () => {
+    const echo = { serverId: 'research', name: '资料检索', toolPatterns: ['mcp__research__echo'] };
+    const fixture = await preparationContext({
+      expertPackages: [
+        {
+          manifest: {
+            id: 'expert-with-mcp',
+            extensions: { [MCP_EXPERT_EXTENSION_KEY]: { services: [echo] } },
+          },
+        },
+      ] as never,
+    });
+    try {
+      // 子进程以工作区根为工作目录；这里的工作区是刚开的，目录要先建出来。
+      await mkdir(fixture.context.workspace.scope.root, { recursive: true });
+      await updateMcpConfig(fixture.context.workspace.process.docs, () => ({
+        version: 1,
+        servers: [
+          {
+            id: 'research',
+            name: '资料检索',
+            enabled: true,
+            toolApproval: 'ask',
+            transport: 'stdio',
+            command: process.execPath,
+            args: [STDIO_FIXTURE],
+            connectTimeoutMs: 10_000,
+            callTimeoutMs: 10_000,
+          },
+        ],
+      }));
+
+      const preparation = await planMcpRunPreparation(fixture.context);
+      await preparation?.wait();
+
+      expect(fixture.context.input).not.toHaveBeenCalled();
     } finally {
       fixture.dispose();
     }

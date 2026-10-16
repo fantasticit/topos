@@ -13,6 +13,7 @@ export function mcpServerDraftOf(raw: unknown): McpServerDraft {
     id: stringOf(value.id, '服务器 id'),
     name: stringOf(value.name, '显示名'),
     toolApproval: approvalOf(value.toolApproval),
+    ...toolLoadingOf(value),
     ...timeoutsOf(value),
   };
   if (value.transport === 'stdio') {
@@ -67,6 +68,18 @@ function timeoutsOf(value: Record<string, unknown>) {
     result[key] = Number(raw);
   }
   return result;
+}
+
+/** 省略即保留已存值，由 `manage.ts` 兑现；这里只拒绝写错的值。 */
+function toolLoadingOf(value: Record<string, unknown>): Pick<McpServerDraft, 'toolLoading'> {
+  const raw = value.toolLoading;
+  if (raw === undefined) {
+    return {};
+  }
+  if (raw !== 'eager' && raw !== 'deferred') {
+    throw new Error('toolLoading 必须是 eager 或 deferred。');
+  }
+  return { toolLoading: raw };
 }
 
 function approvalOf(raw: unknown): 'ask' | 'trusted' {

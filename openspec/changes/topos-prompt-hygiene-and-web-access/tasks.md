@@ -67,14 +67,53 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
       `artifact_publish` 那句；「桌面端确认」改「用户确认」（命令行也装）- `weixin` 附件失败：`InboundMessage` 新增 `systemNote`，正文留空、物化时另起一段 - `budget.ts` 的码仍是 `invalid-input`（见该函数注释：码表里没有「没执行、与参数无关、
       等一等再来」且不计预算、不终止的码）；文字已改 - desktop-pet 整包已删（`2fbf60a88`），无事可做；`plugin-mcp/result.ts` 无需改动
 
-## 4. MCP 按需加载（`@topos/plugin-mcp`、两个组合根）
+## 4. MCP 按需加载（`@topos/plugin-mcp`；design §2.3 网关形态）
 
-- [ ] 4.1 `McpServerConfig.toolLoading`，缺省 `deferred`；配置读写与迁移（旧配置视为 deferred）
-- [ ] 4.2 `selectionOf` 对 deferred 服务器返回入口工具 `mcp_<serverId>`
-- [ ] 4.3 入口工具调用：展开、返回定义摘要、落 `topos.mcp.tools-expanded` 事件
-- [ ] 4.4 下一步工具表从日志展开事件推导；重放用例：重建每一步的工具表与当时一致
-- [ ] 4.5 界面：服务器卡片「工具加载」一格——先出 UX 初稿写进本 change，再实现
-- [ ] 4.6 变异检验：删掉事件落盘，重放用例必须红
+- [x] 4.1 `McpServerConfig.toolLoading`（缺省 `deferred`）：类型、`config.ts` 读取、`draft.ts` /
+      `manage.ts` / `cli-command.ts`（`--tool-loading`）/ `redact.ts` / 界面命令与类型贯穿；
+      `import.ts` 无需改动（外部 `mcpServers` 格式没有这一格，导入项按缺省读）；界面保存
+      不带该格时保留原值
+- [x] 4.2 `runtime.ts`：deferred 服务器在 `selectionOf` / `reconciliationOf` 里只出网关工具
+      `mcp_<serverId>`；网关归属登记到服务器；`firstCollision` 覆盖网关名
+- [x] 4.3 网关工具：`describe` 返回点名工具的描述与脱敏 schema；`call` 复用 `toolOf` 的内部
+      `Tool` 执行；`security.target(input)` 按内部工具产出匹配器；未知 `tool` / 缺 `action` 的
+      拒绝回执写明可选名字
+- [x] 4.4 `boundary.ts` 对网关工具的审批判定与 `eager` 工具一致（服务器级 ask/trusted、工作区
+      放行表）
+- [x] 4.5 专家白名单点到 deferred 服务器的内部工具名时放行其网关（`expertScoped` 映射或在
+      MCP 侧提供名字→网关的解析），有用例
+- [x] 4.6 用例：缺省 deferred；`eager` 回到每件一个；网关描述含全部名字且体量 ≪ 全文；
+      describe / call / 拒绝；审批映射；验收包 `mcp-derived-runtime-wire` 等按新形态改判据
+- [x] 4.7 变异检验（实测记录）：网关不登记归属 → `gateway.test.ts` 的归属断言红 1
+      （`serverIdForTool` / `approvalForTool`；`boundary.test.ts` 用的是假运行时，不受影响，
+      因此另加了一条真运行时 + `mcpBoundaryGuard` 的组合用例守 call 要审批 / describe 放行）；
+      `call` 不经内部 `Tool` 直接调 `session.callTool` → 「与直接调用逐字相同且已脱敏」红 1；
+      网关不声明 `whitelistAliases` → 验收包 `mcp-derived-runtime-wire` 红 1；探测改回按工具表
+      名字判 → `preparation.test.ts` 新用例红 1
+- [ ] 4.8 界面「工具加载」一格：先出 UX 初稿写进本 change，再实现（另起）
+- [x] 4.9 验收：用报告那份 Notion 配置（49 件）实测每步工具定义字符数，写进「验收记录」；
+      脚本 `assets/mcp-tool-budget.mjs`（先构建 `@topos/plugin-mcp` 的 dist 再在仓库根运行）
+
+### 4 的实现裁决（与 design §2.3 文字不同之处）
+
+- **白名单映射落在 `expert/resolve.ts`，不在 `expertScoped`。** 名字匹配其实有两处：
+  `resolveExpertConfig` 的「声明了未注册的工具」校验（`subagent_start` / 成员装配 / `expert_create`
+  都先过它），与 `instantiateExpertTools` 的出口裁剪；只改 `expertScoped` 过不了第一处。做法是
+  `Tool.whitelistAliases?: readonly string[]`（core 新增可选字段）：网关把各件内部工具的真名
+  `mcp__<id>__<tool>` 声明为别名，`instantiateExpertTools` 认别名（真名优先、同一件只出现一次），
+  `whitelistToolNamesOf(tools)` 给出「白名单能点到的名字」供校验用——`ToolExtensionContext.knownToolNames()`、
+  子代理 `createSubagentSuite`、团队 `member.ts` 三处由它取代 `tools.map(name)`。
+- **网关的 `describe` 不进服务器级 `ask` 审批。** 它只读连接时已取回的说明与入参，不碰服务器，
+  等价于 eager 形态下免审批就在工具表里的文字；`call` 与直接调用同一判定、同一个匹配器
+  （`mcpApprovalMatcher(server, 'mcp__<id>__<tool>')`，eager 时代留下的授权规则照样命中）。
+  `McpRuntime` 为此多一个 `isGatewayTool(tool)`。
+- **连接测试与探测固定按 eager 打开。** `mcp test` / `mcp.test` / `mcp.activate` 要把服务器
+  的全部工具连说明一起列出来，强制 `toolLoading: 'eager'` 打开一次性连接；运行前探测
+  （`preparation.ts`）改按 `runtime.servers[].tools`（服务器报告的工具名）判需求是否满足。
+- **`toolLoading` 不进连接摘要**（`mcpServerConnectionDigest`）：改它不作废工作区授权、不把
+  服务器停用。
+- **模型写的名字是服务器给的名字**（索引里每行一个，如 `search`），真名 `mcp__<id>__search`
+  也认。`describe` 的输出就是内部 `Tool` 的 `description` 与 `inputSchema` 原文（已脱敏）。
 
 ## 5. `@topos/plugin-web`
 
@@ -107,7 +146,14 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 ## 验收记录
 
-（待填：日期、工具定义字符数、系统提示词字符数、步数、时长、搜索与识图耗时）
+（待填：日期、系统提示词字符数、步数、时长、搜索与识图耗时）
+
+- **2026-10-15，MCP 按需加载（4.9）**：报告里那台 Notion 服务器不在本机，用同形状的假服务器
+  复现——49 件工具、每件描述 4,096 字符、三个入参的 schema（脚本 `assets/mcp-tool-budget.mjs`，可复跑）。
+  工具定义按 `{name, description, input_schema}` 序列化后的总量：**eager 215,992 字符
+  （UTF-8 618,626 字节），deferred 1,186 字符（1,380 字节）**，即一台服务器从 21.6 万字符降到
+  1.2 千字符；描述本身 4,108 → 671 字符（49 行名字索引 + 一句用法）。design §五「工具定义
+  ≤ 5 万字符」这一项在 Notion 那一格上已经满足，其余四项待 7.1 重跑。
 
 ## 已知口子
 
@@ -136,3 +182,7 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 - **`web_search` 界面卡片没做**：首轮走通用工具结果渲染。
 - **MCP 延迟加载的入口工具本身也占工具表**：服务器很多时仍有体量；按服务器分组折叠是
   后续工作。
+- **白名单别名把「一件工具」放宽成「整台服务器」**：专家只写 `mcp__notes__search`，拿到的是
+  入口 `mcp_notes`，而入口的 `call` 能调该服务器的全部工具。这是 design §2.3 接受的裁决
+  （否则专家手里一件 MCP 工具都没有），但要登记。收窄方向：`expertScoped` 把命中的别名交给
+  入口，入口按命中集合裁掉索引与 `call`（`Tool` 需要一个「按白名单实例化」的口子，今天没有）。

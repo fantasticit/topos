@@ -3,6 +3,15 @@ export const MCP_CONFIG_VERSION = 1;
 
 export type McpToolApproval = 'ask' | 'trusted';
 
+/**
+ * 工具进模型工具表的方式。
+ *
+ * `eager`：每件远程工具一件工具，带全文描述与入参。
+ * `deferred`（缺省；旧配置没有这一格按它读）：整台服务器折成一件入口工具 `mcp_<id>`，
+ * 工具表里只占一张名字索引，描述与入参由模型按需取（见 `gateway.ts`）。
+ */
+export type McpToolLoading = 'eager' | 'deferred';
+
 export interface McpEnvironmentSecret {
   readonly source: 'env';
   readonly name: string;
@@ -20,6 +29,7 @@ export interface McpServerCommon {
   readonly name: string;
   readonly enabled: boolean;
   readonly toolApproval: McpToolApproval;
+  readonly toolLoading?: McpToolLoading | undefined;
   readonly connectTimeoutMs?: number | undefined;
   readonly callTimeoutMs?: number | undefined;
 }
@@ -56,6 +66,8 @@ interface McpServerDraftCommon {
   readonly id: string;
   readonly name: string;
   readonly toolApproval: McpToolApproval;
+  /** 省略表示保留已存值（新增时按缺省 deferred）。 */
+  readonly toolLoading?: McpToolLoading | undefined;
   readonly connectTimeoutMs?: number | undefined;
   readonly callTimeoutMs?: number | undefined;
 }

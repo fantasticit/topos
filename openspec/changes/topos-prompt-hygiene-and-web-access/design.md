@@ -149,26 +149,46 @@
 
 ### 2.1 为什么是「入口工具」而不是截断描述
 
-截断描述会丢 schema，模型照残缺定义调用必错。把每个 MCP 服务器折成一件入口工具，
-工具表的体量从「每件工具的全文」降到「每个服务器一行索引」，而模型要用时拿到的仍是全文。
+截断描述会丢 schema，模型照残缺定义调用必错。把每台 MCP 服务器折成一件入口工具，
+工具表的体量从「每件工具的全文」降到「每台服务器一张名字索引」，而模型要用时拿到的仍是全文。
 
-### 2.2 机制
+### 2.2 推翻第一版「展开后进入下一步的工具表」
 
-- `McpServerConfig` 加 `toolLoading?: 'eager' | 'deferred'`，缺省 `deferred`。
-- 延迟加载的服务器在 `selectionOf` 里不返回它的工具，改返回一件
-  `mcp_<serverId>`：描述为「[MCP：名称] 这台服务器有 N 件工具：a、b、c…。要用哪几件，
-  把名字传给本工具取完整定义；取到后下一步即可直接调用」。入参 `names: string[]`。
-- 调用它时：把那几件工具标记为「已展开」，返回它们的描述与 schema 摘要作为结果；
-  同时追加一条会话事件 `extension`（`topos.mcp.tools-expanded`，payload 为工具名列表）。
-- 下一步的工具表 = 核心工具 + 已展开的 MCP 工具 + 未展开服务器的入口工具。
-  **工具表的重建来源是日志里的展开事件**，重放时按 seq 重建每一步的工具表；这是
-  「模型可见即已记录」在工具表上的兑现，`derived-run-tool-assembly` 那份 change 已为
-  「工具表按步推导」留了位置，这里是它的第一个消费者。
-- 展开后不收回：同一会话内一旦展开就保留到会话结束，避免前缀抖动。
-- 界面：MCP 服务器卡片上多一格「工具加载：按需 / 全部」。是界面改动，按
-  `rules/ux-design-workflow.md` 先出初稿。
+第一版写的是：模型调入口工具取定义，定义进入**下一步**的工具表，并以事件落日志、重放时按步
+重建工具表。核实代码后推翻：`loop/step.ts:670` 在运行开始时把 `state.toolSchemas` 定死，
+整次运行的每一步都发同一张工具表；要让工具表按步变化，得改 core 的循环状态、给「这一步的
+工具表」加一种新的会话事件、再让重放按 seq 重建——这是协议层改动（要抬次版本），而收益
+只是省掉一次网关转发。**不值。**
 
-### 2.3 不做的
+### 2.3 裁决：网关工具，工具表在整次运行内不变
+
+- `McpServerConfig` 加 `toolLoading?: 'eager' | 'deferred'`，**缺省 `deferred`**；旧配置没有
+  这一格即按 deferred 读。界面保存时没带这一格就保留原值，不得静默改写。
+- `eager` 的服务器照旧：每件远程工具一件 `Tool`。
+- `deferred` 的服务器在工具表里只占**一件**网关工具 `mcp_<serverId>`：
+  - 描述：`[MCP：<名称>] 这台服务器有 N 件工具，一行一个名字。要用某件：先 action=describe
+取它的说明与入参，再 action=call 调用。` 后接名字索引（只有名字，每行一个）。
+  - 入参：`{ action: 'describe' | 'call', tools?: string[], tool?: string, arguments?: object }`。
+    `describe` 返回所点名工具的描述与 inputSchema（经脱敏）；`call` 把 `arguments` 原样交给
+    那件远程工具——**复用 `toolOf` 造出的内部 `Tool` 对象执行**，结果包装、脱敏、溢出转存与
+    直接调用逐字相同。
+  - 审批：`security.target(input)` 按 `input.tool` 产出 `mcpApprovalMatcher(server, innerName)`；
+    `mcpBoundaryGuard` 与 `approvalForTool` / `serverIdForTool` / `accessAddressForTool` 认得
+    网关工具（归属登记到同一台服务器）。服务器级的 `toolApproval` 语义不变。
+  - 名字冲突与隔离沿用 `firstCollision`：网关名撞上保留名时整台服务器隔离，与现状同形。
+- **「模型可见即已记录」在这里不需要新事件**：工具表整次运行不变；`describe` 的返回是一条普通
+  `tool.result`，本来就落日志。
+- 专家白名单：白名单里写的是工具名；点到 deferred 服务器某件内部工具名的白名单，等价于放行
+  该服务器的网关（否则专家手里一件 MCP 工具都没有）。**落点是 `expert/resolve.ts` 而不是
+  `expertScoped`**（实现时核实：名字匹配有「未注册校验」与「出口裁剪」两处，都在那个文件）——
+  core 给 `Tool` 加可选的 `whitelistAliases`，网关把各件内部工具的真名声明为别名；
+  `instantiateExpertTools` 认别名，`whitelistToolNamesOf` 给校验用的名字表。见 tasks §4 的实现裁决。
+- `describe` 不碰服务器，不进服务器级 `ask` 审批；`call` 与直接调用同一判定、同一个匹配器。
+- 界面：MCP 服务器卡片上多一格「工具加载：按需 / 全部」。**界面改动须先出 UX 初稿**
+  （`rules/ux-design-workflow.md`），本轮只做配置字段与运行时，界面另起。缺省已是按需，
+  界面缺席期间用户不需要动任何东西。
+
+### 2.4 不做的
 
 - 不做「按技能声明工具集」（见 proposal）。
 - 不做核心工具的按需加载：核心七件约 0.6 万字符，不是问题所在。

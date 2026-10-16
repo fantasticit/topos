@@ -207,4 +207,31 @@ describe('MCP 控制面结果解码', () => {
       diagnostics: [],
     });
   });
+
+  it('服务清单带出工具加载方式；缺席或写错时不补', async () => {
+    const row = {
+      id: 'local',
+      name: '本机',
+      enabled: true,
+      toolApproval: 'ask',
+      transport: 'stdio',
+      command: 'node',
+    };
+    const bridge = pluginBridge(async () => ({
+      version: 1,
+      servers: [
+        { ...row, toolLoading: 'eager' },
+        { ...row, id: 'absent' },
+        { ...row, id: 'bad', toolLoading: 'lazy' },
+      ],
+    }));
+
+    const listing = await loadMcp(bridge);
+    expect(listing.servers.map((server) => server.toolLoading)).toEqual([
+      'eager',
+      undefined,
+      undefined,
+    ]);
+    expect(listing.servers[1]).not.toHaveProperty('toolLoading');
+  });
 });
