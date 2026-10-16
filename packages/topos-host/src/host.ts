@@ -82,6 +82,7 @@ import {
 } from './types.js';
 import { createWriteLockMap } from './write-lock.js';
 import { createHostProcessContext } from './host-process.js';
+import { documentRenderWanted } from './document-render-gate.js';
 import type { DocumentRenderer } from '@topos/document-render';
 import {
   hideWorkspaceListing,
@@ -183,6 +184,7 @@ export class ToposHost {
     const hostProcess = createHostProcessContext(options);
     this.process = hostProcess.context;
     this.documentRender = hostProcess.documentRender;
+    hostProcess.setOfficePreviewGate(() => documentRenderWanted(this));
     this.security = createHostSecurity(this.process, this.userId);
     this.runBudget = createRunBudget(options.maxConcurrentRuns ?? DEFAULT_MAX_CONCURRENT_RUNS);
     this.subprocessBudget = createSubprocessBudget(

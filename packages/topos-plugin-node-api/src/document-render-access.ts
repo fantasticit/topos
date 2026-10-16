@@ -4,6 +4,9 @@
  * **格式无关**：接口里没有任何扩展名或可执行文件名，插件只问 `supports(name)`。实现由组合根
  * 具体化（`@topos/document-render`），经 `PluginRunContext.documentRender` 交给在
  * `platformNeeds.documentRender` 里申请了它的运行贡献；没申请的拿不到。
+ *
+ * **这不是信任边界**：插件与组合根同进程、同信任级。组合根交来的是一个只露这三个方法的
+ * 收窄视图，`status()` 不带可执行文件路径——收窄是为了依赖面干净，不是为了防谁。
  */
 
 export type DocumentRenderAccessStatus =

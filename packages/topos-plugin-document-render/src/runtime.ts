@@ -49,8 +49,14 @@ export function documentRenderRunContribution(): PluginRunContribution {
 
 /** 配置口袋里有平台资源才装那一件工具；**一件都装不上是合法状态**。 */
 export function documentRenderToolExtension(): ToolExtension {
-  return ({ run, config }): readonly Tool[] => {
+  return ({ run, config, knownToolNames }): readonly Tool[] => {
     const own = runConfigOf(config.extensions?.[DOCUMENT_RENDER_CONFIG_KEY]);
-    return own === undefined ? [] : [createRenderDocumentTool(own.access, run.signal)];
+    return own === undefined
+      ? []
+      : [
+          createRenderDocumentTool(own.access, run.signal, () =>
+            knownToolNames().includes('image_describe'),
+          ),
+        ];
   };
 }

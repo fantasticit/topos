@@ -4,16 +4,20 @@
  * 两个组合根各具体化**一个**实例（design §四 方案 A）：桌面端同一实例既喂 Office 预览的
  * `convert`，又作为平台资源交给插件——两个消费者因此共用一次转换、一份缓存。
  *
- * ## 状态带短 TTL
+ * ## 状态：短 TTL + 过期先给旧值（stale-while-revalidate）
  *
  * 探测结果是主机事实，进程级缓存 30 秒：用户装完 LibreOffice 后下一条消息就能用上，
- * 不必重启后台服务；运行装配只读缓存，不在热路径上反复起进程。
+ * 不必重启后台服务。**过期时 `status()` 立即返回上一次的结果、后台再刷新**，只有从未
+ * 探测过（或 `refresh()` 之后）才等待——运行装配与「插件」页都在热路径上问状态，
+ * 不能让它们等一次起进程。版本探针也不排进转换队列（见 `converter.ts`），一份正在跑的
+ * 转换不会把状态探测拖住。
  */
 import path from 'node:path';
 
 import {
   DEFAULT_MAX_CACHE_BYTES,
   JOBS_DIRNAME,
+  META_FILENAME,
   PDF_DIRNAME,
   pngSizeOf,
   pruneCache,
@@ -45,6 +49,8 @@ export interface DocumentRendererOptions {
   readonly cacheRoot: string;
   /** 每次刷新状态时调一次（含读用户配置）。 */
   readonly locate: () => Promise<LocateResult>;
+  /** 用户配置文件的确切位置，进「路径无效 / 无法读取」那两句话里；缺省为占位说法。 */
+  readonly configFile?: string | undefined;
   /** 给定可执行文件造转换器；同一路径只造一次，串行队列因此是进程级的。 */
   readonly createConverter: (executable: string, workRoot: string) => SofficeConverter;
   readonly rasterizer: PdfRasterizer;
@@ -85,6 +91,11 @@ export interface DocumentRenderer {
   refresh(): void;
   supports(name: string): boolean;
   toPdf(input: ToPdfInput): Promise<Uint8Array>;
+  /**
+   * 只看缓存、不转换：已经转过的答 PDF，否则答 `undefined`。给不能等转换的调用方用
+   * （发布时的预览：先返回、后台转，下一次打开时命中这里）。
+   */
+  peekPdf(input: ToPdfInput): Promise<Uint8Array | undefined>;
   render(request: RenderRequest): Promise<RenderResult>;
 }
 
@@ -93,9 +104,10 @@ type ConverterOf = (executable: string) => SofficeConverter;
 async function probeStatus(
   locate: () => Promise<LocateResult>,
   converterOf: ConverterOf,
+  configFile: string,
 ): Promise<DocumentRenderStatus> {
   const located = await locate();
-  const settled = statusOfLocate(located);
+  const settled = statusOfLocate(located, configFile);
   if (settled !== undefined || located.kind !== 'found') {
     return settled ?? cannotRunStatus('探测结果不完整');
   }
@@ -115,22 +127,50 @@ async function probeStatus(
   return { available: true, version: version.text, executable: located.executable };
 }
 
-/** 进程级的状态缓存：TTL 内复用同一个探测 Promise。 */
+/**
+ * 进程级的状态缓存。TTL 内复用；过期后**先给旧值**、后台刷新（同一时刻只刷一次）；
+ * 从未有过结果时才等待那一次探测。
+ */
 function cachedStatus(
   probe: () => Promise<DocumentRenderStatus>,
   now: () => number,
   ttl: number,
 ): { readonly get: () => Promise<DocumentRenderStatus>; readonly clear: () => void } {
-  let cached: { readonly at: number; readonly value: Promise<DocumentRenderStatus> } | undefined;
+  let settled: { readonly at: number; readonly value: DocumentRenderStatus } | undefined;
+  let pending: Promise<DocumentRenderStatus> | undefined;
+  let generation = 0;
+  const revalidate = (): Promise<DocumentRenderStatus> => {
+    if (pending === undefined) {
+      const mine = generation;
+      pending = probe()
+        .then((value) => {
+          if (mine === generation) {
+            settled = { at: now(), value };
+          }
+          return value;
+        })
+        .finally(() => {
+          if (mine === generation) {
+            pending = undefined;
+          }
+        });
+    }
+    return pending;
+  };
   return {
     get() {
-      if (cached === undefined || now() - cached.at >= ttl) {
-        cached = { at: now(), value: probe() };
+      if (settled === undefined) {
+        return revalidate();
       }
-      return cached.value;
+      if (now() - settled.at >= ttl) {
+        void revalidate().catch(() => undefined);
+      }
+      return Promise.resolve(settled.value);
     },
     clear() {
-      cached = undefined;
+      generation += 1;
+      settled = undefined;
+      pending = undefined;
     },
   };
 }
@@ -155,22 +195,31 @@ function rejectUnconvertible(input: ToPdfInput, maxInputBytes: number): 'pdf' | 
   return kind;
 }
 
-async function totalPagesOf(
+interface DigestMeta {
+  readonly totalPages: number;
+  /** 这个摘要目录里页图的总字节数（回收按它算，不递归 stat）。 */
+  readonly bytes: number;
+}
+
+async function metaOf(
   rasterizer: PdfRasterizer,
   pdf: Uint8Array,
   dir: string,
-): Promise<number> {
-  const metaFile = path.join(dir, 'meta.json');
+): Promise<DigestMeta> {
+  const metaFile = path.join(dir, META_FILENAME);
   const meta = await readIfExists(metaFile);
   if (meta !== undefined) {
-    const parsed = JSON.parse(new TextDecoder().decode(meta)) as { totalPages?: unknown };
+    const parsed = JSON.parse(new TextDecoder().decode(meta)) as Partial<DigestMeta>;
     if (typeof parsed.totalPages === 'number') {
-      return parsed.totalPages;
+      return {
+        totalPages: parsed.totalPages,
+        bytes: typeof parsed.bytes === 'number' ? parsed.bytes : 0,
+      };
     }
   }
-  const totalPages = await rasterizer.countPages(pdf);
-  await writeAtomically(metaFile, JSON.stringify({ totalPages }));
-  return totalPages;
+  const fresh = { totalPages: await rasterizer.countPages(pdf), bytes: 0 };
+  await writeAtomically(metaFile, JSON.stringify(fresh));
+  return fresh;
 }
 
 function clampLongEdge(value: number | undefined): number {
@@ -185,7 +234,8 @@ async function renderPages(
   const longEdge = clampLongEdge(request.longEdge);
   const digestDir = path.join(options.cacheRoot, sha256Of(pdf));
   const pageDir = path.join(digestDir, String(longEdge));
-  const totalPages = await totalPagesOf(options.rasterizer, pdf, digestDir);
+  const meta = await metaOf(options.rasterizer, pdf, digestDir);
+  const totalPages = meta.totalPages;
   const wanted = selectPages(totalPages, request);
   const pages = new Map<number, RenderedPage>();
   for (const page of wanted) {
@@ -202,17 +252,24 @@ async function renderPages(
       maxPages: request.maxPages,
       longEdge,
     });
+    let written = 0;
     for (const one of produced.pages) {
       const file = path.join(pageDir, `page-${String(one.page)}.png`);
       await writeAtomically(file, one.png);
+      written += one.png.byteLength;
       pages.set(one.page, { page: one.page, path: file, width: one.width, height: one.height });
     }
+    await writeAtomically(
+      path.join(digestDir, META_FILENAME),
+      JSON.stringify({ totalPages, bytes: meta.bytes + written }),
+    );
   }
   await touch(digestDir);
   await pruneCache(
     options.cacheRoot,
     options.maxCacheBytes ?? DEFAULT_MAX_CACHE_BYTES,
     new Set([digestDir]),
+    (options.now ?? Date.now)(),
   );
   return { totalPages, pages: wanted.flatMap((page) => pages.get(page) ?? []) };
 }
@@ -228,7 +285,8 @@ export function createDocumentRenderer(options: DocumentRendererOptions): Docume
     return existing;
   };
   const status = cachedStatus(
-    () => probeStatus(options.locate, converterOf),
+    () =>
+      probeStatus(options.locate, converterOf, options.configFile ?? '用户配置文件 config.json'),
     options.now ?? Date.now,
     options.statusTtlMs ?? DEFAULT_STATUS_TTL_MS,
   );
@@ -238,11 +296,7 @@ export function createDocumentRenderer(options: DocumentRendererOptions): Docume
     if (!current.available) {
       throw new DocumentRenderError('unavailable', current.message);
     }
-    const file = path.join(
-      options.cacheRoot,
-      PDF_DIRNAME,
-      `${sha256Of(input.bytes)}@${current.version}.pdf`,
-    );
+    const file = pdfCacheFileOf(input, current.version);
     const hit = await readIfExists(file);
     if (hit !== undefined) {
       await touch(file);
@@ -259,6 +313,17 @@ export function createDocumentRenderer(options: DocumentRendererOptions): Docume
     return pending;
   }
 
+  const pdfCacheFileOf = (input: ToPdfInput, version: string): string =>
+    path.join(options.cacheRoot, PDF_DIRNAME, `${sha256Of(input.bytes)}@${version}.pdf`);
+
+  async function peekPdf(input: ToPdfInput): Promise<Uint8Array | undefined> {
+    if (isPdfBytes(input.bytes)) {
+      return input.bytes;
+    }
+    const current = await status.get();
+    return current.available ? readIfExists(pdfCacheFileOf(input, current.version)) : undefined;
+  }
+
   async function toPdf(input: ToPdfInput): Promise<Uint8Array> {
     return rejectUnconvertible(input, maxInputBytes) === 'pdf'
       ? input.bytes
@@ -270,6 +335,7 @@ export function createDocumentRenderer(options: DocumentRendererOptions): Docume
     refresh: status.clear,
     supports: (name) => documentKindOf(name) !== undefined,
     toPdf,
+    peekPdf,
     render: async (request) => renderPages(options, await toPdf(request), request),
   };
 }

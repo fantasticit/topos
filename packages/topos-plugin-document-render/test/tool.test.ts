@@ -86,6 +86,45 @@ describe('render_document', () => {
     expect(access.calls).toEqual([]);
   });
 
+  it('回执的下一步：装了 image_describe 才提它，只在回执里出现', async () => {
+    workspace = makeWorkspace();
+    workspace.put('a.pdf', PDF);
+    const tool = (has: boolean) => createRenderDocumentTool(fakeAccess(), undefined, () => has);
+    const without = await tool(false).execute({ path: 'a.pdf', pages: '1' }, workspace.context);
+    const withDescribe = await tool(true).execute({ path: 'a.pdf', pages: '1' }, workspace.context);
+
+    expect(without.output).not.toContain('image_describe');
+    expect(withDescribe.output).toContain('image_describe');
+    expect(tool(true).description).not.toContain('image_describe');
+  });
+
+  it('失败按类别给回执：不可用不转述给用户的那句、超时与取消不说「重试无用」', async () => {
+    workspace = makeWorkspace();
+    workspace.put('a.docx', new Uint8Array([1]));
+    const failWith = async (code: string, message: string, signal?: AbortSignal) => {
+      const access = fakeAccess();
+      const thrown = Object.assign(new Error(message), { code });
+      const tool = createRenderDocumentTool(
+        { ...access, render: async () => Promise.reject(thrown) },
+        signal,
+      );
+      return (await tool.execute({ path: 'a.docx' }, workspace?.context as never)).output;
+    };
+    const aborted = new AbortController();
+    aborted.abort();
+    const outputs = {
+      unavailable: await failWith('unavailable', '尚未找到 LibreOffice，安装完成后无需重启应用。'),
+      timeout: await failWith('timeout', '文档转换超时'),
+      cancelled: await failWith('timeout', '文档转换超时', aborted.signal),
+      broken: await failWith('conversion-failed', '文件损坏'),
+    };
+
+    expect(outputs.unavailable).not.toContain('无需重启');
+    expect(new Set(Object.values(outputs)).size).toBe(4);
+    expect(outputs.broken).toContain('文件损坏');
+    expect(outputs.timeout).not.toBe(outputs.broken.replace('文件损坏', '文档转换超时'));
+  });
+
   it('渲染失败落 command-failed，原因原样带上', async () => {
     workspace = makeWorkspace();
     workspace.put('a.docx', new Uint8Array([1]));
@@ -111,8 +150,9 @@ describe('render_document', () => {
       workspace.context,
     );
 
-    expect(truncated.output.split('\n')).toHaveLength(1 + MAX_PAGES_PER_CALL + 1);
-    expect(absent.output.split('\n')).toHaveLength(1 + 1 + 1);
+    // 抬头 + 每页一行 + 截断说明 + 怎么看页图。
+    expect(truncated.output.split('\n')).toHaveLength(1 + MAX_PAGES_PER_CALL + 1 + 1);
+    expect(absent.output.split('\n')).toHaveLength(1 + 1 + 1 + 1);
     expect(absent.output).toContain('7');
   });
 });

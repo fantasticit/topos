@@ -34,13 +34,35 @@ export function notInstalledStatus(): DocumentRenderStatus {
   };
 }
 
-export function configuredInvalidStatus(configured: string): DocumentRenderStatus {
+/**
+ * 配置的路径不可用。在「配置」二级页（S-DR-02）落地之前，下一步只能是去改配置文件，
+ * 所以这句话要说出**确切的文件位置与那一项的名字**，否则用户无处下手。
+ */
+export function configuredInvalidStatus(
+  configured: string,
+  configFile: string,
+  relative = false,
+): DocumentRenderStatus {
   return {
     available: false,
     reason: 'configured-invalid',
     message:
-      `配置的 LibreOffice 路径不可用：${configured}。` +
-      '请在用户配置文件中更正该路径，或删除该设置以恢复自动查找。',
+      `配置的 LibreOffice 路径不可用：${configured}` +
+      `${relative ? '（必须是绝对路径）' : '（不存在或不可执行）'}。` +
+      `请在 ${configFile} 中更正 extensions › topos.document-render › sofficePath，` +
+      '或删除该项以恢复自动查找，保存后无需重启应用。',
+  };
+}
+
+/** 用户配置文件读不出来：不回退自动查找——用户可能显式指定过路径，猜一个只会更难排查。 */
+export function configUnreadableStatus(configFile: string, detail: string): DocumentRenderStatus {
+  return {
+    available: false,
+    reason: 'configured-invalid',
+    message:
+      `用户配置文件无法读取：${configFile}，因此无法确定要使用哪个 LibreOffice。` +
+      '请确认当前用户对该文件有读取权限，修正后无需重启应用。',
+    detail,
   };
 }
 
@@ -50,7 +72,7 @@ export function unsupportedVersionStatus(version: SofficeVersion): DocumentRende
     reason: 'unsupported-version',
     message:
       `已安装的 LibreOffice（${version.text}）低于所需的 ${MINIMUM}，渲染文档的功能不会出现。` +
-      '请升级 LibreOffice 后重试，无需重启应用。',
+      `请从 LibreOffice 官网下载并安装 ${MINIMUM} 或更高版本，安装完成后无需重启应用。`,
   };
 }
 
@@ -65,13 +87,19 @@ export function cannotRunStatus(detail: string): DocumentRenderStatus {
   };
 }
 
-/** 探测结果里那两档不需要起进程就能定论的，直接给出状态；找到了则答 `undefined`。 */
-export function statusOfLocate(result: LocateResult): DocumentRenderStatus | undefined {
-  if (result.kind === 'not-found') {
-    return notInstalledStatus();
+/** 探测结果里不需要起进程就能定论的几档，直接给出状态；找到了则答 `undefined`。 */
+export function statusOfLocate(
+  result: LocateResult,
+  configFile: string,
+): DocumentRenderStatus | undefined {
+  switch (result.kind) {
+    case 'not-found':
+      return notInstalledStatus();
+    case 'configured-invalid':
+      return configuredInvalidStatus(result.path, configFile, result.relative === true);
+    case 'config-unreadable':
+      return configUnreadableStatus(configFile, result.detail);
+    default:
+      return undefined;
   }
-  if (result.kind === 'configured-invalid') {
-    return configuredInvalidStatus(result.path);
-  }
-  return undefined;
 }

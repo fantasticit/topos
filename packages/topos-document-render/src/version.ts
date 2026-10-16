@@ -12,10 +12,17 @@ export interface SofficeVersion {
   readonly text: string;
 }
 
-/** 最低可用版本：更早的版本已停止安全更新，而这里拿它解析不可信文档。 */
+/**
+ * 最低可用版本：**TDF 当前仍在维护的最老主线**。这里拿它解析不可信文档，停止安全更新的
+ * 版本不该用。
+ *
+ * 来源：The Document Foundation Wiki「ReleasePlan」（2026-10-15 读取）——25.8 已于
+ * 2026-06-12 停止维护，26.2 维护至 2026-11-30，是当时仍在维护的最老一条。**主线到期就要
+ * 跟着抬**（发行版自带的 7.x 会因此被判为版本过低，卡片会说清下一步）。
+ */
 export const MINIMUM_SOFFICE_VERSION: Readonly<{ major: number; minor: number }> = Object.freeze({
-  major: 7,
-  minor: 0,
+  major: 26,
+  minor: 2,
 });
 
 export function parseSofficeVersion(output: string): SofficeVersion | undefined {

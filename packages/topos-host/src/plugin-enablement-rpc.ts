@@ -84,7 +84,8 @@ function needsConfigTextOf(models: readonly PluginModelBinding[]): string | unde
 }
 
 /** 宿主没有具体化文档渲染器时，申请了它的插件卡片上说的那句话。 */
-const DOCUMENT_RENDER_ABSENT = '当前应用未提供文档渲染组件，相应功能不会出现。';
+const DOCUMENT_RENDER_ABSENT =
+  '当前版本的应用未包含文档渲染组件，相应功能不会出现。请更新到最新版本的应用后重试。';
 
 /**
  * 运行贡献声明了 `platformNeeds.documentRender` 的插件 id。

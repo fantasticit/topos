@@ -57,7 +57,7 @@ function rendererFactory(available: boolean, made: Counted[]) {
           ? { kind: 'found', executable: '/lo/soffice', source: 'standard' }
           : { kind: 'not-found' },
       createConverter: () => ({
-        version: async () => 'LibreOffice 24.8.4.2 fixture',
+        version: async () => 'LibreOffice 26.8.1.2 fixture',
         toPdf: async () => PDF,
       }),
       rasterizer: {

@@ -4,10 +4,17 @@
  * 定位同 `@topos/doctor`：**自己不具体化任何接缝**，进程执行、沙箱、配置存储都由调用方传入。
  * 格式知识（扩展名、`soffice` 这个名字）全在这里，组合根与插件一个都不写。
  */
+export { documentRenderAccessOf, type DocumentRenderAccessView } from './access.js';
 export { createSofficePdfConverter, DEFAULT_CONVERT_TIMEOUT_MS } from './converter.js';
 export type { ConvertInput, SofficeConverter, SofficeConverterOptions } from './converter.js';
 export { DocumentRenderError, type DocumentRenderErrorCode } from './errors.js';
-export { documentKindOf, extensionOf, isPdfBytes, type DocumentKind } from './formats.js';
+export {
+  documentKindOf,
+  extensionOf,
+  isPdfBytes,
+  nameWithExtension,
+  type DocumentKind,
+} from './formats.js';
 export { locateSoffice } from './locate.js';
 export type { LocateInput, LocateResult, LocateSource } from './locate.js';
 export { decodePng, encodePng, pngThumbnail, resizeRaster, type RasterImage } from './png.js';

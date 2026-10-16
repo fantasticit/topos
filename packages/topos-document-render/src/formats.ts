@@ -20,6 +20,32 @@ const OFFICE_EXTENSIONS: ReadonlySet<string> = new Set([
 
 export type DocumentKind = 'pdf' | 'office';
 
+/** 媒体类型 → 扩展名：名字里没有扩展名时（如资料库里起名「报告」的产物）用它补。 */
+const EXTENSION_BY_MEDIA_TYPE: Readonly<Record<string, string>> = {
+  'application/pdf': '.pdf',
+  'application/msword': '.doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+  'application/vnd.ms-powerpoint': '.ppt',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
+  'application/vnd.ms-excel': '.xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+  'application/vnd.oasis.opendocument.text': '.odt',
+  'application/vnd.oasis.opendocument.presentation': '.odp',
+  'application/vnd.oasis.opendocument.spreadsheet': '.ods',
+};
+
+/**
+ * 认得出格式的名字：原名能认就用原名；认不出而媒体类型认得，就在原名后补上对应扩展名。
+ * LibreOffice 按扩展名选导入过滤器，没有扩展名的输入它要么猜错、要么拒收。
+ */
+export function nameWithExtension(name: string, mediaType: string): string {
+  if (documentKindOf(name) !== undefined) {
+    return name;
+  }
+  const extension = EXTENSION_BY_MEDIA_TYPE[mediaType];
+  return extension === undefined ? name : `${name}${extension}`;
+}
+
 /** 取小写扩展名（含点）；路径分隔符两种都认。 */
 export function extensionOf(name: string): string | undefined {
   return name

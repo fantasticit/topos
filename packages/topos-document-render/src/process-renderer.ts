@@ -34,18 +34,17 @@ export function documentRenderCacheRoot(home: string): string {
   return path.join(home, 'cache', 'document-render');
 }
 
-/** 从用户级配置读显式路径；读不到、类型不对都当没配。 */
+/**
+ * 从用户级配置读显式路径。没配、类型不对答 `undefined`；**文件读不出来时抛**——
+ * 调用方把它报成「配置无法读取」，而不是悄悄回退到自动查找。
+ */
 export async function configuredSofficePath(docs: DocStore): Promise<string | undefined> {
-  try {
-    const section = (await readSystemConfig(docs)).extensions?.[DOCUMENT_RENDER_CONFIG_KEY];
-    if (typeof section !== 'object' || section === null) {
-      return undefined;
-    }
-    const value = (section as Readonly<Record<string, unknown>>).sofficePath;
-    return typeof value === 'string' && value.trim() !== '' ? value : undefined;
-  } catch {
+  const section = (await readSystemConfig(docs)).extensions?.[DOCUMENT_RENDER_CONFIG_KEY];
+  if (typeof section !== 'object' || section === null) {
     return undefined;
   }
+  const value = (section as Readonly<Record<string, unknown>>).sofficePath;
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined;
 }
 
 function isExecutable(file: string): boolean {
@@ -76,15 +75,26 @@ export function createProcessDocumentRenderer(
   const env = options.env ?? process.env;
   return createDocumentRenderer({
     cacheRoot: documentRenderCacheRoot(facts.home),
-    locate: async () =>
-      locateSoffice({
+    configFile: path.join(facts.home, 'config.json'),
+    locate: async () => {
+      let configuredPath: string | undefined;
+      try {
+        configuredPath = await configuredSofficePath(facts.docs);
+      } catch (error) {
+        return {
+          kind: 'config-unreadable',
+          detail: error instanceof Error ? error.message : String(error),
+        };
+      }
+      return locateSoffice({
         platform,
         env,
         homedir: facts.homedir,
-        configuredPath: await configuredSofficePath(facts.docs),
+        configuredPath,
         isExecutable,
         listDir,
-      }),
+      });
+    },
     createConverter: (executable, workRoot) =>
       createSofficePdfConverter({
         executable,

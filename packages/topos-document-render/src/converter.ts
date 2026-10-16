@@ -29,18 +29,41 @@ export const DEFAULT_CONVERT_TIMEOUT_MS = 120_000;
 const VERSION_TIMEOUT_MS = 30_000;
 
 /**
- * 预置进新用户目录的配置：不拉取文档里的外链资源、不执行宏（S3）。
+ * 预置进新用户目录的配置：不更新文档里的链接与字段、不执行宏、不启用 OLE / DDE（S3）。
  *
- * 沙箱接缝只管文件效果、管不住网络，这两条是能做的全部；LibreOffice 不认识的键会被忽略，
- * 预置本身无害。**是否真的挡住了外链请求待真机抓包验证**——在那之前它不是强制边界。
+ * 键名与取值逐条对过 LibreOffice 的配置模式（`officecfg/registry/schema/org/openoffice/Office/`
+ * 下 `Writer.xcs` / `Calc.xcs` / `Common.xcs`，2026-10-15 取自 LibreOffice/core master）：
+ *
+ * - Writer `Content/Update/Link`：0 总是 / 1 询问 / **2 从不**；
+ * - Calc `Content/Update/Link`：0 总是 / **1 从不** / 2 询问——**两个组件的枚举不一样**，别抄错；
+ * - Writer `Content/Update/Field = false`：载入时不更新字段（`INCLUDETEXT` 一类引用外部文件的字段）；
+ * - Common `Security/Scripting`：`BlockUntrustedRefererLinks`（不拉取非受信位置的链接）、
+ *   `MacroSecurityLevel = 3`（最高）、`DisableMacrosExecution`、`DisableActiveContent`
+ *   （停用嵌入的 OLE 活动内容与 DDE）。
+ *
+ * 沙箱接缝只管文件效果、管不住网络，这些是能做的全部；**是否真的挡住了外链请求待真机
+ * 抓包验证**——在那之前它不是强制边界（tasks 已知口子）。LibreOffice 不认识的键会被忽略。
  */
-const REGISTRY_MODIFICATIONS = `<?xml version="1.0" encoding="UTF-8"?>
-<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
-<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>
-<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item>
-</oor:items>
-`;
+const REGISTRY_ITEMS: readonly (readonly [path: string, name: string, value: string])[] = [
+  ['/org.openoffice.Office.Writer/Content/Update', 'Link', '2'],
+  ['/org.openoffice.Office.Writer/Content/Update', 'Field', 'false'],
+  ['/org.openoffice.Office.Calc/Content/Update', 'Link', '1'],
+  ['/org.openoffice.Office.Common/Security/Scripting', 'BlockUntrustedRefererLinks', 'true'],
+  ['/org.openoffice.Office.Common/Security/Scripting', 'MacroSecurityLevel', '3'],
+  ['/org.openoffice.Office.Common/Security/Scripting', 'DisableMacrosExecution', 'true'],
+  ['/org.openoffice.Office.Common/Security/Scripting', 'DisableActiveContent', 'true'],
+];
+
+export const REGISTRY_MODIFICATIONS = [
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
+  ...REGISTRY_ITEMS.map(
+    ([itemPath, name, value]) =>
+      `<item oor:path="${itemPath}"><prop oor:name="${name}" oor:op="fuse"><value>${value}</value></prop></item>`,
+  ),
+  '</oor:items>',
+  '',
+].join('\n');
 
 /** 从宿主环境里只挑这几样交给子进程；其余（含任何凭据）一概不给。 */
 const PASSED_ENV_KEYS = ['PATH', 'Path', 'SystemRoot', 'LANG', 'LC_ALL'];
@@ -256,7 +279,8 @@ export function createSofficePdfConverter(options: SofficeConverterOptions): Sof
   return {
     toPdf: (input) =>
       serial(() => withJob(options.workRoot, (job) => convertInJob(options, job, input))),
-    version: (signal) =>
-      serial(() => withJob(options.workRoot, (job) => versionInJob(options, job, signal))),
+    // 版本探针**不排进转换队列**：它是状态探测的一部分，排在一份 120 秒的转换后面，
+    // 卡片与运行装配就跟着卡 120 秒。它自带独立作业目录，与转换并行不冲突。
+    version: (signal) => withJob(options.workRoot, (job) => versionInJob(options, job, signal)),
   };
 }

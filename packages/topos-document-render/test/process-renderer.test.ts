@@ -54,6 +54,26 @@ describe('createProcessDocumentRenderer', () => {
     expect(status.available ? 'available' : status.reason).toBe('configured-invalid');
   });
 
+  it('用户配置文件读不出来时报「配置无法读取」，不回退自动查找；状态句里有确切的文件位置', async () => {
+    // 内容损坏的 config.json 由 core 隔离并按空配置处理（`readSystemConfig`）；这里要的是
+    // 「读本身失败」那一档（权限、I/O），用一个读即抛的存储模拟。
+    const unreadable = {
+      ...context.docs,
+      read: async () => {
+        throw new Error('EACCES');
+      },
+    } as typeof context.docs;
+    const renderer = createProcessDocumentRenderer(
+      { home, homedir: home, docs: unreadable, runner: context.runner, sandbox: context.sandbox },
+      { platform: 'linux', env: { PATH: '' } },
+    );
+    const status = await renderer.status();
+
+    expect(status.available ? 'available' : status.reason).toBe('configured-invalid');
+    expect(status.available ? '' : status.message).toContain(path.join(home, 'config.json'));
+    expect(status.available ? undefined : status.detail).not.toBeUndefined();
+  });
+
   it('缓存目录在数据根之下，不在任何工作区里', () => {
     expect(path.relative(home, documentRenderCacheRoot(home))).toBe(
       path.join('cache', 'document-render'),

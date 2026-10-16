@@ -42,6 +42,7 @@ import {
 
 import { ENV_KEYS } from './config.js';
 import { documentRenderOf } from './document-render.js';
+import { documentRenderAccessOf } from '@topos/document-render';
 import { workspaceCatalogPromptProjection } from './runtime-scopes.js';
 import { expertSuiteOf } from './expert-suite.js';
 import type { TurnRunOptions } from './runtime-options.js';
@@ -179,7 +180,7 @@ export async function capabilitiesOf(
       delegatedWritableRootsByMode,
       // 文档渲染平台资源：只在启用的插件里有人申请时交，交的是本进程上下文唯一那一个。
       ...(pluginRunNeedsDocumentRender(contributions, enabledPluginIds)
-        ? { documentRender: documentRenderOf(workspace.process) }
+        ? { documentRender: documentRenderAccessOf(documentRenderOf(workspace.process)) }
         : {}),
     },
     modelPorts.auxiliaryBindings,

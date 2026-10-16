@@ -18,6 +18,8 @@ import { runContribution } from '@topos/plugin-node-api';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { dispatchControl } from '@/control.js';
+import { writeDisabledCapabilities } from '@/capability-state.js';
+import type { ToposHost } from '@/host.js';
 import { startDaemon } from '@/main.js';
 
 import { waitForAuditCleanup } from '@/../test/setup-audit-cleanup.js';
@@ -34,23 +36,35 @@ const UNAVAILABLE: DocumentRenderStatus = {
 interface FakeRenderer extends DocumentRenderer {
   readonly converted: string[];
   statusCalls: number;
+  /** 转换在这道闸上等着，直到用例放行。 */
+  release(): void;
 }
 
-function fakeRenderer(status: DocumentRenderStatus): FakeRenderer {
+function fakeRenderer(status: DocumentRenderStatus, holdConversion = false): FakeRenderer {
   const converted: string[] = [];
+  let open: () => void = () => undefined;
+  const gate = holdConversion
+    ? new Promise<void>((resolve) => {
+        open = resolve;
+      })
+    : Promise.resolve();
   const renderer: FakeRenderer = {
     converted,
     statusCalls: 0,
+    release: () => open(),
     status: async () => {
       renderer.statusCalls += 1;
       return status;
     },
     refresh: () => undefined,
     supports: () => true,
+    peekPdf: async (input) =>
+      converted.includes(input.name) ? new TextEncoder().encode('%PDF-1.4 fake') : undefined,
     toPdf: async (input) => {
       if (!status.available) {
         throw new Error(status.message);
       }
+      await gate;
       converted.push(input.name);
       return new TextEncoder().encode('%PDF-1.4 fake');
     },
@@ -59,92 +73,120 @@ function fakeRenderer(status: DocumentRenderStatus): FakeRenderer {
   return renderer;
 }
 
-async function withDaemon(
-  options: Parameters<typeof startDaemon>[0],
-  run: (daemon: Awaited<ReturnType<typeof startDaemon>>) => Promise<void>,
-): Promise<void> {
-  const home = await tempHome();
-  const daemon = await startDaemon({ target: { home, userId: 'local' }, ...options });
-  try {
-    await run(daemon);
-  } finally {
-    await daemon.stop();
-    try {
-      await waitForAuditCleanup();
-    } finally {
-      await rm(home, { recursive: true, force: true });
-    }
-  }
+const ASKER = '@fixture/document-render-asker';
+const BYSTANDER = '@fixture/bystander';
+const catalog = syntheticPluginCatalog([
+  syntheticPluginManifest({ id: ASKER, key: 'asker' }),
+  syntheticPluginManifest({ id: BYSTANDER, key: 'bystander' }),
+]);
+
+/** 一个声明了 `platformNeeds.documentRender` 的运行贡献（宿主只认这个通用声明）。 */
+function registry() {
+  const contributions = createPluginContributionRegistry();
+  contributions.register(
+    { id: ASKER, version: '0.0.1', generation: 1 },
+    'run',
+    'asker',
+    runContribution({ platformNeeds: { documentRender: true }, materialize: () => ({}) }),
+  );
+  return contributions;
 }
 
-async function previewDocx(host: Awaited<ReturnType<typeof startDaemon>>['host']) {
+async function previewDocx(host: ToposHost, name = 'report') {
   const stored = await host.process.blobs.put(new TextEncoder().encode('office'));
   return host.process.preview.preview({
     kind: 'document',
     mediaType: DOCX,
-    name: 'report.docx',
+    name,
     bytes: stored.bytes,
     digest: 'e'.repeat(64),
     locator: stored.locator,
   });
 }
 
+async function withRenderingHost(
+  factory: () => DocumentRenderer,
+  run: (host: ToposHost) => Promise<void>,
+  seed?: (home: string) => Promise<void>,
+): Promise<void> {
+  await withHost(run, {
+    pluginCatalog: catalog,
+    pluginContributions: registry(),
+    documentRender: factory,
+    ...(seed === undefined ? {} : { seed }),
+  });
+}
+
 describe('桌面组合根的文档渲染器', () => {
   it('产线路径不注入任何东西也具体化一个渲染器，并注册 Office 预览提供方', async () => {
-    await withDaemon({}, async (daemon) => {
+    const home = await tempHome();
+    const daemon = await startDaemon({ target: { home, userId: 'local' } });
+    try {
       expect(daemon.host.documentRender).not.toBeUndefined();
       expect(daemon.host.process.preview.providers).toContain('libreoffice-pdf@1');
-    });
+    } finally {
+      await daemon.stop();
+      try {
+        await waitForAuditCleanup();
+      } finally {
+        await rm(home, { recursive: true, force: true });
+      }
+    }
   });
 
-  it('Office 预览的转换走的就是宿主持有的那一个渲染器实例', async () => {
+  it('预览不等转换（发布时取的就是这一份）：先答生成中、后台转，转好后命中宿主那一个实例', async () => {
     // 工厂每调一次造一个新实例：若组合根为预览另造一个，这里数得出来。
     const made: FakeRenderer[] = [];
     const factory = () => {
-      const one = fakeRenderer({ available: true, version: '24.8', executable: '/lo' });
+      const one = fakeRenderer({ available: true, version: '24.8', executable: '/lo' }, true);
       made.push(one);
       return one;
     };
-    await withDaemon({ documentRender: factory }, async (daemon) => {
-      const outcome = await previewDocx(daemon.host);
-
+    await withRenderingHost(factory, async (host) => {
+      // 转换被闸住：预览照样立刻返回（降级），不等它。
+      const first = await previewDocx(host);
+      expect(first.degraded).toBe('provider-failed');
       expect(made).toHaveLength(1);
-      expect(daemon.host.documentRender).toBe(made[0]);
-      expect(made[0]?.converted).toEqual(['report.docx']);
-      expect(outcome.preview?.resource?.mediaType).toBe('application/pdf');
+      expect(host.documentRender).toBe(made[0]);
+
+      made[0]?.release();
+      // 名字里没有扩展名：按媒体类型补上 .docx 再交给渲染器。
+      await expect.poll(() => made[0]?.converted).toEqual(['report.docx']);
+      const second = await previewDocx(host);
+      expect(second.preview?.resource?.mediaType).toBe('application/pdf');
     });
+  });
+
+  it('「文档渲染」插件停用时，预览路径上不起转换', async () => {
+    const renderer = fakeRenderer({ available: true, version: '24.8', executable: '/lo' });
+    await withRenderingHost(
+      () => renderer,
+      async (host) => {
+        await writeDisabledCapabilities(host.process.docs, new Set(['asker']));
+        const outcome = await previewDocx(host);
+
+        expect(outcome.degraded).toBe('provider-failed');
+        expect(renderer.statusCalls).toBe(0);
+        expect(renderer.converted).toEqual([]);
+      },
+    );
   });
 
   it('渲染器不可用时预览如实降级为 provider-failed，原因是渲染器那句话', async () => {
     const renderer = fakeRenderer(UNAVAILABLE);
-    await withDaemon({ documentRender: () => renderer }, async (daemon) => {
-      const outcome = await previewDocx(daemon.host);
+    await withRenderingHost(
+      () => renderer,
+      async (host) => {
+        const outcome = await previewDocx(host);
 
-      expect(outcome.degraded).toBe('provider-failed');
-      expect(outcome.failure).toBe(UNAVAILABLE.available ? '' : UNAVAILABLE.message);
-    });
+        expect(outcome.degraded).toBe('provider-failed');
+        expect(outcome.failure).toBe(UNAVAILABLE.available ? '' : UNAVAILABLE.message);
+      },
+    );
   });
 });
 
 describe('「插件」页上申请了文档渲染的插件', () => {
-  const ASKER = '@fixture/document-render-asker';
-  const BYSTANDER = '@fixture/bystander';
-  const catalog = syntheticPluginCatalog([
-    syntheticPluginManifest({ id: ASKER, key: 'asker' }),
-    syntheticPluginManifest({ id: BYSTANDER, key: 'bystander' }),
-  ]);
-
-  function registry() {
-    const contributions = createPluginContributionRegistry();
-    contributions.register(
-      { id: ASKER, version: '0.0.1', generation: 1 },
-      'run',
-      'asker',
-      runContribution({ platformNeeds: { documentRender: true }, materialize: () => ({}) }),
-    );
-    return contributions;
-  }
-
   async function needsConfigByPlugin(renderer: DocumentRenderer | undefined) {
     return withHost(
       async (host) => {

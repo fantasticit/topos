@@ -21,8 +21,7 @@ const MIN_LONG_EDGE = 256;
 const MAX_LONG_EDGE = 2048;
 
 const DESCRIPTION =
-  '把工作区中的 PDF 或 Office 文档按页渲染成 PNG 图片，用于核对版面，返回每页图片的路径与尺寸。' +
-  `一次最多 ${String(MAX_PAGES_PER_CALL)} 页。改动文档后只重新渲染改过的页。` +
+  '把工作区中的 PDF 或 Office 文档按页渲染成 PNG 图片，返回每页图片的路径与尺寸。' +
   '渲染结果与原应用中的显示效果可能有差异。';
 
 const SCHEMA: ToolInputSchema = {
@@ -81,10 +80,18 @@ function rejected(message: string): Parsed {
   return { kind: 'rejected', result: toolFailure('invalid-input', message) };
 }
 
-/** 结果正文：总页数 + 每页一行 + 截断与缺页的如实说明。 */
+/** 怎么看页图：主模型能看图时 `Read` 直接可见；装了识图工具时再给它作为退路。只在回执里说这一处。 */
+function viewingStepOf(hasImageDescribe: boolean): string {
+  return hasImageDescribe
+    ? '用 Read 查看页图；看不到图像内容时改用 image_describe。'
+    : '用 Read 查看页图。';
+}
+
+/** 结果正文：总页数 + 每页一行 + 截断与缺页的如实说明 + 下一步。 */
 export function formatRenderResult(
   result: DocumentRenderAccessResult,
   requested: readonly number[] | undefined,
+  hasImageDescribe = false,
 ): string {
   const lines = [`共 ${String(result.totalPages)} 页，已渲染 ${String(result.pages.length)} 页：`];
   for (const page of result.pages) {
@@ -99,10 +106,43 @@ export function formatRenderResult(
   if (absent.length > 0) {
     lines.push(`第 ${absent.join('、')} 页不存在。`);
   }
+  if (result.pages.length > 0) {
+    lines.push(viewingStepOf(hasImageDescribe));
+  }
   return lines.join('\n');
 }
 
-export function createRenderDocumentTool(access: DocumentRenderAccess, signal?: AbortSignal): Tool {
+/**
+ * 渲染失败翻成给模型的回执，**按类别给下一步**（平台资源抛的错带 `code`）：
+ * - 不可用 / 起不来：不重试，如实告诉用户这次核对不了——**不转述**给用户看的那句
+ *   （里面有「无需重启应用」这类只对人说的话）；
+ * - 超时：少要几页再试；
+ * - 被取消：什么都不用做；
+ * - 其余（文件损坏、格式、过大）：原因原样带上，原样重试没有用。
+ */
+export function renderFailureOf(error: unknown, signal: AbortSignal | undefined): ToolResult {
+  const code = (error as { readonly code?: unknown } | null)?.code;
+  const reason = error instanceof Error ? error.message : String(error);
+  if (signal?.aborted === true) {
+    return toolFailure('command-failed', '渲染已取消。');
+  }
+  if (code === 'unavailable' || code === 'cannot-run') {
+    return toolFailure(
+      'command-failed',
+      '当前环境无法渲染文档。不要重试；告诉用户这次无法核对渲染效果。',
+    );
+  }
+  if (code === 'timeout') {
+    return toolFailure('command-failed', '文档渲染超时。用 pages 少要几页后再试。');
+  }
+  return toolFailure('command-failed', `文档渲染失败：${reason} 原样重试不会得到不同结果。`);
+}
+
+export function createRenderDocumentTool(
+  access: DocumentRenderAccess,
+  signal?: AbortSignal,
+  hasImageDescribe: () => boolean = () => false,
+): Tool {
   return {
     name: RENDER_DOCUMENT_TOOL_NAME,
     uiPresentation: { title: '渲染文档', tone: 'cyan', icon: 'image' },
@@ -138,12 +178,12 @@ export function createRenderDocumentTool(access: DocumentRenderAccess, signal?: 
           ...(options.longEdge === undefined ? {} : { longEdge: options.longEdge }),
           ...(signal === undefined ? {} : { signal }),
         });
-        return { ok: true, output: formatRenderResult(result, options.pages) };
+        return {
+          ok: true,
+          output: formatRenderResult(result, options.pages, hasImageDescribe()),
+        };
       } catch (error) {
-        return toolFailure(
-          'command-failed',
-          `文档渲染失败：${error instanceof Error ? error.message : String(error)} 原样重试不会得到不同结果。`,
-        );
+        return renderFailureOf(error, signal);
       }
     },
   };

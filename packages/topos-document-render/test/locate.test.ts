@@ -29,6 +29,16 @@ describe('locateSoffice', () => {
     expect(result).toEqual({ kind: 'configured-invalid', path: '/missing/soffice' });
   });
 
+  it('相对路径一律拒绝，不回退', () => {
+    expect(
+      locateSoffice(inputWith([MAC_APP, 'bin/soffice'], { configuredPath: 'bin/soffice' })),
+    ).toEqual({
+      kind: 'configured-invalid',
+      path: 'bin/soffice',
+      relative: true,
+    });
+  });
+
   it('空白配置视同未配置', () => {
     expect(locateSoffice(inputWith([MAC_APP], { configuredPath: '   ' }))).toEqual({
       kind: 'found',

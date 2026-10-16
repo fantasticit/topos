@@ -23,9 +23,10 @@ describe('parseSofficeVersion', () => {
 });
 
 describe('meetsMinimumVersion', () => {
-  it('7.0 及以上可用，6.x 不可用', () => {
-    expect(meetsMinimumVersion({ major: 7, minor: 0, text: '7.0' })).toBe(true);
-    expect(meetsMinimumVersion({ major: 24, minor: 2, text: '24.2' })).toBe(true);
-    expect(meetsMinimumVersion({ major: 6, minor: 4, text: '6.4' })).toBe(false);
+  it('门槛是 TDF 仍在维护的最老主线（26.2）：26.2 及以上可用，25.8 与发行版自带的 7.x 不可用', () => {
+    expect(meetsMinimumVersion({ major: 26, minor: 2, text: '26.2' })).toBe(true);
+    expect(meetsMinimumVersion({ major: 26, minor: 8, text: '26.8' })).toBe(true);
+    expect(meetsMinimumVersion({ major: 25, minor: 8, text: '25.8' })).toBe(false);
+    expect(meetsMinimumVersion({ major: 7, minor: 6, text: '7.6' })).toBe(false);
   });
 });

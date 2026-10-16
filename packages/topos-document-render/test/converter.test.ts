@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -218,6 +218,65 @@ describe('createSofficePdfConverter', () => {
     expect(startedWhileFirstBlocked).toBe(1);
     expect(recorded.requests).toHaveLength(2);
     expect(peak).toBe(1);
+  });
+
+  it('新用户目录里预置：链接与字段从不更新、宏与 OLE/DDE 停用（Calc 与 Writer 的「从不」取值不同）', async () => {
+    const recorded: Recorded = { policies: [], requests: [] };
+    let seeded = '';
+    await converterWith(
+      recorded,
+      fakeRunner(recorded, async (request) => {
+        seeded = await readFile(
+          path.join(request.cwd, 'profile', 'user', 'registrymodifications.xcu'),
+          'utf8',
+        );
+        const outdir = request.argv[request.argv.indexOf('--outdir') + 1] ?? '';
+        await writeFile(path.join(outdir, 'input.pdf'), '%PDF');
+        return OK;
+      }),
+    ).toPdf({ name: 'a.docx', bytes: new Uint8Array([1]) });
+    const items = [
+      ...seeded.matchAll(/oor:path="([^"]+)"><prop oor:name="([^"]+)"[^>]*><value>([^<]+)</gu),
+    ].map((match) => `${match[1] ?? ''}#${match[2] ?? ''}=${match[3] ?? ''}`);
+
+    expect(items).toEqual(
+      expect.arrayContaining([
+        '/org.openoffice.Office.Writer/Content/Update#Link=2',
+        '/org.openoffice.Office.Writer/Content/Update#Field=false',
+        '/org.openoffice.Office.Calc/Content/Update#Link=1',
+        '/org.openoffice.Office.Common/Security/Scripting#DisableMacrosExecution=true',
+        '/org.openoffice.Office.Common/Security/Scripting#DisableActiveContent=true',
+        '/org.openoffice.Office.Common/Security/Scripting#BlockUntrustedRefererLinks=true',
+      ]),
+    );
+  });
+
+  it('版本探针不排在转换后面：转换卡住时它照样完成', async () => {
+    const recorded: Recorded = { policies: [], requests: [] };
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const converter = converterWith(
+      recorded,
+      fakeRunner(recorded, async (request) => {
+        if (request.argv.includes('--version')) {
+          return { ...OK, stdout: 'LibreOffice 24.8.4.2 abc' };
+        }
+        await gate;
+        const outdir = request.argv[request.argv.indexOf('--outdir') + 1] ?? '';
+        await writeFile(path.join(outdir, 'input.pdf'), '%PDF');
+        return OK;
+      }),
+    );
+    const converting = converter.toPdf({ name: 'a.docx', bytes: new Uint8Array([1]) });
+    for (let tick = 0; tick < 200 && recorded.requests.length === 0; tick += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+
+    expect(await converter.version()).toContain('24.8');
+    release();
+    await converting;
   });
 
   it('版本探针走同一条受限路径并返回标准输出', async () => {

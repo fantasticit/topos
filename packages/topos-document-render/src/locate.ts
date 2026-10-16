@@ -27,7 +27,9 @@ export type LocateSource = 'configured' | 'standard' | 'path';
 
 export type LocateResult =
   | { readonly kind: 'found'; readonly executable: string; readonly source: LocateSource }
-  | { readonly kind: 'configured-invalid'; readonly path: string }
+  | { readonly kind: 'configured-invalid'; readonly path: string; readonly relative?: boolean }
+  /** 用户配置文件读不出来——由调用方产出，`locateSoffice` 自己不读配置。 */
+  | { readonly kind: 'config-unreadable'; readonly detail: string }
   | { readonly kind: 'not-found' };
 
 /** 壳从 Finder / Dock 起时 `PATH` 里没有它们（design §1.2），所以无条件补上。 */
@@ -77,6 +79,14 @@ function pathCandidates(input: LocateInput): readonly string[] {
 export function locateSoffice(input: LocateInput): LocateResult {
   const configured = input.configuredPath?.trim();
   if (configured !== undefined && configured !== '') {
+    const absolute =
+      input.platform === 'win32'
+        ? path.win32.isAbsolute(configured)
+        : path.posix.isAbsolute(configured);
+    if (!absolute) {
+      // 相对路径相对谁都说不清（后台服务的工作目录不是用户以为的那个），一律拒绝。
+      return { kind: 'configured-invalid', path: configured, relative: true };
+    }
     return input.isExecutable(configured)
       ? { kind: 'found', executable: configured, source: 'configured' }
       : { kind: 'configured-invalid', path: configured };

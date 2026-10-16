@@ -54,7 +54,7 @@ function setup(patch: Partial<DocumentRendererOptions> & { versionOutput?: strin
       if (patch.versionOutput instanceof Error) {
         throw patch.versionOutput;
       }
-      return patch.versionOutput ?? 'LibreOffice 24.8.4.2 abc';
+      return patch.versionOutput ?? 'LibreOffice 26.8.1.2 abc';
     },
     toPdf: async () => {
       calls.toPdf += 1;
@@ -78,7 +78,7 @@ describe('状态', () => {
   it('找到且版本达标 → 可用，带版本与落点', async () => {
     expect(await setup().renderer.status()).toEqual({
       available: true,
-      version: '24.8.4.2',
+      version: '26.8.1.2',
       executable: '/lo/soffice',
     });
   });
@@ -107,10 +107,39 @@ describe('状态', () => {
     expect(calls.locate).toBe(1);
     clock = 1000;
     await renderer.status();
-    expect(calls.locate).toBe(2);
+    await expect.poll(() => calls.locate).toBe(2);
     renderer.refresh();
     await renderer.status();
     expect(calls.locate).toBe(3);
+  });
+
+  it('过期后先给旧值、后台刷新：刷新卡住时 status() 也不阻塞；只有首次才等待', async () => {
+    let clock = 0;
+    let release: () => void = () => undefined;
+    let block = false;
+    const { renderer, calls } = setup({
+      now: () => clock,
+      statusTtlMs: 1000,
+      locate: async () => {
+        calls.locate += 1;
+        if (block) {
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          return { kind: 'not-found' };
+        }
+        return FOUND;
+      },
+    });
+    expect((await renderer.status()).available).toBe(true);
+    block = true;
+    clock = 5000;
+    // 后台刷新卡在探测上；两次过期调用都立刻拿到旧值，且只起一次刷新。
+    expect((await renderer.status()).available).toBe(true);
+    expect((await renderer.status()).available).toBe(true);
+    expect(calls.locate).toBe(2);
+    release();
+    await expect.poll(async () => (await renderer.status()).available).toBe(false);
   });
 });
 
@@ -202,7 +231,8 @@ describe('render', () => {
   });
 
   it('缓存超上限时回收最久没用的条目，刚用过的保留', async () => {
-    const { renderer } = setup({ maxCacheBytes: 1 });
+    // 时钟拨到一小时之后：先前写下的条目都已过了「最近 10 分钟」的保护期。
+    const { renderer } = setup({ maxCacheBytes: 1, now: () => Date.now() + 60 * 60 * 1000 });
     const first = await renderer.render({
       name: 'a.pdf',
       bytes: minimalPdf([[100, 100]]),
@@ -218,5 +248,32 @@ describe('render', () => {
 
     expect(existsSync(first.pages[0]?.path ?? '')).toBe(false);
     expect(existsSync(second.pages[0]?.path ?? '')).toBe(true);
+  });
+
+  it('最近 10 分钟内写过的条目即使超上限也不回收（可能正被另一次渲染读着）', async () => {
+    const { renderer } = setup({ maxCacheBytes: 1 });
+    const first = await renderer.render({
+      name: 'a.pdf',
+      bytes: minimalPdf([[100, 100]]),
+      maxPages: 1,
+      longEdge: 100,
+    });
+    await renderer.render({
+      name: 'b.pdf',
+      bytes: minimalPdf([[200, 100]]),
+      maxPages: 1,
+      longEdge: 100,
+    });
+
+    expect(existsSync(first.pages[0]?.path ?? '')).toBe(true);
+  });
+
+  it('peekPdf 只看缓存：没转过答 undefined，转过之后答那份 PDF，且不再起转换', async () => {
+    const { renderer, calls } = setup();
+    const input = { name: 'a.docx', bytes: new Uint8Array([9]) };
+    expect(await renderer.peekPdf(input)).toBeUndefined();
+    await renderer.toPdf(input);
+    expect(await renderer.peekPdf(input)).toEqual(THREE_PAGES);
+    expect(calls.toPdf).toBe(1);
   });
 });

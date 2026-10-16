@@ -71,6 +71,7 @@ function fakeRenderer(status: DocumentRenderStatus, made: DocumentRenderer[]) {
       refresh: () => undefined,
       supports: () => true,
       toPdf: async () => new Uint8Array(),
+      peekPdf: async () => undefined,
       render: async () => ({ totalPages: 0, pages: [] }),
     };
     made.push(renderer);

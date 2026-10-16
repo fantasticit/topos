@@ -25,7 +25,7 @@ async function toolNamesFor(context: PluginRunContext): Promise<readonly string[
   const tools = documentRenderToolExtension()({
     run: { signal: new AbortController().signal } as unknown as RunContext,
     config: { extensions: materialized.extensions ?? {} } as unknown as ToolSuiteConfig,
-    toolNames: () => [],
+    knownToolNames: () => [],
   } as never);
   return tools.map((tool) => tool.name);
 }

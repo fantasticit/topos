@@ -37,6 +37,8 @@ import {
   type PluginModelBindingAccess,
   type PluginModelBindingStatus,
 } from '@topos/plugin-node-api';
+import { documentRenderAccessOf } from '@topos/document-render';
+
 import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
 
 import {
@@ -406,7 +408,7 @@ async function pluginWiringOf(
        */
       ...(input.host.documentRender !== undefined &&
       pluginRunNeedsDocumentRender(contributions, facts.enabledPluginIds)
-        ? { documentRender: input.host.documentRender }
+        ? { documentRender: documentRenderAccessOf(input.host.documentRender) }
         : {}),
       sessionId: input.sessionId,
       environment: input.env,
