@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import type { AgentEvent } from '@core/protocol/events';
+import type { AgentEvent } from '@topos/core/protocol';
 
 import { createSubagentPresenter } from '@/presenter';
 

@@ -23,10 +23,9 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { ExpertSource } from '@core/expert/types';
+import type { ExpertSource } from '@topos/core';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep, toolStep } from './support/loop';
+import { type AgentFixture, makeAgentFixture, textStep, toolStep } from '@topos/core/testing';
 import { wiring } from './support/wiring';
 
 let fixture: AgentFixture | undefined;

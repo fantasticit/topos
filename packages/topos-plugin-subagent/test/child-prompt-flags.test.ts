@@ -12,10 +12,22 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createAgent } from '@core/composition/agent';
-import { BUILTIN_PROMPTS_DIR, PROMPT_VAR_NAMES, promptFlagsOf } from '@core/composition';
-import { createNodePromptFileSystem } from '@core/node/prompt-fs';
-import { assemblePrompt, loadPromptSections } from '@core/prompt';
+import {
+  type AgentConfig,
+  assemblePrompt,
+  BUILTIN_PROMPTS_DIR,
+  createAgent,
+  loadPromptSections,
+  PROMPT_VAR_NAMES,
+  promptFlagsOf,
+  type ResolvedExpert,
+} from '@topos/core';
+import {
+  type AgentFixture,
+  createNodePromptFileSystem,
+  makeAgentFixture,
+  textStep,
+} from '@topos/core/testing';
 import { WORK_CATALOG_PROMPT_FLAG, WORK_PROMPTS_DIR } from '@topos/plugin-work';
 
 import { childAgentConfig } from '@/child';
@@ -29,12 +41,7 @@ import {
   subagentPromptVars,
 } from '@/runtime';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep } from './support/loop';
 import { wiring } from './support/wiring';
-
-import type { AgentConfig } from '@core/composition/agent';
-import type { ResolvedExpert } from '@core/expert/types';
 
 let fixture: AgentFixture | undefined;
 

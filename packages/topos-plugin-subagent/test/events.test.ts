@@ -13,14 +13,10 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { deriveMessages } from '@core/session/derive';
-import { fabricatedStrings, modelVisibleProjectorOf } from '@core/session/model-visible';
-import { replayEvents } from '@core/session/replay';
-import { sealedFactProblemOf } from '@core/session/sealed-facts';
-import type { SessionEvent } from '@core/session/types';
-import type { StoredRecord } from '@core/store/types';
-import { isPluginEventType } from '@core/protocol/plugin-event';
-import { parseDerivedSessionId } from '@core/protocol/derived-session';
+import { deriveMessages, replayEvents, type SessionEvent, type StoredRecord } from '@topos/core';
+import { fabricatedStrings, modelVisibleProjectorOf } from '@topos/core/extension';
+import { sealedFactProblemOf } from '@topos/core/testing';
+import { isPluginEventType, parseDerivedSessionId } from '@topos/core/protocol';
 
 import {
   SUBAGENT_REPORT_EVENT,

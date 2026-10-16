@@ -24,16 +24,12 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { createAgent } from '@core/composition/agent';
+import { type AgentConfig, createAgent, type ResolvedExpert, type Tool } from '@topos/core';
 import { childAgentConfig } from '@/child';
 
 import { wiring } from './support/wiring';
-import type { AgentConfig } from '@core/composition/agent';
-import type { ResolvedExpert } from '@core/expert/types';
-import type { Tool } from '@core/tools/types';
 
-import { makeAgentFixture } from './support/agent-fixture';
-import { textStep } from './support/loop';
+import { makeAgentFixture, textStep } from '@topos/core/testing';
 
 /** 一个由**扩展**贡献的工具。名字取真实那个，因为它就是撞车的那一个。 */
 const CONTRIBUTED = 'Skill';

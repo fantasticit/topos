@@ -13,15 +13,16 @@ import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
 import {
+  assemblePrompt,
   BUILTIN_PROMPTS_DIR,
   createBuiltinExperts,
   expertCatalogOf,
+  loadPromptSections,
   PROMPT_VAR_NAMES,
-  promptFlagsOf,
   type PromptFlags,
-} from '@core/composition';
-import { createNodePromptFileSystem } from '@core/node/prompt-fs';
-import { assemblePrompt, loadPromptSections } from '@core/prompt';
+  promptFlagsOf,
+} from '@topos/core';
+import { createNodePromptFileSystem } from '@topos/core/testing';
 
 import {
   EXPERT_ROSTER_VAR,

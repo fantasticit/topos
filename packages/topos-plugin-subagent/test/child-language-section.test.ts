@@ -36,17 +36,18 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { openSessionContext } from '@topos/core';
+import {
+  type AgentConfig,
+  openSessionContext,
+  type ResolvedExpert,
+  type SystemPromptEvent,
+} from '@topos/core';
 
 import { childSessionIdOf, createChildSessionStarter } from '@/child';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep } from './support/loop';
+import { type AgentFixture, makeAgentFixture, textStep } from '@topos/core/testing';
 import { wiring } from './support/wiring';
 
-import type { AgentConfig } from '@core/composition/agent';
-import type { ResolvedExpert } from '@core/expert/types';
-import type { SystemPromptEvent } from '@core/session/types';
 import type { SubagentSpec } from '@/types';
 
 let fixture: AgentFixture | undefined;

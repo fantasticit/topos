@@ -8,15 +8,14 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { ExpertSource, ResolvedExpert } from '@core/expert/types';
+import type { ExpertSource, ResolvedExpert } from '@topos/core';
 
 import { childAgentConfig } from '@/child';
 import { SUBAGENT_ASK_PROMPT_FLAG, SUBAGENT_PROMPT_FLAG } from '@/runtime';
 import { SUBAGENT_TOOL_NAMES } from '@/tools';
 import { DEFAULT_MAX_SUBAGENT_DEPTH } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep, toolStep } from './support/loop';
+import { type AgentFixture, makeAgentFixture, textStep, toolStep } from '@topos/core/testing';
 import { wiring } from './support/wiring';
 
 const TASK = '查一下仓库里的依赖关系';
