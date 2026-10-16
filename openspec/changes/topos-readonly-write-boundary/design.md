@@ -259,7 +259,40 @@ core 层，**从主运行的配置形状出发**（`extraWritableRootsByMode` + 
    `guard.ts` 也明确要求命令那条路与文件工具那条路认同一份可写根。代价是只读运行的 shell
    能覆写 `out/` 里上一轮的交付文件——资料库是内容寻址的快照，已交付的那一份不受影响。
 
-## 七、额外发现（不在本 change 修）
+### 6.1 裁决（实现前定下）
+
+1. **只读档的可写集合 = 运行时声明的私有落点**（今天即产物插件的 `out/`、`drafts/`），不含
+   主目录、工作区、临时区。本轮**不加**只读私有暂存 / 缓存目录，另立项。
+2. **选档放 core**：`extraWritableRootsByMode` 进 `ResolveSandboxPolicyInput` /
+   `ToolSuiteConfig`（`AgentConfig` 继承之），`resolveSandboxPolicy` 在 `pickMode` 之后取档；
+   与 `extraWritableRoots` / `workspaceConstrainedWritableRoots` /
+   `workspaceConstrainedRootIdentity` 任一同时给即构造期抛 `INVALID_WRITABLE_ROOT`。两个组合根
+   都改交 ByMode；deploy 加 `writableRootsByModeFor`，另加两边共用的
+   `ensureRunWritableRoots`（一次物化主运行与派生运行两份）。
+3. **`delegatedWritableRootDirnames` 保留字段名**，语义扩为「运行时在任何运行里的私有落点」，
+   只改注释与说明（插件对外契约，改名要过一版兼容）。
+4. **落点创建时机选 B**：本轮只读（交互取提交模式、无人值守取预先批准模式）或有派生运行
+   owner 时才建。判据只决定建不建，不决定选哪档；两者不一致时只读档拿空表、fail-closed。
+5. **只读档下 shell 写落点放行**，与派生运行现状、`guard.ts` 同一份可写根一致。
+6. **命令行非交互 `run` 本轮不按无人值守收窄**，记入 tasks 后续。
+7. 顺带修两处文字：只读档 `path-outside-workspace` 回执的下一步改为「请让用户把本次运行改为
+   可写模式」（`WRITE_REMEDY_BY_MODE`）；`41-mode.md` 按代码事实把「写入类工具会被拒」改为
+   「每次调用都要用户当场批准，未获批准或无人可批准时不执行」，行为不变。
+
+### 6.2 实现中与设计不同之处
+
+- `ensureDerivedWritableRootsByMode` 直接改名 `ensureWritableRootsByMode`、类型改名
+  `WritableRootsByMode`（定义挪到 `exec/policy.ts`，deploy 转出），**不保留旧名转发**：全仓只有
+  两个组合根与 core 自己的用例在用。
+- 桌面宿主的 `derived-writable-roots.ts` 删除，`run-wiring.ts` 直接调 `ensureRunWritableRoots`。
+- 命令行进程内连接器（`connect.ts`）此前只把注入的主目录交给引导文件、不交给进程上下文，
+  于是可写根按真实 `~` 算。改为一并交给 `openProcess`——否则命令行验收只能往开发者真实主目录
+  里写探针文件。
+- Landlock 后端对内含禁区（`homeEscapePaths`）的根整个不授权，主目录在那个后端上从来不进授权表；
+  因此「只读档误取可写档」这一变异在 Landlock 替身层杀不死（见 tasks 4.5），由另外三个后端与
+  主运行验收守着。
+
+## 七、额外发现（第 1、2 条的文字部分已按裁决 7 在本 change 顺带修，行为未改）
 
 1. 交互只读下 `Write` 不是「被拒」，而是发起一次 `tool.side-effect` 审批；用户批准后
    `guardWriteMode` 认 `callApproval` 放行（`guard.ts` 的既有设计，`boundary-follows-mode.test.ts`

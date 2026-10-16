@@ -8,6 +8,10 @@
  * `artifact_publish` 那一格照样成功——包含关系碰巧成立，判据就只剩 shell 那两格在守。
  *
  * 用的是真沙箱（本机 seatbelt）与真官方插件运行时；判据是工具回执加盘上事实。
+ *
+ * 合并顺序：`fix/core-followups` 分支的 `artifact-read-only-publish-wire.test.ts` 用
+ * `it.fails` 记着「无人值守只读主运行 `artifact_publish` 失败」——本用例覆盖同一事实。
+ * 两者合入后需把那条 `it.fails` 改为 `it`。
  */
 import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
