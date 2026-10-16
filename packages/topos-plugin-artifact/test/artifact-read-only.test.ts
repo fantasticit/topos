@@ -1,21 +1,11 @@
 /**
- * **只读运行里 `artifact_publish` 照常交付。**
+ * **派生运行的只读档位：工具层单元。** 只读运行、可写根是本包 run contribution 声明的
+ * 交付落点（经 `ensureDerivedWritableRootsByMode` 建出，正是组合根交给只读派生运行的那一份）
+ * 时，`Write` 被只读闸拒绝而 `artifact_publish` 照常进资料库。
  *
- * 62 节对模型说「这两件工具不受只读运行的写入限制」（`prompts/62-artifacts.md`）。
- * 这句话与事实同条件才立得住：只读运行里 `Write` 被拒、而交付工具照常落进资料库。
- * 本文件真跑一次只读运行把它钉住——哪天交付工具也被只读闸拦下，62 节那句就成了
- * 骗模型的话，而模型会照着它去调一件注定失败的工具。
- *
- * ## 可写根照组合根给派生运行的那一份配
- *
- * 只读运行的可写集合只有「逐条列名的额外根」（`writableRootsFor`：`read-only` 档的
- * `byMode` 是空表）。交付落点由本包在 run contribution 里声明
- * （`platformNeeds.delegatedWritableRootDirnames`），两个组合根经 core 的
- * `ensureDerivedWritableRootsByMode` 建好后交给派生运行（子代理 / 团队成员，专家缺省就是
- * 只读）。这里用的正是同一份声明、同一个函数，不手写目录名。
- *
- * 主运行今天**没有**拿到这份落点（见 change 的「已知口子」）：它在非 Windows 的交互档靠
- * 整个主目录那条额外根写得进去，Windows 与无人值守只读主运行写不进去。
+ * 这里的可写根是**手工配**的，守不住组合根与子代理插件的接线；接线那一半由验收包
+ * `test/host/artifact-read-only-publish-wire.test.ts` 经子代理真实派生路径验收，
+ * 只读主运行那一格（今天交付不出去）也记在那里。
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -42,8 +32,8 @@ function statusOf(events: readonly AgentEvent[], callId: string): string | undef
   return finished?.type === 'tool.finished' ? finished.status : undefined;
 }
 
-describe('只读运行里的交付', () => {
-  it('Write 被只读闸拒绝，artifact_publish 照常交付进资料库', async () => {
+describe('派生运行的只读档位', () => {
+  it('可写根只有交付落点时，Write 被只读闸拒绝，artifact_publish 照常交付进资料库', async () => {
     fixture = await makeAgentFixture({
       attempts: [
         toolStep([
