@@ -8,6 +8,8 @@
  * **这里只断言结构，不断言文案**：节在不在、节里点到的工具名在不在工具表里、
  * 变量兜底值里有没有内部词。措辞是模型可见文本，改一次措辞不该让用例变红。
  */
+import { createRequire } from 'node:module';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -30,6 +32,10 @@ import {
   subagentPromptVars,
 } from '@/runtime';
 import { SUBAGENT_RETRY_OF_FIELD, SUBAGENT_TOOL_NAMES } from '@/tools';
+
+const { INTERNAL_JARGON_WORDS } = createRequire(import.meta.url)(
+  'eslint-plugin-topos/internal-jargon-patterns.cjs',
+) as { readonly INTERNAL_JARGON_WORDS: readonly string[] };
 
 /*
  * **从 core 导出的闭集派生，不抄一份名单**（理由与 `@topos/plugin-work` 那份逐字相同：
@@ -208,7 +214,8 @@ describe('专家名单不进提示词，只留一句指针', () => {
 
     expect(fallback).not.toBe('');
     expect(fallback).not.toMatch(/\d/u);
-    for (const word of ['装配', '宿主', '接缝', '本次']) {
+    // 事实源 + 本条追加的「本次」（兜底文字说的是状态，不是这一次运行）。
+    for (const word of [...INTERNAL_JARGON_WORDS, '本次']) {
       expect(fallback).not.toContain(word);
     }
     expect(assembled.text).toContain(fallback);

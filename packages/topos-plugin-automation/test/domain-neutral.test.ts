@@ -19,6 +19,7 @@
  * 技能），源码那一条只有 `@topos/cli` 有，而它守的是"整棵源码树"那个完全不同的主张。
  */
 import { readFile, readdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -81,6 +82,10 @@ function domainHits(name: string, text: string): readonly string[] {
   return DOMAIN_WORDS.filter((word) => lowered.includes(word)).map((word) => `${name}: ${word}`);
 }
 
+const { INTERNAL_JARGON_WORDS } = createRequire(import.meta.url)(
+  'eslint-plugin-topos/internal-jargon-patterns.cjs',
+) as { readonly INTERNAL_JARGON_WORDS: readonly string[] };
+
 /**
  * **第二张表：只有开发者才有上下文的词，以及替设计辩护的句式。**
  *
@@ -88,23 +93,14 @@ function domainHits(name: string, text: string): readonly string[] {
  * 内部词闸（装配、宿主、接缝……）。模型可见文本只写现状与动作；理由、变迁、对开发者的
  * 辩解一律留在注释与 change 里。这张表与上面那张判的不是同一件事，所以分开：那一张问
  * "这批文本来自哪个宿主业务"，这一张问"这句话是写给模型还是写给评审的"。
+ *
+ * 事实源 + 本包追加的显式并集；事实源见 `tools/eslint-plugin-topos/internal-jargon-patterns.cjs`。
  */
-const INTERNAL_WORDS = [
-  '装配',
-  '宿主',
-  '接缝',
-  '本项目',
-  '本进程',
-  '模型最容易',
-  '这不是遗漏',
-  '这不是限制',
-  '没有任何机制',
+const INTERNAL_WORDS: readonly string[] = [
+  ...INTERNAL_JARGON_WORDS,
+  // 本包追加
   '没有任何东西',
-  '从前',
-  '以前',
-  '至今仍',
-  '曾经',
-] as const;
+];
 
 function internalHits(name: string, text: string): readonly string[] {
   return INTERNAL_WORDS.filter((word) => text.includes(word)).map((word) => `${name}: ${word}`);

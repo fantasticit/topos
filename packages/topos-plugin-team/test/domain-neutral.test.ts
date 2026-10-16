@@ -20,6 +20,7 @@
  * CLAUDE.md 明写着上面那几条跳闸用例一条都不扫它。这里扫的是**运行时自己说的话**。
  */
 import { readFile, readdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -80,6 +81,10 @@ function domainHits(name: string, text: string): readonly string[] {
   return DOMAIN_WORDS.filter((word) => lowered.includes(word)).map((word) => `${name}: ${word}`);
 }
 
+const { INTERNAL_JARGON_WORDS } = createRequire(import.meta.url)(
+  'eslint-plugin-topos/internal-jargon-patterns.cjs',
+) as { readonly INTERNAL_JARGON_WORDS: readonly string[] };
+
 /**
  * **写给开发者的话不进模型可见文本**（`openspec/changes/topos-prompt-hygiene-and-web-access`
  * design §一 原则 2：只写现状与动作，不写理由、变迁、对开发者的辩解、内部词）。
@@ -87,8 +92,14 @@ function domainHits(name: string, text: string): readonly string[] {
  * 两类：内部词（装配 / 宿主 / 接缝 / 本项目 / 本进程，以及把读者叫成「模型」），与反驳
  * 句式（「这不是 X，是 Y」「没有任何机制…」「从前 / 以前 / 曾经」）。后者是审查里数出来的
  * 高频形态：节里出现 10 次「没有任何…」、7 份「这不是 X，是 Y」，全是叙事不是规则。
+ *
+ * 事实源 + 本包追加的显式并集；事实源见 `tools/eslint-plugin-topos/internal-jargon-patterns.cjs`。
  */
-const INTERNAL_WORDS = ['装配', '宿主', '接缝', '本项目', '本进程', '模型'];
+const INTERNAL_WORDS: readonly string[] = [
+  ...INTERNAL_JARGON_WORDS,
+  // 本包追加
+  '模型',
+];
 const REBUTTAL_PATTERNS: readonly RegExp[] = [
   /这不是/u,
   /没有任何(?:机制|东西|一处)/u,

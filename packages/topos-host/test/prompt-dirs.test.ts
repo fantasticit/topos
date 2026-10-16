@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -6,6 +7,10 @@ import { describe, expect, it } from 'vitest';
 import { CORE_ORIGIN } from '@topos/core';
 
 import { HOST_PROMPTS_DIR, HOST_PROMPT_DIRS } from '@/prompts.js';
+
+const { INTERNAL_JARGON_WORDS } = createRequire(import.meta.url)(
+  'eslint-plugin-topos/internal-jargon-patterns.cjs',
+) as { readonly INTERNAL_JARGON_WORDS: readonly string[] };
 
 describe('宿主静态提示词目录', () => {
   it('只包含宿主人格，不枚举任何插件目录', () => {
@@ -18,7 +23,8 @@ describe('宿主静态提示词目录', () => {
  * ——其余各节都是「」，一节里混进 “” 或 ""，模型拿到的是三种引号。
  */
 describe('人格节的正文', () => {
-  const NARRATIVE_WORDS = ['器官', '谈资', '宿主', '装配', '本项目'];
+  /** 事实源（`tools/eslint-plugin-topos/internal-jargon-patterns.cjs`）+ 本节追加的叙事词。 */
+  const NARRATIVE_WORDS: readonly string[] = [...INTERNAL_JARGON_WORDS, '器官', '谈资'];
 
   it('不含叙事词，且不混用引号', async () => {
     const text = await readFile(path.join(HOST_PROMPTS_DIR, '05-persona.md'), 'utf8');
