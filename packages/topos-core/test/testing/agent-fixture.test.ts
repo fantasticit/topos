@@ -76,6 +76,13 @@ describe('makeAgentFixture（从组合根装起）', () => {
     expect(confined).toMatchObject({ backend: 'fake', enforcement: 'partial' });
   });
 
+  it('显式给定的沙箱接缝压过 enforcement，并原样接进进程层', async () => {
+    const custom = fakeSandbox('partial');
+    const fx = await fixture({ attempts: [], enforcement: 'full', sandbox: custom });
+
+    expect(fx.runtime.sandbox).toBe(custom);
+  });
+
   it('cleanup 之后 home 被删除', async () => {
     const fx = await makeAgentFixture({ attempts: [] });
     const fs = await import('node:fs');
