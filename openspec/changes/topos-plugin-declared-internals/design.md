@@ -59,12 +59,12 @@
 
 ```ts
 interface DeclaredInternals {
-  readonly storagePurposes: readonly string[];  // 去重、按 (插件 id, 声明序) 稳定排序后的 purpose
-  readonly internalTerms: readonly string[];    // 同上
+  readonly storagePurposes: readonly string[]; // 去重、按 (插件 id, 声明序) 稳定排序后的 purpose
+  readonly internalTerms: readonly string[]; // 同上
 }
 function aggregateDeclaredInternals(
-  manifests: readonly ToposPluginManifest[],     // 调用方只传本轮「已启用」插件
-): DeclaredInternals
+  manifests: readonly ToposPluginManifest[], // 调用方只传本轮「已启用」插件
+): DeclaredInternals;
 ```
 
 - **排序必须确定**：按插件 id 字典序，再按声明顺序；跨插件重复的词只留首个。确定性是指纹稳定的前提
@@ -132,8 +132,10 @@ host 与 cli 两个组合根在构造 `AgentConfig` 时传入汇总出的 `stora
   2. 断言以下平台资产的正文里不含 `D` 的任何词：`INTERNAL_JARGON_WORDS`、`core/prompts/*.md`、
      `host/prompts/*.md`（原文，未做变量展开）、`runtime-access.ts` 导出的所有静态理由字符串；
   3. 断言 `D` 非空（防止声明全被删后用例空转）。
-  `core/prompts/*.md` 里的「产物」是否属 `D` 取决于 artifact 是否声明它——**这正是需要用户拍板的点**：
-  若 artifact 声明 `产物` 为内部词/用途，则 core 两处需改写，否则该用例变红（红是对的）。
+     `core/prompts/*.md` 里的「产物」：**已裁决（2026-10-16）为平台通用词，保留**，artifact 不把它声明为内部词。
+     理由：这里的「产物」指任务产出的文件，任何插件都不开的运行时里也成立，不暗示资料库一类插件独有的功能。
+     核对发现原句「落到工作区或产物里」把「产物」写成与工作区并列的**去处**，会让人读出一个独立的存放处，
+     因此措辞改为「作为产物文件落到工作区里」（`00-identity.md`、`10-loop.md` 各一处）：词保留，容器义去掉。
 - 领域无关用例的 `DOMAIN_WORDS` 不动。
 - ESLint 规则 `no-internal-jargon-in-model-text`：词表来源不变；`scanJargon(text)` 增加可选第二参
   `extraWords`，让插件包在自己的用例里追加自己的词而不改平台表（S6，非必须，若无调用方则不加）。
@@ -149,18 +151,37 @@ host 与 cli 两个组合根在构造 `AgentConfig` 时传入汇总出的 `stora
 
 ## 8. 迁移清单（逐个核对后写入各自 package.json，S5）
 
-| 插件 | storage（purpose，待核对落点） | internalTerms（候选） |
-| --- | --- | --- |
-| `@topos/plugin-artifact` | user：资料库（`library`）；workspace 产物目录视核对结果 | 待与 owner 确认（`产物`？见 §6） |
-| `@topos/plugin-work` | user：工作项 | 工作项 |
-| `@topos/plugin-automation` | user：自动化任务定义（现拼路径 `users/…/automation`） | 自动化任务（若属内部词） |
-| `@topos/plugin-subagent` | 无落点则不写 | 子代理 |
-| `@topos/plugin-team` | workspace：团队配置（`teams`，经 `dataDir`） | 视 `rules/user-facing-copy.md` 术语表 |
-| `@topos/plugin-memory` | user/workspace：记忆（`memory`，经 `dataDir`） | 无 |
-| `@topos/plugin-skill` | user：技能（`skills`） | 无 |
-| `@topos/plugin-wiki` | workspace：知识库 | 无 |
-| `@topos/plugin-workflow` / `context` / `mcp` / `image-*` / `app-theme` / `external-agent` / `assistant-channels` / `trajectory` | 逐个核对，无落点不写 | 逐个核对 |
+| 插件                                                                                                                            | storage（purpose，待核对落点）                          | internalTerms（候选）                  |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------- |
+| `@topos/plugin-artifact`                                                                                                        | user：资料库（`library`）；workspace 产物目录视核对结果 | 无（`产物` 已裁决为平台通用词，见 §6） |
+| `@topos/plugin-work`                                                                                                            | user：工作项                                            | 工作项                                 |
+| `@topos/plugin-automation`                                                                                                      | user：自动化任务定义（现拼路径 `users/…/automation`）   | 自动化任务（若属内部词）               |
+| `@topos/plugin-subagent`                                                                                                        | 无落点则不写                                            | 子代理                                 |
+| `@topos/plugin-team`                                                                                                            | workspace：团队配置（`teams`，经 `dataDir`）            | 视 `rules/user-facing-copy.md` 术语表  |
+| `@topos/plugin-memory`                                                                                                          | user/workspace：记忆（`memory`，经 `dataDir`）          | 无                                     |
+| `@topos/plugin-skill`                                                                                                           | user：技能（`skills`）                                  | 无                                     |
+| `@topos/plugin-wiki`                                                                                                            | workspace：知识库                                       | 无                                     |
+| `@topos/plugin-workflow` / `context` / `mcp` / `image-*` / `app-theme` / `external-agent` / `assistant-channels` / `trajectory` | 逐个核对，无落点不写                                    | 逐个核对                               |
 
 原则：**只有当前提示里确实会出现的词才声明**。「子代理、工作项」两词从人设迁到 subagent、work 的 manifest，
 行为在二者都启用时与现状逐字等价（词序由确定性排序决定，见 §2；若要保持「子代理、工作项」顺序，
 等价性用例按集合而非顺序断言——顺序变化会让指纹变一次，属一次性、可接受）。
+
+## 9. 内部词的判据（2026-10-16 裁决）
+
+`internalTerms` 的判据是 `rules/user-facing-copy.md` 术语表：**表中给了面向用户说法的那些「不要写」一列的内部写法，
+算内部词，由对应插件声明**。「写」一列（工作项、子代理、团队……）是给用户的正式名称，不是内部词。
+
+后果：人设里原先的「子代理、工作项」不再出现，换成各插件声明的内部标识（`subagent`、`work`……）。
+这是一次有意的行为变化，不是逐字等价；指纹变一次，可接受。口语类行（派活 / 拨开关 / 挂了 等）与界面指路类行
+属措辞规范，不是内部词，不声明。
+
+| 插件                                                     | internalTerms                                              |
+| -------------------------------------------------------- | ---------------------------------------------------------- |
+| `plugin-team`                                            | `team`、`团队块`、`专家`、`专家团`、`专家包`、`Agent 协作` |
+| `plugin-work`                                            | `work`、`工作项块`                                         |
+| `plugin-subagent`                                        | `subagent`                                                 |
+| `plugin-external-agent`                                  | `外部 Agent`、`本机发现`、`扫描本机`                       |
+| `plugin-image-understanding` / `plugin-image-generation` | `视觉`                                                     |
+
+其余插件无术语表条目，不声明。ASCII 词按词边界匹配（避免 `work` 命中 `workspace`）。

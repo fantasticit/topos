@@ -64,6 +64,7 @@
 清单：`topos-plugin-artifact`、`-work`、`-automation`、`-subagent`、`-team`、`-memory`、`-skill`、`-wiki`，
 其余（workflow/context/mcp/image-*/app-theme/external-agent/assistant-channels/trajectory）逐个核对，
 无落点无内部词者不改。
+
 - 用例：每包一条 manifest 解析用例（经 S1 解析器，断言声明合法且 purpose 通过 `scanJargon` 无命中）。
 - 变异：把某 purpose 改成含标点的句子 → 对应包用例红。
 - 例外：`artifact` 是否声明 `产物` 取决于用户拍板（见下），先不写。
@@ -88,9 +89,15 @@
 - 变异：让汇总忽略启用集合 → 本用例红；让装配缓存装配结果不随启用集合刷新 → 红。
 - 依赖 S6。
 
-## 待用户拍板
+## 用户裁决（2026-10-16，已落实）
 
-1. `core/prompts/00-identity.md`、`10-loop.md` 的「产物」属于 artifact 插件概念：是改成中性词
-   （如「交付文件」），还是认定「产物」是平台通用词？（决定 S5 artifact 是否声明、S6 用例是否变红。）
-2. 清单是否追加 `team`、`自动化任务` 等词：取决于 `rules/user-facing-copy.md` 术语表对它们「是否内部词」的判定。
-3. 是否接受 `storage[].dataDir` 暂不与运行期 `dataDir()` 对账（design §7 第一条）。
+1. 「产物」是平台通用词，保留；core 两处措辞去掉容器义（design §6）。
+2. 内部词按术语表「不要写」一列定，逐插件清单见 design §9：team（6 项）、work（2）、subagent（1）、
+   external-agent（3）、image-understanding 与 image-generation（各 `视觉`）。S5 据此写，不得增删。
+3. 接受 `storage[].dataDir` 暂不与运行期 `dataDir()` 对账。
+
+## 已知口子
+
+- `storage[].dataDir` 只是声明，不与运行期实际 `dataDir()` 调用对账（design §7 第一条）；对账需把目录分配改为
+  经插件上下文发放，是独立变更。
+- 其余见 design §7。
