@@ -363,3 +363,58 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
 - **卡片状态走通用通道**：宿主的 `plugin.list` 对「运行贡献声明了 `platformNeeds.documentRender`」的插件，
   在平台资源不可用时把渲染器给出的原因填进既有的 `needsConfig`；界面复用「已启用，但……」那一行，
   宿主与界面都不认识这个插件的 id。
+
+## 十二、界面初稿（v1，2026-10-15，状态：初稿，待用户确认）
+
+设计源：`assets/document-render-v1.html`（`assets/render-document-render.mjs` 用无头 Chrome 截图，
+`PLAYWRIGHT_MODULE` 指向仓内 playwright）。图中路径与版本号均为示例值，不是任何真实机器的信息。
+
+### S-DR-01 「插件」页卡片的四种状态
+
+![S-DR-01 插件卡片四种状态（亮）](assets/ux-document-render-v1-list-light.png)
+![S-DR-01 插件卡片四种状态（暗）](assets/ux-document-render-v1-list-dark.png)
+
+- 同一张卡片同一时刻只呈现一种状态；图中虚线胶囊是初稿标注，实现中不出现。
+- **状态判据只有一处**：宿主 `plugin.list` 的 `needsConfig`（由渲染器 `status()` 给出原因）。缺省的
+  「可用」态不摆任何标记（`ux-design-principles` 1.3）；不可用的三档都落在卡片既有的
+  「已启用，但……」那一行，**颜色之外靠文字本身区分**，每句都是「发生了什么 + 下一步」，并写明
+  「无需重启应用」。
+- 「无法运行」合并版本过低与受限环境里起不来两种原因，句子各自写原因（图中示例为版本过低）。
+
+### S-DR-02 「配置」二级页（后续实现，见 tasks 6.3）
+
+![S-DR-02 未安装（亮）](assets/ux-document-render-v1-sub-missing-light.png)
+![S-DR-02 未安装（暗）](assets/ux-document-render-v1-sub-missing-dark.png)
+![S-DR-02 路径无效（亮）](assets/ux-document-render-v1-sub-invalid-light.png)
+![S-DR-02 可用（亮）](assets/ux-document-render-v1-sub-ok-light.png)
+![S-DR-02 窄窗口（亮）](assets/ux-document-render-v1-narrow-light.png)
+
+- 入口：卡片上的「配置」按钮（沿用 `topos-plugin-config-subpage` v1 的二级页框架与返回路径）。
+- 「LibreOffice」一节：状态块（图标 + 文字，不只靠颜色）+ 主操作「前往 LibreOffice 下载页」（系统浏览器
+  打开官网下载页）+「重新检测」（清掉探测缓存后重读状态）。可用态只显示版本与落点，不给操作。
+- 「安装位置」一节：「LibreOffice 路径」单行输入，留空即自动查找；「保存」写用户级 `config.json` 的
+  `extensions["topos.document-render"].sofficePath`，「清空」删除该键。路径无效时输入框描边 + 行内
+  错误文字，且明确「没有改用其他位置」。
+- 取消与返回：左上「‹ 插件」回列表，未保存的输入丢弃，不弹确认（非破坏性）。
+- 键盘：Tab 顺序 = 主操作 → 重新检测 → 路径输入 → 保存 → 清空；Esc 不关闭整页（与既有二级页一致）。
+
+### S-DR-03 文件预览的降级说明
+
+![S-DR-03 预览降级（亮）](assets/ux-document-render-v1-preview-light.png)
+![S-DR-03 预览降级（暗）](assets/ux-document-render-v1-preview-dark.png)
+
+- 现状：Office 文件预览不可用时一律显示「XX 文件无法在此预览。请将它下载到本地……」，用户不知道装上
+  LibreOffice 就能看。
+- 变更后：仅当原因是「LibreOffice 不可用」时换成右图的说法；其余失败原因（文件过大、转换失败）仍是左图。
+  这需要宿主把预览失败的**类别**交给界面（今天资料库在 `provider-failed` 时静默回退原件、原因丢失），
+  属于界面实现的一部分，见 tasks 6.2。
+- 同一句话不在两处重复：卡片说「插件为什么不可用」，预览说「这个文件为什么看不了」，下一步都指向安装，
+  但措辞各自针对当前位置。
+
+### 验收映射
+
+| 屏幕    | 行为场景                                          | 主题    | 窄窗口           | 键盘 / 焦点  |
+| ------- | ------------------------------------------------- | ------- | ---------------- | ------------ |
+| S-DR-01 | 渲染器 `status()` 四档 → `needsConfig` 有无与内容 | 亮 / 暗 | 沿用卡片既有折行 | 无新增焦点   |
+| S-DR-02 | 下载页、重新检测、保存 / 清空路径                 | 亮 / 暗 | 430 宽单列       | Tab 顺序如上 |
+| S-DR-03 | 预览失败类别 = LibreOffice 不可用                 | 亮 / 暗 | 沿用预览面       | 无新增焦点   |

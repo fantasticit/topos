@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S-DR 文档渲染：插件卡片与预览降级</title>
+    <style>
+      :root{color-scheme:light;--side:#eef0f3;--page:#f7f8fa;--card:#fff;--text:#171923;--muted:#707581;--line:#e2e4e8;--hover:#e6e9ee;--accent:#1677ff;--teal:#168c78;--warn:#a15c00;--input:#fff}
+      html[data-theme='dark']{color-scheme:dark;--side:#1b1c20;--page:#151619;--card:#1c1d21;--text:#f4f4f5;--muted:#9b9faa;--line:#33353b;--hover:#2a2c31;--accent:#69a9ff;--teal:#55c7ae;--warn:#e0a24a;--input:#232429}
+      *{box-sizing:border-box}body{margin:0;background:#000;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;font-size:14px}
+      .frame{display:grid;grid-template-columns:232px minmax(0,1fr);width:min(1120px,calc(100vw - 32px));min-height:720px;margin:16px auto;border-radius:16px;overflow:hidden;background:var(--page)}
+      .side{background:var(--side);padding:14px 10px;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line)}
+      .nav{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px}.nav i{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--muted);flex:none}
+      .nav[data-active=true]{background:var(--hover);font-weight:650}
+      .main{display:flex;flex-direction:column;min-width:0}
+      .bar{display:flex;align-items:center;gap:8px;height:52px;padding:0 28px;border-bottom:1px solid var(--line)}
+      .bar .back{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 10px 0 6px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);font:inherit}
+      .crumb{display:flex;align-items:center;gap:8px;color:var(--muted)}.crumb b{color:var(--text);font-weight:650}
+      .body{padding:28px 40px}
+      h1{margin:0 0 22px;font-size:26px}
+      .head{display:flex;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}.head strong{font-size:15px}.head span{color:var(--muted);font-size:13px}
+      .row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:14px;min-height:68px;padding:10px 8px;border-bottom:1px solid var(--line)}
+      .icon{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;color:var(--teal);background:color-mix(in srgb,var(--teal) 14%,transparent);font-weight:700}
+      .title{font-size:15px;font-weight:650}.desc{margin-top:4px;color:var(--muted);font-size:13px}
+      .meta{margin-top:4px;color:var(--warn);font-size:12.5px;line-height:1.55}.meta b{font-weight:650}
+      .actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:150px}
+      button{white-space:nowrap;min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);font:inherit}
+      button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+      .switch{width:30px;height:18px;padding:2px;border-radius:999px;background:var(--text);display:inline-block}.switch::after{content:"";display:block;width:14px;height:14px;margin-left:12px;border-radius:50%;background:var(--page)}
+      .label{position:absolute;margin:-26px 0 0 8px;font-size:11px;color:var(--muted)}
+      .tagcol{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;border:1px dashed var(--muted);color:var(--muted);font-size:11px;font-weight:400;vertical-align:2px}
+      .sec{margin-bottom:26px}.sec h2{margin:0 0 4px;font-size:15px}.sec p.hint{margin:0 0 12px;color:var(--muted);font-size:13px}
+      .status{display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+      .status .glyph{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;border:1.5px solid var(--warn);color:var(--warn)}
+      .status.ok .glyph{border-color:var(--teal);color:var(--teal)}
+      .status .what{font-weight:650}.status .why{margin-top:4px;color:var(--muted);font-size:13px}.status .next{margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+      .field{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+      .input{height:34px;border:1px solid var(--line);border-radius:8px;padding:0 12px;display:flex;align-items:center;color:var(--muted);background:var(--input);font-family:ui-monospace,Menlo,monospace;font-size:12.5px;overflow:hidden;white-space:nowrap}
+      .input.bad{border-color:var(--warn)}
+      .err{grid-column:2;color:var(--warn);font-size:12px;margin-top:-6px}
+      .note{margin-top:14px;color:var(--muted);font-size:12px}
+      .preview{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:56px 40px;text-align:center}
+      .preview .fileicon{width:56px;height:68px;margin:0 auto 18px;border-radius:6px;border:1.5px solid var(--muted);position:relative}
+      .preview .fileicon::after{content:"DOCX";position:absolute;bottom:8px;left:0;right:0;font-size:10px;color:var(--muted);font-weight:700}
+      .preview .what{font-size:15px;font-weight:650}.preview .next{margin-top:6px;color:var(--muted)}
+      .compare{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+      .compare .tag{font-size:12px;color:var(--muted);margin-bottom:8px}
+      .narrow .frame{width:390px;grid-template-columns:1fr;margin:16px auto}
+      .narrow .body{padding:20px}.narrow .bar{padding:0 16px}.narrow .row{grid-template-columns:40px minmax(0,1fr)}.narrow .actions{grid-column:2;justify-content:flex-start;min-width:0}
+      .narrow .field{grid-template-columns:1fr}.narrow .err{grid-column:1}
+      .narrow .bar .back span{display:none}
+      @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      const q = new URLSearchParams(location.search);
+      document.documentElement.dataset.theme = q.get('theme') === 'dark' ? 'dark' : 'light';
+      const screen = q.get('screen') || 'list';
+      const items = ['新建任务','我的文件','插件','技能','智能体','定时任务'];
+      const side = (active) => `<aside class="side">${items.map((t) => `<div class="nav" data-active="${t === active}"><i></i>${t}</div>`).join('')}</aside>`;
+      const DESC = '把工作区中的 PDF 与 Office 文档逐页渲染成图片，用于核对版面。';
+      // 四种状态共用同一行结构；状态只由「已启用，但……」这一行表达（缺省可用态不摆标记）。
+      const states = {
+        ok: '',
+        missing: '<div class="meta">已启用，但尚未找到 LibreOffice，渲染文档的功能不会出现。请从 LibreOffice 官网下载并安装，安装完成后无需重启应用。</div>',
+        invalid: '<div class="meta">已启用，但配置的 LibreOffice 路径不可用：<b>/opt/lo/program/soffice</b>。请在本插件的「配置」中更正路径，或清除该路径以恢复自动查找。</div>',
+        blocked: '<div class="meta">已启用，但已安装的 LibreOffice（6.4）低于所需的 7.0，渲染文档的功能不会出现。请升级 LibreOffice 后重试，无需重启应用。</div>',
+      };
+      const stateName = { ok: '可用', missing: '未安装', invalid: '路径无效', blocked: '无法运行（版本过低 / 受限环境）' };
+      const row = (key) => `<div class="row"><span class="icon">文</span><div><div class="title">文档渲染<span class="tagcol">设计标注：${stateName[key]}</span></div><div class="desc">${DESC}</div>${states[key]}</div><div class="actions"><span class="switch"></span><button>配置</button></div></div>`;
+      const listBody = `<h1>插件</h1><div class="head"><strong>内置插件</strong><span>多数更改在下一次运行时生效</span></div>${['ok','missing','invalid','blocked'].map(row).join('')}<div class="note">设计标注（虚线胶囊）只用于本初稿区分四种状态，实现中不出现；同一时刻卡片只呈现其中一种。</div>`;
+      const bar = (name) => `<div class="bar"><button class="back" aria-label="返回插件列表">‹ <span>插件</span></button><div class="crumb"><span>插件</span><span>/</span><b>${name}</b></div></div>`;
+      const statusMissing = `<div class="status"><span class="glyph" aria-hidden="true">!</span><div><div class="what">尚未找到 LibreOffice</div><div class="why">渲染文档需要本机安装 LibreOffice 7.0 或更高版本；未安装时，对话中无法渲染文档。</div><div class="next"><button class="primary">前往 LibreOffice 下载页</button><button>重新检测</button><span class="desc" style="margin:0">安装完成后无需重启应用。</span></div></div></div>`;
+      const statusOk = `<div class="status ok"><span class="glyph" aria-hidden="true">✓</span><div><div class="what">已找到 LibreOffice 24.8</div><div class="why">/Applications/LibreOffice.app/Contents/MacOS/soffice</div></div></div>`;
+      const pathField = (bad) => `<div class="field"><div><div class="title" style="font-size:14px">LibreOffice 路径</div><div class="desc">留空时自动查找常见安装位置。仅当 LibreOffice 安装在其他位置时填写。</div></div><div class="input ${bad ? 'bad' : ''}">${bad ? '/opt/lo/program/soffice' : '自动查找'}</div>${bad ? '<div class="err">该路径不存在或不可执行。请更正路径，或清空以恢复自动查找。</div>' : ''}</div><div style="display:flex;gap:10px;margin-top:12px"><button class="primary">保存</button><button>清空</button></div>`;
+      const sub = (status, bad) => `${bar('文档渲染')}<div class="body"><div class="sec"><h2>LibreOffice</h2><p class="hint">Office 文档先由 LibreOffice 转换，再逐页渲染成图片。</p>${status}</div><div class="sec"><h2>安装位置</h2>${pathField(bad)}</div></div>`;
+      const before = `<div class="preview"><div class="fileicon"></div><div class="what">DOCX 文件无法在此预览。</div><div class="next">请将它下载到本地，用相应的应用打开。</div></div>`;
+      const after = `<div class="preview"><div class="fileicon"></div><div class="what">DOCX 文件需要 LibreOffice 才能在此预览。</div><div class="next">安装 LibreOffice 后重新打开此文件即可，无需重启应用；也可以下载到本地，用相应的应用打开。</div></div>`;
+      let html;
+      if (screen === 'list') html = `<div class="frame">${side('插件')}<main class="main"><div class="bar"><b>插件</b></div><div class="body">${listBody}</div></main></div>`;
+      else if (screen === 'sub-missing') html = `<div class="frame">${side('插件')}<main class="main">${sub(statusMissing, false)}</main></div>`;
+      else if (screen === 'sub-invalid') html = `<div class="frame">${side('插件')}<main class="main">${sub(statusMissing.replace('尚未找到 LibreOffice','配置的 LibreOffice 路径不可用').replace('渲染文档需要本机安装 LibreOffice 7.0 或更高版本；未安装时，对话中无法渲染文档。','下方填写的路径不存在或不可执行，因此没有改用其他位置的 LibreOffice。'), true)}</main></div>`;
+      else if (screen === 'sub-ok') html = `<div class="frame">${side('插件')}<main class="main">${sub(statusOk, false)}</main></div>`;
+      else if (screen === 'preview') html = `<div class="frame">${side('我的文件')}<main class="main"><div class="bar"><b>报告初稿.docx</b></div><div class="body"><div class="compare"><div><div class="tag">变更前（现状）</div>${before}</div><div><div class="tag">变更后（未安装 LibreOffice）</div>${after}</div></div><div class="note">安装 LibreOffice 后此处直接显示由 PDF 派生的分页预览，沿用现有 PDF 预览界面，不新增样式。</div></div></main></div>`;
+      else if (screen === 'narrow') html = `<div class="narrow"><div class="frame"><main class="main">${sub(statusMissing, false)}</main></div></div>`;
+      document.getElementById('app').innerHTML = html;
+    </script>
+  </body>
+</html>
