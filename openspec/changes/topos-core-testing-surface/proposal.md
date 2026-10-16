@@ -20,8 +20,8 @@ subagent、team、wiki、workflow）的 `test/` 经 `@core -> ../topos-core/src`
 2. 公开入口上缺的只有 **20 个符号**，其中 **17 个是同一类东西**：接缝的具体实现与测试夹具所需的零件
    （`createLocalEventStore` 一个就占 42 处）。这些是「夹具」，不是「core 运行时」。
 3. 真正在**驱动 core 内部逻辑**的只有 **9 个文件**（`dispatchToolCalls` / `runAgentLoop` / `createModelClient`
-   + `CacheAssembler` / `classifyFailure` + `createEventBus` / 两个契约校验器）。它们不该靠扩大测试面解决，
-   见 design §3。
+   - `CacheAssembler` / `classifyFailure` + `createEventBus` / 两个契约校验器）。它们不该靠扩大测试面解决，
+     见 design §3。
 4. 插件 `test/support/` 里是**同一批夹具的 5–6 份逐字节副本**（`model.ts` 6 份相同、`loop.ts` 与
    `composition.ts` 各 5 份相同、`agent-fixture.ts` 3 份相同）。这本身就是欠账（`topos-pluggable-core/tasks.md`
    「收口后新增的账」写过「正确的收口是把这类夹具下沉成可发布的测试工具包」）。`@topos/core/testing` 同时还掉这笔账。
