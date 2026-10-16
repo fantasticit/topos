@@ -1,0 +1,186 @@
+import type { SessionEvent } from '@topos/core';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { WEB_SEARCH_REQUEST_EVENT } from '@/events';
+import {
+  createDeepSeekSearchProvider,
+  deepSeekSearchEndpoint,
+  parseSearchResponse,
+} from '@/provider-deepseek';
+import { WebError } from '@/types';
+
+import { startServer, type LocalServer } from './support/server';
+
+const servers: LocalServer[] = [];
+afterEach(async () => {
+  await Promise.all(servers.splice(0).map((one) => one.close()));
+});
+
+/** 一份照 Anthropic 服务端搜索工具形态写的回包。 */
+const RESPONSE = {
+  content: [
+    { type: 'server_tool_use', id: 'u1', name: 'web_search', input: { query: '甲' } },
+    {
+      type: 'web_search_tool_result',
+      tool_use_id: 'u1',
+      content: [
+        {
+          type: 'web_search_result',
+          url: 'https://a.test/1',
+          title: '第一条',
+          page_age: '2026-10-01',
+        },
+        { type: 'web_search_result', url: 'https://a.test/2', title: '第二条' },
+        { type: 'web_search_result', url: 'https://a.test/1', title: '重复' },
+      ],
+    },
+    {
+      type: 'text',
+      text: '摘要回答',
+      citations: [
+        { type: 'web_search_result_location', url: 'https://a.test/1', cited_text: '先出现的引文' },
+        { type: 'web_search_result_location', url: 'https://a.test/1', cited_text: '后出现的引文' },
+      ],
+    },
+  ],
+};
+
+describe('端点推导', () => {
+  it('DeepSeek 渠道由 origin 推出；覆盖值优先；其余渠道没有端点', () => {
+    expect(deepSeekSearchEndpoint('https://api.deepseek.com/v1', undefined)).toBe(
+      'https://api.deepseek.com/anthropic/v1/messages',
+    );
+    expect(deepSeekSearchEndpoint('https://api.deepseek.com', undefined)).toBe(
+      'https://api.deepseek.com/anthropic/v1/messages',
+    );
+    expect(deepSeekSearchEndpoint('http://127.0.0.1:8080/v1', undefined)).toBeUndefined();
+    expect(deepSeekSearchEndpoint('http://127.0.0.1:8080/v1', ' http://127.0.0.1:9/s ')).toBe(
+      'http://127.0.0.1:9/s',
+    );
+    expect(deepSeekSearchEndpoint('不是地址', undefined)).toBeUndefined();
+  });
+});
+
+describe('解析', () => {
+  it('取结果块的 url / title / page_age，摘要按 URL 关联第一次出现的引文，URL 去重', () => {
+    expect(parseSearchResponse(RESPONSE, 8)).toEqual({
+      content: '摘要回答',
+      sources: [
+        {
+          url: 'https://a.test/1',
+          title: '第一条',
+          snippet: '先出现的引文',
+          publishedAt: '2026-10-01',
+        },
+        { url: 'https://a.test/2', title: '第二条' },
+      ],
+      truncated: false,
+    });
+  });
+
+  it('超过上限截断并标记', () => {
+    const parsed = parseSearchResponse(RESPONSE, 1);
+
+    expect(parsed.sources.map((one) => one.url)).toEqual(['https://a.test/1']);
+    expect(parsed.truncated).toBe(true);
+  });
+
+  it('一个结果块都没有就报 WEB_PROVIDER_ERROR，不从正文里抠链接', () => {
+    const textOnly = { content: [{ type: 'text', text: '参见 https://a.test/1' }] };
+
+    expect(() => parseSearchResponse(textOnly, 8)).toThrow(WebError);
+    expect(() => parseSearchResponse({}, 8)).toThrow(WebError);
+  });
+
+  it('结果块在、但一条结果都没有：不报错，来源为空', () => {
+    const empty = { content: [{ type: 'web_search_tool_result', content: [] }] };
+
+    expect(parseSearchResponse(empty, 8)).toEqual({ sources: [], truncated: false });
+  });
+});
+
+describe('请求', () => {
+  it('照 Anthropic 格式发请求：两种鉴权头、服务端搜索工具、不跟随重定向；每次请求落一条审计', async () => {
+    let body = '';
+    const server = await startServer((request, response) => {
+      request.on('data', (chunk: Buffer) => {
+        body += chunk.toString('utf8');
+      });
+      request.on('end', () => {
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify(RESPONSE));
+      });
+    });
+    servers.push(server);
+    const events: SessionEvent[] = [];
+    const provider = createDeepSeekSearchProvider({
+      endpoint: `http://127.0.0.1:${String(server.port)}/anthropic/v1/messages`,
+      apiKey: 'sk-fixture',
+      model: 'deepseek-chat',
+      fetchImpl: fetch,
+      audit: async (event) => {
+        events.push(event);
+      },
+    });
+
+    const result = await provider.search(
+      { query: '甲', maxResults: 8 },
+      new AbortController().signal,
+    );
+
+    const headers = server.requests[0]?.headers ?? {};
+    const sent = JSON.parse(body) as Record<string, unknown>;
+    expect(result.sources).toHaveLength(2);
+    expect([headers['x-api-key'], headers.authorization, headers['anthropic-version']]).toEqual([
+      'sk-fixture',
+      'Bearer sk-fixture',
+      '2023-06-01',
+    ]);
+    expect(sent).toMatchObject({
+      model: 'deepseek-chat',
+      max_tokens: 4096,
+      tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 5 }],
+    });
+    expect(events.map((one) => (one.type === 'extension' ? one.extType : one.type))).toEqual([
+      WEB_SEARCH_REQUEST_EVENT,
+    ]);
+    expect(events[0]).toMatchObject({ payload: { query: '甲', results: 2, status: 200 } });
+  });
+
+  it('端点回 3xx 不跟随；回 401 报服务商错误；没有密钥报 WEB_PROVIDER_CREDENTIAL_MISSING', async () => {
+    const server = await startServer((request, response) => {
+      if (request.url === '/moved') {
+        response.writeHead(302, { location: '/elsewhere' });
+        response.end();
+        return;
+      }
+      response.writeHead(401);
+      response.end();
+    });
+    servers.push(server);
+    const providerAt = (path: string, apiKey = 'sk') =>
+      createDeepSeekSearchProvider({
+        endpoint: `http://127.0.0.1:${String(server.port)}${path}`,
+        apiKey,
+        model: 'm',
+        fetchImpl: fetch,
+      });
+    const signal = new AbortController().signal;
+    const codeOf = (run: Promise<unknown>) =>
+      run.then(
+        () => 'ok',
+        (error: unknown) => (error instanceof WebError ? error.code : 'raw-error'),
+      );
+
+    expect(await codeOf(providerAt('/moved').search({ query: 'q', maxResults: 8 }, signal))).toBe(
+      'raw-error',
+    );
+    expect(await codeOf(providerAt('/denied').search({ query: 'q', maxResults: 8 }, signal))).toBe(
+      'WEB_PROVIDER_ERROR',
+    );
+    expect(
+      await codeOf(providerAt('/denied', ' ').search({ query: 'q', maxResults: 8 }, signal)),
+    ).toBe('WEB_PROVIDER_CREDENTIAL_MISSING');
+    expect(server.requests.map((one) => one.url)).toEqual(['/moved', '/denied']);
+  });
+});
