@@ -264,56 +264,6 @@ body,
   margin-bottom: 16px;
 }
 
-.skill-reader-modal .ant-modal-body {
-  max-height: min(66vh, 680px);
-  overflow-y: auto;
-  padding: 26px 32px 34px;
-}
-
-.skill-reader,
-.skill-reader-state {
-  max-width: 72ch;
-  margin-inline: auto;
-}
-
-.skill-reader-state {
-  display: grid;
-  min-height: 280px;
-  place-items: center;
-}
-
-.skill-reader .markdown-flow {
-  line-height: 1.72;
-}
-
-.skill-install-hint {
-  margin-top: 0;
-  color: hsl(var(--subtle));
-}
-
-.skill-install-selection {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--hover-bg);
-  overflow-wrap: anywhere;
-}
-
-.skill-detail-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.skill-detail-remove {
-  margin-right: auto;
-}
-
-.skill-reader-off {
-  margin: 0 0 12px;
-  color: hsl(var(--subtle));
-}
-
 @media (max-width: 620px) {
   .skill-toolbar {
     grid-template-columns: 1fr auto;
@@ -322,16 +272,6 @@ body,
   .skill-toolbar .ant-select {
     grid-column: 1 / -1;
     width: 100%;
-  }
-
-  .skill-reader-modal {
-    max-width: calc(100vw - 24px);
-    margin: 12px auto;
-  }
-
-  .skill-reader-modal .ant-modal-body {
-    max-height: calc(100vh - 196px);
-    padding: 22px 20px 30px;
   }
 }
 
