@@ -118,4 +118,56 @@ describe('stageRuntimeDependencies 的复制并发', () => {
     expect(peak).toBeGreaterThan(1);
     expect(peak).toBeLessThanOrEqual(8);
   });
+
+  it('嵌套落点等它的祖先落点复制完才开始：两边同时建同一个目录会撞 EEXIST', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'topos-runtime-deps-nested-'));
+    roots.push(root);
+    await mkdir(path.join(root, 'packages', 'consumer'), { recursive: true });
+    await writeFile(
+      path.join(root, 'packages', 'consumer', 'package.json'),
+      JSON.stringify({
+        name: '@fixture/consumer',
+        version: '1.0.0',
+        dependencies: { first: '1.0.0', shared: '1.0.0' },
+      }),
+    );
+    for (const [name, version, dependencies] of [
+      ['first', '1.0.0', { shared: '2.0.0' }],
+      ['shared', '1.0.0', {}],
+      ['first/node_modules/shared', '2.0.0', {}],
+    ] as const) {
+      const dir = path.join(root, 'node_modules', name);
+      await mkdir(dir, { recursive: true });
+      await writeFile(
+        path.join(dir, 'package.json'),
+        JSON.stringify({ name: path.basename(name), version, dependencies, main: 'index.js' }),
+      );
+      await writeFile(path.join(dir, 'index.js'), 'module.exports = 1;\n');
+    }
+    const gate = deferred();
+    const events: string[] = [];
+    const stage = stageRuntimeDependencies({
+      repoRoot: root,
+      packages: consumer,
+      copy: async (_source, into) => {
+        events.push(`start ${into}`);
+        if (into === path.join('node_modules', 'first')) {
+          await gate.promise;
+        }
+        events.push(`end ${into}`);
+      },
+    });
+    const nested = path.join('node_modules', 'first', 'node_modules', 'shared');
+    await expect
+      .poll(() => events.includes(`start ${path.join('node_modules', 'first')}`))
+      .toBe(true);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(events).not.toContain(`start ${nested}`);
+
+    gate.resolve();
+    await stage;
+    expect(events.indexOf(`start ${nested}`)).toBeGreaterThan(
+      events.indexOf(`end ${path.join('node_modules', 'first')}`),
+    );
+  });
 });

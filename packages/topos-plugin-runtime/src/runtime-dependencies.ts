@@ -381,13 +381,20 @@ async function stageGraph(
   }
   const copyPool = boundedPool(COPY_CONCURRENCY);
   const copies: Promise<void>[] = [];
+  const copyOf = new Map<string, Promise<void>>();
   for (let index = 0; index < pending.length; index += 1) {
     const current = pending[index];
     if (current === undefined) {
       continue;
     }
     // 落点（layout）只由依赖图决定，与复制是否完成无关：复制交给有界并发池，布局循环不等 IO。
-    const copy = copyPool.run(() => options.copy(current.source, current.into));
+    // 嵌套落点（`a/node_modules/b`）排在祖先落点（`a`）复制完之后：两边的复制都会建 `a`
+    // 这一层目录，同时进行会撞 EEXIST。祖先失败时它不再复制，失败由 settleAll 统一抛出。
+    const ancestor = ancestorCopyOf(copyOf, current.into);
+    const copy = (ancestor ?? Promise.resolve()).then(() =>
+      copyPool.run(() => options.copy(current.source, current.into)),
+    );
+    copyOf.set(current.into, copy);
     copy.catch(() => undefined); // 失败由末尾的 settleAll 在全部落定后抛出；此处只避免循环期间被判为未处理拒绝。
     copies.push(copy);
     for (const child of graph.get(current.source) ?? []) {
@@ -397,6 +404,24 @@ async function stageGraph(
     }
   }
   await settleAll(copies);
+}
+
+/** 已排程的落点里，离 `into` 最近的祖先落点的复制。 */
+function ancestorCopyOf(
+  copyOf: ReadonlyMap<string, Promise<void>>,
+  into: string,
+): Promise<void> | undefined {
+  for (
+    let dir = path.dirname(into);
+    dir !== '.' && dir !== path.dirname(dir);
+    dir = path.dirname(dir)
+  ) {
+    const copy = copyOf.get(dir);
+    if (copy !== undefined) {
+      return copy;
+    }
+  }
+  return undefined;
 }
 
 function consumerOf(workspacePackage: RuntimeDependencyWorkspacePackage): string {
