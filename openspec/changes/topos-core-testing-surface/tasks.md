@@ -5,6 +5,12 @@
 实现代理不要碰其他切片的包；一片一个 worktree、一个分支、一个 PR（`CLAUDE.md` 约定）。
 `pnpm` 在各自 worktree 内需先 `pnpm install`。
 
+## 用户裁决（2026-10-16，详见 design §6.1）
+
+1. 真实本地接缝工厂（7 个）进 testing，测试专用再导出。2. 两个事件契约校验器进 testing，插件用例留原包。
+2. testing 面不对第三方承诺稳定，不进协议冻结。4. `compaction-cache-rebase` 迁 `plugin-acceptance`，
+   `pressure.test` 失败分类段迁 core，`artifact-publish-dedup` 难改写时迁 `plugin-acceptance`。
+
 ## 切片 1：core 侧入口与门禁（约 14 个文件）
 
 - [ ] 1.1 新建 `packages/topos-core/src/testing/`：`index.ts`（桶文件 + 头注释：内部契约、不对外承诺、禁引测试框架）
@@ -36,16 +42,16 @@
 6. 确认本包 `grep -rn "@core" test` 为 0（`vitest.config.ts` / `tsconfig.json` 的别名行留给切片 10）；
 7. 验证（design §7）。
 
-| 切片 | 包 | 文件数 | 其中缺公开符号 | 特别注意 |
-| --- | --- | --- | --- | --- |
-| 2 | `topos-plugin-work` | 39（含 support 副本） | 16 | `executors.test` / `job.test` / `reclaim.test` 用 `createNodeProcessRunner`；`view.test`、`events.test` 用 `deriveMessages` 等公开符号 |
-| 3 | `topos-plugin-subagent` | 33 | 16 | `events.test.ts` 的 `sealedFactProblemOf`（§6-2）；`agent-fixture.ts` 副本删掉 |
-| 4 | `topos-plugin-team` | 30 | 11 | `blackboard-cursor.test` 用 `createLocalDocStore`；`rate-limit-shared.test` 符号已公开 |
-| 5 | `topos-plugin-artifact` | 27 | 15 | `artifact-publish-dedup.test`（`dispatchToolCalls`）按 §3 处置；`artifact/support.ts` 用三种存储工厂；`agent-fixture.ts` 副本 |
-| 6 | `topos-plugin-context` | 20 | 8 | **最重的一片**：§3 里 5 个文件（`pressure`、`pressure-current-step`、`compaction-cache-rebase`、`blob-read`、`spill-policy`）要改写或迁出；9 个文件用 `deriveMessages` 等（公开） |
-| 7 | `topos-plugin-skill` | 12 | 4 | `degrade-without-skill.test` 的动态 `import('@core/composition/index')`；夹具副本是 testing 的**源头**，切片 1 之后才删 |
-| 8 | `topos-plugin-memory` | 4 | 1 | `replay-entry.test` 的 `validReplayEntryContent`（§6-2） |
-| 9 | 其余 5 包：`workflow`(3)、`image-generation`(3)、`wiki`(2)、`automation`(1)、`image-understanding`(1) | 10 | 6 | `image-*/support/context.ts` 两份相同；`workflow/test/fixture/*` 与其他包目录名不同 |
+| 切片 | 包                                                                                                    | 文件数                | 其中缺公开符号 | 特别注意                                                                                                                                                                          |
+| ---- | ----------------------------------------------------------------------------------------------------- | --------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2    | `topos-plugin-work`                                                                                   | 39（含 support 副本） | 16             | `executors.test` / `job.test` / `reclaim.test` 用 `createNodeProcessRunner`；`view.test`、`events.test` 用 `deriveMessages` 等公开符号                                            |
+| 3    | `topos-plugin-subagent`                                                                               | 33                    | 16             | `events.test.ts` 的 `sealedFactProblemOf`（§6-2）；`agent-fixture.ts` 副本删掉                                                                                                    |
+| 4    | `topos-plugin-team`                                                                                   | 30                    | 11             | `blackboard-cursor.test` 用 `createLocalDocStore`；`rate-limit-shared.test` 符号已公开                                                                                            |
+| 5    | `topos-plugin-artifact`                                                                               | 27                    | 15             | `artifact-publish-dedup.test`（`dispatchToolCalls`）按 §3 处置；`artifact/support.ts` 用三种存储工厂；`agent-fixture.ts` 副本                                                     |
+| 6    | `topos-plugin-context`                                                                                | 20                    | 8              | **最重的一片**：§3 里 5 个文件（`pressure`、`pressure-current-step`、`compaction-cache-rebase`、`blob-read`、`spill-policy`）要改写或迁出；9 个文件用 `deriveMessages` 等（公开） |
+| 7    | `topos-plugin-skill`                                                                                  | 12                    | 4              | `degrade-without-skill.test` 的动态 `import('@core/composition/index')`；夹具副本是 testing 的**源头**，切片 1 之后才删                                                           |
+| 8    | `topos-plugin-memory`                                                                                 | 4                     | 1              | `replay-entry.test` 的 `validReplayEntryContent`（§6-2）                                                                                                                          |
+| 9    | 其余 5 包：`workflow`(3)、`image-generation`(3)、`wiki`(2)、`automation`(1)、`image-understanding`(1) | 10                    | 6              | `image-*/support/context.ts` 两份相同；`workflow/test/fixture/*` 与其他包目录名不同                                                                                               |
 
 另：§3 中迁往 `plugin-acceptance` / core `test/model/` 的用例，由对应迁出方（切片 6 / 5）负责新增到目标包，
 并在目标包里跑全量 test + coverage。
@@ -56,12 +62,9 @@
       （明确依赖未合并分支时可基于它，`CLAUDE.md` 约定）。
 - [ ] 10.1 删除这些文件里的 `@core` 别名：12 个插件包 + `plugin-app-theme` + `topos-experts` 的
       `vitest.config.ts` 与 `tsconfig.json`（共 14×2=28 处，约 28 行；`plugin-app-theme` 与 `topos-experts` 本就无人使用）。
-- [ ] 10.2 `plugin-no-platform-path.test.ts`：
-      - `DEV_ALIAS_CONFIGS` 注释里「另含 `@core` 仅供用例的包内别名」删掉；
-      - 新增断言：全仓 `packages/*/{vitest.config.ts,tsconfig.json,test,src}` 不得出现 `@core` 别名（词边界匹配，
-        不误伤 `@coreui` 之类），并带「被扫文件数 > 0」的自检；
-      - 收紧放行：配置文件里允许命中的行只限 `@topos/core` / `@topos/core/<子路径>` 这批别名，
-        其余指向 core 路径的行报错（现在是整个文件放行）。
+- [ ] 10.2 `plugin-no-platform-path.test.ts`：- `DEV_ALIAS_CONFIGS` 注释里「另含 `@core` 仅供用例的包内别名」删掉；- 新增断言：全仓 `packages/*/{vitest.config.ts,tsconfig.json,test,src}` 不得出现 `@core` 别名（词边界匹配，
+      不误伤 `@coreui` 之类），并带「被扫文件数 > 0」的自检；- 收紧放行：配置文件里允许命中的行只限 `@topos/core` / `@topos/core/<子路径>` 这批别名，
+      其余指向 core 路径的行报错（现在是整个文件放行）。
 - [ ] 10.3 更新 `AGENTS.md`/`CLAUDE.md` 若有「`@core` 仅供用例」的描述（实测 `grep -rn "@core" AGENTS.md CLAUDE.md rules`）。
 - [ ] 10.4 变异检验：往任一插件 `vitest.config.ts` 加回 `'@core': ...` 一行，确认门禁红；往一个测试文件加
       `from '@core/x'` ，确认红。

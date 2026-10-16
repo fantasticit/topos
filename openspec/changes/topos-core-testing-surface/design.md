@@ -8,51 +8,51 @@
 
 ### 1.1 规模
 
-| 包 | 文件数 | 其中需要新入口的文件数 |
-| --- | --- | --- |
-| work | 39 | 16 |
-| subagent | 33 | 16 |
-| team | 30 | 11 |
-| artifact | 27 | 15 |
-| context | 20 | 8 |
-| skill | 12 | 4 |
-| memory | 4 | 1 |
-| workflow | 3 | 1 |
-| image-generation | 3 | 1 |
-| wiki | 2 | 2 |
-| automation | 1 | 1 |
-| image-understanding | 1 | 1 |
-| 合计 | 175（其中 `test/support`/`fixture` 夹具文件 38） | 77 |
+| 包                  | 文件数                                           | 其中需要新入口的文件数 |
+| ------------------- | ------------------------------------------------ | ---------------------- |
+| work                | 39                                               | 16                     |
+| subagent            | 33                                               | 16                     |
+| team                | 30                                               | 11                     |
+| artifact            | 27                                               | 15                     |
+| context             | 20                                               | 8                      |
+| skill               | 12                                               | 4                      |
+| memory              | 4                                                | 1                      |
+| workflow            | 3                                                | 1                      |
+| image-generation    | 3                                                | 1                      |
+| wiki                | 2                                                | 2                      |
+| automation          | 1                                                | 1                      |
+| image-understanding | 1                                                | 1                      |
+| 合计                | 175（其中 `test/support`/`fixture` 夹具文件 38） | 77                     |
 
 共 573 条 import 语句、953 个符号出现、64 个被引的 core 内部模块；被引最多的是 `protocol/events`（47 文件）、
 `session/types`（42）、`store/types`（40）、`store/local/event-store`（34）、`tools/types`（33）、`model/types`（30）。
 
 ### 1.2 按用途归类（按被引模块归类，import 语句数 / 涉及文件数 / 符号已在公开入口的占比）
 
-| 用途 | import 数 | 文件数 | 符号已公开 |
-| --- | --- | --- | --- |
-| A. 构造 agent / 会话的夹具（`composition/*`、`exec`、`node/process-runner`） | 90 | 62 | 99% |
-| B. 内存或本地存储/接缝实现（`store/*`、`node/*`、`registry`、`session/log`） | 164 | 92 | 55% |
-| C. 协议类型、事件构造器、词汇（`protocol/*`、`session/types`、`model/types`、`tools/types`、`expert/*` 等） | 257 | 125 | 97% |
-| D. 被测的 core 运行时本体（`loop/*`、`session/derive`、`model/*`、`observability/*`、`tools/ledger`） | 62 | 46 | 71% |
-| 合计 | 573 | 175（去重） | 86.3%（822/953） |
+| 用途                                                                                                        | import 数 | 文件数      | 符号已公开       |
+| ----------------------------------------------------------------------------------------------------------- | --------- | ----------- | ---------------- |
+| A. 构造 agent / 会话的夹具（`composition/*`、`exec`、`node/process-runner`）                                | 90        | 62          | 99%              |
+| B. 内存或本地存储/接缝实现（`store/*`、`node/*`、`registry`、`session/log`）                                | 164       | 92          | 55%              |
+| C. 协议类型、事件构造器、词汇（`protocol/*`、`session/types`、`model/types`、`tools/types`、`expert/*` 等） | 257       | 125         | 97%              |
+| D. 被测的 core 运行时本体（`loop/*`、`session/derive`、`model/*`、`observability/*`、`tools/ledger`）       | 62        | 46          | 71%              |
+| 合计                                                                                                        | 573       | 175（去重） | 86.3%（822/953） |
 
 文件级：**98/175（56%）全部符号已有公开入口**，只需换 import 路径。其余 77 个文件缺的符号只有下面 20 个：
 
-| 缺失符号 | 文件数 | 性质 |
-| --- | --- | --- |
-| `createLocalEventStore` | 42 个出现（31 个文件只缺它） | 真实本地存储，夹具零件 |
-| `createNodePathResolver` / `createNodeWorkspaceFs` | 15 / 12 | 真实接缝，夹具零件 |
-| `createLocalBlobStore` / `createLocalDocStore` | 13 / 1 | 同上 |
-| `createNodePromptFileSystem` | 9 | 同上 |
-| `createNodeProcessRunner` | 3（全在 work） | 同上 |
-| `createReadLedger` | 10 | 构造 `ToolContext` 的零件，全部在 `support/` 里 |
-| `createModelClient` + 类型 `ModelEventSink` | 7 / 7 | 全在各包 `support/loop.ts` 副本里 |
-| `dispatchToolCalls` | 3 | 驱动 core 工具流水线（D） |
-| `runAgentLoop` | 1 | 驱动 core 循环（D） |
-| `createCacheAssembler` / `CacheAssembler` / `ModelCallOptions` / `ModelCallOutcome` | 1 | 驱动 core 模型客户端（D） |
-| `classifyFailure` / `createEventBus` | 1 | 驱动 core 内部（D） |
-| `validReplayEntryContent`（memory）/ `sealedFactProblemOf`（subagent） | 1 / 1 | 事件契约校验器 |
+| 缺失符号                                                                            | 文件数                       | 性质                                            |
+| ----------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------------------- |
+| `createLocalEventStore`                                                             | 42 个出现（31 个文件只缺它） | 真实本地存储，夹具零件                          |
+| `createNodePathResolver` / `createNodeWorkspaceFs`                                  | 15 / 12                      | 真实接缝，夹具零件                              |
+| `createLocalBlobStore` / `createLocalDocStore`                                      | 13 / 1                       | 同上                                            |
+| `createNodePromptFileSystem`                                                        | 9                            | 同上                                            |
+| `createNodeProcessRunner`                                                           | 3（全在 work）               | 同上                                            |
+| `createReadLedger`                                                                  | 10                           | 构造 `ToolContext` 的零件，全部在 `support/` 里 |
+| `createModelClient` + 类型 `ModelEventSink`                                         | 7 / 7                        | 全在各包 `support/loop.ts` 副本里               |
+| `dispatchToolCalls`                                                                 | 3                            | 驱动 core 工具流水线（D）                       |
+| `runAgentLoop`                                                                      | 1                            | 驱动 core 循环（D）                             |
+| `createCacheAssembler` / `CacheAssembler` / `ModelCallOptions` / `ModelCallOutcome` | 1                            | 驱动 core 模型客户端（D）                       |
+| `classifyFailure` / `createEventBus`                                                | 1                            | 驱动 core 内部（D）                             |
+| `validReplayEntryContent`（memory）/ `sealedFactProblemOf`（subagent）              | 1 / 1                        | 事件契约校验器                                  |
 
 另有 1 处动态引用：`plugin-skill/test/degrade-without-skill.test.ts` 的 `import('@core/composition/index')`（该模块的符号公开）。
 
@@ -119,14 +119,14 @@
 
 原则：插件测试验证**插件**行为；核心行为的用例属于 core。判据——这条用例的被测对象在改 core 时会不会变。
 
-| 文件 | 驱动的 core 内部 | 处置 |
-| --- | --- | --- |
-| `plugin-context/test/pressure-current-step.test.ts` | `runAgentLoop` | 改写：经 `makeAgentFixture` 起真 agent 走 `createAgent`，断言本步输入计入估算 |
-| `plugin-context/test/blob-read.test.ts`、`spill-policy.test.ts` | `dispatchToolCalls` | 改写为经 agent 夹具的工具调用；若难以改写则迁 `plugin-acceptance` |
-| `plugin-context/test/compaction-cache-rebase.test.ts` | `createModelClient` + `CacheAssembler` | **迁 `plugin-acceptance`**（验证压缩后缓存基线，横跨 context 与 core 的模型客户端） |
-| `plugin-context/test/pressure.test.ts` | `classifyFailure`、`createEventBus` | 拆：压力阈值/去抖留在 context（经夹具），失败分类那一小段迁 core `test/model/` |
-| `plugin-artifact/test/artifact-publish-dedup.test.ts` | `dispatchToolCalls` | 改写同上；不行则迁 `plugin-acceptance` |
-| `plugin-memory/test/replay-entry.test.ts`、`plugin-subagent/test/events.test.ts` | 契约校验器 | 留在原包，改引 testing 的校验器（§2.1-8），待拍板 |
+| 文件                                                                             | 驱动的 core 内部                       | 处置                                                                                |
+| -------------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------- |
+| `plugin-context/test/pressure-current-step.test.ts`                              | `runAgentLoop`                         | 改写：经 `makeAgentFixture` 起真 agent 走 `createAgent`，断言本步输入计入估算       |
+| `plugin-context/test/blob-read.test.ts`、`spill-policy.test.ts`                  | `dispatchToolCalls`                    | 改写为经 agent 夹具的工具调用；若难以改写则迁 `plugin-acceptance`                   |
+| `plugin-context/test/compaction-cache-rebase.test.ts`                            | `createModelClient` + `CacheAssembler` | **迁 `plugin-acceptance`**（验证压缩后缓存基线，横跨 context 与 core 的模型客户端） |
+| `plugin-context/test/pressure.test.ts`                                           | `classifyFailure`、`createEventBus`    | 拆：压力阈值/去抖留在 context（经夹具），失败分类那一小段迁 core `test/model/`      |
+| `plugin-artifact/test/artifact-publish-dedup.test.ts`                            | `dispatchToolCalls`                    | 改写同上；不行则迁 `plugin-acceptance`                                              |
+| `plugin-memory/test/replay-entry.test.ts`、`plugin-subagent/test/events.test.ts` | 契约校验器                             | 留在原包，改引 testing 的校验器（§2.1-8），待拍板                                   |
 
 其余 D 类（`session/derive`、`observability/replay`、`session/model-visible`、`session/replay`、`model/rate-limit`、
 `model/overflow`）**符号本来就在公开入口上**（`deriveMessages`、`foldSessionReplay`、`fabricatedStrings` 等），
@@ -177,6 +177,14 @@
 3. **testing 面是否对第三方插件作者承诺稳定。** 默认不承诺（§5）。
 4. **`compaction-cache-rebase` 等 3 个文件迁 `plugin-acceptance`**：验收层对 context 包的依赖已具备
    （`plugin-acceptance/package.json` 已含全部插件），但会让 acceptance 的用例数增加；确认这是想要的归宿。
+
+## 6.1 裁决（用户 2026-10-16，已定，取代上节「默认/倾向」）
+
+1. 真实本地接缝工厂（`createLocalEventStore` 等 7 个）**进 testing 面**，仅作测试专用再导出（§2.1-7 成立）。
+2. 两个事件契约校验器（`validReplayEntryContent` / `sealedFactProblemOf`）**进 testing**；对应插件用例留在原包（§2.1-8 成立）。
+3. testing 面**不对第三方承诺稳定**，只算仓内契约，不进协议冻结（§5 成立）。
+4. 用例归宿确认：`compaction-cache-rebase` 迁 `plugin-acceptance`；`pressure.test` 的失败分类段迁 core `test/model/`；
+   `artifact-publish-dedup` 难以改写时迁 `plugin-acceptance`。
 
 ## 7. 验证口径（每个切片都要满足）
 
