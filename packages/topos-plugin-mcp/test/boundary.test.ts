@@ -108,6 +108,8 @@ function runtime(tool: Tool, approval: 'ask' | 'trusted', gateway = false): McpR
     servers: [],
     diagnostics: [],
     selectTools: () => ({ tools: [tool], diagnostics: [], isolatedServerIds: [] }),
+    whitelistVocabulary: () => [],
+    gatewayToolNames: () => [],
     reconcileTools: (tools) => ({ tools, diagnostics: [], isolatedServerIds: [] }),
     approvalForTool: (candidate) => (candidate === tool ? approval : undefined),
     serverIdForTool: (candidate) => (candidate === tool ? 'remote' : undefined),

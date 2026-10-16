@@ -1,4 +1,4 @@
-import type { ToolExtension, ToolFinalizer } from '@topos/core';
+import type { AgentConfig, ToolExtension, ToolFinalizer } from '@topos/core';
 
 import type { McpRuntime, McpRuntimeDiagnostic } from './runtime.js';
 
@@ -16,6 +16,17 @@ export function mcpToolExtension(
 export interface McpToolIntegration {
   readonly toolExtension: ToolExtension;
   readonly toolFinalizer: ToolFinalizer;
+  /**
+   * 把本插件并进一份运行配置：工具贡献、终裁，以及专家白名单那一侧的两项——
+   *
+   *  - `expertWhitelistVocabulary`：按需加载服务器各件工具的内部名。专家配置写的是它们，
+   *    不声明的话白名单校验会判「声明了未注册的工具」；
+   *  - `optionalExpertToolNames`：入口名。出口裁剪只按工具名裁，而白名单里写的是内部名；
+   *    入口交不交、交哪几件已由 `toolExtension` 按白名单定好，这里让交出来的那件过出口。
+   *
+   * 随 `...base` 传给派生运行（子代理、团队成员），它们各自的白名单同样在这里生效。
+   */
+  configure(base: Readonly<Partial<AgentConfig>>): Readonly<Partial<AgentConfig>>;
 }
 
 /**
@@ -37,7 +48,7 @@ export function mcpToolIntegration(
       }
     }
   };
-  const toolExtension: ToolExtension = ({ knownToolNames }) => {
+  const toolExtension: ToolExtension = ({ knownToolNames, expertToolNames }) => {
     /*
      * **每次运行都贡献一次，派生运行也不例外。**
      *
@@ -54,11 +65,14 @@ export function mcpToolIntegration(
      * `assertUniqueToolNames` 当场拦下。诊断那一侧靠 `reported` 去重，不靠这个闩。
      */
     /*
-     * `knownToolNames()` 给的是白名单能点到的名字（含各工具声明的别名），比工具表宽。
-     * 这里只拿它当「已占用」集合查冲突：多出来的别名只会让冲突判定更严——一台服务器的
-     * 工具名撞上别人的别名就隔离——不会让一个真实重名漏过去，所以不另取真名集合。
+     * `knownToolNames()` 给的是专家白名单可以写的名字（含各扩展声明的词表），比工具表宽。
+     * 这里只拿它当「已占用」集合查冲突：多出来的名字只会让冲突判定更严，不会让一个真实
+     * 重名漏过去。本插件自己的词表是按需加载服务器各件工具的内部名（`mcp__<id>__<tool>`），
+     * 而按需加载的服务器在工具表里登记的是入口名（`mcp_<id>`），两者撞不上。
+     *
+     * 白名单交给运行时：按需加载的服务器按它交出整件、收窄后的入口或不交。
      */
-    const selection = runtime.selectTools(knownToolNames());
+    const selection = runtime.selectTools(knownToolNames(), expertToolNames());
     runtime.isolateServers(selection.isolatedServerIds, selection.diagnostics);
     report(selection.diagnostics);
     return selection.tools;
@@ -72,5 +86,17 @@ export function mcpToolIntegration(
     }
     return selection.tools;
   };
-  return Object.freeze({ toolExtension, toolFinalizer });
+  const configure = (base: Readonly<Partial<AgentConfig>>): Readonly<Partial<AgentConfig>> => ({
+    ...base,
+    toolExtensions: [...(base.toolExtensions ?? []), toolExtension],
+    toolFinalizers: [...(base.toolFinalizers ?? []), toolFinalizer],
+    expertWhitelistVocabulary: [
+      ...(base.expertWhitelistVocabulary ?? []),
+      () => runtime.whitelistVocabulary(),
+    ],
+    optionalExpertToolNames: [
+      ...new Set([...(base.optionalExpertToolNames ?? []), ...runtime.gatewayToolNames()]),
+    ],
+  });
+  return Object.freeze({ toolExtension, toolFinalizer, configure });
 }

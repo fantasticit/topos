@@ -30,8 +30,11 @@ import {
   beginRun,
   createAgent,
   createProcessContext,
+  createToolSuite,
+  expertWhitelistNamesOf,
   openSessionContext,
   openWorkspaceContext,
+  resolveExpertConfig,
   type AgentConfig,
   type ConfinedArgv,
   type ModelStreamChunk,
@@ -162,10 +165,10 @@ describe('MCP 派生运行共享', () => {
      * **白名单写的是那件远程工具的名字，拿到的是服务器的入口工具。**
      *
      * 服务器缺省按需加载（design §二 2.3）：工具表里只有 `mcp_shared` 一件，而专家
-     * 配置是可移植数据，里面写的仍是 `mcp__shared__lookup`。两者之间靠入口工具的
-     * `whitelistAliases` 对上——`expertScoped` 那一刀点到别名就放行入口，且只放行
-     * 写到的那几件（入口按命中的别名收窄）。这条用例因此同时守着「派生装配不丢 MCP
-     * 工具」「别名映射真的接进了出口裁剪」与「写一件只给一件」。
+     * 配置是可移植数据，里面写的仍是 `mcp__shared__lookup`。两者之间由插件自己对上：
+     * 它的工具贡献读 `expertToolNames()`（这次运行的白名单），只交出承载写到的那几件
+     * 的入口；入口名经 `optionalExpertToolNames` 过出口裁剪。这条用例因此同时守着
+     * 「派生装配不丢 MCP 工具」「白名单真的递到了派生运行的工具贡献」与「写一件只给一件」。
      */
     const declaredName = 'mcp__shared__lookup';
     const toolName = mcpGatewayToolName('shared');
@@ -177,8 +180,8 @@ describe('MCP 派生运行共享', () => {
       toolNames: [declaredName],
     };
     /*
-     * 走 `toolExtensions` 而不是 `extraTools`——产线两个组合根接的都是这一个
-     * （`run-driver.ts` / `runtime-run-body.ts` 的 `mcpIntegration.toolExtension`）。
+     * 走 `configure` 而不是手拼 `extraTools` / `toolExtensions`——产线的运行附件
+     * （`run.ts`）并进配置的就是这一份：工具贡献、终裁、白名单词表与入口名。
      */
     const integration = mcpToolIntegration(runtime);
     const base = {
@@ -190,10 +193,26 @@ describe('MCP 派生运行共享', () => {
         process.platform === 'win32'
           ? ['C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', '-Command']
           : ['/bin/sh', '-c'],
-      toolExtensions: [integration.toolExtension],
+      ...integration.configure({}),
     } as unknown as AgentConfig;
 
     const run = await runContext();
+    /*
+     * **校验那一侧**：子代理与团队成员解析专家时，未注册校验认的名字表是
+     * `expertWhitelistNamesOf(工具表, 配置)`（`subagent` 的 `runtime.ts`、`team` 的
+     * `member.ts`）。插件声明的词表在里面：写内部名的专家不报「声明了未注册的工具」，
+     * 通配展开成那台服务器的全部内部名；词表外的名字照样报。
+     */
+    const known = expertWhitelistNamesOf(createToolSuite(run, base).tools, base);
+    const declare = (tools: readonly string[]) =>
+      resolveExpertConfig({ name: expert.name, description: expert.description, tools }, known);
+    expect(declare([declaredName]).toolNames).toEqual([declaredName]);
+    expect(declare(['mcp__shared__*']).toolNames).toEqual([
+      'mcp__shared__erase',
+      'mcp__shared__lookup',
+    ]);
+    expect(() => declare(['mcp__shared__missing'])).toThrow(/mcp__shared__missing/u);
+
     const child = childAgentConfig(base, expert as never);
     const member = memberAgentConfig(
       base,
@@ -343,7 +362,7 @@ describe('MCP 收窄入口经真实审批闸门', () => {
         process.platform === 'win32'
           ? ['C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', '-Command']
           : ['/bin/sh', '-c'],
-      toolExtensions: [mcpToolIntegration(runtime).toolExtension],
+      ...mcpToolIntegration(runtime).configure({}),
       boundaryForTools: (tools: readonly Tool[]) => mcpBoundaryGuard(runtime, tools),
       permission: async (request: PermissionRequest) => {
         permissions.push(request);

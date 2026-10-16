@@ -2,15 +2,18 @@
  * 入口工具按专家白名单收窄：白名单写一件远程工具，入口就只承载那一件。
  *
  * 判据落在入口的行为上（名字索引、`describe`、`call`、审批目标、审批边界），不落在
- * 文案上；收窄由 core 的 `instantiateExpertTools` 触发，与组合根出口裁剪走同一个函数。
+ * 文案上。收窄由本插件的工具贡献按 `expertToolNames()`（本次运行的专家白名单）做，
+ * 出口裁剪那一段（入口名经 `optionalExpertToolNames` 过出口）由验收包的
+ * `mcp-derived-runtime-wire` 从 `createAgent` 装起守着。
  */
 import { describe, expect, it } from 'vitest';
 
-import { instantiateExpertTools, type BlobLocator, type Tool, type ToolContext } from '@topos/core';
+import type { BlobLocator, Tool, ToolContext, ToolExtensionContext } from '@topos/core';
 
 import { mcpBoundaryGuard } from '@/boundary';
 import { mcpGatewayToolName } from '@/gateway';
 import { openMcpRuntime, type McpRuntime } from '@/runtime';
+import { mcpToolIntegration } from '@/tool-extension';
 import type { McpServerConfig } from '@/types';
 import { mcpApprovalMatcher } from '@/workspace-approval';
 
@@ -61,8 +64,13 @@ function toolContext(): ToolContext {
   } as unknown as ToolContext;
 }
 
-function pick(runtime: McpRuntime, toolNames: readonly string[]): readonly Tool[] {
-  return instantiateExpertTools({ toolNames }, runtime.tools);
+/** 一次运行里本插件交出的工具：白名单是 `toolNames`（`undefined` 即不裁剪的那一档）。 */
+function pick(runtime: McpRuntime, toolNames: readonly string[] | undefined): readonly Tool[] {
+  const context = {
+    knownToolNames: () => [],
+    expertToolNames: () => toolNames,
+  } as unknown as ToolExtensionContext;
+  return mcpToolIntegration(runtime).toolExtension(context);
 }
 
 function only(tools: readonly Tool[]): Tool {
@@ -81,14 +89,13 @@ function indexOf(tool: Tool): readonly string[] {
 }
 
 describe('入口工具按专家白名单收窄', () => {
-  it('白名单写一件：索引、别名只含它，describe 与 call 别的被拒且不触发远程调用', async () => {
+  it('白名单写一件：索引只含它，describe 与 call 别的被拒且不触发远程调用', async () => {
     const calls: string[] = [];
     const runtime = await runtimeOf(calls);
     const gateway = only(pick(runtime, ['mcp__notes__search']));
 
     expect(gateway.name).toBe(GATEWAY);
     expect(indexOf(gateway)).toEqual(['search']);
-    expect(gateway.whitelistAliases).toEqual(['mcp__notes__search']);
 
     const refusedCall = await gateway.execute({ action: 'call', tool: 'create' }, toolContext());
     const refusedByRealName = await gateway.execute(
@@ -157,9 +164,11 @@ describe('入口工具按专家白名单收窄', () => {
     await runtime.close();
   });
 
-  it('写全部（通配展开后的形状）或写入口真名：拿到原件，三件都在', async () => {
+  it('写全部（通配展开后的形状）、写入口真名或没有白名单：拿到原件，三件都在', async () => {
     const runtime = await runtimeOf([]);
     const [original] = runtime.tools;
+
+    expect(pick(runtime, undefined)).toEqual([original]);
 
     expect(
       pick(
@@ -169,6 +178,20 @@ describe('入口工具按专家白名单收窄', () => {
     ).toEqual([original]);
     expect(pick(runtime, [GATEWAY])).toEqual([original]);
     expect(indexOf(only(pick(runtime, [GATEWAY])))).toEqual([...REMOTE_NAMES]);
+    await runtime.close();
+  });
+
+  it('每次运行各按自己的白名单收窄，互不影响，也不改动原件', async () => {
+    const runtime = await runtimeOf([]);
+    const [original] = runtime.tools;
+
+    const first = only(pick(runtime, ['mcp__notes__create']));
+    const second = only(pick(runtime, ['mcp__notes__remove', 'mcp__notes__search']));
+
+    expect(indexOf(first)).toEqual(['create']);
+    expect(indexOf(second)).toEqual(['search', 'remove']);
+    expect(indexOf(original as Tool)).toEqual([...REMOTE_NAMES]);
+    expect(runtime.tools).toEqual([original]);
     await runtime.close();
   });
 

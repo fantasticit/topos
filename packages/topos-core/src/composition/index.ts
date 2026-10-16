@@ -163,8 +163,14 @@ export { openSessionContext } from './session.js';
 export type { RunConfig, RunContext, RunTelemetry } from './run.js';
 export { beginRun } from './run.js';
 
-export type { ToolExtension, ToolExtensionContext, ToolSuite, ToolSuiteConfig } from './tools.js';
-export { createToolSuite } from './tools.js';
+export type {
+  ExpertWhitelistVocabulary,
+  ToolExtension,
+  ToolExtensionContext,
+  ToolSuite,
+  ToolSuiteConfig,
+} from './tools.js';
+export { createToolSuite, expertWhitelistNamesOf } from './tools.js';
 
 export type { Agent, AgentConfig, AgentRunOptions, ToolFinalizer } from './agent.js';
 export { createAgent } from './agent.js';

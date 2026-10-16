@@ -288,6 +288,7 @@ describe('消息通道 activation 运行时', () => {
       },
       config: { extensions: materialized.extensions, ask: vi.fn() },
       knownToolNames: () => [],
+      expertToolNames: () => undefined,
     } as never);
 
     expect(tools.map((tool) => tool.name)).toEqual(['connector_send']);

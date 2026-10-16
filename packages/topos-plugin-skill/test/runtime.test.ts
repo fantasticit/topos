@@ -91,6 +91,7 @@ describe('技能安装贡献', () => {
       run: fixture.run,
       config: { deploymentMode: 'workspace-write', requiredEnforcement: 'full' },
       knownToolNames: () => [],
+      expertToolNames: () => undefined,
     } satisfies Parameters<typeof extension>[0];
 
     expect(extension(base)).toEqual([]);
@@ -119,6 +120,7 @@ describe('技能安装贡献', () => {
         },
       },
       knownToolNames: () => [],
+      expertToolNames: () => undefined,
     });
 
     const result = await tools[0]?.execute({ source }, {

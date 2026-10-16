@@ -298,6 +298,7 @@ describe('工作项存储的装配顺序', () => {
       run: fixture.run,
       config: attachment.config as AgentConfig,
       knownToolNames: () => [],
+      expertToolNames: () => undefined,
     });
     expect(create?.inputSchema.properties.assignee).toMatchObject({
       enum: ['self', 'job', 'user'],
@@ -325,6 +326,7 @@ describe('工作项存储的装配顺序', () => {
       run: fixture.run,
       config: attachment.config as AgentConfig,
       knownToolNames: () => [],
+      expertToolNames: () => undefined,
     });
     expect(create?.inputSchema.properties.assignee).toMatchObject({ enum: ['self', 'user'] });
     expect(create?.inputSchema.properties).not.toHaveProperty('command');

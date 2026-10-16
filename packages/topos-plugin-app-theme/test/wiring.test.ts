@@ -42,6 +42,7 @@ function toolsOf(options: {
         : {}),
     },
     knownToolNames: () => [],
+    expertToolNames: () => undefined,
   } as unknown as ToolExtensionContext;
   return appThemeToolExtension()(context);
 }

@@ -158,7 +158,7 @@ async function permissionsOf(
       process.platform === 'win32'
         ? ['C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', '-Command']
         : ['/bin/sh', '-c'],
-    toolExtensions: [mcpToolIntegration(runtime).toolExtension],
+    ...mcpToolIntegration(runtime).configure({}),
     boundaryForTools: (tools: readonly Tool[]) => mcpBoundaryGuard(runtime, tools),
     approvalPolicy: { load: async () => ({ mode, modeSource: 'user-default', rules: [] }) },
     permission: async (request: PermissionRequest) => {

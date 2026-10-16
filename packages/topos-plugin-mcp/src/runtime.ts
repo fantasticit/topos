@@ -2,7 +2,13 @@ import type { Tool, ToolInputSchema, ToolResult } from '@topos/core';
 import type { Tool as RemoteTool } from '@modelcontextprotocol/client';
 
 import { mcpToolLoadingOf } from './config.js';
-import { mcpGatewayTool, mcpGatewayToolName } from './gateway.js';
+import {
+  mcpGatewayScope,
+  mcpGatewayTool,
+  mcpGatewayToolName,
+  narrowedMcpGateway,
+  type McpGatewayOptions,
+} from './gateway.js';
 import { createMcpRedactor, type McpRedactor } from './redaction.js';
 import { McpResultLimitError, McpResultSafetyError, mcpToolResult, stableJson } from './result.js';
 import {
@@ -38,7 +44,19 @@ export interface McpRuntime {
   readonly tools: readonly Tool[];
   readonly servers: readonly McpRuntimeServer[];
   readonly diagnostics: readonly McpRuntimeDiagnostic[];
-  selectTools(reservedToolNames: readonly string[]): McpToolSelection;
+  /**
+   * 本次装配交出的工具。`expertToolNames` 是本次运行的专家白名单（没有即 `undefined`）：
+   * 按需加载的服务器按它交出整件、收窄后的入口或不交（`mcpGatewayScope`）；冲突判定与
+   * 白名单无关，照整台服务器算。
+   */
+  selectTools(
+    reservedToolNames: readonly string[],
+    expertToolNames?: readonly string[] | undefined,
+  ): McpToolSelection;
+  /** 按需加载的服务器上各件工具的内部名：专家白名单可以写它们，但它们不进工具表。 */
+  whitelistVocabulary(): readonly string[];
+  /** 按需加载的服务器的入口名。 */
+  gatewayToolNames(): readonly string[];
   reconcileTools(tools: readonly Tool[]): McpToolSelection;
   approvalForTool(tool: Tool): McpToolApproval | undefined;
   serverIdForTool(tool: Tool): string | undefined;
@@ -75,6 +93,16 @@ interface RegisteredServer {
   readonly connected: Connected;
   readonly view: McpRuntimeServer;
   readonly tools: readonly Tool[];
+  /** 按需加载时：入口的造法与各件工具的内部名，收窄时照它重造一件。 */
+  readonly gateway?: DeferredGateway | undefined;
+}
+
+interface DeferredGateway {
+  readonly name: string;
+  readonly options: McpGatewayOptions;
+  readonly memberNames: readonly string[];
+  /** 收窄出来的入口；隔离整台服务器时与原件一起注销归属。 */
+  readonly narrowed: Tool[];
 }
 
 interface ToolOwnership {
@@ -139,8 +167,20 @@ export async function openMcpRuntime(
     get diagnostics(): readonly McpRuntimeDiagnostic[] {
       return Object.freeze([...diagnostics]);
     },
-    selectTools: (reservedToolNames: readonly string[]) => selectionOf(active(), reservedToolNames),
-    reconcileTools: (tools: readonly Tool[]) => reconciliationOf(active(), tools),
+    selectTools: (
+      reservedToolNames: readonly string[],
+      expertToolNames?: readonly string[] | undefined,
+    ) =>
+      selectionOf(active(), reservedToolNames, (item) =>
+        scopedTools(item, expertToolNames, ownership),
+      ),
+    whitelistVocabulary: () =>
+      Object.freeze(active().flatMap((item) => item.gateway?.memberNames ?? [])),
+    gatewayToolNames: () =>
+      Object.freeze(
+        active().flatMap((item) => (item.gateway === undefined ? [] : [item.gateway.name])),
+      ),
+    reconcileTools: (tools: readonly Tool[]) => reconciliationOf(active(), tools, ownership),
     approvalForTool: (tool: Tool) => ownership.approvals.get(tool),
     serverIdForTool: (tool: Tool) => ownership.serverIds.get(tool),
     accessAddressForTool: (tool: Tool) => ownership.accessAddresses.get(tool),
@@ -156,7 +196,9 @@ export async function openMcpRuntime(
           continue;
         }
         isolated.add(id);
-        item.tools.forEach((tool) => forgetOwnership(ownership, tool));
+        [...item.tools, ...(item.gateway?.narrowed ?? [])].forEach((tool) =>
+          forgetOwnership(ownership, tool),
+        );
         beginClose(item);
       }
     },
@@ -204,28 +246,57 @@ function registerOne(
   const inner = attempt.remoteTools.map((remote, index) =>
     toolOf(attempt, remote, exposed[index] as string, signal),
   );
-  const tools = deferred ? [gatewayOf(attempt, inner, ownership)] : inner;
+  const gateway = deferred ? deferredGatewayOf(attempt, inner) : undefined;
+  const tools = gateway === undefined ? inner : [mcpGatewayTool(gateway.options)];
   tools.forEach((tool) => rememberOwnership(ownership, tool, attempt.server));
   if (deferred) {
     tools.forEach((tool) => ownership.gateways.add(tool));
   }
-  return { connected: attempt, view: serverViewOf(attempt), tools };
+  return { connected: attempt, view: serverViewOf(attempt), tools, gateway };
 }
 
-function gatewayOf(attempt: Connected, inner: readonly Tool[], ownership: ToolOwnership): Tool {
-  return mcpGatewayTool({
-    server: attempt.server,
-    redactor: attempt.redactor,
-    members: inner.map((tool, index) => ({
-      displayName: attempt.redactor.text((attempt.remoteTools[index] as RemoteTool).name),
-      tool,
-    })),
-    // 按专家白名单收窄出来的入口与原件同属这台服务器：审批边界按对象查归属。
-    onNarrowed: (gateway) => {
-      rememberOwnership(ownership, gateway, attempt.server);
-      ownership.gateways.add(gateway);
+function deferredGatewayOf(attempt: Connected, inner: readonly Tool[]): DeferredGateway {
+  return {
+    name: mcpGatewayToolName(attempt.server.id),
+    options: {
+      server: attempt.server,
+      redactor: attempt.redactor,
+      members: inner.map((tool, index) => ({
+        displayName: attempt.redactor.text((attempt.remoteTools[index] as RemoteTool).name),
+        tool,
+      })),
     },
-  });
+    memberNames: inner.map((tool) => tool.name),
+    narrowed: [],
+  };
+}
+
+/**
+ * 一台服务器在这次运行里交出的工具。eager 原样交出（各件就是工具表里的名字，出口裁剪
+ * 按名字裁）；按需加载按白名单交出整件、收窄后的入口或不交。收窄出来的是新对象，而审批
+ * 边界按对象查归属（审批档位、服务器、是不是入口），所以当场登记。
+ */
+function scopedTools(
+  item: RegisteredServer,
+  expertToolNames: readonly string[] | undefined,
+  ownership: ToolOwnership,
+): readonly Tool[] {
+  const gateway = item.gateway;
+  if (gateway === undefined) {
+    return item.tools;
+  }
+  const scope = mcpGatewayScope(gateway.name, gateway.memberNames, expertToolNames);
+  if (scope === 'whole') {
+    return item.tools;
+  }
+  if (scope === 'none') {
+    return [];
+  }
+  const narrowed = narrowedMcpGateway(gateway.options, scope);
+  rememberOwnership(ownership, narrowed, item.connected.server);
+  ownership.gateways.add(narrowed);
+  gateway.narrowed.push(narrowed);
+  return [narrowed];
 }
 
 function toolOwnership(): ToolOwnership {
@@ -253,22 +324,24 @@ function forgetOwnership(ownership: ToolOwnership, tool: Tool): void {
 function reconciliationOf(
   servers: readonly RegisteredServer[],
   tools: readonly Tool[],
+  ownership: ToolOwnership,
 ): McpToolSelection {
-  const present = new Set(tools);
   const isolatedServerIds: string[] = [];
   const diagnostics: McpRuntimeDiagnostic[] = [];
   const rejected = new Set<Tool>();
   for (const server of servers) {
-    const collision = server.tools.find(
-      (remote) =>
-        present.has(remote) &&
-        tools.some((candidate) => candidate !== remote && candidate.name === remote.name),
+    // 按归属认这台服务器的工具：收窄出来的入口不是 `server.tools` 里那个对象。
+    const owned = tools.filter(
+      (tool) => ownership.serverIds.get(tool) === server.connected.server.id,
+    );
+    const collision = owned.find((remote) =>
+      tools.some((candidate) => candidate !== remote && candidate.name === remote.name),
     );
     if (collision === undefined) {
       continue;
     }
     isolatedServerIds.push(server.connected.server.id);
-    server.tools.forEach((tool) => rejected.add(tool));
+    owned.forEach((tool) => rejected.add(tool));
     diagnostics.push({
       serverId: server.connected.server.id,
       phase: 'collision',
@@ -285,6 +358,7 @@ function reconciliationOf(
 function selectionOf(
   servers: readonly RegisteredServer[],
   reservedToolNames: readonly string[],
+  scoped: (server: RegisteredServer) => readonly Tool[],
 ): McpToolSelection {
   const occupied = new Set(reservedToolNames);
   const selected: Tool[] = [];
@@ -305,10 +379,8 @@ function selectionOf(
       });
       continue;
     }
-    for (const tool of server.tools) {
-      selected.push(tool);
-      occupied.add(tool.name);
-    }
+    server.tools.forEach((tool) => occupied.add(tool.name));
+    selected.push(...scoped(server));
   }
   return Object.freeze({
     tools: Object.freeze(selected),
