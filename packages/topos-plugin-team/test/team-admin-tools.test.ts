@@ -296,6 +296,17 @@ describe('team_create：把一份阵容落成 TEAM.md', () => {
     expect(tools.selected).toEqual([]);
   });
 
+  it('同名的团队已经登记时拒绝，且原来那份一个字节都没变', async () => {
+    const tools = await makeTools();
+    await createOne(tools);
+    const before = await tools.source.load('brief');
+
+    const again = await createOne(tools, { leader: 'researcher', charter: '换掉团章。' });
+
+    expect(again.ok).toBe(false);
+    expect(await tools.source.load('brief')).toEqual(before);
+  });
+
   it('来源不支持写入时如实说，而不是假装建好了', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'topos-team-admin-ro-'));
     roots.push(root);

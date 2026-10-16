@@ -160,20 +160,24 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 - **独立评审留下的后续项**（2026-10-15）：各包的内部词词表是同一张表的多份拷贝且内容不完全一致
   （唯一事实源 `tools/eslint-plugin-topos/internal-jargon-patterns.cjs` 只被矩阵用例引用），应加一条
   「各包词表 ⊆ 事实源」的一致性用例；`guard.ts` 的 `READ_ONLY_ADVICE` 与 41 节、`store/spill.ts` 的
-  `TRUNCATION_MARKER` 与 `spillNoteOf` 仍各说一遍；子运行压掉 `plugin.topos_plugin_subagent` 后配置
-  口袋里仍留着 `SUBAGENT_CONFIG_KEY`（白名单含 `subagent_*` 的专家会有工具无说明）；
-  「只读运行下 `artifact_publish` 成功」没有用例钉；`team-dispatch-prompt.test.ts` 仍有几处文案断言。
-- **团长派出的子代理子运行会继承团队标志与团队配置键**（`child.ts` 的 `...base` 带着
-  `teamLeader` 与 `TEAM_CONFIG_KEY`），于是 68 节会渲染给一个不是团长的子运行。子代理包不能
-  依赖团队包（依赖方向是 team → subagent），要修得在团队侧把派生运行的标志压掉，或在 core
-  给派生运行一个「只保留自己声明的标志」的口子。装配矩阵没建模这一格。
+  `TRUNCATION_MARKER` 与 `spillNoteOf` 仍各说一遍；~~子运行压掉 `plugin.topos_plugin_subagent` 后配置
+  口袋里仍留着 `SUBAGENT_CONFIG_KEY`~~（已修：子代理面按深度与白名单同一个判断留或删，标志与键
+  同进同出，见 `topos-derived-run-projection`）；
+  「只读运行下 `artifact_publish` 成功」没有用例钉；~~`team-dispatch-prompt.test.ts` 仍有几处文案断言~~
+  （已改：派发规程与「不再判断要不要组队」改成节的进出与标识断言；剩一条否定式
+  `not.toContain('没有等成员的入口')` 守的是一句已删掉的错话，保留）。
+- ~~**团长派出的子代理子运行会继承团队标志与团队配置键**~~（已修：core 给派生运行一个领域无关的
+  投影口 `projectDerivedRunConfig`，团队在运行附件里挂投影器把自己的两个配置键与四枚角色标志从
+  非成员的派生运行上摘掉；装配矩阵的子代理角色按父运行单人 / 团长建模。裁决见
+  `openspec/changes/topos-derived-run-projection`）。
 - **装配矩阵是静态建模**：`child.ts` / `member.ts` 的标志覆盖规则抄在用例里，改了那两处
   代码要同步改矩阵；真装配版（每格一套会话状态 + 各插件 dist）没做。
 - **成员的工作项节只在白名单覆盖整套 `work_*` 时渲染**：节的粒度是插件级，部分白名单
   下节里仍会点到成员没有的工具，所以宁可不渲染；部分白名单的成员只靠工具描述。
 
 - **顺带发现、本轮不修的代码缺口**（各自另起 change）：`automation_update` 传
-  `workspaceId: null` 可清空必填项；`team_create` 不查重直接覆写；流程 `[专家]` 步骤没有
+  `workspaceId: null` 可清空必填项；~~`team_create` 不查重直接覆写~~（已修：重名拒绝，64 节合并为
+  「同名的专家与团队都不许覆盖」）；流程 `[专家]` 步骤没有
   执行体；需审批项可从 `pending` 直达 `done`；`approvalNeededFor` 零调用者。
 - **PPTX → PNG 渲染工具没做**：`office-preview.ts` 的转换器在产线上无人传入 `convert`，
   LibreOffice 的探测与分发是前提。

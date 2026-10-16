@@ -138,6 +138,7 @@ function makeRegistry(
   overrides: {
     readonly lifecycleId?: string;
     readonly maxDepth?: number;
+    readonly baseDepth?: number;
     readonly authorities?: readonly ('parent' | 'user')[];
     readonly interruptGraceMs?: number;
   } = {},
@@ -148,6 +149,7 @@ function makeRegistry(
     launch,
     lifecycleId: overrides.lifecycleId ?? 'life-1',
     ...(overrides.maxDepth === undefined ? {} : { maxDepth: overrides.maxDepth }),
+    ...(overrides.baseDepth === undefined ? {} : { baseDepth: overrides.baseDepth }),
     ...(overrides.authorities === undefined ? {} : { authorities: overrides.authorities }),
     ...(overrides.interruptGraceMs === undefined
       ? {}
@@ -299,6 +301,19 @@ describe('深度上限', () => {
 
     expect(running.depth).toBe(1);
     expect(await harness.registry.depthOf('s1')).toBe(1);
+  });
+
+  it('派生会话里的账本从本运行自己的深度起数：已在第 1 层的运行只能再派一层', async () => {
+    const root = await makeRoot();
+    const harness = makeRegistry(openStore(root), controllable().launch, { baseDepth: 1 });
+
+    const first = await harness.registry.start(spec('s1'));
+
+    expect(first.depth).toBe(2);
+    expect(await harness.registry.depthOf('s1')).toBe(2);
+    expect(await codeOf(harness.registry.start(spec('s2', { parentId: 's1' })))).toBe(
+      'depth-exceeded',
+    );
   });
 
   it('上限可调；调到 1 时孙代理就起不来', async () => {

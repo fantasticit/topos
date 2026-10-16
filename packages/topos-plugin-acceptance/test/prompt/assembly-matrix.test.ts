@@ -44,8 +44,11 @@
  *  - 成员：`teamMember`；剔 `subagent_*` 与管理面三件套，`plugin.<subagent>` 覆盖为假；
  *    `plugin.<work>` 只在专家白名单含 `work_*` 时为真——两种都跑（不含时工作项工具也不在表上）；
  *    `subagentAsk` 随 `...base` 继承，两种取值都跑。
- *  - 子代理：删掉工作项键、不再派子代理，`plugin.<work>` / `plugin.<subagent>` / `subagentAsk`
- *    覆盖为假；团队标志按「父运行是单人」建模为假。
+ *  - 子代理：删掉工作项键，`plugin.<work>` 覆盖为假；父运行分单人与团长两种。子代理面按
+ *    `child.ts` 的 `nestedSubagentConfig` 留或删——深度允许且白名单含全部 `subagent_*` 时
+ *    工具与 `plugin.<subagent>` 都在、`subagentAsk` 两种取值都跑，否则两者都不在；两种都跑。
+ *    团队那一份由团队插件挂的派生运行投影器（`derived-run.ts`）摘掉：四枚角色标志全假，
+ *    黑板与管理面工具都不在表上——父为团长时那一格就是被修的那个洞。
  *
  * ## 变量提供方
  *
@@ -167,12 +170,17 @@ interface BundledPlugin {
 }
 
 type Role = 'solo' | 'leader' | 'member' | 'child';
+type ParentRole = 'solo' | 'leader';
 
 interface Cell {
   readonly present: ReadonlySet<string>;
   readonly role: Role;
   /** 仅成员有意义：专家白名单里有没有 `work_*`（`member.ts` 据此决定工作项标志与工具）。 */
   readonly memberWork: boolean;
+  /** 仅子代理有意义：派出它的父运行是单人还是团长。 */
+  readonly parent: ParentRole;
+  /** 仅子代理有意义：它还能不能再派一层（深度允许且白名单含全部 `subagent_*`）。 */
+  readonly childNested: boolean;
   readonly readOnly: boolean;
   readonly dynamic: boolean;
 }
@@ -326,15 +334,38 @@ class MatrixBuilder {
         ...(present.has(SUBAGENT_PLUGIN_ID) ? (['child'] as const) : []),
       ];
       for (const role of roles) {
-        for (const memberWork of role === 'member' ? [true, false] : [false]) {
+        for (const variant of this.variantsOf(role, present)) {
           for (const readOnly of [false, true]) {
             for (const dynamic of [true, false]) {
-              yield { present, role, memberWork, readOnly, dynamic };
+              yield { present, role, ...variant, readOnly, dynamic };
             }
           }
         }
       }
     }
+  }
+
+  /** 角色内部的变体轴：成员按白名单含不含 `work_*`，子代理按父运行与能否再派一层。 */
+  private variantsOf(
+    role: Role,
+    present: ReadonlySet<string>,
+  ): readonly Pick<Cell, 'memberWork' | 'parent' | 'childNested'>[] {
+    if (role === 'member') {
+      return [true, false].map((memberWork) => ({
+        memberWork,
+        parent: 'solo',
+        childNested: false,
+      }));
+    }
+    if (role !== 'child') {
+      return [{ memberWork: false, parent: 'solo', childNested: false }];
+    }
+    const parents: readonly ParentRole[] = present.has(TEAM_PLUGIN_ID)
+      ? ['solo', 'leader']
+      : ['solo'];
+    return parents.flatMap((parent) =>
+      [true, false].map((childNested) => ({ memberWork: false, parent, childNested })),
+    );
   }
 
   /** 派生运行（成员 / 子代理）在 `...base` 之上覆盖的那几枚标志。 */
@@ -350,8 +381,10 @@ class MatrixBuilder {
     if (cell.role === 'child') {
       return {
         [WORK_CATALOG_PROMPT_FLAG]: false,
-        [subagentFlag]: false,
-        [SUBAGENT_ASK_PROMPT_FLAG]: false,
+        [subagentFlag]: cell.childNested,
+        [SUBAGENT_ASK_PROMPT_FLAG]: cell.childNested && cell.dynamic,
+        // 团队插件的派生运行投影器：四枚角色标志一律摘成假。
+        ...Object.fromEntries(TEAM_ROLE_FLAGS.map((flag) => [flag, false])),
       };
     }
     return {};
@@ -366,11 +399,13 @@ class MatrixBuilder {
       }
     }
     const team = cell.present.has(TEAM_PLUGIN_ID);
-    flags[TEAM_PROMPT_FLAG] = team && cell.role === 'leader';
-    flags[TEAM_MEMBER_PROMPT_FLAG] = team && cell.role === 'member';
-    flags[TEAM_ADMIN_PROMPT_FLAG] = team && cell.role === 'solo';
+    // 子代理先按父运行的角色继承（`...base`），再由派生覆盖与投影收窄。
+    const role = cell.role === 'child' ? cell.parent : cell.role;
+    flags[TEAM_PROMPT_FLAG] = team && role === 'leader';
+    flags[TEAM_MEMBER_PROMPT_FLAG] = team && role === 'member';
+    flags[TEAM_ADMIN_PROMPT_FLAG] = team && role === 'solo';
     flags[TEAM_SUBAGENT_PROMPT_FLAG] =
-      team && cell.role === 'leader' && cell.present.has(SUBAGENT_PLUGIN_ID);
+      team && role === 'leader' && cell.present.has(SUBAGENT_PLUGIN_ID);
     return { ...flags, ...this.derivedRunOverrides(cell) };
   }
 
@@ -413,7 +448,11 @@ class MatrixBuilder {
     }
     if (cell.role === 'child') {
       drop(WORK_TOOLS);
-      drop(SUBAGENT_TOOLS);
+      if (!cell.childNested) {
+        drop(SUBAGENT_TOOLS);
+      }
+      // 团队键被投影器摘掉：黑板与管理面一件都不装。
+      drop(this.pluginById.get(TEAM_PLUGIN_ID)?.tools ?? []);
     }
     return table;
   }
@@ -450,10 +489,19 @@ class MatrixBuilder {
   }
 }
 
+function roleLabelOf(cell: Cell): string {
+  if (cell.role === 'member') {
+    return `member(${cell.memberWork ? '含' : '不含'} work_*)`;
+  }
+  if (cell.role === 'child') {
+    return `child(父 ${cell.parent}，${cell.childNested ? '可' : '不可'}再派)`;
+  }
+  return cell.role;
+}
+
 function describeCell(cell: Cell): string {
   const present = [...cell.present].map((id) => id.replace(/^@topos\/plugin-/u, '')).sort();
-  const role =
-    cell.role === 'member' ? `member(${cell.memberWork ? '含' : '不含'} work_*)` : cell.role;
+  const role = roleLabelOf(cell);
   return `[${present.join(',') || '无插件'} | ${role} | ${cell.readOnly ? '只读' : '可写'} | 动态标志${cell.dynamic ? '真' : '假'}]`;
 }
 
