@@ -5,7 +5,7 @@ import type { PluginControlContext } from '@topos/plugin-node-api';
 import { memoryControl } from '@/node/control.js';
 import { createNodeMemoryPersistence } from '@/node/persistence.js';
 
-import { makeAgentFixture, type AgentFixture } from '../support/agent.js';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 
@@ -50,7 +50,7 @@ async function expectControlError(
 
 describe('记忆插件控制面', () => {
   it('设置缺省关闭，且只在当前 home 的 owner 文档中往返', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const context = contextOf(fixture);
 
     await expect(call(context, 'memory.settings.get', {})).resolves.toEqual({
@@ -70,7 +70,7 @@ describe('记忆插件控制面', () => {
       call(context, 'memory.settings.update', { proposalFormation: false }),
     ).resolves.toEqual({ proposalFormation: false });
 
-    const isolated = await makeAgentFixture();
+    const isolated = await makeAgentFixture({ attempts: [] });
     try {
       await expect(call(contextOf(isolated), 'memory.settings.get', {})).resolves.toEqual({
         proposalFormation: false,
@@ -81,7 +81,7 @@ describe('记忆插件控制面', () => {
   });
 
   it('设置文档坏值 fail closed，更新参数也必须是布尔值', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const context = contextOf(fixture);
     await fixture.runtime.docs.write(
       'plugin-settings/memory.json',
@@ -101,7 +101,7 @@ describe('记忆插件控制面', () => {
   });
 
   it('更新私有设置不会读改写平台配置', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const context = contextOf(fixture);
     const platformConfig = JSON.stringify({ preserved: { value: 7 } });
     await fixture.runtime.docs.write('config.json', platformConfig);
@@ -115,7 +115,7 @@ describe('记忆插件控制面', () => {
   });
 
   it('在用户与工作区 scope 完成 CRUD、检索和历史，并保留修订 CAS 错误', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const context = contextOf(fixture);
     const created = (await call(context, 'memory.create', {
       scope: 'workspace',
@@ -178,7 +178,7 @@ describe('记忆插件控制面', () => {
   });
 
   it('隔离损坏记录与候选，并让候选只在接受后修改正式记忆', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const context = contextOf(fixture);
     const persistence = createNodeMemoryPersistence(fixture.run);
     await persistence.repository.create({
@@ -247,7 +247,7 @@ describe('记忆插件控制面', () => {
   });
 
   it('在接触仓储前拒绝无效参数，并为未知方法返回稳定控制错误', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const context = contextOf(fixture);
     const created = (await call(context, 'memory.create', {
       scope: 'workspace',
@@ -287,7 +287,7 @@ describe('记忆插件控制面', () => {
   });
 
   it('缺少运行时、用户或工作区能力时 fail closed，且不吞掉平台异常', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const complete = contextOf(fixture);
     await expectControlError(
       call({ home: fixture.runtime.home }, 'memory.list', { scope: 'user' }),
@@ -402,7 +402,7 @@ describe('记忆插件控制面', () => {
   });
 
   it('对不存在的记录和候选返回可区分结果，并按状态筛选审核结果', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const context = contextOf(fixture);
     await expectControlError(
       call(context, 'memory.update', {
@@ -469,7 +469,7 @@ describe('记忆插件控制面', () => {
   });
 
   it('检索保留损坏项诊断、limit 和用户更新的 recall/tags', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const context = contextOf(fixture);
     const first = (await call(context, 'memory.create', {
       scope: 'workspace',

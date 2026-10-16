@@ -18,7 +18,7 @@ import { memoryProposalWorkExecutorProvider } from '@/proposal-work-provider.js'
 import { MEMORY_CONFIG_KEY, type MemoryConfig } from '@/runtime.js';
 import { MEMORY_SETTINGS_KEY, writeMemorySettings } from '@/settings.js';
 
-import { dropHome, makeHome } from './support/composition.js';
+import { dropHome, makeHome } from '@topos/core/testing';
 
 const homes: string[] = [];
 

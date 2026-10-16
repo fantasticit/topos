@@ -59,7 +59,7 @@ import {
   type MemoryScope,
 } from '@/index';
 
-import { makeAgentFixture, userInput, type AgentFixture } from './support/agent';
+import { makeAgentFixture, userInput, type AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 /** 夹具之外自己开的作用域（第二个工作区、重开的会话），倒序拆。 */
@@ -192,7 +192,7 @@ async function projectedOf(target: AgentFixture): Promise<string> {
 
 describe('集成：写入 → 检索 → 注入 一条链', () => {
   it('用户维护的长期记忆通过现有更新工具进入候选箱，正式记录保持不变', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const agent = fixture.agent(agentConfig());
     const repository = createMemoryRepositoryFor(fixture.run);
     await repository.create({
@@ -235,7 +235,7 @@ describe('集成：写入 → 检索 → 注入 一条链', () => {
   });
 
   it('经 memory_write 写下的工作区级记忆，逐字出现在投影出来的模型历史里', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const transport = recordingTransport();
     const agent = fixture.agent(agentConfig({ transport }));
 
@@ -263,7 +263,7 @@ describe('集成：写入 → 检索 → 注入 一条链', () => {
    * 工具面与每步注入共用同一份存储，两份存储的话删完照样会被注入。
    */
   it('删掉一条自己写的记忆之后，它不再被注入模型历史', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const transport = recordingTransport();
     const agent = fixture.agent(agentConfig({ transport }));
     await writeMemory(agent, { text: WORKSPACE_TEXT });
@@ -288,7 +288,7 @@ describe('集成：写入 → 检索 → 注入 一条链', () => {
   });
 
   it('两半都不给即整块不装：既没有工具面，也没有注入', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const agent = fixture.agent(agentConfig({ extensions: {}, toolExtensions: [] }));
 
     await agent.start({ input: userInput(QUERY) });
@@ -300,7 +300,7 @@ describe('集成：写入 → 检索 → 注入 一条链', () => {
 
 describe('集成：每轮上下文快照以日志为唯一真相', () => {
   it('同一运行对象重复启动不会把同一轮误判成两个轮次', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const agent = fixture.agent(agentConfig());
     await writeMemory(agent, { text: WORKSPACE_TEXT });
 
@@ -312,7 +312,7 @@ describe('集成：每轮上下文快照以日志为唯一真相', () => {
   });
 
   it('重新打开同一会话后会写新轮快照，旧快照由同名槽替换', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const first = fixture.agent(agentConfig());
     await writeMemory(first, { text: WORKSPACE_TEXT });
     await first.start({ input: userInput(QUERY) });
@@ -346,7 +346,7 @@ describe('集成：会话级记忆是一份真相', () => {
    * 不许自己 new 两个 store 来模拟。
    */
   it('经工具面写下的会话级记忆，经每步注入那条路读得到', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const transport = recordingTransport();
     const agent = fixture.agent(agentConfig({ transport }));
 
@@ -361,7 +361,7 @@ describe('集成：会话级记忆是一份真相', () => {
 
 describe('集成：跨工作区不串', () => {
   it('另一个工作区的工作区级记忆进不来，而用户级记忆照常跨工作区进来', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const home = fixture;
     const writer = home.agent(agentConfig());
     // 两条都写在工作区 w1 里：一条工作区级（有边界），一条用户级（跨工作区）。

@@ -15,7 +15,7 @@ import { MEMORY_CONTEXT_EVENT } from '@/events';
 import { attachMemoryContext } from '@/runtime';
 import type { MemoryRecord, MemoryRepository } from '@/types';
 
-import { dropHome, makeHome } from './support/composition';
+import { dropHome, makeHome } from '@topos/core/testing';
 
 const DIGEST = 'topos-test.memory-context-digest';
 const homes: string[] = [];

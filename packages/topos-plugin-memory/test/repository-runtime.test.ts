@@ -9,7 +9,7 @@ import {
 
 import { createMemoryRepositoryFor } from '@/runtime';
 
-import { dropHome, makeHome } from './support/composition';
+import { dropHome, makeHome } from '@topos/core/testing';
 
 const homes: string[] = [];
 
