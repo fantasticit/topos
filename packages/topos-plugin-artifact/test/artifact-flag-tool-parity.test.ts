@@ -43,12 +43,12 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createToolSuite } from '@core/composition/index';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
+import { createToolSuite } from '@topos/core';
 import type { Tool } from '@topos/core';
 
 import { ARTIFACT_PROMPT_FLAG, artifactPromptFlags } from '@/runtime';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 import { wiring } from './support/wiring';
 
 const BASE = { deploymentMode: 'workspace-write', requiredEnforcement: 'full' } as const;

@@ -12,18 +12,27 @@
  *  2. 已清理的墓碑不算数：内容已经没了，重新发布是对的；
  *  3. **显式声明 `supersedes` 时照发不误**：那是一次显式的版本决定，不是重复。
  */
+import fs from 'node:fs';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEFAULT_OUTPUT_DIRNAME, type ArtifactRecord } from '@/artifact';
 import { createArtifactLibrary, type ArtifactLibrary } from '@/library';
-import { createLocalEventStore } from '@core/store/index';
-import { dispatchToolCalls } from '@core/loop/pipeline';
+import {
+  createLocalEventStore,
+  makeAgentFixture,
+  textStep,
+  toolStep,
+  userInput,
+  type AgentFixture,
+} from '@topos/core/testing';
+import { artifactLibraryFor } from '@/runtime';
 import { createArtifactPublishTool } from '@/tools';
 import type { Tool, ToolContext } from '@topos/core';
 
 import { makeFixture, type Fixture } from './support/tools';
+import { wiring } from './support/wiring';
 
 const ORIGIN = { sessionId: 'sess-1', runId: 'run-1' };
 
@@ -59,6 +68,55 @@ function makeHarness(name: string): Harness {
     library,
     ctx: base.ctx,
     publish: createArtifactPublishTool({ library, origin: ORIGIN, dir: DEFAULT_OUTPUT_DIRNAME }),
+  };
+}
+
+let agentFixture: AgentFixture | undefined;
+
+afterEach(async () => {
+  await agentFixture?.cleanup();
+  agentFixture = undefined;
+});
+
+/**
+ * 经**真实 agent 循环**把几次 `artifact_publish` 放进同一步并发调度：
+ * 走的是产线的调度器，而不是用例手里一个绕过调度的直接调用。
+ */
+async function publishTogether(
+  label: string,
+  inputs: readonly { readonly name: string; readonly contents: string }[],
+) {
+  agentFixture = await makeAgentFixture({
+    attempts: [
+      toolStep(
+        inputs.map((input, index) => ({
+          callId: `${label}-${String(index)}`,
+          name: 'artifact_publish',
+          input,
+        })),
+      ),
+      textStep('完成'),
+    ],
+  });
+  const fx = agentFixture;
+  await fx.agent({ ...wiring() }).start({ input: userInput('发布') });
+  const records = await fx.records();
+  const results = inputs.map((_, index) => {
+    const found = records.find(
+      (record) => record.type === 'tool.result' && record.callId === `${label}-${String(index)}`,
+    );
+    if (found?.type !== 'tool.result') {
+      throw new Error(`缺少 ${label}-${String(index)} 的工具结果`);
+    }
+    return found;
+  });
+  return {
+    results,
+    disk: (relative: string) => fs.readFileSync(path.join(fx.workspaceRoot, relative), 'utf8'),
+    entries: await artifactLibraryFor(fx.workspace).search({
+      includeHistory: true,
+      includeCleaned: true,
+    }),
   };
 }
 
@@ -119,56 +177,26 @@ describe('artifact_publish 发之前先搜', () => {
   });
 
   it('产线并发调度同名不同内容时只允许第一份落盘和入库', async () => {
-    harness = makeHarness('publish-concurrent-name');
+    const run = await publishTogether('publish-concurrent-name', [
+      { name: 'report.md', contents: '第一段' },
+      { name: 'report.md', contents: '第二段' },
+    ]);
 
-    const outcomes = await dispatchToolCalls(
-      [
-        {
-          callId: 'first',
-          name: 'artifact_publish',
-          input: { name: 'report.md', contents: '第一段' },
-        },
-        {
-          callId: 'second',
-          name: 'artifact_publish',
-          input: { name: 'report.md', contents: '第二段' },
-        },
-      ],
-      { runId: ORIGIN.runId, tools: [harness.publish], context: harness.ctx },
-    );
-
-    expect(outcomes.map((one) => one.result.ok)).toEqual([true, false]);
-    expect(outcomes[1]?.result.output).toContain('本次没有覆盖磁盘');
-    expect(harness.base.disk(`${DEFAULT_OUTPUT_DIRNAME}/report.md`)).toBe('第一段');
-    expect(
-      await harness.library.search({ includeHistory: true, includeCleaned: true }),
-    ).toHaveLength(1);
+    expect(run.results.map((one) => !one.isError)).toEqual([true, false]);
+    expect(run.results[1]?.output).toContain('本次没有覆盖磁盘');
+    expect(run.disk(`${DEFAULT_OUTPUT_DIRNAME}/report.md`)).toBe('第一段');
+    expect(run.entries).toHaveLength(1);
   });
 
   it('产线并发调度的名称别名归一到同一落点时也不能绕过保护', async () => {
-    harness = makeHarness('publish-concurrent-alias');
+    const run = await publishTogether('publish-concurrent-alias', [
+      { name: 'reports\\report.md', contents: '第一段' },
+      { name: 'reports/report.md', contents: '第二段' },
+    ]);
 
-    const outcomes = await dispatchToolCalls(
-      [
-        {
-          callId: 'backslash',
-          name: 'artifact_publish',
-          input: { name: 'reports\\report.md', contents: '第一段' },
-        },
-        {
-          callId: 'slash',
-          name: 'artifact_publish',
-          input: { name: 'reports/report.md', contents: '第二段' },
-        },
-      ],
-      { runId: ORIGIN.runId, tools: [harness.publish], context: harness.ctx },
-    );
-
-    expect(outcomes.map((one) => one.result.ok)).toEqual([true, false]);
-    expect(harness.base.disk(`${DEFAULT_OUTPUT_DIRNAME}/reports/report.md`)).toBe('第一段');
-    expect(
-      await harness.library.search({ includeHistory: true, includeCleaned: true }),
-    ).toHaveLength(1);
+    expect(run.results.map((one) => !one.isError)).toEqual([true, false]);
+    expect(run.disk(`${DEFAULT_OUTPUT_DIRNAME}/reports/report.md`)).toBe('第一段');
+    expect(run.entries).toHaveLength(1);
   });
 
   it('改名重发同样不新建条目：同一份东西并排成两条，与目录收录的判据一字不差', async () => {

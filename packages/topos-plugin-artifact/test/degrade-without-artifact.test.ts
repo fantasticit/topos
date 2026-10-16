@@ -22,8 +22,13 @@ import { DEFAULT_OUTPUT_DIRNAME } from '@/artifact';
 import { artifactLibraryDirOf } from '@/library/paths';
 import { artifactPromptFlags } from '@/runtime';
 
-import { textStep, toolStep, userInput } from './support/loop';
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import {
+  textStep,
+  toolStep,
+  userInput,
+  makeAgentFixture,
+  type AgentFixture,
+} from '@topos/core/testing';
 import { wiring } from './support/wiring';
 
 let fixture: AgentFixture | undefined;

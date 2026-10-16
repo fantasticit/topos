@@ -3,8 +3,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_OUTPUT_DIRNAME } from '@/artifact';
 import { libraryChanges, type LibraryChange } from '@/library/change-feed.js';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep, toolStep, userInput } from './support/loop';
+import {
+  makeAgentFixture,
+  type AgentFixture,
+  textStep,
+  toolStep,
+  userInput,
+} from '@topos/core/testing';
 import { wiring } from './support/wiring';
 
 /**

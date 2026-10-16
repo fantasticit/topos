@@ -4,9 +4,13 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEFAULT_OUTPUT_DIRNAME, collectOutputDir } from '@/artifact';
-import { assertConfinedPolicy, resolveSandboxPolicy, writableRootsFor } from '@core/exec/index';
-import { createNodePathResolver } from '@core/node/path-resolver';
-import { containsPath } from '@core/scope/index';
+import { createNodePathResolver } from '@topos/core/testing';
+import {
+  assertConfinedPolicy,
+  resolveSandboxPolicy,
+  writableRootsFor,
+  containsPath,
+} from '@topos/core';
 
 import { bytesOf, makeLibraryFixture, originOf, textOf, type LibraryFixture } from './support';
 

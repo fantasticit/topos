@@ -11,9 +11,14 @@ import { collectFailedMessageOf } from '@/register';
 
 import { wiring } from './support/wiring';
 
-import { textStep, toolStep, userInput } from './support/loop';
-import type { ScriptedAttempt } from './support/model';
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import {
+  textStep,
+  toolStep,
+  userInput,
+  type ScriptedAttempt,
+  makeAgentFixture,
+  type AgentFixture,
+} from '@topos/core/testing';
 
 /**
  * **Wire**：产物这条链真的被接到了运行上，而不是一堆没人调用的函数。

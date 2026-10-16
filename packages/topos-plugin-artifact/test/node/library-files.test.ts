@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createProcessContext } from '@core/composition/index';
+import { createProcessContext } from '@topos/core';
 import type { AgentEvent } from '@topos/core/protocol';
 import { parseToposPluginManifest } from '@topos/plugin-contract';
 import type { PluginControlContext } from '@topos/plugin-node-api';
