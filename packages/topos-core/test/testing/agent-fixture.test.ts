@@ -76,6 +76,14 @@ describe('makeAgentFixture（从组合根装起）', () => {
     expect(confined).toMatchObject({ backend: 'fake', enforcement: 'partial' });
   });
 
+  it('自带的 runner 替身会被接进进程层，而不是被新建的顶掉', async () => {
+    const own = fakeRunner({ exitCode: 7 });
+    const fx = await fixture({ attempts: [], runner: own });
+
+    expect(fx.runner).toBe(own);
+    expect(fx.runtime.runner).toBe(own);
+  });
+
   it('cleanup 之后 home 被删除', async () => {
     const fx = await makeAgentFixture({ attempts: [] });
     const fs = await import('node:fs');
