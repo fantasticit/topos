@@ -39,6 +39,16 @@ import {
   type ToolResult,
 } from './types.js';
 import { fileSecurity } from './security.js';
+import { modelImageTypeOf, readImageResult } from './image-read.js';
+
+export { MAX_READ_IMAGE_BYTES } from './image-read.js';
+
+const BASE_DESCRIPTION =
+  '读取某个文件的内容，可按行偏移与行数截取。缺省读工作区；' +
+  'scope=runtime 读运行时目录里开放出来的那几个（会话日志等）。';
+
+/** 主模型接受图像时描述多出的那半句。 */
+const IMAGE_SENTENCE = 'PNG / JPEG / GIF / WebP 图片返回图像本身，忽略 offset 与 limit。';
 
 /** 读不出来时最多列几个同根文件。列全等于把一个上百会话的目录整个倒进上下文。 */
 const LISTING_LIMIT = 40;
@@ -71,6 +81,11 @@ export interface ReadToolOptions {
    * 而不是悄悄退回工作区边界去读一个同名文件。
    */
   readonly readableRoots?: readonly string[] | undefined;
+  /**
+   * 主模型接受图像输入。只决定**描述**里有没有「图片返回图像」那半句；执行时的判据是
+   * `ToolContext.imageInput`，两者由组合根从同一个档案事实取值。
+   */
+  readonly imageInput?: boolean | undefined;
 }
 
 /** 可选的正整数字段：给了就必须是正整数，「给了个 0」是入参错误而不是缺省。 */
@@ -143,9 +158,7 @@ async function listingHint(roots: readonly string[], context: ToolContext): Prom
 export function createReadTool(options: ReadToolOptions = {}): Tool {
   const readableRoots = assertReadableRoots(options.readableRoots ?? []);
   return {
-    description:
-      '读取某个文件的内容，可按行偏移与行数截取。缺省读工作区；' +
-      'scope=runtime 读运行时目录里开放出来的那几个（会话日志等）。',
+    description: `${BASE_DESCRIPTION}${options.imageInput === true ? IMAGE_SENTENCE : ''}`,
     inputSchema: SCHEMA,
     name: 'Read',
     security: fileSecurity('read', 'read', (requested, context) =>
@@ -186,6 +199,14 @@ export function createReadTool(options: ReadToolOptions = {}): Tool {
        * 判据是 NUL 字节，与 `Grep` 那边同一条启发（`search-fs.ts` 的「含 NUL 的
        * 文件不出现在命中里」）。两处用同一条规矩，用户才不会遇到"搜得到却读不了"。
        */
+      const imageType = context.imageInput === true ? modelImageTypeOf(bytes) : undefined;
+      if (imageType !== undefined) {
+        const image = await readImageResult(guarded.path, bytes, imageType, context);
+        if (image.ok) {
+          context.ledger.markRead(guarded.path);
+        }
+        return image;
+      }
       if (looksBinary(bytes)) {
         return toolFailure(
           'read-failed',

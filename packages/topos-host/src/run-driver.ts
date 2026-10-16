@@ -699,6 +699,8 @@ const startRun: RunDriver = async (host, submit) => {
       modelName: parts.profile.remoteModelId,
       // 落进会话日志：重放时"当时用的是哪个档案"要答得出来。
       modelProfileId: parts.profile.id,
+      // 档案收图，`Read` 才把图片作为图像交给模型、循环才随请求发出（`ToolContext.imageInput`）。
+      modelInputModalities: parts.profile.inputModalities,
       ...chatModelDefaultsOf(parts.profile),
       ...thinking,
       transport,

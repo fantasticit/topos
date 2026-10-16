@@ -300,7 +300,14 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
     code: 'scalar',
     approvalId: 'scalar',
     attachments: {
-      list: { locator: 'scalar', mediaType: 'scalar', bytes: 'scalar', name: 'text' },
+      list: {
+        locator: 'scalar',
+        mediaType: 'scalar',
+        bytes: 'scalar',
+        name: 'text',
+        // 协议次版本 1：这份附件进没进模型历史。布尔，不含用户内容。
+        modelVisible: 'scalar',
+      },
     },
   }),
   /*

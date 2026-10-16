@@ -182,6 +182,9 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
       const baseConfig: AgentConfig = {
         ...materialized.config,
         modelName: options.modelName,
+        ...(options.modelInputModalities === undefined
+          ? {}
+          : { modelInputModalities: options.modelInputModalities }),
         ...(options.temperature === undefined ? {} : { temperature: options.temperature }),
         ...(options.topP === undefined ? {} : { topP: options.topP }),
         ...(options.maxOutputTokens === undefined

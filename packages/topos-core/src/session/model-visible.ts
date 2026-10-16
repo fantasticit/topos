@@ -337,11 +337,30 @@ registerModelVisibleEvent<LanguageReminderEvent>(LANGUAGE_REMINDER_EVENT, projec
  */
 registerModelVisibleEvent<FailureGuidanceEvent>(FAILURE_GUIDANCE_EVENT, projectFailureGuidance);
 
+/**
+ * 工具结果里**标了 `modelVisible`** 的图像附件，按定位符投成 `blob` 块，紧跟在结果之后。
+ *
+ * 定位符与媒体类型都逐字取自事件，投影不拼任何东西；字节在请求时按定位符现取
+ * （`loop/inline-media.ts`），端点形状的改写归请求装配（`model/openai/request.ts`）。
+ */
+function visibleImageBlocks(event: ToolResultEvent): ModelContentBlock[] {
+  return (event.attachments ?? [])
+    .filter(
+      (attachment) => attachment.modelVisible === true && attachment.mediaType.startsWith('image/'),
+    )
+    .map((attachment) => ({
+      kind: 'blob',
+      locator: attachment.locator,
+      mediaType: attachment.mediaType,
+    }));
+}
+
 registerModelVisibleEvent<ToolResultEvent>('tool.result', (event) =>
   message('tool', [
     event.isError === undefined
       ? { kind: 'tool_result', callId: event.callId, output: event.output }
       : { kind: 'tool_result', callId: event.callId, output: event.output, isError: event.isError },
+    ...visibleImageBlocks(event),
   ]),
 );
 

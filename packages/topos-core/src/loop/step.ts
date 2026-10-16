@@ -12,7 +12,12 @@
  *     模型收到错误后原地重试（见 `failure.ts` 的说明）。
  */
 import type { ModelCallOutcome } from '../model/client.js';
-import { isModelError, type ModelCallResult, type ModelDegradation } from '../model/types.js';
+import {
+  isModelError,
+  type InlineMedia,
+  type ModelCallResult,
+  type ModelDegradation,
+} from '../model/types.js';
 import type { ModelRequest, SessionEvent, ToolCallRecord } from '../session/types.js';
 
 import { AGENT_REQUEST } from './events.js';
@@ -35,6 +40,7 @@ import {
   isRunFixedFailure,
 } from './failure.js';
 import { trimHistory } from './history.js';
+import { resolveInlineMedia } from './inline-media.js';
 import { dispatchToolCalls } from './pipeline.js';
 import {
   appendPresentedAssistantMessage,
@@ -491,15 +497,30 @@ function requestInputTokens(result: ModelCallResult): number {
   return usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
 }
 
-function callModel(
+/** 主模型接受图像时，历史里图像块的字节；否则不给（请求装配据此丢弃图像块）。 */
+async function inlineMediaOf(
+  state: RunState,
+  request: ModelRequest,
+): Promise<Readonly<Record<string, InlineMedia>> | undefined> {
+  const context = state.options.toolContext;
+  if (context?.imageInput !== true) {
+    return undefined;
+  }
+  const media = await resolveInlineMedia(request.messages, context.blobs, state.inlineMedia);
+  return Object.keys(media).length === 0 ? undefined : media;
+}
+
+async function callModel(
   state: RunState,
   request: ModelRequest,
   maxOutputTokens: number | undefined,
 ): Promise<ModelCallOutcome> {
+  const inlineMedia = await inlineMediaOf(state, request);
   return state.options.model.call(
     {
       model: state.options.modelName,
       messages: request.messages,
+      ...(inlineMedia === undefined ? {} : { inlineMedia }),
       ...(state.toolSchemas.length === 0 ? {} : { tools: state.toolSchemas }),
       ...(state.options.metadata === undefined ? {} : { metadata: state.options.metadata }),
       ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),

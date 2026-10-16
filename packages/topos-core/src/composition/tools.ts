@@ -110,8 +110,15 @@ export type ToolExtension = (context: ToolExtensionContext) => readonly Tool[];
 import { assertActive } from './lifecycle.js';
 import type { ProcessContext } from './process.js';
 import type { RunContext } from './run.js';
+import type { ModelModality } from './model-profiles.js';
 
 export interface ToolSuiteConfig {
+  /**
+   * 主模型档案的输入模态（`ModelProfile.inputModalities`），由组合根从这次运行选中的档案
+   * 原样带下来。含 `image` 即 `ToolContext.imageInput`：`Read` 对图片返回图像附件、循环
+   * 随请求发出图像。缺省按纯文本处理。
+   */
+  readonly modelInputModalities?: readonly ModelModality[] | undefined;
   /**
    * 部署默认的沙箱模式。**必填**：缺省本身就是一个安全决定，
    * 库替部署方选一个等于把安全等级藏进依赖里（`resolveSandboxPolicy` 同规矩）。
@@ -337,6 +344,10 @@ function commandToolEnabled(
   }
 }
 
+function acceptsImages(config: ToolSuiteConfig): boolean {
+  return config.modelInputModalities?.includes('image') === true;
+}
+
 function builtinTools(
   run: RunContext,
   config: ToolSuiteConfig,
@@ -366,6 +377,7 @@ function builtinTools(
      * 而不会有任何一处报错。
      */
     readableRoots: runtimeReadableRoots(workspace.scope, runtimeWritableRoots),
+    ...(acceptsImages(config) ? { imageInput: true } : {}),
     ...(runtimeWritableRoots.length === 0 ? {} : { runtimeWrite }),
     requiredEnforcement: config.requiredEnforcement,
     ...(config.env === undefined ? {} : { env: config.env }),
@@ -489,6 +501,7 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
      */
     tempDirs: runtime.sandboxHost.tempDirs,
     agentHome: runtime.home,
+    ...(acceptsImages(config) ? { imageInput: true } : {}),
     // 一次运行一份登记册：它是「先读后写」的记忆，跨运行复用等于把过期的认知
     // 当成读过（design D5 的第二条配套细节）。
     ledger: createReadLedger(),

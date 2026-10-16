@@ -33,6 +33,7 @@ import {
   writeBootstrap,
   type BootstrapDeps,
   type ChatModelDefaults,
+  type ModelModality,
   type ProcessContext,
   type ResolvedModelProfile,
 } from '@topos/core';
@@ -85,7 +86,11 @@ export interface ResolvedSettings extends ToposConfig {
   readonly chatModelDefaults: Pick<
     ChatModelDefaults,
     'temperature' | 'topP' | 'maxOutputTokens'
-  > & { thinking?: ThinkingRequest };
+  > & {
+    thinking?: ThinkingRequest;
+    /** 档案的输入模态；含 `image` 时 `Read` 把图片作为图像交给模型。 */
+    modelInputModalities?: readonly ModelModality[];
+  };
   /**
    * 读配置过程中的异常。**绝不静默**：一个坏掉的配置文档若被当成"没配过"，
    * 用户看到的是「我明明配过密钥」与「缺少模型端点配置」同时成立。
@@ -103,6 +108,7 @@ function chatDefaultsOf(
   const { temperature, topP, maxOutputTokens } = profile.defaults;
   const thinking = includeThinking ? resolveThinking(profile.thinking) : undefined;
   return {
+    modelInputModalities: profile.inputModalities,
     ...(typeof temperature === 'number' ? { temperature } : {}),
     ...(typeof topP === 'number' ? { topP } : {}),
     ...(typeof maxOutputTokens === 'number' ? { maxOutputTokens } : {}),

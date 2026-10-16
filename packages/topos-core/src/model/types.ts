@@ -368,6 +368,18 @@ export interface ModelCallRequest {
   readonly maxOutputTokens?: number;
   readonly temperature?: number | undefined;
   readonly topP?: number | undefined;
+  /**
+   * 历史里 `blob` 块的字节，按定位符索引，由循环在请求前从对象库取好
+   * （`loop/inline-media.ts`）。传输层不碰对象库：**不在这张表里的定位符一律丢弃**，
+   * 与没有这张表时的行为一致。
+   */
+  readonly inlineMedia?: Readonly<Record<string, InlineMedia>> | undefined;
+}
+
+/** 一份随请求内联发出的媒体。 */
+export interface InlineMedia {
+  readonly mediaType: string;
+  readonly base64: string;
 }
 
 /**
