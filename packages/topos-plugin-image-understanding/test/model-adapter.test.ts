@@ -107,8 +107,7 @@ describe('图像理解那一次外发', () => {
     const port = visionPortOf(configured(), { fetchImpl: stub.impl });
 
     const text = await port!.describe!({
-      bytes: PNG,
-      mediaType: 'image/png',
+      images: [{ bytes: PNG, mediaType: 'image/png' }],
       question: '这是什么',
     });
 
@@ -120,7 +119,7 @@ describe('图像理解那一次外发', () => {
     const stub = fetchStub(ANSWER);
     const port = visionPortOf(configured(), { fetchImpl: stub.impl });
 
-    await port!.describe!({ bytes: PNG, mediaType: 'image/png' });
+    await port!.describe!({ images: [{ bytes: PNG, mediaType: 'image/png' }] });
 
     const body = JSON.parse(String(stub.calls[0]?.init.body)) as {
       model: string;
@@ -151,8 +150,7 @@ describe('图像理解那一次外发', () => {
     const stub = fetchStub(ANSWER);
 
     await visionPortOf(doc, { fetchImpl: stub.impl })!.describe!({
-      bytes: PNG,
-      mediaType: 'image/png',
+      images: [{ bytes: PNG, mediaType: 'image/png' }],
     });
 
     const headers = stub.calls[0]?.init.headers as Record<string, string>;
@@ -163,7 +161,7 @@ describe('图像理解那一次外发', () => {
     const stub = fetchStub(ANSWER);
     const port = visionPortOf(configured(), { fetchImpl: stub.impl });
 
-    await port!.describe!({ bytes: PNG, mediaType: 'image/png' });
+    await port!.describe!({ images: [{ bytes: PNG, mediaType: 'image/png' }] });
 
     const body = JSON.parse(String(stub.calls[0]?.init.body)) as {
       messages: Array<{ content: Array<Record<string, unknown>> }>;
@@ -177,14 +175,18 @@ describe('图像理解那一次外发', () => {
     const stub = fetchStub({ error: '没这个模型' }, 404);
     const port = visionPortOf(configured(), { fetchImpl: stub.impl });
 
-    await expect(port!.describe!({ bytes: PNG, mediaType: 'image/png' })).rejects.toThrow(/404/);
+    await expect(
+      port!.describe!({ images: [{ bytes: PNG, mediaType: 'image/png' }] }),
+    ).rejects.toThrow(/404/);
   });
 
   it('回了个没有正文的壳也算失败——空串会让模型以为图里没东西', async () => {
     const stub = fetchStub({ choices: [{ message: {} }] });
     const port = visionPortOf(configured(), { fetchImpl: stub.impl });
 
-    await expect(port!.describe!({ bytes: PNG, mediaType: 'image/png' })).rejects.toThrow();
+    await expect(
+      port!.describe!({ images: [{ bytes: PNG, mediaType: 'image/png' }] }),
+    ).rejects.toThrow();
   });
 
   it('回的不是 JSON 同样算失败，不许把原文当描述交出去', async () => {
@@ -195,6 +197,8 @@ describe('图像理解那一次外发', () => {
     }) as unknown as typeof fetch;
     const port = visionPortOf(configured(), { fetchImpl: impl });
 
-    await expect(port!.describe!({ bytes: PNG, mediaType: 'image/png' })).rejects.toThrow();
+    await expect(
+      port!.describe!({ images: [{ bytes: PNG, mediaType: 'image/png' }] }),
+    ).rejects.toThrow();
   });
 });

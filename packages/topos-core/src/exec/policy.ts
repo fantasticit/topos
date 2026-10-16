@@ -11,6 +11,7 @@ import type { UnattendedPreapproval } from '../security/types.js';
 import type { SessionId } from '../session/types.js';
 
 import {
+  SandboxError,
   UNRESTRICTED_SANDBOX_MODE,
   narrowPolicyForUnattended,
   type SandboxExecutionPolicy,
@@ -29,6 +30,25 @@ import {
 export const SANDBOX_MODE_SOURCES = ['approval', 'preapproval', 'session', 'deployment'] as const;
 export type SandboxModeSource = (typeof SANDBOX_MODE_SOURCES)[number];
 
+/**
+ * **按沙箱档位分好的额外可写根**：组合根交一份，`resolveSandboxPolicy` 在解析出最终模式
+ * 之后选一档。
+ *
+ * 选档放在这里而不是组合根：模式有四个来源（批准 > 预批准 > 会话 > 部署），只有
+ * `pickMode` 看得全；在组合根各选一次就是两份判定，而两份判定迟早给出两个答案。
+ */
+export interface WritableRootsByMode {
+  /**
+   * 只读档的全部额外可写根：运行时声明的私有落点（工作区内、已建好、已 realpath）。
+   * 主目录、工作区、临时区都不在其中——那是只读档的定义，不是某个平台的例外。
+   */
+  readonly readOnly: readonly string[];
+  /** 工作区可写档的额外可写根：落点加平台缺省（非 Windows 是用户主目录）。 */
+  readonly workspaceWrite: readonly string[];
+  /** 创建这些落点时观察到的 canonical 工作区身份；不给则 `readOnly` 一项都不放行。 */
+  readonly workspaceRootIdentity?: string | undefined;
+}
+
 export interface ResolveSandboxPolicyInput {
   /** 工作区根，可以是相对路径、可以含软链与 `..`——正因如此才必须由本函数解析。 */
   readonly workspaceRoot: string;
@@ -44,6 +64,13 @@ export interface ResolveSandboxPolicyInput {
   readonly workspaceConstrainedWritableRoots?: readonly string[] | undefined;
   /** owner 落点创建时冻结的 canonical 工作区身份。 */
   readonly workspaceConstrainedRootIdentity?: string | undefined;
+  /**
+   * 按档位分好的额外可写根，在模式解析之后选档（见 {@link WritableRootsByMode}）。
+   *
+   * 与上面三格互斥：两份来源同时给必然漂移，构造期抛 `INVALID_WRITABLE_ROOT`。
+   * `readOnly` 同时作为受约束的子集，走与派生运行相同的工作区身份与 realpath 重验。
+   */
+  readonly extraWritableRootsByMode?: WritableRootsByMode | undefined;
   /**
    * 可写根内部挖掉的洞（`SandboxExecutionPolicy.deniedWritableRoots`）。
    *
@@ -62,8 +89,8 @@ export interface ResolveSandboxPolicyInput {
    * 它一次表达两件事，而**两件必须同时成立**（design §3.2）：
    *
    *  1. 模式来自这份预批准（来源记为 `preapproval`，不冒充 `approval`）；
-   *  2. 可写集合按 {@link narrowPolicyForUnattended} 收窄——**宿主那份
-   *     `extraWritableRoots`（在本仓是整个 `$HOME`）进不来**。
+   *  2. 可写集合按 {@link narrowPolicyForUnattended} 收窄——**可写档里宿主给的平台缺省
+   *     （在本仓是整个 `$HOME`）进不来**；工作区内的落点保留。
    *
    * 拆成两个字段就等于允许只配一半，而单独任何一半都有洞：只收窄挡不住工作区内的
    * `rm -rf`，只按类别放行挡不住逐个文件覆写。
@@ -116,8 +143,9 @@ function pickMode(input: ResolveSandboxPolicyInput): {
  * 优先级与方向无关——批准既可能放宽也可能收紧，"批准"表达的是"这一次由谁说了算"，
  * 不是"总是更宽"。把它实现成 `max(宽度)` 会让"临时降权跑一条命令"变得不可能。
  */
-export function resolveSandboxPolicy(input: ResolveSandboxPolicyInput): ResolvedSandboxPolicy {
-  const { mode, source } = pickMode(input);
+export function resolveSandboxPolicy(request: ResolveSandboxPolicyInput): ResolvedSandboxPolicy {
+  const { mode, source } = pickMode(request);
+  const input = withRootsForMode(request, mode);
   const resolveRoot = (root: string): string =>
     resolveWorkspaceRoot(root, { resolver: input.resolver, base: input.base });
   const workspaceRoot = resolveRoot(input.workspaceRoot);
@@ -177,6 +205,41 @@ export function resolveSandboxPolicy(input: ResolveSandboxPolicyInput): Resolved
     // 分支，就没有第二条路能绕过去；靠调用方自觉的话，忘了那一刻不会有任何地方报错。
     policy: input.preapproval === undefined ? policy : narrowPolicyForUnattended(policy),
     modeSource: source,
+  };
+}
+
+/**
+ * 把按档位分好的额外可写根展开成解析出的那一档。没给就原样返回。
+ *
+ * `danger-full-access` 不进沙箱，取哪一档都不影响执行；取可写档只是为了让策略对象上
+ * 记着的额外根与那一档的事实一致。
+ */
+function withRootsForMode(
+  input: ResolveSandboxPolicyInput,
+  mode: SandboxMode,
+): ResolveSandboxPolicyInput {
+  const byMode = input.extraWritableRootsByMode;
+  if (byMode === undefined) {
+    return input;
+  }
+  if (
+    input.extraWritableRoots !== undefined ||
+    input.workspaceConstrainedWritableRoots !== undefined ||
+    input.workspaceConstrainedRootIdentity !== undefined
+  ) {
+    throw new SandboxError(
+      'INVALID_WRITABLE_ROOT',
+      '额外可写根只能有一份来源：extraWritableRootsByMode 与 extraWritableRoots / ' +
+        'workspaceConstrainedWritableRoots / workspaceConstrainedRootIdentity 不能同时给。',
+    );
+  }
+  return {
+    ...input,
+    extraWritableRoots: mode === 'read-only' ? byMode.readOnly : byMode.workspaceWrite,
+    workspaceConstrainedWritableRoots: byMode.readOnly,
+    ...(byMode.workspaceRootIdentity === undefined
+      ? {}
+      : { workspaceConstrainedRootIdentity: byMode.workspaceRootIdentity }),
   };
 }
 

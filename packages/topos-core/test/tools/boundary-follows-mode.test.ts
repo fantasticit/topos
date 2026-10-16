@@ -41,6 +41,7 @@ import {
   guardWritePath,
   type ToolContext,
 } from '@/tools';
+import { WRITE_REMEDY_BY_MODE } from '@/tools/guard';
 
 import { makeFixture, type Fixture } from './support';
 
@@ -256,6 +257,24 @@ describe('工作区可写档：写按可写根判，读照样不设防', () => {
       'path-outside-workspace',
     );
   });
+
+  /*
+   * 越界回执指的下一步跟着档位走：只读档的下一步是可写模式，不是完全访问——
+   * 无人值守下没有人能把它改成完全访问，交互下也不该一步跳过可写档。
+   */
+  it.each(['read-only', 'workspace-write'] as const)(
+    '%s 档的越界回执给的是这一档的下一步',
+    (mode) => {
+      const outcome = guardWritePath(withMode(mode), path.join(userDir, 'x.txt'));
+      const text = outcome.kind === 'rejected' ? outcome.result.output : '';
+      const other = mode === 'read-only' ? 'workspace-write' : 'read-only';
+
+      expect([
+        text.includes(WRITE_REMEDY_BY_MODE[mode]),
+        text.includes(WRITE_REMEDY_BY_MODE[other]),
+      ]).toEqual([true, false]);
+    },
+  );
 });
 
 /**

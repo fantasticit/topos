@@ -3,12 +3,16 @@
 /**
  * 模型可见文本里的**内部词**词表（唯一事实源）。
  *
- * 被两处共用，避免词表各抄一份而漂移：
+ * 被三类消费方共用，避免词表各抄一份而漂移：
  *  - ESLint 规则 `topos/no-internal-jargon-in-model-text`（扫 `description:` 与
  *    `toolFailure(` 第二个实参的字面量，`src/**`）；
  *  - 验收包的装配矩阵用例（`packages/topos-plugin-acceptance/test/prompt/assembly-matrix.test.ts`，
  *    扫 `prompts/*.md` 的正文——
- *    md 不是 ESLint 的对象，由 vitest 用例承担）。
+ *    md 不是 ESLint 的对象，由 vitest 用例承担）；
+ *  - 各包自己的提示词卫生 / 领域无关用例（`test/*domain-neutral*`、`test/*hygiene*` 等）。
+ *    vitest 按包跑、测试不得跨包读目录常量，所以它们经
+ *    `createRequire(...)('eslint-plugin-topos/internal-jargon-patterns.cjs')` 取这一张表，
+ *    包特有的追加词写成「本表 + 本包追加」的显式并集，不再手抄本表。
  *
  * 裁决见 `openspec/changes/topos-prompt-hygiene-and-web-access/design.md` §一 原则 2：
  * 模型可见文本只写现状与动作，不写理由、不写变迁、不写对开发者的辩解、不写内部词。

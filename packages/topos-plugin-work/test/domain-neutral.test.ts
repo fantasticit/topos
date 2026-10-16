@@ -16,6 +16,7 @@
  * 工具描述上先把它守住。
  */
 import { readFile, readdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -55,25 +56,17 @@ const DOMAIN_WORDS = [
   'powerpoint',
 ];
 
+const { INTERNAL_JARGON_WORDS } = createRequire(import.meta.url)(
+  'eslint-plugin-topos/internal-jargon-patterns.cjs',
+) as { readonly INTERNAL_JARGON_WORDS: readonly string[] };
+
 /**
  * 只有开发者才有上下文的词。**与 design §1.5 的内部词闸同一张表**：出现在模型可见文本里
  * 的每一个，都是一段注释被误写进了提示词。
+ *
+ * 与事实源同一张表（`tools/eslint-plugin-topos/internal-jargon-patterns.cjs`），本包没有追加。
  */
-const INTERNAL_JARGON = [
-  '装配',
-  '宿主',
-  '接缝',
-  '本项目',
-  '本进程',
-  '模型最容易',
-  '这不是遗漏',
-  '这不是限制',
-  '没有任何机制',
-  '从前',
-  '以前',
-  '至今仍',
-  '曾经',
-];
+const INTERNAL_JARGON: readonly string[] = INTERNAL_JARGON_WORDS;
 
 /**
  * 反驳句式：对一个模型根本没提出的质疑作辩解（「这不是 X，是 Y」「没有任何东西会提醒你」）。

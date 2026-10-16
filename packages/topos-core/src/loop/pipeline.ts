@@ -304,6 +304,7 @@ async function authorize(
     ...(target === undefined ? {} : { target }),
     pathTarget: tool.security?.pathTarget,
     searchesDescendants: tool.security?.searchesDescendants,
+    networkAccess: tool.security?.networkAccess,
     /*
      * **这次运行的沙箱模式**，只给「本次任务内这个工具不再逐条问」那一档用
      * （`ApprovalMatcher` 的 `tool`）。它不在任何目标匹配器里：`command` 只带命令哈希，
@@ -410,7 +411,7 @@ async function attempt(
   }
   if (approval !== undefined && approval.decision !== 'allowed-once') {
     return {
-      result: { ok: false, code: 'invalid-input', output: approval.reason },
+      result: { ok: false, code: 'invalid-input', output: approval.modelText },
       status: approval.decision === 'cancelled' ? 'cancelled' : 'rejected',
       approval,
     };
@@ -499,7 +500,7 @@ async function recordExecution(
     code: 'topos.security.audit-result-unknown',
     message:
       `操作 ${approval.approvalId} 已执行，但执行结果未能写入安全审计。` +
-      '请检查安全中心的存储诊断；审批请求记录仍保留为结果未知。',
+      '该操作的审批记录保留在「设置 → 安全中心 → 审计日志」中，执行结果显示为未知。',
   });
 }
 

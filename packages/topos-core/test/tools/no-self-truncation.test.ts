@@ -16,7 +16,13 @@ import { describe, expect, it } from 'vitest';
 const toolsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/tools');
 
 /** 截断实现的两个入口。工具引用其中任何一个，就是在自己截断。 */
-const FORBIDDEN = ['store/spill.js', 'TRUNCATION_MARKER', 'previewOf', 'spillText'];
+const FORBIDDEN = [
+  'store/spill.js',
+  'TRUNCATION_MARKER',
+  'previewOf',
+  'truncatedHeadOf',
+  'spillText',
+];
 
 async function sourceFiles(dir: string): Promise<readonly string[]> {
   const entries = await readdir(dir, { withFileTypes: true });

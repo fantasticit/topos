@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { BlobLocator, BlobStore } from '@topos/core';
+import { untrustedContentNote } from '@topos/core/extension';
 
 import { McpResultLimitError, McpResultSafetyError, mcpToolResult } from '@/result';
 
@@ -16,6 +17,31 @@ function recordingBlobs(writes: Uint8Array[]): BlobStore {
 }
 
 describe('MCP 工具结果转换', () => {
+  it('只有附件时不加外部内容前缀，也不额外造文本块', async () => {
+    const result = await mcpToolResult(
+      { content: [{ type: 'image', mimeType: 'image/png', data: 'AQID' }] },
+      recordingBlobs([]),
+    );
+
+    expect(result.output.includes(untrustedContentNote())).toBe(false);
+    expect(result.output.split('\n')).toHaveLength(1);
+    expect(result.attachments).toHaveLength(1);
+  });
+
+  it('文本结果（含服务器报错的文本）以外部内容前缀开头', async () => {
+    const ok = await mcpToolResult(
+      { content: [{ type: 'text', text: '正文' }] },
+      recordingBlobs([]),
+    );
+    const failed = await mcpToolResult(
+      { isError: true, content: [{ type: 'text', text: '失败' }] },
+      recordingBlobs([]),
+    );
+
+    expect(ok.output.split('\n\n')).toEqual([untrustedContentNote(), '正文']);
+    expect(failed.output.split('\n\n')).toEqual([untrustedContentNote(), '失败']);
+  });
+
   it('按原顺序保留正文、稳定结构化数据、资源链接与二进制附件', async () => {
     const writes: Uint8Array[] = [];
     const result = await mcpToolResult(
@@ -31,7 +57,10 @@ describe('MCP 工具结果转换', () => {
     );
 
     expect(result.ok).toBe(true);
+    // 有文本块时以 core 的外部内容前缀开头，单独成段；其后是原样的正文。
     expect(result.output.split('\n')).toEqual([
+      untrustedContentNote(),
+      '',
       '第一段',
       '[资源链接] 记录 <https://localhost/item>',
       '[附件] image/png locator=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',

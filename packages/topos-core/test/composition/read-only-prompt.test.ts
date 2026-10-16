@@ -30,7 +30,7 @@ import { BUILTIN_PROMPTS_DIR, promptFlagsOf, promptVarsOf } from '@/composition'
 import { SANDBOX_MODES, type SandboxMode } from '@/exec/sandbox';
 import { createNodePromptFileSystem } from '@/node/prompt-fs';
 import { assemblePrompt, loadPromptSections } from '@/prompt';
-import { guardWriteMode } from '@/tools/guard';
+import { guardWriteMode, readOnlyDenialMessage } from '@/tools/guard';
 
 import { textStep, userInput } from '../loop/support';
 import { makeAgentFixture, type AgentFixture } from '../integration/support/agent-fixture';
@@ -190,5 +190,35 @@ describe('接线：真跑一次运行，这一节落进会话日志', () => {
     expect(approvedReadOnly?.type === 'system.prompt' ? approvedReadOnly.text : '').toContain(
       '本次运行是只读的',
     );
+  });
+});
+
+/**
+ * **一条规则只在一处说**（design §一 原则 3）。「换写法无效、被拒一次就别再试」是规则，
+ * 住在 41 节；只读回执只写「发生了什么 + 下一步」，一句话，不复述 41 节的任何一句。
+ */
+describe('只读回执不复述 41 节', () => {
+  const clausesOf = (text: string): string[] =>
+    text
+      .split(/[。；：，——]/u)
+      .map((clause) => clause.trim())
+      .filter((clause) => clause.length >= 6);
+
+  it.each([
+    [
+      'Write',
+      () => guardWriteMode({ mode: 'read-only', workspaceRoot: '/tmp/ws' }, 'Write')?.output,
+    ],
+    ['Bash', () => readOnlyDenialMessage('read-only', 'stub')],
+  ] as const)('%s 那条路的回执是一句话，且没有一个分句出现在 41 节里', async (_name, receipt) => {
+    const assembled = await assembleWith('read-only');
+    const section = assembled.sections.find((entry) => entry.id === SECTION_ID);
+    const text = receipt() ?? '';
+
+    expect(section).toBeDefined();
+    expect(text.split('。').filter((part) => part.trim() !== '')).toHaveLength(1);
+    for (const clause of clausesOf(text)) {
+      expect(assembled.text).not.toContain(clause);
+    }
   });
 });

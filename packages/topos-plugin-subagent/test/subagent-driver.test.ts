@@ -155,6 +155,18 @@ describe('子代理驱动：专家决定边界', () => {
     expect(child.workspaceConstrainedRootIdentity).toBe(fixture.workspaceRoot);
   });
 
+  it('父运行按档位的可写根不继承——否则与子代理自己的三格同时在场，core 构造期抛', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const parent = {
+      ...baseConfig(chattyTransport()),
+      extraWritableRootsByMode: { readOnly: [], workspaceWrite: [fixture.workspaceRoot] },
+    };
+
+    const child = childAgentConfig(parent, READ_ONLY_EXPERT);
+
+    expect(child.extraWritableRootsByMode).toBeUndefined();
+  });
+
   it('工具面按专家白名单裁：不在名单里的工具一个都不给', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
     const tool = (name: string) => ({

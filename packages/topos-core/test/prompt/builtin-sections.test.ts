@@ -1,4 +1,5 @@
 import { readFile, readdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,25 +34,19 @@ const DOMAIN_WORDS = [
   '编辑器',
 ];
 
+const { INTERNAL_JARGON_WORDS } = createRequire(import.meta.url)(
+  'eslint-plugin-topos/internal-jargon-patterns.cjs',
+) as { readonly INTERNAL_JARGON_WORDS: readonly string[] };
+
 /**
  * **模型可见文本只写现状与动作**（`topos-prompt-hygiene-and-web-access` design §一 原则 2）。
  * 下面这些是写给开发者的词与句式：内部结构的名字（装配、宿主、接缝、本项目、本进程）、
  * 对开发者的辩解（「这不是遗漏」「这不是限制」「没有任何机制」）、以及变迁叙事
  * （从前、以前、至今仍）。它们出现在节里，说明注释里的论证又被原样写给了模型。
+ *
+ * 与事实源同一张表（`tools/eslint-plugin-topos/internal-jargon-patterns.cjs`），本包没有追加。
  */
-const INTERNAL_WORDS = [
-  '装配',
-  '宿主',
-  '接缝',
-  '本项目',
-  '本进程',
-  '这不是遗漏',
-  '这不是限制',
-  '没有任何机制',
-  '从前',
-  '以前',
-  '至今仍',
-];
+const INTERNAL_WORDS: readonly string[] = INTERNAL_JARGON_WORDS;
 
 /**
  * core 自己 `prompts/` 下那几份。

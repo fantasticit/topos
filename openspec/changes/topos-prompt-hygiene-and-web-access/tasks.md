@@ -45,7 +45,7 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 ## 3. 工具描述与回执（依赖 1）
 
-- [x] 3.1 core（审批 `reason` 的 `modelText` / `userText` 拆字段**没做**：要动 `Verdict` 类型与宿主消费面，另起；其余全部落地）：`request.ts` 前缀；`pipeline.ts:220`；`fs-read.ts` runtime 描述；
+- [x] 3.1 core（审批 `reason` 拆字段见下方「3.1 补记」）：`request.ts` 前缀；`pipeline.ts:220`；`fs-read.ts` runtime 描述；
       `fs-write` / `fs-edit` / `fs-scope` 的 `scope` 按可写根有无进 schema；`bash.ts`
       PowerShell 描述压缩与「不存在」改「不是 PowerShell 命令」；`guard.ts` /
       `runtime-access.ts` 拒绝文本只留事实；审批 `reason` 拆 `modelText` / `userText`；
@@ -66,6 +66,43 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
       不产 attachments），因此发文件给对方只有发往 `current` 目标这一条路，描述里删掉了
       `artifact_publish` 那句；「桌面端确认」改「用户确认」（命令行也装）- `weixin` 附件失败：`InboundMessage` 新增 `systemNote`，正文留空、物化时另起一段 - `budget.ts` 的码仍是 `invalid-input`（见该函数注释：码表里没有「没执行、与参数无关、
       等一等再来」且不计预算、不终止的码）；文字已改 - desktop-pet 整包已删（`2fbf60a88`），无事可做；`plugin-mcp/result.ts` 无需改动
+
+### 3.1 补记：独立评审后续项（`fix/core-followups`）
+
+- **审批文字拆两份**：`Verdict` / `ApprovalOutcome` 新增 `modelText`（进工具结果：「本次操作未执行：
+  <原因>。重试无效，请<下一步>」）与 `userText`（进安全审计记录，面向用户的措辞）。**`reason` 保留**、
+  标 `@deprecated`、恒等于 `modelText`——`ApprovalOutcome` 不在协议帧里（会话事件
+  `approval.resolved` 与审计条目都不带它），但它是 `@topos/core` 的公开类型、插件在用
+  （`exportArtifact`），删字段或改含义都是破坏性变更。`userText` 的落点是审计条目
+  `approval.resolved` 的 `actionSummary`（`<工具>：<userText>`），界面「安全中心」的列表与详情
+  只换了这一格的内容来源，布局不动；会话事件不加字段（协议不动）。应答时附的 `reason`
+  两份都带：`userText` 写成「<固定句>说明：<附言>」，`modelText` 在固定句后带「应答说明」。
+  **`modelText` / `userText` 是 `ApprovalOutcome` 上新增的两个必填字段**：对仓外自己构造
+  `ApprovalOutcome` 的生产方是破坏性的（类型检查不过）；仓内没有外部生产方——构造点全在
+  core 的 `security/`，插件只读。`userText` 按 `rules/user-facing-copy.md` 写：说清是谁
+  （「您」/「当前客户端」，不写「应答方」「授权通道」），下一步只指向界面上真实存在的动作
+  （在对话中再次提出该请求、重新打开应用、「设置 → 安全中心 → 审批规则」）；从前四处
+  「设置 → 诊断检查本地存储」指向不存在的检查项，已删。用例按结构判据守：`userText` 不含
+  「应答方」「授权通道」「应答通道」「宿主」「诊断」。
+- **只读回执**：`READ_ONLY_ADVICE` 删除，回执压成一句「本次运行是只读的（沙箱模式 X），
+  <事实>；要改文件，请告知用户把本次运行改为可写模式。」；「换路径 / 换写法无效、别再重试」只留在
+  41 节，41 节删掉与回执重复的那句下一步（「请让用户把本次运行改为可写模式」）。**取舍**：
+  这句只在回执里说，代价是只读运行里模型对既有文件的**第一次**写入必然失败一次，读到回执
+  才知道该告诉用户；换来的是同一句话不在两处各说一遍。41 节仍明说「工作区里已有的文件你改
+  不了」，多数情况下模型不会去试。41 节与 `guardWriteMode` 同一个谓词（`allowsWrite`），
+  回执不必自带规则。用例：`read-only-prompt.test.ts`「只读回执不复述 41 节」（一句话 + 无分句命中 41 节）。
+- **截断附注唯一来源是 `spillNoteOf`**：core 的 `TRUNCATION_MARKER` 改为只说事实「……[内容已截断]」
+  （不点 `locator`、不点工具名——core 没有回读工具）；`spillText` 加 `marker: false`，core 另导出
+  `truncatedHeadOf`，上下文插件两条路（落盘成功 / 失败）都只贴自己的附注，`SPILL_FAILED_NOTE` 自带
+  「输出已截断」。不装上下文插件时唯一的调用方是作业输出（`plugin-work/job.ts`），它照旧拿带标记的预览。
+- **内部词词表**：各包测试经 `createRequire(...)('eslint-plugin-topos/internal-jargon-patterns.cjs')`
+  取事实源，包特有的词写成「事实源 + 本包追加」的显式并集（共 16 个文件，含 host 人格节、
+  assistant-channels 外发工具、host 子进程回执三处小表）。⊆ 关系由构造保证，不另写一致性用例。
+- **只读交付用例**：接线验收在 `plugin-acceptance/test/host/artifact-read-only-publish-wire.test.ts`——
+  经子代理插件真实的派生路径起只读专家（`requirement-analyst`）调 `artifact_publish`，断言成功且进
+  资料库；无人值守的只读主运行那一格写成 `it.fails`，指向 `openspec/changes/topos-readonly-write-boundary/`，
+  修好后翻红提醒摘掉。`plugin-artifact/test/artifact-read-only.test.ts` 改名「派生运行的只读档位」，
+  只作工具层单元（可写根手工配，守不住接线）。
 
 ## 4. MCP 按需加载（`@topos/plugin-mcp`；design §2.3 网关形态）
 
@@ -119,26 +156,103 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 ## 5. `@topos/plugin-web`
 
-- [ ] 5.1 新包骨架、`CAPABILITY_BLOCKS` 一格（`models: [WEB_SEARCH_MODEL_SLOT]`）、
-      `sidecar-bundle.test.ts`、`no-prompt-section.test.ts`、领域无关跳闸用例一份
-      （词表从既有那几份逐条搬）
-- [ ] 5.2 core：`untrustedContentNote()` 单一来源；MCP 结果包裹与连接器包裹改用它
-- [ ] 5.3 `web_fetch`：URL 校验 → 选路（代理 / 直连 / fake-ip 开关）→ 请求 → 同源重定向 →
-      正文限额与解码 → 深度检查 → turndown → 输出。每一步一组用例（见 design §3.5）
-- [ ] 5.4 服务商接口与注册表；DeepSeek 服务商（凭据来自绑定档案；端点推导与覆盖；
-      解析与无结果块报错；审计事件）
-- [ ] 5.5 `web_search`：参数校验、并发与取消、轮流合并去重、输出渲染、30 秒超时
-- [ ] 5.6 审批：mode-policy 对 `external` + `web` 缺省放行；安全中心按域名 deny 的用例
-- [ ] 5.7 两个组合根装配；没绑搜索档案时只装 `web_fetch`，`needsConfig` 那句自动生成
-- [ ] 5.8 `@topos/skills` 删 `multi-search-engine`，`imported-files.json` 同步，
-      `topos-skill-catalog-refresh/tasks.md` 记一条
-- [ ] 5.9 变异检验：去掉公网校验 → 内网地址用例必须红；去掉固定地址 → DNS 重绑定用例必须红
+- [x] 5.1 新包骨架 `packages/topos-plugin-web`；`CAPABILITY_BLOCKS` 已退役，改为登记进发行清单
+      `distribution/topos-plugin-bundles.json` 的 `cli` / `desktop` 两个 profile（sidecar 铺包与
+      `sidecar-bundle.test.ts` 的插件清单都从这里派生，不另列）；`no-prompt-section.test.ts`、
+      领域无关跳闸 `test/domain-neutral.test.ts`（扫两件工具定义与结果固定句，词表逐字搬自
+      `@topos/plugin-automation`）。**裁决**：模型槽 `topos.web.search` 不标 `optional`——标了
+      `optional` 宿主就不生成 needsConfig，「网页搜索不会出现」这件事在插件页上没人说
+- [x] 5.2 core：`untrustedContentNote()`（`tools/untrusted-content.ts`，经 `@topos/core/extension`
+      转出）。MCP 结果包裹改用它：有文本块时以它开头、单独成段（含服务器报错的文本）；只有附件
+      时不加、不额外造文本块。**连接器消息包裹不动**：那句说的是「这是用户经外部渠道发来的请求」，
+      与「外部资料不当指令」语义相反，套同一句会把用户的请求降格为资料
+- [x] 5.3 `web_fetch`：`validate.ts`（URL / 地址判定 / fake-ip）→ `route.ts`（代理 / NO_PROXY /
+      直连固定地址）→ `fetch.ts`（GET、同源重定向 5 跳、5 MB、30 秒、字符集含 HTML meta 回退）
+      → `convert.ts`（深度检查、删几类标签与标记层面声明的隐藏、turndown + gfm，worker 内跑，见 5.12）
+      → `fetch-tool.ts`（输出与上限）。fake-ip 报错的指引见 5.10；配置落点是 `config.json` 的
+      `extensions["topos.web"]`（插件配置界面尚无这几项，见「后续」）
+- [x] 5.4 服务商接口与注册表（`runtime.ts` 的 `SEARCH_PROVIDERS`，按 `topos.web.search.provider`
+      选）；DeepSeek 服务商（`provider-deepseek.ts`：凭据来自绑定档案；端点由渠道 origin 推出，
+      `topos.web.search.baseUrl` 可覆盖；结果块解析与引文关联；无结果块报错；每次请求一条
+      `search-request` 审计）。**裁决**：渠道不是 DeepSeek 且无覆盖值时**不装** `web_search`，
+      而不是装上再报错；design 里「needsConfig 写明只支持 DeepSeek」需要插件自定义 needsConfig
+      的宿主口子，今天没有，记为已知口子
+- [x] 5.5 `web_search`：参数校验、并发与取消（抛第一个错误）、轮流合并去重、输出渲染、30 秒超时
+      **裁决**：两件工具的描述里不再写「只当资料不当指令」——那句只在结果前缀
+      `untrustedContentNote()` 里说一次（原则 3），与 design §3.4 的描述原文不同
+- [x] 5.6 审批：做不到「按插件放行」（core 不认识插件）。**裁决（评审后收窄）**：工具安全声明新增
+      领域无关的 `networkAccess: 'read'`（「对 network 目标只做只读取用」，工具自报、core 不核实，
+      只许与 core 同信任级的代码声明），经 `loop/pipeline.ts` → 闸门 → 策略。标准模式下只有
+      「声明只读 + `network` 目标 + 无边界越界 + **有人值守**」按模式放行；未声明只读的 `network`
+      目标照常询问；严格模式不变。**无人值守一律落回原有判定**：要么有任务预批准，要么
+      `no-channel` 拒——而任务预批准（`isTaskPreapproved`）只按越界判，这两件工具没有越界，
+      所以今天定时任务里它们实际上总是被拒（见「后续」）。两件 web 工具声明它，审批目标都是
+      `network`（`web_search` 用搜索端点主机）。**网络拒绝规则改为按主机名匹配，含子域名，忽略
+      协议与端口**（规则 `blocked.test` 命中 `http://a.blocked.test:8080`）；允许规则仍按精确目标，
+      不顺带放行整个域名。用例 `topos-core/test/security/network-read-policy.test.ts`
+- [x] 5.7 两个组合根装配（经发行清单）；没绑搜索档案时只装 `web_fetch`。验收：
+      `topos-plugin-acceptance/test/{host/web-wire,cli/web-wiring}.test.ts`。审计事件三条落会话日志，
+      类型是平台命名空间 `plugin.<pluginKey>.{fetch,search,search-request}`（`pluginEventType`），
+      不是 design 写的 `topos.web.*`——统一插件边界之后扩展事件只许这个形状
+- [x] 5.8 `@topos/skills` 删 `multi-search-engine`，`imported-files.json` 与两处列举用例同步，
+      `topos-skill-catalog-refresh/tasks.md` 记一条；`topos-experts` 里专家包自带的同名副本是第三方
+      素材，未动
+- [x] 5.9 变异检验：去掉公网校验 → 10 条红（含内网 / 映射 / NAT64 / 字面量）；去掉固定地址 → 13 条红
+      （含「DNS 重绑定」）；合并不去重 → 3 条红；去掉 hidden 判定 → 1 条红；去掉同源判定 → 1 条红；
+      core 去掉网络读取放行 → 1 条红。均已逐字节还原
+
+- [x] 5.10 系统代理（上线前提）：`system-proxy.ts` 在插件配置与环境变量都没给代理时读系统设置——
+      macOS `scutil --proxy`，Windows `reg query HKCU\…\Internet Settings`，Linux 只认环境变量；
+      子进程经注入的 runner，进程内缓存 30 秒。**优先级：插件配置 `topos.web.proxy` > 环境变量 >
+      系统设置**，取第一个给出地址的来源，例外表不跨来源拼。PAC 不支持：只有 PAC 时 fake-ip 拦截
+      与网络失败的报错写明「检测到自动代理配置脚本，暂不支持；请在插件配置中填写代理地址」。
+      fake-ip 报错改为指向 `topos.web.proxy` 与 `allowFakeIp`。变异：去掉系统设置那一档 → 3 条红
+- [x] 5.11 MCP 结果前缀（见 5.2）。变异：去掉前缀 → 4 条红
+- [x] 5.12 评审修正一（`feat/web` 同分支）。HTML 转换不再卡主线程：解析前做一道便宜的初筛
+      （线性扫描；`<div/>` 照样算打开，闭合标签只关栈里同名元素，多余的不减深度），解析后在 DOM
+      上**迭代**量深度，两道都过才交给 turndown，整段转换在 worker 线程里跑、硬超时 10 秒——实测
+      domino 解析两万层 `<div/>` 本身就要 13 秒以上，worker 不是可选项。代理路径也先本机解析，任一
+      地址非公网即拒；`localhost` / `*.localhost` 一律拒；主机名去掉末尾点再判。搜索端点覆盖只收
+      https，渠道不是 DeepSeek 时还要 `topos.web.search.allowNonDeepseekChannel: true`。NAT64 按前缀
+      长度取内嵌地址（`64:ff9b::/96` 取末 32 位，`64:ff9b:1::/48` 按 RFC 6052 的 /48 位置跳过 u
+      字节），其余 `rfc6052` 段判为非公网。`convert` 文件头改为如实描述（只删几类标签与标记层面
+      声明的隐藏）。变异：转换改回同步 → 2 红；初筛对不同名闭合标签也减深度 → 1 红；代理路径去掉
+      本机解析 → 4 红；无人值守也放行 → 1 红；不要求只读声明 → 2 红；拒绝规则改回精确比 → 1 红
+- [x] 5.13 评审修正二。转换资源：送转换前截到 1 MB 并标 `truncated`；进程内信号量同时最多 2 个
+      转换线程（等线程真的退出才放下一个）；线程堆上限 256 MB；接取消信号，取消即终止线程。
+      产物路径用例 `test/convert-dist.test.ts`（现编 `dist` 再转、超时后再转）。worker 代码只用动态
+      `import()`，开发环境需 Node ≥ 22.18（包内 README）。经代理且本机解析全是公网地址时，让代理
+      CONNECT 到已校验的 IP，Host / SNI 用原主机名；design §3.5 改正与代码不一致的三处并加「代理
+      路径的残余风险」。变异：去掉信号量 → 1 红；不先截断 → 1 红；代理路径不钉 IP → 2 红；NAT64 /48 取值偏一个字节 → 1 红（新增的 `64:ff9b:1:c000:1:100::` 那条，旧用例杀不死）
+
+后续（本切片未做）：
+
+- [ ] 插件配置界面缺 `allowFakeIp`、搜索端点覆盖、代理地址（`topos.web.proxy`）三项，目前只能改
+      `config.json` 的 `extensions["topos.web"]`；按 `rules/ux-design-workflow.md` 先出 UX 初稿再实现。
+      `web_search` 结果卡片同样未做
+- [ ] NAT64 只认两个固定前缀（`64:ff9b::/96`、`64:ff9b:1::/48`），未按报告做 `ipv4only.arpa` 探测网络自定前缀
+- 系统代理的例外表里 CIDR 写法（如 macOS 缺省的 `169.254/16`）不参与匹配，只认主机名与后缀
+- 代理路径的残余风险（design §3.5「代理路径的残余风险」）：fake-ip 环境下本机解析形同虚设，经代理
+  仍可到达内网与代理所在机器的 127.0.0.1；本机解析失败即交给代理，可被对两边分别作答的 DNS 利用；
+  交给代理解析时两次解析之间可重绑定。只能靠代理自身规则
+- [ ] 定时任务在标准模式下用不了网页工具：任务预批准是 `allowedViolations: []`，而
+      `isTaskPreapproved` 要求有越界才判得出，这两件工具没有越界，无人值守时一律 `no-channel` 拒。
+      方向：定时任务的预批准增加「只读网络取用」一类
+- 转换对大量平级兄弟节点是平方复杂度（turndown 逐个拼接输出）：1 MB 全是平级 `<p>` 实测约 9 秒，
+  贴着 10 秒硬超时；常见结构的 1 MB 页面约 1.3 秒
+- 插件目录铺设（staging）要把每个插件连同运行时依赖复制一遍，耗时随发行清单增长；加入本插件后
+  验收包 `control-contract` 用例实测约 28 秒，已把超时调到 90 秒，根治要靠铺设复用或硬链接
 
 ## 6. 识图快链路（`@topos/plugin-image-understanding`、core `Read`）
 
-- [ ] 6.1 `image_describe` 多图入参与联系表拼图；结果按序号拆回
-- [ ] 6.2 `Read` 对图片：主模型 `inputModalities` 含 `image` 时返回图像块（视 `ToolResult`
-      多块支持情况决定做不做，先核实再立任务）
+- [x] 6.1 `image_describe` 多图入参；结果按序号拆回。`paths`（1–6，`path` 仍收）；缺省原图按序作多分片
+      一次请求，合计超 20 MiB 才退回联系表（`pngjs` + `jpeg-js`，纯 JS），两条路都有总量上限。
+      裁决见 `topos-read-image-block/design.md` §2
+- [x] 6.2 `Read` 对图片：主模型 `inputModalities` 含 `image` 时返回图像块。核实结果：`ToolResult`
+      只有文本 `output` + 附件定位符，OpenAI 请求装配丢弃一切 `blob` 块，档案模态运行时无人读——
+      于是做成「`tool.result` 附件加 `modelVisible`（协议次版本 1）→ 投影成 `blob` 块 → 循环按定位符
+      取字节 → 请求装配放进紧跟这批 `tool` 消息的 `user` 消息」，不加事件也不加块种类。
+      裁决见 `topos-read-image-block/design.md` §1
 - [x] 6.3 删「这是你自己看不到图片时唯一的路」（`describe.ts` 描述重写，`no-prompt-section.test.ts` 钉「不含唯一」）
 
 ## 7. 验收
@@ -160,15 +274,24 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 ## 已知口子
 
 - **`workflow_start` 描述无条件承诺「[专家:x] 的步骤交给专家 x 执行」**：在没有子代理执行环境的运行里（团队成员的派生运行会删掉子代理配置键），执行体以「本次运行没有可用的专家执行环境」失败，该步落 failed。影响面小（成员通常不起流程），描述暂不按装配条件拆；若要拆，`workflow_start` 描述按子代理插件在场与否出两段。
-- **独立评审留下的后续项**（2026-10-15）：各包的内部词词表是同一张表的多份拷贝且内容不完全一致
-  （唯一事实源 `tools/eslint-plugin-topos/internal-jargon-patterns.cjs` 只被矩阵用例引用），应加一条
-  「各包词表 ⊆ 事实源」的一致性用例；`guard.ts` 的 `READ_ONLY_ADVICE` 与 41 节、`store/spill.ts` 的
-  `TRUNCATION_MARKER` 与 `spillNoteOf` 仍各说一遍；~~子运行压掉 `plugin.topos_plugin_subagent` 后配置
-  口袋里仍留着 `SUBAGENT_CONFIG_KEY`~~（已修：子代理面按深度与白名单同一个判断留或删，标志与键
-  同进同出，见 `topos-derived-run-projection`）；
-  「只读运行下 `artifact_publish` 成功」没有用例钉；~~`team-dispatch-prompt.test.ts` 仍有几处文案断言~~
-  （已改：派发规程与「不再判断要不要组队」改成节的进出与标识断言；剩一条否定式
-  `not.toContain('没有等成员的入口')` 守的是一句已删掉的错话，保留）。
+- ~~**独立评审留下的后续项**（2026-10-15）~~（全部已处理）：词表多份拷贝、只读回执与 41 节重复、
+  两层截断附注、只读交付无用例四项在 `fix/core-followups` 处理，裁决见「3.1 补记」；子运行残留
+  `SUBAGENT_CONFIG_KEY` 与 `team-dispatch-prompt.test.ts` 的文案断言见 `topos-derived-run-projection`。
+- **只读主运行没有交付落点**（`fix/core-followups` 补用例时撞出）：交付落点
+  （`artifactRunContribution` 的 `delegatedWritableRootDirnames`）只经
+  `delegatedWritableRootsByMode` 交给**派生运行**；主运行的 `extraWritableRoots` 只有
+  `defaultWritableRootsFor`（非 Windows 是整个主目录，Windows 为空），无人值守时
+  `narrowPolicyForUnattended` 又把主目录收掉。于是 **Windows 上的只读主运行、以及无人值守的只读
+  主运行（自动化缺省就是只读）里 `artifact_publish` 回 `path-outside-workspace`**，62 节「不受只读
+  运行的写入限制」与 58 节「缺省只读模式下可写入的只有产物」在这两格不成立。修法方向：两个组合根
+  给主运行的 `extraWritableRoots` 并上 `derivedWritableRoots.readOnly`、同时填
+  `workspaceConstrainedWritableRoots`（收窄会保留它们）；`materializePluginRunPlatformNeeds` 的
+  `required` 只看派生运行，主运行要无条件算落点。由 `openspec/changes/topos-readonly-write-boundary/` 诊断修复；验收包有一条 `it.fails` 等着它。
+- **只读运行的 shell 能写整个主目录**（同上撞出，未修）：`writableRootsFor` 对 `read-only` 只是
+  `byMode` 为空，`extraWritableRoots` 照加；两个组合根给主运行的额外根是整个主目录（非 Windows），
+  工作区通常在主目录里——于是交互档只读运行里，沙箱放行 shell 写工作区，只有 `Write` / `Edit`
+  被 `guardWriteMode` 拦。41 节「shell 里的重定向……同样写不进去」在这一格不成立。由 `openspec/changes/topos-readonly-write-boundary/` 修复（只读档
+  不再并主目录）。
 - ~~**团长派出的子代理子运行会继承团队标志与团队配置键**~~（已修：core 给派生运行一个领域无关的
   投影口 `projectDerivedRunConfig`，团队在运行附件里挂投影器把自己的两个配置键与四枚角色标志从
   非成员的派生运行上摘掉；装配矩阵的子代理角色按父运行单人 / 团长建模。裁决见
