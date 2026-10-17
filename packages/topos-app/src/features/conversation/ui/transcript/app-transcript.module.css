@@ -667,10 +667,6 @@
   height: 20px;
 }
 
-:global([data-scheme='dark']) .speakerAvatar[data-provider='codex'] img {
-  filter: invert(1);
-}
-
 /*
  * **在哪个目录里干的。** 它是路径，因此用等宽（DESIGN.md：等宽只给需要逐字符辨认的
  * 内容）；靠右、降一档颜色——它是这张卡的出处，不与名字争。

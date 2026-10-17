@@ -16,6 +16,7 @@ import {
   emptyTranscript,
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
+import { BrandIconProvider } from '@topos/ui/shared/ui/BrandIcon.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import type { ServerFrame } from '@topos/core/protocol';
 import { pluginEventType } from '@topos/plugin-contract';
@@ -34,7 +35,10 @@ function speechFrame(seq: number, speech: Record<string, unknown>): ServerFrame 
   return event(seq, { type: '$unknown', unknownType: SPEECH, payload: { type: SPEECH, speech } });
 }
 
-const SPEAKER = { name: 'Claude Code', product: 'claude', where: '/Users/z/Documents/custw' };
+const PIXEL = 'data:image/svg+xml;base64,PHN2Zy8+';
+const DECLARED = new Map([['brand-a', { src: PIXEL, darkSrc: PIXEL }]]);
+
+const SPEAKER = { name: 'Claude Code', product: 'brand-a', where: '/Users/z/Documents/custw' };
 
 function externalTranscript(speaker: Record<string, unknown> = SPEAKER): TranscriptState {
   return [
@@ -60,13 +64,25 @@ describe('另一位发言者 的执行卡', () => {
     expect(cards[0]?.getAttribute('data-speaker-turn')).toBe('Claude Code');
   });
 
-  it('头部说得出它是哪一家、在哪个目录里干的', () => {
+  it('产品种子没有声明图标时画通用占位，不画破图也不拿别的图顶', () => {
     const { container } = render(
       <TranscriptPane transcript={externalTranscript()} session={IDLE} />,
     );
     const card = container.querySelector('[data-speaker-turn]');
 
-    expect(card?.querySelector('[data-agent-product-icon="claude"]')).not.toBeNull();
+    expect(card?.querySelector('[data-brand-icon]')).toBeNull();
+    expect(card?.querySelector('[data-assistant-avatar] svg')).not.toBeNull();
+  });
+
+  it('头部说得出它是哪一家、在哪个目录里干的', () => {
+    const { container } = render(
+      <BrandIconProvider icons={DECLARED}>
+        <TranscriptPane transcript={externalTranscript()} session={IDLE} />
+      </BrandIconProvider>,
+    );
+    const card = container.querySelector('[data-speaker-turn]');
+
+    expect(card?.querySelectorAll('[data-brand-icon]')).toHaveLength(2);
     expect(card?.querySelector('[data-speaker-where]')?.textContent).toContain('custw');
   });
 

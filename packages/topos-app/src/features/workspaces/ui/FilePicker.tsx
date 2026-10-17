@@ -17,7 +17,7 @@ import { revealInView } from '@/features/launchpad/index.js';
 import type { MentionCandidate, MentionSection } from '@/features/mention-sources/index.js';
 import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
 import styles from '@/shared/ui/picker.module.css';
-import { AgentProductIcon, agentProductProviderOf } from '@topos/ui/shared/ui/AgentProductIcon.js';
+import { BrandIcon } from '@topos/ui/shared/ui/BrandIcon.js';
 import { cx } from '../../../shared/lib/cx.js';
 import type { ComposerFile, ComposerFileOrigin } from '../../../shared/lib/file-picker.js';
 import { useCeilingAwareHeight } from '../../../shared/lib/menu-float.js';
@@ -186,9 +186,7 @@ function offsetOf(sections: readonly MentionSection[], index: number): number {
 }
 
 function candidateFace(candidate: MentionCandidate) {
-  const provider =
-    candidate.product === undefined ? undefined : agentProductProviderOf(candidate.product);
-  return provider === undefined ? <Robot /> : <AgentProductIcon provider={provider} />;
+  return <BrandIcon seed={candidate.product} fallback={<Robot />} />;
 }
 
 /**

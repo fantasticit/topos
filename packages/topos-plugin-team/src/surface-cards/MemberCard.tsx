@@ -30,7 +30,7 @@ import { processState } from '@topos/ui/shared/lib/process-names.js';
 import { AgentAvatar } from '@topos/ui/shared/ui/AgentAvatar.js';
 import { MarkdownBody } from '@topos/ui/shared/ui/MarkdownBody.js';
 import { ProcessSteps } from '@topos/ui/shared/ui/ProcessSteps.js';
-import { AgentProductIcon, agentProductProviderOf } from '@topos/ui/shared/ui/AgentProductIcon.js';
+import { AgentProductIcon, agentProductProviderOf } from '../surface/AgentProductIcon.js';
 
 import { BRAND_NAME } from '../brand.js';
 import { localAgentLabelOf } from '../runtime-label.js';

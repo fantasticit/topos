@@ -1,7 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { parseToposPluginManifest } from '@topos/plugin-contract';
 import { describe, expect, it } from 'vitest';
+
+import { agentProductProviderOf } from '@/surface/AgentProductIcon.js';
 
 describe('团队插件清单', () => {
   it('五件工具都声明完整展示 descriptor', async () => {
@@ -30,5 +33,16 @@ describe('团队插件清单', () => {
       { id: 'team_create', complete: true },
       { id: 'expert_create', complete: true },
     ]);
+  });
+
+  it('为成员运行时的产品种子声明品牌图标，且清单整份通过契约解析', async () => {
+    const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
+    const manifest = parseToposPluginManifest(text);
+    const declared = (manifest.declares.brandIcons ?? []).map(({ id }) => id);
+
+    expect(declared).toEqual(['claude', 'codex', 'gemini']);
+    // 声明与界面自己画得出标志的那几家是同一份名单。
+    expect(declared.every((id) => agentProductProviderOf(id) === id)).toBe(true);
+    expect(manifest.declares.brandIcons?.find(({ id }) => id === 'codex')?.darkSrc).toBeDefined();
   });
 });
