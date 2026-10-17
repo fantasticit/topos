@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Button, Form, Input, Select, Typography } from 'antd';
+import { ArrowLeft } from '@phosphor-icons/react';
 
 import styles from './collaboration-workspace.module.css';
 
@@ -40,60 +42,89 @@ export interface Comment {
 }
 
 export function messageOf(error: unknown): string {
+  if (error instanceof TypeError) {
+    return '无法连接协作服务。请核对服务地址与运行状态后重试。';
+  }
   return error instanceof Error ? error.message : '请求失败，请稍后重试。';
 }
 
-export function LoginPane(props: { client: Client; onConnected: () => void }) {
+export function LoginPane(props: { client: Client; onConnected: () => void; onBack: () => void }) {
   const [url, setUrl] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   return (
-    <form
-      className={styles.login}
-      onSubmit={(event) => {
-        event.preventDefault();
-        setBusy(true);
-        void props.client
-          .callControl('collab.login', { url, email, password })
-          .then(() => {
-            setPassword('');
-            props.onConnected();
-          })
-          .catch((cause: unknown) => setError(messageOf(cause)))
-          .finally(() => setBusy(false));
-      }}
-    >
-      <h2>连接协作服务</h2>
-      <p>输入管理员提供的服务地址和账号，打开受邀页面。</p>
-      <label>
-        服务地址
-        <input type="url" value={url} onChange={(event) => setUrl(event.target.value)} required />
-      </label>
-      <label>
-        邮箱
-        <input
-          type="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          required
-        />
-      </label>
-      <label>
-        口令
-        <input
-          type="password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          required
-        />
-      </label>
-      {error === '' ? null : <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>
-        登录
-      </button>
-    </form>
+    <section className={styles.loginShell}>
+      <Button
+        type="text"
+        icon={<ArrowLeft size={16} />}
+        className={styles.loginBack ?? ''}
+        onClick={props.onBack}
+      >
+        返回我的文件
+      </Button>
+      <form
+        className={styles.login}
+        onSubmit={(event) => {
+          event.preventDefault();
+          setError('');
+          setBusy(true);
+          void props.client
+            .callControl('collab.login', { url, email, password })
+            .then(() => {
+              setPassword('');
+              props.onConnected();
+            })
+            .catch((cause: unknown) => {
+              setPassword('');
+              setError(messageOf(cause));
+            })
+            .finally(() => setBusy(false));
+        }}
+      >
+        <Typography.Title level={2}>连接协作服务</Typography.Title>
+        <Typography.Paragraph type="secondary">
+          使用管理员提供的服务地址和账号，访问受邀页面。
+        </Typography.Paragraph>
+        <Form layout="vertical" component={false}>
+          <Form.Item label="服务地址" htmlFor="collab-service-url" required>
+            <Input
+              id="collab-service-url"
+              type="url"
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+              placeholder="请输入管理员提供的服务地址"
+              required
+            />
+          </Form.Item>
+          <Form.Item label="邮箱" htmlFor="collab-email" required>
+            <Input
+              id="collab-email"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </Form.Item>
+          <Form.Item label="口令" htmlFor="collab-password" required>
+            <Input.Password
+              id="collab-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+          </Form.Item>
+        </Form>
+        {error === '' ? null : <Alert role="alert" type="error" showIcon title={error} />}
+        <Button type="primary" htmlType="submit" aria-label="登录" loading={busy} block>
+          登录
+        </Button>
+        <Typography.Text type="secondary">
+          无法连接时，请联系管理员核对服务地址与运行状态。
+        </Typography.Text>
+      </form>
+    </section>
   );
 }
 
@@ -108,21 +139,21 @@ export function PageList(props: {
       <h2>协作页面</h2>
       {props.pages.length === 0 ? <p>尚无可访问的页面。请联系页面所有者邀请您的账号。</p> : null}
       {props.pages.map((page) => (
-        <button
+        <Button
           key={page.id}
-          type="button"
+          htmlType="button"
           onClick={() => props.onOpen(page.id)}
           aria-label={`打开${page.title}`}
         >
           <span>{page.title}</span>
           <small>版本 {page.version}</small>
-        </button>
+        </Button>
       ))}
       {props.invitations.length === 0 ? null : <h3>待接受的邀请</h3>}
       {props.invitations.map((invitation) => (
-        <button key={invitation.id} type="button" onClick={() => props.onAccept(invitation.id)}>
+        <Button key={invitation.id} htmlType="button" onClick={() => props.onAccept(invitation.id)}>
           接受页面邀请
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -154,7 +185,7 @@ export function SharingPane(props: {
     <aside className={styles.side}>
       <div className={styles.sideHead}>
         <h2>共享设置</h2>
-        <button onClick={props.onClose}>返回页面</button>
+        <Button onClick={props.onClose}>返回页面</Button>
       </div>
       <p>仅受邀账号可访问；页面链接本身不授予权限。</p>
       <ul>
@@ -163,25 +194,26 @@ export function SharingPane(props: {
             {member.email} · {roleLabels[member.role]}
             {props.page.role === 'owner' && member.role !== 'owner' ? (
               <>
-                <select
+                <Select
                   aria-label={`${member.email} 的权限`}
                   value={member.role}
-                  onChange={(event) => {
+                  onChange={(value) => {
                     void props.client
                       .callControl('collab.member-role', {
                         pageId: props.page.id,
                         userId: member.userId,
-                        role: event.target.value,
+                        role: value,
                       })
                       .then(props.onMembers)
                       .catch((cause: unknown) => setNotice(messageOf(cause)));
                   }}
-                >
-                  <option value="editor">可编辑</option>
-                  <option value="reader">只读</option>
-                </select>
-                <button
-                  type="button"
+                  options={[
+                    { value: 'editor', label: '可编辑' },
+                    { value: 'reader', label: '只读' },
+                  ]}
+                />
+                <Button
+                  htmlType="button"
                   onClick={() => {
                     void props.client
                       .callControl('collab.member-revoke', {
@@ -193,7 +225,7 @@ export function SharingPane(props: {
                   }}
                 >
                   移除访问权限
-                </button>
+                </Button>
               </>
             ) : null}
           </li>
@@ -206,8 +238,8 @@ export function SharingPane(props: {
             {invitations.map((invitation) => (
               <li key={invitation.id}>
                 {invitation.email} · {roleLabels[invitation.role]}
-                <button
-                  type="button"
+                <Button
+                  htmlType="button"
                   onClick={() => {
                     void props.client
                       .callControl('collab.invitation-revoke', {
@@ -222,7 +254,7 @@ export function SharingPane(props: {
                   }}
                 >
                   撤销邀请
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -244,7 +276,7 @@ export function SharingPane(props: {
         >
           <label>
             邀请邮箱
-            <input
+            <Input
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
@@ -253,18 +285,19 @@ export function SharingPane(props: {
           </label>
           <label>
             权限
-            <select
+            <Select
               value={role}
-              onChange={(event) => setRole(event.target.value as 'editor' | 'reader')}
-            >
-              <option value="editor">可编辑</option>
-              <option value="reader">只读</option>
-            </select>
+              onChange={(value) => setRole(value)}
+              options={[
+                { value: 'editor', label: '可编辑' },
+                { value: 'reader', label: '只读' },
+              ]}
+            />
           </label>
-          <button type="submit">发送邀请</button>
+          <Button htmlType="submit">发送邀请</Button>
         </form>
       ) : null}
-      {notice === '' ? null : <p role="status">{notice}</p>}
+      {notice === '' ? null : <Alert role="status" type="info" title={notice} />}
     </aside>
   );
 }
@@ -293,7 +326,7 @@ export function CommentsPane(props: {
     <aside className={styles.side}>
       <div className={styles.sideHead}>
         <h2>评论</h2>
-        <button onClick={props.onClose}>返回页面</button>
+        <Button onClick={props.onClose}>返回页面</Button>
       </div>
       {props.comments.length === 0 ? <p>还没有评论。</p> : null}
       <ul className={styles.commentList}>
@@ -311,8 +344,8 @@ export function CommentsPane(props: {
             {comment.nodeId !== 'document' && !nodeIds.has(comment.nodeId) ? ' · 原位置已删除' : ''}
             {comment.resolved ? ' · 已解决' : ''}
             {!comment.resolved && props.page.role !== 'reader' ? (
-              <button
-                type="button"
+              <Button
+                htmlType="button"
                 onClick={() => {
                   void props.client
                     .callControl('collab.resolve-comment', {
@@ -324,7 +357,7 @@ export function CommentsPane(props: {
                 }}
               >
                 标记已解决
-              </button>
+              </Button>
             ) : null}
           </li>
         ))}
@@ -343,22 +376,22 @@ export function CommentsPane(props: {
       >
         <label>
           评论位置
-          <select value={nodeId} onChange={(event) => setNodeId(event.target.value)}>
-            <option value="document">整个页面</option>
-            {nodes.map((node) => (
-              <option key={node.id} value={node.id}>
-                {node.label}
-              </option>
-            ))}
-          </select>
+          <Select
+            value={nodeId}
+            onChange={setNodeId}
+            options={[
+              { value: 'document', label: '整个页面' },
+              ...nodes.map((node) => ({ value: node.id, label: node.label })),
+            ]}
+          />
         </label>
         <label>
           新评论
-          <textarea value={body} onChange={(event) => setBody(event.target.value)} required />
+          <Input.TextArea value={body} onChange={(event) => setBody(event.target.value)} required />
         </label>
-        <button type="submit">发表评论</button>
+        <Button htmlType="submit">发表评论</Button>
       </form>
-      {error === '' ? null : <p role="alert">{error}</p>}
+      {error === '' ? null : <Alert role="alert" type="error" showIcon title={error} />}
     </aside>
   );
 }

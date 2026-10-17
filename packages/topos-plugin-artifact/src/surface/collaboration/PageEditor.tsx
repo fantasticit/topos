@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Button, Input } from 'antd';
 
 import { createDatabaseMessageBridge } from './database-bridge.js';
 import { sandboxPageOf } from './sandbox-page.js';
@@ -246,7 +247,7 @@ export function PageEditor(props: {
   return (
     <div className={styles.editor}>
       <header className={styles.editorHead}>
-        <button onClick={props.onBack}>返回页面列表</button>
+        <Button onClick={props.onBack}>返回页面列表</Button>
         <div>
           <h2>{page.title}</h2>
           <span>
@@ -258,10 +259,10 @@ export function PageEditor(props: {
               : ''}
           </span>
         </div>
-        <button onClick={() => setPanel('comments')}>评论</button>
-        <button onClick={() => setPanel('share')}>共享</button>
+        <Button onClick={() => setPanel('comments')}>评论</Button>
+        <Button onClick={() => setPanel('share')}>共享</Button>
         {props.publishedVersion === null ? null : (
-          <button
+          <Button
             onClick={() => {
               if (mode === 'published') {
                 setMode('preview');
@@ -277,15 +278,15 @@ export function PageEditor(props: {
             }}
           >
             {mode === 'published' ? '返回当前版本' : `查看已发布版本 ${props.publishedVersion}`}
-          </button>
+          </Button>
         )}
         {page.role === 'reader' ? null : (
-          <button onClick={() => setMode(mode === 'preview' ? 'source' : 'preview')}>
+          <Button onClick={() => setMode(mode === 'preview' ? 'source' : 'preview')}>
             {mode === 'preview' ? '编辑 HTML' : '预览页面'}
-          </button>
+          </Button>
         )}
         {page.role === 'owner' ? (
-          <button
+          <Button
             disabled={
               saving ||
               conflict ||
@@ -303,21 +304,20 @@ export function PageEditor(props: {
             }}
           >
             发布当前版本
-          </button>
+          </Button>
         ) : null}
         {page.role === 'reader' ? null : (
-          <button
+          <Button
+            type="primary"
             onClick={save}
             disabled={saving || conflict || draft === page.files['index.html']}
           >
             保存修改
-          </button>
+          </Button>
         )}
       </header>
       {status === '' ? null : (
-        <p role="status" className={styles.status}>
-          {status}
-        </p>
+        <Alert role="status" className={styles.status ?? ''} type="info" title={status} />
       )}
       {conflict ? (
         <div role="alert" className={styles.conflict}>
@@ -327,13 +327,13 @@ export function PageEditor(props: {
             <div className={styles.conflictVersions}>
               <label>
                 您的草稿
-                <textarea readOnly value={draft} />
+                <Input.TextArea readOnly value={draft} />
               </label>
               <label>
                 最新版本 {remote.version}
-                <textarea readOnly value={remote.files['index.html'] ?? ''} />
+                <Input.TextArea readOnly value={remote.files['index.html'] ?? ''} />
               </label>
-              <button
+              <Button
                 onClick={() => {
                   onPage(remote);
                   setConflict(false);
@@ -341,10 +341,10 @@ export function PageEditor(props: {
                 }}
               >
                 以最新版本为基线继续编辑
-              </button>
+              </Button>
             </div>
           )}
-          <button onClick={reload}>重新载入当前版本</button>
+          <Button onClick={reload}>重新载入当前版本</Button>
         </div>
       ) : null}
       <div className={styles.editorBody}>
@@ -377,7 +377,7 @@ export function PageEditor(props: {
           {page.role === 'reader' || mode !== 'source' ? null : (
             <label>
               页面 HTML
-              <textarea
+              <Input.TextArea
                 aria-label="页面 HTML"
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}

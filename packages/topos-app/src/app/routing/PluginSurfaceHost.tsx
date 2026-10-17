@@ -1,10 +1,6 @@
 import { Button } from 'antd';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import {
-  parseSurfacePlatformRequest,
-  type SurfaceInstancesPush,
-  type SurfaceReport,
-} from '@topos/plugin-contract';
+import { parseSurfacePlatformRequest, type SurfaceReport } from '@topos/plugin-contract';
 
 import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 import { openExternalLink } from '@/platform/desktop/open-link.js';
@@ -23,6 +19,7 @@ import {
   type SurfaceChannel,
 } from './plugin-surface-port.js';
 import { createSurfaceTopicBridge, type SurfaceTopicSource } from './plugin-surface-topics.js';
+import { appearancePushTo, instancesPushTo, pushCurrentInstances } from './plugin-surface-push.js';
 import {
   isHostingRequest,
   performHostingRequest,
@@ -37,6 +34,7 @@ import {
 } from './plugin-surface-requests.js';
 import {
   performAppearanceRequest,
+  useAppearancePush,
   type AppearancePlatformPort,
 } from './plugin-surface-appearance.js';
 import { SURFACE_LOAD_TIMEOUT_MS, type SurfaceFailureReason } from './plugin-surface-load.js';
@@ -283,6 +281,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const pushInstances = useRef<((value: NonNullable<typeof props.instances>) => void) | undefined>(
     undefined,
   );
+  const pushAppearance = useAppearancePush(props.appearance);
   useEffect(() => {
     if (props.instances !== undefined) {
       pushInstances.current?.(props.instances);
@@ -404,28 +403,25 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       frame.current?.contentWindow?.postMessage(
         {
           kind: 'topos.surface.connected',
-          protocol: { major: 1, minor: 1 },
+          protocol: { major: 1, minor: 2 },
           surfaceId: props.surface.id,
           generation: session.generation,
         },
         '*',
         [channel.port2],
       );
-      pushInstances.current = (value) => {
-        const push: SurfaceInstancesPush = { kind: 'topos.surface.instances', instances: value };
-        channel.port1.postMessage(push);
-      };
-      if (instances.current !== undefined) {
-        pushInstances.current(instances.current);
-      }
+      pushInstances.current = instancesPushTo(channel.port1);
+      pushAppearance.current = appearancePushTo(channel.port1);
+      pushCurrentInstances(instances.current, pushInstances.current);
     };
     window.addEventListener('message', connect);
     return () => {
       window.removeEventListener('message', connect);
       pushInstances.current = undefined;
+      pushAppearance.current = undefined;
       disposePort?.();
     };
-  }, [props.bridge, props.surface, session]);
+  }, [props.bridge, props.surface, session, pushAppearance]);
 
   if (!props.active) {
     return null;

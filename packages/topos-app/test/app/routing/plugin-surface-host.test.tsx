@@ -561,6 +561,68 @@ describe('通用插件界面容器', () => {
   });
 });
 
+describe('插件界面的外观同步', () => {
+  it('主题变化时通知同一界面端口，不重新创建 iframe', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const bridge = bridgeOf(async (method) =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/surface.html',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+          }
+        : {},
+    );
+    const appearance = (scheme: 'light' | 'dark') => ({
+      tokens: () => ({ appearance: { scheme, typeSize: 14, fontSmoothing: true } }),
+      installThemePack: async () => ({}),
+      applyTheme: async () => ({}),
+      previewThemePack: async () => ({}),
+      clearPreview: async () => ({}),
+    });
+    const view = render(
+      <PluginSurfaceHost
+        active
+        appearance={appearance('light')}
+        bridge={bridge}
+        surface={surface}
+      />,
+    );
+    const frame = (await screen.findByTitle('夹具页面')) as HTMLIFrameElement;
+    const post = vi.spyOn(frame.contentWindow as Window, 'postMessage');
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: {
+          kind: 'topos.surface.connect',
+          nonce: 'surface-nonce',
+          protocol: { major: 1, minor: 2 },
+          surfaceId: surface.id,
+          generation: 1,
+        },
+      }),
+    );
+    const calls = post.mock.calls as unknown as readonly [unknown, unknown, TestPort[]][];
+    const clientPort = calls[0]?.[2]?.[0];
+    if (clientPort === undefined) {
+      throw new Error('界面端口未建立。');
+    }
+    const received: unknown[] = [];
+    clientPort.onmessage = (event) => received.push(event.data);
+    view.rerender(
+      <PluginSurfaceHost
+        active
+        appearance={appearance('dark')}
+        bridge={bridge}
+        surface={surface}
+      />,
+    );
+    await waitFor(() => expect(received).toContainEqual({ kind: 'topos.surface.appearance' }));
+    expect(screen.getByTitle('夹具页面')).toBe(frame);
+  });
+});
+
 describe('统一加载时限', () => {
   const opened = {
     path: '/plugin-surface/opaque/dist/surface.html',

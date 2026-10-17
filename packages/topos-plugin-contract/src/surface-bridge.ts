@@ -100,6 +100,11 @@ export interface SurfaceInstancesPush {
   readonly instances: readonly { readonly key: string; readonly payload: unknown }[];
 }
 
+/** 宿主外观变化信号；界面随后经授权能力重取当前 token，不信任推送数据。 */
+export interface SurfaceAppearancePush {
+  readonly kind: 'topos.surface.appearance';
+}
+
 export type SurfacePlatformCapability = (typeof SURFACE_PLATFORM_CAPABILITIES)[number];
 
 export type SurfaceInputRequestAction =

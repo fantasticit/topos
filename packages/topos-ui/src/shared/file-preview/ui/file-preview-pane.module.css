@@ -47,7 +47,8 @@
   white-space: nowrap;
 }
 
-.previewHead span {
+.previewMeta,
+.previewMeta span {
   color: hsl(var(--foreground) / 0.55);
   font-size: var(--fs-xs);
 }
@@ -118,7 +119,7 @@
   overflow: hidden;
 }
 
-.previewActions > :global(.ant-btn) {
+.previewActions > :global(.ant-btn-icon-only) {
   width: 32px;
   min-width: 32px;
   height: 32px;

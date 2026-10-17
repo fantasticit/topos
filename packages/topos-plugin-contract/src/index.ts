@@ -39,6 +39,7 @@ export {
   type SurfacePlatformCapability,
   type SurfaceReport,
   type SurfaceInstancesPush,
+  type SurfaceAppearancePush,
   type SurfaceTopicPush,
   type SurfaceInputRequestAction,
   type SurfacePlatformRequest,

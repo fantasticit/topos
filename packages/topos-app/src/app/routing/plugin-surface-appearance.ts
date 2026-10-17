@@ -3,6 +3,36 @@
  * 从 `PluginSurfaceHost.tsx` 分出来是行数逼的。
  */
 import type { SurfacePlatformRequest } from '@topos/plugin-contract';
+import { useEffect, useRef } from 'react';
+
+/** 外观端口随 App 状态更新；只在外观快照真变时通知已经连接的 iframe。 */
+export function useAppearancePush(appearance: AppearancePlatformPort | undefined) {
+  const push = useRef<(() => void) | undefined>(undefined);
+  const last = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (appearance === undefined) {
+      return;
+    }
+    let current = true;
+    void Promise.resolve()
+      .then(() => appearance.tokens())
+      .then((value) => {
+        if (!current) {
+          return;
+        }
+        const key = JSON.stringify((value as { appearance?: unknown } | null)?.appearance ?? null);
+        if (key !== last.current) {
+          last.current = key;
+          push.current?.();
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [appearance]);
+  return push;
+}
 
 export interface AppearancePlatformPort {
   tokens(): unknown | Promise<unknown>;

@@ -6,42 +6,21 @@
   color: hsl(var(--foreground));
 }
 
-.workspace button,
-.workspace input,
-.workspace select,
-.workspace textarea {
-  font: inherit;
+.loginShell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 16px 24px;
 }
 
-.workspace button {
-  border: 1px solid hsl(var(--border));
-  border-radius: 8px;
-  background: var(--surface-content);
-  color: hsl(var(--foreground));
-  cursor: pointer;
-  padding: 7px 12px;
+.loginBack {
+  align-self: flex-start;
 }
 
-.workspace button:hover,
-.workspace button:focus-visible {
-  border-color: hsl(var(--primary));
-}
-
-.workspace button:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
-.workspace input,
-.workspace select,
-.workspace textarea {
-  box-sizing: border-box;
-  width: 100%;
-  border: 1px solid hsl(var(--border));
-  border-radius: 7px;
-  background: var(--surface-content);
-  color: hsl(var(--foreground));
-  padding: 8px 10px;
+.workspaceActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .workspace label {
@@ -51,9 +30,17 @@
 
 .login {
   display: grid;
-  width: min(100%, 420px);
+  width: min(100%, 432px);
   gap: 16px;
-  margin: 48px auto;
+  margin: 64px auto 32px;
+}
+
+.login :global(.ant-btn-primary) {
+  min-height: 44px;
+}
+
+.login :global(.ant-form-item) {
+  margin-bottom: 0;
 }
 
 .login h2,
@@ -80,6 +67,9 @@
   align-items: center;
   justify-content: space-between;
   text-align: left;
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
 }
 
 .list small,

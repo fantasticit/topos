@@ -1,3 +1,4 @@
+import { Alert, Button, Spin } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import styles from './collaboration-workspace.module.css';
@@ -143,12 +144,13 @@ export function CollaborationWorkspace(props: {
     }
   }, [page, props.client]);
   if (connected === null) {
-    return <p>正在连接协作服务…</p>;
+    return <Spin description="正在连接协作服务" size="large" />;
   }
   if (!connected) {
     return (
       <LoginPane
         client={props.client}
+        onBack={props.onBack}
         onConnected={() => {
           epoch.current += 1;
           setConnected(true);
@@ -159,27 +161,29 @@ export function CollaborationWorkspace(props: {
   const editorEpoch = epoch.current;
   return (
     <section className={styles.workspace}>
-      {error === '' ? null : <p role="alert">{error}</p>}
+      {error === '' ? null : <Alert role="alert" type="error" showIcon title={error} />}
       {page === null ? (
         <>
-          <button onClick={props.onBack}>返回我的文件</button>
-          <button
-            onClick={() => {
-              epoch.current += 1;
-              setPages([]);
-              setInvitations([]);
-              setError('');
-              void props.client
-                .callControl('collab.disconnect')
-                .then(() => {
-                  setPage(null);
-                  setConnected(false);
-                })
-                .catch((cause: unknown) => setError(messageOf(cause)));
-            }}
-          >
-            退出协作账号
-          </button>
+          <div className={styles.workspaceActions}>
+            <Button onClick={props.onBack}>返回我的文件</Button>
+            <Button
+              onClick={() => {
+                epoch.current += 1;
+                setPages([]);
+                setInvitations([]);
+                setError('');
+                void props.client
+                  .callControl('collab.disconnect')
+                  .then(() => {
+                    setPage(null);
+                    setConnected(false);
+                  })
+                  .catch((cause: unknown) => setError(messageOf(cause)));
+              }}
+            >
+              退出协作账号
+            </Button>
+          </div>
           <PageList
             pages={pages}
             invitations={invitations}

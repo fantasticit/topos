@@ -1,4 +1,4 @@
-import { ConfigProvider } from 'antd';
+import { Button, ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -21,7 +21,7 @@ import { CollaborationWorkspace } from './collaboration/CollaborationWorkspace.j
 
 /** 「我的文件」隔离界面只用到界面桥的这几样。 */
 export type LibrarySurfaceClient = LibrarySurfaceCalls &
-  Pick<PluginSurfaceClient, 'close' | 'subscribe'>;
+  Pick<PluginSurfaceClient, 'close' | 'subscribe' | 'onAppearance'>;
 
 /** 页面组件对界面桥的要求：主题订阅可缺省（用例与预览不接它即不实时）。 */
 export type LibrarySurfaceAppClient = LibrarySurfaceCalls &
@@ -151,16 +151,17 @@ export function LibrarySurfaceApp(props: {
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 12 }}>
           {view === 'library' ? (
             <nav aria-label="我的文件视图">
-              <button type="button" onClick={() => setView('collaboration')}>
-                协作页面
-              </button>
+              <Button onClick={() => setView('collaboration')}>协作页面</Button>
             </nav>
           ) : null}
           <div style={{ flex: 1, minHeight: 0 }}>
             {view === 'collaboration' ? (
               <CollaborationWorkspace
                 client={props.client}
-                onBack={() => setView('library')}
+                onBack={() => {
+                  setPendingArtifact(undefined);
+                  setView('library');
+                }}
                 {...(pendingArtifact === undefined ? {} : { initialArtifact: pendingArtifact })}
                 onCreated={() => setPendingArtifact(undefined)}
               />
@@ -236,17 +237,33 @@ export async function mountLibrarySurface(
   connect: () => Promise<LibrarySurfaceClient>,
 ): Promise<() => void> {
   const client = await connect();
-  const appearance = await surfaceAppearanceOf(client);
-  paintSurfaceRoot(document.documentElement, appearance);
   const root = createRoot(element);
-  root.render(
-    <LibrarySurfaceApp
-      client={client}
-      scheme={appearance.scheme}
-      {...(appearance.typeSize === undefined ? {} : { typeSize: appearance.typeSize })}
-    />,
-  );
+  let live = true;
+  let generation = 0;
+  const apply = (appearance: LibrarySurfaceAppearance) => {
+    paintSurfaceRoot(document.documentElement, appearance);
+    root.render(
+      <LibrarySurfaceApp
+        client={client}
+        scheme={appearance.scheme}
+        {...(appearance.typeSize === undefined ? {} : { typeSize: appearance.typeSize })}
+      />,
+    );
+  };
+  const refresh = async () => {
+    const requestedAt = ++generation;
+    const appearance = await surfaceAppearanceOf(client);
+    if (live && requestedAt === generation) {
+      apply(appearance);
+    }
+  };
+  const stopAppearance = client.onAppearance(() => {
+    void refresh();
+  });
+  await refresh();
   return () => {
+    live = false;
+    stopAppearance();
     root.unmount();
     client.close();
   };

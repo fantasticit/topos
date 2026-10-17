@@ -1,4 +1,9 @@
-import type { SurfaceInstancesPush, SurfaceReport, SurfaceTopicPush } from '@topos/plugin-contract';
+import type {
+  SurfaceAppearancePush,
+  SurfaceInstancesPush,
+  SurfaceReport,
+  SurfaceTopicPush,
+} from '@topos/plugin-contract';
 
 import {
   PLUGIN_SURFACE_PROTOCOL,
@@ -57,6 +62,8 @@ export interface PluginSurfaceClient {
    * 已到的那一组立刻交给它。返回退订函数。
    */
   onInstances(listener: (instances: SurfaceInstancesPush['instances']) => void): () => void;
+  /** 宿主外观变化后重新读取 `appearance.tokens`；不携带未授权的主题数据。 */
+  onAppearance(listener: () => void): () => void;
   close(): void;
 }
 
@@ -174,6 +181,21 @@ function instancesPushOf(value: unknown): SurfaceInstancesPush | null {
 
 type InstancesListener = (instances: SurfaceInstancesPush['instances']) => void;
 
+function deliverAppearance(value: unknown, listeners: ReadonlySet<() => void>): boolean {
+  if ((value as SurfaceAppearancePush | null)?.kind !== 'topos.surface.appearance') {
+    return false;
+  }
+  for (const listener of listeners) {
+    listener();
+  }
+  return true;
+}
+
+function listenAppearance(listeners: Set<() => void>, listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 /** 实时卡实例的收件处：留住最新一组，后到的监听立刻拿到它。 */
 function createInstanceFeed() {
   const listeners = new Set<InstancesListener>();
@@ -254,9 +276,13 @@ function clientOf(
   >();
   const topics = new Map<string, TopicListener>();
   const instances = createInstanceFeed();
+  const appearanceListeners = new Set<() => void>();
   let closed = false;
   port.onmessage = (event) => {
     if (instances.receive(event.data)) {
+      return;
+    }
+    if (deliverAppearance(event.data, appearanceListeners)) {
       return;
     }
     const push = topicPushOf(event.data);
@@ -317,6 +343,7 @@ function clientOf(
     onInstances(listener) {
       return instances.add(listener);
     },
+    onAppearance: (listener) => listenAppearance(appearanceListeners, listener),
     close() {
       if (closed) {
         return;
@@ -325,6 +352,7 @@ function clientOf(
       onClose();
       topics.clear();
       instances.clear();
+      appearanceListeners.clear();
       port.onmessage = null;
       port.close();
       for (const request of pending.values()) {
