@@ -386,6 +386,33 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
   「无需重启应用」。
 - 「无法运行」合并版本过低与受限环境里起不来两种原因，句子各自写原因（图中示例为版本过低）。
 
+### S-DR-01 最低支持线预发布版提示（2026-10-17，用户已确认初稿）
+
+![S-DR-01 预发布版提示（亮）](assets/ux-document-render-v2.1-prerelease-light.png)
+![S-DR-01 预发布版提示（暗）](assets/ux-document-render-v2.1-prerelease-dark.png)
+
+设计源：`assets/document-render-v2.html` 与 `assets/render-soffice-prerelease-draft.mjs`。
+只替换既有「已启用，但……」状态行中的文字，不改卡片结构、动作或交互；图里只保留
+一张卡片，因为真实界面同一时刻只呈现一种状态。拟用文字：
+
+> 已安装的 LibreOffice（26.2.0.0.beta1）尚未达到 26.2 正式版要求，渲染文档的功能不会出现。请从 LibreOffice 官网下载并安装 26.2 正式版或更高版本，安装完成后无需重启应用。
+
+平台在卡片前加既有的「已启用，但」。该文案只用于处在最低支持线 26.2 的开发或预发布版；
+较旧的正式版仍沿用 v2 的版本过低说明。用户已于 2026-10-17 确认此亮暗初稿，
+实现只改插件自报的状态文案，不改页面组件。
+
+### S-DR-02 开发版版本数据示意（2026-10-17）
+
+![S-DR-02 开发版版本数据（亮）](assets/ux-document-render-v2.1-dev-light.png)
+![S-DR-02 开发版版本数据（暗）](assets/ux-document-render-v2.1-dev-dark.png)
+
+设计源：`assets/document-render-v2.html` 与 `assets/render-soffice-dev-draft.mjs`。这两张图只把
+2026-10-16 已获用户确认的 v2 可用态中的动态版本值换成 `26.8.0.0.alpha0`，路径也是示例；
+**不是新增 UI 方案，也不声称这两张图已获用户确认**。现有 S-DR-02 组件本来就显示
+`status.version` 和实际执行文件路径；本次仅修正版本解析与状态数据，不改页面组件、交互、
+文案模板、权限或动效。就绪自报和配置页读取同一个渲染器状态。亮暗主题、窄窗口换行、键盘
+焦点、加载/失败状态、保存/清空/返回/重新检测，均沿用 v2 既有约定。
+
 ### S-DR-02 「配置」二级页（已实现为插件自有 surface，见 §十三、tasks 8.6）
 
 ![S-DR-02 未安装（亮）](assets/ux-document-render-v2-sub-missing-light.png)

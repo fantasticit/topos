@@ -10,10 +10,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createProcessContext, mutateSystemConfig, type ProcessContext } from '@topos/core';
 
+import { createReadinessHandler } from '@/readiness.js';
 import { createRendererSource } from '@/renderer-source.js';
 import { DOCUMENT_RENDER_CONFIG_KEY } from '@/runtime.js';
 import { createSettingsControlHandler } from '@/settings-control.js';
-import { SETTINGS_SAVE_METHOD } from '@/settings.js';
+import { SETTINGS_READ_METHOD, SETTINGS_SAVE_METHOD } from '@/settings.js';
 
 let home: string;
 let process: ProcessContext;
@@ -44,6 +45,25 @@ describe('产线渲染器来源', () => {
     const status = await createRendererSource().of(process).status();
 
     expect(status.available ? 'available' : status.reason).toBe('configured-invalid');
+  });
+});
+
+describe('开发版探测接线', () => {
+  it('真实配置路径的版本结果同时供就绪自报与配置页读取', async () => {
+    const executable = path.join(home, 'soffice-dev');
+    await writeFile(executable, '#!/bin/sh\nprintf "LibreOfficeDev 26.8.0.0.alpha0 build\\n"\n');
+    await chmod(executable, 0o755);
+    await configure(executable);
+    const source = createRendererSource();
+    const context = { home, runtime: process } as never;
+
+    expect(await createReadinessHandler(source)(context)).toEqual({ ready: true });
+    const view = await createSettingsControlHandler(source)(context, SETTINGS_READ_METHOD, {});
+    expect(view.status).toEqual({
+      available: true,
+      version: '26.8.0.0.alpha0',
+      executable,
+    });
   });
 });
 
