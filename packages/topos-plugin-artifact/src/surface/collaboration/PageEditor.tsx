@@ -54,7 +54,7 @@ export function PageEditor(props: {
       sandboxPageOf(
         mode === 'published' ? (publishedPage?.files['index.html'] ?? '') : draft,
         nonce,
-        window.location.origin,
+        window.origin, // 外层插件 iframe 为不透明源，location.origin 不是实际消息源。
         mode === 'published' ? publishedPage?.files : page.files,
         cspNonce,
       ),

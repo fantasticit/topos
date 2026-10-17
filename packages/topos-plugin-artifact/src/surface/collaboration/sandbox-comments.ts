@@ -7,6 +7,7 @@ export function sandboxCommentScript(nonce: string, parentOrigin: string): strin
   const channel = 'topos-page-comment';
   const nonce = ${session};
   const parentOrigin = ${origin};
+  const targetOrigin = parentOrigin === 'null' ? '*' : parentOrigin;
   let enabled = false;
   let selected = null;
   let excerpt = '';
@@ -20,13 +21,13 @@ export function sandboxCommentScript(nonce: string, parentOrigin: string): strin
       nodeId: element.getAttribute('data-topos-node-id'),
       excerpt: text.slice(0, 160),
       rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-    }, parentOrigin);
+    }, targetOrigin);
   };
   const clear = () => {
     selected = null;
     excerpt = '';
     hover = null;
-    window.parent.postMessage({ channel, nonce, type: 'clear' }, parentOrigin);
+    window.parent.postMessage({ channel, nonce, type: 'clear' }, targetOrigin);
   };
   document.addEventListener('pointermove', (event) => {
     if (!enabled) return;
@@ -34,10 +35,16 @@ export function sandboxCommentScript(nonce: string, parentOrigin: string): strin
     if (next === hover) return;
     hover = next;
     if (next) send('hover', next);
-    else window.parent.postMessage({ channel, nonce, type: 'hover-clear' }, parentOrigin);
+    else window.parent.postMessage({ channel, nonce, type: 'hover-clear' }, targetOrigin);
   }, true);
-  document.addEventListener('mouseup', () => {
-    if (!enabled) return;
+  for (const type of ['pointerdown', 'pointerup', 'mousedown']) {
+    window.addEventListener(type, (event) => {
+      if (enabled && anchorOf(event.target)) event.stopImmediatePropagation();
+    }, true);
+  }
+  window.addEventListener('mouseup', (event) => {
+    if (!enabled || !anchorOf(event.target)) return;
+    event.stopImmediatePropagation();
     const range = window.getSelection();
     const text = range?.toString().trim() || '';
     if (!text || range?.rangeCount === 0) return;
@@ -49,7 +56,7 @@ export function sandboxCommentScript(nonce: string, parentOrigin: string): strin
     excerpt = text;
     send('selection', next, excerpt);
   }, true);
-  document.addEventListener('click', (event) => {
+  window.addEventListener('click', (event) => {
     if (!enabled) return;
     const next = anchorOf(event.target);
     if (!next) return;

@@ -72,6 +72,7 @@ export function sandboxPageOf(
   const channel = 'topos-page-database';
   const nonce = ${session};
   const parentOrigin = ${origin};
+  const targetOrigin = parentOrigin === 'null' ? '*' : parentOrigin;
   const pending = new Map();
   let nextId = 0;
   const listeners = new Set();
@@ -98,7 +99,7 @@ export function sandboxPageOf(
       reject(new Error('请求超时，请检查连接。'));
     }, 15000);
     pending.set(id, { resolve, reject, timer });
-    window.parent.postMessage({ channel, nonce, id, method, args }, '*');
+    window.parent.postMessage({ channel, nonce, id, method, args }, targetOrigin);
   });
   const database = Object.freeze({
     query: (tableId, options = {}) => invoke('query', { tableId, ...options }),
