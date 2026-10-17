@@ -191,11 +191,11 @@ describe('发送快捷键状态', () => {
     const current = reduceApp(stale, {
       type: 'hydrate-composer-send-shortcut',
       requestId: 2,
-      shortcut: 'enter',
+      shortcut: 'modifier-enter',
     });
 
-    expect(stale.composerSendShortcut).toBe('modifier-enter');
-    expect(current.composerSendShortcut).toBe('enter');
+    expect(stale.composerSendShortcut).toBe('enter');
+    expect(current.composerSendShortcut).toBe('modifier-enter');
   });
 });
 
