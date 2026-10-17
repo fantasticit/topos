@@ -83,6 +83,24 @@ describe('状态', () => {
     });
   });
 
+  it('开发版达到最低版本时可用，状态保留原始版本号供配置页展示', async () => {
+    const { renderer } = setup({
+      versionOutput: 'LibreOfficeDev 26.8.0.0.alpha0 2c87e51eeaa2b413ff4ae097b2705eea1995d8e5',
+    });
+    expect(await renderer.status()).toEqual({
+      available: true,
+      version: '26.8.0.0.alpha0',
+      executable: '/lo/soffice',
+    });
+  });
+
+  it('找到的是 OpenOffice 或 Collabora 时不把它当成可用的 LibreOffice', async () => {
+    for (const versionOutput of ['Apache OpenOffice 4.1.17', 'Collabora Office 26.04.0.1']) {
+      const status = await setup({ versionOutput }).renderer.status();
+      expect(status.available ? 'available' : status.reason).toBe('cannot-run');
+    }
+  });
+
   it('四种不可用各自归档', async () => {
     const reasonOf = async (patch: Parameters<typeof setup>[0]) => {
       const status = await setup(patch).renderer.status();

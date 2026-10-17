@@ -1,15 +1,18 @@
 /**
  * `soffice --version` 的解析与最低版本判定（S1）。
  *
- * 输出形如 `LibreOffice 24.8.4.2 bcf2f6d…`（新版本号是「年.月」）或 `LibreOffice 7.6.4.1 …`。
- * 只取前两段数字；解析不出就答 `undefined`，由调用方按「无法运行」降级，**不猜**。
+ * 输出形如 `LibreOffice 24.8.4.2 …` 或 `LibreOfficeDev 26.8.0.0.alpha0 …`。
+ * 只接受 LibreOffice 正式版与开发版；Collabora、OpenOffice 的独立版本号不能直接与
+ * LibreOffice 最低版本比较。解析不出就答 `undefined`，**不猜**。
  */
 
 export interface SofficeVersion {
   readonly major: number;
   readonly minor: number;
-  /** 原样的版本串（如 `24.8.4.2`），给卡片显示用。 */
+  /** 版本串（如 `24.8.4.2` 或 `26.8.0.0.alpha0`），供状态与缓存使用。 */
   readonly text: string;
+  /** 开发版或预发布版，缺省为正式版。 */
+  readonly kind?: 'development' | 'prerelease';
 }
 
 /**
@@ -26,14 +29,24 @@ export const MINIMUM_SOFFICE_VERSION: Readonly<{ major: number; minor: number }>
 });
 
 export function parseSofficeVersion(output: string): SofficeVersion | undefined {
-  const match = /LibreOffice\s+(\d+)\.(\d+)((?:\.\d+)*)/u.exec(output);
+  const match =
+    /^\s*(LibreOfficeDev|LibreOffice)\s+(\d+)\.(\d+)((?:\.\d+)*)(?:\.(alpha|beta|rc)(\d+))?(?=\s|$)/u.exec(
+      output,
+    );
   if (match === null) {
     return undefined;
   }
+  let kind: SofficeVersion['kind'];
+  if (match[1] === 'LibreOfficeDev') {
+    kind = 'development';
+  } else if (match[5] !== undefined) {
+    kind = 'prerelease';
+  }
   return {
-    major: Number(match[1]),
-    minor: Number(match[2]),
-    text: `${match[1] ?? ''}.${match[2] ?? ''}${match[3] ?? ''}`,
+    major: Number(match[2]),
+    minor: Number(match[3]),
+    text: `${match[2] ?? ''}.${match[3] ?? ''}${match[4] ?? ''}${match[5] === undefined ? '' : `.${match[5]}${match[6] ?? ''}`}`,
+    ...(kind === undefined ? {} : { kind }),
   };
 }
 
@@ -43,6 +56,8 @@ export function meetsMinimumVersion(
 ): boolean {
   return (
     version.major > minimum.major ||
-    (version.major === minimum.major && version.minor >= minimum.minor)
+    (version.major === minimum.major &&
+      (version.minor > minimum.minor ||
+        (version.minor === minimum.minor && version.kind === undefined)))
   );
 }
