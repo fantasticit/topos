@@ -1,5 +1,6 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { CHATGPT_CODEX_DIRECTORY } from '../codex-program.js';
 const value = (env: Readonly<Record<string, string>>, name: string) =>
   Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1];
 const platformPath = () => (process.platform === 'win32' ? path.win32 : path.posix);
@@ -83,6 +84,7 @@ export async function cliInstallDirectories(
         // ChatGPT 桌面版随包分发 Codex；GUI 启动的宿主 PATH 通常看不到应用包内目录。
         dirs.push('/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin');
         dirs.push('/Applications/ChatGPT.app/Contents/Resources');
+        dirs.push(CHATGPT_CODEX_DIRECTORY);
       }
     }
   }

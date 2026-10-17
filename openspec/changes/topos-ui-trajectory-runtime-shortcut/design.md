@@ -30,7 +30,7 @@ S-UI-01 · v1 · 2026-10-17 · 初稿，待实现对照验收。可编辑源：`
 
 用户截图中的 `grant-missing-or-revoked` 不是 Codex 或 Claude Code 的版本检查结果，而是程序启动前由宿主 `process` 策略返回的拒绝。`checkExternalProfile` 过去把除 `ENOENT` 以外的所有启动失败折叠成「版本不兼容」，导致四张卡片同报错误状态。现在将缺失授权归为「需要程序授权」，将其他进程后端失败归为「检查失败」，并隐藏内部拒绝码。
 
-本项将三层补齐：发行 catalog 提供只读的 `nativeCapabilityPolicies.process` 上限；插件清单同时声明 `external-profile-check` 与 `external-task-runtime`，覆盖提供方程序和 Git；宿主预览时解析规范绝对路径、计算 SHA-256，弹窗确认后才写 `users/plugin-native-grants.json`。确认前复核全部程序与插件摘要，任何一项变化都不写新授权；实际启动仍由 `process` broker 再次裁决。图形界面 PATH 不含常见安装目录时，预览还能在用户的 `.local/bin`、macOS Homebrew 目录及 ChatGPT 应用内查找 Codex。已授权程序更新后需要重新确认。
+本项将三层补齐：发行 catalog 提供只读的 `nativeCapabilityPolicies.process` 上限；插件清单同时声明 `external-profile-check` 与 `external-task-runtime`，覆盖提供方程序和 Git；宿主预览时解析规范绝对路径、计算 SHA-256，弹窗确认后才写 `users/plugin-native-grants.json`。确认前复核全部程序与插件摘要，任何一项变化都不写新授权；实际启动仍由 `process` broker 再次裁决。图形界面 PATH 不含常见安装目录时，宿主通用查找覆盖用户的 `.local/bin` 与 macOS Homebrew 目录。Codex 缺省程序名若无法预览，外部 Agent 插件使用 ChatGPT 应用内的随包路径重试同一套宿主授权流程；这一提供方路径只由插件维护。已授权程序更新后需要重新确认。
 
 ## 程序授权界面初稿
 

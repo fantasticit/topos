@@ -3,6 +3,7 @@
  * `topic.subscribe` 订本插件声明的主题（design §23.15）。界面不认识宿主、不认识别的插件。
  */
 import { monitorPort, type SurfaceControlClient } from './monitor-port.js';
+import { CHATGPT_CODEX_EXECUTABLE } from '../../codex-program.js';
 import type { ContextPolicy } from '../model/monitor.js';
 import type {
   ExternalAgentPort,
@@ -45,28 +46,8 @@ export function createExternalAgentPort(
     ...(platformCall === undefined
       ? {}
       : {
-          async authorize(profile: ExternalProfile, purpose: 'check' | 'run') {
-            const result = (await platformCall('process-grants.authorize', {
-              requests:
-                purpose === 'check'
-                  ? [
-                      {
-                        requestId: 'external-profile-check',
-                        executableId: profile.provider,
-                        command: profile.command,
-                      },
-                    ]
-                  : [
-                      {
-                        requestId: 'external-task-runtime',
-                        executableId: profile.provider,
-                        command: profile.command,
-                      },
-                      { requestId: 'external-task-runtime', executableId: 'git', command: 'git' },
-                    ],
-            })) as { authorized?: boolean };
-            return result.authorized === true;
-          },
+          authorize: (profile: ExternalProfile, purpose: 'check' | 'run') =>
+            authorizeProgram(platformCall, profile, purpose),
         }),
     async binding(sessionId) {
       return (await invoke('external-agent.binding', {
@@ -114,6 +95,38 @@ export function createExternalAgentPort(
       await invoke('external-agent.cancel', { ...scope, sessionId, taskId });
     },
   };
+}
+
+async function authorizeProgram(
+  platformCall: NonNullable<SurfaceControlClient['call']>,
+  profile: ExternalProfile,
+  purpose: 'check' | 'run',
+): Promise<boolean> {
+  const requestsFor = (command: string) =>
+    purpose === 'check'
+      ? [{ requestId: 'external-profile-check', executableId: profile.provider, command }]
+      : [
+          { requestId: 'external-task-runtime', executableId: profile.provider, command },
+          { requestId: 'external-task-runtime', executableId: 'git', command: 'git' },
+        ];
+  let result: { authorized?: boolean };
+  try {
+    result = (await platformCall('process-grants.authorize', {
+      requests: requestsFor(profile.command),
+    })) as { authorized?: boolean };
+  } catch (error) {
+    if (profile.provider !== 'codex' || profile.command !== 'codex') {
+      throw error;
+    }
+    try {
+      result = (await platformCall('process-grants.authorize', {
+        requests: requestsFor(CHATGPT_CODEX_EXECUTABLE),
+      })) as { authorized?: boolean };
+    } catch {
+      throw error;
+    }
+  }
+  return result.authorized === true;
 }
 
 async function readCatalog(client: SurfaceControlClient): Promise<ExternalAgentCatalog> {
