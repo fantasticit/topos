@@ -131,13 +131,12 @@ describe('人设里的内部词来自插件声明', () => {
     return system === undefined ? '' : JSON.stringify(system);
   }
 
-  it('人设原文只留变量占位，不含任何插件功能的名字', () => {
+  it('人设原文只留变量占位', () => {
     const raw = fs.readFileSync(
       path.resolve(import.meta.dirname, '../prompts/05-persona.md'),
       'utf8',
     );
     expect(raw).toContain('{{pluginInternalTerms}}');
-    expect(raw).not.toMatch(/子代理|工作项/u);
   });
 
   it('没有任何声明时占位被替换为空：不留占位符，也没有多余顿号', async () => {

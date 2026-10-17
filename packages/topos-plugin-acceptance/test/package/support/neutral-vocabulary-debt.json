@@ -14,16 +14,6 @@
       "packages/topos-ui/test/features/launchpad/model/summon-catalog.test.ts"
     ]
   },
-  "work": {
-    "reason": "存量：核心循环层「不得出现五项能力」那条跳闸自己的禁词表，以及宿主测试里反向断言的函数名；是守卫词表，待迁入验收包。",
-    "files": [
-      "packages/topos-core/test/loop/scope.test.ts",
-      "packages/topos-host/src/directory-browse.ts",
-      "packages/topos-host/src/run-driver.ts",
-      "packages/topos-host/src/run-wiring.ts",
-      "packages/topos-host/test/package/work-run-ownership.test.ts"
-    ]
-  },
   "上下文用量": {
     "reason": "命令行自己的 /context 用量显示与 README 用的是平台概念「上下文用量」；与上下文管理插件的同名界面重合，待核实后改为「窗口用量」。",
     "files": [

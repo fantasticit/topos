@@ -1,18 +1,20 @@
 /**
- * tasks 7.4：确认本 change **未实现**压缩、条目、子代理、持久背景、插件。
+ * tasks 7.4：确认本 change **未实现**压缩、待办清单、派生运行、注入式上下文、插件。
+ *
+ * 各个具体插件的领域字节由验收包（`@topos/plugin-acceptance`）的归属用例守，本文件只守机制层的命名指纹。
  *
  * 这条用例的意义不在「现在没写」，而在**「将来有人顺手加进来时会变红」**。
  * 这五样每一样都会把审批、边界、预算与可观测性的整套语义复制到一个新的执行面上，
  * 因此必须是一次显式的设计决定，而不是某次装配里多写的一行。
- * 同类先例见 `test/tools/registry.test.ts`（tasks 5.9：默认工具表不含子代理入口），
+ * 同类先例见 `test/tools/registry.test.ts`（tasks 5.9：默认工具表不含派生运行入口），
  * 本文件把同一手法扩到 `src/loop/` + `src/security/` 与包入口三个面上。
  *
  * ## 断言的对象必须选对，否则当场误红
  *
- * - 条目注入与历史摘要这类**会话事件** P1 就已经有了——design 明说
+ * - 上下文注入与历史摘要这类**会话事件** P1 就已经有了——design 明说
  *   「新增一种模型可见输入 = 新增一个会话事件」，类型面先行是刻意的。所以这里断言的
  *   **不是「这些类型不存在」**，而是「core 没有任何**产生**它们的机制」：循环层不注入
- *   条目、不生成摘要，跑完一整次运行日志里一条都不会出现。
+ *   上下文、不生成摘要，跑完一整次运行日志里一条都不会出现。
  *
  * - `trimHistory` 是 design D3「请求超限」的**机械裁剪**，不是 D8 说的压缩。
  *   两者的区别不是程度而是种类：裁剪只会丢掉消息，压缩会**造出**一条原本不存在的
@@ -93,11 +95,10 @@ const MODEL_VISIBLE_NAMES: readonly string[] = MODEL_VISIBLE_EVENT_TYPES;
 
 /**
  * 五项能力各自的命名指纹。刻意避开会误伤的词：
- * 单独的 `agent`（协议里满是 `AGENT_EVENT_TYPES`）、单独的 `work`（`workspace`）、
- * 单独的 `fork`（`forkSession`）、裸 `TODO` 注释——它们与这五项无关。
+ * 单独的 `agent`（协议里满是 `AGENT_EVENT_TYPES`）、单独的 `fork`（`forkSession`）、裸 `TODO` 注释——它们与这五项无关。
  */
 const CAPABILITY_FINGERPRINT =
-  /compact|summariz|summary|memor|work[-_ ]?item|workitem|todo[-_ ]?(?:list|item|read|write)|todos|sub[-_ ]?agent|spawn|delegat|plugin/i;
+  /compact|summariz|summary|todo[-_ ]?(?:list|item|read|write)|todos|spawn|delegat|plugin/i;
 
 /**
  * 历史摘要那一份指纹，**单独拎出来**。
@@ -109,27 +110,11 @@ const CAPABILITY_FINGERPRINT =
 const SUMMARY_FINGERPRINT = /compact|summariz|summary/i;
 
 /**
- * 条目那一份指纹，理由与压缩同。
- *
- * 注意本条**只逮得住名字里带 `WorkItem` 的那几个**：`CAPABILITY_FINGERPRINT` 刻意
- * 避开了裸 `work`（会误伤 `workspace`），因此 `createWorkStore` / `buildWorkView`
- * 这类导出压根不在扫描面里。这道跳闸对条目的覆盖天生是**部分的**——写在这里，
- * 免得后来者以为"没红就是没落地"。
- */
-const WORK_FINGERPRINT = /work[-_ ]?item|workitem/i;
-
-/**
- * 包入口里合法的条目相关导出。**一个都没有**：硬切 C4 把最后一个（条目增量的 diff 纯函数）
- * 连同整份线上契约迁回了条目插件的 `./wire` 子入口。
- */
-const WORK_ENTRY_EXPORTS: readonly string[] = [];
-
-/**
- * 插件那一份指纹，理由与条目同：**它落地之后出现在包入口里是合法的**。
+ * 插件那一份指纹，理由与压缩同：**它落地之后出现在包入口里是合法的**。
  * 处置方式仍是逐项列举，而不是把上面那条指纹正则改松——名单一旦写下来，
  * 多出一个没报备的导出照样会红。
  *
- * **这份名单里从此不许有持久背景的东西。** 持久背景整块搬去了插件
+ * **这份名单里从此不许有插件上下文的东西。** 插件上下文整块搬去了插件
  * （十几个符号一次性离开了 core 的公开面），下面另有一条用例把这件事正着断言——
  * 那是本次改造的**验收判据**：proposal 写得很清楚，「拆完 core 的 `index.ts`
  * 该变小；如果为了让扩展能用而变大，这次改造就是失败的」。
@@ -188,17 +173,6 @@ const NOT_MACHINERY_EXPORTS = ['PLUGIN_EVENT_PREFIX', 'PLUGIN_ORDER_RANGE', 'isP
  * 这个常量更有用：它把"这里本来有九个"这件事留在原地，谁想往回加一个都会撞上这条断言。
  */
 const SUMMARY_ENTRY_EXPORTS: readonly string[] = [];
-
-/**
- * 包入口里合法的持久背景相关导出：**一个都没有**。
- *
- * 最后一个词汇表常量（持久背景的作用域表）也已随 C2-1 归还插件（design §23）——core 不认识
- * 持久背景，作用域表的主人是持久背景插件自己。
- * 与压缩同一条：`createMemoryStore` / `injectMemories` / `searchMemory` /
- * `MemoryError` 那十几个符号全部离开了 core。这份空表就是「持久背景这块能力
- * 不再由 core 的公开面表达」这句话的机检形态。
- */
-const MEMORY_ENTRY_MACHINERY: readonly string[] = [];
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const srcRoot = path.join(packageRoot, 'src');
@@ -270,7 +244,7 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     expect(hasCapabilityFingerprint('event.actionSummary + event.targetSummary')).toBe(false);
     expect(hasCapabilityFingerprint('actionSummary: summarize(messages)')).toBe(true);
     expect(hasCapabilityFingerprint('targetSummary: plugin.compact(messages)')).toBe(true);
-    expect(hasCapabilityFingerprint('const actionSummaryMemory = store.read()')).toBe(true);
+    expect(hasCapabilityFingerprint('const actionSummaryCompact = store.read()')).toBe(true);
   });
 
   /** 封闭事件的投影实现已搬到对应插件：core 的注册快照里一条都不许有。 */
@@ -315,7 +289,7 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     const records = await fixture.records();
     const visible = records.filter((record) => MODEL_VISIBLE_NAMES.includes(record.type));
 
-    // 两步 = 两次 `agent/pre-step`，也就是持久背景 / 条目注入未来会挂的那个点走了两趟；
+    // 两步 = 两次 `agent/pre-step`，也就是各类上下文注入未来会挂的那个点走了两趟；
     // 走了两趟仍然一条注入事件都没有，才说明"没有产生机制"而不是"这次没触发"。
     expect(result.steps).toBe(2);
     expect(tool.inputs.length).toBe(1);
@@ -377,7 +351,7 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     expect(fingerprintedExports(security)).toEqual([]);
   });
 
-  it('审批层唯一的工具工厂只产出提问工具，没有子代理类入口', () => {
+  it('审批层唯一的工具工厂只产出提问工具，没有派生运行类入口', () => {
     const ask: InputResponder = () => Promise.resolve({ outcome: 'cancelled' as const });
 
     // 有应答通道时也只多出这一个工具；没有通道时是空表（那条由 test/security/ask.test.ts 管）。
@@ -391,37 +365,25 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
    *
    * proposal 写死了本次改造的验收判据——「判据是 core 的**公开导出面**。拆完
    * core 的 `index.ts` 该变小；如果为了让扩展能用而变大，这次改造就是失败的」。
-   * 持久背景与历史摘要这两块搬走之后，它们在包入口上的机器（`createMemoryStore` /
-   * `injectMemories` …二十多个符号）必须**一个不剩**，
-   * 词汇表常量也不留。这条用例就是那句验收判据的机检形态。
+   * 注入式上下文与历史摘要这两块搬走之后，它们在包入口上的机器必须**一个不剩**，
+   * 词汇表常量也不留（具体插件的领域字节由验收包的归属用例守）。这条用例就是那句验收判据的机检形态。
    *
    * 留在核心的插件加载与授信门禁仍走逐项报备（`PLUGIN_ENTRY_EXPORTS`）：
    * 装载插件是运行时本身的能力，不是某一块可外置的业务。
    */
-  it('两块能力外置之后，包入口里的持久背景与压缩机器一个都不剩', () => {
+  it('两块能力外置之后，包入口里的上下文注入与压缩机器一个都不剩', () => {
     // 白名单逐项说明为什么允许存在：
     //  - PLUGIN_ORDER_RANGE：提示词分节给插件预留的 order 区间，是个冻结的数值区间，不是加载器。
     const landed = (name: string): boolean =>
-      SUMMARY_FINGERPRINT.test(name) ||
-      WORK_FINGERPRINT.test(name) ||
-      PLUGIN_ENTRY_EXPORTS.includes(name);
+      SUMMARY_FINGERPRINT.test(name) || PLUGIN_ENTRY_EXPORTS.includes(name);
     const others = fingerprintedExports(entry).filter((name) => !landed(name));
 
     expect(others).toEqual(NOT_MACHINERY_EXPORTS);
-    // **正着断言"搬空了"**：持久背景相关的导出一个不剩，连词汇表也没有。
-    expect(
-      fingerprintedExports(entry).filter(
-        (name) => /memor/i.test(name) && !NOT_MACHINERY_EXPORTS.includes(name),
-      ),
-    ).toEqual([...MEMORY_ENTRY_MACHINERY]);
     expect(
       fingerprintedExports(entry).filter(
         (name) => /plugin/i.test(name) && !NOT_MACHINERY_EXPORTS.includes(name),
       ),
     ).toEqual([...PLUGIN_ENTRY_EXPORTS].sort());
-    expect(fingerprintedExports(entry).filter((name) => WORK_FINGERPRINT.test(name))).toEqual(
-      [...WORK_ENTRY_EXPORTS].sort(),
-    );
     expect(fingerprintedExports(entry).filter((name) => SUMMARY_FINGERPRINT.test(name))).toEqual([
       ...SUMMARY_ENTRY_EXPORTS,
     ]);

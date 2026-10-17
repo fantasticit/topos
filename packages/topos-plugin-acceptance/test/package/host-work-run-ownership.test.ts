@@ -3,7 +3,8 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-const packageRoot = path.resolve(import.meta.dirname, '../..');
+/** 被守的是宿主包；这份用例住在验收包里，因为守卫词表本身就是插件知识。 */
+const packageRoot = path.resolve(import.meta.dirname, '../../../topos-host');
 
 function sourceTree(dir: string): string {
   return readdirSync(dir, { withFileTypes: true })

@@ -1,9 +1,7 @@
 /**
  * `users/` 这棵树的拒绝理由：用途由组合根汇总后传入，core 自己不认识任何功能的名字。
  */
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
@@ -58,13 +56,5 @@ describe('users 目录的理由随声明变化', () => {
 
   it('不传 options 的老调用方式仍然可用', () => {
     expect(runtimeCriticalReason(HOME, USERS_FILE)).toBe(reasonWith());
-  });
-
-  it('领域无关：理由表所在源文件里没有任何具体功能的名字', async () => {
-    const source = await readFile(
-      fileURLToPath(new URL('../../src/scope/runtime-access.ts', import.meta.url)),
-      'utf8',
-    );
-    expect(source).not.toMatch(/资料库|工作项|自动化/u);
   });
 });
