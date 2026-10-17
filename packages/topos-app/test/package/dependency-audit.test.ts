@@ -174,6 +174,7 @@ describe('依赖与层边界', () => {
       '@topos/core/plugin-commands',
       '@topos/core/thinking',
       '@topos/plugin-contract',
+      '@topos/plugin-ui-api', // 只读取浏览器安全的 surface 协议版本常量。
       '@topos/doctor',
     ]);
     const offenders = filesUnder(srcRoot).flatMap((file) => {
