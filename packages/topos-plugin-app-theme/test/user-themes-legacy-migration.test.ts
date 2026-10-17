@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { migrateLegacyDirectory } from '@/legacy-dir.js';
+import { migrateLegacyDirectory } from '@/user-themes-legacy-migration.js';
 
 const MARKER = '.migrated.json';
 let base = '';

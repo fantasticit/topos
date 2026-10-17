@@ -1,6 +1,6 @@
 /**
  * 用户主题：从上一代的 `<home>/desktop/themes` 搬进平台 dataDir 的整条链路。
- * 搬家规则本身（并存、失败重试、空目录……）在 `legacy-dir.test.ts`；这里守的是
+ * 搬家规则本身（并存、失败重试、空目录……）在 `user-themes-legacy-migration.test.ts`；这里守的是
  * 「各个入口真的触发了它」、「新落点真的在平台 dataDir」以及「宿主自己的 desktop 配置不被碰」。
  */
 import fs from 'node:fs';

@@ -1,6 +1,10 @@
 /**
  * 旧落点 -> 平台 dataDir 的一次性搬家。
  *
+ * 来源：`<home>/diagnostics`（布局根下、不分用户）。
+ * 目标：`layout.user(uid).dataDir('automation')/diagnostics`。
+ * 本模块是「旧布局迁移」模块：只被同包的迁移入口 `migrate.ts` 引用，规则见 `rules/plugin-boundary.md`。
+ *
  * 判据只有四条，用例逐条守着：
  * 1. **新的优先、绝不覆盖**：新落点里已有同名条目，旧的原样留在旧目录，不动一个字节；
  * 2. **失败不丢数据**：任何一条搬不动，旧条目还在旧目录，不写迁移标记，下次访问整体重试；
@@ -60,6 +64,11 @@ function exists(io: NonNullable<LegacyMigrationInput['fs']>, target: string): bo
 
 function isMissing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT';
+}
+
+/** 上一代的落点：布局根下的 `diagnostics/`。只在本模块里出现。 */
+export function legacyDiagnosticsDirOf(layoutRoot: string): string {
+  return path.join(layoutRoot, 'diagnostics');
 }
 
 export function migrateLegacyDirectory(input: LegacyMigrationInput): LegacyMigrationOutcome {
