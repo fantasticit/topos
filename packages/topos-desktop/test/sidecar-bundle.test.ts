@@ -727,6 +727,10 @@ describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
     expect(SIDECAR_PACKAGES.map((one) => one.name)).toContain('@topos/doctor');
   });
 
+  it('独立插件的工作区运行依赖也进入构建清单', () => {
+    expect(DESKTOP_RUNTIME_PACKAGES).toContain('@topos/document-render');
+  });
+
   it('`prepareBundle` 把清单里每一个都构建了，一个不少', () => {
     const built: string[] = [];
     prepareBundle(hostTriple(), (name, _command, args) => {

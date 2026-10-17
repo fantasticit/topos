@@ -251,9 +251,12 @@ export const SIDECAR_PACKAGES = runtimeWorkspacePackages();
 /** 桌面发行策略选择的插件包。具体名称只存在于唯一策略文件，不在平台代码里复制。 */
 export const DESKTOP_CATALOG_PACKAGES = desktopCatalogPackageNames();
 
-/** 构建输入是 sidecar 依赖闭包与 catalog 插件的并集。 */
+/** 构建输入是 sidecar 与 catalog 插件各自工作区运行依赖闭包的并集。 */
 export const DESKTOP_RUNTIME_PACKAGES = Object.freeze([
-  ...new Set([...SIDECAR_PACKAGES.map((one) => one.name), ...DESKTOP_CATALOG_PACKAGES]),
+  ...new Set([
+    ...SIDECAR_PACKAGES.map((one) => one.name),
+    ...runtimeWorkspacePackages(DESKTOP_CATALOG_PACKAGES).map((one) => one.name),
+  ]),
 ]);
 
 function desktopCatalogPackageNames() {
@@ -299,7 +302,7 @@ export async function stagePluginCatalog(target = PLUGIN_CATALOG_DIR, triple = h
   );
   return target;
 }
-function runtimeWorkspacePackages() {
+function runtimeWorkspacePackages(roots = ['@topos/host']) {
   const packagesRoot = path.join(repoRoot, 'packages');
   const packages = new Map();
   for (const entry of readdirSync(packagesRoot, { withFileTypes: true })) {
@@ -339,7 +342,9 @@ function runtimeWorkspacePackages() {
       }
     }
   };
-  visit('@topos/host');
+  for (const root of roots) {
+    visit(root);
+  }
   return Object.freeze([...selected.values()]);
 }
 
