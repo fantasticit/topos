@@ -22,7 +22,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import { overlaySkillSource } from './overlay.js';
-import { createNodeSkillSource, USER_SKILLS_DIRNAME } from './source.js';
+import { createNodeSkillSource } from './source.js';
 import type { SkillSource } from './ports.js';
 
 /**
@@ -51,20 +51,4 @@ export function createPresetSkills(): SkillSource {
     createBuiltinSkills(),
     createNodeSkillSource({ dir: path.join(root, 'assets', 'skills') }),
   );
-}
-
-/**
- * 用户级技能目录：`<home>/skills`。
- *
- * **装一个新技能就落在这里**。它是"这个人有哪些技能"，跟着人走，不跟着某一个工作区走：
- * 装在工作区里的话，换个工作区就得再装一遍，而用户并不认为自己换了个人。
- *
- * 不带 `users/<uid>/` 那一层——这与用户的表述一致（"安装在 `.topos` 文件夹内"），
- * 且默认就是单用户。
- *
- * 目录名走**本插件**那份常量（`USER_SKILLS_DIRNAME`）：本插件的多个入口要往同一个地方装东西，
- * 两处各抄一份字面量的后果**不报错**——装完了模型看不见。
- */
-export function createUserSkills(home: string): SkillSource {
-  return createNodeSkillSource({ dir: path.join(home, USER_SKILLS_DIRNAME) });
 }

@@ -2,8 +2,9 @@ import path from 'node:path';
 
 import type { PluginWorkspaceReader } from '@topos/plugin-node-api';
 
-import { createPresetSkills, createUserSkills } from './assets.js';
+import { createPresetSkills } from './assets.js';
 import { createNodeSkillSource, USER_SKILLS_DIRNAME } from './source.js';
+import { createUserSkills, type UserSkillsOwner } from './user-skills.js';
 
 /** 内置层是否带这个名字。 */
 export async function presetLayerOf(name: string): Promise<'builtin' | null> {
@@ -17,8 +18,11 @@ export async function presetLayerOf(name: string): Promise<'builtin' | null> {
  * 它回答的是「这个名字对眼前这个工作区还剩什么」，**不**用来决定要不要清停用记录——
  * 那要看全局（见 `skillSurvivesRemoval`）。
  */
-export async function lowerLayerOf(home: string, name: string): Promise<'user' | 'builtin' | null> {
-  if ((await createUserSkills(home).dirOf?.(name)) != null) {
+export async function lowerLayerOf(
+  owner: UserSkillsOwner,
+  name: string,
+): Promise<'user' | 'builtin' | null> {
+  if ((await createUserSkills(owner, owner.userId).dirOf?.(name)) != null) {
     return 'user';
   }
   return presetLayerOf(name);
@@ -32,11 +36,11 @@ export async function lowerLayerOf(home: string, name: string): Promise<'user' |
  * 端口读不到工作区清单时无法证明没有残留，保守地保留记录。
  */
 export async function skillSurvivesRemoval(
-  home: string,
+  owner: UserSkillsOwner,
   workspaces: PluginWorkspaceReader | undefined,
   name: string,
 ): Promise<boolean> {
-  if ((await lowerLayerOf(home, name)) !== null) {
+  if ((await lowerLayerOf(owner, name)) !== null) {
     return true;
   }
   const list = workspaces?.list;

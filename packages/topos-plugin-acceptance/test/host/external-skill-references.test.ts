@@ -31,13 +31,6 @@ import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
 import { ToposHost } from '../fixtures/external-test-host.js';
 
 let cleanup: (() => Promise<void>) | undefined;
-/** 这次 fixture 的家目录。两份技能要种在同一层，否则测不出"两处各换各的"。 */
-let currentHome = '';
-
-function homeOf(_host: ToposHost): string {
-  return currentHome;
-}
-
 afterEach(async () => {
   await cleanup?.();
   cleanup = undefined;
@@ -55,7 +48,6 @@ afterEach(async () => {
  */
 async function fixture(skill?: { name: string; body: string; layer?: 'workspace' | 'user' }) {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-skills-'));
-  currentHome = home;
   const host = new ToposHost({
     home,
     homedir: home,
@@ -79,7 +71,7 @@ async function fixture(skill?: { name: string; body: string; layer?: 'workspace'
     const root =
       skill.layer === 'workspace'
         ? path.join(workspace.scope.dir, USER_SKILLS_DIRNAME)
-        : path.join(home, USER_SKILLS_DIRNAME);
+        : host.process.layout.user(host.userId).dataDir(USER_SKILLS_DIRNAME);
     const dir = path.join(root, skill.name);
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, 'SKILL.md'), skill.body);
@@ -189,7 +181,7 @@ it('两份技能各换各的', async () => {
   const { host } = await fixture({ name: 'first', body: '# 一' });
   const workspace = await host.workspaceOf('workspace');
   void workspace;
-  const second = path.join(homeOf(host), 'skills', 'second');
+  const second = path.join(host.process.layout.user(host.userId).dataDir('skills'), 'second');
   await mkdir(second, { recursive: true });
   await writeFile(path.join(second, 'SKILL.md'), '# 二');
 

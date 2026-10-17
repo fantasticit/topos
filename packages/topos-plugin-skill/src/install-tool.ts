@@ -60,7 +60,7 @@ import { SkillAlreadyInstalledError, installSkills } from './install.js';
  * 安装实现从本模块一并转出。
  *
  * 它此前住在 core 的 `node/skill-install-tool.ts`，由 `@topos/core/skills` 这个
- * 子路径入口转出，理由是「插件在沙箱里够不着沙箱外的落点（`<home>/skills`）」。
+ * 子路径入口转出，理由是「插件在沙箱里够不着沙箱外的落点（`<home>/users/<uid>/skills`）」。
  * **那条理由随「只有一种插件、且与内核同信任级」的裁决失效了**
  * （`topos-pluggable-core/proposal.md` 的术语裁决段）：插件与 core 同进程同权限，
  * 不被沙箱隔离，闸口是装载时的授信而不是隔离。于是它跟着技能整块搬到这里，
@@ -106,7 +106,7 @@ export const SKILL_INSTALL_CHOICES = { yes: 'install', no: 'reject' } as const;
 export interface SkillInstallToolOptions {
   /** 宿主的提问应答通道。**没有它就别注册本工具。** */
   readonly ask: InputResponder;
-  /** 落点：用户级 `<home>/skills`（`runtime.ts` 给），对所有工作区生效。 */
+  /** 落点：用户级 `<home>/users/<uid>/skills`（`runtime.ts` 给），对所有工作区生效。 */
   readonly skillsDir: string;
   readonly signal?: AbortSignal | undefined;
 }
@@ -135,7 +135,7 @@ function stringField(input: unknown, name: string): string | undefined {
  *
  * 这与 `@topos/plugin-subagent` 的 `confirmRequest` 是**同一个 bug、同一种修法**
  * （那边先修的，这边照办）。技能安装比派子代理更不可逆：子代理这一轮就收尾了，
- * 而技能正文会一直留在 `<home>/skills` 里影响后面每一次会话。
+ * 而技能正文会一直留在 `<home>/users/<uid>/skills` 里影响后面每一次会话。
  *
  * 命令行那一侧两道闸的按法也因此对齐：两道题都不带 `allowCustom`，
  * 提示都是「按序号选择」，`1` 就是第一项——`:1` 那种写法只留给真正要自由文本的题

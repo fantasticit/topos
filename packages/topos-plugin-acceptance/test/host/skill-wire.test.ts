@@ -148,9 +148,16 @@ describe('技能装到了模型面前', () => {
 
       expect(installed).toMatchObject({ result: { installed: ['fixture-source'] } });
       expect(legacy).toMatchObject({ error: { code: -32601 } });
-      expect(await readFile(path.join(home, 'skills', 'fixture-source', 'SKILL.md'), 'utf8')).toBe(
-        '# 验收技能\n',
-      );
+      expect(
+        await readFile(
+          path.join(
+            host.process.layout.user(host.userId).dataDir('skills'),
+            'fixture-source',
+            'SKILL.md',
+          ),
+          'utf8',
+        ),
+      ).toBe('# 验收技能\n');
     });
   });
 

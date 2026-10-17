@@ -5,8 +5,6 @@
  */
 const EXTERNAL_AGENT =
   '外部 Agent 插件自带一套用户 / 工作区分层键（`k-` 编码）并已有用户数据落在这些位置；改走 `userDataDocKey` / 作用域句柄需要带迁移（审计 S1）。';
-const SKILL_HOME_ROOT =
-  '技能目录 `<home>/skills` 是对用户公开的安装位置（用户可以手放文件），改走 `dataDir` 要搬用户已有数据并改说明文字，需要迁移方案（审计 S2）。';
 
 export const LAYOUT_DEBT: Readonly<Record<string, string>> = {
   'packages/topos-plugin-app-theme/src/store.ts':
@@ -19,11 +17,4 @@ export const LAYOUT_DEBT: Readonly<Record<string, string>> = {
   'packages/topos-plugin-external-agent/src/scope.ts': EXTERNAL_AGENT,
   'packages/topos-plugin-external-agent/src/service.ts': EXTERNAL_AGENT,
   'packages/topos-plugin-external-agent/src/task-repository.ts': EXTERNAL_AGENT,
-  'packages/topos-plugin-skill/src/assets.ts': SKILL_HOME_ROOT,
-  'packages/topos-plugin-skill/src/cli-command.ts': SKILL_HOME_ROOT,
-  'packages/topos-plugin-skill/src/control.ts': SKILL_HOME_ROOT,
-  'packages/topos-plugin-skill/src/install.ts':
-    '技能安装的暂存目录 `.topos-installing-*` 必须与目标目录同卷才能原子改名，跟随 `<home>/skills` 一起迁移（审计 L2）。',
-  'packages/topos-plugin-skill/src/management-control.ts': SKILL_HOME_ROOT,
-  'packages/topos-plugin-skill/src/runtime.ts': SKILL_HOME_ROOT,
 };

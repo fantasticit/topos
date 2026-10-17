@@ -166,7 +166,7 @@ describe('技能命令贡献', () => {
     fixture = await makeAgentFixture({ attempts: [] });
     const sink = capture();
     const dir = await source('blocked');
-    const skillsDir = path.join(fixture.home, 'skills');
+    const skillsDir = fixture.runtime.layout.user('u1').dataDir('skills');
     await mkdir(skillsDir, { recursive: true });
     await chmod(skillsDir, 0o500);
     try {
