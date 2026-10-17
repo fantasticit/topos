@@ -77,7 +77,7 @@ export function taskLinesOf(task: AutomationTask, nextEpochMs: number | null): r
     `  执行时间：${describeTrigger(task.trigger, task.timeZone)}（${task.timeZone}）`,
     nextLineOf(nextEpochMs, task.timeZone),
     `  工作区：${task.workspaceId ?? '未指定'}  执行权限：${APPROVED_MODE_NAMES[task.approvedMode]}${
-      task.networkRead ? ' · 允许读取网页' : ''
+      task.networkRead ? ' · 可读取网页' : ''
     }`,
   ];
 }

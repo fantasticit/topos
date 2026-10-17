@@ -68,7 +68,7 @@ export interface UnattendedPreapproval {
 
 ### 1.3 策略（`evaluateApprovalPolicy`）
 
-`ApprovalPolicyInput` 新增 `unattendedNetworkRead: boolean`，`declaredNetworkRead` 改为：
+`ApprovalPolicyInput` 新增 `unattendedNetworkRead?: boolean`（实现为可缺省，缺省即否，收紧方向），`declaredNetworkRead` 改为：
 
 ```ts
 function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
@@ -181,6 +181,8 @@ function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
   `networkRead` **复位为 `false`**；回执写明「已关闭『允许读取网页』，如仍需要请在编辑页重新开启」。
   只改名称、启停、触发时间、时区、宽限窗、生效区间、投递目标时保留原值——这些改不动任务「去读什么、拿什么去读」。
 - 复位规则只在模型工具那条路上；用户在编辑页保存时以表单为准（他看得见开关）。
+- 启停（`enabled`）与触发（`trigger`）改动后保留开关是有意的：它们改不动「读什么、拿什么去读」，代价是被注入的运行
+  能放大一条已开启任务的执行次数（§3.3）。
 - 没选「给 `automation_*` 补安全声明（如 `effect: 'write'`）」：那会让对话里每一次建任务、改任务都弹审批，
   是对既有行为的一次独立改动，不该夹带在这里；记为后续，由用户另行裁决。
 
@@ -248,6 +250,11 @@ function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
   不得透传。**已核（评审）**：`plugin-mcp/src/runtime.ts` 与 `gateway.ts` 都不设 `networkAccess`，审批目标是
   `external-tool` 而不是 `network`，不会命中这条判据。
 - **复位规则挡不住同一次运行内的外带**：复位只防「持久化」，被注入的那一次运行当场就能外带。
+- **复位规则挡不住经工作区文件的间接持久化**（独立评审补）：「可写入工作区」的任务若指令写的是「按工作区里某个文件执行」，
+  被注入的那一次运行可以改写那个文件而不动指令，开关保留，外带由此被持久化。缓解只能靠使用约定：开启这一项的任务，
+  指令不宜引用工作区里任务自己写得到的文件；需要按文件执行时选「只读」档。
+- **保留开关的几格仍可被模型改动**：被注入的运行可以经 `automation_update` 把一条已开启此项、但被用户停用的任务重新启用，
+  或把触发调得更频繁。指令不变，属于放大既有任务而不是新造一条外带链，本 change 接受；见 §2.2。
 - **搜索查询词会到达搜索服务商**：这是 `web_search` 的本质，与本开关无关，但开关打开后它发生在无人看着时。
 
 ### 3.4 界面上怎么说（企业级措辞，不吓人也不含糊）

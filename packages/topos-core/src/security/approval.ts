@@ -166,7 +166,7 @@ function parseNetworkAccess(raw: Record<string, unknown>): 'none' | 'read' {
   if (found === undefined) {
     throw new PreapprovalError(
       'MALFORMED_PREAPPROVAL',
-      `「执行权限」中的网页读取设置只能取 ${NETWORK_ACCESS_VALUES.join(' 或 ')}，收到：${JSON.stringify(value)}。`,
+      `「执行权限」中的只读网络取用设置只能取 ${NETWORK_ACCESS_VALUES.join(' 或 ')}，收到：${JSON.stringify(value)}。`,
     );
   }
   return found;

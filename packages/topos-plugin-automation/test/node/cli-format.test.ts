@@ -207,10 +207,7 @@ describe('taskLinesOf：列表里一条任务占的四行', () => {
     const on = taskLinesOf(taskOf({ networkRead: true }), null);
     const off = taskLinesOf(taskOf({ networkRead: false }), null);
 
-    expect([on[3]?.includes('允许读取网页'), off[3]?.includes('允许读取网页')]).toEqual([
-      true,
-      false,
-    ]);
+    expect([on[3]?.includes('可读取网页'), off[3]?.includes('可读取网页')]).toEqual([true, false]);
   });
 
   it('没指定工作区时那一格明说未指定，而不是留一段空白', () => {

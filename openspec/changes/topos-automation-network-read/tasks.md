@@ -98,6 +98,10 @@
 - [x] 3.4 实现验收截图（design §6.4）：S-ANR-1～5 九张，亮 / 暗与 430px 窄窗口；键盘与读屏由 2.6 的
       `role=switch` + `aria-label` 用例守（antd `Switch`，Tab 可达、空格切换）。偏差见 design §6.4
 - [x] 3.5 `topos-prompt-hygiene-and-web-access/tasks.md` 那条后续已勾掉并指回本 change
+- [x] 3.6 实现后独立评审：无高项。2 中——经可写工作区文件间接持久化外带（复位规则挡不住）→ 补进 design §3.3
+      残余风险并给出使用约定；命令行措辞与界面不一致 → `automation show` 改为「可读取网页」。低项：core 报错去掉领域词
+      「网页」（改「只读网络取用设置」）；`enabled` / `trigger` 保留开关的放大面写进 design §2.2；design §1.3 的字段
+      同步为可缺省。未处理：回执用「多一行」证明复位说明（规则禁断文案，接受）
 
 ## 已知口子（本 change 不处理）
 
