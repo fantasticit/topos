@@ -186,6 +186,7 @@ function taskOf(): AutomationTask {
     workspaceId: 'w1',
     prompt: '找个人去查结算模块',
     approvedMode: 'workspace-write',
+    networkRead: false,
     timeZone: 'UTC',
     graceSeconds: 300,
     effectiveRange: { fromDate: null, untilDate: null },

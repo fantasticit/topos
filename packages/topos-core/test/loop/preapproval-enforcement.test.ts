@@ -61,6 +61,7 @@ const PREAPPROVAL = parseUnattendedPreapproval({
 const FORGED: UnattendedPreapproval = Object.freeze({
   approvedMode: 'workspace-write',
   allowedViolations: Object.freeze(['path.outside', 'delete.bulk']),
+  networkAccess: 'none',
 }) as UnattendedPreapproval;
 
 interface RunInput {
