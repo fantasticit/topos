@@ -327,8 +327,9 @@ export interface ToolSecurityDeclaration {
   /**
    * 工具对 `network` 目标只做**只读取用**（例如 GET 一个网页、发一次查询拿结果）。
    *
-   * 标准模式下只有带这个标记、目标是 `network`、且有人值守的调用才按模式放行
-   * （`security/approval-policy.ts` 的 `declaredNetworkRead`）；不声明即照常询问。
+   * 标准模式下只有带这个标记、目标是 `network`、且有人值守（或无人值守但本次运行的预批准带
+   * `networkAccess: 'read'`）的调用才放行（`security/approval-policy.ts` 的
+   * `declaredNetworkRead`）；不声明即照常询问。
    *
    * **这是工具自报的，core 不核实**：工具说自己只读，策略就信。因此它只能由与 core 同信任级的
    * 代码（内置工具与受信插件）声明；不受信的来源（例如外部 MCP 服务器描述的工具）不得把它

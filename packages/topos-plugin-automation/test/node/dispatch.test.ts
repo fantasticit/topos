@@ -33,6 +33,7 @@ function taskOf(overrides: Partial<AutomationTask> = {}): AutomationTask {
     workspaceId: 'workspace',
     prompt: '汇总昨天的进展',
     approvedMode: 'read-only',
+    networkRead: false,
     timeZone: 'UTC',
     graceSeconds: 300,
     effectiveRange: { fromDate: null, untilDate: null },
@@ -87,7 +88,7 @@ it('只经标准 agent 端口创建会话、选择专家并提交运行', async 
     text: '汇总昨天的进展',
     sandboxMode: 'read-only',
     modelProfileId: 'reasoning',
-    preapproval: { approvedMode: 'read-only', allowedViolations: [] },
+    preapproval: { approvedMode: 'read-only', allowedViolations: [], networkAccess: 'none' },
   });
 });
 
@@ -163,4 +164,18 @@ it('计划与手工会话标识只接受完整、同任务的键', () => {
   expect(automationRefOfSessionId('manual-session')).toBeUndefined();
   expect(automationRefOfSessionId('auto--1')).toBeUndefined();
   expect(automationRefOfSessionId('auto-task-not-a-number')).toBeUndefined();
+});
+
+it('开启「允许读取网页」的任务，到点运行的预批准带 networkAccess: read；关闭时为 none', async () => {
+  const runtime = await processContext();
+  const ports = agentAccess();
+  const dispatch = createAutomationDispatch({ runtime, userId: 'local', agent: ports.agent });
+
+  await dispatch(taskOf({ networkRead: true }), WINDOW);
+  await dispatch(taskOf({ taskId: 'other', networkRead: false }), WINDOW);
+
+  const accessOf = (call: number): unknown =>
+    (ports.submit.mock.calls[call] as unknown as [{ preapproval: { networkAccess: unknown } }])[0]
+      .preapproval.networkAccess;
+  expect([accessOf(0), accessOf(1)]).toEqual(['read', 'none']);
 });

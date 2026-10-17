@@ -73,6 +73,7 @@ it('后台服务把手动请求接到真运行，并保留独立运行记录', a
       workspaceId: 'w1',
       prompt: '说一句话',
       approvedMode: 'read-only',
+      networkRead: false,
       timeZone: 'UTC',
       graceSeconds: 300,
       effectiveRange: { fromDate: null, untilDate: null },

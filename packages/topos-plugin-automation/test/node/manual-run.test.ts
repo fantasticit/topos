@@ -28,6 +28,7 @@ const TASK: AutomationTask = {
   workspaceId: 'workspace',
   prompt: '汇总今天的进展',
   approvedMode: 'read-only',
+  networkRead: false,
   timeZone: 'UTC',
   graceSeconds: 300,
   effectiveRange: { fromDate: null, untilDate: null },

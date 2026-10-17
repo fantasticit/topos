@@ -215,6 +215,12 @@ describe('taskLinesOf：一条任务摘出来的四行', () => {
       tail: '  工作区：ws-1｜执行权限：可写入工作区',
     });
   });
+
+  it('开启「允许读取网页」时在执行权限后注明；关闭时与从前逐字节相同（上一条）', () => {
+    const lines = taskLinesOf(taskOf({ networkRead: true }), null);
+
+    expect(lines[3]).toBe('  工作区：ws-1｜执行权限：只读 · 允许读取网页');
+  });
 });
 
 describe('schedulerLinesOf：不是 running 的那三档要求转告', () => {

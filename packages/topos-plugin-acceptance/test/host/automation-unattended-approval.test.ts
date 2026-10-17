@@ -273,6 +273,7 @@ function taskOf(): AutomationTask {
     workspaceId: 'w1',
     prompt: '把上一轮的临时目录清掉',
     approvedMode: 'workspace-write',
+    networkRead: false,
     timeZone: 'UTC',
     graceSeconds: 300,
     effectiveRange: { fromDate: null, untilDate: null },
