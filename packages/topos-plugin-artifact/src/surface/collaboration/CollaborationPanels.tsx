@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import styles from './collaboration-workspace.module.css';
 
@@ -23,6 +23,12 @@ export interface Member {
   readonly userId: string;
   readonly email: string;
   readonly role: Page['role'];
+}
+
+interface Invitation {
+  readonly id: string;
+  readonly email: string;
+  readonly role: 'editor' | 'reader';
 }
 
 export interface Comment {
@@ -132,6 +138,17 @@ export function SharingPane(props: {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'editor' | 'reader'>('editor');
   const [notice, setNotice] = useState('');
+  const [invitations, setInvitations] = useState<readonly Invitation[]>([]);
+  const refreshInvitations = useCallback(() => {
+    if (props.page.role !== 'owner') {
+      return;
+    }
+    void props.client
+      .callControl('collab.page-invitations', { pageId: props.page.id })
+      .then((value) => setInvitations(value as Invitation[]))
+      .catch((cause: unknown) => setNotice(messageOf(cause)));
+  }, [props.client, props.page.id, props.page.role]);
+  useEffect(refreshInvitations, [refreshInvitations]);
   const roleLabels = { owner: '所有者', editor: '可编辑', reader: '只读' } as const;
   return (
     <aside className={styles.side}>
@@ -182,6 +199,35 @@ export function SharingPane(props: {
           </li>
         ))}
       </ul>
+      {props.page.role === 'owner' && invitations.length > 0 ? (
+        <>
+          <h3>待接受的邀请</h3>
+          <ul>
+            {invitations.map((invitation) => (
+              <li key={invitation.id}>
+                {invitation.email} · {roleLabels[invitation.role]}
+                <button
+                  type="button"
+                  onClick={() => {
+                    void props.client
+                      .callControl('collab.invitation-revoke', {
+                        pageId: props.page.id,
+                        invitationId: invitation.id,
+                      })
+                      .then(() => {
+                        setNotice('邀请已撤销。');
+                        refreshInvitations();
+                      })
+                      .catch((cause: unknown) => setNotice(messageOf(cause)));
+                  }}
+                >
+                  撤销邀请
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       {props.page.role === 'owner' ? (
         <form
           onSubmit={(event) => {
@@ -191,6 +237,7 @@ export function SharingPane(props: {
               .then(() => {
                 setEmail('');
                 setNotice('邀请已创建，受邀账号接受后即可访问。');
+                refreshInvitations();
               })
               .catch((cause: unknown) => setNotice(messageOf(cause)));
           }}

@@ -136,6 +136,8 @@
         "collab.member-role",
         "collab.member-revoke",
         "collab.invite",
+        "collab.page-invitations",
+        "collab.invitation-revoke",
         "collab.comments",
         "collab.comment",
         "collab.resolve-comment",

@@ -193,6 +193,11 @@ export function createCollabLive(socketFactory: SocketFactory = defaultSocket, r
       return subscribeFor(key, signal, subscribers);
     },
     disconnect(key: string): void {
+      for (const subscriber of subscribers) {
+        if (subscriber.key === key) {
+          subscriber.queue.length = 0;
+        }
+      }
       for (const identity of connections.keys()) {
         if (identity.startsWith(`${key}\0`)) {
           const pageId = identity.slice(key.length + 1);

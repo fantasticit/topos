@@ -144,6 +144,18 @@ const handlers: Readonly<Record<string, Handler>> = {
       context.signal,
     );
   },
+  async 'collab.page-invitations'(client, context, params, key) {
+    return client.request(key, 'GET', `${pagePath(params)}/invitations`, undefined, context.signal);
+  },
+  async 'collab.invitation-revoke'(client, context, params, key) {
+    return client.request(
+      key,
+      'DELETE',
+      `${pagePath(params)}/invitations/${encodeURIComponent(requiredString(params, 'invitationId'))}`,
+      undefined,
+      context.signal,
+    );
+  },
   async 'collab.comments'(client, context, params, key) {
     return client.request(key, 'GET', `${pagePath(params)}/comments`, undefined, context.signal);
   },

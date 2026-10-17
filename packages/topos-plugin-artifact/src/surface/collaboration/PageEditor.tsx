@@ -35,6 +35,8 @@ export function PageEditor(props: {
   draftRef.current = draft;
   const pageRef = useRef(page);
   pageRef.current = page;
+  const latestVersionRef = useRef(page.version);
+  latestVersionRef.current = Math.max(latestVersionRef.current, page.version);
   const preview = useMemo(
     () =>
       sandboxPageOf(
@@ -93,19 +95,14 @@ export function PageEditor(props: {
         .catch((cause: unknown) => setStatus(messageOf(cause)));
     };
     const refreshRemote = (): void => {
-      if (draftRef.current !== pageRef.current.files['index.html']) {
-        setConflict(true);
-        setStatus('页面已有新版本；本地草稿已保留。');
-        void client
-          .callControl('collab.page', { pageId: page.id })
-          .then((value) => setRemote(value as Page))
-          .catch((cause: unknown) => setStatus(messageOf(cause)));
-        return;
-      }
       void client
         .callControl('collab.page', { pageId: page.id })
         .then((value) => {
           const current = value as Page;
+          if (current.version <= latestVersionRef.current) {
+            return;
+          }
+          latestVersionRef.current = current.version;
           if (draftRef.current !== pageRef.current.files['index.html']) {
             setRemote(current);
             setConflict(true);
@@ -214,19 +211,32 @@ export function PageEditor(props: {
       })
       .then((committed) => {
         const current = committed as Page;
+        const newerRemote = latestVersionRef.current > current.version;
+        latestVersionRef.current = Math.max(latestVersionRef.current, current.version);
         onPage({ ...current, role: page.role });
         setDraft((latest) => (latest === submitted ? (current.files['index.html'] ?? '') : latest));
+        if (newerRemote) {
+          setConflict(true);
+          setStatus('页面已有新版本；本地草稿已保留。');
+          return;
+        }
         setConflict(false);
         setStatus(
           draftRef.current === submitted ? '修改已保存。' : '已保存提交内容；后续草稿尚未保存。',
         );
       })
       .catch((cause: unknown) => {
-        setConflict(true);
         setStatus(messageOf(cause));
         void client
           .callControl('collab.page', { pageId: page.id })
-          .then((value) => setRemote(value as Page))
+          .then((value) => {
+            const current = value as Page;
+            if (current.version > latestVersionRef.current) {
+              latestVersionRef.current = current.version;
+              setRemote(current);
+              setConflict(true);
+            }
+          })
           .catch(() => undefined);
       })
       .finally(() => setSaving(false));

@@ -71,6 +71,29 @@ export function createInvitationStore(
       }));
     },
 
+    pageInvitations(ownerId: string, pageId: string): readonly Invitation[] {
+      owned(ownerId, pageId);
+      const rows = db
+        .prepare('SELECT * FROM invitations WHERE page_id = ? ORDER BY rowid DESC LIMIT 200')
+        .all(pageId) as unknown as InvitationRow[];
+      return rows.map((row) => ({
+        id: row.id,
+        pageId: row.page_id,
+        email: row.email,
+        role: row.role,
+      }));
+    },
+
+    revokeInvitation(ownerId: string, pageId: string, invitationId: string): void {
+      owned(ownerId, pageId);
+      const result = db
+        .prepare('DELETE FROM invitations WHERE id = ? AND page_id = ?')
+        .run(invitationId, pageId);
+      if (result.changes === 0) {
+        throw new CollaborationError('INVITATION_MISSING', '邀请不存在或已失效。');
+      }
+    },
+
     acceptInvitation(userId: string, invitationId: string): string {
       const email = account(userId).email;
       db.exec('BEGIN IMMEDIATE');

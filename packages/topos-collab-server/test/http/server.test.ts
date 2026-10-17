@@ -183,6 +183,41 @@ it('邀请通过账号邮箱接受后才授予页面权限', async () => {
   expect(store.readPage(invited.id, page.id).id).toBe(page.id);
 });
 
+it('所有者可经 HTTP 撤销待接受邀请', async () => {
+  const store = createCollaborationStore(':memory:');
+  const owner = store.createAccount('owner@localhost', 'long-secret-owner');
+  store.createAccount('invited@localhost', 'long-secret-invited');
+  const page = store.createPage(owner.id, '方案', { 'index.html': 'v1' });
+  const server = await startCollaborationServer(store, { port: 0 });
+  closers.push(async () => {
+    await server.close();
+    store.close();
+  });
+  const ownerToken = store.login('owner@localhost', 'long-secret-owner');
+  const invitedToken = store.login('invited@localhost', 'long-secret-invited');
+  const create = await fetch(`${server.url}/v1/pages/${page.id}/invitations`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${ownerToken}` },
+    body: JSON.stringify({ email: 'invited@localhost', role: 'reader' }),
+  });
+  expect(create.status).toBe(201);
+  const invitation = (await create.json()) as { id: string };
+  const list = await fetch(`${server.url}/v1/pages/${page.id}/invitations`, {
+    headers: { Authorization: `Bearer ${ownerToken}` },
+  });
+  expect((await list.json()) as Array<{ id: string }>).toMatchObject([{ id: invitation.id }]);
+  const revoke = await fetch(`${server.url}/v1/pages/${page.id}/invitations/${invitation.id}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${ownerToken}` },
+  });
+  expect(revoke.status).toBe(204);
+  const accept = await fetch(`${server.url}/v1/invitations/${invitation.id}/accept`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${invitedToken}` },
+  });
+  expect(accept.status).toBe(404);
+});
+
 it('页面绑定的数据表和单条记录可由受邀只读账号访问', async () => {
   const store = createCollaborationStore(':memory:');
   const owner = store.createAccount('owner@localhost', 'long-secret-owner');

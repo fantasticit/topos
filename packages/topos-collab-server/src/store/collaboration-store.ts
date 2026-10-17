@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 
 import { CollaborationError } from './errors.js';
 import { createInvitationStore } from './invitation-store.js';
+import { revokeMember } from './member-revocation.js';
 import { createTableStore } from './table-store.js';
 import { createVersionStore } from './version-store.js';
 import { createPublicationStore } from './publication-store.js';
@@ -329,7 +330,7 @@ function createPageMethods(db: SqliteDatabase, context: StoreContext) {
       if (ownerId === userId) {
         fail('OWNER_REQUIRED', '页面必须保留所有者。');
       }
-      db.prepare('DELETE FROM members WHERE page_id = ? AND user_id = ?').run(pageId, userId);
+      revokeMember(db, transaction, pageId, userId, account(userId).email);
     },
   };
 }

@@ -193,7 +193,19 @@ async function routeMembers(context: RouteContext): Promise<boolean> {
 
 async function routeInvitations(context: RouteContext): Promise<boolean> {
   const { method, path, request, response, userId, pageId, store } = context;
-  if (method !== 'POST' || path[3] !== 'invitations' || path.length !== 4) {
+  if (path[3] !== 'invitations') {
+    return false;
+  }
+  if (method === 'GET' && path.length === 4) {
+    send(response, 200, store.pageInvitations(userId, pageId));
+    return true;
+  }
+  if (method === 'DELETE' && path.length === 5 && path[4] !== undefined) {
+    store.revokeInvitation(userId, pageId, path[4]);
+    send(response, 204, {});
+    return true;
+  }
+  if (method !== 'POST' || path.length !== 4) {
     return false;
   }
   const body = await bodyOf(request);

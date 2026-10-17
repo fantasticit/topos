@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
 import { CollaborationWorkspace } from '@/surface/collaboration/CollaborationWorkspace.js';
@@ -65,6 +65,7 @@ it('冲突后保留用户草稿并显示重新载入入口', async () => {
 
 it('收到远端新版本时保留本地修改并提示冲突', async () => {
   let push: ((message: { payload: unknown }) => void) | undefined;
+  let pageReads = 0;
   const client = {
     async callControl(method: string) {
       if (method === 'collab.status') {
@@ -74,10 +75,11 @@ it('收到远端新版本时保留本地修改并提示冲突', async () => {
         return [{ id: 'page-1', title: '方案', version: 1 }];
       }
       if (method === 'collab.page') {
+        pageReads += 1;
         return {
           id: 'page-1',
           title: '方案',
-          version: 1,
+          version: pageReads === 1 ? 1 : 2,
           role: 'editor',
           files: { 'index.html': '<h1>旧稿</h1>' },
         };
@@ -292,4 +294,114 @@ it('提交进行中继续输入时保留后续草稿', async () => {
     '<p>后续草稿</p>',
   );
   expect(screen.getByRole('button', { name: '保存修改' })).toHaveProperty('disabled', false);
+});
+
+it('自己的版本广播与迟到的读取不把已保存页面误判为冲突', async () => {
+  const initial = {
+    id: 'page-1',
+    title: '方案',
+    version: 1,
+    role: 'editor',
+    files: { 'index.html': '<p>原文</p>' },
+  };
+  const committed = {
+    ...initial,
+    version: 2,
+    files: { 'index.html': '<p data-topos-node-id="n1">已保存</p>' },
+  };
+  let push: ((message: { payload: unknown }) => void) | undefined;
+  let finishCommit: ((value: unknown) => void) | undefined;
+  let finishRefresh: ((value: unknown) => void) | undefined;
+  let reads = 0;
+  const client = {
+    async callControl(method: string) {
+      if (method === 'collab.status') {
+        return { connected: true };
+      }
+      if (method === 'collab.pages') {
+        return [initial];
+      }
+      if (method === 'collab.page') {
+        reads += 1;
+        return reads === 1
+          ? initial
+          : new Promise((resolve) => {
+              finishRefresh = resolve;
+            });
+      }
+      if (method === 'collab.commit') {
+        return new Promise((resolve) => {
+          finishCommit = resolve;
+        });
+      }
+      return [];
+    },
+    subscribe(_topic: string, listener: (message: { payload: unknown }) => void) {
+      push = listener;
+      return () => undefined;
+    },
+  };
+  render(<CollaborationWorkspace client={client} onBack={() => undefined} />);
+  fireEvent.click(await screen.findByRole('button', { name: '打开方案' }));
+  fireEvent.click(await screen.findByRole('button', { name: '编辑 HTML' }));
+  await waitFor(() => expect(push).toBeDefined());
+  fireEvent.change(screen.getByRole('textbox', { name: '页面 HTML' }), {
+    target: { value: '<p>已保存</p>' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '保存修改' }));
+  push?.({ payload: { pageId: 'page-1', type: 'version', version: 2 } });
+  await waitFor(() => expect(finishRefresh).toBeDefined());
+  await act(async () => {
+    finishCommit?.(committed);
+  });
+  await act(async () => {
+    finishRefresh?.(committed);
+  });
+  expect(screen.queryByRole('alert')).toBeNull();
+  fireEvent.change(screen.getByRole('textbox', { name: '页面 HTML' }), {
+    target: { value: '<p>下一稿</p>' },
+  });
+  expect(screen.getByRole('button', { name: '保存修改' })).toHaveProperty('disabled', false);
+});
+
+it('网络保存失败后保留草稿并允许直接重试', async () => {
+  const initial = {
+    id: 'page-1',
+    title: '方案',
+    version: 1,
+    role: 'editor',
+    files: { 'index.html': '<p>原文</p>' },
+  };
+  const client = {
+    async callControl(method: string) {
+      if (method === 'collab.status') {
+        return { connected: true };
+      }
+      if (method === 'collab.pages') {
+        return [initial];
+      }
+      if (method === 'collab.page') {
+        return initial;
+      }
+      if (method === 'collab.commit') {
+        throw new Error('网络已断开');
+      }
+      return [];
+    },
+  };
+  render(<CollaborationWorkspace client={client} onBack={() => undefined} />);
+  fireEvent.click(await screen.findByRole('button', { name: '打开方案' }));
+  fireEvent.click(await screen.findByRole('button', { name: '编辑 HTML' }));
+  fireEvent.change(screen.getByRole('textbox', { name: '页面 HTML' }), {
+    target: { value: '<p>离线草稿</p>' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '保存修改' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '保存修改' })).toHaveProperty('disabled', false),
+  );
+  expect(screen.getByRole('textbox', { name: '页面 HTML' })).toHaveProperty(
+    'value',
+    '<p>离线草稿</p>',
+  );
+  expect(screen.queryByRole('alert')).toBeNull();
 });

@@ -198,6 +198,30 @@ it('未注册邮箱的邀请保持待接受，注册后由受邀账号接受', (
   expect(store.pendingInvitations(account.id)).toEqual([]);
 });
 
+it('所有者可撤销待接受邀请，受邀账号不能再凭旧邀请加入', () => {
+  const { store, owner, editor } = setup();
+  const page = store.createPage(owner.id, '共享方案', { 'index.html': '<main></main>' });
+  const invitation = store.inviteEmail(owner.id, page.id, 'NEW@localhost', 'editor');
+  const account = store.createAccount('new@localhost', 'long-secret-new-account');
+  expect(store.pageInvitations(owner.id, page.id)).toMatchObject([{ id: invitation.id }]);
+  expect(() => store.pageInvitations(editor.id, page.id)).toThrow();
+  expect(() => store.revokeInvitation(editor.id, page.id, invitation.id)).toThrow();
+  store.revokeInvitation(owner.id, page.id, invitation.id);
+  expect(store.pageInvitations(owner.id, page.id)).toEqual([]);
+  expect(() => store.acceptInvitation(account.id, invitation.id)).toThrow();
+  expect(() => store.readPage(account.id, page.id)).toThrow();
+});
+
+it('移除成员时同步取消该邮箱的待接受邀请', () => {
+  const { store, owner, editor } = setup();
+  const page = store.createPage(owner.id, '共享方案', { 'index.html': '<main></main>' });
+  store.invite(owner.id, page.id, editor.id, 'editor');
+  const invitation = store.inviteEmail(owner.id, page.id, editor.email, 'reader');
+  store.revoke(owner.id, page.id, editor.id);
+  expect(() => store.acceptInvitation(editor.id, invitation.id)).toThrow();
+  expect(() => store.readPage(editor.id, page.id)).toThrow();
+});
+
 it('页面历史可逐版读取，旧版本不会被新提交覆盖', () => {
   const { store, owner } = setup();
   const page = store.createPage(owner.id, '方案', { 'index.html': '初稿' });

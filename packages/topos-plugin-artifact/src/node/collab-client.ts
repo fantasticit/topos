@@ -62,6 +62,22 @@ export function createCollabClient(
   live: ReturnType<typeof createCollabLive> = collabLive,
 ) {
   const connections = new Map<string, Connection>();
+  const disconnectKey = async (key: string): Promise<void> => {
+    const connection = connections.get(key);
+    try {
+      if (connection !== undefined) {
+        await fetcher(`${connection.url}/v1/logout`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${connection.token}` },
+        });
+      }
+    } catch {
+      // 离线时仍从本进程撤掉令牌；服务端会话依到期时间失效。
+    } finally {
+      live.disconnect(key);
+      connections.delete(key);
+    }
+  };
   return {
     async login(key: string, rawUrl: string, email: string, password: string): Promise<void> {
       const url = serverUrlOf(rawUrl);
@@ -74,6 +90,9 @@ export function createCollabClient(
       if (typeof payload.token !== 'string' || payload.token === '') {
         throw new Error('协作服务未返回有效会话，请联系管理员。');
       }
+      if (connections.has(key)) {
+        await disconnectKey(key);
+      }
       connections.set(key, { url, token: payload.token });
     },
     status(key: string): CollabConnectionStatus {
@@ -83,20 +102,7 @@ export function createCollabClient(
         : { connected: true, url: connection.url };
     },
     async disconnect(key: string): Promise<void> {
-      const connection = connections.get(key);
-      try {
-        if (connection !== undefined) {
-          await fetcher(`${connection.url}/v1/logout`, {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${connection.token}` },
-          });
-        }
-      } catch {
-        // 离线时仍从本进程撤掉令牌；服务端会话依到期时间失效。
-      } finally {
-        live.disconnect(key);
-        connections.delete(key);
-      }
+      await disconnectKey(key);
     },
     watch(key: string, pageId: string): void {
       const connection = connections.get(key);
