@@ -51,6 +51,7 @@ const ALLOW = [
   '@tiptap/starter-kit',
   '@topos/core',
   '@topos/plugin-contract',
+  '@topos/plugin-ui-api', // 界面宿主在运行时读取 surface 协议版本。
   '@topos/ui', // 通用浏览器 UI 基础包，插件与 app 共用。
   '@topos/doctor',
   'antd',
