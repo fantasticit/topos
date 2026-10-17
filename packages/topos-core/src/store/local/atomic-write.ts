@@ -19,7 +19,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 /**
  * 私密文件的权限位。
  *
- * `DocStore` 的根典型取值是 `AGENT_HOME`，里面是会话日志全文、记忆里的个人事实、
+ * `DocStore` 的根典型取值是 `AGENT_HOME`，里面是会话日志全文、持久背景里的个人事实、
  * 宿主存的模型档案（含明文密钥）。缺省的 0666 & ~umask（多数机器上 0644）意味着
  * 同机任何用户都读得到这些，而这些东西没有一样是打算给别人看的。
  */

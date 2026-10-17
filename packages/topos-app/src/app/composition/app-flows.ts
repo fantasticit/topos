@@ -132,7 +132,7 @@ export function summonTaskHandlerOf(input: {
 }
 
 /**
- * 插件界面的通用「新建任务并预置草稿」。召唤只是可选附加项；技能、模板等 owner 不需要
+ * 插件界面的通用「新建任务并预置草稿」。召唤只是可选附加项；扩展能力、模板等 owner 不需要
  * 伪造一个召唤引用才能复用这条平台能力。
  */
 export function conversationTaskHandlerOf(input: {

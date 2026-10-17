@@ -35,7 +35,12 @@ export function factsWith(overrides: {
       ...overrides.sandbox,
     },
     diagnostics: overrides.diagnostics ?? [
-      { title: '技能', status: 'ok', detail: '工作区里没有技能目录', metadata: { count: 0 } },
+      {
+        title: '扩展能力',
+        status: 'ok',
+        detail: '工作区里没有扩展能力目录',
+        metadata: { count: 0 },
+      },
     ],
   };
 }

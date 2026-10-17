@@ -48,7 +48,7 @@ const ENABLED_SWITCH = pluginListWireOf([
  * 让假宿主对某几个方法给出想要的回答，其余照旧。
  *
  * **总是给一个工作区**：一个都没有时启动路径压根不会去装载工作区内容
- * （技能、资料库都不会拉），那样测的就不是接线了。
+ * （扩展能力、资料库都不会拉），那样测的就不是接线了。
  */
 function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost {
   const answers: Record<string, unknown> = {

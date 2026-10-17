@@ -7,7 +7,7 @@
  *
  * 这条用例把那个差别摆到帧上。消费者若把"这一段的落点"理解成"转录里的最后一行"，
  * 下面任何一种交错都会把一段思考切成一堆各自独立的碎块（用户实测：一屏「思考 /
- * 需要」「思考 / 用」「思考 / 技能」，每块一两个字）。判据因此落在**帧序列**上，
+ * 需要」「思考 / 用」「思考 / 扩展能力」，每块一两个字）。判据因此落在**帧序列**上，
  * 不落在任何一端的呈现上：
  *
  *  1. 同一次模型请求里，思考增量之间夹着 `tool.pending`——模型一边想一边开工具调用
@@ -122,7 +122,7 @@ function thinkingWithToolsTransport(): ModelTransport {
       yield { type: 'tool_call_start', callId: 'c2', name: 'Glob' };
       yield { type: 'tool_call_input_delta', callId: 'c2', partialJson: '{"pattern":"**"}' };
       yield { type: 'tool_call_end', callId: 'c2' };
-      yield { type: 'reasoning_delta', text: '技能' };
+      yield { type: 'reasoning_delta', text: '扩展能力' };
       yield { type: 'stop', reason: 'tool_use' };
       yield { type: 'usage', usage: USAGE };
     },
@@ -141,7 +141,7 @@ function interleavedChannelsTransport(): ModelTransport {
       for (const [answer, reasoning] of [
         ['我', '需要'],
         ['来', '用'],
-        ['做', '技能'],
+        ['做', '扩展能力'],
       ] as const) {
         yield { type: 'text_delta', text: answer };
         yield { type: 'reasoning_delta', text: reasoning };

@@ -1,4 +1,4 @@
-/** 戴眼镜的人物头像，用于专家与技能入口。 */
+/** 戴眼镜的人物头像，用于专家与扩展能力入口。 */
 export function ExpertIcon({ size = 16 }: { size?: number }) {
   return (
     <svg

@@ -24,7 +24,7 @@ import {
  * ## 撞名裁决不在这里
  *
  * 宿主那一层已经判过一次（内置命令、保留名、跨插件撞名），并且把每一条没生效的
- * 记录一起交了出来。界面这一侧只**再判一次技能撞名**，而那一次在 `slash.ts` 的
+ * 记录一起交了出来。界面这一侧只**再判一次扩展能力撞名**，而那一次在 `slash.ts` 的
  * `composeSlashCommands` 里（它吃的是当前工作区的活名单）。
  */
 import type { HostBridge } from '../../../platform/host/host-bridge.js';

@@ -77,7 +77,7 @@ export interface ProcessRunRequest {
    *
    * **可选是有意的**：既有调用方（`Bash` / `Glob` / `Grep`）都是跑到结束的一次性调用，
    * 不给即行为一字不变。要它的是后台作业——「取消后进程真的没了」是那条路的硬要求，
-   * 而不是把工作项标成已取消、进程继续在那儿烧 CPU。
+   * 而不是把条目标成已取消、进程继续在那儿烧 CPU。
    */
   readonly signal?: AbortSignal | undefined;
   /**

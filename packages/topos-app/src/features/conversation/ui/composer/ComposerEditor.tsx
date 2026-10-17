@@ -51,7 +51,7 @@ export interface ComposerEditorHandle {
    *
    * **与 `insertMention` 是两条路**：那一条插的是一个 mention 节点，模型看见的是一个
    * 引用；这一条插的是用户接着会去改的一句话。把开场白走 mention 那条路的结果是
-   * 输入框里出现一枚指向不存在技能的芯片，而没有任何一处会报错。
+   * 输入框里出现一枚指向不存在扩展能力的芯片，而没有任何一处会报错。
    */
   /** references 为 true 时恢复序列化正文里的引用芯片，普通文本调用保持原义。 */
   setText(text: string, references?: boolean): void;
@@ -211,7 +211,7 @@ export function ComposerEditor(props: {
     immediatelyRender: false,
     content: initialContent,
     /*
-     * 粘进来怎么拆、复制出去怎么合，两端都取 `plainTextClipboard` 那一份——技能源码面
+     * 粘进来怎么拆、复制出去怎么合，两端都取 `plainTextClipboard` 那一份——扩展能力源码面
      * 与提示词格用的是同一条规则，各写一份的下场是改一处、另外两处继续吞空行。
      */
     coreExtensionOptions: plainTextClipboard.coreExtensionOptions,

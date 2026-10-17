@@ -86,7 +86,7 @@ function factsWith(overrides: {
       ...overrides.sandbox,
     },
     diagnostics: overrides.diagnostics ?? [
-      { title: '技能', status: 'ok', detail: '工作区里没有技能目录' },
+      { title: '扩展能力', status: 'ok', detail: '工作区里没有扩展能力目录' },
     ],
   };
 }
@@ -239,7 +239,7 @@ describe('沙箱：强制完整性是本命令存在的首要理由', () => {
  *
  * 探测与措辞搬去了 `@topos/doctor`（`topos-observability` design D5）。搬家最容易
  * 悄悄改掉的就是这一层：把两行并成一行、把段落顺序换掉、把某个事实（缺的那几个
- * 环境变量、实际拿到的档位、技能名）从行里漏掉——全都不会有任何东西报错，
+ * 环境变量、实际拿到的档位、扩展能力名）从行里漏掉——全都不会有任何东西报错，
  * 只会让脚本与文档同时过期。
  *
  * ## 这一组从"逐字钉死"改成了"钉结构"
@@ -247,7 +247,7 @@ describe('沙箱：强制完整性是本命令存在的首要理由', () => {
  * 它上一版叫「输出契约：一个字都不许变」，三条断言逐字比对整份正文。那样写有两个
  * 问题，而第二个是致命的：
  *
- *  1. **一次正常的措辞改进会让它红**——本轮把「技能：发现失败」改成「技能：探测失败」
+ *  1. **一次正常的措辞改进会让它红**——本轮把「扩展能力：发现失败」改成「扩展能力：探测失败」
  *     就撞上了，而这份报告的对外契约从来不是那两个字；
  *  2. **它守不住真正会坏的东西**。逐字相等把"5 行、这个顺序、缩进两格的是详情行、
  *     每个事实都在自己那一行里"这四条真契约，和"发现"还是"探测"这种无关紧要的
@@ -292,7 +292,7 @@ describe('输出契约：结构与事实', () => {
     return body.map((line) => line.startsWith('  '));
   }
 
-  const SECTIONS = ['端点', '沙箱', '技能'];
+  const SECTIONS = ['端点', '沙箱', '扩展能力'];
   /** 段首、详情、段首、详情、段首——「把两行并成一行」正是要抓的那种改动。 */
   const INDENTS = [false, true, false, true, false];
 
@@ -306,7 +306,7 @@ describe('输出契约：结构与事实', () => {
     }
   });
 
-  it('端点未配置、沙箱降级、技能有名字：结构不变，且每一项事实都在', () => {
+  it('端点未配置、沙箱降级、扩展能力有名字：结构不变，且每一项事实都在', () => {
     const facts = factsWith({
       endpoint: {
         configured: false,
@@ -321,13 +321,13 @@ describe('输出契约：结构与事实', () => {
         },
       },
       sandbox: { enforcement: 'partial', required: 'full', detail: '子集' },
-      diagnostics: [{ title: '技能', status: 'ok', detail: '2 个（alpha、beta）' }],
+      diagnostics: [{ title: '扩展能力', status: 'ok', detail: '2 个（alpha、beta）' }],
     });
     const body = bodyOf(facts);
 
     expect([sectionsOf(body), indentsOf(body)]).toEqual([SECTIONS, INDENTS]);
     /*
-     * **缺的那两个变量名、两个档位、两个技能名，一个都不许被吞掉。** 它们是用户
+     * **缺的那两个变量名、两个档位、两个扩展能力名，一个都不许被吞掉。** 它们是用户
      * 照着修的全部依据；措辞怎么改都行，漏掉任何一个这条就红。
      */
     const [endpointLine, sandboxLine, skillLine] = [body[0] ?? '', body[2] ?? '', body[4] ?? ''];
@@ -340,7 +340,7 @@ describe('输出契约：结构与事实', () => {
     expect(sandboxLine).not.toBe(bodyOf(factsWith({}))[2]);
   });
 
-  it('沙箱无后端、技能探测失败：结构不变，两段的原因原样带出来', () => {
+  it('沙箱无后端、扩展能力探测失败：结构不变，两段的原因原样带出来', () => {
     const facts = factsWith({
       endpoint: { reachable: false, detail: 'connect ECONNREFUSED' },
       sandbox: {
@@ -349,7 +349,7 @@ describe('输出契约：结构与事实', () => {
         enforcement: undefined,
         detail: '本主机上没有可用的沙箱后端',
       },
-      diagnostics: [{ title: '技能', status: 'failed', detail: '工作区不存在' }],
+      diagnostics: [{ title: '扩展能力', status: 'failed', detail: '工作区不存在' }],
     });
     const body = bodyOf(facts);
 

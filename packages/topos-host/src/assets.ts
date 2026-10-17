@@ -20,7 +20,7 @@ export interface AssetPaths {
  * 「只读，不改动任何文件」要写清边界，而卡片上放不下三个分句。
  *
  * 字段名**没跟着改成 `displayDescription`**：这一栏在协议上就是"这条资产的一句话
- * 说明"，技能与专家共用同一个形状，改名等于让界面按种类分两套读法。
+ * 说明"，扩展能力与专家共用同一个形状，改名等于让界面按种类分两套读法。
  */
 export interface ListedExpert {
   readonly name: string;

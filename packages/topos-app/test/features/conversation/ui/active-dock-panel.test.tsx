@@ -240,8 +240,8 @@ describe('活动行的执行者徽章（U7 tags，design §23.9）', () => {
           {
             key: 'job',
             status: 'running',
-            kindLabel: '工作项',
-            tags: [{ label: '后台作业', tone: 'teal' }, { label: '工作项' }],
+            kindLabel: '条目',
+            tags: [{ label: '后台作业', tone: 'teal' }, { label: '条目' }],
           },
         ])}
         embedded

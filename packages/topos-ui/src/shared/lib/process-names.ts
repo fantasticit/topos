@@ -122,7 +122,7 @@ export function isDoneStatus(status: string | undefined): boolean {
  */
 export function processState(status: string): string {
   /*
-   * **工作项最常见的那个初始状态**，此前漏在这张表外面，于是屏幕上出现
+   * **条目最常见的那个初始状态**，此前漏在这张表外面，于是屏幕上出现
    * 「已完成 / 失败 / pending」混排——三个词两种语言，而最该看懂的偏偏是英文那个。
    *
    * 「待办」而不是「等待中」：它是清单上还没轮到的那一项，不是在等谁。
@@ -179,10 +179,10 @@ export function defaultOpenOf(row: {
 /**
  * 长驻进程的状态 → 给人看的一档。
  *
- * **与 {@link processState} 分成两张表，不是图省事。** 那一张答的是工作项 / 派生运行 /
+ * **与 {@link processState} 分成两张表，不是图省事。** 那一张答的是条目 / 派生运行 /
  * 成员的状态（`pending` / `blocked` / `rejected` 这些），这一张答的是一个**操作系统进程**
  * 的收场，两个键空间只有 `running` / `failed` 两个字面量碰巧重合，而它们背后的东西不同
- * ——一条工作项 `failed` 是"这件活没干成"，一个进程 `failed` 是"它压根没起来或者撞了
+ * ——一条条目 `failed` 是"这件活没干成"，一个进程 `failed` 是"它压根没起来或者撞了
  * 墙钟上限"。合成一张表就得在里面同时塞进「受阻」与「已收走」，而那张表哪一档属于谁，
  * 屏幕上没有任何一处说得出来。
  *

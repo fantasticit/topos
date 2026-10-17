@@ -3,9 +3,9 @@
  *
  * `processState` 的规矩是「认不出的原样返回」——协议里状态可扩展，将来长出新值时
  * 一个陌生的英文词比一个被吞掉的状态强得多。那条规矩没错，错的是**拿它当挡箭牌**：
- * 今天工作项的状态集是闭的（`WORK_STATUSES`），闭集里的每一个都该有中文。
+ * 今天条目的状态集是闭的（`WORK_STATUSES`），闭集里的每一个都该有中文。
  *
- * 实测漏的正是 `pending` ——工作项**最常见的那个初始状态**。用户屏幕上于是出现
+ * 实测漏的正是 `pending` ——条目**最常见的那个初始状态**。用户屏幕上于是出现
  * 「已完成 / 失败 / pending」混排：三个词，两种语言，而其中最该看懂的是第三个
  * （"这一项还没开始"）。
  *
@@ -30,7 +30,7 @@ const DISPLAY_STATUSES = [
 const RUNTIME_STATUSES = ['running', 'completed', 'interrupted'] as const;
 
 describe('状态词', () => {
-  it('工作项那个闭集里，没有一个还剩着英文', () => {
+  it('条目那个闭集里，没有一个还剩着英文', () => {
     for (const status of DISPLAY_STATUSES) {
       expect(processState(status)).not.toBe(status);
     }

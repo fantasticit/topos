@@ -176,7 +176,7 @@ describe('合成表：内置七条 + 插件贡献', () => {
     expect(resolveInput('/help', composed.entries).kind).toBe('command');
   });
 
-  it('两个插件撞名两个都不装，与技能撞名则命令不装——每一条都拿得到理由', () => {
+  it('两个插件撞名两个都不装，与扩展能力撞名则命令不装——每一条都拿得到理由', () => {
     const clash = composeSlashCommands({
       sources: [sourceOf('acme-reader', declaration()), sourceOf('other-reader', declaration())],
       reservedNames: [],

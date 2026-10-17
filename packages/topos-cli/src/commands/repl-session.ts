@@ -201,7 +201,7 @@ function workspaceOpenerOf(
 
 /**
  * `openReplSession` 真正交出来的类型：在 `ReplSession` 之上多带一份**这一轮插件
- * 贡献的斜杠命令与技能名单**（已经算成 `composeSlashCommands` 认得的形状）。
+ * 贡献的斜杠命令与扩展能力名单**（已经算成 `composeSlashCommands` 认得的形状）。
  *
  * **必须在这里加字段，不能改 `repl/types.ts` 的 `ReplSession`**（那份契约不归本文件
  * 所有，本次改动也不许碰）。多出来的这一个字段结构上仍然是 `ReplSession` 的超集，
@@ -217,9 +217,9 @@ export interface ReplSessionWithPluginCommands extends ReplSession {
 }
 
 /**
- * 命令与技能一起算，一次性算，跟着开场那次工作区走。
+ * 命令与扩展能力一起算，一次性算，跟着开场那次工作区走。
  *
- * 技能名单必须来自"这一轮真的打开的那个工作区"（撞名裁决要它）。
+ * 扩展能力名单必须来自"这一轮真的打开的那个工作区"（撞名裁决要它）。
  *
  * **不随 `/ws` 切换重算**：命令表在 `runReplLoop` 里只在循环开场合一次
  * （`composeSlashCommands` 那一句），本函数交出去的这份快照与它同一条时序——

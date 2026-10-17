@@ -118,7 +118,7 @@ describe('条目标记与活动摘要（U6 mark / U7 activity，design §23.9）
       avatar: { seed: 'researcher' },
       correlation: { key: 'w-3' },
       activity: {
-        kindLabel: '工作项',
+        kindLabel: '条目',
         status: 'blocked',
         statusLabel: '受阻',
         progress: { done: 2, total: 5 },

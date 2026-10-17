@@ -347,7 +347,7 @@ export function guardConfinedReadPath(context: ToolContext, requested: unknown):
  * ## 「工作区之外」这个限定不是修饰，是必需的
  *
  * 默认布局下工作区**本来就住在数据根里面**：`<home>/users/<uid>/workspaces/<wid>/files`。
- * 而 `users` 整个是受保护的目录（会话日志、资料库与工作项都在它下面，那是审计链的根）。
+ * 而 `users` 整个是受保护的目录（会话日志、资料库与条目都在它下面，那是审计链的根）。
  * 不加这个限定就意味着 `Write a.txt` 这种最普通的调用当场被拒——**实测过**，
  * `test/composition/runtime-write-wiring.test.ts` 那条「工作区里照常写」当场变红。
  *

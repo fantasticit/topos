@@ -234,7 +234,7 @@ export function AppWorkspace(props: AppProps) {
     live.queues,
     // 宿主拒绝（那一项刚被放行 / 带着预先批准）与异常都从这里说出去，不静默。
     reportTo(dispatchLive),
-    // “编辑”借用唯一的主输入框，原项仍在队列中，继续复用附件、技能、专家与斜杠能力。
+    // “编辑”借用唯一的主输入框，原项仍在队列中，继续复用附件、扩展能力、专家与斜杠能力。
     (text) => {
       dispatch({ type: 'compose-prompt', text, keepRoute: true });
     },

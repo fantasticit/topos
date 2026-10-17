@@ -38,7 +38,7 @@ export const MUTED_NOTICES = new Set(['MODEL_USAGE_FILLED']);
  * ## `topos.replay.` —— 回放时的降级提示
  *
  * 历史会话由 `session/replay.ts` 的 `replayEvents` 现投影出来，它对认不出的记录
- * （系统提示词、记忆注入、工作项、压缩摘要、`run.settled` 这些）一律降级成一条
+ * （系统提示词、持久背景注入、条目、压缩摘要、`run.settled` 这些）一律降级成一条
  * `topos.replay.<事件类型>` 的提示。**core 那一侧不丢弃是对的**——丢了历史就缺一块
  * 而毫无痕迹，而诊断页正靠它把每一条记录都摆出来。
  *

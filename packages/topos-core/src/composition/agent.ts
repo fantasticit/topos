@@ -413,7 +413,7 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
   const suite = createToolSuite(run, config, { expertToolNames: config.expert?.toolNames });
   /*
    * **派生运行的注册点在这里求值**，位置是刻意的：工具面已经装好（贡献方要拿它当
-   * 白名单的裁剪源、要拿同一份工作项存储），而 `expertScoped` 还没跑（贡献的工具
+   * 白名单的裁剪源、要拿同一份条目存储），而 `expertScoped` 还没跑（贡献的工具
    * 必须被白名单裁得到）。`composition/agent-extensions.ts` 的文件头写着为什么
    * 只有这个点站得住——两个既有扩展面各自钉死在它的两侧。
    *
@@ -581,7 +581,7 @@ function runLoop(
     modelName: config.modelName,
     tools: suite.tools,
     toolContext: suite.context,
-    // 拦截点走进程级注册面：工作项注入、记忆注入将来挂在这里，不动主循环一行。
+    // 拦截点走进程级注册面：条目注入、持久背景注入将来挂在这里，不动主循环一行。
     bus: run.session.workspace.process.registry.events,
     gate,
     signal: run.signal,

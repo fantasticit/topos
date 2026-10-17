@@ -42,7 +42,7 @@ const REVIEWER: SummonCard = {
   lead: 'reviewer',
   displayName: '评审员',
   profession: '变更复核',
-  displayDescription: '按工作项参与协作',
+  displayDescription: '按条目参与协作',
   members: [],
   workspaceId: 'w1',
 };

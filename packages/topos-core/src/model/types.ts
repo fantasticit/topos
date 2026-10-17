@@ -363,7 +363,7 @@ export interface ModelCallRequest {
    */
   readonly messages: readonly ModelMessage[];
   readonly tools?: readonly ToolSchema[];
-  /** 扩展与工作项元数据——缓存断点②的内容。 */
+  /** 扩展与条目元数据——缓存断点②的内容。 */
   readonly metadata?: readonly string[];
   readonly maxOutputTokens?: number;
   readonly temperature?: number | undefined;

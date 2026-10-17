@@ -109,7 +109,7 @@ export interface RunCommandDeps {
    */
   readonly wizard?: InitDeps;
   /**
-   * 插件贡献的斜杠命令与这台机器上已装的技能名单。**只喂给持续会话**
+   * 插件贡献的斜杠命令与这台机器上已装的扩展能力名单。**只喂给持续会话**
    * （`replMode` → `runReplLoop` 的 `pluginCommands`）。
    *
    * ## 为什么一次性任务（非交互那条路）不接这个口

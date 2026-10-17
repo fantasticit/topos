@@ -20,7 +20,7 @@ describe('报告的行结构', () => {
    * 三项来自不同层是常态（文件里配好端点、临时用环境变量换个模型），
    * 合并成一句"部分来自…"就没法排障了。
    */
-  it('端点、出处、沙箱（两行）、技能各占自己的行', () => {
+  it('端点、出处、沙箱（两行）、扩展能力各占自己的行', () => {
     expect(doctorReportLines(factsWith({})).length).toBe(5);
   });
 
@@ -38,10 +38,10 @@ describe('报告的行结构', () => {
    * 这条防的是"把几项揉进同一行"：揉在一起之后，界面想单独重画沙箱那一格就得
    * 重新解析文本，而解析文案正是本仓明令禁止的那条路。
    */
-  it('只改技能这一项，只有技能那一行变', () => {
+  it('只改扩展能力这一项，只有扩展能力那一行变', () => {
     const before = doctorReportLines(factsWith({}));
     const after = doctorReportLines(
-      factsWith({ diagnostics: [{ title: '技能', status: 'failed', detail: '工作区不存在' }] }),
+      factsWith({ diagnostics: [{ title: '扩展能力', status: 'failed', detail: '工作区不存在' }] }),
     );
 
     expect(before.filter((line, index) => line !== after[index]).length).toBe(1);
@@ -128,10 +128,12 @@ describe('分得开的那几组状态', () => {
     );
   });
 
-  it('技能发现失败与"一个技能都没有"不是同一句话', () => {
+  it('扩展能力发现失败与"一个扩展能力都没有"不是同一句话', () => {
     expect(
       doctorReportLines(
-        factsWith({ diagnostics: [{ title: '技能', status: 'failed', detail: '工作区不存在' }] }),
+        factsWith({
+          diagnostics: [{ title: '扩展能力', status: 'failed', detail: '工作区不存在' }],
+        }),
       ),
     ).not.toEqual(doctorReportLines(factsWith({})));
   });
@@ -148,11 +150,13 @@ describe('分得开的那几组状态', () => {
     expect(new Set([unconfigured[0], reachable[0], unreachable[0]]).size).toBe(3);
   });
 
-  it('有技能与没技能不是同一句话', () => {
+  it('有扩展能力与没扩展能力不是同一句话', () => {
     expect(
       doctorReportLines(
         factsWith({
-          diagnostics: [{ title: '技能', status: 'ok', detail: '2 个', metadata: { count: 2 } }],
+          diagnostics: [
+            { title: '扩展能力', status: 'ok', detail: '2 个', metadata: { count: 2 } },
+          ],
         }),
       ),
     ).not.toEqual(doctorReportLines(factsWith({})));

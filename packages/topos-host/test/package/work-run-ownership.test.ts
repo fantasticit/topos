@@ -17,7 +17,7 @@ function sourceTree(dir: string): string {
     .join('\n');
 }
 
-describe('工作项运行就绪归通用插件附件协议', () => {
+describe('条目运行就绪归通用插件附件协议', () => {
   it('Host 不再调用 Work 专用入口，而是在 agent 起跑前等待通用 ready', () => {
     const driver = readFileSync(path.join(packageRoot, 'src', 'run-driver.ts'), 'utf8');
 
