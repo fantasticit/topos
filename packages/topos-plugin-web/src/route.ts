@@ -33,6 +33,8 @@ import type { LookupAddress } from 'node:dns';
 
 import { Agent, ProxyAgent, type Dispatcher } from 'undici';
 
+import { noProxyCidrMatches } from './no-proxy-cidr.js';
+import { systemNat64Prefixes, type Nat64Detector, type Nat64Prefix } from './nat64.js';
 import { WebError } from './types.js';
 import {
   assertDialable,
@@ -90,10 +92,17 @@ function defaultPort(url: URL): string {
   return url.protocol === 'https:' ? '443' : '80';
 }
 
-/** 一条 `NO_PROXY` 条目命中不命中：`*`、精确主机、`.域名` / `域名` 后缀，可带 `:端口`。 */
+/**
+ * 一条 `NO_PROXY` 条目命中不命中：`*`、精确主机、`.域名` / `域名` 后缀，可带 `:端口`；
+ * CIDR 条目（含 macOS 缩写段）对 IP 字面量主机生效（`no-proxy-cidr.ts`）。
+ */
 function noProxyMatches(entry: string, host: string, port: string): boolean {
   if (entry === '*') {
     return true;
+  }
+  const cidr = noProxyCidrMatches(entry, host);
+  if (cidr !== undefined) {
+    return cidr;
   }
   const portAt = entry.lastIndexOf(':');
   const hasPort = portAt > 0 && /^\d+$/u.test(entry.slice(portAt + 1)) && !entry.includes(']');
@@ -155,7 +164,12 @@ export interface RouteOptions {
   /** 地址判定；缺省 `classifyAddress`（只放行公网单播）。 */
   readonly classify?: AddressClassifier | undefined;
   readonly pacOnly?: boolean | undefined;
+  /** NAT64 网络自定前缀的探测（`nat64.ts`）；缺省用进程共享的系统探测。 */
+  readonly nat64?: Nat64Detector | undefined;
 }
+
+/** 选路内部用的选项：探测结果已经取到。 */
+type ResolvedRouteOptions = RouteOptions & { readonly nat64Prefixes: readonly Nat64Prefix[] };
 
 function literalAddress(hostname: string): ResolvedAddress {
   return { address: hostname, family: hostname.includes(':') ? 6 : 4 };
@@ -166,14 +180,18 @@ function literalAddress(hostname: string): ResolvedAddress {
  *
  * 同一个 dispatcher 用于这个源的全部同源重定向：重定向不换主机，也就不再解析。
  */
-export async function routeFor(url: URL, options: RouteOptions): Promise<Route> {
+export async function routeFor(url: URL, routeOptions: RouteOptions): Promise<Route> {
   const hostname = bareHostname(url);
   if (isLocalhostName(hostname)) {
     throw new WebError('WEB_BLOCKED_URL', `${hostname} 指向本机，不能抓取。只能抓取公网上的网页。`);
   }
+  const options: ResolvedRouteOptions = {
+    ...routeOptions,
+    nat64Prefixes: await (routeOptions.nat64 ?? systemNat64Prefixes)(),
+  };
   const literal = isIpLiteral(hostname);
   const classify = options.classify ?? classifyAddress;
-  if (literal && classify(hostname, options.allowFakeIp) !== 'public') {
+  if (literal && classify(hostname, options.allowFakeIp, options.nat64Prefixes) !== 'public') {
     assertDialable(hostname, [hostname], options);
   }
   const proxy = proxyFor(url, options.proxy);
@@ -204,7 +222,7 @@ export async function routeFor(url: URL, options: RouteOptions): Promise<Route> 
  */
 async function proxyConnectTarget(
   hostname: string,
-  options: RouteOptions,
+  options: ResolvedRouteOptions,
 ): Promise<ResolvedAddress | undefined> {
   let addresses: readonly ResolvedAddress[];
   try {
@@ -221,7 +239,9 @@ async function proxyConnectTarget(
     { ...options, allowFakeIp: true },
   );
   const classify = options.classify ?? classifyAddress;
-  const allPublic = addresses.every((one) => classify(one.address, false) === 'public');
+  const allPublic = addresses.every(
+    (one) => classify(one.address, false, options.nat64Prefixes) === 'public',
+  );
   return allPublic ? addresses[0] : undefined;
 }
 

@@ -2,7 +2,7 @@
  * 网页访问接进一次运行的那几样：模型槽、服务商表、工具贡献与运行贡献。
  *
  * - **`web_fetch` 总是装**：抓取不需要服务商。
- * - **`web_search` 只在搜索槽绑了档案、且推得出搜索端点时装**。装一件问了必然失败的工具比
+ * - **`web_search` 只在搜索槽绑了档案、且推得出搜索端点时装**（判据只有 `searchServiceOf` 一处）。装一件问了必然失败的工具比
  *   没有更糟：模型会换着词反复重试直到把步数耗光。
  * - 没有提示词节（design §3.1）：要说的话都在工具描述与结果前缀里，系统提示词每轮都发，
  *   同一句话写两遍付两遍钱。守它的用例在 `test/no-prompt-section.test.ts`。
@@ -29,8 +29,10 @@ import type { AuditSink } from './events.js';
 import { createFetchTool } from './fetch-tool.js';
 import {
   createDeepSeekSearchProvider,
-  deepSeekSearchEndpoint,
+  deepSeekSearchEndpointOf,
   DEEPSEEK_PROVIDER_ID,
+  type SearchEndpointProblem,
+  type SearchEndpointResult,
 } from './provider-deepseek.js';
 import { systemLookup, type HostLookup } from './route.js';
 import { createSearchTool } from './search-tool.js';
@@ -45,41 +47,79 @@ export const WEB_SEARCH_MODEL_SLOT: ModelBindingSlot = {
 
 export interface ProviderInput {
   readonly binding: PluginResolvedModelBinding;
-  readonly settings: WebSettings;
+  readonly endpoint: string;
   readonly fetchImpl: typeof fetch;
   readonly audit?: AuditSink | undefined;
 }
 
-export interface ProviderInstance {
-  readonly provider: WebSearchProvider;
-  readonly endpoint: string;
+/** 一个服务商：先推端点（推不出给原因），再按端点造服务商实例。 */
+export interface SearchProviderEntry {
+  readonly endpoint: (
+    binding: PluginResolvedModelBinding,
+    settings: WebSettings,
+  ) => SearchEndpointResult;
+  readonly create: (input: ProviderInput) => WebSearchProvider;
 }
 
-type ProviderFactory = (input: ProviderInput) => ProviderInstance | undefined;
-
 /** 服务商表：按 `topos.web.search.provider` 选，缺省 `deepseek`。 */
-export const SEARCH_PROVIDERS: Readonly<Record<string, ProviderFactory>> = {
-  [DEEPSEEK_PROVIDER_ID]: ({ binding, settings, fetchImpl, audit }) => {
-    const endpoint = deepSeekSearchEndpoint(
-      binding.profile.baseUrl,
-      settings.searchBaseUrl,
-      settings.allowNonDeepseekChannel,
-    );
-    if (endpoint === undefined) {
-      return undefined;
-    }
-    return {
-      endpoint,
-      provider: createDeepSeekSearchProvider({
+export const SEARCH_PROVIDERS: Readonly<Record<string, SearchProviderEntry>> = {
+  [DEEPSEEK_PROVIDER_ID]: {
+    endpoint: (binding, settings) =>
+      deepSeekSearchEndpointOf(
+        binding.profile.baseUrl,
+        settings.searchBaseUrl,
+        settings.allowNonDeepseekChannel,
+      ),
+    create: ({ binding, endpoint, fetchImpl, audit }) =>
+      createDeepSeekSearchProvider({
         endpoint,
         apiKey: binding.apiKey,
         model: binding.profile.remoteModelId,
         fetchImpl,
         ...(audit === undefined ? {} : { audit }),
       }),
-    };
   },
 };
+
+/**
+ * 这一轮有没有可用的搜索服务——**装不装 `web_search` 的唯一判据**。工具贡献按它装，就绪自报
+ * （`readiness.ts`）按它答「插件」页卡片，两处不各写一份。
+ *
+ * - `unbound`：搜索槽没绑档案（卡片上那句由平台按模型槽说，就绪自报不重复）；
+ * - `unavailable`：绑了，但配置里点名的服务商不存在，或推不出端点；
+ * - `ready`：端点与服务商都有。
+ */
+export type SearchService =
+  | { readonly kind: 'unbound' }
+  | {
+      readonly kind: 'unavailable';
+      readonly problem: SearchEndpointProblem | 'unknown-provider';
+    }
+  | {
+      readonly kind: 'ready';
+      readonly endpoint: string;
+      readonly entry: SearchProviderEntry;
+      readonly binding: PluginResolvedModelBinding;
+    };
+
+export function searchServiceOf(
+  binding: PluginResolvedModelBinding | undefined,
+  settings: WebSettings,
+): SearchService {
+  if (binding === undefined) {
+    return { kind: 'unbound' };
+  }
+  const entry = Object.hasOwn(SEARCH_PROVIDERS, settings.searchProvider)
+    ? SEARCH_PROVIDERS[settings.searchProvider]
+    : undefined;
+  if (entry === undefined) {
+    return { kind: 'unavailable', problem: 'unknown-provider' };
+  }
+  const result = entry.endpoint(binding, settings);
+  return 'endpoint' in result
+    ? { kind: 'ready', endpoint: result.endpoint, entry, binding }
+    : { kind: 'unavailable', problem: result.problem };
+}
 
 function networkTargetOf(endpoint: string) {
   const url = new URL(endpoint);
@@ -123,21 +163,18 @@ export function webToolExtension(
       signal,
       audit,
     });
-    const instance =
-      binding === undefined
-        ? undefined
-        : SEARCH_PROVIDERS[settings.searchProvider]?.({
-            binding,
-            settings,
-            fetchImpl: deps.fetchImpl ?? fetch,
-            audit,
-          });
-    if (instance === undefined) {
+    const service = searchServiceOf(binding, settings);
+    if (service.kind !== 'ready') {
       return [fetchTool];
     }
     const searchTool = createSearchTool({
-      provider: instance.provider,
-      target: networkTargetOf(instance.endpoint),
+      provider: service.entry.create({
+        binding: service.binding,
+        endpoint: service.endpoint,
+        fetchImpl: deps.fetchImpl ?? fetch,
+        audit,
+      }),
+      target: networkTargetOf(service.endpoint),
       signal,
       audit,
     });

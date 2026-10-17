@@ -6,7 +6,7 @@
  *
  * - **凭据与端点来自绑定的模型档案**：密钥是该档案渠道的密钥，端点由渠道 origin 推出
  *   （`<origin>/anthropic/v1/messages`），可在用户配置 `topos.web.search.baseUrl` 覆盖。
- *   渠道不是 DeepSeek 且没有覆盖值时没有端点，`web_search` 不装（`runtime.ts`）。
+ *   渠道不是 DeepSeek 且没有覆盖值时没有端点，`web_search` 不装（`runtime.ts` 的 `searchServiceOf`）。
  * - **解析只认结果块**：取 `web_search_tool_result` 里各项的 `url` / `title` / `page_age`；
  *   摘要不在结果项里，在 `text` 块的 `citations[]` 中按 URL 关联 `cited_text`（同一 URL 取第一次）。
  *   **一个结果块都没有就报错**，不退回到从回答正文里抠链接——那样得到的链接没有经过搜索。
@@ -38,29 +38,47 @@ function httpsUrl(url: string): string | undefined {
   }
 }
 
+/** 推不出搜索端点的两种原因：覆盖值不是 https 地址，或渠道不是 DeepSeek 且未显式确认覆盖。 */
+export type SearchEndpointProblem = 'invalid-override' | 'unsupported-channel';
+
+export type SearchEndpointResult =
+  { readonly endpoint: string } | { readonly problem: SearchEndpointProblem };
+
 /**
- * 搜索端点。
+ * 搜索端点，或推不出来的原因。
  *
  * - 渠道是 DeepSeek：缺省由 origin 推出；覆盖值只收 https；
  * - 渠道不是 DeepSeek：**必须同时**给 https 覆盖值与显式确认（`allowNonDeepseekChannel`）——
  *   否则那个渠道的密钥会被发到一个与渠道无关的端点上，而用户未必意识到；
- * - 都不满足返回 `undefined`，`web_search` 不装。
+ * - 都不满足给出原因，`web_search` 不装，「插件」页卡片按原因说明（`readiness.ts`）。
  */
+export function deepSeekSearchEndpointOf(
+  channelBaseUrl: string,
+  override: string | undefined,
+  allowNonDeepseekChannel = false,
+): SearchEndpointResult {
+  const trimmed = override?.trim() ?? '';
+  const explicit = trimmed === '' ? undefined : httpsUrl(trimmed);
+  if (trimmed !== '' && explicit === undefined) {
+    return { problem: 'invalid-override' };
+  }
+  const origin = originOf(channelBaseUrl);
+  if (origin === DEEPSEEK_ORIGIN) {
+    return { endpoint: explicit ?? `${origin}${MESSAGES_PATH}` };
+  }
+  return allowNonDeepseekChannel && explicit !== undefined
+    ? { endpoint: explicit }
+    : { problem: 'unsupported-channel' };
+}
+
+/** {@link deepSeekSearchEndpointOf} 只取端点；推不出时 `undefined`。 */
 export function deepSeekSearchEndpoint(
   channelBaseUrl: string,
   override: string | undefined,
   allowNonDeepseekChannel = false,
 ): string | undefined {
-  const trimmed = override?.trim() ?? '';
-  const explicit = trimmed === '' ? undefined : httpsUrl(trimmed);
-  if (trimmed !== '' && explicit === undefined) {
-    return undefined;
-  }
-  const origin = originOf(channelBaseUrl);
-  if (origin === DEEPSEEK_ORIGIN) {
-    return explicit ?? `${origin}${MESSAGES_PATH}`;
-  }
-  return allowNonDeepseekChannel ? explicit : undefined;
+  const result = deepSeekSearchEndpointOf(channelBaseUrl, override, allowNonDeepseekChannel);
+  return 'endpoint' in result ? result.endpoint : undefined;
 }
 
 export interface DeepSeekProviderOptions {
