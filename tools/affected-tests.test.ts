@@ -401,6 +401,40 @@ describe('开发期配置文件的测试范围', () => {
       expect(mark(dir, { localSha: third, remoteSha: mainSha })).toBe(false);
     });
 
+    test('推送里改了 include 时，经取 base 判成生产改动并扩散到反向依赖', () => {
+      const { dir, commit, mainSha } = makeRepo(true);
+      runGit(dir, 'checkout', '-q', '-b', 'f');
+      const head = commit(
+        JSON.stringify({
+          include: ['src', 'extra'],
+          compilerOptions: { target: 'ES2022', paths: { '@a': ['x'] } },
+        }),
+      );
+      const dependent = {
+        ...workspace,
+        name: 'q',
+        directory: 'packages/q',
+        runtimeDependencies: ['p'],
+        buildOverridesPaths: false,
+      };
+      const marked = withTsconfigPathsOnly(
+        [file],
+        [workspace, dependent],
+        [
+          {
+            localRef: 'refs/heads/f',
+            remoteRef: 'refs/heads/f',
+            localSha: head,
+            remoteSha: mainSha,
+          },
+        ],
+        dir,
+        'origin',
+      );
+      expect(marked[0]?.tsconfigPathsOnly).toBe(false);
+      expect(affectedWorkspaceNames([file], marked)).toEqual(['p', 'q']);
+    });
+
     test('找不到 base 时保守按生产改动处理', () => {
       const { dir, commit } = makeRepo(false);
       runGit(dir, 'checkout', '-q', '-b', 'f');
