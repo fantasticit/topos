@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { webSettingsOf } from '@/config';
+import { nat64PrefixesFrom } from '@/nat64';
 import { privateGatewayClassifier, searchRouteOptions } from '@/search-gateway';
 import { systemLookup } from '@/route';
 
@@ -36,6 +37,17 @@ describe('内网网关判定', () => {
     '224.0.0.1',
   ])('其余非公网段仍拒：%s', (address) => {
     expect(allowed(address, false)).toBe('blocked');
+  });
+
+  it('落在探测到的 NAT64 自定前缀（ULA 段）里的地址不放宽：内嵌回环与元数据地址仍拒', () => {
+    const prefixes = nat64PrefixesFrom(['fd00:64::c000:aa', 'fd00:64::c000:ab']);
+
+    expect([
+      allowed('fd00:64::a9fe:a9fe', false, prefixes),
+      allowed('fd00:64::7f00:1', false, prefixes),
+      allowed('fd00:64::a00:1', false, prefixes),
+      allowed('fd00:65::1', false, prefixes),
+    ]).toEqual(['blocked', 'blocked', 'blocked', 'public']);
   });
 
   it('公网与 fake-ip 的判定原样沿用', () => {
