@@ -186,7 +186,7 @@ describe('发送快捷键状态', () => {
     const stale = reduceApp(second, {
       type: 'hydrate-composer-send-shortcut',
       requestId: 1,
-      shortcut: 'enter',
+      shortcut: 'modifier-enter',
     });
     const current = reduceApp(stale, {
       type: 'hydrate-composer-send-shortcut',
