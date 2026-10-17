@@ -313,8 +313,10 @@ describe('铺出来的包树', () => {
     ]).toEqual([true, true, true, true, true]);
   });
 
-  // 逐个 import 发行清单里的全部插件入口：耗时随插件数线性增长，缺省 5 秒上限在负载下会被
-  // 合法地压线（实测单跑约 4.2 秒），按清单规模给 30 秒，不是为某个插件放宽。
+  // 入口交给真 node 子进程去 import：进 vitest 的模块图会让 vite-node 逐个转换 27 个插件包的 dist
+  // 产物（实测同样的 import 在真 node 里约 0.9 秒、在 vitest 里约 4.4 秒，差额全是转换），
+  // 发行物运行时本来就是真 node 解析，这样判据也更贴近事实。子进程在 100 级负载下实测最长
+  // 4.4 秒，离缺省 5 秒线太近，给 15 秒。
   it('发行策略选择的每个插件入口都能从独立 catalog 解析运行时依赖', async () => {
     const catalog = JSON.parse(
       readFileSync(path.join(PLUGIN_CATALOG_DIR, 'plugin-catalog.json'), 'utf8'),
@@ -329,10 +331,20 @@ describe('铺出来的包树', () => {
     );
 
     expect(entries.length).toBe(DESKTOP_CATALOG_PACKAGES.length);
-    await expect(
-      Promise.all(entries.map((entry) => import(pathToFileURL(entry).href))),
-    ).resolves.toHaveLength(entries.length);
-  }, 30_000);
+    // vitest 给 worker 注了 NODE_PATH，会掩盖 catalog 自身缺依赖；子进程里去掉它（连同 NODE_OPTIONS）。
+    const env = buildLikeEnv();
+    const script =
+      "import { pathToFileURL } from 'node:url';" +
+      'const entries = JSON.parse(process.argv[1]);' +
+      'const loaded = await Promise.all(entries.map((e) => import(pathToFileURL(e).href)));' +
+      'process.stdout.write(String(loaded.length));';
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      ['--input-type=module', '-e', script, JSON.stringify(entries)],
+      { env, cwd: PLUGIN_CATALOG_DIR },
+    );
+    expect(Number(stdout)).toBe(entries.length);
+  }, 15_000);
 
   /**
    * **文档渲染的 PDFium wasm 跟着插件进了插件目录，宿主的 sidecar 里没有它。**

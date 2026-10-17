@@ -287,3 +287,12 @@
   理由写的是「跨了包」而那句话是错的（文件就在 `topos-app/src/shared/ui/`）。已修正。
   这条值得记着的原因是失败形态：`affected-tests.mjs` 对未映射文件的处置是**选零条用例且不作声**，
   而本仓没有 CI，这个钩子就是全部门禁——**门禁自己坏掉时没有任何东西会说话**。
+
+## 已知口子（验收用例提速审查补记，2026-10-16）
+
+- **`topos-plugin-acceptance/test/host/external-agent-generation-wire.test.ts` 的 `beforeAll`
+  铺插件运行时目录仍要 7–15 秒。** 现象：`startOfficialPluginRuntimeFixture` 为五个插件
+  （external-agent / work / artifact / team / subagent）铺目录，实测写约 8000 个文件，
+  耗时随机器负载在 7–15 秒间浮动，是该用例文件的主要耗时。本轮未优化。
+  后续可评估两条路：只铺该用例真正用到的插件；或把目录铺好一次、在文件级以上共享
+  （跨用例文件复用同一份已铺好的目录）。
