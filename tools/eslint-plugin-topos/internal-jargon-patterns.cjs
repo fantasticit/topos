@@ -21,6 +21,10 @@
  *  2. 对开发者的辩解（这不是遗漏 / 这不是限制 / 没有任何机制）——删掉之后模型下一步不变；
  *  3. 变迁叙事（从前 / 以前 / 至今仍 / 曾经）与第三人称谈模型（模型最容易 / 别让模型）。
  *
+ * **本表只放平台词，一张。** 插件自己的内部词（术语表里「不要写」那一列）住在各插件 manifest 的
+ * `toposPlugin.declares.internalTerms`，不往这里加；`@topos/plugin-acceptance` 的
+ * `test/prompt/platform-plugin-neutral.test.ts` 守着两边不相交、平台资产里不出现插件声明过的词。
+ *
  * 词表**住在这里，不是每包一份**：某个词要进要出，改这一处，两边同时生效。
  */
 const INTERNAL_JARGON_WORDS = Object.freeze([

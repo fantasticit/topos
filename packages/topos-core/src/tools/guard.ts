@@ -364,7 +364,9 @@ function runtimeCriticalOutside(context: ToolContext, target: string): string | 
   if (context.agentHome === undefined || containsPath(context.policy.workspaceRoot, target)) {
     return undefined;
   }
-  return runtimeCriticalReason(context.agentHome, target);
+  return runtimeCriticalReason(context.agentHome, target, {
+    storagePurposes: context.runtimeStoragePurposes,
+  });
 }
 
 /**
@@ -581,6 +583,8 @@ export interface RuntimeWriteAccess {
   readonly agentHome: string;
   /** 开放出来的可写根，逐个列举。**空表即那条路一律拒绝**。 */
   readonly roots: readonly string[];
+  /** 已启用插件声明的数据用途，只用于拼拒绝回执；缺省即中性文案。 */
+  readonly storagePurposes?: readonly string[] | undefined;
 }
 
 /**
@@ -710,7 +714,11 @@ export function guardRuntimeWritePath(
   }
   const found = resolveForRoots(access.roots, requested, resolver);
   const reason =
-    found === null ? undefined : runtimeCriticalReason(access.agentHome, found.resolved);
+    found === null
+      ? undefined
+      : runtimeCriticalReason(access.agentHome, found.resolved, {
+          storagePurposes: access.storagePurposes,
+        });
   if (found !== null && found.inside && reason === undefined) {
     return { kind: 'ok', path: found.resolved };
   }

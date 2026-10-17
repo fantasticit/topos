@@ -98,7 +98,7 @@ import { WORK_CATALOG_PROMPT_FLAG, WORK_TOOL_NAMES } from '@topos/plugin-work';
 import { WORKFLOW_PLUGIN_ID, workflowPromptVars } from '@test-plugin/workflow';
 import { describe, expect, it } from 'vitest';
 
-import { HOST_PROMPT_DIRS } from '@/prompts.js';
+import { HOST_PROMPT_DIRS, PLUGIN_INTERNAL_TERMS_VAR } from '@/prompts.js';
 
 const require = createRequire(import.meta.url);
 const { INTERNAL_JARGON_WORDS, scanJargon } =
@@ -416,6 +416,8 @@ class MatrixBuilder {
   ): Readonly<Record<string, string>> {
     const vars: Record<string, string> = {
       ...promptVarsOf({ workspaceRoot: '/workspace', env: {} }),
+      // 宿主自己填的平台变量；零声明时是空串。
+      [PLUGIN_INTERNAL_TERMS_VAR]: '',
     };
     for (const provider of VAR_PROVIDERS) {
       const provided =

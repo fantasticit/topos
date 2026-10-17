@@ -256,6 +256,11 @@ export interface ToolContext {
    */
   readonly agentHome?: string | undefined;
   /**
+   * 已启用插件声明的数据用途（名词短语），拼进「受保护目录」拒绝回执。core 不认识这些词，
+   * 只当普通字符串；缺省即回执退回中性文案（老装配与单测）。
+   */
+  readonly runtimeStoragePurposes?: readonly string[] | undefined;
+  /**
    * 只对当前工具调用生效的结构化授权。循环层从审批结局派生一个新上下文后注入；
    * 基础上下文从不修改，因此下一次调用不会继承本次提权。
    */

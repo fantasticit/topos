@@ -36,3 +36,21 @@ export const HOST_PROMPT_DIRS = [
    */
   { dir: HOST_PROMPTS_DIR, origin: CORE_ORIGIN },
 ] as const;
+
+/**
+ * 人设里「内部结构（…）」那一格的变量名：平台词，由宿主按已启用插件的声明填
+ * （`run-wiring.ts`）。放在这里是为了让装配矩阵验收与接线用同一个名字。
+ */
+export const PLUGIN_INTERNAL_TERMS_VAR = 'pluginInternalTerms';
+
+/**
+ * 插件的提示词变量不得与宿主自己填的平台变量重名：重名时后写的会无声压掉前一个，
+ * 人设里那一格就变成插件说了算。装配时调用，重名当场抛。
+ */
+export function assertPluginVarsDoNotShadowPlatform(
+  pluginVars: Readonly<Record<string, string>>,
+): void {
+  if (Object.hasOwn(pluginVars, PLUGIN_INTERNAL_TERMS_VAR)) {
+    throw new Error(`PLUGIN_PROMPT_VAR_SHADOWS_PLATFORM：${PLUGIN_INTERNAL_TERMS_VAR}`);
+  }
+}

@@ -213,6 +213,11 @@ export interface ToolSuiteConfig {
    */
   readonly runtimeWritableRoots?: readonly string[] | undefined;
   /**
+   * 已启用插件声明的数据用途（名词短语），由组合根汇总后给；core 只把它转给工具面，用来说明
+   * 「受保护目录」里还放着什么。缺省即中性文案。
+   */
+  readonly runtimeStoragePurposes?: readonly string[] | undefined;
+  /**
    * `Bash` 子进程的**完整**环境变量表，缺省空表。
    *
    * **不隐式继承宿主进程**：合并等于把宿主的一切（含凭证）默认交给受限进程，
@@ -417,7 +422,11 @@ function builtinTools(
    * 两份各算各的，就会出现"写得进却读不到"这种从外面看不出原因的形态。
    */
   const runtimeWritableRoots = config.runtimeWritableRoots ?? [];
-  const runtimeWrite = { agentHome: runtime.home, roots: runtimeWritableRoots };
+  const runtimeWrite = {
+    agentHome: runtime.home,
+    roots: runtimeWritableRoots,
+    storagePurposes: config.runtimeStoragePurposes,
+  };
   return createDefaultTools({
     sandbox: runtime.sandbox,
     runner: runtime.runner,
@@ -570,6 +579,7 @@ export function createToolSuite(
      */
     tempDirs: runtime.sandboxHost.tempDirs,
     agentHome: runtime.home,
+    runtimeStoragePurposes: config.runtimeStoragePurposes,
     ...(acceptsImages(config) ? { imageInput: true } : {}),
     // 一次运行一份登记册：它是「先读后写」的记忆，跨运行复用等于把过期的认知
     // 当成读过（design D5 的第二条配套细节）。

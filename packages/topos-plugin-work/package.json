@@ -2,7 +2,7 @@
   "name": "@topos/plugin-work",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -116,7 +116,18 @@
           "id": "@topos/plugin-work.executors"
         }
       ],
-      "consumedSlots": []
+      "consumedSlots": [],
+      "storage": [
+        {
+          "scope": "workspace",
+          "purpose": "工作项",
+          "dataDir": "work"
+        }
+      ],
+      "internalTerms": [
+        "work",
+        "工作项块"
+      ]
     }
   },
   "description": "Topos 工作项树：一棵树（不是三套机制）——不变量、两条流的持久化、视图注入、后台作业、执行体注册表与四件套工具",

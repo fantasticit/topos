@@ -287,11 +287,12 @@ describe('自动化任务文档（含预批准档）继承 users/ 的保护', ()
     expect(under.filter((target) => runtimeCriticalReason(HOME, target) === undefined)).toEqual([]);
   });
 
-  it('那条理由必须把自动化任务说进去——否则读到拒绝的人以为只是碰了会话日志', () => {
-    // 不断言具体措辞，只断言它同时提到了两件事里的第二件：这条目录如今守着两样东西。
-    const reason = runtimeCriticalReason(HOME, TASK_DOC) ?? '';
+  it('那条理由必须把插件声明的用途说进去——否则读到拒绝的人以为只是碰了会话日志', () => {
+    // 不断言具体措辞：声明什么用途由组合根汇总传入，理由里必须出现它，且恒保留「插件数据」。
+    const reason = runtimeCriticalReason(HOME, TASK_DOC, { storagePurposes: ['某类定义'] }) ?? '';
 
-    expect(reason).toContain('自动化');
+    expect(reason).toContain('某类定义');
+    expect(reason).toContain('插件数据');
   });
 
   it('数据根之外的同名布局不受影响——用户项目里也可以有一个 users/', () => {
