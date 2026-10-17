@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { configDependenciesOf } from './affected-config-references.mjs';
+import { configDependenciesOf, workspacesReferencing } from './affected-config-references.mjs';
 import {
   lockfileWorkspaceFiles,
   affectedWorkspaceNames,
@@ -245,6 +245,22 @@ describe('被其它包配置引用的配置文件', () => {
       '@topos/app',
       '@topos/host',
     ]);
+  });
+
+  test('引用是传递的，三级链与环都能收敛', () => {
+    const chain = [
+      { name: 'a', directory: 'packages/a', configDependencies: ['packages/b/tsconfig.json'] },
+      { name: 'b', directory: 'packages/b', configDependencies: ['packages/c/tsconfig.json'] },
+      { name: 'c', directory: 'packages/c', configDependencies: ['packages/a/tsconfig.json'] },
+      { name: 'd', directory: 'packages/d', configDependencies: [] },
+    ].map((workspace) => ({
+      ...workspace,
+      runtimeDependencies: [],
+      testDependencies: [],
+      scripts: [],
+    }));
+    expect(affectedWorkspaceNames(['packages/c/tsconfig.json'], chain)).toEqual(['a', 'b', 'c']);
+    expect(workspacesReferencing(['packages/d/tsconfig.json'], chain)).toEqual([]);
   });
 
   test('没有引用方时 vitest 配置只触发本包', () => {

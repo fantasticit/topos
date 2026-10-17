@@ -53,11 +53,32 @@ export function configDependenciesOf(repoRoot, directory) {
   return [...found].sort();
 }
 
-/** 本次改到的配置文件被哪些包的配置引用着：这些包要跟着进计划。 */
+/**
+ * 本次改到的配置文件被哪些包的配置引用着：这些包要跟着进计划。
+ * 引用是传递的：A 引用 B 的配置、B 引用 C 的配置，C 一改，B 的有效配置变了，A 也得进。
+ * 以「已入选集合」做不动点迭代，天然防环。
+ */
 export function workspacesReferencing(paths, workspaces) {
-  return workspaces
-    .filter(({ configDependencies = [] }) =>
-      paths.some((file) => configDependencies.includes(file)),
-    )
-    .map(({ name }) => name);
+  const selected = new Set(
+    workspaces
+      .filter(({ configDependencies = [] }) =>
+        paths.some((file) => configDependencies.includes(file)),
+      )
+      .map(({ name }) => name),
+  );
+  let grew = true;
+  while (grew) {
+    grew = false;
+    const owners = workspaces.filter(({ name }) => selected.has(name));
+    for (const workspace of workspaces) {
+      const reachesSelected = (workspace.configDependencies ?? []).some((file) =>
+        owners.some(({ directory }) => file.startsWith(`${directory}/`)),
+      );
+      if (!selected.has(workspace.name) && reachesSelected) {
+        selected.add(workspace.name);
+        grew = true;
+      }
+    }
+  }
+  return [...selected];
 }
