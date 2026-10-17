@@ -92,11 +92,6 @@ async function resolveExecutable(
     directories.push(path.join(userHome ?? homedir(), '.local', 'bin'));
     if (process.platform === 'darwin') {
       directories.push('/opt/homebrew/bin', '/usr/local/bin');
-      if (command === 'codex') {
-        candidates.push(
-          '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex',
-        );
-      }
     }
     candidates.unshift(...directories.map((part) => path.join(part, command)));
   }

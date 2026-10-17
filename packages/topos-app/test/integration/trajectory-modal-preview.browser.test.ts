@@ -34,7 +34,7 @@ it('短轨迹报告后弹窗高度收敛，不留下整屏空白', async () => {
     await page.goto(`${baseUrl}test/trajectory-modal-preview.html`);
     await page.waitForFunction(() => {
       const modal = document.querySelector('.ant-modal');
-      if (modal === null || !modal.getAttribute('style')?.includes('--trajectory-dialog-height')) {
+      if (modal === null || !modal.getAttribute('style')?.includes('--surface-dialog-height')) {
         return false;
       }
       return modal

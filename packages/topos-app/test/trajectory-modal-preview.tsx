@@ -12,7 +12,7 @@ import { ConversationOverlays } from '@/app/composition/ConversationOverlays.js'
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 
 const surface = {
-  pluginId: '@topos/plugin-trajectory',
+  pluginId: '@fixture/records',
   pluginState: 'active',
   id: 'records',
   title: '运行记录',

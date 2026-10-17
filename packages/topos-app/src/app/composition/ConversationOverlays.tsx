@@ -23,10 +23,9 @@ export function ConversationOverlays(props: {
   const [reported, setReported] = useState<{ key: string; height: number }>();
   const active = props.surface !== undefined;
   const title = props.surface?.title ?? '';
-  const trajectory = props.surface?.pluginId === '@topos/plugin-trajectory';
   const surfaceKey = `${props.surface?.pluginId ?? ''}:${props.surface?.id ?? ''}:${props.conversation.sessionId}`;
   const reportedHeight = reported?.key === surfaceKey ? reported.height : undefined;
-  const reportTrajectory = useCallback(
+  const reportHeight = useCallback(
     (report: { readonly height?: number | undefined }) => {
       if (report.height !== undefined && Number.isFinite(report.height)) {
         setReported({ key: surfaceKey, height: Math.max(220, report.height) });
@@ -47,10 +46,10 @@ export function ConversationOverlays(props: {
         mask={{ closable: true }}
         onCancel={props.onClose}
         open={active}
-        {...(trajectory && reportedHeight !== undefined
+        {...(reportedHeight !== undefined
           ? {
               style: {
-                '--trajectory-dialog-height': `${Math.ceil(reportedHeight + 60)}px`,
+                '--surface-dialog-height': `${Math.ceil(reportedHeight + 60)}px`,
               } as CSSProperties,
             }
           : {})}
@@ -69,7 +68,7 @@ export function ConversationOverlays(props: {
               appearance={props.appearance}
               bridge={props.bridge}
               conversation={props.conversation}
-              onReport={trajectory ? reportTrajectory : undefined}
+              onReport={reportHeight}
               onDismiss={() => {
                 // 焦点在界面里按 Esc（界面自己的层没认领）：收起这一层，焦点由弹窗按惯例还给入口。
                 props.onClose();

@@ -114,7 +114,7 @@ describe('目录声明的会话观察面', () => {
     expect(document.activeElement).toBe(opener);
   });
 
-  it('轨迹界面上报短内容高度时收敛弹窗', async () => {
+  it('界面上报短内容高度时收敛弹窗', async () => {
     useTestMessageChannel();
     const call = vi.fn(async () => ({
       path: '/plugin-surface/opaque/dist/index.html',
@@ -127,7 +127,7 @@ describe('目录声明的会话观察面', () => {
         bridge={bridgeOf(call)}
         conversation={{ sessionId: 'session-1', title: '第一问', pulse: 1 }}
         onClose={() => undefined}
-        surface={{ ...surface, pluginId: '@topos/plugin-trajectory' }}
+        surface={surface}
       >
         <div />
       </ConversationOverlays>,
@@ -141,7 +141,7 @@ describe('目录声明的会话观察面', () => {
     });
     await waitFor(() =>
       expect(document.querySelector('.ant-modal')?.getAttribute('style')).toContain(
-        '--trajectory-dialog-height: 280px',
+        '--surface-dialog-height: 280px',
       ),
     );
   });

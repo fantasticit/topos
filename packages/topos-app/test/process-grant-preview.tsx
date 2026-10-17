@@ -19,7 +19,7 @@ const bridge = {
         token: 'preview-token',
         offers: [
           {
-            path: '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex',
+            path: '/usr/local/bin/worker',
             sha256: `sha256:${'a'.repeat(64)}`,
             cwdKinds: ['user-home', 'workspace'],
             network: true,
@@ -40,10 +40,10 @@ const bridge = {
 };
 
 function Preview() {
-  const { authorize, dialog } = useProcessGrantPrompt(bridge, '@topos/plugin-external-agent', true);
+  const { authorize, dialog } = useProcessGrantPrompt(bridge, '@fixture/worker', true);
   useEffect(() => {
     void authorize([
-      { requestId: 'external-profile-check', executableId: 'codex', command: 'codex' },
+      { requestId: 'external-profile-check', executableId: 'worker', command: 'worker' },
       { requestId: 'external-task-runtime', executableId: 'git', command: 'git' },
     ]);
   }, [authorize]);
