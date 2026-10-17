@@ -1,3 +1,5 @@
+import { PLATFORM_CATALOG_NAV_ORDER } from '@topos/plugin-contract';
+
 /**
  * 一级导航，**顺序就是左侧从上到下的顺序**——侧边栏与命令面板都只读这一张表，
  * 没有第二处排序规则，也没有任何一处会在数据变动时把它重排。
@@ -15,9 +17,11 @@ export type PrimaryNavId = (typeof PRIMARY_NAV)[number];
 
 /**
  * 平台自有一级入口在 order 数轴上的位置。插件声明的 `order` 不得与之相等
- * （`primary-navigation-orders` 门禁守）。「插件」夹在「我的文件」(0) 与下一个一级入口 (100) 之间。
+ * （清单解析期由 `@topos/plugin-contract` 拒收，数值同源）。「插件」夹在「我的文件」(0) 与下一个一级入口 (100) 之间。
  */
-export const PRIMARY_NAV_ORDER: Readonly<Record<PrimaryNavId, number>> = { catalog: 50 };
+export const PRIMARY_NAV_ORDER: Readonly<Record<PrimaryNavId, number>> = {
+  catalog: PLATFORM_CATALOG_NAV_ORDER,
+};
 
 export const MAIN_ROUTES = ['launchpad', 'transcript', 'plugins'] as const;
 export type MainRoute = (typeof MAIN_ROUTES)[number] | (string & {});

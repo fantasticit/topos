@@ -1,6 +1,8 @@
 /** 清单里 `declares.surfaces` 的解析：槽、布局、生命周期与各槽专属放置字段。 */
 import {
   PLUGIN_SETTINGS_GROUPS,
+  PluginManifestError,
+  RESERVED_PRIMARY_NAV_ORDERS,
   type PluginSettingsPlacement,
   type PluginSurfaceDeclaration,
   type PluginSurfaceLayout,
@@ -224,6 +226,14 @@ function routePlacementOf(
   const order = raw.order;
   if (typeof order !== 'number' || !Number.isSafeInteger(order) || order < 0) {
     return fail(`${name}.order 必须是非负整数（声明 navPlacement 时必填）。`);
+  }
+  if (RESERVED_PRIMARY_NAV_ORDERS.includes(order)) {
+    throw new PluginManifestError(
+      `${name}.order=${order} 是平台一级入口保留的位置，请换一个数值。`,
+      {
+        reason: 'PRIMARY_NAV_ORDER_RESERVED',
+      },
+    );
   }
   return { navPlacement, order };
 }

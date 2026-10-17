@@ -409,11 +409,24 @@ export function negotiatePluginProtocol(
   return Object.freeze({ compatible: true, supported, requested });
 }
 
+/**
+ * 平台自有一级入口在侧栏 `order` 数轴上占的位置（「插件」入口夹在 0 与 100 之间）。
+ * 清单声明 `navPlacement: 'primary'` 时 `order` 不得取这里的值；`@topos/app` 的
+ * `PRIMARY_NAV_ORDER` 引用同一常量，两侧不会各记一份。
+ */
+export const PLATFORM_CATALOG_NAV_ORDER = 50;
+export const RESERVED_PRIMARY_NAV_ORDERS: readonly number[] = Object.freeze([
+  PLATFORM_CATALOG_NAV_ORDER,
+]);
+
 export class PluginManifestError extends Error {
   readonly code = 'PLUGIN_MANIFEST_INVALID';
+  /** 更细的稳定原因码，仅部分拒收带；缺省时只有 `code`。 */
+  readonly reason: string | undefined;
 
-  constructor(message: string, options?: { readonly cause?: unknown }) {
-    super(message, options);
+  constructor(message: string, options?: { readonly cause?: unknown; readonly reason?: string }) {
+    super(message, options?.cause === undefined ? undefined : { cause: options.cause });
+    this.reason = options?.reason;
     this.name = 'PluginManifestError';
   }
 }
