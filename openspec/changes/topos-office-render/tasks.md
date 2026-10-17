@@ -21,7 +21,8 @@
 - [x] 2.3 `createSofficePdfConverter`：作业目录、沙箱策略、串行队列、超时整组收走、清理
 - [x] 2.4 `createPdfRasterizer`：wasm + `encodePng`（从 host `png-thumbnail.ts` 搬过来，host 改为引用）
 - [x] 2.5 `createDocumentRenderer`：缓存目录布局、键含转换器版本、按总量（512 MB）回收最久没用的条目
-- [x] 2.6 真转换用例（`runIf(sofficeFound)`），夹具（手写两页 docx）放本包 `test/`——**本机无 LibreOffice，从未真跑过**
+- [x] 2.6 真转换用例（`runIf(sofficeFound)`），夹具（手写两页 docx）放本包 `test/`；
+      2026-10-17 在本机 LibreOfficeDev 下跑通（见验收记录）
 - [x] 2.7 变异：探测优先级（红 3 条）、额外可写根（红 1 条）
 
 ## 3. 平台资源（`@topos/plugin-node-api`）（S）——**已撤回**（design §十三：越界）
@@ -79,6 +80,51 @@
       前缀「已启用，但」叠出的第二个「但」。首次探测预热：插件激活时拿不到 `ProcessContext`，没有零平台改动的预热入口，
       保持已知口子
 
+## R3 · LibreOffice 开发版版本识别（2026-10-17）
+
+- [x] UX：归档亮/暗版本数据示意图；沿用已确认的 S-DR-02 v2 可用态，仅把动态版本值
+      换成开发版原串。图片不是新 UI 方案，未获单独确认；本次不改页面组件、文案模板或交互。
+- [x] 根因：`parseSofficeVersion` 只认 `LibreOffice `，本机 `soffice --version` 的
+      `LibreOfficeDev 26.8.0.0.alpha0 2c87e51eeaa2b413ff4ae097b2705eea1995d8e5`
+      返回 `undefined`，于是 `probeStatus` 走 `cannot-run`；就绪自报为 `ready: false`，
+      配置页落入不可用态。
+- [x] 版本用途：主、次版本用于最低门槛（当前 26.2）；完整 `text` 进入状态、配置页
+      与 PDF 缓存键。开发版 `26.8.0.0.alpha0` 高于最低维护线，按可用处理并保留完整后缀；
+      同为 26.2 的 alpha/beta/rc 不当作正式版通过最低门槛。页面直接展示原始版本号，
+      既有可用态已能如实表达，不增加页面文案。
+- [x] 样本来源：开发版是 2026-10-17 本机原样输出；正式版 `24.8.2.1`、`7.6.4.1`
+      和 `26.2.0.0.beta1` 的版本号来自
+      [TDF 预发布源码目录](https://dev-builds.libreoffice.org/pre-releases/src/)，测试中的
+      命令输出形式据版本号构造，**不是实机输出**。Collabora 的 `26.04.0.1` 来自
+      [其项目 issue 的 LOKit version](https://github.com/CollaboraOnline/online/issues/15053)，
+      **不是 `soffice --version` 原串**；其[官方命令行说明](https://help.collaboraoffice.com/latest/en-US/text/shared/guide/start_parameters.html)
+      表明可用 `soffice --version` / `--convert-to pdf`，但没有获得实机输出及与 TDF 26.2
+      安全门槛等价的证据，暂不判兼容。OpenOffice 的 `4.1.17` 来自
+      [Apache 官方公告](https://openoffice.apache.org/blog/announcing-apache-openoffice-4-1-17.html)，
+      测试输入同样据产品名与版本号构造；产品明确排除。两者均维持现有 `cannot-run`
+      安全回退，不误报为 `not-installed`；Collabora 兼容性仍待真实 CLI 与转换样本裁决。
+- [x] TDD / Wire：开发版解析用例先红 1 条；最低线 beta 用例先红 1 条；渲染器
+      状态用例先红 2 条，再修实现。真配置路径的假 `soffice` 同时让就绪自报为
+      `ready: true`、配置页读到原样版本号。两包完整 Vitest 分别 65/65 与 58/58，
+      typecheck 和 lint 均通过。
+- [x] 变异：去掉 `LibreOfficeDev` 分支 → 红 1 条；放进 OpenOffice 品牌 → 红 1 条；
+      去掉最低线预发布限制 → 红 1 条；三处均逐字节还原。
+- [x] 独立新上下文评审已完成；发现与处理见下一项。
+- [ ] 最终推送门禁待补。
+- [x] 独立评审发现：开发版同版本号不同构建哈希可命中旧 PDF 缓存；跨实例回归用例先红
+      1 条，补完整版本输出与执行路径的摘要作为缓存签名后转绿；状态版本仍供界面展示。
+      变异「缓存键退回仅用展示版本」→ 红 1 条，逐字节还原。最低支持线预发布版被拒时
+      现有「低于 26.2」文案不准确；S-DR-01 亮暗文字初稿**先于实现归档**，用户于
+      2026-10-17 在本会话明确确认后才实现。Apache 官方链接已补 `.html`。
+      评审另核对边界、样本及 UX 归档顺序，无其他发现。
+- [x] 评审修订后两包完整 Vitest 分别 66/66 与 58/58，typecheck、lint 通过；
+      新文案与已确认初稿逐字比对。实现后桌面真机截图对照验收未做，不能以初稿代替。
+- [x] 二次评审（2026-10-17）：版本正则的行首锚点只认第一行，`--version` 的标准输出若在版本行前
+      多一行（个别发行版的告警）会退回「无法识别」。改为按行首匹配（`m` 标志；行首只容空格与制表符，不跨行吞空行，避免大段空行下的二次回溯），仍要求品牌名在行首，
+      `Not LibreOffice …` 不被误认。用例「版本行前有其他输出行时仍按行首识别」先红 1 条后转绿；
+      变异「去掉 `m` 标志」→ 红 1 条，已还原。S-DR-01 预发布版提示初稿用户在本轮评审中再次确认；
+      渲染脚本与图上的「待确认」字样是初稿当时的标注，保持原样不重渲。
+
 ## 后续（不在本轮）
 
 - 「插件贡献预览提供方」通用原语（另立项）：落地后 Office 预览改由本插件注册提供方，S-DR-03 随之实现
@@ -96,6 +142,9 @@
   - 独立工作树执行 `pnpm install --frozen-lockfile --prefer-offline`、`pnpm -r --filter '!topos-desktop' --filter '!@topos/app' run build`、`node packages/topos-desktop/scripts/prepare-bundle.mjs`，三条均退出 0。`file -b packages/topos-desktop/src-tauri/binaries/topos-host-aarch64-apple-darwin` 返回 `Mach-O 64-bit executable arm64`。
   - `SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk pnpm --filter topos-desktop dev` 首次在 UI 包产物未齐时失败，第二次因缺上述 Tauri binary 失败。补齐后第三次的 `ps` 显示 `target/debug/topos-desktop` 与其 `topos-host` 子进程，但 `curl http://localhost:5173/` 退出 7（无法连接），当前 UI 工具的应用清单也没有该调试窗口。
   - 后续须在可操作的桌面窗口且插件能识别的 LibreOffice 安装下补拍 S-DR-01/02、对照 v2 初稿，并让模型调用 `render_document` 渲染十页演示文稿中的 3 页、读回并记录耗时。本轮未取得截图，也未执行模型调用或预览。
+- 2026-10-17，macOS 26 arm64，本机 `LibreOfficeDev 26.8.0.0.alpha0`（上一条的版本识别问题已由 R3 修复）：
+  `@topos/document-render` 的 `real-soffice.test.ts` 实际跑通两页 docx → PDF → 两页 PNG；
+  7.3 所列桌面预览与模型对话端到端仍未执行。
 
 ## 已知口子
 
