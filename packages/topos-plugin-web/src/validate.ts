@@ -30,7 +30,7 @@ const NAT64_WELL_KNOWN = ipaddr.parseCIDR('64:ff9b::/96');
 const NAT64_LOCAL_USE = ipaddr.parseCIDR('64:ff9b:1::/48');
 
 /**
- * IPv6 全球单播段（RFC 4291 §2.4；IANA 分配出去的全球单播地址全部在这里）。没有还原成 IPv4
+ * IPv6 全球单播段（IANA IPv6 地址空间登记表：分配出去的全球单播地址全部在这里）。没有还原成 IPv4
  * 的 IPv6 地址，除了 `range()` 是 `unicast`，还必须落在这一段里才算公网。
  *
  * `ipaddr.js` 把它不认识的段一律叫 `unicast`，其中就有已废弃的 IPv4 兼容写法 `::a.b.c.d`
@@ -136,6 +136,20 @@ function verdictOf(parsed: ipaddr.IPv4 | ipaddr.IPv6, allowFakeIp: boolean): Add
 }
 
 /**
+ * 解析地址串。IPv6 先经 WHATWG URL 规范化再交给 `ipaddr.js`：Node 的 `dns.lookup` 把 `::/96`
+ * 写成点分（`::808:808` → `::8.8.8.8`），而 `ipaddr.js` 2.x 把 `::a.b.c.d` 误读成 IPv4 映射地址
+ * `::ffff:a.b.c.d`——不规范化，解析结果里的 IPv4 兼容地址会被当映射地址还原后放行。
+ * 规范化失败（含带区域标识的地址）抛错，由调用方按拒绝处理。
+ */
+function parseAddress(address: string): ipaddr.IPv4 | ipaddr.IPv6 {
+  if (!address.includes(':')) {
+    return ipaddr.parse(address);
+  }
+  const normalized = new URL(`http://[${address}]/`).hostname.replace(/^\[(.*)\]$/u, '$1');
+  return ipaddr.IPv6.parse(normalized);
+}
+
+/**
  * 一个地址能不能直连。
  *
  * `allowFakeIp` 只放行 fake-ip 那一段，其余内网地址照旧拒。地址串解析不了按拒绝处理。
@@ -148,7 +162,7 @@ export function classifyAddress(
 ): AddressVerdict {
   let parsed: ipaddr.IPv4 | ipaddr.IPv6;
   try {
-    parsed = ipaddr.parse(address);
+    parsed = parseAddress(address);
   } catch {
     return 'blocked';
   }
