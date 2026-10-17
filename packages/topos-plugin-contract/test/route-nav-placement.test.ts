@@ -3,7 +3,11 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { PluginManifestError, parseToposPluginManifest } from '@/index.js';
+import {
+  PluginManifestError,
+  RESERVED_PRIMARY_NAV_ORDERS,
+  parseToposPluginManifest,
+} from '@/index.js';
 
 function manifestWith(surface: Readonly<Record<string, unknown>>): string {
   return JSON.stringify({
@@ -80,5 +84,24 @@ describe('route 槽 navPlacement', () => {
     ],
   ])('%s整份拒收', (_label, surface) => {
     expect(() => parseToposPluginManifest(manifestWith(surface))).toThrow(PluginManifestError);
+  });
+
+  it.each(RESERVED_PRIMARY_NAV_ORDERS)('order=%s 是平台保留位置，拒收并带原因码', (order) => {
+    const parse = (): unknown =>
+      parseToposPluginManifest(manifestWith({ ...ROUTE, navPlacement: 'primary', order }));
+    expect(parse).toThrow(PluginManifestError);
+    try {
+      parse();
+    } catch (error) {
+      expect((error as PluginManifestError).reason).toBe('PRIMARY_NAV_ORDER_RESERVED');
+    }
+  });
+
+  it('保留值相邻的 order 照常通过', () => {
+    for (const order of RESERVED_PRIMARY_NAV_ORDERS.flatMap((one) => [one - 1, one + 1])) {
+      expect(() =>
+        parseToposPluginManifest(manifestWith({ ...ROUTE, navPlacement: 'primary', order })),
+      ).not.toThrow();
+    }
   });
 });
