@@ -32,28 +32,22 @@
  * 上是对的、在这条用例上当场红**——一条只有真机才走得到的分叉。两种形态在
  * `fdHasPeer` 里都算数，而这条用例是其中一种的唯一守卫。
  */
-import { spawn, type ChildProcess } from 'node:child_process';
+import { type ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { isProcessAlive } from '@/process-alive.js';
 
+import { reapDaemonFixture, spawnDaemonFixture } from './daemon-fixture-process.js';
 import { tempHome } from './support.js';
 
-const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FIXTURE = path.join(PACKAGE_ROOT, 'test', 'daemon-stdin-fixture.ts');
-/** 夹具是 TypeScript，子进程里没有 vite 的解析——用仓库根上那份 `tsx`。 */
-const TSX = createRequire(import.meta.url).resolve('tsx/cli');
-
-const started: ChildProcess[] = [];
+const started: Array<{ child: ChildProcess; home: string }> = [];
 
 afterEach(() => {
   for (const one of started.splice(0)) {
-    one.kill('SIGKILL');
+    reapDaemonFixture(one.child, one.home);
   }
 });
 
@@ -89,11 +83,8 @@ interface Running {
  */
 async function startDaemonProcess(stdin: 'pipe' | 'ignore'): Promise<Running> {
   const home = await tempHome();
-  const child = spawn(process.execPath, [TSX, FIXTURE, home], {
-    cwd: PACKAGE_ROOT,
-    stdio: [stdin, 'ignore', 'pipe'],
-  });
-  started.push(child);
+  const child = spawnDaemonFixture(home, stdin);
+  started.push({ child, home });
   const chunks: string[] = [];
   child.stderr?.setEncoding('utf8');
   child.stderr?.on('data', (chunk: string) => chunks.push(chunk));
@@ -127,11 +118,8 @@ describe('stdin 的另一头握在起它的那个进程手里（壳拉起来的�
     '启动期间收到 SIGTERM 也完整收场',
     async () => {
       const home = await tempHome();
-      const child = spawn(process.execPath, [TSX, FIXTURE, home, 'stop-during-startup'], {
-        cwd: PACKAGE_ROOT,
-        stdio: ['pipe', 'ignore', 'pipe'],
-      });
-      started.push(child);
+      const child = spawnDaemonFixture(home, 'pipe', ['stop-during-startup']);
+      started.push({ child, home });
       const chunks: string[] = [];
       child.stderr?.on('data', (chunk: Buffer) => chunks.push(chunk.toString()));
       const code = await exitCodeOf(child);
