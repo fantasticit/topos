@@ -22,7 +22,7 @@ describe('对话输入框里的发送方式', () => {
     expect(document.querySelector('[data-composer-settings]')).toBeNull();
   });
 
-  it('在对话输入框选择 Enter 发送，并保存到桌面宿主', async () => {
+  it('在对话输入框修改发送方式，并保存到桌面宿主', async () => {
     const host = createFakeHost();
     const call = host.call.bind(host);
     host.call = async (method, params) => {
@@ -52,12 +52,12 @@ describe('对话输入框里的发送方式', () => {
      */
     expect(shortcutButton?.querySelector('svg')).not.toBeNull();
     fireEvent.click(document.querySelector('[data-composer-shortcut]') as Element);
-    fireEvent.click(document.querySelector('input[value="enter"]') as Element);
+    fireEvent.click(document.querySelector('input[value="modifier-enter"]') as Element);
 
     await waitFor(() => {
       expect(host.calls).toContainEqual({
         method: 'desktop.remember-composer-shortcut',
-        params: { shortcut: 'enter' },
+        params: { shortcut: 'modifier-enter' },
       });
     });
   });
