@@ -36,7 +36,7 @@ import { withBrowserTestPlans } from './browser-test-plan.mjs';
 import { scopeFilesForPush } from './affected-lockfile.mjs';
 import { buildOverridesPaths, withTsconfigPathsOnly } from './affected-tsconfig.mjs';
 
-export { onlyPathsChanged } from './affected-tsconfig.mjs';
+export { onlyPathsChanged, withTsconfigPathsOnly } from './affected-tsconfig.mjs';
 
 export { lockfileWorkspaceFiles } from './affected-lockfile.mjs';
 

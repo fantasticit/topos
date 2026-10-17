@@ -21,6 +21,7 @@ import {
   duplicatedTargetKeys,
   loadWorkspacePackages,
   onlyPathsChanged,
+  withTsconfigPathsOnly,
   longCoverageScopeProblem,
   onlyPortableManifestScriptsChanged,
   nativeWindowsTestPlansForChanges,
@@ -256,6 +257,82 @@ describe('开发期配置文件的测试范围', () => {
   test('tsconfig.json 改 paths 的同时还改了别的键：按生产改动', () => {
     const after = base.replace('ES2022', 'ES2020').replace('"@core": ["a"], ', '');
     expect(onlyPathsChanged(base, after)).toBe(false);
+  });
+
+  test.each(['include', 'exclude', 'files'])('tsconfig.json 改了 %s：按生产改动', (key) => {
+    const before = `{ "${key}": ["a"], "compilerOptions": { "paths": { "@/*": ["b"] } } }`;
+    const after = before.replace('["a"]', '["a", "c"]');
+    expect(onlyPathsChanged(before, after)).toBe(false);
+    expect(onlyPathsChanged(before, before.replace('"@/*"', '"@x/*"'))).toBe(true);
+  });
+
+  describe('推送流程取 base', () => {
+    const file = 'packages/p/tsconfig.json';
+    const tsconfig = (target: string, alias: string) =>
+      JSON.stringify({ compilerOptions: { target, paths: { [alias]: ['x'] } } });
+    const workspace = {
+      name: 'p',
+      directory: 'packages/p',
+      runtimeDependencies: [],
+      testDependencies: [],
+      scripts: [],
+      buildOverridesPaths: true,
+    } satisfies WorkspacePackage;
+
+    function makeRepo(withRemoteMain: boolean) {
+      const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'topos-tsconfig-base-')));
+      runGit(dir, 'init', '-q', '-b', 'main');
+      runGit(dir, 'config', 'user.email', 't@127.0.0.1');
+      runGit(dir, 'config', 'user.name', 't');
+      runGit(dir, 'config', 'commit.gpgsign', 'false');
+      const commit = (content: string) => {
+        mkdirSync(path.join(dir, 'packages/p'), { recursive: true });
+        writeFileSync(path.join(dir, file), content);
+        runGit(dir, 'add', '-A');
+        runGit(dir, 'commit', '-q', '-m', 'c');
+        return runGit(dir, 'rev-parse', 'HEAD');
+      };
+      const mainSha = commit(tsconfig('ES2022', '@a'));
+      if (withRemoteMain) {
+        runGit(dir, 'update-ref', 'refs/remotes/origin/main', mainSha);
+      }
+      return { dir, commit, mainSha };
+    }
+    const zero = '0'.repeat(40);
+    const mark = (dir: string, update: { localSha: string; remoteSha: string }) =>
+      withTsconfigPathsOnly(
+        [file],
+        [workspace],
+        [{ localRef: 'refs/heads/f', remoteRef: 'refs/heads/f', ...update }],
+        dir,
+        'origin',
+      )[0]?.tsconfigPathsOnly;
+
+    test('新分支以远端默认分支的 merge-base 为基线', () => {
+      const { dir, commit } = makeRepo(true);
+      runGit(dir, 'checkout', '-q', '-b', 'f');
+      const head = commit(tsconfig('ES2022', '@b'));
+      expect(mark(dir, { localSha: head, remoteSha: zero })).toBe(true);
+      const changed = commit(tsconfig('ES2020', '@b'));
+      expect(mark(dir, { localSha: changed, remoteSha: zero })).toBe(false);
+    });
+
+    test('一次推多个提交时比较整段 base 到 head', () => {
+      const { dir, commit, mainSha } = makeRepo(true);
+      runGit(dir, 'checkout', '-q', '-b', 'f');
+      commit(tsconfig('ES2022', '@b'));
+      const second = commit(tsconfig('ES2022', '@c'));
+      expect(mark(dir, { localSha: second, remoteSha: mainSha })).toBe(true);
+      const third = commit(tsconfig('ES2020', '@c'));
+      expect(mark(dir, { localSha: third, remoteSha: mainSha })).toBe(false);
+    });
+
+    test('找不到 base 时保守按生产改动处理', () => {
+      const { dir, commit } = makeRepo(false);
+      runGit(dir, 'checkout', '-q', '-b', 'f');
+      const head = commit(tsconfig('ES2022', '@b'));
+      expect(mark(dir, { localSha: head, remoteSha: zero })).toBe(false);
+    });
   });
 
   test('tsconfig.json 解析失败或整文件新增删除：按生产改动', () => {

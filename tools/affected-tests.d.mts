@@ -114,3 +114,11 @@ export function lockfileWorkspaceFiles(
 ): string[] | null;
 
 export function onlyPathsChanged(before: string | null, after: string | null): boolean;
+
+export function withTsconfigPathsOnly(
+  files: readonly string[],
+  workspaces: readonly WorkspacePackage[],
+  updates: readonly PushUpdate[],
+  repoRoot: string,
+  remoteName: string,
+): WorkspacePackage[];
