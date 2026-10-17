@@ -63,10 +63,10 @@ describe('mention token', () => {
 describe('expert 的名字', () => {
   /**
    * `expert` 从前不认 `id|label`，于是名字在序列化那一步就被丢掉了：写进事件的是
-   * `@expert{local-claude-code}`，任何一处再想显示「Claude Code」都无米可炊。
+   * `@expert{local-expert-a}`，任何一处再想显示「示例助手」都无米可炊。
    */
   it('expert 与 agent、file 走同一套解析，往返不丢名字', () => {
-    const expert = { kind: 'expert' as const, id: 'local-claude-code', label: 'Claude Code' };
+    const expert = { kind: 'expert' as const, id: 'local-expert-a', label: '示例助手' };
     const token = serializeMention(expert);
 
     expect(token).toContain('|');
@@ -74,14 +74,12 @@ describe('expert 的名字', () => {
   });
 
   it('拿不到 label 时退回 id，而不是丢掉整条', () => {
-    expect(parseMentions('@expert{local-claude-code}').map((span) => span.mention)).toEqual([
-      { kind: 'expert', id: 'local-claude-code', label: 'local-claude-code' },
+    expect(parseMentions('@expert{local-expert-a}').map((span) => span.mention)).toEqual([
+      { kind: 'expert', id: 'local-expert-a', label: 'local-expert-a' },
     ]);
   });
 
   it('收成人话时用的是名字，不是标识', () => {
-    expect(mentionPlainText('@expert{local-claude-code|Claude Code} 你好')).toBe(
-      '@Claude Code 你好',
-    );
+    expect(mentionPlainText('@expert{local-expert-a|示例助手} 你好')).toBe('@示例助手 你好');
   });
 });

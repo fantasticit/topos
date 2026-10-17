@@ -288,6 +288,17 @@ export interface PluginMentionSourceDeclaration {
   readonly insert?: 'recipient' | undefined;
 }
 
+/**
+ * 插件声明的一枚品牌图标（协议 1.9 起）：插件在 `speech.speaker.product`、`@` 候选的 `product` 里发出的
+ * 不透明种子 `id`，平台凭这份声明画图。`src` 是随清单分发的内嵌图像（data URI，不外联）；`darkSrc`
+ * 是暗色档的另一份，缺省即两档同图。平台不解释 `id`，没有声明就画通用占位图标。
+ */
+export interface PluginBrandIconDeclaration {
+  readonly id: string;
+  readonly src: string;
+  readonly darkSrc?: string | undefined;
+}
+
 export interface PluginContributionDeclarations {
   readonly tools: readonly PluginToolDeclaration[];
   readonly prompts: readonly unknown[];
@@ -322,6 +333,8 @@ export interface PluginContributionDeclarations {
   readonly fileSources?: readonly PluginFileSourceDeclaration[] | undefined;
   /** 通用 `@` 候选来源（design §23.22）：与文件来源并存、互不读对方。 */
   readonly mentionSources?: readonly PluginMentionSourceDeclaration[] | undefined;
+  /** 品牌图标（协议 1.9 起）：插件发出的不透明产品种子对应的图，平台通用渲染。 */
+  readonly brandIcons?: readonly PluginBrandIconDeclaration[] | undefined;
   /** 插件自报就绪状态（`topos-plugin-readiness-status`）：宿主列插件时替它调这个 control。 */
   readonly readiness?: PluginReadinessDeclaration | undefined;
   /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */

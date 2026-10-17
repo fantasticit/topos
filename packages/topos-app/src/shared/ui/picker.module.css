@@ -239,11 +239,6 @@
   height: 20px;
 }
 
-/* Codex 的标志是单色的，暗色下反相才看得见。与配置页同一条处理。 */
-:global([data-scheme='dark']) .logo[data-provider='codex'] {
-  filter: invert(1);
-}
-
 .logoPlus {
   color: hsl(var(--foreground) / 0.45);
 }

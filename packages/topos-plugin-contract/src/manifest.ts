@@ -10,6 +10,7 @@ import {
   type ToposPluginManifest,
 } from './types.js';
 import { parseDerivedSessionDeclarations } from './derived-session-declaration.js';
+import { parseBrandIconDeclarations } from './brand-icon-declaration.js';
 import { parseFileSourceDeclarations } from './file-source-declaration.js';
 import { parseMentionSourceDeclarations } from './mention-source-declaration.js';
 import { parseReadinessDeclaration } from './readiness-declaration.js';
@@ -79,6 +80,7 @@ const CONTRIBUTION_KEYS = [
   'metrics',
   'fileSources',
   'mentionSources',
+  'brandIcons',
   'readiness',
   'sessionInputs',
   'summonProviders',
@@ -146,6 +148,12 @@ export const DECLARED_INTERNALS_MIN_PROTOCOL: PluginProtocolVersion = Object.fre
   minor: 8,
 });
 
+/** 品牌图标声明（`brandIcons`）引入的最低协议次版本：只加不改，抬次版本。 */
+export const BRAND_ICONS_MIN_PROTOCOL: PluginProtocolVersion = Object.freeze({
+  major: 1,
+  minor: 9,
+});
+
 function assertProtocolCoversDeclares(
   protocol: PluginProtocolVersion,
   declares: PluginContributionDeclarations,
@@ -155,6 +163,16 @@ function assertProtocolCoversDeclares(
   if (used && (protocol.major < major || (protocol.major === major && protocol.minor < minor))) {
     fail(
       `toposPlugin.declares.storage / internalTerms 需要 toposPlugin.protocol 至少为 ${String(major)}.${String(minor)}。`,
+    );
+  }
+  const icons = BRAND_ICONS_MIN_PROTOCOL;
+  if (
+    declares.brandIcons !== undefined &&
+    (protocol.major < icons.major ||
+      (protocol.major === icons.major && protocol.minor < icons.minor))
+  ) {
+    fail(
+      `toposPlugin.declares.brandIcons 需要 toposPlugin.protocol 至少为 ${String(icons.major)}.${String(icons.minor)}。`,
     );
   }
 }
@@ -219,12 +237,19 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
           declarations.fileSources,
           declarations.mentionSources,
         );
-  if (peerOnlyControls === undefined && raw.readiness === undefined) {
+  if (
+    peerOnlyControls === undefined &&
+    raw.readiness === undefined &&
+    raw.brandIcons === undefined
+  ) {
     return declarations;
   }
   return Object.freeze({
     ...declarations,
     ...(peerOnlyControls === undefined ? {} : { peerOnlyControls }),
+    ...(raw.brandIcons === undefined
+      ? {}
+      : { brandIcons: parseBrandIconDeclarations(raw.brandIcons) }),
     ...(raw.readiness === undefined
       ? {}
       : {

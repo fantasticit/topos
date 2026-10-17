@@ -83,7 +83,7 @@ describe('一份来源的答复', () => {
             label: '丙',
             avatar: { id: 'pkg', path: 'a.png' },
             seed: 's',
-            product: 'codex',
+            product: 'agent-b',
           },
         ],
       },
@@ -104,7 +104,7 @@ describe('一份来源的答复', () => {
           label: '丙',
           avatar: { id: 'pkg', path: 'a.png' },
           seed: 's',
-          product: 'codex',
+          product: 'agent-b',
         },
       ],
     });

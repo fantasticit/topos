@@ -557,7 +557,7 @@ function subjectOf(props: CommandPaletteProps, item: PaletteItem): string {
   const target = props.sessions.find((one) => one.sessionId === action.sessionId);
   /*
    * **这一格只吃字符串**（确认句子是 `归档任务「…」？`），画不了芯片。收成人话，
-   * 否则用户读到的是 `归档任务「@agent{claude|Claude Code} 你好」？`。
+   * 否则用户读到的是 `归档任务「@agent{agent-a|示例助手} 你好」？`。
    */
   return mentionPlainText(target?.title ?? target?.preview ?? item.title);
 }

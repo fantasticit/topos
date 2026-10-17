@@ -4,6 +4,8 @@ import { createAvatarSource } from '@/platform/host/avatar-source.js';
 import type { AvatarRef } from '@/shared/lib/avatar-source.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
+import { brandIconMapOf, type PluginCatalogRow } from '@/features/capabilities/data/index.js';
+import { BrandIconProvider } from '@topos/ui/shared/ui/BrandIcon.js';
 import { AgentAvatarProvider } from '@/shared/ui/AgentAvatar.js';
 import { ExternalLinkProvider } from '@/shared/ui/ExternalLinkProvider.js';
 import { FolderPickerProvider } from '@/shared/ui/FolderPickerProvider.js';
@@ -34,6 +36,8 @@ export function AppProviders(props: {
   /** 目录浏览器要它（浏览器里那条降级选择路），没连上后台服务时是 `undefined`。 */
   readonly workspaceService: WorkspaceService | undefined;
   readonly avatars: ReadonlyMap<string, AvatarRef>;
+  /** 插件目录：品牌图标由各插件在清单里声明，平台按种子通用渲染。 */
+  readonly pluginCatalog?: readonly PluginCatalogRow[] | undefined;
   /** 当前会话承接本机网页的右侧预览；没有会话时不接管，交回系统浏览器。 */
   readonly onOpenLocalPage?: ((url: string) => void) | undefined;
   readonly children: ReactNode;
@@ -47,6 +51,10 @@ export function AppProviders(props: {
             void openDesktopLink(window, href, props.onOpenLocalPage);
           },
     [props.onOpenLocalPage],
+  );
+  const brandIcons = useMemo(
+    () => brandIconMapOf(props.pluginCatalog ?? []),
+    [props.pluginCatalog],
   );
   const avatarSource = useMemo(() => createAvatarSource(bridge), [bridge]);
   /*
@@ -85,7 +93,7 @@ export function AppProviders(props: {
         <AppStatics>
           <FolderPickerProvider pick={folderPicker}>
             <AgentAvatarProvider source={avatarSource} avatars={props.avatars}>
-              {props.children}
+              <BrandIconProvider icons={brandIcons}>{props.children}</BrandIconProvider>
             </AgentAvatarProvider>
             <FolderBrowserModal browser={browser} />
           </FolderPickerProvider>

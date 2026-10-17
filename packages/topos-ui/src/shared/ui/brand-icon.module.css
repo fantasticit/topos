@@ -1,0 +1,22 @@
+/*
+ * 插件声明的品牌图标：自带颜色，不垫底色。有暗色档时两张图并置，按主题只显示其中一张；
+ * 没有暗色档时同一张图两档通用。一个颜色字面量都没有。
+ */
+.icon,
+.light,
+.dark {
+  display: block;
+  flex-shrink: 0;
+}
+
+.dark {
+  display: none;
+}
+
+:global([data-scheme='dark']) .light {
+  display: none;
+}
+
+:global([data-scheme='dark']) .dark {
+  display: block;
+}

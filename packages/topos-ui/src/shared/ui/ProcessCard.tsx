@@ -215,7 +215,7 @@ function ProcessDetail(props: { row: ProcessRowView }): ReactNode {
  *
  * 两件事一句话交代完：
  *
- *  1. **它为什么是英文。** 外部命令行（Claude Code / Codex / Gemini CLI）的回执是英文，
+ *  1. **它为什么是英文。** 外部命令行（各家命令行 Agent）的回执是英文，
  *     一个中文界面里冒出整句英文会被读成"界面坏了"。**不翻译、不改写**——改写外部程序
  *     的输出会失真，正确做法是标明它的出处，与产品自己的措辞分开
  *     （`rules/user-facing-copy.md` 管的是产品自己的字）。

@@ -21,15 +21,15 @@ describe('Windows 批处理入口的参数闸', () => {
     pretend('darwin');
 
     expect(() =>
-      validateBatchArguments('/usr/local/bin/codex', ['a"b', '%PATH%', 'c^']),
+      validateBatchArguments('/usr/local/bin/tool', ['a"b', '%PATH%', 'c^']),
     ).not.toThrow();
   });
 
   it('Windows 上的原生可执行文件不拦，大小写都算', () => {
     pretend('win32');
 
-    expect(() => validateBatchArguments('C:/tools/codex.EXE', ['a"b&&whoami'])).not.toThrow();
-    expect(() => validateBatchArguments('C:/tools/codex.com', ['%PATH%'])).not.toThrow();
+    expect(() => validateBatchArguments('C:/tools/tool.EXE', ['a"b&&whoami'])).not.toThrow();
+    expect(() => validateBatchArguments('C:/tools/tool.com', ['%PATH%'])).not.toThrow();
   });
 
   it('Windows 上的批处理入口挡下会被 cmd 重新解释的每一种参数', () => {
@@ -37,17 +37,17 @@ describe('Windows 批处理入口的参数闸', () => {
     const dangerous = ['say "hi"', '%PATH%', 'a!b', 'a^b', 'a\r\n b', 'a\0b', 'C:\\dir\\'];
 
     for (const argument of dangerous) {
-      expect(() => validateBatchArguments('codex.cmd', [argument])).toThrow();
+      expect(() => validateBatchArguments('tool.cmd', [argument])).toThrow();
     }
     // 危险字符出现在命令自身也一样挡。
-    expect(() => validateBatchArguments('c:/to"ols/codex.cmd', ['ok'])).toThrow();
+    expect(() => validateBatchArguments('c:/to"ols/tool.cmd', ['ok'])).toThrow();
   });
 
   it('干净的参数照常放行，不把这道闸变成「Windows 上什么都传不了」', () => {
     pretend('win32');
 
     expect(() =>
-      validateBatchArguments('codex.cmd', ['--model', 'gpt-5', 'C:/my space/repo']),
+      validateBatchArguments('tool.cmd', ['--model', 'gpt-5', 'C:/my space/repo']),
     ).not.toThrow();
   });
 });

@@ -188,6 +188,15 @@ describe('External 的界面穿真 Host 进 App', () => {
         expect(section?.candidates.map((one) => one.id)).toEqual(
           expect.arrayContaining(['codex', 'claude']),
         );
+        // 候选发出的产品种子，在同一份目录里都有插件自己声明的图标（平台凭它通用渲染）。
+        const declared = rows.find((one) => one.id === EXTERNAL)?.brandIcons?.map((one) => one.id);
+        const seeds = (section?.candidates ?? []).flatMap((one) =>
+          one.product === undefined ? [] : [one.product],
+        );
+        expect(declared).toEqual(expect.arrayContaining(['codex', 'claude']));
+        expect(seeds.filter((seed) => ['codex', 'claude'].includes(seed)).length).toBeGreaterThan(
+          0,
+        );
 
         const off = switchesOf(
           await rpc(host, 'plugin.set-enabled', { pluginId: EXTERNAL, enabled: false }),

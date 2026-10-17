@@ -2,6 +2,7 @@ import {
   catalogFileSourcesOf,
   type PluginCatalogFileSource,
 } from './plugin-catalog-file-sources.js';
+import { catalogBrandIconsOf, type PluginCatalogBrandIcon } from './plugin-catalog-brand-icons.js';
 import {
   catalogMentionSourcesOf,
   type PluginCatalogMentionSource,
@@ -117,6 +118,8 @@ export interface PluginCatalogRow {
   readonly fileSources?: readonly PluginCatalogFileSource[] | undefined;
   /** 通用 `@` 候选来源（design §23.22）。 */
   readonly mentionSources?: readonly PluginCatalogMentionSource[] | undefined;
+  /** 品牌图标（协议 1.9）：插件发出的不透明产品种子对应的内嵌图像，平台通用渲染。 */
+  readonly brandIcons?: readonly PluginCatalogBrandIcon[] | undefined;
 }
 
 function memberOf<const T extends readonly string[]>(value: unknown, values: T): T[number] | null {
@@ -314,6 +317,7 @@ function catalogRowOf(value: unknown): PluginCatalogRow | null {
       surfaces.filter((surface) => surface.slot === 'route').map((surface) => surface.id),
     ),
     mentionSources: catalogMentionSourcesOf(row.mentionSources, controls),
+    brandIcons: catalogBrandIconsOf(row.brandIcons),
   };
 }
 

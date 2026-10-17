@@ -202,8 +202,8 @@ function taskItems(input: PaletteInput): readonly PaletteItem[] {
   const needle = needleOf(input);
   /*
    * **匹配的是屏幕上那句话，不是事件里那一串。** 标题里的引用存的是
-   * `@agent{claude|Claude Code}`；拿原文去匹配，用户打「Claude Code」一条都搜不到，
-   * 而搜得到的是没有人会去打的 `@agent{claude`。收人话与画芯片走的是同一份解析
+   * `@agent{agent-a|示例助手}`；拿原文去匹配，用户打「示例助手」一条都搜不到，
+   * 而搜得到的是没有人会去打的 `@agent{agent-a`。收人话与画芯片走的是同一份解析
    * （`shared/lib/mention.ts`），两边不会漂移。
    *
    * **只在任务这一档收**：文件名与工作区名里不会有引用，而文件那一档答的是整个

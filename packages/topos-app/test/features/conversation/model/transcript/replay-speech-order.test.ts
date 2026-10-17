@@ -97,7 +97,7 @@ function answeredFrame(log: ReturnType<typeof journal>, instructionId: string, t
   return log.event(
     runScopedReplayFrame(
       said({
-        agent: 'Codex',
+        agent: '示例助手B',
         messageId: `${instructionId}:${text}`,
         text,
         done: true,
@@ -180,7 +180,7 @@ describe('重放一段另一位发言者 对话', () => {
    * 修顺序不许把它一起修没了。
    */
   it('外部回复仍按各自的轮次归属', () => {
-    const answered = transcriptOf().rows.filter((row) => row.speaker === 'Codex');
+    const answered = transcriptOf().rows.filter((row) => row.speaker === '示例助手B');
 
     expect(answered.map((row) => row.runId)).toEqual(['instr-a', 'instr-b']);
   });

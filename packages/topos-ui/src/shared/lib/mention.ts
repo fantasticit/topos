@@ -41,7 +41,7 @@ export function sanitizeMentionPart(value: string): string {
 /**
  * **标识与名字分开写的那几种。**
  *
- * 平台三种引用的标识都是内部的（`local-claude-code`、`uploads/a.txt`、一个 uuid），
+ * 平台三种引用的标识都是内部的（`local-expert-a`、`uploads/a.txt`、一个 uuid），
  * 不带名字写出去，等于把名字在序列化那一步就丢掉——之后任何一处再想显示人话都无米可炊。
  */
 const LABELLED_KINDS: ReadonlySet<MentionKind> = new Set(['file', 'agent', 'expert']);
@@ -122,10 +122,10 @@ function mentionFromBody(kind: MentionKind, body: string): Mention | undefined {
 }
 
 /**
- * 把一段带引用的文本收成**人话**：`@expert{local-claude-code|Claude Code}` → `@Claude Code`。
+ * 把一段带引用的文本收成**人话**：`@expert{local-expert-a|示例助手}` → `@示例助手`。
  *
  * 用在画不出芯片的地方——提示气泡的标题、`aria-label`、窗口标题这些只吃字符串的口子。
- * 那些地方直接摆原文的下场是用户读到 `@expert{local-claude-code}` 这种内部记法
+ * 那些地方直接摆原文的下场是用户读到 `@expert{local-expert-a}` 这种内部记法
  * （`rules/user-facing-copy.md` 禁令一：内部标识不许当名词抛给用户），而读屏软件会把
  * 那串花括号一个字符一个字符念出来。
  *

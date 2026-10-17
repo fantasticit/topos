@@ -1,15 +1,7 @@
-import { FeishuIcon } from './FeishuIcon.js';
 import { ChatCircle } from '@phosphor-icons/react';
 
-/** 只渲染内嵌图标，避免向外部图像服务器泄露访问信息。 */
-export function ProviderIcon(props: {
-  icon?: string | undefined;
-  size: number;
-  provider?: string | undefined;
-}) {
-  if (props.provider === 'feishu') {
-    return <FeishuIcon size={props.size} />;
-  }
+/** 只渲染内嵌图标，避免向外部图像服务器泄露访问信息；没有图标时画通用占位。 */
+export function ProviderIcon(props: { icon?: string | undefined; size: number }) {
   const safe = props.icon && /^data:image\/(?:png|webp|svg\+xml);base64,/u.test(props.icon);
   return safe ? (
     <img
@@ -18,7 +10,6 @@ export function ProviderIcon(props: {
       height={props.size}
       alt=""
       draggable={false}
-      data-provider-icon={props.provider}
       style={{ flexShrink: 0 }}
     />
   ) : (

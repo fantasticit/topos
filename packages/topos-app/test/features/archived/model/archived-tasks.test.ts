@@ -64,14 +64,14 @@ describe('按工作区分组', () => {
 });
 
 describe('带引用的标题', () => {
-  const mentioned = row({ title: '@agent{claude|Claude Code} 你好' });
+  const mentioned = row({ title: '@agent{agent-a|示例助手} 你好' });
 
   it('按屏幕上读到的名字搜得到', () => {
-    expect(matchArchived(mentioned, 'Claude Code')).toBe(true);
+    expect(matchArchived(mentioned, '示例助手')).toBe(true);
   });
 
   it('内部记法不是可搜索文本', () => {
-    expect(matchArchived(mentioned, '@agent{claude')).toBe(false);
+    expect(matchArchived(mentioned, '@agent{agent-a')).toBe(false);
   });
 
   /**
@@ -79,6 +79,6 @@ describe('带引用的标题', () => {
    * 匹配与拿人话匹配唯一分得开的正向形态。
    */
   it('跨过芯片右边界的一段也搜得到', () => {
-    expect(matchArchived(row({ title: '@agent{claude|Claude Code}的报告' }), 'Code的')).toBe(true);
+    expect(matchArchived(row({ title: '@agent{agent-a|示例助手}的报告' }), '助手的')).toBe(true);
   });
 });

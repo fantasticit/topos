@@ -30,3 +30,7 @@ export {
   pluginSettingsSurfaceOf,
   type PluginConfigEntry,
 } from '@/features/capabilities/data/plugin-config.js';
+export {
+  brandIconMapOf,
+  type PluginCatalogBrandIcon,
+} from '@/features/capabilities/data/plugin-catalog-brand-icons.js';
