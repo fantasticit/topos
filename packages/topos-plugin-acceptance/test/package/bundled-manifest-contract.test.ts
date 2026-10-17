@@ -10,6 +10,8 @@ import { describe, expect, it } from 'vitest';
 
 import { parseToposPluginManifest } from '@topos/plugin-contract';
 
+import { GENERIC_TERMS } from './support/neutral-vocabulary-generic.js';
+
 const PACKAGES_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 function declaresInternalTerms(raw: string): boolean {
@@ -55,5 +57,19 @@ describe('随仓插件清单通过契约校验', () => {
       .filter(({ raw }) => !declaresInternalTerms(raw))
       .map(({ dir }) => dir);
     expect(undeclared).toEqual([]);
+  });
+
+  /*
+   * internalTerms 不含通用词：登记进通用词表的词（平台里有日常词义、没装插件也成立）若同时被
+   * 某个插件声明为内部词，模型就对用户也不敢用它。两者互斥，要么改词，要么不声明。
+   */
+  it('internalTerms 不含通用词表里的词', () => {
+    const clashes = bundledManifests().flatMap(({ dir, raw }) => {
+      const terms = (
+        JSON.parse(raw) as { toposPlugin: { declares?: { internalTerms?: readonly string[] } } }
+      ).toposPlugin.declares?.internalTerms;
+      return (terms ?? []).filter((term) => term in GENERIC_TERMS).map((term) => `${dir}:${term}`);
+    });
+    expect(clashes).toEqual([]);
   });
 });

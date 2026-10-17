@@ -24,7 +24,6 @@
     },
     "declares": {
       "internalTerms": [
-        "artifact",
         "产物块"
       ],
       "tools": [

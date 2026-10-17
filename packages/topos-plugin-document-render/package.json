@@ -70,9 +70,7 @@
       ],
       "providedSlots": [],
       "consumedSlots": [],
-      "internalTerms": [
-        "doc render"
-      ]
+      "internalTerms": []
     }
   },
   "type": "module",

@@ -85,9 +85,7 @@
         }
       ],
       "consumedSlots": [],
-      "internalTerms": [
-        "mcp"
-      ]
+      "internalTerms": []
     }
   },
   "type": "module",

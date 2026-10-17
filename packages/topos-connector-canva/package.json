@@ -38,9 +38,7 @@
           "id": "@topos/plugin-mcp.connectors"
         }
       ],
-      "internalTerms": [
-        "canva"
-      ]
+      "internalTerms": []
     }
   },
   "type": "module",

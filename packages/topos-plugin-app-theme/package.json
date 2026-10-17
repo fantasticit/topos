@@ -112,9 +112,7 @@
       ],
       "providedSlots": [],
       "consumedSlots": [],
-      "internalTerms": [
-        "app theme"
-      ]
+      "internalTerms": []
     }
   },
   "description": "Topos 桌面主题：主题清单的 schema 与盘上形态、四件工具（列 / 存 / 换 / 排版）",

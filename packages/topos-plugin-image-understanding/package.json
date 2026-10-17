@@ -98,9 +98,7 @@
           "id": "@topos/plugin-wiki.image-understanding"
         }
       ],
-      "internalTerms": [
-        "image desc"
-      ]
+      "internalTerms": []
     }
   },
   "type": "module",

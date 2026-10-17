@@ -115,10 +115,7 @@
       "backgroundServices": [],
       "providedSlots": [],
       "consumedSlots": [],
-      "internalTerms": [
-        "web fetch",
-        "web search"
-      ]
+      "internalTerms": []
     }
   },
   "description": "Topos 网页访问插件：网页搜索（web_search）与网页抓取（web_fetch）",

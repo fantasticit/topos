@@ -118,9 +118,7 @@
         }
       ],
       "consumedSlots": [],
-      "internalTerms": [
-        "msg channel"
-      ]
+      "internalTerms": []
     }
   },
   "description": "助理消息通道运行时：消息收发、任务路由与投递状态，不提供业务工具连接器",

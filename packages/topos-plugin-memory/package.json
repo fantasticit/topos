@@ -108,7 +108,6 @@
     },
     "declares": {
       "internalTerms": [
-        "memory",
         "记忆块"
       ],
       "tools": [

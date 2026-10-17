@@ -192,3 +192,14 @@ host 与 cli 两个组合根在构造 `AgentConfig` 时传入汇总出的 `stora
 术语表里「写」列是给用户的正式名称，「不要写」列里属于平台概念的行（如 `专家`）走用户文案规则，不进插件声明。
 `team` / `work` / `subagent` 这类英文内部标识是模型最可能脱口而出的写法，中文的 `团队块`、`工作项块` 同理，一并声明。
 ASCII 词按词边界匹配（避免 `work` 命中 `workspace`）。
+
+**选词复核（2026-10-17）**：
+
+- 不得凑词。曾为 web、图像两块、文档渲染、消息通道、外观主题登记的 `web fetch`、`image gen`、`doc render`、
+  `msg channel`、`app theme` 一类词模型从不会说，一律删除；这六个插件**已评估无内部词**，声明为 `[]`。
+  它们真实的内部写法只有工具名（`web_fetch`、`image_generate`、`render_document` 等带下划线的标识）；
+  格式校验按「不含标点」拒收下划线，而平台提示词已有一句「内部结构（事件流、工具名）」统一覆盖工具名，
+  逐个登记既重复又超 12 字上限，故不放宽格式、不声明。
+- `canva`、`mcp` 是用户可见的产品名，不是内部词，删除。
+- `artifact`、`memory`、`skill` 按上表既有裁决不声明：artifact 与 memory 只留「产物块」「记忆块」，skill 为 `[]`。
+  三词不再进通用词表放行；`bundled-manifest-contract` 里「internalTerms 不含通用词表里的词」是机检。

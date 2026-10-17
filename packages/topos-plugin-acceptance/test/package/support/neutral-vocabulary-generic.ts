@@ -26,12 +26,6 @@ export const GENERIC_TERMS: Readonly<Record<string, string>> = {
     '平台自称（核心提示词「你在一个 Agent 运行时里工作」，第二轮审计 N7），非插件名。',
   'Agent 运行': '同「Agent 运行时」，是它的前缀子串。',
   轨迹: '日常词义（行为轨迹、学习轨迹），非轨迹插件。',
-  artifact:
-    '用户已裁定的通用词「产物」的英文标识：会话文件集合在平台里叫 artifacts（session-artifacts、预览 seam 的 artifact 字段），没装产物插件也成立。',
-  memory:
-    '日常与系统词义：沙箱内存上限（`memory=`、`memory-limit`）、测试夹具里的常量名；平台没有任何一处用它指代记忆插件。',
-  skill:
-    '通行的技能文件格式名 `SKILL.md`（第三方开放格式），上传与剪贴板处理按它的形状写，不是技能插件的能力。',
   GitHub: '外部托管站点名：平台注释描述 README 现场时的用法，指的是网站，不是 GitHub 连接器。',
   claude: '模型家族名：平台自带模型目录与请求适配器，天然要认识它。',
   gemini: '模型家族名：平台自带模型目录与上下文窗口表，天然要认识它。',

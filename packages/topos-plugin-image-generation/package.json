@@ -96,9 +96,7 @@
       "backgroundServices": [],
       "providedSlots": [],
       "consumedSlots": [],
-      "internalTerms": [
-        "image gen"
-      ]
+      "internalTerms": []
     }
   },
   "description": "Topos 图像生成插件：让用户为这一块指派的模型画一张图，落回工作区（image_generate）",
