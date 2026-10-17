@@ -15,7 +15,7 @@
   `BrandIconProvider` 下发；平台组件 `BrandIcon` 按种子取图，亮暗两档随主题切换，**没有声明就画调用方给的通用占位**。
 - 删除平台里的品牌表：`FeishuIcon.tsx`、`ProviderIcon` 的 feishu 分支（该分支没有调用方传 `provider`，本就是死分支）、
   `topos-ui` 的 `AgentProductIcon.tsx`、两处 CSS 的 `[data-provider='codex']` 特判。
-- 插件侧：外部 Agent 与团队插件在自己的清单里声明 claude / codex / gemini 三枚图标（codex 带暗色档）；团队插件自己的界面
+- 插件侧：外部 Agent 在自己的清单里声明 claude / codex / gemini 三枚图标（codex 带暗色档）；团队插件自己的界面
   继续画品牌脸，`AgentProductIcon` 随资源迁入团队插件，许可文件随迁入 `licenses/`。
 - 连接器（飞书等）无需另行声明：它们的会话头像本来就走 `presentation.icon`（内嵌 data URI），平台通用渲染。
 

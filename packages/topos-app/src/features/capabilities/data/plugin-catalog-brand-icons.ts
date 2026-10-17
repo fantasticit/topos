@@ -34,16 +34,29 @@ export function catalogBrandIconsOf(value: unknown): readonly PluginCatalogBrand
   });
 }
 
-/** 全部目录行的品牌图标按种子合成一张表；同一种子先到先得（目录顺序即决定顺序）。 */
+/**
+ * 全部目录行的品牌图标按种子合成一张表；同一种子先到先得（目录顺序即决定顺序）。
+ * 后到者被丢弃时输出一条 warn（含两个插件标识与种子），让撞种子的两份声明查得出来。
+ */
 export function brandIconMapOf(
-  rows: readonly { readonly brandIcons?: readonly PluginCatalogBrandIcon[] | undefined }[],
+  rows: readonly {
+    readonly id?: string | undefined;
+    readonly brandIcons?: readonly PluginCatalogBrandIcon[] | undefined;
+  }[],
 ): ReadonlyMap<string, BrandIconSource> {
   const map = new Map<string, BrandIconSource>();
+  const owners = new Map<string, string>();
   for (const row of rows) {
     for (const { id, ...icon } of row.brandIcons ?? []) {
-      if (!map.has(id)) {
-        map.set(id, icon);
+      if (map.has(id)) {
+        // eslint-disable-next-line no-console
+        console.warn(
+          `[topos] 品牌图标种子「${id}」被多个插件声明：沿用 ${owners.get(id) ?? '?'} 的声明，忽略 ${row.id ?? '?'} 的声明`,
+        );
+        continue;
       }
+      map.set(id, icon);
+      owners.set(id, row.id ?? '?');
     }
   }
   return map;
