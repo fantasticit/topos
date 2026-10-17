@@ -186,3 +186,11 @@ describe('删掉的东西', () => {
     ]);
   });
 });
+
+describe('大量平级段落', () => {
+  it('正式 worker 路径转换 1 MB 平级段落不触发硬超时', async () => {
+    const result = await md('<p>x</p>'.repeat(131_072));
+    expect(result).not.toBe(CONVERT_TIMEOUT_HTML);
+    expect(result.length).toBe(393_214);
+  }, 15_000);
+});
