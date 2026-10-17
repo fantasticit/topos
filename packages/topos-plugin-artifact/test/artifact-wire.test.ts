@@ -191,7 +191,7 @@ describe('产物工具面接在运行上', () => {
 
     const installed = agent.tools
       .map((tool) => tool.name)
-      .filter((name) => name.startsWith('artifact_'))
+      .filter((name) => name.startsWith('artifact_') || name.startsWith('collab_page_'))
       .sort();
     expect(installed).toEqual([...ARTIFACT_TOOL_NAMES].sort());
   });

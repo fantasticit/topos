@@ -8,6 +8,7 @@ type Store = ReturnType<typeof createCollaborationStore>;
 interface Peer {
   readonly socket: WebSocket;
   readonly userId: string;
+  readonly token: string;
   readonly pageId: string;
   lastCursorAt: number;
   alive: boolean;
@@ -48,17 +49,20 @@ function registerUpgrades(
     let userId: string;
     try {
       userId = store.authenticate(token);
-      store.readPage(userId, match[1]);
+      store.assertPageAccess(userId, match[1]);
     } catch {
       return reject(socket, 403);
     }
     const pageId = match[1];
     sockets.handleUpgrade(request, socket, head, (client) => {
-      const peer: Peer = { socket: client, userId, pageId, lastCursorAt: 0, alive: true };
+      const peer: Peer = { socket: client, userId, token, pageId, lastCursorAt: 0, alive: true };
       const room = rooms.get(pageId) ?? new Set<Peer>();
       room.add(peer);
       rooms.set(pageId, room);
-      send(client, { type: 'ready', members: [...room].map((member) => member.userId) });
+      send(client, {
+        type: 'ready',
+        members: [...new Set([...room].map((member) => member.userId))],
+      });
       broadcast(pageId, { type: 'joined', userId }, peer);
       client.on('pong', () => {
         peer.alive = true;
@@ -66,13 +70,15 @@ function registerUpgrades(
       client.on('close', () => leave(peer));
       client.on('message', (raw) => {
         try {
-          store.readPage(userId, pageId);
+          store.authenticate(token);
+          store.assertPageAccess(userId, pageId);
           const message = JSON.parse(raw.toString()) as Record<string, unknown>;
           if (message.type !== 'cursor') {
             return;
           }
           const nodeId = message.nodeId;
           const offset = message.offset;
+          const endOffset = message.endOffset;
           if (
             typeof nodeId !== 'string' ||
             nodeId.length === 0 ||
@@ -80,7 +86,12 @@ function registerUpgrades(
             typeof offset !== 'number' ||
             !Number.isInteger(offset) ||
             offset < 0 ||
-            offset > 1_000_000
+            offset > 1_000_000 ||
+            (endOffset !== undefined &&
+              (typeof endOffset !== 'number' ||
+                !Number.isInteger(endOffset) ||
+                endOffset < offset ||
+                endOffset > 1_000_000))
           ) {
             return;
           }
@@ -89,7 +100,11 @@ function registerUpgrades(
             return;
           }
           peer.lastCursorAt = now;
-          broadcast(pageId, { type: 'cursor', userId, nodeId, offset }, peer);
+          broadcast(
+            pageId,
+            { type: 'cursor', userId, nodeId, offset, endOffset: endOffset ?? offset },
+            peer,
+          );
         } catch (error) {
           if (error instanceof CollaborationError) {
             client.close(4003, 'access revoked');
@@ -106,9 +121,22 @@ export function attachRealtime(server: Server, store: Store) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 2048 });
   const rooms = new Map<string, Set<Peer>>();
 
+  const validPeer = (peer: Peer): boolean => {
+    try {
+      if (store.authenticate(peer.token) !== peer.userId) {
+        peer.socket.close(4003, 'session ended');
+        return false;
+      }
+      store.assertPageAccess(peer.userId, peer.pageId);
+      return true;
+    } catch {
+      peer.socket.close(4003, 'access revoked');
+      return false;
+    }
+  };
   const broadcast = (pageId: string, value: unknown, except?: Peer): void => {
     for (const peer of rooms.get(pageId) ?? []) {
-      if (peer !== except) {
+      if (peer !== except && validPeer(peer)) {
         send(peer.socket, value);
       }
     }
@@ -122,7 +150,9 @@ export function attachRealtime(server: Server, store: Store) {
     if (room.size === 0) {
       rooms.delete(peer.pageId);
     }
-    broadcast(peer.pageId, { type: 'left', userId: peer.userId });
+    if (![...room].some((member) => member.userId === peer.userId)) {
+      broadcast(peer.pageId, { type: 'left', userId: peer.userId });
+    }
   };
 
   registerUpgrades(server, store, sockets, rooms, broadcast, leave);
@@ -130,6 +160,9 @@ export function attachRealtime(server: Server, store: Store) {
   const heartbeat = setInterval(() => {
     for (const room of rooms.values()) {
       for (const peer of room) {
+        if (!validPeer(peer)) {
+          continue;
+        }
         if (!peer.alive) {
           peer.socket.terminate();
         } else {
@@ -143,14 +176,26 @@ export function attachRealtime(server: Server, store: Store) {
 
   return Object.freeze({
     version: (pageId: string, version: number) => broadcast(pageId, { type: 'version', version }),
+    publication: (pageId: string, version: number) =>
+      broadcast(pageId, { type: 'publication', version }),
     comment: (pageId: string, commentId: string) =>
       broadcast(pageId, { type: 'comment', commentId }),
     table: (pageId: string, tableId: string) =>
       broadcast(pageId, { type: 'tables-updated', tableIds: [tableId] }),
+    membership: (pageId: string) => broadcast(pageId, { type: 'membership' }),
     revoke(pageId: string, userId: string): void {
       for (const peer of rooms.get(pageId) ?? []) {
         if (peer.userId === userId) {
           peer.socket.close(4003, 'access revoked');
+        }
+      }
+    },
+    logout(token: string): void {
+      for (const room of rooms.values()) {
+        for (const peer of room) {
+          if (peer.token === token) {
+            peer.socket.close(4003, 'session ended');
+          }
         }
       }
     },

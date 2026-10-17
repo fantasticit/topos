@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import styles from './collaboration-workspace.module.css';
+import {
+  LoginPane,
+  PageList,
+  messageOf,
+  type Client,
+  type Comment,
+  type Member,
+  type Page,
+} from './CollaborationPanels.js';
+import { PageEditor } from './PageEditor.js';
+
+export function CollaborationWorkspace(props: {
+  readonly client: Client;
+  readonly onBack: () => void;
+  readonly initialPageId?: string;
+  readonly initialArtifact?: { readonly id: string; readonly workspaceId: string | undefined };
+  readonly onCreated?: () => void;
+}) {
+  const { client, initialArtifact, initialPageId, onCreated } = props;
+  const creationStarted = useRef(false);
+  const [connected, setConnected] = useState<boolean | null>(null);
+  const [pages, setPages] = useState<readonly Page[]>([]);
+  const [invitations, setInvitations] = useState<
+    readonly { id: string; pageId: string; role: string }[]
+  >([]);
+  const [page, setPage] = useState<Page | null>(null);
+  const [members, setMembers] = useState<readonly Member[]>([]);
+  const [comments, setComments] = useState<readonly Comment[]>([]);
+  const [publishedVersion, setPublishedVersion] = useState<number | null>(null);
+  const [error, setError] = useState('');
+  const refresh = useCallback(() => {
+    void Promise.all([
+      props.client.callControl('collab.pages'),
+      props.client.callControl('collab.invitations'),
+    ])
+      .then(([list, pending]) => {
+        setPages(list as Page[]);
+        setInvitations(pending as typeof invitations);
+      })
+      .catch((cause: unknown) => setError(messageOf(cause)));
+  }, [props.client]);
+  const open = useCallback(
+    (pageId: string) => {
+      void Promise.all([
+        props.client.callControl('collab.page', { pageId }),
+        props.client.callControl('collab.members', { pageId }),
+        props.client.callControl('collab.comments', { pageId }),
+        props.client.callControl('collab.publications', { pageId }),
+      ])
+        .then(([next, people, discussion, publications]) => {
+          setPage(next as Page);
+          setMembers(people as Member[]);
+          setComments(discussion as Comment[]);
+          setPublishedVersion((publications as Array<{ version: number }>)[0]?.version ?? null);
+        })
+        .catch((cause: unknown) => setError(messageOf(cause)));
+    },
+    [props.client],
+  );
+  useEffect(() => {
+    void props.client
+      .callControl('collab.status')
+      .then((status) => setConnected((status as { connected: boolean }).connected))
+      .catch(() => setConnected(false));
+  }, [props.client]);
+  useEffect(() => {
+    if (connected) {
+      refresh();
+      if (initialPageId !== undefined) {
+        open(initialPageId);
+      }
+    }
+  }, [connected, initialPageId, refresh, open]);
+  useEffect(() => {
+    if (!connected || initialArtifact === undefined || creationStarted.current) {
+      return;
+    }
+    creationStarted.current = true;
+    void client
+      .callControl('collab.create-from-artifact', initialArtifact)
+      .then((created) => {
+        const id = (created as { id: string }).id;
+        onCreated?.();
+        open(id);
+      })
+      .catch((cause: unknown) => {
+        creationStarted.current = false;
+        setError(messageOf(cause));
+      });
+  }, [connected, client, initialArtifact, onCreated, open]);
+  const refreshComments = useCallback(() => {
+    if (page !== null) {
+      void props.client
+        .callControl('collab.comments', { pageId: page.id })
+        .then((value) => setComments(value as Comment[]));
+    }
+  }, [page, props.client]);
+  const refreshMembers = useCallback(() => {
+    if (page !== null) {
+      void props.client
+        .callControl('collab.members', { pageId: page.id })
+        .then((value) => setMembers(value as Member[]))
+        .catch((cause: unknown) => setError(messageOf(cause)));
+    }
+  }, [page, props.client]);
+  if (connected === null) {
+    return <p>正在连接协作服务…</p>;
+  }
+  if (!connected) {
+    return <LoginPane client={props.client} onConnected={() => setConnected(true)} />;
+  }
+  return (
+    <section className={styles.workspace}>
+      {error === '' ? null : <p role="alert">{error}</p>}
+      {page === null ? (
+        <>
+          <button onClick={props.onBack}>返回我的文件</button>
+          <button
+            onClick={() => {
+              void props.client
+                .callControl('collab.disconnect')
+                .then(() => setConnected(false))
+                .catch((cause: unknown) => setError(messageOf(cause)));
+            }}
+          >
+            退出协作账号
+          </button>
+          <PageList
+            pages={pages}
+            invitations={invitations}
+            onOpen={open}
+            onAccept={(id) => {
+              void props.client
+                .callControl('collab.accept', { invitationId: id })
+                .then(refresh)
+                .catch((cause: unknown) => setError(messageOf(cause)));
+            }}
+          />
+        </>
+      ) : (
+        <PageEditor
+          key={page.id}
+          client={props.client}
+          page={page}
+          comments={comments}
+          members={members}
+          publishedVersion={publishedVersion}
+          onPublished={setPublishedVersion}
+          onPage={setPage}
+          onComments={refreshComments}
+          onMembers={refreshMembers}
+          onBack={() => {
+            setPage(null);
+            refresh();
+          }}
+        />
+      )}
+    </section>
+  );
+}

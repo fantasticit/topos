@@ -14,6 +14,7 @@ import { artifactCliCommand, libraryCliCommand } from './node/cli-command.js';
 import { artifactRunContribution } from './run-contribution.js';
 import { LIBRARY_SURFACE_ID } from './surface/surface-id.js';
 import { LIBRARY_CHANGED_TOPIC, libraryChangedTopic } from './library/change-topic.js';
+import { COLLAB_CHANGED_TOPIC, collabChangedTopic } from './node/collab-topic.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -37,6 +38,7 @@ const plugin: ToposPluginModule = Object.freeze({
       Object.freeze({ entry: 'dist/surface-app/index.html' }),
     );
     registrar.register('topic', LIBRARY_CHANGED_TOPIC, libraryChangedTopic);
+    registrar.register('topic', COLLAB_CHANGED_TOPIC, collabChangedTopic);
     registrar.register(
       'interceptor',
       ARTIFACT_RUN_INTERCEPTOR.id,

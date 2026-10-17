@@ -44,6 +44,7 @@ import { createArtifactDraftTool } from './tools/artifact-draft.js';
 import { createArtifactPublishTool } from './tools/artifact-publish.js';
 import { createArtifactReadTool } from './tools/artifact-read.js';
 import { createArtifactSearchTool } from './tools/artifact-search.js';
+import { createCollabPageTools } from './tools/collab-page.js';
 
 import { ARTIFACT_PLUGIN_ID } from './identity.js';
 
@@ -219,7 +220,7 @@ export function draftsDirnameOf(artifacts: ArtifactRuntimeConfig): string {
 }
 
 /**
- * 产物四件套的工具贡献。溯源与**落点**都在装配点填好：工具不认识会话与运行，
+ * 产物四件套与协作页面读写工具的贡献。溯源与**落点**都在装配点填好：工具不认识会话与运行，
  * 也不认识部署的目录约定——让它自己去某处取，等于给它一条绕过上下文的路。
  *
  * **走 `toolExtensions` 而不是 `extraTools`**：`artifact_publish` 要拿这次运行的
@@ -244,6 +245,9 @@ export function artifactToolExtension(): ToolExtension {
       }),
       createArtifactSearchTool({ library }),
       createArtifactReadTool({ library }),
+      ...createCollabPageTools(
+        `${run.session.workspace.process.home}\0${run.session.workspace.userId}`,
+      ),
     ];
   };
 }

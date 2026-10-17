@@ -1,5 +1,5 @@
 /**
- * 产物四件套：起草 / 发布 / 检索 / 取回。
+ * 产物四件套与协作页面读写工具。
  *
  * **刻意不在 core 的默认工具表里**，与 `ask_user` 同一先例：它们各要一份工作区级的
  * 资料库或一个由装配决定的落点，而那要到组合根的工作区层才装配得出来。本表只是让
@@ -14,6 +14,8 @@ export const ARTIFACT_TOOL_NAMES = [
   'artifact_publish',
   'artifact_search',
   'artifact_read',
+  'collab_page_read',
+  'collab_page_edit',
 ] as const;
 
 export type ArtifactToolName = (typeof ARTIFACT_TOOL_NAMES)[number];
@@ -31,3 +33,4 @@ export type { ArtifactSearchToolOptions } from './artifact-search.js';
 export { ARTIFACT_SEARCH_TOOL_NAME, createArtifactSearchTool } from './artifact-search.js';
 export type { ArtifactReadToolOptions } from './artifact-read.js';
 export { ARTIFACT_READ_TOOL_NAME, createArtifactReadTool } from './artifact-read.js';
+export { createCollabPageTools } from './collab-page.js';

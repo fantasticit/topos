@@ -19,7 +19,10 @@ interface VersionRow {
 export function createVersionStore(
   db: DatabaseSync,
   authorize: (userId: string, pageId: string) => void,
-  titleOf: (pageId: string) => string,
+  metadataOf: (pageId: string) => {
+    readonly title: string;
+    readonly source_artifact_id?: string | null;
+  },
 ) {
   return {
     listVersions(userId: string, pageId: string): readonly PageVersion[] {
@@ -46,11 +49,15 @@ export function createVersionStore(
       if (row === undefined) {
         throw new CollaborationError('VERSION_MISSING', '页面版本不存在。');
       }
+      const metadata = metadataOf(pageId);
       return {
         id: pageId,
-        title: titleOf(pageId),
+        title: metadata.title,
         version: row.version,
         files: JSON.parse(row.files) as PageFiles,
+        ...(metadata.source_artifact_id === undefined || metadata.source_artifact_id === null
+          ? {}
+          : { sourceArtifactId: metadata.source_artifact_id }),
       };
     },
   };

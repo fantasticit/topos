@@ -39,11 +39,12 @@
 
 ### 包与组合根
 
-二十个包，但**组合根只有两个**——这个区别比包的数量重要得多：
+包的数量与组合根数量不同：CLI、桌面 sidecar 和独立协作服务各有自己的进程入口；核心运行时的接缝仍只由 CLI 与桌面宿主装配。
 
 - `@topos/core`（`packages/topos-core`）——协议、地基与运行时。**它自己不 `new` 任何接缝实现。**
 - `@topos/cli`（`packages/topos-cli`）——**组合根之一**，命令行宿主，协议的第一个真实消费者。
 - `@topos/host`（`packages/topos-host`）——**组合根之二**，桌面宿主（sidecar 进程）。
+- `@topos/collab-server`（`packages/topos-collab-server`）——独立协作服务，持有账号、邀请、页面版本、评论与数据表；不装配 agent 的核心接缝。
 - `@topos/app`（`packages/topos-app`）——桌面界面（React，跑在 webview 里）。
 - `topos-desktop`（`packages/topos-desktop`）——Tauri 薄壳，领域 API 一律走 sidecar。
 - `@topos/doctor`（`packages/topos-doctor`）——**不是宿主**，是自己不具体化任何接缝的共享库（`ProcessContext` 由调用方传入）。切成 `.` 与 `./node` 两个入口，好让 webview 里的 app 也引得动纯函数那一半。
@@ -56,7 +57,7 @@
 槽标识从自己的 manifest 读取，不 import Wiki；Wiki 缺席或停用时图像理解仍可独立运行。这类关系也
 不得抄进 `requires`，否则会把可降级能力误写成硬运行依赖。
 
-**两个组合根装的东西本来就不一样**（例如命令行没有上下文管理、团队管理面与工作项执行体，桌面端没有预览提供方）。这不是缺陷，是宿主自己的装配决定。
+**CLI 与桌面宿主装的东西本来就不一样**（例如命令行没有上下文管理、团队管理面与工作项执行体，桌面端没有预览提供方）。协作服务另行部署。
 
 ### 骨架概念（改任何东西之前先弄懂这几条）
 

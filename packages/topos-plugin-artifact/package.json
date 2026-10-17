@@ -75,6 +75,32 @@
             "version": 1,
             "tone": "green"
           }
+        },
+        {
+          "id": "collab_page_read",
+          "title": "读取协作页面",
+          "icon": {
+            "kind": "symbol",
+            "name": "file-search"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
+        },
+        {
+          "id": "collab_page_edit",
+          "title": "编辑协作页面",
+          "icon": {
+            "kind": "symbol",
+            "name": "file-pen-line"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "amber"
+          }
         }
       ],
       "prompts": [
@@ -95,7 +121,38 @@
         "library.file-explain",
         "library.publish-file",
         "library.restore-versions",
-        "library.fetch-reference"
+        "library.fetch-reference",
+        "collab.login",
+        "collab.status",
+        "collab.disconnect",
+        "collab.watch",
+        "collab.unwatch",
+        "collab.cursor",
+        "collab.pages",
+        "collab.create-from-artifact",
+        "collab.page",
+        "collab.commit",
+        "collab.members",
+        "collab.member-role",
+        "collab.member-revoke",
+        "collab.invite",
+        "collab.comments",
+        "collab.comment",
+        "collab.resolve-comment",
+        "collab.versions",
+        "collab.publications",
+        "collab.published",
+        "collab.publish",
+        "collab.invitations",
+        "collab.accept",
+        "collab.table.list",
+        "collab.table.create",
+        "collab.table.schema",
+        "collab.table.query",
+        "collab.table.get",
+        "collab.table.add",
+        "collab.table.update",
+        "collab.table.delete"
       ],
       "peerOnlyControls": [
         "library.publish-file",
@@ -103,7 +160,8 @@
         "library.fetch-reference"
       ],
       "topics": [
-        "artifact.library.changed"
+        "artifact.library.changed",
+        "artifact.collab.changed"
       ],
       "cliCommands": [
         {

@@ -17,6 +17,7 @@ import type { LibraryTask } from './library/model/library-hierarchy.js';
 import type { LibraryRow } from './library/model/library-row.js';
 import { LibraryPane } from './library/ui/AppLibrary.js';
 import { LIBRARY_CHANGED_TOPIC } from './surface-id.js';
+import { CollaborationWorkspace } from './collaboration/CollaborationWorkspace.js';
 
 /** 「我的文件」隔离界面只用到界面桥的这几样。 */
 export type LibrarySurfaceClient = LibrarySurfaceCalls &
@@ -104,6 +105,14 @@ export function LibrarySurfaceApp(props: {
   readonly scheme: LibrarySurfaceScheme;
   readonly typeSize?: number | undefined;
 }) {
+  const [view, setView] = useState<'library' | 'collaboration'>('library');
+  const [pendingArtifact, setPendingArtifact] = useState<
+    | {
+        readonly id: string;
+        readonly workspaceId: string | undefined;
+      }
+    | undefined
+  >();
   const service = useMemo(() => createLibraryService(props.client), [props.client]);
   const { page, onKindChange } = useLibraryPage(props.client, service);
   const [listing, setListing] = useState<Listing>({ currentWorkspaceId: '', workspaces: [] });
@@ -139,18 +148,42 @@ export function LibrarySurfaceApp(props: {
   return (
     <ConfigProvider locale={zhCN} theme={theme} button={BUTTON_CONFIG}>
       <AppStatics>
-        <LibraryPane
-          items={page.rows}
-          omitted={page.omitted}
-          workspaces={listing.workspaces}
-          sessions={tasks}
-          onRetrieve={service.retrieve}
-          onExplain={service.explain}
-          onReveal={service.reveal}
-          onDelete={service.remove}
-          onKindChange={onKindChange}
-          onAddToTask={onAddToTask}
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 12 }}>
+          {view === 'library' ? (
+            <nav aria-label="我的文件视图">
+              <button type="button" onClick={() => setView('collaboration')}>
+                协作页面
+              </button>
+            </nav>
+          ) : null}
+          <div style={{ flex: 1, minHeight: 0 }}>
+            {view === 'collaboration' ? (
+              <CollaborationWorkspace
+                client={props.client}
+                onBack={() => setView('library')}
+                {...(pendingArtifact === undefined ? {} : { initialArtifact: pendingArtifact })}
+                onCreated={() => setPendingArtifact(undefined)}
+              />
+            ) : (
+              <LibraryPane
+                items={page.rows}
+                omitted={page.omitted}
+                workspaces={listing.workspaces}
+                sessions={tasks}
+                onRetrieve={service.retrieve}
+                onExplain={service.explain}
+                onReveal={service.reveal}
+                onDelete={service.remove}
+                onKindChange={onKindChange}
+                onAddToTask={onAddToTask}
+                onCreatePage={async (id, workspaceId) => {
+                  setPendingArtifact({ id, workspaceId });
+                  setView('collaboration');
+                }}
+              />
+            )}
+          </div>
+        </div>
       </AppStatics>
     </ConfigProvider>
   );

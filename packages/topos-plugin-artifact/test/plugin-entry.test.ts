@@ -2,6 +2,7 @@ import type { PluginRegistrar, PluginRunContribution } from '@topos/plugin-node-
 import { describe, expect, it, vi } from 'vitest';
 import plugin from '@/plugin.js';
 import { ARTIFACT_CONFIG_KEY, ARTIFACT_PROMPT_FLAG } from '@/runtime.js';
+import { COLLAB_CONTROL_METHODS } from '@/node/collab-control.js';
 
 describe('产物插件入口', () => {
   it('显式注册工具、提示词、命令、「我的文件」界面与收录拦截器', async () => {
@@ -12,6 +13,8 @@ describe('产物插件入口', () => {
       ['tool', 'artifact_publish'],
       ['tool', 'artifact_search'],
       ['tool', 'artifact_read'],
+      ['tool', 'collab_page_read'],
+      ['tool', 'collab_page_edit'],
       ['prompt', 'artifacts'],
       ['control', 'library.search'],
       ['control', 'library.search-all'],
@@ -26,10 +29,12 @@ describe('产物插件入口', () => {
       ['control', 'library.publish-file'],
       ['control', 'library.restore-versions'],
       ['control', 'library.fetch-reference'],
+      ...COLLAB_CONTROL_METHODS.map((method) => ['control', method]),
       ['cli-command', 'artifact'],
       ['cli-command', 'library'],
       ['surface', 'library'],
       ['topic', 'artifact.library.changed'],
+      ['topic', 'artifact.collab.changed'],
       ['interceptor', 'output-collector'],
       ['run', 'artifact-runtime'],
     ]);

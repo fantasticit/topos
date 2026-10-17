@@ -99,6 +99,58 @@ it('登录账号只能列出自己的页面与有权页面的成员', async () =
   expect(other.id).not.toBe(owner.id);
 });
 
+it('退出账号立即撤销会话令牌', async () => {
+  const store = createCollaborationStore(':memory:');
+  store.createAccount('owner@localhost', 'long-secret-owner');
+  const server = await startCollaborationServer(store, { port: 0 });
+  closers.push(async () => {
+    await server.close();
+    store.close();
+  });
+  const token = store.login('owner@localhost', 'long-secret-owner');
+  const headers = { Authorization: `Bearer ${token}` };
+  expect((await fetch(`${server.url}/v1/logout`, { method: 'POST', headers })).status).toBe(204);
+  expect((await fetch(`${server.url}/v1/pages`, { headers })).status).toBe(401);
+});
+
+it('已发布页面只向受邀成员返回冻结版本，未发布时给出专门错误码', async () => {
+  const store = createCollaborationStore(':memory:');
+  const owner = store.createAccount('owner@localhost', 'long-secret-owner');
+  const reader = store.createAccount('reader@localhost', 'long-secret-reader');
+  const page = store.createPage(owner.id, '方案', { 'index.html': 'v1' });
+  store.invite(owner.id, page.id, reader.id, 'reader');
+  const server = await startCollaborationServer(store, { port: 0 });
+  closers.push(async () => {
+    await server.close();
+    store.close();
+  });
+  const ownerHeaders = {
+    Authorization: `Bearer ${store.login('owner@localhost', 'long-secret-owner')}`,
+  };
+  const readerHeaders = {
+    Authorization: `Bearer ${store.login('reader@localhost', 'long-secret-reader')}`,
+  };
+  const before = await fetch(`${server.url}/v1/pages/${page.id}/published`, {
+    headers: readerHeaders,
+  });
+  expect(before.status).toBe(404);
+  expect((await before.json()) as unknown).toMatchObject({ code: 'PAGE_NOT_PUBLISHED' });
+  const published = await fetch(`${server.url}/v1/pages/${page.id}/publish`, {
+    method: 'POST',
+    headers: { ...ownerHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ baseVersion: 1 }),
+  });
+  expect(published.status).toBe(200);
+  store.commitPage(owner.id, page.id, 1, 'new-draft', { 'index.html': 'v2' });
+  const frozen = await fetch(`${server.url}/v1/pages/${page.id}/published`, {
+    headers: readerHeaders,
+  });
+  expect((await frozen.json()) as unknown).toMatchObject({
+    version: 1,
+    files: { 'index.html': 'v1' },
+  });
+});
+
 it('邀请通过账号邮箱接受后才授予页面权限', async () => {
   const store = createCollaborationStore(':memory:');
   const owner = store.createAccount('owner@localhost', 'long-secret-owner');
@@ -129,4 +181,31 @@ it('邀请通过账号邮箱接受后才授予页面权限', async () => {
   });
   expect(accept.status).toBe(204);
   expect(store.readPage(invited.id, page.id).id).toBe(page.id);
+});
+
+it('页面绑定的数据表和单条记录可由受邀只读账号访问', async () => {
+  const store = createCollaborationStore(':memory:');
+  const owner = store.createAccount('owner@localhost', 'long-secret-owner');
+  const reader = store.createAccount('reader@localhost', 'long-secret-reader');
+  const page = store.createPage(owner.id, '方案', { 'index.html': 'v1' });
+  store.invite(owner.id, page.id, reader.id, 'reader');
+  const table = store.createTable(owner.id, page.id, '事项', { title: 'text' });
+  const record = store.addRecord(owner.id, page.id, table.id, { title: { text: '任务' } });
+  const server = await startCollaborationServer(store, { port: 0 });
+  closers.push(async () => {
+    await server.close();
+    store.close();
+  });
+  const token = store.login('reader@localhost', 'long-secret-reader');
+  const options = { headers: { Authorization: `Bearer ${token}` } };
+  const tables = await fetch(`${server.url}/v1/pages/${page.id}/tables`, options);
+  expect(await tables.json()).toMatchObject([{ id: table.id }]);
+  const one = await fetch(
+    `${server.url}/v1/pages/${page.id}/tables/${table.id}/records/${record.id}`,
+    options,
+  );
+  expect(await one.json()).toMatchObject({
+    id: record.id,
+    properties: { title: { text: '任务' } },
+  });
 });

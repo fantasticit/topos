@@ -71,7 +71,7 @@ export function createInvitationStore(
       }));
     },
 
-    acceptInvitation(userId: string, invitationId: string): void {
+    acceptInvitation(userId: string, invitationId: string): string {
       const email = account(userId).email;
       db.exec('BEGIN IMMEDIATE');
       try {
@@ -86,6 +86,7 @@ export function createInvitationStore(
         ).run(row.page_id, userId, row.role, 'owner');
         db.prepare('DELETE FROM invitations WHERE id = ?').run(invitationId);
         db.exec('COMMIT');
+        return row.page_id;
       } catch (error) {
         db.exec('ROLLBACK');
         throw error;

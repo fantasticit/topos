@@ -1,4 +1,4 @@
-import { Typography } from 'antd';
+import { Button, Typography } from 'antd';
 import { X } from '@phosphor-icons/react';
 
 import { type LibraryRow } from '../model/library-row.js';
@@ -95,12 +95,24 @@ export function PreviewOverlay(props: {
    * （「我的文件」是跨工作区的一页），而宿主按这一格取工作区。
    */
   onReveal?: ((id: string, workspaceId: string | undefined) => Promise<void>) | undefined;
+  onCreatePage?: ((id: string, workspaceId: string | undefined) => Promise<void>) | undefined;
   onClose: () => void;
 }) {
   const { metadata, onReveal, item } = props;
   return (
     <FilePreviewPane
       item={item}
+      extraAction={
+        props.onCreatePage !== undefined &&
+        (item.mediaType.startsWith('text/html') || /\.html?$/iu.test(item.name)) ? (
+          <Button
+            size="small"
+            onClick={() => void props.onCreatePage?.(item.id, metadata?.workspaceId)}
+          >
+            创建协作页面
+          </Button>
+        ) : undefined
+      }
       metadata={
         metadata === undefined
           ? undefined

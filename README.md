@@ -90,9 +90,25 @@ topos artifact list|show|get
 
 ## 架构
 
-### 十八个包，**两个组合根**
+### 协作服务部署
 
-包的数量不重要，**组合根只有两个**这件事很重要——那是唯一允许把接缝变成具体实现的地方。
+HTML 页面协作需要一个持续运行的 Topos 服务。服务要求 Node.js ≥ 24，默认只监听本机回环地址；远端访问须由现有 TLS 反向代理转发 HTTP 与 WebSocket。代理应限制请求体和登录尝试频率，并确保只有授权管理员能访问数据库文件。不要将服务的明文 HTTP 端口直接暴露到公网。
+
+```bash
+pnpm --filter @topos/collab-server build
+python3 -c 'import getpass,sys;sys.stdout.write(getpass.getpass())' | node packages/topos-collab-server/dist/cli.js user create admin@localhost --database /var/lib/topos/collab.sqlite
+node packages/topos-collab-server/dist/cli.js serve --database /var/lib/topos/collab.sqlite --host 127.0.0.1 --port 8787
+```
+
+管理员用同一条 `user create` 命令建立其他受邀账号，并通过安全渠道分发账号口令。桌面端在「我的文件 → 协作页面」输入 TLS 服务地址、账号及口令。登录后从 HTML 产物创建页面，所有者以邮箱邀请编辑者或只读者；受邀者接受邀请后才能访问。页面链接本身不授予权限。服务数据存在指定 SQLite 文件；备份时先停止服务，再复制数据库文件。生产环境的 TLS 域名、证书和服务进程管理由部署者提供。
+
+当前桌面会话的协作令牌保存在 sidecar 内存中；sidecar 重启后需要重新登录。HTML iframe 不持有令牌，只能通过受控代理访问所属页面的数据表。
+
+页面编辑器维护 `index.html`；Agent 的 `collab_page_read` / `collab_page_edit` 可基于版本新增或修改同页文本文件。预览从当前版本加载相对引用的 JS、CSS 与 SVG；二进制资源需在 HTML 中内嵌为数据 URL。
+
+### 组合根与协作服务
+
+核心运行时的接缝由命令行与桌面宿主装配。协作服务是独立的第三个进程，负责跨设备账号、页面版本、评论与数据表的权威存储。
 
 ```mermaid
 graph TD
@@ -102,6 +118,7 @@ graph TD
   end
 
   CORE["@topos/core<br/>协议 · 地基 · 运行时<br/><b>自己不 new 任何接缝实现</b>"]
+  COLLAB["@topos/collab-server<br/>跨设备协作服务（独立进程）"]
 
   subgraph blocks["十一个能力块（同进程 · 同信任级）"]
     WORK["plugin-work<br/><i>另外几块的地基</i>"]
@@ -132,6 +149,7 @@ graph TD
   APP --> DOCTOR
   DESK -.sidecar.-> HOST
   APP -.webview.-> DESK
+  ART -.经 sidecar 访问.-> COLLAB
 
   SUB --> WORK
   TEAM --> WORK
@@ -152,7 +170,7 @@ graph TD
 装着的那些：后两条都只是为了一个常量与一条禁令，关掉子代理不会让团队或流程消失。
 照抄 `package.json` 会得到一张**比事实更严**的图，而它的后果同样不响。
 
-**两个组合根装的东西本来就不一样**——命令行没有上下文管理面与团队管理界面，桌面端没有预览提供方。这不是缺陷，是宿主自己的装配决定。
+**命令行与桌面宿主装配的能力本来就不一样**——命令行没有上下文管理面与团队管理界面，桌面端没有预览提供方。协作服务单独运行，不装配 agent 工具。
 
 ### 四层作用域
 

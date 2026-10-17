@@ -1,0 +1,270 @@
+.workspace {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  gap: 16px;
+  color: hsl(var(--foreground));
+}
+
+.workspace button,
+.workspace input,
+.workspace select,
+.workspace textarea {
+  font: inherit;
+}
+
+.workspace button {
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: var(--surface-content);
+  color: hsl(var(--foreground));
+  cursor: pointer;
+  padding: 7px 12px;
+}
+
+.workspace button:hover,
+.workspace button:focus-visible {
+  border-color: hsl(var(--primary));
+}
+
+.workspace button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.workspace input,
+.workspace select,
+.workspace textarea {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid hsl(var(--border));
+  border-radius: 7px;
+  background: var(--surface-content);
+  color: hsl(var(--foreground));
+  padding: 8px 10px;
+}
+
+.workspace label {
+  display: grid;
+  gap: 6px;
+}
+
+.login {
+  display: grid;
+  width: min(100%, 420px);
+  gap: 16px;
+  margin: 48px auto;
+}
+
+.login h2,
+.list h2,
+.side h2,
+.editor h2 {
+  margin: 0;
+}
+
+.login p,
+.side p {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.66);
+}
+
+.list {
+  display: grid;
+  gap: 12px;
+  max-width: 960px;
+}
+
+.list > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+}
+
+.list small,
+.editorHead span {
+  color: hsl(var(--foreground) / 0.6);
+}
+
+.editor {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.editorHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.editorHead > div {
+  min-width: 160px;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+
+.editorBody {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+}
+
+.canvas {
+  display: grid;
+  min-height: 0;
+  grid-template-rows: minmax(240px, 1fr);
+  gap: 12px;
+}
+
+.canvas iframe {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  color-scheme: light;
+  background: Canvas;
+}
+
+.canvas iframe[hidden] {
+  display: none;
+}
+
+.canvas label {
+  min-height: 0;
+  grid-template-rows: auto 1fr;
+}
+
+.canvas textarea {
+  min-height: 0;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.side {
+  box-sizing: border-box;
+  width: min(330px, 100vw);
+  border-left: 1px solid hsl(var(--border));
+  padding: 8px 0 8px 16px;
+  overflow: auto;
+}
+
+.sideHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.side form {
+  display: grid;
+  gap: 12px;
+}
+
+.side ul {
+  padding-left: 20px;
+}
+
+.side .commentList {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.commentItem {
+  padding: 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 9px;
+  background: var(--surface-content);
+}
+
+.commentItem small {
+  color: hsl(var(--foreground) / 0.65);
+}
+
+.commentItem p {
+  margin: 8px 0;
+}
+
+.status,
+.conflict {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: var(--surface-content);
+}
+
+.conflict {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.conflict p {
+  margin: 0;
+  flex: 1;
+}
+
+.conflictVersions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.conflictVersions label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.conflictVersions textarea {
+  min-height: 140px;
+  width: 100%;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.presenceList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 8px 12px;
+  list-style: none;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: var(--surface-content);
+}
+
+@media (max-width: 700px) {
+  .conflictVersions {
+    grid-template-columns: 1fr;
+  }
+  .editorBody:has(.side) {
+    display: block;
+  }
+
+  .editorBody:has(.side) .canvas {
+    display: none;
+  }
+
+  .side {
+    width: 100%;
+    height: 100%;
+    border-left: 0;
+    padding: 0;
+  }
+}

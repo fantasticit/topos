@@ -29,6 +29,7 @@ import {
 } from './library-file-source.js';
 import { revealArtifact } from './library-reveal.js';
 import { thumbnailArtifact } from './library-thumbnail.js';
+import { COLLAB_CONTROL_METHODS, handleArtifactCollabControl } from './collab-control.js';
 
 export const ARTIFACT_CONTROL_METHODS = [
   'library.search',
@@ -42,6 +43,7 @@ export const ARTIFACT_CONTROL_METHODS = [
   FILE_SOURCE_LIST_METHOD,
   FILE_SOURCE_EXPLAIN_METHOD,
   ...ARTIFACT_FILE_CONTROL_METHODS,
+  ...COLLAB_CONTROL_METHODS,
 ] as const;
 
 async function attachArtifact(
@@ -136,6 +138,9 @@ export async function handleArtifactControl(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if (COLLAB_CONTROL_METHODS.includes(method)) {
+    return handleArtifactCollabControl(context, method, params);
+  }
   if (method === 'library.search-all') {
     return searchAllLibraries(context, artifactQueryOf(params));
   }

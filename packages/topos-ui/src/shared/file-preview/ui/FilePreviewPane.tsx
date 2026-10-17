@@ -1,6 +1,6 @@
 import { Button } from 'antd';
 import { DownloadSimple, FolderOpen, X } from '@phosphor-icons/react';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 
 import { humanBytes } from '../../lib/human-bytes.js';
 import { previewModeOf, type RetrievedPayload } from '../model/index.js';
@@ -36,6 +36,7 @@ export function FilePreviewPane(props: {
   item: RetrievedPayload & { id: string; name: string };
   metadata?: FilePreviewMeta | undefined;
   onReveal?: (() => void) | undefined;
+  extraAction?: ReactNode | undefined;
   onClose: () => void;
 }) {
   const mode = useMemo(
@@ -71,6 +72,7 @@ export function FilePreviewPane(props: {
           </span>
         </div>
         <div className={styles.previewActions}>
+          {props.extraAction}
           {props.metadata === undefined || props.metadata.mediaType === props.item.mediaType ? (
             <Button
               type="text"

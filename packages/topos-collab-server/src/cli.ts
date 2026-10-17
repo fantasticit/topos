@@ -21,6 +21,7 @@ async function passwordFromStdin(): Promise<string> {
 }
 
 async function main(args: readonly string[]): Promise<void> {
+  process.umask(0o077);
   const database = option(args, '--database');
   if (database === undefined) {
     throw new Error('请指定 --database 数据库文件路径。');
@@ -46,6 +47,9 @@ async function main(args: readonly string[]): Promise<void> {
     throw new Error('端口无效。');
   }
   const host = option(args, '--host') ?? '127.0.0.1';
+  if (!['127.0.0.1', 'localhost', '::1'].includes(host)) {
+    throw new Error('服务只允许监听本机回环地址；远端访问请配置 TLS 反向代理。');
+  }
   const server = await startCollaborationServer(store, { host, port });
   process.stdout.write(`协作服务正在监听 ${server.url}\n`);
   const stop = (): void => {

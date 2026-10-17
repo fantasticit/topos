@@ -89,6 +89,9 @@ function statusOf(error: CollaborationError): number {
   if (error.code.endsWith('MISSING')) {
     return 404;
   }
+  if (error.code === 'PAGE_NOT_PUBLISHED') {
+    return 404;
+  }
   if (error.code === 'REQUEST_TOO_LARGE' || error.code === 'PAGE_TOO_LARGE') {
     return 413;
   }
@@ -137,6 +140,30 @@ async function routePageContent(context: RouteContext): Promise<boolean> {
   return false;
 }
 
+async function routePublications(context: RouteContext): Promise<boolean> {
+  const { method, path, request, response, userId, pageId, store, live } = context;
+  if (method === 'GET' && path[3] === 'publications' && path.length === 4) {
+    send(response, 200, store.listPublications(userId, pageId));
+    return true;
+  }
+  if (method === 'GET' && path[3] === 'published' && path.length === 4) {
+    send(response, 200, store.readPublishedPage(userId, pageId));
+    return true;
+  }
+  if (method === 'POST' && path[3] === 'publish' && path.length === 4) {
+    const body = await bodyOf(request);
+    const publication = store.publishPage(
+      userId,
+      pageId,
+      numberOf(body.baseVersion, 'baseVersion'),
+    );
+    live.publication(pageId, publication.version);
+    send(response, 200, publication);
+    return true;
+  }
+  return false;
+}
+
 async function routeMembers(context: RouteContext): Promise<boolean> {
   const { method, path, request, response, userId, pageId, store, live } = context;
   if (method === 'GET' && path[3] === 'members' && path.length === 4) {
@@ -150,12 +177,14 @@ async function routeMembers(context: RouteContext): Promise<boolean> {
       throw new CollaborationError('INVALID_ROLE', '邀请权限无效。');
     }
     store.invite(userId, pageId, stringOf(body.userId, 'userId'), invitedRole);
+    live.membership(pageId);
     send(response, 204, {});
     return true;
   }
   if (method === 'DELETE' && path[3] === 'members' && path[4] !== undefined) {
     store.revoke(userId, pageId, path[4]);
     live.revoke(pageId, path[4]);
+    live.membership(pageId);
     send(response, 204, {});
     return true;
   }
@@ -201,14 +230,89 @@ async function routeComments(context: RouteContext): Promise<boolean> {
     path[5] === 'resolve'
   ) {
     store.resolveComment(userId, pageId, path[4]);
+    live.comment(pageId, path[4]);
     send(response, 204, {});
     return true;
   }
   return false;
 }
 
-async function routeTables(context: RouteContext): Promise<boolean> {
+async function routeRecord(
+  context: RouteContext,
+  tableId: string,
+  recordId: string,
+): Promise<boolean> {
+  const { method, request, response, userId, pageId, store, live, url } = context;
+  if (method === 'GET') {
+    send(response, 200, store.getRecord(userId, pageId, tableId, recordId));
+    return true;
+  }
+  if (method === 'PATCH') {
+    const body = await bodyOf(request);
+    const record = store.updateRecord(
+      userId,
+      pageId,
+      tableId,
+      recordId,
+      numberOf(body.baseVersion, 'baseVersion'),
+      objectOf(body.properties, 'properties') as Properties,
+    );
+    live.table(pageId, tableId);
+    send(response, 200, record);
+    return true;
+  }
+  if (method === 'DELETE') {
+    store.deleteRecord(
+      userId,
+      pageId,
+      tableId,
+      recordId,
+      numberOf(Number(url.searchParams.get('baseVersion')), 'baseVersion'),
+    );
+    live.table(pageId, tableId);
+    send(response, 204, {});
+    return true;
+  }
+  return false;
+}
+
+async function routeTableRecords(context: RouteContext, tableId: string): Promise<boolean> {
   const { method, path, request, response, userId, pageId, store, live, url } = context;
+  if (method === 'GET' && path[5] === 'records' && path.length === 6) {
+    const limit = url.searchParams.has('pageSize')
+      ? numberOf(Number(url.searchParams.get('pageSize')), 'pageSize')
+      : 50;
+    send(
+      response,
+      200,
+      store.queryRecords(userId, pageId, tableId, limit, url.searchParams.get('startCursor') ?? ''),
+    );
+    return true;
+  }
+  if (method === 'POST' && path[5] === 'records' && path.length === 6) {
+    const body = await bodyOf(request);
+    const record = store.addRecord(
+      userId,
+      pageId,
+      tableId,
+      objectOf(body.properties, 'properties') as Properties,
+    );
+    live.table(pageId, tableId);
+    send(response, 201, record);
+    return true;
+  }
+  if (path[5] === 'records' && path[6] !== undefined && path.length === 7) {
+    return routeRecord(context, tableId, path[6]);
+  }
+  return false;
+}
+
+async function routeTables(context: RouteContext): Promise<boolean> {
+  const { method, path, request, response, userId, pageId, store } = context;
+  if (method === 'GET' && path[3] === 'tables' && path.length === 4) {
+    send(response, 200, store.listTables(userId, pageId));
+    return true;
+  }
   if (method === 'POST' && path[3] === 'tables' && path.length === 4) {
     const body = await bodyOf(request);
     send(
@@ -225,73 +329,18 @@ async function routeTables(context: RouteContext): Promise<boolean> {
   }
   if (path[3] === 'tables' && path[4] !== undefined) {
     const tableId = path[4];
-    if (method === 'GET' && path[5] === 'schema') {
+    if (method === 'GET' && path[5] === 'schema' && path.length === 6) {
       send(response, 200, store.getSchema(userId, pageId, tableId));
       return true;
     }
-    if (method === 'GET' && path[5] === 'records') {
-      const limit = url.searchParams.has('pageSize')
-        ? numberOf(Number(url.searchParams.get('pageSize')), 'pageSize')
-        : 50;
-      send(
-        response,
-        200,
-        store.queryRecords(
-          userId,
-          pageId,
-          tableId,
-          limit,
-          url.searchParams.get('startCursor') ?? '',
-        ),
-      );
-      return true;
-    }
-    if (method === 'POST' && path[5] === 'records' && path.length === 6) {
-      const body = await bodyOf(request);
-      const record = store.addRecord(
-        userId,
-        pageId,
-        tableId,
-        objectOf(body.properties, 'properties') as Properties,
-      );
-      live.table(pageId, tableId);
-      send(response, 201, record);
-      return true;
-    }
-    if (path[5] === 'records' && path[6] !== undefined) {
-      if (method === 'PATCH') {
-        const body = await bodyOf(request);
-        const record = store.updateRecord(
-          userId,
-          pageId,
-          tableId,
-          path[6],
-          numberOf(body.baseVersion, 'baseVersion'),
-          objectOf(body.properties, 'properties') as Properties,
-        );
-        live.table(pageId, tableId);
-        send(response, 200, record);
-        return true;
-      }
-      if (method === 'DELETE') {
-        store.deleteRecord(
-          userId,
-          pageId,
-          tableId,
-          path[6],
-          numberOf(Number(url.searchParams.get('baseVersion')), 'baseVersion'),
-        );
-        live.table(pageId, tableId);
-        send(response, 204, {});
-        return true;
-      }
-    }
+    return routeTableRecords(context, tableId);
   }
   return false;
 }
 
 async function routeCollections(
   store: Store,
+  live: ReturnType<typeof attachRealtime>,
   request: IncomingMessage,
   response: ServerResponse,
   userId: string,
@@ -310,7 +359,8 @@ async function routeCollections(
     path[3] === 'accept' &&
     path.length === 4
   ) {
-    store.acceptInvitation(userId, stringOf(path[2], 'invitationId'));
+    const pageId = store.acceptInvitation(userId, stringOf(path[2], 'invitationId'));
+    live.membership(pageId);
     send(response, 204, {});
     return true;
   }
@@ -327,6 +377,9 @@ async function routeCollections(
         userId,
         stringOf(body.title, 'title'),
         objectOf(body.files, 'files') as Record<string, string>,
+        body.sourceArtifactId === undefined
+          ? undefined
+          : stringOf(body.sourceArtifactId, 'sourceArtifactId'),
       ),
     );
     return true;
@@ -351,7 +404,14 @@ async function route(
     return;
   }
   const userId = userOf(store, request);
-  if (await routeCollections(store, request, response, userId, method, url, path)) {
+  if (method === 'POST' && url.pathname === '/v1/logout') {
+    const token = (request.headers.authorization as string).slice(7);
+    store.logout(token);
+    live.logout(token);
+    send(response, 204, {});
+    return;
+  }
+  if (await routeCollections(store, live, request, response, userId, method, url, path)) {
     return;
   }
   if (path[0] !== 'v1' || path[1] !== 'pages' || path[2] === undefined) {
@@ -371,6 +431,9 @@ async function route(
     method,
   };
   if (await routePageContent(context)) {
+    return;
+  }
+  if (await routePublications(context)) {
     return;
   }
   if (await routeMembers(context)) {

@@ -5,6 +5,9 @@ import { CollaborationError } from './errors.js';
 import { createInvitationStore } from './invitation-store.js';
 import { createTableStore } from './table-store.js';
 import { createVersionStore } from './version-store.js';
+import { createPublicationStore } from './publication-store.js';
+import { assertFileName, assertFiles } from './page-files.js';
+import { anchorHtml, hasHtmlAnchor } from './html-anchors.js';
 
 // Vite 5 的内建模块表尚不含 Node 24 的 sqlite；运行时由 Node 自己解析。
 const { DatabaseSync } = createRequire(import.meta.url)(
@@ -25,6 +28,19 @@ export interface Page {
   readonly title: string;
   readonly version: number;
   readonly files: PageFiles;
+  readonly sourceArtifactId?: string;
+}
+
+export interface PageView extends Page {
+  readonly role: PageRole;
+}
+
+export interface PageSummary {
+  readonly id: string;
+  readonly title: string;
+  readonly version: number;
+  readonly role: PageRole;
+  readonly sourceArtifactId?: string;
 }
 
 export interface PageMember {
@@ -57,6 +73,7 @@ interface PageRow {
   title: string;
   version: number;
   files: string;
+  source_artifact_id?: string | null;
 }
 
 interface CommentRow {
@@ -92,44 +109,15 @@ function tokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-function assertFileName(name: string): void {
-  const parts = name.split('/');
-  if (
-    name.length === 0 ||
-    name.length > 240 ||
-    name.startsWith('/') ||
-    name.includes('\\') ||
-    name.includes('\0') ||
-    parts.some((part) => part === '' || part === '.' || part === '..')
-  ) {
-    fail('INVALID_FILE', '页面文件名无效。');
-  }
-}
-
-function assertFiles(files: PageFiles): void {
-  const entries = Object.entries(files);
-  if (entries.length === 0 || entries.length > 100 || typeof files['index.html'] !== 'string') {
-    fail('INVALID_FILES', '页面必须包含 index.html，且最多包含 100 个文件。');
-  }
-  let bytes = 0;
-  for (const [name, content] of entries) {
-    assertFileName(name);
-    if (typeof content !== 'string') {
-      fail('INVALID_FILE', '页面文件内容必须是文本。');
-    }
-    bytes += Buffer.byteLength(content);
-  }
-  if (bytes > 10 * 1024 * 1024) {
-    fail('PAGE_TOO_LARGE', '页面文件总大小超过 10 MB。');
-  }
-}
-
 function asPage(row: PageRow): Page {
   return {
     id: row.id,
     title: row.title,
     version: row.version,
     files: JSON.parse(row.files) as PageFiles,
+    ...(row.source_artifact_id === undefined || row.source_artifact_id === null
+      ? {}
+      : { sourceArtifactId: row.source_artifact_id }),
   };
 }
 
@@ -155,7 +143,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE TABLE IF NOT EXISTS pages (
   id TEXT PRIMARY KEY, title TEXT NOT NULL, owner_id TEXT NOT NULL REFERENCES accounts(id),
-  version INTEGER NOT NULL, files TEXT NOT NULL
+  version INTEGER NOT NULL, files TEXT NOT NULL, source_artifact_id TEXT
 );
 CREATE TABLE IF NOT EXISTS page_versions (
   page_id TEXT NOT NULL REFERENCES pages(id), version INTEGER NOT NULL, author_id TEXT NOT NULL,
@@ -246,18 +234,30 @@ function createIdentityMethods(db: SqliteDatabase) {
 function createPageMethods(db: SqliteDatabase, context: StoreContext) {
   const { account, role, owned, pageRow, transaction } = context;
   return {
-    createPage(userId: string, titleValue: string, files: PageFiles): Page {
+    createPage(
+      userId: string,
+      titleValue: string,
+      files: PageFiles,
+      sourceArtifactId?: string,
+    ): Page {
       account(userId);
       const title = titleValue.trim();
       if (title.length === 0 || title.length > 200) {
         fail('INVALID_TITLE', '页面标题须为 1 至 200 个字符。');
       }
-      assertFiles(files);
+      const anchoredFiles = { ...files, 'index.html': anchorHtml(files['index.html'] ?? '') };
+      assertFiles(anchoredFiles);
+      if (
+        sourceArtifactId !== undefined &&
+        (sourceArtifactId.length === 0 || sourceArtifactId.length > 200)
+      ) {
+        fail('INVALID_SOURCE', '来源文件标识无效。');
+      }
       const id = randomUUID();
       transaction(() => {
         db.prepare(
-          'INSERT INTO pages(id, title, owner_id, version, files) VALUES(?, ?, ?, 1, ?)',
-        ).run(id, title, userId, JSON.stringify(files));
+          'INSERT INTO pages(id, title, owner_id, version, files, source_artifact_id) VALUES(?, ?, ?, 1, ?, ?)',
+        ).run(id, title, userId, JSON.stringify(anchoredFiles), sourceArtifactId ?? null);
         db.prepare('INSERT INTO members(page_id, user_id, role) VALUES(?, ?, ?)').run(
           id,
           userId,
@@ -265,24 +265,38 @@ function createPageMethods(db: SqliteDatabase, context: StoreContext) {
         );
         db.prepare(
           'INSERT INTO page_versions(page_id, version, author_id, files, created_at) VALUES(?, 1, ?, ?, ?)',
-        ).run(id, userId, JSON.stringify(files), Date.now());
+        ).run(id, userId, JSON.stringify(anchoredFiles), Date.now());
       });
-      return { id, title, version: 1, files };
+      return {
+        id,
+        title,
+        version: 1,
+        files: anchoredFiles,
+        ...(sourceArtifactId === undefined ? {} : { sourceArtifactId }),
+      };
     },
 
-    readPage(userId: string, pageId: string): Page {
-      role(userId, pageId);
-      return asPage(pageRow(pageId));
+    readPage(userId: string, pageId: string): PageView {
+      const myRole = role(userId, pageId);
+      return { ...asPage(pageRow(pageId)), role: myRole };
     },
 
-    listPages(userId: string): readonly Page[] {
+    listPages(userId: string): readonly PageSummary[] {
       account(userId);
       const rows = db
         .prepare(
-          'SELECT p.id, p.title, p.version, p.files FROM pages p JOIN members m ON m.page_id = p.id WHERE m.user_id = ? ORDER BY p.rowid DESC LIMIT 200',
+          'SELECT p.id, p.title, p.version, p.source_artifact_id, m.role FROM pages p JOIN members m ON m.page_id = p.id WHERE m.user_id = ? ORDER BY p.rowid DESC LIMIT 200',
         )
-        .all(userId) as unknown as PageRow[];
-      return rows.map(asPage);
+        .all(userId) as unknown as Array<PageRow & { role: PageRole }>;
+      return rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        version: row.version,
+        role: row.role,
+        ...(row.source_artifact_id === undefined || row.source_artifact_id === null
+          ? {}
+          : { sourceArtifactId: row.source_artifact_id }),
+      }));
     },
 
     listMembers(userId: string, pageId: string): readonly PageMember[] {
@@ -350,7 +364,7 @@ function createCommitMethods(db: SqliteDatabase, context: StoreContext) {
           }
           const prior = db
             .prepare(
-              'SELECT p.id, p.title, v.version, v.files FROM page_versions v JOIN pages p ON p.id = v.page_id WHERE v.page_id = ? AND v.version = ?',
+              'SELECT p.id, p.title, v.version, v.files, p.source_artifact_id FROM page_versions v JOIN pages p ON p.id = v.page_id WHERE v.page_id = ? AND v.version = ?',
             )
             .get(pageId, existing.result_version) as unknown as PageRow | undefined;
           return asPage(prior ?? fail('VERSION_MISSING', '已提交的页面版本不可用。'));
@@ -365,7 +379,7 @@ function createCommitMethods(db: SqliteDatabase, context: StoreContext) {
           if (content === null) {
             delete files[name];
           } else {
-            files[name] = content;
+            files[name] = name === 'index.html' ? anchorHtml(content) : content;
           }
         }
         assertFiles(files);
@@ -382,20 +396,32 @@ function createCommitMethods(db: SqliteDatabase, context: StoreContext) {
         db.prepare(
           'INSERT INTO operations(page_id, operation_id, user_id, payload_hash, result_version) VALUES(?, ?, ?, ?, ?)',
         ).run(pageId, operationId, userId, hash, version);
-        return { id: pageId, title: current.title, version, files };
+        return {
+          id: pageId,
+          title: current.title,
+          version,
+          files,
+          ...(current.source_artifact_id === undefined || current.source_artifact_id === null
+            ? {}
+            : { sourceArtifactId: current.source_artifact_id }),
+        };
       });
     },
   };
 }
 
 function createCommentMethods(db: SqliteDatabase, context: StoreContext) {
-  const { role, writable } = context;
+  const { role, writable, pageRow } = context;
   return {
     addComment(userId: string, pageId: string, nodeId: string, bodyValue: string): Comment {
       role(userId, pageId);
       const body = bodyValue.trim();
       if (nodeId.length === 0 || nodeId.length > 200 || body.length === 0 || body.length > 10_000) {
         fail('INVALID_COMMENT', '评论内容或位置无效。');
+      }
+      const files = JSON.parse(pageRow(pageId).files) as PageFiles;
+      if (nodeId !== 'document' && !hasHtmlAnchor(files['index.html'] ?? '', nodeId)) {
+        fail('COMMENT_ANCHOR_MISSING', '评论位置已不在当前页面，请刷新后重试。');
       }
       const comment: Comment = {
         id: randomUUID(),
@@ -436,6 +462,12 @@ function createCommentMethods(db: SqliteDatabase, context: StoreContext) {
 export function createCollaborationStore(filename: string) {
   const db = new DatabaseSync(filename);
   db.exec(SCHEMA);
+  const pageColumns = db.prepare('PRAGMA table_info(pages)').all() as unknown as Array<{
+    name: string;
+  }>;
+  if (!pageColumns.some((column) => column.name === 'source_artifact_id')) {
+    db.exec('ALTER TABLE pages ADD COLUMN source_artifact_id TEXT');
+  }
   const transaction = <T>(run: () => T): T => {
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -475,7 +507,7 @@ export function createCollaborationStore(filename: string) {
 
   const pageRow = (pageId: string): PageRow => {
     const row = db
-      .prepare('SELECT id, title, version, files FROM pages WHERE id = ?')
+      .prepare('SELECT id, title, version, files, source_artifact_id FROM pages WHERE id = ?')
       .get(pageId) as PageRow | undefined;
     return row ?? fail('PAGE_MISSING', '页面不存在。');
   };
@@ -483,15 +515,26 @@ export function createCollaborationStore(filename: string) {
   const context: StoreContext = { transaction, account, role, writable, owned, pageRow };
   const tables = createTableStore(db, { read: role, write: writable });
   const invitations = createInvitationStore(db, owned, account);
-  const versions = createVersionStore(db, role, (pageId) => pageRow(pageId).title);
+  const versions = createVersionStore(db, role, pageRow);
+  const publications = createPublicationStore(db, {
+    read: role,
+    own: owned,
+    version: (pageId) => pageRow(pageId).version,
+    readVersion: versions.readVersion,
+    transaction,
+  });
   return Object.freeze({
     ...createIdentityMethods(db),
+    assertPageAccess(userId: string, pageId: string): void {
+      role(userId, pageId);
+    },
     ...createPageMethods(db, context),
     ...createCommitMethods(db, context),
     ...createCommentMethods(db, context),
     ...tables,
     ...invitations,
     ...versions,
+    ...publications,
     close: () => db.close(),
   });
 }
