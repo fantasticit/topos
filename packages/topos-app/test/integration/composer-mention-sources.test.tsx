@@ -32,7 +32,7 @@ function mentions(refresh = vi.fn()): MentionPort {
             source: 'people',
             id: 'slide-developer',
             label: '幻灯片开发',
-            detail: '@slide-developer · 本机 · Claude Code',
+            detail: '@slide-developer · 本机 · 示例助手',
             seed: 'slide-developer',
             product: 'brand-a',
           },
@@ -41,7 +41,7 @@ function mentions(refresh = vi.fn()): MentionPort {
             source: 'people',
             id: 'slide-reviewer',
             label: '质量评审',
-            detail: '@slide-reviewer · 本机 · Codex',
+            detail: '@slide-reviewer · 本机 · 示例助手B',
             product: 'brand-b',
           },
         ],
@@ -114,7 +114,7 @@ describe('`@` 列表里插件贡献的候选节', () => {
     expect(section?.textContent).toContain('当前可点名的 Agent');
     const developer = section?.querySelector('[data-mention-id="slide-developer"]');
     expect(developer?.getAttribute('data-mention-label')).toBe('幻灯片开发');
-    expect(developer?.textContent).toContain('@slide-developer · 本机 · Claude Code');
+    expect(developer?.textContent).toContain('@slide-developer · 本机 · 示例助手');
     expect(developer?.querySelector('[data-brand-icon]')).not.toBeNull();
     // 没有声明图标的种子不拿别人的图顶，画通用占位。
     const reviewer = section?.querySelector('[data-mention-id="slide-reviewer"]');

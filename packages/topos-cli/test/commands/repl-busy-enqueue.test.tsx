@@ -13,7 +13,7 @@ it('终端执行中提交会调用宿主追加端口，中断仍沿原通道发�
     facts: () => ({
       sessionId: 'session',
       workspaceId: 'workspace',
-      modelName: 'Codex',
+      modelName: '示例助手B',
       branch: undefined,
       cwd: undefined,
     }),

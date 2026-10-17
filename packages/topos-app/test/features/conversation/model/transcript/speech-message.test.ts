@@ -22,7 +22,7 @@ function said(
 it('同一外部轮次的工具和文件归属具名回复，重放仍按网络帧去重', () => {
   const journal = createServerJournal({ runId: 'replay-parent' });
   const message = said({
-    agent: 'Codex',
+    agent: '示例助手B',
     messageId: 'message',
     text: 'ANSWER',
     done: true,
@@ -47,7 +47,7 @@ it('外部失败终态保留身份、原因和状态，重放不显示为成功'
     emptyTranscript(),
     journal.event(
       said({
-        agent: 'Codex',
+        agent: '示例助手B',
         messageId: 'one',
         text: 'PROVIDER_ERROR',
         done: true,
@@ -56,7 +56,7 @@ it('外部失败终态保留身份、原因和状态，重放不显示为成功'
     ),
   );
   expect(state.rows[0]).toMatchObject({
-    speaker: 'Codex',
+    speaker: '示例助手B',
     text: 'PROVIDER_ERROR',
     frozen: true,
     status: 'failed',
@@ -66,8 +66,8 @@ it('外部失败终态保留身份、原因和状态，重放不显示为成功'
 it('外部回复按实际执行者流式合并和分组，不从正文猜测说话者', () => {
   let state = emptyTranscript();
   for (const [agent, id] of [
-    ['Codex', 'one'],
-    ['Claude Code', 'two'],
+    ['示例助手B', 'one'],
+    ['示例助手', 'two'],
   ]) {
     const journal = createServerJournal({ runId: id! });
     for (const [text, done] of [
@@ -91,8 +91,8 @@ it('外部回复按实际执行者流式合并和分组，不从正文猜测说�
   expect(state.rows).toHaveLength(2);
   expect(state.rows.every((row) => row.kind === 'text')).toBe(true);
   expect(state.rows.map((row) => [row.speaker, row.text, row.frozen])).toEqual([
-    ['Codex', 'AB', true],
-    ['Claude Code', 'AB', true],
+    ['示例助手B', 'AB', true],
+    ['示例助手', 'AB', true],
   ]);
   expect(groupTurns(state.rows)).toHaveLength(2);
   const native = createServerJournal({ runId: 'native' });
@@ -101,7 +101,7 @@ it('外部回复按实际执行者流式合并和分组，不从正文猜测说�
     native.event({
       type: 'message.delta',
       channel: 'answer',
-      text: '**Codex**',
+      text: '**示例助手B**',
       messageId: 'native',
     }),
   );
@@ -114,7 +114,7 @@ it('外部思考进入原生折叠思考行，不混入最终正文', () => {
     emptyTranscript(),
     journal.event(
       said({
-        agent: 'Claude Code',
+        agent: '示例助手',
         messageId: 'thinking',
         text: 'EXTERNAL_THOUGHT',
         channel: 'thinking',
@@ -124,7 +124,7 @@ it('外部思考进入原生折叠思考行，不混入最终正文', () => {
   );
   expect(state.rows[0]).toMatchObject({
     kind: 'think',
-    speaker: 'Claude Code',
+    speaker: '示例助手',
     text: 'EXTERNAL_THOUGHT',
     frozen: false,
   });
@@ -137,7 +137,7 @@ it('同一执行者的不同轮次不合并，执行信息和用量保持各自�
     runId,
     kind: 'text' as const,
     role: 'assistant' as const,
-    speaker: 'Claude Code',
+    speaker: '示例助手',
     text: 'BODY',
     seq: index,
     frozen: true,

@@ -38,7 +38,7 @@ function speechFrame(seq: number, speech: Record<string, unknown>): ServerFrame 
 const PIXEL = 'data:image/svg+xml;base64,PHN2Zy8+';
 const DECLARED = new Map([['brand-a', { src: PIXEL, darkSrc: PIXEL }]]);
 
-const SPEAKER = { name: 'Claude Code', product: 'brand-a', where: '/Users/z/Documents/custw' };
+const SPEAKER = { name: '示例助手', product: 'brand-a', where: '/Users/z/Documents/custw' };
 
 function externalTranscript(speaker: Record<string, unknown> = SPEAKER): TranscriptState {
   return [
@@ -61,7 +61,7 @@ describe('另一位发言者 的执行卡', () => {
 
     const cards = container.querySelectorAll('[data-speaker-turn]');
     expect(cards).toHaveLength(1);
-    expect(cards[0]?.getAttribute('data-speaker-turn')).toBe('Claude Code');
+    expect(cards[0]?.getAttribute('data-speaker-turn')).toBe('示例助手');
   });
 
   it('产品种子没有声明图标时画通用占位，不画破图也不拿别的图顶', () => {
@@ -92,7 +92,7 @@ describe('另一位发言者 的执行卡', () => {
    */
   it('拿不到执行信息时卡还在，只是不摆目录', () => {
     const { container } = render(
-      <TranscriptPane transcript={externalTranscript({ name: 'Claude Code' })} session={IDLE} />,
+      <TranscriptPane transcript={externalTranscript({ name: '示例助手' })} session={IDLE} />,
     );
 
     expect(container.querySelector('[data-speaker-turn]')).not.toBeNull();

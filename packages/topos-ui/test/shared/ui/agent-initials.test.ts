@@ -8,7 +8,7 @@
  *
  * 钉的是两条**有区分力**的规矩，不是某个字面量：
  *
- *  1. 拉丁取两个。取一个的话 `Claude` 与 `Codex` 在同一列里都是 `C`，那一格于是
+ *  1. 拉丁取两个。取一个的话 `Alpha` 与 `Atlas` 在同一列里都是 `C`，那一格于是
  *     只剩底色在区分两位——`rules/ux-design-principles.md` §2.2 点名的形态。
  *  2. 其余取一个。中文取两个在 24–28px 的槽里挤成一团。
  */
@@ -18,9 +18,9 @@ import { initialsFallback, initialsOf } from '@/shared/ui/AgentAvatar.js';
 
 describe('兜底脸上的字', () => {
   it('拉丁名取前两个字母并大写——一个字母分不开两位同首字母的 Agent', () => {
-    expect(initialsOf('Claude Code')).toBe('CL');
-    expect(initialsOf('Codex')).toBe('CO');
-    expect(initialsOf('Claude Code')).not.toBe(initialsOf('Codex'));
+    expect(initialsOf('Alpha Bot')).toBe('AL');
+    expect(initialsOf('Atlas')).toBe('AT');
+    expect(initialsOf('Alpha Bot')).not.toBe(initialsOf('Atlas'));
   });
 
   /**

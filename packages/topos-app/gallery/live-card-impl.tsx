@@ -49,9 +49,9 @@ const ROWS = [
     owner: OWNER,
     local: 'card',
     display: {
-      title: 'Claude Code',
-      avatar: { seed: 'local-claude-code' },
-      tag: '本机 · Claude Code',
+      title: '示例助手',
+      avatar: { seed: 'local-expert-a' },
+      tag: '本机 · 示例助手',
       summary: '查清 PR294 的事实面貌：要解决什么问题、改了什么、当前状态',
       state: '运行中',
       status: 'running',
@@ -64,8 +64,8 @@ const ROWS = [
     local: 'card',
     display: {
       title: '复核',
-      avatar: { seed: 'local-codex' },
-      tag: '本机 · Codex',
+      avatar: { seed: 'local-expert-b' },
+      tag: '本机 · 示例助手B',
       summary: '从代码侧定位 pptx 导入导出问题的根因与修复面',
       state: '已完成',
       status: 'done',
@@ -86,8 +86,8 @@ const ROWS = [
     local: 'card',
     display: {
       title: '勘察',
-      avatar: { seed: 'local-codex-2' },
-      tag: '本机 · Codex',
+      avatar: { seed: 'local-expert-c' },
+      tag: '本机 · 示例助手B',
       summary: '把两条线索交叉验证一遍',
       state: '失败',
       status: 'failed',
@@ -98,7 +98,7 @@ const ROWS = [
         {
           kind: 'text',
           format: 'callout',
-          text: 'Codex 在第 9 步退出，退出码 1：error: unable to read ~/.codex/auth.json',
+          text: '该助手在第 9 步退出，退出码 1：error: unable to read ~/.agent/auth.json',
         },
       ],
     },

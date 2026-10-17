@@ -33,34 +33,34 @@ function mount(title: string, needle = '') {
 }
 
 it('执行者引用画成芯片，芯片指着被提及的那一个', () => {
-  mount('@agent{claude|Claude Code} 你好');
+  mount('@agent{agent-a|示例助手} 你好');
 
   const chip = document.querySelector('[data-mention-kind="agent"]');
 
-  expect(chip?.getAttribute('data-mention-id')).toBe('claude');
-  expect(chip?.getAttribute('data-mention-label')).toBe('Claude Code');
+  expect(chip?.getAttribute('data-mention-id')).toBe('agent-a');
+  expect(chip?.getAttribute('data-mention-label')).toBe('示例助手');
 });
 
 it('专家引用同样画成芯片，且拿得到名字就用名字', () => {
-  mount('@expert{local-claude-code|Claude Code}');
+  mount('@expert{local-expert-a|示例助手}');
 
   const chip = document.querySelector('[data-mention-kind="expert"]');
 
-  expect(chip?.getAttribute('data-mention-id')).toBe('local-claude-code');
-  expect(chip?.getAttribute('data-mention-label')).toBe('Claude Code');
+  expect(chip?.getAttribute('data-mention-id')).toBe('local-expert-a');
+  expect(chip?.getAttribute('data-mention-label')).toBe('示例助手');
 });
 
 it('整行的纯文本里没有一处内部记法残留', () => {
-  mount('@agent{claude|Claude Code} 你好');
+  mount('@agent{agent-a|示例助手} 你好');
 
   const row = document.querySelector('[data-palette-row]');
 
   expect(row?.textContent).not.toContain('@agent{');
-  expect(row?.textContent).not.toContain('|Claude Code}');
+  expect(row?.textContent).not.toContain('|示例助手}');
 });
 
 it('命中高亮照旧落在标题的文本那一段上', () => {
-  mount('@agent{claude|Claude Code} 排查登录失败', '登录');
+  mount('@agent{agent-a|示例助手} 排查登录失败', '登录');
 
   const marks = [...document.querySelectorAll('mark')].map((node) => node.textContent);
 

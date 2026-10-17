@@ -23,8 +23,8 @@ export function archivedTitleOf(row: ArchivedTaskRow): { text: string; untitled:
  * 而归档页恰恰是用来找那些说不出名字的旧记录的。
  *
  * **匹配的是屏幕上那句话，不是事件里那一串。** 标题里的引用存的是
- * `@agent{claude|Claude Code}`，拿原文去匹配的结果是「Claude Code」一条都搜不到，
- * 而能搜到的是没有人会去打的 `@agent{claude`。`mentionPlainText` 与这一行的渲染
+ * `@agent{agent-a|示例助手}`，拿原文去匹配的结果是「示例助手」一条都搜不到，
+ * 而能搜到的是没有人会去打的 `@agent{agent-a`。`mentionPlainText` 与这一行的渲染
  * （`MentionText`）读的是同一份解析，两边不会漂移。
  */
 export function matchArchived(row: ArchivedTaskRow, query: string): boolean {

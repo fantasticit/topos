@@ -185,14 +185,12 @@ describe('结果分组', () => {
 describe('带引用的任务标题', () => {
   /**
    * 用户在面板里打的是他在屏幕上读到的那几个字。标题里的引用在事件里存的是
-   * `@agent{claude|Claude Code}`，拿原文去匹配的话，「Claude Code」一条都搜不到，
-   * 而能搜到的是没有人会去打的 `@agent{claude`。
+   * `@agent{agent-a|示例助手}`，拿原文去匹配的话，「示例助手」一条都搜不到，
+   * 而能搜到的是没有人会去打的 `@agent{agent-a`。
    */
   const mentioned: PaletteInput = {
     ...input,
-    sessions: [
-      session({ sessionId: 's-m', title: '@agent{claude|Claude Code} 你好', createdAt: 9 }),
-    ],
+    sessions: [session({ sessionId: 's-m', title: '@agent{agent-a|示例助手} 你好', createdAt: 9 })],
   };
 
   const titles = (query: string) =>
@@ -202,11 +200,11 @@ describe('带引用的任务标题', () => {
       .map((item) => item.id);
 
   it('打名字搜得到', () => {
-    expect(titles('Claude Code')).toEqual(['task:s-m']);
+    expect(titles('示例助手')).toEqual(['task:s-m']);
   });
 
   it('打内部记法搜不到', () => {
-    expect(titles('@agent{claude')).toEqual([]);
+    expect(titles('@agent{agent-a')).toEqual([]);
   });
 
   /**
@@ -217,22 +215,22 @@ describe('带引用的任务标题', () => {
   it('跨过芯片右边界的一段也搜得到', () => {
     const across: PaletteInput = {
       ...input,
-      sessions: [session({ sessionId: 's-x', title: '@agent{claude|Claude Code}的报告' })],
+      sessions: [session({ sessionId: 's-x', title: '@agent{agent-a|示例助手}的报告' })],
     };
 
     expect(
-      paletteGroups({ ...across, query: 'Code的' })
+      paletteGroups({ ...across, query: '助手的' })
         .flatMap((group) => group.items)
         .map((item) => item.id),
     ).toContain('task:s-x');
   });
 
   it('搜到之后交出去的仍是原文，芯片要靠它才画得出来', () => {
-    const found = paletteGroups({ ...mentioned, query: 'Claude Code' })
+    const found = paletteGroups({ ...mentioned, query: '示例助手' })
       .flatMap((group) => group.items)
       .find((item) => item.id === 'task:s-m');
 
-    expect(found?.title).toBe('@agent{claude|Claude Code} 你好');
+    expect(found?.title).toBe('@agent{agent-a|示例助手} 你好');
   });
 });
 

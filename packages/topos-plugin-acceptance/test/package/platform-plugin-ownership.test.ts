@@ -464,6 +464,12 @@ const GENERIC_WORD_EXEMPTIONS: readonly { readonly file: string; readonly word: 
    */
   { file: 'packages/topos-core/test/loop/scope.test.ts', word: 'work' },
   /*
+   * 上下文溢出短语表的出处列：`gemini / vertex 兼容层` 记的是这条报错措辞来自哪一家**模型供应商**的接口。
+   * 模型供应商是平台模型层自己支持的通用概念，不是 External Agent 插件的知识——它与插件 brandIcons 的
+   * `gemini` 撞名只是同一个产品名出现在两个互不相干的语境里。只对这一个文件、这一个词豁免。
+   */
+  { file: 'packages/topos-core/src/model/overflow.ts', word: 'gemini' },
+  /*
    * 已移除的桌宠独立运行 RPC（design §23.28）：Host 用例按名调用它、断言它以未知方法被拒——
    * 这是防回流的反向断言本身，不是残留。只对这一个文件、这一个名字豁免。
    */

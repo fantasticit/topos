@@ -121,7 +121,7 @@ export type AgentCatalogSlot = (props: AgentCatalogSlotProps) => ReactNode;
 export interface AgentRuntimeOption {
   /** 运行时档案的标识（外部运行时那一档配置里的 `id`）。 */
   readonly id: string;
-  /** 给人读的名字，例如「Claude Code」。 */
+  /** 给人读的名字，例如「示例助手」。 */
   readonly name: string;
   readonly provider: string;
   /** 程序路径或命令名。**它就是那一档里用户填的那一格**，改了这里当场跟着变。 */

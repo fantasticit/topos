@@ -306,7 +306,7 @@ describe('团队成员名单', () => {
               id: 'developer',
               expert: 'slide-developer',
               lead: false,
-              execution: { kind: 'local-cli', provider: 'claude' },
+              execution: { kind: 'local-cli', provider: 'agent-a' },
             },
           ],
         },
@@ -317,7 +317,7 @@ describe('团队成员名单', () => {
     expect(developer?.expert).toBe('slide-developer');
     expect(developer?.execution).toEqual({
       kind: 'local-cli',
-      provider: 'claude',
+      provider: 'agent-a',
     });
   });
 

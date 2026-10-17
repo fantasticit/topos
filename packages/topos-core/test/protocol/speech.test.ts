@@ -12,7 +12,7 @@ describe('带署名的流式正文', () => {
         channel: 'thinking',
         status: 'completed',
         owner: '@forged/owner',
-        speaker: { name: '合成发言者', product: 'codex', label: '', where: 7 },
+        speaker: { name: '合成发言者', product: 'agent-b', label: '', where: 7 },
       }),
     ).toEqual({
       messageId: 'm1',
@@ -20,7 +20,7 @@ describe('带署名的流式正文', () => {
       done: true,
       channel: 'thinking',
       status: 'completed',
-      speaker: { name: '合成发言者', product: 'codex' },
+      speaker: { name: '合成发言者', product: 'agent-b' },
     });
   });
 
