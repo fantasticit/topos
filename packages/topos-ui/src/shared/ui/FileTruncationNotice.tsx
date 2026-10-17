@@ -35,10 +35,11 @@ export function FileTruncationNotice(props: {
    */
   readonly surface: 'transcript' | 'page';
 }) {
+  // hook 必须先于提前返回：omitted 在同一实例上由 0 变为非 0 时，调用次序不得变。
+  const page = quotedPageTitle(useFilePageTitle());
   if (props.omitted <= 0) {
     return null;
   }
-  const page = quotedPageTitle(useFilePageTitle());
   const rest =
     page === undefined ? '其余文件均已保存。' : `其余文件均已保存，可在${page}中按类型查找。`;
   const total = countText(props.shown + props.omitted);
