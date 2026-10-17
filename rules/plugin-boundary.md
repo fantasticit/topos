@@ -88,13 +88,14 @@
 
 ## 旧布局迁移怎么申请（用户裁决 2026-10-17）
 
-插件要把用户留在旧位置的数据搬到 `dataDir` / `userDataDocKey` / 作用域句柄时，需要读旧布局（`users` / `workspaces` / `sessions-v2` 字面量、对家目录根的旧路径拼接）。这是 `plugin-no-platform-layout` 唯一的显式放行类别，**申请方式就是照下面三条写，不改门禁、不登记存量表**：
+插件要把用户留在旧位置的数据搬到 `dataDir` / `userDataDocKey` / 作用域句柄时，需要读旧布局（`users` / `workspaces` / `sessions-v2` 字面量、对家目录根的旧路径拼接）。这是 `plugin-no-platform-layout` 唯一的显式放行类别，**申请方式就是照下面四条写，不改门禁、不登记存量表**：
 
 1. **命名**：把读旧布局的代码单独放进插件 `src` 下文件名匹配 `*legacy-migration*.ts` 的模块（例如 `src/node/user-data-legacy-migration.ts`）。只有这类文件免于布局判据；别的文件里出现旧布局字面量照旧判红，用 `layout.root` 或任意变量名拼 `users` / `workspaces` / `sessions-v2` 同样判红（判据看字面量，不看根叫什么）。
 2. **头注释**：模块开头的块注释必须写明迁移的「来源」（旧位置）与「目标」（新落点）。
-3. **引用与测试**：该模块只能被同包的迁移入口 `migrate.ts` import，除入口与迁移测试外任何文件不得引用；同包 `test/` 下必须有 `<模块名>.test.ts` 并引用它。
+3. **入口与引用**：同包必须有迁移入口，**限定为 `src/migrate.ts` 或 `src/node/migrate.ts`**（按相对插件包根的完整路径匹配，`src/ui/migrate.ts` 一类不算），且入口确实 import 了该模块（孤儿模块判红）。入口不得 re-export 它（`export * from` / `export { … } from`）。除入口与迁移测试外任何文件不得引用该模块。
+4. **测试**：同包 `test/` 下必须有 `<模块名>.test.ts`，引用该模块，且至少有一条 `it(` / `test(` 含 `expect`（空壳测试判红）。
 
-三条缺任何一条，门禁红。迁移完成、不再需要读旧布局时，删掉这个模块即可。
+四条缺任何一条，门禁红。迁移完成、不再需要读旧布局时，删掉这个模块即可。
 
 ## 测试归属
 
@@ -110,7 +111,7 @@
 | `platform-neutral-vocabulary`                            | 平台包不含插件显示名、领域词、品牌词与登记的同义改写词（含注释、CSS、md）                                                 |
 | `plugin-no-platform-path`                                | 插件不按路径伸进 core / app / host / cli / desktop，不依赖宿主包                                                          |
 | `plugin-cross-package-boundary`                          | 插件间引用必须声明；不伸进 `topos-ui` / `topos-doctor` / 其他插件 / 仓库级目录；不深引用 `@topos/ui` 内部；命名空间不重叠 |
-| `plugin-no-platform-layout`                              | 插件不自拼 `users` / `workspaces` / `sessions-v2` / 家目录根路径；`*legacy-migration*.ts` 是唯一放行类，受三条约束        |
+| `plugin-no-platform-layout`                              | 插件不自拼 `users` / `workspaces` / `sessions-v2` / 家目录根路径；`*legacy-migration*.ts` 是唯一放行类，受四条约束        |
 | `bundled-manifest-contract`                              | 清单可解析；`protocol >= 1.8` 的插件必须声明 `internalTerms`（可为空）                                                    |
 | `platform-test-tree-isolation`                           | 平台测试树不依赖官方插件                                                                                                  |
 
