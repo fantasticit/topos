@@ -16,6 +16,10 @@ import type { PathResolver } from '@topos/core';
 
 import { workspaceHeroSource } from '@/runtime.js';
 import { MAX_HERO_BYTES, readUserSkin, writeUserSkin, type StoredSkin } from '@/store.js';
+import { userThemesLocation } from '@/user-themes.js';
+
+/** 用例里的主题目录落点：缺省用户名下的平台 dataDir。 */
+const themesAt = (home: string) => userThemesLocation({ home }, 'local');
 
 const roots: string[] = [];
 const resolver: PathResolver = {
@@ -89,8 +93,8 @@ describe('主题插件的工作区壁纸来源', () => {
     };
 
     expect(source?.mediaType).toBe(mediaType);
-    writeUserSkin(root, skin);
-    expect(readUserSkin(root, skin.id)?.hero).toBe(
+    writeUserSkin(themesAt(root), skin);
+    expect(readUserSkin(themesAt(root), skin.id)?.hero).toBe(
       `data:${mediaType};base64,${bytes.toString('base64')}`,
     );
   });

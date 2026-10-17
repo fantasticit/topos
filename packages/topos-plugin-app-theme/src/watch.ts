@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { PluginBackgroundServiceContext } from '@topos/plugin-node-api';
 
 import { themesRoot } from './store.js';
+import { userThemesLocation, type ThemesLocation } from './user-themes.js';
 
 /**
  * 同一批改动的静默期。
@@ -112,7 +113,7 @@ export interface SkinWatch {
 }
 
 /**
- * 看着**用户级**的主题目录（`<home>/desktop/themes`）。
+ * 看着**用户级**的主题目录（平台 `dataDir` 下的 `themes`）。
  *
  * 生命周期挂在用户作用域上：宿主是一个长驻进程，主题不属于任何一条会话，
  * 因此这个句柄由 `ToposHost` 持有并在 `dispose()` 时收掉。**必须收**——
@@ -122,7 +123,7 @@ export interface SkinWatch {
  * 需要再看一层父目录，换来的只是少建一个我们自己的空目录。
  */
 export function watchUserSkins(options: {
-  readonly home: string;
+  readonly themes: ThemesLocation;
   readonly onChange: () => void;
   readonly quietMs?: number;
   readonly timers?: WatchTimers;
@@ -134,7 +135,7 @@ export function watchUserSkins(options: {
    */
   readonly watch?: typeof fs.watch;
 }): SkinWatch {
-  const root = themesRoot(options.home);
+  const root = themesRoot(options.themes);
   /*
    * **事件不等于改动。**
    *
@@ -237,10 +238,10 @@ export interface SkinWatchPool {
  * 而连着三个窗口时也只该有一条——广播是宿主那一侧的事，不是每条连接各看一遍
  * 同一个目录。生命周期终点是宿主进程（用户作用域），`close()` 由 `dispose()` 调。
  *
- * `home` 取成惰性的：宿主的字段初始化早于构造函数体，直接取值会读到 undefined。
+ * `themes` 取成惰性的：宿主的字段初始化早于构造函数体，直接取值会读到 undefined。
  */
 export function createSkinWatchPool(options: {
-  readonly home: () => string;
+  readonly themes: () => ThemesLocation;
   readonly onChange: () => void;
   readonly report?: (line: string) => void;
   /** 真正去开流的那一手。用例注入自己的，好把开合数得出来。 */
@@ -272,7 +273,7 @@ export function createSkinWatchPool(options: {
       }
       held += 1;
       watch ??= open({
-        home: options.home(),
+        themes: options.themes(),
         onChange: options.onChange,
         onError: (error: unknown) => {
           report(`[topos-host] 主题目录看不住：${String(error)}\n`);
@@ -323,7 +324,8 @@ export function startThemeDirectoryWatch(context: PluginBackgroundServiceContext
     };
   }
   return createSkinWatchPool({
-    home: () => context.home,
+    themes: () =>
+      userThemesLocation({ home: context.home, layout: context.runtime?.layout }, context.userId),
     onChange: () => context.clientAppearance?.changed(),
   });
 }

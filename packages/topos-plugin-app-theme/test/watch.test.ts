@@ -22,6 +22,10 @@ import {
   watchUserSkins,
   type WatchTimers,
 } from '@/watch.js';
+import { userThemesLocation } from '@/user-themes.js';
+
+/** 用例里的主题目录落点：缺省用户名下的平台 dataDir。 */
+const themesAt = (home: string) => userThemesLocation({ home }, 'local');
 
 const dirs: string[] = [];
 const watches: Array<{ close: () => void }> = [];
@@ -187,7 +191,7 @@ describe('看着主题目录', () => {
     const timers = fakeTimers();
     let calls = 0;
     const watch = watchUserSkins({
-      home,
+      themes: themesAt(home),
       timers,
       quietMs: 150,
       onChange: () => {
@@ -197,7 +201,9 @@ describe('看着主题目录', () => {
     watches.push(watch);
 
     await changeUntilNoticed(timers.armed(), (seq) => {
-      fs.mkdirSync(path.join(themesRoot(home), `hand-made-${String(seq)}`), { recursive: true });
+      fs.mkdirSync(path.join(themesRoot(themesAt(home)), `hand-made-${String(seq)}`), {
+        recursive: true,
+      });
     });
     timers.run();
 
@@ -206,12 +212,12 @@ describe('看着主题目录', () => {
 
   it('改动落在子目录里的 theme.json 上同样算数', async () => {
     const home = await tempHome();
-    const dir = path.join(themesRoot(home), 'hand-made');
+    const dir = path.join(themesRoot(themesAt(home)), 'hand-made');
     fs.mkdirSync(dir, { recursive: true });
     const timers = fakeTimers();
     let calls = 0;
     const watch = watchUserSkins({
-      home,
+      themes: themesAt(home),
       timers,
       quietMs: 150,
       onChange: () => {
@@ -233,7 +239,7 @@ describe('看着主题目录', () => {
     const timers = fakeTimers();
     let calls = 0;
     const watch = watchUserSkins({
-      home,
+      themes: themesAt(home),
       timers,
       quietMs: 150,
       onChange: () => {
@@ -242,9 +248,11 @@ describe('看着主题目录', () => {
     });
     watches.push(watch);
 
-    expect(fs.existsSync(themesRoot(home))).toBe(true);
+    expect(fs.existsSync(themesRoot(themesAt(home)))).toBe(true);
     await changeUntilNoticed(timers.armed(), (seq) => {
-      fs.mkdirSync(path.join(themesRoot(home), `late-comer-${String(seq)}`), { recursive: true });
+      fs.mkdirSync(path.join(themesRoot(themesAt(home)), `late-comer-${String(seq)}`), {
+        recursive: true,
+      });
     });
     timers.run();
 
@@ -256,7 +264,7 @@ describe('看着主题目录', () => {
     const timers = fakeTimers();
     let calls = 0;
     const watch = watchUserSkins({
-      home,
+      themes: themesAt(home),
       timers,
       quietMs: 150,
       onChange: () => {
@@ -265,7 +273,7 @@ describe('看着主题目录', () => {
     });
 
     watch.close();
-    fs.mkdirSync(path.join(themesRoot(home), 'after-close'), { recursive: true });
+    fs.mkdirSync(path.join(themesRoot(themesAt(home)), 'after-close'), { recursive: true });
     timers.run();
 
     expect([calls, timers.pending()]).toEqual([0, 0]);
@@ -321,7 +329,7 @@ describe('以什么姿势去看这个目录', () => {
       return stubWatcher();
     }) as unknown as typeof fs.watch;
 
-    watches.push(watchUserSkins({ home, watch, onChange: () => undefined }));
+    watches.push(watchUserSkins({ themes: themesAt(home), watch, onChange: () => undefined }));
 
     expect(seen).toEqual([{ recursive: true }]);
   });
@@ -340,7 +348,7 @@ describe('以什么姿势去看这个目录', () => {
 
     watches.push(
       watchUserSkins({
-        home,
+        themes: themesAt(home),
         watch,
         onChange: () => undefined,
         onError: (error) => {
@@ -401,7 +409,7 @@ describe('目录内容没变时不广播', () => {
 
     watches.push(
       watchUserSkins({
-        home,
+        themes: themesAt(home),
         watch,
         timers,
         quietMs: 150,
@@ -433,14 +441,14 @@ describe('目录内容没变时不广播', () => {
     const timers = fakeTimers();
     let calls = 0;
     const { watch, fire } = manualWatch(() => {
-      const dir = path.join(themesRoot(home), 'dusk');
+      const dir = path.join(themesRoot(themesAt(home)), 'dusk');
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, 'theme.json'), '{"bg":"#111"}');
     });
 
     watches.push(
       watchUserSkins({
-        home,
+        themes: themesAt(home),
         watch,
         timers,
         quietMs: 150,
@@ -465,7 +473,7 @@ describe('目录内容没变时不广播', () => {
    */
   it('目录读不动的时候照样播，不把改动咽掉', async () => {
     const home = await tempHome();
-    const root = themesRoot(home);
+    const root = themesRoot(themesAt(home));
     fs.mkdirSync(root, { recursive: true });
     const timers = fakeTimers();
     let calls = 0;
@@ -473,7 +481,7 @@ describe('目录内容没变时不广播', () => {
 
     watches.push(
       watchUserSkins({
-        home,
+        themes: themesAt(home),
         watch,
         timers,
         quietMs: 150,
@@ -506,7 +514,7 @@ describe('目录内容没变时不广播', () => {
    */
   it('广播抛了之后，同一次改动还会再播一遍', async () => {
     const home = await tempHome();
-    const dir = path.join(themesRoot(home), 'dusk');
+    const dir = path.join(themesRoot(themesAt(home)), 'dusk');
     fs.mkdirSync(dir, { recursive: true });
     const timers = fakeTimers();
     let calls = 0;
@@ -515,7 +523,7 @@ describe('目录内容没变时不广播', () => {
 
     watches.push(
       watchUserSkins({
-        home,
+        themes: themesAt(home),
         watch,
         timers,
         quietMs: 150,
@@ -550,7 +558,7 @@ describe('目录内容没变时不广播', () => {
    */
   it('等长改写也算改动：颜色换一个值，字节数一个不差', async () => {
     const home = await tempHome();
-    const dir = path.join(themesRoot(home), 'dusk');
+    const dir = path.join(themesRoot(themesAt(home)), 'dusk');
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, 'theme.json');
     fs.writeFileSync(file, '{"accent":"#111111"}');
@@ -561,7 +569,7 @@ describe('目录内容没变时不广播', () => {
 
     watches.push(
       watchUserSkins({
-        home,
+        themes: themesAt(home),
         watch,
         timers,
         quietMs: 150,
@@ -586,7 +594,7 @@ describe('目录内容没变时不广播', () => {
    */
   it('只有大小变了也算改动：修改时刻被原样还原', async () => {
     const home = await tempHome();
-    const dir = path.join(themesRoot(home), 'dusk');
+    const dir = path.join(themesRoot(themesAt(home)), 'dusk');
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, 'theme.json');
     fs.writeFileSync(file, '{"accent":"#111111"}');
@@ -599,7 +607,7 @@ describe('目录内容没变时不广播', () => {
 
     watches.push(
       watchUserSkins({
-        home,
+        themes: themesAt(home),
         watch,
         timers,
         quietMs: 150,
@@ -627,7 +635,7 @@ describe('目录内容没变时不广播', () => {
    */
   it('已经在那儿的主题文件被改写，照样广播', async () => {
     const home = await tempHome();
-    const dir = path.join(themesRoot(home), 'dusk');
+    const dir = path.join(themesRoot(themesAt(home)), 'dusk');
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'theme.json'), '{"bg":"#111"}');
     const timers = fakeTimers();
@@ -636,7 +644,7 @@ describe('目录内容没变时不广播', () => {
 
     watches.push(
       watchUserSkins({
-        home,
+        themes: themesAt(home),
         watch,
         timers,
         quietMs: 150,
@@ -662,7 +670,7 @@ describe('目录内容没变时不广播', () => {
 
     watches.push(
       watchUserSkins({
-        home,
+        themes: themesAt(home),
         watch,
         timers,
         quietMs: 150,
@@ -672,8 +680,8 @@ describe('目录内容没变时不广播', () => {
       }),
     );
 
-    fs.mkdirSync(path.join(themesRoot(home), 'dusk'), { recursive: true });
-    fs.writeFileSync(path.join(themesRoot(home), 'dusk', 'theme.json'), '{"bg":"#111"}');
+    fs.mkdirSync(path.join(themesRoot(themesAt(home)), 'dusk'), { recursive: true });
+    fs.writeFileSync(path.join(themesRoot(themesAt(home)), 'dusk', 'theme.json'), '{"bg":"#111"}');
     fire();
     timers.run();
     expect(calls).toBe(1);
@@ -689,7 +697,7 @@ describe('按占用计数开合', () => {
   it('连着两个客户端只开一条流', () => {
     const watcher = countingOpen();
     const pool = createSkinWatchPool({
-      home: () => '/nowhere',
+      themes: () => themesAt('/nowhere'),
       onChange: () => undefined,
       open: watcher.open,
     });
@@ -703,7 +711,7 @@ describe('按占用计数开合', () => {
   it('最后一个客户端走掉才关流，之后再来一个重新开', () => {
     const watcher = countingOpen();
     const pool = createSkinWatchPool({
-      home: () => '/nowhere',
+      themes: () => themesAt('/nowhere'),
       onChange: () => undefined,
       open: watcher.open,
     });
@@ -722,7 +730,7 @@ describe('按占用计数开合', () => {
   it('同一份归还两次不许把别人的份也扣掉', () => {
     const watcher = countingOpen();
     const pool = createSkinWatchPool({
-      home: () => '/nowhere',
+      themes: () => themesAt('/nowhere'),
       onChange: () => undefined,
       open: watcher.open,
     });
@@ -738,7 +746,7 @@ describe('按占用计数开合', () => {
   it('宿主收场时不管还有几个人占着都关掉', () => {
     const watcher = countingOpen();
     const pool = createSkinWatchPool({
-      home: () => '/nowhere',
+      themes: () => themesAt('/nowhere'),
       onChange: () => undefined,
       open: watcher.open,
     });
@@ -759,7 +767,7 @@ describe('按占用计数开合', () => {
   it('收场之后迟到的归还不许把计数扣成负数', () => {
     const watcher = countingOpen();
     const pool = createSkinWatchPool({
-      home: () => '/nowhere',
+      themes: () => themesAt('/nowhere'),
       onChange: () => undefined,
       open: watcher.open,
     });

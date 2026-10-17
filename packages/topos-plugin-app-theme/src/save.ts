@@ -174,7 +174,7 @@ async function saveTheme(
    * **不给模型覆盖既有主题的权力**（与 `skill_install` 的 `force: false` 同一条）：
    * 用户手调出来的那一份没有第二处留存，一次重名保存就把它抹了，盘上不留痕迹。
    */
-  if (readUserSkin(config.home, checked.theme.id) !== undefined) {
+  if (readUserSkin(config.themes, checked.theme.id) !== undefined) {
     return failure(
       `已经有一套叫 ${checked.theme.id} 的主题了。换一个标识——覆盖别人的主题不是这个工具能做的事。`,
     );
@@ -189,7 +189,7 @@ async function saveTheme(
 /** 落盘。写盘那一层还会再判一次（壁纸上限、四组字段），失败翻成一次工具拒绝。 */
 function land(config: AppThemeConfig, theme: StoredSkin): ToolResult {
   try {
-    writeUserSkin(config.home, theme);
+    writeUserSkin(config.themes, theme);
   } catch (error) {
     return failure(`这份主题写不下去：${error instanceof Error ? error.message : String(error)}。`);
   }

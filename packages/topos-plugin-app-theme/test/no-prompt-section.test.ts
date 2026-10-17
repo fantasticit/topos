@@ -18,6 +18,7 @@
  *     报错），于是「精简」很容易变成「知识凭空消失」。第三条把那几句话钉在它们
  *     今天真正的家——四件工具的描述里；把描述改回一句「换主题」，它就红。
  */
+import { userThemesLocation } from '@/user-themes.js';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +39,7 @@ const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 /** 四件工具**在模型请求里那份定义**的全文：名字 + 描述 + 入参模式。 */
 function describedTools(): ReadonlyMap<string, string> {
   const tools = createAppThemeTools({
-    home: '/tmp/topos-app-theme-none',
+    themes: userThemesLocation({ home: '/tmp/topos-app-theme-none' }, 'local'),
     ask: () => Promise.resolve({ outcome: 'answered' as const }),
     appearance: { read: () => ({}), write: () => undefined },
     onApplied: () => undefined,

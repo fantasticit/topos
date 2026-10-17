@@ -14,6 +14,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { userThemesLocation } from '@/user-themes.js';
+
+/** 用例里的主题目录落点：缺省用户名下的平台 dataDir。 */
+const themesAt = (home: string) => userThemesLocation({ home }, 'local');
 
 const made: string[] = [];
 
@@ -24,7 +28,7 @@ function tempHome(): string {
 }
 
 function putRaw(home: string, id: string, body: string): void {
-  const dir = path.join(home, 'desktop', 'themes', id);
+  const dir = path.join(themesAt(home).dir, id);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'theme.json'), body);
 }
@@ -40,7 +44,10 @@ const GOOD = JSON.stringify({
 
 /** 跑一次 `theme_list`，把它交出去的 JSON 解出来。 */
 async function listOf(home: string): Promise<Record<string, unknown>> {
-  const tools = createAppThemeTools({ home, appearance: filePort(home) } as never);
+  const tools = createAppThemeTools({
+    themes: themesAt(home),
+    appearance: filePort(home),
+  } as never);
   const tool = tools.find((one) => one.name === 'theme_list');
   if (tool === undefined) {
     throw new Error('theme_list 不在工具表里');

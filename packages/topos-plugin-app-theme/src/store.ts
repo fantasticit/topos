@@ -1,11 +1,11 @@
 /**
- * 主题的**盘上形态**：`<数据根>/desktop/themes/<id>/`，装一份 `theme.json` 加一张
- * `hero.{png,jpg,webp}`。
+ * 主题的**盘上形态**：`<主题目录>/<id>/`，装一份 `theme.json` 加一张
+ * `hero.{png,jpg,webp}`。主题目录是用户层的平台 `dataDir`（见 `user-themes.ts`）。
  *
- * ## 这个包为什么写得进 `<home>/desktop/`
+ * ## 这个包为什么写得进主题目录
  *
  * 它此前住在 `packages/topos-host/src/desktop-skins.ts`，而那份文件的头上写着两条
- * 「主题工具为什么不能做成插件」的理由：**插件被沙箱关着写不进 `<home>/desktop/`**、
+ * 「主题工具为什么不能做成插件」的理由：**插件被沙箱关着写不进数据目录**、
  * **插件是子进程发不了进程内广播**。
  *
  * **两条都写于插件还是子进程的年代，今天一条都不成立**：能力块与 core 同进程、
@@ -13,10 +13,10 @@
  * 就是同一级）；广播由组合根交进来的 `onApplied` 回调发，插件根本不需要认识信封。
  * 挡着主题插件化的那道墙，到这一刻只剩注释。
  *
- * ## 落点由组合根给
+ * ## 落点由平台布局给
  *
- * `home` 是入参，本模块一个字都不去猜它在哪（不读环境变量、不拼用户目录）。这与
- * `@topos/plugin-skill` 的 `skillsDir` 同一条：**插件不决定自己写在谁的机器的哪里**。
+ * 调用方交进来的是 {@link ThemesLocation}（经平台布局的 `dataDir` 算出），本模块一个字都不去猜
+ * 它在哪（不读环境变量、不拼用户目录）：**插件不决定自己写在谁的机器的哪里**。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,16 +30,10 @@ import {
   type ThemeExtras,
 } from './schema.js';
 import { heroMediaForExtension, heroMediaForType } from './hero-media.js';
+import { themesDirOf, type ThemesLocation } from './user-themes.js';
 
 const OWNER_ONLY = 0o600;
 const THEME_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
-/**
- * 主题目录的名字。**与宿主的 `DESKTOP_CONFIG_DIRNAME` 是同一个字面量**，而两处各写
- * 一遍是刻意的：宿主那一份管的是 `config.json`（用户名、工作区选择、自动压缩），
- * 本包一个字段都不认识它。共享一个常量等于让主题插件依赖桌面宿主的配置形状。
- */
-export const DESKTOP_DIRNAME = 'desktop';
 
 /**
  * 一张壁纸的字节上限。
@@ -82,8 +76,9 @@ export interface StoredSkin extends ThemeExtras {
   readonly colors: StoredSkinColors;
 }
 
-export function themesRoot(home: string): string {
-  return path.join(home, DESKTOP_DIRNAME, 'themes');
+/** 主题目录（已保证旧落点搬完）。 */
+export function themesRoot(location: ThemesLocation): string {
+  return themesDirOf(location);
 }
 
 /**
@@ -93,10 +88,10 @@ export function themesRoot(home: string): string {
  * 的半份主题——而半份主题比没有主题坏，它会出现在选择器里，点下去是一套没有壁纸
  * 的配色，用户不知道自己看到的不是他存的那一份。
  */
-export function writeUserSkin(home: string, skin: StoredSkin): void {
+export function writeUserSkin(location: ThemesLocation, skin: StoredSkin): void {
   const manifest = validateStoredSkin(skin);
   const hero = heroBytesOf(manifest.hero);
-  const dir = path.join(themesRoot(home), manifest.id);
+  const dir = path.join(themesRoot(location), manifest.id);
   fs.mkdirSync(dir, { recursive: true });
   const heroName = hero === undefined ? null : writeHero(dir, hero);
   const body = {
@@ -134,8 +129,11 @@ export type SkinRejected = (id: string, reason: string) => void;
  * 所以被拒的那份要能报出来，且**带上具体哪一项不对**——一句笼统的「非法」会让模型
  * 把每个字段挨个换一遍重试，那正是 `check.ts` 逐项点名的同一条理由。
  */
-export function readUserSkins(home: string, onRejected?: SkinRejected): readonly StoredSkin[] {
-  const root = themesRoot(home);
+export function readUserSkins(
+  location: ThemesLocation,
+  onRejected?: SkinRejected,
+): readonly StoredSkin[] {
+  const root = themesRoot(location);
   let names: string[];
   try {
     names = fs.readdirSync(root);
@@ -143,13 +141,13 @@ export function readUserSkins(home: string, onRejected?: SkinRejected): readonly
     return [];
   }
   return names.flatMap((name) => {
-    const loaded = readUserSkin(home, name, onRejected);
+    const loaded = readUserSkin(location, name, onRejected);
     return loaded === undefined ? [] : [loaded];
   });
 }
 
 export function readUserSkin(
-  home: string,
+  location: ThemesLocation,
   id: string,
   onRejected?: SkinRejected,
 ): StoredSkin | undefined {
@@ -160,7 +158,7 @@ export function readUserSkin(
      */
     return undefined;
   }
-  const dir = path.join(themesRoot(home), id);
+  const dir = path.join(themesRoot(location), id);
   let raw: string;
   try {
     raw = fs.readFileSync(path.join(dir, 'theme.json'), 'utf8');
@@ -190,11 +188,11 @@ export function readUserSkin(
   }
 }
 
-export function removeUserSkin(home: string, id: string): void {
+export function removeUserSkin(location: ThemesLocation, id: string): void {
   if (!THEME_ID.test(id)) {
     return;
   }
-  fs.rmSync(path.join(themesRoot(home), id), { recursive: true, force: true });
+  fs.rmSync(path.join(themesRoot(location), id), { recursive: true, force: true });
 }
 
 /** 壁纸的字节与扩展名。`undefined` 是「这份主题没有壁纸」，与「壁纸坏了」不同。 */

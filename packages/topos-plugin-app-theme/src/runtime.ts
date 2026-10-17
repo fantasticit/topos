@@ -19,6 +19,7 @@ import { type AppearanceSettings, type AppThemeConfig, type HeroSource } from '.
 import { heroMediaOf } from './hero-media.js';
 import { MAX_HERO_BYTES } from './store.js';
 import { createAppThemeTools } from './tools.js';
+import { userThemesLocation } from './user-themes.js';
 
 export function workspaceHeroSource(
   root: string,
@@ -64,7 +65,7 @@ export function appThemeToolExtension(): ToolExtension {
       return [];
     }
     const theme: AppThemeConfig = {
-      home: run.session.workspace.process.home,
+      themes: userThemesLocation(run.session.workspace.process, run.session.workspace.userId),
       ask: config.ask,
       signal: run.signal,
       appearance: {

@@ -21,6 +21,8 @@
  */
 import type { InputResponder } from '@topos/core';
 
+import type { ThemesLocation } from './user-themes.js';
+
 export const THEME_LIST_TOOL_NAME = 'theme_list';
 export const THEME_SAVE_TOOL_NAME = 'theme_save';
 export const THEME_APPLY_TOOL_NAME = 'theme_apply';
@@ -125,8 +127,8 @@ export const CODE_SIZE_MAX = 20;
  * 模型改了什么，而在那之前屏幕上没有任何东西说「改成功了」。
  */
 export interface AppThemeConfig {
-  /** 数据根。主题落在 `<home>/desktop/themes/`。 */
-  readonly home: string;
+  /** 主题目录的落点（平台 `dataDir`，含上一代落点的搬家）。 */
+  readonly themes: ThemesLocation;
   readonly ask: InputResponder;
   readonly appearance: AppearancePort;
   readonly onApplied: () => void;

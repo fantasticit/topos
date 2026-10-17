@@ -31,6 +31,10 @@ import {
   THEME_SAVE_TOOL_NAME,
 } from '@/config.js';
 import { createAppThemeTools } from '@/tools.js';
+import { userThemesLocation } from '@/user-themes.js';
+
+/** 用例里的主题目录落点：缺省用户名下的平台 dataDir。 */
+const themesAt = (home: string) => userThemesLocation({ home }, 'local');
 
 /**
  * 上下文里**只有沙箱策略是被读的**：主题落在 `<home>/desktop/`，不经工作区边界，
@@ -78,7 +82,7 @@ async function harness(answer?: 'yes' | 'no' | 'cancel'): Promise<Harness> {
   };
   const tools = Object.fromEntries(
     createAppThemeTools({
-      home,
+      themes: themesAt(home),
       ask,
       appearance: filePort(home),
       onApplied: () => {
@@ -108,7 +112,7 @@ function listed(output: string): { current: unknown; themes: { id: string }[] } 
 describe('theme_list', () => {
   it('把盘上的主题与当前生效的那一份一起报出来', async () => {
     const one = await harness();
-    writeUserSkin(one.home, {
+    writeUserSkin(themesAt(one.home), {
       schemaVersion: 1,
       id: 'ocean-night',
       name: '深海',
@@ -182,7 +186,7 @@ describe('theme_save', () => {
 
     expect(result.ok).toBe(false);
     expect(result.output).toContain('surface');
-    expect(fs.existsSync(path.join(one.home, 'desktop', 'themes', 'ocean-night'))).toBe(false);
+    expect(fs.existsSync(path.join(themesAt(one.home).dir, 'ocean-night'))).toBe(false);
   });
 
   /**
