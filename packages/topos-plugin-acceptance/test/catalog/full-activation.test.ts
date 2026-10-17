@@ -50,31 +50,8 @@ afterAll(async () => {
 describe('随发行物提供的完整 CLI 插件目录', () => {
   it('所有启用插件可在同一进程完成激活，不受公开入口副作用污染', () => {
     expect(pluginHost.diagnostics).toEqual([]);
-    /*
-     * 唯一允许的"未满员"：声明了**可选**依赖、而该依赖不在 CLI 档位里。点名成表，
-     * 多出任何一个（包括必需依赖缺失、版本不符、声明缺漏）都会红。
-     */
-    const optionalGapPlugins = new Set(
-      pluginHost.outcomes
-        .filter(
-          (outcome) =>
-            outcome.state === 'degraded' &&
-            outcome.code === 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING' &&
-            outcome.missingDeclarations === undefined,
-        )
-        .map((outcome) => outcome.pluginId),
-    );
-    expect([...optionalGapPlugins]).toEqual(['@topos/plugin-automation']);
-    expect(
-      pluginHost.outcomes.filter(
-        (outcome) => outcome.state !== 'active' && !optionalGapPlugins.has(outcome.pluginId),
-      ),
-    ).toEqual([]);
-    expect(
-      pluginHost.catalog.filter(
-        (entry) => entry.state !== 'active' && !optionalGapPlugins.has(entry.manifest.id),
-      ),
-    ).toEqual([]);
+    expect(pluginHost.outcomes.filter((outcome) => outcome.state !== 'active')).toEqual([]);
+    expect(pluginHost.catalog.filter((entry) => entry.state !== 'active')).toEqual([]);
   });
 
   it('每一份提示词贡献都直接给出可装配目录，不依赖平台识别插件专用导出', () => {

@@ -11,6 +11,7 @@ import {
 } from './activation-failure.js';
 import {
   activateCandidates,
+  optionalDependencyNote,
   type PluginCandidate,
   type PluginPipelineResult,
 } from './candidate-pipeline.js';
@@ -132,13 +133,6 @@ class RuntimeActivationControl {
     const dependencyIssues = resolvePluginGraph(activeManifests).degraded.filter(
       (issue) => issue.pluginId === pluginId,
     );
-    if (dependencyIssues.length > 0) {
-      return {
-        state: 'degraded',
-        code: dependencyIssues[0]?.code ?? 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
-        reason: `可选依赖不可用：${dependencyIssues.map((issue) => issue.dependencyId).join('、')}。`,
-      };
-    }
     if (activation.missingDeclarations.length > 0) {
       return {
         state: 'degraded',
@@ -146,7 +140,7 @@ class RuntimeActivationControl {
         reason: `插件声明的贡献未注册：${activation.missingDeclarations.join('、')}。`,
       };
     }
-    return { state: 'active' };
+    return { state: 'active', ...(optionalDependencyNote(dependencyIssues) ?? {}) };
   }
 
   #setVerdict(pluginId: string, verdict: RuntimePluginVerdict, publish = true): void {
