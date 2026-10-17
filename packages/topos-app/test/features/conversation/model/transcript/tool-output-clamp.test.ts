@@ -1,7 +1,7 @@
 /**
  * **截了要说截了。**
  *
- * 用户实测原话：「外部 agent 的执行内容，应该是内容被截断了，导致看起来不对。」
+ * 用户实测原话：「接入的 agent 的执行内容，应该是内容被截断了，导致看起来不对。」
  * 屏幕上那句是 `The file … has been updated successfully. (file state is current in
  * your context`——**断在没闭合的左括号上**，正好 200 个字符，一个字都不交代。
  *

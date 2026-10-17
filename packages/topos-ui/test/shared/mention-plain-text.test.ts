@@ -12,9 +12,7 @@ import { mentionPlainText } from '@/shared/lib/mention.js';
 describe('引用的纯文本形态', () => {
   /** `agent` 与 `file` 两档带得动 `id|标签`，收出来的是标签。 */
   it('把引用收成标签本身，`@` 留着', () => {
-    expect(mentionPlainText('@agent{local-claude-code|Claude Code} 你好')).toBe(
-      '@Claude Code 你好',
-    );
+    expect(mentionPlainText('@agent{local-expert-a|示例助手} 你好')).toBe('@示例助手 你好');
   });
 
   it('一句里有几处就收几处，之间的原文一个字不动', () => {
@@ -28,7 +26,7 @@ describe('引用的纯文本形态', () => {
    * 名字）。收出来因此是标识本身——它至少是一个词，而不是一串花括号。
    */
   it('专家那一档收成它的标识', () => {
-    expect(mentionPlainText('@expert{local-claude-code} 你好')).toBe('@local-claude-code 你好');
+    expect(mentionPlainText('@expert{local-expert-a} 你好')).toBe('@local-expert-a 你好');
   });
 
   it('没有引用的那些逐字原样', () => {
@@ -37,6 +35,6 @@ describe('引用的纯文本形态', () => {
 
   /** 只有标识、没有标签时，落到标识——它总比一串花括号可读。 */
   it('省略标签的写法落到标识', () => {
-    expect(mentionPlainText('@agent{local-codex}')).toBe('@local-codex');
+    expect(mentionPlainText('@agent{local-expert-b}')).toBe('@local-expert-b');
   });
 });

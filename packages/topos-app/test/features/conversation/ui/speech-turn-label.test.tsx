@@ -1,7 +1,7 @@
 /**
  * **同一段转录里有多个外部执行者时，身份怎么表达。**
  *
- * 用户实测：同样是调用 Claude Code，小队里那一位与直接 `@` 的那一位体验差距太大——同一个
+ * 用户实测：同样是调用 示例助手，小队里那一位与直接 `@` 的那一位体验差距太大——同一个
  * 产品上并行跑着的两位执行者在屏幕上是同一个人。硬切 C6 之后平台不再认识「成员」：宿主查任务表
  * 给出的那一格只是插件帧 `speech.speaker` 上一个**不透明的标签**（`label`），平台照它把段分开、
  * 摆在抬头上，不解释它是什么。
@@ -10,7 +10,7 @@
  *
  *  1. **主 Agent 的段与外部执行段分得开**（`data-turn-owner`）；
  *  2. **带标签的外部段与直接 `@` 同等的身份表达**，多出一格标签（`data-turn-label`）；
- *  3. **并行时每一段各自认得出主人**——两位都跑在 `Claude Code` 上，靠标签分开。
+ *  3. **并行时每一段各自认得出主人**——两位都跑在 `示例助手` 上，靠标签分开。
  *
  * **一个文案断言都没有**（`topos/no-presentation-assertion`）：读的全是段根上那几个闭集值。
  */
@@ -82,7 +82,7 @@ describe('主 Agent 与外部执行者在同一段转录里', () => {
   it('主 Agent 自己的那一段与外部执行那一段分得开', () => {
     const transcript = feed([
       frame('leader', 1, { type: 'message.delta', channel: 'answer', text: '这件事我派人去办' }),
-      said('m1', 1, 'Claude Code', '我先看看这批改动碰了哪些文件', {
+      said('m1', 1, '示例助手', '我先看看这批改动碰了哪些文件', {
         where: '/repo',
         label: '复核',
       }),
@@ -99,7 +99,7 @@ describe('主 Agent 与外部执行者在同一段转录里', () => {
    */
   it('带标签的外部段说得出谁、跑在谁身上、在哪儿、到哪一步', () => {
     const transcript = feed([
-      said('m1', 1, 'Claude Code', '正在跑用例', { where: '/repo/nslide', label: '复核' }),
+      said('m1', 1, '示例助手', '正在跑用例', { where: '/repo/nslide', label: '复核' }),
     ]);
 
     const { container } = render(<TranscriptPane transcript={transcript} session={IDLE} />);
@@ -108,7 +108,7 @@ describe('主 Agent 与外部执行者在同一段转录里', () => {
       {
         owner: 'speaker',
         label: '复核',
-        product: 'Claude Code',
+        product: '示例助手',
         state: 'running',
         where: '/repo/nslide',
       },
@@ -123,8 +123,8 @@ describe('主 Agent 与外部执行者在同一段转录里', () => {
   it('两位外部执行者并行时各自认得出主人', () => {
     const transcript = feed([
       frame('leader', 1, { type: 'message.delta', channel: 'answer', text: '拆成两件事同时办' }),
-      said('m1', 1, 'Claude Code', '在读代码', { where: '/repo/nslide', label: '复核' }),
-      said('m2', 1, 'Claude Code', '在跑探针', { where: '/repo', label: '勘察' }),
+      said('m1', 1, '示例助手', '在读代码', { where: '/repo/nslide', label: '复核' }),
+      said('m2', 1, '示例助手', '在跑探针', { where: '/repo', label: '勘察' }),
     ]);
 
     const { container } = render(<TranscriptPane transcript={transcript} session={RUNNING} />);
@@ -132,7 +132,7 @@ describe('主 Agent 与外部执行者在同一段转录里', () => {
     const rendered = turns(container);
     expect(rendered.map((turn) => turn.label)).toEqual([null, '复核', '勘察']);
     // 产品名相同——**分开靠的不是它**，这一条正是"只留产品名就分不开"的反证。
-    expect(rendered.map((turn) => turn.product)).toEqual([null, 'Claude Code', 'Claude Code']);
+    expect(rendered.map((turn) => turn.product)).toEqual([null, '示例助手', '示例助手']);
     expect(rendered.map((turn) => turn.where)).toEqual([null, '/repo/nslide', '/repo']);
   });
 
@@ -140,7 +140,7 @@ describe('主 Agent 与外部执行者在同一段转录里', () => {
    * **对照组：`@` 出来的那一段没有标签。** 帧上没有标签，平台不编一个名字。
    */
   it('@ 出来的那一段没有标签', () => {
-    const transcript = feed([said('x1', 1, 'Claude Code', '你好', { where: '/ws' })]);
+    const transcript = feed([said('x1', 1, '示例助手', '你好', { where: '/ws' })]);
 
     const { container } = render(<TranscriptPane transcript={transcript} session={IDLE} />);
 

@@ -116,16 +116,14 @@ describe('复制用户消息', () => {
     const clipboard = stubClipboard();
     render(
       <TranscriptPane
-        transcript={userTranscript('@expert{local-claude-code|Claude Code} 读 @file{a1|notes.md}')}
+        transcript={userTranscript('@expert{local-expert-a|示例助手} 读 @file{a1|notes.md}')}
         session={undefined}
       />,
     );
 
     await clickCopy();
 
-    expect(clipboard.written).toEqual([
-      '@expert{local-claude-code|Claude Code} 读 @file{a1|notes.md}',
-    ]);
+    expect(clipboard.written).toEqual(['@expert{local-expert-a|示例助手} 读 @file{a1|notes.md}']);
   });
 
   /** 换行也是原句的一部分：往返一圈之后它既不该消失，也不该翻倍。 */

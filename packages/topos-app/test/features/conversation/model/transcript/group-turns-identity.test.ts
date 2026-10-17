@@ -19,7 +19,7 @@ const ROWS: readonly GuiRow[] = [
     frozen: true,
     seq: 2,
     text: '好',
-    speaker: 'Codex',
+    speaker: '示例助手B',
     runId: 'x1',
   },
   { id: 'k', kind: 'tool', frozen: true, seq: 3, name: 'Read', runId: 'x1' },
@@ -37,7 +37,7 @@ describe('groupTurns 的行身份', () => {
 
   it('补上 speaker 的行，两次分块给出同一个对象', () => {
     const first = assistantRows(ROWS)[1];
-    expect(first?.speaker).toBe('Codex');
+    expect(first?.speaker).toBe('示例助手B');
     expect(assistantRows(ROWS)[1]).toBe(first);
   });
 });

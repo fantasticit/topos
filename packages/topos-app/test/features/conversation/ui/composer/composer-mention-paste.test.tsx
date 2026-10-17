@@ -101,7 +101,7 @@ describe('粘贴引用文本', () => {
 
     pasteText(
       editorOf(view.container),
-      '@expert{local-claude-code|Claude Code} 交给 @expert{researcher} 复核',
+      '@expert{local-expert-a|示例助手} 交给 @expert{researcher} 复核',
     );
 
     await waitFor(() => {
