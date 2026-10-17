@@ -4,8 +4,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import { resolveWithinWorkspace, type SessionContext } from '@topos/core';
+
 import { DEFAULT_UPLOADS_DIRNAME } from '@topos/core/protocol';
 
+import { externalInputsRootOf } from '../data-dirs.js';
 import {
   ExternalFileLibraryUnavailableError,
   type ExternalFileLibrary,
@@ -49,9 +51,7 @@ export async function externalFileReferences(
     .update(JSON.stringify([userId, owner.workspace.workspaceId, owner.sessionId]))
     .digest('hex');
   const directory = path.join(
-    owner.workspace.process.home,
-    'external-agent',
-    'inputs',
+    externalInputsRootOf(owner.workspace.process.layout, userId),
     scope,
     randomUUID(),
   );

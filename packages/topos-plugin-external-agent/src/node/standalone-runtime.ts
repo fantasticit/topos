@@ -26,6 +26,7 @@ import { createExternalAdapters } from '../adapters.js';
 import { externalAuditEvent } from '../audit-event.js';
 import { createExternalProfileQueries } from '../profile-queries.js';
 import { createNodeWorkspaceManager } from './workspace.js';
+import { externalWorktreesRootOf } from './data-dirs.js';
 import { openConfiguredMessageBridge } from './message-bridge-config.js';
 import { isExternalProcessAlive } from './process-alive.js';
 import { createExternalTaskProcessSupervisor } from './task-process-control.js';
@@ -70,7 +71,7 @@ export function createStandaloneExternalRuntime(options: StandaloneExternalRunti
     pid: process.pid,
     ownerAlive: isExternalProcessAlive,
     workspace: createNodeWorkspaceManager({
-      root: path.join(context.home, 'external-agent', 'worktrees'),
+      root: externalWorktreesRootOf(context.layout, userId),
       docs: context.docs,
       supervisor,
       env,

@@ -13,7 +13,7 @@ export async function cliInstallDirectories(
   if (!['codex', 'claude', 'gemini', 'agy'].includes(paths.parse(command).name.toLowerCase())) {
     return [];
   }
-  const home = value(env, process.platform === 'win32' ? 'USERPROFILE' : 'HOME');
+  const osHome = value(env, process.platform === 'win32' ? 'USERPROFILE' : 'HOME');
   const roaming = value(env, 'APPDATA');
   const local = value(env, 'LOCALAPPDATA');
   const commandName = paths.parse(command).name.toLowerCase();
@@ -26,14 +26,14 @@ export async function cliInstallDirectories(
   if (commandName === 'codex') {
     add(value(env, 'CODEX_INSTALL_DIR'));
   }
-  add(home, '.local', 'bin');
+  add(osHome, '.local', 'bin');
   add(value(env, 'npm_config_prefix'), ...(process.platform === 'win32' ? [] : ['bin']));
   add(value(env, 'PNPM_HOME'));
   add(value(env, 'NVM_SYMLINK'));
   add(value(env, 'VOLTA_HOME'), 'bin');
   add(value(env, 'BUN_INSTALL'), 'bin');
-  add(home, '.volta', 'bin');
-  add(home, '.bun', 'bin');
+  add(osHome, '.volta', 'bin');
+  add(osHome, '.bun', 'bin');
   if (process.platform === 'win32') {
     if (commandName === 'codex') {
       add(local, 'Programs', 'OpenAI', 'Codex', 'bin');
@@ -62,11 +62,11 @@ export async function cliInstallDirectories(
       dirs.push(...(await versionBins(root)));
     }
   } else {
-    if (home) {
-      dirs.push(...(await versionBins(paths.join(home, '.nvm', 'versions', 'node'), '', 'bin')));
+    if (osHome) {
+      dirs.push(...(await versionBins(paths.join(osHome, '.nvm', 'versions', 'node'), '', 'bin')));
       dirs.push(
         ...(await versionBins(
-          value(env, 'FNM_DIR') ?? paths.join(home, '.local', 'share', 'fnm'),
+          value(env, 'FNM_DIR') ?? paths.join(osHome, '.local', 'share', 'fnm'),
           'node-versions',
           'installation',
           'bin',
