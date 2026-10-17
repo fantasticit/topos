@@ -1,5 +1,4 @@
 import { stat } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
 
 import {
   backgroundServiceContribution,
@@ -7,6 +6,7 @@ import {
   resolveWithinWorkspace,
   runContribution,
   toolExtensionContribution,
+  userDataDocKey,
   type PluginBackgroundServiceContext,
   type PluginControlContribution,
   type PluginRunContribution,
@@ -17,6 +17,7 @@ import {
   type ToolExtensionContribution,
 } from '@topos/plugin-node-api';
 
+import { pendingDeliveryPrefix } from './delivery-control.js';
 import { assistantRoutingStore, assistantStore } from './assistant-store.js';
 import { CONNECTOR_CONTROL_METHODS, handleConnectorControl } from './connector-control.js';
 import { ConnectorEngine } from './engine.js';
@@ -163,7 +164,7 @@ function createManager(context: RequiredRuntimeContext): ConnectorManager {
     return createProviderAdapter(value, {
       media: context.runtime.blobs,
       documents: context.runtime.docs,
-      documentNamespace: `users/${context.userId}/channels`,
+      documentNamespace: userDataDocKey(context.userId, 'channels'),
     });
   });
   const managerRef: { current?: ConnectorManager } = {};
@@ -319,7 +320,7 @@ interface PendingDelivery {
 }
 
 function pendingPrefix(runtime: ActiveRuntime): string {
-  return `users/${runtime.context.userId}/connectors/results`;
+  return pendingDeliveryPrefix(runtime.context.userId);
 }
 
 function startPendingDeliveries(runtime: ActiveRuntime): () => Promise<void> {
@@ -397,8 +398,4 @@ async function deliverPending(runtime: ActiveRuntime, key: string): Promise<void
   await docs.delete(key);
 }
 
-/** 自动化插件仍按输入 id 写确定性请求键；发送和状态所有权由消息通道运行时持有。 */
-export function pendingDeliveryKey(userId: string, inputId: string): string {
-  const id = createHash('sha256').update(inputId).digest('hex');
-  return `users/${userId}/connectors/results/${id}.json`;
-}
+export { pendingDeliveryKey } from './delivery-control.js';

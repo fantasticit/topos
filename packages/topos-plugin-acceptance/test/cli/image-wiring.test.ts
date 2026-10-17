@@ -230,7 +230,7 @@ async function sectionsOf(env: Readonly<Record<string, string>>): Promise<readon
 }
 
 describe('指派了图像理解模型的机器', () => {
-  it('Wiki owner 缺席时图像理解贡献仍激活，并明确报告可选依赖降级', () => {
+  it('Wiki owner 缺席时图像理解仍是 active，并留下可选依赖缺席的说明', () => {
     expect(pluginHost.catalog.some((entry) => entry.manifest.id === '@topos/plugin-wiki')).toBe(
       false,
     );
@@ -238,7 +238,7 @@ describe('指派了图像理解模型的机器', () => {
       (entry) => entry.manifest.id === '@topos/plugin-image-understanding',
     );
     expect(imageUnderstanding).toMatchObject({
-      state: 'degraded',
+      state: 'active',
       code: 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
     });
     expect(

@@ -162,7 +162,7 @@ describe('用途与模态兼容性', () => {
       true,
     ],
     [
-      '记忆整理',
+      '持久背景整理',
       { anyOf: [{ purpose: 'chat' as const, outputModalities: ['text' as const] }] },
       chat('organizer'),
       true,

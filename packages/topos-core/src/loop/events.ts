@@ -16,7 +16,7 @@
  * ```
  *
  * 五个点**全部是瀑布事件**：拦截器拿到 `next()`，不调用即中断链条。
- * 工作项注入、记忆注入、上下文临近提醒都挂在这里，**不动主循环一行**。
+ * 条目注入、持久背景注入、上下文临近提醒都挂在这里，**不动主循环一行**。
  *
  * **`agent/pre-step` 与 `agent/request` 为什么是两个点，不是一个**：
  * 前者必须派发在输入落盘**之前**（拦截器要能改写、拒绝本次输入，改写后的那一份
@@ -160,7 +160,7 @@ export interface TurnStoppingPayload {
 
 /**
  * 轮次即将结束。**拦截器改变不了这个结果**（见文件头），
- * 它能做的是在轮次关闭前追加记录、落工作项、发通知。
+ * 它能做的是在轮次关闭前追加记录、落条目、发通知。
  */
 export const AGENT_TURN_STOPPING: WaterfallEventDefinition<
   TurnStoppingPayload,

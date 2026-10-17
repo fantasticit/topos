@@ -70,8 +70,8 @@ describe('产物跟着轮次走', () => {
 
     render(<TranscriptPane transcript={state} session={undefined} />);
 
-    expect(turnAt(0)?.querySelector('[data-artifact-card="a1"]')).not.toBeNull();
-    expect(turnAt(1)?.querySelector('[data-artifact-card="a1"]')).toBeNull();
+    expect(turnAt(0)?.querySelector('[data-session-file-card="a1"]')).not.toBeNull();
+    expect(turnAt(1)?.querySelector('[data-session-file-card="a1"]')).toBeNull();
   });
 
   it('同一件产物只画一次——重连重放会把同一条再送一遍', () => {
@@ -84,7 +84,7 @@ describe('产物跟着轮次走', () => {
 
     render(<TranscriptPane transcript={state} session={undefined} />);
 
-    expect(document.querySelectorAll('[data-artifact-card="a1"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-session-file-card="a1"]')).toHaveLength(1);
   });
 
   it('同一轮的产物收进一条紧凑文件栏，不再各占一张卡', () => {
@@ -99,9 +99,9 @@ describe('产物跟着轮次走', () => {
 
     render(<TranscriptPane transcript={state} session={undefined} />);
 
-    const shelf = turnAt(0)?.querySelector('[data-artifact-shelf]');
+    const shelf = turnAt(0)?.querySelector('[data-session-file-shelf]');
     expect(shelf).not.toBeNull();
-    expect(shelf?.querySelectorAll('[data-artifact-card]')).toHaveLength(2);
+    expect(shelf?.querySelectorAll('[data-session-file-card]')).toHaveLength(2);
   });
 
   it('历史回放按资料库里的运行归属把产物放回对应轮次', () => {
@@ -150,9 +150,9 @@ describe('产物跟着轮次走', () => {
       />,
     );
 
-    expect(turnAt(0)?.querySelector('[data-artifact-card="a1"]')).not.toBeNull();
-    expect(turnAt(0)?.querySelector('[data-artifact-card="a2"]')).toBeNull();
-    expect(turnAt(1)?.querySelector('[data-artifact-card="a2"]')).not.toBeNull();
+    expect(turnAt(0)?.querySelector('[data-session-file-card="a1"]')).not.toBeNull();
+    expect(turnAt(0)?.querySelector('[data-session-file-card="a2"]')).toBeNull();
+    expect(turnAt(1)?.querySelector('[data-session-file-card="a2"]')).not.toBeNull();
   });
 
   it('长对话截掉早期轮次后，窗口内产物仍按完整历史的运行归属定位', () => {
@@ -219,8 +219,8 @@ describe('产物跟着轮次走', () => {
       />,
     );
 
-    expect(document.querySelector('[data-artifact-card="current-artifact"]')).not.toBeNull();
-    expect(document.querySelector('[data-artifact-card="old-artifact"]')).toBeNull();
+    expect(document.querySelector('[data-session-file-card="current-artifact"]')).not.toBeNull();
+    expect(document.querySelector('[data-session-file-card="old-artifact"]')).toBeNull();
   });
 
   it('窗口从同一助手轮次中间截断时，该轮产物不会因块首行变化而消失', () => {
@@ -263,7 +263,7 @@ describe('产物跟着轮次走', () => {
       />,
     );
 
-    expect(document.querySelector('[data-artifact-card="same-turn-artifact"]')).not.toBeNull();
+    expect(document.querySelector('[data-session-file-card="same-turn-artifact"]')).not.toBeNull();
   });
 });
 

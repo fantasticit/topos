@@ -717,8 +717,8 @@ function AssistantTurn(props: {
         {files.length === 0 ? null : (
           <section
             className={styles.turnArtifacts}
-            data-turn-artifacts="true"
-            data-turn-artifact-count={String(
+            data-turn-session-files="true"
+            data-turn-session-file-count={String(
               files.filter((row) => row.overflow === undefined).length,
             )}
             aria-label="本轮产物"

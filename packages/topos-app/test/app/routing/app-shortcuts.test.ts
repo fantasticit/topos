@@ -29,3 +29,21 @@ it('旧自定义组合优先于新增操作的默认组合', () => {
   expect(loaded.newTask).toBe('modifier|Comma');
   expect(loaded.openSettings).toBe('none');
 });
+
+it('旧持久化 id 的自定义绑定迁到会话文件面板的新 id', () => {
+  localStorage.setItem(
+    'topos.app-shortcuts.v1',
+    JSON.stringify({ toggleArtifacts: 'modifier|shift|KeyJ' }),
+  );
+  const loaded = loadAppShortcuts();
+  expect(loaded.toggleSessionFiles).toBe('modifier|shift|KeyJ');
+  expect('toggleArtifacts' in loaded).toBe(false);
+});
+
+it('新 id 已有用户设置时不被旧 id 覆盖', () => {
+  localStorage.setItem(
+    'topos.app-shortcuts.v1',
+    JSON.stringify({ toggleArtifacts: 'modifier|shift|KeyJ', toggleSessionFiles: 'none' }),
+  );
+  expect(loadAppShortcuts().toggleSessionFiles).toBe('none');
+});

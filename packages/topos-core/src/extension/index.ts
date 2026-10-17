@@ -24,7 +24,7 @@
  * |---|---|---|
  * | 模型可见事件 + 投影器 | `registerModelVisibleEvent` | core 不解释扩展事件，**无法机检**它的「模型可见即已记录」 |
  * | 运行拦截器 | `registerRunInterceptor` | 顺序由显式 `order` 定，冲突要人来裁 |
- * | 工作项执行体 | `createWorkExecutorRegistry().register` | 漏注册会让项停在进行中（有停摆出口报警） |
+ * | 条目执行体 | `createWorkExecutorRegistry().register` | 漏注册会让项停在进行中（有停摆出口报警） |
  * | 提示词节 | `createPromptRegistry().register` | order 区间受限，插不到安全约束节之前 |
  *
  * **工具与派生运行不在这张表里**：它们走 `AgentConfig` 的
@@ -49,7 +49,7 @@ export { EXTENSION_METRIC_KEY_PATTERN } from '../session/sealed-facts.js';
 /**
  * 从一次派生运行自己的日志里取**最后一段助手文本**当作它的结论。
  *
- * 子代理与团队成员各要一份，而两份必然漂移：一方哪天改成"取最后两段"或"跳过工具调用
+ * 派生运行与组内成员各要一份，而两份必然漂移：一方哪天改成"取最后两段"或"跳过工具调用
  * 之后的那段"，另一方不会跟，于是同一个概念在两条路上给出不同的答案，且没有任何地方
  * 会红。两块外置之后它们分属两个包，这条漂移风险只增不减——**因此实现留在 core，
  * 只此一处**，两个包都从这里引。
@@ -129,9 +129,9 @@ export {
 } from '../composition/interceptors.js';
 
 /*
- * **工作项执行体不在这里了。** `WorkExecutorRegistry` / `dispatchKeyOf` /
+ * **条目执行体不在这里了。** `WorkExecutorRegistry` / `dispatchKeyOf` /
  * `ExtensionAssignee` 随领域能力整块搬给了它的 owner——D5 开放的那个键空间
- * 本来就属于工作项那一块，留在 core 的扩展面上等于让 core 认识一个它不再拥有的概念。
+ * 本来就属于条目那一块，留在 core 的扩展面上等于让 core 认识一个它不再拥有的概念。
  * 要注册一种执行者的执行体，从那个包引 `createWorkExecutorRegistry`。
  */
 

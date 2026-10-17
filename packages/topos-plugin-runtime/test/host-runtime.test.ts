@@ -406,7 +406,7 @@ describe('通用插件 host runtime', () => {
     await runtime.revoke();
   });
 
-  it('运行期按当前激活集合重算 optional 降级，并按 required 闭包停用消费方', async () => {
+  it('运行期按当前激活集合重算 optional 缺席说明，并按 required 闭包停用消费方', async () => {
     const fixture = await dependencyFixture();
     const runtime = await startPluginRuntimeHost({ bundled: fixture });
     const stateOf = (pluginId: string) =>
@@ -418,7 +418,7 @@ describe('通用插件 host runtime', () => {
     await runtime.setEnabledPluginIds(new Set([fixture.ids.optional, fixture.ids.required]));
 
     expect(stateOf(fixture.ids.provider)).toBe('disabled');
-    expect(stateOf(fixture.ids.optional)).toBe('degraded');
+    expect(stateOf(fixture.ids.optional)).toBe('active');
     expect(stateOf(fixture.ids.required)).toBe('disabled');
 
     await runtime.setEnabledPluginIds(new Set(Object.values(fixture.ids)));
@@ -442,7 +442,7 @@ describe('通用插件 host runtime', () => {
     expect(entryOf(fixture.ids.required)).toMatchObject({ state: 'disabled' });
     expect(entryOf(fixture.ids.required)?.code).toBeUndefined();
     expect(entryOf(fixture.ids.optional)).toMatchObject({
-      state: 'degraded',
+      state: 'active',
       code: 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
     });
     await runtime.revoke();
@@ -461,13 +461,13 @@ describe('通用插件 host runtime', () => {
     const degraded = runtime.catalog.find((entry) => entry.manifest.id === fixture.ids.optional);
     expect(optional).toMatchObject({ state: 'active' });
     expect(degraded).toMatchObject({
-      state: 'degraded',
+      state: 'active',
       code: 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
     });
     expect(degraded?.reason).toContain(fixture.ids.provider);
 
     await runtime.setEnabledPluginIds(new Set([fixture.ids.provider, fixture.ids.optional]));
-    expect(degraded).toMatchObject({ state: 'degraded' });
+    expect(degraded).toMatchObject({ code: 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING' });
     const restored = runtime.catalog.find((entry) => entry.manifest.id === fixture.ids.optional);
     expect(restored).toMatchObject({ state: 'active' });
     expect(restored?.code).toBeUndefined();

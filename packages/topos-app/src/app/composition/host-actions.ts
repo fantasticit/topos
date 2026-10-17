@@ -56,7 +56,7 @@ export interface HostActions {
   archiveSession(sessionId: string): Promise<readonly UiSession[] | undefined>;
   /** 把一条归档掉的任务放回任务列表。归档提示里的撤销用它。 */
   unarchiveSession(sessionId: string): Promise<readonly UiSession[] | undefined>;
-  /** 拨一个能力块。连接器即时启停，其余能力在下一次运行装配时生效。 */
+  /** 拨一个能力块。部分能力即时启停，其余能力在下一次运行装配时生效。 */
   setCapabilityEnabled(pluginId: string, enabled: boolean): Promise<void>;
   /**
    * 给一块能力指派（或取消指派）它要用的那个模型档案。

@@ -86,7 +86,7 @@ export function useSummon(input: SummonPortInput): SummonPort {
   /*
    * **工作区还没定下来时一次都不问。** 空的 `workspaceId` 发过去宿主会拒
    * （`workspaceId 必须是非空字符串`），那不是一次查询是一次噪音，而它被 `catch`
-   * 吞掉之后与「这台机器上一个都没装」不可分辨——团队那一路为这件事挨过三次报告。
+   * 吞掉之后与「这台机器上一个都没装」不可分辨——成员组那一路为这件事挨过三次报告。
    */
   useEffect(() => {
     if (service === undefined || workspaceId === '' || pending !== undefined) {

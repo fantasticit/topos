@@ -70,7 +70,7 @@ it('当前对话没有产物时，产物快捷键给出反馈而不是静默吃�
 });
 
 /**
- * 接线本身要守住「取最近那件」——只测 `latestArtifactOf` 的话，调用点改回 `find` 也不会红。
+ * 接线本身要守住「取最近那件」——只测 `latestSessionFileOf` 的话，调用点改回 `find` 也不会红。
  */
 it('产物快捷键打开的是当前对话最近的一件产物', async () => {
   const onRetrieve = vi.fn(async () => ({ mediaType: 'text/plain', bytes: 'AA==' }));

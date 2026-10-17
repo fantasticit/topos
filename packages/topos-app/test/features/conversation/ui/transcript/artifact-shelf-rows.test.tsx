@@ -24,13 +24,13 @@ const rows: readonly GuiRow[] = [
 it('图片网格与附件各占一行，附件排在图片之后', () => {
   const { container } = render(<FileShelf rows={rows} />);
 
-  const shelf = container.querySelector('[data-artifact-shelf]');
+  const shelf = container.querySelector('[data-session-file-shelf]');
   expect(shelf, '产物架没渲染出来').toBeInstanceOf(HTMLElement);
   const grid = shelf?.querySelector('[data-image-rail]');
-  const files = shelf?.querySelector('[data-artifact-files]');
+  const files = shelf?.querySelector('[data-session-file-files]');
   expect(grid, '图片那一档没有自己的容器').toBeInstanceOf(HTMLElement);
   expect(files, '附件那一档没有自己的容器').toBeInstanceOf(HTMLElement);
-  expect(files?.getAttribute('data-artifact-files-layout')).toBe('responsive-grid');
+  expect(files?.getAttribute('data-session-file-files-layout')).toBe('responsive-grid');
 
   /*
    * **两者是产物架的直接子元素，且图在前。** 少了这一条，把附件塞进图片网格里面
@@ -43,11 +43,11 @@ it('图片网格与附件各占一行，附件排在图片之后', () => {
 
 it('每份附件都有独立的类型、文字与动作区域', () => {
   const { container } = render(<FileShelf rows={[rows[2] as GuiRow]} />);
-  const card = container.querySelector('[data-artifact-card="b1"]');
+  const card = container.querySelector('[data-session-file-card="b1"]');
 
-  expect(card?.querySelector('[data-artifact-file-icon]')).not.toBeNull();
-  expect(card?.querySelector('[data-artifact-file-copy]')).not.toBeNull();
-  expect(card?.querySelector('[data-artifact-file-actions]')).not.toBeNull();
+  expect(card?.querySelector('[data-session-file-icon]')).not.toBeNull();
+  expect(card?.querySelector('[data-session-file-copy]')).not.toBeNull();
+  expect(card?.querySelector('[data-session-file-actions]')).not.toBeNull();
 });
 
 /*
@@ -58,7 +58,7 @@ it('这一轮没有图片时不摆空的图片容器', () => {
   const { container } = render(<FileShelf rows={[rows[2] as GuiRow]} />);
 
   expect(container.querySelector('[data-image-rail]')).toBeNull();
-  expect(container.querySelector('[data-artifact-files]')).toBeInstanceOf(HTMLElement);
+  expect(container.querySelector('[data-session-file-files]')).toBeInstanceOf(HTMLElement);
 });
 
 /*
@@ -70,5 +70,5 @@ it('这一轮只有图片时不摆空的附件容器', () => {
   const { container } = render(<FileShelf rows={rows.slice(0, 2)} />);
 
   expect(container.querySelector('[data-image-rail]')).toBeInstanceOf(HTMLElement);
-  expect(container.querySelector('[data-artifact-files]')).toBeNull();
+  expect(container.querySelector('[data-session-file-files]')).toBeNull();
 });

@@ -26,19 +26,14 @@ import path from 'node:path';
 import { createProcessContext, type ProcessContext } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import {
-  automationRunsDirSegments,
-  automationTaskKey,
-  type AutomationRunRecord,
-  type AutomationTask,
-  type ScheduleWindow,
-} from '@/index.js';
+import { type AutomationRunRecord, type AutomationTask, type ScheduleWindow } from '@/index.js';
 import { createAutomationStore, type AutomationStore } from '@/node/store.js';
 import {
   startScheduleLoop,
   type ScheduleLoopController,
   type ScheduleLoopOptions,
 } from '@/node/loop.js';
+import { automationRunsDirSegments, automationTaskKey } from '@/node/user-data.js';
 
 const USER = 'local';
 /** 组合根注入的缺省时区。用例里**钉死**，免得同一份用例在两台机器上是两个含义。 */

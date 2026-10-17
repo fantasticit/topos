@@ -250,7 +250,7 @@ export async function runAgentLoop(options: LoopRunOptions): Promise<LoopRunResu
   /*
    * **先等运行派出的执行体收尾，再给这次运行盖章。**
    *
-   * 模型循环返回只能说明它自己不再欠工具结果；子代理、团队成员等执行体
+   * 模型循环返回只能说明它自己不再欠工具结果；派生运行、组内成员等执行体
    * 仍可能在收尾。这一步必须位于墙钟结算和 `run.settled` / `run.finished`
    * 之前，否则实时界面与历史回放会同时得到一个过早的终点。
    */

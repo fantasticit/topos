@@ -39,12 +39,11 @@ import {
 } from '../task-doc.js';
 import {
   AUTOMATION_TASK_SUFFIX,
-  automationTaskKey,
-  automationTasksPrefix,
   type AutomationRunInput,
   type AutomationRunRecord,
   type AutomationTask,
 } from '../types.js';
+import { automationTaskKey, automationTasksPrefix } from './user-data.js';
 
 export type {
   AutomationApprovedMode,
@@ -55,12 +54,6 @@ export type {
   AutomationTask,
   AutomationTrigger,
   SummonRef,
-} from '../types.js';
-export {
-  automationRunsDirSegments,
-  automationTaskDirSegments,
-  automationTaskKey,
-  automationTasksPrefix,
 } from '../types.js';
 
 export interface AutomationStoreOptions {

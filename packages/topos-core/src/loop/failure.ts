@@ -207,7 +207,7 @@ export function countsAgainstRetryBudget(failure: ToolFailureClass | undefined):
  *
  * ## 为什么需要它：一次实测事故
  *
- * 只读子代理被要求把报告存到文件。它用 shell 的写命令被拒 → 换语言运行时的文件 API
+ * 只读派生运行被要求把报告存到文件。它用 shell 的写命令被拒 → 换语言运行时的文件 API
  * 被拒 → 再换第三种写法……**反复 12 次**，正好撞满 `DEFAULT_MAX_TOOL_FAILURES` 才停。
  * 失败预算是响了，只是响得太贵：12 次失败 = 12 次完整的模型请求，而答案在第一次就
  * 已经确定。失败预算按「失败了多少次」计数，它**分辨不出**「12 次不同的失败」与

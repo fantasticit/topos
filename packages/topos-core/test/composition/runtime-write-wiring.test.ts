@@ -3,7 +3,7 @@
  *
  * 本仓有过一次「有实现、有用例、有导出，全仓零调用者」的先例（`orphanJobsOf`）。
  * 边界代码尤其吃这一套：`guardRuntimeWritePath` 单测再绿，只要 `createToolSuite`
- * 那两行没接上，用户看到的仍然是"模型写不进新主题"，而没有任何一处会报错。
+ * 那两行没接上，用户看到的仍然是"模型写不进新条目"，而没有任何一处会报错。
  *
  * 反向的三条同样是接线证据：可写根经 `assertRuntimeWriteAccess` 校验，因此
  * 会话日志、捆绑的 Node 与明文密钥写不进去——它们不是被一条规则点名挡住的，
@@ -29,10 +29,10 @@ afterEach(async () => {
   fixture = undefined;
 });
 
-function themesOf(one: AgentFixture): string {
-  const themes = path.join(one.home, 'desktop', 'themes');
-  fs.mkdirSync(themes, { recursive: true });
-  return themes;
+function scratchOf(one: AgentFixture): string {
+  const scratch = path.join(one.home, 'desktop', 'scratch-a');
+  fs.mkdirSync(scratch, { recursive: true });
+  return scratch;
 }
 
 function toolOf(one: AgentFixture, name: string, roots: readonly string[]) {
@@ -45,27 +45,27 @@ function toolOf(one: AgentFixture, name: string, roots: readonly string[]) {
 }
 
 describe('`.topos` 的可写口子接到了组合根', () => {
-  it('模型写得进开放出来的主题目录', async () => {
+  it('模型写得进开放出来的开放目录', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
-    const themes = themesOf(fixture);
-    const { tool, suite } = toolOf(fixture, 'Write', [themes]);
+    const scratch = scratchOf(fixture);
+    const { tool, suite } = toolOf(fixture, 'Write', [scratch]);
 
     const result = await tool.execute(
-      { path: 'dusk/theme.json', scope: 'runtime', contents: '{"id":"dusk"}\n' },
+      { path: 'dusk/item.json', scope: 'runtime', contents: '{"id":"dusk"}\n' },
       suite.context,
     );
 
     expect(result.ok).toBe(true);
-    expect(fs.readFileSync(path.join(themes, 'dusk', 'theme.json'), 'utf8')).toBe(
+    expect(fs.readFileSync(path.join(scratch, 'dusk', 'item.json'), 'utf8')).toBe(
       '{"id":"dusk"}\n',
     );
   });
 
-  it('读得到刚写下的主题——可写根同时是可读根，否则下次覆盖前读不了它', async () => {
+  it('读得到刚写下的条目——可写根同时是可读根，否则下次覆盖前读不了它', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
-    const themes = themesOf(fixture);
-    fs.writeFileSync(path.join(themes, 'dawn.json'), '{"id":"dawn"}\n', 'utf8');
-    const { tool, suite } = toolOf(fixture, 'Read', [themes]);
+    const scratch = scratchOf(fixture);
+    fs.writeFileSync(path.join(scratch, 'dawn.json'), '{"id":"dawn"}\n', 'utf8');
+    const { tool, suite } = toolOf(fixture, 'Read', [scratch]);
 
     const result = await tool.execute({ path: 'dawn.json', scope: 'runtime' }, suite.context);
 
@@ -73,13 +73,13 @@ describe('`.topos` 的可写口子接到了组合根', () => {
     expect(result.output).toBe('{"id":"dawn"}\n');
   });
 
-  it('读了再改一份既有主题，整条路走得通', async () => {
+  it('读了再改一份既有条目，整条路走得通', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
-    const themes = themesOf(fixture);
-    const file = path.join(themes, 'dawn.json');
+    const scratch = scratchOf(fixture);
+    const file = path.join(scratch, 'dawn.json');
     fs.writeFileSync(file, '{"id":"dawn"}\n', 'utf8');
     // 同一份 suite：登记册（先读后写）挂在它的 context 上，两份 suite 各有各的册子。
-    const suite = createToolSuite(fixture.run, { ...BASE, runtimeWritableRoots: [themes] });
+    const suite = createToolSuite(fixture.run, { ...BASE, runtimeWritableRoots: [scratch] });
     const read = suite.tools.find((candidate: Tool) => candidate.name === 'Read');
     const edit = suite.tools.find((candidate: Tool) => candidate.name === 'Edit');
 
@@ -97,9 +97,9 @@ describe('`.topos` 的可写口子接到了组合根', () => {
 describe('同一条路上运行时必需的东西仍然改不得', () => {
   it('会话日志写不进去：可写清单里从来没有它', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
-    const themes = themesOf(fixture);
+    const scratch = scratchOf(fixture);
     const log = path.join(fixture.workspace.scope.paths.sessions, 'x.jsonl');
-    const { tool, suite } = toolOf(fixture, 'Write', [themes]);
+    const { tool, suite } = toolOf(fixture, 'Write', [scratch]);
 
     const result = await tool.execute(
       { path: log, scope: 'runtime', contents: '篡改\n' },
@@ -112,10 +112,10 @@ describe('同一条路上运行时必需的东西仍然改不得', () => {
 
   it('明文密钥所在的系统配置改不动', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
-    const themes = themesOf(fixture);
+    const scratch = scratchOf(fixture);
     const config = path.join(fixture.home, 'config.json');
     fs.writeFileSync(config, JSON.stringify({ models: { secrets: { p1: SECRET } } }), 'utf8');
-    const { tool, suite } = toolOf(fixture, 'Write', [themes]);
+    const { tool, suite } = toolOf(fixture, 'Write', [scratch]);
 
     const result = await tool.execute(
       { path: config, scope: 'runtime', contents: '{}' },
@@ -128,11 +128,11 @@ describe('同一条路上运行时必需的东西仍然改不得', () => {
 
   it('捆绑的 Node 入口改不动，且拒绝理由说得出它是运行时必需的', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
-    const themes = themesOf(fixture);
+    const scratch = scratchOf(fixture);
     const bin = path.join(fixture.home, 'bin', 'node');
     fs.mkdirSync(path.dirname(bin), { recursive: true });
     fs.writeFileSync(bin, '#!伪装的 Node\n', 'utf8');
-    const { tool, suite } = toolOf(fixture, 'Write', [themes]);
+    const { tool, suite } = toolOf(fixture, 'Write', [scratch]);
 
     const result = await tool.execute({ path: bin, scope: 'runtime', contents: '' }, suite.context);
 
@@ -167,11 +167,11 @@ describe('凡是认得 runtime 这个 scope 的工具，都过同一份判定', 
 
   it('每一个都拒绝捆绑的 Node 入口', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
-    const themes = themesOf(fixture);
+    const scratch = scratchOf(fixture);
     const bin = path.join(fixture.home, 'bin', 'node');
     fs.mkdirSync(path.dirname(bin), { recursive: true });
     fs.writeFileSync(bin, '#!伪装的 Node\n', 'utf8');
-    const suite = createToolSuite(fixture.run, { ...BASE, runtimeWritableRoots: [themes] });
+    const suite = createToolSuite(fixture.run, { ...BASE, runtimeWritableRoots: [scratch] });
     const scoped = runtimeScopedTools(suite.tools);
 
     const outcomes = await Promise.all(
@@ -194,12 +194,12 @@ describe('凡是认得 runtime 这个 scope 的工具，都过同一份判定', 
 describe('缺省一字不变', () => {
   it('不配可写根时那条路一律拒绝，工作区边界一个字没动', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
-    const themes = themesOf(fixture);
+    const scratch = scratchOf(fixture);
     const suite = createToolSuite(fixture.run, BASE);
     const write = suite.tools.find((candidate: Tool) => candidate.name === 'Write');
 
     const runtime = await write?.execute(
-      { path: path.join(themes, 'x.json'), scope: 'runtime', contents: '{}' },
+      { path: path.join(scratch, 'x.json'), scope: 'runtime', contents: '{}' },
       suite.context,
     );
     const inside = await write?.execute(
@@ -209,16 +209,16 @@ describe('缺省一字不变', () => {
 
     expect(runtime?.ok).toBe(false);
     expect(inside?.ok).toBe(true);
-    expect(fs.existsSync(path.join(themes, 'x.json'))).toBe(false);
+    expect(fs.existsSync(path.join(scratch, 'x.json'))).toBe(false);
   });
 
-  it('主题目录不进沙箱的可写根——`Bash` 里的 rm 够不着它', async () => {
+  it('开放目录不进沙箱的可写根——`Bash` 里的 rm 够不着它', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
-    const themes = themesOf(fixture);
+    const scratch = scratchOf(fixture);
 
-    const suite = createToolSuite(fixture.run, { ...BASE, runtimeWritableRoots: [themes] });
+    const suite = createToolSuite(fixture.run, { ...BASE, runtimeWritableRoots: [scratch] });
 
-    expect(suite.context.policy.extraWritableRoots ?? []).not.toContain(themes);
+    expect(suite.context.policy.extraWritableRoots ?? []).not.toContain(scratch);
   });
 
   /*

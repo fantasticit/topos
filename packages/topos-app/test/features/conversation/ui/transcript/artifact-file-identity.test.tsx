@@ -19,9 +19,9 @@ describe('产出文件身份区', () => {
     const { container } = render(<FileIdentity name={name} bytes={1024} change="added" />);
 
     expect(
-      container.querySelector('[data-artifact-file-icon]')?.getAttribute('data-file-type'),
+      container.querySelector('[data-session-file-icon]')?.getAttribute('data-file-type'),
     ).toBe(type);
-    expect(container.querySelector('[data-artifact-file-name]')?.getAttribute('title')).toBe(name);
+    expect(container.querySelector('[data-session-file-name]')?.getAttribute('title')).toBe(name);
   });
 
   it('名称与元信息是两个独立区域，长名称不会吞掉状态', () => {
@@ -34,9 +34,9 @@ describe('产出文件身份区', () => {
       />,
     );
 
-    expect(container.querySelector('[data-artifact-file-copy]')).not.toBeNull();
-    expect(container.querySelector('[data-artifact-file-name]')).not.toBeNull();
-    expect(container.querySelector('[data-artifact-file-meta]')).not.toBeNull();
-    expect(container.querySelectorAll('[data-artifact-file-meta-item]')).toHaveLength(4);
+    expect(container.querySelector('[data-session-file-copy]')).not.toBeNull();
+    expect(container.querySelector('[data-session-file-name]')).not.toBeNull();
+    expect(container.querySelector('[data-session-file-meta]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-session-file-meta-item]')).toHaveLength(4);
   });
 });

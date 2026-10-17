@@ -110,7 +110,7 @@ function handleShortcut(event: KeyboardEvent, props: ShortcutProps): void {
     findConversation: props.onFind,
     previousTask: () => select(-1),
     nextTask: () => select(1),
-    toggleArtifacts: props.onArtifacts,
+    toggleSessionFiles: props.onArtifacts,
     focusComposer: () =>
       document.querySelector<HTMLElement>('[data-composer] [contenteditable="true"]')?.focus(),
     stopGeneration: () => {

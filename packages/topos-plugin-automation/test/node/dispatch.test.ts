@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { createProcessContext, type ProcessContext } from '@topos/core';
-import type { PluginAgentAccess } from '@topos/plugin-node-api';
+import type { PluginAgentAccess, PluginPeerAccess } from '@topos/plugin-node-api';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { AutomationTask } from '@/index.js';
@@ -40,6 +40,11 @@ function taskOf(overrides: Partial<AutomationTask> = {}): AutomationTask {
     trigger: { kind: 'interval', every: 5, unit: 'minutes', anchorEpochMs: T0 },
     ...overrides,
   };
+}
+
+function peerAccess() {
+  const call = vi.fn(async () => ({}));
+  return { call, peers: { call } as unknown as PluginPeerAccess };
 }
 
 async function processContext(): Promise<ProcessContext> {
@@ -88,7 +93,12 @@ it('只经标准 agent 端口创建会话、选择专家并提交运行', async 
     text: '汇总昨天的进展',
     sandboxMode: 'read-only',
     modelProfileId: 'reasoning',
-    preapproval: { approvedMode: 'read-only', allowedViolations: [], networkAccess: 'none' },
+    preapproval: {
+      approvedMode: 'read-only',
+      allowedViolations: [],
+      networkAccess: 'none',
+      label: '执行权限',
+    },
   });
 });
 
@@ -117,8 +127,9 @@ it('消息通道交付在提交前登记，提交失败时撤销并停止结局�
   const ports = agentAccess();
   ports.submit.mockRejectedValueOnce(new Error('提交失败'));
   const outcomes = { expect: vi.fn(), forget: vi.fn() };
+  const peer = peerAccess();
   const dispatch = createAutomationDispatch(
-    { runtime, userId: 'local', agent: ports.agent },
+    { runtime, userId: 'local', agent: ports.agent, peers: peer.peers },
     outcomes,
   );
 
@@ -131,23 +142,56 @@ it('消息通道交付在提交前登记，提交失败时撤销并停止结局�
   expect(outcomes.expect).toHaveBeenCalledWith(sessionId, expect.anything(), WINDOW.idempotencyKey);
   expect(outcomes.forget).toHaveBeenCalledWith(sessionId);
   expect(ports.submit).toHaveBeenCalledWith(expect.objectContaining({ sessionId, inputId }));
-  expect(await runtime.docs.list('users/local/connectors/results')).toEqual([]);
+  const target = { sessionId, workspaceId: 'workspace', bindingId: 'binding-1', inputId };
+  expect(peer.call.mock.calls).toEqual([
+    ['@topos/plugin-assistant-channels', 'delivery.register', target],
+    ['@topos/plugin-assistant-channels', 'delivery.cancel', { inputId }],
+  ]);
+});
+
+it('带投递目标但没有可用的消息通道时，创建会话之前就明确失败', async () => {
+  const runtime = await processContext();
+  const ports = agentAccess();
+  const failing = peerAccess();
+  failing.call.mockRejectedValue(new Error('PLUGIN_PEER_UNAVAILABLE'));
+  const task = taskOf({ deliveryTarget: 'binding-1' });
+
+  await expect(
+    createAutomationDispatch({ runtime, userId: 'local', agent: ports.agent })(task, WINDOW),
+  ).rejects.toMatchObject({ code: 'AUTOMATION_DELIVERY_UNAVAILABLE' });
+  await expect(
+    createAutomationDispatch({
+      runtime,
+      userId: 'local',
+      agent: ports.agent,
+      peers: failing.peers,
+    })(task, WINDOW),
+  ).rejects.toMatchObject({ code: 'AUTOMATION_DELIVERY_UNAVAILABLE' });
+  expect(ports.submit).not.toHaveBeenCalled();
 });
 
 it('消息通道交付成功时保留待交付记录，且不要求专家或指定模型', async () => {
   const runtime = await processContext();
   const ports = agentAccess();
 
-  await createAutomationDispatch({ runtime, userId: 'local', agent: ports.agent })(
-    taskOf({ deliveryTarget: 'binding-1', summon: undefined, modelProfileId: undefined }),
-    WINDOW,
-  );
+  const peer = peerAccess();
+  await createAutomationDispatch({
+    runtime,
+    userId: 'local',
+    agent: ports.agent,
+    peers: peer.peers,
+  })(taskOf({ deliveryTarget: 'binding-1', summon: undefined, modelProfileId: undefined }), WINDOW);
 
   expect(ports.selectSummon).not.toHaveBeenCalled();
   expect(ports.submit).toHaveBeenCalledWith(
     expect.not.objectContaining({ modelProfileId: expect.anything() }),
   );
-  expect(await runtime.docs.list('users/local/connectors/results')).toHaveLength(1);
+  expect(peer.call).toHaveBeenCalledTimes(1);
+  expect(peer.call).toHaveBeenCalledWith(
+    '@topos/plugin-assistant-channels',
+    'delivery.register',
+    expect.objectContaining({ bindingId: 'binding-1' }),
+  );
 });
 
 it('计划与手工会话标识只接受完整、同任务的键', () => {

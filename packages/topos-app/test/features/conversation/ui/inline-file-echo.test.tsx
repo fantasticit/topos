@@ -205,7 +205,7 @@ describe('对话流里的内嵌文件回显', () => {
     render(<TranscriptPane transcript={state} session={undefined} />);
 
     expect(card('a1')).toBeNull();
-    expect(document.querySelector('[data-artifact-card="a1"]')).not.toBeNull();
+    expect(document.querySelector('[data-session-file-card="a1"]')).not.toBeNull();
   });
 
   it('点开内嵌预览不会同时打开右侧预览栏', async () => {
@@ -241,7 +241,7 @@ describe('对话流里的内嵌文件回显', () => {
       expect(stateOf('a1')).toBe('expanded');
     });
 
-    fireEvent.click(document.querySelector('[data-artifact-open="a1"]')!);
+    fireEvent.click(document.querySelector('[data-session-file-open="a1"]')!);
     await waitFor(() => {
       expect(sidePreview()).toBe('a1');
     });
@@ -399,7 +399,7 @@ it('内嵌预览折叠头复用文件身份区，动作留在独立区域', asyn
 
   await waitFor(() => expect(card('deck')).not.toBeNull());
   expect(card('deck')?.querySelector('[data-file-type="presentation"]')).not.toBeNull();
-  expect(card('deck')?.querySelector('[data-artifact-file-copy]')).not.toBeNull();
+  expect(card('deck')?.querySelector('[data-session-file-copy]')).not.toBeNull();
   expect(card('deck')?.querySelector('[data-inline-file-actions]')).not.toBeNull();
 });
 
@@ -412,7 +412,7 @@ it('内嵌预览折叠头复用文件身份区，动作留在独立区域', asyn
  * 成因不在宽度那几行样式上，而在**折叠只归零高度**：`.body` 的
  * `grid-template-rows: 0fr` 把高度收掉了，正文却仍留在 DOM 里，一张 2342 像素宽的图
  * 照旧把这张卡的 max-content 宽度撑满；产物棚是 `display: flex; flex-wrap: wrap`
- * （`app-transcript.module.css` 的 `.artifactShelf`），flex 基准取的正是那个宽度，
+ * （`app-transcript.module.css` 的 `.sessionFileShelf`），flex 基准取的正是那个宽度，
  * 于是这张卡吃掉一整行。样式文件自己在 `min-width` 那一段就写过同一句话——
  * 「折叠只把高度归零，内容仍在布局里贡献着那个最小宽度」，只是漏了另一根轴。
  *

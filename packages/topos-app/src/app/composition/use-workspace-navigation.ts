@@ -1,7 +1,7 @@
 import type { AppState } from '@/app/composition/app-state.js';
 import { type AppAction } from '@/app/composition/app-state.js';
 import { useAppShortcuts } from '@/app/routing/use-app-shortcuts.js';
-import { latestArtifactOf, runInFlight } from '@/features/conversation/model/index.js';
+import { latestSessionFileOf, runInFlight } from '@/features/conversation/model/index.js';
 import { visiblePagePreview, type PagePreviewState } from '@/features/conversation/index.js';
 import type { FileExplanation } from '@/features/file-preview/index.js';
 import { openFileTarget, type FileEntry, type OpenedFile } from '@/features/file-sources/index.js';
@@ -89,7 +89,7 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
         setTranscriptPreview(null);
         return;
       }
-      const latest = latestArtifactOf(props.files, state.currentSessionId);
+      const latest = latestSessionFileOf(props.files, state.currentSessionId);
       if (latest === undefined) {
         void appMessage().info(NO_ARTIFACT_NOTICE);
         return;
@@ -138,7 +138,7 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
 function usePagePreview(page: PagePreviewState | null, sessionId: string | null, route: string) {
   /**
    * **用户关掉的是第几次打开。** 关掉之后它不能自己回来，但下一次打开要能立起来——
-   * 哪怕地址一模一样（技能重跑一遍是常事）。判据见 `visible-page-preview.ts`。
+   * 哪怕地址一模一样（扩展能力重跑一遍是常事）。判据见 `visible-page-preview.ts`。
    */
   const [dismissed, setDismissed] = useState(0);
   return {

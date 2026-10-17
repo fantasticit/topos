@@ -12,6 +12,18 @@ import { updateMcpConfig } from '@/manage.js';
 import { planMcpRunPreparation, serviceToolsAvailable, waitForMcpServices } from '@/preparation.js';
 import { MCP_EXPERT_EXTENSION_KEY, mcpServiceRequirementsOf } from '@/requirements.js';
 
+const factorySpy = vi.hoisted(() => ({ roots: [] as string[] }));
+vi.mock('@/managed-client.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/managed-client.js')>();
+  return {
+    ...original,
+    managedMcpClientFactory: (...args: Parameters<typeof original.managedMcpClientFactory>) => {
+      factorySpy.roots.push(args[2]);
+      return original.managedMcpClientFactory(...args);
+    },
+  };
+});
+
 const STDIO_FIXTURE = fileURLToPath(new URL('./fixtures/stdio-server.mjs', import.meta.url));
 
 const roots: string[] = [];
@@ -112,27 +124,35 @@ describe('按需加载下的服务探测', () => {
     try {
       // 子进程以工作区根为工作目录；这里的工作区是刚开的，目录要先建出来。
       await mkdir(fixture.context.workspace.scope.root, { recursive: true });
-      await updateMcpConfig(fixture.context.workspace.process.docs, () => ({
-        version: 1,
-        servers: [
-          {
-            id: 'research',
-            name: '资料检索',
-            enabled: true,
-            toolApproval: 'ask',
-            transport: 'stdio',
-            command: process.execPath,
-            args: [STDIO_FIXTURE],
-            connectTimeoutMs: 10_000,
-            callTimeoutMs: 10_000,
-          },
-        ],
-      }));
+      await updateMcpConfig(
+        fixture.context.workspace.process.docs,
+        () => ({
+          version: 1,
+          servers: [
+            {
+              id: 'research',
+              name: '资料检索',
+              enabled: true,
+              toolApproval: 'ask',
+              transport: 'stdio',
+              command: process.execPath,
+              args: [STDIO_FIXTURE],
+              connectTimeoutMs: 10_000,
+              callTimeoutMs: 10_000,
+            },
+          ],
+        }),
+        'local',
+      );
 
       const preparation = await planMcpRunPreparation(fixture.context);
       await preparation?.wait();
 
       expect(fixture.context.input).not.toHaveBeenCalled();
+      // 凭据根落在当前用户的集成目录，而不是别处。
+      expect(factorySpy.roots).toEqual([
+        path.join(fixture.context.workspace.process.home, 'users', 'local', 'integrations'),
+      ]);
     } finally {
       fixture.dispose();
     }

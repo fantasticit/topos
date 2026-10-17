@@ -47,6 +47,9 @@ export interface PluginCatalogRow {
   readonly digest: string;
   readonly source: PluginRuntimeCatalogEntry['source'];
   readonly state: PluginRuntimeCatalogEntry['state'];
+  /** 状态诊断（可选依赖缺席时 active 也带，说明哪部分能力暂不可用）；无诊断则缺席。 */
+  readonly code?: string;
+  readonly reason?: string;
   readonly capability: {
     /** 开关偏好落盘用的稳定键（清单 `capability.key`）。 */
     readonly key: string;
@@ -80,6 +83,8 @@ export function listPluginCatalog(host: ToposHost): readonly PluginCatalogRow[] 
         digest: entry.digest,
         source: entry.source,
         state: entry.state,
+        ...(entry.code === undefined ? {} : { code: entry.code }),
+        ...(entry.reason === undefined ? {} : { reason: entry.reason }),
         capability: Object.freeze({
           key: entry.manifest.capability.key,
           title: entry.manifest.capability.title,

@@ -50,7 +50,7 @@ const FACTS = {
     required: 'partial',
     detail: '本主机上没有可用的沙箱后端',
   },
-  diagnostics: [{ title: '技能', status: 'ok', detail: '列到 2 个' }],
+  diagnostics: [{ title: '扩展能力', status: 'ok', detail: '列到 2 个' }],
   sandboxRemedy: SANDBOX_REMEDY,
 };
 

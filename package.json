@@ -57,6 +57,9 @@
         "current",
         "x64"
       ]
+    },
+    "patchedDependencies": {
+      "turndown@7.2.4": "patches/turndown@7.2.4.patch"
     }
   }
 }

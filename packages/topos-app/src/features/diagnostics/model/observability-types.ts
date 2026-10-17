@@ -5,7 +5,7 @@ export interface StatsOverview {
   /** 扫过几个工作区。 */
   readonly workspaces: number;
   /**
-   * **用户开的对话数**，不含子代理与成员那些派生会话。
+   * **用户开的对话数**，不含派生运行与成员那些派生会话。
    *
    * 与 `stats.sessions` **是两个数字，别合并**：前者答的是"我聊过多少次"，后者是
    * 日志的份数（派出去的一样烧了 token）。合成一个的下场是二选一都错。

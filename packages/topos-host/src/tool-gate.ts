@@ -76,7 +76,7 @@ async function gateTool(
  * 这次调用是不是一次"去开本机网页"。
  *
  * **只认命令类工具**：`localPageOpen` 读的是 `input.command`，而那一格只有命令工具有。
- * **派生运行（子代理、成员）不接管**——上面那个 `sessionId` 答不出来，也就没有一条会话
+ * **派生运行（派生运行、成员）不接管**——上面那个 `sessionId` 答不出来，也就没有一条会话
  * 的预览区可以放它；那一档照旧执行，与今天一样。
  */
 function localPageOf(payload: ToolPreExecutePayload) {
@@ -91,7 +91,7 @@ function localPageOf(payload: ToolPreExecutePayload) {
   return typeof command === 'string' ? localPageOpen(command) : undefined;
 }
 
-/** 这次运行属于哪条会话。派生运行（子代理、成员）不在表里，答不出就是 `undefined`。 */
+/** 这次运行属于哪条会话。派生运行（派生运行、成员）不在表里，答不出就是 `undefined`。 */
 function sessionIdOfRun(host: ToposHost, runId: string): string | undefined {
   return host.sessions.list().find((session) => session.run?.runId === runId)?.sessionId;
 }

@@ -1,5 +1,5 @@
 /**
- * 插件贡献的斜杠命令与技能名单：**真的接到了持续会话的命令表里**（Wire 一跳）。
+ * 插件贡献的斜杠命令与扩展能力名单：**真的接到了持续会话的命令表里**（Wire 一跳）。
  *
  * 这一跳之前的状态：`composeSlashCommands` 与 `ReplLoopDeps.pluginCommands` 都已
  * 落地，但 `run.ts` 那次 `runReplLoop({...})` 从不递 `pluginCommands`——插件贡献的

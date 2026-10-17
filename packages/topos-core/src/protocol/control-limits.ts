@@ -22,7 +22,7 @@
 /**
  * 一条控制面消息的字节上限。
  *
- * 32 MB 的选法记在 `ws.ts` 那一侧：最大的真实载荷是主题图（几 MB 的 data URL），
+ * 32 MB 的选法记在 `ws.ts` 那一侧：最大的真实载荷是图片（几 MB 的 data URL），
  * 留一个量级的余量；超过它的不是正常客户端。
  */
 export const MAX_CONTROL_MESSAGE_BYTES = 32 * 1024 * 1024;

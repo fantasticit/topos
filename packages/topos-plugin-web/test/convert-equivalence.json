@@ -1,0 +1,72 @@
+[
+  {
+    "name": "plain",
+    "html": "<p>甲</p><p>乙</p>",
+    "markdown": "甲\n\n乙"
+  },
+  {
+    "name": "inline",
+    "html": "<p>甲 <b>乙</b> &amp; <em>丙</em></p><p><a href=\"/x\">链接</a></p>",
+    "markdown": "甲 **乙** & _丙_\n\n[链接](/x)"
+  },
+  {
+    "name": "div",
+    "html": "<div>甲</div><div><span>乙</span></div>",
+    "markdown": "甲\n\n乙"
+  },
+  {
+    "name": "list",
+    "html": "<ul><li>甲</li><li>乙<br>丙</li></ul>",
+    "markdown": "-   甲\n-   乙  \n    丙"
+  },
+  {
+    "name": "nestedList",
+    "html": "<ul><li>甲<ul><li>乙</li><li>丙</li></ul></li><li>丁</li></ul>",
+    "markdown": "-   甲\n    -   乙\n    -   丙\n-   丁"
+  },
+  {
+    "name": "pre",
+    "html": "<pre><code class=\"language-ts\">const x = 1;\n\n</code></pre><p>后文</p>",
+    "markdown": "```ts\nconst x = 1;\n\n```\n\n后文"
+  },
+  {
+    "name": "table",
+    "html": "<table><tr><th>名</th><th>值</th></tr><tr><td>甲</td><td>1</td></tr></table>",
+    "markdown": "| 名   | 值   |\n| --- | --- |\n| 甲   | 1   |"
+  },
+  {
+    "name": "quote",
+    "html": "<blockquote><p>甲</p><p><strong>乙</strong></p></blockquote>",
+    "markdown": "> 甲\n> \n> **乙**"
+  },
+  {
+    "name": "whitespace",
+    "html": "\n<p>甲</p> \t\n <p>乙</p>\n",
+    "markdown": "甲\n\n乙"
+  },
+  {
+    "name": "nbsp",
+    "html": "<p>甲</p>&nbsp;<p>乙</p>",
+    "markdown": "甲\n\n \n\n乙"
+  },
+  {
+    "name": "escapes",
+    "html": "<p>甲 &lt; 乙 &amp; 丙 * [x] \\</p>",
+    "markdown": "甲 < 乙 & 丙 \\* \\[x\\] \\\\"
+  },
+  {
+    "name": "edgeNewlines",
+    "html": "\n\n<div>甲<br><br>乙</div><p>丙</p>\n\n",
+    "markdown": "甲  \n  \n乙\n\n丙"
+  },
+  {
+    "name": "emptyReplacements",
+    "html": "<p>甲</p><script>secret()</script><style>p{}</style><p>乙</p>",
+    "markdown": "甲\n\n乙"
+  },
+  {
+    "name": "newlineFragments",
+    "html": "<div>甲<br><br></div><span>乙</span><div>丙</div>",
+    "markdown": "甲  \n  \n\n乙\n\n丙"
+  }
+]

@@ -44,7 +44,7 @@ function switchesOf(rows: unknown): { packageName: string; enabled: boolean }[] 
 let plugins: OfficialPluginRuntimeFixture;
 
 beforeAll(async () => {
-  // 可选依赖一并装上：缺了它们 owner 照样能用，但目录行会降级成 degraded，判不出界面是否全部接上。
+  // 可选依赖一并装上：缺了它们 owner 照样是 active，但依赖它们的那部分界面不在，判不出界面是否全部接上。
   plugins = await startOfficialPluginRuntimeFixture(
     new Set([
       EXTERNAL,

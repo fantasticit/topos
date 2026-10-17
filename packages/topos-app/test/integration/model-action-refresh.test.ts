@@ -25,7 +25,7 @@ describe('模型管理动作', () => {
     await runModelAction(
       bridge,
       'model.profile.create-many',
-      { profiles: [{ displayName: '文档渲染' }] },
+      { profiles: [{ displayName: '示例模型档案' }] },
       () => undefined,
     );
 

@@ -29,7 +29,7 @@ export type {
   Tool,
   ToolExtension,
 } from '@topos/core';
-export { resolveWithinWorkspace } from '@topos/core';
+export { resolveWithinWorkspace, userDataDocKey, userDocKey } from '@topos/core';
 /**
  * 插件事件类型的唯一生成出口与插件键（G1 / U1）。插件经本包取用，不各自拼
  * `plugin.<pluginKey>.<local>`——拼错的类型在平台眼里就不再是插件事件。
@@ -380,6 +380,8 @@ export interface PluginBackgroundServiceContext {
   readonly extensionSlots?: PluginExtensionSlotAccess | undefined;
   readonly agent?: PluginAgentAccess | undefined;
   readonly clientAppearance?: PluginClientAppearanceAccess | undefined;
+  /** 按本插件 generation 签发的插件间 control 调用端口；授权同 `PluginControlContext.peers`，宿主不提供时缺省。 */
+  readonly peers?: PluginPeerAccess | undefined;
   /** 当前插件独占的长进程作用域；停用、重载或宿主收场时由平台兜底回收。 */
   readonly processes?: import('./process-supervisor.js').PluginProcessAccess | undefined;
 }

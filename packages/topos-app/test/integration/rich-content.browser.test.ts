@@ -204,7 +204,7 @@ it('对话信息流里的 HTML 展开后有可见视口，不会只剩预览控�
         sample();
       });
     });
-    await page.locator('[data-artifact-card="inline-html"]').click();
+    await page.locator('[data-session-file-card="inline-html"]').click();
     const expansionHeights = await page.evaluate(() => {
       const root = globalThis as typeof globalThis & {
         previewHeightSamples?: Promise<number[]>;

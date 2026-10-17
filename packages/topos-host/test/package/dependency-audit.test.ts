@@ -164,7 +164,7 @@ describe('包清单', () => {
    * （`src/prompts.ts` 的 `HOST_PROMPTS_DIR`）。少发它的后果不报错——装完包的宿主
    * 照常起得来，只是模型又开始自称"AI 助手"。这条清单因此是白名单：多一样、少一样都要红。
    */
-  it('是 ESM 包，files 只发布运行文件、提示词与腾讯会议组件', () => {
+  it('是 ESM 包，files 只发布运行文件与提示词', () => {
     expect([manifest.name, manifest.type, [...(manifest.files ?? [])].sort()]).toEqual([
       '@topos/host',
       'module',

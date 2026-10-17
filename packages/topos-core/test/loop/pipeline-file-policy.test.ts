@@ -23,9 +23,9 @@ describe('loop/pipeline 文件审批目标', () => {
     async (name) => {
       fixture = await makeLoopFixture([]);
       const agentHome = path.join(path.dirname(fixture.workspaceRoot), 'runtime');
-      const root = path.join(agentHome, 'desktop', 'themes');
+      const root = path.join(agentHome, 'desktop', 'scratch-a');
       fs.mkdirSync(root, { recursive: true });
-      const target = path.join(root, 'theme.css');
+      const target = path.join(root, 'item.css');
       fs.writeFileSync(target, 'old');
       fixture.toolContext.ledger.markRead(target);
       const runtimeWrite = { agentHome, roots: [root] };
@@ -253,7 +253,7 @@ describe.each(['workspace', 'runtime'] as const)('%s 文件调用拒绝规则', 
       fixture = await makeLoopFixture([]);
       const workspace = fixture.toolContext.policy.workspaceRoot;
       const agentHome = path.join(workspace, '.runtime');
-      const root = scope === 'runtime' ? path.join(agentHome, 'desktop', 'themes') : workspace;
+      const root = scope === 'runtime' ? path.join(agentHome, 'desktop', 'scratch-a') : workspace;
       fs.mkdirSync(root, { recursive: true });
       const target = path.join(root, 'protected.txt');
       fs.writeFileSync(target, '原始内容');

@@ -7,6 +7,11 @@ settings:
 overrides:
   '@nslide/sdk': file:vendor/nslide/nslide-sdk-0.1.0.tgz
 
+patchedDependencies:
+  turndown@7.2.4:
+    hash: dc68d6c288f505aaa27da7de9f19b66c118b7c14a88eacb82dbe471fbd5bda48
+    path: patches/turndown@7.2.4.patch
+
 importers:
   .:
     devDependencies:
@@ -788,6 +793,9 @@ importers:
       '@topos/plugin-artifact':
         specifier: workspace:*
         version: link:../topos-plugin-artifact
+      '@topos/plugin-assistant-channels':
+        specifier: workspace:*
+        version: link:../topos-plugin-assistant-channels
       '@topos/plugin-automation':
         specifier: workspace:*
         version: link:../topos-plugin-automation
@@ -2083,7 +2091,7 @@ importers:
         version: 2.5.0
       turndown:
         specifier: ^7.2.4
-        version: 7.2.4
+        version: 7.2.4(patch_hash=dc68d6c288f505aaa27da7de9f19b66c118b7c14a88eacb82dbe471fbd5bda48)
       undici:
         specifier: 7.29.1
         version: 7.29.1
@@ -18370,7 +18378,7 @@ snapshots:
     dependencies:
       safe-buffer: 5.2.1
 
-  turndown@7.2.4:
+  turndown@7.2.4(patch_hash=dc68d6c288f505aaa27da7de9f19b66c118b7c14a88eacb82dbe471fbd5bda48):
     dependencies:
       '@mixmark-io/domino': 2.2.0
 

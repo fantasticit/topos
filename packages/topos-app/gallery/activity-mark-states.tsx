@@ -114,7 +114,7 @@ const CARD_ROWS = displayRows([
               mark: 'blocked',
               state: '受阻',
               tags: [
-                { label: '子代理', tone: 'violet' },
+                { label: '派生运行', tone: 'violet' },
                 { label: '等待「核对三份发布说明的版本号」', tone: 'amber' },
               ],
               focused: true,
@@ -150,15 +150,15 @@ function activity(
 }
 
 const DOCK_ROWS = displayRows([
-  // 执行者徽章（U7 tags）：派给后台作业的工作项在类别词后带一枚。
+  // 执行者徽章（U7 tags）：派给后台作业的条目在类别词后带一枚。
   activity(TASKS, 'item:job', '夜里跑一遍完整 e2e', {
-    kindLabel: '工作项',
+    kindLabel: '条目',
     status: 'running',
     statusLabel: '运行中',
     tags: [{ label: '后台作业', tone: 'teal' }],
   }),
   activity(TASKS, 'item:1', '核对三份发布说明的版本号', {
-    kindLabel: '工作项',
+    kindLabel: '条目',
     status: 'running',
     statusLabel: '运行中',
   }),
@@ -184,7 +184,7 @@ const DOCK_ROWS = displayRows([
     TASKS,
     'item:2',
     '调研三家供应商的发布节奏',
-    { kindLabel: '工作项', status: 'running', statusLabel: '运行中' },
+    { kindLabel: '条目', status: 'running', statusLabel: '运行中' },
     { correlation: { key: 'w-2' } },
   ),
   activity(
@@ -192,7 +192,7 @@ const DOCK_ROWS = displayRows([
     'agent:2',
     '课题研究员',
     {
-      kindLabel: '子代理',
+      kindLabel: '派生运行',
       status: 'blocked',
       statusLabel: '受阻',
       progress: { done: 3, total: 7 },
@@ -216,7 +216,7 @@ const DOCK_ROWS = displayRows([
     { correlation: { key: 'w-9' } },
   ),
   activity(TASKS, 'item:3', LONG, {
-    kindLabel: '跨会话工作项条目',
+    kindLabel: '跨会话条目',
     status: 'blocked',
     statusLabel: '等待审批中途',
     progress: { done: 128, total: 1024 },

@@ -41,7 +41,7 @@ import { makeFixture, type Fixture } from './support';
 
 let fixture: Fixture;
 let home: string;
-let themes: string;
+let scratch: string;
 let access: RuntimeWriteAccess;
 
 /** 同一份夹具，只换沙箱模式——被测的差异只有这一个字段。 */
@@ -52,9 +52,9 @@ function withMode(mode: SandboxMode): ToolContext {
 beforeEach(() => {
   fixture = makeFixture('mode-gate');
   home = path.join(fixture.base, 'home');
-  themes = path.join(home, 'desktop', 'themes');
-  fs.mkdirSync(themes, { recursive: true });
-  access = { agentHome: home, roots: [themes] };
+  scratch = path.join(home, 'desktop', 'scratch-a');
+  fs.mkdirSync(scratch, { recursive: true });
+  access = { agentHome: home, roots: [scratch] };
 });
 
 afterEach(() => {
@@ -88,15 +88,15 @@ describe('只读档：模型一个字节都写不出去', () => {
     expect(fixture.disk('y.txt')).toBe('原样\n');
   });
 
-  it('scope=runtime 那条路同样被拒：主题目录也是盘上的文件', async () => {
+  it('scope=runtime 那条路同样被拒：开放目录也是盘上的文件', async () => {
     const result = await createWriteTool({ runtimeWrite: access }).execute(
-      { path: 'dusk/theme.json', scope: 'runtime', contents: '{"id":"dusk"}\n' },
+      { path: 'dusk/item.json', scope: 'runtime', contents: '{"id":"dusk"}\n' },
       withMode('read-only'),
     );
 
     expect(result.ok).toBe(false);
     expect(result.code).toBe('read-only-mode');
-    expect(fs.existsSync(path.join(themes, 'dusk', 'theme.json'))).toBe(false);
+    expect(fs.existsSync(path.join(scratch, 'dusk', 'item.json'))).toBe(false);
   });
 
   /*
@@ -172,14 +172,14 @@ describe('可写档一字不变：绝大多数会话在用缺省档', () => {
     expect(fixture.disk('y.txt')).toBe('改过了\n');
   });
 
-  it('workspace-write 下主题目录照旧写得进——用户改主题是要保住的能力', async () => {
+  it('workspace-write 下开放目录照旧写得进——用户改条目是要保住的能力', async () => {
     const result = await createWriteTool({ runtimeWrite: access }).execute(
-      { path: 'dusk/theme.json', scope: 'runtime', contents: '{"id":"dusk"}\n' },
+      { path: 'dusk/item.json', scope: 'runtime', contents: '{"id":"dusk"}\n' },
       withMode('workspace-write'),
     );
 
     expect(result.ok).toBe(true);
-    expect(fs.readFileSync(path.join(themes, 'dusk', 'theme.json'), 'utf8')).toBe(
+    expect(fs.readFileSync(path.join(scratch, 'dusk', 'item.json'), 'utf8')).toBe(
       '{"id":"dusk"}\n',
     );
   });

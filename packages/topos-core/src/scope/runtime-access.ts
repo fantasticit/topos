@@ -225,7 +225,7 @@ function landingSegments(segments: readonly string[]): readonly string[] {
  * `target` 落在数据根之内吗；是就交出**规范化后的数据根**与**相对路径的各段**。
  *
  * 三条判定（运行时必需、明文凭证、以及将来任何一条）共用这一份解析，理由不是
- * 少写几行：它们必须对「`themes/../../config.json` 算不算落在数据根里」给出同一个
+ * 少写几行：它们必须对「`<开放目录>/../../config.json` 算不算落在数据根里」给出同一个
  * 答案。各写一份的话，漂移的表现是**某一种写法能绕过其中一条而不能绕过另一条**，
  * 而没有任何地方会报错。
  *
@@ -351,8 +351,8 @@ export function runtimeCriticalReason(
   /*
    * **按路径段前缀匹配，不是只比第一段。**
    *
-   * `desktop/prompts` 要挡而 `desktop/themes` 要放行——只比第一段的话这两件事
-   * 表达不出来，而把整个 `desktop` 挡掉会顺手打死「模型存一套主题」那件工具。
+   * `desktop/prompts` 要挡而开放给模型写的子目录要放行——只比第一段的话这两件事
+   * 表达不出来，而把整个 `desktop` 挡掉会顺手打死模型向开放目录存条目的那条路。
    */
   const dir = CRITICAL_DIRS.find(([name]) => startsWithSegments(name, segments));
   if (dir !== undefined) {
@@ -391,7 +391,7 @@ export function runtimeCriticalPaths(home: string): readonly string[] {
  *
  * ## 为什么可写根一定同时是可读根
  *
- * 写得进去却读不出来是没法用的：覆盖一份既有主题之前必须先读它（`Write` 的
+ * 写得进去却读不出来是没法用的：覆盖一份既有条目之前必须先读它（`Write` 的
  * 「先读后写」），读不到就只能盲写，而盲写正是那条约束要挡的事。所以这里不是
  * 「顺带也开放」，是可写这件事的必要条件。
  *

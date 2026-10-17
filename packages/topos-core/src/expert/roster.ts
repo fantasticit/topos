@@ -58,7 +58,7 @@ export interface ExpertPackageRoster {
  * 部署级的那份缺省：这个包带来的成员**在这台机器上**能用什么。
  *
  * `tools` 不来自清单；agent 声明只会并入 `optionalTools`。`tools` 必填且不许为空——一个工具都没有的
- * 成员不是"更安全"，是派出去也干不了活，而那只会以一次跑不动的子代理收场
+ * 成员不是"更安全"，是派出去也干不了活，而那只会以一次跑不动的派生运行收场
  * （`serializeExpertConfig` 已经为同一条理由拦过一次）。
  */
 export interface ExpertPackageDefaults {
@@ -90,7 +90,7 @@ export function loadExpertRoster(
     const relative = agentFileOf(manifest, name);
     const text = read(relative);
     if (text === null) {
-      // **点了名却没有定义**：静默少一个人的现象是"这个团队少了个成员"，
+      // **点了名却没有定义**：静默少一个人的现象是"这个成员组少了个成员"，
       // 而清单上那一行看起来毫无异样。
       throw new ExpertError(
         'expert-invalid',
@@ -133,8 +133,8 @@ function configOf(definition: AgentDefinition, defaults: ExpertPackageDefaults):
  * 两种包的分界不是形式：
  *
  *  - **专家团**的主理人刻意不进来。它是「被召唤的那一位」，走
- *    `AgentConfig.expert.definition` 那条路；放进来的话，一个团队的主理人会同时是
- *    一个派得动的子代理，而团章里「成员不许派子代理」那条规矩当场没有对象。
+ *    `AgentConfig.expert.definition` 那条路；放进来的话，一个成员组的主理人会同时是
+ *    一个派得动的派生运行，而团章里「成员不许派派生运行」那条规矩当场没有对象。
  *  - **单专家包**里没有团章、也没有成员，那一位就是这个包的全部。把它一并排除掉的
  *    结果是这个包**一个执行者都不贡献**——它的正文在召唤做出来之前一次都到不了模型，
  *    而随仓预制的 15 个包里有 12 个是这个形状。

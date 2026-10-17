@@ -116,7 +116,7 @@ export interface WorkspaceContext {
    * `StorageProvider`（进程）之于 `EventStore` 实例（工作区）是同一条判据。
    */
   readonly prompts: PromptSource;
-  /** 专家来源：子代理以什么身份去干，答案在这里。 */
+  /** 专家来源：派生运行以什么身份去干，答案在这里。 */
   readonly experts: ExpertSource;
   readonly disposed: boolean;
   dispose(): void;
@@ -260,7 +260,7 @@ export async function openWorkspaceContext(
      * 显式注入时**不叠**：调用方说了算。硬塞的话每个用例都得先把内置的减掉，
      * 而"注入了一个来源"这件事本身就意味着调用方要的是一个干净的世界。
      *
-     * 工作流没有内置的：流程模板与具体做什么强相关，包里预制一份等于替宿主
+     * 流程模板没有内置的：流程模板与具体做什么强相关，包里预制一份等于替宿主
      * 决定它的活该怎么走。
      */
     /*

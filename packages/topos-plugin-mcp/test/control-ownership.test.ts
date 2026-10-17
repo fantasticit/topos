@@ -117,8 +117,10 @@ describe('配置控制面归插件所有', () => {
 describe('测试并启用由插件完成', () => {
   it('真实 stdio 连接测试成功后原子启用，并回传工具目录', async () => {
     const context = await contextOf();
-    await updateMcpConfig(context.runtime!.docs, (current) =>
-      upsertMcpServer(current, localServer()),
+    await updateMcpConfig(
+      context.runtime!.docs,
+      (current) => upsertMcpServer(current, localServer()),
+      'local',
     );
 
     const tested = await mcpControl.handle(context, 'mcp.test', { id: 'local' });
@@ -134,8 +136,10 @@ describe('测试并启用由插件完成', () => {
 
   it('缺少工作区、服务器或能力停用时给出各自错误', async () => {
     const context = await contextOf();
-    await updateMcpConfig(context.runtime!.docs, (current) =>
-      upsertMcpServer(current, localServer()),
+    await updateMcpConfig(
+      context.runtime!.docs,
+      (current) => upsertMcpServer(current, localServer()),
+      'local',
     );
     await expect(
       mcpControl.handle({ ...context, workspace: undefined }, 'mcp.test', { id: 'local' }),
@@ -305,7 +309,11 @@ describe('托管客户端只消费扩展槽与标准文档端口', () => {
     };
     const registry = connectorRegistryOf(withProviders(context, [provider]));
     const draft = managedConnectorDraft(registry, 'fixture', {});
-    await updateMcpConfig(context.runtime!.docs, (current) => upsertMcpServer(current, draft));
+    await updateMcpConfig(
+      context.runtime!.docs,
+      (current) => upsertMcpServer(current, draft),
+      'local',
+    );
     const saved = (await readMcpConfig(context.runtime!.docs)).servers[0]!;
     const server = { ...saved, enabled: true } as McpServerConfig;
     const root = path.join(context.home, 'users', 'local', 'integrations');
@@ -314,7 +322,11 @@ describe('托管客户端只消费扩展槽与标准文档端口', () => {
     await client.close();
     expect(close).toHaveBeenCalledOnce();
 
-    await updateMcpConfig(context.runtime!.docs, (current) => ({ ...current, servers: [] }));
+    await updateMcpConfig(
+      context.runtime!.docs,
+      (current) => ({ ...current, servers: [] }),
+      'local',
+    );
     await expect(factory(server, { workspaceRoot: context.home })).rejects.toThrow('已变化');
     expect(managedGeneration(root, server.id)).toBe(0);
   });

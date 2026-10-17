@@ -332,7 +332,7 @@ export interface ToolSecurityDeclaration {
    * `declaredNetworkRead`）；不声明即照常询问。
    *
    * **这是工具自报的，core 不核实**：工具说自己只读，策略就信。因此它只能由与 core 同信任级的
-   * 代码（内置工具与受信插件）声明；不受信的来源（例如外部 MCP 服务器描述的工具）不得把它
+   * 代码（内置工具与受信插件）声明；不受信的来源（例如外部服务器描述的工具）不得把它
    * 透传上来。
    */
   readonly networkAccess?: 'read' | undefined;

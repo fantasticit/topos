@@ -135,7 +135,7 @@ export const EXPERTS: readonly ListedAsset[] = [
   {
     name: 'planner',
     description:
-      '拆解员：把一个大而模糊的目标拆成每项都有验收标准的工作项，标出真实依赖与必经项。只读。',
+      '拆解员：把一个大而模糊的目标拆成每项都有验收标准的条目，标出真实依赖与必经项。只读。',
   },
   {
     name: 'reviewer',
@@ -185,11 +185,11 @@ export const SKILLS: readonly ListedAsset[] = [
   { name: 'handoff', description: '把当前这段工作交给下一个人接着干，落成一份文件。' },
   {
     name: 'skill-vetting',
-    description: '装一份来路不明的技能之前先审它——正文会直接进模型的指令流。',
+    description: '装一份来路不明的扩展能力之前先审它——正文会直接进模型的指令流。',
   },
   {
     name: 'skill-authoring',
-    description: '写一份新技能，或修一份没被装载 / 装了没用的技能。',
+    description: '写一份新扩展能力，或修一份没被装载 / 装了没用的扩展能力。',
   },
   { name: 'tmux', description: '驾驭一个需要交互的终端程序：REPL、安装器、调试器。' },
   { name: 'plain-writing', description: '把一段读起来像机器写的文字改成人写的。' },

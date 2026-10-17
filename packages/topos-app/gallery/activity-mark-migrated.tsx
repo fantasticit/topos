@@ -2,7 +2,7 @@
  * 活动摘要与卡片标记（design §23.9，U6 `mark` / U7 `activity`）的**迁移后**夹具。
  *
  * 与现状基线（`assets/ux-activity-mark-v1-baseline-*.png`，截自 `ff816ed8b` 的同名基线夹具；
- * 那份夹具随 `TaskListCard` 一起删除）同一份示例数据，只是清单卡与工作项活动行改由通用
+ * 那份夹具随 `TaskListCard` 一起删除）同一份示例数据，只是清单卡与条目活动行改由通用
  * 描述符渲染。只渲染真实组件（`TranscriptPane`、`PresentationCard`、`ActiveDock`），不连
  * 宿主。`?scheme=light|dark`；截图由
  * `openspec/changes/topos-unified-plugin-boundary/assets/render-activity-mark.mjs` 以
@@ -38,7 +38,7 @@ const ITEMS: readonly PreviewItem[] = [
     mark: 'blocked',
     state: '受阻',
     tags: [
-      { label: '子代理', tone: 'violet' },
+      { label: '派生运行', tone: 'violet' },
       { label: '等待审批', tone: 'amber' },
     ],
   },
@@ -47,7 +47,7 @@ const ITEMS: readonly PreviewItem[] = [
   { id: '6', label: '归档上一版的评审记录', mark: 'stopped', state: '已取消' },
 ];
 
-/** 合成插件派出去的一位执行者（带身份章与活动摘要的键控卡），关联键与工作项活动行相同。 */
+/** 合成插件派出去的一位执行者（带身份章与活动摘要的键控卡），关联键与条目活动行相同。 */
 const AGENT: readonly GuiRow[] = previewAgentRows([
   {
     key: 'sa-1',
@@ -89,21 +89,21 @@ const DOCK_ROWS: readonly GuiRow[] = [
       {
         id: '1',
         title: '梳理发布清单的现有条目',
-        kindLabel: '工作项',
+        kindLabel: '条目',
         status: 'done',
         statusLabel: '已完成',
       },
       {
         id: '2',
         title: '核对三份发布说明的版本号',
-        kindLabel: '工作项',
+        kindLabel: '条目',
         status: 'running',
         statusLabel: '运行中',
       },
       {
         id: '3',
         title: '复核安装包签名',
-        kindLabel: '工作项',
+        kindLabel: '条目',
         status: 'blocked',
         statusLabel: '受阻',
         detail: '需先完成「核对三份发布说明的版本号」',
@@ -111,7 +111,7 @@ const DOCK_ROWS: readonly GuiRow[] = [
       {
         id: 'sa-1',
         title: '调研三家供应商的发布节奏',
-        kindLabel: '工作项',
+        kindLabel: '条目',
         status: 'running',
         statusLabel: '运行中',
       },

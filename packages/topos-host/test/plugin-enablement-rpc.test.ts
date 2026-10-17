@@ -221,18 +221,24 @@ describe('plugin.list / plugin.set-enabled', () => {
   it('能力 RPC 经真实 runtime 控制器动态投影 optional 消费方状态', async () => {
     const { root, runtime } = await optionalDependencyRuntime();
     const initialCatalog = runtime.catalog;
-    const pluginState = async (host: Parameters<typeof list>[0], pluginId: string) => {
+    const pluginRow = async (host: Parameters<typeof list>[0], pluginId: string) => {
       const reply = await dispatchControl(host, { jsonrpc: '2.0', id: 24, method: 'plugin.list' });
       if (!('result' in reply)) {
         throw new Error('plugin.list 没有回结果');
       }
-      const rows = reply.result as readonly { readonly id: string; readonly state: string }[];
-      return rows.find((row) => row.id === pluginId)?.state;
+      const rows = reply.result as readonly {
+        readonly id: string;
+        readonly state: string;
+        readonly code?: string;
+      }[];
+      return rows.find((row) => row.id === pluginId);
     };
     try {
       await withHost(
         async (host) => {
-          expect(await pluginState(host, '@fixture/consumer')).toBe('active');
+          const before = await pluginRow(host, '@fixture/consumer');
+          expect(before?.state).toBe('active');
+          expect(before?.code).toBeUndefined();
 
           await dispatchControl(host, {
             jsonrpc: '2.0',
@@ -240,7 +246,10 @@ describe('plugin.list / plugin.set-enabled', () => {
             method: 'plugin.set-enabled',
             params: { pluginId: '@fixture/provider', enabled: false },
           });
-          expect(await pluginState(host, '@fixture/consumer')).toBe('degraded');
+          // 可选依赖缺席不算降级：仍 active，但诊断码经 plugin.list 动态投影出来。
+          const during = await pluginRow(host, '@fixture/consumer');
+          expect(during?.state).toBe('active');
+          expect(during?.code).toBe('PLUGIN_OPTIONAL_DEPENDENCY_MISSING');
           expect(
             initialCatalog.find((entry) => entry.manifest.id === '@fixture/consumer')?.state,
           ).toBe('active');
@@ -251,7 +260,9 @@ describe('plugin.list / plugin.set-enabled', () => {
             method: 'plugin.set-enabled',
             params: { pluginId: '@fixture/provider', enabled: true },
           });
-          expect(await pluginState(host, '@fixture/consumer')).toBe('active');
+          const after = await pluginRow(host, '@fixture/consumer');
+          expect(after?.state).toBe('active');
+          expect(after?.code).toBeUndefined();
         },
         {
           pluginCatalog: runtime.catalog,

@@ -1,8 +1,7 @@
-import { join } from 'node:path';
-
 import { createApprovalRuleStore, type ApprovalRule, type Tool } from '@topos/core';
 import { runContribution, type PluginRunAttachmentContext } from '@topos/plugin-node-api';
 
+import { mcpIntegrationRoot } from './user-scope.js';
 import { managedMcpClientFactory, connectorRegistryOf } from './managed-client.js';
 import { readMcpConfig } from './manage.js';
 import { mcpBoundaryGuard } from './boundary.js';
@@ -45,7 +44,7 @@ export const mcpRunContribution = runContribution({
       clientFactory: managedMcpClientFactory(
         platform,
         connectorRegistryOf(platform),
-        join(workspace.process.home, 'users', workspace.userId, 'integrations'),
+        mcpIntegrationRoot(workspace.process, workspace.userId),
       ),
     });
     emitDiagnostics(context, runtime.diagnostics);

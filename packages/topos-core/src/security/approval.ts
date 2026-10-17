@@ -130,34 +130,46 @@ export function isPreapprovalError(value: unknown, code?: PreapprovalErrorCode):
   return value instanceof PreapprovalError && (code === undefined || value.code === code);
 }
 
-function parseMode(raw: Record<string, unknown>): ConfinedSandboxMode {
+/** 调用方没有命名这份预批准时，错误与放行文本里用的称呼。 */
+export const DEFAULT_PREAPPROVAL_LABEL = '预批准范围';
+
+/** 预批准由谁授予、在界面上叫什么，由调用方命名（`label`）；缺省用中性称呼。 */
+function labelOf(raw: Record<string, unknown>): string {
+  const value = raw['label'];
+  return typeof value === 'string' && value.trim() !== '' ? value : DEFAULT_PREAPPROVAL_LABEL;
+}
+
+function parseMode(raw: Record<string, unknown>, label: string): ConfinedSandboxMode {
   const value = raw['approvedMode'];
   const found = CONFINED_SANDBOX_MODES.find((mode) => mode === value);
   if (found === undefined) {
     throw new PreapprovalError(
       'INVALID_PREAPPROVED_MODE',
-      `「执行权限」只能取 ${CONFINED_SANDBOX_MODES.join(' 或 ')}，收到：${JSON.stringify(value)}。` +
-        '完全访问必须由用户当场批准，无人值守的任务不得预先获得它，因此本次不予采信。',
+      `「${label}」只能取 ${CONFINED_SANDBOX_MODES.join(' 或 ')}，收到：${JSON.stringify(value)}。` +
+        '完全访问必须由用户当场批准，无人值守的运行不得预先获得它，因此本次不予采信。',
     );
   }
   return found;
 }
 
-function parseViolations(raw: Record<string, unknown>): readonly BoundaryViolationKind[] {
+function parseViolations(
+  raw: Record<string, unknown>,
+  label: string,
+): readonly BoundaryViolationKind[] {
   const value = raw['allowedViolations'];
   if (!Array.isArray(value)) {
     throw new PreapprovalError(
       'MALFORMED_PREAPPROVAL',
-      `「执行权限」中的操作类别必须是一个列表，收到：${JSON.stringify(value)}。`,
+      `「${label}」中的操作类别必须是一个列表，收到：${JSON.stringify(value)}。`,
     );
   }
-  return Object.freeze(value.map(parseViolationKind));
+  return Object.freeze(value.map((kind) => parseViolationKind(kind, label)));
 }
 
 const NETWORK_ACCESS_VALUES = ['none', 'read'] as const;
 
 /** 缺这一格即 `'none'`（收紧的那一侧）；其它任何值整份拒，不悄悄降级也不悄悄升级。 */
-function parseNetworkAccess(raw: Record<string, unknown>): 'none' | 'read' {
+function parseNetworkAccess(raw: Record<string, unknown>, label: string): 'none' | 'read' {
   if (!('networkAccess' in raw) || raw['networkAccess'] === undefined) {
     return 'none';
   }
@@ -166,26 +178,26 @@ function parseNetworkAccess(raw: Record<string, unknown>): 'none' | 'read' {
   if (found === undefined) {
     throw new PreapprovalError(
       'MALFORMED_PREAPPROVAL',
-      `「执行权限」中的只读网络取用设置只能取 ${NETWORK_ACCESS_VALUES.join(' 或 ')}，收到：${JSON.stringify(value)}。`,
+      `「${label}」中的只读网络取用设置只能取 ${NETWORK_ACCESS_VALUES.join(' 或 ')}，收到：${JSON.stringify(value)}。`,
     );
   }
   return found;
 }
 
-function parseViolationKind(value: unknown): BoundaryViolationKind {
+function parseViolationKind(value: unknown, label: string): BoundaryViolationKind {
   const found = BOUNDARY_VIOLATION_KINDS.find((kind) => kind === value);
   if (found === undefined) {
     throw new PreapprovalError(
       'INVALID_ALLOWED_VIOLATION',
       `${JSON.stringify(value)} 不是一种已知的操作类别。` +
-        '该任务的「执行权限」配置含有无法识别的项，已整份拒绝。',
+        `「${label}」配置含有无法识别的项，已整份拒绝。`,
     );
   }
   if (NEVER_PREAPPROVABLE_VIOLATION_KINDS.includes(found)) {
     throw new PreapprovalError(
       'INVALID_ALLOWED_VIOLATION',
-      '批量删除无法通过「执行权限」提前放行，必须由用户当场确认。' +
-        '该任务的「执行权限」配置含有这一项，已整份拒绝。',
+      `批量删除无法通过「${label}」提前放行，必须由用户当场确认。` +
+        `「${label}」配置含有这一项，已整份拒绝。`,
     );
   }
   return found;
@@ -224,14 +236,16 @@ export function parseUnattendedPreapproval(raw: unknown): UnattendedPreapproval 
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     throw new PreapprovalError(
       'MALFORMED_PREAPPROVAL',
-      `「执行权限」的配置必须是一个对象，收到：${JSON.stringify(raw)}。`,
+      `预批准的配置必须是一个对象，收到：${JSON.stringify(raw)}。`,
     );
   }
   const record = raw as Record<string, unknown>;
+  const label = labelOf(record);
   return Object.freeze({
-    approvedMode: parseMode(record),
-    allowedViolations: parseViolations(record),
-    networkAccess: parseNetworkAccess(record),
+    approvedMode: parseMode(record, label),
+    allowedViolations: parseViolations(record, label),
+    networkAccess: parseNetworkAccess(record, label),
+    label,
   }) as UnattendedPreapproval;
 }
 
@@ -313,7 +327,7 @@ export function applyPreapproval(
     cause: 'preapproved',
     ...outcomeTexts(
       sameText(
-        '本次运行无人值守，无法当场审批，已按该自动化任务的「执行权限」放行该操作' +
+        `本次运行无人值守，无法当场审批，已按「${preapproval.label ?? DEFAULT_PREAPPROVAL_LABEL}」放行该操作` +
           `（操作类别：${VIOLATION_LABELS[violation.kind]}）。`,
       ),
     ),

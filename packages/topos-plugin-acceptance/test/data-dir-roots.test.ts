@@ -57,7 +57,15 @@ function codeOf(run: () => unknown): unknown {
 }
 
 /** 改动前各插件实际落盘的用户层 / 工作区层目录名（基线快照）。 */
-const USER_BASELINE = ['memory', 'automation', 'integrations'] as const;
+const USER_BASELINE = [
+  'memory',
+  'automation',
+  'integrations',
+  'skills',
+  'connectors',
+  'assistants',
+  'channels',
+] as const;
 const WORKSPACE_BASELINE = ['memory', 'teams', 'agents', 'work', 'workflows', 'library'] as const;
 
 describe('插件数据目录：命令行与桌面宿主同一判据', () => {

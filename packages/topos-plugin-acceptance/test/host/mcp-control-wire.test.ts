@@ -42,15 +42,18 @@ function ownerId(): string {
 describe('MCP 插件控制面装配', () => {
   it('服务清单经真实插件目录和 plugin.call 读取并保持秘密脱敏', async () => {
     await withHost(async (host) => {
-      await updateMcpConfig(host.process.docs, (current) =>
-        upsertMcpServer(current, {
-          id: 'wire',
-          name: '装配服务',
-          transport: 'stdio',
-          command: 'node',
-          env: { TOKEN: { operation: 'replace', value: { source: 'literal', value: 'secret' } } },
-          toolApproval: 'ask',
-        }),
+      await updateMcpConfig(
+        host.process.docs,
+        (current) =>
+          upsertMcpServer(current, {
+            id: 'wire',
+            name: '装配服务',
+            transport: 'stdio',
+            command: 'node',
+            env: { TOKEN: { operation: 'replace', value: { source: 'literal', value: 'secret' } } },
+            toolApproval: 'ask',
+          }),
+        'local',
       );
 
       const reply = await dispatchControl(host, {

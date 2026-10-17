@@ -132,7 +132,7 @@ export function summonTaskHandlerOf(input: {
 }
 
 /**
- * 插件界面的通用「新建任务并预置草稿」。召唤只是可选附加项；技能、模板等 owner 不需要
+ * 插件界面的通用「新建任务并预置草稿」。召唤只是可选附加项；扩展能力、模板等 owner 不需要
  * 伪造一个召唤引用才能复用这条平台能力。
  */
 export function conversationTaskHandlerOf(input: {
@@ -427,7 +427,7 @@ export async function takeoverAndResend(
 }
 
 /**
- * 连接器页那组回调：**给了能力才给入口**。
+ * 插件页那组回调：**给了能力才给入口**。
  *
  * 抽出来不只是省行数——`{...(actions === undefined ? {} : {…})}` 这个模式在
  * `Shell` 里重复一次就多一层嵌套，而它们表达的是同一句话："没有这个能力，

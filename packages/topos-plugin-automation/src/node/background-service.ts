@@ -49,6 +49,7 @@ function requiredContext(context: PluginBackgroundServiceContext) {
     runtime: context.runtime,
     userId: context.userId,
     agent: context.agent,
+    peers: context.peers,
   };
 }
 

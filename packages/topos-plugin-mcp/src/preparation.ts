@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { InputResponder } from '@topos/core';
 import type { PluginRunPreparation, PluginRunPreparationContext } from '@topos/plugin-node-api';
 
+import { mcpIntegrationRoot } from './user-scope.js';
 import { connectorRegistryOf, managedMcpClientFactory } from './managed-client.js';
 import { readMcpConfig } from './manage.js';
 import {
@@ -89,7 +90,7 @@ async function probeService(
       clientFactory: managedMcpClientFactory(
         platform,
         connectorRegistryOf(platform),
-        join(context.workspace.process.home, 'users', context.workspace.userId, 'integrations'),
+        mcpIntegrationRoot(context.workspace.process, context.workspace.userId),
       ),
       environment: context.environment,
       signal: context.signal,

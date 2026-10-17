@@ -8,7 +8,7 @@ import { hydrateUserText } from '@/features/conversation/ui/transcript/UserMessa
  *
  * ## 为什么不能靠划选
  *
- * 气泡里的技能、文件、专家都是芯片，划选复制拿到的是芯片上的**显示名**
+ * 气泡里的扩展能力、文件、专家都是芯片，划选复制拿到的是芯片上的**显示名**
  * （`ai-nslide-skill`、`notes.md`）。那串字粘回输入框就是一行裸文本：引用没了，
  * 模型再也收不到那次点名——而屏幕上读起来跟原句一模一样，用户不会发现自己丢了什么。
  *

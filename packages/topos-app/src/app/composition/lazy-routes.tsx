@@ -3,7 +3,7 @@ import { lazy, Suspense, type ComponentProps } from 'react';
 import type { PluginsPane } from '@/app/composition/AppPanes.js';
 
 /*
- * **插件 / 技能 / 专家目录那几页按路由加载**。它们只在
+ * **插件 / 扩展能力 / 专家目录那几页按路由加载**。它们只在
  * 用户切到对应路由时才用得上，从前都静态进了首屏主包。首屏要用的起始页为此搬到了
  * `Launchpad.tsx`——打包按文件切分，同住一个文件就切不开。
  */

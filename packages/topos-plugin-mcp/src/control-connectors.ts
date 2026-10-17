@@ -1,7 +1,6 @@
-import { join } from 'node:path';
-
 import type { PluginControlContext } from '@topos/plugin-node-api';
 
+import { mcpControlIntegrationRoot, mcpUserIdOf } from './user-scope.js';
 import type { McpConnectorProvider, McpConnectorSetup } from './connectors/types.js';
 import { connectorRegistryOf, managedConnectorDraft } from './managed-client.js';
 import { managedControl } from './managed-control.js';
@@ -48,12 +47,16 @@ export async function handleMcpConnectorControl(
     const runtime = requiredRuntime(context);
     return managedControl(runtime.docs, async () =>
       redactMcpConfig(
-        await updateMcpConfig(runtime.docs, (current) => {
-          if (current.servers.some((server) => server.id === draft.id)) {
-            throw new Error('此连接器已配置，请在管理页面编辑或重新连接。');
-          }
-          return upsertMcpServer(current, draft);
-        }),
+        await updateMcpConfig(
+          runtime.docs,
+          (current) => {
+            if (current.servers.some((server) => server.id === draft.id)) {
+              throw new Error('此连接器已配置，请在管理页面编辑或重新连接。');
+            }
+            return upsertMcpServer(current, draft);
+          },
+          mcpUserIdOf(context),
+        ),
       ),
     );
   }
@@ -99,7 +102,7 @@ async function startSetup(
   if (prior) {
     await current?.cancel(prior.id);
   }
-  const root = integrationRoot(context);
+  const root = mcpControlIntegrationRoot(context);
   const id = provider.definition.serverIds[0];
   if (!id) {
     throw new Error('连接器未声明配置标识。');
@@ -116,18 +119,22 @@ async function startSetup(
       }
       assertManagedGeneration(root, id, generation);
       await closeManagedSessions(root, id);
-      await updateMcpConfig(docs, (config) => {
-        signal.throwIfAborted();
-        if (connectorRegistryOf(context).get(provider.definition.id) !== provider) {
-          throw new Error('连接器已停用。');
-        }
-        const saved = config.servers.find((server) => server.id === id);
-        if (stableJson(saved ?? null) !== stableJson(original ?? null)) {
-          throw new Error('连接器配置已变化，请重新连接。');
-        }
-        commit();
-        return setMcpServerEnabled(upsertMcpServer(config, draft), id, true);
-      });
+      await updateMcpConfig(
+        docs,
+        (config) => {
+          signal.throwIfAborted();
+          if (connectorRegistryOf(context).get(provider.definition.id) !== provider) {
+            throw new Error('连接器已停用。');
+          }
+          const saved = config.servers.find((server) => server.id === id);
+          if (stableJson(saved ?? null) !== stableJson(original ?? null)) {
+            throw new Error('连接器配置已变化，请重新连接。');
+          }
+          commit();
+          return setMcpServerEnabled(upsertMcpServer(config, draft), id, true);
+        },
+        mcpUserIdOf(context),
+      );
       if (original) {
         await provider.cleanup?.(root, original).catch(() => undefined);
       }
@@ -169,10 +176,6 @@ function requiredRuntime(context: PluginControlContext) {
     throw new Error('MCP 配置存储不可用。');
   }
   return context.runtime;
-}
-
-function integrationRoot(context: PluginControlContext): string {
-  return join(context.home, 'users', context.userId ?? 'local', 'integrations');
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

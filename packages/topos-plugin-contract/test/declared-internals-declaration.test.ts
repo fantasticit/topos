@@ -86,7 +86,7 @@ describe('storage 声明', () => {
   it.each([
     ['超长', [{ scope: 'user', purpose: '长'.repeat(STORAGE_PURPOSE_LIMIT + 1) }]],
     ['空串', [{ scope: 'user', purpose: '' }]],
-    ['含标点', [{ scope: 'user', purpose: '资料库、技能' }]],
+    ['含标点', [{ scope: 'user', purpose: '资料库、扩展能力' }]],
     ['是句子', [{ scope: 'user', purpose: '存放资料库。' }]],
     ['含空白', [{ scope: 'user', purpose: '资料 库' }]],
     ['未知 scope', [{ scope: 'session', purpose: '资料库' }]],

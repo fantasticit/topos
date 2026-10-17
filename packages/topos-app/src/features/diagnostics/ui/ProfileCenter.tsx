@@ -116,7 +116,7 @@ export function ProfileCenter(props: {
           />
         </div>
         <p className={styles.hint}>
-          「对话次数」不含子代理与团队成员产生的派生会话；「会话总数」包含它们，因为它们同样消耗
+          「对话次数」不含派生会话（由其它能力代为发起的会话）；「会话总数」包含它们，因为它们同样消耗
           token。
         </p>
       </section>

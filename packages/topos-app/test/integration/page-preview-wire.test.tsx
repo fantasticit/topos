@@ -156,7 +156,7 @@ describe('本机网页一路走到预览区', () => {
     });
   });
 
-  /** **再推一次要立回来**，哪怕地址一模一样——技能重跑一遍是常事。 */
+  /** **再推一次要立回来**，哪怕地址一模一样——扩展能力重跑一遍是常事。 */
   it('关掉之后再推一次，同一个地址也立回来', async () => {
     const { host, sessionId } = await openedSession();
     host.emit({ type: 'preview', sessionId, url: URL });

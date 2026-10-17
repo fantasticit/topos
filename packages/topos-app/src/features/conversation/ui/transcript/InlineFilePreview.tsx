@@ -107,7 +107,7 @@ export function InlineFilePreview(props: {
         className={styles.head ?? ''}
         block
         aria-expanded={open}
-        data-artifact-card={props.fileId}
+        data-session-file-card={props.fileId}
         onClick={view.toggle}
       >
         {/*
@@ -137,7 +137,7 @@ export function InlineFilePreview(props: {
             className={styles.sideEntry ?? ''}
             aria-label="在右侧预览栏中放大查看"
             title="在右侧预览栏中放大查看"
-            data-artifact-open={props.fileId}
+            data-session-file-open={props.fileId}
             data-inline-file-zoom={props.fileId}
             icon={<Sidebar size={16} />}
             onClick={view.openSide}

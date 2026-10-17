@@ -347,28 +347,6 @@ describe('铺出来的包树', () => {
   }, 15_000);
 
   /**
-   * **文档渲染的 PDFium wasm 跟着插件进了插件目录，宿主的 sidecar 里没有它。**
-   *
-   * 渲染库只被文档渲染插件依赖（`topos-office-render`「平台侧重做」）：它在插件目录的依赖树里，
-   * 不在宿主的 sidecar 里。PDFium 按 `import.meta.url` 读同包的 `dist/pdfium.wasm`：少了它，
-   * 启动不报错，第一次光栅化才失败——所以判据落在「从插件目录加载得起来」。
-   */
-  it('文档渲染的 PDFium wasm 在插件目录里且加载得起来，sidecar 不携带渲染库', async () => {
-    const modules = path.join(PLUGIN_CATALOG_DIR, 'node_modules');
-    const pdfium = path.join(modules, '@hyzyla', 'pdfium', 'dist');
-    expect(existsSync(path.join(modules, '@topos', 'document-render', 'dist', 'index.js'))).toBe(
-      true,
-    );
-    expect(existsSync(path.join(staged, 'node_modules', '@topos', 'document-render'))).toBe(false);
-    expect(statSync(path.join(pdfium, 'pdfium.wasm')).size).toBeGreaterThan(1024 * 1024);
-    const loaded = (await import(pathToFileURL(path.join(pdfium, 'index.esm.js')).href)) as {
-      PDFiumLibrary: { init(): Promise<{ destroy(): void }> };
-    };
-    const engine = await loaded.PDFiumLibrary.init();
-    engine.destroy();
-  });
-
-  /**
    * **Windows 受限令牌启动器必须在包里**（`topos-windows-runnable` D-W6）。
    *
    * 少了它，Windows 上第一次调命令工具就是 `SANDBOX_UNAVAILABLE` → `never-ran`
@@ -462,7 +440,7 @@ describe('铺出来的包树', () => {
    *
    * 这条路径曾经指向 `node_modules/@topos/cli/bin/topos.mjs`，走 `topos daemon start`。
    * 那是错的，而且错得很难查：命令行那套后台服务**根本不启动宿主**——拉起来的进程
-   * 没有控制面、没有自动化存储、没有调度器，写的是 `<home>/daemon/instance.json`，
+   * 没有控制面、没有任务存储、没有调度器，写的是 `<home>/daemon/instance.json`，
    * 而壳读的 `daemon.json` 压根不会出现。现象是壳成功 spawn、子进程打印「已启动」、
    * 然后壳轮询 30 秒超时。
    */
@@ -901,7 +879,7 @@ describe('打包用哪一份 Node', () => {
  * 那一刻**就以 `ERR_MODULE_NOT_FOUND` 死掉——桌面端的现象是 sidecar 起不来，
  * 而 `tauri build` 全程一个字都不说（它只管把目录塞进包里）。
  *
- * 这个洞不是某一次搬家引进的：记忆 / 上下文 / 流程三块外置时就漏了，工作项 /
+ * 这个洞不是某一次搬家引进的：持久背景 / 上下文 / 流程三块外置时就漏了，条目 /
  * 子代理 / 团队三块又照原样扩大了三倍。判据因此**从依赖表推**，而不是再手写一份
  * 名单——手写的那份正是漏掉的方式。下次再搬一块能力出去，这条会红。
  */

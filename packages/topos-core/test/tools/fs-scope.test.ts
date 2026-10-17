@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { createEditTool, createWriteTool } from '@/tools';
 
 const HOME = path.resolve('/srv/topos-home');
-const THEMES = path.join(HOME, 'desktop', 'themes');
+const SCRATCH = path.join(HOME, 'desktop', 'scratch-a');
 
 function propertiesOf(tool: { inputSchema: { properties?: Record<string, unknown> } }) {
   return tool.inputSchema.properties ?? {};
@@ -36,12 +36,12 @@ describe.each([
   });
 
   it('有可写根时进 schema，枚举两种取值，且实际的根渲染进说明', () => {
-    const tool = create({ runtimeWrite: { agentHome: HOME, roots: [THEMES] } });
+    const tool = create({ runtimeWrite: { agentHome: HOME, roots: [SCRATCH] } });
     const properties = propertiesOf(tool);
     const scope = properties['scope'] as { enum: string[]; description: string };
 
     expect(scope.enum).toEqual(['workspace', 'runtime']);
-    expect(scope.description).toContain(THEMES);
+    expect(scope.description).toContain(SCRATCH);
     expect(JSON.stringify(properties['path'])).toContain('scope');
     expect(tool.description).toContain('scope=runtime');
   });

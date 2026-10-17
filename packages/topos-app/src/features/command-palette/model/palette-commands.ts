@@ -140,9 +140,9 @@ export function paletteCommands(context: CommandContext): readonly PaletteItem[]
     command(
       'toggle-artifacts',
       'interface',
-      '切换右侧产物面板',
+      '切换右侧会话文件面板',
       { type: 'toggle-artifacts' },
-      context.shortcuts.toggleArtifacts,
+      context.shortcuts.toggleSessionFiles,
     ),
     {
       ...command('toggle-scheme', 'interface', '切换深色外观', { type: 'toggle-scheme' }),

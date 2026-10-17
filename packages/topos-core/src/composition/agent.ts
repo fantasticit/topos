@@ -74,9 +74,9 @@ export interface AgentConfig extends ToolSuiteConfig {
    * 不同套餐的 RPM 不同，且只写在各家文档里，猜出来的表换端点那天会静默过期。
    *
    * 收的是**一个实例**而不是一个数字，这一点是整条机制的要害：额度是端点上的一份
-   * 共享资源，因此"共享"必须是同一个对象。子代理（`childAgentConfig`）与团队成员
+   * 共享资源，因此"共享"必须是同一个对象。派生运行（`childAgentConfig`）与组内成员
    * （`memberAgentConfig`）都靠 `...base` 把它原样带下去，于是父子、成员之间共用
-   * 同一份额度；给数字的话，每一次 `createAgent` 各造一个闸，四个子代理就把
+   * 同一份额度；给数字的话，每一次 `createAgent` 各造一个闸，四个派生运行就把
    * 15/min 变成 4 × 15/min——限了等于没限。
    *
    * 想让整个进程共用一份，就在宿主那边造一次、交给所有运行；想让每个任务各领一份，
@@ -136,7 +136,7 @@ export interface AgentConfig extends ToolSuiteConfig {
          * 这次运行**只许用这些工具**。给了就是权威：装配出来的最终工具表按它过滤。
          *
          * 为什么判定在这里而不是调用方先裁好再传：工具表是分槽拼起来的
-         * （`createToolSuite` 之后还要追加子代理面），调用方手里那份是**第一个槽**，
+         * （`createToolSuite` 之后还要追加派生运行面），调用方手里那份是**第一个槽**，
          * 裁它只裁掉了八分之一。实测过的形态：只读专家白名单只有 `Read`，最终拿到
          * 8 个工具，其中两件由插件贡献（那条路同样绕过第一个槽）。
          */
@@ -178,7 +178,7 @@ export interface AgentConfig extends ToolSuiteConfig {
    * 做成全局注册表就等于让"这次运行有哪些工具"从配置里答不出来。
    *
    * **随 `...base` 一层层传下去**，与 `toolExtensions` / `extensions` 同一条路：
-   * 派生出去的运行（子代理、团队成员）拿到同一批扩展。这不需要额外的裁剪——
+   * 派生出去的运行（派生运行、组内成员）拿到同一批扩展。这不需要额外的裁剪——
    * **每条扩展按自己的配置决定装不装**，而派生配置里该关的东西早就关掉了
    * （派生配置由各自的 owner 裁掉不该继承的扩展配置）。
    * 靠"别继承"来关一块能力是第二处判定，而两处判定必然漂移。
@@ -413,20 +413,20 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
   const suite = createToolSuite(run, config, { expertToolNames: config.expert?.toolNames });
   /*
    * **派生运行的注册点在这里求值**，位置是刻意的：工具面已经装好（贡献方要拿它当
-   * 白名单的裁剪源、要拿同一份工作项存储），而 `expertScoped` 还没跑（贡献的工具
+   * 白名单的裁剪源、要拿同一份条目存储），而 `expertScoped` 还没跑（贡献的工具
    * 必须被白名单裁得到）。`composition/agent-extensions.ts` 的文件头写着为什么
    * 只有这个点站得住——两个既有扩展面各自钉死在它的两侧。
    *
-   * **core 自己一条都不带**：收孤儿、子代理面、成员名册三条已经分别搬进
+   * **core 自己一条都不带**：收孤儿、派生运行面、成员名册三条已经分别搬进
    * 对应能力的 owner，由组合根写进 `agentExtensions`。
    */
   const installed = installAgentExtensions({ run, config, suite }, config.agentExtensions ?? []);
   /**
    * **循环拿的必须是合并过的那一份。**
    *
-   * 曾经不是：子代理工具只并进了下面转出的 `tools`，而 `runLoop` 收的是原始
-   * `suite`。后果极其安静——宿主自查（读 `agent.tools`）看得见子代理，模型请求的
-   * 工具表里却一条都没有，于是模型如实回答"我没有派生子代理的能力"，
+   * 曾经不是：派生运行工具只并进了下面转出的 `tools`，而 `runLoop` 收的是原始
+   * `suite`。后果极其安静——宿主自查（读 `agent.tools`）看得见派生运行，模型请求的
+   * 工具表里却一条都没有，于是模型如实回答"我没有派生派生运行的能力"，
    * 而装配方确信自己装上了。两处必须是同一个对象，不是两份长得像的。
    */
   const assembled: ToolSuite =
@@ -437,7 +437,7 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
    * **白名单在出口上过一遍**，不在任何一个中间槽上。
    *
    * 装配是分槽拼的，而白名单此前只裁第一个槽——其后的 ask / 能力块 / 协作 /
-   * extra / 能力块贡献的那些，加上这里刚追加的子代理面，
+   * extra / 能力块贡献的那些，加上这里刚追加的派生运行面，
    * 全部绕过了它。专家配置里 `tools` 是必填字段，解析器那句注释写得很死：
    * 「白名单缺席不等于全都给」。既然如此，它就得管住最终这张表。
    *
@@ -581,7 +581,7 @@ function runLoop(
     modelName: config.modelName,
     tools: suite.tools,
     toolContext: suite.context,
-    // 拦截点走进程级注册面：工作项注入、记忆注入将来挂在这里，不动主循环一行。
+    // 拦截点走进程级注册面：条目注入、持久背景注入将来挂在这里，不动主循环一行。
     bus: run.session.workspace.process.registry.events,
     gate,
     signal: run.signal,

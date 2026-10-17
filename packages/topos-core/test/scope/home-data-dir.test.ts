@@ -17,6 +17,8 @@ import {
   CORE_RESERVED_DATA_DIR_NAMES,
   SESSIONS_DIRNAME,
   createAgentHomeLayout,
+  userDataDocKey,
+  userDocKey,
 } from '@/scope/home';
 
 const root = path.join(path.sep, 'srv', 'topos');
@@ -112,5 +114,27 @@ describe('dataDir 名字 fail-closed', () => {
     const extra = CORE_RESERVED_DATA_DIR_NAMES.filter((name) => !occupied.has(name));
 
     expect(extra).toEqual(['sessions', 'blobs']);
+  });
+});
+
+describe('用户层 DocStore 键与 dataDir 同址', () => {
+  it('userDataDocKey 是 dataDir 相对 AGENT_HOME 的同一处', () => {
+    for (const name of ['alpha', 'beta', 'gamma-3']) {
+      expect(path.join(root, userDataDocKey('u1', name, 'state.json'))).toBe(
+        path.join(user.dataDir(name), 'state.json'),
+      );
+    }
+  });
+
+  it('userDataDocKey 与 dataDir 共用同一道名字校验', () => {
+    expect(() => userDataDocKey('u1', 'security')).toThrow();
+    expect(() => userDataDocKey('u1', '../x')).toThrow();
+    expect(() => userDataDocKey('../u', 'alpha')).toThrow();
+  });
+
+  it('userDocKey 落在 users/<uid> 下，拒绝越界标识', () => {
+    expect(userDocKey('u1')).toBe('users/u1');
+    expect(path.join(root, userDocKey('u1'))).toBe(user.dir);
+    expect(() => userDocKey('a/b')).toThrow();
   });
 });

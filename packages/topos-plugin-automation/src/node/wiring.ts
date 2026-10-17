@@ -38,7 +38,8 @@ import path from 'node:path';
 import type { ProcessContext } from '@topos/core';
 import { daemonHeartbeatPath, parseHeartbeat, type HealthVerdict } from '@topos/core/health';
 
-import { automationRunsDirSegments, type AutomationRunRecord } from '../types.js';
+import type { AutomationRunRecord } from '../types.js';
+import { automationRunsDirSegments } from './user-data.js';
 
 import { createAutomationStore, type AutomationStore } from './store.js';
 import { automationHealthVerdictOf, automationSchedulerStatusOf } from './health.js';

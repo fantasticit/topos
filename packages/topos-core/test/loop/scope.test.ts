@@ -1,5 +1,5 @@
 /**
- * tasks 7.4：确认本 change **未实现**压缩、工作项、子代理、记忆、插件。
+ * tasks 7.4：确认本 change **未实现**压缩、条目、子代理、持久背景、插件。
  *
  * 这条用例的意义不在「现在没写」，而在**「将来有人顺手加进来时会变红」**。
  * 这五样每一样都会把审批、边界、预算与可观测性的整套语义复制到一个新的执行面上，
@@ -9,10 +9,10 @@
  *
  * ## 断言的对象必须选对，否则当场误红
  *
- * - 工作项注入与历史摘要这类**会话事件** P1 就已经有了——design 明说
+ * - 条目注入与历史摘要这类**会话事件** P1 就已经有了——design 明说
  *   「新增一种模型可见输入 = 新增一个会话事件」，类型面先行是刻意的。所以这里断言的
  *   **不是「这些类型不存在」**，而是「core 没有任何**产生**它们的机制」：循环层不注入
- *   工作项、不生成摘要，跑完一整次运行日志里一条都不会出现。
+ *   条目、不生成摘要，跑完一整次运行日志里一条都不会出现。
  *
  * - `trimHistory` 是 design D3「请求超限」的**机械裁剪**，不是 D8 说的压缩。
  *   两者的区别不是程度而是种类：裁剪只会丢掉消息，压缩会**造出**一条原本不存在的
@@ -109,27 +109,27 @@ const CAPABILITY_FINGERPRINT =
 const SUMMARY_FINGERPRINT = /compact|summariz|summary/i;
 
 /**
- * 工作项那一份指纹，理由与压缩同。
+ * 条目那一份指纹，理由与压缩同。
  *
  * 注意本条**只逮得住名字里带 `WorkItem` 的那几个**：`CAPABILITY_FINGERPRINT` 刻意
  * 避开了裸 `work`（会误伤 `workspace`），因此 `createWorkStore` / `buildWorkView`
- * 这类导出压根不在扫描面里。这道跳闸对工作项的覆盖天生是**部分的**——写在这里，
+ * 这类导出压根不在扫描面里。这道跳闸对条目的覆盖天生是**部分的**——写在这里，
  * 免得后来者以为"没红就是没落地"。
  */
 const WORK_FINGERPRINT = /work[-_ ]?item|workitem/i;
 
 /**
- * 包入口里合法的工作项相关导出。**一个都没有**：硬切 C4 把最后一个（工作项增量的 diff 纯函数）
- * 连同整份线上契约迁回了工作项插件的 `./wire` 子入口。
+ * 包入口里合法的条目相关导出。**一个都没有**：硬切 C4 把最后一个（条目增量的 diff 纯函数）
+ * 连同整份线上契约迁回了条目插件的 `./wire` 子入口。
  */
 const WORK_ENTRY_EXPORTS: readonly string[] = [];
 
 /**
- * 插件那一份指纹，理由与工作项同：**它落地之后出现在包入口里是合法的**。
+ * 插件那一份指纹，理由与条目同：**它落地之后出现在包入口里是合法的**。
  * 处置方式仍是逐项列举，而不是把上面那条指纹正则改松——名单一旦写下来，
  * 多出一个没报备的导出照样会红。
  *
- * **这份名单里从此不许有记忆的东西。** 记忆整块搬去了插件
+ * **这份名单里从此不许有持久背景的东西。** 持久背景整块搬去了插件
  * （十几个符号一次性离开了 core 的公开面），下面另有一条用例把这件事正着断言——
  * 那是本次改造的**验收判据**：proposal 写得很清楚，「拆完 core 的 `index.ts`
  * 该变小；如果为了让扩展能用而变大，这次改造就是失败的」。
@@ -190,12 +190,12 @@ const NOT_MACHINERY_EXPORTS = ['PLUGIN_EVENT_PREFIX', 'PLUGIN_ORDER_RANGE', 'isP
 const SUMMARY_ENTRY_EXPORTS: readonly string[] = [];
 
 /**
- * 包入口里合法的记忆相关导出：**一个都没有**。
+ * 包入口里合法的持久背景相关导出：**一个都没有**。
  *
- * 最后一个词汇表常量（记忆的作用域表）也已随 C2-1 归还插件（design §23）——core 不认识
- * 记忆，作用域表的主人是记忆插件自己。
+ * 最后一个词汇表常量（持久背景的作用域表）也已随 C2-1 归还插件（design §23）——core 不认识
+ * 持久背景，作用域表的主人是持久背景插件自己。
  * 与压缩同一条：`createMemoryStore` / `injectMemories` / `searchMemory` /
- * `MemoryError` 那十几个符号全部离开了 core。这份空表就是「记忆这块能力
+ * `MemoryError` 那十几个符号全部离开了 core。这份空表就是「持久背景这块能力
  * 不再由 core 的公开面表达」这句话的机检形态。
  */
 const MEMORY_ENTRY_MACHINERY: readonly string[] = [];
@@ -315,7 +315,7 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     const records = await fixture.records();
     const visible = records.filter((record) => MODEL_VISIBLE_NAMES.includes(record.type));
 
-    // 两步 = 两次 `agent/pre-step`，也就是记忆 / 工作项注入未来会挂的那个点走了两趟；
+    // 两步 = 两次 `agent/pre-step`，也就是持久背景 / 条目注入未来会挂的那个点走了两趟；
     // 走了两趟仍然一条注入事件都没有，才说明"没有产生机制"而不是"这次没触发"。
     expect(result.steps).toBe(2);
     expect(tool.inputs.length).toBe(1);
@@ -391,14 +391,14 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
    *
    * proposal 写死了本次改造的验收判据——「判据是 core 的**公开导出面**。拆完
    * core 的 `index.ts` 该变小；如果为了让扩展能用而变大，这次改造就是失败的」。
-   * 记忆与历史摘要这两块搬走之后，它们在包入口上的机器（`createMemoryStore` /
+   * 持久背景与历史摘要这两块搬走之后，它们在包入口上的机器（`createMemoryStore` /
    * `injectMemories` …二十多个符号）必须**一个不剩**，
    * 词汇表常量也不留。这条用例就是那句验收判据的机检形态。
    *
    * 留在核心的插件加载与授信门禁仍走逐项报备（`PLUGIN_ENTRY_EXPORTS`）：
    * 装载插件是运行时本身的能力，不是某一块可外置的业务。
    */
-  it('两块能力外置之后，包入口里的记忆与压缩机器一个都不剩', () => {
+  it('两块能力外置之后，包入口里的持久背景与压缩机器一个都不剩', () => {
     // 白名单逐项说明为什么允许存在：
     //  - PLUGIN_ORDER_RANGE：提示词分节给插件预留的 order 区间，是个冻结的数值区间，不是加载器。
     const landed = (name: string): boolean =>
@@ -408,7 +408,7 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     const others = fingerprintedExports(entry).filter((name) => !landed(name));
 
     expect(others).toEqual(NOT_MACHINERY_EXPORTS);
-    // **正着断言"搬空了"**：记忆相关的导出一个不剩，连词汇表也没有。
+    // **正着断言"搬空了"**：持久背景相关的导出一个不剩，连词汇表也没有。
     expect(
       fingerprintedExports(entry).filter(
         (name) => /memor/i.test(name) && !NOT_MACHINERY_EXPORTS.includes(name),

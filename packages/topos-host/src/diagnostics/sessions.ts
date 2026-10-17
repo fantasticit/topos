@@ -94,7 +94,7 @@ export async function collectSessions(
     const head = {
       sessionId: ref.sessionId,
       workspaceId: ref.workspaceId,
-      ...ref.metadata,
+      ...(ref.metadata === undefined ? {} : { metadata: ref.metadata }),
     };
     const home = index.homeOf.get(ref.sessionId);
     if (home === undefined) {

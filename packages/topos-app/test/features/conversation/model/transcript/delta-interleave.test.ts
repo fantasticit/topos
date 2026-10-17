@@ -1,7 +1,7 @@
 /**
  * **一段思考被切成一堆一两个字的块。**
  *
- * 用户实测原话：「新的对话的消息渲染会乱，形如：思考/需要、思考/用、思考/技能」。
+ * 用户实测原话：「新的对话的消息渲染会乱，形如：思考/需要、思考/用、思考/扩展能力」。
  *
  * 根因（另一路 agent 在**帧流上**坐实过，不是推测）：`appendDelta` 把「这一段该落在哪」
  * 理解成「转录里的**最后一行**」。协议给的不变式不是这个——`protocol/events.ts` 明写
@@ -51,12 +51,12 @@ describe('增量的归组按通道，不按"最后一行"', () => {
       delta(2, 'answer', '我'),
       delta(3, 'reasoning', '用'),
       delta(4, 'answer', '来'),
-      delta(5, 'reasoning', '技能'),
+      delta(5, 'reasoning', '扩展能力'),
       delta(6, 'answer', '做'),
     ]);
 
-    // 用户看到的是「思考/需要、思考/用、思考/技能」三块——那正是这一条要防的。
-    expect(textsOf(state, 'think')).toEqual(['需要用技能']);
+    // 用户看到的是「思考/需要、思考/用、思考/扩展能力」三块——那正是这一条要防的。
+    expect(textsOf(state, 'think')).toEqual(['需要用扩展能力']);
     expect(textsOf(state, 'text')).toEqual(['我来做']);
   });
 

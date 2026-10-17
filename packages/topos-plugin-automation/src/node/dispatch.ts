@@ -71,6 +71,8 @@ function missingWorkspace(task: AutomationTask): HostError {
 function preapprovalOf(task: AutomationTask): UnattendedPreapproval {
   try {
     return parseUnattendedPreapproval({
+      // 界面上这一格叫「执行权限」；core 的拒绝与放行文本用这个称呼。
+      label: '执行权限',
       approvedMode: task.approvedMode,
       allowedViolations: [],
       // 「允许读取网页」：开启的任务，无人值守时声明只读的网络取用按标准审批模式放行。
@@ -105,7 +107,12 @@ function runtimeOf(context: AutomationPlatformContext): AutomationAgentRuntime {
       '当前宿主没有提供定时任务所需的运行能力，本次触发无法执行。请稍后重试。',
     );
   }
-  return { process: context.runtime, userId: context.userId, agent: context.agent };
+  return {
+    process: context.runtime,
+    userId: context.userId,
+    agent: context.agent,
+    peers: context.peers,
+  };
 }
 
 export function createAutomationDispatch(
@@ -131,7 +138,7 @@ export function createAutomationDispatch(
 
     const inputId = `automation:${sessionId}`;
     if (task.deliveryTarget !== undefined) {
-      await registerAutomationDelivery(runtime, {
+      await registerAutomationDelivery(runtime.peers, {
         sessionId,
         workspaceId,
         inputId,
@@ -153,7 +160,7 @@ export function createAutomationDispatch(
       // 提交本身没成：结局由调用方另记一条失败，这里别留一个永远等不到的盯梢。
       outcomes?.forget(sessionId);
       if (task.deliveryTarget !== undefined) {
-        await cancelAutomationDelivery(runtime, inputId);
+        await cancelAutomationDelivery(runtime.peers, inputId);
       }
       throw error;
     }

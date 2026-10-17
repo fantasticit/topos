@@ -46,6 +46,26 @@ function deferred(): { promise: Promise<void>; resolve(): void } {
 
 const consumer = [{ dir: 'consumer', name: '@fixture/consumer', consumer: 'consumer' }];
 
+describe('stageRuntimeDependencies 的共享落点', () => {
+  it('两个插件依赖同一来源时只铺设一次', async () => {
+    const root = await workspaceWithDependencies(['shared']);
+    await mkdir(path.join(root, 'packages', 'other'), { recursive: true });
+    await writeFile(
+      path.join(root, 'packages', 'other', 'package.json'),
+      JSON.stringify({ name: '@fixture/other', dependencies: { shared: '1.0.0' } }),
+    );
+    const copied: string[] = [];
+    await stageRuntimeDependencies({
+      repoRoot: root,
+      packages: [consumer[0]!, { dir: 'other', name: '@fixture/other', consumer: 'other' }],
+      copy: async (_source, into) => {
+        copied.push(into);
+      },
+    });
+    expect(copied).toEqual([path.join('node_modules', 'shared')]);
+  });
+});
+
 describe('stageRuntimeDependencies 的复制并发', () => {
   it('某个包复制失败：其余复制全部落定后才拒绝，且拒绝的是第一个错误', async () => {
     const names = ['dep-a', 'dep-b', 'dep-c'];

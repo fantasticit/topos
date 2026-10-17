@@ -190,7 +190,7 @@ describe('统一插件候选管线', () => {
     ]);
   });
 
-  it('可选依赖缺席时消费方仍激活并报告 degraded', async () => {
+  it('可选依赖缺席时消费方仍是 active，并留下可诊断的说明', async () => {
     const notesManifest: ToposPluginManifest = {
       ...manifest,
       id: '@fixture/plugin-notes',
@@ -219,12 +219,38 @@ describe('统一插件候选管线', () => {
     expect(result.outcomes).toEqual([
       expect.objectContaining({
         pluginId: notesManifest.id,
-        state: 'degraded',
+        state: 'active',
         code: 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
+        reason: expect.stringContaining('@fixture/plugin-tracker'),
         contributionKeys: ['consumed-slot:@fixture/plugin-tracker.executors'],
       }),
     ]);
     expect(result.activation(notesManifest.id)).toBeDefined();
+  });
+
+  it('必需依赖缺席时消费方不激活（与可选依赖缺席区分）', async () => {
+    const consumer: PluginCandidate = {
+      ...candidate(vi.fn()),
+      manifest: {
+        ...manifest,
+        id: '@fixture/plugin-needs-tracker',
+        capability: {
+          ...manifest.capability,
+          dependencies: [{ id: '@fixture/plugin-tracker', range: '^0.0.1', required: true }],
+        },
+      },
+    };
+
+    const result = await activateCandidates([consumer]);
+
+    expect(result.outcomes).toEqual([
+      expect.objectContaining({
+        pluginId: '@fixture/plugin-needs-tracker',
+        state: 'unavailable',
+        code: 'PLUGIN_DEPENDENCY_MISSING',
+      }),
+    ]);
+    expect(result.activation('@fixture/plugin-needs-tracker')).toBeUndefined();
   });
 
   it('可选依赖存在时提供方先激活、消费方后激活，并物化槽贡献', async () => {

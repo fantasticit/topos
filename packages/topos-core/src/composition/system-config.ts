@@ -86,8 +86,8 @@ export const EMPTY_SYSTEM_CONFIG: SystemConfig = Object.freeze({
 /**
  * 读一份系统配置。
  *
- * **读不出来退回空的，不抛**：与专家 / 团队配置刻意相反（那两者解析失败必须抛，
- * 因为兜底会让一个只读子代理带着写入工具跑起来）。这里退回空的代价只是"还没配过"，
+ * **读不出来退回空的，不抛**：与专家 / 成员组配置刻意相反（那两者解析失败必须抛，
+ * 因为兜底会让一个只读派生运行带着写入工具跑起来）。这里退回空的代价只是"还没配过"，
  * 宿主会照常提示去配；而抛的代价是**整个客户端起不来**，用户连改配置的界面都进不去。
  */
 export async function readSystemConfig(docs: DocStore): Promise<SystemConfig> {

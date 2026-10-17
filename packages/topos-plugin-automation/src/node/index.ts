@@ -17,6 +17,12 @@ export {
   type AutomationTaskFailure,
   type AutomationTaskScan,
 } from './store.js';
+export {
+  automationRunsDirSegments,
+  automationTaskDirSegments,
+  automationTaskKey,
+  automationTasksPrefix,
+} from './user-data.js';
 export { createFileAutomationMutationCoordinator } from './task-mutation-coordinator.js';
 export {
   AUTOMATION_HEALTH_REASONS,

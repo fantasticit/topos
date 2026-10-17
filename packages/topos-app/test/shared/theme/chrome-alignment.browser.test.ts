@@ -195,11 +195,11 @@ async function fileCardFrames(
       const r = el.getBoundingClientRect();
       return { x: r.x, y: r.y, width: r.width, height: r.height };
     };
-    const list = document.querySelector('[data-artifact-files]');
+    const list = document.querySelector('[data-session-file-files]');
     const cards = Array.from(list?.querySelectorAll('[data-inline-file]') ?? []);
     return {
       cards: cards.map((card) => box(card) as Box),
-      copy: box(document.querySelector('[data-artifact-file-copy]')),
+      copy: box(document.querySelector('[data-session-file-copy]')),
       actions: box(document.querySelector('[data-inline-file-actions]')),
     };
   });
@@ -556,8 +556,8 @@ describe('浮层与分栏的几何', () => {
     await page.locator('[data-inline-file-zoom]').first().waitFor();
     const row = await frameOf(page, '[data-inline-file-row]');
     const side = await frameOf(page, '[data-inline-file-zoom]');
-    const icon = await frameOf(page, '[data-artifact-file-icon]');
-    const copy = await frameOf(page, '[data-artifact-file-copy]');
+    const icon = await frameOf(page, '[data-session-file-icon]');
+    const copy = await frameOf(page, '[data-session-file-copy]');
     const actions = await frameOf(page, '[data-inline-file-actions]');
     expect(Math.abs(side.centreY - row.centreY)).toBeLessThanOrEqual(1);
     expect(Math.abs(icon.centreY - copy.centreY)).toBeLessThanOrEqual(1);
@@ -574,7 +574,7 @@ describe('浮层与分栏的几何', () => {
    */
   it('文件条目在宽容器并排、窄容器单列，长名称不侵占动作区', async () => {
     const page = await openShell();
-    const files = page.locator('[data-artifact-files]');
+    const files = page.locator('[data-session-file-files]');
     await files.waitFor();
     const wide = await fileCardFrames(page);
     expect(wide.cards.length).toBeGreaterThanOrEqual(2);
@@ -592,7 +592,7 @@ describe('浮层与分栏的几何', () => {
       const [first, second] = Array.from(
         container.querySelectorAll<HTMLElement>('[data-inline-file]'),
       );
-      const copy = container.querySelector<HTMLElement>('[data-artifact-file-copy]');
+      const copy = container.querySelector<HTMLElement>('[data-session-file-copy]');
       const actions = container.querySelector<HTMLElement>('[data-inline-file-actions]');
       if (first === undefined || second === undefined || copy === null || actions === null) {
         return null;
@@ -624,7 +624,7 @@ describe('浮层与分栏的几何', () => {
    */
   it('开了侧边预览，输入坞只占对话列，而且跟着分隔条走', async () => {
     const page = await openShell();
-    await page.locator('[data-artifact-open]').first().click();
+    await page.locator('[data-session-file-open]').first().click();
     await page.locator('[data-preview-column]').waitFor();
     await page.waitForFunction(
       () => (document.querySelector('[data-preview-column]')?.clientWidth ?? 0) > 100,

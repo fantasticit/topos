@@ -16,9 +16,10 @@ import path from 'node:path';
 import { createProcessContext, type ProcessContext } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { automationTaskKey, type AutomationTask } from '@/index.js';
+import { type AutomationTask } from '@/index.js';
 import { automationStoreFor } from '@/node/host-state.js';
 import { startScheduleLoop, type ScheduleLoopController } from '@/node/index.js';
+import { automationTaskKey } from '@/node/user-data.js';
 
 /** 2026-06-01T12:00:00Z。所有窗口都从这里推。 */
 const T0 = Date.UTC(2026, 5, 1, 12, 0, 0);

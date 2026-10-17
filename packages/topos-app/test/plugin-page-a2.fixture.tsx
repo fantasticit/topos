@@ -107,7 +107,7 @@ const capabilities: CapabilityRow[] = [
   capability('schedule', SCHEDULE, '可配置插件乙', '提供另一组可配置的示例能力。', {
     icon: { kind: 'symbol', name: 'clock-countdown' },
   }),
-  capability('recall', MEMORY, '记忆', '在会话之间保留您确认过的偏好与事实，供后续任务参考。', {
+  capability('recall', MEMORY, '内置插件丙', '提供一组内置的示例能力。', {
     icon: { kind: 'symbol', name: 'brain' },
   }),
   capability(
@@ -119,7 +119,7 @@ const capabilities: CapabilityRow[] = [
       icon: { kind: 'symbol', name: 'flow-arrow' },
     },
   ),
-  capability('checklist', CHECKLIST, '工作项', '记录清单、后台作业与跨会话任务的执行进度。', {
+  capability('checklist', CHECKLIST, '条目', '记录清单、后台作业与跨会话任务的执行进度。', {
     icon: { kind: 'symbol', name: 'list-checks' },
     pinned: '清单、后台作业与跨会话任务依赖此项。',
   }),
@@ -154,7 +154,7 @@ const read: PluginCommandsRead = frame === 'error' ? 'failed' : 'ok';
 
 /*
  * 两组卡片挂的都是目录插件的 id：示例里「可配置插件甲」「可配置插件乙」只在可配置组有卡，
- * 「记忆」「工作流」只在内置组有卡——与初稿 S-PLUGIN-A2-02/04 的归属一致。
+ * 「内置插件丙」「工作流」只在内置组有卡——与初稿 S-PLUGIN-A2-02/04 的归属一致。
  */
 createRoot(document.getElementById('root') as HTMLElement).render(
   <ConfigProvider theme={antdTheme(scheme)} button={{ autoInsertSpace: false }}>

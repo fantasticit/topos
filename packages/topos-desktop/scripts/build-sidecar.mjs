@@ -221,13 +221,13 @@ export async function stageWindowsLauncher(copy, triple, resolve = optionalPacka
  *
  * ## 能力块插件也在这里，而它们此前一个都不在
  *
- * `topos-host` **顶层 import** 这一批包（记忆、上下文、流程、工作项、子代理、团队、
+ * `topos-host` **顶层 import** 这一批包（记忆、上下文、流程、工作项、派生运行、成员组、
  * 交付面、技能、图像能力、外观等）。它们不在这张清单里的时候，装出来的 sidecar 里
  * `node_modules/@topos/` 下压根没有它们——Node 在**加载宿主入口那一刻**就以
  * `ERR_MODULE_NOT_FOUND` 死掉，桌面端的现象是 sidecar 起不来。
  *
  * 这不是本次外置引进的：记忆 / 上下文 / 流程三块搬走时就漏了，只是那时没人打过一次
- * 真包。工作项 / 子代理 / 团队三块搬过来时把同一个洞照原样扩大了三倍，于是在这里
+ * 真包。工作项 / 派生运行 / 成员组三块搬过来时把同一个洞照原样扩大了三倍，于是在这里
  * 一次补齐——**判据是「宿主的运行时依赖里每一个 workspace 包都得在这张清单里」**，
  * 由 `test/sidecar-bundle.test.ts` 的一条用例钉住，下次再搬一块能力照样会红。
  *
@@ -237,7 +237,7 @@ export async function stageWindowsLauncher(copy, triple, resolve = optionalPacka
  * 服务，找不到就把它拉起来一次（`daemon.rs` 的 `launch_daemon`）。
  *
  * 这里曾经还铺 `@topos/cli`，理由是那次拉起走的是 `topos daemon start`。**那条路本身
- * 是错的**：命令行那套后台服务根本不启动宿主，拉起来的进程没有控制面、没有自动化
+ * 是错的**：命令行那套后台服务根本不启动宿主，拉起来的进程没有控制面、没有任务存储
  * 存储、没有调度器，写的也是另一个文件名（现象是壳成功 spawn、子进程打印「已启动」、
  * 然后壳轮询 30 秒超时）。壳改为直接执行宿主的入口脚本之后，命令行进包的理由整个
  * 没有了，而它的代价是实打实的：它带一支**第三方**依赖（`ink` → react /
@@ -347,8 +347,8 @@ function runtimeWorkspacePackages() {
  * 一个包要铺哪几样东西。
  *
  * `package.json` 与 `dist` 是所有包都要的（前者定位 `exports`，后者是代码本身）。
- * 其余几样按存在与否铺——插件包各自带 `prompts/`（提示词节），团队与技能两个插件
- * 还带 `assets/`（内置团队、内置技能）。**少了它们不报错**：清单是空的，
+ * 其余几样按存在与否铺——插件包各自带 `prompts/`（提示词节），成员组与技能两个插件
+ * 还带 `assets/`（内置成员组、内置技能）。**少了它们不报错**：清单是空的，
  * 模型只会说自己没有那样东西。
  *
  * **`bin` 不在这张表上。** 这张表管的是 `node_modules/@topos/` 底下那些包，它们没有

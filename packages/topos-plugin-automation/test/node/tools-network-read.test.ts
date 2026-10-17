@@ -15,9 +15,10 @@ import type { ToolContext, ToolResult } from '@topos/core';
 import { createProcessContext, type ProcessContext } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { automationRunsDirSegments, type AutomationRunRecord } from '@/index.js';
+import { type AutomationRunRecord } from '@/index.js';
 import { createAutomationStore, type AutomationStore } from '@/node/store.js';
 import { createAutomationTools } from '@/node/tools/index.js';
+import { automationRunsDirSegments } from '@/node/user-data.js';
 
 const USER = 'local';
 const T0 = Date.UTC(2026, 8, 1, 0, 0, 0);

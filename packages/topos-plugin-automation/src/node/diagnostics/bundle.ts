@@ -142,6 +142,16 @@ function sessionRefOfRun(record: AutomationRunRecord): SessionRef | undefined {
   };
 }
 
+function exportedSessionOf(
+  session: Awaited<ReturnType<ToposHost['diagnostics']['collectSessions']>>[number],
+): ExportedSession {
+  const { metadata, ...rest } = session;
+  const taskId = metadata?.automationTaskId;
+  return (
+    typeof taskId === 'string' ? { ...rest, automationTaskId: taskId } : rest
+  ) as ExportedSession;
+}
+
 function dedupe(refs: readonly SessionRef[]): readonly SessionRef[] {
   const seen = new Set<string>();
   const out: SessionRef[] = [];
@@ -172,7 +182,7 @@ export async function bundleOf(
   );
   const index = await host.diagnostics.indexSessions();
   const knownTaskIds = new Set(rawTasks.map((row) => row.taskId));
-  const sessions = await host.diagnostics.collectSessions(
+  const collected = await host.diagnostics.collectSessions(
     sessionRefsOf(
       all,
       selection,
@@ -183,6 +193,7 @@ export async function bundleOf(
     ),
     index,
   );
+  const sessions = collected.map(exportedSessionOf);
   return {
     bundle: {
       kind: DIAGNOSTICS_BUNDLE_KIND,
