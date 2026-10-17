@@ -15,7 +15,7 @@
   标准两档的「是否需要询问」→ 需要询问且无人值守即 `no-channel` 拒。
 - 标准模式下 `declaredNetworkRead(input)` 要求 `networkAccess === 'read'`、目标 `network`、无
   `boundaryRequired`、**且 `!input.unattended`**。最后这一格就是定时任务用不了网页工具的直接原因。
-- `taskPreapproved` 来自宿主的 `isTaskPreapproved(effectiveViolation)`（`topos-host/src/host-approval-policy.ts`），
+- `taskPreapproved` 取 `loaded.taskPreapproved ?? runtime.isTaskPreapproved?.(effectiveViolation)`，后者是宿主的 `isTaskPreapproved`（`topos-host/src/host-approval-policy.ts`），
   只按越界类别判。网页工具没有真实越界，`effectiveViolationOf`（`approval-policy-gate.ts`）给它合成的是
   `tool.side-effect { effect: 'external' }`。
 - 闸门本身已经携带本次运行的预批准：`composition/agent.ts` 用 `config.preapproval` 构造
@@ -108,8 +108,10 @@ function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
    随手改动的一份配置。让后者静默越过前者，等于用户在安全中心选了「严格」，却有一处别的开关把它掀开了。
 2. **无人值守不能比有人值守更宽**。严格模式下有人值守时，网页工具每次都要用户点头；无人值守时没有人点头，
    放行就意味着「没人看着反而更松」。
-3. **代价可接受且可见**。界面上那句说明写明了「严格」下仍会拒绝（§6）；真需要的用户可以只为那个工作区
-   改用标准模式，或在安全中心为具体站点加允许规则（允许规则排在预批准之前，今天就生效）。
+3. **代价可接受且可见**。界面上那句说明写明了「严格」下仍会拒绝（§6）；真需要的用户可以在「设置 → 安全中心」
+   只为那个工作区改用「标准」审批模式。（**不**写「为具体站点加允许规则」：安全中心的「新建规则」只建得出按工具的
+   规则，而按工具的规则对 `network` 目标恒不匹配；按站点的规则只能从审批卡上的「始终允许 / 始终拒绝」产生，
+   用户今天没有主动去建一条的入口。）
 
 **已知不一致（记录，不在本 change 处理）**：`taskPreapproved`（越界类别那一条）排在模式判断之前，
 严格模式下也会放行。今天它恒为空表，所以没有实际后果；哪天定时任务真要放开某个越界类别，
@@ -120,6 +122,15 @@ function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
 `approval-authorization.ts` 调 `prepareApprovalPolicy` 时，从闸门自己的 `options.preapproval` 取
 `networkAccess === 'read'`，作为参数交进去，填进 `ApprovalPolicyInput.unattendedNetworkRead`。
 
+- **这是有意推翻一条既有不变量**。`security/types.ts` 的 `ApprovalGate.preapproval`、`composition/agent.ts`
+  构造闸门处、`security/approval.ts` 文件头三处都写着「闸门只携带它，不使用它，处置只在 `loop/pipeline.ts`」。
+  那条不变量要守的是「`decisions` 里读得出是谁放的行」：机器放行不能冒充人点头。本做法下放行的来源是
+  `task-preapproval`、成因 `preapproved`，与人工应答（`answered`）在结构化字段上逐字节可区分，那条不变量真正
+  要守的东西没有丢；丢的是「闸门内部不读预批准」这句字面约束。实现时三处注释与 `approval-policy.ts` 的
+  `declaredNetworkRead` 文档、`tools/types.ts` 里 `networkAccess` 注释中的「且有人值守」一并改写（tasks 1.4）。
+- **替代路径（没选）**：宿主的 `createHostApprovalPolicy` 本来就持有 `input.preapproval`，可以在 `load()` 里交出
+  这一格，不动闸门那条不变量。代价是改宿主源码，且每个将来的宿主都要记得交；而闸门本来就拿着同一份值，
+  经它交是单一来源。**这是一条需要用户确认的取舍**（§6.3 第 5 条）。
 - **不经宿主**：闸门本来就携带预批准（§0 最后一条），宿主的 `createHostApprovalPolicy` 一行都不用改。
   `isTaskPreapproved` 也不动——它管的是越界类别，与这一格互不相干。
 - **旧路径（没配策略运行时、只走 `applyPreapproval` 的那条）不变**：那条路上本来就没有「标准模式放行
@@ -151,14 +162,27 @@ function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
 未知入参是**静默忽略**的（`input.ts` 只按 `BODY_FIELDS` 取值），而模型照着用户原话塞一个 `networkRead: true`
 再看到「创建成功」，会以为已经开了。所以**对这一个键单独拒绝**：以参数错误失败，文字说明这一项只能由用户
 在「定时任务」编辑页的「执行权限」中开启，请转告用户。其余未知键维持忽略，不顺手改那条既有行为。
-`automation_update` 修改别的格时**保留**盘上已有的值（`previousFieldsOf` 的那条路要把它带过去，用例守住
-「只改名字不会把开关关掉 / 打开」）。理由：
+`automation_update` 修改别的格时，这一格**不经** `previousFieldsOf`（那张表的返回类型钉在 `BodyField` 上，
+`taskFromToolInput` 也只遍历 `BODY_FIELDS`，照字面实现的结果恰恰是「改一格就被关掉」），而是像 `trigger` 那样
+在 `taskFromToolInput` 里**单独赋值**，规则见下面「改指令即复位」。理由：
 
 - 对话里读到的网页、文件、邮件都可能夹带指令。一次被诱导的 `automation_create` 如果能顺手打开它，就造出了
   一条每天定时把工作区内容带出去的任务——而这正是 §3 要防的那条链。
 - 「自主」模式下创建任务的工具调用不会询问用户，schema 上有这一格就等于模型自己说了算。
-- 无人值守运行里 `automation_*` 工具没有安全声明（副作用未知），标准 / 严格模式下本来就会被 `no-channel` 拒；
-  但「自主」模式下不会，所以不能依赖那一层。
+- **不能指望审批拦住模型的工具**：`automation_*` 没有安全声明（副作用未知），而标准模式下策略的
+  `standardSensitive` 只看越界、`destructive` 与 `external`，**不看 `unknown`**——实测标准模式无人值守调用它们是
+  `allow / mode-policy`，只有严格模式才 `no-channel`。有人值守的对话同理不询问。
+
+**改指令即复位（评审发现的提权链，提议裁决）**。只守住「模型打不开开关」不够：一条已开启的任务读到注入网页后，
+可以在标准模式下调 `automation_update` 改写**自己或另一条已开启任务**的 `prompt`；若开关原样保留，一条每天定时
+外带数据的任务就被持久化了。所以：
+
+- `automation_update` 改动了 `prompt`、`workspaceId`、`summon`、`modelProfileId`、`approvedMode` 中任何一格时，
+  `networkRead` **复位为 `false`**；回执写明「已关闭『允许读取网页』，如仍需要请在编辑页重新开启」。
+  只改名称、启停、触发时间、时区、宽限窗、生效区间、投递目标时保留原值——这些改不动任务「去读什么、拿什么去读」。
+- 复位规则只在模型工具那条路上；用户在编辑页保存时以表单为准（他看得见开关）。
+- 没选「给 `automation_*` 补安全声明（如 `effect: 'write'`）」：那会让对话里每一次建任务、改任务都弹审批，
+  是对既有行为的一次独立改动，不该夹带在这里；记为后续，由用户另行裁决。
 
 代价：在对话里说「帮我建一个每天搜新闻的任务」时，模型建得出任务但打不开这个开关。补偿：
 
@@ -175,7 +199,8 @@ function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
   缺省关；开与关**不换说明文字**，状态只由开关表达（判据只有一处）。
 - 卡片与详情：**关时什么都不摆**（与今天逐字节相同）；开时「执行权限」那一格的值写成
   「只读 · 可读取网页」/「可写入工作区 · 可读取网页」。**不另起一行、不加胶囊**。卡片与详情读同一个
-  函数（`approvedModeLabelOf` 扩成收两格），判据只有一处。
+  函数，判据只有一处：新起一个组合函数（如 `executionScopeLabelOf(mode, networkRead)`），`approvedModeLabelOf`
+  维持「档位名读那张唯一的表」的单一职责，不让它的注释失真。
 - `automation-draft.ts`：草稿多一格 `networkRead: boolean`，`automationDraftOf` / `automationTaskOf` 两头对称；
   `automation-commands.ts` 解析保存回执时带上它（缺 → `false`）。
 - 命令行 `topos automation show`（插件自己的 `cli-format.ts`）同样在「执行权限」后注明。
@@ -183,7 +208,7 @@ function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
 ### 2.4 考虑过、没选
 
 - **按域名的允许清单**：`web_search` 的结果把任务带到任意站点，清单要么形同虚设、要么让晨报类任务做不成；
-  而「只放某几个站点」今天已经能用安全中心的允许规则做到（精确目标，排在预批准之前）。留作后续。
+  而且用户今天没有主动按站点建规则的入口（§1.4 第 3 条）。留作后续。
 - **全局开关（对所有定时任务生效）**：违背用户「按任务勾选」的裁决，且把一条任务的风险摊给了所有任务。
 - **放进「执行权限」的单选里做第三档**：网络读取与文件写入是正交的两件事，做成档位会凭空造出
   「只读 + 网页」「可写 + 网页」两个组合档，单选表一下子翻倍。
@@ -199,11 +224,16 @@ function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
    `web_search` 同理：查询词会发给搜索服务商。
 2. **GET 也可能有副作用**：一次性确认链接、退订链接之类。`networkAccess: 'read'` 是工具自报，core 不核实。
 3. **注入改变任务行为**：误导性指令让任务写出错误的成果（可写档下覆盖成果目录里的旧成果）。
+4. **注入把外带持久化**：诱导任务调 `automation_update` 改写自己或别的已开启任务的指令（§2.2「改指令即复位」）。
+5. **作用范围延伸到派生运行**：`plugin-subagent/src/child.ts` 以 `...base` 把父运行的 `preapproval` 原样带给子代理
+   与团队成员，所以开关对这次任务派出的子代理、团队成员同样生效。这是预批准既有的继承语义，本 change 不改它，
+   但界面说明里的「任务」应理解为「任务及其派出的子代理与团队成员」，验收要覆盖（tasks 3.1）。
 
 ### 3.2 缓解
 
 - **缺省关、逐任务开**，开关只能由用户在界面上开（§2.2），模型的工具碰不到。
-- **严格模式不受影响**（§1.4）；安全中心按主机名的拒绝规则照常生效且排在最前。
+- **严格模式不受影响**（§1.4）；已有的按主机名的拒绝规则（来自审批卡上的「始终拒绝」）照常生效且排在最前。
+- **模型改任务指令时开关复位**（§2.2）。
 - 只覆盖**声明了只读**的工具对 `network` 目标的调用；`Bash` 的出网（`network.egress`）不在其中。
 - `web_fetch` 自己的护栏照旧：拒内网与本机地址、只跟同源重定向、不带 cookie 与本机凭据、正文截断。
 - **可审计**：每次放行落一条 `approval.resolved`（来源「任务预批准」、目标是协议 + 主机 + 端口），
@@ -215,7 +245,9 @@ function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
   一个公网 URL 发出去。主机名拒绝规则只拦得住已知站点。缓解只能靠「只给需要的任务开」与事后审计。
 - **只读是自报的**：受信插件若把一个有写副作用的网络工具误标成只读，开了这项的任务会无人值守地调用它。
   `ToolSecurityDeclaration.networkAccess` 的注释已规定只许与 core 同信任级的代码声明、不受信来源（外部 MCP）
-  不得透传。实现时要核一遍 MCP 插件确实不会透传这一格。
+  不得透传。**已核（评审）**：`plugin-mcp/src/runtime.ts` 与 `gateway.ts` 都不设 `networkAccess`，审批目标是
+  `external-tool` 而不是 `network`，不会命中这条判据。
+- **复位规则挡不住同一次运行内的外带**：复位只防「持久化」，被注入的那一次运行当场就能外带。
 - **搜索查询词会到达搜索服务商**：这是 `web_search` 的本质，与本开关无关，但开关打开后它发生在无人看着时。
 
 ### 3.4 界面上怎么说（企业级措辞，不吓人也不含糊）
@@ -224,7 +256,7 @@ function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
 允许读取网页
 开启后，任务运行时可以打开公开网页、进行网络搜索来查阅资料，无需逐次确认。它只读取内容，不会登录账户或提交表单。
 网页中可能夹带误导性的指令，而任务访问的网址会被对方网站收到，工作区中的信息因此有可能随网址被带出。请仅为确实需要联网查资料的任务开启。
-此项仅在审批模式为「标准」时起作用：「严格」下仍会拒绝，「自主」下本就允许。您在「设置 → 安全中心」中拒绝的网站始终会被拒绝。
+此项仅在审批模式为「标准」时起作用：「严格」下仍会拒绝，「自主」下本就允许。审批模式可在「设置 → 安全中心」中查看和更改。
 ```
 
 - 第一段说**能做什么、不能做什么**（「公开网页」对应 `web_fetch` 拒内网；「不会登录账户或提交表单」对应
@@ -232,6 +264,8 @@ function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
 - 第二段说**为什么要慎重**，具体到机制（网址会被对方收到），不用「可能存在安全风险」这种含糊话；给出行动
   建议（只为需要的任务开）。
 - 第三段说**什么时候不起作用**，用界面上真实的名字（审批模式「标准 / 严格 / 自主」、「设置 → 安全中心」）。
+  v1 初稿曾写「您在『设置 → 安全中心』中拒绝的网站始终会被拒绝」，评审指出安全中心没有按站点建规则的入口，
+  指向了一个用户做不到的动作，已改为指向真实存在的审批模式设置。
 - 不出现 `web_fetch`、`networkAccess`、`read-only` 等内部标识。
 
 ## 4. 兼容与协议
@@ -322,4 +356,5 @@ PLAYWRIGHT_MODULE=<仓库根>/node_modules/.pnpm/playwright@1.62.1/node_modules/
 1. 严格模式下「仍拒」（§1.4）是否同意。
 2. 开关名「允许读取网页」与三段说明文字（§3.4）是否同意；第二段是否嫌长。
 3. 卡片上开启态写成「只读 · 可读取网页」（并入既有一格）是否同意，还是不在卡片上显示、只在编辑页显示。
-4. 模型工具不能打开这一项（§2.2）是否同意。
+4. 模型工具不能打开这一项、且模型改任务指令时自动关闭它（§2.2）是否同意。
+5. flag 经闸门交给策略（推翻「闸门只携带不使用」的字面约束，宿主零改动）还是经宿主 `load()` 交（§1.5）。

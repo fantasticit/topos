@@ -116,7 +116,7 @@
       const NET_LABEL = '允许读取网页';
       const NET_HINT_1 = '开启后，任务运行时可以打开公开网页、进行网络搜索来查阅资料，无需逐次确认。它只读取内容，不会登录账户或提交表单。';
       const NET_HINT_2 = '网页中可能夹带误导性的指令，而任务访问的网址会被对方网站收到，工作区中的信息因此有可能随网址被带出。请仅为确实需要联网查资料的任务开启。';
-      const NET_HINT_3 = '此项仅在审批模式为「标准」时起作用：「严格」下仍会拒绝，「自主」下本就允许。您在「设置 → 安全中心」中拒绝的网站始终会被拒绝。';
+      const NET_HINT_3 = '此项仅在审批模式为「标准」时起作用：「严格」下仍会拒绝，「自主」下本就允许。审批模式可在「设置 → 安全中心」中查看和更改。';
 
       const sw = (on) => `<span class="sw" role="switch" aria-checked="${on}" aria-label="${NET_LABEL}"></span>`;
       const netRow = (on, callout) => `<div class="switchRow ${callout ? 'callout' : ''}" data-automation-field="network-read"><div class="switchSay"><span class="label">${NET_LABEL}</span><span class="hint">${NET_HINT_1}</span><span class="hint">${NET_HINT_2}</span><span class="hint">${NET_HINT_3}</span></div>${sw(on)}</div>`;
