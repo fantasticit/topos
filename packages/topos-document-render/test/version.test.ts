@@ -18,6 +18,15 @@ describe('parseSofficeVersion', () => {
     });
   });
 
+  it('版本行前有其他输出行时仍按行首识别', () => {
+    expect(parseSofficeVersion('Warning: failed to read path\nLibreOffice 24.8.2.1\n')).toEqual({
+      major: 24,
+      minor: 8,
+      text: '24.8.2.1',
+    });
+    expect(parseSofficeVersion('Not LibreOffice 24.8.2.1')).toBeUndefined();
+  });
+
   it('识别本机 LibreOfficeDev alpha 输出并保留预发布身份', () => {
     // 2026-10-17 本机 `soffice --version` 原样输出；Codex runtime 内置 LibreOfficeDev。
     const output = 'LibreOfficeDev 26.8.0.0.alpha0 2c87e51eeaa2b413ff4ae097b2705eea1995d8e5\n';
