@@ -55,9 +55,7 @@ export const mcpRunContribution = runContribution({
     const base = context.config;
     return {
       config: {
-        ...base,
-        toolExtensions: [...(base.toolExtensions ?? []), integration.toolExtension],
-        toolFinalizers: [...(base.toolFinalizers ?? []), integration.toolFinalizer],
+        ...integration.configure(base),
         boundaryForTools: (tools: readonly Tool[]) =>
           mcpBoundaryGuard(runtime, tools, base.boundaryForTools?.(tools), allowed),
       },

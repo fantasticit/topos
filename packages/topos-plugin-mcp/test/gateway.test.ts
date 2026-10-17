@@ -100,13 +100,14 @@ function definitionChars(tool: Tool): number {
 }
 
 describe('按需加载：一台服务器折成一件入口工具', () => {
-  it('缺省即按需：工具表只占一件，白名单别名是各件工具的真名，服务器视图仍列全部工具', async () => {
+  it('缺省即按需：工具表只占一件，白名单词表是各件工具的内部名，服务器视图仍列全部工具', async () => {
     const runtime = await runtimeOf(SERVER, remoteTools(3));
     const gateway = onlyTool(runtime);
     const exposed = ['mcp__notes__tool_0', 'mcp__notes__tool_1', 'mcp__notes__tool_2'];
 
     expect(gateway.name).toBe(mcpGatewayToolName('notes'));
-    expect(gateway.whitelistAliases).toEqual(exposed);
+    expect(runtime.whitelistVocabulary()).toEqual(exposed);
+    expect(runtime.gatewayToolNames()).toEqual([mcpGatewayToolName('notes')]);
     expect(runtime.servers[0]?.tools).toEqual(exposed);
     expect(runtime.isGatewayTool(gateway)).toBe(true);
     expect(runtime.serverIdForTool(gateway)).toBe('notes');
@@ -125,7 +126,8 @@ describe('按需加载：一台服务器折成一件入口工具', () => {
       'mcp__notes__tool_2',
     ]);
     expect(runtime.tools.every((tool) => !runtime.isGatewayTool(tool))).toBe(true);
-    expect(runtime.tools.every((tool) => tool.whitelistAliases === undefined)).toBe(true);
+    expect(runtime.whitelistVocabulary()).toEqual([]);
+    expect(runtime.gatewayToolNames()).toEqual([]);
     await runtime.close();
   });
 

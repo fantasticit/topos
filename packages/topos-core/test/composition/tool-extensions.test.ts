@@ -138,14 +138,15 @@ describe('工具贡献的装配', () => {
     expect(suite.tools.map((tool) => tool.name)).toEqual(['host_tool', 'ext_noop']);
   });
 
-  it('此前贡献的工具声明了白名单别名时，后一条贡献看见的名字表含别名，工具表不含', async () => {
+  it('配置声明了白名单词表时，后一条贡献看见的名字表含词表，工具表不含', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
     let known: readonly string[] = [];
 
     const suite = createToolSuite(fixture.run, {
       ...BASE,
+      expertWhitelistVocabulary: [() => ['ext_noop__alpha', 'ext_noop'], () => ['ext_noop__beta']],
       toolExtensions: [
-        () => [{ ...NOOP, whitelistAliases: ['ext_noop__alpha', 'ext_noop__beta'] }],
+        () => [NOOP],
         (context) => {
           known = context.knownToolNames();
           return [];
@@ -155,6 +156,22 @@ describe('工具贡献的装配', () => {
 
     expect(known).toEqual(['ext_noop', 'ext_noop__alpha', 'ext_noop__beta']);
     expect(suite.tools.map((tool) => tool.name)).toEqual(['ext_noop']);
+  });
+
+  it('贡献拿到本次运行的专家白名单；没有白名单时为 undefined', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const scoped = capturing([]);
+    const open = capturing([]);
+
+    createAgent(fixture.run, {
+      ...BASE,
+      expert: { toolNames: ['Read', 'ext_noop__alpha'] },
+      toolExtensions: [scoped.contribute],
+    });
+    createAgent(fixture.run, { ...BASE, toolExtensions: [open.contribute] });
+
+    expect(scoped.seen[0]?.expertToolNames()).toEqual(['Read', 'ext_noop__alpha']);
+    expect(open.seen[0]?.expertToolNames()).toBeUndefined();
   });
 
   it('后置边界工厂拿到该 agent 白名单裁剪后的最终工具对象', async () => {
@@ -226,9 +243,9 @@ describe('跳闸：工具贡献上下文的字段表', () => {
   const srcRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
 
   /** 报备过的字段，逐项对应 `ToolExtensionContext` 注释里那张判据表。 */
-  const DECLARED_FIELDS = ['run', 'config', 'knownToolNames'];
+  const DECLARED_FIELDS = ['run', 'config', 'knownToolNames', 'expertToolNames'];
 
-  it('`ToolExtensionContext` 的成员恰好是报备过的那三个', async () => {
+  it('`ToolExtensionContext` 的成员恰好是报备过的那几个', async () => {
     const source = await readFile(path.join(srcRoot, 'composition', 'tools.ts'), 'utf8');
     const body = /export interface ToolExtensionContext \{([\s\S]*?)\n\}/.exec(source)?.[1] ?? '';
     /*

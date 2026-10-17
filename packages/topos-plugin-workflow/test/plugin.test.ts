@@ -59,6 +59,7 @@ function context(workStore?: WorkStore, runId = 'run-7'): ToolExtensionContext {
         : { extensions: { [WORK_CONFIG_KEY]: { store: workStore } } }),
     } as unknown as ToolExtensionContext['config'],
     knownToolNames: () => [],
+    expertToolNames: () => undefined,
   };
 }
 

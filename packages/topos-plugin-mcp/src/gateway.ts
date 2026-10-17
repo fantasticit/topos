@@ -29,11 +29,6 @@ export interface McpGatewayOptions {
   readonly server: McpServerConfig;
   readonly redactor: McpRedactor;
   readonly members: readonly McpGatewayMember[];
-  /**
-   * 每造出一件收窄后的入口就告诉调用方一声。运行时按工具对象登记归属（审批档位、
-   * 服务器、是不是入口），收窄出来的是新对象，不登记的话审批边界认不出它。
-   */
-  readonly onNarrowed?: ((gateway: Tool) => void) | undefined;
 }
 
 export function mcpGatewayToolName(serverId: string): string {
@@ -85,10 +80,6 @@ export function mcpGatewayTool(options: McpGatewayOptions): Tool {
     },
     description: redactor.text(descriptionOf(server.name, names)),
     inputSchema: GATEWAY_INPUT_SCHEMA,
-    // 专家白名单里写的是各件工具的名字（`mcp__<id>__<tool>`）；只点到其中几件时，
-    // 白名单解析经 `narrowTo` 拿到只承载那几件的入口：索引、describe、call、审批目标同收窄。
-    whitelistAliases: members.map((member) => member.tool.name),
-    narrowTo: (aliases) => narrowedGateway(options, aliases),
     security: {
       effect: 'external',
       // describe 只读连接时已取回的说明与入参，不碰服务器；eager 形态下这些文字本来就在
@@ -140,11 +131,46 @@ function rejectionOf(
   return toolFailure('invalid-input', `action 必须是 describe 或 call。可用工具：${listOf(names)}`);
 }
 
-function narrowedGateway(options: McpGatewayOptions, aliases: readonly string[]): Tool {
-  const kept = options.members.filter((member) => aliases.includes(member.tool.name));
-  const gateway = mcpGatewayTool({ ...options, members: kept });
-  options.onNarrowed?.(gateway);
-  return gateway;
+/**
+ * 按本次运行的专家白名单，这台服务器的入口该交出什么。
+ *
+ * 专家白名单里写的是各件工具的内部名（`mcp__<id>__<tool>`），工具表里却只有入口一件，
+ * 所以由本插件读白名单、自己裁：
+ *
+ * | 白名单                                     | 交出                         |
+ * | ------------------------------------------ | ---------------------------- |
+ * | 没有白名单（不裁剪的那一档）               | 整件                         |
+ * | 写了入口真名                               | 整件                         |
+ * | 写全了各件（通配在解析时已展开成全部内部名） | 整件                         |
+ * | 写了一部分                                 | 只承载那几件的入口（按成员表顺序） |
+ * | 一件都没写                                 | 不交                         |
+ *
+ * 收窄出来的入口由成员表派生名字索引、`describe`、`call` 与审批目标，于是它们同收窄。
+ */
+export function mcpGatewayScope(
+  gatewayName: string,
+  memberNames: readonly string[],
+  expertToolNames: readonly string[] | undefined,
+): 'whole' | 'none' | readonly string[] {
+  if (expertToolNames === undefined || expertToolNames.includes(gatewayName)) {
+    return 'whole';
+  }
+  const hit = memberNames.filter((name) => expertToolNames.includes(name));
+  if (hit.length === 0) {
+    return 'none';
+  }
+  return hit.length === memberNames.length ? 'whole' : hit;
+}
+
+/** 只承载 `memberNames` 那几件（按内部名）的同名入口。 */
+export function narrowedMcpGateway(
+  options: McpGatewayOptions,
+  memberNames: readonly string[],
+): Tool {
+  return mcpGatewayTool({
+    ...options,
+    members: options.members.filter((member) => memberNames.includes(member.tool.name)),
+  });
 }
 
 function descriptionOf(serverName: string, names: readonly string[]): string {

@@ -66,7 +66,12 @@ async function runContext(): Promise<{ ctx: ProcessContext; run: RunContext }> {
 }
 
 const toolsOf = (run: RunContext) =>
-  automationToolExtension()({ run, config: SUITE_CONFIG, knownToolNames: () => [] });
+  automationToolExtension()({
+    run,
+    config: SUITE_CONFIG,
+    knownToolNames: () => [],
+    expertToolNames: () => undefined,
+  });
 
 describe('四件工具的装配', () => {
   /**

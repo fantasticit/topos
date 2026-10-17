@@ -178,7 +178,10 @@ describe('MCP 运行时', () => {
 
     const isolated = runtime.tools[0]!;
     const extension = mcpToolExtension(runtime);
-    const selected = extension({ knownToolNames: () => ['mcp__remote__lookup'] } as never);
+    const selected = extension({
+      knownToolNames: () => ['mcp__remote__lookup'],
+      expertToolNames: () => undefined,
+    } as never);
     expect(selected.map((tool) => tool.name)).toEqual(['mcp__safe__search']);
     expect(runtime.tools.map((tool) => tool.name)).toEqual(['mcp__safe__search']);
     expect(runtime.servers.map((server) => server.id)).toEqual(['safe']);
@@ -228,7 +231,10 @@ describe('MCP 运行时', () => {
       },
     );
     const integration = mcpToolIntegration(runtime);
-    const remote = integration.toolExtension({ knownToolNames: () => [] } as never)[0]!;
+    const remote = integration.toolExtension({
+      knownToolNames: () => [],
+      expertToolNames: () => undefined,
+    } as never)[0]!;
     const host = { ...remote, description: '后置宿主工具' };
 
     const finalized = integration.toolFinalizer([remote, host]);
@@ -281,7 +287,10 @@ describe('MCP 运行时', () => {
     const integration = mcpToolIntegration(runtime, (diagnostic) =>
       diagnostics.push(diagnostic.message),
     );
-    const remote = integration.toolExtension({ knownToolNames: () => [] } as never)[0]!;
+    const remote = integration.toolExtension({
+      knownToolNames: () => [],
+      expertToolNames: () => undefined,
+    } as never)[0]!;
     expect(integration.toolFinalizer([remote])).toEqual([remote]);
 
     const host = { ...remote, description: '派生运行后置宿主工具' };
@@ -534,7 +543,10 @@ describe('派生运行也拿得到远程工具', () => {
 
     // 主运行一次、两个派生运行各一次。
     const rounds = [0, 1, 2].map(() =>
-      integration.toolExtension({ knownToolNames: () => [] } as never),
+      integration.toolExtension({
+        knownToolNames: () => [],
+        expertToolNames: () => undefined,
+      } as never),
     );
 
     for (const tools of rounds) {
