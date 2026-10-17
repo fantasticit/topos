@@ -70,9 +70,5 @@ describe('发行清单 desktop 的 control 贡献', () => {
       [...declared].sort(),
     );
     expect(contracted.sort()).toEqual([...declared].sort());
-    /*
-     * 整份 desktop 清单要先铺目录（每个插件连同运行时依赖复制一遍）再全部激活，耗时随清单增长；
-     * 加入 `@topos/plugin-web`（undici / turndown 等依赖）后本机实测约 28 秒，贴着 30 秒缺省线。
-     */
-  }, 90_000);
+  });
 });
