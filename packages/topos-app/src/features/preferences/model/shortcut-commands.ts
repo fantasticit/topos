@@ -13,7 +13,7 @@ export const SHORTCUT_COMMANDS: readonly {
   { id: 'previousTask', label: '上一个任务' },
   { id: 'nextTask', label: '下一个任务' },
   { id: 'toggleSidebar', label: '收起或展开侧边栏' },
-  { id: 'toggleArtifacts', label: '切换右侧会话文件面板' },
+  { id: 'toggleSessionFiles', label: '切换右侧会话文件面板' },
   { id: 'focusComposer', label: '聚焦输入框' },
   { id: 'toggleFullscreen', label: '进入或退出全屏' },
   { id: 'toggleWindow', label: '唤起或隐藏主窗口', scope: '系统全局 · 桌面端' },
