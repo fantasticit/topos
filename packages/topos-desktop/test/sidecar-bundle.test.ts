@@ -331,9 +331,8 @@ describe('铺出来的包树', () => {
     );
 
     expect(entries.length).toBe(DESKTOP_CATALOG_PACKAGES.length);
-    // vitest 给 worker 注了 NODE_PATH，会掩盖 catalog 自身缺依赖；子进程里去掉它。
-    const env = { ...process.env };
-    delete env.NODE_PATH;
+    // vitest 给 worker 注了 NODE_PATH，会掩盖 catalog 自身缺依赖；子进程里去掉它（连同 NODE_OPTIONS）。
+    const env = buildLikeEnv();
     const script =
       "import { pathToFileURL } from 'node:url';" +
       'const entries = JSON.parse(process.argv[1]);' +
