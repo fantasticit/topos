@@ -215,7 +215,7 @@ describe('「我的文件」经主题桥实时补行：真 Host + 真 Artifact',
         await openWorkspace(host);
         await host.createSession(SESSION_ID, 'w1');
         const mounted = await mountLibrarySurface(host);
-        expect(mounted.surface.topics).toEqual([TOPIC]);
+        expect(mounted.surface.topics).toEqual([TOPIC, 'artifact.collab.changed']);
 
         const messages: PluginSurfaceTopicMessage[] = [];
         let resyncs = 0;

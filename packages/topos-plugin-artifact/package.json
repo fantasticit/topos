@@ -94,7 +94,7 @@
           "title": "编辑协作页面",
           "icon": {
             "kind": "symbol",
-            "name": "file-pen-line"
+            "name": "file-pen"
           },
           "presentation": {
             "kind": "descriptor",

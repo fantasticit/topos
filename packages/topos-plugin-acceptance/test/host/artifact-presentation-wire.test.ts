@@ -118,6 +118,8 @@ describe('Artifact 工具展示描述的持久纵切', () => {
         { id: 'artifact_publish', complete: true },
         { id: 'artifact_search', complete: true },
         { id: 'artifact_read', complete: true },
+        { id: 'collab_page_read', complete: true },
+        { id: 'collab_page_edit', complete: true },
       ]);
       for (const declaration of declarations) {
         if (
