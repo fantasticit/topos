@@ -5,6 +5,16 @@ import type { ListedModel } from './platform/host/contracts/model-listings.js';
 import type { LaunchpadAsset } from './features/launchpad/model/launchpad-asset.js';
 import type { SummonCard } from './features/launchpad/model/summon-catalog.js';
 import type { SummonRef } from '@topos/core/protocol';
+
+/** 插件界面可见的宿主列表与召唤目录类型。**类型出口，不含运行时代码**；值与小部件见 `agent.ts`。 */
+export type { ListedWorkspace } from './platform/host/contracts/workspace-listings.js';
+export type { ListedModel, ModelModality } from './platform/host/contracts/model-listings.js';
+export type { LaunchpadAsset } from './features/launchpad/model/launchpad-asset.js';
+export type {
+  SummonCard,
+  SummonCatalog,
+  SummonPerson,
+} from './features/launchpad/model/summon-catalog.js';
 export interface CapabilityRow {
   readonly id: string;
   readonly enabled: boolean;
