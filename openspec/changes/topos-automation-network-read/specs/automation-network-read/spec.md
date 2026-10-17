@@ -46,7 +46,7 @@ core 的无人值守预批准 SHALL 带一个 `networkAccess` 维度，取值只
 #### Scenario: 带越界的出网仍拒
 
 - **WHEN** 预批准 `'read'`，调用带 `network.egress` 越界
-- **THEN** 不按本需求放行
+- **THEN** 拒绝，来源 `no-channel`
 
 #### Scenario: 拒绝规则优先
 
@@ -78,9 +78,14 @@ core 的无人值守预批准 SHALL 带一个 `networkAccess` 维度，取值只
 - **WHEN** 一条 `networkRead: true` 的任务在标准模式的工作区里到点运行并调用一件声明只读的网络工具
 - **THEN** 该调用被放行，会话里记有来源为「任务预批准」的审批记录
 
+#### Scenario: 派出的子代理继承
+
+- **WHEN** 上述任务派出的子代理调用同一件声明只读的网络工具
+- **THEN** 判定与父运行相同（预批准随 `preapproval` 继承）
+
 ### Requirement: 模型的工具不能更改「允许读取网页」
 
-`automation_create` 与 `automation_update` 的参数 SHALL NOT 包含这一项；`automation_update` 修改其它项时 SHALL 保留盘上已有的值。
+`automation_create` 与 `automation_update` 的参数 SHALL NOT 包含这一项；`automation_update` 只修改名称、启停、触发时间、时区、宽限窗、生效区间、投递目标时 SHALL 保留盘上已有的值，修改指令、工作区、召唤对象、模型档案或执行权限档位时 SHALL 将其复位为关闭。
 
 #### Scenario: 只改名字不动开关
 
@@ -89,8 +94,13 @@ core 的无人值守预批准 SHALL 带一个 `networkAccess` 维度，取值只
 
 #### Scenario: 参数里塞这一格被拒
 
-- **WHEN** 调用 `automation_create` 时入参带 `networkRead: true`
-- **THEN** 工具以参数错误失败，任务不被创建
+- **WHEN** 调用 `automation_create` 或 `automation_update` 时入参带 `networkRead`（任何取值）
+- **THEN** 工具以参数错误失败，盘上任务不变（创建时不被创建）
+
+#### Scenario: 模型改写指令时开关复位
+
+- **WHEN** 对一条 `networkRead: true` 的任务调用 `automation_update` 修改 `prompt`（或 `workspaceId`、`summon`、`modelProfileId`、`approvedMode`）
+- **THEN** 落盘后 `networkRead` 为 `false`，回执说明已关闭
 
 ### Requirement: 界面呈现（S-ANR-1 至 S-ANR-5）
 

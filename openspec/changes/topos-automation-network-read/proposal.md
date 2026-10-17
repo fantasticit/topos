@@ -24,6 +24,7 @@
 2. **`@topos/plugin-automation`**：任务文档新增 `networkRead`（缺省 `false`）；编辑页「执行权限」一块
    里加一个开关；卡片与详情在「执行权限」那一格的值上并入；`preapprovalOf` 按它构造预批准。
    **这一项只能由用户在界面上（或手改自己的任务文件）打开，模型的工具改不了它。**
+   模型经工具改写已开启任务的指令、工作区等时，这一项自动复位为关闭。
 3. 不改 `@topos/host`、`@topos/cli`、`@topos/app`、`@topos/plugin-web` 的源码（核对见 design §5）。
 
 ## 不改什么
