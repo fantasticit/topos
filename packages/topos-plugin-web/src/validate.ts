@@ -1,7 +1,8 @@
 /**
  * 抓取前的两道校验：URL 本身（协议、长度、凭据），以及它解析到的地址是不是公网单播。
  *
- * 地址判定用 `ipaddr.js` 的 `range()`，只有 `unicast` 算公网。两类 IPv6 先还原成内嵌的
+ * 地址判定用 `ipaddr.js` 的 `range()`，只有 `unicast` 算公网；IPv6 另外还须落在全球单播段
+ * 2000::/3 里（见 `GLOBAL_UNICAST_V6`）。两类 IPv6 先还原成内嵌的
  * IPv4 再判：IPv4 映射地址（`::ffff:a.b.c.d`）与 NAT64 前缀（`64:ff9b::/96` 与
  * `64:ff9b:1::/48`，按各自的嵌入位置取）——不还原的话，`::ffff:10.0.0.1` 会被当成一个普通 IPv6 地址，而
  * `64:ff9b::808:808` 这种指向公网的地址又会被整段拒掉。
@@ -27,6 +28,16 @@ export const MAX_URL_LENGTH = 2048;
  */
 const NAT64_WELL_KNOWN = ipaddr.parseCIDR('64:ff9b::/96');
 const NAT64_LOCAL_USE = ipaddr.parseCIDR('64:ff9b:1::/48');
+
+/**
+ * IPv6 全球单播段（IANA IPv6 地址空间登记表：分配出去的全球单播地址全部在这里）。没有还原成 IPv4
+ * 的 IPv6 地址，除了 `range()` 是 `unicast`，还必须落在这一段里才算公网。
+ *
+ * `ipaddr.js` 把它不认识的段一律叫 `unicast`，其中就有已废弃的 IPv4 兼容写法 `::a.b.c.d`
+ * （`::/96`，RFC 4291 §2.5.5.1）：`::7f00:1`、`::a9fe:a9fe` 会被当成公网放行。这里整段只认
+ * 2000::/3，`::/8` 的其余部分与未分配的 `4000::/2` 之类一并挡掉，而不是只给 `::/96` 打补丁。
+ */
+const GLOBAL_UNICAST_V6 = ipaddr.parseCIDR('2000::/3');
 
 /** 代理 fake-ip 模式惯用的网段（RFC 2544 的基准测试段）。 */
 const FAKE_IP_RANGE = ipaddr.parseCIDR('198.18.0.0/15');
@@ -115,7 +126,27 @@ function verdictOf(parsed: ipaddr.IPv4 | ipaddr.IPv6, allowFakeIp: boolean): Add
   if (parsed.kind() === 'ipv4' && (parsed as ipaddr.IPv4).match(FAKE_IP_RANGE)) {
     return allowFakeIp ? 'public' : 'fake-ip';
   }
-  return parsed.range() === 'unicast' ? 'public' : 'blocked';
+  if (parsed.range() !== 'unicast') {
+    return 'blocked';
+  }
+  if (parsed.kind() === 'ipv6' && !(parsed as ipaddr.IPv6).match(GLOBAL_UNICAST_V6)) {
+    return 'blocked';
+  }
+  return 'public';
+}
+
+/**
+ * 解析地址串。IPv6 先经 WHATWG URL 规范化再交给 `ipaddr.js`：Node 的 `dns.lookup` 把 `::/96`
+ * 写成点分（`::808:808` → `::8.8.8.8`），而 `ipaddr.js` 2.x 把 `::a.b.c.d` 误读成 IPv4 映射地址
+ * `::ffff:a.b.c.d`——不规范化，解析结果里的 IPv4 兼容地址会被当映射地址还原后放行。
+ * 规范化失败（含带区域标识的地址）抛错，由调用方按拒绝处理。
+ */
+function parseAddress(address: string): ipaddr.IPv4 | ipaddr.IPv6 {
+  if (!address.includes(':')) {
+    return ipaddr.parse(address);
+  }
+  const normalized = new URL(`http://[${address}]/`).hostname.replace(/^\[(.*)\]$/u, '$1');
+  return ipaddr.IPv6.parse(normalized);
 }
 
 /**
@@ -131,7 +162,7 @@ export function classifyAddress(
 ): AddressVerdict {
   let parsed: ipaddr.IPv4 | ipaddr.IPv6;
   try {
-    parsed = ipaddr.parse(address);
+    parsed = parseAddress(address);
   } catch {
     return 'blocked';
   }

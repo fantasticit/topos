@@ -110,6 +110,31 @@ describe('routeFor', () => {
     }
   });
 
+  /*
+   * IPv4 兼容写法（::/96）在三条路上都拒：URL 里的字面量（WHATWG 把 `[::127.0.0.1]` 规范化成
+   * `[::7f00:1]`）、直连时的解析结果、走代理前的本机解析结果。`::8.8.8.8` 是 `dns.lookup` 对
+   * `::808:808` 的实际写法（内嵌公网地址，只有整段拒才拦得住）。
+   */
+  it.each(['::7f00:1', '::a9fe:a9fe', '::8.8.8.8'])(
+    'IPv4 兼容地址 %s：字面量、直连解析、代理前解析三条路都拒',
+    async (address) => {
+      const lookup = async () => [{ address, family: 6 as const }];
+      const nat64 = async () => [];
+      const proxy = proxySettingsOf({ HTTP_PROXY: 'http://127.0.0.1:7890' });
+      const literal = new URL(`http://[${address === '::7f00:1' ? '::127.0.0.1' : address}]/`);
+      const cases: [URL, RouteOptions][] = [
+        [literal, routeOptions({ nat64 })],
+        [literal, routeOptions({ nat64, proxy })],
+        [new URL('http://v4compat.test/'), routeOptions({ nat64, lookup })],
+        [new URL('http://v4compat.test/'), routeOptions({ nat64, lookup, proxy })],
+      ];
+
+      for (const [url, opts] of cases) {
+        await expect(routeFor(url, opts)).rejects.toMatchObject({ code: 'WEB_BLOCKED_URL' });
+      }
+    },
+  );
+
   it('末尾带点的主机名按去点后的名字匹配例外表', () => {
     const settings = proxySettingsOf({
       HTTP_PROXY: 'http://127.0.0.1:7890',
