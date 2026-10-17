@@ -59,6 +59,48 @@ describe('地址判定', () => {
     expect(classifyAddress('::ffff:8.8.8.8', false)).toBe('public');
   });
 
+  /*
+   * 已废弃的 IPv4 兼容写法（`::a.b.c.d`，RFC 4291 §2.5.5.1）整段拒，不管内嵌的是什么：
+   * `::808:808` 内嵌的是公网地址也拒——只按内嵌 IPv4 再判的实现放得过它，整段拒的放不过。
+   */
+  it('IPv4 兼容写法（::/96）整段拒，内嵌公网地址也拒', () => {
+    expect(
+      ['::7f00:1', '::a9fe:a9fe', '::a00:1', '::808:808', '::2', '::ffff'].map((one) =>
+        classifyAddress(one, false),
+      ),
+    ).toEqual(Array(6).fill('blocked'));
+  });
+
+  /*
+   * 公网 IPv6 只认全球单播段 2000::/3（IANA 分配出去的全部在这里）。`ipaddr.js` 把未分配的
+   * 段一律叫 unicast，`::/8` 里 ::/96 以外的部分（例如 `::1:0:0`）与 `4000::/2` 都会被它放行。
+   */
+  it('全球单播段（2000::/3）以外、ipaddr.js 仍叫 unicast 的 IPv6 一律拒', () => {
+    expect(
+      ['::1:0:0', '0:0:0:1::', '4000::1', '1fff:ffff::1', 'e000::1'].map((one) =>
+        classifyAddress(one, false),
+      ),
+    ).toEqual(Array(5).fill('blocked'));
+    // 段的两端：2000:: 与 3fff:... 之内的正当全球单播照常放行。
+    expect(
+      ['2000::1', '2606:4700:4700::1111', '2400:cb00::1', '3fff:ffff::1'].map((one) =>
+        classifyAddress(one, false),
+      ),
+    ).toEqual(Array(4).fill('public'));
+  });
+
+  it('其余内嵌 IPv4 的形式：IPv4 转换（::ffff:0:0:0/96）、6to4、Teredo 整段拒', () => {
+    expect(
+      [
+        '::ffff:0:7f00:1',
+        '::ffff:0:808:808',
+        '2002:7f00:1::1',
+        '2002:808:808::1',
+        '2001:0:4136:e378:8000:63bf:3fff:fdd2',
+      ].map((one) => classifyAddress(one, false)),
+    ).toEqual(Array(5).fill('blocked'));
+  });
+
   it('NAT64 前缀翻回 IPv4 再判：指向内网的拒，指向公网的放', () => {
     expect(classifyAddress('64:ff9b::a00:1', false)).toBe('blocked');
     expect(classifyAddress('64:ff9b::808:808', false)).toBe('public');
