@@ -88,7 +88,12 @@ it('只经标准 agent 端口创建会话、选择专家并提交运行', async 
     text: '汇总昨天的进展',
     sandboxMode: 'read-only',
     modelProfileId: 'reasoning',
-    preapproval: { approvedMode: 'read-only', allowedViolations: [], networkAccess: 'none' },
+    preapproval: {
+      approvedMode: 'read-only',
+      allowedViolations: [],
+      networkAccess: 'none',
+      label: '执行权限',
+    },
   });
 });
 

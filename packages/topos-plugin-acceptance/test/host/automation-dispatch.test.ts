@@ -275,7 +275,12 @@ describe('交付', () => {
     // core 的原话当场问它要，**不在用例里抄一份**——抄一份的那天它改了，这里不会红。
     let coreSaid = '';
     try {
-      parseUnattendedPreapproval({ approvedMode: 'danger-full-access', allowedViolations: [] });
+      // 插件给这一格起的名字（`label`）由 core 原样带进它的话里。
+      parseUnattendedPreapproval({
+        approvedMode: 'danger-full-access',
+        allowedViolations: [],
+        label: '执行权限',
+      });
     } catch (error: unknown) {
       coreSaid = (error as Error).message;
     }
