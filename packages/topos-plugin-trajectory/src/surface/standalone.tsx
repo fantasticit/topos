@@ -93,11 +93,18 @@ function TrajectorySurfaceApp(props: {
     async (_sessionId: string) => replayOf(await props.client.call('conversation.replay')),
     [props.client],
   );
+  const reportHeight = useCallback(
+    (height: number) => {
+      void props.client.report({ height });
+    },
+    [props.client],
+  );
   return (
     <TrajectoryPane
       active
       codePreview={CodePreview}
       load={load}
+      onHeightChange={reportHeight}
       pulse={conversation.pulse}
       sessionId={conversation.sessionId}
     />

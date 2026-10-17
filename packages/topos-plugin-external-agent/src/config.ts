@@ -25,6 +25,8 @@ export interface ExternalAgentConfig {
 
 const AVAILABILITY_STATES: readonly AgentAvailabilityState[] = [
   'not-installed',
+  'permission-required',
+  'check-failed',
   'incompatible',
   'not-authenticated',
   'auth-unknown',

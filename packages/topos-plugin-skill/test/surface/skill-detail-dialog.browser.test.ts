@@ -186,4 +186,21 @@ describe.each(engines)('技能详情弹窗几何（%s）', (_name, type) => {
       await page.close();
     }
   });
+
+  it('正文起点与弹窗标题左对齐', async () => {
+    const page = await openDetail(1100, 800);
+    try {
+      const offset = await page.evaluate(() => {
+        const title = document.querySelector('.skill-reader-modal .ant-modal-title');
+        const body = document.querySelector('.skill-reader h1');
+        if (title === null || body === null) {
+          throw new Error('标题或正文缺失');
+        }
+        return Math.abs(title.getBoundingClientRect().left - body.getBoundingClientRect().left);
+      });
+      expect(offset).toBeLessThan(4);
+    } finally {
+      await page.close();
+    }
+  });
 });

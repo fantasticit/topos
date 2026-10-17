@@ -71,30 +71,26 @@ describe('输入卡按键与发送钮', () => {
     expect(sent).toEqual([]);
   });
 
-  it('Enter 只换行，Cmd+Enter 才发送', async () => {
+  it('缺省 Enter 发送，Cmd+Enter 换行', async () => {
     const user = userEvent.setup();
     const sent: string[] = [];
     render(<App onSend={(payload) => sent.push(payload.text)} />);
     await typeComposer(user, 'hi');
-    await user.keyboard('{Enter}');
-    // 光按回车不许发出去——这一条是这次翻转的全部理由。
+    await user.keyboard('{Meta>}{Enter}{/Meta}');
     expect(sent).toEqual([]);
     await user.keyboard('there');
-    await user.keyboard('{Meta>}{Enter}{/Meta}');
-    expect(
-      sent.some((text) => text.includes('hi') && text.includes('there') && text.includes('\n')),
-    ).toBe(true);
+    await user.keyboard('{Enter}');
+    expect(sent.some((text) => text.includes('hi\nthere'))).toBe(true);
   });
 
   /** 非 macOS 那边按的是 Ctrl。两个都收，不嗅探平台。 */
-  it('Ctrl+Enter 同样发送', async () => {
+  it('Ctrl+Enter 同样换行', async () => {
     const user = userEvent.setup();
     const sent: string[] = [];
     render(<App onSend={(payload) => sent.push(payload.text)} />);
     await typeComposer(user, '交给你');
     await user.keyboard('{Control>}{Enter}{/Control}');
-
-    expect(sent.some((text) => text.includes('交给你'))).toBe(true);
+    expect(sent).toEqual([]);
   });
 
   /**

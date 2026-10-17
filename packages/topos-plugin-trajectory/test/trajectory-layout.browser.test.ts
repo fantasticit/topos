@@ -21,6 +21,8 @@ interface Geometry {
   readonly ledgerStayed: number;
   readonly shortCanvasHeight: number;
   readonly shortViewportHeight: number;
+  readonly longReportedHeight: number;
+  readonly shortReportedHeight: number;
   readonly leftOffsets: readonly number[];
   readonly markColorBefore: string;
   readonly markColorAfter: string;
@@ -50,8 +52,19 @@ beforeAll(async () => {
   const paneHeightBefore = await pane.evaluate((node) => node.getBoundingClientRect().height);
   await page.locator('[data-trajectory-ledger] button').first().click();
   await page.locator('[data-trajectory-detail]').waitFor();
+  for (const name of ['概述', '内容', '来源']) {
+    await page.getByRole('tab', { name }).click();
+    expect(
+      await page
+        .locator('[data-trajectory-detail] [role="tabpanel"]')
+        .evaluate((node) => getComputedStyle(node).overflowY),
+    ).toBe('auto');
+  }
   await page.getByRole('tab', { name: '内容' }).click();
   const paneHeightAfter = await pane.evaluate((node) => node.getBoundingClientRect().height);
+  const longReportedHeight = Number(
+    await page.locator('#root').getAttribute('data-reported-height'),
+  );
   const mark = page.locator('[data-timeline-record]').first();
   const markColorBefore = await mark.evaluate((node) => getComputedStyle(node).backgroundColor);
   await mark.hover();
@@ -109,6 +122,9 @@ beforeAll(async () => {
     return {
       shortCanvasHeight: canvas.getBoundingClientRect().height,
       shortViewportHeight: node.getBoundingClientRect().height,
+      shortReportedHeight: Number(
+        document.querySelector('#root')?.getAttribute('data-reported-height'),
+      ),
     };
   });
   await shortPage.close();
@@ -117,6 +133,7 @@ beforeAll(async () => {
     ...shortGeometry,
     paneHeightBefore,
     paneHeightAfter,
+    longReportedHeight,
     markColorBefore,
     markColorAfter,
   };
@@ -143,6 +160,7 @@ describe('轨迹插件独立界面布局', () => {
 
   it('短账本只保留真实条目高度，指向标记不丢失泳道底色', () => {
     expect(geometry.shortCanvasHeight).toBeLessThan(geometry.shortViewportHeight);
+    expect(geometry.shortReportedHeight).toBeLessThan(geometry.longReportedHeight);
     expect(geometry.markColorAfter).toBe(geometry.markColorBefore);
   });
 

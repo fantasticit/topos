@@ -6,7 +6,13 @@ import { errorText, providerEnvironment, record } from './providers/shared.js';
 import { checkExecutionCompatibility, profileCheckTurn } from './compatibility.js';
 
 export type AgentAvailabilityState =
-  'not-installed' | 'incompatible' | 'not-authenticated' | 'auth-unknown' | 'ready';
+  | 'not-installed'
+  | 'permission-required'
+  | 'check-failed'
+  | 'incompatible'
+  | 'not-authenticated'
+  | 'auth-unknown'
+  | 'ready';
 export interface AgentAvailability {
   readonly evidence?: 'execution';
   readonly successfulAt?: number;
@@ -42,8 +48,8 @@ export async function checkExternalProfile(
     if (result.error !== undefined) {
       return {
         ...base,
-        state: missingProgram(result.error) ? 'not-installed' : 'incompatible',
-        detail: result.error,
+        state: failureState(result.error),
+        detail: failureDetail(result.error),
       };
     }
     version = result.stdout.toString('utf8').trim();
@@ -56,13 +62,12 @@ export async function checkExternalProfile(
       };
     }
   } catch (error) {
+    const message = errorText(error);
     return {
       ...base,
       state:
-        (error as { code?: string })?.code === 'ENOENT' || missingProgram(errorText(error))
-          ? 'not-installed'
-          : 'incompatible',
-      detail: errorText(error),
+        (error as { code?: string })?.code === 'ENOENT' ? 'not-installed' : failureState(message),
+      detail: failureDetail(message),
     };
   }
   try {
@@ -73,10 +78,38 @@ export async function checkExternalProfile(
       antigravity: checkAntigravity,
     };
     const state = await checks[profile.provider](profile, supervisor, env, cwd);
+    if (typeof state !== 'string' && state.detail?.includes('process capability 拒绝启动：')) {
+      return {
+        ...base,
+        version,
+        state: failureState(state.detail),
+        detail: failureDetail(state.detail),
+      };
+    }
     return { ...base, version, ...(typeof state === 'string' ? { state } : state) };
   } catch (error) {
-    return { ...base, version, state: 'incompatible', detail: errorText(error) };
+    const message = errorText(error);
+    return { ...base, version, state: failureState(message), detail: failureDetail(message) };
   }
+}
+
+function failureState(message: string): AgentAvailabilityState {
+  if (/grant-missing-or-revoked|process-policy-unavailable|deployment-ceiling/u.test(message)) {
+    return 'permission-required';
+  }
+  if (message.includes('process capability 拒绝启动：')) {
+    return 'check-failed';
+  }
+  return missingProgram(message) ? 'not-installed' : 'incompatible';
+}
+
+function failureDetail(message: string): string {
+  if (/grant-missing-or-revoked|process-policy-unavailable|deployment-ceiling/u.test(message)) {
+    return '运行时未取得本机程序授权。当前应用尚未提供授权入口，暂时无法检查或运行。';
+  }
+  return message.includes('process capability 拒绝启动：')
+    ? '本机程序启动失败，请查看应用日志并重试。'
+    : message;
 }
 
 async function checkClaude(

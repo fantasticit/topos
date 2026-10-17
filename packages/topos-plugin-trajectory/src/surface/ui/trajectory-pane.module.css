@@ -487,12 +487,11 @@
   overflow: auto;
   padding: 16px 18px;
   scrollbar-gutter: stable;
+  overscroll-behavior: contain;
 }
 
 .detailBody[data-code='true'] {
-  overflow: hidden;
   padding: 0;
-  scrollbar-gutter: auto;
 }
 
 .facts {

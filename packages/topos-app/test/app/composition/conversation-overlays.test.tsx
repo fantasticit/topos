@@ -113,4 +113,36 @@ describe('目录声明的会话观察面', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /^运行记录/ })).toBeNull());
     expect(document.activeElement).toBe(opener);
   });
+
+  it('轨迹界面上报短内容高度时收敛弹窗', async () => {
+    useTestMessageChannel();
+    const call = vi.fn(async () => ({
+      path: '/plugin-surface/opaque/dist/index.html',
+      nonce: 'surface-nonce',
+      sessionToken: 'surface-session',
+      generation: 1,
+    }));
+    render(
+      <ConversationOverlays
+        bridge={bridgeOf(call)}
+        conversation={{ sessionId: 'session-1', title: '第一问', pulse: 1 }}
+        onClose={() => undefined}
+        surface={{ ...surface, pluginId: '@topos/plugin-trajectory' }}
+      >
+        <div />
+      </ConversationOverlays>,
+    );
+    const port = await connectSurface('records', { nonce: 'surface-nonce', generation: 1 });
+    port.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'height-1',
+      capability: 'surface.report',
+      input: { height: 200 },
+    });
+    await waitFor(() =>
+      expect(document.querySelector('.ant-modal')?.getAttribute('style')).toContain(
+        '--trajectory-dialog-height: 280px',
+      ),
+    );
+  });
 });
