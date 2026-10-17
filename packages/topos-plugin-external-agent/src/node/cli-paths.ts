@@ -13,6 +13,8 @@ export async function cliInstallDirectories(
   if (!['codex', 'claude', 'gemini', 'agy'].includes(paths.parse(command).name.toLowerCase())) {
     return [];
   }
+  // osHome 读的是操作系统的 HOME / USERPROFILE 环境变量，用来定位外部 CLI 在用户目录下的安装与配置位置，
+  // 不是平台的家目录（拓扑数据根）。命名为 osHome 正是为避免与平台 home 混淆；平台布局判据只看 home 根的拼接，不命中它。
   const osHome = value(env, process.platform === 'win32' ? 'USERPROFILE' : 'HOME');
   const roaming = value(env, 'APPDATA');
   const local = value(env, 'LOCALAPPDATA');
