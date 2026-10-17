@@ -44,6 +44,18 @@
 - 那么 `render_document` 仍可用，页图写在 `<home>/cache/document-render/` 下
 - 并且 `Read` 能读回工具返回的页图路径
 
+### 场景：检测到满足最低版本门槛的 LibreOffice 开发版
+
+S-DR-02 v2.1 初稿（2026-10-17，待确认；设计源：`assets/document-render-v2.html` +
+`assets/render-soffice-dev-draft.mjs`）沿用已确认的 v2 配置页；状态行如实标明开发版与原样
+版本后缀，继续展示实际执行文件路径，且就绪自报不得把它当作未安装。
+
+![S-DR-02 开发版（亮）](../../assets/ux-document-render-v2.1-dev-light.png)
+![S-DR-02 开发版（暗）](../../assets/ux-document-render-v2.1-dev-dark.png)
+
+验收映射：亮/暗主题均显示同一状态文字；窄窗口允许文字换行且不截掉版本；键盘焦点、
+保存/清空、重新检测与返回路径沿用 S-DR-02 v2；版本探测中的加载态和失败态沿用原状态。
+
 ## 需求：配置二级页
 
 ![S-DR-02 未安装（亮）](../../assets/ux-document-render-v2-sub-missing-light.png)

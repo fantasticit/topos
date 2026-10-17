@@ -386,6 +386,19 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
   「无需重启应用」。
 - 「无法运行」合并版本过低与受限环境里起不来两种原因，句子各自写原因（图中示例为版本过低）。
 
+### S-DR-02 开发版版本状态 v2.1（2026-10-17，初稿待确认）
+
+![S-DR-02 开发版（亮）](assets/ux-document-render-v2.1-dev-light.png)
+![S-DR-02 开发版（暗）](assets/ux-document-render-v2.1-dev-dark.png)
+
+设计源：`assets/document-render-v2.html` 与 `assets/render-soffice-dev-draft.mjs`。基于已确认 v2 的
+S-DR-02 可用态，仅将状态数据示例改为 `26.8.0.0.alpha0（开发版）`，仍在原有的「已找到
+LibreOffice」一行和落点行显示；图片里的路径是示例。进入、保存、清空、返回、重新检测沿用 v2；
+本次不加控件、不改交互、权限或动效。版本探测期间沿用原加载态；不兼容产品与探测失败沿用
+原不可用态。亮暗两档及窄窗口文字换行遵循 v2 已确认的版式，状态由同一份渲染器事实决定，
+且文字本身标明「开发版」，不只靠颜色。实现对照：现有设置页直接显示 `status.version`，
+后端在值中保留开发版标记；用户确认状态尚未取得，不能记为已确认。
+
 ### S-DR-02 「配置」二级页（已实现为插件自有 surface，见 §十三、tasks 8.6）
 
 ![S-DR-02 未安装（亮）](assets/ux-document-render-v2-sub-missing-light.png)
