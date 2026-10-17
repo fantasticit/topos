@@ -275,10 +275,21 @@ export function CloudMoveDialog(props: {
   const [folderPage, setFolderPage] = useState(1);
   const [folderTotal, setFolderTotal] = useState(0);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const target = path.at(-1)?.id ?? null;
+  const navigate = (nextPath: readonly CloudFile[]) => {
+    if ((nextPath.at(-1)?.id ?? null) === target && folderPage === 1) {
+      return;
+    }
+    setError('');
+    setLoading(true);
+    setPath(nextPath);
+    setFolderPage(1);
+  };
   useEffect(() => {
     let active = true;
+    setError('');
     void props.client
       .callControl('collab.files.list', {
         parentId: target,
@@ -294,7 +305,14 @@ export function CloudMoveDialog(props: {
       })
       .catch((cause: unknown) => {
         if (active) {
+          setFolders([]);
+          setFolderTotal(0);
           setError(readableError(cause));
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
         }
       });
     return () => {
@@ -330,49 +348,36 @@ export function CloudMoveDialog(props: {
       onCancel={props.onCancel}
     >
       <Space wrap>
-        <Button
-          onClick={() => {
-            setPath([]);
-            setFolderPage(1);
-          }}
-        >
-          全部文件
-        </Button>
+        <Button onClick={() => navigate([])}>全部文件</Button>
         {path.map((folder, index) => (
-          <Button
-            key={folder.id}
-            onClick={() => {
-              setPath(path.slice(0, index + 1));
-              setFolderPage(1);
-            }}
-          >
+          <Button key={folder.id} onClick={() => navigate(path.slice(0, index + 1))}>
             {folder.name}
           </Button>
         ))}
       </Space>
       <div className={styles.folderPicker}>
-        {folders
-          .filter((folder) => folder.id !== props.file.id)
-          .map((folder) => (
-            <Button
-              key={folder.id}
-              block
-              onClick={() => {
-                setPath([...path, folder]);
-                setFolderPage(1);
-              }}
-            >
-              {folder.name}
-            </Button>
-          ))}
+        {loading ? <Spin description="正在读取文件夹" /> : null}
+        {loading
+          ? null
+          : folders
+              .filter((folder) => folder.id !== props.file.id)
+              .map((folder) => (
+                <Button key={folder.id} block onClick={() => navigate([...path, folder])}>
+                  {folder.name}
+                </Button>
+              ))}
       </div>
-      {folderTotal > 100 ? (
+      {!loading && folderTotal > 100 ? (
         <Pagination
           current={folderPage}
           pageSize={100}
           total={folderTotal}
           showSizeChanger={false}
-          onChange={setFolderPage}
+          onChange={(value) => {
+            setFolders([]);
+            setLoading(true);
+            setFolderPage(value);
+          }}
         />
       ) : null}
       {error === '' ? null : <Alert type="error" showIcon title={error} />}
