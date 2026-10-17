@@ -66,8 +66,8 @@ function catalogRow(
 }
 
 const catalog: PluginCatalogRow[] = [
-  catalogRow(NOTES, '知识库', '在工作区中维护由模型整理、供您阅读的资料页，并提供检索与摘要命令。'),
-  catalogRow(SCHEDULE, '定时任务', '按计划在指定工作区中自动执行任务，并保留每一次运行的记录。'),
+  catalogRow(NOTES, '可配置插件甲', '提供一组可配置的示例能力，用于校验插件目录卡片。'),
+  catalogRow(SCHEDULE, '可配置插件乙', '提供另一组可配置的示例能力，用于校验插件目录卡片。'),
   catalogRow(
     LONG_CATALOG,
     LONG_TITLE,
@@ -101,10 +101,10 @@ const capabilities: CapabilityRow[] = [
       },
     ],
   }),
-  capability('notes', NOTES, '知识库', '在工作区中维护由模型整理、供您阅读的资料页。', {
+  capability('notes', NOTES, '可配置插件甲', '提供一组可配置的示例能力。', {
     icon: { kind: 'symbol', name: 'book-open' },
   }),
-  capability('schedule', SCHEDULE, '定时任务', '按计划在指定工作区中自动执行任务。', {
+  capability('schedule', SCHEDULE, '可配置插件乙', '提供另一组可配置的示例能力。', {
     icon: { kind: 'symbol', name: 'clock-countdown' },
   }),
   capability('recall', MEMORY, '记忆', '在会话之间保留您确认过的偏好与事实，供后续任务参考。', {
@@ -153,7 +153,7 @@ const REJECTED: Record<string, readonly RejectedSlashCommand[]> = {
 const read: PluginCommandsRead = frame === 'error' ? 'failed' : 'ok';
 
 /*
- * 两组卡片挂的都是目录插件的 id：示例里「知识库」「定时任务」只在可配置组有卡，
+ * 两组卡片挂的都是目录插件的 id：示例里「可配置插件甲」「可配置插件乙」只在可配置组有卡，
  * 「记忆」「工作流」只在内置组有卡——与初稿 S-PLUGIN-A2-02/04 的归属一致。
  */
 createRoot(document.getElementById('root') as HTMLElement).render(
