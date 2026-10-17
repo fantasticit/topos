@@ -7,7 +7,7 @@
 - [x] 0.2 核实可用的平台通用口子：settings surface（`topos-plugin-config-subpage`）、`declares.readiness`
       （`topos-plugin-readiness-status`）、封存描述符 + `absorbsToolCallId`（`@topos/plugin-work` 先例）；
       `transcript-card` 实时卡实例不进日志、不适用（design §1.2）
-- [x] 0.3 HTML 初稿 `assets/web-config-v1.html` + `.js`，`assets/render-web-config.mjs` 渲染 19 张 PNG（亮 / 暗、窄窗口）
+- [x] 0.3 HTML 初稿 `assets/web-config-v1.1.html` + `.js`，`assets/render-web-config.mjs` 渲染 19 张 PNG（亮 / 暗、窄窗口）
 - [x] 0.4 design 内嵌全部图、spec 内嵌关键图并标「初稿待用户确认」
 - [x] 0.5 独立评审（提 PR 前）。并入的发现：指路改为「打开『插件』页，在『内置插件』一组中……」（「插件」页签已删）；
       平台「模型」一节照实画出自带保存与生效提示、删掉插件重复的生效说明、写明一页两个保存（Q6）与状态行不随模型保存重算；
@@ -15,9 +15,9 @@
       网络状态补「代理地址无效」到六档；代理口令脱敏；例外表无代理地址时拒收、示例换公网后缀；槽说明缩短、节标题改「搜索服务」；
       卡片补平台模型摘要栏并记下宿主文案过时；结果卡数据来源与失败类别写成 design §3.1；Q1 如实写明绕开 owner-bound 约定；
       补 05a 暗色与 05b 已确认整页；减少动态效果格标为目标形态、非本 change 验收
-- [ ] 0.6 **用户确认初稿**，并裁决 design §六 Q1–Q6。确认前不做下面任何一项
+- [x] 0.6 **用户确认初稿**（2026-10-16，已经用户确认），裁决 design §六 Q1–Q6 已写入；按 Q2 重渲为 v1.1（差异见 design 文件头）
 
-## 1. 配置页（确认后；全部在 `packages/topos-plugin-web`）
+## 1. 配置页（全部在 `packages/topos-plugin-web`）
 
 - [ ] 1.1 状态判定纯函数：搜索十档、网络六档（复用 `deepSeekSearchEndpoint`、`boundModelProfile`、`webSettingsOf`，类型穷举）。Red 先行；
       与宿主「未指定」判据对拍
@@ -31,30 +31,35 @@
 - [ ] 1.6 Wire：两个组合根经发行清单已装本插件；验收包补一条「二级页挂载 + 读写往返」
 - [ ] 1.7 变异检验：判档函数改坏一档、保存跳过校验、读取回传密钥字段、代理口令不脱敏，各记红几条
 
-## 2. 就绪自报（确认后）
+## 2. 就绪自报（#273 已落地，本 change 改读十档枚举）
 
 - [ ] 2.1 `declares.readiness` + control，读 1.1 的同一枚举；`unbound` 不报
 - [ ] 2.2 `topos-plugin-readiness-status/tasks.md` 2.2 勾选并指回这里
 - [ ] 2.3 变异检验
 
-## 3. 搜索结果卡（确认后）
+## 3. 搜索结果卡
 
 - [ ] 3.1 先用例验证前提：`web_search` 的执行在 `TOOLS_POST_EXECUTE` 拦截器 `next()` 的异步上下文里（design §3.1）；
-      不成立则停下汇报，不退而解析正文
+      不成立则换方案（不退而解析正文）并写进 design
 - [ ] 3.2 `WebError` 加插件私有 `reason`；描述符纯函数：成功 / 空 / 截断 / 失败（按 `reason` 的面向用户句子表）/ 取消
 - [ ] 3.3 运行拦截器挂 `TOOLS_POST_EXECUTE`（清单 `interceptors` 声明），`AsyncLocalStorage` 侧通道取结构化结果，写封存事件 + 发实时帧；
       侧通道无数据或写失败保留原工具卡
 - [ ] 3.4 用例：吸收只对本插件、本运行；回放只读封存描述符；与上下文插件溢出策略并存时仍正确
 - [ ] 3.5 变异检验：去掉 `absorbsToolCallId`、失败分支落成功、描述符混入错误码、「回包无法识别」落成空，各记红几条
 
-## 4. 对照验收（确认后）
+## 3b. 搜索经代理（裁决 Q2）
+
+- [ ] 3b.1 服务商改用插件内 `routedHttp`：复用 `route.ts` `routeFor` 与 `fetch.ts` `wireTarget`，不复制选路与地址校验
+- [ ] 3b.2 用例：经代理 / 例外表直连 / 私网端点被拒 / 直连钉 IP
+- [ ] 3b.3 变异检验
+
+## 4. 对照验收
 
 - [ ] 4.1 实现截图（标「实现验收」）逐屏对照 S-WEB-01 ～ 08，记录偏差与原因；亮 / 暗、430 宽、键盘 Tab 顺序。
       **豁免**：S-WEB-08a「减少动态效果」一格是平台过程卡的目标形态，不在本 change 验收；S-WEB-01「未指定模型」那句宿主文案
 
 ## 已知口子
 
-- 搜索请求不经代理（design §1.1、Q2），本 change 不改行为，只在界面如实说明
 - 执行期间 `web_search` 的通用工具行没有摘要（清单摘要规格只取顶层字符串字段，`queries` 是数组）
 - 平台「模型」一节保存后，插件 surface 的状态行不自动重算（没有跨节通知口子），重新进入页面才重算
 - 平台 `ProcessShell` 的运动与 `ux-design-principles` §3 有差距（收放同时长、减少动态效果下箭头不换字形），平台侧另立项

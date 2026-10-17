@@ -1,12 +1,17 @@
 # 设计：网页访问插件的配置页与搜索结果卡
 
-> 屏幕编号 S-WEB-01 ～ S-WEB-08，**v1，2026-10-16，状态：初稿／待用户确认**。
-> 设计源：`assets/web-config-v1.html` + `assets/web-config-v1.js`；`assets/render-web-config.mjs` 用无头 Chromium
+> 屏幕编号 S-WEB-01 ～ S-WEB-08，**v1.1，2026-10-16，状态：已经用户确认（2026-10-16）**。
+> v1 是提交确认的初稿（PR #271，提交 `365ffccb9`，git 历史可取）；用户确认时对 §六 Q1–Q6 作出裁决，
+> 其中 Q2（搜索也经代理）改变了配置页上的几句说明与端点示例，受影响的图按 v1.1 重渲，未受影响的图一并按 v1.1
+> 重出以免两套版本号混用。v1 → v1.1 的全部差异：「搜索服务」节说明改为「与抓取网页使用同一代理设置」、「网络连接」
+> 节说明改为「抓取网页与网页搜索均使用」、PAC 与代理地址无效两档的后果句加上网页搜索、端点示例由私网地址
+> 换成公网主机（私网端点经 Q2 后被地址校验拒绝）、端点说明加「公网地址」、图章改「已确认」。
+> 设计源：`assets/web-config-v1.1.html` + `assets/web-config-v1.1.js`；`assets/render-web-config.mjs` 用无头 Chromium
 > 截图（`PLAYWRIGHT_MODULE` 指向仓内 playwright）。配色直接 `<link>` 真实的
 > `packages/topos-app/src/shared/theme/tokens.css`，零颜色字面量；暗色由 `:root[data-scheme='dark']` 切换，
 > 是真的暗色渲染。图中地址、档案名、查询词与搜索结果均为示例值。
 > 虚线胶囊「设计标注：…」只用于初稿说明，实现中不出现。
-> v1 在提交 PR 前经过一轮独立评审，评审发现已并入本版（见 tasks 0.5），不另出版本号。
+> v1 在提交 PR 前经过一轮独立评审，评审发现已并入 v1（见 tasks 0.5）。
 
 ## 一、现状事实（读源码得出，基线 `origin/main` 10b5d93ff）
 
@@ -27,9 +32,9 @@
 - **`web_search` 装不装**：搜索槽 `topos.web.search` 没绑档案（含 Bearer 渠道缺密钥：宿主的 `availableBindings` 把
   解析不出的绑定当未绑）→ 不装；绑了但推不出端点（上表）或服务商不认识 → 不装，**没有任何地方告诉用户**
   （tasks 5.4 的已知口子）。`auth: 'none'` 的渠道能解析，但调用时 `apiKey` 为空，报「没有可用的密钥」。
-- **搜索请求不经代理**：`runtime.ts` 给服务商的是 `deps.fetchImpl ?? fetch`（全局 `fetch`），没有接 `route.ts` 的
-  代理 dispatcher，仓内也没有 `setGlobalDispatcher`；Node 22 的全局 `fetch` 不读代理环境变量。代理只作用于
-  `web_fetch`。这是事实，界面必须如实写（见 Q2）。
+- **（基线事实，已按 Q2 改变）搜索请求不经代理**：基线上 `runtime.ts` 给服务商的是 `deps.fetchImpl ?? fetch`（全局
+  `fetch`），没有接 `route.ts` 的代理 dispatcher；Node 22 的全局 `fetch` 不读代理环境变量，代理只作用于 `web_fetch`。
+  **用户裁决 Q2：搜索也经代理**，实现见 §3.2。
 
 ### 1.2 平台已有的通用口子（本 change 只用这些）
 
@@ -96,8 +101,9 @@ owner。control 自己读整份模型文档（含全部渠道密钥），「只�
 | `ready-override`            | DeepSeek 渠道、https 覆盖                                  | 同上，主机后注「您填写的端点」                |
 | `ready-other-channel`       | 非 DeepSeek、https 覆盖、已确认                            | 同上                                          |
 
-端点判定**复用** `deepSeekSearchEndpoint`，绑定判定复用 core 的 `boundModelProfile`（与宿主 `availableBindingsOf`
-同一判据），不在 control 里另写一份；另加一条对拍用例守住「状态行的 `unbound` = 宿主卡片的未指定」。
+判档**复用** #273 的 `searchServiceOf`（装不装 `web_search` 的唯一判据），只在它的结论上细分；绑定判定复用
+core 的 `boundModelProfile`（与宿主 `availableBindingsOf` 同一判据），不在 control 里另写一份；另加一条对拍用例守住
+「状态行的 `unbound` = 宿主卡片的未指定」。判档次序见 §六「与 #273 的衔接」。
 就绪自报读同一个枚举：除 `unbound` 与三档 `ready-*` 外都报 `needsConfig`；`unbound` **不报**（宿主的模型槽缺口
 已经说了，再说一遍就是同一句话出现两次）。
 
@@ -120,8 +126,8 @@ owner。control 自己读整份模型文档（含全部渠道密钥），「只�
 
 ### S-WEB-01 「插件」页卡片
 
-![S-WEB-01 卡片（亮）](assets/ux-web-config-v1-card-light.png)
-![S-WEB-01 卡片（暗）](assets/ux-web-config-v1-card-dark.png)
+![S-WEB-01 卡片（亮）](assets/ux-web-config-v1.1-card-light.png)
+![S-WEB-01 卡片（暗）](assets/ux-web-config-v1.1-card-dark.png)
 
 - 四种状态同一行结构，同一时刻只呈现一种。可用态不摆任何标记。模型摘要栏是平台既有（`CapabilityPane.tsx`）。
 - 新增两句来自就绪自报，都是「发生了什么 + 下一步」，下一步指向同一行上真实存在的「配置」按钮。
@@ -130,33 +136,33 @@ owner。control 自己读整份模型文档（含全部渠道密钥），「只�
 
 ### S-WEB-02 二级页 · 缺省态
 
-![S-WEB-02 缺省（亮）](assets/ux-web-config-v1-sub-default-light.png)
-![S-WEB-02 缺省（暗）](assets/ux-web-config-v1-sub-default-dark.png)
+![S-WEB-02 缺省（亮）](assets/ux-web-config-v1.1-sub-default-light.png)
+![S-WEB-02 缺省（暗）](assets/ux-web-config-v1.1-sub-default-dark.png)
 
 DeepSeek 档案、无覆盖、无代理。两行状态都是缺省档，**没有一个标记**；输入框里的灰字是「留空时实际用什么」
 （默认端点的完整地址、「使用环境变量或系统设置」），不是示例。
 
 ### S-WEB-03 二级页 · 已配置
 
-![S-WEB-03 已配置（亮）](assets/ux-web-config-v1-sub-configured-light.png)
-![S-WEB-03 已配置（暗）](assets/ux-web-config-v1-sub-configured-dark.png)
+![S-WEB-03 已配置（亮）](assets/ux-web-config-v1.1-sub-configured-light.png)
+![S-WEB-03 已配置（暗）](assets/ux-web-config-v1.1-sub-configured-dark.png)
 
 填了代理地址（脱敏显示）、例外表、自建端点，开了 fake-ip 兼容。状态行说「经代理 … 连接 · 来自此处填写的代理地址」。
 
 ### S-WEB-04 二级页 · 不可用态
 
-![S-WEB-04 不可用（亮）](assets/ux-web-config-v1-sub-problems-light.png)
-![S-WEB-04 不可用（暗）](assets/ux-web-config-v1-sub-problems-dark.png)
+![S-WEB-04 不可用（亮）](assets/ux-web-config-v1.1-sub-problems-light.png)
+![S-WEB-04 不可用（暗）](assets/ux-web-config-v1.1-sub-problems-dark.png)
 
 绑了 OpenAI 渠道的档案（搜索不可用）+ 系统只配了 PAC。**端点说明按渠道换写法**：非 DeepSeek 渠道写「该渠道没有默认的
 搜索端点……并在下方确认后才能使用」，灰字是「未填写」——不能再说「留空时使用 DeepSeek 的默认端点」。
 
 ### S-WEB-05 二级页 · 其他渠道 + 保存校验失败
 
-![S-WEB-05a 待确认 + 代理地址校验失败（亮）](assets/ux-web-config-v1-sub-other-light.png)
-![S-WEB-05a 待确认 + 代理地址校验失败（暗）](assets/ux-web-config-v1-sub-other-dark.png)
-![S-WEB-05b 已确认 + 例外表校验失败（亮）](assets/ux-web-config-v1-sub-confirmed-light.png)
-![S-WEB-05b 已确认 + 例外表校验失败（暗）](assets/ux-web-config-v1-sub-confirmed-dark.png)
+![S-WEB-05a 待确认 + 代理地址校验失败（亮）](assets/ux-web-config-v1.1-sub-other-light.png)
+![S-WEB-05a 待确认 + 代理地址校验失败（暗）](assets/ux-web-config-v1.1-sub-other-dark.png)
+![S-WEB-05b 已确认 + 例外表校验失败（亮）](assets/ux-web-config-v1.1-sub-confirmed-light.png)
+![S-WEB-05b 已确认 + 例外表校验失败（暗）](assets/ux-web-config-v1.1-sub-confirmed-dark.png)
 
 - 只有所绑渠道不是 DeepSeek 时才出现确认框（DeepSeek 渠道下这一项没有作用，不摆）。确认框写明后果：
   每次搜索都会用该渠道的密钥向该端点发请求。05b 是勾选后的「可用 · 其他渠道已确认」整页。
@@ -168,23 +174,23 @@ DeepSeek 档案、无覆盖、无代理。两行状态都是缺省档，**没有
 
 ### S-WEB-06 状态行全集
 
-![S-WEB-06 状态全集（亮）](assets/ux-web-config-v1-states-light.png)
-![S-WEB-06 状态全集（暗）](assets/ux-web-config-v1-states-dark.png)
+![S-WEB-06 状态全集（亮）](assets/ux-web-config-v1.1-states-light.png)
+![S-WEB-06 状态全集（暗）](assets/ux-web-config-v1.1-states-dark.png)
 
 §2.2 两张表的逐档画法（网络六档、搜索十档），供验收逐档对照。
 
 ### S-WEB-07 窄窗口（430 宽）
 
-![S-WEB-07 窄窗口（亮）](assets/ux-web-config-v1-narrow-light.png)
+![S-WEB-07 窄窗口（亮）](assets/ux-web-config-v1.1-narrow-light.png)
 
 单列：说明在上、控件在下；返回按钮只留「‹」，面包屑仍在。
 
 ### S-WEB-08 对话中的搜索结果卡
 
-![S-WEB-08a 收起 → 展开（亮）](assets/ux-web-config-v1-chat-light.png)
-![S-WEB-08a 收起 → 展开（暗）](assets/ux-web-config-v1-chat-dark.png)
-![S-WEB-08b 其余状态与现状对照（亮）](assets/ux-web-config-v1-chat-states-light.png)
-![S-WEB-08b 其余状态与现状对照（暗）](assets/ux-web-config-v1-chat-states-dark.png)
+![S-WEB-08a 收起 → 展开（亮）](assets/ux-web-config-v1.1-chat-light.png)
+![S-WEB-08a 收起 → 展开（暗）](assets/ux-web-config-v1.1-chat-dark.png)
+![S-WEB-08b 其余状态与现状对照（亮）](assets/ux-web-config-v1.1-chat-states-light.png)
+![S-WEB-08b 其余状态与现状对照（暗）](assets/ux-web-config-v1.1-chat-states-dark.png)
 
 - **三档密度**：卡片是「动作」档的一行——`搜索网页` + 摘要「查询词（以、相连）· N 个来源」；
   缺省收起（`initiallyExpanded: false`）。展开是「证据」档：来源编号列表，每条「标题（链接）」+ 一行
@@ -210,16 +216,41 @@ DeepSeek 档案、无覆盖、无代理。两行状态都是缺省档，**没有
 拦截点 `TOOLS_POST_EXECUTE` 拿得到的只有 `payload.call`（含 `callId` 与入参 `queries`）与
 `outcome.result.output` 文本；工具执行时不知道自己的 `callId`；`output` 还可能已被上下文插件的溢出策略改写。
 而 `WEB_PROVIDER_ERROR` 一个码混装了「凭据被拒（401/403）」「其他 HTTP 状态」「回包里没有结果块」「解析域名失败」
-几种情况，光看码给不出「搜索服务拒绝了凭据」这种句子。因此：
+几种情况，光看码给不出「搜索服务拒绝了凭据」这种句子。因此结构化结果走插件内的侧通道，**不解析渲染后的正文**。
 
-- **结构化结果走插件内的侧通道，不解析渲染后的正文**：拦截器在 `next()` 外包一层插件私有的 `AsyncLocalStorage`
-  槽，`web_search` 执行时把结构化结果（来源列表、截断标记、失败类别）写进当前槽；拦截器拿到同一个槽即同一个
-  `callId`。实现第一步先用例验证「执行在 `next()` 的异步上下文里」这一前提；不成立就退回「不发卡、保留通用工具行」，
-  **不**去解析正文。槽里没有东西（例如输出被别处改写、执行没走到写入）一律不发卡。
-- **失败类别由插件内部细分**：`WebError` 增加插件私有的 `reason`（凭据被拒 / 服务返回错误状态 / 服务回包无法识别 /
-  超时 / 网络失败 / 已取消），`WEB_*` 码与写给模型的正文不变。界面句子按 `reason` 查表，表只住在插件里。
-  「回包里没有结果块」归「服务回包无法识别」（失败），**不是**「未找到结果」（空）。
-- 与上下文插件溢出策略的先后顺序不影响上述方案（侧通道不读 `output`），实现时仍要用一条用例钉住。
+**v1 设想的 `AsyncLocalStorage` 侧通道前提不成立（实现第一步验证，2026-10-16）。** 读 core `loop/pipeline.ts`
+`runOne`：工具在 `settle()` 里**先执行完**，`TOOLS_POST_EXECUTE` 之后才跑，链尾的 `next()` 只是交回已经算好的
+`outcome`（`async () => outcome`）。执行根本不在 `next()` 的异步上下文里，包一层 `AsyncLocalStorage` 拿不到任何东西。
+用例 `test/search-card.test.ts`「前提」一节用真实运行钉住这个时序（工具执行先于执行后链条的任何一环）。
+
+**改用的方案（只用既有口子）**：`TOOLS_PRE_EXECUTE` 的载荷带 `callId` 与 `input`，且 core 注明「执行用的就是它」
+（审批冻结后的那一份，与 `tool.execute(input)` 收到的是同一个对象引用）。于是：
+
+1. 本插件的运行拦截器在 `TOOLS_PRE_EXECUTE` 上登记「这一次 `web_search` 调用的 `input` 对象 → `callId`」（只登记
+   本运行、本工具名）；
+2. `web_search` 执行收尾时把结构化结果（来源列表、截断标记、失败类别）按**同一个 `input` 对象**写进插件私有的
+   `WeakMap`；
+3. `TOOLS_POST_EXECUTE` 上按 `callId` 找回 `input`、再取结构化结果，写封存事件 + 发实时帧，并删掉登记。
+
+对象引用作键：同一次响应里两个入参逐字相同的调用也是两个不同的对象（各自 `JSON.parse`），不会串；`WeakMap`
+不阻止回收。取不到（入参不是对象、执行没走到写入、别的插件替换了结果）一律不发卡、保留通用工具行。
+`substitute`（别的拦截器替工具给出结果）时工具没执行，侧通道为空，同样不发卡——卡片只替**本插件真实执行过的**
+那一次说话。
+
+- **失败类别由插件内部细分**：`WebError` 增加插件私有的 `reason`（凭据缺失 / 凭据被拒 / 服务返回错误状态 /
+  服务回包无法识别 / 端点地址被拒 / 超时 / 网络失败 / 已取消），`WEB_*` 码与写给模型的正文不变。界面句子按
+  `reason` 查表，表只住在插件里。「回包里没有结果块」归「服务回包无法识别」（失败），**不是**「未找到结果」（空）。
+- 侧通道不读 `output`，所以与上下文插件溢出策略的先后无关；用例仍钉住「输出被改写后卡片照常」。
+
+### 3.2 搜索请求经代理（裁决 Q2 的实现）
+
+服务商不再拿全局 `fetch`，改拿插件内的 `routedHttp`：每次请求先过 `route.ts` 的 `routeFor`（与 `web_fetch`
+**同一个函数**：同一套代理来源优先级与例外表、同一套地址校验、直连时钉 IP、经代理时 CONNECT 到已校验的 IP），
+再用 undici `request` 带上它给的 dispatcher 发出；经代理且钉了 IP 时请求打到该 IP、Host 头保留原主机名（与
+`fetch.ts` 共用 `wireTarget`）。不跟随重定向（3xx 当作服务返回错误状态，与原先 `redirect: 'error'` 同义）。
+
+**后果（如实写）**：搜索端点落在内网（含企业内网网关的私网地址）时被地址校验拒绝，与 `web_fetch` 一致；这是
+「同一套地址校验」的直接结果。配置页端点说明因此写明「须为公网地址」，失败卡的说明有对应一档（端点地址被拒）。
 
 ## 四、交互约定
 
@@ -251,21 +282,34 @@ DeepSeek 档案、无覆盖、无代理。两行状态都是缺省档，**没有
 
 长文本：档案名、端点地址超长时单行省略，完整值在 `title` 与读屏名里；状态行允许折行。
 
-## 六、待用户裁决
+## 六、用户裁决（2026-10-16 确认）
 
-- **Q1 配置页如何知道搜索绑的是哪个档案、哪个渠道。** 推荐：control 读 `readSystemConfig(context.runtime.docs).models`，
-  只取 `topos.web.search` 一个槽，用 `boundModelProfile` + `deepSeekSearchEndpoint` 判档，只把档案名、渠道名、端点主机与
-  判定枚举交给界面；用例守住「返回值里不出现密钥字段」与「与宿主判据对拍」，并做变异检验。
-  **代价如实说**：这绕开了「明文绑定只经 owner-bound 物化器交给 owner」的约定（§1.3），约束只靠插件自律。
-  否决的备选：(a) 运行时把「最近一次装配看到的搜索状态」写进插件自己的文档——首次对话前没有值、且会过期；
-  (b) 平台给 control 加「解析本插件模型槽、只回非机密摘要」的面——是平台改动，眼下没有第二个消费者，不满足零侵入判据。
-  若您认为约定比零侵入更重要，选 (b) 需要另起平台 change。
-- **Q2 搜索请求不经代理。** 事实如 §1.1：代理只作用于抓取。初稿如实写了「搜索请求直接发往搜索端点，不经下方『网络连接』中
-  的代理」。要不要让搜索也走同一套代理（行为变更，影响「代理地址」一项的含义），请裁决；若要，另起实现任务，那句话随之改。
-- **Q3 fake-ip 兼容的风险句**：初稿写了「开启后，指向内部网络的网址也可能经代理软件被访问」（上游 design §3.5「代理路径的残余
-  风险」的面向用户版）。是否保留这句、或进一步在开启时要求勾选确认。
-- **Q4 结果卡不显示摘要句与服务商摘要回答**（理由见 S-WEB-08）。若希望每条来源下有一行摘要，需接受截到约 60 字/条。
-- **Q5 状态行不提供「重新检测」按钮**：系统代理缓存 30 秒、配置每轮重读，重新进入页面即重算。若希望有显式按钮，
-  需要清系统代理缓存的 control（插件内即可做）。
-- **Q6 一页两个「保存」**：平台「模型」一节自带保存，插件两节另有保存（§2.1）。初稿用旁注说明作用范围；若希望整页
-  只有一个保存，需要平台二级页框架提供统一保存的口子，是平台改动，另起。
+v1 列出的六个待裁决点，用户在确认初稿时逐条裁决如下；原问题的论证保留在 git 历史（PR #271）。
+
+- **Q1 配置页如何知道搜索绑的是哪个档案、哪个渠道 → 接受推荐。** control 读
+  `readSystemConfig(context.runtime.docs).models`，只取 `topos.web.search` 一个槽，用 `boundModelProfile` 解析后交给
+  `searchServiceOf` 判档。**这是对「明文绑定只经 owner-bound 物化器交给 owner」约定（§1.3）的有意例外**，边界：
+  - 只读本插件清单声明的那一个槽，不枚举、不读别的槽；
+  - 交给界面的只有：档案显示名、渠道显示名、端点主机、判定枚举。**密钥不读出 control**：判据只要「密钥是否为空」
+    这一个布尔（凭据缺失档），密钥串本身既不进返回值、也不进判据函数；
+  - 读取与就绪自报共用同一段解析；用例守住「返回值里不出现密钥」，变异检验覆盖「回传密钥字段」。
+  例外的约束仍只靠插件自律；若日后平台给 control 提供「解析本插件模型槽、只回非机密摘要」的面，本插件改用它。
+- **Q2 搜索请求不经代理 → 改为也经代理。** 与 `web_fetch` 同一套代理来源优先级、同一套地址校验与钉 IP，**复用**
+  `route.ts` 而不是复制（§3.2）。初稿里「不经代理」的说明随之改掉，受影响的图按 v1.1 重渲（文件头列了差异）。
+- **Q3 fake-ip 风险句 → 只保留风险提示句**，开启时不加二次确认。
+- **Q4 结果卡 → 只列来源**（标题链接 + 域名 · 发布日期），不放来源摘要句，也不放服务商的摘要回答。
+- **Q5 → 不加「重新检测」按钮。** 重新进入页面即重算（系统代理缓存最多 30 秒）。
+- **Q6 → 接受一页两个「保存」。** 平台「模型」一节自带保存，插件两节另有保存，用页尾旁注说明作用范围。
+
+### 与 `fix/web-followups`（#273）的衔接
+
+初稿写于 #273 合并之前。#273 已经给本插件加了就绪自报（`src/readiness.ts`）与唯一判据 `searchServiceOf`，
+本 change 在其上实现，**不另写判据**：
+
+- 「搜索服务」十档由 `searchServiceOf` 的三类结论细分而来（§2.2 表），细分只用 `provider-deepseek.ts` 导出的
+  `isDeepSeekChannel`（端点推导自己也用它，同一个函数）与「密钥是否为空」。判档次序随 `searchServiceOf`：
+  先 `unbound`，再 `provider-unknown`（初稿表把 `provider-unknown` 排在第一，两者同时成立时界面先说「未指定」——
+  指定之后才会看到服务商那一句，不影响任一档的判据）。
+- #273 的就绪自报句子把「端点无效」「服务商无法识别」指向用户配置文件，因为当时界面上没有这两项；本 change 之后
+  指向本插件「配置」页（端点可在页内改，服务商有「恢复默认搜索服务」按钮）。就绪自报改读十档枚举，新增
+  「凭据缺失」「端点待确认」两句；`unbound` 与三档可用仍答就绪。

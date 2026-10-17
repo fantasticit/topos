@@ -1,5 +1,5 @@
 /* eslint-env browser */
-// S-WEB 初稿 v1 的画面数据。图中地址、档案名、查询词与搜索结果均为示例值。
+// S-WEB v1.1 的画面数据（v1 经用户确认后按裁决 Q2 修订：搜索请求也经代理）。图中地址、档案名、查询词与搜索结果均为示例值。
 const q = new URLSearchParams(location.search);
 document.documentElement.dataset.scheme = q.get('theme') === 'dark' ? 'dark' : 'light';
 const screen = q.get('screen') || 'card';
@@ -50,12 +50,12 @@ const field = ({ label, desc, value, empty, bad, error, control }) =>
 
 // 端点说明按所绑渠道分两种写法：非 DeepSeek 渠道留空即没有端点。
 const ENDPOINT_DESC_DEEPSEEK =
-  '留空时使用 DeepSeek 的默认端点。仅在经企业网关转发搜索请求时填写，须以 https:// 开头。';
+  '留空时使用 DeepSeek 的默认端点。仅在经企业网关转发搜索请求时填写，须为以 https:// 开头的公网地址。';
 const ENDPOINT_DESC_OTHER =
-  '该渠道没有默认的搜索端点。填写该渠道网关提供的兼容搜索端点（须以 https:// 开头），并在下方确认后才能使用网页搜索。';
+  '该渠道没有默认的搜索端点。填写该渠道网关提供的兼容搜索端点（须为以 https:// 开头的公网地址），并在下方确认后才能使用网页搜索。';
 
 const searchSection = ({ state, other, endpoint, endpointBad, endpointError, confirm }) =>
-  `<div class="sec"><h2>搜索服务</h2><p class="hint">搜索请求直接发往搜索端点，不经下方「网络连接」中的代理。</p>${state}${field(
+  `<div class="sec"><h2>搜索服务</h2><p class="hint">搜索请求与抓取网页使用下方「网络连接」中的同一代理设置。</p>${state}${field(
     {
       label: '搜索端点',
       desc: other ? ENDPOINT_DESC_OTHER : ENDPOINT_DESC_DEEPSEEK,
@@ -85,7 +85,7 @@ const networkSection = ({
   noProxyError,
   fake,
 }) =>
-  `<div class="sec"><h2>网络连接</h2><p class="hint">抓取网页时使用。</p>${state}${field({ label: '代理地址', desc: PROXY_DESC, value: proxy ?? '使用环境变量或系统设置', empty: proxy === undefined, bad: proxyBad, error: proxyError })}${field({ label: '不经代理的地址', desc: NOPROXY_DESC, value: noProxy ?? '未填写', empty: noProxy === undefined, bad: noProxyBad, error: noProxyError })}${field({ label: '兼容代理软件的 fake-ip 模式', desc: FAKE_DESC, control: `<span class="switch" data-on="${fake}"></span>` })}</div>`;
+  `<div class="sec"><h2>网络连接</h2><p class="hint">抓取网页与网页搜索均使用。</p>${state}${field({ label: '代理地址', desc: PROXY_DESC, value: proxy ?? '使用环境变量或系统设置', empty: proxy === undefined, bad: proxyBad, error: proxyError })}${field({ label: '不经代理的地址', desc: NOPROXY_DESC, value: noProxy ?? '未填写', empty: noProxy === undefined, bad: noProxyBad, error: noProxyError })}${field({ label: '兼容代理软件的 fake-ip 模式', desc: FAKE_DESC, control: `<span class="switch" data-on="${fake}"></span>` })}</div>`;
 
 const footer = `<div class="actions"><button class="primary">保存</button><button>放弃更改</button><span class="note">保存「搜索服务」与「网络连接」两节；上方「模型」一节单独保存。</span></div>`;
 
@@ -101,18 +101,18 @@ const via = (source) =>
 const DIRECT = plainState('当前直接连接，未检测到代理设置。');
 const PAC = warnState(
   '检测到自动代理配置脚本（PAC），暂不支持',
-  '系统代理设置只提供了自动代理配置脚本，抓取网页时将直接连接，外部网页可能无法访问。请在下方填写代理地址（可在代理软件中查看，例如 http://127.0.0.1:7890）。',
+  '系统代理设置只提供了自动代理配置脚本，抓取网页与网页搜索将直接连接，外部网页可能无法访问。请在下方填写代理地址（可在代理软件中查看，例如 http://127.0.0.1:7890）。',
 );
 const PROXY_INVALID = warnState(
   '代理地址无法使用',
-  '来自代理环境变量的地址 socks5://127.0.0.1:7891 不是 http 或 https 地址，抓取网页将失败。请在下方填写 http 或 https 代理地址，它将优先于环境变量。',
+  '来自代理环境变量的地址 socks5://127.0.0.1:7891 不是 http 或 https 地址，抓取网页与网页搜索将失败。请在下方填写 http 或 https 代理地址，它将优先于环境变量。',
 );
 const SEARCH_OK = plainState(
   '搜索请求发往 <span class="mono">api.deepseek.com</span>，使用「DeepSeek」渠道的密钥并按该渠道计费。',
 );
 const SEARCH_OVERRIDE = (channel) =>
   plainState(
-    `搜索请求发往 <span class="mono">10.20.0.5:8443</span>（您填写的端点），使用「${channel}」渠道的密钥并按该渠道计费。`,
+    `搜索请求发往 <span class="mono">llm-gateway.corp.cn</span>（您填写的端点），使用「${channel}」渠道的密钥并按该渠道计费。`,
   );
 const CHANNEL_UNSUPPORTED = warnState(
   '网页搜索当前不可用',
@@ -133,7 +133,7 @@ const subConfigured = () =>
   modelSection('DeepSeek Chat · DeepSeek') +
   searchSection({
     state: SEARCH_OVERRIDE('DeepSeek'),
-    endpoint: 'https://10.20.0.5:8443/anthropic/v1/messages',
+    endpoint: 'https://llm-gateway.corp.cn/anthropic/v1/messages',
   }) +
   networkSection({
     state: via('此处填写的代理地址'),
@@ -154,7 +154,7 @@ const subOther = () =>
   searchSection({
     state: CONFIRM_REQUIRED,
     other: true,
-    endpoint: 'https://10.20.0.5:8443/anthropic/v1/messages',
+    endpoint: 'https://llm-gateway.corp.cn/anthropic/v1/messages',
     confirm: confirmBox(false),
   }) +
   networkSection({
@@ -172,7 +172,7 @@ const subConfirmed = () =>
   searchSection({
     state: SEARCH_OVERRIDE('OpenAI'),
     other: true,
-    endpoint: 'https://10.20.0.5:8443/anthropic/v1/messages',
+    endpoint: 'https://llm-gateway.corp.cn/anthropic/v1/messages',
     confirm: confirmBox(true),
   }) +
   networkSection({
@@ -211,14 +211,14 @@ const searchRows = [
     '端点无效 · DeepSeek 渠道（手改配置文件）',
     warnState(
       '网页搜索当前不可用',
-      '配置中的搜索端点 http://10.20.0.5:8080/… 不是 https 地址，因此没有改用默认端点。请在下方改为 https 地址，或清空以使用默认端点。',
+      '配置中的搜索端点 http://llm-gateway.corp.cn/… 不是 https 地址，因此没有改用默认端点。请在下方改为 https 地址，或清空以使用默认端点。',
     ),
   ],
   [
     '端点无效 · 其他渠道（手改配置文件）',
     warnState(
       '网页搜索当前不可用',
-      '配置中的搜索端点 http://10.20.0.5:8080/… 不是 https 地址。请在下方改为 https 地址；该渠道没有默认端点，清空后网页搜索仍不可用。',
+      '配置中的搜索端点 http://llm-gateway.corp.cn/… 不是 https 地址。请在下方改为 https 地址；该渠道没有默认端点，清空后网页搜索仍不可用。',
     ),
   ],
   [
@@ -319,5 +319,5 @@ const IDS = {
   chat: 'S-WEB-08a 搜索结果卡',
   'chat-states': 'S-WEB-08b 搜索结果卡',
 };
-const stamp = `<div class="stamp">${IDS[screen] ?? IDS.card} · v1 · 2026-10-16 · 初稿／待确认</div>`;
+const stamp = `<div class="stamp">${IDS[screen] ?? IDS.card} · v1.1 · 2026-10-16 · 已确认</div>`;
 document.getElementById('app').innerHTML = stamp + (SCREENS[screen] ?? cardScreen)();

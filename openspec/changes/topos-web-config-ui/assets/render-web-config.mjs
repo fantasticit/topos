@@ -9,7 +9,7 @@ if (playwrightModule === undefined) {
 }
 const { chromium } = require(playwrightModule);
 const root = new URL('.', import.meta.url);
-const version = process.env.DRAFT_VERSION ?? 'v1';
+const version = process.env.DRAFT_VERSION ?? 'v1.1';
 const source = new URL(`web-config-${version}.html`, root);
 const shots = [
   ['card', 'light', 1152, 760],

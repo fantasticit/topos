@@ -1,14 +1,14 @@
 # 规格：网页访问插件的配置页与搜索结果卡
 
-> **初稿待用户确认**。屏幕 S-WEB-01 ～ S-WEB-08（v1，2026-10-16，状态：初稿／待确认），设计源与裁决见
-> `../../design.md`。用户确认前不进入界面实现；确认后如有改动，先改图与本文件再实现。
+> **已经用户确认（2026-10-16）**。屏幕 S-WEB-01 ～ S-WEB-08（v1.1，2026-10-16），设计源与裁决（Q1–Q6）见
+> `../../design.md` §六。
 
-![S-WEB-01 「插件」页卡片（亮）](../../assets/ux-web-config-v1-card-light.png)
-![S-WEB-02 配置页缺省态（亮）](../../assets/ux-web-config-v1-sub-default-light.png)
-![S-WEB-05a 待确认 + 校验失败（亮）](../../assets/ux-web-config-v1-sub-other-light.png)
-![S-WEB-05b 已确认 + 校验失败（暗）](../../assets/ux-web-config-v1-sub-confirmed-dark.png)
-![S-WEB-08a 搜索结果卡（亮）](../../assets/ux-web-config-v1-chat-light.png)
-![S-WEB-08b 搜索结果卡其余状态（亮）](../../assets/ux-web-config-v1-chat-states-light.png)
+![S-WEB-01 「插件」页卡片（亮）](../../assets/ux-web-config-v1.1-card-light.png)
+![S-WEB-02 配置页缺省态（亮）](../../assets/ux-web-config-v1.1-sub-default-light.png)
+![S-WEB-05a 待确认 + 校验失败（亮）](../../assets/ux-web-config-v1.1-sub-other-light.png)
+![S-WEB-05b 已确认 + 校验失败（暗）](../../assets/ux-web-config-v1.1-sub-confirmed-dark.png)
+![S-WEB-08a 搜索结果卡（亮）](../../assets/ux-web-config-v1.1-chat-light.png)
+![S-WEB-08b 搜索结果卡其余状态（亮）](../../assets/ux-web-config-v1.1-chat-states-light.png)
 
 ## 需求 R1：配置页读写本插件的配置命名空间
 
@@ -42,7 +42,8 @@
 
 - **场景 4.1** `web_search` 收尾后，插件经 `TOOLS_POST_EXECUTE` 写一条会话扩展事件：`modelProjection: none`，
   `uiPresentation` 为封存描述符，带 `key: tool:<callId>` 与 `absorbsToolCallId`；同时发一帧实时帧。只处理本运行、本插件的 `web_search`。
-- **场景 4.2** 卡片数据来自插件内的侧通道（`design.md` §3.1），不解析工具输出正文；侧通道没有数据时不发卡，保留原工具卡。
+- **场景 4.2** 卡片数据来自插件内的侧通道（`design.md` §3.1：执行前拦截点登记入参对象 → 调用标识，执行收尾按入参对象
+  写结构化结果），不解析工具输出正文；侧通道没有数据时不发卡，保留原工具卡。
 - **场景 4.3** 成功：标题「搜索网页」，摘要为查询词与来源数，缺省收起；正文是 markdown 来源列表（标题链接 + 域名 · 日期）；
   不含服务商摘要回答、外部内容前缀与引用要求。截断时列表末尾说明只保留了前 N 条；无结果时摘要写明、无正文。
 - **场景 4.4** 失败：卡级状态 `failed`，正文是 `callout` 三段式说明，按插件内部失败类别给出面向用户的句子，不含错误码；
@@ -50,3 +51,9 @@
 - **场景 4.5** 卡片写不出来时保留原工具卡，不改变工具结果。
 - **场景 4.6** 重开会话、插件停用后，卡片由封存描述符原样回放。
 - **场景 4.7** 平台包（`@topos/core` / `@topos/app` / `@topos/host` / `@topos/cli` 及四个插件接口包）零改动。
+
+## 需求 R5：网页搜索经代理（裁决 Q2）
+
+- **场景 5.1** 搜索请求与 `web_fetch` 走同一个选路函数：插件配置 / 环境变量 / 系统设置给出的代理生效，例外表命中时直连。
+- **场景 5.2** 搜索端点解析到非公网地址时请求不发出，工具以失败收尾，结果卡的失败类别为「端点地址被拒」。
+- **场景 5.3** 直连时连接钉在本机已校验的地址上；经代理且本机解析得到公网地址时，代理连接该地址，Host 头保留原主机名。
