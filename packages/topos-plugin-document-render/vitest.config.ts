@@ -12,6 +12,7 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉。
      */
     alias: {
+      '@topos/core/testing': path.resolve(__dirname, '../topos-core/src/testing/index.ts'),
       '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
@@ -23,17 +24,6 @@ export default defineConfig({
       '@topos/plugin-ui-api': path.resolve(__dirname, '../topos-plugin-ui-api/src/index.ts'),
       '@topos/ui': path.resolve(__dirname, '../topos-ui/src'),
       '@': path.resolve(__dirname, 'src'),
-      /*
-       * **仅供用例**：core 的包内路径。
-       *
-       * 搬过来的用例要真的存储、真的会话日志、真的事件总线才立得住
-       * （`createLocalEventStore` / `openSessionLog` / `createRegistry` / `dispatchToolCalls`），
-       * 而这些**刻意不在 `@topos/core` 的公开面上**——"运行时入口不导出具体工厂"
-       * 是那边的一道闸，不该为了让用例好写而松掉。于是用例走这条别名直接引包内路径，
-       * 而 `src/` 一个字节都不许用它：产线代码只认公开面，
-       * `test/package/public-surface.test.ts` 扫源码钉住这条。
-       */
-      '@core': path.resolve(__dirname, '../topos-core/src'),
     },
   },
   test: {
