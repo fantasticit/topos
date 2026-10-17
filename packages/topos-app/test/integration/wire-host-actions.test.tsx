@@ -117,14 +117,14 @@ describe('几组能力接到了宿主上', () => {
         }}
       />,
     );
-    await waitUntil(() => document.querySelector('[data-artifact-card="report"]') !== null);
+    await waitUntil(() => document.querySelector('[data-session-file-card="report"]') !== null);
 
     /*
      * 产物行本身现在就地展开内嵌预览（`InlineFilePreview.tsx`），侧边那一栏由行上
      * 那枚单独的入口打开——**下载与「在文件管理器中打开」只长在侧栏上**，这条守的
      * 正是后者那条接线，所以点的是那枚入口而不是整行。
      */
-    await user.click(document.querySelector('[data-artifact-open="report"]')!);
+    await user.click(document.querySelector('[data-session-file-open="report"]')!);
     await waitUntil(() => document.querySelector('[data-preview-id="report"]') !== null);
     await user.click(
       document.querySelector('[data-preview-id="report"] [aria-label="打开文件位置"]')!,

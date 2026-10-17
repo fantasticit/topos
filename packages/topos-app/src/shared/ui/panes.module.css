@@ -255,21 +255,6 @@
   -webkit-line-clamp: 3;
 }
 
-/*
- * 「另有 N 个技能随已装专家提供」那一句。**贴着网格上方摆一行**，不做成卡片：
- * 它是一句交代，不是一份资产；做成卡片会在这一页上多出一个看起来点得开的东西。
- */
-/* 行距归 `.tabBody` 那一列（五之二），这里不再自己写 `margin-bottom`。 */
-.dormantSkills {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-  color: hsl(var(--foreground) / 0.6);
-}
-
 @media (max-width: 860px) {
   .tools {
     align-items: stretch;

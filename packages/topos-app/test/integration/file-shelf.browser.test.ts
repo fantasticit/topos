@@ -46,7 +46,7 @@ async function open(scheme: string, width: number): Promise<Page> {
   const page = await browser.newPage({ viewport: { width, height: 2400 } });
   page.on('pageerror', (error) => console.error(error));
   await page.goto(`${baseUrl}test/file-shelf.html?scheme=${scheme}`, { timeout: 20_000 });
-  await page.locator('[data-turn-artifacts]').nth(1).waitFor();
+  await page.locator('[data-turn-session-files]').nth(1).waitFor();
   // 缩略图是异步取回的：等每一格都落定再截图，而不是睡一段时间。
   await page.waitForFunction(
     () => document.querySelectorAll('[data-image-tile] img').length >= 2,
@@ -74,11 +74,11 @@ describe('转录文件块', () => {
   ])('文件块的结构与对照图（%s，%d）', async (scheme, width) => {
     const page = await open(scheme, width);
     try {
-      const shelves = page.locator('[data-turn-artifacts]');
+      const shelves = page.locator('[data-turn-session-files]');
       expect(await shelves.count()).toBe(2);
-      expect(await shelves.nth(0).getAttribute('data-turn-artifact-count')).toBe('5');
+      expect(await shelves.nth(0).getAttribute('data-turn-session-file-count')).toBe('5');
       expect(await page.locator('[data-inline-file="v1"]').count()).toBe(0);
-      expect(await page.locator('[data-artifact-overflow]').count()).toBe(1);
+      expect(await page.locator('[data-session-file-overflow]').count()).toBe(1);
       if (shots !== undefined) {
         await page.locator('[data-file-shelf-shot]').screenshot({
           path: path.join(shots, `file-shelf-${scheme}-${String(width)}.png`),

@@ -226,7 +226,7 @@
  * CSS Module 里任何一条单类名选择器 (0,1,0)**，于是每个自带 `position: absolute` 的
  * 控件在被按下的那一瞬间都会被改成 `relative`、当场掉回文档流：`pointerdown` 时它
  * 跳走，`pointerup` 落在别的元素上，浏览器按「按下与抬起不在同一个元素」把 `click`
- * 重定向到共同祖先——**那个按钮点不动**，而控制台一声不吭。团队活动那枚徽章实测按下
+ * 重定向到共同祖先——**那个按钮点不动**，而控制台一声不吭。成员组活动那枚徽章实测按下
  * 前在 (1388, 74)，按下时跳到 (222, 881)。
  *
  * 教训与这层光本身无关：**全局属性选择器一旦碰 `position` / `display` 这类布局属性，
@@ -277,11 +277,11 @@
  * 挂在**新出现的内容**上，不是所有元素上：全局给所有容器加动画，每次重渲都会像在闪。
  *
  * 两个钩子：`data-enter` 是显式标注的那一类（空态一类的单个元素）；
- * `data-connector-card` 是仓库里**本来就有**的卡片语义标记，一条选择器覆盖
+ * `data-capability-card` 是仓库里**本来就有**的卡片语义标记，一条选择器覆盖
  * 能力面板、内核插件、技能卡、专家团目录、资产目录五个面——**零组件改动**。
  */
 [data-enter],
-[data-connector-card] {
+[data-capability-card] {
   animation: topos-enter var(--motion-emphasis) var(--ease-out) both;
 }
 
@@ -295,33 +295,33 @@
  * 等上好几秒才出现——那不是浮现，是加载慢。
  */
 [data-enter]:nth-child(2),
-[data-connector-card]:nth-child(2) {
+[data-capability-card]:nth-child(2) {
   animation-delay: 30ms;
 }
 
 [data-enter]:nth-child(3),
-[data-connector-card]:nth-child(3) {
+[data-capability-card]:nth-child(3) {
   animation-delay: 60ms;
 }
 
 [data-enter]:nth-child(4),
-[data-connector-card]:nth-child(4) {
+[data-capability-card]:nth-child(4) {
   animation-delay: 90ms;
 }
 
 [data-enter]:nth-child(5),
-[data-connector-card]:nth-child(5) {
+[data-capability-card]:nth-child(5) {
   animation-delay: 120ms;
 }
 
 [data-enter]:nth-child(6),
-[data-connector-card]:nth-child(6) {
+[data-capability-card]:nth-child(6) {
   animation-delay: 150ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   [data-enter],
-  [data-connector-card] {
+  [data-capability-card] {
     animation: none;
   }
 }

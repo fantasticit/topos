@@ -164,7 +164,7 @@ it('PPTX 在任务对话区占满正文边界，内嵌视口展开后保持稳�
         sample();
       });
     });
-    await page.locator('[data-artifact-card="pptx"]').click();
+    await page.locator('[data-session-file-card="pptx"]').click();
     const expansionHeights = await page.evaluate(() => {
       const root = globalThis as typeof globalThis & {
         previewHeightSamples?: Promise<number[]>;

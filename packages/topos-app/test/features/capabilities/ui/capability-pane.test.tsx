@@ -445,7 +445,7 @@ describe('能力块列表', () => {
   it('这一组标成能力块，而不是内核插件那一类', () => {
     render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} />);
 
-    const kinds = [...document.querySelectorAll('[data-connector-card]')].map((one) =>
+    const kinds = [...document.querySelectorAll('[data-capability-card]')].map((one) =>
       one.getAttribute('data-connector-kind'),
     );
     expect(new Set(kinds)).toEqual(new Set(['capability']));

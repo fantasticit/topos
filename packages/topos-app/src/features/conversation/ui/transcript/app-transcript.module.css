@@ -152,17 +152,6 @@
   white-space: pre-wrap;
 }
 
-.skillCapsule {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 72%;
-  background: hsl(var(--muted));
-  border-radius: 999px;
-  padding: 8px 14px;
-  font-size: var(--fs-sm);
-}
-
 .assistant {
   /* 另一位发言者那一段与本产品自己那一段同一条左缘：段与段之间不靠缩进表达从属。 */
   --assistant-content-inset: 0px;
@@ -180,7 +169,7 @@
 
 /*
  * 管家的头像。**它是这一屏唯一固定的身份**，给一档自己的颜色——此前是一个灰圈里的
- * 灰机器人，和下面每一条工具行长得一样重。子代理各有各的色（`agent-identity.ts`），
+ * 灰机器人，和下面每一条工具行长得一样重。派生运行各有各的色（`agent-identity.ts`），
  * 主代理也该有一档，否则"谁在说话"这件事全靠位置判断。
  */
 .avatar {

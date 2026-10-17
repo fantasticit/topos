@@ -84,7 +84,7 @@ describe('插件页把两组分开列', () => {
 
     expect(document.querySelectorAll('[data-plugin-catalog-group]').length).toBe(1);
     expect(document.querySelectorAll('[data-capability-group]').length).toBe(1);
-    const kinds = [...document.querySelectorAll('[data-connector-card]')].map((one) =>
+    const kinds = [...document.querySelectorAll('[data-capability-card]')].map((one) =>
       one.getAttribute('data-connector-kind'),
     );
     expect(kinds).toEqual(['capability', 'capability']);

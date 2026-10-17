@@ -604,7 +604,7 @@ describe('转录呈现', () => {
         ])}
       />,
     );
-    expect(document.querySelector('[data-artifact-all]')).toBeNull();
+    expect(document.querySelector('[data-session-file-all]')).toBeNull();
   });
 
   it('过程行有则进正文，没有就不占位', () => {

@@ -1,7 +1,7 @@
 import type { AppState } from '@/app/composition/app-state.js';
 import { type AppAction } from '@/app/composition/app-state.js';
 import { useAppShortcuts } from '@/app/routing/use-app-shortcuts.js';
-import { latestArtifactOf, runInFlight } from '@/features/conversation/model/index.js';
+import { latestSessionFileOf, runInFlight } from '@/features/conversation/model/index.js';
 import { visiblePagePreview, type PagePreviewState } from '@/features/conversation/index.js';
 import type { FileExplanation } from '@/features/file-preview/index.js';
 import { openFileTarget, type FileEntry, type OpenedFile } from '@/features/file-sources/index.js';
@@ -89,7 +89,7 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
         setTranscriptPreview(null);
         return;
       }
-      const latest = latestArtifactOf(props.files, state.currentSessionId);
+      const latest = latestSessionFileOf(props.files, state.currentSessionId);
       if (latest === undefined) {
         void appMessage().info(NO_ARTIFACT_NOTICE);
         return;

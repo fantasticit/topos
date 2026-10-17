@@ -44,7 +44,7 @@ async function measure(scheme: 'light' | 'dark') {
       return buttons.map((button) => {
         const icon = button.querySelector('.ant-btn-icon')?.getBoundingClientRect();
         const label = button.querySelector('span:not(.ant-btn-icon)')?.getBoundingClientRect();
-        const row = button.closest('[data-connector-card]');
+        const row = button.closest('[data-capability-card]');
         const name = row?.querySelector<HTMLElement>('[class*="name"]');
         return {
           isAntd: button.classList.contains('ant-btn'),

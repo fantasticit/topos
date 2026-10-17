@@ -205,7 +205,7 @@ describe('对话流里的内嵌文件回显', () => {
     render(<TranscriptPane transcript={state} session={undefined} />);
 
     expect(card('a1')).toBeNull();
-    expect(document.querySelector('[data-artifact-card="a1"]')).not.toBeNull();
+    expect(document.querySelector('[data-session-file-card="a1"]')).not.toBeNull();
   });
 
   it('点开内嵌预览不会同时打开右侧预览栏', async () => {
@@ -241,7 +241,7 @@ describe('对话流里的内嵌文件回显', () => {
       expect(stateOf('a1')).toBe('expanded');
     });
 
-    fireEvent.click(document.querySelector('[data-artifact-open="a1"]')!);
+    fireEvent.click(document.querySelector('[data-session-file-open="a1"]')!);
     await waitFor(() => {
       expect(sidePreview()).toBe('a1');
     });
@@ -399,7 +399,7 @@ it('内嵌预览折叠头复用文件身份区，动作留在独立区域', asyn
 
   await waitFor(() => expect(card('deck')).not.toBeNull());
   expect(card('deck')?.querySelector('[data-file-type="presentation"]')).not.toBeNull();
-  expect(card('deck')?.querySelector('[data-artifact-file-copy]')).not.toBeNull();
+  expect(card('deck')?.querySelector('[data-session-file-copy]')).not.toBeNull();
   expect(card('deck')?.querySelector('[data-inline-file-actions]')).not.toBeNull();
 });
 
