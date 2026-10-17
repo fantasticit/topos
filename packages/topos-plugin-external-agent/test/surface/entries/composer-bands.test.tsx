@@ -37,11 +37,12 @@ describe('授权行', () => {
     await userEvent.click(screen.getByRole('button', { name: '授权范围详情' }));
     await userEvent.click(screen.getByRole('button', { name: /执行目录/u }));
     await userEvent.type(screen.getByLabelText('外部任务执行目录'), '/repo');
-    await waitFor(() =>
-      expect(client.call).toHaveBeenLastCalledWith('composer.annotate', {
-        value: { project: '/repo' },
-      }),
-    );
+    // 草稿每 250ms 轮询一次 composer.draft，会插在 annotate 之后，所以不能断言「最后一次调用」，
+    // 而是断言最后一次 annotate 写的是 /repo。
+    await waitFor(() => {
+      const annotations = client.call.mock.calls.filter(([name]) => name === 'composer.annotate');
+      expect(annotations.at(-1)).toEqual(['composer.annotate', { value: { project: '/repo' } }]);
+    });
   });
 });
 
