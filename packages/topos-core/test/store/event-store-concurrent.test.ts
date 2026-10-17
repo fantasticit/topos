@@ -1,5 +1,4 @@
 import { execFile } from 'node:child_process';
-import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import { mkdtemp, rm, readdir, writeFile, mkdir, chmod } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -47,7 +46,6 @@ it('独立 Node 进程共享序号分配，跨分片追加不覆盖其他写入�
   roots.push(root);
   const store = createLocalEventStore<string>({ root });
   await store.append('shared', ['seed']);
-  const tsxCli = createRequire(import.meta.url).resolve('tsx/cli');
   const moduleUrl = new URL('../../src/store/local/event-store.ts', import.meta.url).href;
   const script = `
     import { access, writeFile } from 'node:fs/promises';
@@ -69,10 +67,14 @@ it('独立 Node 进程共享序号分配，跨分片追加不覆盖其他写入�
     })();
   `;
   const children = ['a', 'b', 'c'].map((label) =>
-    promisify(execFile)(process.execPath, [tsxCli, '--eval', script], {
-      env: { ...process.env, TOPOS_TEST_ROOT: root, TOPOS_TEST_LABEL: label },
-      timeout: 10000,
-    }),
+    promisify(execFile)(
+      process.execPath,
+      ['--import', 'tsx', '--input-type=module', '--eval', script],
+      {
+        env: { ...process.env, TOPOS_TEST_ROOT: root, TOPOS_TEST_LABEL: label },
+        timeout: 10000,
+      },
+    ),
   );
   const completion = Promise.allSettled(children);
   await vi.waitFor(

@@ -1,6 +1,5 @@
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, realpath, rm, symlink, unlink } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -95,7 +94,6 @@ it('两个 Node 进程对同一份本地文档不能同时进入写临界区', a
   const root = await mkdtemp(path.join(os.tmpdir(), 'topos-doc-exclusive-'));
   opened.push(root);
   const log = path.join(root, 'order.log');
-  const tsxCli = createRequire(import.meta.url).resolve('tsx/cli');
   const moduleUrl = new URL('../../src/store/local/doc-store.ts', import.meta.url).href;
   const script = `
     import { appendFile } from 'node:fs/promises';
@@ -115,14 +113,18 @@ it('两个 Node 进程对同一份本地文档不能同时进入写临界区', a
 
   await Promise.all(
     ['first', 'second'].map((label) =>
-      execFileAsync(process.execPath, [tsxCli, '--eval', script], {
-        env: {
-          ...process.env,
-          TOPOS_TEST_ROOT: root,
-          TOPOS_TEST_LOG: log,
-          TOPOS_TEST_LABEL: label,
+      execFileAsync(
+        process.execPath,
+        ['--import', 'tsx', '--input-type=module', '--eval', script],
+        {
+          env: {
+            ...process.env,
+            TOPOS_TEST_ROOT: root,
+            TOPOS_TEST_LOG: log,
+            TOPOS_TEST_LABEL: label,
+          },
         },
-      }),
+      ),
     ),
   );
 
