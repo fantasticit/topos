@@ -34,7 +34,7 @@ import {
   edgesOf,
   placeOf,
 } from '@/surface-activity/team-dag-geometry.js';
-import type { SummonCard } from '@topos/ui/features/launchpad/model/summon-catalog.js';
+import type { SummonCard } from '@topos/ui/surface.js';
 import type { WorkItemView } from '@topos/plugin-work/wire';
 
 const CARD: SummonCard = {

@@ -23,10 +23,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { emptyAutomationDraft } from '@/surface/model/automation-draft.js';
 import { AutomationEditor } from '@/surface/ui/AutomationEditor.js';
-import { ComposerModel } from '@topos/ui/features/models/ui/ComposerModel.js';
-import { type LaunchpadAsset } from '@topos/ui/features/launchpad/model/launchpad-asset.js';
-import type { SummonCard } from '@topos/ui/features/launchpad/model/summon-catalog.js';
-import { type ListedModel } from '@topos/ui/platform/host/contracts/model-listings.js';
+import { ComposerModel } from '@topos/ui/agent.js';
+import { type LaunchpadAsset } from '@topos/ui/surface.js';
+import type { SummonCard } from '@topos/ui/surface.js';
+import { type ListedModel } from '@topos/ui/surface.js';
 import { menuFloatOf } from '@topos/ui/shared/lib/menu-float.js';
 
 afterEach(() => {

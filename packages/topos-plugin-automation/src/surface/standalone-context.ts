@@ -1,12 +1,9 @@
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import type { HostBridge } from '@topos/ui/rpc.js';
-import type { LaunchpadAsset } from '@topos/ui/features/launchpad/model/launchpad-asset.js';
-import type { SummonCard } from '@topos/ui/features/launchpad/model/summon-catalog.js';
-import type {
-  ListedModel,
-  ModelModality,
-} from '@topos/ui/platform/host/contracts/model-listings.js';
-import type { ListedWorkspace } from '@topos/ui/platform/host/contracts/workspace-listings.js';
+import type { LaunchpadAsset } from '@topos/ui/surface.js';
+import type { SummonCard } from '@topos/ui/surface.js';
+import type { ListedModel, ModelModality } from '@topos/ui/surface.js';
+import type { ListedWorkspace } from '@topos/ui/surface.js';
 import type { ConnectorPort } from './model/connector-port.js';
 
 export interface AutomationSurfaceContext {

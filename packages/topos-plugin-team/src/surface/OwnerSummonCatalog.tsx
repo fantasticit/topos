@@ -14,8 +14,8 @@ import {
   summonTagsOf,
   type SummonCard,
   type SummonPerson,
-} from '@topos/ui/features/launchpad/model/summon-catalog.js';
-import { cardFaceOf, personFaceOf } from '@topos/ui/features/launchpad/ui/summon-face.js';
+} from '@topos/ui/agent.js';
+import { cardFaceOf, personFaceOf } from '@topos/ui/agent.js';
 import { toneOfName } from '@topos/ui/shared/lib/agent-identity.js';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 

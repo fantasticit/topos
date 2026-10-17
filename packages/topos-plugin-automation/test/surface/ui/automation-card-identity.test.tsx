@@ -21,7 +21,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { emptyAutomation, type AutomationPort } from '@/surface/model/automation-view.js';
 import { AutomationPane, type AutomationEditorContext } from '@/surface/ui/AutomationPane.js';
-import { type ListedWorkspace } from '@topos/ui/platform/host/contracts/workspace-listings.js';
+import { type ListedWorkspace } from '@topos/ui/surface.js';
 
 afterEach(cleanup);
 

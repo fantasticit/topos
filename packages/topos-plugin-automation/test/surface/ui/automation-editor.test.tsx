@@ -25,9 +25,9 @@ import {
   type AutomationTaskFields,
 } from '@/surface/model/automation-draft.js';
 import { AutomationEditor } from '@/surface/ui/AutomationEditor.js';
-import type { LaunchpadAsset, SummonCard } from '@topos/ui/features/launchpad/model/index.js';
-import { type ListedModel } from '@topos/ui/platform/host/contracts/model-listings.js';
-import { type ListedWorkspace } from '@topos/ui/platform/host/contracts/workspace-listings.js';
+import type { LaunchpadAsset, SummonCard } from '@topos/ui/surface.js';
+import { type ListedModel } from '@topos/ui/surface.js';
+import { type ListedWorkspace } from '@topos/ui/surface.js';
 
 afterEach(() => {
   cleanup();

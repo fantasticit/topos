@@ -8,10 +8,7 @@ import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useEffect, useMemo, useState } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
-import {
-  avatarsByAgentOf,
-  type SummonCard,
-} from '@topos/ui/features/launchpad/model/summon-catalog.js';
+import { avatarsByAgentOf, type SummonCard } from '@topos/ui/agent.js';
 import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 import { AgentAvatarProvider } from '@topos/ui/shared/ui/AgentAvatar.js';
 

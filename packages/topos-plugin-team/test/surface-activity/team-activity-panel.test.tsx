@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BlackboardCursor } from '@/blackboard-cursor.js';
 import { teamActivityViewOf } from '@/surface-activity/team-activity-data.js';
 import { TeamActivityPanel } from '@/surface-activity/TeamActivityPanel.js';
-import type { SummonCard } from '@topos/ui/features/launchpad/model/summon-catalog.js';
+import type { SummonCard } from '@topos/ui/surface.js';
 import type { WorkItemView } from '@topos/plugin-work/wire';
 
 afterEach(cleanup);

@@ -3,10 +3,10 @@ import { Button } from 'antd';
 import { X } from '@phosphor-icons/react';
 import { useState } from 'react';
 
-import type { SummonCard } from '@topos/ui/features/launchpad/model/index.js';
-import { type LaunchpadAsset } from '@topos/ui/features/launchpad/model/index.js';
-import { type ListedModel } from '@topos/ui/platform/host/contracts/model-listings.js';
-import { type ListedWorkspace } from '@topos/ui/platform/host/contracts/workspace-listings.js';
+import type { SummonCard } from '@topos/ui/surface.js';
+import { type LaunchpadAsset } from '@topos/ui/surface.js';
+import { type ListedModel } from '@topos/ui/surface.js';
+import { type ListedWorkspace } from '@topos/ui/surface.js';
 import { cx } from '@topos/ui/shared/lib/cx.js';
 import {
   automationDraftOf,

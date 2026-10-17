@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
-import type { ListedWorkspace } from '@topos/ui/platform/host/contracts/workspace-listings.js';
+import type { ListedWorkspace } from '@topos/ui/surface.js';
 import { AppStatics } from '@topos/ui/shared/ui/app-statics.js';
 
 import {

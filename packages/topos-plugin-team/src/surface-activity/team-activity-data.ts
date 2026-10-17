@@ -37,11 +37,7 @@
  */
 import { memberOfRef } from '../member-ref.js';
 
-import {
-  rosterOf,
-  type SummonCard,
-  type SummonPerson,
-} from '@topos/ui/features/launchpad/model/summon-catalog.js';
+import { rosterOf, type SummonCard, type SummonPerson } from '@topos/ui/agent.js';
 import { taskToneOf, type AgentTone } from '@topos/ui/shared/lib/agent-identity.js';
 import type { AvatarRef } from '@topos/ui/shared/lib/avatar-source.js';
 import { processState } from '@topos/ui/shared/lib/process-names.js';

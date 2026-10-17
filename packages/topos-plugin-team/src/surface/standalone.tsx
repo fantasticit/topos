@@ -8,7 +8,7 @@ import zhCN from 'antd/locale/zh_CN';
 import { useMemo, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { AgentAvatarProvider } from '@topos/ui/agent.js';
-import { summonBlurbOf } from '@topos/ui/features/launchpad/model/summon-catalog.js';
+import { summonBlurbOf } from '@topos/ui/agent.js';
 
 import { CollaborationPane } from './CollaborationPane.js';
 import { OwnerSummonCatalog } from './OwnerSummonCatalog.js';
