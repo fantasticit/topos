@@ -9,6 +9,7 @@ import {
   assetAuditTestsOf,
   duplicatedCoverageFiles,
   duplicatedTargetKeys,
+  isDevelopmentConfigFile,
   isDocumentationFile,
   isRuntimeAssetFile,
   isTestFile,
@@ -146,7 +147,11 @@ function fullTestWorkspaceNames(files, workspaces) {
     } else {
       direct.add(owner.name);
     }
-    if (!isTestFile(file, owner) && !isRuntimeAssetFile(file, owner)) {
+    if (
+      !isTestFile(file, owner) &&
+      !isRuntimeAssetFile(file, owner) &&
+      !isDevelopmentConfigFile(file, owner)
+    ) {
       production.add(owner.name);
     }
   }
@@ -473,6 +478,7 @@ export function loadWorkspacePackages(repoRoot) {
       ),
       testDependencies: sorted(declaredTestDependencies),
       scripts: Object.keys(manifest.scripts ?? {}),
+      hasBuildTsconfig: existsSync(path.join(directory, 'tsconfig.build.json')),
     };
   });
 }

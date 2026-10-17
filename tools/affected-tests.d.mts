@@ -6,6 +6,8 @@ export interface WorkspacePackage {
   readonly testDependencies: readonly string[];
   readonly sourceAuditDependencies?: readonly string[];
   readonly scripts: readonly string[];
+  /** 包内另有 `tsconfig.build.json` 承担构建，`tsconfig.json` 因此只服务类型检查与测试。 */
+  readonly hasBuildTsconfig?: boolean;
 }
 
 export interface PushUpdate {

@@ -202,6 +202,26 @@ export function isRuntimeAssetFile(file, workspace) {
   return RUNTIME_ASSET_DIRECTORIES.some((directory) => relative.startsWith(directory));
 }
 
+const TEST_RUNNER_CONFIG =
+  /^(?:vitest(?:\.[\w-]+)*\.(?:config|workspace)\.[cm]?[jt]s|eslint\.config\.[cm]?[jt]s|\.eslintrc(?:\.[\w]+)?)$/u;
+
+/**
+ * 开发期配置文件：只影响本包自己的用例或检查，不进入产物，也不进入任何下游包的加载链。
+ *
+ * 保守范围：测试运行器配置（`vitest*.config.*` / `vitest.*.workspace.*`）、包内 eslint 配置，
+ * 以及 `tsconfig.json`——**仅当包内另有 `tsconfig.build.json` 承担构建时**。构建直接用
+ * `tsconfig.json` 的包，它决定产物，仍按生产改动。`tsconfig.build.json`、`vite.*.config.*`
+ * （surface 产物）、`package.json` 一律不在此列。下游包的用例经 `@/` 与跨包别名读源码而非
+ * `dist`，所以 `tsconfig.json` 的编译选项变化不会改变它们的行为。
+ */
+export function isDevelopmentConfigFile(file, workspace) {
+  const relative = normalized(file).slice(workspace.directory.length + 1);
+  if (relative === 'tsconfig.json') {
+    return workspace.hasBuildTsconfig === true;
+  }
+  return TEST_RUNNER_CONFIG.test(relative);
+}
+
 /**
  * 纯说明文档：不触发任何用例。
  * 判据是「谁都不读它」——资产目录里的正文有用例守着，测试目录里的 Markdown 是夹具，

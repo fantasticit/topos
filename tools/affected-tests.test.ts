@@ -204,6 +204,39 @@ const workspaces: WorkspacePackage[] = [
   },
 ];
 
+describe('开发期配置文件的测试范围', () => {
+  const withBuildConfig = (hasBuildTsconfig: boolean): WorkspacePackage[] =>
+    workspaces.map((workspace) =>
+      workspace.name === '@topos/plugin-work' ? { ...workspace, hasBuildTsconfig } : workspace,
+    );
+
+  test('vitest 配置只触发本包，不扩散到反向依赖', () => {
+    expect(
+      affectedWorkspaceNames(['packages/topos-plugin-work/vitest.config.ts'], workspaces),
+    ).toEqual(['@topos/plugin-work']);
+  });
+
+  test('另有 tsconfig.build.json 时 tsconfig.json 只触发本包', () => {
+    expect(
+      affectedWorkspaceNames(['packages/topos-plugin-work/tsconfig.json'], withBuildConfig(true)),
+    ).toEqual(['@topos/plugin-work']);
+  });
+
+  test('构建直接用 tsconfig.json 的包，改它仍然扩散', () => {
+    expect(
+      affectedWorkspaceNames(['packages/topos-plugin-work/tsconfig.json'], withBuildConfig(false)),
+    ).toEqual(['@topos/host', '@topos/plugin-work']);
+  });
+
+  test('tsconfig.build.json 与 surface 构建配置仍然扩散', () => {
+    for (const file of ['tsconfig.build.json', 'vite.surface.config.ts']) {
+      expect(
+        affectedWorkspaceNames([`packages/topos-plugin-work/${file}`], withBuildConfig(true)),
+      ).toEqual(['@topos/host', '@topos/plugin-work']);
+    }
+  });
+});
+
 describe('推送涉及的测试范围', () => {
   test('产线改动包含所属包及其运行时反向依赖', () => {
     expect(affectedWorkspaceNames(['packages/topos-plugin-work/src/tree.ts'], workspaces)).toEqual([
