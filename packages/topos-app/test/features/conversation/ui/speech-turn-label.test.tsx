@@ -58,7 +58,7 @@ function said(
       speech: {
         messageId: `${runId}:answer`,
         text,
-        speaker: { name, product: 'claude', ...speaker },
+        speaker: { name, product: 'agent-a', ...speaker },
       },
     },
   });

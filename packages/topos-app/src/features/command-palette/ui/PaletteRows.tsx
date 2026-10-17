@@ -174,7 +174,7 @@ function marked(title: string, needle: string) {
  * 标题里的引用画成芯片，**与转录、输入区、归档列表同一枚**（`MentionChip`）。
  *
  * 不自己认一遍 `@kind{...}`：切分走 `segmentsOf`，全仓这套文法只有一份。直接摆原文的
- * 下场是用户在搜索结果里读到 `@agent{claude|Claude Code}`——内部记法当名词抛给用户，
+ * 下场是用户在搜索结果里读到 `@agent{agent-a|示例助手}`——内部记法当名词抛给用户，
  * `rules/user-facing-copy.md` 禁令一。
  *
  * **高亮只落在文本那几段上。** 命中在芯片名字里时不标：那一段是一个整体的胶囊，往里塞

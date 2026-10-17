@@ -97,7 +97,7 @@ const FALLBACK = displayRows([
         {
           kind: 'text',
           format: 'callout',
-          text: 'Codex 在第 9 步退出，退出码 1：error: unable to read ~/.codex/auth.json',
+          text: '该助手在第 9 步退出，退出码 1：error: unable to read ~/.agent/auth.json',
         },
       ],
     },
