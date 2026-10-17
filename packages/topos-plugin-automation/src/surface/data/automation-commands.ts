@@ -220,6 +220,8 @@ function asTaskRow(row: unknown): AutomationTaskView | undefined {
     approvedMode: APPROVED_MODES.includes(task.approvedMode as AutomationApprovedMode)
       ? (task.approvedMode as AutomationApprovedMode)
       : 'read-only',
+    // 只认 `true`：缺这一格或认不出时都是关，与解析层同一个极性。
+    networkRead: task.networkRead === true,
     ...(workspaceId === '' ? {} : { workspaceId }),
     ...(missedRuns === undefined ? {} : { missedRuns }),
   };
@@ -453,6 +455,8 @@ export function asAutomationTaskFields(value: unknown): AutomationTaskFields | n
     ...(workspaceId === '' ? {} : { workspaceId }),
     prompt: stringOf(raw.prompt),
     approvedMode: mode,
+    // 缺这一格即关，与解析层 `readNetworkRead` 同一个极性。
+    networkRead: raw.networkRead === true,
     timeZone: stringOf(raw.timeZone),
     graceSeconds: raw.graceSeconds,
     effectiveRange: asEffectiveRange(raw.effectiveRange),

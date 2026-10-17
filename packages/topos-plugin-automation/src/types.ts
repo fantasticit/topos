@@ -291,6 +291,13 @@ export interface AutomationTask extends ScheduledTask {
   readonly summon?: SummonRef | undefined;
   readonly approvedMode: AutomationApprovedMode;
   /**
+   * 「允许读取网页」：无人值守的运行里，工具自报只读的网络取用能否按标准审批模式放行。
+   * **缺省 `false`**，解析后总有值。只能由用户在编辑页开启（或手改自己的任务文件）；
+   * 模型的工具改不了它，模型改写指令 / 工作区 / 召唤对象 / 模型档案 / 执行权限档位时自动关闭
+   * （`topos-automation-network-read` design §2、§6.3）。
+   */
+  readonly networkRead: boolean;
+  /**
    * IANA 时区名（如 `Asia/Shanghai`）。**必填且必须落盘**（理由见文件头）。
    *
    * 它是任务的字段而不是 `evaluate()` 的入参：一个人可以有跑在两个时区上的两条任务

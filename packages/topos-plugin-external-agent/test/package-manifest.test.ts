@@ -32,6 +32,7 @@ describe('外部 Agent 插件清单', () => {
       'external-agent.monitor',
       'external-agent.check',
       'external-agent.mentions.list',
+      'external-agent.readiness',
     ]);
   });
 

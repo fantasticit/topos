@@ -17,7 +17,7 @@ import { AppDrawer, AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 
 import { AUTOMATION_APPROVED_MODE_FIELD, type AutomationDraft } from '../model/automation-draft.js';
 import {
-  approvedModeLabelOf,
+  executionScopeLabelOf,
   emptyAutomation,
   nextRunTextOf,
   runStatusLabelOf,
@@ -714,7 +714,7 @@ function AutomationTaskCard(props: {
         )}
         <AutomationFact
           label={AUTOMATION_APPROVED_MODE_FIELD}
-          value={approvedModeLabelOf(task.approvedMode)}
+          value={executionScopeLabelOf(task.approvedMode, task.networkRead)}
         />
         <AutomationFact
           label="最近运行"
@@ -827,7 +827,7 @@ function AutomationTaskDrawer(props: {
             />
             <AutomationFact
               label={AUTOMATION_APPROVED_MODE_FIELD}
-              value={approvedModeLabelOf(props.task.approvedMode)}
+              value={executionScopeLabelOf(props.task.approvedMode, props.task.networkRead)}
             />
           </dl>
           <div className={styles.drawerActions}>

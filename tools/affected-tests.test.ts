@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
+import { configDependenciesOf, workspacesReferencing } from './affected-config-references.mjs';
 import {
   lockfileWorkspaceFiles,
   affectedWorkspaceNames,
@@ -20,6 +21,8 @@ import {
   duplicatedCoverageFiles,
   duplicatedTargetKeys,
   loadWorkspacePackages,
+  onlyPathsChanged,
+  withTsconfigPathsOnly,
   longCoverageScopeProblem,
   onlyPortableManifestScriptsChanged,
   nativeWindowsTestPlansForChanges,
@@ -203,6 +206,278 @@ const workspaces: WorkspacePackage[] = [
     scripts: ['test'],
   },
 ];
+
+describe('配置引用的识别', () => {
+  test('import from、副作用 import、动态 import 与 require 都算引用', () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'topos-config-refs-')));
+    mkdirSync(path.join(root, 'packages/a'), { recursive: true });
+    mkdirSync(path.join(root, 'packages/b'), { recursive: true });
+    for (const name of ['one', 'two', 'three', 'four']) {
+      writeFileSync(path.join(root, `packages/b/vitest.${name}.config.ts`), '');
+    }
+    writeFileSync(
+      path.join(root, 'packages/a/vitest.config.ts'),
+      [
+        "import one from '../b/vitest.one.config.js';",
+        "import '../b/vitest.two.config';",
+        "const three = await import('../b/vitest.three.config.ts');",
+        "const four = require('../b/vitest.four.config');",
+      ].join('\n'),
+    );
+    expect(configDependenciesOf(root, 'packages/a')).toEqual([
+      'packages/b/vitest.four.config.ts',
+      'packages/b/vitest.one.config.ts',
+      'packages/b/vitest.three.config.ts',
+      'packages/b/vitest.two.config.ts',
+    ]);
+  });
+});
+
+describe('被其它包配置引用的配置文件', () => {
+  const shared = workspaces.map((workspace) =>
+    workspace.name === '@topos/app'
+      ? { ...workspace, configDependencies: ['packages/topos-host/vitest.config.ts'] }
+      : workspace,
+  );
+
+  test('被引用的 vitest 配置一改，引用方本包进入计划，其余反向依赖仍不进', () => {
+    expect(affectedWorkspaceNames(['packages/topos-host/vitest.config.ts'], shared)).toEqual([
+      '@topos/app',
+      '@topos/host',
+    ]);
+  });
+
+  test('引用是传递的，三级链与环都能收敛', () => {
+    const chain = [
+      { name: 'a', directory: 'packages/a', configDependencies: ['packages/b/tsconfig.json'] },
+      { name: 'b', directory: 'packages/b', configDependencies: ['packages/c/tsconfig.json'] },
+      { name: 'c', directory: 'packages/c', configDependencies: ['packages/a/tsconfig.json'] },
+      { name: 'd', directory: 'packages/d', configDependencies: [] },
+    ].map((workspace) => ({
+      ...workspace,
+      runtimeDependencies: [],
+      testDependencies: [],
+      scripts: [],
+    }));
+    expect(affectedWorkspaceNames(['packages/c/tsconfig.json'], chain)).toEqual(['a', 'b', 'c']);
+    expect(workspacesReferencing(['packages/d/tsconfig.json'], chain)).toEqual([]);
+  });
+
+  test('没有引用方时 vitest 配置只触发本包', () => {
+    expect(affectedWorkspaceNames(['packages/topos-host/vitest.config.ts'], workspaces)).toEqual([
+      '@topos/host',
+    ]);
+  });
+
+  test('真实仓库里 acceptance 引用 host 的 vitest 配置、ui 继承 app 的 tsconfig', () => {
+    const real = loadWorkspacePackages(repoRoot);
+    expect(affectedWorkspaceNames(['packages/topos-host/vitest.config.ts'], real)).toContain(
+      '@topos/plugin-acceptance',
+    );
+    expect(affectedWorkspaceNames(['packages/topos-app/tsconfig.json'], real)).toContain(
+      '@topos/ui',
+    );
+  });
+});
+
+describe('开发期配置文件的测试范围', () => {
+  test('逐包判定 tsconfig.build.json 是否覆盖了 paths', () => {
+    const byName = new Map(
+      loadWorkspacePackages(repoRoot).map((workspace) => [workspace.name, workspace]),
+    );
+    for (const name of ['@topos/plugin-work', '@topos/host', '@topos/app']) {
+      expect(byName.get(name)?.buildOverridesPaths).toBe(true);
+    }
+    for (const name of [
+      '@topos/cli',
+      '@topos/core',
+      '@topos/doctor',
+      '@topos/ui',
+      '@topos/skills',
+    ]) {
+      expect(byName.get(name)?.buildOverridesPaths).toBe(false);
+    }
+  });
+
+  const withBuildConfig = (
+    buildOverridesPaths: boolean,
+    tsconfigPathsOnly = true,
+  ): WorkspacePackage[] =>
+    workspaces.map((workspace) =>
+      workspace.name === '@topos/plugin-work'
+        ? { ...workspace, buildOverridesPaths, tsconfigPathsOnly }
+        : workspace,
+    );
+  const base =
+    '{ "compilerOptions": { "target": "ES2022", "paths": { "@core": ["a"], "@/*": ["b"] } } }';
+
+  test('vitest 配置只触发本包，不扩散到反向依赖', () => {
+    expect(
+      affectedWorkspaceNames(['packages/topos-plugin-work/vitest.config.ts'], workspaces),
+    ).toEqual(['@topos/plugin-work']);
+  });
+
+  test('tsconfig.json 只改 paths（容许注释与尾逗号）：不扩散判据成立', () => {
+    const after =
+      '// 注释\n{ "compilerOptions": { "target": "ES2022", "paths": { "@/*": ["b"], }, }, }';
+    expect(onlyPathsChanged(base, after)).toBe(true);
+  });
+
+  test('tsconfig.json 改了 target 等非 paths 键：按生产改动', () => {
+    const after = base.replace('ES2022', 'ES2020');
+    expect(onlyPathsChanged(base, after)).toBe(false);
+  });
+
+  test('tsconfig.json 改 paths 的同时还改了别的键：按生产改动', () => {
+    const after = base.replace('ES2022', 'ES2020').replace('"@core": ["a"], ', '');
+    expect(onlyPathsChanged(base, after)).toBe(false);
+  });
+
+  test.each(['include', 'exclude', 'files'])('tsconfig.json 改了 %s：按生产改动', (key) => {
+    const before = `{ "${key}": ["a"], "compilerOptions": { "paths": { "@/*": ["b"] } } }`;
+    const after = before.replace('["a"]', '["a", "c"]');
+    expect(onlyPathsChanged(before, after)).toBe(false);
+    expect(onlyPathsChanged(before, before.replace('"@/*"', '"@x/*"'))).toBe(true);
+  });
+
+  describe('推送流程取 base', () => {
+    const file = 'packages/p/tsconfig.json';
+    const tsconfig = (target: string, alias: string) =>
+      JSON.stringify({ compilerOptions: { target, paths: { [alias]: ['x'] } } });
+    const workspace = {
+      name: 'p',
+      directory: 'packages/p',
+      runtimeDependencies: [],
+      testDependencies: [],
+      scripts: [],
+      buildOverridesPaths: true,
+    } satisfies WorkspacePackage;
+
+    function makeRepo(withRemoteMain: boolean) {
+      const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'topos-tsconfig-base-')));
+      runGit(dir, 'init', '-q', '-b', 'main');
+      runGit(dir, 'config', 'user.email', 't@127.0.0.1');
+      runGit(dir, 'config', 'user.name', 't');
+      runGit(dir, 'config', 'commit.gpgsign', 'false');
+      const commit = (content: string) => {
+        mkdirSync(path.join(dir, 'packages/p'), { recursive: true });
+        writeFileSync(path.join(dir, file), content);
+        runGit(dir, 'add', '-A');
+        runGit(dir, 'commit', '-q', '-m', 'c');
+        return runGit(dir, 'rev-parse', 'HEAD');
+      };
+      const mainSha = commit(tsconfig('ES2022', '@a'));
+      if (withRemoteMain) {
+        runGit(dir, 'update-ref', 'refs/remotes/origin/main', mainSha);
+      }
+      return { dir, commit, mainSha };
+    }
+    const zero = '0'.repeat(40);
+    const mark = (dir: string, update: { localSha: string; remoteSha: string }) =>
+      withTsconfigPathsOnly(
+        [file],
+        [workspace],
+        [{ localRef: 'refs/heads/f', remoteRef: 'refs/heads/f', ...update }],
+        dir,
+        'origin',
+      )[0]?.tsconfigPathsOnly;
+
+    test('新分支以远端默认分支的 merge-base 为基线', () => {
+      const { dir, commit } = makeRepo(true);
+      runGit(dir, 'checkout', '-q', '-b', 'f');
+      const head = commit(tsconfig('ES2022', '@b'));
+      expect(mark(dir, { localSha: head, remoteSha: zero })).toBe(true);
+      const changed = commit(tsconfig('ES2020', '@b'));
+      expect(mark(dir, { localSha: changed, remoteSha: zero })).toBe(false);
+    });
+
+    test('一次推多个提交时比较整段 base 到 head', () => {
+      const { dir, commit, mainSha } = makeRepo(true);
+      runGit(dir, 'checkout', '-q', '-b', 'f');
+      commit(tsconfig('ES2022', '@b'));
+      const second = commit(tsconfig('ES2022', '@c'));
+      expect(mark(dir, { localSha: second, remoteSha: mainSha })).toBe(true);
+      const third = commit(tsconfig('ES2020', '@c'));
+      expect(mark(dir, { localSha: third, remoteSha: mainSha })).toBe(false);
+    });
+
+    test('推送里改了 include 时，经取 base 判成生产改动并扩散到反向依赖', () => {
+      const { dir, commit, mainSha } = makeRepo(true);
+      runGit(dir, 'checkout', '-q', '-b', 'f');
+      const head = commit(
+        JSON.stringify({
+          include: ['src', 'extra'],
+          compilerOptions: { target: 'ES2022', paths: { '@a': ['x'] } },
+        }),
+      );
+      const dependent = {
+        ...workspace,
+        name: 'q',
+        directory: 'packages/q',
+        runtimeDependencies: ['p'],
+        buildOverridesPaths: false,
+      };
+      const marked = withTsconfigPathsOnly(
+        [file],
+        [workspace, dependent],
+        [
+          {
+            localRef: 'refs/heads/f',
+            remoteRef: 'refs/heads/f',
+            localSha: head,
+            remoteSha: mainSha,
+          },
+        ],
+        dir,
+        'origin',
+      );
+      expect(marked[0]?.tsconfigPathsOnly).toBe(false);
+      expect(affectedWorkspaceNames([file], marked)).toEqual(['p', 'q']);
+    });
+
+    test('找不到 base 时保守按生产改动处理', () => {
+      const { dir, commit } = makeRepo(false);
+      runGit(dir, 'checkout', '-q', '-b', 'f');
+      const head = commit(tsconfig('ES2022', '@b'));
+      expect(mark(dir, { localSha: head, remoteSha: zero })).toBe(false);
+    });
+  });
+
+  test('tsconfig.json 解析失败或整文件新增删除：按生产改动', () => {
+    expect(onlyPathsChanged(base, '{ "compilerOptions": ')).toBe(false);
+    expect(onlyPathsChanged(null, base)).toBe(false);
+    expect(onlyPathsChanged(base, null)).toBe(false);
+  });
+
+  test('未判定为仅改 paths 时，有 build 配置的包改 tsconfig.json 仍扩散', () => {
+    expect(
+      affectedWorkspaceNames(
+        ['packages/topos-plugin-work/tsconfig.json'],
+        withBuildConfig(true, false),
+      ),
+    ).toEqual(['@topos/host', '@topos/plugin-work']);
+  });
+
+  test('另有 tsconfig.build.json 且仅改 paths 时 tsconfig.json 只触发本包', () => {
+    expect(
+      affectedWorkspaceNames(['packages/topos-plugin-work/tsconfig.json'], withBuildConfig(true)),
+    ).toEqual(['@topos/plugin-work']);
+  });
+
+  test('构建直接用 tsconfig.json 的包，改它仍然扩散', () => {
+    expect(
+      affectedWorkspaceNames(['packages/topos-plugin-work/tsconfig.json'], withBuildConfig(false)),
+    ).toEqual(['@topos/host', '@topos/plugin-work']);
+  });
+
+  test('tsconfig.build.json 与 surface 构建配置仍然扩散', () => {
+    for (const file of ['tsconfig.build.json', 'vite.surface.config.ts']) {
+      expect(
+        affectedWorkspaceNames([`packages/topos-plugin-work/${file}`], withBuildConfig(true)),
+      ).toEqual(['@topos/host', '@topos/plugin-work']);
+    }
+  });
+});
 
 describe('推送涉及的测试范围', () => {
   test('产线改动包含所属包及其运行时反向依赖', () => {

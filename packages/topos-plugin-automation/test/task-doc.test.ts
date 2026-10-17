@@ -531,3 +531,23 @@ describe('间隔触发：手工写的文档没有相位锚点', () => {
     );
   });
 });
+
+describe('「允许读取网页」（networkRead）', () => {
+  it('旧文档缺这一格：视为关', () => {
+    expect(parse(MINIMAL).networkRead).toBe(false);
+  });
+
+  it.each(['true', 1, null, 'yes'])('不是布尔值（%j）：判为坏文档', (value) => {
+    expect(codeOf(() => parse({ ...MINIMAL, networkRead: value }))).toBe('AUTOMATION_TASK_INVALID');
+  });
+
+  it('开启时写出并读得回来；关闭时不写这一格（旧文件重新保存不多出一行）', () => {
+    const on = parse({ ...MINIMAL, networkRead: true });
+    const off = parse({ ...MINIMAL, networkRead: false });
+    const onDoc = JSON.parse(documentOf(on)) as Record<string, unknown>;
+    const offDoc = JSON.parse(documentOf(off)) as Record<string, unknown>;
+
+    expect(parseTask(KEY, 'daily-report', documentOf(on), FALLBACK_TZ).networkRead).toBe(true);
+    expect([onDoc.networkRead, 'networkRead' in offDoc]).toEqual([true, false]);
+  });
+});

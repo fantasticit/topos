@@ -55,6 +55,7 @@ const FIELDS: AutomationTaskFields = {
   workspaceId: 'ws-1',
   prompt: '汇总昨天的进展。',
   approvedMode: 'workspace-write',
+  networkRead: false,
   timeZone: 'Asia/Shanghai',
   graceSeconds: 300,
   effectiveRange: { fromDate: '2026-03-01', untilDate: null },

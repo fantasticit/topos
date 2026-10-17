@@ -340,6 +340,14 @@ interface PreparedAuthorization {
   readonly policy: PreparedApprovalPolicy | undefined;
 }
 
+/**
+ * 预批准里**唯一由闸门交给策略的一格**：无人值守时接不接受工具自报的只读网络取用。
+ * 越界类别那条仍只在 `loop/pipeline.ts` 处置（openspec「按任务放开只读网络取用」design §1.5）。
+ */
+function unattendedNetworkReadOf(runtime: AuthorizationRuntime): boolean {
+  return runtime.options.preapproval?.networkAccess === 'read';
+}
+
 export async function authorizeApproval(
   runtime: AuthorizationRuntime,
   subject: ApprovalSubject,
@@ -363,6 +371,7 @@ export async function authorizeApproval(
           violation,
           context.approvalId,
           runtime.options.permission !== undefined,
+          unattendedNetworkReadOf(runtime),
         );
   const prepared = { subject: frozenSubject, context, violation, policy };
   if (policy?.action === 'prompt' && runtime.serializePrompt !== undefined) {
@@ -389,6 +398,7 @@ async function refreshAuthorization(
     violation,
     prepared.context.approvalId,
     runtime.options.permission !== undefined,
+    unattendedNetworkReadOf(runtime),
   );
   return { ...prepared, violation, policy };
 }

@@ -121,6 +121,7 @@ function taskOf(overrides: Partial<AutomationTask> = {}): AutomationTask {
     workspaceId: 'default',
     prompt: '汇总昨天的进展，写成一段话。',
     approvedMode: 'read-only',
+    networkRead: false,
     timeZone: 'UTC',
     graceSeconds: 300,
     effectiveRange: { fromDate: null, untilDate: null },

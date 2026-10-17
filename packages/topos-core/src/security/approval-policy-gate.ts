@@ -352,6 +352,7 @@ export async function prepareApprovalPolicy(
   violation: BoundaryViolation | undefined,
   approvalId: string,
   hasPermissionChannel: boolean,
+  unattendedNetworkRead = false,
 ): Promise<PreparedApprovalPolicy> {
   const loaded = await runtime.load();
   const target = matcherOf(subject, violation);
@@ -381,6 +382,7 @@ export async function prepareApprovalPolicy(
       ? loaded.rules.filter((rule) => rule.effect === 'deny')
       : loaded.rules,
     unattended: loaded.unattended ?? !hasPermissionChannel,
+    unattendedNetworkRead,
     hardBlocked: violation === undefined ? false : isKernelEnforced(violation),
     taskPreapproved:
       loaded.taskPreapproved ?? runtime.isTaskPreapproved?.(effectiveViolation) ?? false,

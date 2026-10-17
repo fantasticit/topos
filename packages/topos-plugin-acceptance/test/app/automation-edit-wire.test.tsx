@@ -53,6 +53,12 @@ const STORED = {
   trigger: { kind: 'calendar', cadence: { unit: 'daily' }, at: { hour: 9, minute: 0 } },
 };
 
+/**
+ * 盘上那份是**旧文档**（没有 `networkRead`，即「允许读取网页」为关）。界面交出去的载荷总是
+ * 显式带着这一格，取值相同：真宿主的 `documentOf` 在它为关时不写出这一格，盘上仍是原样。
+ */
+const RESAVED = { ...STORED, networkRead: false };
+
 const HALF_HOUR_MS = 30 * 60 * 1000;
 
 /** 间隔触发那一档。**它的相位锚点不走"一字不差"那条判据**，理由见下面那条用例。 */
@@ -159,6 +165,7 @@ describe('从空态建出一条，列表上真的多出一条', () => {
       enabled: true,
       prompt: '汇总昨天的进展。',
       approvedMode: 'read-only',
+      networkRead: false,
       // **时区取的是宿主那个缺省的同一个读数**，界面不另猜一个。
       timeZone: localTimeZone(),
       graceSeconds: 300,
@@ -260,7 +267,7 @@ describe('编辑已有的一条：草稿必须来自 automation.read', () => {
     await waitFor(() => {
       expect(savedDocs(host).length).toBe(1);
     });
-    expect(savedDocs(host)[0]).toEqual(STORED);
+    expect(savedDocs(host)[0]).toEqual(RESAVED);
   });
 
   /**
@@ -300,7 +307,11 @@ describe('编辑已有的一条：草稿必须来自 automation.read', () => {
       0,
     ]);
     // 其余各格仍然要一字不差——网格那条豁免只管锚点。
-    expect({ ...savedDocs(host)[0], trigger: null }).toEqual({ ...EVERY_HALF_HOUR, trigger: null });
+    expect({ ...savedDocs(host)[0], trigger: null }).toEqual({
+      ...EVERY_HALF_HOUR,
+      networkRead: false,
+      trigger: null,
+    });
   });
 
   it('打开一条走的是 automation.read，不是把列表那一份将就着用', async () => {
@@ -346,7 +357,7 @@ describe('列表上那个开关：read → 改一格 → save，一格都不许�
     await waitFor(() => {
       expect(tasks.get('daily-report')?.enabled).toBe(false);
     });
-    expect(tasks.get('daily-report')).toEqual({ ...STORED, enabled: false });
+    expect(tasks.get('daily-report')).toEqual({ ...RESAVED, enabled: false });
   });
 
   /** 停用完列表要跟着重取，否则屏幕上那一条还写着"已启用"，而盘上已经不是了。 */
