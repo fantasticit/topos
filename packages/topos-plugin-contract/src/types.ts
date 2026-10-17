@@ -424,7 +424,7 @@ export function negotiatePluginProtocol(
 
 /**
  * 平台自有一级入口在侧栏 `order` 数轴上占的位置（「插件」入口夹在 0 与 100 之间）。
- * 清单声明 `navPlacement: 'primary'` 时 `order` 不得取这里的值；`@topos/app` 的
+ * 清单声明 `navPlacement: 'primary'` 时 `order` 不得取这里的值；桌面界面的
  * `PRIMARY_NAV_ORDER` 引用同一常量，两侧不会各记一份。
  */
 export const PLATFORM_CATALOG_NAV_ORDER = 50;

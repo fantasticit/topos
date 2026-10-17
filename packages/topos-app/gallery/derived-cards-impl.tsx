@@ -69,8 +69,8 @@ function historyRows(target: boolean): readonly GuiRow[] {
   );
 }
 
-const DISPATCH = { title: '派出 Agent', icon: 'users-round', tone: 'violet' };
-const AWAIT = { title: '等待 Agent', icon: 'hourglass', tone: 'violet' };
+const DISPATCH = { title: '示例工具甲', icon: 'users-round', tone: 'violet' };
+const AWAIT = { title: '示例工具乙', icon: 'hourglass', tone: 'violet' };
 
 const CALLS = [
   {

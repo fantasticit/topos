@@ -38,7 +38,7 @@ const TITLES: Readonly<Record<string, string>> = {
   [STALLED]: '数据同步',
   [TASKS]: '任务清单',
   [AGENTS]: '代理执行',
-  [IMAGES]: '图像生成',
+  [IMAGES]: '图像',
 };
 
 const LONG =

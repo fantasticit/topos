@@ -33,7 +33,7 @@ document.body.style.margin = '0';
 document.body.style.background = 'hsl(var(--background))';
 
 const OWNER = '@fixture/roster';
-const CARD_TITLE = '成员卡片';
+const CARD_TITLE = '示例卡片';
 
 const LEAD: readonly GuiRow[] = [
   row('text', {

@@ -33,8 +33,8 @@ const [loadName = 'synthetic_load', startName = 'synthetic_start'] = (query.get(
   .filter(Boolean);
 const icon = query.get('icon') ?? 'puzzle';
 const TOOLS = [
-  { callId: 'load', name: loadName, title: '装载流程', kind: 'read', streamed: true },
-  { callId: 'start', name: startName, title: '启动流程', kind: 'write', streamed: false },
+  { callId: 'load', name: loadName, title: '示例读取工具', kind: 'read', streamed: true },
+  { callId: 'start', name: startName, title: '示例写入工具', kind: 'write', streamed: false },
 ] as const;
 
 function frame(seq: number, event: Record<string, unknown>): ServerFrame {

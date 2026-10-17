@@ -15,7 +15,6 @@ export default defineConfig({
      */
     alias: {
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
-      '@topos/core/skills': path.resolve(__dirname, '../topos-core/src/node/skill-install-tool.ts'),
       '@topos/core/deploy': path.resolve(__dirname, '../topos-core/src/node/deploy.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
