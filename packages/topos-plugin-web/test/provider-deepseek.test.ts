@@ -203,4 +203,43 @@ describe('请求', () => {
     ).toBe('WEB_PROVIDER_CREDENTIAL_MISSING');
     expect(server.requests.map((one) => one.url)).toEqual(['/moved', '/denied']);
   });
+
+  it('失败类别（结果卡用）：401/403 凭据被拒、其他状态错误、非 JSON 与无结果块都是回包无法识别', async () => {
+    const server = await startServer((request, response) => {
+      const answers: Record<string, [number, string]> = {
+        '/denied': [403, '{}'],
+        '/broken': [502, '{}'],
+        '/html': [200, '<html></html>'],
+        '/empty': [200, '{"content":[]}'],
+      };
+      const [status, body] = answers[request.url ?? ''] ?? [404, ''];
+      response.writeHead(status);
+      response.end(body);
+    });
+    servers.push(server);
+    const reasonAt = (path: string) =>
+      createDeepSeekSearchProvider({
+        endpoint: `http://127.0.0.1:${String(server.port)}${path}`,
+        apiKey: 'sk',
+        model: 'm',
+        fetchImpl: fetch,
+      })
+        .search({ query: 'q', maxResults: 8 }, new AbortController().signal)
+        .then(
+          () => 'ok',
+          (error: unknown) => (error instanceof WebError ? error.reason : 'raw-error'),
+        );
+
+    expect([
+      await reasonAt('/denied'),
+      await reasonAt('/broken'),
+      await reasonAt('/html'),
+      await reasonAt('/empty'),
+    ]).toEqual([
+      'credential-rejected',
+      'service-error',
+      'unrecognized-response',
+      'unrecognized-response',
+    ]);
+  });
 });

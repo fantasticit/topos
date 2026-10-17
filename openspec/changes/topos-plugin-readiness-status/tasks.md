@@ -26,6 +26,8 @@
       模型槽已说）。判据与装不装 `web_search` 共用 `searchServiceOf`。只读配置、不发请求。用例
       `topos-plugin-web/test/readiness.test.ts` 7 条，验收 `test/host/web-readiness-wire.test.ts`；变异结果见
       `topos-prompt-hygiene-and-web-access/tasks.md` 5.14
+      → 之后改读配置页「搜索服务」十档枚举（新增「凭据缺失」「端点待确认」两句，下一步改指卡片上的「配置」），
+      见 `topos-web-config-ui/tasks.md` §2
 - [ ] 2.3 `@topos/plugin-external-agent`：缺命令行工具时自报（今天只在插件自己的页面里说）
 
 ## 已知口子

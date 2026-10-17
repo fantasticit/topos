@@ -78,6 +78,21 @@ describe('装哪几件工具', () => {
   });
 });
 
+describe('搜索请求的出站路（裁决 Q2）', () => {
+  it('缺省走与抓取同一套选路：端点解析到内网即拒，不发请求', async () => {
+    const lookup = async () => [{ address: '10.0.0.1', family: 4 as const }];
+    const tools = webToolExtension(bindingAt('https://api.deepseek.com/v1'), { lookup })(
+      contextWith(),
+    );
+    const search = tools.find((tool) => tool.name === 'web_search');
+
+    const result = await search?.execute({ queries: ['天气'] }, {} as ToolContext);
+
+    expect(result?.ok).toBe(false);
+    expect(result?.output.startsWith('WEB_BLOCKED_URL')).toBe(true);
+  });
+});
+
 describe('审计落到本轮会话的日志', () => {
   it('工具调用一次，会话日志追加一条本包的事件', async () => {
     appended.length = 0;

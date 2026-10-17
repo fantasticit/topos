@@ -14,6 +14,7 @@
  */
 import type { AuditSink } from './events.js';
 import { searchRequestAuditEvent } from './events.js';
+import type { SearchHttp } from './routed-http.js';
 import { WebError, type WebSearchProvider, type WebSearchResult, type WebSource } from './types.js';
 
 export const DEEPSEEK_PROVIDER_ID = 'deepseek';
@@ -36,6 +37,13 @@ function httpsUrl(url: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * 渠道是不是 DeepSeek（按渠道地址的 origin 判）。端点推导与配置页的状态细分（`search-status.ts`）共用这一处。
+ */
+export function isDeepSeekChannel(channelBaseUrl: string): boolean {
+  return originOf(channelBaseUrl) === DEEPSEEK_ORIGIN;
 }
 
 /** 推不出搜索端点的两种原因：覆盖值不是 https 地址，或渠道不是 DeepSeek 且未显式确认覆盖。 */
@@ -62,9 +70,8 @@ export function deepSeekSearchEndpointOf(
   if (trimmed !== '' && explicit === undefined) {
     return { problem: 'invalid-override' };
   }
-  const origin = originOf(channelBaseUrl);
-  if (origin === DEEPSEEK_ORIGIN) {
-    return { endpoint: explicit ?? `${origin}${MESSAGES_PATH}` };
+  if (isDeepSeekChannel(channelBaseUrl)) {
+    return { endpoint: explicit ?? `${DEEPSEEK_ORIGIN}${MESSAGES_PATH}` };
   }
   return allowNonDeepseekChannel && explicit !== undefined
     ? { endpoint: explicit }
@@ -75,7 +82,7 @@ export interface DeepSeekProviderOptions {
   readonly endpoint: string;
   readonly apiKey: string;
   readonly model: string;
-  readonly fetchImpl: typeof fetch;
+  readonly fetchImpl: SearchHttp;
   readonly audit?: AuditSink | undefined;
   readonly now?: (() => number) | undefined;
 }
@@ -130,6 +137,7 @@ export function parseSearchResponse(body: unknown, maxResults: number): WebSearc
     throw new WebError(
       'WEB_PROVIDER_ERROR',
       '搜索端点的回包里没有搜索结果。换一个说法再搜一次；仍然没有就请用户检查网页搜索的模型指派。',
+      'unrecognized-response',
     );
   }
   const cited = citedTextByUrl(blocks);
@@ -191,7 +199,21 @@ function statusFailure(endpoint: string, status: number): WebError {
     credential
       ? `搜索端点 ${endpoint} 拒绝了凭据（HTTP ${String(status)}）。只有用户能修复：请在「插件 → 网页访问」为网页搜索指派可用的模型档案，或更新该渠道的密钥。`
       : `搜索端点 ${endpoint} 返回 HTTP ${String(status)}。稍后重试；持续失败请告知用户。`,
+    credential ? 'credential-rejected' : 'service-error',
   );
+}
+
+/** 回包不是 JSON 与「没有结果块」同一类：服务回包无法识别。 */
+async function bodyOf(response: { json(): Promise<unknown> }): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    throw new WebError(
+      'WEB_PROVIDER_ERROR',
+      '搜索端点的回包不是 JSON。请用户检查网页搜索的搜索端点设置。',
+      'unrecognized-response',
+    );
+  }
 }
 
 /** 造 DeepSeek 搜索服务商。 */
@@ -236,7 +258,7 @@ export function createDeepSeekSearchProvider(options: DeepSeekProviderOptions): 
       }
       let parsed: WebSearchResult;
       try {
-        parsed = parseSearchResponse(await response.json(), maxResults);
+        parsed = parseSearchResponse(await bodyOf(response), maxResults);
       } catch (error) {
         await audit(0);
         throw error;

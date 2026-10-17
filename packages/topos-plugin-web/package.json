@@ -21,7 +21,7 @@
         {
           "key": "topos.web.search",
           "title": "网页搜索",
-          "hint": "搜索请求使用该模型档案所在渠道的密钥，发往该渠道的搜索端点并按其计费。当前支持 DeepSeek 渠道。",
+          "hint": "选择用于网页搜索的模型档案。",
           "requirements": {
             "anyOf": [
               {
@@ -69,12 +69,27 @@
       ],
       "prompts": [],
       "controls": [
-        "web.readiness"
+        "web.readiness",
+        "web.settings.read",
+        "web.settings.save",
+        "web.settings.reset-provider"
       ],
       "readiness": {
         "status": "web.readiness"
       },
-      "surfaces": [],
+      "surfaces": [
+        {
+          "id": "web-settings",
+          "title": "网页访问",
+          "icon": "link",
+          "slot": "settings",
+          "settingsPlacement": "plugin",
+          "layout": "page",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime"
+        }
+      ],
       "appActions": [],
       "events": [
         {
@@ -87,7 +102,11 @@
           "id": "plugin.p_QHRvcG9zL3BsdWdpbi13ZWI.search-request"
         }
       ],
-      "interceptors": [],
+      "interceptors": [
+        {
+          "id": "web-search-card"
+        }
+      ],
       "runs": [
         {
           "id": "web-runtime"
@@ -117,12 +136,12 @@
   },
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "dependencies": {
@@ -135,14 +154,27 @@
     "undici": "7.29.1"
   },
   "devDependencies": {
+    "@phosphor-icons/react": "^2.1.10",
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1",
+    "@topos/plugin-contract": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/ui": "workspace:*",
     "@types/node": "^22.7.4",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "@types/turndown": "^5.0.6",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",
     "@vitest/coverage-v8": "^2.1.2",
+    "antd": "^6.6.0",
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
+    "jsdom": "^26.0.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
     "vitest": "^2.1.2"
   },
   "topos": {

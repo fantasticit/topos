@@ -271,3 +271,14 @@ async function resolveHost(
     );
   }
 }
+
+/** 经代理且已校验出地址时，请求打到那个 IP，Host 头保留原主机名（SNI 由 dispatcher 管）。 */
+export function wireTarget(url: URL, route: Route): { readonly url: URL; readonly host?: string } {
+  const pinned = route.connectTo;
+  if (pinned === undefined) {
+    return { url };
+  }
+  const target = new URL(url);
+  target.hostname = pinned.family === 6 ? `[${pinned.address}]` : pinned.address;
+  return { url: target, host: url.host };
+}

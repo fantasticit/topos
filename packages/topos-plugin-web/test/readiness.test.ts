@@ -11,7 +11,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   WEB_READINESS_METHOD,
+  WEB_SEARCH_CONFIRM_REQUIRED,
+  WEB_SEARCH_CREDENTIAL_MISSING,
   WEB_SEARCH_INVALID_ENDPOINT,
+  WEB_SEARCH_INVALID_ENDPOINT_OTHER,
   WEB_SEARCH_UNKNOWN_PROVIDER,
   WEB_SEARCH_UNSUPPORTED_CHANNEL,
   webReadinessControl,
@@ -35,6 +38,8 @@ interface Setup {
   /** 网页搜索槽绑哪个渠道的档案；不给即不绑。 */
   readonly channelBaseUrl?: string;
   readonly search?: Readonly<Record<string, unknown>>;
+  /** 无鉴权渠道（密钥为空）。 */
+  readonly noAuth?: boolean;
 }
 
 async function configure(setup: Setup): Promise<void> {
@@ -43,7 +48,7 @@ async function configure(setup: Setup): Promise<void> {
     displayName: '渠道',
     protocol: 'openai-compatible',
     baseUrl: setup.channelBaseUrl ?? 'https://api.deepseek.com/v1',
-    auth: 'bearer',
+    auth: setup.noAuth === true ? 'none' : 'bearer',
   };
   const profile = {
     id: 'p1',
@@ -65,7 +70,7 @@ async function configure(setup: Setup): Promise<void> {
         bindings: setup.channelBaseUrl === undefined ? {} : { [WEB_SEARCH_MODEL_SLOT.key]: 'p1' },
         channels: [channel],
         profiles: [profile],
-        channelSecrets: { c1: 'sk-fixture' },
+        channelSecrets: setup.noAuth === true ? {} : { c1: 'sk-fixture' },
       },
       workspaces: [],
       extensions: setup.search === undefined ? {} : { 'topos.web': { search: setup.search } },
@@ -120,6 +125,26 @@ describe('网页访问就绪自报', () => {
       search: { provider: 'nope' },
     });
     expect(await readiness()).toEqual({ ready: false, needsConfig: WEB_SEARCH_UNKNOWN_PROVIDER });
+  });
+
+  it('配置页细分出的三档也上卡片：待确认、其他渠道端点无效、渠道无密钥', async () => {
+    await configure({
+      channelBaseUrl: 'https://llm.test/v1',
+      search: { baseUrl: 'https://search.test/messages' },
+    });
+    expect(await readiness()).toEqual({ ready: false, needsConfig: WEB_SEARCH_CONFIRM_REQUIRED });
+
+    await configure({
+      channelBaseUrl: 'https://llm.test/v1',
+      search: { baseUrl: 'http://search.test/messages' },
+    });
+    expect(await readiness()).toEqual({
+      ready: false,
+      needsConfig: WEB_SEARCH_INVALID_ENDPOINT_OTHER,
+    });
+
+    await configure({ channelBaseUrl: 'https://api.deepseek.com/v1', noAuth: true });
+    expect(await readiness()).toEqual({ ready: false, needsConfig: WEB_SEARCH_CREDENTIAL_MISSING });
   });
 
   it('拿不到配置存储 → 抛出（平台按「不知道」处理）', async () => {
