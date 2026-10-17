@@ -793,6 +793,9 @@ importers:
       '@topos/plugin-artifact':
         specifier: workspace:*
         version: link:../topos-plugin-artifact
+      '@topos/plugin-assistant-channels':
+        specifier: workspace:*
+        version: link:../topos-plugin-assistant-channels
       '@topos/plugin-automation':
         specifier: workspace:*
         version: link:../topos-plugin-automation

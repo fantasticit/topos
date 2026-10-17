@@ -13,7 +13,7 @@
  * `error: true`，由界面提示。因为状态文件坏了就让整个技能目录消失，比多给一个技能严重得多。
  * 反过来，写入时不沿用损坏内容：一次新的停用操作整体改写为合法文档。
  */
-import { isSafePathSegment, type DocStore } from '@topos/core';
+import { isSafePathSegment, userDataDocKey, type DocStore } from '@topos/core';
 
 export const SKILL_STATE_VERSION = 1;
 
@@ -35,7 +35,7 @@ function assertUser(userId: string): void {
 
 export function skillStateKey(userId: string): string {
   assertUser(userId);
-  return `users/${userId}/skills/state.json`;
+  return userDataDocKey(userId, 'skills', 'state.json');
 }
 
 function parse(raw: string | null): SkillState {

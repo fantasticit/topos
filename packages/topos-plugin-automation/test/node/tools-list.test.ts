@@ -23,15 +23,12 @@ import type { Tool, ToolContext, ToolResult } from '@topos/core';
 import { createProcessContext, type ProcessContext } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import {
-  automationRunsDirSegments,
-  automationTaskDirSegments,
-  type AutomationRunRecord,
-} from '@/index.js';
+import { type AutomationRunRecord } from '@/index.js';
 import { createAutomationStore, type AutomationStore } from '@/node/store.js';
 import { AUTOMATION_FAILURE_DETAIL_LIMIT, createAutomationTools } from '@/node/tools/index.js';
 import { AUTOMATION_LIST_PAGE_SIZE } from '@/node/tools/schema.js';
 import type { AutomationSchedulerStatus } from '@/node/wiring.js';
+import { automationRunsDirSegments, automationTaskDirSegments } from '@/node/user-data.js';
 
 const USER = 'local';
 const T0 = Date.UTC(2026, 8, 1, 0, 0, 0);

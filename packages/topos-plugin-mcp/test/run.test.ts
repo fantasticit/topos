@@ -8,9 +8,21 @@ import {
   openSessionContext,
   openWorkspaceContext,
 } from '@topos/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { mcpRunContribution } from '@/run.js';
+
+const factorySpy = vi.hoisted(() => ({ roots: [] as string[] }));
+vi.mock('@/managed-client.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/managed-client.js')>();
+  return {
+    ...original,
+    managedMcpClientFactory: (...args: Parameters<typeof original.managedMcpClientFactory>) => {
+      factorySpy.roots.push(args[2]);
+      return original.managedMcpClientFactory(...args);
+    },
+  };
+});
 
 const roots: string[] = [];
 
@@ -52,6 +64,9 @@ describe('MCP 运行附件', () => {
         events: () => undefined,
       });
 
+      expect(factorySpy.roots).toEqual([
+        path.join(processContext.home, 'users', 'local', 'integrations'),
+      ]);
       expect(attached?.config.toolExtensions).toHaveLength(1);
       expect(attached?.config.toolFinalizers).toHaveLength(1);
       expect(attached?.config.boundaryForTools).toBeTypeOf('function');

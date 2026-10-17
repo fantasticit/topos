@@ -246,18 +246,16 @@ describe('量出来的高度真的收进了面板', () => {
 });
 
 /**
- * **纯 CSS 那两条：jsdom 杀不掉，改由读源码钉住。**
+ * **纯 CSS 这一条：jsdom 杀不掉，改由读源码钉住。**
  *
- * 判据不是"洁癖"，两条各自都对应一次真实的坏法：
+ * `.float > :first-child { max-height: inherit }` —— 没有它，锚点上算好的那个像素值
+ * 传不进面板，面板照旧按自带的 420px 画，被滚动容器裁掉一截。伪类不是为了选得准，
+ * 是为了**选得赢**：光写 `.float > *` 与面板自己那条 `max-height` 权重相同，
+ * 谁生效取决于两份样式表注入的先后，而输了不会有任何现象。
  *
- *  1. `.float > :first-child { max-height: inherit }` —— 没有它，锚点上算好的那个像素值
- *     传不进面板，面板照旧按自带的 420px 画，被滚动容器裁掉一截。伪类不是为了选得准，
- *     是为了**选得赢**：光写 `.float > *` 与面板自己那条 `max-height` 权重相同，
- *     谁生效取决于两份样式表注入的先后，而输了不会有任何现象。
- *  2. `.fromBelow` 里那句 `bottom: auto` —— `.panel` 上写着 `bottom: calc(100% + 8px)`，
- *     只加一句 `top` 的话两端同时被约束，面板会被拉伸成从触发器上方一直铺到下方。
+ * 共享菜单面板"向下展开"那一档的 `bottom: auto` 属于共享界面包的样式，判据在它自己的用例里。
  */
-describe('两条 CSS 声明还在', () => {
+describe('CSS 声明还在', () => {
   const cssOf = (file: string): string =>
     readFileSync(
       path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src', file),
@@ -268,18 +266,6 @@ describe('两条 CSS 声明还在', () => {
     expect(cssOf('surface/ui/automation-editor.module.css')).toMatch(
       /\.float\s*>\s*:first-child\s*\{[^}]*max-height:\s*inherit/u,
     );
-  });
-
-  it('向下开的那一档把 bottom 显式还原成 auto', () => {
-    expect(
-      readFileSync(
-        path.resolve(
-          path.dirname(fileURLToPath(import.meta.url)),
-          '../../../../topos-ui/src/shared/ui/composer-menu.module.css',
-        ),
-        'utf8',
-      ),
-    ).toMatch(/\.fromBelow\s*\{[^}]*bottom:\s*auto/u);
   });
 });
 

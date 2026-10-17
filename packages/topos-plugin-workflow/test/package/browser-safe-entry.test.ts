@@ -9,7 +9,6 @@ import * as workflow from '@/index.js';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const entry = path.join(packageRoot, 'src/index.ts');
-const subagentAssigneeEntry = path.join(packageRoot, '../topos-plugin-subagent/src/assignee.ts');
 const entrySource = readFileSync(entry, 'utf8');
 const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as {
   readonly exports?: Readonly<Record<string, unknown>>;
@@ -63,10 +62,7 @@ describe('Workflow 裸入口可由浏览器打包', () => {
       customLogger: logger,
       plugins: [virtualEntry()],
       resolve: {
-        alias: [
-          { find: '@topos/plugin-subagent/assignee', replacement: subagentAssigneeEntry },
-          { find: '@topos/plugin-workflow', replacement: entry },
-        ],
+        alias: [{ find: '@topos/plugin-workflow', replacement: entry }],
       },
       build: {
         rollupOptions: { input: 'virtual:workflow-browser-entry' },

@@ -26,18 +26,21 @@ afterEach(async () => {
 });
 
 async function addServer(id: string, enabled: boolean): Promise<void> {
-  await updateMcpConfig(runtime.docs, (current) =>
-    setMcpServerEnabled(
-      upsertMcpServer(current, {
+  await updateMcpConfig(
+    runtime.docs,
+    (current) =>
+      setMcpServerEnabled(
+        upsertMcpServer(current, {
+          id,
+          name: id,
+          transport: 'stdio',
+          command: 'node',
+          toolApproval: 'ask',
+        }),
         id,
-        name: id,
-        transport: 'stdio',
-        command: 'node',
-        toolApproval: 'ask',
-      }),
-      id,
-      enabled,
-    ),
+        enabled,
+      ),
+    'local',
   );
 }
 

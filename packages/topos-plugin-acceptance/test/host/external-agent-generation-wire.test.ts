@@ -29,7 +29,7 @@ let plugins: OfficialPluginRuntimeFixture;
 beforeAll(async () => {
   // 资料库是外部 Agent 的可选依赖（硬切 C3a）：与发行目录一致地装上，换代后才回到 active。
   plugins = await startOfficialPluginRuntimeFixture(
-    // 可选依赖齐全时才是 active（团队插件提供成员运行时槽，缺席即 degraded）。
+    // 团队插件提供成员运行时槽，须一并装上，成员运行时才可用。
     new Set([
       '@topos/plugin-external-agent',
       '@topos/plugin-work',

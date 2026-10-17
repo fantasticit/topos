@@ -20,6 +20,7 @@
     "@topos/app": "workspace:*",
     "@topos/plugin-app-theme": "workspace:*",
     "@topos/plugin-artifact": "workspace:*",
+    "@topos/plugin-assistant-channels": "workspace:*",
     "@topos/plugin-automation": "workspace:*",
     "@topos/plugin-context": "workspace:*",
     "@topos/plugin-document-render": "workspace:*",

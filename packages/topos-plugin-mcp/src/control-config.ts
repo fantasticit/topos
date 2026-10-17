@@ -1,8 +1,7 @@
-import { join } from 'node:path';
-
 import { ControlError, requiredString } from '@topos/core/plugin-control';
 import type { PluginControlContext } from '@topos/plugin-node-api';
 
+import { mcpControlIntegrationRoot, mcpUserIdOf } from './user-scope.js';
 import { importMcpServers } from './import.js';
 import {
   readMcpConfig,
@@ -54,23 +53,31 @@ async function mutateMcpConfigControl(
   }
   if (method === 'mcp.upsert') {
     const draft = mcpServerDraftOf(params.server);
-    const result = await mutate(runtime.docs, (current) => upsertMcpServer(current, draft));
-    await closeManagedSessions(integrationRoot(context), draft.id);
+    const result = await mutate(
+      runtime.docs,
+      (current) => upsertMcpServer(current, draft),
+      mcpUserIdOf(context),
+    );
+    await closeManagedSessions(mcpControlIntegrationRoot(context), draft.id);
     return result;
   }
   if (method === 'mcp.remove') {
     const id = requiredString(params, 'id');
     const before = (await readMcpConfig(runtime.docs)).servers.find((server) => server.id === id);
-    await closeManagedSessions(integrationRoot(context), id);
+    await closeManagedSessions(mcpControlIntegrationRoot(context), id);
     if (before !== undefined) {
-      await mutate(runtime.docs, (current) => setMcpServerEnabled(current, id, false));
+      await mutate(
+        runtime.docs,
+        (current) => setMcpServerEnabled(current, id, false),
+        mcpUserIdOf(context),
+      );
       const provider =
         before.transport === 'stdio'
           ? connectorRegistryOf(context).byCommand(before.command)
           : undefined;
-      await provider?.cleanup?.(integrationRoot(context), before);
+      await provider?.cleanup?.(mcpControlIntegrationRoot(context), before);
     }
-    return mutate(runtime.docs, (current) => removeMcpServer(current, id));
+    return mutate(runtime.docs, (current) => removeMcpServer(current, id), mcpUserIdOf(context));
   }
   if (method === 'mcp.set-enabled') {
     const id = requiredString(params, 'id');
@@ -84,8 +91,12 @@ async function mutateMcpConfigControl(
         { rpcCode: -32602 },
       );
     }
-    const result = await mutate(runtime.docs, (current) => setMcpServerEnabled(current, id, false));
-    await closeManagedSessions(integrationRoot(context), id);
+    const result = await mutate(
+      runtime.docs,
+      (current) => setMcpServerEnabled(current, id, false),
+      mcpUserIdOf(context),
+    );
+    await closeManagedSessions(mcpControlIntegrationRoot(context), id);
     return result;
   }
   return importServers(context, params);
@@ -101,31 +112,34 @@ async function importServers(
   }
   let errors: ReturnType<typeof importMcpServers>['errors'] = [];
   let changed: string[] = [];
-  const config = await updateMcpConfig(runtime.docs, (current) => {
-    const imported = importMcpServers(current, params.document, {
-      replace: params.replace === true,
-    });
-    errors = imported.errors;
-    changed = current.servers
-      .filter(
-        (server) =>
-          stableJson(server) !==
-          stableJson(imported.config.servers.find((next) => next.id === server.id)),
-      )
-      .map((server) => server.id);
-    return imported.config;
-  });
-  await Promise.all(changed.map((id) => closeManagedSessions(integrationRoot(context), id)));
+  const config = await updateMcpConfig(
+    runtime.docs,
+    (current) => {
+      const imported = importMcpServers(current, params.document, {
+        replace: params.replace === true,
+      });
+      errors = imported.errors;
+      changed = current.servers
+        .filter(
+          (server) =>
+            stableJson(server) !==
+            stableJson(imported.config.servers.find((next) => next.id === server.id)),
+        )
+        .map((server) => server.id);
+      return imported.config;
+    },
+    mcpUserIdOf(context),
+  );
+  await Promise.all(
+    changed.map((id) => closeManagedSessions(mcpControlIntegrationRoot(context), id)),
+  );
   return { config: redactMcpConfig(config), errors };
 }
 
 async function mutate(
   docs: NonNullable<PluginControlContext['runtime']>['docs'],
   update: (current: McpConfigDoc) => McpConfigDoc,
+  userId: string,
 ): Promise<unknown> {
-  return redactMcpConfig(await updateMcpConfig(docs, update));
-}
-
-function integrationRoot(context: PluginControlContext): string {
-  return join(context.home, 'users', context.userId ?? 'local', 'integrations');
+  return redactMcpConfig(await updateMcpConfig(docs, update, userId));
 }

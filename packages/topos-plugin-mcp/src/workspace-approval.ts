@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import type { ApprovalMatcher, DocStore } from '@topos/core';
+import { userDocKey, type ApprovalMatcher, type DocStore } from '@topos/core';
 
 import { isMcpServerId } from './server-id.js';
 import { stableJson } from './result.js';
@@ -46,11 +46,12 @@ export async function allowMcpServerInWorkspace(
 export async function invalidateMcpWorkspaceApprovals(
   docs: DocStore,
   serverIds: ReadonlySet<string>,
+  userId: string,
 ): Promise<void> {
   if (serverIds.size === 0) {
     return;
   }
-  const keys = (await docs.list('users')).filter((key) =>
+  const keys = (await docs.list(userDocKey(userId))).filter((key) =>
     key.endsWith(`/${WORKSPACE_APPROVALS_FILE}`),
   );
   for (const key of keys) {

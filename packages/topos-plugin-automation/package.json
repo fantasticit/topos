@@ -16,7 +16,13 @@
         "name": "clock-countdown"
       },
       "defaultEnabled": true,
-      "dependencies": [],
+      "dependencies": [
+        {
+          "id": "@topos/plugin-assistant-channels",
+          "range": "^0.0.1",
+          "required": false
+        }
+      ],
       "requires": [],
       "modelSlots": []
     },

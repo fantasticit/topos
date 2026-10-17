@@ -96,15 +96,20 @@ export async function readMcpConfig(docs: DocStore): Promise<McpConfigDoc> {
   return mcpConfigOf(system.extensions ?? {});
 }
 
+/**
+ * 改配置。连接配置变了或服务被移除时，**当前用户**名下各工作区里按旧配置给出的
+ * 授权一并作废；其它用户的授权由读取时的摘要比对兜底（摘要对不上就不采信）。
+ */
 export async function updateMcpConfig(
   docs: DocStore,
   update: (current: McpConfigDoc) => McpConfigDoc,
+  userId: string,
 ): Promise<McpConfigDoc> {
   return queueMcpDocUpdate(docs, () =>
     mutateSystemConfig(docs, async (system) => {
       const current = mcpConfigOf(system.extensions ?? {});
       const next = update(current);
-      await invalidateMcpWorkspaceApprovals(docs, changedConnectionIds(current, next));
+      await invalidateMcpWorkspaceApprovals(docs, changedConnectionIds(current, next), userId);
       return { config: withMcpConfig(system, next), result: next };
     }),
   );

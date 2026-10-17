@@ -121,6 +121,23 @@ describe('通用插件后台服务', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it('后台服务拿到按本代签发的插件间调用端口，未声明的目标被拒绝', async () => {
+    let received: PluginBackgroundServiceContext | undefined;
+    const services = startPluginBackgroundServices(
+      hostWith(
+        backgroundServiceContribution((context) => {
+          received = context;
+          return { close: () => undefined };
+        }),
+      ),
+    );
+    expect(received?.peers).toBeDefined();
+    await expect(received?.peers?.call('@fixture/other', 'any.method')).rejects.toMatchObject({
+      code: 'PLUGIN_PEER_UNDECLARED',
+    });
+    await services.close();
+  });
+
   it('正式后台服务不从 legacy raw supervisor 静默取得进程能力', async () => {
     const fixture = processFixture();
     const order: string[] = [];

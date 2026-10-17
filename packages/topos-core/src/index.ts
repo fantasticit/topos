@@ -166,6 +166,8 @@ export {
   normalizeLexically,
   parseWorkspaceManifest,
   resolveAgentHome,
+  userDataDocKey,
+  userDocKey,
   resolveInWorkspace,
   resolveRealPath,
   resolveWithinWorkspace,

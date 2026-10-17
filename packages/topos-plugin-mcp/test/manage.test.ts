@@ -23,26 +23,32 @@ describe('MCP 服务器更新', () => {
   it('连接配置一经变更就永久撤销旧工作区授权，恢复旧地址也不复活', async () => {
     const docs = memoryDocs();
     const initial = { version: 1 as const, servers: [httpServer('remote', true)] };
-    await updateMcpConfig(docs, () => initial);
+    await updateMcpConfig(docs, () => initial, 'u');
     await allowMcpServerInWorkspace(docs, 'users/u/workspaces/a', initial.servers[0]!);
 
-    const changed = await updateMcpConfig(docs, (current) =>
-      upsertMcpServer(current, {
-        id: 'remote',
-        name: 'remote',
-        toolApproval: 'ask',
-        transport: 'streamable-http',
-        url: 'https://localhost/changed',
-      }),
+    const changed = await updateMcpConfig(
+      docs,
+      (current) =>
+        upsertMcpServer(current, {
+          id: 'remote',
+          name: 'remote',
+          toolApproval: 'ask',
+          transport: 'streamable-http',
+          url: 'https://localhost/changed',
+        }),
+      'u',
     );
-    const restored = await updateMcpConfig(docs, (current) =>
-      upsertMcpServer(current, {
-        id: 'remote',
-        name: 'remote',
-        toolApproval: 'ask',
-        transport: 'streamable-http',
-        url: 'https://localhost/remote',
-      }),
+    const restored = await updateMcpConfig(
+      docs,
+      (current) =>
+        upsertMcpServer(current, {
+          id: 'remote',
+          name: 'remote',
+          toolApproval: 'ask',
+          transport: 'streamable-http',
+          url: 'https://localhost/remote',
+        }),
+      'u',
     );
 
     await expect(
@@ -77,8 +83,8 @@ describe('MCP 服务器更新', () => {
       version: 1 as const,
       servers: [
         {
-          id: 'local',
-          name: 'local',
+          id: 'u',
+          name: 'u',
           enabled: true,
           toolApproval: 'ask' as const,
           transport: 'stdio' as const,
@@ -89,8 +95,8 @@ describe('MCP 服务器更新', () => {
     };
 
     const next = upsertMcpServer(current, {
-      id: 'local',
-      name: 'local',
+      id: 'u',
+      name: 'u',
       toolApproval: 'ask',
       transport: 'stdio',
       command: 'node',
@@ -176,20 +182,37 @@ describe('MCP 服务器更新', () => {
 
   it('同一文档存储上的并发更新按序读取最新配置，不丢失先完成的安全状态', async () => {
     const docs = memoryDocs();
-    await updateMcpConfig(docs, () => ({
-      version: 1,
-      servers: [httpServer('remove-me', false), httpServer('enable-me', false)],
-    }));
+    await updateMcpConfig(
+      docs,
+      () => ({
+        version: 1,
+        servers: [httpServer('remove-me', false), httpServer('enable-me', false)],
+      }),
+      'u',
+    );
 
     await Promise.all([
-      updateMcpConfig(docs, (current) => removeMcpServer(current, 'remove-me')),
-      updateMcpConfig(docs, (current) => setMcpServerEnabled(current, 'enable-me', true)),
+      updateMcpConfig(docs, (current) => removeMcpServer(current, 'remove-me'), 'u'),
+      updateMcpConfig(docs, (current) => setMcpServerEnabled(current, 'enable-me', true), 'u'),
     ]);
 
     expect(await readMcpConfig(docs)).toEqual({
       version: 1,
       servers: [httpServer('enable-me', true)],
     });
+  });
+
+  it('撤销授权只作用于当前用户名下的工作区，不遍历其它用户', async () => {
+    const docs = memoryDocs();
+    const initial = { version: 1 as const, servers: [httpServer('remote', true)] };
+    await updateMcpConfig(docs, () => initial, 'u');
+    await allowMcpServerInWorkspace(docs, 'users/u/workspaces/a', initial.servers[0]!);
+    await allowMcpServerInWorkspace(docs, 'users/other/workspaces/a', initial.servers[0]!);
+
+    await updateMcpConfig(docs, (current) => removeMcpServer(current, 'remote'), 'u');
+
+    expect(await docs.read('users/u/workspaces/a/mcp-approvals.json')).toContain('"servers": {}');
+    expect(await docs.read('users/other/workspaces/a/mcp-approvals.json')).toContain('"remote"');
   });
 
   it('连接变更撤销旧授权时，不覆盖同时新增的其他服务器授权', async () => {
@@ -219,18 +242,21 @@ describe('MCP 服务器更新', () => {
       version: 1 as const,
       servers: [httpServer('change-me', true), httpServer('new-approval', true)],
     };
-    await updateMcpConfig(docs, () => initial);
+    await updateMcpConfig(docs, () => initial, 'u');
     await allowMcpServerInWorkspace(docs, 'users/u/workspaces/a', initial.servers[0]!);
     blockInvalidation = true;
 
-    const configUpdate = updateMcpConfig(docs, (current) =>
-      upsertMcpServer(current, {
-        id: 'change-me',
-        name: 'change-me',
-        toolApproval: 'ask',
-        transport: 'streamable-http',
-        url: 'https://localhost/changed',
-      }),
+    const configUpdate = updateMcpConfig(
+      docs,
+      (current) =>
+        upsertMcpServer(current, {
+          id: 'change-me',
+          name: 'change-me',
+          toolApproval: 'ask',
+          transport: 'streamable-http',
+          url: 'https://localhost/changed',
+        }),
+      'u',
     );
     await invalidationWrite.promise;
     const approvalUpdate = allowMcpServerInWorkspace(
@@ -406,6 +432,6 @@ function memoryDocs(): DocStore {
     },
     exists: async (key) => entries.has(key),
     delete: async (key) => entries.delete(key),
-    list: async () => [...entries.keys()].sort(),
+    list: async (prefix = '') => [...entries.keys()].filter((key) => key.startsWith(prefix)).sort(),
   };
 }

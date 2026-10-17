@@ -6,6 +6,8 @@
  * run driver 换成一个只记账的假件，因为本文件不判"跑得对不对"，只判"交出去了没有"。
  */
 import { parseUnattendedPreapproval } from '@topos/core';
+import { deliveryControl, pendingDeliveryPrefix } from '@topos/plugin-assistant-channels';
+import type { PluginPeerAccess } from '@topos/plugin-node-api';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -23,6 +25,20 @@ import { readSessionSummon } from '@/session-summon.js';
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 
 const T0 = Date.UTC(2026, 5, 1, 12, 0, 0);
+
+/** 把插件间调用接到消息通道插件真实的 control 执行体上，落的是宿主真实的文档存储。 */
+function channelPeers(host: Parameters<typeof createPluginPlatformContext>[0]): PluginPeerAccess {
+  return {
+    call: async (target, method, params) => {
+      expect(target).toBe('@topos/plugin-assistant-channels');
+      return deliveryControl.handle(
+        { ...createPluginPlatformContext(host), home: host.process.home },
+        method,
+        { ...params },
+      ) as never;
+    },
+  };
+}
 
 const WINDOW = { startEpochMs: T0, idempotencyKey: `sched.v1:daily:${T0}` };
 
@@ -118,14 +134,12 @@ describe('交付', () => {
       async (host) => {
         await openWorkspace(host, 'w1');
         await provisionModel(host);
-        await createAutomationDispatch(createPluginPlatformContext(host))(
-          taskOf({ deliveryTarget: 'missing-binding' }),
-          WINDOW,
-        );
+        await createAutomationDispatch({
+          ...createPluginPlatformContext(host),
+          peers: channelPeers(host),
+        })(taskOf({ deliveryTarget: 'missing-binding' }), WINDOW);
         expect(started).toBe(1);
-        expect(
-          await host.process.docs.list(`users/${host.userId}/connectors/results`),
-        ).toHaveLength(1);
+        expect(await host.process.docs.list(pendingDeliveryPrefix(host.userId))).toHaveLength(1);
       },
       {
         driver: async () => {

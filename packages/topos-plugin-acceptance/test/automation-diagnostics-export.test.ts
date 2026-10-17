@@ -22,13 +22,7 @@ import { openSessionLog } from '@topos/core';
 import type { SessionEvent } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
-import {
-  automationRunsDirSegments,
-  automationTaskDirSegments,
-  automationTaskKey,
-  idempotencyKeyOf,
-  type AutomationTask,
-} from '@topos/plugin-automation';
+import { idempotencyKeyOf, type AutomationTask } from '@topos/plugin-automation';
 
 import { automationSessionIdOf } from '@topos/plugin-automation/node/dispatch';
 import {
@@ -49,6 +43,11 @@ import { createPluginPlatformContext } from '@/plugin-platform-context.js';
 
 import { openWorkspace, withHost as platformWithHost } from '@host-test/support.js';
 import { OFFICIAL_PLUGIN_CATALOG } from './fixtures/official-plugin-catalog.js';
+import {
+  automationRunsDirSegments,
+  automationTaskDirSegments,
+  automationTaskKey,
+} from '@topos/plugin-automation/node';
 
 /** 本用例要官方插件的真实清单：缺省目录换成桌面发行策略选中的那一份。 */
 const withHost: typeof platformWithHost = (run, options = {}) =>

@@ -52,7 +52,13 @@
         "connector.update",
         "connector.remove",
         "connector.test-send",
-        "connector.retry"
+        "connector.retry",
+        "delivery.register",
+        "delivery.cancel"
+      ],
+      "peerOnlyControls": [
+        "delivery.register",
+        "delivery.cancel"
       ],
       "surfaces": [
         {

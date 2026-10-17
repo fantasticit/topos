@@ -94,6 +94,20 @@ function failed(pluginId: string, error: unknown): PluginActivationOutcome {
   });
 }
 
+export function optionalDependencyNote(
+  issues: readonly PluginDependencyIssue[],
+): { readonly code: string; readonly reason: string } | undefined {
+  const first = issues[0];
+  if (first === undefined) {
+    return undefined;
+  }
+  const ids = issues.map((one) => one.dependencyId).join('、');
+  return {
+    code: first.code,
+    reason: `可选依赖未启用或版本不符：${ids}。依赖它的部分能力暂不可用，其余功能不受影响。`,
+  };
+}
+
 function active(
   activation: PluginActivation,
   dependencyIssues: readonly PluginDependencyIssue[],
@@ -101,20 +115,6 @@ function active(
   const contributionKeys = Object.freeze(
     activation.registrations.map((one) => `${one.contributionKind}:${one.contributionId}`).sort(),
   );
-  if (dependencyIssues.length > 0) {
-    const first = dependencyIssues[0];
-    const dependencyIds = dependencyIssues.map((one) => one.dependencyId).join('、');
-    return Object.freeze({
-      pluginId: activation.plugin.id,
-      state: 'degraded',
-      code: first?.code ?? 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
-      reason: `可选依赖不可用：${dependencyIds}。`,
-      contributionKeys,
-      ...(activation.missingDeclarations.length === 0
-        ? {}
-        : { missingDeclarations: activation.missingDeclarations }),
-    });
-  }
   if (activation.missingDeclarations.length > 0) {
     return Object.freeze({
       pluginId: activation.plugin.id,
@@ -125,10 +125,13 @@ function active(
       missingDeclarations: activation.missingDeclarations,
     });
   }
+  /* 可选依赖缺席不算降级：插件照常 active，只把说明留在 code/reason 里供诊断。 */
+  const optionalNote = optionalDependencyNote(dependencyIssues);
   return Object.freeze({
     pluginId: activation.plugin.id,
     state: 'active',
     contributionKeys,
+    ...(optionalNote ?? {}),
   });
 }
 

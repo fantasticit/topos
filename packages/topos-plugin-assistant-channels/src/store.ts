@@ -1,3 +1,4 @@
+import { userDataDocKey } from '@topos/plugin-node-api';
 import type { ConnectorState, ConnectorStore, Credential } from './types.js';
 
 interface Documents {
@@ -14,7 +15,7 @@ export function createConnectorStore(docs: Documents, userId: string): Connector
   if (!/^[a-zA-Z0-9_-]+$/.test(userId)) {
     throw new Error('用户标识无效。');
   }
-  const key = `users/${userId}/connectors/state.json`;
+  const key = userDataDocKey(userId, 'connectors', 'state.json');
   const exclusive = <T>(operation: () => Promise<T>): Promise<T> => {
     const next = (queues.get(docs) ?? Promise.resolve()).then(operation);
     queues.set(
