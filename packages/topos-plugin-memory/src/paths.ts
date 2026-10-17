@@ -28,3 +28,11 @@ export function workspaceMemoryDirOf(workspace: Pick<WorkspacePaths, 'dataDir'>)
 export function memoryProposalsDirOf(workspace: Pick<WorkspacePaths, 'dataDir'>): string {
   return `${workspaceMemoryDirOf(workspace)}/${PROPOSALS_DIRNAME}`;
 }
+
+/**
+ * 写锁的派生目录：`<用户层记忆目录>/.locks`。锁是可重建的派生状态，权威记忆只在仓储活动头里；
+ * 放在记忆自己的 `dataDir` 之下，不再占家目录根。记忆只读 `records/` 与 `proposals/`，不枚举它。
+ */
+export function memoryLocksDirOf(user: Pick<UserPaths, 'dataDir'>): string {
+  return `${userMemoryDirOf(user)}/.locks`;
+}

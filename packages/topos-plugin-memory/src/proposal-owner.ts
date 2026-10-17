@@ -13,7 +13,7 @@ import { createFileMemoryMutationCoordinator } from './node/mutation-coordinator
 import { memoryEmbeddingConfigFor } from './embedding-cache-pool.js';
 import { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from './model-slots.js';
 import { createMemoryOrganizer, MEMORY_ORGANIZER_PROMPT_FILE } from './organizer-model.js';
-import { memoryProposalsDirOf } from './paths.js';
+import { memoryLocksDirOf, memoryProposalsDirOf } from './paths.js';
 import { createMemoryProposalRepository } from './proposals.js';
 import type { MemoryMutationCoordinator } from './repository.js';
 import { MEMORY_MODEL_CONTEXT_KEY } from './run-contribution.js';
@@ -51,7 +51,8 @@ interface OwnerPersistence {
   readonly repository: NonNullable<MemoryConfig['repository']>;
 }
 
-const canonicalCoordinatorByProcess = new WeakMap<object, MemoryMutationCoordinator>();
+/** 进程 -> 用户 -> 协调器：锁目录在用户层，同一进程里的不同用户各有一份。 */
+const canonicalCoordinatorByProcess = new WeakMap<object, Map<string, MemoryMutationCoordinator>>();
 
 async function materializeMemoryRun(
   states: WeakMap<object, OwnerState>,
@@ -112,11 +113,16 @@ function persistenceFor(run: RunContext, memory: MemoryConfig): OwnerPersistence
   }
   let coordinator = memory.coordinator;
   if (coordinator === undefined) {
-    const process = run.session.workspace.process;
+    const { process, userId } = run.session.workspace;
+    const perUser = canonicalCoordinatorByProcess.get(process) ?? new Map();
+    canonicalCoordinatorByProcess.set(process, perUser);
     coordinator =
-      canonicalCoordinatorByProcess.get(process) ??
-      createFileMemoryMutationCoordinator({ root: process.home });
-    canonicalCoordinatorByProcess.set(process, coordinator);
+      perUser.get(userId) ??
+      createFileMemoryMutationCoordinator({
+        root: process.home,
+        locksDir: memoryLocksDirOf(process.layout.user(userId)),
+      });
+    perUser.set(userId, coordinator);
   }
   return createMemoryRepositoryPersistenceFor(run, { coordinator });
 }

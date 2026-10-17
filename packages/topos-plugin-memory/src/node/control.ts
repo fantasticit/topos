@@ -1,7 +1,12 @@
 import { ControlError, requiredString } from '@topos/core/plugin-control';
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
-import { memoryProposalsDirOf, userMemoryDirOf, workspaceMemoryDirOf } from '../paths.js';
+import {
+  memoryLocksDirOf,
+  memoryProposalsDirOf,
+  userMemoryDirOf,
+  workspaceMemoryDirOf,
+} from '../paths.js';
 import { createMemoryProposalRepository, MEMORY_PROPOSAL_STATUSES } from '../proposals.js';
 import { createMemoryRepository } from '../repository.js';
 import { searchMemory } from '../search.js';
@@ -158,7 +163,10 @@ async function repositoryFor(
     ...(workspace === undefined
       ? {}
       : { workspaceMemoryDir: workspaceMemoryDirOf(workspace.scope.paths) }),
-    coordinator: createFileMemoryMutationCoordinator({ root: process.home }),
+    coordinator: createFileMemoryMutationCoordinator({
+      root: process.home,
+      locksDir: memoryLocksDirOf(process.layout.user(userId)),
+    }),
   });
 }
 
@@ -172,7 +180,10 @@ async function proposalRepositoryFor(
   if (workspace === undefined) {
     noWorkspace();
   }
-  const coordinator = createFileMemoryMutationCoordinator({ root: process.home });
+  const coordinator = createFileMemoryMutationCoordinator({
+    root: process.home,
+    locksDir: memoryLocksDirOf(process.layout.user(userId)),
+  });
   const repository = createMemoryRepository({
     docs: process.docs,
     userMemoryDir: userMemoryDirOf(process.layout.user(userId)),

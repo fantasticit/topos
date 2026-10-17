@@ -25,8 +25,6 @@ export const LAYOUT_DEBT: Readonly<Record<string, string>> = {
   'packages/topos-plugin-external-agent/src/scope.ts': EXTERNAL_AGENT,
   'packages/topos-plugin-external-agent/src/service.ts': EXTERNAL_AGENT,
   'packages/topos-plugin-external-agent/src/task-repository.ts': EXTERNAL_AGENT,
-  'packages/topos-plugin-memory/src/node/mutation-coordinator.ts':
-    '记忆的写锁目录 `.topos-memory-locks` 直接落在家目录根下，缺平台给的「插件私有锁目录」原语（审计 L2）。',
   'packages/topos-plugin-skill/src/assets.ts': SKILL_HOME_ROOT,
   'packages/topos-plugin-skill/src/cli-command.ts': SKILL_HOME_ROOT,
   'packages/topos-plugin-skill/src/control.ts': SKILL_HOME_ROOT,
