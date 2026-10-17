@@ -19,10 +19,15 @@ import { readExternalConfig, type ExternalAgentConfig } from './config.js';
 
 export const EXTERNAL_READINESS_METHOD = 'external-agent.readiness';
 
-/** 每个已启用的运行时都没找到程序时，卡片「已启用，但……」的后半句。 */
+/**
+ * 每个已启用的运行时都没找到程序时，卡片「已启用，但……」的后半句。
+ * 结论是落盘的观测、不会自己更新（装好后 `@` 里仍禁选、走不到「执行成功即翻成可用」），
+ * 所以下一步必须落在「重新检查」上，不论用户是去安装还是改路径。
+ */
 export const EXTERNAL_RUNTIMES_NOT_FOUND =
-  '本机未找到任何已启用的 Agent 运行时程序，暂时无法向其发送任务。' +
-  '请在本插件的「配置」中，通过运行时卡片左下角「…」菜单中的「安装与登录」完成安装，或修改程序路径后点击其右侧的刷新按钮重新检查。';
+  '上一次检查时，本机未找到任何已启用的 Agent 运行时程序，暂时无法向其发送任务。' +
+  '请按本插件「配置」中运行时卡片左下角「…」菜单里「安装与登录」的说明完成安装（或修改程序路径），' +
+  '然后点击该菜单右侧的刷新按钮重新检查。';
 
 export type ExternalReadiness =
   { readonly ready: true } | { readonly ready: false; readonly needsConfig: string };
