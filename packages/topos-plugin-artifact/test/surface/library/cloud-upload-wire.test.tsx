@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { LibrarySurfaceApp } from '@/surface/library-surface.js';
@@ -14,8 +14,11 @@ vi.mock('@/surface/library/ui/AppLibrary.js', () => ({
 }));
 
 vi.mock('@/surface/library/cloud/CloudLibrary.js', () => ({
-  CloudLibrary: (props: { onLogin: () => void }) => (
-    <button onClick={props.onLogin}>完成登录</button>
+  CloudLibrary: (props: { onLogin: () => void; onBack: () => void }) => (
+    <>
+      <button onClick={props.onLogin}>完成登录</button>
+      <button onClick={props.onBack}>返回我的文件</button>
+    </>
   ),
 }));
 
@@ -57,6 +60,42 @@ it('未登录时从本地产物进入云端资料，登录后继续上传原件'
     }),
   );
 });
+
+it.each(['返回我的文件', '本地文件'])(
+  '通过%s离开登录页后再次登录不会上传已放弃的产物',
+  async (exitAction) => {
+    const calls: string[] = [];
+    let connected = false;
+    const client = {
+      async call() {
+        return { currentWorkspaceId: 'workspace-1', workspaces: [], conversations: [] };
+      },
+      async callControl(method: string) {
+        calls.push(method);
+        if (method === 'library.search-all') {
+          return { items: [] };
+        }
+        if (method === 'collab.status') {
+          return { connected };
+        }
+        if (method === 'collab.files.from-artifact') {
+          return { id: 'cloud-1', version: 1 };
+        }
+        return {};
+      },
+    };
+    render(<LibrarySurfaceApp client={client} scheme="light" />);
+    fireEvent.click(screen.getByRole('button', { name: '回存产物' }));
+    await screen.findByRole('button', { name: '完成登录' });
+    fireEvent.click(
+      screen.getByRole(exitAction === '返回我的文件' ? 'button' : 'tab', { name: exitAction }),
+    );
+    fireEvent.click(screen.getByRole('tab', { name: '云端资料' }));
+    connected = true;
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: '完成登录' })));
+    expect(calls).not.toContain('collab.files.from-artifact');
+  },
+);
 
 it('本地产物同名选择失败时保留弹层供重试', async () => {
   const client = {

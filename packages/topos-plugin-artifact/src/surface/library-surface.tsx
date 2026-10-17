@@ -199,7 +199,12 @@ export function LibrarySurfaceApp(props: {
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 12 }}>
           <Tabs
             activeKey={view}
-            onChange={(key) => setView(key as 'library' | 'cloud' | 'collaboration')}
+            onChange={(key) => {
+              if (view === 'cloud' && key !== 'cloud') {
+                setPendingCloudUpload(null);
+              }
+              setView(key as 'library' | 'cloud' | 'collaboration');
+            }}
             items={[
               { key: 'library', label: '本地文件' },
               { key: 'cloud', label: '云端资料' },
@@ -210,7 +215,10 @@ export function LibrarySurfaceApp(props: {
             {view === 'cloud' && (
               <CloudLibrary
                 client={props.client}
-                onBack={() => setView('library')}
+                onBack={() => {
+                  setPendingCloudUpload(null);
+                  setView('library');
+                }}
                 onLogin={() => {
                   if (pendingCloudUpload !== null) {
                     void saveToCloud(pendingCloudUpload);
