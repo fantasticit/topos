@@ -9,6 +9,16 @@ function parseTsconfig(text) {
   return error || config === null || typeof config !== 'object' ? null : config;
 }
 
+/**
+ * `tsconfig.build.json` 是否自己声明了 `compilerOptions.paths`（覆盖开发期别名）。
+ * 没覆盖的包，构建会读到 `tsconfig.json` 里的 paths，那里的改动可能影响产物。
+ */
+export function buildOverridesPaths(buildConfigText) {
+  const config = buildConfigText === null ? null : parseTsconfig(buildConfigText);
+  const paths = config?.compilerOptions?.paths;
+  return typeof paths === 'object' && paths !== null;
+}
+
 function withoutPaths(config) {
   const copy = structuredClone(config);
   if (copy.compilerOptions && typeof copy.compilerOptions === 'object') {
@@ -38,7 +48,7 @@ export function withTsconfigPathsOnly(files, workspaces, updates, repoRoot, remo
   const changed = new Set(files);
   return workspaces.map((workspace) => {
     const file = `${workspace.directory}/tsconfig.json`;
-    if (!workspace.hasBuildTsconfig || !changed.has(file)) {
+    if (!workspace.buildOverridesPaths || !changed.has(file)) {
       return workspace;
     }
     const pathsOnly =

@@ -206,13 +206,31 @@ const workspaces: WorkspacePackage[] = [
 ];
 
 describe('开发期配置文件的测试范围', () => {
+  test('逐包判定 tsconfig.build.json 是否覆盖了 paths', () => {
+    const byName = new Map(
+      loadWorkspacePackages(repoRoot).map((workspace) => [workspace.name, workspace]),
+    );
+    for (const name of ['@topos/plugin-work', '@topos/host', '@topos/app']) {
+      expect(byName.get(name)?.buildOverridesPaths).toBe(true);
+    }
+    for (const name of [
+      '@topos/cli',
+      '@topos/core',
+      '@topos/doctor',
+      '@topos/ui',
+      '@topos/skills',
+    ]) {
+      expect(byName.get(name)?.buildOverridesPaths).toBe(false);
+    }
+  });
+
   const withBuildConfig = (
-    hasBuildTsconfig: boolean,
+    buildOverridesPaths: boolean,
     tsconfigPathsOnly = true,
   ): WorkspacePackage[] =>
     workspaces.map((workspace) =>
       workspace.name === '@topos/plugin-work'
-        ? { ...workspace, hasBuildTsconfig, tsconfigPathsOnly }
+        ? { ...workspace, buildOverridesPaths, tsconfigPathsOnly }
         : workspace,
     );
   const base =

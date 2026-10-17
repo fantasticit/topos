@@ -34,7 +34,7 @@ import {
 import { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
 import { scopeFilesForPush } from './affected-lockfile.mjs';
-import { withTsconfigPathsOnly } from './affected-tsconfig.mjs';
+import { buildOverridesPaths, withTsconfigPathsOnly } from './affected-tsconfig.mjs';
 
 export { onlyPathsChanged } from './affected-tsconfig.mjs';
 
@@ -471,6 +471,7 @@ export function loadWorkspacePackages(repoRoot) {
     const declaredTestDependencies = Object.keys(manifest.devDependencies ?? {}).filter(
       (name) => workspaceNames.has(name) && !NON_TEST_WORKSPACE_DEV_DEPENDENCIES.has(name),
     );
+    const buildConfig = path.join(directory, 'tsconfig.build.json');
     return {
       name: manifest.name,
       directory: normalized(path.relative(root, directory)),
@@ -481,7 +482,9 @@ export function loadWorkspacePackages(repoRoot) {
       ),
       testDependencies: sorted(declaredTestDependencies),
       scripts: Object.keys(manifest.scripts ?? {}),
-      hasBuildTsconfig: existsSync(path.join(directory, 'tsconfig.build.json')),
+      buildOverridesPaths: buildOverridesPaths(
+        existsSync(buildConfig) ? readFileSync(buildConfig, 'utf8') : null,
+      ),
     };
   });
 }
