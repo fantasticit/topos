@@ -71,5 +71,29 @@ def preview():
     image.save(ROOT / 'ux-07-preview-action-light.png')
 
 
+def connection_dark():
+    image = Image.new('RGB', (1440, 900), '#18181b')
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 0, 1440, 80), fill='#18181b')
+    draw.line((0, 80, 1440, 80), fill='#37373d', width=1)
+    text(draw, (48, 29), '我的文件', 22, '#f4f4f5')
+    text(draw, (80, 120), '‹  返回我的文件', 15, '#a5a5ad')
+    text(draw, (504, 188), '连接协作服务', 27, '#f4f4f5')
+    text(draw, (504, 231), '使用管理员提供的服务地址和账号，访问受邀页面。', 15, '#a5a5ad')
+    for y, label, hint in [
+        (294, '服务地址', '请输入管理员提供的服务地址'),
+        (386, '邮箱', '请输入账号邮箱'),
+        (478, '口令', '请输入账号口令'),
+    ]:
+        text(draw, (504, y), label, 15, '#f4f4f5')
+        box(draw, (504, y + 30, 936, y + 74), fill='#252529', outline='#55555b', radius=8)
+        text(draw, (518, y + 40), hint, 14, '#a5a5ad')
+    box(draw, (504, 586, 936, 634), fill='#f4f4f5', outline='#f4f4f5', radius=8)
+    text(draw, (697, 598), '登录', 17, '#18181b')
+    text(draw, (504, 658), '无法连接时，请联系管理员核对服务地址与运行状态。', 13, '#a5a5ad')
+    image.save(ROOT / 'ux-08-connection-dark.png')
+
+
 connection()
 preview()
+connection_dark()
