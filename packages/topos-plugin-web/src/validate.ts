@@ -10,9 +10,13 @@
  * 所有外部域名都解析到这一段；它在 `ipaddr.js` 里属于 `reserved`，照常判会被一律拒绝，而
  * 拒绝原因写成「非公网地址」时用户不知道该去改代理设置。这里把它分出来，由开关决定放行，
  * 报错写明是 fake-ip。
+ *
+ * **探测到的 NAT64 网络自定前缀**（`nat64.ts`）只用于更严：落在里面的地址照常判一次，再把内嵌
+ * IPv4 取出来判一次，取更严的那个。它不参与「还原后放行」——那只给上面两个固定前缀。
  */
 import ipaddr from 'ipaddr.js';
 
+import { embeddedIpv4Of, inNat64Prefix, type Nat64Prefix } from './nat64.js';
 import { WebError } from './types.js';
 
 export const MAX_URL_LENGTH = 2048;
@@ -73,7 +77,17 @@ export function isLocalhostName(hostname: string): boolean {
 export type AddressVerdict = 'public' | 'fake-ip' | 'blocked';
 
 /** 地址判定的函数形状。产线只用 `classifyAddress`；用例注入别的判定去连本机服务器。 */
-export type AddressClassifier = (address: string, allowFakeIp: boolean) => AddressVerdict;
+export type AddressClassifier = (
+  address: string,
+  allowFakeIp: boolean,
+  nat64Prefixes?: readonly Nat64Prefix[],
+) => AddressVerdict;
+
+const SEVERITY: Readonly<Record<AddressVerdict, number>> = { public: 0, 'fake-ip': 1, blocked: 2 };
+
+function stricter(a: AddressVerdict, b: AddressVerdict): AddressVerdict {
+  return SEVERITY[b] > SEVERITY[a] ? b : a;
+}
 
 /** IPv4 映射与 NAT64 地址还原成内嵌的 IPv4；其余原样。 */
 function embeddedAddress(parsed: ipaddr.IPv4 | ipaddr.IPv6): ipaddr.IPv4 | ipaddr.IPv6 {
@@ -97,22 +111,41 @@ function embeddedAddress(parsed: ipaddr.IPv4 | ipaddr.IPv6): ipaddr.IPv4 | ipadd
   return v6;
 }
 
-/**
- * 一个地址能不能直连。
- *
- * `allowFakeIp` 只放行 fake-ip 那一段，其余内网地址照旧拒。地址串解析不了按拒绝处理。
- */
-export function classifyAddress(address: string, allowFakeIp: boolean): AddressVerdict {
-  let parsed: ipaddr.IPv4 | ipaddr.IPv6;
-  try {
-    parsed = embeddedAddress(ipaddr.parse(address));
-  } catch {
-    return 'blocked';
-  }
+function verdictOf(parsed: ipaddr.IPv4 | ipaddr.IPv6, allowFakeIp: boolean): AddressVerdict {
   if (parsed.kind() === 'ipv4' && (parsed as ipaddr.IPv4).match(FAKE_IP_RANGE)) {
     return allowFakeIp ? 'public' : 'fake-ip';
   }
   return parsed.range() === 'unicast' ? 'public' : 'blocked';
+}
+
+/**
+ * 一个地址能不能直连。
+ *
+ * `allowFakeIp` 只放行 fake-ip 那一段，其余内网地址照旧拒。地址串解析不了按拒绝处理。
+ * `nat64Prefixes` 是探测到的网络自定前缀：落在里面的 IPv6 再按内嵌 IPv4 判一次，取更严的。
+ */
+export function classifyAddress(
+  address: string,
+  allowFakeIp: boolean,
+  nat64Prefixes: readonly Nat64Prefix[] = [],
+): AddressVerdict {
+  let parsed: ipaddr.IPv4 | ipaddr.IPv6;
+  try {
+    parsed = ipaddr.parse(address);
+  } catch {
+    return 'blocked';
+  }
+  let verdict = verdictOf(embeddedAddress(parsed), allowFakeIp);
+  if (parsed.kind() === 'ipv6') {
+    const bytes = parsed.toByteArray();
+    for (const prefix of nat64Prefixes) {
+      if (inNat64Prefix(bytes, prefix)) {
+        const embedded = ipaddr.IPv4.parse(embeddedIpv4Of(bytes, prefix.length));
+        verdict = stricter(verdict, verdictOf(embedded, allowFakeIp));
+      }
+    }
+  }
+  return verdict;
 }
 
 /** 主机名是不是一个 IP 字面量。 */
@@ -131,6 +164,8 @@ export interface DialPolicy {
   readonly classify?: AddressClassifier | undefined;
   /** 系统只配了自动代理配置脚本（PAC）。 */
   readonly pacOnly?: boolean | undefined;
+  /** 探测到的 NAT64 网络自定前缀（`nat64.ts`）；只让判定更严。 */
+  readonly nat64Prefixes?: readonly Nat64Prefix[] | undefined;
 }
 
 function fakeIpMessage(hostname: string, pacOnly: boolean): string {
@@ -157,7 +192,9 @@ export function assertDialable(
     );
   }
   const classify = policy.classify ?? classifyAddress;
-  const verdicts = addresses.map((address) => classify(address, policy.allowFakeIp));
+  const verdicts = addresses.map((address) =>
+    classify(address, policy.allowFakeIp, policy.nat64Prefixes ?? []),
+  );
   if (verdicts.includes('blocked')) {
     throw new WebError(
       'WEB_BLOCKED_URL',
