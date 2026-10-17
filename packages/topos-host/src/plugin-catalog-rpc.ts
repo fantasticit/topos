@@ -1,5 +1,6 @@
 import type {
   PluginFileSourceDeclaration,
+  PluginBrandIconDeclaration,
   PluginMentionSourceDeclaration,
   PluginSurfaceDeclaration,
 } from '@topos/plugin-contract';
@@ -65,6 +66,8 @@ export interface PluginCatalogRow {
   readonly fileSources: readonly PluginFileSourceDeclaration[];
   /** 通用 `@` 候选来源（design §23.22）：节标题、占位提示与列举方法名。 */
   readonly mentionSources: readonly PluginMentionSourceDeclaration[];
+  /** 品牌图标（协议 1.9）：插件发出的不透明产品种子对应的内嵌图像，App 通用渲染。 */
+  readonly brandIcons: readonly PluginBrandIconDeclaration[];
 }
 
 /** 只投影跨进程所需的静态元数据；包路径与可执行入口永不发给 App。 */
@@ -90,6 +93,7 @@ export function listPluginCatalog(host: ToposHost): readonly PluginCatalogRow[] 
         topics: Object.freeze([...(entry.manifest.declares.topics ?? [])]),
         fileSources: Object.freeze([...(entry.manifest.declares.fileSources ?? [])]),
         mentionSources: Object.freeze([...(entry.manifest.declares.mentionSources ?? [])]),
+        brandIcons: Object.freeze([...(entry.manifest.declares.brandIcons ?? [])]),
         surfaces: Object.freeze(
           entry.manifest.declares.surfaces.map(({ entry: _entry, ...surface }) =>
             Object.freeze(surface),
