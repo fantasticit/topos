@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>协作页面 UX 初稿</title>
+  <style>
+    :root { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; color: #202127; background: #eff0f2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    .app { height: 100vh; display: grid; grid-template-columns: 216px minmax(0,1fr); }
+    .rail { background: #f4f5f7; border-right: 1px solid #dfe1e5; padding: 24px 14px; }
+    .brand { font-size: 19px; font-weight: 700; margin: 0 12px 34px; }
+    .nav { padding: 10px 12px; border-radius: 9px; font-size: 14px; color: #626772; margin-bottom: 5px; }
+    .nav.active { background: #e2e8f2; color: #1c4a85; font-weight: 600; }
+    .main { display: flex; flex-direction: column; min-width: 0; }
+    .top { height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 25px; border-bottom: 1px solid #dfe1e5; background: #fff; }
+    .crumb { color: #66707b; font-size: 12px; margin-bottom: 4px; }
+    .title { font-size: 18px; font-weight: 650; }
+    .actions { display: flex; align-items: center; gap: 12px; }
+    .version { font-size: 12px; color: #607080; }
+    .faces { display: flex; padding-left: 9px; }
+    .face { width: 27px; height: 27px; border: 2px solid #fff; border-radius: 50%; margin-left: -7px; display: grid; place-items: center; background: #d7e4f5; color: #225d95; font-weight: 600; font-size: 11px; }
+    .face.second { background: #ecdfef; color: #80518b; }
+    button { border: 1px solid #cbd1d9; background: #fff; border-radius: 9px; height: 34px; padding: 0 14px; font-size: 13px; color: #252b34; }
+    button.primary { background: #1674d3; border-color: #1674d3; color: white; font-weight: 600; }
+    .workspace { display: grid; grid-template-columns: minmax(0,1fr) 290px; flex: 1; min-height: 0; }
+    .canvas-wrap { padding: 22px 26px; overflow: hidden; }
+    .status { font-size: 12px; color: #65717f; margin-bottom: 12px; display: flex; justify-content: space-between; }
+    .canvas { width: min(800px,100%); height: calc(100% - 34px); margin: 0 auto; background: #fff; border: 1px solid #e0e2e6; border-radius: 12px; box-shadow: 0 6px 24px #20283d0d; padding: 58px 64px; position: relative; }
+    .doc-kicker { color: #65778d; font-size: 12px; letter-spacing: .08em; }
+    h1 { font-size: 30px; letter-spacing: -.03em; margin: 13px 0 15px; }
+    p { font-size: 15px; color: #4e5662; line-height: 1.75; }
+    .section { margin-top: 38px; font-weight: 650; font-size: 18px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 15px; }
+    th, td { text-align: left; padding: 13px; border-bottom: 1px solid #e8ebef; }
+    th { color: #6e7783; font-weight: 500; background: #f7f8fa; }
+    .selection { outline: 2px solid #8b60b5; outline-offset: 4px; border-radius: 2px; position: relative; }
+    .cursor { position: absolute; left: 82%; top: 279px; color: #8051ae; font-size: 12px; font-weight: 600; }
+    .comment { background: #f7f8fa; border-left: 1px solid #dfe1e5; padding: 24px 20px; }
+    .comment-head { display: flex; justify-content: space-between; font-size: 15px; font-weight: 640; margin-bottom: 25px; }
+    .thread { border: 1px solid #e1e4e9; background: #fff; border-radius: 10px; padding: 15px; margin-bottom: 13px; }
+    .meta { font-size: 12px; color: #728092; margin-bottom: 8px; }
+    .thread b { font-size: 13px; }
+    .thread p { font-size: 13px; margin: 8px 0; }
+    .reply { font-size: 12px; color: #246ebc; }
+    .overlay { position: fixed; inset: 0; background: #14192366; display: none; align-items: center; justify-content: center; }
+    .dialog { background: #fff; border-radius: 18px; padding: 27px; width: 440px; box-shadow: 0 20px 65px #0003; }
+    .dialog h2 { margin: 0 0 10px; font-size: 20px; }
+    .dialog p { font-size: 13px; margin: 0 0 20px; }
+    .dialog .line { background: #f4f6f9; border-radius: 9px; padding: 13px; font-size: 13px; margin-bottom: 20px; }
+    .dialog .buttons { display: flex; justify-content: flex-end; gap: 9px; }
+    .share { display: none; }
+    .share .role { display: flex; justify-content: space-between; margin: 15px 0; font-size: 13px; }
+    .share input { border: 1px solid #cbd1d9; border-radius: 8px; padding: 10px; width: 100%; }
+    body[data-state=conflict] .overlay { display: flex; }
+    body[data-state=invite] .comment.normal { display: none; }
+    body[data-state=invite] .share { display: block; }
+    @media (max-width: 720px) { .app { grid-template-columns: 1fr; } .rail { display: none; } .top { padding: 0 14px; } .actions .version, .actions .faces { display: none; } .workspace { grid-template-columns: 1fr; } .canvas-wrap { padding: 14px; } .canvas { padding: 30px 24px; } .comment { display: none; } h1 { font-size: 24px; } .dialog { width: calc(100% - 28px); } }
+    body[data-theme=dark] { background: #0b0c0e; color: #f3f4f6; }
+    body[data-theme=dark] .rail, body[data-theme=dark] .comment { background: #191b20; border-color: #31353d; }
+    body[data-theme=dark] .top, body[data-theme=dark] .canvas, body[data-theme=dark] .thread, body[data-theme=dark] .dialog { background: #202228; border-color: #353943; color: #f3f4f6; }
+    body[data-theme=dark] p, body[data-theme=dark] .thread p { color: #bfc6d0; }
+    body[data-theme=dark] th, body[data-theme=dark] .dialog .line { background: #2b2e36; }
+    body[data-theme=dark] th, body[data-theme=dark] td { border-color: #363b44; }
+  </style>
+  <body>
+    <div class="app">
+      <aside class="rail"><div class="brand">小搭 Topos</div><div class="nav">当前会话</div><div class="nav active">我的文件</div><div class="nav">工作区</div></aside>
+      <main class="main">
+        <header class="top"><div><div class="crumb">我的文件 / 产品方案.html</div><div class="title">产品方案</div></div><div class="actions"><span class="version">版本 12 · 所有更改已保存</span><div class="faces"><div class="face">林</div><div class="face second">周</div></div><button>评论</button><button class="primary">共享</button></div></header>
+        <div class="workspace"><div class="canvas-wrap"><div class="status"><span>正在编辑 · 2 人在线</span><span>数据表「项目记录」已连接</span></div><article class="canvas"><div class="doc-kicker">项目资料 / 2026</div><h1>产品方案</h1><p>本页汇总当前方案的目标、里程碑与待确认事项。参与者可直接编辑页面，并对具体段落发表评论。</p><h2 class="section">近期里程碑</h2><p class="selection">第一阶段：完成基础能力验证与团队评审。</p><div class="cursor">◆ 周宁正在此处</div><table><thead><tr><th>事项</th><th>负责人</th><th>状态</th></tr></thead><tbody><tr><td>方案评审</td><td>林舟</td><td>进行中</td></tr><tr><td>原型验收</td><td>周宁</td><td>待开始</td></tr></tbody></table></article></div>
+          <aside class="comment normal"><div class="comment-head">评论 <span>×</span></div><div class="thread"><div class="meta">里程碑 · 刚刚</div><b>周宁</b><p>请确认第一阶段的验收范围。</p><div class="reply">回复 · 标记已解决</div></div><div class="thread"><div class="meta">方案目标 · 10 分钟前</div><b>林舟</b><p>建议补充桌面端断线恢复的说明。</p><div class="reply">回复 · 标记已解决</div></div></aside>
+          <aside class="comment share"><div class="comment-head">共享设置 <span>×</span></div><div class="meta">仅受邀账号可以访问此页面</div><p>邀请协作者</p><input value="同事的邮箱地址" readonly><div class="role"><span>权限</span><b>可编辑 ▾</b></div><button class="primary">发送邀请</button><hr><div class="role"><span>林舟 · 所有者</span><span>管理</span></div><div class="role"><span>周宁 · 编辑者</span><span>管理</span></div></aside>
+        </div>
+      </main>
+    </div>
+    <div class="overlay"><div class="dialog"><h2>页面已有新版本</h2><p>其他协作者在您编辑期间保存了更改。您的草稿仍保留在本机，请先查看差异，再决定如何继续。</p><div class="line">当前页面：版本 13　·　您的草稿基于版本 12</div><div class="buttons"><button>暂不处理</button><button>查看差异</button><button class="primary">载入新版本</button></div></div></div>
+    <script>const q=new URLSearchParams(location.search);document.body.dataset.state=q.get('state')||'editor';document.body.dataset.theme=q.get('theme')||'light';</script>
+  </body>
+</html>
