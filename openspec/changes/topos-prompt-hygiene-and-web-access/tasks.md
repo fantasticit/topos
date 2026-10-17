@@ -319,15 +319,48 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
       → 用户裁决（2026-10-16）按任务勾选放开，设计与 UX 初稿见 `openspec/changes/topos-automation-network-read/`
       （已经用户确认（2026-10-16））。**已由该 change 实现**：任务开启「允许读取网页」后，预批准带
       `networkAccess: 'read'`，标准模式下声明只读的网络取用无人值守放行，来源 `task-preapproval`
-- [x] 大量纯文本平级 `<p>` 的转换性能（T1，2026-10-16）：Node 24 基线 1 MB 约 5.96 秒，
-      CPU 采样的 2359 个样本落在 turndown 的 `trimTrailingNewlines`，确认它对每个兄弟节点重复
-      扫描累计输出。只在正文全是无属性、非空、无首尾空白的纯文本 `<p>` 且不少于 512 段时，
-      段间的 HTML ASCII 空白文本节点可忽略；每 256 段交给原 turndown 转换并拼接，其他 HTML
-      仍走原路径。1 MB 同机用例约 0.77–1.13 秒，正式 worker 路径约 0.82–1.33 秒，低于 10 秒硬超时；
-      含转义字符及段间换行的段落与原转换逐字节对拍。独立评审发现 `trim()` 会误删 `&nbsp;`，
-      改为仅识别 HTML ASCII 空白并补不换行空格回退用例。混入其他块元素仍可能接近硬超时，
-      留作后续；本项验收限定为平级 `<p>`。变异：把批间 `\n\n` 改成 `\n`，4 条用例变红；
-      恢复后 `cmp` 与 SHA-256（`2b363fd418bde2199c6c85fd30b7225ec1efd467f05361877f8e12ccd18cae84`）一致。
+- [x] 大量平级节点的 HTML 转换性能（T1，#287 返工，2026-10-17）：根因是 Turndown 7.2.4
+      `process` 每处理一个兄弟节点就用 `join` 重读累计输出的末尾，V8 下呈超线性；诊断实验见
+      `/private/tmp/r1-diagnosis-2026-10-17.md`。先核对了上游仍未合并的
+      [Turndown #536](https://github.com/mixmark-io/turndown/pull/536)，再用 `pnpm patch`
+      仅修实际由 worker 加载的 `lib/turndown.cjs.js`：片段存数组，按原规则取前后连续换行数的
+      `max`，只修剪末尾片段，最终拼接一次；`postProcess` 保留原状。补丁首部注明原因和上游出处。
+      原插件的 `convertFlatParagraphs` 旁路已删除，所有形状走同一条转换路径。
+      `pnpm -r why turndown` 表明生产依赖只有 `@topos/plugin-web → turndown 7.2.4`；
+      `@topos/plugin-acceptance` 仅通过 web 插件的开发依赖间接持有。
+
+      同机 Node 24.21.0 依次用生产 `convertHtml` 跑原版和补丁版，输入 DOM 建树包含在计时内；
+              测量时 R2 推送门禁并行运行，下面仅作诊断观察，不是测试阈值。四组原版/补丁版的
+              Markdown 长度及 SHA-256 均逐字节相同：
+
+              | 约 1 MB 的形状 | 原版 ms | 补丁版 ms | Markdown 字符 |
+              | --- | ---: | ---: | ---: |
+              | `<ul><li>x</li>` × 100000 | 10040 | 638 | 599999 |
+              | `<p>x</p>` × 131072 | 10256 | 765 | 393214 |
+              | `<p><b>x</b></p>` × 70000 | 4116 | 816 | 489998 |
+              | `<div>x</div>` × 85000 | 2705 | 642 | 254998 |
+
+              `test/convert-equivalence.json` 是未打补丁的生产 `convertHtml` 固化的 14 组逐字节基准；
+              `test/convert-equivalence.test.ts` 覆盖纯文本、行内元素、div、列表、嵌套列表、pre、table、
+              blockquote、段间空白、`&nbsp;`、转义、首尾换行、连续空替换和跨片段换行。测试不复制
+              `createConverter` 配置。`test/convert-complexity.test.ts` 从实际解析的 CJS 产物临时插桩，
+              统计进入旧 `join` 的累计字符串长度；四形状均要求线性上界，不用墙钟断言。
+              `test/convert.test.ts` 保留 1 MB 正式 worker 用例，只断言非超时占位串及正文长度。
+
+              四项手工变异均对已安装的补丁产物或根依赖登记进行，运行后 `cmp` 为 0 且恢复文件
+              SHA-256 均为 `2e733b7f1e1fa21a5e1b1609ffd21a14722d63bd5101fc5526188d69dc32d3ad`：
+
+              | 变异 | 用例命令（`pnpm --filter @topos/plugin-web exec vitest run` 后接路径） | 红条数 |
+              | --- | --- | ---: |
+              | `process` 改回原版逐次 `join` | `test/convert-complexity.test.ts` | 1 |
+              | 分隔符 `Math.max` 改为 `Math.min` | `test/convert-equivalence.test.ts` | 7 |
+              | 不统计当前输出末尾换行 | `test/convert-equivalence.test.ts` | 5 |
+              | 撤掉 `patchedDependencies` 并冻结重装 | `test/convert-complexity.test.ts` | 1 |
+
+              第四项恢复 `package.json`、锁文件并再次冻结安装后，两个文件 `cmp` 均为 0；
+              补丁文件 SHA-256 与锁文件 patch hash 同为
+              `dc68d6c288f505aaa27da7de9f19b66c118b7c14a88eacb82dbe471fbd5bda48`。
+
 - 插件目录铺设（staging）要把每个插件连同运行时依赖复制一遍，耗时随发行清单增长；加入本插件后
   验收包 `control-contract` 用例实测约 28 秒，已把超时调到 90 秒，根治要靠铺设复用或硬链接
 

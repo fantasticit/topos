@@ -1,9 +1,4 @@
-import { createHash } from 'node:crypto';
 import { Worker } from 'node:worker_threads';
-
-import domino from '@mixmark-io/domino';
-import { gfm } from '@joplin/turndown-plugin-gfm';
-import TurndownService from 'turndown';
 
 import { describe, expect, it } from 'vitest';
 
@@ -193,54 +188,9 @@ describe('删掉的东西', () => {
 });
 
 describe('大量平级段落', () => {
-  it('批处理与原转换对含转义字符的段落逐字节一致', () => {
-    const html = `\n${['<p>a &amp; b</p>', '<p>*强调*</p>', '<p>甲 &lt; 乙</p>'].join('\n').repeat(256)}\n`;
-    const service = new TurndownService({
-      headingStyle: 'atx',
-      codeBlockStyle: 'fenced',
-      bulletListMarker: '-',
-    });
-    service.use(gfm);
-    const original = service
-      .turndown(domino.createDocument(html).body as unknown as TurndownService.Node)
-      .trim();
-
-    expect(convertHtml(html)).toBe(original);
-  });
-  it('段间不换行空格必须保留原转换结果', () => {
-    const html = `<p>x</p>&nbsp;${'<p>x</p>'.repeat(512)}`;
-    const service = new TurndownService();
-    const original = service
-      .turndown(domino.createDocument(html).body as unknown as TurndownService.Node)
-      .trim();
-    expect(convertHtml(html)).toBe(original);
-  });
-
-  it('段间带换行的 1 MB 平级段落也在硬超时前完成', () => {
-    const count = 116_508;
-    const html = '<p>x</p>\n'.repeat(count);
-    const started = performance.now();
-    const result = convertHtml(html);
-    expect(result.length).toBe(count * 3 - 2);
-    expect(performance.now() - started).toBeLessThan(4_000);
-  }, 15_000);
-
   it('正式 worker 路径转换 1 MB 平级段落不触发硬超时', async () => {
     const result = await md('<p>x</p>'.repeat(131_072));
     expect(result).not.toBe(CONVERT_TIMEOUT_HTML);
     expect(result.length).toBe(393_214);
-  }, 15_000);
-
-  it('1 MB 平级段落能在硬超时之前转换且正文完整', async () => {
-    const count = 131_072;
-    const html = '<p>x</p>'.repeat(count);
-    const started = performance.now();
-    const result = convertHtml(html);
-
-    const expected = Array.from({ length: count }, () => 'x').join('\n\n');
-    expect(createHash('sha256').update(result).digest('hex')).toBe(
-      createHash('sha256').update(expected).digest('hex'),
-    );
-    expect(performance.now() - started).toBeLessThan(4_000);
   }, 15_000);
 });
