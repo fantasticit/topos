@@ -106,6 +106,7 @@ describe('一个「数据根 + 用户」一份 store', () => {
       enabled: false,
       prompt: '汇总昨天的进展',
       approvedMode: 'read-only',
+      networkRead: false,
       timeZone: 'UTC',
       graceSeconds: 300,
       effectiveRange: { fromDate: null, untilDate: null },

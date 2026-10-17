@@ -53,6 +53,7 @@ function taskOf(fields: Partial<AutomationTask> = {}): AutomationTask {
     workspaceId: 'ws-1',
     prompt: '读一遍昨天的提交。',
     approvedMode: 'read-only',
+    networkRead: false,
     timeZone: HOST_TZ,
     graceSeconds: 900,
     effectiveRange: { fromDate: null, untilDate: null },
@@ -200,6 +201,16 @@ describe('taskLinesOf：列表里一条任务占的四行', () => {
       head: has(lines[0], 'daily-digest', '每日晨报', '已启用'),
       tail: has(lines[3], 'ws-1', '可写入工作区'),
     }).toEqual({ count: 4, head: true, tail: true });
+  });
+
+  it('开启「允许读取网页」时执行权限那一格注明；关闭时不注明', () => {
+    const on = taskLinesOf(taskOf({ networkRead: true }), null);
+    const off = taskLinesOf(taskOf({ networkRead: false }), null);
+
+    expect([on[3]?.includes('允许读取网页'), off[3]?.includes('允许读取网页')]).toEqual([
+      true,
+      false,
+    ]);
   });
 
   it('没指定工作区时那一格明说未指定，而不是留一段空白', () => {

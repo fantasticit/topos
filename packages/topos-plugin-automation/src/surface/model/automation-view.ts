@@ -128,6 +128,8 @@ export interface AutomationTaskView {
   readonly trigger: AutomationTrigger;
   readonly nextRun: AutomationNextRun;
   readonly approvedMode: AutomationApprovedMode;
+  /** 「允许读取网页」。**缺席即关**——老宿主不回这一格时，屏幕上与从前逐字节相同。 */
+  readonly networkRead?: boolean | undefined;
   /** 绑到哪个工作区。**不给即没绑**，那不是缺陷，是任务自己的形态。 */
   readonly workspaceId?: string | undefined;
   /**
@@ -263,6 +265,19 @@ export function runStatusLabelOf(status: AutomationRunStatus): string {
  */
 export function approvedModeLabelOf(mode: AutomationApprovedMode): string {
   return AUTOMATION_APPROVED_MODE_LABELS[mode];
+}
+
+/**
+ * 卡片与详情上「执行权限」那一格的值。**判据只有这一处**：开启「允许读取网页」时并入档位名
+ * 之后，不另起一行、不加标记；关闭时就是档位名本身（`topos-automation-network-read` design §2.3）。
+ * 档位名照旧只读 {@link approvedModeLabelOf} 那张唯一的表。
+ */
+export function executionScopeLabelOf(
+  mode: AutomationApprovedMode,
+  networkRead: boolean | undefined,
+): string {
+  const label = approvedModeLabelOf(mode);
+  return networkRead === true ? `${label} · 可读取网页` : label;
 }
 
 function pad2(value: number): string {

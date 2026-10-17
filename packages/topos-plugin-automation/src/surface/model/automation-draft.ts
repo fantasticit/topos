@@ -220,6 +220,8 @@ export interface AutomationDraft {
    * 而不是在类型层面假装它不可能存在。
    */
   readonly approvedMode: string;
+  /** 「允许读取网页」。缺省关；打开再保存原样带回，与 `enabled` 同一个理由。 */
+  readonly networkRead: boolean;
   /**
    * 启用与否。**编辑页上有这一格**（列表卡片上也有一个），而它同时必须原样带回：
    * 一次改名把用户在列表上打开的任务悄悄关掉，是没有任何提示的数据损失。
@@ -252,6 +254,7 @@ export function emptyAutomationDraft(timeZone: string): AutomationDraft {
     summon: null,
     // 缺省取最窄的一档，与 `readApprovedMode` 的 `undefined → 'read-only'` 同一个决定。
     approvedMode: 'read-only',
+    networkRead: false,
     /*
      * **新建缺省启用，这与存储层的 fail-closed 不是同一件事。**
      *
@@ -513,6 +516,7 @@ export function automationTaskOf(
     ...(workspaceId === '' ? {} : { workspaceId }),
     prompt: draft.prompt,
     approvedMode: mode,
+    networkRead: draft.networkRead,
     timeZone: draft.timeZone,
     graceSeconds: intOf(draft.graceSeconds),
     effectiveRange: {
@@ -543,6 +547,7 @@ export function automationDraftOf(task: AutomationTaskFields): AutomationDraft {
     deliveryTarget: task.deliveryTarget ?? '',
     summon: task.summon ?? null,
     approvedMode: task.approvedMode,
+    networkRead: task.networkRead,
     graceSeconds: String(task.graceSeconds),
     fromDate: task.effectiveRange.fromDate ?? '',
     untilDate: task.effectiveRange.untilDate ?? '',

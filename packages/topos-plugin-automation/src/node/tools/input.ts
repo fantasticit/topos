@@ -232,6 +232,42 @@ function triggerDocOf(
   return { kind, atEpochMs: resolveLocalDateTime(date, at, timeZone).epochMs };
 }
 
+/**
+ * 「允许读取网页」**不收**模型给的值。两件工具对其余未知键是静默忽略的，但这一格单独拒：
+ * 模型照着用户原话塞一个 `networkRead: true` 再看到「创建成功」，会以为已经开了。
+ */
+const NETWORK_READ_REFUSAL =
+  'networkRead（允许读取网页）只能由用户在「定时任务」编辑页的「执行权限」中开启，' +
+  '工具不能设置这一项。请去掉这一格，并转告用户到编辑页开启';
+
+/**
+ * 改动其中任何一格即关闭「允许读取网页」：这几格决定任务「去读什么、拿什么去读」。
+ * 一条已开启的任务读到注入网页后，若能改写自己或别的已开启任务的指令而开关原样保留，
+ * 一条每天定时外带数据的任务就被持久化了（`topos-automation-network-read` design §2.2）。
+ * 名称、启停、触发、时区、宽限窗、生效区间、投递目标改不动这两件事，保留原值。
+ */
+const NETWORK_READ_RESET_FIELDS = [
+  'prompt',
+  'workspaceId',
+  'summon',
+  'modelProfileId',
+  'approvedMode',
+] as const satisfies readonly (keyof AutomationTask)[];
+
+function hasOwnKey(input: unknown, key: string): boolean {
+  return typeof input === 'object' && input !== null && Object.hasOwn(input, key);
+}
+
+/** 用户已开启、且这次没改到上面那几格时才保留；比的是解析后的值，原样回传同一份指令不算改动。 */
+function networkReadKept(previous: AutomationTask | undefined, next: AutomationTask): boolean {
+  return (
+    previous?.networkRead === true &&
+    NETWORK_READ_RESET_FIELDS.every(
+      (key) => JSON.stringify(previous[key]) === JSON.stringify(next[key]),
+    )
+  );
+}
+
 export interface ToolTaskInput {
   /** 文件名就是标识；它不进正文。 */
   readonly taskId: unknown;
@@ -255,6 +291,9 @@ export interface ToolTaskInput {
  */
 export function taskFromToolInput(options: ToolTaskInput): AutomationTask {
   const { fail, input, nowEpochMs } = options;
+  if (hasOwnKey(input, 'networkRead')) {
+    throw fail(NETWORK_READ_REFUSAL);
+  }
   const previous = options.previous === undefined ? undefined : previousFieldsOf(options.previous);
   const pick = (key: BodyField): unknown => {
     const raw = fieldOf(input, key);
@@ -279,8 +318,13 @@ export function taskFromToolInput(options: ToolTaskInput): AutomationTask {
     rawTrigger === undefined || rawTrigger === null
       ? options.previous?.trigger
       : triggerDocOf(rawTrigger, timeZone, nowEpochMs, fail);
-  return taskFrom(assertId(options.taskId, fail), fields, {
+  const task = taskFrom(assertId(options.taskId, fail), fields, {
     fail,
     defaultTimeZone: options.defaultTimeZone,
   });
+  /*
+   * 不经 `previousFieldsOf`（那张表钉在 `BodyField` 上，`networkRead` 不是模型可给的一格），
+   * 像 `trigger` 那样单独赋值。
+   */
+  return { ...task, networkRead: networkReadKept(options.previous, task) };
 }

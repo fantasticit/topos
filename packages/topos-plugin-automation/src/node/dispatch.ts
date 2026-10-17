@@ -73,6 +73,8 @@ function preapprovalOf(task: AutomationTask): UnattendedPreapproval {
     return parseUnattendedPreapproval({
       approvedMode: task.approvedMode,
       allowedViolations: [],
+      // 「允许读取网页」：开启的任务，无人值守时声明只读的网络取用按标准审批模式放行。
+      networkAccess: task.networkRead ? 'read' : 'none',
     });
   } catch (error: unknown) {
     throw badPreapproval(task, error);

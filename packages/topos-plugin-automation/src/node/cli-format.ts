@@ -76,7 +76,9 @@ export function taskLinesOf(task: AutomationTask, nextEpochMs: number | null): r
     `${task.taskId}  ${task.name}  ${task.enabled ? '已启用' : '已停用'}`,
     `  执行时间：${describeTrigger(task.trigger, task.timeZone)}（${task.timeZone}）`,
     nextLineOf(nextEpochMs, task.timeZone),
-    `  工作区：${task.workspaceId ?? '未指定'}  执行权限：${APPROVED_MODE_NAMES[task.approvedMode]}`,
+    `  工作区：${task.workspaceId ?? '未指定'}  执行权限：${APPROVED_MODE_NAMES[task.approvedMode]}${
+      task.networkRead ? ' · 允许读取网页' : ''
+    }`,
   ];
 }
 

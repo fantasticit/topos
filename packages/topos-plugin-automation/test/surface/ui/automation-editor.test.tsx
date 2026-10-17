@@ -582,6 +582,7 @@ describe('保存', () => {
       enabled: false,
       prompt: '汇总昨天的构建失败并给出结论。',
       approvedMode: 'read-only',
+      networkRead: false,
       timeZone: 'UTC',
       graceSeconds: 300,
       effectiveRange: { fromDate: null, untilDate: null },
