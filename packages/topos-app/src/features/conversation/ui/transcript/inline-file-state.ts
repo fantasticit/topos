@@ -99,12 +99,14 @@ export function useInlineFile(input: InlineFileInput) {
  * **从组件里搬到这里，是因为它有了第二个读者**：图片产物那一格取不到内容时说的是
  * 同一件事。两处各抄一遍的下场是其中一处哪天改了措辞，同一件事在屏幕上出现两种说法。
  *
- * 指路写的是文件页——顶层导航上那一格就叫这个名字（`AppSidebar.tsx`）。
- * 从前这里写的是「资料库」，而界面上没有任何一处叫这个名字。
+ * 指路用的页面名由调用方从插件清单取来（`useFilePageTitle`）；取不到就不指路。
  */
-export function failureTextOf(reason: string | undefined): string {
+export function failureTextOf(reason: string | undefined, pageTitle?: string): string {
   if (reason !== undefined && reason.trim() !== '') {
     return reason;
   }
-  return '未取到该文件的内容快照：它可能已被清理，或当前无法读取。请在文件页中确认这份文件是否仍然可用，然后重试。';
+  const lead = '未取到该文件的内容快照：它可能已被清理，或当前无法读取。';
+  return pageTitle === undefined
+    ? `${lead}请稍后重试。`
+    : `${lead}请在「${pageTitle}」中确认这份文件是否仍然可用，然后重试。`;
 }

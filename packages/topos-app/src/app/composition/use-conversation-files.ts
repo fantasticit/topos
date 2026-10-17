@@ -159,13 +159,25 @@ export interface ConversationFileState {
  * 来源写了一个不存在或不属于它的界面，平台不去打开任何东西。
  */
 export function fileSourceRouteOf(catalog: readonly PluginCatalogRow[]): string | undefined {
+  return fileSourceSurfaceOf(catalog)?.id;
+}
+
+/**
+ * 文件列表那一页在清单里声明的标题（平台文案指路时用）。取法与 `fileSourceRouteOf` 同源：
+ * 页面不在目录里就是 `undefined`，调用方整句降级为不含指引的句子。
+ */
+export function fileSourcePageTitleOf(catalog: readonly PluginCatalogRow[]): string | undefined {
+  return fileSourceSurfaceOf(catalog)?.title;
+}
+
+function fileSourceSurfaceOf(catalog: readonly PluginCatalogRow[]) {
   const routes = activeCatalogSurfaces(catalog, 'route');
   for (const source of fileSourcesOf(catalog)) {
     const route = routes.find(
       (surface) => surface.pluginId === source.owner && surface.id === source.surface,
     );
     if (route !== undefined) {
-      return route.id;
+      return route;
     }
   }
   return undefined;

@@ -15,6 +15,7 @@ import {
   useInlineFile,
   type InlineFileTab,
 } from '@/features/conversation/ui/transcript/inline-file-state.js';
+import { useFilePageTitle } from '@/shared/ui/FilePageTitleProvider.js';
 import { FileIdentity } from '@/features/conversation/ui/transcript/FileIdentity.js';
 import styles from '@/features/conversation/ui/transcript/inline-file-preview.module.css';
 
@@ -76,6 +77,7 @@ export function InlineFilePreview(props: {
   onCloseSidePreview?: (() => void) | undefined;
 }) {
   const view = useInlineFile(props);
+  const pageTitle = useFilePageTitle();
   const { phase, payload, previous, tab } = view;
   const shown = tab === 'before' && previous !== null ? previous : payload;
   const mode = useMemo(
@@ -171,7 +173,7 @@ export function InlineFilePreview(props: {
       ) : null}
       {phase === 'failed' ? (
         <p className={styles.failure} data-inline-file-failure="true">
-          {failureTextOf(view.failure)}
+          {failureTextOf(view.failure, pageTitle)}
         </p>
       ) : null}
       <div className={styles.body}>

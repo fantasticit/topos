@@ -6,6 +6,7 @@ import { ImageFileGrid } from '@/features/conversation/ui/transcript/ImageFileGr
 import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview.js';
 import { FileIdentity } from '@/features/conversation/ui/transcript/FileIdentity.js';
 import type { RetrievedPayload } from '@/features/file-preview/index.js';
+import { quotedPageTitle, useFilePageTitle } from '@/shared/ui/FilePageTitleProvider.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
 
@@ -163,6 +164,7 @@ export function FileRow(props: {
  */
 function FileOverflowRow(props: { hidden: number; onOpenLibrary?: (() => void) | undefined }) {
   const open = () => props.onOpenLibrary?.();
+  const page = quotedPageTitle(useFilePageTitle());
   return (
     <div
       role="button"
@@ -183,7 +185,7 @@ function FileOverflowRow(props: { hidden: number; onOpenLibrary?: (() => void) |
         <Files />
       </span>
       <span className={styles.artifactName}>
-        另有 {props.hidden} 份产物未在此展示 · 在文件页中查看
+        另有 {props.hidden} 份产物未在此展示{page === undefined ? '' : ` · 在${page}中查看`}
       </span>
     </div>
   );

@@ -15,6 +15,8 @@
  */
 import { Alert } from 'antd';
 
+import { quotedPageTitle, useFilePageTitle } from './file-page-title.js';
+
 /** 「这一档一共有多少件」用得上千位分隔：六万一千零九十四读起来不该是一串数字。 */
 function countText(value: number): string {
   return value.toLocaleString('zh-CN');
@@ -36,6 +38,9 @@ export function FileTruncationNotice(props: {
   if (props.omitted <= 0) {
     return null;
   }
+  const page = quotedPageTitle(useFilePageTitle());
+  const rest =
+    page === undefined ? '其余文件均已保存。' : `其余文件均已保存，可在${page}中按类型查找。`;
   const total = countText(props.shown + props.omitted);
   const shown = countText(props.shown);
   return (
@@ -46,8 +51,7 @@ export function FileTruncationNotice(props: {
       data-file-truncated-surface={props.surface}
       message={
         props.surface === 'transcript'
-          ? `本次任务共产生 ${total} 份文件，此处显示最近的 ${shown} 份。` +
-            '其余文件均已保存，可在文件页中按类型查找。'
+          ? `本次任务共产生 ${total} 份文件，此处显示最近的 ${shown} 份。${rest}`
           : `共 ${total} 份文件，此处显示最近的 ${shown} 份。` +
             '请使用上方的类型筛选缩小范围；若数量异常，通常是构建产物或依赖目录被写入了任务的交付目录，' +
             '将这些内容移出该目录后即不再列出。'

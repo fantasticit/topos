@@ -7,6 +7,8 @@ import { antdTheme } from '@/shared/theme/antd-theme.js';
 import { brandIconMapOf, type PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import { BrandIconProvider } from '@topos/ui/shared/ui/BrandIcon.js';
 import { AgentAvatarProvider } from '@/shared/ui/AgentAvatar.js';
+import { fileSourcePageTitleOf } from '@/app/composition/use-conversation-files.js';
+import { FilePageTitleProvider } from '@/shared/ui/FilePageTitleProvider.js';
 import { ExternalLinkProvider } from '@/shared/ui/ExternalLinkProvider.js';
 import { FolderPickerProvider } from '@/shared/ui/FolderPickerProvider.js';
 import { AppStatics } from '@/shared/ui/app-statics.js';
@@ -56,6 +58,10 @@ export function AppProviders(props: {
     () => brandIconMapOf(props.pluginCatalog ?? []),
     [props.pluginCatalog],
   );
+  const filePageTitle = useMemo(
+    () => fileSourcePageTitleOf(props.pluginCatalog ?? []),
+    [props.pluginCatalog],
+  );
   const avatarSource = useMemo(() => createAvatarSource(bridge), [bridge]);
   /*
    * **「挑一个本机目录」这件事在这里定成一条，往下只交结果。**
@@ -93,7 +99,11 @@ export function AppProviders(props: {
         <AppStatics>
           <FolderPickerProvider pick={folderPicker}>
             <AgentAvatarProvider source={avatarSource} avatars={props.avatars}>
-              <BrandIconProvider icons={brandIcons}>{props.children}</BrandIconProvider>
+              <BrandIconProvider icons={brandIcons}>
+                <FilePageTitleProvider title={filePageTitle}>
+                  {props.children}
+                </FilePageTitleProvider>
+              </BrandIconProvider>
             </AgentAvatarProvider>
             <FolderBrowserModal browser={browser} />
           </FolderPickerProvider>

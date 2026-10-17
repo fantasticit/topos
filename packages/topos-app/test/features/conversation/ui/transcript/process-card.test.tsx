@@ -9,6 +9,7 @@ import {
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.js';
+import { FilePageTitleProvider } from '@/shared/ui/FilePageTitleProvider.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
 import {
@@ -57,7 +58,9 @@ describe('过程卡片', () => {
   it('有 locator 才渲染打开资料库入口', () => {
     const onOpenLibrary = vi.fn();
     render(
-      <ProcessCard row={{ ...toolRow, locator: 'sha256:9f2b' }} onOpenLibrary={onOpenLibrary} />,
+      <FilePageTitleProvider title="示例页">
+        <ProcessCard row={{ ...toolRow, locator: 'sha256:9f2b' }} onOpenLibrary={onOpenLibrary} />
+      </FilePageTitleProvider>,
     );
     const open = document.querySelector('[data-open-library]');
     expect(open).not.toBeNull();

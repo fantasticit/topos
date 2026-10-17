@@ -17,6 +17,7 @@ import { useRef, type ReactNode } from 'react';
 
 import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview.js';
 import { formatBytes } from '@/features/conversation/model/transcript/transcript-model.js';
+import { useFilePageTitle } from '@/shared/ui/FilePageTitleProvider.js';
 import { failureTextOf } from '@/features/conversation/ui/transcript/inline-file-state.js';
 import {
   useFileThumbnail,
@@ -71,6 +72,7 @@ function Placeholder(props: {
 
 function TileBody(props: ImageTileProps & { view: ThumbnailView }) {
   const { view } = props;
+  const pageTitle = useFilePageTitle();
   if (view.phase === 'pending') {
     return <div className={styles.skeleton ?? ''} data-image-tile-skeleton="true" />;
   }
@@ -111,7 +113,11 @@ function TileBody(props: ImageTileProps & { view: ThumbnailView }) {
         name={props.name}
         bytes={props.bytes}
         lead="无法生成这张图的缩略图"
-        detail={props.onOpenSidePreview === undefined ? '请在文件页中打开原图查看。' : undefined}
+        detail={
+          props.onOpenSidePreview === undefined && pageTitle !== undefined
+            ? `请在「${pageTitle}」中打开原图查看。`
+            : undefined
+        }
         action={
           props.onOpenSidePreview === undefined ? undefined : (
             <Button
@@ -133,7 +139,7 @@ function TileBody(props: ImageTileProps & { view: ThumbnailView }) {
       name={props.name}
       bytes={props.bytes}
       lead="未取到这张图的内容"
-      detail={failureTextOf(undefined)}
+      detail={failureTextOf(undefined, pageTitle)}
     />
   );
 }

@@ -6,6 +6,7 @@ import type { ProcessRowView } from '../lib/process-row.js';
 import { formatBytes } from '../lib/format-bytes.js';
 import { defaultOpenOf, processState, toolDetailKindOf } from '../lib/process-names.js';
 import { AgentAvatar } from './AgentAvatar.js';
+import { quotedPageTitle, useFilePageTitle } from './file-page-title.js';
 import { MarkdownBody } from './MarkdownBody.js';
 import { ProcessShell } from './ProcessShell.js';
 import styles from './process-card.module.css';
@@ -16,6 +17,7 @@ export function ProcessCard<Row extends ProcessRowView>(props: {
   onOpenLibrary?: (() => void) | undefined;
 }) {
   const row: ProcessRowView = props.row;
+  const page = quotedPageTitle(useFilePageTitle());
   const title = processTitle(row);
   const summary = processSummary(row);
   return (
@@ -48,7 +50,7 @@ export function ProcessCard<Row extends ProcessRowView>(props: {
     >
       <FailureReason row={row} />
       <ProcessDetail row={row} />
-      {row.locator === undefined ? null : (
+      {row.locator === undefined || page === undefined ? null : (
         <Button
           type="link"
           size="small"
@@ -56,7 +58,7 @@ export function ProcessCard<Row extends ProcessRowView>(props: {
           data-open-library=""
           onClick={props.onOpenLibrary}
         >
-          在文件页打开
+          在{page}中打开
         </Button>
       )}
     </ProcessShell>
