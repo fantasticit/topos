@@ -111,3 +111,19 @@
 - 按域名的允许清单未做（design §2.4）
 - 安全中心没有主动按站点建拒绝 / 允许规则的入口，按站点的规则只能从审批卡产生（design §1.4）
 - `automation_*` 工具没有安全声明，标准模式下不询问；是否补声明是一次独立裁决（design §2.2）
+
+## T3 可行性核查（2026-10-16）
+
+- [x] 沿拒绝路径核查：`@topos/core` 的审批策略对无人值守、未获只读网络预批准的调用给出
+      `unavailable` / `no-channel`；会话 `approval.resolved` 只存 `decision` 与通用 `source`，
+      审计 `approval.resolved` 存通用 `decision`、`decisionSource`、`actionSummary`、工具、
+      目标与规则字段。两处都没有「任务未开启允许读取网页」这一成因字段。
+- [x] 核查插件可用端口：`PluginAgentEnvelope` 仅含 `type`、`sessionId`、`phase`、`reason`；
+      `PluginAgentAccess` 能提交、订阅状态、处理待答请求，但不提供该次审批的结构化成因。
+      独立评审发现现有 `PluginSessionPresenter` 可经插件生命周期另加会话展示帧，然而它的
+      `modelProjection` 固定为 `none`，不能替换 core 已写入模型与审计的通用提示；没有精确成因
+      也就不能可靠选择何时补帧。根据任务开关与 `no-channel` 猜测，会把严格模式、未声明只读等
+      其他无应答场景误报成本开关未开启。
+- [x] 裁决：按交接单要求在此停止实现，不改 `@topos/core` / `@topos/host`，也不为本插件
+      往平台插件 API 加专用口子。尚未找到第二个独立真实消费者，因此也不提出平台新原语。
+      本项只归档可行性结论；没有产线改动，变异检验不适用。
