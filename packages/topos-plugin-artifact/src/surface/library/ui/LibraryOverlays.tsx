@@ -1,4 +1,4 @@
-import { Button, Typography } from 'antd';
+import { Button, Space, Typography } from 'antd';
 import { X } from '@phosphor-icons/react';
 
 import { type LibraryRow } from '../model/library-row.js';
@@ -96,6 +96,8 @@ export function PreviewOverlay(props: {
    */
   onReveal?: ((id: string, workspaceId: string | undefined) => Promise<void>) | undefined;
   onCreatePage?: ((id: string, workspaceId: string | undefined) => Promise<void>) | undefined;
+  onSaveCloud?:
+    ((id: string, workspaceId: string | undefined, name: string) => Promise<void>) | undefined;
   onClose: () => void;
 }) {
   const { metadata, onReveal, item } = props;
@@ -103,15 +105,25 @@ export function PreviewOverlay(props: {
     <FilePreviewPane
       item={item}
       extraAction={
-        props.onCreatePage !== undefined &&
-        (item.mediaType.startsWith('text/html') || /\.html?$/iu.test(item.name)) ? (
-          <Button
-            size="small"
-            onClick={() => void props.onCreatePage?.(item.id, metadata?.workspaceId)}
-          >
-            创建协作页面
-          </Button>
-        ) : undefined
+        <Space wrap>
+          {props.onSaveCloud === undefined ? null : (
+            <Button
+              size="small"
+              onClick={() => void props.onSaveCloud?.(item.id, metadata?.workspaceId, item.name)}
+            >
+              保存到云端资料
+            </Button>
+          )}
+          {props.onCreatePage !== undefined &&
+          (item.mediaType.startsWith('text/html') || /\.html?$/iu.test(item.name)) ? (
+            <Button
+              size="small"
+              onClick={() => void props.onCreatePage?.(item.id, metadata?.workspaceId)}
+            >
+              创建协作页面
+            </Button>
+          ) : null}
+        </Space>
       }
       metadata={
         metadata === undefined

@@ -31,6 +31,9 @@ describe('产物插件清单', () => {
       { id: 'artifact_read', complete: true },
       { id: 'collab_page_read', complete: true },
       { id: 'collab_page_edit', complete: true },
+      { id: 'collab_file_search', complete: true },
+      { id: 'collab_file_read', complete: true },
+      { id: 'collab_file_write', complete: true },
     ]);
     expect(manifest.declares.runs).toEqual([{ id: 'artifact-runtime' }]);
   });

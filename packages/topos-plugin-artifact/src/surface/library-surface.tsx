@@ -1,4 +1,4 @@
-import { Button, ConfigProvider } from 'antd';
+import { ConfigProvider, Modal, Tabs } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -18,6 +18,9 @@ import type { LibraryRow } from './library/model/library-row.js';
 import { LibraryPane } from './library/ui/AppLibrary.js';
 import { LIBRARY_CHANGED_TOPIC } from './surface-id.js';
 import { CollaborationWorkspace } from './collaboration/CollaborationWorkspace.js';
+import { CloudLibrary } from './library/cloud/CloudLibrary.js';
+import { CloudConflictDialog } from './library/cloud/CloudFilePanels.js';
+import { isNameConflict, readableError } from './library/cloud/cloud-types.js';
 
 /** 「我的文件」隔离界面只用到界面桥的这几样。 */
 export type LibrarySurfaceClient = LibrarySurfaceCalls &
@@ -36,6 +39,12 @@ interface Listing {
 
 const EMPTY_PAGE: LibraryPage = { rows: [], omitted: 0 };
 const BUTTON_CONFIG = { autoInsertSpace: false } as const;
+
+interface CloudUploadSource {
+  readonly id: string;
+  readonly workspaceId: string | undefined;
+  readonly name: string;
+}
 
 function listingOf(value: unknown): Listing {
   const row = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
@@ -105,7 +114,7 @@ export function LibrarySurfaceApp(props: {
   readonly scheme: LibrarySurfaceScheme;
   readonly typeSize?: number | undefined;
 }) {
-  const [view, setView] = useState<'library' | 'collaboration'>('library');
+  const [view, setView] = useState<'library' | 'cloud' | 'collaboration'>('library');
   const [pendingArtifact, setPendingArtifact] = useState<
     | {
         readonly id: string;
@@ -113,6 +122,8 @@ export function LibrarySurfaceApp(props: {
       }
     | undefined
   >();
+  const [pendingCloudUpload, setPendingCloudUpload] = useState<CloudUploadSource | null>(null);
+  const [cloudConflict, setCloudConflict] = useState<CloudUploadSource | null>(null);
   const service = useMemo(() => createLibraryService(props.client), [props.client]);
   const { page, onKindChange } = useLibraryPage(props.client, service);
   const [listing, setListing] = useState<Listing>({ currentWorkspaceId: '', workspaces: [] });
@@ -145,17 +156,69 @@ export function LibrarySurfaceApp(props: {
     () => antdTheme(props.scheme, props.typeSize),
     [props.scheme, props.typeSize],
   );
+  const saveToCloud = async (
+    source: CloudUploadSource,
+    onConflict: 'error' | 'replace' | 'keepBoth' = 'error',
+    keepDialogOnError = false,
+  ) => {
+    try {
+      const status = (await props.client.callControl('collab.status')) as { connected: boolean };
+      if (!status.connected) {
+        setPendingCloudUpload(source);
+        setView('cloud');
+        return;
+      }
+      await props.client.callControl('collab.files.from-artifact', {
+        id: source.id,
+        ...(source.workspaceId === undefined ? {} : { workspaceId: source.workspaceId }),
+        onConflict,
+      });
+      setPendingCloudUpload(null);
+      setView('cloud');
+    } catch (cause) {
+      if (isNameConflict(cause) && onConflict === 'error') {
+        setCloudConflict(source);
+        return;
+      }
+      const status = await props.client.callControl('collab.status').catch(() => null);
+      if (status !== null && !(status as { connected: boolean }).connected) {
+        setCloudConflict(null);
+        setPendingCloudUpload(source);
+        setView('cloud');
+        return;
+      }
+      if (keepDialogOnError) {
+        throw cause;
+      }
+      Modal.error({ title: '未能保存到云端资料', content: readableError(cause) });
+    }
+  };
   return (
     <ConfigProvider locale={zhCN} theme={theme} button={BUTTON_CONFIG}>
       <AppStatics>
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 12 }}>
-          {view === 'library' ? (
-            <nav aria-label="我的文件视图">
-              <Button onClick={() => setView('collaboration')}>协作页面</Button>
-            </nav>
-          ) : null}
+          <Tabs
+            activeKey={view}
+            onChange={(key) => setView(key as 'library' | 'cloud' | 'collaboration')}
+            items={[
+              { key: 'library', label: '本地文件' },
+              { key: 'cloud', label: '云端资料' },
+              { key: 'collaboration', label: '协作页面' },
+            ]}
+          />
           <div style={{ flex: 1, minHeight: 0 }}>
-            {view === 'collaboration' ? (
+            {view === 'cloud' && (
+              <CloudLibrary
+                client={props.client}
+                onBack={() => setView('library')}
+                onLogin={() => {
+                  if (pendingCloudUpload !== null) {
+                    void saveToCloud(pendingCloudUpload);
+                  }
+                }}
+              />
+            )}
+            {view === 'collaboration' && (
               <CollaborationWorkspace
                 client={props.client}
                 onBack={() => {
@@ -165,7 +228,8 @@ export function LibrarySurfaceApp(props: {
                 {...(pendingArtifact === undefined ? {} : { initialArtifact: pendingArtifact })}
                 onCreated={() => setPendingArtifact(undefined)}
               />
-            ) : (
+            )}
+            {view === 'library' && (
               <LibraryPane
                 items={page.rows}
                 omitted={page.omitted}
@@ -181,10 +245,18 @@ export function LibrarySurfaceApp(props: {
                   setPendingArtifact({ id, workspaceId });
                   setView('collaboration');
                 }}
+                onSaveCloud={(id, workspaceId, name) => saveToCloud({ id, workspaceId, name })}
               />
             )}
           </div>
         </div>
+        {cloudConflict === null ? null : (
+          <CloudConflictDialog
+            name={cloudConflict.name}
+            onCancel={() => setCloudConflict(null)}
+            onChoose={(choice) => saveToCloud(cloudConflict, choice, true)}
+          />
+        )}
       </AppStatics>
     </ConfigProvider>
   );

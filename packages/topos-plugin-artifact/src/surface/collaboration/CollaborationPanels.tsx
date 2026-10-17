@@ -49,7 +49,7 @@ export function messageOf(error: unknown): string {
 }
 
 export function LoginPane(props: { client: Client; onConnected: () => void; onBack: () => void }) {
-  const [url, setUrl] = useState('');
+  const [url, setUrl] = useState('http://127.0.0.1:8787');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -85,7 +85,7 @@ export function LoginPane(props: { client: Client; onConnected: () => void; onBa
       >
         <Typography.Title level={2}>连接协作服务</Typography.Title>
         <Typography.Paragraph type="secondary">
-          使用管理员提供的服务地址和账号，访问受邀页面。
+          使用服务地址和账号，访问云端资料与受邀页面。远程服务请填写管理员提供的 HTTPS 地址。
         </Typography.Paragraph>
         <Form layout="vertical" component={false}>
           <Form.Item label="服务地址" htmlFor="collab-service-url" required>

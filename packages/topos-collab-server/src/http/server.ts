@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { CollaborationError, type createCollaborationStore } from '../store/collaboration-store.js';
 import type { Properties } from '../store/table-store.js';
 import { attachRealtime } from './realtime.js';
+import { routeFiles } from './file-routes.js';
 
 type Store = ReturnType<typeof createCollaborationStore>;
 
@@ -83,7 +84,11 @@ function statusOf(error: CollaborationError): number {
   ) {
     return 403;
   }
-  if (error.code === 'VERSION_CONFLICT' || error.code === 'OPERATION_REUSED') {
+  if (
+    error.code === 'VERSION_CONFLICT' ||
+    error.code === 'OPERATION_REUSED' ||
+    error.code === 'FILE_NAME_CONFLICT'
+  ) {
     return 409;
   }
   if (error.code.endsWith('MISSING')) {
@@ -424,6 +429,9 @@ async function route(
     return;
   }
   if (await routeCollections(store, live, request, response, userId, method, url, path)) {
+    return;
+  }
+  if (await routeFiles({ store, request, response, userId, path, url, method, bodyOf, send })) {
     return;
   }
   if (path[0] !== 'v1' || path[1] !== 'pages' || path[2] === undefined) {

@@ -101,6 +101,45 @@
             "version": 1,
             "tone": "amber"
           }
+        },
+        {
+          "id": "collab_file_search",
+          "title": "检索云端资料",
+          "icon": {
+            "kind": "symbol",
+            "name": "file-search"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
+        },
+        {
+          "id": "collab_file_read",
+          "title": "读取云端资料",
+          "icon": {
+            "kind": "symbol",
+            "name": "file-text"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
+        },
+        {
+          "id": "collab_file_write",
+          "title": "保存云端资料",
+          "icon": {
+            "kind": "symbol",
+            "name": "file-plus"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "amber"
+          }
         }
       ],
       "prompts": [
@@ -154,7 +193,17 @@
         "collab.table.get",
         "collab.table.add",
         "collab.table.update",
-        "collab.table.delete"
+        "collab.table.delete",
+        "collab.files.list",
+        "collab.files.read",
+        "collab.files.folder",
+        "collab.files.upload",
+        "collab.files.from-artifact",
+        "collab.files.update",
+        "collab.files.delete",
+        "collab.files.versions",
+        "collab.files.content",
+        "collab.files.restore"
       ],
       "peerOnlyControls": [
         "library.publish-file",

@@ -26,7 +26,7 @@ it('用户能从我的文件进入协作页面并返回', async () => {
     },
   };
   render(<LibrarySurfaceApp client={client} scheme="light" />);
-  fireEvent.click(screen.getByRole('button', { name: '协作页面' }));
+  fireEvent.click(screen.getByRole('tab', { name: '协作页面' }));
   await waitFor(() => expect(screen.getByRole('heading', { name: '协作页面' })).toBeTruthy());
   fireEvent.click(screen.getByRole('button', { name: '返回我的文件' }));
   expect(document.querySelector('[data-view="library"]')).not.toBeNull();

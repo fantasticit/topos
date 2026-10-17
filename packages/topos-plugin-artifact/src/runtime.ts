@@ -45,6 +45,7 @@ import { createArtifactPublishTool } from './tools/artifact-publish.js';
 import { createArtifactReadTool } from './tools/artifact-read.js';
 import { createArtifactSearchTool } from './tools/artifact-search.js';
 import { createCollabPageTools } from './tools/collab-page.js';
+import { createCollabFileTools } from './tools/collab-file.js';
 
 import { ARTIFACT_PLUGIN_ID } from './identity.js';
 
@@ -246,6 +247,9 @@ export function artifactToolExtension(): ToolExtension {
       createArtifactSearchTool({ library }),
       createArtifactReadTool({ library }),
       ...createCollabPageTools(
+        `${run.session.workspace.process.home}\0${run.session.workspace.userId}`,
+      ),
+      ...createCollabFileTools(
         `${run.session.workspace.process.home}\0${run.session.workspace.userId}`,
       ),
     ];

@@ -3,6 +3,7 @@ import type { PluginControlContext } from '@topos/plugin-node-api';
 
 import { collabClient, type createCollabClient } from './collab-client.js';
 import { libraryForControl, retrieveArtifact, workspaceIdOf } from './library-query.js';
+import { FILE_CONTROL_HANDLERS } from './file-control.js';
 
 type Client = ReturnType<typeof createCollabClient>;
 type Params = Record<string, unknown>;
@@ -34,6 +35,7 @@ function numberParam(params: Params, name: string): number {
 }
 
 const handlers: Readonly<Record<string, Handler>> = {
+  ...FILE_CONTROL_HANDLERS,
   async 'collab.login'(client, _context, params, key) {
     await client.login(
       key,
@@ -90,6 +92,36 @@ const handlers: Readonly<Record<string, Handler>> = {
         title: payload.name,
         files: { 'index.html': Buffer.from(payload.bytes, 'base64').toString('utf8') },
         sourceArtifactId: requiredString(params, 'id'),
+      },
+      context.signal,
+    );
+  },
+  async 'collab.files.from-artifact'(client, context, params, key) {
+    const workspaceId = workspaceIdOf(context, params);
+    const payload = await retrieveArtifact(
+      context,
+      libraryForControl(context, workspaceId),
+      requiredString(params, 'id'),
+      false,
+    );
+    if (Buffer.from(payload.bytes, 'base64').length > 8 * 1024 * 1024) {
+      throw new ControlError('FILE_TOO_LARGE', '产物超过 8 MB，请在本地缩小后重试。');
+    }
+    const onConflict = params.onConflict ?? 'error';
+    if (onConflict !== 'error' && onConflict !== 'replace' && onConflict !== 'keepBoth') {
+      throw new ControlError('INVALID_PARAMS', '同名文件处理方式无效。');
+    }
+    return client.request(
+      key,
+      'POST',
+      '/v1/files',
+      {
+        kind: 'file',
+        parentId: params.parentId === undefined ? null : requiredString(params, 'parentId'),
+        name: payload.name,
+        mediaType: payload.mediaType,
+        data: payload.bytes,
+        onConflict,
       },
       context.signal,
     );

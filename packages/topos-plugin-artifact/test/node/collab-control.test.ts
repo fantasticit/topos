@@ -64,3 +64,44 @@ it('页面控制面通过宿主保持实时连接', async () => {
   await handleCollabControl(client, context, 'collab.watch', { pageId: 'page-1' });
   expect(endpoints).toEqual(['ws://127.0.0.1:8787/v1/pages/page-1/live']);
 });
+
+it('云端资料控制面使用受控路径与当前账号会话，上传内容不回传令牌', async () => {
+  const requests: Array<{ url: string; method: string; body: string | undefined }> = [];
+  const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    requests.push({
+      url: String(input),
+      method: init?.method ?? 'GET',
+      body: init?.body?.toString(),
+    });
+    return Response.json(
+      String(input).endsWith('/login') ? { token: 'private-token' } : { id: 'file-1' },
+    );
+  });
+  const client = createCollabClient(fetcher);
+  const context = { home: '/tmp/topos-file-control', userId: 'user-1' };
+  await handleCollabControl(client, context, 'collab.login', {
+    url: 'http://127.0.0.1:8787',
+    email: 'me@localhost',
+    password: 'long-secret-password',
+  });
+  await handleCollabControl(client, context, 'collab.files.list', {
+    parentId: 'folder-1',
+    query: '简报',
+    page: 2,
+  });
+  const uploaded = await handleCollabControl(client, context, 'collab.files.upload', {
+    parentId: 'folder-1',
+    name: '简报.txt',
+    mediaType: 'text/plain',
+    data: 'aGk=',
+    onConflict: 'replace',
+  });
+  expect(requests.at(-2)?.url).toContain('/v1/files?parentId=folder-1&query=');
+  expect(requests.at(-1)).toMatchObject({ url: 'http://127.0.0.1:8787/v1/files', method: 'POST' });
+  expect(JSON.parse(requests.at(-1)?.body ?? '{}') as unknown).toMatchObject({
+    parentId: 'folder-1',
+    data: 'aGk=',
+    onConflict: 'replace',
+  });
+  expect(JSON.stringify(uploaded)).not.toContain('private-token');
+});

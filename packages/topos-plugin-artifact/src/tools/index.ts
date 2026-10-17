@@ -16,6 +16,9 @@ export const ARTIFACT_TOOL_NAMES = [
   'artifact_read',
   'collab_page_read',
   'collab_page_edit',
+  'collab_file_search',
+  'collab_file_read',
+  'collab_file_write',
 ] as const;
 
 export type ArtifactToolName = (typeof ARTIFACT_TOOL_NAMES)[number];
@@ -34,3 +37,4 @@ export { ARTIFACT_SEARCH_TOOL_NAME, createArtifactSearchTool } from './artifact-
 export type { ArtifactReadToolOptions } from './artifact-read.js';
 export { ARTIFACT_READ_TOOL_NAME, createArtifactReadTool } from './artifact-read.js';
 export { createCollabPageTools } from './collab-page.js';
+export { createCollabFileTools } from './collab-file.js';

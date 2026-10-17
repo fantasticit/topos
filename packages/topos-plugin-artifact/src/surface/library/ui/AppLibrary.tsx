@@ -52,6 +52,8 @@ export type { RetrievedPayload } from '@topos/ui/shared/file-preview/index.js';
 export function LibraryPane(props: {
   onAddToTask?: ((rows: readonly LibraryRow[], signal: AbortSignal) => Promise<void>) | undefined;
   onCreatePage?: ((id: string, workspaceId: string | undefined) => Promise<void>) | undefined;
+  onSaveCloud?:
+    ((id: string, workspaceId: string | undefined, name: string) => Promise<void>) | undefined;
   onDelete?: ((id: string, workspaceId: string) => Promise<void>) | undefined;
   items?: readonly LibraryRow[];
   workspaces?: readonly ListedWorkspace[];
@@ -365,6 +367,7 @@ export function LibraryPane(props: {
               item={preview}
               metadata={preview.row}
               onCreatePage={props.onCreatePage}
+              onSaveCloud={props.onSaveCloud}
               onClose={() => setPreview(null)}
               {...(props.onReveal === undefined ? {} : { onReveal: props.onReveal })}
             />

@@ -143,6 +143,10 @@ export function createCollabClient(
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         ...(signal === undefined ? {} : { signal }),
       });
+      if (response.status === 401 && connections.get(key) === connection) {
+        live.disconnect(key);
+        connections.delete(key);
+      }
       return responseBody(response);
     },
   };

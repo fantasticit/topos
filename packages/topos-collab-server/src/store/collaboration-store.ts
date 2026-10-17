@@ -7,6 +7,7 @@ import { grantMember, revokeMember } from './member-access.js';
 import { createTableStore } from './table-store.js';
 import { createVersionStore } from './version-store.js';
 import { createPublicationStore } from './publication-store.js';
+import { createFileStore } from './file-store.js';
 import { assertFileName, assertFiles } from './page-files.js';
 import { anchorHtml, hasHtmlAnchor } from './html-anchors.js';
 
@@ -522,6 +523,7 @@ export function createCollaborationStore(filename: string) {
     readVersion: versions.readVersion,
     transaction,
   });
+  const files = createFileStore(db, transaction);
   return Object.freeze({
     ...createIdentityMethods(db),
     assertPageAccess(userId: string, pageId: string): void {
@@ -534,6 +536,7 @@ export function createCollaborationStore(filename: string) {
     ...invitations,
     ...versions,
     ...publications,
+    ...files,
     close: () => db.close(),
   });
 }
