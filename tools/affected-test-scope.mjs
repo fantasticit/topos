@@ -209,15 +209,16 @@ const TEST_RUNNER_CONFIG =
  * 开发期配置文件：只影响本包自己的用例或检查，不进入产物，也不进入任何下游包的加载链。
  *
  * 保守范围：测试运行器配置（`vitest*.config.*` / `vitest.*.workspace.*`）、包内 eslint 配置，
- * 以及 `tsconfig.json`——**仅当包内另有 `tsconfig.build.json` 承担构建时**。构建直接用
- * `tsconfig.json` 的包，它决定产物，仍按生产改动。`tsconfig.build.json`、`vite.*.config.*`
- * （surface 产物）、`package.json` 一律不在此列。下游包的用例经 `@/` 与跨包别名读源码而非
- * `dist`，所以 `tsconfig.json` 的编译选项变化不会改变它们的行为。
+ * 以及 `tsconfig.json`——**仅当包内另有 `tsconfig.build.json`，且本次推送里
+ * 它只改了 `compilerOptions.paths`**（由推送流程比对 base / head 后打 `tsconfigPathsOnly`）。
+ * `tsconfig.build.json` 继承它，target / module / strict 等任何其它键一变都会改 dist，
+ * 整文件新增或删除、解析失败同理，一律按生产改动。`tsconfig.build.json`、`vite.*.config.*`
+ * （surface 产物）、`package.json` 也不在此列。
  */
 export function isDevelopmentConfigFile(file, workspace) {
   const relative = normalized(file).slice(workspace.directory.length + 1);
   if (relative === 'tsconfig.json') {
-    return workspace.hasBuildTsconfig === true;
+    return workspace.hasBuildTsconfig === true && workspace.tsconfigPathsOnly === true;
   }
   return TEST_RUNNER_CONFIG.test(relative);
 }

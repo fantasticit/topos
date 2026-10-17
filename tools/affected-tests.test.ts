@@ -20,6 +20,7 @@ import {
   duplicatedCoverageFiles,
   duplicatedTargetKeys,
   loadWorkspacePackages,
+  onlyPathsChanged,
   longCoverageScopeProblem,
   onlyPortableManifestScriptsChanged,
   nativeWindowsTestPlansForChanges,
@@ -205,10 +206,17 @@ const workspaces: WorkspacePackage[] = [
 ];
 
 describe('开发期配置文件的测试范围', () => {
-  const withBuildConfig = (hasBuildTsconfig: boolean): WorkspacePackage[] =>
+  const withBuildConfig = (
+    hasBuildTsconfig: boolean,
+    tsconfigPathsOnly = true,
+  ): WorkspacePackage[] =>
     workspaces.map((workspace) =>
-      workspace.name === '@topos/plugin-work' ? { ...workspace, hasBuildTsconfig } : workspace,
+      workspace.name === '@topos/plugin-work'
+        ? { ...workspace, hasBuildTsconfig, tsconfigPathsOnly }
+        : workspace,
     );
+  const base =
+    '{ "compilerOptions": { "target": "ES2022", "paths": { "@core": ["a"], "@/*": ["b"] } } }';
 
   test('vitest 配置只触发本包，不扩散到反向依赖', () => {
     expect(
@@ -216,7 +224,38 @@ describe('开发期配置文件的测试范围', () => {
     ).toEqual(['@topos/plugin-work']);
   });
 
-  test('另有 tsconfig.build.json 时 tsconfig.json 只触发本包', () => {
+  test('tsconfig.json 只改 paths（容许注释与尾逗号）：不扩散判据成立', () => {
+    const after =
+      '// 注释\n{ "compilerOptions": { "target": "ES2022", "paths": { "@/*": ["b"], }, }, }';
+    expect(onlyPathsChanged(base, after)).toBe(true);
+  });
+
+  test('tsconfig.json 改了 target 等非 paths 键：按生产改动', () => {
+    const after = base.replace('ES2022', 'ES2020');
+    expect(onlyPathsChanged(base, after)).toBe(false);
+  });
+
+  test('tsconfig.json 改 paths 的同时还改了别的键：按生产改动', () => {
+    const after = base.replace('ES2022', 'ES2020').replace('"@core": ["a"], ', '');
+    expect(onlyPathsChanged(base, after)).toBe(false);
+  });
+
+  test('tsconfig.json 解析失败或整文件新增删除：按生产改动', () => {
+    expect(onlyPathsChanged(base, '{ "compilerOptions": ')).toBe(false);
+    expect(onlyPathsChanged(null, base)).toBe(false);
+    expect(onlyPathsChanged(base, null)).toBe(false);
+  });
+
+  test('未判定为仅改 paths 时，有 build 配置的包改 tsconfig.json 仍扩散', () => {
+    expect(
+      affectedWorkspaceNames(
+        ['packages/topos-plugin-work/tsconfig.json'],
+        withBuildConfig(true, false),
+      ),
+    ).toEqual(['@topos/host', '@topos/plugin-work']);
+  });
+
+  test('另有 tsconfig.build.json 且仅改 paths 时 tsconfig.json 只触发本包', () => {
     expect(
       affectedWorkspaceNames(['packages/topos-plugin-work/tsconfig.json'], withBuildConfig(true)),
     ).toEqual(['@topos/plugin-work']);

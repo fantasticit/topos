@@ -34,6 +34,9 @@ import {
 import { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
 import { scopeFilesForPush } from './affected-lockfile.mjs';
+import { withTsconfigPathsOnly } from './affected-tsconfig.mjs';
+
+export { onlyPathsChanged } from './affected-tsconfig.mjs';
 
 export { lockfileWorkspaceFiles } from './affected-lockfile.mjs';
 
@@ -519,7 +522,13 @@ export function runAffectedTestsForPush(
   const updates = parsePushUpdates(input);
   validatePushContext(updates, repoRoot);
   const files = changedFilesForPush(updates, repoRoot, remoteName);
-  const workspaces = loadWorkspacePackages(repoRoot);
+  const workspaces = withTsconfigPathsOnly(
+    files,
+    loadWorkspacePackages(repoRoot),
+    updates,
+    repoRoot,
+    remoteName,
+  );
   const scopeFiles = scopeFilesForPush(files, updates, repoRoot, remoteName, workspaces);
   const affected = affectedWorkspaceNames(scopeFiles, workspaces);
   const portableManifestOnly =

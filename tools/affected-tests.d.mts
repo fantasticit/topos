@@ -8,6 +8,8 @@ export interface WorkspacePackage {
   readonly scripts: readonly string[];
   /** 包内另有 `tsconfig.build.json` 承担构建，`tsconfig.json` 因此只服务类型检查与测试。 */
   readonly hasBuildTsconfig?: boolean;
+  /** 本次推送里 `tsconfig.json` 只改了 `compilerOptions.paths`（由推送流程比对得出）。 */
+  readonly tsconfigPathsOnly?: boolean;
 }
 
 export interface PushUpdate {
@@ -110,3 +112,5 @@ export function lockfileWorkspaceFiles(
   after: string | null,
   workspaces: readonly WorkspacePackage[],
 ): string[] | null;
+
+export function onlyPathsChanged(before: string | null, after: string | null): boolean;
