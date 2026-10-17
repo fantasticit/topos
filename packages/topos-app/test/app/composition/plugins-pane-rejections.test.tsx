@@ -39,11 +39,11 @@ const MEMORY = '@fixture/plugin-recall';
 const PIPELINE = '@fixture/plugin-pipeline';
 const STRANGER = '@fixture/plugin-stranger';
 
-/** 知识库与定时任务只在目录组有卡；记忆、工作流只在能力组有卡。 */
-const CATALOG = [catalogRow(NOTES, '知识库'), catalogRow(SCHEDULE, '定时任务')];
+/** 示例插件甲与示例插件乙只在目录组有卡；丙、丁只在能力组有卡。 */
+const CATALOG = [catalogRow(NOTES, '示例插件甲'), catalogRow(SCHEDULE, '示例插件乙')];
 const CAPABILITIES = [
-  capabilityRow('recall', MEMORY, '记忆'),
-  capabilityRow('pipeline', PIPELINE, '工作流'),
+  capabilityRow('recall', MEMORY, '示例插件丙'),
+  capabilityRow('pipeline', PIPELINE, '示例插件丁'),
 ];
 
 function rejection(
@@ -138,8 +138,8 @@ describe('未生效的命令按提供方归属', () => {
     const schedule = document.querySelector(
       `[data-catalog-plugin="${SCHEDULE}"] [data-command-rejected]`,
     );
-    expect(notes?.textContent?.includes('定时任务')).toBe(true);
-    expect(schedule?.textContent?.includes('知识库')).toBe(true);
+    expect(notes?.textContent?.includes('示例插件乙')).toBe(true);
+    expect(schedule?.textContent?.includes('示例插件甲')).toBe(true);
     expect(notes?.textContent).not.toBe(schedule?.textContent);
     const page = document.querySelector('[data-view="plugins"]')?.textContent ?? '';
     expect(page.includes(NOTES) || page.includes(SCHEDULE)).toBe(false);

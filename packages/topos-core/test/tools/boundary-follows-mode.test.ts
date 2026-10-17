@@ -299,7 +299,7 @@ describe('运行时必需的落点：三档都拒', () => {
     home = path.join(fixture.base, 'home');
     fs.mkdirSync(path.join(home, 'users'), { recursive: true });
     fs.mkdirSync(path.join(home, 'bin'), { recursive: true });
-    fs.mkdirSync(path.join(home, 'desktop', 'themes'), { recursive: true });
+    fs.mkdirSync(path.join(home, 'desktop', 'scratch-a'), { recursive: true });
   });
 
   it('完全访问档下也改不了会话日志——审计链不归沙箱档位管', async () => {
@@ -354,11 +354,11 @@ describe('运行时必需的落点：三档都拒', () => {
 
   /*
    * **保护只到点名的那几个为止**，不是「整个 `.topos` 都碰不得」。
-   * 前者是一份说得出理由的清单，后者会把「改主题」这类正当操作一起拦掉——
+   * 前者是一份说得出理由的清单，后者会把「改条目」这类正当操作一起拦掉——
    * 而拦掉之后模型看不出为什么，只会换个写法反复重试。
    */
   it('数据根里没被点名的目录照写——保护的是那几个落点，不是整棵树', async () => {
-    const target = underHome('desktop', 'themes', 'dusk.json');
+    const target = underHome('desktop', 'scratch-a', 'dusk.json');
 
     const result = await createWriteTool().execute(
       { path: target, contents: '{"id":"dusk"}' },
