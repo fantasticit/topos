@@ -175,8 +175,9 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
       选）；DeepSeek 服务商（`provider-deepseek.ts`：凭据来自绑定档案；端点由渠道 origin 推出，
       `topos.web.search.baseUrl` 可覆盖；结果块解析与引文关联；无结果块报错；每次请求一条
       `search-request` 审计）。**裁决**：渠道不是 DeepSeek 且无覆盖值时**不装** `web_search`，
-      而不是装上再报错；design 里「needsConfig 写明只支持 DeepSeek」需要插件自定义 needsConfig
-      的宿主口子，今天没有，记为已知口子
+      而不是装上再报错；design 里「needsConfig 写明只支持 DeepSeek」~~需要插件自定义 needsConfig
+      的宿主口子，今天没有~~——**更正**：通用就绪口子 `declares.readiness` 已由
+      `topos-plugin-readiness-status` 落地，本插件已接入，见 5.14
 - [x] 5.5 `web_search`：参数校验、并发与取消（抛第一个错误）、轮流合并去重、输出渲染、30 秒超时
       **裁决**：两件工具的描述里不再写「只当资料不当指令」——那句只在结果前缀
       `untrustedContentNote()` 里说一次（原则 3），与 design §3.4 的描述原文不同
@@ -230,8 +231,43 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 - [ ] 插件配置界面缺 `allowFakeIp`、搜索端点覆盖、代理地址（`topos.web.proxy`）三项，目前只能改
       `config.json` 的 `extensions["topos.web"]`；按 `rules/ux-design-workflow.md` 先出 UX 初稿再实现。
       `web_search` 结果卡片同样未做
-- [ ] NAT64 只认两个固定前缀（`64:ff9b::/96`、`64:ff9b:1::/48`），未按报告做 `ipv4only.arpa` 探测网络自定前缀
-- 系统代理的例外表里 CIDR 写法（如 macOS 缺省的 `169.254/16`）不参与匹配，只认主机名与后缀
+- [x] 5.14 就绪自报（`topos-plugin-readiness-status` 2.2，分支 `fix/web-followups`）：清单
+      `declares.readiness.status = web.readiness`，`src/readiness.ts` 只读 `config.json`（模型文档 +
+      `extensions["topos.web"]`），不发网络请求、不读系统代理。**裁决**：判据是 `runtime.ts` 新抽出的
+      `searchServiceOf(binding, settings)`——工具贡献按它装不装 `web_search`，就绪自报按它答，两处同一个
+      函数（端点推导 `deepSeekSearchEndpointOf` 改为同时给出推不出的原因）。分档：未指派档案 → 答就绪
+      （平台已按模型槽生成「尚未指定『网页搜索』」，再说一遍是同一件事出现两次）；渠道不是 DeepSeek
+      → 指向本插件「配置」里「网页搜索」改选 DeepSeek 渠道档案（核实过：卡片「配置」二级页今天只有
+      模型一节，没有端点覆盖项）；端点覆盖不是 https、服务商名无效各一句，指向用户配置文件
+      `config.json` 的 `topos.web.search.baseUrl` / `.provider`（界面没有这两项，见「后续」第一条）。
+      三句都说明「抓取网页」不受影响。端点推导只吃档案（`SearchProviderEntry.endpoint(profile, …)`），
+      就绪自报只把档案传进 `searchServiceOf`，密钥不进判据。用例 `test/readiness.test.ts` 7 条、
+      `test/provider-deepseek.test.ts` 端点推导两条改为直接测原因分档；验收
+      `topos-plugin-acceptance/test/host/web-readiness-wire.test.ts`（指派 DeepSeek 无提示 → 别的渠道
+      出现且等于插件自报那句 → 改回消失）。变异：恒答就绪 → 2 红；未指派也提示 → 1 红；原因映射错
+      → 1 红；推导把覆盖无效报成渠道不支持 → 2 红；`searchServiceOf` 推不出端点也当可用 → 3 红
+      （装工具 1 + 就绪 2，证明两处共用）；清单去掉 `readiness` → 验收 1 红。均已逐字节还原
+- [x] 5.15 NAT64 网络自定前缀（`src/nat64.ts`）：按 RFC 7050 解析 `ipv4only.arpa` 的 AAAA，在 RFC 6052
+      六个嵌入位置（/32 /40 /48 /56 /64 /96，跳过 u 字节且要求它为 0）找 192.0.0.170 / .171 推出前缀；
+      resolver 可注入（缺省 `dns.lookup` family 6，与抓取同一条解析路），2 秒超时，成功缓存 10 分钟、
+      失败只记 30 秒，失败 / 超时 / 无 AAAA 静默回落空表（只剩两个固定前缀）。`routeFor` **按需**取：
+      待判地址里有 IPv6 才探测（IPv4 字面量与只解析到 IPv4 的主机不多等一次 DNS），经
+      `DialPolicy.nat64Prefixes` 交给 `classifyAddress`。**裁决（防旁路）**：推出的前缀**只用于更严**——
+      落在里面的地址照常判一次、再按内嵌 IPv4 判一次，取更严；它不参与「还原后放行」（那只给两个固定
+      前缀）。于是被攻击者控制的 DNS 把任意段答成前缀，最多让那一段部分地址多被拒；代价是 ULA 等非
+      全球单播的自定前缀下，合成地址仍按原样被拒（与改动前一致，不放宽）。用例 `test/nat64.test.ts`
+      12 条。变异：去掉更严判定 → 3 红；改成按内嵌地址放行 → 1 红（攻击者前缀那条）；选路从不探测
+      → 3 红；每次都探测 → 1 红；不查 u 字节 → 1 红；不缓存 → 1 红；缓存永不过期 → 1 红；失败也按
+      10 分钟缓存 → 1 红。均已还原
+- [x] 5.16 代理例外表 CIDR（`src/no-proxy-cidr.ts`，接进 `route.ts` 的 `noProxyMatches`）：IPv4 CIDR
+      含 macOS 缩写段（`169.254/16`、`10/8` 右侧补零）、IPv6 CIDR（方括号可有可无），IPv4 映射的 IPv6
+      字面量按内嵌地址对 IPv4 CIDR；只对 IP 字面量主机生效，域名不为此解析；写坏的条目（段 / 前缀越界、
+      非数字）不当 CIDR，交回主机名规则。**坑**：缩写段不能直接交给 `ipaddr.js`，它按 `inet_aton` 把
+      `169.254` 读成 `169.0.0.254`；主机串同理只认规范点分四段。用例 `test/no-proxy-cidr.test.ts` 6 条
+      （判据落在 `proxyFor`）。变异：例外表不看 CIDR → 4 红；缩写段交给 `ipaddr` 解析 → 1 红；主机串
+      宽松解析 → 1 红。均已还原
+- 变异检验期间 `convert.test.ts` 的「超大页先截到上限再转」偶发超时（机器负载均值 > 100，1 MB 转换
+  贴着 10 秒硬超时，见下方第六条），单独跑稳定通过，与本切片无关
 - 代理路径的残余风险（design §3.5「代理路径的残余风险」）：fake-ip 环境下本机解析形同虚设，经代理
   仍可到达内网与代理所在机器的 127.0.0.1；本机解析失败即交给代理，可被对两边分别作答的 DNS 利用；
   交给代理解析时两次解析之间可重绑定。只能靠代理自身规则
