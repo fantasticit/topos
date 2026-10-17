@@ -267,17 +267,18 @@ describe('压缩之后的缓存基线', () => {
     );
 
     // 而这一次调用**必须通过**：前部变更是压缩自己做的，它得为此重设基线。
-    const thrown = await harness.model
+    const outcome = await harness.model
       .call({ model: 'gpt-test', messages: after.messages })
-      .then(() => undefined)
-      .catch((error: unknown) => error);
+      .then((value) => ({ value }))
+      .catch((error: unknown) => ({ error }));
 
-    expect(isModelError(thrown, 'MODEL_CACHE_PREFIX_MUTATED')).toBe(false);
-    expect(thrown).toBeUndefined();
+    expect('error' in outcome ? outcome.error : undefined).toBeUndefined();
     // 承认过，而不是把守卫关掉了。
     expect(harness.rebases()).toBe(1);
-    // 缓存守卫仍在场（`cache: false` 时客户端不带基线）：不是靠把守卫关掉才没炸。
-    expect(harness.model.cache).toBeDefined();
+    // 缓存守卫仍在场且生效：`cacheApplied` 是客户端公开面上「本次调用缓存是否在起作用」的
+    // 读数（等于装配器的 `enabled`）。只断言 `model.cache` 在场区分不了「在场但被降级禁用」——
+    // 被禁用的装配器不查前缀，调用照样不炸，`rebases` 计数照样是 1。
+    expect('value' in outcome ? outcome.value.cacheApplied : undefined).toBe(true);
   });
 
   /**
