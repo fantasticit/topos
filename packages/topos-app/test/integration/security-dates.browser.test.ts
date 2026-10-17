@@ -61,6 +61,9 @@ describe('安全设置日期选择', () => {
       await enterDate(page, '开始时间', '2026-09-01 09:30');
       await page.getByLabel('开始时间', { exact: true }).click();
       await page.locator('.ant-picker-dropdown:visible [title="2026-09-02"]').click();
+      await expect
+        .poll(() => page.getByLabel('开始时间', { exact: true }).inputValue())
+        .toBe('2026-09-02 09:30');
       await page.getByRole('button', { name: '应用筛选', exact: true }).click();
       expect((await resultOf(page)).value.from).toBe(Date.parse('2026-09-02T09:30:00-07:00'));
       const picker = page
