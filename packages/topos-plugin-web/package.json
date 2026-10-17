@@ -68,7 +68,12 @@
         }
       ],
       "prompts": [],
-      "controls": [],
+      "controls": [
+        "web.readiness"
+      ],
+      "readiness": {
+        "status": "web.readiness"
+      },
       "surfaces": [],
       "appActions": [],
       "events": [

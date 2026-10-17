@@ -21,7 +21,11 @@
       因此不构成新的界面形态，不出初稿。用例 `test/readiness.test.ts` 5 条（无服务器 → 就绪 / 全部停用 → 差一件事 /
       有启用的 → 就绪 / 无配置存储 / 清单登记）；验收 `test/host/mcp-readiness-wire.test.ts`：无服务器无提示 → 全部停用有 →
       启用一个消失 → 停用后再出现。变异：「只看有没有已启用的」（零服务器也提示）→ 插件红 1 条、验收红 1 条，已还原
-- [ ] 2.2 联网插件：未配搜索服务密钥时自报
+- [x] 2.2 联网插件（`@topos/plugin-web`，`web.readiness`）：「网页搜索」指派了档案、但推不出搜索服务
+      （渠道不是 DeepSeek 且无经确认的 https 端点覆盖，或搜索设置无效）时自报；未指派时不自报（平台按
+      模型槽已说）。判据与装不装 `web_search` 共用 `searchServiceOf`。只读配置、不发请求。用例
+      `topos-plugin-web/test/readiness.test.ts` 7 条，验收 `test/host/web-readiness-wire.test.ts`；变异结果见
+      `topos-prompt-hygiene-and-web-access/tasks.md` 5.14
 - [ ] 2.3 `@topos/plugin-external-agent`：缺命令行工具时自报（今天只在插件自己的页面里说）
 
 ## 已知口子
