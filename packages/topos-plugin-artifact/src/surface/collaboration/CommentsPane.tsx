@@ -6,6 +6,18 @@ import type { Client, Comment, Member, Page } from './CollaborationPanels.js';
 import { messageOf } from './CollaborationPanels.js';
 import styles from './collaboration-workspace.module.css';
 
+function nodeLabelOf(element: Element): string {
+  const title = [element.getAttribute('aria-label'), element.getAttribute('title')]
+    .map((value) => value?.trim())
+    .find(Boolean);
+  const heading = element.querySelector('h1, h2, h3, h4, h5, h6')?.textContent;
+  const direct = [...element.childNodes]
+    .filter((node) => node.nodeType === Node.TEXT_NODE)
+    .map((node) => node.textContent ?? '')
+    .join(' ');
+  return (title || heading || direct || '').trim().replace(/\s+/gu, ' ').slice(0, 48) || '页面区域';
+}
+
 export function CommentsPane(props: {
   readonly client: Client;
   readonly page: Page;
@@ -27,7 +39,7 @@ export function CommentsPane(props: {
     const document = new DOMParser().parseFromString(html, 'text/html');
     return [...document.querySelectorAll('[data-topos-node-id]')].map((element) => ({
       id: element.getAttribute('data-topos-node-id') ?? '',
-      label: (element.textContent ?? '').trim().slice(0, 80) || element.tagName.toLowerCase(),
+      label: nodeLabelOf(element),
     }));
   }, [props.page.files]);
   const nodeIds = new Set(nodes.map((node) => node.id));

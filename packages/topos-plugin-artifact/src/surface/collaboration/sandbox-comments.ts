@@ -10,12 +10,13 @@ export function sandboxCommentScript(nonce: string, parentOrigin: string): strin
   const targetOrigin = parentOrigin === 'null' ? '*' : parentOrigin;
   let enabled = false;
   let selected = null;
+  let selectedRegion = null;
   let excerpt = '';
   let hover = null;
   const anchorOf = (element) => element?.closest?.('[data-topos-node-id]') || null;
-  const send = (type, element, text = '') => {
+  const send = (type, element, text = '', region = element) => {
     if (!element) return;
-    const rect = element.getBoundingClientRect();
+    const rect = region.getBoundingClientRect();
     window.parent.postMessage({
       channel, nonce, type,
       nodeId: element.getAttribute('data-topos-node-id'),
@@ -53,8 +54,9 @@ export function sandboxCommentScript(nonce: string, parentOrigin: string): strin
     const next = anchorOf(element);
     if (!next) return;
     selected = next;
+    selectedRegion = range.getRangeAt(0).cloneRange();
     excerpt = text;
-    send('selection', next, excerpt);
+    send('selection', next, excerpt, selectedRegion);
   }, true);
   window.addEventListener('click', (event) => {
     if (!enabled) return;
@@ -64,15 +66,16 @@ export function sandboxCommentScript(nonce: string, parentOrigin: string): strin
     event.stopImmediatePropagation();
     if (window.getSelection()?.toString().trim()) return;
     selected = next;
-    excerpt = '';
-    send('selection', next);
+    selectedRegion = event.target instanceof Element ? event.target : next;
+    excerpt = (selectedRegion.textContent || '').trim().replace(/\\s+/gu, ' ').slice(0, 160);
+    send('selection', next, excerpt, selectedRegion);
   }, true);
   document.addEventListener('keydown', (event) => {
     if (!enabled || event.key !== 'Escape') return;
     clear();
   }, true);
   const updatePosition = () => {
-    if (enabled && selected) send('selection', selected, excerpt);
+    if (enabled && selected) send('selection', selected, excerpt, selectedRegion || selected);
   };
   window.addEventListener('scroll', updatePosition, true);
   window.addEventListener('resize', updatePosition);

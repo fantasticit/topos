@@ -73,7 +73,7 @@
 }
 
 .list small,
-.editorHead span {
+.editorHead > div > span {
   color: hsl(var(--foreground) / 0.6);
 }
 

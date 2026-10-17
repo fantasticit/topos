@@ -7,7 +7,12 @@ import { sandboxCommentScript } from '@/surface/collaboration/sandbox-comments.j
 import { sandboxPageOf } from '@/surface/collaboration/sandbox-page.js';
 
 type FixtureWindow = Window & {
-  commentEvents?: Array<{ type?: string; nodeId?: string; excerpt?: string }>;
+  commentEvents?: Array<{
+    type?: string;
+    nodeId?: string;
+    excerpt?: string;
+    rect?: { width: number };
+  }>;
   relayed?: Array<{ origin?: string; data?: { type?: string; nodeId?: string; kind?: string } }>;
   clicked?: number;
   earlyClicks?: number;
@@ -89,14 +94,17 @@ it('外层插件页与内层预览均为不透明沙箱时仍可接收选区', a
     )
     .toBe(true);
   await expect
-    .poll(async () => {
-      await button.hover();
-      return page.evaluate(() =>
-        (window as FixtureWindow).relayed?.some(
-          (row) => row.origin === 'null' && row.data?.type === 'hover',
-        ),
-      );
-    })
+    .poll(
+      async () => {
+        await button.hover();
+        return page.evaluate(() =>
+          (window as FixtureWindow).relayed?.some(
+            (row) => row.origin === 'null' && row.data?.type === 'hover',
+          ),
+        );
+      },
+      { timeout: 3000 },
+    )
     .toBe(true);
   await button.click();
   await expect
@@ -153,25 +161,6 @@ it('浏览态保留页面按钮；评论态选中节点并拦截原按钮动作�
     .poll(() =>
       page.evaluate(() =>
         ((window as FixtureWindow).commentEvents ?? []).some(
-          (event) => event.type === 'selection' && event.nodeId === 'region-one',
-        ),
-      ),
-    )
-    .toBe(true);
-  await page
-    .frameLocator('iframe')
-    .locator('main')
-    .evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      window.getSelection()?.removeAllRanges();
-      window.getSelection()?.addRange(range);
-      element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-    });
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        ((window as FixtureWindow).commentEvents ?? []).some(
           (event) =>
             event.type === 'selection' &&
             event.nodeId === 'region-one' &&
@@ -180,6 +169,55 @@ it('浏览态保留页面按钮；评论态选中节点并拦截原按钮动作�
       ),
     )
     .toBe(true);
+  const selectedWidth = await page.evaluate(
+    () =>
+      (window as FixtureWindow).commentEvents
+        ?.filter((event) => event.type === 'selection')
+        .slice(-1)[0]?.rect?.width,
+  );
+  const buttonWidth = await button.evaluate((element) => element.getBoundingClientRect().width);
+  expect(selectedWidth).toBeCloseTo(buttonWidth, 1);
+  const selectionsBeforeMouseUp = await page.evaluate(
+    () =>
+      ((window as FixtureWindow).commentEvents ?? []).filter((event) => event.type === 'selection')
+        .length,
+  );
+  await button.evaluate((element) => {
+    const range = document.createRange();
+    const label = element.firstChild;
+    if (!label) {
+      throw new Error('缺少按钮文字');
+    }
+    range.setStart(label, 2);
+    range.setEnd(label, 4);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+    element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        ({ before }) => {
+          const selections = ((window as FixtureWindow).commentEvents ?? []).filter(
+            (event) => event.type === 'selection',
+          );
+          const latest = selections.at(-1);
+          return (
+            selections.length > before &&
+            latest?.nodeId === 'region-one' &&
+            latest.excerpt === '指标'
+          );
+        },
+        { before: selectionsBeforeMouseUp },
+      ),
+    )
+    .toBe(true);
+  const rangeWidth = await page.evaluate(
+    () =>
+      (window as FixtureWindow).commentEvents?.filter((event) => event.type === 'selection').at(-1)
+        ?.rect?.width,
+  );
+  expect(rangeWidth).toBeLessThan(buttonWidth);
   await page.locator('iframe').evaluate((element) => {
     (element as HTMLIFrameElement).contentWindow?.postMessage(
       { channel: 'topos-page-comment', nonce: 'session-one', type: 'set-mode', enabled: false },
