@@ -21,7 +21,8 @@
 - [x] 2.3 `createSofficePdfConverter`：作业目录、沙箱策略、串行队列、超时整组收走、清理
 - [x] 2.4 `createPdfRasterizer`：wasm + `encodePng`（从 host `png-thumbnail.ts` 搬过来，host 改为引用）
 - [x] 2.5 `createDocumentRenderer`：缓存目录布局、键含转换器版本、按总量（512 MB）回收最久没用的条目
-- [x] 2.6 真转换用例（`runIf(sofficeFound)`），夹具（手写两页 docx）放本包 `test/`——**本机无 LibreOffice，从未真跑过**
+- [x] 2.6 真转换用例（`runIf(sofficeFound)`），夹具（手写两页 docx）放本包 `test/`；
+      2026-10-17 在本机 LibreOfficeDev 下跑通（见验收记录）
 - [x] 2.7 变异：探测优先级（红 3 条）、额外可写根（红 1 条）
 
 ## 3. 平台资源（`@topos/plugin-node-api`）（S）——**已撤回**（design §十三：越界）
@@ -82,7 +83,32 @@
 
 - [x] UX：归档亮/暗版本数据示意图；沿用已确认的 S-DR-02 v2 可用态，仅把动态版本值
       换成开发版原串。图片不是新 UI 方案，未获单独确认；本次不改页面组件、文案模板或交互。
-- [ ] 解析与就绪状态修复、行为测试、变异检验及独立评审证据待补。
+- [x] 根因：`parseSofficeVersion` 只认 `LibreOffice `，本机 `soffice --version` 的
+      `LibreOfficeDev 26.8.0.0.alpha0 2c87e51eeaa2b413ff4ae097b2705eea1995d8e5`
+      返回 `undefined`，于是 `probeStatus` 走 `cannot-run`；就绪自报为 `ready: false`，
+      配置页落入不可用态。
+- [x] 版本用途：主、次版本用于最低门槛（当前 26.2）；完整 `text` 进入状态、配置页
+      与 PDF 缓存键。开发版 `26.8.0.0.alpha0` 高于最低维护线，按可用处理并保留完整后缀；
+      同为 26.2 的 alpha/beta/rc 不当作正式版通过最低门槛。页面直接展示原始版本号，
+      既有可用态已能如实表达，不增加页面文案。
+- [x] 样本来源：开发版是 2026-10-17 本机原样输出；正式版 `24.8.2.1`、`7.6.4.1`
+      和 `26.2.0.0.beta1` 的版本号来自
+      [TDF 预发布源码目录](https://dev-builds.libreoffice.org/pre-releases/src/)，测试中的
+      命令输出形式据版本号构造，**不是实机输出**。Collabora 的 `26.04.0.1` 来自
+      [其项目 issue 的 LOKit version](https://github.com/CollaboraOnline/online/issues/15053)，
+      **不是 `soffice --version` 原串**；其[官方命令行说明](https://help.collaboraoffice.com/latest/en-US/text/shared/guide/start_parameters.html)
+      表明可用 `soffice --version` / `--convert-to pdf`，但没有获得实机输出及与 TDF 26.2
+      安全门槛等价的证据，暂不判兼容。OpenOffice 的 `4.1.17` 来自
+      [Apache 官方公告](https://openoffice.apache.org/blog/announcing-apache-openoffice-4-1-17)，
+      测试输入同样据产品名与版本号构造；产品明确排除。两者均维持现有 `cannot-run`
+      安全回退，不误报为 `not-installed`；Collabora 兼容性仍待真实 CLI 与转换样本裁决。
+- [x] TDD / Wire：开发版解析用例先红 1 条；最低线 beta 用例先红 1 条；渲染器
+      状态用例先红 2 条，再修实现。真配置路径的假 `soffice` 同时让就绪自报为
+      `ready: true`、配置页读到原样版本号。两包完整 Vitest 分别 65/65 与 58/58，
+      typecheck 和 lint 均通过。
+- [x] 变异：去掉 `LibreOfficeDev` 分支 → 红 1 条；放进 OpenOffice 品牌 → 红 1 条；
+      去掉最低线预发布限制 → 红 1 条；三处均逐字节还原。
+- [ ] 独立新上下文评审与最终推送门禁待补。
 
 ## 后续（不在本轮）
 
@@ -95,6 +121,9 @@
 
 - 2026-10-15，macOS 26 arm64，**未安装 LibreOffice**：注入替身的全部用例通过；`real-soffice.test.ts` 按设计跳过。
   7.3 端到端（真 LibreOffice 下桌面预览 docx、模型渲染十页演示文稿的 3 页并读回、耗时）**未做，待真机**。
+- 2026-10-17，macOS 26 arm64，本机 `LibreOfficeDev 26.8.0.0.alpha0`：
+  `@topos/document-render` 的 `real-soffice.test.ts` 实际跑通两页 docx → PDF → 两页 PNG；
+  7.3 所列桌面预览与模型对话端到端仍未执行。
 
 ## 已知口子
 
