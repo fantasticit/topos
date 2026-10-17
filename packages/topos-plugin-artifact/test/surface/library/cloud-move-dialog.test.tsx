@@ -44,3 +44,32 @@ it('切入子目录时立即移除上一级的候选文件夹', async () => {
   fireEvent.click(await screen.findByRole('button', { name: '目录 A' }));
   expect(screen.queryByRole('button', { name: '目录 B' })).toBeNull();
 });
+
+it('目录读取失败后可以在弹层内重试', async () => {
+  const folder: CloudFile = { ...FILE, id: 'folder-1', name: '可选目录', kind: 'folder' };
+  let attempts = 0;
+  const client = {
+    async callControl(method: string) {
+      if (method === 'collab.files.list') {
+        attempts += 1;
+        if (attempts === 1) {
+          throw new Error('目录读取失败，请重试。');
+        }
+        return { items: [folder], total: 1, page: 1, pageSize: 100 };
+      }
+      return null;
+    },
+  };
+  render(
+    <CloudMoveDialog
+      client={client}
+      file={FILE}
+      onCancel={() => undefined}
+      onMoved={() => undefined}
+    />,
+  );
+  await screen.findByRole('alert');
+  fireEvent.click(screen.getByRole('button', { name: /重\s*试/u }));
+  await screen.findByRole('button', { name: '可选目录' });
+  expect(attempts).toBe(2);
+});

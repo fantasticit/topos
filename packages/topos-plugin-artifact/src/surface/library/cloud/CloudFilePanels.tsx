@@ -275,14 +275,17 @@ export function CloudMoveDialog(props: {
   const [folderPage, setFolderPage] = useState(1);
   const [folderTotal, setFolderTotal] = useState(0);
   const [error, setError] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [revision, setRevision] = useState(0);
   const target = path.at(-1)?.id ?? null;
   const navigate = (nextPath: readonly CloudFile[]) => {
     if ((nextPath.at(-1)?.id ?? null) === target && folderPage === 1) {
       return;
     }
     setError('');
+    setLoadFailed(false);
     setLoading(true);
     setPath(nextPath);
     setFolderPage(1);
@@ -290,6 +293,7 @@ export function CloudMoveDialog(props: {
   useEffect(() => {
     let active = true;
     setError('');
+    setLoadFailed(false);
     void props.client
       .callControl('collab.files.list', {
         parentId: target,
@@ -301,12 +305,14 @@ export function CloudMoveDialog(props: {
         if (active) {
           setFolders((value as CloudPage).items);
           setFolderTotal((value as CloudPage).total);
+          setLoadFailed(false);
         }
       })
       .catch((cause: unknown) => {
         if (active) {
           setFolders([]);
           setFolderTotal(0);
+          setLoadFailed(true);
           setError(readableError(cause));
         }
       })
@@ -318,7 +324,7 @@ export function CloudMoveDialog(props: {
     return () => {
       active = false;
     };
-  }, [props.client, target, folderPage]);
+  }, [props.client, target, folderPage, revision]);
   const move = async () => {
     setBusy(true);
     setError('');
@@ -330,6 +336,7 @@ export function CloudMoveDialog(props: {
       props.onMoved();
       props.onCancel();
     } catch (cause) {
+      setLoadFailed(false);
       setError(readableError(cause));
     } finally {
       setBusy(false);
@@ -380,7 +387,26 @@ export function CloudMoveDialog(props: {
           }}
         />
       ) : null}
-      {error === '' ? null : <Alert type="error" showIcon title={error} />}
+      {error === '' ? null : (
+        <Alert
+          type="error"
+          showIcon
+          title={error}
+          action={
+            loadFailed ? (
+              <Button
+                size="small"
+                onClick={() => {
+                  setLoading(true);
+                  setRevision((value) => value + 1);
+                }}
+              >
+                重试
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
     </Modal>
   );
 }
