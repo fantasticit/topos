@@ -9,17 +9,14 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { AgentConfig } from '@core/composition/agent';
+import type { AgentConfig, ResolvedExpert, ModelStreamChunk, ModelTransport } from '@topos/core';
+import { createModelRateLimiter } from '@topos/core/rate-limit';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 import { memberAgentConfig } from '@/member';
 import { childAgentConfig, createChildSessionStarter } from '@topos/plugin-subagent';
-import type { ResolvedExpert } from '@core/expert/types';
-import { createModelRateLimiter } from '@core/model/rate-limit';
-import type { ModelStreamChunk, ModelTransport } from '@core/model/types';
 import type { SubagentSpec } from '@topos/plugin-subagent';
 import { TEAM_CONFIG_KEY } from '@/runtime';
 import type { TeamMember } from '@/types';
-
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 
 let fixture: AgentFixture | undefined;
 

@@ -14,12 +14,11 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createAgent } from '@core/composition/agent';
+import { createAgent } from '@topos/core';
 import { ORPHAN_RECLAIM_MARKER, WORK_CONFIG_KEY, workAgentExtension, workStoreFor } from '@/index';
 import type { WorkItem, WorkStore } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep, userInput } from './support/loop';
+import { type AgentFixture, makeAgentFixture, textStep, userInput } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 

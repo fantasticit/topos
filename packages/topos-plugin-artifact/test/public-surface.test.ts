@@ -1,11 +1,9 @@
 /**
  * 产线代码只认 core 的**公开面**。
  *
- * 用例可以走 `@core/...`（那条别名直通 core 的包内路径，理由写在 `vitest.config.ts`
- * 上：真存储、真日志、真总线才立得住，而 core 刻意不把这些工厂放在公开面上）。
- * **`src/` 一个字节都不许用它**——用了就等于本包把 core 的内部结构当成了契约，
- * 此后 core 那边连挪一个文件都是破坏性变更，而且**发布出去根本跑不起来**：
- * `@core` 只存在于测试解析器里，产物里没有这条别名。
+ * 用例的夹具与真实本地接缝工厂走 `@topos/core/testing`（仓内契约，不对第三方承诺稳定）。
+ * **`src/` 一个字节都不许用它**——用了就等于把测试专用面带进了产物，而发布出去的 core
+ * 并不保证这条出口的形状。
  *
  * 顺带钉住第二件事：本包发布时只依赖 core 与通用插件 Node API，Node 内置模块
  * 必须逐项显式列出。
@@ -43,10 +41,10 @@ describe('产线代码的 import 面', () => {
     expect(entry).not.toContain("'./node/");
   });
 
-  it('src/ 一处都不用测试专用的 @core 别名', async () => {
+  it('src/ 一处都不用 core 的测试面', async () => {
     const files = await sources();
     expect(files.length).toBeGreaterThan(20);
-    expect(files.filter((text) => text.includes("from '@core"))).toEqual([]);
+    expect(files.filter((text) => text.includes("from '@topos/core/testing"))).toEqual([]);
   });
 
   it('非相对 import 只有 core 公开入口与插件公共协议——不悄悄长出第三方依赖', async () => {

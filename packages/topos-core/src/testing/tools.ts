@@ -1,13 +1,3 @@
-/*
- * **core 的夹具的一份副本**（源头：`packages/topos-core/test/tools/support.ts`，
- * 只留了产物三件套用得上的那一半——沙箱与运行器的替身留在 core，那边才有人用）。
- *
- * 为什么是副本而不是引过去：core 的夹具用 `@/` 指自己的 `src`，而本包的 `@/` 指本包的
- * `src`——**一个别名不可能同时指两个包**。vitest 的解析能凑合，`tsc` 不能。
- *
- * **代价如实说**：源头变了这份副本会漂移，而没有任何东西会报错。这笔账记在
- * `openspec/changes/topos-pluggable-core/tasks.md` 的「收口后新增的账」里，**还在变大**。
- */
 /**
  * 工具面测试的共用夹具。
  *
@@ -22,13 +12,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { createNodePathResolver } from '@core/node/path-resolver';
-import { createNodeWorkspaceFs } from '@core/node/workspace-fs';
-import { createLocalBlobStore } from '@core/store';
-import { createReadLedger } from '@core/tools/ledger';
-import type { ToolContext } from '@core/tools/types';
+import { createNodePathResolver } from '../node/path-resolver.js';
+import { createNodeWorkspaceFs } from '../node/workspace-fs.js';
+import { createLocalBlobStore } from '../store/index.js';
+import { createReadLedger } from '../tools/ledger.js';
+import type { ToolContext } from '../tools/types.js';
 
-export interface Fixture {
+export interface ToolContextFixture {
   /** 临时区根：工作区与对象库都在它下面，清理一次全带走。 */
   readonly base: string;
   /** 工作区根（已解析的真实路径）。 */
@@ -46,7 +36,7 @@ export interface Fixture {
  * `mkdtemp` 之后必须再 realpath：macOS 的 tmpdir 自身是软链（`/var` → `/private/var`），
  * 不解析的话工作区根与工具解析出来的路径差一个前缀，边界断言测的就不是边界了。
  */
-export function makeFixture(name: string): Fixture {
+export function makeToolContext(name: string): ToolContextFixture {
   const base = fs.realpathSync.native(
     fs.mkdtempSync(path.join(os.tmpdir(), `topos-tools-${name}-`)),
   );

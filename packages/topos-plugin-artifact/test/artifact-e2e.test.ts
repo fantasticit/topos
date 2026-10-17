@@ -19,12 +19,15 @@ import { artifactFrameOf } from '@/artifact/view';
 import { artifactLibraryFor } from '@/runtime';
 
 import { wiring } from './support/wiring';
-import { beginRun, createAgent, openSessionContext } from '@core/composition/index';
-import { createNodePathResolver } from '@core/node/path-resolver';
-import type { PermissionReply } from '@core/protocol/index';
-
-import { textStep, toolStep, userInput } from './support/loop';
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import {
+  createNodePathResolver,
+  textStep,
+  toolStep,
+  userInput,
+  makeAgentFixture,
+  type AgentFixture,
+} from '@topos/core/testing';
+import { beginRun, createAgent, openSessionContext, type PermissionReply } from '@topos/core';
 
 let fixture: AgentFixture | undefined;
 

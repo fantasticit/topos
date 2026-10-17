@@ -17,21 +17,103 @@
  * 要钉住的正是**接线**：自己在用例里把回调接上去，测的是"我接的那一根线通不通"，
  * 而产线上那根有没有接根本没被问到（本仓吃过这个亏）。这里从注册表把拦截器取出来
  * 挂，压缩之后拿**主对话那个客户端**再发一次真实调用——它要么通过，要么撞守卫。
+ *
+ * ## 为什么在验收包而不在上下文插件里
+ *
+ * 被测的是上下文插件的压缩与 core 的模型客户端、缓存守卫**两边的接缝**：改 core 的
+ * 缓存守卫会让它红，插件包自己的用例不该因 core 内部的改动而红。运行拦截器也不再由
+ * 用例手工登记，而是走插件自己的 `activate`——产线上那条登记路径一并被走到。
+ *
+ * 缓存装配器不在 core 的公开面上，所以客户端经公开的 `modelClientOf` 装配（与产线同一条），
+ * 「压缩承认过自己动了前缀」改为数客户端 `cache.rebase` 的调用次数；守卫是否真在场，
+ * 由一条对照用例钉住（不压缩、直接改前部，必须撞守卫）。
  */
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { COMPACTION_SUMMARY_EVENT } from '@/events';
-import { CONTEXT_CONFIG_KEY } from '@/runtime';
-import type { AgentConfig } from '@core/composition/agent';
-import { attachRunInterceptors } from '@core/composition/interceptors';
-import type { RunContext } from '@core/composition/run';
-import { AGENT_PRE_STEP, type PreStepPayload } from '@core/loop/events';
-import { createCacheAssembler, createModelClient, isModelError } from '@core/model';
-import type { CacheAssembler, ModelCallResponse, ModelTransport } from '@core/model';
-import { createRegistry } from '@core/registry/index';
-import { deriveMessages } from '@core/session/derive';
+import {
+  AGENT_PRE_STEP,
+  createRegistry,
+  deriveMessages,
+  isModelError,
+  openSessionLog,
+  type AgentConfig,
+  type ModelCallResponse,
+  type ModelClient,
+  type ModelTransport,
+  type PreStepPayload,
+  type SessionEvent,
+  type SessionLog,
+} from '@topos/core';
+import {
+  attachRunInterceptors,
+  modelClientOf,
+  registerRunInterceptor,
+  type RunInterceptor,
+} from '@topos/core/extension';
+import { createLocalEventStore } from '@topos/core/testing';
+import { COMPACTION_SUMMARY_EVENT, CONTEXT_CONFIG_KEY } from '@topos/plugin-context';
+import contextPlugin from '@test-plugin/context';
 
-import { openTempSession, seedHistory, type TempSession } from './compaction-support';
+type RunContext = Parameters<typeof modelClientOf>[0];
+
+/** 走插件自己的 `activate`，把它登记的运行拦截器原样登记进 core。 */
+function activateContextInterceptors(): void {
+  const collected: RunInterceptor[] = [];
+  const registrar = {
+    register(kind: string, _id: string, contribution: unknown): void {
+      const interceptor = (contribution as { runInterceptor?: RunInterceptor }).runInterceptor;
+      if (kind === 'interceptor' && interceptor !== undefined) {
+        collected.push(interceptor);
+      }
+    },
+  };
+  contextPlugin.activate(registrar as never);
+  for (const interceptor of collected) {
+    registerRunInterceptor(interceptor);
+  }
+}
+
+activateContextInterceptors();
+
+interface TempSession {
+  readonly log: SessionLog;
+  cleanup(): Promise<void>;
+}
+
+/** 开一份落在临时目录里的真会话日志。 */
+async function openTempSession(sessionId = 'sess-1'): Promise<TempSession> {
+  const root = await mkdtemp(path.join(tmpdir(), 'topos-cache-rebase-'));
+  const store = createLocalEventStore<SessionEvent>({ root });
+  return {
+    log: openSessionLog({ store, sessionId }),
+    async cleanup() {
+      await rm(root, { recursive: true, force: true });
+    },
+  };
+}
+
+/** 一段典型历史：系统提示词、两轮对话、一次完整的工具调用与结果。 */
+const SEED_HISTORY: readonly SessionEvent[] = [
+  { type: 'session.started', sessionId: 'sess-1', cwd: '/w' },
+  { type: 'system.prompt', text: '你是 Topos。' },
+  { type: 'user.message', text: '把超时改成 30 秒' },
+  {
+    type: 'assistant.message',
+    text: '我先读一下配置。',
+    toolCalls: [{ callId: 'c1', name: 'read_file', input: { path: 'config.json' } }],
+  },
+  { type: 'tool.result', callId: 'c1', name: 'read_file', output: '{"timeoutMs":5000}' },
+  { type: 'assistant.message', text: '已改为 30000 毫秒。' },
+  { type: 'user.message', text: '再跑一下测试' },
+];
+
+async function seedHistory(log: SessionLog): Promise<void> {
+  await log.append(SEED_HISTORY);
+}
 
 let session: TempSession | undefined;
 
@@ -85,8 +167,9 @@ interface Harness {
   readonly run: RunContext;
   readonly config: AgentConfig;
   readonly registry: ReturnType<typeof createRegistry>;
-  readonly cache: CacheAssembler;
-  readonly model: ReturnType<typeof createModelClient>;
+  readonly model: ModelClient;
+  /** 压缩承认过自己动了前缀的次数：客户端 `cache.rebase` 被调用了几次。 */
+  readonly rebases: () => number;
 }
 
 /**
@@ -101,8 +184,6 @@ async function harnessOf(
   endpoint: ModelTransport = transport,
 ): Promise<Harness> {
   const registry = createRegistry();
-  const cache = createCacheAssembler();
-  const model = createModelClient({ transport: endpoint, cache });
   const run = {
     runId: 'r1',
     signal: new AbortController().signal,
@@ -125,11 +206,28 @@ async function harnessOf(
       },
     },
   } as unknown as AgentConfig;
-  return { run, config, registry, cache, model };
+  const model = modelClientOf(run, config);
+  const baseline = model.cache;
+  if (baseline === undefined) {
+    throw new Error('缺省装配应当带缓存基线');
+  }
+  let rebases = 0;
+  const rebase = baseline.rebase.bind(baseline);
+  (baseline as { rebase: () => void }).rebase = () => {
+    rebases += 1;
+    rebase();
+  };
+  return {
+    run,
+    config,
+    registry,
+    model,
+    rebases: () => rebases,
+  };
 }
 
 /** 往日志里灌一段长内容，把估算顶过阈值。与 `auto-compact.test.ts` 同一手法。 */
-async function bloat(log: TempSession['log'], chars = 4_000): Promise<void> {
+async function bloat(log: SessionLog, chars = 4_000): Promise<void> {
   await log.append([{ type: 'user.message', text: '很长的粘贴内容。'.repeat(chars / 8) }]);
 }
 
@@ -177,8 +275,9 @@ describe('压缩之后的缓存基线', () => {
     expect(isModelError(thrown, 'MODEL_CACHE_PREFIX_MUTATED')).toBe(false);
     expect(thrown).toBeUndefined();
     // 承认过，而不是把守卫关掉了。
-    expect(harness.cache.rebases).toBe(1);
-    expect(harness.cache.enabled).toBe(true);
+    expect(harness.rebases()).toBe(1);
+    // 缓存守卫仍在场（`cache: false` 时客户端不带基线）：不是靠把守卫关掉才没炸。
+    expect(harness.model.cache).toBeDefined();
   });
 
   /**
@@ -210,6 +309,28 @@ describe('压缩之后的缓存基线', () => {
       record.value.type === 'extension' ? record.value.extType : record.value.type,
     );
     expect(types).not.toContain(COMPACTION_SUMMARY_EVENT);
-    expect(harness.cache.rebases).toBe(0);
+    expect(harness.rebases()).toBe(0);
+  });
+
+  /**
+   * 对照：**守卫是活的**。不经压缩、直接把前部改掉，主对话客户端必须撞
+   * `MODEL_CACHE_PREFIX_MUTATED`。没有这一条，「压缩后第二次调用没炸」可能只是
+   * 因为缓存根本没装，上面两条就都是空转。
+   */
+  it('不经压缩直接改写历史前部会撞缓存守卫', async () => {
+    session = await openTempSession();
+    await seedHistory(session.log);
+    const harness = await harnessOf(session);
+
+    const before = deriveMessages(session.log.sessionId, await session.log.records());
+    await harness.model.call({ model: 'gpt-test', messages: before.messages });
+
+    const thrown = await harness.model
+      .call({ model: 'gpt-test', messages: before.messages.slice(1) })
+      .then(() => undefined)
+      .catch((error: unknown) => error);
+
+    expect(isModelError(thrown, 'MODEL_CACHE_PREFIX_MUTATED')).toBe(true);
+    expect(harness.rebases()).toBe(0);
   });
 });

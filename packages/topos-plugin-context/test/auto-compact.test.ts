@@ -20,11 +20,11 @@ import {
 } from '@/auto-compact';
 import { COMPACTION_SUMMARY_PREFIX } from '@/compact';
 import { CONTEXT_PRESSURE_CODE, attachContextPressure } from '@/pressure';
-import { AGENT_PRE_STEP, AGENT_REQUEST, type PreStepPayload } from '@core/loop/events';
-import type { AgentEvent } from '@core/protocol/events';
-import { createRegistry } from '@core/registry/index';
-import { deriveMessages } from '@core/session/derive';
-import type { SessionEvent } from '@core/session/types';
+import { AGENT_PRE_STEP, AGENT_REQUEST, type PreStepPayload } from '@topos/core';
+import type { AgentEvent } from '@topos/core/protocol';
+import { createRegistry } from '@topos/core';
+import { deriveMessages } from '@topos/core';
+import type { SessionEvent } from '@topos/core';
 
 import {
   createFakeModelClient,

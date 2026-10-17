@@ -1,14 +1,3 @@
-/*
- * **core 的循环夹具的一份副本**（源头：`packages/topos-core/test/loop/support.ts`）。
- *
- * 为什么是副本而不是引过去：core 的用例夹具全部用 `@/` 指自己的 `src`，而本包的
- * `@/` 指的是本包的 `src`——**一个别名不可能同时指两个包**。改 core 的夹具去迁就
- * 插件是另一条路，但那会动一个四组都在用的文件。
- *
- * **代价如实说**：循环的形状变了，这份副本会与源头漂移，而没有任何东西会报错。
- * 正确的收口是把这类夹具下沉成一个可发布的测试工具包；在那之前，改动 core 的
- * 循环夹具时要顺手看一眼这里。
- */
 /**
  * 循环测试的共用夹具。
  *
@@ -25,21 +14,21 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { createModelClient, type ModelClient } from '@core/model/client';
-import { createNodePathResolver } from '@core/node/path-resolver';
-import { createNodeWorkspaceFs } from '@core/node/workspace-fs';
-import { createLocalBlobStore } from '@core/store';
-import { createReadLedger } from '@core/tools/ledger';
-import type { ToolContext } from '@core/tools/types';
-import type { ModelStreamChunk, ModelTransport, ModelUsage } from '@core/model/types';
-import type { AgentEvent } from '@core/protocol/events';
-import { createRegistry, type ToposRegistry } from '@core/registry/index';
-import { openSessionLog, type SessionLog } from '@core/session/log';
-import type { ModelVisibleEvent, SessionEvent } from '@core/session/types';
-import { createLocalEventStore } from '@core/store/local/event-store';
-import type { Tool, ToolErrorCode, ToolInputSchema, ToolResult } from '@core/tools/types';
+import { createModelClient, type ModelClient } from '../model/client.js';
+import { createNodePathResolver } from '../node/path-resolver.js';
+import { createNodeWorkspaceFs } from '../node/workspace-fs.js';
+import { createLocalBlobStore } from '../store/index.js';
+import { createReadLedger } from '../tools/ledger.js';
+import type { ToolContext } from '../tools/types.js';
+import type { ModelStreamChunk, ModelTransport, ModelUsage } from '../model/types.js';
+import type { AgentEvent } from '../protocol/events.js';
+import { createRegistry, type ToposRegistry } from '../registry/index.js';
+import { openSessionLog, type SessionLog } from '../session/log.js';
+import type { ModelVisibleEvent, SessionEvent } from '../session/types.js';
+import { createLocalEventStore } from '../store/local/event-store.js';
+import type { Tool, ToolErrorCode, ToolInputSchema, ToolResult } from '../tools/types.js';
 
-import { createFakeTransport, type FakeTransport, type ScriptedAttempt } from './model';
+import { createFakeTransport, type FakeTransport, type ScriptedAttempt } from './model.js';
 
 const USAGE: ModelUsage = {
   inputTokens: 10,

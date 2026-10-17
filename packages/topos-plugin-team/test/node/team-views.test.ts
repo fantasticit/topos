@@ -12,7 +12,7 @@ import type { PluginControlContext } from '@topos/plugin-node-api';
 
 import { teamViewControl } from '@/node/team-views.js';
 
-import { makeAgentFixture, type AgentFixture } from '../support/agent-fixture.js';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture;
 

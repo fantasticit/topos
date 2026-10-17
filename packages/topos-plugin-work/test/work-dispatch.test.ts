@@ -21,8 +21,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { dispatchingWorkStore } from '@/dispatch';
-import { createLocalEventStore } from '@core/store/local/event-store';
-import type { EventStore } from '@core/store/types';
+import { createLocalEventStore } from '@topos/core/testing';
+import type { EventStore } from '@topos/core';
 import { createWorkExecutorRegistry, type StalledWorkDispatch } from '@/executors';
 import { createWorkStore } from '@/store';
 import { applyWorkOperation } from '@/tree';

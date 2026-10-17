@@ -8,6 +8,7 @@ import path from 'node:path';
 
 import type { WorkspaceContext } from '@topos/core';
 import { ControlError } from '@topos/core/plugin-control';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 import type { PluginSlotLease, PluginSummonTransitionContext } from '@topos/plugin-node-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,8 +21,6 @@ import {
   takeoverUnavailableCopy,
 } from '@/node/summon-takeover';
 import type { AgentProfile } from '@/agent-profile';
-
-import { makeAgentFixture, type AgentFixture } from '../support/agent-fixture.js';
 
 const LOCAL = {
   id: 'ws-cli-reviewer',

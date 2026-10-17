@@ -20,6 +20,8 @@
       // tsc 与 vitest 看同一份 core 源码。指到 dist 的话，core 的 src 改坏了本包
       // 照样过——本仓没有 CI，那样整个测试面可以建立在一个过期的构建上。
       // 子路径必须排在前面：TS 的路径映射按最长匹配，但写在前面更不容易看错。
+      "@topos/core/testing": ["../topos-core/src/testing/index.ts"],
+      "@topos/core/deploy": ["../topos-core/src/node/deploy.ts"],
       "@topos/core/extension": ["../topos-core/src/extension/index.ts"],
       "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
       "@topos/core/tool-guard": ["../topos-core/src/tools/guard.ts"],

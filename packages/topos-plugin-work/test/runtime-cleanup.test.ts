@@ -13,7 +13,7 @@ import {
 } from '@/index';
 import { closeWorkRuntimeResources } from '@/runtime';
 
-import { makeAgentFixture, type AgentFixture, type FakeRunner } from './support/agent-fixture';
+import { makeAgentFixture, type AgentFixture, type FakeRunner } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { saveAgentAvatar, saveTeamAvatar } from '@/node/avatar-storage.js';
 
-import { makeAgentFixture } from './support/agent-fixture.js';
+import { makeAgentFixture } from '@topos/core/testing';
 
 const PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';

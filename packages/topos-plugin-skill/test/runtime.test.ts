@@ -35,7 +35,7 @@ import {
   workspaceSkillSource,
 } from '@/runtime';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 

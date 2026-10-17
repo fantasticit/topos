@@ -19,7 +19,8 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { AgentConfig } from '@core/composition/agent';
+import type { AgentConfig } from '@topos/core';
+import { makeAgentFixture, type AgentFixture, textStep } from '@topos/core/testing';
 import {
   ORPHAN_RECLAIM_MARKER,
   workStoreFor,
@@ -29,8 +30,6 @@ import {
 
 import { memberAssignee, type TeamConfig } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep } from './support/loop';
 import { wiring } from './support/wiring';
 
 let fixture: AgentFixture | undefined;

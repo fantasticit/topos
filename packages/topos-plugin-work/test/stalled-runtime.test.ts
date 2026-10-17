@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgentEvent } from '@core/protocol/events';
+import type { AgentEvent } from '@topos/core/protocol';
 import type { PluginExtensionSlotAccess } from '@topos/plugin-node-api';
 
 import {
@@ -14,7 +14,7 @@ import {
   type WorkStore,
 } from '@/index';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 
 const ITEM: WorkItem = {
   id: 'w1',

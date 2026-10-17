@@ -20,8 +20,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { AgentConfig, Tool } from '@topos/core';
-import type { AgentEvent } from '@core/protocol/events';
-import { beginRun, type RunContext } from '@core/composition/index';
+import type { AgentEvent } from '@topos/core/protocol';
+import { beginRun, type RunContext } from '@topos/core';
 import type { PluginExtensionSlotAccess, PluginRunContribution } from '@topos/plugin-node-api';
 
 import {
@@ -34,7 +34,7 @@ import {
 import { createWorkExecutorRegistry, WORK_EXECUTOR_SLOT } from '@/executors';
 import type { WorkItem } from '@/types';
 
-import { makeAgentFixture, type AgentFixture, type FakeRunner } from './support/agent-fixture';
+import { makeAgentFixture, type AgentFixture, type FakeRunner } from '@topos/core/testing';
 import { deltasOf } from './support/frames';
 
 let fixture: AgentFixture | undefined;

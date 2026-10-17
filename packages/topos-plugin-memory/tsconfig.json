@@ -15,8 +15,9 @@
     "types": ["node"],
     "paths": {
       "@/*": ["./src/*"],
-      // 仅用例用：core 的包内路径与用例夹具，理由写在 vitest.config.ts 上。
+      // 仅用例用：core 的包内路径（切片 10 统一删）与测试面。
       "@core/*": ["../topos-core/src/*"],
+      "@topos/core/testing": ["../topos-core/src/testing/index.ts"],
       // tsc 与 vitest 看同一份 core 源码。指到 dist 的话，core 的 src 改坏了本包
       // 照样过——`@topos/doctor` 的 vitest 配置里写着这条教训，那条同样适用于类型检查。
       // 子路径必须排在前面：TS 的路径映射按最长匹配，但写在前面更不容易看错。

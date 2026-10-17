@@ -48,11 +48,16 @@ import {
   createProcessContext,
   openSessionContext,
   openWorkspaceContext,
-} from '@core/composition/index';
-import type { AgentConfig } from '@core/composition/agent';
-import { attachRunInterceptors, registerRunInterceptor } from '@core/extension/index';
-import type { AgentExtensionContext, RunInterceptor } from '@core/extension/index';
-import { AGENT_PRE_STEP } from '@core/loop/events';
+  type AgentConfig,
+  AGENT_PRE_STEP,
+} from '@topos/core';
+import {
+  attachRunInterceptors,
+  registerRunInterceptor,
+  type AgentExtensionContext,
+  type RunInterceptor,
+} from '@topos/core/extension';
+import { dropHome, makeHome } from '@topos/core/testing';
 import { applyWorkOperations } from '@topos/plugin-work';
 import type { WorkApplyResult, WorkItem, WorkStore } from '@topos/plugin-work';
 
@@ -65,7 +70,6 @@ import {
 } from '@/runtime';
 import { memberAssignee, type TeamActor, type TeamConfig } from '@/types';
 
-import { dropHome, makeHome } from './support/composition';
 import { wiring } from './support/wiring';
 
 const homes: string[] = [];

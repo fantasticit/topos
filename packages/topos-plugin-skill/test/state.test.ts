@@ -8,7 +8,7 @@ import {
   skillStateKey,
 } from '@/state';
 
-import { memoryDocStore } from './support/composition';
+import { memoryDocStore } from '@topos/core/testing';
 
 describe('技能停用集', () => {
   it('没有文档时没有停用任何技能，且不算错误', async () => {

@@ -97,6 +97,7 @@ export default defineConfig({
         ),
         '@topos/ui': path.resolve(__dirname, '../topos-ui/src'),
         '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
+        '@topos/core/testing': path.resolve(__dirname, '../topos-core/src/testing/index.ts'),
         '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
         '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
         '@topos/plugin-node-api/node': path.resolve(

@@ -1,12 +1,3 @@
-/*
- * **core 的夹具的一份副本**（源头：`packages/topos-core/test/observability/log-fixture.ts`）。
- *
- * 为什么是副本而不是引过去：core 的夹具用 `@/` 指自己的 `src`，而本包的 `@/` 指本包的
- * `src`——**一个别名不可能同时指两个包**。vitest 的解析能凑合，`tsc` 不能。
- *
- * **代价如实说**：源头变了这份副本会漂移，而没有任何东西会报错。这笔账记在
- * `openspec/changes/topos-pluggable-core/tasks.md` 的「收口后新增的账」里，**还在变大**。
- */
 /**
  * 折叠器与 inspect 用例的日志构造件。
  *
@@ -14,11 +5,11 @@
  * 一旦和文件遍历长在一起，「连续天数怎么算」这种真正有内容的判断就只能靠造一棵
  * 临时目录树来测，而那种用例在算错的时候照样绿。
  */
-import { TURN_NOTICE_CODES } from '@core/loop/types';
-import type { RunStatus, Usage } from '@core/protocol/events';
-import type { SessionEvent, ToolCallRecord } from '@core/session/types';
-import type { StoredRecord } from '@core/store/types';
-import type { ToolErrorCode } from '@core/tools/types';
+import { TURN_NOTICE_CODES } from '../loop/types.js';
+import type { RunStatus, Usage } from '../protocol/events.js';
+import type { SessionEvent, ToolCallRecord } from '../session/types.js';
+import type { StoredRecord } from '../store/types.js';
+import type { ToolErrorCode } from '../tools/types.js';
 
 /** 把事件数组套上存储层的序号信封。序号从 1 开始、无空洞，与 `StoredRecord` 的约定一致。 */
 export function log(...events: readonly SessionEvent[]): readonly StoredRecord<SessionEvent>[] {
@@ -34,7 +25,7 @@ export function at(iso: string): number {
   return ms;
 }
 
-export function usage(counts: Partial<Usage> = {}): Usage {
+export function runUsage(counts: Partial<Usage> = {}): Usage {
   return {
     inputTokens: 0,
     outputTokens: 0,
@@ -112,5 +103,5 @@ export function runSettled(options: {
   readonly at?: number;
 }): SessionEvent {
   const { status = 'ok', steps = 1, ...rest } = options;
-  return { type: 'run.settled', status, steps, usage: usage(), ...rest };
+  return { type: 'run.settled', status, steps, usage: runUsage(), ...rest };
 }

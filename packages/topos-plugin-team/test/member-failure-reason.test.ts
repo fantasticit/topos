@@ -37,12 +37,15 @@ import { createMemberRegistryPool, type MemberRegistryPool } from '@/runtime';
 import { memberAssignee, type TeamConfig } from '@/types';
 
 import { wiring } from './support/wiring';
-import type { AgentConfig } from '@core/composition/agent';
-import { ModelError, type ModelStreamChunk, type ModelTransport } from '@core/model/types';
-import type { AgentEvent } from '@core/protocol/index';
+import {
+  type AgentConfig,
+  ModelError,
+  type ModelStreamChunk,
+  type ModelTransport,
+} from '@topos/core';
+import type { AgentEvent } from '@topos/core/protocol';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 import type { WorkItem } from '@topos/plugin-work';
-
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 
 /** 一条用例里可能派两次（两条失败路径各一次），因此收的是一摞。 */
 const fixtures: AgentFixture[] = [];

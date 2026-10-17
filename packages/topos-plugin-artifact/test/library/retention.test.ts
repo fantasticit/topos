@@ -8,7 +8,7 @@ import {
   explainLookup,
 } from '@/library';
 import type { RetentionPolicy } from '@/library';
-import { createLocalEventStore } from '@core/store/index';
+import { createLocalEventStore } from '@topos/core/testing';
 
 import { bytesOf, makeLibraryFixture, originOf, type LibraryFixture } from '../artifact/support';
 

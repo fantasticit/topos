@@ -6,15 +6,17 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_OUTPUT_DIRNAME } from '@/artifact';
 
 import { wiring } from './support/wiring';
-import { beginRun, createAgent } from '@core/composition/index';
-import { createTextExcerptProvider } from '@core/preview/index';
-import type { AgentEvent } from '@core/protocol/events';
+import {
+  textStep,
+  toolStep,
+  userInput,
+  type ScriptedAttempt,
+  makeAgentFixture,
+  type AgentFixture,
+} from '@topos/core/testing';
+import { beginRun, createAgent, createTextExcerptProvider, type AgentEvent } from '@topos/core';
 
 import { artifactFrameOf, type ArtifactView } from '@/artifact/view';
-
-import { textStep, toolStep, userInput } from './support/loop';
-import type { ScriptedAttempt } from './support/model';
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 
 /**
  * **Wire**：产物发布与取代两个事件真的出现在一次运行的事件流里。

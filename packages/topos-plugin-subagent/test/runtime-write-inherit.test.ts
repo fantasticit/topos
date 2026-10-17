@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { childAgentConfig } from '@/child';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 
 const BASE = { deploymentMode: 'workspace-write', requiredEnforcement: 'full' } as const;
 

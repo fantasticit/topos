@@ -85,6 +85,7 @@ describe('包骨架', () => {
     './deploy',
     './rate-limit',
     './health',
+    './testing',
   ])('入口 %s 同时声明 types 与 import，且源文件存在', (entry) => {
     const target = manifest.exports[entry];
 

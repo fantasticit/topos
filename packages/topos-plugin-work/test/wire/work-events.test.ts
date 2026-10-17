@@ -15,9 +15,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { encodeFrame } from '@core/protocol/codec';
-import { isAgentEventType } from '@core/protocol/events';
-import { createServerJournal } from '@core/protocol/seq';
+import { createServerJournal, encodeFrame, isAgentEventType } from '@topos/core/protocol';
 import { parsePluginEventType } from '@topos/plugin-contract';
 
 import { WORK_DELTA_EVENT, WORK_FOCUS_EVENT, WORK_PLUGIN_ID } from '@/wire/events';

@@ -1,15 +1,3 @@
-/*
- * **core 的夹具的一份副本**（源头：`packages/topos-core/test/`）。
- *
- * 为什么是副本而不是引过去：core 的夹具用 `@/` 指自己的 `src`，而本包的 `@/` 指本包的
- * `src`——**一个别名不可能同时指两个包**。vitest 的解析能凑合（运行时按别名换路径），
- * `tsc` 不能：类型检查里 `@/store` 会解析到本包，当场一堆"没有这个导出"。
- *
- * **代价如实说**：源头变了这份副本会漂移，而没有任何东西会报错——它甚至可能继续绿着，
- * 只是测的不再是生产里那条链。正确的收口是把这类夹具下沉成一个可发布的测试工具包；
- * 在那之前，改 core 的组合根或它的夹具时要顺手看一眼这里。这笔账记在
- * `openspec/changes/topos-pluggable-core/tasks.md` 的「收口后新增的账」里，**还在变大**。
- */
 /**
  * 端到端夹具：**从组合根装起**，四层作用域一个不落。
  *
@@ -39,12 +27,12 @@ import {
   type RunContext,
   type SessionContext,
   type WorkspaceContext,
-} from '@core/composition/index';
-import type { ConfinedArgv, SandboxSeam } from '@core/exec/index';
-import type { PreviewProvider } from '@core/preview';
-import type { AgentEvent } from '@core/protocol/events';
-import type { SessionEvent } from '@core/session/types';
-import type { ProcessRunner, ProcessRunResult } from '@core/tools/ports';
+} from '../composition/index.js';
+import type { ConfinedArgv, SandboxSeam } from '../exec/index.js';
+import type { PreviewProvider } from '../preview/index.js';
+import type { AgentEvent } from '../protocol/events.js';
+import type { SessionEvent } from '../session/types.js';
+import type { ProcessRunner, ProcessRunResult } from '../tools/ports.js';
 
 import { createFakeTransport, type FakeTransport, type ScriptedAttempt } from './model.js';
 
@@ -107,8 +95,20 @@ export interface AgentFixtureOptions {
   readonly runId?: string;
   readonly sessionId?: string;
   readonly enforcement?: 'full' | 'partial';
+  /** 显式给定的沙箱接缝；给了就压过 `enforcement`（用于「沙箱不可用」一类降级用例）。 */
+  readonly sandbox?: SandboxSeam;
   /** 预览提供方。**缺省一个都不接**——那正是生产的缺省形态（降级可用）。 */
   readonly previewProviders?: readonly PreviewProvider[];
+  /** 注入自带的子进程替身（要在装配之前就预置返回值 / 调用记录时用）；缺省新建一个。 */
+  readonly runner?: FakeRunner;
+  /**
+   * 本次装配额外挂的提示词目录（某个插件包才需要的一项）。
+   *
+   * **缺省一个都不加**：那正是"没装本插件"的那台机器。要证明「装了就有那一节」，
+   * 只能真的把该插件的提示词目录挂上去走一遍完整装配——断言"目录函数
+   * 返回了路径"只能证明那个函数是对的。
+   */
+  readonly promptDirs?: readonly { readonly dir: string; readonly origin?: unknown }[];
 }
 
 export async function makeAgentFixture(options: AgentFixtureOptions): Promise<AgentFixture> {
@@ -116,13 +116,13 @@ export async function makeAgentFixture(options: AgentFixtureOptions): Promise<Ag
   // 与工具解析出来的路径差一个前缀，边界判定测的就不是边界了。
   const home = fs.realpathSync.native(fs.mkdtempSync(path.join(tmpdir(), 'topos-agent-')));
   const transport = createFakeTransport({ attempts: options.attempts });
-  const runner = fakeRunner();
+  const runner = options.runner ?? fakeRunner();
   const searchRunner = fakeRunner();
   const events: AgentEvent[] = [];
 
   const runtime = createProcessContext({
     home,
-    sandbox: fakeSandbox(options.enforcement ?? 'full'),
+    sandbox: options.sandbox ?? fakeSandbox(options.enforcement ?? 'full'),
     runner,
     searchRunner,
     transport,
@@ -130,7 +130,17 @@ export async function makeAgentFixture(options: AgentFixtureOptions): Promise<Ag
       ? {}
       : { previewProviders: options.previewProviders }),
   });
-  const workspace = await openWorkspaceContext(runtime, { userId: 'u1', workspaceId: 'w1' });
+  const workspace = await openWorkspaceContext(runtime, {
+    userId: 'u1',
+    workspaceId: 'w1',
+    ...(options.promptDirs === undefined
+      ? {}
+      : {
+          promptDirs: options.promptDirs as Parameters<
+            typeof openWorkspaceContext
+          >[1]['promptDirs'],
+        }),
+  });
   const session = openSessionContext(workspace, { sessionId: options.sessionId ?? 's1' });
   const run = beginRun(session, { runId: options.runId ?? 'r1' });
   fs.mkdirSync(workspace.scope.root, { recursive: true });

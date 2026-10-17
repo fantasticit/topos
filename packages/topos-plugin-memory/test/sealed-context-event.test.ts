@@ -9,9 +9,9 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { deriveMessages } from '@core/session/derive';
-import { foldSessionReplay } from '@core/observability/replay';
-import { isPluginEventType } from '@core/protocol/plugin-event';
+import { deriveMessages } from '@topos/core';
+import { foldSessionReplay } from '@topos/core/observability';
+import { isPluginEventType } from '@topos/core/protocol';
 import { pluginEventType, pluginKeyOf } from '@topos/plugin-node-api';
 
 import {

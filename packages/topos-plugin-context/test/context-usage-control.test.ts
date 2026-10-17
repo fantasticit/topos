@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { contextUsageControl } from '@/context-usage-control.js';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent.js';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 
@@ -108,7 +108,7 @@ async function writeProfiles(
 
 describe('上下文用量控制贡献', () => {
   it('尚未写入事件的实时空会话返回零用量与假定窗口', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
 
     await expect(usageOf(fixture)).resolves.toMatchObject({
       estimatedTokens: 0,
@@ -125,7 +125,7 @@ describe('上下文用量控制贡献', () => {
   });
 
   it('依据最近运行的思考参数决定是否重放历史思考内容', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     await fixture.session.log.append([
       { type: 'user.message', text: '分析' },
       { type: 'assistant.message', text: '答复', reasoning: 'x'.repeat(120_000) },
@@ -148,7 +148,7 @@ describe('上下文用量控制贡献', () => {
   });
 
   it('按模型可见来源分类并计入本轮工具定义、模型窗口与未计大小附件', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     await writeSystemConfig(fixture.runtime.docs, {
       ...EMPTY_SYSTEM_CONFIG,
       models: {
@@ -217,7 +217,7 @@ describe('上下文用量控制贡献', () => {
   });
 
   it('模型配置损坏时沿用统一迁移降级并保留原始配置存档', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     await fixture.runtime.docs.write(SYSTEM_CONFIG_KEY, '{ 不是有效 JSON');
     await fixture.session.log.append([{ type: 'user.message', text: '继续' }]);
 
@@ -231,7 +231,7 @@ describe('上下文用量控制贡献', () => {
   });
 
   it('最近运行点名的模型窗口优先于当前默认模型', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     await writeProfiles(fixture, 'current', [
       modelProfile('current', 100_000),
       modelProfile('run-profile', 222_000),
@@ -247,7 +247,7 @@ describe('上下文用量控制贡献', () => {
   });
 
   it('工具定义只取最近运行的同 runId 记录，空工具表计零', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     await fixture.session.log.append([
       { type: 'run.model', runId: 'old', model: 'demo' },
       { type: 'run.model', runId: 'current', model: 'demo' },
@@ -272,7 +272,7 @@ describe('上下文用量控制贡献', () => {
   });
 
   it('干净的空配置使用统一假定窗口，不生成损坏配置存档', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     await fixture.session.log.append([{ type: 'user.message', text: '继续' }]);
 
     expect(await usageOf(fixture)).toMatchObject({
@@ -285,7 +285,7 @@ describe('上下文用量控制贡献', () => {
 
 describe('上下文用量控制边界', () => {
   it('拒绝读取宿主会话索引里不存在的会话', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     await fixture.session.log.append([{ type: 'user.message', text: '真实会话' }]);
 
     await expect(callUsage(controlContext(fixture), 'w1', 'missing')).rejects.toMatchObject({
@@ -295,7 +295,7 @@ describe('上下文用量控制边界', () => {
   });
 
   it('拒绝宿主工作区端口返回与请求不一致的上下文', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const agent = fixture;
     const context = controlContext(agent);
     const workspace = context.workspace;

@@ -1,9 +1,9 @@
 /**
  * 产线代码的 import 面。与 `@topos/plugin-memory` 那一份同构，理由相同：
  *
- *  - 用例可以走 `@core/...`（直通 core 包内路径，见 `vitest.config.ts`），
- *    **`src/` 一个字节都不许用**——用了就等于把 core 的内部结构当成契约，而且发布出去
- *    根本跑不起来：`@core` 只存在于测试解析器里，产物里没有这条别名。
+ *  - 用例的夹具走 `@topos/core/testing`（测试专用入口，仅限仓内契约），
+ *    **`src/` 一个字节都不许用**——用了就等于把测试夹具带进产物；
+ *    `@core` 这条旧别名同理，只存在于测试解析器里，产物里没有。
  *  - 本包发布时只依赖 core 与统一插件注册 API。
  *
  * 本包拥有生图协议适配器，因此会出网；它不拥有模型配置存储。宿主只注入通用的、只读的
@@ -33,6 +33,12 @@ describe('产线代码的 import 面', () => {
     const files = await sources();
     expect(files.length).toBeGreaterThan(3);
     expect(files.filter((one) => one.text.includes("from '@core"))).toEqual([]);
+  });
+
+  it('src/ 不引 @topos/core/testing——测试面不进产物', async () => {
+    const files = await sources();
+    expect(files.length).toBeGreaterThan(3);
+    expect(files.filter((one) => one.text.includes('@topos/core/testing'))).toEqual([]);
   });
 
   it('非相对 import 只有 core 的几个入口——不悄悄长出第三方依赖', async () => {

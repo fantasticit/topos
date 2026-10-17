@@ -14,7 +14,7 @@ import { memoryContextEvent } from '@/events';
 import { attachMemoryOrganizer, type MemoryOrganizerInput } from '@/organizer';
 import type { MemoryRecord, MemoryRepository } from '@/types';
 
-import { dropHome, makeHome } from './support/composition';
+import { dropHome, makeHome } from '@topos/core/testing';
 
 const homes: string[] = [];
 

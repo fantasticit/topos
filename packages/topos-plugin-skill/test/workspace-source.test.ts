@@ -15,12 +15,12 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { openWorkspaceContext } from '@core/composition/index';
+import { openWorkspaceContext } from '@topos/core';
 
 import { SKILL_CONFIG_KEY, skillSourceFor, workspaceSkillSource } from '@/runtime';
 import { USER_SKILLS_DIRNAME } from '@/source';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 

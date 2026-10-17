@@ -11,11 +11,16 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { artifactRunContribution } from '@/run-contribution';
 import { artifactLibraryFor } from '@/runtime';
-import { ensureWritableRootsByMode } from '@core/node/writable-roots';
-import type { AgentEvent } from '@core/protocol/events';
+import type { AgentEvent } from '@topos/core';
+import { ensureWritableRootsByMode } from '@topos/core/deploy';
+import {
+  makeAgentFixture,
+  type AgentFixture,
+  textStep,
+  toolStep,
+  userInput,
+} from '@topos/core/testing';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep, toolStep, userInput } from './support/loop';
 import { wiring } from './support/wiring';
 
 let fixture: AgentFixture | undefined;

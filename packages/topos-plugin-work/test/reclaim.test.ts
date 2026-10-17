@@ -24,10 +24,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { createNodeProcessRunner } from '@core/node/process-runner';
-import { createLocalBlobStore } from '@core/store';
-import { createLocalEventStore } from '@core/store/local/event-store';
-import type { EventStore } from '@core/store/types';
+import {
+  createLocalBlobStore,
+  createLocalEventStore,
+  createNodeProcessRunner,
+} from '@topos/core/testing';
+import type { EventStore } from '@topos/core';
 import { createJobManager, type JobManager, type JobOutcome } from '@/job';
 import {
   ORPHAN_RECLAIM_MARKER,

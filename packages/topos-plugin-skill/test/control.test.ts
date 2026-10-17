@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { ControlError } from '@topos/core/plugin-control';
 import type { LoadedExpertPackage } from '@topos/core';
-import { createProcessContext, openWorkspaceContext } from '@core/composition/index';
+import { createProcessContext, openWorkspaceContext } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { handleSkillControl } from '@/control.js';

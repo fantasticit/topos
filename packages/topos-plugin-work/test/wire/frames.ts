@@ -2,10 +2,13 @@
  * 线上帧用例的共用夹具。工作项事件已离开内核的已知事件表（硬切 C4），在线上一律是
  * 插件命名空间下的扩展帧：编码时经逃生舱 `$unknown` 原样写出，解码后再从 `payload` 取回。
  */
-import { decodeServerFrame } from '@core/protocol/codec';
-import { isUnknownAgentEvent, unknownAgentEvent } from '@core/protocol/events';
-import type { EventFrame } from '@core/protocol/frames';
-import { PROTOCOL_MAJOR_VERSION } from '@core/protocol/version';
+import {
+  decodeServerFrame,
+  isUnknownAgentEvent,
+  PROTOCOL_MAJOR_VERSION,
+  unknownAgentEvent,
+} from '@topos/core/protocol';
+import type { EventFrame } from '@topos/core/protocol';
 
 import type { WorkItemView } from '@/wire/view';
 

@@ -1,7 +1,3 @@
-/*
- * **core 的假端点夹具的一份副本**（源头：`packages/topos-core/test/model/support.ts`）。
- * 理由与 `support/loop.ts` 一字不差：一个 `@/` 别名指不了两个包。同样会漂移。
- */
 /**
  * 模型客户端测试的公共替身。
  *
@@ -9,7 +5,7 @@
  * 脚本用尽后重复最后一项（"一直失败"的场景因此不必写五遍）。
  * 真实端点的冒烟属 tasks 7.2，不在单测里做。
  */
-import type { AgentEvent, MessageChannel } from '@core/protocol/events';
+import type { AgentEvent, MessageChannel } from '../protocol/events.js';
 import type {
   ModelCallResponse,
   ModelEventSink,
@@ -18,10 +14,10 @@ import type {
   ModelTransport,
   ModelUsage,
   TransportRequest,
-} from '@core/model/types';
-import { deriveMessages } from '@core/session/derive';
-import type { ModelMessage, SessionEvent } from '@core/session/types';
-import type { StoredRecord } from '@core/store/types';
+} from '../model/types.js';
+import { deriveMessages } from '../session/derive.js';
+import type { ModelMessage, SessionEvent } from '../session/types.js';
+import type { StoredRecord } from '../store/types.js';
 
 /** 把事件数组当成"已落盘的一段流"投影成模型历史——与真实路径同一个投影函数。 */
 export function messagesOf(

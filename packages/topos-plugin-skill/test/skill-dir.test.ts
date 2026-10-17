@@ -20,9 +20,9 @@ import { createNodeSkillSource } from '@/source';
 import type { SkillSource } from '@/ports';
 import { createSkillTool } from '@/tool';
 
-import { makeFixture, type Fixture } from './support/tools';
+import { makeToolContext, type ToolContextFixture } from '@topos/core/testing';
 
-let fixture: Fixture;
+let fixture: ToolContextFixture;
 const dirs: string[] = [];
 
 async function skillDir(name: string, body: string): Promise<string> {
@@ -34,7 +34,7 @@ async function skillDir(name: string, body: string): Promise<string> {
 }
 
 beforeEach(() => {
-  fixture = makeFixture('skill-dir');
+  fixture = makeToolContext('skill-dir');
 });
 
 afterEach(async () => {

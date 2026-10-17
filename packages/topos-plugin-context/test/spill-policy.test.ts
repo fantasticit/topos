@@ -14,11 +14,13 @@ import {
   attachSpillPolicy,
   spillNoteOf,
 } from '@/spill-policy';
-import { dispatchToolCalls } from '@core/loop/pipeline';
-import { createRegistry } from '@core/registry/index';
-import { TRUNCATION_MARKER } from '@core/store';
-
-import { fakeTool, makeLoopFixture, type LoopFixture } from './support/loop';
+import {
+  createRegistry,
+  TOOLS_POST_EXECUTE,
+  TRUNCATION_MARKER,
+  type ToolCallOutcome,
+} from '@topos/core';
+import { makeLoopFixture, type LoopFixture } from '@topos/core/testing';
 
 let fixture: LoopFixture | undefined;
 
@@ -33,18 +35,35 @@ function bulk(chars: number): string {
   return 'x'.repeat(chars);
 }
 
-/** 跑一次调用，返回结局。工具原样吐出 `output`，一个字符都不截。 */
+/**
+ * 把一条「工具已经执行完、一个字符都没截」的结局递进执行后拦截点，返回链条的结局。
+ *
+ * 直接驱动 `tools.post-execute` 这条公开的瀑布，而不经 core 的分发器：被测的是本插件
+ * 挂在这一点上的拦截器，分发器何时、以什么载荷触发它是 core 的事。
+ */
 async function runOnce(
-  fx: LoopFixture,
+  _fx: LoopFixture,
   registry: ReturnType<typeof createRegistry>,
   reply: { ok: boolean; output: string; exitCode?: number },
-): ReturnType<typeof dispatchToolCalls> {
-  return dispatchToolCalls([{ callId: 'a', name: 'Probe' }], {
-    runId: 'r',
-    tools: [fakeTool({ name: 'Probe', reply })],
-    context: fx.toolContext,
-    bus: registry.events,
-  });
+): Promise<readonly ToolCallOutcome[]> {
+  const outcome: ToolCallOutcome = {
+    callId: 'a',
+    name: 'Probe',
+    kind: 'read',
+    status: reply.ok ? 'ok' : 'error',
+    result: reply,
+    failure: undefined,
+    approval: undefined,
+    startedAt: 0,
+    durationMs: 0,
+  };
+  return [
+    await registry.events.run(
+      TOOLS_POST_EXECUTE,
+      { runId: 'r', call: { callId: 'a', name: 'Probe' }, outcome },
+      async () => outcome,
+    ),
+  ];
 }
 
 describe('溢出策略挂在执行后拦截点上', () => {

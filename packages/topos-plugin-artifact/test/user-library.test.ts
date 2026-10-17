@@ -20,7 +20,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createProcessContext, openWorkspaceContext } from '@core/composition/index';
+import { createProcessContext, openWorkspaceContext } from '@topos/core';
 
 import { artifactLibraryFor } from '@/runtime';
 import { searchUserArtifacts } from '@/user-library';

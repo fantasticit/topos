@@ -26,11 +26,11 @@ import {
   limitContradictionMessage,
   limitContradictionOf,
 } from '@/limit-sanity';
-import { AGENT_PRE_STEP, type PreStepPayload } from '@core/loop/events';
-import type { AgentEvent } from '@core/protocol/events';
-import { createRegistry } from '@core/registry/index';
-import type { SessionEvent } from '@core/session/types';
-import type { StoredRecord } from '@core/store/types';
+import { AGENT_PRE_STEP, type PreStepPayload } from '@topos/core';
+import type { AgentEvent } from '@topos/core/protocol';
+import { createRegistry } from '@topos/core';
+import type { SessionEvent } from '@topos/core';
+import type { StoredRecord } from '@topos/core';
 
 import {
   createFakeModelClient,

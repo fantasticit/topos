@@ -30,8 +30,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { childAgentConfig } from '@/child';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep, userInput } from './support/loop';
+import { type AgentFixture, makeAgentFixture, textStep, userInput } from '@topos/core/testing';
 
 let fixture: AgentFixture | undefined;
 

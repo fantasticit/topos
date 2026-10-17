@@ -19,7 +19,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { encodeFrame } from '@core/protocol/codec';
+import { encodeFrame } from '@topos/core/protocol';
 
 import { WORK_DELTA_EVENT } from '@/wire/events';
 import { WORK_VIEW_WAIVED_CONSTRAINTS, workDeltaEvent, workSnapshotEvent } from '@/wire/view';

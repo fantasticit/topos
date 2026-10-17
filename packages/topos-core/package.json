@@ -50,6 +50,10 @@
     "./plugin-control": {
       "types": "./dist/plugin/control.d.ts",
       "import": "./dist/plugin/control.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js"
     }
   },
   "files": [

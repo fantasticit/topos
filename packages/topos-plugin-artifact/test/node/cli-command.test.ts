@@ -27,12 +27,15 @@ vi.mock('@topos/core', async (importOriginal) => {
   };
 });
 
-import { createProcessContext, openWorkspaceContext } from '@core/composition/index';
 import { createTextExcerptProvider } from '@topos/core';
 import type { PluginCliCommandContext } from '@topos/plugin-node-api';
 
 import { artifactCliCommand, libraryCliCommand, parseArtifactCommand } from '@/node/cli-command.js';
 import { artifactLibraryFor } from '@/runtime.js';
+
+// 用例自己的搭建走**未被计数的真实模块**：上面的 mock 只数被测命令开关了几次工作区。
+const { createProcessContext, openWorkspaceContext } =
+  await vi.importActual<typeof import('@topos/core')>('@topos/core');
 
 const homes: string[] = [];
 

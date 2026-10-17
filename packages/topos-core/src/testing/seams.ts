@@ -1,21 +1,9 @@
-/*
- * **core 的夹具的一份副本**（源头：`packages/topos-core/test/`）。
- *
- * 为什么是副本而不是引过去：core 的夹具用 `@/` 指自己的 `src`，而本包的 `@/` 指本包的
- * `src`——**一个别名不可能同时指两个包**。vitest 的解析能凑合（运行时按别名换路径），
- * `tsc` 不能：类型检查里 `@/store` 会解析到本包，当场一堆"没有这个导出"。
- *
- * **代价如实说**：源头变了这份副本会漂移，而没有任何东西会报错——它甚至可能继续绿着，
- * 只是测的不再是生产里那条链。正确的收口是把这类夹具下沉成一个可发布的测试工具包；
- * 在那之前，改 core 的组合根或它的夹具时要顺手看一眼这里。这笔账记在
- * `openspec/changes/topos-pluggable-core/tasks.md` 的「收口后新增的账」里，**还在变大**。
- */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { SessionEvent } from '@core/session';
-import type { BlobStore, DocKey, DocStore, EventStore } from '@core/store';
+import type { SessionEvent } from '../session/index.js';
+import type { BlobStore, DocKey, DocStore, EventStore } from '../store/index.js';
 
 /** 一次性 AGENT_HOME：组合根只认路径，用真目录跑完整链路比替身更有说服力。 */
 export async function makeHome(label: string): Promise<string> {

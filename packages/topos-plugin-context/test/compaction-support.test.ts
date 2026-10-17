@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { SessionEvent } from '@core/session/types';
-import type { EventStore } from '@core/store/types';
+import type { SessionEvent } from '@topos/core';
+import type { EventStore } from '@topos/core';
 
 import { failingOn } from './compaction-support.js';
 

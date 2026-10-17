@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEFAULT_OUTPUT_DIRNAME, type ArtifactRecord } from '@/artifact';
 import { createArtifactLibrary, type ArtifactLibrary } from '@/library';
-import { createLocalEventStore } from '@core/store/index';
+import { createLocalEventStore } from '@topos/core/testing';
 import {
   createArtifactDraftTool,
   createArtifactPublishTool,

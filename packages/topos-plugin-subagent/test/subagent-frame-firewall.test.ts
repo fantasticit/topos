@@ -24,12 +24,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createChildSessionStarter } from '@/child';
 import { createSubagentSuite } from '@/suite';
-import type { AgentEvent } from '@core/protocol/events';
-import type { ModelStreamChunk, ModelTransport } from '@core/model/types';
-import type { ResolvedExpert } from '@core/expert/types';
+import type { AgentEvent } from '@topos/core/protocol';
+import type { ModelStreamChunk, ModelTransport, ResolvedExpert } from '@topos/core';
 import type { SubagentSpec } from '@/types';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 import { cardsOf, settledCardsOf } from './support/cards';
 
 let fixture: AgentFixture | undefined;

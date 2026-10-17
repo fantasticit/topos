@@ -30,14 +30,11 @@ import {
 } from '@/runtime';
 
 import { wiring } from './support/wiring';
-import type { AgentConfig } from '@core/composition/agent';
-import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
-import type { AgentEvent } from '@core/protocol/index';
+import type { AgentConfig, ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import type { AgentEvent } from '@topos/core/protocol';
+import { makeAgentFixture, type AgentFixture, textStep } from '@topos/core/testing';
 import { memberAssignee, type TeamConfig } from '@/types';
 import type { WorkItem } from '@topos/plugin-work';
-
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep } from './support/loop';
 
 let fixture: AgentFixture | undefined;
 

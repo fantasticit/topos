@@ -8,9 +8,8 @@ import {
   kindOf,
   mediaTypeOf,
 } from '@/artifact';
-import { createNodePathResolver } from '@core/node/path-resolver';
+import { makeToolContext, type ToolContextFixture } from '@topos/core/testing';
 import { createArtifactReadTool } from '@/tools';
-import { createReadLedger } from '@core/tools/ledger';
 import type { ToolContext, WorkspaceFs } from '@topos/core';
 
 import { bytesOf, makeLibraryFixture, originOf, type LibraryFixture } from './support';
@@ -20,19 +19,24 @@ import { bytesOf, makeLibraryFixture, originOf, type LibraryFixture } from './su
  * 名称里一个没拦住的 `..` 就能让「取回到工作区」变成写到工作区之外。
  */
 let fixture: LibraryFixture | undefined;
+const toolBases: ToolContextFixture[] = [];
 
 /** 真边界、真登记册；只在需要复现「盘写不进去」时替掉文件端口。 */
 function toolContextOf(current: LibraryFixture, fs: WorkspaceFs = current.fs): ToolContext {
+  const base = makeToolContext('guards');
+  toolBases.push(base);
   return {
+    ...base.ctx,
     blobs: current.blobs,
     fs,
-    ledger: createReadLedger(),
     policy: { mode: 'workspace-write', workspaceRoot: current.root },
-    resolver: createNodePathResolver(),
   };
 }
 
 afterEach(() => {
+  for (const base of toolBases.splice(0)) {
+    base.cleanup();
+  }
   fixture?.cleanup();
   fixture = undefined;
 });

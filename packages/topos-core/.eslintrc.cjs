@@ -15,6 +15,8 @@
  * 故另有静态扫描测试兜底：test/protocol/no-node-dependency.test.ts（协议零依赖）
  * 与 test/store/persistence-boundary.test.ts（豁免目录只有这两个）。
  */
+const { TESTING_SURFACE_PATH } = require('../../eslint.restricted-paths.cjs');
+
 const NO_FS_MESSAGE =
   '持久化必须经 store 接缝（ctx.store）；直接使用 node:fs 只允许出现在 src/store/local/ 与 src/node/。';
 const NO_NODE_MESSAGE = 'src/protocol/ 必须零运行时依赖，不得引入任何 node: 内置模块。';
@@ -34,10 +36,16 @@ module.exports = {
     {
       // D4：仅 store 的本地实现与 node 适配层可以碰真实文件系统。
       files: ['src/**/*.ts'],
-      excludedFiles: ['src/store/local/**', 'src/node/**'],
+      excludedFiles: ['src/store/local/**', 'src/node/**', 'src/testing/**'],
       rules: {
-        'no-restricted-imports': ['error', { paths: fsPaths }],
+        'no-restricted-imports': ['error', { paths: [...fsPaths, TESTING_SURFACE_PATH] }],
       },
+    },
+    {
+      // 上一块把这几个目录排除在外，规则会被整块替换，所以「产线不得引 testing 面」在这里单独再钉一次。
+      // `src/testing/` 本身是测试夹具（要建临时目录、写盘），与 store/local、node 同属可碰文件系统的一侧。
+      files: ['src/store/local/**/*.ts', 'src/node/**/*.ts', 'src/testing/**/*.ts'],
+      rules: { 'no-restricted-imports': ['error', { paths: [TESTING_SURFACE_PATH] }] },
     },
     {
       // D1：协议层零依赖，连 node:path 这类"无害"内置也一并禁掉。
@@ -46,7 +54,10 @@ module.exports = {
         'no-restricted-imports': [
           'error',
           {
-            paths: fsPaths.map((entry) => ({ ...entry, message: NO_NODE_MESSAGE })),
+            paths: [
+              ...fsPaths.map((entry) => ({ ...entry, message: NO_NODE_MESSAGE })),
+              TESTING_SURFACE_PATH,
+            ],
             patterns: [{ group: ['node:*'], message: NO_NODE_MESSAGE }],
           },
         ],

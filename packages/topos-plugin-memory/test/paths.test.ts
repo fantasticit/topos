@@ -19,7 +19,7 @@ import {
 } from '@/paths.js';
 import { memoryStorageKey } from '@/storage-key.js';
 
-import { makeAgentFixture, type AgentFixture } from './support/agent.js';
+import { makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 
 const SRC = path.resolve(import.meta.dirname, '..', 'src');
 
@@ -42,7 +42,7 @@ afterEach(async () => {
 
 describe('记忆落点与改动前基线逐字节一致', () => {
   it('三处目录等于基线字面量', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const home = fixture.runtime.home;
     const user = fixture.runtime.layout.user('u1');
     const workspace = fixture.workspace.scope.paths;
@@ -56,7 +56,7 @@ describe('记忆落点与改动前基线逐字节一致', () => {
   });
 
   it('经运行时真实写盘：用户层、工作区层记录与候选都落在基线目录里', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const home = fixture.runtime.home;
     const persistence = createNodeMemoryPersistence(fixture.run);
 
@@ -108,7 +108,7 @@ describe('记忆落点与改动前基线逐字节一致', () => {
 
 describe('记忆落点只有一处判据', () => {
   it('core 布局里不再有 Memory 专用字段，记忆目录只能经 dataDir 取得', async () => {
-    fixture = await makeAgentFixture();
+    fixture = await makeAgentFixture({ attempts: [] });
     const user = fixture.runtime.layout.user('u1');
     const workspace = fixture.workspace.scope.paths;
 

@@ -14,8 +14,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import type { ToolContext } from '@core/tools/types';
-import type { ExpertSource, ResolvedExpert } from '@core/expert/types';
+import type { ExpertSource, ResolvedExpert, ToolContext } from '@topos/core';
 
 import { createSubagentTools } from '@/tools';
 

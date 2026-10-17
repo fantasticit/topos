@@ -12,9 +12,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { createLocalEventStore } from '@core/store/local/event-store';
-import type { EventStore } from '@core/store/types';
-import type { ResolvedExpert } from '@core/expert/types';
+import { createLocalEventStore } from '@topos/core/testing';
+import type { EventStore, ResolvedExpert } from '@topos/core';
 import {
   applyWorkOperation,
   createWorkExecutorRegistry,

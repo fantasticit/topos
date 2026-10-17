@@ -14,9 +14,9 @@ import { describe, expect, it } from 'vitest';
 
 import { resolveMaskBoundary } from '@/boundary';
 import { compactionSummaryEvent } from '@/events';
-import { deriveMessages, type ModelHistory } from '@core/session/derive';
-import type { SessionEvent } from '@core/session/types';
-import type { StoredRecord } from '@core/store/types';
+import { deriveMessages, type ModelHistory } from '@topos/core';
+import type { SessionEvent } from '@topos/core';
+import type { StoredRecord } from '@topos/core';
 
 function recorded(events: readonly SessionEvent[]): readonly StoredRecord<SessionEvent>[] {
   return events.map((value, offset) => ({ seq: offset + 1, value }));

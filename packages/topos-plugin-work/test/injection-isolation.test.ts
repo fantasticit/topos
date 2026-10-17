@@ -24,13 +24,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  AGENT_PRE_STEP,
   beginRun,
   createProcessContext,
   openSessionContext,
   openWorkspaceContext,
-} from '@core/composition/index';
-import type { AgentConfig } from '@core/composition/agent';
-import { AGENT_PRE_STEP } from '@core/loop/events';
+} from '@topos/core';
+import type { AgentConfig } from '@topos/core';
 
 import {
   WORK_CONFIG_KEY,
@@ -42,7 +42,7 @@ import {
 
 import { workInjectedTextOf } from '@/events';
 
-import { dropHome, makeHome } from './support/composition';
+import { dropHome, makeHome } from '@topos/core/testing';
 
 const homes: string[] = [];
 

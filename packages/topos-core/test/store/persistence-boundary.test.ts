@@ -9,12 +9,14 @@ import { describe, expect, it } from 'vitest';
  * ESLint 的 no-restricted-imports 管静态 import，这里对**真实源码树**再扫一遍，
  * 顺带覆盖 ESLint 规则够不着的动态 `import()` 与 `require()`。
  *
- * 豁免区恰好两个，且职责不同：`store/local/` 落盘，`node/` 做路径解析等
- * Node 内置能力的适配。把后者并进前者会让"store 是唯一碰盘的地方"变成谎话。
+ * 豁免区恰好两个运行时目录，且职责不同：`store/local/` 落盘，`node/` 做路径解析等
+ * Node 内置能力的适配；另有非运行时的 `testing/` 夹具目录。把后者并进前者会让"store 是唯一碰盘的地方"变成谎话。
  */
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const srcRoot = path.join(packageRoot, 'src');
-const exemptDirs = [path.join('store', 'local'), 'node'];
+// `testing/` 是测试夹具（建临时目录、写盘），不是运行时；它进不了产线由
+// test/package/testing-surface.test.ts 守，这里只是不把它当运行时去查。
+const exemptDirs = [path.join('store', 'local'), 'node', 'testing'];
 
 /** 静态 import / 动态 import / require 三种形态一网打尽。 */
 const FS_REFERENCE = /(?:from|import|require)\s*\(?\s*['"](?:node:)?fs(?:\/promises)?['"]/;

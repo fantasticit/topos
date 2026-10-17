@@ -12,8 +12,12 @@ import path from 'node:path';
 
 import type { ArtifactOrigin, ArtifactRecord } from '@/artifact';
 import { createArtifactLibrary, type ArtifactLibrary } from '@/library';
-import { createNodeWorkspaceFs } from '@core/node/workspace-fs';
-import { createLocalBlobStore, createLocalEventStore, type BlobStore } from '@core/store/index';
+import {
+  createNodeWorkspaceFs,
+  createLocalBlobStore,
+  createLocalEventStore,
+} from '@topos/core/testing';
+import { type BlobStore } from '@topos/core';
 import type { WorkspaceFs } from '@topos/core';
 
 export interface LibraryFixture {

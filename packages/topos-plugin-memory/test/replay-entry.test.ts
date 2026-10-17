@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { validReplayEntryContent } from '@core/observability/replay-entry-validation';
+import { validReplayEntryContent } from '@topos/core/testing';
 
 import { memoryContextEvent, memoryContextReplayEntry, type MemoryContextPayload } from '@/events';
 

@@ -8,8 +8,7 @@ import { ARTIFACT_COLLECT_LIMITED_CODE } from '@/runtime';
 import { artifactLibraryFor } from '@/runtime';
 
 import { wiring } from './support/wiring';
-import { textStep, userInput } from './support/loop';
-import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { textStep, userInput, makeAgentFixture, type AgentFixture } from '@topos/core/testing';
 
 /**
  * **Wire**：两道护栏真的接在了轮次末的收录器上，而不是两个没人调用的常量。

@@ -21,9 +21,14 @@
  *
  * 所以这份用例的两半缺一不可：**开着时说得出**，**关着时一个字都不在**。
  */
-import { assemblePrompt, loadPromptSections } from '@core/prompt';
-import { createNodePromptFileSystem } from '@core/node/prompt-fs';
-import { BUILTIN_PROMPTS_DIR, PROMPT_VAR_NAMES, promptFlagsOf } from '@core/composition';
+import {
+  assemblePrompt,
+  loadPromptSections,
+  BUILTIN_PROMPTS_DIR,
+  PROMPT_VAR_NAMES,
+  promptFlagsOf,
+} from '@topos/core';
+import { createNodePromptFileSystem } from '@topos/core/testing';
 import { describe, expect, it } from 'vitest';
 
 import { TEAM_ADMIN_TOOL_NAMES } from '@/admin-tools';

@@ -10,8 +10,8 @@ import {
   fabricatedStrings,
   modelVisibleProjectorOf,
   registerModelVisibleEvent,
-} from '@core/session/model-visible';
-import type { ExtensionEvent } from '@core/session/types';
+  type ExtensionEvent,
+} from '@topos/core/extension';
 
 describe('记忆上下文快照的投影规则', () => {
   const context = memoryContextEvent({

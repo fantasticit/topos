@@ -16,18 +16,16 @@ import type { PluginRegistrar } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  BUILTIN_PROMPTS_DIR,
-  PROMPT_VAR_NAMES,
-  promptFlagsOf,
-  type PromptFlags,
-} from '@core/composition';
-import { createNodePromptFileSystem } from '@core/node/prompt-fs';
-import {
   assemblePrompt,
+  BUILTIN_PROMPTS_DIR,
   createPromptSource,
   loadPromptSections,
+  PROMPT_VAR_NAMES,
   type PromptDirectory,
-} from '@core/prompt';
+  type PromptFlags,
+  promptFlagsOf,
+} from '@topos/core';
+import { createNodePromptFileSystem } from '@topos/core/testing';
 
 import plugin from '@/plugin';
 import { WORK_CATALOG_PROMPT_FLAG, WORK_PROMPTS_DIR, workPromptDir } from '@/runtime';
