@@ -40,3 +40,14 @@ it('宿主 CSP nonce 同时授予数据库代理与页面脚本，且保留父�
   expect(source).toContain('<script nonce="parent-nonce">window.ready = true</script>');
   expect(source).toContain("frame-src 'none'");
 });
+
+it('预览中内置评论选区通道，默认浏览态不拦截页面点击', () => {
+  const source = sandboxPageOf(
+    '<main data-topos-node-id="region-one">内容</main>',
+    'session-nonce',
+    'null',
+  );
+  expect(source).toContain('topos-page-comment');
+  expect(source).toContain('if (!enabled) return;');
+  expect(source).toContain('data-topos-node-id');
+});

@@ -5,7 +5,6 @@ import { createDatabaseMessageBridge } from './database-bridge.js';
 import { sandboxPageOf } from './sandbox-page.js';
 import styles from './collaboration-workspace.module.css';
 import {
-  CommentsPane,
   SharingPane,
   messageOf,
   type Client,
@@ -13,6 +12,17 @@ import {
   type Member,
   type Page,
 } from './CollaborationPanels.js';
+import { CommentsPane } from './CommentsPane.js';
+import { CommentOverlay } from './CommentOverlay.js';
+import { PresenceList } from './PresenceList.js';
+import { usePageCommentSelection } from './use-page-comment-selection.js';
+
+function pageStatus(page: Page, draft: string, online: number, editing: number): string {
+  const unsaved = draft !== page.files['index.html'] ? ' · 有未保存修改' : '';
+  const presence = online > 0 ? ` · 在线 ${online}` : '';
+  const cursors = editing > 0 ? ` · ${editing} 人正在编辑` : '';
+  return `版本 ${page.version}${unsaved}${presence}${cursors}`;
+}
 
 export function PageEditor(props: {
   readonly client: Client;
@@ -51,6 +61,24 @@ export function PageEditor(props: {
     [draft, mode, nonce, cspNonce, page.files, publishedPage],
   );
   const [panel, setPanel] = useState<'share' | 'comments' | null>(null);
+  const [commentMode, setCommentMode] = useState(false);
+  const [focusComment, setFocusComment] = useState(0);
+  const [pendingLocate, setPendingLocate] = useState<string | null>(null);
+  const { selection, hover, located, sync, clear, locate } = usePageCommentSelection(
+    frame,
+    nonce,
+    page.files['index.html'] ?? '',
+    commentMode && mode === 'preview',
+  );
+  useEffect(() => {
+    clear();
+  }, [page.id, page.version, clear]);
+  useEffect(() => {
+    if (pendingLocate !== null && panel === null) {
+      locate(pendingLocate);
+      setPendingLocate(null);
+    }
+  }, [pendingLocate, panel, locate]);
   const [status, setStatus] = useState('');
   const [conflict, setConflict] = useState(false);
   const [remote, setRemote] = useState<Page | null>(null);
@@ -198,6 +226,7 @@ export function PageEditor(props: {
         setDraft((page as Page).files['index.html'] ?? '');
         setConflict(false);
         setRemote(null);
+        clear();
         setStatus('已载入当前版本。');
       })
       .catch((cause: unknown) => setStatus(messageOf(cause)));
@@ -251,16 +280,44 @@ export function PageEditor(props: {
         <div>
           <h2>{page.title}</h2>
           <span>
-            版本 {page.version}
-            {draft !== page.files['index.html'] ? ' · 有未保存修改' : ''}
-            {onlineIds.length > 0 ? ` · 在线 ${onlineIds.length}` : ''}
-            {Object.keys(remoteCursors).length > 0
-              ? ` · ${Object.keys(remoteCursors).length} 人正在编辑`
-              : ''}
+            {pageStatus(page, draft, onlineIds.length, Object.keys(remoteCursors).length)}
           </span>
         </div>
-        <Button onClick={() => setPanel('comments')}>评论</Button>
-        <Button onClick={() => setPanel('share')}>共享</Button>
+        <Button
+          id="collab-comment-toggle"
+          type={commentMode ? 'primary' : 'default'}
+          aria-label={commentMode ? '退出评论模式' : '评论'}
+          onClick={() => {
+            if (commentMode) {
+              setCommentMode(false);
+              setPanel(null);
+              clear();
+            } else {
+              if (draft !== page.files['index.html']) {
+                setCommentMode(false);
+                setPanel('comments');
+                setStatus('请先保存页面修改，再选择页面区域评论。');
+                return;
+              }
+              setMode('preview');
+              setCommentMode(true);
+              setPanel('comments');
+              setStatus('');
+              setFocusComment((value) => value + 1);
+            }
+          }}
+        >
+          {commentMode ? '退出评论模式' : '评论'}
+        </Button>
+        <Button
+          onClick={() => {
+            setCommentMode(false);
+            clear();
+            setPanel('share');
+          }}
+        >
+          共享
+        </Button>
         {props.publishedVersion === null ? null : (
           <Button
             onClick={() => {
@@ -273,6 +330,9 @@ export function PageEditor(props: {
                 .then((value) => {
                   setPublishedPage(value as Page);
                   setMode('published');
+                  setCommentMode(false);
+                  setPanel(null);
+                  clear();
                 })
                 .catch((cause: unknown) => setStatus(messageOf(cause)));
             }}
@@ -281,7 +341,16 @@ export function PageEditor(props: {
           </Button>
         )}
         {page.role === 'reader' ? null : (
-          <Button onClick={() => setMode(mode === 'preview' ? 'source' : 'preview')}>
+          <Button
+            onClick={() => {
+              setMode(mode === 'preview' ? 'source' : 'preview');
+              setCommentMode(false);
+              if (panel === 'comments') {
+                setPanel(null);
+              }
+              clear();
+            }}
+          >
             {mode === 'preview' ? '编辑 HTML' : '预览页面'}
           </Button>
         )}
@@ -349,31 +418,29 @@ export function PageEditor(props: {
       ) : null}
       <div className={styles.editorBody}>
         <div className={styles.canvas}>
-          {Object.keys(remoteCursors).length === 0 ? null : (
-            <ul aria-label="其他成员的编辑位置" className={styles.presenceList}>
-              {Object.entries(remoteCursors).map(([userId, cursor]) => {
-                const name =
-                  props.members.find((member) => member.userId === userId)?.email ?? '其他成员';
-                const line = draft.slice(0, cursor.offset).split('\n').length;
-                return (
-                  <li key={userId}>
-                    {name} · 第 {line} 行
-                    {cursor.endOffset > cursor.offset
-                      ? ` · 选中 ${cursor.endOffset - cursor.offset} 个字符`
-                      : ' · 光标'}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <iframe
-            ref={frame}
-            title="页面预览"
-            sandbox="allow-scripts"
-            referrerPolicy="no-referrer"
-            srcDoc={preview}
-            hidden={mode === 'source'}
-          />
+          <PresenceList cursors={remoteCursors} members={props.members} draft={draft} />
+          <div className={styles.previewStage} hidden={mode === 'source'}>
+            <iframe
+              ref={frame}
+              title="页面预览"
+              sandbox="allow-scripts"
+              referrerPolicy="no-referrer"
+              srcDoc={preview}
+              onLoad={sync}
+            />
+            <CommentOverlay
+              selection={selection}
+              hover={hover}
+              located={located}
+              enabled={commentMode}
+              frameWidth={frame.current?.clientWidth ?? 0}
+              frameHeight={frame.current?.clientHeight ?? 0}
+              onCreate={() => {
+                setPanel('comments');
+                setFocusComment((value) => value + 1);
+              }}
+            />
+          </div>
           {page.role === 'reader' || mode !== 'source' ? null : (
             <label>
               页面 HTML
@@ -410,8 +477,23 @@ export function PageEditor(props: {
             page={page}
             comments={props.comments}
             members={props.members}
+            selection={selection}
+            focusKey={focusComment}
             onUpdate={onComments}
-            onClose={() => setPanel(null)}
+            onClose={() => {
+              setPanel(null);
+              setCommentMode(false);
+              clear();
+              document.getElementById('collab-comment-toggle')?.focus();
+            }}
+            onLocate={(nodeId) => {
+              if (window.matchMedia('(max-width: 700px)').matches) {
+                setPanel(null);
+                setPendingLocate(nodeId);
+              } else {
+                locate(nodeId);
+              }
+            }}
           />
         ) : null}
       </div>

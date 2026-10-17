@@ -1,3 +1,5 @@
+import { sandboxCommentScript } from './sandbox-comments.js';
+
 function localFile(raw: string, files: Readonly<Record<string, string>>): string | undefined {
   const path = raw.split(/[?#]/u)[0]?.replace(/^\/|^\.\//u, '');
   if (
@@ -114,5 +116,5 @@ export function sandboxPageOf(
   Object.defineProperty(window, 'toposPage', { value: Object.freeze({ database }), configurable: false });
 })();`;
   const scriptNonce = cspNonce === undefined ? '' : ` nonce="${cspNonce}"`;
-  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"><script${scriptNonce}>${sdk}</script>${page.head}</head><body>${page.body}</body></html>`;
+  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"><script${scriptNonce}>${sdk}</script><script${scriptNonce}>${sandboxCommentScript(nonce, parentOrigin)}</script>${page.head}</head><body>${page.body}</body></html>`;
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Form, Input, Select, Typography } from 'antd';
 import { ArrowLeft } from '@phosphor-icons/react';
 
@@ -298,100 +298,6 @@ export function SharingPane(props: {
         </form>
       ) : null}
       {notice === '' ? null : <Alert role="status" type="info" title={notice} />}
-    </aside>
-  );
-}
-
-export function CommentsPane(props: {
-  readonly client: Client;
-  readonly page: Page;
-  readonly comments: readonly Comment[];
-  readonly members: readonly Member[];
-  readonly onUpdate: () => void;
-  readonly onClose: () => void;
-}) {
-  const [body, setBody] = useState('');
-  const [error, setError] = useState('');
-  const [nodeId, setNodeId] = useState('document');
-  const nodes = useMemo(() => {
-    const html = props.page.files['index.html'] ?? '';
-    const document = new DOMParser().parseFromString(html, 'text/html');
-    return [...document.querySelectorAll('[data-topos-node-id]')].map((element) => ({
-      id: element.getAttribute('data-topos-node-id') ?? '',
-      label: (element.textContent ?? '').trim().slice(0, 80) || element.tagName.toLowerCase(),
-    }));
-  }, [props.page.files]);
-  const nodeIds = new Set(nodes.map((node) => node.id));
-  return (
-    <aside className={styles.side}>
-      <div className={styles.sideHead}>
-        <h2>评论</h2>
-        <Button onClick={props.onClose}>返回页面</Button>
-      </div>
-      {props.comments.length === 0 ? <p>还没有评论。</p> : null}
-      <ul className={styles.commentList}>
-        {props.comments.map((comment) => (
-          <li key={comment.id} className={styles.commentItem}>
-            <small>
-              {props.members.find((member) => member.userId === comment.authorId)?.email ??
-                '协作成员'}
-              {' · '}
-              {comment.nodeId === 'document'
-                ? '整个页面'
-                : (nodes.find((node) => node.id === comment.nodeId)?.label ?? '原位置')}
-            </small>
-            <p>{comment.body}</p>
-            {comment.nodeId !== 'document' && !nodeIds.has(comment.nodeId) ? ' · 原位置已删除' : ''}
-            {comment.resolved ? ' · 已解决' : ''}
-            {!comment.resolved && props.page.role !== 'reader' ? (
-              <Button
-                htmlType="button"
-                onClick={() => {
-                  void props.client
-                    .callControl('collab.resolve-comment', {
-                      pageId: props.page.id,
-                      commentId: comment.id,
-                    })
-                    .then(props.onUpdate)
-                    .catch((cause: unknown) => setError(messageOf(cause)));
-                }}
-              >
-                标记已解决
-              </Button>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void props.client
-            .callControl('collab.comment', { pageId: props.page.id, nodeId, body })
-            .then(() => {
-              setBody('');
-              props.onUpdate();
-            })
-            .catch((cause: unknown) => setError(messageOf(cause)));
-        }}
-      >
-        <label>
-          评论位置
-          <Select
-            value={nodeId}
-            onChange={setNodeId}
-            options={[
-              { value: 'document', label: '整个页面' },
-              ...nodes.map((node) => ({ value: node.id, label: node.label })),
-            ]}
-          />
-        </label>
-        <label>
-          新评论
-          <Input.TextArea value={body} onChange={(event) => setBody(event.target.value)} required />
-        </label>
-        <Button htmlType="submit">发表评论</Button>
-      </form>
-      {error === '' ? null : <Alert role="alert" type="error" showIcon title={error} />}
     </aside>
   );
 }
