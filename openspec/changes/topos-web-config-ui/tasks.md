@@ -82,7 +82,9 @@
       保存成功后旁注换成「已保存。」（初稿未画该瞬态）；- **未截图**：S-WEB-01 卡片与 S-WEB-08 结果卡由平台 App 渲染（卡片行、封存描述符的通用渲染器），本 change 不改 App，
       行为由验收用例与 `search-card.test.ts` 的描述符结构钉住，未做真机截图；- 键盘：Tab 顺序即 DOM 顺序（端点 →（确认框）→ 代理 → 例外表 → 开关 → 保存 → 放弃更改），错误项 `aria-invalid` +
       `aria-describedby` 指向行内错误（用例断言）。
-      **豁免**：S-WEB-08a「减少动态效果」一格是平台过程卡的目标形态；S-WEB-01「未指定模型」那句宿主文案
+      **豁免**：S-WEB-08a「减少动态效果」一格是平台过程卡的目标形态；S-WEB-01「未指定模型」那句宿主文案由平台提供，本 change 不修改。
+
+- 2026-10-16 T4 真机补验收（受阻）：独立工作树按交接要求完成过滤构建与 bundle 准备；`SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk pnpm --filter topos-desktop dev` 启动了桌面进程和 sidecar，但 `curl http://localhost:5173/` 退出 7，当前 UI 工具未列出该调试窗口。因此 S-WEB-01 卡片与 S-WEB-08 搜索结果卡仍无真机实现截图；未作与 v1.1 初稿的视觉结论。后续须在可操作窗口中补拍并对照。
 
 ## 5. 独立评审（提 PR 前）
 

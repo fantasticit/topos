@@ -54,14 +54,15 @@
       含安装引导与「自定义 LibreOffice 路径」入口；亮暗两档；按 `rules/ux-design-principles.md`
       （状态判据只有一处且不只靠颜色、缺省态不摆标记、不吐内部标识）
 - [ ] 6.2 资料库 / 会话文件预览里 Office 文件降级态的说明（S-DR-03）——**待「插件贡献预览提供方」原语**：Office 预览本身已退回 main 原样（产线不接转换器），在平台有通用原语、插件能把预览提供方注册进 `preview.seam` 之前，没有可说明的降级
-- [ ] 6.3 实现 + 对照初稿验收——**部分**：S-DR-01 四种状态的文字由插件就绪自报落到卡片既有的「已启用，但……」一行（界面无需改码），「路径无效」一句改指本插件的「配置」；S-DR-02 配置二级页已实现（插件自有 surface：状态块、下载页、重新检测、路径输入 / 保存 / 清空，行为用例 `test/surface/ui/DocumentRenderSettings.test.tsx`）；**桌面端真机截图与对照初稿验收未做**
+- [ ] 6.3 实现 + 对照初稿验收——**部分**：S-DR-01 四种状态的文字由插件就绪自报落到卡片既有的「已启用，但……」一行（界面无需改码），「路径无效」一句改指本插件的「配置」；S-DR-02 配置二级页已实现（插件自有 surface：状态块、下载页、重新检测、路径输入 / 保存 / 清空，行为用例 `test/surface/ui/DocumentRenderSettings.test.tsx`）；**桌面端真机截图与对照初稿验收未做**。2026-10-16 T4 重试：见下方验收记录；未取得可操作窗口，仍保持未完成
 
 ## 7. 文档与验收
 
 - [x] 7.1 `CLAUDE.md`：包数、插件表、领域无关跳闸表
 - [x] 7.2 `desktop-packaging` 技能：wasm 资产的体积与「每切包都要验」一条——重做后它在 `plugin-catalog/node_modules`，不在 sidecar
 - [ ] 7.3 端到端：装了 LibreOffice 的 macOS 上，桌面端打开 docx 能预览；对话里让模型渲染一份
-      十页演示文稿的 3 页并读回（6.2 落地前用 `image_describe`），记录耗时，写进下方验收记录
+      十页演示文稿的 3 页并读回（6.2 落地前用 `image_describe`），记录耗时，写进下方验收记录。
+      2026-10-16 T4 只完成 LibreOffice CLI 冒烟；模型调用、读回和耗时未验收
 - [x] 7.4 `topos-prompt-hygiene-and-web-access/tasks.md` 已知口子里「PPTX → PNG 渲染工具没做」那条改指向本 change
 
 ## 8. 平台侧重做（design §十三）
@@ -135,7 +136,13 @@
 
 - 2026-10-15，macOS 26 arm64，**未安装 LibreOffice**：注入替身的全部用例通过；`real-soffice.test.ts` 按设计跳过。
   7.3 端到端（真 LibreOffice 下桌面预览 docx、模型渲染十页演示文稿的 3 页并读回、耗时）**未做，待真机**。
-- 2026-10-17，macOS 26 arm64，本机 `LibreOfficeDev 26.8.0.0.alpha0`：
+- 2026-10-16，T4 macOS 本机复核（**受阻记录，非 6.3/7.3 验收完成**）：
+  - `/Applications/LibreOffice.app` 不存在；`soffice --version` 输出 `LibreOfficeDev 26.8.0.0.alpha0 …`，可执行文件来自 Codex 运行时。`packages/topos-document-render/src/version.ts` 的 `parseSofficeVersion` 只匹配 `LibreOffice <版本>`，无法解析这个 `LibreOfficeDev` 前缀；对已构建的 `dist/version.js` 调用 `parseSofficeVersion('LibreOfficeDev 26.8.0.0.alpha0')` 实际返回 `undefined`。所以即使 CLI 转换成功，也不能认定插件就绪，更没有满足“安装了正式 LibreOffice”的验收前提。
+  - `soffice --headless --convert-to pdf --outdir /private/tmp/t4-lo-smoke packages/topos-app/test/fixtures/pptx-preview.pptx` 退出 0，生成 `/private/tmp/t4-lo-smoke/pptx-preview.pdf`；`ls -lh` 显示约 21 KB，Python 读取显示 21,786 字节及 `%PDF-1.7` 文件头。该实验只验证命令行可转换仓库夹具。
+  - 独立工作树执行 `pnpm install --frozen-lockfile --prefer-offline`、`pnpm -r --filter '!topos-desktop' --filter '!@topos/app' run build`、`node packages/topos-desktop/scripts/prepare-bundle.mjs`，三条均退出 0。`file -b packages/topos-desktop/src-tauri/binaries/topos-host-aarch64-apple-darwin` 返回 `Mach-O 64-bit executable arm64`。
+  - `SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk pnpm --filter topos-desktop dev` 首次在 UI 包产物未齐时失败，第二次因缺上述 Tauri binary 失败。补齐后第三次的 `ps` 显示 `target/debug/topos-desktop` 与其 `topos-host` 子进程，但 `curl http://localhost:5173/` 退出 7（无法连接），当前 UI 工具的应用清单也没有该调试窗口。
+  - 后续须在可操作的桌面窗口且插件能识别的 LibreOffice 安装下补拍 S-DR-01/02、对照 v2 初稿，并让模型调用 `render_document` 渲染十页演示文稿中的 3 页、读回并记录耗时。本轮未取得截图，也未执行模型调用或预览。
+- 2026-10-17，macOS 26 arm64，本机 `LibreOfficeDev 26.8.0.0.alpha0`（上一条的版本识别问题已由 R3 修复）：
   `@topos/document-render` 的 `real-soffice.test.ts` 实际跑通两页 docx → PDF → 两页 PNG；
   7.3 所列桌面预览与模型对话端到端仍未执行。
 
