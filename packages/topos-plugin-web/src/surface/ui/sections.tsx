@@ -30,9 +30,9 @@ type FieldError = keyof typeof FIELD_ERRORS;
 
 const DEFAULT_ENDPOINT = 'https://api.deepseek.com/anthropic/v1/messages';
 const ENDPOINT_DESC_DEEPSEEK =
-  '留空时使用 DeepSeek 的默认端点。仅在经企业网关转发搜索请求时填写，须为以 https:// 开头的公网地址。';
+  '留空时使用 DeepSeek 的默认端点。仅在经企业网关转发搜索请求时填写，须以 https:// 开头；可以是公网地址或企业内网地址，不能是本机地址。';
 const ENDPOINT_DESC_OTHER =
-  '该渠道没有默认的搜索端点。填写该渠道网关提供的兼容搜索端点（须为以 https:// 开头的公网地址），并在下方确认后才能使用网页搜索。';
+  '该渠道没有默认的搜索端点。填写该渠道网关提供的兼容搜索端点（须以 https:// 开头，可以是公网地址或企业内网地址），并在下方确认后才能使用网页搜索。';
 const PROXY_DESC = '留空时依次使用应用启动时的代理环境变量、系统代理设置。填写后优先于这两者。';
 const NO_PROXY_DESC =
   '以逗号分隔的主机名或域名后缀，访问它们时直接连接。只在上方填写了代理地址时生效。';

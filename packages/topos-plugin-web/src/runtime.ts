@@ -37,6 +37,7 @@ import {
 } from './provider-deepseek.js';
 import { systemLookup, type HostLookup } from './route.js';
 import { routedHttp, type SearchHttp } from './routed-http.js';
+import { searchRouteOptions } from './search-gateway.js';
 import { createSearchTool } from './search-tool.js';
 import { WEB_NAMESPACE, type WebSearchProvider } from './types.js';
 
@@ -178,7 +179,7 @@ export function webToolExtension(
       provider: service.entry.create({
         binding: service.binding,
         endpoint: service.endpoint,
-        fetchImpl: deps.fetchImpl ?? routedHttp(route),
+        fetchImpl: deps.fetchImpl ?? routedHttp(searchRouteOptions(route, settings)),
         audit,
       }),
       target: networkTargetOf(service.endpoint),

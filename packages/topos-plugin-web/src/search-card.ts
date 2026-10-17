@@ -46,7 +46,7 @@ export const SEARCH_FAILURE_TEXT: Readonly<Record<SearchFailureReason, string>> 
   'credential-rejected': `网页搜索未完成。搜索服务拒绝了该渠道的密钥。请在「设置 → 模型」中更新该渠道的密钥，或在${SETTINGS_PLACE}中改选其他模型档案。`,
   'service-error': `网页搜索未完成。搜索服务返回了错误状态。请稍后重试；如果持续出现，请检查${SETTINGS_PLACE}中的搜索端点。`,
   'unrecognized-response': `网页搜索未完成。搜索服务的返回内容无法识别，该端点可能不提供网页搜索。请检查${SETTINGS_PLACE}中的搜索端点与所选模型档案。`,
-  'endpoint-blocked': `网页搜索未完成。搜索端点指向本机或内部网络地址，出于安全考虑不会连接。请在${SETTINGS_PLACE}中将搜索端点改为公网地址。`,
+  'endpoint-blocked': `网页搜索未完成。搜索端点指向本机、链路本地或其他不允许连接的地址，出于安全考虑不会连接。请在${SETTINGS_PLACE}中将搜索端点改为公网地址或企业内网地址。`,
   'fake-ip': `网页搜索未完成。本机把搜索服务的地址解析到了代理软件的 fake-ip 地址段，直接连接无法访问。请在${SETTINGS_PLACE}的「网络连接」一节填写代理地址，或开启「兼容代理软件的 fake-ip 模式」。`,
   timeout: '网页搜索未完成。搜索服务在 30 秒内没有返回。请稍后重试。',
   network: `网页搜索未完成。无法连接到搜索服务。请检查网络连接与${SETTINGS_PLACE}中的代理设置后重试。`,
