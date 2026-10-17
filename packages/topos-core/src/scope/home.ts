@@ -107,6 +107,21 @@ function dataDirOf(scopeDir: string, name: string): string {
   return path.join(scopeDir, assertDataDirName(name));
 }
 
+/** 用户层在 `DocStore` 里的命名空间前缀：`users/<uid>`。与 `AgentHomeLayout.user(uid).dir` 同一棵子树。 */
+export function userDocKey(userId: string, ...segments: readonly string[]): string {
+  return ['users', assertSafePathSegment(userId, 'userId'), ...segments].join('/');
+}
+
+/**
+ * 用户层插件数据目录在 `DocStore` 里的键前缀：`users/<uid>/<name>[/<rest>…]`。
+ *
+ * 与 `UserPaths.dataDir(name)` 指向同一处：`name` 经同一道 `assertDataDirName`，
+ * 键相对 `AGENT_HOME`，用于只认相对键的 `DocStore` 调用方（含内存夹具）。
+ */
+export function userDataDocKey(userId: string, name: string, ...rest: readonly string[]): string {
+  return userDocKey(userId, assertDataDirName(name), ...rest);
+}
+
 export interface UserPaths {
   readonly dir: string;
   readonly profile: string;
