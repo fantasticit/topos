@@ -77,6 +77,7 @@
 - 中性词：`GENERIC_TERMS`（通用词）与 `neutral-vocabulary-debt.json`（存量，按词按文件）。
 - 存储布局：`support/layout-debt.ts`。
 - 路径、深引用、命名空间：`support/boundary-debt.ts`。
+- 存储布局的「旧布局迁移」：见下节，不走存量表，走命名与结构约束。
 - 稳定标识：`platform-plugin-ownership.test.ts` 的 `GENERIC_WORD_EXEMPTIONS` / `GENERIC_WORDS_ANYWHERE`。
 
 规矩：
@@ -84,6 +85,16 @@
 1. **只许缩短，不许增长。** 新增一条存量要在 PR 里说明为什么现在改不掉、缺平台的哪个原语。
 2. **不再命中就删**：文件改了、词没了，这一条就是失效项，门禁会红——留着它，以后有人在同一路径写下同一个词会被静默放行。
 3. **不许放宽判据**来让门禁变绿；也不许把词换个门禁认不出的拼法（那是藏匿）。
+
+## 旧布局迁移怎么申请（用户裁决 2026-10-17）
+
+插件要把用户留在旧位置的数据搬到 `dataDir` / `userDataDocKey` / 作用域句柄时，需要读旧布局（`users` / `workspaces` / `sessions-v2` 字面量、对家目录根的旧路径拼接）。这是 `plugin-no-platform-layout` 唯一的显式放行类别，**申请方式就是照下面三条写，不改门禁、不登记存量表**：
+
+1. **命名**：把读旧布局的代码单独放进插件 `src` 下文件名匹配 `*legacy-migration*.ts` 的模块（例如 `src/node/user-data-legacy-migration.ts`）。只有这类文件免于布局判据；别的文件里出现旧布局字面量照旧判红，用 `layout.root` 或任意变量名拼 `users` / `workspaces` / `sessions-v2` 同样判红（判据看字面量，不看根叫什么）。
+2. **头注释**：模块开头的块注释必须写明迁移的「来源」（旧位置）与「目标」（新落点）。
+3. **引用与测试**：该模块只能被同包的迁移入口 `migrate.ts` import，除入口与迁移测试外任何文件不得引用；同包 `test/` 下必须有 `<模块名>.test.ts` 并引用它。
+
+三条缺任何一条，门禁红。迁移完成、不再需要读旧布局时，删掉这个模块即可。
 
 ## 测试归属
 
@@ -99,7 +110,7 @@
 | `platform-neutral-vocabulary`                            | 平台包不含插件显示名、领域词、品牌词与登记的同义改写词（含注释、CSS、md）                                                 |
 | `plugin-no-platform-path`                                | 插件不按路径伸进 core / app / host / cli / desktop，不依赖宿主包                                                          |
 | `plugin-cross-package-boundary`                          | 插件间引用必须声明；不伸进 `topos-ui` / `topos-doctor` / 其他插件 / 仓库级目录；不深引用 `@topos/ui` 内部；命名空间不重叠 |
-| `plugin-no-platform-layout`                              | 插件不自拼 `users` / `workspaces` / `sessions-v2` / 家目录根路径                                                          |
+| `plugin-no-platform-layout`                              | 插件不自拼 `users` / `workspaces` / `sessions-v2` / 家目录根路径；`*legacy-migration*.ts` 是唯一放行类，受三条约束        |
 | `bundled-manifest-contract`                              | 清单可解析；`protocol >= 1.8` 的插件必须声明 `internalTerms`（可为空）                                                    |
 | `platform-test-tree-isolation`                           | 平台测试树不依赖官方插件                                                                                                  |
 

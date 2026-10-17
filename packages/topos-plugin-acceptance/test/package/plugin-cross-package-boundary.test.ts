@@ -184,7 +184,9 @@ describe('插件的数据命名空间不重叠', () => {
     };
     for (const plugin of PLUGINS) {
       for (const storage of plugin.manifest.declares.storage ?? []) {
-        claim(storage.dataDir, plugin.dir);
+        if (storage.dataDir !== undefined) {
+          claim(storage.dataDir, plugin.dir);
+        }
       }
       for (const file of filesIn(path.join(plugin.root, 'src'))) {
         if (/\.[cm]?tsx?$/u.test(file)) {

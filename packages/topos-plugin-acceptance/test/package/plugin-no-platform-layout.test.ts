@@ -13,6 +13,11 @@
  * 3. 以 `.topos-` 起头的家目录根隐藏目录字面量（锁目录、暂存目录）；
  * 4. `docs.list('users')` 一类跨用户枚举（并入第 1 条：它的实参就是字面量 `users`）。
  *
+ * 显式放行第二类「旧布局迁移」（`support/legacy-migration.ts`，规则见 `rules/plugin-boundary.md`）：
+ * 只有文件名匹配 `*legacy-migration*.ts` 的模块可以出现旧布局字面量，且须满足头注释写明来源与目标、
+ * 只被同包 `migrate.ts` 引用、同包有对应迁移测试三条约束。其余文件照旧判红，含用 `layout.root` 等
+ * 任意根拼 `users` / `workspaces` / `sessions-v2` 的写法（判据看字面量，不看根的变量名）。
+ *
  * 存量放行在 `layout-debt.ts`，逐条写理由，**每一条都必须仍然命中**。门禁红了不许放宽判据，
  * 要改成 `dataDir` / `userDataDocKey`；确实做不到就登记存量并写清楚平台还缺哪个原语。
  */
@@ -22,6 +27,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { LAYOUT_DEBT } from './support/layout-debt.js';
+import {
+  headerNamesSourceAndTarget,
+  isLegacyMigrationModule,
+  migrationViolations,
+  referencesModule,
+} from './support/legacy-migration.js';
 import {
   CODE_EXTENSIONS,
   filesIn,
@@ -53,7 +64,9 @@ export function layoutHitsIn(code: string): readonly LayoutHit[] {
 
 function sourceFiles(): readonly string[] {
   return pluginPackages().flatMap((plugin) =>
-    filesIn(path.join(plugin.root, 'src'), CODE_EXTENSIONS),
+    filesIn(path.join(plugin.root, 'src'), CODE_EXTENSIONS).filter(
+      (file) => !isLegacyMigrationModule(file),
+    ),
   );
 }
 
@@ -84,6 +97,25 @@ describe('插件不自拼平台存储布局', () => {
     expect(stale).toEqual([]);
   });
 
+  it('旧布局迁移模块满足三条约束：头注释、仅入口引用、有迁移测试', () => {
+    expect(pluginPackages().flatMap(migrationViolations)).toEqual([]);
+  });
+
+  it('迁移约束自检', () => {
+    expect(isLegacyMigrationModule('/p/src/users-legacy-migration.ts')).toBe(true);
+    expect(isLegacyMigrationModule('/p/src/legacy.ts')).toBe(false);
+    expect(headerNamesSourceAndTarget('/**\n * 来源 a\n * 目标 b\n */\nexport {};')).toBe(true);
+    expect(headerNamesSourceAndTarget('/** 来源 a */\nexport {};')).toBe(false);
+    expect(headerNamesSourceAndTarget('export {};')).toBe(false);
+    expect(
+      referencesModule("import { x } from './a/x-legacy-migration.js';", 'x-legacy-migration'),
+    ).toBe(true);
+    expect(referencesModule("await import('./x-legacy-migration')", 'x-legacy-migration')).toBe(
+      true,
+    );
+    expect(referencesModule("import { x } from './other.js';", 'x-legacy-migration')).toBe(false);
+  });
+
   it('判定自检：四类写法都认得，原语调用不误伤', () => {
     expect(layoutHitsIn('const k = `users/${uid}/skills`;').map((one) => one.kind)).toEqual([
       'segment',
@@ -98,6 +130,12 @@ describe('插件不自拼平台存储布局', () => {
     expect(layoutHitsIn('resolve(home, NAME)').map((one) => one.kind)).toEqual(['home-join']);
     expect(layoutHitsIn("const dir = '.topos-memory-locks';").map((one) => one.kind)).toEqual([
       'hidden-root',
+    ]);
+    expect(layoutHitsIn("path.join(layout.root, 'users', uid)").map((one) => one.kind)).toEqual([
+      'segment',
+    ]);
+    expect(layoutHitsIn('join(anyRoot, `workspaces/${id}`)').map((one) => one.kind)).toEqual([
+      'segment',
     ]);
     expect(layoutHitsIn('layout.user(uid).dataDir("automation")')).toEqual([]);
     expect(layoutHitsIn('userDataDocKey(userId, "tasks")')).toEqual([]);
