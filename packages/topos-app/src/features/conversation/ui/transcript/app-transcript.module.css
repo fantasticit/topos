@@ -361,7 +361,7 @@
  * **单列栈：图在上，附件在下。** 此前是一条会折行的横向流，于是图片网格与文件行
  * 挤在同一行——两张图旁边吊着一个文件，而它们不是同一类东西。
  */
-.artifactShelf {
+.sessionFileShelf {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -373,7 +373,7 @@
  * 文件条目使用稳定的两列网格；容器变窄后自己降为单列，不依赖整个窗口的宽度。
  * 展开的预览横跨整行，否则正文会被锁在半栏里。
  */
-.artifactFiles {
+.sessionFileFiles {
   display: grid;
   width: 100%;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
@@ -381,8 +381,8 @@
   gap: 10px;
 }
 
-.artifactFiles > [data-inline-file-open='true'],
-.artifactFiles > [data-row='artifact-overflow'] {
+.sessionFileFiles > [data-inline-file-open='true'],
+.sessionFileFiles > [data-row='artifact-overflow'] {
   grid-column: 1 / -1;
 }
 

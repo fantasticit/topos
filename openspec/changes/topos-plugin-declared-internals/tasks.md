@@ -100,6 +100,7 @@
 
 - `storage[].dataDir` 只是声明，不与运行期实际 `dataDir()` 调用对账（design §7 第一条）；对账需把目录分配改为
   经插件上下文发放，是独立变更。
+- `packages/topos-cli/src/commands/dispatch.ts` 的 doctor 帮助里写着「技能发现」：doctor 内置了某插件的诊断项。正确做法是插件向 doctor 贡献诊断项，留待后续；在此之前，领域无关门禁需为其设带理由的豁免。
 - 其余见 design §7。
 
 ## 实施记录（2026-10-16）

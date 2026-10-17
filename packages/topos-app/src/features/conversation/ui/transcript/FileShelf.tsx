@@ -32,7 +32,7 @@ export function FileShelf(props: {
    */
   const split = splitImageFiles(props.rows);
   return (
-    <div className={styles.artifactShelf} data-session-file-shelf="true" aria-label="本轮产物">
+    <div className={styles.sessionFileShelf} data-session-file-shelf="true" aria-label="本轮产物">
       {split.images.length === 0 ? null : (
         <ImageFileGrid
           rows={split.images}
@@ -52,7 +52,7 @@ export function FileShelf(props: {
        */}
       {split.others.length === 0 ? null : (
         <div
-          className={styles.artifactFiles ?? ''}
+          className={styles.sessionFileFiles ?? ''}
           data-session-file-files="true"
           data-session-file-files-layout="responsive-grid"
         >

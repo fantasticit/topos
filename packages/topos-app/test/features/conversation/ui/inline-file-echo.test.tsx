@@ -412,7 +412,7 @@ it('内嵌预览折叠头复用文件身份区，动作留在独立区域', asyn
  * 成因不在宽度那几行样式上，而在**折叠只归零高度**：`.body` 的
  * `grid-template-rows: 0fr` 把高度收掉了，正文却仍留在 DOM 里，一张 2342 像素宽的图
  * 照旧把这张卡的 max-content 宽度撑满；产物棚是 `display: flex; flex-wrap: wrap`
- * （`app-transcript.module.css` 的 `.artifactShelf`），flex 基准取的正是那个宽度，
+ * （`app-transcript.module.css` 的 `.sessionFileShelf`），flex 基准取的正是那个宽度，
  * 于是这张卡吃掉一整行。样式文件自己在 `min-width` 那一段就写过同一句话——
  * 「折叠只把高度归零，内容仍在布局里贡献着那个最小宽度」，只是漏了另一根轴。
  *
