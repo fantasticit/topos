@@ -161,7 +161,7 @@ describe('沉浸式工作栏说得出当前状态', () => {
    * **页标题只有一个主人，连 `layout: 'workbench'` 那一档也不例外。**
    *
    * **这推翻了旧的那一条「自带工作台导航的插件不重复呈现普通页面工作栏」。**
-   * 当时智能体页确实自带一条面包屑 + 竖排导航的顶栏，两条并排确实是重复；
+   * 当时插件页确实自带一条面包屑 + 竖排导航的顶栏，两条并排确实是重复；
    * 那条顶栏已经换成了“标题 + 横向页签”（`topos-agent-page-tabs`），于是它只好自己
    * 再画一份页标题——全仓因此有了两种标题元素，而用户看得出来。
    *
@@ -169,7 +169,7 @@ describe('沉浸式工作栏说得出当前状态', () => {
    * 字是文案，改得动，“谁出标题”改不得。
    */
   it('自带工作台导航的插件也走同一条标题带', () => {
-    render(<AppWorkbar route="fixture-workbench" routeTitle="智能体" connected={true} />);
+    render(<AppWorkbar route="fixture-workbench" routeTitle="插件页" connected={true} />);
 
     expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(
       'fixture-workbench',
@@ -237,7 +237,7 @@ describe('只呈现有真实能力的信息', () => {
 describe('插件二级页的工作栏', () => {
   it('返回按钮与面包屑的「插件」都回到列表；当前段是页标题，且只有一个标题元素', () => {
     const onBack = vi.fn();
-    render(<AppWorkbar route="plugins" connected={true} subpage={{ title: '消息助理', onBack }} />);
+    render(<AppWorkbar route="plugins" connected={true} subpage={{ title: '插件子页', onBack }} />);
 
     fireEvent.click(document.querySelector('[data-workbar-back]') as Element);
     fireEvent.click(document.querySelector('[data-workbar-crumb-parent]') as Element);
@@ -246,7 +246,7 @@ describe('插件二级页的工作栏', () => {
     expect(
       document.querySelector('[data-workbar-crumb-current]')?.getAttribute('aria-current'),
     ).toBe('page');
-    expect(document.querySelector('[data-workbar-crumb-current]')?.textContent).toBe('消息助理');
+    expect(document.querySelector('[data-workbar-crumb-current]')?.textContent).toBe('插件子页');
   });
 
   it('返回按钮对辅助技术有名字（窄窗口只留图标时仍可读）', () => {
@@ -254,7 +254,7 @@ describe('插件二级页的工作栏', () => {
       <AppWorkbar
         route="plugins"
         connected={true}
-        subpage={{ title: '消息助理', onBack: vi.fn() }}
+        subpage={{ title: '插件子页', onBack: vi.fn() }}
       />,
     );
     expect(screen.getByRole('button', { name: '返回插件列表' })).not.toBeNull();

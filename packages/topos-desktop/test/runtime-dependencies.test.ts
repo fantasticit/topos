@@ -28,7 +28,7 @@ it.each([
     const staged: string[] = [];
     await stageExternalRuntimeDependencies({
       repoRoot: root,
-      packages: [{ dir: 'topos-host', name: '@topos/host' }],
+      packages: [{ dir: 'topos-host', name: '@topos/host', consumer: '' }],
       copy: async (source: string, target: string) => {
         expect(await readFile(path.join(source, 'index.js'), 'utf8')).toContain('marker');
         staged.push(target);
@@ -70,7 +70,7 @@ it('共享依赖只复制一次，两个消费者都能在隔离产物中运行'
     const copied: string[] = [];
     await stageExternalRuntimeDependencies({
       repoRoot: root,
-      packages: [{ dir: 'topos-host', name: '@topos/host' }],
+      packages: [{ dir: 'topos-host', name: '@topos/host', consumer: '' }],
       copy: async (source: string, target: string) => {
         copied.push(path.basename(source));
         await cp(source, path.join(output, target), {
@@ -123,7 +123,7 @@ it('递归可选原生依赖只铺目标平台，避免把其他架构装进 sid
     const copied: string[] = [];
     await stageExternalRuntimeDependencies({
       repoRoot: root,
-      packages: [{ dir: 'topos-host', name: '@topos/host' }],
+      packages: [{ dir: 'topos-host', name: '@topos/host', consumer: '' }],
       target: { os: 'darwin', cpu: 'arm64' },
       copy: async (_source: string, target: string) => copied.push(target),
     });
@@ -178,7 +178,7 @@ it('插件声明后台依赖后，不要求安装仅由浏览器使用的依赖'
     const copied: string[] = [];
     await stageExternalRuntimeDependencies({
       repoRoot: root,
-      packages: [{ dir: 'topos-host', name: '@topos/host' }],
+      packages: [{ dir: 'topos-host', name: '@topos/host', consumer: '' }],
       copy: async (source: string) => {
         copied.push(path.basename(source));
       },
@@ -217,7 +217,7 @@ it('传递依赖自己的后台选择同样生效，不把它的浏览器依赖�
     const copied: string[] = [];
     await stageExternalRuntimeDependencies({
       repoRoot: root,
-      packages: [{ dir: 'topos-host', name: '@topos/host' }],
+      packages: [{ dir: 'topos-host', name: '@topos/host', consumer: '' }],
       copy: async (source: string) => copied.push(path.basename(source)),
     });
     expect(copied.sort()).toEqual(['middle', 'server']);
@@ -230,7 +230,7 @@ it('宿主与插件依赖同名不同版本时，隔离产物仍各自解析正�
   const root = await mkdtemp(path.join(tmpdir(), 'topos-versioned-dependency-'));
   try {
     const packages = [
-      { dir: 'topos-host', name: '@topos/host' },
+      { dir: 'topos-host', name: '@topos/host', consumer: '' },
       { dir: 'plugin', name: '@topos/plugin' },
     ];
     for (const [index, one] of packages.entries()) {
@@ -298,7 +298,7 @@ it('循环依赖与局部版本共存时，复制完成后仍能按 Node 规则�
     const output = path.join(root, 'output');
     await stageExternalRuntimeDependencies({
       repoRoot: root,
-      packages: [{ dir: 'topos-host', name: '@topos/host' }],
+      packages: [{ dir: 'topos-host', name: '@topos/host', consumer: '' }],
       copy: async (source: string, target: string) => {
         await cp(source, path.join(output, target), {
           recursive: true,
@@ -336,7 +336,7 @@ it('调用方显式排除的根依赖不铺进产物，其余依赖照常铺设'
     const staged: string[] = [];
     const options = {
       repoRoot: root,
-      packages: [{ dir: 'topos-host', name: '@topos/host' }],
+      packages: [{ dir: 'topos-host', name: '@topos/host', consumer: '' }],
       copy: async (_source: string, target: string) => {
         staged.push(target);
       },

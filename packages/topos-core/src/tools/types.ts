@@ -256,6 +256,11 @@ export interface ToolContext {
    */
   readonly agentHome?: string | undefined;
   /**
+   * 已启用插件声明的数据用途（名词短语），拼进「受保护目录」拒绝回执。core 不认识这些词，
+   * 只当普通字符串；缺省即回执退回中性文案（老装配与单测）。
+   */
+  readonly runtimeStoragePurposes?: readonly string[] | undefined;
+  /**
    * 只对当前工具调用生效的结构化授权。循环层从审批结局派生一个新上下文后注入；
    * 基础上下文从不修改，因此下一次调用不会继承本次提权。
    */
@@ -287,27 +292,6 @@ export interface Tool {
   readonly inputSchema: ToolInputSchema;
   /** 缺失即未知副作用；严格审批模式不得把未知工具静默当成只读。 */
   readonly security?: ToolSecurityDeclaration | undefined;
-  /**
-   * 专家白名单里写到这些名字时，视同点到本工具。
-   *
-   * 给「一件工具代表一组能力」的形态用：一台外部服务器折成一件入口工具时，白名单里
-   * 写的仍是那组能力各自的名字。这些名字**不进工具表**，模型只认 `name`；它们只在
-   * 白名单解析（`expert/resolve.ts`）那一处被认得。
-   */
-  readonly whitelistAliases?: readonly string[] | undefined;
-  /**
-   * 白名单只点到本工具的**一部分**别名时，返回只承载那几件能力的一件同名工具。
-   *
-   * 不声明它，点到任何一个别名拿到的就是整件工具——一件代表一组能力的工具，白名单写
-   * 一件就放出整组。声明了它，白名单解析（`expert/resolve.ts`）在「只命中部分别名、
-   * 没写真名」时调用它，入参是命中的别名（按白名单的声明顺序，非空、都在
-   * `whitelistAliases` 里）；点到真名或全部别名时不调用，拿到的是原件。
-   *
-   * 返回值的说明、入参、`security` 与执行都只认收窄后的那几件；`whitelistAliases` 应当
-   * 正好是入参那几个。**包一层工具的人**（展开原件再改 `execute` 一类）要把这个方法
-   * 也包上，否则收窄出来的那件会绕过外面那层。
-   */
-  narrowTo?(aliases: readonly string[]): Tool;
   /**
    * 审批之前的入参预检。返回一条失败结果即判定这次调用**必然失败**：不进审批、不执行，
    * 结局就是这条结果；返回 `undefined` 照常审批与执行。

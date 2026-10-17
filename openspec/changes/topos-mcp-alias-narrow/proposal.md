@@ -1,5 +1,9 @@
 # 白名单别名按命中集合收窄入口工具
 
+> **已被取代**（2026-10-16）：别名与收窄回收进 `@topos/plugin-mcp`，core 的 `whitelistAliases` /
+> `narrowTo`、`plugin-runtime` 的 `wrappedNarrowing` 已删除，见 `topos-mcp-whitelist-in-plugin`。
+> 下表的行为原样保留。`precheck` 与 `effectOf` 仍在 core，**待第二消费者**时复核。
+
 ## 症状
 
 MCP 按需加载（`topos-prompt-hygiene-and-web-access` design §2.3）后，一台服务器在工具表里只占

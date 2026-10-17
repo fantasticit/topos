@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { MCP_CONTROL_METHODS } from '@/control.js';
 import plugin, { MCP_CONNECTOR_SLOT } from '@/plugin.js';
+import { MCP_READINESS_METHOD } from '@/readiness.js';
 import { MCP_RUN_CONTRIBUTION } from '@/run.js';
 
 describe('MCP 插件入口', () => {
@@ -15,6 +16,7 @@ describe('MCP 插件入口', () => {
       ['cli-command', 'mcp'],
       ['run', MCP_RUN_CONTRIBUTION],
       ...MCP_CONTROL_METHODS.map((method) => ['control', method]),
+      ['control', MCP_READINESS_METHOD],
       ['surface', 'mcp'],
       ['surface', 'setup-request'],
     ]);

@@ -313,6 +313,8 @@ describe('铺出来的包树', () => {
     ]).toEqual([true, true, true, true, true]);
   });
 
+  // 逐个 import 发行清单里的全部插件入口：耗时随插件数线性增长，缺省 5 秒上限在负载下会被
+  // 合法地压线（实测单跑约 4.2 秒），按清单规模给 30 秒，不是为某个插件放宽。
   it('发行策略选择的每个插件入口都能从独立 catalog 解析运行时依赖', async () => {
     const catalog = JSON.parse(
       readFileSync(path.join(PLUGIN_CATALOG_DIR, 'plugin-catalog.json'), 'utf8'),
@@ -330,6 +332,28 @@ describe('铺出来的包树', () => {
     await expect(
       Promise.all(entries.map((entry) => import(pathToFileURL(entry).href))),
     ).resolves.toHaveLength(entries.length);
+  }, 30_000);
+
+  /**
+   * **文档渲染的 PDFium wasm 跟着插件进了插件目录，宿主的 sidecar 里没有它。**
+   *
+   * 渲染库只被文档渲染插件依赖（`topos-office-render`「平台侧重做」）：它在插件目录的依赖树里，
+   * 不在宿主的 sidecar 里。PDFium 按 `import.meta.url` 读同包的 `dist/pdfium.wasm`：少了它，
+   * 启动不报错，第一次光栅化才失败——所以判据落在「从插件目录加载得起来」。
+   */
+  it('文档渲染的 PDFium wasm 在插件目录里且加载得起来，sidecar 不携带渲染库', async () => {
+    const modules = path.join(PLUGIN_CATALOG_DIR, 'node_modules');
+    const pdfium = path.join(modules, '@hyzyla', 'pdfium', 'dist');
+    expect(existsSync(path.join(modules, '@topos', 'document-render', 'dist', 'index.js'))).toBe(
+      true,
+    );
+    expect(existsSync(path.join(staged, 'node_modules', '@topos', 'document-render'))).toBe(false);
+    expect(statSync(path.join(pdfium, 'pdfium.wasm')).size).toBeGreaterThan(1024 * 1024);
+    const loaded = (await import(pathToFileURL(path.join(pdfium, 'index.esm.js')).href)) as {
+      PDFiumLibrary: { init(): Promise<{ destroy(): void }> };
+    };
+    const engine = await loaded.PDFiumLibrary.init();
+    engine.destroy();
   });
 
   /**
@@ -881,6 +905,16 @@ describe('铺包清单覆盖宿主的全部 workspace 依赖', () => {
       .filter(([, range]) => range.startsWith('workspace:'))
       .map(([name]) => name);
   }
+
+  it('宿主自己是 sidecar 的根（落点为空串），其余包都不声明落点而走 node_modules', () => {
+    const consumers = new Map<string, string | undefined>(
+      SIDECAR_PACKAGES.map((one) => [one.name, (one as { consumer?: string }).consumer]),
+    );
+    expect(consumers.get('@topos/host')).toBe('');
+    expect([...consumers].filter(([name, c]) => name !== '@topos/host' && c !== undefined)).toEqual(
+      [],
+    );
+  });
 
   it('`topos-host` 的 dependencies 里每一个 workspace 包都在 SIDECAR_PACKAGES 里', () => {
     const workspaceDeps = workspaceDepsOf('topos-host');

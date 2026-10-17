@@ -1,0 +1,82 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { createProcessContext, mutateSystemConfig, type ProcessContext } from '@topos/core';
+
+import {
+  configuredSofficePath,
+  createProcessDocumentRenderer,
+  DOCUMENT_RENDER_CONFIG_KEY,
+  documentRenderCacheRoot,
+} from '@/process-renderer.js';
+
+let home = '';
+
+async function configure(sofficePath: string): Promise<void> {
+  await mutateSystemConfig(context.docs, async (system) => ({
+    config: {
+      ...system,
+      extensions: { ...(system.extensions ?? {}), [DOCUMENT_RENDER_CONFIG_KEY]: { sofficePath } },
+    },
+    result: undefined,
+  }));
+}
+let context: ProcessContext;
+
+beforeEach(async () => {
+  home = await mkdtemp(path.join(tmpdir(), 'topos-process-renderer-'));
+  context = createProcessContext({ home, homedir: home });
+});
+
+afterEach(async () => {
+  context.dispose();
+  await rm(home, { recursive: true, force: true });
+});
+
+describe('createProcessDocumentRenderer', () => {
+  it('显式路径从用户级 config.json 的扩展命名空间读', async () => {
+    expect(await configuredSofficePath(context.docs)).toBeUndefined();
+    await configure('/nowhere/soffice');
+    expect(await configuredSofficePath(context.docs)).toBe('/nowhere/soffice');
+  });
+
+  it('配置的路径无效时状态为 configured-invalid，不回退到别处', async () => {
+    await configure(path.join(home, 'missing'));
+    const renderer = createProcessDocumentRenderer(
+      { home, homedir: home, docs: context.docs, runner: context.runner, sandbox: context.sandbox },
+      { platform: 'linux', env: { PATH: '' } },
+    );
+    const status = await renderer.status();
+
+    expect(status.available ? 'available' : status.reason).toBe('configured-invalid');
+  });
+
+  it('用户配置文件读不出来时报「配置无法读取」，不回退自动查找；状态句里有确切的文件位置', async () => {
+    // 内容损坏的 config.json 由 core 隔离并按空配置处理（`readSystemConfig`）；这里要的是
+    // 「读本身失败」那一档（权限、I/O），用一个读即抛的存储模拟。
+    const unreadable = {
+      ...context.docs,
+      read: async () => {
+        throw new Error('EACCES');
+      },
+    } as typeof context.docs;
+    const renderer = createProcessDocumentRenderer(
+      { home, homedir: home, docs: unreadable, runner: context.runner, sandbox: context.sandbox },
+      { platform: 'linux', env: { PATH: '' } },
+    );
+    const status = await renderer.status();
+
+    expect(status.available ? 'available' : status.reason).toBe('configured-invalid');
+    expect(status.available ? '' : status.message).toContain(path.join(home, 'config.json'));
+    expect(status.available ? undefined : status.detail).not.toBeUndefined();
+  });
+
+  it('缓存目录在数据根之下，不在任何工作区里', () => {
+    expect(path.relative(home, documentRenderCacheRoot(home))).toBe(
+      path.join('cache', 'document-render'),
+    );
+  });
+});

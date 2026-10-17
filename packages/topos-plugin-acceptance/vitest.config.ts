@@ -210,6 +210,10 @@ export default defineConfig({
           __dirname,
           '../topos-plugin-workflow/src/node/index.ts',
         ),
+        '@topos/plugin-document-render': path.resolve(
+          __dirname,
+          '../topos-plugin-document-render/src/index.ts',
+        ),
         '@topos/plugin-image-understanding': path.resolve(
           __dirname,
           '../topos-plugin-image-understanding/src/index.ts',

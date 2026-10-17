@@ -10,11 +10,7 @@ import type {
   OwnedPluginContribution,
   PluginContributionRegistry,
 } from './contribution-registry.js';
-import {
-  guardedAgentExtension,
-  guardedToolExtension,
-  wrappedNarrowing,
-} from './generation-invocation-guards.js';
+import { guardedAgentExtension, guardedToolExtension } from './generation-invocation-guards.js';
 import { materializePluginRunInterceptors } from './event-interceptor-generation.js';
 import {
   assertOwnerBoundModelSlot,
@@ -117,7 +113,6 @@ function materializedTool(tool: Tool, authority: ToolDescriptorAuthority): Tool 
   }
   return Object.freeze({
     ...tool,
-    ...wrappedNarrowing(tool, (narrowed) => materializedTool(narrowed, authority)),
     owner: authority.owner,
     ...(presentation === undefined ? {} : { uiPresentation: presentation }),
   });

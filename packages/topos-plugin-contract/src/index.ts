@@ -10,11 +10,24 @@ export { parseToposPluginManifest } from './manifest.js';
 export { TOOL_SUBJECT_MAX_FIELDS } from './tool-declaration.js';
 export { DERIVED_SESSION_MARK_GRAMMAR } from './derived-session-declaration.js';
 export { METRIC_KEY_GRAMMAR, METRIC_TITLE_LIMIT } from './metric-declaration.js';
+export {
+  STORAGE_DATA_DIR_GRAMMAR,
+  STORAGE_DECLARATION_LIMIT,
+  STORAGE_PURPOSE_LIMIT,
+} from './storage-declaration.js';
+export { INTERNAL_TERMS_LIMIT, INTERNAL_TERM_LENGTH_LIMIT } from './internal-terms-declaration.js';
+export { DECLARED_INTERNALS_MIN_PROTOCOL } from './manifest.js';
 export { FILE_SOURCE_TITLE_LIMIT } from './file-source-declaration.js';
 export {
   MENTION_SOURCE_HINT_LIMIT,
   MENTION_SOURCE_TITLE_LIMIT,
 } from './mention-source-declaration.js';
+export {
+  PLUGIN_READINESS_TEXT_LIMIT,
+  pluginReadinessOf,
+  type PluginReadiness,
+  type PluginReadinessDeclaration,
+} from './readiness-declaration.js';
 export { parseProcessPermissionsV1 } from './process-capability.js';
 export { parsePluginMigrationDeclaration } from './migration-declaration.js';
 export {
@@ -43,6 +56,7 @@ export {
   type PluginExpertDeclaration,
   type PluginLegacySourceDeclaration,
   type PluginMetricDeclaration,
+  type PluginStorageDeclaration,
   type PluginFileSourceDeclaration,
   type PluginMentionSourceDeclaration,
   type PluginMigrationDeclaration,

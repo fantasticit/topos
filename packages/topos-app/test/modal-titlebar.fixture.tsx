@@ -27,34 +27,34 @@ if (desktop) {
 }
 applyWindowChromeFromEnv(window);
 
-const kind = params.get('kind') === 'reader' ? 'reader' : 'trace';
+const kind = params.get('kind') === 'plugin' ? 'plugin' : 'session';
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <ConfigProvider theme={antdTheme('light')}>
-    {kind === 'trace' ? (
+    {kind === 'session' ? (
       <AppModal
         open
         centered
         className={styles.dialog ?? ''}
-        closable={{ 'aria-label': '关闭轨迹', closeIcon: <X size={18} /> }}
+        closable={{ 'aria-label': '关闭弹窗', closeIcon: <X size={18} /> }}
         footer={null}
         onCancel={() => undefined}
-        title={<strong>轨迹</strong>}
+        title={<strong>会话弹窗</strong>}
         width={1180}
       >
-        <div style={{ height: '100%' }}>轨迹内容</div>
+        <div style={{ height: '100%' }}>会话弹窗内容</div>
       </AppModal>
     ) : (
       <AppModal
         open
         centered
-        className="skill-reader-modal"
+        className="fixture-dialog"
         footer={null}
         onCancel={() => undefined}
-        title="技能详情"
+        title="插件弹窗"
         width={920}
       >
-        <div style={{ height: 3000 }}>技能正文</div>
+        <div style={{ height: 3000 }}>插件弹窗内容</div>
       </AppModal>
     )}
   </ConfigProvider>,

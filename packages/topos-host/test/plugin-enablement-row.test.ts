@@ -49,6 +49,7 @@ function rowOf(
   options: {
     readonly disabled?: readonly string[];
     readonly bindings?: Readonly<Record<string, string>>;
+    readonly readiness?: string;
   } = {},
 ) {
   const disabled = new Set(options.disabled ?? []);
@@ -64,7 +65,7 @@ function rowOf(
   if (state === undefined) {
     throw new Error(`合成插件 ${id} 不在判定结果里`);
   }
-  return pluginEnablementRowOf(manifest, state, options.bindings ?? {});
+  return pluginEnablementRowOf(manifest, state, options.bindings ?? {}, options.readiness);
 }
 
 describe('插件启用栏', () => {
@@ -103,6 +104,16 @@ describe('插件启用栏', () => {
     expect(bound.models?.[0]?.profileId).toBe('primary-profile');
   });
 
+  it('插件自报的缺口并在模型缺口之后；停用时两者都不提', () => {
+    const readiness = '尚未找到所需的外部程序。';
+    const writer = rowOf('@fixture/model-writer', { readiness });
+    const model = rowOf('@fixture/model-writer').needsConfig ?? '';
+
+    expect(rowOf('@fixture/plain', { readiness }).needsConfig).toBe(readiness);
+    expect(writer.needsConfig).toBe(`${model}${readiness}`);
+    expect(rowOf('@fixture/plain', { readiness, disabled: ['plain'] }).needsConfig).toBeUndefined();
+  });
+
   it('生效时机取清单声明，缺省为下次运行；没有模型槽即不出现模型栏', () => {
     expect(rowOf('@fixture/immediate')).toMatchObject({
       activation: 'immediate',
@@ -119,6 +130,7 @@ describe('插件启用栏', () => {
       'plugin-enablement-rpc.ts',
       'enabled-plugin-set.ts',
       'plugin-model-slots.ts',
+      'plugin-readiness.ts',
     ]) {
       const source = await readFile(path.join(process.cwd(), 'src', file), 'utf8');
       expect(source.match(/from '@topos\/plugin-(?!contract|runtime|node-api)[^']+'/g)).toEqual(

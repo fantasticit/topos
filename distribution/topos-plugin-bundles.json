@@ -58,6 +58,12 @@
           "nativeCapabilities": []
         },
         {
+          "package": "@topos/plugin-document-render",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
           "package": "@topos/plugin-image-generation",
           "trusted": true,
           "removable": false,
@@ -153,6 +159,12 @@
         },
         {
           "package": "@topos/plugin-image-understanding",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-document-render",
           "trusted": true,
           "removable": false,
           "nativeCapabilities": []

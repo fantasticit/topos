@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos 外部 Agent：委派执行、持续会话与隔离开发",
   "toposPlugin": {
-    "protocol": "1.2",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js",
       "nativeCapabilities": [
@@ -542,6 +542,11 @@
         {
           "id": "@topos/plugin-team.member-runtimes"
         }
+      ],
+      "internalTerms": [
+        "外部 Agent",
+        "本机发现",
+        "扫描本机"
       ]
     }
   },

@@ -38,8 +38,6 @@ import { runSlotEvent } from './support/run-slot';
 
 const LIFECYCLE = 'proc-current';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-/** core 的包根：两条静态扫描要看 `session/derive.ts`，它仍然住在那边。 */
-const coreRoot = path.resolve(packageRoot, '../topos-core');
 
 let session: TempSession | undefined;
 
@@ -239,17 +237,12 @@ describe('摘要文本：逐字可重建', () => {
 
   it('投影函数不认识任何压缩文案：包裹文字只可能来自事件本身', async () => {
     /*
-     * 两处都要扫：core 的**投影引擎**（`derive.ts`，它只按注册表分派）与本包的
-     * **那条投影规则**（`events.ts`）。外置之后规则搬到了这边，只扫 core 那份
-     * 就成了一条恒真断言——包裹文字要是被搬回投影里，它一个字都不会说。
+     * 本包的**那条投影规则**（`events.ts`）不得带压缩文案。core 投影引擎（`derive.ts`）那一半
+     * 由 core 自己的 `test/session/derive-neutrality.test.ts` 看着，本包不按路径读 core 的源码。
      */
-    const derive = await readFile(path.join(coreRoot, 'src/session/derive.ts'), 'utf8');
     const rule = await readFile(path.join(packageRoot, 'src/events.ts'), 'utf8');
 
-    expect(derive).not.toContain(COMPACTION_SUMMARY_PREFIX);
     expect(rule).not.toContain(COMPACTION_SUMMARY_PREFIX);
-    // 投影引擎不得反向依赖任何能力块——那是"派生时拼接事件之外的内容"唯一可能的来源。
-    expect(derive).not.toMatch(/from '@topos\/plugin-/);
   });
 
   it('那次生成调用的输入可从日志重建：指令原文记在开始标记里', async () => {

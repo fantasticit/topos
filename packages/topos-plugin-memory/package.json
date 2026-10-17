@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos 记忆插件：四级作用域、结构化修订、可审计召回与上下文快照",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -234,6 +234,13 @@
       "consumedSlots": [
         {
           "id": "@topos/plugin-work.executors"
+        }
+      ],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "记忆",
+          "dataDir": "memory"
         }
       ]
     }

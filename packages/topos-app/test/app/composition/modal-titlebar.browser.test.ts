@@ -35,7 +35,7 @@ afterAll(async () => {
 
 async function open(
   shell: 'desktop' | 'web',
-  kind: 'trace' | 'reader',
+  kind: 'session' | 'plugin',
   size: { width: number; height: number },
 ): Promise<Page> {
   const page = await browser.newPage({ viewport: size });
@@ -63,6 +63,7 @@ async function geometry(page: Page) {
     return {
       modal: rect('.ant-modal'),
       close: rect('.ant-modal-close'),
+      title: rect('.ant-modal-title'),
       viewport: { width: innerWidth, height: innerHeight },
     };
   });
@@ -75,22 +76,24 @@ const SIZES = [
 ] as const;
 
 describe('大弹窗与桌面标题栏安全区', () => {
-  for (const kind of ['trace', 'reader'] as const) {
+  for (const kind of ['session', 'plugin'] as const) {
     for (const size of SIZES) {
       it(`桌面壳：${kind} 在 ${size.width}x${size.height} 下顶边不进标题栏、关闭按钮完整可见`, async () => {
         const page = await open('desktop', kind, size);
-        const { modal, close, viewport } = await geometry(page);
+        const { modal, close, title, viewport } = await geometry(page);
         expect(modal?.top).toBeGreaterThanOrEqual(TITLEBAR_INSET);
         expect(modal?.bottom).toBeLessThanOrEqual(viewport.height);
         expect(close?.top).toBeGreaterThanOrEqual(TITLEBAR_INSET);
         expect(close?.bottom).toBeLessThanOrEqual(viewport.height);
         expect(close?.right).toBeLessThanOrEqual(viewport.width);
+        expect(title?.top).toBeGreaterThan(modal?.top ?? Number.POSITIVE_INFINITY);
+        expect(title?.left).toBeGreaterThan(modal?.left ?? Number.POSITIVE_INFINITY);
         await page.close();
       });
 
       it(`网页：${kind} 在 ${size.width}x${size.height} 下不多出空白，仍完整在视口内`, async () => {
         const page = await open('web', kind, size);
-        const { modal, close, viewport } = await geometry(page);
+        const { modal, close, title, viewport } = await geometry(page);
         const rootInset = await page.evaluate(() =>
           getComputedStyle(document.documentElement).getPropertyValue('--titlebar-inset').trim(),
         );
@@ -98,6 +101,8 @@ describe('大弹窗与桌面标题栏安全区', () => {
         expect(modal?.top).toBeGreaterThanOrEqual(0);
         expect(modal?.bottom).toBeLessThanOrEqual(viewport.height);
         expect(close?.top).toBeGreaterThanOrEqual(0);
+        expect(title?.top).toBeGreaterThan(modal?.top ?? Number.POSITIVE_INFINITY);
+        expect(title?.left).toBeGreaterThan(modal?.left ?? Number.POSITIVE_INFINITY);
         // 无安全区：垂直居中，上下留白对称。
         const above = modal?.top ?? 0;
         const below = viewport.height - (modal?.bottom ?? 0);

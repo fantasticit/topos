@@ -149,9 +149,9 @@ describe('侧栏一级入口顺序', () => {
       <AppSidebar
         additionalNav={[
           { id: 'first-nav', title: '文件', icon: null, primary: true, order: 0 },
-          { id: 'second-nav', title: '技能', icon: null, primary: true, order: 100 },
-          { id: 'third-nav', title: '智能体', icon: null, primary: true, order: 200 },
-          { id: 'fourth-nav', title: '定时', icon: null, primary: true, order: 300 },
+          { id: 'second-nav', title: '插件页二', icon: null, primary: true, order: 100 },
+          { id: 'third-nav', title: '插件页三', icon: null, primary: true, order: 200 },
+          { id: 'fourth-nav', title: '插件页四', icon: null, primary: true, order: 300 },
         ]}
         state={sidebarState('launchpad')}
         dispatch={vi.fn()}

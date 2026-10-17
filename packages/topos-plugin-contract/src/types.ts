@@ -1,3 +1,5 @@
+import type { PluginReadinessDeclaration } from './readiness-declaration.js';
+
 export interface PluginProtocolVersion {
   readonly major: number;
   readonly minor: number;
@@ -243,6 +245,16 @@ export interface PluginMetricDeclaration {
 }
 
 /**
+ * 插件登记的一处数据落点：`scope` 只分用户 / 工作区两档，`purpose` 是一个名词短语（平台负责拼句），
+ * `dataDir` 可选，只是声明。
+ */
+export interface PluginStorageDeclaration {
+  readonly scope: 'user' | 'workspace';
+  readonly purpose: string;
+  readonly dataDir?: string | undefined;
+}
+
+/**
  * 插件登记的一种通用文件来源（U15，design §23.19）：命令面板、`@` 候选、会话检视与转录回放
  * 只读这一种描述。方法字段都是本插件 `declares.controls` 里的方法名；缺省的那几样即平台不摆
  * 对应入口（无缩略图退回文件行、无说明不弹浮层、无定位不摆「打开文件位置」）。
@@ -303,9 +315,15 @@ export interface PluginContributionDeclarations {
   readonly sessionPolicies?: readonly unknown[] | undefined;
   readonly derivedSessions?: readonly PluginDerivedSessionDeclaration[] | undefined;
   readonly metrics?: readonly PluginMetricDeclaration[] | undefined;
+  /** 数据落点（协议 1.8 起）：汇总进受保护目录的拒绝回执。 */
+  readonly storage?: readonly PluginStorageDeclaration[] | undefined;
+  /** 内部词（协议 1.8 起）：汇总进人设里「不要端给用户的内部结构」。 */
+  readonly internalTerms?: readonly string[] | undefined;
   readonly fileSources?: readonly PluginFileSourceDeclaration[] | undefined;
   /** 通用 `@` 候选来源（design §23.22）：与文件来源并存、互不读对方。 */
   readonly mentionSources?: readonly PluginMentionSourceDeclaration[] | undefined;
+  /** 插件自报就绪状态（`topos-plugin-readiness-status`）：宿主列插件时替它调这个 control。 */
+  readonly readiness?: PluginReadinessDeclaration | undefined;
   /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */
   readonly sessionInputs?: readonly unknown[] | undefined;
   /**

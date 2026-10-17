@@ -338,8 +338,8 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
   - 未做：`work_update` 回执带上派发结局（起没起来、被拒原因）。派发在存储包装层里发生，
     回执要从包装层把结局一路带回工具面，改动面大；今天模型从下一步注入的工作项视图里读到
     该步已 `failed` 与原因。另起。
-- **PPTX → PNG 渲染工具没做**：`office-preview.ts` 的转换器在产线上无人传入 `convert`，
-  LibreOffice 的探测与分发是前提。
+- **PPTX → PNG 渲染工具**：移交 `openspec/changes/topos-office-render`（`render_document` +
+  产线 Office 预览转换器；只探测本机已装的 LibreOffice，未安装时工具不装、原因在「插件」页卡片上）。
 - **`web_search` 的 DeepSeek 服务商是「模型替你搜」**：有费用与约 7 秒时延。接结构化
   搜索 API 是后续工作，服务商接口已为此预留。
 - **`web_search` 界面卡片没做**：首轮走通用工具结果渲染。
@@ -349,3 +349,5 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
   `narrowTo(aliases)`，`instantiateExpertTools` 只命中部分别名时调用它；入口按命中集合重造（索引、
   describe、call、审批目标同收窄），真名或全部别名（含通配）仍拿原件；成员表外与缺 `tool` 的 `call` 经 `Tool.precheck` 在审批前失败。裁决与否决的方向见
   `openspec/changes/topos-mcp-alias-narrow/proposal.md`。
+  **2026-10-16 回收进插件**：别名与收窄从 core / plugin-runtime 删除，由 MCP 插件按
+  `expertToolNames()` 自己裁，见 `openspec/changes/topos-mcp-whitelist-in-plugin/proposal.md`。

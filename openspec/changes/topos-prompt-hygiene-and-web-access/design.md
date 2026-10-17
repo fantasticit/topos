@@ -184,6 +184,8 @@
   core 给 `Tool` 加可选的 `whitelistAliases`，网关把各件内部工具的真名声明为别名；
   `instantiateExpertTools` 认别名，`whitelistToolNamesOf` 给校验用的名字表。见 tasks §4 的实现裁决。
   只点到部分别名时入口经 `Tool.narrowTo` 收窄成只承载那几件（`topos-mcp-alias-narrow`）。
+  **2026-10-16 回收进插件**：core 只交出本轮白名单（`expertToolNames()`）与校验词表，映射与收窄
+  由 MCP 插件自己做（`topos-mcp-whitelist-in-plugin`）。
 - `describe` 不碰服务器，不进服务器级 `ask` 审批；`call` 与直接调用同一判定、同一个匹配器。
 - 界面：MCP 服务器卡片上多一格「工具加载：按需 / 全部」。**界面改动须先出 UX 初稿**
   （`rules/ux-design-workflow.md`），本轮只做配置字段与运行时，界面另起。缺省已是按需，

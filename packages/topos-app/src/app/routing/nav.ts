@@ -15,7 +15,7 @@ export type PrimaryNavId = (typeof PRIMARY_NAV)[number];
 
 /**
  * 平台自有一级入口在 order 数轴上的位置。插件声明的 `order` 不得与之相等
- * （`primary-navigation-orders` 门禁守）。「插件」夹在「我的文件」(0) 与「技能」(100) 之间。
+ * （`primary-navigation-orders` 门禁守）。「插件」夹在「我的文件」(0) 与下一个一级入口 (100) 之间。
  */
 export const PRIMARY_NAV_ORDER: Readonly<Record<PrimaryNavId, number>> = { catalog: 50 };
 

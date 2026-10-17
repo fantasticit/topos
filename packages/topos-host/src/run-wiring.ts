@@ -39,8 +39,10 @@ import {
   type PluginModelBindingStatus,
 } from '@topos/plugin-node-api';
 import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
+import { PLUGIN_INTERNAL_TERMS_VAR, assertPluginVarsDoNotShadowPlatform } from './prompts.js';
 
 import {
+  declaredInternalsOfSnapshot,
   capturePluginContributionGenerationSnapshot,
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
@@ -439,8 +441,12 @@ async function pluginWiringOf(
     undefined,
     facts.ownerModelBindings,
   );
+  assertPluginVarsDoNotShadowPlatform(pluginRun.promptVars);
+  // 已启用插件在 manifest 里声明的数据用途与内部词；与提示词目录用同一份启用集合。
+  const declared = declaredInternalsOfSnapshot(facts.pluginGeneration, facts.enabledPluginIds);
   // 名称索引、正文来源与提示词变量由各插件从上面的通用事实原子物化。
   return {
+    runtimeStoragePurposes: declared.storagePurposes,
     /*
      * **被召唤那一位的正文**（`topos-expert-market` 第 8 步）。它由 core 的
      * `overridesOf` → `personaOverrideOf` → `applySectionOverrides` 把 `persona`
@@ -481,6 +487,8 @@ async function pluginWiringOf(
        */
       vars: {
         ...pluginRun.promptVars,
+        // 句式「内部结构（{{…}}事件流、工具名）」在零声明时退化为只含平台词，语法仍完整。
+        [PLUGIN_INTERNAL_TERMS_VAR]: declared.internalTerms.map((term) => `${term}、`).join(''),
       },
     },
   };

@@ -29,10 +29,10 @@ import {
   assertActive,
   beginRun,
   createAgent,
+  expertWhitelistNamesOf,
   openSessionContext,
   projectDerivedRunConfig,
   resolveExpert,
-  whitelistToolNamesOf,
   type AgentConfig,
   type AgentEventSink,
   type ExpertSource,
@@ -336,7 +336,7 @@ async function entryOf(
     // 工作区那一层不含插件与专家包贡献的成员，而团队的成员表正是从那里来的。
     source: options.experts,
     knownToolNames: [
-      ...whitelistToolNamesOf(options.inheritedTools ?? base.tools ?? []),
+      ...expertWhitelistNamesOf(options.inheritedTools ?? base.tools ?? [], base),
       ...MEMBER_BANNED_TOOL_NAMES,
     ],
   });

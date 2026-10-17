@@ -409,7 +409,7 @@ function presentedEventSink(
 
 export function createAgent(run: RunContext, config: AgentConfig): Agent {
   assertActive(run, `装配运行 ${run.runId} 的 agent`);
-  const suite = createToolSuite(run, config);
+  const suite = createToolSuite(run, config, { expertToolNames: config.expert?.toolNames });
   /*
    * **派生运行的注册点在这里求值**，位置是刻意的：工具面已经装好（贡献方要拿它当
    * 白名单的裁剪源、要拿同一份工作项存储），而 `expertScoped` 还没跑（贡献的工具

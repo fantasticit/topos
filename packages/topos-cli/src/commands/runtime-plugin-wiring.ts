@@ -19,6 +19,7 @@ import {
   type MaterializedPluginExecutionGeneration,
   type MaterializedPluginRunContributions,
   type PluginContributionRegistry,
+  declaredInternalsOfSnapshot,
 } from '@topos/plugin-runtime';
 
 import type { PromptProjection } from './catalog-plugin-contributions.js';
@@ -171,7 +172,13 @@ export function pluginWiringOf(
     }
   }
   const extensions: Record<string, unknown> = { ...platformExtensions, ...pluginRun.extensions };
+  // 快照本身就是按启用集合截取的：它列出的插件即本轮已启用的插件。
+  const declared = declaredInternalsOfSnapshot(
+    pluginGeneration.snapshot,
+    new Set(pluginGeneration.snapshot.plugins.map(({ id }) => id)),
+  );
   return {
+    runtimeStoragePurposes: declared.storagePurposes,
     optionalExpertToolNames: pluginRun.optionalExpertToolNames,
     toolExtensions: [...catalog.toolExtensions],
     // Agent 扩展只来自本次 catalog 快照；缺席或禁用 owner 不得由平台静态复活。
