@@ -21,6 +21,10 @@ import {
 
 import { dispatch, type DispatchDeps, USAGE } from './commands/dispatch.js';
 import { parseArgs } from './commands/args.js';
+import {
+  createCliWorkspaceReader,
+  type CliWorkspaceReader,
+} from './commands/plugin-workspace-reader.js';
 import { dispatchPluginCliCommand, pluginCommandUsage } from './commands/plugin-command.js';
 import { openProcess } from './commands/runtime.js';
 import { resolveHome, resolveSettings } from './commands/settings.js';
@@ -91,17 +95,20 @@ async function runPluginCommand(
     ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
   });
   const processPlatform = createCliProcessPlatform({ runtime, catalog, environment: env });
+  let workspaceReader: CliWorkspaceReader | undefined;
   try {
     const settings = await resolveSettings(
       runtime,
       env,
       deps.homedir === undefined ? undefined : { homedir: deps.homedir },
     );
+    workspaceReader = createCliWorkspaceReader(runtime, settings.userId);
     return await dispatchPluginCliCommand(
       argv,
       generation,
       {
         io,
+        workspace: workspaceReader,
         env,
         runtime,
         userId: settings.userId,
@@ -136,6 +143,7 @@ async function runPluginCommand(
       },
     );
   } finally {
+    workspaceReader?.close();
     await processPlatform.close();
     runtime.dispose();
   }

@@ -160,7 +160,7 @@ async function removeCommand(context: PluginCliCommandContext, name: string): Pr
       return EXIT_CODES.USAGE;
     }
     await rm(destination, { recursive: true, force: true });
-    if (!(await skillSurvivesRemoval(context.runtime.home, target.workspace, name))) {
+    if (!(await skillSurvivesRemoval(context.runtime.home, context.workspace, name))) {
       await forgetDisabledSkill(context.runtime.docs, context.userId, name);
     }
     context.io.out(`已移除：${name}`);

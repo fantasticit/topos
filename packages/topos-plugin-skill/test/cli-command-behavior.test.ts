@@ -1,9 +1,11 @@
-import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { PluginCliCommandContext } from '@topos/plugin-node-api';
+
+import { openWorkspaceContext } from '@topos/core';
 
 import { SKILL_NOT_WRITABLE_CODE, skillCliCommand } from '@/cli-command.js';
 import { enabledWorkspaceSkillSource } from '@/runtime.js';
@@ -32,6 +34,7 @@ function context(
   argv: readonly string[],
   io: PluginCliCommandContext['io'],
   workspaceId = 'w1',
+  workspace?: PluginCliCommandContext['workspace'],
 ): PluginCliCommandContext {
   if (fixture === undefined) {
     throw new Error('测试夹具尚未建立');
@@ -45,6 +48,7 @@ function context(
     workspaceId,
     now: () => 1,
     isProcessAlive: () => true,
+    ...(workspace === undefined ? {} : { workspace }),
   };
 }
 
@@ -71,23 +75,67 @@ describe('技能命令贡献', () => {
     expect(await skillCliCommand.execute(context(['remove', 'review'], sink.io))).toBe(2);
   });
 
-  it('移除与控制面同一判据：别的工作区有同名工作区层技能时保留停用记录，否则清掉', async () => {
+  /** 经端口注入的工作区清单：`visible` 是平台 list() 的结果，`hidden` 只能 contextOf。 */
+  async function portWith(visible: readonly string[], hidden: readonly string[] = []) {
+    const opened = new Map<string, Awaited<ReturnType<typeof openWorkspaceContext>>>();
+    for (const id of [...visible, ...hidden]) {
+      opened.set(
+        id,
+        await openWorkspaceContext(fixture!.runtime, { userId: 'u1', workspaceId: id }),
+      );
+    }
+    const reader = {
+      list: async () => visible.map((id) => ({ id, name: id })),
+      rootOf: async (id: string) => opened.get(id)!.scope.root,
+      contextOf: async (id: string) => opened.get(id)!,
+    };
+    const plant = async (id: string) => {
+      const dir = path.join(opened.get(id)!.scope.dir, 'skills', 'review');
+      await mkdir(dir, { recursive: true });
+      await writeFile(path.join(dir, 'SKILL.md'), '---\nname: review\n---\n\n正文', 'utf8');
+    };
+    return { reader, plant };
+  }
+
+  async function disabledAfterRemove(
+    visible: readonly string[],
+    plantIn: readonly string[],
+    hidden: readonly string[] = [],
+  ): Promise<boolean> {
     fixture = await makeAgentFixture({ attempts: [] });
     const sink = capture();
     const dir = await source('review');
+    const { reader, plant } = await portWith(visible, hidden);
     await skillCliCommand.execute(context(['add', dir], sink.io));
     await skillCliCommand.execute(context(['disable', 'review'], sink.io));
-    const other = path.join(path.dirname(fixture.workspace.scope.dir), 'w2', 'skills', 'review');
-    await mkdir(other, { recursive: true });
-    await writeFile(path.join(other, 'SKILL.md'), '---\nname: review\n---\n\n正文', 'utf8');
+    for (const id of plantIn) {
+      await plant(id);
+    }
+    await skillCliCommand.execute(context(['remove', 'review'], sink.io, 'w1', reader));
+    return (await readSkillState(fixture.runtime.docs, 'u1')).disabled.has('review');
+  }
+
+  it('移除与控制面同一判据：别的可见工作区有同名工作区层技能时保留停用记录', async () => {
+    expect(await disabledAfterRemove(['w1', 'w2'], ['w2'])).toBe(true);
+  });
+
+  it('移除：所有可见工作区都没有同名技能时清掉停用记录', async () => {
+    expect(await disabledAfterRemove(['w1', 'w2'], [])).toBe(false);
+  });
+
+  it('移除：宿主没有给工作区端口时无法证明没有残留，保留停用记录', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const sink = capture();
+    await skillCliCommand.execute(context(['add', await source('review')], sink.io));
+    await skillCliCommand.execute(context(['disable', 'review'], sink.io));
 
     await skillCliCommand.execute(context(['remove', 'review'], sink.io));
+
     expect((await readSkillState(fixture.runtime.docs, 'u1')).disabled.has('review')).toBe(true);
+  });
 
-    await skillCliCommand.execute(context(['add', dir], sink.io));
-    await rm(path.dirname(other), { recursive: true });
-    await skillCliCommand.execute(context(['remove', 'review'], sink.io));
-    expect((await readSkillState(fixture.runtime.docs, 'u1')).disabled.has('review')).toBe(false);
+  it('移除：隐藏工作区里的同名技能不算残留', async () => {
+    expect(await disabledAfterRemove(['w1'], ['w3'], ['w3'])).toBe(false);
   });
 
   it('安装落在用户级目录，切换工作区仍然可见', async () => {
@@ -170,7 +218,14 @@ describe('技能命令的停用与启用', () => {
     await skillCliCommand.execute(context(['add', await source('review')], sink.io));
     await skillCliCommand.execute(context(['disable', 'review'], sink.io));
 
-    await skillCliCommand.execute(context(['remove', 'review'], sink.io));
+    const only = fixture.workspace;
+    const reader = {
+      list: async () => [{ id: 'w1', name: 'w1' }],
+      rootOf: async () => only.scope.root,
+      contextOf: async () => only,
+    };
+
+    await skillCliCommand.execute(context(['remove', 'review'], sink.io, 'w1', reader));
 
     expect((await readSkillState(fixture.runtime.docs, 'u1')).disabled.size).toBe(0);
   });

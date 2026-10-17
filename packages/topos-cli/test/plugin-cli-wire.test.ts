@@ -167,6 +167,8 @@ describe('插件 CLI 命令真实目录纵切', () => {
           async execute(context) {
             if (context.sessionHost === undefined) throw new Error('MISSING_SESSION_HOST');
             if (context.processRuns === undefined) throw new Error('MISSING_PROCESS_RUNS');
+            if (context.workspace === undefined) throw new Error('MISSING_WORKSPACE_READER');
+            if (!Array.isArray(await context.workspace.list())) throw new Error('BAD_WORKSPACE_LIST');
             const run = await context.processRuns.open({ runId: 'fixture', workspaceRoot: context.argv[0] });
             try {
               await run.processes.launch({
