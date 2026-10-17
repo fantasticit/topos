@@ -45,6 +45,7 @@
  * ——画法已经换过四次，这个名字一次都没动过。
  */
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -369,8 +370,17 @@ describe('进行中指示的画法，钉在样式源文件上', () => {
  */
 describe('进行中指示的亮度，夹在两条对比度线之间', () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
+  /*
+   * 设计 token 经 `@topos/ui` 的公开入口读（插件界面自己也是从这里引同一份），不按路径伸进宿主；
+   * 该入口是一份 `@import` 垫片，顺着它读到真身。
+   */
+  const tokenEntry = createRequire(import.meta.url).resolve('@topos/ui/shared/theme/tokens.css');
+  const imported = /@import\s+['"]([^'"]+)['"]/u.exec(readFileSync(tokenEntry, 'utf8'))?.[1];
   const tokens = parseCss(
-    readFileSync(path.resolve(here, '../../../topos-app/src/shared/theme/tokens.css'), 'utf8'),
+    readFileSync(
+      imported === undefined ? tokenEntry : path.resolve(path.dirname(tokenEntry), imported),
+      'utf8',
+    ),
   );
   const board = parseCss(
     readFileSync(path.resolve(here, '../../src/surface-cards/member-board.module.css'), 'utf8'),

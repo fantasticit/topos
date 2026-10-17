@@ -326,7 +326,13 @@ function runtimeWorkspacePackages() {
     if (!pkg) {
       throw new Error(`缺少运行时工作区包：${name}`);
     }
-    selected.set(name, Object.freeze({ name, dir: pkg.dir }));
+    // 宿主条目的落点由组合根决定：宿主是 sidecar 的根（落点为空串），其余包落在 node_modules 下。
+    // 这是「接缝具体化只在组合根」，不是「插件不得引用 host」——plugin-runtime 的暂存算法
+    // 对包名一无所知，只认调用方给的 consumer。
+    selected.set(
+      name,
+      Object.freeze({ name, dir: pkg.dir, ...(name === '@topos/host' ? { consumer: '' } : {}) }),
+    );
     for (const [dependency, range] of Object.entries(pkg.dependencies)) {
       if (String(range).startsWith('workspace:')) {
         visit(dependency);
