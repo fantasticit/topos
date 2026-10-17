@@ -10,7 +10,7 @@
 import type { SystemConfig } from '@topos/core';
 
 import { configuredProxy } from './config.js';
-import { isHttpProxyUrl, maskProxyUrl } from './network-status.js';
+import { isHttpProxyUrl, maskProxyUrl, restoreUserinfo } from './network-status.js';
 import type { WebSettingsForm, WebSettingsRejection } from './settings-contract.js';
 import { WEB_NAMESPACE } from './types.js';
 
@@ -53,10 +53,13 @@ export function webFormOf(section: Json): WebSettingsForm {
   };
 }
 
-/** 用户填的脱敏值没改动时换回原值。 */
+/** 用户填的脱敏值没改动时换回原值；只改了主机或端口、口令处仍是 `***` 时接回原口令。 */
 export function effectiveProxyOf(wanted: string | null, section: Json): string | null {
   const saved = savedProxyOf(section);
-  return saved !== null && wanted === maskProxyUrl(saved) ? saved : wanted;
+  if (saved === null || wanted === null) {
+    return wanted;
+  }
+  return wanted === maskProxyUrl(saved) ? saved : restoreUserinfo(wanted, saved);
 }
 
 function isHttpsUrl(raw: string): boolean {

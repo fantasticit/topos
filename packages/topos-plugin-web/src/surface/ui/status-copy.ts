@@ -55,7 +55,7 @@ const SEARCH_WARN: Readonly<
   unbound: () =>
     '尚未在上方为网页搜索指定模型档案。指定 DeepSeek 渠道的档案并保存后，下一轮对话起可用；对话中仍可抓取指定网页。',
   'credential-missing': (view) =>
-    `为网页搜索指定的${quoted(view.profileName, '模型档案')}所在渠道没有设置密钥，搜索请求会被拒绝。请在「设置 → 模型」为该渠道填写密钥。`,
+    `为网页搜索指定的${quoted(view.profileName, '模型档案')}所在渠道设置为无需认证、没有密钥，网页搜索无法发出请求。请在「设置 → 模型」中编辑该渠道，将「认证方式」改为「Bearer API Key」并填写 API Key，或在上方改选其他模型档案。`,
   'endpoint-invalid-deepseek': () =>
     '已保存的搜索端点不是 https 地址，因此没有改用默认端点。请在下方改为 https 地址，或清空以使用默认端点。',
   'endpoint-invalid-other': () =>

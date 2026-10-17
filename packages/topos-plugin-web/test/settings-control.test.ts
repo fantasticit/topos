@@ -193,6 +193,14 @@ describe('保存', () => {
     });
   });
 
+  it('只改了主机或端口、口令处仍是脱敏符号：接回原口令', async () => {
+    await configure({ web: { proxy: 'http://user:pw@127.0.0.1:7890' } });
+
+    await call(WEB_SETTINGS_SAVE_METHOD, { ...FORM, proxy: 'http://***@127.0.0.1:7891' });
+
+    expect(await webSection()).toEqual({ proxy: 'http://user:pw@127.0.0.1:7891' });
+  });
+
   it('任一项校验不过 → 整页不落盘，逐项标出问题', async () => {
     await configure({ web: { fetch: { allowFakeIp: true } } });
 

@@ -31,14 +31,17 @@ type SaveState =
   | { readonly kind: 'rejected'; readonly rejection: WebSettingsRejection }
   | { readonly kind: 'failed'; readonly message: string };
 
-const READ_FAILED =
-  '网页访问的当前设置暂时无法读取，可能是应用正在更新插件。请稍后点击「重试」；如果仍然失败，请返回「插件」页检查该插件的状态。';
-const SAVE_FAILED =
-  '设置未保存。配置文件暂时无法写入。请检查用户配置文件 config.json 的权限后重试。';
-
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message !== '' ? error.message : fallback;
+/**
+ * 失败一律用固定的三段式句子；原始异常信息（可能是系统错误原文）最多放进括号里当原因，不当整句显示。
+ */
+function reasonOf(error: unknown): string {
+  return error instanceof Error && error.message.trim() !== '' ? `（${error.message.trim()}）` : '';
 }
+
+const readFailed = (error: unknown) =>
+  `网页访问的当前设置暂时无法读取${reasonOf(error)}。请稍后点击「重试」；如果仍然失败，请返回「插件」页检查该插件的状态。`;
+const saveFailed = (error: unknown) =>
+  `设置未保存。配置文件无法写入${reasonOf(error)}。请检查用户配置文件 config.json 的权限后重试。`;
 
 export function draftOf(form: WebSettingsForm): Draft {
   return {
@@ -71,7 +74,7 @@ export function WebSettings(props: { readonly port: WebSettingsPort }) {
     setPhase({ kind: 'loading' });
     port.read().then(
       (view) => setPhase({ kind: 'ready', view }),
-      (error: unknown) => setPhase({ kind: 'failed', message: messageOf(error, READ_FAILED) }),
+      (error: unknown) => setPhase({ kind: 'failed', message: readFailed(error) }),
     );
   }, [port]);
   useEffect(load, [load]);
@@ -125,7 +128,7 @@ function SettingsForm(props: {
           setState({ kind: 'rejected', rejection: result.rejected });
         }
       },
-      (error: unknown) => setState({ kind: 'failed', message: messageOf(error, SAVE_FAILED) }),
+      (error: unknown) => setState({ kind: 'failed', message: saveFailed(error) }),
     );
   };
 
@@ -138,7 +141,7 @@ function SettingsForm(props: {
       },
       (error: unknown) => {
         setResetting(false);
-        setState({ kind: 'failed', message: messageOf(error, SAVE_FAILED) });
+        setState({ kind: 'failed', message: saveFailed(error) });
       },
     );
   };

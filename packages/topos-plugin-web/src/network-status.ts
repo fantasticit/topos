@@ -7,19 +7,42 @@
 import type { WebSettings } from './config.js';
 import type { NetworkStatusView, ProxyOrigin } from './settings-contract.js';
 
-const USERINFO = /^([a-z][a-z0-9+.-]*:\/\/|[^@/\s]*\s)?[^@/\s]*@/iu;
-
-/** 把代理地址里的 userinfo 换成 `***@`。解析不了的串按字面替换，同样不露口令。 */
-export function maskProxyUrl(raw: string): string {
-  try {
-    const url = new URL(raw);
-    if (url.username !== '' || url.password !== '') {
-      return raw.replace(USERINFO, (_whole, scheme: string | undefined) => `${scheme ?? ''}***@`);
-    }
-    return raw;
-  } catch {
-    return raw.replace(USERINFO, (_whole, scheme: string | undefined) => `${scheme ?? ''}***@`);
+/** 一个代理地址拆成「协议头 / userinfo / 其余」。userinfo 取到**最后一个** `@` 为止（口令里可能有未转义的 `@` 与 `/`）。 */
+function splitUserinfo(raw: string): {
+  readonly prefix: string;
+  readonly userinfo?: string;
+  readonly rest: string;
+} {
+  const schemeEnd = raw.indexOf('://');
+  const start = schemeEnd === -1 ? 0 : schemeEnd + 3;
+  const at = raw.lastIndexOf('@');
+  if (at < start) {
+    return { prefix: raw, rest: '' };
   }
+  return { prefix: raw.slice(0, start), userinfo: raw.slice(start, at), rest: raw.slice(at) };
+}
+
+const MASK = '***';
+
+/**
+ * 把代理地址里的 userinfo 整段换成 `***`。不靠 URL 解析：无协议头、口令里带 `@` 或 `/` 的写法 URL 解析
+ * 不出或解析错，照样不能露口令。宁可多遮（路径里恰好有 `@` 时主机也被遮掉），不可少遮。
+ */
+export function maskProxyUrl(raw: string): string {
+  const parts = splitUserinfo(raw);
+  return parts.userinfo === undefined ? raw : `${parts.prefix}${MASK}${parts.rest}`;
+}
+
+/**
+ * 用户在脱敏后的地址上只改了主机或端口、userinfo 仍是 `***` 时，把原来的 userinfo 接回去；
+ * 原来没有 userinfo 时原样返回（`***` 就是用户填的）。
+ */
+export function restoreUserinfo(wanted: string, saved: string): string {
+  const next = splitUserinfo(wanted);
+  const before = splitUserinfo(saved);
+  return next.userinfo === MASK && before.userinfo !== undefined
+    ? `${next.prefix}${before.userinfo}${next.rest}`
+    : wanted;
 }
 
 /** undici `ProxyAgent` 只认 http 与 https 两种代理地址。 */

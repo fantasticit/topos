@@ -85,7 +85,7 @@ describe('网页访问的配置页', () => {
         (surface) => surface.slot === 'settings' && surface.settingsPlacement === 'plugin',
       ),
     ).toHaveLength(1);
-    expect((declares?.interceptors ?? []).map((one) => one.id)).toContain('web-search-card');
+    expect(JSON.stringify(declares?.interceptors ?? [])).toContain('"web-search-card"');
   });
 
   it('读写往返：保存落进本插件命名空间，答复里没有渠道密钥', async () => {

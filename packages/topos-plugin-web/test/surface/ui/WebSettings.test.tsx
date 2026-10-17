@@ -86,6 +86,14 @@ describe('「网页访问」配置页', () => {
     expect(container.querySelector('[data-web-confirm]')).not.toBeNull();
   });
 
+  it('未指定档案：不出现确认框', async () => {
+    const unbound = { ...DEFAULT, search: { kind: 'unbound' as const, deepSeekChannel: false } };
+    const { container } = render(<WebSettings port={portWith(unbound)} />);
+
+    await ready(container);
+    expect(container.querySelector('[data-web-confirm]')).toBeNull();
+  });
+
   it('保存把两节作为一份表单交给端口（例外表按逗号拆开）', async () => {
     const save = vi.fn<WebSettingsPort['save']>(async (form) => ({ ...DEFAULT, form }));
     const { container } = render(<WebSettings port={portWith(DEFAULT, { save })} />);

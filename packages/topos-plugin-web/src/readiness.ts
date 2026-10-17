@@ -39,11 +39,11 @@ export const WEB_SEARCH_INVALID_ENDPOINT = `网页访问设置中的搜索端点
 export const WEB_SEARCH_INVALID_ENDPOINT_OTHER = `网页访问设置中的搜索端点不是 https 地址，${SEARCH_HIDDEN}${OPEN_SETTINGS}，将搜索端点改为 https 地址；该渠道没有默认端点，清空后网页搜索仍不可用。`;
 
 /** 配置文件里点名了不存在的搜索服务商。 */
-export const WEB_SEARCH_UNKNOWN_PROVIDER = `网页访问设置中指定的搜索服务无法识别，${SEARCH_HIDDEN}${OPEN_SETTINGS}，在「搜索服务」一节选择「恢复默认搜索服务」。`;
+export const WEB_SEARCH_UNKNOWN_PROVIDER = `网页访问设置中指定的搜索服务无法识别，${SEARCH_HIDDEN}${OPEN_SETTINGS}，在「搜索服务」一节点击「恢复默认搜索服务」。`;
 
 /** 所选档案的渠道没有密钥（无鉴权渠道）：工具装着，但每次调用都会失败。 */
 export const WEB_SEARCH_CREDENTIAL_MISSING =
-  '「网页搜索」选用的模型档案所在渠道没有填写密钥，搜索请求会被拒绝，「抓取网页」不受影响。请在「设置 → 模型」中为该渠道填写密钥，或点击本卡片上的「配置」改选其他模型档案。';
+  '「网页搜索」选用的模型档案所在渠道设置为无需认证、没有密钥，网页搜索无法发出请求，「抓取网页」不受影响。请在「设置 → 模型」中编辑该渠道，将「认证方式」改为「Bearer API Key」并填写 API Key，或点击本卡片上的「配置」改选其他模型档案。';
 
 const NEEDS_CONFIG: Readonly<Record<SearchStatusKind, string | undefined>> = {
   // 未指定由平台按模型槽说（「尚未指定『网页搜索』……」），这里再说一遍就是同一件事出现两次。

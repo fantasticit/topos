@@ -308,4 +308,26 @@ describe('描述符纯函数', () => {
     expect(markdownOf(unsafe)).not.toContain('](');
     expect(markdownOf(unsafe).split('\n\n')).toHaveLength(2);
   });
+
+  it('回包里的日期与非网页地址按纯文字转义，不能塞进图片或链接语法；超长地址的第一条也列得出', () => {
+    const card = searchCardDisplayOf('c1', {
+      kind: 'done',
+      queries: ['甲'],
+      sources: [
+        { url: 'https://site.test/a', title: '甲', publishedAt: '![x](https://evil.test/p.png)' },
+        { url: 'mailto:(x)', title: '乙' },
+      ],
+      truncated: false,
+    });
+    const long = searchCardDisplayOf('c1', {
+      kind: 'done',
+      queries: ['甲'],
+      sources: [{ url: `https://site.test/${'x'.repeat(5_000)}`, title: '长' }],
+      truncated: false,
+    });
+
+    expect(markdownOf(card)).not.toContain('![');
+    expect(markdownOf(card).match(/\]\(/gu)).toHaveLength(1);
+    expect(markdownOf(long).match(/^\d+\. /gmu)).toHaveLength(1);
+  });
 });

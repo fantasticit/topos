@@ -117,6 +117,19 @@ describe('搜索请求经代理（与抓取同一套选路）', () => {
     expect(origin.requests).toHaveLength(0);
   });
 
+  it('端点被本机解析到 fake-ip 段：失败类别是 fake-ip，不是端点地址被拒', async () => {
+    const http = routedHttp(
+      options({ classify: undefined, lookup: async () => [{ address: '198.18.0.7', family: 4 }] }),
+    );
+
+    const failure = await http('https://search.test/m', INIT).catch((error: unknown) => error);
+
+    expect([(failure as WebError).code, (failure as WebError).reason]).toEqual([
+      'WEB_BLOCKED_URL',
+      'fake-ip',
+    ]);
+  });
+
   it('非 2xx 不抛，交回状态让服务商分类', async () => {
     const origin = await track(
       startServer((_request, response) => {

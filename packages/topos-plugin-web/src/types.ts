@@ -45,6 +45,7 @@ export const SEARCH_FAILURE_REASONS = [
   'service-error',
   'unrecognized-response',
   'endpoint-blocked',
+  'fake-ip',
   'timeout',
   'network',
   'cancelled',
