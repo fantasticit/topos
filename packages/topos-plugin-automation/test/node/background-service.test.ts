@@ -104,7 +104,7 @@ describe('Automation 标准后台服务贡献', () => {
     clock = 2_000;
     ticks[0]?.();
     await vi.waitFor(() => {
-      const reading = readSchedulerProgress(schedulerProgressPath(process.home, owner.userId));
+      const reading = readSchedulerProgress(schedulerProgressPath(process.layout, owner.userId));
       expect(reading.kind === 'present' ? reading.record.lastRoundEpochMs : null).toBe(clock);
     });
 
@@ -116,7 +116,7 @@ describe('Automation 标准后台服务贡献', () => {
     expect(automationDowntimeFor(owner)).toBeUndefined();
     expect(automationSchedulerProbeFor(owner)).toBeUndefined();
     expect(ticks).toHaveLength(0);
-    const closed = readSchedulerProgress(schedulerProgressPath(process.home, owner.userId));
+    const closed = readSchedulerProgress(schedulerProgressPath(process.layout, owner.userId));
     expect(closed.kind === 'present' ? closed.record.lifecycle : null).toBe('closed');
   });
 
@@ -148,7 +148,7 @@ describe('Automation 标准后台服务贡献', () => {
     expect(automationManualRunFor(owner)).toBeUndefined();
     expect(automationDowntimeFor(owner)).toBeUndefined();
     expect(automationSchedulerProbeFor(owner)).toBeUndefined();
-    const closed = readSchedulerProgress(schedulerProgressPath(process.home, owner.userId));
+    const closed = readSchedulerProgress(schedulerProgressPath(process.layout, owner.userId));
     expect(closed.kind === 'present' ? closed.record.lifecycle : null).toBe('closed');
   });
 

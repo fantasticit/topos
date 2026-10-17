@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { automationTaskDirSegments } from './user-data.js';
+import { automationSchedulerProgressPathOf, type AutomationLayout } from './user-data.js';
 
 export type SchedulerProgressLifecycle = 'running' | 'closed';
 
@@ -45,9 +45,8 @@ function lifecycleOf(value: unknown): SchedulerProgressLifecycle | undefined {
   return value === 'running' || value === 'closed' ? value : undefined;
 }
 
-export function schedulerProgressPath(home: string, userId: string): string {
-  const tasks = path.join(home, ...automationTaskDirSegments(userId));
-  return path.join(path.dirname(tasks), 'scheduler-health.json');
+export function schedulerProgressPath(layout: AutomationLayout, userId: string): string {
+  return automationSchedulerProgressPathOf(layout, userId);
 }
 
 export function serializeSchedulerProgress(record: SchedulerProgressRecord): string {

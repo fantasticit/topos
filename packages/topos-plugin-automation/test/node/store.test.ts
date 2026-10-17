@@ -24,7 +24,7 @@ import {
   type AutomationTask,
 } from '@/index.js';
 import { createAutomationStore, type AutomationStore } from '@/node/store.js';
-import { automationRunsDirSegments, automationTaskDirSegments } from '@/node/user-data.js';
+import { automationRunsDirOf, automationTaskDirOf } from '@/node/user-data.js';
 
 const USER = 'local';
 /** 注入的墙钟起点。**不许 `new Date()`**：时刻是入参，不是环境。 */
@@ -85,7 +85,7 @@ async function fixture(): Promise<Fixture> {
   const ctx = createProcessContext({ home: dir, homedir: dir });
   opened.push({ ctx, dir });
   let clock = T0;
-  const runsRoot = path.join(ctx.home, ...automationRunsDirSegments(USER));
+  const runsRoot = automationRunsDirOf(ctx.layout, USER);
   const freshStore = (): AutomationStore =>
     createAutomationStore({
       docs: ctx.docs,
@@ -94,7 +94,7 @@ async function fixture(): Promise<Fixture> {
       now: () => clock,
       defaultTimeZone: HOST_TZ,
     });
-  const taskDir = path.join(ctx.home, ...automationTaskDirSegments(USER));
+  const taskDir = automationTaskDirOf(ctx.layout, USER);
   const seed = async (name: string, contents: string): Promise<void> => {
     await mkdir(taskDir, { recursive: true });
     await writeFile(path.join(taskDir, name), contents, 'utf8');
@@ -301,9 +301,7 @@ describe('自动化任务定义：用户级 DocStore', () => {
     const f = await fixture();
     const userDir = f.ctx.layout.user(USER).dir;
 
-    expect(path.join(f.ctx.home, ...automationTaskDirSegments(USER)).startsWith(userDir)).toBe(
-      true,
-    );
+    expect(automationTaskDirOf(f.ctx.layout, USER).startsWith(userDir)).toBe(true);
     expect(f.runsDir().startsWith(userDir)).toBe(true);
   });
 
@@ -980,7 +978,7 @@ describe('原样导出：最后保存时刻', () => {
         stat: async () => ({ bytes: 1, createdAt: CREATED, modifiedAt: MODIFIED }),
       },
       runs: f.ctx.storage.createEventStore<AutomationRunRecord>(
-        path.join(f.ctx.home, ...automationRunsDirSegments(USER)),
+        automationRunsDirOf(f.ctx.layout, USER),
       ),
       userId: USER,
       now: () => T0,
@@ -999,7 +997,7 @@ describe('原样导出：最后保存时刻', () => {
     const store = createAutomationStore({
       docs: { ...f.ctx.docs, stat: async () => undefined },
       runs: f.ctx.storage.createEventStore<AutomationRunRecord>(
-        path.join(f.ctx.home, ...automationRunsDirSegments(USER)),
+        automationRunsDirOf(f.ctx.layout, USER),
       ),
       userId: USER,
       now: () => T0,

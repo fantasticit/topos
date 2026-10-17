@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { type AutomationRunRecord } from '@/index.js';
 import { createAutomationStore, type AutomationStore } from '@/node/store.js';
 import { createAutomationTools } from '@/node/tools/index.js';
-import { automationRunsDirSegments } from '@/node/user-data.js';
+import { automationRunsDirOf } from '@/node/user-data.js';
 
 const USER = 'local';
 const T0 = Date.UTC(2026, 8, 1, 0, 0, 0);
@@ -54,9 +54,7 @@ async function fixture(): Promise<Fixture> {
   opened.push({ ctx, dir });
   const store = createAutomationStore({
     docs: ctx.docs,
-    runs: ctx.storage.createEventStore<AutomationRunRecord>(
-      path.join(ctx.home, ...automationRunsDirSegments(USER)),
-    ),
+    runs: ctx.storage.createEventStore<AutomationRunRecord>(automationRunsDirOf(ctx.layout, USER)),
     userId: USER,
     now: () => T0,
     defaultTimeZone: 'UTC',

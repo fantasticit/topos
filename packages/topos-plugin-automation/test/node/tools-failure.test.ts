@@ -33,7 +33,7 @@ import {
 } from '@/index.js';
 import { createAutomationStore, type AutomationStore } from '@/node/store.js';
 import { createAutomationTools } from '@/node/tools/index.js';
-import { automationRunsDirSegments, automationTaskDirSegments } from '@/node/user-data.js';
+import { automationRunsDirOf, automationTaskDirOf } from '@/node/user-data.js';
 
 const USER = 'local';
 const T0 = Date.UTC(2026, 8, 1, 0, 0, 0);
@@ -75,14 +75,12 @@ async function fixture(): Promise<Fixture> {
   opened.push({ ctx, dir });
   const store = createAutomationStore({
     docs: ctx.docs,
-    runs: ctx.storage.createEventStore<AutomationRunRecord>(
-      path.join(ctx.home, ...automationRunsDirSegments(USER)),
-    ),
+    runs: ctx.storage.createEventStore<AutomationRunRecord>(automationRunsDirOf(ctx.layout, USER)),
     userId: USER,
     now: () => T0,
     defaultTimeZone: HOST_TZ,
   });
-  const taskDir = path.join(ctx.home, ...automationTaskDirSegments(USER));
+  const taskDir = automationTaskDirOf(ctx.layout, USER);
   const toolOf = (name: string): Tool => {
     const tool = createAutomationTools({
       store,

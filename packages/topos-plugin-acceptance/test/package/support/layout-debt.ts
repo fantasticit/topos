@@ -7,16 +7,10 @@ const EXTERNAL_AGENT =
   '外部 Agent 插件自带一套用户 / 工作区分层键（`k-` 编码）并已有用户数据落在这些位置；改走 `userDataDocKey` / 作用域句柄需要带迁移（审计 S1）。';
 const SKILL_HOME_ROOT =
   '技能目录 `<home>/skills` 是对用户公开的安装位置（用户可以手放文件），改走 `dataDir` 要搬用户已有数据并改说明文字，需要迁移方案（审计 S2）。';
-const AUTOMATION_HOME_ROOT =
-  '定时任务把 DocStore 键段拼成磁盘目录或在家目录根下占隐藏锁目录，缺平台的「用户数据绝对目录」原语（审计 S2 / S3）。';
 
 export const LAYOUT_DEBT: Readonly<Record<string, string>> = {
   'packages/topos-plugin-app-theme/src/store.ts':
     '用户主题存在 `<home>/desktop/themes`，是用户已有数据的落点，改走 `dataDir` 需要迁移（审计 S2）。',
-  'packages/topos-plugin-automation/src/node/diagnostics/export.ts': AUTOMATION_HOME_ROOT,
-  'packages/topos-plugin-automation/src/node/scheduler-progress.ts': AUTOMATION_HOME_ROOT,
-  'packages/topos-plugin-automation/src/node/task-mutation-coordinator.ts': AUTOMATION_HOME_ROOT,
-  'packages/topos-plugin-automation/src/node/wiring.ts': AUTOMATION_HOME_ROOT,
   'packages/topos-plugin-external-agent/src/node/cli-paths.ts': EXTERNAL_AGENT,
   'packages/topos-plugin-external-agent/src/node/host-runtime.ts': EXTERNAL_AGENT,
   'packages/topos-plugin-external-agent/src/node/session-input/file-references.ts': EXTERNAL_AGENT,

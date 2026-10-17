@@ -44,8 +44,9 @@ import { createPluginPlatformContext } from '@/plugin-platform-context.js';
 import { openWorkspace, withHost as platformWithHost } from '@host-test/support.js';
 import { OFFICIAL_PLUGIN_CATALOG } from './fixtures/official-plugin-catalog.js';
 import {
-  automationRunsDirSegments,
-  automationTaskDirSegments,
+  automationDiagnosticsDirOf,
+  automationRunsDirOf,
+  automationTaskDirOf,
   automationTaskKey,
 } from '@topos/plugin-automation/node';
 
@@ -178,7 +179,7 @@ const said = (text: string): readonly SessionEvent[] =>
 
 /** 往任务目录里塞一份**真的坏掉的**文档：列举得到、解析不了。 */
 async function seedBroken(host: ToposHost, taskId: string): Promise<void> {
-  const dir = path.join(host.process.home, ...automationTaskDirSegments(host.userId));
+  const dir = automationTaskDirOf(host.process.layout, host.userId);
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, `${taskId}.json`), '{ "graceSeconds": -1 }', 'utf8');
 }
@@ -209,7 +210,7 @@ describe('导出的落点与形状', () => {
        * **引常量，不抄字面量。** 抄一份的话，"改了 `kind`/`version` 却没改用例"
        * 这件事不会有任何东西发现——而那三个常量存在的全部理由就是"只写一次"。
        */
-      expect(receipt.path).toContain(path.join(host.process.home, DIAGNOSTICS_DIRNAME));
+      expect(receipt.path).toContain(automationDiagnosticsDirOf(host.process.layout, host.userId));
       expect(receipt.path.endsWith('.json')).toBe(true);
       expect(bundle.kind).toBe(DIAGNOSTICS_BUNDLE_KIND);
       expect(bundle.version).toBe(DIAGNOSTICS_BUNDLE_VERSION);
@@ -513,7 +514,7 @@ describe('全导时的派生日志', () => {
  * 读到的是内存里那份好的，用例测的就成了别的东西。
  */
 async function corruptRuns(host: ToposHost, taskId: string): Promise<void> {
-  const dir = path.join(host.process.home, ...automationRunsDirSegments(host.userId), taskId);
+  const dir = path.join(automationRunsDirOf(host.process.layout, host.userId), taskId);
   await mkdir(dir, { recursive: true });
   const good = JSON.stringify({
     seq: 2,
@@ -910,7 +911,7 @@ describe('打开诊断信息所在的文件夹', () => {
 
       expect(calls[0]?.command).toBe(command);
       // 打开的就是它自己那个目录，不是别处。
-      expect(result.path).toBe(path.join(host.process.home, DIAGNOSTICS_DIRNAME));
+      expect(result.path).toBe(automationDiagnosticsDirOf(host.process.layout, host.userId));
       // 目录先建出来：一次都没导过的用户点它，不该撞上「找不到该文件夹」。
       expect((await stat(result.path)).isDirectory()).toBe(true);
     });

@@ -33,7 +33,7 @@ import {
   type ScheduleLoopController,
   type ScheduleLoopOptions,
 } from '@/node/loop.js';
-import { automationRunsDirSegments, automationTaskKey } from '@/node/user-data.js';
+import { automationRunsDirOf, automationTaskKey } from '@/node/user-data.js';
 
 const USER = 'local';
 /** 组合根注入的缺省时区。用例里**钉死**，免得同一份用例在两台机器上是两个含义。 */
@@ -69,9 +69,7 @@ async function withHome(run: (home: Home) => Promise<void>): Promise<void> {
   opened.push({ ctx, dir });
   const store = createAutomationStore({
     docs: ctx.docs,
-    runs: ctx.storage.createEventStore<AutomationRunRecord>(
-      path.join(ctx.home, ...automationRunsDirSegments(USER)),
-    ),
+    runs: ctx.storage.createEventStore<AutomationRunRecord>(automationRunsDirOf(ctx.layout, USER)),
     userId: USER,
     now: Date.now,
     defaultTimeZone: HOST_TZ,

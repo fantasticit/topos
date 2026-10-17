@@ -33,13 +33,12 @@
  * 说谎。这里要的东西比接缝小得多。
  */
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
 import type { ProcessContext } from '@topos/core';
 import { daemonHeartbeatPath, parseHeartbeat, type HealthVerdict } from '@topos/core/health';
 
 import type { AutomationRunRecord } from '../types.js';
-import { automationRunsDirSegments } from './user-data.js';
+import { automationLocksDirOf, automationRunsDirOf } from './user-data.js';
 
 import { createAutomationStore, type AutomationStore } from './store.js';
 import { automationHealthVerdictOf, automationSchedulerStatusOf } from './health.js';
@@ -440,12 +439,14 @@ export function automationStoreFor(
   const store = createAutomationStore({
     docs: process.docs,
     runs: process.storage.createEventStore<AutomationRunRecord>(
-      path.join(process.home, ...automationRunsDirSegments(userId)),
+      automationRunsDirOf(process.layout, userId),
     ),
     userId,
     now: Date.now,
     defaultTimeZone: automationTimeZone(),
-    mutations: createFileAutomationMutationCoordinator(process.home),
+    mutations: createFileAutomationMutationCoordinator(
+      automationLocksDirOf(process.layout, userId),
+    ),
   });
   perUser.set(userId, store);
   return store;

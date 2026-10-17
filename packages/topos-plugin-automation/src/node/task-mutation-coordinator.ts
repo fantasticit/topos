@@ -45,9 +45,9 @@ async function locallyExclusive<T>(identity: string, task: () => Promise<T>): Pr
  * 形状与记忆插件的 mutation coordinator 相同，避免另造一套有 ABA 窗口的锁协议。
  */
 export function createFileAutomationMutationCoordinator(
-  home: string,
+  locksDir: string,
 ): AutomationMutationCoordinator {
-  const root = path.resolve(home, '.topos-automation-locks');
+  const root = path.resolve(locksDir);
   return {
     runExclusive<T>(key: string, task: () => Promise<T>): Promise<T> {
       const digest = createHash('sha256').update(key).digest('hex');

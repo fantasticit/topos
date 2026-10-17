@@ -28,7 +28,7 @@ import { createAutomationStore, type AutomationStore } from '@/node/store.js';
 import { AUTOMATION_FAILURE_DETAIL_LIMIT, createAutomationTools } from '@/node/tools/index.js';
 import { AUTOMATION_LIST_PAGE_SIZE } from '@/node/tools/schema.js';
 import type { AutomationSchedulerStatus } from '@/node/wiring.js';
-import { automationRunsDirSegments, automationTaskDirSegments } from '@/node/user-data.js';
+import { automationRunsDirOf, automationTaskDirOf } from '@/node/user-data.js';
 
 const USER = 'local';
 const T0 = Date.UTC(2026, 8, 1, 0, 0, 0);
@@ -75,9 +75,7 @@ async function fixture(): Promise<Fixture> {
   opened.push({ ctx, dir });
   const store = createAutomationStore({
     docs: ctx.docs,
-    runs: ctx.storage.createEventStore<AutomationRunRecord>(
-      path.join(ctx.home, ...automationRunsDirSegments(USER)),
-    ),
+    runs: ctx.storage.createEventStore<AutomationRunRecord>(automationRunsDirOf(ctx.layout, USER)),
     userId: USER,
     now: () => T0,
     defaultTimeZone: HOST_TZ,
@@ -95,7 +93,7 @@ async function fixture(): Promise<Fixture> {
     }
     return tool;
   };
-  const taskDir = path.join(ctx.home, ...automationTaskDirSegments(USER));
+  const taskDir = automationTaskDirOf(ctx.layout, USER);
   return {
     store,
     list: (input = {}) => toolOf('automation_list').execute(input, NO_TOOL_CONTEXT),

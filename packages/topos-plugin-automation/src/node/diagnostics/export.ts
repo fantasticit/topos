@@ -5,9 +5,18 @@ import path from 'node:path';
 import { ControlError } from '@topos/core/plugin-control';
 
 import { bundleOf, type DiagnosticsSelection } from './bundle.js';
+import { migrateLegacyDirectory } from '../legacy-dir.js';
+import { automationDiagnosticsDirOf } from '../user-data.js';
 import type { DiagnosticsContext } from './context.js';
 
-export const DIAGNOSTICS_DIRNAME = 'diagnostics';
+export { DIAGNOSTICS_DIRNAME } from '../user-data.js';
+
+const LEGACY_MARKER = '.legacy-diagnostics-migrated.json';
+
+/** 上一代的落点：布局根下的 `diagnostics/`。只在这里出现，仅供一次性搬家读取。 */
+function legacyDiagnosticsDirOf(layoutRoot: string): string {
+  return path.join(layoutRoot, 'diagnostics');
+}
 
 export interface DiagnosticsExportReceipt {
   readonly path: string;
@@ -98,9 +107,18 @@ export function createDiagnostics(
   } = {},
 ): DiagnosticsPort {
   const now = options.now ?? Date.now;
-  const dir = path.join(host.process.home, DIAGNOSTICS_DIRNAME);
+  const dir = automationDiagnosticsDirOf(host.process.layout, host.userId);
+  /** 上一代把导出放在家目录根的 `diagnostics/`；首次访问时搬进用户层数据目录。 */
+  const settle = (): void => {
+    migrateLegacyDirectory({
+      legacyDir: legacyDiagnosticsDirOf(host.process.layout.root),
+      targetDir: dir,
+      markerName: LEGACY_MARKER,
+    });
+  };
   return {
     export: async (selection) => {
+      settle();
       const at = now();
       const { bundle, runCount, sessionCount } = await bundleOf(host, at, selection);
       await mkdir(dir, { recursive: true });
@@ -115,6 +133,7 @@ export function createDiagnostics(
       };
     },
     reveal: async () => {
+      settle();
       await mkdir(dir, { recursive: true });
       const platform = options.platform ?? process.platform;
       const command = diagnosticsRevealCommandOf(platform, dir);

@@ -50,10 +50,7 @@ import { createPluginPlatformContext } from '@/plugin-platform-context.js';
 import { daemonHeartbeatPath, serializeHeartbeat } from '@topos/core/health';
 
 import { withHost } from '@host-test/support.js';
-import {
-  automationRunsDirSegments,
-  automationTaskDirSegments,
-} from '@topos/plugin-automation/node';
+import { automationRunsDirOf, automationTaskDirOf } from '@topos/plugin-automation/node';
 
 const USER = 'local';
 /** 组合根注入的缺省时区。用例里**钉死**，免得同一份用例在两台机器上是两个含义。 */
@@ -136,13 +133,13 @@ async function fixture(): Promise<Fixture> {
   const store = createAutomationStore({
     docs: process_.docs,
     runs: process_.storage.createEventStore<AutomationRunRecord>(
-      path.join(process_.home, ...automationRunsDirSegments(USER)),
+      automationRunsDirOf(process_.layout, USER),
     ),
     userId: USER,
     now: () => clock,
     defaultTimeZone: HOST_TZ,
   });
-  const taskDir = path.join(process_.home, ...automationTaskDirSegments(USER));
+  const taskDir = automationTaskDirOf(process_.layout, USER);
   const withProbe = (probe: AutomationSchedulerProbe | undefined): AutomationRpcContext => ({
     store,
     now: () => clock,
