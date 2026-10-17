@@ -21,7 +21,7 @@ import styles from '@/features/conversation/ui/transcript/inline-file-preview.mo
 /**
  * 对话流里的**内嵌文件卡**。
  *
- * 用户原话：「接入的 agent 改的代码、改的图片，我要都能预览，否则我无法进行工作。」
+ * 用户反馈（转述）：接入的 agent 改动的代码与图片都必须能预览，否则无法开展工作。
  * 从前这一行只是个入口——点它把「我的文件」那一栏拉出来，视线离开对话、上下文断掉。
  * 现在它就地展开，预览正文**复用「我的文件」那一份**（`FilePreviewBody`）。
  *
