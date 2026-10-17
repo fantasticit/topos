@@ -14,7 +14,7 @@
  *
  * ## 不碰 IO
  *
- * 子会话的日志由调用方读好了传进来（`InspectRunInput.children`）。子代理与成员各有
+ * 子会话的日志由调用方读好了传进来（`InspectRunInput.children`）。派生运行与成员各有
  * 自己的会话日志，只报父运行的 usage 是在骗人——派了三个专家出去的那一轮，大头全在
  * 子会话里。
  */
@@ -114,7 +114,7 @@ function sumSubtreeTokens(own: TokenTotals, children: readonly ChildRunUsage[]):
 /**
  * 子树里缺记账的那些（design D8）。
  *
- * `ownTokens` 缺席意味着那份日志一条 `run.settled` 都没有——子代理跑到一半被掐、
+ * `ownTokens` 缺席意味着那份日志一条 `run.settled` 都没有——派生运行跑到一半被掐、
  * 日志读不出来、`run.settled` 落盘失败，三种都不遥远。它被按零算进了合计，因此
  * 每一个都要报出来。**逐个报**而不是只报一条：哪一份缺了是排障要的第一个信息。
  *

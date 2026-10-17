@@ -52,7 +52,7 @@ export interface ProfileView {
   readonly workspaces: number;
   /** 用户开的对话数。 */
   readonly conversations: number;
-  /** 日志的份数，**含子代理与成员那些派生会话**。与上一个是两个问题。 */
+  /** 日志的份数，**含派生运行与成员那些派生会话**。与上一个是两个问题。 */
   readonly sessions: number;
   /**
    * 这次扫描有几份日志**没读出来**。

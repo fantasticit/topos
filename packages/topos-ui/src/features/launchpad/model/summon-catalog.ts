@@ -49,7 +49,7 @@ export interface SummonPerson {
    * 而两个包里同名的 `avatars/expert.png` 真的存在（`avatars/expert.png` 是约定名）。
    */
   readonly avatar?: AvatarRef | undefined;
-  /** 团队目录读取时这位成员配置的运行环境。 */
+  /** 成员组目录读取时这位成员配置的运行环境。 */
   readonly execution?: SummonPersonExecution | undefined;
 }
 
@@ -138,7 +138,7 @@ function optionalListOf(value: unknown): readonly string[] | undefined {
 
 /**
  * 成员表。**两种写法都认**：今天是一串 agent 名，而展示面落地之后它可能变成一串
- * 带人名与职业的对象。认一种的后果不是报错，是团队详情里一位都叫不出名字。
+ * 带人名与职业的对象。认一种的后果不是报错，是成员组详情里一位都叫不出名字。
  */
 function membersOf(value: unknown): {
   readonly members: readonly string[];
@@ -336,7 +336,7 @@ export function summonLinesOf(card: SummonCard): SummonLines {
   return twoLines(card.displayName ?? card.id, card.profession);
 }
 
-/** 团队名单里一行的两行字，与卡片同一条：人名缺席退到 agent 名，职业摆第二行。 */
+/** 成员组名单里一行的两行字，与卡片同一条：人名缺席退到 agent 名，职业摆第二行。 */
 export function memberLinesOf(person: SummonPerson): SummonLines {
   return twoLines(person.displayName ?? person.id, person.profession);
 }
@@ -386,7 +386,7 @@ export function cardsInCategory(
 }
 
 /**
- * 团队成员名单：**主理人在最前并被标出来**，其余按清单顺序。
+ * 组内成员名单：**主理人在最前并被标出来**，其余按清单顺序。
  *
  * 主理人不在 `members` 里时也要出现——他是被召唤之后说话的那一位，名单上没有他
  * 的话，用户会以为这个团里没人负责。
@@ -525,7 +525,7 @@ export function cardAvatarOf(card: SummonCard): AvatarRef | undefined {
 /**
  * agent 名 → 那一位的头像引用，**横跨整份目录**。
  *
- * 运行期那三处（转录里的子代理行、团队成员行、活动面板）手里只有一个专家名——
+ * 运行期那三处（转录里的派生运行行、组内成员行、活动面板）手里只有一个专家名——
  * 它来自事件（`GuiRow.expert`），既没有包 id 也没有路径。这张表是那三处唯一的落点。
  *
  * **专家名在整份目录里当作全局唯一**，这与运行时的事实一致：`expertDefinitionsOf`

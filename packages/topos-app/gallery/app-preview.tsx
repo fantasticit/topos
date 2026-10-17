@@ -150,7 +150,7 @@ function transcript(): TranscriptState {
 /**
  * **一段召唤着小队的转录**（`?group=1`）。
  *
- * 这一档存在的理由只有一条：团队活动面板**没有别的地方能量**。它是绝对定位在
+ * 这一档存在的理由只有一条：成员组活动面板**没有别的地方能量**。它是绝对定位在
  * `.stage` 上的一层，宽高、折叠、徽章展开全部由那条真实的容器链决定——照着它复刻一个
  * 壳子出来量，量到的是复刻件的毛病。这一页跑的是真的 `App`，那条链因此是真的。
  */
@@ -160,7 +160,7 @@ const GROUP_PROVIDER = '@fixture/roster';
 const GROUP_LISTING = {
   id: GROUP_ID,
   lead: 'chief-editor',
-  displayName: 'A股研究团队',
+  displayName: '示例协作组',
   members: [
     { id: 'chief-editor', name: '古见远', profession: '主理人', lead: true },
     { id: 'macro', name: '洪远见', profession: '宏观策略师' },
@@ -494,7 +494,7 @@ function stateOf(): AppState {
   };
 }
 
-/** 这一页演哪一段：带团队的、长对话的、还是那段卡片全家福。 */
+/** 这一页演哪一段：带成员组的、长对话的、还是那段卡片全家福。 */
 function previewTranscript(): TranscriptState {
   if (GROUP_MODE) {
     return groupTranscript();

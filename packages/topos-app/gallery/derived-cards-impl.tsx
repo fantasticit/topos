@@ -4,7 +4,7 @@
  *  - 历史卡带真实的卡级 `status`（不再借活动摘要模拟色调）；
  *  - 工具卡把实时线上的帧序（`tool.started` → 带 owner 的展示回执 → `tool.progress` →
  *    `tool.finished` → owner 的同键吸收卡）喂给真实 `applyFrame`，由 `TranscriptPane` 现场算吸收；
- *    吸收卡字段与子代理 owner 的 `toolCardDisplayOf` 逐字同构（由该包用例钉住）。展开那一组的吸收卡
+ *    吸收卡字段与派生运行 owner 的 `toolCardDisplayOf` 逐字同构（由该包用例钉住）。展开那一组的吸收卡
  *    改成初始展开，只为截出展开态。末尾多一次点了认不出的标识的等待：owner 不发卡，原工具卡照常。
  *
  * 中性合成插件、不连宿主；`?part=history|tools`、`?scheme=light|dark`、`?narrow=1`。

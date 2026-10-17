@@ -10,7 +10,7 @@
  *     写在两个地方就必然有一天填成不同的值，且两处都"看起来对"。
  *  3. **未知的东西一律报错，绝不退化**。未知专家名、未注册的工具名、坏掉的配置，
  *     全部落到带 code 的 `ExpertError` 上。一个"解析失败就给默认专家"的兜底分支，
- *     等于让一次手滑把只读子代理变成全权限子代理。
+ *     等于让一次手滑把只读派生运行变成全权限派生运行。
  */
 import type { PathResolver } from '../scope/paths.js';
 import type { SessionId } from '../session/types.js';
@@ -30,7 +30,7 @@ import {
 } from './types.js';
 
 /**
- * 缺省的文件效果模式。**子代理默认更严的边界**（spec）：要写入必须在配置里
+ * 缺省的文件效果模式。**派生运行默认更严的边界**（spec）：要写入必须在配置里
  * 显式声明，且实例化时仍要走审批。这个常量是整个模块**唯一**的缺省来源。
  */
 export const DEFAULT_EXPERT_MODE: SandboxMode = 'read-only';
@@ -209,7 +209,7 @@ export interface ExpertSandboxPolicyOptions {
    * 用户**本次显式批准**的模式。这是覆盖专家声明的**唯一**通道（spec：提权须经审批）。
    *
    * 会话模式刻意**没有**接进来：把它接进来，一个只读的调研专家在一个可写会话里
-   * 会自动变成可写的——而"子代理默认更严的边界"这条承诺正是为了防这件事。
+   * 会自动变成可写的——而"派生运行默认更严的边界"这条承诺正是为了防这件事。
    * 专家的声明相对环境是收紧的一侧，只有一次显式批准能把它放开。
    */
   readonly approvedMode?: SandboxMode | undefined;

@@ -32,7 +32,7 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
  * 工具名由模型 / 外部工具提供方给，`assignee` 与受阻分类在协议里明写是**不透明字符串**，
  * 转录折叠对后者零校验（`typeof === 'string'` 就收）。
  *
- * 一期刚给黑板游标做过同一类加固，理由逐字相同（"主题 / 分类是自由填的字符串"）。
+ * 一期刚给共享游标做过同一类加固，理由逐字相同（"主题 / 分类是自由填的字符串"）。
  * 同一个仓库里同一类洞只堵一处说不过去，所以这里三张表一次堵完：判据是
  * `Object.hasOwn`，**自有键才算数**。
  */
@@ -67,7 +67,7 @@ export const TASK_LIST_LABEL = '任务列表';
  * 出现字面量 `awaiting-quota`。
  *
  * **这张表从 `TaskListCard.tsx` 搬到这里**：
- * 第二个消费者出现了（团队活动面板的成员卡要说得出「它在等你」与「它在等配额」的
+ * 第二个消费者出现了（成员组活动面板的成员卡要说得出「它在等你」与「它在等配额」的
  * 区别）。抄第二份的结局这个仓库已经吃过一次——两处显示的词漂移，而两处都不报错。
  */
 const BLOCKED_LABELS: Readonly<Record<string, string>> = {
@@ -91,7 +91,7 @@ const BLOCKED_FALLBACK = '等待中';
  *
  * **查表走 {@link labelIn}，不是 `BLOCKED_LABELS[kind]`**：`kind` 是不透明字符串、本端
  * 零校验，`kind: "toString"` 直接命中原型链上的函数而兜底不触发，屏幕上出现
- * `function toString() { [native code] }`。这一栏这一轮多了第二个消费者（团队活动面板的
+ * `function toString() { [native code] }`。这一栏这一轮多了第二个消费者（成员组活动面板的
  * 成员卡），把一个原本只在清单卡上的洞铺到了两处。
  */
 export function blockedReasonLabelOf(kind: string | undefined): string | undefined {
@@ -179,7 +179,7 @@ export function defaultOpenOf(row: {
 /**
  * 长驻进程的状态 → 给人看的一档。
  *
- * **与 {@link processState} 分成两张表，不是图省事。** 那一张答的是工作项 / 子代理 /
+ * **与 {@link processState} 分成两张表，不是图省事。** 那一张答的是工作项 / 派生运行 /
  * 成员的状态（`pending` / `blocked` / `rejected` 这些），这一张答的是一个**操作系统进程**
  * 的收场，两个键空间只有 `running` / `failed` 两个字面量碰巧重合，而它们背后的东西不同
  * ——一条工作项 `failed` 是"这件活没干成"，一个进程 `failed` 是"它压根没起来或者撞了

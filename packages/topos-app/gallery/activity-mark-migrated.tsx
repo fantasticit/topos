@@ -38,7 +38,7 @@ const ITEMS: readonly PreviewItem[] = [
     mark: 'blocked',
     state: '受阻',
     tags: [
-      { label: '子代理', tone: 'violet' },
+      { label: '派生运行', tone: 'violet' },
       { label: '等待审批', tone: 'amber' },
     ],
   },

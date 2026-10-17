@@ -53,7 +53,7 @@
  * 此前这一格的占位语是组件渲染的一个绝对定位 `<span>`，摞在可编辑层上，空态点进去
  * 光标被它整个盖住（`MentionTextArea.tsx` 里那段注释记着这笔账）。
  *
- * `white-space: pre-line`：定时任务那一栏的占位语是一段带空行的骨架（目标 / 背景 /
+ * `white-space: pre-line`：插件那一栏的占位语是一段带空行的骨架（目标 / 背景 /
  * 步骤），换行是它的内容而不是排版意外。
  */
 .surface :global(p.is-editor-empty:first-child)::before {

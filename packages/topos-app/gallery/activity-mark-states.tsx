@@ -114,7 +114,7 @@ const CARD_ROWS = displayRows([
               mark: 'blocked',
               state: '受阻',
               tags: [
-                { label: '子代理', tone: 'violet' },
+                { label: '派生运行', tone: 'violet' },
                 { label: '等待「核对三份发布说明的版本号」', tone: 'amber' },
               ],
               focused: true,
@@ -192,7 +192,7 @@ const DOCK_ROWS = displayRows([
     'agent:2',
     '课题研究员',
     {
-      kindLabel: '子代理',
+      kindLabel: '派生运行',
       status: 'blocked',
       statusLabel: '受阻',
       progress: { done: 3, total: 7 },

@@ -37,7 +37,7 @@ export interface HostOptions {
    *
    * 与命令行的 `openProcess({ modelTransport })` 同规矩：不给这个口子，
    * "这次到底把哪些工具发给了模型"就只能靠一个真的端点才验得出来，
-   * 而那正是最该被自动化守住的一件事。
+   * 而那正是最该被无人值守的约束守住的一件事。
    */
   readonly transport?: ModelTransport | undefined;
   /** 环境表。**可选能力的开关从这里读**，缺省取 `process.env`。 */
@@ -53,7 +53,7 @@ export interface HostOptions {
   /**
    * 预制专家包从哪里收。缺省收 `@topos/experts` 随仓那一批（`host-expert-packages.ts`）。
    *
-   * **测试注入的就是它**：召唤目录、头像与子代理专家清单的用例要一个非预制的包，
+   * **测试注入的就是它**：召唤目录、头像与派生运行专家清单的用例要一个非预制的包，
    * 而 `<home>/plugins/` 已不参与任何发现（design §23.2）。它是组合根自己的装配参数，
    * 与 `pluginContributions` 同类，不是接缝。
    */

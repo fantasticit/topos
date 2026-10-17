@@ -41,7 +41,7 @@ export interface ListedExpert {
  *  1. **读不出正文** → 只列名字。一份坏掉的资产不该让整份清单塌掉，
  *     那正是"清单突然变短"这类没有任何现象的故障。
  *  2. **解析不过** → 退回抠描述那条老路（`describeAsset`）。用户手写的、缺 `tools`
- *     的半份配置在界面上仍要看得见——**看得见才改得动**，与工作流那一路同一条理由。
+ *     的半份配置在界面上仍要看得见——**看得见才改得动**，与流程那一路同一条理由。
  */
 export async function listExpertsForUi(source: ExpertSource): Promise<ListedExpert[]> {
   const names = await source.list();

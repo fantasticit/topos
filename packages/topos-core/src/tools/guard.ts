@@ -70,7 +70,7 @@ export function allowsWrite(mode: SandboxMode): boolean {
  *
  * `Write` / `Edit` 那条路与 shell 那条路必须说同一句话：分开写的话，模型在一条路上
  * 读到一句话、在另一条路上读到一句可以理解成"路径不对"的话，于是它换一条路
- * 继续试——那正是实测事故的形状（只读子代理换了十几种写法去写同一个文件）。
+ * 继续试——那正是实测事故的形状（只读派生运行换了十几种写法去写同一个文件）。
  */
 /*
  * **规则不在这里说。**「换路径、换写法、换语言的 API 都无效，被拒一次就别再试」住在
@@ -121,10 +121,10 @@ export function readOnlyDenialMessage(mode: SandboxMode, backend: string): strin
  *
  * ## `read-only` 拒的是所有写，包括 `scope: 'runtime'`
  *
- * `read-only` 的字面语义就是「什么都不许写」，工作区内外一视同仁。主题目录
+ * `read-only` 的字面语义就是「什么都不许写」，工作区内外一视同仁。开放目录
  * （`scope: 'runtime'` 那条路，`runtimeWritableRoots` 派生）同样是盘上的文件——
- * 用户选只读时把「改主题」留一个口子，等于让「只读」变成一句要看情况的话。
- * 改主题仍然随时可用，只要这次运行不是只读的。
+ * 用户选只读时把「改开放目录里的文件」留一个口子，等于让「只读」变成一句要看情况的话。
+ * 改开放目录仍然随时可用，只要这次运行不是只读的。
  *
  * `extraWritableRoots` 与**本闸**仍不相干（它是模式之外逐条列名的可写根，回答的是
  * 「写哪儿」）。但它已经不再只喂给 `Bash`：`guardWritePath` 现在与沙箱那条路共用
@@ -548,7 +548,7 @@ export function guardReadablePath(
    *
    * 开放的根不止一个之后，相对路径会同时"落在"每一个根里——尾段尚不存在时
    * 解析保留词法形式，于是 `containsPath` 对第一个根就成立。按顺序取第一个的话，
-   * 一份写在主题目录里的文件会被解析成会话目录下的同名文件，最终报"读取失败"，
+   * 一份写在开放目录里的文件会被解析成会话目录下的同名文件，最终报"读取失败"，
    * 而模型完全看不出为什么：它给的路径没错，错的是它落到了另一个根下。
    */
   const candidates = roots
@@ -575,7 +575,7 @@ export function guardReadablePath(
  * 模型可写的那几个运行时目录，连同它们所属的数据根。
  *
  * 两项**必须一起给**：只有知道数据根在哪，才判得出一个根圈进了 `<home>/bin` 还是
- * `<home>/desktop/themes`——而那正是「开放 `.topos` 给模型写」与「把应用删了」之间
+ * `<home>/desktop/...`（宿主开放的子目录）——而那正是「开放 `.topos` 给模型写」与「把应用删了」之间
  * 的全部区别。
  */
 export interface RuntimeWriteAccess {
@@ -624,7 +624,7 @@ export function assertRuntimeWriteAccess(access: RuntimeWriteAccess): RuntimeWri
      * workspace 是互斥的两条分支），也不看沙箱模式。少这一条，它就是一条可以指向
      * 盘上任何位置的写入通道，而本模块整段说法是「模型能碰 `.topos` 的哪一部分」。
      *
-     * 眼下不可达（宿主硬编码 `[themesRoot(home)]`），但这一层守的本来就是
+     * 眼下不可达（宿主硬编码 `[<宿主开放的目录>]`），但这一层守的本来就是
      * 「第 1 层被人放宽的那一天」——那一天到来时，前三条一条都不会响。
      */
     if (!containsPath(access.agentHome, root)) {
@@ -642,7 +642,7 @@ export function assertRuntimeWriteAccess(access: RuntimeWriteAccess): RuntimeWri
     if (swallowed !== undefined) {
       throw new ToolConfigError(
         `可写根 ${root} 把运行时必需的 ${swallowed} 圈了进去，已拒绝。` +
-          '开放的粒度要落到具体目录（如主题目录），不能整个数据根一开了之。',
+          '开放的粒度要落到具体目录（如宿主开放的某个子目录），不能整个数据根一开了之。',
       );
     }
   }
@@ -686,7 +686,7 @@ function attemptResolve(
 }
 
 /**
- * 在**可写根**清单内解析一个路径（用户诉求：模型写得进新主题）。
+ * 在**可写根**清单内解析一个路径（用户诉求：模型写得进开放目录里的新条目）。
  *
  * 与 `guardWritePath` / `guardReadablePath` 并列成第三个函数而不是给谁加个开关：
  * 三者放行的是不同的目录，而这一条是**唯一带写入的**。合成一个函数，某天有人把

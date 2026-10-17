@@ -353,7 +353,7 @@ export function emptyStats(): SessionStats {
  * 把几个会话的日志拼成一个数组喂进来会让「最长单次时长」把好几次会话连成一段——
  * 那个数字看着完全正常。
  *
- * 子代理与成员的日志要不要算进「会话数」，由调用方决定传不传（它们与用户开的对话
+ * 派生运行与成员的日志要不要算进「会话数」，由调用方决定传不传（它们与用户开的对话
  * 住在同一个目录里，派生会话按格式判，见 `protocol/derived-session.ts`）。
  */
 export function foldStats(records: SessionRecords, options: FoldStatsOptions = {}): SessionStats {

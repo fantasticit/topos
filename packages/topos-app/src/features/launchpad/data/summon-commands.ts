@@ -22,7 +22,7 @@ function scopeParams(scope: SessionScope): Record<string, unknown> {
 }
 
 /**
- * 召唤得动的全部。**每次打开选择器都重新取**，与团队那一路同一条理由：模型可以在
+ * 召唤得动的全部。**每次打开选择器都重新取**，与成员组那一路同一条理由：模型可以在
  * 会话中途装上一个新的专家包，而一份开场缓存里没有它。
  */
 export async function listSummonable(

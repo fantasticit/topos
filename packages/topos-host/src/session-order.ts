@@ -58,7 +58,7 @@ export function withCreatedAt(session: HostSession, diskCreatedAt?: number): Hos
  *
  * 会话表是纯内存的，sidecar 一重启就空了；这一批是"昨天的对话"。三条过滤，
  * 每一条都对应过一次实测事故：内存里已经有的不重复（`known`）、派生出来的一律不列
- * （子代理与团队成员跑在自己的会话上，列出来就是几条用户从没开过的裸 uuid）、
+ * （派生运行与组内成员跑在自己的会话上，列出来就是几条用户从没开过的裸 uuid）、
  * 归档掉的不许再冒回来（用户按下去就是要把它拿走）。
  */
 export async function restoredSessionsOf(options: {

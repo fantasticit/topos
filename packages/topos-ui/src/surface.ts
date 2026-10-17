@@ -105,7 +105,7 @@ export interface AgentCatalogSlotProps {
 export type AgentCatalogSlot = (props: AgentCatalogSlotProps) => ReactNode;
 
 /**
- * **一个可以跑任务的运行时**，由宿主从「Agent 运行时」那一档的配置里读出来。
+ * **一个可以跑任务的运行时**，由宿主从外部运行时那一档的配置里读出来。
  *
  * 创建 Agent 时那张运行时表直接吃它（`topos-agent-runtime` D3）。从前那张表是
  * 「智能体」页自己扫一遍本机扫出来的，于是用户在运行时那一档配好的程序路径与模型，
@@ -119,7 +119,7 @@ export type AgentCatalogSlot = (props: AgentCatalogSlotProps) => ReactNode;
  * 送来这里还不认识的一家，由页面按自己那份 `LOCAL_AGENT_PROVIDERS` 决定收不收。
  */
 export interface AgentRuntimeOption {
-  /** 运行时档案的标识（「Agent 运行时」那一档配置里的 `id`）。 */
+  /** 运行时档案的标识（外部运行时那一档配置里的 `id`）。 */
   readonly id: string;
   /** 给人读的名字，例如「Claude Code」。 */
   readonly name: string;
@@ -167,7 +167,7 @@ export interface SurfaceContext {
   /**
    * **可以跑任务的运行时有哪些**，同样由宿主递进来（`topos-agent-runtime` D3）。
    *
-   * 唯一真相是「Agent 运行时」那一档的配置，而那份配置住在提供它的插件里——页面不许引它
+   * 唯一真相是外部运行时那一档的配置，而那份配置住在提供它的插件里——页面不许引它
    * （CLAUDE.md 只认三条横向依赖，小队插件到运行时提供方这一条不在其中）。于是照 `preview.seam` 那条样板办：留一个位置，
    * 提供方由宿主传。
    *
@@ -212,7 +212,7 @@ export interface SurfaceDefinition {
    *
    * **它不是"页边距可以自己定"的许可**：那一档仍取 `--space-page-inline`，只是由
    * 页面自己写那一行。这里从前还有一格 `flush`（宿主不出左右页边距、页面自己出
-   * 另一档），知识库吃它——结果同一个产品里并着两档页边距，用户在两页之间来回
+   * 另一档），其它页面吃它——结果同一个产品里并着两档页边距，用户在两页之间来回
    * 读到两条对不上的左边界。那一格已经收掉，裁决见 `tokens.css` 的
    * `--space-page-inline`。
    */

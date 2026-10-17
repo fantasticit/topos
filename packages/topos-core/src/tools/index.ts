@@ -9,7 +9,7 @@
  *  - `output.ts`    超阈输出的统一出口（落对象库 + 截断预览）；
  *  - `match.ts`     零匹配时的最接近候选；
  *  - `fs-read.ts` / `fs-write.ts` / `fs-edit.ts` / `search.ts` / `bash.ts`；
- *  - `registry.ts`  默认工具表（**不含子代理类入口**）。
+ *  - `registry.ts`  默认工具表（**不含派生运行类入口**）。
  *
  * 本桶转出工厂，与 `src/exec/` 的规矩不同：工具没有「拿到工厂就能绕开边界」的问题——
  * 边界由 `ToolContext.policy` 与沙箱接缝携带，而它们都是调用时才注入的。
@@ -96,8 +96,8 @@ export {
 export { BACKGROUND_TOOL_NAMES, createBackgroundTools } from './background-tools.js';
 
 /*
- * 团队两套（黑板 / 管理面）、子代理三件套、工作项四件套**分别搬去了
- * 团队、派生执行与工作项各自的插件**，装配一律走 `toolExtensions`。
+ * 成员组两套（共享面 / 管理面）、派生运行三件套、工作项四件套**分别搬去了
+ * 成员组、派生执行与工作项各自的插件**，装配一律走 `toolExtensions`。
  * core 因此不再认识 各能力块自己的存储与账本类型。
  */
 

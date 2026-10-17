@@ -31,7 +31,7 @@
  *
  * **产出面放宽过两次，理由写在 `package-display.ts` 的文件头**：原来的裁决是
  * 「展示面一个都不产出，真相源是 `ExpertConfig` 那七栏」，那句话对单专家成立、
- * **对专家团不成立**——一个团队没有 `ExpertConfig`，它的团名与每一位的人名、职业
+ * **对专家团不成立**——一个成员组没有 `ExpertConfig`，它的团名与每一位的人名、职业
  * 此前住在 `TEAM.md` 里，而 `TEAM.md` 已经退役；第二次放宽收下了包级 `profession`
  * 与 `quickPrompts`（目录卡与「试试这样问我」要摆的正是它们）。
  * `avatar` / `defaultInitPrompt` / `members[].role` 仍然不产出（逐条理由同上）。
@@ -115,12 +115,12 @@ export interface ExpertPackageManifest extends ExpertPackageDisplay {
   readonly id: string;
   readonly kind: ExpertPackageKind;
   /**
-   * **模型面**的一句话（团队清单里念的那句），与 `ExpertConfig.description` 同一栏。
+   * **模型面**的一句话（成员组清单里念的那句），与 `ExpertConfig.description` 同一栏。
    *
    * **可选，且这一条是被一个实测的回归逼出来的**：把它做成必填之后，一份没写
    * `description` 的第三方专家包会整个进 `rejected`——它带来的专家与扩展资产一个都不装，
    * 而现象只是"这个专家没了"。为一个**有明确回退**的字段付这个代价不值得：
-   * 团队那一侧回退到主理人的 `description`（`teamFromExpertPackage`，只此一处），
+   * 成员组那一侧回退到主理人的 `description`（`teamFromExpertPackage`，只此一处），
    * 单专家那一侧本来就用每位 agent 自己那份。
    *
    * 给用户看的那句是 `displayDescription`。
