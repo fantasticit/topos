@@ -386,6 +386,20 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
   「无需重启应用」。
 - 「无法运行」合并版本过低与受限环境里起不来两种原因，句子各自写原因（图中示例为版本过低）。
 
+### S-DR-01 最低支持线预发布版提示（2026-10-17，初稿待确认）
+
+![S-DR-01 预发布版提示（亮）](assets/ux-document-render-v2.1-prerelease-light.png)
+![S-DR-01 预发布版提示（暗）](assets/ux-document-render-v2.1-prerelease-dark.png)
+
+设计源：`assets/document-render-v2.html` 与 `assets/render-soffice-prerelease-draft.mjs`。
+只替换既有「已启用，但……」状态行中的文字，不改卡片结构、动作或交互；图里只保留
+一张卡片，因为真实界面同一时刻只呈现一种状态。拟用文字：
+
+> 已安装的 LibreOffice（26.2.0.0.beta1）尚未达到 26.2 正式版要求，渲染文档的功能不会出现。请从 LibreOffice 官网下载并安装 26.2 正式版或更高版本，安装完成后无需重启应用。
+
+平台在卡片前加既有的「已启用，但」。该文案只用于处在最低支持线 26.2 的开发或预发布版；
+较旧的正式版仍沿用 v2 的版本过低说明。文字与亮暗图**待用户确认后才实现**。
+
 ### S-DR-02 开发版版本数据示意（2026-10-17）
 
 ![S-DR-02 开发版版本数据（亮）](assets/ux-document-render-v2.1-dev-light.png)

@@ -99,7 +99,7 @@
       **不是 `soffice --version` 原串**；其[官方命令行说明](https://help.collaboraoffice.com/latest/en-US/text/shared/guide/start_parameters.html)
       表明可用 `soffice --version` / `--convert-to pdf`，但没有获得实机输出及与 TDF 26.2
       安全门槛等价的证据，暂不判兼容。OpenOffice 的 `4.1.17` 来自
-      [Apache 官方公告](https://openoffice.apache.org/blog/announcing-apache-openoffice-4-1-17)，
+      [Apache 官方公告](https://openoffice.apache.org/blog/announcing-apache-openoffice-4-1-17.html)，
       测试输入同样据产品名与版本号构造；产品明确排除。两者均维持现有 `cannot-run`
       安全回退，不误报为 `not-installed`；Collabora 兼容性仍待真实 CLI 与转换样本裁决。
 - [x] TDD / Wire：开发版解析用例先红 1 条；最低线 beta 用例先红 1 条；渲染器
@@ -109,6 +109,9 @@
 - [x] 变异：去掉 `LibreOfficeDev` 分支 → 红 1 条；放进 OpenOffice 品牌 → 红 1 条；
       去掉最低线预发布限制 → 红 1 条；三处均逐字节还原。
 - [ ] 独立新上下文评审与最终推送门禁待补。
+- [ ] 独立评审发现：开发版同版本号不同构建哈希可命中旧 PDF 缓存；跨实例回归用例先红
+      1 条，修复验证待补。最低支持线预发布版被拒时现有「低于 26.2」文案不准确；
+      S-DR-01 亮暗文字初稿已归档，**待用户确认后才实现**。Apache 官方链接已补 `.html`。
 
 ## 后续（不在本轮）
 
