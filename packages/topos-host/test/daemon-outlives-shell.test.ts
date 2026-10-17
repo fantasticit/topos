@@ -33,7 +33,6 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -43,26 +42,18 @@ import { parseHeartbeat, readHealth } from '@/health/index.js';
 import { isProcessAlive } from '@/process-alive.js';
 import { readLock } from '@/session-lock.js';
 
+import { pidsMentioning, reapDaemonFixture } from './daemon-fixture-process.js';
 import { tempHome } from './support.js';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = path.join(PACKAGE_ROOT, 'test', 'daemon-child-fixture.ts');
-/** 夹具是 TypeScript，子进程里没有 vite 的解析——用仓库根上那份 `tsx`。 */
-const TSX = createRequire(import.meta.url).resolve('tsx/cli');
 
-const strays: number[] = [];
-const shells: ChildProcess[] = [];
+/** 每个壳连同它的数据根：回收时按数据根扫掉整棵树，不信 `child.pid` 一个号。 */
+const shells: Array<{ shell: ChildProcess; home: string }> = [];
 
 afterEach(() => {
-  for (const pid of strays.splice(0)) {
-    try {
-      process.kill(pid, 'SIGKILL');
-    } catch {
-      // 已经没了就算了。
-    }
-  }
-  for (const shell of shells.splice(0)) {
-    shell.kill('SIGKILL');
+  for (const { shell, home } of shells.splice(0)) {
+    reapDaemonFixture(shell, home);
   }
 });
 
@@ -91,25 +82,25 @@ async function waitFor<T>(label: string, ready: () => T | undefined): Promise<T>
 function startShell(home: string): ChildProcess {
   const source = [
     "const { spawn } = require('node:child_process');",
-    'const [tsx, fixture, home, cwd] = process.argv.slice(1);',
+    'const [fixture, home, cwd] = process.argv.slice(1);',
     /*
      * **`--parent-pid` 写的是壳自己的 pid**，与产线一字不差（`lib.rs` 的 `spawn_host`
      * 传的就是 `std::process::id()`）。写成别的号——比如起壳的那个测试进程——这条用例
      * 就废了：它此后测的是"父进程没死的时候不自杀"，而那件事本来就不会发生。
      */
-    "const child = spawn(process.execPath, [tsx, fixture, home, '--parent-pid', String(process.pid)], {",
+    "const child = spawn(process.execPath, ['--import', 'tsx', fixture, home, '--parent-pid', String(process.pid)], {",
     "  cwd, stdio: ['ignore', 'pipe', 'pipe'],",
     '});',
     'child.stdout.resume();',
     'child.stderr.resume();',
     'setInterval(() => {}, 1000);',
   ].join('\n');
-  const shell = spawn(process.execPath, ['-e', source, TSX, FIXTURE, home, PACKAGE_ROOT], {
+  const shell = spawn(process.execPath, ['-e', source, FIXTURE, home, PACKAGE_ROOT], {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   shell.stdout?.resume();
   shell.stderr?.resume();
-  shells.push(shell);
+  shells.push({ shell, home });
   return shell;
 }
 
@@ -140,7 +131,6 @@ describe('壳被硬杀之后', () => {
         return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
       }),
     );
-    strays.push(daemonPid);
 
     // 起来的那一刻锁就是它的——这是"连上了"在本用例里的等价物。
     expect((await readLock(docsOf(home), 's1'))?.pid).toBe(daemonPid);
@@ -171,6 +161,25 @@ describe('壳被硬杀之后', () => {
       readHealth({ path: path.join(home, 'daemon-health.json'), nowEpochMs: Date.now() }).state,
     ).toBe('running');
   });
+});
+
+describe.skipIf(process.platform === 'win32')('收尾', () => {
+  it('回收之后，数据根名下的进程一个都不剩', async () => {
+    const home = await tempHome();
+    const shell = startShell(home);
+    await waitFor('后台服务起来', () =>
+      existsSync(path.join(home, 'started')) ? true : undefined,
+    );
+    const before = pidsMentioning(home);
+    expect(before.length).toBeGreaterThan(0);
+
+    reapDaemonFixture(shell, home);
+    await waitFor('全部退出', () =>
+      before.every((pid) => !isProcessAlive(pid)) ? true : undefined,
+    );
+
+    expect(pidsMentioning(home)).toEqual([]);
+  }, 90_000);
 });
 
 /**
