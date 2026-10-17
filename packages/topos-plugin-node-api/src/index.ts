@@ -327,6 +327,8 @@ export interface PluginCliCommandContext {
   readonly signal?: AbortSignal | undefined;
   /** 按命令所属插件 generation 签发的插件间 control 调用端口；授权同 `PluginControlContext.peers`。 */
   readonly peers?: PluginPeerAccess | undefined;
+  /** CLI 组合根按当前用户签发的工作区只读端口；命令结束后由组合根回收其打开的上下文。 */
+  readonly workspace?: PluginWorkspaceReader | undefined;
 }
 
 export interface PluginCliCommandContribution {
@@ -419,6 +421,13 @@ export interface PluginWorkspaceAccess {
   ): Promise<void>;
   renameFile(workspaceId: string, directory: string, path: string, name: string): Promise<string>;
 }
+
+/**
+ * 命令行宿主交给插件命令的工作区只读端口：与控制面 `PluginWorkspaceAccess` 的读取三项同构
+ * （`list` 只给当前用户可见的工作区，`rootOf` / `contextOf` 按标识解析）。写文件、改名这类
+ * 变更面不在其内。它不含任何具体插件的目录名或方法名。
+ */
+export type PluginWorkspaceReader = Pick<PluginWorkspaceAccess, 'list' | 'rootOf' | 'contextOf'>;
 
 export interface PluginSessionAccess {
   list(

@@ -19,11 +19,22 @@ async function setup() {
   scratch.push(home);
   const runtime = createProcessContext({ home });
   const workspace = await openWorkspaceContext(runtime, { userId: 'u1', workspaceId: 'w1' });
+  const others = new Map<string, Awaited<ReturnType<typeof openWorkspaceContext>>>();
+  // 平台 list() 只给可见工作区；隐藏工作区仍能 contextOf，但不在清单里。
+  const visible = new Set(['w1']);
+  const addWorkspace = async (id: string, options: { hidden?: boolean } = {}) => {
+    others.set(id, await openWorkspaceContext(runtime, { userId: 'u1', workspaceId: id }));
+    if (options.hidden !== true) {
+      visible.add(id);
+    }
+    return path.join(others.get(id)!.scope.dir, 'skills');
+  };
   const context = {
     home,
     workspace: {
+      list: async () => [...visible].map((id) => ({ id, name: id })),
       rootOf: async () => workspace.scope.root,
-      contextOf: async () => workspace,
+      contextOf: async (id: string) => (id === 'w1' ? workspace : others.get(id)!),
       deleteFile: async () => undefined,
       renameFile: async () => '',
     },
@@ -39,9 +50,15 @@ async function setup() {
     workspace,
     runtime,
     call,
+    addWorkspace,
     plantUser: (name: string) => plant(path.join(home, 'skills'), name),
     plantWorkspace: (name: string) => plant(path.join(workspace.scope.dir, 'skills'), name),
   };
+}
+
+async function plantAt(root: string, name: string) {
+  await mkdir(path.join(root, name), { recursive: true });
+  await writeFile(path.join(root, name, 'SKILL.md'), `---\nname: ${name}\n---\n正文`);
 }
 
 type Row = { name: string; enabled?: boolean };
@@ -133,6 +150,40 @@ describe('技能启用状态的控制方法', () => {
 
     expect(result).toMatchObject({ origin: 'user', remaining: 'builtin' });
     expect((await readSkillState(env.runtime.docs, 'u1')).disabled.has('humanizer')).toBe(true);
+  });
+
+  it('另一个可见工作区有同名工作区层技能：删除用户级版本不清停用记录，remaining 仍只报下层', async () => {
+    const env = await setup();
+    await env.plantUser('dup');
+    await plantAt(await env.addWorkspace('w2'), 'dup');
+    await setSkillEnabled(env.runtime.docs, 'u1', 'dup', false);
+
+    const result = await env.call('skill.remove', { name: 'dup' });
+
+    expect(result).toMatchObject({ remaining: null });
+    expect((await readSkillState(env.runtime.docs, 'u1')).disabled.has('dup')).toBe(true);
+  });
+
+  it('所有可见工作区都没有同名技能：清掉停用记录', async () => {
+    const env = await setup();
+    await env.plantUser('dup');
+    await env.addWorkspace('w2');
+    await setSkillEnabled(env.runtime.docs, 'u1', 'dup', false);
+
+    await env.call('skill.remove', { name: 'dup' });
+
+    expect((await readSkillState(env.runtime.docs, 'u1')).disabled.has('dup')).toBe(false);
+  });
+
+  it('隐藏工作区里的同名技能不算残留', async () => {
+    const env = await setup();
+    await env.plantUser('dup');
+    await plantAt(await env.addWorkspace('w3', { hidden: true }), 'dup');
+    await setSkillEnabled(env.runtime.docs, 'u1', 'dup', false);
+
+    await env.call('skill.remove', { name: 'dup' });
+
+    expect((await readSkillState(env.runtime.docs, 'u1')).disabled.has('dup')).toBe(false);
   });
 
   it('删除工作区版本后用户级同名版本重新生效：remaining 为 user', async () => {

@@ -5,9 +5,11 @@ import { assertSafePathSegment, describeAsset, type WorkspaceContext } from '@to
 import { ControlError, requiredString } from '@topos/core/plugin-control';
 import type { PluginControlContext } from '@topos/plugin-node-api';
 
-import { createPresetSkills, createUserSkills } from './assets.js';
+import { createUserSkills } from './assets.js';
 import { readSkillAvatar, skillDisplayOf, skillDisplaySource } from './display.js';
 import { dormantExpertSkills } from './expert-packages.js';
+import { assertInsideManagedRoot } from './managed-path.js';
+import { lowerLayerOf, presetLayerOf, skillSurvivesRemoval } from './residual.js';
 import { workspaceSkillSource } from './runtime.js';
 import { createNodeSkillSource, USER_SKILLS_DIRNAME } from './source.js';
 import { forgetDisabledSkill, readSkillState, setSkillEnabled } from './state.js';
@@ -99,18 +101,11 @@ async function removeSkill(
       `无法删除技能 ${name}。它不是用户或当前工作区安装的技能，可能属于随应用提供的内置资产。请只删除自行安装或创建的技能。`,
     );
   }
-  const relative = path.relative(path.resolve(layer.root), path.resolve(directory));
-  if (
-    relative === '' ||
-    relative === '..' ||
-    relative.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relative)
-  ) {
-    throw new ControlError('CONTRACT', '拒绝删除不在受管目录中的内容。');
-  }
+  assertInsideManagedRoot(layer.root, directory);
   await rm(path.resolve(directory), { recursive: true });
-  const remaining = await remainingLayer(context, name);
-  if (remaining === null) {
+  // `remaining` 是当前工作区可见层；清不清停用记录看全局残留，两者同源于 residual.ts。
+  const remaining = await lowerLayerOf(context.home, name);
+  if (!(await skillSurvivesRemoval(context.home, context.workspace, name))) {
     await forgetDisabledSkill(workspace.process.docs, workspace.userId, name);
   }
   return { name, origin: layer.origin, removed: true as const, remaining };
@@ -125,24 +120,10 @@ async function fallbackOf(
   if (origin === undefined) {
     return {};
   }
+  // 工作区层的行删掉后用户层、内置层依序顶上；用户层的行删掉后只有内置层能顶上。
   const layer =
-    origin === 'workspace' ? await remainingLayer(context, name) : await presetLayer(name);
+    origin === 'workspace' ? await lowerLayerOf(context.home, name) : await presetLayerOf(name);
   return layer === null ? {} : { fallback: layer };
-}
-
-async function presetLayer(name: string): Promise<'builtin' | null> {
-  return (await createPresetSkills().dirOf?.(name)) == null ? null : 'builtin';
-}
-
-/** 删除之后还有哪一层的同名技能会重新生效。工作区层已在 `removableLayer` 里按序处理过。 */
-async function remainingLayer(
-  context: PluginControlContext,
-  name: string,
-): Promise<'builtin' | 'user' | null> {
-  if ((await createUserSkills(context.home).dirOf?.(name)) != null) {
-    return 'user';
-  }
-  return presetLayer(name);
 }
 
 async function setEnabled(
