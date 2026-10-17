@@ -1,7 +1,6 @@
 # 任务：定时任务按任务放开只读网络取用
 
-> 状态：**初稿，待用户确认**（2026-10-16）。第 0 节已完成；第 1 节起**在用户确认之前不开工**。
-> 用户确认时若改了任何一条裁决（design §6.3 的四个未决问题），先改 design / spec / 图，再开工。
+> 状态：**已经用户确认（2026-10-16）**。design §6.3 五条裁决均已确认、未改动初稿，第 1 节起开工。
 
 ## 0. 设计与 UX 初稿（本 PR，分支 `docs/automation-network-read-draft`）
 
@@ -11,15 +10,16 @@
 - [x] 0.2 design：core 表达（§1）、插件存储与界面（§2）、风险与残余风险（§3）、兼容与协议（§4）、两个组合根（§5）
 - [x] 0.3 UX 初稿 v1：`assets/network-read-v1.html` + `assets/render-network-read.mjs`，五屏九张 PNG（亮暗各一套，
       窄窗口亮色一张），配色只取真实 `tokens.css`；内嵌于 design §6 与 spec
-- [x] 0.4 spec：`specs/automation-network-read/spec.md`，标明「初稿，待用户确认」
+- [x] 0.4 spec：`specs/automation-network-read/spec.md`，标明状态（已于 2026-10-16 经用户确认）
 - [x] 0.5a 独立评审：1 高（模型可改写已开启任务的指令，开关保留即外带被持久化）→ 设计加「改指令即复位」；
       3 中（推翻「闸门只携带不使用」未承认 → 写明取舍并列为未决第 5 条；文案指向安全中心里做不到的按站点规则
       → 改为指向审批模式设置并重渲染初稿；保留开关的实现路径与 `BODY_FIELDS` 自相矛盾 → 改为单独赋值）；
       低项（子代理继承、spec 场景补全、变异漏项、MCP 已核、函数职责）均已处理
 - [x] 0.5 在 `topos-prompt-hygiene-and-web-access/tasks.md`「后续」那一条加指向本 change
-- [ ] 0.6 **用户确认** design §6.3 的四个未决问题（严格模式仍拒、文案、卡片显示方式、模型工具不能开启）
+- [x] 0.6 **用户确认**（2026-10-16）design §6.3 五个未决问题：严格模式仍拒、文案照初稿、卡片并入既有一格、
+      模型工具不能开启且改指令即复位、预批准经闸门交给策略（宿主零改动）；裁决写进 design §6.3
 
-## 1. core（领域无关，确认后开工）
+## 1. core（领域无关）
 
 - [ ] 1.1 Red：`test/security/preapproval.test.ts` 补「缺 `networkAccess` → `'none'`」「`'read'` 原样」「非法值整份拒，
       码为 `MALFORMED_PREAPPROVAL`」三条；既有 `as UnattendedPreapproval` 伪造处补这一格
@@ -28,7 +28,7 @@
       不引任何插件）；来源 `task-preapproval` / 成因 `preapproved` 要断言在结构化字段上，不断言文案
 - [ ] 1.4 Green：`ApprovalPolicyInput.unattendedNetworkRead`、`declaredNetworkRead` 放宽、无人值守放行时来源
       `task-preapproval`；`approval-authorization.ts` 从 `options.preapproval` 取值交给 `prepareApprovalPolicy`
-      （或按用户对 design §6.3 第 5 条的裁决改走宿主 `load()`）；同步改写注释：`security/types.ts` 的
+      ；同步改写注释：`security/types.ts` 的
       `ApprovalGate.preapproval`、`composition/agent.ts` 构造闸门处、`security/approval.ts` 文件头、
       `approval-policy.ts` 的 `declaredNetworkRead`、`tools/types.ts` 里 `networkAccess` 的「且有人值守」
 - [ ] 1.5 Wire：经 `composition/agent.ts` 的闸门端到端用例（带预批准的运行里假工具被放行），证明不需要宿主改动
@@ -38,7 +38,7 @@
       `approval-authorization` 恒传 `false` → 只有 1.5 的端到端用例应红；有人值守 + 预批准 `'read'` 时来源误记为
       `task-preapproval` → 「有人值守不变」应红
 
-## 2. `@topos/plugin-automation`（确认后开工）
+## 2. `@topos/plugin-automation`
 
 - [ ] 2.1 `types.ts` / `task-doc.ts`：`networkRead` 解析（缺省 `false`、非布尔判坏）、`documentOf` 仅为真时写出；
       用例覆盖旧文档、坏值、往返
@@ -48,14 +48,14 @@
       触发 / 时区 / 宽限窗 / 生效区间 / 投递目标时保留，改 `prompt` / `workspaceId` / `summon` / `modelProfileId` /
       `approvedMode` 时复位为 `false` 并在回执说明；描述加「需要读取网页时请用户到编辑页开启」；`receipt.ts` 注明
 - [ ] 2.4 `cli-format.ts`（`automation show`）注明
-- [ ] 2.5 界面（**确认后、按已确认的图实现**）：`automation-draft.ts` 草稿字段与两头转换、`automation-commands.ts`
+- [ ] 2.5 界面（**按已确认的图实现**）：`automation-draft.ts` 草稿字段与两头转换、`automation-commands.ts`
       回执解析、`AutomationSettings.tsx` 在「执行权限」块加 `SwitchRow`、`approvedModeLabelOf` 收两格供卡片与详情共用
 - [ ] 2.6 界面行为用例：缺省为关、拨开后保存载荷带 `networkRead: true`、回执刷新后仍为开、关时卡片无新增节点
       （结构断言，不断言文案与颜色）
 - [ ] 2.7 变异检验：`preapprovalOf` 恒给 `'none'` → 端到端应红；`automation_update` 不保留 → 应红；
       `documentOf` 漏写 → 往返应红；去掉工具层对 `networkRead` 键的拒绝 → 应红；改 `prompt` 时不复位 → 应红
 
-## 3. 验收（确认后）
+## 3. 验收
 
 - [ ] 3.1 `topos-plugin-acceptance` 宿主侧：一条 `networkRead: true` 的任务在标准模式下到点运行，声明只读的网络工具
       被放行且会话里有「任务预批准」审批记录；`networkRead: false` 的同一任务被 `no-channel` 拒；严格模式下被拒；

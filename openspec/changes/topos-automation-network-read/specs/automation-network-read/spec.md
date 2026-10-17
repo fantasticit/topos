@@ -1,7 +1,7 @@
 # 定时任务按任务放开只读网络取用
 
-> **状态：初稿，待用户确认**（v1，2026-10-16）。设计与理由见 `../../design.md`；UX 初稿见 `../../assets/`，
-> 设计源 `../../assets/network-read-v1.html`。以下需求在用户确认前不实现。
+> **状态：已经用户确认（2026-10-16）**（v1）。设计与理由见 `../../design.md`（裁决见 §6.3）；UX 初稿见 `../../assets/`，
+> 设计源 `../../assets/network-read-v1.html`。
 
 ![S-ANR-2 编辑页 · 开启（亮）](../../assets/ux-network-read-v1-editor-on-light.png)
 ![S-ANR-3 任务卡片 · 关 / 开对照（亮）](../../assets/ux-network-read-v1-cards-light.png)
