@@ -35,8 +35,12 @@
         "mcp.connector-connect",
         "mcp.connector-status",
         "mcp.connector-cancel",
-        "mcp.configure-managed"
+        "mcp.configure-managed",
+        "mcp.readiness"
       ],
+      "readiness": {
+        "status": "mcp.readiness"
+      },
       "surfaces": [
         {
           "id": "mcp",

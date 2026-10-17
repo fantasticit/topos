@@ -12,6 +12,7 @@ import {
 import { parseDerivedSessionDeclarations } from './derived-session-declaration.js';
 import { parseFileSourceDeclarations } from './file-source-declaration.js';
 import { parseMentionSourceDeclarations } from './mention-source-declaration.js';
+import { parseReadinessDeclaration } from './readiness-declaration.js';
 import { parseMetricDeclarations } from './metric-declaration.js';
 import { parsePeerOnlyControls } from './peer-only-control-declaration.js';
 import {
@@ -76,6 +77,7 @@ const CONTRIBUTION_KEYS = [
   'metrics',
   'fileSources',
   'mentionSources',
+  'readiness',
   'sessionInputs',
   'summonProviders',
   'backgroundServices',
@@ -181,17 +183,30 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
   const raw = objectOf(value, 'toposPlugin.declares');
   rejectUnknown(raw, CONTRIBUTION_KEYS, 'toposPlugin.declares');
   const declarations = sourceDeclarationsOf(raw);
-  if (raw.peerOnlyControls === undefined) {
+  const peerOnlyControls =
+    raw.peerOnlyControls === undefined
+      ? undefined
+      : parsePeerOnlyControls(
+          raw.peerOnlyControls,
+          declarations.controls,
+          declarations.fileSources,
+          declarations.mentionSources,
+        );
+  if (peerOnlyControls === undefined && raw.readiness === undefined) {
     return declarations;
   }
   return Object.freeze({
     ...declarations,
-    peerOnlyControls: parsePeerOnlyControls(
-      raw.peerOnlyControls,
-      declarations.controls,
-      declarations.fileSources,
-      declarations.mentionSources,
-    ),
+    ...(peerOnlyControls === undefined ? {} : { peerOnlyControls }),
+    ...(raw.readiness === undefined
+      ? {}
+      : {
+          readiness: parseReadinessDeclaration(
+            raw.readiness,
+            declarations.controls,
+            peerOnlyControls,
+          ),
+        }),
   });
 }
 

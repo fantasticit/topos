@@ -3,6 +3,7 @@ import type { PluginRegistrar, ToposPluginModule } from '@topos/plugin-node-api'
 import { mcpCliCommand } from './cli-command.js';
 import { MCP_CONNECTOR_SLOT } from './connector-slot.js';
 import { MCP_CONTROL_METHODS, mcpControl } from './control.js';
+import { MCP_READINESS_METHOD, mcpReadinessControl } from './readiness.js';
 import { MCP_RUN_CONTRIBUTION, mcpRunContribution } from './run.js';
 import { MCP_CONFIG_SURFACE, MCP_SETUP_SURFACE } from './browser.js';
 
@@ -20,6 +21,7 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const method of MCP_CONTROL_METHODS) {
       registrar.register('control', method, mcpControl);
     }
+    registrar.register('control', MCP_READINESS_METHOD, mcpReadinessControl);
     registrar.register(
       'surface',
       MCP_CONFIG_SURFACE.id,
