@@ -171,6 +171,40 @@ function createConverter(): TurndownService {
   return service;
 }
 
+/** 纯文本平级段落按小批交给 turndown，避免它反复扫描已经拼好的全部正文。 */
+function convertFlatParagraphs(root: TurndownService.Node): string | null {
+  const paragraphs: string[] = [];
+  for (let node = root.firstChild; node !== null; node = node.nextSibling) {
+    if (node.nodeType === 3 && node.nodeValue !== null && /^[\t\n\f\r ]*$/u.test(node.nodeValue)) {
+      continue;
+    }
+    const element = node as Element & { readonly outerHTML?: string };
+    const text = node.firstChild;
+    if (
+      node.nodeType !== 1 ||
+      node.nodeName !== 'P' ||
+      element.attributes.length !== 0 ||
+      text?.nodeType !== 3 ||
+      text.nextSibling !== null ||
+      !text.nodeValue ||
+      text.nodeValue.trim() !== text.nodeValue ||
+      typeof element.outerHTML !== 'string'
+    ) {
+      return null;
+    }
+    paragraphs.push(element.outerHTML);
+  }
+  if (paragraphs.length < 512) {
+    return null;
+  }
+  const converter = createConverter();
+  const chunks: string[] = [];
+  for (let at = 0; at < paragraphs.length; at += 256) {
+    chunks.push(converter.turndown(paragraphs.slice(at, at + 256).join('')).trim());
+  }
+  return chunks.join('\n\n');
+}
+
 /** 同步转换：两道深度检查都过了才交给 turndown。由 worker 调用。 */
 export function convertHtml(html: string): string {
   if (htmlDepth(html) > MAX_HTML_DEPTH) {
@@ -181,7 +215,11 @@ export function convertHtml(html: string): string {
   if (root === null || domDepth(root as unknown as NodeLike) > MAX_HTML_DEPTH) {
     return UNCONVERTIBLE_HTML;
   }
-  return createConverter()
-    .turndown(root as unknown as TurndownService.Node)
-    .trim();
+  const flat = convertFlatParagraphs(root as unknown as TurndownService.Node);
+  return (
+    flat ??
+    createConverter()
+      .turndown(root as unknown as TurndownService.Node)
+      .trim()
+  );
 }
