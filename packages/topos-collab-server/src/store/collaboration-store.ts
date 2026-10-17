@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 
 import { CollaborationError } from './errors.js';
 import { createInvitationStore } from './invitation-store.js';
-import { revokeMember } from './member-revocation.js';
+import { grantMember, revokeMember } from './member-access.js';
 import { createTableStore } from './table-store.js';
 import { createVersionStore } from './version-store.js';
 import { createPublicationStore } from './publication-store.js';
@@ -320,9 +320,7 @@ function createPageMethods(db: SqliteDatabase, context: StoreContext) {
       if (invitedRole !== 'editor' && invitedRole !== 'reader') {
         fail('INVALID_ROLE', '邀请权限无效。');
       }
-      db.prepare(
-        'INSERT INTO members(page_id, user_id, role) VALUES(?, ?, ?) ON CONFLICT(page_id, user_id) DO UPDATE SET role = excluded.role WHERE role <> ?',
-      ).run(pageId, inviteeId, invitedRole, 'owner');
+      grantMember(db, transaction, pageId, inviteeId, account(inviteeId).email, invitedRole);
     },
 
     revoke(ownerId: string, pageId: string, userId: string): void {

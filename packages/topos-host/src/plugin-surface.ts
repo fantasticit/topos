@@ -21,7 +21,7 @@ const SESSION_TTL_MS = 5 * 60 * 1_000;
 function cspOf(styleNonce?: string): string {
   return [
     "default-src 'none'",
-    "script-src 'self'",
+    styleNonce === undefined ? "script-src 'self'" : `script-src 'self' 'nonce-${styleNonce}'`,
     styleNonce === undefined ? "style-src 'self'" : `style-src 'self' 'nonce-${styleNonce}'`,
     "img-src 'self' data:",
     "font-src 'self'",

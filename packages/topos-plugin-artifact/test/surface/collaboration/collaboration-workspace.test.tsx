@@ -405,3 +405,49 @@ it('网络保存失败后保留草稿并允许直接重试', async () => {
   );
   expect(screen.queryByRole('alert')).toBeNull();
 });
+
+it('成员事件附带新版本时不抬高未保存草稿的提交基线', async () => {
+  const initial = {
+    id: 'page-1',
+    title: '方案',
+    version: 1,
+    role: 'editor',
+    files: { 'index.html': '<p>原文</p>' },
+  };
+  let push: ((message: { payload: unknown }) => void) | undefined;
+  let reads = 0;
+  const client = {
+    async callControl(method: string) {
+      if (method === 'collab.status') {
+        return { connected: true };
+      }
+      if (method === 'collab.pages') {
+        return [initial];
+      }
+      if (method === 'collab.page') {
+        reads += 1;
+        return reads === 1
+          ? initial
+          : { ...initial, version: 2, files: { 'index.html': '<p>他人修改</p>' } };
+      }
+      return [];
+    },
+    subscribe(_topic: string, listener: (message: { payload: unknown }) => void) {
+      push = listener;
+      return () => undefined;
+    },
+  };
+  render(<CollaborationWorkspace client={client} onBack={() => undefined} />);
+  fireEvent.click(await screen.findByRole('button', { name: '打开方案' }));
+  fireEvent.click(await screen.findByRole('button', { name: '编辑 HTML' }));
+  fireEvent.change(screen.getByRole('textbox', { name: '页面 HTML' }), {
+    target: { value: '<p>我的草稿</p>' },
+  });
+  push?.({ payload: { pageId: 'page-1', type: 'membership' } });
+  await screen.findByRole('alert');
+  expect(screen.getByRole('textbox', { name: '页面 HTML' })).toHaveProperty(
+    'value',
+    '<p>我的草稿</p>',
+  );
+  expect(screen.getByRole('button', { name: '保存修改' })).toHaveProperty('disabled', true);
+});

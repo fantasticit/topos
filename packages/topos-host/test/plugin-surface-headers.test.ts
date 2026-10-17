@@ -148,6 +148,12 @@ describe('插件界面资源的响应头', () => {
         ["'self'", `'nonce-${nonces[1] ?? ''}'`],
       ]);
       expect(policies.flat()).not.toContain("'unsafe-inline'");
+      expect(first.headers.get('content-security-policy')).toContain(
+        `script-src 'self' 'nonce-${nonces[0] ?? ''}'`,
+      );
+      expect(second.headers.get('content-security-policy')).toContain(
+        `script-src 'self' 'nonce-${nonces[1] ?? ''}'`,
+      );
       // 文档其余字节原样交付：nonce 只插在 <head> 起始处，不改插件写的任何一行。
       expect(firstBody.replace(/<meta property="csp-nonce" nonce="[^"]+">/u, '')).toBe(DOCUMENT);
     });

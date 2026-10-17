@@ -222,6 +222,17 @@ it('移除成员时同步取消该邮箱的待接受邀请', () => {
   expect(() => store.readPage(editor.id, page.id)).toThrow();
 });
 
+it('成员降权时旧邀请失效，不能自行恢复编辑权限', () => {
+  const { store, owner, editor } = setup();
+  const page = store.createPage(owner.id, '共享方案', { 'index.html': '<main></main>' });
+  store.invite(owner.id, page.id, editor.id, 'editor');
+  const invitation = store.inviteEmail(owner.id, page.id, editor.email, 'editor');
+  store.invite(owner.id, page.id, editor.id, 'reader');
+  expect(store.readPage(editor.id, page.id).role).toBe('reader');
+  expect(() => store.acceptInvitation(editor.id, invitation.id)).toThrow();
+  expect(store.readPage(editor.id, page.id).role).toBe('reader');
+});
+
 it('页面历史可逐版读取，旧版本不会被新提交覆盖', () => {
   const { store, owner } = setup();
   const page = store.createPage(owner.id, '方案', { 'index.html': '初稿' });

@@ -21,6 +21,7 @@ export function CollaborationWorkspace(props: {
 }) {
   const { client, initialArtifact, initialPageId, onCreated } = props;
   const creationStarted = useRef(false);
+  const epoch = useRef(0);
   const [connected, setConnected] = useState<boolean | null>(null);
   const [pages, setPages] = useState<readonly Page[]>([]);
   const [invitations, setInvitations] = useState<
@@ -32,18 +33,27 @@ export function CollaborationWorkspace(props: {
   const [publishedVersion, setPublishedVersion] = useState<number | null>(null);
   const [error, setError] = useState('');
   const refresh = useCallback(() => {
+    const requestedAt = epoch.current;
     void Promise.all([
       props.client.callControl('collab.pages'),
       props.client.callControl('collab.invitations'),
     ])
       .then(([list, pending]) => {
+        if (requestedAt !== epoch.current) {
+          return;
+        }
         setPages(list as Page[]);
         setInvitations(pending as typeof invitations);
       })
-      .catch((cause: unknown) => setError(messageOf(cause)));
+      .catch((cause: unknown) => {
+        if (requestedAt === epoch.current) {
+          setError(messageOf(cause));
+        }
+      });
   }, [props.client]);
   const open = useCallback(
     (pageId: string) => {
+      const requestedAt = ++epoch.current;
       void Promise.all([
         props.client.callControl('collab.page', { pageId }),
         props.client.callControl('collab.members', { pageId }),
@@ -51,12 +61,19 @@ export function CollaborationWorkspace(props: {
         props.client.callControl('collab.publications', { pageId }),
       ])
         .then(([next, people, discussion, publications]) => {
+          if (requestedAt !== epoch.current) {
+            return;
+          }
           setPage(next as Page);
           setMembers(people as Member[]);
           setComments(discussion as Comment[]);
           setPublishedVersion((publications as Array<{ version: number }>)[0]?.version ?? null);
         })
-        .catch((cause: unknown) => setError(messageOf(cause)));
+        .catch((cause: unknown) => {
+          if (requestedAt === epoch.current) {
+            setError(messageOf(cause));
+          }
+        });
     },
     [props.client],
   );
@@ -79,39 +96,67 @@ export function CollaborationWorkspace(props: {
       return;
     }
     creationStarted.current = true;
+    const requestedAt = epoch.current;
     void client
       .callControl('collab.create-from-artifact', initialArtifact)
       .then((created) => {
+        if (requestedAt !== epoch.current) {
+          return;
+        }
         const id = (created as { id: string }).id;
         onCreated?.();
         open(id);
       })
       .catch((cause: unknown) => {
+        if (requestedAt !== epoch.current) {
+          return;
+        }
         creationStarted.current = false;
         setError(messageOf(cause));
       });
   }, [connected, client, initialArtifact, onCreated, open]);
   const refreshComments = useCallback(() => {
     if (page !== null) {
-      void props.client
-        .callControl('collab.comments', { pageId: page.id })
-        .then((value) => setComments(value as Comment[]));
+      const requestedAt = epoch.current;
+      void props.client.callControl('collab.comments', { pageId: page.id }).then((value) => {
+        if (requestedAt === epoch.current) {
+          setComments(value as Comment[]);
+        }
+      });
     }
   }, [page, props.client]);
   const refreshMembers = useCallback(() => {
     if (page !== null) {
+      const requestedAt = epoch.current;
       void props.client
         .callControl('collab.members', { pageId: page.id })
-        .then((value) => setMembers(value as Member[]))
-        .catch((cause: unknown) => setError(messageOf(cause)));
+        .then((value) => {
+          if (requestedAt === epoch.current) {
+            setMembers(value as Member[]);
+          }
+        })
+        .catch((cause: unknown) => {
+          if (requestedAt === epoch.current) {
+            setError(messageOf(cause));
+          }
+        });
     }
   }, [page, props.client]);
   if (connected === null) {
     return <p>正在连接协作服务…</p>;
   }
   if (!connected) {
-    return <LoginPane client={props.client} onConnected={() => setConnected(true)} />;
+    return (
+      <LoginPane
+        client={props.client}
+        onConnected={() => {
+          epoch.current += 1;
+          setConnected(true);
+        }}
+      />
+    );
   }
+  const editorEpoch = epoch.current;
   return (
     <section className={styles.workspace}>
       {error === '' ? null : <p role="alert">{error}</p>}
@@ -120,9 +165,16 @@ export function CollaborationWorkspace(props: {
           <button onClick={props.onBack}>返回我的文件</button>
           <button
             onClick={() => {
+              epoch.current += 1;
+              setPages([]);
+              setInvitations([]);
+              setError('');
               void props.client
                 .callControl('collab.disconnect')
-                .then(() => setConnected(false))
+                .then(() => {
+                  setPage(null);
+                  setConnected(false);
+                })
                 .catch((cause: unknown) => setError(messageOf(cause)));
             }}
           >
@@ -148,11 +200,20 @@ export function CollaborationWorkspace(props: {
           comments={comments}
           members={members}
           publishedVersion={publishedVersion}
-          onPublished={setPublishedVersion}
-          onPage={setPage}
+          onPublished={(version) => {
+            if (editorEpoch === epoch.current) {
+              setPublishedVersion(version);
+            }
+          }}
+          onPage={(updated) => {
+            if (editorEpoch === epoch.current) {
+              setPage(updated);
+            }
+          }}
           onComments={refreshComments}
           onMembers={refreshMembers}
           onBack={() => {
+            epoch.current += 1;
             setPage(null);
             refresh();
           }}

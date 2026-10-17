@@ -15,8 +15,17 @@ function localFile(raw: string, files: Readonly<Record<string, string>>): string
 function pageParts(
   html: string,
   files: Readonly<Record<string, string>>,
+  cspNonce: string | undefined,
 ): { readonly head: string; readonly body: string } {
   const document = new DOMParser().parseFromString(html, 'text/html');
+  if (cspNonce !== undefined) {
+    for (const script of document.querySelectorAll('script')) {
+      script.setAttribute('data-topos-sandbox-nonce', '1');
+    }
+    for (const style of document.querySelectorAll('style, link[rel="stylesheet"]')) {
+      style.setAttribute('data-topos-sandbox-nonce', '1');
+    }
+  }
   for (const script of document.querySelectorAll('script[src]')) {
     const content = localFile(script.getAttribute('src') ?? '', files);
     if (content !== undefined) {
@@ -38,7 +47,11 @@ function pageParts(
       image.setAttribute('src', `data:image/svg+xml;charset=utf-8,${encodeURIComponent(content)}`);
     }
   }
-  return { head: document.head.innerHTML, body: document.body.innerHTML };
+  const stamp = (markup: string): string =>
+    cspNonce === undefined
+      ? markup
+      : markup.replaceAll(' data-topos-sandbox-nonce="1"', ` nonce="${cspNonce}"`);
+  return { head: stamp(document.head.innerHTML), body: stamp(document.body.innerHTML) };
 }
 
 /** 不透明 iframe 中的受限数据库代理。页面脚本只有这份消息 API，没有服务令牌。 */
@@ -47,8 +60,9 @@ export function sandboxPageOf(
   nonce: string,
   parentOrigin: string,
   files?: Readonly<Record<string, string>>,
+  cspNonce?: string,
 ): string {
-  const page = files === undefined ? { head: '', body: html } : pageParts(html, files);
+  const page = pageParts(html, files ?? {}, cspNonce);
   const session = JSON.stringify(nonce).replace(/</gu, '\\u003c');
   const origin = JSON.stringify(parentOrigin).replace(/</gu, '\\u003c');
   const sdk = `
@@ -99,5 +113,6 @@ export function sandboxPageOf(
   });
   Object.defineProperty(window, 'toposPage', { value: Object.freeze({ database }), configurable: false });
 })();`;
-  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"><script>${sdk}</script>${page.head}</head><body>${page.body}</body></html>`;
+  const scriptNonce = cspNonce === undefined ? '' : ` nonce="${cspNonce}"`;
+  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"><script${scriptNonce}>${sdk}</script>${page.head}</head><body>${page.body}</body></html>`;
 }

@@ -26,3 +26,17 @@ it('同页引用的脚本与样式解析到页面版本内的文件', () => {
   expect(source).not.toContain('href="style.css"');
   expect(source).not.toContain('src="app.js"');
 });
+
+it('宿主 CSP nonce 同时授予数据库代理与页面脚本，且保留父框架的导航限制', () => {
+  const source = sandboxPageOf(
+    '<style>main { display: block; }</style><main>页面</main><script>window.ready = true</script>',
+    'session-nonce',
+    'null',
+    {},
+    'parent-nonce',
+  );
+  expect(source).toContain('<script nonce="parent-nonce">');
+  expect(source).toContain('<style nonce="parent-nonce">');
+  expect(source).toContain('<script nonce="parent-nonce">window.ready = true</script>');
+  expect(source).toContain("frame-src 'none'");
+});

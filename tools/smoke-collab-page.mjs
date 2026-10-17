@@ -10,9 +10,17 @@ try {
   const page = await browser.newPage();
   page.on('console', (message) => process.stderr.write(`浏览器控制台：${message.text()}\n`));
   page.on('pageerror', (error) => process.stderr.write(`浏览器脚本错误：${error.message}\n`));
-  await page.setContent(
-    '<!doctype html><html><body><iframe sandbox="allow-scripts"></iframe></body></html>',
+  await page.route('http://127.0.0.1:9999/**', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      headers: {
+        'Content-Security-Policy':
+          "default-src 'none'; script-src 'self' 'nonce-smoke-parent-nonce'; style-src 'self' 'nonce-smoke-parent-nonce'; img-src 'self' data:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      },
+      body: '<!doctype html><html><head><meta property="csp-nonce" nonce="smoke-parent-nonce"></head><body><iframe sandbox="allow-scripts"></iframe></body></html>',
+    }),
   );
+  await page.goto('http://127.0.0.1:9999/');
   const html = sandboxPageOf(
     `
     <link rel="stylesheet" href="style.css">
@@ -20,7 +28,7 @@ try {
     <script src="app.js"></script>
   `,
     'smoke-nonce',
-    'null',
+    'http://127.0.0.1:9999',
     {
       'index.html': '<main>页面</main>',
       'style.css': 'body { --bundle-ready: yes; }',
@@ -35,6 +43,7 @@ try {
       document.body.dataset.loaded = 'yes';
       `,
     },
+    'smoke-parent-nonce',
   );
   await page.evaluate((source) => {
     const frame = globalThis.document.querySelector('iframe');
@@ -81,6 +90,29 @@ try {
       globalThis.getComputedStyle(body).getPropertyValue('--bundle-ready').trim(),
     );
   assert.equal(bundleStyle, 'yes');
+  let leaked = false;
+  page.on('request', (request) => {
+    if (request.url().includes('/leak?')) {
+      leaked = true;
+    }
+  });
+  const blockedNavigation = page.waitForEvent('console', {
+    predicate: (message) => message.text().includes("frame-src 'none'"),
+  });
+  await page.evaluate(
+    (source) => {
+      globalThis.document.querySelector('iframe').srcdoc = source;
+    },
+    sandboxPageOf(
+      '<script>location.href="http://127.0.0.1:9999/leak?secret=private"</script>',
+      'smoke-nonce',
+      'http://127.0.0.1:9999',
+      {},
+      'smoke-parent-nonce',
+    ),
+  );
+  await blockedNavigation;
+  assert.equal(leaked, false);
   process.stdout.write('HTML 沙箱 SDK 浏览器联调通过。\n');
 } finally {
   await browser.close();

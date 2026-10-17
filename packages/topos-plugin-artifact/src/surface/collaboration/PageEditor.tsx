@@ -28,6 +28,7 @@ export function PageEditor(props: {
   const { client, page, onPage, onComments, onMembers, onPublished } = props;
   const frame = useRef<HTMLIFrameElement>(null);
   const [nonce] = useState(() => crypto.randomUUID());
+  const cspNonce = document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce;
   const [draft, setDraft] = useState(page.files['index.html'] ?? '');
   const [mode, setMode] = useState<'preview' | 'source' | 'published'>('preview');
   const [publishedPage, setPublishedPage] = useState<Page | null>(null);
@@ -44,8 +45,9 @@ export function PageEditor(props: {
         nonce,
         window.location.origin,
         mode === 'published' ? publishedPage?.files : page.files,
+        cspNonce,
       ),
-    [draft, mode, nonce, page.files, publishedPage],
+    [draft, mode, nonce, cspNonce, page.files, publishedPage],
   );
   const [panel, setPanel] = useState<'share' | 'comments' | null>(null);
   const [status, setStatus] = useState('');
@@ -99,6 +101,9 @@ export function PageEditor(props: {
         .callControl('collab.page', { pageId: page.id })
         .then((value) => {
           const current = value as Page;
+          if (current.role !== pageRef.current.role) {
+            onPage({ ...pageRef.current, role: current.role });
+          }
           if (current.version <= latestVersionRef.current) {
             return;
           }
@@ -131,10 +136,7 @@ export function PageEditor(props: {
           onComments();
         } else if (payload.type === 'membership') {
           onMembers();
-          void client
-            .callControl('collab.page', { pageId: page.id })
-            .then((value) => onPage(value as Page))
-            .catch((cause: unknown) => setStatus(messageOf(cause)));
+          refreshRemote();
         } else if (payload.type === 'publication' && typeof payload.version === 'number') {
           onPublished(payload.version);
         } else if (payload.type === 'tables-updated' && Array.isArray(payload.tableIds)) {
