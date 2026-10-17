@@ -107,9 +107,7 @@
       ]
     },
     "declares": {
-      "internalTerms": [
-        "记忆块"
-      ],
+      "internalTerms": [],
       "tools": [
         {
           "id": "memory_write",
