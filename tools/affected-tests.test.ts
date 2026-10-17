@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
+import { configDependenciesOf } from './affected-config-references.mjs';
 import {
   lockfileWorkspaceFiles,
   affectedWorkspaceNames,
@@ -205,6 +206,32 @@ const workspaces: WorkspacePackage[] = [
     scripts: ['test'],
   },
 ];
+
+describe('配置引用的识别', () => {
+  test('import from、副作用 import、动态 import 与 require 都算引用', () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'topos-config-refs-')));
+    mkdirSync(path.join(root, 'packages/a'), { recursive: true });
+    mkdirSync(path.join(root, 'packages/b'), { recursive: true });
+    for (const name of ['one', 'two', 'three', 'four']) {
+      writeFileSync(path.join(root, `packages/b/vitest.${name}.config.ts`), '');
+    }
+    writeFileSync(
+      path.join(root, 'packages/a/vitest.config.ts'),
+      [
+        "import one from '../b/vitest.one.config.js';",
+        "import '../b/vitest.two.config';",
+        "const three = await import('../b/vitest.three.config.ts');",
+        "const four = require('../b/vitest.four.config');",
+      ].join('\n'),
+    );
+    expect(configDependenciesOf(root, 'packages/a')).toEqual([
+      'packages/b/vitest.four.config.ts',
+      'packages/b/vitest.one.config.ts',
+      'packages/b/vitest.three.config.ts',
+      'packages/b/vitest.two.config.ts',
+    ]);
+  });
+});
 
 describe('被其它包配置引用的配置文件', () => {
   const shared = workspaces.map((workspace) =>

@@ -3,7 +3,8 @@ import path from 'node:path';
 import ts from 'typescript';
 
 const CONFIG_FILE = /^(?:vitest|vite|tsconfig|eslint)[\w.-]*\.(?:[cm]?[jt]s|json)$/u;
-const MODULE_SPECIFIER = /(?:from\s+|import\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/gu;
+const MODULE_SPECIFIER =
+  /(?:\bfrom\s+|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/gu;
 
 function resolveExisting(target) {
   const candidates = [
