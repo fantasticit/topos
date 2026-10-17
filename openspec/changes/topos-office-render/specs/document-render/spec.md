@@ -46,15 +46,16 @@
 
 ### 场景：检测到满足最低版本门槛的 LibreOffice 开发版
 
-S-DR-02 v2.1 初稿（2026-10-17，待确认；设计源：`assets/document-render-v2.html` +
-`assets/render-soffice-dev-draft.mjs`）沿用已确认的 v2 配置页；状态行如实标明开发版与原样
-版本后缀，继续展示实际执行文件路径，且就绪自报不得把它当作未安装。
+S-DR-02 沿用 2026-10-16 已确认的 v2 可用态。开发版的原样版本号（如
+`26.8.0.0.alpha0`）进入现有「已找到 LibreOffice」状态行，实际执行文件路径照常显示；
+就绪自报不得把它判作未安装。下图是基于 v2 的动态数据示意，**不是新 UI 方案或已获确认的
+新初稿**；设计源为 `assets/document-render-v2.html` 与 `assets/render-soffice-dev-draft.mjs`。
 
-![S-DR-02 开发版（亮）](../../assets/ux-document-render-v2.1-dev-light.png)
-![S-DR-02 开发版（暗）](../../assets/ux-document-render-v2.1-dev-dark.png)
+![S-DR-02 开发版版本数据（亮）](../../assets/ux-document-render-v2.1-dev-light.png)
+![S-DR-02 开发版版本数据（暗）](../../assets/ux-document-render-v2.1-dev-dark.png)
 
-验收映射：亮/暗主题均显示同一状态文字；窄窗口允许文字换行且不截掉版本；键盘焦点、
-保存/清空、重新检测与返回路径沿用 S-DR-02 v2；版本探测中的加载态和失败态沿用原状态。
+验收映射：亮/暗主题读取相同状态数据；窄窗口沿用 v2 的换行规则；键盘焦点、
+保存/清空、重新检测、返回路径及加载/失败态均无新行为。
 
 ## 需求：配置二级页
 

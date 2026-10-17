@@ -21,10 +21,10 @@ for (const theme of ['light', 'dark']) {
       throw new Error('S-DR-02 初稿结构不完整');
     }
     const marker = globalThis.document.createElement('p');
-    marker.textContent = 'S-DR-02 · v2.1 · 开发版状态初稿（待确认；路径为示例）';
+    marker.textContent = 'S-DR-02 · v2 已确认结构 · 开发版版本数据示意（路径为示例）';
     marker.style.cssText = 'margin:0 0 18px;color:var(--muted);font-size:12px';
     body.prepend(marker);
-    version.textContent = '已找到 LibreOffice 26.8.0.0.alpha0（开发版）';
+    version.textContent = '已找到 LibreOffice 26.8.0.0.alpha0';
     executable.textContent = '/usr/local/bin/soffice';
   });
   await page.screenshot({
