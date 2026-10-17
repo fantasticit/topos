@@ -7,7 +7,7 @@ import ts from 'typescript';
  * 完，实测 `import('@/use-host.js')` 从 183ms 涨到约 1460ms。
  *
  * 那条边不是有人存心加的，是三个纯数据模块（`live-state` / `host-commands` /
- * `host-parse`）为了一个 `emptyBoard` 去 import 了画黑板的那个组件。一次拆文件、
+ * `host-parse`）为了一个 `emptyBoard` 去 import 了画面板的那个组件。一次拆文件、
  * 一次顺手的自动补全就能把它接回来，而接回来之后**没有任何地方会报错**：
  * 用例照样全绿，只是每次开机慢一秒多。
  *

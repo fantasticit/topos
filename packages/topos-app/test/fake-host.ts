@@ -31,7 +31,7 @@ const FAKE_FILE_SOURCE_PLUGIN = {
   capability: { title: '文件夹具', description: '合成文件来源。', icon: null },
   controls: Object.values(FAKE_FILE_METHODS),
   surfaces: [],
-  fileSources: [{ id: 'files', title: '我的文件', ...FAKE_FILE_METHODS }],
+  fileSources: [{ id: 'files', title: '文件页', ...FAKE_FILE_METHODS }],
 };
 
 /** 已解码的那一行目录（`useSessionFiles` 一类直接吃目录的用例用）。 */

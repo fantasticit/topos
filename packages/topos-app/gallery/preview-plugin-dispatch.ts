@@ -79,7 +79,7 @@ export const PREVIEW_PLUGIN_CATALOG = [
     surfaces: [
       {
         id: 'files-page',
-        title: '我的文件',
+        title: '文件页',
         icon: 'books',
         slot: 'route',
         layout: 'page',
@@ -88,9 +88,7 @@ export const PREVIEW_PLUGIN_CATALOG = [
         order: 100,
       },
     ],
-    fileSources: [
-      { id: 'files', title: '我的文件', ...PREVIEW_FILE_METHODS, surface: 'files-page' },
-    ],
+    fileSources: [{ id: 'files', title: '文件页', ...PREVIEW_FILE_METHODS, surface: 'files-page' }],
   },
   /*
    * 合成的通用 `@` 候选来源（design §23.22）：只在会话召唤了什么时答候选，与真实插件同一种调用。

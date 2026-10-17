@@ -62,7 +62,7 @@ describe('组合根装配 agent：工具面', () => {
     });
   });
 
-  it('内置工具表按 design 的顺序装齐，且不含任何子代理类入口', async () => {
+  it('内置工具表按 design 的顺序装齐，且不含任何派生运行类入口', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
 
     const suite = createToolSuite(fixture.run, {

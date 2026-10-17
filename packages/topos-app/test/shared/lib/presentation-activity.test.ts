@@ -43,7 +43,9 @@ describe('活动摘要解码', () => {
   });
 
   it('合法进度原样保留', () => {
-    expect(activityOf({ kindLabel: '子代理', progress: { done: 3, total: 7 } })?.progress).toEqual({
+    expect(
+      activityOf({ kindLabel: '派生运行', progress: { done: 3, total: 7 } })?.progress,
+    ).toEqual({
       done: 3,
       total: 7,
     });

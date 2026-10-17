@@ -99,12 +99,12 @@ export function useInlineFile(input: InlineFileInput) {
  * **从组件里搬到这里，是因为它有了第二个读者**：图片产物那一格取不到内容时说的是
  * 同一件事。两处各抄一遍的下场是其中一处哪天改了措辞，同一件事在屏幕上出现两种说法。
  *
- * 指路写的是「我的文件」——顶层导航上那一格就叫这个名字（`AppSidebar.tsx`）。
+ * 指路写的是文件页——顶层导航上那一格就叫这个名字（`AppSidebar.tsx`）。
  * 从前这里写的是「资料库」，而界面上没有任何一处叫这个名字。
  */
 export function failureTextOf(reason: string | undefined): string {
   if (reason !== undefined && reason.trim() !== '') {
     return reason;
   }
-  return '未取到该文件的内容快照：它可能已被清理，或当前无法读取。请在「我的文件」中确认这份文件是否仍然可用，然后重试。';
+  return '未取到该文件的内容快照：它可能已被清理，或当前无法读取。请在文件页中确认这份文件是否仍然可用，然后重试。';
 }

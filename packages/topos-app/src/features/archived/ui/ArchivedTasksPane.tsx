@@ -131,7 +131,7 @@ export function ArchivedTasksPane(props: {
   const remove = (row: ArchivedTaskRow) => {
     confirmOverlay({
       title: '永久删除该任务？',
-      content: `将删除这条任务的全部对话记录与运行日志。它产生的文件与产物保留在「我的文件」中。此操作无法撤销。`,
+      content: `将删除这条任务的全部对话记录与运行日志。它产生的文件与产物保留在文件页中。此操作无法撤销。`,
       okText: '永久删除',
       okButtonProps: { danger: true },
       // 焦点落在「取消」：删除后随手一个回车不该是"永久删除"。
@@ -169,7 +169,7 @@ export function ArchivedTasksPane(props: {
       title: '删除全部已归档任务？',
       content:
         `将永久删除${where}中的 ${page.tasks.length} 个已归档任务及其对话记录与运行日志。` +
-        `任务列表中的任务与「我的文件」不受影响。${searched}${scoped}此操作无法撤销。`,
+        `任务列表中的任务与文件页不受影响。${searched}${scoped}此操作无法撤销。`,
       okText: '全部删除',
       okButtonProps: { danger: true },
       focusable: { autoFocusButton: 'cancel' as const },

@@ -28,7 +28,7 @@ describe('内容安全策略里的框架来源', () => {
   });
 
   /**
-   * 既有那两处预览：HTML 预览用 `srcDoc`，我的文件里的 PDF 预览用 `data:` 地址。
+   * 既有那两处预览：HTML 预览用 `srcDoc`，文件页里的 PDF 预览用 `data:` 地址。
    *
    * **两半的把握程度不一样，如实分开说。** `data:` 那一半确定：`frame-src` 一旦出现就
    * 不再回落到 `default-src`，漏写即挡掉。`srcDoc` 那一半**没有在真 WebView 上验证过**

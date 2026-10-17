@@ -100,7 +100,7 @@ describe('召唤目录：两种来源的头像引用', () => {
     const table = avatarsByAgentOf(asSummonCatalog(REPLY));
 
     /*
-     * 转录里的子代理行、活动面板那几处手里只有一个专家名（`GuiRow.expert`），
+     * 转录里的派生运行行、活动面板那几处手里只有一个专家名（`GuiRow.expert`），
      * 这张表是它们唯一的落点。自建 Agent 派出去时用的是 `expert` 那一格，
      * 落成 `lead` 走到这里；对不上号的现象是那几行永远画兜底图标。
      */

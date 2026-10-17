@@ -29,7 +29,7 @@ const FILE_SOURCE_ROW = {
   fileSources: [
     {
       id: 'files',
-      title: '我的文件',
+      title: '文件页',
       list: 'files.list',
       read: 'files.read',
       reveal: 'files.reveal',
@@ -162,7 +162,7 @@ it('面板里选中一条任务并回车，应用真的切到那条任务上', a
   );
 });
 
-it('面板打开时把当前工作区的产物拉进来——「我的文件」那一格不能只有当前任务那几件', async () => {
+it('面板打开时把当前工作区的产物拉进来——文件页那一格不能只有当前任务那几件', async () => {
   const bridge = fakeBridge();
   render(
     <App bridge={bridge} initial={{ ...initialState(), workspaceId: 'w', sessions: SESSIONS }} />,

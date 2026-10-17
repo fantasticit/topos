@@ -581,7 +581,7 @@ function runLoop(
     modelName: config.modelName,
     tools: suite.tools,
     toolContext: suite.context,
-    // 拦截点走进程级注册面：条目注入、持久背景注入将来挂在这里，不动主循环一行。
+    // 拦截点走进程级注册面：各类上下文注入将来挂在这里，不动主循环一行。
     bus: run.session.workspace.process.registry.events,
     gate,
     signal: run.signal,

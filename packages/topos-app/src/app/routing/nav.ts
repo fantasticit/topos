@@ -17,7 +17,7 @@ export type PrimaryNavId = (typeof PRIMARY_NAV)[number];
 
 /**
  * 平台自有一级入口在 order 数轴上的位置。插件声明的 `order` 不得与之相等
- * （清单解析期由 `@topos/plugin-contract` 拒收，数值同源）。「插件」夹在「我的文件」(0) 与下一个一级入口 (100) 之间。
+ * （清单解析期由 `@topos/plugin-contract` 拒收，数值同源）。「插件」夹在「文件页」(0) 与下一个一级入口 (100) 之间。
  */
 export const PRIMARY_NAV_ORDER: Readonly<Record<PrimaryNavId, number>> = {
   catalog: PLATFORM_CATALOG_NAV_ORDER,

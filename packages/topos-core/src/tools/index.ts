@@ -96,9 +96,8 @@ export {
 export { BACKGROUND_TOOL_NAMES, createBackgroundTools } from './background-tools.js';
 
 /*
- * 成员组两套（共享面 / 管理面）、派生运行三件套、条目四件套**分别搬去了
- * 成员组、派生执行与条目各自的插件**，装配一律走 `toolExtensions`。
- * core 因此不再认识 各能力块自己的存储与账本类型。
+ * 各能力块自己的工具族**分别搬去了各自的插件**，装配一律走 `toolExtensions`。
+ * core 因此不再认识各能力块自己的存储与账本类型。
  */
 
 /*

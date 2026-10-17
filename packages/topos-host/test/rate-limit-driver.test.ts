@@ -30,7 +30,7 @@ describe('装配处挂限流器', () => {
 
     expect(config).toEqual({});
     // 装一个 `rateLimiter: undefined` 与不装，在 `...` 展开之后长得不一样：
-    // 前者会把父配置里那个真的闸**覆盖成 undefined**，而那正是子代理继承额度的那条链。
+    // 前者会把父配置里那个真的闸**覆盖成 undefined**，而那正是派生运行继承额度的那条链。
     expect('rateLimiter' in config).toBe(false);
   });
 

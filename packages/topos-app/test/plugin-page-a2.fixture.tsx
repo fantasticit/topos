@@ -35,7 +35,7 @@ const PIPELINE = '@fixture/plugin-pipeline';
 const CHECKLIST = '@fixture/plugin-checklist';
 const LONG_CATALOG = '@fixture/plugin-long-catalog';
 const LONG_MODELLED = '@fixture/plugin-long-modelled';
-const LONG_TITLE = '企业级跨部门协同审批与合规留痕自动化流程编排及归档检索一体化服务';
+const LONG_TITLE = '企业级跨部门协同审批与合规留痕流程编排及归档检索一体化服务';
 
 function catalogRow(
   id: string,
@@ -73,7 +73,7 @@ const catalog: PluginCatalogRow[] = [
     LONG_TITLE,
     '能力表不认识的目录插件，标题很长，用于验证换行与按钮不被挤出。',
   ),
-  catalogRow(CHANNELS, '消息通道', '把企业即时通讯中的对话接入固定任务会话。', 'disabled'),
+  catalogRow(CHANNELS, '示例插件戊', '把外部系统中的对话接入固定任务会话。', 'disabled'),
 ];
 
 function capability(

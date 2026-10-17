@@ -111,9 +111,7 @@ function TileBody(props: ImageTileProps & { view: ThumbnailView }) {
         name={props.name}
         bytes={props.bytes}
         lead="无法生成这张图的缩略图"
-        detail={
-          props.onOpenSidePreview === undefined ? '请在「我的文件」中打开原图查看。' : undefined
-        }
+        detail={props.onOpenSidePreview === undefined ? '请在文件页中打开原图查看。' : undefined}
         action={
           props.onOpenSidePreview === undefined ? undefined : (
             <Button

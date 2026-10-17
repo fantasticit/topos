@@ -198,7 +198,7 @@ describe('inspectRun：token 递归汇总子会话（design D4）', () => {
       sessionId: 's--fix-b',
       localId: 'b',
       records: childLog('cr2', 300, 40),
-      // 子代理自己又派了一个出去：递归，层数不限。
+      // 派生运行自己又派了一个出去：递归，层数不限。
       children: [{ sessionId: 's--fix-b--fix-c', localId: 'c', records: childLog('cr3', 50, 5) }],
     },
   ];
@@ -231,7 +231,7 @@ describe('inspectRun：token 递归汇总子会话（design D4）', () => {
       ['s--fix-a', 'attested'],
       ['s--fix-b', 'attested'],
     ]);
-    // 「自己烧的」与「含派出去的」在每一层都分开给：子代理 b 自己烧 300，孙子又烧了 50。
+    // 「自己烧的」与「含派出去的」在每一层都分开给：派生运行 b 自己烧 300，孙子又烧了 50。
     expect(detail?.children[1]?.ownTokens?.inputTokens).toBe(300);
     expect(detail?.children[1]?.totalTokens?.inputTokens).toBe(350);
     expect(detail?.children[1]?.children.map((child) => child.sessionId)).toEqual([
@@ -298,7 +298,7 @@ describe('inspectRun：token 递归汇总子会话（design D4）', () => {
 /*
  * 子会话缺记账（design D8）。
  *
- * 触发这一档的场景一个都不遥远：子代理跑到一半被掐、子会话日志读不出来、成员会话的
+ * 触发这一档的场景一个都不遥远：派生运行跑到一半被掐、子会话日志读不出来、成员会话的
  * `run.settled` 落盘失败。合计里那个孩子按零参与，于是「含派出去的」是个**下界**——
  * 不标出来的话，界面上就成了「我派了三个专家出去，他们一个 token 都没烧」。
  */

@@ -66,7 +66,7 @@ describe('降级交代这一块本身', () => {
     expect(notice?.getAttribute('data-file-truncated')).toBe('60894');
   });
 
-  it('两处各说各的下一步：转录指去「我的文件」，那一页自己说怎么把数量降下来', () => {
+  it('两处各说各的下一步：转录指去文件页，那一页自己说怎么把数量降下来', () => {
     const transcript = render(
       <FileTruncationNotice surface="transcript" shown={1} omitted={1} />,
     ).container.querySelector('[data-file-truncated-surface]');

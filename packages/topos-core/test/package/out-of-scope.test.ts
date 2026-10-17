@@ -14,13 +14,13 @@ import { DEFAULT_TOOL_NAMES } from '@/tools/index';
  * 有人加一个 `Task` 工具、或在循环里塞一次摘要，整套审批 / 边界 / 预算 / 可观测性
  * 的语义就被复制到了一个没人审过的执行面上。那必须是一次显式的设计决定。
  *
- * 注意区分**词汇**与**机器**：P1 的会话日志早就为压缩摘要、条目注入、持久背景注入
+ * 注意区分**词汇**与**机器**：P1 的会话日志早就为压缩摘要、各类上下文注入
  * 各留了一种事件类型（日志格式一旦发布就改不动，所以要提前留位）。留位是对的，
  * 但**没有任何地方生产它们**——本文件钉的正是这一点。
  *
  * **2026-08 收窄**：历史摘要已于 P4 落地（如今住在插件里，带锁、带边界配对规则、
  * 带失败收场），且它是一次显式的设计决定。因此本条不再把历史摘要算作越界词汇——
- * 收窄到剩下两种仍然没有生产者的注入事件。条目与持久背景注入落地时同样应当**收窄**
+ * 收窄到剩下两种仍然没有生产者的注入事件。条目与上下文注入落地时同样应当**收窄**
  * 这份清单，而不是删掉这条用例：它剩下的每一项都还在防着"顺手做掉一半"。
  */
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -41,7 +41,7 @@ async function listSourceFiles(dir: string): Promise<string[]> {
 }
 
 describe('本 change 未实现的五件事', () => {
-  it('默认工具表不含子代理类入口：多一个执行面就要多一整套语义', () => {
+  it('默认工具表不含派生运行类入口：多一个执行面就要多一整套语义', () => {
     // 不区分大小写、`sub` 与 `agent` 之间允许分隔符：逐字名单漏掉的拼法这里一样逮得住。
     const delegating = /^(?:task|(?:sub[-_ ]?)?agent|delegate|spawn)$/i;
 
@@ -49,11 +49,11 @@ describe('本 change 未实现的五件事', () => {
   });
 
   /**
-   * **公开面上的持久背景机器：一个都不许有。**
+   * **公开面上的插件机器：一个都不许有。**
    *
    * 这是本次外置的**验收判据**，proposal 写得很直白：「判据是 core 的公开导出面。
    * 拆完 core 的 `index.ts` 该变小；如果为了让扩展能用而变大，这次改造就是失败的」。
-   * 持久背景那十几个函数（`createMemoryStore` / `injectMemories` / `searchMemory` /
+   * 已外置那块能力的十几个函数（`createMemoryStore` / `injectMemories` / `searchMemory` /
    * `attachMemoryInjection` …）随实现一起离开了 core，这条用例把"离开了"钉住——
    * 谁想为了省事把其中任何一个转回来，都会撞上这里。
    *
@@ -103,7 +103,7 @@ describe('本 change 未实现的五件事', () => {
     'isPluginEventType',
   ];
 
-  it('包的公开面上：插件机器逐项报备过，持久背景机器一个都不剩', () => {
+  it('包的公开面上：插件机器逐项报备过，已外置的机器一个都不剩', () => {
     const functions = Object.entries(runtimeEntry)
       .filter(([, value]) => typeof value === 'function')
       .map(([name]) => name);
@@ -114,7 +114,7 @@ describe('本 change 未实现的五件事', () => {
     );
   });
 
-  it('起一个 agent 的入口仍然只有 `createAgent`——子代理走的是它，不是第二条装配路径', () => {
+  it('起一个 agent 的入口仍然只有 `createAgent`——派生运行走的是它，不是第二条装配路径', () => {
     // 逐字排除而不是放松正则：放松之后 `createAgentPool` 这种名字就能混进来。
     //  - `createAgentHomeLayout` 算的是 AGENT_HOME 的目录路径，与"起一个 agent"无关。
     // 派生会话的启动在能力包与组合根里，走的正是 `createAgent`——**没有第二条装配路径**，

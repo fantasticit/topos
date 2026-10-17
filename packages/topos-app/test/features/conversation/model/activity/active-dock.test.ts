@@ -4,7 +4,7 @@
  *
  * 钉住的几条：排序按首帧、原位替换；同 `correlation.key` 只留依赖方（互不依赖两行都留）；
  * 终态离开面板但计入总进度；停用插件的行移除且不计进度；每插件 12 行上限与超出数；
- * 过渡期的子代理 / 成员行与通用行同键时留过渡期那一行。
+ * 过渡期的专用行与通用行同键时留过渡期那一行。
  */
 import { unknownAgentEvent, type ServerFrame } from '@topos/core/protocol';
 import { pluginEventType } from '@topos/plugin-contract';

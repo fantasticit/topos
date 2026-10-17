@@ -47,7 +47,7 @@ function Sidebar() {
           新建任务
         </Button>
         <Button type="text" block icon={<Files size={16} />}>
-          我的文件
+          文件页
         </Button>
         <Button type="text" block icon={<Plug size={16} />}>
           插件

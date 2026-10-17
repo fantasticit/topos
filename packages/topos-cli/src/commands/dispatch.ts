@@ -55,7 +55,7 @@ export const USAGE = `topos ${CLI_VERSION}
                                 写进 <数据根>/cli/config.json（权限 0600）与
                                 ~/.topos/home.json（只记数据根在哪）。
                                 什么都没配时，裸 topos 会先走它。**需要终端。**
-  topos doctor                  自检：端点连通性、沙箱后端与强制完整性、技能发现
+  topos doctor                  自检：端点连通性、沙箱后端与强制完整性、各插件自检项
   topos expert list             列出本工作区看得见的专家（**三层叠加后的那一份**：
                                 包自带 + <home>/experts + <ws>/experts）
   topos expert show <名>        打印这份专家的配置正文

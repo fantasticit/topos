@@ -260,7 +260,7 @@ describe('desktop 下面两个子目录待遇相反', () => {
  * 可写根里，于是"改不动"靠的是别处的结构性排除；下一次有人把数据根整个放进可写集合，
  * 那种断言会无声地破掉，而这几条不会。
  */
-describe('自动化任务文档（含预批准档）继承 users/ 的保护', () => {
+describe('预批准档所在文档继承 users/ 的保护', () => {
   const HOME = path.join(path.sep, 'srv', 'topos-home');
   const USERS = path.join(HOME, 'users');
   /** 任意扩展都可能拥有的用户级运行文档。 */

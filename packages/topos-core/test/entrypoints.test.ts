@@ -68,7 +68,7 @@ const REQUIRED_RUNTIME_EXPORTS = [
   'TOOL_ERROR_CODES',
   'ToolConfigError',
   /*
-   * **交付面（产物与资料库）不在这份名单里**：它连同线上事件形状一起归插件 owner。
+   * **产物不在这份名单里**：它连同线上事件形状一起归插件 owner。
    */
   // preview（接缝与核心自带的唯一提供方；宿主的渲染器一律从外面接进来）
   'createPreviewSeam',

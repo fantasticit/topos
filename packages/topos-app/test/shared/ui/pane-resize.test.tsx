@@ -1,7 +1,7 @@
 /**
  * **那根分隔条自己的边角。**
  *
- * 「我的文件」与对话区共用这一份 hook，所以夹紧、键盘、缺省这几条钉在它自己这一层；
+ * 文件页与对话区共用这一份 hook，所以夹紧、键盘、缺省这几条钉在它自己这一层；
  * 两个调用点各自的用例只验"接上了没有"。
  */
 import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';

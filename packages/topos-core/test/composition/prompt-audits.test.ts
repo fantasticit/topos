@@ -212,7 +212,7 @@ describe('核心节机检', () => {
 
     const sections = await loadPromptSections(createNodePromptFileSystem(), BUILTIN_PROMPTS_DIR);
     /*
-     * **`context` 已经不在这份入参里**：上下文管理搬进了插件，
+     * **`context` 已经不在这份入参里**：上下文估算与压缩搬进了插件，
      * 它的标志由组合根经 `promptContext.flags` 递，`promptFlagsOf` 不再认识这个名字。
      * 本条断言的是核心那几节的 id 顺序，与那一节在不在无关。
      */
@@ -234,8 +234,8 @@ describe('核心节机检', () => {
       'safety',
       // 能力节**整体**排在安全约束节之后，这是 order 重排的净效果：插件区间
       // [50, 89] 的下界就是"插不到 40-safety 之前"，于是提示词注入那条防线
-      // 成为最后的规范性发言。core 自己只剩这一节——条目(50) / 审批(51) /
-      // 产物(62) / 管理面(64) / 子代理(66) / 团队(68) 跟着各自的实现搬进了插件包，
+      // 成为最后的规范性发言。core 自己只剩这一节——order 在 [50, 89] 的各能力节
+      // 跟着各自的实现搬进了插件包，
       // 它们与这一节的相对次序由各包自己的 `prompts.test.ts` 守（判据同样是
       // "排在 safety 之后"）。映射表见 `openspec/changes/topos-pluggable-core/tasks.md`。
       'language',

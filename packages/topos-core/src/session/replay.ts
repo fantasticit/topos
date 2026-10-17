@@ -117,7 +117,7 @@ function projectRecord(
         },
       ];
     default:
-      // 系统提示词、持久背景注入、条目、压缩摘要：都是模型可见的输入，
+      // 系统提示词、上下文注入、压缩摘要：都是模型可见的输入，
       // 重放时降级成一条带码的提示——**不丢弃**，丢弃会让历史缺一块而毫无痕迹。
       return [
         { type: 'notice', level: 'info', code: `topos.replay.${event.type}`, message: event.type },

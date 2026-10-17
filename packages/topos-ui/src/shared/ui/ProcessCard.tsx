@@ -56,7 +56,7 @@ export function ProcessCard<Row extends ProcessRowView>(props: {
           data-open-library=""
           onClick={props.onOpenLibrary}
         >
-          在我的文件打开
+          在文件页打开
         </Button>
       )}
     </ProcessShell>
@@ -108,8 +108,8 @@ function hasDetail(row: ProcessRowView): boolean {
     return true;
   }
   /*
-   * **「在我的文件打开」也住在折叠区里**，因此它一样算内容：带 `locator` 的行（完整产出
-   * 溢出到了我的文件）若正文恰好没有可展开的东西，整个折叠区连同那个入口一起不渲染——
+   * **「在文件页打开」也住在折叠区里**，因此它一样算内容：带 `locator` 的行（完整产出
+   * 溢出到了文件页）若正文恰好没有可展开的东西，整个折叠区连同那个入口一起不渲染——
    * 回读那份产出的唯一路径就此从屏幕上消失，且没有一处会报错。
    */
   if (row.locator !== undefined) {

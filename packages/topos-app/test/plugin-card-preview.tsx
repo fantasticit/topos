@@ -26,7 +26,7 @@ const reader = {
 };
 const capabilities: CapabilityRow[] = [
   row('fixture-files', '@fixture/plugin-files', {
-    pinned: '对话中的产物与“我的文件”依赖此项。',
+    pinned: '对话中的产物与“文件页”依赖此项。',
   }),
   row('fixture-index', '@fixture/plugin-index', {
     pinned: '桌面客户端的核心能力。',

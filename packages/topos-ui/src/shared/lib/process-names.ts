@@ -63,7 +63,7 @@ export const TASK_LIST_LABEL = '任务列表';
 
 /**
  * 受阻卡在什么上。**四档要配齐**：`awaiting-quota` 是 `BLOCK_REASON_KINDS` 里的正式
- * 一档（`plugin-work` 的 `tools.ts` 还在提示词里教模型怎么写它），漏掉的后果是屏幕上
+ * 一档（某个插件的工具描述还在提示词里教模型怎么写它），漏掉的后果是屏幕上
  * 出现字面量 `awaiting-quota`。
  *
  * **这张表从 `TaskListCard.tsx` 搬到这里**：

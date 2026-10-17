@@ -143,7 +143,7 @@ function parseContextWindow(raw: string | undefined): {
  *
  * 单独导出是为了让装配那一侧（`runtime.ts` 的 `pluginWiringOf`）与显示那一侧
  * （状态栏、`/context`）读的是**同一句解析**。各写一份的话，"什么算配了"这件事
- * 会有两个答案，而分岔之后的现象是：百分比显示得好好的，上下文管理却整块没装。
+ * 会有两个答案，而分岔之后的现象是：百分比显示得好好的，窗口相关的插件能力却整块没装。
  */
 export function contextWindowOf(env: EnvTable): number | undefined {
   return parseContextWindow(trimmed(env, ENV_KEYS.contextWindow)).value;
