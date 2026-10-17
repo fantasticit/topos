@@ -138,8 +138,12 @@ it('恢复挂起时静默仍并发中断任务并持久化终态', async () => {
       settled = true;
     });
 
+    // 中断是一条真实落盘链路（列任务、持锁变更、fsync 写回、结算工作项），空载约 0.3s，
+    // 重负载实测尾部逼近 0.9s；默认 1s 上界没给这条链路留余量，这里取 10s，仍在用例 30s 之内。
     await expect
-      .poll(async () => (await rig.runtime.manager.repository.get(task.id)).status)
+      .poll(async () => (await rig.runtime.manager.repository.get(task.id)).status, {
+        timeout: 10_000,
+      })
       .toBe('interrupted');
     expect(settled).toBe(false);
     releaseRecovery();
