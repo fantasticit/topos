@@ -29,7 +29,7 @@
 - 那么 不把它当作已达到 26.2 正式版要求，`render_document` 不进入工具表
 - 并且 「插件」页沿用 S-DR-01 既有卡片状态行，以准确的正式版要求说明原因及下一步
 
-以下是状态文案的亮暗初稿，**尚待用户确认，确认前不进入实现**；设计源为
+以下是用户于 2026-10-17 已确认的状态文案亮暗初稿；设计源为
 `assets/document-render-v2.html` 与 `assets/render-soffice-prerelease-draft.mjs`。
 
 ![S-DR-01 预发布版提示（亮）](../../assets/ux-document-render-v2.1-prerelease-light.png)
