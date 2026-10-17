@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <title>资料库 UX 初稿</title>
+    <script>
+      document.documentElement.dataset.scheme = new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light';
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 24px; font: 14px/1.5 -apple-system, BlinkMacSystemFont, sans-serif; color: hsl(var(--foreground)); background: hsl(var(--background)); }
+      h1 { margin: 0 0 16px; font-size: 24px; }
+      h2 { margin: 0 0 12px; font-size: 17px; }
+      p { margin: 0 0 12px; color: hsl(var(--subtle)); }
+      .frames { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .frame { min-height: 570px; padding: 18px; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 12px; }
+      .meta { font-size: 12px; margin-bottom: 12px; }
+      .tabs { display: flex; gap: 18px; border-bottom: 1px solid hsl(var(--border)); padding-bottom: 10px; margin-bottom: 16px; }
+      .active { font-weight: 650; border-bottom: 2px solid hsl(var(--foreground)); padding-bottom: 8px; margin-bottom: -12px; }
+      .toolbar { display: flex; gap: 8px; margin: 14px 0; }
+      .btn, .input { border: 1px solid hsl(var(--border)); border-radius: 6px; padding: 6px 10px; background: hsl(var(--card)); color: hsl(var(--foreground)); }
+      .primary { background: hsl(var(--accent)); color: hsl(var(--card)); border-color: hsl(var(--accent)); }
+      .input { flex: 1; color: hsl(var(--subtle)); }
+      .crumb { font-weight: 600; margin: 16px 0; }
+      .table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      .table th, .table td { padding: 9px 4px; border-bottom: 1px solid hsl(var(--border)); text-align: left; white-space: nowrap; }
+      .table th { font-weight: 500; color: hsl(var(--subtle)); }
+      .selected { background: hsl(var(--muted)); }
+      .drawer { margin-top: 14px; border: 1px solid hsl(var(--border)); border-radius: 8px; padding: 12px; }
+      .notice { margin-top: 14px; padding: 10px; border: 1px solid hsl(var(--border)); border-radius: 6px; }
+      .secondary { color: hsl(var(--subtle)); }
+      .foot { font-size: 12px; margin-top: 18px; }
+    </style>
+  </head>
+  <body>
+    <h1>资料库 · 云端资料</h1>
+    <p>UX-01 · v1 · 2026-10-17 · 初稿。三帧展示从文件列表打开版本记录，再选择恢复版本；同一结构适配亮暗主题。</p>
+    <div class="frames">
+      <section class="frame">
+        <div class="meta">A · 点击前 · 入口：我的文件</div>
+        <h2>我的文件</h2>
+        <div class="tabs"><span>本地文件</span><span class="active">云端资料</span><span>协作页面</span></div>
+        <div class="crumb">全部文件 / 产品资料</div>
+        <div class="toolbar"><span class="btn primary">上传文件</span><span class="btn">新建文件夹</span></div>
+        <div class="toolbar"><span class="input">搜索当前账号的资料</span><span class="btn">类型</span><span class="btn">排序</span></div>
+        <table class="table"><tr><th>名称</th><th>类型</th><th>修改时间</th><th>大小</th></tr><tr><td>项目简报.pdf</td><td>PDF</td><td>今天</td><td>2.4 MB</td></tr><tr><td>需求记录.md</td><td>文档</td><td>昨天</td><td>18 KB</td></tr><tr><td>设计素材</td><td>文件夹</td><td>10 月 15 日</td><td>—</td></tr></table>
+        <p class="foot">点击行打开预览；行操作提供收藏、重命名、移动、版本记录、下载、删除。文件夹进入下一级。</p>
+      </section>
+      <section class="frame">
+        <div class="meta">B · 过渡中 · 点击“版本记录”</div>
+        <h2>我的文件</h2>
+        <div class="tabs"><span>本地文件</span><span class="active">云端资料</span><span>协作页面</span></div>
+        <div class="crumb">全部文件 / 产品资料</div>
+        <table class="table"><tr><th>名称</th><th>类型</th><th>修改时间</th></tr><tr class="selected"><td>项目简报.pdf</td><td>PDF</td><td>今天</td></tr><tr><td>需求记录.md</td><td>文档</td><td>昨天</td></tr></table>
+        <div class="drawer"><strong>项目简报.pdf · 版本记录</strong><p>从所选文件行下沿展开；文件行保持原位。</p><div class="secondary">正在读取版本…</div></div>
+        <p class="foot">展开 200 ms，cubic-bezier(.2,0,0,1)；内容延迟 50 ms 淡入。收起 160 ms，cubic-bezier(.4,0,1,1)。</p>
+      </section>
+      <section class="frame">
+        <div class="meta">C · 详情展开 · 选择恢复</div>
+        <h2>我的文件</h2>
+        <div class="tabs"><span>本地文件</span><span class="active">云端资料</span><span>协作页面</span></div>
+        <div class="crumb">全部文件 / 产品资料</div>
+        <table class="table"><tr><th>名称</th><th>类型</th><th>修改时间</th></tr><tr class="selected"><td>项目简报.pdf</td><td>PDF</td><td>今天</td></tr><tr><td>需求记录.md</td><td>文档</td><td>昨天</td></tr></table>
+        <div class="drawer"><strong>项目简报.pdf · 版本记录</strong><p>当前版本 v3 · 今天 10:42</p><div>v2 · 昨天 16:05　<span class="btn">下载</span> <span class="btn">恢复为新版本</span></div><p style="margin-top: 12px">v1 · 10 月 15 日 09:30</p><div class="notice">恢复会新增版本，现有历史仍可查看。确认后返回文件列表。</div></div>
+        <p class="foot">空态：说明账号中暂无文件并提供上传入口。错误态：说明读取失败并可重试。只读权限隐藏修改操作。减少动态效果：无补间，以描边和展开箭头状态指示归属。</p>
+      </section>
+    </div>
+  </body>
+</html>
