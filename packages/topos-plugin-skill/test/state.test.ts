@@ -89,3 +89,9 @@ describe('技能停用集', () => {
     await expect(setSkillEnabled(docs, '../u', 'a', false)).rejects.toThrow();
   });
 });
+
+describe('技能停用集的落点', () => {
+  it('键等于改动前的字面量，用户已有的停用记录不搬家', () => {
+    expect(skillStateKey('u1')).toBe('users/u1/skills/state.json');
+  });
+});

@@ -6,6 +6,7 @@ import type {
 } from '@topos/plugin-node-api';
 import {
   createPluginExtensionSlotAccess,
+  createPluginPeerAccess,
   type OwnedPluginContribution,
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
@@ -15,6 +16,7 @@ import { createPluginAgentAccess } from './plugin-agent-access.js';
 import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
 import { createPluginSessionAccess } from './plugin-session-access.js';
 import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
+import { invokePeerControl } from './plugin-call-rpc.js';
 import { createHostPluginProcessScope } from './host-process-policy-wire.js';
 import type { PluginProcessScope } from './plugin-process-scope.js';
 
@@ -80,6 +82,7 @@ function contributionOf(value: unknown): PluginBackgroundServiceContribution | u
 
 function backgroundContext(
   host: ToposHost,
+  plugin: PluginIdentity,
   processScope?: PluginProcessScope,
 ): PluginBackgroundServiceContext {
   return Object.freeze({
@@ -97,6 +100,16 @@ function backgroundContext(
     extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),
     agent: createPluginAgentAccess(host),
     clientAppearance: createPluginClientAppearanceAccess(host),
+    ...(host.pluginContributions === undefined
+      ? {}
+      : {
+          peers: createPluginPeerAccess({
+            registry: host.pluginContributions,
+            caller: plugin,
+            invoke: (target, method, params, signal) =>
+              invokePeerControl(host, target, method, params, signal),
+          }),
+        }),
     ...(processScope === undefined ? {} : { processes: processScope.access }),
   });
 }
@@ -310,7 +323,7 @@ class BackgroundServiceController implements PluginBackgroundServices {
     const scope = createHostPluginProcessScope(this.host, slot.plugin);
     let started: Promise<PluginBackgroundServiceHandle>;
     try {
-      const result = slot.contribution.start(backgroundContext(this.host, scope));
+      const result = slot.contribution.start(backgroundContext(this.host, slot.plugin, scope));
       if (!isPromiseLike(result)) {
         // 同步贡献当场安装，入口返回时已可被占用。
         this.#install(slot, result, scope);

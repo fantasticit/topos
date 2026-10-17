@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { automationTaskDirSegments } from '../types.js';
+import { automationTaskDirSegments } from './user-data.js';
 
 export type SchedulerProgressLifecycle = 'running' | 'closed';
 

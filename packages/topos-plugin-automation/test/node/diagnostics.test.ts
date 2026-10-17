@@ -11,7 +11,6 @@ import type {
 } from '@topos/plugin-node-api';
 import {
   idempotencyKeyOf,
-  automationTaskKey,
   type AutomationRunRecord,
   type AutomationTask,
 } from '@topos/plugin-automation';
@@ -29,6 +28,7 @@ import { collectDiagnosticsTargets } from '@/node/diagnostics/targets.js';
 import type { DiagnosticsContext } from '@/node/diagnostics/context.js';
 import { automationSessionIdOf } from '@/node/dispatch.js';
 import { automationStoreFor, provideAutomationScheduler } from '@/node/host-state.js';
+import { automationTaskKey } from '@/node/user-data.js';
 
 const USER = 'local';
 const T0 = Date.UTC(2026, 5, 1, 1, 0, 0);

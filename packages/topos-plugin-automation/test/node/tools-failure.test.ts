@@ -28,13 +28,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   AUTOMATION_ERROR_CODES,
   AutomationError,
-  automationRunsDirSegments,
-  automationTaskDirSegments,
   type AutomationErrorCode,
   type AutomationRunRecord,
 } from '@/index.js';
 import { createAutomationStore, type AutomationStore } from '@/node/store.js';
 import { createAutomationTools } from '@/node/tools/index.js';
+import { automationRunsDirSegments, automationTaskDirSegments } from '@/node/user-data.js';
 
 const USER = 'local';
 const T0 = Date.UTC(2026, 8, 1, 0, 0, 0);

@@ -119,7 +119,7 @@ describe('dataDir 名字 fail-closed', () => {
 
 describe('用户层 DocStore 键与 dataDir 同址', () => {
   it('userDataDocKey 是 dataDir 相对 AGENT_HOME 的同一处', () => {
-    for (const name of ['skills', 'connectors', 'automation', 'integrations']) {
+    for (const name of ['alpha', 'beta', 'gamma-3']) {
       expect(path.join(root, userDataDocKey('u1', name, 'state.json'))).toBe(
         path.join(user.dataDir(name), 'state.json'),
       );
@@ -129,7 +129,7 @@ describe('用户层 DocStore 键与 dataDir 同址', () => {
   it('userDataDocKey 与 dataDir 共用同一道名字校验', () => {
     expect(() => userDataDocKey('u1', 'security')).toThrow();
     expect(() => userDataDocKey('u1', '../x')).toThrow();
-    expect(() => userDataDocKey('../u', 'skills')).toThrow();
+    expect(() => userDataDocKey('../u', 'alpha')).toThrow();
   });
 
   it('userDocKey 落在 users/<uid> 下，拒绝越界标识', () => {

@@ -20,13 +20,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   MAX_MISSED_WINDOWS,
-  automationRunsDirSegments,
   deriveMissedRuns,
   idempotencyKeyOf,
   type AutomationRunRecord,
   type AutomationTask,
 } from '@/index.js';
 import { createAutomationStore } from '@/node/store.js';
+import { automationRunsDirSegments } from '@/node/user-data.js';
 
 const USER = 'local';
 const HOST_TZ = 'UTC';

@@ -25,8 +25,6 @@ import {
 import {
   AUTOMATION_ERROR_CODES,
   AutomationError,
-  automationRunsDirSegments,
-  automationTaskDirSegments,
   isAutomationError,
   type AutomationErrorCode,
   type AutomationRunRecord,
@@ -40,6 +38,7 @@ import {
 } from '@topos/plugin-automation/node';
 
 import { ControlError } from '@topos/core/plugin-control';
+import { automationRunsDirSegments, automationTaskDirSegments } from '@/node/user-data.js';
 
 const USER = 'local';
 /** 组合根注入的缺省时区。用例里**钉死**，免得同一份用例在两台机器上是两个含义。 */

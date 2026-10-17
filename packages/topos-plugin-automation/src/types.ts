@@ -75,21 +75,11 @@
  * 嵌套那条永远轮不到——加进去的是一条不会执行的死规则，外加一句永远不会被读到的理由。
  * 要让这条继承不被无声改掉，靠的是本目录用例里那条"落点在 `users/<uid>/` 之下"的断言。
  */
-import type { DocKey } from '@topos/core';
 import type { SummonRef } from '@topos/core/protocol';
 
 import type { EffectiveRange, ScheduleTrigger, ScheduledTask } from './schedule.js';
 
 export type { SummonRef } from '@topos/core/protocol';
-
-/**
- * 用户目录那一段。**与 `createAgentHomeLayout` 里的 `usersDir` 是同一个字面量**
- * （core 没有把它导出成常量）；用例断言两者指向同一棵子树，漂了会红。
- */
-const USERS_DIRNAME = 'users';
-const AUTOMATION_DIRNAME = 'automation';
-const TASKS_DIRNAME = 'tasks';
-const RUNS_DIRNAME = 'runs';
 
 /** 任务文档的后缀。目录里其余文件（笔记、编辑器备份）**不是坏记录，是不是任务**。 */
 export const AUTOMATION_TASK_SUFFIX = '.json';
@@ -116,26 +106,6 @@ export function isSafeAutomationId(value: unknown): value is string {
  * [0, 99]，且**没有任何一处报错**；能力块 id 抄错，界面上那一格拨的是另一块能力。
  */
 export const AUTOMATION_PLUGIN_ID = 'automation';
-
-/** 任务文档目录相对数据根的各段。组合根用它拼绝对路径。 */
-export function automationTaskDirSegments(userId: string): readonly string[] {
-  return [USERS_DIRNAME, userId, AUTOMATION_DIRNAME, TASKS_DIRNAME];
-}
-
-/** 运行记录（`EventStore` 的根）相对数据根的各段。 */
-export function automationRunsDirSegments(userId: string): readonly string[] {
-  return [USERS_DIRNAME, userId, AUTOMATION_DIRNAME, RUNS_DIRNAME];
-}
-
-/** 任务文档的命名空间前缀（`DocStore.list` 的入参）。 */
-export function automationTasksPrefix(userId: string): DocKey {
-  return automationTaskDirSegments(userId).join('/');
-}
-
-/** 一条任务的文档键。 */
-export function automationTaskKey(userId: string, taskId: string): DocKey {
-  return `${automationTasksPrefix(userId)}/${taskId}${AUTOMATION_TASK_SUFFIX}`;
-}
 
 /**
  * 触发形态。**与调度层是同一个类型**，不是"落盘用的那一份"。

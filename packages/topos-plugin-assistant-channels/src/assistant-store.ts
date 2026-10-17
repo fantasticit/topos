@@ -1,5 +1,6 @@
 /** 助理档案及其向消息通道连接的路由投影，完整所有权属于本插件。 */
 import { randomUUID } from 'node:crypto';
+import { userDataDocKey } from '@topos/plugin-node-api';
 import type {
   Connection,
   ConnectorDocumentStore,
@@ -26,7 +27,7 @@ const queues = new WeakMap<ConnectorDocumentStore, Promise<unknown>>();
 export const legacyAssistantId = (connectionId: string): string => `channel-${connectionId}`;
 
 export function assistantStore(docs: ConnectorDocumentStore, userId: string) {
-  const key = `users/${userId}/assistants/state.json`;
+  const key = userDataDocKey(userId, 'assistants', 'state.json');
   const read = async (): Promise<AssistantDocument> => {
     const raw = await docs.read(key);
     if (raw === null) {

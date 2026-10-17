@@ -18,14 +18,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_AUTOMATION_GRACE_SECONDS,
-  automationRunsDirSegments,
-  automationTaskDirSegments,
   evaluateSchedule,
   isAutomationError,
   type AutomationRunRecord,
   type AutomationTask,
 } from '@/index.js';
 import { createAutomationStore, type AutomationStore } from '@/node/store.js';
+import { automationRunsDirSegments, automationTaskDirSegments } from '@/node/user-data.js';
 
 const USER = 'local';
 /** 注入的墙钟起点。**不许 `new Date()`**：时刻是入参，不是环境。 */

@@ -5,13 +5,10 @@ import path from 'node:path';
 import { createProcessContext, type ProcessContext } from '@topos/core';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import {
-  automationRunsDirSegments,
-  type AutomationRunRecord,
-  type AutomationTask,
-} from '@/index.js';
+import { type AutomationRunRecord, type AutomationTask } from '@/index.js';
 import { createManualRun, manualRefOfKey } from '@/node/manual-run.js';
 import { createAutomationStore } from '@/node/store.js';
+import { automationRunsDirSegments } from '@/node/user-data.js';
 
 const opened: Array<{ ctx: ProcessContext; dir: string }> = [];
 afterEach(async () => {

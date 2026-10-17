@@ -25,7 +25,6 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { automationTaskKey } from '@topos/plugin-automation';
 import { AUTOMATION_TOOL_NAMES, automationSchedulerStatusOf } from '@topos/plugin-automation/node';
 
 import { runCli } from '@cli/cli.js';
@@ -40,6 +39,7 @@ import {
   createOfficialPluginRuntimeFixture,
   type OfficialPluginRuntimeFixture,
 } from '../fixtures/cli-official-plugin-runtime.js';
+import { automationTaskKey } from '@topos/plugin-automation/node';
 
 const FIXED_TS = 1_700_000_000_000;
 const SILENT = { out: () => undefined, err: () => undefined };
