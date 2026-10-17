@@ -8,6 +8,8 @@ import type { PluginControlContext } from '@topos/plugin-node-api';
 import { createPresetSkills, createUserSkills } from './assets.js';
 import { readSkillAvatar, skillDisplayOf, skillDisplaySource } from './display.js';
 import { dormantExpertSkills } from './expert-packages.js';
+import { assertInsideManagedRoot } from './managed-path.js';
+import { skillSurvivesRemoval } from './residual.js';
 import { workspaceSkillSource } from './runtime.js';
 import { createNodeSkillSource, USER_SKILLS_DIRNAME } from './source.js';
 import { forgetDisabledSkill, readSkillState, setSkillEnabled } from './state.js';
@@ -99,18 +101,10 @@ async function removeSkill(
       `无法删除技能 ${name}。它不是用户或当前工作区安装的技能，可能属于随应用提供的内置资产。请只删除自行安装或创建的技能。`,
     );
   }
-  const relative = path.relative(path.resolve(layer.root), path.resolve(directory));
-  if (
-    relative === '' ||
-    relative === '..' ||
-    relative.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relative)
-  ) {
-    throw new ControlError('CONTRACT', '拒绝删除不在受管目录中的内容。');
-  }
+  assertInsideManagedRoot(layer.root, directory);
   await rm(path.resolve(directory), { recursive: true });
   const remaining = await remainingLayer(context, name);
-  if (remaining === null) {
+  if (!(await skillSurvivesRemoval(context.home, workspace, name))) {
     await forgetDisabledSkill(workspace.process.docs, workspace.userId, name);
   }
   return { name, origin: layer.origin, removed: true as const, remaining };

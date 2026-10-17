@@ -1,4 +1,4 @@
-import { chmod, mkdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -69,6 +69,25 @@ describe('技能命令贡献', () => {
     expect(sink.out).toContain('review');
     expect(await skillCliCommand.execute(context(['remove', 'review'], sink.io))).toBe(0);
     expect(await skillCliCommand.execute(context(['remove', 'review'], sink.io))).toBe(2);
+  });
+
+  it('移除与控制面同一判据：别的工作区有同名工作区层技能时保留停用记录，否则清掉', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const sink = capture();
+    const dir = await source('review');
+    await skillCliCommand.execute(context(['add', dir], sink.io));
+    await skillCliCommand.execute(context(['disable', 'review'], sink.io));
+    const other = path.join(path.dirname(fixture.workspace.scope.dir), 'w2', 'skills', 'review');
+    await mkdir(other, { recursive: true });
+    await writeFile(path.join(other, 'SKILL.md'), '---\nname: review\n---\n\n正文', 'utf8');
+
+    await skillCliCommand.execute(context(['remove', 'review'], sink.io));
+    expect((await readSkillState(fixture.runtime.docs, 'u1')).disabled.has('review')).toBe(true);
+
+    await skillCliCommand.execute(context(['add', dir], sink.io));
+    await rm(path.dirname(other), { recursive: true });
+    await skillCliCommand.execute(context(['remove', 'review'], sink.io));
+    expect((await readSkillState(fixture.runtime.docs, 'u1')).disabled.has('review')).toBe(false);
   });
 
   it('安装落在用户级目录，切换工作区仍然可见', async () => {

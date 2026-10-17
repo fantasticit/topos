@@ -10,6 +10,7 @@ import {
 
 import { SkillAlreadyInstalledError, installSkills } from './install.js';
 import type { SkillSource } from './ports.js';
+import { skillSurvivesRemoval } from './residual.js';
 import { workspaceSkillSource } from './runtime.js';
 import { USER_SKILLS_DIRNAME } from './source.js';
 import { forgetDisabledSkill, readSkillState, setSkillEnabled } from './state.js';
@@ -159,7 +160,7 @@ async function removeCommand(context: PluginCliCommandContext, name: string): Pr
       return EXIT_CODES.USAGE;
     }
     await rm(destination, { recursive: true, force: true });
-    if (![...(await target.skills.list())].includes(name)) {
+    if (!(await skillSurvivesRemoval(context.runtime.home, target.workspace, name))) {
       await forgetDisabledSkill(context.runtime.docs, context.userId, name);
     }
     context.io.out(`已移除：${name}`);

@@ -44,6 +44,11 @@ async function setup() {
   };
 }
 
+async function plantAt(root: string, name: string) {
+  await mkdir(path.join(root, name), { recursive: true });
+  await writeFile(path.join(root, name, 'SKILL.md'), `---\nname: ${name}\n---\n正文`);
+}
+
 type Row = { name: string; enabled?: boolean };
 
 describe('技能启用状态的控制方法', () => {
@@ -133,6 +138,18 @@ describe('技能启用状态的控制方法', () => {
 
     expect(result).toMatchObject({ origin: 'user', remaining: 'builtin' });
     expect((await readSkillState(env.runtime.docs, 'u1')).disabled.has('humanizer')).toBe(true);
+  });
+
+  it('别的工作区存在同名工作区层技能：删除用户级版本不清停用记录', async () => {
+    const env = await setup();
+    await env.plantUser('dup');
+    await plantAt(path.join(path.dirname(env.workspace.scope.dir), 'w2', 'skills'), 'dup');
+    await setSkillEnabled(env.runtime.docs, 'u1', 'dup', false);
+
+    const result = await env.call('skill.remove', { name: 'dup' });
+
+    expect(result).toMatchObject({ remaining: null });
+    expect((await readSkillState(env.runtime.docs, 'u1')).disabled.has('dup')).toBe(true);
   });
 
   it('删除工作区版本后用户级同名版本重新生效：remaining 为 user', async () => {
