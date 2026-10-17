@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { parseNoProxyCidr } from '@/no-proxy-cidr';
+import { noProxyCidrMatches, parseNoProxyCidr } from '@/no-proxy-cidr';
 import { proxyFor, type ProxySettings } from '@/route';
 
 const PROXY = 'http://127.0.0.1:7890';
@@ -42,8 +42,9 @@ describe('例外表的 CIDR 条目', () => {
     expect(viaProxy('http://[::ffff:10.0.0.1]/', ['10.0.0.0/8'])).toBeUndefined();
   });
 
-  it('域名主机不参与 CIDR 匹配（不为此解析域名）', () => {
+  it('域名主机不参与 CIDR 匹配（不为此解析域名）；主机串只认规范写法', () => {
     expect(viaProxy('http://docs.test/', ['10.0.0.0/8'])).toBe(PROXY);
+    expect(noProxyCidrMatches('10.0.0.0/8', '10.1.2')).toBe(false);
   });
 
   it('写坏的条目不是 CIDR：段越界、前缀越界、非数字', () => {

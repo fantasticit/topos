@@ -22,5 +22,6 @@ export {
 } from './types.js';
 export { WEB_FETCH_EVENT, WEB_SEARCH_EVENT, WEB_SEARCH_REQUEST_EVENT } from './events.js';
 export { WEB_SEARCH_MODEL_SLOT, SEARCH_PROVIDERS, webToolExtension } from './runtime.js';
+export { WEB_READINESS_METHOD, WEB_SEARCH_UNSUPPORTED_CHANNEL } from './readiness.js';
 export { createFetchTool } from './fetch-tool.js';
 export { createSearchTool } from './search-tool.js';

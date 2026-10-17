@@ -164,12 +164,25 @@ export interface RouteOptions {
   /** 地址判定；缺省 `classifyAddress`（只放行公网单播）。 */
   readonly classify?: AddressClassifier | undefined;
   readonly pacOnly?: boolean | undefined;
-  /** NAT64 网络自定前缀的探测（`nat64.ts`）；缺省用进程共享的系统探测。 */
+  /** NAT64 网络自定前缀的探测（`nat64.ts`）；缺省用进程共享的系统探测。只在有 IPv6 地址要判时调用。 */
   readonly nat64?: Nat64Detector | undefined;
 }
 
-/** 选路内部用的选项：探测结果已经取到。 */
+/** 判一组地址时的选项：探测结果已经取到（没有 IPv6 地址时不探测，答空表）。 */
 type ResolvedRouteOptions = RouteOptions & { readonly nat64Prefixes: readonly Nat64Prefix[] };
+
+/**
+ * NAT64 探测按需做：待判地址里有 IPv6 才去取（命中进程缓存时不发请求）。IPv4 字面量、
+ * 只解析到 IPv4 的主机名都不为它多等一次 DNS。
+ */
+async function withNat64(
+  options: RouteOptions,
+  addresses: readonly string[],
+): Promise<ResolvedRouteOptions> {
+  const needed = addresses.some((address) => address.includes(':'));
+  const nat64Prefixes = needed ? await (options.nat64 ?? systemNat64Prefixes)() : [];
+  return { ...options, nat64Prefixes };
+}
 
 function literalAddress(hostname: string): ResolvedAddress {
   return { address: hostname, family: hostname.includes(':') ? 6 : 4 };
@@ -180,19 +193,18 @@ function literalAddress(hostname: string): ResolvedAddress {
  *
  * 同一个 dispatcher 用于这个源的全部同源重定向：重定向不换主机，也就不再解析。
  */
-export async function routeFor(url: URL, routeOptions: RouteOptions): Promise<Route> {
+export async function routeFor(url: URL, options: RouteOptions): Promise<Route> {
   const hostname = bareHostname(url);
   if (isLocalhostName(hostname)) {
     throw new WebError('WEB_BLOCKED_URL', `${hostname} 指向本机，不能抓取。只能抓取公网上的网页。`);
   }
-  const options: ResolvedRouteOptions = {
-    ...routeOptions,
-    nat64Prefixes: await (routeOptions.nat64 ?? systemNat64Prefixes)(),
-  };
   const literal = isIpLiteral(hostname);
-  const classify = options.classify ?? classifyAddress;
-  if (literal && classify(hostname, options.allowFakeIp, options.nat64Prefixes) !== 'public') {
-    assertDialable(hostname, [hostname], options);
+  if (literal) {
+    const policy = await withNat64(options, [hostname]);
+    const classify = options.classify ?? classifyAddress;
+    if (classify(hostname, options.allowFakeIp, policy.nat64Prefixes) !== 'public') {
+      assertDialable(hostname, [hostname], policy);
+    }
   }
   const proxy = proxyFor(url, options.proxy);
   if (proxy !== undefined) {
@@ -204,11 +216,8 @@ export async function routeFor(url: URL, routeOptions: RouteOptions): Promise<Ro
     };
   }
   const addresses = literal ? [literalAddress(hostname)] : await resolveHost(hostname, options);
-  assertDialable(
-    hostname,
-    addresses.map((one) => one.address),
-    options,
-  );
+  const found = addresses.map((one) => one.address);
+  assertDialable(hostname, found, await withNat64(options, found));
   return {
     kind: 'direct',
     dispatcher: new Agent({ connect: { lookup: pinnedLookup(addresses) } }),
@@ -222,17 +231,21 @@ export async function routeFor(url: URL, routeOptions: RouteOptions): Promise<Ro
  */
 async function proxyConnectTarget(
   hostname: string,
-  options: ResolvedRouteOptions,
+  routeOptions: RouteOptions,
 ): Promise<ResolvedAddress | undefined> {
   let addresses: readonly ResolvedAddress[];
   try {
-    addresses = await options.lookup(hostname);
+    addresses = await routeOptions.lookup(hostname);
   } catch {
     return undefined;
   }
   if (addresses.length === 0) {
     return undefined;
   }
+  const options = await withNat64(
+    routeOptions,
+    addresses.map((one) => one.address),
+  );
   assertDialable(
     hostname,
     addresses.map((one) => one.address),

@@ -8,7 +8,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { WEB_SEARCH_MODEL_SLOT } from '@topos/plugin-web';
+import { WEB_SEARCH_MODEL_SLOT, WEB_SEARCH_UNSUPPORTED_CHANNEL } from '@topos/plugin-web';
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
@@ -60,8 +60,9 @@ describe('网页访问的就绪自报', () => {
         await assignModel(host, WEB_SEARCH_MODEL_SLOT.key, 'ds');
         expect(await needsConfigOf(host)).toBeUndefined();
 
+        // 是插件自报的那一句，不是平台按模型槽生成的「尚未指定」。
         await assignModel(host, WEB_SEARCH_MODEL_SLOT.key, 'p1');
-        expect(await needsConfigOf(host)).toBeDefined();
+        expect(await needsConfigOf(host)).toBe(WEB_SEARCH_UNSUPPORTED_CHANNEL);
 
         await assignModel(host, WEB_SEARCH_MODEL_SLOT.key, 'ds');
         expect(await needsConfigOf(host)).toBeUndefined();

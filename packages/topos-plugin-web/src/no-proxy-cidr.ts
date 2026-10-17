@@ -57,7 +57,10 @@ export function noProxyCidrMatches(entry: string, host: string): boolean | undef
   if (cidr === undefined) {
     return undefined;
   }
-  if (!ipaddr.isValid(host)) {
+  // 只认规范写法：`ipaddr.isValid` 会按 inet_aton 接受 `10.1.2` 一类缩写。经 URL 来的主机名已被
+  // 规范成点分四段，这里再收紧一次，免得这个导出函数被别处拿去喂原始串时误判。
+  const host4 = ipaddr.IPv4.isValidFourPartDecimal(host);
+  if (!host4 && !ipaddr.IPv6.isValid(host)) {
     return false;
   }
   const target = comparable(ipaddr.parse(host), cidr[0].kind());

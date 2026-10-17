@@ -11,7 +11,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   WEB_READINESS_METHOD,
-  WEB_SEARCH_INVALID_SETTINGS,
+  WEB_SEARCH_INVALID_ENDPOINT,
+  WEB_SEARCH_UNKNOWN_PROVIDER,
   WEB_SEARCH_UNSUPPORTED_CHANNEL,
   webReadinessControl,
 } from '@/readiness';
@@ -107,18 +108,18 @@ describe('网页访问就绪自报', () => {
     expect(await readiness()).toEqual({ ready: true });
   });
 
-  it('覆盖值不是 https、或点名不存在的服务商 → 差一件配置（设置无效那一档）', async () => {
+  it('覆盖值不是 https、或点名不存在的服务商 → 差一件配置，两种原因各一句', async () => {
     await configure({
       channelBaseUrl: 'https://api.deepseek.com/v1',
       search: { baseUrl: 'http://search.test/messages' },
     });
-    expect(await readiness()).toEqual({ ready: false, needsConfig: WEB_SEARCH_INVALID_SETTINGS });
+    expect(await readiness()).toEqual({ ready: false, needsConfig: WEB_SEARCH_INVALID_ENDPOINT });
 
     await configure({
       channelBaseUrl: 'https://api.deepseek.com/v1',
       search: { provider: 'nope' },
     });
-    expect(await readiness()).toEqual({ ready: false, needsConfig: WEB_SEARCH_INVALID_SETTINGS });
+    expect(await readiness()).toEqual({ ready: false, needsConfig: WEB_SEARCH_UNKNOWN_PROVIDER });
   });
 
   it('拿不到配置存储 → 抛出（平台按「不知道」处理）', async () => {

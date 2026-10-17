@@ -21,7 +21,7 @@ describe('从 ipv4only.arpa 推前缀', () => {
   });
 
   it('/48：按 RFC 6052 跳过 u 字节', () => {
-    // 2001:db8:cafe 之后：c0 00 | u=00 | 00 aa
+    // 2001:4860:cafe 之后：c0 00 | u=00 | 00 aa
     const prefixes = nat64PrefixesFrom(['2001:4860:cafe:c000:0000:aa00::']);
 
     expect(prefixes.map((one) => one.length)).toEqual([48]);
@@ -45,7 +45,7 @@ describe('探测与缓存', () => {
     expect(resolver).toHaveBeenCalledWith(NAT64_PROBE_NAME);
   });
 
-  it('解析失败静默回落为空表；过了缓存期重新探测', async () => {
+  it('解析失败静默回落为空表，只记 30 秒；随后成功的结果按成功的缓存期记', async () => {
     let clock = 0;
     const resolver = vi
       .fn<(name: string) => Promise<readonly string[]>>()
@@ -54,8 +54,39 @@ describe('探测与缓存', () => {
     const detect = createNat64Detector(resolver, () => clock);
 
     expect(await detect()).toEqual([]);
-    clock = 11 * 60 * 1000;
+    clock = 31 * 1000;
     expect(await detect()).toHaveLength(1);
+    clock += 60 * 1000;
+    expect(await detect()).toHaveLength(1);
+    expect(resolver).toHaveBeenCalledTimes(2);
+  });
+
+  it('成功结果缓存 10 分钟，过期后重新探测', async () => {
+    let clock = 0;
+    const resolver = vi.fn(async () => [`${NSP_96}:c000:aa`]);
+    const detect = createNat64Detector(resolver, () => clock);
+
+    await detect();
+    clock = 9 * 60 * 1000;
+    await detect();
+    expect(resolver).toHaveBeenCalledTimes(1);
+    clock = 11 * 60 * 1000;
+    await detect();
+    expect(resolver).toHaveBeenCalledTimes(2);
+  });
+
+  it('选路只在有 IPv6 地址要判时才探测', async () => {
+    const detect = vi.fn(async () => []);
+    const base = { proxy: { noProxy: [] }, allowFakeIp: false, nat64: detect };
+
+    await routeFor(new URL('http://8.8.8.8/'), { ...base, lookup: async () => [] });
+    await routeFor(new URL('https://docs.test/'), {
+      ...base,
+      lookup: async () => [{ address: '8.8.8.8', family: 4 as const }],
+    });
+    expect(detect).not.toHaveBeenCalled();
+    await routeFor(new URL('http://[2001:4860::1]/'), { ...base, lookup: async () => [] });
+    expect(detect).toHaveBeenCalled();
   });
 });
 

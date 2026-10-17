@@ -71,16 +71,6 @@ export function deepSeekSearchEndpointOf(
     : { problem: 'unsupported-channel' };
 }
 
-/** {@link deepSeekSearchEndpointOf} 只取端点；推不出时 `undefined`。 */
-export function deepSeekSearchEndpoint(
-  channelBaseUrl: string,
-  override: string | undefined,
-  allowNonDeepseekChannel = false,
-): string | undefined {
-  const result = deepSeekSearchEndpointOf(channelBaseUrl, override, allowNonDeepseekChannel);
-  return 'endpoint' in result ? result.endpoint : undefined;
-}
-
 export interface DeepSeekProviderOptions {
   readonly endpoint: string;
   readonly apiKey: string;

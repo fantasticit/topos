@@ -13,6 +13,7 @@
 import {
   readSystemConfig,
   type ModelBindingSlot,
+  type ResolvedModelProfile,
   type Tool,
   type ToolExtension,
 } from '@topos/core';
@@ -54,19 +55,17 @@ export interface ProviderInput {
 
 /** 一个服务商：先推端点（推不出给原因），再按端点造服务商实例。 */
 export interface SearchProviderEntry {
-  readonly endpoint: (
-    binding: PluginResolvedModelBinding,
-    settings: WebSettings,
-  ) => SearchEndpointResult;
+  /** 端点推导只看档案（渠道地址），不碰密钥。 */
+  readonly endpoint: (profile: ResolvedModelProfile, settings: WebSettings) => SearchEndpointResult;
   readonly create: (input: ProviderInput) => WebSearchProvider;
 }
 
 /** 服务商表：按 `topos.web.search.provider` 选，缺省 `deepseek`。 */
 export const SEARCH_PROVIDERS: Readonly<Record<string, SearchProviderEntry>> = {
   [DEEPSEEK_PROVIDER_ID]: {
-    endpoint: (binding, settings) =>
+    endpoint: (profile, settings) =>
       deepSeekSearchEndpointOf(
-        binding.profile.baseUrl,
+        profile.baseUrl,
         settings.searchBaseUrl,
         settings.allowNonDeepseekChannel,
       ),
@@ -89,7 +88,7 @@ export const SEARCH_PROVIDERS: Readonly<Record<string, SearchProviderEntry>> = {
  * - `unavailable`：绑了，但配置里点名的服务商不存在，或推不出端点；
  * - `ready`：端点与服务商都有。
  */
-export type SearchService =
+export type SearchService<B extends ProfileHolder = PluginResolvedModelBinding> =
   | { readonly kind: 'unbound' }
   | {
       readonly kind: 'unavailable';
@@ -99,13 +98,18 @@ export type SearchService =
       readonly kind: 'ready';
       readonly endpoint: string;
       readonly entry: SearchProviderEntry;
-      readonly binding: PluginResolvedModelBinding;
+      readonly binding: B;
     };
 
-export function searchServiceOf(
-  binding: PluginResolvedModelBinding | undefined,
+/** 判据只要档案；工具贡献交进来的是带密钥的绑定，就绪自报只交档案。 */
+export interface ProfileHolder {
+  readonly profile: ResolvedModelProfile;
+}
+
+export function searchServiceOf<B extends ProfileHolder>(
+  binding: B | undefined,
   settings: WebSettings,
-): SearchService {
+): SearchService<B> {
   if (binding === undefined) {
     return { kind: 'unbound' };
   }
@@ -115,7 +119,7 @@ export function searchServiceOf(
   if (entry === undefined) {
     return { kind: 'unavailable', problem: 'unknown-provider' };
   }
-  const result = entry.endpoint(binding, settings);
+  const result = entry.endpoint(binding.profile, settings);
   return 'endpoint' in result
     ? { kind: 'ready', endpoint: result.endpoint, entry, binding }
     : { kind: 'unavailable', problem: result.problem };

@@ -13,7 +13,7 @@
  * 控制的 DNS 把任意段答成前缀，最多让那一段里的部分地址多被拒，不构成旁路。
  *
  * 解析走注入的 resolver（缺省是系统解析，与抓取用的 `dns.lookup` 同一条路），2 秒超时；结果
- * 进程内缓存 10 分钟（网络会换：笔记本从 IPv6-only 网络回到双栈）。失败、超时、没有 AAAA 都
+ * 进程内缓存 10 分钟（网络会换：笔记本从 IPv6-only 网络回到双栈），失败只记 30 秒。失败、超时、没有 AAAA 都
  * 静默回落到空表——即只剩固定前缀。
  */
 import { lookup as dnsLookup } from 'node:dns/promises';
@@ -33,6 +33,8 @@ export const NAT64_PROBE_NAME = 'ipv4only.arpa';
 const WELL_KNOWN_IPV4 = ['192.0.0.170', '192.0.0.171'] as const;
 const PROBE_TIMEOUT_MS = 2000;
 const CACHE_TTL_MS = 10 * 60 * 1000;
+/** 探测失败（超时、解析出错）只记 30 秒：一次偶发失败不该让防护缺席十分钟。 */
+const FAILURE_TTL_MS = 30 * 1000;
 
 /**
  * RFC 6052 §2.2：各前缀长度下内嵌 IPv4 四个字节的位置。第 64–71 位（字节 8）是保留的 u 字节，
@@ -115,14 +117,22 @@ export function createNat64Detector(
   now: () => number = Date.now,
 ): Nat64Detector {
   let cached:
-    { readonly prefixes: Promise<readonly Nat64Prefix[]>; readonly at: number } | undefined;
+    { readonly prefixes: Promise<readonly Nat64Prefix[]>; at: number; ttl: number } | undefined;
   return () => {
-    if (cached === undefined || now() - cached.at >= CACHE_TTL_MS) {
-      const prefixes = withinTimeout(resolver(NAT64_PROBE_NAME), PROBE_TIMEOUT_MS).then(
+    if (cached === undefined || now() - cached.at >= cached.ttl) {
+      const entry = {
+        prefixes: Promise.resolve<readonly Nat64Prefix[]>([]),
+        at: now(),
+        ttl: CACHE_TTL_MS,
+      };
+      entry.prefixes = withinTimeout(resolver(NAT64_PROBE_NAME), PROBE_TIMEOUT_MS).then(
         nat64PrefixesFrom,
-        () => [],
+        () => {
+          entry.ttl = FAILURE_TTL_MS;
+          return [];
+        },
       );
-      cached = { prefixes, at: now() };
+      cached = entry;
     }
     return cached.prefixes;
   };
