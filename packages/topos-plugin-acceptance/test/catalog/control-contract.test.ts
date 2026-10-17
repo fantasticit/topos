@@ -70,5 +70,6 @@ describe('发行清单 desktop 的 control 贡献', () => {
       [...declared].sort(),
     );
     expect(contracted.sort()).toEqual([...declared].sort());
-  });
+    // 空闲时实测 15–19 秒，门禁并行时曾达约 28 秒；高负载时可能翻倍。
+  }, 60_000);
 });
