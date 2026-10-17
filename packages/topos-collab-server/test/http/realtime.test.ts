@@ -1,4 +1,7 @@
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { connect } from 'node:net';
+import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { afterEach, expect, it } from 'vitest';
 
@@ -9,6 +12,62 @@ const closers: Array<() => Promise<void>> = [];
 afterEach(async () => {
   for (const close of closers.splice(0)) {
     await close();
+  }
+});
+
+it('畸形 Upgrade 路径只拒绝该连接，服务进程仍能处理后续登录', async () => {
+  const fixture = fileURLToPath(
+    new URL('../../tools/realtime-malformed-fixture.ts', import.meta.url),
+  );
+  const tsx = fileURLToPath(new URL('../../../../node_modules/.bin/tsx', import.meta.url));
+  const child = spawn(tsx, [fixture], {
+    cwd: fileURLToPath(new URL('../../', import.meta.url)),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const stderr: string[] = [];
+  child.stderr.setEncoding('utf8').on('data', (chunk: string) => stderr.push(chunk));
+  try {
+    const url = await new Promise<string>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('测试服务启动超时。')), 5000);
+      child.stdout.setEncoding('utf8').once('data', (chunk: string) => {
+        clearTimeout(timeout);
+        resolve(chunk.trim());
+      });
+      child.once('exit', (code) => {
+        clearTimeout(timeout);
+        reject(new Error(`测试服务提前退出 ${code}: ${stderr.join('')}`));
+      });
+    });
+    const endpoint = new URL(url);
+    const socket = connect(Number(endpoint.port), endpoint.hostname);
+    await once(socket, 'connect');
+    socket.write(
+      'GET http://[ HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',
+    );
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('升级请求未得到处理。')), 3000);
+      const settle = () => {
+        clearTimeout(timeout);
+        resolve();
+      };
+      socket.once('data', settle);
+      socket.once('close', settle);
+      socket.once('error', settle);
+    });
+    socket.destroy();
+    const response = await fetch(`${url}/v1/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@localhost', password: 'long-secret-owner' }),
+    });
+    expect(response.status).toBe(200);
+    expect((await response.json()) as { token?: string }).toHaveProperty('token');
+    expect(child.exitCode).toBeNull();
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGTERM');
+      await once(child, 'exit');
+    }
   }
 });
 

@@ -34,7 +34,12 @@ function registerUpgrades(
   leave: (peer: Peer) => void,
 ): void {
   server.on('upgrade', (request, socket, head) => {
-    const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+    let url: URL;
+    try {
+      url = new URL(request.url ?? '/', 'http://127.0.0.1');
+    } catch {
+      return reject(socket, 400);
+    }
     const match = /^\/v1\/pages\/([^/]+)\/live$/u.exec(url.pathname);
     if (match?.[1] === undefined) {
       return reject(socket, 404);
