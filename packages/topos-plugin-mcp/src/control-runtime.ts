@@ -1,8 +1,7 @@
-import { join } from 'node:path';
-
 import { ControlError, requiredString } from '@topos/core/plugin-control';
 import type { PluginControlContext } from '@topos/plugin-node-api';
 
+import { mcpControlIntegrationRoot, mcpUserIdOf } from './user-scope.js';
 import { connectorRegistryOf, managedMcpClientFactory } from './managed-client.js';
 import { readMcpConfig, setMcpServerEnabled, updateMcpConfig } from './manage.js';
 import { assertManagedGeneration, managedGeneration } from './managed-session.js';
@@ -22,7 +21,7 @@ export async function handleMcpRuntimeControl(
 ): Promise<unknown> {
   await assertEnabled(context);
   const id = requiredString(params, 'id');
-  const root = integrationRoot(context);
+  const root = mcpControlIntegrationRoot(context);
   const generation = managedGeneration(root, id);
   const testedServer = await configuredServer(context, id);
   const test = await testConfiguredServer(context, testedServer, generation);
@@ -33,10 +32,14 @@ export async function handleMcpRuntimeControl(
     return { test, config: redactMcpConfig(await readConfig(context)) };
   }
   const runtime = requiredRuntime(context);
-  const config = await updateMcpConfig(runtime.docs, (current) => {
-    assertManagedGeneration(root, id, generation);
-    return enableTestedMcpServer(current, testedServer);
-  });
+  const config = await updateMcpConfig(
+    runtime.docs,
+    (current) => {
+      assertManagedGeneration(root, id, generation);
+      return enableTestedMcpServer(current, testedServer);
+    },
+    mcpUserIdOf(context),
+  );
   return { test, config: redactMcpConfig(config) };
 }
 
@@ -63,7 +66,7 @@ async function testConfiguredServer(
   generation: number,
 ) {
   const workspaceRoot = await selectedWorkspaceRoot(context);
-  const root = integrationRoot(context);
+  const root = mcpControlIntegrationRoot(context);
   // 连接测试要把服务器的全部工具连说明一起列出来，因此固定按 eager 打开。
   const runtime = await openMcpRuntime(
     {
@@ -138,10 +141,6 @@ function requiredRuntime(context: PluginControlContext) {
 
 function readConfig(context: PluginControlContext): Promise<McpConfigDoc> {
   return readMcpConfig(requiredRuntime(context).docs);
-}
-
-function integrationRoot(context: PluginControlContext): string {
-  return join(context.home, 'users', context.userId ?? 'local', 'integrations');
 }
 
 function notFound(id: string): ControlError {

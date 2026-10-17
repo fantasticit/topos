@@ -47,20 +47,25 @@ describe('MCP 的就绪自报', () => {
         expect(await needsConfigOf(host)).toBeUndefined();
 
         // 启用一个服务器要先过连接测试（配置页的「测试并启用」）；这里直接写配置，就绪判据只看配置。
-        await updateMcpConfig(host.process.docs, (current) =>
-          upsertMcpServer(current, {
-            id: 'wire',
-            name: '装配服务',
-            transport: 'stdio',
-            command: 'node',
-            toolApproval: 'ask',
-          }),
+        await updateMcpConfig(
+          host.process.docs,
+          (current) =>
+            upsertMcpServer(current, {
+              id: 'wire',
+              name: '装配服务',
+              transport: 'stdio',
+              command: 'node',
+              toolApproval: 'ask',
+            }),
+          'local',
         );
         // 新加的服务器缺省停用：已添加、但全部停用。
         expect(await needsConfigOf(host)).toBeDefined();
 
-        await updateMcpConfig(host.process.docs, (current) =>
-          setMcpServerEnabled(current, 'wire', true),
+        await updateMcpConfig(
+          host.process.docs,
+          (current) => setMcpServerEnabled(current, 'wire', true),
+          'local',
         );
         expect(await needsConfigOf(host)).toBeUndefined();
 

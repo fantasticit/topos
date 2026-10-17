@@ -20,15 +20,18 @@ describe('MCP 插件控制面', () => {
     roots.push(home);
     const runtime = createProcessContext({ home });
     try {
-      await updateMcpConfig(runtime.docs, (current) =>
-        upsertMcpServer(current, {
-          id: 'local',
-          name: '本地工具',
-          transport: 'stdio',
-          command: 'node',
-          env: { TOKEN: { operation: 'replace', value: { source: 'literal', value: 'secret' } } },
-          toolApproval: 'ask',
-        }),
+      await updateMcpConfig(
+        runtime.docs,
+        (current) =>
+          upsertMcpServer(current, {
+            id: 'local',
+            name: '本地工具',
+            transport: 'stdio',
+            command: 'node',
+            env: { TOKEN: { operation: 'replace', value: { source: 'literal', value: 'secret' } } },
+            toolApproval: 'ask',
+          }),
+        'local',
       );
 
       const result = await mcpControl.handle({ home, runtime, userId: 'local' }, 'mcp.list', {});
@@ -47,14 +50,17 @@ describe('MCP 插件控制面', () => {
     roots.push(home);
     const runtime = createProcessContext({ home });
     try {
-      await updateMcpConfig(runtime.docs, (current) =>
-        upsertMcpServer(current, {
-          id: 'local',
-          name: '本地工具',
-          transport: 'stdio',
-          command: 'node',
-          toolApproval: 'ask',
-        }),
+      await updateMcpConfig(
+        runtime.docs,
+        (current) =>
+          upsertMcpServer(current, {
+            id: 'local',
+            name: '本地工具',
+            transport: 'stdio',
+            command: 'node',
+            toolApproval: 'ask',
+          }),
+        'local',
       );
 
       await expect(

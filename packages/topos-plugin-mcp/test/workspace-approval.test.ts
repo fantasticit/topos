@@ -108,7 +108,8 @@ function memoryDocs(): { docs: DocStore; values: Map<string, string> } {
       },
       exists: async (key) => values.has(key),
       delete: async (key) => values.delete(key),
-      list: async () => [...values.keys()].sort(),
+      list: async (prefix = '') =>
+        [...values.keys()].filter((key) => key.startsWith(prefix)).sort(),
     },
   };
 }

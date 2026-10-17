@@ -51,7 +51,7 @@ export async function mcpCommand(
     if (!('id' in command)) {
       throw new Error('MCP 命令未接线。');
     }
-    await updateSimple(runtime.docs, command);
+    await updateSimple(runtime.docs, command, context.userId);
     context.io.out('MCP 配置已更新。');
     return EXIT_CODES.OK;
   } catch (error) {
@@ -77,7 +77,11 @@ async function saveServer(
   assertSecretOperations(command.server);
   const literals = await literalSecrets(command.server.secretSlots, context);
   const draft = draftOf(command.server, existing, literals);
-  const next = await updateMcpConfig(docs, (config) => upsertMcpServer(config, draft));
+  const next = await updateMcpConfig(
+    docs,
+    (config) => upsertMcpServer(config, draft),
+    context.userId,
+  );
   context.io.out(JSON.stringify(redactMcpConfig(next), null, 2));
   return EXIT_CODES.OK;
 }
@@ -98,7 +102,7 @@ async function importServers(
     imported.errors.forEach((error) => context.io.err(`${error.id}: ${error.message}`));
     return EXIT_CODES.USAGE;
   }
-  const next = await updateMcpConfig(docs, () => imported.config);
+  const next = await updateMcpConfig(docs, () => imported.config, context.userId);
   context.io.out(JSON.stringify(redactMcpConfig(next), null, 2));
   return EXIT_CODES.OK;
 }
@@ -106,18 +110,23 @@ async function importServers(
 async function updateSimple(
   docs: Parameters<typeof readMcpConfig>[0],
   command: Extract<McpArgs, { id: string }>,
+  userId: string,
 ): Promise<void> {
-  await updateMcpConfig(docs, (config) => {
-    assertServer(config, command.id);
-    if (command.action === 'remove') {
-      return removeMcpServer(config, command.id);
-    }
-    if (command.action === 'disable') {
-      return setMcpServerEnabled(config, command.id, false);
-    }
-    const approval = command.action === 'trust' ? 'trusted' : 'ask';
-    return setMcpServerApproval(config, command.id, approval);
-  });
+  await updateMcpConfig(
+    docs,
+    (config) => {
+      assertServer(config, command.id);
+      if (command.action === 'remove') {
+        return removeMcpServer(config, command.id);
+      }
+      if (command.action === 'disable') {
+        return setMcpServerEnabled(config, command.id, false);
+      }
+      const approval = command.action === 'trust' ? 'trusted' : 'ask';
+      return setMcpServerApproval(config, command.id, approval);
+    },
+    userId,
+  );
 }
 
 async function testServer(
@@ -150,15 +159,19 @@ async function activateServer(
     if (opened.mcp.servers.length !== 1) {
       return EXIT_CODES.ERROR;
     }
-    await updateMcpConfig(runtime.docs, (current) => {
-      const latest = assertServer(current, id);
-      if (stableJson(latest) !== stableJson(opened.server)) {
-        throw new Error(
-          '连接测试期间服务配置已发生变化。为避免启用未经验证的配置，本次启用已取消；请重新测试。',
-        );
-      }
-      return setMcpServerEnabled(current, id, true);
-    });
+    await updateMcpConfig(
+      runtime.docs,
+      (current) => {
+        const latest = assertServer(current, id);
+        if (stableJson(latest) !== stableJson(opened.server)) {
+          throw new Error(
+            '连接测试期间服务配置已发生变化。为避免启用未经验证的配置，本次启用已取消；请重新测试。',
+          );
+        }
+        return setMcpServerEnabled(current, id, true);
+      },
+      context.userId,
+    );
     return EXIT_CODES.OK;
   } finally {
     await opened.mcp.close();
