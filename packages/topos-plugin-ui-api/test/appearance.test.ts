@@ -11,7 +11,7 @@ it('界面能收到宿主外观变化通知，并在关闭后停止投递', asyn
       queueMicrotask(() =>
         listener?.({
           source: parent,
-          data: { kind: 'topos.surface.connected', surfaceId: 'library', generation: 1 },
+          data: { kind: 'topos.surface.connected', surfaceId: 'sample-surface', generation: 1 },
           ports: [channel.port1],
         } as unknown as MessageEvent),
       );
@@ -28,7 +28,7 @@ it('界面能收到宿主外观变化通知，并在关闭后停止投递', asyn
     },
     randomId: () => 'id',
   };
-  const client = await connectPluginSurface('library', environment);
+  const client = await connectPluginSurface('sample-surface', environment);
   let delivered = 0;
   const stop = client.onAppearance(() => {
     delivered += 1;
