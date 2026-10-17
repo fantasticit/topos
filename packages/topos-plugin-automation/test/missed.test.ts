@@ -53,6 +53,7 @@ const DAILY: AutomationTask = {
   workspaceId: 'ws-1',
   prompt: '汇总昨天的进展。',
   approvedMode: 'workspace-write',
+  networkRead: false,
   timeZone: 'Asia/Shanghai',
   graceSeconds: 300,
   effectiveRange: { fromDate: null, untilDate: null },

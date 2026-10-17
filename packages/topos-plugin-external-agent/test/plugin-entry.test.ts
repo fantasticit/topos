@@ -49,6 +49,7 @@ describe('外部 Agent 插件入口', () => {
       ['control', 'external-agent.monitor'],
       ['control', 'external-agent.session.bind'],
       ['control', 'external-agent.check'],
+      ['control', 'external-agent.readiness'],
       ['topic', 'external-agent.monitor.changed'],
       ['cli-command', 'external-agent'],
       // 本插件自己的八块隔离界面（design §23.15）。

@@ -28,6 +28,7 @@ import {
   EXTERNAL_PROFILE_CHECK_SERVICE,
 } from './node/profile-check-control.js';
 import { EXTERNAL_AGENT_CONTROL_METHODS, externalAgentControl } from './control.js';
+import { EXTERNAL_READINESS_METHOD, externalReadinessControl } from './readiness.js';
 import { createExternalTaskControl, EXTERNAL_AGENT_TASK_CONTROL_METHODS } from './task-control.js';
 import { createExternalMonitorControl, EXTERNAL_MONITOR_METHOD } from './monitor-control.js';
 import {
@@ -134,6 +135,8 @@ const plugin: ToposPluginModule = Object.freeze({
       createExternalSessionBindControl(lifecycle.bindPortsFor),
     );
     registrar.register('control', EXTERNAL_PROFILE_CHECK_METHOD, profileCheck.control);
+    // 「插件」页卡片的就绪自报（只读落盘的检查结论，不起子进程）。
+    registrar.register('control', EXTERNAL_READINESS_METHOD, externalReadinessControl);
     registrar.register('topic', EXTERNAL_MONITOR_TOPIC, monitorTopic);
     registrar.register('cli-command', 'external-agent', externalAgentCliCommand);
     // route 页面与平台同文档组合；其余细粒度界面仍由 iframe 隔离。

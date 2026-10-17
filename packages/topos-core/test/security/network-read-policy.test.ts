@@ -132,3 +132,82 @@ describe('闸门把工具的只读声明交到策略', () => {
     expect([read.action, plain.action]).toEqual(['allow', 'prompt']);
   });
 });
+
+/**
+ * **无人值守时，预批准带 `networkAccess: 'read'` 的运行按同一条判据放行**
+ * （openspec「按任务放开只读网络取用」design §1.3）。判据只看工具自报与目标形状，来源记
+ * `task-preapproval`——让审计读得出这一次是任务配置放的行，而不是模式本身。
+ */
+describe('无人值守时按预批准放行只读网络取用', () => {
+  const unattended = (overrides: Partial<ApprovalPolicyInput> = {}) =>
+    evaluateApprovalPolicy(input({ unattended: true, unattendedNetworkRead: true, ...overrides }));
+
+  it('标准模式、预批准 read、声明只读、network 目标、无越界：放行，来源 task-preapproval', () => {
+    expect(unattended()).toMatchObject({ action: 'allow', source: 'task-preapproval' });
+  });
+
+  it('预批准 none：no-channel 拒', () => {
+    expect(unattended({ unattendedNetworkRead: false })).toMatchObject({
+      action: 'deny',
+      source: 'no-channel',
+    });
+  });
+
+  it('工具未声明只读：no-channel 拒', () => {
+    expect(unattended({ networkAccess: undefined })).toMatchObject({
+      action: 'deny',
+      source: 'no-channel',
+    });
+  });
+
+  it('带越界的出网（沙箱报的 network.egress）：no-channel 拒', () => {
+    expect(unattended({ boundaryRequired: true })).toMatchObject({
+      action: 'deny',
+      source: 'no-channel',
+    });
+  });
+
+  it('按主机名的拒绝规则（含子域名）排在最前', () => {
+    const rule = denyRule({ kind: 'network', protocol: 'https', host: 'test', port: 443 });
+
+    expect(unattended({ rules: [rule] })).toMatchObject({ action: 'deny', source: 'deny-rule' });
+  });
+
+  it('严格模式不受影响：no-channel 拒', () => {
+    expect(unattended({ mode: 'strict' })).toMatchObject({ action: 'deny', source: 'no-channel' });
+  });
+
+  it('有人值守与今天相同：来源 mode-policy，不因预批准改记 task-preapproval', () => {
+    expect(
+      evaluateApprovalPolicy(input({ unattended: false, unattendedNetworkRead: true })),
+    ).toMatchObject({ action: 'allow', source: 'mode-policy' });
+  });
+
+  it('其它外部副作用不跟着放宽：非 network 目标照旧 no-channel', () => {
+    expect(
+      unattended({ target: { kind: 'external-tool', provider: 'fixture', configDigest: 'd' } }),
+    ).toMatchObject({ action: 'deny', source: 'no-channel' });
+  });
+});
+
+describe('prepareApprovalPolicy 把预批准那一格交到策略', () => {
+  const runtime: ApprovalPolicyRuntime = {
+    load: async () => ({ mode: 'standard', modeSource: 'user-default', rules: [] }),
+  };
+  const subject: ApprovalSubject = {
+    callId: 'c1',
+    toolName: 'fetcher',
+    input: {},
+    effect: 'external',
+    target: NETWORK,
+    networkAccess: 'read',
+  };
+
+  it('无人值守：交 true 放行、交 false 拒', async () => {
+    const on = await prepareApprovalPolicy(runtime, subject, undefined, 'ap-1', false, true);
+    const off = await prepareApprovalPolicy(runtime, subject, undefined, 'ap-2', false, false);
+
+    expect([on.action, on.source]).toEqual(['allow', 'task-preapproval']);
+    expect([off.action, off.source]).toEqual(['deny', 'no-channel']);
+  });
+});

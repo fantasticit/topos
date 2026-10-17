@@ -17,6 +17,7 @@ import {
   webRunContribution,
   webToolExtension,
 } from './runtime.js';
+import { WEB_READINESS_METHOD, webReadinessControl } from './readiness.js';
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from './types.js';
 
 /**
@@ -32,6 +33,7 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register('tool', WEB_FETCH_TOOL_NAME, tools);
     registrar.register('tool', WEB_SEARCH_TOOL_NAME, tools);
     registrar.register('run', WEB_RUN_CONTRIBUTION, webRunContribution);
+    registrar.register('control', WEB_READINESS_METHOD, webReadinessControl);
     registrar.register('event', WEB_FETCH_EVENT, { replayEntry: fetchReplayEntry });
     registrar.register('event', WEB_SEARCH_EVENT, { replayEntry: searchReplayEntry });
     registrar.register('event', WEB_SEARCH_REQUEST_EVENT, { replayEntry: searchReplayEntry });

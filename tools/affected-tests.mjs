@@ -9,6 +9,7 @@ import {
   assetAuditTestsOf,
   duplicatedCoverageFiles,
   duplicatedTargetKeys,
+  isDevelopmentConfigFile,
   isDocumentationFile,
   isRuntimeAssetFile,
   isTestFile,
@@ -33,6 +34,10 @@ import {
 import { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
 import { scopeFilesForPush } from './affected-lockfile.mjs';
+import { configDependenciesOf, workspacesReferencing } from './affected-config-references.mjs';
+import { buildOverridesPathsIn, withTsconfigPathsOnly } from './affected-tsconfig.mjs';
+
+export { onlyPathsChanged, withTsconfigPathsOnly } from './affected-tsconfig.mjs';
 
 export { lockfileWorkspaceFiles } from './affected-lockfile.mjs';
 
@@ -146,10 +151,15 @@ function fullTestWorkspaceNames(files, workspaces) {
     } else {
       direct.add(owner.name);
     }
-    if (!isTestFile(file, owner) && !isRuntimeAssetFile(file, owner)) {
+    if (
+      !isTestFile(file, owner) &&
+      !isRuntimeAssetFile(file, owner) &&
+      !isDevelopmentConfigFile(file, owner)
+    ) {
       production.add(owner.name);
     }
   }
+  workspacesReferencing(paths, workspaces).forEach((name) => direct.add(name));
   const runtimeAffected = reverseDependentsOf(production, workspaces);
   const runtimeDependents = runtimeDependentNames(production, workspaces);
   for (const name of targeted) {
@@ -473,6 +483,8 @@ export function loadWorkspacePackages(repoRoot) {
       ),
       testDependencies: sorted(declaredTestDependencies),
       scripts: Object.keys(manifest.scripts ?? {}),
+      configDependencies: configDependenciesOf(root, normalized(path.relative(root, directory))),
+      buildOverridesPaths: buildOverridesPathsIn(directory),
     };
   });
 }
@@ -513,7 +525,13 @@ export function runAffectedTestsForPush(
   const updates = parsePushUpdates(input);
   validatePushContext(updates, repoRoot);
   const files = changedFilesForPush(updates, repoRoot, remoteName);
-  const workspaces = loadWorkspacePackages(repoRoot);
+  const workspaces = withTsconfigPathsOnly(
+    files,
+    loadWorkspacePackages(repoRoot),
+    updates,
+    repoRoot,
+    remoteName,
+  );
   const scopeFiles = scopeFilesForPush(files, updates, repoRoot, remoteName, workspaces);
   const affected = affectedWorkspaceNames(scopeFiles, workspaces);
   const portableManifestOnly =

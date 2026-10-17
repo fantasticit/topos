@@ -289,6 +289,7 @@ describe('定时任务的四件工具', () => {
         modelProfileId: 'profile-a',
         summon: { provider: '@fixture/roster', id: 'growth' },
         approvedMode: 'workspace-write',
+        networkRead: false,
         timeZone: 'Asia/Shanghai',
         graceSeconds: 600,
         effectiveRange: { fromDate: '2026-09-01', untilDate: '2026-12-31' },

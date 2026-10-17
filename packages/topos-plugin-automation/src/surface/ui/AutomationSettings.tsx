@@ -48,6 +48,16 @@ export function AutomationSettings(props: {
 
       <RailBlock title={AUTOMATION_APPROVED_MODE_FIELD}>
         <ApprovedModeField value={value} issue={issueOf('approvedMode')} patch={patch} />
+        <SwitchRow
+          label={NETWORK_READ_LABEL}
+          hint={NETWORK_READ_HINTS}
+          field="networkRead"
+          hook="data-automation-network-read-switch"
+          checked={value.networkRead}
+          onChange={(networkRead) => {
+            patch({ networkRead });
+          }}
+        />
       </RailBlock>
 
       <RailBlock title="运行">
@@ -87,6 +97,17 @@ export function AutomationSettings(props: {
   );
 }
 
+/**
+ * 「允许读取网页」与它的三段说明（裁决见 `topos-automation-network-read` design §3.4、§6.3）：
+ * 能做什么与不能做什么、为什么要慎重、什么时候不起作用。开与关**不换说明**，状态只由开关表达。
+ */
+const NETWORK_READ_LABEL = '允许读取网页';
+const NETWORK_READ_HINTS = [
+  '开启后，任务运行时可以打开公开网页、进行网络搜索来查阅资料，无需逐次确认。它只读取内容，不会登录账户或提交表单。',
+  '网页中可能夹带误导性的指令，而任务访问的网址会被对方网站收到，工作区中的信息因此有可能随网址被带出。请仅为确实需要联网查资料的任务开启。',
+  '此项仅在审批模式为「标准」时起作用：「严格」下仍会拒绝，「自主」下本就允许。审批模式可在「设置 → 安全中心」中查看和更改。',
+] as const;
+
 function RailBlock(props: { title: string; children: React.ReactNode }) {
   return (
     <section className={cx(styles.railBlock)}>
@@ -103,7 +124,8 @@ function RailBlock(props: { title: string; children: React.ReactNode }) {
  */
 function SwitchRow(props: {
   label: string;
-  hint: string;
+  /** 一句或几段说明；几段时逐段成行。 */
+  hint: string | readonly string[];
   field: string;
   hook: string;
   checked: boolean;
@@ -113,7 +135,17 @@ function SwitchRow(props: {
     <div className={cx(styles.switchRow)} data-automation-field={props.field}>
       <div className={cx(styles.switchSay)}>
         <span className={cx(styles.label)}>{props.label}</span>
-        <span className={cx(styles.hint)}>{props.hint}</span>
+        {typeof props.hint === 'string' ? (
+          <span className={cx(styles.hint)}>{props.hint}</span>
+        ) : (
+          <div className={cx(styles.switchHints)}>
+            {props.hint.map((line) => (
+              <span key={line} className={cx(styles.hint)}>
+                {line}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
       <Switch
         {...{ [props.hook]: 'true' }}

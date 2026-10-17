@@ -151,6 +151,7 @@ function taskOf(overrides: Partial<AutomationTask> = {}): AutomationTask {
     workspaceId: 'w1',
     prompt: '跑一条命令',
     approvedMode: 'workspace-write',
+    networkRead: false,
     timeZone: 'UTC',
     graceSeconds: 300,
     effectiveRange: { fromDate: null, untilDate: null },

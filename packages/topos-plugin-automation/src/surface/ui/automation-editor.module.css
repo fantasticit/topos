@@ -236,6 +236,13 @@
   gap: 12px;
 }
 
+/* 几段说明之间比一段之内的行距稍宽，读得出是分开的几件事。 */
+.switchHints {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .switchSay {
   display: flex;
   flex: 1;
