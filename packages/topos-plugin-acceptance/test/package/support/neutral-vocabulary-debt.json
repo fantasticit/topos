@@ -1,27 +1,4 @@
 {
-  "codex": {
-    "reason": "存量：智能体产品名写在平台的头像夹具、提及来源夹具、发言回放用例和图标表里（品牌图标分支遗留）；待改成示例名，或随图标由 manifest 声明。",
-    "files": [
-      "packages/topos-app/PRODUCT.md",
-      "packages/topos-app/gallery/live-card-draft.tsx",
-      "packages/topos-app/gallery/live-card-impl.tsx",
-      "packages/topos-app/gallery/member-history-impl.tsx",
-      "packages/topos-app/test/features/conversation/model/transcript/group-turns-identity.test.ts",
-      "packages/topos-app/test/features/conversation/model/transcript/replay-speech-order.test.ts",
-      "packages/topos-app/test/features/conversation/model/transcript/speech-message.test.ts",
-      "packages/topos-app/test/features/mention-sources/mention-sources.test.tsx",
-      "packages/topos-app/test/integration/composer-mention-sources.test.tsx",
-      "packages/topos-app/test/package/brand-neutral.test.ts",
-      "packages/topos-cli/test/commands/repl-busy-enqueue.test.tsx",
-      "packages/topos-core/test/protocol/speech.test.ts",
-      "packages/topos-host/test/package/layer-boundaries.test.ts",
-      "packages/topos-plugin-node-api/test/node/batch-arguments.test.ts",
-      "packages/topos-ui/src/shared/ui/AgentAvatar.tsx",
-      "packages/topos-ui/src/shared/ui/ProcessCard.tsx",
-      "packages/topos-ui/test/package/brand-neutral.test.ts",
-      "packages/topos-ui/test/shared/ui/agent-initials.test.ts"
-    ]
-  },
   "team": {
     "reason": "专家包清单的 expertType: team 是第三方资产格式，核心的解析、名册与物化必然出现这个词（与 platform-plugin-ownership 的 GENERIC_WORD_EXEMPTIONS 同源）；另含 Apple 签名的 Team ID。",
     "files": [
@@ -257,13 +234,6 @@
       "packages/topos-core/test/store/doc-store.test.ts",
       "packages/topos-desktop/test/sidecar-bundle.test.ts",
       "packages/topos-host/src/command-capability.ts"
-    ]
-  },
-  "飞书": {
-    "reason": "存量：品牌中立守卫用例（app / ui 各一份）的词表本身；这类反向守卫的词表应迁入验收包（审计 N3）。",
-    "files": [
-      "packages/topos-app/test/package/brand-neutral.test.ts",
-      "packages/topos-ui/test/package/brand-neutral.test.ts"
     ]
   }
 }
