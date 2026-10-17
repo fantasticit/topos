@@ -34,7 +34,7 @@ it('孤立和无效绑定不影响健康任务查询，缺索引但有日志的�
   const fixture = managerFixture();
   const manager = createExternalManager(fixture.options);
   const own = await manager.dispatch(fixture.request, async () => false);
-  await fixture.docs.write('topos.external-agent/users/k-local/tasks/null-task.json', 'null');
+  await fixture.docs.write('users/local/external-agent/tasks/null-task.json', 'null');
   for (const [sessionId, taskId] of [
     ['missing', 'deleted-task'],
     ['invalid', '../bad'],

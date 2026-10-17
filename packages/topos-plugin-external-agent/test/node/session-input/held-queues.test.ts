@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DocStore } from '@topos/core';
 import type { PluginSessionControl } from '@topos/plugin-node-api';
 
-import { userPrefix } from '@/scope.js';
+import { workspacePrefix } from '@/scope.js';
 import { bindExternalSession } from '@/session-binding.js';
 import type { ExternalTask } from '@/task-types.js';
 import { publishHeldQueues } from '@/node/session-input/held-queues.js';
@@ -111,7 +111,7 @@ describe('publishHeldQueues', () => {
     await bind(docs, 'summoned', { summoned: 'reviewer' });
     await bind(docs, 'refused');
     await bind(docs, 'kept');
-    const prefix = `${userPrefix('local')}/workspaces/workspace`;
+    const prefix = workspacePrefix({ userId: 'local', workspaceId: 'workspace' });
     await docs.write(`${prefix}/sessions/corrupt.json`, '{ not json');
     await docs.write(`${prefix}/sessions/shape.json`, JSON.stringify({ sessionId: 1 }));
     await docs.write(`${prefix}/other/note.json`, JSON.stringify({ sessionId: 'x' }));

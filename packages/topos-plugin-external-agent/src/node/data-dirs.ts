@@ -11,7 +11,7 @@ import path from 'node:path';
 
 import type { AgentHomeLayout } from '@topos/core';
 
-const EXTERNAL_AGENT_DATA_DIR = 'external-agent';
+import { EXTERNAL_AGENT_DATA_DIR } from '../scope.js';
 
 type UserLayout = Pick<AgentHomeLayout, 'user'>;
 
@@ -27,4 +27,9 @@ export function externalWorktreesRootOf(layout: UserLayout, userId: string): str
 /** 文件引用交付副本的根。 */
 export function externalInputsRootOf(layout: UserLayout, userId: string): string {
   return path.join(dirOf(layout, userId), 'inputs');
+}
+
+/** 任务事件日志的目录。 */
+export function externalEventsDirOf(layout: UserLayout, userId: string): string {
+  return path.join(dirOf(layout, userId), 'events');
 }

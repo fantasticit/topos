@@ -73,7 +73,7 @@ function runFixture(overrides: { sessionId?: string; workspaceId?: string; userI
 
 async function seedInbox(base: ReturnType<typeof managerFixture>) {
   await base.docs.write(
-    'topos.external-agent/users/k-local/workspaces/k-workspace/inbox/k-owner/a.json',
+    'users/local/external-agent/by-workspace/k-workspace/inbox/k-owner/a.json',
     JSON.stringify({ instructionId: 'i-1', text: '外部执行结果：\n已完成' }),
   );
 }

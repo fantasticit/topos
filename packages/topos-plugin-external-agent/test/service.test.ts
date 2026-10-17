@@ -1,5 +1,10 @@
 import { expect, it, vi } from 'vitest';
-import type { EventStore, ProcessContext, SessionContext } from '@topos/core';
+import {
+  createAgentHomeLayout,
+  type EventStore,
+  type ProcessContext,
+  type SessionContext,
+} from '@topos/core';
 import { createExternalService } from '@/service.js';
 import { createExternalManager } from '@/task-manager.js';
 import type { TaskEvent } from '@/task-types.js';
@@ -24,6 +29,7 @@ it('流式事件只绑定一次，完整日志与观察保留，不重复镜像p
     ...fixture.options,
     context: {
       home: process.cwd(),
+      layout: createAgentHomeLayout(process.cwd()),
       docs: fixture.docs,
       blobs: {},
       storage: { createEventStore: () => events },
@@ -59,6 +65,7 @@ it('超大result事件镜像读取原始答案Blob，不把包装JSON写入转�
     ...fixture.options,
     context: {
       home: process.cwd(),
+      layout: createAgentHomeLayout(process.cwd()),
       docs: fixture.docs,
       blobs: {
         put: async (bytes: Uint8Array) => {

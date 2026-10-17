@@ -22,10 +22,11 @@ function supervisor(): ProcessSupervisor {
   };
 }
 
-async function fixture() {
+async function fixture(seed?: (context: ReturnType<typeof createProcessContext>) => Promise<void>) {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-runtime-'));
   const context = createProcessContext({ home, homedir: home });
   const processes = supervisor();
+  await seed?.(context);
   const runtime = createStandaloneExternalRuntime({
     context,
     userId: 'local',
@@ -68,6 +69,23 @@ describe('独立宿主的外部 Agent 运行时', () => {
       expect(rig.processes.dispose).toHaveBeenCalledOnce();
       expect(session.disposed).toBe(true);
       expect(session.workspace.disposed).toBe(true);
+    } finally {
+      await rig.close();
+    }
+  });
+
+  it('就绪之前，当前用户的旧分层数据已搬进新落点', async () => {
+    const legacy = 'topos.external-agent/users/k-local/workspaces/k-w/conversation/k-o.json';
+    const rig = await fixture((context) => context.docs.write(legacy, '{"note":"legacy"}'));
+    try {
+      await rig.runtime.ready;
+
+      expect(
+        await rig.context.docs.read(
+          'users/local/external-agent/by-workspace/k-w/conversation/k-o.json',
+        ),
+      ).toBe('{"note":"legacy"}');
+      expect(await rig.context.docs.read(legacy)).toBeNull();
     } finally {
       await rig.close();
     }

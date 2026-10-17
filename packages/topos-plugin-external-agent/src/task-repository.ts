@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { userPrefix, workspacePrefix } from './scope.js';
+import { userPrefix, WORKSPACE_BRANCH, workspacePrefix } from './scope.js';
 import { pendingSettlement, settlePending, taskInstructionAttempt } from './task-lifecycle.js';
 import type {
   ExternalManagerOptions,
@@ -96,7 +96,7 @@ export class TaskRepository {
     // 已发布绑定也是任务目录，覆盖“事件与绑定成功、查询索引写失败”的窗口。
     const bindingPrefix =
       workspaceId === undefined
-        ? `${prefix}/workspaces`
+        ? `${prefix}/${WORKSPACE_BRANCH}`
         : workspacePrefix({ userId: this.options.userId, workspaceId });
     for (const key of await this.options.docs.list(bindingPrefix)) {
       if (!key.includes('/sessions/')) {

@@ -19,6 +19,7 @@ import {
   createExternalSessionPool,
 } from '../runtime-lifecycle.js';
 import { createExternalService } from '../service.js';
+import { settleExternalLayout } from './migrate.js';
 import { sessionCacheKey } from '../scope.js';
 import type { ProviderEvent } from '../ports.js';
 import type { AuthorizeTask, ExternalTask } from '../task-types.js';
@@ -89,7 +90,11 @@ export function createStandaloneExternalRuntime(options: StandaloneExternalRunti
     },
     audit: auditAppender(audit),
   });
-  const recovery = createExternalRecovery(() => service.manager.recover());
+  const recovery = createExternalRecovery(async () => {
+    // 旧分层数据先搬进新落点，任务恢复与之后的读写才看得见它们。
+    await settleExternalLayout({ docs: context.docs, layout: context.layout, userId });
+    await service.manager.recover();
+  });
   let closing: Promise<void> | undefined;
   return {
     ...service,

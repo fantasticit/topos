@@ -1,4 +1,4 @@
-import type { RunContext } from '@topos/core';
+import { createAgentHomeLayout, type DocStore, type RunContext } from '@topos/core';
 import type {
   PluginDataScopeHandle,
   PluginDataScopeKind,
@@ -100,6 +100,43 @@ describe('外部 Agent 插件生命周期', () => {
     expect(lifecycle.controlRuntimeFor(owner)).toBeUndefined();
     expect(lifecycle.bindPortsFor(owner)).toBeUndefined();
     expect(runtime.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('打开用户作用域之前，旧分层数据已搬进新落点', async () => {
+    const map = new Map<string, string>([
+      ['topos.external-agent/users/k-local/tasks/t1.json', '{"id":"t1"}'],
+    ]);
+    const docs: DocStore = {
+      read: async (key) => map.get(key) ?? null,
+      write: async (key, text) => void map.set(key, text),
+      exists: async (key) => map.has(key),
+      delete: async (key) => map.delete(key),
+      list: async (prefix = '') => [...map.keys()].filter((key) => key.startsWith(`${prefix}/`)),
+    };
+    const lifecycle = createExternalPluginLifecycle({
+      createOwnedRuntime: () => ({ ready: Promise.resolve(), close: vi.fn() }) as never,
+      createHostFacade: () => ({}) as never,
+    });
+    let seenAtOpen: string | null = 'unset';
+    const access = {
+      ...userRuntime(),
+      runtime: { docs, home: '/home', layout: createAgentHomeLayout('/home') },
+    };
+    const opened = lifecycle.contribution.openUser?.(
+      context('user', scope('user', 'local'), undefined, {
+        [PLUGIN_USER_RUNTIME_CAPABILITY]: {
+          open: () => {
+            seenAtOpen = map.get('users/local/external-agent/tasks/t1.json') ?? null;
+            return access;
+          },
+        },
+      }),
+    );
+    await opened;
+
+    expect(seenAtOpen).toBeNull();
+    expect(map.get('users/local/external-agent/tasks/t1.json')).toBe('{"id":"t1"}');
+    expect(map.has('topos.external-agent/users/k-local/tasks/t1.json')).toBe(false);
   });
 
   it('组合根没交用户资源时不起长生命周期运行时（命令行按轮次装配）', async () => {

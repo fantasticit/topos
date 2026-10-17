@@ -11,7 +11,7 @@
 import type { DocStore } from '@topos/core';
 import type { PluginSessionControl } from '@topos/plugin-node-api';
 
-import { userPrefix } from '../../scope.js';
+import { userPrefix, WORKSPACE_BRANCH } from '../../scope.js';
 import { readExternalBinding } from '../../session-binding.js';
 import type { ExternalTask } from '../../task-types.js';
 
@@ -61,7 +61,7 @@ async function queueOf(
 
 /** 逐条报；一条报不出不拖累别的会话。 */
 export async function publishHeldQueues(ports: HeldQueuePorts): Promise<void> {
-  const prefix = `${userPrefix(ports.userId)}/workspaces`;
+  const prefix = `${userPrefix(ports.userId)}/${WORKSPACE_BRANCH}`;
   for (const key of await ports.docs.list(prefix)) {
     if (!key.includes('/sessions/') || !key.endsWith('.json')) {
       continue;
