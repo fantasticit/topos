@@ -41,7 +41,7 @@ export interface ComposerEditorHandle {
   /**
    * 只把触发针吃掉，不插任何东西。
    *
-   * 给**不产生芯片的那几档**用（召唤专家 / 专家团、换团队）：它们做的是一次状态变更，
+   * 给**不产生芯片的那几档**用（召唤专家 / 专家团、换成员组）：它们做的是一次状态变更，
    * 屏幕上不留引用，但那根 `/xxx` 得消失。此前它们走的是 `clear()` ——整段草稿一起没
    * ——那在 `/` 只能出现在开头的年代恰好等价，而现在它会**删掉用户已经写好的正文**。
    */
@@ -90,10 +90,8 @@ export function ComposerEditor(props: {
   history?: readonly string[] | undefined;
   ref?: Ref<ComposerEditorHandle | null>;
 }) {
-  const placeholderRef = useRef(
-    props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用技能与 Agent',
-  );
-  placeholderRef.current = props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用技能与 Agent';
+  const placeholderRef = useRef(props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用命令');
+  placeholderRef.current = props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用命令';
   const readyRef = useRef(props.onReady);
   readyRef.current = props.onReady;
   const options = useRef({
