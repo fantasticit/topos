@@ -206,6 +206,37 @@ const workspaces: WorkspacePackage[] = [
   },
 ];
 
+describe('被其它包配置引用的配置文件', () => {
+  const shared = workspaces.map((workspace) =>
+    workspace.name === '@topos/app'
+      ? { ...workspace, configDependencies: ['packages/topos-host/vitest.config.ts'] }
+      : workspace,
+  );
+
+  test('被引用的 vitest 配置一改，引用方本包进入计划，其余反向依赖仍不进', () => {
+    expect(affectedWorkspaceNames(['packages/topos-host/vitest.config.ts'], shared)).toEqual([
+      '@topos/app',
+      '@topos/host',
+    ]);
+  });
+
+  test('没有引用方时 vitest 配置只触发本包', () => {
+    expect(affectedWorkspaceNames(['packages/topos-host/vitest.config.ts'], workspaces)).toEqual([
+      '@topos/host',
+    ]);
+  });
+
+  test('真实仓库里 acceptance 引用 host 的 vitest 配置、ui 继承 app 的 tsconfig', () => {
+    const real = loadWorkspacePackages(repoRoot);
+    expect(affectedWorkspaceNames(['packages/topos-host/vitest.config.ts'], real)).toContain(
+      '@topos/plugin-acceptance',
+    );
+    expect(affectedWorkspaceNames(['packages/topos-app/tsconfig.json'], real)).toContain(
+      '@topos/ui',
+    );
+  });
+});
+
 describe('开发期配置文件的测试范围', () => {
   test('逐包判定 tsconfig.build.json 是否覆盖了 paths', () => {
     const byName = new Map(

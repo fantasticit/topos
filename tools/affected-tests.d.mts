@@ -7,6 +7,8 @@ export interface WorkspacePackage {
   readonly sourceAuditDependencies?: readonly string[];
   readonly scripts: readonly string[];
   /** 包内 `tsconfig.build.json` 自己声明了 `compilerOptions.paths`，构建不读 `tsconfig.json` 里的别名。 */
+  /** 本包配置文件 import / extends 的其它包配置（仓库相对路径）；被引用方一改，本包跟着进计划。 */
+  readonly configDependencies?: readonly string[];
   readonly buildOverridesPaths?: boolean;
   /** 本次推送里 `tsconfig.json` 只改了 `compilerOptions.paths`（由推送流程比对得出）。 */
   readonly tsconfigPathsOnly?: boolean;

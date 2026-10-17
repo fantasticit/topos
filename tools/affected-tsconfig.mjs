@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import ts from 'typescript';
 
@@ -66,4 +68,10 @@ export function withTsconfigPathsOnly(files, workspaces, updates, repoRoot, remo
       });
     return { ...workspace, tsconfigPathsOnly: pathsOnly };
   });
+}
+
+/** 读盘版：包目录里没有 `tsconfig.build.json` 就是没覆盖。 */
+export function buildOverridesPathsIn(directory) {
+  const file = path.join(directory, 'tsconfig.build.json');
+  return buildOverridesPaths(existsSync(file) ? readFileSync(file, 'utf8') : null);
 }
