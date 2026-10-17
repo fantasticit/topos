@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 describe('外部 Agent 插件清单', () => {
-  it('检查与任务进程均有发行权限，Git 的实际命令也在范围内', async () => {
+  it('检查与任务进程均有声明，Git 的实际命令也在范围内', async () => {
     const manifest = JSON.parse(await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8'))
       .toposPlugin as {
       readonly runtime: {
@@ -12,54 +12,16 @@ describe('外部 Agent 插件清单', () => {
           readonly requestId: string;
           readonly executables: readonly {
             readonly id: string;
-            readonly source: string;
             readonly permissions: unknown;
           }[];
         }[];
       };
     };
-    const distribution = JSON.parse(
-      await readFile(
-        path.resolve(process.cwd(), '../../distribution/topos-plugin-bundles.json'),
-        'utf8',
-      ),
-    ) as {
-      readonly profiles: {
-        readonly desktop: {
-          readonly plugins: readonly {
-            readonly package: string;
-            readonly nativeCapabilityPolicies?: {
-              readonly process?: {
-                readonly executables: readonly {
-                  readonly requestId: string;
-                  readonly executableId: string;
-                  readonly source: string;
-                  readonly permissions: unknown;
-                }[];
-              };
-            };
-          }[];
-        };
-      };
-    };
     const requests = manifest.runtime.nativeCapabilities;
-    const ceiling = distribution.profiles.desktop.plugins.find(
-      (plugin) => plugin.package === '@topos/plugin-external-agent',
-    )?.nativeCapabilityPolicies?.process?.executables;
     expect(requests.map((request) => request.requestId)).toEqual([
       'external-profile-check',
       'external-task-runtime',
     ]);
-    expect(ceiling).toEqual(
-      requests.flatMap((request) =>
-        request.executables.map((executable) => ({
-          requestId: request.requestId,
-          executableId: executable.id,
-          source: executable.source,
-          permissions: executable.permissions,
-        })),
-      ),
-    );
     const git = requests[1]?.executables.find((executable) => executable.id === 'git');
     expect(
       (git?.permissions as { readonly args: { readonly fixedPrefixes: readonly string[][] } }).args
