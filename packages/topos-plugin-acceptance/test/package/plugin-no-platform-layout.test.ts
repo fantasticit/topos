@@ -15,7 +15,7 @@
  *
  * 显式放行第二类「旧布局迁移」（`support/legacy-migration.ts`，规则见 `rules/plugin-boundary.md`）：
  * 只有文件名匹配 `*legacy-migration*.ts` 的模块可以出现旧布局字面量，且须满足头注释写明来源与目标、
- * 只被同包 `migrate.ts` 引用、同包有对应迁移测试三条约束。其余文件照旧判红，含用 `layout.root` 等
+ * 同包 `src/migrate.ts` 或 `src/node/migrate.ts` 入口 import 它（不得 re-export）且只有入口引用、同包有对应且含断言的迁移测试。其余文件照旧判红，含用 `layout.root` 等
  * 任意根拼 `users` / `workspaces` / `sessions-v2` 的写法（判据看字面量，不看根的变量名）。
  *
  * 存量放行在 `layout-debt.ts`，逐条写理由，**每一条都必须仍然命中**。门禁红了不许放宽判据，
@@ -30,8 +30,11 @@ import { LAYOUT_DEBT } from './support/layout-debt.js';
 import {
   headerNamesSourceAndTarget,
   isLegacyMigrationModule,
+  hasAssertingCase,
+  MIGRATION_ENTRY_FILE,
   migrationViolations,
   referencesModule,
+  reexportsModule,
 } from './support/legacy-migration.js';
 import {
   CODE_EXTENSIONS,
@@ -97,7 +100,7 @@ describe('插件不自拼平台存储布局', () => {
     expect(stale).toEqual([]);
   });
 
-  it('旧布局迁移模块满足三条约束：头注释、仅入口引用、有迁移测试', () => {
+  it('旧布局迁移模块满足四条约束：头注释、入口 import 且仅入口引用、有含断言的迁移测试', () => {
     expect(pluginPackages().flatMap(migrationViolations)).toEqual([]);
   });
 
@@ -114,6 +117,23 @@ describe('插件不自拼平台存储布局', () => {
       true,
     );
     expect(referencesModule("import { x } from './other.js';", 'x-legacy-migration')).toBe(false);
+    expect(MIGRATION_ENTRY_FILE.test('src/migrate.ts')).toBe(true);
+    expect(MIGRATION_ENTRY_FILE.test('src/node/migrate.ts')).toBe(true);
+    expect(MIGRATION_ENTRY_FILE.test('src/ui/migrate.ts')).toBe(false);
+    expect(MIGRATION_ENTRY_FILE.test('src/node/deep/migrate.ts')).toBe(false);
+    expect(reexportsModule("export * from './x-legacy-migration.js';", 'x-legacy-migration')).toBe(
+      true,
+    );
+    expect(reexportsModule("export { a } from './x-legacy-migration';", 'x-legacy-migration')).toBe(
+      true,
+    );
+    expect(reexportsModule("export * from './other.js';", 'x-legacy-migration')).toBe(false);
+    expect(reexportsModule("import { a } from './x-legacy-migration';", 'x-legacy-migration')).toBe(
+      false,
+    );
+    expect(hasAssertingCase("it('a', () => { expect(1).toBe(1); });")).toBe(true);
+    expect(hasAssertingCase("it('a', () => {});")).toBe(false);
+    expect(hasAssertingCase('expect(1).toBe(1);')).toBe(false);
   });
 
   it('判定自检：四类写法都认得，原语调用不误伤', () => {
