@@ -1,0 +1,133 @@
+import { parseSurfacePlatformRequest } from '@topos/plugin-contract';
+
+import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
+import { openExternalLink } from '@/platform/desktop/open-link.js';
+
+import { performCatalogRead } from './plugin-surface-catalog.js';
+import {
+  performInputRequest,
+  type InputRequestSurfaceRequest,
+} from './plugin-surface-input-request.js';
+import {
+  isChannelRequest,
+  performChannelRequest,
+  type SurfaceChannel,
+} from './plugin-surface-port.js';
+import { isHostingRequest, performHostingRequest } from './plugin-surface-hosting.js';
+import {
+  performConversationRequest,
+  performWorkspaceRequest,
+  type WorkspaceSurfaceRequest,
+} from './plugin-surface-requests.js';
+import { performAppearanceRequest } from './plugin-surface-appearance.js';
+import type { PluginSurfaceBridge, SurfacePlatform } from './plugin-surface-host-types.js';
+
+function performPreferenceAndNavigation(
+  platform: SurfacePlatform,
+  request: ReturnType<typeof parseSurfacePlatformRequest>,
+): Promise<unknown> {
+  if (request === null) {
+    return Promise.reject(new Error('插件界面请求不符合平台能力契约。'));
+  }
+  if (request.capability === 'preference.read') {
+    return Promise.resolve({ key: request.input.key, value: platform.keepAwake ?? false });
+  }
+  if (request.capability === 'preference.write') {
+    return platform.onSaveKeepAwake === undefined
+      ? Promise.reject(new Error('该偏好设置当前不可修改。'))
+      : platform.onSaveKeepAwake(request.input.value).then(() => ({ accepted: true }));
+  }
+  if (request.capability === 'navigation.targets') {
+    return Promise.resolve({ targets: platform.navigation?.targets ?? {} });
+  }
+  if (request.capability === 'navigation.open') {
+    if (
+      platform.navigation === undefined ||
+      !Object.values(platform.navigation.targets).includes(request.input.handle)
+    ) {
+      return Promise.reject(new Error('目标位置不可用。'));
+    }
+    platform.navigation.open(request.input.handle);
+    return Promise.resolve({ accepted: true });
+  }
+  return Promise.reject(new Error('插件界面请求不符合平台能力契约。'));
+}
+
+export function performRequest(
+  bridge: PluginSurfaceBridge,
+  surface: PluginCatalogSurface,
+  sessionToken: string,
+  platform: SurfacePlatform,
+  request: { readonly capability: string; readonly input: Record<string, unknown> },
+  channel: SurfaceChannel,
+): Promise<unknown> {
+  const parsed = parseSurfacePlatformRequest(request.capability, request.input);
+  if (parsed === null || surface.lifecycle !== 'runtime') {
+    return Promise.reject(new Error('插件界面请求不符合平台能力契约。'));
+  }
+  if (isChannelRequest(parsed)) {
+    return performChannelRequest(channel, parsed);
+  }
+  if (isHostingRequest(parsed)) {
+    return performHostingRequest(surface.pluginId, platform, parsed);
+  }
+  if (parsed.capability.startsWith('workspace.')) {
+    return performWorkspaceRequest(platform, parsed as WorkspaceSurfaceRequest);
+  }
+  if (parsed.capability === 'composer.insertText') {
+    const text = parsed.input.text;
+    if (platform.onCompose === undefined) {
+      return Promise.reject(new Error('编写请求不可用。'));
+    }
+    platform.onCompose(text);
+    return Promise.resolve({ accepted: true });
+  }
+  if (parsed.capability === 'catalog.read') {
+    return performCatalogRead(
+      bridge,
+      parsed.input,
+      (kind) => (platform as unknown as Record<string, readonly unknown[] | undefined>)[kind],
+    );
+  }
+  if (parsed.capability.startsWith('preference.') || parsed.capability.startsWith('navigation.')) {
+    return performPreferenceAndNavigation(platform, parsed);
+  }
+  if (parsed.capability.startsWith('conversation.')) {
+    return performConversationRequest(bridge, platform, parsed, surface);
+  }
+  if (parsed.capability.startsWith('input-request.')) {
+    return performInputRequest(
+      surface,
+      platform.inputRequest,
+      parsed as InputRequestSurfaceRequest,
+    );
+  }
+  if (parsed.capability.startsWith('appearance.')) {
+    return performAppearanceRequest(
+      platform.appearance,
+      parsed as Parameters<typeof performAppearanceRequest>[1],
+    );
+  }
+  if (parsed.capability === 'external.open') {
+    return openExternalLink(window, parsed.input.url).then((accepted) => {
+      if (!accepted) {
+        throw new Error('系统浏览器当前不可用。');
+      }
+      return { accepted: true };
+    });
+  }
+  if (parsed.capability === 'process-grants.authorize') {
+    return platform.onAuthorizeProcesses === undefined
+      ? Promise.reject(new Error('本机程序授权当前不可用。'))
+      : platform.onAuthorizeProcesses(parsed.input.requests).then((authorized) => ({ authorized }));
+  }
+  if (parsed.capability !== 'control.call') {
+    return Promise.reject(new Error('插件界面请求不符合平台能力契约。'));
+  }
+  return bridge.call('plugin.call', {
+    pluginId: surface.pluginId,
+    method: parsed.input.method,
+    params: parsed.input.params,
+    surfaceSession: sessionToken,
+  });
+}

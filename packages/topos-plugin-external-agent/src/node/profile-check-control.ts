@@ -40,7 +40,14 @@ function requiredContext(context: PluginBackgroundServiceContext): RequiredConte
   return context as RequiredContext;
 }
 
-const PROFILE_ENVIRONMENT_KEYS = ['PATH'] as const;
+const PROFILE_ENVIRONMENT_KEYS = [
+  'PATH',
+  'HOME',
+  'USER',
+  'XDG_CONFIG_HOME',
+  'XDG_CACHE_HOME',
+  'XDG_DATA_HOME',
+] as const;
 
 function environmentOf(
   environment: Readonly<Record<string, string | undefined>> | undefined,

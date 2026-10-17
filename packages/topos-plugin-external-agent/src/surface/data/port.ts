@@ -26,6 +26,7 @@ export function createExternalAgentPort(
   const invoke = (method: string, params: Readonly<Record<string, unknown>> = {}) =>
     client.callControl(method, params);
   const monitor = monitorPort(client, workspaceId);
+  const platformCall = client.call?.bind(client);
   return {
     ...monitor,
     // 任务一变，本插件的监控主题就发一次失效；会话里的那几块界面据它重读。
@@ -41,6 +42,32 @@ export function createExternalAgentPort(
     async check(id) {
       return (await invoke('external-agent.check', { id })) as Availability;
     },
+    ...(platformCall === undefined
+      ? {}
+      : {
+          async authorize(profile: ExternalProfile, purpose: 'check' | 'run') {
+            const result = (await platformCall('process-grants.authorize', {
+              requests:
+                purpose === 'check'
+                  ? [
+                      {
+                        requestId: 'external-profile-check',
+                        executableId: profile.provider,
+                        command: profile.command,
+                      },
+                    ]
+                  : [
+                      {
+                        requestId: 'external-task-runtime',
+                        executableId: profile.provider,
+                        command: profile.command,
+                      },
+                      { requestId: 'external-task-runtime', executableId: 'git', command: 'git' },
+                    ],
+            })) as { authorized?: boolean };
+            return result.authorized === true;
+          },
+        }),
     async binding(sessionId) {
       return (await invoke('external-agent.binding', {
         ...scope,

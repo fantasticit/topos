@@ -58,6 +58,20 @@ describe('外部 Agent 可用性', () => {
     expect(result.state).toBe('check-failed');
   });
 
+  it('发行策略缺失不能通过用户授权修复', async () => {
+    const supervisor = fakeProcess(() => {});
+    supervisor.launch = async () => {
+      throw new Error('process capability 拒绝启动：deployment-ceiling');
+    };
+    const result = await checkExternalProfile(
+      { id: 'codex', name: 'Codex', provider: 'codex', enabled: true, command: 'codex' },
+      supervisor,
+      {},
+      process.cwd(),
+    );
+    expect(result.state).toBe('check-failed');
+  });
+
   it('版本检查后授权被撤销仍显示需要授权', async () => {
     const supervisor = fakeProcess(() => {});
     let launches = 0;

@@ -46,7 +46,12 @@
                 },
                 "env": {
                   "inheritKeys": [
-                    "PATH"
+                    "PATH",
+                    "HOME",
+                    "USER",
+                    "XDG_CONFIG_HOME",
+                    "XDG_CACHE_HOME",
+                    "XDG_DATA_HOME"
                   ],
                   "literalKeys": [],
                   "secretSlots": []
@@ -67,7 +72,8 @@
                   "maxAttempts": 0,
                   "windowMs": 60000
                 }
-              }
+              },
+              "userSelected": true
             },
             {
               "id": "claude",
@@ -103,7 +109,12 @@
                 },
                 "env": {
                   "inheritKeys": [
-                    "PATH"
+                    "PATH",
+                    "HOME",
+                    "USER",
+                    "XDG_CONFIG_HOME",
+                    "XDG_CACHE_HOME",
+                    "XDG_DATA_HOME"
                   ],
                   "literalKeys": [],
                   "secretSlots": []
@@ -124,7 +135,8 @@
                   "maxAttempts": 0,
                   "windowMs": 60000
                 }
-              }
+              },
+              "userSelected": true
             },
             {
               "id": "gemini",
@@ -160,7 +172,12 @@
                 },
                 "env": {
                   "inheritKeys": [
-                    "PATH"
+                    "PATH",
+                    "HOME",
+                    "USER",
+                    "XDG_CONFIG_HOME",
+                    "XDG_CACHE_HOME",
+                    "XDG_DATA_HOME"
                   ],
                   "literalKeys": [],
                   "secretSlots": []
@@ -181,7 +198,8 @@
                   "maxAttempts": 0,
                   "windowMs": 60000
                 }
-              }
+              },
+              "userSelected": true
             },
             {
               "id": "antigravity",
@@ -217,7 +235,12 @@
                 },
                 "env": {
                   "inheritKeys": [
-                    "PATH"
+                    "PATH",
+                    "HOME",
+                    "USER",
+                    "XDG_CONFIG_HOME",
+                    "XDG_CACHE_HOME",
+                    "XDG_DATA_HOME"
                   ],
                   "literalKeys": [],
                   "secretSlots": []
@@ -225,6 +248,371 @@
                 "cwd": {
                   "kinds": [
                     "user-home"
+                  ]
+                },
+                "network": false,
+                "gui": false,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 30000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              },
+              "userSelected": true
+            }
+          ]
+        },
+        {
+          "id": "process",
+          "version": 1,
+          "requestId": "external-task-runtime",
+          "executables": [
+            {
+              "id": "codex",
+              "source": "system",
+              "commandNames": [
+                "codex"
+              ],
+              "userSelected": true,
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    [
+                      "app-server"
+                    ]
+                  ],
+                  "allowTrailing": true,
+                  "maxCount": 100,
+                  "maxBytes": 16384
+                },
+                "env": {
+                  "inheritKeys": [
+                    "APPDATA",
+                    "COLORTERM",
+                    "ComSpec",
+                    "HOME",
+                    "LANG",
+                    "LC_ALL",
+                    "LOCALAPPDATA",
+                    "LOGNAME",
+                    "PATH",
+                    "PATHEXT",
+                    "SHELL",
+                    "SystemRoot",
+                    "TEMP",
+                    "TERM",
+                    "TMP",
+                    "TMPDIR",
+                    "USER",
+                    "USERPROFILE",
+                    "XDG_CACHE_HOME",
+                    "XDG_CONFIG_HOME",
+                    "XDG_DATA_HOME"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "workspace"
+                  ]
+                },
+                "network": true,
+                "gui": false,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 30000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              }
+            },
+            {
+              "id": "claude",
+              "source": "system",
+              "commandNames": [
+                "claude"
+              ],
+              "userSelected": true,
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    [
+                      "-p",
+                      "--output-format",
+                      "stream-json"
+                    ]
+                  ],
+                  "allowTrailing": true,
+                  "maxCount": 100,
+                  "maxBytes": 16384
+                },
+                "env": {
+                  "inheritKeys": [
+                    "APPDATA",
+                    "COLORTERM",
+                    "ComSpec",
+                    "HOME",
+                    "LANG",
+                    "LC_ALL",
+                    "LOCALAPPDATA",
+                    "LOGNAME",
+                    "PATH",
+                    "PATHEXT",
+                    "SHELL",
+                    "SystemRoot",
+                    "TEMP",
+                    "TERM",
+                    "TMP",
+                    "TMPDIR",
+                    "USER",
+                    "USERPROFILE",
+                    "XDG_CACHE_HOME",
+                    "XDG_CONFIG_HOME",
+                    "XDG_DATA_HOME"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "workspace"
+                  ]
+                },
+                "network": true,
+                "gui": false,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 30000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              }
+            },
+            {
+              "id": "gemini",
+              "source": "system",
+              "commandNames": [
+                "gemini"
+              ],
+              "userSelected": true,
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    [
+                      "--output-format",
+                      "stream-json"
+                    ]
+                  ],
+                  "allowTrailing": true,
+                  "maxCount": 100,
+                  "maxBytes": 16384
+                },
+                "env": {
+                  "inheritKeys": [
+                    "APPDATA",
+                    "COLORTERM",
+                    "ComSpec",
+                    "HOME",
+                    "LANG",
+                    "LC_ALL",
+                    "LOCALAPPDATA",
+                    "LOGNAME",
+                    "PATH",
+                    "PATHEXT",
+                    "SHELL",
+                    "SystemRoot",
+                    "TEMP",
+                    "TERM",
+                    "TMP",
+                    "TMPDIR",
+                    "USER",
+                    "USERPROFILE",
+                    "XDG_CACHE_HOME",
+                    "XDG_CONFIG_HOME",
+                    "XDG_DATA_HOME"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "workspace"
+                  ]
+                },
+                "network": true,
+                "gui": false,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 30000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              }
+            },
+            {
+              "id": "antigravity",
+              "source": "system",
+              "commandNames": [
+                "agy"
+              ],
+              "userSelected": true,
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    [
+                      "--input-format",
+                      "stream-json",
+                      "--output-format",
+                      "stream-json"
+                    ]
+                  ],
+                  "allowTrailing": true,
+                  "maxCount": 100,
+                  "maxBytes": 16384
+                },
+                "env": {
+                  "inheritKeys": [
+                    "APPDATA",
+                    "COLORTERM",
+                    "ComSpec",
+                    "HOME",
+                    "LANG",
+                    "LC_ALL",
+                    "LOCALAPPDATA",
+                    "LOGNAME",
+                    "PATH",
+                    "PATHEXT",
+                    "SHELL",
+                    "SystemRoot",
+                    "TEMP",
+                    "TERM",
+                    "TMP",
+                    "TMPDIR",
+                    "USER",
+                    "USERPROFILE",
+                    "XDG_CACHE_HOME",
+                    "XDG_CONFIG_HOME",
+                    "XDG_DATA_HOME"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "workspace"
+                  ]
+                },
+                "network": true,
+                "gui": false,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 30000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              }
+            },
+            {
+              "id": "git",
+              "source": "system",
+              "commandNames": [
+                "git"
+              ],
+              "userSelected": true,
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    [
+                      "rev-parse"
+                    ],
+                    [
+                      "status"
+                    ],
+                    [
+                      "symbolic-ref"
+                    ],
+                    [
+                      "worktree"
+                    ],
+                    [
+                      "add"
+                    ],
+                    [
+                      "commit"
+                    ],
+                    [
+                      "switch"
+                    ],
+                    [
+                      "merge"
+                    ],
+                    [
+                      "for-each-ref"
+                    ],
+                    [
+                      "diff"
+                    ],
+                    [
+                      "ls-files"
+                    ],
+                    [
+                      "write-tree"
+                    ],
+                    [
+                      "cat-file"
+                    ]
+                  ],
+                  "allowTrailing": true,
+                  "maxCount": 100,
+                  "maxBytes": 16384
+                },
+                "env": {
+                  "inheritKeys": [
+                    "APPDATA",
+                    "COLORTERM",
+                    "ComSpec",
+                    "HOME",
+                    "LANG",
+                    "LC_ALL",
+                    "LOCALAPPDATA",
+                    "LOGNAME",
+                    "PATH",
+                    "PATHEXT",
+                    "SHELL",
+                    "SystemRoot",
+                    "TEMP",
+                    "TERM",
+                    "TMP",
+                    "TMPDIR",
+                    "USER",
+                    "USERPROFILE",
+                    "XDG_CACHE_HOME",
+                    "XDG_CONFIG_HOME",
+                    "XDG_DATA_HOME"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "workspace"
                   ]
                 },
                 "network": false,

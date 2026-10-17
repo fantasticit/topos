@@ -30,9 +30,7 @@ S-UI-01 · v1 · 2026-10-17 · 初稿，待实现对照验收。可编辑源：`
 
 用户截图中的 `grant-missing-or-revoked` 不是 Codex 或 Claude Code 的版本检查结果，而是程序启动前由宿主 `process` 策略返回的拒绝。`checkExternalProfile` 过去把除 `ENOENT` 以外的所有启动失败折叠成「版本不兼容」，导致四张卡片同报错误状态。现在将缺失授权归为「需要程序授权」，将其他进程后端失败归为「检查失败」，并隐藏内部拒绝码。
 
-这只修正诊断，不能让本机程序运行：`distribution/topos-plugin-bundles.json` 给 external-agent 声明了 `process` 能力，但未提供 `nativeCapabilityPolicies.process` 部署上限；`packages/topos-plugin-external-agent/package.json` 目前只声明 `external-profile-check`，任务执行使用的 `external-task-runtime` 还未声明；生产代码没有签发 `users/plugin-native-grants.json` 的用户确认入口。三层必须全部接通，且 system executable 的授权须绑定用户确认过的规范绝对路径和 SHA-256，不能通过更换状态文案、跳过 grant 或直接调用子进程来替代。
-
-当前改动保留了原有 fail-closed 行为。授权入口、部署上限与任务运行策略仍须作为本项后续实现，完成后才能称「Agent 运行时可用」。
+本项将三层补齐：发行 catalog 提供只读的 `nativeCapabilityPolicies.process` 上限；插件清单同时声明 `external-profile-check` 与 `external-task-runtime`，覆盖提供方程序和 Git；宿主预览时解析规范绝对路径、计算 SHA-256，弹窗确认后才写 `users/plugin-native-grants.json`。确认前复核全部程序与插件摘要，任何一项变化都不写新授权；实际启动仍由 `process` broker 再次裁决。图形界面 PATH 不含常见安装目录时，预览还能在用户的 `.local/bin`、macOS Homebrew 目录及 ChatGPT 应用内查找 Codex。已授权程序更新后需要重新确认。
 
 ## 程序授权界面初稿
 
@@ -40,4 +38,18 @@ S-UI-02 · v2 · 2026-10-17 · 初稿，待实现对照验收。可编辑源：`
 
 ![S-UI-02：本机程序授权确认初稿](assets/ux-draft-v2.png)
 
-用户从运行时卡片发起检查时，平台先解析程序的规范绝对路径并计算 SHA-256，然后由宿主弹窗展示路径、摘要及将授予的检查与任务执行范围。确认后才持久化 grant，再执行检查。取消不写账本。程序内容或插件包变更后，旧授权失效并重新展示确认；授权身份只取当前插件、声明的请求及用户确认的程序，不接受界面自报的包摘要。授权 Git 时同屏逐项展示，不把它藏进「授权并检查」背后。窄窗口下正文区滚动，标题和操作区固定。
+用户从运行时卡片发起检查时，平台先解析程序的规范绝对路径并计算 SHA-256，然后由宿主弹窗展示路径、摘要及检查范围。确认后才持久化 grant，再执行检查。首次执行任务前，用户在卡片中选择「授权运行」，弹窗分别展示提供方程序与 Git 的执行范围；缺少 Git 不阻断只读状态检查。取消不写账本。程序内容或插件包变更后，旧授权失效并重新展示确认；授权身份只取当前插件、声明的请求及用户确认的程序，不接受界面自报的包摘要。窄窗口下正文区滚动，标题和操作区固定。
+
+## 实现对照
+
+以下为 2026-10-17 的浏览器实现验收截图，均使用真实组件与测试数据；轨迹短弹窗截图中的两条记录是测试夹具，授权弹窗中的路径和摘要也为测试夹具。
+
+![技能详情实现：标题与正文沿同一左轴](assets/implementation-skill.png)
+
+![轨迹短记录弹窗实现：外框随内容收敛](assets/implementation-trajectory-modal.png)
+
+![轨迹详情实现：右侧页签正文独立滚动](assets/implementation-trajectory-detail.png)
+
+![本机程序授权弹窗实现：显示路径、摘要与范围](assets/implementation-process-grant.png)
+
+与初稿相比，授权弹窗使用现有 Ant Design 浮层与产品主题，程序身份按路径逐项列出，SHA-256 完整可见。审查时发现状态检查不应被执行授权或 Git 安装情况阻断，因此将检查和运行拆为两个明确动作；任务如果未经运行授权而直接启动，会给出前往运行时设置的恢复指引。技能详情保留既有 Markdown 阅读样式，仅去掉额外的居中宽度约束。轨迹外框的高度由界面上报，详情保留既有左右分栏和页签。发送方式只修改无偏好时的缺省值，不改变已保存的选择。

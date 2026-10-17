@@ -145,4 +145,57 @@ describe('目录声明的会话观察面', () => {
       ),
     );
   });
+
+  it('本机程序授权由宿主弹窗展示路径与摘要，确认后才写授权账本', async () => {
+    useTestMessageChannel();
+    const call = vi.fn(async (method: string) => {
+      if (method === 'plugin.process-grants.preview') {
+        return {
+          token: 'grant-token',
+          offers: [
+            {
+              path: '/usr/local/bin/worker',
+              sha256: `sha256:${'a'.repeat(64)}`,
+              cwdKinds: ['workspace'],
+              network: true,
+              alreadyGranted: false,
+            },
+          ],
+        };
+      }
+      if (method === 'plugin.process-grants.confirm') {
+        return { accepted: true };
+      }
+      return {
+        path: '/plugin-surface/opaque/dist/index.html',
+        nonce: 'surface-nonce',
+        sessionToken: 'surface-session',
+        generation: 1,
+      };
+    });
+    render(
+      <ConversationOverlays
+        bridge={bridgeOf(call)}
+        conversation={{ sessionId: 'session-1', title: '第一问', pulse: 1 }}
+        onClose={() => undefined}
+        surface={{ ...surface, pluginId: '@fixture/worker' }}
+      >
+        <div />
+      </ConversationOverlays>,
+    );
+    const port = await connectSurface('records', { nonce: 'surface-nonce', generation: 1 });
+    port.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'grant-1',
+      capability: 'process-grants.authorize',
+      input: { requests: [{ requestId: 'check', executableId: 'worker', command: 'worker' }] },
+    });
+    expect(await screen.findByText('授权本机程序')).not.toBeNull();
+    expect(screen.getByText('/usr/local/bin/worker')).not.toBeNull();
+    expect(call).not.toHaveBeenCalledWith('plugin.process-grants.confirm', expect.anything());
+    fireEvent.click(screen.getByRole('button', { name: '授权运行' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('plugin.process-grants.confirm', { token: 'grant-token' }),
+    );
+  });
 });

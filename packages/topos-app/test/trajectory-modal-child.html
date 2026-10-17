@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8" /></head><body style="margin:0;font:14px system-ui,sans-serif">
+  <main style="padding:14px 20px">
+    <div style="display:flex;gap:14px;align-items:center;padding:12px 0">
+      <strong style="min-width:88px">系统提示</strong><span>本次运行已启动</span>
+    </div>
+    <div style="display:flex;gap:14px;align-items:center;padding:12px 0">
+      <strong style="min-width:88px">助手消息</strong><span>正在整理结果</span>
+    </div>
+  </main>
+  <script>
+    window.addEventListener('message', (event) => {
+      if (event.data?.kind !== 'topos.surface.connected') return;
+      const port = event.ports[0];
+      port.postMessage({
+        kind: 'topos.surface.request', requestId: 'height-1',
+        capability: 'surface.report', input: { height: 200 },
+      });
+    });
+    window.parent.postMessage({
+      kind: 'topos.surface.connect', protocol: { major: 1, minor: 0 },
+      nonce: 'preview-nonce', surfaceId: 'records', generation: 1,
+    }, '*');
+  </script>
+</body></html>

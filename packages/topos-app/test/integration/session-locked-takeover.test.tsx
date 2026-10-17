@@ -97,7 +97,7 @@ async function sendOnce(): Promise<void> {
   await waitUntil(() => document.querySelector('[data-composer-input]') !== null);
   await user.click(document.querySelector('[data-composer-input]') as HTMLElement);
   await user.keyboard('在吗');
-  await user.keyboard('{Meta>}{Enter}{/Meta}');
+  await user.keyboard('{Enter}');
   await waitUntil(() => document.querySelector('[data-session-locked]') !== null);
 }
 
@@ -211,7 +211,7 @@ describe('别的失败不摆接管按钮', () => {
 
     await user.click(document.querySelector('[data-composer-input]') as HTMLElement);
     await user.keyboard('在吗');
-    await user.keyboard('{Meta>}{Enter}{/Meta}');
+    await user.keyboard('{Enter}');
     await waitUntil(() => document.querySelector('[data-submit-error]') !== null);
 
     expect(document.querySelector('[data-session-takeover]')).toBeNull();

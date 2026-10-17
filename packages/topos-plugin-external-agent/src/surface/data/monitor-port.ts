@@ -1,5 +1,6 @@
 /** 平台给本插件界面的那几样（`@topos/plugin-ui-api` 客户端的子集）：调自己的 control、订自己的主题。 */
 export interface SurfaceControlClient {
+  call?(method: string, params?: Readonly<Record<string, unknown>>): Promise<unknown>;
   callControl(method: string, params?: Readonly<Record<string, unknown>>): Promise<unknown>;
   subscribe(
     topic: string,

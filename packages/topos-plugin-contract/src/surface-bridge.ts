@@ -1,3 +1,4 @@
+import { parseProcessGrantRequest } from './surface-process-grants.js';
 import { createConversationInputOf, type CreateConversationInput } from './surface-conversation.js';
 
 export const SURFACE_PLATFORM_CAPABILITIES = [
@@ -33,6 +34,7 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'surface.dismiss',
   'surface.openPanel',
   'surface.panel',
+  'process-grants.authorize',
 ] as const;
 
 /**
@@ -216,7 +218,17 @@ export type SurfacePlatformRequest =
       };
     }
   /** 面板读回打开它时交的那份 `input`；不是面板（或没人交过）即空对象。 */
-  | { readonly capability: 'surface.panel'; readonly input: Readonly<Record<never, never>> };
+  | { readonly capability: 'surface.panel'; readonly input: Readonly<Record<never, never>> }
+  | {
+      readonly capability: 'process-grants.authorize';
+      readonly input: {
+        readonly requests: readonly {
+          readonly requestId: string;
+          readonly executableId: string;
+          readonly command: string;
+        }[];
+      };
+    };
 
 function recordOf(value: unknown): Readonly<Record<string, unknown>> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -566,6 +578,7 @@ export function parseSurfacePlatformRequest(
     parseExternalRequest(capability, input) ??
     parseAppearanceRequest(capability, input) ??
     parseTopicRequest(capability, input) ??
+    parseProcessGrantRequest(capability, input) ??
     parseReportRequest(capability, input)
   );
 }

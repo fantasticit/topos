@@ -94,7 +94,7 @@ export async function checkExternalProfile(
 }
 
 function failureState(message: string): AgentAvailabilityState {
-  if (/grant-missing-or-revoked|process-policy-unavailable|deployment-ceiling/u.test(message)) {
+  if (/grant-missing-or-revoked/u.test(message)) {
     return 'permission-required';
   }
   if (message.includes('process capability 拒绝启动：')) {
@@ -104,8 +104,8 @@ function failureState(message: string): AgentAvailabilityState {
 }
 
 function failureDetail(message: string): string {
-  if (/grant-missing-or-revoked|process-policy-unavailable|deployment-ceiling/u.test(message)) {
-    return '运行时未取得本机程序授权。当前应用尚未提供授权入口，暂时无法检查或运行。';
+  if (/grant-missing-or-revoked/u.test(message)) {
+    return '运行时尚未取得本机程序授权。请在 Agent 运行时设置中重新检查状态并确认授权。';
   }
   return message.includes('process capability 拒绝启动：')
     ? '本机程序启动失败，请查看应用日志并重试。'

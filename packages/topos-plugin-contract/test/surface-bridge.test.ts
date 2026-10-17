@@ -37,11 +37,27 @@ describe('插件界面平台能力契约', () => {
       'surface.dismiss',
       'surface.openPanel',
       'surface.panel',
+      'process-grants.authorize',
     ]);
     expect(parseSurfacePlatformRequest('workspace.current', {})).toEqual({
       capability: 'workspace.current',
       input: {},
     });
+    expect(
+      parseSurfacePlatformRequest('process-grants.authorize', {
+        requests: [{ requestId: 'check', executableId: 'worker', command: 'worker' }],
+      }),
+    ).toEqual({
+      capability: 'process-grants.authorize',
+      input: { requests: [{ requestId: 'check', executableId: 'worker', command: 'worker' }] },
+    });
+    expect(
+      parseSurfacePlatformRequest('process-grants.authorize', {
+        requests: [
+          { requestId: 'check', executableId: 'worker', command: 'worker', pluginId: 'other' },
+        ],
+      }),
+    ).toBeNull();
     expect(parseSurfacePlatformRequest('workspace.select', { workspaceId: 'one' })).toEqual({
       capability: 'workspace.select',
       input: { workspaceId: 'one' },

@@ -141,7 +141,7 @@ describe('排队条与宿主之间那条线', () => {
 
     const editor = document.querySelector('[data-composer-input]') as HTMLElement;
     editor.focus();
-    await user.keyboard('改过了{Meta>}{Enter}{/Meta}');
+    await user.keyboard('改过了{Enter}');
     await settle();
 
     expect(host.calls.find((one) => one.method === 'session.queue.update')?.params).toEqual({

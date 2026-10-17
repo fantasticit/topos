@@ -190,6 +190,15 @@ describe.each(engines)('技能详情弹窗几何（%s）', (_name, type) => {
   it('正文起点与弹窗标题左对齐', async () => {
     const page = await openDetail(1100, 800);
     try {
+      const shots = process.env['TOPOS_UI_IMPLEMENTATION_SHOTS'];
+      if (shots !== undefined && _name === 'Chromium') {
+        await page.locator('.skill-reader-modal').evaluate(async (modal) => {
+          await Promise.all(
+            modal.getAnimations({ subtree: true }).map((animation) => animation.finished),
+          );
+        });
+        await page.screenshot({ path: path.join(shots, 'implementation-skill.png') });
+      }
       const offset = await page.evaluate(() => {
         const title = document.querySelector('.skill-reader-modal .ant-modal-title');
         const body = document.querySelector('.skill-reader h1');

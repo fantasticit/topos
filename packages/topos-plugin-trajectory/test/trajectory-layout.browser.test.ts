@@ -61,6 +61,10 @@ beforeAll(async () => {
     ).toBe('auto');
   }
   await page.getByRole('tab', { name: '内容' }).click();
+  const shots = process.env['TOPOS_UI_IMPLEMENTATION_SHOTS'];
+  if (shots !== undefined) {
+    await page.screenshot({ path: path.join(shots, 'implementation-trajectory-detail.png') });
+  }
   const paneHeightAfter = await pane.evaluate((node) => node.getBoundingClientRect().height);
   const longReportedHeight = Number(
     await page.locator('#root').getAttribute('data-reported-height'),
@@ -114,6 +118,9 @@ beforeAll(async () => {
   await shortPage.goto(`${origin}test/trajectory-layout.html?short=true`);
   const shortLedger = shortPage.locator('[data-trajectory-ledger]');
   await shortLedger.waitFor();
+  if (shots !== undefined) {
+    await shortPage.screenshot({ path: path.join(shots, 'implementation-trajectory-short.png') });
+  }
   const shortGeometry = await shortLedger.evaluate((node) => {
     const canvas = node.firstElementChild;
     if (!(canvas instanceof HTMLElement)) {

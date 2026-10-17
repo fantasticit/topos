@@ -182,6 +182,7 @@ export interface ExternalAgentPort {
   upsert(profile: ExternalProfile): Promise<void>;
   remove(id: string): Promise<void>;
   check(id: string): Promise<Availability>;
+  authorize?(profile: ExternalProfile, purpose: 'check' | 'run'): Promise<boolean>;
   binding(sessionId: string): Promise<ExternalBinding | null>;
   tasks(sessionId: string): Promise<readonly ExternalTaskView[]>;
   logs(sessionId: string, taskId: string, after?: number): Promise<readonly ExternalLog[]>;
