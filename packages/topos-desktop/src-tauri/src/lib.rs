@@ -511,7 +511,7 @@ fn bundled_node() -> Option<PathBuf> {
 ///
 /// 这里曾经指的是命令行的 `bin/topos.mjs`，走 `topos daemon start`。那条路是错的，
 /// 而且错得很难查：命令行那套后台服务**根本不启动宿主**——拉起来的进程没有控制面、
-/// 没有自动化存储、没有调度器，写的是 `<home>/daemon/instance.json`，而壳读的
+/// 没有任务存储、没有调度器，写的是 `<home>/daemon/instance.json`，而壳读的
 /// `daemon.json` 压根不会出现。现象是壳成功 spawn、子进程打印「已启动」、
 /// 然后壳在这里轮询 30 秒超时。
 fn bundled_host_entry(app: &AppHandle) -> Option<PathBuf> {

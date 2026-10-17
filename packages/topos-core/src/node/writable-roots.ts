@@ -84,7 +84,7 @@ export interface WritableRootsByModeHooks {
 
 /**
  * **按沙箱权限档位区分的额外可写根**，绝对路径；返回的工作区落点均已建好。主运行与
- * 派生运行（团队成员 / 子代理）共用这一份。
+ * 派生运行（组内成员 / 派生运行）共用这一份。
  *
  * 两部分，缺一不可：
  *
@@ -109,7 +109,7 @@ export interface WritableRootsByModeHooks {
  * 尾段保留词法形式、不报错，于是问题一路顺到后端：`exec/backends/bwrap.ts` 对每个可写
  * 根无条件 `--bind <root> <root>`、**不做存在性过滤**，而 bwrap 对不存在的 source 直接
  * `die()` ——载荷根本没被 exec，走 `never-ran` 终止整轮。也就是说：Linux 宿主上一个
- * **全新工作区**里第一次派成员或子代理，它的每一条命令都起不来。Landlock 那条同样只按
+ * **全新工作区**里第一次派成员或派生运行，它的每一条命令都起不来。Landlock 那条同样只按
  * 包含关系过滤。macOS 的 seatbelt 对不存在的 `(subpath …)` 无所谓，所以这条在本机跑
  * 不出来——这也是它值得单独一份用例的理由。
  *

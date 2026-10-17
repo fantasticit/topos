@@ -19,7 +19,7 @@
  *
  * `desktop_system_state` / `set_autostart` / `set_keep_awake` / `set_background_enabled` /
  * `request_notification_permission` 同样属于壳的职责：它们只接操作系统登录项、休眠与
- * 通知权限，不认识工作区、会话或连接器。
+ * 通知权限，不认识工作区、会话或外部接入。
  */
 export const INVOKE_ALLOWLIST = [
   'pick_path',

@@ -1,8 +1,8 @@
 /**
  * 默认工具表（tasks 5.9）。
  *
- * **不含子代理类入口**，且这件事有机检守着。它的意义不在「现在没写」，而在
- * 「将来有人顺手加进来时会变红」——子代理会把审批、边界、预算与可观测性的整套
+ * **不含派生运行类入口**，且这件事有机检守着。它的意义不在「现在没写」，而在
+ * 「将来有人顺手加进来时会变红」——派生运行会把审批、边界、预算与可观测性的整套
  * 语义复制一份到一个新的执行面上，那必须是一次显式的设计决定，不是某次装配里
  * 多写的一行。
  *
@@ -91,7 +91,7 @@ export interface DefaultToolsOptions {
    */
   readonly readableRoots?: readonly string[] | undefined;
   /**
-   * `Write` / `Edit` 的 `scope: 'runtime'` 放行哪些目录（主题等），**由组合根从
+   * `Write` / `Edit` 的 `scope: 'runtime'` 放行哪些目录（宿主开放的数据子目录），**由组合根从
    * `runtimeWritableRoots` 那一份配置派生**，并在构造期经 `assertRuntimeWriteAccess`
    * 校验——一个把 `<home>/bin` 或会话日志圈进去的配置在这里当场炸。
    *

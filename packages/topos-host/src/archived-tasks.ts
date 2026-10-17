@@ -72,7 +72,7 @@ async function archivedOf(host: ToposHost, workspaceId: string): Promise<readonl
   const workspace = await host.workspaceOf(workspaceId);
   const out: ArchivedTask[] = [];
   for (const entry of await listSessionEntries(workspace)) {
-    // 与任务列表同一条判据（`restoredSessionsOf`）：子代理与成员跑在自己的会话上，
+    // 与任务列表同一条判据（`restoredSessionsOf`）：派生运行与成员跑在自己的会话上，
     // 列出来就是几条用户从没开过的裸 uuid。
     if (isDerivedSessionId(entry.sessionId)) {
       continue;

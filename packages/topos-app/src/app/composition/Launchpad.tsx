@@ -2,7 +2,7 @@ import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from '@/shared/ui/panes.module.css';
 
 /*
- * 从 `AppPanes.tsx` 搬出来单独成文件：起始页是首屏，而那个文件里还住着插件、技能、
+ * 从 `AppPanes.tsx` 搬出来单独成文件：起始页是首屏，而那个文件里还住着插件、扩展能力、
  * 专家那几页——打包按文件切分，它们同住一个文件就没法按路由懒加载。
  */
 

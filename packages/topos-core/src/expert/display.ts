@@ -28,7 +28,7 @@
 import type { ExpertConfig, ExpertName } from './types.js';
 
 export interface ExpertDisplay {
-  /** 专家标识。**召唤与派子代理认的是它**，不是下面那些给人看的字。 */
+  /** 专家标识。**召唤与派派生运行认的是它**，不是下面那些给人看的字。 */
   readonly name: ExpertName;
   /** 人名。缺省即职业。 */
   readonly displayName: string;

@@ -40,7 +40,7 @@
  * ## 它为什么不上对话
  *
  * 这是**会话事件**，不是展示事件。界面画的是帧，而插件要上屏得另发一条
- * `extensionDisplayEvent`（记忆那块的「部分记忆未载入」就是那么来的）。这一条不发，
+ * `extensionDisplayEvent`（持久背景那块的「持久背景」就是那么来的）。这一条不发，
  * 因此对话里看不见——用户要看的是模型说的话，不是运行时对模型的碎碎念。观察轨迹
  * 是另一件事：它用显式登记的最小回放载荷核验模型实际读到了什么，不发送展示帧。
  */
@@ -65,7 +65,7 @@ export const LANGUAGE_REMINDER_TEXT =
   '提醒：回答与思考沿用系统提示词「输出语言」一节定下的语言；命令、路径、代码与工具输出是哪门语言与此无关。';
 
 /**
- * **继承那个索引签名**，与记忆那块的载荷同一形态：扩展事件的载荷在协议上就是
+ * **继承那个索引签名**，与持久背景那块的载荷同一形态：扩展事件的载荷在协议上就是
  * `Readonly<Record<string, unknown>>`，不继承的话它连一条合法的 `SessionEvent` 都不是。
  */
 export interface LanguageReminderPayload extends Readonly<Record<string, unknown>> {

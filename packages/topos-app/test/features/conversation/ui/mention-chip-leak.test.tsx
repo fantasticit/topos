@@ -1,7 +1,7 @@
 /**
- * **工作项标题里的引用不许以内部文法示人。**
+ * **条目标题里的引用不许以内部文法示人。**
  *
- * 用户实测截图：活动卡片的标题是一串裸的内部引用语法。工作项的标题来自
+ * 用户实测截图：活动卡片的标题是一串裸的内部引用语法。条目的标题来自
  * 用户那句话，而那句话里本来就可能挂着专家、文件等引用——
  * `rules/user-facing-copy.md` 禁令一：内部标识不许当名词抛给用户。
  *
@@ -32,7 +32,7 @@ import { activityRows, cardFrameOf, rowsOfFrames } from '../../../fixtures/plugi
 afterEach(cleanup);
 
 const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests: [] } as never;
-/** 用户引用专家之后派出去的工作项，标题里带着那个记号。 */
+/** 用户引用专家之后派出去的条目，标题里带着那个记号。 */
 const TITLE = '@expert{writer} 做个上海城市历史和旅游的 ppt';
 
 /** 转录那一侧：owner 的键控清单卡，条目标题里带着那个记号。 */
@@ -78,7 +78,7 @@ function everythingIn(root: ParentNode): string {
   return parts.join('\n');
 }
 
-describe('工作项标题里的引用', () => {
+describe('条目标题里的引用', () => {
   it('插件清单卡上不出现内部文法，标题本身还在', () => {
     const { container } = render(<TranscriptPane transcript={dispatched()} session={IDLE} />);
 

@@ -13,7 +13,7 @@ import * as runtimeEntry from '@/index';
  * 接缝的具体化只发生在组合根，包外多一个装配点，就多一套绕开配置的实现。
  *
  * 反过来，类型与常量**必须**出包：宿主拿不到 `AGENT_PRE_STEP` 就没法
- * `bus.use(...)` 挂工作项注入；拿不到 `TOOL_FAILURE_CLASSIFICATION` 就只能去
+ * `bus.use(...)` 挂条目注入；拿不到 `TOOL_FAILURE_CLASSIFICATION` 就只能去
  * 匹配错误文案才能判断一次运行为什么终止。
  */
 describe('loop / security 公开面', () => {
@@ -115,7 +115,7 @@ describe('loop / security 公开面', () => {
 
   it('宿主真正需要的那几样必须出包，否则拦截点与分流表等于没有', () => {
     const missing = [
-      // 拿不到它就没法 bus.use(...) 挂工作项注入、记忆注入、上下文提醒。
+      // 拿不到它就没法 bus.use(...) 挂条目注入、持久背景注入、上下文提醒。
       'AGENT_PRE_STEP',
       'AGENT_TURN_STOPPING',
       'TOOLS_PRE_EXECUTE',

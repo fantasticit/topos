@@ -104,7 +104,7 @@ export const TURN_NOTICE_CODES = {
  *
  * `history` 是「砍掉一半历史重发」那一次。它与另外两条不是同一量级的事：
  * 前两条改的是**怎么发**（流式还是整块、带不带缓存字段），它改的是**发什么**。
- * 少了这一行，一次真实的记忆缺口在会话日志里没有任何痕迹。
+ * 少了这一行，一次真实的持久背景缺口在会话日志里没有任何痕迹。
  */
 export const DEGRADATION_NOTICE_CODES = {
   streaming: 'topos.model.stream-degraded',

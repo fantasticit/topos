@@ -63,7 +63,7 @@ export interface ExpertPackageDisplay {
    * 这个包在目录卡上的职业（「UI设计师」「产品战略与管理」）。
    *
    * **与 `members[].profession` 不是同一栏**：那一栏说的是「团里这一位干什么」，
-   * 这一栏说的是「这个包整体干什么」。一个团队两栏都有值且值不同
+   * 这一栏说的是「这个包整体干什么」。一个成员组两栏都有值且值不同
    * （一个带名单的包是「产品战略与管理」，它的主理人是「产品舵手」）。
    */
   readonly profession?: string | undefined;

@@ -48,7 +48,7 @@ const ENABLED_SWITCH = pluginListWireOf([
  * 让假宿主对某几个方法给出想要的回答，其余照旧。
  *
  * **总是给一个工作区**：一个都没有时启动路径压根不会去装载工作区内容
- * （技能、资料库都不会拉），那样测的就不是接线了。
+ * （扩展能力、资料库都不会拉），那样测的就不是接线了。
  */
 function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost {
   const answers: Record<string, unknown> = {
@@ -117,14 +117,14 @@ describe('几组能力接到了宿主上', () => {
         }}
       />,
     );
-    await waitUntil(() => document.querySelector('[data-artifact-card="report"]') !== null);
+    await waitUntil(() => document.querySelector('[data-session-file-card="report"]') !== null);
 
     /*
      * 产物行本身现在就地展开内嵌预览（`InlineFilePreview.tsx`），侧边那一栏由行上
      * 那枚单独的入口打开——**下载与「在文件管理器中打开」只长在侧栏上**，这条守的
      * 正是后者那条接线，所以点的是那枚入口而不是整行。
      */
-    await user.click(document.querySelector('[data-artifact-open="report"]')!);
+    await user.click(document.querySelector('[data-session-file-open="report"]')!);
     await waitUntil(() => document.querySelector('[data-preview-id="report"]') !== null);
     await user.click(
       document.querySelector('[data-preview-id="report"] [aria-label="打开文件位置"]')!,

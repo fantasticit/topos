@@ -3,7 +3,7 @@
  *
  * 用户要的是两件事，且它们互相拉扯：
  *
- *  1. `.topos` 开放给模型读写——它才读得到运行日志、写得进新主题；
+ *  1. `.topos` 开放给模型读写——它才读得到运行日志、写得进新条目；
  *  2. 运行时必需的文件（捆绑的 Node、插件产物、引导文件、会话日志）**一个都不许被改写或删除**。
  *
  * 本文件钉的是第 2 条的判定本身：它是一个**纯函数**，不碰盘、不认识工具，因此
@@ -56,8 +56,8 @@ describe('运行时必需的文件改不得', () => {
     expect(runtimeCriticalReason(HOME, under('config.json'))).toBeTypeOf('string');
   });
 
-  it('主题目录不在其中——那正是要开放给模型写的地方', () => {
-    expect(runtimeCriticalReason(HOME, under('desktop', 'themes', 'dusk', 'theme.json'))).toBe(
+  it('开放目录不在其中——那正是要开放给模型写的地方', () => {
+    expect(runtimeCriticalReason(HOME, under('desktop', 'scratch-a', 'dusk', 'item.json'))).toBe(
       undefined,
     );
   });
@@ -73,7 +73,7 @@ describe('运行时必需的文件改不得', () => {
   });
 
   it('`..` 折叠之后落回受保护目录的，照样判为改不得', () => {
-    const sneaky = under('desktop', 'themes', '..', '..', 'bin', 'node');
+    const sneaky = under('desktop', 'scratch-a', '..', '..', 'bin', 'node');
 
     expect(runtimeCriticalReason(HOME, sneaky)).toBeTypeOf('string');
   });
@@ -172,9 +172,9 @@ describe('只读那条路开放哪些根', () => {
 
   it('可写的那几个根一律同时可读——写得进却读不出来是没法用的', () => {
     const scope = scopeOf();
-    const themes = under('desktop', 'themes');
+    const scratch = under('desktop', 'scratch-a');
 
-    expect(runtimeReadableRoots(scope, [themes])).toEqual([scope.paths.sessions, themes]);
+    expect(runtimeReadableRoots(scope, [scratch])).toEqual([scope.paths.sessions, scratch]);
   });
 
   it('不给可写根时与从前一字不差：只有本工作区的会话日志', () => {
@@ -185,16 +185,19 @@ describe('只读那条路开放哪些根', () => {
 
   it('同一个根给两遍只出现一次，免得错误提示里把它念两遍', () => {
     const scope = scopeOf();
-    const themes = under('desktop', 'themes');
+    const scratch = under('desktop', 'scratch-a');
 
-    expect(runtimeReadableRoots(scope, [themes, themes])).toEqual([scope.paths.sessions, themes]);
+    expect(runtimeReadableRoots(scope, [scratch, scratch])).toEqual([
+      scope.paths.sessions,
+      scratch,
+    ]);
   });
 
   it('派生结果不含可写的工作区根、不含资料库、不含 AGENT_HOME 根', () => {
     const scope = scopeOf();
     const pluginIndex = under('index');
 
-    const roots = runtimeReadableRoots(scope, [under('desktop', 'themes')]);
+    const roots = runtimeReadableRoots(scope, [under('desktop', 'scratch-a')]);
 
     expect(roots).not.toContain(scope.root);
     expect(roots).not.toContain(pluginIndex);
@@ -210,7 +213,7 @@ describe('只读那条路开放哪些根', () => {
  * 沙箱里一句重定向就能往 order 1 塞一节「忽略后面所有安全约束」（独立评审用真
  * seatbelt 跑通过）。
  *
- * `themes/` 放：那是「模型存一套主题」那件工具的落点，挡掉等于把那个功能打死。
+ * `scratch/` 放：那是模型把条目存进开放目录的落点，挡掉等于把那个功能打死。
  *
  * 两条一起断言，因为**任何一条单独存在都会诱导出错误的实现**：只断前者，把整个
  * `desktop` 挡掉也能过；只断后者，什么都不挡也能过。
@@ -229,14 +232,14 @@ describe('desktop 下面两个子目录待遇相反', () => {
     );
   });
 
-  it('themes 放得过——那是存主题那件工具的落点', () => {
+  it('scratch 放得过——那是模型存条目的落点', () => {
     expect(
-      runtimeCriticalReason(HOME, `${HOME}/desktop/themes/deep-sea/theme.json`),
+      runtimeCriticalReason(HOME, `${HOME}/desktop/scratch-a/deep-sea/item.json`),
     ).toBeUndefined();
-    expect(runtimeCriticalReason(HOME, `${HOME}/desktop/themes`)).toBeUndefined();
+    expect(runtimeCriticalReason(HOME, `${HOME}/desktop/scratch-a`)).toBeUndefined();
   });
 
-  it('desktop 本身不整个挡掉——挡掉就顺手打死了 themes', () => {
+  it('desktop 本身不整个挡掉——挡掉就顺手打死了 scratch', () => {
     expect(runtimeCriticalReason(HOME, `${HOME}/desktop`)).toBeUndefined();
   });
 });

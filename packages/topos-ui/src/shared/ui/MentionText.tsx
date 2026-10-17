@@ -12,7 +12,7 @@ import { MentionChip } from './MentionChip.js';
 export function MentionText(props: {
   text: string;
   /**
-   * 点开文件 mention。**只对 `file` 一档生效**——技能与专家没有可打开的东西，
+   * 点开文件 mention。**只对 `file` 一档生效**——扩展能力与专家没有可打开的东西，
    * 给它们挂上点击等于造出一个按下去什么都不发生的按钮。
    * 这条规则与编辑器里那份节点视图（`MentionNodeView`）一字不差。
    */

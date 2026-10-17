@@ -148,6 +148,11 @@ export interface UnattendedPreapproval {
    */
   readonly allowedViolations: readonly BoundaryViolationKind[];
   /**
+   * 这份预批准在界面上叫什么（由授予它的一方命名），用于拒绝与放行的文本。
+   * 缺省时文本用中性称呼；放行文本写进事件，因此日志可重建。
+   */
+  readonly label?: string;
+  /**
    * 无人值守时，工具自报的只读网络取用能不能按标准模式放行。
    *
    * `'none'`（缺省）：维持「无人值守即拒」；`'read'`：与有人值守时同一条判据

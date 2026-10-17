@@ -53,7 +53,7 @@ export interface ResolveSandboxPolicyInput {
   /** 工作区根，可以是相对路径、可以含软链与 `..`——正因如此才必须由本函数解析。 */
   readonly workspaceRoot: string;
   /**
-   * 模式之外额外放行的可写根（如受限子代理的状态目录，design D2）。
+   * 模式之外额外放行的可写根（如受限派生运行的状态目录，design D2）。
    *
    * 与 `workspaceRoot` **同等待遇**：同样先 realpath 再词法规范化。少解析一个，
    * 含 `symlink/..` 的状态目录就会把口子开到别处去——一个被显式声明的可写根，

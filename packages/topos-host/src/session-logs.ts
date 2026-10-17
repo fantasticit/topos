@@ -19,7 +19,7 @@ import type { HostSession } from './types.js';
 import { withPluginSessionPresentation } from './plugin-session-presentation.js';
 
 /**
- * 一个工作区里盘上留下的全部会话（含子代理与成员那些派生的），**每条带着它是什么
+ * 一个工作区里盘上留下的全部会话（含派生运行与成员那些派生的），**每条带着它是什么
  * 时候开的**。
  *
  * 与 {@link WorkspaceSessions} 的分工是"多带一位"：那一份只有标识，够统计遍历用；
@@ -33,7 +33,7 @@ export interface WorkspaceSessionEntries {
   readonly unreadable: boolean;
 }
 
-/** 一个工作区里盘上留下的全部会话（含子代理与成员那些派生的）。 */
+/** 一个工作区里盘上留下的全部会话（含派生运行与成员那些派生的）。 */
 export interface WorkspaceSessions {
   readonly workspaceId: string;
   readonly sessionIds: readonly string[];

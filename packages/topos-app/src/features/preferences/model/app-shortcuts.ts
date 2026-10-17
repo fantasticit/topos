@@ -15,7 +15,7 @@ export interface AppShortcuts {
   readonly openCommandPalette: AppShortcutBinding;
   readonly previousTask: AppShortcutBinding;
   readonly nextTask: AppShortcutBinding;
-  readonly toggleArtifacts: AppShortcutBinding;
+  readonly toggleSessionFiles: AppShortcutBinding;
   readonly toggleFullscreen: AppShortcutBinding;
   readonly toggleWindow: AppShortcutBinding;
   readonly focusComposer: AppShortcutBinding;
@@ -35,7 +35,7 @@ export const DEFAULT_APP_SHORTCUTS: AppShortcuts = {
   openCommandPalette: 'modifier|KeyK',
   previousTask: 'modifier|BracketLeft',
   nextTask: 'modifier|BracketRight',
-  toggleArtifacts: 'modifier|shift|KeyB',
+  toggleSessionFiles: 'modifier|shift|KeyB',
   toggleFullscreen: 'F11',
   toggleWindow: 'alt|shift|KeyW',
   focusComposer: 'modifier|KeyL',

@@ -52,7 +52,7 @@ afterEach(async () => {
 });
 
 describe('三项合起来', () => {
-  it('端点探针炸了，沙箱与技能照常给出结论', async () => {
+  it('端点探针炸了，沙箱与扩展能力照常给出结论', async () => {
     const runtime = makeRuntime();
     try {
       const facts = await probeDoctor({

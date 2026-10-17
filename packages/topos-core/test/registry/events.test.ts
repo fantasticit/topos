@@ -13,7 +13,7 @@ interface StepPayload {
   readonly text: string;
 }
 
-/** 在飞工作的拦截点：审批、压缩触发、工作项注入都挂在这一类事件上。 */
+/** 在飞工作的拦截点：审批、压缩触发、条目注入都挂在这一类事件上。 */
 const preStep = defineWaterfall<StepPayload, string>('agent', 'pre-step');
 /** 接缝策略的拦截点，返回 Promise——异步链条必须同样成立。 */
 const preExecute = defineWaterfall<StepPayload, Promise<string>>('capability', 'tools/pre-execute');

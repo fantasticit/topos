@@ -54,7 +54,7 @@ describe('插件诊断端口', () => {
         expect(collected[0]).toMatchObject({
           sessionId: 'parent',
           workspaceId: 'w1',
-          source: 'fixture',
+          metadata: { source: 'fixture' },
         });
         expect(collected[0]?.records).not.toHaveLength(0);
         expect(collected[0]?.children.map((child) => child.sessionId)).toEqual(['parent--fix-a1']);

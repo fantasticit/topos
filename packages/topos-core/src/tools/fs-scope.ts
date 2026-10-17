@@ -29,7 +29,7 @@ export interface FsWriteOptions {
  * **没有可写根时 `scope` 不进 schema**（照 `runInBackground` 那条样板：缺省一个都不接，
  * 不接的结果是字段不出现，而不是出现了却每次被拒）。命令行那一侧从不开放运行时可写根，
  * 此前 `scope=runtime` 摆在表上，模型照着填就撞 `guardRuntimeWritePath` 的空表拒绝。
- * 有可写根时把**实际的根**渲染进描述——「如主题」是某个宿主的概念，根的路径才是事实。
+ * 有可写根时把**实际的根**渲染进描述——「如某个数据子目录」是某个宿主的概念，根的路径才是事实。
  */
 export function writeSchemaFields(roots: readonly string[]): ToolInputSchema['properties'] {
   if (roots.length === 0) {
@@ -59,7 +59,7 @@ export function runtimeScopeNote(roots: readonly string[]): string {
 
 /**
  * 读哪一片 / 写哪一片。写了个不认识的值即入参错误——静默按缺省跑等于替模型改了它的意图，
- * 而在写这条路上，那意味着它以为在改主题、实际改了工作区里的同名文件。
+ * 而在写这条路上，那意味着它以为在改开放目录里的文件、实际改了工作区里的同名文件。
  */
 export function runtimeScopeField(input: unknown): FsScope | null {
   const raw = stringField(input, 'scope');

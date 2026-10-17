@@ -20,7 +20,7 @@ export interface AssetPaths {
  * 「只读，不改动任何文件」要写清边界，而卡片上放不下三个分句。
  *
  * 字段名**没跟着改成 `displayDescription`**：这一栏在协议上就是"这条资产的一句话
- * 说明"，技能与专家共用同一个形状，改名等于让界面按种类分两套读法。
+ * 说明"，扩展能力与专家共用同一个形状，改名等于让界面按种类分两套读法。
  */
 export interface ListedExpert {
   readonly name: string;
@@ -41,7 +41,7 @@ export interface ListedExpert {
  *  1. **读不出正文** → 只列名字。一份坏掉的资产不该让整份清单塌掉，
  *     那正是"清单突然变短"这类没有任何现象的故障。
  *  2. **解析不过** → 退回抠描述那条老路（`describeAsset`）。用户手写的、缺 `tools`
- *     的半份配置在界面上仍要看得见——**看得见才改得动**，与工作流那一路同一条理由。
+ *     的半份配置在界面上仍要看得见——**看得见才改得动**，与流程那一路同一条理由。
  */
 export async function listExpertsForUi(source: ExpertSource): Promise<ListedExpert[]> {
   const names = await source.list();

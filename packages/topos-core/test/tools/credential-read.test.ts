@@ -119,7 +119,7 @@ describe('攻击者视角：Read + 绝对路径 + scope=workspace 去拿明文�
 
   it('`..` 折叠之后落回凭证文件的写法照样拒——绕不过去', async () => {
     writeConfig(underHome('config.json'));
-    const sneaky = underHome('desktop', 'themes', '..', '..', 'config.json');
+    const sneaky = underHome('desktop', 'scratch-a', '..', '..', 'config.json');
 
     const result = await createReadTool().execute({ path: sneaky }, ctxWith('danger-full-access'));
 
@@ -265,7 +265,7 @@ describe('攻击者视角：Grep 递归扫，明文密钥不许随命中行回�
 
 describe('保护的是清单上那几个，不是一片目录', () => {
   it('数据根里没被点名的文件照读——扩成"敏感目录"就变回白名单了', async () => {
-    const target = underHome('desktop', 'themes', 'dusk.json');
+    const target = underHome('desktop', 'scratch-a', 'dusk.json');
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, '{"id":"dusk"}');
 

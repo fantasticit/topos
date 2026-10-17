@@ -70,7 +70,7 @@ export function asTeamNames(value: unknown): string[] {
 }
 
 /**
- * 包自带的那几个团队。**与 `names` 分开**：合成一份就分不出"这个团队在不在我的
+ * 包自带的那几个成员组。**与 `names` 分开**：合成一份就分不出"这个成员组在不在我的
  * 工作区里"，而选择器要把这件事显示出来（改它要去哪儿改，取决于它住在哪儿）。
  */
 export function asBuiltinTeamNames(value: unknown): string[] {
@@ -81,7 +81,7 @@ export function asBuiltinTeamNames(value: unknown): string[] {
 }
 
 /**
- * 每个团队叫什么、一句话是什么（后台的 `displays`）。
+ * 每个成员组叫什么、一句话是什么（后台的 `displays`）。
  *
  * 回的是一张**按名字查**的表：两份名单（工作区自己的 / 包自带的）是分开报的，
  * 而展示面对两份都适用——按名字查一次，比把它拆成两份跟着走要少一处会漂移的地方。

@@ -104,7 +104,7 @@ function CapabilityListRow(props: {
     <article
       className={styles.row}
       role="listitem"
-      data-connector-card="true"
+      data-capability-card="true"
       data-connector-kind="capability"
       data-capability={block.id}
       data-capability-package={block.packageName}

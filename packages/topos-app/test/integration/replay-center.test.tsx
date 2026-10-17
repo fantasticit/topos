@@ -94,7 +94,7 @@ const FULL_RUN = {
   warnings: [],
   entries: [
     { kind: 'system-prompt', seq: 1, text: 'x'.repeat(4_102) },
-    // owner 解释得出来的扩展事件（硬切 C4 之后工作项注入也走这一档，回放里不再有专门的种类）。
+    // owner 解释得出来的扩展事件（硬切 C4 之后条目注入也走这一档，回放里不再有专门的种类）。
     {
       kind: 'presented',
       seq: 2,
@@ -107,7 +107,7 @@ const FULL_RUN = {
     {
       kind: 'assistant',
       seq: 4,
-      text: '我先查一下已有的记忆、产物',
+      text: '我先查一下已有的背景、产物',
       toolCalls: [
         { callId: 'c1', name: 'Grep', seq: 4, outcome: 'ok', outputChars: 312 },
         { callId: 'c2', name: 'Glob', seq: 4, outcome: 'error', code: 'search-failed' },

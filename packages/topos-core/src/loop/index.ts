@@ -14,7 +14,7 @@
  * 包入口 `src/index.ts` 转出本桶的**类型、常量、拦截点定义与三类分流表**，
  * 但**不转出 `runAgentLoop`**：起一次运行属于装配，而装配只发生在组合根
  * （与 `createLocal*` / `createNode*` 同一条界线）。反过来，拦截点与分流表必须出包，
- * 否则宿主既挂不上工作项注入，也只能靠匹配错误文案去判断一次运行为什么终止。
+ * 否则宿主既挂不上条目注入，也只能靠匹配错误文案去判断一次运行为什么终止。
  */
 export type { ToolFailureClass, LoopErrorCode } from './failure.js';
 export {

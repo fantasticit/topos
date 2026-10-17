@@ -85,27 +85,27 @@ export function FileIdentity(props: {
     <>
       <span
         className={styles.icon}
-        data-artifact-file-icon="true"
+        data-session-file-icon="true"
         data-file-type={presentation.type}
         data-file-tone={presentation.tone}
         aria-hidden="true"
       >
         <Icon size={24} weight="fill" />
       </span>
-      <span className={styles.copy} data-artifact-file-copy="true">
-        <span className={styles.name} data-artifact-file-name="true" title={props.name}>
+      <span className={styles.copy} data-session-file-copy="true">
+        <span className={styles.name} data-session-file-name="true" title={props.name}>
           {props.name}
         </span>
-        <span className={styles.meta} data-artifact-file-meta="true">
-          <span data-artifact-file-meta-item="type">{presentation.label}</span>
+        <span className={styles.meta} data-session-file-meta="true">
+          <span data-session-file-meta-item="type">{presentation.label}</span>
           {props.bytes === undefined ? null : (
-            <span data-artifact-file-meta-item="size">{formatBytes(props.bytes)}</span>
+            <span data-session-file-meta-item="size">{formatBytes(props.bytes)}</span>
           )}
-          <span data-artifact-file-meta-item="change">
+          <span data-session-file-meta-item="change">
             {props.change === 'added' ? '新增' : '修改'}
           </span>
           {props.outdated === true ? (
-            <span data-artifact-file-meta-item="outdated">已有更新版本</span>
+            <span data-session-file-meta-item="outdated">已有更新版本</span>
           ) : null}
         </span>
       </span>

@@ -156,7 +156,7 @@ export const PREVIEW_CONVERSATION_ITEMS: readonly PreviewItem[] = [
   { id: 'w4', label: '读一遍投影分支', mark: 'done', state: '已完成' },
 ];
 
-/** 整壳预览里团队那段对话的清单。 */
+/** 整壳预览里成员组那段对话的清单。 */
 export const PREVIEW_TEAM_ITEMS: readonly PreviewItem[] = [
   { id: 't1', label: '梳理本周宏观数据', mark: 'done', state: '已完成' },
   { id: 't2', label: '解读今日盘面', mark: 'running', state: '运行中' },

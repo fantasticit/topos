@@ -11,7 +11,7 @@
  * 同一前提，不在这里重铺：整份 catalog 重铺要三十多秒的满盘 I/O，与本包两路并发的
  * 其它 beforeAll 抢盘，实测会把无关用例拖到超时。
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -121,5 +121,25 @@ describe('桌面端铺包与官方插件', () => {
       expect(dependencies('signal-exit')).toBeDefined();
       expect(typeof consumer('proper-lockfile').lock).toBe('function');
     }
+  });
+
+  /**
+   * **文档渲染的 PDFium wasm 跟着插件进了插件目录。**
+   *
+   * 渲染库只被文档渲染插件依赖：它在插件目录的依赖树里。PDFium 按 `import.meta.url` 读同包的
+   * `dist/pdfium.wasm`：少了它，启动不报错，第一次光栅化才失败——所以判据落在「从插件目录加载得起来」。
+   */
+  it('文档渲染的 PDFium wasm 在插件目录里且加载得起来', async () => {
+    const modules = path.join(catalogRoot, 'node_modules');
+    const pdfium = path.join(modules, '@hyzyla', 'pdfium', 'dist');
+    expect(existsSync(path.join(modules, '@topos', 'document-render', 'dist', 'index.js'))).toBe(
+      true,
+    );
+    expect(statSync(path.join(pdfium, 'pdfium.wasm')).size).toBeGreaterThan(1024 * 1024);
+    const loaded = (await import(pathToFileURL(path.join(pdfium, 'index.esm.js')).href)) as {
+      PDFiumLibrary: { init(): Promise<{ destroy(): void }> };
+    };
+    const engine = await loaded.PDFiumLibrary.init();
+    engine.destroy();
   });
 });

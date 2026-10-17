@@ -76,7 +76,7 @@ export async function readExpertPackage(
     }),
   );
   // 缺文件不在这里报：`loadExpertRoster` 那一句已经说清了「点了名就必须有定义」，
-  // 判两遍必然漂移，而这一条漂松的后果是一个团队静默少一个成员。
+  // 判两遍必然漂移，而这一条漂松的后果是一个成员组静默少一个成员。
   return Object.freeze({
     root,
     manifest,

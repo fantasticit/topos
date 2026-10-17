@@ -88,7 +88,7 @@ describe('loop/pipeline 并行执行', () => {
   it('运行时显式可写目录使用真实目标审批，合法写入不会误报目标变化', async () => {
     fixture = await makeLoopFixture([]);
     const agentHome = path.join(fixture.toolContext.policy.workspaceRoot, '.runtime');
-    const root = path.join(agentHome, 'desktop', 'themes');
+    const root = path.join(agentHome, 'desktop', 'scratch-a');
     fs.mkdirSync(root, { recursive: true });
     const tool = createWriteTool({ runtimeWrite: { agentHome, roots: [root] } });
     const gate = createApprovalGate({

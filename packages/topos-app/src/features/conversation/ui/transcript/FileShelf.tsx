@@ -32,7 +32,7 @@ export function FileShelf(props: {
    */
   const split = splitImageFiles(props.rows);
   return (
-    <div className={styles.artifactShelf} data-artifact-shelf="true" aria-label="本轮产物">
+    <div className={styles.sessionFileShelf} data-session-file-shelf="true" aria-label="本轮产物">
       {split.images.length === 0 ? null : (
         <ImageFileGrid
           rows={split.images}
@@ -52,9 +52,9 @@ export function FileShelf(props: {
        */}
       {split.others.length === 0 ? null : (
         <div
-          className={styles.artifactFiles ?? ''}
-          data-artifact-files="true"
-          data-artifact-files-layout="responsive-grid"
+          className={styles.sessionFileFiles ?? ''}
+          data-session-file-files="true"
+          data-session-file-files-layout="responsive-grid"
         >
           {split.others.map((row) => (
             <FileRow
@@ -118,7 +118,7 @@ export function FileRow(props: {
       role="button"
       tabIndex={0}
       className={styles.fileCard ?? ''}
-      data-artifact-card={fileId}
+      data-session-file-card={fileId}
       data-row="file"
       onClick={() => {
         if (props.onOpenFile !== undefined) {
@@ -145,7 +145,7 @@ export function FileRow(props: {
         change={props.row.supersedes === undefined ? 'added' : 'modified'}
         outdated={props.row.status === 'superseded'}
       />
-      <span className={styles.artifactActions} data-artifact-file-actions="true" aria-hidden="true">
+      <span className={styles.artifactActions} data-session-file-actions="true" aria-hidden="true">
         <CaretRight size={16} />
       </span>
     </div>
@@ -169,7 +169,7 @@ function FileOverflowRow(props: { hidden: number; onOpenLibrary?: (() => void) |
       tabIndex={0}
       className={styles.fileCard ?? ''}
       data-row="artifact-overflow"
-      data-artifact-overflow={String(props.hidden)}
+      data-session-file-overflow={String(props.hidden)}
       onClick={open}
       onKeyDown={(event) => {
         if (event.key !== 'Enter' && event.key !== ' ') {

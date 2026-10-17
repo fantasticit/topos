@@ -102,7 +102,7 @@ export const SETUP_FIELDS: readonly SetupField[] = [
   {
     key: 'home',
     label: '数据根目录',
-    hint: '会话、记忆、产物都落在它下面。留着默认的就行。',
+    hint: '会话和各项能力产生的数据都落在它下面。留着默认的就行。',
     validate: absolutePathError,
   },
   {

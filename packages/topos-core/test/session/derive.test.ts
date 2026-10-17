@@ -112,7 +112,7 @@ function sourceTypes(history: ModelHistory): string[] {
 /**
  * 黄金用例：一段"当时确实发给模型"的会话。
  * 含系统提示词装配结果、用户输入、带工具调用的助手回复、工具结果、
- * **某个能力块的注入**（走扩展事件信封）、工作项注入，
+ * **某个能力块的注入**（走扩展事件信封）、条目注入，
  * 以及一条**不该进入模型**的记账事件。
  */
 const GOLDEN: readonly SessionEvent[] = [
@@ -130,10 +130,10 @@ const GOLDEN: readonly SessionEvent[] = [
   /*
    * **第二条能力块注入**（user 角色的一段文本）。
    *
-   * 此前这里写的是工作项注入的原生事件；工作项外置之后它是 owner 的扩展事件，core 这个
+   * 此前这里写的是条目注入的原生事件；条目外置之后它是 owner 的扩展事件，core 这个
    * 进程里取不到它的投影规则，留着会让它被当成记账事实静默跳过。
    * 换成同形态的扩展事件之后，这条黄金用例测的东西一个字没变——它守的是**投影链**
-   * （顺序、角色、出身戳），不是"工作项这块能力"。
+   * （顺序、角色、出身戳），不是"条目这块能力"。
    */
   note('待办：1. 改超时 2. 跑测试'),
   { type: 'assistant.message', text: '已改为 30000 毫秒。' },
@@ -358,10 +358,10 @@ describe('session/derive 模型历史投影', () => {
   it('压缩遮蔽旧槽后，同内容的新快照可以再次落入并保持确定性重放', () => {
     const events = recorded([
       { type: 'user.message', text: '旧问题' },
-      slot('记忆快照'),
+      slot('持久背景快照'),
       { type: 'user.message', text: '新问题' },
       digest('此前已有上下文。', 2),
-      slot('记忆快照'),
+      slot('持久背景快照'),
     ]);
 
     const first = deriveMessages('sess-1', events);
@@ -370,7 +370,7 @@ describe('session/derive 模型历史投影', () => {
     expect(plain(first.messages)).toEqual([
       { role: 'user', content: [{ kind: 'text', text: '此前已有上下文。' }] },
       { role: 'user', content: [{ kind: 'text', text: '新问题' }] },
-      { role: 'user', content: [{ kind: 'text', text: '记忆快照' }] },
+      { role: 'user', content: [{ kind: 'text', text: '持久背景快照' }] },
     ]);
     expect(plain(replayed.messages)).toEqual(plain(first.messages));
   });

@@ -66,13 +66,14 @@ function floodedTurn(count: number): TranscriptState {
 }
 
 function cards(): number {
-  return document.querySelectorAll('[data-artifact-card]').length;
+  return document.querySelectorAll('[data-session-file-card]').length;
 }
 
 function overflowCount(): string | undefined {
   return (
-    document.querySelector('[data-artifact-overflow]')?.getAttribute('data-artifact-overflow') ??
-    undefined
+    document
+      .querySelector('[data-session-file-overflow]')
+      ?.getAttribute('data-session-file-overflow') ?? undefined
   );
 }
 
@@ -112,8 +113,8 @@ describe('一轮的产物列表有上限', () => {
   it('产物区标注的件数不含折叠行', () => {
     render(<TranscriptPane transcript={floodedTurn(1200)} session={undefined} />);
 
-    const shelf = document.querySelector('[data-turn-artifacts]');
-    expect(shelf?.getAttribute('data-turn-artifact-count')).toBe(String(TURN_FILE_LIMIT));
+    const shelf = document.querySelector('[data-turn-session-files]');
+    expect(shelf?.getAttribute('data-turn-session-file-count')).toBe(String(TURN_FILE_LIMIT));
   });
 
   it('产物没到上限时一行不折，也没有那条交代行', () => {
@@ -144,7 +145,7 @@ describe('一轮的产物列表有上限', () => {
       />,
     );
 
-    const row = document.querySelector('[data-artifact-overflow]');
+    const row = document.querySelector('[data-session-file-overflow]');
     fireEvent.click(row as Element);
 
     expect(opened).toHaveLength(1);
@@ -439,6 +440,6 @@ it('被替代版本不会从滞后的资料库列表重新补回卡片', () => {
       files={transcriptFilesOf(rows, 'session')}
     />,
   );
-  expect(document.querySelector('[data-artifact-card="a0"]')).toBeNull();
-  expect(document.querySelector('[data-artifact-card="a1"]')).not.toBeNull();
+  expect(document.querySelector('[data-session-file-card="a0"]')).toBeNull();
+  expect(document.querySelector('[data-session-file-card="a1"]')).not.toBeNull();
 });

@@ -149,7 +149,7 @@ export function GeneralCenter(props: GeneralCenterProps) {
           />
           <SettingRow
             title="开机自启"
-            description={`登录电脑后自动在后台启动${BRAND_NAME}，连接器可以继续接收任务。`}
+            description={`登录电脑后自动在后台启动${BRAND_NAME}，后台任务可以继续运行。`}
             control={
               <Switch
                 checked={system.autostart}

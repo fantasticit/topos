@@ -221,8 +221,8 @@ export function createReadTool(options: ReadToolOptions = {}): Tool {
        * 真正把错误面积收窄到一个片段的是精确匹配，不是这本册子。
        *
        * **runtime 那条路同样登记。** 此前它不登记，理由是"那片没有配套的写入，
-       * 登记等于留一张兑不了现的凭据"——而现在其中几个目录（主题）是可写的，
-       * 不登记就意味着模型永远覆盖不了一份既有主题：`Write` 会说"你没读过它"，
+       * 登记等于留一张兑不了现的凭据"——而现在其中几个目录是可写的，
+       * 不登记就意味着模型永远覆盖不了一份既有条目：`Write` 会说"你没读过它"，
        * 而它刚刚读过。放行与否始终由 `guardRuntimeWritePath` 决定，不由这本册子决定。
        */
       context.ledger.markRead(guarded.path);

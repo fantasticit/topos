@@ -27,7 +27,7 @@ const TASK_ROWS: readonly GuiRow[] = previewRows({
           mark: 'blocked',
           state: '受阻',
           tags: [
-            { label: '子代理', tone: 'violet' },
+            { label: '派生运行', tone: 'violet' },
             { label: '等待审批', tone: 'amber' },
           ],
         },
@@ -265,7 +265,7 @@ export function cardSections(): readonly Section[] {
       note: (
         <>
           只挂在<b>最后一个</b>助手块上，按「字节 + 去后缀名」去重（同一份东西常走两条发布路）。
-          有产物时末尾追一个「查看所有产物」。
+          有产物时末尾追一个「查看所有会话文件」。
         </>
       ),
       stages: [

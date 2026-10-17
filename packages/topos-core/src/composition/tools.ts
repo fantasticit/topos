@@ -64,7 +64,7 @@ import type { AgentEventSink } from '../loop/index.js';
  * | 交付面要自己的索引句柄 | 那个句柄是插件 owner 的**无状态装饰器**，造两份行为逐字相同；而它的两个入参都从 `run` 与配置够得着 | **不进**（已兑现）：交付面外置时，装饰器跟着搬进插件 owner 并由那个包自己转出，core 这张表一个字段都没加——加字段意味着**每一次**装配都替所有人算一遍它 |
  * | 「新建专家」工具要**后绑定的** `knownToolNames` | 这是**时序**问题不是同一性问题（`createToolSuite` 里那个 `let assembled` 闭包）。而工具贡献本来就**排在整张表的最后**求值，一个 thunk 字段是纯增量、不破坏任何已有贡献 | **暂不进**：专家已裁决不外置，今天零消费者，按「不写投机性代码」不加。要加的那天判据是"某个外置块贡献的工具要按本次装配的**工具全集**做校验" |
  * | 按白名单决定贡献什么的工具贡献要**本次运行的专家白名单** | 「这次运行的专家允许哪些工具」零插件时也成立；出口裁剪只按工具名裁，一件代表一组名字的工具只能由贡献方读白名单、自己交出相应的那一件。白名单住在 `AgentConfig.expert` 上，工具面这一层不认识专家；由 `createAgent` 经 `createToolSuite` 的第三个参数递进来、只此一条读法，贡献方不必认识配置形状 | **进**（`expertToolNames`） |
- * | 工作项 / 派生执行 / 团队要 claim 源 / 收场钩子 / 装配期工具贡献 | **范畴错**：这三样活在 `createAgent` 里，而 `createToolSuite` 跑在它之前；一条工具贡献的返回类型是 `readonly Tool[]`，它表达不出"注册一个收场钩子" | **不进**：它们要的是**另一个接缝**（`createAgent` 那一层的扩展点），不是把这张表撑大 |
+ * | 条目 / 派生执行 / 成员组要 claim 源 / 收场钩子 / 装配期工具贡献 | **范畴错**：这三样活在 `createAgent` 里，而 `createToolSuite` 跑在它之前；一条工具贡献的返回类型是 `readonly Tool[]`，它表达不出"注册一个收场钩子" | **不进**：它们要的是**另一个接缝**（`createAgent` 那一层的扩展点），不是把这张表撑大 |
  *
  * 于是"每一组各加一个字段"这件事不会发生：**四组里只有一组真的往这里加了东西**，
  * 另外三组分别落在"转出一个装饰器"、"等到有消费者"、"那是另一个接缝"上。
@@ -73,7 +73,7 @@ import type { AgentEventSink } from '../loop/index.js';
  *
  * ## `workStore` 这个字段去哪了
  *
- * 它此前在这里：core 在 `createToolSuite` 内部造出工作项存储、包两层，再顺着这张表
+ * 它此前在这里：core 在 `createToolSuite` 内部造出条目存储、包两层，再顺着这张表
  * 递给贡献方。那条路要求 **core 认识 `WorkStore` 这个领域类型**；能力已经外置后，
  * 留着它等于让 core 为了一个字段依赖具体 owner，方向是反的。
  *
@@ -188,7 +188,7 @@ export interface ToolSuiteConfig {
    * 缺省即"这一场没有预先批准"，与今天（无人可问就停住）一字不差。
    */
   readonly preapproval?: UnattendedPreapproval | undefined;
-  /** 模式之外逐条列名的额外可写根（如受限子代理的状态目录）。 */
+  /** 模式之外逐条列名的额外可写根（如受限派生运行的状态目录）。 */
   readonly extraWritableRoots?: readonly string[] | undefined;
   /** `extraWritableRoots` 中必须持续严格位于工作区内的 owner 派生落点子集。 */
   readonly workspaceConstrainedWritableRoots?: readonly string[] | undefined;
@@ -200,15 +200,15 @@ export interface ToolSuiteConfig {
    */
   readonly extraWritableRootsByMode?: WritableRootsByMode | undefined;
   /**
-   * 数据根（`.topos`）里**开放给模型写**的那几个目录，如桌面宿主的主题目录。
+   * 数据根（`.topos`）里**开放给模型写**的那几个目录，如桌面宿主的某个数据子目录。
    *
-   * 由宿主给而不是这里派生，理由与目录名的归属一致：`<home>/desktop/themes` 这个
-   * 名字是宿主自己的（`topos-host` 的 `themesRoot`），核心不认识它。核心管的是
+   * 由宿主给而不是这里派生，理由与目录名的归属一致：`<home>/desktop/...` 下的某个目录名
+   * 名字是宿主自己的，核心不认识它。核心管的是
    * **判定**——`assertRuntimeWriteAccess` 会在构造期拒绝任何把捆绑的 Node、插件
    * 产物、会话日志或明文密钥圈进来的根，因此"宿主随手给一个 `<home>`"当场就炸。
    *
    * **缺省不给即那条路一律拒绝**（fail-closed）。这条路**不进沙箱的可写根**：
-   * `Bash` 里的 `rm` 走的是 `extraWritableRoots`，两者刻意分开——把主题目录一并
+   * `Bash` 里的 `rm` 走的是 `extraWritableRoots`，两者刻意分开——把这类目录一并
    * 交给受限进程，等于用一个只为写 JSON 开的口子换来一整片可被 `rm -rf` 的目录。
    */
   readonly runtimeWritableRoots?: readonly string[] | undefined;
@@ -277,7 +277,7 @@ export interface ToolSuiteConfig {
    *
    * 为什么非要多这一个字段（`topos-pluggable-core` 第 1 期实测出来的）：`extraTools`
    * 是**入参**，组合根要造它就得在 `createToolSuite` 之前把工具全造出来，而一个要写
-   * 工作项的工具此刻还拿不到 `run`——它能拿到的只有自己另造的一份存储，而两份存储
+   * 条目的工具此刻还拿不到 `run`——它能拿到的只有自己另造的一份存储，而两份存储
    * 各写各的，后果不是报错：是领域增量少发一帧，界面上的任务列表要等下一次
    * 领域工具调用才追上。发布增量的职责属于贡献方，core 不静态指向它的实现文件。
    *
@@ -311,7 +311,7 @@ export interface ToolSuiteConfig {
    * 与扩展事件同一条规矩：带命名空间（形如 `<owner>.<name>`），
    * 由能力块**导出成常量**，组合根引那个常量而不是抄一遍字面量。
    *
-   * **随 `...base` 一层层传下去**：子代理与团队成员因此与父代理拿到同一份能力配置，
+   * **随 `...base` 一层层传下去**：派生运行与组内成员因此与父代理拿到同一份能力配置，
    * 与 `rateLimiter` 同一条路。
    *
    * ## 裁决：**不配 `mergeExtensions`，也不改成数组形态**
@@ -379,7 +379,7 @@ function dialectFor(config: ToolSuiteConfig, platform: string): ShellDialect {
 /**
  * 命令工具是否能在这次**最终策略**下启动。
  *
- * 组合根提前算出的 `bashTool` 只代表父运行当时的模式；子代理与团队成员会清除父运行
+ * 组合根提前算出的 `bashTool` 只代表父运行当时的模式；派生运行与组内成员会清除父运行
  * 批准并收窄策略。这里是最终策略第一次完整出现的地方，因此必须在这里收口一次。
  * 探针只包装 argv，不起进程；除 `SANDBOX_UNAVAILABLE` 外的错误继续留给真实调用显式报告。
  */
@@ -462,10 +462,10 @@ function builtinTools(
 /**
  * 能力块贡献的工具。**装配之后才求值**，把这次装配的运行与整份配置递给它们。
  *
- * 工作项、子代理、团队、流程、记忆、交付面六块此前都住在这一层之上（有的是 core 自己的
+ * 条目、派生运行、成员组、流程、持久背景、交付面六块此前都住在这一层之上（有的是 core 自己的
  * `workTools` / `artifactTools`，有的已经是贡献）。逐字同义的降级判定现在写在各自那一侧：
  * 拿不到自己那份配置就返回空表（`preview.seam` 那条样板）。核心因此不再认识
- * "工作项"、"团队"这些词，而"没有落点就不装"这条纪律一个字都没丢。
+ * "条目"、"成员组"这些词，而"没有落点就不装"这条纪律一个字都没丢。
  */
 function appendExtensionTools(
   run: RunContext,

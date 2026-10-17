@@ -15,8 +15,8 @@ import styles from './mention-text-area.module.css';
  *
  * `@guide{research}` 这串东西是 mention 的**唯一文法**（`mention.ts`），提交给模型、
  * 写进用户消息、历史 hydrate 走的都是它。对话框那一侧一直把它画成芯片（Tiptap 的
- * mention 节点），而定时任务的提示词格是一个 `Input.TextArea`——**纯文本框画不出芯片**，
- * 于是同一串东西在两个地方长得完全不一样：用户在「技能」菜单里选一个，输入框里冒出来
+ * mention 节点），而插件的提示词格是一个 `Input.TextArea`——**纯文本框画不出芯片**，
+ * 于是同一串东西在两个地方长得完全不一样：用户在「扩展能力」菜单里选一个，输入框里冒出来
  * 的是一串 `@guide{research}` 源码。他没有理由知道那是一个引用而不是自己打错的字，
  * 而删掉它的一半（`@guide{research`）会让这条任务在执行时把那串残文当正文发给模型。
  *
@@ -46,7 +46,7 @@ export function MentionTextArea(props: {
   onChange: (text: string) => void;
   /** 读屏要读得出这一格是什么。**必填**：一个没有名字的 contenteditable 读出来是"编辑区"。 */
   label: string;
-  /** 用例与样式挂钩用的属性名（形如 `data-automation-prompt`）。 */
+  /** 用例与样式挂钩用的属性名（形如 `data-prompt-field`）。 */
   hook?: string | undefined;
   placeholder?: string | undefined;
   onKey?: ((event: KeyboardEvent) => boolean) | undefined;
@@ -103,7 +103,7 @@ export function MentionTextArea(props: {
        * `<span>`，摞在可编辑层上面。它有一个不是"样式没调好"级别的后果：**光标被盖住**。
        * 光标由浏览器画在可编辑元素自己那一层，而那个浮层在它上面；两者原先错开 1px
        * （占位语 `left: 12px`、正文 `padding-left: 11px`），缝里还能漏出一条，等到
-       * 定时任务那一栏把内边距收成 0、占位语也挪到 `left: 0`，两层**逐像素重合**，
+       * 插件那一栏把内边距收成 0、占位语也挪到 `left: 0`，两层**逐像素重合**，
        * 空态下点进去那根光标整个消失——用户报过三次。
        *
        * 给可编辑层也抬一档 `z-index` 能让它赢，但那是在**用层叠顺序去修一个本来就不该
@@ -169,7 +169,7 @@ export function MentionTextArea(props: {
   );
 
   /*
-   * **外面改了才回灌，自己敲出来的那一下不回灌**（技能菜单往正文里追加一段引用，
+   * **外面改了才回灌，自己敲出来的那一下不回灌**（扩展能力菜单往正文里追加一段引用，
    * 走的就是"外面改了"这一支）。
    *
    * 两道闸缺一不可：两边一样就什么都不做（否则每一次按键都走一遍 `setContent`，

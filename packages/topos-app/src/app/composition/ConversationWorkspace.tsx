@@ -432,8 +432,8 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                   ) : null}
 
                   {/*
-                   * 编辑页那一半要的东西（工作区、模型、技能、专家，以及"去配模型"
-                   * 与"去管理技能"两个出口）**在这里装**：它们全是骨架早就拿在手里
+                   * 编辑页那一半要的东西（工作区、模型、扩展能力、专家，以及"去配模型"
+                   * 与"去管理扩展能力"两个出口）**在这里装**：它们全是骨架早就拿在手里
                    * 的 props，而 `useAutomation` 那一侧只认识宿主。
                    */}
                   {props.management}

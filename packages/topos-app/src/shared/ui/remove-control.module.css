@@ -31,8 +31,8 @@
     pointer-events: none;
   }
 
-  :global([data-connector-card]:hover) .trigger:global(.ant-btn),
-  :global([data-connector-card]:focus-within) .trigger:global(.ant-btn),
+  :global([data-capability-card]:hover) .trigger:global(.ant-btn),
+  :global([data-capability-card]:focus-within) .trigger:global(.ant-btn),
   :global([data-summon-card]:hover) .trigger:global(.ant-btn),
   :global([data-summon-card]:focus-within) .trigger:global(.ant-btn),
   :global([data-kernel-broken]:hover) .trigger:global(.ant-btn),

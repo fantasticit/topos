@@ -2,7 +2,7 @@
  * 「工具卡吸收」（design §23.9 子节，S-APP-10）的**实现验收**夹具：左列与初稿同一份现状工具卡；
  * 右列不再手摆行，而是把实时线上的帧序（`tool.started` → 带 owner 的展示回执 → `tool.progress`
  * → `tool.finished` → owner 的同键吸收卡）喂给真实的 `applyFrame`，再由 `TranscriptPane` 的
- * `surfaceRows` 现场算吸收。吸收卡的字段与工作项 owner 的 `toolCardDisplayOf` 逐字同构
+ * `surfaceRows` 现场算吸收。吸收卡的字段与条目 owner 的 `toolCardDisplayOf` 逐字同构
  * （由该包用例钉住）。末尾多一次回查不到标题的 `tasklist_query`：owner 不发卡，原工具卡照常。
  * `?scheme=light|dark`，`?narrow=1` 切 390px。
  */
@@ -82,7 +82,7 @@ const MISSING = {
   id: 'q2',
   name: 'tasklist_query',
   input: { id: 'w-9' },
-  output: '（无匹配的工作项）',
+  output: '（无匹配的条目）',
 };
 
 function callEvents(call: {

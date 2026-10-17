@@ -43,7 +43,7 @@ const CAPABILITIES: readonly CapabilityRow[] = [
   {
     id: 'fixture-pinned',
     packageName: '@fixture/plugin-pinned',
-    title: '长期记忆',
+    title: '示例能力',
     description: '记住此前对话中确认过的事实。',
     enabled: true,
     selfEnabled: true,

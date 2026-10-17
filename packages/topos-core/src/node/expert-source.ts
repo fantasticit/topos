@@ -13,7 +13,7 @@
  *     **正常状态**；抛错只会让一个新建的工作区连一次任务都跑不起来。真正的
  *     fail-closed 在上一层：拿不到配置就没有专家，而不是拿到一个默认专家。
  *
- * `save` 是后来补的（为插件的「新建专家」工具），规矩与团队来源那一侧一字不差：不解析、
+ * `save` 是后来补的（为插件的「新建专家」工具），规矩与成员组来源那一侧一字不差：不解析、
  * 不校验内容，名字非法**抛**而不是改一改再写，写入走同一份原子替换。
  */
 import { readFile, readdir } from 'node:fs/promises';
@@ -67,9 +67,9 @@ export function createNodeExpertSource(options: NodeExpertSourceOptions): Expert
      * 非法名字**抛错**，与 `load` 的返回 `null` 相反：那两处的正确兜底方向本来就不同。
      * "这个专家不存在"是一种正常答案；"我把你要的名字改了改然后写了"不是。
      *
-     * 写入走与 `DocStore` 同一份原子替换（团队来源那一侧一字不差）：截断式覆写在
+     * 写入走与 `DocStore` 同一份原子替换（成员组来源那一侧一字不差）：截断式覆写在
      * 进程被杀时会留下半截文件，而一份半截的专家配置意味着解析失败——用它的那个
-     * 子代理或成员当场起不来。
+     * 派生运行或成员当场起不来。
      */
     async save(name: ExpertName, text: string): Promise<void> {
       if (!isSafePathSegment(name)) {

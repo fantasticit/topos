@@ -152,7 +152,7 @@ describe('`@` 列表里插件贡献的候选节', () => {
     expect(view.baseElement.innerHTML).toContain('@ 引用可点名对象或文件');
     cleanup();
     const empty = composer({ port: { refresh: vi.fn(), dormant: [], sections: [] } });
-    expect(empty.view.baseElement.innerHTML).toContain('@ 引用文件，/ 调用技能与 Agent');
+    expect(empty.view.baseElement.innerHTML).toContain('@ 引用文件，/ 调用命令');
   });
 });
 

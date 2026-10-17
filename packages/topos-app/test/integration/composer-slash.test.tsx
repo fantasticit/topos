@@ -1,5 +1,5 @@
 /**
- * 输入 / 唤起技能与专家清单：上下键挪高亮，回车选中，不把草稿当普通消息发出去。
+ * 输入 / 唤起扩展能力与专家清单：上下键挪高亮，回车选中，不把草稿当普通消息发出去。
  */
 import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

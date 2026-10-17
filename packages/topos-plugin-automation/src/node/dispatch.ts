@@ -71,6 +71,8 @@ function missingWorkspace(task: AutomationTask): HostError {
 function preapprovalOf(task: AutomationTask): UnattendedPreapproval {
   try {
     return parseUnattendedPreapproval({
+      // 界面上这一格叫「执行权限」；core 的拒绝与放行文本用这个称呼。
+      label: '执行权限',
       approvedMode: task.approvedMode,
       allowedViolations: [],
       // 「允许读取网页」：开启的任务，无人值守时声明只读的网络取用按标准审批模式放行。
