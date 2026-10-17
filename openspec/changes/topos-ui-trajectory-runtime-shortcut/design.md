@@ -33,3 +33,11 @@ S-UI-01 · v1 · 2026-10-17 · 初稿，待实现对照验收。可编辑源：`
 这只修正诊断，不能让本机程序运行：`distribution/topos-plugin-bundles.json` 给 external-agent 声明了 `process` 能力，但未提供 `nativeCapabilityPolicies.process` 部署上限；`packages/topos-plugin-external-agent/package.json` 目前只声明 `external-profile-check`，任务执行使用的 `external-task-runtime` 还未声明；生产代码没有签发 `users/plugin-native-grants.json` 的用户确认入口。三层必须全部接通，且 system executable 的授权须绑定用户确认过的规范绝对路径和 SHA-256，不能通过更换状态文案、跳过 grant 或直接调用子进程来替代。
 
 当前改动保留了原有 fail-closed 行为。授权入口、部署上限与任务运行策略仍须作为本项后续实现，完成后才能称「Agent 运行时可用」。
+
+## 程序授权界面初稿
+
+S-UI-02 · v2 · 2026-10-17 · 初稿，待实现对照验收。可编辑源：`assets/ux-draft-v2.py`。
+
+![S-UI-02：本机程序授权确认初稿](assets/ux-draft-v2.png)
+
+用户从运行时卡片发起检查时，平台先解析程序的规范绝对路径并计算 SHA-256，然后由宿主弹窗展示路径、摘要及将授予的检查与任务执行范围。确认后才持久化 grant，再执行检查。取消不写账本。程序内容或插件包变更后，旧授权失效并重新展示确认；授权身份只取当前插件、声明的请求及用户确认的程序，不接受界面自报的包摘要。授权 Git 时同屏逐项展示，不把它藏进「授权并检查」背后。窄窗口下正文区滚动，标题和操作区固定。
