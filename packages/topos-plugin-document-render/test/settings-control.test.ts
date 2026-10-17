@@ -12,7 +12,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { readSystemConfig, writeSystemConfig, type DocStore } from '@topos/core';
-import { createLocalDocStore } from '@core/store/local/doc-store';
+import { createLocalDocStore } from '@topos/core/testing';
 import type { PluginControlContext } from '@topos/plugin-node-api';
 
 import { DOCUMENT_RENDER_CONFIG_KEY } from '@/runtime.js';

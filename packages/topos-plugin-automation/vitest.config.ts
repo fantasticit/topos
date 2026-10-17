@@ -25,18 +25,6 @@ export default defineConfig({
       '@topos/core/testing': path.resolve(__dirname, '../topos-core/src/testing/index.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
-      /*
-       * **仅供用例**：core 的包内路径。
-       *
-       * `test/prompts.test.ts` 要把本包那一节与 core 的整份内置节**一起装配**——
-       * 只装本包这一节的话，"标志为假则一个字都不在"会因为整份提示词只有一节而恒真。
-       * 而 `BUILTIN_PROMPTS_DIR` / `promptFlagsOf` / `createNodePromptFileSystem` 这几样
-       * **刻意不在 `@topos/core` 的公开面上**（"运行时入口不导出具体工厂"是那边的一道
-       * 闸，不该为了让用例好写而松掉）。于是用例走这条别名直接引包内路径，
-       * 而 `src/` 一个字节都不许用它——那一侧另有两道护栏
-       * （`.eslintrc.cjs` 的 `no-restricted-imports` 与 `test/package/browser-safe-entry.test.ts`）。
-       */
-      '@core': path.resolve(__dirname, '../topos-core/src'),
     },
   },
   test: {

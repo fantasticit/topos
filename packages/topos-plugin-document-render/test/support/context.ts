@@ -8,8 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { SandboxExecutionPolicy, ToolContext } from '@topos/core';
-import { createNodePathResolver } from '@core/node/path-resolver';
-import { createNodeWorkspaceFs } from '@core/node/workspace-fs';
+import { createNodePathResolver, createNodeWorkspaceFs } from '@topos/core/testing';
 import type { DocumentRenderer, DocumentRenderStatus, RenderRequest } from '@topos/document-render';
 
 export interface Workspace {
