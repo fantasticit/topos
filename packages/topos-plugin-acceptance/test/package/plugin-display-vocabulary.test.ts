@@ -8,7 +8,7 @@
  * 但它对**仓里自带的这几块能力**是个坑：写错一个字母，卡照样画得出来，只是从此那枚
  * 图标变成拼图、那档色调变成灰的，而**没有任何一处会报错**。这与工具中文名那条用例
  * 守的是同一种病（那三张表就是这么散掉的），因此判据也照抄它：**扫插件的源码树，
- * 按前缀枚举而不是抄一份包名清单**——抄下来的那份漏掉下一个新插件时同样不报错。
+ * 按 manifest 枚举而不是按前缀或抄一份包名清单**——抄下来的那份漏掉下一个新插件时同样不报错。
  *
  * **放在验收包而不在 App**：它扫的是官方插件的源码树，属于架构验收（design §20.1）；
  * 放在 App 平台测试里，删掉任一官方插件包（删包终验）就会让「至少三块」那条断言失败。
@@ -23,15 +23,15 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { pluginPackages } from './support/workspace.js';
 import { AGENT_ICON_KEYS, AGENT_TONES } from '@topos/ui/shared/lib/agent-identity.js';
 
 const PACKAGES_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
-/** 插件源码树，**按前缀枚举**（理由见文件头）。 */
+/** 插件源码树，**按 manifest 枚举**（含连接器与消息通道；理由见文件头）。 */
 function pluginSourceDirs(): readonly string[] {
-  return readdirSync(PACKAGES_DIR, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name.startsWith('topos-plugin-'))
-    .map((entry) => path.join(PACKAGES_DIR, entry.name, 'src'))
+  return pluginPackages()
+    .map((plugin) => path.join(plugin.root, 'src'))
     .filter((dir) => existsSync(dir));
 }
 

@@ -106,7 +106,7 @@ describe('粘贴文件', () => {
     expect(uploaded).toEqual([]);
   });
 
-  /** 剪贴板里同时有文本与快照（Word / 飞书 / 网页复制）：那是文本粘贴，不是上传。 */
+  /** 剪贴板里同时有文本与快照（Word / 办公套件 / 网页复制）：那是文本粘贴，不是上传。 */
   it('富文本粘贴不平白上传一张快照', async () => {
     const { view, uploaded } = renderComposer({ withUpload: true });
 

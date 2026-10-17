@@ -107,6 +107,7 @@
       ]
     },
     "declares": {
+      "internalTerms": [],
       "tools": [
         {
           "id": "memory_write",
