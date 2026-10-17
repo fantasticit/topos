@@ -1,21 +1,11 @@
-import {
-  Alert,
-  Breadcrumb,
-  Button,
-  Dropdown,
-  Empty,
-  Modal,
-  Pagination,
-  Spin,
-  Table,
-  Typography,
-} from 'antd';
+import { Alert, Button, Dropdown, Empty, Modal, Pagination, Spin, Table, Typography } from 'antd';
 import type { MenuProps } from 'antd';
 import { Folder, File } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { LoginPane } from '../../collaboration/CollaborationPanels.js';
 import { CloudFileToolbar } from './CloudFileToolbar.js';
+import { CloudBreadcrumb } from './CloudBreadcrumb.js';
 import { cloudColumns } from './cloud-columns.js';
 import {
   encodeFile,
@@ -37,7 +27,11 @@ import styles from './cloud-library.module.css';
 
 const EMPTY_PAGE: CloudPage = { items: [], total: 0, page: 1, pageSize: 50 };
 
-function CloudFiles(props: { readonly client: CloudClient; readonly onDisconnect: () => void }) {
+function CloudFiles(props: {
+  readonly client: CloudClient;
+  readonly onDisconnect: () => void;
+  readonly refreshKey: number;
+}) {
   const { client } = props;
   const [path, setPath] = useState<readonly CloudFile[]>([]);
   const [page, setPage] = useState<CloudPage>(EMPTY_PAGE);
@@ -98,7 +92,18 @@ function CloudFiles(props: { readonly client: CloudClient; readonly onDisconnect
           setLoading(false);
         }
       });
-  }, [client, parentId, query, kind, sort, descending, favoriteOnly, pageNumber, revision]);
+  }, [
+    client,
+    parentId,
+    query,
+    kind,
+    sort,
+    descending,
+    favoriteOnly,
+    pageNumber,
+    revision,
+    props.refreshKey,
+  ]);
   const upload = async (
     file: globalThis.File,
     data: string,
@@ -250,36 +255,13 @@ function CloudFiles(props: { readonly client: CloudClient; readonly onDisconnect
           退出账号
         </Button>
       </div>
-      <Breadcrumb
-        items={[
-          {
-            title: (
-              <Button
-                type="link"
-                onClick={() => {
-                  setPath([]);
-                  setPageNumber(1);
-                }}
-              >
-                全部文件
-              </Button>
-            ),
-          },
-          ...path.map((folder, index) => ({
-            title: (
-              <Button
-                type="link"
-                key={folder.id}
-                onClick={() => {
-                  setPath(path.slice(0, index + 1));
-                  setPageNumber(1);
-                }}
-              >
-                {folder.name}
-              </Button>
-            ),
-          })),
-        ]}
+      <CloudBreadcrumb
+        path={path}
+        onSelect={(index) => {
+          setPath(path.slice(0, index + 1));
+          setQuery('');
+          setPageNumber(1);
+        }}
       />
       <CloudFileToolbar
         uploading={uploading}
@@ -328,7 +310,7 @@ function CloudFiles(props: { readonly client: CloudClient; readonly onDisconnect
       )}
       <div className={styles.results}>
         {loading ? <Spin description="正在读取资料" /> : null}
-        {!loading && page.items.length === 0 ? (
+        {!loading && error === '' && page.items.length === 0 ? (
           <Empty
             description={
               query === ''
@@ -337,7 +319,7 @@ function CloudFiles(props: { readonly client: CloudClient; readonly onDisconnect
             }
           />
         ) : null}
-        {!loading && view === 'list' && page.items.length > 0 ? (
+        {!loading && error === '' && view === 'list' && page.items.length > 0 ? (
           <Table
             className={styles.table ?? ''}
             rowKey="id"
@@ -355,7 +337,7 @@ function CloudFiles(props: { readonly client: CloudClient; readonly onDisconnect
             }}
           />
         ) : null}
-        {!loading && view === 'grid' && page.items.length > 0 ? (
+        {!loading && error === '' && view === 'grid' && page.items.length > 0 ? (
           <div className={styles.grid}>
             {page.items.map((file) => (
               <div className={styles.tile} key={file.id}>
@@ -377,7 +359,7 @@ function CloudFiles(props: { readonly client: CloudClient; readonly onDisconnect
           </div>
         ) : null}
       </div>
-      {page.total > 50 ? (
+      {error === '' && page.total > 50 ? (
         <Pagination
           current={pageNumber}
           pageSize={50}
@@ -434,6 +416,7 @@ export function CloudLibrary(props: {
   readonly client: CloudClient;
   readonly onBack: () => void;
   readonly onLogin?: () => void;
+  readonly refreshKey?: number;
 }) {
   const [connected, setConnected] = useState<boolean | null>(null);
   const onDisconnect = useCallback(() => setConnected(false), []);
@@ -486,5 +469,11 @@ export function CloudLibrary(props: {
       />
     );
   }
-  return <CloudFiles client={authenticatedClient} onDisconnect={onDisconnect} />;
+  return (
+    <CloudFiles
+      client={authenticatedClient}
+      onDisconnect={onDisconnect}
+      refreshKey={props.refreshKey ?? 0}
+    />
+  );
 }

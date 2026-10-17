@@ -96,6 +96,78 @@ it('从全局搜索打开异层文件夹时按真实父目录重建面包屑', a
   expect(screen.queryByRole('button', { name: '产品资料' })).toBeNull();
 });
 
+it('全局搜索后通过面包屑返回根目录会清除搜索条件', async () => {
+  const calls: Array<Readonly<Record<string, unknown>> | undefined> = [];
+  const client = {
+    async callControl(method: string, params?: Readonly<Record<string, unknown>>) {
+      if (method === 'collab.status') {
+        return { connected: true };
+      }
+      if (method === 'collab.files.list') {
+        calls.push(params);
+        const items = params?.query === '季度' ? [FILE] : [FOLDER, FILE];
+        return { items, total: items.length, page: 1, pageSize: 50 };
+      }
+      return null;
+    },
+  };
+  render(<CloudLibrary client={client} onBack={() => undefined} />);
+  await screen.findByRole('button', { name: '产品资料' });
+  fireEvent.change(screen.getByRole('searchbox', { name: '搜索云端资料' }), {
+    target: { value: '季度' },
+  });
+  await waitFor(() => expect(calls.at(-1)?.query).toBe('季度'));
+  fireEvent.click(screen.getByRole('button', { name: '全部文件' }));
+  await waitFor(() => expect(calls.at(-1)?.query).toBe(''));
+});
+
+it('切换目录读取失败时隐藏上一目录的文件操作', async () => {
+  const client = {
+    async callControl(method: string, params?: Readonly<Record<string, unknown>>) {
+      if (method === 'collab.status') {
+        return { connected: true };
+      }
+      if (method === 'collab.files.list') {
+        if (params?.parentId === 'folder-1') {
+          throw new Error('读取目录失败，请重试。');
+        }
+        return { items: [FOLDER, FILE], total: 2, page: 1, pageSize: 50 };
+      }
+      return null;
+    },
+  };
+  render(<CloudLibrary client={client} onBack={() => undefined} />);
+  fireEvent.click(await screen.findByRole('button', { name: '产品资料' }));
+  await screen.findByRole('alert');
+  expect(screen.queryByRole('button', { name: '简报.txt的操作' })).toBeNull();
+});
+
+it('回存成功后的刷新信号重新读取云端列表', async () => {
+  let uploaded = false;
+  let listCalls = 0;
+  const client = {
+    async callControl(method: string) {
+      if (method === 'collab.status') {
+        return { connected: true };
+      }
+      if (method === 'collab.files.list') {
+        listCalls += 1;
+        const items = uploaded ? [FILE] : [];
+        return { items, total: items.length, page: 1, pageSize: 50 };
+      }
+      return null;
+    },
+  };
+  const { rerender } = render(
+    <CloudLibrary client={client} onBack={() => undefined} refreshKey={0} />,
+  );
+  await screen.findByText('当前文件夹暂无资料。您可以上传文件或新建文件夹。');
+  uploaded = true;
+  rerender(<CloudLibrary client={client} onBack={() => undefined} refreshKey={1} />);
+  await screen.findByRole('button', { name: '简报.txt的操作' });
+  expect(listCalls).toBe(2);
+});
+
 it('选择版本记录后读取历史，恢复旧版会请求追加新版本', async () => {
   const calls: Array<{ method: string; params: unknown }> = [];
   const client = {

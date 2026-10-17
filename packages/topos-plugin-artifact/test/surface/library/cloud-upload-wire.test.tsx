@@ -14,10 +14,11 @@ vi.mock('@/surface/library/ui/AppLibrary.js', () => ({
 }));
 
 vi.mock('@/surface/library/cloud/CloudLibrary.js', () => ({
-  CloudLibrary: (props: { onLogin: () => void; onBack: () => void }) => (
+  CloudLibrary: (props: { onLogin: () => void; onBack: () => void; refreshKey: number }) => (
     <>
       <button onClick={props.onLogin}>完成登录</button>
       <button onClick={props.onBack}>返回我的文件</button>
+      <output aria-label="资料刷新次数">{props.refreshKey}</output>
     </>
   ),
 }));
@@ -59,6 +60,70 @@ it('未登录时从本地产物进入云端资料，登录后继续上传原件'
       params: { id: 'artifact-1', workspaceId: 'workspace-1', onConflict: 'error' },
     }),
   );
+  await waitFor(() => expect(screen.getByLabelText('资料刷新次数').textContent).toBe('1'));
+});
+
+it('状态请求迟到时不会重新打开已取消的回存流程', async () => {
+  let resolveStatus: ((value: { connected: boolean }) => void) | undefined;
+  const calls: string[] = [];
+  const client = {
+    async call() {
+      return { currentWorkspaceId: 'workspace-1', workspaces: [], conversations: [] };
+    },
+    async callControl(method: string) {
+      calls.push(method);
+      if (method === 'library.search-all') {
+        return { items: [] };
+      }
+      if (method === 'collab.status') {
+        return new Promise<{ connected: boolean }>((resolve) => {
+          resolveStatus = resolve;
+        });
+      }
+      return {};
+    },
+  };
+  render(<LibrarySurfaceApp client={client} scheme="light" />);
+  fireEvent.click(screen.getByRole('button', { name: '回存产物' }));
+  await waitFor(() => expect(resolveStatus).toBeDefined());
+  fireEvent.click(screen.getByRole('tab', { name: '云端资料' }));
+  fireEvent.click(screen.getByRole('button', { name: '返回我的文件' }));
+  await act(async () => resolveStatus?.({ connected: false }));
+  expect(screen.queryByRole('button', { name: '完成登录' })).toBeNull();
+  expect(calls).not.toContain('collab.files.from-artifact');
+});
+
+it('上传已发出后离开云端资料不会被迟到的成功结果强制切回', async () => {
+  let connected = false;
+  let resolveUpload: ((value: { id: string; version: number }) => void) | undefined;
+  const client = {
+    async call() {
+      return { currentWorkspaceId: 'workspace-1', workspaces: [], conversations: [] };
+    },
+    async callControl(method: string) {
+      if (method === 'library.search-all') {
+        return { items: [] };
+      }
+      if (method === 'collab.status') {
+        return { connected };
+      }
+      if (method === 'collab.files.from-artifact') {
+        return new Promise<{ id: string; version: number }>((resolve) => {
+          resolveUpload = resolve;
+        });
+      }
+      return {};
+    },
+  };
+  render(<LibrarySurfaceApp client={client} scheme="light" />);
+  fireEvent.click(screen.getByRole('button', { name: '回存产物' }));
+  await screen.findByRole('button', { name: '完成登录' });
+  connected = true;
+  fireEvent.click(screen.getByRole('button', { name: '完成登录' }));
+  await waitFor(() => expect(resolveUpload).toBeDefined());
+  fireEvent.click(screen.getByRole('button', { name: '返回我的文件' }));
+  await act(async () => resolveUpload?.({ id: 'cloud-1', version: 1 }));
+  expect(screen.queryByRole('button', { name: '完成登录' })).toBeNull();
 });
 
 it.each(['返回我的文件', '本地文件'])(

@@ -124,6 +124,8 @@ export function LibrarySurfaceApp(props: {
   >();
   const [pendingCloudUpload, setPendingCloudUpload] = useState<CloudUploadSource | null>(null);
   const [cloudConflict, setCloudConflict] = useState<CloudUploadSource | null>(null);
+  const [cloudRefreshKey, setCloudRefreshKey] = useState(0);
+  const cloudUploadGeneration = useRef(0);
   const service = useMemo(() => createLibraryService(props.client), [props.client]);
   const { page, onKindChange } = useLibraryPage(props.client, service);
   const [listing, setListing] = useState<Listing>({ currentWorkspaceId: '', workspaces: [] });
@@ -161,8 +163,12 @@ export function LibrarySurfaceApp(props: {
     onConflict: 'error' | 'replace' | 'keepBoth' = 'error',
     keepDialogOnError = false,
   ) => {
+    const generation = cloudUploadGeneration.current;
     try {
       const status = (await props.client.callControl('collab.status')) as { connected: boolean };
+      if (generation !== cloudUploadGeneration.current) {
+        return;
+      }
       if (!status.connected) {
         setPendingCloudUpload(source);
         setView('cloud');
@@ -173,14 +179,24 @@ export function LibrarySurfaceApp(props: {
         ...(source.workspaceId === undefined ? {} : { workspaceId: source.workspaceId }),
         onConflict,
       });
+      if (generation !== cloudUploadGeneration.current) {
+        return;
+      }
       setPendingCloudUpload(null);
+      setCloudRefreshKey((value) => value + 1);
       setView('cloud');
     } catch (cause) {
+      if (generation !== cloudUploadGeneration.current) {
+        return;
+      }
       if (isNameConflict(cause) && onConflict === 'error') {
         setCloudConflict(source);
         return;
       }
       const status = await props.client.callControl('collab.status').catch(() => null);
+      if (generation !== cloudUploadGeneration.current) {
+        return;
+      }
       if (status !== null && !(status as { connected: boolean }).connected) {
         setCloudConflict(null);
         setPendingCloudUpload(source);
@@ -200,7 +216,8 @@ export function LibrarySurfaceApp(props: {
           <Tabs
             activeKey={view}
             onChange={(key) => {
-              if (view === 'cloud' && key !== 'cloud') {
+              if (key !== 'cloud') {
+                cloudUploadGeneration.current += 1;
                 setPendingCloudUpload(null);
               }
               setView(key as 'library' | 'cloud' | 'collaboration');
@@ -215,7 +232,9 @@ export function LibrarySurfaceApp(props: {
             {view === 'cloud' && (
               <CloudLibrary
                 client={props.client}
+                refreshKey={cloudRefreshKey}
                 onBack={() => {
+                  cloudUploadGeneration.current += 1;
                   setPendingCloudUpload(null);
                   setView('library');
                 }}
