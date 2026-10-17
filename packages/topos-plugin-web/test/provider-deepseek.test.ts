@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { WEB_SEARCH_REQUEST_EVENT } from '@/events';
 import {
   createDeepSeekSearchProvider,
-  deepSeekSearchEndpoint,
+  deepSeekSearchEndpointOf,
   parseSearchResponse,
 } from '@/provider-deepseek';
 import { WebError } from '@/types';
@@ -46,28 +46,38 @@ const RESPONSE = {
 };
 
 describe('端点推导', () => {
-  it('DeepSeek 渠道由 origin 推出；覆盖值优先；其余渠道没有端点', () => {
-    expect(deepSeekSearchEndpoint('https://api.deepseek.com/v1', undefined)).toBe(
-      'https://api.deepseek.com/anthropic/v1/messages',
+  const ok = (endpoint: string) => ({ endpoint });
+  const no = (problem: string) => ({ problem });
+
+  it('DeepSeek 渠道由 origin 推出；其余渠道没有端点（渠道不受支持）', () => {
+    expect(deepSeekSearchEndpointOf('https://api.deepseek.com/v1', undefined)).toEqual(
+      ok('https://api.deepseek.com/anthropic/v1/messages'),
     );
-    expect(deepSeekSearchEndpoint('https://api.deepseek.com', undefined)).toBe(
-      'https://api.deepseek.com/anthropic/v1/messages',
+    expect(deepSeekSearchEndpointOf('https://api.deepseek.com', undefined)).toEqual(
+      ok('https://api.deepseek.com/anthropic/v1/messages'),
     );
-    expect(deepSeekSearchEndpoint('http://127.0.0.1:8080/v1', undefined)).toBeUndefined();
-    expect(deepSeekSearchEndpoint('不是地址', undefined)).toBeUndefined();
+    expect(deepSeekSearchEndpointOf('http://127.0.0.1:8080/v1', undefined)).toEqual(
+      no('unsupported-channel'),
+    );
+    expect(deepSeekSearchEndpointOf('不是地址', undefined)).toEqual(no('unsupported-channel'));
   });
 
-  it('覆盖值只收 https；渠道不是 DeepSeek 时还要显式确认', () => {
+  it('覆盖值只收 https（否则覆盖无效）；渠道不是 DeepSeek 时还要显式确认', () => {
     const deepseek = 'https://api.deepseek.com/v1';
     const other = 'http://127.0.0.1:8080/v1';
     const override = ' https://search.test/messages ';
+    const plain = 'http://search.test/messages';
 
-    expect(deepSeekSearchEndpoint(deepseek, override)).toBe('https://search.test/messages');
-    expect(deepSeekSearchEndpoint(deepseek, 'http://search.test/messages')).toBeUndefined();
-    expect(deepSeekSearchEndpoint(other, override)).toBeUndefined();
-    expect(deepSeekSearchEndpoint(other, override, true)).toBe('https://search.test/messages');
-    expect(deepSeekSearchEndpoint(other, 'http://search.test/messages', true)).toBeUndefined();
-    expect(deepSeekSearchEndpoint(other, undefined, true)).toBeUndefined();
+    expect(deepSeekSearchEndpointOf(deepseek, override)).toEqual(
+      ok('https://search.test/messages'),
+    );
+    expect(deepSeekSearchEndpointOf(deepseek, plain)).toEqual(no('invalid-override'));
+    expect(deepSeekSearchEndpointOf(other, override)).toEqual(no('unsupported-channel'));
+    expect(deepSeekSearchEndpointOf(other, override, true)).toEqual(
+      ok('https://search.test/messages'),
+    );
+    expect(deepSeekSearchEndpointOf(other, plain, true)).toEqual(no('invalid-override'));
+    expect(deepSeekSearchEndpointOf(other, undefined, true)).toEqual(no('unsupported-channel'));
   });
 });
 

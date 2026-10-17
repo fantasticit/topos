@@ -230,9 +230,10 @@ function approvalGateOf(
     ...(config.approvalPolicy === undefined ? {} : { policy: config.approvalPolicy }),
     ...(config.approvalTimeoutMs === undefined ? {} : { timeoutMs: config.approvalTimeoutMs }),
     /*
-     * **无人值守时的预先批准。** 闸门只**携带**它、不使用它——`authorize()` 仍然原样
-     * 产生 `unavailable` / `no-channel` 并归档（四态一个都没退化），处置发生在
-     * `loop/pipeline.ts` 那个强制点上。
+     * **无人值守时的预先批准。** 越界类别那条，闸门只**携带**它、不使用它——`authorize()`
+     * 仍然原样产生 `unavailable` / `no-channel` 并归档（四态一个都没退化），处置发生在
+     * `loop/pipeline.ts` 那个强制点上。例外是 `networkAccess` 那一格：闸门把它交给审批策略，
+     * 放行来源记 `task-preapproval`（openspec「按任务放开只读网络取用」design §1.5）。
      *
      * 走闸门而不是另开一条平行传递路径：闸门本来就是从组合根一路传到管线的那个对象。
      * 缺省即"这一场没有预先批准"，与今天（无人可问就停住）的行为一字不差。

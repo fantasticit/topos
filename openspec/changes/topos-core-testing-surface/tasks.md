@@ -58,17 +58,25 @@
 
 ## 切片 10：删别名、收紧门禁（约 20 个文件，依赖切片 1–9 全部合入，且依赖 `fix/plugin-platform-path-gate`）
 
-- [ ] 10.0 **前置**：确认 `fix/plugin-platform-path-gate`（commit `f08e5076`）已合入 main；未合入则本片基于该分支
+- [x] 10.0 **前置**：确认 `fix/plugin-platform-path-gate`（commit `f08e5076`）已合入 main；未合入则本片基于该分支
       （明确依赖未合并分支时可基于它，`CLAUDE.md` 约定）。
-- [ ] 10.1 删除这些文件里的 `@core` 别名：12 个插件包 + `plugin-app-theme` + `topos-experts` 的
+- [x] 10.1 删除这些文件里的 `@core` 别名：12 个插件包 + `plugin-app-theme` + `topos-experts` 的
       `vitest.config.ts` 与 `tsconfig.json`（共 14×2=28 处，约 28 行；`plugin-app-theme` 与 `topos-experts` 本就无人使用）。
-- [ ] 10.2 `plugin-no-platform-path.test.ts`：- `DEV_ALIAS_CONFIGS` 注释里「另含 `@core` 仅供用例的包内别名」删掉；- 新增断言：全仓 `packages/*/{vitest.config.ts,tsconfig.json,test,src}` 不得出现 `@core` 别名（词边界匹配，
+- [x] 10.2 `plugin-no-platform-path.test.ts`：- `DEV_ALIAS_CONFIGS` 注释里「另含 `@core` 仅供用例的包内别名」删掉；- 新增断言：全仓 `packages/*/{vitest.config.ts,tsconfig.json,test,src}` 不得出现 `@core` 别名（词边界匹配，
       不误伤 `@coreui` 之类），并带「被扫文件数 > 0」的自检；- 收紧放行：配置文件里允许命中的行只限 `@topos/core` / `@topos/core/<子路径>` 这批别名，
       其余指向 core 路径的行报错（现在是整个文件放行）。
-- [ ] 10.3 更新 `AGENTS.md`/`CLAUDE.md` 若有「`@core` 仅供用例」的描述（实测 `grep -rn "@core" AGENTS.md CLAUDE.md rules`）。
-- [ ] 10.4 变异检验：往任一插件 `vitest.config.ts` 加回 `'@core': ...` 一行，确认门禁红；往一个测试文件加
+- [x] 10.3 更新 `AGENTS.md`/`CLAUDE.md` 若有「`@core` 仅供用例」的描述（实测 `grep -rn "@core" AGENTS.md CLAUDE.md rules`）。
+- [x] 10.4 变异检验：往任一插件 `vitest.config.ts` 加回 `'@core': ...` 一行，确认门禁红；往一个测试文件加
       `from '@core/x'` ，确认红。
 - 验证：`pnpm --filter @topos/plugin-acceptance test`；**12 个插件包 + experts 各跑一遍全量 test**（别名删除影响面）。
+
+## 切片 10 实现记录
+
+- 删除 `@core` 别名共 15 个包 x 2 处（vitest.config.ts + tsconfig.json）：任务清单里的 12 个插件包 + `plugin-app-theme`/`topos-experts` 之外，另有 `plugin-web`、`plugin-document-render` 也带着该别名（`plugin-app-theme` 本就没有）。
+- **发现 2 处漏迁**：`plugin-document-render` 的 `test/support/context.ts` 与 `test/settings-control.test.ts` 仍从 `@core/...` 引 `createNodePathResolver` / `createNodeWorkspaceFs` / `createLocalDocStore`，已迁到 `@topos/core/testing`（并补上该包的 testing 别名）。
+- 门禁（`plugin-no-platform-path.test.ts`）：登记表里的配置只许「键为 core `exports` 入口、值为该入口 `src` 单文件」的别名，外加覆盖率排除项 `'../topos-core/**'`；整目录别名判红。新增全仓扫描：任何包的 vitest.config.ts / tsconfig.json / src / test 里出现 `@core` 别名或 `from '@core...'` 即红（带被扫文件数自检）。登记表补入 `plugin-document-render`、`plugin-web`。
+- `AGENTS.md` / `CLAUDE.md` / `rules` 里没有「`@core` 仅供用例」的描述，无需改动。
+- 缓存 `enabled`：**不在 `model.cache` 公开面加字段**。`CacheBaseline` 刻意只有 `rebase`，改写方（压缩）不该获得与装配器状态相关的口子；客户端公开面已有只读读数 `ModelCallOutcome.cacheApplied`（即装配器的 `enabled`，同时进遥测 `topos.cache.enabled`）。`compaction-cache-rebase` 改为断言压缩后那次调用的 `cacheApplied === true`；变异（`rebase()` 里顺手把装配器降级）使该用例变红，旧断言（`model.cache` 在场）杀不死。
 
 ## 已知口子（实现时如实记录，不要悄悄消化）
 

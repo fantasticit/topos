@@ -473,7 +473,9 @@ function createTool(deps: ToolDeps): Tool {
     description:
       '新建一条定时任务：到点时由后台服务发起一次无人值守的运行，prompt 是它的全部指令。' +
       '触发时间是 calendar / interval / once 三选一，不接受 cron 表达式。' +
-      'workspaceId 必填；enabled 不给即停用。回执里带着后台服务此刻的状态，建完转告用户。',
+      'workspaceId 必填；enabled 不给即停用。回执里带着后台服务此刻的状态，建完转告用户。' +
+      '任务需要读取网页时，建完请告诉用户到「定时任务」中打开该任务，在「执行权限」里开启' +
+      '「允许读取网页」——这一项只能由用户开启，本工具不能设置。',
     inputSchema: AUTOMATION_CREATE_SCHEMA,
     async execute(input: unknown): Promise<ToolResult> {
       const raw = stringField(input, 'taskId');
@@ -560,7 +562,9 @@ function updateTool(deps: ToolDeps): Tool {
     description:
       '修改一条已有定时任务的某几格，没给的格保持原样。' +
       'summon / modelProfileId / effectiveRange 给 null 即清空，其余格不接受 null。' +
-      '启用与停用也走它（enabled）。trigger 整格替换。',
+      '启用与停用也走它（enabled）。trigger 整格替换。' +
+      '改动 prompt / workspaceId / summon / modelProfileId / approvedMode 会关闭该任务的' +
+      '「允许读取网页」，这一项只能由用户在编辑页重新开启。',
     inputSchema: AUTOMATION_UPDATE_SCHEMA,
     async execute(input: unknown): Promise<ToolResult> {
       const raw = stringField(input, 'taskId');
@@ -568,9 +572,11 @@ function updateTool(deps: ToolDeps): Tool {
       try {
         const taskId = assertId(raw, fail);
         let wasEnabled = false;
+        let wasNetworkRead = false;
         const nowEpochMs = deps.now();
         const saved = await updateTaskOf(deps.store, taskId, (current) => {
           wasEnabled = current.enabled;
+          wasNetworkRead = current.networkRead;
           return taskFromToolInput({
             taskId,
             input,
@@ -596,6 +602,7 @@ function updateTool(deps: ToolDeps): Tool {
              * 复述一遍执行时机是噪音，而噪音会让真正要紧的那几行沉下去。
              */
             lifecycle: saved.enabled && !wasEnabled,
+            networkReadReset: wasNetworkRead && !saved.networkRead,
           }),
         };
       } catch (error) {

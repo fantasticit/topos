@@ -236,6 +236,9 @@ interface WebSource {
   `profile.baseUrl` 与 `apiKey`。搜索端点 = 渠道 origin + `/anthropic/v1/messages`，
   `topos.web.search.baseUrl` 可覆盖。渠道 origin 不是 `api.deepseek.com` 且没有覆盖值时，
   `needsConfig` 报「网页搜索当前只支持 DeepSeek 渠道的档案，或在插件配置里填搜索端点」。
+  **落地**（`fix/web-followups`）：经通用就绪口子 `declares.readiness`（`web.readiness`）自报，判据与
+  装不装 `web_search` 共用 `runtime.ts` 的 `searchServiceOf`；未指派档案时不自报（平台按模型槽已说）。
+  界面今天没有搜索端点覆盖项，所以「渠道不受支持」那一档的下一步只指向改选 DeepSeek 渠道的档案。
 - 请求照报告 §3.1：`model` 取档案的 `remoteModelId`，`max_tokens: 4096`，服务端工具
   `{ type: 'web_search_20250305', name: 'web_search', max_uses: 5 }`，`redirect: 'error'`。
 - 解析：取 `web_search_tool_result` 块的 `url` / `title` / `page_age`；摘要从 `text` 块
@@ -280,7 +283,9 @@ protocol, host, port } }`，目标是搜索端点的主机（实现时修正：�
     与 SNI 用原主机名；**只有 fake-ip 段与本机解析失败才由代理解析域名**（原稿写的是一律由
     代理解析）。残余风险见下文「代理路径的残余风险」。
   - 直连：`dns.lookup(all, verbatim)`；任一地址 `ipaddr.range() !== 'unicast'` 即拒
-    （`WEB_BLOCKED_URL`）；IPv4 映射 IPv6 按内嵌地址判；NAT64 前缀翻译回 IPv4 再判；
+    （`WEB_BLOCKED_URL`）；IPv4 映射 IPv6 按内嵌地址判；NAT64 前缀翻译回 IPv4 再判（固定前缀
+    `64:ff9b::/96`、`64:ff9b:1::/48` 还原后照内嵌地址判；按 RFC 7050 探测 `ipv4only.arpa` 得到的
+    网络自定前缀**只用于更严**：原地址与内嵌 IPv4 各判一次取更严，不因内嵌公网地址放行）；
     用 `Agent({ connect: { lookup } })` 固定到已校验地址，Host 与 SNI 保持原主机名。
   - **fake-ip**：解析结果落在 `198.18.0.0/15` 时，开关 `topos.web.fetch.allowFakeIp`
     为真则放行，否则报「本机 DNS 把该域名解析到代理 fake-ip 网段（198.18.x.x）。请在

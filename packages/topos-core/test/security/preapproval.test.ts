@@ -349,6 +349,7 @@ describe('预批准按 violation 类别生效，`delete.bulk` 一律不放行', 
     const forged = Object.freeze({
       approvedMode: 'workspace-write',
       allowedViolations: Object.freeze(['path.outside', 'delete.bulk']),
+      networkAccess: 'none',
     }) as UnattendedPreapproval;
 
     const { settled } = await settle({}, forged, BULK_DELETE);
@@ -361,6 +362,7 @@ describe('预批准按 violation 类别生效，`delete.bulk` 一律不放行', 
     const forged = Object.freeze({
       approvedMode: 'workspace-write',
       allowedViolations: Object.freeze(['path.outside', 'delete.bulk']),
+      networkAccess: 'none',
     }) as UnattendedPreapproval;
 
     const { settled } = await settle({}, forged, PATH_OUTSIDE);
@@ -496,6 +498,7 @@ describe('措辞的两条结构性约束', () => {
     const preapproval = Object.freeze({
       approvedMode: 'workspace-write',
       allowedViolations: Object.freeze([kind]),
+      networkAccess: 'none',
     }) as UnattendedPreapproval;
     const { settled } = await settle({}, preapproval, SAMPLES[kind]);
     expect(settled.cause).toBe('preapproved');
