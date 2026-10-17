@@ -30,7 +30,7 @@ export const MINIMUM_SOFFICE_VERSION: Readonly<{ major: number; minor: number }>
 
 export function parseSofficeVersion(output: string): SofficeVersion | undefined {
   const match =
-    /^\s*(LibreOfficeDev|LibreOffice)\s+(\d+)\.(\d+)((?:\.\d+)*)(?:\.(alpha|beta|rc)(\d+))?(?=\s|$)/mu.exec(
+    /^[ \t]*(LibreOfficeDev|LibreOffice)\s+(\d+)\.(\d+)((?:\.\d+)*)(?:\.(alpha|beta|rc)(\d+))?(?=\s|$)/mu.exec(
       output,
     );
   if (match === null) {
