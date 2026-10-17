@@ -230,6 +230,7 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 - [ ] 插件配置界面缺 `allowFakeIp`、搜索端点覆盖、代理地址（`topos.web.proxy`）三项，目前只能改
       `config.json` 的 `extensions["topos.web"]`；按 `rules/ux-design-workflow.md` 先出 UX 初稿再实现。
       `web_search` 结果卡片同样未做
+      → UX 初稿（待用户确认）与确认后的实现任务见 `openspec/changes/topos-web-config-ui/`
 - [ ] NAT64 只认两个固定前缀（`64:ff9b::/96`、`64:ff9b:1::/48`），未按报告做 `ipv4only.arpa` 探测网络自定前缀
 - 系统代理的例外表里 CIDR 写法（如 macOS 缺省的 `169.254/16`）不参与匹配，只认主机名与后缀
 - 代理路径的残余风险（design §3.5「代理路径的残余风险」）：fake-ip 环境下本机解析形同虚设，经代理
