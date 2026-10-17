@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "企业微信助理消息通道提供方",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -37,6 +37,9 @@
         {
           "id": "@topos/plugin-assistant-channels.connectors"
         }
+      ],
+      "internalTerms": [
+        "wecom"
       ]
     }
   },

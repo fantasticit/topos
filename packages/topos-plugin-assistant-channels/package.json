@@ -2,7 +2,7 @@
   "name": "@topos/plugin-assistant-channels",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.6",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -117,7 +117,10 @@
           "id": "@topos/plugin-assistant-channels.connectors"
         }
       ],
-      "consumedSlots": []
+      "consumedSlots": [],
+      "internalTerms": [
+        "msg channel"
+      ]
     }
   },
   "description": "助理消息通道运行时：消息收发、任务路由与投递状态，不提供业务工具连接器",

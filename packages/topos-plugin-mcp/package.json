@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos MCP 客户端插件：发现并调用用户配置的外部工具",
   "toposPlugin": {
-    "protocol": "1.1",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -84,7 +84,10 @@
           "id": "@topos/plugin-mcp.connectors"
         }
       ],
-      "consumedSlots": []
+      "consumedSlots": [],
+      "internalTerms": [
+        "mcp"
+      ]
     }
   },
   "type": "module",

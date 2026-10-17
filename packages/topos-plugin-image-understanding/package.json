@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos 图像理解插件：把工作区里的图交给用户为这一块指派的模型看，回一段文字（image_describe）",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -97,6 +97,9 @@
         {
           "id": "@topos/plugin-wiki.image-understanding"
         }
+      ],
+      "internalTerms": [
+        "image desc"
       ]
     }
   },

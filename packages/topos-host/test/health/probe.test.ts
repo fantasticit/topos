@@ -6,7 +6,7 @@
  * （`topos-core/test/node/health-probe.test.ts`、`topos-core/test/health/*.test.ts`）。
  *
  * 这里仅守 **pid 判据接的是本包那一份**——core 把它列成必填参数、刻意不自带缺省，
- * 本包在 `probe.ts` 里明写一次。Automation 四档翻译与探针工厂均由插件自己持有。
+ * 本包在 `probe.ts` 里明写一次。各档位的翻译与探针工厂均由使用方自己持有。
  */
 import { describe, expect, it } from 'vitest';
 

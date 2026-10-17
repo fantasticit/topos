@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos 上下文插件：溢出、压缩、临近提醒（含 blob_read 与它那一节提示词）",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -92,7 +92,10 @@
       ],
       "backgroundServices": [],
       "providedSlots": [],
-      "consumedSlots": []
+      "consumedSlots": [],
+      "internalTerms": [
+        "上下文块"
+      ]
     }
   },
   "type": "module",

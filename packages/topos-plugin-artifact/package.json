@@ -23,7 +23,10 @@
       "modelSlots": []
     },
     "declares": {
-      "internalTerms": [],
+      "internalTerms": [
+        "artifact",
+        "产物块"
+      ],
       "tools": [
         {
           "id": "artifact_draft",

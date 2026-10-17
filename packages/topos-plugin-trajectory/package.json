@@ -2,7 +2,7 @@
   "name": "@topos/plugin-trajectory",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.1",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -40,7 +40,10 @@
       "interceptors": [],
       "backgroundServices": [],
       "providedSlots": [],
-      "consumedSlots": []
+      "consumedSlots": [],
+      "internalTerms": [
+        "trajectory"
+      ]
     }
   },
   "description": "Topos 轨迹插件：将会话回放投影为可搜索、可核验的运行轨迹",

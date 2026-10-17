@@ -2,7 +2,7 @@
   "name": "@topos/plugin-skill",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.2",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -122,7 +122,10 @@
       ],
       "backgroundServices": [],
       "providedSlots": [],
-      "consumedSlots": []
+      "consumedSlots": [],
+      "internalTerms": [
+        "skill"
+      ]
     }
   },
   "description": "Topos 技能：按名加载的做法说明与它的脚本目录，含 Skill 工具、三层来源与技能安装",

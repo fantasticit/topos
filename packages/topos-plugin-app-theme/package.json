@@ -2,7 +2,7 @@
   "name": "@topos/plugin-app-theme",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.7",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -111,7 +111,10 @@
         }
       ],
       "providedSlots": [],
-      "consumedSlots": []
+      "consumedSlots": [],
+      "internalTerms": [
+        "app theme"
+      ]
     }
   },
   "description": "Topos 桌面主题：主题清单的 schema 与盘上形态、四件工具（列 / 存 / 换 / 排版）",

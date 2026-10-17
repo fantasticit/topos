@@ -2,7 +2,7 @@
   "name": "@topos/plugin-web",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -114,7 +114,11 @@
       ],
       "backgroundServices": [],
       "providedSlots": [],
-      "consumedSlots": []
+      "consumedSlots": [],
+      "internalTerms": [
+        "web fetch",
+        "web search"
+      ]
     }
   },
   "description": "Topos 网页访问插件：网页搜索（web_search）与网页抓取（web_fetch）",

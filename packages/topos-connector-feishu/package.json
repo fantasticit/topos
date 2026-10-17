@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos feishu 外部工具连接器插件",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -45,6 +45,9 @@
         {
           "id": "@topos/plugin-assistant-channels.connectors"
         }
+      ],
+      "internalTerms": [
+        "feishu"
       ]
     }
   },
