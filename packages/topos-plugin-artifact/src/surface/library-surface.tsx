@@ -280,7 +280,10 @@ export function LibrarySurfaceApp(props: {
         {cloudConflict === null ? null : (
           <CloudConflictDialog
             name={cloudConflict.name}
-            onCancel={() => setCloudConflict(null)}
+            onCancel={() => {
+              cloudUploadGeneration.current += 1;
+              setCloudConflict(null);
+            }}
             onChoose={(choice) => saveToCloud(cloudConflict, choice, true)}
           />
         )}

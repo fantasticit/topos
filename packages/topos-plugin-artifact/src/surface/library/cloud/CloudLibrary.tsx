@@ -55,6 +55,7 @@ function CloudFiles(props: {
   const [moveFile, setMoveFile] = useState<CloudFile | null>(null);
   const [conflict, setConflict] = useState<{ file: globalThis.File; data: string } | null>(null);
   const ticket = useRef(0);
+  const navigationGeneration = useRef(0);
   const parentId = path.at(-1)?.id ?? null;
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   useEffect(() => {
@@ -143,6 +144,7 @@ function CloudFiles(props: {
     }
   };
   const enterFolder = async (file: CloudFile) => {
+    const generation = ++navigationGeneration.current;
     try {
       let nextPath = [...path, file];
       if (query !== '') {
@@ -152,17 +154,25 @@ function CloudFiles(props: {
           const folder = (await props.client.callControl('collab.files.read', {
             id: parent,
           })) as CloudFile;
+          if (generation !== navigationGeneration.current) {
+            return;
+          }
           ancestors.unshift(folder);
           parent = folder.parentId;
         }
         nextPath = [...ancestors, file];
+      }
+      if (generation !== navigationGeneration.current) {
+        return;
       }
       setPath(nextPath);
       setQuery('');
       setPageNumber(1);
       setHistory(null);
     } catch (cause) {
-      setError(readableError(cause));
+      if (generation === navigationGeneration.current) {
+        setError(readableError(cause));
+      }
     }
   };
   const open = (file: CloudFile) => {
@@ -258,6 +268,7 @@ function CloudFiles(props: {
       <CloudBreadcrumb
         path={path}
         onSelect={(index) => {
+          navigationGeneration.current += 1;
           setPath(path.slice(0, index + 1));
           setQuery('');
           setPageNumber(1);
@@ -274,6 +285,7 @@ function CloudFiles(props: {
         onFile={(file) => void chooseFile(file)}
         onFolder={() => setNameDialog({ kind: 'folder' })}
         onQuery={(value) => {
+          navigationGeneration.current += 1;
           setQuery(value);
           setPageNumber(1);
         }}

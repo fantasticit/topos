@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
 import { CloudLibrary } from '@/surface/library/cloud/CloudLibrary.js';
@@ -166,6 +166,40 @@ it('回存成功后的刷新信号重新读取云端列表', async () => {
   rerender(<CloudLibrary client={client} onBack={() => undefined} refreshKey={1} />);
   await screen.findByRole('button', { name: '简报.txt的操作' });
   expect(listCalls).toBe(2);
+});
+
+it('父目录读取迟到时不覆盖用户返回全部文件的导航', async () => {
+  const parent = { ...FOLDER, id: 'folder-parent', name: '市场资料' };
+  const target = { ...FOLDER, id: 'folder-child', parentId: parent.id, name: '季度报告' };
+  let resolveParent: ((value: CloudFile) => void) | undefined;
+  const client = {
+    async callControl(method: string, params?: Readonly<Record<string, unknown>>) {
+      if (method === 'collab.status') {
+        return { connected: true };
+      }
+      if (method === 'collab.files.read') {
+        return new Promise<CloudFile>((resolve) => {
+          resolveParent = resolve;
+        });
+      }
+      if (method === 'collab.files.list') {
+        const items = params?.query === '季度' ? [target] : [parent];
+        return { items, total: items.length, page: 1, pageSize: 50 };
+      }
+      return null;
+    },
+  };
+  render(<CloudLibrary client={client} onBack={() => undefined} />);
+  await screen.findByRole('button', { name: '市场资料' });
+  fireEvent.change(screen.getByRole('searchbox', { name: '搜索云端资料' }), {
+    target: { value: '季度' },
+  });
+  fireEvent.click(await screen.findByRole('button', { name: '季度报告' }));
+  await waitFor(() => expect(resolveParent).toBeDefined());
+  fireEvent.click(screen.getByRole('button', { name: '全部文件' }));
+  await act(async () => resolveParent?.(parent));
+  await screen.findByRole('button', { name: '市场资料' });
+  expect(screen.queryByRole('button', { name: '季度报告' })).toBeNull();
 });
 
 it('选择版本记录后读取历史，恢复旧版会请求追加新版本', async () => {

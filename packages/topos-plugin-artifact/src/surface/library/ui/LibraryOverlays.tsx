@@ -1,5 +1,6 @@
 import { Button, Space, Typography } from 'antd';
 import { X } from '@phosphor-icons/react';
+import { useRef, useState } from 'react';
 
 import { type LibraryRow } from '../model/library-row.js';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
@@ -101,16 +102,32 @@ export function PreviewOverlay(props: {
   onClose: () => void;
 }) {
   const { metadata, onReveal, item } = props;
+  const savingCloudRef = useRef(false);
+  const [savingCloud, setSavingCloud] = useState(false);
+  const saveCloud = () => {
+    if (savingCloudRef.current || props.onSaveCloud === undefined) {
+      return;
+    }
+    savingCloudRef.current = true;
+    setSavingCloud(true);
+    void props.onSaveCloud(item.id, metadata?.workspaceId, item.name).then(
+      () => {
+        savingCloudRef.current = false;
+        setSavingCloud(false);
+      },
+      () => {
+        savingCloudRef.current = false;
+        setSavingCloud(false);
+      },
+    );
+  };
   return (
     <FilePreviewPane
       item={item}
       extraAction={
         <Space wrap>
           {props.onSaveCloud === undefined ? null : (
-            <Button
-              size="small"
-              onClick={() => void props.onSaveCloud?.(item.id, metadata?.workspaceId, item.name)}
-            >
+            <Button size="small" loading={savingCloud} disabled={savingCloud} onClick={saveCloud}>
               保存到云端资料
             </Button>
           )}

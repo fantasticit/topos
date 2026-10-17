@@ -126,6 +126,43 @@ it('上传已发出后离开云端资料不会被迟到的成功结果强制切�
   expect(screen.queryByRole('button', { name: '完成登录' })).toBeNull();
 });
 
+it('同名回存上传途中取消后不会被迟到的成功结果切页', async () => {
+  let resolveUpload: ((value: { id: string; version: number }) => void) | undefined;
+  let uploadCount = 0;
+  const client = {
+    async call() {
+      return { currentWorkspaceId: 'workspace-1', workspaces: [], conversations: [] };
+    },
+    async callControl(method: string) {
+      if (method === 'library.search-all') {
+        return { items: [] };
+      }
+      if (method === 'collab.status') {
+        return { connected: true };
+      }
+      if (method === 'collab.files.from-artifact') {
+        uploadCount += 1;
+        if (uploadCount === 1) {
+          throw new Error('已有同名文件。');
+        }
+        return new Promise<{ id: string; version: number }>((resolve) => {
+          resolveUpload = resolve;
+        });
+      }
+      return {};
+    },
+  };
+  render(<LibrarySurfaceApp client={client} scheme="light" />);
+  fireEvent.click(screen.getByRole('button', { name: '回存产物' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: '继续上传' }));
+  await waitFor(() => expect(resolveUpload).toBeDefined());
+  fireEvent.click(within(dialog).getByRole('button', { name: '取消' }));
+  await act(async () => resolveUpload?.({ id: 'cloud-1', version: 1 }));
+  expect(screen.queryByRole('button', { name: '完成登录' })).toBeNull();
+  expect(screen.getByRole('button', { name: '回存产物' })).toBeTruthy();
+});
+
 it.each(['返回我的文件', '本地文件'])(
   '通过%s离开登录页后再次登录不会上传已放弃的产物',
   async (exitAction) => {
