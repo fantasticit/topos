@@ -370,3 +370,29 @@ PLAYWRIGHT_MODULE=<仓库根>/node_modules/.pnpm/playwright@1.62.1/node_modules/
      改走宿主 `load()` 则每个将来的宿主都要记得交，漏交即静默退回「无人值守即拒」，且要改宿主源码。
    - 修改范围只限 `networkAccess` 这一格：越界类别那条（`allowedViolations` → `isTaskPreapproved`）与旧路径
      `applyPreapproval` 的处置位置都不变。三处写着那条约束的注释在实现时一并改写，注明这一处例外。
+
+### 6.4 实现验收（2026-10-16）
+
+截图取自真实组件（`AutomationPane` / 编辑页 / 详情抽屉，挂 `tokens.css` 与 `antdTheme` 的亮暗两套），不是初稿 HTML。
+
+| 屏                         | 亮                                                       | 暗                                                      |
+| -------------------------- | -------------------------------------------------------- | ------------------------------------------------------- |
+| S-ANR-1 编辑页 · 关闭      | ![](assets/acceptance-network-read-editor-off-light.png) | ![](assets/acceptance-network-read-editor-off-dark.png) |
+| S-ANR-2 编辑页 · 开启      | ![](assets/acceptance-network-read-editor-on-light.png)  | ![](assets/acceptance-network-read-editor-on-dark.png)  |
+| S-ANR-3 任务卡片 · 关 / 开 | ![](assets/acceptance-network-read-cards-light.png)      | ![](assets/acceptance-network-read-cards-dark.png)      |
+| S-ANR-4 详情抽屉 · 开启    | ![](assets/acceptance-network-read-drawer-light.png)     | ![](assets/acceptance-network-read-drawer-dark.png)     |
+| S-ANR-5 窄窗口 430px       | ![](assets/acceptance-network-read-narrow-light.png)     | ——                                                      |
+
+逐项对照：
+
+- **S-ANR-1 / 2**：开关在「执行权限」一块两档单选之后、「运行」一块之前；标题与开关同行，三段说明逐段成行，
+  开与关说明逐字不变，状态只由开关表达。与初稿一致。
+- **S-ANR-3**：关闭的任务卡片与今天相同；开启的任务只在「执行权限」那一格写「只读 · 可读取网页」，不另起行、
+  不加胶囊。与初稿一致。
+- **S-ANR-4**：详情抽屉「执行权限」一格与卡片同值（同一函数 `executionScopeLabelOf`）。与初稿一致。
+- **S-ANR-5**：430px 下两栏摞起来，开关仍与标题同行，三段说明完整换行、不截断。与初稿一致。
+- **偏差（不是本 change 引入的）**：截图里编辑页顶部是既有的「执行时机」说明块（首次打开时展开、可关闭），
+  初稿画的是它收起后的一行；初稿里分隔线是设计标注，实现中按初稿「虚线框不出现」未画分隔线，两块之间靠
+  `RailBlock` 既有的 12px 间距分开。
+- **键盘与读屏**：antd `Switch`，`role="switch"`、`aria-label` 为「允许读取网页」，Tab 可达、空格切换
+  （`test/surface/ui/automation-network-read.test.tsx`）。减少动态效果时只剩滑块换位，开关状态仍由位置与底色两处表达。
