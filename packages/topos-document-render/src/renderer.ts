@@ -125,7 +125,12 @@ async function probeStatus(
   if (!meetsMinimumVersion(version)) {
     return unsupportedVersionStatus(version);
   }
-  return { available: true, version: version.text, executable: located.executable };
+  return {
+    available: true,
+    version: version.text,
+    executable: located.executable,
+    cacheSignature: sha256Of(Buffer.from(`${located.executable}\0${output.trim()}`, 'utf8')),
+  };
 }
 
 /**
@@ -297,7 +302,7 @@ export function createDocumentRenderer(options: DocumentRendererOptions): Docume
     if (!current.available) {
       throw new DocumentRenderError('unavailable', current.message);
     }
-    const file = pdfCacheFileOf(input, current.version);
+    const file = pdfCacheFileOf(input, current.cacheSignature ?? current.version);
     const hit = await readIfExists(file);
     if (hit !== undefined) {
       await touch(file);
@@ -322,7 +327,9 @@ export function createDocumentRenderer(options: DocumentRendererOptions): Docume
       return input.bytes;
     }
     const current = await status.get();
-    return current.available ? readIfExists(pdfCacheFileOf(input, current.version)) : undefined;
+    return current.available
+      ? readIfExists(pdfCacheFileOf(input, current.cacheSignature ?? current.version))
+      : undefined;
   }
 
   async function toPdf(input: ToPdfInput): Promise<Uint8Array> {

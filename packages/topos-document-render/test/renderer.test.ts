@@ -80,6 +80,7 @@ describe('状态', () => {
       available: true,
       version: '26.8.1.2',
       executable: '/lo/soffice',
+      cacheSignature: expect.stringMatching(/^[0-9a-f]{64}$/u),
     });
   });
 
@@ -91,6 +92,7 @@ describe('状态', () => {
       available: true,
       version: '26.8.0.0.alpha0',
       executable: '/lo/soffice',
+      cacheSignature: expect.stringMatching(/^[0-9a-f]{64}$/u),
     });
   });
 
@@ -162,6 +164,16 @@ describe('状态', () => {
 });
 
 describe('toPdf', () => {
+  it('开发版版本号相同但构建哈希不同时不复用旧 PDF', async () => {
+    const input = { name: 'a.docx', bytes: new Uint8Array([7, 7, 7]) };
+    const first = setup({ versionOutput: `LibreOfficeDev 26.8.0.0.alpha0 ${'a'.repeat(40)}` });
+    await first.renderer.toPdf(input);
+
+    const second = setup({ versionOutput: `LibreOfficeDev 26.8.0.0.alpha0 ${'b'.repeat(40)}` });
+    await second.renderer.toPdf(input);
+    expect(second.calls.toPdf).toBe(1);
+  });
+
   it('同一份源字节只转换一次（跨调用方共享的那份缓存）', async () => {
     const { renderer, calls } = setup();
     const bytes = new Uint8Array([7, 7, 7]);

@@ -34,7 +34,7 @@ describe('parseSofficeVersion', () => {
     // https://github.com/CollaboraOnline/online/issues/15053
     expect(parseSofficeVersion('Collabora Office 26.04.0.1')).toBeUndefined();
     // 产品名与版本据 Apache 官方 4.1.17 公告构造；非本机 `soffice --version`。
-    // https://openoffice.apache.org/blog/announcing-apache-openoffice-4-1-17
+    // https://openoffice.apache.org/blog/announcing-apache-openoffice-4-1-17.html
     expect(parseSofficeVersion('Apache OpenOffice 4.1.17')).toBeUndefined();
   });
 
