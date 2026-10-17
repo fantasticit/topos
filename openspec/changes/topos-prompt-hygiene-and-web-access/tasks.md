@@ -334,6 +334,38 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
       变异：禁用 canonical 顶层落点，新用例 1 红；`cmp` 与 SHA-256
       （`f15dfbf5e4dafe95c7a687fe9a3a3f880d5a420ca0852ee9b94742b0ddb42563`）确认实现还原。
       清单继续增长仍需监控，本轮没有产线加速改动。
+- [x] 大量平级节点的 HTML 转换性能（T1，#287 返工，2026-10-17）：根因是 Turndown 7.2.4
+      `process` 每处理一个兄弟节点就用 `join` 重读累计输出的末尾，V8 下呈超线性；诊断实验见
+      `/private/tmp/r1-diagnosis-2026-10-17.md`。先核对上游仍未合并的
+      [Turndown #536](https://github.com/mixmark-io/turndown/pull/536)，再用 `pnpm patch`
+      仅修 worker 实际加载的 `lib/turndown.cjs.js`：片段存数组，按原规则取前后连续换行数的
+      `max`，只修剪末尾片段，最终拼接一次；`postProcess` 保留原状。补丁首部注明原因和上游出处。
+      原插件的 `convertFlatParagraphs` 旁路已删除，所有形状走同一条转换路径。
+      `pnpm -r why turndown` 表明生产依赖只有 `@topos/plugin-web → turndown 7.2.4`；
+      `@topos/plugin-acceptance` 仅通过 web 插件的开发依赖间接持有。
+      同机 Node 24.21.0 依次用生产 `convertHtml` 跑原版和补丁版，输入 DOM 建树包含在计时内；
+      测量时 R2 推送门禁并行运行，仅作诊断观察，不是测试阈值。原版→补丁版：
+      `<ul><li>x</li>` × 100000 为 10040→638 ms、Markdown 599999 字符；
+      `<p>x</p>` × 131072 为 10256→765 ms、393214 字符；
+      `<p><b>x</b></p>` × 70000 为 4116→816 ms、489998 字符；
+      `<div>x</div>` × 85000 为 2705→642 ms、254998 字符。四组 Markdown 长度及 SHA-256 均相同。
+      `test/convert-equivalence.json` 是未打补丁的生产 `convertHtml` 固化的 14 组逐字节基准；
+      `test/convert-equivalence.test.ts` 覆盖纯文本、行内元素、div、列表、嵌套列表、pre、table、
+      blockquote、段间空白、`&nbsp;`、转义、首尾换行、连续空替换和跨片段换行。测试不复制
+      `createConverter` 配置。`test/convert-complexity.test.ts` 从实际解析的 CJS 产物临时插桩，
+      统计进入旧 `join` 的累计字符串长度；四形状均要求线性上界，不用墙钟断言。
+      `test/convert.test.ts` 保留 1 MB 正式 worker 用例，只断言非超时占位串及正文长度。
+      四项手工变异运行后 `cmp` 为 0，补丁产物恢复的 SHA-256 均为
+      `2e733b7f1e1fa21a5e1b1609ffd21a14722d63bd5101fc5526188d69dc32d3ad`。
+      `process` 改回原版逐次 `join`：`test/convert-complexity.test.ts` 红 1 条；
+      分隔符 `Math.max` 改为 `Math.min`：`test/convert-equivalence.test.ts` 红 7 条；
+      不统计当前输出末尾换行：`test/convert-equivalence.test.ts` 红 5 条；
+      撤掉 `patchedDependencies` 并冻结重装：`test/convert-complexity.test.ts` 红 1 条。
+      以上路径都接在 `pnpm --filter @topos/plugin-web exec vitest run` 后。第四项恢复
+      `package.json`、锁文件并再次冻结安装后，两文件 `cmp` 均为 0；补丁文件 SHA-256
+      与锁文件 patch hash 同为 `dc68d6c288f505aaa27da7de9f19b66c118b7c14a88eacb82dbe471fbd5bda48`。
+- 插件目录铺设（staging）要把每个插件连同运行时依赖复制一遍，耗时随发行清单增长；加入本插件后
+  验收包 `control-contract` 用例实测约 28 秒，已把超时调到 90 秒，根治要靠铺设复用或硬链接
 
 ## 6. 识图快链路（`@topos/plugin-image-understanding`、core `Read`）
 

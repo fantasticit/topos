@@ -12,7 +12,13 @@ export type DocumentRenderUnavailableReason =
   'not-installed' | 'configured-invalid' | 'unsupported-version' | 'cannot-run';
 
 export type DocumentRenderStatus =
-  | { readonly available: true; readonly version: string; readonly executable: string }
+  | {
+      readonly available: true;
+      readonly version: string;
+      readonly executable: string;
+      /** 转换缓存身份；完整版本输出与执行路径的摘要，不进入配置页。 */
+      readonly cacheSignature?: string;
+    }
   | {
       readonly available: false;
       readonly reason: DocumentRenderUnavailableReason;
@@ -97,12 +103,18 @@ export function configUnreadableStatus(configFile: string, detail: string): Docu
 }
 
 export function unsupportedVersionStatus(version: SofficeVersion): DocumentRenderStatus {
+  const sameLinePrerelease =
+    version.major === MINIMUM_SOFFICE_VERSION.major &&
+    version.minor === MINIMUM_SOFFICE_VERSION.minor &&
+    version.kind !== undefined;
   return {
     available: false,
     reason: 'unsupported-version',
-    message:
-      `已安装的 LibreOffice（${version.text}）低于所需的 ${MINIMUM}，渲染文档的功能不会出现。` +
-      `请从 LibreOffice 官网下载并安装 ${MINIMUM} 或更高版本，安装完成后无需重启应用。`,
+    message: sameLinePrerelease
+      ? `已安装的 LibreOffice（${version.text}）尚未达到 ${MINIMUM} 正式版要求，渲染文档的功能不会出现。` +
+        `请从 LibreOffice 官网下载并安装 ${MINIMUM} 正式版或更高版本，安装完成后无需重启应用。`
+      : `已安装的 LibreOffice（${version.text}）低于所需的 ${MINIMUM}，渲染文档的功能不会出现。` +
+        `请从 LibreOffice 官网下载并安装 ${MINIMUM} 或更高版本，安装完成后无需重启应用。`,
   };
 }
 
