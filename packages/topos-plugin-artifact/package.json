@@ -23,6 +23,7 @@
       "modelSlots": []
     },
     "declares": {
+      "internalTerms": [],
       "tools": [
         {
           "id": "artifact_draft",

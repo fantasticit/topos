@@ -14,6 +14,9 @@
  * `topos-plugin-runtime` / `-contract` / `-node-api` / `-ui-api` / `-acceptance` 是平台侧的插件
  * 基础设施，没有 manifest，不在扫描范围，它们本来就是平台的一部分。
  *
+ * 本门禁只盯 core / app / host / cli / desktop 五包的 `src` 与 `test` 路径；topos-ui、topos-doctor、插件之间的路径、仓库级目录
+ * 与 `@topos/ui` 内部目录的深引用由 `plugin-cross-package-boundary.test.ts` 接着守（枚举同样基于 manifest）。
+ *
  * 放行只有一张显式的表，每一条都必须「仍然命中」，没命中了就要从表里删掉：
  *
  * - `DEV_ALIAS_CONFIGS`：各包 vitest 配置里把 `@topos/core/*` 指到 core `src` 的开发期别名，
@@ -32,7 +35,7 @@ import { describe, expect, it } from 'vitest';
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const PACKAGES_ROOT = path.join(WORKSPACE_ROOT, 'packages');
-const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.mjs', '.js']);
+const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.mts', '.cts', '.mjs', '.js']);
 const PLATFORM_PATH =
   /topos-(?:core|app|host|cli|desktop)\/(?:src|test)|\.\.\/topos-(?:core|app|host|cli|desktop)/gu;
 const PLATFORM_PACKAGE_NAME = /@topos\/(?:app|host|cli|desktop)(?![\w-])/u;

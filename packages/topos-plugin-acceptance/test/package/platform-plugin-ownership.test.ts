@@ -17,6 +17,8 @@ import { describe, expect, it } from 'vitest';
 
 import { parseToposPluginManifest } from '@topos/plugin-contract';
 
+import { pluginPackages } from './support/workspace.js';
+
 const WORKSPACE_ROOT = path.resolve(process.cwd(), '../..');
 const PROTECTED_PACKAGES = [
   'topos-core',
@@ -24,6 +26,7 @@ const PROTECTED_PACKAGES = [
   'topos-app',
   'topos-cli',
   'topos-desktop',
+  'topos-doctor',
   'topos-plugin-contract',
   'topos-plugin-runtime',
   'topos-plugin-node-api',
@@ -273,78 +276,16 @@ function addStringField(identifiers: Set<string>, value: unknown, key: string): 
   }
 }
 
+/**
+ * 全部带 `toposPlugin` manifest 的包名——**不读迁移台账**。台账只登记迁移过程中的那些包，
+ * 后来新增的插件（网页访问、文档渲染……）不在里面，按台账取名单等于让新插件裸奔一轮。
+ */
 function ownershipPackageNames(): readonly string[] {
-  const ledger = readFileSync(LEDGER_FILE, 'utf8');
-  const sectionKinds = ['业务插件', 'provider'];
-  const owners = new Set<string>();
-  for (const kind of sectionKinds) {
-    const match = new RegExp(
-      `^## (\\d+) 个\\s*${kind}\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`,
-      'mu',
-    ).exec(ledger);
-    if (match === null) {
-      throw new Error(`迁移台账缺少结构化分区：${kind}。`);
-    }
-    const declaredCount = match[1];
-    const body = match[2];
-    if (declaredCount === undefined || body === undefined) {
-      throw new Error(`迁移台账分区 ${kind} 缺少行数或表格正文。`);
-    }
-    const rows = body
-      .split('\n')
-      .filter((line) => line.startsWith('|'))
-      .map((line) =>
-        line
-          .slice(1, -1)
-          .split('|')
-          .map((cell) => cell.trim()),
-      );
-    if (rows.length < 3 || rows.some((row) => row.length !== 6)) {
-      throw new Error(`迁移台账分区 ${kind} 不是六列 Markdown 表格。`);
-    }
-    const expectedRows = Number.parseInt(declaredCount, 10);
-    if (
-      rows[0]?.[0] !== '所有者' ||
-      rows[0]?.[5] !== '状态' ||
-      rows[1]?.some((cell) => !/^:?-+:?$/u.test(cell)) === true ||
-      rows.length - 2 !== expectedRows
-    ) {
-      throw new Error(`迁移台账分区 ${kind} 的表头、分隔行或行数不符合结构契约。`);
-    }
-    for (const row of rows.slice(2)) {
-      const { owner, status } = ledgerRowOf(row);
-      if (status === '关闭') {
-        if (owners.has(owner)) {
-          throw new Error(`迁移台账重复关闭 owner：${owner}。`);
-        }
-        owners.add(owner);
-      }
-    }
+  const names = pluginPackages().map((plugin) => plugin.manifest.id);
+  if (names.length === 0) {
+    throw new Error('工作区里没有任何带 toposPlugin manifest 的包。');
   }
-  if (owners.size === 0) {
-    throw new Error('迁移台账没有任何结构化的「关闭」owner。');
-  }
-  return [...owners].sort();
-}
-
-/** 台账一行的 owner 与状态；认不出即抛。 */
-function ledgerRowOf(row: readonly string[]): { readonly owner: string; readonly status: string } {
-  const ownerCell = row[0];
-  const status = row[5];
-  const owner =
-    ownerCell === undefined ? undefined : /^`(@topos\/[a-z0-9-]+)`$/u.exec(ownerCell)?.[1];
-  if (
-    owner === undefined ||
-    status === undefined ||
-    !['入口已统一', '运行装配单轨', '待迁出', '关闭', '已移除'].includes(status)
-  ) {
-    throw new Error(`迁移台账含无法解析的 owner/status：${row.join(' | ')}`);
-  }
-  // 「已移除」是特性本身不再存在（design §23.28），不是迁出后关闭：包必须真的不在仓里。
-  if (status === '已移除') {
-    assertRemovedOwnerAbsent(WORKSPACE_ROOT, owner);
-  }
-  return { owner, status };
+  return [...names].sort();
 }
 
 /** `pnpm-workspace.yaml` 的 `packages:` 列表展开成工作区包目录（只认 `x` 与 `x/*` 两种写法）。 */
@@ -435,10 +376,14 @@ function ownedIdentifiers(): readonly string[] {
     }
     for (const [kind, declarations] of Object.entries(manifest.declares)) {
       /*
+       * 品牌图标的 id 是品牌词（claude / codex / gemini），不是稳定标识：它们归中性词门禁
+       * （`platform-neutral-vocabulary`）管，那里能分辨「模型家族名」与「智能体产品名」。
+       */
+      /*
        * 消费的槽是**提供方**的标识（形如 `<提供方>.executors`），不是消费方自己的：关闭消费方
        * 不该把提供方仍合法存在于平台里的样本算成消费方的残留。
        */
-      if (kind === 'consumedSlots' || !Array.isArray(declarations)) {
+      if (kind === 'consumedSlots' || kind === 'brandIcons' || !Array.isArray(declarations)) {
         continue;
       }
       for (const declaration of declarations) {
@@ -528,8 +473,19 @@ const GENERIC_WORD_EXEMPTIONS: readonly { readonly file: string; readonly word: 
   },
 ];
 
+/**
+ * 与某个插件能力键同形、在平台里**到处都是通常词义**的词，按词豁免（不分文件）。同样必须仍然命中。
+ * 判据与逐文件那张表一样：没装该插件它还成立吗。
+ */
+const GENERIC_WORDS_ANYWHERE: Readonly<Record<string, string>> = {
+  web: '通用技术词：web 流、`apps/web` 目录、「web 版」；平台没有任何一处指网页访问插件。',
+};
+
 function genericWordExempt(relativePath: string, identifier: string): boolean {
   const normalized = relativePath.replaceAll('\\', '/');
+  if (identifier in GENERIC_WORDS_ANYWHERE) {
+    return true;
+  }
   return GENERIC_WORD_EXEMPTIONS.some(
     (entry) => entry.file === normalized && entry.word === identifier,
   );
@@ -600,7 +556,7 @@ function imagePluginPlatformEntries(): readonly TextEntry[] {
 }
 
 describe('已迁移插件的平台零侵入门禁', () => {
-  it('五平台、四公共 API 与共享 UI 不复制 ledger 已关闭 owner 的 manifest 稳定标识', () => {
+  it('平台包不复制任何随仓插件的 manifest 稳定标识（按 manifest 枚举，不读台账）', () => {
     const identifiers = [
       ...new Set([...ownedIdentifiers(), ...Object.values(REMOVED_OWNER_IDENTIFIERS).flat()]),
     ];
@@ -632,8 +588,11 @@ describe('已迁移插件的平台零侵入门禁', () => {
     expect(summary, `共发现 ${leaks.length} 处 ledger 已关闭 owner 标识残留。`).toEqual([]);
   });
 
-  it('台账每个「已移除」owner 都有冻结标识表，表只许增不许删', () => {
+  it('台账每个「已移除」owner 都有冻结标识表，表只许增不许删，且包确实不在仓里', () => {
     const owners = removedLedgerOwners();
+    for (const owner of owners) {
+      assertRemovedOwnerAbsent(WORKSPACE_ROOT, owner);
+    }
     expect(owners.length).toBeGreaterThan(0);
     expect(Object.keys(REMOVED_OWNER_IDENTIFIERS).sort()).toEqual(owners);
     expect(Object.keys(REMOVED_OWNER_IDENTIFIER_FLOOR).sort()).toEqual(owners);
@@ -694,9 +653,34 @@ describe('已迁移插件的平台零侵入门禁', () => {
       if (!existsSync(full)) {
         return true;
       }
-      return !new RegExp(`\\b${word}\\b`, 'u').test(readFileSync(full, 'utf8'));
+      return !containsIdentifier(readFileSync(full, 'utf8'), word);
     });
     expect(stale).toEqual([]);
+  });
+
+  it('按词豁免的通用词每一条都仍是 manifest 标识、且仍在平台里出现', () => {
+    const owned = new Set(ownedIdentifiers());
+    const stale = Object.keys(GENERIC_WORDS_ANYWHERE).filter((word) => {
+      if (!owned.has(word)) {
+        return true;
+      }
+      return !PROTECTED_PACKAGES.some((packageName) =>
+        textFilesIn(path.join(WORKSPACE_ROOT, 'packages', packageName)).some((file) =>
+          containsIdentifier(textOf(file) ?? '', word),
+        ),
+      );
+    });
+    expect(stale).toEqual([]);
+  });
+
+  it('manifest 枚举覆盖全部插件：没有任何一个带 toposPlugin 的包落在名单外', () => {
+    const names = new Set(ownershipPackageNames());
+    const all = pluginPackages().map((plugin) => plugin.manifest.id);
+    expect(all.filter((name) => !names.has(name))).toEqual([]);
+    for (const name of ['@topos/plugin-web', '@topos/plugin-document-render']) {
+      expect(names.has(name), name).toBe(true);
+    }
+    expect(PROTECTED_PACKAGES).toContain('topos-doctor');
   });
 
   it('图标名豁免只在两份闭集文件里、只对图标名生效', () => {

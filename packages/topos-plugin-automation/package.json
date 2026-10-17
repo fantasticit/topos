@@ -27,6 +27,7 @@
       "modelSlots": []
     },
     "declares": {
+      "internalTerms": [],
       "tools": [
         {
           "id": "automation_create",
