@@ -24,6 +24,11 @@
  * **上表是闸门产生的全部结局，本 change 一格都没动。** 「无人值守时按预批准放行」
  * 这件事发生在闸门**之外**（{@link applyPreapproval}，成因 `preapproved`），
  * 而它的判据正是上面这段话的直接推论：只在 `unavailable` **且** `no-channel` 上成立。
+ *
+ * **一处有意的例外**：预批准的 `networkAccess` 那一格由闸门交给审批策略
+ * （`approval-authorization.ts` → `prepareApprovalPolicy`），在策略里放行无人值守的只读网络
+ * 取用，来源 `task-preapproval`、成因 `preapproved`——机器放行仍与人点头分得开
+ * （openspec「按任务放开只读网络取用」design §1.5 / §6.3 第 5 条）。
  */
 import { CONFINED_SANDBOX_MODES, type ConfinedSandboxMode } from '../exec/sandbox.js';
 import { randomUUID } from 'node:crypto';
@@ -149,6 +154,24 @@ function parseViolations(raw: Record<string, unknown>): readonly BoundaryViolati
   return Object.freeze(value.map(parseViolationKind));
 }
 
+const NETWORK_ACCESS_VALUES = ['none', 'read'] as const;
+
+/** 缺这一格即 `'none'`（收紧的那一侧）；其它任何值整份拒，不悄悄降级也不悄悄升级。 */
+function parseNetworkAccess(raw: Record<string, unknown>): 'none' | 'read' {
+  if (!('networkAccess' in raw) || raw['networkAccess'] === undefined) {
+    return 'none';
+  }
+  const value = raw['networkAccess'];
+  const found = NETWORK_ACCESS_VALUES.find((access) => access === value);
+  if (found === undefined) {
+    throw new PreapprovalError(
+      'MALFORMED_PREAPPROVAL',
+      `「执行权限」中的网页读取设置只能取 ${NETWORK_ACCESS_VALUES.join(' 或 ')}，收到：${JSON.stringify(value)}。`,
+    );
+  }
+  return found;
+}
+
 function parseViolationKind(value: unknown): BoundaryViolationKind {
   const found = BOUNDARY_VIOLATION_KINDS.find((kind) => kind === value);
   if (found === undefined) {
@@ -208,6 +231,7 @@ export function parseUnattendedPreapproval(raw: unknown): UnattendedPreapproval 
   return Object.freeze({
     approvedMode: parseMode(record),
     allowedViolations: parseViolations(record),
+    networkAccess: parseNetworkAccess(record),
   }) as UnattendedPreapproval;
 }
 
@@ -300,7 +324,8 @@ export interface ApprovalGateOptions {
   /** 边界判定器。不给即没有任何调用需要审批（见 `BoundaryGuard` 的说明）。 */
   readonly guard?: BoundaryGuard | undefined;
   /**
-   * 本次运行的任务预先批准。**闸门只携带它，不使用它**——见 `ApprovalGate.preapproval`。
+   * 本次运行的任务预先批准。越界类别那条**闸门只携带、不使用**；`networkAccess` 那一格
+   * 交给审批策略——见 `ApprovalGate.preapproval`。
    */
   readonly preapproval?: UnattendedPreapproval | undefined;
   /** 宿主的权限应答通道。**不给即结局为「不可用」**，而不是「拒绝」。 */
