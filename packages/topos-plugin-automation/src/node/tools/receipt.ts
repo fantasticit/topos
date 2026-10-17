@@ -110,9 +110,20 @@ export function taskLinesOf(task: AutomationTask, nextEpochMs: number | null): r
     `  下一次：${
       nextEpochMs === null ? noMoreTextOf(task.trigger) : localStampOf(nextEpochMs, task.timeZone)
     }`,
-    `  工作区：${task.workspaceId ?? '未指定'}｜执行权限：${APPROVED_MODE_NAMES[task.approvedMode]}`,
+    `  工作区：${task.workspaceId ?? '未指定'}｜执行权限：${executionScopeTextOf(task)}`,
   ];
 }
+
+/** 「执行权限」那一格：开启「允许读取网页」时在档位名后注明，关闭时与从前逐字节相同。 */
+function executionScopeTextOf(task: AutomationTask): string {
+  const mode = APPROVED_MODE_NAMES[task.approvedMode];
+  return task.networkRead ? `${mode} · 允许读取网页` : mode;
+}
+
+/** 模型这次的改动关掉了「允许读取网页」时那一句；它只能由用户在界面上重新开启。 */
+const NETWORK_READ_RESET_TEXT =
+  '这次修改涉及任务的指令、工作区、召唤对象、模型或执行权限，已关闭该任务的「允许读取网页」。' +
+  '如仍需要，请转告用户在「定时任务」中打开该任务，在「执行权限」里重新开启。';
 
 /**
  * 调度器那两行。
@@ -145,6 +156,8 @@ export interface TaskReceiptInput {
    * 更新每次都复述一遍执行时机，是噪音而不是信息，而噪音会让真正要紧的那几行沉下去。
    */
   readonly lifecycle: boolean;
+  /** 这次修改把「允许读取网页」从开改成了关。 */
+  readonly networkReadReset?: boolean | undefined;
 }
 
 export function taskReceiptOf(input: TaskReceiptInput): string {
@@ -152,6 +165,7 @@ export function taskReceiptOf(input: TaskReceiptInput): string {
   return [
     input.headline,
     ...taskLinesOf(task, input.nextEpochMs),
+    input.networkReadReset === true ? NETWORK_READ_RESET_TEXT : undefined,
     rangeLineOf(task),
     task.enabled
       ? undefined

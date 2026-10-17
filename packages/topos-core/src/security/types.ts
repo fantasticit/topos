@@ -147,6 +147,23 @@ export interface UnattendedPreapproval {
    * `delete.bulk` 永远不在其中——见 `NEVER_PREAPPROVABLE_VIOLATION_KINDS`。
    */
   readonly allowedViolations: readonly BoundaryViolationKind[];
+  /**
+   * 无人值守时，工具自报的只读网络取用能不能按标准模式放行。
+   *
+   * `'none'`（缺省）：维持「无人值守即拒」；`'read'`：与有人值守时同一条判据
+   * （`approval-policy.ts` 的 `declaredNetworkRead`），放行来源记 `task-preapproval`。
+   * 严格模式不受它影响。取名对齐 `ToolSecurityDeclaration.networkAccess`：工具说「我只读」，
+   * 预批准说「这次无人值守的运行接受工具的这句自报」。
+   *
+   * 它是值对象上独立的一格，不挤进 `allowedViolations`：只读网络取用不是越界，
+   * 而 `tool.side-effect` / `network.egress` 两个候选类别一个过宽、一个方向错
+   * （裁决见 openspec「按任务放开只读网络取用」design §1.1）。
+   *
+   * 接口上那段第 2 条的展开旁路对这一格同样成立（`'read'` 是合法值，类型拦不住）。与
+   * `delete.bulk` 不同，`'read'` 本来就是允许配置的值——伪造出来的东西用户在配置里也配得出来，
+   * 所以**不设第二道防线**，如实记在这里。
+   */
+  readonly networkAccess: 'none' | 'read';
 }
 
 /** 被审批的对象：一次具体的工具调用。 */
@@ -312,7 +329,11 @@ export interface ApprovalGate {
   /**
    * 本次运行的任务预先批准，没有就是 `undefined`。
    *
-   * **闸门只携带它，不使用它。** `authorize()` 照旧产生四态里的原样结局——没有应答
+   * **闸门对越界类别只携带它，不使用它。** 唯一的例外是 `networkAccess` 那一格：闸门把它
+   * 交给审批策略（`prepareApprovalPolicy`），放行时来源记 `task-preapproval`、成因
+   * `preapproved`，与人工应答在结构化字段上逐字节可区分——下面那段要守的「`decisions` 里
+   * 读得出是谁放的行」因此没有丢（有意修改，裁决见 openspec「按任务放开只读网络取用」design
+   * §1.5 / §6.3 第 5 条）。越界类别那条照旧：`authorize()` 照旧产生四态里的原样结局——没有应答
    * 通道就是 `unavailable` / `no-channel`，且照旧归档进 `decisions`。处置发生在
    * **唯一的强制点** `loop/pipeline.ts` 上（design §3.3）。
    *

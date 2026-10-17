@@ -47,6 +47,11 @@ export interface ApprovalPolicyInput {
   readonly networkAccess?: 'read' | undefined;
   readonly rules: readonly ApprovalRule[];
   readonly unattended: boolean;
+  /**
+   * 本次运行的预批准带 `networkAccess: 'read'`：无人值守时，声明只读的网络取用按同一条判据
+   * 放行。缺省即否（收紧的那一侧）。只在标准模式里被读，严格模式不受影响。
+   */
+  readonly unattendedNetworkRead?: boolean | undefined;
   readonly hardBlocked: boolean;
   readonly taskPreapproved: boolean;
   /** 边界守卫或工具安全声明已把本次调用标为敏感。 */
@@ -283,14 +288,16 @@ function matchesRule(rule: ApprovalRule, input: ApprovalPolicyInput): boolean {
 
 /**
  * **工具自己声明的一次只读网络取用**：工具安全声明带 `networkAccess: 'read'`、目标是
- * `network`（协议 + 主机 + 端口）、没有任何边界越界、且**有人值守**。标准模式下这一类不逐次询问。
+ * `network`（协议 + 主机 + 端口）、没有任何边界越界、且**有人值守，或本次运行的预批准带
+ * `networkAccess: 'read'`**。标准模式下这一类不逐次询问。
  *
  * 判据落在**工具声明 + 目标形状**上，不落在插件身份上：core 不认识任何插件，「按插件放行」
  * 在这里没有可依据的字段（裁决见 `topos-prompt-hygiene-and-web-access` tasks 5.6）。
  *
  * - 没声明只读的 `network` 目标不走这一支，照常询问；
  * - 沙箱报出的出网越界同样落成 `network` 目标，但它带着越界（`boundaryRequired`），不走这一支；
- * - 无人值守不走这一支：没有预批准就拒（`no-channel`），与其它外部副作用一样；
+ * - 无人值守时只有预批准带 `networkAccess: 'read'` 才走这一支，放行来源记 `task-preapproval`
+ *   （openspec「按任务放开只读网络取用」design §1.3）；否则拒（`no-channel`），与其它外部副作用一样；
  * - 拒绝规则排在前面，按主机名（含子域名）加的拒绝照样生效；严格模式不受影响。
  */
 function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
@@ -298,7 +305,7 @@ function declaredNetworkRead(input: ApprovalPolicyInput): boolean {
     input.networkAccess === 'read' &&
     input.target.kind === 'network' &&
     input.boundaryRequired !== true &&
-    !input.unattended
+    (!input.unattended || input.unattendedNetworkRead === true)
   );
 }
 
@@ -347,6 +354,11 @@ export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPoli
       modeSource: input.modeSource,
     };
   }
+  return modeDecision(input);
+}
+
+/** 规则与任务预批准都没裁决时，按审批模式裁决。 */
+function modeDecision(input: ApprovalPolicyInput): ApprovalPolicyDecision {
   // 实际运行处于完全访问时覆盖标准/严格模式的人工询问；拒绝与强制保护已在前面裁决。
   if (input.sandboxMode === 'danger-full-access' || input.mode === 'autonomous') {
     return {
@@ -367,9 +379,12 @@ export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPoli
       (input.effect === 'external' && !declaredNetworkRead(input)));
   const requiresPrompt = strictSideEffect || standardSensitive;
   if (!requiresPrompt) {
+    // 无人值守下真正让只读网络取用通过的是任务配置，审计要读得出这一点。
+    const preapprovedRead =
+      input.unattended && input.effect === 'external' && declaredNetworkRead(input);
     return {
       action: 'allow',
-      source: 'mode-policy',
+      source: preapprovedRead ? 'task-preapproval' : 'mode-policy',
       mode: input.mode,
       modeSource: input.modeSource,
     };

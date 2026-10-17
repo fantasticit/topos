@@ -383,8 +383,12 @@
         "external-agent.continuation-pause",
         "external-agent.monitor",
         "external-agent.check",
-        "external-agent.mentions.list"
+        "external-agent.mentions.list",
+        "external-agent.readiness"
       ],
+      "readiness": {
+        "status": "external-agent.readiness"
+      },
       "topics": [
         "external-agent.monitor.changed"
       ],

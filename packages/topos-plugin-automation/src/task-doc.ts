@@ -163,6 +163,20 @@ function readEnabled(value: unknown, fail: Fail): boolean {
 }
 
 /**
+ * 「允许读取网页」。缺这一格即**关**（旧任务与降级都落在收紧的那一侧）；不是布尔值当场判坏，
+ * 与 `enabled` 同一种 fail-closed——`"true"` 这类手滑不能悄悄被当成开或关。
+ */
+function readNetworkRead(value: unknown, fail: Fail): boolean {
+  if (value === undefined) {
+    return false;
+  }
+  if (typeof value !== 'boolean') {
+    throw fail('networkRead 只能是 true 或 false');
+  }
+  return value;
+}
+
+/**
  * 预先批准的档位。**fail-closed，未知值也拒**：`exec/sandbox.ts` 在
  * `danger-full-access` 下走的是显式分支、根本不进接缝，沿途一个断言都不会响，
  * 而 TypeScript 对一份手改的 JSON 帮不上任何忙——这道闸只能设在这里。
@@ -440,6 +454,7 @@ export function taskFrom(
       : { deliveryTarget: readText(fields.deliveryTarget, 'deliveryTarget', fail) }),
     ...(summon === undefined ? {} : { summon }),
     approvedMode: readApprovedMode(fields.approvedMode, fail),
+    networkRead: readNetworkRead(fields.networkRead, fail),
     timeZone: readTimeZone(fields.timeZone, ctx.defaultTimeZone, fail),
     graceSeconds: readGraceSeconds(fields.graceSeconds, fail),
     effectiveRange: readEffectiveRange(fields.effectiveRange, fail),
@@ -477,6 +492,8 @@ export function documentOf(task: AutomationTask): string {
     ...(task.deliveryTarget === undefined ? {} : { deliveryTarget: task.deliveryTarget }),
     ...(task.summon === undefined ? {} : { summon: task.summon }),
     approvedMode: task.approvedMode,
+    // 只在开启时写出：缺这一格的语义本来就是关，旧文件重新保存不多出一行。
+    ...(task.networkRead ? { networkRead: true } : {}),
     timeZone: task.timeZone,
     graceSeconds: task.graceSeconds,
     effectiveRange: task.effectiveRange,

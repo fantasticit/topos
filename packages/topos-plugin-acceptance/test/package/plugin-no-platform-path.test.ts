@@ -16,9 +16,11 @@
  *
  * 放行只有一张显式的表，每一条都必须「仍然命中」，没命中了就要从表里删掉：
  *
- * - `DEV_ALIAS_CONFIGS`：各包 vitest 配置里把 `@topos/core/*` 等指到 core `src` 的开发期别名，
- *   这是仓库既定约定（配置里写明「跨包一律指到对方的 src，不是 dist」），另含 `@core` 仅供用例的
- *   包内别名与覆盖率排除项。
+ * - `DEV_ALIAS_CONFIGS`：各包 vitest 配置里把 `@topos/core/*` 指到 core `src` 的开发期别名，
+ *   这是仓库既定约定（配置里写明「跨包一律指到对方的 src，不是 dist」）。**放行只认单文件别名**：
+ *   键必须是 core `package.json` `exports` 里列出的入口（含 `./testing`），值必须恰好是该入口
+ *   对应的 `src` 单文件；其余命中只许是覆盖率排除项 `'../topos-core/**'`。整目录别名
+ *   （如曾经的 `@core -> ../topos-core/src`）一律判红，另有全仓门禁禁止 `@core` 别名回潮。
  *
  * 存量越界（团队卡片用例读 app 的 tokens.css、上下文用例读 core 的 derive.ts）已在引入本门禁时
  * 修掉，没有留豁免。
@@ -34,6 +36,13 @@ const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.mjs', '.js']);
 const PLATFORM_PATH =
   /topos-(?:core|app|host|cli|desktop)\/(?:src|test)|\.\.\/topos-(?:core|app|host|cli|desktop)/gu;
 const PLATFORM_PACKAGE_NAME = /@topos\/(?:app|host|cli|desktop)(?![\w-])/u;
+/** 引号包着的 `@core` 或 `@core/...`（引号须成对，不误伤 `@coreui` 与散文里的提及）。 */
+const CORE_DIR_ALIAS =
+  /(?:\bfrom\s*|\bimport\(\s*|\bmock\(\s*)(['"`])@core(?:\/[^'"`]*)?\1|(['"])@core(?:\/\*)?\2\s*:/u;
+/** 配置里的一条 core 别名：`'<键>': path.resolve(__dirname, '<相对路径>')`（允许折行）。 */
+const CORE_ALIAS_ENTRY =
+  /'(@topos\/core(?:\/[\w-]+)?)'\s*:\s*path\.resolve\(\s*__dirname,\s*'([^']+)',?\s*\)/gu;
+const COVERAGE_EXCLUDE = "'../topos-core/**'";
 const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'coverage', '.turbo']);
 
 /** 开发期别名约定：这些配置文件里指向 core 的路径是既定做法。 */
@@ -126,6 +135,47 @@ function hitsIn(file: string): readonly string[] {
   return [...code.matchAll(PLATFORM_PATH)].map((match) => match[0]);
 }
 
+/** core `package.json` `exports` 里的公开入口：别名键 -> 期望的 `src` 单文件（相对 `packages/`）。 */
+function coreEntryTargets(): ReadonlyMap<string, string> {
+  const exportsField = (
+    JSON.parse(readFileSync(path.join(PACKAGES_ROOT, 'topos-core/package.json'), 'utf8')) as {
+      exports: Record<string, string | { import?: string }>;
+    }
+  ).exports;
+  const targets = new Map<string, string>();
+  for (const [key, value] of Object.entries(exportsField)) {
+    const dist = typeof value === 'string' ? undefined : value.import;
+    if (dist?.startsWith('./dist/') !== true) {
+      continue;
+    }
+    targets.set(
+      key === '.' ? '@topos/core' : `@topos/core/${key.slice(2)}`,
+      `topos-core/src/${dist.slice('./dist/'.length).replace(/\.js$/u, '.ts')}`,
+    );
+  }
+  return targets;
+}
+
+/**
+ * 配置文件里不合规的 core 路径命中：别名键不是公开入口、值不是该入口的 `src` 单文件、
+ * 或别名以外的命中（覆盖率排除项 `'../topos-core/**'` 除外）。
+ */
+export function aliasProblemsIn(code: string, targets: ReadonlyMap<string, string>): string[] {
+  const problems: string[] = [];
+  const rest = code.replace(CORE_ALIAS_ENTRY, (whole, key: string, value: string) => {
+    const expected = targets.get(key);
+    const resolved = path.posix.normalize(value).replace(/^\.\.\//u, '');
+    if (expected === undefined || resolved !== expected) {
+      problems.push(whole.replaceAll(/\s+/gu, ' '));
+    }
+    return '';
+  });
+  for (const match of rest.replaceAll(COVERAGE_EXCLUDE, '').matchAll(PLATFORM_PATH)) {
+    problems.push(match[0]);
+  }
+  return problems;
+}
+
 /** 去掉注释后的 `@topos/(app|host|cli|desktop)` 包名引用（import、动态 import、字符串都算）。 */
 function packageNameHitsIn(file: string): readonly string[] {
   const hit = PLATFORM_PACKAGE_NAME.exec(stripComments(readFileSync(file, 'utf8')));
@@ -176,6 +226,55 @@ describe('插件类包不按路径字面量依赖平台包内部', () => {
       .filter((file) => hitsIn(file).length > 0 && !allowed.has(relative(file)))
       .map(relative);
     expect(offenders).toEqual([]);
+  });
+
+  it('登记表里的配置只许有指向 core 公开入口的单文件别名，整目录别名一律判红', () => {
+    const targets = coreEntryTargets();
+    const offenders = DEV_ALIAS_CONFIGS.flatMap((file) =>
+      aliasProblemsIn(
+        stripComments(readFileSync(path.join(WORKSPACE_ROOT, file), 'utf8')),
+        targets,
+      ).map((problem) => `${file}: ${problem}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('别名判定自检：单文件公开入口放行，整目录与非入口别名判红', () => {
+    const targets = coreEntryTargets();
+    expect(targets.get('@topos/core/testing')).toBe('topos-core/src/testing/index.ts');
+    const single =
+      "'@topos/core/testing': path.resolve(__dirname, '../topos-core/src/testing/index.ts'),";
+    expect(aliasProblemsIn(single, targets)).toEqual([]);
+    expect(aliasProblemsIn("'../topos-core/**'", targets)).toEqual([]);
+    const dirAlias = ['@core', "path.resolve(__dirname, '../topos-core/src')"].join("': ");
+    expect(aliasProblemsIn(`'${dirAlias},`, targets)).not.toEqual([]);
+    const wrongDir = "'@topos/core': path.resolve(__dirname, '../topos-core/src')";
+    expect(aliasProblemsIn(wrongDir, targets)).not.toEqual([]);
+    const notEntry = "'@topos/core/internal': path.resolve(__dirname, '../topos-core/src/x.ts')";
+    expect(aliasProblemsIn(notEntry, targets)).not.toEqual([]);
+  });
+
+  it('全仓 @core 整目录别名不得回潮（配置、tsconfig、src、test 都不许）', () => {
+    const files = readdirSync(PACKAGES_ROOT)
+      .map((name) => path.join(PACKAGES_ROOT, name))
+      .filter((root) => statSync(root).isDirectory())
+      .flatMap((root) => [
+        ...['vitest.config.ts', 'tsconfig.json']
+          .map((name) => path.join(root, name))
+          .filter((file) => existsSync(file)),
+        ...codeFilesIn(path.join(root, 'src')),
+        ...codeFilesIn(path.join(root, 'test')),
+      ]);
+    expect(files.length).toBeGreaterThan(100);
+    const offenders = files
+      .filter((file) => CORE_DIR_ALIAS.test(stripComments(readFileSync(file, 'utf8'))))
+      .map(relative);
+    expect(offenders).toEqual([]);
+    expect(CORE_DIR_ALIAS.test(['"', '@core/*', '":'].join(''))).toBe(true);
+    expect(CORE_DIR_ALIAS.test(["'", '@core', "': x"].join(''))).toBe(true);
+    expect(CORE_DIR_ALIAS.test(["import x from '", '@core/a/b', "'"].join(''))).toBe(true);
+    expect(CORE_DIR_ALIAS.test(["startsWith('", '@core/', "')"].join(''))).toBe(false);
+    expect(CORE_DIR_ALIAS.test(["from '", '@core"'].join(''))).toBe(false);
   });
 
   it('开发期别名登记表每一条都仍然命中', () => {

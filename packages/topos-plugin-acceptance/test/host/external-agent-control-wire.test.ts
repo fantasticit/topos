@@ -40,6 +40,7 @@ const METHODS = [
   'external-agent.monitor',
   'external-agent.check',
   'external-agent.mentions.list',
+  'external-agent.readiness',
 ] as const;
 
 const MONITOR_TOPIC = 'external-agent.monitor.changed';

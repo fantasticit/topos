@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S-ANR 定时任务：允许读取网页（初稿 v1）</title>
+    <!-- 配色只取真实 tokens.css（rules/ux-design-principles.md §6.2），本文件零颜色字面量。 -->
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { height: auto !important; min-height: 0 !important; overflow: visible !important; }
+      body {
+        margin: 0;
+        padding: 20px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: var(--font);
+        font-size: 15px;
+      }
+      p { margin: 0; }
+      /* 设计标注：只用于初稿，实现中不出现。 */
+      .anno {
+        display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline;
+        margin: 0 auto 14px; max-width: 1180px;
+        font-size: var(--fs-xs); color: hsl(var(--foreground) / 0.56);
+      }
+      .anno b { color: hsl(var(--foreground)); font-weight: 650; }
+      .tag {
+        display: inline-block; padding: 1px 8px; border-radius: 999px;
+        border: 1px dashed hsl(var(--foreground) / 0.4); font-size: 11px; font-weight: 400;
+        color: hsl(var(--foreground) / 0.56); vertical-align: 1px;
+      }
+      .callout { outline: 2px dashed hsl(var(--tone-blue) / 0.7); outline-offset: 6px; border-radius: 10px; }
+
+      /* ===== 编辑页（照 automation-editor.module.css 的结构与取值） ===== */
+      .editor {
+        display: flex; flex-direction: column; overflow: hidden; max-width: 1180px; margin: 0 auto;
+        border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); background: hsl(var(--card));
+      }
+      .head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 22px 16px; border-bottom: 1px solid hsl(var(--border)); }
+      .head h2 { margin: 0; font-size: var(--fs-md); font-weight: 650; }
+      .head p { margin-top: 5px; color: hsl(var(--foreground) / 0.54); font-size: var(--fs-xs); line-height: 1.55; }
+      .head .close { margin-left: auto; color: hsl(var(--foreground) / 0.5); }
+      .life { padding: 10px 22px; border-bottom: 1px solid hsl(var(--border)); font-size: var(--fs-xs); line-height: 1.55; color: hsl(var(--foreground) / 0.62); background: hsl(var(--muted) / 0.5); }
+      .body { display: grid; grid-template-columns: minmax(0, 1fr) 400px; }
+      .compose { display: flex; flex-direction: column; gap: 8px; padding: 20px 22px 14px; border-right: 1px solid hsl(var(--border)); min-width: 0; }
+      .compose .title { font-size: var(--fs-xl); font-weight: 620; line-height: 1.35; }
+      .compose .prompt { flex: 1; min-height: 260px; font-size: var(--fs-sm); line-height: 1.7; color: hsl(var(--foreground) / 0.86); }
+      .tools { display: flex; gap: 6px; padding-top: 10px; border-top: 1px solid hsl(var(--border)); font-size: var(--fs-xs); }
+      .chip { padding: 4px 10px; border: 1px solid hsl(var(--border)); border-radius: 8px; color: hsl(var(--foreground) / 0.72); }
+      .rail { display: flex; flex-direction: column; gap: 18px; padding: 20px 22px; min-width: 0; }
+      .scrolled { font-size: 11px; color: hsl(var(--foreground) / 0.48); margin-bottom: -8px; }
+      .block { display: flex; flex-direction: column; gap: 12px; }
+      .block h3 { margin: 0; font-size: var(--fs-sm); font-weight: 650; }
+      .hint { font-size: var(--fs-xs); line-height: 1.5; color: hsl(var(--foreground) / 0.56); }
+      .label { font-size: var(--fs-sm); font-weight: 600; }
+      .modes { display: flex; flex-direction: column; gap: 8px; }
+      .mode { padding: 12px 14px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); background: hsl(var(--card)); }
+      .mode.current { border-color: hsl(var(--accent) / 0.4); background: var(--active-bg); }
+      .radio { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
+      .radio i { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid hsl(var(--foreground) / 0.35); flex: none; }
+      .mode.current .radio i { border: 5px solid hsl(var(--accent)); }
+      .modeDetail { margin: 6px 0 0 24px; font-size: var(--fs-xs); line-height: 1.6; color: hsl(var(--foreground) / 0.62); }
+      .switchRow { display: flex; align-items: flex-start; gap: 12px; }
+      .switchSay { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+      .switchSay .hint + .hint { margin-top: 4px; }
+      .sw { flex: none; width: 32px; height: 18px; margin-top: 2px; padding: 2px; border-radius: 999px; background: hsl(var(--foreground) / 0.25); }
+      .sw::after { content: ""; display: block; width: 14px; height: 14px; border-radius: 50%; background: hsl(var(--card)); }
+      .sw[aria-checked='true'] { background: hsl(var(--accent)); }
+      .sw[aria-checked='true']::after { margin-left: 14px; background: hsl(var(--background)); }
+      .divider { height: 1px; background: hsl(var(--border)); }
+      .input { width: 96px; height: 30px; border: 1px solid hsl(var(--border)); border-radius: 8px; padding: 5px 10px; font-size: var(--fs-sm); }
+      .footer { display: flex; align-items: center; gap: 12px; padding: 14px 22px; border-top: 1px solid hsl(var(--border)); }
+      .footer .notice { flex: 1; font-size: var(--fs-xs); color: hsl(var(--foreground) / 0.56); }
+      .btn { padding: 6px 14px; border-radius: 8px; font-size: var(--fs-sm); }
+      .btn.primary { background: hsl(var(--accent)); color: hsl(var(--background)); }
+
+      /* ===== 任务卡片与详情（照 acceptance-light.png 的真实样子） ===== */
+      .page { max-width: 1180px; margin: 0 auto; }
+      .card { border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); background: hsl(var(--card)); padding: 16px; margin-bottom: 14px; }
+      .cardHead { display: flex; align-items: center; gap: 10px; }
+      .cardHead .icon { width: 32px; height: 32px; border-radius: 8px; background: hsl(var(--tone-indigo) / 0.12); }
+      .cardHead .name { font-weight: 650; }
+      .badge { margin-left: auto; padding: 2px 8px; border-radius: 6px; font-size: var(--fs-xs); color: hsl(var(--tone-green)); background: hsl(var(--tone-green) / 0.12); }
+      .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin: 14px 0 0; font-size: var(--fs-xs); }
+      .fact { display: grid; grid-template-columns: 64px 1fr; gap: 12px; }
+      .fact dt { color: hsl(var(--foreground) / 0.56); }
+      .fact dd { margin: 0; }
+      .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .cmp .cap { font-size: var(--fs-xs); color: hsl(var(--foreground) / 0.56); margin-bottom: 8px; }
+      .drawer { max-width: 460px; margin-left: auto; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); background: hsl(var(--card)); padding: 18px; }
+      .drawer .facts { grid-template-columns: 1fr; }
+      .drawer .runs { margin-top: 18px; padding-top: 12px; border-top: 1px solid hsl(var(--border)); font-size: var(--fs-xs); color: hsl(var(--foreground) / 0.56); }
+
+      /* ===== 窄窗口：两栏摞起来（与 automation-editor.module.css 的 1080px 断点一致） ===== */
+      .narrow .body { grid-template-columns: 1fr; }
+      .narrow .compose { border-right: 0; border-bottom: 1px solid hsl(var(--border)); }
+      .narrow .compose .prompt { min-height: 120px; }
+      .narrow .rail { padding: 18px 16px; }
+      .narrow .facts { grid-template-columns: 1fr; }
+      @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      const q = new URLSearchParams(location.search);
+      if (q.get('theme') === 'dark') document.documentElement.dataset.scheme = 'dark';
+      const screen = q.get('screen') || 'editor-off';
+
+      const MODES = [
+        ['只读', '任务运行时不能修改或删除工作区里已有的文件（成果目录与草稿目录除外），也不能写入工作区以外的任何位置，这类操作会被拒绝。它可以读取文件与查询信息；若它把工作交给团队成员或子代理，他们产出的成果会存入工作区的成果目录，同名的旧成果会被覆盖。若这条任务需要自己新建或改动文件，请改选「可写入工作区」。'],
+        ['可写入工作区', '除读取外，任务还可以在它所选的工作区目录与系统临时目录中新建和修改文件。这两处以外的位置（包括您的主目录）一律不可写入，批量删除操作始终会被拒绝。'],
+      ];
+      // 新增这一行的全部文案。两段说明常驻，开与关不换字——状态只由开关本身表达。
+      const NET_LABEL = '允许读取网页';
+      const NET_HINT_1 = '开启后，任务运行时可以打开公开网页、进行网络搜索来查阅资料，无需逐次确认。它只读取内容，不会登录账户或提交表单。';
+      const NET_HINT_2 = '网页中可能夹带误导性的指令，而任务访问的网址会被对方网站收到，工作区中的信息因此有可能随网址被带出。请仅为确实需要联网查资料的任务开启。';
+      const NET_HINT_3 = '此项仅在审批模式为「标准」时起作用：「严格」下仍会拒绝，「自主」下本就允许。审批模式可在「设置 → 安全中心」中查看和更改。';
+
+      const sw = (on) => `<span class="sw" role="switch" aria-checked="${on}" aria-label="${NET_LABEL}"></span>`;
+      const netRow = (on, callout) => `<div class="switchRow ${callout ? 'callout' : ''}" data-automation-field="network-read"><div class="switchSay"><span class="label">${NET_LABEL}</span><span class="hint">${NET_HINT_1}</span><span class="hint">${NET_HINT_2}</span><span class="hint">${NET_HINT_3}</span></div>${sw(on)}</div>`;
+      const modeBlock = (on) => `<section class="block"><h3>执行权限</h3><p class="hint">定时任务在无人看管时运行，无法在运行过程中向您请求授权。此处选定的范围就是它运行时的上限；需要完整系统权限的操作只能由您在提交某一次运行时当场选择，不能预先批准。</p><div class="modes">${MODES.map(([l, d], i) => `<div class="mode ${i === 0 ? 'current' : ''}"><span class="radio"><i></i>${l}</span><p class="modeDetail">${d}</p></div>`).join('')}</div><div class="divider"></div>${netRow(on, true)}</section>`;
+      const runBlock = `<section class="block"><h3>运行</h3><div class="switchRow"><div class="switchSay"><span class="label">启用</span><span class="hint">停用后这条定时任务的配置会完整保留，但不会进入执行计划。您也可以在「定时任务」列表中随时启用或停用它。</span></div>${sw(true)}</div><div><span class="label">宽限窗（秒）</span><div class="input" style="margin-top:6px">300</div></div></section>`;
+
+      const editor = (on, narrow) => `
+        <div class="editor ${narrow ? 'narrow' : ''}">
+          <header class="head"><div><h2>编辑定时任务</h2><p>设置这条任务要做什么、什么时候运行，以及它在无人看管时能做到哪一步。</p></div><span class="close" aria-label="关闭">✕</span></header>
+          <div class="life">后台服务随应用启动：关闭窗口后应用仍在运行，任务照常执行；退出应用后任务不再执行。</div>
+          <div class="body">
+            <div class="compose">
+              <div class="title">行业动态晨报</div>
+              <div class="prompt">搜索过去 24 小时内与本行业相关的公开报道，挑出最重要的五条，每条写两三句摘要并附上来源链接，整理成一份晨报存入成果目录。</div>
+              <div class="tools"><span class="chip">工作区：research</span><span class="chip">默认模型</span><span class="chip">技能</span></div>
+            </div>
+            <div class="rail">
+              <div class="scrolled">（右栏已向下滚动；「计划时间」一块在上方，未画出）</div>
+              ${modeBlock(on)}
+              ${runBlock}
+            </div>
+          </div>
+          <div class="footer"><p class="notice">保存会记录这条任务的配置。它是否按计划执行取决于后台服务此刻的状态，请在本页顶部查看。</p><span class="btn">取消</span><span class="btn primary">保存</span></div>
+        </div>`;
+
+      const card = (on) => `
+        <div class="card">
+          <div class="cardHead"><span class="icon"></span><span class="name">行业动态晨报</span><span class="badge">已启用</span>${sw(true)}</div>
+          <dl class="facts">
+            <div class="fact"><dt>运行时间</dt><dd>每天 08:30</dd></div>
+            <div class="fact"><dt>下一次</dt><dd>2026-10-17 08:30</dd></div>
+            <div class="fact"><dt>时区</dt><dd>Asia/Shanghai</dd></div>
+            <div class="fact"><dt>工作区</dt><dd>research</dd></div>
+            <div class="fact ${on ? 'callout' : ''}"><dt>执行权限</dt><dd>${on ? '只读 · 可读取网页' : '只读'}</dd></div>
+            <div class="fact"><dt>最近运行</dt><dd>成功 · 今天 08:31</dd></div>
+          </dl>
+        </div>`;
+
+      const drawer = `
+        <div class="drawer">
+          <div class="cardHead"><span class="icon"></span><span class="name">行业动态晨报</span><span class="badge">已启用</span>${sw(true)}</div>
+          <dl class="facts">
+            <div class="fact"><dt>下一次</dt><dd>2026-10-17 08:30</dd></div>
+            <div class="fact"><dt>时区</dt><dd>Asia/Shanghai</dd></div>
+            <div class="fact"><dt>工作区</dt><dd>research</dd></div>
+            <div class="fact callout"><dt>执行权限</dt><dd>可写入工作区 · 可读取网页</dd></div>
+          </dl>
+          <div class="runs"><b>运行记录</b>　3 条（未画出）</div>
+        </div>`;
+
+      const SCREENS = {
+        'editor-off': ['S-ANR-1', '编辑页 ·「允许读取网页」关闭（缺省）', () => editor(false, false)],
+        'editor-on': ['S-ANR-2', '编辑页 ·「允许读取网页」开启', () => editor(true, false)],
+        cards: ['S-ANR-3', '任务卡片 · 关闭时不摆任何标记，开启时并入「执行权限」那一格', () => `<div class="page cmp"><div><div class="cap">关闭（缺省）：与今天逐字节相同</div>${card(false)}</div><div><div class="cap">开启：同一格的值多一段，不另起一行、不加胶囊</div>${card(true)}</div></div>`],
+        drawer: ['S-ANR-4', '详情抽屉 · 开启（与卡片同一格、同一份判据）', () => `<div class="page">${drawer}</div>`],
+        narrow: ['S-ANR-5', '窄窗口 · 两栏摞起来，开关仍与标题同处一行', () => editor(true, true)],
+      };
+      const [id, name, render] = SCREENS[screen];
+      const theme = q.get('theme') === 'dark' ? '暗色' : '亮色';
+      document.getElementById('app').innerHTML =
+        `<div class="anno"><b>${id}</b><span>${name}</span><span class="tag">v1 · 2026-10-16 · 初稿，待用户确认 · ${theme}</span><span class="tag">虚线框为设计标注，实现中不出现</span></div>` + render();
+    </script>
+  </body>
+</html>
