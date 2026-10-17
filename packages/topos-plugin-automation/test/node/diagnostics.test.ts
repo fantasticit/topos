@@ -94,9 +94,7 @@ async function fixture(
       return requested.map((ref) => ({
         sessionId: ref.sessionId,
         workspaceId: ref.workspaceId,
-        ...(typeof ref.metadata?.automationTaskId === 'string'
-          ? { automationTaskId: ref.metadata.automationTaskId }
-          : {}),
+        ...(ref.metadata === undefined ? {} : { metadata: ref.metadata }),
         records: [
           {
             seq: 3,

@@ -21,7 +21,7 @@ export interface PluginDiagnosticsAccess {
     readonly {
       readonly sessionId: string;
       readonly workspaceId: string;
-      readonly automationTaskId?: string;
+      readonly metadata?: Readonly<Record<string, unknown>>;
       readonly records: readonly unknown[];
       readonly children: readonly ChildSessionLog[];
       readonly note?: string;
