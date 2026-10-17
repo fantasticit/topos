@@ -19,16 +19,21 @@ export default defineConfig({
         __dirname,
         '../topos-core/src/observability/index.ts',
       ),
+      '@topos/core/testing': path.resolve(__dirname, '../topos-core/src/testing/index.ts'),
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
+      '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
+      '@topos/plugin-ui-api': path.resolve(__dirname, '../topos-plugin-ui-api/src/index.ts'),
+      '@topos/ui': path.resolve(__dirname, '../topos-ui/src'),
       '@': path.resolve(__dirname, 'src'),
     },
   },
   test: {
     globals: false,
     environment: 'node',
-    include: ['test/**/*.test.ts'],
+    include: ['test/**/*.test.{ts,tsx}'],
+    setupFiles: ['./test/surface-setup.ts'],
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',
@@ -47,9 +52,13 @@ export default defineConfig({
          * 自己那两个桶是同一条理由。
          */
         'src/index.ts',
+        // 界面挂载入口：只做 `createRoot` 与连宿主，由桌面端真机截图验收，不在单元覆盖里。
+        'src/surface/embedded.ts',
+        'src/surface/standalone.tsx',
+        'src/surface/appearance.ts',
       ],
       // 棘轮下限：设在当前基线下方留少量冗余。只允许上调。
-      thresholds: { statements: 90, branches: 80, functions: 90, lines: 90 },
+      thresholds: { statements: 94, branches: 88, functions: 95, lines: 94 },
     },
   },
 });

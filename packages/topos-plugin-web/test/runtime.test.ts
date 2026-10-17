@@ -10,6 +10,8 @@ import { WEB_FETCH_EVENT } from '@/events';
 import { webRunContribution, webToolExtension } from '@/runtime';
 import { WEB_NAMESPACE } from '@/types';
 
+import { startProxy, startServer } from './support/server';
+
 function bindingAt(baseUrl: string, apiKey = 'sk-fixture'): PluginResolvedModelBinding {
   const profile = {
     id: 'p1',
@@ -75,6 +77,55 @@ describe('装哪几件工具', () => {
     const unknown = { [WEB_NAMESPACE]: webSettingsOf({ search: { provider: 'nope' } }, {}) };
 
     expect(names(bindingAt('https://api.deepseek.com'), unknown)).toEqual(['web_fetch']);
+  });
+});
+
+const PRIVATE_GATEWAY = '10.0.0.5';
+
+describe('搜索请求的出站路（裁决 Q2）', () => {
+  it('用户填写的搜索端点解析到私网段：放行并经代理连接；同一设置下 web_fetch 对同一主机照旧拒绝', async () => {
+    const origin = await startServer((_request, response) => response.end('{}'));
+    const proxy = await startProxy(origin.port);
+    try {
+      const settings = webSettingsOf(
+        {
+          proxy: `http://127.0.0.1:${String(proxy.port)}`,
+          search: { baseUrl: 'https://gw.test/anthropic/v1/messages' },
+        },
+        {},
+      );
+      const lookup = async () => [{ address: PRIVATE_GATEWAY, family: 4 as const }];
+      const tools = webToolExtension(bindingAt('https://api.deepseek.com/v1'), { lookup })(
+        contextWith({ [WEB_NAMESPACE]: settings }),
+      );
+      const search = tools.find((tool) => tool.name === 'web_search');
+      const fetchTool = tools.find((tool) => tool.name === 'web_fetch');
+
+      const fetched = await fetchTool?.execute({ url: 'https://gw.test/page' }, {} as ToolContext);
+      expect(fetched?.output.startsWith('WEB_BLOCKED_URL')).toBe(true);
+      expect(proxy.targets).toEqual([]);
+
+      // 本机代理把 CONNECT 转给明文服务器，TLS 握手必败；要证的是请求已被放行、代理连向校验过的私网地址。
+      const searched = await search?.execute({ queries: ['天气'] }, {} as ToolContext);
+      expect(searched?.output.startsWith('WEB_BLOCKED_URL')).toBe(false);
+      expect(proxy.targets).toEqual([`${PRIVATE_GATEWAY}:${String(443)}`]);
+    } finally {
+      await proxy.close();
+      await origin.close();
+    }
+  });
+
+  it('缺省走与抓取同一套选路：端点解析到内网即拒，不发请求', async () => {
+    const lookup = async () => [{ address: '10.0.0.1', family: 4 as const }];
+    const tools = webToolExtension(bindingAt('https://api.deepseek.com/v1'), { lookup })(
+      contextWith(),
+    );
+    const search = tools.find((tool) => tool.name === 'web_search');
+
+    const result = await search?.execute({ queries: ['天气'] }, {} as ToolContext);
+
+    expect(result?.ok).toBe(false);
+    expect(result?.output.startsWith('WEB_BLOCKED_URL')).toBe(true);
   });
 });
 

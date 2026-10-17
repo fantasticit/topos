@@ -10,7 +10,7 @@ import { TextDecoder } from 'node:util';
 
 import { request, type Dispatcher } from 'undici';
 
-import { routeFor, type HostLookup, type ProxySettings, type Route } from './route.js';
+import { routeFor, wireTarget, type HostLookup, type ProxySettings, type Route } from './route.js';
 import { WebError } from './types.js';
 import { PAC_ONLY_NOTE, parseFetchUrl, type AddressClassifier } from './validate.js';
 
@@ -136,17 +136,6 @@ interface Attempt {
   readonly url: URL;
   readonly route: Route;
   readonly signal: AbortSignal;
-}
-
-/** 经代理且已校验出地址时，请求打到那个 IP，Host 头保留原主机名（SNI 由 dispatcher 管）。 */
-function wireTarget(url: URL, route: Route): { readonly url: URL; readonly host?: string } {
-  const pinned = route.connectTo;
-  if (pinned === undefined) {
-    return { url };
-  }
-  const target = new URL(url);
-  target.hostname = pinned.family === 6 ? `[${pinned.address}]` : pinned.address;
-  return { url: target, host: url.host };
 }
 
 async function sendOnce(attempt: Attempt): Promise<Dispatcher.ResponseData> {

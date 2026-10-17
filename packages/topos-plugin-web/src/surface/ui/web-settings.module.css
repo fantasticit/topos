@@ -1,0 +1,176 @@
+/*
+ * 「网页访问」配置页。页边距由平台的二级页容器出（`--space-page-inline`），本页根不再出左右内边距
+ * （`rules/ux-design-principles.md` 4.6）。颜色一律取主题 token，亮暗随宿主。
+ *
+ * 窄窗口：按本页自己的宽度折行（容器查询），而不是按窗口——插件页在侧栏收起与展开时正文宽度不同。
+ */
+.page {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-panel);
+  min-width: 0;
+  color: hsl(var(--foreground));
+}
+
+.section {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: var(--weight-title);
+}
+
+.hint {
+  margin: 0;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+}
+
+/* 缺省与可用档：一行说明，不摆标记。 */
+.plain {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.origin {
+  color: hsl(var(--subtle));
+}
+
+/* 偏离缺省的档：图形（叹号）+ 标题文字共同表达状态，颜色只是第三重。 */
+.status {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 8px;
+  padding: 14px var(--space-card);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+
+.glyphWarn {
+  flex: none;
+  margin-top: 1px;
+  color: hsl(var(--tone-amber));
+}
+
+.statusBody {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.what {
+  margin: 0;
+  font-weight: var(--weight-title);
+}
+
+.why {
+  margin: 0;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+  gap: 14px;
+  align-items: start;
+  padding: 14px 0;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.label {
+  font-weight: var(--weight-title);
+}
+
+.control {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.switch {
+  justify-self: end;
+}
+
+/* 地址类输入：等宽便于逐字核对；超长时单行省略，完整值仍在输入框内可滚动查看。 */
+.input {
+  font-family: var(--font-mono);
+}
+
+.fieldError {
+  margin: 0;
+  color: hsl(var(--danger));
+  font-size: var(--fs-sm);
+}
+
+.confirm {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
+}
+
+.confirmNote {
+  display: block;
+  margin-top: 4px;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.note {
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+}
+
+.error {
+  margin: 0;
+  color: hsl(var(--danger));
+  font-size: var(--fs-sm);
+}
+
+.state {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin: 0;
+  color: hsl(var(--subtle));
+}
+
+.state p {
+  margin: 0;
+}
+
+@container (max-width: 560px) {
+  .field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .switch {
+    justify-self: start;
+  }
+}

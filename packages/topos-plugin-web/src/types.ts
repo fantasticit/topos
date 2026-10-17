@@ -34,14 +34,52 @@ export const WEB_ERROR_CODES = [
 
 export type WebErrorCode = (typeof WEB_ERROR_CODES)[number];
 
+/**
+ * 网页搜索失败的**插件私有**细分（`openspec/changes/topos-web-config-ui` design §3.1）：`WEB_PROVIDER_ERROR`
+ * 一个码混装了凭据被拒、错误状态、回包无法识别、网络失败几种情况，结果卡要按它们各说一句。
+ * 只给结果卡用，`WEB_*` 码与写给模型的正文不变。
+ */
+export const SEARCH_FAILURE_REASONS = [
+  'credential-missing',
+  'credential-rejected',
+  'service-error',
+  'unrecognized-response',
+  'endpoint-blocked',
+  'fake-ip',
+  'timeout',
+  'network',
+  'cancelled',
+] as const;
+export type SearchFailureReason = (typeof SEARCH_FAILURE_REASONS)[number];
+
 /** 本包内部的失败形态。工具层把它翻成一次 `toolFailure`，不抛到运行时外面。 */
 export class WebError extends Error {
   readonly code: WebErrorCode;
+  /** 搜索失败的细分；抛出处知道就给，不给时按码推（`failureReasonOf`）。 */
+  readonly reason: SearchFailureReason | undefined;
 
-  constructor(code: WebErrorCode, message: string) {
+  constructor(code: WebErrorCode, message: string, reason?: SearchFailureReason) {
     super(message);
     this.name = 'WebError';
     this.code = code;
+    this.reason = reason;
+  }
+}
+
+/** 一次搜索失败归哪一类。码能说清的按码，其余（解析域名失败、连接被拒等）归网络失败。 */
+export function failureReasonOf(error: WebError): SearchFailureReason {
+  if (error.reason !== undefined) {
+    return error.reason;
+  }
+  switch (error.code) {
+    case 'WEB_BLOCKED_URL':
+      return 'endpoint-blocked';
+    case 'WEB_ABORTED':
+      return 'cancelled';
+    case 'WEB_PROVIDER_CREDENTIAL_MISSING':
+      return 'credential-missing';
+    default:
+      return 'network';
   }
 }
 

@@ -36,20 +36,22 @@ import {
   type SearchEndpointResult,
 } from './provider-deepseek.js';
 import { systemLookup, type HostLookup } from './route.js';
+import { routedHttp, type SearchHttp } from './routed-http.js';
+import { searchRouteOptions } from './search-gateway.js';
 import { createSearchTool } from './search-tool.js';
 import { WEB_NAMESPACE, type WebSearchProvider } from './types.js';
 
 export const WEB_SEARCH_MODEL_SLOT: ModelBindingSlot = {
   key: 'topos.web.search',
   label: '网页搜索',
-  hint: '搜索请求使用该模型档案所在渠道的密钥，发往该渠道的搜索端点并按其计费。当前支持 DeepSeek 渠道。',
+  hint: '选择用于网页搜索的模型档案。',
   requirements: { anyOf: [{ purpose: 'chat' }] },
 };
 
 export interface ProviderInput {
   readonly binding: PluginResolvedModelBinding;
   readonly endpoint: string;
-  readonly fetchImpl: typeof fetch;
+  readonly fetchImpl: SearchHttp;
   readonly audit?: AuditSink | undefined;
 }
 
@@ -139,7 +141,8 @@ function networkTargetOf(endpoint: string) {
 
 export interface WebToolDeps {
   readonly lookup?: HostLookup | undefined;
-  readonly fetchImpl?: typeof fetch | undefined;
+  /** 替换搜索请求的出站口子（用例）；缺省经 `routedHttp` 与抓取同一套代理与地址校验（裁决 Q2）。 */
+  readonly fetchImpl?: SearchHttp | undefined;
 }
 
 /**
@@ -157,13 +160,14 @@ export function webToolExtension(
       await run.session.log.append([event]);
     };
     const signal = (): AbortSignal => run.signal;
+    const route = {
+      proxy: settings.proxy,
+      lookup: deps.lookup ?? systemLookup,
+      allowFakeIp: settings.allowFakeIp,
+      pacOnly: settings.pacOnly,
+    };
     const fetchTool = createFetchTool({
-      options: () => ({
-        proxy: settings.proxy,
-        lookup: deps.lookup ?? systemLookup,
-        allowFakeIp: settings.allowFakeIp,
-        pacOnly: settings.pacOnly,
-      }),
+      options: () => route,
       signal,
       audit,
     });
@@ -175,7 +179,7 @@ export function webToolExtension(
       provider: service.entry.create({
         binding: service.binding,
         endpoint: service.endpoint,
-        fetchImpl: deps.fetchImpl ?? fetch,
+        fetchImpl: deps.fetchImpl ?? routedHttp(searchRouteOptions(route, settings)),
         audit,
       }),
       target: networkTargetOf(service.endpoint),

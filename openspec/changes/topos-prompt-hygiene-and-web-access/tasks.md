@@ -228,9 +228,11 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 
 后续（本切片未做）：
 
-- [ ] 插件配置界面缺 `allowFakeIp`、搜索端点覆盖、代理地址（`topos.web.proxy`）三项，目前只能改
+- [x] 插件配置界面缺 `allowFakeIp`、搜索端点覆盖、代理地址（`topos.web.proxy`）三项，目前只能改
       `config.json` 的 `extensions["topos.web"]`；按 `rules/ux-design-workflow.md` 先出 UX 初稿再实现。
       `web_search` 结果卡片同样未做
+      → 已实现（初稿经用户确认，2026-10-16），见 `openspec/changes/topos-web-config-ui/`；同一 change 按裁决 Q2
+      让网页搜索也经代理
 - [x] 5.14 就绪自报（`topos-plugin-readiness-status` 2.2，分支 `fix/web-followups`）：清单
       `declares.readiness.status = web.readiness`，`src/readiness.ts` 只读 `config.json`（模型文档 +
       `extensions["topos.web"]`），不发网络请求、不读系统代理。**裁决**：判据是 `runtime.ts` 新抽出的

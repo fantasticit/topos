@@ -1,5 +1,6 @@
 import {
   ownerBoundModelToolExtensionContribution,
+  runInterceptorContribution,
   type PluginRegistrar,
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
@@ -18,6 +19,9 @@ import {
   webToolExtension,
 } from './runtime.js';
 import { WEB_READINESS_METHOD, webReadinessControl } from './readiness.js';
+import { webSearchCardInterceptor } from './search-card.js';
+import { WEB_SETTINGS_METHODS, WEB_SETTINGS_SURFACE } from './settings-contract.js';
+import { webSettingsControl } from './settings-control.js';
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from './types.js';
 
 /**
@@ -34,6 +38,23 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register('tool', WEB_SEARCH_TOOL_NAME, tools);
     registrar.register('run', WEB_RUN_CONTRIBUTION, webRunContribution);
     registrar.register('control', WEB_READINESS_METHOD, webReadinessControl);
+    for (const method of WEB_SETTINGS_METHODS) {
+      registrar.register('control', method, webSettingsControl);
+    }
+    registrar.register(
+      'interceptor',
+      webSearchCardInterceptor.id,
+      runInterceptorContribution(webSearchCardInterceptor),
+    );
+    registrar.register(
+      'surface',
+      WEB_SETTINGS_SURFACE.id,
+      Object.freeze({
+        definition: WEB_SETTINGS_SURFACE,
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountPluginSurface',
+      }),
+    );
     registrar.register('event', WEB_FETCH_EVENT, { replayEntry: fetchReplayEntry });
     registrar.register('event', WEB_SEARCH_EVENT, { replayEntry: searchReplayEntry });
     registrar.register('event', WEB_SEARCH_REQUEST_EVENT, { replayEntry: searchReplayEntry });

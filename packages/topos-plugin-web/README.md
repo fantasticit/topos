@@ -11,7 +11,8 @@
 
 ## 配置
 
-用户配置 `config.json` 的 `extensions["topos.web"]`（插件配置界面尚无这几项）：
+用户配置 `config.json` 的 `extensions["topos.web"]`。除 `search.provider` 外，各项都可在「插件」页「网页访问」的「配置」中修改
+（`openspec/changes/topos-web-config-ui`）：
 
 ```json
 {
@@ -22,4 +23,6 @@
 ```
 
 代理优先级：插件配置 > 环境变量（`HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY`）> 系统设置
-（macOS `scutil --proxy`、Windows 注册表）。自动代理配置脚本（PAC）不支持。
+（macOS `scutil --proxy`、Windows 注册表）。自动代理配置脚本（PAC）不支持。**网页搜索与网页抓取走同一套代理与地址
+校验**（同一个 `routeFor`）。唯一的例外：用户填写的搜索端点可以解析到企业内网私网段（RFC 1918 与 IPv6 ULA，
+`src/search-gateway.ts`）；回环、链路本地等仍拒，`web_fetch` 不受影响。

@@ -202,6 +202,10 @@ export function assertDialable(
     );
   }
   if (verdicts.includes('fake-ip')) {
-    throw new WebError('WEB_BLOCKED_URL', fakeIpMessage(hostname, policy.pacOnly === true));
+    throw new WebError(
+      'WEB_BLOCKED_URL',
+      fakeIpMessage(hostname, policy.pacOnly === true),
+      'fake-ip',
+    );
   }
 }
