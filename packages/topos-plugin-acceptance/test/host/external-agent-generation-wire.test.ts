@@ -124,14 +124,15 @@ function policyOf(
   };
 }
 
-async function waitUntil(predicate: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    if (predicate()) {
-      return;
+/** 以墙钟为界轮询：等的是子进程拉起所经的异步 IO，轮次数随负载变化，不能拿固定轮数当预算。 */
+async function waitUntil(predicate: () => boolean, budgetMs = 20_000): Promise<void> {
+  const deadline = Date.now() + budgetMs;
+  while (!predicate()) {
+    if (Date.now() > deadline) {
+      throw new Error('等待条件成立超时。');
     }
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => setTimeout(resolve, 2));
   }
-  throw new Error('等待条件成立超时。');
 }
 
 function call(host: ToposHost, method: string, params: Record<string, unknown>) {
