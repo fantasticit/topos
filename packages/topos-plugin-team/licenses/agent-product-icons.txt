@@ -1,7 +1,6 @@
-Agent 产品品牌资源（随应用分发）
+Agent 产品品牌资源（随插件包分发）
 
-应用界面（经 @topos/ui 的 AgentProductIcon）内嵌的 Claude、OpenAI（Codex）与 Gemini 标志。Agent 运行时插件
-自己的界面另带一份许可，见该插件包的 licenses/agent-product-icons.txt。
+本插件界面与清单（`declares.brandIcons`）内嵌的 Claude、OpenAI（Codex）与 Gemini 标志。
 
 Claude、OpenAI 与 Gemini SVG：取自 CC Switch 的 src/icons/extracted，原始图形来源为 Lobe Icons。
 https://github.com/farion1231/cc-switch/tree/main/src/icons/extracted

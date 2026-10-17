@@ -387,6 +387,7 @@ export function AppWorkspace(props: AppProps) {
         bridge={bridge}
         workspaceService={workspaceService}
         avatars={agentAvatars}
+        pluginCatalog={live.pluginCatalog}
         onOpenLocalPage={onOpenLocalPage}
       >
         <NativeWindowControls />

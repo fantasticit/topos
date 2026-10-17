@@ -265,7 +265,8 @@
   },
   "files": [
     "dist",
-    "prompts"
+    "prompts",
+    "licenses"
   ],
   "engines": {
     "node": ">=22"

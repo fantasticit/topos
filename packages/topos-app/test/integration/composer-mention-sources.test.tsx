@@ -8,6 +8,7 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { BrandIconProvider } from '@topos/ui/shared/ui/BrandIcon.js';
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
 import type { MentionPort } from '@/features/mention-sources/index.js';
 
@@ -33,7 +34,7 @@ function mentions(refresh = vi.fn()): MentionPort {
             label: '幻灯片开发',
             detail: '@slide-developer · 本机 · Claude Code',
             seed: 'slide-developer',
-            product: 'claude',
+            product: 'brand-a',
           },
           {
             owner: OWNER,
@@ -41,7 +42,7 @@ function mentions(refresh = vi.fn()): MentionPort {
             id: 'slide-reviewer',
             label: '质量评审',
             detail: '@slide-reviewer · 本机 · Codex',
-            product: 'codex',
+            product: 'brand-b',
           },
         ],
       },
@@ -49,24 +50,28 @@ function mentions(refresh = vi.fn()): MentionPort {
   };
 }
 
+const DECLARED = new Map([['brand-a', { src: 'data:image/svg+xml;base64,PHN2Zy8+' }]]);
+
 function composer(input: { onSend?: ReturnType<typeof vi.fn>; port?: MentionPort } = {}) {
   const onSend = input.onSend ?? vi.fn();
   return {
     onSend,
     view: render(
-      <AppComposer
-        mentions={input.port ?? mentions()}
-        workspaceId="ws"
-        sandboxMode="workspace-write"
-        placement="transcript"
-        files={[{ id: 'uploads/readme.md', name: 'readme.md', origin: 'workspace' }]}
-        workspaces={[]}
-        dispatch={() => undefined}
-        onSend={onSend}
-        onStop={() => undefined}
-        onSelectWorkspace={() => undefined}
-        onCreateWorkspace={() => undefined}
-      />,
+      <BrandIconProvider icons={DECLARED}>
+        <AppComposer
+          mentions={input.port ?? mentions()}
+          workspaceId="ws"
+          sandboxMode="workspace-write"
+          placement="transcript"
+          files={[{ id: 'uploads/readme.md', name: 'readme.md', origin: 'workspace' }]}
+          workspaces={[]}
+          dispatch={() => undefined}
+          onSend={onSend}
+          onStop={() => undefined}
+          onSelectWorkspace={() => undefined}
+          onCreateWorkspace={() => undefined}
+        />
+      </BrandIconProvider>,
     ),
   };
 }
@@ -110,7 +115,10 @@ describe('`@` 列表里插件贡献的候选节', () => {
     const developer = section?.querySelector('[data-mention-id="slide-developer"]');
     expect(developer?.getAttribute('data-mention-label')).toBe('幻灯片开发');
     expect(developer?.textContent).toContain('@slide-developer · 本机 · Claude Code');
-    expect(developer?.querySelector('[data-agent-product-icon="claude"]')).not.toBeNull();
+    expect(developer?.querySelector('[data-brand-icon]')).not.toBeNull();
+    // 没有声明图标的种子不拿别人的图顶，画通用占位。
+    const reviewer = section?.querySelector('[data-mention-id="slide-reviewer"]');
+    expect(reviewer?.querySelector('[data-brand-icon]')).toBeNull();
     expect(refresh).toHaveBeenCalled();
   });
 

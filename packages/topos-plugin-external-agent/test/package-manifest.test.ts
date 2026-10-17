@@ -43,8 +43,26 @@ describe('外部 Agent 插件清单', () => {
       readonly declares: { readonly topics?: readonly string[] };
     };
 
-    expect(manifest.protocol).toBe('1.8');
+    expect(manifest.protocol).toBe('1.9');
     expect(manifest.declares.topics).toEqual(['external-agent.monitor.changed']);
+  });
+
+  it('为自己发出的产品种子声明品牌图标，暗色档可选', async () => {
+    const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
+    const manifest = JSON.parse(text).toposPlugin as {
+      readonly declares: {
+        readonly brandIcons?: readonly { readonly id: string; readonly src: string }[];
+      };
+    };
+
+    expect(manifest.declares.brandIcons?.map(({ id }) => id)).toEqual([
+      'claude',
+      'codex',
+      'gemini',
+    ]);
+    for (const { src } of manifest.declares.brandIcons ?? []) {
+      expect(src.startsWith('data:image/svg+xml;base64,')).toBe(true);
+    }
   });
 
   it('声明档案检查所需的 owner 后台服务', async () => {
@@ -63,7 +81,7 @@ describe('外部 Agent 插件清单', () => {
       readonly declares: { readonly cliCommands?: readonly unknown[] };
     };
 
-    expect(manifest.protocol).toBe('1.8');
+    expect(manifest.protocol).toBe('1.9');
     expect(manifest.declares.cliCommands).toEqual([
       {
         id: 'external-agent',

@@ -8,7 +8,7 @@ import { type UiSession } from '@/features/conversation/model/session.js';
 import { noticeToneOf } from '@/shared/lib/agent-identity.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 // 时刻与耗时的说法**全应用只有一份**——理由见 `moment-text.ts`。
-import { AgentProductIcon, agentProductProviderOf } from '@topos/ui/shared/ui/AgentProductIcon.js';
+import { BrandIcon } from '@topos/ui/shared/ui/BrandIcon.js';
 import { ProductAvatar } from '@/shared/ui/ProductAvatar.js';
 import { cx } from '@/shared/lib/cx.js';
 
@@ -538,19 +538,14 @@ const UserTurn = memo(function UserTurn(props: {
 /**
  * 这一轮的**脸**。
  *
- * 三档，判据只此一处：本机那一位有品牌标志就用它自己的；认不出是哪一家时退回一枚终端
- * 图标（历史回放、宿主还没答上来都会走到这一档）；其余是产品自己的标志。
+ * 三档，判据只此一处：发言者的产品种子在所属插件清单里声明过图标就用它；没有声明时退回一枚
+ * 终端图标（历史回放、宿主还没答上来都会走到这一档）；其余是产品自己的标志。
  */
 function TurnFace(props: { speaker: string | undefined; product: string | undefined }) {
   if (props.speaker === undefined) {
     return <ProductAvatar className={styles.brandAvatar} />;
   }
-  const product = props.product === undefined ? undefined : agentProductProviderOf(props.product);
-  return product === undefined ? (
-    <Terminal size={18} aria-hidden="true" />
-  ) : (
-    <AgentProductIcon provider={product} />
-  );
+  return <BrandIcon seed={props.product} fallback={<Terminal size={18} aria-hidden="true" />} />;
 }
 
 /**
@@ -578,7 +573,6 @@ function TurnHead(props: {
       <span
         className={cx(styles.avatar, speaker !== undefined && styles.speakerAvatar)}
         data-assistant-avatar="true"
-        {...(product === undefined ? {} : { 'data-provider': product })}
       >
         <TurnFace speaker={speaker} product={product} />
       </span>
