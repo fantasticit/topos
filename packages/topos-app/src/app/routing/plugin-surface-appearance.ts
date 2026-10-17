@@ -9,7 +9,12 @@ import { useEffect, useRef } from 'react';
 export function useAppearancePush(appearance: AppearancePlatformPort | undefined) {
   const push = useRef<(() => void) | undefined>(undefined);
   const last = useRef<string | undefined>(undefined);
+  const previous = useRef(appearance);
   useEffect(() => {
+    if (appearance === previous.current) {
+      return;
+    }
+    previous.current = appearance;
     if (appearance === undefined) {
       return;
     }
