@@ -1,8 +1,5 @@
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
-import {
-  asSummonCatalog,
-  type SummonCatalog,
-} from '@topos/ui/features/launchpad/model/summon-catalog.js';
+import { asSummonCatalog, type SummonCatalog } from '@topos/ui/agent.js';
 
 export interface WorkspaceListing {
   readonly currentWorkspaceId: string;

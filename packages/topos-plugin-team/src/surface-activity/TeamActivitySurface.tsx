@@ -16,7 +16,7 @@ import {
   summonedGroupOf,
   type SummonCard,
   type SummonCatalog,
-} from '@topos/ui/features/launchpad/model/summon-catalog.js';
+} from '@topos/ui/agent.js';
 import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 import { AgentAvatarProvider } from '@topos/ui/shared/ui/AgentAvatar.js';
 

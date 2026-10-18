@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AgentAvatarProvider } from '@topos/ui/agent.js';
-import type { SummonCard } from '@topos/ui/features/launchpad/model/summon-catalog.js';
+import type { SummonCard } from '@topos/ui/surface.js';
 import { OwnerSummonCatalog } from '@/surface/OwnerSummonCatalog.js';
 
 const DESIGNER: SummonCard = {

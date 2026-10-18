@@ -5,7 +5,7 @@ import { FileMagnifyingGlass, FunnelSimple, MagnifyingGlass } from '@phosphor-ic
 import { useEffect, useMemo, useState, type HTMLAttributes } from 'react';
 
 import { type LibraryRow } from '../model/library-row.js';
-import type { ListedWorkspace } from '@topos/ui/platform/host/contracts/workspace-listings.js';
+import type { ListedWorkspace } from '@topos/ui/surface.js';
 import { mentionPlainText } from '@topos/ui/shared/lib/mention.js';
 import { foldLibraryDuplicates } from '../model/library-dedupe.js';
 import type { ArtifactExplanation } from '../model/library-explain.js';

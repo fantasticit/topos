@@ -1,5 +1,5 @@
 import type { LibraryRow } from './library-row.js';
-import type { ListedWorkspace } from '@topos/ui/platform/host/contracts/workspace-listings.js';
+import type { ListedWorkspace } from '@topos/ui/surface.js';
 
 import { foldLibraryTree, type LibraryTreeNode } from './library-tree.js';
 

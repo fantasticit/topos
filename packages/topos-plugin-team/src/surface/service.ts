@@ -1,4 +1,4 @@
-import { forgetWorkspaceAvatars } from '@topos/ui/features/launchpad/model/summon-catalog.js';
+import { forgetWorkspaceAvatars } from '@topos/ui/agent.js';
 import type { AgentProfile } from '../agent-profile.js';
 import type { CollaborationService, TeamDraft } from './model.js';
 

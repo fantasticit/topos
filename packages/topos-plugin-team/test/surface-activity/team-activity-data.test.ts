@@ -12,7 +12,7 @@ import { memberRefOf } from '@/member-ref.js';
 import { describe, expect, it } from 'vitest';
 
 import { teamActivityViewOf, teamChainOf } from '@/surface-activity/team-activity-data.js';
-import type { SummonCard } from '@topos/ui/features/launchpad/model/summon-catalog.js';
+import type { SummonCard } from '@topos/ui/surface.js';
 import type { WorkItemView } from '@topos/plugin-work/wire';
 
 function card(overrides: Partial<SummonCard> = {}): SummonCard {
