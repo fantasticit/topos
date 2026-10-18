@@ -268,5 +268,20 @@ ruleTester.run(
   },
 );
 
+// 提示词文风门禁的纯函数：md 由各包 vitest 扫，这里只钉住判据本身。
+{
+  const assert = require('node:assert/strict');
+  const copy = require('./prompt-copy-patterns.cjs');
+  assert.deepEqual(
+    copy.scanColloquial('先摊开，再拍板；再摊开。').map((hit) => hit.word),
+    ['摊开', '拍板', '摊开'],
+  );
+  assert.equal(copy.sectionBodyOf('---\nid: x\norder: 1\n---\n\n## 标题\n'), '## 标题');
+  assert.equal(copy.boldCountOf('**甲** 与 **乙**，`**` 不算'), 2);
+  // 再短的节也允许 1 处；1000 字符按 BOLD_PER_KILO_CHARS 折算，向上取整。
+  assert.equal(copy.boldBudgetOf('短'), 1);
+  assert.equal(copy.boldBudgetOf('字'.repeat(1001)), copy.BOLD_PER_KILO_CHARS + 1);
+}
+
 // 跑到这里说明全部用例通过（失败会在上面抛出）。
 process.stdout.write('eslint-plugin-topos: all rule tests passed\n');
