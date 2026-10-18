@@ -30,7 +30,11 @@
 适用于全部提示词节（core、host 人格节、全部插件的 `prompts/*.md`）、称呼段、运行时清单的前言与结语：
 
 - 小标题用名词（「结束条件」而不是「摊开不是交差，没做完不要把话头交回去」）；
-- 规则写成陈述句；正向陈述优先于否定；
+- 规则写成陈述句；正向陈述优先于否定。**陈述式只用于劝阻类句子**：原文是「不得」的硬约束保留「不得」
+  （`40-safety` 的越界一条、`68-team` 团长不得只指派给自己、不得不建成员工作项就自己完成）；
+- 只写事实，不把事实改写成指令：运行时清单的「未安装」写成「在本机不存在，换名称或安装方式也不会
+  出现」，不写成「不尝试替代命令名」（后者会误伤 `python3 -m pip` 这类正当用法）；
+- 避开与插件概念撞词：子代理节写「专长」而不是「专门技能」；
 - 加粗只留给格式必须精确的地方（产物节的「`name` 必须带扩展名」「只给 `name`、不给 `contents`」，
   称呼段里的名字本身）；
 - 理由只写一句、只写一处；
@@ -53,7 +57,11 @@
 ### 三、流程 0 份不装
 
 流程插件新增自有动态标志 `workflowCatalog`：经提示词贡献的 `flagNames` 声明，由运行贡献按本轮登记
-数赋值（`count > 0`）。`60-workflow.md` 的 `when` 改认这一枚。走的是既有机制——
+数赋值（`count > 0`）。`60-workflow.md`（「先调 `workflow_list`」）的 `when` 改认这一枚。
+
+写流程模板的方括号标记规则拆成独立一节 `61-workflow-authoring.md`，仍挂插件在场标志
+`plugin.topos_plugin_workflow`：模型只能从这里得知这条规则，而它写第一份模板时工作区里恰好一份都没有。
+0 份时只装写模板那一节。走的是既有机制——
 `plugin-runtime/src/agent-contributions.ts` 只放行 owner 自己声明过的标志，`@topos/plugin-context`
 的 `compaction` 是同一形态的先例。
 
@@ -64,12 +72,19 @@
 - **口语词表出处**：审计原表二十个词逐条搬入；补充本次改写一并清掉的同类说法（拿不准、盯着、收场、
   叫醒、跑起来、手艺、费劲、白跑、撞墙），以及 `rules/user-facing-copy.md` 术语表「不要写」一列的
   口语（跑活、搞定、挂了、崩了、拨一下）。
+- **「的活」带排除规则**：紧随其后是「动 / 跃 / 力 / 泼 / 性 / 页 / 化」时不算（「的活动」「的活跃」是
+  书面语）。
+- **加粗计数前先剥掉代码块与行内代码**：代码里的 `**` 不是 markdown 加粗；加粗里套行内代码照算一处。
 - **加粗上限**：单节每 1000 字符不超过 4 处（向上取整，再短的节也允许 1 处）；一组节合计每 1000
   字符不超过 1 处。改写后单节最高 3.4 处/千字符（产物节），全体合计 0.3 处/千字符。
 - **落点**：core `test/composition/prompt-copy-discipline.test.ts`（核心节 + 运行时清单读法）；
   host `test/prompt-copy-discipline.test.ts`（人格节 + 真写到盘上的称呼节）；验收包
   `test/prompt/prompt-copy-discipline.test.ts`（按 manifest 枚举全部带 `toposPlugin` 的包、扫其
-  `prompts/`，另并入核心与宿主算合计）。插件一侧放验收包而不是每包一份：那里已有「按 manifest 枚举
+  `prompts/`，另并入核心与宿主算合计；核心与宿主的目录取 `BUILTIN_PROMPTS_DIR` 与宿主导出的
+  `HOST_PROMPT_DIRS`，称呼节照宿主的 `writeUserPromptSection` 真写一份再扫——`@/` 在验收包指向宿主
+  `src`，与 `assembly-matrix.test.ts` 同一出处）；定时任务插件 `test/prompts.test.ts` 另把
+  `automation_create` / `automation_update` 的模型可见文字照同一张词表扫一遍（用法搬进工具说明之后，
+  节那一侧的门禁管不到它们）。插件一侧放验收包而不是每包一份：那里已有「按 manifest 枚举
   插件、读其声明资产」的形态（`platform-plugin-neutral.test.ts`、`assembly-matrix.test.ts`），新插件
   进仓即被覆盖。
 

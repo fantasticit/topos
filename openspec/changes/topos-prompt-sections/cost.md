@@ -15,39 +15,41 @@
 
 ## 各节
 
-| order | id             | 所在包                | when                                 | 改写前 | 改写后 | 加粗   |
-| ----: | -------------- | --------------------- | ------------------------------------ | -----: | -----: | ------ |
-|     0 | identity       | core                  | —                                    |    195 |    178 | 1 → 0  |
-|     5 | persona        | host                  | —                                    |    203 |    190 | 1 → 0  |
-|    10 | loop           | core                  | —                                    |    362 |    319 | 4 → 0  |
-|    20 | tools          | core                  | —                                    |    261 |    220 | 6 → 0  |
-|    22 | errors         | core                  | —                                    |    193 |    187 | 3 → 0  |
-|    29 | workspace      | core                  | —                                    |    147 |    142 | 1 → 0  |
-|    40 | safety         | core                  | —                                    |    307 |    265 | 6 → 0  |
-|    41 | mode           | core                  | `readOnly`                           |    147 |    140 | 0 → 0  |
-|    50 | work           | plugin-work           | `plugin.topos_plugin_work`           |    414 |    389 | 0 → 0  |
-|    51 | work-approval  | plugin-work           | `plugin.topos_plugin_work`           |    162 |    165 | 0 → 0  |
-|    52 | memory         | plugin-memory         | `memory`                             |    389 |    390 | 0 → 0  |
-|    54 | wiki           | plugin-wiki           | `plugin.topos_plugin_wiki`           |   1103 |   1030 | 4 → 0  |
-|    56 | skills         | plugin-skill          | `plugin.topos_plugin_skill`          |    373 |    363 | 1 → 0  |
-|    58 | automation     | plugin-automation     | `plugin.topos_plugin_automation`     |   1178 |    119 | 0 → 0  |
-|    60 | workflow       | plugin-workflow       | `workflowCatalog`                    |    230 |    231 | 0 → 0  |
-|    62 | artifacts      | plugin-artifact       | `artifacts`                          |    597 |    596 | 8 → 2  |
-|    64 | team-admin     | plugin-team           | `teamAdmin`                          |    669 |    644 | 8 → 0  |
-|    66 | subagent       | plugin-subagent       | `plugin.topos_plugin_subagent`       |    640 |    660 | 2 → 0  |
-|    67 | subagent-ask   | plugin-subagent       | `subagentAsk`                        |    151 |    163 | 0 → 0  |
-|    68 | team-subagent  | plugin-team           | `teamSubagent`                       |    135 |    142 | 0 → 0  |
-|    68 | team           | plugin-team           | `teamLeader`                         |   1470 |   1496 | 3 → 0  |
-|    69 | team-member    | plugin-team           | `teamMember`                         |    217 |    216 | 1 → 0  |
-|    70 | context        | plugin-context        | `compaction`                         |     70 |     73 | 0 → 0  |
-|    75 | external-agent | plugin-external-agent | `plugin.topos_plugin_external_agent` |    324 |    324 | 0 → 0  |
-|    90 | language       | core                  | —                                    |    233 |    229 | 2 → 0  |
-|       | 合计           |                       |                                      |  10170 |   8871 | 51 → 2 |
+| order | id                 | 所在包                | when                                 | 改写前 | 改写后 | 加粗   |
+| ----: | ------------------ | --------------------- | ------------------------------------ | -----: | -----: | ------ |
+|     0 | identity           | core                  | —                                    |    195 |    178 | 1 → 0  |
+|     5 | persona            | host                  | —                                    |    203 |    190 | 1 → 0  |
+|    10 | loop               | core                  | —                                    |    362 |    319 | 4 → 0  |
+|    20 | tools              | core                  | —                                    |    261 |    220 | 6 → 0  |
+|    22 | errors             | core                  | —                                    |    193 |    187 | 3 → 0  |
+|    29 | workspace          | core                  | —                                    |    147 |    142 | 1 → 0  |
+|    40 | safety             | core                  | —                                    |    307 |    266 | 6 → 0  |
+|    41 | mode               | core                  | `readOnly`                           |    147 |    140 | 0 → 0  |
+|    50 | work               | plugin-work           | `plugin.topos_plugin_work`           |    414 |    412 | 0 → 0  |
+|    51 | work-approval      | plugin-work           | `plugin.topos_plugin_work`           |    162 |    165 | 0 → 0  |
+|    52 | memory             | plugin-memory         | `memory`                             |    389 |    390 | 0 → 0  |
+|    54 | wiki               | plugin-wiki           | `plugin.topos_plugin_wiki`           |   1103 |   1030 | 4 → 0  |
+|    56 | skills             | plugin-skill          | `plugin.topos_plugin_skill`          |    373 |    363 | 1 → 0  |
+|    58 | automation         | plugin-automation     | `plugin.topos_plugin_automation`     |   1178 |    119 | 0 → 0  |
+|    60 | workflow           | plugin-workflow       | `workflowCatalog`                    |    230 |    154 | 0 → 0  |
+|    61 | workflow-authoring | plugin-workflow       | `plugin.topos_plugin_workflow`       |      — |     84 | — → 0  |
+|    62 | artifacts          | plugin-artifact       | `artifacts`                          |    597 |    596 | 8 → 2  |
+|    64 | team-admin         | plugin-team           | `teamAdmin`                          |    669 |    644 | 8 → 0  |
+|    66 | subagent           | plugin-subagent       | `plugin.topos_plugin_subagent`       |    640 |    658 | 2 → 0  |
+|    67 | subagent-ask       | plugin-subagent       | `subagentAsk`                        |    151 |    163 | 0 → 0  |
+|    68 | team-subagent      | plugin-team           | `teamSubagent`                       |    135 |    142 | 0 → 0  |
+|    68 | team               | plugin-team           | `teamLeader`                         |   1470 |   1498 | 3 → 0  |
+|    69 | team-member        | plugin-team           | `teamMember`                         |    217 |    216 | 1 → 0  |
+|    70 | context            | plugin-context        | `compaction`                         |     70 |     73 | 0 → 0  |
+|    75 | external-agent     | plugin-external-agent | `plugin.topos_plugin_external_agent` |    324 |    324 | 0 → 0  |
+|    90 | language           | core                  | —                                    |    233 |    229 | 2 → 0  |
+|       | 合计               |                       |                                      |  10170 |   8902 | 51 → 2 |
 
 - 恒启用的核心与宿主节（identity、persona、loop、tools、errors、workspace、safety、language）：
-  改写前 1,901 字符，改写后 1,730 字符。
-- `60-workflow` 的 `when` 从插件在场的合成标志改为 `workflowCatalog`：一份流程都没登记时整节
-  不装（改写前 0 份时照装 230 字符）。
+  改写前 1,901 字符，改写后 1,731 字符。
+- `60-workflow` 拆成两节：「先调 `workflow_list`」那一节（154）改挂 `workflowCatalog`，一份流程都没
+  登记时不装；写模板的方括号标记规则拆进 `61-workflow-authoring`（84），仍挂插件在场标志——写第一份
+  模板时恰好是 0 份。0 份时每轮从 230 降到 84。
 - `58-automation` 压到一段，用法以 `automation_create` 的说明为唯一出处；节省下的 1,059 字符里有
   一部分搬进了工具说明，见下。
 
@@ -56,7 +58,7 @@
 | 位置                                                                | 改写前 | 改写后 |
 | ------------------------------------------------------------------- | -----: | -----: |
 | 称呼节正文（`topos-host/src/user-prompt.ts`，不含名字本身的长度差） |    101 |     95 |
-| 运行时清单的前言与结语（`agent-env.ts`）                            |    106 |     91 |
+| 运行时清单的前言与结语（`agent-env.ts`）                            |    106 |     99 |
 | 清单缺席时的那一句（`RUNTIME_INVENTORY_UNKNOWN`）                   |     78 |     69 |
 | 定时任务四件工具的描述与 schema（`JSON.stringify(inputSchema)` 计） |  6,897 |  7,573 |
 
