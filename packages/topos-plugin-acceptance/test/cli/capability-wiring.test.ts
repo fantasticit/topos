@@ -254,8 +254,9 @@ describe('缺省装配：五块能力都在模型手上', () => {
     // 技能去了 `@topos/plugin-skill`（`28-skills.md` → `56-skills.md`）。
     expect(sections).toContain('56-skills.md');
     expect(sections).toContain('66-subagent.md');
-    // 一份流程都没登记：流程节不装，否则模型每个多步任务都先白调一次 workflow_list。
+    // 一份流程都没登记：「先查流程」那一节不装，写模板的规则那一节仍在。
     expect(sections).not.toContain('60-workflow.md');
+    expect(sections).toContain('61-workflow-authoring.md');
   });
 
   it('登记了流程时流程节装上', async () => {
@@ -347,7 +348,9 @@ describe('每块都关得掉', () => {
 
     expect(toolNames(model)).not.toContain('workflow_load');
     expect(toolNames(model)).toContain('work_create');
-    expect(await sectionsOf(env)).not.toContain('60-workflow.md');
+    const sections = await sectionsOf(env);
+    expect(sections).not.toContain('60-workflow.md');
+    expect(sections).not.toContain('61-workflow-authoring.md');
   });
 });
 

@@ -53,8 +53,8 @@ export const WORKFLOW_COMMAND_ID = 'workflow';
 export const WORKFLOW_PROMPT_ID = 'workflow';
 
 /**
- * 本插件的**目录合成标志名**（插件在场即真）。流程节不再认它，改认下面的
- * {@link WORKFLOW_CATALOG_PROMPT_FLAG}；这一枚仍由 catalog 投影给出，保留导出供对照。
+ * 本插件的**目录合成标志名**（插件在场即真）。写模板那一节（`61-workflow-authoring.md`）认它；
+ * 「先调 workflow_list」那一节改认下面的 {@link WORKFLOW_CATALOG_PROMPT_FLAG}。
  *
  * 通用 catalog 投影会把它放进 `promptContext.flags`：`assemblePrompt` 对 `when` 里引用了
  * 未声明标志的节是**抛错**（`UNKNOWN_FLAG`），不是当作 false。那条是对的——
@@ -68,9 +68,10 @@ export const WORKFLOW_CONFIG_KEY = 'topos.workflow';
  * 流程节自己的**动态标志**：本轮登记了至少一份流程时为真。
  *
  * 那一节教模型拆树前先调 `workflow_list`；一份流程都没登记时这一步必然空手而归，
- * 每个多步任务都白跑一步。所以节的 `when` 只认这一枚，而不是插件在场的合成标志——
- * 插件在场但 0 份时节不装。声明走提示词贡献的 `flagNames`，取值由本包运行贡献按
- * 本轮登记数给出（`agent-contributions.ts` 只放行 owner 自己声明过的标志）。
+ * 每个多步任务都白跑一步。所以那一节的 `when` 只认这一枚，而不是插件在场的合成标志——
+ * 插件在场但 0 份时节不装。写模板的规则拆在另一节、仍挂合成标志：写第一份模板时恰好是 0 份。
+ * 声明走提示词贡献的 `flagNames`，取值由本包运行贡献按本轮登记数给出
+ * （`agent-contributions.ts` 只放行 owner 自己声明过的标志）。
  */
 export const WORKFLOW_CATALOG_PROMPT_FLAG = 'workflowCatalog';
 
