@@ -15,6 +15,7 @@ import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_ALIAS } from '@/../vitest.alias.js';
+import { browserTestCacheDir } from '@/../vitest.browser-cache.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -26,6 +27,7 @@ beforeAll(async () => {
   server = await createServer({
     root,
     configFile: false,
+    cacheDir: browserTestCacheDir(import.meta.url),
     plugins: [react()],
     resolve: { alias: { ...TEST_ALIAS } },
     server: { host: '127.0.0.1', port: 0 },

@@ -189,6 +189,17 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
     'packages/topos-app/vitest.browser.config.ts',
     ['test/integration/capability-scroll.browser.test.ts'],
   ],
+  /*
+   * 浏览器用例的缓存目录派生：机检守「每处 createServer 都接上、两两不同」，
+   * 内容轴那一份是当初在门禁里撞上运行中整页重载的现场。
+   */
+  [
+    'packages/topos-app/vitest.browser-cache.ts',
+    [
+      'test/package/browser-cache-dir.test.ts',
+      'test/integration/conversation-content-alignment.browser.test.ts',
+    ],
+  ],
   [
     'packages/topos-app/test/capability-scroll.fixture.tsx',
     ['test/integration/capability-scroll.browser.test.ts'],

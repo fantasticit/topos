@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 import { expect, it } from 'vitest';
 
 import { TEST_ALIAS } from '@/../vitest.alias.js';
+import { browserTestCacheDir } from '@/../vitest.browser-cache.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -13,6 +14,7 @@ it('仅主对话显示滚动条，其他区域隐藏滑块但两个方向仍可�
   const server = await createServer({
     root,
     configFile: false,
+    cacheDir: browserTestCacheDir(import.meta.url),
     plugins: [react()],
     resolve: { alias: { ...TEST_ALIAS } },
     server: { host: '127.0.0.1', port: 0 },
