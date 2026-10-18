@@ -43,6 +43,7 @@ import { PLUGIN_INTERNAL_TERMS_VAR, assertPluginVarsDoNotShadowPlatform } from '
 
 import {
   declaredInternalsOfSnapshot,
+  deferredToolGroupsOfSnapshot,
   capturePluginContributionGenerationSnapshot,
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
@@ -447,6 +448,11 @@ async function pluginWiringOf(
   // 名称索引、正文来源与提示词变量由各插件从上面的通用事实原子物化。
   return {
     runtimeStoragePurposes: declared.storagePurposes,
+    // 已启用插件在 manifest 里声明的延迟加载组；与提示词目录、内部词用同一份启用集合。
+    deferredToolGroups: deferredToolGroupsOfSnapshot(
+      facts.pluginGeneration,
+      facts.enabledPluginIds,
+    ),
     /*
      * **被召唤那一位的正文**（`topos-expert-market` 第 8 步）。它由 core 的
      * `overridesOf` → `personaOverrideOf` → `applySectionOverrides` 把 `persona`

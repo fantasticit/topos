@@ -51,6 +51,15 @@
  *    团队那一份由团队插件挂的派生运行投影器（`derived-run.ts`）摘掉：四枚角色标志全假，
  *    黑板与管理面工具都不在表上——父为团长时那一格就是被修的那个洞。
  *
+ * ## 延迟加载（`openspec/changes/topos-deferred-capabilities`）
+ *
+ * 延迟与否只由「运行有没有专家白名单」决定（D3），而白名单已经编码在角色模型里：成员带白名单，
+ * 不延迟；单人、团长与子代理按无白名单的运行建模，延迟。延迟的那一格里，在场插件声明的组只要还有
+ * 一件工具在这一格的工具表上就激活：它的节剔出系统提示词、核心索引节出现、表上多一件加载工具。
+ * 剔出去的节随加载结果送达——它们的正文按「全部组都已加载」那一刻检查：正文接在系统提示词后面，
+ * 工具表就是这一格原本的那张（组内工具展开后都在）。因此这里不另开一轴，`PROMPT_FLAG_NAMES`
+ * 多出的 `deferredCapabilities` 由角色推出，与 `readOnly` 那一轴各管各的。
+ *
  * ## 变量提供方
  *
  * 按「谁在场 / 哪个标志为真时提供哪些变量」建模：团章四个随团队在场（`teamPromptVars`），
@@ -69,8 +78,10 @@ import { fileURLToPath } from 'node:url';
 import {
   BUILTIN_PROMPTS_DIR,
   PROMPT_FLAG_NAMES,
+  LOAD_CAPABILITY_TOOL_NAME,
   PromptError,
   assemblePrompt,
+  renderSections,
   assertOrderAllowed,
   parsePromptSection,
   pluginPromptFlag,
@@ -163,6 +174,13 @@ interface PromptFile {
 interface BundledPlugin {
   readonly id: string;
   readonly tools: readonly string[];
+  /** manifest 声明的延迟加载组：组名、摘要、组内工具、节 id。 */
+  readonly deferred: readonly {
+    readonly id: string;
+    readonly summary: string;
+    readonly tools: readonly string[];
+    readonly prompts: readonly string[];
+  }[];
   readonly requires: readonly string[];
   readonly sections: readonly PromptSection[];
   /** 节的 `when` 引用的、由本插件自己声明的动态标志（不含 `plugin.*`、核心闭集与团队角色标志）。 */
@@ -209,6 +227,7 @@ function manifestOf(dir: string): {
   readonly tools: readonly string[];
   readonly requires: readonly string[];
   readonly declaresPrompts: boolean;
+  readonly deferred: BundledPlugin['deferred'];
 } {
   const raw = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as {
     readonly toposPlugin: {
@@ -216,6 +235,7 @@ function manifestOf(dir: string): {
       readonly declares: {
         readonly tools: readonly { readonly id: string }[];
         readonly prompts: readonly unknown[];
+        readonly deferred?: BundledPlugin['deferred'];
       };
     };
   };
@@ -223,6 +243,7 @@ function manifestOf(dir: string): {
     tools: raw.toposPlugin.declares.tools.map((tool) => tool.id),
     requires: raw.toposPlugin.capability.requires,
     declaresPrompts: raw.toposPlugin.declares.prompts.length > 0,
+    deferred: raw.toposPlugin.declares.deferred ?? [],
   };
 }
 
@@ -255,6 +276,7 @@ function bundledPluginOf(id: string): BundledPlugin {
   return {
     id,
     tools: manifest.tools,
+    deferred: manifest.deferred,
     requires: manifest.requires,
     sections,
     dynamicFlags,
@@ -460,6 +482,35 @@ class MatrixBuilder {
     return table;
   }
 
+  /** 这一格激活的延迟组（见文件头「延迟加载」）：剔出的节与索引变量。 */
+  private deferralOf(
+    cell: Cell,
+    table: ReadonlySet<string>,
+  ): {
+    readonly groups: readonly string[];
+    readonly sections: ReadonlySet<PromptSection>;
+    readonly index: string;
+  } {
+    if (cell.role === 'member') {
+      return { groups: [], sections: new Set(), index: '' };
+    }
+    const active = [...cell.present].flatMap((id) => {
+      const plugin = this.pluginById.get(id);
+      return (plugin?.deferred ?? [])
+        .filter((group) => group.tools.some((tool) => table.has(tool)))
+        .map((group) => ({ plugin, group }));
+    });
+    return {
+      groups: active.map(({ group }) => group.id),
+      sections: new Set(
+        active.flatMap(({ plugin, group }) =>
+          (plugin?.sections ?? []).filter((section) => group.prompts.includes(section.id)),
+        ),
+      ),
+      index: active.map(({ group }) => `- ${group.id}：${group.summary}`).join('\n'),
+    };
+  }
+
   build(): Violations {
     const out: Violations = {
       tools: new Map(),
@@ -471,9 +522,17 @@ class MatrixBuilder {
       out.cellCount += 1;
       const label = describeCell(cell);
       let text: string;
+      const table = this.toolTableOf(cell);
+      const deferral = this.deferralOf(cell, table);
       try {
-        const flags = this.flagsOf(cell);
-        text = assemblePrompt(this.allSections, { flags, vars: this.varsOf(cell, flags) }).text;
+        const flags = { ...this.flagsOf(cell), deferredCapabilities: deferral.groups.length > 0 };
+        const vars = { ...this.varsOf(cell, flags), deferredCapabilityIndex: deferral.index };
+        const context = { flags, vars };
+        const kept = this.allSections.filter((section) => !deferral.sections.has(section));
+        text = [
+          assemblePrompt(kept, context).text,
+          renderSections([...deferral.sections], context),
+        ].join('\n\n');
       } catch (error) {
         // 装不出来（MISSING_VAR / UNKNOWN_FLAG）也是一格的结论：记下来接着跑，不让一格炸掉整张矩阵。
         const code = error instanceof PromptError ? error.code : String(error);
@@ -482,7 +541,12 @@ class MatrixBuilder {
         }
         continue;
       }
-      checkTools(text, this.toolTableOf(cell), cell, out.tools);
+      checkTools(
+        text,
+        deferral.groups.length > 0 ? new Set([...table, LOAD_CAPABILITY_TOOL_NAME]) : table,
+        cell,
+        out.tools,
+      );
       checkSectionReferences(text, label, out.sections);
       if (text.includes('{{') && !out.vars.has('{{')) {
         out.vars.set('{{', label);
@@ -560,8 +624,9 @@ describe.each(PROFILES)('装配矩阵（$name 发行目录）', (profile) => {
   it('矩阵覆盖了发行目录里全部带提示词节的插件，且角色轴真的展开了', () => {
     const ids = matrix.promptPlugins.map((plugin) => plugin.id);
     expect(ids).toEqual(expect.arrayContaining([TEAM_PLUGIN_ID, SUBAGENT_PLUGIN_ID]));
-    // 核心闭集只有 readOnly 一个标志；多出来的那一天，这张矩阵就得多一轴。
-    expect([...PROMPT_FLAG_NAMES]).toEqual(['readOnly']);
+    // 核心闭集：readOnly 一轴；deferredCapabilities 由角色推出（见文件头「延迟加载」）。
+    // 再多出来的那一天，这张矩阵就得多一轴。
+    expect([...PROMPT_FLAG_NAMES]).toEqual(['readOnly', 'deferredCapabilities']);
     expect(matrix.violations.cellCount).toBeGreaterThan(2 ** ids.length);
   });
 

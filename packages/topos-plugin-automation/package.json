@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos 定时任务插件：触发形态判定、任务文档、调度循环与模型可用的四件工具",
   "toposPlugin": {
-    "protocol": "1.8",
+    "protocol": "1.10",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -30,6 +30,21 @@
       "internalTerms": [
         "automation",
         "定时任务块"
+      ],
+      "deferred": [
+        {
+          "id": "automation",
+          "summary": "创建、查看、修改与删除按时间表无人值守执行的定时任务。",
+          "tools": [
+            "automation_create",
+            "automation_list",
+            "automation_update",
+            "automation_delete"
+          ],
+          "prompts": [
+            "automation"
+          ]
+        }
       ],
       "tools": [
         {

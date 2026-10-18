@@ -209,8 +209,36 @@ describe('桌面宿主的缺省装配', () => {
    * 只有黑板两件套，而黑板要有团队才装。
    */
   it('没有团队的会话里也有 team_start / team_create——第一个团队要从这里召集', async () => {
-    const names = await toolsSeenByModel();
+    /*
+     * 管理面是延迟加载的一组（`openspec/changes/topos-deferred-capabilities`）：第一步的表上
+     * 只有加载工具，加载之后的下一步才有这两件。判据仍是「单人会话够得着它们」。
+     */
+    const requests: TransportRequest[] = [];
+    await driveOnce({
+      id: 'load-admin',
+      async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+        requests.push(request);
+        yield { type: 'message_start', messageId: `m${String(requests.length)}` };
+        if (requests.length === 1) {
+          yield { type: 'tool_call_start', callId: 'load', name: 'load_capability' };
+          yield {
+            type: 'tool_call_input_delta',
+            callId: 'load',
+            partialJson: JSON.stringify({ names: ['team-admin'] }),
+          };
+          yield { type: 'tool_call_end', callId: 'load' };
+          yield { type: 'stop', reason: 'tool_use' };
+        } else {
+          yield { type: 'text_delta', text: '好' };
+          yield { type: 'stop', reason: 'end_turn' };
+        }
+        yield { type: 'usage', usage: USAGE };
+      },
+    });
+    const first = (requests[0]?.tools ?? []).map((tool) => tool.name);
+    const names = (requests[1]?.tools ?? []).map((tool) => tool.name);
 
+    expect(first).toContain('load_capability');
     expect(names).toContain('team_start');
     expect(names).toContain('team_create');
   });

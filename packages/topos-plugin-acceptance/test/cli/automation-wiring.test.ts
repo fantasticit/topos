@@ -92,14 +92,25 @@ function toolNames(model: FakeModel, index = 0): readonly string[] {
   return (model.requests[index]?.tools ?? []).map((one) => one.name);
 }
 
+/**
+ * 定时任务这一组是延迟加载的（`openspec/changes/topos-deferred-capabilities`）：第一步先加载，
+ * 四件工具从第二步起在表上，那一节正文随加载结果送达（第二个请求里的工具结果）。
+ */
+const LOAD = callsToolTurn('load', 'load_capability', { names: ['automation'] });
+
+function delivered(model: FakeModel, index = 1): string {
+  return JSON.stringify(model.requests[index]?.messages.filter((one) => one.role === 'tool') ?? []);
+}
+
 describe('定时任务在命令行宿主上真的装上了', () => {
   it('模型请求的工具表里四件都在，一件不少', async () => {
     const temp = home();
-    const model = fakeModel([saysTurn('好')]);
+    const model = fakeModel([LOAD, saysTurn('好')]);
 
     await runOnce(temp, model, '每天九点给我一份汇总', 'sess-automation-tools');
 
-    const names = toolNames(model);
+    expect(toolNames(model, 0)).toContain('load_capability');
+    const names = toolNames(model, 1);
     expect(AUTOMATION_TOOL_NAMES.filter((one) => !names.includes(one))).toEqual([]);
   });
 
@@ -112,15 +123,17 @@ describe('定时任务在命令行宿主上真的装上了', () => {
    */
   it('那一节渲染进了系统提示词，且与工具表给出同一个答案', async () => {
     const temp = home();
-    const model = fakeModel([saysTurn('好')]);
+    const model = fakeModel([LOAD, saysTurn('好')]);
 
     await runOnce(temp, model, '看一眼定时任务', 'sess-automation-prompt');
 
-    expect(model.requests).toHaveLength(1);
+    expect(model.requests).toHaveLength(2);
     // 断的是工具名这个**标识**，不是那一节的措辞：措辞改了这条用例不该红。
-    const inPrompt = systemText(model).includes('automation_create');
-    const inTools = toolNames(model).includes('automation_create');
+    // 那一节不常驻系统提示词，随加载结果送达。
+    const inPrompt = delivered(model).includes('automation_create');
+    const inTools = toolNames(model, 1).includes('automation_create');
     expect({ inPrompt, inTools }).toEqual({ inPrompt: true, inTools: true });
+    expect(systemText(model).includes('automation_create')).toBe(false);
   });
 
   /**
@@ -131,13 +144,13 @@ describe('定时任务在命令行宿主上真的装上了', () => {
    */
   it('工具回执里带着后台服务此刻的真实状态，不是"本进程没装探针"那一档', async () => {
     const temp = home();
-    const model = fakeModel([callsToolTurn('c1', 'automation_list', {}), saysTurn('好')]);
+    const model = fakeModel([LOAD, callsToolTurn('c1', 'automation_list', {}), saysTurn('好')]);
 
     await runOnce(temp, model, '列一下定时任务', 'sess-automation-probe');
 
     const expected = automationSchedulerStatusOf(readDaemonHealth(daemonRecordPathsOf(temp.home)));
-    expect(model.requests.length).toBeGreaterThanOrEqual(2);
-    expect(JSON.stringify(model.requests[1]?.messages ?? [])).toContain(expected.detail);
+    expect(model.requests.length).toBeGreaterThanOrEqual(3);
+    expect(JSON.stringify(model.requests[2]?.messages ?? [])).toContain(expected.detail);
   });
 
   /**
@@ -149,6 +162,7 @@ describe('定时任务在命令行宿主上真的装上了', () => {
   it('模型建出来的那一条真的落在这个数据根的用户目录下', async () => {
     const temp = home();
     const model = fakeModel([
+      LOAD,
       callsToolTurn('c1', 'automation_create', {
         taskId: 'daily-digest',
         name: '每日汇总',
@@ -185,15 +199,15 @@ describe('定时任务在命令行宿主上真的装上了', () => {
    */
   it('中文用户名照常装得上——两侧都在', async () => {
     const temp = home();
-    const model = fakeModel([saysTurn('好')]);
+    const model = fakeModel([LOAD, saysTurn('好')]);
 
     const code = await runOnce(temp, model, '干点活', 'sess-automation-cjk-user', {
       TOPOS_USER: '小明',
     });
 
     expect(code).toBe(EXIT_CODES.OK);
-    const inPrompt = systemText(model).includes('automation_create');
-    const inTools = toolNames(model).includes('automation_create');
+    const inPrompt = delivered(model).includes('automation_create');
+    const inTools = toolNames(model, 1).includes('automation_create');
     expect({ inPrompt, inTools }).toEqual({ inPrompt: true, inTools: true });
   });
 
@@ -212,15 +226,15 @@ describe('定时任务在命令行宿主上真的装上了', () => {
    */
   it('用户标识当不了目录名时仍保留可解释失败的工具，不让整次运行崩掉', async () => {
     const temp = home();
-    const model = fakeModel([saysTurn('好')]);
+    const model = fakeModel([LOAD, saysTurn('好')]);
 
     const code = await runOnce(temp, model, '干点活', 'sess-automation-unsafe-user', {
       TOPOS_USER: '名字 带空格',
     });
 
     expect(code).toBe(EXIT_CODES.OK);
-    const inPrompt = systemText(model).includes('automation_create');
-    const inTools = toolNames(model).includes('automation_create');
+    const inPrompt = delivered(model).includes('automation_create');
+    const inTools = toolNames(model, 1).includes('automation_create');
     expect({ inPrompt, inTools }).toEqual({ inPrompt: true, inTools: true });
   });
 });

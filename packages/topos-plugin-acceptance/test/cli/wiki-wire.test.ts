@@ -15,7 +15,7 @@ import { parseArgs } from '@cli/commands/args.js';
 import { createInProcessConnector } from '@cli/commands/connect.js';
 import { dispatch } from '@cli/commands/dispatch.js';
 import { openReplSession } from '@cli/commands/repl-session.js';
-import { fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
+import { callsToolTurn, fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
 import type { TempHome } from '@cli-test/fixtures/agent-home.js';
 
 const FIXED_TS = 1_700_000_000_000;
@@ -69,7 +69,11 @@ function tempHome(): TempHome {
 describe('知识库插件经统一目录进入命令行组合根', () => {
   it('工具与提示词同时到达模型请求', async () => {
     const home = tempHome();
-    const model = fakeModel([saysTurn('好')]);
+    // 知识库这一组是延迟加载的：先加载，工具与那一节正文从下一步起才到模型面前。
+    const model = fakeModel([
+      callsToolTurn('load', 'load_capability', { names: ['wiki'] }),
+      saysTurn('好'),
+    ]);
     const env = home.env();
     await dispatch(parseArgs(['run', '整理知识库', '--session', 'wiki-cli-wire']), {
       io: { out: () => undefined, err: () => undefined },
@@ -83,7 +87,7 @@ describe('知识库插件经统一目录进入命令行组合根', () => {
       }),
     });
 
-    const request = model.requests[0];
+    const request = model.requests[1];
     expect((request?.tools ?? []).map((tool) => tool.name)).toEqual(
       expect.arrayContaining(['wiki_init', 'wiki_ingest', 'wiki_organize', 'wiki_status']),
     );

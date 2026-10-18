@@ -133,6 +133,42 @@ async function requestSeenByModel(
   return transport.requests[0];
 }
 
+/**
+ * 第一步加载给定的几组延迟能力（`openspec/changes/topos-deferred-capabilities`），交出加载之后的
+ * 那一份请求：组内工具已在表上，节正文在加载结果里（`messages` 中的工具结果）。
+ */
+async function requestAfterLoading(
+  names: readonly string[],
+  before?: (host: ToposHost) => Promise<void>,
+): Promise<TransportRequest | undefined> {
+  const requests: TransportRequest[] = [];
+  await runWithTransport(
+    {
+      id: 'loading',
+      async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+        requests.push(request);
+        yield { type: 'message_start', messageId: `m${String(requests.length)}` };
+        if (requests.length === 1) {
+          yield { type: 'tool_call_start', callId: 'load', name: 'load_capability' };
+          yield {
+            type: 'tool_call_input_delta',
+            callId: 'load',
+            partialJson: JSON.stringify({ names }),
+          };
+          yield { type: 'tool_call_end', callId: 'load' };
+          yield { type: 'stop', reason: 'tool_use' };
+        } else {
+          yield { type: 'text_delta', text: '好' };
+          yield { type: 'stop', reason: 'end_turn' };
+        }
+        yield { type: 'usage', usage: USAGE };
+      },
+    },
+    before,
+  );
+  return requests.at(-1);
+}
+
 /** 那一份请求里的工具名。 */
 async function toolsSeenByModel(
   before?: (host: ToposHost) => Promise<void>,
@@ -182,7 +218,8 @@ async function systemSeenByModel(before?: (host: ToposHost) => Promise<void>): P
 
 describe('盘上那份能力块偏好真的进装配', () => {
   it('External Agent owner 的工具与提示词只随真实 catalog 启停', async () => {
-    const active = await requestSeenByModel();
+    // 这一组是延迟加载的：工具与那一节正文都在加载之后才到模型面前。
+    const active = await requestAfterLoading(['external-agent']);
     const activeMessages = JSON.stringify(active?.messages ?? []);
     const promptToolNames = [
       'external_agent_list',
@@ -195,7 +232,7 @@ describe('盘上那份能力块偏好真的进装配', () => {
       expect(activeMessages).toContain(name);
     }
 
-    const disabled = await requestSeenByModel(async (host) => {
+    const disabled = await requestAfterLoading(['external-agent'], async (host) => {
       await writeDisabledCapabilities(host.process.docs, new Set(['external-agent']));
     });
     const disabledMessages = JSON.stringify(disabled?.messages ?? []);
@@ -383,8 +420,11 @@ describe('盘上那份能力块偏好真的进装配', () => {
  * 真的进了系统提示词"与"这一节讲的确实是那四件工具"两件事的证据。
  */
 describe('定时任务那一节跟着能力开关走', () => {
-  it('缺省开：模型收到的系统消息里有那四件工具的说明', async () => {
-    expect(await systemSeenByModel()).toContain('automation_create');
+  it('缺省开：那四件工具的说明在加载之后送达，不常驻系统消息', async () => {
+    // 这一组是延迟加载的：系统消息里只有一行索引，那一节正文随加载结果送达。
+    expect(await systemSeenByModel()).not.toContain('automation_create');
+    const loaded = await requestAfterLoading(['automation']);
+    expect(JSON.stringify(loaded?.messages ?? [])).toContain('automation_create');
   });
 
   it('在界面上停用之后，那一节一个字都不在，且别的块照旧', async () => {

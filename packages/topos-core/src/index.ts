@@ -344,6 +344,7 @@ export {
   parsePromptSection,
   promptHashOf,
   recordSystemPrompt,
+  renderSections,
   renderTemplate,
   sectionIdFromSource,
   systemPromptEventOf,

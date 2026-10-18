@@ -2,7 +2,7 @@
   "name": "@topos/plugin-app-theme",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.8",
+    "protocol": "1.10",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -112,7 +112,20 @@
       ],
       "providedSlots": [],
       "consumedSlots": [],
-      "internalTerms": []
+      "internalTerms": [],
+      "deferred": [
+        {
+          "id": "app-theme",
+          "summary": "查看、保存与应用客户端的外观主题，调整字体排版。",
+          "tools": [
+            "theme_list",
+            "theme_save",
+            "theme_apply",
+            "theme_typography"
+          ],
+          "prompts": []
+        }
+      ]
     }
   },
   "description": "Topos 桌面主题：主题清单的 schema 与盘上形态、四件工具（列 / 存 / 换 / 排版）",

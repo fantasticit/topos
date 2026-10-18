@@ -252,6 +252,8 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
   'run.tools': eventMap({
     runId: 'scalar',
     tools: { list: { name: 'scalar', description: 'text', inputSchema: 'payload' } },
+    // 协议次版本 2：延迟加载展开后的那条记下触发它的工具调用标识，标识不含正文。
+    expandedBy: 'scalar',
   }),
   'session.forked': eventMap({
     parentSessionId: 'scalar',

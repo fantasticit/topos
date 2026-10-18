@@ -44,7 +44,18 @@ input.on('line', line => {
     async *stream(request): AsyncIterable<ModelStreamChunk> {
       requests.push(request);
       yield { type: 'message_start', messageId: String(count) };
-      if (count++ === 0) {
+      const step = count++;
+      if (step === 0) {
+        // 外部 Agent 这一组是延迟加载的：先加载，委派工具从下一步起才在表上。
+        yield { type: 'tool_call_start', callId: 'load-external', name: 'load_capability' };
+        yield {
+          type: 'tool_call_input_delta',
+          callId: 'load-external',
+          partialJson: JSON.stringify({ names: ['external-agent'] }),
+        };
+        yield { type: 'tool_call_end', callId: 'load-external' };
+        yield { type: 'stop', reason: 'tool_use' };
+      } else if (step === 1) {
         yield {
           type: 'tool_call_start',
           callId: 'dispatch-external',

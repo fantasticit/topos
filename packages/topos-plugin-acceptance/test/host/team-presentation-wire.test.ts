@@ -36,6 +36,16 @@ function teamStartTransport(): ModelTransport {
       turn += 1;
       yield { type: 'message_start', messageId: `m${String(current)}` };
       if (current === 0) {
+        // 管理面是延迟加载的一组：先加载，`team_start` 从下一步起才在表上。
+        yield { type: 'tool_call_start', callId: 'load', name: 'load_capability' };
+        yield {
+          type: 'tool_call_input_delta',
+          callId: 'load',
+          partialJson: JSON.stringify({ names: ['team-admin'] }),
+        };
+        yield { type: 'tool_call_end', callId: 'load' };
+        yield { type: 'stop', reason: 'tool_use' };
+      } else if (current === 1) {
         yield { type: 'tool_call_start', callId: CALL_ID, name: TOOL_NAME };
         yield {
           type: 'tool_call_input_delta',

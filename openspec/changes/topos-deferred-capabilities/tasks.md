@@ -2,32 +2,48 @@
 
 ## 1. 契约与汇总
 
-- [ ] 1.1 `@topos/plugin-contract`：`declares.deferred` 解析（组名语法、插件内唯一、`tools` 非空去重且 ⊆
+- [x] 1.1 `@topos/plugin-contract`：`declares.deferred` 解析（组名语法、插件内唯一、`tools` 非空去重且 ⊆
       `declares.tools`、一件工具至多一组、未知键拒收）+ 协议门槛 1.10
-- [ ] 1.2 `@topos/plugin-runtime`：`deferredToolGroupsOfSnapshot`（按启用集合、插件 id 码点序、跨插件组名冲突即拒）
+      （`test/deferred-declaration.test.ts` 7 条）
+- [x] 1.2 `@topos/plugin-runtime`：`deferredToolGroupsOfSnapshot`（按启用集合、插件 id 码点序、跨插件组名冲突即拒）
+      （`test/deferred-tool-groups.test.ts` 3 条）
 
 ## 2. core 原语
 
-- [ ] 2.1 `PromptSection.owner`：目录加载与代码注册的插件节盖上所有者
-- [ ] 2.2 `planDeferral`：激活判据（最终工具表）、白名单运行不延迟、组名冲突
-- [ ] 2.3 核心索引节 + 闭集标志 / 变量；延迟节剔出系统提示词、同上下文渲染；节 id 不存在即报错（D7）
-- [ ] 2.4 `load_capability` 工具
-- [ ] 2.5 循环：广告子集、未展开拒绝、展开后全量 `run.tools`（`expandedBy`）+ `cache.rebase()`
-- [ ] 2.6 会话级展开状态推导（D2），含压缩后回到未展开
-- [ ] 2.7 `toolTableAt` 重建纯函数；协议次版本 2；导出脱敏登记 `expandedBy`
+- [x] 2.1 `PromptSection.owner`：目录加载与代码注册的插件节盖上所有者（`test/prompt/watch.test.ts` +1）
+- [x] 2.2 `activeDeferredGroups`：激活判据（最终工具表 + 所有者）、白名单运行不延迟、组名冲突
+      （`test/composition/deferred-groups.test.ts`）
+- [x] 2.3 核心索引节 `45-deferred-capabilities.md` + 闭集标志 `deferredCapabilities` / 变量
+      `deferredCapabilityIndex`；延迟节剔出系统提示词、同上下文渲染；节 id 不存在即
+      `DEFERRED_SECTION_NOT_FOUND`（D7），`when` 为假照常运行
+- [x] 2.4 `load_capability` 工具（入参 enum、`effect: read`、卡片只有标题、已加载 / 未知组名）
+- [x] 2.5 循环：广告子集、未展开拒绝（`invalid-input`，不计预算）、展开后全量 `run.tools`（`expandedBy`）+
+      `cache.rebase()`（`test/composition/deferred-expansion.test.ts` 7 条，真缓存守卫）
+- [x] 2.6 会话级展开状态推导（D2）：纯函数重放 + 三次运行端到端，含压缩后回到未展开
+      （`test/composition/deferred-session.test.ts` 3 条）
+- [x] 2.7 `toolTableAt` 重建纯函数（`test/observability/tool-table.test.ts`：逐步比对传输层实收）；
+      协议次版本 2（`test/protocol/increments.test.ts`）；导出脱敏登记 `expandedBy`
+      （`topos-cli/test/report/redact.test.ts` +1）
 
 ## 3. Wire
 
-- [ ] 3.1 桌面组合根 `pluginWiringOf` 接 `deferredToolGroups`
-- [ ] 3.2 命令行组合根 `pluginWiringOf` 接 `deferredToolGroups`
-- [ ] 3.3 五个插件声明 `deferred`、协议升 1.10
-- [ ] 3.4 验收：真插件 manifest 声明合法、节 id 存在；桌面端到端首条 `run.tools` 不含延迟工具
+- [x] 3.1 桌面组合根 `pluginWiringOf` 接 `deferredToolGroups`（`topos-host/test/deferred-capability-wiring.test.ts`）
+- [x] 3.2 命令行组合根 `pluginWiringOf` 接 `deferredToolGroups`（`topos-cli/test/commands/deferred-capability-wiring.test.ts`）
+- [x] 3.3 五个插件声明 `deferred`、协议升 1.10（外部 Agent 的清单版本断言随之改为 1.10）
+- [x] 3.4 验收：`test/package/deferred-capabilities-contract.test.ts`（五个插件声明了组、节 id 存在、团队只延迟管理面）；
+      `test/host/deferred-capabilities-wire.test.ts`（真插件：首步无组内工具、索引在、延迟节不在；加载后完整定义；
+      选了团队后无管理面索引行）
+- [x] 3.5 既有验收用例随行为变化改写：凡第一步直接调延迟组工具或断言「首个请求里有组内工具 / 系统提示词里有那一节」的，
+      改为先加载、再断言加载之后的那一步（详见「实现与诊断的差异」第 9 条）
 
-## 4. 变异检验
+## 4. 变异检验（逐字节还原，`shasum` 前后一致）
 
-- [ ] 4.1 去掉 `rebase()`
-- [ ] 4.2 去掉「只派发已广告工具」
-- [ ] 4.3 去掉「只看最终工具表」
+- [x] 4.1 去掉 `rebase()` → `deferred-expansion` 红 5 条
+- [x] 4.2 派发交全集而非已广告子集 → `deferred-expansion` 红 1 条（未展开即调用）
+- [x] 4.3 激活不看最终工具表（零工具组也激活）→ `deferred-groups` 红 2 条
+- [x] 4.4 D7 校验置空 → `deferred-groups` 红 1 条
+- [x] 4.5 去掉会话级恢复 → `deferred-session` 红 1 条
+- [x] 4.6 两个组合根各删一行接线 → 桌面 Wire 红 1 条、命令行 Wire 红 1 条
 
 ## 已知口子
 
@@ -35,4 +51,27 @@
 
 ## 实现与诊断的差异
 
-（实现中逐条补记。）
+1. **展开判定要拿到这次调用的入参**：诊断写的是 `toolAdvertiser(outcome)`。只给结局时，同一步里两次加载各自
+   展开了什么分不清（执行顺序不等于调用顺序，首个结局会被记成展开了全部），用例「同一步展开两组」当场红过。
+   改为 `LoopToolDeferral.advertise(outcome, input)`，入参取自本步 `assistant.message` 的工具调用。
+2. **循环选项合成一个对象** `toolDeferral = { advertised, advertise, refusal }`，不是两个散字段；拒绝语经派发选项
+   `unavailable` 交给 `pipeline.ts`，与未知工具同属「调用不合法」。
+3. **系统提示词由宿主自己写（`systemPrompt: false`）的运行不延迟**：没有索引行，模型无从知道能加载什么。诊断未涉及。
+4. **D7 的校验位置**：core 在装配系统提示词时对**全部**配置的组校验（不只激活的那几组）；另在验收包对随仓插件做静态校验。
+   这条 fail-closed 在验收里抓到一处既有夹具缺陷：命令行外部委派用例开工作区时没给插件贡献表（产线上两者是同一份），
+   插件提示词目录因此不在工作区里——从前是那一节静默缺席，现在装配报错。已修夹具。
+5. **索引节 order 取 45**（理由见 design §5.5）。
+6. **团队管理面组的标题**取「组建团队」：团队插件的能力标题是整块能力的名字，不适合指管理面这一小组。
+7. **加载工具入参 schema 不带 `additionalProperties`**：core 的 `ToolInputSchema` 类型没有这个字段。
+8. **装配矩阵不另开一轴**：延迟与否由「有没有白名单」决定，而白名单已编码在角色模型里（成员不延迟，其余延迟），
+   延迟格里剔出的节按「全部已加载」那一刻接在系统提示词后面检查。
+9. **改写的既有验收用例**（行为本身变了，不是放宽断言）：`host/app-theme-wire`、`host/automation-tools-wire`、
+   `host/capabilities`（管理面）、`host/capability-wire`（外部 Agent、定时任务那一节）、`host/team-start-next-run`、
+   `host/team-presentation-wire`、`host/wiki-wire`、`host/image-wire`（知识库收图）、`host/external-delegation` 与
+   两份外部委派夹具、`cli/automation-wiring`、`cli/wiki-wire`、`cli/external-delegation`、`prompt/assembly-matrix`。
+   共同改法：第一步先 `load_capability`，「工具在表上」断言加载之后的那一步，「那一节在」断言加载结果，
+   并补一条「加载之前系统提示词里没有那一节」。
+10. 诊断 10.1 第 4 条（`run-model-record.test.ts` 改取最后一条）未改：那条用例只跑无展开的运行，首条即唯一一条，
+    仍是对的；按步取的规则由 `toolTableAt` 的用例钉住。
+11. 诊断里的行号复核：`state.ts:36 / 114-118`、`step.ts:527 / 692-702`、`pipeline.ts:546-547 / 652`、
+    `manifest.ts:57-91 / 146-178`、`run-wiring.ts:399-495`、`runtime-plugin-wiring.ts:126-206` 与现状一致。
