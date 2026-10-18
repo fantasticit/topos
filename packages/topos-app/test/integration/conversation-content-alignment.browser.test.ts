@@ -70,7 +70,10 @@ async function contentFrameOf(page: Page, selector: string): Promise<HorizontalF
 async function openConversation(width: number, scheme: 'light' | 'dark'): Promise<Page> {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   page.setDefaultTimeout(20_000);
-  await page.goto(`${baseUrl}app.html?conversation&scheme=${scheme}`);
+  await page.goto(`${baseUrl}app.html?conversation&scheme=${scheme}`, {
+    waitUntil: 'domcontentloaded',
+    timeout: 60_000,
+  });
   await page.locator('[data-composer-dock="bottom"]').waitFor();
   await page.locator('[data-assistant-body="true"]').first().waitFor();
   return page;

@@ -56,6 +56,7 @@ describe('外部 CLI 安装目录探测', () => {
         ? [
             '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin',
             '/Applications/ChatGPT.app/Contents/Resources',
+            '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS',
           ]
         : []),
     ]);

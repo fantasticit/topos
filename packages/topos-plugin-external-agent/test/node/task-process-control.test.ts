@@ -149,4 +149,17 @@ describe('外部任务进程的 run attachment 生命周期', () => {
     ).rejects.toBe(launchError);
     expect(one.attachment.close).toHaveBeenCalledOnce();
   });
+
+  it('未取得本机程序授权时给出可恢复的失败原因并保留原始错误', async () => {
+    const one = fixture();
+    const denial = new Error('process capability 拒绝启动：grant-missing-or-revoked');
+    one.attachment.processes.launch.mockRejectedValueOnce(denial);
+    one.attachmentClose.resolve();
+    const failure = await one.supervisor
+      .launch({ command: 'codex', args: [], cwd: '/tmp', env: {}, stdout() {}, stderr() {} })
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).cause).toBe(denial);
+    expect(one.attachment.close).toHaveBeenCalledOnce();
+  });
 });

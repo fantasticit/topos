@@ -52,6 +52,7 @@ const client = {
     }
     return undefined;
   },
+  report: async () => undefined,
   close: () => undefined,
 } as unknown as PluginSurfaceClient;
 

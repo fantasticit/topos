@@ -25,6 +25,91 @@ const METHODS = [
 ] as const;
 
 describe('外部 Agent 控制面由动态 owner 提供', () => {
+  it('检查与运行分别申请对应的程序授权', async () => {
+    const call = vi.fn(async () => ({ authorized: true }));
+    const port = createExternalAgentPort({
+      call,
+      callControl: async () => ({}),
+      subscribe: () => () => undefined,
+    });
+    await expect(
+      port.authorize?.(
+        {
+          id: 'codex',
+          name: 'Codex',
+          provider: 'codex',
+          command: '/usr/local/bin/codex',
+          enabled: true,
+        },
+        'check',
+      ),
+    ).resolves.toBe(true);
+    expect(call).toHaveBeenCalledWith('process-grants.authorize', {
+      requests: [
+        {
+          requestId: 'external-profile-check',
+          executableId: 'codex',
+          command: '/usr/local/bin/codex',
+        },
+      ],
+    });
+    await port.authorize?.(
+      {
+        id: 'codex',
+        name: 'Codex',
+        provider: 'codex',
+        command: '/usr/local/bin/codex',
+        enabled: true,
+      },
+      'run',
+    );
+    expect(call).toHaveBeenLastCalledWith('process-grants.authorize', {
+      requests: [
+        {
+          requestId: 'external-task-runtime',
+          executableId: 'codex',
+          command: '/usr/local/bin/codex',
+        },
+        { requestId: 'external-task-runtime', executableId: 'git', command: 'git' },
+      ],
+    });
+  });
+
+  it.each(['check', 'run'] as const)(
+    '%s 授权的缺省程序名无法预览时改用插件声明的随包路径重试',
+    async (purpose) => {
+      const call = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('missing executable'))
+        .mockResolvedValueOnce({ authorized: true });
+      const port = createExternalAgentPort({
+        call,
+        callControl: async () => ({}),
+        subscribe: () => () => undefined,
+      });
+      await expect(
+        port.authorize?.(
+          { id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true },
+          purpose,
+        ),
+      ).resolves.toBe(true);
+      expect(call).toHaveBeenCalledTimes(2);
+      expect(call).toHaveBeenLastCalledWith('process-grants.authorize', {
+        requests: [
+          {
+            requestId: purpose === 'check' ? 'external-profile-check' : 'external-task-runtime',
+            executableId: 'codex',
+            command:
+              '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex',
+          },
+          ...(purpose === 'run'
+            ? [{ requestId: 'external-task-runtime', executableId: 'git', command: 'git' }]
+            : []),
+        ],
+      });
+    },
+  );
+
   it('配置、绑定与任务读取只经 plugin.list 发现 owner 并走 plugin.call', async () => {
     const call = vi.fn(async (method: string, params?: unknown) => {
       if (method === 'plugin.list') {

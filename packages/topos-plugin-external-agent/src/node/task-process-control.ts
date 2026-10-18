@@ -106,17 +106,24 @@ export function createExternalTaskProcessSupervisor(options: {
         active.add(handle);
         return handle;
       } catch (error) {
+        const launchError =
+          error instanceof Error && error.message.includes('grant-missing-or-revoked')
+            ? new Error(
+                '本机程序尚未获准执行任务。请在 Agent 运行时设置中选择「授权运行」，然后重试。',
+                { cause: error },
+              )
+            : error;
         // 清理失败不得吞掉启动失败的根因：两者一并上报，cause 指向原始错误。
         try {
           await attachment.close();
         } catch (cleanupError) {
           throw new AggregateError(
-            [error, cleanupError],
+            [launchError, cleanupError],
             '外部任务进程启动失败，且运行附件释放失败。',
-            { cause: error },
+            { cause: launchError },
           );
         }
-        throw error;
+        throw launchError;
       }
     },
     async dispose() {

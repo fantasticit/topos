@@ -17,7 +17,14 @@ export interface ExternalBinding extends ExternalSelection {
 export interface Availability {
   readonly evidence?: 'execution';
   readonly successfulAt?: number;
-  readonly state: 'not-installed' | 'incompatible' | 'not-authenticated' | 'auth-unknown' | 'ready';
+  readonly state:
+    | 'not-installed'
+    | 'permission-required'
+    | 'check-failed'
+    | 'incompatible'
+    | 'not-authenticated'
+    | 'auth-unknown'
+    | 'ready';
   readonly version?: string;
   readonly detail?: string;
   readonly guide?: string;
@@ -175,6 +182,7 @@ export interface ExternalAgentPort {
   upsert(profile: ExternalProfile): Promise<void>;
   remove(id: string): Promise<void>;
   check(id: string): Promise<Availability>;
+  authorize?(profile: ExternalProfile, purpose: 'check' | 'run'): Promise<boolean>;
   binding(sessionId: string): Promise<ExternalBinding | null>;
   tasks(sessionId: string): Promise<readonly ExternalTaskView[]>;
   logs(sessionId: string, taskId: string, after?: number): Promise<readonly ExternalLog[]>;
@@ -189,6 +197,8 @@ export interface ExternalAgentPort {
 }
 export const AVAILABILITY_LABELS: Readonly<Record<Availability['state'], string>> = {
   'not-installed': '未找到程序',
+  'permission-required': '需要程序授权',
+  'check-failed': '检查失败',
   incompatible: '版本不兼容',
   'not-authenticated': '尚未登录',
   'auth-unknown': '认证状态未知',

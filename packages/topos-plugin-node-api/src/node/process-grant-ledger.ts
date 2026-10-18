@@ -136,6 +136,7 @@ const sameGrant = (
   left.executableId === right.executableId;
 
 export interface ProcessGrantLedger {
+  revision(): Promise<number>;
   find(identity: ProcessGrantIdentityV1): Promise<ProcessExecutableGrantV1 | undefined>;
   issue(
     grant: ProcessExecutableGrantDraftV1,
@@ -175,6 +176,7 @@ export function createProcessGrantLedger(
       await docs.write(PROCESS_GRANT_LEDGER_KEY, JSON.stringify(next));
     });
   return {
+    revision: async () => parseDocument(await docs.read(PROCESS_GRANT_LEDGER_KEY)).revision,
     find: async (identity) =>
       parseDocument(await docs.read(PROCESS_GRANT_LEDGER_KEY)).grants.find((grant) =>
         sameGrant(grant, identity),

@@ -92,7 +92,7 @@ describe('提交路径上的命令拦截', () => {
     const sent: string[] = [];
     mount({ commands: [deploy], sent });
     await typeComposer(user, '/deploy prod');
-    await user.keyboard('{Meta>}{Enter}{/Meta}');
+    await user.keyboard('{Enter}');
     await waitFor(() => {
       expect(sent).toEqual(['将当前分支发布到 prod 环境']);
     });
@@ -103,7 +103,7 @@ describe('提交路径上的命令拦截', () => {
     const sent: string[] = [];
     mount({ commands: [brief], sent });
     await typeComposer(user, '/brief 要点一');
-    await user.keyboard('{Meta>}{Enter}{/Meta}');
+    await user.keyboard('{Enter}');
     await waitFor(() => {
       expect(hiddenText()).toBe('请基于以下要点起草简报： 要点一');
     });
@@ -115,7 +115,7 @@ describe('提交路径上的命令拦截', () => {
     const sent: string[] = [];
     mount({ commands: [deploy], sent });
     await typeComposer(user, '/nothing here');
-    await user.keyboard('{Meta>}{Enter}{/Meta}');
+    await user.keyboard('{Enter}');
     await waitFor(() => {
       expect(sent).toEqual(['/nothing here']);
     });
@@ -136,7 +136,7 @@ describe('提交路径上的命令拦截', () => {
     const sent: string[] = [];
     mount({ commands: [echo], sent });
     await typeComposer(user, '/echo ');
-    await user.keyboard('{Meta>}{Enter}{/Meta}');
+    await user.keyboard('{Enter}');
     await waitFor(() => {
       expect(sent).toEqual(['/echo ']);
     });
@@ -151,7 +151,7 @@ describe('提交路径上的命令拦截', () => {
      * 落在清单的"选中这一条"上，根本走不到提交路径。
      */
     await typeComposer(user, '/stub ');
-    await user.keyboard('{Meta>}{Enter}{/Meta}');
+    await user.keyboard('{Enter}');
     await waitFor(() => {
       expect(sent).toEqual(['/stub ']);
     });

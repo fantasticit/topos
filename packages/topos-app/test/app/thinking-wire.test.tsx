@@ -89,7 +89,7 @@ it('已保存的档位被取消后，按钮与键盘都保留草稿，重新选�
   expect(host.calls.filter((call) => call.method === 'session.submit')).toHaveLength(0);
   expect(editor.textContent).toBe('保留这份草稿');
   await user.click(editor);
-  await user.keyboard('{Control>}{Enter}{/Control}');
+  await user.keyboard('{Enter}');
   fireEvent.submit(editor.closest('form')!);
   expect(host.calls.filter((call) => call.method === 'session.submit')).toHaveLength(0);
   expect(editor.textContent).toBe('保留这份草稿');

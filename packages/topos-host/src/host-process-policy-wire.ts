@@ -32,6 +32,7 @@ export interface HostProcessPolicyOptions {
 interface InstalledHostProcessPolicy {
   readonly policy: ReturnType<typeof createNodeProcessPlatform>['policy'];
   readonly provider: PluginProcessAccessProvider;
+  readonly deployment: ProcessDeploymentCeilingV1;
   readonly close: () => Promise<void>;
 }
 
@@ -55,8 +56,13 @@ export function installHostProcessPolicy(host: ToposHost, options: HostProcessPo
   policies.set(host, {
     policy: platform.policy,
     provider: platform.provider,
+    deployment: options.deployment,
     close: platform.close,
   });
+}
+
+export function hostProcessDeployment(host: ToposHost): ProcessDeploymentCeilingV1 | undefined {
+  return policies.get(host)?.deployment;
 }
 
 export async function launchHostPluginProcess(

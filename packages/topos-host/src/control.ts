@@ -43,6 +43,11 @@ import { listPluginCommands } from './plugin-command-rpc.js';
 import { readPluginSharedCatalog } from './plugin-shared-catalog-rpc.js';
 import { callPluginControl } from './plugin-call-rpc.js';
 import { openPluginSurface } from './plugin-surface.js';
+import {
+  cancelProcessGrants,
+  confirmProcessGrants,
+  previewProcessGrants,
+} from './process-grant-rpc.js';
 import { copyUploadFor, saveUploadFor } from './uploads.js';
 import { uploadStreamMethods } from './upload-stream.js';
 import { listWorkspaceFilesFor } from './workspace-files.js';
@@ -103,6 +108,14 @@ const METHODS: Record<string, MethodHandler> = {
       requiredString(params, 'pluginId'),
       requiredString(params, 'surfaceId'),
     ),
+  'plugin.process-grants.preview': (host, params) =>
+    previewProcessGrants(host, requiredString(params, 'pluginId'), params.requests),
+  'plugin.process-grants.confirm': (host, params) =>
+    confirmProcessGrants(host, requiredString(params, 'token')).then(() => ({ accepted: true })),
+  'plugin.process-grants.cancel': (host, params) => {
+    cancelProcessGrants(host, requiredString(params, 'token'));
+    return { cancelled: true };
+  },
   'workspace.list': (host) => host.listWorkspaces(),
   /*
    * 在文件管理器里打开一个工作区的文件夹。

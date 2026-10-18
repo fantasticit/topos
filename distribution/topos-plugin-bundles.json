@@ -215,7 +215,462 @@
           "package": "@topos/plugin-external-agent",
           "trusted": true,
           "removable": false,
-          "nativeCapabilities": ["process"]
+          "nativeCapabilities": ["process"],
+          "nativeCapabilityPolicies": {
+            "process": {
+              "version": 1,
+              "executables": [
+                {
+                  "requestId": "external-profile-check",
+                  "executableId": "codex",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [
+                        ["--version"],
+                        ["auth", "status", "--json"],
+                        ["app-server", "--help"],
+                        ["app-server"],
+                        ["--help"]
+                      ],
+                      "allowTrailing": false,
+                      "maxCount": 3,
+                      "maxBytes": 64
+                    },
+                    "env": {
+                      "inheritKeys": [
+                        "PATH",
+                        "HOME",
+                        "USER",
+                        "XDG_CONFIG_HOME",
+                        "XDG_CACHE_HOME",
+                        "XDG_DATA_HOME"
+                      ],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["user-home"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 30000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                },
+                {
+                  "requestId": "external-profile-check",
+                  "executableId": "claude",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [
+                        ["--version"],
+                        ["auth", "status", "--json"],
+                        ["app-server", "--help"],
+                        ["app-server"],
+                        ["--help"]
+                      ],
+                      "allowTrailing": false,
+                      "maxCount": 3,
+                      "maxBytes": 64
+                    },
+                    "env": {
+                      "inheritKeys": [
+                        "PATH",
+                        "HOME",
+                        "USER",
+                        "XDG_CONFIG_HOME",
+                        "XDG_CACHE_HOME",
+                        "XDG_DATA_HOME"
+                      ],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["user-home"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 30000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                },
+                {
+                  "requestId": "external-profile-check",
+                  "executableId": "gemini",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [
+                        ["--version"],
+                        ["auth", "status", "--json"],
+                        ["app-server", "--help"],
+                        ["app-server"],
+                        ["--help"]
+                      ],
+                      "allowTrailing": false,
+                      "maxCount": 3,
+                      "maxBytes": 64
+                    },
+                    "env": {
+                      "inheritKeys": [
+                        "PATH",
+                        "HOME",
+                        "USER",
+                        "XDG_CONFIG_HOME",
+                        "XDG_CACHE_HOME",
+                        "XDG_DATA_HOME"
+                      ],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["user-home"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 30000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                },
+                {
+                  "requestId": "external-profile-check",
+                  "executableId": "antigravity",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [
+                        ["--version"],
+                        ["auth", "status", "--json"],
+                        ["app-server", "--help"],
+                        ["app-server"],
+                        ["--help"]
+                      ],
+                      "allowTrailing": false,
+                      "maxCount": 3,
+                      "maxBytes": 64
+                    },
+                    "env": {
+                      "inheritKeys": [
+                        "PATH",
+                        "HOME",
+                        "USER",
+                        "XDG_CONFIG_HOME",
+                        "XDG_CACHE_HOME",
+                        "XDG_DATA_HOME"
+                      ],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["user-home"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 30000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                },
+                {
+                  "requestId": "external-task-runtime",
+                  "executableId": "codex",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [["app-server"]],
+                      "allowTrailing": true,
+                      "maxCount": 100,
+                      "maxBytes": 16384
+                    },
+                    "env": {
+                      "inheritKeys": [
+                        "APPDATA",
+                        "COLORTERM",
+                        "ComSpec",
+                        "HOME",
+                        "LANG",
+                        "LC_ALL",
+                        "LOCALAPPDATA",
+                        "LOGNAME",
+                        "PATH",
+                        "PATHEXT",
+                        "SHELL",
+                        "SystemRoot",
+                        "TEMP",
+                        "TERM",
+                        "TMP",
+                        "TMPDIR",
+                        "USER",
+                        "USERPROFILE",
+                        "XDG_CACHE_HOME",
+                        "XDG_CONFIG_HOME",
+                        "XDG_DATA_HOME"
+                      ],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": true,
+                    "gui": false,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 30000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                },
+                {
+                  "requestId": "external-task-runtime",
+                  "executableId": "claude",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [["-p", "--output-format", "stream-json"]],
+                      "allowTrailing": true,
+                      "maxCount": 100,
+                      "maxBytes": 16384
+                    },
+                    "env": {
+                      "inheritKeys": [
+                        "APPDATA",
+                        "COLORTERM",
+                        "ComSpec",
+                        "HOME",
+                        "LANG",
+                        "LC_ALL",
+                        "LOCALAPPDATA",
+                        "LOGNAME",
+                        "PATH",
+                        "PATHEXT",
+                        "SHELL",
+                        "SystemRoot",
+                        "TEMP",
+                        "TERM",
+                        "TMP",
+                        "TMPDIR",
+                        "USER",
+                        "USERPROFILE",
+                        "XDG_CACHE_HOME",
+                        "XDG_CONFIG_HOME",
+                        "XDG_DATA_HOME"
+                      ],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": true,
+                    "gui": false,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 30000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                },
+                {
+                  "requestId": "external-task-runtime",
+                  "executableId": "gemini",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [["--output-format", "stream-json"]],
+                      "allowTrailing": true,
+                      "maxCount": 100,
+                      "maxBytes": 16384
+                    },
+                    "env": {
+                      "inheritKeys": [
+                        "APPDATA",
+                        "COLORTERM",
+                        "ComSpec",
+                        "HOME",
+                        "LANG",
+                        "LC_ALL",
+                        "LOCALAPPDATA",
+                        "LOGNAME",
+                        "PATH",
+                        "PATHEXT",
+                        "SHELL",
+                        "SystemRoot",
+                        "TEMP",
+                        "TERM",
+                        "TMP",
+                        "TMPDIR",
+                        "USER",
+                        "USERPROFILE",
+                        "XDG_CACHE_HOME",
+                        "XDG_CONFIG_HOME",
+                        "XDG_DATA_HOME"
+                      ],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": true,
+                    "gui": false,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 30000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                },
+                {
+                  "requestId": "external-task-runtime",
+                  "executableId": "antigravity",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [
+                        ["--input-format", "stream-json", "--output-format", "stream-json"]
+                      ],
+                      "allowTrailing": true,
+                      "maxCount": 100,
+                      "maxBytes": 16384
+                    },
+                    "env": {
+                      "inheritKeys": [
+                        "APPDATA",
+                        "COLORTERM",
+                        "ComSpec",
+                        "HOME",
+                        "LANG",
+                        "LC_ALL",
+                        "LOCALAPPDATA",
+                        "LOGNAME",
+                        "PATH",
+                        "PATHEXT",
+                        "SHELL",
+                        "SystemRoot",
+                        "TEMP",
+                        "TERM",
+                        "TMP",
+                        "TMPDIR",
+                        "USER",
+                        "USERPROFILE",
+                        "XDG_CACHE_HOME",
+                        "XDG_CONFIG_HOME",
+                        "XDG_DATA_HOME"
+                      ],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": true,
+                    "gui": false,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 30000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                },
+                {
+                  "requestId": "external-task-runtime",
+                  "executableId": "git",
+                  "source": "system",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [
+                        ["rev-parse"],
+                        ["status"],
+                        ["symbolic-ref"],
+                        ["worktree"],
+                        ["add"],
+                        ["commit"],
+                        ["switch"],
+                        ["merge"],
+                        ["for-each-ref"],
+                        ["diff"],
+                        ["ls-files"],
+                        ["write-tree"],
+                        ["cat-file"]
+                      ],
+                      "allowTrailing": true,
+                      "maxCount": 100,
+                      "maxBytes": 16384
+                    },
+                    "env": {
+                      "inheritKeys": [
+                        "APPDATA",
+                        "COLORTERM",
+                        "ComSpec",
+                        "HOME",
+                        "LANG",
+                        "LC_ALL",
+                        "LOCALAPPDATA",
+                        "LOGNAME",
+                        "PATH",
+                        "PATHEXT",
+                        "SHELL",
+                        "SystemRoot",
+                        "TEMP",
+                        "TERM",
+                        "TMP",
+                        "TMPDIR",
+                        "USER",
+                        "USERPROFILE",
+                        "XDG_CACHE_HOME",
+                        "XDG_CONFIG_HOME",
+                        "XDG_DATA_HOME"
+                      ],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["workspace"]
+                    },
+                    "network": false,
+                    "gui": false,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 30000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                }
+              ]
+            }
+          }
         },
         {
           "package": "@topos/assistant-channel-weixin",

@@ -30,6 +30,73 @@ it.each([true, false])('Antigravity 检查帮助参数，不把兼容性当成�
 });
 
 describe('外部 Agent 可用性', () => {
+  it('缺少进程授权时不误报版本不兼容', async () => {
+    const supervisor = fakeProcess(() => {});
+    supervisor.launch = async () => {
+      throw new Error('process capability 拒绝启动：grant-missing-or-revoked');
+    };
+    const result = await checkExternalProfile(
+      { id: 'codex', name: 'Codex', provider: 'codex', enabled: true, command: 'codex' },
+      supervisor,
+      {},
+      process.cwd(),
+    );
+    expect(result.state).toBe('permission-required');
+  });
+
+  it('进程后端启动失败时不误报版本不兼容', async () => {
+    const supervisor = fakeProcess(() => {});
+    supervisor.launch = async () => {
+      throw new Error('process capability 拒绝启动：backend-launch-failed');
+    };
+    const result = await checkExternalProfile(
+      { id: 'claude', name: 'Claude Code', provider: 'claude', enabled: true, command: 'claude' },
+      supervisor,
+      {},
+      process.cwd(),
+    );
+    expect(result.state).toBe('check-failed');
+  });
+
+  it('发行策略缺失不能通过用户授权修复', async () => {
+    const supervisor = fakeProcess(() => {});
+    supervisor.launch = async () => {
+      throw new Error('process capability 拒绝启动：deployment-ceiling');
+    };
+    const result = await checkExternalProfile(
+      { id: 'codex', name: 'Codex', provider: 'codex', enabled: true, command: 'codex' },
+      supervisor,
+      {},
+      process.cwd(),
+    );
+    expect(result.state).toBe('check-failed');
+  });
+
+  it('版本检查后授权被撤销仍显示需要授权', async () => {
+    const supervisor = fakeProcess(() => {});
+    let launches = 0;
+    supervisor.launch = async (options) => {
+      launches += 1;
+      if (launches > 1) {
+        throw new Error('process capability 拒绝启动：grant-missing-or-revoked');
+      }
+      options.stdout(Buffer.from('2.1.302'));
+      return {
+        exited: Promise.resolve({ code: 0 }),
+        write: async () => {},
+        end() {},
+        stop: async () => {},
+      };
+    };
+    const result = await checkExternalProfile(
+      { id: 'claude', name: 'Claude Code', provider: 'claude', enabled: true, command: 'claude' },
+      supervisor,
+      {},
+      process.cwd(),
+    );
+    expect(result.state).toBe('permission-required');
+  });
+
   it('程序不存在时仅返回检测状态，不破坏宿主启动', async () => {
     const supervisor = fakeProcess(() => {});
     supervisor.launch = async () => {

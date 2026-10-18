@@ -318,7 +318,7 @@ describe('composer 应答面', () => {
     delete (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
   });
 
-  it('多行提问回车不调用 onAnswer', async () => {
+  it('多行提问使用组合键发送时，回车不调用 onAnswer', async () => {
     const user = userEvent.setup();
     const calls: unknown[] = [];
     render(
@@ -327,6 +327,7 @@ describe('composer 应答面', () => {
           id: 'q1',
           request: { type: 'input', prompt: '?', multiline: true },
         }}
+        sendShortcut="modifier-enter"
         onAnswer={(payload) => calls.push(payload)}
       />,
     );
@@ -401,7 +402,7 @@ describe('composer 应答面', () => {
     (document.querySelector('input[data-answer-choice="w"]') as HTMLInputElement).focus();
     await user.keyboard(' ');
     expect(calls).toEqual([]);
-    await user.keyboard('{Meta>}{Enter}{/Meta}');
+    await user.keyboard('{Enter}');
     expect(calls).toEqual([{ type: 'input', outcome: 'answered', choiceId: 'w', value: '西' }]);
   });
 
@@ -475,12 +476,13 @@ describe('composer 自由回答快捷键', () => {
     expect(field.value).toBe('拼音');
   });
 
-  it('默认 Enter 换行，Cmd+Enter 提交完整的多行回答', async () => {
+  it('选择组合键发送后，Enter 换行且 Cmd+Enter 提交完整的多行回答', async () => {
     const user = userEvent.setup();
     const calls: unknown[] = [];
     render(
       <ComposerAnswer
         pending={{ id: 'q-lines', request: { type: 'input', prompt: '请补充说明' } }}
+        sendShortcut="modifier-enter"
         onAnswer={(payload) => calls.push(payload)}
       />,
     );
@@ -494,10 +496,16 @@ describe('composer 自由回答快捷键', () => {
     expect(calls).toEqual([{ type: 'input', outcome: 'answered', value: '第一行\n第二行' }]);
   });
 
-  it('选项里的其他补充同样允许 Enter 换行', async () => {
+  it('选择组合键发送后，选项里的其他补充同样允许 Enter 换行', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const calls: unknown[] = [];
-    render(<ComposerAnswer pending={choicePending} onAnswer={(payload) => calls.push(payload)} />);
+    render(
+      <ComposerAnswer
+        pending={choicePending}
+        sendShortcut="modifier-enter"
+        onAnswer={(payload) => calls.push(payload)}
+      />,
+    );
     await user.click(document.querySelector('[data-answer-custom]')!);
     const field = document.querySelector('[data-answer-text]') as HTMLTextAreaElement;
     await user.type(field, '第一行{Enter}第二行');

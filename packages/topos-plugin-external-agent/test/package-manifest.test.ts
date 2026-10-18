@@ -4,6 +4,31 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 describe('外部 Agent 插件清单', () => {
+  it('检查与任务进程均有声明，Git 的实际命令也在范围内', async () => {
+    const manifest = JSON.parse(await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8'))
+      .toposPlugin as {
+      readonly runtime: {
+        readonly nativeCapabilities: readonly {
+          readonly requestId: string;
+          readonly executables: readonly {
+            readonly id: string;
+            readonly permissions: unknown;
+          }[];
+        }[];
+      };
+    };
+    const requests = manifest.runtime.nativeCapabilities;
+    expect(requests.map((request) => request.requestId)).toEqual([
+      'external-profile-check',
+      'external-task-runtime',
+    ]);
+    const git = requests[1]?.executables.find((executable) => executable.id === 'git');
+    expect(
+      (git?.permissions as { readonly args: { readonly fixedPrefixes: readonly string[][] } }).args
+        .fixedPrefixes,
+    ).toEqual(expect.arrayContaining([['write-tree'], ['cat-file']]));
+  });
+
   it('声明由 owner 持有的控制方法', async () => {
     const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
     const manifest = JSON.parse(text).toposPlugin as {

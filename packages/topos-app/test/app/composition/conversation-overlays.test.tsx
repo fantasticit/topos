@@ -113,4 +113,89 @@ describe('目录声明的会话观察面', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /^运行记录/ })).toBeNull());
     expect(document.activeElement).toBe(opener);
   });
+
+  it('界面上报短内容高度时收敛弹窗', async () => {
+    useTestMessageChannel();
+    const call = vi.fn(async () => ({
+      path: '/plugin-surface/opaque/dist/index.html',
+      nonce: 'surface-nonce',
+      sessionToken: 'surface-session',
+      generation: 1,
+    }));
+    render(
+      <ConversationOverlays
+        bridge={bridgeOf(call)}
+        conversation={{ sessionId: 'session-1', title: '第一问', pulse: 1 }}
+        onClose={() => undefined}
+        surface={surface}
+      >
+        <div />
+      </ConversationOverlays>,
+    );
+    const port = await connectSurface('records', { nonce: 'surface-nonce', generation: 1 });
+    port.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'height-1',
+      capability: 'surface.report',
+      input: { height: 200 },
+    });
+    await waitFor(() =>
+      expect(document.querySelector('.ant-modal')?.getAttribute('style')).toContain(
+        '--surface-dialog-height: 280px',
+      ),
+    );
+  });
+
+  it('本机程序授权由宿主弹窗展示路径与摘要，确认后才写授权账本', async () => {
+    useTestMessageChannel();
+    const call = vi.fn(async (method: string) => {
+      if (method === 'plugin.process-grants.preview') {
+        return {
+          token: 'grant-token',
+          offers: [
+            {
+              path: '/usr/local/bin/worker',
+              sha256: `sha256:${'a'.repeat(64)}`,
+              cwdKinds: ['workspace'],
+              network: true,
+              alreadyGranted: false,
+            },
+          ],
+        };
+      }
+      if (method === 'plugin.process-grants.confirm') {
+        return { accepted: true };
+      }
+      return {
+        path: '/plugin-surface/opaque/dist/index.html',
+        nonce: 'surface-nonce',
+        sessionToken: 'surface-session',
+        generation: 1,
+      };
+    });
+    render(
+      <ConversationOverlays
+        bridge={bridgeOf(call)}
+        conversation={{ sessionId: 'session-1', title: '第一问', pulse: 1 }}
+        onClose={() => undefined}
+        surface={{ ...surface, pluginId: '@fixture/worker' }}
+      >
+        <div />
+      </ConversationOverlays>,
+    );
+    const port = await connectSurface('records', { nonce: 'surface-nonce', generation: 1 });
+    port.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'grant-1',
+      capability: 'process-grants.authorize',
+      input: { requests: [{ requestId: 'check', executableId: 'worker', command: 'worker' }] },
+    });
+    expect(await screen.findByText('授权本机程序')).not.toBeNull();
+    expect(screen.getByText('/usr/local/bin/worker')).not.toBeNull();
+    expect(call).not.toHaveBeenCalledWith('plugin.process-grants.confirm', expect.anything());
+    fireEvent.click(screen.getByRole('button', { name: '授权运行' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('plugin.process-grants.confirm', { token: 'grant-token' }),
+    );
+  });
 });

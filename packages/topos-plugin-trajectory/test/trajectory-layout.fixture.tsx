@@ -48,6 +48,9 @@ createRoot(root).render(
       active
       codePreview={({ name, text }) => <pre data-code-name={name}>{text}</pre>}
       load={async () => replay}
+      onHeightChange={(height) => {
+        root.dataset.reportedHeight = String(height);
+      }}
       pulse={0}
       sessionId="layout-session"
     />

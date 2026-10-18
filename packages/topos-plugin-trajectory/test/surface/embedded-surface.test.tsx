@@ -12,6 +12,7 @@ afterEach(() => {
 });
 
 it('嵌入式轨迹不重画宿主文档，也不关闭宿主持有的连接', async () => {
+  const report = vi.fn(async (_summary: { readonly height: number }) => {});
   const client = {
     call: vi.fn(async (method: string) => {
       if (method === 'conversation.current') {
@@ -25,6 +26,7 @@ it('嵌入式轨迹不重画宿主文档，也不关闭宿主持有的连接', a
       }
       throw new Error(`未预期的方法：${method}`);
     }),
+    report,
     close: vi.fn(),
   } as unknown as PluginSurfaceClient;
   const element = document.createElement('div');
@@ -36,6 +38,8 @@ it('嵌入式轨迹不重画宿主文档，也不关闭宿主持有的连接', a
     unmount = await mountTrajectorySurface(element, client);
   });
   await waitFor(() => expect(client.call).toHaveBeenCalledWith('conversation.replay'));
+  await waitFor(() => expect(report).toHaveBeenCalled());
+  expect(report.mock.calls[0]?.[0].height).toBeGreaterThan(0);
   act(() => unmount?.());
 
   expect(document.documentElement.dataset['scheme']).toBe('host-owned');

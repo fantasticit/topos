@@ -5,6 +5,10 @@ export function unavailableReason(check: Availability | undefined): string | und
   switch (check?.state) {
     case 'incompatible':
       return '需更新';
+    case 'permission-required':
+      return '需授权';
+    case 'check-failed':
+      return '检查失败';
     case 'not-installed':
       return '未安装';
     case 'not-authenticated':

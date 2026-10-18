@@ -1,5 +1,5 @@
 import { X } from '@phosphor-icons/react';
-import type { ReactNode } from 'react';
+import { useCallback, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
@@ -20,8 +20,19 @@ export function ConversationOverlays(props: {
   readonly onClose: () => void;
   readonly surface?: PluginCatalogSurface | undefined;
 }) {
+  const [reported, setReported] = useState<{ key: string; height: number }>();
   const active = props.surface !== undefined;
   const title = props.surface?.title ?? '';
+  const surfaceKey = `${props.surface?.pluginId ?? ''}:${props.surface?.id ?? ''}:${props.conversation.sessionId}`;
+  const reportedHeight = reported?.key === surfaceKey ? reported.height : undefined;
+  const reportHeight = useCallback(
+    (report: { readonly height?: number | undefined }) => {
+      if (report.height !== undefined && Number.isFinite(report.height)) {
+        setReported({ key: surfaceKey, height: Math.max(220, report.height) });
+      }
+    },
+    [surfaceKey],
+  );
   return (
     <>
       {props.children}
@@ -35,6 +46,13 @@ export function ConversationOverlays(props: {
         mask={{ closable: true }}
         onCancel={props.onClose}
         open={active}
+        {...(reportedHeight !== undefined
+          ? {
+              style: {
+                '--surface-dialog-height': `${Math.ceil(reportedHeight + 60)}px`,
+              } as CSSProperties,
+            }
+          : {})}
         title={
           <span className={styles.dialogTitle}>
             <strong>{title}</strong>
@@ -50,6 +68,7 @@ export function ConversationOverlays(props: {
               appearance={props.appearance}
               bridge={props.bridge}
               conversation={props.conversation}
+              onReport={reportHeight}
               onDismiss={() => {
                 // 焦点在界面里按 Esc（界面自己的层没认领）：收起这一层，焦点由弹窗按惯例还给入口。
                 props.onClose();
