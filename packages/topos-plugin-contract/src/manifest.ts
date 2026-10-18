@@ -25,6 +25,7 @@ import {
   rejectUnknown,
   stringOf,
 } from './manifest-fields.js';
+import { parseDeferredDeclarations } from './deferred-declaration.js';
 import { parseInternalTermsDeclarations } from './internal-terms-declaration.js';
 import { parseStorageDeclarations } from './storage-declaration.js';
 import { surfacesOf } from './surface-declaration.js';
@@ -89,6 +90,7 @@ const CONTRIBUTION_KEYS = [
   'consumedSlots',
   'storage',
   'internalTerms',
+  'deferred',
 ] as const;
 const CLI_COMMAND_KEYS = ['id', 'title', 'description'] as const;
 const CATALOG_KEYS = ['id', 'projectionTarget'] as const;
@@ -154,6 +156,18 @@ export const BRAND_ICONS_MIN_PROTOCOL: PluginProtocolVersion = Object.freeze({
   minor: 9,
 });
 
+/** 延迟加载声明（`deferred`）引入的最低协议次版本。 */
+export const DEFERRED_MIN_PROTOCOL: PluginProtocolVersion = Object.freeze({
+  major: 1,
+  minor: 10,
+});
+
+function below(protocol: PluginProtocolVersion, floor: PluginProtocolVersion): boolean {
+  return (
+    protocol.major < floor.major || (protocol.major === floor.major && protocol.minor < floor.minor)
+  );
+}
+
 function assertProtocolCoversDeclares(
   protocol: PluginProtocolVersion,
   declares: PluginContributionDeclarations,
@@ -173,6 +187,11 @@ function assertProtocolCoversDeclares(
   ) {
     fail(
       `toposPlugin.declares.brandIcons 需要 toposPlugin.protocol 至少为 ${String(icons.major)}.${String(icons.minor)}。`,
+    );
+  }
+  if (declares.deferred !== undefined && below(protocol, DEFERRED_MIN_PROTOCOL)) {
+    fail(
+      `toposPlugin.declares.deferred 需要 toposPlugin.protocol 至少为 ${String(DEFERRED_MIN_PROTOCOL.major)}.${String(DEFERRED_MIN_PROTOCOL.minor)}。`,
     );
   }
 }
@@ -240,12 +259,21 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
   if (
     peerOnlyControls === undefined &&
     raw.readiness === undefined &&
-    raw.brandIcons === undefined
+    raw.brandIcons === undefined &&
+    raw.deferred === undefined
   ) {
     return declarations;
   }
   return Object.freeze({
     ...declarations,
+    ...(raw.deferred === undefined
+      ? {}
+      : {
+          deferred: parseDeferredDeclarations(
+            raw.deferred,
+            declarations.tools.map((tool) => tool.id),
+          ),
+        }),
     ...(peerOnlyControls === undefined ? {} : { peerOnlyControls }),
     ...(raw.brandIcons === undefined
       ? {}

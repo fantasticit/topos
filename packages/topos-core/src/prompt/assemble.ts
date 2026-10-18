@@ -103,6 +103,25 @@ export function assemblePrompt(
   };
 }
 
+/**
+ * 按装配的同一套规则（定序、`when`、插值、分隔符）渲染一批节，**不落事件**。
+ *
+ * 给延迟加载用：那几节剔出了系统提示词，正文随加载工具的结果送达（结果本身就是
+ * 模型可见事件，正文逐字在 `tool.result` 里）。必须与系统提示词用同一份上下文渲染，
+ * 否则展开时送达的会是另一套标志与变量下的正文。`when` 为假的节不渲染；全部为假时返回空串。
+ */
+export function renderSections(
+  sections: readonly PromptSection[],
+  context: PromptContext = {},
+): string {
+  const vars = context.vars ?? {};
+  return [...sections]
+    .sort(compareSections)
+    .filter((section) => isEnabled(section, context))
+    .map((section) => section.render(vars).trim())
+    .join(SECTION_SEPARATOR);
+}
+
 /** 装配结果 → 会话事件。单向派生，不掺任何别处来的内容。 */
 export function systemPromptEventOf(assembled: AssembledPrompt): SystemPromptEvent {
   return {

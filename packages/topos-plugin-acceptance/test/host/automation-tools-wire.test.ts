@@ -52,6 +52,22 @@ afterAll(async () => {
   await plugins?.dispose();
 });
 
+/**
+ * 定时任务这一组是延迟加载的（`openspec/changes/topos-deferred-capabilities`）：第一步先加载，
+ * 组内工具从第二步起在表上，那一节正文随加载结果送达。
+ */
+async function* loadAutomation(callId: string): AsyncIterable<ModelStreamChunk> {
+  yield { type: 'tool_call_start', callId, name: 'load_capability' };
+  yield {
+    type: 'tool_call_input_delta',
+    callId,
+    partialJson: JSON.stringify({ names: ['automation'] }),
+  };
+  yield { type: 'tool_call_end', callId };
+  yield { type: 'stop', reason: 'tool_use' };
+  yield { type: 'usage', usage: USAGE };
+}
+
 function recordingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
   const requests: TransportRequest[] = [];
   return {
@@ -59,7 +75,11 @@ function recordingTransport(): ModelTransport & { readonly requests: TransportRe
     requests,
     async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
       requests.push(request);
-      yield { type: 'message_start', messageId: 'm1' };
+      yield { type: 'message_start', messageId: `m${String(requests.length)}` };
+      if (requests.length === 1) {
+        yield* loadAutomation('load');
+        return;
+      }
       yield { type: 'text_delta', text: '好' };
       yield { type: 'stop', reason: 'end_turn' };
       yield { type: 'usage', usage: USAGE };
@@ -68,9 +88,11 @@ function recordingTransport(): ModelTransport & { readonly requests: TransportRe
 }
 
 /** 模型这一轮真正**看见**的东西：工具表，以及系统提示词的原文。 */
-async function seenByModel(
-  disabled: readonly string[] = [],
-): Promise<{ readonly tools: readonly string[]; readonly system: string }> {
+async function seenByModel(disabled: readonly string[] = []): Promise<{
+  readonly tools: readonly string[];
+  readonly system: string;
+  readonly delivered: string;
+}> {
   const transport = recordingTransport();
   await withHost(
     async (host: ToposHost) => {
@@ -100,9 +122,15 @@ async function seenByModel(
   const system = (request?.messages ?? []).find(
     (message) => (message as { role?: string }).role === 'system',
   );
+  const last = transport.requests.at(-1);
   return {
-    tools: (request?.tools ?? []).map((tool) => tool.name),
+    // 加载之后的那一步（关掉这一块时加载工具本身不在表上，那一步的表同样没有它们）。
+    tools: (last?.tools ?? []).map((tool) => tool.name),
     system: JSON.stringify(system ?? {}),
+    // 加载结果：那一节的正文随它送达，不进系统提示词。
+    delivered: JSON.stringify(
+      (last?.messages ?? []).filter((message) => (message as { role?: string }).role === 'tool'),
+    ),
   };
 }
 
@@ -114,20 +142,22 @@ describe('定时任务四件工具的接线', () => {
   });
 
   it('那一节提示词与工具同进同出——两者少任何一样都不响', async () => {
-    const { tools, system } = await seenByModel();
+    const { tools, system, delivered } = await seenByModel();
 
     expect({
       tools: tools.includes('automation_create'),
-      section: system.includes('automation_create'),
-    }).toEqual({ tools: true, section: true });
+      section: delivered.includes('automation_create'),
+      // 加载之前系统提示词里只有索引行，那一节正文不常驻。
+      resident: system.includes('automation_create'),
+    }).toEqual({ tools: true, section: true, resident: false });
   });
 
   it('这一块关得掉：拨一下，四件工具与那一节提示词一起没有', async () => {
-    const { tools, system } = await seenByModel(['automation']);
+    const { tools, system, delivered } = await seenByModel(['automation']);
 
     expect({
       present: AUTOMATION_TOOLS.filter((name) => tools.includes(name)),
-      section: system.includes('automation_create'),
+      section: system.includes('automation_create') || delivered.includes('automation_create'),
     }).toEqual({ present: [], section: false });
   });
 });
@@ -192,7 +222,11 @@ describe('后台服务那一格是每次现问的', () => {
       requests,
       async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
         requests.push(request);
-        yield { type: 'message_start', messageId: 'm1' };
+        yield { type: 'message_start', messageId: `m${String(requests.length)}` };
+        if (requests.length === 1) {
+          yield* loadAutomation('load');
+          return;
+        }
         if (asked) {
           yield { type: 'text_delta', text: '好了' };
           yield { type: 'stop', reason: 'end_turn' };
@@ -247,15 +281,19 @@ describe('后台服务那一格是每次现问的', () => {
     );
 
     // 前提坐实：工具真的被调了一次，回执真的回到了模型面前。
-    expect(transport.requests.length).toBeGreaterThan(1);
-    const request = transport.requests[1] as unknown as {
+    expect(transport.requests.length).toBeGreaterThan(2);
+    const request = transport.requests.at(-1) as unknown as {
       readonly messages?: readonly {
-        readonly content?: readonly { readonly kind?: string; readonly output?: string }[];
+        readonly content?: readonly {
+          readonly kind?: string;
+          readonly callId?: string;
+          readonly output?: string;
+        }[];
       }[];
     };
     const result = request.messages
       ?.flatMap((message) => message.content ?? [])
-      .find((content) => content.kind === 'tool_result');
+      .find((content) => content.kind === 'tool_result' && content.callId === 'c1');
     expect(result?.output?.split('\n')).toHaveLength(2);
   });
 });

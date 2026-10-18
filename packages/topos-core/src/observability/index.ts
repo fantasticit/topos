@@ -8,6 +8,7 @@
 export { dayKeyOf, longestStreakOf, streakEndingOn } from './calendar.js';
 export { emptyStats, foldStats, mergeStats, rankOf, totalOf } from './stats.js';
 export { inspectRun } from './inspect.js';
+export { toolTableAt } from './tool-table.js';
 export { metricStatsKeyOf } from './metrics.js';
 export {
   foldSessionReplay,

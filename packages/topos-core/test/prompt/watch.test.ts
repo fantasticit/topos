@@ -275,3 +275,32 @@ describe('bundled 贡献不受前缀闸约束——它们随发行物发布，�
     ).toEqual(['identity', 'safety', 'guide', 'consent']);
   });
 });
+
+describe('插件来源的节带上所有者', () => {
+  it('目录加载与代码注册的插件节都盖上插件 id，核心节不带', async () => {
+    const fs = createFakePromptFs({
+      '/prompts/00-identity.md': IDENTITY,
+      '/plugin/60-example.md': '---\nid: example\norder: 60\n---\n示例插件甲的正文。\n',
+    });
+    const source = createPromptSource({
+      fs,
+      dirs: [
+        { dir: '/prompts', origin: CORE_ORIGIN },
+        { dir: '/plugin', origin: { kind: 'plugin', plugin: 'example-plugin-a' } },
+      ],
+    });
+    source.register(
+      { id: 'example_plugin_b.note', order: 61, source: 'code', render: () => '乙' },
+      { kind: 'plugin', plugin: 'example-plugin-b' },
+    );
+
+    const owners = Object.fromEntries(
+      (await source.sections()).map((section) => [section.id, section.owner]),
+    );
+    expect(owners).toEqual({
+      identity: undefined,
+      example: 'example-plugin-a',
+      'example_plugin_b.note': 'example-plugin-b',
+    });
+  });
+});

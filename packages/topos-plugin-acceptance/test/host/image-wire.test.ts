@@ -275,8 +275,11 @@ function wikiImageModel(): ModelTransport & { readonly requests: TransportReques
       turn += 1;
       let chunks: readonly ModelStreamChunk[];
       if (turn === 1) {
-        chunks = wikiImageTurn('wiki-init', 'wiki_init', {});
+        // 知识库这一组是延迟加载的：先加载，`wiki_*` 从下一步起才在表上。
+        chunks = wikiImageTurn('load', 'load_capability', { names: ['wiki'] });
       } else if (turn === 2) {
+        chunks = wikiImageTurn('wiki-init', 'wiki_init', {});
+      } else if (turn === 3) {
         chunks = wikiImageTurn('wiki-ingest', 'wiki_ingest', {
           title: '架构图',
           path: 'input.png',

@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos 外部 Agent：委派执行、持续会话与隔离开发",
   "toposPlugin": {
-    "protocol": "1.9",
+    "protocol": "1.10",
     "runtime": {
       "entry": "dist/plugin.js",
       "nativeCapabilities": [
@@ -954,6 +954,23 @@
         "外部 Agent",
         "本机发现",
         "扫描本机"
+      ],
+      "deferred": [
+        {
+          "id": "external-agent",
+          "summary": "列出本机可用的外部 Agent，委托任务并查看进展、等待结果或取消。",
+          "tools": [
+            "external_agent_list",
+            "external_agent_dispatch",
+            "external_agent_send",
+            "external_agent_inspect",
+            "external_agent_wait",
+            "external_agent_cancel"
+          ],
+          "prompts": [
+            "external-agent"
+          ]
+        }
       ]
     }
   },

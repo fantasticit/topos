@@ -252,6 +252,10 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
   'run.tools': eventMap({
     runId: 'scalar',
     tools: { list: { name: 'scalar', description: 'text', inputSchema: 'payload' } },
+    // 协议次版本 2：延迟加载展开后的那条记下触发它的工具调用标识，标识不含正文。
+    expandedBy: 'scalar',
+    // 协议次版本 2：退回常驻的延迟组。组名与插件 id 是标识，原因是平台写的一句话。
+    deferredFallbacks: { list: { key: 'scalar', owner: 'scalar', reason: 'text' } },
   }),
   'session.forked': eventMap({
     parentSessionId: 'scalar',

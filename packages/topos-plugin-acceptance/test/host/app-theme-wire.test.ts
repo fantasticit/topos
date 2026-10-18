@@ -155,6 +155,12 @@ describe('外观设置面板的真实目录接线', () => {
   });
 });
 
+/**
+ * 外观这一组是延迟加载的（`openspec/changes/topos-deferred-capabilities`）：第一步先加载它，
+ * 第二步的工具表才是「模型能用的外观工具」那一张。
+ */
+const LOAD_THEME = { name: 'load_capability', input: { names: ['app-theme'] } } as const;
+
 function recordingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
   const requests: TransportRequest[] = [];
   return {
@@ -162,9 +168,20 @@ function recordingTransport(): ModelTransport & { readonly requests: TransportRe
     requests,
     async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
       requests.push(request);
-      yield { type: 'message_start', messageId: 'm1' };
-      yield { type: 'text_delta', text: '好' };
-      yield { type: 'stop', reason: 'end_turn' };
+      yield { type: 'message_start', messageId: `m${String(requests.length)}` };
+      if (requests.length === 1) {
+        yield { type: 'tool_call_start', callId: 'load', name: LOAD_THEME.name };
+        yield {
+          type: 'tool_call_input_delta',
+          callId: 'load',
+          partialJson: JSON.stringify(LOAD_THEME.input),
+        };
+        yield { type: 'tool_call_end', callId: 'load' };
+        yield { type: 'stop', reason: 'tool_use' };
+      } else {
+        yield { type: 'text_delta', text: '好' };
+        yield { type: 'stop', reason: 'end_turn' };
+      }
       yield { type: 'usage', usage: USAGE };
     },
   };
@@ -180,9 +197,11 @@ function recordingTransport(): ModelTransport & { readonly requests: TransportRe
  * 判据落在 `messages` 里那条 system 上：那是模型真正读到的那一份，
  * 不是我们以为装配出来的那一份。
  */
-async function seenByModel(
-  env: Readonly<Record<string, string>> = {},
-): Promise<{ readonly tools: readonly string[]; readonly system: string }> {
+async function seenByModel(env: Readonly<Record<string, string>> = {}): Promise<{
+  readonly tools: readonly string[];
+  readonly firstTools: readonly string[];
+  readonly system: string;
+}> {
   const transport = recordingTransport();
   await withHost(
     async (host: ToposHost) => {
@@ -206,7 +225,9 @@ async function seenByModel(
     (message) => (message as { role?: string }).role === 'system',
   );
   return {
-    tools: (request?.tools ?? []).map((tool) => tool.name),
+    // 加载之后的那一步（关掉外观时加载工具本身不在表上，只有一步）。
+    tools: (transport.requests.at(-1)?.tools ?? []).map((tool) => tool.name),
+    firstTools: (request?.tools ?? []).map((tool) => tool.name),
     system: JSON.stringify(system ?? {}),
   };
 }
@@ -247,9 +268,10 @@ async function changeUntilFilesystemObserved(
 }
 
 describe('桌面外观工具的接线', () => {
-  it('四件套都在模型的工具表里', async () => {
-    const { tools } = await seenByModel();
+  it('四件套都在模型的工具表里：加载之后的下一步出现，加载之前不占位置', async () => {
+    const { tools, firstTools } = await seenByModel();
 
+    expect(firstTools).not.toContain('theme_apply');
     expect(tools).toContain('theme_list');
     expect(tools).toContain('theme_save');
     expect(tools).toContain('theme_apply');
@@ -280,6 +302,7 @@ describe('桌面外观工具的接线', () => {
     expect(tools).not.toContain('theme_save');
     expect(tools).not.toContain('theme_list');
     expect(tools).not.toContain('theme_typography');
+    expect(tools).not.toContain('load_capability');
   });
 
   it('与技能安装共存：两类工具走的是两个字段，谁也不许盖掉谁', async () => {
@@ -459,7 +482,7 @@ function scriptedTransport(script: readonly { name: string; input: unknown }[]):
   return {
     id: 'theming',
     async *stream(): AsyncIterable<ModelStreamChunk> {
-      const call = script[step];
+      const call = [LOAD_THEME, ...script][step];
       const id = `c${String(step)}`;
       step += 1;
       yield { type: 'message_start', messageId: id };

@@ -216,6 +216,35 @@ describe('会话事件的登记表', () => {
     expect(result.value?.event['output']).not.toContain(FAKE_CREDENTIAL);
   });
 
+  it('延迟加载展开后的工具表带着触发它的调用标识导出（协议次版本 2）', () => {
+    const applied = redactSessionEvent(
+      4,
+      { type: 'run.tools', runId: 'r1', tools: [], expandedBy: 'c1' },
+      plain,
+    );
+
+    expect(applied.value?.event['expandedBy']).toBe('c1');
+    expect(applied.omitted).toBe(0);
+  });
+
+  it('退回常驻的延迟组随工具表导出：组名、插件与原因都在，一个字段都不丢', () => {
+    const applied = redactSessionEvent(
+      5,
+      {
+        type: 'run.tools',
+        runId: 'r1',
+        tools: [],
+        deferredFallbacks: [{ key: 'example', owner: '@fixture/a', reason: '示例原因' }],
+      },
+      plain,
+    );
+
+    expect(applied.value?.event['deferredFallbacks']).toEqual([
+      { key: 'example', owner: '@fixture/a', reason: '示例原因' },
+    ]);
+    expect(applied.omitted).toBe(0);
+  });
+
   it('**登记表上没有的事件类型整条不导出**——与未登记字段同一条规矩', () => {
     const applied = redactSessionEvent(
       9,

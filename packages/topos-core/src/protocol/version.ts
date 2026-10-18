@@ -39,8 +39,12 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  *   `blob` 块进模型历史（`openspec/changes/topos-read-image-block`）；老端忽略即按
  *   「附件只以定位符进日志」处理。`run.model` 多一个可选字段 `inputModalities`，重放据它
  *   决定是否内联历史里的图；老端忽略即按纯文本处理。
+ * - **2**：`run.tools` 同一 `runId` 可出现多条，后者自下一步起生效；多一个可选字段 `expandedBy`
+ *   （触发延迟加载展开的工具调用，`openspec/changes/topos-deferred-capabilities`）与 `deferredFallbacks`
+ *   （退回常驻的延迟组与原因，诊断用）。老端忽略即按
+ *   「又一份清单」展示。
  */
-export const PROTOCOL_MINOR_VERSION = 1;
+export const PROTOCOL_MINOR_VERSION = 2;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

@@ -141,6 +141,12 @@ const isPresentedDisplay: Guard = (value) => {
   );
 };
 
+const isDeferredFallback: Guard = (value) =>
+  isRecord(value) &&
+  ['key', 'owner', 'reason'].every((field) =>
+    isString((value as Readonly<Record<string, unknown>>)[field]),
+  );
+
 const entryValidators = {
   'session-started': (record) => hasShape(record, { sessionId: isString }, { cwd: isString }),
   'session-forked': (record) =>
@@ -155,7 +161,12 @@ const entryValidators = {
       { text: isString },
       { sections: isStringArray, promptHash: isString, inherited: isBoolean },
     ),
-  'run-tools': (record) => hasShape(record, { tools: arrayOf(isRunToolDefinition) }),
+  'run-tools': (record) =>
+    hasShape(
+      record,
+      { tools: arrayOf(isRunToolDefinition) },
+      { expandedBy: isString, deferredFallbacks: arrayOf(isDeferredFallback) },
+    ),
   user: (record) => hasShape(record, { text: isString, attachments: isNumber }),
   assistant: (record) =>
     hasShape(
@@ -225,7 +236,7 @@ const entryFields = {
   'session-started': ['sessionId', 'cwd'],
   'session-forked': ['parentSessionId', 'parentSeq', 'seedCount'],
   'system-prompt': ['text', 'sections', 'promptHash', 'inherited'],
-  'run-tools': ['tools'],
+  'run-tools': ['tools', 'expandedBy', 'deferredFallbacks'],
   user: ['text', 'attachments'],
   assistant: ['text', 'reasoning', 'toolCalls'],
   'approval-requested': [

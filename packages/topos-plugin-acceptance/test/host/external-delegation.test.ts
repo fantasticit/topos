@@ -88,7 +88,8 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
   const transport = {
     ...fixture.transport,
     async *stream(request: TransportRequest, context: TransportContext) {
-      if (requestIndex++ === 1) {
+      // 第 0 步加载外部 Agent 这一组、第 1 步委派，委派之后的那一步才是要卡住的「第二次请求」。
+      if (requestIndex++ === 2) {
         secondRequestEntered.resolve();
         await releaseSecondRequest.promise;
       }

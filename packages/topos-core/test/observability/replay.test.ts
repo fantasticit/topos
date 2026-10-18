@@ -378,6 +378,31 @@ describe('foldSessionReplay · 主分组是运行', () => {
     expect(replay.runs).toHaveLength(2);
   });
 
+  it('延迟加载展开后的那条工具表带出触发它的调用标识（协议次版本 2）', () => {
+    const tools = [
+      {
+        name: 'read',
+        description: '读取文件',
+        inputSchema: { type: 'object' as const, properties: {} },
+      },
+    ];
+    const run = runAt(
+      log(
+        runModel('r1', 'gpt-5'),
+        { type: 'run.tools', runId: 'r1', tools },
+        { type: 'run.tools', runId: 'r1', tools, expandedBy: 'c1' },
+        runSettled({ runId: 'r1' }),
+      ),
+      0,
+    );
+
+    const entries = run.entries.filter((entry) => entry.kind === 'run-tools');
+    expect(entries.map((entry) => ('expandedBy' in entry ? entry.expandedBy : undefined))).toEqual([
+      undefined,
+      'c1',
+    ]);
+  });
+
   it('把本轮冻结的工具表投影为已知条目，而不是只剩 run.tools 的逃生舱记录', () => {
     const run = runAt(
       log(

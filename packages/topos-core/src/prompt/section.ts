@@ -111,6 +111,13 @@ export interface PromptSection {
   readonly order: number;
   /** 这一节从哪来（md 路径，或代码注册时的自述标识）。遥测靠它定位版本。 */
   readonly source: string;
+  /**
+   * 插件来源的节由谁贡献（插件 id）。目录加载与代码注册时由来源盖上，核心节没有。
+   *
+   * 插件目录里的节用短 id（与 core 协调过），装配面上单看 id 认不出所有者；
+   * 延迟加载要按「所有者 + id」认节（`composition/deferred-prompt.ts`）。
+   */
+  readonly owner?: string;
   /** 缺省即恒为真。 */
   readonly when?: (context: PromptContext) => boolean;
   readonly render: (vars: Readonly<Record<string, string>>) => string;
@@ -426,6 +433,11 @@ export function assertSectionIdAllowed(section: PromptSection, origin: SectionOr
   );
 }
 
+/** 插件来源的节盖上所有者；核心来源原样返回。 */
+export function ownedSection(section: PromptSection, origin: SectionOrigin): PromptSection {
+  return origin.kind === 'plugin' ? { ...section, owner: origin.plugin } : section;
+}
+
 export interface PromptRegistryOptions {
   /** 覆盖插件允许区间；下界仍必须严格高于安全约束节。 */
   readonly pluginRange?: OrderRange;
@@ -470,9 +482,10 @@ export function createPromptRegistry(options: PromptRegistryOptions = {}): Promp
           { id: section.id },
         );
       }
-      entries.set(section.id, section);
+      const owned = ownedSection(section, origin);
+      entries.set(section.id, owned);
       return createDisposer(() => {
-        if (entries.get(section.id) === section) {
+        if (entries.get(section.id) === owned) {
           entries.delete(section.id);
         }
       });

@@ -73,6 +73,7 @@ export type {
   ClaimSource,
   LoopRunOptions,
   LoopRunResult,
+  LoopToolDeferral,
   StepClaim,
   ToolCallOutcome,
   ToolKindResolver,
@@ -91,6 +92,7 @@ export {
 } from './types.js';
 
 export { runAgentLoop } from './run.js';
+export { runToolDefinitionOf } from './tool-advertising.js';
 
 export type {
   ToolPresentationMaterializationSnapshot,

@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos 知识库插件：工作区里由模型维护、由人阅读的 wiki（含四件工具与它那一节提示词）",
   "toposPlugin": {
-    "protocol": "1.8",
+    "protocol": "1.10",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -115,6 +115,21 @@
       "consumedSlots": [],
       "internalTerms": [
         "wiki"
+      ],
+      "deferred": [
+        {
+          "id": "wiki",
+          "summary": "在工作区建立、导入、整理与查看由模型维护、供人阅读的知识库。",
+          "tools": [
+            "wiki_init",
+            "wiki_ingest",
+            "wiki_organize",
+            "wiki_status"
+          ],
+          "prompts": [
+            "wiki"
+          ]
+        }
       ]
     }
   },

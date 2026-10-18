@@ -42,6 +42,16 @@ function callsTeamStart(team: string): ModelTransport & { readonly requests: Tra
       requests.push(request);
       yield { type: 'message_start', messageId: `m${String(index)}` };
       if (index === 0) {
+        // 管理面是延迟加载的一组：先加载，`team_start` 从下一步起才在表上。
+        yield { type: 'tool_call_start', callId: 'load', name: 'load_capability' };
+        yield {
+          type: 'tool_call_input_delta',
+          callId: 'load',
+          partialJson: JSON.stringify({ names: ['team-admin'] }),
+        };
+        yield { type: 'tool_call_end', callId: 'load' };
+        yield { type: 'stop', reason: 'tool_use' };
+      } else if (index === 1) {
         yield { type: 'tool_call_start', callId: 'c0', name: 'team_start' };
         yield {
           type: 'tool_call_input_delta',
@@ -90,6 +100,7 @@ describe('模型召集团队之后，下一轮的工具表里才有黑板', () =
     expect(toolNamesOf(transport.requests[0])).not.toContain('blackboard_write');
     // 同一次运行的后半段也不该有——热插正是 D2 禁止的那件事。
     expect(toolNamesOf(transport.requests[1])).not.toContain('blackboard_write');
+    expect(toolNamesOf(transport.requests[2])).not.toContain('blackboard_write');
     // 下一次运行才有。
     expect(toolNamesOf(transport.requests.at(-1))).toContain('blackboard_write');
   });

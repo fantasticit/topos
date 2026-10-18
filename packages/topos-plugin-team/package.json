@@ -2,7 +2,7 @@
   "name": "@topos/plugin-team",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.8",
+    "protocol": "1.10",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -229,6 +229,21 @@
         "team",
         "团队块",
         "Agent 协作"
+      ],
+      "deferred": [
+        {
+          "id": "team-admin",
+          "title": "组建团队",
+          "summary": "召集已登记的团队，或新建团队与专家。",
+          "tools": [
+            "team_start",
+            "team_create",
+            "expert_create"
+          ],
+          "prompts": [
+            "team-admin"
+          ]
+        }
       ]
     }
   },

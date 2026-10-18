@@ -9,6 +9,8 @@ export interface SyntheticPluginCatalogEntry {
   readonly source: string;
   readonly assets?: Readonly<Record<string, string>> | undefined;
   readonly declares?: Readonly<Record<string, unknown>> | undefined;
+  /** 清单协议版本；缺省 1.1。用到新声明键（例如 `deferred`）时要给够门槛。 */
+  readonly protocol?: { readonly major: number; readonly minor: number } | undefined;
 }
 
 const EMPTY_DECLARATIONS = Object.freeze({
@@ -45,7 +47,7 @@ export async function stageSyntheticPluginCatalog(
     const manifest = {
       id: specification.id,
       version: '1.0.0',
-      protocol: { major: 1, minor: 1 },
+      protocol: specification.protocol ?? { major: 1, minor: 1 },
       runtime: { entry: 'dist/plugin.js' },
       capability: {
         key: specification.key,

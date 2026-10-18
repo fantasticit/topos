@@ -71,9 +71,21 @@ function recordingTransport(): ModelTransport & { readonly requests: TransportRe
     requests,
     async *stream(request): AsyncIterable<ModelStreamChunk> {
       requests.push(request);
-      yield { type: 'message_start', messageId: 'wiki-message' };
-      yield { type: 'text_delta', text: '已处理。' };
-      yield { type: 'stop', reason: 'end_turn' };
+      yield { type: 'message_start', messageId: `wiki-message-${String(requests.length)}` };
+      if (requests.length === 1) {
+        // 知识库这一组是延迟加载的：先加载，工具与那一节正文从下一步起才到模型面前。
+        yield { type: 'tool_call_start', callId: 'load', name: 'load_capability' };
+        yield {
+          type: 'tool_call_input_delta',
+          callId: 'load',
+          partialJson: JSON.stringify({ names: ['wiki'] }),
+        };
+        yield { type: 'tool_call_end', callId: 'load' };
+        yield { type: 'stop', reason: 'tool_use' };
+      } else {
+        yield { type: 'text_delta', text: '已处理。' };
+        yield { type: 'stop', reason: 'end_turn' };
+      }
       yield { type: 'usage', usage: USAGE };
     },
   };
@@ -101,7 +113,8 @@ async function modelRequest(disabled = false): Promise<TransportRequest> {
     },
     { transport, pluginContributions, pluginCatalog },
   );
-  const request = transport.requests[0];
+  // 加载之后的那一步（停用时加载工具不在表上，只有一步）。
+  const request = transport.requests.at(-1);
   if (request === undefined) {
     throw new Error('模型未收到知识库插件验收请求。');
   }
@@ -113,18 +126,19 @@ describe('知识库插件经通用宿主边界接线', () => {
     const enabled = await modelRequest();
     const toolNames = (enabled.tools ?? []).map((tool) => tool.name);
     const system = JSON.stringify(enabled.messages.find((message) => message.role === 'system'));
+    const delivered = JSON.stringify(enabled.messages.filter((message) => message.role === 'tool'));
     expect(toolNames).toEqual(
       expect.arrayContaining(['wiki_init', 'wiki_ingest', 'wiki_organize', 'wiki_status']),
     );
-    expect(system).toContain(WIKI_SCHEMA_FILE);
+    // 那一节正文随加载结果送达，不常驻系统提示词。
+    expect(delivered).toContain(WIKI_SCHEMA_FILE);
+    expect(system).not.toContain(WIKI_SCHEMA_FILE);
 
     const disabled = await modelRequest(true);
     expect(
       (disabled.tools ?? []).map((tool) => tool.name).filter((name) => name.startsWith('wiki_')),
     ).toEqual([]);
-    expect(
-      JSON.stringify(disabled.messages.find((message) => message.role === 'system')),
-    ).not.toContain(WIKI_SCHEMA_FILE);
+    expect(JSON.stringify(disabled.messages)).not.toContain(WIKI_SCHEMA_FILE);
   });
 
   it('斜杠动作从 app-action 贡献进入通用命令表，并随能力开关消失', async () => {

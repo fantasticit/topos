@@ -22,6 +22,10 @@ interface SyntheticPluginOptions {
   readonly backgroundServices?: readonly { readonly id: string }[];
   readonly environmentKey?: string;
   readonly pinnedReason?: string;
+  /** 清单协议；缺省 1.0。用到新声明键（例如 `deferred`）时给够门槛。 */
+  readonly protocol?: string;
+  readonly tools?: readonly { readonly id: string }[];
+  readonly deferred?: readonly Readonly<Record<string, unknown>>[];
 }
 
 /** 构造不携带任何官方插件语义的平台测试清单。 */
@@ -31,7 +35,7 @@ export function syntheticPluginManifest(options: SyntheticPluginOptions): ToposP
       name: options.id,
       version: '0.0.1',
       toposPlugin: {
-        protocol: '1.0',
+        protocol: options.protocol ?? '1.0',
         runtime: { entry: 'dist/plugin.js' },
         capability: {
           key: options.key,
@@ -51,7 +55,8 @@ export function syntheticPluginManifest(options: SyntheticPluginOptions): ToposP
             : { activationDescription: options.activationDescription }),
         },
         declares: {
-          tools: [],
+          tools: options.tools ?? [],
+          ...(options.deferred === undefined ? {} : { deferred: options.deferred }),
           prompts: [],
           controls: options.controls ?? [],
           ...(options.peerOnlyControls === undefined

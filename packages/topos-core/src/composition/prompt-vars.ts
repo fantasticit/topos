@@ -43,7 +43,12 @@ import { AGENT_RUNTIMES_ENV, describeRuntimeInventory } from '../node/agent-env.
  * 顺序无所谓（静态那道闸两侧都排序后比较），但**每一行都要有一个真的用它的节**：
  * 多一个 = 上面第二条那个不响的形态，少一个 = `MISSING_VAR`。
  */
-export const PROMPT_VAR_NAMES = ['workspaceRoot', 'runtimeInventory', 'today'] as const;
+export const PROMPT_VAR_NAMES = [
+  'workspaceRoot',
+  'runtimeInventory',
+  'today',
+  'deferredCapabilityIndex',
+] as const;
 
 export type PromptVarName = (typeof PROMPT_VAR_NAMES)[number];
 
@@ -89,6 +94,11 @@ export interface PromptVarSources {
    * 「同一份输入装出同一份提示词」就不再成立，用例也没法钉住某一天。
    */
   readonly now?: (() => Date) | undefined;
+  /**
+   * 延迟加载索引，一组一行（`composition/deferred-prompt.ts` 算出）。**有兜底**：空串——
+   * 没有激活组时那一节的 `when` 为假，不渲染；给空串只为让闭集完整。
+   */
+  readonly deferredCapabilityIndex?: string | undefined;
 }
 
 /**
@@ -105,6 +115,7 @@ export function promptVarsOf(sources: PromptVarSources): PromptVars {
     workspaceRoot: sources.workspaceRoot,
     runtimeInventory: describeRuntimeInventory(sources.env?.[AGENT_RUNTIMES_ENV]),
     today: localDateOf((sources.now ?? (() => new Date()))()),
+    deferredCapabilityIndex: sources.deferredCapabilityIndex ?? '',
   };
 }
 

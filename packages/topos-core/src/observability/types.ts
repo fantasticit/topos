@@ -11,7 +11,12 @@
  */
 import type { RunStatus } from '../protocol/events.js';
 import type { ExtensionDisplay } from '../protocol/presentation.js';
-import type { RunToolDefinition, SessionEvent, SessionEventType } from '../session/types.js';
+import type {
+  RunToolDefinition,
+  RunToolsEvent,
+  SessionEvent,
+  SessionEventType,
+} from '../session/types.js';
 import type { StoredRecord } from '../store/types.js';
 import type { ToolErrorCode } from '../tools/types.js';
 
@@ -337,7 +342,10 @@ export const REPLAY_ENTRY_KINDS = [
   'session-started',
   'session-forked',
   'system-prompt',
-  /** 首个模型请求前冻结的本轮工具清单。 */
+  /**
+   * 本轮广告给模型的工具清单。首条在首个模型请求前；延迟加载展开后同一运行再多一条
+   * （协议次版本 2），某一步的表 = 该步之前最近的一条（`toolTableAt`）。
+   */
   'run-tools',
   'user',
   'assistant',
@@ -424,6 +432,10 @@ export type ReplayEntry =
   | (ReplayEntryBase & {
       readonly kind: 'run-tools';
       readonly tools: readonly RunToolDefinition[];
+      /** 延迟加载展开后的那条：触发它的工具调用标识（协议次版本 2）。首条没有。 */
+      readonly expandedBy?: string;
+      /** 退回常驻的延迟组与原因（诊断用）。 */
+      readonly deferredFallbacks?: RunToolsEvent['deferredFallbacks'];
     })
   | (ReplayEntryBase & {
       readonly kind: 'user';

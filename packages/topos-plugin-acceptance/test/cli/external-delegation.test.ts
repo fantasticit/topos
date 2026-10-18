@@ -112,6 +112,11 @@ it('普通 CLI 主运行只经发行 catalog 启动外部进程，下一轮收�
     userId: 'local',
     workspaceId: 'default',
     createIfMissing: true,
+    /*
+     * 与运行体同一张贡献表：产线上两者本来就是同一份。从前这里漏了它，插件的提示词目录
+     * 不进工作区、那一节静默缺席；延迟加载组引用节 id 之后，缺席会在装配处当场报错（D7）。
+     */
+    pluginContributions: pluginHost.registry,
   });
   await mkdir(workspace.scope.root, { recursive: true });
   const session = openSession(workspace, 'owner');
@@ -146,7 +151,9 @@ it('普通 CLI 主运行只经发行 catalog 启动外部进程，下一轮收�
     };
 
     expect((await body('first')(channel)).status).toBe('ok');
-    expect(fixture.requests[0]?.tools?.map((tool) => tool.name)).toContain(
+    // 第一步加载外部 Agent 这一组，委派工具从第二步起在表上。
+    expect(fixture.requests[0]?.tools?.map((tool) => tool.name)).toContain('load_capability');
+    expect(fixture.requests[1]?.tools?.map((tool) => tool.name)).toContain(
       'external_agent_dispatch',
     );
     await expect
@@ -185,6 +192,11 @@ it('发行 catalog 中的 External Agent 被部署策略停用时不创建 runti
     userId: 'local',
     workspaceId: 'default',
     createIfMissing: true,
+    /*
+     * 与运行体同一张贡献表：产线上两者本来就是同一份。从前这里漏了它，插件的提示词目录
+     * 不进工作区、那一节静默缺席；延迟加载组引用节 id 之后，缺席会在装配处当场报错（D7）。
+     */
+    pluginContributions: pluginHost.registry,
   });
   await mkdir(workspace.scope.root, { recursive: true });
   const session = openSession(workspace, 'owner');
