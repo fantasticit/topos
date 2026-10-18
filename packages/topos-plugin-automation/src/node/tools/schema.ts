@@ -38,7 +38,8 @@ const TIME_OF_DAY = {
 const CADENCE = {
   type: 'object',
   description:
-    '重复的周期。daily 不需要别的字段；weekly 要 weekday（0 是周日，6 是周六）；' +
+    '重复的周期。daily 不需要别的字段；weekly 要 weekday（0 是周日，6 是周六），' +
+    '一条任务只认一天，一周多天要建多条任务；' +
     'monthly 要 dayOfMonth（1 到 31，遇到没有那一天的月份自动跳过）。',
   properties: {
     unit: { type: 'string', enum: [...AUTOMATION_CALENDAR_UNITS] },
@@ -77,7 +78,7 @@ export const AUTOMATION_TRIGGER_VARIANTS: readonly Record<string, unknown>[] = [
   },
   {
     type: 'object',
-    description: '按固定间隔重复。相位锚点由系统定在周期网格上，因此不需要（也不能）指定起算时刻。',
+    description: '按固定间隔重复：每 N 分钟或每 N 小时。起算时刻由系统确定，不需要也不能指定。',
     properties: {
       kind: { type: 'string', const: 'interval' },
       every: { type: 'integer', minimum: 1, maximum: 100000 },
@@ -90,7 +91,11 @@ export const AUTOMATION_TRIGGER_VARIANTS: readonly Record<string, unknown>[] = [
     description: '在某个时刻只运行一次。跑过之后这条任务会自动停用。',
     properties: {
       kind: { type: 'string', const: 'once' },
-      date: { type: 'string', pattern: LOCAL_DATE_PATTERN, description: '本地日期 YYYY-MM-DD。' },
+      date: {
+        type: 'string',
+        pattern: LOCAL_DATE_PATTERN,
+        description: '本地日期 YYYY-MM-DD。已过去的日期会让任务建成后一次都不运行。',
+      },
       at: TIME_OF_DAY,
     },
     required: ['kind', 'date', 'at'],
@@ -98,7 +103,19 @@ export const AUTOMATION_TRIGGER_VARIANTS: readonly Record<string, unknown>[] = [
 ];
 
 /**
+ * 三种形态各一例，**每行一例**：说明里照抄就能用，`test/prompts.test.ts` 把它们逐行抠出来
+ * 真的建一遍。`once` 的日期必须是占位——写死的日期总有一天会过期。
+ */
+const TRIGGER_EXAMPLES = [
+  '{"kind":"calendar","cadence":{"unit":"daily"},"at":{"hour":9,"minute":30}}',
+  '{"kind":"interval","every":5,"unit":"minutes"}',
+  '{"kind":"once","date":"YYYY-MM-DD","at":{"hour":16,"minute":0}}',
+].join('\n');
+
+/**
  * 触发那一格。**`type` 与变体表缺一不可，两样各堵一个真出现过的坏结果。**
+ *
+ * 「不接受 cron」只在这一格说一次：它是这一格的值域约束，工具描述不再重复。
  *
  * ## `type: 'object'`：漏了它，模型会把这一格当成一段文本
  *
@@ -124,8 +141,9 @@ export const AUTOMATION_TRIGGER_VARIANTS: readonly Record<string, unknown>[] = [
 const TRIGGER = {
   type: 'object',
   description:
-    '触发时间，三选一，必须是一个 JSON 对象（不是一段 JSON 文本，也不是数组），' +
-    '例如 {"kind":"interval","every":5,"unit":"minutes"}。不接受 cron 表达式。',
+    '触发时间，三选一，必须是一个 JSON 对象（不是一段 JSON 文本，也不是数组）。三种形态各一例：\n' +
+    `${TRIGGER_EXAMPLES}\n` +
+    'once 的 date 换成实际日期。不接受 cron 表达式；三种形态表达不了的部分，告诉用户哪一部分表达不了。',
   anyOf: AUTOMATION_TRIGGER_VARIANTS,
 };
 
@@ -241,23 +259,31 @@ const TASK_ID = {
     '只允许字母、数字与 . _ -，必须以字母或数字开头。',
 };
 
+/** 新建侧多一句重名规则：修改与删除按标识找已有的那一条，不存在重名一说。 */
+const CREATE_TASK_ID = {
+  ...TASK_ID,
+  description: `${TASK_ID.description}重名不会覆盖，会直接失败；要改已有的那一条用 automation_update。`,
+};
+
 export const AUTOMATION_CREATE_SCHEMA: ToolInputSchema = {
   type: 'object',
   properties: {
-    taskId: TASK_ID,
+    taskId: CREATE_TASK_ID,
     name: { type: 'string', description: '给人看的任务名称。' },
     prompt: {
       type: 'string',
       description:
-        '到点时这次运行收到的全部指令。那一刻没有人在场：不要写"提醒我…"、不要提问、' +
-        '不要依赖当前这段对话的上下文。要写成一条自足的指令，交代清楚读哪里、做什么判断、' +
-        '把结果留在哪里（写进知识库、生成产物、追加到某个文件）。',
+        '到点时这次运行收到的全部指令。运行开在一个全新会话里，那一刻没有人在场：' +
+        '不要写"提醒我…"，不要提问，不要依赖当前这段对话的上下文。' +
+        '写成一条自足、能自己产出可留存结果的指令，交代清楚读哪里、做什么判断、把结果留在哪里' +
+        '（缺省的 read-only 权限下只能生成产物；写进其他文件需要 workspace-write），' +
+        '以及什么情况算没有可报告的内容。写完自检：不了解这段对话的人照着它能否独立完成并留下结果。',
     },
     workspaceId: {
       type: 'string',
       description:
-        '这条任务在哪个工作区里执行。**必填**：没有工作区的任务存得进去、每次到点都会失败。' +
-        '不确定用哪一个就先问用户。',
+        '这条任务在哪个工作区里执行。必填：没有工作区的任务存得进去、每次到点都会失败。' +
+        '不确定用哪一个就先问用户，不要自行挑选。',
     },
     trigger: TRIGGER,
     ...CREATE_OPTIONAL_FIELDS,
