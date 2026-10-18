@@ -149,7 +149,7 @@ export const RUNTIME_INVENTORY_UNKNOWN =
  */
 const INVENTORY_PREFACE = '以下为运行开始时的探测结果：';
 const INVENTORY_RULES =
-  `标为「${RUNTIME_ABSENT_TEXT}」的命令不可用，不尝试替代命令名。` +
+  `标为「${RUNTIME_ABSENT_TEXT}」的命令在本机不存在，换名称或安装方式也不会出现。` +
   '带绝对路径的直接使用，无需再次验证。未列出的命令先探测再使用。' +
   '所需命令缺失时，告诉用户缺少什么，不自行安装。';
 
