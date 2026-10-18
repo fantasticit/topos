@@ -143,9 +143,9 @@ describe('本包的提示词节按标志开关', () => {
      * 而声明了 `dependsOn` 的项现在建出来就是受阻的，那句话因此从半真变成了会误导。
      * 现在断的是改过之后这一节里只有它讲得出的那件事。
      */
-    expect(closed.text).not.toContain('其余几种受阻的恢复要你自己做');
+    expect(closed.text).not.toContain('其他原因造成的受阻需要你自行恢复');
     expect(opened.sections.some((section) => section.id === 'work')).toBe(true);
-    expect(opened.text).toContain('其余几种受阻的恢复要你自己做');
+    expect(opened.text).toContain('其他原因造成的受阻需要你自行恢复');
   });
 
   it('approval 为假则审批节一个字都不在；为真则必在', async () => {

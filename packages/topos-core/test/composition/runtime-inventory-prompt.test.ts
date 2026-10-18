@@ -25,6 +25,7 @@ import { BUILTIN_PROMPTS_DIR } from '@/composition/prompts.js';
 import { promptVarsOf } from '@/composition/prompt-vars.js';
 import {
   AGENT_RUNTIMES_ENV,
+  RUNTIME_ABSENT_TEXT,
   RUNTIME_INVENTORY_UNKNOWN,
   describeRuntimeInventory,
 } from '@/node/agent-env.js';
@@ -50,7 +51,7 @@ describe('运行时清单要写进提示词', () => {
     expect(vars.runtimeInventory).toContain('/usr/bin/node');
     // `absent` 是给机器读的写法；摆进提示词的必须是模型不会误解的那一句。
     expect(vars.runtimeInventory).not.toContain('absent');
-    expect(vars.runtimeInventory).toContain('这台机器上没有');
+    expect(vars.runtimeInventory).toContain(`- npm：${RUNTIME_ABSENT_TEXT}`);
   });
 
   it('没拿到环境表时如实说不知道，不编一份', () => {
@@ -66,7 +67,7 @@ describe('运行时清单要写进提示词', () => {
     const text = describeRuntimeInventory('node=/usr/bin/node;垃圾段落;git=absent');
 
     expect(text).toContain('- node：/usr/bin/node');
-    expect(text).toContain('- git：**这台机器上没有**');
+    expect(text).toContain(`- git：${RUNTIME_ABSENT_TEXT}`);
     expect(text).not.toContain('垃圾段落');
   });
 

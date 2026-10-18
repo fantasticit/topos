@@ -242,10 +242,14 @@ describe('模型档案配了上下文窗口', () => {
     expect(pressure[0]?.limitTokens).toBe(100);
   });
 
+  /*
+   * 窗口取一个**必然被系统提示词撑爆**、又不等于上一条那个 100 的数。从前取 4321，
+   * 它能不能撑爆取决于提示词当时有多长——提示词一压缩，提醒就不再触发，断言落空。
+   */
   it('上限原样透传，不是写死的某个数', async () => {
-    const events = await driveOnce({ contextWindow: 4321 });
+    const events = await driveOnce({ contextWindow: 321 });
 
-    expect(pressuresOf(events)[0]?.limitTokens).toBe(4321);
+    expect(pressuresOf(events)[0]?.limitTokens).toBe(321);
   });
 });
 
