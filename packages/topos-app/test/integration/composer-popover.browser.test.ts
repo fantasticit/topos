@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Browser } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { browserTestCacheDir } from '@/../vitest.browser-cache.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const shots = process.env['TOPOS_COMPOSER_POPOVER_SHOTS'];
@@ -26,6 +27,7 @@ beforeAll(async () => {
   server = await createServer({
     root,
     configFile: false,
+    cacheDir: browserTestCacheDir(import.meta.url),
     plugins: [react()],
     resolve: { alias: { '@': path.join(root, 'src') } },
     // 插件界面跑在 sandbox iframe 里（不透明来源），取资源要放开跨源。

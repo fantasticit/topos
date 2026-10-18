@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { browserTestCacheDir } from '@/../vitest.browser-cache.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 let server: ViteDevServer;
@@ -14,6 +15,7 @@ beforeAll(async () => {
   server = await createServer({
     root,
     configFile: false,
+    cacheDir: browserTestCacheDir(import.meta.url),
     plugins: [react()],
     resolve: { alias: { '@': path.join(root, 'src') } },
     server: { host: '127.0.0.1', port: 0 },
