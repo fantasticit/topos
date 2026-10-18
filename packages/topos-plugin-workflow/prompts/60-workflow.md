@@ -1,7 +1,7 @@
 ---
 id: workflow
 order: 60
-when: plugin.topos_plugin_workflow
+when: workflowCatalog
 ---
 
 ## 流程

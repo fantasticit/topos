@@ -29,7 +29,7 @@ import {
   type PromptFileSystem,
 } from '@topos/core';
 
-import { WORKFLOW_PLUGIN_ID, WORKFLOW_PROMPT_FLAG, workflowPromptVars } from '@/plugin';
+import { WORKFLOW_CATALOG_PROMPT_FLAG, WORKFLOW_PLUGIN_ID, workflowPromptVars } from '@/plugin';
 import { WORKFLOW_LIST_TOOL_NAME, WORKFLOW_TOOL_NAMES } from '@/tools';
 import { WORKFLOW_PROMPTS_DIR, workflowPromptDir } from '@/node/prompts';
 
@@ -97,12 +97,12 @@ describe('流程提示词节', () => {
    *
    * 不一致的后果不是"这一节不出现"，是整份系统提示词**装不出来**：
    * `assemblePrompt` 对引用了未声明标志的节抛 `UNKNOWN_FLAG`。宿主照着
-   * `WORKFLOW_PROMPT_FLAG` 填 `promptContext.flags`，两边对不上就当场炸。
+   * `WORKFLOW_CATALOG_PROMPT_FLAG` 填 `promptContext.flags`，两边对不上就当场炸。
    */
   it('when 引用的标志名就是包导出的那一个', async () => {
     const text = await readFile(FILE, 'utf8');
 
-    expect(text).toContain(`when: ${WORKFLOW_PROMPT_FLAG}`);
+    expect(text).toContain(`when: ${WORKFLOW_CATALOG_PROMPT_FLAG}`);
   });
 });
 
@@ -124,11 +124,11 @@ describe('真装配一次', () => {
     const sections = [always, ...(await loadPromptSections(promptFs, WORKFLOW_PROMPTS_DIR))];
 
     const closed = assemblePrompt(sections, {
-      flags: { [WORKFLOW_PROMPT_FLAG]: false },
+      flags: { [WORKFLOW_CATALOG_PROMPT_FLAG]: false },
       vars: VARS,
     });
     const opened = assemblePrompt(sections, {
-      flags: { [WORKFLOW_PROMPT_FLAG]: true },
+      flags: { [WORKFLOW_CATALOG_PROMPT_FLAG]: true },
       vars: VARS,
     });
 
@@ -154,11 +154,11 @@ describe('真装配一次', () => {
     const sections = [always, ...(await loadPromptSections(promptFs, WORKFLOW_PROMPTS_DIR))];
 
     const closed = assemblePrompt(sections, {
-      flags: { [WORKFLOW_PROMPT_FLAG]: false },
+      flags: { [WORKFLOW_CATALOG_PROMPT_FLAG]: false },
       vars: VARS,
     });
     const opened = assemblePrompt(sections, {
-      flags: { [WORKFLOW_PROMPT_FLAG]: true },
+      flags: { [WORKFLOW_CATALOG_PROMPT_FLAG]: true },
       vars: VARS,
     });
 
