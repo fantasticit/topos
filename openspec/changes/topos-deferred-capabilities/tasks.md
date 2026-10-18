@@ -84,6 +84,35 @@
 | 桌面根不递退回原因                          | 桌面 Wire 红 1                                          |
 | 数据变异：核心节提到一件延迟工具            | 装配矩阵红 4（两档发行目录 × 既有工具判据与新首步判据） |
 
+## 6. 第二轮审查修订（2026-10-17）
+
+- [x] 6.1 D2 判据 2 只认配对结果不是错误的组内工具调用；「在表上」与「说明在历史里」拆成两个状态
+      （`RestoredExpansions = { advertised, documented }`）。只靠组内调用恢复的组再加载仍送达正文。
+      用例：被拒调用不算展开（纯函数）；压缩摘掉加载结果、保留成功的组内调用 → 下一次运行在表上、再加载拿到正文（端到端）
+- [x] 6.2 退回留痕改走首条 `run.tools` 的 `deferredFallbacks`（记账事件，不进对话流），不再写 `session.notice`；
+      同一会话同组同原因只记一次；只对组内工具在本次最终表上的组记；不延迟的运行不记；组合根层改为交整组
+      （`deferredToolGroupRejections`），在场判定统一在 core；派生运行经 `projectDerivedRunConfig` 时摘掉，不照抄。
+      导出脱敏、重放条目、重放校验同步登记。没有改 app
+- [x] 6.3 「节在本次装配里不存在」用例断言加载工具入参枚举只剩仍激活的组
+- [x] 6.4 runtime 删掉读盘的节存在性检查（core `demoteMissingSections` 已覆盖，判据只留一处），只做撞名
+- [x] 6.5 runtime 用例断言契约 `RESERVED_TOOL_NAMES` 含 core 的 `LOAD_CAPABILITY_TOOL_NAME`
+- [x] 6.6 `expandedBy` 指向被替换调用、后置拦截器改写结果仍广告，记入 design §9
+- [x] 6.7 派生运行用例改走真实派生注册点 `projectDerivedRunConfig`，并补反向用例（带白名单不延迟、不留痕）
+- [x] 6.8 变异检验（逐字节还原，sha1 前后一致）：
+
+| 变异                     | 结果                    |
+| ------------------------ | ----------------------- |
+| 被拒的组内调用也算展开   | `deferred-session` 红 1 |
+| 在表上即视为说明已在历史 | `deferred-session` 红 1 |
+| 入参枚举构造时只算一次   | `deferred-groups` 红 1  |
+| 留痕不去重               | `deferred-session` 红 1 |
+| 不在场的退回也留痕       | `deferred-groups` 红 1  |
+| 派生运行照抄退回         | `deferred-groups` 红 1  |
+| 不延迟的运行也记退回     | `deferred-groups` 红 1  |
+| 契约保留名与 core 不一致 | runtime 红 1            |
+
+§5.9 里「runtime 不查节存在」「退回不留痕」两行对应的实现已随 6.2 / 6.4 改写，以本节为准。
+
 ## 已知口子
 
 见 design §9。
