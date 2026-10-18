@@ -2,7 +2,7 @@
   "name": "@topos/plugin-image-generation",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -95,7 +95,8 @@
       "interceptors": [],
       "backgroundServices": [],
       "providedSlots": [],
-      "consumedSlots": []
+      "consumedSlots": [],
+      "internalTerms": []
     }
   },
   "description": "Topos 图像生成插件：让用户为这一块指派的模型画一张图，落回工作区（image_generate）",

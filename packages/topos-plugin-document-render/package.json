@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos 文档渲染插件：把工作区里的 PDF 与 Office 文档逐页渲染成图片（render_document）",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -69,7 +69,8 @@
         }
       ],
       "providedSlots": [],
-      "consumedSlots": []
+      "consumedSlots": [],
+      "internalTerms": []
     }
   },
   "type": "module",

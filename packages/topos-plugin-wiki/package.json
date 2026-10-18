@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos 知识库插件：工作区里由模型维护、由人阅读的 wiki（含四件工具与它那一节提示词）",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -112,7 +112,10 @@
           "id": "@topos/plugin-wiki.image-understanding"
         }
       ],
-      "consumedSlots": []
+      "consumedSlots": [],
+      "internalTerms": [
+        "wiki"
+      ]
     }
   },
   "type": "module",

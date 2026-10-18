@@ -27,7 +27,10 @@
       "modelSlots": []
     },
     "declares": {
-      "internalTerms": [],
+      "internalTerms": [
+        "automation",
+        "定时任务块"
+      ],
       "tools": [
         {
           "id": "automation_create",

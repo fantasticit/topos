@@ -2,7 +2,7 @@
   "name": "@topos/plugin-workflow",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.8",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -111,7 +111,10 @@
       "interceptors": [],
       "backgroundServices": [],
       "providedSlots": [],
-      "consumedSlots": []
+      "consumedSlots": [],
+      "internalTerms": [
+        "workflow 块"
+      ]
     }
   },
   "description": "Topos 流程插件：工作项树的模板来源（解析 / 实例化 / 诊断 / 两件套工具）",

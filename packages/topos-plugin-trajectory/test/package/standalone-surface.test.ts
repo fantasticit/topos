@@ -22,7 +22,7 @@ const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'),
 
 describe('轨迹独立界面', () => {
   it('manifest 声明通用会话观察槽和插件自有嵌入式产物', () => {
-    expect(manifest.toposPlugin.protocol).toBe('1.1');
+    expect(manifest.toposPlugin.protocol).toBe('1.8');
     expect(manifest.toposPlugin.declares.surfaces).toEqual([
       expect.objectContaining({
         id: 'trajectory',
