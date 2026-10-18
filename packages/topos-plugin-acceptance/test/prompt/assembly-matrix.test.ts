@@ -80,6 +80,8 @@ import {
   PROMPT_FLAG_NAMES,
   LOAD_CAPABILITY_TOOL_NAME,
   PromptError,
+  deferredCapabilityIndexOf,
+  type ActiveDeferredGroup,
   assemblePrompt,
   renderSections,
   assertOrderAllowed,
@@ -175,8 +177,11 @@ interface BundledPlugin {
   readonly id: string;
   readonly tools: readonly string[];
   /** manifest 声明的延迟加载组：组名、摘要、组内工具、节 id。 */
+  /** 能力标题：组没写 `title` 时索引行用它（与 `resolveDeferredToolGroups` 同一条缺省）。 */
+  readonly title: string;
   readonly deferred: readonly {
     readonly id: string;
+    readonly title?: string;
     readonly summary: string;
     readonly tools: readonly string[];
     readonly prompts: readonly string[];
@@ -227,11 +232,12 @@ function manifestOf(dir: string): {
   readonly tools: readonly string[];
   readonly requires: readonly string[];
   readonly declaresPrompts: boolean;
+  readonly title: string;
   readonly deferred: BundledPlugin['deferred'];
 } {
   const raw = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as {
     readonly toposPlugin: {
-      readonly capability: { readonly requires: readonly string[] };
+      readonly capability: { readonly requires: readonly string[]; readonly title: string };
       readonly declares: {
         readonly tools: readonly { readonly id: string }[];
         readonly prompts: readonly unknown[];
@@ -243,6 +249,7 @@ function manifestOf(dir: string): {
     tools: raw.toposPlugin.declares.tools.map((tool) => tool.id),
     requires: raw.toposPlugin.capability.requires,
     declaresPrompts: raw.toposPlugin.declares.prompts.length > 0,
+    title: raw.toposPlugin.capability.title,
     deferred: raw.toposPlugin.declares.deferred ?? [],
   };
 }
@@ -276,6 +283,7 @@ function bundledPluginOf(id: string): BundledPlugin {
   return {
     id,
     tools: manifest.tools,
+    title: manifest.title,
     deferred: manifest.deferred,
     requires: manifest.requires,
     sections,
@@ -303,6 +311,8 @@ interface Violations {
   readonly tools: Map<string, string>;
   readonly sections: Map<string, string>;
   readonly vars: Map<string, string>;
+  /** 延迟格里留在系统提示词的节提到了首步不在表上的工具（延迟组的工具展开前不在表上）。 */
+  readonly firstStep: Map<string, string>;
   cellCount: number;
 }
 
@@ -490,9 +500,11 @@ class MatrixBuilder {
     readonly groups: readonly string[];
     readonly sections: ReadonlySet<PromptSection>;
     readonly index: string;
+    /** 首步的工具表：延迟组的工具不在，加载工具在。 */
+    readonly firstTable: ReadonlySet<string>;
   } {
     if (cell.role === 'member') {
-      return { groups: [], sections: new Set(), index: '' };
+      return { groups: [], sections: new Set(), index: '', firstTable: table };
     }
     const active = [...cell.present].flatMap((id) => {
       const plugin = this.pluginById.get(id);
@@ -500,6 +512,18 @@ class MatrixBuilder {
         .filter((group) => group.tools.some((tool) => table.has(tool)))
         .map((group) => ({ plugin, group }));
     });
+    const groups: readonly ActiveDeferredGroup[] = active.map(({ plugin, group }) => ({
+      group: {
+        key: group.id,
+        title: group.title ?? plugin?.title ?? group.id,
+        summary: group.summary,
+        owner: plugin?.id ?? '',
+        toolNames: group.tools,
+        sectionIds: group.prompts,
+      },
+      toolNames: group.tools.filter((tool) => table.has(tool)),
+    }));
+    const hidden = new Set(groups.flatMap((entry) => entry.toolNames));
     return {
       groups: active.map(({ group }) => group.id),
       sections: new Set(
@@ -507,7 +531,12 @@ class MatrixBuilder {
           (plugin?.sections ?? []).filter((section) => group.prompts.includes(section.id)),
         ),
       ),
-      index: active.map(({ group }) => `- ${group.id}：${group.summary}`).join('\n'),
+      // 与产线同一个函数，不在这里另写一份索引格式。
+      index: deferredCapabilityIndexOf(groups),
+      firstTable: new Set([
+        ...[...table].filter((tool) => !hidden.has(tool)),
+        ...(groups.length > 0 ? [LOAD_CAPABILITY_TOOL_NAME] : []),
+      ]),
     };
   }
 
@@ -516,12 +545,14 @@ class MatrixBuilder {
       tools: new Map(),
       sections: new Map(),
       vars: new Map(),
+      firstStep: new Map(),
       cellCount: 0,
     };
     for (const cell of this.cells()) {
       out.cellCount += 1;
       const label = describeCell(cell);
       let text: string;
+      let system: string;
       const table = this.toolTableOf(cell);
       const deferral = this.deferralOf(cell, table);
       try {
@@ -529,10 +560,8 @@ class MatrixBuilder {
         const vars = { ...this.varsOf(cell, flags), deferredCapabilityIndex: deferral.index };
         const context = { flags, vars };
         const kept = this.allSections.filter((section) => !deferral.sections.has(section));
-        text = [
-          assemblePrompt(kept, context).text,
-          renderSections([...deferral.sections], context),
-        ].join('\n\n');
+        system = assemblePrompt(kept, context).text;
+        text = [system, renderSections([...deferral.sections], context)].join('\n\n');
       } catch (error) {
         // 装不出来（MISSING_VAR / UNKNOWN_FLAG）也是一格的结论：记下来接着跑，不让一格炸掉整张矩阵。
         const code = error instanceof PromptError ? error.code : String(error);
@@ -547,6 +576,8 @@ class MatrixBuilder {
         cell,
         out.tools,
       );
+      // 首步那一格：留在系统提示词里的节，提到的工具必须已经在首步的表上。
+      checkTools(system, deferral.firstTable, cell, out.firstStep);
       checkSectionReferences(text, label, out.sections);
       if (text.includes('{{') && !out.vars.has('{{')) {
         out.vars.set('{{', label);
@@ -632,6 +663,10 @@ describe.each(PROFILES)('装配矩阵（$name 发行目录）', (profile) => {
 
   it('提示词里出现的每个 `xxx_yyy` 工具名都在那一格的工具表里', () => {
     expect(listed(matrix.violations.tools)).toEqual([]);
+  });
+
+  it('延迟格里留在系统提示词的节，提到的每个工具都在首步的工具表上', () => {
+    expect(listed(matrix.violations.firstStep)).toEqual([]);
   });
 
   it('每个「见「X」那一节」引用的 X 都是那一格装配结果里的标题', () => {
