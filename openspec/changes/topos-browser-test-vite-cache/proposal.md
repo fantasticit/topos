@@ -52,6 +52,15 @@
 
 每份用例第一次冷跑时各自预构建一遍依赖，冷启动更慢；之后每份沿用自己的缓存。`node_modules/.vite-browser/` 下多出 28 个缓存目录。
 
+## 已知口子
+
+本修法消除的是用例之间的缓存串扰，没有改变 Vite「缓存有效就不再爬入口」这条机制：
+
+- Vite 6 的配置哈希（`getConfigHash`）只计 `define`、`mode`、`root`、`resolve`、`assetsInclude`、插件名，以及 `optimizeDeps.include`、`optimizeDeps.exclude`、`optimizeDeps.esbuildOptions`，不计 `optimizeDeps.entries`。这次的污染源正是 `modal-titlebar` 只按一个 html 爬出的窄缓存。
+- 每份用例自己的缓存在锁文件与配置哈希不变时一直判为有效。之后如果某页源码新引用了一个锁文件里已有的依赖，这份用例下一次运行仍会在运行中发现它、整页重载一次；元数据随之改写，之后恢复正常。
+
+出路（未实施）：在门禁里对这组用例设 `optimizeDeps.force`，代价是每次都冷构建；或者把源码树的指纹并入派生目录名。
+
 ## 非目标
 
 - 不改 `vitest.browser.config.ts` 的执行方式（`fileParallelism: false` 保持不变）。
