@@ -13,7 +13,7 @@ import type { PreviewProvider, PreviewSubject } from '@/preview';
 
 /**
  * 要被预览的那一件东西。**用本地端口 `PreviewSubject` 而不是 `Artifact`**：
- * 交付面已经搬进独立的插件包，而预览这一块刻意不认识它——
+ * 产物已经搬进独立的插件包，而预览这一块刻意不认识它——
  * `dependency-audit.test.ts` 断言 `src/preview/**` 一个非相对 import 都没有。
  */
 const subjectOf = (overrides: Partial<PreviewSubject> = {}): PreviewSubject => ({

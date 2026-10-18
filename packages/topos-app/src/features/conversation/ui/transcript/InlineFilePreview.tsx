@@ -15,6 +15,7 @@ import {
   useInlineFile,
   type InlineFileTab,
 } from '@/features/conversation/ui/transcript/inline-file-state.js';
+import { useFilePageTitle } from '@/shared/ui/FilePageTitleProvider.js';
 import { FileIdentity } from '@/features/conversation/ui/transcript/FileIdentity.js';
 import styles from '@/features/conversation/ui/transcript/inline-file-preview.module.css';
 
@@ -22,8 +23,8 @@ import styles from '@/features/conversation/ui/transcript/inline-file-preview.mo
  * 对话流里的**内嵌文件卡**。
  *
  * 用户反馈（转述）：接入的 agent 改动的代码与图片都必须能预览，否则无法开展工作。
- * 从前这一行只是个入口——点它把「我的文件」那一栏拉出来，视线离开对话、上下文断掉。
- * 现在它就地展开，预览正文**复用「我的文件」那一份**（`FilePreviewBody`）。
+ * 从前这一行只是个入口——点它把文件页那一栏拉出来，视线离开对话、上下文断掉。
+ * 现在它就地展开，预览正文**复用文件页那一份**（`FilePreviewBody`）。
  *
  * **取内容是点开时才做的事**：一轮十件产物在进屏那一刻各拉一次 base64 全文，
  * 等于把资料库那次 13.4 MB 的全量拉取搬进转录（`use-session-library.ts` 记着那笔账）。
@@ -76,6 +77,7 @@ export function InlineFilePreview(props: {
   onCloseSidePreview?: (() => void) | undefined;
 }) {
   const view = useInlineFile(props);
+  const pageTitle = useFilePageTitle();
   const { phase, payload, previous, tab } = view;
   const shown = tab === 'before' && previous !== null ? previous : payload;
   const mode = useMemo(
@@ -171,7 +173,7 @@ export function InlineFilePreview(props: {
       ) : null}
       {phase === 'failed' ? (
         <p className={styles.failure} data-inline-file-failure="true">
-          {failureTextOf(view.failure)}
+          {failureTextOf(view.failure, pageTitle)}
         </p>
       ) : null}
       <div className={styles.body}>

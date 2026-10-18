@@ -191,7 +191,7 @@ const model: SlashCommand = {
 };
 
 /**
- * `/context`：上下文用量与构成。
+ * `/context`：窗口用量与构成。
  *
  * **窗口与口径都由配置说了算，一个都不猜**（design D5）：模型的上下文窗口大小
  * 协议里没有、端点也不一定给；输入用量的口径两种端点都有。没配就照实说没配，
@@ -200,7 +200,7 @@ const model: SlashCommand = {
  */
 const context: SlashCommand = {
   name: 'context',
-  summary: '本会话的上下文用量与构成',
+  summary: '本会话的窗口用量与构成',
   run(_args, ctx) {
     const facts = ctx.state.facts;
     const settings: UsageSettings = ctx.settings ?? { scope: undefined, window: undefined };

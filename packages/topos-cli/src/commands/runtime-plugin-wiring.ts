@@ -142,7 +142,7 @@ export function pluginWiringOf(
   const pluginContributions = pluginGeneration.snapshot.registry;
   const platformExtensions = {
     /*
-     * **交付面无条件装上**，与从前那个"缺省为真"的 `artifactTools` 逐字同义：
+     * **产物无条件装上**，与从前那个"缺省为真"的 `artifactTools` 逐字同义：
      * 产出交付物是任务的正常组成部分，而资料库不需要任何外部通道
      * （不像 `ask_user` 要应答通道）。这里给的是一份空配置——约定输出目录、
      * 保留策略都取插件自己的缺省，宿主不替它决定。

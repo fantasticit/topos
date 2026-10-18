@@ -36,8 +36,8 @@ export const FilePreviewBody = memo(function FilePreviewBody(props: {
     const name = props.name ?? props.item.name ?? '';
     const mediaType = imageMediaTypeOf(props.item.mediaType, name);
     /*
-     * **`alt` 给的是文件名，不是「我的文件图片」。** 点开之后那串字就是放大层标题栏上
-     * 写的东西——一整屏只写着"我的文件图片"，用户认不出自己打开的是哪一份。
+     * **`alt` 给的是文件名，不是「文件页图片」。** 点开之后那串字就是放大层标题栏上
+     * 写的东西——一整屏只写着"文件页图片"，用户认不出自己打开的是哪一份。
      */
     return <ZoomableImage alt={name} src={`data:${mediaType};base64,${props.item.bytes}`} />;
   }
@@ -113,7 +113,7 @@ export const FilePreviewBody = memo(function FilePreviewBody(props: {
  *
  * 三段齐全（`rules/user-facing-copy.md`）：是什么格式、为什么画不出来、下一步做什么。
  *
- * **下一步不点名某一个按钮。** 这份正文两处在用：「我的文件」右侧那张面板的标题栏上有
+ * **下一步不点名某一个按钮。** 这份正文两处在用：文件页右侧那张面板的标题栏上有
  * 「下载文件」，而对话流里的内嵌文件卡上没有（它先要展开到侧栏）。指名一个在其中一处
  * 并不存在的控件，比不指更糟。
  */

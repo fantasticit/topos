@@ -94,7 +94,7 @@ export interface LiveState {
   readonly currentModelId: string | null;
   /**
    * **当前会话产出的文件**（通用文件来源，U15）：转录回放补行、`@` 候选与检视「产出」只读
-   * 这一份（「我的文件」页由 owner 的隔离界面自己列，硬切 C3c）。
+   * 这一份（文件页由 owner 的隔离界面自己列，硬切 C3c）。
    */
   readonly files: readonly FileEntry[];
   /** 列举时来源按上限**没有回**的件数（转录顶上那句降级交代靠它）。 */

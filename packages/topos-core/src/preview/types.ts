@@ -12,19 +12,19 @@
 import type { BlobLocator } from '../store/types.js';
 
 /**
- * 要被预览的那一件东西。**本地端口，不是从交付面引过来的类型**（`CollectorLibrary`
+ * 要被预览的那一件东西。**本地端口，不是从产物引过来的类型**（`CollectorLibrary`
  * 是同一条先例）。
  *
- * 字段由本目录自己声明，不从任何交付面插件引类型：`test/preview/dependency-audit.test.ts`
+ * 字段由本目录自己声明，不从任何插件引类型：`test/preview/dependency-audit.test.ts`
  * 断言本目录**一个非相对 import 都没有**（"连 `node:` 内置都不碰"）——预览是 proposal
- * 点名的"做对了的样板"，不该被交付面拖走。
+ * 点名的"做对了的样板"，不该被产物拖走。
  *
  * `kind` 是 `string` 而不是枚举：**取值集合归产生它的那一块所有，接收方认不出显示个
  * 通用图标即可**。预览接缝在这件事上正是接收方：它拿 `kind` 只做一件事，原样放进
  * 降级形态里交给界面。
  */
 export interface PreviewSubject {
-  /** 粗分类。**不透明字符串**：谁在扩充这个集合是交付面的事，不是预览的事。 */
+  /** 粗分类。**不透明字符串**：谁在扩充这个集合是产物的事，不是预览的事。 */
   readonly kind: string;
   readonly mediaType: string;
   readonly name: string;

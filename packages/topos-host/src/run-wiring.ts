@@ -352,7 +352,7 @@ function normalizedContextWindow(value: unknown): number | undefined {
 }
 
 /**
- * 插件配置一次装配；Work 执行体统一由插件槽聚合。
+ * 插件配置一次装配；各插件的执行体统一由插件槽聚合。
  */
 export async function runWiringOf(input: {
   readonly host: ToposHost;

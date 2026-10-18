@@ -6,13 +6,14 @@ import { ImageFileGrid } from '@/features/conversation/ui/transcript/ImageFileGr
 import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview.js';
 import { FileIdentity } from '@/features/conversation/ui/transcript/FileIdentity.js';
 import type { RetrievedPayload } from '@/features/file-preview/index.js';
+import { quotedPageTitle, useFilePageTitle } from '@/shared/ui/FilePageTitleProvider.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
 
 /**
  * 一件产物。**它是转录里的一行**，位置就是它的归属：产出它的那一轮。
  *
- * 此前产物不进转录——从我的文件按会话查一遍再整批挂到最后一个助手块上，于是上一轮的
+ * 此前产物不进转录——从文件页按会话查一遍再整批挂到最后一个助手块上，于是上一轮的
  * 文件永远显示在最新一轮。文件块一直随帧到达（命令行早就消费了），
  * 只有这一端没接。
  */
@@ -156,13 +157,14 @@ export function FileRow(props: {
  * **没画出来的那些有一行交代。**
  *
  * 一轮的交付物列表有上限（`transcript-artifacts.ts` 的 `TURN_FILE_LIMIT`）。省略
- * 掉的那些**只是没画**——我的文件里一条不少，所以这一行必须说得出还有多少份，并且点得
+ * 掉的那些**只是没画**——文件页里一条不少，所以这一行必须说得出还有多少份，并且点得
  * 进去。默默少几行是本仓明令禁止的形态（`rules/user-facing-copy.md`）。
  *
  * 沿用产物行自己那套样式与键盘行为：它在用户眼里就是这一列的最后一行，不是另一种东西。
  */
 function FileOverflowRow(props: { hidden: number; onOpenLibrary?: (() => void) | undefined }) {
   const open = () => props.onOpenLibrary?.();
+  const page = quotedPageTitle(useFilePageTitle());
   return (
     <div
       role="button"
@@ -183,7 +185,7 @@ function FileOverflowRow(props: { hidden: number; onOpenLibrary?: (() => void) |
         <Files />
       </span>
       <span className={styles.artifactName}>
-        另有 {props.hidden} 份产物未在此展示 · 在「我的文件」中查看
+        另有 {props.hidden} 份产物未在此展示{page === undefined ? '' : ` · 在${page}中查看`}
       </span>
     </div>
   );

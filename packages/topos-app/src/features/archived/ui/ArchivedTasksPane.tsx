@@ -12,6 +12,7 @@ import { ArchivedTaskRows } from '@/features/archived/ui/ArchivedTaskRows.js';
 import styles from '@/features/archived/ui/archived-tasks.module.css';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { confirmOverlay } from '@/shared/ui/AppOverlay.js';
+import { quotedPageTitle, useFilePageTitle } from '@/shared/ui/FilePageTitleProvider.js';
 import { EmptyState } from '@/shared/ui/EmptyState.js';
 
 const ALL = '__all__';
@@ -49,6 +50,10 @@ export function ArchivedTasksPane(props: {
   const [loading, setLoading] = useState(true);
   const [purging, setPurging] = useState(false);
   const { port } = props;
+  // 文件列表页的名字取自插件清单；没有这一页时，两句确认文案都不指路。
+  const filePage = quotedPageTitle(useFilePageTitle());
+  const kept = filePage === undefined ? '' : `在${filePage}中`;
+  const unaffectedPage = filePage === undefined ? '' : `与${filePage}`;
   /**
    * 取一页回来。
    *
@@ -131,7 +136,7 @@ export function ArchivedTasksPane(props: {
   const remove = (row: ArchivedTaskRow) => {
     confirmOverlay({
       title: '永久删除该任务？',
-      content: `将删除这条任务的全部对话记录与运行日志。它产生的文件与产物保留在「我的文件」中。此操作无法撤销。`,
+      content: `将删除这条任务的全部对话记录与运行日志。它产生的文件与产物会保留${kept}。此操作无法撤销。`,
       okText: '永久删除',
       okButtonProps: { danger: true },
       // 焦点落在「取消」：删除后随手一个回车不该是"永久删除"。
@@ -169,7 +174,7 @@ export function ArchivedTasksPane(props: {
       title: '删除全部已归档任务？',
       content:
         `将永久删除${where}中的 ${page.tasks.length} 个已归档任务及其对话记录与运行日志。` +
-        `任务列表中的任务与「我的文件」不受影响。${searched}${scoped}此操作无法撤销。`,
+        `任务列表中的任务${unaffectedPage}不受影响。${searched}${scoped}此操作无法撤销。`,
       okText: '全部删除',
       okButtonProps: { danger: true },
       focusable: { autoFocusButton: 'cancel' as const },

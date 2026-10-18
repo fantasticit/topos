@@ -661,7 +661,7 @@ const startRun: RunDriver = async (host, submit) => {
        * 后写的把前一处整个盖掉，而**没有任何一处会报错**。本文件为 `extraTools` 栽过一次
        * （两个互斥分支各写一个，一类工具悄悄消失）。
        *
-       * Work 执行体由运行附件从 scoped slot 聚合；组合根不再具体化成员或作业执行器。
+       * 各插件的执行体由运行附件从 scoped slot 聚合；组合根不再具体化任何插件的执行器。
        */
       ...wiring,
       /*

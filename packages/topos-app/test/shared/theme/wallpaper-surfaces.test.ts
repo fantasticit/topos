@@ -1,7 +1,7 @@
 /**
  * **用户设了图片主题之后，内容层要让壁纸透出来；浮层不让。**
  *
- * 用户原话：「插件 Surface 的任务卡片、协作中心、我的文件表格、专家与扩展能力的
+ * 用户原话：「插件 Surface 的任务卡片、协作中心、文件页表格、专家与扩展能力的
  * 卡片、插件页的卡片——背景写死了，壁纸透不出来」「我要透，再加一定透明度」。
  *
  * ## 为什么只有内容层该让
@@ -288,7 +288,7 @@ describe('壁纸档下的内容层', () => {
    * 哪一份漏掉，那一页的壁纸就还是透不出来——而屏幕上不会有任何东西报错。
    */
   it('用户点名的那几张面都读同一个 token，不再各写一份实色', () => {
-    // 「我的文件」那张表已随页面迁入 owner 的隔离界面（硬切 C3c），由 owner 包的用例守着。
+    // 文件页那张表已随页面迁入 owner 的隔离界面（硬切 C3c），由 owner 包的用例守着。
     for (const relative of ['features/launchpad/ui/asset-preview.module.css']) {
       const declarations = parseCss(sheet(relative)).declarations;
       // `var(--card)` 这一个 token，不是任何以它开头的名字：`--card-surface-bg`

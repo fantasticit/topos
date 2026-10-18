@@ -107,7 +107,7 @@ describe('限流账本：一个进程一份，不是一个宿主一份', () => {
     const second = rateLimiterFor(profile, 'k');
 
     // **同一性**，不是"两个都不是 undefined"：后者在缓存失效之后照样绿，
-    // 而缓存失效的现象与"压根没限流"一模一样（4 个子代理就是 4 × 15/min）。
+    // 而缓存失效的现象与"压根没限流"一模一样（4 个派生运行就是 4 × 15/min）。
     expect(first).toBeDefined();
     expect(second).toBe(first);
   });

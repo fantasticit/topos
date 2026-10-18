@@ -97,7 +97,7 @@ describe('model 公开面', () => {
       'createChunkTranslator',
       'createDeliveryTracker',
       'createModelClient',
-      // 限流闸的工厂：它必须在桶里，否则宿主没办法造出那**一个**要被父子代理
+      // 限流闸的工厂：它必须在桶里，否则宿主没办法造出那**一个**要被父运行与派生运行
       // 共用的实例——而共享是这条机制的全部意义。它同样不认识任何端点。
       'createModelRateLimiter',
       'createOpenAITransport',

@@ -28,7 +28,7 @@ const REVIEW_TEAM = { provider: '@fixture/roster', id: 'review', lead: 'lead', m
 const DESIGNER = { provider: 'expert-package', id: 'ui-designer', lead: 'UI', members: [] };
 
 /**
- * 一台既召唤得动专家与专家团、也答得出黑板的机器。
+ * 一台既召唤得动专家与专家团、也答得出插件共享状态的机器。
  *
  * `summon.current` 是唯一会话召唤状态；看板读取走团队插件控制面。
  */

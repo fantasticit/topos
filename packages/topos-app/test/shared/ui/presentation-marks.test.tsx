@@ -96,7 +96,7 @@ describe('带标记的条目块', () => {
             label: '复核安装包签名',
             mark: 'blocked',
             tags: [
-              { label: '子代理', tone: 'violet' },
+              { label: '派生运行', tone: 'violet' },
               { label: '等待审批', tone: 'amber' },
               '第三枚',
             ],
@@ -109,7 +109,7 @@ describe('带标记的条目块', () => {
       [...container.querySelectorAll('[data-presentation-chip]')].map((node) =>
         node.getAttribute('data-presentation-chip'),
       ),
-    ).toEqual(['子代理', '等待审批']);
+    ).toEqual(['派生运行', '等待审批']);
   });
 
   it('焦点只认文档序第一条；本卡不是该插件最新一张时一条都不认', () => {

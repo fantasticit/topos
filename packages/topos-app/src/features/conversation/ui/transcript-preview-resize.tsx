@@ -15,7 +15,7 @@ const CONVERSATION_WIDTH_MIN = 420;
  * **缺省不给像素值**：没拖过时列宽仍归样式表管（一半对一半），这次改动不该顺手把缺省
  * 布局也换掉；第一次拖动时以预览列此刻的实际宽度为起点。
  *
- * 手势、键盘与夹紧都在 `usePaneResize` 里——「我的文件」那根用的是同一份。
+ * 手势、键盘与夹紧都在 `usePaneResize` 里——文件页那根用的是同一份。
  */
 export function useTranscriptPreviewResize(): PaneResize {
   return usePaneResize({

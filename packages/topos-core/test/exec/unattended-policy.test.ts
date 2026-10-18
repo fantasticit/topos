@@ -8,7 +8,7 @@
  *
  * 之所以第四环成立，是因为 `node/writable-roots.ts` 的 `defaultWritableRootsFor`
  * 在非 Windows 上返回 `[homedir]`，而 `host/run-driver.ts` 把它当 `extraWritableRoots`
- * 原样传进策略。**那是桌面交互档的决定，自动化运行不沿用它。**
+ * 原样传进策略。**那是桌面交互档的决定，无人值守运行不沿用它。**
  *
  * 用真实文件系统、真 realpath，理由与 `test/exec/policy.test.ts` 一字不差：本节要验的
  * 正是「文件系统语义」这一侧，mock 掉它等于把被测边界抹掉。
@@ -63,8 +63,8 @@ function rootsOf(extraWritableRoots: readonly string[], unattended: boolean): re
   return writableRootsFor(assertConfinedPolicy(resolved.policy), { tempDirs: [temp] });
 }
 
-describe('自动化运行的可写集合只有工作区 + 临时区', () => {
-  it('宿主那份「整个 $HOME」进不来——它是桌面交互档的决定，不是自动化运行的', () => {
+describe('无人值守运行的可写集合只有工作区 + 临时区', () => {
+  it('宿主那份「整个 $HOME」进不来——它是桌面交互档的决定，不是无人值守运行的', () => {
     const roots = rootsOf([home], true);
 
     expect(roots).toEqual([workspace, temp]);
@@ -91,7 +91,7 @@ describe('自动化运行的可写集合只有工作区 + 临时区', () => {
     expect('extraWritableRoots' in resolved.policy).toBe(false);
   });
 
-  it('交互运行（没有预批准）照旧放行宿主给的额外根——收窄只对自动化运行生效', () => {
+  it('交互运行（没有预批准）照旧放行宿主给的额外根——收窄只对无人值守运行生效', () => {
     const roots = rootsOf([home], false);
 
     expect(roots).toEqual([workspace, temp, home]);
@@ -119,8 +119,8 @@ describe('自动化运行的可写集合只有工作区 + 临时区', () => {
 /**
  * **收窄把"工作区之外"收掉，不该把"工作区之内"一起收掉。**
  *
- * 这一节守的是一条真会复发的路：产物插件的交付与草稿目录是工作区里的
- * 两个子目录，而**只读**的派生运行（团队成员 / 子代理）能交得出产出，靠的正是把它们
+ * 这一节守的是一条真会复发的路：插件的交付与草稿目录是工作区里的
+ * 两个子目录，而**只读**的派生运行能交得出产出，靠的正是把它们
  * 作为 `extraWritableRoots` 显式列名——`read-only` 那一档的 `byMode` 是空表，除此之外
  * 它一个可写根都没有。
  *
@@ -134,7 +134,7 @@ describe('自动化运行的可写集合只有工作区 + 临时区', () => {
  * 工作区本来就在可写集合里，这一条在那一档是恒等的。
  */
 describe('收窄只收掉工作区之外的额外可写根', () => {
-  it('只读的自动化运行里，工作区内的交付落点仍然可写——否则交付工具必然失败', () => {
+  it('只读的无人值守运行里，工作区内的交付落点仍然可写——否则交付工具必然失败', () => {
     const landing = path.join(workspace, 'out');
     fs.mkdirSync(landing, { recursive: true });
 

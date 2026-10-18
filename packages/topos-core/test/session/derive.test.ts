@@ -358,10 +358,10 @@ describe('session/derive 模型历史投影', () => {
   it('压缩遮蔽旧槽后，同内容的新快照可以再次落入并保持确定性重放', () => {
     const events = recorded([
       { type: 'user.message', text: '旧问题' },
-      slot('持久背景快照'),
+      slot('示例快照'),
       { type: 'user.message', text: '新问题' },
       digest('此前已有上下文。', 2),
-      slot('持久背景快照'),
+      slot('示例快照'),
     ]);
 
     const first = deriveMessages('sess-1', events);
@@ -370,7 +370,7 @@ describe('session/derive 模型历史投影', () => {
     expect(plain(first.messages)).toEqual([
       { role: 'user', content: [{ kind: 'text', text: '此前已有上下文。' }] },
       { role: 'user', content: [{ kind: 'text', text: '新问题' }] },
-      { role: 'user', content: [{ kind: 'text', text: '持久背景快照' }] },
+      { role: 'user', content: [{ kind: 'text', text: '示例快照' }] },
     ]);
     expect(plain(replayed.messages)).toEqual(plain(first.messages));
   });

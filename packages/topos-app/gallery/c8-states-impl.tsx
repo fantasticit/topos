@@ -29,7 +29,7 @@ document.body.style.margin = '0';
 document.body.style.background = 'hsl(var(--background))';
 
 const HOLDER = '@fixture/runtime';
-const ROW = { id: HOLDER, capability: { title: '外部运行时' } };
+const ROW = { id: HOLDER, capability: { title: '示例插件甲' } };
 const actions = {
   onOpenPlugins: () => undefined,
   onNewTask: () => undefined,
@@ -72,7 +72,7 @@ function Holder() {
                 placeholder:
                   gate.notice.action === 'new-task'
                     ? '此会话无法继续，请新建任务'
-                    : '启用「外部运行时」后可继续此会话',
+                    : '启用「示例插件甲」后可继续此会话',
               }
             : {})}
         />
@@ -115,7 +115,7 @@ function Mentions() {
         onPickMention={() => undefined}
         onPick={() => undefined}
         footer={dormantFooterOf(
-          [{ owner: HOLDER, title: '外部运行时', source: '本机外部运行时' }],
+          [{ owner: HOLDER, title: '示例插件甲', source: '本机示例来源' }],
           () => undefined,
         )}
       />

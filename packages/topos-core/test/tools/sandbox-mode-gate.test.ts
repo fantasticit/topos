@@ -12,7 +12,7 @@
  * Edit   → {"ok":true,"output":"已替换 1 处，文件：…/ws/y.txt。"}  盘上 = "被改了\n"
  * ```
  *
- * 影响面不止团队成员：宿主把用户在 composer 里选的那一档原样写进策略
+ * 影响面不止派生运行：宿主把用户在 composer 里选的那一档原样写进策略
  * （`run-driver.ts` 的 `deploymentMode` / `approvedMode`），所以**普通会话选了只读，
  * 模型照样能写文件**。
  *

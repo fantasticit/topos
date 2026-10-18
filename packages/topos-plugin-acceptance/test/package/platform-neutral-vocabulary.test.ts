@@ -48,6 +48,12 @@ describe('平台包不含插件的显示名与领域词', () => {
     }
   });
 
+  it('文件页的声明标题在词表里，且平台任何文本都不写它（标题只经清单注入）', () => {
+    const terms = new Set(TERMS.map((entry) => entry.term));
+    expect(terms.has('我的文件')).toBe(true);
+    expect(HITS.get('我的文件') ?? []).toEqual([]);
+  });
+
   it('命中的词要么是登记的通用词，要么是登记在案的存量文件', () => {
     const unregistered = [...HITS].flatMap(([term, files]) => {
       if (term in GENERIC_TERMS) {

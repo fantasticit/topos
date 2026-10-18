@@ -43,7 +43,7 @@ topos replay <sessionId>      从会话日志重建并渲染一次运行
 topos report <runId>          把一次运行的现场打包成一个归档（已脱敏）
   --out <文件>                写到指定路径，缺省 ./topos-report-<runId>.json
   --include-files             连工作区文件正文一起打包（**缺省不含**）
-topos doctor                  自检：端点连通性、沙箱后端与强制完整性、技能发现
+topos doctor                  自检：端点连通性、沙箱后端与强制完整性、各插件自检项
 topos ws list|use <id>|new <id>
 topos <插件命令> …            已启用插件提供的顶层命令，
                               参数与子命令由插件自己解析；`topos --help` 末尾列出当前可用的那些
@@ -91,7 +91,7 @@ topos --version / --help
 | `TOPOS_MODEL_API_KEY`        | 凭证                                                                                            |
 | `TOPOS_MODEL`                | 模型名                                                                                          |
 | `TOPOS_MODEL_FILL_USAGE`     | 声明该端点**确实不回传**的用量字段，逗号分隔；简写 `cache` = 缓存读写两项。**缺省不补零**，见下 |
-| `TOPOS_MODEL_CONTEXT_WINDOW` | 模型上下文窗口（token）。**不配就不显示百分比**，见「上下文用量」                               |
+| `TOPOS_MODEL_CONTEXT_WINDOW` | 模型上下文窗口（token）。**不配就不显示百分比**，见「窗口用量」                                 |
 | `TOPOS_MODEL_USAGE_SCOPE`    | 输入用量口径：`cache-included` / `cache-excluded`。**不配就不给合计**——两种口径差一个数量级     |
 | `TOPOS_SANDBOX_MODE`         | 缺省 `workspace-write`（不是 `danger-full-access`）                                             |
 | `TOPOS_SANDBOX_ENFORCEMENT`  | 部署要求的强制完整性，缺省 `partial`                                                            |
@@ -164,7 +164,7 @@ default · ~/code/topos · main    ← 工作区 · 目录 · 分支
 | `/new`          | **归档当前会话并开一个新的**：历史清空，模型从零开始 |
 | `/clear`        | **只清屏**：会话与历史一个字都不动                   |
 | `/model [名称]` | 显示当前模型；带参数则切换（下一轮生效）             |
-| `/context`      | 本会话的上下文用量与构成                             |
+| `/context`      | 本会话的窗口用量与构成                               |
 | `/ws [标识]`    | 查看工作区；带参数则切换（**会话随之新开**）         |
 | `/exit`         | 退出                                                 |
 
@@ -195,7 +195,7 @@ default · ~/code/topos · main    ← 工作区 · 目录 · 分支
 1. **展开看到的是最近若干行，不是全文。** 全文从来没有进过界面状态——攒起来，内存就与工具输出量成正比，而那正是静态区/活跃区划分要根除的东西。全文在会话日志里，`topos replay` 拿得到。
 2. **展开是界面状态，不改变任何持久数据**（同一份会话在不同终端宽度下该折叠的位置本就不同）。展开面板出现在活跃区下方，而不是回头去改已经滚过去的那一行：静态区渲染一次之后不再重绘，这是长会话不垮的全部理由。
 
-### 上下文用量：能显示多少就显示多少，**不猜**
+### 窗口用量：能显示多少就显示多少，**不猜**
 
 状态栏上的用量有三种形态，各自对应"我们知道多少"：
 

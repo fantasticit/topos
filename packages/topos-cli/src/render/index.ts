@@ -80,7 +80,7 @@ export type { ReplEvent, ReplViewState, TurnEvent } from './session-model.js';
 /** 瞬时区：通知在这里，**不在对话流里**（design D4 第 4 条）。 */
 export { NoticePanel, noticeLine } from './notice.js';
 
-/** 上下文用量：口径与窗口都由配置说了算，这里一个都不猜（design D5）。 */
+/** 窗口用量：口径与窗口都由配置说了算，这里一个都不猜（design D5）。 */
 export { USAGE_SCOPES, windowUsage, formatWindowUsage, groupDigits } from './usage.js';
 export type { WindowUsage, UsageScope, UsageSettings } from './usage.js';
 

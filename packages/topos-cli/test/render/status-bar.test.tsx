@@ -50,7 +50,7 @@ function frameOf(node: Parameters<typeof render>[0]): string {
   return frame;
 }
 
-describe('上下文用量', () => {
+describe('窗口用量', () => {
   it('窗口未配置时只报绝对数值，界面上没有百分号', () => {
     const frame = frameOf(<StatusBar facts={facts()} />);
 

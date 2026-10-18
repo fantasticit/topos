@@ -13,7 +13,7 @@ export const PANE_RESIZE_HANDLE_WIDTH = 8;
 /**
  * 键盘一步走多远。够快到能拖开，又不至于一下越过想要的位置。
  *
- * **导出是为了让「我的文件」的列宽拖条读同一个数**（`library-column-resize.tsx`）。
+ * **导出是为了让文件页的列宽拖条读同一个数**（`library-column-resize.tsx`）。
  * 同一个产品里两根拖条一步走得不一样远，是最容易发生、也最难被发现的不一致。
  */
 export const PANE_RESIZE_KEY_STEP = 24;
@@ -65,7 +65,7 @@ export interface PaneResize {
 }
 
 /**
- * 一根可拖的竖分隔条。**「我的文件」与对话区共用这一份**，样式也共用
+ * 一根可拖的竖分隔条。**文件页与对话区共用这一份**，样式也共用
  * （`pane-resize.module.css`，两处的类 `composes` 它）。
  *
  * 各写一份是更小的改动，但那正是本仓反复出问题的形态：下一次只会改到其中一份，

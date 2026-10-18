@@ -2,7 +2,8 @@ import path from 'node:path';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-const source = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
+/** 被守的是桌面界面包；守卫词表是插件知识，所以这份用例住在验收包里。 */
+const source = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../topos-app/src');
 function filesUnder(root: string): readonly string[] {
   return readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())

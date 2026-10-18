@@ -115,7 +115,7 @@ describe('loop / security 公开面', () => {
 
   it('宿主真正需要的那几样必须出包，否则拦截点与分流表等于没有', () => {
     const missing = [
-      // 拿不到它就没法 bus.use(...) 挂条目注入、持久背景注入、上下文提醒。
+      // 拿不到它就没法 bus.use(...) 挂各类上下文注入、上下文提醒。
       'AGENT_PRE_STEP',
       'AGENT_TURN_STOPPING',
       'TOOLS_PRE_EXECUTE',

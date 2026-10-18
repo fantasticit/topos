@@ -1,8 +1,8 @@
 /**
- * tasks 5.9：默认工具列表**不含子代理类入口**。
+ * tasks 5.9：默认工具列表**不含派生运行类入口**。
  *
- * 子代理属于后续阶段（本 change 明确不实现）。这条断言的意义不在「现在没写」，
- * 而在「将来有人顺手加进来时会变红」——子代理入口会把审批、边界与预算的语义
+ * 派生运行属于后续阶段（本 change 明确不实现）。这条断言的意义不在「现在没写」，
+ * 而在「将来有人顺手加进来时会变红」——派生运行入口会把审批、边界与预算的语义
  * 整个复制一份到一个新的执行面上，那必须是一次显式的设计决定。
  */
 import { describe, expect, it } from 'vitest';
@@ -34,7 +34,7 @@ describe('默认工具列表', () => {
     expect(tools().map((tool) => tool.name)).toEqual([...DEFAULT_TOOL_NAMES]);
   });
 
-  it('不含任何子代理类入口', () => {
+  it('不含任何派生运行类入口', () => {
     const names = tools().map((tool) => tool.name.toLowerCase());
     const delegating = names.filter((name) => /task|agent|dispatch|spawn|delegate/.test(name));
 

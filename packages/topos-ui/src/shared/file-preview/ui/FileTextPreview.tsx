@@ -79,7 +79,7 @@ function TextPreviewNotice(props: { state: Exclude<TextPreview['state'], 'ready'
 }
 
 /**
- * **少显示了就得说出来**——与「我的文件」列表那条截断提示同一条规矩
+ * **少显示了就得说出来**——与文件页列表那条截断提示同一条规矩
  * （`FileTruncationNotice` 的头上记着它的来路）。
  *
  * 这里不摆按钮：下载入口已经在这张面板的标题栏上，再摆一个是同一个动作的第二个入口。

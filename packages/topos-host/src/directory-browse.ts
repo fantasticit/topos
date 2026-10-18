@@ -245,7 +245,7 @@ function browseFailure(dir: string, cause: unknown): HostError {
  *
  * 与 `workspace-files.ts` 的 `entryKindOf` 刻意不同，两处的语义本来就不一样：那边在
  * **递归遍历**，跟着软链走会重复列举、会把工作区外的东西拉进表，所以软链一律不算；
- * 这边**只列一层、不递归**，而 `~/code -> /Volumes/Work/code` 这种软链恰恰是用户真正
+ * 这边**只列一层、不递归**，而 `~/code -> /Volumes/Data/code` 这种软链恰恰是用户真正
  * 想挑的那个目录——不算它，屏幕上就少了他要找的那一行，且没有一处说得出为什么。
  *
  * 跟着软链走在这里也走不远：环会被内核的层数上限截住并回 `ELOOP`，落进下面那句

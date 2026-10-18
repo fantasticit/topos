@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { createPreviewSeam, createTextExcerptProvider, isTextualMediaType } from '@/preview';
 import type { PreviewSubject } from '@/preview';
 
-/** 本地端口，不是 `Artifact`：交付面已经外置，预览这一块刻意不认识它。 */
+/** 本地端口，不是 `Artifact`：产物已经外置，预览这一块刻意不认识它。 */
 const subjectOf = (overrides: Partial<PreviewSubject> = {}): PreviewSubject => ({
   name: 'notes.txt',
   kind: 'document',

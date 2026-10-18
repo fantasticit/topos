@@ -102,7 +102,11 @@ describe('条目标记与活动摘要（U6 mark / U7 activity，design §23.9）
       title: '清单',
       ...items(
         ...DISPLAY_MARKS.map((mark) => ({ label: mark, mark })),
-        { label: '带标签', tags: ['子代理', { label: '等待审批', tone: 'amber' }], focused: true },
+        {
+          label: '带标签',
+          tags: ['派生运行', { label: '等待审批', tone: 'amber' }],
+          focused: true,
+        },
         { label: '带键', key: 'item:w1' },
       ),
     };
