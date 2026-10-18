@@ -109,3 +109,10 @@ describe('deferred 声明', () => {
     expect(rejection({ deferred: [{ ...GROUP, prompts: ['dup', 'dup'] }] })).toContain('prompts');
   });
 });
+
+describe('平台保留的工具名', () => {
+  it('插件不得把工具命名为平台的加载工具名：只拒这一份清单', () => {
+    const message = rejection({ tools: [{ id: 'example_a' }, { id: 'load_capability' }] });
+    expect(message).toContain('load_capability');
+  });
+});

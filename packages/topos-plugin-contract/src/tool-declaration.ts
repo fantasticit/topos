@@ -96,11 +96,22 @@ function toolOf(value: unknown, index: number): PluginToolDeclaration {
   });
 }
 
+/**
+ * 平台自带、插件不得占用的工具名。今天只有延迟加载的加载工具（core 的
+ * `LOAD_CAPABILITY_TOOL_NAME`，`openspec/changes/topos-deferred-capabilities`）：插件占了它，
+ * 模型就分不清调的是平台的加载还是插件的工具。在清单解析处拒，只影响这一个插件。
+ */
+export const RESERVED_TOOL_NAMES: readonly string[] = Object.freeze(['load_capability']);
+
 export function parseToolDeclarations(value: unknown): readonly PluginToolDeclaration[] {
   if (!Array.isArray(value)) {
     return fail('toposPlugin.declares.tools 必须是数组。');
   }
   const tools = value.map(toolOf);
+  const reserved = tools.find((tool) => RESERVED_TOOL_NAMES.includes(tool.id));
+  if (reserved !== undefined) {
+    return fail(`toposPlugin.declares.tools 不得使用平台保留的工具名 ${reserved.id}。`);
+  }
   if (new Set(tools.map((tool) => tool.id)).size !== tools.length) {
     return fail('toposPlugin.declares.tools 的 id 不得重复。');
   }

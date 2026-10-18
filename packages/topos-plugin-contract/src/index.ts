@@ -7,7 +7,7 @@ export {
   type PluginEventType,
 } from './event-type.js';
 export { parseToposPluginManifest } from './manifest.js';
-export { TOOL_SUBJECT_MAX_FIELDS } from './tool-declaration.js';
+export { RESERVED_TOOL_NAMES, TOOL_SUBJECT_MAX_FIELDS } from './tool-declaration.js';
 export { DERIVED_SESSION_MARK_GRAMMAR } from './derived-session-declaration.js';
 export { METRIC_KEY_GRAMMAR, METRIC_TITLE_LIMIT } from './metric-declaration.js';
 export {
