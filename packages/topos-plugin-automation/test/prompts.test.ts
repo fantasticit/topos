@@ -24,6 +24,7 @@
  * 后者会随一次正常的润色误红，而那样的用例只会拖着人不敢改提示词。
  */
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -45,7 +46,8 @@ import {
   AUTOMATION_PROMPT_ORDER,
   automationPromptDir,
 } from '@/node/prompts';
-import { AUTOMATION_TOOL_NAMES } from '@/node/tools/index';
+import { AUTOMATION_TOOL_NAMES, createAutomationTools } from '@/node/tools/index';
+import type { AutomationStore } from '@/node/store';
 
 /** 本节的 id。核心节与它撞不上，仓内插件的节一律不带前缀（见 `assertSectionIdAllowed`）。 */
 const SECTION_ID = 'automation';
@@ -189,20 +191,65 @@ describe('本包那一节提示词按标志开关', () => {
 });
 
 /**
- * 正文四件（design §9）。**这一节是模型唯一会被告知这块能力存在的地方**——
- * 在它之前，模型对定时任务一无所知。
+ * **一件工具交给模型的全部文字**：描述加 schema 里每一层的 `description`。
+ *
+ * 定时任务的用法（触发写法、指令怎么写、建完告诉用户什么）以 `automation_create` 的说明为
+ * 唯一出处（`openspec/changes/topos-prompt-copy-discipline`）：节里只留触发条件，原先节里的
+ * 四件判据随内容一起搬到这里，对着工具文字验。
  */
-describe('那一节的正文：四件，一件不少', () => {
-  /**
-   * 一、**节里点到的每一件工具都真的存在，且入口那一件必在。**
-   *
-   * 从前这里要求四件工具逐件列出；工具定义本身已经带着各自的描述，节里再列一遍是
-   * 同一条规则说两处（design §一 原则 3），于是那张清单删了。留下的判据是另一件事：
-   * 节里出现的每个 `automation_xxx` 都在工具表里——提示词教模型去调一件不存在的工具，
-   * 是这类文本最常见的坏法；而 `automation_create` 是模型知道这块能力存在的唯一入口，
-   * 它必须在。
-   */
-  it('一、点到的工具名都在工具表里，建任务那一件必在', async () => {
+function descriptionsOf(node: unknown): readonly string[] {
+  if (typeof node !== 'object' || node === null) {
+    return [];
+  }
+  if (Array.isArray(node)) {
+    return node.flatMap(descriptionsOf);
+  }
+  const record = node as Record<string, unknown>;
+  const own = typeof record.description === 'string' ? [record.description] : [];
+  return [
+    ...own,
+    ...Object.entries(record)
+      .filter(([key]) => key !== 'description')
+      .flatMap(([, value]) => descriptionsOf(value)),
+  ];
+}
+
+function toolText(name: string): string {
+  const tool = createAutomationTools({
+    store: {} as AutomationStore,
+    workspaceId: 'ws-1',
+    now: () => NOW,
+    defaultTimeZone: 'UTC',
+  }).find((one) => one.name === name);
+  if (tool === undefined) {
+    throw new Error(`没有 ${name}`);
+  }
+  return [tool.description, ...descriptionsOf(tool.inputSchema)].join('\n');
+}
+
+function createToolText(): string {
+  return toolText('automation_create');
+}
+
+const { scanColloquial } = createRequire(import.meta.url)(
+  'eslint-plugin-topos/prompt-copy-patterns.cjs',
+) as { readonly scanColloquial: (text: string) => readonly { word: string }[] };
+
+/**
+ * 节里的用法搬进了工具说明，节那一侧的文风门禁就管不到它们了：这两件工具的模型可见文字
+ * 照同一张口语词表扫一遍（词表事实源见 `tools/eslint-plugin-topos/prompt-copy-patterns.cjs`）。
+ */
+describe('新建与修改两件工具的说明不含口语词', () => {
+  it.each(['automation_create', 'automation_update'])('%s', (name) => {
+    const text = toolText(name);
+
+    expect(text.length).toBeGreaterThan(0);
+    expect(scanColloquial(text).map((hit) => hit.word)).toEqual([]);
+  });
+});
+
+describe('节只留触发条件，用法以工具说明为唯一出处', () => {
+  it('点到的工具名都在工具表里，建任务那一件必在', async () => {
     const text = await sectionText();
     const mentioned = [...new Set([...text.matchAll(/automation_[a-z_]+/g)].map((m) => m[0]))];
     const known: readonly string[] = AUTOMATION_TOOL_NAMES;
@@ -211,51 +258,54 @@ describe('那一节的正文：四件，一件不少', () => {
     expect(mentioned).toContain('automation_create');
   });
 
+  /** 标题之外的正文不超过两行：再长就又开始复述工具说明了。 */
+  it('节的正文压在两行以内', async () => {
+    const lines = (await sectionText())
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '' && !line.startsWith('#'));
+
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.length).toBeLessThanOrEqual(2);
+  });
+});
+
+/** 原先节里守的四件（design §9），现在对着 `automation_create` 的模型可见文字验。 */
+describe('automation_create 的说明：四件，一件不少', () => {
   /**
-   * 二、三种触发形态，以及**别写 cron**。
+   * 一、三种触发形态都点了名，**「不接受 cron」只说一次**。
    *
    * 三个形态名从 `AUTOMATION_TRIGGER_KINDS` 派生而不是抄一份名单：那个闭集加一档时
-   * 这条会红，而红在这里是对的——提示词里少一档的现象是模型永远想不到用它。
-   *
-   * cron 只钉"说了不接受"：理由（方言、夏令时、锚点）留在 `schema.ts` 的注释里，
-   * 模型可见文本只写现状与动作（design §一 原则 2）。
+   * 这条会红。cron 从前在描述与 `trigger` 那一格里各说一遍，同一条约束说两处。
    */
-  it('二、三种触发形态都点了名，并说了不接受 cron', async () => {
-    const text = await sectionText();
+  it('一、三种触发形态都点了名，cron 恰好出现一次', () => {
+    const text = createToolText();
 
     for (const kind of AUTOMATION_TRIGGER_KINDS) {
       expect({ kind, mentioned: text.includes(kind) }).toEqual({ kind, mentioned: true });
     }
-    expect(text).toContain('cron');
+    expect(text.match(/cron/g)).toHaveLength(1);
   });
 
   /**
    * **每一档都得有一个照抄就能用的例子，而"能用"由解析层说了算。**
    *
-   * 产线上模型把 `trigger` 递成了一段 JSON 文本，连着三次都没改对——它读到的这一节
-   * 从头到尾只描述了三种形态**是什么**，一处都没有示范它长什么样。补例子容易，补出
-   * 一个解析层不认的例子同样容易，而后者比没有例子更坏：模型会照着它写，然后每次都
-   * 失败。所以判据不是"文本里有没有花括号"，是**把例子从提示词里抠出来真的建一遍**。
+   * 产线上模型把 `trigger` 递成了一段 JSON 文本，连着三次都没改对。补一个解析层不认的
+   * 例子比没有例子更坏，所以判据是**把例子从说明里抠出来真的建一遍**。
    */
-  it('二之二、三种形态各给一个例子，且每个例子都真的建得成', async () => {
-    const text = await sectionText();
-    const examples = [...text.matchAll(/^\s*(\{.*\})\s*$/gm)].map(
+  it('一之二、三种形态各给一个例子，且每个例子都真的建得成', () => {
+    const examples = [...createToolText().matchAll(/^\s*(\{.*\})\s*$/gm)].map(
       (match) => JSON.parse(match[1] ?? '') as { readonly kind?: unknown; readonly date?: unknown },
     );
 
     expect(examples.map((one) => one.kind)).toEqual([...AUTOMATION_TRIGGER_KINDS]);
-    /*
-     * `once` 的例子**必须是占位，不是一个真日期**：写死的日期总有一天会过期，而照抄
-     * 一个过期日期的任务建得成、一次都不跑。占位在这里换成 `NOW` 之后的一天再去建，
-     * 守的是"换上真日期之后这个形状建得成"。
-     */
     const once = examples.find((one) => one.kind === 'once');
     expect(once?.date).toBe(DATE_PLACEHOLDER);
     for (const example of examples) {
       const trigger = example.date === DATE_PLACEHOLDER ? { ...example, date: TOMORROW } : example;
       const task = taskFromToolInput({
         taskId: 'from-prompt',
-        input: { name: '照着提示词抄的', prompt: '做点什么。', trigger },
+        input: { name: '照着说明抄的', prompt: '做点什么。', trigger },
         nowEpochMs: NOW,
         defaultTimeZone: 'UTC',
         fail: invalidTask('from-prompt'),
@@ -265,68 +315,39 @@ describe('那一节的正文：四件，一件不少', () => {
   });
 
   /**
-   * 三、`prompt` 那一格怎么写。**这是整份 change 要解决的第一个问题**：模型会写成
-   * 「提醒我检查 CI」，而任务到点时没有人在场可以被提醒。
-   *
-   * 判据取"无人在场"与"自足/可留存"两件事——前者是那个错误写法的成因，后者是正确
-   * 写法的判据。只说其中一件的话，模型知道没人在也仍然可能写一条什么都不产出的指令。
+   * 二、`prompt` 那一格是一次无人值守运行的完整指令。判据取"无人在场"与"自足/可留存"
+   * 两件事——前者是错误写法的成因，后者是正确写法的判据。
    */
-  it('三、说清 prompt 是一次无人值守运行的完整指令，且必须自己产出结果', async () => {
-    const text = await sectionText();
+  it('二、说清 prompt 是一次无人值守运行的完整指令，且必须自己产出结果', () => {
+    const text = createToolText();
 
-    expect(text).toContain('prompt');
     expect(text).toMatch(/没有人(在场|可以被提醒|回答)/);
-    // 反面那个具体写法也要点名：抽象的"要写清楚"模型每次都同意，然后照旧那么写。
     expect(text).toContain('提醒我');
-    expect(text).toMatch(/自足|独立做完|留下东西|可留存/);
+    expect(text).toMatch(/自足|独立完成|留下结果|可留存/);
   });
 
   /**
-   * 四、建完要把调度器状态转告用户。
-   *
-   * 这一条守的是这块能力最坏的失败方式：任务建好了、界面上看着正常，而**没有任何
-   * 东西会去执行它**（后台服务没在跑）。回执里带着那句话，模型不转达就等于没有。
+   * 三、建完要把调度器状态转告用户。三个要素**共现在同一行**（理由见旧版用例：分开三条
+   * `toMatch` 会被别处的句子分别满足）。
    */
-  it('四、要求把回执里的调度器状态转告用户', async () => {
-    const text = await sectionText();
-
-    /*
-     * **三个要素必须连在一句话里**，分开三条 `toMatch` 守不住这一件：本节开头一句
-     * 「这类运行由本机的后台服务发起」满足 `/后台服务|调度/`，讲 `approvedMode` 那段的
-     * 「在建之前把这件事告诉用户」满足 `/告诉用户/`——把整段「建完之后要把三件事告诉
-     * 用户」删掉，两条分开的断言**照样全绿**（实测如此，挂到本节句柄上也一样）。
-     *
-     * 有区分力的是这三件的**共现**：转达的是回执里的那句话（哪一句）、它讲的是后台
-     * 服务此刻的处境（讲什么）、要原样交给用户（怎么办）。
-     *
-     * **共现落在同一行上，不是落在一个字符窗口里。** 两种更宽松的写法都试过、都不行：
-     *
-     *  - `A[\s\S]{0,300}B[\s\S]{0,300}C` 连**出现顺序**一起锁死了，而顺序不是判据——
-     *    润色成「后台服务如果不在正常运行，就把回执里那句话原样转达给用户」当场误红。
-     *  - 换成三个无序前瞻则**松过了头**：`告诉用户` 同时是节标题「建完之后要把三件事
-     *    告诉用户」的一部分，`调度器` 同时是第 3 条那个加粗小标题的一部分——把「就把
-     *    回执里那句话原样转达给用户」整句删掉、只留下标题与「回执里带着后台服务的
-     *    状态」，三个前瞻仍然全部命中**结构家具**而放行。那等于拿目录去证明正文还在。
-     *
-     * 按行则两头都对：标题行不含「回执」，自然出不了线。前提是这三件写在同一个列表项
-     * 里——当前正文就是这样，markdown 列表项本来也不换行。
-     */
+  it('三、要求把回执里的调度器状态转告用户', () => {
     const carriesAll = (line: string): boolean =>
       /回执/.test(line) && /后台服务|调度器/.test(line) && /转达|转告|告知用户|告诉用户/.test(line);
 
-    expect(text.split('\n').filter(carriesAll)).not.toEqual([]);
+    expect(createToolText().split('\n').filter(carriesAll)).not.toEqual([]);
   });
 
-  /**
-   * 附带一条，不在 design §9 那四件里但漏了同样不响：**`enabled` 缺省是停用**。
-   *
-   * 模型不显式给这一格时任务建出来一次都不会跑，而它会回一句"已经建好了，每天
-   * 早上九点会运行"——用户要等到第二天早上才发现那是假的。
-   */
-  it('说出"不显式启用即停用"这条缺省', async () => {
-    const text = await sectionText();
+  /** 四、`enabled` 缺省是停用：不显式给时任务建出来一次都不会跑。 */
+  it('四、说出"不显式启用即停用"这条缺省', () => {
+    expect(createToolText()).toMatch(/enabled[\s\S]{0,80}停用/);
+  });
 
-    expect(text).toMatch(/enabled[\s\S]{0,80}停用/);
+  /** 五、工作区必填、拿不准就问；重名不覆盖。两条都是节里搬过来的。 */
+  it('五、工作区拿不准先问用户，重名的任务标识直接失败', () => {
+    const text = createToolText();
+
+    expect(text).toMatch(/不确定用哪一个就先问用户/);
+    expect(text).toMatch(/重名不会覆盖/);
   });
 
   it(`整节不超过 ${MAX_SECTION_BYTES} 字节`, async () => {

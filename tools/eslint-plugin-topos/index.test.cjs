@@ -268,5 +268,29 @@ ruleTester.run(
   },
 );
 
+// 提示词文风门禁的纯函数：md 由各包 vitest 扫，这里只钉住判据本身。
+{
+  const assert = require('node:assert/strict');
+  const copy = require('./prompt-copy-patterns.cjs');
+  assert.deepEqual(
+    copy.scanColloquial('先摊开，再拍板；再摊开。').map((hit) => hit.word),
+    ['摊开', '拍板', '摊开'],
+  );
+  assert.equal(copy.sectionBodyOf('---\nid: x\norder: 1\n---\n\n## 标题\n'), '## 标题');
+  assert.equal(copy.boldCountOf('**甲** 与 **乙**，`**` 不算'), 2);
+  // 行内代码与代码块里的 `**` 不算加粗；加粗里套行内代码照算一处。
+  assert.equal(copy.boldCountOf('`a ** b` 与 `c ** d`'), 0);
+  assert.equal(copy.boldCountOf('前文\n```\nx = 2 ** 3 ** 4\n```\n后文'), 0);
+  assert.equal(copy.boldCountOf('**`name` 必须带扩展名**'), 1);
+  // 「的活」只抓口语那一种，不误伤「的活动」「的活跃」一类书面语。
+  assert.deepEqual(
+    copy.scanColloquial('本周的活动与用户的活跃度；手上的活先做完。').map((hit) => hit.index),
+    ['本周的活动与用户的活跃度；手上'.length],
+  );
+  // 再短的节也允许 1 处；1000 字符按 BOLD_PER_KILO_CHARS 折算，向上取整。
+  assert.equal(copy.boldBudgetOf('短'), 1);
+  assert.equal(copy.boldBudgetOf('字'.repeat(1001)), copy.BOLD_PER_KILO_CHARS + 1);
+}
+
 // 跑到这里说明全部用例通过（失败会在上面抛出）。
 process.stdout.write('eslint-plugin-topos: all rule tests passed\n');

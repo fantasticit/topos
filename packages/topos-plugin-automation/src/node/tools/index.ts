@@ -472,8 +472,9 @@ function createTool(deps: ToolDeps): Tool {
     uiPresentation: { title: '新建定时任务', tone: 'rose', icon: 'hourglass' },
     description:
       '新建一条定时任务：到点时由后台服务发起一次无人值守的运行，prompt 是它的全部指令。' +
-      '触发时间是 calendar / interval / once 三选一，不接受 cron 表达式。' +
-      'workspaceId 必填；enabled 不给即停用。回执里带着后台服务此刻的状态，建完转告用户。' +
+      '建完告诉用户三件事：下一次运行的时间，以及是重复还是只运行一次；' +
+      '当前是启用还是停用（enabled 不给即停用，停用的任务一次都不会执行）；' +
+      '回执里带着后台服务此刻的状态，它不是正常运行时，把回执里那句话原样转告用户。' +
       '任务需要读取网页时，建完请告诉用户到「定时任务」中打开该任务，在「执行权限」里开启' +
       '「允许读取网页」——这一项只能由用户开启，本工具不能设置。',
     inputSchema: AUTOMATION_CREATE_SCHEMA,

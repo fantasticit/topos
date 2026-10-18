@@ -80,7 +80,7 @@ const OWN_PERSONA = 'You are **UI Designer**, an expert user interface designer'
  * 宿主那句人格。**名字从常量拼**，不写死——改名那一轮这里漏了网，而它断言的是
  * 「没召唤时仍是宿主的人格」，写死的话改完名字这条会红在一个与它无关的理由上。
  */
-const HOST_PERSONA = `你是 **${BRAND_NAME}，用户的智能管家**`;
+const HOST_PERSONA = `你是${BRAND_NAME}，用户的智能管家`;
 /** 它自带技能在目录里的名字。**带命名空间**——命名空间就是包 id。 */
 const OWN_SKILL = 'ui-designer/impeccable';
 

@@ -29,11 +29,18 @@ import {
   type PromptFileSystem,
 } from '@topos/core';
 
-import { WORKFLOW_PLUGIN_ID, WORKFLOW_PROMPT_FLAG, workflowPromptVars } from '@/plugin';
+import {
+  WORKFLOW_CATALOG_PROMPT_FLAG,
+  WORKFLOW_PLUGIN_ID,
+  WORKFLOW_PROMPT_FLAG,
+  workflowPromptVars,
+} from '@/plugin';
 import { WORKFLOW_LIST_TOOL_NAME, WORKFLOW_TOOL_NAMES } from '@/tools';
 import { WORKFLOW_PROMPTS_DIR, workflowPromptDir } from '@/node/prompts';
 
 const FILE = path.join(WORKFLOW_PROMPTS_DIR, '60-workflow.md');
+const AUTHORING_ID = 'workflow-authoring';
+const AUTHORING_FILE = path.join(WORKFLOW_PROMPTS_DIR, '61-workflow-authoring.md');
 
 /** 这一节要插值的变量，由运行贡献报数；用例里给一个任意的数。 */
 const VARS = workflowPromptVars(0);
@@ -97,12 +104,13 @@ describe('流程提示词节', () => {
    *
    * 不一致的后果不是"这一节不出现"，是整份系统提示词**装不出来**：
    * `assemblePrompt` 对引用了未声明标志的节抛 `UNKNOWN_FLAG`。宿主照着
-   * `WORKFLOW_PROMPT_FLAG` 填 `promptContext.flags`，两边对不上就当场炸。
+   * `WORKFLOW_CATALOG_PROMPT_FLAG` 填 `promptContext.flags`，两边对不上就当场炸。
    */
   it('when 引用的标志名就是包导出的那一个', async () => {
     const text = await readFile(FILE, 'utf8');
 
-    expect(text).toContain(`when: ${WORKFLOW_PROMPT_FLAG}`);
+    expect(text).toContain(`when: ${WORKFLOW_CATALOG_PROMPT_FLAG}`);
+    expect(await readFile(AUTHORING_FILE, 'utf8')).toContain(`when: ${WORKFLOW_PROMPT_FLAG}`);
   });
 });
 
@@ -124,17 +132,38 @@ describe('真装配一次', () => {
     const sections = [always, ...(await loadPromptSections(promptFs, WORKFLOW_PROMPTS_DIR))];
 
     const closed = assemblePrompt(sections, {
-      flags: { [WORKFLOW_PROMPT_FLAG]: false },
+      flags: { [WORKFLOW_PROMPT_FLAG]: true, [WORKFLOW_CATALOG_PROMPT_FLAG]: false },
       vars: VARS,
     });
     const opened = assemblePrompt(sections, {
-      flags: { [WORKFLOW_PROMPT_FLAG]: true },
+      flags: { [WORKFLOW_PROMPT_FLAG]: true, [WORKFLOW_CATALOG_PROMPT_FLAG]: true },
       vars: VARS,
     });
 
     expect(closed.sections.map((one) => one.id)).not.toContain('workflow');
     expect(opened.sections.map((one) => one.id)).toContain('workflow');
-    expect(opened.text).toContain('[必经]');
+  });
+
+  /**
+   * **0 份流程时只装写模板那一节。** 方括号标记的规则模型只能从这里看到；它写第一份模板时
+   * 工作区里恰好一份都没有，所以这条规则不能跟着「先调 workflow_list」一起被摘掉。
+   * 插件不在场时两节都不装。
+   */
+  it('0 份流程时只装写模板那一节；插件不在场时两节都不装', async () => {
+    const always = { id: 'always', order: 1, render: () => '恒在', source: 'test://always' };
+    const sections = [always, ...(await loadPromptSections(promptFs, WORKFLOW_PROMPTS_DIR))];
+    const idsOf = (flags: Readonly<Record<string, boolean>>): readonly string[] =>
+      assemblePrompt(sections, { flags, vars: VARS }).sections.map((one) => one.id);
+
+    expect(idsOf({ [WORKFLOW_PROMPT_FLAG]: true, [WORKFLOW_CATALOG_PROMPT_FLAG]: false })).toEqual([
+      'always',
+      AUTHORING_ID,
+    ]);
+    expect(idsOf({ [WORKFLOW_PROMPT_FLAG]: false, [WORKFLOW_CATALOG_PROMPT_FLAG]: false })).toEqual(
+      ['always'],
+    );
+    const authoring = sections.find((one) => one.id === AUTHORING_ID);
+    expect(authoring?.render(VARS)).toContain('[必经]');
   });
 
   /**
@@ -154,11 +183,11 @@ describe('真装配一次', () => {
     const sections = [always, ...(await loadPromptSections(promptFs, WORKFLOW_PROMPTS_DIR))];
 
     const closed = assemblePrompt(sections, {
-      flags: { [WORKFLOW_PROMPT_FLAG]: false },
+      flags: { [WORKFLOW_PROMPT_FLAG]: true, [WORKFLOW_CATALOG_PROMPT_FLAG]: false },
       vars: VARS,
     });
     const opened = assemblePrompt(sections, {
-      flags: { [WORKFLOW_PROMPT_FLAG]: true },
+      flags: { [WORKFLOW_PROMPT_FLAG]: true, [WORKFLOW_CATALOG_PROMPT_FLAG]: true },
       vars: VARS,
     });
 

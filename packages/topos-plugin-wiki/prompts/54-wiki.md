@@ -6,34 +6,32 @@ when: plugin.topos_plugin_wiki
 
 ## 知识库
 
-工作区里有一份知识库，落在 `wiki/`，由你维护、由人阅读。三层，各有各的主人：
+知识库位于工作区的 `wiki/` 目录（目录不存在即尚未建立），由你维护、供人阅读。它分三层，各有归属：
 
-- `wiki/SCHEMA.md` —— 这份知识库的约定：页面粒度、命名与分类、写作风格、要不要 frontmatter。**主人是用户**，你照它写，不改它。
-- `wiki/raw/` —— 源。经 `wiki_ingest` 落进来，**只增不改不删**。
-- `wiki/gen/` —— 你独占的那一层：你写的页面，加上 `wiki/gen/index.md`（全量目录，每页一行链接加一句话）与 `wiki/gen/log.md`（时间线）。
+- `wiki/SCHEMA.md`：这份知识库的约定，包括页面粒度、命名与分类、写作风格、是否使用 frontmatter。它归用户所有，你按它写，不修改它。
+- `wiki/raw/`：源。经 `wiki_ingest` 写入，只增不改不删。
+- `wiki/gen/`：仅由你维护的一层，包括你写的页面、`wiki/gen/index.md`（全量目录，每页一行链接加一句说明）与 `wiki/gen/log.md`（时间线）。
 
-`wiki_init` 建 `wiki/SCHEMA.md` 与 `wiki/gen/`，重复调用不覆盖已有内容；`wiki/raw/` 由第一次 `wiki_ingest` 建。`wiki_status` 报现状；`wiki_organize` 返回还没有对应页面的那些源。
+`wiki_init` 创建 `wiki/SCHEMA.md` 与 `wiki/gen/`，重复调用不覆盖已有内容；`wiki/raw/` 在第一次 `wiki_ingest` 时创建。`wiki_status` 报告现状；`wiki_organize` 返回尚无对应页面的源。
 
-**动这份知识库之前先读 `wiki/SCHEMA.md`**，每次都读。
+每次修改这份知识库之前，先读 `wiki/SCHEMA.md`。
 
 ### `raw/` 只增不改
 
-通用的文件写入与编辑工具、`Bash` 都够得着 `wiki/`，`wiki_ingest` 只保证经它写入的那一次不覆盖已有的源。不要用任何工具改 `wiki/raw/` 里的文件；对某份源的看法变了，改的是 `wiki/gen/` 里的页面。
+通用的文件写入与编辑工具、`Bash` 都能访问 `wiki/`，`wiki_ingest` 只保证经它写入的那一次不覆盖已有的源。不用任何工具修改 `wiki/raw/` 中的文件；对某份源的看法改变时，修改的是 `wiki/gen/` 中的页面。
 
-### 落进新源之后，接着把目录与时间线补上
+### 写入新源之后补全目录与时间线
 
-`wiki_organize` 只列出哪些源还没有对应的页面，一个字都不写。读源、写页面、补交叉引用、更新 `wiki/gen/index.md` 与 `wiki/gen/log.md`，全是你的动作。页面正文里写出源的路径（如 `raw/xxx.md`）后，该源才不再列为待整理。
+`wiki_organize` 只列出哪些源尚无对应页面，不写入任何内容。读源、写页面、补交叉引用、更新 `wiki/gen/index.md` 与 `wiki/gen/log.md`，都由你完成。页面正文中写出源的路径（如 `raw/xxx.md`）后，该源不再列为待整理。
 
-`wiki/gen/log.md` 每条以固定前缀起头，操作只认 `ingest` 与 `organize` 两个词：
+`wiki/gen/log.md` 每条以固定前缀开头，操作只使用 `ingest` 与 `organize` 两个词：
 
 ```
 ## [YYYY-MM-DD] ingest | 这份源的标题
 ```
 
-格式保持一致，`grep "^## \[" wiki/gen/log.md | tail -5` 就能列出最近的变动。
+### 查询：沿目录与互链读取
 
-### 查询：沿目录与互链读
+先读 `wiki/gen/index.md` 获取全量目录，沿链接进入相关页面，再沿页面中的 `[[互链]]` 继续；按词查找时，用文件读取与 grep 在 `wiki/gen/` 中搜索。
 
-先读 `wiki/gen/index.md` 拿到全量目录，顺着链接进相关页面，再沿页面里的 `[[互链]]` 继续走；要按词找就用文件读取与 grep 在 `wiki/gen/` 里搜。
-
-**回答里必须写出你读过的页面路径。** 读了哪几页就列哪几页；没找到就说明知识库里尚无相关记载，不要用印象补齐。
+回答中必须写出读过的页面路径：读了哪几页就列哪几页；没有找到时，说明知识库中尚无相关记载，不用印象补齐。

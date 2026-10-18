@@ -69,6 +69,6 @@ describe('宿主对用户自称的名字只有一处出处', () => {
     const persona = readFileSync(path.join(promptsDir, '05-persona.md'), 'utf8');
 
     expect(persona).toContain(BRAND_NAME);
-    expect(persona).not.toContain(`你是 **${FORMER}`);
+    expect(persona).not.toContain(FORMER);
   });
 });

@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import plugin, {
   WORKFLOW_CONFIG_KEY,
+  WORKFLOW_CATALOG_PROMPT_FLAG,
   WORKFLOW_PLUGIN_ID,
   WORKFLOW_PROMPT_FLAG,
   type WorkflowToolExtensionOptions,
@@ -36,6 +37,29 @@ async function runContributionOf(): Promise<PluginRunContribution> {
     throw new Error('Workflow 未注册运行贡献。');
   }
   return contribution;
+}
+
+async function materializeIn(root: string) {
+  const contribution = await runContributionOf();
+  return contribution.materialize({
+    workspace: {
+      scope: { dir: root, root: path.join(root, 'agent-files') },
+    } as unknown as WorkspaceContext,
+    experts: { list: async () => [], get: async () => undefined } as unknown as ExpertSource,
+    expertPackages: [],
+    model: {},
+    policy: {},
+  });
+}
+
+async function writeWorkflow(root: string, name: string): Promise<void> {
+  const dir = path.join(workflowRootOf(root), name);
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    path.join(dir, 'WORKFLOW.md'),
+    `---\nname: ${name}\ndescription: 发布检查\nwhenToUse: 准备发布时\n---\n\n# 发布检查\n\n## 构建\n`,
+    'utf8',
+  );
 }
 
 describe('Workflow 运行贡献', () => {
@@ -73,5 +97,37 @@ describe('Workflow 运行贡献', () => {
      * 这句猜测，改成报数；数从这里来，与 `subagent` 那一节的 `expertRoster` 同一形态。
      */
     expect(materialized.promptVars).toEqual({ workflowRoster: '1 份' });
+  });
+
+  /*
+   * **0 份流程时那一节不装。** 这一节教模型拆树前先调 `workflow_list`；一份都没登记时，
+   * 每个多步任务都会为此白跑一步。标志按本轮登记数赋值，节的 `when` 只认这一枚。
+   */
+  it('一份流程都没登记时流程节标志为假，登记一份后为真', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'topos-workflow-flag-'));
+    roots.push(root);
+
+    const empty = await materializeIn(root);
+    expect(empty.promptFlags).toEqual({ [WORKFLOW_CATALOG_PROMPT_FLAG]: false });
+
+    await writeWorkflow(root, 'release');
+    const registered = await materializeIn(root);
+    expect(registered.promptFlags).toEqual({ [WORKFLOW_CATALOG_PROMPT_FLAG]: true });
+  });
+
+  it('那枚标志由本插件的提示词贡献声明，不与目录合成标志重名', async () => {
+    let declared: unknown;
+    const registrar = {
+      register: vi.fn((kind: string, id: string, value: unknown) => {
+        if (kind === 'prompt' && id === 'workflow') {
+          declared = (value as { flagNames?: unknown }).flagNames;
+        }
+        return { revoke: vi.fn() };
+      }),
+    } as unknown as PluginRegistrar;
+    await plugin.activate(registrar);
+
+    expect(declared).toEqual([WORKFLOW_CATALOG_PROMPT_FLAG]);
+    expect(WORKFLOW_CATALOG_PROMPT_FLAG).not.toBe(WORKFLOW_PROMPT_FLAG);
   });
 });

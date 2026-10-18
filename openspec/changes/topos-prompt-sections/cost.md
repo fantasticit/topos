@@ -1,32 +1,72 @@
 # 提示词分节成本
 
-关闭可选能力：1082 字符；节：identity, loop, tools, errors, safety, language
-开启全部能力：2142 字符；节：identity, loop, tools, errors, work, approval, skills, workflow, artifacts, subagent, context, safety, language
+> 2026-10-17 按 `topos-prompt-copy-discipline` 改写后重算。此前的数字是 2026-08 的快照：
+> 那时能力节还住在 core 里（order 24–36），之后随 `topos-pluggable-core` 搬进各插件包、
+> order 挪到 [50, 89]，旧表已不对应任何一份现存文件，因此整表替换。
 
-| order | id        | 字符 |
-| ----: | --------- | ---: |
-|     0 | identity  |   96 |
-|    10 | loop      |   84 |
-|    20 | tools     |  242 |
-|    22 | errors    |  179 |
-|    24 | work      |  226 |
-|    26 | approval  |  116 |
-|    28 | skills    |  104 |
-|    30 | workflow  |  140 |
-|    32 | artifacts |  207 |
-|    34 | subagent  |  134 |
-|    36 | context   |  119 |
-|    40 | safety    |  324 |
-|    90 | language  |  147 |
+## 口径
 
-节与节之间的分隔 `\n\n` 不计入上表单节列，因此「全关」装配 1082 = 恒启用六节之和 1072 + 5 处分隔。
+- 字符数是**节正文**（去掉 frontmatter、首尾空白）的码点数，**未做变量展开**：
+  `{{runtimeInventory}}`、`{{skillRoster}}` 一类按占位原文计。装配后的长度另加变量展开与
+  节间分隔 `\n\n`。
+- 「改写前」取 main @ 3ccaff74e，「改写后」取本次改写的结果。加粗按 `**…**` 计数。
+- 计数脚本与门禁同源：`tools/eslint-plugin-topos/prompt-copy-patterns.cjs` 的
+  `sectionBodyOf` / `charCountOf` / `boldCountOf`。
 
-`createAgent` 缺省（技能开、产物开、工作项/审批/流程/子代理/压缩关）会多出 skills + artifacts。
+## 各节
+
+| order | id                 | 所在包                | when                                 | 改写前 | 改写后 | 加粗   |
+| ----: | ------------------ | --------------------- | ------------------------------------ | -----: | -----: | ------ |
+|     0 | identity           | core                  | —                                    |    195 |    178 | 1 → 0  |
+|     5 | persona            | host                  | —                                    |    203 |    190 | 1 → 0  |
+|    10 | loop               | core                  | —                                    |    362 |    319 | 4 → 0  |
+|    20 | tools              | core                  | —                                    |    261 |    220 | 6 → 0  |
+|    22 | errors             | core                  | —                                    |    193 |    187 | 3 → 0  |
+|    29 | workspace          | core                  | —                                    |    147 |    142 | 1 → 0  |
+|    40 | safety             | core                  | —                                    |    307 |    266 | 6 → 0  |
+|    41 | mode               | core                  | `readOnly`                           |    147 |    140 | 0 → 0  |
+|    50 | work               | plugin-work           | `plugin.topos_plugin_work`           |    414 |    412 | 0 → 0  |
+|    51 | work-approval      | plugin-work           | `plugin.topos_plugin_work`           |    162 |    165 | 0 → 0  |
+|    52 | memory             | plugin-memory         | `memory`                             |    389 |    390 | 0 → 0  |
+|    54 | wiki               | plugin-wiki           | `plugin.topos_plugin_wiki`           |   1103 |   1030 | 4 → 0  |
+|    56 | skills             | plugin-skill          | `plugin.topos_plugin_skill`          |    373 |    363 | 1 → 0  |
+|    58 | automation         | plugin-automation     | `plugin.topos_plugin_automation`     |   1178 |    119 | 0 → 0  |
+|    60 | workflow           | plugin-workflow       | `workflowCatalog`                    |    230 |    154 | 0 → 0  |
+|    61 | workflow-authoring | plugin-workflow       | `plugin.topos_plugin_workflow`       |      — |     84 | — → 0  |
+|    62 | artifacts          | plugin-artifact       | `artifacts`                          |    597 |    596 | 8 → 2  |
+|    64 | team-admin         | plugin-team           | `teamAdmin`                          |    669 |    644 | 8 → 0  |
+|    66 | subagent           | plugin-subagent       | `plugin.topos_plugin_subagent`       |    640 |    658 | 2 → 0  |
+|    67 | subagent-ask       | plugin-subagent       | `subagentAsk`                        |    151 |    163 | 0 → 0  |
+|    68 | team-subagent      | plugin-team           | `teamSubagent`                       |    135 |    142 | 0 → 0  |
+|    68 | team               | plugin-team           | `teamLeader`                         |   1470 |   1498 | 3 → 0  |
+|    69 | team-member        | plugin-team           | `teamMember`                         |    217 |    216 | 1 → 0  |
+|    70 | context            | plugin-context        | `compaction`                         |     70 |     73 | 0 → 0  |
+|    75 | external-agent     | plugin-external-agent | `plugin.topos_plugin_external_agent` |    324 |    324 | 0 → 0  |
+|    90 | language           | core                  | —                                    |    233 |    229 | 2 → 0  |
+|       | 合计               |                       |                                      |  10170 |   8902 | 51 → 2 |
+
+- 恒启用的核心与宿主节（identity、persona、loop、tools、errors、workspace、safety、language）：
+  改写前 1,901 字符，改写后 1,731 字符。
+- `60-workflow` 拆成两节：「先调 `workflow_list`」那一节（154）改挂 `workflowCatalog`，一份流程都没
+  登记时不装；写模板的方括号标记规则拆进 `61-workflow-authoring`（84），仍挂插件在场标志——写第一份
+  模板时恰好是 0 份。0 份时每轮从 230 降到 84。
+- `58-automation` 压到一段，用法以 `automation_create` 的说明为唯一出处；节省下的 1,059 字符里有
+  一部分搬进了工具说明，见下。
+
+## 节以外、同样每一轮都发的文字
+
+| 位置                                                                | 改写前 | 改写后 |
+| ------------------------------------------------------------------- | -----: | -----: |
+| 称呼节正文（`topos-host/src/user-prompt.ts`，不含名字本身的长度差） |    101 |     95 |
+| 运行时清单的前言与结语（`agent-env.ts`）                            |    106 |     99 |
+| 清单缺席时的那一句（`RUNTIME_INVENTORY_UNKNOWN`）                   |     78 |     69 |
+| 定时任务四件工具的描述与 schema（`JSON.stringify(inputSchema)` 计） |  6,897 |  7,573 |
+
+定时任务一侧净变化：节 −1,059、工具 +676，合计每轮少约 380 字符。工具涨出来的部分是从节里搬过去的
+三种触发形态示例、`once` 过期日期、一周多天、`prompt` 的全新会话与自检、重名不覆盖、建完告诉用户的
+三件事；`automation_update` 与新建侧共用 `trigger` 那一格，示例因此在两件工具里各出现一次。
 
 ## 相对 eval 基线（只报成本，不声称质量）
 
-`eval:test`（68 条，不碰端点）本轮全绿。
-
-**没有重跑** `eval/` 那套 128 次真端点四臂对照——那是一次独立的花钱测量，本阶段装配证据已经落在上表与 `topos.prompt.chars`。任务集仍在天花板以下：128 次里 123 条四臂全绿，它分辨不出质量，重跑也回答不了「加节有没有让模型更对」。
-
-基线（`eval/baseline.md`，2026-08-14）入 token 中位数：topos/default **747**，claude-sdk/default **20059**。系统提示词从三节扩到按能力付费之后，Topos 一侧的入 token 会涨（全开比全关大约 +1060 字符），数量级仍远低于对照 harness。这不是一次评测结论，只是把将要花出去的钱摊开。
+本次只改措辞与一处启用条件，**没有重跑** `eval/` 那套真端点对照。基线（`eval/baseline.md`，
+2026-08-14）的结论不受影响：入 token 中位数 topos/default 747，claude-sdk/default 20059。

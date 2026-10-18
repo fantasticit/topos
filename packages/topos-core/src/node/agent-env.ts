@@ -127,6 +127,9 @@ export const RUNTIME_NAMES = ['node', 'npm', 'npx', 'python3', 'python', 'git'] 
 /** 清单里「这台机器上没有」的写法。**必须说出来**，否则模型只能靠撞墙发现。 */
 export const RUNTIME_ABSENT = 'absent';
 
+/** 同一件事在给模型读的清单里的说法；结语引用的也是这一个，两处不会漂开。 */
+export const RUNTIME_ABSENT_TEXT = '未安装';
+
 /** 运行时清单落在这个键上。 */
 export const AGENT_RUNTIMES_ENV = 'TOPOS_RUNTIMES';
 
@@ -137,18 +140,18 @@ export const AGENT_RUNTIMES_ENV = 'TOPOS_RUNTIMES';
  * 说「清单不可用」等于指着一个不存在的东西。
  */
 export const RUNTIME_INVENTORY_UNKNOWN =
-  '尚未探测这台机器上装了哪些命令。需要哪个命令，先用一次 `command -v` 之类探一下它是否存在，' +
-  '不要按"有 node 就有 npm"这类常识直接用。';
+  '尚未探测本机可用的命令。使用某个命令前，先用 `command -v` 等方式确认它存在，' +
+  '不按「有 node 就有 npm」这类常识推断。';
 
 /**
  * 清单前后那两句话。**随清单一起出现或消失**：它们讲的是「这份清单怎么读」，
  * 清单不在场时这两句就是在描述一个不存在的东西，因此不能写死在提示词节里。
  */
-const INVENTORY_PREFACE = '以下是当场探出来的事实，不是配置：';
+const INVENTORY_PREFACE = '以下为运行开始时的探测结果：';
 const INVENTORY_RULES =
-  '写着「这台机器上没有」的就是真没有，换个命令名、换个装法都不会有。' +
-  '有绝对路径的直接用，不必再验一次。不在这份清单上的，先探一次再用；' +
-  '探完确实没有，就告诉用户缺什么，不要自行安装。';
+  `标为「${RUNTIME_ABSENT_TEXT}」的命令在本机不存在，换名称或安装方式也不会出现。` +
+  '带绝对路径的直接使用，无需再次验证。未列出的命令先探测再使用。' +
+  '所需命令缺失时，告诉用户缺少什么，不自行安装。';
 
 /**
  * 把 {@link AGENT_RUNTIMES_ENV} 那串键值**摊成给模型读的清单**。
@@ -183,7 +186,7 @@ export function describeRuntimeInventory(raw: string | undefined): string {
   }
   const lines = entries.map((entry) =>
     entry.where === RUNTIME_ABSENT
-      ? `- ${entry.name}：**这台机器上没有**`
+      ? `- ${entry.name}：${RUNTIME_ABSENT_TEXT}`
       : `- ${entry.name}：${entry.where}`,
   );
   return [INVENTORY_PREFACE, ...lines, INVENTORY_RULES].join('\n');

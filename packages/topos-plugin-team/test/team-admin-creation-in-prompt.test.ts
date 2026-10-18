@@ -93,7 +93,7 @@ describe('组队那一节：清单不是上限，且说得出怎么建', () => {
   it('说得出先建专家再建团队', async () => {
     const prompt = await assembleWith(true);
 
-    expect(prompt.text).toContain('顺序不能反');
+    expect(prompt.text).toContain('先建专家、后建团队');
   });
 
   /**
@@ -104,7 +104,7 @@ describe('组队那一节：清单不是上限，且说得出怎么建', () => {
     const prompt = await assembleWith(true);
 
     expect(prompt.text).toContain('白名单');
-    expect(prompt.text).toContain('手上有的工具');
+    expect(prompt.text).toContain('当前拥有的工具');
   });
 
   /**

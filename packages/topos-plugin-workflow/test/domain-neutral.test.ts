@@ -23,7 +23,7 @@ import { assemblePrompt, loadPromptSections, type PromptFileSystem } from '@topo
 import type { WorkStore } from '@topos/plugin-work';
 import { describe, expect, it } from 'vitest';
 
-import { WORKFLOW_PROMPT_FLAG, workflowPromptVars } from '@/plugin';
+import { WORKFLOW_CATALOG_PROMPT_FLAG, WORKFLOW_PROMPT_FLAG, workflowPromptVars } from '@/plugin';
 import { WORKFLOW_TOOL_NAMES, createWorkflowTools } from '@/tools';
 import { WORKFLOW_MARKERS, type WorkflowSource } from '@/types';
 import { WORKFLOW_PROMPTS_DIR } from '@/node/prompts';
@@ -157,7 +157,7 @@ async function assembled(): Promise<string> {
   const always = { id: 'always', order: 1, render: () => '恒在', source: 'test://always' };
   const sections = [always, ...(await loadPromptSections(promptFs, WORKFLOW_PROMPTS_DIR))];
   return assemblePrompt(sections, {
-    flags: { [WORKFLOW_PROMPT_FLAG]: true },
+    flags: { [WORKFLOW_PROMPT_FLAG]: true, [WORKFLOW_CATALOG_PROMPT_FLAG]: true },
     vars: workflowPromptVars(3),
   }).text;
 }

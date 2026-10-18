@@ -86,6 +86,20 @@ async function runOnce(
   return { model, env };
 }
 
+/** 在命令行缺省工作区里登记一份流程；流程节只在登记数大于 0 时装上。 */
+async function seedWorkflow(temp: TempHome): Promise<void> {
+  const dir = path.join(
+    workflowRootOf(path.join(temp.home, 'users', 'local', 'workspaces', 'default')),
+    'look-first',
+  );
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    path.join(dir, WORKFLOW_FILE_NAME),
+    '---\ndescription: 先检查再行动\nwhenToUse: 需要先核对现状的任务\n---\n\n## 检查\n\n[必经] 先核对输入。\n',
+    'utf8',
+  );
+}
+
 function toolNames(model: FakeModel): readonly string[] {
   return (model.requests[0]?.tools ?? []).map((one) => one.name);
 }
@@ -239,8 +253,19 @@ describe('缺省装配：五块能力都在模型手上', () => {
     expect(sections).toContain('52-memory.md');
     // 技能去了 `@topos/plugin-skill`（`28-skills.md` → `56-skills.md`）。
     expect(sections).toContain('56-skills.md');
-    expect(sections).toContain('60-workflow.md');
     expect(sections).toContain('66-subagent.md');
+    // 一份流程都没登记：「先查流程」那一节不装，写模板的规则那一节仍在。
+    expect(sections).not.toContain('60-workflow.md');
+    expect(sections).toContain('61-workflow-authoring.md');
+  });
+
+  it('登记了流程时流程节装上', async () => {
+    const temp = home();
+    await seedWorkflow(temp);
+
+    const { env } = await runOnce(temp);
+
+    expect(await sectionsOf(env)).toContain('60-workflow.md');
   });
 
   /**
@@ -291,6 +316,7 @@ describe('每块都关得掉', () => {
   /** 工作项是钉死的上下文插件的必需依赖：与钉死项同等强制开启（用户裁决 2026-10-11，design §23.27）。 */
   it('工作项被必备插件依赖，TOPOS_WORK=0 关不掉，依赖它的流程照旧', async () => {
     const temp = home();
+    await seedWorkflow(temp);
 
     const { model, env } = await runOnce(temp, { TOPOS_WORK: '0' });
     const names = toolNames(model);
@@ -314,13 +340,17 @@ describe('每块都关得掉', () => {
 
   it('关掉流程，工作项还在', async () => {
     const temp = home();
+    // 先登记一份：否则流程节本来就不装，「关掉之后不在」这条断言判不出区别。
+    await seedWorkflow(temp);
 
     // 门闩名由 owner manifest 的 `environmentKey` 声明，CLI 通用读取，不再有平台映射。
     const { model, env } = await runOnce(temp, { TOPOS_WORKFLOW: '0' });
 
     expect(toolNames(model)).not.toContain('workflow_load');
     expect(toolNames(model)).toContain('work_create');
-    expect(await sectionsOf(env)).not.toContain('60-workflow.md');
+    const sections = await sectionsOf(env);
+    expect(sections).not.toContain('60-workflow.md');
+    expect(sections).not.toContain('61-workflow-authoring.md');
   });
 });
 
