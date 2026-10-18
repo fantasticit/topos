@@ -47,6 +47,7 @@ import {
   recoverToolPresentationReceipts,
 } from './presentation-materialization.js';
 import { isAborted, kindOf, note, toposErrorOf, type RunState } from './state.js';
+import { advertiseExpansions, advertisedTools } from './tool-advertising.js';
 import {
   DEGRADATION_NOTICE_CODES,
   UNKNOWN_STOP_NOTICE_CODE,
@@ -691,7 +692,10 @@ export async function runStep(state: RunState): Promise<StepResult> {
 
   const executed = await dispatchToolCalls(toolCalls, {
     runId: state.options.runId,
-    tools: state.options.tools ?? [],
+    tools: advertisedTools(state),
+    ...(state.options.toolDeferral === undefined
+      ? {}
+      : { unavailable: state.options.toolDeferral.refusal }),
     context: state.options.toolContext,
     events: state.options.events,
     bus: state.options.bus,
@@ -703,5 +707,9 @@ export async function runStep(state: RunState): Promise<StepResult> {
 
   const halted =
     (await triage(state, executed)) || truncatedTooOften(state, outcome.result, toolCalls);
+  if (!halted) {
+    // 结果已落日志之后才展开：日志里的顺序因此是 tool.result → run.tools → 下一步的 assistant.message。
+    await advertiseExpansions(state, toolCalls, executed);
+  }
   return { owesTools: !halted, halted };
 }

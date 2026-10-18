@@ -69,6 +69,12 @@ const MAIN_FILES = [
    * 因此下面「全集 flags 关掉之后只剩恒启用那几节」的用例里它照旧不出现。
    */
   '41-mode.md',
+  /*
+   * **`45-deferred-capabilities.md` 是第二节运行属性节**：本次运行有没有按需加载的能力
+   * （`when: deferredCapabilities`）。与 `41-mode.md` 同理不属于任何能力块，因此
+   * 「全集 flags 关掉之后只剩恒启用那几节」的用例里它同样不出现。
+   */
+  '45-deferred-capabilities.md',
   '90-language.md',
 ];
 
@@ -105,7 +111,7 @@ describe('包自带的基础提示词节', () => {
      * 这一条因此从"顺带确认前缀与 order 一致"变成了本用例名字真正说的那件事：
      * **前缀不参与定序**，order 只认 frontmatter。
      */
-    expect(declared).toEqual([0, 10, 20, 22, 29, 40, 41, 90]);
+    expect(declared).toEqual([0, 10, 20, 22, 29, 40, 41, 45, 90]);
   });
 
   it('安全约束节的 order 与全局约定一致，插件永远插不到它之前', async () => {

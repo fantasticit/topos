@@ -1,0 +1,161 @@
+/**
+ * 会话级展开状态（D2）：从**投影后的模型历史**推导，压缩摘掉那条结果后自动回到未展开。
+ *
+ * 两层：纯函数用记录好的事件流重放（不起运行）；端到端用同一个会话连跑三次运行。
+ */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { beginRun, createAgent, type AgentConfig, type RunContext } from '@/composition/index';
+import { expandedGroupsOf } from '@/composition/deferred-session';
+import { LOAD_CAPABILITY_TOOL_NAME } from '@/composition/deferred-tools';
+import type { Disposer } from '@/registry/disposer';
+import { deriveMessages } from '@/session/derive';
+import { registerModelVisibleEvent } from '@/session/model-visible';
+import type { ExtensionEvent, SessionEvent } from '@/session/types';
+import type { StoredRecord } from '@/store/types';
+
+import { textStep, toolStep, userInput } from '../loop/support';
+import { makeAgentFixture, type AgentFixture } from '../integration/support/agent-fixture';
+
+import {
+  GROUP_A,
+  GROUP_B,
+  pluginSectionDir,
+  pluginTools,
+  type SectionScratch,
+} from './deferred-support';
+
+/** 一条「顶掉前缀」的摘要，形态与压缩摘要一样：`replace` + 遮蔽边界。 */
+const DIGEST = 'topos-test.deferred-digest';
+let registered: Disposer | undefined;
+
+beforeAll(() => {
+  registered = registerModelVisibleEvent<ExtensionEvent>(DIGEST, (event) => ({
+    kind: 'replace',
+    role: 'user',
+    replacesThroughSeq: Number(event.payload.replacesThroughSeq),
+    content: [{ kind: 'text', text: String(event.payload.text) }],
+  }));
+});
+
+afterAll(() => {
+  registered?.();
+});
+
+const KEYS = new Set([GROUP_A.key, GROUP_B.key]);
+
+function recorded(events: readonly SessionEvent[]): readonly StoredRecord<SessionEvent>[] {
+  return events.map((value, offset) => ({ seq: offset + 1, value }));
+}
+
+function loadCall(callId: string, names: readonly string[]): SessionEvent {
+  return {
+    type: 'assistant.message',
+    toolCalls: [{ callId, name: LOAD_CAPABILITY_TOOL_NAME, input: { names } }],
+  };
+}
+
+function loadResult(callId: string, isError = false): SessionEvent {
+  return { type: 'tool.result', callId, name: LOAD_CAPABILITY_TOOL_NAME, output: '…', isError };
+}
+
+describe('纯函数：从投影历史推导已展开集合', () => {
+  it('成功的加载调用算展开，失败的不算，未激活的组名不算', () => {
+    const events: SessionEvent[] = [
+      { type: 'user.message', text: '开始' },
+      loadCall('c1', [GROUP_A.key, 'not-active']),
+      loadResult('c1'),
+      loadCall('c2', [GROUP_B.key]),
+      loadResult('c2', true),
+    ];
+    const history = deriveMessages('s1', recorded(events));
+    expect([...expandedGroupsOf(history.messages, KEYS)]).toEqual([GROUP_A.key]);
+  });
+
+  it('压缩摘掉那条结果之后回到未展开（原始日志里它仍在）', () => {
+    const events: SessionEvent[] = [
+      { type: 'user.message', text: '开始' },
+      loadCall('c1', [GROUP_A.key]),
+      loadResult('c1'),
+      {
+        type: 'extension',
+        extType: DIGEST,
+        payload: { text: '此前的摘要', replacesThroughSeq: 3 },
+      },
+    ];
+    const history = deriveMessages('s1', recorded(events));
+    expect(expandedGroupsOf(history.messages, KEYS).size).toBe(0);
+  });
+});
+
+let fixture: AgentFixture | undefined;
+let sections: SectionScratch | undefined;
+const extraRuns: RunContext[] = [];
+
+afterEach(async () => {
+  for (const one of extraRuns.splice(0)) {
+    one.dispose();
+  }
+  await fixture?.cleanup();
+  await sections?.cleanup();
+  fixture = undefined;
+  sections = undefined;
+});
+
+function config(): AgentConfig {
+  const tools = pluginTools();
+  return {
+    modelName: 'topos-test-model',
+    deploymentMode: 'workspace-write',
+    requiredEnforcement: 'full',
+    retry: { baseDelayMs: 0, sleep: async () => {} },
+    bashTool: false,
+    extraTools: [tools.a, tools.b, tools.c],
+    deferredToolGroups: [GROUP_A, GROUP_B],
+  };
+}
+
+async function nextRun(one: AgentFixture, runId: string, text: string): Promise<void> {
+  const run = beginRun(one.session, { runId });
+  extraRuns.push(run);
+  await createAgent(run, config()).start({ input: userInput(text) });
+}
+
+function requested(one: AgentFixture, index: number): readonly string[] {
+  return (one.transport.requests[index]?.tools ?? []).map((tool) => tool.name);
+}
+
+describe('端到端：同一会话的下一次运行', () => {
+  it('上一次运行展开过的组从第一步就在表上；压缩之后的运行回到未展开', async () => {
+    sections = await pluginSectionDir();
+    fixture = await makeAgentFixture({
+      attempts: [
+        toolStep([
+          { callId: 'c1', name: LOAD_CAPABILITY_TOOL_NAME, input: { names: [GROUP_A.key] } },
+        ]),
+        textStep('好'),
+        textStep('第二次'),
+        textStep('第三次'),
+      ],
+      promptDirs: sections.dirs,
+    });
+    await createAgent(fixture.run, config()).start({ input: userInput('开始') });
+
+    await nextRun(fixture, 'r2', '继续');
+    expect(requested(fixture, 2)).toContain('example_tool_a');
+    expect(requested(fixture, 2)).not.toContain('example_tool_c');
+
+    const records = await fixture.session.log.records();
+    const through = records.at(-1)?.seq ?? 0;
+    await fixture.session.log.append([
+      {
+        type: 'extension',
+        extType: DIGEST,
+        payload: { text: '此前的摘要', replacesThroughSeq: through },
+      },
+    ]);
+    await nextRun(fixture, 'r3', '再继续');
+    expect(requested(fixture, 3)).not.toContain('example_tool_a');
+    expect(requested(fixture, 3)).toContain(LOAD_CAPABILITY_TOOL_NAME);
+  });
+});

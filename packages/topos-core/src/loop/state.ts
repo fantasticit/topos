@@ -12,6 +12,8 @@ import { createModelRequestAssembler, type ModelRequestAssembler } from '../sess
 import type { SessionEvent } from '../session/types.js';
 import type { ToolSchema } from '../model/types.js';
 
+import { initialAdvertised, toolSchemaOf } from './tool-advertising.js';
+
 import type { LoopErrorCode } from './failure.js';
 import {
   DEFAULT_MAX_RETRYABLE_FAILURES,
@@ -33,7 +35,13 @@ export interface RunState {
   readonly maxTurns: number;
   readonly maxToolFailures: number;
   readonly maxRetryableFailures: number;
-  readonly toolSchemas: readonly ToolSchema[];
+  /**
+   * 本步发给模型的工具表。**只在两步之间变大**（延迟加载展开，`tool-advertising.ts`），
+   * 一步之内不变：重试同一步发的是同一张表。
+   */
+  toolSchemas: readonly ToolSchema[];
+  /** 已广告的工具名，顺序即工具表顺序。没有延迟配置时就是全集。 */
+  readonly advertised: string[];
   readonly usage: Usage;
   readonly turns: TurnRecord[];
   readonly toolOutcomes: ToolCallOutcome[];
@@ -100,6 +108,8 @@ export function oneShotClaim(input: readonly ModelVisibleEvent[]): ClaimSource {
 }
 
 export function createRunState(options: LoopRunOptions): RunState {
+  const tools = options.tools ?? [];
+  const advertised = initialAdvertised(tools, options.toolDeferral?.advertised);
   return {
     options,
     assembler: createModelRequestAssembler({
@@ -111,11 +121,8 @@ export function createRunState(options: LoopRunOptions): RunState {
     maxTurns: options.maxTurns ?? DEFAULT_MAX_TURNS,
     maxToolFailures: options.maxToolFailures ?? DEFAULT_MAX_TOOL_FAILURES,
     maxRetryableFailures: options.maxRetryableFailures ?? DEFAULT_MAX_RETRYABLE_FAILURES,
-    toolSchemas: (options.tools ?? []).map((tool) => ({
-      name: tool.name,
-      description: tool.description,
-      schema: tool.inputSchema,
-    })),
+    toolSchemas: tools.filter((tool) => advertised.includes(tool.name)).map(toolSchemaOf),
+    advertised,
     usage: emptyUsage(),
     turns: [],
     toolOutcomes: [],

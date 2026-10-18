@@ -187,12 +187,13 @@ describe('闸二（运行）：两份标志重名当场拒绝', () => {
   });
 
   /**
-   * **今天的实况**：核心闭集只有 `readOnly` 一个，插件递别的名字进来都不重名，
+   * **今天的实况**：核心闭集是 `readOnly` 与 `deferredCapabilities` 两个（都是运行本身的
+   * 属性，不是任何能力块的概念），插件递别的名字进来都不重名，
    * 因此照常装得上。这一条不是重复上面那条"不重名照常合进去"——它钉的是
    * **一个非空的闭集也没有把这条路堵死**。
    */
   it('核心闭集非空时，不重名的插件标志一个都不会被压掉', async () => {
-    expect(Object.keys(promptFlagsOf({}))).toEqual(['readOnly']);
+    expect(Object.keys(promptFlagsOf({}))).toEqual(['readOnly', 'deferredCapabilities']);
     const assembled = assembleWith({ pluginOnlyFlag: true });
 
     expect(assembled.sections.map((one) => one.id)).toEqual(['identity']);

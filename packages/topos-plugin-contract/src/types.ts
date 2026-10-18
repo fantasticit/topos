@@ -299,6 +299,18 @@ export interface PluginBrandIconDeclaration {
   readonly darkSrc?: string | undefined;
 }
 
+/**
+ * 一组可延迟加载的能力（协议 1.10 起）。`id` 是组名短词，进 `load_capability` 的入参与会话日志；
+ * `title` 缺省取 `capability.title`；`prompts` 是本插件提示词目录里的节 id。
+ */
+export interface PluginDeferredDeclaration {
+  readonly id: string;
+  readonly title?: string | undefined;
+  readonly summary: string;
+  readonly tools: readonly string[];
+  readonly prompts: readonly string[];
+}
+
 export interface PluginContributionDeclarations {
   readonly tools: readonly PluginToolDeclaration[];
   readonly prompts: readonly unknown[];
@@ -335,6 +347,8 @@ export interface PluginContributionDeclarations {
   readonly mentionSources?: readonly PluginMentionSourceDeclaration[] | undefined;
   /** 品牌图标（协议 1.9 起）：插件发出的不透明产品种子对应的图，平台通用渲染。 */
   readonly brandIcons?: readonly PluginBrandIconDeclaration[] | undefined;
+  /** 延迟加载组（协议 1.10 起）：平时只进一行索引，模型按需展开后组内工具与节才送达。 */
+  readonly deferred?: readonly PluginDeferredDeclaration[] | undefined;
   /** 插件自报就绪状态（`topos-plugin-readiness-status`）：宿主列插件时替它调这个 control。 */
   readonly readiness?: PluginReadinessDeclaration | undefined;
   /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */

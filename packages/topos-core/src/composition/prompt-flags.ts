@@ -28,7 +28,7 @@ import { allowsWrite } from '../tools/guard.js';
  * 闭集的判据一字未改（"core 自己 `prompts/` 里用到的那些"），
  * 由 `test/composition/prompt-flag-parity.test.ts` 逐字比对。
  */
-export const PROMPT_FLAG_NAMES = ['readOnly'] as const;
+export const PROMPT_FLAG_NAMES = ['readOnly', 'deferredCapabilities'] as const;
 
 export type PromptFlagName = (typeof PROMPT_FLAG_NAMES)[number];
 
@@ -55,6 +55,11 @@ export interface PromptCapabilityConfig {
    * 关于自己没有的限制的提示词，那才是骗模型。
    */
   readonly mode?: SandboxMode | undefined;
+  /**
+   * 本次运行激活的延迟加载组数（`composition/deferred-tools.ts`）。缺省即零：
+   * 索引那一节不出现。它与 `readOnly` 同理是**运行本身的属性**，不是任何插件的概念。
+   */
+  readonly deferredCapabilityCount?: number | undefined;
 }
 
 /**
@@ -69,5 +74,8 @@ export interface PromptCapabilityConfig {
  * （`test/composition/read-only-prompt.test.ts` 按模式全集比对这一条）。
  */
 export function promptFlagsOf(config: PromptCapabilityConfig): PromptFlags {
-  return { readOnly: config.mode !== undefined && !allowsWrite(config.mode) };
+  return {
+    readOnly: config.mode !== undefined && !allowsWrite(config.mode),
+    deferredCapabilities: (config.deferredCapabilityCount ?? 0) > 0,
+  };
 }

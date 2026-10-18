@@ -28,11 +28,12 @@ import type {
 } from '../model/index.js';
 import type { PromptContext, PromptSectionOverride } from '../prompt/index.js';
 import { recordSystemPrompt } from '../prompt/index.js';
-import { defaultToolKind, oneShotClaim, runAgentLoop } from '../loop/index.js';
+import { defaultToolKind, oneShotClaim, runAgentLoop, runToolDefinitionOf } from '../loop/index.js';
 import type {
   AgentEventSink,
   ClaimSource,
   LoopRunResult,
+  LoopToolDeferral,
   ToolKindResolver,
 } from '../loop/index.js';
 import { toolPresentationReceiptEvent } from '../protocol/tool-presentation.js';
@@ -57,7 +58,19 @@ import { instantiateExpertTools, personaOverrideOf } from '../expert/index.js';
 import type { AgentDefinition } from '../expert/index.js';
 import type { Tool } from '../tools/index.js';
 
-import { assembleAgentPrompt } from './prompt-sections.js';
+import {
+  assertDeferredSectionsExist,
+  deferredCapabilityIndexOf,
+  splitDeferredSections,
+} from './deferred-prompt.js';
+import { restoreExpansions } from './deferred-session.js';
+import {
+  activeDeferredGroups,
+  createDeferralRuntime,
+  type DeferralRuntime,
+  type DeferredToolGroup,
+} from './deferred-tools.js';
+import { assembleAgentPrompt, renderAgentSections } from './prompt-sections.js';
 import { promptFlagsOf } from './prompt-flags.js';
 import { promptVarsOf } from './prompt-vars.js';
 
@@ -196,6 +209,12 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly runInterceptors?: readonly RunInterceptor[] | undefined;
   /** 已启用扩展声明的专家可选工具；只会追加本轮实际存在的工具。 */
   readonly optionalExpertToolNames?: readonly string[] | undefined;
+  /**
+   * 延迟加载组（`openspec/changes/topos-deferred-capabilities`）。纯数据，来源由组合根定
+   * （今天从已启用插件的 manifest 汇总）；随 `...base` 下传到派生运行。
+   * 不给或本次一组都没激活 → 行为与今天逐字相同。
+   */
+  readonly deferredToolGroups?: readonly DeferredToolGroup[] | undefined;
 }
 
 export type ToolFinalizer = (tools: readonly Tool[]) => readonly Tool[];
@@ -270,15 +289,20 @@ async function recordPrompt(
   run: RunContext,
   config: AgentConfig,
   mode: SandboxMode,
+  deferral: DeferralRuntime | undefined,
 ): Promise<void> {
   if (config.systemPrompt === false) {
     return;
   }
   const workspace = run.session.workspace;
   const overrides = overridesOf(config);
-  const assembled = assembleAgentPrompt({
-    core: await workspace.prompts.sections(),
-    flags: promptFlagsOf({ ...config, mode }),
+  const all = await workspace.prompts.sections();
+  assertDeferredSectionsExist(all, config.deferredToolGroups ?? []);
+  const active = deferral?.active ?? [];
+  const split = splitDeferredSections(all, active);
+  const options = {
+    core: split.kept,
+    flags: promptFlagsOf({ ...config, mode, deferredCapabilityCount: active.length }),
     /*
      * **核心闭集只剩 `workspaceRoot` 一个了。**
      *
@@ -298,6 +322,7 @@ async function recordPrompt(
     vars: promptVarsOf({
       workspaceRoot: workspace.scope.root,
       ...(config.env === undefined ? {} : { env: config.env }),
+      deferredCapabilityIndex: deferredCapabilityIndexOf(active),
     }),
     ...(config.promptContext?.flags === undefined
       ? {}
@@ -308,8 +333,14 @@ async function recordPrompt(
      * `prompt/override.ts`，这里多加一道判断只会造出第二个真相。
      */
     ...(overrides.length === 0 ? {} : { overrides }),
-  });
-  await recordSystemPrompt(run.session.log, assembled);
+  };
+  await recordSystemPrompt(run.session.log, assembleAgentPrompt(options));
+  // 剔出去的节用**同一份**上下文渲染，留给加载工具随结果送达（`tool.result` 本身就是模型可见事件）。
+  deferral?.deliver(
+    new Map(
+      [...split.deferred].map(([key, sections]) => [key, renderAgentSections(options, sections)]),
+    ),
+  );
 }
 
 /**
@@ -350,16 +381,18 @@ async function recordRunModel(run: RunContext, config: AgentConfig): Promise<voi
   ]);
 }
 
-async function recordRunTools(run: RunContext, suite: ToolSuite): Promise<void> {
+/** 首条 `run.tools`：只记**已广告**的工具（延迟组未展开的那几件不在第一步的表上）。 */
+async function recordRunTools(
+  run: RunContext,
+  suite: ToolSuite,
+  deferral: DeferralRuntime | undefined,
+): Promise<void> {
+  const advertised = new Set(deferral?.advertised(suite.tools) ?? suite.tools.map((t) => t.name));
   await run.session.log.append([
     {
       type: 'run.tools',
       runId: run.runId,
-      tools: suite.tools.map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        inputSchema: tool.inputSchema,
-      })),
+      tools: suite.tools.filter((tool) => advertised.has(tool.name)).map(runToolDefinitionOf),
     },
   ]);
 }
@@ -449,11 +482,22 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
     ...assembled,
     tools: finalizeAgentTools(assembled.tools, config.toolFinalizers ?? []),
   });
-  const loopSuite: ToolSuite = expertScoped(
+  const scoped: ToolSuite = expertScoped(
     finalized,
     config.expert?.toolNames,
     config.optionalExpertToolNames,
   );
+  /*
+   * **延迟加载在白名单之后判定**：激活判据看的是这张最终表；加载工具追加在白名单裁剪之后，
+   * 因此不会被裁掉。它必须在下面三份按名快照（展示回执、审批、类别）之前并进全集。
+   */
+  const deferral = createDeferralRuntime(
+    activeDeferredGroups(scoped.tools, config.deferredToolGroups ?? [], {
+      whitelisted: config.expert?.toolNames !== undefined,
+      systemPrompt: config.systemPrompt !== false,
+    }),
+  );
+  const loopSuite: ToolSuite = withLoadTool(scoped, deferral);
   const events = presentedEventSink(config.events, loopSuite.tools);
   const runtimeConfig: AgentConfig =
     events === config.events ? config : { ...config, ...(events === undefined ? {} : { events }) };
@@ -471,9 +515,12 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
     async start(options: AgentRunOptions = {}): Promise<LoopRunResult> {
       assertActive(run, `启动运行 ${run.runId}`);
       await recordLocation(run);
-      await recordPrompt(run, config, suite.policy.mode);
+      await recordPrompt(run, config, suite.policy.mode, deferral);
       await recordRunModel(run, config);
-      await recordRunTools(run, loopSuite);
+      if (deferral !== undefined) {
+        await restoreExpansions(run.session.log, run.runId, deferral);
+      }
+      await recordRunTools(run, loopSuite, deferral);
       // **起跑前的那一刀**（今天只有一条：收掉上一个实例留下的孤儿作业）。
       // 位置与从前逐字一致：记完这次用的模型之后、挂拦截器之前。
       await installed.prepare();
@@ -515,6 +562,7 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
             claim: installed.claim(options.claim ?? oneShotClaim(options.input ?? [])),
           },
           () => installed.settle(),
+          deferral?.loopDeferral(loopSuite.tools),
         );
       } finally {
         // **终态前已把人等回来，此处只摘钩子**：见 `runAgentLoop` 的 settle 边界。
@@ -522,6 +570,16 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
       }
     },
   });
+}
+
+function withLoadTool(suite: ToolSuite, deferral: DeferralRuntime | undefined): ToolSuite {
+  if (deferral === undefined) {
+    return suite;
+  }
+  if (suite.tools.some((tool) => tool.name === deferral.tool.name)) {
+    throw new Error(`DUPLICATE_TOOL_NAME：最终工具表中重复注册 ${deferral.tool.name}`);
+  }
+  return Object.freeze({ ...suite, tools: Object.freeze([...suite.tools, deferral.tool]) });
 }
 
 function finalizeAgentTools(
@@ -567,6 +625,7 @@ function runLoop(
   suite: ToolSuite,
   options: AgentRunOptions,
   settle: () => Promise<void>,
+  toolDeferral: LoopToolDeferral | undefined,
 ): Promise<LoopRunResult> {
   const fallback = config.kindOf ?? defaultToolKind;
   const declaredKinds = new Map(
@@ -605,5 +664,6 @@ function runLoop(
       : { inlineImageBudgetBytes: config.inlineImageBudgetBytes }),
     kindOf: (name) => declaredKinds.get(name) ?? fallback(name),
     ...(config.now === undefined ? {} : { now: config.now }),
+    ...(toolDeferral === undefined ? {} : { toolDeferral }),
   });
 }

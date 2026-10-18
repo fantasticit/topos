@@ -28,6 +28,7 @@ import {
   assertOrderAllowed,
   createPromptRegistry,
   loadPromptSections,
+  ownedSection,
 } from './section.js';
 
 export interface PromptDirectory {
@@ -113,7 +114,7 @@ async function loadDirectory(
     // 与它调 register() 声明 order=5 是同一件事，不能只拦后者。
     assertOrderAllowed(section, origin, pluginRange);
   }
-  return sections;
+  return sections.map((section) => ownedSection(section, origin));
 }
 
 export function createPromptSource(options: PromptSourceOptions): PromptSource {

@@ -24,6 +24,7 @@ const VARS = {
   runtimeInventory: '- node：/usr/bin/node',
   today: '2026-08-22',
   expertCatalog: '- 某专家',
+  deferredCapabilityIndex: '- 示例能力甲（example-a）：示例能力甲的一句话说明。',
 };
 
 describe('组合根接线：按能力装配系统提示词', () => {
@@ -118,6 +119,13 @@ describe('组合根接线：按能力装配系统提示词', () => {
        * `openspec/changes/topos-pluggable-core/tasks.md`）。它们彼此的相对次序一个字
        * 没动，那由各插件包自己的 `prompts.test.ts` 守（判据同样是"排在 `safety` 之后"）。
        */
+      /*
+       * **延迟加载的索引节**（`45-deferred-capabilities.md`，`when: deferredCapabilities`）。
+       * 与 `mode` 同理是运行本身的属性：本次运行有没有按需加载的能力。它排在边界之后、
+       * 插件区间之前——它替代的正是本该出现在 [50, 89] 那一段里的内容
+       * （`openspec/changes/topos-deferred-capabilities` design §5.5）。
+       */
+      'deferred-capabilities',
       'language',
     ]);
   });

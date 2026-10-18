@@ -203,11 +203,19 @@ export interface RunToolDefinition {
   readonly inputSchema: import('../tools/types.js').ToolInputSchema;
 }
 
-/** 首个模型请求前冻结的最终工具表；记账用，不投影进模型历史。 */
+/**
+ * 本次运行广告给模型的工具表；记账用，不投影进模型历史。
+ *
+ * 首条在第一个模型请求前写下。**同一 `runId` 可有多条**（协议次版本 2）：延迟加载展开后
+ * 再记一条全量的，带 `expandedBy`，自下一步起生效。重建规则：某一步发出的工具表 =
+ * 该步 `assistant.message` 之前最近的一条 `run.tools`（`observability/tool-table.ts`）。
+ */
 export interface RunToolsEvent extends SessionEventBase {
   readonly type: 'run.tools';
   readonly runId: string;
   readonly tools: readonly RunToolDefinition[];
+  /** 触发这次展开的工具调用 `callId`。首条没有。 */
+  readonly expandedBy?: string;
 }
 
 /**

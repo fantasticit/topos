@@ -53,6 +53,11 @@ export interface ToolDispatchOptions {
   readonly signal?: AbortSignal | undefined;
   readonly kindOf?: ToolKindResolver | undefined;
   readonly now?: (() => number) | undefined;
+  /**
+   * 不在 `tools` 里的名字回给模型的话（延迟加载：在全集里、尚未广告）。返回 `undefined`
+   * 即按未知工具处理。两者同属「调用不合法」，都不计失败预算。
+   */
+  readonly unavailable?: ((name: string) => string | undefined) | undefined;
 }
 
 /**
@@ -157,6 +162,15 @@ function unknownTool(name: string): Attempt {
       'invalid-input',
       `没有名为 ${name} 的工具。请从工具表里选一个存在的名字，不要臆造。`,
     ),
+    status: 'error',
+    approval: undefined,
+  };
+}
+
+/** 工具在全集里、本步尚未广告：与未知工具同一类（调用不合法），措辞由广告方给。 */
+function unavailableTool(message: string): Attempt {
+  return {
+    result: toolFailure('invalid-input', message),
     status: 'error',
     approval: undefined,
   };
@@ -532,7 +546,11 @@ async function settle(
     return malformedInput(call, call.malformedInput);
   }
   const tool = toolsByName.get(call.name);
-  return tool === undefined ? unknownTool(call.name) : attempt(options, tool, call);
+  if (tool === undefined) {
+    const refusal = options.unavailable?.(call.name);
+    return refusal === undefined ? unknownTool(call.name) : unavailableTool(refusal);
+  }
+  return attempt(options, tool, call);
 }
 
 interface ScopedContext {

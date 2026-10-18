@@ -106,7 +106,8 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // 而次版本号正是"我可能多发些你不认识的东西"这句话的唯一载体。
     // 全包只此一处写死这个数字。v2 起从 0 重新计数（design §23.3），v1 的 1–35 只在 git 历史里。
     // 1：tool.result 附件的 modelVisible（topos-read-image-block）。
-    expect(PROTOCOL_MINOR_VERSION).toBe(1);
+    // 2：run.tools 同一运行可多条 + expandedBy（topos-deferred-capabilities）。
+    expect(PROTOCOL_MINOR_VERSION).toBe(2);
     // 主版本一个字不许随增补动：加字段、加事件类型都属"多了些什么"。
     expect(PROTOCOL_MAJOR_VERSION).toBe(2);
   });

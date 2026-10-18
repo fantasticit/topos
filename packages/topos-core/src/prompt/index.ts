@@ -48,6 +48,7 @@ export type {
 export {
   assemblePrompt,
   promptHashOf,
+  renderSections,
   recordSystemPrompt,
   systemPromptEventOf,
 } from './assemble.js';

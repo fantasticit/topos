@@ -19,8 +19,13 @@
  *
  * 于是本模块只剩两道闸和一次转发。**两道闸都判"名字"不判"取值"**，理由见各自注释。
  */
-import { assemblePrompt } from '../prompt/index.js';
-import type { AssembledPrompt, PromptSection, PromptSectionOverride } from '../prompt/index.js';
+import { assemblePrompt, renderSections } from '../prompt/index.js';
+import type {
+  AssembledPrompt,
+  PromptContext,
+  PromptSection,
+  PromptSectionOverride,
+} from '../prompt/index.js';
 
 import { CompositionError } from './errors.js';
 import type { PromptFlags } from './prompt-flags.js';
@@ -111,15 +116,26 @@ function assertNoShadowedVars(options: AssembleAgentPromptOptions): void {
  * 那条路删掉之后再留一个 Promise，就是在说一件不再为真的事。
  */
 export function assembleAgentPrompt(options: AssembleAgentPromptOptions): AssembledPrompt {
+  return assemblePrompt(options.core, contextOf(options), options.overrides ?? []);
+}
+
+function contextOf(options: AssembleAgentPromptOptions): PromptContext {
   assertNoShadowedFlags(options);
   assertNoShadowedVars(options);
-  return assemblePrompt(
-    options.core,
-    {
-      flags: { ...options.extraFlags, ...options.flags },
-      // 与标志同一个合并写法、同一条理由：**核心排在后面，核心说了算**。
-      vars: { ...options.extraVars, ...options.vars },
-    },
-    options.overrides ?? [],
-  );
+  return {
+    flags: { ...options.extraFlags, ...options.flags },
+    // 与标志同一个合并写法、同一条理由：**核心排在后面，核心说了算**。
+    vars: { ...options.extraVars, ...options.vars },
+  };
+}
+
+/**
+ * 用与 `assembleAgentPrompt` **同一份**合并后的上下文渲染另一批节（延迟加载的节正文）。
+ * 上下文只在 `contextOf` 一处合成：两处各合一遍，迟早一处的核心值压过插件、另一处不压。
+ */
+export function renderAgentSections(
+  options: AssembleAgentPromptOptions,
+  sections: readonly PromptSection[],
+): string {
+  return renderSections(sections, contextOf(options));
 }

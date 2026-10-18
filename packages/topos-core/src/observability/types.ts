@@ -337,7 +337,10 @@ export const REPLAY_ENTRY_KINDS = [
   'session-started',
   'session-forked',
   'system-prompt',
-  /** 首个模型请求前冻结的本轮工具清单。 */
+  /**
+   * 本轮广告给模型的工具清单。首条在首个模型请求前；延迟加载展开后同一运行再多一条
+   * （协议次版本 2），某一步的表 = 该步之前最近的一条（`toolTableAt`）。
+   */
   'run-tools',
   'user',
   'assistant',

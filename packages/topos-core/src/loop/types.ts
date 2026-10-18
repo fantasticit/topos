@@ -212,6 +212,24 @@ export const DEFAULT_MAX_TOOL_FAILURES = 12;
  */
 export const DEFAULT_MAX_RETRYABLE_FAILURES = 8;
 
+/**
+ * 延迟加载（`openspec/changes/topos-deferred-capabilities`）：广告给模型的工具表是全集的可变子集。
+ *
+ * 缺省即全部广告，行为与今天逐字相同。循环不认识「组」：它只知道一开始广告哪些名字、
+ * 一次结局之后该再广告哪些名字、以及一个在全集里却尚未广告的名字该怎么回绝。
+ */
+export interface LoopToolDeferral {
+  /** 第一步广告的工具名（全集的子集）。 */
+  readonly advertised: readonly string[];
+  /**
+   * 这次结局之后应当广告的工具名；返回已广告的名字无副作用。`input` 是这次调用模型给的入参
+   * ——同一步里几次展开各自点名了什么，只有入参说得清（执行顺序不等于调用顺序）。
+   */
+  advertise(outcome: ToolCallOutcome, input: unknown): readonly string[];
+  /** 全集里有、尚未广告的工具被调用时回给模型的话；`undefined` 即按未知工具处理。 */
+  refusal(name: string): string | undefined;
+}
+
 export interface LoopRunOptions {
   readonly runId: string;
   /** 会话日志。模型历史**只**从它投影，本层不接受外部传进来的消息数组。 */
@@ -251,6 +269,8 @@ export interface LoopRunOptions {
   readonly inlineImageBudgetBytes?: number | undefined;
   readonly kindOf?: ToolKindResolver | undefined;
   readonly now?: (() => number) | undefined;
+  /** 不给即全部工具从第一步起广告。 */
+  readonly toolDeferral?: LoopToolDeferral | undefined;
 }
 
 export type {

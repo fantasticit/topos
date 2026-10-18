@@ -16,7 +16,12 @@ export {
   STORAGE_PURPOSE_LIMIT,
 } from './storage-declaration.js';
 export { INTERNAL_TERMS_LIMIT, INTERNAL_TERM_LENGTH_LIMIT } from './internal-terms-declaration.js';
-export { BRAND_ICONS_MIN_PROTOCOL, DECLARED_INTERNALS_MIN_PROTOCOL } from './manifest.js';
+export {
+  BRAND_ICONS_MIN_PROTOCOL,
+  DECLARED_INTERNALS_MIN_PROTOCOL,
+  DEFERRED_MIN_PROTOCOL,
+} from './manifest.js';
+export { DEFERRED_GROUP_ID_GRAMMAR } from './deferred-declaration.js';
 export { BRAND_ICON_BYTES_LIMIT } from './brand-icon-declaration.js';
 export { FILE_SOURCE_TITLE_LIMIT } from './file-source-declaration.js';
 export {
@@ -60,6 +65,7 @@ export {
   type PluginStorageDeclaration,
   type PluginFileSourceDeclaration,
   type PluginBrandIconDeclaration,
+  type PluginDeferredDeclaration,
   type PluginMentionSourceDeclaration,
   type PluginMigrationDeclaration,
   type PluginMigrationTargetDeclaration,
