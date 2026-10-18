@@ -69,7 +69,7 @@ export interface AutomationStoreOptions {
   readonly docs: Pick<DocStore, 'read' | 'write' | 'delete' | 'list' | 'stat'>;
   /**
    * 运行记录的落点。**由组合根造好传进来**——本模块不具体化任何接缝
-   * （根是 `<home>/users/<uid>/automation/runs`，见 `automationRunsDirSegments`）。
+   * （根是 `<home>/users/<uid>/automation/runs`，见 `automationRunsDirOf`）。
    */
   readonly runs: EventStore<AutomationRunRecord>;
   readonly userId: string;

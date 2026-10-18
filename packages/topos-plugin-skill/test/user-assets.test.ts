@@ -27,7 +27,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createProcessContext, openWorkspaceContext } from '@topos/core';
+import { createAgentHomeLayout, createProcessContext, openWorkspaceContext } from '@topos/core';
 
 import { workspaceSkillSource } from '@/runtime';
 import { USER_SKILLS_DIRNAME } from '@/source';
@@ -44,9 +44,14 @@ async function tempHome(): Promise<string> {
   return made;
 }
 
-/** 往 `<home>/skills/<name>/SKILL.md` 放一份——这正是"装一个技能"之后盘上的样子。 */
-async function plantUserSkill(home: string, name: string, body: string): Promise<void> {
-  const dir = path.join(home, 'skills', name);
+/** 往用户级技能目录放一份——这正是"装一个技能"之后盘上的样子（落点经平台布局取得）。 */
+async function plantUserSkill(
+  home: string,
+  name: string,
+  body: string,
+  userId = 'u1',
+): Promise<void> {
+  const dir = path.join(createAgentHomeLayout(home).user(userId).dataDir('skills'), name);
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, 'SKILL.md'), body, 'utf8');
 }

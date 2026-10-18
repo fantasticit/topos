@@ -226,7 +226,7 @@ export interface InstallSpec {
   readonly source: string;
   readonly as?: string | undefined;
   readonly force: boolean;
-  /** 落点目录。由调用方给——本函数不认识作用域；两个组合根给的都是用户级 `<home>/skills`。 */
+  /** 落点目录。由调用方给——本函数不认识作用域；两个组合根给的都是用户级 `<home>/users/<uid>/skills`。 */
   readonly skillsDir: string;
 }
 
@@ -291,7 +291,7 @@ export async function installSkills(spec: InstallSpec): Promise<readonly string[
 }
 
 /** 中转目录的前缀。落在 `skillsDir` 里面是为了 `rename` 不跨设备。 */
-const STAGING_PREFIX = '.topos-installing-';
+const STAGING_PREFIX = '.installing-';
 
 /**
  * 把整批技能**先拷进同一个文件系统上的中转目录，再逐个换上去**。

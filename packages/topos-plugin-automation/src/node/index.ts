@@ -18,8 +18,12 @@ export {
   type AutomationTaskScan,
 } from './store.js';
 export {
-  automationRunsDirSegments,
-  automationTaskDirSegments,
+  automationDiagnosticsDirOf,
+  automationLocksDirOf,
+  automationRunsDirOf,
+  automationSchedulerProgressPathOf,
+  automationTaskDirOf,
+  type AutomationLayout,
   automationTaskKey,
   automationTasksPrefix,
 } from './user-data.js';

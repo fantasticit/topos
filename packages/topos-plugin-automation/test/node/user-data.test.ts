@@ -8,28 +8,46 @@ import { createAgentHomeLayout } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
 import {
-  automationRunsDirSegments,
-  automationTaskDirSegments,
+  automationDiagnosticsDirOf,
+  automationLocksDirOf,
+  automationRunsDirOf,
+  automationSchedulerProgressPathOf,
+  automationTaskDirOf,
   automationTaskKey,
   automationTasksPrefix,
 } from '@/node/user-data.js';
 
 describe('定时任务的用户层落点', () => {
-  it('任务文档键与目录段等于改动前的字面量', () => {
+  const root = path.join(path.sep, 'srv', 'topos');
+  const layout = createAgentHomeLayout(root);
+
+  it('任务文档键与目录等于改动前的字面量', () => {
     expect(automationTasksPrefix('u1')).toBe('users/u1/automation/tasks');
     expect(automationTaskKey('u1', 'daily')).toBe('users/u1/automation/tasks/daily.json');
-    expect(automationTaskDirSegments('u1')).toEqual(['users', 'u1', 'automation', 'tasks']);
-    expect(automationRunsDirSegments('u1')).toEqual(['users', 'u1', 'automation', 'runs']);
+    expect(automationTaskDirOf(layout, 'u1')).toBe(
+      path.join(root, 'users', 'u1', 'automation', 'tasks'),
+    );
+    expect(automationRunsDirOf(layout, 'u1')).toBe(
+      path.join(root, 'users', 'u1', 'automation', 'runs'),
+    );
+    expect(automationSchedulerProgressPathOf(layout, 'u1')).toBe(
+      path.join(root, 'users', 'u1', 'automation', 'scheduler-health.json'),
+    );
   });
 
-  it('与平台布局给出的用户层数据目录是同一处', () => {
-    const root = path.join(path.sep, 'srv', 'topos');
-    const user = createAgentHomeLayout(root).user('u1');
-    expect(path.join(root, ...automationTaskDirSegments('u1'))).toBe(
-      path.join(user.dataDir('automation'), 'tasks'),
-    );
-    expect(path.join(root, ...automationRunsDirSegments('u1'))).toBe(
-      path.join(user.dataDir('automation'), 'runs'),
-    );
+  it('所有目录都在平台布局给出的用户层数据目录之下', () => {
+    const base = layout.user('u1').dataDir('automation');
+    for (const dir of [
+      automationTaskDirOf(layout, 'u1'),
+      automationRunsDirOf(layout, 'u1'),
+      automationLocksDirOf(layout, 'u1'),
+      automationDiagnosticsDirOf(layout, 'u1'),
+    ]) {
+      expect(path.dirname(dir)).toBe(base);
+    }
+  });
+
+  it('不同用户落在不同目录', () => {
+    expect(automationLocksDirOf(layout, 'u1')).not.toBe(automationLocksDirOf(layout, 'u2'));
   });
 });

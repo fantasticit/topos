@@ -29,9 +29,10 @@ import {
 } from '@topos/core';
 import { pluginCatalogChangeAccess } from '@topos/plugin-node-api';
 
-import { createPresetSkills, createUserSkills } from './assets.js';
+import { createPresetSkills } from './assets.js';
 import type { SkillSource } from './ports.js';
 import { createNodeSkillSource, USER_SKILLS_DIRNAME } from './source.js';
+import { createUserSkills, userSkillsDirOf } from './user-skills.js';
 import { overlaySkillSource } from './overlay.js';
 import { enabledSkillSource } from './enabled-source.js';
 import { readDisabledSkills } from './state.js';
@@ -76,7 +77,7 @@ export function skillConfigOf(config: SkillHostConfig): SkillRuntimeConfig | und
 const sources = new WeakMap<WorkspaceContext, SkillSource>();
 
 /**
- * 这个工作区的技能来源：**工作区 > 用户级（`<home>/skills`）> 包自带**。
+ * 这个工作区的技能来源：**工作区 > 用户级（`<home>/users/<uid>/skills`）> 包自带**。
  *
  * 越靠近具体场景的越说了算。反过来的话，用户改了全局那份技能，某个工作区里却还在
  * 用包自带的，且看不出为什么。用户级那一层是**安装的落点**：技能跟着人走，装在
@@ -99,7 +100,7 @@ export function workspaceSkillSource(workspace: WorkspaceContext): SkillSource {
   }
   const made = overlaySkillSource(
     createNodeSkillSource({ dir: path.join(workspace.scope.dir, USER_SKILLS_DIRNAME) }),
-    overlaySkillSource(createUserSkills(workspace.process.home), createPresetSkills()),
+    overlaySkillSource(createUserSkills(workspace.process, workspace.userId), createPresetSkills()),
   );
   sources.set(workspace, made);
   return made;
@@ -159,7 +160,7 @@ export function skillInstallToolExtension(): ToolExtension {
     }
     const tool = createSkillInstallTool({
       ask: config.ask,
-      skillsDir: path.join(run.session.workspace.process.home, USER_SKILLS_DIRNAME),
+      skillsDir: userSkillsDirOf(run.session.workspace.process, run.session.workspace.userId),
       signal: run.signal,
     });
     return [

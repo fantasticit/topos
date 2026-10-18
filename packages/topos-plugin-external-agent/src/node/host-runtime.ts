@@ -1,5 +1,3 @@
-import path from 'node:path';
-
 import type { ProcessContext, WorkspaceContext } from '@topos/core';
 import type { DuplexProcess, ProcessLaunch, ProcessSupervisor } from '@topos/plugin-node-api';
 
@@ -26,6 +24,7 @@ import {
 import { createExternalService, type ExternalServiceOptions } from '../service.js';
 import type { ConversationCommand } from '../conversation.js';
 import { changeExternalQueue, type ExternalQueueAction } from '../task-queue.js';
+import { externalWorktreesRootOf } from './data-dirs.js';
 import { openConfiguredMessageBridge } from './message-bridge-config.js';
 import { createNodeProcessSupervisor } from './supervisor.js';
 import { createNodeWorkspaceManager } from './workspace.js';
@@ -127,7 +126,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     pid: options.pid,
     ownerAlive: options.ownerAlive,
     workspace: createNodeWorkspaceManager({
-      root: path.join(options.context.home, 'external-agent', 'worktrees'),
+      root: externalWorktreesRootOf(options.context.layout, options.userId),
       docs: options.context.docs,
       supervisor,
       env: environment,

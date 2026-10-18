@@ -16,7 +16,12 @@ import path from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import type {
+  ModelStreamChunk,
+  ModelTransport,
+  ProcessContext,
+  TransportRequest,
+} from '@topos/core';
 import { daemonHeartbeatPath, serializeHeartbeat } from '@topos/core/health';
 import { schedulerProgressPath, serializeSchedulerProgress } from '@topos/plugin-automation/node';
 
@@ -138,9 +143,12 @@ describe('定时任务四件工具的接线', () => {
  * 看不见。那个时刻本身是产线上真有的——模型的第一次应答就发生在装配之后。
  */
 describe('后台服务那一格是每次现问的', () => {
-  async function seedRunningState(home: string, userId: string): Promise<void> {
-    const heartbeatPath = daemonHeartbeatPath(home);
-    const progressPath = schedulerProgressPath(home, userId);
+  async function seedRunningState(
+    process_: Pick<ProcessContext, 'home' | 'layout'>,
+    userId: string,
+  ): Promise<void> {
+    const heartbeatPath = daemonHeartbeatPath(process_.home);
+    const progressPath = schedulerProgressPath(process_.layout, userId);
     const now = Date.now();
     await Promise.all([
       mkdir(path.dirname(heartbeatPath), { recursive: true }),
@@ -198,7 +206,7 @@ describe('后台服务那一格是每次现问的', () => {
          */
         const host = holder.host;
         if (host !== undefined) {
-          await seedRunningState(host.process.home, host.userId);
+          await seedRunningState(host.process, host.userId);
         }
         yield { type: 'tool_call_start', callId: 'c1', name: 'automation_list' };
         yield { type: 'tool_call_input_delta', callId: 'c1', partialJson: '{}' };

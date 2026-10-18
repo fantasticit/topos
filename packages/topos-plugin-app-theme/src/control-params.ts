@@ -66,6 +66,7 @@
 import { pickPaletteExtras, pickThemeExtras } from './schema.js';
 import { skinDraftProblem } from './check.js';
 import { readUserSkin, type StoredSkin } from './store.js';
+import type { ThemesLocation } from './user-themes.js';
 
 import { asRecord, ControlError, requiredString } from '@topos/core/plugin-control';
 
@@ -82,7 +83,10 @@ function optionalString(params: Record<string, unknown>, field: string): string 
   return value;
 }
 
-export function storedSkinOf(home: string, params: Record<string, unknown>): StoredSkin {
+export function storedSkinOf(
+  location: ThemesLocation,
+  params: Record<string, unknown>,
+): StoredSkin {
   /*
    * **判定在挑之前，理由见文件头。** 走 `INVALID_PARAMS`（-32602）而不是那条兜底的
    * -32000：客户端发来的东西不合规就是参数错。那句中文由插件写好、点得出是哪一项，
@@ -93,7 +97,7 @@ export function storedSkinOf(home: string, params: Record<string, unknown>): Sto
    * 任何东西的标识——那种入参判定的第一行就拒了，这个分支走不到落盘。
    */
   const problem = skinDraftProblem(params, () =>
-    readUserSkin(home, typeof params.id === 'string' ? params.id : ''),
+    readUserSkin(location, typeof params.id === 'string' ? params.id : ''),
   );
   if (problem !== undefined) {
     throw new ControlError('INVALID_PARAMS', problem, { rpcCode: -32602 });

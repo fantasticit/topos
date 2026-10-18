@@ -38,7 +38,7 @@ import {
 } from '@topos/plugin-automation/node';
 
 import { ControlError } from '@topos/core/plugin-control';
-import { automationRunsDirSegments, automationTaskDirSegments } from '@/node/user-data.js';
+import { automationRunsDirOf, automationTaskDirOf } from '@/node/user-data.js';
 
 const USER = 'local';
 /** 组合根注入的缺省时区。用例里**钉死**，免得同一份用例在两台机器上是两个含义。 */
@@ -105,13 +105,13 @@ async function fixture(): Promise<Fixture> {
   const store = createAutomationStore({
     docs: process_.docs,
     runs: process_.storage.createEventStore<AutomationRunRecord>(
-      path.join(process_.home, ...automationRunsDirSegments(USER)),
+      automationRunsDirOf(process_.layout, USER),
     ),
     userId: USER,
     now: () => clock,
     defaultTimeZone: HOST_TZ,
   });
-  const taskDir = path.join(process_.home, ...automationTaskDirSegments(USER));
+  const taskDir = automationTaskDirOf(process_.layout, USER);
   const withProbe = (probe: AutomationSchedulerProbe | undefined): AutomationRpcContext => ({
     store,
     now: () => clock,

@@ -51,7 +51,7 @@ async function setup() {
     runtime,
     call,
     addWorkspace,
-    plantUser: (name: string) => plant(path.join(home, 'skills'), name),
+    plantUser: (name: string) => plant(runtime.layout.user('u1').dataDir('skills'), name),
     plantWorkspace: (name: string) => plant(path.join(workspace.scope.dir, 'skills'), name),
   };
 }

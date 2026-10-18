@@ -1323,6 +1323,11 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **owner 缺席时原生事件回放降为通用条目**（B1 引入）：canonical fallback 删除后，`work.injected` /
   `subagent.report` / `member.wakeup` 在 owner 停用的会话回放里不再是结构化条目；无回执的插件工具原样
   显示名字。这是 §15 允许的降级，C 阶段各 owner 改写成携带内联判定的扩展事件后消失。
+- **技能与主题的旧目录由首个访问的用户整体搬走**（存储布局迁移，用户裁决 2026-10-17，接受）：上一代的 `<home>/skills`
+  与 `<home>/desktop/themes` 不分用户，搬进 `users/<uid>/skills` 与 `users/<uid>/themes` 时由**第一个访问它的用户**拿走全部条目，
+  别的用户不会再看到这些技能与主题。桌面端只有本机一个用户，缺省的单用户配置下就是那一个用户，因此接受；多用户宿主若要
+  按人拆分，需要旧数据里有归属信息，现在没有。搬家规则（新的优先、失败不丢可重试、有标记不再碰）与迁移模块见各包的
+  `*-legacy-migration.ts`，入口是各包的 `migrate.ts`；门禁规则见 `rules/plugin-boundary.md`「旧布局迁移怎么申请」。
 
 ### S-TEAM-01 智能体 owner surface 目录修复（2026-10-12）
 

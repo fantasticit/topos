@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -13,6 +13,21 @@ const execFileAsync = promisify(execFile);
 
 afterEach(async () => {
   await Promise.all(opened.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+});
+
+it('锁只落在调用方给的锁目录里，不在其父目录留任何东西', async () => {
+  const base = await mkdtemp(path.join(os.tmpdir(), 'topos-automation-lock-where-'));
+  opened.push(base);
+  const locksDir = path.join(base, 'automation', 'locks');
+  let during: readonly string[] = [];
+
+  await createFileAutomationMutationCoordinator(locksDir).runExclusive('some-task', async () => {
+    during = await readdir(locksDir);
+  });
+
+  expect(during.some((name) => name.endsWith('.lock'))).toBe(true);
+  expect(await readdir(base)).toEqual(['automation']);
+  expect(await readdir(path.join(base, 'automation'))).toEqual(['locks']);
 });
 
 it('两份独立协调器对同一任务跨实例互斥', async () => {

@@ -38,6 +38,10 @@ import {
   THEME_SAVE_TOOL_NAME,
 } from '@/config.js';
 import { createAppThemeTools } from '@/tools.js';
+import { userThemesLocation } from '@/user-themes.js';
+
+/** 用例里的主题目录落点：缺省用户名下的平台 dataDir。 */
+const themesAt = (home: string) => userThemesLocation({ home }, 'local');
 
 const DRAFT = {
   id: 'ocean-night',
@@ -72,7 +76,7 @@ async function harness(): Promise<Harness> {
   };
   const tools = Object.fromEntries(
     createAppThemeTools({
-      home,
+      themes: themesAt(home),
       ask,
       appearance: filePort(home),
       onApplied: () => {
@@ -92,7 +96,7 @@ function call(one: Harness, name: string, input: unknown, mode: SandboxMode): Pr
 }
 
 function savedOnDisk(home: string, id: string): boolean {
-  return fs.existsSync(path.join(themesRoot(home), id, 'theme.json'));
+  return fs.existsSync(path.join(themesRoot(themesAt(home)), id, 'theme.json'));
 }
 
 describe('只读档：模型一个字节都写不出去', () => {

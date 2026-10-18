@@ -8,7 +8,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { type AutomationRunRecord, type AutomationTask } from '@/index.js';
 import { createManualRun, manualRefOfKey } from '@/node/manual-run.js';
 import { createAutomationStore } from '@/node/store.js';
-import { automationRunsDirSegments } from '@/node/user-data.js';
+import { automationRunsDirOf } from '@/node/user-data.js';
 
 const opened: Array<{ ctx: ProcessContext; dir: string }> = [];
 afterEach(async () => {
@@ -39,7 +39,7 @@ async function fixture() {
   const store = createAutomationStore({
     docs: ctx.docs,
     runs: ctx.storage.createEventStore<AutomationRunRecord>(
-      path.join(ctx.home, ...automationRunsDirSegments('local')),
+      automationRunsDirOf(ctx.layout, 'local'),
     ),
     userId: 'local',
     now: () => Date.UTC(2026, 8, 22, 9, 30),

@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { createAgentHomeLayout } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -16,7 +17,7 @@ const TICK_MS = 30_000;
 
 describe('插件自己的调度健康记录', () => {
   it('记录落在用户级 Automation 目录，不占用 core 的 daemon 心跳文件', () => {
-    expect(schedulerProgressPath('/data', 'local')).toBe(
+    expect(schedulerProgressPath(createAgentHomeLayout('/data'), 'local')).toBe(
       '/data/users/local/automation/scheduler-health.json',
     );
   });

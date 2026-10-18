@@ -17,7 +17,7 @@
  * ## 挡着它的那道墙，今天只剩注释
  *
  * `desktop-theme-tools.ts` 的文件头给过两条「主题工具为什么不做成插件」的理由：
- * **插件被沙箱关着写不进 `<home>/desktop/`**、**插件是子进程发不了进程内广播**。
+ * **插件被沙箱关着写不进数据目录**、**插件是子进程发不了进程内广播**。
  * 两条都写于插件还是子进程的年代。今天能力块与 core 同进程、同信任级、不进沙箱，
  * 而广播走通用客户端外观平台能力——两条都不成立。
  *
@@ -90,7 +90,6 @@ export {
 } from './schema.js';
 
 export {
-  DESKTOP_DIRNAME,
   MAX_HERO_BYTES,
   readUserSkin,
   readUserSkins,
@@ -101,6 +100,14 @@ export {
   type StoredSkin,
   type StoredSkinColors,
 } from './store.js';
+
+export {
+  THEMES_DATA_DIR,
+  themesDirOf,
+  userThemesLocation,
+  type ThemesLocation,
+  type UserThemesHome,
+} from './user-themes.js';
 
 export {
   MIN_TEXT_CONTRAST,

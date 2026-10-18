@@ -24,10 +24,7 @@ import type { ToposHost } from '@/host.js';
 import { createPluginPlatformContext } from '@/plugin-platform-context.js';
 
 import { openWorkspace, withHost } from '@host-test/support.js';
-import {
-  automationRunsDirSegments,
-  automationTaskDirSegments,
-} from '@topos/plugin-automation/node';
+import { automationRunsDirOf, automationTaskDirOf } from '@topos/plugin-automation/node';
 
 const T0 = Date.UTC(2026, 5, 1, 1, 0, 0);
 
@@ -85,7 +82,7 @@ const said = (text: string): readonly SessionEvent[] =>
 
 /** 往任务目录里塞一份**真的坏掉的**文档：列举得到、解析不了。 */
 async function seedBroken(host: ToposHost, taskId: string): Promise<void> {
-  const dir = path.join(host.process.home, ...automationTaskDirSegments(host.userId));
+  const dir = automationTaskDirOf(host.process.layout, host.userId);
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, `${taskId}.json`), '{ "graceSeconds": -1 }', 'utf8');
 }
@@ -318,7 +315,7 @@ describe('diagnostics.targets 的顺序', () => {
  * 那一种。必须在这条流被碰过之前铺：`loadStream` 的结果缓存在 store 上。
  */
 async function corruptRuns(host: ToposHost, taskId: string): Promise<void> {
-  const dir = path.join(host.process.home, ...automationRunsDirSegments(host.userId), taskId);
+  const dir = path.join(automationRunsDirOf(host.process.layout, host.userId), taskId);
   await mkdir(dir, { recursive: true });
   const good = JSON.stringify({
     seq: 2,

@@ -12,7 +12,7 @@
  * 根因不在安装，在**两条读取路径不是同一条**：`SKILL.md` 走 `SkillSource` 端口
  * （直接落到技能目录，不过工作区边界），子文件走 `Read` → `guardWorkspacePath`
  * （拿 `policy.workspaceRoot` 判，而那是 `<ws>/files`）。技能目录**本来就**在可写
- * 边界之外，且三层来源里有两层（`<home>/skills`、包自带 `assets/skills`）连工作区
+ * 边界之外，且三层来源里有两层（`<home>/users/<uid>/skills`、包自带 `assets/skills`）连工作区
  * 都不在——把 `<ws>/skills` 加进白名单只能治其中一层。
  *
  * 所以判据落在：**子文件必须走与正文同一条路**，而那条路只读、且只到这一份技能的
@@ -30,7 +30,7 @@ import { createSkillTool } from '@/tool';
 import { makeToolContext, type ToolContextFixture } from '@topos/core/testing';
 
 let fixture: ToolContextFixture;
-/** 技能目录**刻意放在沙箱根之外**——那正是真实布局（`<ws>/skills` 与 `<home>/skills`）。 */
+/** 技能目录**刻意放在沙箱根之外**——那正是真实布局（`<ws>/skills` 与 `<home>/users/<uid>/skills`）。 */
 let skillsDir: string;
 
 function writeSkillFile(relative: string, contents: string): string {

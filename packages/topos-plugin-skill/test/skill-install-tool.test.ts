@@ -50,7 +50,7 @@ afterEach(() => {
 
 /**
  * 上下文里**只有沙箱策略是被读的**（模式闸），其余字段这个工具一概不碰：
- * 它写的是 `<home>/skills`，既不走工作区边界也不走读写登记册。
+ * 它写的是 `<home>/users/<uid>/skills`，既不走工作区边界也不走读写登记册。
  */
 function contextWith(mode: SandboxMode): ToolContext {
   return { policy: { mode, workspaceRoot: path.join(tmpdir(), 'unused-ws') } } as ToolContext;

@@ -9,6 +9,10 @@ import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { saveAndInstallThemePack } from '@/surface/theme-install.js';
 import type { SurfaceThemePack } from '@/surface/model.js';
 import { readUserSkin, writeUserSkin } from '@/store.js';
+import { userThemesLocation } from '@/user-themes.js';
+
+/** 用例里的主题目录落点：缺省用户名下的平台 dataDir。 */
+const themesAt = (home: string) => userThemesLocation({ home }, 'local');
 
 const homes: string[] = [];
 const PACK: SurfaceThemePack = {
@@ -68,7 +72,7 @@ describe('surface 安装主题包', () => {
     const client = {
       call: vi.fn(async () => undefined),
       callControl: vi.fn(async (_method: string, params = {}) => {
-        writeUserSkin(home, params as Parameters<typeof writeUserSkin>[1]);
+        writeUserSkin(themesAt(home), params as Parameters<typeof writeUserSkin>[1]);
       }),
       subscribe: vi.fn(() => () => undefined),
       report: vi.fn(async () => undefined),
@@ -78,6 +82,6 @@ describe('surface 安装主题包', () => {
 
     await saveAndInstallThemePack(client, PACK);
 
-    expect(readUserSkin(home, PACK.id)).toMatchObject(PACK);
+    expect(readUserSkin(themesAt(home), PACK.id)).toMatchObject(PACK);
   });
 });

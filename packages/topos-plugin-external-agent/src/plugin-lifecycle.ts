@@ -25,6 +25,7 @@ import {
   createExternalOwnedRuntime,
   type ExternalHostFacade,
 } from './node/host-runtime.js';
+import { settleExternalLayout } from './node/migrate.js';
 import { externalUserRuntimeOptions } from './node/user-runtime-options.js';
 import { bindEngineSession, type ExternalBindPorts } from './node/session-bind.js';
 import type { ExternalSessionFactory } from './runtime.js';
@@ -308,13 +309,20 @@ function lifecycleContribution(
 ): PluginLifecycleContribution {
   const { users, workspaces, sessions, runs } = records;
   return Object.freeze({
-    openUser(context: PluginScopeContext<'user'>) {
+    async openUser(context: PluginScopeContext<'user'>) {
       const user: UserRecord = { id: context.scope.assertActive().id, closed: false };
       const access = context.platform.capability<PluginUserRuntimeAccess>(
         PLUGIN_USER_RUNTIME_CAPABILITY,
       );
       if (access !== undefined) {
-        openHostRuntime(user, access.open(), context, createOwnedRuntime, createHostFacade);
+        const opened = access.open();
+        // 旧分层数据先搬进新落点，之后才有工作区、控制面与运行时读写它。
+        await settleExternalLayout({
+          docs: opened.runtime.docs,
+          layout: opened.runtime.layout,
+          userId: opened.userId,
+        });
+        openHostRuntime(user, opened, context, createOwnedRuntime, createHostFacade);
       }
       users.set(context.scope, user);
       records.open.add(user);

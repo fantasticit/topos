@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -300,6 +300,23 @@ describe('导出与揭示', () => {
       code: 'REVEAL_UNSUPPORTED',
     });
     expect(diagnosticsRevealCommandOf('other', '/tmp/x')).toBeUndefined();
+  });
+});
+
+describe('旧导出目录搬家', () => {
+  it('上一代放在家目录根 diagnostics/ 的导出，首次访问时搬进用户层数据目录', async () => {
+    const { host } = await fixture();
+    const legacy = path.join(host.process.layout.root, 'diagnostics');
+    await mkdir(legacy, { recursive: true });
+    await writeFile(path.join(legacy, 'diagnostics-old.json'), '{"old":true}\n');
+
+    const receipt = await createDiagnostics(host, { now: () => T0 }).export({});
+
+    expect(path.basename(path.dirname(receipt.path))).toBe('diagnostics');
+    expect(receipt.path.startsWith(host.process.layout.user(host.userId).dir)).toBe(true);
+    expect(
+      await readFile(path.join(path.dirname(receipt.path), 'diagnostics-old.json'), 'utf8'),
+    ).toBe('{"old":true}\n');
   });
 });
 

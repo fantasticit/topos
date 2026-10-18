@@ -26,7 +26,7 @@ import {
   type AutomationTask,
 } from '@/index.js';
 import { createAutomationStore } from '@/node/store.js';
-import { automationRunsDirSegments } from '@/node/user-data.js';
+import { automationRunsDirOf } from '@/node/user-data.js';
 
 const USER = 'local';
 const HOST_TZ = 'UTC';
@@ -95,7 +95,7 @@ async function fixture(): Promise<Fixture> {
   const store = createAutomationStore({
     docs: process_.docs,
     runs: process_.storage.createEventStore<AutomationRunRecord>(
-      path.join(process_.home, ...automationRunsDirSegments(USER)),
+      automationRunsDirOf(process_.layout, USER),
     ),
     userId: USER,
     now: () => SEP1_0900,

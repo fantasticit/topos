@@ -9,7 +9,7 @@
  *
  * ## 会写盘的那三件受**同一道**模式闸管
  *
- * `theme_save` / `theme_apply` / `theme_typography` 都往 `<home>/desktop/` 落字节，
+ * `theme_save` / `theme_apply` / `theme_typography` 都往用户层主题目录落字节，
  * 因此它们和 core 的 `Write` / `Edit` 一样，先过 `guardWriteMode`。**闸是 core 那一份，
  * 不在这里另写一句**：本仓反复吃亏于「同一件事两份实现然后漂移」，而这次漂移的形态
  * 已经实测出来了——`Write` 带 `scope: 'runtime'` 写主题目录被只读挡住，`theme_save`
@@ -130,7 +130,7 @@ function listTool(config: AppThemeConfig): Tool {
        * 那是纯噪声，而它的上下文是要花钱的。
        */
       const rejected: { id: string; reason: string }[] = [];
-      const themes = readUserSkins(config.home, (id, reason) => {
+      const themes = readUserSkins(config.themes, (id, reason) => {
         rejected.push({ id, reason });
       });
       const current = config.appearance.read();
@@ -234,7 +234,7 @@ async function applyTheme(
   if (scheme !== undefined && scheme !== 'light' && scheme !== 'dark') {
     return failure(`scheme 只能是 light 或 dark，收到 ${scheme}。`);
   }
-  if (id !== undefined && readUserSkin(config.home, id) === undefined) {
+  if (id !== undefined && readUserSkin(config.themes, id) === undefined) {
     return failure(
       `没有叫 ${id} 的主题。先调 ${THEME_LIST_TOOL_NAME} 看看存着哪些，或者用 ${THEME_SAVE_TOOL_NAME} 造一套。`,
     );

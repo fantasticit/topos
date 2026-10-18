@@ -18,6 +18,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { userThemesLocation } from '@/user-themes.js';
+
+/** 用例里的主题目录落点：缺省用户名下的平台 dataDir。 */
+const themesAt = (home: string) => userThemesLocation({ home }, 'local');
 
 const made: string[] = [];
 
@@ -29,7 +33,7 @@ function tempHome(): string {
 
 /** 往主题目录里塞一份原始文本，绕开 `writeUserSkin` ——那正是模型用 `Write` 走的路。 */
 function putRaw(home: string, id: string, body: string): void {
-  const dir = path.join(home, 'desktop', 'themes', id);
+  const dir = path.join(themesAt(home).dir, id);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'theme.json'), body);
 }
@@ -55,7 +59,7 @@ describe('读不出来的主题', () => {
     putRaw(home, 'user-0000bad1', '{"schemaVersion":1,"id":"user-0000bad1"}');
     const rejected: { id: string; reason: string }[] = [];
 
-    readUserSkins(home, (id, reason) => {
+    readUserSkins(themesAt(home), (id, reason) => {
       rejected.push({ id, reason });
     });
 
@@ -71,7 +75,7 @@ describe('读不出来的主题', () => {
     putRaw(home, 'user-0000bad2', 'not json at all');
     putRaw(home, 'user-00000001', GOOD);
 
-    const skins = readUserSkins(home);
+    const skins = readUserSkins(themesAt(home));
 
     expect(skins.map((skin) => skin.id)).toEqual(['user-00000001']);
   });
@@ -85,7 +89,7 @@ describe('读不出来的主题', () => {
     putRaw(home, 'user-0000bad3', '{}');
     putRaw(home, 'user-00000001', GOOD);
 
-    expect(readUserSkins(home).map((skin) => skin.id)).toEqual(['user-00000001']);
+    expect(readUserSkins(themesAt(home)).map((skin) => skin.id)).toEqual(['user-00000001']);
   });
 
   it('全都读得出来时一条都不报——不是每次列举都嚷嚷一遍', () => {
@@ -93,7 +97,7 @@ describe('读不出来的主题', () => {
     putRaw(home, 'user-00000001', GOOD);
     const rejected: string[] = [];
 
-    readUserSkins(home, (id) => {
+    readUserSkins(themesAt(home), (id) => {
       rejected.push(id);
     });
 

@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { ControlError } from '@topos/core/plugin-control';
 import type { LoadedExpertPackage } from '@topos/core';
-import { createProcessContext, openWorkspaceContext } from '@topos/core';
+import { createAgentHomeLayout, createProcessContext, openWorkspaceContext } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { handleSkillControl } from '@/control.js';
@@ -24,6 +24,11 @@ async function homeOf(): Promise<string> {
   return home;
 }
 
+/** 用户级技能目录：只经平台布局取得。 */
+function userSkillsOf(home: string, userId: string): string {
+  return createAgentHomeLayout(home).user(userId).dataDir(USER_SKILLS_DIRNAME);
+}
+
 const ARCHIVE = makeTarGz([{ name: 'SKILL.md', contents: '# 画图\n照这个画。\n' }]);
 
 describe('技能插件控制面', () => {
@@ -35,9 +40,9 @@ describe('技能插件控制面', () => {
     });
 
     expect(result).toEqual({ installed: ['charts'] });
-    expect(await readFile(path.join(home, 'skills', 'charts', 'SKILL.md'), 'utf8')).toContain(
-      '照这个画',
-    );
+    expect(
+      await readFile(path.join(userSkillsOf(home, 'local'), 'charts', 'SKILL.md'), 'utf8'),
+    ).toContain('照这个画');
   });
 
   it('不支持的后缀由插件控制面按参数非法拒绝，且不创建技能目录', async () => {
@@ -54,7 +59,7 @@ describe('技能插件控制面', () => {
     expect((error as ControlError).code).toBe('INVALID_PARAMS');
     expect((error as ControlError).rpcCode).toBe(-32602);
     expect((error as Error).message).toMatch(/\.tar\.gz/u);
-    expect(await readdir(path.join(home, 'skills')).catch(() => [])).toEqual([]);
+    expect(await readdir(userSkillsOf(home, 'local')).catch(() => [])).toEqual([]);
   });
 
   it('本机路径安装与显式覆盖都由插件兑现', async () => {
@@ -72,7 +77,7 @@ describe('技能插件控制面', () => {
 
   it('列表、读取、写入与删除都由插件控制面兑现', async () => {
     const home = await homeOf();
-    const userSkill = path.join(home, 'skills', '用户技能');
+    const userSkill = path.join(userSkillsOf(home, 'u1'), '用户技能');
     await mkdir(userSkill, { recursive: true });
     await writeFile(path.join(userSkill, 'SKILL.md'), '# 用户正文', 'utf8');
     const runtime = createProcessContext({ home });

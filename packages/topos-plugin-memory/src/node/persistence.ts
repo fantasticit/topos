@@ -1,6 +1,6 @@
 import type { RunContext } from '@topos/core';
 
-import { memoryProposalsDirOf } from '../paths.js';
+import { memoryLocksDirOf, memoryProposalsDirOf } from '../paths.js';
 import { createMemoryProposalRepository, type MemoryProposalRepository } from '../proposals.js';
 import { type MemoryMutationCoordinator } from '../repository.js';
 import { createMemoryRepositoryFor } from '../runtime.js';
@@ -23,7 +23,10 @@ export function createNodeMemoryPersistence(run: RunContext): NodeMemoryPersiste
   }
   const workspace = run.session.workspace;
   const process = workspace.process;
-  const coordinator = createFileMemoryMutationCoordinator({ root: process.home });
+  const coordinator = createFileMemoryMutationCoordinator({
+    root: process.home,
+    locksDir: memoryLocksDirOf(process.layout.user(workspace.userId)),
+  });
   const repository = createMemoryRepositoryFor(run, { coordinator });
   const proposals = createMemoryProposalRepository({
     docs: process.docs,

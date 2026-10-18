@@ -44,6 +44,7 @@ import {
   APP_THEME_CHOICES,
   readUserSkin,
   themesRoot,
+  userThemesLocation,
   writeUserSkin,
   type StoredSkin,
 } from '@topos/plugin-app-theme';
@@ -52,6 +53,9 @@ import { dispatchControl } from '@/control.js';
 import type { AgentEnvelope } from '@/types.js';
 
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
+
+/** 宿主缺省用户（`local`）名下的主题目录落点：平台 dataDir，含旧落点搬家。 */
+const themesAt = (home: string) => userThemesLocation({ home }, 'local');
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 const pluginContributions = createPluginContributionRegistry();
@@ -220,7 +224,7 @@ async function changeUntilFilesystemObserved(
   let filesystemChanged = false;
   let observer: fs.FSWatcher | undefined;
   const observed = new Promise<void>((resolve) => {
-    observer = fs.watch(themesRoot(home), () => {
+    observer = fs.watch(themesRoot(themesAt(home)), () => {
       filesystemChanged = true;
       resolve();
     });
@@ -301,7 +305,7 @@ describe('外观插件后台服务', () => {
         });
         try {
           await changeUntilFilesystemObserved(home, (attempt) => {
-            writeUserSkin(home, {
+            writeUserSkin(themesAt(home), {
               ...SKIN,
               id: `watched-${String(attempt)}`,
               name: `监听主题 ${String(attempt)}`,
@@ -343,7 +347,7 @@ describe('外观插件后台服务', () => {
 
         try {
           await changeUntilFilesystemObserved(home, (attempt) => {
-            writeUserSkin(home, {
+            writeUserSkin(themesAt(home), {
               ...SKIN,
               id: `re-enabled-${String(attempt)}`,
               name: `Re-enabled ${String(attempt)}`,
@@ -363,7 +367,7 @@ describe('外观插件控制面', () => {
   it('平台只读投影从 manifest 声明的 catalog 聚合主题包', async () => {
     await withHost(
       async (host: ToposHost, home: string) => {
-        writeUserSkin(home, SKIN);
+        writeUserSkin(themesAt(home), SKIN);
 
         const response = await dispatchControl(host, {
           jsonrpc: '2.0',
@@ -432,7 +436,7 @@ describe('外观插件控制面', () => {
         });
 
         expect(response).not.toHaveProperty('error');
-        expect(readUserSkin(home, 'large-theme')?.hero).toBe(hero);
+        expect(readUserSkin(themesAt(home), 'large-theme')?.hero).toBe(hero);
       },
       { pluginContributions, pluginCatalog },
     );
@@ -617,7 +621,7 @@ async function runScripted(options: {
  * ## 主题是**铺在盘上**的，不是这一轮里 `theme_save` 出来的
  *
  * 这条曾经是一条真 flaky：脚本原本先调 `theme_save` 再调 `theme_apply`，而
- * `theme_save` 写进的 `<home>/desktop/themes/` **正是宿主自己看着的那个目录**
+ * `theme_save` 写进的用户层主题目录 **正是宿主自己看着的那个目录**
  * （`desktop-skin-watch.ts`，防抖 150ms）。于是这一轮里有两个都合法的
  * `desktop/appearance` 广播源：`theme_apply` 的 `onApplied`（本条要验的那一个），
  * 和监视器为那次保存补的一发。后者到底落不落进"从挂监听到 idle"这个窗口，取决于
@@ -638,7 +642,7 @@ describe('模型换完主题之后，界面当场收到通知', () => {
       await runScripted({
         script: [{ name: 'theme_apply', input: { id: SKIN.id } }],
         seed: (home: string) => {
-          writeUserSkin(home, SKIN);
+          writeUserSkin(themesAt(home), SKIN);
         },
       });
 
@@ -695,7 +699,7 @@ describe('模型改得动字体与字号', () => {
     const { appearance } = await runScripted({
       script: [{ name: 'theme_typography', input: { typeSize: 20 } }],
       seed: (home: string) => {
-        writeUserSkin(home, SKIN);
+        writeUserSkin(themesAt(home), SKIN);
       },
     });
 

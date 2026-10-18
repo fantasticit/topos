@@ -82,8 +82,9 @@ export {
   BUILTIN_SKILLS_DIR,
   createBuiltinSkills,
   createPresetSkills,
-  createUserSkills,
 } from './assets.js';
+
+export { createUserSkills, userSkillsDirOf, type UserSkillsHome } from './user-skills.js';
 
 export { skillCatalogOf } from './catalog.js';
 

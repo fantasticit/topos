@@ -6,6 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { APP_THEME_CONTROL_METHODS, appThemeControl, appThemePacksCatalog } from '@/control.js';
 import { themesRoot } from '@/store.js';
+import { userThemesLocation } from '@/user-themes.js';
+
+/** 用例里的主题目录落点：缺省用户名下的平台 dataDir。 */
+const themesAt = (home: string) => userThemesLocation({ home }, 'local');
 
 const homes: string[] = [];
 const SKIN = {
@@ -148,7 +152,7 @@ describe('主题插件控制面', () => {
       appearance: 'light',
       colors: { ...SKIN.colors, surface: '#FFFFFF', text: '#F8F8F8' },
     } as const;
-    const directory = path.join(themesRoot(home), dim.id);
+    const directory = path.join(themesRoot(themesAt(home)), dim.id);
     await mkdir(directory, { recursive: true });
     await writeFile(path.join(directory, 'theme.json'), `${JSON.stringify(dim)}\n`, 'utf8');
     const platform = { home };

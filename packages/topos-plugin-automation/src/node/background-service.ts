@@ -67,7 +67,7 @@ export function createAutomationBackgroundService(
     const owner = { process: runtime.runtime, userId: runtime.userId };
     const store = automationStoreFor(owner);
     const now = options.now ?? Date.now;
-    const progressPath = schedulerProgressPath(context.home, runtime.userId);
+    const progressPath = schedulerProgressPath(runtime.runtime.layout, runtime.userId);
     const rollback: Array<() => void> = [];
     try {
       const revokeDowntime = provideAutomationDowntime(

@@ -5,13 +5,13 @@ import { assertSafePathSegment, describeAsset, type WorkspaceContext } from '@to
 import { ControlError, requiredString } from '@topos/core/plugin-control';
 import type { PluginControlContext } from '@topos/plugin-node-api';
 
-import { createUserSkills } from './assets.js';
 import { readSkillAvatar, skillDisplayOf, skillDisplaySource } from './display.js';
 import { dormantExpertSkills } from './expert-packages.js';
 import { assertInsideManagedRoot } from './managed-path.js';
 import { lowerLayerOf, presetLayerOf, skillSurvivesRemoval } from './residual.js';
 import { workspaceSkillSource } from './runtime.js';
 import { createNodeSkillSource, USER_SKILLS_DIRNAME } from './source.js';
+import { createUserSkills, userSkillsLocation, type UserSkillsOwner } from './user-skills.js';
 import { forgetDisabledSkill, readSkillState, setSkillEnabled } from './state.js';
 
 export const SKILL_MANAGEMENT_METHODS = [
@@ -39,8 +39,18 @@ async function workspaceOf(
   return contextOf(requiredString(params, 'workspaceId'));
 }
 
-function removableLayers(context: PluginControlContext, workspace: WorkspaceContext) {
-  const userRoot = path.join(context.home, USER_SKILLS_DIRNAME);
+/** 用户级技能的归属：取自工作区上下文（它带着本次调用的用户与进程布局）。 */
+function ownerOf(workspace: WorkspaceContext): UserSkillsOwner {
+  return {
+    home: workspace.process.home,
+    layout: workspace.process.layout,
+    userId: workspace.userId,
+  };
+}
+
+function removableLayers(workspace: WorkspaceContext) {
+  const owner = ownerOf(workspace);
+  const userRoot = userSkillsLocation(owner, owner.userId).dir;
   return [
     {
       origin: 'workspace' as const,
@@ -49,16 +59,12 @@ function removableLayers(context: PluginControlContext, workspace: WorkspaceCont
         dir: path.join(workspace.scope.dir, USER_SKILLS_DIRNAME),
       }),
     },
-    { origin: 'user' as const, root: userRoot, source: createUserSkills(context.home) },
+    { origin: 'user' as const, root: userRoot, source: createUserSkills(owner, owner.userId) },
   ];
 }
 
-async function removableLayer(
-  context: PluginControlContext,
-  workspace: WorkspaceContext,
-  name: string,
-) {
-  for (const layer of removableLayers(context, workspace)) {
+async function removableLayer(workspace: WorkspaceContext, name: string) {
+  for (const layer of removableLayers(workspace)) {
     if ((await layer.source.dirOf?.(name)) != null) {
       return layer;
     }
@@ -66,13 +72,13 @@ async function removableLayer(
   return undefined;
 }
 
-async function listSkills(context: PluginControlContext, workspace: WorkspaceContext) {
+async function listSkills(workspace: WorkspaceContext) {
   const source = workspaceSkillSource(workspace);
   const { disabled } = await readSkillState(workspace.process.docs, workspace.userId);
   return Promise.all(
     (await source.list()).map(async (name) => {
       const body = await source.load(name).catch(() => null);
-      const layer = await removableLayer(context, workspace, name);
+      const layer = await removableLayer(workspace, name);
       const shown = await skillDisplaySource(workspace, name);
       return {
         name,
@@ -81,7 +87,7 @@ async function listSkills(context: PluginControlContext, workspace: WorkspaceCon
         ...(await skillDisplayOf(shown.source, name, workspace)),
         ...(shown.preset ? { preset: true as const } : {}),
         ...(layer === undefined ? {} : { origin: layer.origin, removable: true as const }),
-        ...(await fallbackOf(context, layer?.origin, name)),
+        ...(await fallbackOf(workspace, layer?.origin, name)),
       };
     }),
   );
@@ -93,7 +99,7 @@ async function removeSkill(
   requestedName: string,
 ) {
   const name = assertSafePathSegment(requestedName, 'skill');
-  const layer = await removableLayer(context, workspace, name);
+  const layer = await removableLayer(workspace, name);
   const directory = await layer?.source.dirOf?.(name);
   if (layer === undefined || directory == null) {
     throw new ControlError(
@@ -104,8 +110,8 @@ async function removeSkill(
   assertInsideManagedRoot(layer.root, directory);
   await rm(path.resolve(directory), { recursive: true });
   // `remaining` 是当前工作区可见层；清不清停用记录看全局残留，两者同源于 residual.ts。
-  const remaining = await lowerLayerOf(context.home, name);
-  if (!(await skillSurvivesRemoval(context.home, context.workspace, name))) {
+  const remaining = await lowerLayerOf(ownerOf(workspace), name);
+  if (!(await skillSurvivesRemoval(ownerOf(workspace), context.workspace, name))) {
     await forgetDisabledSkill(workspace.process.docs, workspace.userId, name);
   }
   return { name, origin: layer.origin, removed: true as const, remaining };
@@ -113,7 +119,7 @@ async function removeSkill(
 
 /** 可删除的行：删掉它之后哪一层的同名版本会顶上来。不可删除的行没有这个问题。 */
 async function fallbackOf(
-  context: PluginControlContext,
+  workspace: WorkspaceContext,
   origin: 'workspace' | 'user' | undefined,
   name: string,
 ): Promise<{ readonly fallback?: 'builtin' | 'user' }> {
@@ -122,7 +128,9 @@ async function fallbackOf(
   }
   // 工作区层的行删掉后用户层、内置层依序顶上；用户层的行删掉后只有内置层能顶上。
   const layer =
-    origin === 'workspace' ? await lowerLayerOf(context.home, name) : await presetLayerOf(name);
+    origin === 'workspace'
+      ? await lowerLayerOf(ownerOf(workspace), name)
+      : await presetLayerOf(name);
   return layer === null ? {} : { fallback: layer };
 }
 
@@ -162,7 +170,7 @@ export async function handleSkillManagement(
   }
   const workspace = await workspaceOf(context, params);
   if (method === 'skill.list') {
-    return listSkills(context, workspace);
+    return listSkills(workspace);
   }
   if (method === 'skill.state') {
     const state = await readSkillState(workspace.process.docs, workspace.userId);

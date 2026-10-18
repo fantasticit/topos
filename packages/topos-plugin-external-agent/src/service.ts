@@ -1,5 +1,5 @@
-import { scopeKey, sessionCacheKey } from './scope.js';
-import path from 'node:path';
+import { sessionCacheKey } from './scope.js';
+import { externalEventsDirOf } from './node/data-dirs.js';
 import type { AgentEventSink, ProcessContext, SessionContext } from '@topos/core';
 import {
   applyWorkOperation,
@@ -52,7 +52,7 @@ export function createExternalService(options: ExternalServiceOptions) {
   const coordinators = new Map<string, ReturnType<typeof createWorkMutationCoordinator>>();
   const bindings = new Map<string, Promise<void>>();
   const events = options.context.storage.createEventStore<TaskEvent>(
-    path.join(options.context.home, 'external-agent', 'users', scopeKey(options.userId), 'events'),
+    externalEventsDirOf(options.context.layout, options.userId),
   );
   const manager: ExternalManager = createExternalManager({
     ...options,

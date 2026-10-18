@@ -27,7 +27,8 @@ import { SKILL_INSTALL_TOOL_NAME } from './install-tool.js';
 import { SKILL_TOOL_NAME } from './tool.js';
 import { skillCliCommand } from './cli-command.js';
 import { skillControl, SKILL_CONTROL_METHODS } from './control.js';
-import { createPresetSkills, createUserSkills } from './assets.js';
+import { createPresetSkills } from './assets.js';
+import { createUserSkills } from './user-skills.js';
 import { skillExternalInput } from './external-input.js';
 import { SKILL_SURFACE } from './browser.js';
 
@@ -100,7 +101,7 @@ const plugin: ToposPluginModule = Object.freeze({
         reservedCommandNames: async ({ workspace }) => workspaceSkillSource(workspace).list(),
         reservedProcessCommandNames: async ({ home }) => {
           const [user, builtin] = await Promise.all([
-            createUserSkills(home).list(),
+            createUserSkills({ home }, undefined).list(),
             createPresetSkills().list(),
           ]);
           return [...new Set([...user, ...builtin])];

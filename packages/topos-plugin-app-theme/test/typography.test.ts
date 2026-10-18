@@ -25,6 +25,10 @@ import {
 import { createAppThemeTools } from '@/tools.js';
 
 import { filePort, readAppearance, tempHome } from './support.js';
+import { userThemesLocation } from '@/user-themes.js';
+
+/** 用例里的主题目录落点：缺省用户名下的平台 dataDir。 */
+const themesAt = (home: string) => userThemesLocation({ home }, 'local');
 
 const WRITABLE = {
   policy: { mode: 'workspace-write', workspaceRoot: path.join(path.sep, 'nonexistent-ws') },
@@ -65,7 +69,7 @@ async function harness(answer: 'yes' | 'no' | 'cancel'): Promise<Harness> {
     } as const);
   };
   const tool = createAppThemeTools({
-    home,
+    themes: themesAt(home),
     ask,
     appearance: filePort(home),
     onApplied: () => {

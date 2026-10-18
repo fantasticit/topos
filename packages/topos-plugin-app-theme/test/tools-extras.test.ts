@@ -23,6 +23,10 @@ import {
 } from '@/config.js';
 import { createAppThemeTools } from '@/tools.js';
 import { readUserSkin, writeUserSkin } from '@/store.js';
+import { userThemesLocation } from '@/user-themes.js';
+
+/** 用例里的主题目录落点：缺省用户名下的平台 dataDir。 */
+const themesAt = (home: string) => userThemesLocation({ home }, 'local');
 
 /**
  * 上下文里**只有沙箱策略是被读的**：主题落在 `<home>/desktop/`，不经工作区边界，
@@ -90,7 +94,7 @@ function harness(options?: {
   const heroMode = options?.hero ?? 'ok';
   const tools = Object.fromEntries(
     createAppThemeTools({
-      home,
+      themes: themesAt(home),
       ask,
       appearance: {
         read: () => stored,
@@ -132,7 +136,7 @@ function call(
 describe('theme_list', () => {
   it('把盘上的主题、当前生效的那一份、以及读不出来的那些一起报出来', async () => {
     const one = harness();
-    writeUserSkin(one.home, {
+    writeUserSkin(themesAt(one.home), {
       schemaVersion: 1,
       id: 'ocean-night',
       name: '深海',
@@ -159,7 +163,7 @@ describe('theme_save', () => {
     const result = await call(one, THEME_SAVE_TOOL_NAME, DRAFT);
 
     expect(result.ok).toBe(true);
-    expect(readUserSkin(one.home, DRAFT.id)?.name).toBe('深海');
+    expect(readUserSkin(themesAt(one.home), DRAFT.id)?.name).toBe('深海');
     expect(one.settings().skinId).toBeUndefined();
   });
 
@@ -172,8 +176,10 @@ describe('theme_save', () => {
       radius: { card: 4 },
     });
 
-    expect(readUserSkin(one.home, DRAFT.id)?.fonts).toEqual({ mono: 'IBM Plex Mono, monospace' });
-    expect(readUserSkin(one.home, DRAFT.id)?.radius).toEqual({ card: 4 });
+    expect(readUserSkin(themesAt(one.home), DRAFT.id)?.fonts).toEqual({
+      mono: 'IBM Plex Mono, monospace',
+    });
+    expect(readUserSkin(themesAt(one.home), DRAFT.id)?.radius).toEqual({ card: 4 });
   });
 
   it('壁纸构图跟着一起落盘，并且说进了入参模式——不说的话模型不知道有这几个字段', async () => {
@@ -184,7 +190,7 @@ describe('theme_save', () => {
       heroComposition: { focusX: 0.22, focusY: 0.17 },
     });
 
-    expect(readUserSkin(one.home, DRAFT.id)?.heroComposition).toEqual({
+    expect(readUserSkin(themesAt(one.home), DRAFT.id)?.heroComposition).toEqual({
       focusX: 0.22,
       focusY: 0.17,
     });
@@ -207,7 +213,7 @@ describe('theme_save', () => {
     });
 
     // **落盘一律六位**：盘上那个值一路走到界面的 `hexToChannel`，那一层只认六位。
-    expect(readUserSkin(one.home, DRAFT.id)?.heroComposition).toEqual({
+    expect(readUserSkin(themesAt(one.home), DRAFT.id)?.heroComposition).toEqual({
       maskColor: '#334455',
       maskOpacity: 0.4,
       panelOpacity: 0.6,
@@ -228,7 +234,7 @@ describe('theme_save', () => {
     });
 
     expect(result.ok).toBe(false);
-    expect(readUserSkin(one.home, DRAFT.id)).toBeUndefined();
+    expect(readUserSkin(themesAt(one.home), DRAFT.id)).toBeUndefined();
   });
 
   it('重名的主题不许覆盖：用户手调出来的那份没有第二处留存', async () => {
@@ -238,7 +244,7 @@ describe('theme_save', () => {
     const again = await call(one, THEME_SAVE_TOOL_NAME, { ...DRAFT, name: '另一个' });
 
     expect(again.ok).toBe(false);
-    expect(readUserSkin(one.home, DRAFT.id)?.name).toBe('深海');
+    expect(readUserSkin(themesAt(one.home), DRAFT.id)?.name).toBe('深海');
   });
 
   it('只读档下一个字节都不落盘，而且不去问用户', async () => {
@@ -247,7 +253,7 @@ describe('theme_save', () => {
     const result = await call(one, THEME_SAVE_TOOL_NAME, DRAFT, READ_ONLY);
 
     expect(result.ok).toBe(false);
-    expect(readUserSkin(one.home, DRAFT.id)).toBeUndefined();
+    expect(readUserSkin(themesAt(one.home), DRAFT.id)).toBeUndefined();
   });
 });
 
@@ -259,7 +265,7 @@ describe('theme_save 的壁纸：接一条产物引用', () => {
 
     expect(result.ok).toBe(true);
     expect(one.heroAsked).toEqual(['out/ocean.png']);
-    expect(readUserSkin(one.home, DRAFT.id)?.hero).toContain('data:image/png;base64,');
+    expect(readUserSkin(themesAt(one.home), DRAFT.id)?.hero).toContain('data:image/png;base64,');
   });
 
   it('取不到那张图就整份不落盘——半份主题会出现在选择器里，而它没有壁纸', async () => {
@@ -268,7 +274,7 @@ describe('theme_save 的壁纸：接一条产物引用', () => {
     const result = await call(one, THEME_SAVE_TOOL_NAME, { ...DRAFT, hero: 'out/nope.png' });
 
     expect(result.ok).toBe(false);
-    expect(readUserSkin(one.home, DRAFT.id)).toBeUndefined();
+    expect(readUserSkin(themesAt(one.home), DRAFT.id)).toBeUndefined();
   });
 
   /**
@@ -290,7 +296,7 @@ describe('theme_save 的壁纸：接一条产物引用', () => {
 
     expect(result.ok).toBe(false);
     expect(result.output).not.toMatch(/is not a function|undefined|\[object/);
-    expect(readUserSkin(one.home, DRAFT.id)).toBeUndefined();
+    expect(readUserSkin(themesAt(one.home), DRAFT.id)).toBeUndefined();
   });
 });
 

@@ -8,7 +8,7 @@ import { controlContribution, type PluginControlContext } from '@topos/plugin-no
 import { ARCHIVE_SUFFIXES, isArchiveFile } from './archive-name.js';
 import { installSkills } from './install.js';
 import { handleSkillManagement, SKILL_MANAGEMENT_METHODS } from './management-control.js';
-import { USER_SKILLS_DIRNAME } from './source.js';
+import { userSkillsDirOf } from './user-skills.js';
 
 export const SKILL_CONTROL_METHODS = [
   'skill.install-archive',
@@ -55,7 +55,10 @@ async function install(
   const installed = await installSkills({
     source,
     force: params.force === true,
-    skillsDir: path.join(context.home, USER_SKILLS_DIRNAME),
+    skillsDir: userSkillsDirOf(
+      { home: context.home, layout: context.runtime?.layout },
+      context.userId,
+    ),
     ...(as === undefined ? {} : { as }),
   });
   return { installed };

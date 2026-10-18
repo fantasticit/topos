@@ -3,10 +3,12 @@ import {
   controlContribution,
   type PluginControlContext,
 } from '@topos/plugin-node-api';
+import type { ProcessContext } from '@topos/core';
 import { requiredString } from '@topos/core/plugin-control';
 
 import { storedSkinOf } from './control-params.js';
 import { readUserSkins, removeUserSkin, writeUserSkin } from './store.js';
+import { userThemesLocation } from './user-themes.js';
 
 export const APP_THEME_PACKS_CATALOG = 'installed-theme-library';
 
@@ -16,20 +18,33 @@ export const APP_THEME_CONTROL_METHODS = [
   'theme.skin.remove',
 ] as const;
 
+/** 主题目录的落点：布局取自调用方的进程上下文（缺省时由 home 推出）。 */
+function themesOf(context: {
+  readonly home: string;
+  readonly userId?: string | undefined;
+  readonly runtime?: Pick<ProcessContext, 'layout'> | undefined;
+}) {
+  return userThemesLocation(
+    { home: context.home, layout: context.runtime?.layout },
+    context.userId,
+  );
+}
+
 async function handleAppThemeControl(
   context: PluginControlContext,
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
   if (method === 'theme.skin.list') {
-    return readUserSkins(context.home);
+    return readUserSkins(themesOf(context));
   }
   if (method === 'theme.skin.save') {
-    writeUserSkin(context.home, storedSkinOf(context.home, params));
+    const themes = themesOf(context);
+    writeUserSkin(themes, storedSkinOf(themes, params));
     context.clientAppearance?.changed();
     return undefined;
   }
-  removeUserSkin(context.home, requiredString(params, 'id'));
+  removeUserSkin(themesOf(context), requiredString(params, 'id'));
   context.clientAppearance?.changed();
   return undefined;
 }
@@ -40,5 +55,5 @@ export const appThemeControl = controlContribution(
 );
 
 export const appThemePacksCatalog = catalogContribution({
-  read: async (context) => await readUserSkins(context.home),
+  read: async (context) => await readUserSkins(themesOf(context)),
 });

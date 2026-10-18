@@ -8,7 +8,13 @@ import type { MemoryMutationCoordinator } from '../repository.js';
 import { MemoryError } from '../types.js';
 
 export interface FileMemoryMutationCoordinatorOptions {
+  /** 锁键必须落在这个根之内（防越界）；锁文件本身不放在这里。 */
   readonly root: string;
+  /**
+   * 派生锁目录的落点。由调用方经平台布局的 `dataDir` 取得（见 `memoryLocksDirOf`），
+   * 本模块不自行决定它在家目录的哪里。
+   */
+  readonly locksDir: string;
   readonly timeoutMs?: number | undefined;
   readonly pollMs?: number | undefined;
   readonly staleMs?: number | undefined;
@@ -76,7 +82,7 @@ function isNodeError(error: unknown, code: string): boolean {
   return error instanceof Error && 'code' in error && error.code === code;
 }
 
-function lockFor(root: string, key: string): LockTarget {
+function lockFor(root: string, locksDir: string, key: string): LockTarget {
   const target = path.resolve(root, key);
   const relative = path.relative(root, target);
   if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
@@ -84,7 +90,7 @@ function lockFor(root: string, key: string): LockTarget {
   }
   const identity = process.platform === 'win32' ? relative.toLowerCase() : relative;
   const digest = createHash('sha256').update(identity).digest('hex');
-  const base = path.join(root, '.topos-memory-locks', digest);
+  const base = path.join(locksDir, digest);
   return { file: `${base}.target`, directory: `${base}.lock` };
 }
 
@@ -135,9 +141,10 @@ export function createFileMemoryMutationCoordinator(
   options: FileMemoryMutationCoordinatorOptions,
 ): MemoryMutationCoordinator {
   const root = path.resolve(options.root);
+  const locksDir = path.resolve(options.locksDir);
   return {
     async runExclusive<T>(key: string, task: () => Promise<T>): Promise<T> {
-      const target = lockFor(root, key);
+      const target = lockFor(root, locksDir, key);
       const timeoutMs = options.timeoutMs ?? 30_000;
       return locallyExclusive(target.file, timeoutMs, async (remainingMs) => {
         const release = await acquire(

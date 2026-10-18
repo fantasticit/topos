@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type {
-  EventStore,
-  ProcessContext,
-  SessionContext,
-  SessionEvent,
-  StoredRecord,
+import {
+  createAgentHomeLayout,
+  type EventStore,
+  type ProcessContext,
+  type SessionContext,
+  type SessionEvent,
+  type StoredRecord,
 } from '@topos/core';
 import { workRootOf, type WorkStore } from '@topos/plugin-work';
 import { createExternalService } from '@/service.js';
@@ -89,6 +90,7 @@ function serviceFixture(options: { readonly beforeOpenSession?: () => Promise<vo
     ...base.options,
     context: {
       home: process.cwd(),
+      layout: createAgentHomeLayout(process.cwd()),
       docs: base.docs,
       blobs: {
         async put(bytes: Uint8Array) {
