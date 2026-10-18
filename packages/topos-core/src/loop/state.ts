@@ -121,7 +121,11 @@ export function createRunState(options: LoopRunOptions): RunState {
     maxTurns: options.maxTurns ?? DEFAULT_MAX_TURNS,
     maxToolFailures: options.maxToolFailures ?? DEFAULT_MAX_TOOL_FAILURES,
     maxRetryableFailures: options.maxRetryableFailures ?? DEFAULT_MAX_RETRYABLE_FAILURES,
-    toolSchemas: tools.filter((tool) => advertised.includes(tool.name)).map(toolSchemaOf),
+    // 按广告顺序，不按全集顺序：从历史恢复的展开排在表尾（`composition/deferred-runtime.ts`）。
+    toolSchemas: advertised.flatMap((name) => {
+      const tool = tools.find((one) => one.name === name);
+      return tool === undefined ? [] : [toolSchemaOf(tool)];
+    }),
     advertised,
     usage: emptyUsage(),
     turns: [],

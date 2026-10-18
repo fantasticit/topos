@@ -12,7 +12,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { pluginPromptFlag } from '@topos/core';
+import { DEFERRED_FALLBACK_NOTICE_CODE, openSessionLog, pluginPromptFlag } from '@topos/core';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
@@ -48,15 +48,13 @@ function promptDir(): string {
   return root;
 }
 
-async function fixturePlugin() {
+async function fixturePlugin(prompts: readonly string[] = ['example-section']) {
   const manifest = syntheticPluginManifest({
     id: PLUGIN,
     key: 'example-deferred',
     protocol: '1.10',
     tools: [{ id: 'example_lookup' }],
-    deferred: [
-      { id: 'example', summary: SUMMARY, tools: ['example_lookup'], prompts: ['example-section'] },
-    ],
+    deferred: [{ id: 'example', summary: SUMMARY, tools: ['example_lookup'], prompts }],
   });
   const registry = createPluginContributionRegistry();
   const identity = { id: PLUGIN, version: manifest.version, generation: 1 };
@@ -147,5 +145,41 @@ describe('桌面组合根：延迟加载组接上了', () => {
     expect(system).not.toContain(BODY);
     const lookup = requests[1]?.tools?.find((tool) => tool.name === 'example_lookup');
     expect(lookup?.schema).toEqual(SCHEMA);
+  });
+});
+
+describe('桌面组合根：声明写错的组退回常驻并留痕', () => {
+  it('组引用了不存在的节：运行照常，组内工具从第一步就在表上，会话日志里有一条留痕', async () => {
+    const requests: TransportRequest[] = [];
+    const plugin = await fixturePlugin(['no-such-section']);
+    let notices: readonly string[] = [];
+    await withHost(
+      async (host) => {
+        await provisionModel(host);
+        await openWorkspace(host);
+        await host.createSession('s-fallback', 'w1');
+        const done = idle(host);
+        await host.submit('s-fallback', '干点活', 'workspace-write');
+        await done;
+        const workspace = await host.workspaceOf('w1');
+        notices = (
+          await openSessionLog({ store: workspace.events, sessionId: 's-fallback' }).records()
+        ).flatMap(({ value }) =>
+          value.type === 'session.notice' && value.code === DEFERRED_FALLBACK_NOTICE_CODE
+            ? [value.message]
+            : [],
+        );
+      },
+      {
+        transport: scripted(requests),
+        pluginCatalog: plugin.catalog,
+        pluginContributions: plugin.registry,
+      },
+    );
+
+    const first = (requests[0]?.tools ?? []).map((tool) => tool.name);
+    expect(first).toContain('example_lookup');
+    expect(first).not.toContain('load_capability');
+    expect(notices).toEqual([expect.stringContaining('no-such-section')]);
   });
 });

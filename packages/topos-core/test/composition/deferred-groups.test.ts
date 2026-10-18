@@ -6,7 +6,12 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { LOAD_CAPABILITY_TOOL_NAME } from '@/composition/deferred-tools';
+import {
+  DEFERRED_FALLBACK_NOTICE_CODE,
+  LOAD_CAPABILITY_TOOL_NAME,
+} from '@/composition/deferred-tools';
+import { parseAgentDefinition } from '@/expert/agent-file';
+import type { SessionEvent } from '@/session/types';
 
 import { textStep, userInput } from '../loop/support';
 import { makeAgentFixture, type AgentFixture } from '../integration/support/agent-fixture';
@@ -14,7 +19,9 @@ import { makeAgentFixture, type AgentFixture } from '../integration/support/agen
 import {
   GROUP_A,
   GROUP_B,
+  PLUGIN_A,
   SECTION_BODY,
+  ownedTool,
   pluginSectionDir,
   pluginTools,
   runToolsEvents,
@@ -128,30 +135,82 @@ describe('不激活即与今天逐字相同', () => {
   });
 });
 
-describe('配置错误当场报错', () => {
-  it('组名冲突在装配处拒绝', async () => {
+function fallbackNotices(events: readonly SessionEvent[]): readonly string[] {
+  return events.flatMap((event) =>
+    event.type === 'session.notice' && event.code === DEFERRED_FALLBACK_NOTICE_CODE
+      ? [event.message]
+      : [],
+  );
+}
+
+describe('声明写错只影响写错的那一组：退回常驻并留痕', () => {
+  it('组名冲突：撞车的各方都退回常驻，工具从第一步就在表上，日志里各留一条', async () => {
     const one = await setup();
     const tools = pluginTools();
-    expect(() =>
-      one.agent({
+    const result = await one
+      .agent({
         bashTool: false,
         extraTools: [tools.a, tools.c],
         deferredToolGroups: [GROUP_A, { ...GROUP_B, key: GROUP_A.key }],
-      }),
-    ).toThrow(/DEFERRED_GROUP_KEY_CONFLICT/u);
+      })
+      .start({ input: userInput('开始') });
+
+    const events = await one.records();
+    expect(result.status).toBe('ok');
+    const names = toolNamesOf(runToolsEvents(events)[0] ?? { tools: [] });
+    expect(names).toEqual(expect.arrayContaining(['example_tool_a', 'example_tool_c']));
+    expect(names).not.toContain(LOAD_CAPABILITY_TOOL_NAME);
+    expect(systemPromptText(events)).toContain(SECTION_BODY);
+    expect(fallbackNotices(events)).toHaveLength(2);
   });
 
-  it('组引用的节 id 在所有者目录里不存在：运行起不来（fail-closed）', async () => {
+  it('组引用的节在本次装配里不存在：只这一组退回常驻，别的组照常延迟', async () => {
     const one = await setup({ id: 'renamed-section' });
     const tools = pluginTools();
-    await expect(
-      one
-        .agent({ bashTool: false, extraTools: [tools.a], deferredToolGroups: [GROUP_A] })
-        .start({ input: userInput('开始') }),
-    ).rejects.toThrow(/DEFERRED_SECTION_NOT_FOUND/u);
+    const result = await one
+      .agent({
+        bashTool: false,
+        extraTools: [tools.a, tools.c],
+        deferredToolGroups: [GROUP_A, GROUP_B],
+      })
+      .start({ input: userInput('开始') });
+
+    const events = await one.records();
+    expect(result.status).toBe('ok');
+    const names = toolNamesOf(runToolsEvents(events)[0] ?? { tools: [] });
+    expect(names).toContain('example_tool_a');
+    expect(names).not.toContain('example_tool_c');
+    expect(systemPromptText(events)).not.toContain(GROUP_A.summary);
+    expect(systemPromptText(events)).toContain(GROUP_B.summary);
+    expect(fallbackNotices(events)).toEqual([expect.stringContaining(GROUP_A.key)]);
   });
 
-  it('节存在但 when 为假是正常状态：运行照常，正文哪里都不出现', async () => {
+  it('工具表里已有插件的同名加载工具：一组都不延迟，留痕', async () => {
+    const one = await setup();
+    const tools = pluginTools();
+    const impostor = ownedTool(LOAD_CAPABILITY_TOOL_NAME, 'example-plugin-z');
+    await one
+      .agent({ bashTool: false, extraTools: [tools.a, impostor], deferredToolGroups: [GROUP_A] })
+      .start({ input: userInput('开始') });
+
+    const events = await one.records();
+    expect(toolNamesOf(runToolsEvents(events)[0] ?? { tools: [] })).toContain('example_tool_a');
+    expect(fallbackNotices(events)).toHaveLength(1);
+  });
+
+  it('组合根汇总时就退回的组，原因同样写进日志', async () => {
+    const one = await setup();
+    await one
+      .agent({
+        bashTool: false,
+        deferredToolGroupFallbacks: [{ key: 'example-z', owner: PLUGIN_A, reason: '示例原因' }],
+      })
+      .start({ input: userInput('开始') });
+
+    expect(fallbackNotices(await one.records())).toEqual([expect.stringContaining('示例原因')]);
+  });
+
+  it('节存在但 when 为假是正常状态：运行照常，正文哪里都不出现，不留痕', async () => {
     const one = await setup({ when: 'exampleFlag' });
     const tools = pluginTools();
     const result = await one
@@ -163,7 +222,49 @@ describe('配置错误当场报错', () => {
       })
       .start({ input: userInput('开始') });
 
+    const events = await one.records();
     expect(result.status).toBe('ok');
-    expect(systemPromptText(await one.records())).not.toContain(SECTION_BODY);
+    expect(systemPromptText(events)).not.toContain(SECTION_BODY);
+    expect(fallbackNotices(events)).toEqual([]);
+  });
+});
+
+describe('哪些运行不延迟', () => {
+  it('系统提示词由宿主自己写（systemPrompt: false）：组内工具从第一步就在表上', async () => {
+    const one = await setup();
+    const tools = pluginTools();
+    await one
+      .agent({
+        bashTool: false,
+        systemPrompt: false,
+        extraTools: [tools.a, tools.b],
+        deferredToolGroups: [GROUP_A],
+      })
+      .start({ input: userInput('开始') });
+
+    const names = toolNamesOf(runToolsEvents(await one.records())[0] ?? { tools: [] });
+    expect(names).toEqual(expect.arrayContaining(['example_tool_a', 'example_tool_b']));
+    expect(names).not.toContain(LOAD_CAPABILITY_TOOL_NAME);
+  });
+
+  it('无白名单的派生运行（只带专家正文、不带工具白名单）照常延迟', async () => {
+    const one = await setup();
+    const tools = pluginTools();
+    const definition = parseAgentDefinition(
+      '/experts/example/agents/example.md',
+      '---\nname: example\ndescription: 示例专家\n---\n\n示例专家的正文。\n',
+    );
+    await one
+      .agent({
+        bashTool: false,
+        extraTools: [tools.a, tools.b],
+        deferredToolGroups: [GROUP_A],
+        expert: { definition },
+      })
+      .start({ input: userInput('开始') });
+
+    const names = toolNamesOf(runToolsEvents(await one.records())[0] ?? { tools: [] });
+    expect(names).toContain(LOAD_CAPABILITY_TOOL_NAME);
+    expect(names).not.toContain('example_tool_a');
   });
 });

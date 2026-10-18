@@ -33,8 +33,9 @@ export function initialAdvertised(
   tools: readonly Tool[],
   advertised: readonly string[] | undefined,
 ): string[] {
-  const allowed = advertised === undefined ? undefined : new Set(advertised);
-  return tools.map((tool) => tool.name).filter((name) => allowed?.has(name) ?? true);
+  const names = tools.map((tool) => tool.name);
+  // 顺序取广告方给的那一份（恢复的展开排在表尾），只保留全集里确有的名字。
+  return advertised === undefined ? names : advertised.filter((name) => names.includes(name));
 }
 
 /** 派发用的执行表：只交已广告的工具，没广告的名字由拒绝语接住。 */

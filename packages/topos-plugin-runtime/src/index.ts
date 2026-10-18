@@ -256,4 +256,8 @@ export {
   type DeclaredInternals,
   type DeclaredInternalsSource,
 } from './declared-internals.js';
-export { deferredToolGroupsOfSnapshot } from './deferred-tool-groups.js';
+export {
+  resolveDeferredToolGroups,
+  type DeferredToolGroupsSource,
+  type ResolvedDeferredToolGroups,
+} from './deferred-tool-groups.js';

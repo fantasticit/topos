@@ -42,7 +42,10 @@ afterAll(() => {
   registered?.();
 });
 
-const KEYS = new Set([GROUP_A.key, GROUP_B.key]);
+const KEYS: ReadonlyMap<string, readonly string[]> = new Map([
+  [GROUP_A.key, GROUP_A.toolNames],
+  [GROUP_B.key, GROUP_B.toolNames],
+]);
 
 function recorded(events: readonly SessionEvent[]): readonly StoredRecord<SessionEvent>[] {
   return events.map((value, offset) => ({ seq: offset + 1, value }));
@@ -67,6 +70,26 @@ describe('纯函数：从投影历史推导已展开集合', () => {
       loadResult('c1'),
       loadCall('c2', [GROUP_B.key]),
       loadResult('c2', true),
+    ];
+    const history = deriveMessages('s1', recorded(events));
+    expect([...expandedGroupsOf(history.messages, KEYS)]).toEqual([GROUP_A.key]);
+  });
+
+  it('加载结果被压缩摘掉、但历史里还有组内工具的调用：仍算已展开', () => {
+    const events: SessionEvent[] = [
+      { type: 'user.message', text: '开始' },
+      loadCall('c1', [GROUP_A.key]),
+      loadResult('c1'),
+      {
+        type: 'extension',
+        extType: DIGEST,
+        payload: { text: '此前的摘要', replacesThroughSeq: 3 },
+      },
+      {
+        type: 'assistant.message',
+        toolCalls: [{ callId: 'c2', name: 'example_tool_a', input: { mode: 'first' } }],
+      },
+      { type: 'tool.result', callId: 'c2', name: 'example_tool_a', output: '完成' },
     ];
     const history = deriveMessages('s1', recorded(events));
     expect([...expandedGroupsOf(history.messages, KEYS)]).toEqual([GROUP_A.key]);
@@ -126,6 +149,33 @@ function requested(one: AgentFixture, index: number): readonly string[] {
 }
 
 describe('端到端：同一会话的下一次运行', () => {
+  it('恢复出来的组内工具按上一次运行的展开顺序排在表尾：新运行首步的表与上一步逐项相同', async () => {
+    sections = await pluginSectionDir();
+    fixture = await makeAgentFixture({
+      attempts: [
+        toolStep([
+          { callId: 'c1', name: LOAD_CAPABILITY_TOOL_NAME, input: { names: [GROUP_B.key] } },
+        ]),
+        toolStep([
+          { callId: 'c2', name: LOAD_CAPABILITY_TOOL_NAME, input: { names: [GROUP_A.key] } },
+        ]),
+        textStep('好'),
+        textStep('第二次'),
+      ],
+      promptDirs: sections.dirs,
+    });
+    await createAgent(fixture.run, config()).start({ input: userInput('开始') });
+    await nextRun(fixture, 'r2', '继续');
+
+    // 全集顺序是 a、b、c；上一次运行先展开乙再展开甲，表尾是 c、a、b。
+    expect(requested(fixture, 2).slice(-3)).toEqual([
+      'example_tool_c',
+      'example_tool_a',
+      'example_tool_b',
+    ]);
+    expect(requested(fixture, 3)).toEqual(requested(fixture, 2));
+  });
+
   it('上一次运行展开过的组从第一步就在表上；压缩之后的运行回到未展开', async () => {
     sections = await pluginSectionDir();
     fixture = await makeAgentFixture({

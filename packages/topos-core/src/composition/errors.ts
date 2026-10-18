@@ -50,13 +50,6 @@ export const COMPOSITION_ERROR_CODES = [
    * 是最难查的事故」）。这条错误的全部意义就是把它变响，并指出是哪两个插件。
    */
   'PLUGIN_EXPERT_SHADOWED',
-  /** 两个延迟加载组同名：`load_capability` 的入参与会话日志都靠组名认组，重名即无从分辨。 */
-  'DEFERRED_GROUP_KEY_CONFLICT',
-  /**
-   * 延迟加载组引用的节 id 在所有者的提示词目录里根本不存在（D7，fail-closed）。
-   * 与「节存在但 `when` 为假」不同：后者是运行状态，这条是配置错误，静默忽略会让拼错永远无声。
-   */
-  'DEFERRED_SECTION_NOT_FOUND',
 ] as const;
 
 export type CompositionErrorCode = (typeof COMPOSITION_ERROR_CODES)[number];

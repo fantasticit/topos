@@ -177,8 +177,13 @@ export type { Agent, AgentConfig, AgentRunOptions, ToolFinalizer } from './agent
 export { createAgent } from './agent.js';
 
 /** 延迟加载能力（`openspec/changes/topos-deferred-capabilities`）：组是纯数据，由组合根汇总后递入。 */
-export type { DeferredToolGroup } from './deferred-tools.js';
-export { LOAD_CAPABILITY_TOOL_NAME } from './deferred-tools.js';
+export type {
+  ActiveDeferredGroup,
+  DeferredGroupFallback,
+  DeferredToolGroup,
+} from './deferred-tools.js';
+export { DEFERRED_FALLBACK_NOTICE_CODE, LOAD_CAPABILITY_TOOL_NAME } from './deferred-tools.js';
+export { deferredCapabilityIndexOf } from './deferred-prompt.js';
 
 /**
  * **派生运行的注册点**：`createAgent` 这一层唯一的扩展面。

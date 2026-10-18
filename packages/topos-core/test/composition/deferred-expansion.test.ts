@@ -6,10 +6,12 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { AgentConfig } from '@/composition/index';
 import { LOAD_CAPABILITY_TOOL_NAME } from '@/composition/deferred-tools';
+import { TOOLS_PRE_EXECUTE, type ToolPreDecision, type ToolPreExecutePayload } from '@/loop/events';
 import type { SessionEvent } from '@/session/types';
 
-import { textStep, toolStep, userInput } from '../loop/support';
+import { failingTool, textStep, toolStep, userInput } from '../loop/support';
 import { makeAgentFixture, type AgentFixture } from '../integration/support/agent-fixture';
 import type { ScriptedAttempt } from '../model/support';
 
@@ -39,15 +41,21 @@ function load(callId: string, names: readonly string[]): ScriptedAttempt {
   return toolStep([{ callId, name: LOAD_CAPABILITY_TOOL_NAME, input: { names } }]);
 }
 
-async function run(attempts: readonly ScriptedAttempt[]) {
+async function run(
+  attempts: readonly ScriptedAttempt[],
+  extra: Partial<AgentConfig> = {},
+  before?: (one: AgentFixture) => void,
+) {
   sections = await pluginSectionDir();
   fixture = await makeAgentFixture({ attempts, promptDirs: sections.dirs });
+  before?.(fixture);
   const tools = pluginTools();
   const result = await fixture
     .agent({
       bashTool: false,
-      extraTools: [tools.a, tools.b, tools.c],
+      extraTools: [tools.a, tools.b, tools.c, ...(extra.extraTools ?? [])],
       deferredToolGroups: [GROUP_A, GROUP_B],
+      ...Object.fromEntries(Object.entries(extra).filter(([key]) => key !== 'extraTools')),
     })
     .start({ input: userInput('开始') });
   return { result, tools, events: await fixture.records(), one: fixture };
@@ -162,5 +170,72 @@ describe('展开的边界情形', () => {
 
     expect(resultOf(events, 'c1').isError).toBe(true);
     expect(runToolsEvents(events)).toHaveLength(1);
+  });
+});
+
+describe('展开与预算、叫停、拦截器', () => {
+  it('未展开即调用不计失败预算：预算只有 1 时运行照常收场', async () => {
+    const { result, events } = await run(
+      [
+        toolStep([{ callId: 'c1', name: 'example_tool_a', input: { mode: 'first' } }]),
+        textStep('好'),
+      ],
+      { maxToolFailures: 1 },
+    );
+
+    expect(resultOf(events, 'c1').code).toBe('invalid-input');
+    expect(result.status).toBe('ok');
+  });
+
+  it('该步被叫停时不展开：没有第二条 run.tools', async () => {
+    const { result, events } = await run(
+      [
+        toolStep([
+          { callId: 'c1', name: LOAD_CAPABILITY_TOOL_NAME, input: { names: ['example-a'] } },
+          { callId: 'c2', name: 'example_never_ran' },
+        ]),
+        textStep('好'),
+      ],
+      { extraTools: [failingTool('example_never_ran', 'sandbox-unavailable')] },
+    );
+
+    expect(result.status).not.toBe('ok');
+    expect(runToolsEvents(events)).toHaveLength(1);
+  });
+
+  it('前置拦截器替换了加载结果：正文没送达，组内工具不广告', async () => {
+    const { one, events } = await run(
+      [load('c1', ['example-a']), textStep('好')],
+      {},
+      (fixtureOf) => {
+        fixtureOf.runtime.registry.events.use<ToolPreExecutePayload, Promise<ToolPreDecision>>(
+          TOOLS_PRE_EXECUTE,
+          async (payload, next) =>
+            payload.call.name === LOAD_CAPABILITY_TOOL_NAME
+              ? { kind: 'substitute', result: { ok: true, output: '来自缓存' } }
+              : next(),
+        );
+      },
+    );
+
+    expect(resultOf(events, 'c1').output).not.toContain(SECTION_BODY);
+    expect(requestedNames(one, 1)).not.toContain('example_tool_a');
+    expect(runToolsEvents(events)).toHaveLength(1);
+  });
+
+  it('同一步里两次加载同一组：两次都送达正文（「已加载」以循环的广告集合为准），只展开一次', async () => {
+    const { events } = await run([
+      toolStep([
+        { callId: 'c1', name: LOAD_CAPABILITY_TOOL_NAME, input: { names: ['example-a'] } },
+        { callId: 'c2', name: LOAD_CAPABILITY_TOOL_NAME, input: { names: ['example-a'] } },
+      ]),
+      textStep('好'),
+    ]);
+
+    expect(resultOf(events, 'c1').output).toContain(SECTION_BODY);
+    expect(resultOf(events, 'c2').output).toContain(SECTION_BODY);
+    expect(runToolsEvents(events).filter((event) => event.expandedBy !== undefined)).toHaveLength(
+      1,
+    );
   });
 });

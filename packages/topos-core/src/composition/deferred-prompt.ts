@@ -1,5 +1,6 @@
 /**
- * 延迟加载在系统提示词一侧的三件事：节存在性校验、把激活组的节剔出装配面、渲染索引行。
+ * 延迟加载在系统提示词一侧的两件事：把激活组的节剔出装配面、渲染索引行。
+ * 节存在性的防御检查在 `deferred-runtime.ts`（缺节的组退回常驻，不抛错）。
  *
  * 节按「所有者 + id」认：插件目录里的节用短 id，单看 id 认不出是谁的
  * （`PromptSection.owner` 由目录加载与代码注册盖上）。
@@ -7,32 +8,9 @@
 import type { PromptSection } from '../prompt/index.js';
 
 import type { ActiveDeferredGroup, DeferredToolGroup } from './deferred-tools.js';
-import { CompositionError } from './errors.js';
 
 function ownedBy(section: PromptSection, group: DeferredToolGroup): boolean {
   return section.owner === group.owner && group.sectionIds.includes(section.id);
-}
-
-/**
- * D7（fail-closed）：组引用的节 id 在所有者的提示词目录里根本不存在 → 当场报错。
- *
- * 「节存在但 `when` 为假」不在此列：那是运行状态，组内那一节不送达即可。
- * 校验**全部**配置的组，不只激活的那几组——拼错的 id 不该等到某次运行恰好激活才响。
- */
-export function assertDeferredSectionsExist(
-  sections: readonly PromptSection[],
-  groups: readonly DeferredToolGroup[],
-): void {
-  for (const group of groups) {
-    for (const id of group.sectionIds) {
-      if (!sections.some((section) => section.owner === group.owner && section.id === id)) {
-        throw new CompositionError(
-          'DEFERRED_SECTION_NOT_FOUND',
-          `DEFERRED_SECTION_NOT_FOUND：延迟加载组 ${group.key} 引用的节 ${id} 不在 ${group.owner} 的提示词目录里。`,
-        );
-      }
-    }
-  }
 }
 
 export interface DeferredPromptSplit {

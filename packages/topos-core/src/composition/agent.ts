@@ -58,16 +58,12 @@ import { instantiateExpertTools, personaOverrideOf } from '../expert/index.js';
 import type { AgentDefinition } from '../expert/index.js';
 import type { Tool } from '../tools/index.js';
 
+import { deferredCapabilityIndexOf, splitDeferredSections } from './deferred-prompt.js';
+import { createDeferralRuntime, type DeferralRuntime } from './deferred-runtime.js';
+import { noteDeferralFallbacks, restoreExpansions } from './deferred-session.js';
 import {
-  assertDeferredSectionsExist,
-  deferredCapabilityIndexOf,
-  splitDeferredSections,
-} from './deferred-prompt.js';
-import { restoreExpansions } from './deferred-session.js';
-import {
-  activeDeferredGroups,
-  createDeferralRuntime,
-  type DeferralRuntime,
+  planDeferral,
+  type DeferredGroupFallback,
   type DeferredToolGroup,
 } from './deferred-tools.js';
 import { assembleAgentPrompt, renderAgentSections } from './prompt-sections.js';
@@ -215,6 +211,8 @@ export interface AgentConfig extends ToolSuiteConfig {
    * 不给或本次一组都没激活 → 行为与今天逐字相同。
    */
   readonly deferredToolGroups?: readonly DeferredToolGroup[] | undefined;
+  /** 组合根汇总时就退回常驻的组与原因；运行开始时写进会话日志留痕。 */
+  readonly deferredToolGroupFallbacks?: readonly DeferredGroupFallback[] | undefined;
 }
 
 export type ToolFinalizer = (tools: readonly Tool[]) => readonly Tool[];
@@ -290,14 +288,15 @@ async function recordPrompt(
   config: AgentConfig,
   mode: SandboxMode,
   deferral: DeferralRuntime | undefined,
-): Promise<void> {
+): Promise<readonly DeferredGroupFallback[]> {
   if (config.systemPrompt === false) {
-    return;
+    return [];
   }
   const workspace = run.session.workspace;
   const overrides = overridesOf(config);
   const all = await workspace.prompts.sections();
-  assertDeferredSectionsExist(all, config.deferredToolGroups ?? []);
+  // 防御检查：节不在本次装配里的组退回常驻（组合根的提示词目录可能被平台剔除过）。
+  const fallbacks = deferral?.demoteMissingSections(all) ?? [];
   const active = deferral?.active ?? [];
   const split = splitDeferredSections(all, active);
   const options = {
@@ -341,6 +340,7 @@ async function recordPrompt(
       [...split.deferred].map(([key, sections]) => [key, renderAgentSections(options, sections)]),
     ),
   );
+  return fallbacks;
 }
 
 /**
@@ -387,12 +387,16 @@ async function recordRunTools(
   suite: ToolSuite,
   deferral: DeferralRuntime | undefined,
 ): Promise<void> {
-  const advertised = new Set(deferral?.advertised(suite.tools) ?? suite.tools.map((t) => t.name));
+  const advertised = deferral?.advertised(suite.tools) ?? suite.tools.map((tool) => tool.name);
   await run.session.log.append([
     {
       type: 'run.tools',
       runId: run.runId,
-      tools: suite.tools.filter((tool) => advertised.has(tool.name)).map(runToolDefinitionOf),
+      // 按广告顺序：与 `createRunState` 发给模型的那一张逐项一致。
+      tools: advertised.flatMap((name) => {
+        const tool = suite.tools.find((one) => one.name === name);
+        return tool === undefined ? [] : [runToolDefinitionOf(tool)];
+      }),
     },
   ]);
 }
@@ -491,12 +495,11 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
    * **延迟加载在白名单之后判定**：激活判据看的是这张最终表；加载工具追加在白名单裁剪之后，
    * 因此不会被裁掉。它必须在下面三份按名快照（展示回执、审批、类别）之前并进全集。
    */
-  const deferral = createDeferralRuntime(
-    activeDeferredGroups(scoped.tools, config.deferredToolGroups ?? [], {
-      whitelisted: config.expert?.toolNames !== undefined,
-      systemPrompt: config.systemPrompt !== false,
-    }),
-  );
+  const plan = planDeferral(scoped.tools, config.deferredToolGroups ?? [], {
+    whitelisted: config.expert?.toolNames !== undefined,
+    systemPrompt: config.systemPrompt !== false,
+  });
+  const deferral = createDeferralRuntime(plan.active);
   const loopSuite: ToolSuite = withLoadTool(scoped, deferral);
   const events = presentedEventSink(config.events, loopSuite.tools);
   const runtimeConfig: AgentConfig =
@@ -515,7 +518,12 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
     async start(options: AgentRunOptions = {}): Promise<LoopRunResult> {
       assertActive(run, `启动运行 ${run.runId}`);
       await recordLocation(run);
-      await recordPrompt(run, config, suite.policy.mode, deferral);
+      const demoted = await recordPrompt(run, config, suite.policy.mode, deferral);
+      await noteDeferralFallbacks(run.session.log, [
+        ...(config.deferredToolGroupFallbacks ?? []),
+        ...plan.fallbacks,
+        ...demoted,
+      ]);
       await recordRunModel(run, config);
       if (deferral !== undefined) {
         await restoreExpansions(run.session.log, run.runId, deferral);
@@ -575,9 +583,6 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
 function withLoadTool(suite: ToolSuite, deferral: DeferralRuntime | undefined): ToolSuite {
   if (deferral === undefined) {
     return suite;
-  }
-  if (suite.tools.some((tool) => tool.name === deferral.tool.name)) {
-    throw new Error(`DUPLICATE_TOOL_NAME：最终工具表中重复注册 ${deferral.tool.name}`);
   }
   return Object.freeze({ ...suite, tools: Object.freeze([...suite.tools, deferral.tool]) });
 }
