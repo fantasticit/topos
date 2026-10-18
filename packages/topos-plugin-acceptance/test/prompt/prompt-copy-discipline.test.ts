@@ -9,13 +9,23 @@
  * 插件之外再把核心与宿主的节并进来算一次**合计**密度：模型每一步读到的是装配后的整份提示词，
  * 逐节都没越线、整体却慢慢加回去的回潮，只在合计上看得见。
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { BUILTIN_PROMPTS_DIR } from '@topos/core';
 import { parseToposPluginManifest } from '@topos/plugin-contract';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+/*
+ * 核心与宿主的节目录取各自导出的常量，不写死路径。`@/` 在本包指向宿主的 `src`（与
+ * `assembly-matrix.test.ts` 同一出处）：验收包是跨包接线的家，读宿主导出不越界；
+ * 称呼节由宿主运行时生成，这里照宿主自己的写法真写一份到临时目录再扫。
+ */
+import { HOST_PROMPT_DIRS } from '@/prompts.js';
+import { userPromptsDir, writeUserPromptSection } from '@/user-prompt.js';
 
 const {
   BOLD_TOTAL_PER_KILO_CHARS,
@@ -91,10 +101,21 @@ function pluginPrompts(): readonly PluginPrompts[] {
 
 const plugins = pluginPrompts();
 const pluginSections = plugins.flatMap((plugin) => plugin.sections);
-const platformSections = [
-  ...sectionsIn(path.join(packagesDir, 'topos-core', 'prompts')),
-  ...sectionsIn(path.join(packagesDir, 'topos-host', 'prompts')),
-];
+const userHome = mkdtempSync(path.join(os.tmpdir(), 'topos-copy-user-'));
+let platformSections: readonly Section[] = [];
+
+beforeAll(async () => {
+  await writeUserPromptSection(userHome, '示例称呼');
+  platformSections = [
+    ...sectionsIn(BUILTIN_PROMPTS_DIR),
+    ...HOST_PROMPT_DIRS.flatMap((entry) => sectionsIn(entry.dir)),
+    ...sectionsIn(userPromptsDir(userHome)),
+  ];
+});
+
+afterAll(() => {
+  rmSync(userHome, { recursive: true, force: true });
+});
 
 describe('插件提示词节的文风门禁', () => {
   it('扫得到东西：声明了节的插件确有 prompts/*.md，词表非空', () => {
@@ -127,7 +148,8 @@ describe('插件提示词节的文风门禁', () => {
     const chars = all.reduce((sum, { body }) => sum + charCountOf(body), 0);
     const bold = all.reduce((sum, { body }) => sum + boldCountOf(body), 0);
 
-    expect(platformSections.length).toBeGreaterThan(0);
+    expect(platformSections.some(({ body }) => body.includes('示例称呼'))).toBe(true);
+    expect(platformSections.some(({ file }) => file.endsWith('05-persona.md'))).toBe(true);
     expect(bold).toBeLessThanOrEqual((chars * BOLD_TOTAL_PER_KILO_CHARS) / 1000);
   });
 });

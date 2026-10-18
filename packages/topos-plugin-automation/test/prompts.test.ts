@@ -24,6 +24,7 @@
  * 后者会随一次正常的润色误红，而那样的用例只会拖着人不敢改提示词。
  */
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -213,18 +214,39 @@ function descriptionsOf(node: unknown): readonly string[] {
   ];
 }
 
-function createToolText(): string {
+function toolText(name: string): string {
   const tool = createAutomationTools({
     store: {} as AutomationStore,
     workspaceId: 'ws-1',
     now: () => NOW,
     defaultTimeZone: 'UTC',
-  }).find((one) => one.name === 'automation_create');
+  }).find((one) => one.name === name);
   if (tool === undefined) {
-    throw new Error('没有 automation_create');
+    throw new Error(`没有 ${name}`);
   }
   return [tool.description, ...descriptionsOf(tool.inputSchema)].join('\n');
 }
+
+function createToolText(): string {
+  return toolText('automation_create');
+}
+
+const { scanColloquial } = createRequire(import.meta.url)(
+  'eslint-plugin-topos/prompt-copy-patterns.cjs',
+) as { readonly scanColloquial: (text: string) => readonly { word: string }[] };
+
+/**
+ * 节里的用法搬进了工具说明，节那一侧的文风门禁就管不到它们了：这两件工具的模型可见文字
+ * 照同一张口语词表扫一遍（词表事实源见 `tools/eslint-plugin-topos/prompt-copy-patterns.cjs`）。
+ */
+describe('新建与修改两件工具的说明不含口语词', () => {
+  it.each(['automation_create', 'automation_update'])('%s', (name) => {
+    const text = toolText(name);
+
+    expect(text.length).toBeGreaterThan(0);
+    expect(scanColloquial(text).map((hit) => hit.word)).toEqual([]);
+  });
+});
 
 describe('节只留触发条件，用法以工具说明为唯一出处', () => {
   it('点到的工具名都在工具表里，建任务那一件必在', async () => {

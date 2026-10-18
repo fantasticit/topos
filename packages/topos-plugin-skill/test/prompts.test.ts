@@ -145,12 +145,16 @@ describe('技能提示只放名称索引与按需加载策略', () => {
   it('同形字符串只是语法、引文、日志、示例或待处理材料时不加载', async () => {
     const assembled = await assembleWith(['diagnosis', 'research']);
 
-    expect(assembled.text).toContain('语法说明');
-    expect(assembled.text).toContain('引文');
-    expect(assembled.text).toContain('日志');
-    expect(assembled.text).toContain('示例代码');
-    expect(assembled.text).toContain('按普通文本处理');
-    expect(assembled.text).toContain('不加载');
+    /*
+     * 判据落在**同一句**上：「不加载」在节里还出现在「未确定适用的技能前不加载正文」，
+     * 对整份正文 toContain 时，删掉这一句的结论照样绿。
+     */
+    const sentence = assembled.text.split('。').find((one) => one.includes('语法说明')) ?? '';
+
+    for (const material of ['语法说明', '引文', '日志', '示例代码']) {
+      expect(sentence).toContain(material);
+    }
+    expect(sentence).toMatch(/按普通文本处理[，、]\s*不加载/u);
   });
 
   it('只有无法从名称判断时才不给 name 查询完整清单', async () => {
