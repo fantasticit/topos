@@ -14,8 +14,7 @@
 - [x] 2.2 `activeDeferredGroups`：激活判据（最终工具表 + 所有者）、白名单运行不延迟、组名冲突
       （`test/composition/deferred-groups.test.ts`）
 - [x] 2.3 核心索引节 `45-deferred-capabilities.md` + 闭集标志 `deferredCapabilities` / 变量
-      `deferredCapabilityIndex`；延迟节剔出系统提示词、同上下文渲染；节 id 不存在即
-      `DEFERRED_SECTION_NOT_FOUND`（D7），`when` 为假照常运行
+      `deferredCapabilityIndex`；延迟节剔出系统提示词、同上下文渲染；节 id 不存在时的处置见 §5（D7 已修订为退回常驻）
 - [x] 2.4 `load_capability` 工具（入参 enum、`effect: read`、卡片只有标题、已加载 / 未知组名）
 - [x] 2.5 循环：广告子集、未展开拒绝（`invalid-input`，不计预算）、展开后全量 `run.tools`（`expandedBy`）+
       `cache.rebase()`（`test/composition/deferred-expansion.test.ts` 7 条，真缓存守卫）
@@ -41,9 +40,49 @@
 - [x] 4.1 去掉 `rebase()` → `deferred-expansion` 红 5 条
 - [x] 4.2 派发交全集而非已广告子集 → `deferred-expansion` 红 1 条（未展开即调用）
 - [x] 4.3 激活不看最终工具表（零工具组也激活）→ `deferred-groups` 红 2 条
-- [x] 4.4 D7 校验置空 → `deferred-groups` 红 1 条
+- [x] 4.4 D7 校验置空 → `deferred-groups` 红 1 条（fail-closed 初版；修订后的判据见 §5.9）
 - [x] 4.5 去掉会话级恢复 → `deferred-session` 红 1 条
 - [x] 4.6 两个组合根各删一行接线 → 桌面 Wire 红 1 条、命令行 Wire 红 1 条
+
+## 5. 审查后修订（2026-10-17）
+
+- [x] 5.1 **D7 修订：退回常驻 + 留痕，不让运行失败**。plugin-runtime `resolveDeferredToolGroups`（原
+      `deferredToolGroupsOfSnapshot`）返回 `{ groups, fallbacks }`：节 id 不在插件登记的提示词目录里、跨插件组名冲突
+      （各方都退）即退回；core `planDeferral` 防御组名冲突与同名加载工具，`demoteMissingSections` 防御「提示词目录被平台剔除」；
+      全部经 `session.notice`（`topos.deferred.fallback`）留痕。删除 `DEFERRED_GROUP_KEY_CONFLICT` /
+      `DEFERRED_SECTION_NOT_FOUND` 两个组合错误码。用例：runtime 4 条、core `deferred-groups` 5 条、桌面 Wire +1
+      （写错节 id 的中性插件：运行照常、工具常驻、日志一条留痕）
+- [x] 5.2 保留名：契约拒收工具 id `load_capability`（`RESERVED_TOOL_NAMES`，只拒这一份清单），core 遇同名退回常驻
+- [x] 5.3 D2 恢复顺序：恢复的组内工具按上一张 `run.tools` 的顺序排在表尾；`createRunState` 与首条 `run.tools`
+      都改为按广告顺序（原先按全集顺序，顺序信息在这两处丢了）。用例断言新运行首步表与上一次最后一步表逐项相同
+- [x] 5.4 补测试：`systemPrompt: false` 不延迟；`maxToolFailures: 1` 下未展开调用不计预算；叫停的一步不展开；
+      无白名单的派生运行（只带专家正文）照常延迟
+- [x] 5.5 装配矩阵：新增「首步工具表 × 留在系统提示词里的节」判据；索引行改用产线 `deferredCapabilityIndexOf`
+- [x] 5.6 「已加载」以循环广告集合为准；`substitute` 替换加载结果时不广告（理由见 design §5.3）
+- [x] 5.7 D2 推导：历史里有组内工具的 `tool_use` 即算已展开（即使加载结果已被压缩摘掉）
+- [x] 5.8 重放条目 `run-tools` 带出 `expandedBy`（类型、校验、字段表同步）
+- [x] 5.9 变异检验（逐字节还原，sha1 前后一致）：
+
+| 变异                                        | 结果                                                    |
+| ------------------------------------------- | ------------------------------------------------------- |
+| 契约不拒保留名                              | contract 红 1                                           |
+| runtime 组名冲突不退                        | runtime 红 1                                            |
+| runtime 不查节存在                          | runtime 红 1                                            |
+| core 组名冲突不退                           | `deferred-groups` 红 1                                  |
+| core 同名加载工具不退                       | `deferred-groups` 红 1                                  |
+| core 缺节不降级                             | `deferred-groups` 红 1                                  |
+| 退回不留痕                                  | `deferred-groups` 红 4                                  |
+| `systemPrompt: false` 仍延迟                | `deferred-groups` 红 1                                  |
+| 未展开拒绝计入预算（码改 `command-failed`） | `deferred-expansion` 红 2                               |
+| 叫停的一步仍展开                            | `deferred-expansion` 红 1                               |
+| 替换结果也广告                              | `deferred-expansion` 红 1                               |
+| 执行时就记已加载                            | `deferred-expansion` 红 1                               |
+| 恢复不按上一张表排序                        | `deferred-session` 红 1                                 |
+| 不认组内工具调用                            | `deferred-session` 红 1                                 |
+| 重放不带 `expandedBy`                       | `replay` 红 1                                           |
+| 有专家正文就不延迟                          | `deferred-groups` 红 1                                  |
+| 桌面根不递退回原因                          | 桌面 Wire 红 1                                          |
+| 数据变异：核心节提到一件延迟工具            | 装配矩阵红 4（两档发行目录 × 既有工具判据与新首步判据） |
 
 ## 已知口子
 
@@ -57,7 +96,8 @@
 2. **循环选项合成一个对象** `toolDeferral = { advertised, advertise, refusal }`，不是两个散字段；拒绝语经派发选项
    `unavailable` 交给 `pipeline.ts`，与未知工具同属「调用不合法」。
 3. **系统提示词由宿主自己写（`systemPrompt: false`）的运行不延迟**：没有索引行，模型无从知道能加载什么。诊断未涉及。
-4. **D7 的校验位置**：core 在装配系统提示词时对**全部**配置的组校验（不只激活的那几组）；另在验收包对随仓插件做静态校验。
+4. **D7 的校验位置**（初版，已被 §5.1 的修订取代：现在是退回常驻 + 留痕，校验主要在 plugin-runtime）：
+   初版 core 在装配系统提示词时对**全部**配置的组校验（不只激活的那几组）；另在验收包对随仓插件做静态校验。
    这条 fail-closed 在验收里抓到一处既有夹具缺陷：命令行外部委派用例开工作区时没给插件贡献表（产线上两者是同一份），
    插件提示词目录因此不在工作区里——从前是那一节静默缺席，现在装配报错。已修夹具。
 5. **索引节 order 取 45**（理由见 design §5.5）。
