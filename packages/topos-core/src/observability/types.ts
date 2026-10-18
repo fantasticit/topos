@@ -427,6 +427,8 @@ export type ReplayEntry =
   | (ReplayEntryBase & {
       readonly kind: 'run-tools';
       readonly tools: readonly RunToolDefinition[];
+      /** 延迟加载展开后的那条：触发它的工具调用标识（协议次版本 2）。首条没有。 */
+      readonly expandedBy?: string;
     })
   | (ReplayEntryBase & {
       readonly kind: 'user';
