@@ -78,7 +78,12 @@ function assertNarrowed(before: DerivedRunView, after: DerivedRunView): void {
  *
  * 调用点是**派生方**：造完自己那份派生配置之后、交给 `createAgent` 之前。
  */
-export function projectDerivedRunConfig(config: AgentConfig, derived: DerivedRun): AgentConfig {
+export function projectDerivedRunConfig(source: AgentConfig, derived: DerivedRun): AgentConfig {
+  // 组合根的延迟组退回原因只属于父运行那一次装配：派生运行不照抄留痕。
+  const config: AgentConfig =
+    source.deferredToolGroupRejections === undefined
+      ? source
+      : { ...source, deferredToolGroupRejections: undefined };
   const projectors = config.derivedRunProjectors ?? [];
   if (projectors.length === 0) {
     return config;

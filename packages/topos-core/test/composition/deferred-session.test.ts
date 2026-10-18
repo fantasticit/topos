@@ -20,6 +20,7 @@ import { makeAgentFixture, type AgentFixture } from '../integration/support/agen
 import {
   GROUP_A,
   GROUP_B,
+  SECTION_BODY,
   pluginSectionDir,
   pluginTools,
   type SectionScratch,
@@ -72,10 +73,32 @@ describe('纯函数：从投影历史推导已展开集合', () => {
       loadResult('c2', true),
     ];
     const history = deriveMessages('s1', recorded(events));
-    expect([...expandedGroupsOf(history.messages, KEYS)]).toEqual([GROUP_A.key]);
+    const restored = expandedGroupsOf(history.messages, KEYS);
+    expect([...restored.advertised]).toEqual([GROUP_A.key]);
+    expect([...restored.documented]).toEqual([GROUP_A.key]);
   });
 
-  it('加载结果被压缩摘掉、但历史里还有组内工具的调用：仍算已展开', () => {
+  it('未加载就直接调组内工具、被拒：不算展开（说明从未送达）', () => {
+    const events: SessionEvent[] = [
+      { type: 'user.message', text: '开始' },
+      {
+        type: 'assistant.message',
+        toolCalls: [{ callId: 'c1', name: 'example_tool_a', input: { mode: 'first' } }],
+      },
+      {
+        type: 'tool.result',
+        callId: 'c1',
+        name: 'example_tool_a',
+        output: '需先加载',
+        isError: true,
+        code: 'invalid-input',
+      },
+    ];
+    const history = deriveMessages('s1', recorded(events));
+    expect(expandedGroupsOf(history.messages, KEYS).advertised.size).toBe(0);
+  });
+
+  it('加载结果被压缩摘掉、但历史里还有组内工具的成功调用：在表上，说明却不算在历史里', () => {
     const events: SessionEvent[] = [
       { type: 'user.message', text: '开始' },
       loadCall('c1', [GROUP_A.key]),
@@ -92,7 +115,9 @@ describe('纯函数：从投影历史推导已展开集合', () => {
       { type: 'tool.result', callId: 'c2', name: 'example_tool_a', output: '完成' },
     ];
     const history = deriveMessages('s1', recorded(events));
-    expect([...expandedGroupsOf(history.messages, KEYS)]).toEqual([GROUP_A.key]);
+    const restored = expandedGroupsOf(history.messages, KEYS);
+    expect([...restored.advertised]).toEqual([GROUP_A.key]);
+    expect(restored.documented.size).toBe(0);
   });
 
   it('压缩摘掉那条结果之后回到未展开（原始日志里它仍在）', () => {
@@ -107,7 +132,7 @@ describe('纯函数：从投影历史推导已展开集合', () => {
       },
     ];
     const history = deriveMessages('s1', recorded(events));
-    expect(expandedGroupsOf(history.messages, KEYS).size).toBe(0);
+    expect(expandedGroupsOf(history.messages, KEYS).advertised.size).toBe(0);
   });
 });
 
@@ -138,10 +163,15 @@ function config(): AgentConfig {
   };
 }
 
-async function nextRun(one: AgentFixture, runId: string, text: string): Promise<void> {
+async function nextRun(
+  one: AgentFixture,
+  runId: string,
+  text: string,
+  extra: Partial<AgentConfig> = {},
+): Promise<void> {
   const run = beginRun(one.session, { runId });
   extraRuns.push(run);
-  await createAgent(run, config()).start({ input: userInput(text) });
+  await createAgent(run, { ...config(), ...extra }).start({ input: userInput(text) });
 }
 
 function requested(one: AgentFixture, index: number): readonly string[] {
@@ -207,5 +237,64 @@ describe('端到端：同一会话的下一次运行', () => {
     await nextRun(fixture, 'r3', '再继续');
     expect(requested(fixture, 3)).not.toContain('example_tool_a');
     expect(requested(fixture, 3)).toContain(LOAD_CAPABILITY_TOOL_NAME);
+  });
+});
+
+describe('端到端：只靠组内工具调用恢复的组，再加载仍送达正文', () => {
+  it('加载结果被压缩摘掉、组内工具的成功调用还在：下一次运行它在表上，再加载拿到的是正文', async () => {
+    sections = await pluginSectionDir();
+    fixture = await makeAgentFixture({
+      attempts: [
+        toolStep([
+          { callId: 'c1', name: LOAD_CAPABILITY_TOOL_NAME, input: { names: [GROUP_A.key] } },
+        ]),
+        toolStep([{ callId: 'c2', name: 'example_tool_a', input: { mode: 'first' } }]),
+        textStep('好'),
+        toolStep([
+          { callId: 'c3', name: LOAD_CAPABILITY_TOOL_NAME, input: { names: [GROUP_A.key] } },
+        ]),
+        textStep('第二次'),
+      ],
+      promptDirs: sections.dirs,
+    });
+    await createAgent(fixture.run, config()).start({ input: userInput('开始') });
+    const records = await fixture.session.log.records();
+    const loaded = records.find(
+      ({ value }) => value.type === 'tool.result' && value.callId === 'c1',
+    );
+    await fixture.session.log.append([
+      {
+        type: 'extension',
+        extType: DIGEST,
+        payload: { text: '此前的摘要', replacesThroughSeq: loaded?.seq ?? 0 },
+      },
+    ]);
+    await nextRun(fixture, 'r2', '继续');
+
+    expect(requested(fixture, 3)).toContain('example_tool_a');
+    const again = (await fixture.records()).find(
+      (event) => event.type === 'tool.result' && event.callId === 'c3',
+    );
+    expect(again?.type === 'tool.result' ? again.output : '').toContain(SECTION_BODY);
+  });
+});
+
+describe('退回留痕：同一会话里同组同原因只记一次', () => {
+  it('连跑两次运行，退回原因只落在第一次的 run.tools 上', async () => {
+    sections = await pluginSectionDir();
+    fixture = await makeAgentFixture({
+      attempts: [textStep('好'), textStep('第二次')],
+      promptDirs: sections.dirs,
+    });
+    const rejected = { deferredToolGroupRejections: [{ group: GROUP_A, reason: '示例原因' }] };
+    await createAgent(fixture.run, { ...config(), ...rejected }).start({
+      input: userInput('开始'),
+    });
+    await nextRun(fixture, 'r2', '继续', rejected);
+
+    const recorded = (await fixture.records()).flatMap((event) =>
+      event.type === 'run.tools' ? [(event.deferredFallbacks ?? []).length] : [],
+    );
+    expect(recorded).toEqual([1, 0]);
   });
 });

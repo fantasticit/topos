@@ -6,10 +6,8 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import {
-  DEFERRED_FALLBACK_NOTICE_CODE,
-  LOAD_CAPABILITY_TOOL_NAME,
-} from '@/composition/deferred-tools';
+import { LOAD_CAPABILITY_TOOL_NAME } from '@/composition/deferred-tools';
+import { projectDerivedRunConfig } from '@/composition/derived-run';
 import { parseAgentDefinition } from '@/expert/agent-file';
 import type { SessionEvent } from '@/session/types';
 
@@ -19,7 +17,6 @@ import { makeAgentFixture, type AgentFixture } from '../integration/support/agen
 import {
   GROUP_A,
   GROUP_B,
-  PLUGIN_A,
   SECTION_BODY,
   ownedTool,
   pluginSectionDir,
@@ -135,12 +132,26 @@ describe('不激活即与今天逐字相同', () => {
   });
 });
 
+/** 退回常驻的留痕：随 `run.tools` 落盘（记账事件，不进对话流），一组一条「组名：原因」。 */
 function fallbackNotices(events: readonly SessionEvent[]): readonly string[] {
-  return events.flatMap((event) =>
-    event.type === 'session.notice' && event.code === DEFERRED_FALLBACK_NOTICE_CODE
-      ? [event.message]
-      : [],
+  return runToolsEvents(events).flatMap((event) =>
+    (event.deferredFallbacks ?? []).map((one) => `${one.key}：${one.reason}`),
   );
+}
+
+/** 留痕不走 `session.notice`：那一类会被画进对话流。只数提到退回组的那几条。 */
+function noticeCount(events: readonly SessionEvent[]): number {
+  return events.filter(
+    (event) => event.type === 'session.notice' && event.message.includes(GROUP_A.key),
+  ).length;
+}
+
+function loadEnumOf(events: readonly SessionEvent[]): unknown {
+  const load = runToolsEvents(events)[0]?.tools.find(
+    (tool) => tool.name === LOAD_CAPABILITY_TOOL_NAME,
+  );
+  const names = load?.inputSchema.properties.names as { items?: { enum?: unknown } } | undefined;
+  return names?.items?.enum;
 }
 
 describe('声明写错只影响写错的那一组：退回常驻并留痕', () => {
@@ -183,6 +194,9 @@ describe('声明写错只影响写错的那一组：退回常驻并留痕', () =
     expect(systemPromptText(events)).not.toContain(GROUP_A.summary);
     expect(systemPromptText(events)).toContain(GROUP_B.summary);
     expect(fallbackNotices(events)).toEqual([expect.stringContaining(GROUP_A.key)]);
+    expect(noticeCount(events)).toBe(0);
+    // 加载工具的入参枚举只剩仍激活的组：退回常驻的那一组不能再被「加载」。
+    expect(loadEnumOf(events)).toEqual([GROUP_B.key]);
   });
 
   it('工具表里已有插件的同名加载工具：一组都不延迟，留痕', async () => {
@@ -198,16 +212,21 @@ describe('声明写错只影响写错的那一组：退回常驻并留痕', () =
     expect(fallbackNotices(events)).toHaveLength(1);
   });
 
-  it('组合根汇总时就退回的组，原因同样写进日志', async () => {
+  it('组合根退回的组：工具在本次最终表上才留痕，不在场的不记', async () => {
     const one = await setup();
+    const tools = pluginTools();
     await one
       .agent({
         bashTool: false,
-        deferredToolGroupFallbacks: [{ key: 'example-z', owner: PLUGIN_A, reason: '示例原因' }],
+        extraTools: [tools.a],
+        deferredToolGroupRejections: [
+          { group: GROUP_A, reason: '示例原因甲' },
+          { group: GROUP_B, reason: '示例原因乙' },
+        ],
       })
       .start({ input: userInput('开始') });
 
-    expect(fallbackNotices(await one.records())).toEqual([expect.stringContaining('示例原因')]);
+    expect(fallbackNotices(await one.records())).toEqual([`${GROUP_A.key}：示例原因甲`]);
   });
 
   it('节存在但 when 为假是正常状态：运行照常，正文哪里都不出现，不留痕', async () => {
@@ -237,34 +256,72 @@ describe('哪些运行不延迟', () => {
       .agent({
         bashTool: false,
         systemPrompt: false,
-        extraTools: [tools.a, tools.b],
+        extraTools: [tools.a, tools.b, tools.c],
         deferredToolGroups: [GROUP_A],
+        deferredToolGroupRejections: [{ group: GROUP_B, reason: '示例原因' }],
       })
       .start({ input: userInput('开始') });
 
-    const names = toolNamesOf(runToolsEvents(await one.records())[0] ?? { tools: [] });
+    const events = await one.records();
+    const names = toolNamesOf(runToolsEvents(events)[0] ?? { tools: [] });
     expect(names).toEqual(expect.arrayContaining(['example_tool_a', 'example_tool_b']));
     expect(names).not.toContain(LOAD_CAPABILITY_TOOL_NAME);
+    // 本来就不延迟的运行不记退回原因。
+    expect(fallbackNotices(events)).toEqual([]);
   });
 
-  it('无白名单的派生运行（只带专家正文、不带工具白名单）照常延迟', async () => {
+  it('派生运行走真实派生注册点：无白名单照常延迟，且不照抄父运行的退回留痕', async () => {
     const one = await setup();
     const tools = pluginTools();
     const definition = parseAgentDefinition(
       '/experts/example/agents/example.md',
       '---\nname: example\ndescription: 示例专家\n---\n\n示例专家的正文。\n',
     );
-    await one
-      .agent({
+    const derived = projectDerivedRunConfig(
+      {
+        modelName: 'topos-test-model',
+        deploymentMode: 'workspace-write',
+        requiredEnforcement: 'full',
         bashTool: false,
-        extraTools: [tools.a, tools.b],
+        extraTools: [tools.a, tools.b, tools.c],
         deferredToolGroups: [GROUP_A],
+        deferredToolGroupRejections: [{ group: GROUP_B, reason: '示例原因' }],
         expert: { definition },
-      })
-      .start({ input: userInput('开始') });
+      },
+      { mark: 'example' },
+    );
+    await one.agent(derived).start({ input: userInput('开始') });
 
-    const names = toolNamesOf(runToolsEvents(await one.records())[0] ?? { tools: [] });
+    const events = await one.records();
+    const names = toolNamesOf(runToolsEvents(events)[0] ?? { tools: [] });
     expect(names).toContain(LOAD_CAPABILITY_TOOL_NAME);
     expect(names).not.toContain('example_tool_a');
+    expect(fallbackNotices(events)).toEqual([]);
+  });
+
+  it('带白名单的派生运行不延迟、不留痕', async () => {
+    const one = await setup();
+    const tools = pluginTools();
+    const derived = projectDerivedRunConfig(
+      {
+        modelName: 'topos-test-model',
+        deploymentMode: 'workspace-write',
+        requiredEnforcement: 'full',
+        bashTool: false,
+        extraTools: [tools.a, tools.c],
+        deferredToolGroups: [GROUP_A],
+        deferredToolGroupRejections: [{ group: GROUP_B, reason: '示例原因' }],
+        expert: { toolNames: ['example_tool_a', 'example_tool_c'] },
+      },
+      { mark: 'example' },
+    );
+    await one.agent(derived).start({ input: userInput('开始') });
+
+    const events = await one.records();
+    expect(toolNamesOf(runToolsEvents(events)[0] ?? { tools: [] })).toEqual([
+      'example_tool_a',
+      'example_tool_c',
+    ]);
+    expect(fallbackNotices(events)).toEqual([]);
   });
 });

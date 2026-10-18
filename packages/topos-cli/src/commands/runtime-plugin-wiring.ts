@@ -180,9 +180,9 @@ export function pluginWiringOf(
   return {
     runtimeStoragePurposes: declared.storagePurposes,
     // 延迟加载组与内部词同一份启用集合、同一份快照。
-    // 声明写错的组已退回常驻，原因由 core 写进会话日志。
+    // 撞名的组已退回常驻；留不留痕由 core 按本次最终工具表决定。
     deferredToolGroups: deferred.groups,
-    deferredToolGroupFallbacks: deferred.fallbacks,
+    deferredToolGroupRejections: deferred.rejections,
     optionalExpertToolNames: pluginRun.optionalExpertToolNames,
     toolExtensions: [...catalog.toolExtensions],
     // Agent 扩展只来自本次 catalog 快照；缺席或禁用 owner 不得由平台静态复活。

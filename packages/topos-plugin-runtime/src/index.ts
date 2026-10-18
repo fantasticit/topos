@@ -258,6 +258,5 @@ export {
 } from './declared-internals.js';
 export {
   resolveDeferredToolGroups,
-  type DeferredToolGroupsSource,
   type ResolvedDeferredToolGroups,
 } from './deferred-tool-groups.js';

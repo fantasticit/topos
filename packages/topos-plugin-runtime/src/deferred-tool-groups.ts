@@ -1,32 +1,12 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
-
-import {
-  parsePromptSection,
-  type DeferredGroupFallback,
-  type DeferredToolGroup,
-} from '@topos/core';
+import type { DeferredGroupRejection, DeferredToolGroup } from '@topos/core';
 import type { ToposPluginManifest } from '@topos/plugin-contract';
-import type { PluginIdentity } from '@topos/plugin-node-api';
 
-/** 汇总所需的最小形状；`PluginContributionGenerationSnapshot` 满足它。 */
-export interface DeferredToolGroupsSource {
-  readonly plugins: readonly PluginIdentity[];
-  readonly registry:
-    | {
-        manifestOf(plugin: PluginIdentity): ToposPluginManifest | undefined;
-        list(kind?: string): readonly {
-          readonly plugin: { readonly id: string };
-          readonly value: unknown;
-        }[];
-      }
-    | undefined;
-}
+import type { DeclaredInternalsSource } from './declared-internals.js';
 
-/** 汇总结果：有效的组交给 core 延迟；退回常驻的组带着原因，由 core 写进会话日志留痕。 */
+/** 汇总结果：有效的组交给 core 延迟；撞名的组退回常驻，由 core 按最终工具表决定留不留痕。 */
 export interface ResolvedDeferredToolGroups {
   readonly groups: readonly DeferredToolGroup[];
-  readonly fallbacks: readonly DeferredGroupFallback[];
+  readonly rejections: readonly DeferredGroupRejection[];
 }
 
 function byPluginId(left: ToposPluginManifest, right: ToposPluginManifest): number {
@@ -50,62 +30,19 @@ function groupsOf(manifest: ToposPluginManifest): readonly DeferredToolGroup[] {
   );
 }
 
-function dirOf(value: unknown): string | undefined {
-  if (typeof value !== 'object' || value === null) {
-    return undefined;
-  }
-  const dir = (value as Readonly<Record<string, unknown>>).dir;
-  return typeof dir === 'string' ? dir : undefined;
-}
-
-/** 一个插件登记的提示词目录里全部节 id；目录读不了或某个文件解析不了，就当它不在。 */
-function sectionIdsOf(source: DeferredToolGroupsSource, pluginId: string): ReadonlySet<string> {
-  const ids = new Set<string>();
-  const dirs = (source.registry?.list('prompt') ?? [])
-    .filter((record) => record.plugin.id === pluginId)
-    .flatMap((record) => dirOf(record.value) ?? []);
-  for (const dir of new Set(dirs)) {
-    let names: string[] = [];
-    try {
-      names = readdirSync(dir).filter((name) => name.endsWith('.md'));
-    } catch {
-      continue;
-    }
-    for (const name of names) {
-      try {
-        const file = path.join(dir, name);
-        ids.add(parsePromptSection(file, readFileSync(file, 'utf8')).id);
-      } catch {
-        // 解析不了的节由装配那一侧照常报；这里只回答「这个 id 在不在」。
-      }
-    }
-  }
-  return ids;
-}
-
-function missingSection(
-  source: DeferredToolGroupsSource,
-  group: DeferredToolGroup,
-): string | undefined {
-  if (group.sectionIds.length === 0) {
-    return undefined;
-  }
-  const ids = sectionIdsOf(source, group.owner);
-  return group.sectionIds.find((id) => !ids.has(id));
-}
-
 /**
  * 已启用插件在 manifest 里声明的延迟加载组，汇总成 core 的纯数据 `DeferredToolGroup`。
  *
  * 「已启用」用调用方已有的那一份集合，不另算；顺序按插件 id 码点序、再按声明序。
  *
- * **声明写错不能无声，但只影响写错的那个插件**：组引用的节 id 不在插件自己登记的提示词目录里、
- * 或组名与别的插件撞车（撞车的各方都退），这一组退回常驻加载——工具照常从第一步起在表上，
- * 节照常进系统提示词——并带着原因交给 core 写进会话日志。挑一方赢等于让「展开的是谁」取决于
- * 目录枚举顺序；整次运行失败等于让一个插件的笔误拖垮所有插件。
+ * **只做跨插件的那一项检查：组名撞车**。撞车的各方都退回常驻——挑一方赢等于让「展开的是谁」
+ * 取决于目录枚举顺序；整次运行失败等于让一个插件的笔误拖垮所有插件。退回的组连同原因交给
+ * core：要不要留痕取决于这一组的工具在不在本次运行的最终工具表上，而那张表只有 core 知道。
+ * 节 id 存不存在由 core 在装配系统提示词时按实际装进来的节判定（`demoteMissingSections`），
+ * 这里不另读一遍盘——两处各判一次，判据迟早分叉。
  */
 export function resolveDeferredToolGroups(
-  source: DeferredToolGroupsSource,
+  source: DeclaredInternalsSource,
   enabledPluginIds: ReadonlySet<string>,
 ): ResolvedDeferredToolGroups {
   const manifests = source.plugins
@@ -118,28 +55,19 @@ export function resolveDeferredToolGroups(
     owners.set(group.key, (owners.get(group.key) ?? new Set()).add(group.owner));
   }
   const groups: DeferredToolGroup[] = [];
-  const fallbacks: DeferredGroupFallback[] = [];
+  const rejections: DeferredGroupRejection[] = [];
   for (const group of all) {
     const claimants = owners.get(group.key) ?? new Set();
-    const missing = missingSection(source, group);
     if (claimants.size > 1) {
-      fallbacks.push({
-        key: group.key,
-        owner: group.owner,
-        reason: `组名 ${group.key} 同时由 ${[...claimants].join('、')} 声明`,
-      });
-    } else if (missing !== undefined) {
-      fallbacks.push({
-        key: group.key,
-        owner: group.owner,
-        reason: `引用的节 ${missing} 不在该插件登记的提示词目录里`,
-      });
+      rejections.push(
+        Object.freeze({
+          group,
+          reason: `组名 ${group.key} 同时由 ${[...claimants].join('、')} 声明`,
+        }),
+      );
     } else {
       groups.push(group);
     }
   }
-  return Object.freeze({
-    groups: Object.freeze(groups),
-    fallbacks: Object.freeze(fallbacks.map((one) => Object.freeze(one))),
-  });
+  return Object.freeze({ groups: Object.freeze(groups), rejections: Object.freeze(rejections) });
 }

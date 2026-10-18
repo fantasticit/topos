@@ -11,7 +11,12 @@
  */
 import type { RunStatus } from '../protocol/events.js';
 import type { ExtensionDisplay } from '../protocol/presentation.js';
-import type { RunToolDefinition, SessionEvent, SessionEventType } from '../session/types.js';
+import type {
+  RunToolDefinition,
+  RunToolsEvent,
+  SessionEvent,
+  SessionEventType,
+} from '../session/types.js';
 import type { StoredRecord } from '../store/types.js';
 import type { ToolErrorCode } from '../tools/types.js';
 
@@ -429,6 +434,8 @@ export type ReplayEntry =
       readonly tools: readonly RunToolDefinition[];
       /** 延迟加载展开后的那条：触发它的工具调用标识（协议次版本 2）。首条没有。 */
       readonly expandedBy?: string;
+      /** 退回常驻的延迟组与原因（诊断用）。 */
+      readonly deferredFallbacks?: RunToolsEvent['deferredFallbacks'];
     })
   | (ReplayEntryBase & {
       readonly kind: 'user';

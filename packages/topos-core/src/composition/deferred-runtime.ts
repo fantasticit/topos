@@ -25,6 +25,11 @@ import {
   type DeferredGroupFallback,
 } from './deferred-tools.js';
 
+export interface RestoredExpansions {
+  readonly advertised: ReadonlySet<string>;
+  readonly documented: ReadonlySet<string>;
+}
+
 export interface DeferralRuntime {
   /** 当前仍激活的组（防御检查会把节缺席的组降回常驻）。 */
   readonly active: readonly ActiveDeferredGroup[];
@@ -34,10 +39,14 @@ export interface DeferralRuntime {
   /** 系统提示词装配时按同一份上下文渲染好的节正文，按组名。 */
   deliver(bodies: ReadonlyMap<string, string>): void;
   /**
-   * 运行开始时从历史推导出的已展开组（会话级，D2）。`previousOrder` 是上一张工具表的顺序：
-   * 恢复出来的组内工具按它排在表尾，新运行首步的表因此与上一次运行最后一步的表一致。
+   * 运行开始时从历史推导出的展开状态（会话级，D2）。两件事分开给：`advertised` 是从第一步起就
+   * 摆上表的组，`documented` 是使用说明已在历史里的组（前者包含后者）。只靠「历史里有组内工具
+   * 调用」恢复的组在表上、说明却不在历史里，再加载一次仍要送达正文。
+   *
+   * `previousOrder` 是上一张工具表的顺序：恢复出来的组内工具按它排在表尾，新运行首步的表因此与
+   * 上一次运行最后一步的表一致。
    */
-  restore(expanded: Iterable<string>, previousOrder?: readonly string[]): void;
+  restore(restored: RestoredExpansions, previousOrder?: readonly string[]): void;
   /** 当前应当广告给模型的工具名。 */
   advertised(all: readonly Tool[]): readonly string[];
   loopDeferral(all: readonly Tool[]): LoopToolDeferral;
@@ -65,8 +74,10 @@ function outputOf(active: ActiveDeferredGroup, body: string | undefined, already
 interface State {
   byKey: Map<string, ActiveDeferredGroup>;
   bodies: ReadonlyMap<string, string>;
-  /** 循环确认过的展开（含从历史恢复的）。 */
+  /** 在表上的组：循环确认过的展开，含从历史恢复的。 */
   readonly expanded: Set<string>;
+  /** 使用说明已在模型历史里的组（「已加载」只对它们说）。 */
+  readonly documented: Set<string>;
   /** 正文在本次运行里确实写进过工具结果的组。 */
   readonly delivered: Set<string>;
   previousOrder: readonly string[];
@@ -101,7 +112,7 @@ function execute(state: State, input: unknown): ToolResult {
   }
   const sections = [...new Set(names as readonly string[])].map((key) => {
     const group = state.byKey.get(key) as ActiveDeferredGroup;
-    const already = state.expanded.has(key);
+    const already = state.documented.has(key);
     if (!already) {
       state.delivered.add(key);
     }
@@ -186,6 +197,7 @@ export function createDeferralRuntime(
     byKey: new Map(active.map((entry) => [entry.group.key, entry])),
     bodies: new Map(),
     expanded: new Set(),
+    documented: new Set(),
     delivered: new Set(),
     previousOrder: [],
   };
@@ -199,10 +211,13 @@ export function createDeferralRuntime(
     deliver(next: ReadonlyMap<string, string>) {
       state.bodies = next;
     },
-    restore(keys: Iterable<string>, previousOrder: readonly string[] = []) {
-      for (const key of keys) {
-        if (state.byKey.has(key)) {
+    restore(restored: RestoredExpansions, previousOrder: readonly string[] = []) {
+      for (const key of state.byKey.keys()) {
+        if (restored.advertised.has(key) || restored.documented.has(key)) {
           state.expanded.add(key);
+        }
+        if (restored.documented.has(key)) {
+          state.documented.add(key);
         }
       }
       state.previousOrder = previousOrder;
@@ -221,6 +236,7 @@ export function createDeferralRuntime(
               return [];
             }
             state.expanded.add(entry.group.key);
+            state.documented.add(entry.group.key);
             return entry.toolNames;
           });
         },

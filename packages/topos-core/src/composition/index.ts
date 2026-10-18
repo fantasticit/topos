@@ -180,9 +180,10 @@ export { createAgent } from './agent.js';
 export type {
   ActiveDeferredGroup,
   DeferredGroupFallback,
+  DeferredGroupRejection,
   DeferredToolGroup,
 } from './deferred-tools.js';
-export { DEFERRED_FALLBACK_NOTICE_CODE, LOAD_CAPABILITY_TOOL_NAME } from './deferred-tools.js';
+export { LOAD_CAPABILITY_TOOL_NAME } from './deferred-tools.js';
 export { deferredCapabilityIndexOf } from './deferred-prompt.js';
 
 /**

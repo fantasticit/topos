@@ -216,6 +216,15 @@ export interface RunToolsEvent extends SessionEventBase {
   readonly tools: readonly RunToolDefinition[];
   /** 触发这次展开的工具调用 `callId`。首条没有。 */
   readonly expandedBy?: string;
+  /**
+   * 本次运行退回常驻加载的延迟组与原因（只在首条上，同一会话同组同原因只记一次）。
+   * 诊断用，不投影、不上屏。
+   */
+  readonly deferredFallbacks?: readonly {
+    readonly key: string;
+    readonly owner: string;
+    readonly reason: string;
+  }[];
 }
 
 /**

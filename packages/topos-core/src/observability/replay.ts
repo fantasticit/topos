@@ -367,6 +367,9 @@ function tailEntryOf(
         kind: 'run-tools',
         tools: event.tools,
         ...(event.expandedBy === undefined ? {} : { expandedBy: event.expandedBy }),
+        ...(event.deferredFallbacks === undefined
+          ? {}
+          : { deferredFallbacks: event.deferredFallbacks }),
       };
     case 'approval.requested':
       return {

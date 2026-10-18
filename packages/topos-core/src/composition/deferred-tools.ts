@@ -17,7 +17,8 @@
  *
  * 组合根交来的组按理已经校验过（`@topos/plugin-runtime` 的 `resolveDeferredToolGroups`）。
  * 这里仍留防御检查，但**只降级不抛错**：出问题的组退回常驻加载（工具照常从第一步起在表上、
- * 节照常进系统提示词），原因记成一条 `session.notice`（`DEFERRED_FALLBACK_NOTICE_CODE`）。
+ * 节照常进系统提示词），原因随首条 `run.tools` 的 `deferredFallbacks` 落盘（记账事件，不进对话流，
+ * 同一会话里同组同原因只记一次，见 `deferred-session.ts`）。
  */
 import type { Tool } from '../tools/types.js';
 
@@ -35,18 +36,24 @@ export interface DeferredToolGroup {
   readonly sectionIds: readonly string[];
 }
 
-/** 一组退回常驻加载的原因。由组合根（汇总时）或 core（防御检查时）产出，写进会话日志。 */
+/** 一组退回常驻加载的原因（写进 `run.tools.deferredFallbacks` 的形状）。 */
 export interface DeferredGroupFallback {
   readonly key: string;
   readonly owner: string;
   readonly reason: string;
 }
 
+/**
+ * 组合根汇总时就退回的组（今天只有跨插件撞名）。带着整组交过来：要不要留痕看这一组的工具
+ * 在不在本次运行的最终工具表上，而那张表只有 core 知道。
+ */
+export interface DeferredGroupRejection {
+  readonly group: DeferredToolGroup;
+  readonly reason: string;
+}
+
 /** 平台的加载工具名。领域中性：它加载的是「能力」，不认识任何一组。 */
 export const LOAD_CAPABILITY_TOOL_NAME = 'load_capability';
-
-/** 退回常驻的留痕码（`session.notice`）。 */
-export const DEFERRED_FALLBACK_NOTICE_CODE = 'topos.deferred.fallback';
 
 /** 本次运行里真正激活的一组：所有者在最终工具表里确有的那几件工具。 */
 export interface ActiveDeferredGroup {
@@ -86,38 +93,54 @@ function fallbackOf(group: DeferredToolGroup, reason: string): DeferredGroupFall
  * 退回常驻（留痕）的两种：组名撞车（撞车的各方都退）；表上已有一件同名的加载工具
  * （平台工具装不上，一组都延迟不了）。
  */
+function presentIn(tools: readonly Tool[], group: DeferredToolGroup): readonly string[] {
+  return tools
+    .filter((tool) => tool.owner === group.owner && group.toolNames.includes(tool.name))
+    .map((tool) => tool.name);
+}
+
 export function planDeferral(
   tools: readonly Tool[],
   groups: readonly DeferredToolGroup[],
+  rejections: readonly DeferredGroupRejection[],
   options: DeferralOptions,
 ): DeferralPlan {
+  // 不延迟的运行（白名单、宿主自写系统提示词）一条都不记：它们本来就没打算延迟任何东西。
   if (options.whitelisted || !options.systemPrompt) {
     return { active: [], fallbacks: [] };
   }
+  // 组合根退回的组只在它的工具确实在本次最终表上时留痕：不在场的组退不退都与这次运行无关。
+  const rejected = rejections
+    .filter(({ group }) => presentIn(tools, group).length > 0)
+    .map(({ group, reason }) => fallbackOf(group, reason));
   const present = groups.flatMap((group) => {
-    const toolNames = tools
-      .filter((tool) => tool.owner === group.owner && group.toolNames.includes(tool.name))
-      .map((tool) => tool.name);
+    const toolNames = presentIn(tools, group);
     return toolNames.length === 0 ? [] : [{ group, toolNames }];
   });
   if (tools.some((tool) => tool.name === LOAD_CAPABILITY_TOOL_NAME)) {
     return {
       active: [],
-      fallbacks: present.map(({ group }) =>
-        fallbackOf(group, `工具表里已有同名工具 ${LOAD_CAPABILITY_TOOL_NAME}，加载工具装不上`),
-      ),
+      fallbacks: [
+        ...rejected,
+        ...present.map(({ group }) =>
+          fallbackOf(group, `工具表里已有同名工具 ${LOAD_CAPABILITY_TOOL_NAME}，加载工具装不上`),
+        ),
+      ],
     };
   }
   const conflicts = conflictsOf(groups);
   return {
     active: present.filter(({ group }) => !conflicts.has(group.key)),
-    fallbacks: present
-      .filter(({ group }) => conflicts.has(group.key))
-      .map(({ group }) =>
-        fallbackOf(
-          group,
-          `组名 ${group.key} 同时由 ${(conflicts.get(group.key) ?? []).join('、')} 声明`,
+    fallbacks: [
+      ...rejected,
+      ...present
+        .filter(({ group }) => conflicts.has(group.key))
+        .map(({ group }) =>
+          fallbackOf(
+            group,
+            `组名 ${group.key} 同时由 ${(conflicts.get(group.key) ?? []).join('、')} 声明`,
+          ),
         ),
-      ),
+    ],
   };
 }

@@ -12,7 +12,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { DEFERRED_FALLBACK_NOTICE_CODE, openSessionLog, pluginPromptFlag } from '@topos/core';
+import { openSessionLog, pluginPromptFlag } from '@topos/core';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
@@ -149,7 +149,7 @@ describe('桌面组合根：延迟加载组接上了', () => {
 });
 
 describe('桌面组合根：声明写错的组退回常驻并留痕', () => {
-  it('组引用了不存在的节：运行照常，组内工具从第一步就在表上，会话日志里有一条留痕', async () => {
+  it('组引用了不存在的节：运行照常，组内工具从第一步就在表上，首条 run.tools 记下一条退回原因', async () => {
     const requests: TransportRequest[] = [];
     const plugin = await fixturePlugin(['no-such-section']);
     let notices: readonly string[] = [];
@@ -165,8 +165,8 @@ describe('桌面组合根：声明写错的组退回常驻并留痕', () => {
         notices = (
           await openSessionLog({ store: workspace.events, sessionId: 's-fallback' }).records()
         ).flatMap(({ value }) =>
-          value.type === 'session.notice' && value.code === DEFERRED_FALLBACK_NOTICE_CODE
-            ? [value.message]
+          value.type === 'run.tools'
+            ? (value.deferredFallbacks ?? []).map((one) => `${one.key}：${one.reason}`)
             : [],
         );
       },

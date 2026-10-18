@@ -450,9 +450,9 @@ async function pluginWiringOf(
   return {
     runtimeStoragePurposes: declared.storagePurposes,
     // 已启用插件在 manifest 里声明的延迟加载组；与提示词目录、内部词用同一份启用集合。
-    // 声明写错的组已退回常驻，原因由 core 写进会话日志。
+    // 撞名的组已退回常驻；留不留痕由 core 按本次最终工具表决定。
     deferredToolGroups: deferred.groups,
-    deferredToolGroupFallbacks: deferred.fallbacks,
+    deferredToolGroupRejections: deferred.rejections,
     /*
      * **被召唤那一位的正文**（`topos-expert-market` 第 8 步）。它由 core 的
      * `overridesOf` → `personaOverrideOf` → `applySectionOverrides` 把 `persona`

@@ -60,10 +60,11 @@ import type { Tool } from '../tools/index.js';
 
 import { deferredCapabilityIndexOf, splitDeferredSections } from './deferred-prompt.js';
 import { createDeferralRuntime, type DeferralRuntime } from './deferred-runtime.js';
-import { noteDeferralFallbacks, restoreExpansions } from './deferred-session.js';
+import { restoreExpansions } from './deferred-session.js';
 import {
   planDeferral,
   type DeferredGroupFallback,
+  type DeferredGroupRejection,
   type DeferredToolGroup,
 } from './deferred-tools.js';
 import { assembleAgentPrompt, renderAgentSections } from './prompt-sections.js';
@@ -211,8 +212,11 @@ export interface AgentConfig extends ToolSuiteConfig {
    * 不给或本次一组都没激活 → 行为与今天逐字相同。
    */
   readonly deferredToolGroups?: readonly DeferredToolGroup[] | undefined;
-  /** 组合根汇总时就退回常驻的组与原因；运行开始时写进会话日志留痕。 */
-  readonly deferredToolGroupFallbacks?: readonly DeferredGroupFallback[] | undefined;
+  /**
+   * 组合根汇总时就退回常驻的组与原因。core 只在这一组的工具确实在本次最终工具表上、且本次运行
+   * 本来就会延迟时留痕；派生运行经 `projectDerivedRunConfig` 时被摘掉，不照抄父运行的留痕。
+   */
+  readonly deferredToolGroupRejections?: readonly DeferredGroupRejection[] | undefined;
 }
 
 export type ToolFinalizer = (tools: readonly Tool[]) => readonly Tool[];
@@ -386,6 +390,7 @@ async function recordRunTools(
   run: RunContext,
   suite: ToolSuite,
   deferral: DeferralRuntime | undefined,
+  fallbacks: readonly DeferredGroupFallback[],
 ): Promise<void> {
   const advertised = deferral?.advertised(suite.tools) ?? suite.tools.map((tool) => tool.name);
   await run.session.log.append([
@@ -397,6 +402,8 @@ async function recordRunTools(
         const tool = suite.tools.find((one) => one.name === name);
         return tool === undefined ? [] : [runToolDefinitionOf(tool)];
       }),
+      // 退回常驻的组：记账事件，不进对话流；同一会话同组同原因只记一次（`restoreExpansions`）。
+      ...(fallbacks.length === 0 ? {} : { deferredFallbacks: fallbacks }),
     },
   ]);
 }
@@ -495,10 +502,15 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
    * **延迟加载在白名单之后判定**：激活判据看的是这张最终表；加载工具追加在白名单裁剪之后，
    * 因此不会被裁掉。它必须在下面三份按名快照（展示回执、审批、类别）之前并进全集。
    */
-  const plan = planDeferral(scoped.tools, config.deferredToolGroups ?? [], {
-    whitelisted: config.expert?.toolNames !== undefined,
-    systemPrompt: config.systemPrompt !== false,
-  });
+  const plan = planDeferral(
+    scoped.tools,
+    config.deferredToolGroups ?? [],
+    config.deferredToolGroupRejections ?? [],
+    {
+      whitelisted: config.expert?.toolNames !== undefined,
+      systemPrompt: config.systemPrompt !== false,
+    },
+  );
   const deferral = createDeferralRuntime(plan.active);
   const loopSuite: ToolSuite = withLoadTool(scoped, deferral);
   const events = presentedEventSink(config.events, loopSuite.tools);
@@ -519,16 +531,12 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
       assertActive(run, `启动运行 ${run.runId}`);
       await recordLocation(run);
       const demoted = await recordPrompt(run, config, suite.policy.mode, deferral);
-      await noteDeferralFallbacks(run.session.log, [
-        ...(config.deferredToolGroupFallbacks ?? []),
+      await recordRunModel(run, config);
+      const fallbacks = await restoreExpansions(run.session.log, run.runId, deferral, [
         ...plan.fallbacks,
         ...demoted,
       ]);
-      await recordRunModel(run, config);
-      if (deferral !== undefined) {
-        await restoreExpansions(run.session.log, run.runId, deferral);
-      }
-      await recordRunTools(run, loopSuite, deferral);
+      await recordRunTools(run, loopSuite, deferral, fallbacks);
       // **起跑前的那一刀**（今天只有一条：收掉上一个实例留下的孤儿作业）。
       // 位置与从前逐字一致：记完这次用的模型之后、挂拦截器之前。
       await installed.prepare();
