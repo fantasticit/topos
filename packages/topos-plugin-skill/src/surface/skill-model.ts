@@ -101,5 +101,5 @@ export function messageOf(error: unknown): string {
 }
 
 export function archiveSkillName(filename: string): string {
-  return filename.replace(/\.(?:tar\.gz|tar\.bz2|tgz|tbz2|zip)$/iu, '');
+  return filename.replace(/\.(?:tar\.gz|tgz|tar|zip)$/iu, '');
 }

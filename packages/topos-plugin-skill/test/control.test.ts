@@ -45,6 +45,65 @@ describe('技能插件控制面', () => {
     ).toContain('照这个画');
   });
 
+  it('分块上传大压缩包后仍能安装，且完成后清除暂存会话', async () => {
+    const home = await homeOf();
+    const first = await handleSkillControl({ home }, 'skill.archive-upload.begin', {
+      name: 'charts.tar.gz',
+      force: false,
+      size: ARCHIVE.byteLength,
+    });
+    const uploadId = (first as { uploadId: string }).uploadId;
+    const split = Math.floor(ARCHIVE.byteLength / 2);
+    await handleSkillControl({ home }, 'skill.archive-upload.append', {
+      uploadId,
+      index: 0,
+      bytes: ARCHIVE.subarray(0, split).toString('base64'),
+    });
+    await handleSkillControl({ home }, 'skill.archive-upload.append', {
+      uploadId,
+      index: 1,
+      bytes: ARCHIVE.subarray(split).toString('base64'),
+    });
+
+    await expect(
+      handleSkillControl({ home }, 'skill.archive-upload.finish', { uploadId }),
+    ).resolves.toEqual({ installed: ['charts'] });
+    expect(
+      await readFile(path.join(userSkillsOf(home, 'local'), 'charts', 'SKILL.md'), 'utf8'),
+    ).toContain('照这个画');
+    await expect(
+      handleSkillControl({ home }, 'skill.archive-upload.finish', { uploadId }),
+    ).rejects.toThrow();
+  });
+
+  it('分块上传失败后可取消并清理，用户不能完成他人的会话', async () => {
+    const home = await homeOf();
+    const first = await handleSkillControl({ home, userId: 'u1' }, 'skill.archive-upload.begin', {
+      name: 'charts.tar.gz',
+      size: ARCHIVE.byteLength,
+    });
+    const uploadId = (first as { uploadId: string }).uploadId;
+    await expect(
+      handleSkillControl({ home, userId: 'u2' }, 'skill.archive-upload.finish', { uploadId }),
+    ).rejects.toThrow();
+    await handleSkillControl({ home, userId: 'u1' }, 'skill.archive-upload.abort', { uploadId });
+    await expect(
+      handleSkillControl({ home, userId: 'u1' }, 'skill.archive-upload.finish', { uploadId }),
+    ).rejects.toThrow();
+    expect(await readdir(userSkillsOf(home, 'u1')).catch(() => [])).toEqual([]);
+  });
+
+  it('拒绝超过安装上限的压缩包，不创建上传会话', async () => {
+    const home = await homeOf();
+    await expect(
+      handleSkillControl({ home }, 'skill.archive-upload.begin', {
+        name: 'charts.zip',
+        size: 256 * 1024 * 1024 + 1,
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_PARAMS' });
+    expect(await readdir(userSkillsOf(home, 'local')).catch(() => [])).toEqual([]);
+  });
+
   it('不支持的后缀由插件控制面按参数非法拒绝，且不创建技能目录', async () => {
     const home = await homeOf();
     const error = await handleSkillControl({ home }, 'skill.install-archive', {

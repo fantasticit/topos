@@ -1,5 +1,7 @@
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { UPLOAD_CHUNK_BYTES } from '@topos/core/protocol';
 
+import { MAX_SKILL_ARCHIVE_BYTES } from '../archive-upload-limits.js';
 import { skillSurfaceItemsOf, type SkillSurfaceItem } from '../browser.js';
 
 interface InstalledReply {
@@ -61,7 +63,7 @@ export interface SkillSurfaceService {
   use(name: string): Promise<void>;
 }
 
-async function base64Of(file: File): Promise<string> {
+async function base64Of(file: Blob): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const parts: string[] = [];
   const chunkSize = 0x8000;
@@ -69,6 +71,14 @@ async function base64Of(file: File): Promise<string> {
     parts.push(String.fromCharCode(...bytes.subarray(offset, offset + chunkSize)));
   }
   return btoa(parts.join(''));
+}
+
+function uploadIdOf(value: unknown): string {
+  const uploadId = (value as { readonly uploadId?: unknown } | null)?.uploadId;
+  if (typeof uploadId !== 'string' || uploadId === '') {
+    throw new Error('后台服务未能开始接收压缩包，请重试。');
+  }
+  return uploadId;
 }
 
 export function createSkillSurfaceService(client: PluginSurfaceClient): SkillSurfaceService {
@@ -97,13 +107,34 @@ export function createSkillSurfaceService(client: PluginSurfaceClient): SkillSur
       return stateOf(await client.callControl('skill.state', { workspaceId }));
     },
     async installArchive(file, force) {
-      return installedOf(
-        await client.callControl('skill.install-archive', {
+      if (file.size < 1 || file.size > MAX_SKILL_ARCHIVE_BYTES) {
+        throw new Error('压缩包大小无效或超过 256 MB 上限。请选择较小的压缩包后重试。');
+      }
+      const uploadId = uploadIdOf(
+        await client.callControl('skill.archive-upload.begin', {
           name: file.name,
-          bytes: await base64Of(file),
+          size: file.size,
           force,
         }),
-      ).installed;
+      );
+      try {
+        let index = 0;
+        for (let offset = 0; offset < file.size; offset += UPLOAD_CHUNK_BYTES) {
+          await client.callControl('skill.archive-upload.append', {
+            uploadId,
+            index,
+            bytes: await base64Of(
+              file.slice(offset, Math.min(file.size, offset + UPLOAD_CHUNK_BYTES)),
+            ),
+          });
+          index += 1;
+        }
+        return installedOf(await client.callControl('skill.archive-upload.finish', { uploadId }))
+          .installed;
+      } catch (error) {
+        await client.callControl('skill.archive-upload.abort', { uploadId }).catch(() => undefined);
+        throw error;
+      }
     },
     async avatar(workspaceId, item) {
       return item.avatar === undefined
