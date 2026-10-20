@@ -74,24 +74,92 @@ describe('skill surface service', () => {
   });
 
   it('上传压缩包内容并验证安装回话形状', async () => {
-    const fixture = clientOf({ 'skill.install-archive': { installed: ['research'] } });
+    const fixture = clientOf({
+      'skill.archive-upload.begin': { uploadId: 'upload-1' },
+      'skill.archive-upload.finish': { installed: ['research'] },
+    });
     const file = {
       name: 'research.zip',
-      arrayBuffer: async () => Uint8Array.from([65, 66, 67]).buffer,
+      size: 3,
+      slice: () => ({ arrayBuffer: async () => Uint8Array.from([65, 66, 67]).buffer }),
     } as File;
 
     await expect(
       createSkillSurfaceService(fixture.client).installArchive(file, true),
     ).resolves.toEqual(['research']);
-    expect(fixture.callControl).toHaveBeenCalledWith('skill.install-archive', {
+    expect(fixture.callControl).toHaveBeenCalledWith('skill.archive-upload.begin', {
       name: 'research.zip',
-      bytes: 'QUJD',
+      size: 3,
       force: true,
     });
+    expect(fixture.callControl).toHaveBeenCalledWith('skill.archive-upload.append', {
+      uploadId: 'upload-1',
+      index: 0,
+      bytes: 'QUJD',
+    });
 
-    const malformed = clientOf({ 'skill.install-archive': { ok: true } });
+    const malformed = clientOf({ 'skill.archive-upload.begin': { ok: true } });
     await expect(
       createSkillSurfaceService(malformed.client).installArchive(file, false),
-    ).rejects.toThrow('未返回已安装的技能列表');
+    ).rejects.toThrow('未能开始接收压缩包');
+  });
+
+  it('上传大文件时按块发送并在失败时取消暂存', async () => {
+    const fixture = clientOf({
+      'skill.archive-upload.begin': { uploadId: 'upload-1' },
+      'skill.archive-upload.finish': { installed: ['research'] },
+    });
+    const pieces: number[] = [];
+    const file = {
+      name: 'research.zip',
+      size: 26 * 1024 * 1024,
+      slice(start: number, end: number) {
+        pieces.push(end - start);
+        return { arrayBuffer: async () => Uint8Array.of(65).buffer };
+      },
+    } as File;
+
+    await expect(
+      createSkillSurfaceService(fixture.client).installArchive(file, false),
+    ).resolves.toEqual(['research']);
+    expect(pieces).toEqual([...Array.from({ length: 6 }, () => 4 * 1024 * 1024), 2 * 1024 * 1024]);
+    expect(fixture.callControl.mock.calls.map(([method]) => method)).toEqual([
+      'skill.archive-upload.begin',
+      'skill.archive-upload.append',
+      'skill.archive-upload.append',
+      'skill.archive-upload.append',
+      'skill.archive-upload.append',
+      'skill.archive-upload.append',
+      'skill.archive-upload.append',
+      'skill.archive-upload.append',
+      'skill.archive-upload.finish',
+    ]);
+
+    const failed = clientOf({ 'skill.archive-upload.begin': { uploadId: 'upload-2' } });
+    failed.callControl.mockImplementation(async (method) => {
+      if (method === 'skill.archive-upload.begin') {
+        return { uploadId: 'upload-2' };
+      }
+      if (method === 'skill.archive-upload.append') {
+        throw new Error('传输失败');
+      }
+      return {};
+    });
+    await expect(
+      createSkillSurfaceService(failed.client).installArchive(file, false),
+    ).rejects.toThrow('传输失败');
+    expect(failed.callControl).toHaveBeenCalledWith('skill.archive-upload.abort', {
+      uploadId: 'upload-2',
+    });
+  });
+
+  it('超出安装上限时不发起控制请求', async () => {
+    const fixture = clientOf();
+    const file = { name: 'huge.zip', size: 256 * 1024 * 1024 + 1 } as File;
+
+    await expect(
+      createSkillSurfaceService(fixture.client).installArchive(file, false),
+    ).rejects.toThrow('256 MB');
+    expect(fixture.callControl).not.toHaveBeenCalled();
   });
 });

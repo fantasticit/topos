@@ -6,6 +6,7 @@ import { ControlError, requiredString } from '@topos/core/plugin-control';
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
 import { ARCHIVE_SUFFIXES, isArchiveFile } from './archive-name.js';
+import { ARCHIVE_UPLOAD_METHODS, handleArchiveUpload, uploadNameOf } from './archive-upload.js';
 import { installSkills } from './install.js';
 import { handleSkillManagement, SKILL_MANAGEMENT_METHODS } from './management-control.js';
 import { userSkillsDirOf } from './user-skills.js';
@@ -13,11 +14,11 @@ import { userSkillsDirOf } from './user-skills.js';
 export const SKILL_CONTROL_METHODS = [
   'skill.install-archive',
   'skill.install-dir',
+  ...ARCHIVE_UPLOAD_METHODS,
   ...SKILL_MANAGEMENT_METHODS,
 ] as const;
 
 const STAGING_PREFIX = 'topos-skill-upload-';
-const UNSAFE_NAME_CHARS = '<>:"|?*{}';
 
 function optionalString(params: Record<string, unknown>, field: string): string | undefined {
   const value = params[field];
@@ -28,22 +29,6 @@ function optionalString(params: Record<string, unknown>, field: string): string 
     throw new ControlError('INVALID_PARAMS', `${field} 必须是非空字符串。`, { rpcCode: -32602 });
   }
   return value;
-}
-
-function uploadNameOf(raw: string): string | undefined {
-  const base = path.posix.basename(raw.replaceAll('\\', '/')).trim();
-  if (base === '' || base === '.' || base === '..') {
-    return undefined;
-  }
-  const safe = [...base]
-    .map((character) => {
-      const code = character.codePointAt(0) ?? 0;
-      return code < 0x20 || code === 0x7f || UNSAFE_NAME_CHARS.includes(character)
-        ? '_'
-        : character;
-    })
-    .join('');
-  return safe === '' ? undefined : safe;
 }
 
 async function install(
@@ -104,6 +89,9 @@ export async function handleSkillControl(
   }
   if (method === 'skill.install-dir') {
     return install(context, requiredString(params, 'source'), params);
+  }
+  if (ARCHIVE_UPLOAD_METHODS.includes(method as (typeof ARCHIVE_UPLOAD_METHODS)[number])) {
+    return handleArchiveUpload(context, method, params);
   }
   if (SKILL_MANAGEMENT_METHODS.includes(method as (typeof SKILL_MANAGEMENT_METHODS)[number])) {
     return handleSkillManagement(context, method, params);

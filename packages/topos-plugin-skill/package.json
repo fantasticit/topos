@@ -57,6 +57,10 @@
       "controls": [
         "skill.install-archive",
         "skill.install-dir",
+        "skill.archive-upload.begin",
+        "skill.archive-upload.append",
+        "skill.archive-upload.finish",
+        "skill.archive-upload.abort",
         "skill.list",
         "skill.avatar",
         "skill.read",

@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
+import { SkillInstaller } from '@/surface/SkillInstaller.js';
+import type { SkillSurfaceService } from '@/surface/skill-surface-service.js';
 import { SkillCatalog } from '@/surface/standalone.js';
 
 beforeAll(() => {
@@ -60,7 +62,10 @@ function fixtureOf(initial: readonly Record<string, unknown>[], stateError = fal
       if (method === 'skill.read') {
         return { body: `# ${String(params?.name)}` };
       }
-      if (method === 'skill.install-archive') {
+      if (method === 'skill.archive-upload.begin') {
+        return { uploadId: 'upload-1' };
+      }
+      if (method === 'skill.archive-upload.finish') {
         return { installed: ['charts'] };
       }
       return {};
@@ -86,6 +91,33 @@ const listing = {
 } as const;
 
 describe('技能插件独立界面', () => {
+  it('压缩包传输期间不能关闭安装弹窗', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    let finish!: (names: readonly string[]) => void;
+    const pending = new Promise<readonly string[]>((resolve) => {
+      finish = resolve;
+    });
+    const onClose = vi.fn();
+    const service = { installArchive: vi.fn(() => pending) } as unknown as SkillSurfaceService;
+    render(
+      <SkillInstaller open items={[]} service={service} onClose={onClose} onInstalled={vi.fn()} />,
+    );
+
+    const file = new File(['abc'], 'charts.zip');
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    await user.click(document.querySelector('.ant-modal-footer .ant-btn-primary')!);
+    await waitFor(() => expect(service.installArchive).toHaveBeenCalled());
+    expect(
+      (
+        document.querySelector(
+          '.ant-modal-footer .ant-btn:not(.ant-btn-primary)',
+        ) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
+    finish(['charts']);
+  });
+
   it('目录以紧凑卡片呈现完整技能集合', async () => {
     const fixture = fixtureOf([
       { name: 'slides', displayName: '演示文稿', description: '创建、生成、制作或编辑演示文稿' },
@@ -383,8 +415,8 @@ describe('技能插件独立界面', () => {
     const input = document.querySelector('input[type="file"]');
     expect(input).not.toBeNull();
     const file = new File(['abc'], 'charts.zip');
-    Object.defineProperty(file, 'arrayBuffer', {
-      value: async () => Uint8Array.from([97, 98, 99]).buffer,
+    Object.defineProperty(file, 'slice', {
+      value: () => ({ arrayBuffer: async () => Uint8Array.from([97, 98, 99]).buffer }),
     });
     fireEvent.change(input!, { target: { files: [file] } });
     const install = document.querySelector('.ant-modal-footer .ant-btn-primary') as HTMLElement;
@@ -394,9 +426,9 @@ describe('技能插件独立界面', () => {
     await user.click(install);
 
     await waitFor(() => {
-      expect(fixture.callControl).toHaveBeenCalledWith('skill.install-archive', {
+      expect(fixture.callControl).toHaveBeenCalledWith('skill.archive-upload.begin', {
         name: 'charts.zip',
-        bytes: 'YWJj',
+        size: 3,
         force: true,
       });
     });

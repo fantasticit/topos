@@ -43,17 +43,25 @@ export function SkillInstaller(props: {
       okText="安装"
       cancelText="关闭"
       okButtonProps={{ disabled: file === undefined || (clash && !force) }}
+      cancelButtonProps={{ disabled: busy }}
       confirmLoading={busy}
+      closable={!busy}
+      keyboard={!busy}
+      mask={{ closable: !busy }}
       onOk={() => void install()}
-      onCancel={props.onClose}
+      onCancel={() => {
+        if (!busy) {
+          props.onClose();
+        }
+      }}
       destroyOnHidden
     >
-      <p className="skill-install-hint">上传 ZIP、TGZ、TBZ2、TAR.GZ 或 TAR.BZ2 压缩包。</p>
+      <p className="skill-install-hint">上传 ZIP、TGZ、TAR.GZ 或 TAR 压缩包。</p>
       <input
         ref={input}
         hidden
         type="file"
-        accept=".zip,.tgz,.tbz2,.tar.gz,.tar.bz2"
+        accept=".zip,.tgz,.tar.gz,.tar"
         onChange={(event) => {
           setFile(event.currentTarget.files?.[0]);
           setForce(false);
