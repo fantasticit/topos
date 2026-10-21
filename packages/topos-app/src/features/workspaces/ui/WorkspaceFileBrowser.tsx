@@ -232,6 +232,7 @@ export default function WorkspaceFileBrowser(props: {
   const [refreshKey, setRefreshKey] = useState(0);
   const request = useRef(0);
   const lastRevision = useRef<string | null>(null);
+  const previewAbort = useRef<AbortController | null>(null);
 
   function closeBrowser() {
     onClose.current();
@@ -243,6 +244,7 @@ export default function WorkspaceFileBrowser(props: {
     if (props.embedded) {
       return () => {
         request.current += 1;
+        previewAbort.current?.abort();
       };
     }
     panel.current?.querySelector<HTMLButtonElement>('[data-close-browser]')?.focus();
@@ -256,6 +258,7 @@ export default function WorkspaceFileBrowser(props: {
     return () => {
       document.removeEventListener('keydown', onKey);
       request.current += 1;
+      previewAbort.current?.abort();
     };
   }, [props.embedded]);
 
@@ -265,6 +268,9 @@ export default function WorkspaceFileBrowser(props: {
         return;
       }
       const current = ++request.current;
+      previewAbort.current?.abort();
+      const controller = new AbortController();
+      previewAbort.current = controller;
       if (initial) {
         lastRevision.current = null;
         setSelected(entry.path);
@@ -273,7 +279,7 @@ export default function WorkspaceFileBrowser(props: {
         setLoadingPreview(true);
       }
       try {
-        const payload = await props.browser.read(props.workspaceId, entry.path);
+        const payload = await props.browser.read(props.workspaceId, entry.path, controller.signal);
         if (current === request.current) {
           lastRevision.current = payload.revision ?? null;
           setPreview({ ...payload, id: entry.path, name: entry.name });
@@ -358,6 +364,7 @@ export default function WorkspaceFileBrowser(props: {
 
   function clearPreview() {
     request.current += 1;
+    previewAbort.current?.abort();
     lastRevision.current = null;
     setSelected(null);
     setPreview(null);

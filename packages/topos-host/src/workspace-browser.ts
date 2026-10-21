@@ -7,7 +7,7 @@ import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 
 export const WORKSPACE_BROWSER_PAGE_SIZE = 200;
-export const WORKSPACE_PREVIEW_MAX_BYTES = 8 * 1024 * 1024;
+export const WORKSPACE_PREVIEW_CHUNK_BYTES = 3 * 1024 * 1024;
 
 export interface BrowserEntry {
   readonly name: string;
@@ -164,28 +164,46 @@ export async function readWorkspacePreviewRevision(
 export async function readWorkspacePreview(
   root: string,
   relative: string,
-  maxBytes = WORKSPACE_PREVIEW_MAX_BYTES,
+  chunkBytes = WORKSPACE_PREVIEW_CHUNK_BYTES,
+  offset = 0,
 ) {
+  if (
+    !Number.isSafeInteger(offset) ||
+    offset < 0 ||
+    !Number.isSafeInteger(chunkBytes) ||
+    chunkBytes <= 0
+  ) {
+    throw new HostError('INVALID_PARAMS', '预览读取位置无效。', { rpcCode: -32602 });
+  }
   const { target, file, info } = await openPreviewFile(root, relative);
   try {
-    if (info.size > BigInt(maxBytes)) {
-      throw new HostError(
-        'WORKSPACE_BROWSER_TOO_LARGE',
-        '文件超过预览大小限制。请使用工作区菜单中的「打开文件夹」，在本机应用中查看。',
-      );
+    if (BigInt(offset) > info.size) {
+      throw new HostError('INVALID_PARAMS', '预览读取位置超出文件。', { rpcCode: -32602 });
     }
-    const bytes = await file.readFile();
-    if (bytes.byteLength > maxBytes) {
-      throw new HostError(
-        'WORKSPACE_BROWSER_TOO_LARGE',
-        '文件超过预览大小限制。请使用工作区菜单中的「打开文件夹」，在本机应用中查看。',
-      );
+    const length = Number(
+      BigInt(chunkBytes) < info.size - BigInt(offset)
+        ? BigInt(chunkBytes)
+        : info.size - BigInt(offset),
+    );
+    const chunk = Buffer.alloc(length);
+    let read = 0;
+    while (read < length) {
+      const result = await file.read(chunk, read, length - read, offset + read);
+      if (result.bytesRead === 0) {
+        throw new HostError('WORKSPACE_BROWSER_CHANGED', '文件在读取时发生变化，请重新预览。');
+      }
+      read += result.bytesRead;
     }
+    if (revisionOf(await file.stat({ bigint: true })) !== revisionOf(info)) {
+      throw new HostError('WORKSPACE_BROWSER_CHANGED', '文件在读取时发生变化，请重新预览。');
+    }
+    const next = offset + read;
     return {
       name: path.basename(target),
       mediaType: mediaTypeOf(target),
-      bytes: bytes.toString('base64'),
+      bytes: chunk.toString('base64'),
       revision: revisionOf(info),
+      nextOffset: BigInt(next) < info.size ? next : null,
     };
   } finally {
     await file.close();
@@ -206,9 +224,15 @@ export async function readWorkspacePreviewFor(
   host: ToposHost,
   workspaceId: string,
   relative: string,
+  offset = 0,
 ) {
   const workspace = await host.workspaceOf(workspaceId);
-  return readWorkspacePreview(workspace.scope.root, relative);
+  return readWorkspacePreview(
+    workspace.scope.root,
+    relative,
+    WORKSPACE_PREVIEW_CHUNK_BYTES,
+    offset,
+  );
 }
 
 export async function readWorkspacePreviewRevisionFor(

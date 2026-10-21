@@ -130,6 +130,12 @@ export interface BlobStore {
   put(content: Uint8Array): Promise<BlobRef>;
   /** 按定位符回读，逐字节一致。对象不存在时抛 `BLOB_NOT_FOUND`。 */
   get(locator: BlobLocator): Promise<Uint8Array>;
+  /** 可选的范围读取：只分配所请求的字节数，返回对象总长度供调用方判断末块。 */
+  getRange?(
+    locator: BlobLocator,
+    offset: number,
+    length: number,
+  ): Promise<{ readonly bytes: Uint8Array; readonly totalBytes: number }>;
   /** 查询对象是否存在及其大小；不存在返回 `undefined`。 */
   stat(locator: BlobLocator): Promise<BlobRef | undefined>;
   /**
@@ -280,6 +286,8 @@ export type StoreErrorCode =
   | 'CORRUPT_DOC'
   /** 定位符格式合法但对象不存在。 */
   | 'BLOB_NOT_FOUND'
+  /** 不可变对象在一次范围读取过程中发生变化。 */
+  | 'BLOB_CHANGED'
   /** 文档的排他写临界区在等待期限内未能取得。 */
   | 'WRITE_CONFLICT'
   /** 调用参数越界（如非正的截断阈值）。 */

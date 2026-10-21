@@ -12,6 +12,7 @@ import {
   requiredId,
   requireWorkspace,
   retrieveArtifact,
+  retrieveArtifactChunk,
   searchAllLibraries,
   searchLibrary,
   workspaceIdOf,
@@ -106,29 +107,71 @@ async function deleteArtifact(
   return { deleted: true };
 }
 
+const RETRIEVE_CHUNK_BYTES = 3 * 1024 * 1024;
+
+function chunkRequestOf(
+  params: Record<string, unknown>,
+): { offset: number; length: number } | null {
+  if (params.offset === undefined) {
+    return null;
+  }
+  const offset = params.offset;
+  const length = params.length ?? RETRIEVE_CHUNK_BYTES;
+  if (
+    typeof offset !== 'number' ||
+    !Number.isSafeInteger(offset) ||
+    offset < 0 ||
+    typeof length !== 'number' ||
+    !Number.isSafeInteger(length) ||
+    length <= 0 ||
+    length > RETRIEVE_CHUNK_BYTES ||
+    length % 3 !== 0
+  ) {
+    throw new ControlError('INVALID_PARAMS', '预览分块读取位置无效。', { rpcCode: -32602 });
+  }
+  return { offset, length };
+}
+
 async function retrieveForControl(
   context: PluginControlContext,
   params: Record<string, unknown>,
 ): Promise<Readonly<Record<string, unknown>>> {
   const workspaceId = workspaceIdOf(context, params);
-  const payload = await retrieveArtifact(
-    context,
-    libraryForControl(context, workspaceId),
-    requiredId(params),
-  );
-  if (Object.keys(payload).some((key) => /url/iu.test(key))) {
-    throw new ControlError('CONTRACT', '取回契约不得含 URL 字段。');
+  const library = libraryForControl(context, workspaceId);
+  const id = requiredId(params);
+  const request = chunkRequestOf(params);
+  if (request === null) {
+    const payload = await retrieveArtifact(context, library, id);
+    const mediaType = payload.mediaType.split(';', 1)[0]?.trim().toLowerCase();
+    const html = mediaType === 'text/html' || /\.html?$/iu.test(payload.name);
+    return html && context.htmlPreview !== undefined
+      ? {
+          ...payload,
+          htmlPreviewToken: context.htmlPreview.grant(
+            Buffer.from(payload.bytes, 'base64').toString('utf8'),
+          ),
+        }
+      : payload;
   }
+  const payload = await retrieveArtifactChunk(context, library, id, request.offset, request.length);
   const mediaType = payload.mediaType.split(';', 1)[0]?.trim().toLowerCase();
   const html = mediaType === 'text/html' || /\.html?$/iu.test(payload.name);
-  return html && context.htmlPreview !== undefined
-    ? {
-        ...payload,
-        htmlPreviewToken: context.htmlPreview.grant(
-          Buffer.from(payload.bytes, 'base64').toString('utf8'),
-        ),
-      }
-    : payload;
+  const htmlBytes =
+    html && payload.nextOffset === null && context.htmlPreview !== undefined
+      ? await context.runtime?.blobs.get(payload.revision)
+      : undefined;
+  return {
+    name: payload.name,
+    mediaType: payload.mediaType,
+    revision: payload.revision,
+    bytes: Buffer.from(payload.bytes).toString('base64'),
+    nextOffset: payload.nextOffset,
+    ...(htmlBytes !== undefined && context.htmlPreview !== undefined
+      ? {
+          htmlPreviewToken: context.htmlPreview.grant(Buffer.from(htmlBytes).toString('utf8')),
+        }
+      : {}),
+  };
 }
 
 export async function handleArtifactControl(

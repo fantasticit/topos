@@ -236,12 +236,12 @@ export async function lookupAvailableArtifact(library: ArtifactLibrary, id: stri
   return lookup;
 }
 
-export async function retrieveArtifact(
+export async function retrieveArtifactBytes(
   context: PluginControlContext,
   library: ArtifactLibrary,
   id: string,
   usePreview = true,
-) {
+): Promise<{ readonly name: string; readonly bytes: Uint8Array; readonly mediaType: string }> {
   const lookup = await lookupAvailableArtifact(library, id);
   const runtime = requireRuntime(context).runtime;
   if (usePreview) {
@@ -249,10 +249,9 @@ export async function retrieveArtifact(
     const resource = preview?.preview?.resource;
     if (resource !== undefined) {
       try {
-        const bytes = await runtime.blobs.get(resource.locator);
         return {
           name: lookup.entry.artifact.name,
-          bytes: Buffer.from(bytes).toString('base64'),
+          bytes: await runtime.blobs.get(resource.locator),
           mediaType: resource.mediaType,
         };
       } catch {
@@ -260,12 +259,76 @@ export async function retrieveArtifact(
       }
     }
   }
-  const bytes = await library.fetch(id);
   return {
     name: lookup.entry.artifact.name,
-    bytes: Buffer.from(bytes).toString('base64'),
+    bytes: await library.fetch(id),
     mediaType: lookup.entry.artifact.mediaType,
   };
+}
+
+export async function retrieveArtifactChunk(
+  context: PluginControlContext,
+  library: ArtifactLibrary,
+  id: string,
+  offset: number,
+  length: number,
+): Promise<{
+  readonly name: string;
+  readonly mediaType: string;
+  readonly bytes: Uint8Array;
+  readonly nextOffset: number | null;
+  readonly revision: string;
+}> {
+  const lookup = await lookupAvailableArtifact(library, id);
+  const runtime = requireRuntime(context).runtime;
+  const artifact = lookup.entry.artifact;
+  const preview = await runtime.preview?.preview(artifact);
+  const resource = preview?.preview?.resource ?? {
+    locator: artifact.locator,
+    mediaType: artifact.mediaType,
+  };
+  const read = async (locator: string) => {
+    const range = runtime.blobs.getRange;
+    if (range === undefined) {
+      const all = await runtime.blobs.get(locator);
+      if (offset > all.byteLength) {
+        throw new ControlError('INVALID_PARAMS', '预览分块读取位置超出文件。', { rpcCode: -32602 });
+      }
+      return { bytes: all.subarray(offset, offset + length), totalBytes: all.byteLength };
+    }
+    return range.call(runtime.blobs, locator, offset, length);
+  };
+  let contents: Awaited<ReturnType<typeof read>>;
+  let mediaType = resource.mediaType;
+  let locator = resource.locator;
+  try {
+    contents = await read(locator);
+  } catch (cause) {
+    if (resource.locator === artifact.locator) {
+      throw cause;
+    }
+    locator = artifact.locator;
+    contents = await read(locator);
+    mediaType = artifact.mediaType;
+  }
+  const next = offset + contents.bytes.byteLength;
+  return {
+    name: artifact.name,
+    mediaType,
+    revision: locator,
+    bytes: contents.bytes,
+    nextOffset: next < contents.totalBytes ? next : null,
+  };
+}
+
+export async function retrieveArtifact(
+  context: PluginControlContext,
+  library: ArtifactLibrary,
+  id: string,
+  usePreview = true,
+) {
+  const payload = await retrieveArtifactBytes(context, library, id, usePreview);
+  return { ...payload, bytes: Buffer.from(payload.bytes).toString('base64') };
 }
 
 export function requiredId(params: Record<string, unknown>): string {

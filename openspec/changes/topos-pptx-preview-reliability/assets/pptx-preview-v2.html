@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PPTX 预览恢复 · UX 初稿 v2</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#202229;background:#f6f7f9}
+*{box-sizing:border-box}body{margin:0;padding:28px}.canvas{max-width:1120px;margin:auto}.eyebrow{font-size:12px;color:#626b78;margin-bottom:8px}.title{font-size:22px;font-weight:700;margin:0 0 20px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.panel{background:#fff;border:1px solid #dadddf;border-radius:14px;overflow:hidden;min-height:510px}.label{padding:12px 16px;font-size:13px;font-weight:600;background:#f3f4f6;border-bottom:1px solid #e1e3e6}.head{height:74px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #e2e4e8}.name{font-size:17px;font-weight:700}.meta{font-size:12px;color:#757c85;margin-top:5px}.icon{font-size:20px;color:#6d7580}.failure{height:397px;display:grid;place-items:center;background:#e8e9ec;color:#83878e;text-align:center;padding:30px}.failure .mark{font-size:48px;margin-bottom:12px}.failure strong{font-size:16px;display:block}.failure p{font-size:13px;line-height:1.6}.viewer{height:397px;display:grid;grid-template-columns:96px 1fr;background:#f0f1f3}.rail{border-right:1px solid #dedfe3;padding:12px 10px}.thumb{height:60px;border-radius:4px;background:#e8ddd0;margin-bottom:12px;border:1px solid #d5c5b4}.thumb:first-child{outline:2px solid #2c6ddd}.stage{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:20px}.slide{color:#202229;width:100%;max-width:354px;aspect-ratio:16/9;background:#f1e9dc;box-shadow:0 10px 20px #20222920;padding:24px;display:flex;align-items:center;justify-content:space-between}.slide h2{font-size:22px;margin:0 0 8px}.slide p{font-size:11px;color:#666}.seal{font-size:64px;font-family:serif;color:#3e3129}.toolbar{font-size:12px;color:#59616c}.note{margin-top:16px;color:#69717b;font-size:12px;line-height:1.6}
+.dark{color:#e6e8eb;background:#17191d}.dark .panel{background:#24272d;border-color:#41444c}.dark .label{background:#2d3037;border-color:#41444c}.dark .head{border-color:#41444c}.dark .meta,.dark .icon,.dark .note,.dark .eyebrow{color:#aab1bc}.dark .failure{background:#30343b;color:#b0b6bf}.dark .viewer{background:#30343b}.dark .rail{border-color:#484c54}.dark .toolbar{color:#c2c7ce}
+@media(max-width:700px){body{padding:16px}.grid{grid-template-columns:1fr}.panel{min-height:460px}.failure,.viewer{height:340px}}
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="eyebrow">S-PPTX-01 · UX 初稿 v2 · 2026-10-21</div>
+  <h1 class="title">资料库中的演示文稿预览</h1>
+  <div class="grid">
+    <section class="panel"><div class="label">当前：原件可取回，阅读器却进入失败态</div><div class="head"><div><div class="name">项目简报.pptx</div><div class="meta">可用 · 文档 · 1.7 MB</div></div><div class="icon">⇩</div></div><div class="failure"><div><div class="mark">▤</div><strong>演示文稿未能显示</strong><p>请下载原文件，并使用演示文稿应用打开。</p></div></div></section>
+    <section class="panel"><div class="label">目标：保持现有预览栏，显示阅读器内容</div><div class="head"><div><div class="name">项目简报.pptx</div><div class="meta">可用 · 文档 · 1.7 MB</div></div><div class="icon">⇩</div></div><div class="viewer"><div class="rail"><div class="thumb"></div><div class="thumb"></div><div class="thumb"></div></div><div class="stage"><div class="slide"><div><h2>项目简报</h2><p>演示文稿内容保持原样</p></div><div class="seal">文</div></div><div class="toolbar">1 / 14　 ·　备注　 ·　放映</div></div></div></section>
+  </div>
+  <p class="note">加载时沿用现有骨架；文件更换或关闭预览时释放阅读器。格式确实无法解析时仍显示现有失败说明和下载操作。宽窄窗口与亮暗主题均保持同一层级，不新增大小限制提示。</p>
+</div>
+<script>if(new URLSearchParams(location.search).get('theme')==='dark')document.documentElement.classList.add('dark')</script>
+</body>
+</html>

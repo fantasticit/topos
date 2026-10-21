@@ -11,11 +11,42 @@ export function createWorkspaceBrowserPort(bridge: HostBridge): WorkspaceBrowser
         offset,
       })) as Awaited<ReturnType<WorkspaceBrowserPort['list']>>;
     },
-    async read(workspaceId, path) {
-      return (await bridge.call('workspace.browser.read', {
-        workspaceId,
-        path,
-      })) as Awaited<ReturnType<WorkspaceBrowserPort['read']>>;
+    async read(workspaceId, path, signal) {
+      type Preview = Awaited<ReturnType<WorkspaceBrowserPort['read']>>;
+      const chunks: string[] = [];
+      let offset = 0;
+      let first: Preview | undefined;
+      for (;;) {
+        signal?.throwIfAborted();
+        const chunk = (await bridge.call('workspace.browser.read', {
+          workspaceId,
+          path,
+          ...(offset === 0 ? {} : { offset }),
+        })) as Preview & { readonly nextOffset?: number | null };
+        signal?.throwIfAborted();
+        if (
+          first !== undefined &&
+          (chunk.revision !== first.revision ||
+            chunk.mediaType !== first.mediaType ||
+            chunk.name !== first.name)
+        ) {
+          throw new Error('文件在读取时发生变化，请重新预览。');
+        }
+        first ??= chunk;
+        const next = chunk.nextOffset;
+        if (
+          next !== null &&
+          next !== undefined &&
+          (!Number.isSafeInteger(next) || next <= offset || chunk.bytes.endsWith('='))
+        ) {
+          throw new Error('文件预览分块无效，请重试。');
+        }
+        chunks.push(chunk.bytes);
+        if (next === null || next === undefined) {
+          return { ...first, bytes: chunks.join('') };
+        }
+        offset = next;
+      }
     },
     async revision(workspaceId, path) {
       try {

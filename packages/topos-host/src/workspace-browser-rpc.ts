@@ -33,6 +33,7 @@ export const workspaceBrowserMethods: Record<
       host,
       optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
       requiredString(params, 'path'),
+      offsetOf(params),
     ),
   'workspace.browser.revision': (host, params) =>
     readWorkspacePreviewRevisionFor(

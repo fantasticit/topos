@@ -60,7 +60,7 @@ describe('工作区文件浏览', () => {
     });
   });
 
-  it('读取普通文件，拒绝越界、软链与过大的预览', async () => {
+  it('读取普通文件，拒绝越界与软链并支持分块', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
       const root = (await host.workspaceOf('w1')).scope.root;
@@ -75,8 +75,42 @@ describe('工作区文件浏览', () => {
       await expect(readWorkspacePreview(root, 'report-link')).rejects.toThrow();
       await expect(readWorkspacePreviewRevision(root, '../outside')).rejects.toThrow();
       await expect(readWorkspacePreviewRevision(root, 'report-link')).rejects.toThrow();
-      await expect(readWorkspacePreview(root, 'large.bin', 4)).rejects.toThrow();
+      const first = await readWorkspacePreview(root, 'large.bin', 4);
+      expect(Buffer.from(first.bytes, 'base64').toString()).toBe('1234');
+      expect(first.nextOffset).toBe(4);
       await expect(listWorkspaceDirectory(root, 'src-link', 0)).rejects.toThrow();
+    });
+  });
+
+  it('超过旧预览门槛的普通文件按块取回，不按总大小拒绝', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const root = (await host.workspaceOf('w1')).scope.root;
+      const content = Buffer.alloc(9 * 1024 * 1024 + 7, 0x61);
+      await writeFile(path.join(root, 'large.pptx'), content);
+      const parts: Buffer[] = [];
+      let offset = 0;
+      for (let requestId = 0; requestId < 10; requestId += 1) {
+        const response = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: requestId,
+          method: 'workspace.browser.read',
+          params: { workspaceId: 'w1', path: 'large.pptx', offset },
+        });
+        if (!('result' in response)) {
+          throw new Error(`分块读取失败：${JSON.stringify(response)}`);
+        }
+        const result = response.result as { bytes: string; nextOffset: number | null };
+        parts.push(Buffer.from(result.bytes, 'base64'));
+        if (result.nextOffset === null) {
+          break;
+        }
+        offset = result.nextOffset;
+      }
+      const reconstructed = Buffer.concat(parts);
+      expect(reconstructed.byteLength).toBe(content.byteLength);
+      expect(reconstructed.equals(content)).toBe(true);
+      expect(parts.length).toBeGreaterThan(1);
     });
   });
 

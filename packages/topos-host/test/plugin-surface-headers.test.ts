@@ -105,6 +105,14 @@ function metaNonceOf(body: string): string | undefined {
   return /<meta property="csp-nonce" nonce="([^"]+)">/u.exec(body)?.[1];
 }
 
+function sourcesOf(csp: string | null, directiveName: string): readonly string[] {
+  const directive = (csp ?? '')
+    .split(';')
+    .map((one) => one.trim().split(/\s+/u))
+    .find(([name]) => name === directiveName);
+  return directive?.slice(1) ?? [];
+}
+
 function styleSourcesOf(csp: string | null): readonly string[] {
   const directive = (csp ?? '')
     .split(';')
@@ -129,6 +137,21 @@ async function withListening(
     { pluginCatalog: entries },
   );
 }
+
+describe('隔离界面的本地预览资源', () => {
+  it('允许文档自建的 Blob 原件、图片及字体，仍拒绝外部连接', async () => {
+    await withListening(async (base, documentPath) => {
+      const response = await fetch(`${base}${documentPath}`);
+      const policy = response.headers.get('content-security-policy');
+      expect(sourcesOf(policy, 'connect-src')).toEqual(["'self'", 'blob:']);
+      expect(sourcesOf(policy, 'img-src')).toContain('blob:');
+      expect(sourcesOf(policy, 'font-src')).toContain('blob:');
+      expect(sourcesOf(policy, 'font-src')).toContain('data:');
+      expect(sourcesOf(policy, 'frame-src')).toEqual(["'none'"]);
+      expect(sourcesOf(policy, 'form-action')).toEqual(["'none'"]);
+    });
+  });
+});
 
 describe('插件界面资源的响应头', () => {
   it('每次文档响应签发一枚新 nonce，CSP 与文档里交给界面的是同一枚，且不放开内联样式', async () => {

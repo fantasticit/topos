@@ -14,6 +14,7 @@ export interface WorkspaceBrowserPort {
   read(
     workspaceId: string,
     path: string,
+    signal?: AbortSignal,
   ): Promise<{
     readonly name?: string;
     readonly mediaType: string;

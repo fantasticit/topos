@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createProcessContext, openWorkspaceContext } from '@topos/core';
+import { createProcessContext, MAX_CONTROL_MESSAGE_BYTES, openWorkspaceContext } from '@topos/core';
 import type { PluginControlContext, PluginWorkspaceAccess } from '@topos/plugin-node-api';
 
 import { handleArtifactControl } from '@/node/control.js';
@@ -118,6 +118,124 @@ describe('Artifact 插件控制面', () => {
         htmlPreviewToken: 'preview:<p>报告</p>',
       });
       expect(Object.keys(retrieved as object).some((key) => /url/iu.test(key))).toBe(false);
+    } finally {
+      one.dispose();
+    }
+  });
+
+  it('HTML 预览凭据使用末块实际读取的资源版本', async () => {
+    const one = await fixture();
+    try {
+      const artifact = await publish(one.context, 'report.html', 'original', 'text/html');
+      const runtime = one.context.runtime!;
+      const previous = await runtime.blobs.put(new TextEncoder().encode('old'));
+      const later = await runtime.blobs.put(new TextEncoder().encode('new'));
+      const resource = (locator: string) => ({
+        preview: { resource: { locator, mediaType: 'text/html' } },
+      });
+      const choose = vi
+        .fn()
+        .mockResolvedValueOnce(resource(previous.locator) as never)
+        .mockResolvedValue(resource(later.locator) as never);
+      const context = {
+        ...one.context,
+        runtime: { ...runtime, preview: { providers: [], preview: choose } },
+      } as PluginControlContext;
+
+      const result = (await handleArtifactControl(context, 'library.retrieve', {
+        id: artifact.id,
+        offset: 0,
+        length: 3,
+      })) as { bytes: string; revision: string; htmlPreviewToken: string };
+
+      expect(Buffer.from(result.bytes, 'base64').toString()).toBe('old');
+      expect(result.revision).toBe(previous.locator);
+      expect(result.htmlPreviewToken).toBe('preview:old');
+      expect(choose).toHaveBeenCalledOnce();
+    } finally {
+      one.dispose();
+    }
+  });
+
+  it('取回可按偏移分块，避免整份资料占满一条控制消息', async () => {
+    const one = await fixture();
+    try {
+      const artifact = await publish(
+        one.context,
+        'deck.pptx',
+        'abcdefg',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      );
+      const chunks = [];
+      for (const offset of [0, 3, 6]) {
+        const result = await handleArtifactControl(one.context, 'library.retrieve', {
+          id: artifact.id,
+          offset,
+          length: 3,
+        });
+        chunks.push(
+          result as {
+            bytes: string;
+            nextOffset: number | null;
+            mediaType: string;
+            revision: string;
+          },
+        );
+      }
+      expect(chunks.map((chunk) => chunk.nextOffset)).toEqual([3, 6, null]);
+      expect(new Set(chunks.map((chunk) => chunk.revision))).toEqual(new Set([artifact.locator]));
+      expect(
+        Buffer.concat(chunks.map((chunk) => Buffer.from(chunk.bytes, 'base64'))).toString(),
+      ).toBe('abcdefg');
+      expect(
+        chunks.every(
+          (chunk) =>
+            chunk.mediaType ===
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        ),
+      ).toBe(true);
+    } finally {
+      one.dispose();
+    }
+  });
+
+  it('超过单条控制消息上限的文件仍按范围读取，逐块重组完整', async () => {
+    const one = await fixture();
+    try {
+      const content = 'a'.repeat(33 * 1024 * 1024 + 7);
+      const artifact = await publish(
+        one.context,
+        'large.pptx',
+        content,
+        'application/octet-stream',
+      );
+      const blobs = one.context.runtime!.blobs;
+      const fullRead = vi.spyOn(blobs, 'get');
+      const rangeRead = vi.spyOn(blobs, 'getRange');
+      let offset = 0;
+      let total = 0;
+      let calls = 0;
+      for (;;) {
+        const result = (await handleArtifactControl(one.context, 'library.retrieve', {
+          id: artifact.id,
+          offset,
+          length: 3 * 1024 * 1024,
+        })) as { bytes: string; nextOffset: number | null };
+        expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThan(MAX_CONTROL_MESSAGE_BYTES);
+        const bytes = Buffer.from(result.bytes, 'base64');
+        expect(bytes.every((value) => value === 0x61)).toBe(true);
+        total += bytes.byteLength;
+        calls += 1;
+        if (result.nextOffset === null) {
+          break;
+        }
+        expect(result.nextOffset).toBe(total);
+        offset = result.nextOffset;
+      }
+      expect(total).toBe(Buffer.byteLength(content));
+      expect(calls).toBeGreaterThan(10);
+      expect(rangeRead).toHaveBeenCalledTimes(calls);
+      expect(fullRead).not.toHaveBeenCalled();
     } finally {
       one.dispose();
     }

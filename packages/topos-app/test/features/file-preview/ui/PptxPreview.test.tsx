@@ -53,6 +53,26 @@ describe('PPTX 预览生命周期', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:pptx-preview');
   });
 
+  it('SDK 通知就绪后仍等待导入调用收尾，避免过早露出进度遮罩', async () => {
+    let resolveImport:
+      ((value: { root: object; api: { destroy: () => void } }) => void) | undefined;
+    createSlidePreview.mockImplementation((options) => {
+      options.data?.callback?.onReady?.({ slideCount: 3 });
+      return new Promise((resolve) => {
+        resolveImport = resolve;
+      });
+    });
+    const view = render(
+      <PptxPreview name="deck.pptx" bytes={btoa('pptx')} mediaType="application/zip" />,
+    );
+    await waitFor(() => expect(createSlidePreview).toHaveBeenCalledOnce());
+    expect(view.container.querySelector('[data-preview-pptx-state="loading"]')).not.toBeNull();
+    resolveImport?.({ root: {}, api: { destroy } });
+    await waitFor(() => {
+      expect(view.container.querySelector('[data-preview-pptx-state="ready"]')).not.toBeNull();
+    });
+  });
+
   it('导入失败时给出可行动的降级结构，不遗留临时地址', async () => {
     createSlidePreview.mockRejectedValue(new Error('broken package'));
     const view = render(

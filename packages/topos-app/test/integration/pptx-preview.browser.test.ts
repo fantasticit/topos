@@ -63,11 +63,56 @@ beforeAll(async () => {
   baseUrl = server.resolvedUrls?.local[0] ?? '';
   browser = await chromium.launch();
 }, 120_000);
-
 afterAll(async () => {
   await browser?.close();
   await server?.close();
 });
+
+it.each(['light', 'dark'] as const)(
+  '隔离界面的本地资源策略下 %s 窄窗能绘制 PPTX',
+  async (scheme) => {
+    const page = await browser.newPage({ viewport: { width: 720, height: 720 } });
+    const diagnostics: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') {
+        diagnostics.push(message.text());
+      }
+    });
+    page.on('pageerror', (error) => diagnostics.push(error.message));
+    try {
+      await page.route('**/test/pptx-preview.html*', async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+          response,
+          headers: {
+            ...response.headers(),
+            'content-security-policy': [
+              "default-src 'none'",
+              // Vite 开发夹具的 React preamble 是内联脚本；生产界面由宿主 nonce 放行。
+              "script-src 'self' 'unsafe-inline'",
+              "style-src 'self' 'unsafe-inline'",
+              "connect-src 'self' blob:",
+              "img-src 'self' data: blob:",
+              "font-src 'self' data: blob:",
+              "worker-src 'none'",
+            ].join('; '),
+          },
+        });
+      });
+      await page.goto(`${baseUrl}test/pptx-preview.html?scheme=${scheme}`);
+      await page
+        .locator('[data-preview-pptx-state="ready"]')
+        .waitFor({ timeout: 15_000 })
+        .catch(() => {
+          throw new Error(`阅读器未就绪：${diagnostics.join(' | ')}`);
+        });
+      await waitForDrawnSlide(page);
+    } finally {
+      await page.close();
+    }
+  },
+  90_000,
+);
 
 it.each(['light', 'dark'] as const)(
   '真实 SDK 在 %s 模式完成 PPTX 导入并画出页面',
