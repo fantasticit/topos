@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>M2 内嵌内容高度 · UX 初稿 v3</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      if (new URLSearchParams(location.search).get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { height: auto; overflow: visible; }
+      body { margin: 0; padding: 28px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font); }
+      h1 { margin: 0 0 4px; font-size: var(--fs-xl); }
+      .meta, .caption { color: hsl(var(--subtle)); font-size: var(--fs-sm); }
+      .meta { margin: 0 0 24px; }
+      .comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+      .caption { margin: 0 0 10px; font-weight: 600; }
+      .window { display: grid; grid-template-columns: 55% 45%; min-height: 520px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-panel); overflow: hidden; background: hsl(var(--card)); }
+      .transcript { padding: 18px; border-right: 1px solid hsl(var(--border)); }
+      .monitor { padding: 18px; }
+      .sentence { margin: 0 0 18px; font-size: var(--fs-sm); line-height: 1.5; }
+      .section-title { margin: 0 0 12px; font-size: var(--fs-sm); font-weight: 650; }
+      .section-title span { margin-left: 8px; color: hsl(var(--subtle)); font-weight: 400; }
+      .member-list { display: grid; gap: 8px; }
+      .member { padding: 10px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); font-size: var(--fs-xs); }
+      .member strong { display: block; margin-bottom: 5px; font-size: var(--fs-sm); }
+      .status { color: hsl(var(--subtle)); }
+      .activity { display: grid; gap: 12px; font-size: var(--fs-xs); }
+      .activity-head { font-weight: 650; }
+      .activity-row { padding: 10px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); }
+      .activity-row strong { display: block; margin-bottom: 5px; }
+      .clipped-members { height: 72px; overflow: hidden; }
+      .clipped-activity { height: 32px; overflow: hidden; }
+      .note { margin: 16px 0 0; color: hsl(var(--subtle)); font-size: var(--fs-sm); }
+      @media (max-width: 900px) { .comparison { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <h1>M2 · 内嵌内容高度恢复</h1>
+    <p class="meta">UX 初稿 v3 · 2026-10-21 · 两处截断的局部前后对照 · 示例数据</p>
+    <main class="comparison">
+      <section>
+        <p class="caption">修复前：成员卡和团队活动被初始高度裁切</p>
+        <div class="window">
+          <div class="transcript">
+            <p class="sentence">分析框架已建立，三路工作正在进行。</p>
+            <div class="member-list clipped-members">
+              <div class="member"><strong>市场分析</strong><span class="status">运行中 · 正在整理板块数据</span></div>
+              <div class="member"><strong>产业研究</strong><span class="status">等待中 · 正在核对资料</span></div>
+            </div>
+          </div>
+          <div class="monitor">
+            <h2 class="section-title">团队 <span>2</span></h2>
+            <div class="activity clipped-activity"><div class="activity-head">● 团队活动</div><div class="activity-row">市场分析正在整理板块数据</div></div>
+          </div>
+        </div>
+      </section>
+      <section>
+        <p class="caption">修复后：容器随内容增高，长内容留在卡内滚动</p>
+        <div class="window">
+          <div class="transcript">
+            <p class="sentence">分析框架已建立，三路工作正在进行。</p>
+            <div class="member-list">
+              <div class="member"><strong>市场分析</strong><span class="status">运行中 · 正在整理板块数据</span></div>
+              <div class="member"><strong>产业研究</strong><span class="status">等待中 · 正在核对资料</span></div>
+            </div>
+          </div>
+          <div class="monitor">
+            <h2 class="section-title">团队 <span>2</span></h2>
+            <div class="activity"><div class="activity-head">● 团队活动</div><div class="activity-row"><strong>正在进行 1 项</strong>市场分析正在整理板块数据</div><div class="activity-row"><strong>等待中 1 项</strong>产业研究正在核对资料</div></div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <p class="note">布局和状态沿用现有界面；只恢复 iframe 与内容同高的行为。长文本仍由卡片内部滚动。</p>
+  </body>
+</html>
