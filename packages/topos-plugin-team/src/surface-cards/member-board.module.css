@@ -142,6 +142,8 @@
  * 也一样——不许让点不动的东西长成能点的样子）。
  */
 .meta[data-member-toggle] {
+  width: 100%;
+  min-width: 0;
   cursor: pointer;
   transition: color var(--motion);
 }
@@ -194,7 +196,6 @@
 
 .topicTag {
   flex-shrink: 0;
-  margin-left: auto;
   white-space: nowrap;
   padding: 1px 8px;
   border-radius: 999px;
@@ -205,12 +206,17 @@
 
 .runtimeTag {
   flex-shrink: 0;
+  margin-left: auto;
   padding: 1px 7px;
   border-radius: 999px;
   background: hsl(var(--foreground) / 0.045);
   font-size: var(--fs-2xs);
   color: hsl(var(--foreground) / 0.55);
   white-space: nowrap;
+}
+
+.where + .runtimeTag {
+  margin-left: 0;
 }
 
 /*
@@ -568,7 +574,7 @@
   min-width: 0;
   overflow: hidden;
   max-width: 34%;
-  margin-left: 2px;
+  margin-left: auto;
   direction: rtl;
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);

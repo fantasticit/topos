@@ -73,4 +73,60 @@ describe('内嵌成员卡的可见展开', () => {
       }
     },
   );
+
+  it.each([1200, 390])('标题行在收缩对齐的容器里仍覆盖整张卡：%ipx', async (width) => {
+    const page = await browser.newPage({ viewport: { width, height: 600 } });
+    try {
+      await page.goto(`${server.resolvedUrls?.local[0]}test/surface-preview/index.html?view=cards`);
+      const card = page.locator('[data-member-name]').first();
+      await card.waitFor();
+      // 宿主中的卡片可能采用收缩对齐；整行开关不能因此退回内容宽度。
+      await page.addStyleTag({ content: '[data-member-name] { align-items: flex-start; }' });
+      const cardBox = await card.boundingBox();
+      const headBox = await card.locator('[data-member-toggle]').boundingBox();
+      if (cardBox === null || headBox === null) {
+        throw new Error('成员卡或标题行未完成布局');
+      }
+      await page.mouse.click(cardBox.x + cardBox.width - 20, headBox.y + headBox.height / 2);
+      expect(await card.getAttribute('data-member-collapsed')).toBe('true');
+    } finally {
+      await page.close();
+    }
+  });
+
+  it.each([1200, 390])('运行方式、状态和开合箭头保持同一行尾分组：%ipx', async (width) => {
+    const page = await browser.newPage({ viewport: { width, height: 600 } });
+    try {
+      await page.goto(`${server.resolvedUrls?.local[0]}test/surface-preview/index.html?view=cards`);
+      const head = page.locator('[data-member-toggle]').first();
+      await head.waitFor();
+      const measure = () =>
+        head.evaluate((node) => {
+          const runtime = node.querySelector<HTMLElement>('[data-member-runtime]');
+          const state = node.querySelector<HTMLElement>('[data-member-state-badge]');
+          const arrow = node.lastElementChild;
+          const card = node.closest<HTMLElement>('[data-member-name]');
+          if (runtime === null || state === null || arrow === null || card === null) {
+            throw new Error('成员卡右侧信息不完整');
+          }
+          return {
+            runtimeToState:
+              state.getBoundingClientRect().left - runtime.getBoundingClientRect().right,
+            stateToArrow: arrow.getBoundingClientRect().left - state.getBoundingClientRect().right,
+            arrowToEdge: card.getBoundingClientRect().right - arrow.getBoundingClientRect().right,
+          };
+        });
+      for (const hasProject of [true, false]) {
+        if (!hasProject) {
+          await head.locator('[data-member-where]').evaluate((node) => node.remove());
+        }
+        const gaps = await measure();
+        expect(gaps.runtimeToState).toBeLessThan(24);
+        expect(gaps.stateToArrow).toBeLessThan(24);
+        expect(gaps.arrowToEdge).toBeLessThan(24);
+      }
+    } finally {
+      await page.close();
+    }
+  });
 });

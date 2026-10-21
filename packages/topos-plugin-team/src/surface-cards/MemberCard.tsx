@@ -297,16 +297,6 @@ function MemberHead(props: {
           {role}
         </span>
       )}
-      <span className={styles.runtimeTag} data-member-runtime="">
-        {runtimeLabelOf(member)}
-      </span>
-      {/*
-       * 状态：一枚带圆点的胶囊（圆点由样式表画）。形状、文字、色各说一遍——
-       * 色盲与暗色下立得住的是前两者（`rules/ux-design-principles.md` §2.2）。
-       */}
-      <span className={styles.topicTag} data-member-state-badge="">
-        {processState(member.status)}
-      </span>
       {/*
        * **在哪个目录里干的。** 这一位跑在本机自己的进程里，它改的是那个目录下的文件——
        * 不说出来，用户看完这张卡仍然不知道刚才动了哪儿。拿不到就不摆（非本机执行、
@@ -317,6 +307,16 @@ function MemberHead(props: {
           <bdi>{props.project}</bdi>
         </span>
       )}
+      <span className={styles.runtimeTag} data-member-runtime="">
+        {runtimeLabelOf(member)}
+      </span>
+      {/*
+       * 状态：一枚带圆点的胶囊（圆点由样式表画）。形状、文字、色各说一遍——
+       * 色盲与暗色下立得住的是前两者（`rules/ux-design-principles.md` §2.2）。
+       */}
+      <span className={styles.topicTag} data-member-state-badge="">
+        {processState(member.status)}
+      </span>
       <span className={styles.collapseToggle} aria-hidden="true">
         {props.collapsed ? <CaretRight size={14} /> : <CaretDown size={14} />}
       </span>
