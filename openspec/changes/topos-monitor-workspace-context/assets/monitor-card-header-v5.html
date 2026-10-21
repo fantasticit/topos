@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>M4 成员卡标题行对齐 · UX 初稿 v5</title>
+  <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+  <script>if (new URLSearchParams(location.search).get('scheme') === 'dark') document.documentElement.dataset.scheme = 'dark';</script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font); }
+    h1 { margin: 0 0 8px; font-size: var(--fs-xl); }
+    p { margin: 0; }
+    .note, .label { color: hsl(var(--subtle)); font-size: var(--fs-sm); }
+    .label { margin: 26px 0 10px; font-weight: 600; }
+    .card { padding: 12px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); background: hsl(var(--card)); }
+    .head { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: var(--fs-sm); }
+    .face { flex: 0 0 24px; width: 24px; height: 24px; border-radius: 6px; background: hsl(var(--tone-blue) / .14); }
+    .name, .role { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .name { font-weight: 600; }
+    .role { color: hsl(var(--subtle)); }
+    .tag { flex: none; padding: 2px 8px; border-radius: 999px; background: hsl(var(--foreground) / .05); color: hsl(var(--subtle)); white-space: nowrap; }
+    .state { flex: none; color: hsl(var(--tone-green)); white-space: nowrap; }
+    .arrow { flex: none; width: 22px; text-align: center; color: hsl(var(--subtle)); }
+    .before { width: max-content; max-width: 100%; }
+    .before .state { margin-left: auto; }
+    .after { width: 100%; min-width: 0; }
+    .after .tag { margin-left: auto; }
+    .narrow { width: 390px; max-width: 100%; }
+    .narrow .role { flex: 1 1 auto; }
+    .narrow .name { max-width: 76px; }
+    .foot { margin-top: 24px; line-height: 1.55; }
+  </style>
+</head>
+<body>
+  <h1>M4 · 成员卡标题行对齐</h1>
+  <p class="note">UX 初稿 v5 · 2026-10-21 · 脱敏示例 · 标题行局部对照</p>
+  <p class="label">现状：标签与开合箭头停在内容之后</p>
+  <article class="card"><div class="head before"><span class="face"></span><span class="name">分析成员</span><span class="role">资料核对与结论整理</span><span class="tag">内置</span><span class="state">已完成</span><span class="arrow">⌄</span></div></article>
+  <p class="label">目标：右侧信息与卡片右边缘对齐</p>
+  <article class="card"><div class="head after"><span class="face"></span><span class="name">分析成员</span><span class="role">资料核对与结论整理</span><span class="tag">内置</span><span class="state">已完成</span><span class="arrow">⌄</span></div></article>
+  <p class="label">窄窗口：身份文字先截断，右侧信息保留</p>
+  <article class="card narrow"><div class="head after"><span class="face"></span><span class="name">分析成员</span><span class="role">较长的资料核对与结论整理任务</span><span class="tag">内置</span><span class="state">已完成</span><span class="arrow">⌄</span></div></article>
+  <p class="note foot">整行仍可点击并用回车或空格展开；状态、运行方式与箭头的语义和颜色沿用现有实现。</p>
+</body>
+</html>
