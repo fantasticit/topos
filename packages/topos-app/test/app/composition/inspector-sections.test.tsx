@@ -160,6 +160,72 @@ function sectionElement(id: string): HTMLElement | null {
 }
 
 describe('会话检视分区槽', () => {
+  it('分区可读取当前工作区并据此结束加载态', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    render(
+      monitor({
+        surfaces: [section({ id: 'workspace-bound', title: '工作区分区' })],
+        bridge: okBridge(),
+        workspace: { id: 'w1', name: '当前工作区' },
+      }),
+    );
+    await screen.findByTitle('工作区分区');
+    const port = handshake('workspace-bound');
+    ports.set('workspace-bound', port);
+    const response = new Promise<unknown>((resolve) => {
+      port.onmessage = (event) => resolve(event.data);
+    });
+    port.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'workspace-current',
+      capability: 'workspace.current',
+      input: {},
+    });
+    expect(await response).toEqual({
+      kind: 'topos.surface.response',
+      requestId: 'workspace-current',
+      outcome: { ok: true, value: { workspace: { id: 'w1', name: '当前工作区' } } },
+    });
+    await report('workspace-bound', { active: false });
+    expect(sectionElement('workspace-bound')?.getAttribute('data-section-state')).toBe('ready');
+  });
+
+  it('切换工作区后重新打开分区并等待新工作区的答复', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const bridge = okBridge();
+    const surface = section({ id: 'changing-workspace', title: '工作区分区' });
+    const view = render(
+      monitor({ surfaces: [surface], bridge, workspace: { id: 'w1', name: '甲' } }),
+    );
+    await screen.findByTitle('工作区分区');
+    await report('changing-workspace', { active: true, count: 1 });
+    const opens = bridge.call.mock.calls.length;
+
+    view.rerender(monitor({ surfaces: [surface], bridge, workspace: { id: 'w2', name: '乙' } }));
+    expect(sectionElement('changing-workspace')?.getAttribute('data-section-state')).toBe(
+      'loading',
+    );
+    await waitFor(() => expect(bridge.call.mock.calls.length).toBe(opens + 1));
+    await waitFor(() =>
+      expect(sectionElement('changing-workspace')?.querySelector('iframe')).not.toBeNull(),
+    );
+    const port = handshake('changing-workspace');
+    const response = new Promise<unknown>((resolve) => {
+      port.onmessage = (event) => resolve(event.data);
+    });
+    port.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'new-workspace',
+      capability: 'workspace.current',
+      input: {},
+    });
+    expect(await response).toEqual({
+      kind: 'topos.surface.response',
+      requestId: 'new-workspace',
+      outcome: { ok: true, value: { workspace: { id: 'w2', name: '乙' } } },
+    });
+  });
+
   it('目录声明的分区按 order 排进 App 自带分区之间，标题在 iframe 外由 App 绘制', async () => {
     globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
     const bridge = okBridge();

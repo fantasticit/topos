@@ -89,6 +89,7 @@ export interface ConversationWorkspaceProps {
   readonly route: MainRoute;
   readonly routeLayout?: PluginCatalogSurface['layout'] | undefined;
   readonly sessionId: string | null;
+  readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
   readonly management: ReactNode;
   readonly header: (controls: {
     readonly inspectorOpen: boolean;
@@ -225,7 +226,7 @@ function conversationOfProps(
 function inspectorSectionsOf(
   props: Pick<
     ConversationWorkspaceProps,
-    'overlays' | 'sessionId' | 'current' | 'transcript' | 'summon'
+    'overlays' | 'sessionId' | 'current' | 'transcript' | 'summon' | 'workspace'
   >,
 ): InspectorSectionsInput | undefined {
   const inspector = props.overlays?.inspector;
@@ -238,6 +239,7 @@ function inspectorSectionsOf(
         summons: summonCardsOf(props.summon),
         onReveal: revealPluginCard,
         conversation: conversationOfProps(props),
+        workspace: props.workspace,
       };
 }
 
