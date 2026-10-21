@@ -1,8 +1,14 @@
-/* 成员卡界面：透明底、无外边距，高度由内容决定（平台按上报的高度给落点）。 */
+/*
+ * 成员卡与团队活动共用的内嵌文档：高度由内容决定（平台按上报值给 iframe 落点）。
+ * tokens.css 的全屏 App 根规则固定三层为 100% 并裁切溢出；不解除它们，
+ * ResizeObserver 只能量到 iframe 初始高度，卡片和活动内容都会在中途被截断。
+ */
 html,
 body,
 #root {
   margin: 0;
+  height: auto;
+  overflow: visible;
   background: transparent;
 }
 
