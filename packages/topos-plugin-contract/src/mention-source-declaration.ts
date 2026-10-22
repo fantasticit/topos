@@ -6,7 +6,15 @@ export const MENTION_SOURCE_TITLE_LIMIT = 24;
 /** 占位提示上限：嵌进输入框占位句「@ 引用<提示>或文件」仍是一行。 */
 export const MENTION_SOURCE_HINT_LIMIT = 12;
 
-const DECLARATION_KEYS = ['id', 'title', 'hint', 'list', 'insert'] as const;
+const DECLARATION_KEYS = [
+  'id',
+  'title',
+  'hint',
+  'list',
+  'insert',
+  'trigger',
+  'mentionKind',
+] as const;
 const NAME = 'toposPlugin.declares.mentionSources';
 
 function fail(message: string): never {
@@ -18,6 +26,25 @@ function boundedText(value: unknown, limit: number, name: string): string {
     return fail(`${name} 必须是 1–${String(limit)} 个字符的非空文本。`);
   }
   return value;
+}
+
+function slashFieldsOf(raw: Record<string, unknown>, name: string) {
+  if (raw.trigger === undefined) {
+    if (raw.mentionKind !== undefined) {
+      return fail(`${name}.mentionKind 只供 slash 来源使用。`);
+    }
+    return {};
+  }
+  if (raw.trigger !== 'slash') {
+    return fail(`${name}.trigger 只认 slash。`);
+  }
+  if (typeof raw.mentionKind !== 'string' || !/^[a-z][a-z0-9-]*$/u.test(raw.mentionKind)) {
+    return fail(`${name}.mentionKind 必须是合法的引用种类。`);
+  }
+  if (raw.hint !== undefined || raw.insert !== undefined) {
+    return fail(`${name} 的 slash 来源不能设置 @ 专用字段。`);
+  }
+  return { trigger: 'slash' as const, mentionKind: raw.mentionKind };
 }
 
 function declarationOf(
@@ -52,12 +79,13 @@ function declarationOf(
       ? {}
       : { hint: boundedText(raw.hint, MENTION_SOURCE_HINT_LIMIT, `${name}.hint`) }),
     list: raw.list,
+    ...slashFieldsOf(raw, name),
     ...(raw.insert === 'recipient' ? { insert: 'recipient' as const } : {}),
   });
 }
 
 /**
- * 解析插件登记的通用 `@` 候选来源（design §23.22）。平台只认一个节标题、一个可选的占位提示与
+ * 解析插件登记的通用输入框候选来源（design §23.22）。平台只认一个节标题、一个可选的占位提示与
  * 一个列举方法——经本插件自己的 control 取候选，且必须是本插件已声明的方法：一份来源不能借别家
  * 插件的 control 列出东西。同一份 manifest 内 `id` 不得重复。
  */

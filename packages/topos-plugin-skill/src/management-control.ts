@@ -16,6 +16,7 @@ import { forgetDisabledSkill, readSkillState, setSkillEnabled } from './state.js
 
 export const SKILL_MANAGEMENT_METHODS = [
   'skill.list',
+  'skill.composer.list',
   'skill.avatar',
   'skill.read',
   'skill.write',
@@ -171,6 +172,18 @@ export async function handleSkillManagement(
   const workspace = await workspaceOf(context, params);
   if (method === 'skill.list') {
     return listSkills(workspace);
+  }
+  if (method === 'skill.composer.list') {
+    const listed = await listSkills(workspace);
+    return {
+      items: listed
+        .filter((item) => item.enabled)
+        .map((item) => ({
+          id: item.name,
+          label: item.displayName ?? item.name,
+          ...(item.description === undefined ? {} : { detail: item.description }),
+        })),
+    };
   }
   if (method === 'skill.state') {
     const state = await readSkillState(workspace.process.docs, workspace.userId);

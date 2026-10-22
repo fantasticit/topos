@@ -28,6 +28,7 @@ export interface MentionScope {
 
 export interface MentionPort {
   readonly sections: readonly MentionSection[];
+  readonly slashSections?: readonly MentionSection[] | undefined;
   /** 所属插件已停用的来源：`@` 列表底部据此画一行通用提示（S-APP-17）。 */
   readonly dormant: readonly DormantMentionSource[];
   refresh(): void;
@@ -121,7 +122,10 @@ export function useMentionCandidates(input: {
   }, [key, input.bridge, refresh]);
 
   return {
-    sections: answer.key === key ? answer.sections : [],
+    sections:
+      answer.key === key ? answer.sections.filter((section) => section.trigger !== 'slash') : [],
+    slashSections:
+      answer.key === key ? answer.sections.filter((section) => section.trigger === 'slash') : [],
     dormant,
     refresh,
   };

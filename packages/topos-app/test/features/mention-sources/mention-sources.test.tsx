@@ -133,6 +133,30 @@ describe('一份来源的答复', () => {
 });
 
 describe('取用', () => {
+  it('斜杠来源与 @ 来源分流，且停用来源不会出现', async () => {
+    const slash = {
+      id: 'guides',
+      title: '指引',
+      list: 'guides.list',
+      trigger: 'slash' as const,
+      mentionKind: 'guide',
+    };
+    const call = vi.fn(async () => ({ items: [{ id: 'research', label: '研究' }] }));
+    const bridge = { call };
+    const catalog = [row('@fixture/a', 'active', [slash]), row('@fixture/b', 'disabled', [slash])];
+    const { result } = renderHook(() =>
+      useMentionCandidates({
+        bridge,
+        catalog,
+        scope: { workspaceId: 'w' },
+      }),
+    );
+    await waitFor(() =>
+      expect(result.current.slashSections?.[0]?.candidates[0]?.id).toBe('research'),
+    );
+    expect(result.current.sections).toEqual([]);
+    expect(result.current.slashSections).toHaveLength(1);
+  });
   it('显式带 owner 与作用域调用；作用域在答复回来前变了，那一份答复丢弃', async () => {
     const resolvers: ((value: unknown) => void)[] = [];
     const call = vi.fn(

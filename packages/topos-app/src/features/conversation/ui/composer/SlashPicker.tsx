@@ -45,6 +45,21 @@ const SECTIONS: readonly { kind: SlashPickKind; name: string }[] = [
   { kind: 'expert', name: 'experts' },
 ];
 
+function sectionsOf(
+  items: readonly SlashPick[],
+): readonly { kind: SlashPickKind; name: string; key: string }[] {
+  const extensions = new Map<string, string>();
+  for (const item of items) {
+    if (item.kind === 'extension' && item.sectionKey !== undefined) {
+      extensions.set(item.sectionKey, item.section ?? '扩展');
+    }
+  }
+  return [
+    ...SECTIONS.map((section) => ({ ...section, key: section.kind })),
+    ...[...extensions].map(([key, name]) => ({ kind: 'extension' as const, key, name })),
+  ];
+}
+
 export function SlashPicker(props: {
   items: readonly SlashPick[];
   active: number;
@@ -72,15 +87,22 @@ export function SlashPicker(props: {
       role="listbox"
       {...(maxHeight === undefined ? {} : { style: { maxHeight } })}
     >
-      {SECTIONS.map((section) => {
+      {sectionsOf(props.items).map((section) => {
         const rows = props.items
           .map((item, index) => ({ item, index }))
-          .filter((row) => row.item.kind === section.kind);
+          .filter(
+            (row) =>
+              row.item.kind === section.kind &&
+              (section.kind !== 'extension' || row.item.sectionKey === section.key),
+          );
         if (rows.length === 0) {
           return null;
         }
         return (
-          <div key={section.kind} className={styles.section} data-slash-section={section.name}>
+          <div key={section.key} className={styles.section} data-slash-section={section.key}>
+            {section.kind === 'extension' ? (
+              <div className={styles.sectionLabel}>{section.name}</div>
+            ) : null}
             {rows.map(({ item, index }) => (
               <SlashRow
                 key={`${item.kind}:${item.id}`}

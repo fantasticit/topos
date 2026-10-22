@@ -4,6 +4,7 @@ import {
   revealDelta,
   slashAtLineStart,
   slashNeedle,
+  slashEffectOf,
   slashPicks,
   stepActive,
 } from '@/features/launchpad/model/slash-picker.js';
@@ -32,6 +33,23 @@ describe('斜杠命令位置', () => {
 });
 
 describe('斜杠清单', () => {
+  it('列出插件候选，过滤后保留来源与引用类型', () => {
+    const picks = slashPicks({
+      experts: [],
+      needle: '研究',
+      extensions: [
+        {
+          owner: '@fixture/a',
+          source: 'guides',
+          title: '可用指引',
+          mentionKind: 'guide',
+          candidates: [{ id: 'research', label: '研究', detail: '资料归纳' }],
+        },
+      ],
+    });
+    expect(picks).toMatchObject([{ kind: 'extension', id: 'research', section: '可用指引' }]);
+    expect(slashEffectOf(picks[0]!)).toEqual({ on: 'mention', kind: 'guide' });
+  });
   it('列出专家并按标识或摘要过滤', () => {
     expect(slashPicks({ experts, needle: '' }).map((item) => item.id)).toEqual(['reviewer']);
     expect(slashPicks({ experts, needle: '审阅' }).map((item) => item.id)).toEqual(['reviewer']);

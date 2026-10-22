@@ -23,6 +23,7 @@ describe('技能插件入口', () => {
       ['control', 'skill.archive-upload.finish'],
       ['control', 'skill.archive-upload.abort'],
       ['control', 'skill.list'],
+      ['control', 'skill.composer.list'],
       ['control', 'skill.avatar'],
       ['control', 'skill.read'],
       ['control', 'skill.write'],

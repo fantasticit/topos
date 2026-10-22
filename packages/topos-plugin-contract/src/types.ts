@@ -272,7 +272,7 @@ export interface PluginFileSourceDeclaration {
 }
 
 /**
- * 插件登记的一份 `@` 候选来源（design §23.22）：`@` 列表里一节 Agent 提及候选。`title` 是节标题，
+ * 插件登记的一份输入框候选来源（design §23.22）：缺省出现在 `@` 列表，声明 trigger 后出现在 `/` 列表。`title` 是节标题，
  * `hint` 在有候选时嵌进输入框占位句；`list` 是本插件 `declares.controls` 里的方法名。平台只按被调的
  * 来源标注条目归属，不解析候选标识。
  */
@@ -281,6 +281,10 @@ export interface PluginMentionSourceDeclaration {
   readonly title: string;
   readonly hint?: string | undefined;
   readonly list: string;
+  /** 缺省由 @ 唤起；slash 来源仅出现在 / 清单。 */
+  readonly trigger?: 'slash' | undefined;
+  /** slash 来源插入的通用引用种类，与输入变换所认的文法相同。 */
+  readonly mentionKind?: string | undefined;
   /**
    * 选中后怎么落进草稿（design §23.15 v2 修订·偏差 2）：缺省在光标处插一条提及；`recipient` 把它
    * 放到草稿开头作为这一句的收件人（整句交给它，主模型的选择器随之收起）。
