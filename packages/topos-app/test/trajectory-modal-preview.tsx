@@ -21,14 +21,51 @@ const surface = {
   layout: 'panel',
   lifecycle: 'runtime',
 } as const;
+const params = new URLSearchParams(window.location.search);
+const embedded = params.has('embedded');
+const surfacePath = params.get('surfacePath');
 const bridge = {
   previewOrigin: window.location.origin,
-  async call() {
+  async call(method: string) {
+    if (method === 'session.replay') {
+      const prompt = Array.from({ length: 18 }, (_, index) => `第 ${index + 1} 段运行记录。`).join(
+        '\n\n',
+      );
+      return {
+        events: 48,
+        runs: [
+          {
+            runId: 'run-layout',
+            status: 'ok',
+            turns: 1,
+            steps: 40,
+            durationMs: 4_200,
+            warnings: [],
+            entries: [
+              { kind: 'system-prompt', seq: 1, at: 1_000, text: prompt },
+              ...Array.from({ length: 40 }, (_, index) => ({
+                kind: 'assistant',
+                seq: index + 2,
+                at: 1_100 + index * 50,
+                durationMs: 30,
+                text: `第 ${index + 1} 条记录`,
+                toolCalls: [],
+              })),
+            ],
+          },
+        ],
+      };
+    }
     return {
-      path: '/test/trajectory-modal-child.html',
+      path:
+        surfacePath ??
+        (embedded
+          ? '/test/fixtures/embedded-scroll-surface.ts'
+          : '/test/trajectory-modal-child.html'),
       nonce: 'preview-nonce',
       sessionToken: 'preview-session',
       generation: 1,
+      ...(embedded ? { execution: 'embedded', exportName: 'mountPluginSurface' } : {}),
     };
   },
   attach() {},

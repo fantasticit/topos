@@ -57,6 +57,12 @@
   height: 100%;
 }
 
+.dialogBody > :global([data-plugin-surface]),
+.dialogBody :global([data-plugin-surface-root]) {
+  min-height: 0;
+  height: 100%;
+}
+
 .loading {
   height: 72px;
   margin: 20px var(--space-page-inline);

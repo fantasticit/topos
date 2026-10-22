@@ -165,13 +165,43 @@ describe('轨迹插件独立界面布局', () => {
     expect([geometry.detailStayed, geometry.ledgerStayed]).toEqual([0, 0]);
   });
 
-  it('短账本只保留真实条目高度，指向标记不丢失泳道底色', () => {
+  it('短账本只保留真实条目高度，但仍申请稳定的弹窗阅读高度', () => {
     expect(geometry.shortCanvasHeight).toBeLessThan(geometry.shortViewportHeight);
-    expect(geometry.shortReportedHeight).toBeLessThan(geometry.longReportedHeight);
+    expect(geometry.shortReportedHeight).toBeGreaterThanOrEqual(680);
+    expect(geometry.shortReportedHeight).toBe(geometry.longReportedHeight);
     expect(geometry.markColorAfter).toBe(geometry.markColorBefore);
   });
 
   it('排列控件、时间线和账本条目沿紧凑左侧轴排列', () => {
     expect(Math.max(...geometry.leftOffsets)).toBeLessThanOrEqual(18);
+  });
+
+  it('窄窗口详情覆盖账本，正文在面板内滚动', async () => {
+    const narrow = await browser.newPage({ viewport: { width: 680, height: 560 } });
+    try {
+      const origin = server.resolvedUrls?.local[0] ?? '';
+      await narrow.goto(`${origin}test/trajectory-layout.html`);
+      await narrow.locator('[data-trajectory-ledger] button').first().click();
+      await narrow.getByRole('tab', { name: '内容' }).click();
+      const measurements = await narrow.evaluate(() => {
+        const root = document.querySelector<HTMLElement>('#root');
+        const detail = document.querySelector<HTMLElement>('[data-trajectory-detail]');
+        const body = detail?.querySelector<HTMLElement>('[role="tabpanel"]');
+        if (!root || !detail || !body) {
+          throw new Error('窄窗口详情未完整挂载');
+        }
+        body.scrollTop = 500;
+        return {
+          rootOverflow: root.scrollHeight - root.clientHeight,
+          detailPosition: getComputedStyle(detail).position,
+          bodyScrolled: body.scrollTop,
+        };
+      });
+      expect(measurements.rootOverflow).toBe(0);
+      expect(measurements.detailPosition).toBe('absolute');
+      expect(measurements.bodyScrolled).toBeGreaterThan(0);
+    } finally {
+      await narrow.close();
+    }
   });
 });

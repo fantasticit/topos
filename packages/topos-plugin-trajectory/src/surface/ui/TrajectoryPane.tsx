@@ -1,21 +1,15 @@
 import { ArrowsClockwise, MagnifyingGlass, X } from '@phosphor-icons/react';
 import type { SessionReplay } from '@topos/core/observability';
 import { Button } from 'antd';
-import {
-  useDeferredValue,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-} from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { trajectoryOf, type TrajectoryRecord } from '../../model/trajectory-model.js';
 import { filterTrajectory } from '../../model/trajectory-search.js';
 import { TrajectoryDetail } from './TrajectoryDetail.js';
 import { TrajectoryLedger } from './TrajectoryLedger.js';
 import { TrajectoryTimeline } from './TrajectoryTimeline.js';
 import styles from './trajectory-pane.module.css';
+
+const PREFERRED_DIALOG_CONTENT_HEIGHT = 760;
 
 export interface TrajectoryPaneProps {
   readonly active: boolean;
@@ -47,7 +41,6 @@ export function TrajectoryPane({
   const [refresh, setRefresh] = useState(0);
   const returnFocus = useRef<HTMLElement | undefined>(undefined);
   const request = useRef(0);
-  const pane = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!active || sessionId === null) {
@@ -88,23 +81,11 @@ export function TrajectoryPane({
     [model, visibleIds],
   );
 
-  useLayoutEffect(() => {
-    if (onHeightChange === undefined || pane.current === null) {
-      return;
+  useEffect(() => {
+    if (active) {
+      onHeightChange?.(PREFERRED_DIALOG_CONTENT_HEIGHT);
     }
-    const root = pane.current;
-    const toolbar = root.querySelector<HTMLElement>(`.${styles.toolbar}`);
-    const timeline = root.querySelector<HTMLElement>(`.${styles.timeline}`);
-    const canvas = root.querySelector<HTMLElement>(`.${styles.ledgerCanvas}`);
-    const extra = root.querySelector<HTMLElement>(`.${styles.error}`);
-    const contentHeight = canvas?.offsetHeight ?? 160;
-    onHeightChange(
-      (toolbar?.offsetHeight ?? 40) +
-        (timeline?.offsetHeight ?? 0) +
-        contentHeight +
-        (extra?.offsetHeight ?? 0),
-    );
-  }, [active, error, model, onHeightChange, records, runs]);
+  }, [active, onHeightChange]);
 
   const closeDetail = () => {
     setSelected(undefined);
@@ -152,7 +133,7 @@ export function TrajectoryPane({
     return <div className={styles.empty}>请先选择一条会话，再查看运行轨迹。</div>;
   }
   return (
-    <div className={styles.root} data-trajectory-pane="true" ref={pane}>
+    <div className={styles.root} data-trajectory-pane="true">
       <div className={styles.primary}>
         <div className={styles.toolbar}>
           <div className={styles.modeGroup} aria-label="轨迹排列方式">
