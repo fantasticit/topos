@@ -29,7 +29,8 @@
     "@topos/core": "workspace:*",
     "antd": "^6.6.0",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "xgplayer": "^3.0.26"
   },
   "devDependencies": {
     "@nslide/sdk-react": "file:../../vendor/nslide/nslide-sdk-react-0.1.0-topos.7.tgz",

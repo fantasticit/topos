@@ -10,6 +10,7 @@ import { RpcError } from '@/platform/host/rpc-client.js';
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('工作区文件浏览器', () => {
@@ -36,6 +37,92 @@ describe('工作区文件浏览器', () => {
     const firstSignal = browser.read.mock.calls[0]?.[2] as AbortSignal | undefined;
     fireEvent.click(screen.getByRole('treeitem', { name: 'second.txt' }));
     expect(firstSignal?.aborted).toBe(true);
+  });
+
+  it('切换、关闭和卸载预览时撤销旧媒体地址', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
+    const release = vi.fn(async () => undefined);
+    const browser = {
+      list: vi.fn(async () => ({
+        entries: [
+          { kind: 'file' as const, name: 'first.mp3', path: 'first.mp3' },
+          { kind: 'file' as const, name: 'second.mp3', path: 'second.mp3' },
+        ],
+        nextOffset: null,
+      })),
+      read: vi.fn(async (_workspaceId: string, file: string) => ({
+        name: file,
+        mediaType: 'audio/mpeg',
+        bytes: '',
+        mediaPreviewToken: file,
+        mediaPreviewUrl: `http://127.0.0.1:4321/media-preview/${file}`,
+        revision: '1',
+      })),
+      revision: vi.fn(async () => '1'),
+      release,
+    } satisfies WorkspaceBrowserPort;
+    const view = render(
+      <WorkspaceFileBrowser browser={browser} workspaceId="w1" onClose={vi.fn()} />,
+    );
+    fireEvent.click(await screen.findByRole('treeitem', { name: 'first.mp3' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-preview-id="first.mp3"]')).not.toBeNull(),
+    );
+    fireEvent.click(screen.getByRole('treeitem', { name: 'second.mp3' }));
+    await waitFor(() => expect(release).toHaveBeenCalledWith('first.mp3'));
+    fireEvent.click(screen.getByRole('button', { name: '关闭预览' }));
+    await waitFor(() => expect(release).toHaveBeenCalledWith('second.mp3'));
+    fireEvent.click(screen.getByRole('treeitem', { name: 'first.mp3' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-preview-id="first.mp3"]')).not.toBeNull(),
+    );
+    view.unmount();
+    await waitFor(() => expect(release).toHaveBeenCalledTimes(3));
+  });
+
+  it('旧文件读取晚到时立即撤销未展示的媒体地址', async () => {
+    let complete!: (value: {
+      name: string;
+      mediaType: string;
+      bytes: string;
+      mediaPreviewToken: string;
+      revision: string;
+    }) => void;
+    const pending = new Promise<Parameters<typeof complete>[0]>((resolve) => {
+      complete = resolve;
+    });
+    const release = vi.fn(async () => undefined);
+    const browser = {
+      list: vi.fn(async () => ({
+        entries: [
+          { kind: 'file' as const, name: 'slow.mp3', path: 'slow.mp3' },
+          { kind: 'file' as const, name: 'fast.txt', path: 'fast.txt' },
+        ],
+        nextOffset: null,
+      })),
+      read: vi.fn(async (_workspaceId: string, file: string) =>
+        file === 'slow.mp3'
+          ? pending
+          : { name: file, mediaType: 'text/plain', bytes: btoa('ready'), revision: '1' },
+      ),
+      revision: vi.fn(async () => '1'),
+      release,
+    } satisfies WorkspaceBrowserPort;
+    render(<WorkspaceFileBrowser browser={browser} workspaceId="w1" onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('treeitem', { name: 'slow.mp3' }));
+    fireEvent.click(screen.getByRole('treeitem', { name: 'fast.txt' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-preview-id="fast.txt"]')).not.toBeNull(),
+    );
+    complete({
+      name: 'slow.mp3',
+      mediaType: 'audio/mpeg',
+      bytes: '',
+      mediaPreviewToken: 'stale',
+      revision: '1',
+    });
+    await waitFor(() => expect(release).toHaveBeenCalledWith('stale'));
   });
   it('提供目录筛选、刷新和打开文件夹操作', async () => {
     const list = vi.fn(async () => ({

@@ -1,4 +1,5 @@
 import { failWorkspace, HostError } from './errors.js';
+import { revokeMediaPreview } from './media-preview.js';
 import type { ToposHost } from './host.js';
 import { optionalString, requiredString, requiredText } from './json-rpc.js';
 import {
@@ -41,4 +42,8 @@ export const workspaceBrowserMethods: Record<
       optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
       requiredString(params, 'path'),
     ),
+  'workspace.browser.release': async (host, params) => {
+    revokeMediaPreview(host, requiredString(params, 'token'));
+    return { released: true };
+  },
 };

@@ -15,6 +15,25 @@ import { afterEach, expect, it } from 'vitest';
 import { TEXT_PREVIEW_BYTE_LIMIT } from '@topos/ui/shared/file-preview/model/file-preview-text.js';
 import { FilePreviewBody } from '@topos/ui/shared/file-preview/ui/FilePreviewBody.js';
 
+it('共享预览正文把音视频交给媒体播放器', async () => {
+  const video = render(
+    <FilePreviewBody
+      item={{ mediaType: 'video/mp4', bytes: btoa('video'), name: 'demo.mp4' }}
+      mode="video"
+    />,
+  );
+  expect(video.container.querySelector('[data-preview-media="video"]')).not.toBeNull();
+  video.unmount();
+  const audio = render(
+    <FilePreviewBody
+      item={{ mediaType: 'audio/mpeg', bytes: btoa('audio'), name: 'voice.mp3' }}
+      mode="audio"
+    />,
+  );
+  expect(audio.container.querySelector('[data-preview-media="audio"]')).not.toBeNull();
+  audio.unmount();
+});
+
 afterEach(cleanup);
 
 function degraded(name: string, mediaType: string): Element | null {

@@ -7,6 +7,13 @@ import {
 import { TEXT_PREVIEW_BYTE_LIMIT } from '@topos/ui/shared/file-preview/model/file-preview-text.js';
 
 describe('产物预览形态', () => {
+  it('音视频按媒体类型识别，未知类型按文件名兜底', () => {
+    expect(previewModeOf('video/mp4', 'clip.bin')).toBe('video');
+    expect(previewModeOf('audio/mpeg; charset=binary', 'voice.bin')).toBe('audio');
+    expect(previewModeOf('', 'clip.WebM')).toBe('video');
+    expect(previewModeOf('application/octet-stream', 'voice.M4A')).toBe('audio');
+    expect(previewModeOf('application/zip', 'clip.mp4')).toBe('degraded');
+  });
   it('未知后缀仅在内容确实可按文本读取时使用文本预览', () => {
     expect(previewModeOf('application/octet-stream', 'notes.rst', btoa('Heading\n=======\n'))).toBe(
       'text',

@@ -23,7 +23,20 @@ export function createWorkspaceBrowserPort(bridge: HostBridge): WorkspaceBrowser
           path,
           ...(offset === 0 ? {} : { offset }),
         })) as Preview & { readonly nextOffset?: number | null };
+        if (signal?.aborted && chunk.mediaPreviewToken !== undefined) {
+          await bridge.call('workspace.browser.release', { token: chunk.mediaPreviewToken });
+        }
         signal?.throwIfAborted();
+        if (chunk.mediaPreviewToken !== undefined) {
+          if (bridge.previewOrigin === undefined) {
+            await bridge.call('workspace.browser.release', { token: chunk.mediaPreviewToken });
+            throw new Error('媒体预览地址不可用，请重试。');
+          }
+          return {
+            ...chunk,
+            mediaPreviewUrl: `${bridge.previewOrigin}/media-preview/${encodeURIComponent(chunk.mediaPreviewToken)}`,
+          };
+        }
         if (
           first !== undefined &&
           (chunk.revision !== first.revision ||
@@ -61,6 +74,9 @@ export function createWorkspaceBrowserPort(bridge: HostBridge): WorkspaceBrowser
         }
         throw cause;
       }
+    },
+    async release(token) {
+      await bridge.call('workspace.browser.release', { token });
     },
   };
 }

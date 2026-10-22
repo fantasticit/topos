@@ -6,9 +6,11 @@ export interface RetrievedPayload {
   readonly bytes: string;
   /** 客户端根据宿主端口与短期预览凭据组装；宿主 RPC 不直接返回 URL。 */
   readonly htmlPreviewUrl?: string;
+  readonly mediaPreviewUrl?: string;
 }
 
-export type PreviewMode = 'html' | 'image' | 'markdown' | 'text' | 'pdf' | 'pptx' | 'degraded';
+export type PreviewMode =
+  'html' | 'image' | 'markdown' | 'text' | 'pdf' | 'pptx' | 'audio' | 'video' | 'degraded';
 
 const PPTX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
@@ -63,6 +65,29 @@ const IMAGE_MEDIA_TYPES: Readonly<Record<string, string>> = {
   svg: 'image/svg+xml',
   webp: 'image/webp',
 };
+
+const MEDIA_FILE_TYPES: Readonly<Record<string, string>> = {
+  mp4: 'video/mp4',
+  m4v: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+  ogv: 'video/ogg',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  aac: 'audio/aac',
+  wav: 'audio/wav',
+  oga: 'audio/ogg',
+  ogg: 'audio/ogg',
+  flac: 'audio/flac',
+};
+
+export function mediaFileTypeOf(mediaType: string, name: string): string {
+  const normalized = mediaType.split(';')[0]?.trim().toLowerCase() ?? '';
+  if (normalized.startsWith('audio/') || normalized.startsWith('video/')) {
+    return normalized;
+  }
+  return MEDIA_FILE_TYPES[extensionOf(name)] ?? normalized;
+}
 
 /**
  * 按后缀认得出的纯文本。**只在媒体类型说不出话时才用**（见 {@link previewModeOf} 末尾）。
@@ -178,6 +203,13 @@ function filenameModeOf(name: string): PreviewMode | undefined {
   if (IMAGE_EXTENSIONS.has(extension)) {
     return 'image';
   }
+  const mediaType = MEDIA_FILE_TYPES[extension];
+  if (mediaType?.startsWith('audio/')) {
+    return 'audio';
+  }
+  if (mediaType?.startsWith('video/')) {
+    return 'video';
+  }
   if (extension === 'pptx') {
     return 'pptx';
   }
@@ -225,10 +257,24 @@ function likelyTextOf(name: string, base64: string): boolean {
   }
 }
 
-export function previewModeOf(mediaType: string, name: string = '', bytes?: string): PreviewMode {
-  const normalized = mediaType.split(';')[0]?.trim().toLowerCase() ?? '';
+function mediaPreviewModeOf(normalized: string): 'image' | 'audio' | 'video' | undefined {
   if (normalized.startsWith('image/')) {
     return 'image';
+  }
+  if (normalized.startsWith('audio/')) {
+    return 'audio';
+  }
+  if (normalized.startsWith('video/')) {
+    return 'video';
+  }
+  return undefined;
+}
+
+export function previewModeOf(mediaType: string, name: string = '', bytes?: string): PreviewMode {
+  const normalized = mediaType.split(';')[0]?.trim().toLowerCase() ?? '';
+  const mediaMode = mediaPreviewModeOf(normalized);
+  if (mediaMode !== undefined) {
+    return mediaMode;
   }
   if (normalized === 'application/pdf') {
     return 'pdf';

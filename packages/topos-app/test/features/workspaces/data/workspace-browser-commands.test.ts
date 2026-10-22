@@ -74,3 +74,49 @@ describe('工作区文件分块预览', () => {
     expect(call).toHaveBeenCalledTimes(1);
   });
 });
+
+it('工作区媒体凭据使用宿主公开来源组装，不把控制面凭据放进地址', async () => {
+  const call = vi.fn(async () => ({
+    name: 'recording.mp3',
+    mediaType: 'audio/mpeg',
+    bytes: '',
+    mediaPreviewToken: 'one/two',
+    revision: '1',
+  }));
+  const browser = createWorkspaceBrowserPort({
+    call,
+    previewOrigin: 'http://127.0.0.1:4321',
+  } as unknown as HostBridge);
+  const payload = await browser.read('w1', 'recording.mp3');
+  expect(payload.mediaPreviewUrl).toBe('http://127.0.0.1:4321/media-preview/one%2Ftwo');
+  expect(call).toHaveBeenCalledWith('workspace.browser.read', {
+    workspaceId: 'w1',
+    path: 'recording.mp3',
+  });
+  await browser.release?.('one/two');
+  expect(call).toHaveBeenCalledWith('workspace.browser.release', { token: 'one/two' });
+});
+
+it('媒体读取晚于取消返回时撤销凭据', async () => {
+  const controller = new AbortController();
+  const call = vi.fn(async (method: string) => {
+    if (method === 'workspace.browser.read') {
+      controller.abort();
+      return {
+        name: 'recording.mp3',
+        mediaType: 'audio/mpeg',
+        bytes: '',
+        mediaPreviewToken: 'late-token',
+        revision: '1',
+      };
+    }
+    return undefined;
+  });
+  await expect(
+    createWorkspaceBrowserPort({
+      call,
+      previewOrigin: 'http://127.0.0.1:4321',
+    } as unknown as HostBridge).read('w1', 'recording.mp3', controller.signal),
+  ).rejects.toMatchObject({ name: 'AbortError' });
+  expect(call).toHaveBeenCalledWith('workspace.browser.release', { token: 'late-token' });
+});

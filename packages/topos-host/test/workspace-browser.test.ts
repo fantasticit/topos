@@ -151,6 +151,23 @@ describe('工作区文件浏览', () => {
     });
   });
 
+  it('音视频文件按类型识别并能分块读取', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const root = (await host.workspaceOf('w1')).scope.root;
+      await writeFile(path.join(root, 'recording.mp3'), 'audio data');
+      await writeFile(path.join(root, 'demo.mp4'), 'video data');
+      const audio = await readWorkspacePreview(root, 'recording.mp3', 4);
+      const video = await readWorkspacePreview(root, 'demo.mp4', 4);
+      expect(audio.mediaType).toBe('audio/mpeg');
+      expect(video.mediaType).toBe('video/mp4');
+      expect(Buffer.from(audio.bytes, 'base64').toString()).toBe('audi');
+      expect(Buffer.from(video.bytes, 'base64').toString()).toBe('vide');
+      expect(audio.nextOffset).toBe(4);
+      expect(video.nextOffset).toBe(4);
+    });
+  });
+
   it('原地覆盖同样大小的文件并恢复修改时间后，版本仍然变化', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);

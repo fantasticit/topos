@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>音视频文件预览初稿</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 42px; background: #f1f3f5; color: #20242a; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+      h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -.025em; }
+      .lead { margin: 0 0 28px; color: #626b76; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+      .label { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 10px; color: #555e69; font-size: 13px; font-weight: 650; }
+      .label small { color: #808893; font-weight: 400; }
+      .pane { display: flex; flex-direction: column; height: 325px; overflow: hidden; border: 1px solid #d8dde3; border-radius: 14px; background: #fff; }
+      .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; border-bottom: 1px solid #e4e7eb; }
+      .identity { min-width: 0; }
+      .filename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+      .meta { margin-top: 2px; color: #7a838f; font-size: 12px; }
+      .actions { display: flex; align-items: center; gap: 15px; color: #69727e; }
+      .actions svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+      .body { display: flex; flex: 1; min-height: 0; padding: 16px; }
+      .video { position: relative; display: flex; align-items: center; justify-content: center; flex: 1; overflow: hidden; border-radius: 9px; background: #15191e; }
+      .video::before { content: ""; position: absolute; width: 56%; aspect-ratio: 16 / 9; border: 1px solid #43505d; border-radius: 3px; background: linear-gradient(155deg, #364657, #1d2732); }
+      .play-large { position: relative; z-index: 1; display: grid; width: 52px; height: 52px; place-items: center; border: 1px solid #ffffff66; border-radius: 50%; background: #121820bb; }
+      .play-large svg { width: 21px; height: 21px; fill: #fff; margin-left: 3px; }
+      .controls { position: absolute; right: 0; bottom: 0; left: 0; display: flex; align-items: center; gap: 12px; padding: 18px 16px 12px; color: #fff; background: linear-gradient(transparent, #0d1119df); font-size: 12px; }
+      .controls svg { width: 16px; height: 16px; fill: currentColor; }
+      .track { flex: 1; height: 4px; overflow: hidden; border-radius: 3px; background: #ffffff66; }
+      .track > span { display: block; width: 28%; height: 100%; background: #f4f6f8; }
+      .audio { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; width: 100%; border: 1px solid #e5e8ec; border-radius: 9px; background: #f8f9fb; }
+      .audio-mark { display: grid; width: 56px; height: 56px; place-items: center; border-radius: 13px; background: #e9eef4; color: #536b87; }
+      .audio-mark svg { width: 27px; height: 27px; fill: currentColor; }
+      .audio-controls { display: flex; align-items: center; gap: 12px; width: min(78%, 410px); color: #4a535e; font-size: 12px; }
+      .audio-controls .track { background: #d2d8df; }
+      .audio-controls .track > span { width: 0; background: #4d6b8c; }
+      .audio-controls .play { display: grid; width: 32px; height: 32px; flex: none; place-items: center; border-radius: 50%; background: #273848; color: #fff; }
+      .audio-controls svg { width: 14px; height: 14px; fill: currentColor; }
+      .audio-controls .play svg { margin-left: 2px; }
+      .note { margin-top: 10px; color: #75808b; font-size: 12px; }
+      .states { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 22px; }
+      .state { display: flex; align-items: center; gap: 13px; min-height: 68px; padding: 16px 18px; border: 1px solid #d8dde3; border-radius: 12px; background: #fff; }
+      .spinner { width: 18px; height: 18px; flex: none; border: 2px solid #d8e0e8; border-top-color: #566b80; border-radius: 50%; }
+      .state strong { display: block; font-size: 13px; }
+      .state span { color: #6a7480; font-size: 12px; }
+      .error-mark { display: grid; width: 22px; height: 22px; flex: none; place-items: center; border: 1.5px solid #a75454; border-radius: 50%; color: #a75454; font-weight: 700; }
+      .foot { margin-top: 20px; color: #69737e; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1>音视频文件预览 · S-MEDIA-01</h1>
+    <p class="lead">沿用现有文件预览栏。媒体默认暂停，用户主动播放；下载与关闭保留在原位置。</p>
+    <main class="grid">
+      <section>
+        <p class="label">视频 · 初始暂停 <small>宽栏示意</small></p>
+        <div class="pane">
+          <div class="head"><div class="identity"><div class="filename">产品演示.mp4</div><div class="meta">可用 · 视频 · 18.4 MB</div></div><div class="actions"><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></div></div>
+          <div class="body"><div class="video"><div class="play-large"><svg viewBox="0 0 24 24"><path d="M5 2v20l17-10z"/></svg></div><div class="controls"><svg viewBox="0 0 24 24"><path d="M5 2v20l17-10z"/></svg><span>00:00 / 02:14</span><div class="track"><span></span></div><span>音量</span><span>全屏</span></div></div></div>
+        </div>
+        <p class="note">点击播放或按键激活后进入播放；切换文件或关闭预览时立即停止。</p>
+      </section>
+      <section>
+        <p class="label">音频 · 初始暂停 <small>窄栏也保留完整进度条</small></p>
+        <div class="pane">
+          <div class="head"><div class="identity"><div class="filename">会议录音.mp3</div><div class="meta">可用 · 音频 · 5.8 MB</div></div><div class="actions"><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></div></div>
+          <div class="body"><div class="audio"><div class="audio-mark"><svg viewBox="0 0 24 24"><path d="M15 3v12.3a4 4 0 1 1-2-3.46V6l8-2v3z"/></svg></div><div class="audio-controls"><div class="play"><svg viewBox="0 0 24 24"><path d="M5 2v20l17-10z"/></svg></div><span>00:00</span><div class="track"><span></span></div><span>03:42</span><span>音量</span></div></div></div>
+        </div>
+        <p class="note">无虚构封面或波形；播放器只呈现文件真实的时长与播放状态。</p>
+      </section>
+    </main>
+    <div class="states">
+      <div class="state"><div class="spinner"></div><div><strong>正在准备预览</strong><span>读取文件期间保留当前预览栏，不自动播放。</span></div></div>
+      <div class="state"><div class="error-mark">!</div><div><strong>无法播放此媒体</strong><span>当前设备可能不支持文件编码；可下载后用本地应用打开。</span></div></div>
+    </div>
+    <p class="foot">设计初稿 · 2026-10-21 · 媒体画面、文件名、大小和时长均为脱敏示意；暗色主题沿用产品 token。</p>
+  </body>
+</html>
