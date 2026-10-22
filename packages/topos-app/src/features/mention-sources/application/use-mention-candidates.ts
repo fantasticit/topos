@@ -99,19 +99,29 @@ export function useMentionCandidates(input: {
     readonly sections: readonly MentionSection[];
   }>({ key: '', sections: [] });
   const latest = useRef({ key, bridge: input.bridge, scope: input.scope, sources });
+  const requestId = useRef(0);
   latest.current = { key, bridge: input.bridge, scope: input.scope, sources };
 
   const refresh = useCallback(() => {
     const current = latest.current;
+    const id = ++requestId.current;
+    setAnswer((previous) =>
+      previous.key === current.key && previous.sections.length === 0
+        ? previous
+        : { key: current.key, sections: [] },
+    );
     if (current.bridge === undefined || current.scope.workspaceId === '') {
       return;
     }
     if (current.sources.length === 0) {
-      setAnswer({ key: current.key, sections: [] });
       return;
     }
     void listMentionSections(current.bridge, current.sources, current.scope).then((sections) => {
-      if (latest.current.key === current.key && latest.current.bridge === current.bridge) {
+      if (
+        requestId.current === id &&
+        latest.current.key === current.key &&
+        latest.current.bridge === current.bridge
+      ) {
         setAnswer({ key: current.key, sections });
       }
     });

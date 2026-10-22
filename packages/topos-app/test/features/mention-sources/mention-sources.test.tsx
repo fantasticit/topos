@@ -133,6 +133,52 @@ describe('一份来源的答复', () => {
 });
 
 describe('取用', () => {
+  it('同一作用域连续刷新时只接受最后一次请求的答复', async () => {
+    const resolvers: ((value: unknown) => void)[] = [];
+    const call = vi.fn(
+      () =>
+        new Promise<unknown>((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
+    const bridge = { call };
+    const catalog = [row('@fixture/a', 'active')];
+    const { result } = renderHook(() =>
+      useMentionCandidates({ bridge, catalog, scope: { workspaceId: 'w' } }),
+    );
+    act(() => result.current.refresh());
+    expect(resolvers).toHaveLength(2);
+    await act(async () => {
+      resolvers[1]?.({ items: [{ id: 'new', label: '新候选' }] });
+    });
+    await act(async () => {
+      resolvers[0]?.({ items: [{ id: 'old', label: '旧候选' }] });
+    });
+    expect(result.current.sections[0]?.candidates.map((one) => one.id)).toEqual(['new']);
+  });
+
+  it('重新打开候选时先清除上一次名单，避免停用项仍可选', async () => {
+    const resolvers: ((value: unknown) => void)[] = [];
+    const bridge = {
+      call: vi.fn(
+        () =>
+          new Promise<unknown>((resolve) => {
+            resolvers.push(resolve);
+          }),
+      ),
+    };
+    const catalog = [row('@fixture/a', 'active')];
+    const { result } = renderHook(() =>
+      useMentionCandidates({ bridge, catalog, scope: { workspaceId: 'w' } }),
+    );
+    await act(async () => {
+      resolvers[0]?.({ items: [{ id: 'old', label: '已停用' }] });
+    });
+    expect(result.current.sections[0]?.candidates[0]?.id).toBe('old');
+    act(() => result.current.refresh());
+    expect(result.current.sections).toEqual([]);
+  });
+
   it('斜杠来源与 @ 来源分流，且停用来源不会出现', async () => {
     const slash = {
       id: 'guides',
@@ -165,11 +211,12 @@ describe('取用', () => {
           resolvers.push(resolve);
         }),
     );
+    const bridge = { call };
     const catalog = [row('@fixture/a', 'active')];
     const { result, rerender } = renderHook(
       (props: { sessionId: string }) =>
         useMentionCandidates({
-          bridge: { call },
+          bridge,
           catalog,
           scope: {
             workspaceId: 'w',
@@ -212,10 +259,12 @@ describe('取用', () => {
       }
       return { items: [{ id: 'ok', label: '可用' }] };
     });
+    const bridge = { call };
+    const catalog = [row('@fixture/a', 'active'), row('@fixture/b', 'active')];
     const { result } = renderHook(() =>
       useMentionCandidates({
-        bridge: { call },
-        catalog: [row('@fixture/a', 'active'), row('@fixture/b', 'active')],
+        bridge,
+        catalog,
         scope: { workspaceId: 'w' },
       }),
     );
