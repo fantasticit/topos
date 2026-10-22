@@ -12,6 +12,7 @@ export async function workspaceContextForHost(
 ): Promise<WorkspaceContext> {
   const cached = workspaces.get(workspaceId);
   if (cached !== undefined && !cached.disposed) {
+    await restoreSandboxRoot(cached);
     await openHostPluginWorkspaceScope(host, workspaceId);
     return cached;
   }

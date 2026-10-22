@@ -74,6 +74,23 @@ async function openHost(fixed?: { home: string; homedir: string }) {
 }
 
 describe('沙箱根在打开时补齐', () => {
+  it('应用未重启时工作区仍在缓存中，目录被移走后再次使用仍能启动命令', async () => {
+    const { host } = await openHost();
+    try {
+      await host.createWorkspace('缓存中的空间');
+      const first = await host.workspaceOf('缓存中的空间');
+      await rm(first.scope.root, { recursive: true, force: true });
+      expect(await spawnErrorIn(first.scope.root)).toBeDefined();
+
+      const cached = await host.workspaceOf('缓存中的空间');
+
+      expect(cached).toBe(first);
+      expect(await spawnErrorIn(cached.scope.root)).toBeUndefined();
+    } finally {
+      host.dispose();
+    }
+  });
+
   it('工作空间还在、目录被删了，再打开时目录回来，命令起得来', async () => {
     const first = await openHost();
     let root: string;
