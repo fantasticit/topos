@@ -44,8 +44,11 @@ export function FilePreviewPane(props: {
   );
   // 整份文件拼成的 data URL，按内容记住：这一栏随对话页每帧重渲。
   const download = useMemo(
-    () => `data:${props.item.mediaType};base64,${props.item.bytes}`,
-    [props.item.mediaType, props.item.bytes],
+    () =>
+      props.item.mediaPreviewUrl === undefined
+        ? `data:${props.item.mediaType};base64,${props.item.bytes}`
+        : `${props.item.mediaPreviewUrl}?download=1`,
+    [props.item.mediaType, props.item.bytes, props.item.mediaPreviewUrl],
   );
   return (
     <aside

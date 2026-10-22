@@ -46,6 +46,25 @@ it('空文件呈现明确状态且不创建媒体地址', () => {
   expect(URL.createObjectURL).not.toHaveBeenCalled();
 });
 
+it('短期媒体地址直接交给播放器，音频隐藏节点不进入键盘顺序', async () => {
+  const view = render(
+    <MediaPreview
+      mode="audio"
+      name="long.mp3"
+      bytes=""
+      src="http://127.0.0.1:1234/media-preview/token"
+    />,
+  );
+  await waitFor(() => expect(view.container.querySelector('audio')).not.toBeNull());
+  expect(view.container.querySelector('audio')?.getAttribute('src')).toBe(
+    'http://127.0.0.1:1234/media-preview/token',
+  );
+  expect(view.container.querySelector('audio')?.tabIndex).toBe(-1);
+  expect(view.container.querySelector('[aria-hidden="true"]')?.hasAttribute('inert')).toBe(true);
+  expect(URL.createObjectURL).not.toHaveBeenCalled();
+  view.unmount();
+});
+
 it('切换媒体时先释放旧地址再建立新播放器', async () => {
   const view = render(<MediaPreview mode="audio" name="first.mp3" bytes={btoa('first')} />);
   await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledOnce());

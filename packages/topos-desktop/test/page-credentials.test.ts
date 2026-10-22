@@ -114,6 +114,10 @@ describe('内容安全策略', () => {
     expect(csp?.['connect-src']).toContain('blob:');
   });
 
+  it('音视频播放器可读取本地 Blob 和工作区的短期流式地址', () => {
+    expect(csp?.['media-src']).toEqual(expect.arrayContaining(['blob:', 'http://127.0.0.1:*']));
+  });
+
   it('把该关的关上', () => {
     expect(csp?.['object-src']).toEqual(["'none'"]);
     expect(csp?.['frame-ancestors']).toEqual(["'none'"]);

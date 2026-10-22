@@ -1,6 +1,8 @@
 # 音视频文件预览行为
 
-屏幕 S-MEDIA-01，v1，2026-10-21，状态：初稿／待确认。[初稿图片](../../assets/media-preview-v1.png) · [可编辑源](../../assets/media-preview-v1.html)。
+屏幕 S-MEDIA-01，v1，2026-10-21，状态：初稿／待确认。[可编辑源](../../assets/media-preview-v1.html)。
+
+![音视频预览初稿](../../assets/media-preview-v1.png)
 
 ## 场景：播放工作区和资料库中的视频
 

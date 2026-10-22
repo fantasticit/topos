@@ -17,6 +17,7 @@ export function retrievePayloadOf(
     bytes?: unknown;
     name?: unknown;
     htmlPreviewToken?: unknown;
+    mediaPreviewToken?: unknown;
   };
   if (typeof item.mediaType !== 'string' || typeof item.bytes !== 'string') {
     return undefined;
@@ -28,6 +29,11 @@ export function retrievePayloadOf(
     ...(typeof item.htmlPreviewToken === 'string' && previewOrigin !== undefined
       ? {
           htmlPreviewUrl: `${previewOrigin}/html-preview/${encodeURIComponent(item.htmlPreviewToken)}`,
+        }
+      : {}),
+    ...(typeof item.mediaPreviewToken === 'string' && previewOrigin !== undefined
+      ? {
+          mediaPreviewUrl: `${previewOrigin}/media-preview/${encodeURIComponent(item.mediaPreviewToken)}`,
         }
       : {}),
   };

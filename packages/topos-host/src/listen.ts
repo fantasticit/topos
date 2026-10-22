@@ -14,6 +14,7 @@ import {
 } from './bootstrap-credential.js';
 import { dispatchControl } from './control.js';
 import { serveHtmlPreview } from './html-preview.js';
+import { serveMediaPreview } from './media-preview.js';
 import { parseEnvelope } from './envelope.js';
 import type { ToposHost } from './host.js';
 import { desktopSnapshotOf, serveHttp } from './http-face.js';
@@ -306,6 +307,10 @@ function servePublicHttp(
     return true;
   }
   if (serveHtmlPreview(options.host, request, response, url)) {
+    return true;
+  }
+  if (url.pathname.startsWith('/media-preview/')) {
+    void serveMediaPreview(options.host, request, response, url);
     return true;
   }
   if (!url.pathname.startsWith('/plugin-surface/')) {

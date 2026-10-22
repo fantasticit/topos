@@ -74,6 +74,7 @@ export const FilePreviewBody = memo(function FilePreviewBody(props: {
         mode={props.mode}
         name={props.name ?? props.item.name ?? ''}
         bytes={props.item.bytes}
+        src={props.item.mediaPreviewUrl}
         mediaType={props.item.mediaType}
       />
     );

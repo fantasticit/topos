@@ -6,6 +6,7 @@ export interface RetrievedPayload {
   readonly bytes: string;
   /** 客户端根据宿主端口与短期预览凭据组装；宿主 RPC 不直接返回 URL。 */
   readonly htmlPreviewUrl?: string;
+  readonly mediaPreviewUrl?: string;
 }
 
 export type PreviewMode =

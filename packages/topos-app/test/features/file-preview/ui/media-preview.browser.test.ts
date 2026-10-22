@@ -58,6 +58,9 @@ it('真实浏览器可建立音视频播放器并在亮暗、窄窗保留控件'
       ).toBe(false);
       expect(await page.locator('[data-preview-media-state="failed"]').count()).toBe(0);
       expect(await page.getByRole('button', { name: '播放音频' }).isVisible()).toBe(true);
+      expect(
+        await page.locator('audio').evaluate((media) => (media as HTMLAudioElement).tabIndex),
+      ).toBe(-1);
       const overflow = await page
         .locator('[data-preview-media="audio"]')
         .evaluate((element) => element.scrollWidth > element.clientWidth);

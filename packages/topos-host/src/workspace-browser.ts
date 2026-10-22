@@ -108,7 +108,7 @@ export async function listWorkspaceDirectory(
   };
 }
 
-function mediaTypeOf(name: string): string {
+export function workspaceMediaTypeOf(name: string): string {
   const ext = path.extname(name).toLowerCase();
   const types: Record<string, string> = {
     '.md': 'text/markdown',
@@ -143,7 +143,7 @@ function revisionOf(info: BigIntStats): string {
   return `${String(info.mtimeNs)}:${String(info.ctimeNs)}:${String(info.size)}:${String(info.ino)}`;
 }
 
-async function openPreviewFile(root: string, relative: string) {
+export async function openPreviewFile(root: string, relative: string) {
   if (relative === '') {
     throw new HostError('INVALID_PARAMS', '请选择要预览的文件。');
   }
@@ -212,7 +212,7 @@ export async function readWorkspacePreview(
     const next = offset + read;
     return {
       name: path.basename(target),
-      mediaType: mediaTypeOf(target),
+      mediaType: workspaceMediaTypeOf(target),
       bytes: chunk.toString('base64'),
       revision: revisionOf(info),
       nextOffset: BigInt(next) < info.size ? next : null,
@@ -239,6 +239,28 @@ export async function readWorkspacePreviewFor(
   offset = 0,
 ) {
   const workspace = await host.workspaceOf(workspaceId);
+  const { file, info, target } = await openPreviewFile(workspace.scope.root, relative);
+  try {
+    const mediaType = workspaceMediaTypeOf(target);
+    if (mediaType.startsWith('audio/') || mediaType.startsWith('video/')) {
+      if (offset !== 0) {
+        throw new HostError('INVALID_PARAMS', '预览读取位置无效。', { rpcCode: -32602 });
+      }
+      if (info.size === 0n) {
+        return { name: path.basename(target), mediaType, bytes: '', revision: revisionOf(info) };
+      }
+      const { grantMediaPreview } = await import('./media-preview.js');
+      return {
+        name: path.basename(target),
+        mediaType,
+        bytes: '',
+        mediaPreviewToken: grantMediaPreview(host, workspace.scope.root, relative),
+        revision: revisionOf(info),
+      };
+    }
+  } finally {
+    await file.close();
+  }
   return readWorkspacePreview(
     workspace.scope.root,
     relative,

@@ -19,7 +19,10 @@ export interface WorkspaceBrowserPort {
     readonly name?: string;
     readonly mediaType: string;
     readonly bytes: string;
+    readonly mediaPreviewUrl?: string;
+    readonly mediaPreviewToken?: string;
     readonly revision: string;
   }>;
   revision(workspaceId: string, path: string): Promise<string | null>;
+  release?(token: string): Promise<void>;
 }

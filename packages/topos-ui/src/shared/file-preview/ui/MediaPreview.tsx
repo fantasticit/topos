@@ -29,18 +29,21 @@ export function MediaPreview(props: {
   mode: 'audio' | 'video';
   name: string;
   bytes: string;
+  src?: string | undefined;
   mediaType?: string;
 }) {
   const mount = useRef<HTMLDivElement>(null);
   const active = useRef<AudioPlayer | null>(null);
-  const [state, setState] = useState<MediaState>(props.bytes === '' ? 'empty' : 'loading');
+  const [state, setState] = useState<MediaState>(
+    props.bytes === '' && !props.src ? 'empty' : 'loading',
+  );
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(0.8);
 
   useEffect(() => {
-    if (props.bytes === '' || mount.current === null) {
+    if ((props.bytes === '' && !props.src) || mount.current === null) {
       setState('empty');
       return;
     }
@@ -65,12 +68,18 @@ export function MediaPreview(props: {
         if (disposed) {
           return;
         }
-        const bytes = bytesFromBase64(props.bytes);
-        const mediaType = mediaFileTypeOf(props.mediaType ?? '', props.name);
-        objectUrl = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mediaType }));
+        if (props.src === undefined) {
+          const bytes = bytesFromBase64(props.bytes);
+          const mediaType = mediaFileTypeOf(props.mediaType ?? '', props.name);
+          objectUrl = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mediaType }));
+        }
+        const url = props.src ?? objectUrl;
+        if (url === undefined) {
+          throw new Error('媒体地址不可用');
+        }
         player = new Player({
           el: element,
-          url: objectUrl,
+          url,
           mediaType: props.mode,
           autoplay: false,
           volume: 0.8,
@@ -78,6 +87,7 @@ export function MediaPreview(props: {
           width: '100%',
           height: '100%',
           keyShortcut: props.mode === 'video',
+          tabindex: props.mode === 'audio' ? -1 : 0,
         });
         active.current = player;
         player.on('error', fail);
@@ -111,7 +121,7 @@ export function MediaPreview(props: {
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [props.bytes, props.mediaType, props.mode, props.name]);
+  }, [props.bytes, props.mediaType, props.mode, props.name, props.src]);
 
   return (
     <div
@@ -119,7 +129,13 @@ export function MediaPreview(props: {
       data-preview-media={props.mode}
       data-preview-media-state={state}
     >
-      <div ref={mount} className={styles.player} aria-label={props.name} />
+      <div
+        ref={mount}
+        className={styles.player}
+        aria-label={props.name}
+        aria-hidden={props.mode === 'audio'}
+        inert={props.mode === 'audio'}
+      />
       {props.mode === 'audio' && state === 'ready' ? (
         <div className={styles.audioControls}>
           <button

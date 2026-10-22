@@ -20,7 +20,7 @@ import type {
 } from '@/features/workspaces/model/workspace-browser.js';
 import styles from './workspace-file-browser.module.css';
 
-type Preview = RetrievedPayload & { id: string; name: string };
+type Preview = RetrievedPayload & { id: string; name: string; mediaPreviewToken?: string };
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : '读取失败，请重试。';
@@ -234,6 +234,16 @@ export default function WorkspaceFileBrowser(props: {
   const lastRevision = useRef<string | null>(null);
   const previewAbort = useRef<AbortController | null>(null);
 
+  useEffect(() => {
+    const token = preview?.mediaPreviewToken;
+    const browser = props.browser;
+    return () => {
+      if (token !== undefined) {
+        void browser?.release?.(token)?.catch(() => undefined);
+      }
+    };
+  }, [preview?.mediaPreviewToken, props.browser]);
+
   function closeBrowser() {
     onClose.current();
     opener.current?.focus();
@@ -284,6 +294,8 @@ export default function WorkspaceFileBrowser(props: {
           lastRevision.current = payload.revision ?? null;
           setPreview({ ...payload, id: entry.path, name: entry.name });
           setPreviewError(null);
+        } else if (payload.mediaPreviewToken !== undefined) {
+          void props.browser.release?.(payload.mediaPreviewToken)?.catch(() => undefined);
         }
       } catch (cause) {
         if (current === request.current) {
