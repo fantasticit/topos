@@ -64,11 +64,6 @@ export function PptxPreview(props: {
           env: { editorUrl: url, signal: controller.signal },
           data: {
             callback: {
-              onReady: () => {
-                if (!disposed) {
-                  setState('ready');
-                }
-              },
               onError: () => {
                 if (!disposed) {
                   setState('failed');

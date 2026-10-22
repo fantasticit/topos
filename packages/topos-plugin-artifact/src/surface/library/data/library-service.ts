@@ -14,6 +14,7 @@ import { asLibraryPage, type LibraryPage } from './library-parse.js';
  * 超出的部分由页顶那句交代指路，不是悄悄没了。
  */
 export const LIBRARY_PAGE_LIMIT = 2000;
+const PREVIEW_CHUNK_BYTES = 3 * 1024 * 1024;
 
 /** 这一页只用得上界面桥的这两样：平台能力与本插件 control（硬切 C3c 自 App 迁入隔离界面）。 */
 export interface LibrarySurfaceCalls {
@@ -23,7 +24,11 @@ export interface LibrarySurfaceCalls {
 
 export interface LibraryService {
   search(kind: string): Promise<LibraryPage>;
-  retrieve(id: string, workspaceId: string | undefined): Promise<RetrievedPayload | undefined>;
+  retrieve(
+    id: string,
+    workspaceId: string | undefined,
+    signal?: AbortSignal,
+  ): Promise<RetrievedPayload | undefined>;
   explain(id: string, workspaceId: string | undefined): Promise<ArtifactExplanation | undefined>;
   reveal(id: string, workspaceId: string | undefined): Promise<void>;
   remove(id: string, workspaceId: string): Promise<void>;
@@ -51,6 +56,80 @@ function previewOriginOf(): string | undefined {
   }
 }
 
+function chunkMetadataOf(raw: unknown, payload: RetrievedPayload, offset: number) {
+  const revision =
+    typeof raw === 'object' && raw !== null && 'revision' in raw ? raw.revision : undefined;
+  const next =
+    typeof raw === 'object' && raw !== null && 'nextOffset' in raw ? raw.nextOffset : null;
+  if (revision !== undefined && typeof revision !== 'string') {
+    throw new Error('文件预览分块无效，请重试。');
+  }
+  if (
+    next !== null &&
+    next !== undefined &&
+    (typeof next !== 'number' ||
+      !Number.isSafeInteger(next) ||
+      next <= offset ||
+      payload.bytes.endsWith('='))
+  ) {
+    throw new Error('文件预览分块无效，请重试。');
+  }
+  return { revision, next };
+}
+
+async function retrievePreview(
+  client: LibrarySurfaceCalls,
+  id: string,
+  workspaceId: string | undefined,
+  signal?: AbortSignal,
+): Promise<RetrievedPayload | undefined> {
+  const chunks: string[] = [];
+  let offset = 0;
+  let first: RetrievedPayload | undefined;
+  let firstRevision: string | undefined;
+  for (;;) {
+    if (signal?.aborted) {
+      return undefined;
+    }
+    const raw = await client.callControl(
+      'library.retrieve',
+      withWorkspace({ id, offset, length: PREVIEW_CHUNK_BYTES }, workspaceId),
+    );
+    if (signal?.aborted) {
+      return undefined;
+    }
+    const payload = retrievePayloadOf(raw, previewOriginOf());
+    if (payload === undefined) {
+      if (first === undefined) {
+        return undefined;
+      }
+      throw new Error('文件预览内容不完整，请重试。');
+    }
+    const { revision, next } = chunkMetadataOf(raw, payload, offset);
+    if (
+      first !== undefined &&
+      (payload.mediaType !== first.mediaType ||
+        payload.name !== first.name ||
+        revision !== firstRevision)
+    ) {
+      throw new Error('文件在读取时发生变化，请重新预览。');
+    }
+    if (first === undefined) {
+      firstRevision = revision;
+    }
+    first ??= payload;
+    chunks.push(payload.bytes);
+    if (next === null || next === undefined) {
+      return {
+        ...first,
+        bytes: chunks.join(''),
+        ...(payload.htmlPreviewUrl === undefined ? {} : { htmlPreviewUrl: payload.htmlPreviewUrl }),
+      };
+    }
+    offset = next;
+  }
+}
+
 export function createLibraryService(client: LibrarySurfaceCalls): LibraryService {
   return {
     async search(kind) {
@@ -62,12 +141,7 @@ export function createLibraryService(client: LibrarySurfaceCalls): LibraryServic
         .catch(() => []);
       return asLibraryPage(raw);
     },
-    async retrieve(id, workspaceId) {
-      return retrievePayloadOf(
-        await client.callControl('library.retrieve', withWorkspace({ id }, workspaceId)),
-        previewOriginOf(),
-      );
-    },
+    retrieve: (id, workspaceId, signal) => retrievePreview(client, id, workspaceId, signal),
     async explain(id, workspaceId) {
       const raw = await client
         .callControl('library.explain', withWorkspace({ id }, workspaceId))

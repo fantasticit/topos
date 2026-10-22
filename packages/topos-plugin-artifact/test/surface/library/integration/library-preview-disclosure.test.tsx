@@ -1,5 +1,5 @@
 import { retrievePayloadOf } from '@topos/ui/shared/file-preview/model/index.js';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { LibraryPane } from '@/surface/library/ui/AppLibrary.js';
@@ -21,6 +21,66 @@ const FILE: LibraryRow = {
 };
 
 describe('资料库预览的渐进披露', () => {
+  it('读取失败时显示当前文件的错误且不留下未处理的拒绝', async () => {
+    render(
+      <LibraryPane
+        items={[FILE]}
+        onRetrieve={() => Promise.reject(new Error('文件在读取时发生变化，请重新预览。'))}
+      />,
+    );
+    fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
+    await waitFor(() => expect(document.querySelector('[data-preview-error]')).not.toBeNull());
+  });
+  it('后选文件先完成时，旧文件的迟到结果不覆盖当前预览', async () => {
+    let finishFirst: ((value: { mediaType: string; bytes: string }) => void) | undefined;
+    let calls = 0;
+    let firstSignal: AbortSignal | undefined;
+    const first = new Promise<{ mediaType: string; bytes: string }>((resolve) => {
+      finishFirst = resolve;
+    });
+    render(
+      <LibraryPane
+        items={[FILE]}
+        onRetrieve={(_id, _workspaceId, signal) => {
+          if (calls++ === 0) {
+            firstSignal = signal;
+            return first;
+          }
+          return Promise.resolve({ mediaType: 'text/plain', bytes: btoa('second') });
+        }}
+      />,
+    );
+    fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
+    fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
+    expect(firstSignal?.aborted).toBe(true);
+    await waitFor(() =>
+      expect(document.querySelector('[data-preview-overlay]')?.textContent).toContain('second'),
+    );
+    await act(async () => finishFirst?.({ mediaType: 'text/plain', bytes: btoa('first') }));
+    expect(document.querySelector('[data-preview-overlay]')?.textContent).toContain('second');
+  });
+  it('旧文件的迟到错误不覆盖新预览', async () => {
+    let failFirst: ((cause: Error) => void) | undefined;
+    let calls = 0;
+    const first = new Promise<{ mediaType: string; bytes: string }>((_resolve, reject) => {
+      failFirst = reject;
+    });
+    render(
+      <LibraryPane
+        items={[FILE]}
+        onRetrieve={() =>
+          calls++ === 0
+            ? first
+            : Promise.resolve({ mediaType: 'text/plain', bytes: btoa('second') })
+        }
+      />,
+    );
+    fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
+    fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
+    await waitFor(() => expect(document.querySelector('[data-preview-overlay]')).not.toBeNull());
+    await act(async () => failFirst?.(new Error('迟到错误')));
+    expect(document.querySelector('[data-preview-error]')).toBeNull();
+  });
   it('默认只显示文件列表，点文件后才打开预览，关闭后恢复单栏', async () => {
     render(
       <LibraryPane

@@ -139,7 +139,9 @@ describe('接线：隔离界面把出处一路送到 owner', () => {
     fireEvent.click(document.querySelector('[data-library-id="far"]') as Element);
 
     await waitFor(() => {
-      expect(controlCalls(host, 'library.retrieve')).toEqual([{ id: 'far', workspaceId: 'other' }]);
+      expect(controlCalls(host, 'library.retrieve')).toEqual([
+        { id: 'far', workspaceId: 'other', offset: 0, length: 3145728 },
+      ]);
     });
   });
 });

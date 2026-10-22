@@ -13,6 +13,30 @@ afterEach(() => {
 });
 
 describe('工作区文件浏览器', () => {
+  it('改选文件时取消前一份仍在读取的预览', async () => {
+    const browser = {
+      list: vi.fn(async () => ({
+        entries: [
+          { kind: 'file' as const, name: 'first.txt', path: 'first.txt' },
+          { kind: 'file' as const, name: 'second.txt', path: 'second.txt' },
+        ],
+        nextOffset: null,
+      })),
+      read: vi.fn(async (_workspaceId: string, path: string, _signal?: AbortSignal) => ({
+        name: path,
+        mediaType: 'text/plain',
+        bytes: '',
+        revision: path,
+      })),
+      revision: vi.fn(async () => null),
+    } satisfies WorkspaceBrowserPort;
+    render(<WorkspaceFileBrowser browser={browser} workspaceId="w1" onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('treeitem', { name: 'first.txt' }));
+    await waitFor(() => expect(browser.read).toHaveBeenCalledOnce());
+    const firstSignal = browser.read.mock.calls[0]?.[2] as AbortSignal | undefined;
+    fireEvent.click(screen.getByRole('treeitem', { name: 'second.txt' }));
+    expect(firstSignal?.aborted).toBe(true);
+  });
   it('提供目录筛选、刷新和打开文件夹操作', async () => {
     const list = vi.fn(async () => ({
       entries: [

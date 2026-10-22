@@ -34,7 +34,11 @@ export async function openLibraryRow(
   item: LibraryRow,
   handlers: {
     onRetrieve?:
-      | ((id: string, workspaceId: string | undefined) => Promise<RetrievedPayload | undefined>)
+      | ((
+          id: string,
+          workspaceId: string | undefined,
+          signal?: AbortSignal,
+        ) => Promise<RetrievedPayload | undefined>)
       | undefined;
     onExplain?:
       | ((id: string, workspaceId: string | undefined) => Promise<ArtifactExplanation | undefined>)
@@ -42,13 +46,20 @@ export async function openLibraryRow(
   },
   setPreview: (value: (RetrievedPayload & { id: string; name: string }) | null) => void,
   setExplained: (value: ArtifactExplanation | null) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   if (item.status !== 'cleaned') {
-    const payload = await handlers.onRetrieve?.(item.id, item.workspaceId);
+    const payload = await handlers.onRetrieve?.(item.id, item.workspaceId, signal);
+    if (signal?.aborted) {
+      return;
+    }
     if (payload !== undefined) {
       setPreview({ ...payload, id: item.id, name: payload.name ?? item.name });
       return;
     }
+  }
+  if (signal?.aborted) {
+    return;
   }
   const explained = await handlers.onExplain?.(item.id, item.workspaceId);
   // 宿主给不出解释时不弹一个空壳浮层：一个什么都不说的弹窗比不弹更糟。

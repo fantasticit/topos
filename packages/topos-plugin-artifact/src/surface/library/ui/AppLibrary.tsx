@@ -1,8 +1,8 @@
 import { FileTruncationNotice } from '@topos/ui/shared/ui/FileTruncationNotice.js';
 import { useLibrarySelection } from './use-library-selection.js';
-import { Input, Select, Table } from 'antd';
+import { Alert, Input, Select, Table } from 'antd';
 import { FileMagnifyingGlass, FunnelSimple, MagnifyingGlass } from '@phosphor-icons/react';
-import { useEffect, useMemo, useState, type HTMLAttributes } from 'react';
+import { useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react';
 
 import { type LibraryRow } from '../model/library-row.js';
 import type { ListedWorkspace } from '@topos/ui/surface.js';
@@ -62,6 +62,7 @@ export function LibraryPane(props: {
   onRetrieve?: (
     id: string,
     workspaceId: string | undefined,
+    signal?: AbortSignal,
   ) => Promise<RetrievedPayload | undefined>;
   /**
    * 问一句"这份产物怎么了"。
@@ -112,6 +113,16 @@ export function LibraryPane(props: {
   const [preview, setPreview] = useState<
     (RetrievedPayload & { id: string; name: string; row: LibraryRow }) | null
   >(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const previewRequest = useRef(0);
+  const previewAbort = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      previewRequest.current += 1;
+      previewAbort.current?.abort();
+    },
+    [],
+  );
   const [explained, setExplained] = useState<ArtifactExplanation | null>(null);
   const previewResize = useLibraryPreviewResize();
   const visible = useMemo(
@@ -270,6 +281,15 @@ export function LibraryPane(props: {
         <span className={styles.resultCount}>{visible.length} 项</span>
       </header>
       {selection.controls}
+      {previewError === null ? null : (
+        <Alert
+          data-preview-error="true"
+          type="error"
+          showIcon
+          title="无法预览文件"
+          description={previewError}
+        />
+      )}
       <div
         ref={previewResize.contentRef}
         className={styles.content}
@@ -347,12 +367,34 @@ export function LibraryPane(props: {
               isDirectoryNode(item)
                 ? {}
                 : libraryRowProps(item, () => {
+                    const current = ++previewRequest.current;
+                    setPreviewError(null);
+                    previewAbort.current?.abort();
+                    const controller = new AbortController();
+                    previewAbort.current = controller;
                     void openLibraryRow(
                       item,
                       props,
-                      (value) => setPreview(value === null ? null : { ...value, row: item }),
-                      setExplained,
-                    );
+                      (value) => {
+                        if (current === previewRequest.current) {
+                          setPreview(value === null ? null : { ...value, row: item });
+                        }
+                      },
+                      (value) => {
+                        if (current === previewRequest.current) {
+                          setExplained(value);
+                        }
+                      },
+                      controller.signal,
+                    ).catch((cause: unknown) => {
+                      if (current === previewRequest.current && !controller.signal.aborted) {
+                        setPreviewError(
+                          cause instanceof Error && cause.message !== ''
+                            ? cause.message
+                            : '文件预览失败，请重试。',
+                        );
+                      }
+                    });
                   })
             }
           />
@@ -363,7 +405,11 @@ export function LibraryPane(props: {
             <PreviewOverlay
               item={preview}
               metadata={preview.row}
-              onClose={() => setPreview(null)}
+              onClose={() => {
+                previewRequest.current += 1;
+                previewAbort.current?.abort();
+                setPreview(null);
+              }}
               {...(props.onReveal === undefined ? {} : { onReveal: props.onReveal })}
             />
           </>

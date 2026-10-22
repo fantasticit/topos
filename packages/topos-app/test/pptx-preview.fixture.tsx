@@ -8,7 +8,11 @@ import { antdTheme } from '@/shared/theme/antd-theme.js';
 import '@/shared/theme/tokens.css';
 
 function base64Of(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes));
+  const chunks: string[] = [];
+  for (let offset = 0; offset < bytes.length; offset += 32_766) {
+    chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 32_766)));
+  }
+  return btoa(chunks.join(''));
 }
 
 async function main(): Promise<void> {

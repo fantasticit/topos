@@ -9,7 +9,8 @@
  * 内容寻址顺带得到两个性质：同样的内容只存一份；写入天然幂等，重试不会产生垃圾。
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { mkdir, open, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { BlobEntry, BlobLocator, BlobRef, BlobStore } from '../types.js';
@@ -31,6 +32,44 @@ function assertLocator(locator: BlobLocator): void {
 
 function isMissing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException | null)?.code === 'ENOENT';
+}
+
+async function readLocalBlobRange(
+  filePath: string,
+  locator: BlobLocator,
+  offset: number,
+  length: number,
+): Promise<{ readonly bytes: Uint8Array; readonly totalBytes: number }> {
+  assertLocator(locator);
+  if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(length) || length < 1) {
+    throw new StoreError('INVALID_ARGUMENT', '对象读取范围无效。');
+  }
+  const file = await open(filePath, constants.O_RDONLY | constants.O_NOFOLLOW).catch(
+    (cause: unknown) => {
+      if (isMissing(cause)) {
+        throw new StoreError('BLOB_NOT_FOUND', `定位符对应的对象不存在：${locator}`, { cause });
+      }
+      throw cause;
+    },
+  );
+  try {
+    const info = await file.stat();
+    if (offset > info.size) {
+      throw new StoreError('INVALID_ARGUMENT', '对象读取位置超出长度。');
+    }
+    const bytes = Buffer.alloc(Math.min(length, info.size - offset));
+    let read = 0;
+    while (read < bytes.length) {
+      const result = await file.read(bytes, read, bytes.length - read, offset + read);
+      if (result.bytesRead === 0) {
+        throw new StoreError('BLOB_CHANGED', '对象在读取时发生变化。');
+      }
+      read += result.bytesRead;
+    }
+    return { bytes, totalBytes: info.size };
+  } finally {
+    await file.close();
+  }
 }
 
 export function createLocalBlobStore(options: LocalBlobStoreOptions): BlobStore {
@@ -73,6 +112,9 @@ export function createLocalBlobStore(options: LocalBlobStoreOptions): BlobStore 
         throw cause;
       }
     },
+
+    getRange: (locator, offset, length) =>
+      readLocalBlobRange(fileOf(locator), locator, offset, length),
 
     async stat(locator: BlobLocator): Promise<BlobRef | undefined> {
       assertLocator(locator);

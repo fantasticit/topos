@@ -49,6 +49,77 @@ describe('列举', () => {
 });
 
 describe('每一条问路都带着出处', () => {
+  it('逐块读取完整文件后才交给预览器', async () => {
+    let offset = 0;
+    const client = fakeSurfaceClient({
+      'library.retrieve': () => {
+        const current = offset++;
+        return current === 0
+          ? {
+              name: 'slides.pptx',
+              mediaType: 'application/octet-stream',
+              bytes: 'YWJj',
+              nextOffset: 3,
+            }
+          : {
+              name: 'slides.pptx',
+              mediaType: 'application/octet-stream',
+              bytes: 'ZGVmZw==',
+              nextOffset: null,
+            };
+      },
+    });
+    const result = await createLibraryService(client).retrieve('a1', 'w-src');
+    expect(result?.bytes).toBe('YWJjZGVmZw==');
+    expect(controlCalls(client, 'library.retrieve')).toEqual([
+      { id: 'a1', workspaceId: 'w-src', offset: 0, length: 3145728 },
+      { id: 'a1', workspaceId: 'w-src', offset: 3, length: 3145728 },
+    ]);
+  });
+  it('同名同格式的资源在读取中切换时拒绝混拼', async () => {
+    let calls = 0;
+    const client = fakeSurfaceClient({
+      'library.retrieve': () =>
+        calls++ === 0
+          ? {
+              name: 'slides.pptx',
+              mediaType: 'application/octet-stream',
+              revision: 'one',
+              bytes: 'YWJj',
+              nextOffset: 3,
+            }
+          : {
+              name: 'slides.pptx',
+              mediaType: 'application/octet-stream',
+              revision: 'two',
+              bytes: 'ZGVmZw==',
+              nextOffset: null,
+            },
+    });
+
+    await expect(createLibraryService(client).retrieve('a1', 'w-src')).rejects.toThrow(
+      /文件在读取时发生变化/u,
+    );
+  });
+  it('取消预览后不再请求后续分块', async () => {
+    const controller = new AbortController();
+    const client = fakeSurfaceClient({
+      'library.retrieve': () => {
+        controller.abort();
+        return {
+          name: 'slides.pptx',
+          mediaType: 'application/octet-stream',
+          bytes: 'YWJj',
+          nextOffset: 3,
+        };
+      },
+    });
+
+    expect(
+      await createLibraryService(client).retrieve('a1', 'w-src', controller.signal),
+    ).toBeUndefined();
+    expect(controlCalls(client, 'library.retrieve')).toHaveLength(1);
+  });
   it('取内容、说明、定位、删除各带这一行自己的工作区', async () => {
     const client = fakeSurfaceClient({
       'library.retrieve': { mediaType: 'text/plain', bytes: 'aGk=' },
@@ -65,7 +136,9 @@ describe('每一条问路都带着出处', () => {
     await service.reveal('a1', 'w-src');
     await service.remove('a1', 'w-src');
 
-    expect(controlCalls(client, 'library.retrieve')).toEqual([{ id: 'a1', workspaceId: 'w-src' }]);
+    expect(controlCalls(client, 'library.retrieve')).toEqual([
+      { id: 'a1', workspaceId: 'w-src', offset: 0, length: 3145728 },
+    ]);
     expect(controlCalls(client, 'library.explain')).toEqual([{ id: 'a9', workspaceId: 'w-src' }]);
     expect(controlCalls(client, 'library.reveal')).toEqual([{ id: 'a1', workspaceId: 'w-src' }]);
     expect(controlCalls(client, 'library.delete')).toEqual([
