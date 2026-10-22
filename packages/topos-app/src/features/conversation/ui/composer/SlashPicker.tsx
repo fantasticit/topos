@@ -55,7 +55,7 @@ function sectionsOf(
     }
   }
   return [
-    ...SECTIONS.map((section) => ({ ...section, key: section.kind })),
+    ...SECTIONS.map((section) => ({ ...section, key: section.name })),
     ...[...extensions].map(([key, name]) => ({ kind: 'extension' as const, key, name })),
   ];
 }
