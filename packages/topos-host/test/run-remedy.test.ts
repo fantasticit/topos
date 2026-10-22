@@ -15,6 +15,7 @@
  * 改一句中文红一条用例——而那种用例只会拖着人不敢改文案。这里要钉的是**归因**：
  * 这一档给的是"工作目录"那一段，不是"沙箱后端"那一段。
  */
+import { rmSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -43,15 +44,23 @@ const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteT
  * `Bash` 装得上、命令真的被 spawn，然后**因为工作目录不在盘上而起不来**。
  * 本机（macOS）的真 seatbelt 会把不存在的工作区根当成非法策略拒掉，走不到那一步。
  */
+let removeBeforeSpawn: string | undefined;
+
 const passthrough: SandboxSeam = {
-  confine: (argv): ConfinedArgv => ({
-    backend: 'test-passthrough',
-    argv: [...argv],
-    // 宿主要求的是 `partial`；给 `full` 才不会在核对那一步先被挡下来。
-    enforcement: 'full',
-    denialSignatures: [],
-    runnerFailureRules: [],
-  }),
+  confine: (argv): ConfinedArgv => {
+    if (removeBeforeSpawn !== undefined && argv.some((part) => part.includes('echo hi'))) {
+      rmSync(removeBeforeSpawn, { recursive: true, force: true });
+      removeBeforeSpawn = undefined;
+    }
+    return {
+      backend: 'test-passthrough',
+      argv: [...argv],
+      // 宿主要求的是 `partial`；给 `full` 才不会在核对那一步先被挡下来。
+      enforcement: 'full',
+      denialSignatures: [],
+      runnerFailureRules: [],
+    };
+  },
 };
 
 /** 一开口就要跑命令的端点，随后闭嘴——重复同一个调用会把用例挂死。 */
@@ -108,11 +117,9 @@ describe('工作目录不在盘上导致整轮终止', () => {
       await host.createWorkspace('w1', 'w1');
       host.selectWorkspace('w1');
       await provisionModel(host);
-      // 打开一次把上下文喂进缓存，随后**把沙箱根从盘上删掉**：用户在文件管理器里
-      // 把工作空间的文件夹挪走就是这个形态。缓存住之后再删，打开时那次机会性补齐
-      // （`restoreSandboxRoot`）不会替它兜回来——那正是真实现场。
+      // 在沙箱完成路径校验后、真正 spawn 前移走目录，保留不可恢复的启动失败。
       const root = (await host.workspaceOf('w1')).scope.root;
-      await rm(root, { recursive: true, force: true });
+      removeBeforeSpawn = root;
       await host.createSession('s1', 'w1');
 
       const seen: unknown[] = [];
@@ -151,6 +158,7 @@ describe('工作目录不在盘上导致整轮终止', () => {
       // 反面：**不许**把沙箱那段接上去——这一档与沙箱后端毫无关系。
       expect(said).not.toContain(sandboxRemedyOf());
     } finally {
+      removeBeforeSpawn = undefined;
       host.dispose();
       await rm(home, { recursive: true, force: true, maxRetries: 20 });
     }
