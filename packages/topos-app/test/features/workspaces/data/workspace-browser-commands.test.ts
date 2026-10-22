@@ -113,11 +113,10 @@ it('媒体读取晚于取消返回时撤销凭据', async () => {
     return undefined;
   });
   await expect(
-    createWorkspaceBrowserPort({ call, previewOrigin: 'http://127.0.0.1:4321' } as unknown as HostBridge).read(
-      'w1',
-      'recording.mp3',
-      controller.signal,
-    ),
+    createWorkspaceBrowserPort({
+      call,
+      previewOrigin: 'http://127.0.0.1:4321',
+    } as unknown as HostBridge).read('w1', 'recording.mp3', controller.signal),
   ).rejects.toMatchObject({ name: 'AbortError' });
   expect(call).toHaveBeenCalledWith('workspace.browser.release', { token: 'late-token' });
 });
