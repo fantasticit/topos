@@ -236,12 +236,9 @@ export default function WorkspaceFileBrowser(props: {
 
   useEffect(() => {
     const token = preview?.mediaPreviewToken;
-    const browser = props.browser;
-    return () => {
-      if (token !== undefined) {
-        void browser?.release?.(token)?.catch(() => undefined);
-      }
-    };
+    return token === undefined
+      ? undefined
+      : () => void props.browser?.release?.(token)?.catch(() => undefined);
   }, [preview?.mediaPreviewToken, props.browser]);
 
   function closeBrowser() {
