@@ -12,6 +12,8 @@ describe('产出文件身份区', () => {
     ['ledger.xlsx', 'spreadsheet'],
     ['metrics.csv', 'csv'],
     ['screen.svg', 'image'],
+    ['recording.mp3', 'audio'],
+    ['demo.mp4', 'video'],
     ['src/answer.ts', 'code'],
     ['sources.zip', 'archive'],
     ['payload.unknown', 'file'],

@@ -105,6 +105,8 @@ describe('媒体类型与粗分类的推断', () => {
     expect(kindOf(mediaTypeOf('a.csv'))).toBe('data');
     expect(kindOf(mediaTypeOf('a.zip'))).toBe('archive');
     expect(kindOf(mediaTypeOf('a.py'))).toBe('code');
+    expect(mediaTypeOf('recording.mp3')).toBe('audio/mpeg');
+    expect(mediaTypeOf('demo.mp4')).toBe('video/mp4');
   });
 
   it('图像走前缀匹配：格式太多，逐个列举既列不全也没必要', () => {
