@@ -91,12 +91,16 @@ export function MediaPreview(props: {
         });
         active.current = player;
         player.on('error', fail);
-        player.on('loadedmetadata', () => setDuration(player?.duration ?? 0));
+        player.on('loadedmetadata', () => {
+          if (!disposed) {
+            setDuration(player?.duration ?? 0);
+            setState('ready');
+          }
+        });
         player.on('timeupdate', () => setCurrentTime(player?.currentTime ?? 0));
         player.on('play', () => setPlaying(true));
         player.on('pause', () => setPlaying(false));
         player.on('ended', () => setPlaying(false));
-        setState('ready');
       })
       .catch(() => {
         element.removeEventListener('error', fail, true);

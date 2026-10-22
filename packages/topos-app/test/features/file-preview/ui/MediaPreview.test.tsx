@@ -1,4 +1,4 @@
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { MediaPreview } from '@topos/ui/shared/file-preview/ui/MediaPreview.js';
@@ -38,6 +38,19 @@ it('音频使用 audio 元素，按文件名补全 Blob 类型', async () => {
   expect(view.container.querySelector('audio')?.autoplay).toBe(false);
   expect((vi.mocked(URL.createObjectURL).mock.calls[0]?.[0] as Blob).type).toBe('audio/mpeg');
   view.unmount();
+});
+
+it('媒体元数据加载完成后才显示音频播放控件', async () => {
+  const view = render(<MediaPreview mode="audio" name="slow.mp3" bytes={btoa('audio')} />);
+  const media = await waitFor(() => {
+    const element = view.container.querySelector('audio');
+    expect(element).not.toBeNull();
+    return element;
+  });
+  expect(view.container.querySelector('[data-preview-media-state="loading"]')).not.toBeNull();
+  expect(view.queryByRole('button', { name: '播放音频' })).toBeNull();
+  act(() => media?.dispatchEvent(new Event('loadedmetadata')));
+  await waitFor(() => expect(view.getByRole('button', { name: '播放音频' })).not.toBeNull());
 });
 
 it('空文件呈现明确状态且不创建媒体地址', () => {
@@ -82,6 +95,7 @@ it('媒体解码失败时给出下载后的处理路径', async () => {
     expect(element).not.toBeNull();
     return element;
   });
+  act(() => media?.dispatchEvent(new Event('loadedmetadata')));
   await waitFor(() =>
     expect(view.container.querySelector('[data-preview-media-state="ready"]')).not.toBeNull(),
   );
