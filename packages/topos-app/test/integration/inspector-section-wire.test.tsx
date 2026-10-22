@@ -5,14 +5,38 @@
  * → `ConversationWorkspace` → `ConversationInspector` → `ConversationMonitor`。
  */
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
 
 import { createFakeHost } from '../fake-host.js';
 
-afterEach(cleanup);
+const NativeMessageChannel = globalThis.MessageChannel;
+
+class TestPort {
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  peer?: TestPort;
+  postMessage(data: unknown): void {
+    queueMicrotask(() => this.peer?.onmessage?.({ data } as MessageEvent));
+  }
+  start(): void {}
+  close(): void {}
+}
+
+class TestMessageChannel {
+  readonly port1 = new TestPort();
+  readonly port2 = new TestPort();
+  constructor() {
+    this.port1.peer = this.port2;
+    this.port2.peer = this.port1;
+  }
+}
+
+afterEach(() => {
+  cleanup();
+  globalThis.MessageChannel = NativeMessageChannel;
+});
 
 function catalog(state: 'active' | 'disabled') {
   return [
@@ -74,6 +98,7 @@ function hostWith(state: { current: 'active' | 'disabled' }) {
 
 describe('会话检视分区槽接进 App 检视列', () => {
   it('目录声明的分区不改 App 即出现在「任务监控」页签，标题由 App 绘制', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
     const host = hostWith({ current: 'active' });
     render(
       <App
@@ -97,6 +122,41 @@ describe('会话检视分区槽接进 App 检视列', () => {
     expect(host.opened).toContainEqual({
       pluginId: '@fixture/section-owner',
       surfaceId: 'fixture-section',
+    });
+    const frame = section?.querySelector('iframe');
+    if (frame?.contentWindow === null || frame === null || frame === undefined) {
+      throw new Error('分区界面未打开。');
+    }
+    const post = vi.spyOn(frame.contentWindow, 'postMessage');
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: {
+          kind: 'topos.surface.connect',
+          nonce: 'section-nonce',
+          protocol: { major: 1, minor: 0 },
+          surfaceId: 'fixture-section',
+          generation: 1,
+        },
+      }),
+    );
+    const port = (post.mock.calls.at(-1) as unknown as [unknown, unknown, TestPort[]])?.[2]?.[0];
+    if (port === undefined) {
+      throw new Error('分区握手没有交付端口。');
+    }
+    const response = new Promise<unknown>((resolve) => {
+      port.onmessage = (event) => resolve(event.data);
+    });
+    port.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'workspace-current',
+      capability: 'workspace.current',
+      input: {},
+    });
+    expect(await response).toEqual({
+      kind: 'topos.surface.response',
+      requestId: 'workspace-current',
+      outcome: { ok: true, value: { workspace: { id: 'main', name: 'main' } } },
     });
   });
 

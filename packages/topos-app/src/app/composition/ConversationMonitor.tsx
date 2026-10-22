@@ -129,6 +129,7 @@ export function ConversationMonitor(props: {
   return (
     <div className={styles.monitor} data-monitor-pane="true">
       <InspectorSections
+        key={JSON.stringify([props.sessionId, props.sections?.workspace?.id])}
         input={props.sections ?? NO_SECTIONS}
         natives={natives}
         onAbsorbingOwners={setAbsorbing}

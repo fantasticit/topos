@@ -504,6 +504,7 @@ export function AppWorkspace(props: AppProps) {
               summon={summon}
               actions={actions}
               {...{ route: state.route, sessionId: state.currentSessionId }}
+              workspace={workspaces.find((workspace) => workspace.id === state.workspaceId)}
               view={navigation}
               workspaceFiles={fileColumn.files}
               onOpenWorkspaceFiles={fileColumn.open}

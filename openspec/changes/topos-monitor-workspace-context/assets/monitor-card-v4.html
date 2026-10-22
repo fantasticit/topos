@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>M3 成员卡可见内容与展开 · UX 初稿 v4</title>
+  <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+  <script>if (new URLSearchParams(location.search).get('scheme') === 'dark') document.documentElement.dataset.scheme = 'dark';</script>
+  <style>
+    html, body { height: auto; overflow: visible; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font); }
+    h1 { margin: 0 0 7px; font-size: var(--fs-xl); }
+    p { margin: 0; }
+    .meta { color: hsl(var(--subtle)); font-size: var(--fs-sm); }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 28px; }
+    .label { min-height: 38px; margin-bottom: 12px; color: hsl(var(--subtle)); font-size: var(--fs-sm); font-weight: 600; }
+    .canvas { min-height: 410px; padding: 20px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); background: hsl(var(--workspace-surface)); }
+    .card { padding: 12px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); background: hsl(var(--card)); }
+    .broken { max-height: 42px; }
+    .head { display: flex; align-items: center; gap: 8px; min-height: 27px; font-size: var(--fs-sm); }
+    .face { display: grid; flex: 0 0 24px; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: hsl(var(--tone-green) / .12); color: hsl(var(--tone-green)); }
+    .name { min-width: 0; overflow: hidden; color: hsl(var(--tone-green)); font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+    .tag { padding: 2px 8px; border-radius: 999px; background: hsl(var(--foreground) / .05); color: hsl(var(--subtle)); font-size: var(--fs-xs); white-space: nowrap; }
+    .state { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: hsl(var(--tone-rose) / .12); color: hsl(var(--tone-rose)); font-size: var(--fs-xs); }
+    .arrow { margin-left: 4px; color: hsl(var(--subtle)); }
+    .details { margin-top: 12px; padding-top: 12px; border-top: 1px solid hsl(var(--border)); font-size: var(--fs-sm); line-height: 1.55; }
+    .reason { margin-top: 10px; padding: 9px 10px; border-left: 2px solid hsl(var(--tone-rose)); border-radius: 5px; background: hsl(var(--tone-rose) / .07); }
+    .note { margin-top: 22px; color: hsl(var(--subtle)); font-size: var(--fs-sm); line-height: 1.5; }
+    @media(max-width: 850px) { body { padding: 18px; } .grid { grid-template-columns: 1fr; } .canvas { min-height: 180px; } }
+  </style>
+</head>
+<body>
+  <h1>M3 · 成员卡内容与展开</h1>
+  <p class="meta">UX 初稿 v4 · 2026-10-21 · 局部三态对照 · 示例数据</p>
+  <div class="grid">
+    <section><p class="label">修复前：卡片上限取初始内嵌视口，内容被压扁</p><div class="canvas"><article class="card broken"><div class="head"><span class="face">●</span><span class="name">市场分析</span><span class="tag">本机</span><span class="state">失败</span><span class="arrow">⌄</span></div></article></div></section>
+    <section><p class="label">修复后：展开态完整显示抬头与正文</p><div class="canvas"><article class="card"><div class="head"><span class="face">●</span><span class="name">市场分析</span><span class="tag">本机</span><span class="state">失败</span><span class="arrow">⌄</span></div><div class="details"><p>梳理市场数据并核对来源</p><p class="reason">执行未完成。请检查运行记录后重试。</p></div></article></div></section>
+    <section><p class="label">点击标题行后：只保留身份与状态，再点恢复</p><div class="canvas"><article class="card"><div class="head"><span class="face">●</span><span class="name">市场分析</span><span class="tag">本机</span><span class="state">失败</span><span class="arrow">›</span></div></article></div></section>
+  </div>
+  <p class="note">标题行保持整行可点和键盘可达；长过程与结论仍在卡内滚动。示例只表达布局与状态，不代表真实任务数据。</p>
+</body>
+</html>

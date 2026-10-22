@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>M1 任务监控分区恢复 · UX 初稿 v2</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      if (new URLSearchParams(location.search).get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 32px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: var(--font);
+      }
+      .page { max-width: 1060px; margin: auto; }
+      h1 { margin: 0 0 6px; font-size: var(--fs-xl); }
+      .meta, .label, .note { color: hsl(var(--subtle)); font-size: var(--fs-sm); }
+      .meta { margin: 0 0 28px; }
+      .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+      .label { margin: 0 0 10px; font-weight: 600; }
+      .inspector {
+        min-height: 400px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        overflow: hidden;
+        background: hsl(var(--workspace-surface));
+      }
+      .tabs { padding: 10px 16px; border-bottom: 1px solid hsl(var(--border)); background: var(--surface-content); }
+      .tab {
+        display: inline-block;
+        padding: 8px 14px;
+        border-radius: var(--radius-card);
+        background: hsl(var(--card));
+        font-weight: 650;
+      }
+      .body { padding: 24px; }
+      h2 { margin: 0 0 14px; font-size: var(--fs-lg); }
+      .skeleton { display: grid; gap: 12px; }
+      .skeleton i { display: block; height: 12px; border-radius: 9px; background: hsl(var(--muted)); }
+      .skeleton i:nth-child(2) { width: 72%; }
+      .section { padding: 18px 0; border-bottom: 1px solid hsl(var(--border)); }
+      .section:first-child { padding-top: 0; }
+      .heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+      .heading h2 { margin: 0; }
+      .heading span { color: hsl(var(--subtle)); }
+      .empty { margin: 0; color: hsl(var(--subtle)); line-height: 1.5; }
+      .record { padding: 14px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); background: hsl(var(--card)); }
+      .record strong { display: block; font-size: var(--fs-md); }
+      .record small { display: block; margin-top: 6px; color: hsl(var(--subtle)); }
+      .note { margin: 14px 0 0; line-height: 1.5; }
+      @media (max-width: 760px) { body { padding: 16px; } .grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <h1>M1 · 任务监控分区恢复</h1>
+      <p class="meta">UX 初稿 v2 · 2026-10-21 · 局部前后对照 · 示例数据</p>
+      <div class="grid">
+        <section>
+          <p class="label">修复前：分区无法读取工作区，持续占位后超时</p>
+          <div class="inspector">
+            <div class="tabs"><span class="tab">任务监控</span></div>
+            <div class="body">
+              <div class="skeleton" aria-label="正在载入监控内容"><i></i><i></i></div>
+            </div>
+          </div>
+        </section>
+        <section>
+          <p class="label">修复后：首份答复结束加载态</p>
+          <div class="inspector">
+            <div class="tabs"><span class="tab">任务监控</span></div>
+            <div class="body">
+              <div class="section">
+                <div class="heading"><h2>Agent 运行</h2><span>1</span></div>
+                <div class="record"><strong>检查工作区文件</strong><small>运行中 · 当前任务</small></div>
+              </div>
+              <div class="section">
+                <div class="heading"><h2>团队</h2><span>0</span></div>
+                <p class="empty">当前任务没有团队运行记录。</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+      <p class="note">无记录时沿用现有全局空态；真实失败时沿用分区重试与插件状态入口。视觉、动效、焦点和窗口适配均保持 S-APP-06。</p>
+    </main>
+  </body>
+</html>

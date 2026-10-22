@@ -36,6 +36,7 @@ export interface InspectorSectionsInput {
   readonly surfaces: readonly PluginInspectorSurface[];
   readonly bridge?: SectionBridge | undefined;
   readonly conversation?: SectionConversation | undefined;
+  readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
   /** 打开「插件」页的「插件」页签。 */
   readonly onManagePlugins?: (() => void) | undefined;
   /** 分区界面的外观端口（亮暗与字号以平台为准）。 */
@@ -164,6 +165,7 @@ export function InspectorSections(props: {
             frozen={frozen}
             bridge={bridge}
             conversation={input.conversation}
+            workspace={input.workspace}
             appearance={input.appearance}
             summons={input.summons}
             onReveal={input.onReveal}
@@ -200,6 +202,7 @@ function InspectorSection(props: {
   readonly frozen: boolean;
   readonly bridge: SectionBridge | undefined;
   readonly conversation: InspectorSectionsInput['conversation'];
+  readonly workspace: InspectorSectionsInput['workspace'];
   readonly appearance: InspectorSectionsInput['appearance'];
   readonly summons: InspectorSectionsInput['summons'];
   readonly onReveal: InspectorSectionsInput['onReveal'];
@@ -293,6 +296,7 @@ function InspectorSection(props: {
               active
               bridge={props.bridge}
               {...(props.conversation === undefined ? {} : { conversation: props.conversation })}
+              {...(props.workspace === undefined ? {} : { workspace: props.workspace })}
               {...(props.appearance === undefined ? {} : { appearance: props.appearance })}
               {...(props.summons === undefined ? {} : { summons: props.summons })}
               {...(props.onReveal === undefined
