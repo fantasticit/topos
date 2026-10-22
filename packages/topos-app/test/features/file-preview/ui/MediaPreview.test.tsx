@@ -1,4 +1,4 @@
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { MediaPreview } from '@topos/ui/shared/file-preview/ui/MediaPreview.js';
@@ -51,6 +51,41 @@ it('媒体元数据加载完成后才显示音频播放控件', async () => {
   expect(view.queryByRole('button', { name: '播放音频' })).toBeNull();
   act(() => media?.dispatchEvent(new Event('loadedmetadata')));
   await waitFor(() => expect(view.getByRole('button', { name: '播放音频' })).not.toBeNull());
+});
+
+it('旧播放器延迟报错不会覆盖新文件的状态', async () => {
+  let rejectPlay!: (reason: Error) => void;
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(
+    () =>
+      new Promise<void>((_resolve, reject) => {
+        rejectPlay = reject;
+      }),
+  );
+  const view = render(<MediaPreview mode="audio" name="first.mp3" bytes={btoa('first')} />);
+  const first = await waitFor(() => {
+    const element = view.container.querySelector('audio');
+    expect(element).not.toBeNull();
+    return element;
+  });
+  act(() => first?.dispatchEvent(new Event('loadedmetadata')));
+  fireEvent.click(await view.findByRole('button', { name: '播放音频' }));
+
+  view.rerender(<MediaPreview mode="audio" name="second.mp3" bytes={btoa('second')} />);
+  await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(2));
+  const second = await waitFor(() => {
+    const element = view.container.querySelector('audio');
+    expect(element).not.toBe(first);
+    return element;
+  });
+  await act(async () => {
+    await Promise.resolve();
+    second?.dispatchEvent(new Event('loadedmetadata'));
+  });
+  await waitFor(() =>
+    expect(view.container.querySelector('[data-preview-media-state="ready"]')).not.toBeNull(),
+  );
+  await act(async () => rejectPlay(new Error('旧播放器已停止')));
+  expect(view.container.querySelector('[data-preview-media-state="ready"]')).not.toBeNull();
 });
 
 it('空文件呈现明确状态且不创建媒体地址', () => {

@@ -150,7 +150,11 @@ export function MediaPreview(props: {
               if (playing) {
                 player?.pause();
               } else {
-                void player?.play()?.catch(() => setState('failed'));
+                void player?.play()?.catch(() => {
+                  if (active.current === player) {
+                    setState('failed');
+                  }
+                });
               }
             }}
           >
