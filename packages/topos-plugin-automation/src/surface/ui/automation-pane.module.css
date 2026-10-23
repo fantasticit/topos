@@ -14,7 +14,7 @@
  *
  * 此前这一档没有给 `.ant-tabs-nav` 定过 `margin-bottom`，吃的是 antd 缺省；
  * 而正文这一层是 12px。于是同一个产品里，这一页的「线到内容」与插件那一页
- * 不是一个数，用户两次点名的正是它。规则见 `rules/ux-design-principles.md`。
+ * 不是一个数，用户两次点名的正是它。规则见 `control/rules/ux-design-principles.md`。
  */
 .pane {
   display: flex;
@@ -29,7 +29,7 @@
 
 /*
  * **页签正文是一个单列栈，行距恒为 `--space-tab-body`**
- * （`rules/ux-design-principles.md` 五之二）。
+ * （`control/rules/ux-design-principles.md` 五之二）。
  *
  * 这一屏此前**根本没有这一列**：三档的正文各是一个 React 片段，段与段之间那一跳由
  * 各段自己写的 margin 决定——`.awake` 的 `margin-bottom: 14px`、`.listToolbar` 与

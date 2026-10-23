@@ -4,7 +4,7 @@
  * 用户报「macOS 上把侧边栏收起后，三颗按钮几乎顶满」。判据落在**真渲染出来的那条
  * 侧栏的宽度**上，不落在常量上——`Layout.Sider` 的宽度是 antd 写成行内样式的，
  * 常量改对了而 prop 没接上，屏幕上一点变化都没有，而只读常量的用例照样全绿。
- * 这一支栽过的正是这个形态（`rules/tdd-workflow.md` 的 Wire 阶段）。
+ * 这一支栽过的正是这个形态（`control/rules/tdd-workflow.md` 的 Wire 阶段）。
  */
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';

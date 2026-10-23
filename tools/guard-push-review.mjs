@@ -2,7 +2,7 @@
 /**
  * Agent PreToolUse 钩子：推送前强制「已通过独立 reviewer 审查」。
  *
- * 背景：rules/git-workflow.md 规定「推送前必须先用独立 review 子代理审查本次改动」，
+ * 背景：control/rules/git-workflow.md 规定「推送前必须先用独立 review 子代理审查本次改动」，
  * 但纯靠 agent 自觉无机器门禁。本钩子在 Bash 工具执行前读取 stdin 里的命令负载，若检测到
  * 真实 `git push`（排除 --dry-run / -n），而当前 HEAD 尚无「已 review 记录」，则 `exit 2`
  * 阻断并把原因回灌给模型。
@@ -14,7 +14,7 @@
  *
  * **HEAD 变了不必然要重审——代码变了才要。** 判据是「从已 review 的那次到现在，
  * 有没有动过代码路径」（{@link isNonCodePath} 划的那条线）：reviewer 提一句「这段注释
- * 写反了」、作者改完再提交，diff 全在 `openspec/` 与 `rules/` 里时，标记继续有效。
+ * 写反了」、作者改完再提交，diff 全在 `openspec/` 与 `control/rules/` 里时，标记继续有效。
  * 实测一次改动里有三轮 review 是被这种纯文档提交烧掉的。
  *
  * 放行时**一定在 stderr 打一行说明**：一道悄悄放行的门禁等于没有门禁，出事时也查不出
@@ -78,7 +78,7 @@ export function reviewSatisfied(headSha, markerSha) {
  * 是**产出验收报告的可执行脚本**，另有 `ui/` 里的 `.js` / `.py` / `.html`。改验收脚本
  * 能改验收结论，那正是这道门禁该挡的形状。
  */
-const DOC_DIRS = ['openspec/', 'rules/'];
+const DOC_DIRS = ['openspec/', 'control/rules/'];
 
 /** 文档与它的插图。**不含 `.yaml` / `.json`**：那些是配置与基线数据，改了要重审。 */
 const DOC_EXTENSIONS = /\.(?:md|png|webp|jpe?g|svg|gif)$/u;
@@ -88,10 +88,10 @@ const DOC_EXTENSIONS = /\.(?:md|png|webp|jpe?g|svg|gif)$/u;
  *
  * 两类豁免，都收得很紧：
  *
- *  1. `openspec/` 与 `rules/` 下的**文档与插图**（设计决策、规矩、UX 初稿）；
+ *  1. `openspec/` 与 `control/rules/` 下的**文档与插图**（设计决策、规矩、UX 初稿）；
  *  2. 仓库根那几份说明文件（`AGENTS.md` / `CLAUDE.md` / `README.md` …）。
  *
- * **划线的判据是「谁的运行时」，不是「写给谁看」。** 根说明文件与 `rules/` 同样是写给
+ * **划线的判据是「谁的运行时」，不是「写给谁看」。** 根说明文件与 `control/rules/` 同样是写给
  * 模型读的，但它们治理的是**开发流程**；`prompts/` 下的 `.md` 治理的是**产品运行时**，
  * 改它等于改模型在产品里的行为，与改一行 TypeScript 没有区别——所以后者一个字都不豁免。
  * 这也是为什么根锚点是 `^[^/]+\.`：按后缀一刀切会把 `prompts/*.md` 一起放走。
@@ -120,7 +120,7 @@ export function codeChangedIn(files) {
  *     的改动一起算进来、判定反而更松；方向写反（`HEAD..标记`）在只往前走的分支上恒为空，
  *     等于永远放行。
  *  2. **`--no-renames`**。`git diff --name-only` 默认开重命名检测，一次改名**只打印目标
- *     路径**——于是 `git mv packages/…/src/index.ts rules/moved.md` 在这里看起来只有一份
+ *     路径**——于是 `git mv packages/…/src/index.ts control/rules/moved.md` 在这里看起来只有一份
  *     文档改动，门禁放行并打出「只改了设计文档与规则」，而那个源文件已被删掉推上远端。
  *     独立 review 实测复现。关掉之后源与目标各占一行，源路径把这次改动打回代码那一侧；
  *     文档目录内部的改名两边都是文档，仍然放行，不误伤。
@@ -307,7 +307,7 @@ if (process.argv[1] && process.argv[1].endsWith('guard-push-review.mjs')) {
   }
   const head = gitOutput(['rev-parse', 'HEAD'], failedPush.globalArgs);
   const lines = [
-    '推送前必须先用独立 review agent 审查本次改动（rules/git-workflow.md）。',
+    '推送前必须先用独立 review agent 审查本次改动（control/rules/git-workflow.md）。',
     `当前 HEAD ${head ?? '(未知)'} 尚无通过 review 的记录，push 被阻断。`,
     '请依次：',
     '  1) 用 Agent 工具启动全新上下文的独立 reviewer 审查本次改动（git diff 相对中心仓 main）；',

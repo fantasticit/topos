@@ -2,7 +2,7 @@
  * 诊断页。三段：**这台机器现在行不行**（三项探测）、**刚才那几次为什么停**
  * （失败归因），以及**点进去看一次运行到底干了什么**（inspect）。
  *
- * 颜色一律走 token（`rules/frontend-theming.md`）；三档状态用 `--tone-*`，
+ * 颜色一律走 token（`control/rules/frontend-theming.md`）；三档状态用 `--tone-*`，
  * 不做大面积彩色底——一屏十几条，每条一块彩色底会盖过内容本身。
  */
 

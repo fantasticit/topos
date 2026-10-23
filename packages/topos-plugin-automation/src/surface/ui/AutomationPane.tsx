@@ -71,7 +71,7 @@ import {
  * 「手动添加」「对话创建」与「刷新」都画在屏幕上、并在没有对应能力时置灰，而不是
  * 整个不摆。这一条与本仓多数地方的「不给即不摆入口」相反，理由是这两处都被**别的文字
  * 指着**：空态那句话与读取失败那句话都以「点击『刷新』重试」「新建一条」收尾，而
- * `rules/user-facing-copy.md` 明写指路必须指到界面上真实存在的位置。按钮不在，那两句话
+ * `control/rules/user-facing-copy.md` 明写指路必须指到界面上真实存在的位置。按钮不在，那两句话
  * 就成了指向虚空的指路。置灰的按钮不是"点了必然失败"，它当场说得出为什么点不了。
  */
 /**
@@ -207,7 +207,7 @@ export function AutomationPane(props: {
             key: 'automation-tasks',
             label: <span data-tab="automation-tasks">我的任务</span>,
             /*
-             * **正文收进一个单列栈**（`rules/ux-design-principles.md` 五之二）：
+             * **正文收进一个单列栈**（`control/rules/ux-design-principles.md` 五之二）：
              * 这一档从前是一个片段，段与段之间那一跳由各段自己的 margin 决定。
              */
             children: (
@@ -353,7 +353,7 @@ const SERVICE_UNKNOWN =
  * 任务，只是不再有新的触发被交付）。因此它跟 `AutomationFailure` 是两种东西：那一段
  * 出现时列表整个让位，这一段出现时列表照旧。`role="status"` 而不是 `alert`，同一个理由。
  *
- * ## 措辞三段式（`rules/user-facing-copy.md`）
+ * ## 措辞三段式（`control/rules/user-facing-copy.md`）
  *
  * 发生了什么 → 为什么 → 下一步，且**下一步指到界面上真有的那个位置**：顶层导航那一格
  * 与它下面的页签同名（都叫「插件」），缩写成「插件 → 能力」会让人在页签栏里找一个

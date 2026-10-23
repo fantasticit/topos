@@ -103,7 +103,7 @@ export function runtimeChoicesOf(
 /**
  * 运行时那一行下面的说明。
  *
- * **一个都没配时必须指出去哪儿配**（`rules/user-facing-copy.md` 的判据：读完知不知道
+ * **一个都没配时必须指出去哪儿配**（`control/rules/user-facing-copy.md` 的判据：读完知不知道
  * 下一步该做什么）。只说一句「暂无」，用户读完仍然停在原地。
  */
 export function runtimeHintOf(runtime: AgentRuntime, configured: number): string {

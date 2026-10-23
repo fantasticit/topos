@@ -27,7 +27,7 @@
 - [ ] 等宽字体 23 处写死收敛到 token
 - [ ] `hero` 接产物引用（模型 `image_generate` 画得出图）
 - [ ] 模型改得动字体字号（**另一件工具**，不往 `theme_apply` 上堆参数）
-- [ ] 顺带补 `rules/frontend-theming.md` 那条禁令的机检（今天是文档里的两条 grep，手工的）
+- [ ] 顺带补 `control/rules/frontend-theming.md` 那条禁令的机检（今天是文档里的两条 grep，手工的）
 - [ ] 判据：主题包摘掉后界面**退回内置样式**而不是崩
 
 ### D3 外来 JS（L2）——四件同轮，缺一不算完
@@ -54,4 +54,4 @@
 
 - `topos-pluggable-core/proposal.md:26` 那张表写着插件能注册「app 组件」，**扩展面上没有这个口子**，D1/D2 落地后要改写
 - `desktop-theme-tools.ts:1-24` 的两条「主题为什么不做成插件」的理由写于插件还是子进程的年代，**今天都不成立**
-- `rules/frontend-theming.md` 的颜色字面量禁令**没有任何机检**；字号靠「上一轮清光 167 处」这个一次性事实，没有东西防它长回来
+- `control/rules/frontend-theming.md` 的颜色字面量禁令**没有任何机检**；字号靠「上一轮清光 167 处」这个一次性事实，没有东西防它长回来

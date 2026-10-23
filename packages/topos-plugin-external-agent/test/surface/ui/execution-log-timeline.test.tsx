@@ -278,7 +278,7 @@ describe('执行日志时间线', () => {
 /**
  * **Wire：这一屏真的接在执行详情的「执行日志」页上。**
  *
- * 这一条守的是 `rules/tdd-workflow.md` 那个 Wire 步骤——本仓真出现过实现、用例、导出
+ * 这一条守的是 `control/rules/tdd-workflow.md` 那个 Wire 步骤——本仓真出现过实现、用例、导出
  * 三样俱全而全仓零调用者的形态。
  */
 describe('执行详情接线', () => {

@@ -267,7 +267,7 @@ describe('后加的那四格', () => {
     expect(readAppearance(one.home)).toEqual({});
   });
 
-  /** 问用户那句话里**不许出现字段名**（`rules/user-facing-copy.md`）。 */
+  /** 问用户那句话里**不许出现字段名**（`control/rules/user-facing-copy.md`）。 */
   it('问句里说的是人话，不是字段名', async () => {
     const one = await harness('yes');
 

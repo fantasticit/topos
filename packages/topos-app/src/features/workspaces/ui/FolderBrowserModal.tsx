@@ -7,7 +7,7 @@
  *
  * **「没有子目录」与「读不出来」画成两样东西**：读不出来时摆的是宿主那句三段式，
  * 不是空态——一片正常的空白会让一次权限失败看起来像"这个目录确实是空的"。
- * 截断与隐藏目录同理：少列了几行就说出口（`rules/user-facing-copy.md`）。
+ * 截断与隐藏目录同理：少列了几行就说出口（`control/rules/user-facing-copy.md`）。
  */
 import { Button } from 'antd';
 import { CaretUp, Folder, X } from '@phosphor-icons/react';

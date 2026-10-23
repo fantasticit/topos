@@ -1,7 +1,7 @@
 # 任务
 
 通用要求（每片都适用）：TDD（Red → Green → Refactor → **Wire**，Wire 未完成不算完成）；测试放 `test/`
-镜像 `src/`，import 用 `@/`；单文件有效代码行 ≤ 500；面向用户文字走 `rules/user-facing-copy.md`；
+镜像 `src/`，import 用 `@/`；单文件有效代码行 ≤ 500；面向用户文字走 `control/rules/user-facing-copy.md`；
 每片结束做**变异检验**（改坏实现 → 跑用例 → 记录红了几条 → 逐字节还原；杀不死要如实写，并把断言挪到有区分力的层）。
 每片独占 worktree 或在同一实现 worktree 内按序提交，禁用 `--no-verify`。
 

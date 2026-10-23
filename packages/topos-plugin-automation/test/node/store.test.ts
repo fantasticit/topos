@@ -672,7 +672,7 @@ describe('预先批准：校验闸在任务文档解析层，fail-closed', () =>
    * 不存在的格子。
    *
    * **判据是结构性的：宿主交出去的用户可见字串里不出现那个内部说法。** 不断言具体
-   * 句子（`rules/user-facing-copy.md`：措辞由人守，用例守结构）；`preapproval` 一类
+   * 句子（`control/rules/user-facing-copy.md`：措辞由人守，用例守结构）；`preapproval` 一类
    * 标识符不在此列，它们不是用户读得到的东西。
    */
   it('拒绝里不许出现「预先批准」这个内部说法——界面上没有这个名字的格子', async () => {

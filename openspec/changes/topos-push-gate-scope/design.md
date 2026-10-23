@@ -6,7 +6,7 @@ commit 的 `.husky/pre-commit` 只检查暂存文件，不运行测试。push �
 `tools/pre-push.mjs` 调用 `runAffectedTestsForPush`；原先只要文件列表包含
 `pnpm-lock.yaml`，就安排所有工作区的完整测试与覆盖率。提交 `8b799697`
 只是给界面新增 Playwright，已有依赖记录不变，仍因此触发全仓。
-`rules/git-workflow.md` 还要求在 push 前手动跑全仓覆盖率，与 push 重复。
+`control/rules/git-workflow.md` 还要求在 push 前手动跑全仓覆盖率，与 push 重复。
 
 ## 裁决
 

@@ -96,7 +96,7 @@ export const AUTOMATION_APPROVED_MODE_FIELD = '执行权限';
  * 两档的**档位名与说明**。档位名引 {@link AUTOMATION_APPROVED_MODE_LABELS}，不在这里另写。
  *
  * 说明写的是"这个档位允许这条任务在无人看管时做什么"，不是内部标识的直译
- * （`rules/user-facing-copy.md`）。
+ * （`control/rules/user-facing-copy.md`）。
  *
  * **可写那一档的说明刻意与别处对 `workspace-write` 的描述不同。** 桌面交互档下
  * 它放行的是整个主目录（`node/writable-roots.ts` 非 Windows 返回 `[homedir]`），
@@ -114,7 +114,7 @@ export const AUTOMATION_APPROVED_MODE_OPTIONS: readonly {
     label: AUTOMATION_APPROVED_MODE_LABELS['read-only'],
     /*
      * **指路那一句里的档位名也引常量**：写死一份的话，改一次档位名这句话就会指向
-     * 一个屏幕上不存在的选项，而 `rules/user-facing-copy.md` 明写指路必须指到真实位置。
+     * 一个屏幕上不存在的选项，而 `control/rules/user-facing-copy.md` 明写指路必须指到真实位置。
      *
      * ## 这句话此前是"一个文件都不会被动"，而那已经不成立了
      *
@@ -147,7 +147,7 @@ export const AUTOMATION_APPROVED_MODE_OPTIONS: readonly {
      * ## 用词按术语表，且不许漏掉一条路
      *
      * 「团队成员」与「子代理」是这个产品既有的说法（`active-dock.ts` 的
-     * `DOCK_KIND_LABELS`、`rules/user-facing-copy.md` 的术语表），不新造"协作成员"。
+     * `DOCK_KIND_LABELS`、`control/rules/user-facing-copy.md` 的术语表），不新造"协作成员"。
      * 而拿得到落点的是**两种派生运行**——只派子代理、完全不组团的任务一样交得出成果，
      * 只说"交给团队成员"会让人以为必须先建一支团队。
      */

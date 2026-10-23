@@ -2,7 +2,7 @@
  * 四件工具**走通那条路**的行为用例。失败路径在 `tools-failure-paths.test.ts`
  * ——两份分开是关注点的划分，也是单文件行数的要求。
  *
- * 三条纪律照 `rules/tdd-workflow.md` 与 `rules/coding-standards.md`：
+ * 三条纪律照 `control/rules/tdd-workflow.md` 与 `control/rules/coding-standards.md`：
  *
  *  1. **真的读写文件**。夹具是真临时目录 + core 真正的 `WorkspaceFs` 与路径解析器
  *     （见 `test/support/tools.ts`）。把文件系统 mock 掉之后，"幂等"与"只增不改"

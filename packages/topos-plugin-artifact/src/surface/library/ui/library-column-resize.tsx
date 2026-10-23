@@ -68,7 +68,7 @@ export function useResizableLibraryColumns(
         /*
          * **没有标题的那一列不挂分隔条。** 行末那一列只放动作图标，它的右边界就是
          * 表格的右边界——那里没有"下一列"可以让出宽度，而且读屏也没有名字可报
-         *（`rules/user-facing-copy.md`：不许把 `reveal` 这种内部标识念给用户听）。
+         *（`control/rules/user-facing-copy.md`：不许把 `reveal` 这种内部标识念给用户听）。
          */
         if (typeof title !== 'string' || title === '') {
           return column;

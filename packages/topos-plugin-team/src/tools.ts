@@ -177,7 +177,7 @@ function writeTool(options: TeamToolsOptions): Tool {
  * 抛出去的话，模型收到的是一次失败——它会重读、重记、再失败，而结论本身完好无损：
  * 一个只影响未读提示的写入把黑板的唯一读路打成了死循环。反过来，这条降级的症状是
  * **未读数不回落**，而用户对此**没有任何可执行的动作**，因此也不该占用一条通知
- * （`rules/user-facing-copy.md`：第三段必须指得到、点得着）。
+ * （`control/rules/user-facing-copy.md`：第三段必须指得到、点得着）。
  *
  * 这一层今天没有诊断出口——它手里只有黑板与身份，没有事件汇。**这条口子记在
  * `openspec/changes/topos-team-orchestration/design.md` 的「已知口子」里**，

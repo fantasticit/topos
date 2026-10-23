@@ -208,7 +208,7 @@ export async function ensureRunWritableRoots(
  * `wiringFactsOf` → `runWiringOf` → `startRun`，一直抛到 `run-driver.ts` 的
  * `reportUnstarted`，最后以 `emitStatus(…, 'idle', error.message)` 摆到用户屏幕上。
  * 用户读到的是 `EROFS: read-only file system, mkdir '/Volumes/ro/ws/out'` 这样一句**裸
- * errno**（`rules/user-facing-copy.md` 的三段式一段都没有），而**这一轮本来跑得动**——
+ * errno**（`control/rules/user-facing-copy.md` 的三段式一段都没有），而**这一轮本来跑得动**——
  * 它可能压根没打算写入 owner 声明的落点。
  *
  * 抛得出来的远不止"被文件占着"那两种：只读挂载卷是 `EROFS`，macOS 上工作区落在

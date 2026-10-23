@@ -148,7 +148,7 @@ ESLint 一层涵盖三组规则：代码风格 11 条 + 圈复杂度 / 行数（
 **插件边界门禁（`@topos/plugin-acceptance` 的 `test/package/`）**：平台不含插件知识、插件不反向侵入平台，
 两个方向都由这一组用例机检——平台标识与显示名词表从全部 `toposPlugin` manifest 自动抽取、插件路径与存储布局与
 插件间引用扫描覆盖全部 manifest 包（含连接器与消息通道）。逐条门禁、通用词白名单、豁免表的写法与「只许缩短、
-必须仍命中」的规矩见 `rules/plugin-boundary.md`；它们随 `pnpm --filter @topos/plugin-acceptance exec vitest run test/package` 运行。
+必须仍命中」的规矩见 `control/rules/plugin-boundary.md`；它们随 `pnpm --filter @topos/plugin-acceptance exec vitest run test/package` 运行。
 
 **变异测试**：本仓库**不跑 Stryker**，用的是**手工变异检验**——改坏一处实现、跑用例、看红了几条、
 逐字节还原。它比 Stryker 慢，但能针对性地问「这条断言到底守着什么」，而 Stryker 只给一个分数。

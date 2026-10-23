@@ -51,7 +51,7 @@ const FAILURE_LEAD = '未能停止这个后台进程。后台服务没有答复�
 const FAILURE_NEXT = '请再点一次「停止」；若仍未成功，可在「设置 → 诊断」中查看后台服务状态。';
 
 /**
- * 外部原因的原文。**不翻译、不改写**（`rules/user-facing-copy.md`：改写会失真），
+ * 外部原因的原文。**不翻译、不改写**（`control/rules/user-facing-copy.md`：改写会失真），
  * 也不拿它冒充产品自己的措辞——它在屏幕上另起一行、另一档字体，与上下两句分得开。
  *
  * 连原文都没有时退成一句实话，而不是编一个原因出来。
@@ -64,7 +64,7 @@ function reasonTextOf(error: unknown): string {
 /**
  * 一行。
  *
- * 状态的三重表达（`rules/ux-design-principles.md` §2.2）：**圆点的形状**、**状态词**、
+ * 状态的三重表达（`control/rules/ux-design-principles.md` §2.2）：**圆点的形状**、**状态词**、
  * **色调**。三处读的是同一个值（`item.running`
  * 与 `item.status` 都由派生层从同一个字段算出），因此不可能出现"点是绿的、词写着已停止"。
  *

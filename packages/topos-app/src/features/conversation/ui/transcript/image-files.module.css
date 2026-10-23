@@ -4,7 +4,7 @@
  * 一个颜色字面量都没有，全部走 `shared/theme/tokens.css`——亮暗两档由根元素上的
  * token 表切换，本文件不认识"暗色"这件事。
  *
- * 运动参数与内嵌文件卡同一套曲线（`rules/ux-design-principles.md` §3.1）：
+ * 运动参数与内嵌文件卡同一套曲线（`control/rules/ux-design-principles.md` §3.1）：
  * 展开减速、收起加速且更快、内容延迟入场。
  */
 

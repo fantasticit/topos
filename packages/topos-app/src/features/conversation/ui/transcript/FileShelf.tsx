@@ -158,7 +158,7 @@ export function FileRow(props: {
  *
  * 一轮的交付物列表有上限（`transcript-artifacts.ts` 的 `TURN_FILE_LIMIT`）。省略
  * 掉的那些**只是没画**——文件页里一条不少，所以这一行必须说得出还有多少份，并且点得
- * 进去。默默少几行是本仓明令禁止的形态（`rules/user-facing-copy.md`）。
+ * 进去。默默少几行是本仓明令禁止的形态（`control/rules/user-facing-copy.md`）。
  *
  * 沿用产物行自己那套样式与键盘行为：它在用户眼里就是这一列的最后一行，不是另一种东西。
  */

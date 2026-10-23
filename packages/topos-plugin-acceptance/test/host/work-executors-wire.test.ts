@@ -279,7 +279,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
         });
         /*
          * **成员是异步跑的**：团长那一轮落回 idle 时它才刚起来。轮询到它收尾，
-         * 不睡固定时长（`rules/` 与 `condition-based-waiting` 那条：墙钟 sleep
+         * 不睡固定时长（`control/rules/` 与 `condition-based-waiting` 那条：墙钟 sleep
          * 在慢机器上是 flaky，在快机器上是白等）。
          */
         const target = await until(async () => {

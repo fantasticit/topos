@@ -93,7 +93,7 @@ export function isIgnoredCollectPath(name: string): boolean {
 /**
  * 收满即停时对用户说的话。
  *
- * 三段（`rules/user-facing-copy.md`）：发生了什么 → 为什么 → 下一步。
+ * 三段（`control/rules/user-facing-copy.md`）：发生了什么 → 为什么 → 下一步。
  * 第三段说的是**移出**而不是删除——躺在交付目录里的是用户自己的东西
  * （实测那次是一棵构建产物树），删是不可逆的。
  *

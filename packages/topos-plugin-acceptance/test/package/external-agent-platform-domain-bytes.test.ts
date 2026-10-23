@@ -8,7 +8,7 @@
  *
  * 与台账口径一致，git 忽略的构建输出（sidecar、插件目录暂存）不算平台源码。
  *
- * 豁免只有一类：「退役叫法」门禁必须写出被退役的那个词才扫得出它（`rules/user-facing-copy.md`）。
+ * 豁免只有一类：「退役叫法」门禁必须写出被退役的那个词才扫得出它（`control/rules/user-facing-copy.md`）。
  * 逐文件、逐词登记，**只许缩**。
  */
 import { execFileSync } from 'node:child_process';

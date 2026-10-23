@@ -124,7 +124,7 @@ export async function exportDiagnostics(
   if (target === '') {
     /*
      * 第三段**不许指回用户此刻正站着的这一页**：这条消息只在「设置 → 诊断」里显示得
-     * 出来，让他"去设置 → 诊断"等于原地打转（`rules/user-facing-copy.md`：写下一步
+     * 出来，让他"去设置 → 诊断"等于原地打转（`control/rules/user-facing-copy.md`：写下一步
      * 之前先去界面上把那个动作点一遍）。
      */
     throw new Error(

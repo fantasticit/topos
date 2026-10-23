@@ -42,7 +42,7 @@ export function useThumbnailSource(): ThumbnailSource | undefined {
 /**
  * 一格缩略图的五档状态。
  *
- * **穷举，不留暗档**（`rules/ux-design-principles.md` §2.1）：没有"没列到的落进某个
+ * **穷举，不留暗档**（`control/rules/ux-design-principles.md` §2.1）：没有"没列到的落进某个
  * 缺省档"这种形态，每一档在界面上各有各的样子。
  */
 export type ThumbnailPhase = 'pending' | 'ready' | 'unavailable' | 'failed' | 'none';

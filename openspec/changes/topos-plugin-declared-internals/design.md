@@ -152,17 +152,17 @@ host 与 cli 两个组合根在构造 `AgentConfig` 时传入汇总出的 `stora
 
 ## 8. 迁移清单（逐个核对后写入各自 package.json，S5）
 
-| 插件                                                                                                                            | storage（purpose，待核对落点）                          | internalTerms（候选）                  |
-| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------- |
-| `@topos/plugin-artifact`                                                                                                        | user：资料库（`library`）；workspace 产物目录视核对结果 | 无（`产物` 已裁决为平台通用词，见 §6） |
-| `@topos/plugin-work`                                                                                                            | user：工作项                                            | 工作项                                 |
-| `@topos/plugin-automation`                                                                                                      | user：自动化任务定义（现拼路径 `users/…/automation`）   | 自动化任务（若属内部词）               |
-| `@topos/plugin-subagent`                                                                                                        | 无落点则不写                                            | 子代理                                 |
-| `@topos/plugin-team`                                                                                                            | workspace：团队配置（`teams`，经 `dataDir`）            | 视 `rules/user-facing-copy.md` 术语表  |
-| `@topos/plugin-memory`                                                                                                          | user/workspace：记忆（`memory`，经 `dataDir`）          | 无                                     |
-| `@topos/plugin-skill`                                                                                                           | user：技能（`skills`）                                  | 无                                     |
-| `@topos/plugin-wiki`                                                                                                            | workspace：知识库                                       | 无                                     |
-| `@topos/plugin-workflow` / `context` / `mcp` / `image-*` / `app-theme` / `external-agent` / `assistant-channels` / `trajectory` | 逐个核对，无落点不写                                    | 逐个核对                               |
+| 插件                                                                                                                            | storage（purpose，待核对落点）                          | internalTerms（候选）                         |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------- |
+| `@topos/plugin-artifact`                                                                                                        | user：资料库（`library`）；workspace 产物目录视核对结果 | 无（`产物` 已裁决为平台通用词，见 §6）        |
+| `@topos/plugin-work`                                                                                                            | user：工作项                                            | 工作项                                        |
+| `@topos/plugin-automation`                                                                                                      | user：自动化任务定义（现拼路径 `users/…/automation`）   | 自动化任务（若属内部词）                      |
+| `@topos/plugin-subagent`                                                                                                        | 无落点则不写                                            | 子代理                                        |
+| `@topos/plugin-team`                                                                                                            | workspace：团队配置（`teams`，经 `dataDir`）            | 视 `control/rules/user-facing-copy.md` 术语表 |
+| `@topos/plugin-memory`                                                                                                          | user/workspace：记忆（`memory`，经 `dataDir`）          | 无                                            |
+| `@topos/plugin-skill`                                                                                                           | user：技能（`skills`）                                  | 无                                            |
+| `@topos/plugin-wiki`                                                                                                            | workspace：知识库                                       | 无                                            |
+| `@topos/plugin-workflow` / `context` / `mcp` / `image-*` / `app-theme` / `external-agent` / `assistant-channels` / `trajectory` | 逐个核对，无落点不写                                    | 逐个核对                                      |
 
 原则：**只有当前提示里确实会出现的词才声明**。「子代理、工作项」两词从人设迁到 subagent、work 的 manifest，
 行为在二者都启用时与现状逐字等价（词序由确定性排序决定，见 §2；若要保持「子代理、工作项」顺序，
@@ -170,7 +170,7 @@ host 与 cli 两个组合根在构造 `AgentConfig` 时传入汇总出的 `stora
 
 ## 9. 内部词的判据（2026-10-16 裁决）
 
-`internalTerms` 的判据是 `rules/user-facing-copy.md` 术语表：**表中给了面向用户说法的那些「不要写」一列的内部写法，
+`internalTerms` 的判据是 `control/rules/user-facing-copy.md` 术语表：**表中给了面向用户说法的那些「不要写」一列的内部写法，
 算内部词，由对应插件声明**。「写」一列（工作项、子代理、团队……）是给用户的正式名称，不是内部词。
 
 后果：人设里原先的「子代理、工作项」不再出现，换成各插件声明的内部标识（`subagent`、`work`……）。

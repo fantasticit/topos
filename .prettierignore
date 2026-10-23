@@ -14,6 +14,6 @@ control/bin/sumi.cjs
 control/vendor/sumi-runtime.json
 
 # UX 初稿的可打开源文件。**它必须与同目录那张 PNG 逐字节同源**——格式化一遍之后，
-# 「这张图是这份源渲染出来的」这句话就没人担保了，而 rules/ux-design-workflow.md
+# 「这张图是这份源渲染出来的」这句话就没人担保了，而 control/rules/ux-design-workflow.md
 # 要求 reviewer 核查的正是这件事。
 openspec/changes/*/assets/*.html

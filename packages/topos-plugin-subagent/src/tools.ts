@@ -531,7 +531,7 @@ function expertFactsOf(resolved: ResolvedExpert): string {
  * 对着一个 slug 做授权判断。
  *
  * **`toolNames` 刻意不摆**：那是一串内部标识（`Read` / `Bash` / …），照抄给用户违反
- * `rules/user-facing-copy.md` 的第一条，而它要回答的那个问题（会不会动文件）已经由
+ * `control/rules/user-facing-copy.md` 的第一条，而它要回答的那个问题（会不会动文件）已经由
  * 执行权限那一格答完了。
  *
  * ## 「暂不执行」排在第一位，这是安全属性不是排版

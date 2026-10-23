@@ -64,4 +64,4 @@ host 把 `approval-hub` 扩成 `Map<id, PendingRequest>`。`id` 就是 `RequestF
 - 组合根是唯一接缝具体化点：`ask` / `permission` 只在 `run-driver` 的 `createAgent` 注入。
 - 「模型可见即已记录」：请求帧进 journal；GUI 不另造一份事实。
 - 协议 v1 已冻：加字段只准抬次版本；本期不需要新事件。
-- 前端颜色走 `rules/frontend-theming.md`。
+- 前端颜色走 `control/rules/frontend-theming.md`。

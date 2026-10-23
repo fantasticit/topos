@@ -13,7 +13,7 @@ describe('编辑后校验路径提取', () => {
       tool_input: {
         command: [
           '*** Begin Patch',
-          '*** Update File: rules/git-workflow.md',
+          '*** Update File: control/rules/git-workflow.md',
           '@@',
           '-old',
           '+new',
@@ -26,7 +26,7 @@ describe('编辑后校验路径提取', () => {
     };
 
     expect(extractEditedFilePaths(payload)).toEqual([
-      'rules/git-workflow.md',
+      'control/rules/git-workflow.md',
       '.codex/hooks.json',
       'obsolete.txt',
     ]);
@@ -52,14 +52,14 @@ describe('编辑后校验路径提取', () => {
     const payload = {
       tool_input: {
         command: [
-          '*** Update File: rules/git-workflow.md',
-          '*** Update File: rules/git-workflow.md',
+          '*** Update File: control/rules/git-workflow.md',
+          '*** Update File: control/rules/git-workflow.md',
           '*** Update File: ',
         ].join('\n'),
       },
     };
 
-    expect(extractEditedFilePaths(payload)).toEqual(['rules/git-workflow.md']);
+    expect(extractEditedFilePaths(payload)).toEqual(['control/rules/git-workflow.md']);
     expect(extractEditedFilePaths({ tool_input: { command: 'pnpm test' } })).toEqual([]);
     expect(extractEditedFilePaths(null)).toEqual([]);
   });

@@ -7,7 +7,7 @@
  *
  * **「没有文件」与「读不出来」画成两样东西**：读不出来时摆的是提示条，不是空态——
  * 一片正常的空白会让一次失败看起来像"这里确实什么都没有"，而用户没有任何办法分辨。
- * 截断同理：列不全就说出口（`rules/user-facing-copy.md`）。
+ * 截断同理：列不全就说出口（`control/rules/user-facing-copy.md`）。
  */
 import { Button } from 'antd';
 import { FileMagnifyingGlass, FileText, FolderOpen, Robot } from '@phosphor-icons/react';

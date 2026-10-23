@@ -172,7 +172,7 @@ function main() {
 
   if (failed !== 0) {
     process.stderr.write(
-      '\n✖ verify-files 未通过：请修复上述问题（规范见 rules/coding-standards.md）。\n',
+      '\n✖ verify-files 未通过：请修复上述问题（规范见 control/rules/coding-standards.md）。\n',
     );
   }
   return failed;

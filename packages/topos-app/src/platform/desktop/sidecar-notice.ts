@@ -30,7 +30,7 @@ export interface SidecarNotice {
   /**
    * 连不上的七档里的哪一档（`missing` / `consumed` / …）。
    *
-   * **这是代码里的键，不进任何面向用户的句子**（`rules/user-facing-copy.md` 第一条；
+   * **这是代码里的键，不进任何面向用户的句子**（`control/rules/user-facing-copy.md` 第一条；
    * 壳那侧 `daemon.rs` 的 `reason_key` 上写着同一条，还有一条 Rust 用例守着）。
    * 它照样解出来并留在这份通报上——排障的人从载荷与 `shell.log` 里读得到它，
    * 而那正是它该在的地方。**别把它拼进 {@link sidecarNoticeOf} 交出来的那句话。**
@@ -62,7 +62,7 @@ export function sidecarNoticeOf(notice: SidecarNotice): string {
    *
    * 这里从前写的是 `后台服务状态：${notice.state}`，于是屏幕上会出现
    * 「后台服务状态：unknown」——一个代码里的键当名词抛给了用户
-   * （`rules/user-facing-copy.md` 第一条明令），而且三段一段都没有：
+   * （`control/rules/user-facing-copy.md` 第一条明令），而且三段一段都没有：
    * 它既没说这件事对用户意味着什么，也没给出任何下一步。
    *
    * **那个键不进句子，但也没有丢**：它仍在派过来的载荷里，排障时从日志读得到

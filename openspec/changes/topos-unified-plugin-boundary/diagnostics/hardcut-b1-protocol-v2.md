@@ -29,7 +29,7 @@
    （`Read/Write/Edit/Bash/PowerShell/BackgroundOutput/BackgroundKill/Glob/Grep/ask_user` 不带
    `uiPresentation`，没有回执）。
 6. 预估修正：B1 从 4–8 亿下调为 **2.5–4.5 亿**（External replay 两处转 C8；compat 链是纯删除）。另需
-   一张 UX 初稿（v1 会话不可打开的提示），否则按 `rules/ux-design-workflow.md` 不能动 App。
+   一张 UX 初稿（v1 会话不可打开的提示），否则按 `control/rules/ux-design-workflow.md` 不能动 App。
 
 ## 1. 版本号、拒收层与用户提示
 
@@ -71,7 +71,7 @@
 - 判定只在 **Core `SessionLog`** 一处（单一判据）。所有消费方都经 `openSessionLog`：Host 运行/重放/列表/
   统计/子日志（`session-logs.ts:149,232,249,302`、`session-empty.ts:18`、`summon-log.ts`、
   `presentation-recovery.ts`）、CLI `replay`/`run`/`report`。
-- 错误文案在 Core 的 `SessionError.message`，按 `rules/user-facing-copy.md` 三段式，建议：
+- 错误文案在 Core 的 `SessionError.message`，按 `control/rules/user-facing-copy.md` 三段式，建议：
   「这个会话由旧版本创建，当前版本无法打开。旧会话的记录仍保留在磁盘上，但不再支持查看或继续；
   请新建会话继续工作。」不出现 `v1`、`protocol` 等内部标识。
 - **CLI**：`replay.ts:161-163` 与 `run` 已把 `error.message` 打到 stderr 并返回 `EXIT_CODES.USAGE`，无需新

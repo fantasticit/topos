@@ -113,7 +113,7 @@ lint-staged 执行记录）。本轮已对 `assets/` 下全部脚本补跑 prett
 ### 一处流程瑕疵
 
 初稿最初在**主检出目录**生成，之后才迁入本 worktree 并在树内重新渲染。这不符合
-`rules/git-workflow.md`「禁止在创建 worktree 之前修改文件，再把改动搬过去」。
+`control/rules/git-workflow.md`「禁止在创建 worktree 之前修改文件，再把改动搬过去」。
 主检出目录当时未提交任何内容，现已恢复干净。如实记录，不冒充流程干净。
 
 ### 第二轮复核（修完之后又抓到的）

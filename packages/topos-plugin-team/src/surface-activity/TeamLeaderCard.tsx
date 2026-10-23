@@ -4,7 +4,7 @@
  * **称呼是「主理人」不是「队长」**。这个词在本仓有唯一真相源——`SummonDetail.tsx`
  * 名单上那枚徽章、`summon-catalog.ts` 的 `rosterOf` 全都这么叫。参考图写的是「队长」，
  * 照抄等于在同一个产品里给同一个角色起两个名字，而用户没有第三处能问出哪个是对的
- * （`rules/user-facing-copy.md`）。
+ * （`control/rules/user-facing-copy.md`）。
  *
  * 三行分工：
  *

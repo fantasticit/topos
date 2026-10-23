@@ -8,13 +8,13 @@
  *
  * 它此前写的是「会话 s1 正被 **desktop-host** pid=4321 占用」。两个毛病：
  *
- *  1. `desktop-host` 是代码里的键，不是产品词汇（`rules/user-facing-copy.md` 禁令一）；
+ *  1. `desktop-host` 是代码里的键，不是产品词汇（`control/rules/user-facing-copy.md` 禁令一）；
  *  2. **daemon 化之后它还是句假话**——握着锁的不再是"桌面端的 sidecar"，
  *     而是一个后台服务。
  *
  * ## 断言的是结构，不是文案
  *
- * `rules/user-facing-copy.md` 明写「不许用断言文案来守它」：那种用例会把一次正常的
+ * `control/rules/user-facing-copy.md` 明写「不许用断言文案来守它」：那种用例会把一次正常的
  * 措辞改进变成一片红。所以这里守三件**结构性**的事：机器可读的那条通道还在
  * （界面靠 `code` 决定摆不摆接管入口，不靠匹配中文）、话里没有内部标识、
  * 以及排障要的那个进程号没被顺手删掉。

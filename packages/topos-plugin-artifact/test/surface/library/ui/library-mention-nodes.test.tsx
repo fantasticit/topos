@@ -2,7 +2,7 @@
  * 「我的文件」那棵树上**按任务分组的那一层**里的引用。
  *
  * 与归档列表、命令面板守的是同一条线：`@agent{claude|Claude Code}` 这种内部记法
- * 一个字符都不许上屏（`rules/user-facing-copy.md` 禁令一）。树比那两处更容易漏，
+ * 一个字符都不许上屏（`control/rules/user-facing-copy.md` 禁令一）。树比那两处更容易漏，
  * 因为节点名是从会话的 `preview` 一路抄下来的（`library-hierarchy.ts`），沿途没有
  * 任何一处会看出它是一段带引用的文本。
  *

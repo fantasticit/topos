@@ -39,7 +39,7 @@
       共用**，名字只说一边会把读代码的人引去找一套不存在的主 Agent 分支；判据仍是同一个
       （段根与胶囊同名同值）。初稿正文未改。
 - [x] **八档色从组件搬回样式表**：删掉 `TURN_TONES` 与 `style={{ '--tone': … }}` 的内联
-      注入，改由 `.turnState[data-turn-state='…']` 挑（`rules/frontend-theming.md` 方式 B）。
+      注入，改由 `.turnState[data-turn-state='…']` 挑（`control/rules/frontend-theming.md` 方式 B）。
       **判据仍然只有一处**：`turnStateOf` 算出闭集值 → 写进段根与胶囊 → 样式表按它挑色，
       组件那边一个字都不再判。`needs-input` 的琥珀是**新增的一条**（旧样式表里只有
       running / completed / failed 三条），八档一档不少，由用例按 `TURN_LABELS` 的键穷举。
@@ -51,7 +51,7 @@
       团长段与直接 `@` 段都留在外层。一级 = 头像画布 28px + 段头间距 10px，
       成员段的头像因此正对团长的名字；`min()` 的第二段保证窄列里缩进不吃正文。
       **一点颜色都没花**：不是色带、不是左边框、不是底色——用户明确否过左侧彩带，
-      `rules/ux-design-principles.md` §2.3 也写着颜色留给状态、不同时表达身份。
+      `control/rules/ux-design-principles.md` §2.3 也写着颜色留给状态、不同时表达身份。
 - [x] **第五件，顺带补的，理由说清楚、用户可以否**：`.externalTurn` 此前只有 `background` 一条，
       底色从正文左边缘平铺到列的右端、字贴着边、四角是直角——加上缩进之后这块底色的
       左边缘被推出来，那道直角就更明显。补了 `border-radius: var(--radius-card)` 与
@@ -123,7 +123,7 @@
 - [x] **画法只有一套**：名册卡里那条导轨的行由 `AppTranscript` 的 `groupNode` 把
       `assistantSurface` 递进去（`renderTrail`），与转录里那一段逐像素相同。**递函数
       而不是让 `TeamBoard` 自己 import**——那会绕成 `AppTranscript → TeamBoard →
-  AppTranscript` 的环。
+AppTranscript` 的环。
 - [x] **成员卡拆成自己的文件**（`TeamMemberCard.tsx`）：四档密度（身份 / 领的是什么活 /
       动作导轨 / 结论），`TeamBoard.tsx` 只剩板级逻辑，两份都在 500 行以内。
 - [x] **名册竖排全宽**（`team-board.module.css` 的 `.roster`：grid → flex column）。

@@ -31,7 +31,7 @@ function messageOf(error: unknown): string {
 /**
  * 扫不动那一档对用户说的话。
  *
- * 措辞纪律（`rules/user-facing-copy.md`）：界面正式名称是「产物」，
+ * 措辞纪律（`control/rules/user-facing-copy.md`）：界面正式名称是「产物」，
  * 且必须说得出下一步。**原始错误排在人话后面**——它长这样：
  * `EACCES: permission denied, scandir '…'`。把它摆在"为什么"那一格上就是规则明令
  * 禁止的"拿异常串当解释"；但它是用户去查磁盘与权限时唯一的线索，不能丢。
@@ -120,7 +120,7 @@ export function attachOutputCollector({
        * **收满即停要说出来。**
        *
        * 静默少收几份的形态是：用户在资料库里数不齐，只能以为那几份根本没生成，
-       * 而没有任何一处说得出为什么（`rules/user-facing-copy.md` 明令禁止）。
+       * 而没有任何一处说得出为什么（`control/rules/user-facing-copy.md` 明令禁止）。
        *
        * **不做"一条会话只说一遍"的抑制。** 那道抑制被独立 review 挖出过三次错
        * （按工作区记会让第二条会话一个字都看不到、按运行记等于没抑制、拿会话对象

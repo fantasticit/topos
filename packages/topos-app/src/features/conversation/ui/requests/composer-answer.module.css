@@ -67,7 +67,7 @@
  * 翻页那两枚键。**这一组曾经整组是死样式**：CSS 在这儿写着 22px 方框 + 芯片圆角，
  * 而 `ComposerChoiceCard.tsx` 渲染的是两枚没挂任何类的裸 `<Button type="text">`，
  * 屏幕上是 antd 的缺省尺寸（32px 见方）。**它不是"写多了一份样式"，是 Wire 没做完**
- * ——实现、样式、用例都在，就是没有一处把它们接起来（`rules/tdd-workflow.md` 记着
+ * ——实现、样式、用例都在，就是没有一处把它们接起来（`control/rules/tdd-workflow.md` 记着
  * 本仓出现过的同一形态）。现在接上了。
  *
  * 同组还有过 `.close`、`.choices`、`.other` / `.otherField` / `.otherIcon` 五个类，

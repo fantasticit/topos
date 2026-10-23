@@ -135,7 +135,7 @@
 /*
  * **整行就是折叠开关**，与转录里每一张过程卡（`process-card.module.css` 的
  * `.head[data-process-toggle]`）同一套：光标、hover 提色、焦点环三样都照抄那一处，
- * 不新调一套（`rules/ux-design-principles.md` §4.2）。
+ * 不新调一套（`control/rules/ux-design-principles.md` §4.2）。
  *
  * 挂在 `[data-member-toggle]` 上而不是 `.meta` 上：`.meta` 还画着留言卡的落款行，
  * 那一行**不是**开关，不该长出一个手型光标（§5.4：不摆点了没反应的东西，反过来
@@ -162,7 +162,7 @@
  * 开合由整行承担之后，它只负责把状态画出来——**换字形不旋转**，减少动态效果那一档
  * 下照样读得出（§3.3）。
  *
- * 不抢眼：颜色只取前景色的一档透明度，亮暗两套自动成立（`rules/frontend-theming.md`）。
+ * 不抢眼：颜色只取前景色的一档透明度，亮暗两套自动成立（`control/rules/frontend-theming.md`）。
  */
 .collapseToggle {
   display: inline-flex;
@@ -177,7 +177,7 @@
 /*
  * **状态胶囊：形状与文字各说一遍，色是第三重。**
  *
- * 那枚圆点不是装饰：色盲与暗色下立得住的是形状与文字（`rules/ux-design-principles.md`
+ * 那枚圆点不是装饰：色盲与暗色下立得住的是形状与文字（`control/rules/ux-design-principles.md`
  * §2.2）。它与转录里那一枚（`app-transcript.module.css` 的 `.turnState`）是同一种画法
  * ——同一类东西用同一套视觉语言（§4.2）。**词表仍是两套**（这里走 `processState`，
  * 那边走 `TURN_LABELS`），合并之后同一位成员一屏只出现一处，不再自相矛盾；把两份词表
@@ -250,7 +250,7 @@
  * 跑砸那一档换成玫瑰。**只对 `failed` 生效**：被叫停不是一次失败，把它也染红等于把
  * 用户自己按下的停止报成故障——协议把 `interrupted` / `cancelled` 与 `failed` 分开
  * 正是为了这件事。色值只出档位名，亮暗两套在 tokens.css 里
- * （rules/frontend-theming.md：颜色不进组件）。
+ * （control/rules/frontend-theming.md：颜色不进组件）。
  */
 .expert[data-member-status='failed'] .reason {
   border-left-color: hsl(var(--tone-rose) / 0.55);
@@ -282,7 +282,7 @@
  * 此前是 `repeat(auto-fit, minmax(240px, 1fr))` 的并排网格——那是"卡上只有抬头加一句话"
  * 时的排法。卡里进了执行流之后（`design.md` D10/D11），240px 的列**逐字符读不了命令与
  * 绝对路径**，而这两样恰恰是这一层唯一不许用省略号的内容
- * （`rules/ux-design-principles.md` §4.3）。
+ * （`control/rules/ux-design-principles.md` §4.3）。
  *
  * "一屏看得出这队人各到哪一步"由**抬头那一行**保住：它 `flex-shrink: 0`、永不收缩，
  * 滚的只有卡里那条导轨。并排省下来的横向空间换成了每张卡都读得完的一行——这队人
@@ -304,7 +304,7 @@
  *
  * **那圈描边不带成员自己的色调**：它走的是语义色 `--tone-blue`（进行中），回答的是
  * "这张还在跑"，不回答"这是谁"。身份仍旧由头像、名字与那一格运行方式说
- * （`rules/ux-design-principles.md` §2.3：颜色留给状态，不要同时用来表达身份）。
+ * （`control/rules/ux-design-principles.md` §2.3：颜色留给状态，不要同时用来表达身份）。
  *
  * ## 高度上限
  *
@@ -333,7 +333,7 @@
  * ## 它表达的是状态，所以它留着；而它此前拿来表达状态的东西错了，所以整圈重写
  *
  * 挂不挂这一层的条件是 `member.status === 'running'`（`TeamMemberCard.tsx`），非 running
- * 一张都不挂——它是状态，不是装饰。按 `rules/ux-design-principles.md` 第三节的运动三条：
+ * 一张都不挂——它是状态，不是装饰。按 `control/rules/ux-design-principles.md` 第三节的运动三条：
  * running 不是终态，所以"一直动"这件事本身是对的；而"动效只表达状态、不装饰"与
  * "状态不能只靠颜色"这两条，上一版一条都没守住。
  *
@@ -512,7 +512,7 @@
  *
  * **撤的是整个楔形，不是把它的动画停掉**：停掉动画只会把亮头钉死在正上方的某个相位上，
  * 那个相位没人挑过。更不写 `animation-duration: 0.01ms` 那类"假装还有动画"的写法
- * （`rules/ux-design-principles.md` §3.3）。
+ * （`control/rules/ux-design-principles.md` §3.3）。
  */
 @media (prefers-reduced-motion: reduce) {
   .beamEdge::after,
@@ -591,7 +591,7 @@
  * **领的是什么活：一行。**
  *
  * 派活指令动辄几百字，实测那一段占满了整张卡（`design.md` D12）。它是发给另一个进程的
- * **原始请求体**，按 `rules/ux-design-principles.md` §1.2 的例外条款属于证据层：默认
+ * **原始请求体**，按 `control/rules/ux-design-principles.md` §1.2 的例外条款属于证据层：默认
  * 不占篇幅、点开才有。所以这里只留第一行，且**不许换行**——两行标题就又开始吃卡了。
  *
  * 整行是按钮但长得不像按钮：这一屏里"可点"由 hover 提示，静止时它就是一行标题
@@ -684,7 +684,7 @@
  */
 .trail {
   /*
-   * **整段降一档**（`rules/ux-design-principles.md` §1.1 三档密度、§1.4 引用降级）。
+   * **整段降一档**（`control/rules/ux-design-principles.md` §1.1 三档密度、§1.4 引用降级）。
    *
    * 导轨里那些行是转录里那一段**原样搬过来的**（同一批组件、同一套画法），而它们在
    * 转录里是"这一轮的主角"、在这张卡上只是结论的凭据。降档靠**就地重定义两档字号

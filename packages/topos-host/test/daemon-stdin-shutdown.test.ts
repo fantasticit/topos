@@ -51,7 +51,7 @@ afterEach(() => {
   }
 });
 
-/** 等一个条件成立。**不许"睡 N 毫秒然后直接断言"**（`rules/coding-standards.md`）。 */
+/** 等一个条件成立。**不许"睡 N 毫秒然后直接断言"**（`control/rules/coding-standards.md`）。 */
 async function waitFor<T>(label: string, ready: () => T | undefined): Promise<T> {
   const begun = Date.now();
   for (;;) {

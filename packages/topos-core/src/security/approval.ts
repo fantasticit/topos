@@ -98,7 +98,7 @@ export type PreapprovalErrorCode = (typeof PREAPPROVAL_ERROR_CODES)[number];
  *
  * ## 这几条消息为什么只说「发生了什么 / 为什么」，不说「下一步」
  *
- * `rules/user-facing-copy.md` 要的三段式里，第三段必须**指向界面上真实存在的位置**——
+ * `control/rules/user-facing-copy.md` 要的三段式里，第三段必须**指向界面上真实存在的位置**——
  * 而 core 是领域无关的地基，它不知道自己此刻长在哪个宿主里。这三句从前把用户指向
  * 一个**宿主专有的配置页面**：有界面的那个宿主上它是真的，`@topos/cli` 上根本没有它，
  * **同一句话对两个组合根里的一个是错的**。其中一句还更糟——它让用户去重新选择
@@ -254,7 +254,7 @@ export function parseUnattendedPreapproval(raw: unknown): UnattendedPreapproval 
  *
  * `BoundaryViolationKind` 的取值（`path.outside` / `network.egress` / …）是协议里的键：
  * 界面靠它渲染、宿主靠它选策略，而**它一个字都不该出现在人读的句子里**
- * （`rules/user-facing-copy.md` 第一条禁令）。放行那句话从前直接把键拼了进去，
+ * （`control/rules/user-facing-copy.md` 第一条禁令）。放行那句话从前直接把键拼了进去，
  * 用户读到的是「（操作类别：path.outside）」。
  *
  * 键本身没有丢：它在 `ApprovalOutcome.violation.kind` 这个**结构化字段**上，审计与界面

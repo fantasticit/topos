@@ -544,7 +544,9 @@ describe('推送涉及的测试范围', () => {
   });
 
   test('仓库文档变化不运行用例', () => {
-    expect(affectedWorkspaceNames(['README.md', 'rules/git-workflow.md'], workspaces)).toEqual([]);
+    expect(
+      affectedWorkspaceNames(['README.md', 'control/rules/git-workflow.md'], workspaces),
+    ).toEqual([]);
   });
 
   test('包内说明文档变化不运行用例', () => {

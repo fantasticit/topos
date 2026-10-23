@@ -72,4 +72,4 @@ portal 上，`container` 里根本没有它们——而本次改的正好有一�
 
 对照组钉住这一条：芯片得真的画出来、技能名读得出来。**悄悄把整个引用删掉**同样能让
 "不出现内部文法"变绿，而那时用户就再也看不出这条工作项挂着哪份技能了
-（`rules/ux-design-principles.md` §5.2：降级要看得见）。
+（`control/rules/ux-design-principles.md` §5.2：降级要看得见）。

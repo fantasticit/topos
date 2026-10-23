@@ -51,7 +51,7 @@ import type { ToposHost } from './host.js';
  * 一次最多回多少行。
  *
  * 500 是按「选择器上一屏一屏翻得动、且客户端过滤仍有意义」取的。超出时**不静默丢**，
- * 而是把 `truncated` 抬起来交给界面说出口（`rules/user-facing-copy.md`：不许悄悄
+ * 而是把 `truncated` 抬起来交给界面说出口（`control/rules/user-facing-copy.md`：不许悄悄
  * 截断后假装完整）。
  */
 export const UPLOADS_LIST_LIMIT = 500;

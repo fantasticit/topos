@@ -33,7 +33,7 @@ const FIXED: Readonly<Record<string, Verdict>> = {
 const NOT_ALLOWED = ['rejected', 'cancelled', 'unavailable'] as const;
 
 /**
- * 给人的那份不许出现的词（`rules/user-facing-copy.md`）：内部机制名（应答方、授权通道、
+ * 给人的那份不许出现的词（`control/rules/user-facing-copy.md`）：内部机制名（应答方、授权通道、
  * 应答通道、宿主），以及指向界面上不存在的检查项的「诊断」。
  */
 const NOT_FOR_USERS = ['应答方', '授权通道', '应答通道', '宿主', '诊断'];

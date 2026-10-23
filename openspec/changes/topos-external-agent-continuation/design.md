@@ -28,4 +28,4 @@
 
 ![既有 Agent 运行时配置设计](../topos-agent-runtime/assets/ux-01-agent-runtime.png)
 
-依据：topos-agent-runtime/design.md 与 rules/user-facing-copy.md。RecipientOptions 的禁用提示和 NewEngineSession 的错误反馈均将“外部 Agent 配置”改为“Agent 运行时配置”，与页面实际名称一致。保留原因、重新检查指引和禁用状态；无新增视觉或运动。验收沿用亮暗主题，运行术语守卫和既有行为测试。本记录复用既有设计，不冒充新生成的初稿或新增用户确认。
+依据：topos-agent-runtime/design.md 与 control/rules/user-facing-copy.md。RecipientOptions 的禁用提示和 NewEngineSession 的错误反馈均将“外部 Agent 配置”改为“Agent 运行时配置”，与页面实际名称一致。保留原因、重新检查指引和禁用状态；无新增视觉或运动。验收沿用亮暗主题，运行术语守卫和既有行为测试。本记录复用既有设计，不冒充新生成的初稿或新增用户确认。

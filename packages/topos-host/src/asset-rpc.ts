@@ -30,7 +30,7 @@ export async function handleAsset(
     const body = await workspace.experts.load(name);
     if (body === null) {
       /*
-       * 三段式（`rules/user-facing-copy.md`）。此前这里只有第一段，而且把 `kind`
+       * 三段式（`control/rules/user-facing-copy.md`）。此前这里只有第一段，而且把 `kind`
        * 这个内部键原样抛给了用户——屏幕上会混入路由键与资产名，
        * 一半中文一半代码。
        */

@@ -576,12 +576,12 @@ tarball 全部钉在 `mirrors.tencent.com`；同一个技能的 `scripts/setup-p
    「环境变量锁着」——用户此刻手里那份正式名称表（`capability-commands.ts` 的
    `LABELS`）恰恰就是可能对不上的那一份。把裸 id 换成一个**可能是错的**中文名，
    排障的人就再也定位不到是哪一块。**代价**：这三句话不符合
-   `rules/user-facing-copy.md` 的第一条禁令，而规则文件里没有这条例外。
+   `control/rules/user-facing-copy.md` 的第一条禁令，而规则文件里没有这条例外。
 2. **14 条协议层校验消息刻意不做三段式**（`topos-host/src/json-rpc.ts` 全部 8 条 +
    `control.ts` 5 条 + `library-rpc.ts` 1 条，形如「`decision` 非法。」
    「JSON-RPC 方法名非法。」）。**刻意如此，理由**：它们的读者不是用户，是**界面代码**
    ——能触发它们的只有一个写错了的调用方，正常用户在任何操作下都到不了。给它们编一个
-   「接下来做什么」，等于给用户一个他做不到的动作。**代价**：`rules/user-facing-copy.md`
+   「接下来做什么」，等于给用户一个他做不到的动作。**代价**：`control/rules/user-facing-copy.md`
    把「宿主抛给界面的错误」整个划进了适用范围，这 14 条在字面上违规。
    **要么在规则里写下这条例外，要么改它们——今天两样都没做。**
 3. **能力卡片直接显示 `@topos/plugin-work` 这样的包名**（`topos-app/src/CapabilityPane.tsx`

@@ -228,7 +228,7 @@ function partsOf(config: AppThemeConfig, patch: Record<string, string | number |
 
 /**
  * 问用户那句话里用的词。**是人话，不是字段名**——用户看到的那一问里不该出现
- * `fontSmoothing`（`rules/user-facing-copy.md`：不许把内部标识当名词抛给用户）。
+ * `fontSmoothing`（`control/rules/user-facing-copy.md`：不许把内部标识当名词抛给用户）。
  */
 const LABELS: Record<string, string> = {
   font: '正文字体',

@@ -161,7 +161,7 @@ describe('单轮上限：收满即停，并说得出还剩几份', () => {
 
 describe('超限通知的结构', () => {
   /**
-   * 守的是**结构**不是文案（`rules/user-facing-copy.md` 与
+   * 守的是**结构**不是文案（`control/rules/user-facing-copy.md` 与
    * `topos/no-presentation-assertion`）：三段各在不在、两个数字对不对、
    * 以及那个说不清的动词——第三段必须说「移出」，说「删除」是不可逆的建议。
    */

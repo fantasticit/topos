@@ -1,6 +1,6 @@
 /*
  * 实现验收渲染。**与初稿渲染分开，产物前缀也分开**（`implemented-` 对 `ux-`）：
- * `rules/ux-design-workflow.md` 要求实现截图标「实现验收」、初稿标「设计」，两者不能混淆。
+ * `control/rules/ux-design-workflow.md` 要求实现截图标「实现验收」、初稿标「设计」，两者不能混淆。
  *
  * 用法：PLAYWRIGHT_MODULE=<playwright 模块目录> node render-implementation.mjs
  *

@@ -217,7 +217,7 @@ it('正常取消等待旧Provider退出，尾部输出不会串入紧接的新�
      * 那一刻。实测：单跑这个包全绿，走 push 钩子时这一条超时，于是整道门禁红。
      *
      * 抬的是**条件等待的上限**，判据一个字没动（仍然是「起来了没有」），
-     * 与「睡 N 毫秒然后直接断言」是两回事——那条被 `rules/coding-standards.md` 禁着。
+     * 与「睡 N 毫秒然后直接断言」是两回事——那条被 `control/rules/coding-standards.md` 禁着。
      */
     const SPAWN_TIMEOUT = 15_000;
 

@@ -97,7 +97,7 @@ export function useLibrarySelection(
       /*
        * **这一句对每一行都生效，按不动的那些也不例外**——读屏照样会念它。任务那一层的
        * 名字是会话标题原样抄下来的，里面可能带着 `@agent{claude|Claude Code}` 这种引用，
-       * 直接插进去等于让读屏把那串花括号一个字符一个字符念出来（`rules/user-facing-copy.md`）。
+       * 直接插进去等于让读屏把那串花括号一个字符一个字符念出来（`control/rules/user-facing-copy.md`）。
        */
       'aria-label': `选择文件：${mentionPlainText(row.name)}`,
     }),

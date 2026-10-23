@@ -493,7 +493,7 @@ export async function readAutomationTask(
   if (fields === null) {
     /*
      * **第三段要指得到东西。** 这句话从前以「或修正该任务的配置文件」收尾，而它没说
-     * 那份文件在哪——一条指向不明的指路等于没有指路（`rules/user-facing-copy.md`）。
+     * 那份文件在哪——一条指向不明的指路等于没有指路（`control/rules/user-facing-copy.md`）。
      *
      * 界面这一侧说得出的是**相对位置**，不是绝对路径：数据根由宿主决定（可以被
      * `AGENT_HOME` 改掉），界面猜一个绝对路径就是编造。相对位置是任务文档的落点

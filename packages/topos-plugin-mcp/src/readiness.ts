@@ -3,7 +3,7 @@
  * 「插件」页列插件时平台调它，把「还差什么」并进卡片的「已启用，但……」。
  *
  * **只读用户级配置，不起任何连接**：判据是「添加过服务器，但全部停用了」。一个都没添加是缺省
- * 常态，不提示（`rules/ux-design-principles.md`「缺省态不摆标记」）。连不连得上是每个服务器自己
+ * 常态，不提示（`control/rules/ux-design-principles.md`「缺省态不摆标记」）。连不连得上是每个服务器自己
  * 的状态，由配置页的连接测试说；这里要快、要无副作用，列表每次都会问。
  */
 import { ControlError } from '@topos/core/plugin-control';

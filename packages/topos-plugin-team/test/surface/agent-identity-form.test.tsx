@@ -317,7 +317,7 @@ describe('组建 Agent 小队表单的头像那一段', () => {
   });
 
   /**
-   * **接不上上传就不摆那两条链接**（`rules/ux-design-principles.md` §5.4）：
+   * **接不上上传就不摆那两条链接**（`control/rules/ux-design-principles.md` §5.4）：
    * 摆一个点了没反应的入口比不摆更糟。今天 `CollaborationPane` 还没把它递下来。
    */
   it('宿主没给上传口时不摆头像入口', () => {

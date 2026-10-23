@@ -31,7 +31,7 @@
  * 会把进程直接终止，收场那几步一步都走不到（残留的会话锁会冒充"上次崩了"）。
  * 堵它要给宿主开一条不要会话凭证的关停通道，那是 `@topos/host` 那一侧的事。
  *
- * 面向用户的字串按 `rules/user-facing-copy.md`：失败一律三段式（发生了什么 / 为什么 /
+ * 面向用户的字串按 `control/rules/user-facing-copy.md`：失败一律三段式（发生了什么 / 为什么 /
  * 接下来做什么），而"接下来做什么"指向的必须是**此刻真的执行得了的一条命令**。
  * 三段拼装走 `remedyText`，让用例守得住"那一段在不在"，而不必去断言那一段的字面。
  */
@@ -70,7 +70,7 @@ const DEFAULT_STOP_TIMEOUT_MS = 30_000;
 const DEFAULT_POLL_MS = 50;
 
 /**
- * 三段式错误消息。**结构而不是字面**：`rules/user-facing-copy.md` 末段禁止用断言文案
+ * 三段式错误消息。**结构而不是字面**：`control/rules/user-facing-copy.md` 末段禁止用断言文案
  * 来守措辞，用例守的是这三段在不在。
  */
 export interface Remedy {

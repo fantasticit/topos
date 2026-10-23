@@ -49,7 +49,7 @@ description: 遇到任何 bug、测试失败或非预期行为时，在提出修
 
 ### 阶段 4 · 实施
 
-- **先写失败测试**：最小复现，能自动化就自动化（配合 TDD 流程，见 `rules/tdd-workflow.md`）。修之前必须先有这个测试。
+- **先写失败测试**：最小复现，能自动化就自动化（配合 TDD 流程，见 `control/rules/tdd-workflow.md`）。修之前必须先有这个测试。
 - **实施单一修复**：只针对已确认的根因，一次一个改动；不顺手重构、不"既然来了顺便改"。
 - **验证**：测试现在过了吗？有没有弄坏其它测试？问题是否真的解决。
 - **修复无效就停**：数一下已经试了几次。<3 次 → 带着新信息回到阶段 1 重新分析；**≥3 次 → 停止，质疑架构**。
@@ -82,4 +82,4 @@ description: 遇到任何 bug、测试失败或非预期行为时，在提出修
 - `defense-in-depth.md` — 源头修复后在每层加校验，让 bug 结构性不可能
 - `condition-based-waiting.md` — 用条件轮询替代任意 sleep，消除 flaky/竞态
 
-相关技能：`verification-before-completion`（声称修好前先跑验证）、TDD 流程见 `rules/tdd-workflow.md`（阶段 4 写失败测试用）。
+相关技能：`verification-before-completion`（声称修好前先跑验证）、TDD 流程见 `control/rules/tdd-workflow.md`（阶段 4 写失败测试用）。

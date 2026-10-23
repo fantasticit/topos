@@ -1,6 +1,6 @@
 /*
  * 排队条。颜色一律走 `tokens.css` 的分量变量，亮暗两档由那份文件统一覆盖——
- * 这里一个颜色字面量都不写（`rules/frontend-theming.md` §5.1）。
+ * 这里一个颜色字面量都不写（`control/rules/frontend-theming.md` §5.1）。
  */
 
 .bar {

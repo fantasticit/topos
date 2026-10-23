@@ -1,5 +1,5 @@
 /**
- * 活动行**离开**时的那一段（design §23.9 S-APP-08d；`rules/ux-design-principles.md` Motion）：
+ * 活动行**离开**时的那一段（design §23.9 S-APP-08d；`control/rules/ux-design-principles.md` Motion）：
  * 内容先淡出 80ms、高度收起 160ms，下方行上移补位。React 一移除就没有东西可动画，这里把
  * 刚离开的行按原位置留一小会儿，标成「正在离开」，动画走完再撤。
  *

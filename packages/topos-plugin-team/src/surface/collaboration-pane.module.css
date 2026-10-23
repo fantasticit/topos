@@ -35,7 +35,7 @@
 
 /*
  * **页签线到正文那一笔取 `--space-tab-body`**，与插件页、定时任务页同一个名字
- * （`topos-agent-page-tabs` D2，规则见 `rules/ux-design-principles.md`）。
+ * （`topos-agent-page-tabs` D2，规则见 `control/rules/ux-design-principles.md`）。
  * 判的是名字不是数字：两处的值碰巧相等挡不住下一个人把其中一处改成 18px。
  * 由 `test/surface/tab-body-rhythm.test.ts` 守着。
  */

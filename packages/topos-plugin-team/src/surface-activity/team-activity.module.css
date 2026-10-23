@@ -9,7 +9,7 @@
  * `team-dag-geometry.ts` 按内容区倒推（`PANEL_WIDTH` / `PANEL_PADDING` 两处必须与
  * 这里一致，`test/team-dag-geometry.test.ts` 读这份文件比对，漂了当场红）。
  *
- * **一个色值字面量都没有**（`rules/frontend-theming.md`）：全部走 `tokens.css` 的通道
+ * **一个色值字面量都没有**（`control/rules/frontend-theming.md`）：全部走 `tokens.css` 的通道
  * 与档位，`--tone` 由元素上的 `data-tone` 落（`tokens.css` 里那张映射表），亮暗两套
  * 因此同一份样式。
  *
@@ -109,7 +109,7 @@
 }
 
 /*
- * 按钮走 antd（`rules/frontend-theming.md` #7）：**不写 `border: 0`**——antd 6 在
+ * 按钮走 antd（`control/rules/frontend-theming.md` #7）：**不写 `border: 0`**——antd 6 在
  * hover 时用 `border:` shorthand 把 `--ant-btn-border-width` 加回来，写 0 会让盒模型
  * 抖 1px。这里只覆盖尺寸与前景色。
  */
@@ -343,7 +343,7 @@
 /*
  * 文字按钮（antd `type="text"`）：屏幕上只有一个可点的词。
  *
- * **不写 `border: 0`**（`rules/frontend-theming.md` #7）：antd 6 在 hover 时用
+ * **不写 `border: 0`**（`control/rules/frontend-theming.md` #7）：antd 6 在 hover 时用
  * `border:` shorthand 把 `--ant-btn-border-width` 加回来，写 0 会让盒模型抖 1px。
  * 边框宽度交给 `antd-button.css`，这里只改尺寸、底与前景色。
  *
@@ -427,7 +427,7 @@
  */
 /*
  * 两种形态共用的排版。**这里不写边框声明**：交互那一档是 antd 按钮，边框宽度归
- * `antd-button.css` 管（`rules/frontend-theming.md` #7）。
+ * `antd-button.css` 管（`control/rules/frontend-theming.md` #7）。
  */
 .member {
   display: flex;

@@ -81,7 +81,7 @@ export interface ExternalTask {
    * 两位成员在屏幕上就是同一个人——而团队这一屏唯一要回答的问题就是"这一段属于谁"。
    *
    * **不带工作项标识**：那是写给模型看的不透明串，界面拿它没有用；成员名本身就是
-   * 用户在团队配置里读得懂的那个名字（`rules/user-facing-copy.md`）。
+   * 用户在团队配置里读得懂的那个名字（`control/rules/user-facing-copy.md`）。
    */
   readonly member?: string;
   /**

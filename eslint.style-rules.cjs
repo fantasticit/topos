@@ -1,6 +1,6 @@
 /**
  * NSlide 代码风格 ESLint 规则片段（唯一来源）。
- * 对应 rules/coding-standards.md「代码风格」11 条。
+ * 对应 control/rules/coding-standards.md「代码风格」11 条。
  * 被根 .eslintrc.base.cjs 引用，各包通过 extends 间接生效。
  */
 

@@ -3,7 +3,7 @@
  *
  * 档位一律走 **URL 片段**（`#dark` / `#narrow`），由页内脚本自己接住并写回
  * `<html>` 上的 data 属性——与产线同一个选择器。不在这里事后改属性：那只改得动 CSS，
- * 改不动页内已经跑完的那段渲染（`rules/ux-design-principles.md` §6.2 要的是**真图**，
+ * 改不动页内已经跑完的那段渲染（`control/rules/ux-design-principles.md` §6.2 要的是**真图**，
  * 不是在亮色页里画一块假的暗色区）。
  *
  * 跑法：

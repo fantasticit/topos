@@ -5,7 +5,7 @@
  * ## 它绑的是状态，不是装饰
  *
  * `TeamMemberCard.tsx` 里它的条件是 `member.status === 'running'`，非 running 一张都不挂。
- * 所以这一层要按 `rules/ux-design-principles.md` 第三节的运动三条来判：动效只表达状态、
+ * 所以这一层要按 `control/rules/ux-design-principles.md` 第三节的运动三条来判：动效只表达状态、
  * 终态不许一直动、状态不能只靠颜色。它守住第二条（running 不是终态），此前栽在第三条上。
  *
  * ## 上一版为什么重写（判据都在下面钉着）

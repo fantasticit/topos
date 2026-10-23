@@ -17,7 +17,7 @@
  * ## 词表出处
  *
  * 2026-10-17 提示词审计（main @ 3ccaff74e）列出的口语词逐条搬入；「补充」一栏是同一次改写中从旧文
- * 里一并清掉的同类说法，以及 `rules/user-facing-copy.md` 术语表「不要写」一列里的口语。
+ * 里一并清掉的同类说法，以及 `control/rules/user-facing-copy.md` 术语表「不要写」一列里的口语。
  * 词按子串匹配，个别词另带排除规则（见 {@link COLLOQUIAL_EXCLUSIONS}）；一个词要进要出，改这一处。
  */
 const COLLOQUIAL_WORDS = Object.freeze([
@@ -52,7 +52,7 @@ const COLLOQUIAL_WORDS = Object.freeze([
   '费劲',
   '白跑',
   '撞墙',
-  // 补充：`rules/user-facing-copy.md` 术语表「不要写」一列
+  // 补充：`control/rules/user-facing-copy.md` 术语表「不要写」一列
   '跑活',
   '搞定',
   '挂了',

@@ -10,7 +10,7 @@
 `hero-composition.html`，渲染脚本 `render-ux.mjs`（Playwright + 其自带 Chromium，未装新依赖）。
 已内嵌进 design 决定二、三、五。
 
-**顺序**（`rules/ux-design-workflow.md` 要求「先后由 git 历史证明，不靠自述」）：
+**顺序**（`control/rules/ux-design-workflow.md` 要求「先后由 git 历史证明，不靠自述」）：
 
 | 组            | 实现       | 初稿提交   | 合规                 |
 | ------------- | ---------- | ---------- | -------------------- |

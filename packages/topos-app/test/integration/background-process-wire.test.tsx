@@ -1,6 +1,6 @@
 /**
  * **Wire**：后台进程那一节真的接到了屏幕上，不是一个只有单测认识的孤儿组件
- * （`rules/tdd-workflow.md`「Wire 阶段」；本仓真出现过「有实现、有用例、有导出，
+ * （`control/rules/tdd-workflow.md`「Wire 阶段」；本仓真出现过「有实现、有用例、有导出，
  * 全仓零调用者」）。
  *
  * 这一份钉的是整条链：`App` → `AppWorkspace` 的 `useBackgroundProcesses` →

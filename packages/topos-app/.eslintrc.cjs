@@ -94,7 +94,7 @@ module.exports = {
     /*
      * **样式文件也进 lint。**
      *
-     * `rules/frontend-theming.md` 第 5 节那几条硬规则此前**一条机检都没有**——那份
+     * `control/rules/frontend-theming.md` 第 5 节那几条硬规则此前**一条机检都没有**——那份
      * 文件第 6 节自陈的落地方式是「改样式的 PR 必跑」的两条 grep，全靠人记得跑。
      * 而这一轮刚把 22 处一模一样的等宽字体栈收敛成 `--font-mono`，防它长回来的东西
      * 同样是零。

@@ -279,10 +279,10 @@
 
 ### 复审补记（第二轮独立复审抓出来的）
 
-- **同一件东西有三个名字。** `rules/user-facing-copy.md` 的术语表规定对用户说「工作项」，
+- **同一件东西有三个名字。** `control/rules/user-facing-copy.md` 的术语表规定对用户说「工作项」，
   而转录里那张卡叫「任务列表」
   （`process-names.ts` 的 `TASK_LIST_LABEL`），会话回放条目那一格叫「任务清单」
-  （`session-replay-view.ts` 的 `REPLAY_ENTRY_LABELS`）。`rules/user-facing-copy.md`
+  （`session-replay-view.ts` 的 `REPLAY_ENTRY_LABELS`）。`control/rules/user-facing-copy.md`
   的术语表要求一件东西只有一个名字。**本 change 没有统一它**——两处都不是本轮改动的
   范围，且改名要连着回放那一侧的用例一起动。
 - **本 change 第一个提交与第二个提交之间落盘的老工作项，`detail` 里还带着机器指令。**

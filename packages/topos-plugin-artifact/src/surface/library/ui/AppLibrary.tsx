@@ -81,7 +81,7 @@ export function LibraryPane(props: {
    * 宿主按上限**没有回**的件数。
    *
    * 有它就在页顶说一句「共 N 份，此处显示最近的 M 份」并说清怎么把数量降下来。
-   * 静默少显示会让用户以为文件丢了（`rules/user-facing-copy.md`）。
+   * 静默少显示会让用户以为文件丢了（`control/rules/user-facing-copy.md`）。
    */
   omitted?: number | undefined;
   /**

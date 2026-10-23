@@ -78,7 +78,7 @@ v1 图片保留作为首次确认记录；v2 原型已同步用户补充，新�
 设计源：[`assets/ask-long-prompt-bounds.html`](assets/ask-long-prompt-bounds.html)**
 
 本节**不是事前设计**。对应实现（自由文本那一档的滚动壳）先于本图完成，按
-`rules/ux-design-workflow.md`「存量补录」如实标注：它不代表这次修改通过了事前设计门槛，
+`control/rules/ux-design-workflow.md`「存量补录」如实标注：它不代表这次修改通过了事前设计门槛，
 此后对这一处的修改仍须先出图。
 
 上面 S1 v2 已确认「长材料提供有边界的预览与展开全文，选项和提交按钮留在材料下方」，

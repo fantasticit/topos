@@ -279,7 +279,7 @@ function sandboxUsableFor(run: RunContext, options: TurnRunOptions): boolean {
  * **「此刻还能做什么」那一句。**
  *
  * 抽成常量是为了让用例守得住**它在不在**，而不是守它写的是哪几个字
- * （`rules/user-facing-copy.md` 末段：不许用断言文案来守措辞）。少了这一句，
+ * （`control/rules/user-facing-copy.md` 末段：不许用断言文案来守措辞）。少了这一句，
  * 用户读到的是一句纯粹的坏消息，会以为整个运行时都用不了了——而实际上除命令之外
  * 一切照旧。
  */
@@ -288,7 +288,7 @@ export const COMMAND_STILL_AVAILABLE = '读写文件与检索不受影响。';
 /**
  * 命令能力不可用时，命令行这一侧该说的话。**与桌面那句不同**，见调用点。
  *
- * 措辞按 `rules/user-facing-copy.md`：术语表里「本机没有」明令改成「尚未安装 /
+ * 措辞按 `control/rules/user-facing-copy.md`：术语表里「本机没有」明令改成「尚未安装 /
  * 当前不可用」，「跑不了命令」是口语。这几个字此前是规则文件自己拿来举例的两个
  * CLI 反例之一——同一道闸桌面端早就改了，命令行没有。
  */

@@ -2,7 +2,7 @@
  * **接线机检**：组合根有没有真的把「取一件产物的内容」交到转录那一层。
  *
  * 内嵌文件卡本身在 `inline-file-echo.test.tsx` 里逐条测过。这一条只回答另一个问题——
- * 那个口子从 `App` 一路传下去了没有。`rules/tdd-workflow.md` 的 Wire 一步守的正是这件事：
+ * 那个口子从 `App` 一路传下去了没有。`control/rules/tdd-workflow.md` 的 Wire 一步守的正是这件事：
  * 组件写完、用例全绿、全仓零调用者的形态本仓真出现过。
  */
 import { cleanup, render, waitFor } from '@testing-library/react';

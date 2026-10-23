@@ -12,7 +12,7 @@ export function isHostError(value: unknown): value is HostError {
  * 一个函数：改措辞只需改这一处，六个调用点自动跟上。
  *
  * 用词以界面上的名字为准：侧边栏那一栏叫「工作区」，新建入口是它右侧的加号
- * （`AppSidebar.tsx`）。术语的裁决写在 `rules/user-facing-copy.md` 的术语表里。
+ * （`AppSidebar.tsx`）。术语的裁决写在 `control/rules/user-facing-copy.md` 的术语表里。
  */
 export function failWorkspace(): never {
   throw new HostError(

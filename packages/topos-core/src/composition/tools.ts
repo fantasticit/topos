@@ -329,7 +329,7 @@ export interface ToolSuiteConfig {
    *    两个包抢同一个命名空间 = 一块能力安静地不装）。而今天没有任何一个能力块
    *    导出"一口气给好几个键"的配置包，重名在结构上发生不了——键全是各包导出的
    *    命名空间常量，组合根写的是 `{ [A]: …, [B]: … }` 这种字面量。为一个当下不可能
-   *    发生的冲突引一个帮手，正是 `rules/llm-as-dev.md` §2 点名的投机性代码。
+   *    发生的冲突引一个帮手，正是 `control/rules/llm-as-dev.md` §2 点名的投机性代码。
    *
    * **落地的做法是纪律，不是帮手**：这个键**只由组合根里的一个函数产出**
    * （`topos-cli` 与 `topos-host` 各有一个 `pluginWiringOf`，`toolExtensions` /

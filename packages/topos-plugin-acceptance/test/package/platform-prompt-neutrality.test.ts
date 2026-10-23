@@ -2,7 +2,7 @@
  * 平台里两处「人看得见的纯文本」不得点名具体插件的功能。
  *
  * 这两条原先住在宿主与核心各自的测试树里，词表（具体功能的名字）就是插件知识，
- * 按 `rules/plugin-boundary.md` 的「测试归属」搬到验收包。
+ * 按 `control/rules/plugin-boundary.md` 的「测试归属」搬到验收包。
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

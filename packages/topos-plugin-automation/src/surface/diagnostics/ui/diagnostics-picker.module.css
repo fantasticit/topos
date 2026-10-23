@@ -5,7 +5,7 @@
  * 是几十上百行，让整个弹窗跟着长的话，「导出」那颗钮会被挤到屏幕外——而它正是
  * 用户打开这个弹窗要按的那一个。
  *
- * 颜色一律走 token（`rules/frontend-theming.md`），一个字面量都没有。
+ * 颜色一律走 token（`control/rules/frontend-theming.md`），一个字面量都没有。
  */
 
 .box {

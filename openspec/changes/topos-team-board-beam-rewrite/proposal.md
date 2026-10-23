@@ -16,7 +16,7 @@
 ## 它到底绑在什么状态上（先答这个，再谈画法）
 
 `TeamMemberCard.tsx` 里挂这一层的条件是 `member.status === 'running'`，非 running 一张都不挂。
-**所以它表达的是状态，不是装饰**——按 `rules/ux-design-principles.md` 第三节的运动三条，
+**所以它表达的是状态，不是装饰**——按 `control/rules/ux-design-principles.md` 第三节的运动三条，
 running 不是终态，"一直动"这件事本身成立，它不属于"装饰应当去掉"那一档。
 
 问题不在于它该不该在，而在于**它拿什么来表达**。

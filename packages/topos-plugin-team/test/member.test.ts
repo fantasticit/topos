@@ -205,7 +205,7 @@ describe('外部 Agent 成员', () => {
     /*
      * 判据是**「谁掐的」这句话进得了终态**，不是那段话逐字长什么样：用户按停、会话归档、
      * 墙钟上限到点三者在信号上完全同形，分得开全靠这一句。外面那层「下一步」由
-     * `member-failure.ts` 统一补，措辞归它管（`rules/user-facing-copy.md` 禁止断言文案）。
+     * `member-failure.ts` 统一补，措辞归它管（`control/rules/user-facing-copy.md` 禁止断言文案）。
      */
     expect(outcome.reason).toContain('用户手动停止');
   });
@@ -955,7 +955,7 @@ describe('改派之后，旧成员的结论不进入黑板', () => {
  * 模型必须知道去调哪个工具、按什么 topic 取——黑板是纯拉取的，没有这一句，成员除团章与
  * 团长那段说明之外查不到任何东西。而同一段文字若写进工作项正文，就会经
  * `member.started.task` 原样画到团队看板上给用户看，屏幕上于是出现 `blackboard_read`、
- * `topic=w-调研` 这类内部键（`rules/user-facing-copy.md` 禁令一）。
+ * `topic=w-调研` 这类内部键（`control/rules/user-facing-copy.md` 禁令一）。
  *
  * 所以两个读者各走各的通道：正文只留团长写下的话，机器指令只进模型请求。这三条钉的
  * 就是这道分界线本身——**少了任何一头，把机器指令搬回正文都不会红**。

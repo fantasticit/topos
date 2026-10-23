@@ -23,7 +23,7 @@
 
 > host 那 6 条一开始红过，原因是新 worktree 没构建 dist（`@topos/plugin-automation/dist/node/delivery.js` 找不到），与本改动无关；`pnpm -r build` 之后全绿。
 
-## 变异检验（`rules/tdd-workflow.md` 标准动作）
+## 变异检验（`control/rules/tdd-workflow.md` 标准动作）
 
 | 改坏哪一处                                                                | 红了几条           |
 | ------------------------------------------------------------------------- | ------------------ |
@@ -44,7 +44,7 @@
 
 正确反应不是放宽断言，是把断言挪到有区分力的那一层：分段用例的第一段改成以 `%PDF-1.7` 开头；补一条「补出来的名字是一条指向工作区外的软链」的用例；补一条「名字末尾是版本号」的端到端用例；`.gitignore` 那条改用有魔数的内容。
 
-## 独立评审的处理（`rules/git-workflow.md` 推送前门禁）
+## 独立评审的处理（`control/rules/git-workflow.md` 推送前门禁）
 
 评审结论无阻断项。四条应修 / 五条建议的处置：
 
@@ -61,7 +61,7 @@
 ### 复核（同一评审者看增量）又抓到两条，都已修
 
 - **`missing` 的语义变了，而回执的措辞没跟上（应修）**：`missing` 从「格式答不出来」被换成「名字看不出格式」，于是 `方案 v2.1` + 一张 PNG 收到的是「格式无法从内容判定、预览不了」——**两句都是假的**，而同一句回执前半段刚报过 `image`。修法是给 `ArtifactNaming` 加一格 `detected`（内容认出来的类型），回执分三种情形说；并补了反向断言（那条用例此前杀不掉这个假话）。变异「把两种情形合成一句」→ 红 1 条。
-- **`sniff.test.ts` 里有字面 NUL（应修）**：`'GIF89a\x01\x00'` 写成了字符串，两个原始字节让 `grep` / `rg` 整个文件搜不到东西（`rules/tdd-workflow.md` 的 Wire 自检正是靠 grep）。本仓 `.gitattributes` 里记着同一形态的复盘。改成 `Uint8Array`，`file` 现在报 `Unicode text`。
+- **`sniff.test.ts` 里有字面 NUL（应修）**：`'GIF89a\x01\x00'` 写成了字符串，两个原始字节让 `grep` / `rg` 整个文件搜不到东西（`control/rules/tdd-workflow.md` 的 Wire 自检正是靠 grep）。本仓 `.gitattributes` 里记着同一形态的复盘。改成 `Uint8Array`，`file` 现在报 `Unicode text`。
 - 建议三条一并处理：`naming.ts` 里「真实扩展名没有纯数字的」这句绝对话改成取舍陈述（man page 的 `.1`、Lotus 的 `.123` 都是真扩展名）；补名被拒的话术去掉「.png 之外的扩展名」这种会误导的说法；本节上面回填了端到端用例那一行。
 
 ## 已知口子

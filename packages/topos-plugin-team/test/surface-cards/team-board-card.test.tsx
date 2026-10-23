@@ -191,7 +191,7 @@ describe('留言区只画还没有别处说过的那些（D13）', () => {
    *
    * 成员的结论此刻就在他自己那张卡上（`member.report` 的 `summary` 覆盖了
    * `preview`）。留言区再按主题画一遍，屏幕上就是同一段文字的两份——而它们还会随着
-   * 增量拉取各自漂移（`rules/ux-design-principles.md` §4.1）。
+   * 增量拉取各自漂移（`control/rules/ux-design-principles.md` §4.1）。
    *
    * 判据落在**节点在不在**上：留言区仍然在场（`data-board-entries`），只是这一条
    * 不再进去。

@@ -84,7 +84,7 @@ function overridesOf(input: {
 /**
  * 执行档位那一行下面的说明。
  *
- * **最宽的一档必须写清它意味着什么**（`rules/user-facing-copy.md`：判据是读完知不知道
+ * **最宽的一档必须写清它意味着什么**（`control/rules/user-facing-copy.md`：判据是读完知不知道
  * 接下来会发生什么）。只写一个档位名，用户按下它时并不知道自己交出去的是什么。
  */
 function accessHintOf(overridable: boolean, access: AgentAccess): string {

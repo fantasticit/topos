@@ -17,7 +17,7 @@
 ## 2. 消费者（2.1 已在本 change 内接入；其余各自另起任务）
 
 - [x] 2.1 `@topos/plugin-mcp`：添加过服务器但全部停用时自报（`src/readiness.ts`，`mcp.readiness`；只读配置、不起连接）。
-      **裁决（独立评审）**：一个都没添加是缺省常态，答就绪、不提示（`rules/ux-design-principles.md`「缺省态不摆标记」），
+      **裁决（独立评审）**：一个都没添加是缺省常态，答就绪、不提示（`control/rules/ux-design-principles.md`「缺省态不摆标记」），
       因此不构成新的界面形态，不出初稿。用例 `test/readiness.test.ts` 5 条（无服务器 → 就绪 / 全部停用 → 差一件事 /
       有启用的 → 就绪 / 无配置存储 / 清单登记）；验收 `test/host/mcp-readiness-wire.test.ts`：无服务器无提示 → 全部停用有 →
       启用一个消失 → 停用后再出现。变异：「只看有没有已启用的」（零服务器也提示）→ 插件红 1 条、验收红 1 条，已还原

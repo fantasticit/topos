@@ -80,7 +80,7 @@ export function approvalCandidateLabel(candidate: ApprovalCandidate): string {
    *
    * 这一档是所有候选里最宽的一个——它放行的是这个工具在这次任务里的全部调用。
    * 用户按下它之前必须知道自己放行的是什么，而"允许此类操作"这句话什么都没说
-   * （`rules/user-facing-copy.md`：判据是读完知不知道下一步会发生什么）。
+   * （`control/rules/user-facing-copy.md`：判据是读完知不知道下一步会发生什么）。
    */
   if (matcher?.kind === 'tool') {
     return `${scope}不再询问 ${matcher.toolId}`;

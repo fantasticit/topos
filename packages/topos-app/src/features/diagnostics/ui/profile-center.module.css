@@ -2,7 +2,7 @@
  * 个人资料页。**排版走数据密集那一路**：小卡片密排、留白压到刚够分组，
  * 一屏之内把"我用了多少"说完——它不是营销页，用户来这里是查数字的。
  *
- * 颜色一律走 token（`rules/frontend-theming.md`），热力图的五档色阶也在
+ * 颜色一律走 token（`control/rules/frontend-theming.md`），热力图的五档色阶也在
  * `tokens.css` 里，不在这份文件里另挑一套。
  */
 

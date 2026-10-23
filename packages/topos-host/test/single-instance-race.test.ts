@@ -28,7 +28,7 @@
  *
  * ## 等待一律轮询
  *
- * `rules/coding-standards.md`：固定墙钟 `sleep` 不算等待。下面每一处等待的条件都是
+ * `control/rules/coding-standards.md`：固定墙钟 `sleep` 不算等待。下面每一处等待的条件都是
  * "那件事真的发生了"，不是"过了 N 毫秒"。
  */
 import { spawn, type ChildProcess } from 'node:child_process';

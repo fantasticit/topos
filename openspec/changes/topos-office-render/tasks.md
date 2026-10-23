@@ -42,7 +42,7 @@
 ## 5. 组合根接线（Wire）（M）——**5.1–5.4、5.6 已撤回**（design §十三：组合根不具体化插件的渲染器）
 
 - [x] ~~5.1~~（已撤回）host：`startDaemon` 产线探测 → 具体化一个 renderer → `officePreview.convert` + 平台资源
-- [x] ~~5.2~~（已撤回，`office-preview.ts` 回到 main 原样）host：`office-preview.ts` 降级文案改成面向用户的说法（`rules/user-facing-copy.md`）
+- [x] ~~5.2~~（已撤回，`office-preview.ts` 回到 main 原样）host：`office-preview.ts` 降级文案改成面向用户的说法（`control/rules/user-facing-copy.md`）
 - [x] ~~5.3~~（已撤回）host：接线用例改为「注入探测结果」，并断言预览与插件拿到的是同一实例
 - [x] ~~5.4~~（已撤回）CLI：平台资源交到插件；领域无关禁词表全绿
 - [x] 5.5 `Read` 读回缓存路径的用例
@@ -51,7 +51,7 @@
 ## 6. 界面（**需要 UX 初稿，先出图写进本 change 再实现**）（M）
 
 - [x] 6.1 UX 初稿（v2 已就绪：design §十二、`specs/document-render/spec.md`、`assets/`；**2026-10-16 用户确认**，v2 只改版本门槛文案）：「插件」页卡片的四种状态（可用 / 未安装 / 路径无效 / 受限环境跑不起来），
-      含安装引导与「自定义 LibreOffice 路径」入口；亮暗两档；按 `rules/ux-design-principles.md`
+      含安装引导与「自定义 LibreOffice 路径」入口；亮暗两档；按 `control/rules/ux-design-principles.md`
       （状态判据只有一处且不只靠颜色、缺省态不摆标记、不吐内部标识）
 - [ ] 6.2 资料库 / 会话文件预览里 Office 文件降级态的说明（S-DR-03）——**待「插件贡献预览提供方」原语**：Office 预览本身已退回 main 原样（产线不接转换器），在平台有通用原语、插件能把预览提供方注册进 `preview.seam` 之前，没有可说明的降级
 - [ ] 6.3 实现 + 对照初稿验收——**部分**：S-DR-01 四种状态的文字由插件就绪自报落到卡片既有的「已启用，但……」一行（界面无需改码），「路径无效」一句改指本插件的「配置」；S-DR-02 配置二级页已实现（插件自有 surface：状态块、下载页、重新检测、路径输入 / 保存 / 清空，行为用例 `test/surface/ui/DocumentRenderSettings.test.tsx`）；**桌面端真机截图与对照初稿验收未做**。2026-10-16 T4 重试：见下方验收记录；未取得可操作窗口，仍保持未完成

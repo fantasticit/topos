@@ -252,7 +252,7 @@ const JSON_HEADERS: Readonly<Record<string, string>> = {
 /**
  * 给用户看的那一句。**三段式**：发生了什么 / 为什么 / 下一步。
  *
- * 措辞守 `rules/user-facing-copy.md`：一个内部标识都不许出现（`bootstrap` / `token` /
+ * 措辞守 `control/rules/user-facing-copy.md`：一个内部标识都不许出现（`bootstrap` / `token` /
  * `daemon` 都是代码里的键），第二人称一律用「您」，且最后一段必须是他此刻真能执行的动作。
  *
  * 用户读得到的那个名字是**「接入凭证」**——刻意不叫「连接凭证」，后者已经是页面那张

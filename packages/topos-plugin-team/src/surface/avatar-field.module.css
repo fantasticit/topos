@@ -1,7 +1,7 @@
 /*
  * 两张表单共用的身份那几格（`topos-agent-identity` D6）。
  *
- * 颜色一律读集中的语义 token（`rules/frontend-theming.md` 方式 B）：这一段同时出现在
+ * 颜色一律读集中的语义 token（`control/rules/frontend-theming.md` 方式 B）：这一段同时出现在
  * 亮色与暗色两档里，写死一个色值的现象是暗壳里嵌一块白板。
  */
 

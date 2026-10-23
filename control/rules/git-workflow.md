@@ -115,7 +115,7 @@ git push -u origin "$(git branch --show-current)"
 1. 用 Agent 工具启动一个全新上下文的独立 reviewer，审查本次改动（`git diff` 相对中心仓 `main`），聚焦最近完成的未提交/已提交工作。Claude 可调用 `pr-review-toolkit:code-reviewer`；Codex 使用独立 review agent，且不得把作者结论预先喂给 reviewer。
 2. 按 review 结论修复问题（真问题必须处理；误报可判定后跳过）。
 3. 修复完成、`HEAD` 稳定后执行 `node tools/guard-push-review.mjs --record`，把当前 `HEAD` 记为「已 review」。
-4. 再 `git push`。判据是一条：**标记必须是 `HEAD` 的祖先，且从标记到 `HEAD` 的 `git diff` 全是豁免文件**——只改 `openspec/`、`rules/` 与仓库根说明文件时标记继续有效，并在 stderr 打一行说明；碰了任何源码、工具脚本或 `prompts/` 下的提示词，就必须重新审查并重新 `--record`。**标记不再是祖先时一律重审**（改写标记本身或它的祖先就会这样；改写标记**之后**的提交则仍走正常判定）：门禁不从改写过的历史里推断「改了什么」。判定不了一律当没审过（实践中两档：非祖先、标记内容不是合法的 40 位 SHA；第三条是 `git diff` 自己答不上来，对象库缺 tree 时会走到，处置完全一样）。
+4. 再 `git push`。判据是一条：**标记必须是 `HEAD` 的祖先，且从标记到 `HEAD` 的 `git diff` 全是豁免文件**——只改 `openspec/`、`control/rules/` 下的文档与仓库根说明文件时标记继续有效，并在 stderr 打一行说明；碰了任何源码、工具脚本或 `prompts/` 下的提示词，就必须重新审查并重新 `--record`。**标记不再是祖先时一律重审**（改写标记本身或它的祖先就会这样；改写标记**之后**的提交则仍走正常判定）：门禁不从改写过的历史里推断「改了什么」。判定不了一律当没审过（实践中两档：非祖先、标记内容不是合法的 40 位 SHA；第三条是 `git diff` 自己答不上来，对象库缺 tree 时会走到，处置完全一样）。
 
 ### reviewer 的必查清单（每一轮都要过一遍）
 
@@ -187,13 +187,13 @@ logicalName 查 columnKeyToId，命中失败再按 UUID 在源-新表的 column
 
 推送首先对**完整 PR 差异与本次推送差异的并集**执行只读 ESLint 和 Prettier 检查，包括 rebase 自动合并、之前已推过而本次未暂存的文件。基础检查失败时，不得进入构建和行为测试。此阶段使用最终 HEAD 的实际文件并打印清单；不依赖工作树是否有未提交改动来选取 lint 范围。完成报告分别说明 lint、类型、构建与行为验证的结果，不能以测试通过代替其他检查。
 
-git 操作没有专用 skill，机器门禁由以下各层兜底（详见 `rules/coding-standards.md` §1.7）：
+git 操作没有专用 skill，机器门禁由以下各层兜底（详见 `control/rules/coding-standards.md` §1.7）：
 
 - **commit 前**：`.husky/pre-commit` → `lint-staged` 对暂存文件跑 ESLint（`--fix --max-warnings=0`）+ Prettier + 禁外键 + 禁占位内容检查，未过不允许提交。
 - **push 前**：`.husky/pre-push` 精确读取本次推送的文件，并由 pnpm 枚举实际工作区。`@topos/app` 中现存的 `*.test.*` / `*.spec.*` 只运行自身；其他包保留 `prepare-bundle`、Rust 测试等包级契约，测试删除与共享测试辅助文件也保留所属包脚本。产线、样式和工具文件仅在显式登记后运行映射用例。脚本在执行前打印完整命令计划；若界面源码未登记精确用例却将触发整包覆盖率，则在启动任何构建或测试前阻断并列出漏项，必须补 `TARGETED_TESTS_BY_FILE`；确实需要完整回归的文件才可登记到 `INTENTIONAL_FULL_COVERAGE_FILES`。产线专项仍运行生产构建；运行时反向依赖、清单化集成测试与直接读其他包源码的审计测试仍按依赖关系补跑。根依赖清单、工作区配置或无法归属的工作区 `package.json` 变化跑所有工作区测试。锁文件按待推提交的前后内容判断：已有 packages / snapshots 记录完整保留且全局设置不变时，只对变化的已知工作区 importer 及其下游回归；共享记录改写或删除、根 importer 变化、缺失基线或无法解析时仍跑全仓。Windows 原生环境不启动依赖 POSIX、Linux 内核或 WSL 的整包套件，改为对全部受影响包执行类型检查；没有类型检查脚本的包运行自身测试，同时运行本次修改或显式登记的行为用例。任一直接改动的产线包没有同行为用例时立即阻断，禁止静默跳过。为保证测试对象就是待推内容，非当前 `HEAD` 的 ref 与存在未提交改动的工作树会被拒绝，需检出并清理后分别推送；远端基线尚未 fetch 时会给出明确命令而不是猜测范围。
 - **push / PR 后**：当前没有 CI 质量门禁，`.github/workflows/` 只有桌面发版工作流；不得假定 CI 会补跑本地省略的检查。
 - **Claude / Codex 分支门禁**：`.claude/settings.json` 与 `.codex/hooks.json` 的 `PreToolUse` 钩子在每次 Bash 执行前跑 `tools/guard-git-branch.mjs`，检测到「在 main 上 commit」或「push 到 main」即 `exit 2` 阻断（白名单操作可设 `ALLOW_MAIN_GIT=1` 放行）。其它端仍靠 Git hook + CI + 人审兜底。
-- **Claude / Codex 推送前 review 门禁**：同一 `PreToolUse` 钩子还跑 `tools/guard-push-review.mjs`，检测到真实 `git push`（排除 `--dry-run` / `-n`）而当前 `HEAD` 尚无「已 review 记录」时即 `exit 2` 阻断。记录存在 `<git-dir>/topos-review-ok`（内容是通过审查那次的 `HEAD` SHA）；**判据是「标记是 `HEAD` 的祖先，且这段 diff 全是豁免文件」**（改写到标记本身之后就不再是祖先，那时一律重审）：豁免集**正面列举且只有两类**——`openspec/` 与 `rules/` 下的文档和插图（`.md` / 图片），以及仓库根的说明文件（`AGENTS.md` / `README.md` …）；**其余一律算代码**，包括 `prompts/` 下的提示词、`openspec/` 里的验收脚本与配置、`.github/`、`.husky/`、`package.json` 与锁文件。豁免范围内的改动沿用上次结论并在 stderr 留声，其余重新阻断。审查通过后由 `node tools/guard-push-review.mjs --record` 写入标记（详见上「4. 推送前强制 review」）。确需跳过时设 `ALLOW_UNREVIEWED_PUSH=1` 放行。
+- **Claude / Codex 推送前 review 门禁**：同一 `PreToolUse` 钩子还跑 `tools/guard-push-review.mjs`，检测到真实 `git push`（排除 `--dry-run` / `-n`）而当前 `HEAD` 尚无「已 review 记录」时即 `exit 2` 阻断。记录存在 `<git-dir>/topos-review-ok`（内容是通过审查那次的 `HEAD` SHA）；**判据是「标记是 `HEAD` 的祖先，且这段 diff 全是豁免文件」**（改写到标记本身之后就不再是祖先，那时一律重审）：豁免集**正面列举且只有两类**——`openspec/` 与 `control/rules/` 下的文档和插图（`.md` / 图片），以及仓库根的说明文件（`AGENTS.md` / `README.md` …）；**其余一律算代码**，包括 `prompts/` 下的提示词、`openspec/` 里的验收脚本与配置、`.github/`、`.husky/`、`package.json` 与锁文件。豁免范围内的改动沿用上次结论并在 stderr 留声，其余重新阻断。审查通过后由 `node tools/guard-push-review.mjs --record` 写入标记（详见上「4. 推送前强制 review」）。确需跳过时设 `ALLOW_UNREVIEWED_PUSH=1` 放行。
 
 rebase 同步主干、按影响面验证、创建 PR 等动作按本文件流程由开发者（或 AI）手动执行。
 

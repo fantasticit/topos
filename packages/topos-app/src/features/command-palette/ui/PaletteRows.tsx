@@ -175,7 +175,7 @@ function marked(title: string, needle: string) {
  *
  * 不自己认一遍 `@kind{...}`：切分走 `segmentsOf`，全仓这套文法只有一份。直接摆原文的
  * 下场是用户在搜索结果里读到 `@agent{agent-a|示例助手}`——内部记法当名词抛给用户，
- * `rules/user-facing-copy.md` 禁令一。
+ * `control/rules/user-facing-copy.md` 禁令一。
  *
  * **高亮只落在文本那几段上。** 命中在芯片名字里时不标：那一段是一个整体的胶囊，往里塞
  * 半截黄底会把它读成两个东西；而这一行的可搜索文本本来就是收成人话之后的那句

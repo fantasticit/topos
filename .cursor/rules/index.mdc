@@ -6,11 +6,11 @@ alwaysApply: true
 
 @file AGENTS.md
 
-@file rules/general-guidelines.md
-@file rules/coding-standards.md
-@file rules/tdd-workflow.md
-@file rules/git-workflow.md
-@file rules/llm-as-dev.md
-@file rules/llm-as-judge.md
-@file rules/frontend-theming.md
-@file rules/user-facing-copy.md
+@file control/rules/general-guidelines.md
+@file control/rules/coding-standards.md
+@file control/rules/tdd-workflow.md
+@file control/rules/git-workflow.md
+@file control/rules/llm-as-dev.md
+@file control/rules/llm-as-judge.md
+@file control/rules/frontend-theming.md
+@file control/rules/user-facing-copy.md

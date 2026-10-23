@@ -173,7 +173,7 @@ export function AgentFace(props: {
   }
   /*
    * **三档都挂 `data-face`，属性名一致、由值说明处在哪一档。**
-   * 只给其中一档挂，等于给某个状态摆一处别人没有的标记——`rules/ux-design-principles.md`
+   * 只给其中一档挂，等于给某个状态摆一处别人没有的标记——`control/rules/ux-design-principles.md`
    * 那条「状态判据只有一处且不只靠颜色」说的就是它，而它也真被目录卡那条守卫当场拦下过。
    *
    * **这一档画的是名字的首字，不是一枚通用图标**（`topos-agent-identity` D5）。

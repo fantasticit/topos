@@ -27,14 +27,14 @@
  * **页签线到正文那一笔，与正文里第一段间距同名**（`--space-tab-body`）。
  * 此前是 14px，而下面分组的组头到卡片是 12px、卡片之间是 16px——三段各写各的，
  * 屏幕上读成「组头贴着线、又浮在卡片上方」。规则见
- * `rules/ux-design-principles.md`，由 `test/package/tab-body-rhythm.test.ts` 守着。
+ * `control/rules/ux-design-principles.md`，由 `test/package/tab-body-rhythm.test.ts` 守着。
  */
 .pluginTabs :global(.ant-tabs-nav) {
   margin-bottom: var(--space-tab-body);
 }
 
 /*
- * **页签正文是一个单列栈，行距恒为 `--space-tab-body`**（`rules/ux-design-principles.md`
+ * **页签正文是一个单列栈，行距恒为 `--space-tab-body`**（`control/rules/ux-design-principles.md`
  * 五之二）。
  *
  * 此前这两档的正文是两个平铺的兄弟（内核插件组 + 能力块组、那一句自带扩展能力 + 扩展能力网格），

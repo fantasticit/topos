@@ -2,7 +2,7 @@
  * 定时任务编辑页。
  *
  * **一个颜色字面量都没有**：底、边框、正文、次级文字、告警一律走 tokens.css 的通道
- * （`rules/frontend-theming.md`）。亮/暗两套因此自动成立——写死一个 `#666`
+ * （`control/rules/frontend-theming.md`）。亮/暗两套因此自动成立——写死一个 `#666`
  * 在暗色档下是"看得见但读不清"，而那种缺陷不会有人报障。
  */
 
@@ -311,7 +311,7 @@
  *
  * **它刻意不带琥珀底。** 那块底色说的是"这里有一件会改变你预期的事，现在就读"；
  * 而用户已经读过并收起了它，此刻这一行要回答的只剩"刚才那段话去哪儿了"。留着底色
- * 等于把同一条警示摆两遍，只是矮了一点（`rules/ux-design-principles.md` §1.3：
+ * 等于把同一条警示摆两遍，只是矮了一点（`control/rules/ux-design-principles.md` §1.3：
  * 一个字段在多数情况下取同一个值时，它就不再携带信息）。
  *
  * 左右外边距与展开那一档逐字相同（14px 22px 0），因此收起时那一行落在原来那块的
@@ -322,7 +322,7 @@
  * 它自己的基样式是 (0,1,0)，与光写 `.lifecycleSummary` 打平——打平时谁生效取决于
  * 两份样式表注入的先后，而 antd 那份是运行时注入的（同文件 `.title` 那一段写了
  * 同一件事）。**hover 那一档刻意不覆盖**：文字按钮的悬停底与悬停字色由主题
- * Provider 给，照 `rules/frontend-theming.md` 的方式 A，这里不插手。
+ * Provider 给，照 `control/rules/frontend-theming.md` 的方式 A，这里不插手。
  */
 .lifecycleSummary:global(.ant-btn) {
   display: inline-flex;

@@ -49,7 +49,7 @@ export function FileTextPreview(props: {
  * 空与解不出来这两档。
  *
  * **空不是错误**，所以只说一句事实；**解不出来是错误**，三段齐全
- * （`rules/user-facing-copy.md`）：不是 UTF-8、因此显示不了、下载后用能指定编码的
+ * （`control/rules/user-facing-copy.md`）：不是 UTF-8、因此显示不了、下载后用能指定编码的
  * 编辑器打开。措辞里不提 GBK / Big5 之类的具体编码——这里从来就没有判出是哪一种，
  * 说一个猜的名字只会把用户引到错的方向。
  */

@@ -128,7 +128,7 @@ function TranscriptPaneView(props: {
    *
    * 有它就在转录顶上说一句「这条任务共产生 N 份文件，此处显示最近 M 份」。
    * 不说的话用户看到的是产物凭空少了一批，而没有任何一处解释得了
-   * （`rules/user-facing-copy.md`：静默降级不可接受）。
+   * （`control/rules/user-facing-copy.md`：静默降级不可接受）。
    */
   filesOmitted?: number;
   onOpenLibrary?: () => void;
@@ -599,7 +599,7 @@ function TurnHead(props: {
            * 「主 Agent 在等派出去的过程」此前正是漏在缺省里，屏幕上写着「已完成」。
            *
            * **色不在这里**：胶囊上写的是与段根同名同值的 `data-turn-state`，八档色由
-           * `app-transcript.module.css` 按这个值挑（`rules/frontend-theming.md` 方式 B）。
+           * `app-transcript.module.css` 按这个值挑（`control/rules/frontend-theming.md` 方式 B）。
            * 此前它是组件用 `style` 注进 `--tone` 的——那是那份样式表进过避让清单留下的
            * 权宜之计，不是设计。
            *

@@ -13,7 +13,7 @@
  * 3. 以 `.topos-` 起头的家目录根隐藏目录字面量（锁目录、暂存目录）；
  * 4. `docs.list('users')` 一类跨用户枚举（并入第 1 条：它的实参就是字面量 `users`）。
  *
- * 显式放行第二类「旧布局迁移」（`support/legacy-migration.ts`，规则见 `rules/plugin-boundary.md`）：
+ * 显式放行第二类「旧布局迁移」（`support/legacy-migration.ts`，规则见 `control/rules/plugin-boundary.md`）：
  * 只有文件名匹配 `*legacy-migration*.ts` 的模块可以出现旧布局字面量，且须满足头注释写明来源与目标、
  * 同包 `src/migrate.ts` 或 `src/node/migrate.ts` 入口 import 它（不得 re-export）且只有入口引用、同包有对应且含断言的迁移测试。其余文件照旧判红，含用 `layout.root` 等
  * 任意根拼 `users` / `workspaces` / `sessions-v2` 的写法（判据看字面量，不看根的变量名）。

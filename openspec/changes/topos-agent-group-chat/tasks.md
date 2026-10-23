@@ -204,7 +204,7 @@
 
 ### 仍未做 · 卡在「界面改动须先出 UX 初稿」
 
-`rules/ux-design-workflow.md` 要求界面实现前先出初稿图并写进 design/spec。下面几条都是
+`control/rules/ux-design-workflow.md` 要求界面实现前先出初稿图并写进 design/spec。下面几条都是
 新增或改动可见结构，因此**只记裁决、不动实现**：
 
 - [ ] 「项目群聊」不是群聊：`GroupChatView` 没有消息列表，是一个发射器——写死的协调者欢迎语、
@@ -245,7 +245,7 @@
 - [x] 接线：`ApprovalSubject.sandboxMode` 由工具调度这一步交下来
       （`pipeline.ts` 的 `options.context.policy.mode`）——它不在任何目标匹配器里，
       不交这一份候选永远生成不出来。拿不到就一档都不给（fail-closed）。
-- [x] 文案按 `rules/user-facing-copy.md` 写成「本次任务期间不再询问 Bash」并列出范围
+- [x] 文案按 `control/rules/user-facing-copy.md` 写成「本次任务期间不再询问 Bash」并列出范围
       （"该工具的全部调用""沙箱边界与拒绝规则仍然生效"）。**不写"允许此类操作"**——
       这一档是所有候选里最宽的，用户按下之前必须知道自己放行的是什么。
 
@@ -291,7 +291,7 @@
       参考图含真实主机名与账号，未入库；初稿里的路径与端点已脱敏。
 - [x] `design.md` 记录 UX-21 的替代现状、交互约定、适用状态（加载／空态／失败／事后失效／
       编辑回填）与验收映射；`specs/agent-group-chat/spec.md` 增加五条行为场景。
-- [x] **诚实记一笔**：本轮改动全部未提交，因此 `rules/ux-design-workflow.md` 要求的
+- [x] **诚实记一笔**：本轮改动全部未提交，因此 `control/rules/ux-design-workflow.md` 要求的
       「初稿与 spec 单独成一个提交、界面实现在其后」**由 git 历史证明不了**。
       图与 spec 确实先于实现写出（本会话按此顺序执行），但那只是自述。
 
@@ -360,7 +360,7 @@ Claude Code 成员，成员一件都没做成，黑板留言原文——
 
 - [x] UX-22 初稿（`assets/ux-22-agent-workdir.{svg,png}`）+ design 裁决 + spec 四条场景。
 - [x] **同一笔账**：这三份稿与 spec 落在 docs 提交里，而实现落在它**之前**的 feat 提交
-      （`rules/ux-design-workflow.md` 要求的先后由 git 历史证明，不靠自述）。
+      （`control/rules/ux-design-workflow.md` 要求的先后由 git 历史证明，不靠自述）。
       写作顺序确实是先图后码，但历史证明不了这一点——如实记，不冒充事前设计。
 - [x] `AgentProfile.workdir?`：必须绝对路径（相对路径在两台机器上指向两个地方）；
       **内置运行时与远程一律拒收**——它们走 Topos 沙箱，而沙箱今天只有工作区根一个可读根，
@@ -417,7 +417,7 @@ S18 引入 `tool` 匹配器时把它**限死在会话作用域**，理由是「�
 
 - [x] UX-23 初稿 + design 裁决 + spec 四条场景。
 - [x] **同一笔账**：这三份稿与 spec 落在 docs 提交里，而实现落在它**之前**的 feat 提交
-      （`rules/ux-design-workflow.md` 要求的先后由 git 历史证明，不靠自述）。
+      （`control/rules/ux-design-workflow.md` 要求的先后由 git 历史证明，不靠自述）。
       写作顺序确实是先图后码，但历史证明不了这一点——如实记，不冒充事前设计。
 - [x] `SecurityRuleCreate`：效果 / 作用域 / 沙箱模式 / 工具名，保存前摆一句
       「变更后：…」而不是摆一个规则对象。走既有 `security.rule.save`，**不新增 RPC**，
@@ -485,11 +485,11 @@ S18 引入 `tool` 匹配器时把它**限死在会话作用域**，理由是「�
 
 - [x] UX-24 初稿 + design 裁决 + spec 四条场景。
 - [x] **同一笔账**：这三份稿与 spec 落在 docs 提交里，而实现落在它**之前**的 feat 提交
-      （`rules/ux-design-workflow.md` 要求的先后由 git 历史证明，不靠自述）。
+      （`control/rules/ux-design-workflow.md` 要求的先后由 git 历史证明，不靠自述）。
       写作顺序确实是先图后码，但历史证明不了这一点——如实记，不冒充事前设计。
 - [x] 变异检验六处行为变异，**六处全红**（额外目录不交出去、Codex 不跳仓库检查、
       外部成员又收到取黑板指令、不告知怎么交回结论、表单不提交、保存不校验）。
-      另有一次**杀不死**是我把"改文案"当成了行为变异——按 `rules/` 的规定用例本就不该
+      另有一次**杀不死**是我把"改文案"当成了行为变异——按 `control/rules/` 的规定用例本就不该
       对措辞敏感，换成"整段说明不发了"之后转红。
 
 ### 仍未做
@@ -501,7 +501,7 @@ S18 引入 `tool` 匹配器时把它**限死在会话作用域**，理由是「�
 ## S24 · 工作目录用系统选择器选
 
 - [ ] **这一节没有 UX 初稿**。它给工作目录那一格加了一个可见按钮（「选择目录」），
-      按 `rules/ux-design-workflow.md` 本该先出稿。没补是因为它是既有输入框上的一个
+      按 `control/rules/ux-design-workflow.md` 本该先出稿。没补是因为它是既有输入框上的一个
       addon、不新增页面或流程；但规则没给这种大小开例外，**记账不辩解**。
 
 - [x] `SurfaceContext.onPickFolder`：宿主给不出绝对路径时**不给这一格**——浏览器的
@@ -649,7 +649,7 @@ or as a prompt argument`，退出码 1；加 `--` 之后同一条命令返回 `"
       **凡是配了工作目录或额外目录的 Claude Code 成员，每一次派活都必然失败**，
       而那正是这一批改动的主路径。
 - [x] 我核对过 `--add-dir` 存在，**漏了那三个点**。用例断的是「我们打算传什么」，
-      守不住「对面那个 CLI 怎么解析」——`rules/tdd-workflow.md` 的 Wire 第三步
+      守不住「对面那个 CLI 怎么解析」——`control/rules/tdd-workflow.md` 的 Wire 第三步
       （真实环境冒烟）正是为这一层写的，这次没做。
 - [x] 顺带堵掉注入面：正文是团长模型写的，上游可以是读进来的文档或网页；不隔离的话
       正文里一个 `--permission-mode=bypassPermissions` 这样的单 token 就会覆盖前面按
@@ -701,7 +701,7 @@ or as a prompt argument`，退出码 1；加 `--` 之后同一条命令返回 `"
 ### 六 · 判为不修的
 
 - [ ] **UX 前置**：UX-21～24 的稿与实现在同一批里、稿的提交还晚于实现，
-      `rules/ux-design-workflow.md` 要的"先后由 git 历史证明"这次做不到；S24、S25
+      `control/rules/ux-design-workflow.md` 要的"先后由 git 历史证明"这次做不到；S24、S25
       两节新增了可见控件却完全没有稿。三处都已标注为补录，**不倒填为事前设计**。
 - [ ] **范围**：审批那一整块与「我的文件」都不在本 change 最初的范围里，是用户在同一次
       任务里追加的诉求。已在 `proposal.md` 里单列一节写明它们为什么在这一批中，

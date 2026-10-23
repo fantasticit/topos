@@ -53,7 +53,7 @@ interface AvatarWiring {
  *
  * **拉丁字母优先取两个、其余取一个**：`CL` 认得出是个缩写，`后` 认得出是个名字的头；
  * 反过来（中文取两个）在 24–28px 的槽里挤成一团，拉丁取一个则把 `Alpha` 与 `Atlas`
- * 压成同一个 `C`——而那正是 `rules/ux-design-principles.md` §2.2 点名的
+ * 压成同一个 `C`——而那正是 `control/rules/ux-design-principles.md` §2.2 点名的
  * 「用首字母 + 底色区分两个同名对象等于只靠颜色」。
  */
 export function initialsOf(name: string): string {

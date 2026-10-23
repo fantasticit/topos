@@ -118,7 +118,7 @@
 - 不做 PPTX → PNG 渲染工具（见上）。
 - 不改 `@topos/experts` 与 `@topos/skills` 的第三方正文（下架一份除外）。
 - 不做 `web_search` 的界面卡片。首轮用通用工具结果渲染；卡片属于界面改动，须先出 UX
-  初稿（`rules/ux-design-workflow.md`），另起 change。
+  初稿（`control/rules/ux-design-workflow.md`），另起 change。
 - 不在本轮修 `automation_update` 可把 `workspaceId` 置空、`team_create` 不查重、
   `[专家]` 步骤无执行体、需审批项可从 `pending` 直达 `done` 这几条代码缺口。它们在审查
   中顺带发现，各记在对应包的 tasks「已知口子」里，另起 change 修。

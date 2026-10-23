@@ -97,7 +97,7 @@ function singleRequestInputOf(
  *
  * 只说"上限可能不对"是没用的——用户不知道那个数在哪儿填，也不知道该填多少。
  *
- * **第二人称一律用「您」**（`rules/user-facing-copy.md` 裁决一）。
+ * **第二人称一律用「您」**（`control/rules/user-facing-copy.md` 裁决一）。
  */
 export function limitContradictionMessage(found: LimitContradiction, assumed = false): string {
   /*

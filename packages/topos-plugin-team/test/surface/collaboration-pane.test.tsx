@@ -802,7 +802,7 @@ describe('智能体页面', () => {
    *
    * 合并之后「Agent 小队」同时列着随应用提供的（`source: 'package'`）与工作区自己
    * 写的（`source: 'team-md'`）。两支的区别**不能只靠有没有那个「⋯」**——一处是
-   * 标记、一处是操作入口在不在场（`rules/ux-design-principles.md` §2）。
+   * 标记、一处是操作入口在不在场（`control/rules/ux-design-principles.md` §2）。
    *
    * 断言落在 `data-team-origin` 上而不是标记上写的字：`no-presentation-assertion`
    * 不许断言文案，而"这一行被判成哪一支"正是要钉住的那件事。

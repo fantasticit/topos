@@ -2,7 +2,7 @@
  * 已归档任务列表里的**引用**。
  *
  * 守的是一条硬线：`@agent{agent-a|示例助手}` 这种内部记法一个字符都不许上屏
- * （`rules/user-facing-copy.md` 禁令一）。断的是"有没有芯片、芯片指着谁、纯文本里
+ * （`control/rules/user-facing-copy.md` 禁令一）。断的是"有没有芯片、芯片指着谁、纯文本里
  * 还有没有原文残留"，不是它长什么样。
  */
 import { cleanup, render } from '@testing-library/react';

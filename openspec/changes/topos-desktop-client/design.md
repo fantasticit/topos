@@ -129,7 +129,7 @@ type ModelDoc = {
 
 ### D7. 壳组件库：shadcn/ui New York + Tailwind + Lucide
 
-用于 Button / Input / Sheet / Dialog / Tabs / Badge / Command / Dropdown。转录、工具卡、审批卡、工作项树手写。禁止 `@ant-design/x`、`@ant-design/x-sdk`、把 `mermaid` 打进默认依赖。NSlide 的 antd 优先不延伸到本产品；主题仍走集中 CSS 变量（`rules/frontend-theming.md`）。
+用于 Button / Input / Sheet / Dialog / Tabs / Badge / Command / Dropdown。转录、工具卡、审批卡、工作项树手写。禁止 `@ant-design/x`、`@ant-design/x-sdk`、把 `mermaid` 打进默认依赖。NSlide 的 antd 优先不延伸到本产品；主题仍走集中 CSS 变量（`control/rules/frontend-theming.md`）。
 
 缺省亮色、可切暗色，对齐竞品用户习惯。
 

@@ -2,7 +2,7 @@
 /**
  * Agent PreToolUse 钩子：拦截在受保护分支（main）上的 git commit / push。
  *
- * 背景：rules/git-workflow.md 规定「禁止直接在 main 上 commit / push」，但此前纯靠
+ * 背景：control/rules/git-workflow.md 规定「禁止直接在 main 上 commit / push」，但此前纯靠
  * agent 自觉，无机器门禁。本钩子在 Bash 工具执行前读取 stdin 里的命令负载，若检测到
  * 会写入 main 的 commit / push，则 `exit 2` 阻断并把原因回灌给模型。
  *
@@ -114,7 +114,7 @@ function cdTarget(tokens) {
  * 把可能的复合命令拆成各 Git 子命令，并保留 `-C` 等全局参数。
  *
  * **前导的 `cd` 会被当成隐含的 `-C`。** 本仓强制每项工作独占 worktree
- * （rules/git-workflow.md），于是 `cd <worktree> && git commit` 是那个工作流下最自然的
+ * （control/rules/git-workflow.md），于是 `cd <worktree> && git commit` 是那个工作流下最自然的
  * 写法；而钩子进程的 cwd 恒为项目根，不认这个 `cd` 的话，判定读到的永远是主仓库的分支。
  * 两个方向都会错，其中一个是真的洞：从一棵 feature worktree 里 `cd <主仓库> && git commit`
  * 会被读成"在 feature 分支上提交"而放行，**而拦住它正是这道门禁存在的唯一理由**。

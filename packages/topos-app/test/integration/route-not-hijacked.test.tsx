@@ -87,7 +87,7 @@ describe('用户正在别的页面上', () => {
     await waitUntil(() => document.querySelector('[data-view]') !== null);
 
     /*
-     * **负向断言不许配固定睡眠**（`rules/coding-standards.md`）：睡 30ms 之后
+     * **负向断言不许配固定睡眠**（`control/rules/coding-standards.md`）：睡 30ms 之后
      * 断言"没跳转"，在慢机器上是假红、在快机器上什么都没证明。
      *
      * 改成给它一个真实的机会去出错：喂完那两帧之后，再喂一帧**会**引起跳转的

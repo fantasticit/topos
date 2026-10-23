@@ -91,7 +91,7 @@ function EntryCard(props: { entry: BoardEntry; members: readonly TeamMemberRow[]
  *
  * 从前这里只画属于名册那几位的主题（`owned.has(topic)`）。而成员的结论此刻就在他自己
  * 那张卡上（`member.report` 的 `summary` 覆盖了 `preview`）——同一段文字一屏两份
- * （`rules/ux-design-principles.md` §4.1，裁决见 `design.md` D13）。
+ * （`control/rules/ux-design-principles.md` §4.1，裁决见 `design.md` D13）。
  *
  * 所以反过来：成员自己的结论留在成员卡里那一份，这里只收**没有人认领的那些主题**
  * （团长自己起的、成员名对不上的）。**不是各删一半**——那样两边都残缺。

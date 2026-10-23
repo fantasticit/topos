@@ -168,7 +168,7 @@ export function useFirstPaintHint(
    * 判成二进制——**那个文件里的任何改动在 PR 上都不可评审**，一轮 1276 字节的修复
    * 没有任何人读得到（整段事故记在 `.gitattributes` 里）。
    *
-   * 更具体的后果是它废掉本仓的 Wire 自检：`rules/tdd-workflow.md` 那一步靠
+   * 更具体的后果是它废掉本仓的 Wire 自检：`control/rules/tdd-workflow.md` 那一步靠
    * `grep -rn "符号"` 扫各包 src 找孤儿，而 `grep` 对含 NUL 的文件只回
    * 「binary file matches」、不吐行，`grep -c` 直接回 0。**这个文件会自带隐身。**
    * prettier / tsc / eslint 三道都不拦它——这一条是评审挖出来的。

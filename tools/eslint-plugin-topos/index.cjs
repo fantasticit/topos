@@ -5,10 +5,10 @@
  *
  * 规则：
  *  - no-weak-test：测试块里若有断言、但**每一条断言都是「弱断言」**（只验存在性 /
- *    真假 / mock 被调用），判为「没有有意义的断言」并报错。把 rules/tdd-workflow.md
+ *    真假 / mock 被调用），判为「没有有意义的断言」并报错。把 control/rules/tdd-workflow.md
  *    「禁止垃圾测试」从散文变成机器检查。
  *  - no-presentation-assertion：禁止单测断言**表现层**（CSS 样式 / 类名 / 渲染文案）。
- *    这类断言不约束业务行为、随样式/文案漂移而误红，是 rules/tdd-workflow.md
+ *    这类断言不约束业务行为、随样式/文案漂移而误红，是 control/rules/tdd-workflow.md
  *    「别测表现层，要测行为」点名的垃圾来源；视觉回归交给 visual-diff，不在单测里测。
  *
  * 设计取舍（降低误报）：
@@ -109,7 +109,7 @@ const noWeakTest = {
     docs: { description: '测试必须包含至少一条有意义的断言，不能全是弱断言' },
     schema: [],
     messages: {
-      weak: '该测试只有弱断言（{{matchers}}），没有验证任何业务行为。请断言真实的输出/状态，或删除此测试（见 rules/tdd-workflow.md 测试质量要求）。',
+      weak: '该测试只有弱断言（{{matchers}}），没有验证任何业务行为。请断言真实的输出/状态，或删除此测试（见 control/rules/tdd-workflow.md 测试质量要求）。',
     },
   },
   create(context) {
@@ -142,7 +142,7 @@ const noWeakTest = {
 
 /**
  * 表现层 matcher：断言这些等于在测「长什么样」而非「干了什么」。
- *  - toHaveStyle：断言 CSS（颜色 / 布局），rules/frontend-theming.md 与 tdd-workflow.md 明令禁止。
+ *  - toHaveStyle：断言 CSS（颜色 / 布局），control/rules/frontend-theming.md 与 tdd-workflow.md 明令禁止。
  *  - toHaveClass：断言 CSS 类名，样式重构即误红，不约束行为。
  *  - toHaveTextContent：断言渲染出来的静态文案，文案一改就红。
  * 仅收 jest-dom 这三个**语义即表现层**的 matcher，保持零误报：
@@ -157,7 +157,7 @@ const noPresentationAssertion = {
     schema: [],
     messages: {
       presentation:
-        '禁止在单测断言表现层（{{matcher}}）：CSS 样式 / 类名 / 渲染文案不约束业务行为，且随样式 / 文案漂移而误红。请改为断言状态变化 / 回调入参 / 数据结果；视觉回归交给 visual-diff（见 rules/tdd-workflow.md「别测表现层，要测行为」）。',
+        '禁止在单测断言表现层（{{matcher}}）：CSS 样式 / 类名 / 渲染文案不约束业务行为，且随样式 / 文案漂移而误红。请改为断言状态变化 / 回调入参 / 数据结果；视觉回归交给 visual-diff（见 control/rules/tdd-workflow.md「别测表现层，要测行为」）。',
     },
   },
   create(context) {
@@ -182,7 +182,7 @@ const { scanText, FIX_HINT } = require('./placeholder-patterns.cjs');
  * no-placeholder-domain：禁止业务代码（含**注释与字符串字面量**）出现可能被误读为
  * 真实域名 / 邮箱的占位符（example.com 等）、`@<可解析域名>` 占位邮箱、非环回具体 IP:端口。
  * 检测逻辑集中在 placeholder-patterns.cjs（与 tools/check-no-placeholder.mjs 共用）。
- * 规范见 rules/coding-standards.md §1.8。
+ * 规范见 control/rules/coding-standards.md §1.8。
  */
 const noPlaceholderDomain = {
   meta: {
@@ -236,7 +236,7 @@ const { scanCss } = require('./theme-token-patterns.cjs');
 /**
  * no-raw-theme-token：**样式文件里不许写死主题该管的东西**（字体栈、绝对字号）。
  *
- * 它是 `rules/frontend-theming.md` 那条「颜色 / 排版只能来自集中 token」的**第一条
+ * 它是 `control/rules/frontend-theming.md` 那条「颜色 / 排版只能来自集中 token」的**第一条
  * 机检**——在此之前那份文件第 6 节自陈的落地方式是两条手工 grep，全靠人记得跑。
  *
  * 只在 `.css` 上生效（配置那一侧配一个 `parser`，见 `css-parser.cjs`）。收哪两条、
@@ -257,7 +257,7 @@ const noRawThemeToken = {
       },
     ],
     messages: {
-      raw: '样式里写死了 {{property}}（{{value}}）：{{hint}}（见 rules/frontend-theming.md）。',
+      raw: '样式里写死了 {{property}}（{{value}}）：{{hint}}（见 control/rules/frontend-theming.md）。',
     },
   },
   create(context) {

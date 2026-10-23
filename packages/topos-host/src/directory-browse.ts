@@ -64,7 +64,7 @@ export interface DirectoryBrowseResult {
    *
    * 隐藏目录不列，是因为主目录下光 `.` 开头的就有几十个，而它们没有一个是用户
    * 想拿来当工作目录的——排在最前面时它们会把真正要挑的那几个挤到屏幕外。
-   * **但不许悄悄少几行**（`rules/user-facing-copy.md`）：数出来交给界面说。
+   * **但不许悄悄少几行**（`control/rules/user-facing-copy.md`）：数出来交给界面说。
    */
   readonly hidden: number;
 }

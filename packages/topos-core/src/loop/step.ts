@@ -225,7 +225,7 @@ async function triage(state: RunState, outcomes: readonly ToolCallOutcome[]): Pr
  * 用户读到"把这一点作为结论说出来"只会困惑要说给谁。更糟的是超时那条一度把源文件名
  * 和"模型侧""部署封的顶"一并吐了出来。
  *
- * 因此这两条按 `rules/user-facing-copy.md` 的三段式写：**发生了什么 · 为什么 ·
+ * 因此这两条按 `control/rules/user-facing-copy.md` 的三段式写：**发生了什么 · 为什么 ·
  * 下一步做什么**，且第三段必须是用户此刻真能执行的动作。给模型的那一份在
  * `session/failure-guidance.ts`，两者读者不同、措辞不共用。
  *

@@ -174,7 +174,7 @@ function landedText(at: string, finalAt: string, image: ImageBytes): string {
  * 泛化措辞，而泛化措辞正是让模型原样重试的那种。
  *
  * **「让用户去哪」那一截是要被模型原样转述的，因此按面向用户的措辞写**
- * （`rules/user-facing-copy.md`），且**宿主无关**：这件工具命令行与桌面两端都装，
+ * （`control/rules/user-facing-copy.md`），且**宿主无关**：这件工具命令行与桌面两端都装，
  * 指到某一端的页面，另一端的用户就被指去了一个不存在的地方。
  */
 function endpointFailure(error: unknown): ToolResult {

@@ -288,7 +288,7 @@ function GenericDock(props: {
         /*
          * **措辞**：此前是「N 项活跃」——一个只有屏幕阅读器听得到的句子，既没说这枚
          * 数字是什么的数字，也没说点它会发生什么。一条 `aria-label` 与一句可见文案
-         * 受同一条判据管（`rules/user-facing-copy.md`：读完知不知道下一步该做什么）。
+         * 受同一条判据管（`control/rules/user-facing-copy.md`：读完知不知道下一步该做什么）。
          */
         aria-label={`展开${DOCK_PANEL_NAME}：${pendingCount} 项未完成`}
         icon={<ListChecks size={16} />}

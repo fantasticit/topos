@@ -43,7 +43,7 @@ export const PANEL_PADDING = 12;
 export const PANEL_CONTENT_WIDTH = PANEL_WIDTH - PANEL_PADDING * 2 - 2;
 
 /**
- * 节点定尺与间距。**只有几何，没有颜色**（`rules/frontend-theming.md`）。
+ * 节点定尺与间距。**只有几何，没有颜色**（`control/rules/frontend-theming.md`）。
  *
  * **`NODE_W` 与 `COL_GAP` 由面板宽度倒推**：两列画布宽 `NODE_W * 2 + COL_GAP`，
  * 必须落在 {@link PANEL_CONTENT_WIDTH} 之内。上一版是 132 / 34 → 两列 298，

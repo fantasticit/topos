@@ -1,7 +1,7 @@
 /*
  * 活动面板底部「后台进程」那一节。
  *
- * **一个色值字面量都没有**（`rules/frontend-theming.md`）：全部走 `tokens.css` 的通道
+ * **一个色值字面量都没有**（`control/rules/frontend-theming.md`）：全部走 `tokens.css` 的通道
  * 与档位，`--tone` 由元素上的 `data-tone` 落（`tokens.css` 里那张映射表）。
  *
  * 这一节只挂在 `ActiveDock` 里。
@@ -200,7 +200,7 @@
 
 /*
  * 失败那三段。**中间那段是外部程序的原文**，因此另起一行、换等宽字体、降一档对比度
- * ——与产品自己的措辞分得开（`rules/user-facing-copy.md` §5.3）。
+ * ——与产品自己的措辞分得开（`control/rules/user-facing-copy.md` §5.3）。
  */
 .failure {
   display: flex;

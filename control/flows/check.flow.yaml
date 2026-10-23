@@ -5,6 +5,10 @@ steps:
     with: { required: true }
   - use: core/control-docs
     with:
-      paths: ['control/**/*.md']
+      paths: ['control/rules/development.md']
+  - id: rule-corpus
+    use: core/exec
+    with:
+      argv: [node, control/checks/rule-corpus.mjs]
   - use: core/agent-drift
   - use: gov/protected-paths

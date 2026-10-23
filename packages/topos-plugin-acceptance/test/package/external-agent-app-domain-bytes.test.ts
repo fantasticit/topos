@@ -29,7 +29,7 @@ export const PENDING_EXTERNAL_SURFACE: readonly string[] = [];
 
 /**
  * 逐文件、逐词的豁免：App 自己的「退役叫法」门禁必须写出被退役的那个词才扫得出它
- * （`rules/user-facing-copy.md`）。只认这一个文件的这一个词。
+ * （`control/rules/user-facing-copy.md`）。只认这一个文件的这一个词。
  */
 const RETIRED_TERM_GATE = {
   file: 'packages/topos-app/test/package/user-facing-agent-copy.test.ts',

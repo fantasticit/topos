@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 校验：业务代码（含注释与字符串字面量）禁止占位域名 / 邮箱 / 非环回 IP:端口
- * （rules/coding-standards.md §1.8）。检测逻辑与 ESLint 规则 topos/no-placeholder-domain
+ * （control/rules/coding-standards.md §1.8）。检测逻辑与 ESLint 规则 topos/no-placeholder-domain
  * 共用 tools/eslint-plugin-topos/placeholder-patterns.cjs，避免两处正则漂移。
  *
  * 用法：
@@ -87,7 +87,7 @@ async function main() {
 
   if (violations.length > 0) {
     process.stderr.write(
-      '✖ 检测到占位域名 / 邮箱 / 非环回 IP:端口（违反 rules/coding-standards.md §1.8）：\n',
+      '✖ 检测到占位域名 / 邮箱 / 非环回 IP:端口（违反 control/rules/coding-standards.md §1.8）：\n',
     );
     for (const v of violations) {
       process.stderr.write(`  ${v}\n`);

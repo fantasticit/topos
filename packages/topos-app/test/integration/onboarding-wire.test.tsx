@@ -92,7 +92,7 @@ describe('引导页的接线', () => {
      * **按 `data-onboarding-name` 找，不按 placeholder 找。**
      *
      * 这一行原来写的是 `findByPlaceholderText('比如：老赵')`——那是在断言文案
-     * （`topos/no-presentation-assertion` 与 `rules/user-facing-copy.md` 都禁它）。
+     * （`topos/no-presentation-assertion` 与 `control/rules/user-facing-copy.md` 都禁它）。
      * 结果是一次正常的措辞改进（引导页统一用「您」）把这条接线用例打红，而接线
      * 本身一个字都没动。要守的是「那个输入框在，填进去的东西走 remember-name」，
      * 不是它此刻的提示语写着什么。

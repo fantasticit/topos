@@ -70,7 +70,7 @@ export interface RejectedPluginCommand {
   readonly name: string;
   readonly code: CommandRejectionCode;
   /**
-   * **直接说给用户听的那一句**（`rules/user-facing-copy.md` 三段式：发生了什么、
+   * **直接说给用户听的那一句**（`control/rules/user-facing-copy.md` 三段式：发生了什么、
    * 为什么、下一步）。
    *
    * 下一步刻意**不指向某个界面位置**：这里是 core，它不知道自己被装进了哪个宿主，

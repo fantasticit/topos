@@ -261,7 +261,7 @@ export function WikiPane(props: {
                           >
                             {/*
                              * 图标只是**辅助**：它旁边永远有标题，而颜色与形状都不承担
-                             *「这一行是不是当前」——那件事由整行的底色说（`rules/ux-design-principles.md`
+                             *「这一行是不是当前」——那件事由整行的底色说（`control/rules/ux-design-principles.md`
                              * §2：状态判据只有一处，且不只靠颜色）。
                              */}
                             <PageIcon page={item} />

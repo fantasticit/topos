@@ -99,7 +99,7 @@ function recordOf(value: unknown): Record<string, unknown> {
 /**
  * **形状不认得**时那一句，四个解析点共用一份。
  *
- * 三段齐（`rules/user-facing-copy.md`）：这一页呈现不出来、多半是版本不一致、
+ * 三段齐（`control/rules/user-facing-copy.md`）：这一页呈现不出来、多半是版本不一致、
  * 下一步是重启或更新。写四遍必然漂移，而漂移的现象只是"同一类失败有四种说法"。
  */
 function malformedReply(what: string): Error {

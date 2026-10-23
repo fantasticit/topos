@@ -42,7 +42,7 @@
 
 ## 连带
 
-- [x] `rules/git-workflow.md` 两处描述对齐到新判据（「判定不了」写成实践中两档 + 一条并非不可达的 `git diff` 层，与 mjs 同口径）
+- [x] `control/rules/git-workflow.md` 两处描述对齐到新判据（「判定不了」写成实践中两档 + 一条并非不可达的 `git diff` 层，与 mjs 同口径）
 - [x] `topos-review-gate-scope/design.md` 顶部标注取代：**被取代的只是「怎么算出改了哪些文件」那一段**，豁免集 / `--no-renames` / 判定不了当没审过 / 放行留声 / 「提醒不是控制」全部原样生效；原文一字未删
 
 ## 第一轮独立 review 的处理

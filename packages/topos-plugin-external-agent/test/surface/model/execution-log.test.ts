@@ -2,7 +2,7 @@
  * **执行日志折成时间线。**
  *
  * 这里断的是折叠规则本身：几步、每步是什么、结果如何、原始记录去了哪儿。
- * 不断任何一句文案 —— 判据落在结构上（`rules/tdd-workflow.md`「别测表现层」）。
+ * 不断任何一句文案 —— 判据落在结构上（`control/rules/tdd-workflow.md`「别测表现层」）。
  *
  * 夹具形态取自本机一条真实会话的任务日志
  * （`~/.topos/external-agent/users/<用户>/events/<任务>/events-00000.jsonl`）：

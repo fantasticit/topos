@@ -26,7 +26,7 @@ export function useSettingsPorts(
    *
    * **必填，不给默认值。** 给成可选的话，"忘了接线"就是一个全绿的静默故障：实测把组合根
    * 传的 `dispatch` 换成 `undefined`，两包 2725 条一条都不红——而这个洞当初正是靠端到端
-   * 才抓到的（`rules/tdd-workflow.md` 的 Wire 那一段、以及 `orphanJobsOf` 的前科）。
+   * 才抓到的（`control/rules/tdd-workflow.md` 的 Wire 那一段、以及 `orphanJobsOf` 的前科）。
    * 必填之后同样的解线是一个编译错误。
    */
   dispatch: (action: LiveAction) => void,

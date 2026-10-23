@@ -100,7 +100,7 @@ export type TeamCatalogSlot = (props: TeamCatalogSlotProps) => ReactNode;
   它的 `removable` 说的是**卸载提供它的那个插件**，与「改改成员名单」根本不是一件事。
 - `source: 'team-md'`——这个工作区自己写的那一份，编辑与删除都落得下去。
 
-界面上这件事说**两遍**（`rules/ux-design-principles.md` §2：状态判据只有一处，且不只靠一种呈现）：
+界面上这件事说**两遍**（`control/rules/ux-design-principles.md` §2：状态判据只有一处，且不只靠一种呈现）：
 一遍是卡片副标题那行来源文字，一遍是编辑入口在不在场。
 
 ### D4 「试试这样问我」的空行怎么处理

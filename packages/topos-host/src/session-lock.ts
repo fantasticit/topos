@@ -47,13 +47,13 @@ export const isHolderAlive = isProcessAlive;
  * 原话是「会话 s1 正被 **desktop-host** pid=4321 占用。」，两个毛病各自独立：
  *
  *  1. `desktop-host` 是代码里的键（`SessionLockRecord.owner` 那个字面量），
- *     `rules/user-facing-copy.md` 禁令一明写不许把内部标识当名词抛给用户；
+ *     `control/rules/user-facing-copy.md` 禁令一明写不许把内部标识当名词抛给用户；
  *  2. **daemon 化之后它还是句假话**——握着锁的不再是"桌面端的 sidecar"，
  *     而是一个不随窗口退出的后台服务（design §2.2 与退役清单 §十）。
  *
  * ## 这句话怎么组织
  *
- * 三段式（`rules/user-facing-copy.md`）：发生了什么 / 为什么 / 下一步。下一步指的是
+ * 三段式（`control/rules/user-facing-copy.md`）：发生了什么 / 为什么 / 下一步。下一步指的是
  * 界面上真实存在的那个动作——`SubmitError.tsx` 里那颗「强制接管」按钮，`session.takeover`
  * 就是它按下去调的那条。**不指任何页面路径**：这条提示本来就摆在输入框旁边，
  * 按钮与它同框。

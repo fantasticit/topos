@@ -845,7 +845,7 @@ export function createMemberStarter(
  *
  * 这一份是 `member.started` 那一帧的 `task`，而那一帧会被**原样画到团队看板上给用户看**
  * （`TeamBoard.tsx` 的 `MarkdownBody`）。所以它只许装人话——工具名、`topic=` 这类内部键
- * 一个都不许进（`rules/user-facing-copy.md` 禁令一）。要给模型的机器指令走
+ * 一个都不许进（`control/rules/user-facing-copy.md` 禁令一）。要给模型的机器指令走
  * {@link startTextOf}。
  */
 function taskOf(item: WorkItem): string {

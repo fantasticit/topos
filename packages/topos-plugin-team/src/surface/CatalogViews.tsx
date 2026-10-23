@@ -177,7 +177,7 @@ export function TeamCatalogView(props: {
                     </Tooltip>
                     {/*
                      * **来源标记**：一个列表里装着两支来源，而区别不能只靠那个「⋯」
-                     * 在不在场（`rules/ux-design-principles.md` §2）。判据与「⋯」同一个
+                     * 在不在场（`control/rules/ux-design-principles.md` §2）。判据与「⋯」同一个
                      * （`teamEditable`），因此两处不会各自漂走。
                      */}
                     <Tag
