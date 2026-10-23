@@ -126,10 +126,6 @@ export function artifactRowOf(entry: ArtifactEntry, workspaceRoot?: string): Art
   };
 }
 
-function listable<T extends { readonly delivered?: boolean }>(rows: readonly T[]): T[] {
-  return rows.filter((row) => row.delivered !== false);
-}
-
 export function artifactQueryOf(params: Record<string, unknown>): ArtifactQuery | undefined {
   const kind = optionalString(params, 'kind');
   if (kind !== undefined && !isArtifactKind(kind)) {
@@ -175,10 +171,8 @@ export async function searchLibrary(
   workspaceId: string,
 ): Promise<ArtifactRow[]> {
   const root = await requireWorkspace(context).rootOf(workspaceId);
-  return listable(
-    (await libraryForControl(context, workspaceId).search()).map((entry) =>
-      artifactRowOf(entry, root),
-    ),
+  return (await libraryForControl(context, workspaceId).search()).map((entry) =>
+    artifactRowOf(entry, root),
   );
 }
 
@@ -193,12 +187,10 @@ export async function searchAllLibraries(
   for (const workspaceId of new Set(entries.map((entry) => entry.workspaceId))) {
     roots.set(workspaceId, await workspace.rootOf(workspaceId).catch(() => undefined));
   }
-  const rows = listable(
-    entries.map((entry: UserArtifactEntry) => ({
-      ...artifactRowOf(entry, roots.get(entry.workspaceId)),
-      workspaceId: entry.workspaceId,
-    })),
-  );
+  const rows = entries.map((entry: UserArtifactEntry) => ({
+    ...artifactRowOf(entry, roots.get(entry.workspaceId)),
+    workspaceId: entry.workspaceId,
+  }));
   return libraryPageOf(rows, query?.limit);
 }
 

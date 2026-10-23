@@ -168,7 +168,7 @@ const LibraryNodeName = memo(function LibraryNodeName(props: {
       {isLibraryGroupNode(item) ? (
         <span className={styles.groupCount}>{item.children?.length ?? 0}</span>
       ) : null}
-      {item.delivered === false ? <span className={styles.gone}>交付目录中已不存在</span> : null}
+      {item.delivered === false ? <span className={styles.gone}>源文件已不存在</span> : null}
     </span>
   );
 });

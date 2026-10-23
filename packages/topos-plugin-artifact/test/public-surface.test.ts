@@ -62,6 +62,8 @@ describe('产线代码的 import 面', () => {
       // 命名空间事件类型的唯一生成出口（G1 / U1）。
       '@topos/plugin-contract',
       '@topos/plugin-node-api',
+      // 仅 Node 控制面用流式 SHA-256 校验磁盘源文件与不可变快照，避免大文件整份入内存。
+      'node:crypto',
       'node:fs',
       'node:fs/promises',
       'node:path',
