@@ -50,6 +50,7 @@ exclude:
 packages:
   - '@sumi/plugins-core'
   - '@sumi/plugins-governance'
+  - '@sumi/plugins-review'
 plugins: [control/plugins]
 agents: []
 gate:

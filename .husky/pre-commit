@@ -1,5 +1,24 @@
-pnpm exec lint-staged --concurrent false
+if [ ! -f ./control/bin/sumi.cjs ]; then
+  echo '缺少项目 Sumi 启动器。请在仓库根目录执行 pnpm install，再执行 pnpm exec sumi vendor --dependency。' >&2
+  exit 1
+fi
+pnpm exec lint-staged --concurrent false || exit $?
+sumi_error=$(mktemp)
+if (
 # >>> sumi：由 sumi update 生成，请勿手改 >>>
 test -f ./control/bin/sumi.cjs || { echo "缺少项目 Sumi launcher：请用 Sumi 0.4.0 临时 CLI 重新执行 vendor" >&2; exit 1; }
 node ./control/bin/sumi.cjs run check "$@" || exit $?
 # <<< sumi <<<
+) 2>"$sumi_error"; then
+  cat "$sumi_error" >&2
+else
+  status=$?
+  if [ ! -f ./control/bin/sumi.cjs ]; then
+    echo '缺少项目 Sumi 启动器。请在仓库根目录执行 pnpm install，再执行 pnpm exec sumi vendor --dependency。' >&2
+  else
+    cat "$sumi_error" >&2
+  fi
+  rm -f "$sumi_error"
+  exit "$status"
+fi
+rm -f "$sumi_error"

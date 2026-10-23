@@ -1562,6 +1562,31 @@ describe('pre-push 输入', () => {
   describe.skipIf(process.platform === 'win32')('Husky 生产入口', () => {
     type LfsContent = 'none' | 'tracked' | 'history';
 
+    test('lint-staged 失败时提交钩子停止且不运行 Sumi', () => {
+      const dir = mkdtempSync(path.join(tmpdir(), 'topos-pre-commit-hook-'));
+      try {
+        const launcher = path.join(dir, 'control/bin/sumi.cjs');
+        mkdirSync(path.dirname(launcher), { recursive: true });
+        writeFileSync(launcher, '');
+        const bin = path.join(dir, 'bin');
+        mkdirSync(bin);
+        writeFileSync(path.join(bin, 'pnpm'), '#!/bin/sh\nexit 3\n', { mode: 0o755 });
+        writeFileSync(path.join(bin, 'node'), '#!/bin/sh\necho Sumi 不应运行 >&2\n', {
+          mode: 0o755,
+        });
+        const result = spawnSync('/bin/sh', [path.join(repoRoot, '.husky/pre-commit')], {
+          cwd: dir,
+          env: { PATH: `${bin}:${process.env.PATH}` },
+          encoding: 'utf8',
+        });
+
+        expect(result.status).toBe(3);
+        expect(result.stderr).not.toContain('Sumi 不应运行');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     /** 合成仓库：`tracked` 当前检出有 LFS 跟踪文件；`history` 只有更早一笔提交声明过 LFS。 */
     function syntheticRepository(root: string, content: LfsContent): string {
       const repo = path.join(root, 'repo');
@@ -1595,6 +1620,7 @@ describe('pre-push 输入', () => {
     function runHook(options: {
       readonly content: LfsContent;
       readonly gateExit?: number;
+      readonly sumiExit?: number;
       readonly withLfs?: boolean;
     }) {
       const dir = mkdtempSync(path.join(tmpdir(), 'topos-pre-push-hook-'));
@@ -1608,7 +1634,7 @@ describe('pre-push 输入', () => {
         mkdirSync(bin);
         const recorder = (name: string, exit: number) =>
           `#!/bin/sh\nprintf '%s\\n' "$*" > "${dir}/${name}.args"\ncat > "${dir}/${name}.stdin"\nexit ${exit}\n`;
-        const nodeRecorder = `#!/bin/sh\nname=node\n[ -f "${dir}/node.args" ] && name=sumi\nprintf '%s\\n' "$*" > "${dir}/$name.args"\ncat > "${dir}/$name.stdin"\n[ "$name" = node ] && exit ${options.gateExit ?? 0}\nexit 0\n`;
+        const nodeRecorder = `#!/bin/sh\nname=node\n[ "$1" = ./control/bin/sumi.cjs ] && name=sumi\nprintf '%s\\n' "$*" > "${dir}/$name.args"\ncat > "${dir}/$name.stdin"\n[ "$name" = sumi ] && exit ${options.sumiExit ?? 0}\nexit ${options.gateExit ?? 0}\n`;
         const tools: Array<[string, string]> = [['node', nodeRecorder]];
         if (options.withLfs !== false) {
           tools.push(['git-lfs', recorder('git-lfs', 0)]);
@@ -1617,7 +1643,7 @@ describe('pre-push 输入', () => {
           writeFileSync(path.join(bin, name), body);
           chmodSync(path.join(bin, name), 0o755);
         }
-        for (const name of ['cat', 'git', 'grep']) {
+        for (const name of ['cat', 'git', 'grep', 'mktemp', 'rm']) {
           const real = execFileSync('/bin/sh', ['-c', `command -v ${name}`], {
             encoding: 'utf8',
           }).trim();
@@ -1672,7 +1698,15 @@ describe('pre-push 输入', () => {
       expect(run.lfs.args).toBeUndefined();
     });
 
-    test('有 LFS 跟踪文件而未安装 git-lfs 时在门禁之前就阻止推送，而不是只推指针', () => {
+    test('Sumi 评审未通过时在 Topos 行为回归前阻止推送', () => {
+      const run = runHook({ content: 'tracked', sumiExit: 4 });
+
+      expect(run.status).toBe(4);
+      expect(run.gate.args).toBeUndefined();
+      expect(run.lfs.args).toBeUndefined();
+    });
+
+    test('有 LFS 跟踪文件而未安装 git-lfs 时在 Topos 行为门禁前阻止推送', () => {
       const run = runHook({ content: 'tracked', withLfs: false });
 
       expect(run.status).not.toBe(0);

@@ -1,4 +1,8 @@
-# 先检查最终 PR 差异的 lint 与格式，失败即停止；再执行下列行为验证。
+if [ ! -f ./control/bin/sumi.cjs ]; then
+  echo '缺少项目 Sumi 启动器。请在仓库根目录执行 pnpm install，再执行 pnpm exec sumi vendor --dependency。' >&2
+  exit 1
+fi
+# Sumi 先核对评审票据；通过后再检查最终 PR 差异的 lint、格式与行为。
 # 显式登记的文件运行精确用例；其余改动保留所属包脚本及覆盖率棘轮。
 # 产线改动还会补生产构建、运行时反向依赖与跨包源码审计。
 # husky 接管了 core.hooksPath，`git lfs install` 装的钩子不会生效，LFS 对象要在末尾由这里上传；
@@ -7,10 +11,33 @@
 # **只在真的有 LFS 内容时才要 git-lfs**：当前检出有 LFS 跟踪文件，或待推提交里有一笔的
 # `.gitattributes` 声明了 `filter=lfs`（历史分支上的旧图集）。两者都没有就跳过检查与上传，
 # 不要求安装。判定只用 git 自己（`attr:` 路径规格与 `cat-file`），不依赖 git-lfs 在不在。
-# 需要时缺 git-lfs 放在门禁之前检查，免得门禁跑完才失败。
+# 需要时缺 git-lfs 放在 Topos 行为门禁之前检查，免得测试跑完才失败。
 
 # 标准输入里是本次要推送的引用，只能读一次：先存下来，门禁与 git-lfs 各拿一份原样的。
 refs=$(cat)
+# Sumi 先核对待推差异的评审票据，避免待审状态仍启动 Topos 行为回归。
+exec <<EOF
+$refs
+EOF
+sumi_error=$(mktemp)
+if (
+# >>> sumi：由 sumi update 生成，请勿手改 >>>
+test -f ./control/bin/sumi.cjs || { echo "缺少项目 Sumi launcher：请用 Sumi 0.4.0 临时 CLI 重新执行 vendor" >&2; exit 1; }
+node ./control/bin/sumi.cjs gate "$@" || exit $?
+# <<< sumi <<<
+) 2>"$sumi_error"; then
+  cat "$sumi_error" >&2
+else
+  status=$?
+  if [ ! -f ./control/bin/sumi.cjs ]; then
+    echo '缺少项目 Sumi 启动器。请在仓库根目录执行 pnpm install，再执行 pnpm exec sumi vendor --dependency。' >&2
+  else
+    cat "$sumi_error" >&2
+  fi
+  rm -f "$sumi_error"
+  exit "$status"
+fi
+rm -f "$sumi_error"
 
 lfs_needed() {
   if [ -n "$(git ls-files ':(attr:filter=lfs)' 2>/dev/null)" ]; then
@@ -44,11 +71,3 @@ printf '%s\n' "$refs" | node tools/pre-push.mjs "$@" || exit $?
 if [ "$needs_lfs" = 1 ]; then
   printf '%s\n' "$refs" | git lfs pre-push "$@"
 fi
-# Sumi 生成的门禁从 stdin 读取待推引用；前面的 Topos 门禁已读取过一次。
-exec <<EOF
-$refs
-EOF
-# >>> sumi：由 sumi update 生成，请勿手改 >>>
-test -f ./control/bin/sumi.cjs || { echo "缺少项目 Sumi launcher：请用 Sumi 0.4.0 临时 CLI 重新执行 vendor" >&2; exit 1; }
-node ./control/bin/sumi.cjs gate "$@" || exit $?
-# <<< sumi <<<

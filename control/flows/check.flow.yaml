@@ -10,5 +10,21 @@ steps:
     use: core/exec
     with:
       argv: [node, control/checks/rule-corpus.mjs]
+  - id: review-scope
+    use: core/exec
+    with:
+      argv: [node, control/checks/review-scope.mjs]
   - use: core/agent-drift
   - use: gov/protected-paths
+  - id: review/ux
+    use: review/rubric
+    with: { rubric: ux, mode: advisory }
+    when: tier >= runtime
+  - id: review/plugin-boundary
+    use: review/rubric
+    with: { rubric: plugin-boundary, mode: advisory }
+    when: tier >= runtime
+  - id: review/behavior
+    use: review/rubric
+    with: { rubric: behavior, mode: advisory }
+    when: tier >= runtime
