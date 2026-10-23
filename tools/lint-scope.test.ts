@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { isGeneratedSkillEntry, isSkillAsset } from './lint-scope.mjs';
+import { isGeneratedSkillEntry, isSkillAsset, isSumiGeneratedAsset } from './lint-scope.mjs';
 
 describe('内置技能资产不进 lint', () => {
   test('技能目录下的脚本被排除——它是随正文发出去的资产，不是本仓源码', () => {
@@ -66,5 +66,26 @@ describe('生成的技能发现入口不交给格式化器改写', () => {
     expect(isGeneratedSkillEntry('.claude/skills/README.md')).toBe(false);
     expect(isGeneratedSkillEntry('.agents/skills/impeccable/SKILL.md')).toBe(false);
     expect(isGeneratedSkillEntry('.claude/settings.json')).toBe(false);
+  });
+});
+
+describe('Sumi 产物由 Sumi 校验', () => {
+  test('识别 Sumi 的技能、命令、适配与 launcher，保留 Topos 自己维护的文件', () => {
+    for (const file of [
+      '.agents/skills/sumi-develop/SKILL.md',
+      '.agents/commands/sumi/develop.md',
+      '.claude/skills/sumi-develop/SKILL.md',
+      '.claude/commands/sumi/develop.md',
+      '.cursor/rules/sumi-develop.mdc',
+      '.cursor/commands/sumi-develop.md',
+      '.cursor/hooks.json',
+      'control/bin/sumi.cjs',
+      'control/vendor/sumi-runtime.json',
+    ]) {
+      expect(isSumiGeneratedAsset(file)).toBe(true);
+    }
+    expect(isSumiGeneratedAsset('control/config.yaml')).toBe(false);
+    expect(isSumiGeneratedAsset('.claude/settings.json')).toBe(false);
+    expect(isSumiGeneratedAsset('tools/project-skills.mjs')).toBe(false);
   });
 });

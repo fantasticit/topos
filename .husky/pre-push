@@ -44,3 +44,11 @@ printf '%s\n' "$refs" | node tools/pre-push.mjs "$@" || exit $?
 if [ "$needs_lfs" = 1 ]; then
   printf '%s\n' "$refs" | git lfs pre-push "$@"
 fi
+# Sumi 生成的门禁从 stdin 读取待推引用；前面的 Topos 门禁已读取过一次。
+exec <<EOF
+$refs
+EOF
+# >>> sumi：由 sumi update 生成，请勿手改 >>>
+test -f ./control/bin/sumi.cjs || { echo "缺少项目 Sumi launcher：请用 Sumi 0.4.0 临时 CLI 重新执行 vendor" >&2; exit 1; }
+node ./control/bin/sumi.cjs gate "$@" || exit $?
+# <<< sumi <<<

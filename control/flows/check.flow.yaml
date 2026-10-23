@@ -1,0 +1,10 @@
+id: check
+purpose: 校验项目原则送达、Sumi 接线和治理配置；包级验证沿用 Topos 门禁
+steps:
+  - use: core/agent-rules
+    with: { required: true }
+  - use: core/control-docs
+    with:
+      paths: ['control/**/*.md']
+  - use: core/agent-drift
+  - use: gov/protected-paths

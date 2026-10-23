@@ -1,0 +1,8 @@
+---
+description: 把已有项目的 control 资产收进 sumi，直到纳管债务清零
+alwaysApply: false
+---
+<!-- generated-by: sumi update; content-hash: 604500d2a3df75b0 -->
+完整读取并严格按照 `.agents/skills/sumi-adopt/SKILL.md` 执行；本文件只是引用，不包含指令正文。
+
+@file .agents/skills/sumi-adopt/SKILL.md

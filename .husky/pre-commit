@@ -1,1 +1,5 @@
 pnpm exec lint-staged --concurrent false
+# >>> sumi：由 sumi update 生成，请勿手改 >>>
+test -f ./control/bin/sumi.cjs || { echo "缺少项目 Sumi launcher：请用 Sumi 0.4.0 临时 CLI 重新执行 vendor" >&2; exit 1; }
+node ./control/bin/sumi.cjs run check "$@" || exit $?
+# <<< sumi <<<

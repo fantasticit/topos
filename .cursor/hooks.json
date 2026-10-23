@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "stop": [
+      {
+        "command": "node ./control/bin/sumi.cjs hook agent-stop cursor",
+        "type": "command",
+        "loop_limit": 1
+      }
+    ]
+  }
+}

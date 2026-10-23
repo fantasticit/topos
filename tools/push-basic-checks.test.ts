@@ -60,6 +60,10 @@ it('后续只推文档也检查整个 PR 中已推过的源文件，排除删除
   git(dir, 'rm', 'removed.js');
   put(dir, 'README.md', '# 检查\n');
   put(dir, 'packages/topos-experts/assets/vendor.js', 'unformatted');
+  put(dir, 'control/bin/sumi.cjs', 'generated');
+  put(dir, '.agents/skills/sumi-develop/SKILL.md', 'generated');
+  put(dir, '.claude/commands/sumi/develop.md', 'generated');
+  put(dir, '.cursor/hooks.json', '{generated}');
   const head = commit(dir);
   const files = basicFilesForPush(input(head, previous), dir, 'origin');
   expect(files).toEqual(['README.md', 'entry.js']);

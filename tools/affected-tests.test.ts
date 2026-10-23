@@ -1598,13 +1598,16 @@ describe('pre-push 输入', () => {
       const dir = mkdtempSync(path.join(tmpdir(), 'topos-pre-push-hook-'));
       try {
         const repo = syntheticRepository(dir, options.content);
+        mkdirSync(path.join(repo, 'control/bin'), { recursive: true });
+        writeFileSync(path.join(repo, 'control/bin/sumi.cjs'), '');
         const head = runGit(repo, 'rev-parse', 'HEAD');
         const refs = `refs/heads/feat ${head} refs/heads/feat ${'0'.repeat(40)}`;
         const bin = path.join(dir, 'bin');
         mkdirSync(bin);
         const recorder = (name: string, exit: number) =>
           `#!/bin/sh\nprintf '%s\\n' "$*" > "${dir}/${name}.args"\ncat > "${dir}/${name}.stdin"\nexit ${exit}\n`;
-        const tools: Array<[string, string]> = [['node', recorder('node', options.gateExit ?? 0)]];
+        const nodeRecorder = `#!/bin/sh\nname=node\n[ -f "${dir}/node.args" ] && name=sumi\nprintf '%s\\n' "$*" > "${dir}/$name.args"\ncat > "${dir}/$name.stdin"\n[ "$name" = node ] && exit ${options.gateExit ?? 0}\nexit 0\n`;
+        const tools: Array<[string, string]> = [['node', nodeRecorder]];
         if (options.withLfs !== false) {
           tools.push(['git-lfs', recorder('git-lfs', 0)]);
         }
@@ -1634,6 +1637,7 @@ describe('pre-push 输入', () => {
           refs,
           status: result.status,
           gate: { args: read('node.args'), stdin: read('node.stdin') },
+          sumi: { args: read('sumi.args'), stdin: read('sumi.stdin') },
           lfs: { args: read('git-lfs.args'), stdin: read('git-lfs.stdin') },
         };
       } finally {
@@ -1651,6 +1655,10 @@ describe('pre-push 输入', () => {
       });
       expect(run.lfs).toEqual({
         args: 'pre-push origin https://127.0.0.1/topos.git\n',
+        stdin: `${run.refs}\n`,
+      });
+      expect(run.sumi).toEqual({
+        args: './control/bin/sumi.cjs gate origin https://127.0.0.1/topos.git\n',
         stdin: `${run.refs}\n`,
       });
     });

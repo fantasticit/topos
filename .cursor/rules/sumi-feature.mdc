@@ -1,0 +1,8 @@
+---
+description: 新能力先确认规格与影响范围，再实现和验收
+alwaysApply: false
+---
+<!-- generated-by: sumi update; content-hash: 4815a55eba5919b5 -->
+完整读取并严格按照 `.agents/skills/sumi-feature/SKILL.md` 执行；本文件只是引用，不包含指令正文。
+
+@file .agents/skills/sumi-feature/SKILL.md

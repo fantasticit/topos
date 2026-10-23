@@ -7,7 +7,7 @@ import {
   parsePushUpdates,
   validatePushContext,
 } from './affected-push-git.mjs';
-import { isSkillAsset } from './lint-scope.mjs';
+import { isSkillAsset, isSumiGeneratedAsset } from './lint-scope.mjs';
 
 const SOURCE = /\.(?:[cm]?js|[cm]?ts|tsx|jsx)$/u;
 // 目前只有 app 配置了 CSS parser；其它样式仍执行格式检查，避免被 TS parser 误判。
@@ -49,7 +49,12 @@ export function basicFilesForPush(input, repoRoot, remoteName) {
   }
   return [...files]
     .filter((file) => {
-      if (!tracked.has(file) || !FORMAT.test(file) || isSkillAsset(file)) {
+      if (
+        !tracked.has(file) ||
+        !FORMAT.test(file) ||
+        isSkillAsset(file) ||
+        isSumiGeneratedAsset(file)
+      ) {
         return false;
       }
       if (!lstatSync(path.join(repoRoot, file)).isFile()) {

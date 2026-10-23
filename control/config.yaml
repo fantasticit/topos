@@ -1,0 +1,71 @@
+# sumi 项目配置：兼容的 CLI 版本、档位、区域、启用的插件包与 AI 工具。规则本身写在插件、判例与准则里，不写在这里。
+sumi: '0.9.0'
+tiers: [delta, runtime, full]
+zones:
+  business:
+    - packages/**
+  control:
+    - control/**
+  openspec:
+    - openspec/**
+neutral:
+  - .agents/**
+  - .claude/**
+  - .codex/**
+  - .cursor/**
+  - .eslintrc.base.cjs
+  - .eslintrc.cjs
+  - .gitattributes
+  - .github/**
+  - .gitignore
+  - .husky/**
+  - .impeccable/**
+  - .prettierignore
+  - .prettierrc
+  - AGENTS.md
+  - CLAUDE.md
+  - LICENSE
+  - README.md
+  - distribution/**
+  - eslint.restricted-paths.cjs
+  - eslint.style-rules.cjs
+  - eval/**
+  - lint-staged.config.mjs
+  - package.json
+  - patches/**
+  - pnpm-lock.yaml
+  - pnpm-workspace.yaml
+  - rules/**
+  - tools/**
+  - vendor/**
+  - package-lock.json
+  - yarn.lock
+  - bun.lock
+  - bun.lockb
+  - tsconfig.json
+  - eslint.config.mjs
+  - docs/**
+exclude:
+  - control/bin/**
+  - control/vendor/**
+  - .claude/skills/sumi-*/**
+  - .claude/commands/sumi/**
+  - .agents/skills/sumi-*/**
+  - .agents/commands/sumi/**
+  - .cursor/rules/sumi-*
+  - .cursor/commands/sumi-*
+packages:
+  - '@sumi/plugins-core'
+  - '@sumi/plugins-governance'
+plugins: [control/plugins]
+agents:
+  - claude
+  - codex
+  - cursor
+agentContext:
+  rules: inject
+gate:
+  # 独立检出只安装仓库根依赖，供 Sumi launcher 使用；不安装全部工作区包。
+  prepare: [pnpm, install, --filter, ., --frozen-lockfile, --prefer-offline]
+  tier: runtime
+sumiBuild: sha256:7d1906902c729dedaac4c633ffdd3944121bf807a30a24a2d446b9b85c1bf271

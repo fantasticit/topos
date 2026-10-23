@@ -1,0 +1,8 @@
+---
+description: 修复缺陷时先取证和复现，再用测试验证修复
+alwaysApply: false
+---
+<!-- generated-by: sumi update; content-hash: 0f2b590f55e6c63c -->
+完整读取并严格按照 `.agents/skills/sumi-bugfix/SKILL.md` 执行；本文件只是引用，不包含指令正文。
+
+@file .agents/skills/sumi-bugfix/SKILL.md
