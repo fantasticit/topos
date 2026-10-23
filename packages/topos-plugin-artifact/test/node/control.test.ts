@@ -280,6 +280,29 @@ describe('Artifact 插件控制面', () => {
     }
   });
 
+  it('同名文件被新版覆盖后，旧版只允许从快照取回，不定位到新版文件', async () => {
+    const one = await fixture();
+    try {
+      const old = await publish(one.context, 'report.txt', 'old');
+      const next = await publish(one.context, 'report.txt', 'new');
+      const target = path.join(one.roots.get('source')!, 'out/report.txt');
+
+      await expect(
+        handleArtifactControl(one.context, 'library.reveal', { id: old.id }),
+      ).rejects.toMatchObject({ code: 'ARTIFACT_SOURCE_CHANGED' });
+      expect(one.reveal).not.toHaveBeenCalled();
+      await expect(
+        handleArtifactControl(one.context, 'library.retrieve', { id: old.id }),
+      ).resolves.toMatchObject({ bytes: Buffer.from('old').toString('base64') });
+      await expect(
+        handleArtifactControl(one.context, 'library.reveal', { id: next.id }),
+      ).resolves.toEqual({ path: target, selected: true });
+      expect(one.reveal).toHaveBeenCalledOnce();
+    } finally {
+      one.dispose();
+    }
+  });
+
   it('缺失、已清理、无预览提供方与错误参数保持可区分', async () => {
     const one = await fixture();
     try {
@@ -305,7 +328,7 @@ describe('Artifact 插件控制面', () => {
     }
   });
 
-  it('跨工作区检索保留出处，并过滤交付文件已经移除的记录', async () => {
+  it('跨工作区检索保留出处，源文件移除后仍列出可取回的快照', async () => {
     const one = await fixture();
     try {
       await publish(one.context, 'source.txt', 'source');
@@ -344,9 +367,16 @@ describe('Artifact 插件控制面', () => {
         'delivered',
       );
       expect(after).toMatchObject({
-        total: 1,
-        items: [expect.objectContaining({ name: 'target.txt', workspaceId: 'target' })],
+        total: 2,
+        items: expect.arrayContaining([
+          expect.objectContaining({ name: 'source.txt', workspaceId: 'source', delivered: false }),
+          expect.objectContaining({ name: 'target.txt', workspaceId: 'target', delivered: true }),
+        ]),
       });
+      const files = (await handleArtifactControl(one.context, 'library.file-list', {
+        limit: 10,
+      })) as { items: { name: string }[] };
+      expect(files.items.map((item) => item.name)).toContain('source.txt');
     } finally {
       one.dispose();
     }
