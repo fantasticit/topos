@@ -8,6 +8,7 @@ import {
   isTestFile,
   normalized,
   ownerOf,
+  pluginBoundaryAuditTestsOf,
   repositoryTargetedTestsForFile,
   SOURCE_AUDIT_TESTS,
   targetedTestsForFile,
@@ -80,6 +81,9 @@ function auditTests(files, workspaces, selected) {
     }
   }
   for (const [name, tests] of assetAuditTestsOf(files)) {
+    addTests(selected, name, tests);
+  }
+  for (const [name, tests] of pluginBoundaryAuditTestsOf(files, workspaces)) {
     addTests(selected, name, tests);
   }
 }

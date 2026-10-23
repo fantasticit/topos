@@ -44,6 +44,62 @@ export const SOURCE_AUDIT_TESTS = new Map([
   ['@topos/doctor', ['test/package/single-sandbox-probe.test.ts']],
   ['topos-desktop', ['test/brand-name.test.ts', 'test/page-credentials.test.ts']],
 ]);
+
+/** 仓库里直接读其他包源码的审计测试；这些不是发布依赖。 */
+export function sourceAuditDependencies(consumer, workspaceNames, packageSourceNames) {
+  const internal = [...workspaceNames];
+  if (consumer === '@topos/app') {
+    return internal.filter(
+      (name) =>
+        name === '@topos/core' ||
+        name === '@topos/cli' ||
+        name === '@topos/host' ||
+        name.startsWith('@topos/plugin-'),
+    );
+  }
+  if (consumer === '@topos/core') {
+    return [...packageSourceNames].filter((name) => name !== '@topos/core');
+  }
+  if (consumer === '@topos/doctor') {
+    return [...packageSourceNames].filter(
+      (name) => name !== '@topos/core' && name !== '@topos/doctor',
+    );
+  }
+  if (consumer === 'topos-desktop') {
+    return internal.filter((name) => name === '@topos/app');
+  }
+  return [];
+}
+
+/** 验收包的 package 目录含所有跨包边界扫描；新用例自动入选。 */
+const PLUGIN_BOUNDARY_TESTS = ['test/package'];
+const PLATFORM_DIRECTORIES = new Set([
+  'topos-core',
+  'topos-host',
+  'topos-app',
+  'topos-cli',
+  'topos-desktop',
+  'topos-doctor',
+  'topos-plugin-contract',
+  'topos-plugin-runtime',
+  'topos-plugin-node-api',
+  'topos-plugin-ui-api',
+  'topos-ui',
+]);
+
+export const isPlatformDirectory = (directory) =>
+  PLATFORM_DIRECTORIES.has(path.basename(directory));
+
+export function pluginBoundaryAuditTestsOf(files, workspaces) {
+  const changed = files.map(normalized).some((file) => {
+    if (file === 'distribution/topos-plugin-bundles.json') {
+      return true;
+    }
+    const owner = ownerOf(file, workspaces);
+    return owner?.isPlugin === true || owner?.isPlatform === true;
+  });
+  return changed ? new Map([['@topos/plugin-acceptance', PLUGIN_BOUNDARY_TESTS]]) : new Map();
+}
 /**
  * 隔着包边界读别人资产的那几条真实消费关系，按**资产目录前缀**登记。
  *

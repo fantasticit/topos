@@ -126,6 +126,14 @@ function repositoryWorkspaces(): WorkspacePackage[] {
   return cachedWorkspaces;
 }
 
+function withoutBoundaryAudit<T extends { script: string; packages: readonly string[] }>(
+  plans: readonly T[],
+): T[] {
+  return plans.filter(
+    (plan) => !(plan.script === 'test:audit' && plan.packages.includes('@topos/plugin-acceptance')),
+  );
+}
+
 function fakePnpmEnvironment(binDirectory: string, workspaces: unknown): NodeJS.ProcessEnv {
   mkdirSync(binDirectory, { recursive: true });
   const implementation = path.join(binDirectory, 'fake-pnpm.mjs');
@@ -622,12 +630,12 @@ describe('推送涉及的测试范围', () => {
     });
   });
 
-  test('内置提示词正文没有跨包读者，不带出任何审计', () => {
+  test('内置提示词正文仍运行所属包覆盖率', () => {
     const actual = repositoryWorkspaces();
     const files = ['packages/topos-core/prompts/00-identity.md'];
     const affected = affectedWorkspaceNames(files, actual);
 
-    expect(testPlansForChanges(files, affected, actual, true)).toEqual([
+    expect(withoutBoundaryAudit(testPlansForChanges(files, affected, actual, true))).toEqual([
       { script: 'test:coverage', packages: ['@topos/core'] },
     ]);
   });
@@ -958,17 +966,17 @@ describe('推送涉及的测试范围', () => {
     const files = ['packages/topos-desktop/test/sidecar-bundle.test.ts'];
     const affected = affectedWorkspaceNames(files, actual);
 
-    expect(testPlansForChanges(files, affected, actual, true)).toEqual([
+    expect(withoutBoundaryAudit(testPlansForChanges(files, affected, actual, true))).toEqual([
       { script: 'test:coverage', packages: ['topos-desktop'] },
     ]);
   });
 
-  test('界面包现存的行为用例只运行自身', () => {
+  test('界面包现存的行为用例运行自身与边界验收', () => {
     const actual = repositoryWorkspaces();
     const files = ['packages/topos-app/test/shared/lib/brand-name.test.ts'];
     const affected = affectedWorkspaceNames(files, actual);
 
-    expect(testPlansForChanges(files, affected, actual, true)).toEqual([
+    expect(withoutBoundaryAudit(testPlansForChanges(files, affected, actual, true))).toEqual([
       {
         script: 'test:files',
         packages: ['@topos/app'],
@@ -982,7 +990,7 @@ describe('推送涉及的测试范围', () => {
     const files = ['packages/topos-app/test/setup.ts'];
     const affected = affectedWorkspaceNames(files, actual);
 
-    expect(testPlansForChanges(files, affected, actual, true)).toEqual([
+    expect(withoutBoundaryAudit(testPlansForChanges(files, affected, actual, true))).toEqual([
       { script: 'test:coverage', packages: ['@topos/app'] },
       { script: 'test:browser', packages: ['@topos/app'] },
     ]);
@@ -994,7 +1002,7 @@ describe('推送涉及的测试范围', () => {
     const files = ['packages/topos-app/test/removed.test.tsx'];
     const affected = affectedWorkspaceNames(files, actual);
 
-    expect(testPlansForChanges(files, affected, actual, true)).toEqual([
+    expect(withoutBoundaryAudit(testPlansForChanges(files, affected, actual, true))).toEqual([
       { script: 'test:coverage', packages: ['@topos/app'] },
       { script: 'test:browser', packages: ['@topos/app'] },
     ]);
@@ -1303,6 +1311,94 @@ describe('推送涉及的测试范围', () => {
     );
   });
 
+  test('新增插件与发行清单变化会定向运行插件边界验收', () => {
+    const workspaces = [
+      ...repositoryWorkspaces(),
+      {
+        name: '@topos/plugin-review-probe',
+        directory: 'packages/topos-plugin-review-probe',
+        isPlugin: true,
+        runtimeDependencies: [],
+        testDependencies: [],
+        sourceAuditDependencies: [],
+        scripts: ['test'],
+        configDependencies: [],
+        buildOverridesPaths: false,
+      },
+    ];
+    for (const files of [
+      [
+        'packages/topos-plugin-review-probe/package.json',
+        'packages/topos-plugin-review-probe/src/index.ts',
+      ],
+      ['distribution/topos-plugin-bundles.json'],
+      ['packages/topos-app/test/plugin-probe.test.ts'],
+      ['packages/topos-app/README.md'],
+      ['packages/topos-app/vite-plugin-host.ts'],
+      ['packages/topos-app/vite.config.ts'],
+      ['packages/topos-desktop/src-tauri/capabilities/default.json'],
+    ]) {
+      const affected = affectedWorkspaceNames(files, workspaces);
+      expect(affected).toContain('@topos/plugin-acceptance');
+      const plans = testPlansForChanges(files, affected, workspaces, true);
+      const acceptance = plans.find((plan) => plan.packages.includes('@topos/plugin-acceptance'));
+      if (files[0]?.startsWith('packages/topos-app/vite')) {
+        expect(acceptance?.script).toBe('test');
+        continue;
+      }
+      expect(acceptance).toEqual({
+        script: 'test:audit',
+        packages: ['@topos/plugin-acceptance'],
+        tests: ['test/package'],
+      });
+    }
+  });
+
+  test('Windows 推送计划也执行插件边界验收', () => {
+    const workspaces = repositoryWorkspaces();
+    for (const files of [
+      ['distribution/topos-plugin-bundles.json'],
+      ['packages/topos-app/README.md'],
+    ]) {
+      const affected = affectedWorkspaceNames(files, workspaces);
+      expect(nativeWindowsTestPlansForChanges(files, affected, workspaces)).toContainEqual({
+        script: 'test:files',
+        packages: ['@topos/plugin-acceptance'],
+        tests: ['test/package'],
+      });
+    }
+
+    const newPlugin = {
+      name: '@topos/plugin-review-probe',
+      directory: 'packages/topos-plugin-review-probe',
+      isPlugin: true,
+      runtimeDependencies: [],
+      testDependencies: [],
+      sourceAuditDependencies: [],
+      scripts: ['test', 'typecheck'],
+      configDependencies: [],
+      buildOverridesPaths: false,
+    };
+    const withNewPlugin = [...workspaces, newPlugin];
+    const files = [
+      'packages/topos-plugin-review-probe/package.json',
+      'packages/topos-plugin-review-probe/src/index.ts',
+      'packages/topos-plugin-review-probe/test/index.test.ts',
+    ];
+    const affected = affectedWorkspaceNames(files, withNewPlugin);
+    const plans = nativeWindowsTestPlansForChanges(files, affected, withNewPlugin);
+    expect(plans).toContainEqual({
+      script: 'test:files',
+      packages: ['@topos/plugin-review-probe'],
+      tests: ['test/index.test.ts'],
+    });
+    expect(plans).toContainEqual({
+      script: 'test:files',
+      packages: ['@topos/plugin-acceptance'],
+      tests: ['test/package'],
+    });
+  });
+
   test('仅提供 lint 规则的开发依赖不会扩散运行时测试', () => {
     const actual = repositoryWorkspaces();
 
@@ -1363,7 +1459,7 @@ describe('推送涉及的测试范围', () => {
     expect(affected).toEqual(expect.arrayContaining(['@topos/core', '@topos/doctor']));
   });
 
-  test('桌面打包入口变化只运行桌面包测试', () => {
+  test('桌面打包入口变化仍运行桌面包测试', () => {
     const affected = affectedWorkspaceNames(
       [
         'packages/topos-desktop/package.json',
@@ -1374,7 +1470,9 @@ describe('推送涉及的测试范围', () => {
       repositoryWorkspaces(),
     );
 
-    expect(affected).toEqual(['topos-desktop']);
+    expect(affected.filter((name) => name !== '@topos/plugin-acceptance')).toEqual([
+      'topos-desktop',
+    ]);
   });
 
   test('免安装打包文件使用定向测试入口', () => {
@@ -1891,7 +1989,8 @@ describe('pre-push 输入', () => {
         readFileSync(fakeEnvironment.TOPOS_FAKE_RECORD as string, 'utf8')
           .trim()
           .split('\n')
-          .map((line) => JSON.parse(line)),
+          .map((line) => JSON.parse(line))
+          .filter((args: string[]) => !args.includes('@topos/plugin-acceptance')),
       ).toEqual(expectedCalls);
 
       const failed = spawnSync(process.execPath, [entry, 'origin'], {
@@ -1911,7 +2010,9 @@ describe('pre-push 输入', () => {
         (plan) => executed.push(plan),
         (message) => messages.push(message),
       );
-      expect(result.plans).toEqual([{ script: 'test:coverage', packages: ['@topos/core'] }]);
+      expect(withoutBoundaryAudit(result.plans)).toEqual([
+        { script: 'test:coverage', packages: ['@topos/core'] },
+      ]);
       expect(executed).toEqual(result.plans);
       expect(messages.join('')).toContain(
         'pnpm --recursive --filter @topos/core run test:coverage',
@@ -1931,6 +2032,11 @@ describe('pre-push 输入', () => {
           script: 'test:files',
           packages: ['@topos/core'],
           tests: ['test/new.test.ts'],
+        },
+        {
+          script: 'test:files',
+          packages: ['@topos/plugin-acceptance'],
+          tests: ['test/package'],
         },
       ]);
 
@@ -2212,7 +2318,9 @@ describe('pre-push 输入', () => {
         (plan) => setupExecuted.push(plan),
         () => undefined,
       );
-      expect(setupResult.plans).toEqual([{ script: 'test:coverage', packages: ['@topos/app'] }]);
+      expect(withoutBoundaryAudit(setupResult.plans)).toEqual([
+        { script: 'test:coverage', packages: ['@topos/app'] },
+      ]);
       expect(setupExecuted).toEqual(setupResult.plans);
     } finally {
       rmSync(directory, { recursive: true, force: true });
@@ -2446,8 +2554,12 @@ describe('锁文件范围的保守回退', () => {
         );
         expect(result.files).toEqual(['pnpm-lock.yaml']);
         const expectedPackage = target === 'desktop' ? 'topos-desktop' : '@topos/app';
-        expect(result.affected).toEqual([expectedPackage]);
-        expect(executed).toEqual([{ script: 'test:coverage', packages: [expectedPackage] }]);
+        expect(result.affected.filter((name) => name !== '@topos/plugin-acceptance')).toEqual([
+          expectedPackage,
+        ]);
+        expect(withoutBoundaryAudit(executed as ReturnType<typeof testPlansForChanges>)).toEqual([
+          { script: 'test:coverage', packages: [expectedPackage] },
+        ]);
       } finally {
         rmSync(directory, { recursive: true, force: true });
       }

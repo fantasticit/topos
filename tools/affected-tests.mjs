@@ -16,9 +16,12 @@ import {
   longCoverageScopeProblem as findLongCoverageScopeProblem,
   normalized,
   ownerOf,
+  pluginBoundaryAuditTestsOf,
+  isPlatformDirectory,
   repositoryTargetedTestsForFile,
   requiresEveryWorkspace,
   SOURCE_AUDIT_TESTS,
+  sourceAuditDependencies,
   targetedTestsForFile,
 } from './affected-test-scope.mjs';
 import {
@@ -195,12 +198,14 @@ export function affectedWorkspaceNames(files, workspaces) {
   const targetedAffected = targetedWorkspaceNames(paths, workspaces);
   const sourceAuditAffected = sourceAuditDependentsOf(paths, workspaces);
   const assetAuditAffected = assetAuditTestsOf(paths).keys();
+  const pluginBoundaryAffected = pluginBoundaryAuditTestsOf(paths, workspaces).keys();
   return sorted(
     new Set([
       ...fullTestAffected,
       ...targetedAffected,
       ...sourceAuditAffected,
       ...assetAuditAffected,
+      ...pluginBoundaryAffected,
     ]),
   );
 }
@@ -209,11 +214,13 @@ export function affectedWorkspaceNames(files, workspaces) {
 function auditTestsByConsumer(files, workspaces, names, fullTestAffected) {
   const sourceAuditAffected = sourceAuditDependentsOf(files, workspaces);
   const assetTests = assetAuditTestsOf(files);
+  const pluginBoundaryTests = pluginBoundaryAuditTestsOf(files, workspaces);
   const merged = new Map();
   for (const name of names) {
     const tests = new Set([
       ...(sourceAuditAffected.has(name) ? (SOURCE_AUDIT_TESTS.get(name) ?? []) : []),
       ...(assetTests.get(name) ?? []),
+      ...(pluginBoundaryTests.get(name) ?? []),
     ]);
     if (tests.size > 0 && !fullTestAffected.has(name)) {
       merged.set(name, [...tests]);
@@ -413,38 +420,6 @@ function workspaceDirectories(repoRoot) {
     .filter((directory) => directory !== root);
 }
 
-/**
- * 仓库里直接读其他包源码的审计测试；这些不是发布依赖，不能塞进 package.json。
- * 对应 app 的 tool-labels / plugin-display-vocabulary /
- * user-stop-reason-single-source / vite-plugin-host，core 的 model-visible，
- * command-tool-vocabulary / windows-hide，doctor 的 single-sandbox-probe，以及 desktop 的
- * brand-name / page-credentials。
- */
-function sourceAuditDependencies(consumer, workspaceNames, packageSourceNames) {
-  const internal = [...workspaceNames];
-  if (consumer === '@topos/app') {
-    return internal.filter(
-      (name) =>
-        name === '@topos/core' ||
-        name === '@topos/cli' ||
-        name === '@topos/host' ||
-        name.startsWith('@topos/plugin-'),
-    );
-  }
-  if (consumer === '@topos/core') {
-    return [...packageSourceNames].filter((name) => name !== '@topos/core');
-  }
-  if (consumer === '@topos/doctor') {
-    return [...packageSourceNames].filter(
-      (name) => name !== '@topos/core' && name !== '@topos/doctor',
-    );
-  }
-  if (consumer === 'topos-desktop') {
-    return internal.filter((name) => name === '@topos/app');
-  }
-  return [];
-}
-
 /** 通过 pnpm 的真实 workspace 枚举装载包名、脚本与依赖图。 */
 export function loadWorkspacePackages(repoRoot) {
   // 与 `workspaceDirectories` 同一次规范化（见 `canonical`）：下面两处相对路径都以它为基准。
@@ -485,6 +460,8 @@ export function loadWorkspacePackages(repoRoot) {
       scripts: Object.keys(manifest.scripts ?? {}),
       configDependencies: configDependenciesOf(root, normalized(path.relative(root, directory))),
       buildOverridesPaths: buildOverridesPathsIn(directory),
+      isPlugin: manifest.toposPlugin !== null && typeof manifest.toposPlugin === 'object',
+      isPlatform: isPlatformDirectory(directory),
     };
   });
 }
