@@ -110,6 +110,97 @@ describe('`/` 列表里插件贡献的候选节', () => {
   });
 });
 
+describe('`＋` 菜单里的插件候选节', () => {
+  function slashPort(
+    candidates = [
+      {
+        owner: '@fixture/guide',
+        source: 'guides',
+        id: 'research',
+        label: '研究',
+        detail: '检索多份资料',
+      },
+    ],
+  ): MentionPort {
+    return {
+      sections: [],
+      dormant: [],
+      refresh: vi.fn(),
+      slashSections: [
+        {
+          owner: '@fixture/guide',
+          source: 'guides',
+          title: '可用指引',
+          trigger: 'slash',
+          mentionKind: 'guide',
+          candidates,
+        },
+      ],
+    };
+  }
+
+  it('来源有候选时在一级菜单出现，展开后插入结构化引用且不自动发送', async () => {
+    const port = slashPort();
+    const { view, onSend } = composer({ port });
+    const input = view.baseElement.querySelector('[data-composer-input]') as HTMLElement;
+    await userEvent.click(input);
+    await userEvent.keyboard('已有正文');
+    await userEvent.click(view.getByLabelText('添加'));
+
+    const section = view.baseElement.querySelector(
+      '[data-plus-item="extension:@fixture/guide:guides"]',
+    );
+    expect(section).not.toBeNull();
+    await userEvent.click(section!);
+    await userEvent.click(view.baseElement.querySelector('[data-plus-candidate="research"]')!);
+
+    expect(
+      view.baseElement.querySelector('[data-mention-kind="guide"][data-mention-id="research"]'),
+    ).not.toBeNull();
+    expect(input.textContent).toContain('已有正文');
+    await waitFor(() => expect(view.baseElement.querySelector('[data-plus-menu]')).toBeNull());
+    expect(onSend).not.toHaveBeenCalled();
+    expect(port.refresh).toHaveBeenCalled();
+  });
+
+  it('空来源与没有引用类型的来源不占一级菜单', async () => {
+    const empty = slashPort([]);
+    const port: MentionPort = {
+      ...empty,
+      slashSections: [
+        ...(empty.slashSections ?? []),
+        {
+          owner: '@fixture/guide',
+          source: 'other',
+          title: '无效来源',
+          trigger: 'slash',
+          candidates: [{ owner: '@fixture/guide', source: 'other', id: 'x', label: 'X' }],
+        },
+      ],
+    };
+    const { view } = composer({ port });
+    await userEvent.click(view.getByLabelText('添加'));
+    expect(view.baseElement.querySelector('[data-plus-item^="extension:"]')).toBeNull();
+  });
+
+  it('候选子菜单按 Escape 关闭且保留草稿', async () => {
+    const { view } = composer({ port: slashPort() });
+    const input = view.baseElement.querySelector('[data-composer-input]') as HTMLElement;
+    await userEvent.click(input);
+    await userEvent.keyboard('已有正文');
+    await userEvent.click(view.getByLabelText('添加'));
+    await userEvent.click(
+      view.baseElement.querySelector('[data-plus-item="extension:@fixture/guide:guides"]')!,
+    );
+    (view.baseElement.querySelector('[data-plus-candidate="research"]') as HTMLElement).focus();
+
+    await userEvent.keyboard('{Escape}');
+
+    await waitFor(() => expect(view.baseElement.querySelector('[data-plus-menu]')).toBeNull());
+    expect(input.textContent).toContain('已有正文');
+  });
+});
+
 describe('`@` 列表里插件贡献的候选节', () => {
   it.each([
     [0, 'expert', 'slide-developer'],

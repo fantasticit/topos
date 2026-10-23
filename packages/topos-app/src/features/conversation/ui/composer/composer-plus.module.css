@@ -28,6 +28,19 @@
   bottom: 0;
 }
 
+.submenu {
+  width: min(300px, 70vw);
+}
+
+@media (max-width: 620px) {
+  .flyout > .submenu {
+    left: 0;
+    bottom: calc(100% + 8px);
+    max-height: min(220px, 35vh);
+    width: min(300px, calc(100vw - 24px));
+  }
+}
+
 .flyout[hidden] {
   display: none;
 }

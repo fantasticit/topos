@@ -1,13 +1,15 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Button } from 'antd';
-import { CaretRight, Plus, Robot, UsersThree } from '@phosphor-icons/react';
+import { CaretRight, Plus, PuzzlePiece, Robot, UsersThree } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
 
 import styles from '@/features/conversation/ui/composer/composer-plus.module.css';
 import type { SummonPort } from '@/features/launchpad/application/index.js';
 import { SummonPicker } from '@/features/launchpad/index.js';
 import type { SummonCard } from '@/features/launchpad/model/index.js';
+import type { MentionSection } from '@/features/mention-sources/index.js';
 import { cx } from '@/shared/lib/cx.js';
+import type { Mention } from '@/shared/lib/mention.js';
 import { useDismiss } from '@/shared/lib/use-dismiss.js';
 import { DocumentOverlay } from '@topos/ui/shared/ui/DocumentOverlay.js';
 import menu from '@/shared/ui/composer-menu.module.css';
@@ -32,7 +34,17 @@ import menu from '@/shared/ui/composer-menu.module.css';
  * 第三条尤其要紧：`AppComposer.tsx` 那条注释写死过它的反面——「用户选了，界面上有个
  * 漂亮的芯片，而运行时一切照旧」，且不报错。
  */
-type PlusPane = 'root' | 'summon-expert' | 'summon-group';
+type PlusPane = 'root' | 'summon-expert' | 'summon-group' | `extension:${string}`;
+
+function extensionKey(section: MentionSection): PlusPane {
+  return `extension:${section.owner}:${section.source}`;
+}
+
+function selectableSection(
+  section: MentionSection,
+): section is MentionSection & { readonly mentionKind: string } {
+  return section.mentionKind !== undefined && section.candidates.length > 0;
+}
 
 /** 召唤那两档各自的样子。**一张表，两处（档位按钮与二级面板）读同一份。** */
 const SUMMON_PANES = [
@@ -57,6 +69,9 @@ export function ComposerPlus(props: {
    * 往编辑器里插一段文本。两者在这一层长得像，语义完全不同。
    */
   summon?: SummonPort | undefined;
+  extensions?: readonly MentionSection[] | undefined;
+  onOpenSources?: (() => void) | undefined;
+  onPickExtension?: ((mention: Mention) => void) | undefined;
 }) {
   const [pane, setPane] = useState<PlusPane | null>(null);
   const [query, setQuery] = useState('');
@@ -69,13 +84,29 @@ export function ComposerPlus(props: {
   });
   const cardsOf = (which: PlusPane): readonly SummonCard[] =>
     which === 'summon-group' ? (props.summon?.groups ?? []) : (props.summon?.experts ?? []);
+  const extensions = (props.extensions ?? []).filter(selectableSection);
+  const activeExtension =
+    props.onPickExtension === undefined
+      ? undefined
+      : extensions.find((section) => extensionKey(section) === pane);
   const takeSummon = (ref: SummonRef): void => {
     props.summon?.onSummon?.(ref);
     setOpen(null);
     setQuery('');
   };
   return (
-    <div className={styles.wrap} ref={root}>
+    <div
+      className={styles.wrap}
+      ref={root}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && pane !== null) {
+          event.preventDefault();
+          event.stopPropagation();
+          setOpen(null);
+          setQuery('');
+        }
+      }}
+    >
       <Button
         type="text"
         htmlType="button"
@@ -87,6 +118,7 @@ export function ComposerPlus(props: {
           if (pane === null) {
             // 清单要露面之前先把召唤目录取回来——模型可能刚刚装上一个新的专家包。
             props.summon?.onOpen?.();
+            props.onOpenSources?.();
           }
           setOpen(pane === null ? 'root' : null);
           setQuery('');
@@ -114,6 +146,21 @@ export function ComposerPlus(props: {
                     }}
                   />
                 ))}
+                {props.onPickExtension === undefined
+                  ? null
+                  : extensions.map((section) => (
+                      <PlusEntry
+                        key={extensionKey(section)}
+                        pane={extensionKey(section)}
+                        label={section.title}
+                        icon={PuzzlePiece}
+                        active={pane === extensionKey(section)}
+                        onOpen={(next) => {
+                          setPane(next);
+                          props.onOpenChange?.(true);
+                        }}
+                      />
+                    ))}
               </>
             )}
           </div>
@@ -136,6 +183,39 @@ export function ComposerPlus(props: {
                   })}
             />
           ) : null}
+          {activeExtension === undefined ? null : (
+            <div
+              className={cx(menu.panel, styles.submenu)}
+              data-plus-extension={extensionKey(activeExtension)}
+            >
+              <div className={menu.list}>
+                {activeExtension.candidates.map((candidate) => (
+                  <Button
+                    key={candidate.id}
+                    type="text"
+                    block
+                    className={cx(menu.row)}
+                    data-plus-candidate={candidate.id}
+                    onClick={() => {
+                      props.onPickExtension?.({
+                        kind: activeExtension.mentionKind,
+                        id: candidate.id,
+                        label: candidate.label,
+                      });
+                      setOpen(null);
+                    }}
+                  >
+                    <span className={menu.copy}>
+                      <span className={menu.name}>{candidate.label}</span>
+                      {candidate.detail === undefined ? null : (
+                        <span className={menu.summary}>{candidate.detail}</span>
+                      )}
+                    </span>
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </DocumentOverlay>
     </div>
