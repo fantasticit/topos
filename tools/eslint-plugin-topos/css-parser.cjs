@@ -5,7 +5,7 @@
  *
  * ## 为什么需要它
  *
- * `rules/frontend-theming.md` 第 5 节那几条硬规则（颜色只能来自集中 token）
+ * `control/rules/frontend-theming.md` 第 5 节那几条硬规则（颜色只能来自集中 token）
  * **一条机检都没有**——那份文件第 6 节自陈落地方式是「改样式的 PR 必跑」的两条
  * grep，全靠人记得跑。而这一轮把 22 处写死的等宽字体栈收敛成一个 token 之后，
  * 防它长回来的东西同样是零：`tokens.css` 顶上那段「此前有 167 处写死的 font-size」

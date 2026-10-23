@@ -147,7 +147,7 @@ function blockedKindOf(activity: TeamMemberActivity): string | undefined {
  *
  * 那几句最终落在 `title` 属性上——**只吃字符串的口子**，画不出芯片。工作项的标题来自
  * 用户那句话，里面本来就可能挂着结构化引用，原样摆出去就是把内部记法
- * 抛给用户（`rules/user-facing-copy.md` 禁令一），而读屏软件会把那串花括号逐字念出来。
+ * 抛给用户（`control/rules/user-facing-copy.md` 禁令一），而读屏软件会把那串花括号逐字念出来。
  */
 function titleOf(task: { readonly title: string }): string {
   return mentionPlainText(task.title);
@@ -160,7 +160,7 @@ function titleOf(task: { readonly title: string }): string {
  * （依赖图区折叠着的那一刻），拆开写必然有一处只写了可见的那半句。
  *
  * **措辞在这里，档位在派生层**——用例断的是 `data-activity-kind`，一次正常的措辞
- * 改进不该把用例改红（`rules/user-facing-copy.md` 末节）。
+ * 改进不该把用例改红（`control/rules/user-facing-copy.md` 末节）。
  */
 function activityLinesOf(activity: TeamMemberActivity): { text: string; hint: string } {
   if (activity.kind === 'executing') {
@@ -184,7 +184,7 @@ function activityLinesOf(activity: TeamMemberActivity): { text: string; hint: st
     const owner = activity.blockerOwner === undefined ? '' : ` · ${activity.blockerOwner}`;
     const blocker = activity.blocker;
     /*
-     * **第三段指得到、点得着**（`rules/user-facing-copy.md`）：这一档屏幕上没有第二处
+     * **第三段指得到、点得着**（`control/rules/user-facing-copy.md`）：这一档屏幕上没有第二处
      * 说得出下一步，而下一步确实存在且唯一——对那条前置提交一次豁免，否则这一项永远
      * 不会开始。它进 `title` 而不是正文：正文那一行要在一屏名册里保持一行高。
      */

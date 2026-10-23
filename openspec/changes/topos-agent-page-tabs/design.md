@@ -12,7 +12,7 @@ UX 初稿：`assets/ux-01-agents-tab.png`、`ux-02-runtime-tab.png`
 ## D2 页签正文是一个单列栈，行距恒为 `--space-tab-body`
 
 与插件页、定时任务页同一个 token（`topos-agent-runtime` 之后立的那条规则，
-写在 `rules/ux-design-principles.md` 的「页签线到正文的那一笔」）。
+写在 `control/rules/ux-design-principles.md` 的「页签线到正文的那一笔」）。
 **判的是名字不是数字**：两处的值碰巧相等挡不住下一个人把其中一处改成 18px。
 
 **这一条改过一次，改的是层不是数。** 原来只写「页签线到正文那一笔走
@@ -48,7 +48,7 @@ UX 初稿：`assets/ux-01-agents-tab.png`、`ux-02-runtime-tab.png`
 
 Agent 那一档是「添加 Agent」，Agent 运行时那一档是「接入远程」，
 Agent 小队那一档是「组建 Agent 小队」。**不摆一颗在当前页签上没有意义的按钮**
-（`rules/ux-design-principles.md`：不摆点了没反应的东西）。
+（`control/rules/ux-design-principles.md`：不摆点了没反应的东西）。
 
 ## D6 那一层的守卫必须在真浏览器里量，不能只扫 CSS 文本
 

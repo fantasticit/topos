@@ -69,7 +69,7 @@ function itemFor(member: string, id = `w-${member}`): WorkItem {
  * 一条**卡在模型调用上**的传输层：请求到了先停住，直到调用方放行。
  *
  * 这是"成员还在飞"这个状态的唯一可靠制造方式——固定墙钟 sleep 在慢机器上是 flaky、
- * 在快机器上是白等（`rules/coding-standards.md` §1.7）。
+ * 在快机器上是白等（`control/rules/coding-standards.md` §1.7）。
  */
 interface Gated extends ModelTransport {
   readonly requests: readonly TransportRequest[];

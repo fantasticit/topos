@@ -237,7 +237,7 @@ function contentText(value: unknown): string {
  * **一次工具调用在折叠态那一行读起来是什么。**
  *
  * 给的是动作而不是工具名：`Bash` / `run_shell_command` 是命令行自己的内部标识，
- * 摆给用户当名词看不懂（`rules/user-facing-copy.md`）。原始工具名不丢，落在展开后的
+ * 摆给用户当名词看不懂（`control/rules/user-facing-copy.md`）。原始工具名不丢，落在展开后的
  * 次级字段里。
  */
 const TOOL_ACTIONS: readonly (readonly [readonly string[], string, readonly string[]])[] = [

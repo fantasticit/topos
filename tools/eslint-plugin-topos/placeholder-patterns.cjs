@@ -7,7 +7,7 @@
  *  - ESLint 规则 `topos/no-placeholder-domain`（扫字符串字面量 / 模板 / JSX 文本 / 注释）
  *  - 提交前 / CI 脚本 `tools/check-no-placeholder.mjs`（按行扫源文件文本）
  *
- * 规范见 rules/coding-standards.md §1.8。只拦「看起来像真实、其实是占位」的三类：
+ * 规范见 control/rules/coding-standards.md §1.8。只拦「看起来像真实、其实是占位」的三类：
  *  1. example.com / .org / .net 占位域名（含子域，如 wa.example.com）。
  *  2. `@<可解析域名>`（com/org/net 结尾）形态的占位邮箱。
  *  3. 非环回的具体 IPv4:端口（127.0.0.1 / localhost 是唯一豁免）。
@@ -29,7 +29,7 @@ const IP_PORT_RE = /(?<![\w.])(\d{1,3}(?:\.\d{1,3}){3}):\d+/g;
 const ALLOWED_IPS = new Set(['127.0.0.1']);
 
 const FIX_HINT =
-  '请改用占位形式：本机用 127.0.0.1 / localhost；非本机域名 / 端点用字面量 ip:port（可带协议 / 路径，如 http://ip:port/api）；邮箱用 ***@***。详见 rules/coding-standards.md §1.8。';
+  '请改用占位形式：本机用 127.0.0.1 / localhost；非本机域名 / 端点用字面量 ip:port（可带协议 / 路径，如 http://ip:port/api）；邮箱用 ***@***。详见 control/rules/coding-standards.md §1.8。';
 
 /**
  * 扫描一段文本（一行、一个字符串字面量或一段注释），返回所有命中。

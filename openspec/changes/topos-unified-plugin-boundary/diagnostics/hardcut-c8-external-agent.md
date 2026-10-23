@@ -328,7 +328,7 @@ executionPresentationRef}`）；External 贡献 `local-cli`；召唤绑定由 Te
   中 External 查表段与 C6 协调后删。
 - 「绑定会话整块替换输入框」（`ExternalComposer`）改为：通用输入框不变，composer-addon 声明
   `presentation.reusable=false` 并承载项目/收件人；**这是交互变化，UX 初稿必须画出绑定前/后两态与
-  owner 停用时的降级态**（`rules/ux-design-workflow.md`、`ux-design-principles.md`）。
+  owner 停用时的降级态**（`control/rules/ux-design-workflow.md`、`ux-design-principles.md`）。
 - 测试：app 44 个相关测试文件中，行为类迁 owner surface 测试（vitest + browser），composition 类改为
   「空 catalog 无外部入口」「动态 surface 出现/撤销」；acceptance
   `external-agent-app-package-ownership.test.ts` 升级为扫描 §2 全部符号。

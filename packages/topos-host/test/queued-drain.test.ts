@@ -47,7 +47,7 @@ import { describe, expect, it } from 'vitest';
 
 import { drainingDriver, openWorkspace, provisionModel, withHost } from './support.js';
 
-/** 等一个条件成立。**不许「睡 N 毫秒然后直接断言」**（`rules/coding-standards.md`）。 */
+/** 等一个条件成立。**不许「睡 N 毫秒然后直接断言」**（`control/rules/coding-standards.md`）。 */
 async function waitFor(label: string, ready: () => boolean): Promise<void> {
   const started = Date.now();
   while (!ready()) {

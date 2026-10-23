@@ -22,3 +22,5 @@
 # 这里要的只是"比对时当文本看"这一件事。
 *.ts diff
 *.tsx diff
+# sumi：husky hook 必须以 LF 检出
+.husky/** text=auto eol=lf

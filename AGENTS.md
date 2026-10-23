@@ -34,7 +34,7 @@
 测试 import 走 `@/` 别名，跨包读别人的目录常量本身违反包边界）。因此给一个包加内置
 资产时，「进现有用例」物理上做不到——**新立一份，词表从既有那几份逐条搬来**。
 
-**插件与平台的双向边界**（平台不含插件的 id / 显示名 / 领域词，插件不读平台内部、不自拼存储布局）另有按 manifest 枚举的一组门禁，住在 `@topos/plugin-acceptance`，细则见 `rules/plugin-boundary.md`。
+**插件与平台的双向边界**（平台不含插件的 id / 显示名 / 领域词，插件不读平台内部、不自拼存储布局）另有按 manifest 枚举的一组门禁，住在 `@topos/plugin-acceptance`，细则见 `control/rules/plugin-boundary.md`。
 
 **`@topos/experts` 也不在此列**——那个包是照抄进来的第三方资产（里面有大量演示文稿
 领域的正文），它是素材不是运行时，别拿它去证伪或证实上面这条。
@@ -85,16 +85,18 @@
 
 ## 顶层约定
 
+- 本仓已接入 `@fantasticit/sumi@0.9.0`。统一使用 `node ./control/bin/sumi.cjs`；开发前用 `context <路径...>` 查询约束，改动后用 `run check` 检查 Sumi 接线。`control/rules/development.md` 是项目原则的入口，规范正文由 `control/rules/` 纳管，架构裁决仍在相应 change。Sumi 的日常检查不启动全量测试；包级验证继续按 `control/rules/general-guidelines.md` 和现有推送门禁选择影响范围。
+
 - 所有回复使用简体中文，包括代码注释、commit message、PR 描述等文字内容（代码本身、变量名、函数名保持英文）。
-- 用户指令始终高于本文件与 `rules/` 下的所有规则。
-- 通用工作方法与效率准则见 `rules/general-guidelines.md`，本文件不再重复。
+- 用户指令始终高于本文件与 `control/rules/` 下的所有规则。
+- 通用工作方法与效率准则见 `control/rules/general-guidelines.md`，本文件不再重复。
 - `openspec/changes/topos-*` 是**设计决策的唯一载体**（`proposal.md` / `design.md` / `tasks.md` / `specs/*/spec.md`）。**不再走九阶段 OpenSpec 流程**，新工作直接写代码 + 测试；但若要留下提案、裁决或任务清单，必须写成该目录下一份 change。禁止 `docs/superpowers/` 或其它平行 spec/plan 树。改动碰到某条既有裁决时，去对应 change 里读它当初为什么那么定。
 - 修复 bug / 调查测试失败或非预期行为时，**优先使用 `systematic-debugging` 技能**（先定位根因再动手，未完成根因调查不得提出修复）。本仓库两次 flaky 都是靠它挖到根因的，而两次的第一个假设都被实验证伪了。
 - 声称"完成 / 已修复 / 通过"或提交、创建 PR 之前，**使用 `verification-before-completion` 技能**（先跑验证命令确认输出，再下结论）。
 - 打桌面端安装包（macOS dmg / Windows 安装版与免安装版）时，**使用 `desktop-packaging` 技能**。交叉编译最容易安静打出一个"装得上、起不来"的包——那里记着三样必须换成目标平台的料，以及每次都要做的 `file -b` 校验。
 - 项目级 skill 的唯一完整正文、名称与触发描述都在 `.agents/skills/`：Codex 与 Cursor 直接读取；Claude 通过 `tools/project-skills.mjs` 确定性生成的 `.claude/skills/<skill-name>/SKILL.md` 薄入口发现后读取同一正文。**禁止手改生成入口或在工具目录复制正文**。组织与维护说明见 `.agents/skills/BOOTSTRAP.md`；Codex 执行门禁见 `.codex/hooks.json`。
 
-## 关键约束（速览，权威细则见 `rules/`）
+## 关键约束（速览，权威细则见 `control/rules/`）
 
 - 文件命名 kebab-case（React 组件 PascalCase 例外）
 - 函数有圈复杂度、单函数行数上限，**单文件有效代码行数 ≤ 500（`max-lines` 强制）**
@@ -102,17 +104,17 @@
 - 测行为不测表现层：禁止断言文案 / CSS 颜色（`topos/no-presentation-assertion` 机检）
 - 测试 import 用 `@/` 别名，禁止相对路径
 - TDD：Red → Green → Refactor → **Wire**，**Wire 未完成不算完成**（真出现过：`orphanJobsOf` 有实现、有用例、有导出，全仓零调用者）
-- **涉及界面的修改必须先出 UX 初稿图片，写入对应 change 的 design/spec，再进入界面实现**；PR 内嵌关键图并链接 spec，存量补录不得冒充事前设计（细则见 `rules/ux-design-workflow.md`）。**初稿该画成什么样另有一份原则**（`rules/ux-design-principles.md`）：三档信息密度、不许用折叠解决「多」、缺省态不摆标记、状态判据只有一处且不只靠颜色、Motion 三帧与减少动态效果版、同一份内容同一时刻只出现一次、不许把内部标识吐给用户。界面任务从 `impeccable` 技能起步。
+- **涉及界面的修改必须先出 UX 初稿图片，写入对应 change 的 design/spec，再进入界面实现**；PR 内嵌关键图并链接 spec，存量补录不得冒充事前设计（细则见 `control/rules/ux-design-workflow.md`）。**初稿该画成什么样另有一份原则**（`control/rules/ux-design-principles.md`）：三档信息密度、不许用折叠解决「多」、缺省态不摆标记、状态判据只有一处且不只靠颜色、Motion 三帧与减少动态效果版、同一份内容同一时刻只出现一次、不许把内部标识吐给用户。界面任务从 `impeccable` 技能起步。
 - **变异检验是标准动作**：改坏一处实现 → 跑用例 → 记录红了几条 → 逐字节还原。杀不死要如实说，且正确反应是**把断言挪到有区分力的那一层**，不是放宽它
 - **固定墙钟 sleep 不算等待**：测试里 `setTimeout` 只许当轮询 tick 或刻意制造交错，不许「睡 N 毫秒然后直接断言」
 - 每项新增功能或 bug 修复必须新建独占 worktree；默认基于最新中心仓 `main`，明确依赖未合并分支时可基于该依赖分支；任务、worktree、分支、PR 一一对应，同一任务续作复用自己的 worktree
-- **派子代理做长任务（超过约 100 轮）时，诊断与实现分成两个代理**：第一个只定位根因、产出写进文件的诊断结论，第二个从零上下文读结论去实现（细则与实测数据见 `rules/llm-as-dev.md` §6）
+- **派子代理做长任务（超过约 100 轮）时，诊断与实现分成两个代理**：第一个只定位根因、产出写进文件的诊断结论，第二个从零上下文读结论去实现（细则与实测数据见 `control/rules/llm-as-dev.md` §6）
 - AI 严禁用 `--no-verify`（及 `-n`、`HUSKY=0`、`--no-hooks` 等）绕过 commit/push 钩子门禁
 - 业务代码（含注释/字符串）禁占位域名邮箱，改用 `127.0.0.1`/`localhost`、字面量 `ip:port`、`***@***`（`topos/no-placeholder-domain` + `check:no-placeholder` 双重落地）
 - 代码风格 11 条由 ESLint + Prettier 强制；提交前 husky/lint-staged 校验不通过不允许提交
-- 组件样式禁未经主题判断的颜色字面量（细则见 `rules/frontend-theming.md`）
-- **插件与平台双向不越界**（细则与门禁见 `rules/plugin-boundary.md`，门禁住在 `@topos/plugin-acceptance`）：平台包（含测试、注释、CSS、gallery、md）不得出现任何插件的 id、显示名、领域词或其同义改写，也不得按插件分支；插件不得读平台内部路径、依赖宿主包、深引用 `@topos/ui` 内部目录、自拼 `users/<uid>` 一类存储布局、直写别的插件的键空间，插件间调用必须声明依赖并走 `peers`。判别方法只问一句：**这个词 / 这段代码在没装该插件时还成立吗**。守卫拦下时不许改守卫去放行，豁免必须写理由且要求仍命中。
-- **面向用户的文字必须是企业级产品的措辞**（细则见 `rules/user-facing-copy.md`）：不许把内部标识（`team` / `work` / `subagent`）当名词抛给用户，不许用口语（"派活"、"干活"、"点一下就好了"），不许用调侃或卖萌。**判据是：一个第一次打开这个产品的企业用户，读完这句话知不知道下一步该做什么。**
+- 组件样式禁未经主题判断的颜色字面量（细则见 `control/rules/frontend-theming.md`）
+- **插件与平台双向不越界**（细则与门禁见 `control/rules/plugin-boundary.md`，门禁住在 `@topos/plugin-acceptance`）：平台包（含测试、注释、CSS、gallery、md）不得出现任何插件的 id、显示名、领域词或其同义改写，也不得按插件分支；插件不得读平台内部路径、依赖宿主包、深引用 `@topos/ui` 内部目录、自拼 `users/<uid>` 一类存储布局、直写别的插件的键空间，插件间调用必须声明依赖并走 `peers`。判别方法只问一句：**这个词 / 这段代码在没装该插件时还成立吗**。守卫拦下时不许改守卫去放行，豁免必须写理由且要求仍命中。
+- **面向用户的文字必须是企业级产品的措辞**（细则见 `control/rules/user-facing-copy.md`）：不许把内部标识（`team` / `work` / `subagent`）当名词抛给用户，不许用口语（"派活"、"干活"、"点一下就好了"），不许用调侃或卖萌。**判据是：一个第一次打开这个产品的企业用户，读完这句话知不知道下一步该做什么。**
 
 ## 已知欠账
 
@@ -130,18 +132,18 @@
 
 ## 规则（唯一真相来源）
 
-| 文件                            | 职责                                                         |
-| ------------------------------- | ------------------------------------------------------------ |
-| `rules/general-guidelines.md`   | 通用工作方法、效率                                           |
-| `rules/coding-standards.md`     | 文件命名、复杂度、测试规范、强制执行层                       |
-| `rules/tdd-workflow.md`         | TDD 完整工作流（Red → Green → Refactor → Wire）              |
-| `rules/git-workflow.md`         | Git worktree、分支与 commit 规范                             |
-| `rules/llm-as-dev.md`           | LLM 编码护栏（先想后写、简单优先、外科手术式、长任务拆代理） |
-| `rules/llm-as-judge.md`         | 方案 / 设计 / PR 评审方法论                                  |
-| `rules/frontend-theming.md`     | 前端主题适配（亮/暗）、颜色 token 集中                       |
-| `rules/ux-design-workflow.md`   | 界面实现前的 UX 初稿、spec 归档、PR 展示与对照验收           |
-| `rules/ux-design-principles.md` | 界面设计原则：信息层级、状态、运动、一致性、降级与文字       |
-| `rules/user-facing-copy.md`     | 面向用户的措辞：术语表、禁用词、错误消息三段式               |
-| `rules/plugin-boundary.md`      | 插件与平台双向不越界：禁令、判别方法、正确出口、豁免与门禁   |
+| 文件                                    | 职责                                                         |
+| --------------------------------------- | ------------------------------------------------------------ |
+| `control/rules/general-guidelines.md`   | 通用工作方法、效率                                           |
+| `control/rules/coding-standards.md`     | 文件命名、复杂度、测试规范、强制执行层                       |
+| `control/rules/tdd-workflow.md`         | TDD 完整工作流（Red → Green → Refactor → Wire）              |
+| `control/rules/git-workflow.md`         | Git worktree、分支与 commit 规范                             |
+| `control/rules/llm-as-dev.md`           | LLM 编码护栏（先想后写、简单优先、外科手术式、长任务拆代理） |
+| `control/rules/llm-as-judge.md`         | 方案 / 设计 / PR 评审方法论                                  |
+| `control/rules/frontend-theming.md`     | 前端主题适配（亮/暗）、颜色 token 集中                       |
+| `control/rules/ux-design-workflow.md`   | 界面实现前的 UX 初稿、spec 归档、PR 展示与对照验收           |
+| `control/rules/ux-design-principles.md` | 界面设计原则：信息层级、状态、运动、一致性、降级与文字       |
+| `control/rules/user-facing-copy.md`     | 面向用户的措辞：术语表、禁用词、错误消息三段式               |
+| `control/rules/plugin-boundary.md`      | 插件与平台双向不越界：禁令、判别方法、正确出口、豁免与门禁   |
 
-**`rules/` 是唯一真相来源，不要创建或依赖其他地方的副本。**
+**`control/rules/` 是规范的唯一真相来源，不要创建或依赖其他地方的副本。**

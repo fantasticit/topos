@@ -97,7 +97,7 @@ export function createHostActions(
  *
  * 这是用户按下去的一次动作，什么都不发生比报错更难查——而后台那句话正是他能据以
  * 行动的信息（目录被挪走了、所在磁盘没连上、这个平台没有可用的文件管理器）。
- * **原样摆出来，不在这里翻译**：那几句都是照 `rules/user-facing-copy.md` 的三段式
+ * **原样摆出来，不在这里翻译**：那几句都是照 `control/rules/user-facing-copy.md` 的三段式
  * 写好的，换成一句通用的失败提示等于把唯一有用的部分丢掉。
  */
 async function openWorkspaceFolder(
@@ -172,7 +172,7 @@ async function toggleCapability(
     const title = capabilities.find((row) => row.packageName === pluginId)?.title ?? '该插件';
     /*
      * 只有宿主的业务拒绝（带宿主错误码：钉死、被必备插件依赖、环境变量锁定）才原样说出宿主的理由；
-     * 连接断开等非宿主错误的文本是技术细节，不给用户，走通用句（rules/user-facing-copy.md）。
+     * 连接断开等非宿主错误的文本是技术细节，不给用户，走通用句（control/rules/user-facing-copy.md）。
      */
     const message = codeOf(error) === undefined ? '' : messageOf(error);
     dispatch({

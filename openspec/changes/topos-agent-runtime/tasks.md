@@ -16,7 +16,7 @@
 
 - [x] 「外部 Agent」→「Agent 运行时」（导航、标题头、说明）
 - [x] 删「本机发现」导航项（与第 3 步是同一刀）
-- [x] `rules/user-facing-copy.md` 术语表登记这一条
+- [x] `control/rules/user-facing-copy.md` 术语表登记这一条
 
 ## 第 3 步｜运行时候选改读那份配置
 

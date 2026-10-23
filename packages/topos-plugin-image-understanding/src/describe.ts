@@ -76,7 +76,7 @@ const SCHEMA: ToolInputSchema = {
  * 路径都是 401。
  *
  * **句子后半截是让模型转述给用户的，因此按面向用户的措辞写**
- * （`rules/user-facing-copy.md`），且**宿主无关**：这件工具命令行与桌面两端都装，
+ * （`control/rules/user-facing-copy.md`），且**宿主无关**：这件工具命令行与桌面两端都装，
  * 指到某一端的页面，另一端的用户就被指去了一个不存在的地方。
  */
 function endpointFailure(error: unknown): ToolResult {

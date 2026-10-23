@@ -113,5 +113,5 @@ SHALL NOT 改变主操作的视觉权重与对比度。
 ## 验收映射
 
 编号与判据见 `design.md` 第五节 A-1 … A-7。亮/暗、窄窗口与降级态按
-`rules/ux-design-workflow.md` 第 4 条单独取证，不并入行为单测；
+`control/rules/ux-design-workflow.md` 第 4 条单独取证，不并入行为单测；
 本次不新增文案、颜色或像素位置的单元测试断言。

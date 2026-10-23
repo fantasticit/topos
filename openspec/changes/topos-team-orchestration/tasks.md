@@ -70,9 +70,9 @@
       `GenericDock`，函数体一字未动）。
 - [x] 两条路共用 `data-dock-target` 与 `navigateToDockTarget` 三档降级。
 - [x] 抬头用通用词「团队活动」、团队展示名占第二行（D7 这一句改写过），**不抄 dsh 品牌名**。
-- [x] 主题：颜色一个字面量都不进组件（`rules/frontend-theming.md`），第 6 节那条
+- [x] 主题：颜色一个字面量都不进组件（`control/rules/frontend-theming.md`），第 6 节那条
       grep 跑过，0 行命中。
-- [x] 措辞过 `rules/user-facing-copy.md`：不许把 `team` / `work` / `subagent` 当名词
+- [x] 措辞过 `control/rules/user-facing-copy.md`：不许把 `team` / `work` / `subagent` 当名词
       抛给用户；短号当屏可解析（D8 第二条改写过：单独出现时必带 `title`，DAG 区是
       那张对应表）。
 
@@ -105,7 +105,7 @@
 
 - **右上角只有两枚都有真动作的按钮**（折叠全部分区 / 收起面板）。参考图那枚
   「面板 / 侧栏切换」在 topos 里没有对应物，摆一枚点了什么都不发生的按钮比少一枚更糟
-  （`rules/user-facing-copy.md`：不许指向一个不存在的动作）。成员卡上那枚三点图标同理。
+  （`control/rules/user-facing-copy.md`：不许指向一个不存在的动作）。成员卡上那枚三点图标同理。
 - **「队长」改称「主理人」**：本仓这个角色只有一个名字（`SummonDetail.tsx` 那枚徽章、
   `rosterOf`）。**成员状态四档而不是参考图的两档**：「已完成全部分派」与「一项都没分到」
   在参考图里都读作"不忙"，而用户要做的判断相反。

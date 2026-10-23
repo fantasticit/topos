@@ -449,7 +449,7 @@ describe('四态不退化成三态', () => {
 /**
  * **人读的那句话里不许有协议的键，界面位置也不许在 core 里写死。**
  *
- * 两条都是 `rules/user-facing-copy.md` 的直接推论，且都在这里真发生过：
+ * 两条都是 `control/rules/user-facing-copy.md` 的直接推论，且都在这里真发生过：
  *
  *  1. 放行那句写的是「（操作类别：path.outside）」——`BoundaryViolationKind` 是协议
  *     里的键，界面靠它渲染、宿主靠它选策略，而它不是产品词汇；

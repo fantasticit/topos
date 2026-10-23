@@ -342,7 +342,7 @@ function readGreeting(port: number): Promise<string | undefined> {
      * 而这条路走在启动的关键路径上——没有上限的话后台服务会挂在这里不动，
      * 现象是"启动之后什么都没发生"，比原来那个缺口还难查。
      *
-     * 它不是 `rules/coding-standards.md` 禁的那种"睡 N 毫秒然后直接断言"：
+     * 它不是 `control/rules/coding-standards.md` 禁的那种"睡 N 毫秒然后直接断言"：
      * 这里等的是对端说话，超时是**答不上来**这个结论本身。
      */
     const timer = setTimeout(() => {
@@ -398,7 +398,7 @@ function parseGreeting(line: string): LockHolder {
 /**
  * 抢不到锁时**给用户看的那一句**。
  *
- * 三段式（`rules/user-facing-copy.md`）：发生了什么 / 为什么 / 下一步。三档分开写，
+ * 三段式（`control/rules/user-facing-copy.md`）：发生了什么 / 为什么 / 下一步。三档分开写，
  * 因为它们的下一步各不相同——**合成一句"已有实例在运行"是把两件事说成一件**，
  * 而其中一件（端口被别的程序占着）里，用户去停 Topos 是白费力气。
  *

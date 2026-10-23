@@ -79,7 +79,7 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
   两份都带：`userText` 写成「<固定句>说明：<附言>」，`modelText` 在固定句后带「应答说明」。
   **`modelText` / `userText` 是 `ApprovalOutcome` 上新增的两个必填字段**：对仓外自己构造
   `ApprovalOutcome` 的生产方是破坏性的（类型检查不过）；仓内没有外部生产方——构造点全在
-  core 的 `security/`，插件只读。`userText` 按 `rules/user-facing-copy.md` 写：说清是谁
+  core 的 `security/`，插件只读。`userText` 按 `control/rules/user-facing-copy.md` 写：说清是谁
   （「您」/「当前客户端」，不写「应答方」「授权通道」），下一步只指向界面上真实存在的动作
   （在对话中再次提出该请求、重新打开应用、「设置 → 安全中心 → 审批规则」）；从前四处
   「设置 → 诊断检查本地存储」指向不存在的检查项，已删。用例按结构判据守：`userText` 不含
@@ -229,7 +229,7 @@ Refactor → Wire，改字类任务的 Red 是「装配矩阵用例」或「重�
 后续（本切片未做）：
 
 - [x] 插件配置界面缺 `allowFakeIp`、搜索端点覆盖、代理地址（`topos.web.proxy`）三项，目前只能改
-      `config.json` 的 `extensions["topos.web"]`；按 `rules/ux-design-workflow.md` 先出 UX 初稿再实现。
+      `config.json` 的 `extensions["topos.web"]`；按 `control/rules/ux-design-workflow.md` 先出 UX 初稿再实现。
       `web_search` 结果卡片同样未做
       → 已实现（初稿经用户确认，2026-10-16），见 `openspec/changes/topos-web-config-ui/`；同一 change 按裁决 Q2
       让网页搜索也经代理

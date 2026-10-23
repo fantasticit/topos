@@ -37,7 +37,7 @@ macOS 红绿灯让位**。
 - 智能体页的 `24px 34px 0` 改成 `var(--space-page-title-block) var(--space-page-inline) 0`；
   窄档那条 `padding-inline: 16px` 的容器查询覆盖一并收掉（`clamp()` 与 `tokens.css` 的
   760px 那一档已经治了同一件事，两处各判一次边界上必然分岔）。
-- 规则写进 `rules/ux-design-principles.md` §4.6。
+- 规则写进 `control/rules/ux-design-principles.md` §4.6。
 
 ## 不改什么
 

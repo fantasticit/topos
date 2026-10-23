@@ -33,7 +33,7 @@ it('桌面全屏走原生窗口，不调用网页全屏', async () => {
  * 「新增」那一侧由原生那边守：`shortcuts.rs` 的用例扫自己的源码取出全部标识，逐个要求
  * 这张表给出句子——加了常量不加映射，那条会红。
  *
- * 不断言具体措辞——那会把一次正常的文案打磨变成红灯（`rules/user-facing-copy.md`）。
+ * 不断言具体措辞——那会把一次正常的文案打磨变成红灯（`control/rules/user-facing-copy.md`）。
  */
 const CODES = [
   'window-shortcut/unparsable',

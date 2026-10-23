@@ -88,7 +88,7 @@ function useQueueEditCleanup(
 
 /**
  * 宿主拒绝时那一句。**三段齐**（发生了什么 / 为什么 / 下一步），
- * 见 `rules/user-facing-copy.md`。
+ * 见 `control/rules/user-facing-copy.md`。
  *
  * 少了它就是 `design.md` D7 要防的那个形态：用户点了「修改内容」、敲下回车，编辑框
  * 收起、文本一个字没变，而屏幕上没有任何一处说得出为什么。

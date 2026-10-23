@@ -5,7 +5,7 @@
 ## UX 初稿与 spec
 
 <!-- 涉及界面时必须填写；纯非界面改动写「不涉及界面」并说明依据。
-     规则唯一正文：rules/ux-design-workflow.md。已有 PR 更新时保留原方案与验证记录。 -->
+     规则唯一正文：control/rules/ux-design-workflow.md。已有 PR 更新时保留原方案与验证记录。 -->
 
 - 界面影响与设计版本：
 - spec / design 链接：

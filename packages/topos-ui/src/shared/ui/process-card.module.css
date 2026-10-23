@@ -217,7 +217,7 @@
  * 失败那一档换成玫瑰，与标题栏那枚「失败」同一档色（上面 `.state` 那条）。
  * **只对 `failed` 生效**：被中断不是一次失败，把它也染红等于把用户自己按下的停止
  * 报成故障——协议把 `interrupted` 与 `failed` 分成两态正是为了这件事。
- * 色值只出档位名，亮暗两套在 tokens.css 里（rules/frontend-theming.md）。
+ * 色值只出档位名，亮暗两套在 tokens.css 里（control/rules/frontend-theming.md）。
  */
 .card[data-status='failed'] .detailBody[data-process-detail='reason'] {
   border-left-color: hsl(var(--tone-rose) / 0.55);

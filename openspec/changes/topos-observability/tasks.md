@@ -137,7 +137,7 @@
       —— `stats.overview` 的 `timeZoneOffsetMinutes` **由浏览器给**（`-getTimezoneOffset()`），宿主不读本机时区。派生全在 `src/profile-stats.ts` 这一层纯函数里
 - [x] 9.2 Red（**D8**）：token 那一栏**带起算日**；一条 `run.settled` 都没有时那一栏**整个不显示**，而不是显示 0——0 是个断言，"没有数据"不是
       —— 判据是 `tokens.runs === 0` 而不是"四个数字都是零"：一次真实的运行完全可能四项全零（端点不回传用量）。记了账却没有 `since` 时那一栏**照常出现**、并明说起算日不明——把它与"一条都没有"混成一档会让一份真实用量凭空消失
-- [x] 9.3 Red：颜色走 token，不写字面量（`rules/frontend-theming.md`），亮/暗两套都验
+- [x] 9.3 Red：颜色走 token，不写字面量（`control/rules/frontend-theming.md`），亮/暗两套都验
       —— 热力图五档色阶 `--heat-0..4` 加进 `tokens.css`（集中定义），档位靠**同一色调叠不同透明度**做，色调本身已按亮/暗各调过一遍；只有"没有活动"那一档单独给了暗色一份（黑底上 7% 的黑等于没有）。**亮/暗是按 token 审的，不是拿眼睛看的**——见「已知口子」
 - [x] 9.4 Green（`ProfileCenter.tsx` + `profile-center.module.css` + `profile-stats.ts`）
 

@@ -43,7 +43,7 @@
 - 新增 `packages/topos-plugin-wiki`（第十二块能力块）。
 - `@topos/host` 的 `host-capabilities.ts`：`CAPABILITY_BLOCKS` 加一格，`requires` 为空。
 - `@topos/app` 的 `capability-commands.ts`：`LABELS` 加一格「知识库」——**不加则界面上
-  直接显示裸英文 `wiki`**（`LABELS[id] ?? id` 的兜底），违反 `rules/user-facing-copy.md`。
+  直接显示裸英文 `wiki`**（`LABELS[id] ?? id` 的兜底），违反 `control/rules/user-facing-copy.md`。
 - 两个组合根各装一次，含 `wikiPromptFlags` 的展开（漏了它那一节会因 `UNKNOWN_FLAG`
   打死整次装配，或无条件注入而关不掉）。
 - **前置**：`@topos/cli` 的 `commands/runtime.ts` 有效行数已约 493（硬顶 500，

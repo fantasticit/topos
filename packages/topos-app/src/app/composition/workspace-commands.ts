@@ -53,7 +53,7 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
     root,
   ) => {
     if (bridge === undefined) {
-      // 「工作区」是这件东西唯一的名字（`rules/user-facing-copy.md` 裁决二）。
+      // 「工作区」是这件东西唯一的名字（`control/rules/user-facing-copy.md` 裁决二）。
       const message = offlineMessageOf('无法新建工作区');
       dispatchLive({ type: 'error', message });
       throw new Error(message);

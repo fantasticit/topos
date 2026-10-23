@@ -190,7 +190,7 @@ describe('派子代理之前的那一次确认', () => {
    * **问得足够具体**：专家名与任务说明全文都要在那一句话里。
    *
    * 断言落在**递进去的那两个动态值**上，不落在措辞上——措辞是产品文案，
-   * 改一次措辞不该让这条用例变红（`rules/user-facing-copy.md` 的最后一节）。
+   * 改一次措辞不该让这条用例变红（`control/rules/user-facing-copy.md` 的最后一节）。
    */
   it('问的那一句里有专家名与任务说明全文，且给得出一个「同意」选项', async () => {
     const harness = await makeStart({ ask: AGREE });

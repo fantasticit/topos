@@ -5,7 +5,7 @@
  * `mechanism` / `supported` / `requiresLinger` 三格有值、有类型、有注释，
  * 而**全仓零读者**。其中 `requiresLinger` 还是三平台里唯一一句关于失效的警告
  * （没有 `loginctl enable-linger`，systemd user unit 在登出时就停）。
- * 它看上去接好了，实际上一个字都不会出现在用户面前——这正是 `rules/tdd-workflow.md`
+ * 它看上去接好了，实际上一个字都不会出现在用户面前——这正是 `control/rules/tdd-workflow.md`
  * 里"Wire 未完成不算完成"点名的那种失败形态，且它不报错、不变红、不留痕。
  *
  * 判据因此不是"字段值对不对"，而是**这个接缝往外交的每一格，都有人接**。

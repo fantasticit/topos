@@ -215,7 +215,7 @@ LibreOffice），名字不该把能力说窄；对照产品的降级工具也叫
 
 桌面预览侧：未安装时 `libreoffice-pdf@1` 根本不注册，界面沿用现有降级；现有那句
 「当前宿主未配置受限的 Office 预览转换器，请在系统应用中打开此文件。」是给开发者看的措辞，
-借这次改成面向用户的说法（指向安装 LibreOffice），过 `rules/user-facing-copy.md`。
+借这次改成面向用户的说法（指向安装 LibreOffice），过 `control/rules/user-facing-copy.md`。
 
 **不给模型写「没有 LibreOffice 时怎么办」的提示词。** 用户问「帮我看看这页」而工具不在时，模型会
 如实说看不到渲染图；让用户知道怎么补的是卡片，不是每轮都发的系统提示词。

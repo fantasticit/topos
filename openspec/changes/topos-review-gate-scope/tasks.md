@@ -8,10 +8,10 @@
 
 ## 规则
 
-- [x] `rules/llm-as-judge.md`：§4 新增「范围」与「对账」两个维度并排在正确性之前，各带实测教训
-- [x] `rules/git-workflow.md`：固化 reviewer 必查清单的顺序；两处门禁描述跟上新判据
-- [x] `rules/llm-as-dev.md`：新增 §3.5「改文件要么报错，要么自验」
-- [x] `rules/ux-design-workflow.md`：初稿与实现分属两个提交
+- [x] `control/rules/llm-as-judge.md`：§4 新增「范围」与「对账」两个维度并排在正确性之前，各带实测教训
+- [x] `control/rules/git-workflow.md`：固化 reviewer 必查清单的顺序；两处门禁描述跟上新判据
+- [x] `control/rules/llm-as-dev.md`：新增 §3.5「改文件要么报错，要么自验」
+- [x] `control/rules/ux-design-workflow.md`：初稿与实现分属两个提交
 - [x] `openspec/changes/topos-plugin-automation/handoff.md` 里那句过期的「它检查的是 HEAD 的 sha」已改正
 
 ## 第一轮独立 review 的处理
@@ -25,7 +25,7 @@
 
 ## 第二轮独立 review 的处理
 
-- [x] **Major**：`git diff --name-only` 默认开重命名检测，一次改名只打印目标路径——把一个 `.ts` 改名搬进 `rules/` 就只剩一行文档，门禁放行且源文件已被删掉推上远端（reviewer 实测复现）。`diffArgsFor` 加 `--no-renames`，纯函数与端到端各钉一条
+- [x] **Major**：`git diff --name-only` 默认开重命名检测，一次改名只打印目标路径——把一个 `.ts` 改名搬进 `control/rules/` 就只剩一行文档，门禁放行且源文件已被删掉推上远端（reviewer 实测复现）。`diffArgsFor` 加 `--no-renames`，纯函数与端到端各钉一条
 - [x] **Major**：「放行必须留声」这条不变量在自动化里零覆盖（删掉那行 stderr，25 条全绿）。补一组**在临时仓库里真跑脚本**的端到端用例（样板取自 `affected-tests.test.ts`），钉住退出码与那行话
 - [x] Minor：`notice` 的条件被简化也不红 —— 由新增的「标记正对着 HEAD：放行且不说话」一条杀掉
 - [x] Minor：规则里「判定不了」补上第二档（标记不是合法 40 位 SHA）

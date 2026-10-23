@@ -45,7 +45,7 @@ linear-gradient(145deg, hsl(258 44% 11%), hsl(var(--glass-canvas)) 58%, hsl(286 
 于是亮色模式的背景是「左上近黑深紫 → 中间浅带 → 右下深紫」的对角带（S-03 四周边缘可见；
 去掉面板遮挡的探针图更直接）。
 
-这正是 `rules/frontend-theming.md` 第 5 节第 1 条禁止的东西，出现在主题定义文件自己身上。
+这正是 `control/rules/frontend-theming.md` 第 5 节第 1 条禁止的东西，出现在主题定义文件自己身上。
 
 **方案**：渐变三站全部变量化，新增 `--glass-canvas-far` / `--glass-canvas-near`，亮暗各一套。
 
@@ -155,7 +155,7 @@ antd 的 `primaryColor` 是 `primaryTextOn(surface.brand)`（`antd-theme.ts:95`�
 | A-6  | 降低透明度偏好开启               | 面板转不透明、模糊关闭，文字对比度不低于常态                                        |
 | A-7  | 其它四个内置风格与用户自定义主题 | 一律不受影响（改动全部在 `[data-native-style='liquid-glass']` 作用域内）            |
 
-亮/暗、窄窗口、长文本与键盘焦点按 `rules/ux-design-workflow.md` 第 4 条单独取证，
+亮/暗、窄窗口、长文本与键盘焦点按 `control/rules/ux-design-workflow.md` 第 4 条单独取证，
 不并入行为单测。本次不新增文案、颜色或像素位置的单元测试断言。
 
 ## 六、确认结论

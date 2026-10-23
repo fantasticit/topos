@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { isGeneratedSkillEntry, isSkillAsset } from './lint-scope.mjs';
+import { isGeneratedSkillEntry, isSkillAsset, isSumiGeneratedAsset } from './lint-scope.mjs';
 
 describe('内置技能资产不进 lint', () => {
   test('技能目录下的脚本被排除——它是随正文发出去的资产，不是本仓源码', () => {
@@ -66,5 +66,15 @@ describe('生成的技能发现入口不交给格式化器改写', () => {
     expect(isGeneratedSkillEntry('.claude/skills/README.md')).toBe(false);
     expect(isGeneratedSkillEntry('.agents/skills/impeccable/SKILL.md')).toBe(false);
     expect(isGeneratedSkillEntry('.claude/settings.json')).toBe(false);
+  });
+});
+
+describe('Sumi 产物由 Sumi 校验', () => {
+  test('识别 launcher 与 vendor 清单，保留 Topos 自己维护的文件', () => {
+    for (const file of ['control/bin/sumi.cjs', 'control/vendor/sumi-runtime.json']) {
+      expect(isSumiGeneratedAsset(file)).toBe(true);
+    }
+    expect(isSumiGeneratedAsset('control/config.yaml')).toBe(false);
+    expect(isSumiGeneratedAsset('.agents/skills/desktop-packaging/SKILL.md')).toBe(false);
   });
 });

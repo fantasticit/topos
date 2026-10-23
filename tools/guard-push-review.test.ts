@@ -68,7 +68,7 @@ describe('推送前独立审查门禁', () => {
    *
    * 标记此前只比 HEAD 的 SHA，于是 reviewer 提一句「这段注释写反了」、作者改完再提交，
    * 就得从头再审一轮。实测一次改动里有三轮 review 是这样烧掉的：diff 全在
-   * `openspec/` 与 `rules/` 里，一行代码都没动。
+   * `openspec/` 与 `control/rules/` 里，一行代码都没动。
    *
    * 判据因此换成「**从已 review 的那次到现在，代码路径变了没有**」。豁免集必须窄：
    * `prompts/` 下的 `.md` 是**写给模型的**，改它等于改运行时行为，一个字都不能豁免。
@@ -76,7 +76,7 @@ describe('推送前独立审查门禁', () => {
   test('设计文档、规则与仓库根的说明文件不算代码', () => {
     expect(isNonCodePath('openspec/changes/topos-x/design.md')).toBe(true);
     expect(isNonCodePath('openspec/changes/topos-x/assets/ux-01.png')).toBe(true);
-    expect(isNonCodePath('rules/git-workflow.md')).toBe(true);
+    expect(isNonCodePath('control/rules/git-workflow.md')).toBe(true);
     expect(isNonCodePath('CLAUDE.md')).toBe(true);
     expect(isNonCodePath('README.md')).toBe(true);
   });
@@ -91,7 +91,7 @@ describe('推送前独立审查门禁', () => {
     expect(isNonCodePath('openspec/changes/topos-x/ui/serve.py')).toBe(false);
     expect(isNonCodePath('openspec/changes/topos-x/.openspec.yaml')).toBe(false);
     expect(isNonCodePath('openspec/changes/topos-x/baseline.json')).toBe(false);
-    expect(isNonCodePath('rules/anything.sh')).toBe(false);
+    expect(isNonCodePath('control/rules/anything.sh')).toBe(false);
   });
 
   test('源码、工具脚本与提示词一律算代码', () => {
@@ -147,8 +147,8 @@ describe('推送前独立审查门禁', () => {
    */
   test('放行说明区分「没有变化」与「只改了文档」', () => {
     expect(releaseNoticeOf('abc', [])).toContain('没有任何文件变化');
-    expect(releaseNoticeOf('abc', ['rules/a.md'])).toContain('只改了设计文档与规则');
-    expect(releaseNoticeOf('abc', ['rules/a.md'])).toContain('1 个文件');
+    expect(releaseNoticeOf('abc', ['control/rules/a.md'])).toContain('只改了设计文档与规则');
+    expect(releaseNoticeOf('abc', ['control/rules/a.md'])).toContain('1 个文件');
     // 说明里必须点出是哪一次审查放的行，否则事后查不出是谁。
     expect(releaseNoticeOf('abc', [])).toContain('abc');
   });
@@ -163,7 +163,7 @@ describe('推送前独立审查门禁', () => {
 
   /*
    * **`--no-renames` 不是可有可无的开关。** `git diff --name-only` 默认做重命名检测，
-   * 一次改名只打印目标路径：把一个 `.ts` 搬进 `rules/` 并改名成 `.md`，diff 里就只剩
+   * 一次改名只打印目标路径：把一个 `.ts` 搬进 `control/rules/` 并改名成 `.md`，diff 里就只剩
    * 一行文档——门禁放行，而那个源文件已经被删掉推上去了。实测复现过。
    */
   test('关掉重命名检测：改名要露出源路径', () => {
@@ -272,8 +272,8 @@ describe('推送门禁跑起来之后', () => {
   test('只改了文档：放行，并且**留下一行说明**', () => {
     const { root } = repositoryWithReview();
     // 同一份文档跨两个提交各改一次：树对比只会列它一次。
-    commitFile(root, 'rules/a.md', '改了规矩\n');
-    commitFile(root, 'rules/a.md', '又改了一版\n');
+    commitFile(root, 'control/rules/a.md', '改了规矩\n');
+    commitFile(root, 'control/rules/a.md', '又改了一版\n');
 
     const { status, stderr } = runGuard(root);
 
@@ -301,8 +301,8 @@ describe('推送门禁跑起来之后', () => {
    */
   test('把代码文件改名搬进文档目录：仍然阻断', () => {
     const { root } = repositoryWithReview();
-    mkdirSync(path.join(root, 'rules'), { recursive: true });
-    git(root, 'mv', 'seed.ts', path.join('rules', 'seed.md'));
+    mkdirSync(path.join(root, 'control', 'rules'), { recursive: true });
+    git(root, 'mv', 'seed.ts', path.join('control', 'rules', 'seed.md'));
     git(root, 'commit', '--quiet', '-m', '把代码搬进文档目录');
 
     expect(runGuard(root).status).toBe(2);
@@ -342,9 +342,9 @@ describe('推送门禁跑起来之后', () => {
   test('合并里夹带、下一个合并又删掉：放行（简化后的已知代价）', () => {
     const { root } = repositoryWithReview();
     git(root, 'checkout', '--quiet', '-b', 'side');
-    commitFile(root, 'rules/b1.md', '旁支一\n');
+    commitFile(root, 'control/rules/b1.md', '旁支一\n');
     git(root, 'checkout', '--quiet', '-');
-    commitFile(root, 'rules/m0.md', '主线一\n');
+    commitFile(root, 'control/rules/m0.md', '主线一\n');
 
     // 第一个合并：解冲突时顺手 `git add -A` 把一份代码带了进来。
     git(root, 'merge', '--quiet', '--no-commit', '--no-ff', 'side');
@@ -355,7 +355,7 @@ describe('推送门禁跑起来之后', () => {
 
     // 第二个合并：又把它删掉，于是最终树里干干净净。
     git(root, 'checkout', '--quiet', 'side');
-    commitFile(root, 'rules/b2.md', '旁支二\n');
+    commitFile(root, 'control/rules/b2.md', '旁支二\n');
     git(root, 'checkout', '--quiet', '-');
     git(root, 'merge', '--quiet', '--no-commit', '--no-ff', 'side');
     git(root, 'rm', '--quiet', path.join('packages', 'a', 'src', 'evil.ts'));
@@ -371,9 +371,9 @@ describe('推送门禁跑起来之后', () => {
   test('合并提交里夹带的代码留在树里：仍然阻断', () => {
     const { root } = repositoryWithReview();
     git(root, 'checkout', '--quiet', '-b', 'side');
-    commitFile(root, 'rules/side.md', '旁支的文档\n');
+    commitFile(root, 'control/rules/side.md', '旁支的文档\n');
     git(root, 'checkout', '--quiet', '-');
-    commitFile(root, 'rules/main.md', '主线的文档\n');
+    commitFile(root, 'control/rules/main.md', '主线的文档\n');
     git(root, 'merge', '--quiet', '--no-commit', '--no-ff', 'side');
     mkdirSync(path.join(root, 'packages', 'a', 'src'), { recursive: true });
     writeFileSync(path.join(root, 'packages', 'a', 'src', 'evil.ts'), 'export const x = 1;\n');
@@ -409,7 +409,7 @@ describe('推送门禁跑起来之后', () => {
     writeFileSync(marker, `${git(root, 'rev-parse', 'HEAD')}\n`);
     // 旁支只改了文档，然后用 -s ours 把主线的修复整个吞掉。
     git(root, 'checkout', '--quiet', 'side');
-    commitFile(root, 'rules/side.md', '旁支的文档\n');
+    commitFile(root, 'control/rules/side.md', '旁支的文档\n');
     git(root, 'merge', '--quiet', '-s', 'ours', '--no-verify', '-m', '吞掉主线', 'main');
     git(root, 'checkout', '--quiet', 'main');
     git(root, 'merge', '--quiet', '--ff-only', 'side');
@@ -420,7 +420,7 @@ describe('推送门禁跑起来之后', () => {
   test('标记里不是一个合法 SHA：当没审过', () => {
     const { root, marker } = repositoryWithReview();
     writeFileSync(marker, 'deadbeef\n');
-    commitFile(root, 'rules/a.md', '改了规矩\n');
+    commitFile(root, 'control/rules/a.md', '改了规矩\n');
 
     expect(runGuard(root).status).toBe(2);
   });

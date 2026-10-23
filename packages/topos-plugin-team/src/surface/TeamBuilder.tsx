@@ -77,7 +77,7 @@ export function TeamBuilder(props: {
   /**
    * 把一张头像交给宿主，回的是要写进这份配置的那条相对路径（`avatar.<ext>`）。
    *
-   * **可选，而且不给就不摆那两条链接**（`rules/ux-design-principles.md` §5.4）：
+   * **可选，而且不给就不摆那两条链接**（`control/rules/ux-design-principles.md` §5.4）：
    * 摆一个点了没反应的入口比不摆更糟。这是一次明确的降级，不是错误。
    */
   readonly avatarEnabled?: boolean | undefined;

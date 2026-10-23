@@ -28,7 +28,7 @@ import {
 } from '../member-runtimes.js';
 import { LOCAL_AGENT_LABELS } from './member-delegates.js';
 
-/** 拒绝那句话的三段（`rules/user-facing-copy.md`：发生了什么 / 为什么 / 下一步）。 */
+/** 拒绝那句话的三段（`control/rules/user-facing-copy.md`：发生了什么 / 为什么 / 下一步）。 */
 export interface SummonTakeoverCopy {
   readonly what: string;
   readonly why: string;

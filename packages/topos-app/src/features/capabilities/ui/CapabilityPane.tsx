@@ -49,7 +49,7 @@ export function CapabilityPane(props: {
     <section className={styles.group} data-capability-group="true" data-capability-scope="next-run">
       {/*
        * **组头**：这一组在屏幕上叫什么。多处失败提示会把用户往这里指，指路要指到
-       * 界面上真有的那个位置（`rules/user-facing-copy.md`）。
+       * 界面上真有的那个位置（`control/rules/user-facing-copy.md`）。
        */}
       <header className={styles.groupHead}>
         <span className={styles.groupTitle} data-capability-group-title="true">

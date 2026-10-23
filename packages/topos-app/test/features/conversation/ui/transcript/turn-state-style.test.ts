@@ -5,12 +5,12 @@
  *
  * 那枚胶囊此前只归另一位发言者 用，类名与属性都叫 `external`；`turnStateOf` 把主 Agent
  * 与另一位发言者 的状态合成一个闭集之后，**同一枚胶囊两边都在用**，而名字还说着 external
- * ——`rules/ux-design-principles.md` §4.2「同一类东西用同一套视觉语言」，语言统一了名字
+ * ——`control/rules/ux-design-principles.md` §4.2「同一类东西用同一套视觉语言」，语言统一了名字
  * 就得跟上。
  *
  * 更要命的是**色**：上一轮这份样式表在避让清单上，八档色只能由组件用
  * `style` 把 token 引用注进去。那是权宜之计——颜色属于样式表，token 引用也一样
- * （`rules/frontend-theming.md` 方式 B）。搬回来之后，"每一档都有色"这件事在 TypeScript
+ * （`control/rules/frontend-theming.md` 方式 B）。搬回来之后，"每一档都有色"这件事在 TypeScript
  * 那边就没人守了（那张 `Record<Exclude<TurnState, 'settled'>, string>` 的穷举保证随表一起
  * 消失），所以这里接上：**闭集的每一个键都要在样式表里找得到自己的那一条**。
  *
@@ -126,7 +126,7 @@ describe('胶囊的色', () => {
   });
 
   /**
-   * **穷举，不留暗档**（`rules/ux-design-principles.md` §2.1）。闭集的键从
+   * **穷举，不留暗档**（`control/rules/ux-design-principles.md` §2.1）。闭集的键从
    * {@link TURN_LABELS} 来——两张表分别维护正是这次要修的毛病本身。
    */
   it('闭集里每一档都在样式表里配了色', () => {
@@ -166,7 +166,7 @@ describe('外部执行段没有缩进规则（D10 / D14）', () => {
   });
 
   /**
-   * **身份不许变回色带。** 用户明确否过左侧色带；`rules/ux-design-principles.md` §2.3
+   * **身份不许变回色带。** 用户明确否过左侧色带；`control/rules/ux-design-principles.md` §2.3
    * 也写着语义色调只给图标、标记与细边，且颜色留给状态、不同时表达身份。
    * 这一条守的是"别在合并之后换个地方把它加回来"。
    */
@@ -181,7 +181,7 @@ describe('选择器不依赖第三方组件的内部结构', () => {
   /**
    * **本仓两处栽在「antd 把 children 包在一层 span 里」上**（实测 DOM 证伪，antd 直接
    * 渲染 children），那条 `.head > span` 于是命中每一个子元素，整行散架
-   * （`rules/ux-design-principles.md` §4.5）。
+   * （`control/rules/ux-design-principles.md` §4.5）。
    *
    * 守的是**那一类错误**：凡是碰到第三方类名（`:global(.ant-…)`）的选择器，每一段都必须
    * 是类名或属性——一旦出现元素名（`span` / `div` / `p`），那就是在赌别人的 DOM 长什么样。

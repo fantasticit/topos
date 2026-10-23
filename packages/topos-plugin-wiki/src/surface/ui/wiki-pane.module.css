@@ -308,7 +308,7 @@
  * 此前它是「工具行 + 画布 + 一整排页面按钮」竖着堆下去，那排按钮把内容顶出容器
  * 底边（页面一多就是一整屏按钮）。而那排按钮本来就是重复的——左栏的目录树列的是
  * 同一批页面，图上的节点自己就是可聚焦的按钮。删掉它，溢出也就不存在了
- * （`rules/ux-design-principles.md`：同一份内容同一时刻只出现一次）。
+ * （`control/rules/ux-design-principles.md`：同一份内容同一时刻只出现一次）。
  */
 .graph {
   display: flex;
@@ -352,7 +352,7 @@
  *
  * 强调色在这个产品里恒为黑/白（`tokens.css` 里 `--accent` 上那段注释），一处标蓝
  * 就等于在图上凭空造出一个「重要」的语义，而那不是节点想说的事。当前页面靠**更大
- * 更实**与外圈那道环说，不靠色相——`rules/ux-design-principles.md` 第 2 条。
+ * 更实**与外圈那道环说，不靠色相——`control/rules/ux-design-principles.md` 第 2 条。
  */
 .node {
   fill: hsl(var(--foreground) / 0.55);

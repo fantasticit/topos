@@ -54,7 +54,7 @@
 `agent`，历史会话重放会在逃生舱之外直接失配。**用户看到的一律是「Agent」，
 代码里仍然是 `expert`。**
 
-`rules/user-facing-copy.md` 的术语表同步登记这两行。
+`control/rules/user-facing-copy.md` 的术语表同步登记这两行。
 
 ## D2　改名靠机检守，不靠人眼
 
@@ -91,7 +91,7 @@
 | 随应用提供 | `SummonCard.source === 'package'`                         | 「随应用提供」 | ❌ 不摆「⋯」   |
 
 **判据只有一处**（`CollaborationTeam.removable`），并且**不只靠颜色**：一处是文字标记，
-一处是操作入口在不在场（`rules/ux-design-principles.md` §2）。
+一处是操作入口在不在场（`control/rules/ux-design-principles.md` §2）。
 
 为什么不给 `package` 那一支摆编辑：它的正文住在专家包里，**没有、也不该有一份
 `TEAM.md` 形态的原文**（`team-rpc.ts` 的 `readTeam` 注释记着这件事），而宿主的

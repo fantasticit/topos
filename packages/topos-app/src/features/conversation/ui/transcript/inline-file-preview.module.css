@@ -1,7 +1,7 @@
 /*
  * 对话流里的**内嵌文件卡**。
  *
- * 颜色一律走 `tokens.css` 的 token（`rules/frontend-theming.md`）；这里一个颜色字面量
+ * 颜色一律走 `tokens.css` 的 token（`control/rules/frontend-theming.md`）；这里一个颜色字面量
  * 都没有，亮暗两档由 token 自己切。
  */
 

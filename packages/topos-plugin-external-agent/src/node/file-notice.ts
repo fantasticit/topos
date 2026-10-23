@@ -4,7 +4,7 @@
  * 从前这里是 `文件预览未生成：${String(error)}`，屏幕上出现的是
  * 「文件预览未生成：Error: 外部执行引用的文件不在本次任务目录中。」——`Error:` 是
  * `String(error)` 的产物，「本次任务目录」是内部概念，用户手上没有这个词。按
- * `rules/user-facing-copy.md` 的判据：一个第一次打开这个产品的人读完，**不知道下一步
+ * `control/rules/user-facing-copy.md` 的判据：一个第一次打开这个产品的人读完，**不知道下一步
  * 该做什么**。
  *
  * 这里的每一句都按三段式写：发生了什么 / 为什么 / 接下来做什么。
@@ -149,7 +149,7 @@ function markOf(reason: SettledReason, provenance: ExternalFileProvenance): stri
  * 第一版写的是前者，**立论垮在「超过预览上限」上**：授权范围是用户那一侧的静态配置，
  * 而文件大小是**这位 Agent 自己正在改的东西**。turn 2 写到 20 MB 报一次、turn 4 裁到
  * 2 MB 正常发布、turn 6 又涨回 20 MB——按「原因不会变」压掉第三次，用户看到的是预览
- * 无声无息停止更新，而 `rules/ux-design-principles.md` 把这种降级判为不可接受。
+ * 无声无息停止更新，而 `control/rules/ux-design-principles.md` 把这种降级判为不可接受。
  *
  * 所以判据改成：**同一个文件后来成功发布过，就把它的账清掉**（`forgetFile`）。
  * 没成功过就是「没有任何证据表明情况变了」，再说一遍也确实只是噪音；成功过一次，

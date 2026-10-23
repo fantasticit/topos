@@ -185,7 +185,7 @@
    验证一律跑四条：`pnpm -r build` / `typecheck` / `lint` / `test`。
 
 5. **推送前有 `guard-push-review.mjs` 门禁**，要求独立 reviewer 审过并
-   `node tools/guard-push-review.mjs --record`。**它检查的是「从已 review 那次到现在有没有碰过代码」**（`openspec/` 与 `rules/` 下的文档、仓库根说明文件不算代码），所以碰了代码的每次
+   `node tools/guard-push-review.mjs --record`。**它检查的是「从已 review 那次到现在有没有碰过代码」**（`openspec/` 与 `control/rules/` 下的文档、仓库根说明文件不算代码），所以碰了代码的每次
    新提交都要重新 record。
 
 6. **写代码时别把控制字符写成字面量。** 本轮踩过一次：`store-user-id.test.ts` 里嵌了

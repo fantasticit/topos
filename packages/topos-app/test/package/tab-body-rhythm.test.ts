@@ -9,7 +9,7 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../sr
 /**
  * **页签线到正文那一笔，只许有一个名字。**
  *
- * 规则写在 `rules/ux-design-principles.md`。用户两次点名同一件事：页签那条下沿线
+ * 规则写在 `control/rules/ux-design-principles.md`。用户两次点名同一件事：页签那条下沿线
  * 与下面第一件东西之间的留白，各页各不相同；而正文里那个分组的组头，上下两侧
  * 也不等距——读起来像「组头贴着线、又浮在卡片上方」。
  *
@@ -77,7 +77,7 @@ describe('页签线到正文的那一笔', () => {
     expect(gaps.filter((gap) => gap.value !== TOKEN)).toEqual([]);
   });
   /*
-   * **只判前一件等于没判**（`rules/ux-design-principles.md` 五之二）。
+   * **只判前一件等于没判**（`control/rules/ux-design-principles.md` 五之二）。
    *
    * 上一版这份守卫只看 `.ant-tabs-nav` 那一条声明，于是「页签线到正文」对得上、
    * 而正文**内部**各段各写各的 margin，屏幕上每一跳都不一样高——机检全绿，用户

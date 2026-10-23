@@ -18,7 +18,7 @@
 - `tools/guard-push-review.mjs` 与它的用例：判据改造。
 - `tools/affected-test-targets.mjs`：把上面两个文件登记进精确测试范围（不登记的话，改推送门禁本身在 pre-push 时一条用例都不跑）。
 - `openspec/changes/topos-plugin-automation/handoff.md`：那一行复述旧判据的话由本次改动变成过期描述，同步改正。
-- `rules/llm-as-judge.md` / `rules/git-workflow.md` / `rules/llm-as-dev.md` / `rules/ux-design-workflow.md`：四条规则。
+- `control/rules/llm-as-judge.md` / `control/rules/git-workflow.md` / `control/rules/llm-as-dev.md` / `control/rules/ux-design-workflow.md`：四条规则。
 - 不动任何产品代码，不动 CI（本仓没有 CI），不改 `ALLOW_UNREVIEWED_PUSH` 逃生舱的语义。
 
 ## What Changes

@@ -78,7 +78,7 @@
       变异（拿掉那条分支）→ **红 1 条，形态正是死锁本身：30 秒超时**
 - [x] **S3（中）确认卡带上判断依据**：`resolveExpert` 的返回值不再丢弃，简介与执行权限带进
       正文（零额外 IO）。档位翻成那张唯一档位表上的词；`toolNames` **刻意不摆**（一串内部
-      标识抛给用户违反 `rules/user-facing-copy.md` 第一条，而它要回答的问题已由执行权限那
+      标识抛给用户违反 `control/rules/user-facing-copy.md` 第一条，而它要回答的问题已由执行权限那
       一格答完）。变异（整段不摆）→ **红 1 条**；（把 `mode` 原样抛出）→ **红 2 条**
 - [x] **S5（中低）判定顺序没被钉住**：顺序不动，补一条用例——`retry_of` 指着不存在的记录时
       一次都不打扰用户。变异（把提问提到重发判定之前）→ **红 1 条**
@@ -310,7 +310,7 @@
 - [x] **F5（低）第三道确认闸对齐了。** 选的是**顺手对齐**而不是「刻意不动」：
       `@topos/plugin-app-theme` 的 `consented` 从 `[换, 不换]` 改成 `[暂不更改, 更改]`
       ——顺序对齐另两道（拒绝落在 `choices[0]`，也就是桌面上"随手一个回车"的落点），
-      标签一并从口语抬到企业级（`rules/user-facing-copy.md` 第二条），
+      标签一并从口语抬到企业级（`control/rules/user-facing-copy.md` 第二条），
       与 `skill_install` 那次「装 / 不装」→「暂不安装 / 安装」是同一刀。
       **动词落在「更改」上**：`consented` 同时服务 `theme_apply` 与 `theme_typography`，
       写「切换」对后者不成立。`config.ts` 里那句「与 `SKILL_INSTALL_CHOICES` 同一条规矩」
@@ -398,7 +398,7 @@
   那几道闸的**选项标签**，题干一个字没碰（`git diff feat/subagent-dispatch-review...HEAD`
   对下面三个文件的题干都是空的）。记全，别让下一个人以为那几屏已经整屏过了一遍：
   - `packages/topos-plugin-skill/src/install-tool.ts`：第二人称写的是「只在**你**认得
-    这个来源……」（`rules/user-facing-copy.md` 裁决一：一律用「您」）；一句口语
+    这个来源……」（`control/rules/user-facing-copy.md` 裁决一：一律用「您」）；一句口语
     「装进来的指令它会**照着干**」（禁令二）；以及题干起手的
     「**`agent` 想**从 … 安装技能」——混进英文内部标识，与禁令一同类
   - `packages/topos-plugin-app-theme/src/tools.ts` 与 `typography.ts` 的两句题干

@@ -147,7 +147,7 @@
 
 结论：**不再需要「更多」这个浮层，但不改 `SidebarPluginNavigation` 的代码。**
 
-- 四项移出后，「更多」只剩「定时任务」「智能体」两项。按 `rules/ux-design-principles.md` §1.2，浮层/折叠
+- 四项移出后，「更多」只剩「定时任务」「智能体」两项。按 `control/rules/ux-design-principles.md` §1.2，浮层/折叠
   解决的是「多」，代价是把可见性拿走；两项日常页面藏在一次点击之后，没有任何收益。
 - 做法不是给平台加「少于 N 项就平铺」这类阈值（阈值是新的平台特判），而是走既有的唯一通道：
   `@topos/plugin-automation` 与 `@topos/plugin-team` 在各自清单为这两个 surface 声明
@@ -198,7 +198,7 @@
 
 设计源（可编辑）：`assets/plugin-config-subpage-v1.html`；确定性渲染：`assets/render-plugin-config-subpage.mjs`
 （`PLAYWRIGHT_MODULE=<playwright-core 目录> node render-plugin-config-subpage.mjs`）。
-使用现有主题 token 语义，不另建主题。文案按 `rules/user-facing-copy.md` 审过：不吐内部标识，不用口语。
+使用现有主题 token 语义，不另建主题。文案按 `control/rules/user-facing-copy.md` 审过：不吐内部标识，不用口语。
 下图为设计稿，**不是实现截图**。
 
 ### 2.1 插件列表页：卡片带「配置」

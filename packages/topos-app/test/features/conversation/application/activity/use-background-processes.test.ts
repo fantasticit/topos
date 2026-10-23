@@ -3,7 +3,7 @@
  * `src/features/conversation/application/activity/use-background-processes.ts` 的文件头）。
  *
  * **计时器是假的**：`setInterval` 在这里是**轮询节拍**，用 `advanceTimersByTime` 刻意
- * 制造交错，不是「睡 N 毫秒然后直接断言」（`rules/coding-standards.md` 那条）。
+ * 制造交错，不是「睡 N 毫秒然后直接断言」（`control/rules/coding-standards.md` 那条）。
  */
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

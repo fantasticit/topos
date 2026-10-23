@@ -21,7 +21,7 @@
  * 装配代码的复读。
  *
  * 点名的都是**标识**（工具名、那句状态由 `automationSchedulerStatusOf` 现算），
- * 不是文案——`rules/user-facing-copy.md` 末段禁止用断言文案来守措辞。
+ * 不是文案——`control/rules/user-facing-copy.md` 末段禁止用断言文案来守措辞。
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 

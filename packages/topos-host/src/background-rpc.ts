@@ -67,7 +67,7 @@ function rowsOf(host: ToposHost, sessionId: string): readonly BackgroundProcessR
 }
 
 /**
- * 停不掉的那一档。**消息按三段式写**（`rules/user-facing-copy.md`）：出了什么事、
+ * 停不掉的那一档。**消息按三段式写**（`control/rules/user-facing-copy.md`）：出了什么事、
  * 为什么、下一步做什么。第三段指的是界面上真实存在的那个动作——那一节自己会刷新，
  * 所以叫用户再看一眼那一节，而不是指向一个不存在的入口。
  *

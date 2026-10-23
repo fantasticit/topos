@@ -4,12 +4,12 @@
 
 那份 change 的 `design.md` 自己记着：真正买到收益的核心只有约 15 行（`isNonCodePath` + 一句 `git diff`），其余（`git log` 腿、`--cc`、并集、去重）**全是放宽本身开出来的口子的补丁**——而每一块补丁都是被独立 review 用实测反例逼出来的：
 
-| 补丁               | 它堵的洞                                    | 谁发现的 |
-| ------------------ | ------------------------------------------- | -------- |
-| `--no-renames`     | `git mv src/x.ts rules/x.md` 只打印目标路径 | 第 2 轮  |
-| `git log` 腿       | 「加了又删」在两棵树的差里等于没做          | 第 3 轮  |
-| `--cc`             | 合并提交自己那份改动 `git log` 默认不展开   | 第 4 轮  |
-| 并集（撤了又恢复） | `merge -s ours` 撤销已审修复时 log 看不见   | 第 6 轮  |
+| 补丁               | 它堵的洞                                            | 谁发现的 |
+| ------------------ | --------------------------------------------------- | -------- |
+| `--no-renames`     | `git mv src/x.ts control/rules/x.md` 只打印目标路径 | 第 2 轮  |
+| `git log` 腿       | 「加了又删」在两棵树的差里等于没做                  | 第 3 轮  |
+| `--cc`             | 合并提交自己那份改动 `git log` 默认不展开           | 第 4 轮  |
+| 并集（撤了又恢复） | `merge -s ours` 撤销已审修复时 log 看不见           | 第 6 轮  |
 
 **九轮审查，每一轮都找到一个真问题，其中四条是作者在修上一个问题时自己引入的。**
 
@@ -51,7 +51,7 @@ marker 必须是 HEAD 的祖先，且 git diff --no-renames marker..HEAD 全是�
 ## Scope
 
 - `tools/guard-push-review.mjs` 与它的用例。
-- `rules/git-workflow.md` 与 `topos-review-gate-scope/design.md` 里描述旧判据的段落。
+- `control/rules/git-workflow.md` 与 `topos-review-gate-scope/design.md` 里描述旧判据的段落。
 - 不动 `guard-git-branch.mjs`，不动产品代码，不改 `ALLOW_UNREVIEWED_PUSH`。
 
 ## Non-goals

@@ -51,7 +51,7 @@ export interface CollaborationTeam {
  * 那个「⋯」摆不摆，以及卡片网格那一档上那枚编辑摆不摆。
  *
  * 分成几处渲染、一处判定，是因为「不只靠颜色」这条要求的正是同一件事说两遍——
- * 一遍是文字，一遍是操作入口在不在场（`rules/ux-design-principles.md` §2）。
+ * 一遍是文字，一遍是操作入口在不在场（`control/rules/ux-design-principles.md` §2）。
  *
  * **入参放宽成结构类型**：宿主那张卡（`TeamCatalogEntry`）与这一屏自己的
  * `CollaborationTeam` 都只需摆得出那两栏，判定仍只有这一处。

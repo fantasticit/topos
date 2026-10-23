@@ -110,7 +110,7 @@ describe('打开宿主桥', () => {
   });
 
   /**
-   * **断的是结构，不是措辞**（`rules/user-facing-copy.md`）：这条 rejection 的 message
+   * **断的是结构，不是措辞**（`control/rules/user-facing-copy.md`）：这条 rejection 的 message
    * 会原样落到用户眼前，因此它必须非空、且不含任何内部标识。
    *
    * 这条用例的上一版断的是 `toThrow(/宿主通道/)`——把"宿主"这个代码里的词钉成了

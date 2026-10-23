@@ -12,7 +12,7 @@
 
 `packages/topos-app/src/features/external-agent/ui/WorkspaceMonitor.tsx:125` 将所有无结果情况统一为一个段落。用户选择“运行中”时，当前没有正在执行的任务是正常状态；“可在对话中选择 Agent 开始任务”不是恢复筛选结果的适当动作。
 
-规范：`rules/user-facing-copy.md` 可行动性判据，`rules/ux-design-principles.md` §2.4、§5.2。
+规范：`control/rules/user-facing-copy.md` 可行动性判据，`control/rules/ux-design-principles.md` §2.4、§5.2。
 
 改法：初始空态、筛选无结果、当前无运行分别表达。当前截图应类似“当前没有正在执行的任务”，提供实际可点的“查看全部状态”；不要为了填充空白增加插画或引导新建任务。
 
@@ -36,7 +36,7 @@
 
 `ExternalTaskDetails.tsx:169` 渲染 `ExternalContext`，后者 `111` 提供“暂停自动交接”；父组件 `215` 又渲染 `HandoffControl`，显示“暂停交接”。两者执行同一操作、名称不同、busy状态各自维护。
 
-规范：`rules/ux-design-principles.md` §4.1 同一份内容同一时刻只出现一次。
+规范：`control/rules/ux-design-principles.md` §4.1 同一份内容同一时刻只出现一次。
 
 改法：保留单一操作入口、统一标签与忙碌状态，并明确它只影响后续交接。
 
@@ -44,7 +44,7 @@
 
 `ExternalContext.tsx:93–100` 直接列消息ID；`172` 直接输出交接目标ID；`60`、`155` 显示“原生会话代际”“来源代际”，没有解释用途或定位动作。`WorkspaceMonitor.tsx:130` 的“实例”也未解释与对话、任务的关系。
 
-规范：§5.1、`rules/user-facing-copy.md` 的可理解性要求。
+规范：§5.1、`control/rules/user-facing-copy.md` 的可理解性要求。
 
 改法：目标显示真实名称，消息显示摘要/时间/发送者和定位入口；原始标识与代际留到明确的诊断证据。不能把代际简单改叫“会话次数”，因为压缩也可能推进代际，必须保持含义准确。
 

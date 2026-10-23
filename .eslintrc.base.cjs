@@ -3,7 +3,7 @@
  * 各包的 .eslintrc.cjs 通过 extends 引用本文件，只在本地补充
  * parser/env/插件等包级差异，禁止再各自复制规则。
  *
- * 规则依据：rules/coding-standards.md（命名、圈复杂度、单函数行数、代码风格）。
+ * 规则依据：control/rules/coding-standards.md（命名、圈复杂度、单函数行数、代码风格）。
  */
 const { styleRules, quoteRule, consoleOff } = require('./eslint.style-rules.cjs');
 const { TESTING_SURFACE_PATH } = require('./eslint.restricted-paths.cjs');

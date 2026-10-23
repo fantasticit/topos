@@ -2,7 +2,7 @@
  * **核心节的文风门禁**：口语词表 + 加粗密度上限。
  *
  * 提示词文风会被模型照搬到对用户的回复里——节里写「派活」「拍板」，模型对用户也这么说，
- * 而 `rules/user-facing-copy.md` 禁止的正是这些词。满篇加粗同理：它在节里是强调，到回复里
+ * 而 `control/rules/user-facing-copy.md` 禁止的正是这些词。满篇加粗同理：它在节里是强调，到回复里
  * 就是噪音。裁决见 `openspec/changes/topos-prompt-copy-discipline`。
  *
  * 词表与阈值的唯一事实源是 `tools/eslint-plugin-topos/prompt-copy-patterns.cjs`，宿主与验收包

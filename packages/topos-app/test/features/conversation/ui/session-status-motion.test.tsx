@@ -9,7 +9,7 @@
  * 个产品里说两句话**。而 `CircleNotch` 这个字形本身除了"转"以外不表达任何东西：
  * 静止时它只是一个缺了口的圆。
  *
- * ## 三条硬判据（`rules/ux-design-principles.md`）
+ * ## 三条硬判据（`control/rules/ux-design-principles.md`）
  *
  *  1. **动效只表达状态**：`running` 那一档转，`queued` / `needs-input` / `error`
  *     一档都不许转——终态与等待态一直动就成了装饰，而装饰会把"哪条真的在跑"淹掉。

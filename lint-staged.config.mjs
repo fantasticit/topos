@@ -1,6 +1,6 @@
 import { lstatSync } from 'node:fs';
 
-import { isGeneratedSkillEntry, isSkillAsset } from './tools/lint-scope.mjs';
+import { isGeneratedSkillEntry, isSkillAsset, isSumiGeneratedAsset } from './tools/lint-scope.mjs';
 
 /**
  * lint-staged 配置。
@@ -19,7 +19,9 @@ const dropSymlinks = (files) =>
   });
 
 const dropVendored = (files) =>
-  dropSymlinks(files).filter((f) => !f.includes('/node_modules/') && !isSkillAsset(f));
+  dropSymlinks(files).filter(
+    (f) => !f.includes('/node_modules/') && !isSkillAsset(f) && !isSumiGeneratedAsset(f),
+  );
 
 /**
  * 评测夹具里故意损坏的文件，prettier 解析不了；显式路径也不会走 .prettierignore。

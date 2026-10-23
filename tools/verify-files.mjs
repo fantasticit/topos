@@ -14,7 +14,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, extname } from 'node:path';
 
-import { isSkillAsset } from './lint-scope.mjs';
+import { isSkillAsset, isSumiGeneratedAsset } from './lint-scope.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -122,7 +122,9 @@ export function eslintCliFor(root, { exists = existsSync } = {}) {
 
 function verifyGroup({ root, files }) {
   const present = files.filter((f) => existsSync(resolve(root, f)));
-  const lintTargets = present.filter((f) => LINT_EXT.has(extname(f)) && !isSkillAsset(f));
+  const lintTargets = present.filter(
+    (f) => LINT_EXT.has(extname(f)) && !isSkillAsset(f) && !isSumiGeneratedAsset(f),
+  );
   const placeholderTargets = present.filter(isPlaceholderScope);
 
   let failed = 0;
@@ -170,7 +172,7 @@ function main() {
 
   if (failed !== 0) {
     process.stderr.write(
-      '\n✖ verify-files 未通过：请修复上述问题（规范见 rules/coding-standards.md）。\n',
+      '\n✖ verify-files 未通过：请修复上述问题（规范见 control/rules/coding-standards.md）。\n',
     );
   }
   return failed;

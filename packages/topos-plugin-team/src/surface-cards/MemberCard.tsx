@@ -71,7 +71,7 @@ function roleAsideOf(member: TeamMemberRow): string | undefined {
    *
    * 专家表认不出时 `expertIdentityOf` 原样返回标识——那条退路本身是对的（不吞掉、
    * 也不编一个名字）。但本机 CLI 那一档的标识长成 `local-claude-code` / `local-codex`，
-   * 它是**内部标识**，屏幕上一个都不该有（`rules/ux-design-principles.md` §5.1，
+   * 它是**内部标识**，屏幕上一个都不该有（`control/rules/ux-design-principles.md` §5.1，
    * 实测截图里两张卡各吐了一个）。
    *
    * 少这一格什么都没丢：它要说的"用的是谁的本事"，此刻由脸上那枚品牌标志和右边
@@ -98,7 +98,7 @@ function failureReasonOf(member: TeamMemberRow): string | undefined {
  * **产品名与成员名撞车时只写「本机」**：那一格答的是运行方式（本机命令行 / 远程服务 /
  * 内置），不是产品名——而成员名就叫 `Claude Code` 是实测里最常见的一种（用户按产品名
  * 给成员起名）。两格逐字相同时，第二遍不携带任何信息，只是把这一行挤窄
- * （`rules/ux-design-principles.md` §1.3）。脸上那枚品牌标志仍然说得出是哪一家。
+ * （`control/rules/ux-design-principles.md` §1.3）。脸上那枚品牌标志仍然说得出是哪一家。
  */
 export function runtimeLabelOf(member: TeamMemberRow): string {
   const execution = member.execution;
@@ -126,7 +126,7 @@ export function runtimeIconOf(member: TeamMemberRow) {
  * 领的是什么活，**一行**。
  *
  * 派活指令动辄几百字（实测那一段占满了整张卡），而它是**发给另一个进程的原始请求体**
- * ——按 `rules/ux-design-principles.md` §1.2 的例外条款属于证据层：默认不占篇幅、
+ * ——按 `control/rules/ux-design-principles.md` §1.2 的例外条款属于证据层：默认不占篇幅、
  * 点开才有。这里取它的第一段非空文字当标题，剩下的由展开区原样摆出来。
  */
 function headlineOf(assignment: string): string {
@@ -148,7 +148,7 @@ function headlineOf(assignment: string): string {
  *     状态与原因、不带结论，屏幕上于是同一段字出现两遍。
  *  2. **收场之后摆 `task`**——那时它是结论（本插件折叠时覆盖的），是这张卡的产出。
  *     收场那一档**不看导轨**：结论与导轨并排，一个答"它得出了什么"，一个答"它凭什么"。
- *  3. **跑着时导轨在场就不摆**——那句进度已经被导轨说过了（`rules/ux-design-principles.md`
+ *  3. **跑着时导轨在场就不摆**——那句进度已经被导轨说过了（`control/rules/ux-design-principles.md`
  *     §4.1）。导轨不在场（内置专家、还没有过程）时它是唯一那句，照摆。
  */
 function bodyOf(member: TeamMemberRow, trailRows: number): string | undefined {
@@ -210,7 +210,7 @@ function Assignment(props: { assignment: string; id: string }) {
         }}
       >
         {/*
-         * **整行内容包在自己的一层里**（`rules/ux-design-principles.md` §4.5）：
+         * **整行内容包在自己的一层里**（`control/rules/ux-design-principles.md` §4.5）：
          * 布局挂在这一层，不去写 `.taskLine > span` 那种赌 antd 内部结构的选择器
          * ——本仓两处栽在「antd 把 children 包在一层 span 里」上，实测 DOM 证伪。
          */}
@@ -250,7 +250,7 @@ function Assignment(props: { assignment: string; id: string }) {
  * 而这不是"多一个点击区域更方便"的锦上添花：转录里其余每一张可折叠的卡
  * （`ProcessShell.tsx` 的 `.head`）**都是整行 `role="button"`**，行尾同样摆一枚
  * 箭头。同一条转录里同一类东西两套交互，用户按先学会的那一套去点，什么都不会发生
- * （`rules/ux-design-principles.md` §4.2）。所以这里照 `ProcessShell` 抄：整行
+ * （`control/rules/ux-design-principles.md` §4.2）。所以这里照 `ProcessShell` 抄：整行
  * `role="button"` + `tabIndex` + `aria-expanded` + Enter / 空格。
  *
  * 箭头随之退成**纯图形**（`aria-hidden`）：它不再是自己一个控件，只是把开合状态画出来
@@ -312,7 +312,7 @@ function MemberHead(props: {
       </span>
       {/*
        * 状态：一枚带圆点的胶囊（圆点由样式表画）。形状、文字、色各说一遍——
-       * 色盲与暗色下立得住的是前两者（`rules/ux-design-principles.md` §2.2）。
+       * 色盲与暗色下立得住的是前两者（`control/rules/ux-design-principles.md` §2.2）。
        */}
       <span className={styles.topicTag} data-member-state-badge="">
         {processState(member.status)}

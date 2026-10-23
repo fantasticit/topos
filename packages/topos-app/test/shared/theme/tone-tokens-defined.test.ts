@@ -25,7 +25,7 @@
  * ## 判据落在"引用的都定义过"，不落在颜色值
  *
  * 断言色值是表现层（`topos/no-presentation-assertion` 也禁），而且色值本来就该随主题
- * 变。这里问的是**结构**：调色板是唯一的颜色入口（`rules/frontend-theming.md`），
+ * 变。这里问的是**结构**：调色板是唯一的颜色入口（`control/rules/frontend-theming.md`），
  * 引用一个它没有的名字就是错的，与那个名字该是什么颜色无关。
  */
 import { readFileSync, readdirSync } from 'node:fs';

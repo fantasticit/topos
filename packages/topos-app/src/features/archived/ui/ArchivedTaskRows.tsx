@@ -61,7 +61,7 @@ function ArchivedRow(props: {
   /*
    * **标题里的引用画成芯片，与转录、输入区同一枚**（`MentionText` → `MentionChip`）。
    * 直接摆 `shown.text` 的下场是用户在这一页读到 `@agent{agent-a|示例助手}`
-   * ——内部记法当名词抛给用户，`rules/user-facing-copy.md` 禁令一。
+   * ——内部记法当名词抛给用户，`control/rules/user-facing-copy.md` 禁令一。
    *
    * 这一行是单行截断的（`.name` 那三条 `overflow` / `text-overflow` / `white-space`），
    * 芯片挤不下时由 `.name [data-mention-kind]` 那一格限宽、名字自己省略；**任何一档的

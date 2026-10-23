@@ -96,7 +96,7 @@ describe('网页预览这一格', () => {
 
   /**
    * **超时才算没加载出来。** 跨源 `iframe` 的 `onerror` 多数情况不触发，本端只能靠等。
-   * 用假时钟推，不睡墙钟（`rules/coding-standards.md`：固定 sleep 不算等待）。
+   * 用假时钟推，不睡墙钟（`control/rules/coding-standards.md`：固定 sleep 不算等待）。
    */
   it('等过约定的时间还没加载出来就落到失败那一档', () => {
     vi.useFakeTimers();

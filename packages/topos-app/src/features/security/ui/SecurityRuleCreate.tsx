@@ -58,7 +58,7 @@ function modeLabel(mode: SandboxMode): string {
 
 /**
  * 保存前摆给用户看的那句话。**说的是"变更后会发生什么"，不是规则对象长什么样**
- * （`rules/user-facing-copy.md`：判据是读完知不知道接下来会发生什么）。
+ * （`control/rules/user-facing-copy.md`：判据是读完知不知道接下来会发生什么）。
  */
 function outcomeOf(effect: Effect, scope: Scope, mode: SandboxMode, tool: string): string {
   const where = scope === 'user' ? '所有工作区' : '当前工作区';

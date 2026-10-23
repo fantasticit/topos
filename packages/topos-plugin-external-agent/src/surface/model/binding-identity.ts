@@ -10,7 +10,7 @@ import type { ComposerRecipient } from '../composer/recipients.js';
  * 这条绑定跑在哪个运行时上，**说成用户在「Agent 运行时」里给它起的那个名字**。
  *
  * `ExternalBinding.agent` 是那份档案的标识（屏幕上就是 `codex`），
- * `rules/user-facing-copy.md` 明令禁止把它当名词抛给用户。因此这里只认档案表里那一行
+ * `control/rules/user-facing-copy.md` 明令禁止把它当名词抛给用户。因此这里只认档案表里那一行
  * 的名字；**表里没有就交 `undefined`，绝不退回标识**——退回去等于这条规矩在"档案表还
  * 没答回来"那一档上失效，而那恰恰是最常见的一帧。
  *

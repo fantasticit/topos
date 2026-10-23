@@ -317,7 +317,7 @@ describe('本进程还在飞的成员不碰', () => {
  * 这一节此前测的是相反的事：派发时把「用 `blackboard_read` 按 `topic=t1` 取结论」
  * 那句话接进 `detail`。那条路是错的，而且是**面向用户的错**——`detail` 会经
  * `member.started.task` 原样画到团队看板上（`TeamBoard.tsx` 的 `MarkdownBody`），
- * 于是工具名与 `topic=` 这类内部键直接上屏（`rules/user-facing-copy.md` 禁令一）。
+ * 于是工具名与 `topic=` 这类内部键直接上屏（`control/rules/user-facing-copy.md` 禁令一）。
  *
  * 那句话本身没有取消，只是换了通道：它现在由成员执行体在起跑时拼进模型请求
  * （`member.ts` 的 `dependencyBriefing` / `startTextOf`），**不进工作项**。
@@ -1033,7 +1033,7 @@ describe('新挂点：团长建完项，不必等谁收场就有人开工', () =
  *
  * ## 判据是结构，不是句子
  *
- * `rules/user-facing-copy.md` 结尾写得很清楚：要守的是**结构**。所以这里不钉措辞
+ * `control/rules/user-facing-copy.md` 结尾写得很清楚：要守的是**结构**。所以这里不钉措辞
  * （钉了的话每一次润色都是一次假红），只钉两件改一个字就塌的事：诊断信息真的带上了，
  * 以及**整句里没有一个内部标识**。
  */
@@ -1046,7 +1046,7 @@ describe('自动派发失败时对用户说的那句话', () => {
   });
 
   /**
-   * **内部标识一个都不许上屏**（`rules/user-facing-copy.md` 禁令一）。这几个词是本仓
+   * **内部标识一个都不许上屏**（`control/rules/user-facing-copy.md` 禁令一）。这几个词是本仓
    * 内部的键名与状态枚举，用户从来没在任何界面上见过它们。
    */
   it('没有把内部标识当名词抛给用户', () => {

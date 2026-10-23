@@ -9,7 +9,7 @@
  * 钉的是两条**有区分力**的规矩，不是某个字面量：
  *
  *  1. 拉丁取两个。取一个的话 `Alpha` 与 `Atlas` 在同一列里都是 `C`，那一格于是
- *     只剩底色在区分两位——`rules/ux-design-principles.md` §2.2 点名的形态。
+ *     只剩底色在区分两位——`control/rules/ux-design-principles.md` §2.2 点名的形态。
  *  2. 其余取一个。中文取两个在 24–28px 的槽里挤成一团。
  */
 import { describe, expect, it } from 'vitest';

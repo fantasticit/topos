@@ -3,7 +3,7 @@
  *
  * 亮暗两档**各出一张真图**：暗色由 `<html data-scheme="dark">` 得到，与产线同一个选择器
  * （`tokens.css` 的 `:root[data-scheme='dark']`）——在亮色页里画一块假的暗色区得到的不是
- * 真的暗色渲染（`rules/ux-design-principles.md` §6.2）。
+ * 真的暗色渲染（`control/rules/ux-design-principles.md` §6.2）。
  */
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';

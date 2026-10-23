@@ -171,7 +171,7 @@ export function conversationTaskHandlerOf(input: {
  * 工作空间）。各写一遍必然漂移，而漂移的现象只是"同一件事在两处有两种说法"，
  * 没有任何一处会报错。
  *
- * 三段齐（`rules/user-facing-copy.md`）：发生了什么（`consequence`）、为什么
+ * 三段齐（`control/rules/user-facing-copy.md`）：发生了什么（`consequence`）、为什么
  * （未连接）、下一步（看工作栏那个提示，它在界面上真的存在）。
  *
  * **第三段指的必须是工作栏此刻真会出现的那几个字。** 从前这里写「恢复为「已连接」

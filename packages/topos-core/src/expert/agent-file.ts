@@ -38,7 +38,7 @@
  * `ExpertConfig` 的 `avatar` / `displayDescription` 那七栏，回退链唯一定义在
  * `display.ts`。在这里再收一份就是第二个真相源，而两个真相源必然漂移。
  * 顺带：`color: purple` 是一个来自别家词汇表的裸颜色字面量，本仓的颜色只许来自
- * 集中 token（`rules/frontend-theming.md`），收下它等于给自己开一个例外。
+ * 集中 token（`control/rules/frontend-theming.md`），收下它等于给自己开一个例外。
  * **代价同样如实说**：作者写了 `emoji: 🎨`，界面上不会有那个图标，且没有一处报错。
  *
  * `tools` 只进入 `optionalTools`：包能表达依赖，但不能凭空注册工具，也不能绕过宿主的

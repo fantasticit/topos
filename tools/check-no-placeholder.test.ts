@@ -6,7 +6,7 @@
  * 大多不在名单上。它的失效形态**完全无声**：
  *
  *  - 那些包的 `.eslintrc.cjs` 确实开着 `topos/no-placeholder-domain`，看上去有人守；
- *  - 但 `rules/coding-standards.md` 说的是**双重落地**，脚本那一半的职责恰恰是
+ *  - 但 `control/rules/coding-standards.md` 说的是**双重落地**，脚本那一半的职责恰恰是
  *    捕获 `eslint-disable` 绕过的场景。名单漏了包，"双重"当场只剩一重，
  *    而漏的那天没有任何一处会红、也没有任何一处会说。
  *

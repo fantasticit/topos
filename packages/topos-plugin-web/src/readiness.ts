@@ -8,7 +8,7 @@
  * 装不装 `web_search` 无关。
  *
  * 搜索槽没绑档案时答就绪：卡片上那句「尚未指定『网页搜索』……」由平台按模型槽说，这里再说一遍
- * 就是同一件事出现两次（`rules/ux-design-principles.md`）。
+ * 就是同一件事出现两次（`control/rules/ux-design-principles.md`）。
  */
 import { readSystemConfig } from '@topos/core';
 import { ControlError } from '@topos/core/plugin-control';

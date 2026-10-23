@@ -6,7 +6,7 @@
     <title>活动摘要与卡片标记初稿 v2</title>
     <!--
       S-APP-07（U6 条目标记 mark）/ S-APP-08（U7 活动摘要 activity）· UX 初稿 v2 · 2026-10-08 · 状态：初稿（替代同日 v1：并入用户裁决与主会话 API 裁定）。
-      配色一律引真实的 tokens.css，零颜色字面量（rules/ux-design-principles.md §6.2）；图标为
+      配色一律引真实的 tokens.css，零颜色字面量（control/rules/ux-design-principles.md §6.2）；图标为
       @phosphor-icons/react regular 字重的原始路径（与 App 同一套图标库），以 <symbol> 内联。
       暗色档由 :root[data-scheme='dark'] 驱动：?scheme=dark 切换；?narrow=1 切到 390px 窄窗口版式。
       渲染脚本见同目录 render-activity-mark.mjs。全部内容均为示例数据。
@@ -1421,7 +1421,7 @@
             <h2>运动三帧与减少动态效果</h2>
           </div>
           <p class="screen-note">
-            现状活动行出现与离开都是即时切换（只有导航到卡片时的高亮有动画）。通用化后行的增减会更频繁——多个插件交替上报——因此补一套与 §23.7 相同参数的进出场。时长与缓动沿用 rules/ux-design-principles.md §3.1。
+            现状活动行出现与离开都是即时切换（只有导航到卡片时的高亮有动画）。通用化后行的增减会更频繁——多个插件交替上报——因此补一套与 §23.7 相同参数的进出场。时长与缓动沿用 control/rules/ux-design-principles.md §3.1。
           </p>
           <div class="frames">
             <div class="frame">

@@ -843,4 +843,4 @@ pnpm -F @topos/core lint        # ESLint，零警告
 pnpm -F @topos/core build       # tsc 产出 dist（ESM + d.ts）
 ```
 
-单文件有效代码 ≤ 500 行（协议各文件目标 ~120 行），测试先行（Red → Green → Refactor → Wire），注释与文档用简体中文——与仓库 `rules/` 一致。测试临时文件一律落在系统临时目录并在用后清理。
+单文件有效代码 ≤ 500 行（协议各文件目标 ~120 行），测试先行（Red → Green → Refactor → Wire），注释与文档用简体中文——与仓库 `control/rules/` 一致。测试临时文件一律落在系统临时目录并在用后清理。

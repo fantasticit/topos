@@ -3,7 +3,7 @@
  *
  * 来源：`<home>/desktop/themes`（宿主配置目录下、不分用户）。
  * 目标：`layout.user(uid).dataDir('themes')`。
- * 本模块是「旧布局迁移」模块：只被同包的迁移入口 `migrate.ts` 引用，规则见 `rules/plugin-boundary.md`。
+ * 本模块是「旧布局迁移」模块：只被同包的迁移入口 `migrate.ts` 引用，规则见 `control/rules/plugin-boundary.md`。
  *
  * 判据只有四条，用例逐条守着：
  * 1. **新的优先、绝不覆盖**：新落点里已有同名条目，旧的原样留在旧目录，不动一个字节；

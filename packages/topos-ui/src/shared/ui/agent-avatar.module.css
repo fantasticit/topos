@@ -4,7 +4,7 @@
  * 尺寸有两种来法，由组件的 `fill` 决定（那一格上写着完整理由）：不开时按 `size`
  * 写在行内（那是一个运行时数值，不是主题的事），开着时占满外面那个身份章。
  *
- * 一个颜色字面量都没有——底色走 tokens.css 的通道（`rules/frontend-theming.md`）。
+ * 一个颜色字面量都没有——底色走 tokens.css 的通道（`control/rules/frontend-theming.md`）。
  */
 
 .face {

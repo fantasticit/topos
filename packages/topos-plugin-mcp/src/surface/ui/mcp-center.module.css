@@ -6,7 +6,7 @@
 
 /*
  * **这一档的页签正文就是这一列**，行距取 `--space-tab-body`
- * （`rules/ux-design-principles.md` 五之二）：与页签线到正文那一笔同一个名字。
+ * （`control/rules/ux-design-principles.md` 五之二）：与页签线到正文那一笔同一个名字。
  * 此前是 14px，而页签线到正文是 16px——同一屏上两跳差着 2px，没有任何一处说得出为什么。
  */
 .center {

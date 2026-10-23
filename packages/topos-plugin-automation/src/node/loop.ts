@@ -423,7 +423,7 @@ function createInFlightBook(report: (error: unknown) => void): InFlightBook {
     /**
      * 循环着等而不是一次 `allSettled`：一条链落地的过程中可能又登记出新的
      * （失败时那条补记就挂在交付链上）。超时那条腿用的是一次真定时器——它等的是
-     * "**对面还没好**"这个结论本身，不是 `rules/coding-standards.md` 禁的那种
+     * "**对面还没好**"这个结论本身，不是 `control/rules/coding-standards.md` 禁的那种
      * "睡 N 毫秒然后直接断言"。
      */
     quiesce: async (timeoutMs: number = DEFAULT_QUIESCE_TIMEOUT_MS): Promise<void> => {

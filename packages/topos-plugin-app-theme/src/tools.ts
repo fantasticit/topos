@@ -79,7 +79,7 @@ export function stringField(input: unknown, name: string): string | undefined {
  * 一个宿主里养成的肌肉记忆到另一道闸上就是反的，而下一个照着"同一条规矩"改代码的
  * 人会先信注释、后发现两边不一样。
  *
- * 标签一并从「换 / 不换」抬到企业级措辞（`rules/user-facing-copy.md` 第二条禁口语），
+ * 标签一并从「换 / 不换」抬到企业级措辞（`control/rules/user-facing-copy.md` 第二条禁口语），
  * 与 `skill_install` 那次从「装 / 不装」抬上去是同一刀。**动词落在「更改」上**：
  * 这道闸同时服务换主题与改字体字号，写「切换」对后者不成立。
  */
@@ -182,7 +182,7 @@ function applyParts(id: string | undefined, scheme: string | undefined): string 
 /**
  * 换主题这一问。**问得足够具体**：一句「要换个主题吗」让用户没法判断该不该点头，
  * 而这一刻他看得见的还是旧主题——点头之后屏幕会整个变样。
- * 措辞按 `rules/user-facing-copy.md`：不自称 agent。
+ * 措辞按 `control/rules/user-facing-copy.md`：不自称 agent。
  */
 function applyPrompt(id: string | undefined, scheme: string | undefined): string {
   return `将更改外观：${applyParts(id, scheme)}。确认后界面立即变化。`;

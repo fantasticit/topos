@@ -3,7 +3,7 @@
  *
  * **长得要和 antd 的 `Input.TextArea` 一样**——它就摆在同一张表单里，旁边几格是真的
  * antd 输入框。一个颜色字面量都没有：底、边框、焦点环全走 tokens.css 的通道
- * （`rules/frontend-theming.md`），亮/暗两套因此自动成立。
+ * （`control/rules/frontend-theming.md`），亮/暗两套因此自动成立。
  */
 
 .host {

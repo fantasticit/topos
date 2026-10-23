@@ -188,7 +188,7 @@
   由 MCP 插件自己做（`topos-mcp-whitelist-in-plugin`）。
 - `describe` 不碰服务器，不进服务器级 `ask` 审批；`call` 与直接调用同一判定、同一个匹配器。
 - 界面：MCP 服务器卡片上多一格「工具加载：按需 / 全部」。**界面改动须先出 UX 初稿**
-  （`rules/ux-design-workflow.md`），本轮只做配置字段与运行时，界面另起。缺省已是按需，
+  （`control/rules/ux-design-workflow.md`），本轮只做配置字段与运行时，界面另起。缺省已是按需，
   界面缺席期间用户不需要动任何东西。
 
 ### 2.4 不做的

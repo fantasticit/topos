@@ -23,7 +23,7 @@ UX 初稿：`assets/ux-01-loss.png`（现状对照）、`assets/ux-02-proposal.p
 
 这三格由这位 Agent 的档案与它的运行时自己决定（`AgentProfile.model` / `.access` /
 `.workdir`），摆在这里点了不生效。**不摆点了没反应的东西**
-（`rules/ux-design-principles.md`）。
+（`control/rules/ux-design-principles.md`）。
 
 ## D4 技能退场，附件与 @ 引用留下
 

@@ -2015,7 +2015,7 @@ v1 七条未决问题的裁定：理由按显示名称展示、下一步只指�
 - **组头措辞**：目录组组头由「已安装插件 · 由插件目录提供，无需应用内注册」改为「可配置的插件 · 以下插件提供
   单独的设置页面；启用与停用请在下方「内置插件」一组中操作」——旧说明是实现视角，且两组都是已安装的插件，
   旧名称区分不了两组；新说明直接回答「在哪里停用」。能力块那一组以界面实际的「内置插件」为准，
-  `rules/user-facing-copy.md` 中「能力」一组的说法已同步改正。
+  `control/rules/user-facing-copy.md` 中「能力」一组的说法已同步改正。
 
 #### 验收映射
 
@@ -2255,7 +2255,7 @@ pnpm --filter @topos/app exec vitest run --config vitest.browser.config.ts test/
 **未做、需另立 UX 初稿（停在这里报告）**：G 文档 U6 的 `DisplayItem.mark` 与 U7 `ExtensionActivity`。二者都是
 现有卡片上**没有的可见态**——`mark` 要在通用条目行里画出 `TaskMark` 的五态（条目行与任务行版式不同，左侧色带、
 内边距都不一致）；`activity` 要让活动坞的身份色与状态徽章改由 owner 给的 tone 决定，并新增逐项进度。没有生产者、
-也没有可对照的现状，按 `rules/ux-design-workflow.md` 须先出初稿，故本片协议里不开放这两格（封存校验拒收）。
+也没有可对照的现状，按 `control/rules/ux-design-workflow.md` 须先出初稿，故本片协议里不开放这两格（封存校验拒收）。
 
 **U5 回放条目 `presented`（K3）**。`ReplayEntry` 新增 `{kind:'presented', eventType, extType?, owner, display}`，`display`
 与转录同一闭集（core `extensionDisplayOf`，即封存描述符的同一份严格判据）。校验上限：标签 ≤16、摘要 ≤96、标题 ≤120 字；
@@ -2482,7 +2482,7 @@ interface ExtensionActivity {
   是「按入参 `id` 回查转录里那一项的标题」+「把入参 `status` 翻成中文状态词」拼成 `标题 → 已完成`，`work_waive` 是按 `id`
   回查标题，`work_query` 是把 `status` 翻成中文（缺席才退回 `id`）。U4 的声明式规格只能逐字取入参顶层字符串字段
   （`toolSubjectOf`），于是对合法入参 `{id: 'w-3', status: 'in_progress'}`，任何规格算出的都是 `w-3` 或 `in_progress`——
-  前者是给模型看的内部标识、后者是英文枚举，都违反 `rules/user-facing-copy.md`，且与现状逐字不一致。三件工具的入参 schema
+  前者是给模型看的内部标识、后者是英文枚举，都违反 `control/rules/user-facing-copy.md`，且与现状逐字不一致。三件工具的入参 schema
   确有 `id` / `status`（`test/display/tool-summary-manifest.test.ts` 钉着），问题不在字段缺席而在**现状摘要需要查表与翻译**，
   超出 U4（G 文档 K2 与 U4「需要查表的摘要超出声明式能力」已预见）。因此这三件不声明规格、不出摘要；`work_create` 的
   「标题」是入参原文，已由 manifest 声明 `summary: {from: 'input', fields: ['title']}` 逐字恢复。若要恢复另外三条，需要给 U4
@@ -2790,7 +2790,7 @@ C2-7 把 App 的 `features/memory`（记忆设置页）迁入 `@topos/plugin-mem
   920px 弹窗；设置弹窗左栏不再有「记忆」，「模型与记忆」组改名「模型」。代价：最常用的设置之一离开一级导航，
   从设置弹窗进来的用户在原位置找不到它，要先知道它是「插件」。
 
-**推荐 A**，按 `rules/ux-design-principles.md` 的判据：
+**推荐 A**，按 `control/rules/ux-design-principles.md` 的判据：
 
 1. 入口位置不变（§4.2 同一类东西用同一套视觉语言：记忆与「模型」同为「助理凭什么工作」的配置，B 把同组两格拆到
    两个页面）；B 让一个用户每周都会去的入口多走一跳且换了心智模型（「设置」→「插件」）。
@@ -3033,7 +3033,7 @@ C8-6（`tasks.md` §10.13.3，诊断 `diagnostics/hardcut-c8-external-agent.md` 
 **裁决记录**：
 
 - **用户裁决（2026-10-08）**：② 运行记录并入「任务监控」页签作为一个分区，不保留独立「Agent 活动」页签（→ S-APP-11b）；⑤ 插件
-  停用后在 `@` 候选列表底部加一行提示，含插件显示名，说明 `@` 将作为普通文字发送（→ S-APP-17，文案按 `rules/user-facing-copy.md`
+  停用后在 `@` 候选列表底部加一行提示，含插件显示名，说明 `@` 将作为普通文字发送（→ S-APP-17，文案按 `control/rules/user-facing-copy.md`
   定稿如上）。
 - **主会话裁定（2026-10-08）**：① 宿主只返回错误码 + 归属插件标识，提示文字由 App / CLI 按 catalog 解析显示名拼出，解析不到用
   通用降级文字、不回落包级标识；三段式第三段按 v1 的修正；插件目录标题统一为「Agent 运行时」（→ S-APP-13a/b、实现项 1–2）；
@@ -3237,7 +3237,7 @@ C3c 换成通用文件来源）。转录不认识记录从哪来；补行与实�
   已中断 = 半透明前景）；切片后历史卡刻意不带活动摘要（否则会进活动面板、把总进度凭空抬高），而平台状态字色调只随
   `activity.status` 走，于是历史卡的状态字落到缺省色——已完成那一档差 40–47 级灰度，失败那一档会丢掉失败色。
   修法需要裁决（二选一）：①给 `ExtensionDisplay` 增卡级 `status`（同一个六值闭集，只管卡头状态字色调，不进活动面板）；
-  ②历史卡带活动摘要，同时让活动面板与总进度只数实时帧（回放行不计）。两者都是平台规则变化，按 `rules/ux-design-workflow.md`
+  ②历史卡带活动摘要，同时让活动面板与总进度只数实时帧（回放行不计）。两者都是平台规则变化，按 `control/rules/ux-design-workflow.md`
   先出 UX 初稿再实现。
 
 **未关闭**（台账 Subagent 行仍为「待迁出」）：
@@ -3342,7 +3342,7 @@ stopped`），封存校验与活动摘要同严；平台按它给卡头状态字
 
 硬切 C6 第一阶段（§23.20）已把 Team 的事件、召唤、装配从 core / Host / CLI 迁回 owner；**App 侧仍有 160 个
 文件带团队字节**（验收门禁 `team-platform-domain-bytes` 的待迁出名单），集中在三块。其中两块的目标外观
-不能由 `rules/` 判定，需要用户裁决后再出初稿图、再实现；本节只列选项与推荐，**不含初稿图**（画哪一种
+不能由 `control/rules/` 判定，需要用户裁决后再出初稿图、再实现；本节只列选项与推荐，**不含初稿图**（画哪一种
 取决于裁决），故状态为「待裁决」，不是初稿。
 
 **S-APP-19 成员转录卡（C6-6）**。现状：团长转录里连续的成员行被收成一块 `TeamBoard`，每位成员一张
@@ -3382,7 +3382,7 @@ stopped`），封存校验与活动摘要同严；平台按它给卡头状态字
 
 C3c 把「我的文件」页（`features/library/**`）迁进 Artifact 的 route surface（iframe），并让命令面板、`@` 候选、
 会话检视「产出」分区、转录回放补行改读通用**文件来源**（U15，见下）。**目标是与现状视觉等价**；本稿只画会变的
-部分，并列出不能由 `rules/` 判定、须用户裁决的三项。设计源 `assets/library-surface-v1.html`（`<link>` 引真实
+部分，并列出不能由 `control/rules/` 判定、须用户裁决的三项。设计源 `assets/library-surface-v1.html`（`<link>` 引真实
 `packages/topos-app/src/shared/theme/tokens.css`，零颜色字面量），PNG 由 `assets/render-library-surface.mjs`
 经 Playwright 无头 Chromium 真渲染；内容均为示例数据。
 
@@ -3417,7 +3417,7 @@ C3c 把「我的文件」页（`features/library/**`）迁进 Artifact 的 route
 屏幕编号：`S-APP-25` 页面主体与入口（a/b 两案）；`S-APP-26` iframe 三态（a 加载中、b 打开失败与断连、c 停用）；
 `S-APP-27` 页内浮层边界；`S-APP-28` 文件来源的三处消费（a 命令面板、b `@` 候选、c 会话检视「产出」与回放补行）。
 
-交互约定（能由 `rules/` 判定、照此实现）：
+交互约定（能由 `control/rules/` 判定、照此实现）：
 
 - **页面主体**：表格、筛选、搜索、分页、多选、分栏预览、列宽拖拽、亮暗主题逐字复用现组件，目标外观与现状基线逐像素
   一致；主题跟随走既有 `appearance.tokens`。通用文件预览（`features/file-preview`）随 surface bundle 携带，不另造
@@ -3432,7 +3432,7 @@ C3c 把「我的文件」页（`features/library/**`）迁进 Artifact 的 route
 - **S-APP-28 文件来源**：命令面板分组标题与筛选胶囊取来源 `title`（Artifact 声明「我的文件」，与现状逐字相同）；`@` 候选
   分组「本会话产物」与检视分区「产出」是平台对「本会话产出的文件」的通用称呼，文字不变；条目、图标、排序、上限与截断交代
   不变。**来源缺席**（插件停用或没有任何插件声明来源）：面板不出现该分组与胶囊、`@` 不出现该分组、检视不出现「产出」，
-  不留空洞、不显示「0」（`rules/ux-design-principles.md` 缺省态不摆标记）。多个来源时按插件 id、来源 id 字典序各成一组。
+  不留空洞、不显示「0」（`control/rules/ux-design-principles.md` 缺省态不摆标记）。多个来源时按插件 id、来源 id 字典序各成一组。
 
 **通用文件来源（U15，平台公共契约）**：
 
@@ -4058,7 +4058,7 @@ D1 横切收尾里与插件界面 / 插件调用面相关的四件，均为平�
 **界面部分：S-APP-29 内置插件卡名称下不再显示包级标识（UX 初稿 v1，2026-10-10，状态：初稿）**
 
 现状：「插件」页「内置插件」一组的每张卡在名称下用等宽小字再摆一行 npm 包名（`@topos/plugin-…`）。这违反
-`rules/user-facing-copy.md` 禁令一（不许把内部标识当名词抛给用户），也违反 `rules/ux-design-principles.md`「不许把内部
+`control/rules/user-facing-copy.md` 禁令一（不许把内部标识当名词抛给用户），也违反 `control/rules/ux-design-principles.md`「不许把内部
 标识吐给用户」。原用例的理由是「用户要拿这个词去搜、去写配置」：搜索在本页不存在，写配置的那一处（环境变量）在
 锁定说明里已经由卡片自己说出变量名，包名不是用户完成任何动作的必要信息。
 

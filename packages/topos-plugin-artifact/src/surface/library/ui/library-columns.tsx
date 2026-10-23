@@ -135,7 +135,7 @@ export function columnsWith(
  *
  * **按任务分组的那一层，名字是会话标题原样抄下来的**（`library-hierarchy.ts` 拿
  * `session.preview`），因此它可能带着 `@agent{claude|Claude Code}` 这种引用。直接摆
- * 原文的下场是用户在文件树上读到内部记法——`rules/user-facing-copy.md` 禁令一。
+ * 原文的下场是用户在文件树上读到内部记法——`control/rules/user-facing-copy.md` 禁令一。
  *
  * 画芯片走 `MentionText`，**与转录、输入区、归档列表、命令面板同一枚**；只吃字符串的
  * 两个口子（读屏名与悬浮提示）走 `mentionPlainText`。这两处此前把整段原文抄了两遍：

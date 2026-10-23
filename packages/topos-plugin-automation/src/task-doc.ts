@@ -533,7 +533,7 @@ export function taskIdOf(key: DocKey): string {
  *  - 控制字符（含换行、制表）——写得进文件名，却没有任何一处显示得出来；
  *  - 超过 {@link MAX_USER_ID_BYTES} 字节——见那个常量上写的为什么。
  *
- * **拒绝语里必须逐条说得出是哪一条**（`rules/user-facing-copy.md` 第三条禁令）。
+ * **拒绝语里必须逐条说得出是哪一条**（`control/rules/user-facing-copy.md` 第三条禁令）。
  * 它从前漏掉了 `.` 与 `..`：一个叫 `..` 的用户读完那句话，四条限制他一条都没违反，
  * 而系统仍然拒绝他——那种错误比不给理由更坏，因为它看起来给了理由。
  *

@@ -5,7 +5,7 @@
  * 靠的是左边那条竖轨与缩进，不是颜色——一屏几十条，每条一块彩色底会盖过内容本身
  * （`process-card.module.css` 与 `diagnostics-center.module.css` 开头那两段裁决）。
  *
- * 颜色一律走 token（`rules/frontend-theming.md`）：这里没有一个色值字面量，
+ * 颜色一律走 token（`control/rules/frontend-theming.md`）：这里没有一个色值字面量，
  * 亮 / 暗两套由 `tokens.css` 的 `:root` 与 `:root[data-scheme='dark']` 各给一份。
  * 状态**同时换图标形状**，色觉障碍的用户靠图形也读得出（与三项探测同一条）。
  */

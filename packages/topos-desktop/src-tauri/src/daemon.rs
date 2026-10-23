@@ -317,7 +317,7 @@ pub fn failure_from_reason(reason: &str) -> Option<Failure> {
 }
 
 /// 这一档的标识。**只进日志与派给界面的载荷，不进任何面向用户的句子**——
-/// `missing` / `consumed` 是代码里的键，把它抛给用户就违反了 `rules/user-facing-copy.md`。
+/// `missing` / `consumed` 是代码里的键，把它抛给用户就违反了 `control/rules/user-facing-copy.md`。
 pub fn reason_key(failure: Failure) -> &'static str {
   match failure {
     Failure::Missing => "missing",

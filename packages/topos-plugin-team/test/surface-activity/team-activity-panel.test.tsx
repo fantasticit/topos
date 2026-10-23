@@ -628,7 +628,7 @@ describe('短号当屏可解析（D8 第二条）', () => {
       expect(ref).not.toBeNull();
       /*
        * 断的是**这两样都在**（短号 + 那一项的完整标题），不是它们之间那点连接措辞
-       * ——一次正常的措辞调整不该把用例改红（`rules/user-facing-copy.md` 末节）。
+       * ——一次正常的措辞调整不该把用例改红（`control/rules/user-facing-copy.md` 末节）。
        * 区分力仍然满格：去掉 `title` 属性、或写成 `title={code}`，两条都当场红。
        */
       const hint = ref?.getAttribute('title') ?? '';

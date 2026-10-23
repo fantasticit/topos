@@ -2,7 +2,7 @@
  * 渲染能力的状态与它对用户说的那句话（design §六）。
  *
  * 这些句子出现在「插件」页卡片「已启用，但……」那一行（插件经就绪自报交给平台，平台并进
- * `needsConfig`）。按 `rules/user-facing-copy.md`：说清发生了什么、
+ * `needsConfig`）。按 `control/rules/user-facing-copy.md`：说清发生了什么、
  * 下一步做什么，并写明无需重启。**它们不进模型**：不可用时工具根本不装。
  */
 import type { LocateResult } from './locate.js';

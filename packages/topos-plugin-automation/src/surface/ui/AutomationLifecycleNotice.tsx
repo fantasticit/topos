@@ -29,7 +29,7 @@ import styles from './automation-editor.module.css';
  *
  * 第一段是与 `automation_create` 回执共用的那一句（后台服务未运行就不执行、错过不补跑、
  * 正在执行的那一次可能被中断）。第二段先补桌面端自己的事实（后台服务随应用启动、关窗
- * 不退出、退出即停），再给**下一步**——按 `rules/user-facing-copy.md`，一段说明若说不出
+ * 不退出、退出即停），再给**下一步**——按 `control/rules/user-facing-copy.md`，一段说明若说不出
  * 用户接下来该做什么，就只是一句免责声明。
  *
  * 「宽限窗」这三个字是这一屏下方那一格的原名，不是内部标识；写它是因为不写就会与
@@ -52,7 +52,7 @@ import styles from './automation-editor.module.css';
  *
  * ## 收起那一档为什么不是一个旋转的箭头
  *
- * `rules/ux-design-principles.md` §3.3：减少动态效果下开合仍要看得出来，因此这里
+ * `control/rules/ux-design-principles.md` §3.3：减少动态效果下开合仍要看得出来，因此这里
  * **换的是形态而不是角度**——收着时是一行带 `▸` 的按钮，展开时是一整块带叉的告警。
  * 两档各自是一个静态形状，`prefers-reduced-motion` 下一个字都不用改。
  */

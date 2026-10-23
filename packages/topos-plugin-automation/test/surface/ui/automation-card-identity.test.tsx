@@ -3,7 +3,7 @@
  * **定时任务卡片上不摆内部标识。**
  *
  * 用户截图里那张卡片上有两处：任务名下面印着 `task-20260824T00…`，而「工作区」那一格
- * 显示的是 `w`。两处都是**代码里的键**，而 `rules/user-facing-copy.md` 明令这类东西
+ * 显示的是 `w`。两处都是**代码里的键**，而 `control/rules/user-facing-copy.md` 明令这类东西
  * 不许当名词抛给用户。任务标识那一串更是自打嘴巴——`automation-commands.ts` 的
  * `newAutomationTaskId` 上逐字写着「它不是给用户读的名字」。
  *

@@ -163,7 +163,7 @@
 
 消失的东西：顶部「内核级插件」组头与 ShieldWarning 图标、批准/停用/删除三个按钮及确认、「需要重启」结果条、
 坏包卡。没有任何「待批准」状态可画——§23.2 之后只有 bundled 一个来源。初稿须给出：有被拒命令 / 无被拒命令
-两帧，亮暗各一，按 `rules/ux-design-workflow.md` 写入本 change 的 design 后再动 UI。
+两帧，亮暗各一，按 `control/rules/ux-design-workflow.md` 写入本 change 的 design 后再动 UI。
 
 ## 3. A3：Core 删除旧 parser/trust/loader/discovery/registrar
 

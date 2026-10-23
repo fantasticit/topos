@@ -23,7 +23,7 @@ node openspec/changes/topos-agent-ia/assets/src/build.mjs
 
 - [x] 三条扫描式守卫用例（各绑自己那个包的目录常量，见 design.md D2）。
 - [x] `@topos/app` / `@topos/ui` 的界面文案逐处改名（33 + 6 处）。
-- [x] `rules/user-facing-copy.md` 术语表补三行，并如实登记这一行有机检、其余没有。
+- [x] `control/rules/user-facing-copy.md` 术语表补三行，并如实登记这一行有机检、其余没有。
 
 ## 2. 技能进插件页
 

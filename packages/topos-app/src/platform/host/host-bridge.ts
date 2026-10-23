@@ -37,7 +37,7 @@ export type SocketCtor = new (url: string) => SocketLike;
  * 路都接错、或者干脆只接一条的实现照样能过。
  *
  * 码是给程序读的那一栏，文案是给人读的那一栏，两栏分开正是
- * `rules/user-facing-copy.md` 那条「断结构不断措辞」得以成立的前提。
+ * `control/rules/user-facing-copy.md` 那条「断结构不断措辞」得以成立的前提。
  */
 export const BRIDGE_OPEN_ERRORED = 'BRIDGE_OPEN_ERRORED';
 export const BRIDGE_OPEN_CLOSED = 'BRIDGE_OPEN_CLOSED';

@@ -21,7 +21,7 @@
 type PluginReadiness = { ready: true } | { ready: false; needsConfig: string };
 ```
 
-`needsConfig` 是「已启用，但……」的后半句，面向用户（`rules/user-facing-copy.md`：发生了什么 + 下一步），
+`needsConfig` 是「已启用，但……」的后半句，面向用户（`control/rules/user-facing-copy.md`：发生了什么 + 下一步），
 1–400 字。**长度上限的理由**：卡片上两三行放得下（含一条配置路径）；超长的答复更可能是把排障细节（错误堆栈、命令行输出）
 误当成了用户文案。超长、空串、形状不对一律按「认不出」处理，不截断——截断会把一句话切成半句。长度在去掉两端空白**之后**量。
 话里要带用户可变长的内容（例如配置的路径）时，由插件自己截短那一段、保证整句不超上限。

@@ -1,12 +1,12 @@
 /**
  * **机检：活动面板里不许出现口语。**
  *
- * `rules/user-facing-copy.md` 自陈「没有机检——这是措辞，规则引擎判不了」，并明令
+ * `control/rules/user-facing-copy.md` 自陈「没有机检——这是措辞，规则引擎判不了」，并明令
  * **不许用断言文案来守它**（那种用例会把一次正常的措辞改进变成一片红）。这份用例走的是
  * 另一条路，与 `active-dock-wording.test.ts` 同一种形态：**扫源码里有没有那张禁用词表上
  * 的词**，而不是断言某一句话写成什么样。改措辞不会让它红；把口语写回去才会。
  *
- * **它是一道棘轮，不是普适的措辞检查**——表上只收 `rules/user-facing-copy.md`
+ * **它是一道棘轮，不是普适的措辞检查**——表上只收 `control/rules/user-facing-copy.md`
  * 逐字点名的那些，以及本轮实测改掉的那几处。判不了「这句话说没说清下一步」，那一半仍然
  * 靠人读。
  *
@@ -24,7 +24,7 @@ import { describe, expect, it } from 'vitest';
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
 
 /**
- * 禁用词。前一组逐字来自 `rules/user-facing-copy.md` 的术语表与「三条禁令」，
+ * 禁用词。前一组逐字来自 `control/rules/user-facing-copy.md` 的术语表与「三条禁令」，
  * 后一组是本轮改掉的那几处的原样（防它们长回来）。
  */
 const FORBIDDEN = [

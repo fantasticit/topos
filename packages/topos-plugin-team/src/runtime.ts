@@ -259,7 +259,7 @@ export interface TeamHostConfig {
 export const TEAM_AUTO_DISPATCH_FAILED_CODE = 'topos.team.auto-dispatch-failed';
 
 /**
- * 自动派发没跑成时**对用户说的那句话**，按 `rules/user-facing-copy.md` 的三段式。
+ * 自动派发没跑成时**对用户说的那句话**，按 `control/rules/user-facing-copy.md` 的三段式。
  *
  * ## 上一版错在哪（三处，逐条对应）
  *
@@ -269,7 +269,7 @@ export const TEAM_AUTO_DISPATCH_FAILED_CODE = 'topos.team.auto-dispatch-failed';
  *     （`topos-app/src/process-names.ts` 的 `TASK_LIST_LABEL`，由 `TaskListCard.tsx` 用作卡头）。
  *     **顺带记一笔查出来的事**：会话回放那一侧把同一件东西叫「任务清单」
  *     （`session-replay-view.ts` 的 `REPLAY_ENTRY_LABELS`）——同一个东西两个名字，
- *     本身就违反 `rules/user-facing-copy.md` 的术语表。这一版索性不点名那张卡，
+ *     本身就违反 `control/rules/user-facing-copy.md` 的术语表。这一版索性不点名那张卡，
  *     绕开了它；但那处不一致还在，记在 `topos-team-activity/tasks.md` 的口子里。
  *  2. **更糟的是"设为进行中"这个动作根本不存在**：`TaskListCard.tsx` 上一个按钮、
  *     一个 `onClick` 都没有，那张卡是只读的。规则逐字点名了这一条——
@@ -586,7 +586,7 @@ function treeFingerprint(items: readonly WorkItem[]): string {
  * 抛出去只会让一条已经回来的结论卡在半路，或者把一整步打死——两者都比"这一轮没自动
  * 往下推"贵得多。而**去重是三期加的**：第二个挂点每一步都跑，一块读不动的盘会让同一
  * 句话在对话里刷屏，而第二遍之后用户读到的信息一个字都没增加
- * （`rules/user-facing-copy.md`：第三段要指得到、点得着，刷屏指不到任何新东西）。
+ * （`control/rules/user-facing-copy.md`：第三段要指得到、点得着，刷屏指不到任何新东西）。
  *
  * **去重按消息文本，不是按"报过没有"。** 后者写起来省一行，代价是第二种故障从此
  * 永远说不出口：专家名拼错报了一句（用户去改配置）→ 改好继续 → 稍后盘写不动，

@@ -160,7 +160,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 
 ## 4. App 通用界面容器
 
-- [x] 4.1 按 `rules/ux-design-workflow.md` 先制作插件列表、插件设置、工作台面板、路由页、失败态和权限态的 UX 初稿图片，并归档到本 change；`S-APP-01/02` 为 2026-09-30 UX 初稿 v1，待实现对照，未宣称用户确认。
+- [x] 4.1 按 `control/rules/ux-design-workflow.md` 先制作插件列表、插件设置、工作台面板、路由页、失败态和权限态的 UX 初稿图片，并归档到本 change；`S-APP-01/02` 为 2026-09-30 UX 初稿 v1，待实现对照，未宣称用户确认。
 - [x] 4.2 在 design/spec 中补齐三档信息密度、键盘路径、窄窗、亮暗主题、减少动态效果和断连降级的验收图与状态表；未决项为实现后 1440px/390px、亮/暗主题对照截图。
 - [x] 4.2a 新增通用 `conversation-overlay` 槽的事前裁决；复用 trajectory S13 v11/S17 v17，明确本轮不改变可见行为，只把工作栏入口、模态容器、会话句柄与控制面改为目录驱动和隔离 surface。
 - [x] 4.3 先写界面协议红测：新增夹具插件后无需修改 app 即可出现入口、设置与面板。
@@ -866,7 +866,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   - [x] 10.2.1 UX 初稿与 spec 已就绪（2026-10-07，**初稿 v2，未经用户确认**；v2 替代同日 v1）：design §23.6
         `S-PLUGIN-A2-01/02/02N/03/04/05`，图片 `assets/ux-plugin-page-a2-v2-*.png`，设计源
         `assets/plugin-page-after-kernel-removal-v2.html`；`specs/plugin-application-surface/spec.md` 已引用并加两条验收场景。
-  - [x] 10.2.2 v1 七条未决问题已由主会话裁定（design §23.6「已裁定」），`rules/user-facing-copy.md` 的组名说法已改正。
+  - [x] 10.2.2 v1 七条未决问题已由主会话裁定（design §23.6「已裁定」），`control/rules/user-facing-copy.md` 的组名说法已改正。
         仍未决（design §23.6「仍未决」）：①保留名的占用方名称来源；②声明类错误无修复动作；③冲突双方都不可停用；
         ④能力卡显示包级标识；⑤宿主与插件代码中五处「在「能力」一组中」文案需在实现时同步。
   - [x] 10.2.3 界面实现（Red→Green→Refactor→Wire），在 10.2.1 的提交之后。KernelPlugin* 一族、同 realm
@@ -1327,7 +1327,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   与 `<home>/desktop/themes` 不分用户，搬进 `users/<uid>/skills` 与 `users/<uid>/themes` 时由**第一个访问它的用户**拿走全部条目，
   别的用户不会再看到这些技能与主题。桌面端只有本机一个用户，缺省的单用户配置下就是那一个用户，因此接受；多用户宿主若要
   按人拆分，需要旧数据里有归属信息，现在没有。搬家规则（新的优先、失败不丢可重试、有标记不再碰）与迁移模块见各包的
-  `*-legacy-migration.ts`，入口是各包的 `migrate.ts`；门禁规则见 `rules/plugin-boundary.md`「旧布局迁移怎么申请」。
+  `*-legacy-migration.ts`，入口是各包的 `migrate.ts`；门禁规则见 `control/rules/plugin-boundary.md`「旧布局迁移怎么申请」。
 
 ### S-TEAM-01 智能体 owner surface 目录修复（2026-10-12）
 

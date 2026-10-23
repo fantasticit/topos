@@ -7,7 +7,7 @@
  * 目标：
  * - 文档键 `users/<uid>/external-agent/…`（`userDataDocKey`），工作区分支改名 `by-workspace/k-<wsid>/…`；
  * - 事件目录 `layout.user(uid).dataDir('external-agent')/events`。
- * 本模块是「旧布局迁移」模块：只被同包的迁移入口 `migrate.ts` 引用，规则见 `rules/plugin-boundary.md`。
+ * 本模块是「旧布局迁移」模块：只被同包的迁移入口 `migrate.ts` 引用，规则见 `control/rules/plugin-boundary.md`。
  *
  * 判据，用例逐条守着：
  * 1. **新的优先、绝不覆盖**：新落点已有同名文档 / 条目且内容不同，旧的原样留在原处；内容相同则旧的可以删；

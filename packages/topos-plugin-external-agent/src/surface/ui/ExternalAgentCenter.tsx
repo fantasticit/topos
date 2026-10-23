@@ -75,7 +75,7 @@ export function ExternalAgentCenter(props: {
         {/*
          * **这里不再重复一遍标题。** 这一屏只从「插件 → Agent 运行时」那个页签进得来，
          * 页签上已经写着同一个名字；正文顶上再摆一个 h2 是同一份内容在同一时刻
-         * 出现两次（`rules/ux-design-principles.md` §4.1）。
+         * 出现两次（`control/rules/ux-design-principles.md` §4.1）。
          * 可访问名由页签面板承担，这里只留那句说明。
          */}
         <div>

@@ -15,7 +15,7 @@
  *  - `uninstall` 仍然停掉**且**撤销开机自启注册——**没有卸载路径的自启是流氓软件的
  *    定义**，这一条与谁在跑无关，一个字都没变。
  *
- * 措辞不进断言（`rules/user-facing-copy.md` 末段）：守的是结构——那一段在不在、
+ * 措辞不进断言（`control/rules/user-facing-copy.md` 末段）：守的是结构——那一段在不在、
  * 退出码对不对，不是那一段写的是哪几个字。
  */
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -187,7 +187,7 @@ describe('daemon status', () => {
  * 执行"会分叉——进程活蹦乱跳、端口连得上，调度早就不推进了。
  *
  * 判据落在**这条命令的答复真的跟着盘上那份心跳走**，不落在它写了哪几个字
- * （`rules/user-facing-copy.md` 末段）：拿同一份判定算出来的那句话去比，措辞该改的
+ * （`control/rules/user-facing-copy.md` 末段）：拿同一份判定算出来的那句话去比，措辞该改的
  * 时候这条用例仍然成立；探针被拆掉、或者这里另写了一份判定，它当场红。
  */
 describe('daemon status：后台进程状态走 @topos/core 的真判定', () => {

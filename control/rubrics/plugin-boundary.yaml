@@ -1,0 +1,11 @@
+id: plugin-boundary
+items:
+  - id: platform-neutrality
+    question: 平台代码是否仍只表达通用机制，没有引入具体插件知识、特判或同义改写？
+    pass: 对照实际改动与插件 manifest，平台无插件专有标识、显示名、领域概念或按插件分支；新增原语在未安装插件时仍成立。
+  - id: plugin-ownership
+    question: 插件是否只使用公开契约，且只读写自己的数据与键空间？
+    pass: 没有读平台内部路径、依赖宿主包、自拼存储布局、跨用户或绕过 peers 调用；例外有明确理由且仍被门禁命中。
+  - id: runtime-dependencies
+    question: 插件清单、启用依赖与实际运行接线是否一致？
+    pass: 必需与可选依赖按 manifest 区分；工具、control、surface 等贡献从真实组合根接通，缺席时按契约降级。

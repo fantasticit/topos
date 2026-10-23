@@ -66,7 +66,7 @@ describe('Git 受保护分支门禁', () => {
   /*
    * ## 前导的 `cd` 与 `-C` 是同一件事
    *
-   * 本仓强制每项工作独占 worktree（rules/git-workflow.md），而 `cd <worktree> && git commit`
+   * 本仓强制每项工作独占 worktree（control/rules/git-workflow.md），而 `cd <worktree> && git commit`
    * 是那个工作流下最自然的写法。此前它整个是盲区：钩子进程的 cwd 是项目根，于是
    * `gitBranch()` 读到的永远是主仓库的分支，`cd` 到哪儿完全不影响判定。
    *

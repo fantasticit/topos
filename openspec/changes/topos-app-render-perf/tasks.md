@@ -42,7 +42,7 @@
 
 - 命令面板打开时仍向宿主全量拉取工作区产物（`library.search` 在宿主侧不设上限）。
   加上限会让「我的文件」搜不到更老的文件，需要配一句界面说明，按
-  `rules/ux-design-workflow.md` 应先出初稿，本次不做。
+  `control/rules/ux-design-workflow.md` 应先出初稿，本次不做。
 - `parse5`（经 streamdown 的 `rehype-raw` 进首屏，124 KB）：去掉会改变原始 HTML 的
   渲染行为，不做。
 - 转录的派生链仍对全部行遍历（未做「先开窗再派生」）：它已整体记忆，别的会话来帧

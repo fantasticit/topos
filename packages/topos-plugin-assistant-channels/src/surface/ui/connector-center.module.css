@@ -1,6 +1,6 @@
 /*
  * **这一档的页签正文就是这一列**，因此行距取 `--space-tab-body`
- * （`rules/ux-design-principles.md` 五之二）——与页签线到正文那一笔同一个名字。
+ * （`control/rules/ux-design-principles.md` 五之二）——与页签线到正文那一笔同一个名字。
  *
  * 此前取的是 `--space-panel`（24px），而页签线到正文是 16px：同一屏上第一跳 16、
  * 第二跳 24。判据是「取的是同一个名字」，不是「两个数碰巧相等」。

@@ -34,7 +34,7 @@ export function snapshotApprovalSubject(subject: ApprovalSubject): ApprovalSubje
 /**
  * 一次裁决的两份文字，读者不同：
  *  - `modelText` 进工具结果给模型：「本次操作未执行：<原因>。重试无效，请<下一步>」；
- *  - `userText` 进安全审计记录给人（`rules/user-facing-copy.md`）：发生了什么、为什么、接下来做什么。
+ *  - `userText` 进安全审计记录给人（`control/rules/user-facing-copy.md`）：发生了什么、为什么、接下来做什么。
  * 放行类裁决的两份可以相同。
  */
 export interface VerdictTexts {

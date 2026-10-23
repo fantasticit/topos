@@ -56,6 +56,11 @@ export function isSkillAsset(file) {
   );
 }
 
+/** Sumi update / vendor 独占的产物，由 Sumi 的适配漂移检查逐字节验证。 */
+export function isSumiGeneratedAsset(file) {
+  return /(?:^|\/)control\/(?:bin\/sumi\.cjs|vendor\/sumi-runtime\.json)$/.test(file);
+}
+
 /**
  * 是不是 `tools/project-skills.mjs` 生成的 Claude 发现入口。
  *

@@ -1,6 +1,6 @@
 /**
  * **Wire**：`ActiveDock` 真的接进了 `App` 的对话页，不是一个只有单测认识的孤儿组件
- * （`rules/tdd-workflow.md`「Wire 阶段」）。挂载点是 `Shell` 里 `.stage` 内、
+ * （`control/rules/tdd-workflow.md`「Wire 阶段」）。挂载点是 `Shell` 里 `.stage` 内、
  * `state.route === 'transcript'` 那个分支，见 `src/App.tsx`。
  */
 import { act, cleanup, fireEvent, render } from '@testing-library/react';

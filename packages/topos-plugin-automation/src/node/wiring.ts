@@ -93,7 +93,7 @@ export type AutomationSchedulerProbe = () =>
  *
  * ## 于是末段不指任何一条命令
  *
- * 按 `rules/user-facing-copy.md`，"接下来做什么"指向的必须是**此刻真的执行得了**的
+ * 按 `control/rules/user-facing-copy.md`，"接下来做什么"指向的必须是**此刻真的执行得了**的
  * 动作。而这一档如今两种宿主都够得着：桌面端没有任何位置能执行 `topos daemon status`，
  * 命令行里也没有一个"应用"可以打开。**任何一条具体指令在另一半用户那里都是死路。**
  *

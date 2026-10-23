@@ -2,7 +2,7 @@
 
 **最终复查状态（2026-09-08）：R1–R6 均已关闭；本轮限定范围内未发现剩余必须修复项。** 下文保留各次红测与处理过程，最终状态以末尾「第三轮最终复查」为准。作者负责的变异、完整定向门禁及真实网页证据仍须按验收记录完成，不以审查关闭替代这些验证。
 
-审查日期：2026-09-08。基线为 UX 提交 `0f63391dd5298bcb93aca470861da9b8286bc15e` 之后的未提交实现，聚焦 v7 增量。按 `rules/git-workflow.md` 和 `rules/llm-as-judge.md` 执行，先核范围与清单，再核接线与失败路径。审查者未修改产线源码；经作者明确授权新增 `packages/topos-host/test/external-presentation.test.ts` 三条回归。
+审查日期：2026-09-08。基线为 UX 提交 `0f63391dd5298bcb93aca470861da9b8286bc15e` 之后的未提交实现，聚焦 v7 增量。按 `control/rules/git-workflow.md` 和 `control/rules/llm-as-judge.md` 执行，先核范围与清单，再核接线与失败路径。审查者未修改产线源码；经作者明确授权新增 `packages/topos-host/test/external-presentation.test.ts` 三条回归。
 
 ## 范围与对账
 

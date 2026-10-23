@@ -275,8 +275,8 @@ JSON 安全化）。声明式而非 owner 回调：不需要在 App 侧执行插
 
 - **需要 UX 初稿（S-MEMORY-01）**，理由：(1) 设置导航分组标题「模型与记忆」必须改（App 不能再写「记忆」）；
   (2) 编辑/审阅弹窗从全窗 `AppModal` 变为隔离 iframe 内的覆盖层，覆盖范围与焦点归还路径改变；(3) 插件停用时
-  该 pane 消失（现状是端口在就显示、调用失败）。按 `rules/ux-design-workflow.md` 先进 design 再实现，按
-  `rules/ux-design-principles.md` 画亮/暗、390px、停用/加载失败、减少动态效果。
+  该 pane 消失（现状是端口在就显示、调用失败）。按 `control/rules/ux-design-workflow.md` 先进 design 再实现，按
+  `control/rules/ux-design-principles.md` 画亮/暗、390px、停用/加载失败、减少动态效果。
 - 回放页（C2-2）、转录摘要（C2-5）：文案、顺序、截断规则原样搬到 owner，**前后截图等价**，不需初稿；PR 附前后截图。
 
 ## 7. 关闭判据与验证命令

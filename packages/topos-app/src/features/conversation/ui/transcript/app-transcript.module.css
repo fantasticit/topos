@@ -681,7 +681,7 @@
  *
  * 名字取 `turnState` 而不是 `agentState` / `runState`：它答的是**这一轮**（一个段根）
  * 此刻是什么状态，与段根上那个 `data-turn-state` 同一个词、同一个值——判据只有一处
- * （`rules/ux-design-principles.md` §2.1），名字也只有一个。
+ * （`control/rules/ux-design-principles.md` §2.1），名字也只有一个。
  *
  * `.statusLine` 是列向 flex，默认 `stretch`——不按住就会被拉成整行宽的一条色带，
  * 而语义色调那条裁决（`tokens.css`）说的是它们只给标记用、不做大面积底色。
@@ -712,7 +712,7 @@
  *
  * 上一轮这份样式表在避让清单上，八档色只能由 `AppTranscript.tsx` 用 `style` 把 token
  * 引用注进 `--tone`。那是权宜之计：颜色属于样式表，token 引用也一样
- * （`rules/frontend-theming.md` 方式 B——写成 `isDark ? a : b` 或内联注色都绕开了集中
+ * （`control/rules/frontend-theming.md` 方式 B——写成 `isDark ? a : b` 或内联注色都绕开了集中
  * 定义）。
  *
  * **判据仍然只有一处**：色读的是段根算出来、写在胶囊上的那个 `data-turn-state`，

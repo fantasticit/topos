@@ -9,7 +9,7 @@
  *
  * 抄成两份的代价不是行数：两张表单对同一件事给出两种答案时，屏幕上不会有任何一处
  * 说得出哪一份作数——而这正是「同一类东西用同一套视觉语言」
- * （`rules/ux-design-principles.md` §4.2）要防的形态。
+ * （`control/rules/ux-design-principles.md` §4.2）要防的形态。
  */
 import { Button, Input } from 'antd';
 import { Plus, Trash } from '@phosphor-icons/react';

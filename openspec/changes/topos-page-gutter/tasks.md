@@ -10,7 +10,7 @@
 - [x] 三份 `page-gutter` 守卫（`@topos/app` / `@topos/plugin-team` / `@topos/plugin-wiki`），
       各绑自己包的目录常量
 - [x] 在真浏览器里量的那一份：`tab-body-rhythm.browser.test.ts` 加「页面四周那一圈留白」四条
-- [x] 规则 `rules/ux-design-principles.md` §4.6
+- [x] 规则 `control/rules/ux-design-principles.md` §4.6
 
 ## 实测对照（Chromium，视口 1200×900，`--space-page-inline` = 48px）
 

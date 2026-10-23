@@ -35,7 +35,7 @@ export const WIKI_COMMAND_NAME = 'wiki';
  *    教过了，这里**不重复**，只交代这一次要做什么、做到哪儿；
  *  - **用户**——`send` 展开出来的文本就是他这一轮的输入，会原样出现在转录里
  *    （桌面端的 `slashSubmissionOf`）。所以这里不写任何内部标识：工具名
- *    （`wiki_ingest` 一类）是代码里的键，抛给用户读违反 `rules/user-facing-copy.md`。
+ *    （`wiki_ingest` 一类）是代码里的键，抛给用户读违反 `control/rules/user-facing-copy.md`。
  *    写的是路径——那是用户自己打得开的目录，不是内部标识。
  *
  * 路径一律拼常量，不写字面量：布局改名时这段话跟着改，否则它会指向一个不存在的目录，

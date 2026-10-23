@@ -5,7 +5,7 @@
  * 与 App 的任务清单卡里——平台替工作项说话。现在由 owner 写进描述符（条目的 `mark` /
  * `state` / `tags`，活动的 `kindLabel` / `status` / `detail`），平台只按闭集画图形。
  *
- * **措辞逐字沿用现状**（`rules/user-facing-copy.md` 的术语表）：迁移是换说话的人，不是换说法。
+ * **措辞逐字沿用现状**（`control/rules/user-facing-copy.md` 的术语表）：迁移是换说话的人，不是换说法。
  */
 import type { DisplayMark } from '@topos/core/extension';
 

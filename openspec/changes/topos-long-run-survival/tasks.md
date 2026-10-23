@@ -162,7 +162,7 @@
 - [x] 10.18 **用户可见文案**：两条终止消息的读者是用户（`state.failure.message` 一路
       进 `run.finished`，两个组合根都直接上屏），而它们写的是给模型的指令
       （"去读最后几次调用的输出""把这一点作为结论说出来"），超时那条一度还把源文件名
-      与"模型侧""部署封的顶"一并吐了出来——违反 `rules/user-facing-copy.md` 禁令一。
+      与"模型侧""部署封的顶"一并吐了出来——违反 `control/rules/user-facing-copy.md` 禁令一。
       已按三段式重写（发生了什么 · 为什么 · 下一步）。
       **同层另两条（`TOOL_EXECUTION_IMPOSSIBLE` / `TOOL_FAILURE_DEAD_END`）是存量，
       刻意不搭车改**，已在代码里记名

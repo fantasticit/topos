@@ -68,7 +68,7 @@ Agent 页收进「管理 Agent」那一档，理由是「一类是装进来的�
 下一个人读到这里时要知道这不是谁改错了。两者怎么分：
 
 - **分成两节，不是一张表**：「随应用提供」在上，「本工作区」在下，各有一个小标题。
-- **区别不靠颜色，靠操作入口在不在场**（`rules/ux-design-principles.md` §2）：
+- **区别不靠颜色，靠操作入口在不在场**（`control/rules/ux-design-principles.md` §2）：
   成品包改不动也删不掉（它的正文住在包里，`agent.save` 只写 `<ws>/agents/`），那一节卡上
   不摆编辑与删除；本工作区那一节两样都摆。
 - **「添加 Agent」只有一处**，在页面标题头右上——它造出来的东西永远落在下面那一节。
@@ -97,4 +97,4 @@ className={`${styles.builderGrid} ${styles.teamBuilderGrid}`}  // 小队表单
 `external-agent.*` 那套 RPC、`topos.external-agent` 配置命名空间、能力块 id `external-agent`、
 会话日志里那些帧——它们进了会话日志，协议 v1 已冻结，改名等于改既有事件形状。
 
-术语表（`rules/user-facing-copy.md`）同步登记这一条，好让下一个人写文案时不再写回「外部 Agent」。
+术语表（`control/rules/user-facing-copy.md`）同步登记这一条，好让下一个人写文案时不再写回「外部 Agent」。

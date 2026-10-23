@@ -13,7 +13,7 @@
 | 工作区 · 沙箱档位 · 模型 · 发送方式 | 没了   |
 
 **而那一行写的是 `props.binding.agent`——运行时的内部标识**（屏幕上就是 `codex`），
-不是这一位 Agent 的名字。`rules/user-facing-copy.md` 明令禁止把内部标识当名词抛给用户。
+不是这一位 Agent 的名字。`control/rules/user-facing-copy.md` 明令禁止把内部标识当名词抛给用户。
 
 ## 改什么
 

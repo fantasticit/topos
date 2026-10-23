@@ -1,6 +1,6 @@
 /*
  * 「网页访问」配置页。页边距由平台的二级页容器出（`--space-page-inline`），本页根不再出左右内边距
- * （`rules/ux-design-principles.md` 4.6）。颜色一律取主题 token，亮暗随宿主。
+ * （`control/rules/ux-design-principles.md` 4.6）。颜色一律取主题 token，亮暗随宿主。
  *
  * 窄窗口：按本页自己的宽度折行（容器查询），而不是按窗口——插件页在侧栏收起与展开时正文宽度不同。
  */

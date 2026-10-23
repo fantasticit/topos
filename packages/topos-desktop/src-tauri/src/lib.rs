@@ -781,7 +781,7 @@ fn request_shutdown(child: &mut std::process::Child) {
  *
  * **这一句是壳自己写的，不在那七档里。** 那七档说的是"连不上一个存在的后台服务"，
  * 而这里是"壳试着把它起起来，没起来"——一种它们都没覆盖的处境，因此必须自己措辞，
- * 而不是挑一档最像的去套。措辞守 `rules/user-facing-copy.md`：三段式，
+ * 而不是挑一档最像的去套。措辞守 `control/rules/user-facing-copy.md`：三段式，
  * 最后一段是用户此刻真的执行得了的动作。
  *
  * ## 最后一段为什么不是「在终端里执行 `topos daemon status`」
@@ -790,7 +790,7 @@ fn request_shutdown(child: &mut std::process::Child) {
  * `binaries/topos-host`（那还是捆绑进来的 Node 本体），`resources` 只有 `sidecar/**/*`，
  * 而 `build-sidecar.mjs` 的 `SIDECAR_PACKAGES` 里一条 `@topos/cli` 都没有。也就是说
  * 一个只装了桌面端的用户打开终端敲 `topos`，拿到的是 `command not found`——
- * 那句话曾经把用户指向一个装不上的命令，正是 `rules/user-facing-copy.md` 明禁的
+ * 那句话曾经把用户指向一个装不上的命令，正是 `control/rules/user-facing-copy.md` 明禁的
  * "指向一个不存在的动作"。`topos daemon …` 那一套只留给命令行那一侧的文案。
  *
  * 换成什么：**与只读缺失那一档同一个动作**（`daemon.rs` 的 `MESSAGE_MISSING`）。
@@ -1642,7 +1642,7 @@ mod tests {
    * **兜底的最后一档：两条路都走不通时，那句话得说得出下一步。**
    *
    * 拉起失败不在七档里（那七档说的是"连不上一个存在的后台服务"），所以这句是壳自己
-   * 写的。它要满足 `rules/user-facing-copy.md` 的三段式：出了什么事、有什么后果、
+   * 写的。它要满足 `control/rules/user-facing-copy.md` 的三段式：出了什么事、有什么后果、
    * **现在做什么**。判据落在最后一段上——一条三段式的错误消息，最后一段落空，
    * 等于整条没写。
    *
@@ -1687,7 +1687,7 @@ mod tests {
     }
   }
 
-  /// **内部标识不许抛给用户**（`rules/user-facing-copy.md`）：`reason_key` 那七个字符串
+  /// **内部标识不许抛给用户**（`control/rules/user-facing-copy.md`）：`reason_key` 那七个字符串
   /// 是代码里的键，只进日志与派给界面的载荷。
   #[test]
   fn 拉不起来那一句里没有内部标识() {

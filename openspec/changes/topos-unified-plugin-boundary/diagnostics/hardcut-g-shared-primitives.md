@@ -293,7 +293,7 @@ topic 必须 ∈ **本插件** manifest `topics`，经 MessagePort 推送；断�
 - 文件冲突：A1（上述）；B1.3 改 runtime 的 `filesystem-host.ts`/`host-runtime.ts`，不同文件；C8-0a/0b 整体被本片吸收。
 - 变异：**全部必做**——U8：删 `abort()`、删 `await settled`、删 `begin` 状态检查；U9：去掉 `revision === rev`、
   改回构造期快照；U10：放过未声明目标、放过已换代调用方、目标 drain 时不 abort。各记录红的条数并逐字节还原。
-- UX：无界面布局变化；`OUTCOME_UNKNOWN` 的用户提示按 `rules/user-facing-copy.md` 三段式写，不需初稿。
+- UX：无界面布局变化；`OUTCOME_UNKNOWN` 的用户提示按 `control/rules/user-facing-copy.md` 三段式写，不需初稿。
 - 预估：**0.6–1.0 亿**。
 
 ### G4 派生会话

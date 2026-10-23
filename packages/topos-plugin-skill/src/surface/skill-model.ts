@@ -19,7 +19,7 @@ export const SKILL_TAB_LABELS: Readonly<Record<SkillTabId, string>> = {
 /**
  * 头像占位的色调表，对应 `tokens.css` 的 `--tone-*`。
  *
- * 对 `rules/ux-design-principles.md` 2.3「颜色留给状态」的**有意豁免**（design §4）：
+ * 对 `control/rules/ux-design-principles.md` 2.3「颜色留给状态」的**有意豁免**（design §4）：
  * 色相只取自名称哈希，同名同色，不随任何运行状态变化，所以不会被误读成状态。
  */
 export const AVATAR_TONES = [

@@ -92,7 +92,7 @@ export function useInlineFile(input: InlineFileInput) {
 }
 
 /**
- * 预览取不到时那句话。**三段式**（`rules/user-facing-copy.md`）：发生了什么 /
+ * 预览取不到时那句话。**三段式**（`control/rules/user-facing-copy.md`）：发生了什么 /
  * 为什么 / 接下来做什么。宿主已经把原因写成人话了（`external-file-notice.ts`），
  * 这里只负责在宿主什么都没说时兜住。
  *

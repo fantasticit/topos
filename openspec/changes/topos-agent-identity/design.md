@@ -47,7 +47,7 @@ UX 初稿：`assets/ux-01-agent-form.png`、`ux-02-agent-detail.png`、
 
 ## D5 没设头像时退到字母头像，且不摆缺省态标记
 
-**目录卡上不写「未设头像」**——那是给缺省态摆标记（`rules/ux-design-principles.md`），
+**目录卡上不写「未设头像」**——那是给缺省态摆标记（`control/rules/ux-design-principles.md`），
 而"没设头像"这件事用户不需要被告知，他看到的那张脸本身就是答案。这一半从头成立：
 没设头像在数据层的表达是**没有引用**，不是一条指向约定路径的假引用。
 

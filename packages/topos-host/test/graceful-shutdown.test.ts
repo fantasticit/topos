@@ -23,7 +23,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { shutdownHost, watchShutdownLine } from '@/main.js';
 
 /**
- * 等一个条件成立。**不许"睡 N 毫秒然后直接断言"**（`rules/coding-standards.md`）：
+ * 等一个条件成立。**不许"睡 N 毫秒然后直接断言"**（`control/rules/coding-standards.md`）：
  * 那种写法在慢机器上是假红、在快机器上什么都没证明。
  */
 async function waitFor(label: string, ready: () => boolean): Promise<void> {

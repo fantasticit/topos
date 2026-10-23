@@ -1,7 +1,7 @@
 /*
  * 召唤那一族的样式：`+` 里的选择器、输入框下方那枚芯片、目录页的卡片与详情弹窗。
  *
- * **颜色一律走语义 token**（`rules/frontend-theming.md` 方式 B）：`--tone` 是
+ * **颜色一律走语义 token**（`control/rules/frontend-theming.md` 方式 B）：`--tone` 是
  * `agent-identity.ts` 那九档色调，由 `data-tone` 在 `tokens.css` 里落成亮暗两套。
  */
 
@@ -295,7 +295,7 @@
  * 因为它是一处标记而不是一句话。
  *
  * 选择器挂在 `[data-agent-avatar]` 这个**本仓自己声明的钩子**上，不是那个组件的类名
- * ——类名是它的内部形态，而这一格是它对外的约定（`rules/ux-design-principles.md`
+ * ——类名是它的内部形态，而这一格是它对外的约定（`control/rules/ux-design-principles.md`
  * §4.5：不要写依赖别人内部结构的选择器）。兜底图标那一支也会命中，而一个字号对
  * 一枚 svg 不起作用。
  */
@@ -448,7 +448,7 @@
  *   - `border-color` 显式引用同一格，把静止态从上面第 1 条手里拿回来。
  *
  * 颜色取边界那一档通道 `--border`，不是任何强调色：补的是结构线，不是标记
- * （`rules/ux-design-principles.md` 的「缺省态不摆标记」）。
+ * （`control/rules/ux-design-principles.md` 的「缺省态不摆标记」）。
  */
 .prompt:global(.ant-btn.ant-btn-variant-text) {
   --ant-btn-border-color: hsl(var(--border));

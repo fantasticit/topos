@@ -81,7 +81,7 @@ const BLOCKED_LABELS: Readonly<Record<string, string>> = {
  * 认不出那一档时说的话。
  *
  * **不能退回 `kind` 本身**：协议明写这是个不透明分类，运行时新增
- * 一档，原始键就直接上屏——正是 `rules/user-facing-copy.md` 禁令一。少说一句具体的，
+ * 一档，原始键就直接上屏——正是 `control/rules/user-facing-copy.md` 禁令一。少说一句具体的，
  * 好过甩一个用户读不懂的英文枚举。
  */
 const BLOCKED_FALLBACK = '等待中';

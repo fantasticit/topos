@@ -219,7 +219,7 @@ describe('theme_apply', () => {
   });
 
   /**
-   * 问句是给用户读的（`rules/user-facing-copy.md`：不自称 agent、不把内部标识当名词），
+   * 问句是给用户读的（`control/rules/user-facing-copy.md`：不自称 agent、不把内部标识当名词），
    * 回执是给模型读的——只报事实，不把那一问原样复述回去：模型拿到回执的那一刻用户
    * 已经点过头了，再看一遍「将更改…确认后…」只会让它以为还有一道确认没过。
    */

@@ -87,7 +87,7 @@ const PHASE_STATUS: Readonly<Record<TeamTaskPhase, WorkViewStatus>> = {
 };
 
 /**
- * 图例上每一档的说法。**术语走 `rules/user-facing-copy.md` 那张表**：不是「任务」。
+ * 图例上每一档的说法。**术语走 `control/rules/user-facing-copy.md` 那张表**：不是「任务」。
  *
  * ## `blocked` 那一档为什么是「受阻」而不是「等待前置」
  *
@@ -488,7 +488,7 @@ function phaseOf(
 
 /**
  * 名册上认不出的那一位怎么称呼。**绝不退回那把键本身**——D8 与
- * `rules/user-facing-copy.md` 禁令一说的就是这件事，而它正是这一轮实测在屏幕上看到的。
+ * `control/rules/user-facing-copy.md` 禁令一说的就是这件事，而它正是这一轮实测在屏幕上看到的。
  *
  * 措辞取"未识别"而不是"未知"：前者说的是**本端没认出来**（事实），后者读起来像
  * "这个人不存在"。这一档下面那半张卡照常摆着——分派了几项、在跑还是卡着，全都说得出，

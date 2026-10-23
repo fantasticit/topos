@@ -13,7 +13,7 @@
  *
  * ## 断言落在哪一层
  *
- * 措辞不进断言（`rules/user-facing-copy.md` 末段），守的是**结构与事实**：
+ * 措辞不进断言（`control/rules/user-facing-copy.md` 末段），守的是**结构与事实**：
  *
  *  - 盘上那份任务文档变没变（`rm` / `enable` / `disable` 三条）；
  *  - 退出码；

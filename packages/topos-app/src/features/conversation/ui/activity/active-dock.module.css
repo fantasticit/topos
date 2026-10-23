@@ -25,7 +25,7 @@
  * 盖过内容本身（`process-card.module.css` 开头那段裁决，这里逐条照办）。色调只出现在
  * 身份章的淡底、徽章的淡底与描边 hover 上。
  *
- * **一个色值字面量都没有**（`rules/frontend-theming.md`）：全部走 `tokens.css` 的通道
+ * **一个色值字面量都没有**（`control/rules/frontend-theming.md`）：全部走 `tokens.css` 的通道
  * 与档位，`--tone` 由元素上的 `data-tone` 落（`tokens.css` 里那张映射表）。
  */
 .panel {
@@ -154,7 +154,7 @@
 }
 
 /*
- * 按钮走 antd（`rules/frontend-theming.md` #7）：**不写 `border: 0`**——antd 6 在
+ * 按钮走 antd（`control/rules/frontend-theming.md` #7）：**不写 `border: 0`**——antd 6 在
  * hover 时用 `border:` shorthand 把 `--ant-btn-border-width` 加回来，写 0 会让盒
  * 模型抖 1px。这里只覆盖尺寸，边框宽度交给 `antd-button.css`。
  */
@@ -328,7 +328,7 @@
  *  - `join`：折线之上再加一条平行的短线（`::before`），读作"好几条并进来"。
  *
  * 形状档位由组件出（`data-depends-shape`），颜色只出 token 名，不出色值
- * （`rules/frontend-theming.md`）。
+ * （`control/rules/frontend-theming.md`）。
  *
  * **不用 `--border` 画它**：那一档是给卡片描边用的（暗色下 18% 灰压在 11% 灰的卡上），
  * 一条 1px 的折线用它在暗色下等于没画。改成前景通道加透明度——同一个值亮暗两套都看得见，
