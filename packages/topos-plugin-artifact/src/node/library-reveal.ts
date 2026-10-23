@@ -45,6 +45,13 @@ export async function revealArtifact(
       { rpcCode: -32004 },
     );
   }
+  if (lookup.kind === 'cleaned') {
+    throw new ControlError(
+      'LIBRARY_CLEANED',
+      '这份产物的内容已按保留策略清理，无法预览、下载或定位到对应版本。请重新生成后再打开文件位置。',
+      { rpcCode: -32005 },
+    );
+  }
   const root = await requireWorkspace(context).rootOf(workspaceId);
   const target = deliveredPathOf(root, lookup.entry.artifact);
   const state = target === undefined ? 'missing' : await sourceState(target, lookup.entry.artifact);
