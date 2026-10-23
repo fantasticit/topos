@@ -840,6 +840,9 @@ export function AppComposer(props: {
               <div className={styles.toolbar}>
                 <div className={styles.toolbarLeft} data-composer-tools="left">
                   <ComposerPlus
+                    extensions={props.mentions?.slashSections}
+                    onOpenSources={props.mentions?.refresh}
+                    onPickExtension={placeMention}
                     renderAttachment={(close) =>
                       props.onUpload === undefined ? null : (
                         <ComposerAttach
