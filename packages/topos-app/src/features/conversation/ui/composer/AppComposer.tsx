@@ -849,6 +849,7 @@ export function AppComposer(props: {
                           menu
                           upload={props.onUpload}
                           uploadPath={props.onUploadPath}
+                          uploadingName={uploadingNames[0]}
                           onRefused={setAttachRefusal}
                           onUploadStatus={trackUpload}
                           onAttached={(mention) => {
@@ -865,6 +866,7 @@ export function AppComposer(props: {
                     <ComposerAttach
                       upload={props.onUpload}
                       uploadPath={props.onUploadPath}
+                      uploadingName={uploadingNames[0]}
                       onRefused={setAttachRefusal}
                       onUploadStatus={trackUpload}
                       onAttached={placeMention}

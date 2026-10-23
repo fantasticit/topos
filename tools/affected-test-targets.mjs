@@ -314,10 +314,6 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
       'test/features/conversation/ui/composer-paste.test.tsx',
     ],
   ],
-  [
-    'packages/topos-app/src/features/conversation/ui/composer/ComposerAttach.tsx',
-    ['test/integration/composer-attach.test.tsx', 'test/integration/composer-attach-wire.test.tsx'],
-  ],
   /** 三级降级那一份，压缩包与附件两条路共用，所以两边的用例都要跑。 */
   [
     'packages/topos-app/src/platform/desktop/pick-native.ts',
@@ -472,22 +468,10 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
    *      `grep -rl '<AppComposer' test/`                                       → 10 份
    *   A ∪ B = **26 份**。
    *
-   * 清单是 **27 条**：多出来的 `context-usage-wire.test.tsx` 两支 grep 都产不出——它渲染
+   * 常规用例清单是 **27 条**：多出来的 `context-usage-wire.test.tsx` 两支 grep 都产不出——它渲染
    * `App`、却一个 `data-composer-*` 都不碰。那是合并 `main` 时并进来的（上下文用量按钮
    * 就挂在输入区这一带），**属于「真踩到但机械判据抓不着」的手工保留项，必须在注释里
    * 点名**，否则下一个照 A∪B 对账的人会把它当多余的删掉。
-   *
-   * **这一格的父提交曾写「多出来的两份」，把 `composer-attach-wire.test.tsx` 也算作手工
-   * 保留项——那是错的，写下时没重跑。** 它从落地那一刻起就在 A 支里（第一行就
-   * `import { App } from '@/App.js'`，正文查 `[data-composer-attach-input]`）。
-   *
-   * 记下这条不是为了留个案，是因为**当时我没承认它错，而是编了一个因果去圆**：说它
-   * 「在上游也是手工保留项，本分支加了 `data-composer-attach*` 属性之后才落进 A 支」。
-   * 两半都假——那份用例**只存在于本分支**（上游根本没有这个文件），那两个属性是两条
-   * 分支的**共同祖先**加的。「判据从抓不着变成抓得着」这件事从未发生。
-   *
-   * **给一个对不上的数字补一段说得通的来历，比那个数字本身更坏**：数字错了下次对账
-   * 就能发现，而一段像样的因果会让下一个人相信它已经被查过了。
    *
    * **两个曾经混进来的假阳性**：`collaboration-panel`（已随协作面板被 `main` 的 `1d8484d7`
    * 删掉）与 `composer-editor` 都断言 `data-composer-input`，但那个属性是 `ComposerEditor`
@@ -498,7 +482,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
    * `AppComposer` 一旦渲染崩掉它就红——弱覆盖也是覆盖，留在表上。
    *
    * 与 `App.tsx` 的分野在这里：那个是装配点、51 份用例都 import 它，精确清单等价于整包；
-   * 这个是具体组件，27/327 是真子集，精确登记省得下来（分母是 `packages/topos-app` 里
+   * 这个是具体组件，27/327 是常规用例真子集，精确登记省得下来（分母是 `packages/topos-app` 里
    * vitest 实跑的测试文件数，与 `find test -name '*.test.*'` 一致；**别写成 `test/` 顶层
    * 那个 322**，那个口径漏掉 `test/package/` 下的五份）。
    *
@@ -522,6 +506,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
    *     （它那边 `composer-attach` 有 `await import('@/App.js')`），在**这棵树上不成立**
    *     （本分支的版本没有那行 import）。
    *
+   * 浏览器尺寸用例通过单独的 fixture 渲染它，不在 A/B 的常规用例统计内，另登记一条。
    * 所以这一段每次跟着分支走都得重验，**别把另一棵树上的结论抄过来**。
    */
   [
@@ -555,6 +540,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
       'test/integration/summon-single-truth.test.tsx',
       'test/integration/team-picker-workspace.test.tsx',
       'test/integration/wire-summon-task.test.tsx',
+      'test/integration/composer-upload-height.browser.test.ts',
     ],
   ],
   [

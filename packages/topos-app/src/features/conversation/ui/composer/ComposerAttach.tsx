@@ -47,6 +47,7 @@ export function ComposerAttach(props: {
    * 明确说出口的状态，写成可选属性的话，接线时漏掉这一格与故意不给长得一模一样。
    */
   uploadPath: UploadFilePath | undefined;
+  uploadingName?: string | undefined;
   onAttached: (mention: Mention) => void;
   onUploadStatus?: ((name: string) => () => void) | undefined;
   /** 上传失败时宿主给的原因。调用方负责摆出来。 */
@@ -142,9 +143,13 @@ export function ComposerAttach(props: {
         htmlType="button"
         shape={props.menu ? 'default' : 'circle'}
         disabled={busy}
+        loading={busy || props.uploadingName !== undefined}
         className={(props.menu ? menuStyles.row : '') ?? ''}
         data-composer-attach=""
-        aria-label="上传附件"
+        aria-busy={busy || props.uploadingName !== undefined}
+        aria-label={
+          props.uploadingName === undefined ? '上传附件' : `正在上传「${props.uploadingName}」`
+        }
         icon={props.menu ? undefined : <Paperclip size={16} />}
         onClick={() => {
           void open();
