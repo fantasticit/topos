@@ -1,7 +1,7 @@
 /**
  * `/` 唤起清单的纯数据面：针、过滤、键盘步进。
  *
- * 清单含插件命令、召唤得动的专家与一组、专家配置卡。桌面端没有实现 CLI 那套
+ * 清单含插件命令、召唤得动的专家与一组、专家配置卡和插件声明的引用候选。桌面端没有实现 CLI 那套
  * `/help` `/new`，列出来只会点了没反应。
  *
  * ## `kind` 是一条语义分界线，不只是个图标开关
@@ -32,10 +32,10 @@ import type { SlashCommand } from '../../../shared/lib/slash.js';
 import { personLabelOf } from './asset-label.js';
 import { cardAvatarOf, summonBlurbOf, summonMatches, type SummonCard } from './summon-catalog.js';
 
-export type SlashPickKind = 'command' | 'summon-expert' | 'summon-group' | 'expert';
+export type SlashPickKind = 'command' | 'summon-expert' | 'summon-group' | 'expert' | 'extension';
 
 /**
- * 选中之后到底会发生什么。**由 `kind` 唯一决定**（见本文件头注释）。
+ * 选中之后到底会发生什么。由候选的语义类型决定；插件引用还需其声明的引用种类。
  *
  * 三支各自把**目标类型**一起带出来，而不是只报一个标签：消费端拿到 `'mention'`
  * 之后还得自己把 `SlashPickKind` 收窄回 mention 认得的那两种，那就是第二处判定，
@@ -50,7 +50,7 @@ export type SlashPickEffect =
    * 会对同一条命令给出不同的结果。
    */
   | { readonly on: 'command' }
-  | { readonly on: 'mention'; readonly kind: 'expert' }
+  | { readonly on: 'mention'; readonly kind: string }
   | { readonly on: 'summon' };
 
 export interface SlashPick {
@@ -60,6 +60,9 @@ export interface SlashPick {
   readonly provider?: string | undefined;
   readonly title: string;
   readonly summary: string;
+  readonly section?: string | undefined;
+  readonly sectionKey?: string | undefined;
+  readonly mentionKind?: string | undefined;
   /**
    * 这一行那位的头像引用。**只有召唤那两档给得出来**——它们手里有整张卡，
    * 而卡上就带着 `{ 包 id, 相对路径 }` 那两栏。
@@ -82,6 +85,19 @@ export interface SlashPickSource {
   readonly summonExperts?: readonly SummonCard[] | undefined;
   /** 召唤得动的一组（召唤目录的 `groups` 那一栏）。 */
   readonly summonGroups?: readonly SummonCard[] | undefined;
+  readonly extensions?:
+    | readonly {
+        readonly owner: string;
+        readonly source: string;
+        readonly title: string;
+        readonly mentionKind: string;
+        readonly candidates: readonly {
+          readonly id: string;
+          readonly label: string;
+          readonly detail?: string | undefined;
+        }[];
+      }[]
+    | undefined;
   readonly needle: string;
 }
 
@@ -90,12 +106,21 @@ export interface SlashPickSource {
  * 的话，某天加了第六种 kind 而其中一处忘了认，它就会静静地落进 mention 那一支：
  * 用户选了，界面上有个漂亮的芯片，而运行时一切照旧，且不报错。
  */
-export function slashEffectOf(kind: SlashPickKind): SlashPickEffect {
+export function slashEffectOf(
+  pick: SlashPick | Exclude<SlashPickKind, 'extension'>,
+): SlashPickEffect {
+  const kind = typeof pick === 'string' ? pick : pick.kind;
   if (kind === 'command') {
     return { on: 'command' };
   }
   if (kind === 'summon-expert' || kind === 'summon-group') {
     return { on: 'summon' };
+  }
+  if (kind === 'extension') {
+    if (typeof pick === 'string' || pick.mentionKind === undefined) {
+      throw new Error('插件候选缺少引用种类。');
+    }
+    return { on: 'mention', kind: pick.mentionKind };
   }
   return { on: 'mention', kind };
 }
@@ -138,14 +163,14 @@ export function slashAtLineStart(draft: string): boolean {
 }
 
 /**
- * 分区顺序：命令 → 召唤专家 → 召唤专家团 → 专家配置卡 → 成员组。
+ * 分区顺序：命令 → 召唤专家 → 召唤专家团 → 专家配置卡 → 插件引用候选。
  *
  * **命令排在最前**，因为它是这一列里唯一一档"敲下 `/` 本来就是在找它"的东西：
  * 其余各档都是往正文里插一段引用或改这次运行的配法，而命令是一条指令。
  *
  * **召唤那两档排在 mention 那一档之前**，因为它们是真会改变下一轮运行的那两档。
  *
- * 顺序必须与 `SlashPicker.tsx` 的 `SECTIONS` 一致：那边按 kind 分组渲染，而高亮下标
+ * 固定分区顺序必须与 `SlashPicker.tsx` 的 `SECTIONS` 一致；动态分区接在其后：那边按 kind 分组渲染，而高亮下标
  * 来自这里拍平的数组，两边一旦错开，上下键就会跳着走。
  */
 export function slashPicks(source: SlashPickSource): readonly SlashPick[] {
@@ -181,6 +206,19 @@ export function slashPicks(source: SlashPickSource): readonly SlashPick[] {
     ...summonPicks(source.summonExperts, 'summon-expert', needle),
     ...summonPicks(source.summonGroups, 'summon-group', needle),
     ...experts.map((asset) => assetPick(asset)),
+    ...(source.extensions ?? []).flatMap((section) =>
+      section.candidates
+        .filter((item) => matches(needle, `${item.id} ${item.label}`, item.detail ?? ''))
+        .map((item) => ({
+          kind: 'extension' as const,
+          id: item.id,
+          title: item.label,
+          summary: item.detail ?? '',
+          section: section.title,
+          sectionKey: `${section.owner}:${section.source}`,
+          mentionKind: section.mentionKind,
+        })),
+    ),
   ];
 }
 

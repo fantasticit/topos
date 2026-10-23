@@ -28,6 +28,7 @@ export interface MentionScope {
 
 export interface MentionPort {
   readonly sections: readonly MentionSection[];
+  readonly slashSections?: readonly MentionSection[] | undefined;
   /** 所属插件已停用的来源：`@` 列表底部据此画一行通用提示（S-APP-17）。 */
   readonly dormant: readonly DormantMentionSource[];
   refresh(): void;
@@ -98,19 +99,29 @@ export function useMentionCandidates(input: {
     readonly sections: readonly MentionSection[];
   }>({ key: '', sections: [] });
   const latest = useRef({ key, bridge: input.bridge, scope: input.scope, sources });
+  const requestId = useRef(0);
   latest.current = { key, bridge: input.bridge, scope: input.scope, sources };
 
   const refresh = useCallback(() => {
     const current = latest.current;
+    const id = ++requestId.current;
+    setAnswer((previous) =>
+      previous.key === current.key && previous.sections.length === 0
+        ? previous
+        : { key: current.key, sections: [] },
+    );
     if (current.bridge === undefined || current.scope.workspaceId === '') {
       return;
     }
     if (current.sources.length === 0) {
-      setAnswer({ key: current.key, sections: [] });
       return;
     }
     void listMentionSections(current.bridge, current.sources, current.scope).then((sections) => {
-      if (latest.current.key === current.key && latest.current.bridge === current.bridge) {
+      if (
+        requestId.current === id &&
+        latest.current.key === current.key &&
+        latest.current.bridge === current.bridge
+      ) {
         setAnswer({ key: current.key, sections });
       }
     });
@@ -121,7 +132,10 @@ export function useMentionCandidates(input: {
   }, [key, input.bridge, refresh]);
 
   return {
-    sections: answer.key === key ? answer.sections : [],
+    sections:
+      answer.key === key ? answer.sections.filter((section) => section.trigger !== 'slash') : [],
+    slashSections:
+      answer.key === key ? answer.sections.filter((section) => section.trigger === 'slash') : [],
     dormant,
     refresh,
   };

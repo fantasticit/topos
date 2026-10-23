@@ -351,7 +351,7 @@ export function AppComposer(props: {
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
   /**
-   * 插件经通用 `@` 候选提供者贡献的候选（design §23.22）。**不给即 `@` 列表里没有这几节**；
+   * 插件经通用候选来源贡献给 `@` 或 `/` 的候选（design §23.22）。不给即没有对应分区；
    * 列表每次打开时 `refresh` 一次（插件那一侧的名单会在会话中途变）。
    */
   mentions?: MentionPort;
@@ -456,6 +456,14 @@ export function AppComposer(props: {
       openSummonRef.current?.();
     }
   }, [listing]);
+  const refreshSlashSources = props.mentions?.refresh;
+  const refreshSlashSourcesRef = useRef(refreshSlashSources);
+  refreshSlashSourcesRef.current = refreshSlashSources;
+  useEffect(() => {
+    if (listing) {
+      refreshSlashSourcesRef.current?.();
+    }
+  }, [listing]);
   /* `@` 列表露面时把插件贡献的候选重取一次，理由同上。 */
   const refreshMentions = props.mentions?.refresh;
   const refreshMentionsRef = useRef(refreshMentions);
@@ -556,7 +564,7 @@ export function AppComposer(props: {
      *
      * 草稿要自己收：`insertMention` 那条路顺带把 `/xxx` 换成了节点，这一条没有。
      */
-    const effect = slashEffectOf(item.kind);
+    const effect = slashEffectOf(item);
     if (effect.on === 'mention') {
       placeMention({ kind: effect.kind, id: item.id, label: item.id });
       return;
@@ -630,6 +638,19 @@ export function AppComposer(props: {
           experts,
           summonExperts: props.summon?.experts ?? [],
           summonGroups: props.summon?.groups ?? [],
+          extensions: (props.mentions?.slashSections ?? []).flatMap((section) =>
+            section.mentionKind === undefined
+              ? []
+              : [
+                  {
+                    owner: section.owner,
+                    source: section.source,
+                    title: section.title,
+                    mentionKind: section.mentionKind,
+                    candidates: section.candidates,
+                  },
+                ],
+          ),
           needle,
         });
   const pickFile = (file: ComposerFile) => {

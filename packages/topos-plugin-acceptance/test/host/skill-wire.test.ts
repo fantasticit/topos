@@ -117,6 +117,40 @@ function systemTextOf(requests: readonly TransportRequest[]): string {
 }
 
 describe('技能装到了模型面前', () => {
+  it('斜杠候选声明经真实插件目录分派，停用项不再列出', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const owner = plugins.host.catalog.find((entry) =>
+        entry.manifest.declares.mentionSources?.some((source) => source.trigger === 'slash'),
+      );
+      const source = owner?.manifest.declares.mentionSources?.find(
+        (one) => one.trigger === 'slash',
+      );
+      if (owner === undefined || source === undefined) {
+        throw new Error('斜杠候选来源未进入真实插件目录。');
+      }
+      const call = (id: number, method: string, params: Record<string, unknown>) =>
+        dispatchControl(host, {
+          jsonrpc: '2.0',
+          id,
+          method: 'plugin.call',
+          params: { pluginId: owner.manifest.id, method, params },
+        });
+      const before = await call(1, source.list, { workspaceId: 'w1' });
+      await call(2, 'skill.set-enabled', { workspaceId: 'w1', name: 'humanizer', enabled: false });
+      const after = await call(3, source.list, { workspaceId: 'w1' });
+      expect(source.mentionKind).toBe('skill');
+      expect(before).toMatchObject({
+        result: { items: expect.arrayContaining([expect.objectContaining({ id: 'humanizer' })]) },
+      });
+      expect(
+        (after as { result: { items: { id: string }[] } }).result.items.some(
+          (item) => item.id === 'humanizer',
+        ),
+      ).toBe(false);
+    });
+  });
+
   it('安装只经真实 catalog 的 plugin.call 分派，Host 不再注册 skill 专用路由', async () => {
     await withHost(async (host, home) => {
       const source = path.join(home, 'fixture-source');

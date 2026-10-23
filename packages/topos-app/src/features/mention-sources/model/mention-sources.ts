@@ -1,5 +1,5 @@
 /**
- * **通用 `@` 候选提供者**（design §23.22）。
+ * **通用输入框候选提供者**（design §23.22）。
  *
  * 平台不认识候选是谁：插件在 manifest 里登记一份来源（节标题、可选占位提示、本插件的一个列举
  * control），`@` 列表把每份来源的答复画成一节，选中即插入一条 Agent 提及。
@@ -20,6 +20,8 @@ interface CatalogRowWithMentions {
         readonly title: string;
         readonly hint?: string | undefined;
         readonly list: string;
+        readonly trigger?: 'slash' | undefined;
+        readonly mentionKind?: string | undefined;
         readonly insert?: 'recipient' | undefined;
       }[]
     | undefined;
@@ -32,6 +34,8 @@ export interface MentionSource {
   readonly title: string;
   readonly hint?: string | undefined;
   readonly list: string;
+  readonly trigger?: 'slash' | undefined;
+  readonly mentionKind?: string | undefined;
   readonly insert?: 'recipient' | undefined;
 }
 
@@ -57,6 +61,8 @@ export interface MentionSection {
   readonly hint?: string | undefined;
   readonly insert?: 'recipient' | undefined;
   readonly candidates: readonly MentionCandidate[];
+  readonly mentionKind?: string | undefined;
+  readonly trigger?: 'slash' | undefined;
 }
 
 /**
@@ -94,6 +100,9 @@ export function mentionSourcesOf(
         list: source.list,
         ...(source.hint === undefined ? {} : { hint: source.hint }),
         ...(source.insert === undefined ? {} : { insert: source.insert }),
+        ...(source.trigger === undefined
+          ? {}
+          : { trigger: source.trigger, mentionKind: source.mentionKind }),
         owner: plugin.id,
       })),
     )
@@ -119,13 +128,13 @@ export function dormantMentionSourcesOf(
     .filter(
       (plugin) =>
         (!LIVE_STATES.has(plugin.state) || switchedOff(plugin, switches)) &&
-        (plugin.mentionSources ?? []).length > 0,
+        (plugin.mentionSources ?? []).some((source) => source.trigger !== 'slash'),
     )
     .map((plugin) => {
       const title = plugin.capability?.title.trim();
       return {
         owner: plugin.id,
-        source: plugin.mentionSources?.[0]?.title ?? '',
+        source: plugin.mentionSources?.find((one) => one.trigger !== 'slash')?.title ?? '',
         ...(title === undefined || title === '' ? {} : { title }),
       };
     })
@@ -198,6 +207,9 @@ export function mentionSectionOf(
     title: source.title,
     ...(source.hint === undefined ? {} : { hint: source.hint }),
     ...(source.insert === undefined ? {} : { insert: source.insert }),
+    ...(source.trigger === undefined
+      ? {}
+      : { trigger: source.trigger, mentionKind: source.mentionKind }),
     candidates: candidates.slice(0, limit),
   };
 }

@@ -62,6 +62,7 @@
         "skill.archive-upload.finish",
         "skill.archive-upload.abort",
         "skill.list",
+        "skill.composer.list",
         "skill.avatar",
         "skill.read",
         "skill.write",
@@ -69,6 +70,15 @@
         "skill.dormant",
         "skill.set-enabled",
         "skill.state"
+      ],
+      "mentionSources": [
+        {
+          "id": "composer-skills",
+          "title": "技能",
+          "list": "skill.composer.list",
+          "trigger": "slash",
+          "mentionKind": "skill"
+        }
       ],
       "surfaces": [
         {

@@ -64,6 +64,16 @@ async function plantAt(root: string, name: string) {
 type Row = { name: string; enabled?: boolean };
 
 describe('技能启用状态的控制方法', () => {
+  it('输入框候选只列当前工作区已启用的技能', async () => {
+    const env = await setup();
+    await env.plantWorkspace('workspace-guide');
+    await env.call('skill.set-enabled', { name: 'workspace-guide', enabled: false });
+    const answer = (await env.call('skill.composer.list')) as {
+      items: { id: string; label: string }[];
+    };
+    expect(answer.items.some((item) => item.id === 'workspace-guide')).toBe(false);
+    expect(answer.items.some((item) => item.id === 'humanizer')).toBe(true);
+  });
   it('停用与启用经 skill.set-enabled 落到列表的 enabled 字段，并幂等', async () => {
     const env = await setup();
 

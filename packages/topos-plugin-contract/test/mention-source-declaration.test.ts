@@ -43,6 +43,24 @@ function manifestWith(mentionSources: unknown, controls: readonly string[] = CON
 const SOURCE = { id: 'people', title: '当前可点名的 Agent', list: 'candidates.list' };
 
 describe('declares.mentionSources', () => {
+  it('斜杠来源必须声明合法引用种类，且不能设置 @ 专用字段', () => {
+    const slash = {
+      id: 'guides',
+      title: '指引',
+      list: 'candidates.list',
+      trigger: 'slash',
+      mentionKind: 'guide',
+    };
+    expect(parseToposPluginManifest(manifestWith([slash])).declares.mentionSources).toEqual([
+      slash,
+    ]);
+    expect(() =>
+      parseToposPluginManifest(manifestWith([{ ...slash, mentionKind: 'Bad' }])),
+    ).toThrow(PluginManifestError);
+    expect(() => parseToposPluginManifest(manifestWith([{ ...slash, hint: '对象' }]))).toThrow(
+      PluginManifestError,
+    );
+  });
   it('缺省即没有来源；合法登记原样冻结，占位提示可缺省', () => {
     expect(
       parseToposPluginManifest(manifestWith(undefined)).declares.mentionSources,

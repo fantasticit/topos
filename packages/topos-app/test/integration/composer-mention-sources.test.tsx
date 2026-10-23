@@ -77,6 +77,39 @@ function composer(input: { onSend?: ReturnType<typeof vi.fn>; port?: MentionPort
 }
 
 /* 浮层经 `DocumentOverlay` portal 到 `document.body`，因此一律查 `baseElement`。 */
+describe('`/` 列表里插件贡献的候选节', () => {
+  it('键盘选择后插入插件声明的引用，且不自动发送', async () => {
+    const refresh = vi.fn();
+    const port: MentionPort = {
+      sections: [],
+      dormant: [],
+      refresh,
+      slashSections: [
+        {
+          owner: '@fixture/guide',
+          source: 'guides',
+          title: '可用指引',
+          trigger: 'slash',
+          mentionKind: 'guide',
+          candidates: [
+            { owner: '@fixture/guide', source: 'guides', id: 'research', label: '研究' },
+          ],
+        },
+      ],
+    };
+    const { view, onSend } = composer({ port });
+    (view.baseElement.querySelector('[data-composer-input]') as HTMLElement).focus();
+    await userEvent.keyboard('/{Enter}');
+    await waitFor(() =>
+      expect(
+        view.baseElement.querySelector('[data-mention-kind="guide"][data-mention-id="research"]'),
+      ).not.toBeNull(),
+    );
+    expect(onSend).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalled();
+  });
+});
+
 describe('`@` 列表里插件贡献的候选节', () => {
   it.each([
     [0, 'expert', 'slide-developer'],
