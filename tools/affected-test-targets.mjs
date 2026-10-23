@@ -141,10 +141,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   // 检视列的文件定位按钮由整条 App 入口点亮；这份用例实际点击按钮并核对来源 RPC。
   [
     'packages/topos-app/src/app/composition/ConversationInspector.tsx',
-    [
-      'test/integration/wire-host-actions.test.tsx',
-      'test/integration/inspector-section-wire.test.tsx',
-    ],
+    ['test/integration/wire-host-actions.test.tsx'],
   ],
   // 此用例直接渲染团队协作入口，覆盖目录、编辑与协作操作，不用无关包测试替代。
   [
