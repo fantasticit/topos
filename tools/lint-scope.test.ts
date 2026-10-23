@@ -70,22 +70,11 @@ describe('生成的技能发现入口不交给格式化器改写', () => {
 });
 
 describe('Sumi 产物由 Sumi 校验', () => {
-  test('识别 Sumi 的技能、命令、适配与 launcher，保留 Topos 自己维护的文件', () => {
-    for (const file of [
-      '.agents/skills/sumi-develop/SKILL.md',
-      '.agents/commands/sumi/develop.md',
-      '.claude/skills/sumi-develop/SKILL.md',
-      '.claude/commands/sumi/develop.md',
-      '.cursor/rules/sumi-develop.mdc',
-      '.cursor/commands/sumi-develop.md',
-      '.cursor/hooks.json',
-      'control/bin/sumi.cjs',
-      'control/vendor/sumi-runtime.json',
-    ]) {
+  test('识别 launcher 与 vendor 清单，保留 Topos 自己维护的文件', () => {
+    for (const file of ['control/bin/sumi.cjs', 'control/vendor/sumi-runtime.json']) {
       expect(isSumiGeneratedAsset(file)).toBe(true);
     }
     expect(isSumiGeneratedAsset('control/config.yaml')).toBe(false);
-    expect(isSumiGeneratedAsset('.claude/settings.json')).toBe(false);
-    expect(isSumiGeneratedAsset('tools/project-skills.mjs')).toBe(false);
+    expect(isSumiGeneratedAsset('.agents/skills/desktop-packaging/SKILL.md')).toBe(false);
   });
 });

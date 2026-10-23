@@ -1,2 +1,0 @@
-<!-- generated-by: sumi update; content-hash: 58f5be53304d32d8 -->
-完整读取并严格按照 `.agents/commands/sumi/feature.md` 执行；本文件只是引用，不包含指令正文。

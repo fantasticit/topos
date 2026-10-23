@@ -18,26 +18,6 @@
             "statusMessage": "检查推送前独立审查记录"
           }
         ]
-      },
-      {
-        "matcher": "^(Bash|apply_patch|Edit|Write)$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/control/bin/sumi.cjs\" guard || exit 2",
-            "commandWindows": "for /f \"delims=\" %r in ('git rev-parse --show-toplevel') do @node \"%r/control/bin/sumi.cjs\" guard || exit 2"
-          }
-        ]
-      },
-      {
-        "matcher": "^(apply_patch|Edit|Write)$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/control/bin/sumi.cjs\" agent-rules-before-edit",
-            "commandWindows": "for /f \"delims=\" %r in ('git rev-parse --show-toplevel') do @node \"%r/control/bin/sumi.cjs\" agent-rules-before-edit"
-          }
-        ]
       }
     ],
     "PostToolUse": [
@@ -49,38 +29,6 @@
             "command": "node \"$(git rev-parse --show-toplevel)/tools/verify-hook.mjs\" || exit 2",
             "timeout": 120,
             "statusMessage": "校验本次编辑的文件"
-          }
-        ]
-      },
-      {
-        "matcher": "^Read$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/control/bin/sumi.cjs\" hook agent-after-read codex",
-            "commandWindows": "for /f \"delims=\" %r in ('git rev-parse --show-toplevel') do @node \"%r/control/bin/sumi.cjs\" hook agent-after-read codex"
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/control/bin/sumi.cjs\" hook agent-user-prompt codex",
-            "commandWindows": "for /f \"delims=\" %r in ('git rev-parse --show-toplevel') do @node \"%r/control/bin/sumi.cjs\" hook agent-user-prompt codex"
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/control/bin/sumi.cjs\" hook agent-stop codex",
-            "commandWindows": "for /f \"delims=\" %r in ('git rev-parse --show-toplevel') do @node \"%r/control/bin/sumi.cjs\" hook agent-stop codex"
           }
         ]
       }

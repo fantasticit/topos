@@ -144,19 +144,6 @@ describe('项目 skill 组织', () => {
     }
   });
 
-  test('Sumi 生成的技能由 Sumi 自己维护，项目技能同步不改写其入口', () => {
-    const root = temporaryRepository();
-    createSkill(root);
-    const sumiSkill = createSkill(root, 'sumi-develop');
-    const sumiEntry = resolve(root, '.claude/skills', sumiSkill.name, 'SKILL.md');
-    mkdirSync(resolve(root, '.claude/skills', sumiSkill.name), { recursive: true });
-    writeFileSync(sumiEntry, '由 Sumi 生成的入口\n');
-
-    expect(syncProjectSkills({ repoRoot: root, mode: 'write' })).toEqual(['demo-skill']);
-    expect(syncProjectSkills({ repoRoot: root, mode: 'check' })).toEqual(['demo-skill']);
-    expect(readFileSync(sumiEntry, 'utf8')).toBe('由 Sumi 生成的入口\n');
-  });
-
   test('删除与重命名正文时清理旧入口，但不删除夹带文件的目录', () => {
     const root = temporaryRepository();
     createSkill(root, 'first-skill');

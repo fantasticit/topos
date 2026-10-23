@@ -58,14 +58,7 @@ export function isSkillAsset(file) {
 
 /** Sumi update / vendor 独占的产物，由 Sumi 的适配漂移检查逐字节验证。 */
 export function isSumiGeneratedAsset(file) {
-  return (
-    /(?:^|\/)\.agents\/(?:skills\/sumi-[^/]+\/|commands\/sumi\/)/.test(file) ||
-    /(?:^|\/)\.claude\/(?:skills\/sumi-[^/]+\/|commands\/sumi\/)/.test(file) ||
-    /(?:^|\/)\.cursor\/(?:rules\/sumi-[^/]+\.mdc|commands\/sumi-[^/]+\.md|hooks\.json)$/.test(
-      file,
-    ) ||
-    /(?:^|\/)control\/(?:bin\/sumi\.cjs|vendor\/sumi-runtime\.json)$/.test(file)
-  );
+  return /(?:^|\/)control\/(?:bin\/sumi\.cjs|vendor\/sumi-runtime\.json)$/.test(file);
 }
 
 /**

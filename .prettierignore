@@ -10,12 +10,6 @@ eval/fixtures/c07-fix-json/broken.json
 .claude/skills/*/SKILL.md
 
 # Sumi update / vendor 的生成物由 Sumi 校验，不由 Prettier 改写。
-.agents/skills/sumi-*/
-.agents/commands/sumi/
-.claude/commands/sumi/
-.cursor/rules/sumi-*
-.cursor/commands/sumi-*
-.cursor/hooks.json
 control/bin/sumi.cjs
 control/vendor/sumi-runtime.json
 

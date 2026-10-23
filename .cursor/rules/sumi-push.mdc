@@ -1,8 +1,0 @@
----
-description: 推送前使用：按推送门禁的档位在工作区运行检查并完成评审，再 git push
-alwaysApply: false
----
-<!-- generated-by: sumi update; content-hash: df56e85c7ab212ce -->
-完整读取并严格按照 `.agents/skills/sumi-push/SKILL.md` 执行；本文件只是引用，不包含指令正文。
-
-@file .agents/skills/sumi-push/SKILL.md

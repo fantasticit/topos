@@ -17,7 +17,6 @@ import { __parsePrettierYamlConfig as parseYaml } from 'prettier/plugins/yaml';
 const GENERATED_MARKER = '<!-- 由 tools/project-skills.mjs 生成；请勿手改。 -->';
 const CANONICAL_DIRECTORY = '.agents/skills';
 const CLAUDE_DIRECTORY = '.claude/skills';
-const SUMI_SKILL_PREFIX = 'sumi-';
 const ALLOWED_FRONTMATTER_KEYS = new Set([
   'name',
   'description',
@@ -130,7 +129,7 @@ function canonicalSkills(repoRoot) {
   assertNoLinks(root);
   const entries = readdirSync(root, { withFileTypes: true });
   return entries
-    .filter((entry) => entry.isDirectory() && !entry.name.startsWith(SUMI_SKILL_PREFIX))
+    .filter((entry) => entry.isDirectory())
     .map((entry) => {
       const skillRoot = path.join(root, entry.name);
       const source = path.join(skillRoot, 'SKILL.md');
@@ -169,9 +168,6 @@ function assertPhysicalDirectory(directory, label, mode) {
 
 function removeStaleEntries(claudeRoot, expectedNames, mode) {
   for (const entry of readdirSync(claudeRoot, { withFileTypes: true })) {
-    if (entry.name.startsWith(SUMI_SKILL_PREFIX)) {
-      continue;
-    }
     if (entry.isSymbolicLink()) {
       throw new Error(`${CLAUDE_DIRECTORY}/${entry.name} 不能是链接。`);
     }

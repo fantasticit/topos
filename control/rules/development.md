@@ -1,6 +1,6 @@
 # Topos 开发原则
 
-本文件是 Sumi 向 AI 工具送达的项目原则索引。规范正文以仓库根 `AGENTS.md`、`rules/` 和对应的 `openspec/changes/topos-*` 裁决为准；遇到细节或冲突，读取原文，不在这里建立第二份真相。[plugin:core/agent-rules]
+本文件是 Sumi 可按路径查询的项目原则索引。规范正文以仓库根 `AGENTS.md`、`rules/` 和对应的 `openspec/changes/topos-*` 裁决为准；遇到细节或冲突，读取原文，不在这里建立第二份真相。[plugin:core/agent-rules]
 
 ## 架构边界
 

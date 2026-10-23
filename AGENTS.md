@@ -94,7 +94,7 @@
 - 修复 bug / 调查测试失败或非预期行为时，**优先使用 `systematic-debugging` 技能**（先定位根因再动手，未完成根因调查不得提出修复）。本仓库两次 flaky 都是靠它挖到根因的，而两次的第一个假设都被实验证伪了。
 - 声称"完成 / 已修复 / 通过"或提交、创建 PR 之前，**使用 `verification-before-completion` 技能**（先跑验证命令确认输出，再下结论）。
 - 打桌面端安装包（macOS dmg / Windows 安装版与免安装版）时，**使用 `desktop-packaging` 技能**。交叉编译最容易安静打出一个"装得上、起不来"的包——那里记着三样必须换成目标平台的料，以及每次都要做的 `file -b` 校验。
-- Topos 项目级 skill 的唯一完整正文、名称与触发描述都在 `.agents/skills/`：Codex 与 Cursor 直接读取；Claude 通过 `tools/project-skills.mjs` 确定性生成的 `.claude/skills/<skill-name>/SKILL.md` 薄入口发现后读取同一正文。`sumi-*` 技能及入口由 Sumi 生成和校验。**禁止手改生成入口或在工具目录复制正文**。组织与维护说明见 `.agents/skills/BOOTSTRAP.md`；Codex 执行门禁见 `.codex/hooks.json`。
+- 项目级 skill 的唯一完整正文、名称与触发描述都在 `.agents/skills/`：Codex 与 Cursor 直接读取；Claude 通过 `tools/project-skills.mjs` 确定性生成的 `.claude/skills/<skill-name>/SKILL.md` 薄入口发现后读取同一正文。**禁止手改生成入口或在工具目录复制正文**。组织与维护说明见 `.agents/skills/BOOTSTRAP.md`；Codex 执行门禁见 `.codex/hooks.json`。
 
 ## 关键约束（速览，权威细则见 `rules/`）
 

@@ -1,6 +1,6 @@
 # Topos 项目级 Skills
 
-`.agents/skills/` 是 Topos 项目级 skill 的唯一完整正文目录，也是名称与触发描述的唯一来源。`sumi-*` 目录由 Sumi 0.9.0 的 `update` 命令生成，归 Sumi 管理，不由本项目的 `project-skills.mjs` 同步。Codex
+`.agents/skills/` 是项目级 skill 的唯一完整正文目录，也是名称与触发描述的唯一来源。Codex
 与 Cursor 直接扫描这里；Claude 通过受版本控制的 `.claude/skills/<skill-name>/SKILL.md` 薄
 入口发现 skill，再按入口指向读取这里的正文与资源。入口由脚本确定性生成，不保存正文，
 也不依赖符号链接或目录联接。
