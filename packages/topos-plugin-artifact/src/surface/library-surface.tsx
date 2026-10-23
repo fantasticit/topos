@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 import type { ListedWorkspace } from '@topos/ui/surface.js';
-import { AppStatics } from '@topos/ui/shared/ui/app-statics.js';
+import { AppStatics, appMessage } from '@topos/ui/shared/ui/app-statics.js';
 
 import {
   createLibraryService,
@@ -132,6 +132,20 @@ export function LibrarySurfaceApp(props: {
     },
     [listing.currentWorkspaceId, service],
   );
+  const onReveal = useCallback(
+    async (id: string, workspaceId: string | undefined) => {
+      try {
+        await service.reveal(id, workspaceId);
+      } catch (error) {
+        void appMessage().error(
+          error instanceof Error
+            ? error.message
+            : '无法打开文件位置。文件可能已移动或删除，请在「我的文件」中预览或下载。',
+        );
+      }
+    },
+    [service],
+  );
   const theme = useMemo(
     () => antdTheme(props.scheme, props.typeSize),
     [props.scheme, props.typeSize],
@@ -146,7 +160,7 @@ export function LibrarySurfaceApp(props: {
           sessions={tasks}
           onRetrieve={service.retrieve}
           onExplain={service.explain}
-          onReveal={service.reveal}
+          onReveal={onReveal}
           onDelete={service.remove}
           onKindChange={onKindChange}
           onAddToTask={onAddToTask}

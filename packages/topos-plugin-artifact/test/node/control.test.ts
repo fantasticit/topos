@@ -270,8 +270,11 @@ describe('Artifact 插件控制面', () => {
       await expect(readFile(target)).rejects.toMatchObject({ code: 'ENOENT' });
       await expect(
         handleArtifactControl(one.context, 'library.reveal', { id: artifact.id }),
-      ).resolves.toEqual({ path: one.roots.get('source'), selected: false });
-      expect(one.reveal).toHaveBeenLastCalledWith(one.roots.get('source'), false);
+      ).rejects.toMatchObject({ code: 'ARTIFACT_SOURCE_MISSING' });
+      expect(one.reveal).toHaveBeenCalledTimes(1);
+      await expect(
+        handleArtifactControl(one.context, 'library.retrieve', { id: artifact.id }),
+      ).resolves.toMatchObject({ bytes: Buffer.from('原件').toString('base64') });
     } finally {
       one.dispose();
     }

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from 'antd';
+import { appMessage } from '@topos/ui/shared/ui/app-statics.js';
 
 import { PagePreviewPane } from '@/features/conversation/index.js';
 import type { BackgroundProcessPort, GuiRow } from '@/features/conversation/model/index.js';
@@ -228,7 +229,15 @@ export function ConversationInspector(props: {
           )}
           onReveal={
             props.fileActions.canReveal(item.owner)
-              ? () => void props.fileActions.reveal(item)
+              ? () => {
+                  void props.fileActions.reveal(item).catch((error: unknown) => {
+                    void appMessage().error(
+                      error instanceof Error
+                        ? error.message
+                        : '无法打开文件位置。文件可能已移动或删除，请预览或下载文件。',
+                    );
+                  });
+                }
               : undefined
           }
           onClose={() => props.view.setTranscriptPreview(null)}
