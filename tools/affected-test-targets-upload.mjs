@@ -8,4 +8,16 @@ export const UPLOAD_TEST_TARGETS = [
       'test/integration/host-actions.test.ts',
     ],
   ],
+  [
+    'packages/topos-app/src/features/conversation/ui/composer/ComposerAttach.tsx',
+    [
+      'test/integration/composer-attach.test.tsx',
+      'test/integration/composer-attach-wire.test.tsx',
+      'test/integration/composer-upload-height.browser.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/src/features/conversation/ui/composer/app-composer.module.css',
+    ['test/integration/composer-upload-height.browser.test.ts'],
+  ],
 ];
