@@ -27,6 +27,8 @@ export type { AppearancePlatformPort } from './plugin-surface-appearance.js';
 
 export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const currentSurface = useRef(props.surface);
+  currentSurface.current = props.surface;
   const processGrants = useProcessGrantPrompt(props.bridge, props.surface.pluginId, props.active);
   const report = useRef(props.onReport);
   report.current = props.onReport;
@@ -160,7 +162,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         data?.kind !== 'topos.surface.connect' ||
         data.nonce !== session.nonce ||
         data.protocol?.major !== 1 ||
-        data.surfaceId !== props.surface.id ||
+        data.surfaceId !== currentSurface.current.id ||
         data.generation !== session.generation
       ) {
         return;
@@ -174,8 +176,8 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       const channel = new MessageChannel();
       const bridge = props.bridge as PluginSurfaceBridge;
       const topics = createSurfaceTopicBridge({
-        pluginId: props.surface.pluginId,
-        topics: props.surface.topics,
+        pluginId: currentSurface.current.pluginId,
+        topics: currentSurface.current.topics,
         source: () => bridge,
         post: (push) => channel.port1.postMessage(push),
       });
@@ -191,7 +193,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         (request) =>
           performRequest(
             bridge,
-            props.surface,
+            currentSurface.current,
             session.sessionToken,
             platform.current,
             request,
@@ -203,7 +205,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         {
           kind: 'topos.surface.connected',
           protocol: PLUGIN_SURFACE_PROTOCOL,
-          surfaceId: props.surface.id,
+          surfaceId: currentSurface.current.id,
           generation: session.generation,
         },
         '*',
@@ -223,7 +225,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       pushInstances.current = undefined;
       disposePort?.();
     };
-  }, [props.bridge, props.surface, session]);
+  }, [props.bridge, props.surface.id, props.surface.pluginId, session]);
 
   if (!props.active) {
     return null;

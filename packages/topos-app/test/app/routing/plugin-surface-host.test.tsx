@@ -353,19 +353,14 @@ describe('通用插件界面容器', () => {
     expect(frame.getAttribute('allow')).toBeNull();
   });
 
-  it('iframe 握手后仍保留骨架，文档加载完成才切换', async () => {
-    render(
-      <PluginSurfaceHost
-        active
-        bridge={bridgeOf(async () => ({
-          path: '/plugin-surface/opaque/dist/surface.html',
-          nonce: 'surface-nonce',
-          sessionToken: 'surface-session',
-          generation: 1,
-        }))}
-        surface={surface}
-      />,
-    );
+  it('iframe 握手后目录对象刷新仍保留会话，文档加载完成才切换', async () => {
+    const bridge = bridgeOf(async () => ({
+      path: '/plugin-surface/opaque/dist/surface.html',
+      nonce: 'surface-nonce',
+      sessionToken: 'surface-session',
+      generation: 1,
+    }));
+    const view = render(<PluginSurfaceHost active bridge={bridge} surface={surface} />);
     const frame = (await screen.findByTitle('夹具页面')) as HTMLIFrameElement;
     await act(async () => {
       window.dispatchEvent(
@@ -382,6 +377,7 @@ describe('通用插件界面容器', () => {
       );
     });
     expect(document.querySelector('[data-surface-ready="false"]')).not.toBeNull();
+    view.rerender(<PluginSurfaceHost active bridge={bridge} surface={{ ...surface }} />);
     fireEvent.load(frame);
     await waitFor(() =>
       expect(document.querySelector('[data-surface-ready="true"]')).not.toBeNull(),

@@ -25,3 +25,5 @@ v1 图保留事前归档证据。图中方框是绘图字体不支持占位符�
 输入框内扩展在第一次上报实际高度之前也预留 64px，使骨架可见；若界面打开失败，承载行改按错误内容自然展开，不裁剪错误提示。
 
 第三轮审查后的实测证据： [亮色页面骨架](assets/acceptance-loading-light.png)、[暗色输入框加载态](assets/acceptance-composer-loading-dark.png)、[暗色输入框错误与重试](assets/acceptance-composer-error-dark.png)。这些是实现后的验收图，不作为事前初稿。
+
+目录刷新只更新界面元数据，不重置同一 iframe 会话的握手与文档加载进度；检视分区的测试夹具模拟文档加载后再握手。

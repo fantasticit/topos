@@ -134,6 +134,7 @@ function handshake(surfaceId: string): TestPort {
   if (frame?.contentWindow === null || frame === null) {
     throw new Error(`分区 ${surfaceId} 没有 iframe。`);
   }
+  frame.dispatchEvent(new Event('load'));
   const post = vi.spyOn(frame.contentWindow, 'postMessage');
   window.dispatchEvent(
     new MessageEvent('message', {
