@@ -4,15 +4,9 @@
   gap: 12px;
 }
 
-/*
- * 工具条**钉在滚动区顶上**：设置弹窗的高度被 `min(82vh, 700px)` 钉死，内容区整块滚动，
- * 而搜索、范围与「全部删除」滚出视野之后，用户要先滚回去才能换个范围。
- */
 .tools {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding-bottom: 4px;
@@ -20,15 +14,19 @@
 }
 
 .search {
+  flex: 1 1 240px;
+  min-width: 0;
   max-width: 320px;
 }
 
 .scope {
+  flex: 0 1 200px;
   min-width: 200px;
 }
 
 .count {
   margin-left: auto;
+  white-space: nowrap;
   color: hsl(var(--subtle));
   font-size: var(--fs-sm);
 }
