@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -116,6 +116,25 @@ describe('createSofficePdfConverter', () => {
     ]);
   });
 
+  it.runIf(process.platform === 'darwin')('macOS 的 LibreOffice IPC 留在受限作业目录', async () => {
+    const recorded: Recorded = { policies: [], requests: [] };
+    let socketPath = '';
+    await converterWith(
+      recorded,
+      fakeRunner(recorded, async (request) => {
+        const socketArg = request.argv.find((arg) => arg.startsWith('-env:OSL_SOCKET_PATH='));
+        socketPath = socketArg?.slice('-env:OSL_SOCKET_PATH='.length) ?? '';
+        expect(socketPath).not.toBe('');
+        expect(await realpath(socketPath)).toBe(request.cwd);
+        const outdir = request.argv[request.argv.indexOf('--outdir') + 1] ?? '';
+        await writeFile(path.join(outdir, 'input.pdf'), '%PDF');
+        return OK;
+      }),
+    ).toPdf({ name: 'a.docx', bytes: new Uint8Array([1]) });
+
+    await expect(lstat(socketPath)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it('子进程环境只给白名单里的键，HOME 与临时目录指进作业目录', async () => {
     const recorded: Recorded = { policies: [], requests: [] };
     await converterWith(recorded).toPdf({ name: 'a.xlsx', bytes: new Uint8Array([1]) });
@@ -137,6 +156,14 @@ describe('createSofficePdfConverter', () => {
     await failing.toPdf({ name: 'b.docx', bytes: new Uint8Array([1]) }).catch(() => undefined);
 
     expect(recorded.requests.map((request) => existsSync(request.cwd))).toEqual([false, false]);
+    for (const request of recorded.requests) {
+      const socketArg = request.argv.find((arg) => arg.startsWith('-env:OSL_SOCKET_PATH='));
+      if (socketArg !== undefined) {
+        await expect(lstat(socketArg.slice('-env:OSL_SOCKET_PATH='.length))).rejects.toMatchObject({
+          code: 'ENOENT',
+        });
+      }
+    }
     expect(await readdir(path.join(root, 'jobs'))).toEqual([]);
   });
 
