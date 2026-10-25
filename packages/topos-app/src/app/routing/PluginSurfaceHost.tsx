@@ -386,8 +386,8 @@ function FailedState(props: {
       reason={props.reason}
       text={
         props.reason === 'timeout'
-          ? `「${props.title}」未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载。请检查连接后重试。`
-          : `「${props.title}」未能打开。请检查连接后重试。`
+          ? `「${props.title}」未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载。请重新加载；如仍失败，请在「插件」页检查状态。`
+          : `「${props.title}」未能打开。请重新加载；如仍失败，请在「插件」页检查状态。`
       }
       action={
         <Button className={styles.stateAction ?? ''} onClick={props.onRetry}>
