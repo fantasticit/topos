@@ -16,7 +16,17 @@
  *
  * 一个进程级队列、并发 1：LibreOffice 一次起一个就够慢了，并发起来只会互相抢 CPU 与内存。
  */
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -97,6 +107,7 @@ interface Job {
   readonly profile: string;
   readonly tmp: string;
   readonly out: string;
+  readonly socketAlias?: string;
 }
 
 async function openJob(workRoot: string): Promise<Job> {
@@ -108,17 +119,30 @@ async function openJob(workRoot: string): Promise<Job> {
     profile: path.join(dir, 'profile'),
     tmp: path.join(dir, 'tmp'),
     out: path.join(dir, 'out'),
+    // LibreOffice 的 OSL pipe 忽略 TMPDIR。macOS 上用短别名把 socket 留在
+    // 唯一可写的作业目录内，并避免较长的用户目录超过 Unix socket 路径上限。
+    ...(process.platform === 'darwin'
+      ? { socketAlias: `/private/tmp/topos-lo-${randomBytes(6).toString('hex')}` }
+      : {}),
   };
-  await Promise.all([
-    mkdir(path.join(job.profile, 'user'), { recursive: true }),
-    mkdir(job.tmp),
-    mkdir(job.out),
-  ]);
-  await writeFile(
-    path.join(job.profile, 'user', 'registrymodifications.xcu'),
-    REGISTRY_MODIFICATIONS,
-  );
-  return job;
+  try {
+    await Promise.all([
+      mkdir(path.join(job.profile, 'user'), { recursive: true }),
+      mkdir(job.tmp),
+      mkdir(job.out),
+    ]);
+    await writeFile(
+      path.join(job.profile, 'user', 'registrymodifications.xcu'),
+      REGISTRY_MODIFICATIONS,
+    );
+    if (job.socketAlias !== undefined) {
+      await symlink(job.dir, job.socketAlias);
+    }
+    return job;
+  } catch (error) {
+    await rm(job.dir, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 function childEnv(
@@ -175,6 +199,7 @@ async function runConfined(
 ): Promise<ProcessRunResult> {
   const argv = [
     options.executable,
+    ...(job.socketAlias === undefined ? [] : [`-env:OSL_SOCKET_PATH=${job.socketAlias}`]),
     `-env:UserInstallation=${pathToFileURL(job.profile).href}`,
     ...args,
   ];
@@ -206,7 +231,13 @@ async function withJob<T>(workRoot: string, work: (job: Job) => Promise<T>): Pro
   try {
     return await work(job);
   } finally {
-    await rm(job.dir, { recursive: true, force: true });
+    try {
+      if (job.socketAlias !== undefined) {
+        await unlink(job.socketAlias);
+      }
+    } finally {
+      await rm(job.dir, { recursive: true, force: true });
+    }
   }
 }
 
