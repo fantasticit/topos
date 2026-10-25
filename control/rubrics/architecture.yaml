@@ -15,6 +15,6 @@ items:
     pass: 插件不读取平台内部或别的插件的键空间，跨插件依赖在包清单和 manifest 中声明
     scope: ['packages/topos-plugin-*/**']
   - id: R3
-    question: control 文档中的规则是否都有执行者（插件、判例或准则条目），而不是只靠文字？
-    pass: 每条规范性语句都带有执行者引用
+    question: 本次新增或修改的 control 与入口规则是否有实际执行者，并与项目检查或评审流程接通？
+    pass: 逐项对照本次规则增量与对应插件、检查步骤或准则；已有而未修改的无引用语句不计为本次已覆盖
     scope: ['control/**', 'AGENTS.md']
