@@ -94,6 +94,9 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
     }
     void loadModule(src)
       .then(async (module) => {
+        if (disposed) {
+          return;
+        }
         if (module.__toposSurfaceCss !== undefined) {
           const style = document.createElement('style');
           style.textContent = module.__toposSurfaceCss;

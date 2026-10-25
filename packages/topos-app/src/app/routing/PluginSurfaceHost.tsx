@@ -122,7 +122,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
           return;
         }
         clearTimeout(timer);
-        setFailure(parsed === null ? 'open' : 'resource');
+        setFailure(parsed === null ? 'open' : 'address');
       })
       .catch(() => {
         if (!disposed) {
@@ -293,7 +293,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   }
   return src === null ? (
     <FailedState
-      reason="resource"
+      reason="address"
       title={props.surface.title}
       onRetry={() => setAttempt((previous) => previous + 1)}
     />
@@ -402,9 +402,12 @@ function failureText(reason: SurfaceFailureReason, title: string): string {
     return `「${title}」未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载。${next}`;
   }
   if (reason === 'resource') {
-    return `「${title}」未能打开，插件界面资源当前不可用。${next}`;
+    return `「${title}」未能打开，插件界面在加载或启动时出错。${next}`;
   }
-  return `「${title}」未能打开，后台服务未提供可用的界面加载信息。${next}`;
+  if (reason === 'address') {
+    return `「${title}」未能打开，界面加载地址不可用。${next}`;
+  }
+  return `「${title}」未能打开，未能取得打开界面所需的会话信息。${next}`;
 }
 
 function SurfaceState(props: {

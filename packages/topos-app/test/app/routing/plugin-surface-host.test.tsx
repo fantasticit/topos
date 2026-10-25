@@ -134,6 +134,46 @@ describe('通用插件界面容器', () => {
     expect(dispose).not.toHaveBeenCalled();
   });
 
+  it('取消页面后迟到的嵌入式模块不注入样式也不执行挂载', async () => {
+    let finish!: (module: { __toposSurfaceCss: string; mountPluginSurface: () => void }) => void;
+    const module = new Promise<{
+      __toposSurfaceCss: string;
+      mountPluginSurface: () => void;
+    }>((resolve) => {
+      finish = resolve;
+    });
+    const mount = vi.fn();
+    const loadModule = vi.fn(() => module);
+    const bridge = bridgeOf(async () => ({
+      path: '/plugin-surface/opaque/dist/surface.js',
+      nonce: 'surface-nonce',
+      sessionToken: 'surface-session',
+      generation: 1,
+      execution: 'embedded',
+      exportName: 'mountPluginSurface',
+    }));
+    const descriptor = { ...surface, execution: 'embedded' as const };
+    const view = render(
+      <PluginSurfaceHost active bridge={bridge} loadModule={loadModule} surface={descriptor} />,
+    );
+    await waitFor(() => expect(loadModule).toHaveBeenCalledTimes(1));
+    const container = document.querySelector('[data-plugin-surface]');
+    view.rerender(
+      <PluginSurfaceHost
+        active={false}
+        bridge={bridge}
+        loadModule={loadModule}
+        surface={descriptor}
+      />,
+    );
+    await act(async () =>
+      finish({ __toposSurfaceCss: '.late-module {}', mountPluginSurface: mount }),
+    );
+
+    expect(mount).not.toHaveBeenCalled();
+    expect(container?.querySelector('style')).toBeNull();
+  });
+
   it('嵌入式挂载入口已返回但首轮请求未完成时继续显示骨架', async () => {
     let finish!: (value: unknown) => void;
     const pending = new Promise<unknown>((resolve) => {
@@ -238,7 +278,32 @@ describe('通用插件界面容器', () => {
     await waitFor(() => expect(onFailure).toHaveBeenCalledWith('resource'));
   });
 
-  it('会话有效但界面地址不可用时报告资源原因', async () => {
+  it('嵌入式挂载失败时报告启动阶段原因', async () => {
+    const onFailure = vi.fn();
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(async () => ({
+          path: '/plugin-surface/opaque/dist/surface.js',
+          nonce: 'surface-nonce',
+          sessionToken: 'surface-session',
+          generation: 1,
+          execution: 'embedded',
+          exportName: 'mountPluginSurface',
+        }))}
+        loadModule={async () => ({
+          mountPluginSurface: () => {
+            throw new Error('挂载中断');
+          },
+        })}
+        onFailure={onFailure}
+        surface={{ ...surface, execution: 'embedded' }}
+      />,
+    );
+    await waitFor(() => expect(onFailure).toHaveBeenCalledWith('resource'));
+  });
+
+  it('会话有效但界面地址不可用时报告地址原因', async () => {
     const onFailure = vi.fn();
     render(
       <PluginSurfaceHost
@@ -256,7 +321,7 @@ describe('通用插件界面容器', () => {
         surface={surface}
       />,
     );
-    await waitFor(() => expect(onFailure).toHaveBeenCalledWith('resource'));
+    await waitFor(() => expect(onFailure).toHaveBeenCalledWith('address'));
   });
 
   it('连续首批读取尚未全部结束时不提前展示嵌入式页面', async () => {
