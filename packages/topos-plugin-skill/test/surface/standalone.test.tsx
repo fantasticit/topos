@@ -107,6 +107,9 @@ describe('技能插件独立界面', () => {
     );
 
     await user.click(screen.getByRole('radio', { name: '本地文件夹' }));
+    expect((screen.getByRole('radio', { name: '本地文件夹' }) as HTMLInputElement).checked).toBe(
+      true,
+    );
     await user.type(screen.getByRole('textbox', { name: '文件夹路径' }), '/tmp/research');
     await user.click(document.querySelector('.ant-modal-footer .ant-btn-primary')!);
 
@@ -160,6 +163,34 @@ describe('技能插件独立界面', () => {
     expect(
       (document.querySelector('.ant-modal-footer .ant-btn-primary') as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+
+  it('目录安装期间锁定来源、路径与覆盖选择', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    let finish!: (names: readonly string[]) => void;
+    const pending = new Promise<readonly string[]>((resolve) => {
+      finish = resolve;
+    });
+    const installDirectory = vi.fn(() => pending);
+    render(
+      <SkillInstaller
+        open
+        items={[]}
+        service={{ installDirectory } as unknown as SkillSurfaceService}
+        onClose={vi.fn()}
+        onInstalled={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('radio', { name: '本地文件夹' }));
+    await user.type(screen.getByRole('textbox', { name: '文件夹路径' }), '/tmp/research');
+    await user.click(document.querySelector('.ant-modal-footer .ant-btn-primary')!);
+    await waitFor(() => expect(installDirectory).toHaveBeenCalledWith('/tmp/research', false));
+    expect((screen.getByRole('radio', { name: '压缩包' }) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole('textbox', { name: '文件夹路径' }) as HTMLInputElement).disabled).toBe(
+      true,
+    );
+    expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true);
+    finish(['research']);
   });
 
   it('压缩包传输期间不能关闭安装弹窗', async () => {

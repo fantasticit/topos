@@ -123,8 +123,9 @@ describe('技能插件控制面', () => {
 
   it('本机路径安装与显式覆盖都由插件兑现', async () => {
     const home = await homeOf();
-    const source = path.join(await homeOf(), 'charts.tar.gz');
-    await writeFile(source, ARCHIVE);
+    const source = path.join(await homeOf(), 'charts');
+    await mkdir(source);
+    await writeFile(path.join(source, 'SKILL.md'), '# 图表\n');
 
     await expect(
       handleSkillControl({ home }, 'skill.install-dir', { source, force: false }),
@@ -132,6 +133,18 @@ describe('技能插件控制面', () => {
     await expect(
       handleSkillControl({ home }, 'skill.install-dir', { source, force: true }),
     ).resolves.toEqual({ installed: ['charts'] });
+  });
+
+  it('目录安装拒绝压缩包文件和不存在的路径', async () => {
+    const home = await homeOf();
+    const archive = path.join(await homeOf(), 'charts.tar.gz');
+    await writeFile(archive, ARCHIVE);
+    for (const source of [archive, path.join(home, 'missing')]) {
+      await expect(
+        handleSkillControl({ home }, 'skill.install-dir', { source }),
+      ).rejects.toMatchObject({ code: 'INVALID_PARAMS' });
+    }
+    expect(await readdir(userSkillsOf(home, 'local')).catch(() => [])).toEqual([]);
   });
 
   it('列表、读取、写入与删除都由插件控制面兑现', async () => {

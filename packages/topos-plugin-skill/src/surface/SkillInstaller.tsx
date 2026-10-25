@@ -26,7 +26,7 @@ export function SkillInstaller(props: {
   const available =
     source === 'archive' ? file !== undefined : isAbsoluteDirectoryPath(directory.trim());
   const install = async (): Promise<void> => {
-    if (!available || (clash && !force)) {
+    if (busy || !available || (clash && !force)) {
       return;
     }
     setBusy(true);
@@ -52,7 +52,7 @@ export function SkillInstaller(props: {
       title="安装技能"
       okText="安装"
       cancelText="关闭"
-      okButtonProps={{ disabled: !available || (clash && !force) }}
+      okButtonProps={{ disabled: busy || !available || (clash && !force) }}
       cancelButtonProps={{ disabled: busy }}
       confirmLoading={busy}
       closable={!busy}
@@ -68,6 +68,7 @@ export function SkillInstaller(props: {
     >
       <Radio.Group
         className="skill-install-source"
+        disabled={busy}
         value={source}
         onChange={(event) => {
           setSource(event.target.value as 'archive' | 'directory');
@@ -98,12 +99,17 @@ export function SkillInstaller(props: {
         }}
       />
       {source === 'archive' ? (
-        <Button icon={<UploadSimple size={15} />} onClick={() => input.current?.click()}>
+        <Button
+          disabled={busy}
+          icon={<UploadSimple size={15} />}
+          onClick={() => input.current?.click()}
+        >
           选择压缩包
         </Button>
       ) : (
         <Input
           aria-label="文件夹路径"
+          disabled={busy}
           placeholder="输入本机文件夹的绝对路径"
           value={directory}
           onChange={(event) => {
@@ -118,11 +124,28 @@ export function SkillInstaller(props: {
         </p>
       )}
       {source === 'directory' || clash ? (
-        <Checkbox checked={force} onChange={(event) => setForce(event.target.checked)}>
+        <Checkbox
+          checked={force}
+          disabled={busy}
+          onChange={(event) => setForce(event.target.checked)}
+        >
           如有同名技能，覆盖原有内容（不可撤销）
         </Checkbox>
       ) : null}
-      {failure === '' ? null : <Alert type="error" showIcon title={failure} />}
+      {failure === '' ? null : (
+        <Alert
+          type="error"
+          showIcon
+          title="安装失败"
+          description={
+            <>
+              <span>{failure}</span>
+              <br />
+              请检查安装来源和读取权限；如需替换同名技能，请勾选覆盖后重试。
+            </>
+          }
+        />
+      )}
     </Modal>
   );
 }
