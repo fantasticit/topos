@@ -136,10 +136,11 @@ describe('通用插件界面容器', () => {
 
   it('目录刷新主题清单后，保留的嵌入式页面按新清单订阅', async () => {
     let subscribe!: (topic: string, onError: (error: Error) => void) => void;
+    const closeTopic = vi.fn();
     const openPluginTopic = vi.fn(async (request: { pluginId: string; topic: string }) => ({
       subscriptionId: 'fixture-subscription',
       plugin: { id: request.pluginId, version: '1.0.0', generation: 1, topic: request.topic },
-      close() {},
+      close: closeTopic,
       closed: new Promise<never>(() => undefined),
     }));
     const bridge = {
@@ -182,6 +183,8 @@ describe('通用插件界面容器', () => {
     await waitFor(() =>
       expect(document.querySelector('[data-surface-ready="true"]')).not.toBeNull(),
     );
+    subscribe('fixture.old', vi.fn());
+    await waitFor(() => expect(openPluginTopic).toHaveBeenCalledTimes(1));
     view.rerender(
       <PluginSurfaceHost
         active
@@ -190,9 +193,10 @@ describe('通用插件界面容器', () => {
         surface={{ ...descriptor, topics: ['fixture.new'] }}
       />,
     );
+    await waitFor(() => expect(closeTopic).toHaveBeenCalledTimes(1));
     const onError = vi.fn();
     subscribe('fixture.new', onError);
-    await waitFor(() => expect(openPluginTopic).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(openPluginTopic).toHaveBeenCalledTimes(2));
     expect(onError).not.toHaveBeenCalled();
   });
 

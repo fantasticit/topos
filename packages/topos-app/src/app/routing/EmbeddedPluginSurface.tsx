@@ -8,7 +8,11 @@ import {
   type EmbeddedSurfaceClient,
 } from './plugin-surface-embedded-client.js';
 import type { SurfaceChannel } from './plugin-surface-port.js';
-import { createSurfaceTopicBridge, type SurfaceTopicSource } from './plugin-surface-topics.js';
+import {
+  createSurfaceTopicBridge,
+  type SurfaceTopicBridge,
+  type SurfaceTopicSource,
+} from './plugin-surface-topics.js';
 import styles from './plugin-surface-host.module.css';
 
 export interface EmbeddedSurfaceModule {
@@ -41,6 +45,7 @@ type Mount = (
 export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
   const { exportName, loadModule, source, src, surface } = props;
   const container = useRef<HTMLDivElement>(null);
+  const topicBridge = useRef<SurfaceTopicBridge | undefined>(undefined);
   const currentSurface = useRef(surface);
   const instances = useRef(props.instances);
   const callbacks = useRef(props);
@@ -69,6 +74,7 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
       source: () => source,
       post: (push) => receiveTopic(push),
     });
+    topicBridge.current = topics;
     const channel: SurfaceChannel = {
       topics,
       ...(callbacks.current.onReport === undefined ? {} : { report: callbacks.current.onReport }),
@@ -125,12 +131,14 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
       });
     return () => {
       disposed = true;
+      topicBridge.current = undefined;
       finishDisposed();
       unmount?.();
       handle.client.close();
       host.replaceChildren();
     };
   }, [exportName, loadModule, source, src, surface.id, surface.pluginId]);
+  useEffect(() => topicBridge.current?.refresh());
 
   return <div ref={container} className={styles.embedded} data-plugin-surface={surface.id} />;
 }

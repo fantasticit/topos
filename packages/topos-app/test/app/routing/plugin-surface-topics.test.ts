@@ -128,6 +128,24 @@ describe('分区桥：主题订阅授权', () => {
     expect(pushes).toEqual([]);
   });
 
+  it('目录撤销八条静默订阅时释放额度，允许新主题订阅', async () => {
+    const host = topicSource();
+    let declared: readonly string[] = ['fixture.old'];
+    const bridge = createSurfaceTopicBridge({
+      pluginId: '@fixture/section-owner',
+      topics: () => declared,
+      source: () => host.source,
+      post: () => undefined,
+    });
+    for (let index = 0; index < 8; index += 1) {
+      await bridge.subscribe(`old-${String(index)}`, 'fixture.old');
+    }
+    declared = ['fixture.new'];
+
+    await expect(bridge.subscribe('new', 'fixture.new')).resolves.toEqual({ accepted: true });
+    expect(host.opened.slice(0, 8).every((entry) => entry.closedByClient())).toBe(true);
+  });
+
   it('目录没给出主题清单时 fail-closed', async () => {
     const host = topicSource();
     const { bridge } = bridgeFor(undefined, host.source);

@@ -10,6 +10,7 @@ function topicsProbe(
   return {
     subscribe: vi.fn(subscribe),
     unsubscribe: vi.fn(() => ({ accepted: true as const })),
+    refresh: vi.fn(),
     dispose: vi.fn(),
   };
 }

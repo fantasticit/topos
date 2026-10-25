@@ -93,6 +93,8 @@ it('输入框内扩展在首次上报前可见加载态，打开失败时错误�
     expect(await retry.evaluate((element) => document.activeElement === element)).toBe(true);
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.documentElement.dataset.openAttempts === '2');
+    await alert.waitFor();
+    expect(await retry.evaluate((element) => document.activeElement === element)).toBe(true);
   } finally {
     await page.close();
   }

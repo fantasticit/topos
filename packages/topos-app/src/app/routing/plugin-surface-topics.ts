@@ -24,6 +24,8 @@ export interface SurfaceTopicSource {
 export interface SurfaceTopicBridge {
   subscribe(subscriptionId: string, topic: string): Promise<{ readonly accepted: true }>;
   unsubscribe(subscriptionId: string): { readonly accepted: true };
+  /** 目录刷新后主动关闭已撤销的主题，释放订阅额度。 */
+  refresh(): void;
   /** 端口关闭、界面卸载或插件停用：关掉全部宿主订阅，此后一条都不再投递。 */
   dispose(): void;
 }
@@ -109,6 +111,7 @@ export function createSurfaceTopicBridge(input: {
 
   return {
     async subscribe(subscriptionId, topic) {
+      revokeUndeclared(entries, allowed);
       if (disposed || !allowed(topic)) {
         throw new Error('该界面无权订阅这个主题。');
       }
@@ -133,14 +136,31 @@ export function createSurfaceTopicBridge(input: {
       entry?.subscription?.close();
       return { accepted: true };
     },
+    refresh: () => revokeUndeclared(entries, allowed),
     dispose() {
       disposed = true;
-      for (const entry of entries.values()) {
-        entry.subscription?.close();
-      }
-      entries.clear();
+      closeEntries(entries);
     },
   };
+}
+
+function closeEntries(entries: Map<string, TopicEntry>): void {
+  for (const entry of entries.values()) {
+    entry.subscription?.close();
+  }
+  entries.clear();
+}
+
+function revokeUndeclared(
+  entries: Map<string, TopicEntry>,
+  allowed: (topic: string) => boolean,
+): void {
+  for (const [subscriptionId, entry] of entries) {
+    if (!allowed(entry.topic)) {
+      entries.delete(subscriptionId);
+      entry.subscription?.close();
+    }
+  }
 }
 
 function topicsAllowed(
