@@ -15,6 +15,7 @@ export interface OpenPluginTopicRequest {
   readonly topic: string;
   readonly cursor?: string | undefined;
   readonly listener: (event: PluginTopicEvent) => void | Promise<void>;
+  readonly signal?: AbortSignal | undefined;
 }
 
 export interface PluginTopicClosure {
@@ -38,6 +39,7 @@ interface PendingSubscription {
   readonly request: OpenPluginTopicRequest;
   readonly resolve: (subscription: PluginTopicSubscription) => void;
   readonly reject: (error: Error) => void;
+  readonly removeAbort: () => void;
 }
 
 interface ActiveSubscription {
@@ -93,6 +95,7 @@ class BrowserPluginTopicClient implements PluginTopicClient {
     }
     this.disconnected = error;
     for (const entry of this.pending.values()) {
+      entry.removeAbort();
       entry.reject(error);
     }
     this.pending.clear();
@@ -128,6 +131,7 @@ class BrowserPluginTopicClient implements PluginTopicClient {
     if (entry === undefined) {
       return;
     }
+    entry.removeAbort();
     const wrongOwner = frame.plugin.id !== entry.request.pluginId;
     const duplicateSubscription = this.active.has(frame.subscriptionId);
     if (wrongOwner || duplicateSubscription) {
@@ -228,6 +232,7 @@ class BrowserPluginTopicClient implements PluginTopicClient {
       if (frame.requestId !== undefined) {
         const entry = this.pending.get(frame.requestId);
         this.pending.delete(frame.requestId);
+        entry?.removeAbort();
         entry?.reject(new Error(frame.message));
       }
       if (frame.subscriptionId !== undefined) {
@@ -240,10 +245,28 @@ class BrowserPluginTopicClient implements PluginTopicClient {
     if (this.disconnected !== undefined) {
       return Promise.reject(this.disconnected);
     }
+    if (request.signal?.aborted) {
+      return Promise.reject(new Error('订阅已取消。'));
+    }
     const requestId = `plugin-topic-${String(this.nextRequest)}`;
     this.nextRequest += 1;
+    const abort = (): void => {
+      const entry = this.pending.get(requestId);
+      if (entry === undefined) {
+        return;
+      }
+      this.pending.delete(requestId);
+      entry.removeAbort();
+      this.sendFrame({ type: 'plugin-unsubscribe', requestId });
+      entry.reject(new Error('订阅已取消。'));
+    };
     const openedPromise = new Promise<PluginTopicSubscription>((resolve, reject) => {
-      this.pending.set(requestId, { request, resolve, reject });
+      this.pending.set(requestId, {
+        request,
+        resolve,
+        reject,
+        removeAbort: () => request.signal?.removeEventListener('abort', abort),
+      });
     });
     this.sendFrame({
       type: 'plugin-subscribe',
@@ -252,6 +275,12 @@ class BrowserPluginTopicClient implements PluginTopicClient {
       topic: request.topic,
       ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
     });
+    if (this.pending.has(requestId) && request.signal !== undefined) {
+      request.signal.addEventListener('abort', abort, { once: true });
+      if (request.signal.aborted) {
+        abort();
+      }
+    }
     return openedPromise;
   }
 

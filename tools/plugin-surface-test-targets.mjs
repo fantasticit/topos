@@ -1,6 +1,13 @@
 /** 通用插件表面由宿主用例真实渲染，覆盖骨架和嵌入式首批请求。 */
 export const PLUGIN_SURFACE_TEST_TARGETS = [
   [
+    'packages/topos-app/src/platform/host/plugin-topic-client.ts',
+    [
+      'test/platform/host/plugin-topic-bridge.test.ts',
+      'test/app/routing/plugin-surface-topics.test.ts',
+    ],
+  ],
+  [
     'packages/topos-app/src/app/routing/plugin-surface-activity.ts',
     ['test/app/routing/plugin-surface-host.test.tsx'],
   ],

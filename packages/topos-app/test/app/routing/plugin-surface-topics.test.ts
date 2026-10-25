@@ -186,6 +186,63 @@ describe('分区桥：主题订阅授权', () => {
 });
 
 describe('分区桥：撤销与重新同步', () => {
+  it('反复隐藏与返回会取消旧打开请求，不耗尽宿主订阅额度', async () => {
+    let outstanding = 0;
+    const source = {
+      openPluginTopic(request: OpenPluginTopicRequest): Promise<PluginTopicSubscription> {
+        if (outstanding >= 64) {
+          return Promise.reject(new Error('subscription-limit'));
+        }
+        outstanding += 1;
+        return new Promise((_, reject) => {
+          request.signal?.addEventListener('abort', () => {
+            outstanding -= 1;
+            reject(new Error('cancelled'));
+          });
+        });
+      },
+    };
+    const { bridge } = bridgeFor(['fixture.updates'], source);
+    const first = bridge.subscribe('sub-a', 'fixture.updates');
+    for (let index = 0; index < 65; index += 1) {
+      bridge.suspend();
+      if (index === 0) {
+        await expect(first).resolves.toEqual({ accepted: true });
+      }
+      expect(outstanding).toBe(0);
+      bridge.resume();
+      await settle();
+      expect(outstanding).toBe(1);
+    }
+    bridge.dispose();
+    expect(outstanding).toBe(0);
+  });
+
+  it('同步切走再返回时旧请求应答不改变新连接的投递状态', async () => {
+    const host = topicSource();
+    let first = true;
+    const source = {
+      openPluginTopic(request: OpenPluginTopicRequest): Promise<PluginTopicSubscription> {
+        if (!first) {
+          return host.source.openPluginTopic(request);
+        }
+        first = false;
+        return new Promise(() => undefined);
+      },
+    };
+    const { bridge } = bridgeFor(['fixture.updates'], source);
+    const pending = bridge.subscribe('sub-a', 'fixture.updates');
+    bridge.suspend();
+    bridge.resume();
+    await expect(pending).resolves.toEqual({ accepted: true });
+    await settle();
+    expect(host.opened).toHaveLength(1);
+
+    host.opened[0]?.end({ code: 'CONNECTION_CLOSED', message: '连接已断开。' });
+    await settle();
+    expect(host.opened).toHaveLength(1);
+  });
+
   it('旧订阅失败不能删除复用相同标识的新订阅', async () => {
     const host = topicSource();
     let failOld!: (error: Error) => void;

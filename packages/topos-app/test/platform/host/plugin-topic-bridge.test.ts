@@ -100,6 +100,25 @@ async function flushMicrotasks(): Promise<void> {
 }
 
 describe('宿主桥插件主题', () => {
+  it('尚未打开的订阅可按请求编号取消，释放宿主额度', async () => {
+    TopicSocket.instances = [];
+    const bridge = await openHostBridge(endpoint(), TopicSocket);
+    const agent = TopicSocket.instances[1]!;
+    const abort = new AbortController();
+    const opening = bridge.openPluginTopic!({
+      pluginId: 'publisher',
+      topic: 'tasks.changed',
+      listener: () => undefined,
+      signal: abort.signal,
+    });
+    const requestId = topicRequestOf(agent.sent[0]).requestId;
+
+    abort.abort();
+    await expect(opening).rejects.toThrow();
+    expect(agent.sent.at(-1)).toEqual({ type: 'plugin-unsubscribe', requestId });
+    bridge.close();
+  });
+
   it('并发订阅按 requestId 结算，乱序的普通信封仍交给原监听器', async () => {
     TopicSocket.instances = [];
     const bridge = await openHostBridge(endpoint(), TopicSocket);
