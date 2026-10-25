@@ -10,6 +10,11 @@
   position: relative;
 }
 
+.surface:focus {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
 .surface[data-surface-ready='false'] {
   min-height: 96px;
 }

@@ -321,6 +321,37 @@ describe('通用插件界面容器', () => {
     await screen.findByTitle('夹具页面');
   });
 
+  it('重试成功后不会夺走嵌入式页面子控件的焦点', async () => {
+    const call = vi.fn().mockRejectedValueOnce(new Error('暂不可用')).mockResolvedValue({
+      path: '/plugin-surface/opaque/dist/surface.js',
+      nonce: 'retry-nonce',
+      sessionToken: 'retry-session',
+      generation: 2,
+      execution: 'embedded',
+      exportName: 'mountPluginSurface',
+    });
+    let child!: HTMLButtonElement;
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(call)}
+        loadModule={async () => ({
+          mountPluginSurface: (element: HTMLElement) => {
+            child = document.createElement('button');
+            element.append(child);
+            child.focus();
+          },
+        })}
+        surface={{ ...surface, execution: 'embedded' }}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button'));
+    await waitFor(() =>
+      expect(document.querySelector('[data-surface-ready="true"]')).not.toBeNull(),
+    );
+    expect(document.activeElement).toBe(child);
+  });
+
   it('嵌入式资源加载失败时向外层报告资源原因', async () => {
     const onFailure = vi.fn();
     render(

@@ -340,7 +340,7 @@ function LoadingSurface(props: {
 }) {
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (props.focus) {
+    if (props.focus && !props.ready) {
       container.current?.focus();
     }
   }, [props.focus, props.ready]);
