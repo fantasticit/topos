@@ -135,7 +135,8 @@
           "icon": "first-aid-kit",
           "slot": "settings",
           "layout": "panel",
-          "entry": "dist/surface-app/diagnostics/index.html",
+          "entry": "dist/surface-app/diagnostics-embedded.js",
+          "execution": "embedded",
           "lifecycle": "runtime",
           "settingsPlacement": "diagnostics"
         }
@@ -253,7 +254,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded && vite build --config vite.surface.config.ts --mode embedded-diagnostics",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",

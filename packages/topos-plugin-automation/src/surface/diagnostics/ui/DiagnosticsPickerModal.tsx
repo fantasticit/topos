@@ -107,7 +107,16 @@ export function DiagnosticsPickerModal(props: {
       destroyOnHidden
       zIndex={1100}
     >
-      <div className={styles.box} data-diagnostics-picker="">
+      <div
+        className={styles.box}
+        data-diagnostics-picker=""
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.stopPropagation();
+            props.onClose();
+          }
+        }}
+      >
         <header className={styles.head}>
           <h3 className={styles.title}>选择要导出的内容</h3>
           <Button type="text" aria-label="关闭" icon={<X size={16} />} onClick={props.onClose} />

@@ -1,31 +1,63 @@
-import { Modal } from 'antd';
-import { useEffect, useState } from 'react';
+import { ConfigProvider, Modal, theme } from 'antd';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
-import { DiagnosticsPickerModal } from '@/surface/diagnostics/ui/DiagnosticsPickerModal.js';
+import { mountPluginSurface } from '@/surface/diagnostics/embedded.js';
 import '@/surface/standalone.css';
 
-function Fixture() {
-  const [pickerOpen, setPickerOpen] = useState(true);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+const scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
+document.documentElement.dataset['scheme'] = scheme;
+
+const client: PluginSurfaceClient = {
+  call: async (method) => (method === 'appearance.tokens' ? { appearance: { scheme } } : undefined),
+  callControl: async () => ({ tasks: [], sessions: [], unreadableWorkspaces: [] }),
+  subscribe: () => () => undefined,
+  report: async () => undefined,
+  onInstances: () => () => undefined,
+  close: () => undefined,
+};
+
+function EmbeddedDiagnostics() {
+  const surface = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    // 让外层 portal 后创建：同层级时它会真实挡住导出选择弹窗。
-    const timer = setTimeout(() => setSettingsOpen(true), 50);
-    return () => clearTimeout(timer);
+    const element = surface.current;
+    if (element === null) {
+      return;
+    }
+    let dispose: (() => void) | undefined;
+    let closed = false;
+    void mountPluginSurface(element, client).then((unmount) => {
+      if (closed) {
+        unmount();
+      } else {
+        dispose = unmount;
+      }
+    });
+    return () => {
+      closed = true;
+      dispose?.();
+    };
   }, []);
+  return <div ref={surface} data-plugin-surface-root="automation-diagnostics" />;
+}
+
+function Fixture() {
+  const [settingsOpen, setSettingsOpen] = useState(true);
   return (
-    <>
-      <DiagnosticsPickerModal
-        open={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        onLoad={async () => ({ tasks: [], sessions: [], unreadableWorkspaces: [] })}
-        onConfirm={() => undefined}
-      />
-      <Modal open={settingsOpen} title="设置" footer={null} zIndex={1000}>
-        诊断信息
+    <ConfigProvider
+      theme={{ algorithm: scheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm }}
+    >
+      <Modal
+        open={settingsOpen}
+        title="设置"
+        footer={null}
+        zIndex={1000}
+        onCancel={() => setSettingsOpen(false)}
+      >
+        <EmbeddedDiagnostics />
       </Modal>
-      <output data-picker-closed={String(!pickerOpen)} />
-    </>
+    </ConfigProvider>
   );
 }
 

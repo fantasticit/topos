@@ -35,8 +35,8 @@ const plugin: ToposPluginModule = Object.freeze({
       AUTOMATION_DIAGNOSTICS_SURFACE.id,
       Object.freeze({
         definition: AUTOMATION_DIAGNOSTICS_SURFACE,
-        entry: './surface/diagnostics/entry.js',
-        export: 'mountAutomationDiagnosticsSurface',
+        entry: 'dist/surface-app/diagnostics-embedded.js',
+        export: 'mountPluginSurface',
       }),
     );
     registrar.register('background-service', 'automation-scheduler', automationBackgroundService);
