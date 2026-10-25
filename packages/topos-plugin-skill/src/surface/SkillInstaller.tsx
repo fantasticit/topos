@@ -68,9 +68,9 @@ export function SkillInstaller(props: {
         setDirectory(path);
         setForce(false);
       }
-    } catch (error) {
+    } catch {
       setFailureSource('pick');
-      setFailure(messageOf(error));
+      setFailure('当前无法获取有效的本地文件夹路径。');
     } finally {
       restorePickerFocus.current = true;
       setPicking(false);

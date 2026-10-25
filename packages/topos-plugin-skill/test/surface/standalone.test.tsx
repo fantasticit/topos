@@ -173,11 +173,11 @@ describe('技能插件独立界面', () => {
     ).toBe(true);
   });
 
-  it('选择器失败时保留错误原因，并允许重新选择', async () => {
+  it('选择器失败时说明原因并允许重新选择', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const pickDirectory = vi
       .fn()
-      .mockRejectedValueOnce(new Error('系统选择器无法打开'))
+      .mockRejectedValueOnce(new Error('Tauri invoke pick_path failed at /Users/private'))
       .mockResolvedValueOnce('/tmp/research');
     render(
       <SkillInstaller
@@ -190,9 +190,9 @@ describe('技能插件独立界面', () => {
     );
     await user.click(screen.getByRole('radio', { name: '本地文件夹' }));
     await user.click(screen.getByRole('button', { name: '选择文件夹' }));
-    await waitFor(() =>
-      expect(screen.getByRole('alert').textContent).toContain('系统选择器无法打开'),
-    );
+    await waitFor(() => expect(screen.getByRole('alert')).not.toBeNull());
+    expect(screen.getByRole('alert').textContent).not.toContain('Tauri invoke');
+    expect(screen.getByRole('alert').textContent).not.toContain('/Users/private');
     await user.click(screen.getByRole('button', { name: '选择文件夹' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(screen.getByText('/tmp/research')).not.toBeNull();
