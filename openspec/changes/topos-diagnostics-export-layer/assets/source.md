@@ -1,1 +1,1 @@
-本图由 Pillow 绘制。编辑文字和版式时同步更新 design.md 与 draft-v1.png。
+初稿的可编辑绘图源为 `source.py`，在此目录运行 `python3 source.py` 可重新生成 `draft-v1.png`。修改布局后同步更新 `design.md` 与 `specs/ui/spec.md`。
