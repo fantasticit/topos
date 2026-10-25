@@ -256,6 +256,7 @@
     "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage --workspace vitest.coverage.workspace.ts",
     "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
@@ -289,6 +290,7 @@
     "@testing-library/react": "^16.2.0",
     "@testing-library/user-event": "^14.6.1",
     "jsdom": "^26.0.0",
+    "playwright": "1.62.1",
     "eslint-plugin-react": "^7.37.1",
     "eslint-plugin-react-hooks": "^4.6.2"
   },
