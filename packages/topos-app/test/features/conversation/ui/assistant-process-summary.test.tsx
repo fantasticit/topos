@@ -69,6 +69,48 @@ describe('助手消息完成后收敛过程', () => {
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
+  it('穿插其他发言者后，下一轮仍取得自己的完成状态', () => {
+    const transcript = stateOf([
+      { id: 'user-1', kind: 'text', role: 'user', frozen: true, seq: 1, text: '先检查' },
+      { id: 'host-1', kind: 'text', frozen: true, seq: 2, text: '已检查' },
+      { id: 'user-2', kind: 'text', role: 'user', frozen: true, seq: 3, text: '继续处理' },
+      {
+        id: 'foreign-2',
+        kind: 'text',
+        frozen: true,
+        seq: 4,
+        text: '外部反馈',
+        speaker: '协作者',
+        runId: 'foreign-run',
+      },
+      { id: 'think-2', kind: 'think', frozen: true, seq: 5, text: '正在处理' },
+      {
+        id: 'tool-2',
+        kind: 'tool',
+        callId: 'c2',
+        name: 'Read',
+        frozen: true,
+        seq: 6,
+        status: 'completed',
+      },
+      { id: 'answer-2', kind: 'text', frozen: true, seq: 7, text: '最终答复' },
+    ]);
+
+    const { container } = render(
+      <TranscriptPane
+        transcript={transcript}
+        session={session('idle')}
+        historicalDurations={[1_000, 2_000]}
+        historicalStatuses={['ok', 'ok']}
+      />,
+    );
+
+    expect(container.querySelector('[data-turn-process-summary]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-row="text"][data-role="assistant"]')?.textContent,
+    ).toContain('已检查');
+  });
+
   it('展开摘要后，思考与工具过程重新可达，最终答复仍只出现一份', async () => {
     const user = userEvent.setup();
     const { container } = render(

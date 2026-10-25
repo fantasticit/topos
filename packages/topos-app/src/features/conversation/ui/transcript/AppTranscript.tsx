@@ -379,9 +379,18 @@ function transcriptLayoutOf(input: {
   const collapsed = collapseTurnFiles(surfaceAll);
   const surface = collapsed.rows;
   const surfaceBlocks = groupTurns(surface);
-  const durationByRowId = durationRowsOf(surfaceBlocks, input.durations);
-  const statusByRowId = assistantValuesByRowIdOf(surfaceBlocks, input.statuses);
-  const finishedAtByRowId = assistantValuesByRowIdOf(surfaceBlocks, input.finishedAts);
+  const historicalIndexes = historicalIndexesOf(surfaceBlocks);
+  const durationByRowId = assistantValuesByRowIdOf(
+    surfaceBlocks,
+    historicalIndexes,
+    input.durations,
+  );
+  const statusByRowId = assistantValuesByRowIdOf(surfaceBlocks, historicalIndexes, input.statuses);
+  const finishedAtByRowId = assistantValuesByRowIdOf(
+    surfaceBlocks,
+    historicalIndexes,
+    input.finishedAts,
+  );
   const visible = new Set(windowRows(surface, TRANSCRIPT_WINDOW).map((row) => row.id));
   const rows = surface.filter((row) => visible.has(row.id) || row.id === input.pendingHead);
   /*
@@ -399,6 +408,7 @@ function transcriptLayoutOf(input: {
   const files = input.sessionFiles.filter((item) => !superseded.has(recordKeyOf(item)));
   const historicalFilesByBlock = historicalFilesByBlockOf(
     surfaceBlocks,
+    historicalIndexes,
     input.runIds,
     files,
     dedupeIdsByRun,
@@ -406,39 +416,43 @@ function transcriptLayoutOf(input: {
   return { blocks, durationByRowId, statusByRowId, finishedAtByRowId, historicalFilesByBlock };
 }
 
-function durationRowsOf(
-  blocks: ReturnType<typeof groupTurns>,
-  durations: readonly (number | undefined)[],
-): ReadonlyMap<string, number> {
-  const byRow = new Map<string, number>();
-  let assistantIndex = 0;
+/** 回放按运行记账；外部发言者会拆开展示块，却不会新增一条宿主运行。 */
+function historicalIndexesOf(blocks: ReturnType<typeof groupTurns>): ReadonlyMap<string, number> {
+  const indexes = new Map<string, number>();
+  let runIndex = -1;
+  let nextHostStartsRun = true;
   for (const block of blocks) {
-    if (block.kind !== 'assistant') {
+    if (block.kind === 'user') {
+      nextHostStartsRun = true;
       continue;
     }
-    const duration = durations[assistantIndex];
-    assistantIndex += 1;
-    if (duration !== undefined) {
-      for (const row of block.rows) {
-        byRow.set(row.id, duration);
-      }
+    if (block.rows[0]?.speaker !== undefined) {
+      continue;
+    }
+    if (nextHostStartsRun) {
+      runIndex += 1;
+      nextHostStartsRun = false;
+    }
+    const blockId = block.rows[0]?.id;
+    if (blockId !== undefined) {
+      indexes.set(blockId, runIndex);
     }
   }
-  return byRow;
+  return indexes;
 }
 
 function assistantValuesByRowIdOf<T>(
   blocks: ReturnType<typeof groupTurns>,
+  indexes: ReadonlyMap<string, number>,
   values: readonly (T | undefined)[],
 ): ReadonlyMap<string, T> {
   const byRow = new Map<string, T>();
-  let assistantIndex = 0;
   for (const block of blocks) {
     if (block.kind !== 'assistant') {
       continue;
     }
-    const value = values[assistantIndex];
-    assistantIndex += 1;
+    const index = indexes.get(block.rows[0]?.id ?? '');
+    const value = index === undefined ? undefined : values[index];
     if (value !== undefined) {
       for (const row of block.rows) {
         byRow.set(row.id, value);
@@ -459,20 +473,34 @@ function assistantValuesByRowIdOf<T>(
  */
 function historicalFilesByBlockOf(
   blocks: ReturnType<typeof groupTurns>,
+  indexes: ReadonlyMap<string, number>,
   historicalRunIds: readonly (string | undefined)[],
   files: readonly TranscriptFileRecord[],
   live: ReadonlyMap<string, ReadonlySet<string>>,
 ): ReadonlyMap<string, readonly GuiRow[]> {
   const byBlock = new Map<string, readonly GuiRow[]>();
-  let assistantIndex = 0;
+  const lastBlockByRun = new Map<number, string>();
   for (const block of blocks) {
     if (block.kind !== 'assistant') {
       continue;
     }
-    const runId = historicalRunIds[assistantIndex] ?? block.rows.find((row) => row.runId)?.runId;
-    assistantIndex += 1;
     const blockId = block.rows[0]?.id;
-    if (blockId === undefined || runId === undefined) {
+    const index = indexes.get(blockId ?? '');
+    if (blockId !== undefined && index !== undefined) {
+      lastBlockByRun.set(index, blockId);
+    }
+  }
+  for (const block of blocks) {
+    if (block.kind !== 'assistant') {
+      continue;
+    }
+    const blockId = block.rows[0]?.id;
+    const index = indexes.get(blockId ?? '');
+    if (blockId === undefined || index === undefined || lastBlockByRun.get(index) !== blockId) {
+      continue;
+    }
+    const runId = historicalRunIds[index] ?? block.rows.find((row) => row.runId)?.runId;
+    if (runId === undefined) {
       continue;
     }
     const known = live.get(runId) ?? new Set<string>();
