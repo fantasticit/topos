@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { SurfaceReport, SurfaceTopicPush } from '@topos/plugin-contract';
 
 import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
@@ -33,6 +33,7 @@ interface EmbeddedPluginSurfaceProps {
   readonly source: SurfaceTopicSource;
   readonly src: string;
   readonly surface: PluginCatalogSurface;
+  readonly visible?: boolean | undefined;
   readonly onDismiss?: (() => boolean) | undefined;
   readonly onReport?: ((report: SurfaceReport) => void) | undefined;
 }
@@ -52,6 +53,13 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
   currentSurface.current = surface;
   instances.current = props.instances;
   callbacks.current = props;
+  useLayoutEffect(() => {
+    if (props.visible !== false) {
+      topicBridge.current?.resume();
+    } else {
+      topicBridge.current?.suspend();
+    }
+  }, [props.visible]);
   useEffect(() => {
     const host = container.current;
     if (host === null) {
@@ -75,6 +83,9 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
       post: (push) => receiveTopic(push),
     });
     topicBridge.current = topics;
+    if (callbacks.current.visible === false) {
+      topics.suspend();
+    }
     const channel: SurfaceChannel = {
       topics,
       ...(callbacks.current.onReport === undefined ? {} : { report: callbacks.current.onReport }),

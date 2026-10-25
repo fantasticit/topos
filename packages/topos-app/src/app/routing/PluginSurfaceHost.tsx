@@ -24,6 +24,7 @@ import {
   type SurfaceSession,
 } from './plugin-surface-session.js';
 import { useDelayedSurfaceFeedback } from './use-delayed-surface-feedback.js';
+import { useSurfaceActivity } from './plugin-surface-activity.js';
 
 export type { AppearancePlatformPort } from './plugin-surface-appearance.js';
 
@@ -31,6 +32,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const folderPicker = useFolderPickerWithError();
   const frame = useRef<HTMLIFrameElement>(null);
   const topicBridge = useRef<SurfaceTopicBridge | undefined>(undefined);
+  const activity = useSurfaceActivity(props.active, props.visible !== false, topicBridge);
   const currentSurface = useRef(props.surface);
   currentSurface.current = props.surface;
   const processGrants = useProcessGrantPrompt(
@@ -192,6 +194,9 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         source: () => bridge,
         post: (push) => channel.port1.postMessage(push),
       });
+      if (!activity.isVisible()) {
+        topics.suspend();
+      }
       topicBridge.current = topics;
       const channelOf = (): SurfaceChannel => ({
         topics,
@@ -203,13 +208,15 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       disposePort = bindSurfacePort(
         channel.port1,
         (request) =>
-          performRequest(
-            bridge,
-            currentSurface.current,
-            session.sessionToken,
-            platform.current,
-            request,
-            channelOf(),
+          activity.run(() =>
+            performRequest(
+              bridge,
+              currentSurface.current,
+              session.sessionToken,
+              platform.current,
+              request,
+              channelOf(),
+            ),
           ),
         () => topics.dispose(),
       );
@@ -238,7 +245,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       topicBridge.current = undefined;
       disposePort?.();
     };
-  }, [props.bridge, props.surface.id, props.surface.pluginId, session]);
+  }, [activity, props.bridge, props.surface.id, props.surface.pluginId, session]);
 
   if (!props.active) {
     return null;
@@ -301,18 +308,21 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
           }}
           onReport={props.onReport}
           perform={(request, channel) =>
-            performRequest(
-              bridge,
-              props.surface,
-              session.sessionToken,
-              platform.current,
-              request,
-              channel,
+            activity.run(() =>
+              performRequest(
+                bridge,
+                props.surface,
+                session.sessionToken,
+                platform.current,
+                request,
+                channel,
+              ),
             )
           }
           source={bridge}
           src={src}
           surface={props.surface}
+          visible={props.visible !== false}
         />
         {processGrants.dialog}
       </LoadingSurface>

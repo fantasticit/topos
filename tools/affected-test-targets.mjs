@@ -170,6 +170,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   ...RICH_CONTENT_TEST_TARGETS,
   ['tools/app-module-test-targets.mjs', ['affected-tests.test.ts']],
   ['tools/plugin-route-cache-test-targets.mjs', ['affected-tests.test.ts']],
+  ['tools/plugin-surface-test-targets.mjs', ['affected-tests.test.ts']],
   ['tools/preferences-test-targets.mjs', ['affected-tests.test.ts']],
 
   /*

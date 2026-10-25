@@ -6,6 +6,7 @@ import {
   type EmbeddedSurfaceModule,
 } from '@/app/routing/EmbeddedPluginSurface.js';
 import type { EmbeddedSurfaceClient } from '@/app/routing/plugin-surface-embedded-client.js';
+import type { OpenPluginTopicRequest } from '@/platform/host/plugin-topic-client.js';
 import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
 
 afterEach(cleanup);
@@ -43,6 +44,40 @@ function renderSurface(
 }
 
 describe('EmbeddedPluginSurface', () => {
+  it('隐藏后暂停主题订阅，返回时原页面续订并通知同步', async () => {
+    let client: EmbeddedSurfaceClient | undefined;
+    const close = vi.fn();
+    const openPluginTopic = vi.fn(async (request: OpenPluginTopicRequest) => ({
+      subscriptionId: 'host-sub',
+      plugin: { id: request.pluginId, version: '1.0.0', generation: 1, topic: request.topic },
+      close,
+      closed: new Promise<never>(() => undefined),
+    }));
+    const onResync = vi.fn();
+    const { props, view } = renderSurface(
+      {
+        mountPluginSurface: ((_element, received) => {
+          client = received;
+        }) satisfies Mount,
+      },
+      {
+        source: { openPluginTopic },
+        surface: { ...surface, topics: ['fixture.updates'] },
+        visible: true,
+      },
+    );
+    await waitFor(() => expect(client).toBeDefined());
+    client?.subscribe('fixture.updates', () => undefined, onResync);
+    await waitFor(() => expect(openPluginTopic).toHaveBeenCalledTimes(1));
+
+    view.rerender(<EmbeddedPluginSurface {...props} visible={false} />);
+    expect(close).toHaveBeenCalledTimes(1);
+    view.rerender(<EmbeddedPluginSurface {...props} visible />);
+    await waitFor(() => expect(openPluginTopic).toHaveBeenCalledTimes(2));
+    expect(onResync).toHaveBeenCalledTimes(1);
+    expect(props.loadModule).toHaveBeenCalledTimes(1);
+  });
+
   it('按签发地址加载模块、调用声明的导出挂到独立根上，卸载时调用 disposer 并关闭 client', async () => {
     const dispose = vi.fn();
     let captured: { element: HTMLElement; client: EmbeddedSurfaceClient } | undefined;

@@ -1,0 +1,60 @@
+import { useLayoutEffect, useRef, type RefObject } from 'react';
+
+import type { SurfaceTopicBridge } from './plugin-surface-topics.js';
+
+/** 缓存页保留会话，但隐藏期不接受平台调用，也不交付跨越隐藏期的迟到结果。 */
+export interface SurfaceActivity {
+  setVisible(visible: boolean): void;
+  isVisible(): boolean;
+  run<T>(operation: () => Promise<T>): Promise<T>;
+}
+
+export function useSurfaceActivity(
+  active: boolean,
+  visible: boolean,
+  topics: RefObject<SurfaceTopicBridge | undefined>,
+): SurfaceActivity {
+  const ref = useRef<SurfaceActivity | null>(null);
+  ref.current ??= createSurfaceActivity(active && visible);
+  useLayoutEffect(() => {
+    const activity = ref.current;
+    if (activity === null) {
+      return;
+    }
+    const shown = active && visible;
+    activity.setVisible(shown);
+    if (shown) {
+      topics.current?.resume();
+    } else {
+      topics.current?.suspend();
+    }
+    return () => activity.setVisible(false);
+  }, [active, visible, topics]);
+  return ref.current;
+}
+
+export function createSurfaceActivity(initialVisible: boolean): SurfaceActivity {
+  let visible = initialVisible;
+  let epoch = 0;
+  return {
+    setVisible(next) {
+      if (visible !== next) {
+        visible = next;
+        epoch += 1;
+      }
+    },
+    isVisible: () => visible,
+    run(operation) {
+      if (!visible) {
+        return Promise.reject(new Error('界面隐藏期间不可执行此操作。'));
+      }
+      const started = epoch;
+      return operation().then((value) => {
+        if (!visible || epoch !== started) {
+          throw new Error('界面已切换，请返回后重试。');
+        }
+        return value;
+      });
+    },
+  };
+}

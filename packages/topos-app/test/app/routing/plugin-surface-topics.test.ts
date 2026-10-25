@@ -186,6 +186,52 @@ describe('分区桥：主题订阅授权', () => {
 });
 
 describe('分区桥：撤销与重新同步', () => {
+  it('隐藏时暂停宿主订阅并忽略迟到事件，返回时续订且通知界面重新同步', async () => {
+    const host = topicSource();
+    const { bridge, pushes } = bridgeFor(['fixture.updates'], host.source);
+    await bridge.subscribe('sub-a', 'fixture.updates');
+
+    bridge.suspend();
+    await host.opened[0]?.request.listener({ cursor: 'late', payload: { n: 1 } });
+    expect(host.opened[0]?.closedByClient()).toBe(true);
+    expect(pushes).toEqual([]);
+
+    bridge.resume();
+    await settle();
+    expect(host.opened).toHaveLength(2);
+    expect(pushes).toEqual([
+      { kind: 'topos.surface.topic', subscriptionId: 'sub-a', event: { type: 'resync' } },
+    ]);
+    await host.opened[1]?.request.listener({ cursor: 'fresh', payload: { n: 2 } });
+    expect(pushes[1]).toEqual({
+      kind: 'topos.surface.topic',
+      subscriptionId: 'sub-a',
+      event: { type: 'message', seq: 1, payload: { n: 2 } },
+    });
+  });
+
+  it('订阅尚未打开就切走并返回时仍通知重新同步，不重复打开宿主订阅', async () => {
+    const host = topicSource();
+    let release!: () => void;
+    const source = {
+      openPluginTopic: (request: OpenPluginTopicRequest) =>
+        new Promise<PluginTopicSubscription>((resolve) => {
+          release = () => void host.source.openPluginTopic(request).then(resolve);
+        }),
+    };
+    const { bridge, pushes } = bridgeFor(['fixture.updates'], source);
+    const pending = bridge.subscribe('sub-a', 'fixture.updates');
+
+    bridge.suspend();
+    bridge.resume();
+    expect(pushes).toEqual([
+      { kind: 'topos.surface.topic', subscriptionId: 'sub-a', event: { type: 'resync' } },
+    ]);
+    release();
+    await pending;
+    expect(host.opened).toHaveLength(1);
+  });
+
   it('撤销（插件停用或界面卸载）后关掉宿主订阅，迟到的事件不再投递', async () => {
     const host = topicSource();
     const { bridge, pushes } = bridgeFor(['fixture.updates'], host.source);

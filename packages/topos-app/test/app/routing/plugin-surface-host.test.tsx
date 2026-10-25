@@ -99,6 +99,57 @@ describe('通用插件界面容器', () => {
     expect(pick).toHaveBeenCalledOnce();
   });
 
+  it('缓存路由隐藏时拒绝新平台请求和跨越隐藏期的迟到响应，返回后复用会话', async () => {
+    let invoke!: () => Promise<unknown>;
+    let complete!: (value: unknown) => void;
+    const pending = new Promise<unknown>((resolve) => {
+      complete = resolve;
+    });
+    const loadModule = vi.fn(async () => ({
+      mountPluginSurface: (
+        _element: HTMLElement,
+        client: { callControl(method: string): Promise<unknown> },
+      ) => {
+        invoke = () => client.callControl('fixture.read');
+        return () => undefined;
+      },
+    }));
+    const call = vi.fn(async (method: string) => {
+      if (method === 'plugin.surface.open') {
+        return {
+          path: '/plugin-surface/opaque/dist/surface.js',
+          nonce: 'surface-nonce',
+          sessionToken: 'surface-session',
+          generation: 1,
+          execution: 'embedded',
+          exportName: 'mountPluginSurface',
+        };
+      }
+      return pending;
+    });
+    const bridge = bridgeOf(call);
+    const descriptor = { ...surface, execution: 'embedded' as const };
+    const props = { active: true, bridge, loadModule, surface: descriptor };
+    const view = render(<PluginSurfaceHost {...props} visible />);
+    await waitFor(() => expect(loadModule).toHaveBeenCalledTimes(1));
+
+    const inFlight = invoke();
+    await waitFor(() =>
+      expect(call.mock.calls.filter(([method]) => method === 'plugin.call')).toHaveLength(1),
+    );
+    view.rerender(<PluginSurfaceHost {...props} visible={false} />);
+    const hidden = invoke();
+    expect(call.mock.calls.filter(([method]) => method === 'plugin.call')).toHaveLength(1);
+    complete({ value: 'late' });
+    await expect(hidden).rejects.toThrow();
+    await expect(inFlight).rejects.toThrow();
+
+    view.rerender(<PluginSurfaceHost {...props} visible />);
+    await expect(invoke()).resolves.toEqual({ value: 'late' });
+    expect(loadModule).toHaveBeenCalledTimes(1);
+    expect(call.mock.calls.filter(([method]) => method === 'plugin.surface.open')).toHaveLength(1);
+  });
+
   it('缓存路由隐藏时取消进行中的本机程序授权，保留页面会话', async () => {
     let authorize!: () => Promise<unknown>;
     const loadModule = vi.fn(async () => ({
@@ -173,7 +224,7 @@ describe('通用插件界面容器', () => {
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith('plugin.process-grants.cancel', { token: 'preview-token' }),
     );
-    await expect(decision).resolves.toEqual({ authorized: false });
+    await expect(decision).rejects.toThrow();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(loadModule).toHaveBeenCalledTimes(1);
     expect(call).toHaveBeenCalledWith('plugin.surface.open', {

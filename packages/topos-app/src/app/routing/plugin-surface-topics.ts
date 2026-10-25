@@ -24,6 +24,10 @@ export interface SurfaceTopicSource {
 export interface SurfaceTopicBridge {
   subscribe(subscriptionId: string, topic: string): Promise<{ readonly accepted: true }>;
   unsubscribe(subscriptionId: string): { readonly accepted: true };
+  /** 页面隐藏时保留订阅意图，但释放宿主订阅并停止投递。 */
+  suspend(): void;
+  /** 页面返回时重开宿主订阅，并要求界面重新同步可能错过的数据。 */
+  resume(): void;
   /** 目录刷新后主动关闭已撤销的主题，释放订阅额度。 */
   refresh(): void;
   /** 端口关闭、界面卸载或插件停用：关掉全部宿主订阅，此后一条都不再投递。 */
@@ -34,8 +38,14 @@ interface TopicEntry {
   readonly topic: string;
   seq: number;
   subscription?: PluginTopicSubscription;
+  opening?: boolean;
   /** 这一轮宿主订阅投递过事件；没投递过就结束的不再续订，免得原地打转。 */
   delivered: boolean;
+}
+
+interface TopicState {
+  disposed: boolean;
+  suspended: boolean;
 }
 
 export function createSurfaceTopicBridge(input: {
@@ -46,11 +56,11 @@ export function createSurfaceTopicBridge(input: {
   readonly post: (push: SurfaceTopicPush) => void;
 }): SurfaceTopicBridge {
   const entries = new Map<string, TopicEntry>();
-  let disposed = false;
+  const state: TopicState = { disposed: false, suspended: false };
   const allowed = (topic: string): boolean => topicsAllowed(input.topics, topic);
 
   const current = (subscriptionId: string, entry: TopicEntry): boolean =>
-    !disposed && entries.get(subscriptionId) === entry;
+    !state.disposed && !state.suspended && entries.get(subscriptionId) === entry;
 
   const open = async (subscriptionId: string, entry: TopicEntry): Promise<void> => {
     const source = input.source();
@@ -58,30 +68,36 @@ export function createSurfaceTopicBridge(input: {
       throw new Error('当前后台服务不支持插件更新订阅。');
     }
     entry.delivered = false;
-    const subscription = await source.openPluginTopic({
-      pluginId: input.pluginId,
-      topic: entry.topic,
-      listener: ({ payload }) => {
-        if (!current(subscriptionId, entry) || entry.subscription !== subscription) {
-          return;
-        }
-        if (!allowed(entry.topic)) {
-          entries.delete(subscriptionId);
-          subscription.close();
-          return;
-        }
-        entry.seq += 1;
-        entry.delivered = true;
-        input.post({
-          kind: 'topos.surface.topic',
-          subscriptionId,
-          event: { type: 'message', seq: entry.seq, payload },
-        });
-      },
-    });
+    entry.opening = true;
+    let subscription: PluginTopicSubscription;
+    try {
+      subscription = await source.openPluginTopic({
+        pluginId: input.pluginId,
+        topic: entry.topic,
+        listener: ({ payload }) => {
+          if (!current(subscriptionId, entry) || entry.subscription !== subscription) {
+            return;
+          }
+          if (!allowed(entry.topic)) {
+            entries.delete(subscriptionId);
+            subscription.close();
+            return;
+          }
+          entry.seq += 1;
+          entry.delivered = true;
+          input.post({
+            kind: 'topos.surface.topic',
+            subscriptionId,
+            event: { type: 'message', seq: entry.seq, payload },
+          });
+        },
+      });
+    } finally {
+      entry.opening = false;
+    }
     if (!current(subscriptionId, entry) || !allowed(entry.topic)) {
       subscription.close();
-      if (entries.get(subscriptionId) === entry) {
+      if ((!state.suspended || !allowed(entry.topic)) && entries.get(subscriptionId) === entry) {
         entries.delete(subscriptionId);
       }
       return;
@@ -110,36 +126,90 @@ export function createSurfaceTopicBridge(input: {
   };
 
   return {
-    async subscribe(subscriptionId, topic) {
-      revokeUndeclared(entries, allowed);
-      if (disposed || !allowed(topic)) {
-        throw new Error('该界面无权订阅这个主题。');
-      }
-      if (entries.has(subscriptionId) || entries.size >= MAX_SURFACE_TOPIC_SUBSCRIPTIONS) {
-        throw new Error('订阅过多或订阅标识重复。');
-      }
-      // 首轮订阅视为「投递过」：宿主一侧第一次结束时总要续订一次。
-      const entry: TopicEntry = { topic, seq: 0, delivered: true };
-      entries.set(subscriptionId, entry);
-      try {
-        await open(subscriptionId, entry);
-      } catch (error) {
-        entries.delete(subscriptionId);
-        throw error;
-      }
-      entry.delivered = true;
-      return { accepted: true };
-    },
-    unsubscribe(subscriptionId) {
-      const entry = entries.get(subscriptionId);
-      entries.delete(subscriptionId);
-      entry?.subscription?.close();
-      return { accepted: true };
-    },
+    subscribe: (subscriptionId, topic) =>
+      subscribeTopic(entries, state, allowed, open, subscriptionId, topic),
+    unsubscribe: (subscriptionId) => unsubscribeTopic(entries, subscriptionId),
+    ...suspensionActions(entries, state, allowed, open, input.post),
     refresh: () => revokeUndeclared(entries, allowed),
     dispose() {
-      disposed = true;
+      state.disposed = true;
       closeEntries(entries);
+    },
+  };
+}
+
+async function subscribeTopic(
+  entries: Map<string, TopicEntry>,
+  state: TopicState,
+  allowed: (topic: string) => boolean,
+  open: (subscriptionId: string, entry: TopicEntry) => Promise<void>,
+  subscriptionId: string,
+  topic: string,
+): Promise<{ readonly accepted: true }> {
+  revokeUndeclared(entries, allowed);
+  if (state.disposed || !allowed(topic)) {
+    throw new Error('该界面无权订阅这个主题。');
+  }
+  if (entries.has(subscriptionId) || entries.size >= MAX_SURFACE_TOPIC_SUBSCRIPTIONS) {
+    throw new Error('订阅过多或订阅标识重复。');
+  }
+  // 首轮订阅视为「投递过」：宿主一侧第一次结束时总要续订一次。
+  const entry: TopicEntry = { topic, seq: 0, delivered: true };
+  entries.set(subscriptionId, entry);
+  if (state.suspended) {
+    return { accepted: true };
+  }
+  try {
+    await open(subscriptionId, entry);
+  } catch (error) {
+    entries.delete(subscriptionId);
+    throw error;
+  }
+  entry.delivered = true;
+  return { accepted: true };
+}
+
+function unsubscribeTopic(
+  entries: Map<string, TopicEntry>,
+  subscriptionId: string,
+): { readonly accepted: true } {
+  const entry = entries.get(subscriptionId);
+  entries.delete(subscriptionId);
+  entry?.subscription?.close();
+  return { accepted: true };
+}
+
+function suspensionActions(
+  entries: Map<string, TopicEntry>,
+  state: TopicState,
+  allowed: (topic: string) => boolean,
+  open: (subscriptionId: string, entry: TopicEntry) => Promise<void>,
+  post: (push: SurfaceTopicPush) => void,
+): Pick<SurfaceTopicBridge, 'suspend' | 'resume'> {
+  return {
+    suspend() {
+      if (state.disposed || state.suspended) {
+        return;
+      }
+      state.suspended = true;
+      for (const entry of entries.values()) {
+        entry.subscription?.close();
+        delete entry.subscription;
+      }
+    },
+    resume() {
+      if (state.disposed || !state.suspended) {
+        return;
+      }
+      state.suspended = false;
+      revokeUndeclared(entries, allowed);
+      for (const [subscriptionId, entry] of entries) {
+        post({ kind: 'topos.surface.topic', subscriptionId, event: { type: 'resync' } });
+        if (entry.subscription !== undefined || entry.opening === true) {
+          continue;
+        }
+        void open(subscriptionId, entry).catch(() => entries.delete(subscriptionId));
+      }
     },
   };
 }
