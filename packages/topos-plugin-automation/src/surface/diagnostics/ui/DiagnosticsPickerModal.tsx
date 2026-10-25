@@ -95,9 +95,28 @@ export function DiagnosticsPickerModal(props: {
   const shown = useMemo(() => filterOf(targets, needle), [targets, needle]);
   const picked = taskIds.length + sessionIds.length;
 
+  // 设置弹窗与本弹窗都 portal 到 body；同为 Ant 默认 1000 时，外层会盖住内层。
   return (
-    <AppModal open={props.open} footer={null} closable={false} width={620} centered destroyOnHidden>
-      <div className={styles.box} data-diagnostics-picker="">
+    <AppModal
+      open={props.open}
+      onCancel={props.onClose}
+      footer={null}
+      closable={false}
+      width={620}
+      centered
+      destroyOnHidden
+      zIndex={1100}
+    >
+      <div
+        className={styles.box}
+        data-diagnostics-picker=""
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.stopPropagation();
+            props.onClose();
+          }
+        }}
+      >
         <header className={styles.head}>
           <h3 className={styles.title}>选择要导出的内容</h3>
           <Button type="text" aria-label="关闭" icon={<X size={16} />} onClick={props.onClose} />

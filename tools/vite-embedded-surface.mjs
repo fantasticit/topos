@@ -4,7 +4,7 @@ import path from 'node:path';
 const SURFACE_ROOT = '[data-plugin-surface-root]';
 
 /** 把一个 owner 的整页入口打成自包含 ESM；主应用只负责装载，不认识 owner 的组件。 */
-export function embeddedSurfaceBuild(packageRoot, entry) {
+export function embeddedSurfaceBuild(packageRoot, entry, fileName = 'embedded.js') {
   const requireFromPackage = createRequire(path.join(packageRoot, 'package.json'));
   const requireFromVite = createRequire(requireFromPackage.resolve('vite'));
   const postcss = requireFromVite('postcss');
@@ -16,7 +16,7 @@ export function embeddedSurfaceBuild(packageRoot, entry) {
       lib: {
         entry: path.join(packageRoot, entry),
         formats: ['es'],
-        fileName: () => 'embedded.js',
+        fileName: () => fileName,
       },
       rollupOptions: { output: { inlineDynamicImports: true } },
     },

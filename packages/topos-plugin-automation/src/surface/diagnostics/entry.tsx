@@ -1,4 +1,4 @@
-import { ConfigProvider } from 'antd';
+import { ConfigProvider, theme } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
@@ -22,22 +22,36 @@ function AutomationDiagnostics(props: { readonly client: PluginSurfaceClient }) 
   );
 }
 
-export async function mountAutomationDiagnosticsSurface(element: HTMLElement): Promise<() => void> {
+export async function mountAutomationDiagnosticsSurface(
+  element: HTMLElement,
+  providedClient?: PluginSurfaceClient,
+): Promise<() => void> {
   const root = createRoot(element);
-  const client = await connectPluginSurface('automation-diagnostics');
-  paintSurfaceScheme(document.documentElement, await surfaceSchemeOf(client));
+  const ownsClient = providedClient === undefined;
+  const client = providedClient ?? (await connectPluginSurface('automation-diagnostics'));
+  const scheme = await surfaceSchemeOf(client);
+  if (ownsClient) {
+    paintSurfaceScheme(document.documentElement, scheme);
+  }
   root.render(
-    <ConfigProvider locale={zhCN}>
+    <ConfigProvider
+      locale={zhCN}
+      theme={{ algorithm: scheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm }}
+    >
       <AutomationDiagnostics client={client} />
     </ConfigProvider>,
   );
   return () => {
     root.unmount();
-    client.close();
+    if (ownsClient) {
+      client.close();
+    }
   };
 }
 
-const element = document.querySelector<HTMLElement>('#root');
+const element = document.querySelector<HTMLElement>(
+  '[data-plugin-standalone="automation-diagnostics"]',
+);
 if (element !== null) {
   void mountAutomationDiagnosticsSurface(element).catch(() => {
     element.dataset.surfaceState = 'failed';
