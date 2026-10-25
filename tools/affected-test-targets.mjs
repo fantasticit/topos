@@ -11,6 +11,7 @@ import { APP_MANAGEMENT_TARGETS } from './app-management-test-targets.mjs';
 import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-targets.mjs';
 import { PREFERENCES_TEST_TARGETS } from './preferences-test-targets.mjs';
 import { RICH_CONTENT_TEST_TARGETS } from './rich-content-test-targets.mjs';
+import { PLUGIN_SURFACE_TEST_TARGETS } from './plugin-surface-test-targets.mjs';
 /**
  * **门禁登记表的数据面**：改了哪个文件该跑哪些用例，以及哪些文件明知要付整包的钱。
  *
@@ -128,6 +129,7 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
  */
 export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   ...WORKSPACE_FILE_BROWSER_TEST_TARGETS,
+  ...PLUGIN_SURFACE_TEST_TARGETS,
   // 活动模块的嵌入表面由组合层样式统一，组件用例直接读取该规则并覆盖两种面板钩子。
   [
     'packages/topos-app/src/app/composition/conversation-monitor.module.css',
