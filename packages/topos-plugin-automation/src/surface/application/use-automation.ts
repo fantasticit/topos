@@ -323,6 +323,7 @@ export function useAutomation(
   snapshot: AutomationSnapshot,
   onSnapshot: (snapshot: AutomationSnapshot) => void,
   capabilities: readonly CapabilityRow[],
+  initialLoaded = false,
 ): AutomationPort {
   const [round, setRound] = useState(0);
   const [runningTaskId, setRunningTaskId] = useState<string | undefined>(undefined);
@@ -343,6 +344,9 @@ export function useAutomation(
     if (!active || service === undefined) {
       return;
     }
+    if (initialLoaded && round === 0) {
+      return;
+    }
     // 这一轮的结果回来时用户可能已经切走了。**过期的那一份不许再写进状态**：
     // 写进去的表现是他切回来时看到的是上一轮的残影，而没有任何一处说得出为什么。
     let live = true;
@@ -361,7 +365,7 @@ export function useAutomation(
     return () => {
       live = false;
     };
-  }, [service, active, round]);
+  }, [service, active, round, initialLoaded]);
 
   const onRefresh = useCallback(() => {
     setManualError('');
@@ -437,7 +441,7 @@ function disabledOf(capabilities: readonly CapabilityRow[]): boolean {
  * **任务与运行记录一并清空**，不留上一次读到的那份：把过期的清单摆在一句"读不出来"
  * 旁边，用户没法判断屏幕上这几条是此刻的事实还是十分钟前的残影。
  */
-function failedAutomation(error: unknown): AutomationSnapshot {
+export function failedAutomation(error: unknown): AutomationSnapshot {
   return {
     ...emptyAutomation(),
     error: error instanceof Error ? error.message : String(error),

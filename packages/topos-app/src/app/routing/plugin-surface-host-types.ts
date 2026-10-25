@@ -52,7 +52,7 @@ export interface PluginSurfaceHostProps {
     | undefined;
   readonly onCompose?: ((text: string) => void) | undefined;
   /**
-   * 会话打不开、地址无效（`open`）或在统一加载时限内没有完成握手（`timeout`）时通知外层；
+   * 会话、地址、资源加载与启动失败，或在统一加载时限内没有就绪时通知外层；
    * 外层可换成自己的失败态（检视分区即如此）。
    */
   readonly onFailure?: ((reason: SurfaceFailureReason) => void) | undefined;

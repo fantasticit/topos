@@ -37,6 +37,7 @@ describe('surfaceSessionOf', () => {
     ['空值', null],
     ['执行域不在闭集', { ...base, execution: 'trusted' }],
     ['导出名不是字符串', { ...base, execution: 'embedded', exportName: 42 }],
+    ['嵌入式缺少挂载入口', { ...base, execution: 'embedded' }],
     ['缺少会话令牌', { ...base, sessionToken: undefined }],
     ['代数不是数字', { ...base, generation: '1' }],
   ])('%s 时整条拒收', (_label, value) => {

@@ -319,10 +319,7 @@ function SectionFailure(props: {
   readonly onReload: () => void;
   readonly onManage: (() => void) | undefined;
 }) {
-  const cause =
-    props.failure === 'timeout'
-      ? `未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载`
-      : '在打开时出错';
+  const cause = sectionFailureCause(props.failure);
   return (
     <div className={styles.failure} role="alert" data-inspector-failure={props.failure}>
       <p className={styles.failureTitle}>
@@ -354,4 +351,14 @@ function SectionFailure(props: {
       </div>
     </div>
   );
+}
+
+function sectionFailureCause(failure: SurfaceFailureReason): string {
+  if (failure === 'timeout') {
+    return `未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载`;
+  }
+  if (failure === 'address') {
+    return '加载地址不可用';
+  }
+  return failure === 'resource' ? '在加载或启动时出错' : '未取得打开界面所需的会话信息';
 }

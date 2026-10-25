@@ -1,10 +1,10 @@
 import { Button } from 'antd';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { type SurfaceInstancesPush, type SurfaceReport } from '@topos/plugin-contract';
 
 import styles from './plugin-surface-host.module.css';
 import { bindSurfacePort, type SurfaceChannel } from './plugin-surface-port.js';
-import { createSurfaceTopicBridge } from './plugin-surface-topics.js';
+import { createSurfaceTopicBridge, type SurfaceTopicBridge } from './plugin-surface-topics.js';
 import { useSurfaceOwnRoutes, useSurfacePanelOpener } from './plugin-surface-panel-context.js';
 import { SURFACE_LOAD_TIMEOUT_MS, type SurfaceFailureReason } from './plugin-surface-load.js';
 import { PLUGIN_SURFACE_PROTOCOL } from '@topos/plugin-ui-api';
@@ -27,6 +27,9 @@ export type { AppearancePlatformPort } from './plugin-surface-appearance.js';
 
 export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const topicBridge = useRef<SurfaceTopicBridge | undefined>(undefined);
+  const currentSurface = useRef(props.surface);
+  currentSurface.current = props.surface;
   const processGrants = useProcessGrantPrompt(props.bridge, props.surface.pluginId, props.active);
   const report = useRef(props.onReport);
   report.current = props.onReport;
@@ -61,7 +64,12 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   };
   const [session, setSession] = useState<SurfaceSession | null>(null);
   const [failure, setFailure] = useState<SurfaceFailureReason | null>(null);
-  // 本次加载的统一时限计时器：握手成功即撤销（见 `SURFACE_LOAD_TIMEOUT_MS`）。
+  const [attempt, setAttempt] = useState(0);
+  const [readyNonce, setReadyNonce] = useState<string | null>(null);
+  const focusAfterRetry = useRef(false);
+  const frameLoaded = useRef(false);
+  const frameConnected = useRef(false);
+  // 本次加载的统一时限计时器：界面就绪才撤销（见 `SURFACE_LOAD_TIMEOUT_MS`）。
   const loadTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const instances = useRef(props.instances);
   instances.current = props.instances;
@@ -73,6 +81,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       pushInstances.current?.(props.instances);
     }
   }, [props.instances]);
+  useEffect(() => topicBridge.current?.refresh());
   const onFailure = useRef(props.onFailure);
   onFailure.current = props.onFailure;
 
@@ -85,6 +94,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   useEffect(() => {
     setSession(null);
     setFailure(null);
+    setReadyNonce(null);
     if (!props.active || props.bridge === undefined) {
       return;
     }
@@ -104,20 +114,22 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       })
       .then((value) => {
         const parsed = surfaceSessionOf(value);
+        if (disposed) {
+          return;
+        }
         if (
-          !disposed &&
           parsed !== null &&
-          pluginSurfaceUrl(bridge.previewOrigin, parsed.path) !== null
+          pluginSurfaceUrl(bridge.previewOrigin, parsed.path, parsed.execution) !== null
         ) {
           setSession(parsed);
           return;
         }
-        if (!disposed) {
-          setFailure('open');
-        }
+        clearTimeout(timer);
+        setFailure(parsed === null ? 'open' : 'address');
       })
       .catch(() => {
         if (!disposed) {
+          clearTimeout(timer);
           setFailure('open');
         }
       });
@@ -125,7 +137,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       disposed = true;
       clearTimeout(timer);
     };
-  }, [props.active, props.bridge, props.surface.id, props.surface.pluginId]);
+  }, [attempt, props.active, props.bridge, props.surface.id, props.surface.pluginId]);
 
   /*
    * 握手监听必须与 iframe 同一次提交挂上：被动 effect 由调度器另排一个宏任务执行，
@@ -137,6 +149,8 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     if (session === null || props.bridge === undefined) {
       return;
     }
+    frameLoaded.current = false;
+    frameConnected.current = false;
     let disposePort: (() => void) | undefined;
     const connect = (event: MessageEvent) => {
       const data = event.data as {
@@ -151,21 +165,26 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         data?.kind !== 'topos.surface.connect' ||
         data.nonce !== session.nonce ||
         data.protocol?.major !== 1 ||
-        data.surfaceId !== props.surface.id ||
+        data.surfaceId !== currentSurface.current.id ||
         data.generation !== session.generation
       ) {
         return;
       }
       window.removeEventListener('message', connect);
-      clearTimeout(loadTimer.current);
+      frameConnected.current = true;
+      if (frameLoaded.current) {
+        clearTimeout(loadTimer.current);
+        setReadyNonce(session.nonce);
+      }
       const channel = new MessageChannel();
       const bridge = props.bridge as PluginSurfaceBridge;
       const topics = createSurfaceTopicBridge({
-        pluginId: props.surface.pluginId,
-        topics: props.surface.topics,
+        pluginId: currentSurface.current.pluginId,
+        topics: () => currentSurface.current.topics,
         source: () => bridge,
         post: (push) => channel.port1.postMessage(push),
       });
+      topicBridge.current = topics;
       const channelOf = (): SurfaceChannel => ({
         topics,
         ...(report.current === undefined
@@ -178,7 +197,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         (request) =>
           performRequest(
             bridge,
-            props.surface,
+            currentSurface.current,
             session.sessionToken,
             platform.current,
             request,
@@ -190,7 +209,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         {
           kind: 'topos.surface.connected',
           protocol: PLUGIN_SURFACE_PROTOCOL,
-          surfaceId: props.surface.id,
+          surfaceId: currentSurface.current.id,
           generation: session.generation,
         },
         '*',
@@ -208,9 +227,10 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     return () => {
       window.removeEventListener('message', connect);
       pushInstances.current = undefined;
+      topicBridge.current = undefined;
       disposePort?.();
     };
-  }, [props.bridge, props.surface, session]);
+  }, [props.bridge, props.surface.id, props.surface.pluginId, session]);
 
   if (!props.active) {
     return null;
@@ -219,16 +239,31 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     return <SurfaceState state="degraded" text="后台服务连接中断。重新连接后将恢复此界面。" />;
   }
   if (failure !== null) {
-    return <FailedState reason={failure} />;
+    return (
+      <FailedState
+        reason={failure}
+        title={props.surface.title}
+        focusRetry={focusAfterRetry.current}
+        onRetry={() => {
+          focusAfterRetry.current = true;
+          setAttempt((previous) => previous + 1);
+        }}
+      />
+    );
   }
   if (session === null) {
-    return <SurfaceState state="loading" text="正在载入插件界面…" />;
+    return (
+      <LoadingSurface ready={false} layout={props.surface.layout} focus={focusAfterRetry.current}>
+        {null}
+      </LoadingSurface>
+    );
   }
+  const ready = readyNonce === session.nonce;
   const src = pluginSurfaceUrl(props.bridge.previewOrigin, session.path, session.execution);
   if (session.execution === 'embedded') {
     const bridge = props.bridge;
     return (
-      <>
+      <LoadingSurface ready={ready} layout={props.surface.layout} focus={focusAfterRetry.current}>
         <PluginSurfaceEmbedded
           exportName={session.exportName}
           fallback={
@@ -241,8 +276,11 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
           instances={props.instances}
           loadModule={props.loadModule ?? defaultModuleLoader}
           onDismiss={props.onDismiss}
-          onFailure={() => setFailure('open')}
-          onReady={() => clearTimeout(loadTimer.current)}
+          onFailure={() => setFailure('resource')}
+          onReady={() => {
+            clearTimeout(loadTimer.current);
+            setReadyNonce(session.nonce);
+          }}
           onReport={props.onReport}
           perform={(request, channel) =>
             performRequest(
@@ -259,13 +297,21 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
           surface={props.surface}
         />
         {processGrants.dialog}
-      </>
+      </LoadingSurface>
     );
   }
   return src === null ? (
-    <SurfaceState state="failed" reason="open" text="插件界面地址无效。请返回插件页后重试。" />
+    <FailedState
+      reason="address"
+      title={props.surface.title}
+      focusRetry={focusAfterRetry.current}
+      onRetry={() => {
+        focusAfterRetry.current = true;
+        setAttempt((previous) => previous + 1);
+      }}
+    />
   ) : (
-    <>
+    <LoadingSurface ready={ready} layout={props.surface.layout} focus={focusAfterRetry.current}>
       <iframe
         ref={frame}
         className={styles.frame}
@@ -273,9 +319,54 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         sandbox="allow-scripts"
         src={src}
         title={props.surface.title}
+        onLoad={() => {
+          frameLoaded.current = true;
+          if (frameConnected.current) {
+            clearTimeout(loadTimer.current);
+            setReadyNonce(session.nonce);
+          }
+        }}
       />
       {processGrants.dialog}
-    </>
+    </LoadingSurface>
+  );
+}
+
+function LoadingSurface(props: {
+  readonly ready: boolean;
+  readonly layout: string;
+  readonly focus: boolean;
+  readonly children: ReactNode;
+}) {
+  const container = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (props.focus && !props.ready) {
+      container.current?.focus();
+    }
+  }, [props.focus, props.ready]);
+  return (
+    <div
+      ref={container}
+      className={styles.surface}
+      data-surface-layout={props.layout}
+      data-surface-ready={props.ready}
+      tabIndex={props.focus ? -1 : undefined}
+    >
+      {props.children}
+      {props.ready ? null : <SurfaceSkeleton />}
+    </div>
+  );
+}
+
+function SurfaceSkeleton() {
+  return (
+    <section className={styles.skeleton} data-surface-state="loading" role="status">
+      <span>正在加载界面…</span>
+      <i />
+      <i />
+      <i />
+      <i />
+    </section>
   );
 }
 
@@ -308,24 +399,49 @@ export function DisabledRouteState(props: {
   );
 }
 
-function FailedState(props: { readonly reason: SurfaceFailureReason }) {
+function FailedState(props: {
+  readonly reason: SurfaceFailureReason;
+  readonly title: string;
+  readonly focusRetry: boolean;
+  readonly onRetry: () => void;
+}) {
   return (
     <SurfaceState
       state="failed"
       reason={props.reason}
-      text={
-        props.reason === 'timeout'
-          ? `插件界面未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载。请返回插件页检查状态后重试。`
-          : '插件界面未能打开。请返回插件页检查状态后重试。'
+      text={failureText(props.reason, props.title)}
+      action={
+        <Button
+          autoFocus={props.focusRetry}
+          className={styles.stateAction ?? ''}
+          onClick={props.onRetry}
+        >
+          重新加载
+        </Button>
       }
     />
   );
+}
+
+function failureText(reason: SurfaceFailureReason, title: string): string {
+  const next = '请重新加载；如仍失败，请打开「插件」页的「插件」页签检查相关插件状态。';
+  if (reason === 'timeout') {
+    return `「${title}」未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载。${next}`;
+  }
+  if (reason === 'resource') {
+    return `「${title}」未能打开，插件界面在加载或启动时出错。${next}`;
+  }
+  if (reason === 'address') {
+    return `「${title}」未能打开，界面加载地址不可用。${next}`;
+  }
+  return `「${title}」未能打开，未能取得打开界面所需的会话信息。${next}`;
 }
 
 function SurfaceState(props: {
   readonly state: string;
   readonly reason?: SurfaceFailureReason | undefined;
   readonly text: string;
+  readonly action?: ReactNode | undefined;
 }) {
   return (
     <section
@@ -335,7 +451,10 @@ function SurfaceState(props: {
       data-surface-failure={props.reason}
       role={props.state === 'failed' ? 'alert' : 'status'}
     >
-      <p>{props.text}</p>
+      <div>
+        <p>{props.text}</p>
+        {props.action}
+      </div>
     </section>
   );
 }

@@ -136,6 +136,7 @@ function TabLabel(props: {
 
 export function CollaborationPane(props: {
   readonly service: CollaborationService;
+  readonly initial?: { readonly profiles: readonly AgentProfile[]; readonly error: string };
   readonly teamEnabled?: boolean | undefined;
   readonly externalEnabled?: boolean | undefined;
   readonly workspaceId: string;
@@ -187,8 +188,7 @@ export function CollaborationPane(props: {
    */
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
 }) {
-  const teamEnabled = props.teamEnabled !== false;
-  const externalEnabled = props.externalEnabled !== false;
+  const { teamEnabled = true, externalEnabled = true } = props;
   const [tab, setTab] = useState<CollaborationTab>('catalog');
   let visibleTab: CollaborationTab = tab;
   if (!teamEnabled) {
@@ -203,10 +203,10 @@ export function CollaborationPane(props: {
   }, [tab, visibleTab]);
   /** 此刻开着哪一张创建表单，`undefined` 即两张都没开。 */
   const [builder, setBuilder] = useState<BuilderForm>();
-  const [profiles, setProfiles] = useState<readonly AgentProfile[]>([]);
+  const [profiles, setProfiles] = useState<readonly AgentProfile[]>(props.initial?.profiles ?? []);
   const [editingAgent, setEditingAgent] = useState<AgentProfile>();
   const [editingTeam, setEditingTeam] = useState<TeamDraft>();
-  const [error, setError] = useState('');
+  const [error, setError] = useState(props.initial?.error ?? '');
   const [draftTeams, setDraftTeams] = useState<readonly CollaborationTeam[]>([]);
   const [removedTeams, setRemovedTeams] = useState<ReadonlySet<string>>(new Set());
   /** 「接入远程」那张表开着没有。**只有开与关两态**，那次检查的状态住在表自己那儿。 */
@@ -227,7 +227,7 @@ export function CollaborationPane(props: {
    * 推送门禁在满负载下抓到过一次，而单跑四次全绿：那不是偶发，是这个窗口本来就在，
    * 平时只是窄到抓不着。
    */
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(props.initial !== undefined);
   const requestId = useRef(0);
   const load = useCallback(async () => {
     if (!teamEnabled) {
@@ -252,9 +252,9 @@ export function CollaborationPane(props: {
     }
   }, [props.service, props.workspaceId, teamEnabled]);
   useEffect(() => {
-    if (teamEnabled) {
+    if (teamEnabled && (props.initial === undefined || requestId.current > 0)) {
       void load();
-    } else {
+    } else if (!teamEnabled) {
       setProfiles([]);
       setError('');
       setLoaded(false);
@@ -262,7 +262,7 @@ export function CollaborationPane(props: {
     return () => {
       requestId.current += 1;
     };
-  }, [load, teamEnabled]);
+  }, [load, teamEnabled, props.initial]);
   useEffect(() => {
     if (!teamEnabled) {
       setBuilder(undefined);

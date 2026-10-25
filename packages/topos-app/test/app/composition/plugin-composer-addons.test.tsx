@@ -6,7 +6,10 @@ import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 
 afterEach(cleanup);
 
-function catalogOf(state: PluginCatalogRow['state']): readonly PluginCatalogRow[] {
+function catalogOf(
+  state: PluginCatalogRow['state'],
+  composerPlacement?: 'top' | 'bottom',
+): readonly PluginCatalogRow[] {
   return [
     {
       id: '@fixture/composer-addon',
@@ -25,6 +28,7 @@ function catalogOf(state: PluginCatalogRow['state']): readonly PluginCatalogRow[
           slot: 'composer-addon',
           layout: 'inline',
           lifecycle: 'runtime',
+          ...(composerPlacement === undefined ? {} : { composerPlacement }),
         },
       ],
     },
@@ -32,6 +36,30 @@ function catalogOf(state: PluginCatalogRow['state']): readonly PluginCatalogRow[
 }
 
 describe('目录声明的输入区扩展面', () => {
+  it('框内扩展在首个高度上报前保留加载位，失败时展开错误态', async () => {
+    let rejectOpen!: (error: Error) => void;
+    const call = vi.fn(
+      () =>
+        new Promise<unknown>((_resolve, reject) => {
+          rejectOpen = reject;
+        }),
+    );
+    const { container } = render(
+      <PluginComposerAddons
+        bridge={{ previewOrigin: 'http://127.0.0.1:43110', call }}
+        catalog={catalogOf('active', 'top')}
+        placement="top"
+      />,
+    );
+
+    const band = container.querySelector<HTMLElement>('[data-plugin-composer-addon]');
+    expect(band?.style.height).toBe('64px');
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    rejectOpen(new Error('界面会话不可用'));
+    await waitFor(() => expect(container.querySelector('[role="alert"]')).not.toBeNull());
+    expect(band?.style.height).toBe('auto');
+  });
+
   it('只按目录挂载已激活插件，并把当前会话作为通用上下文交给隔离界面', async () => {
     const call = vi.fn(async () => ({
       path: '/plugin-surface/opaque/dist/composer.html',

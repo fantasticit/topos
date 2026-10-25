@@ -10,8 +10,8 @@ import { useEffect, useRef } from 'react';
  */
 export const SURFACE_LOAD_TIMEOUT_MS = 10_000;
 
-/** 界面没能打开的原因：会话打不开 / 地址无效（`open`），或在时限内没有就绪（`timeout`）。 */
-export type SurfaceFailureReason = 'open' | 'timeout';
+/** 界面没能打开的阶段：会话、地址、资源加载与启动，或在时限内没有就绪。 */
+export type SurfaceFailureReason = 'open' | 'address' | 'resource' | 'timeout';
 
 /**
  * `pending` 为真期间计时，超过 `SURFACE_LOAD_TIMEOUT_MS` 即调用 `onTimeout`；`pending` 转假

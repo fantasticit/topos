@@ -19,7 +19,8 @@ export function surfaceSessionOf(value: unknown): SurfaceSession | null {
     typeof row.sessionToken === 'string' &&
     typeof row.generation === 'number' &&
     (row.execution === undefined || row.execution === 'embedded' || row.execution === 'isolated') &&
-    (row.exportName === undefined || typeof row.exportName === 'string')
+    (row.exportName === undefined || typeof row.exportName === 'string') &&
+    (row.execution !== 'embedded' || typeof row.exportName === 'string')
     ? {
         path: row.path,
         nonce: row.nonce,

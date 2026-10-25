@@ -1,0 +1,101 @@
+import react from '@vitejs/plugin-react';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, type Browser } from 'playwright';
+import { createServer, type ViteDevServer } from 'vite';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+
+import { browserTestCacheDir } from '@/../vitest.browser-cache.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+let server: ViteDevServer;
+let browser: Browser;
+let baseUrl: string;
+
+beforeAll(async () => {
+  server = await createServer({
+    root,
+    configFile: false,
+    cacheDir: browserTestCacheDir(import.meta.url),
+    plugins: [react()],
+    resolve: { alias: { '@': path.join(root, 'src') } },
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  await server.listen();
+  baseUrl = server.resolvedUrls?.local[0] ?? '';
+  browser = await chromium.launch();
+});
+
+afterAll(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+it('深色页面加载态有可见状态，紧凑浮层不扩张', async () => {
+  const page = await browser.newPage({ viewport: { width: 1180, height: 760 } });
+  try {
+    await page.goto(`${baseUrl}test/plugin-loading-preview.html`);
+    await page.getByRole('status').waitFor();
+    const pageShot = process.env['TOPOS_PLUGIN_LOADING_SHOTS'];
+    if (pageShot !== undefined) {
+      await page.screenshot({
+        path: path.join(path.resolve(root, '../..', pageShot), 'acceptance-loading-dark.png'),
+      });
+      await page.goto(`${baseUrl}test/plugin-loading-preview.html?scheme=light`);
+      await page.getByRole('status').waitFor();
+      await page.screenshot({
+        path: path.join(path.resolve(root, '../..', pageShot), 'acceptance-loading-light.png'),
+      });
+    }
+    await page.goto(`${baseUrl}test/plugin-loading-preview.html?layout=popover`);
+    const status = page.getByRole('status');
+    await status.waitFor();
+    expect(await status.isVisible()).toBe(true);
+    const height = await page
+      .locator('[data-surface-layout="popover"]')
+      .evaluate((element) => element.getBoundingClientRect().height);
+    expect(height).toBeLessThanOrEqual(64);
+  } finally {
+    await page.close();
+  }
+});
+
+it('输入框内扩展在首次上报前可见加载态，打开失败时错误态不被裁剪', async () => {
+  const page = await browser.newPage({ viewport: { width: 560, height: 400 } });
+  try {
+    await page.goto(`${baseUrl}test/plugin-loading-preview.html?layout=composer`);
+    await page.getByRole('status').waitFor();
+    const band = page.locator('[data-plugin-composer-addon]');
+    expect((await band.boundingBox())?.height).toBeGreaterThanOrEqual(64);
+    const shots = process.env['TOPOS_PLUGIN_LOADING_SHOTS'];
+    if (shots !== undefined) {
+      await page.screenshot({
+        path: path.join(path.resolve(root, '../..', shots), 'acceptance-composer-loading-dark.png'),
+      });
+    }
+
+    await page.goto(`${baseUrl}test/plugin-loading-preview.html?layout=composer&error`);
+    const alert = page.getByRole('alert');
+    await alert.waitFor();
+    const retry = alert.getByRole('button');
+    expect(await retry.isVisible()).toBe(true);
+    const bandBox = await band.boundingBox();
+    const alertBox = await alert.boundingBox();
+    expect(bandBox).not.toBeNull();
+    expect(alertBox).not.toBeNull();
+    expect(alertBox!.y + alertBox!.height).toBeLessThanOrEqual(bandBox!.y + bandBox!.height);
+    if (shots !== undefined) {
+      await page.screenshot({
+        path: path.join(path.resolve(root, '../..', shots), 'acceptance-composer-error-dark.png'),
+      });
+    }
+    await page.keyboard.press('Tab');
+    expect(await retry.evaluate((element) => document.activeElement === element)).toBe(true);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.documentElement.dataset.openAttempts === '2');
+    await alert.waitFor();
+    expect(await retry.evaluate((element) => document.activeElement === element)).toBe(true);
+  } finally {
+    await page.close();
+  }
+});

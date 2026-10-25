@@ -34,7 +34,8 @@ function ComposerAddon(props: {
 }) {
   const visible = useAddonVisible(props.surface);
   const composer = useComposerPort(props.surface.pluginId);
-  const [height, setHeight] = useState(0);
+  const [height, setHeight] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
   const band = props.placement !== 'above';
   if (!visible) {
     return null;
@@ -44,17 +45,19 @@ function ComposerAddon(props: {
       className={band ? styles.band : styles.addon}
       data-plugin-composer-addon={props.surface.id}
       data-composer-placement={props.placement}
-      {...(band ? { style: { height: `${String(height)}px` } } : {})}
+      {...(band ? { style: { height: failed ? 'auto' : `${String(height ?? 64)}px` } } : {})}
     >
       <PluginSurfaceHost
         active
         appearance={props.appearance}
         bridge={props.bridge}
         composer={composer}
+        {...(band ? { onFailure: () => setFailed(true) } : {})}
         {...(band
           ? {
               onReport: (report: SurfaceReport) => {
                 if (report.height !== undefined) {
+                  setFailed(false);
                   setHeight(report.height);
                 }
               },
