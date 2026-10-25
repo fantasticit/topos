@@ -128,7 +128,11 @@ export function createSurfaceTopicBridge(input: {
     }
     entry.subscription = subscription;
     void subscription.closed.then(({ code }) => {
-      if (code !== 'CLIENT_CLOSED' && current(subscriptionId, entry)) {
+      if (
+        code !== 'CLIENT_CLOSED' &&
+        current(subscriptionId, entry) &&
+        entry.subscription === subscription
+      ) {
         resyncTopic(entries, input.post, open, subscriptionId, entry);
       }
     });
@@ -192,7 +196,9 @@ async function subscribeTopic(
   try {
     await open(subscriptionId, entry);
   } catch (error) {
-    entries.delete(subscriptionId);
+    if (entries.get(subscriptionId) === entry) {
+      entries.delete(subscriptionId);
+    }
     throw error;
   }
   entry.delivered = true;
@@ -234,12 +240,25 @@ function suspensionActions(
       }
       state.suspended = false;
       revokeUndeclared(entries, allowed);
+      const resumed = state.epoch;
       for (const [subscriptionId, entry] of entries) {
-        post({ kind: 'topos.surface.topic', subscriptionId, event: { type: 'resync' } });
+        queueMicrotask(() => {
+          if (
+            !state.suspended &&
+            state.epoch === resumed &&
+            entries.get(subscriptionId) === entry
+          ) {
+            post({ kind: 'topos.surface.topic', subscriptionId, event: { type: 'resync' } });
+          }
+        });
         if (entry.subscription !== undefined || entry.opening === true) {
           continue;
         }
-        void open(subscriptionId, entry).catch(() => entries.delete(subscriptionId));
+        void open(subscriptionId, entry).catch(() => {
+          if (entries.get(subscriptionId) === entry) {
+            entries.delete(subscriptionId);
+          }
+        });
       }
     },
   };

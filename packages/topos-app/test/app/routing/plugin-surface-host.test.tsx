@@ -155,6 +155,69 @@ describe('通用插件界面容器', () => {
     await waitFor(() => expect(bridge.openPluginTopic).toHaveBeenCalledTimes(1));
   });
 
+  it('返回页面触发重新同步时可立即读取数据', async () => {
+    let sync: Promise<unknown> | undefined;
+    const loadModule = vi.fn(async () => ({
+      mountPluginSurface: (
+        _element: HTMLElement,
+        client: {
+          subscribe(topic: string, onMessage: () => void, onResync: () => void): () => void;
+          callControl(method: string): Promise<unknown>;
+        },
+      ) => {
+        client.subscribe(
+          'fixture.updates',
+          () => undefined,
+          () => {
+            sync = client.callControl('fixture.refresh');
+            void sync.catch(() => undefined);
+          },
+        );
+      },
+    }));
+    const call = vi.fn(async (method: string) =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/surface.js',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+            execution: 'embedded',
+            exportName: 'mountPluginSurface',
+          }
+        : { value: 'current' },
+    );
+    const bridge = Object.assign(bridgeOf(call), {
+      openPluginTopic: vi.fn(async () => ({
+        subscriptionId: 'host-1',
+        plugin: {
+          id: surface.pluginId,
+          version: '1.0.0',
+          generation: 1,
+          topic: 'fixture.updates',
+        },
+        close() {},
+        closed: new Promise(() => undefined),
+      })),
+    });
+    const descriptor = {
+      ...surface,
+      execution: 'embedded' as const,
+      topics: ['fixture.updates'],
+    };
+    const props = { active: true, bridge, loadModule, surface: descriptor };
+    const view = render(<PluginSurfaceHost {...props} visible />);
+    await waitFor(() => expect(bridge.openPluginTopic).toHaveBeenCalledTimes(1));
+
+    view.rerender(<PluginSurfaceHost {...props} visible={false} />);
+    view.rerender(<PluginSurfaceHost {...props} visible />);
+
+    await waitFor(() =>
+      expect(call.mock.calls.filter(([method]) => method === 'plugin.call')).toHaveLength(1),
+    );
+    await expect(sync).resolves.toEqual({ value: 'current' });
+  });
+
   it('缓存路由隐藏时拒绝新平台请求和跨越隐藏期的迟到响应，返回后复用会话', async () => {
     let invoke!: () => Promise<unknown>;
     let complete!: (value: unknown) => void;

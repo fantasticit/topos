@@ -186,6 +186,75 @@ describe('分区桥：主题订阅授权', () => {
 });
 
 describe('分区桥：撤销与重新同步', () => {
+  it('旧订阅失败不能删除复用相同标识的新订阅', async () => {
+    const host = topicSource();
+    let failOld!: (error: Error) => void;
+    let first = true;
+    const source = {
+      openPluginTopic(request: OpenPluginTopicRequest): Promise<PluginTopicSubscription> {
+        if (!first) {
+          return host.source.openPluginTopic(request);
+        }
+        first = false;
+        return new Promise((_, reject) => {
+          failOld = reject;
+        });
+      },
+    };
+    const { bridge, pushes } = bridgeFor(['fixture.updates'], source);
+    const old = bridge.subscribe('same-id', 'fixture.updates');
+    bridge.unsubscribe('same-id');
+    await bridge.subscribe('same-id', 'fixture.updates');
+
+    failOld(new Error('old-subscription-failed'));
+    await expect(old).rejects.toThrow('old-subscription-failed');
+    await host.opened[0]?.request.listener({ cursor: 'new', payload: { n: 1 } });
+    expect(pushes).toEqual([
+      {
+        kind: 'topos.surface.topic',
+        subscriptionId: 'same-id',
+        event: { type: 'message', seq: 1, payload: { n: 1 } },
+      },
+    ]);
+  });
+
+  it('旧连接的关闭回调晚于页面返回时不能重复开启宿主订阅', async () => {
+    const host = topicSource();
+    let closeOld!: (closure: PluginTopicClosure) => void;
+    let openings = 0;
+    const source = {
+      async openPluginTopic(request: OpenPluginTopicRequest): Promise<PluginTopicSubscription> {
+        openings += 1;
+        if (openings > 1) {
+          return host.source.openPluginTopic(request);
+        }
+        const closed = new Promise<PluginTopicClosure>((resolve) => {
+          closeOld = resolve;
+        });
+        return {
+          subscriptionId: 'old-host',
+          plugin: { id: request.pluginId, version: '1.0.0', generation: 1, topic: request.topic },
+          close() {},
+          closed,
+        };
+      },
+    };
+    const { bridge, pushes } = bridgeFor(['fixture.updates'], source);
+    await bridge.subscribe('sub-a', 'fixture.updates');
+
+    bridge.suspend();
+    bridge.resume();
+    await settle();
+    expect(openings).toBe(2);
+    closeOld({ code: 'CONNECTION_CLOSED', message: '旧连接已关闭。' });
+    await settle();
+
+    expect(openings).toBe(2);
+    expect(pushes).toEqual([
+      { kind: 'topos.surface.topic', subscriptionId: 'sub-a', event: { type: 'resync' } },
+    ]);
+  });
+
   it('隐藏期间只记录订阅意图，返回后才连接宿主', async () => {
     const host = topicSource();
     const { bridge, pushes } = bridgeFor(['fixture.updates'], host.source);
@@ -248,6 +317,7 @@ describe('分区桥：撤销与重新同步', () => {
 
     bridge.suspend();
     bridge.resume();
+    await settle();
     expect(pushes).toEqual([
       { kind: 'topos.surface.topic', subscriptionId: 'sub-a', event: { type: 'resync' } },
     ]);
