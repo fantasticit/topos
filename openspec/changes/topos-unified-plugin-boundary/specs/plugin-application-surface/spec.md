@@ -531,9 +531,12 @@ S-APP-31（design §23.30，UX 初稿 v1，2026-10-12，状态：初稿／待确
 
 - **GIVEN** 用户首次进入 embedded route surface
 - **WHEN** App 请求会话、加载模块并挂载 owner 界面
-- **THEN** 页面 SHALL 立即显示与最终布局同尺寸的宿主加载态，不等待 iframe 握手
+- **THEN** 页面 SHALL 立即保留与最终布局同尺寸的宿主页面框架；若加载超过约 150 ms，才显示加载占位，不等待 iframe 握手
 - **AND** 同一摘要的后续打开 SHALL 复用模块缓存，不重复下载实现字节
-- **AND** 离开路由、停用、升级或连接换代 SHALL 调用 disposer、取消订阅并拒绝旧 session 的迟到请求
+- **AND** 离开路由时，近期页面 MAY 保留 DOM 与会话以供返回；隐藏期间 SHALL 暂停主题订阅并拒绝新平台请求及跨越隐藏期的迟到响应
+- **AND** 缓存淘汰、停用、升级或连接换代 SHALL 调用 disposer、取消订阅并拒绝旧 session 的迟到请求
+
+2026-10-25 的加载阈值与路由缓存裁决见 [topos-plugin-route-cache](../../../topos-plugin-route-cache/design.md)。原规则在离开路由时立即卸载页面；该裁决改为有界保留页面，隐藏期暂停端口活动，过期或失效时仍完整清理。其他 surface 槽位继续按原卸载规则执行。
 
 #### Scenario: 目录树相位切换不重排
 
