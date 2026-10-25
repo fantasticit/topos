@@ -1,0 +1,9 @@
+id: clean-code
+description: 独立核对代码质量与模块架构
+requireEvidence: true
+areaDepth: 1
+items:
+  - id: C1
+    question: 改动是否保持清晰职责、命名、依赖方向和可维护的错误边界？
+    pass: 核对具体代码路径与调用方；指出重复逻辑、隐藏副作用和跨层依赖的反例或排除依据
+    scope: ['**']
