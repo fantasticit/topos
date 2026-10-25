@@ -54,3 +54,24 @@ it('深色页面加载态有可见状态，紧凑浮层不扩张', async () => {
     await page.close();
   }
 });
+
+it('输入框内扩展在首次上报前可见加载态，打开失败时错误态不被裁剪', async () => {
+  const page = await browser.newPage({ viewport: { width: 560, height: 400 } });
+  try {
+    await page.goto(`${baseUrl}test/plugin-loading-preview.html?layout=composer`);
+    await page.getByRole('status').waitFor();
+    const band = page.locator('[data-plugin-composer-addon]');
+    expect((await band.boundingBox())?.height).toBeGreaterThanOrEqual(64);
+
+    await page.goto(`${baseUrl}test/plugin-loading-preview.html?layout=composer&error`);
+    const alert = page.getByRole('alert');
+    await alert.waitFor();
+    const bandBox = await band.boundingBox();
+    const alertBox = await alert.boundingBox();
+    expect(bandBox).not.toBeNull();
+    expect(alertBox).not.toBeNull();
+    expect(alertBox!.y + alertBox!.height).toBeLessThanOrEqual(bandBox!.y + bandBox!.height);
+  } finally {
+    await page.close();
+  }
+});
