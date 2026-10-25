@@ -1,0 +1,9 @@
+id: domain
+description: 独立核对业务领域规则与状态边界
+requireEvidence: true
+areaDepth: 1
+items:
+  - id: D1
+    question: 本次改动是否保持对应领域的状态、权限和数据不变量，并覆盖异常与回滚路径？
+    pass: 对照项目正式规格、判例和业务代码逐项核对；指出适用规则、调用路径及反例或验证证据
+    scope: ['**']
