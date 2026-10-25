@@ -117,11 +117,13 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
           return;
         }
         if (!disposed) {
+          clearTimeout(timer);
           setFailure('open');
         }
       })
       .catch(() => {
         if (!disposed) {
+          clearTimeout(timer);
           setFailure('open');
         }
       });

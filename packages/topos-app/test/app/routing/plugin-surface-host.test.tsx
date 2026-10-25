@@ -143,6 +143,26 @@ describe('通用插件界面容器', () => {
     );
   });
 
+  it('嵌入式会话缺少挂载入口时直接显示失败态', async () => {
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(async () => ({
+          path: '/plugin-surface/opaque/dist/surface.js',
+          nonce: 'surface-nonce',
+          sessionToken: 'surface-session',
+          generation: 1,
+          execution: 'embedded',
+        }))}
+        surface={{ ...surface, execution: 'embedded' }}
+      />,
+    );
+
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(document.querySelector('[data-surface-ready="false"]')).toBeNull();
+  });
+
   it('连续首批读取尚未全部结束时不提前展示嵌入式页面', async () => {
     const finishReads: Array<(value: unknown) => void> = [];
     const call = vi.fn((method: string) =>
