@@ -13,6 +13,7 @@ export {
   extensionOf,
   isPdfBytes,
   nameWithExtension,
+  PDF_MEDIA_TYPE,
   type DocumentKind,
 } from './formats.js';
 export { locateSoffice } from './locate.js';

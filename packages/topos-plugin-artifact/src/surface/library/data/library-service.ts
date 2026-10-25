@@ -29,6 +29,11 @@ export interface LibraryService {
     workspaceId: string | undefined,
     signal?: AbortSignal,
   ): Promise<RetrievedPayload | undefined>;
+  retrieveOriginal(
+    id: string,
+    workspaceId: string | undefined,
+    signal?: AbortSignal,
+  ): Promise<RetrievedPayload | undefined>;
   explain(id: string, workspaceId: string | undefined): Promise<ArtifactExplanation | undefined>;
   reveal(id: string, workspaceId: string | undefined): Promise<void>;
   remove(id: string, workspaceId: string): Promise<void>;
@@ -82,6 +87,7 @@ async function retrievePreview(
   id: string,
   workspaceId: string | undefined,
   signal?: AbortSignal,
+  original = false,
 ): Promise<RetrievedPayload | undefined> {
   const chunks: string[] = [];
   let offset = 0;
@@ -93,7 +99,10 @@ async function retrievePreview(
     }
     const raw = await client.callControl(
       'library.retrieve',
-      withWorkspace({ id, offset, length: PREVIEW_CHUNK_BYTES }, workspaceId),
+      withWorkspace(
+        { id, offset, length: PREVIEW_CHUNK_BYTES, ...(original ? { original: true } : {}) },
+        workspaceId,
+      ),
     );
     if (signal?.aborted) {
       return undefined;
@@ -142,6 +151,8 @@ export function createLibraryService(client: LibrarySurfaceCalls): LibraryServic
       return asLibraryPage(raw);
     },
     retrieve: (id, workspaceId, signal) => retrievePreview(client, id, workspaceId, signal),
+    retrieveOriginal: (id, workspaceId, signal) =>
+      retrievePreview(client, id, workspaceId, signal, true),
     async explain(id, workspaceId) {
       const raw = await client
         .callControl('library.explain', withWorkspace({ id }, workspaceId))

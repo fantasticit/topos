@@ -30,7 +30,12 @@ function Surface(props: { call: HostBridge['call']; route?: MainRoute; observer?
     transcript: { rows: [], lastSeq: 0, seen: new Set<string>() },
     files: [],
     filesOmitted: 0,
-    fileActions: { canReveal: () => false, reveal: async () => undefined },
+    fileActions: {
+      canReveal: () => false,
+      reveal: async () => undefined,
+      readOriginal: async () => undefined,
+      canDownloadOriginal: () => false,
+    },
     route,
     sessionId: state.currentSessionId,
     management: null,
@@ -50,6 +55,7 @@ function Surface(props: { call: HostBridge['call']; route?: MainRoute; observer?
     onOpenWorkspaceFiles: () => setOpen(true),
     view: {
       visiblePreview: null,
+      visiblePending: null,
       visiblePage: null,
       dismissPagePreview: vi.fn(),
       pane: null,

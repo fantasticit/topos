@@ -54,7 +54,8 @@ export const FilePreviewBody = memo(function FilePreviewBody(props: {
     return (
       <iframe
         data-preview-pdf="true"
-        title="pdf"
+        className={styles.previewPdf}
+        title={props.name ?? props.item.name ?? 'PDF 预览'}
         src={`data:application/pdf;base64,${props.item.bytes}`}
       />
     );
@@ -112,7 +113,12 @@ export const FilePreviewBody = memo(function FilePreviewBody(props: {
       </div>
     );
   }
-  return <UnsupportedPreview name={props.name ?? props.item.name ?? ''} />;
+  return (
+    <UnsupportedPreview
+      name={props.name ?? props.item.name ?? ''}
+      failed={props.item.previewFailed === true}
+    />
+  );
 });
 
 /**
@@ -129,8 +135,12 @@ export const FilePreviewBody = memo(function FilePreviewBody(props: {
  * 「下载文件」，而对话流里的内嵌文件卡上没有（它先要展开到侧栏）。指名一个在其中一处
  * 并不存在的控件，比不指更糟。
  */
-function UnsupportedPreview(props: { name: string }) {
+function UnsupportedPreview(props: { name: string; failed: boolean }) {
   const format = extensionOf(props.name).toUpperCase();
+  const unavailableText =
+    format === ''
+      ? '这种格式的文件目前没有可用的预览方式。'
+      : `${format} 文件目前没有可用的预览方式。`;
   return (
     <div
       data-preview-degraded="true"
@@ -139,9 +149,7 @@ function UnsupportedPreview(props: { name: string }) {
       <Empty
         description={
           <>
-            <span>
-              {format === '' ? '这种格式的文件无法在此预览。' : `${format} 文件无法在此预览。`}
-            </span>
+            <span>{props.failed ? '文件预览处理失败。' : unavailableText}</span>
             <br />
             <span data-preview-next-step="true">请将它下载到本地，用相应的应用打开。</span>
           </>

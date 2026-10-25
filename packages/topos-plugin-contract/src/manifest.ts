@@ -80,6 +80,7 @@ const CONTRIBUTION_KEYS = [
   'derivedSessions',
   'metrics',
   'fileSources',
+  'previewProviders',
   'mentionSources',
   'brandIcons',
   'readiness',
@@ -358,17 +359,8 @@ function sourceDeclarationsOf(raw: Record<string, unknown>): PluginContributionD
     ...(raw.internalTerms === undefined
       ? {}
       : { internalTerms: parseInternalTermsDeclarations(raw.internalTerms) }),
-    ...(raw.fileSources === undefined
-      ? {}
-      : {
-          fileSources: parseFileSourceDeclarations(
-            raw.fileSources,
-            stringArrayOf(raw.controls, 'toposPlugin.declares.controls'),
-            surfacesOf(raw.surfaces)
-              .filter((surface) => surface.slot === 'route')
-              .map((surface) => surface.id),
-          ),
-        }),
+    ...previewProvidersFieldOf(raw.previewProviders),
+    ...fileSourcesFieldOf(raw),
     ...(raw.mentionSources === undefined
       ? {}
       : {
@@ -389,6 +381,39 @@ function sourceDeclarationsOf(raw: Record<string, unknown>): PluginContributionD
     providedSlots: arrayOf(raw.providedSlots, 'toposPlugin.declares.providedSlots'),
     consumedSlots: arrayOf(raw.consumedSlots, 'toposPlugin.declares.consumedSlots'),
   });
+}
+
+function previewProvidersOf(value: unknown): readonly { readonly id: string }[] {
+  const name = 'toposPlugin.declares.previewProviders';
+  const providers = arrayOf(value, name).map((item, index) => {
+    const itemName = `${name}[${String(index)}]`;
+    const entry = objectOf(item, itemName);
+    rejectUnknown(entry, ['id'], itemName);
+    return Object.freeze({ id: stringOf(entry.id, `${itemName}.id`) });
+  });
+  if (new Set(providers.map(({ id }) => id)).size !== providers.length) {
+    return fail(`${name} 的 id 不得重复。`);
+  }
+  return Object.freeze(providers);
+}
+
+function previewProvidersFieldOf(value: unknown) {
+  return value === undefined ? {} : { previewProviders: previewProvidersOf(value) };
+}
+
+function fileSourcesFieldOf(raw: Record<string, unknown>) {
+  if (raw.fileSources === undefined) {
+    return {};
+  }
+  return {
+    fileSources: parseFileSourceDeclarations(
+      raw.fileSources,
+      stringArrayOf(raw.controls, 'toposPlugin.declares.controls'),
+      surfacesOf(raw.surfaces)
+        .filter((surface) => surface.slot === 'route')
+        .map((surface) => surface.id),
+    ),
+  };
 }
 
 function expertsOf(value: unknown): readonly PluginExpertDeclaration[] {

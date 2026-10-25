@@ -79,7 +79,12 @@ function Preview() {
         transcript={{ rows: [], lastSeq: 0, seen: new Set() }}
         files={[]}
         filesOmitted={0}
-        fileActions={{ canReveal: () => false, reveal: async () => undefined }}
+        fileActions={{
+          canReveal: () => false,
+          reveal: async () => undefined,
+          readOriginal: async () => undefined,
+          canDownloadOriginal: () => false,
+        }}
         route="transcript"
         sessionId="preview-session"
         management={
@@ -105,6 +110,7 @@ function Preview() {
         onOpenWorkspaceFiles={() => setOpen(true)}
         view={{
           visiblePreview: null,
+          visiblePending: null,
           visiblePage: null,
           dismissPagePreview: () => undefined,
           pane: null,

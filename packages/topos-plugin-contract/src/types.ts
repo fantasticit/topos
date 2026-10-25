@@ -264,6 +264,8 @@ export interface PluginFileSourceDeclaration {
   readonly title: string;
   readonly list: string;
   readonly read: string;
+  /** read 方法接受 original: true 并返回原文件。 */
+  readonly originalDownload?: boolean | undefined;
   readonly thumbnail?: string | undefined;
   readonly explain?: string | undefined;
   readonly reveal?: string | undefined;
@@ -347,6 +349,8 @@ export interface PluginContributionDeclarations {
   /** 内部词（协议 1.8 起）：汇总进人设里「不要端给用户的内部结构」。 */
   readonly internalTerms?: readonly string[] | undefined;
   readonly fileSources?: readonly PluginFileSourceDeclaration[] | undefined;
+  /** 预览提供方，由组合根按当前插件代接入通用预览接缝。 */
+  readonly previewProviders?: readonly { readonly id: string }[] | undefined;
   /** 通用 `@` 候选来源（design §23.22）：与文件来源并存、互不读对方。 */
   readonly mentionSources?: readonly PluginMentionSourceDeclaration[] | undefined;
   /** 品牌图标（协议 1.9 起）：插件发出的不透明产品种子对应的图，平台通用渲染。 */

@@ -1,6 +1,7 @@
 import { Button } from 'antd';
 import { DownloadSimple, FolderOpen, X } from '@phosphor-icons/react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { appMessage } from '../../ui/app-statics.js';
 
 import { humanBytes } from '../../lib/human-bytes.js';
 import { previewModeOf, type RetrievedPayload } from '../model/index.js';
@@ -25,6 +26,35 @@ export interface FilePreviewMeta {
   readonly mediaType: string;
 }
 
+/** 慢速读取才挂载；固定正文高度，避免加载完成时预览栏跳动。 */
+export function PendingFilePreview(props: { name: string; onClose: () => void }) {
+  return (
+    <aside className={styles.previewPane} data-preview-loading="true" aria-busy="true">
+      <header className={styles.previewHead}>
+        <div className={styles.previewIdentity}>
+          <strong title={props.name}>{props.name}</strong>
+        </div>
+        <div className={styles.previewActions}>
+          <Button
+            type="text"
+            aria-label="关闭预览"
+            icon={<X size={16} />}
+            onClick={props.onClose}
+          />
+        </div>
+      </header>
+      <div className={styles.previewBody} role="status">
+        <span>正在准备预览…</span>
+        <div className={styles.pendingLines} aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </div>
+      </div>
+    </aside>
+  );
+}
+
 /**
  * 一份文件的预览栏：标题、元数据、下载 / 定位 / 关闭三枚动作，再加正文。
  *
@@ -36,8 +66,33 @@ export function FilePreviewPane(props: {
   item: RetrievedPayload & { id: string; name: string };
   metadata?: FilePreviewMeta | undefined;
   onReveal?: (() => void) | undefined;
+  /** 派生预览与原件类型不同时，按需取原件以供下载。 */
+  onDownloadOriginal?: (() => Promise<RetrievedPayload | undefined>) | undefined;
   onClose: () => void;
 }) {
+  const [downloading, setDownloading] = useState(false);
+  const downloadOriginal = async () => {
+    if (props.onDownloadOriginal === undefined || downloading) {
+      return;
+    }
+    setDownloading(true);
+    try {
+      const original = await props.onDownloadOriginal();
+      if (original === undefined) {
+        throw new Error('原文件已不可用。');
+      }
+      const anchor = document.createElement('a');
+      anchor.href = `data:${original.mediaType};base64,${original.bytes}`;
+      anchor.download = props.item.name.split(/[\\/]/u).at(-1) ?? props.item.name;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+    } catch {
+      void appMessage().error('无法下载原文件，请重试。');
+    } finally {
+      setDownloading(false);
+    }
+  };
   const mode = useMemo(
     () => previewModeOf(props.item.mediaType, props.item.name, props.item.bytes),
     [props.item.mediaType, props.item.name, props.item.bytes],
@@ -50,6 +105,9 @@ export function FilePreviewPane(props: {
         : `${props.item.mediaPreviewUrl}?download=1`,
     [props.item.mediaType, props.item.bytes, props.item.mediaPreviewUrl],
   );
+  const directDownload =
+    (props.metadata !== undefined && props.metadata.mediaType === props.item.mediaType) ||
+    (props.metadata === undefined && props.onDownloadOriginal === undefined);
   return (
     <aside
       className={styles.previewPane}
@@ -74,7 +132,7 @@ export function FilePreviewPane(props: {
           </span>
         </div>
         <div className={styles.previewActions}>
-          {props.metadata === undefined || props.metadata.mediaType === props.item.mediaType ? (
+          {directDownload ? (
             <Button
               type="text"
               size="small"
@@ -83,6 +141,17 @@ export function FilePreviewPane(props: {
               icon={<DownloadSimple size={15} />}
               href={download}
               download={props.item.name.split(/[\\/]/u).at(-1)}
+            />
+          ) : null}
+          {!directDownload && props.onDownloadOriginal !== undefined ? (
+            <Button
+              type="text"
+              size="small"
+              aria-label="下载原文件"
+              title="下载原文件"
+              icon={<DownloadSimple size={15} />}
+              loading={downloading}
+              onClick={() => void downloadOriginal()}
             />
           ) : null}
           {props.onReveal === undefined ? null : (

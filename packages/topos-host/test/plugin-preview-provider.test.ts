@@ -1,0 +1,58 @@
+import { rm } from 'node:fs/promises';
+
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
+import { expect, it } from 'vitest';
+
+import { ToposHost } from '@/host.js';
+import { disposeTestHost, tempHome } from '@/../test/support.js';
+
+it('文件预览使用已启用插件的提供方，停用后回退原件', async () => {
+  const home = await tempHome();
+  const registry = createPluginContributionRegistry();
+  const plugin = { id: 'preview-fixture', version: '1', generation: 1 };
+  registry.register({ id: 'a-broken', version: '1', generation: 1 }, 'preview-provider', 'broken', {
+    create: () => {
+      throw new Error('broken provider');
+    },
+  });
+  registry.register(plugin, 'preview-provider', 'fixture', {
+    create: () => ({
+      name: 'fixture',
+      supports: (_mediaType: string, name: string) => name.endsWith('.docx'),
+      generate: async (input: {
+        read(): Promise<Uint8Array>;
+        write(bytes: Uint8Array): Promise<string>;
+      }) => {
+        const original = await input.read();
+        const locator = await input.write(
+          new TextEncoder().encode(`pdf:${new TextDecoder().decode(original)}`),
+        );
+        return { resource: { locator, mediaType: 'application/pdf' } };
+      },
+    }),
+  });
+  const host = new ToposHost({ home, pluginContributions: registry });
+  try {
+    const bytes = new TextEncoder().encode('docx-content');
+    const stored = await host.process.blobs.put(bytes);
+    const subject = {
+      kind: 'document',
+      mediaType: 'application/zip',
+      name: 'report.docx',
+      bytes: stored.bytes,
+      digest: 'a'.repeat(64),
+      locator: stored.locator,
+    };
+    const active = await host.process.preview.preview(subject);
+    expect(active.preview?.resource?.mediaType).toBe('application/pdf');
+    expect(await host.process.blobs.get(active.preview!.resource!.locator)).toEqual(
+      new TextEncoder().encode('pdf:docx-content'),
+    );
+    await registry.drain(plugin);
+    const disabled = await host.process.preview.preview(subject);
+    expect(disabled.preview?.resource).toBeUndefined();
+  } finally {
+    await disposeTestHost(host, home);
+    await rm(home, { recursive: true, force: true });
+  }
+});

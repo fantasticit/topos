@@ -44,6 +44,30 @@ const manifest: ToposPluginManifest = {
 };
 
 describe('插件激活事务', () => {
+  it('预览提供方按声明登记并随代撤销', async () => {
+    const registry = createPluginContributionRegistry();
+    const previewManifest: ToposPluginManifest = {
+      ...manifest,
+      declares: {
+        ...manifest.declares,
+        tools: [],
+        prompts: [],
+        previewProviders: [{ id: 'fixture' }],
+      },
+    };
+    const activation = await activatePlugin({
+      manifest: previewManifest,
+      generation: 1,
+      contributionSink: registry,
+      activate(registrar) {
+        registrar.register('preview-provider', 'fixture', { create: () => ({}) });
+      },
+    });
+    expect(activation.missingDeclarations).toEqual([]);
+    expect(registry.list('preview-provider')).toHaveLength(1);
+    await activation.revoke();
+    expect(registry.list('preview-provider')).toHaveLength(0);
+  });
   it('manifest 工具描述随激活贡献进入注册表', async () => {
     const descriptor = {
       id: 'one',

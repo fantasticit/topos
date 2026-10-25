@@ -31,6 +31,25 @@ describe('资料库预览的渐进披露', () => {
     fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
     await waitFor(() => expect(document.querySelector('[data-preview-error]')).not.toBeNull());
   });
+  it('切换到读取失败的文件后不继续显示上一份预览', async () => {
+    let calls = 0;
+    render(
+      <LibraryPane
+        items={[FILE]}
+        onRetrieve={() =>
+          calls++ === 0
+            ? Promise.resolve({ mediaType: 'text/plain', bytes: btoa('old') })
+            : Promise.reject(new Error('读取失败'))
+        }
+      />,
+    );
+    const row = document.querySelector('[data-library-id="report"]') as Element;
+    fireEvent.click(row);
+    await waitFor(() => expect(document.querySelector('[data-preview-overlay]')).not.toBeNull());
+    fireEvent.click(row);
+    await waitFor(() => expect(document.querySelector('[data-preview-error]')).not.toBeNull());
+    expect(document.querySelector('[data-preview-overlay]')).toBeNull();
+  });
   it('后选文件先完成时，旧文件的迟到结果不覆盖当前预览', async () => {
     let finishFirst: ((value: { mediaType: string; bytes: string }) => void) | undefined;
     let calls = 0;

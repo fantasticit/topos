@@ -17,6 +17,7 @@ interface CatalogRowWithSources {
         readonly title: string;
         readonly list: string;
         readonly read: string;
+        readonly originalDownload?: boolean | undefined;
         readonly thumbnail?: string | undefined;
         readonly explain?: string | undefined;
         readonly reveal?: string | undefined;
@@ -32,6 +33,7 @@ export interface FileSource {
   readonly title: string;
   readonly list: string;
   readonly read: string;
+  readonly originalDownload?: boolean | undefined;
   readonly thumbnail?: string | undefined;
   readonly explain?: string | undefined;
   readonly reveal?: string | undefined;

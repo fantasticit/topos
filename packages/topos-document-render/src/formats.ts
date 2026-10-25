@@ -19,6 +19,7 @@ const OFFICE_EXTENSIONS: ReadonlySet<string> = new Set([
 ]);
 
 export type DocumentKind = 'pdf' | 'office';
+export const PDF_MEDIA_TYPE = 'application/pdf';
 
 /** 媒体类型 → 扩展名：名字里没有扩展名时（如资料库里起名「报告」的产物）用它补。 */
 const EXTENSION_BY_MEDIA_TYPE: Readonly<Record<string, string>> = {

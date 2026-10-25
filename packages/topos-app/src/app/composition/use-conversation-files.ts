@@ -15,6 +15,7 @@ import {
   fileSourcesOf,
   readFile,
   revealFile,
+  sourceOfOwner,
   thumbnailOfFile,
   type FileEntry,
   type FileRef,
@@ -42,6 +43,8 @@ export interface ConversationFilePorts {
   readonly retrieve: (id: string) => Promise<RetrievedPayload | undefined>;
   readonly thumbnail: (id: string) => Promise<FileThumbnail>;
   readonly read: (ref: FileRef) => Promise<RetrievedPayload | undefined>;
+  readonly readOriginal: (ref: FileRef) => Promise<RetrievedPayload | undefined>;
+  readonly canDownloadOriginal: (owner: string) => boolean;
   readonly explain: (ref: FileRef) => Promise<FileExplanation | undefined>;
   readonly canReveal: (owner: string) => boolean;
   readonly reveal: (ref: FileRef) => Promise<void>;
@@ -56,22 +59,10 @@ function knownFilesOf(rows: readonly GuiRow[], files: readonly FileEntry[]) {
   return [...live, ...files];
 }
 
-export function useConversationFiles(input: {
-  readonly bridge: HostBridge | undefined;
-  readonly catalog: readonly PluginCatalogRow[];
-  readonly files: readonly FileEntry[];
-  readonly rows: readonly GuiRow[];
-  /** 无宿主的用例与预览注入的取件口：给了就按标识直接取。 */
-  readonly injected?: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined;
-}): ConversationFilePorts {
-  const { bridge, injected } = input;
-  const sources = useMemo(() => fileSourcesOf(input.catalog), [input.catalog]);
-  const owners = useMemo(
-    () => fileOwnerIndexOf(knownFilesOf(input.rows, input.files)),
-    [input.rows, input.files],
-  );
-  const known = useRef({ owners, files: input.files });
-  known.current = { owners, files: input.files };
+function useKnownFileRefs(rows: readonly GuiRow[], files: readonly FileEntry[]) {
+  const owners = useMemo(() => fileOwnerIndexOf(knownFilesOf(rows, files)), [rows, files]);
+  const known = useRef({ owners, files });
+  known.current = { owners, files };
   const entryOf = useCallback((id: string) => {
     const owner = known.current.owners.get(id);
     return owner == null
@@ -89,6 +80,20 @@ export function useConversationFiles(input: {
     },
     [entryOf],
   );
+  return { entryOf, refOf };
+}
+
+export function useConversationFiles(input: {
+  readonly bridge: HostBridge | undefined;
+  readonly catalog: readonly PluginCatalogRow[];
+  readonly files: readonly FileEntry[];
+  readonly rows: readonly GuiRow[];
+  /** 无宿主的用例与预览注入的取件口：给了就按标识直接取。 */
+  readonly injected?: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined;
+}): ConversationFilePorts {
+  const { bridge, injected } = input;
+  const sources = useMemo(() => fileSourcesOf(input.catalog), [input.catalog]);
+  const { entryOf, refOf } = useKnownFileRefs(input.rows, input.files);
   const read = useCallback(
     async (ref: FileRef) => {
       if (injected !== undefined) {
@@ -97,6 +102,19 @@ export function useConversationFiles(input: {
       return bridge === undefined ? undefined : readFile(bridge, sources, ref);
     },
     [bridge, injected, sources],
+  );
+  const readOriginal = useCallback(
+    async (ref: FileRef) => {
+      if (injected !== undefined) {
+        return injected(ref.id);
+      }
+      return bridge === undefined ? undefined : readFile(bridge, sources, ref, true);
+    },
+    [bridge, injected, sources],
+  );
+  const canDownloadOriginal = useCallback(
+    (owner: string) => sourceOfOwner(sources, owner)?.originalDownload === true,
+    [sources],
   );
   const retrieve = useCallback(
     async (id: string) => {
@@ -134,8 +152,32 @@ export function useConversationFiles(input: {
     [bridge, sources],
   );
   return useMemo(
-    () => ({ sources, refOf, entryOf, retrieve, thumbnail, read, explain, canReveal, reveal }),
-    [sources, refOf, entryOf, retrieve, thumbnail, read, explain, canReveal, reveal],
+    () => ({
+      sources,
+      refOf,
+      entryOf,
+      retrieve,
+      thumbnail,
+      read,
+      readOriginal,
+      canDownloadOriginal,
+      explain,
+      canReveal,
+      reveal,
+    }),
+    [
+      sources,
+      refOf,
+      entryOf,
+      retrieve,
+      thumbnail,
+      read,
+      readOriginal,
+      canDownloadOriginal,
+      explain,
+      canReveal,
+      reveal,
+    ],
   );
 }
 

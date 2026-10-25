@@ -93,6 +93,7 @@ function declaredKeys(manifest: ToposPluginManifest): ReadonlySet<string> {
     ...idsOf(declarations.interceptors).map((id) => `interceptor:${id}`),
     ...idsOf(declarations.inputTransforms ?? []).map((id) => `input-transform:${id}`),
     ...idsOf(declarations.runs ?? []).map((id) => `run:${id}`),
+    ...idsOf(declarations.previewProviders ?? []).map((id) => `preview-provider:${id}`),
     ...idsOf(declarations.lifecycles ?? []).map((id) => `lifecycle:${id}`),
     ...idsOf(declarations.experts ?? []).map((id) => `expert:${id}`),
     ...idsOf(declarations.expertPackageProjections ?? []).map(

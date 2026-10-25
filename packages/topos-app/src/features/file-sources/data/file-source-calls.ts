@@ -86,13 +86,17 @@ export async function readFile(
   bridge: SourceBridge,
   sources: readonly FileSource[],
   ref: FileRef,
+  original = false,
 ): Promise<RetrievedPayload | undefined> {
   const source = sourceOfOwner(sources, ref.owner);
-  if (source === undefined) {
+  if (source === undefined || (original && source.originalDownload !== true)) {
     return undefined;
   }
   return retrievePayloadOf(
-    await callSource(bridge, source, source.read, refParams(ref)),
+    await callSource(bridge, source, source.read, {
+      ...refParams(ref),
+      ...(original ? { original: true } : {}),
+    }),
     bridge.previewOrigin,
   );
 }

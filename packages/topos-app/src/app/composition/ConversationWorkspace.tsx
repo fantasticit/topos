@@ -75,7 +75,10 @@ export interface ConversationWorkspaceProps {
   /** 来源按上限没有回的件数。转录顶上那句降级交代靠它。 */
   filesOmitted: number;
   /** 打开 / 定位文件的口子，一律按 owner 路由。 */
-  fileActions: Pick<ConversationFilePorts, 'canReveal' | 'reveal'>;
+  fileActions: Pick<
+    ConversationFilePorts,
+    'canReveal' | 'reveal' | 'readOriginal' | 'canDownloadOriginal'
+  >;
   /**
    * 会话那一族的宿主口子。这里只用它取后台进程那一节的内容与「停止」。
    * **没连上时是 `undefined`**，那一节因此整个不存在——接不上的结果是明确的少一块，
@@ -146,6 +149,7 @@ export interface ConversationWorkspaceProps {
   readonly view: Pick<
     ReturnType<typeof useWorkspaceNavigation>,
     | 'visiblePreview'
+    | 'visiblePending'
     | 'visiblePage'
     | 'dismissPagePreview'
     | 'pane'

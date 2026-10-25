@@ -233,11 +233,18 @@ export async function retrieveArtifactBytes(
   library: ArtifactLibrary,
   id: string,
   usePreview = true,
-): Promise<{ readonly name: string; readonly bytes: Uint8Array; readonly mediaType: string }> {
+): Promise<{
+  readonly name: string;
+  readonly bytes: Uint8Array;
+  readonly mediaType: string;
+  readonly previewFailed?: boolean;
+}> {
   const lookup = await lookupAvailableArtifact(library, id);
   const runtime = requireRuntime(context).runtime;
+  let previewFailed = false;
   if (usePreview) {
     const preview = await runtime.preview?.preview(lookup.entry.artifact);
+    previewFailed = preview?.degraded === 'provider-failed';
     const resource = preview?.preview?.resource;
     if (resource !== undefined) {
       try {
@@ -255,6 +262,7 @@ export async function retrieveArtifactBytes(
     name: lookup.entry.artifact.name,
     bytes: await library.fetch(id),
     mediaType: lookup.entry.artifact.mediaType,
+    ...(previewFailed ? { previewFailed: true } : {}),
   };
 }
 
@@ -264,17 +272,19 @@ export async function retrieveArtifactChunk(
   id: string,
   offset: number,
   length: number,
+  usePreview = true,
 ): Promise<{
   readonly name: string;
   readonly mediaType: string;
   readonly bytes: Uint8Array;
   readonly nextOffset: number | null;
   readonly revision: string;
+  readonly previewFailed?: boolean;
 }> {
   const lookup = await lookupAvailableArtifact(library, id);
   const runtime = requireRuntime(context).runtime;
   const artifact = lookup.entry.artifact;
-  const preview = await runtime.preview?.preview(artifact);
+  const preview = usePreview ? await runtime.preview?.preview(artifact) : undefined;
   const resource = preview?.preview?.resource ?? {
     locator: artifact.locator,
     mediaType: artifact.mediaType,
@@ -310,6 +320,7 @@ export async function retrieveArtifactChunk(
     revision: locator,
     bytes: contents.bytes,
     nextOffset: next < contents.totalBytes ? next : null,
+    ...(usePreview && preview?.degraded === 'provider-failed' ? { previewFailed: true } : {}),
   };
 }
 

@@ -7,6 +7,7 @@ export interface PluginCatalogFileSource {
   readonly title: string;
   readonly list: string;
   readonly read: string;
+  readonly originalDownload?: boolean | undefined;
   readonly thumbnail?: string | undefined;
   readonly explain?: string | undefined;
   readonly reveal?: string | undefined;
@@ -52,6 +53,7 @@ function sourceOf(
     title,
     list,
     read,
+    ...(row.originalDownload === true ? { originalDownload: true } : {}),
     ...optional,
     ...(surface !== undefined && routes.includes(surface) ? { surface } : {}),
   };

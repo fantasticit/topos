@@ -4,7 +4,7 @@ import { appMessage } from '@topos/ui/shared/ui/app-statics.js';
 
 import { PagePreviewPane } from '@/features/conversation/index.js';
 import type { BackgroundProcessPort, GuiRow } from '@/features/conversation/model/index.js';
-import { FilePreviewPane } from '@/features/file-preview/index.js';
+import { FilePreviewPane, PendingFilePreview } from '@/features/file-preview/index.js';
 import type { FileEntry } from '@/features/file-sources/index.js';
 import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
@@ -27,7 +27,12 @@ export type InspectorTabId = 'monitor' | 'files' | 'browser' | 'file-preview';
 
 type InspectorView = Pick<
   ReturnType<typeof useWorkspaceNavigation>,
-  'visiblePreview' | 'visiblePage' | 'dismissPagePreview' | 'openFileEntry' | 'setTranscriptPreview'
+  | 'visiblePreview'
+  | 'visiblePending'
+  | 'visiblePage'
+  | 'dismissPagePreview'
+  | 'openFileEntry'
+  | 'setTranscriptPreview'
 >;
 
 export interface ConversationInspectorState {
@@ -68,7 +73,7 @@ export function useConversationInspector(props: {
     props.view.visiblePage === null
       ? null
       : `${props.view.visiblePage.sessionId}:${String(props.view.visiblePage.opened)}`;
-  const artifactOpen = props.view.visiblePreview !== null;
+  const artifactOpen = props.view.visiblePreview !== null || props.view.visiblePending !== null;
   const previewOpen = filesOpen || pageOpen || artifactOpen;
   const visible = requestedVisible || previewOpen;
 
@@ -95,7 +100,7 @@ export function useConversationInspector(props: {
       setRequestedVisible(true);
       setActiveTab('file-preview');
     }
-  }, [artifactOpen, props.sessionId, props.view.visiblePreview?.id]);
+  }, [artifactOpen, props.sessionId, props.view.visiblePreview?.id, props.view.visiblePending]);
   useEffect(() => {
     const activeExists =
       activeTab === 'monitor' ||
@@ -112,7 +117,7 @@ export function useConversationInspector(props: {
     if (props.view.visiblePage !== null) {
       props.view.dismissPagePreview();
     }
-    if (props.view.visiblePreview !== null) {
+    if (props.view.visiblePreview !== null || props.view.visiblePending !== null) {
       props.view.setTranscriptPreview(null);
     }
     document.querySelector<HTMLButtonElement>('[data-inspector-toggle]')?.focus();
@@ -173,7 +178,10 @@ export function ConversationInspector(props: {
     | undefined;
   readonly view: InspectorView;
   readonly files: readonly FileEntry[];
-  readonly fileActions: Pick<ConversationFilePorts, 'canReveal' | 'reveal'>;
+  readonly fileActions: Pick<
+    ConversationFilePorts,
+    'canReveal' | 'reveal' | 'readOriginal' | 'canDownloadOriginal'
+  >;
   readonly onOpenExternally?: ((url: string) => void) | undefined;
   readonly sections?: InspectorSectionsInput | undefined;
   readonly activityPlugins?: DockPluginInfo | undefined;
@@ -216,7 +224,7 @@ export function ConversationInspector(props: {
       />
     ),
   });
-  if (props.view.visiblePreview !== null) {
+  if (props.view.visiblePreview !== null && props.view.visiblePending === null) {
     const item = props.view.visiblePreview;
     tabs.push({
       id: 'file-preview',
@@ -240,6 +248,23 @@ export function ConversationInspector(props: {
                 }
               : undefined
           }
+          onDownloadOriginal={
+            props.fileActions.canDownloadOriginal(item.owner)
+              ? () => props.fileActions.readOriginal(item)
+              : undefined
+          }
+          onClose={() => props.view.setTranscriptPreview(null)}
+        />
+      ),
+    });
+  }
+  if (props.view.visiblePending !== null) {
+    tabs.push({
+      id: 'file-preview',
+      label: '文件预览',
+      panel: (
+        <PendingFilePreview
+          name={props.view.visiblePending}
           onClose={() => props.view.setTranscriptPreview(null)}
         />
       ),

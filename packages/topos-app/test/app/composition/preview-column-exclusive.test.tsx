@@ -1,6 +1,6 @@
 /** 固定浏览器与文件预览各有标签；切换正文不再销毁另一格的状态。 */
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { initialState } from '@/app/composition/app-state.js';
 import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
@@ -26,6 +26,8 @@ const FILE_ACTIONS = {
   retrieve: READ,
   thumbnail: async () => ({ state: 'none' as const }),
   read: READ,
+  readOriginal: READ,
+  canDownloadOriginal: () => false,
   explain: async () => undefined,
   canReveal: () => false,
   reveal: async () => undefined,
@@ -35,12 +37,12 @@ afterEach(() => {
   cleanup();
 });
 
-function navigation() {
+function navigation(fileActions = FILE_ACTIONS) {
   return renderHook(() =>
     useWorkspaceNavigation({
       files: [ROW],
       pagePreview: PAGE,
-      fileActions: FILE_ACTIONS,
+      fileActions,
       onStop: () => undefined,
       current: undefined,
       state: { ...initialState(), currentSessionId: SESSION, route: 'transcript' },
@@ -66,5 +68,31 @@ describe('浏览器与文件预览的状态共存', () => {
 
     expect(result.current.visiblePage?.url).toBe(PAGE.url);
     expect(result.current.visiblePreview?.id).toBe(ROW.id);
+  });
+
+  it('慢速文件在延时后显示稳定预览占位，快速文件不闪现占位', async () => {
+    vi.useFakeTimers();
+    let finish: ((value: { mediaType: string; bytes: string }) => void) | undefined;
+    const read = () =>
+      new Promise<{ mediaType: string; bytes: string }>((resolve) => {
+        finish = resolve;
+      });
+    try {
+      const { result } = navigation({ ...FILE_ACTIONS, read });
+      act(() => result.current.openFileEntry(ROW));
+      act(() => vi.advanceTimersByTime(179));
+      expect(result.current.visiblePending).toBeNull();
+      act(() => vi.advanceTimersByTime(1));
+      expect(result.current.visiblePending).toBe(ROW.name);
+      await act(async () => finish?.({ mediaType: 'text/markdown', bytes: '' }));
+      expect(result.current.visiblePending).toBeNull();
+      expect(result.current.visiblePreview?.id).toBe(ROW.id);
+      const fast = navigation();
+      await act(async () => fast.result.current.openFileEntry(ROW));
+      act(() => vi.advanceTimersByTime(180));
+      expect(fast.result.current.visiblePending).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -10,6 +10,7 @@ import { mentionPlainText } from '@topos/ui/shared/lib/mention.js';
 import { foldLibraryDuplicates } from '../model/library-dedupe.js';
 import type { ArtifactExplanation } from '../model/library-explain.js';
 import { type RetrievedPayload } from '@topos/ui/shared/file-preview/index.js';
+import { PendingFilePreview } from '@topos/ui/shared/file-preview/index.js';
 import { isDirectoryNode, type LibraryTreeNode } from '../model/library-tree.js';
 import {
   buildLibraryHierarchy,
@@ -59,6 +60,11 @@ export function LibraryPane(props: {
    * 取一件产物的内容。**第二格是它的出处，必填**——「我的文件」列的是所有工作区里的
    * 产物，而宿主按这一格取工作区（缺了就落到当前选中的那个，别处那几行于是取不到）。
    */
+  onRetrieveOriginal?: (
+    id: string,
+    workspaceId: string | undefined,
+    signal?: AbortSignal,
+  ) => Promise<RetrievedPayload | undefined>;
   onRetrieve?: (
     id: string,
     workspaceId: string | undefined,
@@ -114,6 +120,7 @@ export function LibraryPane(props: {
     (RetrievedPayload & { id: string; name: string; row: LibraryRow }) | null
   >(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [pendingPreview, setPendingPreview] = useState<LibraryRow | null>(null);
   const previewRequest = useRef(0);
   const previewAbort = useRef<AbortController | null>(null);
   useEffect(
@@ -372,43 +379,79 @@ export function LibraryPane(props: {
                     previewAbort.current?.abort();
                     const controller = new AbortController();
                     previewAbort.current = controller;
+                    const pending = window.setTimeout(() => {
+                      if (current === previewRequest.current) {
+                        setPendingPreview(item);
+                      }
+                    }, 180);
                     void openLibraryRow(
                       item,
                       props,
                       (value) => {
                         if (current === previewRequest.current) {
+                          setPendingPreview(null);
                           setPreview(value === null ? null : { ...value, row: item });
                         }
                       },
                       (value) => {
                         if (current === previewRequest.current) {
+                          setPendingPreview(null);
                           setExplained(value);
                         }
                       },
                       controller.signal,
-                    ).catch((cause: unknown) => {
-                      if (current === previewRequest.current && !controller.signal.aborted) {
-                        setPreviewError(
-                          cause instanceof Error && cause.message !== ''
-                            ? cause.message
-                            : '文件预览失败，请重试。',
-                        );
-                      }
-                    });
+                    )
+                      .catch((cause: unknown) => {
+                        if (current === previewRequest.current && !controller.signal.aborted) {
+                          setPendingPreview(null);
+                          setPreview(null);
+                          setPreviewError(
+                            cause instanceof Error && cause.message !== ''
+                              ? cause.message
+                              : '文件预览失败，请重试。',
+                          );
+                        }
+                      })
+                      .finally(() => {
+                        window.clearTimeout(pending);
+                        if (current === previewRequest.current) {
+                          setPendingPreview(null);
+                        }
+                      });
                   })
             }
           />
         </div>
-        {preview === null ? null : (
+        {pendingPreview !== null ? (
+          <>
+            {previewResize.handle}
+            <PendingFilePreview
+              name={pendingPreview.name}
+              onClose={() => {
+                previewRequest.current += 1;
+                previewAbort.current?.abort();
+                setPendingPreview(null);
+                setPreview(null);
+              }}
+            />
+          </>
+        ) : null}
+        {preview === null || pendingPreview !== null ? null : (
           <>
             {previewResize.handle}
             <PreviewOverlay
               item={preview}
               metadata={preview.row}
+              onDownloadOriginal={
+                props.onRetrieveOriginal === undefined
+                  ? undefined
+                  : () => props.onRetrieveOriginal!(preview.id, preview.row.workspaceId)
+              }
               onClose={() => {
                 previewRequest.current += 1;
                 previewAbort.current?.abort();
                 setPreview(null);
+                setPendingPreview(null);
               }}
               {...(props.onReveal === undefined ? {} : { onReveal: props.onReveal })}
             />

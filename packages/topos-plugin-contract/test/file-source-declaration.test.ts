@@ -58,6 +58,14 @@ describe('declares.fileSources', () => {
     expect(Object.isFrozen(parsed.declares.fileSources?.[0])).toBe(true);
   });
 
+  it('只有显式声明支持原件的来源才保留原件下载能力', () => {
+    const parsed = parseToposPluginManifest(manifestWith([{ ...SOURCE, originalDownload: true }]));
+    expect(parsed.declares.fileSources?.[0]?.originalDownload).toBe(true);
+    expect(() =>
+      parseToposPluginManifest(manifestWith([{ ...SOURCE, originalDownload: 'yes' }])),
+    ).toThrow(PluginManifestError);
+  });
+
   it.each([
     ['不是数组', { ...SOURCE }],
     ['未知字段', [{ ...SOURCE, url: 'x' }]],

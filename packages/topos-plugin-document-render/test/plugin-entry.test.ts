@@ -40,6 +40,7 @@ describe('统一插件入口', () => {
     expect(calls.map((call) => call.slice(0, 2))).toEqual([
       ['tool', RENDER_DOCUMENT_TOOL_NAME],
       ['run', 'document-render'],
+      ['preview-provider', 'document-render'],
       ...DOCUMENT_RENDER_SETTINGS_METHODS.map((method) => ['control', method]),
       ['control', READINESS_METHOD],
       ['surface', DOCUMENT_RENDER_SETTINGS_SURFACE.id],
@@ -56,6 +57,7 @@ describe('统一插件入口', () => {
     expect(parsed.declares.tools.map((tool) => tool.id)).toEqual([RENDER_DOCUMENT_TOOL_NAME]);
     expect(parsed.declares.controls).toEqual(controls);
     expect(parsed.declares.readiness).toEqual({ status: READINESS_METHOD });
+    expect(parsed.declares.previewProviders).toEqual([{ id: 'document-render' }]);
     expect(parsed.declares.prompts).toEqual([]);
     expect(parsed.capability.dependencies).toEqual([]);
     expect(parsed.capability.requires).toEqual([]);

@@ -9,6 +9,7 @@ const DECLARATION_KEYS = [
   'title',
   'list',
   'read',
+  'originalDownload',
   'thumbnail',
   'explain',
   'reveal',
@@ -67,12 +68,16 @@ function declarationOf(
   ) {
     return fail(`${name}.surface 必须是本插件 declares.surfaces 中声明过的 route 槽界面。`);
   }
+  if (raw.originalDownload !== undefined && typeof raw.originalDownload !== 'boolean') {
+    return fail(`${name}.originalDownload 必须是布尔值。`);
+  }
   return Object.freeze({
     id: raw.id,
     ...(raw.surface === undefined ? {} : { surface: raw.surface }),
     title: raw.title,
     list: methodOf(raw, 'list', name, controls),
     read: methodOf(raw, 'read', name, controls),
+    ...(raw.originalDownload === true ? { originalDownload: true } : {}),
     ...Object.fromEntries(
       OPTIONAL_METHODS.filter((field) => raw[field] !== undefined).map((field) => [
         field,

@@ -39,6 +39,17 @@ function manifest(overrides: Readonly<Record<string, unknown>> = {}): string {
 }
 
 describe('统一插件清单', () => {
+  it('预览提供方声明需使用唯一的稳定标识', () => {
+    const source = JSON.parse(manifest()) as { toposPlugin: { declares: Record<string, unknown> } };
+    source.toposPlugin.declares.previewProviders = [{ id: 'local-preview' }];
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.previewProviders).toEqual([
+      { id: 'local-preview' },
+    ]);
+    source.toposPlugin.declares.previewProviders = [{ id: 'same' }, { id: 'same' }];
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrowError(
+      PluginManifestError,
+    );
+  });
   it('工具展示 descriptor 三格同时校验并冻结，工具标识不得重复', () => {
     const source = JSON.parse(manifest()) as {
       toposPlugin: { declares: { tools: unknown[] } };
