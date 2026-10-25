@@ -38,7 +38,10 @@ interface TopicEntry {
   readonly topic: string;
   seq: number;
   subscription?: PluginTopicSubscription;
-  opening?: boolean;
+  /** 当前连接请求所属的可见期；旧请求悬挂时不妨碍新可见期重新连接。 */
+  opening?: number;
+  /** 页面隐藏或订阅撤销时结束端口上的等待，宿主打开请求仍由代际检查回收。 */
+  stopWaiting?: () => void;
   /** 这一轮宿主订阅投递过事件；没投递过就结束的不再续订，免得原地打转。 */
   delivered: boolean;
 }
@@ -69,19 +72,8 @@ export function createSurfaceTopicBridge(input: {
       throw new Error('当前后台服务不支持插件更新订阅。');
     }
     entry.delivered = false;
-    entry.opening = true;
     const started = state.epoch;
-    const restartIfVisible = (): void => {
-      queueMicrotask(() => {
-        if (current(subscriptionId, entry) && allowed(entry.topic)) {
-          void open(subscriptionId, entry).catch(() => {
-            if (entries.get(subscriptionId) === entry) {
-              entries.delete(subscriptionId);
-            }
-          });
-        }
-      });
-    };
+    entry.opening = started;
     let subscription: PluginTopicSubscription;
     try {
       subscription = await source.openPluginTopic({
@@ -107,16 +99,18 @@ export function createSurfaceTopicBridge(input: {
       });
     } catch (error) {
       if (state.epoch !== started) {
-        restartIfVisible();
+        restartTopicIfVisible(entries, state, allowed, open, subscriptionId, entry);
         return;
       }
       throw error;
     } finally {
-      entry.opening = false;
+      if (entry.opening === started) {
+        delete entry.opening;
+      }
     }
     if (state.epoch !== started) {
       subscription.close();
-      restartIfVisible();
+      restartTopicIfVisible(entries, state, allowed, open, subscriptionId, entry);
       return;
     }
     if (!current(subscriptionId, entry) || !allowed(entry.topic)) {
@@ -149,6 +143,33 @@ export function createSurfaceTopicBridge(input: {
       closeEntries(entries);
     },
   };
+}
+
+function restartTopicIfVisible(
+  entries: Map<string, TopicEntry>,
+  state: TopicState,
+  allowed: (topic: string) => boolean,
+  open: (subscriptionId: string, entry: TopicEntry) => Promise<void>,
+  subscriptionId: string,
+  entry: TopicEntry,
+): void {
+  queueMicrotask(() => {
+    if (
+      state.disposed ||
+      state.suspended ||
+      entries.get(subscriptionId) !== entry ||
+      !allowed(entry.topic) ||
+      entry.subscription !== undefined ||
+      entry.opening === state.epoch
+    ) {
+      return;
+    }
+    void open(subscriptionId, entry).catch(() => {
+      if (entries.get(subscriptionId) === entry) {
+        entries.delete(subscriptionId);
+      }
+    });
+  });
 }
 
 function resyncTopic(
@@ -193,13 +214,18 @@ async function subscribeTopic(
   if (state.suspended) {
     return { accepted: true };
   }
+  const stopped = new Promise<void>((resolve) => {
+    entry.stopWaiting = resolve;
+  });
   try {
-    await open(subscriptionId, entry);
+    await Promise.race([open(subscriptionId, entry), stopped]);
   } catch (error) {
     if (entries.get(subscriptionId) === entry) {
       entries.delete(subscriptionId);
     }
     throw error;
+  } finally {
+    delete entry.stopWaiting;
   }
   entry.delivered = true;
   return { accepted: true };
@@ -211,6 +237,7 @@ function unsubscribeTopic(
 ): { readonly accepted: true } {
   const entry = entries.get(subscriptionId);
   entries.delete(subscriptionId);
+  entry?.stopWaiting?.();
   entry?.subscription?.close();
   return { accepted: true };
 }
@@ -230,6 +257,7 @@ function suspensionActions(
       state.suspended = true;
       state.epoch += 1;
       for (const entry of entries.values()) {
+        entry.stopWaiting?.();
         entry.subscription?.close();
         delete entry.subscription;
       }
@@ -251,7 +279,7 @@ function suspensionActions(
             post({ kind: 'topos.surface.topic', subscriptionId, event: { type: 'resync' } });
           }
         });
-        if (entry.subscription !== undefined || entry.opening === true) {
+        if (entry.subscription !== undefined || entry.opening === state.epoch) {
           continue;
         }
         void open(subscriptionId, entry).catch(() => {
@@ -266,6 +294,7 @@ function suspensionActions(
 
 function closeEntries(entries: Map<string, TopicEntry>): void {
   for (const entry of entries.values()) {
+    entry.stopWaiting?.();
     entry.subscription?.close();
   }
   entries.clear();
@@ -278,6 +307,7 @@ function revokeUndeclared(
   for (const [subscriptionId, entry] of entries) {
     if (!allowed(entry.topic)) {
       entries.delete(subscriptionId);
+      entry.stopWaiting?.();
       entry.subscription?.close();
     }
   }

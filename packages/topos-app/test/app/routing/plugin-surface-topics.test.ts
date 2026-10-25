@@ -207,7 +207,7 @@ describe('分区桥：撤销与重新同步', () => {
     await bridge.subscribe('same-id', 'fixture.updates');
 
     failOld(new Error('old-subscription-failed'));
-    await expect(old).rejects.toThrow('old-subscription-failed');
+    await expect(old).resolves.toEqual({ accepted: true });
     await host.opened[0]?.request.listener({ cursor: 'new', payload: { n: 1 } });
     expect(pushes).toEqual([
       {
@@ -316,17 +316,19 @@ describe('分区桥：撤销与重新同步', () => {
     const pending = bridge.subscribe('sub-a', 'fixture.updates');
 
     bridge.suspend();
+    await expect(pending).resolves.toEqual({ accepted: true });
     bridge.resume();
     await settle();
     expect(pushes).toEqual([
       { kind: 'topos.surface.topic', subscriptionId: 'sub-a', event: { type: 'resync' } },
     ]);
+    expect(host.opened).toHaveLength(1);
+    expect(host.opened[0]?.closedByClient()).toBe(false);
     release();
-    await pending;
     await settle();
     expect(host.opened).toHaveLength(2);
-    expect(host.opened[0]?.closedByClient()).toBe(true);
-    expect(host.opened[1]?.closedByClient()).toBe(false);
+    expect(host.opened[0]?.closedByClient()).toBe(false);
+    expect(host.opened[1]?.closedByClient()).toBe(true);
   });
 
   it('撤销（插件停用或界面卸载）后关掉宿主订阅，迟到的事件不再投递', async () => {
