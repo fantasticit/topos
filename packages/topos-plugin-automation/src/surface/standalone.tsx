@@ -1,13 +1,14 @@
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { listedSkills } from './model/skill-assets.js';
-import { useAutomation } from './application/use-automation.js';
+import { failedAutomation, useAutomation } from './application/use-automation.js';
 import { AUTOMATION_CHAT_CREATE_PROMPT } from './chat-create-prompt.js';
 import { createAutomationService } from './data/automation-service.js';
-import { emptyAutomation } from './model/automation-view.js';
+import { loadAutomation } from './data/automation-commands.js';
+import { type AutomationSnapshot } from './model/automation-view.js';
 import {
   loadAutomationSurfaceContext,
   surfaceConnectorPortOf,
@@ -30,8 +31,9 @@ function openTarget(
 function AutomationSurfaceApp(props: {
   readonly client: PluginSurfaceClient;
   readonly context: AutomationSurfaceContext;
+  readonly initialSnapshot: AutomationSnapshot;
 }) {
-  const [snapshot, setSnapshot] = useState(emptyAutomation);
+  const [snapshot, setSnapshot] = useState(props.initialSnapshot);
   const [keepAwake, setKeepAwake] = useState(props.context.keepAwake);
   const service = useMemo(
     () =>
@@ -41,9 +43,14 @@ function AutomationSurfaceApp(props: {
     [props.client],
   );
   const connectors = useMemo(() => surfaceConnectorPortOf(props.client), [props.client]);
-  const port = useAutomation(service, true, snapshot, setSnapshot, [
-    { id: 'automation', enabled: true },
-  ]);
+  const port = useAutomation(
+    service,
+    true,
+    snapshot,
+    setSnapshot,
+    [{ id: 'automation', enabled: true }],
+    true,
+  );
   return (
     <AutomationPane
       automation={port}
@@ -71,12 +78,31 @@ function AutomationSurfaceApp(props: {
 }
 
 async function renderAutomation(root: Root, client: PluginSurfaceClient): Promise<void> {
-  const context = await loadAutomationSurfaceContext(client);
-  root.render(
-    <ConfigProvider locale={zhCN}>
-      <AutomationSurfaceApp client={client} context={context} />
-    </ConfigProvider>,
-  );
+  const [context, initialSnapshot] = await Promise.all([
+    loadAutomationSurfaceContext(client),
+    loadAutomation({ call: (method, params) => client.callControl(method, params) }).catch(
+      failedAutomation,
+    ),
+  ]);
+  await new Promise<void>((resolve) => {
+    root.render(
+      <ConfigProvider locale={zhCN}>
+        <Mounted onReady={resolve}>
+          <AutomationSurfaceApp
+            client={client}
+            context={context}
+            initialSnapshot={initialSnapshot}
+          />
+        </Mounted>
+      </ConfigProvider>,
+    );
+  });
+}
+
+function Mounted(props: { readonly onReady: () => void; readonly children: React.ReactNode }) {
+  const { onReady } = props;
+  useLayoutEffect(() => onReady(), [onReady]);
+  return props.children;
 }
 
 export async function mountAutomationSurface(

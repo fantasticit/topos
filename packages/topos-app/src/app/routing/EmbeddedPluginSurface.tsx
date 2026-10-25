@@ -55,6 +55,11 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
     host.replaceChildren(element);
     let disposed = false;
     let unmount: (() => void) | undefined;
+    let finishDisposed!: () => void;
+    const disposedSignal = new Promise<void>((resolve) => {
+      finishDisposed = resolve;
+    });
+    const pending = new Set<Promise<unknown>>();
     let receiveTopic = (_push: SurfaceTopicPush): void => undefined;
     const topics = createSurfaceTopicBridge({
       pluginId: surface.pluginId,
@@ -71,8 +76,15 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
     };
     const handle = createEmbeddedSurfaceClient({
       topics,
-      perform: (capability, input) =>
-        callbacks.current.perform({ capability, input: { ...input } }, channel),
+      perform: (capability, input) => {
+        const request = callbacks.current.perform({ capability, input: { ...input } }, channel);
+        pending.add(request);
+        void request.then(
+          () => pending.delete(request),
+          () => pending.delete(request),
+        );
+        return request;
+      },
     });
     receiveTopic = handle.receiveTopic;
     if (instances.current !== undefined) {
@@ -95,6 +107,10 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
           return;
         }
         unmount = typeof result === 'function' ? result : undefined;
+        await waitForInitialRequests(pending, disposedSignal);
+        if (disposed) {
+          return;
+        }
         callbacks.current.onReady();
       })
       .catch(() => {
@@ -104,6 +120,7 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
       });
     return () => {
       disposed = true;
+      finishDisposed();
       unmount?.();
       handle.client.close();
       host.replaceChildren();
@@ -111,4 +128,29 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
   }, [exportName, loadModule, source, src, surface]);
 
   return <div ref={container} className={styles.embedded} data-plugin-surface={surface.id} />;
+}
+
+async function waitForInitialRequests(
+  pending: ReadonlySet<Promise<unknown>>,
+  disposed: Promise<void>,
+): Promise<void> {
+  // 首帧让插件的 React effect 发起读取；每轮结算后再给渲染一次提交机会。
+  await nextFrame();
+  for (let round = 0; round < 8; round += 1) {
+    await nextFrame();
+    if (pending.size === 0) {
+      return;
+    }
+    await Promise.race([Promise.allSettled([...pending]), disposed]);
+  }
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => resolve());
+    } else {
+      queueMicrotask(resolve);
+    }
+  });
 }

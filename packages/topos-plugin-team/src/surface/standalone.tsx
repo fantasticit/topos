@@ -1,11 +1,12 @@
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { TEAM_SUMMON_PROVIDER } from '../browser.js';
+import type { AgentProfile } from '../agent-profile.js';
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
 import { antdTheme } from '@topos/ui/shared/theme/antd-theme.js';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { AgentAvatarProvider } from '@topos/ui/agent.js';
 import { summonBlurbOf } from '@topos/ui/agent.js';
@@ -25,6 +26,7 @@ import './standalone.css';
 function TeamSurfaceApp(props: {
   readonly client: PluginSurfaceClient;
   readonly context: TeamSurfaceContext;
+  readonly initial: { readonly profiles: readonly AgentProfile[]; readonly error: string };
 }) {
   const [workspaceId, setWorkspaceId] = useState(props.context.listing.currentWorkspaceId);
   const service = useMemo(
@@ -40,6 +42,7 @@ function TeamSurfaceApp(props: {
     <AgentAvatarProvider source={surfaceAvatarSource(props.client)}>
       <CollaborationPane
         service={service}
+        initial={props.initial}
         teamEnabled
         externalEnabled={false}
         workspaceId={workspaceId}
@@ -119,15 +122,34 @@ async function renderTeam(
   appearance: SurfaceAppearance,
 ): Promise<void> {
   const context = await loadTeamSurfaceContext(client);
-  root.render(
-    <ConfigProvider
-      locale={zhCN}
-      theme={antdTheme(appearance.scheme, appearance.typeSize)}
-      button={{ autoInsertSpace: false }}
-    >
-      <TeamSurfaceApp client={client} context={context} />
-    </ConfigProvider>,
-  );
+  const initial = await createCollaborationService({
+    call: (method, params) => client.callControl(method, params),
+  })
+    .listAgents(context.listing.currentWorkspaceId)
+    .then((profiles) => ({ profiles, error: '' }))
+    .catch((reason: unknown) => ({
+      profiles: [],
+      error: reason instanceof Error ? reason.message : String(reason),
+    }));
+  await new Promise<void>((resolve) => {
+    root.render(
+      <ConfigProvider
+        locale={zhCN}
+        theme={antdTheme(appearance.scheme, appearance.typeSize)}
+        button={{ autoInsertSpace: false }}
+      >
+        <Mounted onReady={resolve}>
+          <TeamSurfaceApp client={client} context={context} initial={initial} />
+        </Mounted>
+      </ConfigProvider>,
+    );
+  });
+}
+
+function Mounted(props: { readonly onReady: () => void; readonly children: ReactNode }) {
+  const { onReady } = props;
+  useLayoutEffect(() => onReady(), [onReady]);
+  return props.children;
 }
 
 export async function mountTeamSurface(
