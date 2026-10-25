@@ -1,4 +1,5 @@
 import { APP_BRAND_TARGETS } from './app-module-brand-test-targets.mjs';
+import * as routeCacheTargets from './plugin-route-cache-test-targets.mjs';
 
 /** 新模块的门禁映射：按实际引用图登记；超过 40 份回归或涉及根装配、公开转出时明确跑全量。 */
 export const APP_MODULE_FULL_COVERAGE = [
@@ -13,7 +14,7 @@ export const APP_MODULE_FULL_COVERAGE = [
   'packages/topos-app/src/app/composition/AppProviders.tsx',
   'packages/topos-app/src/app/composition/AppWorkspace.tsx',
   'packages/topos-app/src/app/composition/ConversationWorkspace.tsx',
-  'packages/topos-app/src/app/composition/WorkspaceRoutes.tsx',
+  ...routeCacheTargets.PLUGIN_ROUTE_CACHE_FULL_COVERAGE,
   'packages/topos-app/src/app/composition/app-flows.ts',
   'packages/topos-app/src/app/composition/app-settings.module.css',
   'packages/topos-app/src/app/composition/app-state.ts',
@@ -396,6 +397,7 @@ const SKILL_CATALOG_TESTS = [
 ];
 export const APP_MODULE_TARGETS = [
   ...APP_BRAND_TARGETS,
+  ...routeCacheTargets.PLUGIN_ROUTE_CACHE_TEST_TARGETS,
   ...['inspector-surface.fixture.tsx', 'inspector-surface.html'].map((file) => [
     `packages/topos-app/test/${file}`,
     ['test/shared/theme/chrome-alignment.browser.test.ts'],

@@ -23,6 +23,7 @@ import {
   surfaceSessionOf,
   type SurfaceSession,
 } from './plugin-surface-session.js';
+import { useDelayedSurfaceFeedback } from './use-delayed-surface-feedback.js';
 
 export type { AppearancePlatformPort } from './plugin-surface-appearance.js';
 
@@ -342,6 +343,7 @@ function LoadingSurface(props: {
   readonly children: ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const showSkeleton = useDelayedSurfaceFeedback(props.ready, props.layout);
   useEffect(() => {
     if (props.focus && !props.ready) {
       container.current?.focus();
@@ -353,10 +355,11 @@ function LoadingSurface(props: {
       className={styles.surface}
       data-surface-layout={props.layout}
       data-surface-ready={props.ready}
+      aria-busy={!props.ready}
       tabIndex={props.focus ? -1 : undefined}
     >
       {props.children}
-      {props.ready ? null : <SurfaceSkeleton />}
+      {showSkeleton ? <SurfaceSkeleton /> : null}
     </div>
   );
 }

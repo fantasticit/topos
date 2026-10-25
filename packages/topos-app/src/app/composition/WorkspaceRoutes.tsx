@@ -25,6 +25,8 @@ import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { SummonRef } from '@topos/core/protocol';
 import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
+import { useRouteSurfaceCache } from './use-route-surface-cache.js';
+import styles from './workspace-routes.module.css';
 interface WorkspaceRoutesProps {
   appearance?: AppearancePlatformPort | undefined;
   bridge?: HostBridge | undefined;
@@ -57,6 +59,17 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const { state, dispatch } = props;
   const shared = useSurfaceShared(props);
   const catalogRoutes = activeCatalogSurfaces(props.pluginCatalog ?? [], 'route');
+  const routeKeys = catalogRoutes.map((surface) =>
+    JSON.stringify([
+      state.workspaceId,
+      surface.pluginId,
+      surface.id,
+      props.pluginCatalog?.find((plugin) => plugin.id === surface.pluginId)?.digest,
+    ]),
+  );
+  const activeIndex = catalogRoutes.findIndex((surface) => surface.id === state.route);
+  const activeKey = routeKeys[activeIndex];
+  const retainedRoutes = useRouteSurfaceCache(activeKey, routeKeys.join('\n'));
   const currentWorkspace = props.workspaces.find((workspace) => workspace.id === state.workspaceId);
   const pluginPage = state.route === 'plugins';
   const configEntries = useMemo(
@@ -115,14 +128,24 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           onOpenPlugins={() => dispatch({ type: 'route', route: 'plugins' })}
         />
       )}
-      {catalogRoutes.map((surface) => (
-        <PluginSurfaceHost
-          key={`${surface.pluginId}:${surface.id}`}
-          active={state.route === surface.id}
-          surface={surface}
-          {...host}
-        />
-      ))}
+      {catalogRoutes.map((surface, index) => {
+        const cacheKey = routeKeys[index];
+        const generation = cacheKey === undefined ? undefined : retainedRoutes.get(cacheKey);
+        if (generation === undefined) {
+          return null;
+        }
+        const visible = state.route === surface.id;
+        return (
+          <div
+            key={`${cacheKey}:${generation}`}
+            className={styles.retainedRoute}
+            hidden={!visible}
+            inert={!visible}
+          >
+            <PluginSurfaceHost active surface={surface} {...host} />
+          </div>
+        );
+      })}
     </>
   );
 }

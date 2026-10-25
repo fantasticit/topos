@@ -47,6 +47,18 @@ it('深色页面加载态有可见状态，紧凑浮层不扩张', async () => {
         path: path.join(path.resolve(root, '../..', pageShot), 'acceptance-loading-light.png'),
       });
     }
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto(`${baseUrl}test/plugin-loading-preview.html?scheme=light`);
+    await page.getByRole('status').waitFor();
+    const horizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(horizontalOverflow).toBe(false);
+    if (pageShot !== undefined) {
+      await page.screenshot({
+        path: path.join(path.resolve(root, '../..', pageShot), 'acceptance-loading-narrow.png'),
+      });
+    }
     await page.goto(`${baseUrl}test/plugin-loading-preview.html?layout=popover`);
     const status = page.getByRole('status');
     await status.waitFor();

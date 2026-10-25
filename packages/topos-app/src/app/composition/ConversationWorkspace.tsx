@@ -329,13 +329,13 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const head = headRequest(props.current?.pendingRequests ?? []);
   const pending = props.route === 'transcript' ? head : undefined;
   return (
-    <RequestInteractionProvider
-      key={props.sessionId}
-      pending={props.onAnswer === undefined ? undefined : pending}
-      onAnswer={props.onAnswer ?? (async () => false)}
-      sendShortcut={props.sendShortcut}
-    >
-      <main className={styles.main} data-main={props.route} data-session-id={props.sessionId ?? ''}>
+    <main className={styles.main} data-main={props.route} data-session-id={props.sessionId ?? ''}>
+      <RequestInteractionProvider
+        key={props.sessionId}
+        pending={props.onAnswer === undefined ? undefined : pending}
+        onAnswer={props.onAnswer ?? (async () => false)}
+        sendShortcut={props.sendShortcut}
+      >
         {monitorOpen ? null : header}
         {props.composerPlacement === 'launchpad' ? (
           <div className={cx(styles.body, styles.bodyCentered)} data-scroll-pane="true">
@@ -349,6 +349,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
           <div
             ref={resize.contentRef}
             className={styles.workArea}
+            hidden={props.composerPlacement === 'hidden'}
             data-work-area="true"
             data-transcript-preview-open={String(inspectorVisible && inspector.previewOpen)}
             data-inspector-open={String(inspectorVisible)}
@@ -378,7 +379,6 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                   {...(props.route === 'transcript' ? {} : { 'data-scroll-pane': 'true' })}
                   ref={props.route === 'transcript' ? undefined : view.setPane}
                 >
-                  {props.error}
                   {props.route === 'transcript' ? (
                     /*
                      * **缩略图的提供方在这里接上。**
@@ -440,13 +440,6 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                       </ThumbnailSourceProvider>
                     </ConversationOverlays>
                   ) : null}
-
-                  {/*
-                   * 编辑页那一半要的东西（工作区、模型、扩展能力、专家，以及"去配模型"
-                   * 与"去管理扩展能力"两个出口）**在这里装**：它们全是骨架早就拿在手里
-                   * 的 props，而 `useAutomation` 那一侧只认识宿主。
-                   */}
-                  {props.management}
                 </div>
                 {props.route === 'transcript' ? (
                   <>
@@ -487,7 +480,35 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
             ) : null}
           </div>
         )}
-      </main>
-    </RequestInteractionProvider>
+      </RequestInteractionProvider>
+      <ManagementArea
+        visible={props.composerPlacement === 'hidden'}
+        workbench={props.routeLayout === 'workspace'}
+        paneRef={view.setPane}
+        error={props.error}
+      >
+        {props.management}
+      </ManagementArea>
+    </main>
+  );
+}
+
+function ManagementArea(props: {
+  readonly visible: boolean;
+  readonly workbench: boolean;
+  readonly paneRef: ConversationWorkspaceProps['view']['setPane'];
+  readonly error: ReactNode;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div
+      className={cx(styles.body, props.workbench ? styles.bodyWorkbench : undefined)}
+      data-scroll-pane="true"
+      hidden={!props.visible}
+      ref={props.visible ? props.paneRef : undefined}
+    >
+      {props.error}
+      {props.children}
+    </div>
   );
 }

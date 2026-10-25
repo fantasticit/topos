@@ -36,6 +36,7 @@ class TestMessageChannel {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   globalThis.MessageChannel = NativeMessageChannel;
 });
 
@@ -98,7 +99,8 @@ describe('通用插件界面容器', () => {
     expect(pick).toHaveBeenCalledOnce();
   });
 
-  it('嵌入式页面装载完成前保留稳定加载占位，随后一次切换为页面', async () => {
+  it('快速就绪时不显示骨架，持续加载才显示稳定占位', async () => {
+    vi.useFakeTimers();
     let finish!: (value: () => void) => void;
     const mounted = new Promise<() => void>((resolve) => {
       finish = resolve;
@@ -120,9 +122,35 @@ describe('通用插件界面容器', () => {
       />,
     );
 
-    await screen.findByRole('status');
+    expect(screen.queryByRole('status')).toBeNull();
     expect(document.querySelector('[data-surface-ready="false"]')).not.toBeNull();
+    act(() => vi.advanceTimersByTime(150));
+    expect(screen.getByRole('status')).toBeTruthy();
+    vi.useRealTimers();
     finish(() => undefined);
+    await waitFor(() =>
+      expect(document.querySelector('[data-surface-ready="true"]')).not.toBeNull(),
+    );
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('页面在加载阈值前就绪时始终不显示骨架', async () => {
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(async () => ({
+          path: '/plugin-surface/opaque/dist/surface.js',
+          nonce: 'surface-nonce',
+          sessionToken: 'surface-session',
+          generation: 1,
+          execution: 'embedded',
+          exportName: 'mountPluginSurface',
+        }))}
+        loadModule={async () => ({ mountPluginSurface: () => undefined })}
+        surface={{ ...surface, execution: 'embedded' }}
+      />,
+    );
+    expect(screen.queryByRole('status')).toBeNull();
     await waitFor(() =>
       expect(document.querySelector('[data-surface-ready="true"]')).not.toBeNull(),
     );

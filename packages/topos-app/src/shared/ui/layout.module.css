@@ -348,6 +348,10 @@
   overflow: hidden;
 }
 
+.workArea[hidden] {
+  display: none;
+}
+
 /*
  * **预览那一列的宽度是可拖的，但缺省仍是一半对一半。**
  *
