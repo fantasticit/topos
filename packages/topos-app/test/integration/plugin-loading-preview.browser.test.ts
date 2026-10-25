@@ -36,6 +36,13 @@ it('深色页面加载态有可见状态，紧凑浮层不扩张', async () => {
   try {
     await page.goto(`${baseUrl}test/plugin-loading-preview.html`);
     await page.getByRole('status').waitFor();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(
+      await page
+        .locator('[data-surface-state="loading"] i')
+        .first()
+        .evaluate((element) => getComputedStyle(element).animationName),
+    ).toBe('none');
     const pageShot = process.env['TOPOS_PLUGIN_LOADING_SHOTS'];
     if (pageShot !== undefined) {
       await page.screenshot({

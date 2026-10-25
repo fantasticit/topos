@@ -257,7 +257,12 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   }
   if (session === null) {
     return (
-      <LoadingSurface ready={false} layout={props.surface.layout} focus={focusAfterRetry.current}>
+      <LoadingSurface
+        ready={false}
+        layout={props.surface.layout}
+        delayFeedback={props.surface.slot === 'route'}
+        focus={focusAfterRetry.current}
+      >
         {null}
       </LoadingSurface>
     );
@@ -267,7 +272,12 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   if (session.execution === 'embedded') {
     const bridge = props.bridge;
     return (
-      <LoadingSurface ready={ready} layout={props.surface.layout} focus={focusAfterRetry.current}>
+      <LoadingSurface
+        ready={ready}
+        layout={props.surface.layout}
+        delayFeedback={props.surface.slot === 'route'}
+        focus={focusAfterRetry.current}
+      >
         <PluginSurfaceEmbedded
           exportName={session.exportName}
           fallback={
@@ -315,7 +325,12 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       }}
     />
   ) : (
-    <LoadingSurface ready={ready} layout={props.surface.layout} focus={focusAfterRetry.current}>
+    <LoadingSurface
+      ready={ready}
+      layout={props.surface.layout}
+      delayFeedback={props.surface.slot === 'route'}
+      focus={focusAfterRetry.current}
+    >
       <iframe
         ref={frame}
         className={styles.frame}
@@ -339,11 +354,12 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
 function LoadingSurface(props: {
   readonly ready: boolean;
   readonly layout: string;
+  readonly delayFeedback: boolean;
   readonly focus: boolean;
   readonly children: ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null);
-  const showSkeleton = useDelayedSurfaceFeedback(props.ready, props.layout);
+  const showSkeleton = useDelayedSurfaceFeedback(props.ready, props.delayFeedback);
   useEffect(() => {
     if (props.focus && !props.ready) {
       container.current?.focus();

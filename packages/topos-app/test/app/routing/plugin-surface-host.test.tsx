@@ -99,6 +99,17 @@ describe('通用插件界面容器', () => {
     expect(pick).toHaveBeenCalledOnce();
   });
 
+  it('非路由页面保持原有的即时加载反馈', () => {
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(() => new Promise(() => undefined))}
+        surface={{ ...surface, slot: 'settings', layout: 'page' }}
+      />,
+    );
+    expect(screen.getByRole('status').getAttribute('data-surface-state')).toBe('loading');
+  });
+
   it('快速就绪时不显示骨架，持续加载才显示稳定占位', async () => {
     vi.useFakeTimers();
     let finish!: (value: () => void) => void;

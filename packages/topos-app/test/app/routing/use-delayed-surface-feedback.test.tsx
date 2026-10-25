@@ -11,7 +11,7 @@ afterEach(() => {
 it('上一轮加载完成后，新一轮快速加载重新等待反馈阈值', () => {
   vi.useFakeTimers();
   const view = renderHook(
-    ({ ready }: { ready: boolean }) => useDelayedSurfaceFeedback(ready, 'page'),
+    ({ ready }: { ready: boolean }) => useDelayedSurfaceFeedback(ready, true),
     { initialProps: { ready: false } },
   );
   act(() => vi.advanceTimersByTime(150));
