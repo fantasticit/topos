@@ -25,6 +25,25 @@ function clientOf(replies: Readonly<Record<string, unknown>> = {}) {
 }
 
 describe('skill surface service', () => {
+  it('从本机文件夹安装时把绝对路径和覆盖选择交给控制面', async () => {
+    const fixture = clientOf({ 'skill.install-dir': { installed: ['research'] } });
+    await expect(
+      createSkillSurfaceService(fixture.client).installDirectory('/tmp/research', true),
+    ).resolves.toEqual(['research']);
+    expect(fixture.callControl).toHaveBeenCalledWith('skill.install-dir', {
+      source: '/tmp/research',
+      force: true,
+    });
+  });
+
+  it('目录路径不是绝对路径时不调用安装控制面', async () => {
+    const fixture = clientOf();
+    await expect(
+      createSkillSurfaceService(fixture.client).installDirectory('relative/skill', false),
+    ).rejects.toThrow('绝对路径');
+    expect(fixture.callControl).not.toHaveBeenCalled();
+  });
+
   it('所有技能管理调用都显式携带工作区', async () => {
     const fixture = clientOf({
       'skill.list': [{ name: 'research' }],

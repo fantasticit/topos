@@ -26,8 +26,14 @@
 }
 
 .skill-install-hint {
-  margin-top: 0;
+  margin: 12px 0;
   color: hsl(var(--subtle));
+}
+
+.skill-install-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
 }
 
 .skill-install-selection {

@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -79,6 +79,21 @@ async function installArchive(
   }
 }
 
+async function installDirectory(
+  context: PluginControlContext,
+  params: Record<string, unknown>,
+): Promise<{ readonly installed: readonly string[] }> {
+  const source = requiredString(params, 'source');
+  const isDirectory =
+    path.isAbsolute(source) && (await stat(source).catch(() => null))?.isDirectory();
+  if (!isDirectory) {
+    throw new ControlError('INVALID_PARAMS', '请选择本机已有的技能文件夹，然后重新安装。', {
+      rpcCode: -32602,
+    });
+  }
+  return install(context, source, params);
+}
+
 export async function handleSkillControl(
   context: PluginControlContext,
   method: string,
@@ -88,7 +103,7 @@ export async function handleSkillControl(
     return installArchive(context, params);
   }
   if (method === 'skill.install-dir') {
-    return install(context, requiredString(params, 'source'), params);
+    return installDirectory(context, params);
   }
   if (ARCHIVE_UPLOAD_METHODS.includes(method as (typeof ARCHIVE_UPLOAD_METHODS)[number])) {
     return handleArchiveUpload(context, method, params);
