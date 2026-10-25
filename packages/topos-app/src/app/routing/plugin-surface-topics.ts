@@ -46,6 +46,7 @@ interface TopicEntry {
 interface TopicState {
   disposed: boolean;
   suspended: boolean;
+  epoch: number;
 }
 
 export function createSurfaceTopicBridge(input: {
@@ -56,7 +57,7 @@ export function createSurfaceTopicBridge(input: {
   readonly post: (push: SurfaceTopicPush) => void;
 }): SurfaceTopicBridge {
   const entries = new Map<string, TopicEntry>();
-  const state: TopicState = { disposed: false, suspended: false };
+  const state: TopicState = { disposed: false, suspended: false, epoch: 0 };
   const allowed = (topic: string): boolean => topicsAllowed(input.topics, topic);
 
   const current = (subscriptionId: string, entry: TopicEntry): boolean =>
@@ -69,6 +70,18 @@ export function createSurfaceTopicBridge(input: {
     }
     entry.delivered = false;
     entry.opening = true;
+    const started = state.epoch;
+    const restartIfVisible = (): void => {
+      queueMicrotask(() => {
+        if (current(subscriptionId, entry) && allowed(entry.topic)) {
+          void open(subscriptionId, entry).catch(() => {
+            if (entries.get(subscriptionId) === entry) {
+              entries.delete(subscriptionId);
+            }
+          });
+        }
+      });
+    };
     let subscription: PluginTopicSubscription;
     try {
       subscription = await source.openPluginTopic({
@@ -92,8 +105,19 @@ export function createSurfaceTopicBridge(input: {
           });
         },
       });
+    } catch (error) {
+      if (state.epoch !== started) {
+        restartIfVisible();
+        return;
+      }
+      throw error;
     } finally {
       entry.opening = false;
+    }
+    if (state.epoch !== started) {
+      subscription.close();
+      restartIfVisible();
+      return;
     }
     if (!current(subscriptionId, entry) || !allowed(entry.topic)) {
       subscription.close();
@@ -105,22 +129,7 @@ export function createSurfaceTopicBridge(input: {
     entry.subscription = subscription;
     void subscription.closed.then(({ code }) => {
       if (code !== 'CLIENT_CLOSED' && current(subscriptionId, entry)) {
-        resync(subscriptionId, entry);
-      }
-    });
-  };
-
-  const resync = (subscriptionId: string, entry: TopicEntry): void => {
-    const retry = entry.delivered;
-    delete entry.subscription;
-    input.post({ kind: 'topos.surface.topic', subscriptionId, event: { type: 'resync' } });
-    if (!retry) {
-      entries.delete(subscriptionId);
-      return;
-    }
-    open(subscriptionId, entry).catch(() => {
-      if (entries.get(subscriptionId) === entry) {
-        entries.delete(subscriptionId);
+        resyncTopic(entries, input.post, open, subscriptionId, entry);
       }
     });
   };
@@ -136,6 +145,27 @@ export function createSurfaceTopicBridge(input: {
       closeEntries(entries);
     },
   };
+}
+
+function resyncTopic(
+  entries: Map<string, TopicEntry>,
+  post: (push: SurfaceTopicPush) => void,
+  open: (subscriptionId: string, entry: TopicEntry) => Promise<void>,
+  subscriptionId: string,
+  entry: TopicEntry,
+): void {
+  const retry = entry.delivered;
+  delete entry.subscription;
+  post({ kind: 'topos.surface.topic', subscriptionId, event: { type: 'resync' } });
+  if (!retry) {
+    entries.delete(subscriptionId);
+    return;
+  }
+  open(subscriptionId, entry).catch(() => {
+    if (entries.get(subscriptionId) === entry) {
+      entries.delete(subscriptionId);
+    }
+  });
 }
 
 async function subscribeTopic(
@@ -192,6 +222,7 @@ function suspensionActions(
         return;
       }
       state.suspended = true;
+      state.epoch += 1;
       for (const entry of entries.values()) {
         entry.subscription?.close();
         delete entry.subscription;

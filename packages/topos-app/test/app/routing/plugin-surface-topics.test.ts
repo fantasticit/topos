@@ -186,6 +186,24 @@ describe('分区桥：主题订阅授权', () => {
 });
 
 describe('分区桥：撤销与重新同步', () => {
+  it('隐藏期间只记录订阅意图，返回后才连接宿主', async () => {
+    const host = topicSource();
+    const { bridge, pushes } = bridgeFor(['fixture.updates'], host.source);
+    bridge.suspend();
+
+    await expect(bridge.subscribe('sub-hidden', 'fixture.updates')).resolves.toEqual({
+      accepted: true,
+    });
+    expect(host.opened).toEqual([]);
+
+    bridge.resume();
+    await settle();
+    expect(host.opened).toHaveLength(1);
+    expect(pushes).toEqual([
+      { kind: 'topos.surface.topic', subscriptionId: 'sub-hidden', event: { type: 'resync' } },
+    ]);
+  });
+
   it('隐藏时暂停宿主订阅并忽略迟到事件，返回时续订且通知界面重新同步', async () => {
     const host = topicSource();
     const { bridge, pushes } = bridgeFor(['fixture.updates'], host.source);
@@ -210,14 +228,20 @@ describe('分区桥：撤销与重新同步', () => {
     });
   });
 
-  it('订阅尚未打开就切走并返回时仍通知重新同步，不重复打开宿主订阅', async () => {
+  it('订阅尚未打开就切走并返回时关闭旧订阅，保留返回后的新订阅', async () => {
     const host = topicSource();
     let release!: () => void;
+    let first = true;
     const source = {
-      openPluginTopic: (request: OpenPluginTopicRequest) =>
-        new Promise<PluginTopicSubscription>((resolve) => {
+      openPluginTopic: (request: OpenPluginTopicRequest) => {
+        if (!first) {
+          return host.source.openPluginTopic(request);
+        }
+        first = false;
+        return new Promise<PluginTopicSubscription>((resolve) => {
           release = () => void host.source.openPluginTopic(request).then(resolve);
-        }),
+        });
+      },
     };
     const { bridge, pushes } = bridgeFor(['fixture.updates'], source);
     const pending = bridge.subscribe('sub-a', 'fixture.updates');
@@ -229,7 +253,10 @@ describe('分区桥：撤销与重新同步', () => {
     ]);
     release();
     await pending;
-    expect(host.opened).toHaveLength(1);
+    await settle();
+    expect(host.opened).toHaveLength(2);
+    expect(host.opened[0]?.closedByClient()).toBe(true);
+    expect(host.opened[1]?.closedByClient()).toBe(false);
   });
 
   it('撤销（插件停用或界面卸载）后关掉宿主订阅，迟到的事件不再投递', async () => {

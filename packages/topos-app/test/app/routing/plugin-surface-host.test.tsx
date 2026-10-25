@@ -99,6 +99,62 @@ describe('通用插件界面容器', () => {
     expect(pick).toHaveBeenCalledOnce();
   });
 
+  it('隐藏期间的主题请求只记录意图，返回后才连接宿主', async () => {
+    let subscribe!: () => Promise<unknown>;
+    const loadModule = vi.fn(async () => ({
+      mountPluginSurface: (
+        _element: HTMLElement,
+        client: { call(method: string, input?: object): Promise<unknown> },
+      ) => {
+        subscribe = () =>
+          client.call('topic.subscribe', {
+            subscriptionId: 'sub-hidden',
+            topic: 'fixture.updates',
+          });
+      },
+    }));
+    const bridge = Object.assign(
+      bridgeOf(
+        vi.fn(async () => ({
+          path: '/plugin-surface/opaque/dist/surface.js',
+          nonce: 'surface-nonce',
+          sessionToken: 'surface-session',
+          generation: 1,
+          execution: 'embedded',
+          exportName: 'mountPluginSurface',
+        })),
+      ),
+      {
+        openPluginTopic: vi.fn(async () => ({
+          subscriptionId: 'host-1',
+          plugin: {
+            id: surface.pluginId,
+            version: '1.0.0',
+            generation: 1,
+            topic: 'fixture.updates',
+          },
+          close() {},
+          closed: new Promise(() => undefined),
+        })),
+      },
+    );
+    const descriptor = {
+      ...surface,
+      execution: 'embedded' as const,
+      topics: ['fixture.updates'],
+    };
+    const props = { active: true, bridge, loadModule, surface: descriptor };
+    const view = render(<PluginSurfaceHost {...props} visible />);
+    await waitFor(() => expect(loadModule).toHaveBeenCalledTimes(1));
+
+    view.rerender(<PluginSurfaceHost {...props} visible={false} />);
+    await expect(subscribe()).resolves.toEqual({ accepted: true });
+    expect(bridge.openPluginTopic).not.toHaveBeenCalled();
+
+    view.rerender(<PluginSurfaceHost {...props} visible />);
+    await waitFor(() => expect(bridge.openPluginTopic).toHaveBeenCalledTimes(1));
+  });
+
   it('缓存路由隐藏时拒绝新平台请求和跨越隐藏期的迟到响应，返回后复用会话', async () => {
     let invoke!: () => Promise<unknown>;
     let complete!: (value: unknown) => void;

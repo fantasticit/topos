@@ -9,6 +9,17 @@ export interface SurfaceActivity {
   run<T>(operation: () => Promise<T>): Promise<T>;
 }
 
+/** 主题请求只更改本地订阅意图；真正连接宿主由主题桥的可见性控制。 */
+export function runSurfaceRequest<T>(
+  activity: SurfaceActivity,
+  capability: string,
+  operation: () => Promise<T>,
+): Promise<T> {
+  return capability === 'topic.subscribe' || capability === 'topic.unsubscribe'
+    ? operation()
+    : activity.run(operation);
+}
+
 export function useSurfaceActivity(
   active: boolean,
   visible: boolean,

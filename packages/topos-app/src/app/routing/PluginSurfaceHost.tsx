@@ -24,7 +24,7 @@ import {
   type SurfaceSession,
 } from './plugin-surface-session.js';
 import { useDelayedSurfaceFeedback } from './use-delayed-surface-feedback.js';
-import { useSurfaceActivity } from './plugin-surface-activity.js';
+import { runSurfaceRequest, useSurfaceActivity } from './plugin-surface-activity.js';
 
 export type { AppearancePlatformPort } from './plugin-surface-appearance.js';
 
@@ -208,7 +208,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       disposePort = bindSurfacePort(
         channel.port1,
         (request) =>
-          activity.run(() =>
+          runSurfaceRequest(activity, request.capability, () =>
             performRequest(
               bridge,
               currentSurface.current,
@@ -308,7 +308,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
           }}
           onReport={props.onReport}
           perform={(request, channel) =>
-            activity.run(() =>
+            runSurfaceRequest(activity, request.capability, () =>
               performRequest(
                 bridge,
                 props.surface,
