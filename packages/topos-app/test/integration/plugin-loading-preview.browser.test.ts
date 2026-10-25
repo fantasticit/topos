@@ -159,7 +159,13 @@ it('真实浏览器切走路由再返回时保留页面操作与会话，隐藏�
         path: path.join(path.resolve(root, '../..', shots), 'acceptance-route-cache-narrow.png'),
       });
     }
-    expect(await page.getByTestId('workbar-title').isVisible()).toBe(true);
+    const title = page.getByTestId('workbar-title');
+    expect(await title.isVisible()).toBe(true);
+    const titleWidths = await title.evaluate((element) => ({
+      content: element.scrollWidth,
+      viewport: element.clientWidth,
+    }));
+    expect(titleWidths.content).toBeGreaterThan(titleWidths.viewport);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
