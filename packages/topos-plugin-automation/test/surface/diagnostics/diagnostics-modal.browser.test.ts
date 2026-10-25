@@ -75,5 +75,43 @@ it('导出选择弹窗支持 Esc 返回诊断页', async () => {
   await page.keyboard.press('Escape');
   await expect.poll(() => page.locator('[data-diagnostics-picker]').count()).toBe(0);
   expect(await page.locator('.ant-modal-wrap').filter({ hasText: '设置' }).isVisible()).toBe(true);
+  await expect
+    .poll(() =>
+      page
+        .locator('[data-diagnostics-export]')
+        .evaluate((element) => document.activeElement === element),
+    )
+    .toBe(true);
+  await page.close();
+});
+
+it('窄窗口长列表只滚动清单，底部操作仍可触达', async () => {
+  const page = await browser.newPage({ viewport: { width: 560, height: 620 } });
+  await page.goto(`${baseUrl}test/diagnostics-modal.html?list=long`, {
+    waitUntil: 'domcontentloaded',
+  });
+  await page.locator('[data-diagnostics-export]').click();
+  const rows = page.locator('[data-diagnostics-picker-task]');
+  await expect.poll(() => rows.count()).toBe(60);
+  expect(
+    await rows.first().evaluate((element) => {
+      let ancestor = element.parentElement;
+      while (ancestor !== null && getComputedStyle(ancestor).overflowY !== 'auto') {
+        ancestor = ancestor.parentElement;
+      }
+      return ancestor !== null && ancestor.scrollHeight > ancestor.clientHeight;
+    }),
+  ).toBe(true);
+  await rows.last().scrollIntoViewIfNeeded();
+  await rows.last().click();
+  const confirm = page.locator('[data-diagnostics-picker-confirm]');
+  expect(await confirm.isVisible()).toBe(true);
+  expect(await confirm.isEnabled()).toBe(true);
+  expect(
+    await confirm.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      return bounds.top >= 0 && bounds.bottom <= innerHeight;
+    }),
+  ).toBe(true);
   await page.close();
 });

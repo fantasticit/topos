@@ -7,11 +7,24 @@ import { mountPluginSurface } from '@/surface/diagnostics/embedded.js';
 import '@/surface/standalone.css';
 
 const scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
+const longList = new URLSearchParams(location.search).get('list') === 'long';
 document.documentElement.dataset['scheme'] = scheme;
 
 const client: PluginSurfaceClient = {
   call: async (method) => (method === 'appearance.tokens' ? { appearance: { scheme } } : undefined),
-  callControl: async () => ({ tasks: [], sessions: [], unreadableWorkspaces: [] }),
+  callControl: async () => ({
+    tasks: longList
+      ? Array.from({ length: 60 }, (_, index) => ({
+          taskId: `task-${index}`,
+          name: `定时任务 ${index}`,
+          enabled: true,
+          runCount: 1,
+          unreadable: '',
+        }))
+      : [],
+    sessions: [],
+    unreadableWorkspaces: [],
+  }),
   subscribe: () => () => undefined,
   report: async () => undefined,
   onInstances: () => () => undefined,
