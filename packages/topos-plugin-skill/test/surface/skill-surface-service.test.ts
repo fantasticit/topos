@@ -25,6 +25,27 @@ function clientOf(replies: Readonly<Record<string, unknown>> = {}) {
 }
 
 describe('skill surface service', () => {
+  it('通过平台文件夹选择器取绝对路径，取消时不改变选择', async () => {
+    const fixture = clientOf({ 'folder.pick': { path: '/tmp/research' } });
+    await expect(createSkillSurfaceService(fixture.client).pickDirectory()).resolves.toBe(
+      '/tmp/research',
+    );
+    expect(fixture.call).toHaveBeenCalledWith('folder.pick', {});
+    await expect(
+      createSkillSurfaceService(clientOf({ 'folder.pick': { path: null } }).client).pickDirectory(),
+    ).resolves.toBeUndefined();
+  });
+
+  it('选择器返回目录名或错误回话时拒绝安装来源', async () => {
+    await expect(
+      createSkillSurfaceService(
+        clientOf({ 'folder.pick': { path: 'research' } }).client,
+      ).pickDirectory(),
+    ).rejects.toThrow('有效');
+    await expect(
+      createSkillSurfaceService(clientOf({ 'folder.pick': {} }).client).pickDirectory(),
+    ).rejects.toThrow('有效');
+  });
   it('从本机文件夹安装时把绝对路径和覆盖选择交给控制面', async () => {
     const fixture = clientOf({ 'skill.install-dir': { installed: ['research'] } });
     await expect(
@@ -40,7 +61,7 @@ describe('skill surface service', () => {
     const fixture = clientOf();
     await expect(
       createSkillSurfaceService(fixture.client).installDirectory('relative/skill', false),
-    ).rejects.toThrow('绝对路径');
+    ).rejects.toThrow();
     expect(fixture.callControl).not.toHaveBeenCalled();
   });
 

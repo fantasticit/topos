@@ -12,6 +12,7 @@ import { PluginSurfaceEmbedded } from './PluginSurfaceEmbedded.js';
 import type { EmbeddedSurfaceModule } from './EmbeddedPluginSurface.js';
 import { useProcessGrantPrompt } from './plugin-surface-process-grants.js';
 import { performRequest } from './plugin-surface-request.js';
+import { useFolderPicker } from '@/shared/ui/FolderPickerProvider.js';
 import type {
   PluginSurfaceBridge,
   PluginSurfaceHostProps,
@@ -26,6 +27,7 @@ import {
 export type { AppearancePlatformPort } from './plugin-surface-appearance.js';
 
 export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
+  const folderPicker = useFolderPicker();
   const frame = useRef<HTMLIFrameElement>(null);
   const topicBridge = useRef<SurfaceTopicBridge | undefined>(undefined);
   const currentSurface = useRef(props.surface);
@@ -53,6 +55,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     ...(props.models === undefined ? {} : { models: props.models }),
     ...(props.navigation === undefined ? {} : { navigation: props.navigation }),
     ...(props.onCompose === undefined ? {} : { onCompose: props.onCompose }),
+    onPickFolder: props.onPickFolder ?? folderPicker,
     ...(props.onConversation === undefined ? {} : { onConversation: props.onConversation }),
     onCreateConversation: props.onCreateConversation,
     ...(props.onReveal === undefined ? {} : { onReveal: props.onReveal }),

@@ -1,6 +1,6 @@
-import { UploadSimple } from '@phosphor-icons/react';
-import { Alert, Button, Checkbox, Input, Modal, Radio } from 'antd';
-import { useRef, useState } from 'react';
+import { FolderOpen, UploadSimple } from '@phosphor-icons/react';
+import { Alert, Button, Checkbox, Modal, Radio } from 'antd';
+import { useEffect, useRef, useState } from 'react';
 
 import type { SkillSurfaceItem } from '../browser.js';
 import { archiveSkillName, messageOf } from './skill-model.js';
@@ -14,19 +14,29 @@ export function SkillInstaller(props: {
   readonly onInstalled: (names: readonly string[]) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const pickContainer = useRef<HTMLSpanElement>(null);
+  const restorePickerFocus = useRef(false);
   const [source, setSource] = useState<'archive' | 'directory'>('archive');
   const [file, setFile] = useState<File>();
   const [directory, setDirectory] = useState('');
   const [force, setForce] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [failure, setFailure] = useState('');
+  const [failureSource, setFailureSource] = useState<'pick' | 'install'>('install');
+  useEffect(() => {
+    if (!picking && restorePickerFocus.current) {
+      restorePickerFocus.current = false;
+      pickContainer.current?.querySelector('button')?.focus();
+    }
+  }, [picking]);
   const planned = file === undefined ? '' : archiveSkillName(file.name);
   const clash =
     source === 'archive' && planned !== '' && props.items.some((item) => item.name === planned);
   const available =
     source === 'archive' ? file !== undefined : isAbsoluteDirectoryPath(directory.trim());
   const install = async (): Promise<void> => {
-    if (busy || !available || (clash && !force)) {
+    if (busy || picking || !available || (clash && !force)) {
       return;
     }
     setBusy(true);
@@ -41,9 +51,30 @@ export function SkillInstaller(props: {
       setDirectory('');
       setForce(false);
     } catch (error) {
+      setFailureSource('install');
       setFailure(messageOf(error));
     } finally {
       setBusy(false);
+    }
+  };
+  const pickDirectory = async (): Promise<void> => {
+    if (busy || picking) {
+      return;
+    }
+    setPicking(true);
+    setFailure('');
+    try {
+      const path = await props.service.pickDirectory();
+      if (path !== undefined) {
+        setDirectory(path);
+        setForce(false);
+      }
+    } catch (error) {
+      setFailureSource('pick');
+      setFailure(messageOf(error));
+    } finally {
+      restorePickerFocus.current = true;
+      setPicking(false);
     }
   };
   return (
@@ -52,15 +83,15 @@ export function SkillInstaller(props: {
       title="安装技能"
       okText="安装"
       cancelText="关闭"
-      okButtonProps={{ disabled: busy || !available || (clash && !force) }}
-      cancelButtonProps={{ disabled: busy }}
+      okButtonProps={{ disabled: busy || picking || !available || (clash && !force) }}
+      cancelButtonProps={{ disabled: busy || picking }}
       confirmLoading={busy}
-      closable={!busy}
-      keyboard={!busy}
-      mask={{ closable: !busy }}
+      closable={!busy && !picking}
+      keyboard={!busy && !picking}
+      mask={{ closable: !busy && !picking }}
       onOk={() => void install()}
       onCancel={() => {
-        if (!busy) {
+        if (!busy && !picking) {
           props.onClose();
         }
       }}
@@ -68,7 +99,7 @@ export function SkillInstaller(props: {
     >
       <Radio.Group
         className="skill-install-source"
-        disabled={busy}
+        disabled={busy || picking}
         value={source}
         onChange={(event) => {
           setSource(event.target.value as 'archive' | 'directory');
@@ -83,7 +114,7 @@ export function SkillInstaller(props: {
         <p className="skill-install-hint">上传 ZIP、TGZ、TAR.GZ 或 TAR 压缩包。</p>
       ) : (
         <p className="skill-install-hint">
-          输入本机目录的绝对路径。目录或其技能子目录须包含 SKILL.md。
+          选择包含 SKILL.md 的文件夹；也可选择包含多个技能子文件夹的目录。
         </p>
       )}
       <input
@@ -107,16 +138,20 @@ export function SkillInstaller(props: {
           选择压缩包
         </Button>
       ) : (
-        <Input
-          aria-label="文件夹路径"
-          disabled={busy}
-          placeholder="输入本机文件夹的绝对路径"
-          value={directory}
-          onChange={(event) => {
-            setDirectory(event.currentTarget.value);
-            setFailure('');
-          }}
-        />
+        <span ref={pickContainer}>
+          <Button
+            disabled={busy || picking}
+            icon={<FolderOpen size={15} />}
+            onClick={() => void pickDirectory()}
+          >
+            {picking ? '正在选择…' : '选择文件夹'}
+          </Button>
+        </span>
+      )}
+      {source !== 'directory' ? null : (
+        <p className="skill-install-selection" aria-live="polite">
+          {directory === '' ? '尚未选择文件夹' : directory}
+        </p>
       )}
       {source !== 'archive' || file === undefined ? null : (
         <p className="skill-install-selection">
@@ -126,7 +161,7 @@ export function SkillInstaller(props: {
       {source === 'directory' || clash ? (
         <Checkbox
           checked={force}
-          disabled={busy}
+          disabled={busy || picking}
           onChange={(event) => setForce(event.target.checked)}
         >
           如有同名技能，覆盖原有内容（不可撤销）
@@ -136,12 +171,14 @@ export function SkillInstaller(props: {
         <Alert
           type="error"
           showIcon
-          title="安装失败"
+          title={failureSource === 'pick' ? '选择文件夹失败' : '安装失败'}
           description={
             <>
               <span>{failure}</span>
               <br />
-              请检查安装来源和读取权限；如需替换同名技能，请勾选覆盖后重试。
+              {failureSource === 'pick'
+                ? '请重新选择文件夹；如问题持续，请检查当前环境是否支持本地目录选择。'
+                : '请检查安装来源和读取权限；如需替换同名技能，请勾选覆盖后重试。'}
             </>
           }
         />

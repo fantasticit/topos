@@ -116,6 +116,11 @@ export function performRequest(
       return { accepted: true };
     });
   }
+  if (parsed.capability === 'folder.pick') {
+    return platform.onPickFolder === undefined
+      ? Promise.reject(new Error('当前环境无法选择本地文件夹。请在桌面应用中重试。'))
+      : platform.onPickFolder().then((path) => ({ path: path ?? null }));
+  }
   if (parsed.capability === 'process-grants.authorize') {
     return platform.onAuthorizeProcesses === undefined
       ? Promise.reject(new Error('本机程序授权当前不可用。'))

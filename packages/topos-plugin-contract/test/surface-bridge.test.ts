@@ -25,6 +25,7 @@ describe('插件界面平台能力契约', () => {
       'input-request.current',
       'input-request.answer',
       'external.open',
+      'folder.pick',
       'appearance.tokens',
       'appearance.installThemePack',
       'appearance.applyTheme',
@@ -43,6 +44,11 @@ describe('插件界面平台能力契约', () => {
       capability: 'workspace.current',
       input: {},
     });
+    expect(parseSurfacePlatformRequest('folder.pick', {})).toEqual({
+      capability: 'folder.pick',
+      input: {},
+    });
+    expect(parseSurfacePlatformRequest('folder.pick', { path: '/tmp' })).toBeNull();
     expect(
       parseSurfacePlatformRequest('process-grants.authorize', {
         requests: [{ requestId: 'check', executableId: 'worker', command: 'worker' }],
