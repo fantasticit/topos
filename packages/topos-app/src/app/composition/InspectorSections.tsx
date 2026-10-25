@@ -357,5 +357,5 @@ function sectionFailureCause(failure: SurfaceFailureReason): string {
   if (failure === 'timeout') {
     return `未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载`;
   }
-  return failure === 'resource' ? '资源未能加载或启动' : '未取得可用的界面加载信息';
+  return failure === 'resource' ? '资源当前不可用' : '未取得可用的界面加载信息';
 }

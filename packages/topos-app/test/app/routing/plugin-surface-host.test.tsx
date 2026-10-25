@@ -238,6 +238,27 @@ describe('通用插件界面容器', () => {
     await waitFor(() => expect(onFailure).toHaveBeenCalledWith('resource'));
   });
 
+  it('会话有效但界面地址不可用时报告资源原因', async () => {
+    const onFailure = vi.fn();
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={{
+          ...bridgeOf(async () => ({
+            path: '/plugin-surface/opaque/dist/surface.html',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+          })),
+          previewOrigin: undefined,
+        }}
+        onFailure={onFailure}
+        surface={surface}
+      />,
+    );
+    await waitFor(() => expect(onFailure).toHaveBeenCalledWith('resource'));
+  });
+
   it('连续首批读取尚未全部结束时不提前展示嵌入式页面', async () => {
     const finishReads: Array<(value: unknown) => void> = [];
     const call = vi.fn((method: string) =>

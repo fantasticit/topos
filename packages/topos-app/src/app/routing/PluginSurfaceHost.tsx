@@ -111,18 +111,18 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       })
       .then((value) => {
         const parsed = surfaceSessionOf(value);
+        if (disposed) {
+          return;
+        }
         if (
-          !disposed &&
           parsed !== null &&
-          pluginSurfaceUrl(bridge.previewOrigin, parsed.path) !== null
+          pluginSurfaceUrl(bridge.previewOrigin, parsed.path, parsed.execution) !== null
         ) {
           setSession(parsed);
           return;
         }
-        if (!disposed) {
-          clearTimeout(timer);
-          setFailure('open');
-        }
+        clearTimeout(timer);
+        setFailure(parsed === null ? 'open' : 'resource');
       })
       .catch(() => {
         if (!disposed) {
@@ -402,7 +402,7 @@ function failureText(reason: SurfaceFailureReason, title: string): string {
     return `「${title}」未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载。${next}`;
   }
   if (reason === 'resource') {
-    return `「${title}」未能打开，插件界面资源未能加载或启动。${next}`;
+    return `「${title}」未能打开，插件界面资源当前不可用。${next}`;
   }
   return `「${title}」未能打开，后台服务未提供可用的界面加载信息。${next}`;
 }
