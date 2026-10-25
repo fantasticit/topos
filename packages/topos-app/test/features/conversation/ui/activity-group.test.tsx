@@ -36,7 +36,7 @@ describe('连续活动逐条呈现', () => {
         transcript={stateOf([
           { id: 'think-1', kind: 'think', frozen: true, seq: 1, text: '先检查资料' },
           tool('tool-1', 2, { preview: '第一份输出' }),
-          tool('tool-2', 3, { preview: '第二份输出', durationMs: 1_000 }),
+          tool('tool-2', 3, { preview: '第二份输出', durationMs: 1_000, runStatus: 'ok' }),
         ])}
         session={undefined}
       />,
@@ -59,7 +59,7 @@ describe('连续活动逐条呈现', () => {
       tool('first', 1, { preview: '检查结果' }),
       tool('running', 2, { frozen: false, status: 'running', preview: '执行记录' }),
       tool('failed', 3, { status: 'failed', reason: '无法读取' }),
-      tool('last', 4, { durationMs: 1_000 }),
+      tool('last', 4, { durationMs: 1_000, runStatus: 'ok' }),
     ];
     const view = render(<TranscriptPane transcript={stateOf(rows)} session={undefined} />);
     await user.click(

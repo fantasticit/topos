@@ -98,6 +98,7 @@ export function useHistoricalColumns(runs: readonly HistoricalRun[]) {
   return useMemo(
     () => ({
       historicalDurations: runs.map((run) => run.durationMs),
+      historicalStatuses: runs.map((run) => run.status),
       historicalFinishedAts: runs.map((run) => run.finishedAt),
       historicalRunIds: runs.map((run) => run.runId),
     }),

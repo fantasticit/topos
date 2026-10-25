@@ -68,6 +68,7 @@ export interface ConversationWorkspaceProps {
   current: AppState['sessions'][number] | undefined;
   transcript: TranscriptState;
   historicalDurations?: readonly (number | undefined)[] | undefined;
+  historicalStatuses?: readonly (string | undefined)[] | undefined;
   historicalFinishedAts?: readonly (number | undefined)[] | undefined;
   historicalRunIds?: readonly (string | undefined)[] | undefined;
   /** 本会话产出的文件（通用文件来源，U15）。 */
@@ -404,6 +405,9 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                                 {...(props.historicalDurations === undefined
                                   ? {}
                                   : { historicalDurations: props.historicalDurations })}
+                                {...(props.historicalStatuses === undefined
+                                  ? {}
+                                  : { historicalStatuses: props.historicalStatuses })}
                                 {...(props.historicalFinishedAts === undefined
                                   ? {}
                                   : { historicalFinishedAts: props.historicalFinishedAts })}

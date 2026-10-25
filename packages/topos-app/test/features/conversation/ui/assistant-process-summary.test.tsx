@@ -34,7 +34,15 @@ function successfulTurn(): TranscriptState {
       preview: '读取组件',
       status: 'completed',
     },
-    { id: 'answer-1', kind: 'text', frozen: true, seq: 3, text: '最终答复', durationMs: 8_000 },
+    {
+      id: 'answer-1',
+      kind: 'text',
+      frozen: true,
+      seq: 3,
+      text: '最终答复',
+      durationMs: 8_000,
+      runStatus: 'ok',
+    },
   ]);
 }
 

@@ -65,7 +65,15 @@ function turnWith(frames: readonly ServerFrame[]): TranscriptState {
   const rows = rowsOfFrames(frames, before);
   return stateOf([
     ...rows,
-    { id: 'answer-1', kind: 'text', frozen: true, seq: 99, text: '最终答复', durationMs: 8_000 },
+    {
+      id: 'answer-1',
+      kind: 'text',
+      frozen: true,
+      seq: 99,
+      text: '最终答复',
+      durationMs: 8_000,
+      runStatus: 'ok',
+    },
   ]);
 }
 

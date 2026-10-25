@@ -143,6 +143,8 @@ function TranscriptPaneView(props: {
    * 不能用回放帧末尾那个现编的 0，也不能用帧时刻相减伪造。
    */
   historicalDurations?: readonly (number | undefined)[];
+  /** 与助手轮次对齐的原运行结局；耗时只用于展示，不能独自证明完成。 */
+  historicalStatuses?: readonly (string | undefined)[];
   /** 与助手轮次对齐的原运行收场时刻。 */
   historicalFinishedAts?: readonly (number | undefined)[];
   /** 与助手轮次对齐的原运行标识；历史产物据此回到产生它的那一轮。 */
@@ -189,6 +191,7 @@ function TranscriptPaneView(props: {
       transcriptLayoutOf({
         rows: props.transcript.rows,
         durations: props.historicalDurations ?? NO_VALUES,
+        statuses: props.historicalStatuses ?? NO_VALUES,
         finishedAts: props.historicalFinishedAts ?? NO_VALUES,
         runIds: props.historicalRunIds ?? NO_VALUES,
         pendingHead,
@@ -197,13 +200,15 @@ function TranscriptPaneView(props: {
     [
       props.transcript.rows,
       props.historicalDurations,
+      props.historicalStatuses,
       props.historicalFinishedAts,
       props.historicalRunIds,
       pendingHead,
       sessionFiles,
     ],
   );
-  const { blocks, durationByRowId, finishedAtByRowId, historicalFilesByBlock } = layout;
+  const { blocks, durationByRowId, statusByRowId, finishedAtByRowId, historicalFilesByBlock } =
+    layout;
   const phase = props.session?.phase ?? SETTLED;
   const pendingIds = useMemo(
     () => pendingRequests?.map((item) => item.id) ?? NO_VALUES,
@@ -284,6 +289,7 @@ function TranscriptPaneView(props: {
                         pendingIds={pendingIds}
                         outcomes={outcomes}
                         historicalDurationMs={firstDefined(block.rows, durationByRowId)}
+                        historicalStatus={firstDefined(block.rows, statusByRowId)}
                         historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
                         historicalFiles={historicalFilesByBlock.get(block.rows[0]?.id ?? '') ?? []}
                         onOpenLibrary={onOpenLibrary}
@@ -314,10 +320,7 @@ function blockKeyOf(block: TranscriptBlock): string {
   return block.kind === 'user' ? block.row.id : (block.rows[0]?.id ?? 'assistant');
 }
 
-function firstDefined(
-  rows: readonly GuiRow[],
-  values: ReadonlyMap<string, number | undefined>,
-): number | undefined {
+function firstDefined<T>(rows: readonly GuiRow[], values: ReadonlyMap<string, T>): T | undefined {
   return rows.map((row) => values.get(row.id)).find((value) => value !== undefined);
 }
 
@@ -352,6 +355,7 @@ const NO_OUTCOMES: NonNullable<UiSession['requestOutcomes']> = {};
 function transcriptLayoutOf(input: {
   rows: TranscriptState['rows'];
   durations: readonly (number | undefined)[];
+  statuses: readonly (string | undefined)[];
   finishedAts: readonly (number | undefined)[];
   runIds: readonly (string | undefined)[];
   pendingHead: string | undefined;
@@ -376,6 +380,7 @@ function transcriptLayoutOf(input: {
   const surface = collapsed.rows;
   const surfaceBlocks = groupTurns(surface);
   const durationByRowId = durationRowsOf(surfaceBlocks, input.durations);
+  const statusByRowId = assistantValuesByRowIdOf(surfaceBlocks, input.statuses);
   const finishedAtByRowId = assistantValuesByRowIdOf(surfaceBlocks, input.finishedAts);
   const visible = new Set(windowRows(surface, TRANSCRIPT_WINDOW).map((row) => row.id));
   const rows = surface.filter((row) => visible.has(row.id) || row.id === input.pendingHead);
@@ -398,7 +403,7 @@ function transcriptLayoutOf(input: {
     files,
     dedupeIdsByRun,
   );
-  return { blocks, durationByRowId, finishedAtByRowId, historicalFilesByBlock };
+  return { blocks, durationByRowId, statusByRowId, finishedAtByRowId, historicalFilesByBlock };
 }
 
 function durationRowsOf(
@@ -639,6 +644,7 @@ function AssistantTurn(props: {
   sidePreviewId?: string | undefined;
   onCloseSidePreview?: (() => void) | undefined;
   historicalDurationMs?: number | undefined;
+  historicalStatus?: string | undefined;
   historicalFinishedAt?: number | undefined;
   historicalFiles?: readonly GuiRow[] | undefined;
 }) {
@@ -648,6 +654,7 @@ function AssistantTurn(props: {
   const state = turnStateOf(props.rows, props.phase);
   const settlementRow = props.rows.find((row) => row.durationMs !== undefined);
   const durationMs = settlementRow?.durationMs ?? props.historicalDurationMs;
+  const runStatus = settlementRow?.runStatus ?? props.historicalStatus;
   const finishedAt = settlementRow?.at ?? props.historicalFinishedAt;
   const liveFiles = props.rows.filter((row) => row.kind === 'file');
   const liveFileKeys = new Set(liveFiles.map(fileKeyOf));
@@ -667,6 +674,7 @@ function AssistantTurn(props: {
     props.rows,
     state,
     durationMs,
+    runStatus,
     props.pendingIds,
     props.outcomes ?? {},
   );
@@ -864,12 +872,14 @@ function completedProcessRowsOf(
   rows: readonly GuiRow[],
   state: TurnState,
   durationMs: number | undefined,
+  runStatus: string | undefined,
   pendingIds: readonly string[],
   outcomes: NonNullable<UiSession['requestOutcomes']>,
 ): readonly GuiRow[] {
   const hasRunError = rows.some((row) => row.kind === 'notice' && row.status === 'error');
   const completed =
-    state === 'completed' || (state === 'settled' && durationMs !== undefined && !hasRunError);
+    state === 'completed' ||
+    (state === 'settled' && durationMs !== undefined && runStatus === 'ok' && !hasRunError);
   if (!completed) {
     return [];
   }

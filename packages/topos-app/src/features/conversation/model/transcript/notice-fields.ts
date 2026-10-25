@@ -196,6 +196,7 @@ export function durationFields(
   }
   return {
     durationMs: wallMs,
+    ...(typeof event.status === 'string' ? { runStatus: event.status } : {}),
     ...(typeof context.frameAt === 'number' && Number.isFinite(context.frameAt)
       ? { at: context.frameAt }
       : {}),
