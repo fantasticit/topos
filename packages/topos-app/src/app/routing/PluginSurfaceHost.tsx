@@ -323,12 +323,8 @@ function LoadingSurface(props: {
 
 function SurfaceSkeleton() {
   return (
-    <section
-      className={styles.skeleton}
-      data-surface-state="loading"
-      role="status"
-      aria-label="正在载入页面"
-    >
+    <section className={styles.skeleton} data-surface-state="loading" role="status">
+      <span>正在加载界面…</span>
       <i />
       <i />
       <i />

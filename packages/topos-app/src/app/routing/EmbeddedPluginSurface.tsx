@@ -136,12 +136,18 @@ async function waitForInitialRequests(
 ): Promise<void> {
   // 首帧让插件的 React effect 发起读取；每轮结算后再给渲染一次提交机会。
   await nextFrame();
-  for (let round = 0; round < 8; round += 1) {
+  for (;;) {
     await nextFrame();
     if (pending.size === 0) {
       return;
     }
-    await Promise.race([Promise.allSettled([...pending]), disposed]);
+    const wasDisposed = await Promise.race([
+      Promise.allSettled([...pending]).then(() => false),
+      disposed.then(() => true),
+    ]);
+    if (wasDisposed) {
+      return;
+    }
   }
 }
 

@@ -88,13 +88,13 @@ describe('通用插件界面容器', () => {
       />,
     );
 
-    await screen.findByRole('status', { name: '正在载入页面' });
+    await screen.findByRole('status');
     expect(document.querySelector('[data-surface-ready="false"]')).not.toBeNull();
     finish(() => undefined);
     await waitFor(() =>
       expect(document.querySelector('[data-surface-ready="true"]')).not.toBeNull(),
     );
-    expect(screen.queryByRole('status', { name: '正在载入页面' })).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('嵌入式挂载入口已返回但首轮请求未完成时继续显示骨架', async () => {
@@ -138,6 +138,56 @@ describe('通用插件界面容器', () => {
     );
     expect(document.querySelector('[data-surface-ready="false"]')).not.toBeNull();
     finish({ workspaces: [] });
+    await waitFor(() =>
+      expect(document.querySelector('[data-surface-ready="true"]')).not.toBeNull(),
+    );
+  });
+
+  it('连续首批读取尚未全部结束时不提前展示嵌入式页面', async () => {
+    const finishReads: Array<(value: unknown) => void> = [];
+    const call = vi.fn((method: string) =>
+      method === 'plugin.surface.open'
+        ? Promise.resolve({
+            path: '/plugin-surface/opaque/dist/surface.js',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+            execution: 'embedded',
+            exportName: 'mountPluginSurface',
+          })
+        : new Promise<unknown>((resolve) => {
+            finishReads.push(resolve);
+          }),
+    );
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(call)}
+        surface={{ ...surface, execution: 'embedded' }}
+        loadModule={async () => ({
+          mountPluginSurface: (
+            _element: HTMLElement,
+            client: { callControl(method: string): Promise<unknown> },
+          ) => {
+            void (async () => {
+              for (let index = 0; index < 10; index += 1) {
+                await client.callControl('fixture.read');
+              }
+            })();
+            return () => undefined;
+          },
+        })}
+      />,
+    );
+
+    for (let index = 0; index < 9; index += 1) {
+      await waitFor(() => expect(finishReads).toHaveLength(index + 1));
+      await act(async () => finishReads[index]?.({}));
+      await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    }
+    await waitFor(() => expect(finishReads).toHaveLength(10));
+    expect(document.querySelector('[data-surface-ready="false"]')).not.toBeNull();
+    await act(async () => finishReads[9]?.({}));
     await waitFor(() =>
       expect(document.querySelector('[data-surface-ready="true"]')).not.toBeNull(),
     );
