@@ -59,8 +59,13 @@ export interface SkillSurfaceService {
   /** 状态读取失败不阻断目录：由调用方按 `error` 提示。 */
   state(workspaceId: string): Promise<SkillStateReply>;
   installArchive(file: File, force: boolean): Promise<readonly string[]>;
+  installDirectory(source: string, force: boolean): Promise<readonly string[]>;
   avatar(workspaceId: string, item: SkillSurfaceItem): Promise<string | undefined>;
   use(name: string): Promise<void>;
+}
+
+export function isAbsoluteDirectoryPath(source: string): boolean {
+  return source.startsWith('/') || /^[A-Za-z]:[\\/]/u.test(source) || source.startsWith('\\\\');
 }
 
 async function base64Of(file: Blob): Promise<string> {
@@ -135,6 +140,13 @@ export function createSkillSurfaceService(client: PluginSurfaceClient): SkillSur
         await client.callControl('skill.archive-upload.abort', { uploadId }).catch(() => undefined);
         throw error;
       }
+    },
+    async installDirectory(source, force) {
+      if (!isAbsoluteDirectoryPath(source)) {
+        throw new Error('请输入本机文件夹的绝对路径。');
+      }
+      return installedOf(await client.callControl('skill.install-dir', { source, force }))
+        .installed;
     },
     async avatar(workspaceId, item) {
       return item.avatar === undefined

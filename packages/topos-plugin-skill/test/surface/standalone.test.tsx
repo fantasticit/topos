@@ -91,6 +91,77 @@ const listing = {
 } as const;
 
 describe('技能插件独立界面', () => {
+  it('输入本地目录并确认后调用目录安装，成功结果交给目录刷新', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const installDirectory = vi.fn(async () => ['research']);
+    const onInstalled = vi.fn();
+    const service = { installDirectory } as unknown as SkillSurfaceService;
+    render(
+      <SkillInstaller
+        open
+        items={[]}
+        service={service}
+        onClose={vi.fn()}
+        onInstalled={onInstalled}
+      />,
+    );
+
+    await user.click(screen.getByRole('radio', { name: '本地文件夹' }));
+    await user.type(screen.getByRole('textbox', { name: '文件夹路径' }), '/tmp/research');
+    await user.click(document.querySelector('.ant-modal-footer .ant-btn-primary')!);
+
+    await waitFor(() => expect(installDirectory).toHaveBeenCalledWith('/tmp/research', false));
+    expect(onInstalled).toHaveBeenCalledWith(['research']);
+  });
+
+  it('目录安装失败时保留路径，允许明确覆盖后重试', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const installDirectory = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('同名技能已存在'))
+      .mockResolvedValueOnce(['research']);
+    const onInstalled = vi.fn();
+    render(
+      <SkillInstaller
+        open
+        items={[]}
+        service={{ installDirectory } as unknown as SkillSurfaceService}
+        onClose={vi.fn()}
+        onInstalled={onInstalled}
+      />,
+    );
+    await user.click(screen.getByRole('radio', { name: '本地文件夹' }));
+    await user.type(screen.getByRole('textbox', { name: '文件夹路径' }), '/tmp/research');
+    const install = document.querySelector('.ant-modal-footer .ant-btn-primary')!;
+    await user.click(install);
+    await waitFor(() => expect(screen.getByRole('alert')).not.toBeNull());
+    expect((screen.getByRole('textbox', { name: '文件夹路径' }) as HTMLInputElement).value).toBe(
+      '/tmp/research',
+    );
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(install);
+    await waitFor(() => expect(installDirectory).toHaveBeenLastCalledWith('/tmp/research', true));
+    expect(onInstalled).toHaveBeenCalledWith(['research']);
+  });
+
+  it('相对目录路径不会启用安装动作', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(
+      <SkillInstaller
+        open
+        items={[]}
+        service={{} as SkillSurfaceService}
+        onClose={vi.fn()}
+        onInstalled={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('radio', { name: '本地文件夹' }));
+    await user.type(screen.getByRole('textbox', { name: '文件夹路径' }), 'relative/skill');
+    expect(
+      (document.querySelector('.ant-modal-footer .ant-btn-primary') as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
   it('压缩包传输期间不能关闭安装弹窗', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     let finish!: (names: readonly string[]) => void;
