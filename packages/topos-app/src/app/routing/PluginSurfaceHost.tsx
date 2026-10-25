@@ -177,7 +177,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       const bridge = props.bridge as PluginSurfaceBridge;
       const topics = createSurfaceTopicBridge({
         pluginId: currentSurface.current.pluginId,
-        topics: currentSurface.current.topics,
+        topics: () => currentSurface.current.topics,
         source: () => bridge,
         post: (push) => channel.port1.postMessage(push),
       });

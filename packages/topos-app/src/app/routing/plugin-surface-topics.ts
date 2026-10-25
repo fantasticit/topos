@@ -38,13 +38,14 @@ interface TopicEntry {
 
 export function createSurfaceTopicBridge(input: {
   readonly pluginId: string;
-  readonly topics: readonly string[] | undefined;
+  readonly topics: readonly string[] | (() => readonly string[] | undefined) | undefined;
   /** 取当前的宿主桥；重连之后拿到的是新桥。 */
   readonly source: () => SurfaceTopicSource | undefined;
   readonly post: (push: SurfaceTopicPush) => void;
 }): SurfaceTopicBridge {
   const entries = new Map<string, TopicEntry>();
   let disposed = false;
+  const allowed = (topic: string): boolean => topicsAllowed(input.topics, topic);
 
   const current = (subscriptionId: string, entry: TopicEntry): boolean =>
     !disposed && entries.get(subscriptionId) === entry;
@@ -62,6 +63,11 @@ export function createSurfaceTopicBridge(input: {
         if (!current(subscriptionId, entry) || entry.subscription !== subscription) {
           return;
         }
+        if (!allowed(entry.topic)) {
+          entries.delete(subscriptionId);
+          subscription.close();
+          return;
+        }
         entry.seq += 1;
         entry.delivered = true;
         input.post({
@@ -71,8 +77,11 @@ export function createSurfaceTopicBridge(input: {
         });
       },
     });
-    if (!current(subscriptionId, entry)) {
+    if (!current(subscriptionId, entry) || !allowed(entry.topic)) {
       subscription.close();
+      if (entries.get(subscriptionId) === entry) {
+        entries.delete(subscriptionId);
+      }
       return;
     }
     entry.subscription = subscription;
@@ -100,7 +109,7 @@ export function createSurfaceTopicBridge(input: {
 
   return {
     async subscribe(subscriptionId, topic) {
-      if (disposed || input.topics === undefined || !input.topics.includes(topic)) {
+      if (disposed || !allowed(topic)) {
         throw new Error('该界面无权订阅这个主题。');
       }
       if (entries.has(subscriptionId) || entries.size >= MAX_SURFACE_TOPIC_SUBSCRIPTIONS) {
@@ -132,4 +141,12 @@ export function createSurfaceTopicBridge(input: {
       entries.clear();
     },
   };
+}
+
+function topicsAllowed(
+  declared: readonly string[] | (() => readonly string[] | undefined) | undefined,
+  topic: string,
+): boolean {
+  const topics = typeof declared === 'function' ? declared() : declared;
+  return topics?.includes(topic) === true;
 }

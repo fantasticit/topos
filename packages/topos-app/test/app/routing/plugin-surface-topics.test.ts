@@ -107,6 +107,27 @@ describe('分区桥：主题订阅授权', () => {
     expect(host.opened).toEqual([]);
   });
 
+  it('目录主题变更后使用新清单授权，并阻断已撤销主题的投递', async () => {
+    const host = topicSource();
+    const pushes: SurfaceTopicPush[] = [];
+    let declared: readonly string[] = ['fixture.old'];
+    const bridge = createSurfaceTopicBridge({
+      pluginId: '@fixture/section-owner',
+      topics: () => declared,
+      source: () => host.source,
+      post: (push) => pushes.push(push),
+    });
+    await bridge.subscribe('old', 'fixture.old');
+    declared = ['fixture.new'];
+
+    await bridge.subscribe('new', 'fixture.new');
+    await host.opened[0]?.request.listener({ cursor: 'c1', payload: { n: 1 } });
+
+    expect(host.opened.map((entry) => entry.request.topic)).toEqual(['fixture.old', 'fixture.new']);
+    expect(host.opened[0]?.closedByClient()).toBe(true);
+    expect(pushes).toEqual([]);
+  });
+
   it('目录没给出主题清单时 fail-closed', async () => {
     const host = topicSource();
     const { bridge } = bridgeFor(undefined, host.source);

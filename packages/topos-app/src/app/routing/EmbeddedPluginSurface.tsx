@@ -65,7 +65,7 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
     let receiveTopic = (_push: SurfaceTopicPush): void => undefined;
     const topics = createSurfaceTopicBridge({
       pluginId: currentSurface.current.pluginId,
-      topics: currentSurface.current.topics,
+      topics: () => currentSurface.current.topics,
       source: () => source,
       post: (push) => receiveTopic(push),
     });

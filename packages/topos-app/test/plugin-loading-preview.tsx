@@ -26,10 +26,14 @@ const surface: PluginCatalogSurface = {
 };
 const bridge = {
   previewOrigin: location.origin,
-  call: () =>
-    params.has('error')
+  call: () => {
+    document.documentElement.dataset.openAttempts = String(
+      Number(document.documentElement.dataset.openAttempts ?? '0') + 1,
+    );
+    return params.has('error')
       ? Promise.reject(new Error('界面会话不可用'))
-      : new Promise<unknown>(() => undefined),
+      : new Promise<unknown>(() => undefined);
+  },
 } as PluginSurfaceBridge;
 const composerCatalog: readonly PluginCatalogRow[] = [
   {

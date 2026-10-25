@@ -77,7 +77,8 @@ it('输入框内扩展在首次上报前可见加载态，打开失败时错误�
     await page.goto(`${baseUrl}test/plugin-loading-preview.html?layout=composer&error`);
     const alert = page.getByRole('alert');
     await alert.waitFor();
-    expect(await alert.getByRole('button').isVisible()).toBe(true);
+    const retry = alert.getByRole('button');
+    expect(await retry.isVisible()).toBe(true);
     const bandBox = await band.boundingBox();
     const alertBox = await alert.boundingBox();
     expect(bandBox).not.toBeNull();
@@ -88,6 +89,10 @@ it('输入框内扩展在首次上报前可见加载态，打开失败时错误�
         path: path.join(path.resolve(root, '../..', shots), 'acceptance-composer-error-dark.png'),
       });
     }
+    await page.keyboard.press('Tab');
+    expect(await retry.evaluate((element) => document.activeElement === element)).toBe(true);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.documentElement.dataset.openAttempts === '2');
   } finally {
     await page.close();
   }

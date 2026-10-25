@@ -134,6 +134,68 @@ describe('通用插件界面容器', () => {
     expect(dispose).not.toHaveBeenCalled();
   });
 
+  it('目录刷新主题清单后，保留的嵌入式页面按新清单订阅', async () => {
+    let subscribe!: (topic: string, onError: (error: Error) => void) => void;
+    const openPluginTopic = vi.fn(async (request: { pluginId: string; topic: string }) => ({
+      subscriptionId: 'fixture-subscription',
+      plugin: { id: request.pluginId, version: '1.0.0', generation: 1, topic: request.topic },
+      close() {},
+      closed: new Promise<never>(() => undefined),
+    }));
+    const bridge = {
+      ...bridgeOf(async () => ({
+        path: '/plugin-surface/opaque/dist/surface.js',
+        nonce: 'surface-nonce',
+        sessionToken: 'surface-session',
+        generation: 1,
+        execution: 'embedded',
+        exportName: 'mountPluginSurface',
+      })),
+      openPluginTopic,
+    };
+    const descriptor = { ...surface, execution: 'embedded' as const, topics: ['fixture.old'] };
+    const loadModule = async () => ({
+      mountPluginSurface: (
+        _element: HTMLElement,
+        client: {
+          subscribe(
+            topic: string,
+            onMessage: () => void,
+            onResync: () => void,
+            onError: (error: Error) => void,
+          ): () => void;
+        },
+      ) => {
+        subscribe = (topic, onError) => {
+          client.subscribe(
+            topic,
+            () => undefined,
+            () => undefined,
+            onError,
+          );
+        };
+      },
+    });
+    const view = render(
+      <PluginSurfaceHost active bridge={bridge} loadModule={loadModule} surface={descriptor} />,
+    );
+    await waitFor(() =>
+      expect(document.querySelector('[data-surface-ready="true"]')).not.toBeNull(),
+    );
+    view.rerender(
+      <PluginSurfaceHost
+        active
+        bridge={bridge}
+        loadModule={loadModule}
+        surface={{ ...descriptor, topics: ['fixture.new'] }}
+      />,
+    );
+    const onError = vi.fn();
+    subscribe('fixture.new', onError);
+    await waitFor(() => expect(openPluginTopic).toHaveBeenCalledTimes(1));
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it('取消页面后迟到的嵌入式模块不注入样式也不执行挂载', async () => {
     let finish!: (module: { __toposSurfaceCss: string; mountPluginSurface: () => void }) => void;
     const module = new Promise<{
