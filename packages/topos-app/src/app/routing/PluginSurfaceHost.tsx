@@ -12,7 +12,7 @@ import { PluginSurfaceEmbedded } from './PluginSurfaceEmbedded.js';
 import type { EmbeddedSurfaceModule } from './EmbeddedPluginSurface.js';
 import { useProcessGrantPrompt } from './plugin-surface-process-grants.js';
 import { performRequest } from './plugin-surface-request.js';
-import { useFolderPicker } from '@/shared/ui/FolderPickerProvider.js';
+import { useFolderPickerWithError } from '@/shared/ui/FolderPickerProvider.js';
 import type {
   PluginSurfaceBridge,
   PluginSurfaceHostProps,
@@ -27,7 +27,7 @@ import {
 export type { AppearancePlatformPort } from './plugin-surface-appearance.js';
 
 export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
-  const folderPicker = useFolderPicker();
+  const folderPicker = useFolderPickerWithError();
   const frame = useRef<HTMLIFrameElement>(null);
   const topicBridge = useRef<SurfaceTopicBridge | undefined>(undefined);
   const currentSurface = useRef(props.surface);

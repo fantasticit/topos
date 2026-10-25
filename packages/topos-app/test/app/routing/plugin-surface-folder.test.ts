@@ -33,4 +33,14 @@ describe('插件界面选择本地文件夹', () => {
       '契约',
     );
   });
+
+  it('选择器打开失败时把原因传回插件界面', async () => {
+    await expect(
+      pick({
+        onPickFolder: async () => {
+          throw new Error('系统选择器无法打开');
+        },
+      }),
+    ).rejects.toThrow('系统选择器无法打开');
+  });
 });

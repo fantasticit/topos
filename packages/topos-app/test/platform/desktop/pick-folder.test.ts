@@ -47,6 +47,19 @@ describe('选本地文件夹', () => {
 });
 
 describe('原生优先，降级顶上', () => {
+  it('请求保留原生失败时向调用方抛错，不能把失败当作用户取消', async () => {
+    const fallback = vi.fn(async () => '/tmp/fallback');
+    window.__TAURI__ = {
+      core: { invoke: vi.fn(async () => Promise.reject(new Error('系统选择器无法打开'))) },
+    };
+
+    const pick = folderPickerOf(window, fallback, { onFailure: 'throw' });
+
+    await expect(pick?.()).rejects.toThrow('系统选择器无法打开');
+    await expect(folderPickerOf(window, fallback)?.()).resolves.toBeUndefined();
+    expect(fallback).not.toHaveBeenCalled();
+  });
+
   it('有原生选择器时用原生，那条降级路一次都不该被叫到', async () => {
     const fallback = vi.fn(async () => '/来自降级路');
     window.__TOPOS_PICK_FOLDER = async () => '/tmp/native';

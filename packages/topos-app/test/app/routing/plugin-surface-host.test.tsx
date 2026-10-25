@@ -85,7 +85,7 @@ describe('通用插件界面容器', () => {
       exportName: 'mountPluginSurface',
     }));
     render(
-      <FolderPickerProvider pick={pick}>
+      <FolderPickerProvider pick={pick} pickWithError={pick}>
         <PluginSurfaceHost
           active
           bridge={bridgeOf(call)}

@@ -97,7 +97,7 @@ describe('技能插件独立界面', () => {
     const onInstalled = vi.fn();
     const service = {
       installDirectory,
-      pickDirectory: vi.fn(async () => '/tmp/research'),
+      pickDirectory: vi.fn(async () => '/tmp/research '),
     } as unknown as SkillSurfaceService;
     render(
       <SkillInstaller
@@ -114,11 +114,11 @@ describe('技能插件独立界面', () => {
       true,
     );
     await user.click(screen.getByRole('button', { name: '选择文件夹' }));
-    expect(screen.getByText('/tmp/research')).not.toBeNull();
+    expect(screen.getByText('/tmp/research').textContent).toBe('/tmp/research ');
     expect(screen.queryByRole('textbox', { name: '文件夹路径' })).toBeNull();
     await user.click(document.querySelector('.ant-modal-footer .ant-btn-primary')!);
 
-    await waitFor(() => expect(installDirectory).toHaveBeenCalledWith('/tmp/research', false));
+    await waitFor(() => expect(installDirectory).toHaveBeenCalledWith('/tmp/research ', false));
     expect(onInstalled).toHaveBeenCalledWith(['research']);
   });
 
@@ -171,6 +171,32 @@ describe('技能插件独立界面', () => {
     expect(
       (document.querySelector('.ant-modal-footer .ant-btn-primary') as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+
+  it('选择器失败时保留错误原因，并允许重新选择', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const pickDirectory = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('系统选择器无法打开'))
+      .mockResolvedValueOnce('/tmp/research');
+    render(
+      <SkillInstaller
+        open
+        items={[]}
+        service={{ pickDirectory } as unknown as SkillSurfaceService}
+        onClose={vi.fn()}
+        onInstalled={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('radio', { name: '本地文件夹' }));
+    await user.click(screen.getByRole('button', { name: '选择文件夹' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain('系统选择器无法打开'),
+    );
+    await user.click(screen.getByRole('button', { name: '选择文件夹' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.getByText('/tmp/research')).not.toBeNull();
+    expect(pickDirectory).toHaveBeenCalledTimes(2);
   });
 
   it('取消重新选择保留原路径；选择期间禁止安装和重复选择', async () => {

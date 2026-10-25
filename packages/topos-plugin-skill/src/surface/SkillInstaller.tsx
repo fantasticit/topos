@@ -33,8 +33,7 @@ export function SkillInstaller(props: {
   const planned = file === undefined ? '' : archiveSkillName(file.name);
   const clash =
     source === 'archive' && planned !== '' && props.items.some((item) => item.name === planned);
-  const available =
-    source === 'archive' ? file !== undefined : isAbsoluteDirectoryPath(directory.trim());
+  const available = source === 'archive' ? file !== undefined : isAbsoluteDirectoryPath(directory);
   const install = async (): Promise<void> => {
     if (busy || picking || !available || (clash && !force)) {
       return;
@@ -44,7 +43,7 @@ export function SkillInstaller(props: {
     try {
       const names =
         source === 'directory'
-          ? await props.service.installDirectory(directory.trim(), force)
+          ? await props.service.installDirectory(directory, force)
           : await props.service.installArchive(file!, force);
       props.onInstalled(names);
       setFile(undefined);
