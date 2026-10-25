@@ -24,7 +24,7 @@ import {
 import {
   groupInstances,
   isInstanceGroup,
-  isDurationOnly,
+  isSettlementOnly,
   mergeNotices,
 } from '@/features/conversation/model/transcript/transcript-groups.js';
 import {
@@ -680,7 +680,9 @@ function AssistantTurn(props: {
   const text = () => textRows.map((row) => row.text ?? '').join('\n');
   const copyId = textRows[0]?.id ?? props.rows[0]?.id;
   const state = turnStateOf(props.rows, props.phase);
-  const settlementRow = props.rows.find((row) => row.durationMs !== undefined);
+  const settlementRow = props.rows.find(
+    (row) => row.runStatus !== undefined || row.durationMs !== undefined,
+  );
   const durationMs = settlementRow?.durationMs ?? props.historicalDurationMs;
   const runStatus = settlementRow?.runStatus ?? props.historicalStatus;
   const finishedAt = settlementRow?.at ?? props.historicalFinishedAt;
@@ -701,7 +703,6 @@ function AssistantTurn(props: {
   const processRows = completedProcessRowsOf(
     props.rows,
     state,
-    durationMs,
     runStatus,
     props.pendingIds,
     props.outcomes ?? {},
@@ -821,7 +822,7 @@ interface SurfaceView {
 function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly ReactNode[] {
   const ctx = { pendingIds: view.pendingIds, outcomes: view.outcomes };
   const nodes: ReactNode[] = [];
-  const shown = rows.filter((row) => !isDurationOnly(row));
+  const shown = rows.filter((row) => !isSettlementOnly(row));
   for (const entry of groupInstances(mergeNotices(shown))) {
     if (Array.isArray(entry) && isInstanceGroup(entry as readonly GuiRow[])) {
       const group = entry as readonly GuiRow[];
@@ -894,20 +895,18 @@ function isActiveProcess(row: GuiRow): boolean {
 
 /**
  * 只有能确认成功、没有在飞过程、也没有待处理请求的轮次才能收进“已完成”。
- * `settled` 本身只表示不在运行，不能证明成功；本机轮次还必须有真实墙钟且没有运行错误。
+ * `settled` 本身只表示不在运行，不能证明成功；本机轮次必须有成功结局且没有运行错误。
  */
 function completedProcessRowsOf(
   rows: readonly GuiRow[],
   state: TurnState,
-  durationMs: number | undefined,
   runStatus: string | undefined,
   pendingIds: readonly string[],
   outcomes: NonNullable<UiSession['requestOutcomes']>,
 ): readonly GuiRow[] {
   const hasRunError = rows.some((row) => row.kind === 'notice' && row.status === 'error');
   const completed =
-    state === 'completed' ||
-    (state === 'settled' && durationMs !== undefined && runStatus === 'ok' && !hasRunError);
+    state === 'completed' || (state === 'settled' && runStatus === 'ok' && !hasRunError);
   if (!completed) {
     return [];
   }

@@ -69,6 +69,23 @@ describe('助手消息完成后收敛过程', () => {
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
+  it('结算明确成功但没有耗时时仍收起过程', () => {
+    const rows: readonly GuiRow[] = [
+      ...successfulTurn().rows.slice(0, -1),
+      { id: 'answer-1', kind: 'text', frozen: true, seq: 3, text: '最终答复' },
+    ];
+    const { container } = render(
+      <TranscriptPane
+        transcript={stateOf(rows)}
+        session={session('idle')}
+        historicalStatuses={['ok']}
+      />,
+    );
+
+    expect(container.querySelector('[data-turn-process-summary]')).not.toBeNull();
+    expect(container.querySelector('[data-assistant-duration]')).toBeNull();
+  });
+
   it('穿插其他发言者后，下一轮仍取得自己的完成状态', () => {
     const transcript = stateOf([
       { id: 'user-1', kind: 'text', role: 'user', frozen: true, seq: 1, text: '先检查' },

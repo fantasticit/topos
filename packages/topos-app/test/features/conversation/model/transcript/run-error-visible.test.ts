@@ -16,6 +16,7 @@
  * 而 `TOOL_EXECUTION_IMPOSSIBLE` 与 `MODEL_CALL_FAILED` 要求的下一步完全不同。
  */
 import { USER_STOP_REASON } from '@/features/conversation/model/transcript/notice-fields.js';
+import { isSettlementOnly } from '@/features/conversation/model/transcript/transcript-groups.js';
 
 import { describe, expect, it } from 'vitest';
 
@@ -52,7 +53,8 @@ function finished(
 }
 
 function visible(state: ReturnType<typeof emptyTranscript>) {
-  return surfaceRows(state.rows);
+  // surfaceRows 保留无正文结算行以供轮次判定；正文区会跳过它。
+  return surfaceRows(state.rows).filter((row) => !isSettlementOnly(row));
 }
 
 describe('运行以失败收场', () => {
