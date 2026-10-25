@@ -1,0 +1,13 @@
+id: omission
+description: 独立审查首轮通过结论是否漏掉反例
+requireEvidence: true
+areaDepth: 1
+items:
+  - id: O1
+    question: 首轮通过理由有哪些未经验证的假设？沿变化调用链、异步回写、持久化和错误路径寻找具体反例。
+    pass: 对首轮每项结论尝试提出可触发的反例；证据列出路径与排除依据
+    scope: ['**']
+  - id: O2
+    question: 首轮是否漏检旧断言削弱、规格验收遗漏或把未运行的测试说成通过？
+    pass: 对照旧测试与规格、关键验证回执，列出已核对的差异与未验证项
+    scope: ['**']

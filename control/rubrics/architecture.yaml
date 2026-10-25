@@ -1,0 +1,20 @@
+id: architecture
+items:
+  - id: R1
+    question: 平台包是否保持领域与插件中立，不在平台代码中写入插件专有知识？
+    pass: 平台通过通用契约和插件声明装配能力，不硬编码插件标识、显示名或领域概念
+    scope:
+      [
+        'packages/topos-core/**',
+        'packages/topos-cli/**',
+        'packages/topos-host/**',
+        'packages/topos-app/**',
+      ]
+  - id: R2
+    question: 插件与平台的依赖方向是否遵守公开契约和声明？
+    pass: 插件不读取平台内部或别的插件的键空间，跨插件依赖在包清单和 manifest 中声明
+    scope: ['packages/topos-plugin-*/**']
+  - id: R3
+    question: control 文档中的规则是否都有执行者（插件、判例或准则条目），而不是只靠文字？
+    pass: 每条规范性语句都带有执行者引用
+    scope: ['control/**', 'AGENTS.md']

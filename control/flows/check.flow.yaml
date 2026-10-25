@@ -24,7 +24,33 @@ steps:
     use: review/rubric
     with: { rubric: plugin-boundary, mode: advisory }
     when: tier >= runtime
+  - id: review/architecture
+    use: review/rubric
+    when: tier >= runtime
+    with:
+      rubric: architecture
+  - id: review/clean-code
+    use: review/rubric
+    when: tier >= runtime
+    with:
+      rubric: clean-code
+  - id: review/device-acceptance
+    use: review/rubric
+    when: tier >= runtime
+    with:
+      rubric: device-acceptance
+  - id: review/domain
+    use: review/rubric
+    when: tier >= runtime
+    with:
+      rubric: domain
   - id: review/behavior
     use: review/rubric
     with: { rubric: behavior, mode: advisory }
     when: tier >= runtime
+  - id: review/omission
+    use: review/rubric
+    when: tier >= runtime
+    with:
+      rubric: omission
+      auditOf: review/behavior
