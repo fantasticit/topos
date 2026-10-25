@@ -99,6 +99,90 @@ describe('通用插件界面容器', () => {
     expect(pick).toHaveBeenCalledOnce();
   });
 
+  it('缓存路由隐藏时取消进行中的本机程序授权，保留页面会话', async () => {
+    let authorize!: () => Promise<unknown>;
+    const loadModule = vi.fn(async () => ({
+      mountPluginSurface: (
+        _element: HTMLElement,
+        client: { call(method: string, input?: object): Promise<unknown> },
+      ) => {
+        authorize = () =>
+          client.call('process-grants.authorize', {
+            requests: [{ requestId: 'check', executableId: 'worker', command: 'worker' }],
+          });
+        return () => undefined;
+      },
+    }));
+    const call = vi.fn(async (method: string) => {
+      if (method === 'plugin.surface.open') {
+        return {
+          path: '/plugin-surface/opaque/dist/surface.js',
+          nonce: 'surface-nonce',
+          sessionToken: 'surface-session',
+          generation: 1,
+          execution: 'embedded',
+          exportName: 'mountPluginSurface',
+        };
+      }
+      if (method === 'plugin.process-grants.preview') {
+        return {
+          token: 'preview-token',
+          offers: [
+            {
+              path: '/usr/local/bin/worker',
+              sha256: `sha256:${'a'.repeat(64)}`,
+              cwdKinds: ['workspace'],
+              network: false,
+              alreadyGranted: false,
+            },
+          ],
+        };
+      }
+      return {};
+    });
+    const bridge = bridgeOf(call);
+    const descriptor = { ...surface, execution: 'embedded' as const };
+    const view = render(
+      <PluginSurfaceHost
+        active
+        visible
+        bridge={bridge}
+        loadModule={loadModule}
+        surface={descriptor}
+      />,
+    );
+    await waitFor(() => expect(loadModule).toHaveBeenCalledTimes(1));
+    let decision!: Promise<unknown>;
+    act(() => {
+      decision = authorize();
+    });
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('plugin.process-grants.preview', expect.anything()),
+    );
+    await screen.findByRole('dialog');
+
+    view.rerender(
+      <PluginSurfaceHost
+        active
+        visible={false}
+        bridge={bridge}
+        loadModule={loadModule}
+        surface={descriptor}
+      />,
+    );
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('plugin.process-grants.cancel', { token: 'preview-token' }),
+    );
+    await expect(decision).resolves.toEqual({ authorized: false });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(loadModule).toHaveBeenCalledTimes(1);
+    expect(call).toHaveBeenCalledWith('plugin.surface.open', {
+      pluginId: descriptor.pluginId,
+      surfaceId: descriptor.id,
+    });
+    expect(call.mock.calls.filter(([method]) => method === 'plugin.surface.open')).toHaveLength(1);
+  });
+
   it('非路由页面保持原有的即时加载反馈', () => {
     render(
       <PluginSurfaceHost

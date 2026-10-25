@@ -11,6 +11,8 @@ import type { EmbeddedSurfaceModule } from './EmbeddedPluginSurface.js';
 
 export interface PluginSurfaceHostProps {
   readonly active: boolean;
+  /** 缓存的路由页可保留会话，但隐藏时必须结束仍在等待确认的授权。 */
+  readonly visible?: boolean | undefined;
   readonly appearance?: AppearancePlatformPort | undefined;
   readonly assets?: readonly unknown[] | undefined;
   readonly bridge?: PluginSurfaceBridge | undefined;

@@ -33,7 +33,11 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const topicBridge = useRef<SurfaceTopicBridge | undefined>(undefined);
   const currentSurface = useRef(props.surface);
   currentSurface.current = props.surface;
-  const processGrants = useProcessGrantPrompt(props.bridge, props.surface.pluginId, props.active);
+  const processGrants = useProcessGrantPrompt(
+    props.bridge,
+    props.surface.pluginId,
+    props.active && props.visible !== false,
+  );
   const report = useRef(props.onReport);
   report.current = props.onReport;
   const dismiss = useRef(props.onDismiss);

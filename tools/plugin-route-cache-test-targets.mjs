@@ -5,6 +5,14 @@ export const PLUGIN_ROUTE_CACHE_FULL_COVERAGE = [
 ];
 
 export const PLUGIN_ROUTE_CACHE_TEST_TARGETS = [
+  ...[
+    'plugin-route-cache-preview.html',
+    'plugin-route-cache-preview.tsx',
+    'plugin-route-cache-surface.ts',
+  ].map((file) => [
+    `packages/topos-app/test/${file}`,
+    ['test/integration/plugin-loading-preview.browser.test.ts'],
+  ]),
   [
     'packages/topos-app/src/app/composition/use-route-surface-cache.ts',
     [

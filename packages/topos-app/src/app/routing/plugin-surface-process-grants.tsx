@@ -209,7 +209,7 @@ export function useProcessGrantPrompt(
   }
   const dialog = (
     <AppModal
-      open={prompt !== undefined}
+      open={active && prompt !== undefined}
       title={prompt?.label}
       okText={confirmLabel}
       cancelText="取消"
