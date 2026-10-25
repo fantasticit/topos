@@ -319,10 +319,7 @@ function SectionFailure(props: {
   readonly onReload: () => void;
   readonly onManage: (() => void) | undefined;
 }) {
-  const cause =
-    props.failure === 'timeout'
-      ? `未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载`
-      : '在打开时出错';
+  const cause = sectionFailureCause(props.failure);
   return (
     <div className={styles.failure} role="alert" data-inspector-failure={props.failure}>
       <p className={styles.failureTitle}>
@@ -354,4 +351,11 @@ function SectionFailure(props: {
       </div>
     </div>
   );
+}
+
+function sectionFailureCause(failure: SurfaceFailureReason): string {
+  if (failure === 'timeout') {
+    return `未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载`;
+  }
+  return failure === 'resource' ? '资源未能加载或启动' : '未取得可用的界面加载信息';
 }

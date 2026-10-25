@@ -267,7 +267,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
           instances={props.instances}
           loadModule={props.loadModule ?? defaultModuleLoader}
           onDismiss={props.onDismiss}
-          onFailure={() => setFailure('open')}
+          onFailure={() => setFailure('resource')}
           onReady={() => {
             clearTimeout(loadTimer.current);
             setReadyNonce(session.nonce);
@@ -293,7 +293,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   }
   return src === null ? (
     <FailedState
-      reason="open"
+      reason="resource"
       title={props.surface.title}
       onRetry={() => setAttempt((previous) => previous + 1)}
     />
@@ -386,11 +386,7 @@ function FailedState(props: {
     <SurfaceState
       state="failed"
       reason={props.reason}
-      text={
-        props.reason === 'timeout'
-          ? `「${props.title}」未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载。请重新加载；如仍失败，请在「插件」页检查状态。`
-          : `「${props.title}」未能打开。请重新加载；如仍失败，请在「插件」页检查状态。`
-      }
+      text={failureText(props.reason, props.title)}
       action={
         <Button className={styles.stateAction ?? ''} onClick={props.onRetry}>
           重新加载
@@ -398,6 +394,17 @@ function FailedState(props: {
       }
     />
   );
+}
+
+function failureText(reason: SurfaceFailureReason, title: string): string {
+  const next = '请重新加载；如仍失败，请在「插件」页检查状态。';
+  if (reason === 'timeout') {
+    return `「${title}」未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载。${next}`;
+  }
+  if (reason === 'resource') {
+    return `「${title}」未能打开，插件界面资源未能加载或启动。${next}`;
+  }
+  return `「${title}」未能打开，后台服务未提供可用的界面加载信息。${next}`;
 }
 
 function SurfaceState(props: {

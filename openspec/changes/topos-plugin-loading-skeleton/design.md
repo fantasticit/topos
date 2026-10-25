@@ -27,3 +27,5 @@ v1 图保留事前归档证据。图中方框是绘图字体不支持占位符�
 第三轮审查后的实测证据： [亮色页面骨架](assets/acceptance-loading-light.png)、[暗色输入框加载态](assets/acceptance-composer-loading-dark.png)、[暗色输入框错误与重试](assets/acceptance-composer-error-dark.png)。这些是实现后的验收图，不作为事前初稿。
 
 目录刷新只更新界面元数据，不重置同一 iframe 会话的握手与文档加载进度；检视分区的测试夹具模拟文档加载后再握手。
+
+嵌入式界面也按稳定身份保留已挂载的 DOM 与首轮读取进度。失败提示按会话加载、界面资源、超时区分阶段，只陈述已知原因并给出就地重试入口。

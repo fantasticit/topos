@@ -25,7 +25,7 @@ export type InspectorSectionPhase = 'loading' | 'ready' | 'failed';
 export interface InspectorSectionStatus {
   readonly phase: InspectorSectionPhase;
   /** `failed` 的原因：打开时出错（`open`），或时限内没有上报（`timeout`）。 */
-  readonly failure?: 'open' | 'timeout' | undefined;
+  readonly failure?: 'open' | 'resource' | 'timeout' | undefined;
   /** 界面自报有无内容；未上报前为 undefined。 */
   readonly active?: boolean | undefined;
   /** 界面上报的计数；未上报前不显示数字（不显示 0）。 */

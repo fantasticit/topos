@@ -41,8 +41,10 @@ type Mount = (
 export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
   const { exportName, loadModule, source, src, surface } = props;
   const container = useRef<HTMLDivElement>(null);
+  const currentSurface = useRef(surface);
   const instances = useRef(props.instances);
   const callbacks = useRef(props);
+  currentSurface.current = surface;
   instances.current = props.instances;
   callbacks.current = props;
   useEffect(() => {
@@ -51,7 +53,7 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
       return;
     }
     const element = document.createElement('div');
-    element.dataset.pluginSurfaceRoot = surface.id;
+    element.dataset.pluginSurfaceRoot = currentSurface.current.id;
     host.replaceChildren(element);
     let disposed = false;
     let unmount: (() => void) | undefined;
@@ -62,8 +64,8 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
     const pending = new Set<Promise<unknown>>();
     let receiveTopic = (_push: SurfaceTopicPush): void => undefined;
     const topics = createSurfaceTopicBridge({
-      pluginId: surface.pluginId,
-      topics: surface.topics,
+      pluginId: currentSurface.current.pluginId,
+      topics: currentSurface.current.topics,
       source: () => source,
       post: (push) => receiveTopic(push),
     });
@@ -125,7 +127,7 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
       handle.client.close();
       host.replaceChildren();
     };
-  }, [exportName, loadModule, source, src, surface]);
+  }, [exportName, loadModule, source, src, surface.id, surface.pluginId]);
 
   return <div ref={container} className={styles.embedded} data-plugin-surface={surface.id} />;
 }

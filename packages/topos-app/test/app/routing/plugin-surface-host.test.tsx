@@ -97,6 +97,43 @@ describe('通用插件界面容器', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('目录刷新同一嵌入式界面时保留已挂载内容与就绪状态', async () => {
+    const dispose = vi.fn();
+    const mount = vi.fn(() => dispose);
+    const loadModule = vi.fn(async () => ({ mountPluginSurface: mount }));
+    const bridge = bridgeOf(async () => ({
+      path: '/plugin-surface/opaque/dist/surface.js',
+      nonce: 'surface-nonce',
+      sessionToken: 'surface-session',
+      generation: 1,
+      execution: 'embedded',
+      exportName: 'mountPluginSurface',
+    }));
+    const descriptor = { ...surface, execution: 'embedded' as const };
+    const view = render(
+      <PluginSurfaceHost active bridge={bridge} loadModule={loadModule} surface={descriptor} />,
+    );
+    await waitFor(() =>
+      expect(document.querySelector('[data-surface-ready="true"]')).not.toBeNull(),
+    );
+    const root = document.querySelector('[data-plugin-surface-root]');
+
+    view.rerender(
+      <PluginSurfaceHost
+        active
+        bridge={bridge}
+        loadModule={loadModule}
+        surface={{ ...descriptor }}
+      />,
+    );
+
+    expect(document.querySelector('[data-plugin-surface-root]')).toBe(root);
+    expect(document.querySelector('[data-surface-ready="true"]')).not.toBeNull();
+    expect(loadModule).toHaveBeenCalledTimes(1);
+    expect(mount).toHaveBeenCalledTimes(1);
+    expect(dispose).not.toHaveBeenCalled();
+  });
+
   it('嵌入式挂载入口已返回但首轮请求未完成时继续显示骨架', async () => {
     let finish!: (value: unknown) => void;
     const pending = new Promise<unknown>((resolve) => {
@@ -176,6 +213,29 @@ describe('通用插件界面容器', () => {
     fireEvent.click(screen.getByRole('button'));
     await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
     await screen.findByTitle('夹具页面');
+  });
+
+  it('嵌入式资源加载失败时向外层报告资源原因', async () => {
+    const onFailure = vi.fn();
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={bridgeOf(async () => ({
+          path: '/plugin-surface/opaque/dist/surface.js',
+          nonce: 'surface-nonce',
+          sessionToken: 'surface-session',
+          generation: 1,
+          execution: 'embedded',
+          exportName: 'mountPluginSurface',
+        }))}
+        loadModule={async () => {
+          throw new Error('资源加载中断');
+        }}
+        onFailure={onFailure}
+        surface={{ ...surface, execution: 'embedded' }}
+      />,
+    );
+    await waitFor(() => expect(onFailure).toHaveBeenCalledWith('resource'));
   });
 
   it('连续首批读取尚未全部结束时不提前展示嵌入式页面', async () => {
