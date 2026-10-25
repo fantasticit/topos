@@ -7,12 +7,12 @@ import type { PluginSurfaceBridge } from '@/app/routing/plugin-surface-host-type
 import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 
-document.documentElement.dataset.scheme = 'dark';
+const params = new URLSearchParams(location.search);
+document.documentElement.dataset.scheme = params.get('scheme') === 'light' ? 'light' : 'dark';
 document.body.style.margin = '0';
 document.body.style.background = 'hsl(var(--background))';
 document.body.style.color = 'hsl(var(--foreground))';
 
-const params = new URLSearchParams(location.search);
 const layout = params.get('layout') === 'popover' ? 'popover' : 'page';
 const surface: PluginCatalogSurface = {
   pluginId: '@fixture/unseen-plugin',

@@ -61,6 +61,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   };
   const [session, setSession] = useState<SurfaceSession | null>(null);
   const [failure, setFailure] = useState<SurfaceFailureReason | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [readyNonce, setReadyNonce] = useState<string | null>(null);
   const frameLoaded = useRef(false);
   const frameConnected = useRef(false);
@@ -131,7 +132,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       disposed = true;
       clearTimeout(timer);
     };
-  }, [props.active, props.bridge, props.surface.id, props.surface.pluginId]);
+  }, [attempt, props.active, props.bridge, props.surface.id, props.surface.pluginId]);
 
   /*
    * 握手监听必须与 iframe 同一次提交挂上：被动 effect 由调度器另排一个宏任务执行，
@@ -231,7 +232,13 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     return <SurfaceState state="degraded" text="后台服务连接中断。重新连接后将恢复此界面。" />;
   }
   if (failure !== null) {
-    return <FailedState reason={failure} />;
+    return (
+      <FailedState
+        reason={failure}
+        title={props.surface.title}
+        onRetry={() => setAttempt((previous) => previous + 1)}
+      />
+    );
   }
   if (session === null) {
     return (
@@ -283,7 +290,11 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     );
   }
   return src === null ? (
-    <SurfaceState state="failed" reason="open" text="插件界面地址无效。请返回插件页后重试。" />
+    <FailedState
+      reason="open"
+      title={props.surface.title}
+      onRetry={() => setAttempt((previous) => previous + 1)}
+    />
   ) : (
     <LoadingSurface ready={ready} layout={props.surface.layout}>
       <iframe
@@ -364,15 +375,24 @@ export function DisabledRouteState(props: {
   );
 }
 
-function FailedState(props: { readonly reason: SurfaceFailureReason }) {
+function FailedState(props: {
+  readonly reason: SurfaceFailureReason;
+  readonly title: string;
+  readonly onRetry: () => void;
+}) {
   return (
     <SurfaceState
       state="failed"
       reason={props.reason}
       text={
         props.reason === 'timeout'
-          ? `插件界面未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载。请返回插件页检查状态后重试。`
-          : '插件界面未能打开。请返回插件页检查状态后重试。'
+          ? `「${props.title}」未在 ${String(SURFACE_LOAD_TIMEOUT_MS / 1_000)} 秒内完成加载。请检查连接后重试。`
+          : `「${props.title}」未能打开。请检查连接后重试。`
+      }
+      action={
+        <Button className={styles.stateAction ?? ''} onClick={props.onRetry}>
+          重新加载
+        </Button>
       }
     />
   );
@@ -382,6 +402,7 @@ function SurfaceState(props: {
   readonly state: string;
   readonly reason?: SurfaceFailureReason | undefined;
   readonly text: string;
+  readonly action?: ReactNode | undefined;
 }) {
   return (
     <section
@@ -391,7 +412,10 @@ function SurfaceState(props: {
       data-surface-failure={props.reason}
       role={props.state === 'failed' ? 'alert' : 'status'}
     >
-      <p>{props.text}</p>
+      <div>
+        <p>{props.text}</p>
+        {props.action}
+      </div>
     </section>
   );
 }

@@ -57,6 +57,7 @@ function ComposerAddon(props: {
           ? {
               onReport: (report: SurfaceReport) => {
                 if (report.height !== undefined) {
+                  setFailed(false);
                   setHeight(report.height);
                 }
               },

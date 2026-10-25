@@ -163,6 +163,21 @@ describe('通用插件界面容器', () => {
     expect(document.querySelector('[data-surface-ready="false"]')).toBeNull();
   });
 
+  it('界面打开失败后可从失败态重新请求会话', async () => {
+    const call = vi.fn().mockRejectedValueOnce(new Error('暂不可用')).mockResolvedValue({
+      path: '/plugin-surface/opaque/dist/surface.html',
+      nonce: 'retry-nonce',
+      sessionToken: 'retry-session',
+      generation: 2,
+    });
+    render(<PluginSurfaceHost active bridge={bridgeOf(call)} surface={surface} />);
+
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button'));
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
+    await screen.findByTitle('夹具页面');
+  });
+
   it('连续首批读取尚未全部结束时不提前展示嵌入式页面', async () => {
     const finishReads: Array<(value: unknown) => void> = [];
     const call = vi.fn((method: string) =>

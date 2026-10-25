@@ -41,6 +41,11 @@ it('深色页面加载态有可见状态，紧凑浮层不扩张', async () => {
       await page.screenshot({
         path: path.join(path.resolve(root, '../..', pageShot), 'acceptance-loading-dark.png'),
       });
+      await page.goto(`${baseUrl}test/plugin-loading-preview.html?scheme=light`);
+      await page.getByRole('status').waitFor();
+      await page.screenshot({
+        path: path.join(path.resolve(root, '../..', pageShot), 'acceptance-loading-light.png'),
+      });
     }
     await page.goto(`${baseUrl}test/plugin-loading-preview.html?layout=popover`);
     const status = page.getByRole('status');
@@ -62,15 +67,27 @@ it('输入框内扩展在首次上报前可见加载态，打开失败时错误�
     await page.getByRole('status').waitFor();
     const band = page.locator('[data-plugin-composer-addon]');
     expect((await band.boundingBox())?.height).toBeGreaterThanOrEqual(64);
+    const shots = process.env['TOPOS_PLUGIN_LOADING_SHOTS'];
+    if (shots !== undefined) {
+      await page.screenshot({
+        path: path.join(path.resolve(root, '../..', shots), 'acceptance-composer-loading-dark.png'),
+      });
+    }
 
     await page.goto(`${baseUrl}test/plugin-loading-preview.html?layout=composer&error`);
     const alert = page.getByRole('alert');
     await alert.waitFor();
+    expect(await alert.getByRole('button').isVisible()).toBe(true);
     const bandBox = await band.boundingBox();
     const alertBox = await alert.boundingBox();
     expect(bandBox).not.toBeNull();
     expect(alertBox).not.toBeNull();
     expect(alertBox!.y + alertBox!.height).toBeLessThanOrEqual(bandBox!.y + bandBox!.height);
+    if (shots !== undefined) {
+      await page.screenshot({
+        path: path.join(path.resolve(root, '../..', shots), 'acceptance-composer-error-dark.png'),
+      });
+    }
   } finally {
     await page.close();
   }
