@@ -1,8 +1,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 
 import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { build, createServer } from 'vite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -11,6 +12,21 @@ let browser: Awaited<ReturnType<typeof chromium.launch>>;
 let baseUrl: string;
 
 beforeAll(async () => {
+  const nodeEnv = process.env['NODE_ENV'];
+  process.env['NODE_ENV'] = 'production';
+  try {
+    await build({
+      configFile: path.resolve(packageRoot, 'vite.surface.config.ts'),
+      mode: 'embedded',
+      logLevel: 'silent',
+    });
+  } finally {
+    if (nodeEnv === undefined) {
+      delete process.env['NODE_ENV'];
+    } else {
+      process.env['NODE_ENV'] = nodeEnv;
+    }
+  }
   server = await createServer({
     root: packageRoot,
     configFile: path.resolve(packageRoot, 'vitest.browser.config.ts'),
@@ -81,7 +97,7 @@ for (const [start, next] of [
   ['light', 'dark'],
   ['dark', 'light'],
 ] as const) {
-  it(`嵌入页面运行中从 ${start} 切到 ${next} 时页签跟随宿主`, async () => {
+  it(`页面运行中从 ${start} 切到 ${next} 时页签跟随宿主`, async () => {
     const page = await browser.newPage({ viewport: { width: 760, height: 480 } });
     await page.goto(`${baseUrl}test/automation-theme.html?scheme=${start}`);
     await page.locator('#root[data-ready="true"]').waitFor();
@@ -104,6 +120,136 @@ for (const [start, next] of [
       .toBeGreaterThanOrEqual(4.5);
     expect(await tab.getAttribute('class')).toContain('ant-tabs-tab-active');
     expect(await activeButton.evaluate((button) => document.activeElement === button)).toBe(true);
+    await page.close();
+  });
+}
+
+for (const [entry, name] of [
+  ['automation-theme.html', '独立页面'],
+  ['automation-embedded-theme.html', '嵌入构建'],
+] as const) {
+  it(`${name}暗色新建弹窗与表单控件保持可读，运行中切换主题同步更新`, async () => {
+    const page = await browser.newPage({ viewport: { width: 1480, height: 1200 } });
+    if (entry === 'automation-embedded-theme.html') {
+      await page.route(/\/embedded-build\.js(?:\?.*)?$/u, async (route) => {
+        await route.fulfill({
+          contentType: 'text/javascript',
+          body: readFileSync(path.join(packageRoot, 'dist/surface-app/embedded.js')),
+        });
+      });
+    }
+    await page.goto(`${baseUrl}test/${entry}?scheme=dark`);
+    await page.locator('#root[data-ready="true"]').waitFor();
+    await page.getByRole('button', { name: '手动添加' }).click();
+    const modal = page.locator('.ant-modal-container');
+    const editor = page.locator('[data-automation-editor="true"]');
+    await editor.waitFor();
+
+    const appearance = async () =>
+      editor.evaluate((element) => {
+        const container = element.closest('.ant-modal-container');
+        const title = element.querySelector('h2');
+        const frequency = element.querySelector('.ant-segmented');
+        const hour = element.querySelector('[data-automation-hour]');
+        const minute = element.querySelector('[data-automation-minute]');
+        const selected = frequency?.querySelector('.ant-segmented-item-selected');
+        const unselected = frequency?.querySelector(
+          '.ant-segmented-item:not(.ant-segmented-item-selected)',
+        );
+        if (
+          container === null ||
+          title === null ||
+          frequency === null ||
+          hour === null ||
+          minute === null ||
+          selected === null ||
+          selected === undefined ||
+          unselected === null ||
+          unselected === undefined
+        ) {
+          throw new Error('新建弹窗缺少关键控件');
+        }
+        const backgroundOf = (node: Element): string => {
+          for (
+            let current: Element | null = node;
+            current !== null;
+            current = current.parentElement
+          ) {
+            const color = getComputedStyle(current).backgroundColor;
+            if (color !== 'transparent' && !color.endsWith(', 0)')) {
+              return color;
+            }
+          }
+          return getComputedStyle(document.body).backgroundColor;
+        };
+        return {
+          background: backgroundOf(container),
+          title: getComputedStyle(title).color,
+          titleBackground: backgroundOf(title),
+          selectedText: getComputedStyle(selected).color,
+          selectedBackground: backgroundOf(selected),
+          unselectedText: getComputedStyle(unselected).color,
+          unselectedBackground: backgroundOf(unselected),
+          hourText: getComputedStyle(hour).color,
+          hourBackground: backgroundOf(hour),
+          minuteText: getComputedStyle(minute).color,
+          minuteBackground: backgroundOf(minute),
+        };
+      });
+
+    const dark = await appearance();
+    expect(luminance(dark.background)).toBeLessThan(0.1);
+    expect(luminance(dark.selectedBackground)).toBeLessThan(0.1);
+    expect(luminance(dark.unselectedBackground)).toBeLessThan(0.1);
+    expect(contrast(dark.title, dark.titleBackground)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(dark.selectedText, dark.selectedBackground)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(dark.unselectedText, dark.unselectedBackground)).toBeGreaterThanOrEqual(4.5);
+    expect(luminance(dark.hourBackground)).toBeLessThan(0.1);
+    expect(luminance(dark.minuteBackground)).toBeLessThan(0.1);
+    expect(contrast(dark.hourText, dark.hourBackground)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(dark.minuteText, dark.minuteBackground)).toBeGreaterThanOrEqual(4.5);
+
+    const shots = process.env['TOPOS_AUTOMATION_MODAL_SHOTS'];
+    if (shots !== undefined && entry === 'automation-embedded-theme.html') {
+      await expect
+        .poll(async () =>
+          page.locator('.ant-modal').evaluate((element) => getComputedStyle(element).opacity),
+        )
+        .toBe('1');
+      await page.screenshot({ path: path.join(shots, 'automation-modal-dark.png') });
+    }
+
+    const name = editor.locator('[data-automation-name]');
+    await name.fill('主题切换中的任务');
+    await page.evaluate(() => {
+      document.documentElement.dataset['scheme'] = 'light';
+    });
+    await expect.poll(async () => luminance((await appearance()).background)).toBeGreaterThan(0.8);
+    await expect
+      .poll(async () => {
+        const light = await appearance();
+        return Math.min(
+          contrast(light.title, light.titleBackground),
+          contrast(light.selectedText, light.selectedBackground),
+          contrast(light.unselectedText, light.unselectedBackground),
+          contrast(light.hourText, light.hourBackground),
+          contrast(light.minuteText, light.minuteBackground),
+        );
+      })
+      .toBeGreaterThanOrEqual(4.5);
+    await expect
+      .poll(async () => {
+        const light = await appearance();
+        return Math.min(
+          luminance(light.selectedBackground),
+          luminance(light.unselectedBackground),
+          luminance(light.hourBackground),
+          luminance(light.minuteBackground),
+        );
+      })
+      .toBeGreaterThan(0.8);
+    expect(await modal.count()).toBe(1);
+    expect(await name.inputValue()).toBe('主题切换中的任务');
     await page.close();
   });
 }
