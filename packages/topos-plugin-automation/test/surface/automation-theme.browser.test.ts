@@ -145,6 +145,8 @@ it('极窄窗口中溢出的页签仍可选中', async () => {
     await page.locator('.ant-tabs-tab').filter({ hasText: label }).click({ timeout: 2000 });
     expect(await page.locator('.ant-tabs-tab-active').textContent()).toContain(label);
   }
+  await page.locator('.ant-tabs-tab').filter({ hasText: '我的任务' }).click({ timeout: 2000 });
+  expect(await page.locator('.ant-tabs-tab-active').textContent()).toContain('我的任务');
   await page.close();
 });
 
