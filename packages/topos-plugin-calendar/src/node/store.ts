@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { userDataDocKey } from '@topos/plugin-node-api';
 import { assertRevision, calendarFields } from './validation.js';
 import { importMeetings, type Meeting } from './import-events.js';
 import type { CalendarSource } from '../types.js';
@@ -19,10 +20,7 @@ function needsReminder(one: CalendarItem, now: number): boolean {
   );
 }
 export function calendarStore(docs: CalendarDocuments, userId: string, now = Date.now) {
-  if (!/^[\w-]+$/.test(userId)) {
-    throw new Error('用户标识无效，无法读取日历。');
-  }
-  const key = `users/${userId}/calendar/items.json`;
+  const key = userDataDocKey(userId, 'calendar', 'items.json');
   const list = async (): Promise<CalendarItem[]> => {
     const raw = await docs.read(key);
     if (raw === null) {

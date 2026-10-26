@@ -1,4 +1,5 @@
 import type { CalendarProvider, CalendarSyncStatus } from '../sync-types.js';
+import { userDataDocKey } from '@topos/plugin-node-api';
 import { calendarStore, type CalendarDocuments } from './store.js';
 import {
   accessToken,
@@ -47,7 +48,8 @@ class CalendarSyncService {
   constructor(private ports: CalendarSyncPorts) {
     this.store = calendarStore(ports.docs, ports.userId);
   }
-  key = (provider: CalendarProvider) => `users/${this.ports.userId}/calendar/${provider}-sync.json`;
+  key = (provider: CalendarProvider) =>
+    userDataDocKey(this.ports.userId, 'calendar', `${provider}-sync.json`);
   secretKey = (provider: CalendarProvider) => `calendar-${provider}`;
   read = async (provider: CalendarProvider): Promise<Saved | undefined> => {
     const raw = await this.ports.docs.read(this.key(provider));

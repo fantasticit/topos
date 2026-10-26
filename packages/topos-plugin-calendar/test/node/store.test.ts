@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calendarStore } from '@/node/store.js';
+import { userDataDocKey } from '@topos/plugin-node-api';
 
 function setup() {
   const memory = new Map<string, string>();
@@ -70,4 +71,32 @@ it('旧提醒回执不能确认重新启用的同时间提醒', async () => {
   const reopened = await store.save({ ...done, status: 'open' });
   await store.receipt(first.id, first.remindAt, 'acknowledged', first.revision);
   expect((await store.reminders()).map((one) => one.id)).toEqual([reopened.id]);
+});
+
+it('按平台用户数据目录持久化并隔离不同用户，接受平台支持的中文标识', async () => {
+  const { docs } = setup();
+  const first = calendarStore(docs, '用户甲', () => 1000);
+  const item = await first.save(draft);
+  const persisted = await docs.read(userDataDocKey('用户甲', 'calendar', 'items.json'));
+  expect(JSON.parse(persisted ?? 'null')).toMatchObject({ items: [item] });
+  expect(await calendarStore(docs, '用户甲').list()).toEqual([item]);
+  expect(await calendarStore(docs, '用户乙').list()).toEqual([]);
+});
+
+it('继续读取旧版已存在的事项文档', async () => {
+  const { docs, store } = setup();
+  const item = {
+    ...draft,
+    id: 'existing-item',
+    revision: 3,
+    status: 'open',
+    createdAt: 100,
+    updatedAt: 500,
+    completedAt: null,
+    acknowledgedAt: null,
+    notifiedAt: null,
+  };
+  // 固定旧版落盘位置的测试夹具，验证公共目录接口接入后已有记录仍可读取。
+  await docs.write('users/user/calendar/items.json', JSON.stringify({ version: 1, items: [item] }));
+  expect(await store.list()).toEqual([item]);
 });

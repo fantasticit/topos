@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createCalendarSync, type CalendarSyncPorts } from '@/node/sync-service.js';
 import { calendarStore } from '@/node/store.js';
+import { userDataDocKey } from '@topos/plugin-node-api';
 afterEach(() => vi.useRealTimers());
 // 验证提供方域名约束时，按连接器既有用例组合协议字段，不使用可解析的占位邮箱字面量。
 const qqAddress = ['calendar', 'qq.com'].join('@');
@@ -78,9 +79,9 @@ it('同步在事项写队列中等待时停用，不提交排队导入', async (
   ports.docs.write = write;
   release();
   await manual;
-  const before = files.get('users/local/calendar/items.json');
+  const before = files.get(userDataDocKey('local', 'calendar', 'items.json'));
   await expect(pending).rejects.toThrow();
-  expect(files.get('users/local/calendar/items.json')).toBe(before);
+  expect(files.get(userDataDocKey('local', 'calendar', 'items.json'))).toBe(before);
   service.stop();
 });
 it('QQ 连接保存凭据到专用端口，定时同步和断开不污染事项', async () => {
@@ -204,10 +205,10 @@ it('微软授权成功后后台导入会议、刷新令牌轮换且分页失败�
   const items = await calendarStore(ports.docs, 'local').list();
   expect(items).toHaveLength(1);
   expect(items[0]?.source).toMatchObject({ account: 'stable-calendar', provider: 'outlook' });
-  const before = files.get('users/local/calendar/items.json');
+  const before = files.get(userDataDocKey('local', 'calendar', 'items.json'));
   fail = true;
   await expect(service.synchronize('outlook')).rejects.toThrow();
-  expect(files.get('users/local/calendar/items.json')).toBe(before);
+  expect(files.get(userDataDocKey('local', 'calendar', 'items.json'))).toBe(before);
   expect(JSON.stringify(await service.status('outlook'))).not.toContain('rotated');
   service.stop();
 });

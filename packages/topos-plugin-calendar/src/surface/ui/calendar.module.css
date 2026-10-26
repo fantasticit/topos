@@ -4,7 +4,10 @@
   color: hsl(var(--foreground));
 }
 .tabs :global(.ant-tabs-nav) {
-  margin-bottom: var(--space-tab-body);
+  margin-bottom: 0;
+}
+.tabs .tabBar :global(.ant-tabs-nav)::before {
+  border-bottom: 0;
 }
 .tabBody {
   display: flex;
@@ -26,6 +29,13 @@
 .toolbar {
   justify-content: space-between;
   flex-wrap: wrap;
+  gap: 12px var(--space-card);
+}
+.navSteps {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
 }
 .monthNav {
   flex-wrap: wrap;
@@ -42,7 +52,7 @@
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
+  gap: var(--space-panel);
   align-items: start;
 }
 .grid {
@@ -89,8 +99,8 @@
   background: hsl(var(--muted) / 0.55);
 }
 .day[aria-pressed='true'] {
-  background: hsl(var(--tone-blue) / 0.04);
-  box-shadow: inset 0 0 0 1px hsl(var(--tone-blue) / 0.5);
+  background: hsl(var(--foreground) / 0.04);
+  box-shadow: inset 0 0 0 1px hsl(var(--foreground) / 0.3);
 }
 .day:focus-visible {
   outline: var(--focus-ring);
@@ -239,7 +249,7 @@
 .editor {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-card);
   padding-top: 8px;
 }
 .editor :global(.ant-form-item) {
@@ -249,7 +259,7 @@
 .formRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--space-card);
 }
 .fullWidth {
   width: 100%;
@@ -294,10 +304,15 @@
   display: grid;
   grid-template-columns: minmax(160px, 1fr) auto;
   align-items: center;
-  column-gap: 16px;
+  column-gap: var(--space-card);
+  margin-bottom: var(--space-tab-body);
+  border-bottom: 1px solid hsl(var(--border));
 }
 .barActions {
-  margin-bottom: var(--space-tab-body);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-block: 4px;
 }
 
 @container (max-width: 760px) {
@@ -332,12 +347,16 @@
   }
   .barActions {
     justify-self: start;
+    padding-block: 0 12px;
   }
   .monthNav {
     flex: 1 1 100%;
   }
   .filters {
-    margin-left: auto;
+    margin-left: 0;
+  }
+  .monthNav[data-daily='true'] .navSteps {
+    flex-basis: 100%;
   }
 }
 @media (max-width: 560px) {
@@ -395,9 +414,9 @@
 
 .itemMenu:global(.ant-btn) {
   flex-shrink: 0;
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
+  width: var(--control-h-sm);
+  min-width: var(--control-h-sm);
+  height: var(--control-h-sm);
   color: hsl(var(--subtle));
 }
 .item:hover .itemMenu,

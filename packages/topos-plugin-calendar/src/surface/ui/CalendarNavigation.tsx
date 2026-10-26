@@ -17,19 +17,12 @@ export function CalendarNavigation({
   onBack: () => void;
 }) {
   return (
-    <div className={styles.monthNav ?? ''}>
+    <div className={styles.monthNav ?? ''} data-daily={daily}>
       {daily ? (
         <Button size="small" icon={<ArrowLeft size={14} />} onClick={onBack}>
           返回月历
         </Button>
       ) : null}
-      <Button
-        type="text"
-        size="small"
-        aria-label={daily ? '前一天' : '上一月'}
-        icon={<CaretLeft size={16} />}
-        onClick={() => onDay(daily ? adjacentDay(day, -1) : moveMonth(day, -1))}
-      />
       <h2 data-daily={daily} ref={heading} tabIndex={-1} aria-live="polite">
         {dayDate(day).toLocaleDateString(
           'zh-CN',
@@ -38,16 +31,25 @@ export function CalendarNavigation({
             : { year: 'numeric', month: 'long' },
         )}
       </h2>
-      <Button
-        type="text"
-        size="small"
-        aria-label={daily ? '后一天' : '下一月'}
-        icon={<CaretRight size={16} />}
-        onClick={() => onDay(daily ? adjacentDay(day, 1) : moveMonth(day, 1))}
-      />
-      <Button size="small" onClick={() => onDay(localDay(new Date()))}>
-        回到今天
-      </Button>
+      <div className={styles.navSteps} role="group" aria-label={daily ? '日期切换' : '月份切换'}>
+        <Button
+          type="text"
+          size="small"
+          aria-label={daily ? '前一天' : '上一月'}
+          icon={<CaretLeft size={16} />}
+          onClick={() => onDay(daily ? adjacentDay(day, -1) : moveMonth(day, -1))}
+        />
+        <Button
+          type="text"
+          size="small"
+          aria-label={daily ? '后一天' : '下一月'}
+          icon={<CaretRight size={16} />}
+          onClick={() => onDay(daily ? adjacentDay(day, 1) : moveMonth(day, 1))}
+        />
+        <Button size="small" onClick={() => onDay(localDay(new Date()))}>
+          回到今天
+        </Button>
+      </div>
     </div>
   );
 }

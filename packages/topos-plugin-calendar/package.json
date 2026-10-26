@@ -97,7 +97,7 @@
       ],
       "key": "calendar"
     },
-    "protocol": "1.7",
+    "protocol": "1.8",
     "declares": {
       "surfaces": [
         {
@@ -186,7 +186,14 @@
       "interceptors": [],
       "providedSlots": [],
       "consumedSlots": [],
-      "cliCommands": []
+      "cliCommands": [],
+      "storage": [
+        {
+          "dataDir": "calendar",
+          "purpose": "个人日历与会议同步状态",
+          "scope": "user"
+        }
+      ]
     }
   },
   "topos": {
