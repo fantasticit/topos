@@ -5,6 +5,7 @@ import {
   EmbeddedPluginSurface,
   type EmbeddedSurfaceModule,
 } from '@/app/routing/EmbeddedPluginSurface.js';
+import { SurfaceNotVisibleError } from '@/app/routing/plugin-surface-activity.js';
 import type { EmbeddedSurfaceClient } from '@/app/routing/plugin-surface-embedded-client.js';
 import type { OpenPluginTopicRequest } from '@/platform/host/plugin-topic-client.js';
 import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
@@ -160,6 +161,24 @@ describe('EmbeddedPluginSurface', () => {
     expect(
       [...document.querySelectorAll('style')].some((one) => one.textContent?.includes('.fixture')),
     ).toBe(false);
+  });
+
+  it('非路由界面的挂载失败不进入缓存路由重试', async () => {
+    let first = true;
+    const mount = vi.fn(async () => {
+      if (first) {
+        first = false;
+        throw new SurfaceNotVisibleError('界面已隐藏');
+      }
+    });
+    const { props } = renderSurface(
+      { mountPluginSurface: mount },
+      { surface: { ...surface, slot: 'settings' } },
+    );
+
+    await waitFor(() => expect(props.onFailure).toHaveBeenCalledTimes(1));
+    expect(mount).toHaveBeenCalledTimes(1);
+    expect(props.onReady).not.toHaveBeenCalled();
   });
 
   it('挂载前给出的实时卡实例在挂载后可读到', async () => {

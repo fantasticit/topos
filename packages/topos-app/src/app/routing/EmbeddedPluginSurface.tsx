@@ -154,7 +154,11 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
           try {
             return await (mount as Mount)(element, handle.client);
           } catch (error) {
-            if (disposed || !(error instanceof SurfaceNotVisibleError)) {
+            if (
+              disposed ||
+              currentSurface.current.slot !== 'route' ||
+              !(error instanceof SurfaceNotVisibleError)
+            ) {
               throw error;
             }
             cancelledBeforeReady = false;

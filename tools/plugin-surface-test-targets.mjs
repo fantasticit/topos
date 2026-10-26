@@ -9,7 +9,10 @@ export const PLUGIN_SURFACE_TEST_TARGETS = [
   ],
   [
     'packages/topos-app/src/app/routing/plugin-surface-activity.ts',
-    ['test/app/routing/plugin-surface-host.test.tsx'],
+    [
+      'test/app/routing/plugin-surface-activity.test.ts',
+      'test/app/routing/plugin-surface-host.test.tsx',
+    ],
   ],
   [
     'packages/topos-app/src/app/routing/plugin-surface-topics.ts',
@@ -24,7 +27,10 @@ export const PLUGIN_SURFACE_TEST_TARGETS = [
   ],
   [
     'packages/topos-app/src/app/routing/EmbeddedPluginSurface.tsx',
-    ['test/app/routing/plugin-surface-host.test.tsx'],
+    [
+      'test/app/routing/EmbeddedPluginSurface.test.tsx',
+      'test/app/routing/plugin-surface-host.test.tsx',
+    ],
   ],
   [
     'packages/topos-app/src/app/routing/PluginSurfaceHost.tsx',

@@ -63,12 +63,21 @@ export function createSurfaceActivity(initialVisible: boolean): SurfaceActivity 
         return Promise.reject(new SurfaceNotVisibleError('界面隐藏期间不可执行此操作。'));
       }
       const started = epoch;
-      return operation().then((value) => {
+      const assertCurrent = () => {
         if (!visible || epoch !== started) {
           throw new SurfaceNotVisibleError('界面已切换，请返回后重试。');
         }
-        return value;
-      });
+      };
+      return operation().then(
+        (value) => {
+          assertCurrent();
+          return value;
+        },
+        (error: unknown) => {
+          assertCurrent();
+          throw error;
+        },
+      );
     },
   };
 }
