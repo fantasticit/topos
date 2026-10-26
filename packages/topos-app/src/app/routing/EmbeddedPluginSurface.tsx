@@ -79,6 +79,13 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
       finishDisposed = resolve;
     });
     const pending = new Set<Promise<unknown>>();
+    let cancelledBeforeReady = false;
+    const replaceElement = () => {
+      const replacement = document.createElement('div');
+      replacement.dataset.pluginSurfaceRoot = currentSurface.current.id;
+      element.replaceWith(replacement);
+      element = replacement;
+    };
     let receiveTopic = (_push: SurfaceTopicPush): void => undefined;
     const topics = createSurfaceTopicBridge({
       pluginId: currentSurface.current.pluginId,
@@ -102,6 +109,11 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
       perform: (capability, input) => {
         const request = callbacks.current.perform({ capability, input: { ...input } }, channel);
         pending.add(request);
+        void request.catch((error: unknown) => {
+          if (error instanceof SurfaceNotVisibleError) {
+            cancelledBeforeReady = true;
+          }
+        });
         void request.then(
           () => pending.delete(request),
           () => pending.delete(request),
@@ -145,24 +157,32 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
             if (disposed || !(error instanceof SurfaceNotVisibleError)) {
               throw error;
             }
-            const replacement = document.createElement('div');
-            replacement.dataset.pluginSurfaceRoot = currentSurface.current.id;
-            element.replaceWith(replacement);
-            element = replacement;
+            cancelledBeforeReady = false;
+            replaceElement();
             return mountVisible();
           }
         };
-        const result = await mountVisible();
-        if (disposed) {
-          result?.();
-          return;
-        }
-        unmount = typeof result === 'function' ? result : undefined;
-        await waitForInitialRequests(pending, disposedSignal);
-        if (disposed) {
-          return;
-        }
-        callbacks.current.onReady();
+        const mountReady = async (): Promise<void> => {
+          const result = await mountVisible();
+          if (disposed) {
+            result?.();
+            return;
+          }
+          unmount = typeof result === 'function' ? result : undefined;
+          await waitForInitialRequests(pending, disposedSignal);
+          if (disposed) {
+            return;
+          }
+          if (cancelledBeforeReady) {
+            unmount?.();
+            unmount = undefined;
+            cancelledBeforeReady = false;
+            replaceElement();
+            return mountReady();
+          }
+          callbacks.current.onReady();
+        };
+        await mountReady();
       })
       .catch(() => {
         if (!disposed) {

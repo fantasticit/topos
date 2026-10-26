@@ -360,6 +360,55 @@ describe('通用插件界面容器', () => {
     expect(loadModule).toHaveBeenCalledOnce();
   });
 
+  it('挂载入口已返回但首帧读取被切换取消时，清理旧实例并在返回后重挂载', async () => {
+    let finish!: (value: unknown) => void;
+    const firstRead = new Promise<unknown>((resolve) => {
+      finish = resolve;
+    });
+    const dispose = vi.fn();
+    const mount = vi.fn(
+      (_element: HTMLElement, client: { callControl(method: string): Promise<unknown> }) => {
+        queueMicrotask(() => {
+          void client.callControl('fixture.read').catch(() => undefined);
+        });
+        return dispose;
+      },
+    );
+    const loadModule = vi.fn(async () => ({ mountPluginSurface: mount }));
+    let reads = 0;
+    const call = vi.fn(async (method: string) => {
+      if (method === 'plugin.surface.open') {
+        return {
+          path: '/plugin-surface/opaque/dist/surface.js',
+          nonce: 'surface-nonce',
+          sessionToken: 'surface-session',
+          generation: 1,
+          execution: 'embedded',
+          exportName: 'mountPluginSurface',
+        };
+      }
+      reads += 1;
+      return reads === 1 ? firstRead : { value: 'ready' };
+    });
+    const bridge = bridgeOf(call);
+    const descriptor = { ...surface, execution: 'embedded' as const };
+    const props = { active: true, bridge, loadModule, surface: descriptor };
+    const onFailure = vi.fn();
+    const view = render(<PluginSurfaceHost {...props} onFailure={onFailure} visible />);
+    await waitFor(() => expect(reads).toBe(1));
+
+    view.rerender(<PluginSurfaceHost {...props} onFailure={onFailure} visible={false} />);
+    await act(async () => finish({ value: 'stale' }));
+    await waitFor(() => expect(dispose).toHaveBeenCalledOnce());
+    expect(onFailure).not.toHaveBeenCalled();
+
+    view.rerender(<PluginSurfaceHost {...props} onFailure={onFailure} visible />);
+    await waitFor(() => expect(mount).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(reads).toBe(2));
+    expect(onFailure).not.toHaveBeenCalled();
+    expect(loadModule).toHaveBeenCalledOnce();
+  });
+
   it('缓存路由隐藏时取消进行中的本机程序授权，保留页面会话', async () => {
     let authorize!: () => Promise<unknown>;
     const loadModule = vi.fn(async () => ({
