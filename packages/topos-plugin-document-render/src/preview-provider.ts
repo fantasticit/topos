@@ -33,15 +33,31 @@ function cacheFor(
   return cache;
 }
 
+function rememberPreview(
+  cache: Map<string, Promise<PreviewResult>>,
+  key: string,
+  build: () => Promise<PreviewResult>,
+): Promise<PreviewResult> {
+  const pending = build();
+  cache.set(key, pending);
+  if (cache.size > MAX_CACHED_PREVIEWS) {
+    cache.delete(cache.keys().next().value!);
+  }
+  void pending.catch(() => {
+    if (cache.get(key) === pending) {
+      cache.delete(key);
+    }
+  });
+  return pending;
+}
+
 async function validCachedPreview(
   cache: Map<string, Promise<PreviewResult>>,
   key: string,
   process: ProcessContext,
-): Promise<PreviewResult | undefined> {
-  const existing = cache.get(key);
-  if (existing === undefined) {
-    return undefined;
-  }
+  existing: Promise<PreviewResult>,
+  build: () => Promise<PreviewResult>,
+): Promise<PreviewResult> {
   const result = await existing;
   if (
     result.resource !== undefined &&
@@ -53,11 +69,12 @@ async function validCachedPreview(
     }
     return result;
   }
-  // 派生对象可能已被清理；让下一次生成重新落库，同时避免并发重建覆盖较新的结果。
-  if (cache.get(key) === existing) {
-    cache.delete(key);
+  // 派生对象可能已被清理；在同一同步步骤中替换缓存，让并发请求共享重建。
+  const current = cache.get(key);
+  if (current !== existing && current !== undefined) {
+    return current;
   }
-  return cache.get(key);
+  return rememberPreview(cache, key, build);
 }
 
 export function documentPreviewProviderContribution(renderers: RendererSource) {
@@ -74,21 +91,13 @@ export function documentPreviewProviderContribution(renderers: RendererSource) {
           return convertedPreview(input, renderer);
         }
         const key = `${status.cacheSignature ?? `${status.executable}:${status.version}`}\0${input.digest}\0${nameWithExtension(input.name, input.mediaType)}`;
-        const existing = await validCachedPreview(cache, key, process);
+        const existing = cache.get(key);
         if (existing !== undefined) {
-          return existing;
+          return validCachedPreview(cache, key, process, existing, () =>
+            convertedPreview(input, renderer),
+          );
         }
-        const pending = convertedPreview(input, renderer);
-        cache.set(key, pending);
-        if (cache.size > MAX_CACHED_PREVIEWS) {
-          cache.delete(cache.keys().next().value!);
-        }
-        try {
-          return await pending;
-        } catch (cause) {
-          cache.delete(key);
-          throw cause;
-        }
+        return rememberPreview(cache, key, () => convertedPreview(input, renderer));
       },
     };
   });

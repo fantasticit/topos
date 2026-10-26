@@ -97,3 +97,49 @@ it('缓存的派生资源已丢失时重新转换，而不是持续返回失效�
   expect(toPdf).toHaveBeenCalledTimes(2);
   expect(stat).toHaveBeenCalledWith('derived-1');
 });
+
+it('同键并发首次转换和失效重建都只生成一次', async () => {
+  const toPdf = vi.fn(async () => {
+    await Promise.resolve();
+    return new TextEncoder().encode('%PDF-converted');
+  });
+  const renderer = {
+    supports: () => true,
+    status: async () => ({
+      available: true,
+      version: '1',
+      executable: 'local',
+      cacheSignature: 'v1',
+    }),
+    toPdf,
+  } as unknown as DocumentRenderer;
+  const present = new Set<string>();
+  const process = {
+    blobs: {
+      stat: async (locator: string) => (present.has(locator) ? { locator, bytes: 14 } : undefined),
+    },
+  } as unknown as ProcessContext;
+  const provider = documentPreviewProviderContribution({ of: () => renderer }).create(process);
+  let writes = 0;
+  const input = {
+    locator: 'original',
+    mediaType: 'application/zip',
+    name: 'report.docx',
+    bytes: 3,
+    digest: 'd'.repeat(64),
+    read: async () => new TextEncoder().encode('doc'),
+    write: async () => {
+      const locator = `derived-${++writes}`;
+      present.add(locator);
+      return locator;
+    },
+  };
+
+  const first = await Promise.all([provider.generate(input), provider.generate(input)]);
+  expect(first[0]?.resource?.locator).toBe(first[1]?.resource?.locator);
+  expect(toPdf).toHaveBeenCalledTimes(1);
+  present.delete(first[0]!.resource!.locator);
+  const rebuilt = await Promise.all([provider.generate(input), provider.generate(input)]);
+  expect(rebuilt[0]?.resource?.locator).toBe(rebuilt[1]?.resource?.locator);
+  expect(toPdf).toHaveBeenCalledTimes(2);
+});

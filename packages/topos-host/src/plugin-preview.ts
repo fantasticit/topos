@@ -12,6 +12,7 @@ function selectedProvider(
   mediaType: string,
   name: string,
 ): PreviewProvider | undefined {
+  let failed = false;
   let failure: unknown;
   for (const record of registry.list('preview-provider')) {
     if (registry.generationState(record.plugin) !== 'active') {
@@ -25,10 +26,11 @@ function selectedProvider(
       }
     } catch (error) {
       // 工厂甚至未造出 supports 时无法断定它与当前文件无关；沿用 core 的 provider-failed 语义。
+      failed = true;
       failure = error;
     }
   }
-  if (failure !== undefined) {
+  if (failed) {
     throw failure;
   }
   return undefined;

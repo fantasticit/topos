@@ -59,3 +59,29 @@ it('文件预览使用已启用插件的提供方，停用后回退原件', asyn
     await rm(home, { recursive: true, force: true });
   }
 });
+
+it('提供方工厂抛出空值也记录为处理失败', async () => {
+  const home = await tempHome();
+  const registry = createPluginContributionRegistry();
+  registry.register({ id: 'broken', version: '1', generation: 1 }, 'preview-provider', 'broken', {
+    create: () => {
+      throw undefined;
+    },
+  });
+  const host = new ToposHost({ home, pluginContributions: registry });
+  try {
+    const stored = await host.process.blobs.put(new TextEncoder().encode('original'));
+    const outcome = await host.process.preview.preview({
+      kind: 'document',
+      mediaType: 'application/zip',
+      name: 'report.fixture',
+      bytes: stored.bytes,
+      digest: 'a'.repeat(64),
+      locator: stored.locator,
+    });
+    expect(outcome.degraded).toBe('provider-failed');
+  } finally {
+    await disposeTestHost(host, home);
+    await rm(home, { recursive: true, force: true });
+  }
+});
